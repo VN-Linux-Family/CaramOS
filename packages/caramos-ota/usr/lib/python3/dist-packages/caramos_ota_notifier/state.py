@@ -7,8 +7,8 @@ import re
 from typing import Any
 
 from caramos_ota.constants import RELEASE_FILE
-from caramos_ota.i18n import _, localized
-from caramos_ota.manifest import manifest_for_plan, resolve_update_plan, version_only_update
+from caramos_ota.i18n import _, localized, prefers_vietnamese
+from caramos_ota.manifest import manifest_for_plan, resolve_update_plan, version_entries, version_only_update
 from caramos_ota.models import ReleaseInfo
 from caramos_ota_update.desktop import applies
 from caramos_ota_update.registry import version_lt
@@ -88,19 +88,43 @@ def update_versions(update_info: dict[str, Any]) -> tuple[str, str]:
     )
 
 
+def version_rows(update_info: dict[str, Any]) -> list[tuple[str, str]]:
+    """(title, notes) of each hotfix the update brings ("version_entries", caramos_ota.manifest.version_entries), in
+    this session's language; none for a state file written before 1.5.2.5."""
+
+    entries = update_info.get("version_entries")
+    if not isinstance(entries, list):
+        return []
+    vietnamese = prefers_vietnamese()
+    rows: list[tuple[str, str]] = []
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        title = format_value(localized(entry, "title"), "")
+        notes = entry.get("notes") if vietnamese else (entry.get("notes_en") or entry.get("notes"))
+        lines = [str(note).strip() for note in notes if str(note).strip()] if isinstance(notes, list) else []
+        if title:
+            rows.append((title, "\n".join(lines)))
+    return rows
+
+
 def change_rows(update_info: dict[str, Any]) -> list[tuple[str, str]]:
     """(title, description) of each change the update brings, in this session's language.
 
-    A change named by its migration ID (old state files) shows its description alone, and the daily check's entry
-    for an update that only changes the version number says so in words.
+    A change named by its migration ID (old state files) shows its description alone. The hotfixes the update brings
+    follow the migrations, a row each with their own title and notes; without them, the daily check's entry for an
+    update that only changes the version number says so in words.
     """
 
     _current, target = update_versions(update_info)
+    hotfixes = version_rows(update_info)
     rows: list[tuple[str, str]] = []
     for raw in update_info.get("packages") or []:
         package = normalize_package(raw)
         title, description = str(package["name"]), str(package["description"])
         if title == RELEASE_METADATA_NAME:
+            if hotfixes:
+                continue
             title = _("Version information")
             description = (_("The system will record that it runs CaramOS %s.") % target) if target else ""
         elif not title or TECHNICAL_NAME.match(title):
@@ -109,6 +133,7 @@ def change_rows(update_info: dict[str, Any]) -> list[tuple[str, str]]:
             description = ""
         if title:
             rows.append((title, description))
+    rows += hotfixes
     return rows or [(_("CaramOS update"), "")]
 
 
@@ -218,5 +243,6 @@ def resolve_available_update_now() -> tuple[dict[str, Any] | None, dict[str, str
         "release_notes_en": manifest.release_notes_en,
         "migration_ids": [item.migration_id for item in plan.migrations],
         "packages": packages,
+        "version_entries": version_entries(release_info.version, manifest.release),
     }
     return update_info, status

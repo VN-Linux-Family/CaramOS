@@ -509,9 +509,35 @@ class HotfixNotesTests(unittest.TestCase):
 
     def test_the_shipped_metadata_is_consistent(self) -> None:
         from caramos_ota import release_metadata
+        from caramos_ota_update.registry import version_lt
 
         self.assertEqual(bool(release_metadata.RELEASE_NOTES_VI), bool(release_metadata.RELEASE_TITLE_VI))
         self.assertEqual(len(release_metadata.RELEASE_NOTES_VI), len(release_metadata.RELEASE_NOTES_EN))
+        # Newest first, none newer than this version, both languages for each entry.
+        versions = [entry[0] for entry in release_metadata.RELEASE_HISTORY]
+        for newer, older in zip(versions, versions[1:]):
+            self.assertTrue(version_lt(older, newer), (newer, older))
+        for version, title_vi, title_en, notes_vi, notes_en in release_metadata.RELEASE_HISTORY:
+            self.assertFalse(version_lt(release_metadata.PRODUCT_VERSION, version), version)
+            self.assertTrue(title_vi and title_en and notes_vi, version)
+            self.assertEqual(len(notes_vi), len(notes_en), version)
+
+    def test_version_entries_are_the_hotfixes_in_between(self) -> None:
+        history = (("1.5.2.5", "T5", "E5", ("n5",), ("e5",)), ("1.5.2.4", "T4", "", ("n4",), ()),
+                   ("1.5.2.3", "T3", "E3", ("n3",), ("e3",)))
+        with mock.patch.object(manifest, "RELEASE_HISTORY", history):
+            def versions(current, target):
+                return [entry["version"] for entry in manifest.version_entries(current, target)]
+
+            self.assertEqual(["1.5.2.5", "1.5.2.4", "1.5.2.3"], versions("1.5.2", "1.5.2.5"))
+            self.assertEqual(["1.5.2.5", "1.5.2.4"], versions("1.5.2.3", "1.5.2.5"))
+            self.assertEqual(["1.5.2.4"], versions("1.5.2.3", "1.5.2.4"))
+            self.assertEqual([], versions("1.5.2.5", "1.5.2.5"))
+            # A release after the hotfixes still lists the ones the computer skipped.
+            self.assertEqual(["1.5.2.5"], versions("1.5.2.4", "1.5.3"))
+            entry = manifest.version_entries("1.5.2.3", "1.5.2.4")[0]
+            self.assertEqual(("T4", "T4", ["n4"], ["n4"]),
+                             (entry["title"], entry["title_en"], entry["notes"], entry["notes_en"]))
 
 
 if __name__ == "__main__":

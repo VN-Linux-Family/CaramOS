@@ -69,13 +69,17 @@ class ReleaseMetadataUpdateTests(unittest.TestCase):
         )
         state = {"available_update": None}
 
+        entries = [{"version": "1.0.16", "title": "Tiêu đề", "title_en": "Title", "notes": ["n"], "notes_en": ["e"]}]
         with (
             mock.patch.object(apt, "resolve_update_plan", return_value=plan),
             mock.patch.object(apt, "manifest_for_plan", return_value=ota_manifest),
             mock.patch.object(apt, "save_state"),
+            mock.patch.object(apt, "version_entries", return_value=entries) as wanted,
         ):
             _, updates = apt.detect_updates(self.release_info, state)
 
+        wanted.assert_called_once_with("1.0.15", "1.0.16")
+        self.assertEqual(entries, state["available_update"]["version_entries"])
         self.assertEqual(1, len(updates))
         self.assertEqual("CaramOS release metadata", updates[0].name)
         self.assertEqual("1.0.16", state["available_update"]["to_version"])

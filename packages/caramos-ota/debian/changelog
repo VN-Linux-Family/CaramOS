@@ -1,3 +1,26 @@
+caramos-ota (1.5.2.5-0caramos1) noble; urgency=medium
+
+  * CaramOS 1.5.2.5 (owner, 2026-11-29): the Update Center and "Xem có gì
+    mới" show what each hotfix changes. Up to 1.5.2.4, release_metadata's
+    title and notes reached only the state file and the command line: an
+    update that only changed the version number showed "Thông tin phiên
+    bản", and with migrations waiting the version's own notes did not show
+    at all (found while verifying 1.5.2.4 on a fresh 1.5.2 VM).
+    - release_metadata keeps the recent hotfixes in RELEASE_HISTORY
+      (version, titles, notes, newest first); RELEASE_TITLE_* and
+      RELEASE_NOTES_* now come from this version's entry.
+    - The daily check (apt.detect_updates) and the Update Center's own check
+      (resolve_available_update_now) write "version_entries": the entries
+      newer than the computer's version, up to the new one, in both
+      languages (manifest.version_entries).
+    - change_rows lists them after the migrations, one row each with its
+      title and notes, instead of "Thông tin phiên bản"; the page of an
+      automatic update ("Xem có gì mới") gets the same rows. State files
+      written before 1.5.2.5 show as before.
+  * RELEASE_HISTORY keeps 1.5.2.4 and 1.5.2.3; 1.5.2.2's note is dropped.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 29 Nov 2026 23:17:16 +0700
+
 caramos-ota (1.5.2.4-0caramos1) noble; urgency=medium
 
   * CaramOS 1.5.2.4 (owner, 2026-11-29): a version of its own for the

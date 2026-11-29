@@ -2,32 +2,65 @@
 
 from __future__ import annotations
 
-PRODUCT_VERSION = "1.5.2.4"
+PRODUCT_VERSION = "1.5.2.5"
 
-# What this version changes besides its migrations: a version that changes CaramOS's own programs, such as a hotfix
-# (docs/release-version-tracking.md). The Update Center and "Xem có gì mới" show the title when no migration names
-# the update, and the notes after the migrations' notes. Set them with each such version, and empty them at the next
-# release: tools/prepare-release.py changes only PRODUCT_VERSION.
-RELEASE_TITLE_VI = "Chữ ký số trong App Center: ký và kiểm tra file PDF"
-RELEASE_TITLE_EN = "Digital signatures in the App Center: sign and check PDF files"
-# 1.5.2.3's and 1.5.2.2's notes stay: many computers go from 1.5.2.1 or older straight to 1.5.2.4.
-RELEASE_NOTES_VI: tuple[str, ...] = (
-    "App Center có bước Chữ ký số mới. Ký số CaramOS ký file PDF bằng USB token và kiểm tra chữ ký số trong file "
-    "PDF; phần ký mới thử bằng token giả lập, chưa thử với token thật. Xem thêm ở "
-    "caramos.vietnamlinuxfamily.net/chu-ky-so/.",
-    "Máy kiểm tra cập nhật khoảng 15 phút sau mỗi lần mở máy, ngoài lần kiểm tra lúc nửa đêm. Máy văn phòng hay "
-    "phòng máy tắt trước nửa đêm giờ nhận bản sửa ngay trong ngày được dùng.",
-    "Bản Xfce: sau khi máy tự cập nhật trong lúc bạn đang dùng, thanh âm lượng vẫn là thanh dẹt có số phần trăm, "
-    "không còn hiện trong một khung cao. Bản cập nhật nào đổi Trung tâm điều khiển thì Trung tâm điều khiển khởi động "
-    "lại ngay: đồng hồ và nút Trung tâm điều khiển trên thanh tác vụ tắt đi vài giây rồi hiện lại.",
+# What each recent version changes besides its migrations: a version that changes CaramOS's own programs, such as a
+# hotfix (docs/release-version-tracking.md). Newest first: (version, title_vi, title_en, notes_vi, notes_en).
+#
+# The Update Center and "Xem có gì mới" show one row for each entry the update brings (newer than the computer's
+# version, up to the new one), after the rows of the migrations; an update that only changes the version number
+# shows these rows instead of "Thông tin phiên bản". Add an entry with each such version, keep the ones computers
+# still update from, and drop older ones. tools/prepare-release.py changes only PRODUCT_VERSION.
+RELEASE_HISTORY: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], ...] = (
+    (
+        "1.5.2.5",
+        "Mỗi bản cập nhật nhỏ có ghi chú riêng",
+        "Each small update has its own notes",
+        (
+            "Trước đây, các bản cập nhật nhỏ như 1.5.2.4 chỉ hiện dòng “Thông tin phiên bản”. Giờ Trung tâm cập nhật "
+            "và trang “Xem có gì mới” ghi rõ từng bản thay đổi gì. Máy bỏ qua vài bản rồi mới cập nhật thì thấy ghi "
+            "chú của từng bản, như danh sách này.",
+        ),
+        (
+            "Small updates such as 1.5.2.4 used to show only “Version information”. The Update Center and the "
+            "“See what's new” page now say what each one changes. A computer that skipped a few updates sees the "
+            "notes of each, as in this list.",
+        ),
+    ),
+    (
+        "1.5.2.4",
+        "Chữ ký số trong App Center: ký và kiểm tra file PDF",
+        "Digital signatures in the App Center: sign and check PDF files",
+        (
+            "App Center có bước Chữ ký số mới. Ký số CaramOS ký file PDF bằng USB token và kiểm tra chữ ký số trong "
+            "file PDF; phần ký mới thử bằng token giả lập, chưa thử với token thật. Xem thêm ở "
+            "caramos.vietnamlinuxfamily.net/chu-ky-so/.",
+        ),
+        (
+            "The App Center has a new Digital signatures step. CaramOS Digital Signatures signs PDF files with a USB "
+            "token and checks the digital signatures in PDF files; signing has been tried with emulated tokens only, "
+            "not yet with a real token. More at caramos.vietnamlinuxfamily.net/en/digital-signatures/.",
+        ),
+    ),
+    (
+        "1.5.2.3",
+        "Máy kiểm tra cập nhật sau mỗi lần mở máy",
+        "The computer checks for updates after each start",
+        (
+            "Máy kiểm tra cập nhật khoảng 15 phút sau mỗi lần mở máy, ngoài lần kiểm tra lúc nửa đêm. Máy văn phòng "
+            "hay phòng máy tắt trước nửa đêm giờ nhận bản sửa ngay trong ngày được dùng.",
+        ),
+        (
+            "The computer checks for updates about 15 minutes after each start, besides the check at midnight. Office "
+            "and school computers that are off before midnight now get fixes on the day they are used.",
+        ),
+    ),
 )
-RELEASE_NOTES_EN: tuple[str, ...] = (
-    "The App Center has a new Digital signatures step. CaramOS Digital Signatures signs PDF files with a USB token "
-    "and checks the digital signatures in PDF files; signing has been tried with emulated tokens only, not yet with "
-    "a real token. More at caramos.vietnamlinuxfamily.net/en/digital-signatures/.",
-    "The computer checks for updates about 15 minutes after each start, besides the check at midnight. Office and "
-    "school computers that are off before midnight now get fixes on the day they are used.",
-    "Xfce edition: after the computer updates itself while you work, the sound level stays the slim bar with the "
-    "percentage instead of showing in a tall box. An update that changes the Control Center starts it again at once: "
-    "the clock and the Control Center button on the taskbar go away for a few seconds, then come back.",
-)
+
+# This version's own title and notes (its entry in RELEASE_HISTORY), for the manifest: empty when PRODUCT_VERSION
+# has no entry, as after a release with migrations only.
+_OWN = next((entry for entry in RELEASE_HISTORY if entry[0] == PRODUCT_VERSION), None)
+RELEASE_TITLE_VI = _OWN[1] if _OWN else ""
+RELEASE_TITLE_EN = _OWN[2] if _OWN else ""
+RELEASE_NOTES_VI: tuple[str, ...] = tuple(_OWN[3]) if _OWN else ()
+RELEASE_NOTES_EN: tuple[str, ...] = tuple(_OWN[4]) if _OWN else ()

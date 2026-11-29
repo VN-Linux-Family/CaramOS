@@ -14,7 +14,7 @@ from .constants import (APT_NONINTERACTIVE_OPTIONS, DPKG_NONINTERACTIVE_OPTIONS,
                         PPA_PATTERN)
 from .errors import OtaError
 from .logging_utils import current_log_file, log_error, log_info, log_warn, now_iso, print_fail, print_ok
-from .manifest import manifest_for_plan, resolve_update_plan, version_only_update
+from .manifest import manifest_for_plan, resolve_update_plan, version_entries, version_only_update
 from caramos_ota_update.desktop import applies
 from caramos_ota_update.registry import version_lt
 from .models import Manifest, ReleaseInfo, UpdatePackage
@@ -338,6 +338,8 @@ def detect_updates(
             "release_notes_en": manifest.release_notes_en,
             "migration_ids": [item.migration_id for item in plan.migrations],
             "packages": [update.__dict__ for update in updates],
+            # What each hotfix in between changes (release_metadata), a row each in the Update Center.
+            "version_entries": version_entries(release_info.version, manifest.release),
         }
     else:
         state["available_update"] = None

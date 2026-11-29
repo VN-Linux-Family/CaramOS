@@ -77,6 +77,76 @@ class ChangeRowTests(unittest.TestCase):
         self.assertEqual([], size_parts(None))
 
 
+class HotfixRowTests(unittest.TestCase):
+    """The hotfixes an update brings, a row each with their own title and notes (release_metadata, 1.5.2.5)."""
+
+    ENTRIES = [
+        {"version": "1.5.2.5", "title": "Trung tâm cập nhật hiện ghi chú", "title_en": "The Update Center shows notes",
+         "notes": ["Ghi chú 1.5.2.5"], "notes_en": ["Note 1.5.2.5"]},
+        {"version": "1.5.2.4", "title": "Chữ ký số trong App Center", "title_en": "Digital signatures",
+         "notes": ["Ghi chú A", "Ghi chú B"], "notes_en": ["Note A", "Note B"]},
+    ]
+
+    @staticmethod
+    def rows(info, language):
+        lang = "vi_VN.UTF-8" if language == "vi" else "en_US.UTF-8"
+        with mock.patch.dict(os.environ, {"LANGUAGE": language, "LC_ALL": "", "LC_MESSAGES": "", "LANG": lang}):
+            return change_rows(info)
+
+    def test_a_version_only_update_shows_its_hotfixes_instead_of_version_information(self) -> None:
+        info = {"release": "1.5.2.5", "current_version": "1.5.2.3",
+                "packages": [{"name": state.RELEASE_METADATA_NAME,
+                              "description": "Update CaramOS release metadata to packaged target."}],
+                "version_entries": self.ENTRIES}
+        self.assertEqual([("Trung tâm cập nhật hiện ghi chú", "Ghi chú 1.5.2.5"),
+                          ("Chữ ký số trong App Center", "Ghi chú A\nGhi chú B")], self.rows(info, "vi"))
+        self.assertEqual([("The Update Center shows notes", "Note 1.5.2.5"),
+                          ("Digital signatures", "Note A\nNote B")], self.rows(info, "en"))
+
+    def test_the_hotfixes_follow_the_migrations(self) -> None:
+        info = {"release": "1.5.2.5", "current_version": "1.5.2",
+                "packages": [{"name": "Phòng máy: Veyon 4.11.5", "description": "Veyon được nâng lên 4.11.5.",
+                              "name_en": "Computer lab: Veyon 4.11.5", "description_en": "Veyon is upgraded."}],
+                "version_entries": self.ENTRIES[:1]}
+        self.assertEqual([("Phòng máy: Veyon 4.11.5", "Veyon được nâng lên 4.11.5."),
+                          ("Trung tâm cập nhật hiện ghi chú", "Ghi chú 1.5.2.5")], self.rows(info, "vi"))
+        self.assertEqual([("Computer lab: Veyon 4.11.5", "Veyon is upgraded."),
+                          ("The Update Center shows notes", "Note 1.5.2.5")], self.rows(info, "en"))
+
+    def test_without_entries_or_from_an_older_state_file_nothing_changes(self) -> None:
+        base = {"release": "1.4.1", "current_version": "1.4.0",
+                "packages": [{"name": state.RELEASE_METADATA_NAME, "description": "x"}]}
+        expected = [("Version information", "The system will record that it runs CaramOS 1.4.1.")]
+        for info in (base, {**base, "version_entries": []}, {**base, "version_entries": "broken"},
+                     {**base, "version_entries": [None, {"notes": ["no title"]}]}):
+            with self.subTest(entries=info.get("version_entries", "absent")):
+                self.assertEqual(expected, self.rows(info, "en"))
+
+    def test_an_entry_without_english_shows_the_vietnamese_text(self) -> None:
+        info = {"packages": [{"name": state.RELEASE_METADATA_NAME}],
+                "version_entries": [{"title": "Tiêu đề", "notes": ["Ghi chú"]}]}
+        self.assertEqual([("Tiêu đề", "Ghi chú")], self.rows(info, "en"))
+
+    def test_the_update_center_check_carries_the_entries(self) -> None:
+        release = ReleaseInfo(name="CaramOS", version="1.5.2.3", codename="noble", channel="stable")
+        manifest = SimpleNamespace(release="1.5.2.5", source="", channel="stable", severity="normal", size="",
+                                   size_en="", title="", summary="", title_en="", summary_en="", release_notes_vi=[],
+                                   release_notes_en=[])
+        plan = SimpleNamespace(migrations=[], target_version="1.5.2.5")
+        history = (("1.5.2.5", "T5", "E5", ("n5",), ("e5",)), ("1.5.2.4", "T4", "E4", ("n4",), ("e4",)),
+                   ("1.5.2.3", "T3", "E3", ("n3",), ("e3",)))
+        from caramos_ota import manifest as manifest_module
+
+        with mock.patch.object(state, "_read_release_info", return_value=release), \
+                mock.patch.object(state, "read_no_update_status", return_value={}), \
+                mock.patch.object(state, "resolve_update_plan", return_value=plan), \
+                mock.patch.object(state, "manifest_for_plan", return_value=manifest), \
+                mock.patch.object(manifest_module, "RELEASE_HISTORY", history):
+            update_info, _status = state.resolve_available_update_now()
+        self.assertEqual(["1.5.2.5", "1.5.2.4"], [entry["version"] for entry in update_info["version_entries"]])
+        self.assertEqual([("E5", "e5"), ("E4", "e4")], self.rows(update_info, "en"))
+
+
 class ManualCheckTests(unittest.TestCase):
     def test_changes_for_the_other_edition_are_not_listed(self) -> None:
         release = ReleaseInfo(name="CaramOS", version="1.4.0", codename="noble", channel="stable")

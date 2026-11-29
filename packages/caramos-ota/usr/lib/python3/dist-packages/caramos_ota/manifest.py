@@ -18,8 +18,8 @@ from caramos_ota_update.registry import (
 )
 
 from .constants import EXIT_STATE, TOOL_VERSION
-from .release_metadata import (PRODUCT_VERSION, RELEASE_NOTES_EN, RELEASE_NOTES_VI, RELEASE_TITLE_EN,
-                               RELEASE_TITLE_VI)
+from .release_metadata import (PRODUCT_VERSION, RELEASE_HISTORY, RELEASE_NOTES_EN, RELEASE_NOTES_VI,
+                               RELEASE_TITLE_EN, RELEASE_TITLE_VI)
 from .errors import OtaError
 from .models import Manifest, ReleaseInfo, UpdatePackage
 
@@ -185,6 +185,24 @@ def _manifest_from_descriptors(
         summary_en=display.summary_en,
         size_en=" + ".join(sizes_en) or "System update",
     )
+
+
+def version_entries(current_version: str, target_version: str) -> list[dict[str, object]]:
+    """The release_metadata entries an update brings: the versions newer than the computer's, up to the target,
+    newest first. The Update Center shows one row for each (caramos_ota_notifier.state.change_rows); the state file
+    carries them as "version_entries", in both languages, because the check that writes it runs as root."""
+
+    entries: list[dict[str, object]] = []
+    for version, title_vi, title_en, notes_vi, notes_en in RELEASE_HISTORY:
+        if version_lt(current_version, version) and not version_lt(target_version, version):
+            entries.append({
+                "version": version,
+                "title": title_vi,
+                "title_en": title_en or title_vi,
+                "notes": list(notes_vi),
+                "notes_en": list(notes_en or notes_vi),
+            })
+    return entries
 
 
 def version_only_update(current_version: str, target_version: str) -> UpdatePackage:

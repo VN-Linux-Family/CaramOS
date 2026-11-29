@@ -1,3 +1,23 @@
+caramos-ota (1.5.2.4-0caramos1) noble; urgency=medium
+
+  * CaramOS 1.5.2.4 (owner, 2026-11-29): a version of its own for the
+    digital-signature release, which reaches every computer through App
+    Center 0.5.0 (owner's rule of 2026-11-27: every change that reaches
+    users gets a CaramOS version). No migration and no change to caramos-ota
+    itself: the Update Center and "Xem có gì mới" show the new notes, and
+    /etc/caramos-release then says 1.5.2.4.
+    - App Center 0.5.0 (GitHub release, installed by the daily check): a new
+      last step, "Chữ ký số", with Ký số CaramOS, VGCA_XeOnline and Ký số
+      đa năng, the last two behind a Hủy / Tìm hiểu thêm / Cài đặt notice.
+    - On the PPA: caramos-ky-so 0.1.0 ("Kiểm tra chữ ký PDF" and "Ký PDF")
+      and opensc 0.25.0~rc1-1ubuntu0.2+caramos1, Ubuntu's OpenSC with five
+      patches from the OpenSC project that read the Feitian ePass2003 tokens
+      most Vietnamese providers issue. Tried with emulated tokens only.
+  * The notes of 1.5.2.3 and 1.5.2.2 stay in release_metadata: many
+    computers go from 1.5.2.1 or older straight to 1.5.2.4.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 29 Nov 2026 20:17:39 +0700
+
 caramos-ota (1.5.2.3-0caramos1) noble; urgency=medium
 
   * CaramOS 1.5.2.3: the daily check also runs 10 to 20 minutes after each

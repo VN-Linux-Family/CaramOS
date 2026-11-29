@@ -1,0 +1,793 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the caramos-ky-so package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: caramos-ky-so\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-11-28 21:52+0700\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/pinhints.py:14
+msgid "The token says few tries are left."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/pinhints.py:15
+msgid "The token says only one try is left: one more wrong PIN locks it."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/pinhints.py:16
+msgid "The token is locked. Ask your signature provider to unlock it."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/pinhints.py:21
+msgid ""
+"Too many wrong PINs lock the token. Not every token warns you before the "
+"last try."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/pinhints.py:38
+msgid "A token is plugged in but cannot be read"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/pinhints.py:39
+msgid ""
+"The computer sees the token but cannot read the certificates on it. The "
+"token may use a layout the token software here does not support yet, or need "
+"its maker's driver (Bit4id tokens from Ban Cơ yếu, SafeNet, Longmai). Please "
+"tell CaramOS which provider the token is from: caramos.vietnamlinuxfamily."
+"net/lien-he/"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/pinhints.py:43
+msgid "No USB token found"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/pinhints.py:44
+msgid ""
+"Plug in the token, then choose Look again. Bit4id tokens (Ban Cơ yếu) and "
+"SafeNet tokens need their maker's driver first."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/sign.py:122
+#, python-format
+msgid "Signed by: %s"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/sign.py:125
+#, python-format
+msgid "Time: %s"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/sign.py:127
+#, python-format
+msgid "Reason: %s"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/sign.py:129
+#, python-format
+msgid "Place: %s"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/check_window.py:21
+msgid "Check PDF signatures"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/check_window.py:25
+msgid "Open a PDF file"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/check_window.py:32
+msgid "Check the signatures in a PDF file"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/check_window.py:33
+msgid ""
+"Choose a PDF file to see who signed it, whether the signed content is "
+"intact, and whether it has a timestamp. You can also drop a file here."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/check_window.py:35
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/check_window.py:50
+msgid "Choose a PDF file"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/check_window.py:37
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/check_window.py:64
+msgid "Checking…"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/check_window.py:64
+msgid "Asking the issuers…"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/check_window.py:79
+msgid "The file has a password; open it in a PDF reader first."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/check_window.py:80
+msgid "This file could not be read as a PDF. It may be damaged."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/check_window.py:81
+msgid "Cannot check this file"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/check_window.py:82
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/check_window.py:86
+msgid "Choose another file"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/check_window.py:84
+msgid "No digital signatures"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/check_window.py:85
+#, python-format
+msgid "“%s” has no digital signature."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/check_window.py:108
+msgid "Details"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/check_window.py:117
+msgid "Check revocation over the internet"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/check_window.py:119
+msgid ""
+"This asks each certificate's issuer whether the certificate was revoked. It "
+"needs the internet; nothing from the file is sent, only the certificates' "
+"serial numbers."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/common.py:63
+msgid "Needs attention"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/common.py:110
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:18
+#, python-format
+msgid "%(time)s on %(date)s"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/common.py:122
+msgid "PDF files"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:51
+msgid "Sign PDF"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:63
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:384
+msgid "Signing…"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:76
+msgid "Sign PDF files with a USB token"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:77
+msgid ""
+"The original stays as it is; the signed copy is saved next to it, with “-da-"
+"ky” added to its name."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:80
+msgid "Files to sign"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:81
+msgid "Add files…"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:89
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:225
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:111
+msgid "Certificate"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:90
+msgid "The certificates found on the USB tokens plugged into this computer."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:92
+msgid "Look again"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:100
+msgid "Signature on the page"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:101
+msgid "Show the signature on the page"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:102
+msgid "A small box with your name and the time, at the bottom right."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:104
+msgid "Page"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:104
+msgid "Last page"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:104
+msgid "First page"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:106
+msgid "Reason (optional)"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:107
+msgid "Place (optional)"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:112
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:101
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:124
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:130
+msgid "Timestamp"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:113
+msgid "Timestamp server"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:116
+msgid "Advanced"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:117
+msgid "Timestamp server address (empty: automatic)"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:120
+msgid "Token library"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:127
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:358
+msgid "Sign"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:130
+msgid "Choose the files and a certificate."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:144
+#, python-format
+msgid "From %s."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:145
+msgid ""
+"Automatic: Ban Cơ yếu's server for Ban Cơ yếu certificates; for the others "
+"an international service (DigiCert or Sectigo)."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:155
+msgid "Choose PDF files"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:176
+msgid "No file chosen yet"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:181
+msgid "Remove from the list"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:190
+msgid "Looking for USB tokens…"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:214
+#, python-format
+msgid "Issued by %(issuer)s, valid until %(end)s. Token: %(token)s."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:215
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:111
+msgid "an unknown issuer"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:218
+#, python-format
+msgid "Expired on %(end)s. Token: %(token)s."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:221
+#, python-format
+msgid "This certificate is not for signing. Token: %s."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:253
+msgid "Chosen for each token"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:277
+msgid "Add the PDF files to sign."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:279
+msgid "Choose a certificate."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:282
+#, python-format
+msgid "%d file will be signed. The original stays as it is."
+msgid_plural "%d files will be signed. The originals stay as they are."
+msgstr[0] ""
+msgstr[1] ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:300
+msgid "Getting a test timestamp…"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:331
+msgid "No timestamp available"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:332
+msgid ""
+"No timestamp server answered (the computer may be offline). You can still "
+"sign without a timestamp, but some checkers, such as Ban Cơ yếu's, may then "
+"say there is not enough information to validate the signature."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:335
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:357
+msgid "Cancel"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:336
+msgid "Sign without a timestamp"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:348
+msgid "PIN"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:354
+msgid "Type the PIN"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:355
+#, python-format
+msgid "Token “%s”. The PIN is used once to sign and is never saved."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:386
+msgid "Follow the token's light; do not unplug it."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:387
+msgid "Type the PIN on the card reader's keypad."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:414
+#, python-format
+msgid "Signing file %(n)d of %(total)d…"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:427
+#, python-format
+msgid "Saved %s next to the original."
+msgid_plural "Saved %s next to the originals."
+msgstr[0] ""
+msgstr[1] ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:431
+#, python-format
+msgid ""
+"The timestamp comes from %s, an international service. If the recipient "
+"needs a timestamp from a provider licensed in Vietnam, enter your signature "
+"provider's timestamp server address under Advanced."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:434
+msgid "Check the signature"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:435
+msgid "Open the folder"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:436
+msgid "Sign other files"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:437
+#, python-format
+msgid "Signed %d file"
+msgid_plural "Signed %d files"
+msgstr[0] ""
+msgstr[1] ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:449
+msgid "Wrong PIN"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:450
+msgid ""
+"Signing stopped after this one try and did not try again. The wrong try "
+"still counts toward the token's limit, so check the PIN before you try again."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:455
+msgid "The token is locked"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:456
+msgid ""
+"The PIN was typed wrong too many times. Ask your signature provider to "
+"unlock the token."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:459
+msgid "Could not sign"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:461
+msgid ""
+"The token was unplugged or the reader stopped answering. Plug it in again "
+"and try again."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:463
+msgid "The token has no private key for this certificate."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:464
+msgid "This file has a password, so it cannot be signed yet."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:465
+msgid ""
+"Could not write to this folder. Copy the file to a folder of yours, for "
+"example Documents, and sign again."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:467
+msgid "The token library could not open the token."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:468
+msgid ""
+"The token asks for a new PIN. Change it with your provider's tool first."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:469
+msgid "Something went wrong while signing."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:471
+#, python-format
+msgid "“%s” was not signed."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:473
+#, python-format
+msgid "Details: %s"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:475
+#, python-format
+msgid "%d file was signed before it stopped."
+msgid_plural "%d files were signed before it stopped."
+msgstr[0] ""
+msgstr[1] ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:477
+msgid "Back"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:45
+#, python-format
+msgid "Document timestamp %d"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:47
+#, python-format
+msgid "Signature %(n)d: %(name)s"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:48
+#, python-format
+msgid "Signature %d"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:53
+msgid "This signature could not be read."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:55
+msgid ""
+"This copy was saved again after signing (for example compressed), so it is "
+"no longer the file that was signed. To check it, ask the sender for the "
+"original."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:58
+msgid "The signed content was changed after signing."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:60
+msgid ""
+"The file was changed after signing in a way that may hide what was signed."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:62
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:171
+msgid "The certificate was revoked."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:64
+msgid ""
+"Intact, but the certificate does not lead to a Vietnamese root this computer "
+"knows."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:66
+msgid "Intact, but the certificate was not valid when the document was signed."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:68
+#, python-format
+msgid ""
+"Intact, and the certificate leads to a Vietnamese root. The changes made "
+"afterwards are covered by signature %(n)d (%(name)s)."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:70
+msgid "Intact, and the certificate leads to a Vietnamese root."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:76
+#, python-format
+msgid "The file has %d digital signature."
+msgid_plural "The file has %d digital signatures."
+msgstr[0] ""
+msgstr[1] ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:78
+msgid "It is intact and leads to a Vietnamese root."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:79
+msgid "All of them are intact and lead to Vietnamese roots."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:82
+#, python-format
+msgid "%d of them needs a closer look."
+msgid_plural "%d of them need a closer look."
+msgstr[0] ""
+msgstr[1] ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:89
+msgid ""
+"This check is for your reference only: it does not replace an official "
+"validation and has no legal value. The Vietnamese roots it uses come with "
+"this app for checking documents only."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:96
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:98
+msgid "Problem"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:96
+msgid ""
+"The file contains a digital signature that is not stored the standard way, "
+"so it could not be checked."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:101
+#, python-format
+msgid "Added by %(tsa)s at %(when)s."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:102
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:116
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:121
+msgid "an unknown server"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:106
+msgid "Signed by"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:109
+#, python-format
+msgid "Valid from %(start)s to %(end)s."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:111
+#, python-format
+msgid "Issued by %s."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:112
+msgid "The certificate is the electronic record of whose signature it is."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:115
+#, python-format
+msgid "%(when)s, according to the timestamp of %(tsa)s."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:117
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:122
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:128
+msgid "Signing time"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:120
+#, python-format
+msgid ""
+"%(when)s, according to a timestamp that could not be checked (said to be "
+"from %(tsa)s)."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:124
+msgid "Present and checked."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:125
+msgid "Present, but it could not be checked."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:128
+#, python-format
+msgid "%s, according to the signer's own computer clock."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:129
+msgid "Not stated."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:130
+msgid ""
+"No timestamp. A timestamp is a trusted server's record of when the document "
+"was signed; without one, some checkers say there is not enough information."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:134
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:136
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:150
+msgid "Content"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:134
+msgid ""
+"The signed range lies outside this file: it was rewritten after signing."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:136
+msgid "The signed part was changed: the signature no longer matches it."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:139
+msgid "Nothing changed after signing."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:140
+msgid ""
+"Signatures or form entries were added afterwards. That is normal when "
+"several people sign."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:142
+msgid "Only data for long-term checking was added afterwards."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:143
+msgid "Comments or highlights were added afterwards."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:144
+msgid ""
+"Other changes were made afterwards, then a later signature covered them (for "
+"example a clerk adding the document number and date before the organisation "
+"signs)."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:147
+msgid ""
+"Other changes were made afterwards. What you see may not be what was signed."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:148
+msgid "Changes after signing could not be analysed."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:150
+msgid "The signed part is intact."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:152
+msgid "Coverage"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:152
+msgid "The signature covers the whole file."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:153
+msgid ""
+"The signature covers the file as it was when signed, not what was added "
+"later."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:156
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:158
+msgid "Trust"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:156
+#, python-format
+msgid "The certificate leads to %s."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:158
+msgid ""
+"The certificate does not lead to a Vietnamese root this computer knows, or "
+"it is not valid for signing."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:161
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:164
+msgid "Validity when signed"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:161
+msgid "The certificate was valid when the document was signed."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:164
+msgid "The certificate was not valid when the document was signed."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:167
+msgid "Algorithm"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:167
+msgid "The certificate chain uses the old SHA-1 algorithm."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:169
+msgid "Not checked yet. Use Check revocation below (needs the internet)."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:170
+msgid "The issuer confirms the certificate was not revoked."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:172
+msgid ""
+"No clear answer from the issuer: it could not be reached, or it no longer "
+"answers for a certificate that has expired."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:175
+msgid "Revocation"
+msgstr ""

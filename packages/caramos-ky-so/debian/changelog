@@ -1,0 +1,31 @@
+caramos-ky-so (0.1.0) noble; urgency=medium
+
+  * First release: "Kiểm tra chữ ký PDF" and "Ký PDF", the CaramOS entry of
+    the App Center's Chữ ký số step.
+    - Checking: who signed, the issuing CA, the claimed time, the timestamp,
+      whether the signed part is intact and what was added afterwards, the
+      coverage, the trust in a bundled Vietnamese root, the validity when
+      signed; revocation over the internet only on request.
+    - Signing: certificates found on USB tokens through PKCS#11 (OpenSC, the
+      Bit4id and SafeNet libraries, those registered with p11-kit), each
+      library probed in a child process with a time limit; one login per
+      batch, stopping at the first wrong PIN with the token's PIN flags;
+      incremental PAdES signatures with a timestamp (Ban Cơ yếu's server for
+      its certificates, an international one for others), an optional stamp
+      with the name and time, a new "-da-ky" file next to the original.
+    - Nemo actions on PDF files: "Kiểm tra chữ ký số", "Ký số bằng USB token".
+    - The roots of NEAC (rootca.gov.vn) and Ban Cơ yếu (dichvucong.ca.gov.vn)
+      and the CA certificates of the licensed providers, for document checks
+      only (sources and SHA-256 in /usr/share/caramos-ky-so/certs).
+    - Timestamps are checked against their own servers' roots (DigiCert,
+      Sectigo, Ban Cơ yếu G2), always offline; the revocation check only adds
+      its own result. Signatures outside /AcroForm are found too, and a file
+      saved again after signing gets its own verdict.
+    - A token that is plugged in but cannot be read is reported as such, not
+      as "no token found"; the PIN dialog reminds that too many wrong PINs
+      lock a token, since not every token warns before the last try.
+    - Requires CaramOS's OpenSC build (0.25.0~rc1-1ubuntu0.2+caramos1), which
+      reads the Feitian ePass2003 tokens most Vietnamese providers issue.
+      Tried with emulated tokens and SoftHSM only, not yet with a real token.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 29 Nov 2026 00:30:00 +0700

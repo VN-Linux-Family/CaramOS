@@ -1,0 +1,69 @@
+Description: epass2003: answer PIN GET_INFO with the token's retry counter
+Origin: backport, https://github.com/OpenSC/OpenSC/commit/867f25a46bbee0fdd2f6fb3188d78784fa989e36
+Applied-Upstream: master (2026-11-07), not in a release yet: 0.27.1 is the latest
+Forwarded: not-needed
+Last-Update: 2026-11-29
+
+ epass2003_pin_cmd() returned SC_ERROR_PIN_CODE_INCORRECT before it looked at
+ the command when no PIN was given, so SC_PIN_CMD_GET_INFO never queried the
+ counter and the PKCS#11 token flags never showed count low, final try or
+ locked. Upstream fixed this on top of its pin_cmd refactoring (6f898a15),
+ which 0.25 does not have; this is the same change written for the 0.25
+ function, which still takes tries_left as a parameter.
+---
+diff --git a/src/libopensc/card-epass2003.c b/src/libopensc/card-epass2003.c
+index 7f9f00e..82ae648 100644
+--- a/src/libopensc/card-epass2003.c
++++ b/src/libopensc/card-epass2003.c
+@@ -3387,14 +3387,14 @@ epass2003_pin_cmd(struct sc_card *card, struct sc_pin_cmd_data *data, int *tries
+ 
+ 	LOG_FUNC_CALLED(card->ctx);
+ 
++	if (!data)
++		LOG_FUNC_RETURN(card->ctx, SC_ERROR_INVALID_ARGUMENTS);
++
+ 	internal_sanitize_pin_info(&data->pin1, 0);
+ 	internal_sanitize_pin_info(&data->pin2, 1);
+ 	data->flags |= SC_PIN_CMD_NEED_PADDING;
+ 	kid = data->pin_reference;
+ 
+-	if(NULL == (unsigned char *)data->pin1.data || 0 == data->pin1.len)
+-		LOG_FUNC_RETURN(card->ctx, SC_ERROR_PIN_CODE_INCORRECT);
+-
+ 	/* get pin retries */
+ 	if (data->cmd == SC_PIN_CMD_GET_INFO) {
+ 
+@@ -3408,15 +3408,29 @@ epass2003_pin_cmd(struct sc_card *card, struct sc_pin_cmd_data *data, int *tries
+ 			LOG_TEST_RET(card->ctx, r, "get max counter failed");
+ 
+ 			data->pin1.max_tries = maxtries;
++			data->pin1.logged_in = SC_PIN_STATE_UNKNOWN;
+ 		}
+-		LOG_TEST_RET(card->ctx, r, "verify pin failed");
++		LOG_FUNC_RETURN(card->ctx, r);
+ 	}
+-	else if (data->cmd == SC_PIN_CMD_UNBLOCK) { /* verify */
++
++	if (NULL == (unsigned char *)data->pin1.data || 0 == data->pin1.len)
++		LOG_FUNC_RETURN(card->ctx, SC_ERROR_PIN_CODE_INCORRECT);
++
++	if (data->cmd == SC_PIN_CMD_UNBLOCK) {
+ 		r = external_key_auth(card, (kid + 1), (unsigned char *)data->pin1.data,
+ 				data->pin1.len);
+-		LOG_TEST_RET(card->ctx, r, "verify pin failed");
++		LOG_TEST_RET(card->ctx, r, "verify unblock pin failed");
++
++		if (data->pin2.data && data->pin2.len > 0) {
++			r = update_secret_key(card, 0x04, kid, data->pin2.data,
++					(unsigned long)data->pin2.len);
++			LOG_TEST_RET(card->ctx, r, "change pin failed");
++		}
+ 	}
+-	else if (data->cmd == SC_PIN_CMD_CHANGE || data->cmd == SC_PIN_CMD_UNBLOCK) { /* change */
++	else if (data->cmd == SC_PIN_CMD_CHANGE) {
++		if (NULL == data->pin2.data || 0 == data->pin2.len)
++			LOG_FUNC_RETURN(card->ctx, SC_ERROR_INVALID_ARGUMENTS);
++
+ 		r = external_key_auth(card, kid, (unsigned char *)data->pin1.data,
+ 				data->pin1.len);
+ 		LOG_TEST_RET(card->ctx, r, "verify pin failed");

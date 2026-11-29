@@ -1,0 +1,60 @@
+/* CaramOS Ký số, after CaramOS's design rules (DESIGN.md in the CaramOS repository): libadwaita's own header bars,
+ * surfaces and lists, and the forest green accent as the only colour of CaramOS's own. The font is the system's
+ * (Be Vietnam Pro): this file only sets sizes and the two weights, 400 and 600.
+ * style-dark.css has the dark values and is loaded on top when the system uses a dark style. */
+
+@define-color accent_bg_color #2b6a44;
+@define-color accent_fg_color #ffffff;
+@define-color accent_color #276140;
+@define-color caramos_line_color rgba(0, 0, 0, 0.09);
+@define-color caramos_security_color #9c6e03;
+
+.title-1, .title-2, .title-3, .title-4, .heading, headerbar .title, windowtitle .title, button {
+  font-weight: 600;
+}
+
+.page-title {
+  font-size: 1.8em;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.secondary {
+  font-size: 0.92em;
+}
+
+list.boxed-list {
+  box-shadow: 0 0 0 1px @caramos_line_color;
+}
+list.boxed-list > row {
+  border-color: @caramos_line_color;
+}
+preferencesgroup > box > label.title {
+  font-size: 1.15em;
+  font-weight: 600;
+}
+
+statuspage > scrolledwindow > viewport > box > clamp > box > .icon {
+  -gtk-icon-size: 64px;
+}
+statuspage > scrolledwindow > viewport > box > clamp > box > .title {
+  font-size: 1.8em;
+  line-height: 1.25;
+}
+
+/* The bar at the bottom of the signing form: the hint at the left, "Ký" at the right. */
+.action-bar {
+  padding: 10px 24px;
+  border-top: 1px solid @caramos_line_color;
+  background-color: @window_bg_color;
+}
+
+/* Problems use libadwaita's error colour (DESIGN.md's #c01c28 / #ff7b63). */
+.problem {
+  color: @error_color;
+}
+preferencesgroup.needs-attention > box > label.title {
+  color: @error_color;
+}
+.monospace {
+  font-family: monospace;
+}

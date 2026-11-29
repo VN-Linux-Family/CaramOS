@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Check PDF signatures
+Name[vi]=Kiểm tra chữ ký PDF
+GenericName=Digital signature checker
+GenericName[vi]=Kiểm tra chữ ký số
+Comment=See who signed a PDF file, whether it is intact and whether it has a timestamp
+Comment[vi]=Xem ai đã ký file PDF, chữ ký còn nguyên vẹn không, có dấu thời gian không
+Keywords=signature;digital signature;PDF;certificate;chữ ký số;ký số;chứng thư;
+Exec=caramos-kiem-tra-chu-ky %F
+Icon=security-high
+Terminal=false
+Categories=Office;Utility;
+MimeType=application/pdf;
+StartupNotify=true

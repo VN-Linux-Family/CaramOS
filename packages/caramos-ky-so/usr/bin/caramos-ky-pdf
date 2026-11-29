@@ -1,0 +1,3 @@
+#!/bin/sh
+# Ký PDF (caramos-ky-so): sign PDF files with a USB token.
+exec /usr/bin/python3 -m caramos_ky_so.ui.apps sign "$@"

@@ -1,0 +1,65 @@
+Source: caramos-ky-so
+Section: utils
+Priority: optional
+Maintainer: Vietnam Linux Family <developer@vietnamlinuxfamily.net>
+Build-Depends: debhelper-compat (= 13),
+               gettext,
+               python3,
+               python3-asn1crypto,
+               python3-cryptography,
+               python3-oscrypto,
+               python3-pil,
+               python3-qrcode,
+               python3-requests,
+               python3-tzlocal,
+               python3-uritools,
+               python3-yaml,
+               fonts-dejavu-core,
+               fontconfig
+Rules-Requires-Root: no
+Standards-Version: 4.6.2
+Homepage: https://caramos.vietnamlinuxfamily.net/chu-ky-so/
+
+Package: caramos-ky-so
+Architecture: all
+Depends: ${misc:Depends},
+         python3,
+         python3-gi,
+         gir1.2-gtk-4.0,
+         gir1.2-adw-1,
+         python3-asn1crypto,
+         python3-cryptography,
+         python3-oscrypto,
+         python3-pil,
+         python3-pykcs11,
+         python3-qrcode,
+         python3-requests,
+         python3-tzlocal,
+         python3-uritools,
+         python3-yaml,
+         fontconfig,
+         fonts-dejavu-core,
+         pcscd,
+         libccid,
+         opensc (>= 0.25.0~rc1-1ubuntu0.2+caramos1),
+         opensc-pkcs11 (>= 0.25.0~rc1-1ubuntu0.2+caramos1),
+         libnss3-tools
+Description: CaramOS digital signatures: check and sign PDF files
+ Two small apps for Vietnamese digital signatures (chữ ký số):
+ .
+ "Kiểm tra chữ ký PDF" shows, for each signature in a PDF file, who signed,
+ which CA issued the certificate, the claimed time and the timestamp, whether
+ the signed content is intact and what was added afterwards, and whether the
+ certificate leads to a Vietnamese root (NEAC's national roots or Ban Cơ yếu
+ Chính phủ's G1 and G2), which are bundled for document checks only and never
+ added to the system's TLS trust store. Revocation is checked only on request.
+ .
+ "Ký PDF" signs PDF files with the certificate on a USB token through PKCS#11:
+ an incremental signature that keeps earlier signatures valid, a timestamp
+ when a server answers, an optional stamp on the page, and a new file next to
+ the original. A wrong PIN stops at once and shows what the token says about
+ the tries left.
+ .
+ It also installs the smart card stack (pcscd, CCID, OpenSC) that lets the
+ computer read USB tokens. pyHanko 0.21.0 and pyhanko-certvalidator 0.26.8
+ (MIT) are included, as Ubuntu 24.04 packages neither.

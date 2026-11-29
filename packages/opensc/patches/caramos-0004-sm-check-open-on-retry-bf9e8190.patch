@@ -1,0 +1,55 @@
+Description: sm: check the sm open return value on retry and fix sm_mode on refresh failure
+Origin: upstream, https://github.com/OpenSC/OpenSC/commit/bf9e8190e5941adf9a81fc79ed02f4205da87325
+Bug: https://github.com/OpenSC/OpenSC/pull/3921
+Applied-Upstream: master (PR #3921, merged 2026-11-18), not in a release yet
+Forwarded: not-needed
+Last-Update: 2026-11-29
+
+ Follow-up of the two patches before it. Refreshed against 0.25 (line offsets only).
+---
+diff --git a/src/libopensc/card-epass2003.c b/src/libopensc/card-epass2003.c
+index 26ccb3f..9ddd2f7 100644
+--- a/src/libopensc/card-epass2003.c
++++ b/src/libopensc/card-epass2003.c
+@@ -933,8 +933,8 @@ epass2003_refresh(struct sc_card *card)
+ 			r = mutual_auth(card, g_init_key_enc, g_init_key_mac);
+ 			sc_unlock(card);
+ 		}
+-		card->sm_ctx.sm_mode = SM_MODE_TRANSMIT;
+ 		LOG_TEST_RET(card->ctx, r, "mutual_auth failed");
++		card->sm_ctx.sm_mode = SM_MODE_TRANSMIT;
+ 	}
+ 
+ 	return r;
+diff --git a/src/libopensc/errors.c b/src/libopensc/errors.c
+index 0ea86d3..0567fd5 100644
+--- a/src/libopensc/errors.c
++++ b/src/libopensc/errors.c
+@@ -139,7 +139,7 @@ const char *sc_strerror(int error)
+ 			"SM not applied",
+ 			"SM session already active",
+ 			"Invalid checksum",
+-			"SM Incorrect SM Data Objects"};
++			"Incorrect SM data objects"};
+ 	const unsigned int sm_base = -SC_ERROR_SM;
+ 
+ 	const char *misc_errors[] = {
+diff --git a/src/libopensc/sm.c b/src/libopensc/sm.c
+index e28e769..be8ab59 100644
+--- a/src/libopensc/sm.c
++++ b/src/libopensc/sm.c
+@@ -179,9 +179,11 @@ retry:
+ 			apdu->flags & SC_APDU_FLAGS_RETRY_WITH_SM_OPEN) {
+ 		sc_log(ctx, "Retry apdu with new SM session");
+ 		retries--;
+-		if (card->sm_ctx.ops.open)
+-			card->sm_ctx.ops.open(card);
+-		goto retry;
++		if (card->sm_ctx.ops.open) {
++			rv = card->sm_ctx.ops.open(card);
++			if (rv == SC_SUCCESS)
++				goto retry;
++		}
+ 	}
+ 
+ 	if (rv < 0)

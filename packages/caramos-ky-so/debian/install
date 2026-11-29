@@ -1,0 +1,9 @@
+usr/bin/caramos-kiem-tra-chu-ky usr/bin/
+usr/bin/caramos-ky-pdf usr/bin/
+usr/lib/python3/dist-packages/caramos_ky_so usr/lib/python3/dist-packages/
+usr/lib/caramos-ky-so usr/lib/
+usr/share/caramos-ky-so usr/share/
+usr/share/applications/net.vietnamlinuxfamily.caramos.KiemTraChuKy.desktop usr/share/applications/
+usr/share/applications/net.vietnamlinuxfamily.caramos.KyPdf.desktop usr/share/applications/
+usr/share/nemo/actions/caramos-kiem-tra-chu-ky.nemo_action usr/share/nemo/actions/
+usr/share/nemo/actions/caramos-ky-pdf.nemo_action usr/share/nemo/actions/

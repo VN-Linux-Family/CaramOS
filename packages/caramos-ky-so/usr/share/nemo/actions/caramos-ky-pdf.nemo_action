@@ -1,0 +1,12 @@
+[Nemo Action]
+# Ký số file PDF (caramos-ky-so): the chosen PDF files in the "Ký PDF" window, ready to sign with a USB token.
+Name=Sign with a USB token
+Name[vi]=Ký số bằng USB token
+Comment=Sign these PDF files with the certificate on your USB token
+Comment[vi]=Ký các file PDF này bằng chứng thư số trong USB token
+Exec=/usr/bin/caramos-ky-pdf %F
+Icon-Name=application-certificate
+Selection=notnone
+Extensions=pdf;
+Quote=double
+Dependencies=python3;

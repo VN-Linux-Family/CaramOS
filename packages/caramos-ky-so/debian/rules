@@ -1,0 +1,28 @@
+#!/usr/bin/make -f
+
+include /usr/share/dpkg/default.mk
+
+# Pure Python and data. pyHanko is vendored under usr/lib/caramos-ky-so/vendor (pure Python; see VENDOR.md), and the
+# build needs no network.
+%:
+	dh $@
+
+override_dh_auto_build:
+	for po in po/*.po; do \
+	  lang=$$(basename $$po .po); \
+	  mkdir -p build/locale/$$lang/LC_MESSAGES; \
+	  msgfmt --check -o build/locale/$$lang/LC_MESSAGES/caramos-ky-so.mo $$po; \
+	done
+
+override_dh_auto_test:
+ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
+	PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests
+endif
+
+override_dh_auto_install:
+	mkdir -p debian/caramos-ky-so/usr/share/locale
+	cp -r build/locale/. debian/caramos-ky-so/usr/share/locale/
+
+override_dh_auto_clean:
+	rm -rf build
+	find . -name __pycache__ -prune -exec rm -rf {} +

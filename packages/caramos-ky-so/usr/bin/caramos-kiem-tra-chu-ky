@@ -1,0 +1,3 @@
+#!/bin/sh
+# Kiểm tra chữ ký PDF (caramos-ky-so): the signatures of a PDF file, checked against the bundled Vietnamese roots.
+exec /usr/bin/python3 -m caramos_ky_so.ui.apps check "$@"

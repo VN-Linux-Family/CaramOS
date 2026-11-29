@@ -275,6 +275,16 @@ packages/
 ├── caram-os-demo/
 │   ├── debian/
 │   └── ...
+├── caramos-ky-so/
+│   ├── README.md
+│   ├── Makefile
+│   ├── debian/
+│   ├── tests/
+│   └── usr/
+├── opensc/
+│   ├── README.md
+│   ├── Makefile
+│   └── patches/
 ├── printer-driver-captdriver/
 │   ├── README.md
 │   ├── Makefile
@@ -331,6 +341,22 @@ Workflow không commit và không đưa gì lên PPA. Khi có issue báo dựng 
 4. Thêm một migration mới trong `caramos-ota`, theo mẫu `20261126120000_computer_lab_veyon_4_11`, để máy Phòng máy tự lên bản này, rồi phát hành `caramos-ota`. Không có migration thì bản mới chỉ hiện trong Trình quản lý cập nhật.
 
 Issue báo không qua sẽ ghi bước bị dừng và phần cuối nhật ký. Sửa gói xong thì chạy lại workflow bằng tay (Run workflow, nhập version). Trên máy mình, `make check-upstream` làm đúng bước kiểm tra đó.
+
+### `caramos-ky-so/`
+
+Ký số CaramOS: hai công cụ "Kiểm tra chữ ký PDF" và "Ký PDF" (ký bằng USB token qua PKCS#11), cài từ bước Chữ ký số của App Center. pyHanko được kèm sẵn trong gói, vì Ubuntu 24.04 không có. Chứng thư gốc của NEAC và Ban Cơ yếu đi kèm chỉ dùng để kiểm tra giấy tờ, không vào kho chứng thư chung của máy. Gói đòi bản OpenSC của CaramOS ở `opensc/`. Test: `make test-docker`; dựng: `make source`, `make deb`; đưa lên PPA: `make upload`.
+
+Tài liệu chi tiết:
+
+- [caramos-ky-so/README.md](./caramos-ky-so/README.md)
+
+### `opensc/`
+
+OpenSC 0.25 của Ubuntu 24.04 cộng năm bản vá lấy từ dự án OpenSC. Có các bản vá này thì OpenSC đọc được token Feitian ePass2003 mà phần lớn nhà cung cấp chữ ký số ở Việt Nam phát (kiểu dữ liệu ENTERSAFE-ESPK, PR #3835 chưa được nhận vào mã chính thức), báo được số lần thử mã PIN, và nối lại kết nối bảo mật với token khi bị lỗi. Repo chỉ giữ bản vá và công thức: `make source` tải đúng gói nguồn của Ubuntu theo SHA-256 rồi thêm bản vá. Khi OpenSC phát hành bản có đủ các sửa lỗi này thì bỏ gói. Khi Ubuntu ra bản opensc mới hơn, phải dựng lại công thức trên bản đó, vì bản của Ubuntu sẽ thay bản của CaramOS trên máy người dùng.
+
+Tài liệu chi tiết:
+
+- [opensc/README.md](./opensc/README.md)
 
 ### `xfce4-docklike-plugin/` và `xfce4-caramos-plugin/`
 

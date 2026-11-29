@@ -1,0 +1,13 @@
+[Nemo Action]
+# Kiểm tra chữ ký số (caramos-ky-so): the signatures of this PDF file, in the "Kiểm tra chữ ký PDF" window.
+# Labels are translated here, as Nemo reads them from this file.
+Name=Check digital signatures
+Name[vi]=Kiểm tra chữ ký số
+Comment=See who signed this PDF file and whether the signatures are intact
+Comment[vi]=Xem ai đã ký file PDF này và chữ ký còn nguyên vẹn không
+Exec=/usr/bin/caramos-kiem-tra-chu-ky %F
+Icon-Name=security-high
+Selection=s
+Extensions=pdf;
+Quote=double
+Dependencies=python3;

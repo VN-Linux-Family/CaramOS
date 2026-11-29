@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Sign PDF
+Name[vi]=Ký PDF
+GenericName=Sign PDF files with a USB token
+GenericName[vi]=Ký số file PDF bằng USB token
+Comment=Sign PDF files with the certificate on your USB token, with a timestamp
+Comment[vi]=Ký file PDF bằng chứng thư số trong USB token, có dấu thời gian
+Keywords=signature;digital signature;PDF;token;chữ ký số;ký số;USB token;
+Exec=caramos-ky-pdf %F
+Icon=application-certificate
+Terminal=false
+Categories=Office;Utility;
+MimeType=application/pdf;
+StartupNotify=true

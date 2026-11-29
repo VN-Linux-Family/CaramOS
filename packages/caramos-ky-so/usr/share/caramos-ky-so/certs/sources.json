@@ -1,0 +1,170 @@
+{
+ "fetched": "2026-11-28",
+ "roots": [
+  {
+   "file": "neac-mic-sha1.pem",
+   "name_vi": "Chứng thư gốc quốc gia (MIC, SHA-1)",
+   "name_en": "Vietnam national root (MIC, SHA-1)",
+   "subject": "CN=MIC National Root CA,OU=National CA Center,O=Ministry of Information and Communications,C=VN",
+   "sha256": "CA918D635BB130BEC97639E6AABF7EDBC4EB1310F8058B9419F467AE0230AD8C",
+   "not_after": "2040-05-16",
+   "url": "https://rootca.gov.vn/crt/micnrca.crt",
+   "fetched": "2026-11-28",
+   "second_source": "https://dichvucong.ca.gov.vn/api/tainguyen/download/bndpde72eed47ecd4760bb821f40ab501131 (CACertUtil_20250428/CACertUtil.exe, same SHA-256)"
+  },
+  {
+   "file": "neac-sha256.pem",
+   "name_vi": "Chứng thư gốc quốc gia (SHA-256)",
+   "name_en": "Vietnam national root (SHA-256)",
+   "subject": "CN=Vietnam National Root CA,OU=National Centre of Digital Signature Authentication,O=Ministry of Information and Communications,C=VN",
+   "sha256": "BAC8BF609AB420A8EE1780D74F4DE5C7F7184959D2A7375B0A75E4C29F0908E7",
+   "not_after": "2039-04-15",
+   "url": "https://rootca.gov.vn/crt/vnrca256.p7b",
+   "fetched": "2026-11-28",
+   "second_source": "https://dichvucong.ca.gov.vn/api/tainguyen/download/bndpde72eed47ecd4760bb821f40ab501131 (CACertUtil_20250428/CACertUtil.exe, same SHA-256)"
+  },
+  {
+   "file": "neac-g3.pem",
+   "name_vi": "Chứng thư gốc quốc gia G3",
+   "name_en": "Vietnam national root G3",
+   "subject": "CN=Vietnam National Root CA G3,OU=National Electronic Authentication Centre,O=Ministry of Information and Communications,C=VN",
+   "sha256": "7B3269E7D79AEBBFAE5095F45BBB7074771E690CB7DF02B441062B12F7690ECE",
+   "not_after": "2049-06-20",
+   "url": "https://rootca.gov.vn/crt/vnrca-g3.p7b",
+   "fetched": "2026-11-28",
+   "second_source": null
+  },
+  {
+   "file": "neac-usbtoken.pem",
+   "name_vi": "Chứng thư gốc quốc gia cho USB token",
+   "name_en": "Vietnam national root for USB tokens",
+   "subject": "C=VN,O=MINISTRY OF SCIENCE AND TECHNOLOGY,OU=NATIONAL ELECTRONIC AUTHENTICATION CENTRE,CN=VIETNAM NATIONAL ROOT CA - USBTOKEN",
+   "sha256": "41803135F13A6359866E7E6F76DAFD598D496836944A52DD1FAD66B3BF2EE63B",
+   "not_after": "2050-11-19",
+   "url": "https://rootca.gov.vn/crt/vnrca-usbtoken.p7b",
+   "fetched": "2026-11-28",
+   "second_source": null
+  },
+  {
+   "file": "neac-remote-signing.pem",
+   "name_vi": "Chứng thư gốc quốc gia cho ký số từ xa",
+   "name_en": "Vietnam national root for remote signing",
+   "subject": "C=VN,O=MINISTRY OF SCIENCE AND TECHNOLOGY,OU=NATIONAL ELECTRONIC AUTHENTICATION CENTRE,CN=VIETNAM NATIONAL ROOT CA - RS",
+   "sha256": "12AFEBA2545F6FC0F31EC130F31BF2D16184A2B5B7CEBCB43CFD1BA35DD4EA46",
+   "not_after": "2050-11-19",
+   "url": "https://rootca.gov.vn/crt/vnrca-rs.p7b",
+   "fetched": "2026-11-28",
+   "second_source": null
+  },
+  {
+   "file": "neac-mobile-pki.pem",
+   "name_vi": "Chứng thư gốc quốc gia cho SIM ký số",
+   "name_en": "Vietnam national root for signing SIMs",
+   "subject": "C=VN,O=MINISTRY OF SCIENCE AND TECHNOLOGY,OU=NATIONAL ELECTRONIC AUTHENTICATION CENTRE,CN=VIETNAM NATIONAL ROOT CA - MOBILEPKI",
+   "sha256": "C75535D65C0FF7480A3D6F393D56DA5F7C92DDCC071F4E9166C3F8D660EF836C",
+   "not_after": "2050-11-19",
+   "url": "https://rootca.gov.vn/crt/vnrca-mobilepki.p7b",
+   "fetched": "2026-11-28",
+   "second_source": null
+  },
+  {
+   "file": "neac-tsa.pem",
+   "name_vi": "Chứng thư gốc quốc gia cho dấu thời gian",
+   "name_en": "Vietnam national root for timestamps",
+   "subject": "C=VN,O=MINISTRY OF SCIENCE AND TECHNOLOGY,OU=NATIONAL ELECTRONIC AUTHENTICATION CENTRE,CN=VIETNAM NATIONAL ROOT CA - TSA",
+   "sha256": "D343B3C5132F7D1676C3560025AEFEF036FCEEC073C33F18E075B3A21C8F8552",
+   "not_after": "2050-11-19",
+   "url": "https://rootca.gov.vn/crt/vnrca-tsa.p7b",
+   "fetched": "2026-11-28",
+   "second_source": null
+  },
+  {
+   "file": "neac-ema.pem",
+   "name_vi": "Chứng thư gốc quốc gia EMA",
+   "name_en": "Vietnam national root EMA",
+   "subject": "C=VN,O=MINISTRY OF SCIENCE AND TECHNOLOGY,OU=NATIONAL ELECTRONIC AUTHENTICATION CENTRE,CN=VIETNAM NATIONAL ROOT CA - EMA",
+   "sha256": "0D765AEDFE7B12C7D11C7B5737507F24DB22F8AFE24BE140EB5801CB0853A8F9",
+   "not_after": "2051-05-01",
+   "url": "https://rootca.gov.vn/crt/vnrca-ema.p7b",
+   "fetched": "2026-11-28",
+   "second_source": null
+  },
+  {
+   "file": "vgca-g1.pem",
+   "name_vi": "Ban Cơ yếu Chính phủ (G1)",
+   "name_en": "Government Cipher Committee (G1)",
+   "subject": "CN=Co quan chung thuc so chuyen dung Chinh phu (RootCA),O=Ban Co yeu Chinh phu,C=VN",
+   "sha256": "F7BC89054CEC7F12730D7B8CD3EB7955B163835087E5EB873EDFB584763B3F90",
+   "not_after": "2030-03-05",
+   "url": "https://dichvucong.ca.gov.vn/api/tainguyen/download/bndp344ea56bba2d4bb09ba001ae90339de1",
+   "fetched": "2026-11-28",
+   "second_source": "https://dichvucong.ca.gov.vn/api/tainguyen/download/bndpde72eed47ecd4760bb821f40ab501131 (CACertUtil_20250428/CACertUtil.exe, same SHA-256)"
+  },
+  {
+   "file": "vgca-g2.pem",
+   "name_vi": "Ban Cơ yếu Chính phủ (G2)",
+   "name_en": "Government Cipher Committee (G2)",
+   "subject": "CN=RootCA chuyên dùng Chính phủ G2,O=Ban Cơ yếu Chính phủ,C=VN",
+   "sha256": "F04BA4B459A7C9A1B971AD9B1CB833E695A80C79AEA63B174B66A70EDFE2FDB8",
+   "not_after": "2048-08-14",
+   "url": "https://dichvucong.ca.gov.vn/api/tainguyen/download/bndpcaeb9903b59f404facd03035d2c0d8c3",
+   "fetched": "2026-11-28",
+   "second_source": "https://dichvucong.ca.gov.vn/api/tainguyen/download/bndpde72eed47ecd4760bb821f40ab501131 (CACertUtil_20250428/CACertUtil.exe, same SHA-256)"
+  }
+ ],
+ "intermediates": [
+  {
+   "file": "neac-public-cas.pem",
+   "count": 85,
+   "source": "https://rootca.gov.vn/templates/<CA>.html (.p7b links) and https://rootca.gov.vn/crt/vnca-erd.p7b, https://rootca.gov.vn/crt/vnca-lta.p7b",
+   "fetched": "2026-11-28"
+  },
+  {
+   "file": "vgca-sub-cas.pem",
+   "count": 6,
+   "source": "https://dichvucong.ca.gov.vn/api/tainguyen/findbymanhom/CRL (download/<id>)",
+   "fetched": "2026-11-28"
+  },
+  {
+   "file": "vgca-cacertutil-cas.pem",
+   "count": 4,
+   "source": "https://dichvucong.ca.gov.vn/api/tainguyen/download/bndpde72eed47ecd4760bb821f40ab501131 (CACertUtil_20250428/CACertUtil.exe, CA certificates read as bytes)",
+   "fetched": "2026-11-28"
+  }
+ ],
+ "tsa_roots": [
+  {
+   "file": "digicert-trusted-root-g4.pem",
+   "name": "DigiCert Trusted Root G4",
+   "subject": "CN=DigiCert Trusted Root G4,OU=www.digicert.com,O=DigiCert Inc,C=US",
+   "sha256": "552F7BDCF1A7AF9E6CE672017F4F12ABF77240C78E761AC203D1D9D20AC89988",
+   "not_after": "2038-01-15",
+   "url": "http://cacerts.digicert.com/DigiCertTrustedRootG4.crt",
+   "fetched": "2026-11-28",
+   "second_source": "Ubuntu ca-certificates 20260816ubuntu0.24.04.2 (Mozilla's list), same SHA-256",
+   "use": "timestamps only, never a signer's trust"
+  },
+  {
+   "file": "sectigo-time-stamping-root-r46.pem",
+   "name": "Sectigo Public Time Stamping Root R46",
+   "subject": "CN=Sectigo Public Time Stamping Root R46,O=Sectigo Limited,C=GB",
+   "sha256": "4941B001B8A97E961B7817C9D9E960EC4B056BFC915A8C1AABF6EF6B3AC046A5",
+   "not_after": "2046-03-21",
+   "url": "http://crt.sectigo.com/SectigoPublicTimeStampingRootR46.p7c",
+   "fetched": "2026-11-28",
+   "second_source": "same public key as the R46 certificate (cross-signed by USERTrust) that timestamp.sectigo.com embeds in its timestamps (2026-11-28)",
+   "use": "timestamps only, never a signer's trust"
+  },
+  {
+   "file": "usertrust-rsa.pem",
+   "name": "USERTrust RSA Certification Authority",
+   "subject": "CN=USERTrust RSA Certification Authority,O=The USERTRUST Network,L=Jersey City,ST=New Jersey,C=US",
+   "sha256": "E793C9B02FD8AA13E21C31228ACCB08119643B749C898964B1746D46C3D4CBD2",
+   "not_after": "2038-01-18",
+   "url": "http://crt.sectigo.com/USERTrustRSACertificationAuthority.crt",
+   "fetched": "2026-11-28",
+   "second_source": "Ubuntu ca-certificates 20260816ubuntu0.24.04.2 (Mozilla's list), same SHA-256; also http://crt.usertrust.com/USERTrustRSACertificationAuthority.crt",
+   "use": "timestamps only, never a signer's trust"
+  }
+ ]
+}

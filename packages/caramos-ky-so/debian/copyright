@@ -1,0 +1,91 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: caramos-ky-so
+Source: https://github.com/VN-Linux-Family/CaramOS
+
+Files: *
+Copyright: 2026 Vietnam Linux Family
+License: GPL-3+
+
+Files: usr/lib/caramos-ky-so/vendor/pyhanko/*
+Copyright: 2020-2023 Matthias Valvekens
+ 2006-2008 Mathieu Fenniak and the PyPDF2 contributors (parts of pyhanko.pdf_utils)
+License: MIT and BSD-3-clause
+Comment: pyHanko 0.21.0, from the wheel pyHanko-0.21.0-py3-none-any.whl on PyPI,
+ SHA-256 0a4de2c26a55c85ee6da79fc995a7fc6a61b7520270f03251caf8977ba27ccb8
+ (sdist pyHanko-0.21.0.tar.gz, SHA-256
+ e5609fb8a0b8d60168999cffaa382f0361066cb429204ad2b76e84e6e7f5eb93).
+ The MIT text is in usr/lib/caramos-ky-so/vendor/licenses/pyHanko-0.21.0.LICENSE,
+ the PyPDF2 notice in pyHanko-0.21.0.LICENSE.PyPDF2.
+
+Files: usr/lib/caramos-ky-so/vendor/pyhanko_certvalidator/*
+Copyright: 2015-2018 Will Bond
+ 2020-2023 Matthias Valvekens
+License: MIT
+Comment: pyhanko-certvalidator 0.26.8, from the wheel
+ pyhanko_certvalidator-0.26.8-py3-none-any.whl on PyPI, SHA-256
+ 72a6872366fc7ceed0c7f5c61634e5ae5962ae75c169679b367aafcda9b9bdb9 (sdist SHA-256
+ 57c496cebfa5d5e4d3d300dbb4974c66e1a4d9ca4a7a978b20bc66fdeb9dbcdb).
+
+Files: usr/share/caramos-ky-so/certs/*
+Copyright: NEAC (Trung tâm Chứng thực điện tử quốc gia), Ban Cơ yếu Chính phủ and the
+ licensed certification authorities, who publish these certificates
+License: public-certificates
+Comment: Public CA certificates, published by their issuers for anyone to install and use
+ to check signatures; sources and SHA-256 fingerprints are in sources.json.
+
+License: GPL-3+
+ This program is free software: you can redistribute it and/or modify it under
+ the terms of the GNU General Public License as published by the Free Software
+ Foundation, either version 3 of the License, or (at your option) any later
+ version.
+ .
+ On Debian systems, the complete text of the GNU General Public License version
+ 3 can be found in /usr/share/common-licenses/GPL-3.
+
+License: MIT
+ Permission is hereby granted, free of charge, to any person obtaining a copy
+ of this software and associated documentation files (the "Software"), to deal
+ in the Software without restriction, including without limitation the rights
+ to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ copies of the Software, and to permit persons to whom the Software is
+ furnished to do so, subject to the following conditions:
+ .
+ The above copyright notice and this permission notice shall be included in all
+ copies or substantial portions of the Software.
+ .
+ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ SOFTWARE.
+
+License: BSD-3-clause
+ Redistribution and use in source and binary forms, with or without
+ modification, are permitted provided that the following conditions are
+ met:
+ .
+ * Redistributions of source code must retain the above copyright notice,
+ this list of conditions and the following disclaimer.
+ * Redistributions in binary form must reproduce the above copyright notice,
+ this list of conditions and the following disclaimer in the documentation
+ and/or other materials provided with the distribution.
+ * The name of the author may not be used to endorse or promote products
+ derived from this software without specific prior written permission.
+ .
+ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+ AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+ IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE
+ LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+ CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+ SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+ INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+ CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+ ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+ POSSIBILITY OF SUCH DAMAGE.
+
+License: public-certificates
+ These files are public key certificates. They contain no program code and are
+ distributed by their issuers so that anyone can verify signatures with them.

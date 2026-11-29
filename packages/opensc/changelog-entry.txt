@@ -1,0 +1,25 @@
+  * CaramOS: read and sign with the Feitian ePass2003 tokens that Vietnamese
+    certificate authorities issue, and tell the user how many PIN tries are
+    left. Tested on CaramOS 1.5.2 with emulated tokens only, not yet with a
+    real token.
+    - caramos-0001-epass2003-pin-info-backport-867f25a4.patch: backport of
+      upstream commit 867f25a4. The epass2003 driver answers a PIN info query
+      with the token's retry counter, so PKCS#11 applications (Ky so CaramOS)
+      can warn "few tries left", "last try" or "locked" before the token
+      locks. Before, the driver returned an error for every info query.
+    - caramos-0002-sm-retry-after-6988-ca31e3b1.patch,
+      caramos-0003-epass2003-reestablish-sm-64184620.patch and
+      caramos-0004-sm-check-open-on-retry-bf9e8190.patch: upstream pull
+      request #3921. When another program opens the token, the card drops
+      this program's secure messaging session and answers 6988; OpenSC now
+      opens a new session and sends the command again instead of failing the
+      signature with CKR_GENERAL_ERROR.
+    - caramos-0005-epass2003-mscp-pkcs15-emulator-pr3835.patch: upstream pull
+      request #3835, adapted to 0.25. Tokens set up by Feitian's Windows
+      middleware, which the Vietnamese CAs ship, keep their certificates and
+      keys under DF 3F00/2003 ("ENTERSAFE-ESPK") instead of a PKCS#15 tree;
+      OpenSC reported them as "token not recognized". This patch reads that
+      layout and signs with its keys. The pull request is not merged
+      upstream yet.
+    - Patches 0001 to 0004 are merged upstream after 0.27.1 and are not in
+      any release yet.

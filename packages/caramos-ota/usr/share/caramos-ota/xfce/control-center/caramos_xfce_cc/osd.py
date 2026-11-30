@@ -29,12 +29,6 @@ ICON_SIZE = 20
 ABOVE_DOCK = 48 + 24  # the bar's bottom edge: 24 px above the 48 px dock
 
 
-def percent_text(fraction: float) -> str:
-    """The level as people read it on Windows: "45%"."""
-
-    return f"{round(max(0.0, min(fraction, 1.0)) * 100)}%"
-
-
 class Osd(Gtk.Window):
     def __init__(self) -> None:
         super().__init__(type=Gtk.WindowType.POPUP)
@@ -68,7 +62,7 @@ class Osd(Gtk.Window):
         w.set_icon(self.image, icon_name)
         self.level.set_value(0 if muted else max(0.0, min(fraction, 1.0)))
         # Muted: the bar is empty, the number stays (greyed), the level the key brings back.
-        self.percent.set_text(percent_text(fraction))
+        self.percent.set_text(w.percent_text(fraction))
         w.set_class(self.percent, "muted", muted)
         w.set_class(self, "dark", dark)
         self.card.show_all()

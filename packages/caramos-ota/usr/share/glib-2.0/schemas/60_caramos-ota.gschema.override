@@ -24,3 +24,9 @@ exec-arg='-x'
 # opens from its icon and the menu. An account that set the key itself keeps its choice.
 [com.linuxmint.updates]
 show-welcome-page=false
+
+# Calculator (gnome-calculator) groups the digits of long numbers with the thousands separator of the computer's
+# number format, 1.234.567 in Vietnamese, so they read at a glance (ticket H-1235). GNOME's default leaves them in
+# one run. An account that set the key itself keeps its choice.
+[org.gnome.calculator]
+show-thousands=true

@@ -84,8 +84,16 @@ class Pill(Gtk.Button):
         self.connect("clicked", lambda *_: on_click())
 
 
+def percent_text(fraction: float) -> str:
+    """A level as people read it on Windows, "45%": beside each slider (ticket H-1228) and in the sound level of the
+    sound keys (osd.py)."""
+
+    return f"{round(max(0.0, min(fraction, 1.0)) * 100)}%"
+
+
 class SliderRow(Gtk.Box):
-    """Icon (click to mute), slider, and an arrow for the device list. set_value() does not call on_change."""
+    """Icon (click to mute), slider, its value, and an arrow for the device list. set_value() does not call
+    on_change."""
 
     def __init__(self, icon_name: str, name: str, on_change: Callable[[float], None],
                  on_icon: Callable[[], None] | None = None, on_details: Callable[[], None] | None = None) -> None:
@@ -113,6 +121,13 @@ class SliderRow(Gtk.Box):
         self.scale.connect("button-release-event", self._release)
         self.pack_start(self.scale, True, True, 0)
 
+        # As wide as "100%" and right-aligned, so the track does not move as the value changes.
+        self.value_label = styled(Gtk.Label(label=percent_text(0)), "caramos-cc-slider-value")
+        self.value_label.set_width_chars(4)
+        self.value_label.set_xalign(1.0)
+        self.value_label.set_valign(Gtk.Align.CENTER)
+        self.pack_start(self.value_label, False, False, 0)
+
         self.details_button = None
         if on_details:
             self.details_button = styled(Gtk.Button(), "caramos-cc-audio-disclosure")
@@ -135,6 +150,7 @@ class SliderRow(Gtk.Box):
         return False
 
     def _changed(self, scale: Gtk.Scale) -> None:
+        self.value_label.set_text(percent_text(scale.get_value()))
         self.on_change(scale.get_value())
 
     def set_value(self, value: float) -> None:
@@ -142,6 +158,7 @@ class SliderRow(Gtk.Box):
             return
         with self.scale.handler_block(self._handler):
             self.scale.set_value(max(0.0, min(value, 1.0)))
+        self.value_label.set_text(percent_text(self.scale.get_value()))
 
     def set_icon_name(self, name: str) -> None:
         set_icon(self.image, name)

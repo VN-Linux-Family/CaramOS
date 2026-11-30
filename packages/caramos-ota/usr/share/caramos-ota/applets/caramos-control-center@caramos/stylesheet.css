@@ -111,14 +111,26 @@
   color: rgba(48, 48, 48, 0.78);
 }
 
+/* The slider's value beside it (ticket H-1228): right-aligned and as wide as "100%", so the track keeps its length as
+   the value changes. */
+.caramos-cc-slider-value {
+  font-size: 0.86em;
+  min-width: 2.7em;
+  text-align: right;
+  color: rgba(60, 60, 60, 0.72);
+}
+
 /* The slider's drawing area (Cinnamon's .popup-slider-menu-item) reads the -slider-* colours itself, from the theme;
    they are not inherited from this item, so the active colour is set on the drawing area. */
 .caramos-cc-slider-item .popup-slider-menu-item {
+  min-width: 150px;
   -slider-active-background-color: #f59f22;
 }
 
+/* 210 px up to CaramOS 1.5.2.5, when the value beside the slider came (ticket H-1228): with less here and on the
+   drawing area below (the theme gives it 15em), the popup keeps its width, as the Xfce card keeps its 362 px. */
 .caramos-cc-slider-item {
-  min-width: 210px;
+  min-width: 160px;
   -slider-active-background-color: #f59f22;
   -slider-background-color: rgba(0, 0, 0, 0.14);
   -slider-border-color: transparent;
@@ -634,6 +646,7 @@
 }
 
 .caramos-cc-popup.caramos-cc-dark .caramos-cc-tile-subtitle,
+.caramos-cc-popup.caramos-cc-dark .caramos-cc-slider-value,
 .caramos-cc-popup.caramos-cc-dark .caramos-cc-expand-empty {
   color: rgba(220, 220, 224, 0.72);
 }

@@ -68,6 +68,14 @@ window.caramos-cc {
   color: rgba(48, 48, 48, 0.78);
 }
 
+/* The slider's value beside it (ticket H-1228): right-aligned in the width of "100%" (widgets.SliderRow), with
+   figures of one width, so the track keeps its length as the value changes. */
+.caramos-cc-slider-value {
+  font-size: 0.86em;
+  font-feature-settings: "tnum";
+  color: rgba(60, 60, 60, 0.72);
+}
+
 .caramos-cc-slider-icon-button {
   min-width: 24px;
   min-height: 24px;
@@ -383,6 +391,7 @@ window.caramos-cc {
 }
 
 .dark .caramos-cc-tile-subtitle,
+.dark .caramos-cc-slider-value,
 .dark .caramos-cc-expand-empty,
 .dark .caramos-cc-detail-key {
   color: rgba(220, 220, 224, 0.72);

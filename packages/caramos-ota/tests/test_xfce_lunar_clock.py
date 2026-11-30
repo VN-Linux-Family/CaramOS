@@ -271,11 +271,47 @@ class ControlCenterTests(unittest.TestCase):
         # Gtk.Window.move places the card: a method of that name in the calendar would hide it.
         self.assertNotRegex(self.source("calendar_popup.py"), r"\n    def move\(")
 
-    def test_the_clock_waits_for_the_panel(self) -> None:
-        # A clock taken out of the settings is on the taskbar until the panel starts again: the Control Center's
-        # shows only once that happened, never beside it.
-        source = self.source("backends/panelclock.py")
-        self.assertIn("if self.xfce_clock or not WATCHED.fullmatch(prop):\n            return", source)
+
+class FakePanelSettings:
+    """The xfce4-panel channel of xfconf, as PanelClock reads it: the panels, their plugins and the plugins' types."""
+
+    def __init__(self, plugin_ids: dict[int, list[int]], names: dict[int, str]) -> None:
+        self.plugin_ids = {panel: list(ids) for panel, ids in plugin_ids.items()}
+        self.names = dict(names)
+        self.handler = None
+
+    def connect(self, signal: str, handler: object) -> None:
+        assert signal == "property-changed", signal
+        self.handler = handler
+
+    def get_arrayv(self, prop: str) -> list[int] | None:
+        if prop == "/panels":
+            return sorted(self.plugin_ids)
+        found = re.fullmatch(r"/panels/panel-(\d+)/plugin-ids", prop)
+        return list(self.plugin_ids.get(int(found.group(1)), [])) if found else None
+
+    def get_string(self, prop: str, default: str) -> str:
+        found = re.fullmatch(r"/plugins/plugin-(\d+)", prop)
+        return self.names.get(int(found.group(1)), default) if found else default
+
+    # What xfce4-panel does: adding a plugin writes its type, then the panel's list; removing it deletes its settings
+    # (the value is gone), then writes the list.
+    def add(self, panel: int, plugin: int, name: str) -> None:
+        self.names[plugin] = name
+        self.handler(self, f"/plugins/plugin-{plugin}", name)
+        self.plugin_ids[panel].append(plugin)
+        self.handler(self, f"/panels/panel-{panel}/plugin-ids", None)
+
+    def remove(self, panel: int, plugin: int) -> None:
+        del self.names[plugin]
+        self.handler(self, f"/plugins/plugin-{plugin}", None)
+        self.plugin_ids[panel].remove(plugin)
+        self.handler(self, f"/panels/panel-{panel}/plugin-ids", None)
+
+    # What migration 20261120100400 does while the panel runs: a new list, the plugin's settings stay.
+    def leave_out(self, panel: int, plugin: int) -> None:
+        self.plugin_ids[panel].remove(plugin)
+        self.handler(self, f"/panels/panel-{panel}/plugin-ids", None)
 
 
 class PanelClockTests(unittest.TestCase):
@@ -284,6 +320,61 @@ class PanelClockTests(unittest.TestCase):
             self.panelclock = importlib.import_module("caramos_xfce_cc.backends.panelclock")
         except ImportError:
             self.skipTest("PyGObject is unavailable")
+
+    def watch(self, plugin_ids: dict[int, list[int]], names: dict[int, str]) -> tuple[FakePanelSettings, object, list]:
+        settings = FakePanelSettings(plugin_ids, names)
+        clock = self.panelclock.PanelClock(settings)
+        changes: list[bool] = []
+        clock.connect("changed", lambda source: changes.append(source.xfce_clock))
+        return settings, clock, changes
+
+    def test_xfce_clock_added_then_removed(self) -> None:
+        # Ticket H-1230: adding Xfce's clock to the right island hid the lunar one, and taking it out again left no
+        # clock until the next login. The panel shows and removes what is added in it at once, and so does this.
+        settings, clock, changes = self.watch({1: [1], 2: [2], 3: [3, 5, 6]}, NAMES)
+        self.assertFalse(clock.xfce_clock)
+        settings.add(3, 9, "clock")
+        self.assertTrue(clock.xfce_clock)
+        settings.remove(3, 9)
+        self.assertFalse(clock.xfce_clock)
+        self.assertEqual([True, False], changes)
+
+    def test_xfce_clock_of_the_last_login_removed(self) -> None:
+        settings, clock, changes = self.watch({1: [1], 2: [2], 3: [3, 4, 5, 6]}, NAMES)
+        self.assertTrue(clock.xfce_clock)
+        settings.remove(3, 4)
+        self.assertFalse(clock.xfce_clock)
+        self.assertEqual([False], changes)
+
+    def test_the_migration_waits_for_the_panel(self) -> None:
+        # A clock only left out of the list is on the taskbar until the panel starts again: never two clocks.
+        settings, clock, changes = self.watch({1: [1], 2: [2], 3: [3, 4, 5, 6]}, NAMES)
+        settings.leave_out(3, 4)
+        self.assertTrue(clock.xfce_clock)
+        self.assertEqual([], changes)
+
+    def test_other_plugins_change_nothing(self) -> None:
+        settings, clock, changes = self.watch({1: [1], 2: [2], 3: [3, 4, 5, 6]}, NAMES)
+        settings.remove(3, 6)
+        settings.add(2, 10, "separator")
+        self.assertTrue(clock.xfce_clock)
+        settings.remove(3, 4)
+        settings.add(1, 11, "launcher")
+        self.assertFalse(clock.xfce_clock)
+        self.assertEqual([False], changes)
+
+    def test_one_of_two_xfce_clocks_removed(self) -> None:
+        settings, clock, changes = self.watch({1: [1, 8], 2: [2], 3: [3, 4, 5, 6]}, {**NAMES, 8: "clock"})
+        settings.remove(3, 4)
+        self.assertTrue(clock.xfce_clock, "the clock of panel 1 is still there")
+        settings.remove(1, 8)
+        self.assertFalse(clock.xfce_clock)
+        self.assertEqual([False], changes)
+
+    def test_without_xfconf(self) -> None:
+        with mock.patch.object(self.panelclock.PanelClock, "_open", return_value=None):
+            clock = self.panelclock.PanelClock()
+        self.assertFalse(clock.xfce_clock)
 
     def test_any_panel_in_use(self) -> None:
         shown = self.panelclock.xfce_clock_shown

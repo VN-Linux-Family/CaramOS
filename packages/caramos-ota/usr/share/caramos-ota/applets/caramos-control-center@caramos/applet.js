@@ -2062,6 +2062,11 @@ function createHeaderPill(iconName, text, onClick) {
     return button;
 }
 
+// The value written beside a slider (ticket H-1228): "45%", from the slider's 0 to 1.
+function percentText(value) {
+    return `${Math.round(value * 100)}%`;
+}
+
 function createSliderRow(iconName, labelText, initialValue, onChanged, onIconClicked, onDragChanged, onDetails) {
     const row = new St.BoxLayout({ vertical: false, style_class: 'caramos-cc-slider-row' });
     setAccessibleName(row, labelText);
@@ -2082,12 +2087,22 @@ function createSliderRow(iconName, labelText, initialValue, onChanged, onIconCli
     setAccessibleName(slider.actor, labelText);
     slider.actor.add_style_class_name('caramos-cc-slider-item');
     slider.actor.set_x_expand(true);
-    slider.connect('value-changed', (_item, value) => onChanged(Math.round(value * 100)));
+    // The slider's value beside it, as wide as "100%" (stylesheet.css), so the track does not move as it changes.
+    const valueLabel = new St.Label({
+        text: percentText(initialValue / 100),
+        style_class: 'caramos-cc-slider-value',
+        y_align: Clutter.ActorAlign.CENTER,
+    });
+    slider.connect('value-changed', (_item, value) => {
+        valueLabel.set_text(percentText(value));
+        onChanged(Math.round(value * 100));
+    });
     if (onDragChanged) {
         slider.connect('drag-begin', () => onDragChanged(true));
         slider.connect('drag-end', () => onDragChanged(false));
     }
     row.add_child(slider.actor);
+    row.add_child(valueLabel);
 
     let detailsButton = null;
     if (onDetails) {
@@ -2104,7 +2119,13 @@ function createSliderRow(iconName, labelText, initialValue, onChanged, onIconCli
         row.add_child(detailsButton);
     }
 
-    return { actor: row, slider, icon, iconButton, detailsButton, enabled: true };
+    return { actor: row, slider, valueLabel, icon, iconButton, detailsButton, enabled: true };
+}
+
+// Moves a slider of createSliderRow and the value beside it (the slider's setValue does not say value-changed).
+function setSliderValue(row, value) {
+    row.slider.setValue(value);
+    row.valueLabel.set_text(percentText(value));
 }
 
 function setSliderEnabled(row, enabled) {
@@ -3681,14 +3702,14 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
         if (!this._audioSliderDragging.output && !this._outputVolumeApplyId) {
             const displayedVolume = this._outputVolumePending === null ? volume : this._outputVolumePending;
             this._updatingSliders = true;
-            this._volumeRow.slider.setValue(displayedVolume / 100);
+            setSliderValue(this._volumeRow, displayedVolume / 100);
             this._updatingSliders = false;
             this._outputVolumePending = null;
         }
         if (!this._audioSliderDragging.input && !this._inputVolumeApplyId) {
             const displayedMic = this._inputVolumePending === null ? mic : this._inputVolumePending;
             this._updatingSliders = true;
-            this._micRow.slider.setValue(displayedMic / 100);
+            setSliderValue(this._micRow, displayedMic / 100);
             this._updatingSliders = false;
             this._inputVolumePending = null;
         }
@@ -3850,7 +3871,7 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
             const write = this._ddcWrites.get(display.bus);
             if (!row || (write && (write.busy || write.pending !== null))) continue;
             this._updatingSliders = true;
-            row.slider.setValue(display.percent / 100);
+            setSliderValue(row, display.percent / 100);
             this._updatingSliders = false;
         }
     }
@@ -4062,7 +4083,7 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
         this._brightnessRow.actor.show();
         if (this._brightnessSliderDragging || this._brightnessApplyId || this._brightnessInFlight || this._brightnessPending !== null) return;
         this._updatingSliders = true;
-        this._brightnessRow.slider.setValue(percent / 100);
+        setSliderValue(this._brightnessRow, percent / 100);
         this._updatingSliders = false;
     }
 

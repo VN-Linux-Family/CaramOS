@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-PRODUCT_VERSION = "1.5.2.5"
+PRODUCT_VERSION = "1.5.2.6"
 
 # What each recent version changes besides its migrations: a version that changes CaramOS's own programs, such as a
 # hotfix (docs/release-version-tracking.md). Newest first: (version, title_vi, title_en, notes_vi, notes_en).
@@ -12,6 +12,27 @@ PRODUCT_VERSION = "1.5.2.5"
 # shows these rows instead of "Thông tin phiên bản". Add an entry with each such version, keep the ones computers
 # still update from, and drop older ones. tools/prepare-release.py changes only PRODUCT_VERSION.
 RELEASE_HISTORY: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], ...] = (
+    (
+        "1.5.2.6",
+        "Số phần trăm cạnh thanh âm lượng và độ sáng",
+        "Percentages beside the volume and brightness sliders",
+        (
+            "Trung tâm điều khiển hiện số phần trăm cạnh các thanh âm lượng, micrô và độ sáng. Bản Xfce thấy ngay sau "
+            "khi cập nhật, bản Cinnamon thấy từ lần đăng nhập sau.",
+            "Bản Xfce: thêm đồng hồ của Xfce vào thanh tác vụ rồi gỡ ra thì đồng hồ có lịch âm hiện lại ngay, không "
+            "phải chờ đăng nhập lại.",
+            "Ứng dụng Máy tính ngăn chữ số của số dài theo hàng nghìn, ví dụ 1.234.567.",
+            "App Center có thêm Bộ gõ tiếng Trung (Pinyin) ở bước Tiện ích thường dùng.",
+        ),
+        (
+            "The Control Center shows the percentage beside the volume, microphone and brightness sliders. On Xfce it "
+            "shows right after the update, on Cinnamon from the next login.",
+            "Xfce edition: after Xfce's own clock is added to the taskbar and taken out again, the clock with the "
+            "lunar calendar comes back at once, without logging in again.",
+            "The Calculator app groups the digits of long numbers by thousands, such as 1,234,567.",
+            "The App Center offers Chinese input (Pinyin) in its Everyday tools step.",
+        ),
+    ),
     (
         "1.5.2.5",
         "Mỗi bản cập nhật nhỏ có ghi chú riêng",
@@ -53,6 +74,36 @@ RELEASE_HISTORY: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], .
         (
             "The computer checks for updates about 15 minutes after each start, besides the check at midnight. Office "
             "and school computers that are off before midnight now get fixes on the day they are used.",
+        ),
+    ),
+    (
+        "1.5.2.2",
+        "Thanh âm lượng bản Xfce hiện đúng sau khi máy tự cập nhật",
+        "The Xfce sound level looks right after an automatic update",
+        (
+            "Bản Xfce: máy tự cập nhật trong lúc bạn đang dùng thì thanh âm lượng không còn hiện trong một khung cao "
+            "cho tới lần đăng nhập sau. Bản cập nhật nào đổi Trung tâm điều khiển thì Trung tâm điều khiển khởi động "
+            "lại ngay sau khi cài: đồng hồ và nút của nó tắt đi vài giây rồi hiện lại.",
+        ),
+        (
+            "Xfce edition: when the computer updates itself while you work, the sound level no longer shows in a tall "
+            "box until the next login. An update that changes the Control Center starts it again as soon as it is "
+            "installed: the clock and its button go away for a few seconds, then come back.",
+        ),
+    ),
+    (
+        "1.5.2.1",
+        "Máy dùng bản cũ tự lên bản mới; máy Cinnamon không còn thấy mục cập nhật của Xfce",
+        "Older computers update themselves; Cinnamon no longer lists an Xfce update",
+        (
+            "Máy còn ở CaramOS 1.3.3 trở về trước cài bản cập nhật ở lần khởi động sau, trước màn hình đăng nhập, một "
+            "lần duy nhất. Máy Cinnamon không còn thấy mục “Thông báo hiện ở góc dưới bên phải”, vốn chỉ dành cho "
+            "bản Xfce.",
+        ),
+        (
+            "Computers on CaramOS 1.3.3 or older install the update at the next start, before the login screen, once. "
+            "Cinnamon computers no longer list “Notifications at the bottom right”, which is only for the Xfce "
+            "edition.",
         ),
     ),
 )

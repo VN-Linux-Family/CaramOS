@@ -162,6 +162,50 @@ class StyleTests(unittest.TestCase):
         self.assertEqual("", result.stdout)
 
 
+class SliderValueTests(unittest.TestCase):
+    """Each slider of the popup writes its value beside it (ticket H-1228), as the Cinnamon applet does."""
+
+    def test_the_value_sits_between_the_slider_and_the_arrow(self) -> None:
+        source = (PACKAGE / "widgets.py").read_text(encoding="utf-8")
+        order = [source.index(text) for text in ("self.pack_start(self.scale", "self.pack_start(self.value_label",
+                                                 "self.pack_start(self.details_button")]
+        self.assertEqual(sorted(order), order)
+        self.assertIn("self.value_label.set_width_chars(4)", source)
+        css = (PACKAGE / "style.css").read_text(encoding="utf-8")
+        for selector in (".caramos-cc-slider-value {", ".dark .caramos-cc-slider-value,"):
+            self.assertIn(selector, css)
+
+    @unittest.skipUnless(HAVE_GI, "PyGObject is unavailable")
+    def test_the_value_follows_the_slider(self) -> None:
+        # In a process of its own: other tests load GTK 4, and a process has one GTK.
+        check = textwrap.dedent('''\
+            import sys
+            import gi
+            try:
+                gi.require_version("Gtk", "3.0")
+                from gi.repository import Gtk
+            except (ImportError, ValueError):
+                sys.exit(77)
+            sys.path.insert(0, sys.argv[1])
+            from caramos_xfce_cc import widgets
+            changes = []
+            row = widgets.SliderRow("audio-volume-high-symbolic", "Volume", changes.append, on_details=lambda: None)
+            print(row.value_label.get_text())
+            row.set_value(0.449)
+            print(row.value_label.get_text(), changes)
+            row.scale.set_value(0.7)  # as when someone drags it
+            print(row.value_label.get_text(), changes)
+            row.set_value(1.4)
+            print(row.value_label.get_text())
+            ''')
+        result = subprocess.run([sys.executable, "-c", check, str(CC_DIR)], text=True, capture_output=True,
+                                timeout=60)
+        if result.returncode == 77:
+            self.skipTest("GTK 3 is unavailable")
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual(["0%", "45% []", "70% [0.7]", "100%"], result.stdout.splitlines())
+
+
 class SoundKeyTests(unittest.TestCase):
     """caramos-volume, with wpctl and gdbus replaced by fakes that write down how they were called."""
 
@@ -386,16 +430,17 @@ class PowerTests(unittest.TestCase):
 class OsdTests(unittest.TestCase):
     """The sound level of the sound keys (ticket H-1216): a slim bar with the percentage, and every level shows."""
 
-    def osd_function(self, name: str):
-        source = (PACKAGE / "osd.py").read_text(encoding="utf-8")
+    def module_function(self, module: str, name: str):
+        source = (PACKAGE / module).read_text(encoding="utf-8")
         tree = ast.parse(source)
         node = next(item for item in tree.body if isinstance(item, ast.FunctionDef) and item.name == name)
         namespace: dict = {}
-        exec(compile(ast.Module(body=[node], type_ignores=[]), "osd.py", "exec"), namespace)  # noqa: S102
+        exec(compile(ast.Module(body=[node], type_ignores=[]), module, "exec"), namespace)  # noqa: S102
         return namespace[name]
 
     def test_the_percentage(self) -> None:
-        percent_text = self.osd_function("percent_text")
+        # The sliders of the popup write the same (ticket H-1228).
+        percent_text = self.module_function("widgets.py", "percent_text")
         self.assertEqual("0%", percent_text(0.0))
         self.assertEqual("4%", percent_text(0.04))
         self.assertEqual("45%", percent_text(0.449))
@@ -408,6 +453,7 @@ class OsdTests(unittest.TestCase):
         order = [source.index(f"self.card.pack_start(self.{name}") for name in ("image", "level", "percent")]
         self.assertEqual(sorted(order), order)
         self.assertIn('w.set_class(self.percent, "muted", muted)', source)
+        self.assertIn("self.percent.set_text(w.percent_text(fraction))", source)
 
     def test_every_level_shows(self) -> None:
         # Cinnamon-Delight gives a level bar's block a 32 px minimum: every level under about a third looked the same.

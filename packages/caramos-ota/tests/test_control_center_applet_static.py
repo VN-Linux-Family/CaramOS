@@ -26,6 +26,21 @@ class ControlCenterAppletStaticTests(unittest.TestCase):
             self.skipTest("node is unavailable")
         subprocess.run([node, "--check", str(APPLET_JS)], check=True, capture_output=True, text=True)
 
+    def test_each_slider_writes_its_value(self) -> None:
+        # Ticket H-1228: "45%" beside the volume, microphone, brightness and monitor sliders. The slider's setValue
+        # does not say value-changed, so every move made by the applet goes through setSliderValue.
+        row = re.search(r"function createSliderRow\([^)]*\) \{([\s\S]*?)\n\}\n", self.source)
+        self.assertIsNotNone(row)
+        body = row.group(1)
+        self.assertLess(body.index("row.add_child(slider.actor);"), body.index("row.add_child(valueLabel);"))
+        self.assertLess(body.index("row.add_child(valueLabel);"), body.index("row.add_child(detailsButton);"))
+        self.assertIn("valueLabel.set_text(percentText(value));", body)
+        outside = self.source.replace("    row.slider.setValue(value);\n", "")
+        self.assertNotRegex(outside, r"\.slider\.setValue\(")
+        self.assertEqual(4, self.source.count("setSliderValue(") - 1)
+        self.assertIn(".caramos-cc-slider-value {", self.css)
+        self.assertIn(".caramos-cc-popup.caramos-cc-dark .caramos-cc-slider-value,", self.css)
+
     def test_no_sync_runtime_commands(self) -> None:
         self.assertNotIn("_fallbackNetworkState", self.source)
         self.assertNotIn("spawn_sync", self.source)

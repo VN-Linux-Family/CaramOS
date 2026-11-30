@@ -1,3 +1,31 @@
+caramos-ota (1.5.2.6-0caramos1) noble; urgency=medium
+
+  * CaramOS 1.5.2.6, from the tickets of an Xfce user:
+    - Xfce: the Control Center's clock, with the lunar calendar, comes back
+      as soon as Xfce's own clock plugin is taken out of a panel (ticket
+      H-1230). Adding Xfce's clock hides it, and up to 1.5.2.5 it came back
+      only at the next login, so the taskbar had no clock until then. The
+      panel deletes the settings of a plugin it removes (/plugins/plugin-N),
+      which backends/panelclock.py now watches. A clock only left out of
+      plugin-ids, as migration 20261120100400 does while the panel runs, is
+      still on the taskbar, so the Control Center's still waits for the
+      panel's restart then.
+    - Both editions: the Control Center writes each slider's value beside
+      it, "45%": volume, microphone, brightness and each monitor's
+      brightness (ticket H-1228). The Xfce sound level of the sound keys
+      shares the function (widgets.percent_text).
+    - Calculator groups the digits of long numbers by thousands, in the
+      computer's number format (org.gnome.calculator show-thousands in the
+      package's gschema override; ticket H-1235). Accounts that set the key
+      keep their choice.
+  * The Update Center's rows for small updates (RELEASE_HISTORY) also cover
+    1.5.2.1 and 1.5.2.2, so a computer updating from 1.5.2 or older sees the
+    notes of each one it skipped.
+  * App Center 0.5.1, which the daily check installs: Bộ gõ tiếng Trung
+    (Chinese input, Pinyin) in the "Tiện ích thường dùng" step (ticket H-1232).
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Mon, 30 Nov 2026 10:43:45 +0700
+
 caramos-ota (1.5.2.5-0caramos1) noble; urgency=medium
 
   * CaramOS 1.5.2.5 (owner, 2026-11-29): the Update Center and "Xem có gì

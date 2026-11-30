@@ -1,0 +1,25 @@
+{
+  "schema": 2,
+  "unattended": "anytime",
+  "codename": "noble",
+  "channel": "stable",
+  "severity": "normal",
+  "size": "Veyon trên máy giáo viên (khoảng 2 MB)",
+  "size_en": "Veyon on the teacher's computer (about 2 MB)",
+  "title": "Phòng máy: chiếu đúng màn hình chính, hỏi lại trước khi tắt máy",
+  "summary": "Máy giáo viên có thêm máy chiếu hay màn hình thứ hai thì Chiếu màn hình (Demo) mặc định chiếu màn hình chính, nên máy học sinh thấy đầy màn hình. Veyon Master hỏi lại trước khi tắt, khởi động lại hay đăng xuất các máy.",
+  "title_en": "Computer Lab: Demo shows the main screen, power actions ask first",
+  "summary_en": "On a teacher's computer with a projector or a second monitor, Demo shares the main screen by default, so the students see it full screen. Veyon Master asks before it powers down, reboots or logs off the computers.",
+  "release_notes_vi": [
+    "Trước đây, máy giáo viên nối thêm máy chiếu hay màn hình thứ hai ở chế độ mở rộng thì Chiếu màn hình (Demo) chiếu cả hai màn hình cạnh nhau: máy học sinh chỉ hiện hình ở nửa trên, phía dưới đen. Veyon không nhớ lựa chọn màn hình, nên lần nào mở Veyon Master cũng bị lại.",
+    "Giờ Demo mặc định chiếu màn hình chính của giáo viên. Muốn chiếu màn hình khác hay cả hai, bấm mũi tên nhỏ dưới nút Demo rồi chọn.",
+    "Bấm Tắt máy (Power down), Khởi động lại (Reboot) hay Đăng xuất (Log off) cho cả phòng thì Veyon Master hỏi lại trước, để không lỡ tay tắt nhầm, kể cả máy của giáo viên nếu máy đó cũng nằm trong phòng.",
+    "Chỉ máy giáo viên trong Phòng máy cập nhật; máy học sinh không thay đổi. Nếu Veyon Master đang mở, đóng rồi mở lại để dùng bản mới."
+  ],
+  "release_notes_en": [
+    "Before, on a teacher's computer with a projector or a second monitor set to extend the desktop, Demo shared both screens side by side: the students' computers showed them only in the top half, with black below. Veyon does not remember the screen choice, so it happened again every time Veyon Master opened.",
+    "Now Demo shares the teacher's main screen by default. To share another screen or all of them, click the small arrow under the Demo button and pick one.",
+    "Power down, Reboot and Log off for the whole room now ask first in Veyon Master, so one wrong click no longer turns computers off, including a teacher's computer that is in the room too.",
+    "Only the teacher's computer in the Computer Lab updates; the students' computers do not change. If Veyon Master is open, close it and open it again to use the new version."
+  ]
+}

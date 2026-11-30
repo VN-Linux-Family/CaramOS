@@ -1,0 +1,118 @@
+Description: Demo shares the primary screen when the computer has several
+ On a teacher's computer with more than one screen, such as a projector beside
+ the monitor, the Demo menu's default is "All screens": the students' computers
+ then show the screens side by side, squeezed into the top part of their
+ screens, with a black band below. The choice is not remembered, so the default
+ comes back every time Veyon Master opens. Seen in a CaramOS computer lab on
+ 2026-11-30 with Veyon 4.11.5.
+ .
+ Default to the primary screen when there is more than one screen. A choice
+ the teacher makes under the Demo button ("All screens" or another screen)
+ still holds for the rest of the session; until then the default follows a
+ screen that is added or removed, or a new primary screen.
+Author: Vietnam Linux Family <developer@vietnamlinuxfamily.net>
+Forwarded: no
+Last-Update: 2026-11-30
+---
+--- a/plugins/demo/DemoFeaturePlugin.h
++++ b/plugins/demo/DemoFeaturePlugin.h
+@@ -109,6 +109,8 @@
+ 	void updateFeatures();
+ 
+ 	QRect viewportFromScreenSelection() const;
++	int primaryScreenSelection() const;
++	void followPrimaryScreen();
+ 
+ 	void setDemoServerActive(bool active);
+ 	void controlDemoServer();
+@@ -135,6 +137,7 @@
+ 
+ 	FeatureList m_screenSelectionFeatures{};
+ 	int m_screenSelection{ScreenSelectionNone};
++	bool m_screenSelectionChosen{false};
+ 	QList<QScreen*> m_screens{QGuiApplication::screens()};
+ 
+ 	Token m_demoAccessToken;
+--- a/plugins/demo/DemoFeaturePlugin.cpp
++++ b/plugins/demo/DemoFeaturePlugin.cpp
+@@ -91,8 +91,11 @@
+ {
+ 	connect(qGuiApp, &QGuiApplication::screenAdded, this, &DemoFeaturePlugin::addScreen);
+ 	connect(qGuiApp, &QGuiApplication::screenRemoved, this, &DemoFeaturePlugin::removeScreen);
++	connect(qGuiApp, &QGuiApplication::primaryScreenChanged, this, &DemoFeaturePlugin::followPrimaryScreen);
+ 	connect(&m_demoServerControlTimer, &QTimer::timeout, this, &DemoFeaturePlugin::controlDemoServer);
+ 
++	m_screenSelection = primaryScreenSelection();
++
+ 	updateFeatures();
+ }
+ 
+@@ -260,6 +263,7 @@
+ 	if (screenIndex >= 0)
+ 	{
+ 		m_screenSelection = screenIndex;
++		m_screenSelectionChosen = true;
+ 
+ 		updateFeatures();
+ 	}
+@@ -474,7 +478,11 @@
+ 	m_screens = QGuiApplication::screens();
+ 
+ 	const auto screenIndex = m_screens.indexOf(screen) + 1;
+-	if (m_screenSelection > ScreenSelectionNone &&
++	if (m_screenSelectionChosen == false)
++	{
++		m_screenSelection = primaryScreenSelection();
++	}
++	else if (m_screenSelection > ScreenSelectionNone &&
+ 		screenIndex <= m_screenSelection)
+ 	{
+ 		m_screenSelection++;
+@@ -494,8 +502,13 @@
+ 	}
+ 
+ 	m_screens = QGuiApplication::screens();
++	m_screens.removeAll(screen);
+ 
+ 	m_screenSelection = qMin(m_screenSelection, m_screens.size());
++	if (m_screenSelectionChosen == false)
++	{
++		m_screenSelection = primaryScreenSelection();
++	}
+ 
+ 	updateFeatures();
+ }
+@@ -551,6 +564,33 @@
+ 	}
+ }
+ 
++
++
++int DemoFeaturePlugin::primaryScreenSelection() const
++{
++	// A teacher's computer with more than one screen, e.g. a projector beside the monitor, shares the primary screen
++	// unless the teacher picks another option: "All screens" squeezes the screens side by side into the top of the
++	// students' screens.
++	if (m_screens.size() > 1)
++	{
++		return int(m_screens.indexOf(QGuiApplication::primaryScreen())) + 1;
++	}
++
++	return ScreenSelectionNone;
++}
++
++
++
++void DemoFeaturePlugin::followPrimaryScreen()
++{
++	if (m_screenSelectionChosen == false)
++	{
++		m_screenSelection = primaryScreenSelection();
++
++		updateFeatures();
++	}
++}
++
+ 
+ 
+ QRect DemoFeaturePlugin::viewportFromScreenSelection() const

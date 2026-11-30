@@ -1,3 +1,20 @@
+caramos-ota (1.5.2.7-0caramos1) noble; urgency=medium
+
+  * CaramOS 1.5.2.7, for the Computer Lab (Phòng máy), from a school's report:
+    - Demo shares the teacher's main screen: on a teacher's computer with a
+      projector beside the monitor, Veyon 4.11's default "All screens"
+      squeezed both screens into the top half of the students' screens.
+      Veyon 4.11.5+repack1-0caramos2 (packages/veyon/4.11, patch 1004)
+      defaults to the primary screen when there is more than one.
+    - Power down, Reboot and Log off for the whole room ask first
+      (Veyon's Master/ConfirmUnsafeActions on a teacher's computer).
+    - Migration 20261130120000_computer_lab_demo_main_screen: only computers
+      with veyon-master upgrade their Veyon packages; when Phòng máy set
+      them up as a teacher's, ConfirmUnsafeActions goes on. Students'
+      computers do not change.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Mon, 30 Nov 2026 21:04:36 +0700
+
 caramos-ota (1.5.2.6-0caramos1) noble; urgency=medium
 
   * CaramOS 1.5.2.6, from the tickets of an Xfce user:

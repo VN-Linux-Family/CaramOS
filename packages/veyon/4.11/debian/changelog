@@ -1,3 +1,15 @@
+veyon (4.11.5+repack1-0caramos2) noble; urgency=medium
+
+  * 1004_demo-shares-the-primary-screen-by-default.patch: on a teacher's
+    computer with more than one screen, such as a projector beside the
+    monitor, Demo shares the primary screen unless the teacher picks another
+    option under the Demo button. Upstream's default, "All screens", showed
+    the screens side by side, squeezed into the top part of the students'
+    screens, and came back every time Veyon Master opened (a CaramOS computer
+    lab, 2026-11-30).
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Mon, 30 Nov 2026 15:35:46 +0700
+
 veyon (4.11.5+repack1-0caramos1) noble; urgency=medium
 
   * Veyon 4.11.5 for the CaramOS computer lab (Phòng máy) on Ubuntu 24.04,

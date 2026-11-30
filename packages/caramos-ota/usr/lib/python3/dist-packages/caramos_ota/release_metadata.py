@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-PRODUCT_VERSION = "1.5.2.6"
+PRODUCT_VERSION = "1.5.2.7"
 
 # What each recent version changes besides its migrations: a version that changes CaramOS's own programs, such as a
 # hotfix (docs/release-version-tracking.md). Newest first: (version, title_vi, title_en, notes_vi, notes_en).
@@ -12,6 +12,23 @@ PRODUCT_VERSION = "1.5.2.6"
 # shows these rows instead of "Thông tin phiên bản". Add an entry with each such version, keep the ones computers
 # still update from, and drop older ones. tools/prepare-release.py changes only PRODUCT_VERSION.
 RELEASE_HISTORY: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], ...] = (
+    (
+        "1.5.2.7",
+        "Phòng máy: chiếu đúng màn hình chính, hỏi lại trước khi tắt máy",
+        "Computer Lab: Demo shows the main screen, power actions ask first",
+        (
+            "Máy giáo viên có thêm máy chiếu hay màn hình thứ hai thì Chiếu màn hình (Demo) mặc định chiếu màn hình "
+            "chính, nên máy học sinh thấy đầy màn hình, không còn hai màn hình bị ép vào nửa trên.",
+            "Bấm Tắt máy, Khởi động lại hay Đăng xuất cho cả phòng thì Veyon Master hỏi lại trước.",
+            "Chỉ máy giáo viên trong Phòng máy thay đổi.",
+        ),
+        (
+            "On a teacher's computer with a projector or a second monitor, Demo shares the main screen by default, so "
+            "the students see it full screen instead of both screens squeezed into the top half.",
+            "Power down, Reboot and Log off for the whole room ask first in Veyon Master.",
+            "Only the teacher's computer in the Computer Lab changes.",
+        ),
+    ),
     (
         "1.5.2.6",
         "Số phần trăm cạnh thanh âm lượng và độ sáng",

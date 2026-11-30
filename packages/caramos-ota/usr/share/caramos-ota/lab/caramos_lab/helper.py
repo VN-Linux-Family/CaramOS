@@ -208,8 +208,11 @@ def veyon_teacher(room: str, user: str) -> bytes:
         veyon("authkeys", "create", KEY_NAME)
     # Veyon Master runs as the teacher: only their group may read the private key.
     veyon("authkeys", "setaccessgroup", f"{KEY_NAME}/private", system.primary_group(user))
+    # ConfirmUnsafeActions: Veyon Master asks "really power down / reboot / log off ALL computers?" first. Without it
+    # one click on Power down for the whole room also turned off a teacher's computer that sat in the room (a lab,
+    # 2026-11-30).
     for key, value in (("Authentication/Method", "1"), ("Master/AutoSelectCurrentLocation", "true"),
-                       ("Master/HideLocalComputer", "true")):
+                       ("Master/HideLocalComputer", "true"), ("Master/ConfirmUnsafeActions", "true")):
         veyon("config", "set", key, value)
     ensure_room(room)
     ip = system.local_ip()

@@ -165,6 +165,8 @@ class HelperTests(unittest.TestCase):
         self.assertIn(["authkeys", "setaccessgroup", "giaovien/private", "cogiao"], calls)
         self.assertEqual("1", self.fake.config["Authentication/Method"])
         self.assertEqual("true", self.fake.config["Master/AutoSelectCurrentLocation"])
+        self.assertEqual("true", self.fake.config["Master/ConfirmUnsafeActions"],
+                         "Power down, Reboot and Log off for the whole room ask first")
         self.assertIn(["apt", *helper.PACKAGES[(VEYON, TEACHER)]], self.fake.calls)
         self.assertIn("libqca-qt5-2-plugins", helper.PACKAGES[(VEYON, TEACHER)], "Veyon needs RSA")
         self.assertIn(["systemctl", "enable", "--now", "veyon.service"], self.fake.calls)

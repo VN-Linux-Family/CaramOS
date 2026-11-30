@@ -34,7 +34,10 @@ for arg in "$@"; do
     case "$arg" in
         --release)
             SQUASHFS_COMP="xz"
-            SQUASHFS_OPTS="-b 1M -Xdict-size 100% -noappend"
+            # Khối 128 KiB như ISO của Mint. Khối 1 MiB nhỏ hơn ISO ~143 MB nhưng mỗi lần đọc phải giải nén tới
+            # 8 lần nhiều hơn: bản live 1.5.2 Xfce lên desktop sau 245 s so với 160 s ở máy ảo 1,6 GB RAM, CPU
+            # Ivy Bridge (máy phòng máy 2 GB), và máy yếu đọc USB 2.0 tưởng như treo (2026-11-30).
+            SQUASHFS_OPTS="-b 128K -Xdict-size 100% -noappend"
             info "Release mode: nén xz (chậm hơn, ISO nhỏ hơn)"
             ;;
         --debug-boot)

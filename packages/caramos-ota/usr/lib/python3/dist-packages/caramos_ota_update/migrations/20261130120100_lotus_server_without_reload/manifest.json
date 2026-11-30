@@ -1,0 +1,21 @@
+{
+  "schema": 2,
+  "unattended": "anytime",
+  "codename": "noble",
+  "channel": "stable",
+  "severity": "normal",
+  "size": "Bộ gõ Lotus (dưới 1 MB)",
+  "size_en": "Lotus input method (under 1 MB)",
+  "title": "Khởi động nhanh hơn khi có người dùng mới",
+  "summary": "Bộ gõ Lotus không còn bắt hệ thống nạp lại mọi dịch vụ khi khởi động lần đầu với một người dùng mới, nên USB chạy thử và máy vừa thêm tài khoản lên nhanh hơn.",
+  "title_en": "Faster start with a new user",
+  "summary_en": "The Lotus input method no longer makes the system reload all its services when it starts with a new user for the first time, so the live USB and a computer with a new account start faster.",
+  "release_notes_vi": [
+    "Lần đầu khởi động với một người dùng mới, CaramOS bật bộ gõ Lotus cho người đó. Trước đây việc này bắt hệ thống nạp lại mọi dịch vụ, mất khoảng 13 giây trên máy yếu. USB chạy thử lần nào cũng gặp, vì người dùng chạy thử luôn là người dùng mới.",
+    "Giờ bộ gõ được bật và chạy ngay mà không phải nạp lại. Gõ tiếng Việt vẫn như cũ."
+  ],
+  "release_notes_en": [
+    "The first time CaramOS starts with a new user, it turns the Lotus input method on for that user. Before, this made the system reload all its services, about 13 seconds on a slow computer. The live USB paid it at every start, as its user is always new.",
+    "Now the input method is turned on and started without that reload. Vietnamese typing works as before."
+  ]
+}

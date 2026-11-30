@@ -12,6 +12,10 @@ caramos-ota (1.5.2.7-0caramos1) noble; urgency=medium
       with veyon-master upgrade their Veyon packages; when Phòng máy set
       them up as a teacher's, ConfirmUnsafeActions goes on. Students'
       computers do not change.
+  * Faster boot with a new user, the live USB's at every boot: migration
+    20261130120100_lotus_server_without_reload makes the Lotus boot helper
+    enable a new user's server without reloading systemd (12.8 s of every
+    live boot on a 2 GB computer).
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Mon, 30 Nov 2026 21:04:36 +0700
 

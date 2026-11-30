@@ -490,6 +490,38 @@ workflow.
 - Documentation and translations
 - Writing safe OTA migrations, package changes, build scripts, and base overlays
 
+## How CaramOS is made, and where AI helps
+
+CaramOS is made by Vietnam Linux Family (VNLF), a Vietnamese Linux community. Since
+October 2026, VNLF has used Claude, an AI model made by Anthropic, as a worker on the
+project: Claude does the work it is given, and people decide and review. Almost every
+commit since then was written with Claude, and most of those commits end with a
+`Co-Authored-By: Claude` line; a few, mostly from October 2026, lack it.
+
+What people at VNLF do:
+- decide what CaramOS should do and what comes first, from what users ask for through
+  Feedback & Help, GitHub Issues and the VNLF community;
+- set the rules the work has to follow, from how the screens look to what a post may say;
+- review Claude's work: what changed, the test results, the screenshots, and every text
+  before it goes out;
+- decide when each version is released;
+- approve every reply to a bug report before it is sent;
+- write their own posts and replies in forums, Facebook groups, Reddit and Hacker News.
+
+What Claude does:
+- writes and changes code, build scripts and OTA migrations, as VNLF asks;
+- tests the changes in virtual machines installed from the latest CaramOS release;
+- drafts release notes, website text, replies to bug reports and social media posts;
+- makes the short videos on the VNLF Facebook page and YouTube channel, which use a
+  synthetic Vietnamese voice;
+- publishes some of this on a schedule VNLF approved: release notes on Unikorn, and the
+  videos on Facebook and YouTube.
+
+Problems on real computers reach us mostly from users, through Issues and the
+Feedback & Help button in CaramOS. Whoever typed a line, VNLF is responsible for it, and
+all of it is released under the GPL-3.0. If something looks wrong, report it like any
+other bug.
+
 ## Contributors
 
 Thanks to everyone who has contributed to CaramOS on GitHub.

@@ -595,6 +595,39 @@ Quy ước nhanh:
 | Sửa landing page | repo [VN-Linux-Family/caramos-landing](https://github.com/VN-Linux-Family/caramos-landing) |
 | Sửa workflow release | `.github/workflows/build.yml` |
 
+## CaramOS được làm thế nào, và AI giúp ở đâu
+
+CaramOS do Vietnam Linux Family (VNLF), một cộng đồng Linux Việt Nam, làm. Từ tháng
+10/2026, VNLF dùng Claude, một mô hình AI của Anthropic, như một người làm trong dự án:
+Claude làm phần việc được giao, còn người quyết định và duyệt. Từ đó gần như commit nào
+cũng được viết cùng Claude, và hầu hết các commit đó có dòng `Co-Authored-By: Claude` ở
+cuối. Vài commit, phần lớn trong tháng 10/2026, thiếu dòng này.
+
+Người trong VNLF làm những việc này:
+- quyết CaramOS làm gì và việc nào làm trước, dựa trên điều người dùng xin qua nút Góp ý
+  & hỗ trợ, GitHub Issues và cộng đồng VNLF;
+- đặt quy định cho công việc, từ giao diện trông thế nào tới bài đăng được nói gì;
+- xem lại công việc của Claude: thay đổi gì, kết quả chạy thử, ảnh chụp, và mọi chữ trước
+  khi đăng;
+- quyết khi nào phát hành từng bản;
+- duyệt từng câu trả lời góp ý trước khi gửi;
+- tự viết bài và tự trả lời trên diễn đàn, nhóm Facebook, Reddit và Hacker News.
+
+Claude làm những việc này:
+- viết và sửa code, script dựng ISO và các bước chuyển đổi khi cập nhật OTA, theo yêu cầu
+  của VNLF;
+- chạy thử thay đổi trên máy ảo cài từ bản CaramOS mới nhất;
+- soạn nháp ghi chú phát hành, chữ trên trang web, câu trả lời góp ý và bài đăng mạng xã
+  hội;
+- làm các video ngắn trên fanpage Facebook và kênh YouTube của VNLF, giọng đọc là giọng
+  máy;
+- tự đăng một phần, theo lịch VNLF đã duyệt: ghi chú phát hành trên Unikorn, video trên
+  Facebook và YouTube.
+
+Lỗi trên máy thật chủ yếu do người dùng báo về, qua Issues và nút Góp ý & hỗ trợ trong
+CaramOS. Dòng code nào, dù ai gõ, VNLF vẫn chịu trách nhiệm, và tất cả đều phát hành theo
+giấy phép GPL-3.0. Thấy chỗ nào sai thì báo như mọi lỗi khác.
+
 ## Contributors
 
 Cảm ơn tất cả thành viên đã đóng góp cho CaramOS trên GitHub.

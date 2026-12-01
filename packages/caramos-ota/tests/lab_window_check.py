@@ -64,7 +64,8 @@ def main() -> int:
                 "rows": [row.get_title() for row in widgets(page, Adw.ActionRow)],
                 "pills": [button.get_label() for button in buttons(win) if button.has_css_class("pill")],
                 "main": [button.get_label() for button in buttons(win) if button.has_css_class("suggested-action")],
-                "status": [(status.get_title(), status.get_description()) for status in widgets(page, Adw.StatusPage)]}
+                "status": [(status.get_title(), status.get_description()) for status in widgets(page, Adw.StatusPage)],
+                "entries": [entry.get_title() for entry in widgets(page, Adw.EntryRow)]}
 
     result: dict = {"gtk": True}
     result["first"] = describe(window({}))
@@ -86,6 +87,9 @@ def main() -> int:
             student.student_find()                       # Pair again from a later page
             stacks.append([page.get_tag() for page in student.nav.get_navigation_stack()])
         result["search_stacks"] = stacks
+        with mock.patch.object(threading, "Thread"):
+            student.student_none()                       # nobody answered the search
+        result["student_none"] = describe(student)
         with mock.patch.object(awake, "restore"):
             student.left_lab(STUDENT_STATE)
         result["left"] = describe(student)

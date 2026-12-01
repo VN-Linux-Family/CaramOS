@@ -20,7 +20,8 @@ RELEASE_HISTORY: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], .
             "Máy giáo viên có thêm máy chiếu hay màn hình thứ hai thì Chiếu màn hình (Demo) mặc định chiếu màn hình "
             "chính, nên máy học sinh thấy đầy màn hình, không còn hai màn hình bị ép vào nửa trên.",
             "Bấm Tắt máy, Khởi động lại hay Đăng xuất cho cả phòng thì Veyon Master hỏi lại trước.",
-            "Chỉ máy giáo viên trong Phòng máy thay đổi.",
+            "Máy học sinh tìm được máy giáo viên cả khi tường lửa đang bật, và có thể gõ thẳng địa chỉ máy giáo viên. "
+            "Trang ghép nối trên máy giáo viên tự mở các cổng cần thiết khi tường lửa bật.",
             "USB chạy thử và máy vừa thêm tài khoản khởi động nhanh hơn: bộ gõ Lotus không còn bắt hệ thống nạp lại "
             "lúc khởi động.",
         ),
@@ -28,7 +29,8 @@ RELEASE_HISTORY: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], .
             "On a teacher's computer with a projector or a second monitor, Demo shares the main screen by default, so "
             "the students see it full screen instead of both screens squeezed into the top half.",
             "Power down, Reboot and Log off for the whole room ask first in Veyon Master.",
-            "Only the teacher's computer in the Computer Lab changes.",
+            "A student's computer finds the teacher's even with the firewall on, and can take the teacher's address "
+            "typed in. The teacher's pairing page opens the ports it needs when the firewall is on.",
             "The live USB and a computer with a new account start faster: the Lotus input method no longer makes the "
             "system reload at startup.",
         ),

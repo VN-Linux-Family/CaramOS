@@ -4,9 +4,10 @@ While the teacher's pairing page is open, the teacher's computer answers UDP bro
 on TCP 47012:
     GET  /caramos-lab/v1/key       the Veyon public key (PEM) or the Epoptes server certificate
     POST /caramos-lab/v1/register  {"name": hostname, "ip": IPv4, "mac": "aa:bb:…"} of a paired student
-A student's computer broadcasts a discovery request, lists the teachers that answer, downloads the key of the one
-picked and checks it against the 6-digit code shown on the teacher's screen: pairing_code() of the key bytes. A
-computer that only pretends to be the teacher's cannot know a key with the same code in the minute it has.
+A student's computer broadcasts a discovery request (or asks each neighbour address, or the address typed on it,
+when a firewall drops the answers to broadcasts: discover()), lists the teachers that answer, downloads the key of
+the one picked and checks it against the 6-digit code shown on the teacher's screen: pairing_code() of the key
+bytes. A computer that only pretends to be the teacher's cannot know a key with the same code in the minute it has.
 
 Everything here is plain Python (no GTK, no root) and validated strictly: the teacher's computer passes what
 students send to veyon-cli through the root helper.
@@ -36,6 +37,8 @@ REGISTER_PATH = "/caramos-lab/v1/register"
 MAX_DATAGRAM = 2048
 MAX_BODY = 2048
 MAX_KEY = 64 * 1024
+SWEEP_MAX_HOSTS = 254  # a /24: the neighbours the search asks one by one
+NEIGHBOURS_PER_SOCKET = 100
 
 HOSTNAME = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$")
 MAC = re.compile(r"^[0-9a-f]{2}(?::[0-9a-f]{2}){5}$")
@@ -251,45 +254,121 @@ class TeacherServer:
 # ---- student's side -------------------------------------------------------------------------------------------
 
 
-def broadcast_addresses() -> list[str]:
-    """255.255.255.255 plus the broadcast address of each IPv4 network this computer is on."""
+def ipv4_addresses() -> list[dict]:
+    """This computer's IPv4 addresses as `ip -j -4 addr` lists them: local, prefixlen, broadcast, scope."""
 
-    addresses = ["255.255.255.255"]
     try:
         import subprocess
         result = subprocess.run(["ip", "-j", "-4", "addr"], capture_output=True, text=True, check=False, timeout=5)
-        for interface in json.loads(result.stdout or "[]"):
-            for info in interface.get("addr_info", []):
-                if info.get("broadcast") and info["broadcast"] not in addresses:
-                    addresses.append(info["broadcast"])
+        interfaces = json.loads(result.stdout or "[]")
     except (OSError, ValueError, json.JSONDecodeError):
-        pass
-    return addresses
+        return []
+    if not isinstance(interfaces, list):
+        return []
+    return [info for interface in interfaces if isinstance(interface, dict)
+            for info in interface.get("addr_info", []) if isinstance(info, dict)]
+
+
+def broadcast_addresses(addresses: list[dict] | None = None) -> list[str]:
+    """255.255.255.255 plus the broadcast address of each IPv4 network this computer is on."""
+
+    found = ["255.255.255.255"]
+    for info in ipv4_addresses() if addresses is None else addresses:
+        if info.get("broadcast") and info["broadcast"] not in found:
+            found.append(info["broadcast"])
+    return found
+
+
+def neighbour_addresses(addresses: list[dict] | None = None, limit: int = SWEEP_MAX_HOSTS) -> list[str]:
+    """Every other address of each small network (a /24 or smaller) this computer is on.
+
+    The search asks them one by one when no teacher answers the broadcast: a firewall on the student's computer
+    (ufw turned on, as Mint's Welcome screen suggests) drops the answer to a broadcast, because it comes from an
+    address the request was not sent to, but lets through the answer to a request sent to that very address
+    (seen in a school lab and on CaramOS 1.5.2.6 VMs, 2026-12-01).
+    """
+
+    found: list[str] = []
+    for info in ipv4_addresses() if addresses is None else addresses:
+        if info.get("scope") != "global":  # 127.0.0.1 is "host", 169.254.x.x "link"
+            continue
+        try:
+            interface = ipaddress.IPv4Interface(f"{info['local']}/{info['prefixlen']}")
+        except (KeyError, ValueError):
+            continue
+        if interface.network.num_addresses > limit + 2:
+            continue
+        found += [str(host) for host in interface.network.hosts() if host != interface.ip and str(host) not in found]
+    return found
 
 
 def discover(timeout: float = 2.5, port: int = UDP_PORT, targets: list[str] | None = None) -> list[Teacher]:
-    """The teachers' computers whose pairing page is open, each once."""
+    """The teachers' computers whose pairing page is open, each once.
 
+    Without targets: broadcasts, sent again twice in case one is lost (Wi-Fi drops broadcasts more than anything
+    else), and, while nobody has answered, a request to every neighbour address. With targets (an address typed on
+    the student's computer, the tests): those addresses only.
+    """
+
+    import select
+    import time
+
+    if targets is None:
+        addresses = ipv4_addresses()
+        broadcasts, neighbours = broadcast_addresses(addresses), neighbour_addresses(addresses)
+    else:
+        broadcasts, neighbours = list(targets), []
+    request = discovery_request()
     found: dict[tuple[str, int], Teacher] = {}
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+    sockets: list[socket.socket] = []
+
+    def new_socket() -> socket.socket:
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        sockets.append(sock)
         sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
-        sock.settimeout(0.3)
-        request = discovery_request()
-        for target in targets or broadcast_addresses():
+        try:
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 1 << 20)
+        except OSError:
+            pass
+        sock.setblocking(False)
+        return sock
+
+    def send(sock: socket.socket, addresses: list[str]) -> None:
+        for address in addresses:
             try:
-                sock.sendto(request, (target, port))
-            except OSError:
+                sock.sendto(request, (address, port))
+            except OSError:  # no room in the send buffer, or no route: never wait for it
                 continue
-        import time
-        deadline = time.monotonic() + timeout
-        while time.monotonic() < deadline:
-            try:
-                data, peer = sock.recvfrom(MAX_DATAGRAM)
-            except socket.timeout:
-                continue
-            teacher = parse_announcement(data, peer[0])
-            if teacher is not None:
-                found[(teacher.host, teacher.port)] = teacher
+
+    try:
+        main = new_socket()
+        # A request to an address nobody has stays in its socket's send buffer until ARP gives up (about 3 s, some
+        # 1.8 kB each, measured on CaramOS 1.5.2.6): one socket for every NEIGHBOURS_PER_SOCKET neighbours.
+        groups = [(new_socket(), neighbours[index:index + NEIGHBOURS_PER_SOCKET])
+                  for index in range(0, len(neighbours), NEIGHBOURS_PER_SOCKET)]
+        begin = time.monotonic()
+        deadline = begin + timeout
+        rounds = [begin, begin + timeout / 3, begin + 2 * timeout / 3]
+        while (now := time.monotonic()) < deadline:
+            if rounds and now >= rounds[0]:
+                first = len(rounds) == 3
+                rounds.pop(0)
+                send(main, broadcasts)
+                if not first and not found:
+                    for sock, group in groups:
+                        send(sock, group)
+            ready, _writable, _errors = select.select(sockets, [], [], min(0.2, max(0.0, deadline - now)))
+            for sock in ready:
+                try:
+                    data, peer = sock.recvfrom(MAX_DATAGRAM)
+                except OSError:  # an error queued by a request that went nowhere
+                    continue
+                teacher = parse_announcement(data, peer[0])
+                if teacher is not None:
+                    found[(teacher.host, teacher.port)] = teacher
+    finally:
+        for sock in sockets:
+            sock.close()
     return sorted(found.values(), key=lambda item: (item.room, item.name, item.host))
 
 

@@ -12,6 +12,12 @@ caramos-ota (1.5.2.7-0caramos1) noble; urgency=medium
       with veyon-master upgrade their Veyon packages; when Phòng máy set
       them up as a teacher's, ConfirmUnsafeActions goes on. Students'
       computers do not change.
+    - Pairing through a firewall (ufw turned on): a student's search asks
+      each neighbour address of its /24 when nobody answers the broadcast
+      (a firewall drops the answer to a broadcast, not to a request sent to
+      that address), and the teacher's address can be typed in; the
+      teacher's pairing page opens 11400/tcp, 47011/udp and 47012/tcp when
+      ufw is on, and shows on the page why pairing cannot start.
   * Faster boot with a new user, the live USB's at every boot: migration
     20261130120100_lotus_server_without_reload makes the Lotus boot helper
     enable a new user's server without reloading systemd (12.8 s of every

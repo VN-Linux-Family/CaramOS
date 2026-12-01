@@ -91,6 +91,34 @@ class LanTests(unittest.TestCase):
     def test_nobody_answers_when_no_pairing_page_is_open(self) -> None:
         self.assertEqual([], pairing.discover(timeout=0.5, port=1, targets=["127.0.0.1"]))
 
+    def test_neighbours_are_asked_when_the_broadcast_gets_no_answer(self) -> None:
+        """A firewall on the student's computer drops the answer to a broadcast (a school lab, 2026-12-01): here the
+        broadcast cannot reach a teacher's computer at 127.0.0.5, so only asking each neighbour finds it."""
+
+        server = pairing.TeacherServer("maygv", "Phòng máy 1", VEYON, KEY, lambda student: None, udp_port=0,
+                                       http_port=0, bind="127.0.0.5").start()
+        self.addCleanup(server.stop)
+        here = [{"local": "127.0.0.1", "prefixlen": 24, "scope": "global"}]
+        with mock.patch.object(pairing, "ipv4_addresses", return_value=here):
+            teachers = pairing.discover(timeout=1.2, port=server.udp_port)
+        self.assertEqual([pairing.Teacher("127.0.0.5", "maygv", "Phòng máy 1", VEYON, server.http_port)], teachers)
+
+    def test_the_addresses_searched(self) -> None:
+        addresses = [
+            {"local": "127.0.0.1", "prefixlen": 8, "scope": "host"},
+            {"local": "192.168.1.20", "prefixlen": 24, "broadcast": "192.168.1.255", "scope": "global"},
+            {"local": "169.254.3.4", "prefixlen": 16, "broadcast": "169.254.255.255", "scope": "link"},
+            {"local": "172.17.0.1", "prefixlen": 16, "broadcast": "172.17.255.255", "scope": "global"},
+            {"local": "10.0.0.1", "prefixlen": 30, "broadcast": "10.0.0.3", "scope": "global"},
+        ]
+        self.assertEqual(["255.255.255.255", "192.168.1.255", "169.254.255.255", "172.17.255.255", "10.0.0.3"],
+                         pairing.broadcast_addresses(addresses))
+        neighbours = pairing.neighbour_addresses(addresses)
+        self.assertEqual(253 + 1, len(neighbours), "the /24 without this computer, and the /30's other address")
+        self.assertEqual(["192.168.1.1", "192.168.1.19", "192.168.1.21", "192.168.1.254", "10.0.0.2"],
+                         [neighbours[0], neighbours[18], neighbours[19], neighbours[252], neighbours[253]])
+        self.assertNotIn("172.17.0.2", neighbours, "a network bigger than a /24 is not asked address by address")
+
 
 class FakeVeyon:
     """veyon-cli with an in-memory builtin directory."""
@@ -190,6 +218,20 @@ class HelperTests(unittest.TestCase):
         computers = [(item["Name"], item["HostAddress"]) for item in self.fake.objects if item["Type"] == 3]
         self.assertEqual([("may-hs-01", "192.168.1.21")], computers)
         self.assertEqual(["added", "added", "error"], [event["event"] for event in self.events])
+
+    def test_the_pairing_page_opens_its_ports_when_the_firewall_is_on(self) -> None:
+        def run(command, **kwargs):
+            if command[:2] == ["ufw", "status"]:
+                self.fake.calls.append(list(command))
+                return subprocess.CompletedProcess(command, 0, "Status: active\n", "")
+            return self.fake(command, **kwargs)
+
+        with mock.patch.object(helper, "run", run), \
+                mock.patch.object(helper.shutil, "which", lambda name: "/usr/sbin/ufw"):
+            helper.add_computers("Phòng máy 1", iter([]))
+        allowed = [call[2] for call in self.fake.calls if call[:2] == ["ufw", "allow"]]
+        self.assertEqual(["11400/tcp", "47011/udp", "47012/tcp"], allowed,
+                         "a firewall turned on after the setup let no student find the teacher's computer")
 
     def test_cloned_computers_with_one_name_all_stay(self) -> None:
         helper.ensure_room("Phòng máy 1")
@@ -600,6 +642,13 @@ class WindowTests(unittest.TestCase):
         self.assertEqual([_("Pair again"), _("Leave the computer lab")], self.result["student"]["rows"])
         self.assertEqual("student-code", self.result["student_code"]["tag"])
         self.assertEqual([_("Pair")], self.result["student_code"]["main"])
+
+    def test_nothing_found_offers_the_teachers_address(self) -> None:
+        none = self.result["student_none"]
+        self.assertEqual("student-find", none["tag"])
+        self.assertEqual([_("Address of the teacher's computer")], none["entries"])
+        self.assertEqual([_("Connect"), _("Search again")], none["pills"])
+        self.assertEqual([_("Search again")], none["main"])
 
     def test_searching_again_replaces_the_search(self) -> None:
         self.assertEqual([["home", "student-find"], ["home", "student-find", "student-code"],

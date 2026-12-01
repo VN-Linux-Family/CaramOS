@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: caramos-ota\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-27 11:00+0700\n"
+"POT-Creation-Date: 2026-12-01 08:18+0700\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -415,21 +415,21 @@ msgstr ""
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/state.py:68
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/state.py:69
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/state.py:79
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/state.py:150
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/state.py:155
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/state.py:175
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/state.py:180
 msgid "Unknown"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/state.py:104
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/state.py:128
 msgid "Version information"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/state.py:105
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/state.py:129
 #, python-format
 msgid "The system will record that it runs CaramOS %s."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/state.py:112
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/state.py:137
 msgid "CaramOS update"
 msgstr ""
 
@@ -538,8 +538,8 @@ msgstr ""
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:176
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:336
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:492
-#: usr/share/caramos-ota/lab/caramos_lab/app.py:676
-#: usr/share/caramos-ota/lab/caramos_lab/app.py:681
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:724
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:729
 #: usr/share/caramos-ota/unicode/caramos_unicode/app.py:249
 #: usr/share/caramos-ota/windows-transfer/caramos_transfer/app.py:588
 msgid "Done"
@@ -2706,8 +2706,8 @@ msgstr ""
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:273
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:295
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:337
-#: usr/share/caramos-ota/lab/caramos_lab/app.py:703
-#: usr/share/caramos-ota/lab/caramos_lab/app.py:722
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:751
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:770
 msgid "Computer Lab"
 msgstr ""
 
@@ -2732,10 +2732,10 @@ msgid "Installs Veyon and shows a code for pairing the students' computers."
 msgstr ""
 
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:240
-#: usr/share/caramos-ota/lab/caramos_lab/app.py:566
-#: usr/share/caramos-ota/lab/caramos_lab/app.py:580
-#: usr/share/caramos-ota/lab/caramos_lab/app.py:591
-#: usr/share/caramos-ota/lab/caramos_lab/app.py:683
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:569
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:590
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:643
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:731
 msgid "Student's computer"
 msgstr ""
 
@@ -2807,7 +2807,7 @@ msgid ""
 msgstr ""
 
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:288
-#: usr/share/caramos-ota/lab/caramos_lab/app.py:682
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:730
 msgid "Pair again"
 msgstr ""
 
@@ -2929,7 +2929,7 @@ msgid ""
 msgstr ""
 
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:445
-#: usr/share/caramos-ota/lab/caramos_lab/app.py:609
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:657
 msgid "Setting up takes a few minutes and needs the administrator's password."
 msgstr ""
 
@@ -2980,95 +2980,121 @@ msgid_plural "{count} computers paired."
 msgstr[0] ""
 msgstr[1] ""
 
-#: usr/share/caramos-ota/lab/caramos_lab/app.py:543
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:544
 #, python-brace-format
 msgid "Pairing cannot start: {error}"
 msgstr ""
 
-#: usr/share/caramos-ota/lab/caramos_lab/app.py:564
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:567
 msgid "Looking for the teacher's computer on the network…"
 msgstr ""
 
-#: usr/share/caramos-ota/lab/caramos_lab/app.py:576
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:582
+msgid "Choose your room"
+msgstr ""
+
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:583
+msgid "These teachers' computers have their pairing page open."
+msgstr ""
+
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:588
+msgid "Not in the list? Open the pairing page on the teacher's computer."
+msgstr ""
+
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:589
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:641
+msgid "Search again"
+msgstr ""
+
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:600
+msgid ""
+"Or type the address that the teacher's pairing page shows, for example "
+"192.168.1.15."
+msgstr ""
+
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:605
+msgid "Address of the teacher's computer"
+msgstr ""
+
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:623
+#, python-brace-format
+msgid ""
+"The computer at {address} does not answer. Check the address, and keep the "
+"pairing page open on the teacher's computer."
+msgstr ""
+
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:630
+msgid "Type an address like 192.168.1.15."
+msgstr ""
+
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:637
+#: usr/share/caramos-ota/windows-transfer/caramos_transfer/app.py:297
+msgid "Connect"
+msgstr ""
+
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:638
 msgid "No teacher's computer found"
 msgstr ""
 
-#: usr/share/caramos-ota/lab/caramos_lab/app.py:577
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:639
 msgid ""
 "On the teacher's computer open Computer Lab and keep its pairing page open. "
 "All the computers must be on the same network."
 msgstr ""
 
-#: usr/share/caramos-ota/lab/caramos_lab/app.py:579
-#: usr/share/caramos-ota/lab/caramos_lab/app.py:590
-msgid "Search again"
-msgstr ""
-
-#: usr/share/caramos-ota/lab/caramos_lab/app.py:583
-msgid "Choose your room"
-msgstr ""
-
-#: usr/share/caramos-ota/lab/caramos_lab/app.py:584
-msgid "These teachers' computers have their pairing page open."
-msgstr ""
-
-#: usr/share/caramos-ota/lab/caramos_lab/app.py:589
-msgid "Not in the list? Open the pairing page on the teacher's computer."
-msgstr ""
-
-#: usr/share/caramos-ota/lab/caramos_lab/app.py:599
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:647
 #, python-brace-format
 msgid "Pair with “{room}”"
 msgstr ""
 
-#: usr/share/caramos-ota/lab/caramos_lab/app.py:600
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:648
 msgid "Type the 6-digit code shown on the teacher's computer."
 msgstr ""
 
-#: usr/share/caramos-ota/lab/caramos_lab/app.py:602
-#: usr/share/caramos-ota/lab/caramos_lab/app.py:653
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:650
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:701
 msgid "Pairing code"
 msgstr ""
 
-#: usr/share/caramos-ota/lab/caramos_lab/app.py:622
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:670
 msgid "The code does not match. Check the code on the teacher's computer."
 msgstr ""
 
-#: usr/share/caramos-ota/lab/caramos_lab/app.py:630
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:678
 msgid "Setting up the student's computer"
 msgstr ""
 
-#: usr/share/caramos-ota/lab/caramos_lab/app.py:636
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:684
 msgid "The code has 6 digits."
 msgstr ""
 
-#: usr/share/caramos-ota/lab/caramos_lab/app.py:644
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:692
 msgid ""
 "The teacher's computer does not answer. Keep its pairing page open and try "
 "again."
 msgstr ""
 
-#: usr/share/caramos-ota/lab/caramos_lab/app.py:651
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:699
 msgid "Pair"
 msgstr ""
 
-#: usr/share/caramos-ota/lab/caramos_lab/app.py:672
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:720
 #, python-brace-format
 msgid "This computer is in “{room}”"
 msgstr ""
 
-#: usr/share/caramos-ota/lab/caramos_lab/app.py:674
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:722
 #, python-brace-format
 msgid ""
 "The teacher can see it now in {software}. While it is in the lab, it does "
 "not lock, sleep or turn its screen off by itself."
 msgstr ""
 
-#: usr/share/caramos-ota/lab/caramos_lab/app.py:678
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:726
 msgid "Not in the room's list yet"
 msgstr ""
 
-#: usr/share/caramos-ota/lab/caramos_lab/app.py:679
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:727
 msgid ""
 "The teacher's computer did not add it to the room's list: keep the pairing "
 "page open on the teacher's computer and pair again."
@@ -3540,10 +3566,6 @@ msgstr ""
 
 #: usr/share/caramos-ota/windows-transfer/caramos_transfer/app.py:292
 msgid "Address, such as \\\\OLD-PC\\Users"
-msgstr ""
-
-#: usr/share/caramos-ota/windows-transfer/caramos_transfer/app.py:297
-msgid "Connect"
 msgstr ""
 
 #: usr/share/caramos-ota/windows-transfer/caramos_transfer/app.py:303

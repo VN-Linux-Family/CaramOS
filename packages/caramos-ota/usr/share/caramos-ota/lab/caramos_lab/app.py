@@ -540,7 +540,10 @@ def build_window(app):
                 self.server = pairing.TeacherServer(system.hostname(), room, backend, key,
                                                     lambda student: GLib.idle_add(registered, student)).start()
             except OSError as error:
-                self.toast(_("Pairing cannot start: {error}").format(error=error))
+                # On the page, where the teacher looks while students search: a toast goes after a few seconds.
+                count.set_label(_("Pairing cannot start: {error}").format(error=error))
+                count.remove_css_class("dim-label")
+                count.add_css_class("error")
 
         def stop_pairing(self) -> None:
             if self.server is not None:
@@ -573,11 +576,7 @@ def build_window(app):
 
             def found(teachers: list[pairing.Teacher]) -> bool:
                 if not teachers:
-                    page = status_page("system-search-symbolic", _("No teacher's computer found"),
-                                       _("On the teacher's computer open Computer Lab and keep its pairing page "
-                                         "open. All the computers must be on the same network."),
-                                       [button(_("Search again"), self.student_find, primary=True)])
-                    self.push(self.page(_("Student's computer"), page, "student-find"))
+                    self.student_none()
                     return False
                 box = content_box()
                 box.append(label(_("Choose your room"), "page-title"))
@@ -593,6 +592,55 @@ def build_window(app):
                 return False
 
             threading.Thread(target=lambda: GLib.idle_add(found, pairing.discover()), daemon=True).start()
+
+        def student_none(self) -> None:
+            """Nobody answered the search: search again, or type the address the teacher's pairing page shows."""
+
+            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+            hint = label(_("Or type the address that the teacher's pairing page shows, for example 192.168.1.15."),
+                         xalign=0.5)
+            hint.set_justify(Gtk.Justification.CENTER)
+            box.append(hint)
+            group = Adw.PreferencesGroup(margin_top=8)
+            entry = Adw.EntryRow(title=_("Address of the teacher's computer"))
+            group.add(entry)
+            box.append(group)
+            wrong = label("", "error", visible=False, xalign=0.5)
+            wrong.set_justify(Gtk.Justification.CENTER)
+            box.append(wrong)
+            entry.connect("changed", lambda *_a: (entry.remove_css_class("error"), wrong.set_visible(False)))
+
+            def problem(text: str) -> None:
+                wrong.set_label(text)
+                wrong.set_visible(True)
+                entry.add_css_class("error")
+
+            def answered(address: str, teachers: list[pairing.Teacher]) -> bool:
+                connect.set_sensitive(True)
+                if teachers:
+                    self.student_code(teachers[0])
+                else:
+                    problem(_("The computer at {address} does not answer. Check the address, and keep the pairing "
+                              "page open on the teacher's computer.").format(address=address))
+                return False
+
+            def start(*_args) -> None:
+                address = entry.get_text().strip()
+                if not pairing.valid_ip(address):
+                    problem(_("Type an address like 192.168.1.15."))
+                    return
+                connect.set_sensitive(False)
+                threading.Thread(target=lambda: GLib.idle_add(
+                    answered, address, pairing.discover(timeout=1.5, targets=[address])), daemon=True).start()
+
+            entry.connect("entry-activated", start)
+            connect = button(_("Connect"), start)
+            page = status_page("system-search-symbolic", _("No teacher's computer found"),
+                               _("On the teacher's computer open Computer Lab and keep its pairing page open. All "
+                                 "the computers must be on the same network."),
+                               [connect, button(_("Search again"), self.student_find, primary=True)],
+                               child=Adw.Clamp(maximum_size=420, child=box))
+            self.push(self.page(_("Student's computer"), page, "student-find"))
 
         def student_code(self, teacher: pairing.Teacher) -> None:
             box = content_box()

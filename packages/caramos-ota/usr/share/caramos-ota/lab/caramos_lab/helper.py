@@ -292,6 +292,9 @@ def student(backend: str, room: str, teacher_host: str, teacher_name: str, key_f
 def add_computers(room: str, lines) -> None:
     """Students that registered while the pairing page is open, one JSON line each, until stdin closes."""
 
+    # The page answers the students on 47011/47012: a firewall turned on after this computer became the teacher's
+    # (setting up opens the ports only if it was on then) let no student find it (a school lab, 2026-12-01).
+    ufw_allow(PORTS[(VEYON, TEACHER)])
     for line in lines:
         line = line.strip()
         if not line:

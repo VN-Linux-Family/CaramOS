@@ -106,9 +106,10 @@ class MigrationRunnerTests(unittest.TestCase):
                 "20261126120000_computer_lab_veyon_4_11",
                 "20261126200100_xfce_notifications_bottom_right",
                 "20261130120000_computer_lab_demo_main_screen",
+                "20261130120100_lotus_server_without_reload",
             ],
         )
-        self.assertEqual(63, run_one.call_count)
+        self.assertEqual(64, run_one.call_count)
         self.assertEqual(
             [
                 "20260805111120_update_taskbar_pins_cleanup_desktop",
@@ -174,6 +175,7 @@ class MigrationRunnerTests(unittest.TestCase):
                 "20261126120000_computer_lab_veyon_4_11",
                 "20261126200100_xfce_notifications_bottom_right",
                 "20261130120000_computer_lab_demo_main_screen",
+                "20261130120100_lotus_server_without_reload",
             ],
             [entry.args[0].migration_id for entry in run_one.call_args_list],
         )

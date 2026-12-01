@@ -25,6 +25,10 @@ step_boot_config() {
     local LIVE_HOST="caram"
     local LIVE_LOCALE="vi_VN.UTF-8"
     # Bản Xfce mặc định tiếng Anh (hook 0100); trình cài đặt chọn sẵn ngôn ngữ của phiên chạy thử.
+    # Ngôn ngữ của phiên chạy thử lấy từ /etc/default/locale trong squashfs (hook 0100). Dòng lệnh chỉ báo cho
+    # trình cài đặt, bằng debian-installer/locale?= của casper (24preseed). Không dùng locale=: với nó casper
+    # (14locales) chạy locale-gen mỗi lần boot, ~60 tiến trình perl đọc squashfs, chừng 30 s trên máy yếu
+    # (2026-11-30), và còn ghi đè /etc/default/locale (mất LC_PAPER của bản Xfce, LANGUAGE của bản Cinnamon).
     if [ "${MINT_EDITION:-cinnamon}" = xfce ]; then
         LIVE_LOCALE="en_US.UTF-8"
     fi
@@ -50,8 +54,9 @@ step_boot_config() {
                 -e "s/Linux Mint/${BRAND_NAME}/gI" \
                 -e "s/username=mint/username=${LIVE_USER}/gI" \
                 -e "s/hostname=mint/hostname=${LIVE_HOST}/gI" \
+                -e "s| *debian-installer/locale?=[^[:space:]]*||gI" \
                 -e "s/locale=[^[:space:]]*//gI" \
-                -e "s/boot=casper/boot=casper locale=${LIVE_LOCALE}/gI" \
+                -e "s|boot=casper|boot=casper debian-installer/locale?=${LIVE_LOCALE}|gI" \
                 "$cfg"
 
             if $IS_DEBUG; then
@@ -115,8 +120,9 @@ step_boot_config() {
                 -e "s/Linux Mint/${BRAND_NAME}/gI" \
                 -e "s/username=mint/username=${LIVE_USER}/gI" \
                 -e "s/hostname=mint/hostname=${LIVE_HOST}/gI" \
+                -e "s| *'debian-installer/locale?=[^[:space:]]*'||gI" \
                 -e "s/locale=[^[:space:]]*//gI" \
-                -e "s/boot=casper/boot=casper locale=${LIVE_LOCALE}/gI" \
+                -e "s|boot=casper|boot=casper 'debian-installer/locale?=${LIVE_LOCALE}'|gI" \
                 "$cfg"
 
             if basename "$cfg" | grep -qi "^grub.cfg$"; then

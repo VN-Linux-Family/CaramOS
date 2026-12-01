@@ -98,6 +98,69 @@ if [ -f /etc/skel/Desktop/ubiquity.desktop ]; then
     sed -i 's/Install Linux Mint/Install CaramOS/gI' /etc/skel/Desktop/ubiquity.desktop
 fi
 
+# --- 4b. Tên hệ điều hành trong trình cài đặt ---
+# Ubiquity của Mint lấy tên từ dòng đầu /cdrom/.disk/info, tệp chép nguyên từ ISO Mint ("Linux Mint 22.3
+# ..."), rồi ghép vào mọi câu có ${DISTRO} hay ${RELEASE}: "Cài Linux Mint bên cạnh Windows Boot Manager",
+# ô phân vùng mới "Linux Mint", "Xoá đĩa và cài đặt Linux Mint". Một hàm get_release() viết thêm ở cuối
+# misc.py thay hàm cũ, nên trình cài đặt luôn gọi hệ điều hành là CaramOS. Riêng hai câu cảnh báo Intel RST
+# và BitLocker có sẵn chữ "Linux Mint" trong mẫu debconf, nên sửa trong hai mẫu đó.
+echo "[CaramOS] Đổi tên hệ điều hành trong trình cài đặt..."
+UBIQUITY_MISC=/usr/lib/ubiquity/ubiquity/misc.py
+if [ -f "$UBIQUITY_MISC" ]; then
+    if ! grep -q "^# CaramOS: tên hệ điều hành" "$UBIQUITY_MISC"; then
+        cat >> "$UBIQUITY_MISC" << EOF
+
+
+# CaramOS: tên hệ điều hành trong trình cài đặt, thay tên Mint trong /cdrom/.disk/info
+# (hook 0200-caramos-debrand).
+def get_release():
+    if get_release.release_info is None:
+        get_release.release_info = ReleaseInfo(name='CaramOS', version='${CARAMOS_VERSION}')
+    return get_release.release_info
+
+
+get_release.release_info = None
+
+
+def get_release_name():
+    return 'CaramOS'
+EOF
+    fi
+    # Dừng dựng ISO nếu bản Ubiquity mới làm hàm thay thế không còn là hàm được dùng.
+    python3 - "$UBIQUITY_MISC" << 'PY' || exit 1
+import ast, sys
+tree = ast.parse(open(sys.argv[1], encoding='utf-8').read())
+last = {}
+for node in tree.body:
+    if isinstance(node, ast.FunctionDef):
+        last[node.name] = node
+for name in ('get_release', 'get_release_name'):
+    text = ast.unparse(last[name])
+    if "'CaramOS'" not in text:
+        sys.exit(f'[LỖI] {name} trong misc.py không trả về CaramOS')
+print('[OK] misc.py: get_release() = CaramOS')
+PY
+    python3 - /var/lib/dpkg/info/ubiquity.templates /var/cache/debconf/templates.dat << 'PY'
+import os, re, sys
+TEMPLATES = {'ubiquity/text/label_using_rst', 'ubiquity/text/label_using_bitlocker'}
+for path in sys.argv[1:]:
+    if not os.path.exists(path):
+        continue
+    with open(path, encoding='utf-8', errors='surrogateescape') as f:
+        blocks = f.read().split('\n\n')
+    changed = 0
+    for i, block in enumerate(blocks):
+        m = re.match(r'(?:Name|Template): (\S+)', block)
+        if m and m.group(1) in TEMPLATES and 'Linux Mint' in block:
+            blocks[i] = block.replace('Linux Mint', 'CaramOS')
+            changed += 1
+    if changed:
+        with open(path, 'w', encoding='utf-8', errors='surrogateescape') as f:
+            f.write('\n\n'.join(blocks))
+    print(f'[OK] {path}: {changed} mẫu cảnh báo')
+PY
+fi
+
 # --- 5. Casper/Live session config ---
 echo "[CaramOS] Đổi casper config..."
 # File casper.conf hoặc live.conf

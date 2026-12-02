@@ -13,6 +13,9 @@ computers). When a graphical session is on screen and nothing listens on Veyon S
 restarts veyon.service, which starts a server for that session. Switching sessions (lock screen, login) takes Veyon a
 few seconds; that is why it looks again before restarting. Messages below notice level are not logged
 (LogLevelMax=notice in the unit): the journal only gets the restarts.
+
+On a teacher's computer it also keeps the students' computers findable when the router gives them other addresses
+(follow_students, addresses.py), every two minutes; the journal gets each computer that moved.
 """
 
 from __future__ import annotations
@@ -22,8 +25,8 @@ import sys
 import time
 from typing import Callable
 
-from . import VEYON
-from . import system
+from . import TEACHER, VEYON
+from . import addresses, system
 
 SERVICE = "veyon.service"
 SERVER_PORT = 11100  # Network/VeyonServerPort, single-session mode
@@ -88,11 +91,27 @@ def check(state: dict, run: Runner = run_command, sleep: Callable[[float], None]
     return f"restarted {SERVICE}: no Veyon Server for session {session} for {SETTLE} seconds"
 
 
+def follow_students(state: dict, run: Runner = run_command) -> list[str]:
+    """On a teacher's computer with Veyon, every addresses.REFRESH seconds: the students' computers where they are now
+    (addresses.py). Never stops the check above."""
+
+    if state.get("backend") != VEYON or state.get("role") != TEACHER or not addresses.due():
+        return []
+    try:
+        return addresses.refresh(run)
+    except Exception as error:  # noqa: BLE001 - a lesson goes on whatever this hits
+        return [f"could not look for the students' computers: {error}"]
+
+
 def main(argv: list[str] | None = None) -> int:
-    message = check(system.read_state())
-    # "<5>": notice for the journal (systemd's level prefix), so that LogLevelMax=notice keeps only the restarts.
+    state = system.read_state()
+    message = check(state)
+    # "<5>": notice for the journal (systemd's level prefix), so that LogLevelMax=notice keeps only the restarts and
+    # the students' computers that moved.
     level = "<5>" if message.startswith("restarted") else "<6>"
     print(level + message, flush=True)
+    for line in follow_students(state):
+        print("<5>" + line, flush=True)
     return 0
 
 

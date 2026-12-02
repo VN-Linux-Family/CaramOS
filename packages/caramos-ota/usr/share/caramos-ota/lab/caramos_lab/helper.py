@@ -35,7 +35,7 @@ from pathlib import Path
 from caramos_ota.constants import APT_NONINTERACTIVE_OPTIONS, NONINTERACTIVE_ENV
 
 from . import BACKENDS, EPOPTES, STATE_DIR, STUDENT, TEACHER, VEYON
-from . import system
+from . import addresses, system
 from .pairing import PairingError, Student, pairing_code, parse_registration, valid_hostname, valid_ip, valid_room
 
 KEY_NAME = "giaovien"
@@ -187,9 +187,19 @@ def ensure_room(room: str) -> None:
 def add_computer(room: str, student: Student, host: str | None = None) -> None:
     """Add a computer to the room; an older entry with the same network card goes first (its IP changed).
 
-    Not by name: computers cloned from one image may all be called the same, and each must stay in the room.
-    host replaces the IP as the address Veyon uses (the teacher's own computer goes in by its name).
+    Not by its host name: computers cloned from one image may all be called the same, and each must stay in the room.
+    A student's computer goes in by the name of its network card (addresses.alias), which /etc/hosts points at its
+    IP now and caramos-lab-veyon-check keeps pointing at it when the router gives it another one. host replaces that
+    as the address Veyon uses (the teacher's own computer goes in by its name).
     """
+
+    if host is None and addresses.valid_mac(student.mac):
+        host = addresses.alias(student.mac)
+        try:
+            known = addresses.hosts_block(addresses.HOSTS.read_text(encoding="utf-8"))
+        except OSError:
+            known = {}
+        addresses.write_hosts({**known, host: student.ip})
 
     objects = network_objects()
     parent = room_uid(room, objects)
@@ -316,6 +326,7 @@ def leave() -> None:
         veyon("authkeys", "delete", f"{KEY_NAME}/public", check=False)
         if state.get("role") == TEACHER:
             veyon("authkeys", "delete", f"{KEY_NAME}/private", check=False)
+            addresses.forget()
         veyon("config", "set", "Authentication/Method", "0", check=False)
         # Last: veyon-cli saving its configuration enables veyon.service again (Service/Autostart, checked in a VM),
         # which left Veyon Server starting at every boot of a computer that had left the lab.

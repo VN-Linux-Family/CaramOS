@@ -21,8 +21,8 @@ RELEASE_HISTORY: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], .
             "ngày, máy giáo viên tự tìm lại máy đó trong vòng vài phút. Trước đây Veyon Master báo máy đó không kết nối "
             "được, hoặc hiện màn hình của máy khác trong ô của nó.",
             "Sau khi cập nhật, trên máy giáo viên đóng và mở lại Veyon Master một lần. Không cần ghép lại máy nào.",
-            "App Center có mục Veyon 4.7 cho Phòng máy: phòng máy nào chạy ổn hơn với bản Veyon của CaramOS 1.4 thì "
-            "cài mục này trên máy giáo viên hay từng máy học sinh. Gỡ mục này là máy về lại Veyon mới.",
+            "App Center có hai bản Veyon cho Phòng máy: Veyon 4.11 (bản mới) và Veyon 4.7 (bản cũ, như CaramOS 1.4). "
+            "Cài bản nào thì máy dùng bản đó; đổi riêng máy giáo viên hay cả phòng đều được.",
             "App Center có thêm chút màu của CaramOS: nút phụ màu xanh nhạt, vạch cam nhỏ trước tiêu đề mỗi mục.",
         ),
         (
@@ -31,8 +31,8 @@ RELEASE_HISTORY: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], .
             "Veyon Master showed that computer as unreachable, or another computer's screen in its tile.",
             "After the update, close Veyon Master on the teacher's computer and open it again once. No computer needs "
             "to be paired again.",
-            "The App Center has Veyon 4.7 for Computer Lab: a lab that runs better with the Veyon of CaramOS 1.4 "
-            "installs it on the teacher's computer or on each student's. Removing it brings the new Veyon back.",
+            "The App Center has two Veyon versions for Computer Lab: Veyon 4.11 (new) and Veyon 4.7 (old, as in "
+            "CaramOS 1.4). A computer uses the one installed; change only the teacher's computer or the whole room.",
             "The App Center gets a touch of CaramOS colour: light green secondary buttons, a small orange mark before "
             "each section title.",
         ),

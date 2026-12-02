@@ -1,18 +1,25 @@
 # CaramOS live USB boot menu (UEFI). scripts/boot_config.sh copies it over Linux Mint's
-# /boot/grub/live-theme/theme.txt, with the three fonts next to it. The fonts are DejaVu Sans and DejaVu Sans
-# Mono with the Vietnamese letters (make-fonts.sh): Mint's Unifont 16 is tiny at the native resolution of today's
-# laptop panels, which gfxmode=auto picks. The logo is on the upper half of the splash, the menu on the lower half.
+# /boot/grub/live-theme/theme.txt, with the pictures and fonts next to it:
+# - background.png (make-background.py): the lotus of the CaramOS wallpaper in gold on a dark background, with
+#   the logo. "crop" fills screens of any shape without stretching; the logo and the flower stay inside the
+#   middle 4:3 part of the picture, which every screen shows.
+# - select_c.png and select_w.png: the light orange band and orange edge behind the chosen entry.
+# - DejaVu Sans and DejaVu Sans Mono with the Vietnamese letters (make-fonts.sh): Mint's Unifont 16 is tiny at the
+#   native resolution of today's laptop panels, which gfxmode=auto picks.
 #
 # The terminal window covers the whole screen. GRUB clears it as soon as an entry starts and keeps it up while
 # it reads the kernel and initrd (around 100 MB, half a minute from a slow USB stick). With GRUB's default
-# window, 7/10 of the screen in the middle, that was a black box over the splash that looked like a fault; now
+# window, 7/10 of the screen in the middle, that was a black box over the menu that looked like a fault; now
 # the screen goes black with the "Đang nạp CaramOS" line from grub.cfg. The command line ('c') also gets the
 # whole screen, in a font that can be read.
-desktop-image: "/boot/grub/splash.png"
-desktop-image-scale-method: "padding"
-desktop-color: "#000000"
+desktop-image: "/boot/grub/live-theme/background.png"
+desktop-image-scale-method: "crop"
+desktop-image-h-align: "center"
+desktop-image-v-align: "center"
+desktop-color: "#0b0d12"
 title-text: ""
 message-font: "DejaVu Sans Regular 18"
+message-color: "#d9d4cc"
 terminal-font: "DejaVu Sans Mono Regular 20"
 terminal-left: "0"
 terminal-top: "0"
@@ -21,43 +28,41 @@ terminal-height: "100%"
 terminal-border: "0"
 
 + boot_menu {
-        left = 5%
-        width = 90%
-        top = 52%
-        height = 48%-92
+        left = 7%
+        width = 860
+        top = 38%
+        height = 62%-120
         item_font = "DejaVu Sans Bold 24"
         selected_item_font = "DejaVu Sans Bold 24"
-        item_color = "#b4b4b4"
+        item_color = "#cfc9c0"
         selected_item_color = "#f6a623"
-        item_height = 34
-        item_padding = 0
-        item_spacing = 4
+        selected_item_pixmap_style = "select_*.png"
+        item_height = 44
+        item_padding = 16
+        item_spacing = 6
         icon_width = 0
         icon_height = 0
         item_icon_space = 0
+        scrollbar = false
 }
 
-+ progress_bar {
++ label {
         id = "__timeout__"
-        left = 15%
-        width = 70%
-        top = 100%-88
+        left = 7%
+        width = 860
+        top = 100%-104
         height = 28
         font = "DejaVu Sans Regular 18"
-        text_color = "#000000"
-        fg_color = "#f6a623"
-        bg_color = "#a8a8a8"
-        border_color = "#ffffff"
+        color = "#e8e2d8"
         text = "CaramOS tự khởi động sau %d giây"
 }
 
 + label {
-        top = 100%-48
-        left = 0
-        width = 100%
+        left = 7%
+        width = 860
+        top = 100%-66
         height = 26
-        align = "center"
-        color = "#ffffff"
         font = "DejaVu Sans Regular 18"
+        color = "#99938a"
         text = "Enter: khởi động · e: sửa lệnh khởi động · c: dòng lệnh (Esc để quay lại)"
 }

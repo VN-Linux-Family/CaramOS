@@ -101,15 +101,17 @@ step_boot_config() {
             cp "$BOOT_SPLASH" "$ISO_DIR/boot/grub/splash.png"
         fi
 
-        # Theme của CaramOS (assets/grub/live-theme.txt) thay theme live của Mint. Như theme của Mint, menu ở nửa
-        # dưới màn hình, không đè logo ở nửa trên của splash; ảnh 4:3 được chèn viền thay vì kéo méo trên màn hình
-        # rộng; mục đang chọn tô cam như logo. Chữ là DejaVu Sans 24 (menu) và 18, có dấu tiếng Việt: Unifont 16 của
-        # Mint quá nhỏ ở độ phân giải gốc của màn hình laptop mà gfxmode=auto chọn. Dòng đếm giờ ghi tiếng Việt.
+        # Theme của CaramOS (assets/grub/live-theme.txt) thay theme live của Mint. Hình nền riêng 1920x1080
+        # (background.png, dựng bằng make-background.py: hoa sen của hình nền CaramOS trên nền tối, logo ở trên)
+        # được cắt cho phủ kín màn hình mọi tỉ lệ, không kéo méo; splash.png 640x480 chỉ còn cho menu BIOS. Mục
+        # đang chọn có dải cam nhạt (select_*.png). Chữ là DejaVu Sans 24 (menu) và 18, có dấu tiếng Việt: Unifont
+        # 16 của Mint quá nhỏ ở độ phân giải gốc của màn hình laptop mà gfxmode=auto chọn. Dòng đếm giờ ghi tiếng Việt.
         local GRUB_ASSETS="$SCRIPT_DIR/assets/grub"
         if [ -f "$ISO_DIR/boot/grub/splash.png" ] && [ -f "$GRUB_ASSETS/live-theme.txt" ]; then
             mkdir -p "$ISO_DIR/boot/grub/live-theme"
             cp "$GRUB_ASSETS/live-theme.txt" "$GRUB_THEME_FILE"
-            cp "$GRUB_ASSETS/dejavu-sans-bold-24.pf2" "$GRUB_ASSETS/dejavu-sans-18.pf2" \
+            cp "$GRUB_ASSETS/background.png" "$GRUB_ASSETS/select_c.png" "$GRUB_ASSETS/select_w.png" \
+                "$GRUB_ASSETS/dejavu-sans-bold-24.pf2" "$GRUB_ASSETS/dejavu-sans-18.pf2" \
                 "$GRUB_ASSETS/dejavu-sans-mono-20.pf2" "$ISO_DIR/boot/grub/live-theme/"
         fi
 

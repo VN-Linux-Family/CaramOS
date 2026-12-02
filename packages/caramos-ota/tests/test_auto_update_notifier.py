@@ -391,12 +391,97 @@ class ControllerTests(unittest.TestCase):
         controller.GLib.idle_add.assert_called_once_with(finished.append, False)
 
 
+class LoginChoiceTests(unittest.TestCase):
+    """An update that waits, at login, with automatic updates on: the Update Center opens only when the user must act."""
+
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.seen = Path(self.tmp.name) / "auto-update.json"
+        for name, value in (("live_session", False), ("overlay_root", False)):
+            patcher = mock.patch.object(notifier.auto_update, name, return_value=value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        for name, value in (("enabled", True), ("service_running", False)):
+            patcher = mock.patch.object(notifier, name, return_value=value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def state(self, reason: str = "", outcome: str = system.SKIPPED) -> dict:
+        if not reason and outcome == system.SKIPPED:
+            return {}
+        return {system.STATUS_KEY: {"outcome": outcome, "reason": reason, "update": system.update_key(UPDATE)}}
+
+    def choose(self, state: dict, now: datetime = NOW) -> str:
+        return notifier.login_choice(UPDATE, state, now=now, path=self.seen)
+
+    def test_reasons_that_retry_by_themselves_open_nothing(self) -> None:
+        for reason in sorted(notifier.TRIES_AGAIN_BY_ITSELF) + [""]:
+            with self.subTest(reason=reason):
+                self.seen.unlink(missing_ok=True)
+                self.assertEqual(notifier.LOGIN_SILENT, self.choose(self.state(reason)))
+
+    def test_reasons_that_need_the_user_open_the_update_center(self) -> None:
+        for reason in (system.GAVE_UP, system.DISK, system.FAILED_BEFORE):
+            with self.subTest(reason=reason):
+                self.assertEqual(notifier.LOGIN_WINDOW, self.choose(self.state(reason)))
+        self.assertEqual(notifier.LOGIN_WINDOW, self.choose(self.state(outcome=system.FAILED)))
+
+    def test_every_reason_is_sorted(self) -> None:
+        needs_user = set(system.REASONS) - notifier.TRIES_AGAIN_BY_ITSELF
+        self.assertEqual({system.LIVE, system.OVERLAY, system.DISK, system.FAILED_BEFORE, system.GAVE_UP}, needs_user)
+
+    def test_a_notice_after_three_days_then_once_a_day(self) -> None:
+        state = self.state(system.NO_NETWORK)
+        self.assertEqual(notifier.LOGIN_SILENT, self.choose(state))
+        self.assertEqual(notifier.LOGIN_SILENT, self.choose(state, NOW + timedelta(days=2, hours=23)))
+        self.assertEqual(notifier.LOGIN_NOTICE, self.choose(state, NOW + timedelta(days=3)))
+        self.assertEqual(notifier.LOGIN_SILENT, self.choose(state, NOW + timedelta(days=3, hours=5)))
+        self.assertEqual(notifier.LOGIN_NOTICE, self.choose(state, NOW + timedelta(days=4, hours=1)))
+
+    def test_a_newer_update_starts_its_own_wait(self) -> None:
+        self.choose(self.state(system.METERED))
+        newer = dict(UPDATE, release="1.4.2")
+        self.assertEqual(notifier.LOGIN_SILENT,
+                         notifier.login_choice(newer, {}, now=NOW + timedelta(days=5), path=self.seen))
+        keys = [key for key in json.loads(self.seen.read_text()) if key.startswith(notifier.WAITING_SINCE)]
+        self.assertEqual([notifier.WAITING_SINCE + system.update_key(newer)], keys)
+
+    def test_installing_now_opens_nothing_and_off_opens_the_update_center(self) -> None:
+        with mock.patch.object(notifier, "service_running", return_value=True):
+            self.assertEqual(notifier.LOGIN_SILENT, self.choose(self.state(system.GAVE_UP)))
+        with mock.patch.object(notifier, "enabled", return_value=False):
+            self.assertEqual(notifier.LOGIN_WINDOW, self.choose({}))
+
+    def test_nothing_opens_by_itself_on_the_live_usb_or_a_frozen_drive(self) -> None:
+        for name in ("live_session", "overlay_root"):
+            with self.subTest(name=name), mock.patch.object(notifier.auto_update, name, return_value=True), \
+                    mock.patch.object(notifier, "enabled", return_value=False):
+                self.assertEqual(notifier.LOGIN_SILENT, self.choose({}))
+
+    def test_the_notice(self) -> None:
+        title, body, button = notifier.waiting_notice_texts(UPDATE)
+        self.assertEqual("CaramOS 1.4.1 is waiting to install", title)
+        self.assertEqual("Update now", button)
+        self.assertIn("by itself", body)
+        with mock.patch.object(notifier, "show_notification") as show:
+            self.assertEqual(0, notifier.notify_waiting(UPDATE))
+        self.assertIs(notifier.open_update_window, show.call_args.args[3])
+        with mock.patch.object(notifier.subprocess, "Popen") as popen, mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("INVOCATION_ID", None)
+            notifier.open_update_window()
+        self.assertEqual([notifier.NOTIFIER], popen.call_args.args[0])
+
+
 class MainTests(unittest.TestCase):
     def run_main(self, argv, **patches):
         defaults = {"has_display": True, "read_available_update": None, "read_no_update_status": {},
                     "resolve_available_update_now": (None, {})}
         defaults.update(patches)
         stack = [mock.patch.object(app, name, return_value=value) for name, value in defaults.items()]
+        # The test machine may itself run on an overlay (a container build).
+        stack += [mock.patch.object(app.auto_update_ui.auto_update, name, return_value=False)
+                  for name in ("live_session", "overlay_root")]
         stack.append(mock.patch.object(app, "import_gtk", return_value=(mock.Mock(), object(), mock.Mock())))
         controller = mock.patch.object(app, "UpdateWindowController")
         for patcher in stack:
@@ -435,6 +520,22 @@ class MainTests(unittest.TestCase):
             _code, built = self.run_main(["--autostart"], read_available_update=UPDATE)
         self.assertIs(UPDATE, built.call_args.args[2])
         self.assertIsNone(built.call_args.kwargs["auto_result"])
+
+    def test_an_update_that_installs_by_itself_opens_nothing_at_login(self) -> None:
+        with mock.patch.object(app.auto_update_ui, "at_login", return_value=None), \
+                mock.patch.object(app.auto_update_ui, "login_choice", return_value=app.auto_update_ui.LOGIN_SILENT):
+            code, built = self.run_main(["--autostart"], read_available_update=UPDATE)
+        self.assertEqual(0, code)
+        built.assert_not_called()
+
+    def test_an_update_waiting_for_days_gets_a_notification_not_a_window(self) -> None:
+        with mock.patch.object(app.auto_update_ui, "at_login", return_value=None), \
+                mock.patch.object(app.auto_update_ui, "login_choice", return_value=app.auto_update_ui.LOGIN_NOTICE), \
+                mock.patch.object(app.auto_update_ui, "notify_waiting", return_value=0) as notify:
+            code, built = self.run_main(["--autostart"], read_available_update=UPDATE)
+        self.assertEqual(0, code)
+        notify.assert_called_once_with(UPDATE)
+        built.assert_not_called()
 
     def test_see_whats_new_opens_the_last_result(self) -> None:
         done = result()

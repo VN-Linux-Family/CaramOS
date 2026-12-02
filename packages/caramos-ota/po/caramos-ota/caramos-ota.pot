@@ -468,6 +468,25 @@ msgstr ""
 msgid "See what's new"
 msgstr ""
 
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:401
+#, python-format
+msgid "CaramOS %s is waiting to install"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:401
+msgid "A CaramOS update is waiting to install"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:402
+msgid ""
+"It installs by itself when the computer can, for example at the next start "
+"with a network. Click Update now to install it now."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:404
+msgid "Update now"
+msgstr ""
+
 #: usr/lib/python3/dist-packages/caramos_ota_audit/ui.py:16
 msgid "Detect automatically"
 msgstr ""

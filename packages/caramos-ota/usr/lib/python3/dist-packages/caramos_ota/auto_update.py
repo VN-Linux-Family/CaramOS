@@ -22,8 +22,10 @@ When it waits (skip_reason)
     Check's check); when APT or dpkg is busy, or another caramos-ota run holds the lock (an update started in the
     Update Center): then systemd tries again 15 minutes later (EXIT_RETRY, see the unit); when the last automatic try of
     the same update failed; when the update changes open desktops and someone is logged in to one (below). Nothing
-    else happens then: the Update Center opens at the next login with the update and its Update button, as when
-    automatic updates are off, and says why it waited.
+    else happens then. At the next login the Update Center opens on the update, with its Update button and why it
+    waited, only when the user must act (the last try failed, the starts gave up, the disk is full); for the reasons
+    that pass by themselves the login says nothing, and a notification after three days (caramos_ota_notifier,
+    since 1.5.2.8). On the live USB and a frozen drive nothing opens by itself.
 
 Open desktops
     A migration that would change what someone sees on an open desktop (the panel rebuilt, the wallpaper, Fcitx

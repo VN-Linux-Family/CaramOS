@@ -97,19 +97,38 @@ PATCHES = {
         self.part_auto_allocate_label.set_text(allocate)
         # CaramOS: too little free space to install alongside. The old partition cannot shrink
         # below resize_min_size and must leave the install size for the new one, so no divider
-        # position works: say how much space to free and keep Install Now off.
+        # position works: say what is missing and keep Install Now off. resize_min_size is the
+        # data on the partition, or at least the install size plus swap (set by the Page): in
+        # that second case the partition is simply too small and deleting data does not help.
         self.part_auto_allocate_label.set_line_wrap(True)
         self.part_auto_allocate_label.set_max_width_chars(80)
         if resize_max_size < resize_min_size:
+            page = getattr(self.controller, 'dbfilter', None)
+            floor = (getattr(page, 'installation_size', 0) or 0) + (getattr(page, 'swap_size', 0) or 0)
+            too_small = bool(floor) and resize_min_size <= floor
             need = misc.format_size(resize_min_size - resize_max_size)
+            wanted = misc.format_size(size - resize_max_size)
+            spare = misc.format_size(max(size - resize_min_size, 0))
             wizard = getattr(self.controller, '_wizard', None)
             lang = str(getattr(wizard, 'locale', '') or os.environ.get('LANG', ''))
-            if lang.startswith('vi'):
+            if lang.startswith('vi') and too_small:
+                text = (
+                    'Phân vùng %s quá nhỏ để cài CaramOS bên cạnh: CaramOS cần khoảng %s, '
+                    'phân vùng này chỉ nhường được %s, và xoá bớt dữ liệu trên đó cũng không '
+                    'thêm được chỗ. Bấm "Lùi" và chọn "Vài thứ khác" để tự chia ổ, hoặc cài '
+                    'CaramOS lên ổ khác.' % (resize_path, wanted, spare))
+            elif lang.startswith('vi'):
                 text = (
                     'Phân vùng %s còn quá ít chỗ trống để cài CaramOS bên cạnh: cần dọn '
                     'thêm khoảng %s. Bạn xoá bớt dữ liệu trên phân vùng này (trong Windows: '
                     'xoá tệp không cần và dọn Thùng rác) rồi mở lại trình cài đặt. Hoặc bấm '
                     '"Lùi" và chọn "Vài thứ khác" để tự chia ổ.' % (resize_path, need))
+            elif too_small:
+                text = (
+                    '%s is too small to install CaramOS alongside it: CaramOS needs about %s '
+                    'and this partition can give only %s; deleting data from it does not free '
+                    'more. Press "Back" and choose "Something else" to partition the disk '
+                    'yourself, or install CaramOS on another disk.' % (resize_path, wanted, spare))
             else:
                 text = (
                     '%s has too little free space to install CaramOS alongside it: about '

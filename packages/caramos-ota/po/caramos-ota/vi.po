@@ -479,6 +479,27 @@ msgstr "CaramOS đã cập nhật lên %s"
 msgid "See what's new"
 msgstr "Xem có gì mới"
 
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:401
+#, python-format
+msgid "CaramOS %s is waiting to install"
+msgstr "CaramOS %s đang chờ cài"
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:401
+msgid "A CaramOS update is waiting to install"
+msgstr "Có bản cập nhật CaramOS đang chờ cài"
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:402
+msgid ""
+"It installs by itself when the computer can, for example at the next start "
+"with a network. Click Update now to install it now."
+msgstr ""
+"Bản này tự cài khi máy cài được, ví dụ ở lần bật máy sau khi có mạng. "
+"Bấm Cập nhật ngay để cài luôn."
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:404
+msgid "Update now"
+msgstr "Cập nhật ngay"
+
 #: usr/lib/python3/dist-packages/caramos_ota_audit/ui.py:16
 msgid "Detect automatically"
 msgstr "Tự động nhận diện"

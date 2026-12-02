@@ -16,7 +16,7 @@ The end of an automatic update, for the user of this session
 
 Why an update waited
     The last automatic try is in state.json: waiting_reason() tells the update page why this update did not install by
-    itself.
+    itself, and login_choice() whether the login opens the Update Center on it, shows a notification, or says nothing.
 """
 
 from __future__ import annotations
@@ -312,6 +312,111 @@ def at_login() -> dict[str, Any] | None:
         except OSError:
             pass
     return None
+
+
+# An update that waits, at login --------------------------------------------------------------------
+
+
+# With automatic updates on, an update that waits for one of these reasons installs by itself later (15 minutes later,
+# at the next daily check, or at the next start), so the login says nothing about it at first. After
+# WAITING_NOTICE_DAYS a notification says it still waits, once a day at most. The other reasons need the user (the last
+# try failed, the starts gave up, the disk is full): the Update Center opens on the update, as when automatic updates
+# are off. Up to 1.5.2.7 it opened for every reason, so a laptop whose Wi-Fi came up after the start-up update had
+# given up saw the Update Center at each login, automatic updates on.
+TRIES_AGAIN_BY_ITSELF = frozenset({auto_update.METERED, auto_update.BATTERY, auto_update.APT_BUSY,
+                                   auto_update.OTA_BUSY, auto_update.IN_USE, auto_update.NO_NETWORK,
+                                   auto_update.TIME_LIMIT})
+WAITING_NOTICE_DAYS = 3
+LOGIN_SILENT = "silent"
+LOGIN_NOTICE = "notice"
+LOGIN_WINDOW = "window"
+WAITING_SINCE = "waiting-since:"
+WAITING_NOTICE = "waiting-notice"
+
+
+def _when(text: str | None) -> datetime | None:
+    try:
+        moment = datetime.fromisoformat(str(text))
+    except (TypeError, ValueError):
+        return None
+    return moment if moment.tzinfo else moment.astimezone()
+
+
+def _remember(changes: dict[str, str], keep_prefix: str, path: Path | None = None) -> None:
+    """Write changes into this user's seen file; WAITING_SINCE entries of other updates are dropped."""
+
+    path = path or seen_file()
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with open(path.with_name(path.name + ".lock"), "w", encoding="utf-8") as lock:
+            fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
+            seen = {key: value for key, value in load_seen(path).items()
+                    if not key.startswith(WAITING_SINCE) or key.startswith(keep_prefix)}
+            seen.update(changes)
+            staging = path.with_name(f".{path.name}.{os.getpid()}")
+            staging.write_text(json.dumps(seen, indent=2) + "\n", encoding="utf-8")
+            os.replace(staging, path)
+    except OSError:
+        pass
+
+
+def login_choice(update_info: dict[str, Any], state: dict[str, Any] | None = None, *, now: datetime | None = None,
+                 path: Path | None = None) -> str:
+    """What the login autostart shows for an update that waits: LOGIN_WINDOW (the Update Center on the update),
+    LOGIN_NOTICE (a notification) or LOGIN_SILENT.
+
+    On the live USB and on a frozen system drive (overlayroot) an update would be gone at the next start: nothing opens
+    by itself there, whatever the switch says."""
+
+    if auto_update.live_session() or auto_update.overlay_root():
+        return LOGIN_SILENT
+    if not enabled():
+        return LOGIN_WINDOW
+    if service_running():
+        return LOGIN_SILENT   # installing it now; its notification comes when it is done
+    state = read_state() if state is None else state
+    reason = waiting_reason(update_info, state)
+    if reason and reason not in TRIES_AGAIN_BY_ITSELF:
+        return LOGIN_WINDOW
+    now = now or datetime.now().astimezone()
+    since_key = WAITING_SINCE + auto_update.update_key(update_info)
+    seen = load_seen(path)
+    since = _when(seen.get(since_key))
+    last_notice = _when(seen.get(WAITING_NOTICE))
+    changes = {} if since else {since_key: now.isoformat()}
+    since = since or now
+    due = (now - since).total_seconds() >= WAITING_NOTICE_DAYS * 86400 and \
+        (last_notice is None or (now - last_notice).total_seconds() >= 86400)
+    if due:
+        changes[WAITING_NOTICE] = now.isoformat()
+    if changes or any(key.startswith(WAITING_SINCE) and key != since_key for key in seen):
+        _remember(changes, since_key, path)
+    return LOGIN_NOTICE if due else LOGIN_SILENT
+
+
+def waiting_notice_texts(update_info: dict[str, Any]) -> tuple[str, str, str]:
+    """(title, body, button) of the notification for an update that has waited for days."""
+
+    target = str(update_info.get("release") or update_info.get("to_version") or "")
+    title = _("CaramOS %s is waiting to install") % target if target else _("A CaramOS update is waiting to install")
+    body = _("It installs by itself when the computer can, for example at the next start with a network. Click Update "
+             "now to install it now.")
+    return title, body, _("Update now")
+
+
+def open_update_window() -> None:
+    """The Update Center on the waiting update, with its Update button."""
+
+    argv = [NOTIFIER]
+    if os.environ.get("INVOCATION_ID"):
+        argv = ["systemd-run", "--user", "--scope", "--quiet", "--collect", "--", *argv]
+    subprocess.Popen(argv, start_new_session=True, stdin=subprocess.DEVNULL)
+
+
+def notify_waiting(update_info: dict[str, Any]) -> int:
+    title, body, button = waiting_notice_texts(update_info)
+    show_notification(title, body, button, open_update_window)
+    return 0
 
 
 def failure_detail(result: dict[str, Any]) -> str:

@@ -549,8 +549,12 @@ def main(argv: list[str] | None = None) -> int:
     if args.autostart and auto_result is None:
         if update_info is None:
             return 0
-        if auto_update_ui.enabled() and auto_update_ui.service_running():
-            return 0   # an automatic update is installing it; its notification comes when it is done
+        # With automatic updates on, an update that will install by itself opens nothing (auto_update_ui.login_choice).
+        choice = auto_update_ui.login_choice(update_info)
+        if choice == auto_update_ui.LOGIN_SILENT:
+            return 0
+        if choice == auto_update_ui.LOGIN_NOTICE:
+            return auto_update_ui.notify_waiting(update_info)
 
     check = not args.autostart and auto_result is None and not args.after_check and check_first()
     controller = UpdateWindowController(Gtk, GLib, update_info, no_update_status, auto_result=auto_result, check=check)

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-PRODUCT_VERSION = "1.5.2.7"
+PRODUCT_VERSION = "1.5.2.8"
 
 # What each recent version changes besides its migrations: a version that changes CaramOS's own programs, such as a
 # hotfix (docs/release-version-tracking.md). Newest first: (version, title_vi, title_en, notes_vi, notes_en).
@@ -12,6 +12,28 @@ PRODUCT_VERSION = "1.5.2.7"
 # shows these rows instead of "Thông tin phiên bản". Add an entry with each such version, keep the ones computers
 # still update from, and drop older ones. tools/prepare-release.py changes only PRODUCT_VERSION.
 RELEASE_HISTORY: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], ...] = (
+    (
+        "1.5.2.8",
+        "Tự động cập nhật không còn bật Update Center lên lúc đăng nhập",
+        "Automatic updates no longer open the Update Center at login",
+        (
+            "Khi đã bật Tự động cập nhật, Update Center không còn tự mở lúc đăng nhập chỉ vì có bản cập nhật đang chờ. "
+            "Máy tự cài khi có mạng, khi cắm sạc, hay ở lần bật máy sau.",
+            "Bản cập nhật chờ quá ba ngày thì có một thông báo nhỏ với nút Cập nhật ngay, mỗi ngày nhiều nhất một lần.",
+            "Update Center vẫn tự mở khi cần bạn làm gì đó: lần tự cập nhật trước bị lỗi, ổ đĩa gần đầy, hay ba lần bật "
+            "máy vẫn chưa cài xong.",
+            "USB chạy thử và máy có ổ hệ thống đóng băng không còn tự mở Update Center.",
+        ),
+        (
+            "With automatic updates on, the Update Center no longer opens at login just because an update waits. The "
+            "computer installs it by itself once it has a network, is plugged in, or at the next start.",
+            "An update that has waited more than three days gets a small notification with Update now, once a day at "
+            "most.",
+            "The Update Center still opens when you need to do something: the last automatic update failed, the disk "
+            "is almost full, or three starts did not finish the update.",
+            "The live USB and computers with a frozen system drive no longer open the Update Center by themselves.",
+        ),
+    ),
     (
         "1.5.2.7",
         "Phòng máy: chiếu đúng màn hình chính, hỏi lại trước khi tắt máy",

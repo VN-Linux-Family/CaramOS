@@ -1,3 +1,21 @@
+caramos-ota (1.5.2.8-0caramos1) noble; urgency=medium
+
+  * CaramOS 1.5.2.8: with automatic updates on, the Update Center no
+    longer opens at each login for an update that installs by itself.
+    - Up to 1.5.2.7 the login autostart opened it whenever an update
+      waited, whatever the reason: a laptop whose Wi-Fi came up after the
+      start-up update had given up saw it at every login.
+    - Now it opens only when the user must act: the last automatic try
+      failed, three starts did not finish the update, or the disk is full.
+      For the reasons that pass by themselves (no network, metered
+      connection, battery, another install running, an update that waits
+      for the next start) the login says nothing; after three days a
+      notification with Update now, once a day at most.
+    - On the live USB and on a frozen system drive (overlayroot) nothing
+      opens by itself, the switch on or off.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Wed, 02 Dec 2026 11:39:40 +0700
+
 caramos-ota (1.5.2.7-0caramos1) noble; urgency=medium
 
   * CaramOS 1.5.2.7, for the Computer Lab (Phòng máy), from a school's report:

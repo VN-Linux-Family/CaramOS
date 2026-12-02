@@ -1,0 +1,26 @@
+{
+  "schema": 2,
+  "unattended": "anytime",
+  "desktops": ["cinnamon"],
+  "codename": "noble",
+  "channel": "stable",
+  "severity": "normal",
+  "size": "Start Menu (dưới 1 MB)",
+  "size_en": "Start Menu (under 1 MB)",
+  "title": "Start Menu tìm đúng app, nhanh hơn",
+  "summary": "Gõ không dấu vẫn ra đúng app (\"cai dat\" ra Cài đặt Hệ thống), tên tiếng Anh cũng tìm được, và app chưa cài thì Start Menu chỉ sang App Center.",
+  "title_en": "The Start Menu finds the right app, faster",
+  "summary_en": "Typing without accents finds the right app (\"cai dat\" finds System Settings), English names work too, and apps you do not have yet point to the App Center.",
+  "release_notes_vi": [
+    "Gõ có dấu hay không dấu đều ra cùng kết quả, kể cả chữ đ: \"cai dat\" ra Cài đặt Hệ thống, không còn ra Bàn phím trước.",
+    "Tìm được cả tên tiếng Anh và những từ quen dùng bên Windows: \"calculator\", \"task manager\", \"máy in\", \"unikey\".",
+    "Gõ tên app chưa cài, như \"zalo\" hay \"chrome\", hoặc tên phần mềm Windows, như \"word\" hay \"photoshop\": Start Menu hiện mục Cài thêm từ App Center với app làm được việc đó.",
+    "Bỏ những kết quả không liên quan (emoji, app chỉ trùng vài chữ cái) và bớt việc mỗi lần gõ phím, nên gõ không còn khựng. Muốn tìm emoji thì gõ \"e \" rồi tên emoji."
+  ],
+  "release_notes_en": [
+    "Typing with or without Vietnamese accents gives the same results, đ included: \"cai dat\" finds System Settings, no longer Keyboard first.",
+    "English names and the words people know from Windows work too: \"calculator\", \"task manager\", \"printer\", \"unikey\".",
+    "Typing an app you do not have yet, such as \"zalo\" or \"chrome\", or a Windows program such as \"word\" or \"photoshop\", shows Get it from the App Center with the apps that do that job.",
+    "Unrelated results (emoji, apps that only share a few letters) are gone and each key does less work, so typing no longer stutters. For emoji, type \"e \" and the emoji's name."
+  ]
+}

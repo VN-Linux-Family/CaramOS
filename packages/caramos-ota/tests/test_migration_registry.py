@@ -80,7 +80,7 @@ class MigrationRegistryTests(unittest.TestCase):
         catalog = discover_migrations()
         descriptors = {item.migration_id: item for item in catalog}
 
-        self.assertEqual(78, len(catalog))
+        self.assertEqual(79, len(catalog))
         self.assertNotIn("v1_0_13", descriptors)
         self.assertNotIn("v1_0_14", descriptors)
         self.assertEqual("1.0.12", latest_legacy_release(catalog))
@@ -155,6 +155,7 @@ class MigrationRegistryTests(unittest.TestCase):
                 "20261126200100_xfce_notifications_bottom_right",
                 "20261130120000_computer_lab_demo_main_screen",
                 "20261130120100_lotus_server_without_reload",
+                "20261203100000_start_menu_search",
             ],
             timestamp_ids,
         )
@@ -245,6 +246,7 @@ class MigrationRegistryTests(unittest.TestCase):
                 "20261126200100_xfce_notifications_bottom_right",
                 "20261130120000_computer_lab_demo_main_screen",
                 "20261130120100_lotus_server_without_reload",
+                "20261203100000_start_menu_search",
             ],
             [item.migration_id for item in plan.migrations],
         )
@@ -331,6 +333,7 @@ class MigrationRegistryTests(unittest.TestCase):
                 "20261126200100_xfce_notifications_bottom_right",
                 "20261130120000_computer_lab_demo_main_screen",
                 "20261130120100_lotus_server_without_reload",
+                "20261203100000_start_menu_search",
             ],
             [item.migration_id for item in plan.migrations],
         )

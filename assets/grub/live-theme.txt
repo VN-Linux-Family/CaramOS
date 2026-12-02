@@ -1,13 +1,24 @@
 # CaramOS live USB boot menu (UEFI). scripts/boot_config.sh copies it over Linux Mint's
-# /boot/grub/live-theme/theme.txt, with the two fonts next to it. The fonts are DejaVu Sans with the Vietnamese
-# letters (make-fonts.sh): Mint's Unifont 16 is tiny at the native resolution of today's laptop panels, which
-# gfxmode=auto picks. The logo is on the upper half of the splash, the menu on the lower half.
+# /boot/grub/live-theme/theme.txt, with the three fonts next to it. The fonts are DejaVu Sans and DejaVu Sans
+# Mono with the Vietnamese letters (make-fonts.sh): Mint's Unifont 16 is tiny at the native resolution of today's
+# laptop panels, which gfxmode=auto picks. The logo is on the upper half of the splash, the menu on the lower half.
+#
+# The terminal window covers the whole screen. GRUB clears it as soon as an entry starts and keeps it up while
+# it reads the kernel and initrd (around 100 MB, half a minute from a slow USB stick). With GRUB's default
+# window, 7/10 of the screen in the middle, that was a black box over the splash that looked like a fault; now
+# the screen goes black with the "Đang nạp CaramOS" line from grub.cfg. The command line ('c') also gets the
+# whole screen, in a font that can be read.
 desktop-image: "/boot/grub/splash.png"
 desktop-image-scale-method: "padding"
 desktop-color: "#000000"
 title-text: ""
 message-font: "DejaVu Sans Regular 18"
-terminal-font: "Unifont Regular 16"
+terminal-font: "DejaVu Sans Mono Regular 20"
+terminal-left: "0"
+terminal-top: "0"
+terminal-width: "100%"
+terminal-height: "100%"
+terminal-border: "0"
 
 + boot_menu {
         left = 5%

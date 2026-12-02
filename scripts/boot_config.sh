@@ -109,7 +109,8 @@ step_boot_config() {
         if [ -f "$ISO_DIR/boot/grub/splash.png" ] && [ -f "$GRUB_ASSETS/live-theme.txt" ]; then
             mkdir -p "$ISO_DIR/boot/grub/live-theme"
             cp "$GRUB_ASSETS/live-theme.txt" "$GRUB_THEME_FILE"
-            cp "$GRUB_ASSETS/dejavu-sans-bold-24.pf2" "$GRUB_ASSETS/dejavu-sans-18.pf2" "$ISO_DIR/boot/grub/live-theme/"
+            cp "$GRUB_ASSETS/dejavu-sans-bold-24.pf2" "$GRUB_ASSETS/dejavu-sans-18.pf2" \
+                "$GRUB_ASSETS/dejavu-sans-mono-20.pf2" "$ISO_DIR/boot/grub/live-theme/"
         fi
 
         echo "$GRUB_FILES" | while IFS= read -r cfg; do
@@ -140,7 +141,7 @@ step_boot_config() {
             if [ -f "$ISO_DIR/boot/grub/splash.png" ] && [ "$cfg" = "$ISO_DIR/boot/grub/grub.cfg" ]; then
                 local GRUB_LOOK="set theme=/boot/grub/live-theme/theme.txt"
                 if [ -f "$ISO_DIR/boot/grub/live-theme/dejavu-sans-bold-24.pf2" ]; then
-                    GRUB_LOOK="loadfont /boot/grub/live-theme/dejavu-sans-bold-24.pf2\nloadfont /boot/grub/live-theme/dejavu-sans-18.pf2\n${GRUB_LOOK}"
+                    GRUB_LOOK="loadfont /boot/grub/live-theme/dejavu-sans-bold-24.pf2\nloadfont /boot/grub/live-theme/dejavu-sans-18.pf2\nloadfont /boot/grub/live-theme/dejavu-sans-mono-20.pf2\n${GRUB_LOOK}"
                 fi
                 [ -f "$GRUB_THEME_FILE" ] || GRUB_LOOK="background_image -m stretch /boot/grub/splash.png"
                 # Không ai bấm phím thì sau 10 giây vào mục đầu (Start CaramOS), như menu BIOS (timeout 100 trong
@@ -156,6 +157,15 @@ step_boot_config() {
                 ' "$cfg" > "$cfg.caramos"
                 cat "$cfg.caramos" > "$cfg"
                 rm -f "$cfg.caramos"
+            fi
+
+            # Từ lúc chọn mục tới lúc hiện logo khởi động, GRUB đọc vmlinuz và initrd (khoảng 100 MB, chừng nửa
+            # phút trên USB chậm) mà màn hình chỉ đen: một dòng báo trước khi đọc, để người dùng biết máy không treo.
+            # Xoá dòng cũ trước, vì make quick chạy lại trên cùng work tree.
+            if [ "$cfg" = "$ISO_DIR/boot/grub/grub.cfg" ]; then
+                local LOADING_LINE="echo -e '\\\\n  Đang nạp ${BRAND_NAME}, có thể mất chừng nửa phút...'"
+                sed -i "/^[[:space:]]*echo -e '.*Đang nạp ${BRAND_NAME}, /d" "$cfg"
+                sed -i "s|^\([[:space:]]*\)\(linux[[:space:]]\+/casper/vmlinuz\)|\1${LOADING_LINE}\n\1\2|" "$cfg"
             fi
 
             if $IS_DEBUG; then

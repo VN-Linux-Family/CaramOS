@@ -22,6 +22,7 @@ from ..logs import COMPUTER_LOGS, Log
 from ..analysis import Report
 from .attachments import AttachmentsBox
 from .common import (
+    action_button,
     append_log,
     bottom_bar,
     clamp,
@@ -32,7 +33,6 @@ from .common import (
     link_button,
     log_view,
     page_box,
-    pill,
     scrolled,
 )
 from .report import ProbeRun
@@ -255,16 +255,15 @@ class HelpForm(Gtk.Box):
         form.append(public_note)
         content.append(form)
 
-        self.send_button = pill(_("Send"), self._send, suggested=True, icon_name="mail-send-symbolic")
-        buttons: list[Gtk.Widget] = [pill(back_label, on_back)]
+        self.send_button = action_button(_("Send"), self._send, suggested=True, icon_name="mail-send-symbolic")
+        buttons: list[Gtk.Widget] = [action_button(back_label, on_back)]
         self.save_probe: Gtk.Widget | None = None
         if not online and hwprobe.available():
-            self.save_probe = pill(_("Save the hardware profile"), on_save_probe)
+            self.save_probe = action_button(_("Save the hardware profile"), on_save_probe)
             buttons.append(self.save_probe)
         buttons.append(self.send_button)
-        self.status = label("", "dim-label", "bar-detail")
-        bar = bottom_bar(title, "", buttons)
-        bar.get_first_child().append(self.status)
+        self.status = label("", "secondary", "dim-label")
+        bar = bottom_bar(title, "", buttons, status=self.status)
         requests = None
         if on_requests is not None:
             requests = Gtk.Button(child=Adw.ButtonContent(icon_name="document-open-recent-symbolic",
@@ -586,8 +585,9 @@ def probe_failed_page(probe: hwprobe.ProbeResult, *, title: str, on_back: Callab
     if probe.output and not probe.refused:
         details, _view = log_view(probe.output)
         content.append(details)
-    bar = bottom_bar(_("Not sent yet"), "", [pill(_("Back"), on_back), pill(_("Send without it"), on_send_without),
-                                             pill(_("Try again"), on_retry, suggested=True)])
+    bar = bottom_bar(_("Not sent yet"), "", [action_button(_("Back"), on_back),
+                                             action_button(_("Send without it"), on_send_without),
+                                             action_button(_("Try again"), on_retry, suggested=True)])
     return _page(content, bar, title)
 
 
@@ -612,8 +612,9 @@ def upload_failed_page(result: helpdesk.UploadResult, *, title: str, on_back: Ca
     content.append(label(reason, "hero-subtitle", xalign=0.5))
     content.append(label(_("Your request has not been sent yet. Try again, or send it without the pictures and "
                            "videos."), "dim-label", xalign=0.5))
-    bar = bottom_bar(_("Not sent yet"), "", [pill(_("Back"), on_back), pill(_("Send without them"), on_send_without),
-                                             pill(_("Try again"), on_retry, suggested=True)])
+    bar = bottom_bar(_("Not sent yet"), "", [action_button(_("Back"), on_back),
+                                             action_button(_("Send without them"), on_send_without),
+                                             action_button(_("Try again"), on_retry, suggested=True)])
     return _page(content, bar, title)
 
 
@@ -656,12 +657,12 @@ def result_page(result: helpdesk.SendResult, payload: dict, *, title: str, done_
                               selectable=True))
         if result.url:
             row = Gtk.Box(spacing=10, halign=Gtk.Align.CENTER)
-            row.append(pill(_("Follow your request"), lambda: actions.open_url(result.url), suggested=True,
+            row.append(action_button(_("Follow your request"), lambda: actions.open_url(result.url), suggested=True,
                             icon_name="web-browser-symbolic"))
             card.append(row)
         if card.get_first_child() is not None:
             content.append(card)
-        bar = bottom_bar(_("Request sent"), "", [pill(done_label, on_done, suggested=True)])
+        bar = bottom_bar(_("Request sent"), "", [action_button(done_label, on_done, suggested=True)])
         return _page(content, bar, title)
 
     content.append(icon_bubble("dialog-warning-symbolic", 40, "status-bubble", "status-warning"))
@@ -674,17 +675,19 @@ def result_page(result: helpdesk.SendResult, payload: dict, *, title: str, done_
                         "Facebook group, Telegram or Discord."), "dim-label"))
     text = helpdesk.as_text(payload, file_names(files))
     row = Gtk.Box(spacing=10)
-    copy = pill(_("Copy the request"), lambda: _copy(copy, text), suggested=True, icon_name="edit-copy-symbolic")
+    copy = action_button(_("Copy the request"), lambda: _copy(copy, text), suggested=True,
+                         icon_name="edit-copy-symbolic")
     row.append(copy)
-    row.append(pill(_("Open VNLF"), lambda: actions.open_url(hwprobe.VNLF_URL)))
+    row.append(action_button(_("Open VNLF"), lambda: actions.open_url(hwprobe.VNLF_URL)))
     if files:
         # Made smaller and without metadata: the files to add to the post.
         folder = str(files[0].path.parent)
-        row.append(pill(_("Open the pictures and videos"), lambda: actions.open_path(folder),
+        row.append(action_button(_("Open the pictures and videos"), lambda: actions.open_path(folder),
                         icon_name="folder-open-symbolic"))
     card.append(row)
     content.append(card)
-    bar = bottom_bar(_("Not sent"), "", [pill(_("Back"), on_back), pill(_("Try again"), on_retry, suggested=True)])
+    bar = bottom_bar(_("Not sent"), "", [action_button(_("Back"), on_back),
+                                         action_button(_("Try again"), on_retry, suggested=True)])
     return _page(content, bar, title)
 
 

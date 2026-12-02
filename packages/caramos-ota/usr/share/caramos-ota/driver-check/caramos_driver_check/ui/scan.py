@@ -14,7 +14,7 @@ from gi.repository import Adw, GLib, Gtk
 from caramos_ota.i18n import _, ngettext
 
 from ..analysis import ABSENT, Report, area_label
-from .common import AREA_ICONS, LEVEL_ICONS, clamp, header, icon, label, logo, page_box, scrolled
+from .common import AREA_ICONS, LEVEL_ICONS, boxed_list, clamp, header, icon, intro, page_box, scrolled
 
 SCAN_AREAS = ("wifi", "ethernet", "graphics", "audio", "bluetooth", "camera", "fingerprint")
 STEP_MS = 170
@@ -23,8 +23,8 @@ STEP_MS = 170
 class _Row:
     def __init__(self, title: str, icon_name: str) -> None:
         self.row = Adw.ActionRow(title=title, subtitle=_("Waiting…"))
-        self.row.add_css_class("scan-row")
-        self.row.add_prefix(icon(icon_name, 20, "scan-area-icon"))
+        self.row.add_css_class("hardware-row")
+        self.row.add_prefix(icon(icon_name, 20, "level-icon"))
         self.spinner = Gtk.Spinner(valign=Gtk.Align.CENTER, visible=False)
         self.status = Gtk.Image(pixel_size=20, visible=False, valign=Gtk.Align.CENTER)
         self.row.add_suffix(self.spinner)
@@ -52,25 +52,18 @@ class ScanView(Gtk.Box):
         view = Adw.ToolbarView()
         view.add_top_bar(header(_("Driver Check")))
 
-        content = page_box(22)
-        top = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, halign=Gtk.Align.CENTER)
-        top.append(logo(88))
-        top.append(label(_("Checking your hardware…"), "hero-title", xalign=0.5))
-        top.append(label(_("CaramOS looks at every device to see whether it has a working driver."),
-                         "dim-label", xalign=0.5))
-        content.append(top)
+        content = page_box()
+        content.append(intro(_("Checking your hardware…"),
+                             _("CaramOS looks at every device to see whether it has a working driver.")))
 
-        rows = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
-        rows.add_css_class("boxed-list")
+        rows = boxed_list()
         self.rows = {key: _Row(area_label(key), AREA_ICONS[key]) for key in SCAN_AREAS}
         self.rows["drivers"] = _Row(_("Recommended drivers"), AREA_ICONS["drivers"])
         for row in self.rows.values():
             rows.append(row.row)
         content.append(rows)
 
-        page = scrolled(clamp(content, 640))
-        page.add_css_class("welcome")
-        view.set_content(page)
+        view.set_content(scrolled(clamp(content)))
         view.set_vexpand(True)
         self.append(view)
 

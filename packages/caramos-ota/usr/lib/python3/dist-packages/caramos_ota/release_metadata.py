@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-PRODUCT_VERSION = "1.5.2.8"
+PRODUCT_VERSION = "1.5.2.9"
 
 # What each recent version changes besides its migrations: a version that changes CaramOS's own programs, such as a
 # hotfix (docs/release-version-tracking.md). Newest first: (version, title_vi, title_en, notes_vi, notes_en).
@@ -12,6 +12,30 @@ PRODUCT_VERSION = "1.5.2.8"
 # shows these rows instead of "Thông tin phiên bản". Add an entry with each such version, keep the ones computers
 # still update from, and drop older ones. tools/prepare-release.py changes only PRODUCT_VERSION.
 RELEASE_HISTORY: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], ...] = (
+    (
+        "1.5.2.9",
+        "Kiểm tra driver có giao diện mới, chút xanh và cam của CaramOS",
+        "A new look for Driver Check, with a touch of CaramOS green and orange",
+        (
+            "Kiểm tra driver được làm lại cho giống App Center: phần cứng của máy xếp thành một danh sách gọn, mỗi "
+            "dòng ghi rõ Hoạt động, Cần xử lý hay Không hoạt động bằng chữ màu, việc cần làm ở ngay trên.",
+            "Kiểm tra driver có biểu tượng mới: con chip có trái khế của CaramOS ở giữa, trong menu và trên thanh tác "
+            "vụ.",
+            "Kiểm tra driver, Góp ý & hỗ trợ và Update Center có thêm chút màu CaramOS: nút phụ màu xanh nhạt thay cho "
+            "nút xám, một vạch cam nhỏ trước tiêu đề mỗi mục.",
+            "Biểu tượng mới hiện trong menu ngay sau khi cập nhật; cửa sổ đang mở thì đóng rồi mở lại để thấy giao "
+            "diện mới.",
+        ),
+        (
+            "Driver Check is rebuilt to match the App Center: this computer's hardware is one tidy list, each line "
+            "saying Works, Needs attention or Not working in colour, with what to do right above it.",
+            "Driver Check has a new icon: a chip with the CaramOS starfruit at its heart, in the menu and on the taskbar.",
+            "Driver Check, Feedback & Help and the Update Center get a touch of CaramOS colour: light green secondary "
+            "buttons instead of grey ones, and a small orange mark before each section title.",
+            "The new icon shows in the menu right after the update; close an open window and open it again to see the "
+            "new look.",
+        ),
+    ),
     (
         "1.5.2.8",
         "Tự động cập nhật không còn bật Update Center lên lúc đăng nhập",

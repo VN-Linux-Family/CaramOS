@@ -72,6 +72,19 @@ class DriverCheckPackagingTests(unittest.TestCase):
         self.assertEqual("caramos-driver-check", entry["StartupWMClass"])
         self.assertIn("HardwareSettings", entry["Categories"])
 
+    def test_own_icon_everywhere(self) -> None:
+        """The icon with the CaramOS starfruit, for the menu, the login check, its notifications and the window."""
+
+        icon = "usr/share/icons/hicolor/scalable/apps/caramos-driver-check.svg"
+        self.assertIn(f"{icon} usr/share/icons/hicolor/scalable/apps/\n",
+                      (ROOT / "debian/install").read_text(encoding="utf-8"))
+        ElementTree.parse(ROOT / icon)   # well-formed, so the icon theme can draw it
+        self.assertIn('fill="#f9a825"', (ROOT / icon).read_text(encoding="utf-8"))   # the logo's orange
+        for path in ("usr/share/applications/caramos-driver-check.desktop",
+                     "etc/xdg/autostart/caramos-driver-check.desktop"):
+            self.assertEqual("caramos-driver-check", desktop_entry(ROOT / path)["Icon"], path)
+        self.assertIn('ICON = "caramos-driver-check"', (APP / "caramos_driver_check/notify.py").read_text(encoding="utf-8"))
+
     @unittest.skipUnless(APP_CENTER_FIRST_RUN.is_file(), "the App Center is not in the source package")
     def test_login_check_starts_after_the_app_center_picker(self) -> None:
         entry = desktop_entry(ROOT / "etc/xdg/autostart/caramos-driver-check.desktop")

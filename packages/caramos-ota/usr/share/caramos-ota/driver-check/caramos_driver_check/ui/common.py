@@ -1,4 +1,5 @@
-"""Widget helpers shared by the Driver Check pages; the look follows the CaramOS App Center."""
+"""Widget helpers shared by the Driver Check and Feedback & Help pages, after CaramOS's DESIGN.md: libadwaita's own
+header bars and lists, like the App Center, with the CaramOS green and a little of its orange."""
 
 from __future__ import annotations
 
@@ -8,14 +9,16 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gdk, Gtk, Pango  # noqa: E402
+from gi.repository import Adw, Gdk, Gio, Gtk, Pango  # noqa: E402
 
 from caramos_ota.i18n import _  # noqa: E402
 
 from ..analysis import ABSENT, CRITICAL, INFO, OK, TIP, WARNING  # noqa: E402
 
 APP_DIR = Path(__file__).resolve().parents[2]
-SYSTEM_LOGO = Path("/usr/share/pixmaps/caramos-logo.png")
+APP_ICON = "caramos-driver-check"
+# /usr/share/icons/... once installed; the same path in a source tree, so a preview from the tree shows the icon too.
+APP_ICON_FILE = APP_DIR.parents[1] / "icons/hicolor/scalable/apps" / f"{APP_ICON}.svg"
 
 AREA_ICONS = {
     "wifi": "network-wireless-symbolic",
@@ -48,6 +51,14 @@ def level_text(level: str) -> str:
         CRITICAL: _("Not working"),
         ABSENT: _("Not present"),
     }.get(level, level)
+
+
+def level_label(level: str) -> Gtk.Label:
+    """The state of a piece of hardware as a word at the right of its row, in the colour of the state."""
+
+    widget = label(level_text(level), "level-text", f"level-{level}", wrap=False, xalign=1.0)
+    widget.set_valign(Gtk.Align.CENTER)
+    return widget
 
 
 def load_css() -> None:
@@ -113,8 +124,14 @@ def icon_bubble(name: str, size: int, *classes: str) -> Gtk.Widget:
 
 
 def logo(size: int) -> Gtk.Widget:
-    if SYSTEM_LOGO.is_file():
-        image = Gtk.Image.new_from_file(str(SYSTEM_LOGO))
+    """Driver Check's icon: the CaramOS starfruit on a chip."""
+
+    display = Gdk.Display.get_default()
+    theme = Gtk.IconTheme.get_for_display(display) if display is not None else None
+    if theme is not None and theme.has_icon(APP_ICON):
+        image = Gtk.Image.new_from_icon_name(APP_ICON)
+    elif APP_ICON_FILE.is_file():
+        image = Gtk.Image.new_from_gicon(Gio.FileIcon.new(Gio.File.new_for_path(str(APP_ICON_FILE))))
     else:
         image = Gtk.Image.new_from_icon_name("hardinfo")
     image.set_pixel_size(size)
@@ -127,20 +144,20 @@ def badge(text: str, *classes: str) -> Gtk.Label:
     return widget
 
 
-def pill(text: str, callback, *, suggested: bool = False, icon_name: str = "") -> Gtk.Button:
-    button = Gtk.Button()
+def action_button(text: str, callback, *, suggested: bool = False, icon_name: str = "") -> Gtk.Button:
+    """A button as DESIGN.md has it: the main one green, the others a light green (.tinted)."""
+
+    widget = Gtk.Button()
     if icon_name:
         content = Gtk.Box(spacing=8, halign=Gtk.Align.CENTER)
         content.append(Gtk.Image.new_from_icon_name(icon_name))
         content.append(Gtk.Label(label=text))
-        button.set_child(content)
+        widget.set_child(content)
     else:
-        button.set_label(text)
-    button.add_css_class("pill")
-    if suggested:
-        button.add_css_class("suggested-action")
-    button.connect("clicked", lambda _button: callback())
-    return button
+        widget.set_label(text)
+    widget.add_css_class("suggested-action" if suggested else "tinted")
+    widget.connect("clicked", lambda _button: callback())
+    return widget
 
 
 def link_button(text: str, url: str) -> Gtk.Button:
@@ -161,38 +178,85 @@ def open_uri(widget: Gtk.Widget, uri: str) -> None:
     Gtk.UriLauncher.new(uri).launch(root if isinstance(root, Gtk.Window) else None, None, None, None)
 
 
-def notes_box(notes, spacing: int = 6) -> Gtk.Box:
-    """Facts as ✓ (good) and – (caveat) lines, like the pros and cons of the App Center cards."""
+def notes_text(notes) -> str:
+    """The facts of a finding (what is good, what to mind) as sentences, one after the other."""
 
-    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=spacing)
-    for text, good in notes:
-        row = Gtk.Box(spacing=8)
-        image = Gtk.Image.new_from_icon_name("object-select-symbolic" if good else "list-remove-symbolic")
-        image.add_css_class("pro-icon" if good else "con-icon")
-        image.set_valign(Gtk.Align.START)
-        image.set_margin_top(2)
-        row.append(image)
-        text_label = label(text, "pro-text" if good else "con-text")
-        text_label.set_hexpand(True)
-        row.append(text_label)
-        box.append(row)
+    sentences = []
+    for text, _good in notes:
+        text = text.strip()
+        if text and not text.endswith((".", "!", "?", "…", ":")):
+            text += "."
+        if text:
+            sentences.append(text)
+    return " ".join(sentences)
+
+
+def page_title(text: str, xalign: float = 0.0) -> Gtk.Label:
+    return label(text, "page-title", xalign=xalign)
+
+
+def secondary(text: str, *classes: str, xalign: float = 0.0) -> Gtk.Label:
+    return label(text, "secondary", "dim-label", *classes, xalign=xalign)
+
+
+def intro(title: str, sentence: str, notes: list[str] | tuple[str, ...] = ()) -> Gtk.Box:
+    """The top of a first page, as in the App Center: the icon at 48 px, the page title, a sentence, then any
+    remarks as secondary text."""
+
+    box = Gtk.Box(spacing=16)
+    image = logo(48)
+    image.set_valign(Gtk.Align.START)
+    box.append(image)
+    texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, hexpand=True)
+    texts.append(page_title(title))
+    if sentence:
+        texts.append(label(sentence, "paragraph"))
+    for note in notes:
+        texts.append(secondary(note, "paragraph"))
+    box.append(texts)
     return box
 
 
-def section(number: int, title: str, hint: str = "") -> Gtk.Box:
-    heading = Gtk.Box(spacing=12)
-    heading.append(label(str(number), "section-number", wrap=False, xalign=0.5))
-    title_label = label(title, "section-title")
-    title_label.set_valign(Gtk.Align.CENTER)
-    heading.append(title_label)
+def boxed_list() -> Gtk.ListBox:
+    listbox = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
+    listbox.add_css_class("boxed-list")
+    return listbox
+
+
+def text_row(child: Gtk.Widget) -> Gtk.ListBoxRow:
+    """A row of a boxed list that holds more than a title and a line: a finding, a way to get online."""
+
+    row = Gtk.ListBoxRow(activatable=False, selectable=False)
+    row.add_css_class("text-row")
+    row.set_child(child)
+    return row
+
+
+def section(title: str, child: Gtk.Widget, *, hint: str = "", description: str = "") -> Gtk.Box:
+    """A titled group: the title with a short orange mark and a hint at the right, a sentence, then the list."""
+
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+    head = Gtk.Box(spacing=10)
+    mark = Gtk.Box(valign=Gtk.Align.CENTER)
+    mark.add_css_class("section-mark")
+    head.append(mark)
+    heading = label(title, "section-title")
+    heading.set_hexpand(True)
+    heading.set_valign(Gtk.Align.CENTER)
+    head.append(heading)
     if hint:
-        hint_label = label(hint, "section-hint", wrap=False)
+        hint_label = secondary(hint, xalign=1.0)
+        hint_label.set_wrap(False)
         hint_label.set_valign(Gtk.Align.CENTER)
-        heading.append(hint_label)
-    return heading
+        head.append(hint_label)
+    box.append(head)
+    if description:
+        box.append(secondary(description, "paragraph"))
+    box.append(child)
+    return box
 
 
-def clamp(child: Gtk.Widget, width: int = 980) -> Adw.Clamp:
+def clamp(child: Gtk.Widget, width: int = 820) -> Adw.Clamp:
     widget = Adw.Clamp(maximum_size=width, tightening_threshold=width - 200)
     widget.set_child(child)
     return widget
@@ -204,7 +268,7 @@ def scrolled(child: Gtk.Widget) -> Gtk.ScrolledWindow:
     return window
 
 
-def page_box(spacing: int = 30) -> Gtk.Box:
+def page_box(spacing: int = 24) -> Gtk.Box:
     box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=spacing)
     box.set_margin_top(24)
     box.set_margin_bottom(32)
@@ -215,23 +279,29 @@ def page_box(spacing: int = 30) -> Gtk.Box:
 
 def header(title: str, subtitle: str = "") -> Adw.HeaderBar:
     bar = Adw.HeaderBar()
-    bar.set_title_widget(Adw.WindowTitle(title=title, subtitle=subtitle or _("CaramOS")))
+    bar.set_title_widget(Adw.WindowTitle(title=title, subtitle=subtitle))
     return bar
 
 
-def bottom_bar(title: str, detail: str, buttons: list[Gtk.Widget]) -> Gtk.Box:
-    """The sticky bar under every page, like the App Center's install bar."""
+def bottom_bar(title: str, detail: str, buttons: list[Gtk.Widget], *, status: Gtk.Widget | None = None) -> Gtk.Box:
+    """The bar under every page, as in the App Center: the summary at the left (and a status line that changes, such
+    as the help form's), the buttons at the right with the main one last, in the same column as the page."""
 
-    bar = Gtk.Box(spacing=12)
-    bar.add_css_class("install-bar")
+    inner = Gtk.Box(spacing=12)
     totals = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, hexpand=True, valign=Gtk.Align.CENTER)
-    totals.append(label(title, "bar-total"))
+    if title:
+        totals.append(label(title, "row-title", lines=1))
     if detail:
-        totals.append(label(detail, "dim-label", "bar-detail"))
-    bar.append(totals)
-    for button in buttons:
-        button.set_valign(Gtk.Align.CENTER)
-        bar.append(button)
+        totals.append(secondary(detail))
+    if status is not None:
+        totals.append(status)
+    inner.append(totals)
+    for widget in buttons:
+        widget.set_valign(Gtk.Align.CENTER)
+        inner.append(widget)
+    bar = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+    bar.add_css_class("action-bar")
+    bar.append(clamp(inner))
     return bar
 
 

@@ -43,21 +43,24 @@ STATUS_ICONS = {
 }
 UP_TO_DATE_ICON = "emblem-ok-symbolic"
 
-# The colours of DESIGN.md; the buttons' and the progress trough's are the text colour at low opacity, as libadwaita.
+# The colours of DESIGN.md. CaramOS shows lightly, as in the App Center and Driver Check: the main button forest green,
+# the other buttons a light green with green text, and a short mark in the orange of the CaramOS logo before each
+# section heading. The progress trough is the text colour at low opacity, as libadwaita.
 LIGHT = {
-    "accent_bg": "#2b6a44", "accent_fg": "#ffffff",
+    "accent_bg": "#2b6a44", "accent_fg": "#ffffff", "accent": "#276140", "orange": "#f9a825",
     "window": "#fafafb", "list": "#ffffff", "line": "rgba(0, 0, 0, 0.09)",
     "fg": "rgba(0, 0, 0, 0.82)", "dim": "rgba(0, 0, 0, 0.55)", "warning": "#9c6e03",
-    "button": "rgba(0, 0, 0, 0.08)", "button_hover": "rgba(0, 0, 0, 0.12)", "button_active": "rgba(0, 0, 0, 0.18)",
+    "button": "rgba(43, 106, 68, 0.10)", "button_hover": "rgba(43, 106, 68, 0.16)",
+    "button_active": "rgba(43, 106, 68, 0.24)",
     "trough": "rgba(0, 0, 0, 0.08)",
     "switch_off": "rgba(0, 0, 0, 0.15)", "slider": "#ffffff",
 }
 DARK = {
-    "accent_bg": "#3a855a", "accent_fg": "#ffffff",
+    "accent_bg": "#3a855a", "accent_fg": "#ffffff", "accent": "#8ccfa5", "orange": "#f9a825",
     "window": "#242424", "list": "#2f2f2f", "line": "rgba(255, 255, 255, 0.08)",
     "fg": "#ffffff", "dim": "rgba(255, 255, 255, 0.6)", "warning": "#f5c04a",
-    "button": "rgba(255, 255, 255, 0.1)", "button_hover": "rgba(255, 255, 255, 0.15)",
-    "button_active": "rgba(255, 255, 255, 0.2)",
+    "button": "rgba(58, 133, 90, 0.24)", "button_hover": "rgba(58, 133, 90, 0.32)",
+    "button_active": "rgba(58, 133, 90, 0.42)",
     "trough": "rgba(255, 255, 255, 0.1)",
     "switch_off": "rgba(255, 255, 255, 0.15)", "slider": "#ffffff",
 }
@@ -69,6 +72,7 @@ window.caramos-ota { background-color: %(window)s; color: %(fg)s; }
 window.caramos-ota .uc-page label { color: %(fg)s; }
 window.caramos-ota .uc-page label.uc-title { font-size: 1.8em; font-weight: 600; }
 window.caramos-ota .uc-page label.uc-heading { font-size: 1.15em; font-weight: 600; }
+window.caramos-ota .uc-section-mark { min-width: 4px; min-height: 18px; border-radius: 2px; background-color: %(orange)s; }
 window.caramos-ota .uc-page label.uc-row-title { font-weight: 600; }
 window.caramos-ota .uc-page label.uc-dim { font-size: 0.92em; color: %(dim)s; }
 window.caramos-ota .uc-page label.uc-warning { color: %(warning)s; }
@@ -87,7 +91,7 @@ window.caramos-ota .uc-actions { border-top: 1px solid %(line)s; padding: 12px 2
 window.caramos-ota button.uc-button {
   min-height: 24px; padding: 5px 14px; border: none; border-radius: 6px; -gtk-outline-radius: 6px;
   background-image: none; box-shadow: none; text-shadow: none; -gtk-icon-shadow: none;
-  background-color: %(button)s; color: %(fg)s;
+  background-color: %(button)s; color: %(accent)s;
 }
 window.caramos-ota button.uc-button:hover { background-color: %(button_hover)s; }
 window.caramos-ota button.uc-button:active { background-color: %(button_active)s; }
@@ -440,7 +444,14 @@ def _section(Gtk, heading: str, rows: list):
     """A heading over a boxed list."""
 
     section = _box(Gtk, True, 8)
-    section.pack_start(_label(Gtk, heading, "uc-heading"), False, False, 0)
+    head = _box(Gtk, False, 10)
+    mark = _box(Gtk, False, 0, "uc-section-mark")
+    mark.set_valign(Gtk.Align.CENTER)
+    head.pack_start(mark, False, False, 0)
+    title = _label(Gtk, heading, "uc-heading")
+    title.set_valign(Gtk.Align.CENTER)
+    head.pack_start(title, True, True, 0)
+    section.pack_start(head, False, False, 0)
     boxed = _box(Gtk, True, 0, "uc-list")
     for row in rows:
         boxed.pack_start(row, False, False, 0)

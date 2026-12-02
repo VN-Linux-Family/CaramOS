@@ -18,6 +18,7 @@ from caramos_ota.i18n import _, ngettext
 
 from .. import actions, helpdesk
 from .common import (
+    action_button,
     badge,
     bottom_bar,
     clamp,
@@ -27,7 +28,6 @@ from .common import (
     label,
     link_button,
     page_box,
-    pill,
     scrolled,
 )
 
@@ -136,11 +136,12 @@ class RequestsPage(Gtk.Box):
         super().__init__(orientation=Gtk.Orientation.VERTICAL)
         self.items: list[dict[str, Any]] = []
         self.content = page_box(18)
-        bar = bottom_bar("", "", [pill(_("Write a request"), on_back, suggested=True)])
-        totals = bar.get_first_child()
-        self.total = totals.get_first_child()
-        self.status = label("", "dim-label", "bar-detail")
+        self.total = label("", "row-title", lines=1)
+        self.status = label("", "secondary", "dim-label")
+        totals = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        totals.append(self.total)
         totals.append(self.status)
+        bar = bottom_bar("", "", [action_button(_("Write a request"), on_back, suggested=True)], status=totals)
         self.append(_page(self.content, bar))
         self._show(helpdesk.sent_requests())
 

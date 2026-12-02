@@ -12,6 +12,7 @@ from caramos_ota.i18n import _
 
 from .. import actions, hwprobe
 from .common import (
+    action_button,
     append_log,
     bottom_bar,
     clamp,
@@ -20,7 +21,6 @@ from .common import (
     label,
     log_view,
     page_box,
-    pill,
     scrolled,
 )
 
@@ -89,13 +89,14 @@ def result_page(result: hwprobe.ProbeResult, *, on_back: Callable[[], None], on_
         card.add_css_class("issue-card")
         card.append(label(result.url, "probe-url", selectable=True, xalign=0.5))
         buttons = Gtk.Box(spacing=10, halign=Gtk.Align.CENTER)
-        copy = pill(_("Copy link"), lambda: _copy(copy, result.url), suggested=True, icon_name="edit-copy-symbolic")
+        copy = action_button(_("Copy link"), lambda: _copy(copy, result.url), suggested=True,
+                             icon_name="edit-copy-symbolic")
         buttons.append(copy)
-        buttons.append(pill(_("Open the link"), lambda: actions.open_url(result.url)))
-        buttons.append(pill(_("Open VNLF"), lambda: actions.open_url(hwprobe.VNLF_URL)))
+        buttons.append(action_button(_("Open the link"), lambda: actions.open_url(result.url)))
+        buttons.append(action_button(_("Open VNLF"), lambda: actions.open_url(hwprobe.VNLF_URL)))
         card.append(buttons)
         content.append(card)
-        bar = bottom_bar(_("Report uploaded"), "", [pill(_("Back to Driver Check"), on_back, suggested=True)])
+        bar = bottom_bar(_("Report uploaded"), "", [action_button(_("Back to Driver Check"), on_back, suggested=True)])
     elif result.ok and result.saved:
         content.append(icon_bubble("document-save-symbolic", 40, "status-bubble", "status-ok"))
         content.append(label(_("Report saved"), "hero-title", xalign=0.5))
@@ -107,10 +108,11 @@ def result_page(result: hwprobe.ProbeResult, *, on_back: Callable[[], None], on_
         card.append(label(result.saved, "status-value", selectable=True, xalign=0.5))
         folder = str(Path(result.saved).parent)
         buttons = Gtk.Box(spacing=10, halign=Gtk.Align.CENTER)
-        buttons.append(pill(_("Open folder"), lambda: actions.open_path(folder), icon_name="folder-open-symbolic"))
+        buttons.append(action_button(_("Open folder"), lambda: actions.open_path(folder),
+                                     icon_name="folder-open-symbolic"))
         card.append(buttons)
         content.append(card)
-        bar = bottom_bar(_("Report saved"), "", [pill(_("Back to Driver Check"), on_back, suggested=True)])
+        bar = bottom_bar(_("Report saved"), "", [action_button(_("Back to Driver Check"), on_back, suggested=True)])
     else:
         content.append(icon_bubble("dialog-warning-symbolic", 40, "status-bubble", "status-warning"))
         content.append(label(_("The hardware report did not finish"), "hero-title", xalign=0.5))
@@ -119,8 +121,8 @@ def result_page(result: hwprobe.ProbeResult, *, on_back: Callable[[], None], on_
         details, _view = log_view(result.output)
         details.set_expanded(True)
         content.append(details)
-        bar = bottom_bar(_("Not finished"), "", [pill(_("Back"), on_back), pill(_("Try again"), on_retry,
-                                                                                  suggested=True)])
+        bar = bottom_bar(_("Not finished"), "", [action_button(_("Back"), on_back),
+                                                 action_button(_("Try again"), on_retry, suggested=True)])
     return _page(content, bar)
 
 

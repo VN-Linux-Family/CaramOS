@@ -1,4 +1,8 @@
-"""The results page: what works, what needs doing (with one-click fixes) and every piece of hardware."""
+"""The results page: what works, what needs doing (with one-click fixes) and every piece of hardware.
+
+Laid out like the App Center (DESIGN.md): the icon, the page title and a sentence at the top, then titled boxed
+lists, and the bar at the bottom with the summary at the left and the main button at the right.
+"""
 
 from __future__ import annotations
 
@@ -12,13 +16,11 @@ from caramos_ota.i18n import _, ngettext
 from .. import actions
 from ..analysis import (
     ABSENT,
-    CRITICAL,
     INFO,
     INSTALL,
     PROBLEM_LEVELS,
     REPORT,
     TIP,
-    WARNING,
     Action,
     Finding,
     Report,
@@ -27,20 +29,22 @@ from ..analysis import (
 )
 from .common import (
     AREA_ICONS,
-    badge,
+    action_button,
     bottom_bar,
+    boxed_list,
     clamp,
     header,
     icon,
-    icon_bubble,
+    intro,
     label,
-    level_text,
+    level_label,
     link_button,
-    notes_box,
+    notes_text,
     page_box,
-    pill,
     scrolled,
+    secondary,
     section,
+    text_row,
 )
 
 
@@ -67,42 +71,34 @@ class ResultsView(Gtk.Box):
             bar.pack_end(save)
         view.add_top_bar(bar)
 
-        content = page_box(30)
-        content.append(self._hero(report))
+        content = page_box()
+        content.append(self._intro(report))
         if came_online and any(finding.area in {"wifi", "ethernet"} for finding in report.problems) \
                 and not report.needs_connection:
-            content.append(self._online_banner())
+            content.append(self._online_row())
         if report.needs_connection:
-            content.append(self._connect_card(report))
+            content.append(self._connect_section(report))
 
-        number = 0
         problems = [finding for finding in report.findings if finding.level in PROBLEM_LEVELS]
         suggestions = [finding for finding in report.findings if finding.level in (INFO, TIP)]
         if problems:
-            number += 1
-            content.append(self._section(number, _("To do"),
-                                         ngettext("%d thing", "%d things", len(problems)) % len(problems),
-                                         [self._finding_card(finding) for finding in problems]))
+            content.append(section(_("To do"), self._findings(problems),
+                                   hint=ngettext("%d thing", "%d things", len(problems)) % len(problems)))
         if suggestions:
-            number += 1
-            content.append(self._section(number, _("Suggestions"), _("Optional"),
-                                         [self._finding_card(finding) for finding in suggestions]))
-        number += 1
-        content.append(self._hardware(number, report))
+            content.append(section(_("Suggestions"), self._findings(suggestions), hint=_("Optional")))
+        content.append(self._hardware(report))
 
-        page = scrolled(clamp(content))
-        page.add_css_class("welcome")
-        view.set_content(page)
+        view.set_content(scrolled(clamp(content)))
         view.set_vexpand(True)
         self.append(view)
 
-        report_button = pill(_("Ask for help"), on_report, icon_name="help-browser-symbolic")
+        report_button = action_button(_("Ask for help"), on_report, icon_name="help-browser-symbolic")
         installs = list(report.installs)
         if installs:
-            main = pill(ngettext("Install %d driver", "Install %d drivers", len(installs)) % len(installs),
-                        lambda: on_install_all(installs), suggested=True)
+            main = action_button(ngettext("Install %d driver", "Install %d drivers", len(installs)) % len(installs),
+                                 lambda: on_install_all(installs), suggested=True)
         else:
-            main = pill(_("Close"), on_close, suggested=True)
+            main = action_button(_("Close"), on_close, suggested=True)
         self.append(bottom_bar(self._summary(report), self._detail(report), [report_button, main]))
 
     # Parts -----------------------------------------------------------------------------------
@@ -121,170 +117,136 @@ class ResultsView(Gtk.Box):
         parts = [_("Checked at %s") % datetime.now().strftime("%H:%M")]
         if report.kernel:
             parts.append("Linux %s" % kernel_version(report.kernel))
-        return " · ".join(parts)
+        return ", ".join(parts)
 
-    def _hero(self, report: Report) -> Gtk.Widget:
-        hero = Gtk.Box(spacing=22)
-        hero.add_css_class("hero-card")
+    @staticmethod
+    def _intro(report: Report) -> Gtk.Widget:
         if report.needs_connection:
-            status, icon_name = "critical", "network-offline-symbolic"
             title = _("This computer cannot get online yet")
-            subtitle = _("Without a working network card it cannot download drivers. Get online one of the "
+            sentence = _("Without a working network card it cannot download drivers. Get online one of the "
                          "ways below, then install the driver.")
         elif report.problems:
-            status, icon_name = "warning", "dialog-warning-symbolic"
             count = len(report.problems)
             title = ngettext("%d thing needs your attention", "%d things need your attention", count) % count
-            subtitle = _("Everything else works. Follow the steps below to finish setting up this computer.")
+            sentence = _("Everything else works. Follow the steps below to finish setting up this computer.")
         elif report.live:
-            status, icon_name = "ok", "emblem-ok-symbolic"
             title = _("This computer works well with CaramOS")
-            subtitle = _("CaramOS found drivers for all the hardware it checked. You can install it with confidence.")
+            sentence = _("CaramOS found drivers for all the hardware it checked. You can install it with confidence.")
         else:
-            status, icon_name = "ok", "emblem-ok-symbolic"
             title = _("All drivers are installed")
-            subtitle = _("CaramOS found drivers for all the hardware it checked.")
-        hero.add_css_class(f"hero-{status}")
-        hero.append(icon_bubble(icon_name, 40, "status-bubble", f"status-{status}"))
-        texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, hexpand=True)
-        texts.append(label(title, "hero-title"))
-        texts.append(label(subtitle, "hero-subtitle"))
+            sentence = _("CaramOS found drivers for all the hardware it checked.")
         found = [area for area in report.areas if area.level != ABSENT]
-        points = [("object-select-symbolic",
-                   _("Checked %(kinds)d kinds of hardware; this computer has %(found)d of them.")
-                   % {"kinds": len(report.areas), "found": len(found)})]
+        notes = [_("Checked %(kinds)d kinds of hardware; this computer has %(found)d of them.")
+                 % {"kinds": len(report.areas), "found": len(found)}]
         if report.live:
-            points.append(("dialog-information-symbolic",
-                           _("You are trying CaramOS from the USB stick. After installing CaramOS, Driver Check "
-                             "runs again at the first login.")))
+            notes.append(_("You are trying CaramOS from the USB stick. After installing CaramOS, Driver Check "
+                           "runs again at the first login."))
         if report.virtual:
-            points.append(("dialog-information-symbolic", _("This is a virtual machine: graphics are not checked.")))
-        for icon_name, text in points:
-            row = Gtk.Box(spacing=8)
-            row.add_css_class("hero-point")
-            row.set_margin_top(4)
-            image = Gtk.Image.new_from_icon_name(icon_name)
-            image.set_valign(Gtk.Align.START)
-            image.set_margin_top(2)
-            row.append(image)
-            row.append(label(text, "dim-label"))
-            texts.append(row)
-        hero.append(texts)
-        return hero
+            notes.append(_("This is a virtual machine: graphics are not checked."))
+        return intro(title, sentence, notes)
 
     @staticmethod
-    def _online_banner() -> Gtk.Widget:
-        banner = Gtk.Box(spacing=12)
-        banner.add_css_class("callout")
-        banner.add_css_class("callout-ok")
-        banner.append(icon("network-transmit-receive-symbolic", 20))
-        banner.append(label(_("You are online now. Follow the steps below."), "callout-text"))
-        return banner
+    def _online_row() -> Gtk.Widget:
+        box = Gtk.Box(spacing=12)
+        box.append(icon("network-transmit-receive-symbolic", 20, "accent-icon"))
+        box.append(label(_("You are online now. Follow the steps below."), "row-title"))
+        listbox = boxed_list()
+        listbox.add_css_class("online-list")
+        listbox.append(text_row(box))
+        return listbox
 
     @staticmethod
-    def _connect_card(report: Report) -> Gtk.Widget:
-        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
-        card.add_css_class("connect-card")
-        card.append(label(_("How to get online"), "card-title"))
-        steps = []
+    def _connect_section(report: Report) -> Gtk.Widget:
+        """Ways to get online: alternatives, so no numbers (DESIGN.md), and a last row that waits for the network."""
+
+        listbox = boxed_list()
+        ways = []
         if report.wired_port:
-            steps.append(("network-wired-symbolic", _("Plug a network cable into the computer's network port.")))
-        steps.append(("phone-symbolic", _(
+            ways.append(("network-wired-symbolic", _("Plug a network cable into the computer's network port.")))
+        ways.append(("phone-symbolic", _(
             "Use your phone's internet: connect the phone with a USB cable and turn on USB tethering. "
             "Android: Settings → Hotspot & tethering → USB tethering. iPhone: turn on Personal Hotspot, "
             "connect the cable and tap Trust.")))
         if report.offline_media:
-            steps.append(("drive-removable-media-symbolic", _(
+            ways.append(("drive-removable-media-symbolic", _(
                 "No way to get online? Plug in the CaramOS USB stick: the Broadcom driver installs from it.")))
-        for number, (icon_name, text) in enumerate(steps, 1):
-            row = Gtk.Box(spacing=12)
-            step = label(str(number), "step-number", wrap=False, xalign=0.5)
-            step.set_valign(Gtk.Align.START)
-            row.append(step)
-            image = icon(icon_name, 20, "step-icon")
+        for icon_name, text in ways:
+            box = Gtk.Box(spacing=14)
+            image = icon(icon_name, 20, "accent-icon")
             image.set_valign(Gtk.Align.START)
-            row.append(image)
+            image.set_margin_top(2)
+            box.append(image)
             text_label = label(text)
             text_label.set_hexpand(True)
-            row.append(text_label)
-            card.append(row)
-        waiting = Gtk.Box(spacing=10)
-        waiting.add_css_class("waiting-row")
-        spinner = Gtk.Spinner(spinning=True)
-        waiting.append(spinner)
-        waiting.append(label(_("Waiting for a connection… This page updates by itself."), "dim-label"))
-        card.append(waiting)
-        return card
+            box.append(text_label)
+            listbox.append(text_row(box))
+        waiting = Gtk.Box(spacing=14)
+        waiting.append(Gtk.Spinner(spinning=True))
+        waiting.append(secondary(_("Waiting for a connection… This page updates by itself.")))
+        listbox.append(text_row(waiting))
+        return section(_("How to get online"), listbox)
 
-    @staticmethod
-    def _section(number: int, title: str, hint: str, cards: list[Gtk.Widget]) -> Gtk.Widget:
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
-        box.append(section(number, title, hint))
-        for card in cards:
-            box.append(card)
-        return box
+    def _findings(self, findings: list[Finding]) -> Gtk.Widget:
+        listbox = boxed_list()
+        for finding in findings:
+            listbox.append(text_row(self._finding(finding)))
+        return listbox
 
-    def _finding_card(self, finding: Finding) -> Gtk.Widget:
-        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
-        card.add_css_class("issue-card")
-        card.add_css_class(f"level-{finding.level}")
+    def _finding(self, finding: Finding) -> Gtk.Widget:
+        box = Gtk.Box(spacing=14)
+        image = icon(AREA_ICONS.get(finding.area, AREA_ICONS["other"]), 24, "level-icon", f"level-{finding.level}")
+        image.set_valign(Gtk.Align.START)
+        image.set_margin_top(2)
+        box.append(image)
 
-        top = Gtk.Box(spacing=14)
-        top.append(icon_bubble(AREA_ICONS.get(finding.area, AREA_ICONS["other"]), 22, "area-bubble",
-                               f"bubble-{finding.level}"))
-        titles = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, hexpand=True, valign=Gtk.Align.CENTER)
-        titles.append(label(finding.title, "issue-title"))
+        texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, hexpand=True)
+        texts.append(label(finding.title, "row-title"))
         if finding.device:
-            titles.append(label("%s · %s" % (finding.device, finding.device_id), "dim-label", "issue-device",
-                                selectable=True))
-        top.append(titles)
-        top.append(badge(_level_badge(finding.level), f"badge-{finding.level}"))
-        card.append(top)
-
-        card.append(label(finding.detail, "issue-detail"))
+            device = secondary("%s (%s)" % (finding.device, finding.device_id))
+            device.set_selectable(True)
+            device.set_can_focus(False)
+            texts.append(device)
+        detail = label(finding.detail, "paragraph")
+        detail.set_margin_top(4)
+        texts.append(detail)
         if finding.notes:
-            card.append(notes_box(finding.notes))
+            texts.append(secondary(notes_text(finding.notes), "paragraph"))
 
-        buttons = Gtk.Box(spacing=10)
-        buttons.add_css_class("issue-actions")
+        buttons = Gtk.Box(spacing=8)
+        buttons.set_margin_top(8)
         first = True
         for action in finding.actions:
             if action.kind not in (INSTALL, REPORT) and not actions.available(action.kind):
                 continue
-            button = pill(action.label, lambda action=action: self.on_action(action, finding), suggested=first)
+            widget = action_button(action.label, lambda action=action: self.on_action(action, finding),
+                                   suggested=first)
             if action.kind == INSTALL and not self.report.can_install(finding):
-                button.set_sensitive(False)
-                button.set_tooltip_text(_("Needs internet"))
-            buttons.append(button)
+                widget.set_sensitive(False)
+                widget.set_tooltip_text(_("Needs internet"))
+            buttons.append(widget)
             first = False
         if finding.link:
-            buttons.append(link_button(_("This device on linux-hardware.org"), finding.link))
+            link = link_button(_("This device on linux-hardware.org"), finding.link)
+            if buttons.get_first_child() is None:
+                link.set_margin_start(-6)   # its text lines up with the paragraphs above
+            buttons.append(link)
         if buttons.get_first_child() is not None:
-            card.append(buttons)
-        return card
+            texts.append(buttons)
+        box.append(texts)
+        return box
 
-    def _hardware(self, number: int, report: Report) -> Gtk.Widget:
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
-        box.append(section(number, _("Hardware on this computer"),
-                           "Linux %s" % kernel_version(report.kernel) if report.kernel else ""))
-        flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=True, max_children_per_line=3,
-                           min_children_per_line=1, column_spacing=14, row_spacing=14)
+    def _hardware(self, report: Report) -> Gtk.Widget:
+        listbox = boxed_list()
         for area in report.areas:
-            tile = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-            tile.add_css_class("hw-tile")
-            tile.add_css_class(f"level-{area.level}")
-            row = Gtk.Box(spacing=10)
-            row.append(icon(AREA_ICONS.get(area.key, AREA_ICONS["other"]), 20, "tile-icon"))
-            name = label(area_label(area.key), "tile-title", wrap=False)
-            name.set_hexpand(True)
-            row.append(name)
-            row.append(badge(level_text(area.level), f"badge-{area.level}"))
-            tile.append(row)
-            summary = label(area.summary, "dim-label", "tile-summary", lines=3)
-            summary.set_max_width_chars(30)
-            tile.append(summary)
-            flow.append(tile)
-        box.append(flow)
+            row = Adw.ActionRow(title=area_label(area.key), subtitle=area.summary)
+            row.add_css_class("hardware-row")
+            if area.level == ABSENT:
+                row.add_css_class("absent")
+            row.add_prefix(icon(AREA_ICONS.get(area.key, AREA_ICONS["other"]), 20, "level-icon",
+                                f"level-{area.level}"))
+            row.add_suffix(level_label(area.level))
+            listbox.append(row)
+        box = section(_("Hardware on this computer"), listbox)
         if self.on_canon_network is not None:
             box.append(self._canon_network_row(self.on_canon_network))
         return box
@@ -293,25 +255,14 @@ class ResultsView(Gtk.Box):
     def _canon_network_row(on_add: Callable[[], None]) -> Gtk.Widget:
         """Network printers are not hardware of this computer, so the check cannot find them: the user adds one."""
 
-        row = Gtk.Box(spacing=12)
-        row.set_margin_top(4)
-        row.append(icon("printer-symbolic", 20, "tile-icon"))
-        text = label(_("A Canon laser printer on the office network that needs Canon's driver, such as the "
-                       "LBP6300dn?"), "dim-label")
-        text.set_hexpand(True)
-        text.set_valign(Gtk.Align.CENTER)
-        row.append(text)
-        button = Gtk.Button(label=_("Add printer…"), valign=Gtk.Align.CENTER)
-        button.add_css_class("pill")
-        button.connect("clicked", lambda _button: on_add())
-        row.append(button)
-        return row
-
-
-def _level_badge(level: str) -> str:
-    return {
-        CRITICAL: _("Urgent"),
-        WARNING: _("Should do"),
-        INFO: _("For your information"),
-        TIP: _("Tip"),
-    }.get(level, level_text(level))
+        row = Adw.ActionRow(title=_("A Canon laser printer on the office network that needs Canon's driver, such as "
+                                    "the LBP6300dn?"))
+        row.add_css_class("hardware-row")
+        row.add_prefix(icon("printer-symbolic", 20, "level-icon"))
+        add = action_button(_("Add printer…"), on_add)
+        add.set_valign(Gtk.Align.CENTER)
+        row.add_suffix(add)
+        listbox = boxed_list()
+        listbox.set_margin_top(4)
+        listbox.append(row)
+        return listbox

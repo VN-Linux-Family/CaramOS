@@ -18,7 +18,7 @@ from .analysis import Report
 from .helpdesk import News
 
 COMMAND = "/usr/bin/caramos-driver-check"
-ICON = "hardinfo"   # a green circuit board in CaramOS's Tela icons
+ICON = "caramos-driver-check"   # usr/share/icons/hicolor/scalable/apps
 HELP_COMMAND = "/usr/bin/caramos-help"
 HELP_ICON = "help-browser"   # Feedback & Help in the menu
 # How long a notification can still open the app from Cinnamon's notification list.

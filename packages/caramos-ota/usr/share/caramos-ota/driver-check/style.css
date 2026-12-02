@@ -1,399 +1,240 @@
-/* CaramOS Driver Check. The palette and parts of the CaramOS App Center (Vietnam Linux Family colours:
- * forest green, cream paper, caramel orange), plus the status colours of the checks. style-dark.css
- * redefines every colour. */
+/* CaramOS Driver Check and Feedback & Help, after CaramOS's design rules (DESIGN.md in the CaramOS repository), like
+ * the App Center: libadwaita's own header bars, surfaces and boxed lists, the system font (Be Vietnam Pro) in two
+ * weights, 400 and 600. CaramOS shows in its colours, used lightly: forest green for the main button, a light green
+ * for the other buttons, and the orange of the CaramOS logo for the short mark before a section title and for
+ * "needs attention". style-dark.css has the dark values and is loaded on top when the system uses a dark style. */
 
-@define-color vnlf_green_900 #1f4f32;
-@define-color vnlf_green_800 #285f3d;
-@define-color vnlf_green_700 #2f7048;
-@define-color vnlf_orange #f59f22;
-@define-color vnlf_caramel #7a5514;
-@define-color vnlf_line #e3dfd1;
-@define-color vnlf_muted #657064;
-@define-color vnlf_red #b3412a;
-
-@define-color accent_bg_color @vnlf_green_700;
+@define-color accent_bg_color #2b6a44;
 @define-color accent_fg_color #ffffff;
-@define-color accent_color @vnlf_green_800;
-@define-color window_bg_color #f7f3e9;
-@define-color window_fg_color #1f2a22;
-@define-color view_bg_color #fffdf7;
-@define-color view_fg_color #1f2a22;
-@define-color card_bg_color #fffdf7;
-@define-color card_fg_color #1f2a22;
-@define-color headerbar_bg_color @vnlf_green_900;
-@define-color headerbar_fg_color #fffaf0;
-@define-color headerbar_backdrop_color @vnlf_green_800;
-@define-color headerbar_border_color @vnlf_green_900;
-@define-color headerbar_shade_color alpha(black, 0.12);
-@define-color popover_bg_color #fffdf7;
-@define-color popover_fg_color #1f2a22;
-@define-color dialog_bg_color #fffdf7;
-@define-color dialog_fg_color #1f2a22;
-@define-color success_color @vnlf_green_700;
-@define-color warning_color #b36b00;
-@define-color error_color @vnlf_red;
-@define-color card_shadow alpha(black, 0.06);
+@define-color accent_color #276140;
+@define-color caramos_line_color rgba(0, 0, 0, 0.09);
+@define-color caramos_orange #f9a825;
+@define-color caramos_orange_text #a85d00;
+@define-color caramos_tint alpha(#2b6a44, 0.10);
+@define-color caramos_tint_hover alpha(#2b6a44, 0.16);
+@define-color caramos_tint_active alpha(#2b6a44, 0.24);
+@define-color caramos_error #c01c28;
 
-window {
-  font-family: "Be Vietnam Pro", "Cantarell", sans-serif;
+/* Two weights. libadwaita's titles are 700 to 800 and its buttons bold. */
+.title-1,
+.title-2,
+.title-3,
+.title-4,
+.heading,
+headerbar .title,
+windowtitle .title,
+button {
+  font-weight: 600;
 }
-
-headerbar {
-  background-color: @headerbar_bg_color;
-  color: @headerbar_fg_color;
-  box-shadow: inset 0 -1px alpha(black, 0.10);
-}
-headerbar:backdrop {
-  background-color: @headerbar_backdrop_color;
+button.link,
+button.kind-card {
+  font-weight: inherit;
 }
 
-/* Buttons */
-button.suggested-action {
-  background-image: linear-gradient(135deg, @vnlf_green_800, @vnlf_green_700);
-  font-weight: 800;
+/* Type scale */
+.page-title,
+.hero-title,
+.step-title {
+  font-size: 1.8em;
+  font-weight: 600;
+  line-height: 1.25;
 }
-button.suggested-action:hover {
-  background-image: linear-gradient(135deg, shade(@vnlf_green_800, 1.08), shade(@vnlf_green_700, 1.08));
+.section-title,
+.card-title {
+  font-size: 1.15em;
+  font-weight: 600;
 }
-button.pill {
-  font-weight: 700;
+.row-title,
+.stage-label,
+.status-value,
+.callout-text {
+  font-weight: 600;
 }
-button.pill:not(.suggested-action):not(.destructive-action):not(.flat) {
-  background-color: @card_bg_color;
-  box-shadow: inset 0 0 0 1px @vnlf_line;
-  color: @vnlf_green_900;
+.secondary,
+.help-hint,
+.attachment-caption {
+  font-size: 0.92em;
 }
-button.pill:not(.suggested-action):not(.destructive-action):not(.flat):hover {
-  box-shadow: inset 0 0 0 1px alpha(@vnlf_green_700, 0.45);
+.paragraph,
+.hero-subtitle {
+  line-height: 1.5;
+}
+
+/* The short orange mark before a section title: the one touch of the CaramOS logo's colour on a page. */
+.section-mark {
+  min-width: 4px;
+  min-height: 18px;
+  border-radius: 2px;
+  background-color: @caramos_orange;
+}
+
+/* Buttons: the main one forest green (libadwaita's suggested-action with the accent above), the others a light
+ * green with green text instead of grey. */
+button.tinted {
+  background-color: @caramos_tint;
+  color: @accent_color;
+}
+button.tinted:hover {
+  background-color: @caramos_tint_hover;
+}
+button.tinted:active,
+button.tinted:checked {
+  background-color: @caramos_tint_active;
+}
+button.tinted:disabled {
+  background-color: alpha(currentColor, 0.06);
+  color: alpha(@window_fg_color, 0.5);
 }
 button.see-more {
-  color: @vnlf_green_700;
-  font-weight: 700;
-  padding: 4px 10px;
+  color: @accent_color;
+  padding: 4px 6px;
 }
 
-/* Page background and the card at the top */
-.welcome {
+/* Boxed lists: a thin line around and between the rows, no shadow. */
+list.boxed-list {
+  box-shadow: 0 0 0 1px @caramos_line_color;
+}
+list.boxed-list > row {
+  border-color: @caramos_line_color;
+}
+row.text-row {
+  padding: 12px 14px;
+}
+row.hardware-row.absent {
+  opacity: 0.6;
+}
+list.boxed-list > row.hardware-row box.title > label.title {
+  font-weight: 600;
+}
+
+/* The state of a piece of hardware or of a finding: the icon and the word at the right in its colour. */
+.level-icon,
+.accent-icon {
+  color: @accent_color;
+}
+.level-text {
+  font-size: 0.92em;
+  font-weight: 600;
+}
+.level-ok,
+.level-tip {
+  color: @accent_color;
+}
+.level-warning,
+.level-info {
+  color: @caramos_orange_text;
+}
+.level-critical {
+  color: @caramos_error;
+}
+.level-absent {
+  color: alpha(@window_fg_color, 0.55);
+}
+
+/* The bar at the bottom: the summary at the left, the buttons at the right. */
+.action-bar {
+  padding: 12px 24px;
+  border-top: 1px solid @caramos_line_color;
   background-color: @window_bg_color;
-  background-image:
-    radial-gradient(circle at 0% 0%, alpha(@vnlf_orange, 0.16), transparent 40%),
-    radial-gradient(circle at 100% 100%, alpha(@vnlf_green_700, 0.10), transparent 45%);
 }
+
+/* Pages not rebuilt on the lists yet (installing, the hardware report, Feedback & Help) keep their parts, drawn the
+ * same plain way: no tinted page, no card with a shadow, no round tinted icons. */
 .hero-card {
-  padding: 22px 26px;
-  border-radius: 24px;
-  background-color: @card_bg_color;
-  border: 1px solid @vnlf_line;
-  box-shadow: 0 1px 2px alpha(black, 0.04), 0 10px 28px @card_shadow;
-}
-.hero-card.hero-warning {
-  border-color: alpha(@warning_color, 0.45);
-}
-.hero-card.hero-critical {
-  border: 2px solid alpha(@error_color, 0.55);
-}
-.hero-title {
-  font-size: 28px;
-  font-weight: 800;
-  letter-spacing: -0.5px;
-  color: @vnlf_green_900;
-}
-.hero-subtitle {
-  font-size: 16px;
+  padding: 0;
 }
 .hero-point image {
-  color: @vnlf_green_700;
+  color: @accent_color;
 }
-.hero-point label {
-  font-size: 13px;
-}
-
-/* Round icon backgrounds */
 .bubble {
-  border-radius: 999px;
+  background: none;
 }
-.status-bubble {
-  min-width: 72px;
-  min-height: 72px;
+.status-ok {
+  color: @accent_color;
 }
-.area-bubble {
-  min-width: 46px;
-  min-height: 46px;
+.status-warning {
+  color: @caramos_orange_text;
 }
-.status-ok, .bubble-tip, .bubble-ok {
-  background-color: alpha(@vnlf_green_700, 0.14);
-  color: @vnlf_green_700;
+.status-critical {
+  color: @caramos_error;
 }
-.status-warning, .bubble-warning, .bubble-info {
-  background-color: alpha(@warning_color, 0.15);
-  color: @warning_color;
-}
-.status-critical, .bubble-critical {
-  background-color: alpha(@error_color, 0.13);
-  color: @error_color;
-}
-
-/* Sections */
-.section-number {
-  min-width: 30px;
-  min-height: 30px;
-  border-radius: 999px;
-  background-color: @vnlf_green_700;
-  color: #ffffff;
-  font-weight: 800;
-}
-.section-title {
-  font-size: 22px;
-  font-weight: 800;
-  letter-spacing: -0.3px;
-  color: @vnlf_green_900;
-}
-.section-hint {
-  font-size: 11px;
-  font-weight: 800;
-  padding: 2px 9px;
-  border-radius: 999px;
-  background-color: alpha(@vnlf_green_700, 0.10);
-  color: @vnlf_green_800;
-}
-.card-title {
-  font-size: 17px;
-  font-weight: 800;
-  color: @vnlf_green_900;
-}
-
-/* Problems and suggestions */
 .issue-card {
+  padding: 12px 14px;
+  border-radius: 12px;
   background-color: @card_bg_color;
-  border-radius: 18px;
-  padding: 18px 20px;
-  border: 2px solid @vnlf_line;
-  box-shadow: 0 8px 22px alpha(@vnlf_green_900, 0.05);
-}
-.issue-card.level-critical {
-  border-color: alpha(@error_color, 0.55);
-  background-color: mix(@card_bg_color, @error_color, 0.03);
-}
-.issue-card.level-warning {
-  border-color: alpha(@warning_color, 0.45);
-}
-.issue-card.level-info,
-.issue-card.level-tip {
-  border-width: 1px;
-}
-.issue-title {
-  font-size: 17px;
-  font-weight: 800;
-}
-.issue-device {
-  font-size: 12px;
-}
-.issue-detail {
-  font-size: 14px;
-}
-.issue-actions {
-  margin-top: 4px;
-}
-.pro-icon {
-  color: @vnlf_green_700;
-}
-.con-icon {
-  color: @warning_color;
-}
-.pro-text,
-.con-text {
-  font-size: 13px;
-}
-
-/* How to get online */
-.connect-card {
-  background-color: @card_bg_color;
-  border-radius: 18px;
-  padding: 18px 20px;
-  border: 2px solid alpha(@error_color, 0.40);
-}
-.step-number {
-  min-width: 26px;
-  min-height: 26px;
-  border-radius: 999px;
-  background-color: @vnlf_green_700;
-  color: #ffffff;
-  font-weight: 800;
-}
-.step-icon {
-  color: @vnlf_green_700;
-}
-.waiting-row {
-  padding-top: 10px;
-  border-top: 1px solid @vnlf_line;
+  box-shadow: 0 0 0 1px @caramos_line_color;
 }
 .callout {
-  border-radius: 14px;
-  padding: 12px 16px;
+  border-radius: 12px;
+  padding: 12px 14px;
+  box-shadow: 0 0 0 1px @caramos_line_color;
 }
-.callout-ok {
-  background-color: alpha(@vnlf_green_700, 0.10);
-  color: @vnlf_green_900;
-}
-.callout-warning {
-  background-color: alpha(@warning_color, 0.12);
-  color: @vnlf_caramel;
-}
-.callout-text {
-  font-weight: 700;
-}
-
-/* Hardware tiles */
-.hw-tile {
-  background-color: @card_bg_color;
-  border-radius: 16px;
-  padding: 14px 16px;
-  border: 1px solid @vnlf_line;
-  box-shadow: 0 6px 18px alpha(@vnlf_green_900, 0.04);
-}
-.hw-tile.level-critical {
-  border-color: alpha(@error_color, 0.55);
-}
-.hw-tile.level-warning {
-  border-color: alpha(@warning_color, 0.50);
-}
-.tile-title {
-  font-weight: 800;
-}
-.tile-icon {
-  color: @vnlf_green_700;
-}
-.tile-summary {
-  font-size: 13px;
-}
-
-/* Badges */
 .badge {
-  font-size: 11px;
-  font-weight: 800;
-  padding: 2px 9px;
-  border-radius: 999px;
-  background-color: alpha(@vnlf_orange, 0.20);
-  color: @vnlf_caramel;
+  font-size: 0.92em;
+  font-weight: 600;
+  color: @caramos_orange_text;
 }
 .badge.badge-ok,
 .badge.badge-tip {
-  background-color: alpha(@vnlf_green_700, 0.12);
-  color: @vnlf_green_800;
-}
-.badge.badge-warning,
-.badge.badge-info {
-  background-color: alpha(@warning_color, 0.16);
-  color: @vnlf_caramel;
+  color: @accent_color;
 }
 .badge.badge-critical {
-  background-color: @error_color;
-  color: #ffffff;
+  color: @caramos_error;
 }
 .badge.badge-absent {
-  background-color: alpha(@vnlf_muted, 0.14);
-  color: @vnlf_muted;
-}
-
-/* Scan page */
-.scan-area-icon {
-  color: @vnlf_green_700;
-}
-image.level-ok,
-image.level-tip {
-  color: @vnlf_green_700;
-}
-image.level-warning,
-image.level-info {
-  color: @warning_color;
-}
-image.level-critical {
-  color: @error_color;
-}
-image.level-absent {
-  color: @vnlf_muted;
-}
-
-/* Sticky bar */
-.install-bar {
-  padding: 12px 24px;
-  border-top: 1px solid @vnlf_line;
-  background-color: @card_bg_color;
-  box-shadow: 0 -10px 30px alpha(@vnlf_green_900, 0.06);
-}
-.bar-total {
-  font-size: 16px;
-  font-weight: 800;
-  color: @vnlf_green_900;
-}
-.bar-detail {
-  font-size: 12px;
+  color: alpha(@window_fg_color, 0.55);
 }
 
 /* Progress and results */
-.step-title {
-  font-size: 24px;
-  font-weight: 800;
-  color: @vnlf_green_900;
-}
-.stage-label {
-  font-weight: 700;
-}
 progressbar.overall trough,
 progressbar.overall progress {
-  min-height: 10px;
-  border-radius: 999px;
+  min-height: 6px;
+  border-radius: 3px;
 }
 .probe-url {
-  font-size: 18px;
-  font-weight: 800;
-  color: @vnlf_green_700;
-}
-.status-value {
-  font-weight: 800;
+  font-size: 1.15em;
+  font-weight: 600;
+  color: @accent_color;
 }
 .log-view {
-  font-size: 12px;
+  font-size: 0.92em;
 }
 .log-scroll {
-  border: 1px solid @vnlf_line;
-  border-radius: 12px;
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px @caramos_line_color;
 }
 
 /* Development demo: impossible to mistake for a real check */
 banner.demo-banner > revealer > widget {
-  background-color: @vnlf_orange;
+  background-color: @caramos_orange;
   color: #1f2a22;
-  font-weight: 800;
+  font-weight: 600;
 }
 
 /* Ask for help */
 .help-message-frame {
-  border: 1px solid @vnlf_line;
   border-radius: 12px;
   background-color: @view_bg_color;
+  box-shadow: 0 0 0 1px @caramos_line_color;
 }
 .help-message-frame:focus-within {
-  border-color: alpha(@vnlf_green_700, 0.6);
-}
-.help-hint {
-  font-size: 12px;
+  box-shadow: 0 0 0 2px alpha(@accent_bg_color, 0.6);
 }
 
 /* Ask for help: pictures and videos */
 .attachment-thumb {
   border-radius: 12px;
-  border: 1px solid @vnlf_line;
-  background-color: mix(@card_bg_color, @vnlf_green_900, 0.06);
+  box-shadow: 0 0 0 1px @caramos_line_color;
+  background-color: alpha(currentColor, 0.04);
 }
 .attachment-badge {
   margin: 6px;
   padding: 1px 7px;
-  border-radius: 999px;
+  border-radius: 6px;
   background-color: alpha(black, 0.65);
   color: white;
-  font-size: 11px;
-  font-weight: 700;
+  font-size: 0.85em;
+  font-weight: 600;
 }
 button.attachment-remove {
   margin: 4px;
@@ -401,46 +242,38 @@ button.attachment-remove {
   min-height: 24px;
   padding: 0;
 }
-.attachment-caption {
-  font-size: 12px;
-}
 .recording-hint,
 .attachment-error {
-  font-size: 13px;
-  color: @error_color;
+  color: @caramos_error;
 }
 .recording-hint {
-  font-weight: 700;
+  font-weight: 600;
 }
 
-/* Feedback & Help: the kind of request */
+/* Feedback & Help: the kind of request, one of three choices */
 button.kind-card {
-  padding: 14px 16px;
-  border-radius: 16px;
+  padding: 12px 14px;
+  border-radius: 12px;
   background-color: @card_bg_color;
   background-image: none;
-  border: 2px solid @vnlf_line;
-  box-shadow: none;
+  box-shadow: 0 0 0 1px @caramos_line_color;
   color: @window_fg_color;
 }
 button.kind-card:hover {
-  border-color: alpha(@vnlf_green_700, 0.45);
+  box-shadow: 0 0 0 1px alpha(@accent_bg_color, 0.5);
 }
 button.kind-card:checked {
-  border-color: @vnlf_green_700;
-  background-color: mix(@card_bg_color, @vnlf_green_700, 0.10);
+  background-color: @caramos_tint;
+  box-shadow: 0 0 0 2px @accent_bg_color;
 }
 button.kind-card image {
-  color: @vnlf_green_700;
+  color: @accent_color;
 }
 .kind-name {
-  font-size: 15px;
-  font-weight: 800;
-  color: @vnlf_green_900;
+  font-weight: 600;
 }
 .kind-blurb {
-  font-size: 12px;
-  font-weight: normal;
+  font-size: 0.92em;
 }
 
 /* Feedback & Help: the requests sent before, the ones VNLF finished lighter */

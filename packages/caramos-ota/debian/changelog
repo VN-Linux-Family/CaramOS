@@ -1,3 +1,22 @@
+caramos-ota (1.5.2.9-0caramos1) noble; urgency=medium
+
+  * CaramOS 1.5.2.9: Driver Check looks like the App Center, and the
+    CaramOS apps get a touch of CaramOS green and orange (DESIGN.md).
+    - Driver Check: the icon, page title and a sentence at the top, the
+      hardware as a boxed list with its state as a coloured word at the
+      right, findings as rows with their facts written as sentences, no
+      numbered sections, badges or tinted cards; the bar at the bottom in
+      the page's column. The same plain look reaches the install, report
+      and Feedback & Help pages through the stylesheet.
+    - A new icon, caramos-driver-check (hicolor scalable): a chip with the
+      starfruit of the CaramOS logo; the menu entry, the login check and
+      its notifications use it instead of Tela's hardinfo.
+    - Driver Check, Feedback & Help and the Update Center: secondary
+      buttons light green with green text instead of grey, and a short
+      orange mark before each section title.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Wed, 02 Dec 2026 15:00:06 +0700
+
 caramos-ota (1.5.2.8-0caramos1) noble; urgency=medium
 
   * CaramOS 1.5.2.8: with automatic updates on, the Update Center no

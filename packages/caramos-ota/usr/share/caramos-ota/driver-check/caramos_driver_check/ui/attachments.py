@@ -17,7 +17,7 @@ from gi.repository import Gdk, Gio, GLib, Gtk
 from caramos_ota.i18n import _
 
 from .. import media
-from .common import label, pill
+from .common import action_button, label
 
 # A recording begun shortly before the form opened was meant for it too.
 RECORDING_GRACE = timedelta(minutes=2)
@@ -73,10 +73,10 @@ class AttachmentsBox(Gtk.Box):
         title.set_margin_top(8)
         self.append(title)
         buttons = Gtk.Box(spacing=10)
-        self.shot_button = pill(_("Take a screenshot"), self._screenshot, icon_name="camera-photo-symbolic")
+        self.shot_button = action_button(_("Take a screenshot"), self._screenshot, icon_name="camera-photo-symbolic")
         self.shot_button.set_visible(bool(media.screenshot_tool()))
         buttons.append(self.shot_button)
-        self.choose_button = pill(_("Choose files…"), self._choose, icon_name="mail-attachment-symbolic")
+        self.choose_button = action_button(_("Choose files…"), self._choose, icon_name="mail-attachment-symbolic")
         buttons.append(self.choose_button)
         self.append(buttons)
         if media.screenshot_tool() == "flameshot":

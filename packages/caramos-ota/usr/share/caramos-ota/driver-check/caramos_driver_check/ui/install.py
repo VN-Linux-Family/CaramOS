@@ -11,7 +11,8 @@ from caramos_ota.i18n import _, ngettext
 
 from ..analysis import Action
 from ..install import HelperRun, space_text
-from .common import append_log, bottom_bar, clamp, header, icon_bubble, label, log_view, page_box, pill, scrolled
+from .common import (action_button, append_log, bottom_bar, clamp, header, icon_bubble, label, log_view, page_box,
+                     scrolled)
 
 STAGES = {
     "update": lambda: _("Downloading the package list…"),
@@ -170,15 +171,15 @@ def done_page(ok: bool, restart: bool, error: str, log: str, *, on_restart: Call
     view.set_vexpand(True)
     box.append(view)
     if ok and restart:
-        buttons = [pill(_("Later"), on_back), pill(_("Restart now"), on_restart, suggested=True)]
+        buttons = [action_button(_("Later"), on_back), action_button(_("Restart now"), on_restart, suggested=True)]
         bar = bottom_bar(_("Restart to finish"), _("Save your work first."), buttons)
     elif ok:
-        bar = bottom_bar(_("Done"), "", [pill(_("Back to the results"), on_back, suggested=True)])
+        bar = bottom_bar(_("Done"), "", [action_button(_("Back to the results"), on_back, suggested=True)])
     else:
-        buttons = [pill(_("Back"), on_back), pill(_("Try again"), on_retry, suggested=True)]
+        buttons = [action_button(_("Back"), on_back), action_button(_("Try again"), on_retry, suggested=True)]
         if on_help is not None:
             # As on the App Center's and the Update Center's failure pages: the request carries the helper's output.
-            buttons.insert(1, pill(_("Ask for help"), on_help, icon_name="help-browser-symbolic"))
+            buttons.insert(1, action_button(_("Ask for help"), on_help, icon_name="help-browser-symbolic"))
         bar = bottom_bar(_("Not installed"), "", buttons)
     box.append(bar)
     return box

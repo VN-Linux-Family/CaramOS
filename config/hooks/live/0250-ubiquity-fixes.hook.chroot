@@ -60,3 +60,101 @@ else:
     print("[WARN] ubiquity misc.py khác bản đã biết, để nguyên")
 PY
 python3 -m py_compile "$MISC"
+
+# Trang "Cài CaramOS bên cạnh Windows" khi phân vùng Windows còn quá ít chỗ trống (dưới khoảng 17 GB):
+# ubi-partman nâng cỡ nhỏ nhất của phân vùng cũ lên ít nhất bằng cỡ cài đặt, rồi lại hạ cỡ lớn nhất xuống
+# "cỡ phân vùng trừ cỡ cài đặt", nên cỡ nhỏ nhất vượt cỡ lớn nhất. Thanh kéo chia ổ (ResizeWidget) khi đó
+# xin hai ô cộng lại hơn 100% bề ngang: cửa sổ rộng hơn màn hình 1280x800 và nút "Cài đặt ngay" khuất bên
+# phải. Bấm được nút thì phân vùng mới nhỏ hơn cỡ cài đặt và việc cài hỏng giữa chừng, sau khi đã thu nhỏ
+# Windows. Sửa: thanh kéo không xin quá 100%; trang báo phân vùng thiếu bao nhiêu chỗ, chỉ cách dọn và
+# khoá nút "Cài đặt ngay" cho tới khi người dùng bấm Lùi hoặc chọn ổ khác đủ chỗ.
+WIDGETS=/usr/lib/ubiquity/ubiquity/gtkwidgets.py
+PARTMAN=/usr/lib/ubiquity/plugins/ubi-partman.py
+if [ -f "$WIDGETS" ] && [ -f "$PARTMAN" ]; then
+python3 - "$WIDGETS" "$PARTMAN" <<'PY'
+import sys
+from pathlib import Path
+
+MARKER = "# CaramOS: too little free space"
+PATCHES = {
+    sys.argv[1]: (
+        '''        tmp = ((float(self.part_size) - self.max_size) / self.part_size)
+''',
+        '''        # CaramOS: too little free space to install alongside makes min_size larger than
+        # max_size. Asking for both would need more than the whole width and widen the window
+        # past the screen; ubi-partman says what is missing instead.
+        tmp = ((float(self.part_size) - max(self.max_size, self.min_size)) /
+               self.part_size)
+''',
+    ),
+    sys.argv[2]: (
+        '''        self.partition_container.set_current_page(0)
+        allocate = self.controller.get_string('part_auto_allocate_label')
+        self.part_auto_allocate_label.set_text(allocate)
+''',
+        '''        self.partition_container.set_current_page(0)
+        allocate = self.controller.get_string('part_auto_allocate_label')
+        self.part_auto_allocate_label.set_text(allocate)
+        # CaramOS: too little free space to install alongside. The old partition cannot shrink
+        # below resize_min_size and must leave the install size for the new one, so no divider
+        # position works: say what is missing and keep Install Now off. resize_min_size is the
+        # data on the partition, or at least the install size plus swap (set by the Page): in
+        # that second case the partition is simply too small and deleting data does not help.
+        self.part_auto_allocate_label.set_line_wrap(True)
+        self.part_auto_allocate_label.set_max_width_chars(80)
+        if resize_max_size < resize_min_size:
+            page = getattr(self.controller, 'dbfilter', None)
+            floor = (getattr(page, 'installation_size', 0) or 0) + (getattr(page, 'swap_size', 0) or 0)
+            too_small = bool(floor) and resize_min_size <= floor
+            need = misc.format_size(resize_min_size - resize_max_size)
+            wanted = misc.format_size(size - resize_max_size)
+            spare = misc.format_size(max(size - resize_min_size, 0))
+            wizard = getattr(self.controller, '_wizard', None)
+            lang = str(getattr(wizard, 'locale', '') or os.environ.get('LANG', ''))
+            if lang.startswith('vi') and too_small:
+                text = (
+                    'Phân vùng %s quá nhỏ để cài CaramOS bên cạnh: CaramOS cần khoảng %s, '
+                    'phân vùng này chỉ nhường được %s, và xoá bớt dữ liệu trên đó cũng không '
+                    'thêm được chỗ. Bấm "Lùi" và chọn "Vài thứ khác" để tự chia ổ, hoặc cài '
+                    'CaramOS lên ổ khác.' % (resize_path, wanted, spare))
+            elif lang.startswith('vi'):
+                text = (
+                    'Phân vùng %s còn quá ít chỗ trống để cài CaramOS bên cạnh: cần dọn '
+                    'thêm khoảng %s. Bạn xoá bớt dữ liệu trên phân vùng này (trong Windows: '
+                    'xoá tệp không cần và dọn Thùng rác) rồi mở lại trình cài đặt. Hoặc bấm '
+                    '"Lùi" và chọn "Vài thứ khác" để tự chia ổ.' % (resize_path, need))
+            elif too_small:
+                text = (
+                    '%s is too small to install CaramOS alongside it: CaramOS needs about %s '
+                    'and this partition can give only %s; deleting data from it does not free '
+                    'more. Press "Back" and choose "Something else" to partition the disk '
+                    'yourself, or install CaramOS on another disk.' % (resize_path, wanted, spare))
+            else:
+                text = (
+                    '%s has too little free space to install CaramOS alongside it: about '
+                    '%s more must be freed. Delete data from it (in Windows: remove files '
+                    'you do not need and empty the Recycle Bin), then start the installer '
+                    'again. Or press "Back" and choose "Something else" to partition the '
+                    'disk yourself.' % (resize_path, need))
+            self.part_auto_allocate_label.set_text(text)
+            self.partition_container.hide()
+            self.controller.allow_go_forward(False)
+        else:
+            self.partition_container.show()
+            self.controller.allow_go_forward(True)
+''',
+    ),
+}
+for name, (old, new) in PATCHES.items():
+    path = Path(name)
+    source = path.read_text(encoding="utf-8")
+    if MARKER in source:
+        print(f"[OK] {path.name} đã được sửa từ trước")
+    elif source.count(old) == 1:
+        path.write_text(source.replace(old, new, 1), encoding="utf-8")
+        print(f"[OK] {path.name}: trang cài bên cạnh báo rõ khi thiếu chỗ")
+    else:
+        print(f"[WARN] {path.name} khác bản đã biết, để nguyên")
+PY
+python3 -m py_compile "$WIDGETS" "$PARTMAN"
+fi

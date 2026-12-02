@@ -177,7 +177,9 @@ class HelperTests(unittest.TestCase):
             mock.patch.object(system, "hostname", lambda: "maygv"),
             mock.patch.object(system, "local_ip", lambda *a: "192.168.1.2"),
             mock.patch.object(system, "mac_of", lambda ip, links=None: "52:54:00:00:00:02"),
+            mock.patch.object(helper.addresses, "HOSTS", self.root / "hosts"),
         ]
+        (self.root / "hosts").write_text("127.0.0.1\tlocalhost\n", encoding="utf-8")
         (self.root / "schemas").mkdir()
         for patch in patches:
             patch.start()
@@ -216,7 +218,10 @@ class HelperTests(unittest.TestCase):
                  '{"name": "bad;name", "ip": "192.168.1.22", "mac": "52:54:00:00:00:22"}', ""]
         helper.add_computers("Phòng máy 1", iter(lines))
         computers = [(item["Name"], item["HostAddress"]) for item in self.fake.objects if item["Type"] == 3]
-        self.assertEqual([("may-hs-01", "192.168.1.21")], computers)
+        # By the name of its network card, which the teacher's /etc/hosts points at its address now.
+        self.assertEqual([("may-hs-01", "caramos-lab-525400000020")], computers)
+        self.assertEqual({"caramos-lab-525400000020": "192.168.1.21"},
+                         helper.addresses.hosts_block((self.root / "hosts").read_text(encoding="utf-8")))
         self.assertEqual(["added", "added", "error"], [event["event"] for event in self.events])
 
     def test_the_pairing_page_opens_its_ports_when_the_firewall_is_on(self) -> None:
@@ -237,8 +242,10 @@ class HelperTests(unittest.TestCase):
         helper.ensure_room("Phòng máy 1")
         lines = [json.dumps({"name": "caramos", "ip": f"192.168.1.{n}", "mac": f"52:54:00:00:00:{n}"}) for n in (31, 32)]
         helper.add_computers("Phòng máy 1", iter(lines))
-        self.assertEqual(["192.168.1.31", "192.168.1.32"],
+        self.assertEqual(["caramos-lab-525400000031", "caramos-lab-525400000032"],
                          [item["HostAddress"] for item in self.fake.objects if item["Type"] == 3])
+        self.assertEqual({"caramos-lab-525400000031": "192.168.1.31", "caramos-lab-525400000032": "192.168.1.32"},
+                         helper.addresses.hosts_block((self.root / "hosts").read_text(encoding="utf-8")))
 
     def test_veyon_student(self) -> None:
         key = self.root / "teacher.pem"
@@ -276,7 +283,12 @@ class HelperTests(unittest.TestCase):
 
     def test_leave_undoes_the_setup(self) -> None:
         helper.teacher(VEYON, "Phòng máy 1")
+        helper.add_computers("Phòng máy 1", iter([json.dumps({"name": "hs1", "ip": "192.168.1.40",
+                                                               "mac": "52:54:00:00:00:40"})]))
+        self.assertIn("caramos-lab-525400000040", (self.root / "hosts").read_text(encoding="utf-8"))
         helper.leave()
+        self.assertEqual("127.0.0.1\tlocalhost\n", (self.root / "hosts").read_text(encoding="utf-8"),
+                         "the students' names go from /etc/hosts")
         self.assertFalse((self.root / "state.json").exists())
         self.assertFalse((self.root / "schemas/70_caramos-lab.gschema.override").exists())
         self.assertEqual("0", self.fake.config["Authentication/Method"])

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-PRODUCT_VERSION = "1.5.2.9"
+PRODUCT_VERSION = "1.5.2.10"
 
 # What each recent version changes besides its migrations: a version that changes CaramOS's own programs, such as a
 # hotfix (docs/release-version-tracking.md). Newest first: (version, title_vi, title_en, notes_vi, notes_en).
@@ -12,6 +12,31 @@ PRODUCT_VERSION = "1.5.2.9"
 # shows these rows instead of "Thông tin phiên bản". Add an entry with each such version, keep the ones computers
 # still update from, and drop older ones. tools/prepare-release.py changes only PRODUCT_VERSION.
 RELEASE_HISTORY: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], ...] = (
+    (
+        "1.5.2.10",
+        "Phòng máy: Veyon Master tự tìm lại máy học sinh khi máy đổi địa chỉ IP",
+        "Computer Lab: Veyon Master finds students' computers again when their IP address changes",
+        (
+            "Khi router cấp cho máy học sinh một địa chỉ IP khác, ví dụ sau khi router khởi động lại hay máy tắt vài "
+            "ngày, máy giáo viên tự tìm lại máy đó trong vòng vài phút. Trước đây Veyon Master báo máy đó không kết nối "
+            "được, hoặc hiện màn hình của máy khác trong ô của nó.",
+            "Sau khi cập nhật, trên máy giáo viên đóng và mở lại Veyon Master một lần. Không cần ghép lại máy nào.",
+            "App Center có mục Veyon 4.7 cho Phòng máy: phòng máy nào chạy ổn hơn với bản Veyon của CaramOS 1.4 thì "
+            "cài mục này trên máy giáo viên hay từng máy học sinh. Gỡ mục này là máy về lại Veyon mới.",
+            "App Center có thêm chút màu của CaramOS: nút phụ màu xanh nhạt, vạch cam nhỏ trước tiêu đề mỗi mục.",
+        ),
+        (
+            "When the router gives a student's computer another IP address, for example after the router restarted or "
+            "the computer was off for some days, the teacher's computer finds it again within a few minutes. Before, "
+            "Veyon Master showed that computer as unreachable, or another computer's screen in its tile.",
+            "After the update, close Veyon Master on the teacher's computer and open it again once. No computer needs "
+            "to be paired again.",
+            "The App Center has Veyon 4.7 for Computer Lab: a lab that runs better with the Veyon of CaramOS 1.4 "
+            "installs it on the teacher's computer or on each student's. Removing it brings the new Veyon back.",
+            "The App Center gets a touch of CaramOS colour: light green secondary buttons, a small orange mark before "
+            "each section title.",
+        ),
+    ),
     (
         "1.5.2.9",
         "Kiểm tra driver có giao diện mới, chút xanh và cam của CaramOS",

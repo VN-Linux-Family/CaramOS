@@ -1,3 +1,26 @@
+caramos-ota (1.5.2.10-0caramos1) noble; urgency=medium
+
+  * CaramOS 1.5.2.10: Phòng máy (Computer Lab) follows students' computers
+    whose IP address changed, and comes with App Center 0.5.2.
+    - A school lab's Veyon Master (2/12) showed half the room unreachable
+      and some students' sessions in other computers' tiles: the helper had
+      put each student in Veyon by the IP address of its pairing, and the
+      router gave addresses out again.
+    - caramos_lab/addresses.py: a student goes into Veyon by a name made
+      from its MAC (caramos-lab-<hex>), which the teacher's /etc/hosts maps
+      to its address, between marked lines. Every two minutes the lab's
+      check (caramos-lab-veyon-check, every 30 s, root) asks each address of
+      the teacher's /24 networks, reads the ARP table and rewrites the lines
+      for cards that moved; entries that still hold an IP address get their
+      name the first time. Veyon resolves the name at each connection, so
+      an open Master finds a moved computer by itself (VM: within 30 s).
+      Leaving the lab removes the lines.
+    - App Center 0.5.2 (released from its own repository): Veyon 4.7 for
+      Computer Lab, which holds the Veyon packages at Ubuntu's 4.7.5 with an
+      apt pin, and the CaramOS colours.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Wed, 02 Dec 2026 16:25:56 +0700
+
 caramos-ota (1.5.2.9-0caramos1) noble; urgency=medium
 
   * CaramOS 1.5.2.9: Driver Check looks like the App Center, and the

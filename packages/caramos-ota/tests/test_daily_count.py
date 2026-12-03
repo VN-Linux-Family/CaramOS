@@ -194,6 +194,7 @@ class CliTests(unittest.TestCase):
                 mock.patch.object(cli.stats, "run_from_check", side_effect=lambda v: order.append(("count", v))), \
                 mock.patch.object(cli, "verify_repo", side_effect=lambda: order.append(("repo",))), \
                 mock.patch.object(cli, "apt_update"), mock.patch.object(cli, "self_update_ota_if_needed"), \
+                mock.patch.object(cli, "update_own_apps"), \
                 mock.patch.object(cli.zalo_update, "resume_in_background"), \
                 mock.patch.object(cli, "detect_updates", return_value=(None, [])), mock.patch("builtins.print"):
             self.assertEqual(0, cli.main(["--check"]))

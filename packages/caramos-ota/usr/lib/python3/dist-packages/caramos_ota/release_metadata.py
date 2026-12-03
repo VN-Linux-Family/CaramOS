@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-PRODUCT_VERSION = "1.5.3.1"
+PRODUCT_VERSION = "1.5.4"
 
 # What each recent version changes besides its migrations: a version that changes CaramOS's own programs, such as a
 # hotfix (docs/release-version-tracking.md). Newest first: (version, title_vi, title_en, notes_vi, notes_en).
@@ -12,6 +12,31 @@ PRODUCT_VERSION = "1.5.3.1"
 # shows these rows instead of "Thông tin phiên bản". Add an entry with each such version, keep the ones computers
 # still update from, and drop older ones. tools/prepare-release.py changes only PRODUCT_VERSION.
 RELEASE_HISTORY: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], ...] = (
+    (
+        "1.5.4",
+        "Ứng dụng của CaramOS tự lên bản mới; loa màn hình không còn to hết cỡ lúc bật máy",
+        "CaramOS's own apps update themselves; monitor speakers no longer start at full volume",
+        (
+            "CaramOS Doanh nghiệp, Ký số và plugin thanh tác vụ Xfce giờ tự lên bản mới cùng CaramOS, giống App "
+            "Center. Máy chưa cài ứng dụng nào thì không bị cài thêm.",
+            "Máy đã cài CaramOS Doanh nghiệp được nâng lên bản 0.4.0 ngay trong lần cập nhật này. Từ bản này, máy "
+            "quản lý chuyển được vai trò sang một máy khác qua mạng: vào Sao lưu, bấm Chuyển sang máy khác. Các máy "
+            "nhân viên tự theo máy mới, không phải ghép lại. Ứng dụng cũng có biểu tượng mới: chiếc cặp trắng với "
+            "trái khế CaramOS.",
+            "Loa màn hình (HDMI) và loa USB phát đúng mức trên thanh âm lượng ngay sau khi bật máy, không còn to hết "
+            "cỡ cho tới khi chỉnh lại. Có tác dụng từ lần đăng nhập sau.",
+        ),
+        (
+            "CaramOS Business, the digital signature tools and the Xfce taskbar plugin now update with CaramOS, like "
+            "the App Center. Nothing is installed on a computer that does not have them.",
+            "A computer with CaramOS Business gets version 0.4.0 in this update. From this version, the admin "
+            "computer can hand its role to another computer over the network: open Backup, then Hand over to another "
+            "machine. Employees' computers follow the new one without pairing again. The app also has a new icon: a "
+            "white briefcase with the CaramOS starfruit.",
+            "Monitor (HDMI) and USB speakers play at the level the volume slider shows right after a start, instead "
+            "of full volume until the slider is moved. It works from the next login.",
+        ),
+    ),
     (
         "1.5.3.1",
         "Máy cài từ CaramOS 1.0 không còn đứng lâu ở màn hình cập nhật lúc bật máy",

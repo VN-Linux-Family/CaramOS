@@ -104,8 +104,6 @@ def self_update_ota_if_needed(*, skip_self_update: bool, reexec_args: list[str])
             print(f"Warning: these packages are not fully installed and need a repair: {broken}")
 
         update_installed_app_center()
-        # CaramOS Doanh nghiệp, Ký số, the Xfce plugin: when installed, they update with CaramOS (own_apps.py).
-        update_installed_own_apps()
     after = installed_version("caramos-ota")
     log_info(f"OTA self-update after version: {after or '(not installed)'}")
     if before == after:
@@ -120,6 +118,17 @@ def self_update_ota_if_needed(*, skip_self_update: bool, reexec_args: list[str])
     sys.stdout.flush()
     sys.stderr.flush()
     os.execv("/usr/bin/caramos-ota", reexec_args)
+
+
+def update_own_apps() -> None:
+    """CaramOS Doanh nghiệp, Ký số, the Xfce plugin: when installed, they update with CaramOS (own_apps.py).
+
+    Called after self_update_ota_if_needed, not inside it, so that it runs in the engine the self-update just
+    installed: the one before 1.5.4 re-execs into it with --skip-self-update and has no such step, so the first check
+    that brings 1.5.4 would otherwise leave the apps for the next day's check."""
+
+    with finishing_before_stopping("updating CaramOS apps"):
+        update_installed_own_apps()
 
 
 def run_migration_update(target_version: str, *, dry_run: bool, unattended: bool = False) -> None:
@@ -426,6 +435,7 @@ def main(argv: list[str] | None = None) -> int:
             skip_self_update=args.skip_self_update,
             reexec_args=["caramos-ota", "--check", "--skip-self-update"],
         )
+        update_own_apps()
         zalo_update.resume_in_background()
         state["last_check"] = now_iso()
         save_state(state)
@@ -452,6 +462,7 @@ def main(argv: list[str] | None = None) -> int:
                 skip_self_update=args.skip_self_update,
                 reexec_args=reexec_args,
             )
+            update_own_apps()
             zalo_update.resume_in_background()
             state["last_check"] = now_iso()
             save_state(state)

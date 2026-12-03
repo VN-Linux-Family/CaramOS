@@ -1,3 +1,24 @@
+caramos-ota (1.5.4-0caramos1) noble; urgency=medium
+
+  * CaramOS 1.5.4: CaramOS's own apps update with CaramOS, and monitor
+    speakers play at the slider's level after a start. Through the OTA
+    only; the ISO stays 1.5.3.1.
+    - Own apps (#103): at each check and update, caramos-business,
+      caramos-ky-so and xfce4-caramos-plugin are upgraded when installed
+      and the PPA has a newer version; held or half-installed ones stay.
+      The step runs after the self-update (update_own_apps in cli.py), in
+      the engine the self-update installed, so the first check that brings
+      1.5.4 also upgrades CaramOS Business to 0.4.0 (#101: hand the admin
+      role to another computer, new icon).
+    - Sound level after a start (#99): the user unit caramos-sound-level
+      re-applies each ALSA output's level at login and when an output
+      appears, for HDMI and USB outputs whose software volume PipeWire left
+      at 100% (PipeWire issue 1845).
+    - App Center 0.7.1 (released from its own repository): CaramOS
+      Business's new icon in the catalog.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Thu, 03 Dec 2026 20:32:17 +0700
+
 caramos-ota (1.5.3.1-0caramos1) noble; urgency=medium
 
   * CaramOS 1.5.3.1: the Start Menu finds the right app, Xfce keeps the

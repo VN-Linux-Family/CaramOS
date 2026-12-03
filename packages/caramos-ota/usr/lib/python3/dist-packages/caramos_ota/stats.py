@@ -1,11 +1,19 @@
-"""How many CaramOS computers are in use each day: once a day, the daily check tells the CaramOS site that this
-computer is on. The id it sends changes every day, so the days of one computer cannot be linked, and no computer can
-be told apart from another.
+"""How many CaramOS computers are in use each day, and where: once a day, the daily check tells the CaramOS site that
+this computer is on. The id it sends changes every day, so the days of one computer cannot be linked, and no computer
+can be told apart from another.
 
 What is sent
-    POST URL with the JSON {"id": ..., "version": "1.5.2", "edition": "cinnamon" | "xfce"}: id is the hex SHA-256 of
-    /etc/machine-id + ":" + the day (YYYY-MM-DD, UTC) + ":caramos-active", version the CaramOS version, edition the
-    desktop. Nothing else: no host name, user, address or hardware. The site answers 204 (or 200).
+    POST URL with the JSON {"id": ..., "version": "1.5.4.1", "edition": "cinnamon" | "xfce", "setting": ...,
+    "role": ..., "org": ...}:
+    - id is the hex SHA-256 of /etc/machine-id + ":" + the day (YYYY-MM-DD, UTC) + ":caramos-active";
+    - version is the CaramOS version, edition the desktop;
+    - setting (from 1.5.4.1) says where the computer is used: "school" in a Computer Lab (caramos-lab's state, role
+      "teacher" or "student"), "business" in CaramOS Business (/etc/caramos-business/role, "admin" or "employee"),
+      "home" otherwise, with no role;
+    - org is 16 hex digits of a SHA-256 that the computers of one lab, or of one business, share on that day: the lab's
+      pairing code, or the business admin's key fingerprint, with the setting and the day. It tells how many computers
+      one place has that day; it changes every day and names no school, company or computer.
+    Nothing else: no host name, user, address or hardware. The site answers 204 (or 200).
 
 When
     `caramos-ota --check`, which caramos-ota-check.service runs every day as root (and the Update Center when someone
@@ -24,6 +32,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import tempfile
 import urllib.error
 import urllib.request
@@ -39,7 +48,8 @@ SETTINGS_FILE = Path("/etc/caramos-ota/stats.conf")
 SETTING = "STATS"
 SETTINGS_TEXT = """\
 # CaramOS counts the computers in use each day: the daily check sends a number that changes every day, the CaramOS
-# version and the edition, nothing else. no: send nothing. Change it with: sudo caramos-ota --stats on|off
+# version, the edition, and whether the computer is in a Computer Lab or in CaramOS Business with a group number that
+# also changes every day, nothing else. no: send nothing. Change it with: sudo caramos-ota --stats on|off
 {key}={value}
 """
 LAST_FILE = STATE_DIR / "stats.json"
@@ -47,6 +57,17 @@ MACHINE_ID = Path("/etc/machine-id")
 SALT = "caramos-active"
 TIMEOUT_SECONDS = 5
 EDITIONS = ("cinnamon", "xfce")
+
+# Where the computer is used (relative to the root, so that tests give a folder of their own).
+LAB_STATE = Path("var/lib/caramos-ota/lab/state.json")              # caramos_lab: {"role", "code", ...}
+BUSINESS_ROLE = Path("etc/caramos-business/role")                   # "admin" or "employee"
+BUSINESS_ADMIN_KEY = Path("etc/caramos-business/admin-key.pem")      # the admin's Ed25519 key (root only)
+BUSINESS_EMPLOYEE = Path("var/lib/caramos-business/agent/admin.json")  # an employee's admin: {"fingerprint", ...}
+BUSINESS_HANDED_OVER = Path("var/lib/caramos-business/handed-over.json")  # an old admin, about to stop
+HOME, SCHOOL, BUSINESS = "home", "school", "business"
+ORG_SALT = "caramos-org"
+FINGERPRINT = re.compile(r"^[0-9a-f]{16}$")
+LAB_CODE = re.compile(r"^[0-9]{6}$")
 ACCEPTED = (200, 201, 202, 204)
 
 # How daily() ended.
@@ -129,9 +150,75 @@ def daily_id(machine: str, day: str) -> str:
     return hashlib.sha256(f"{machine}:{day}:{SALT}".encode("utf-8")).hexdigest()
 
 
-def body(machine: str, day: str, version: str, edition: str) -> bytes:
-    return json.dumps({"id": daily_id(machine, day), "version": version, "edition": edition},
-                      separators=(",", ":")).encode("utf-8")
+def _read(root: Path, path: Path) -> str:
+    try:
+        return (root / path).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return ""
+
+
+def _json(root: Path, path: Path) -> dict:
+    try:
+        data = json.loads(_read(root, path) or "{}")
+    except ValueError:
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def admin_fingerprint(pem: bytes) -> str:
+    """The CaramOS Business admin's fingerprint, as its machines know it: the first 16 hex digits of the SHA-256 of the
+    raw Ed25519 public key (caramos_business.protocol.fingerprint)."""
+
+    from cryptography.hazmat.primitives import serialization
+
+    key = serialization.load_pem_private_key(pem, password=None)
+    public = key.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
+    return hashlib.sha256(public).hexdigest()[:16]
+
+
+def place(root: Path | None = None) -> tuple[str, str | None, str | None]:
+    """Where this computer is used: (setting, role, what its group shares), e.g. ("business", "employee", "<admin
+    fingerprint>"), ("school", "student", "<pairing code>") or ("home", None, None). The group is None when it cannot
+    be read."""
+
+    root = root or Path("/")
+    role = _read(root, BUSINESS_ROLE).strip()
+    if role == "admin" and not (root / BUSINESS_HANDED_OVER).exists():
+        try:
+            group = admin_fingerprint((root / BUSINESS_ADMIN_KEY).read_bytes())
+        except Exception:   # noqa: BLE001 - no key file, no cryptography, a broken key: the setting still counts
+            group = None
+        return BUSINESS, "admin", group
+    if role == "employee":
+        group = str(_json(root, BUSINESS_EMPLOYEE).get("fingerprint") or "")
+        return BUSINESS, "employee", group if FINGERPRINT.match(group) else None
+    lab = _json(root, LAB_STATE)
+    if lab.get("role") in ("teacher", "student"):
+        code = str(lab.get("code") or "")
+        return SCHOOL, str(lab["role"]), code if LAB_CODE.match(code) else None
+    return HOME, None, None
+
+
+def org_id(setting: str, group: str, day: str) -> str:
+    """The id the computers of one place share on one day: the next day's cannot be linked to it."""
+
+    return hashlib.sha256(f"{setting}:{group}:{day}:{ORG_SALT}".encode("utf-8")).hexdigest()[:16]
+
+
+def body(machine: str, day: str, version: str, edition: str,
+         where: tuple[str, str | None, str | None] | None = None) -> bytes:
+    """The report; without where (it could not be read), the site counts the computer with an unknown setting."""
+
+    data = {"id": daily_id(machine, day), "version": version, "edition": edition}
+    if where is None:
+        return json.dumps(data, separators=(",", ":")).encode("utf-8")
+    setting, role, group = where
+    data["setting"] = setting
+    if setting != HOME:
+        data["role"] = role
+        if group:
+            data["org"] = org_id(setting, group, day)
+    return json.dumps(data, separators=(",", ":")).encode("utf-8")
 
 
 def last_day(path: Path | None = None) -> str:
@@ -177,7 +264,7 @@ def post(address: str, data: bytes, timeout: float) -> int:
 
 def daily(version: str, edition: str, *, now: datetime | None = None, sender: Post | None = None,
           settings: Path | None = None, last: Path | None = None, machine: Path | None = None,
-          live: Callable[[], bool] | None = None) -> str:
+          live: Callable[[], bool] | None = None, root: Path | None = None) -> str:
     """Count this computer for today, once (the daily check): how it ended (SENT, ALREADY, OFF, FAILED...)."""
 
     if not is_enabled(settings):
@@ -195,7 +282,11 @@ def daily(version: str, edition: str, *, now: datetime | None = None, sender: Po
     if not identity:
         return NO_ID
     try:
-        status = (sender or post)(url(), body(identity, day, version, edition), TIMEOUT_SECONDS)
+        where = place(root)
+    except Exception:   # noqa: BLE001 - a file that cannot be read never stops the count
+        where = None
+    try:
+        status = (sender or post)(url(), body(identity, day, version, edition, where), TIMEOUT_SECONDS)
     except Exception as exc:   # noqa: BLE001 - no network, a timeout, a broken answer: the next check tries again
         log_info(f"Daily count: not sent ({exc.__class__.__name__}); the next check tries again")
         return FAILED

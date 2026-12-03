@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-PRODUCT_VERSION = "1.5.2.10"
+PRODUCT_VERSION = "1.5.3.1"
 
 # What each recent version changes besides its migrations: a version that changes CaramOS's own programs, such as a
 # hotfix (docs/release-version-tracking.md). Newest first: (version, title_vi, title_en, notes_vi, notes_en).
@@ -12,6 +12,26 @@ PRODUCT_VERSION = "1.5.2.10"
 # shows these rows instead of "Thông tin phiên bản". Add an entry with each such version, keep the ones computers
 # still update from, and drop older ones. tools/prepare-release.py changes only PRODUCT_VERSION.
 RELEASE_HISTORY: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], ...] = (
+    (
+        "1.5.3.1",
+        "Máy cài từ CaramOS 1.0 không còn đứng lâu ở màn hình cập nhật lúc bật máy",
+        "Computers installed from CaramOS 1.0 no longer wait at the update screen when they start",
+        (
+            "Một số máy cài từ CaramOS 1.0.11 trở về trước đứng ở màn hình \"Đang cập nhật CaramOS: xong 0/68 bước\" "
+            "gần một tiếng mỗi lần bật máy. Bước cập nhật đầu tiên chờ bộ gõ Lotus, còn Lotus lại chờ máy bật xong. "
+            "Ở lần bật máy kế tiếp, máy cập nhật xong trong vài phút rồi vào màn hình đăng nhập như thường.",
+            "Từ bản này, nếu một bước cập nhật lúc bật máy phải chờ một phần mềm chỉ chạy sau khi máy bật xong, "
+            "CaramOS không chờ nữa mà làm tiếp; phần mềm đó tự chạy khi máy bật xong.",
+        ),
+        (
+            "Some computers installed from CaramOS 1.0.11 or older waited at \"Updating CaramOS: 0 of 68 steps done\" "
+            "for almost an hour each time they started. The first step of the update waited for the Lotus input "
+            "method, which waited for the start to finish. At the next start the update finishes within minutes and "
+            "the login screen comes as usual.",
+            "From this version on, when a step of the update at start-up would wait for a program that only runs once "
+            "the start is over, CaramOS goes on without waiting; that program starts when the start is over.",
+        ),
+    ),
     (
         "1.5.2.10",
         "Phòng máy: Veyon Master tự tìm lại máy học sinh khi máy đổi địa chỉ IP",

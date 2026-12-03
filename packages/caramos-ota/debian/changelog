@@ -1,3 +1,31 @@
+caramos-ota (1.5.3.1-0caramos1) noble; urgency=medium
+
+  * CaramOS 1.5.3.1: the Start Menu finds the right app, Xfce keeps the
+    CaramOS taskbar, and the update at a start no longer waits for ever on
+    computers installed from 1.0.10/1.0.11. Comes with App Center 0.7.0.
+    - Migration 20261203100000_start_menu_search (Cinnamon, #94): Cinnamenu
+      search ranks by the name first, folds Vietnamese accents (đ too),
+      knows English names and Windows words, drops emoji and loose
+      matches, and suggests apps the App Center offers ("Cài thêm từ App
+      Center"), opened through caramos-app://install/<catalog id>.
+    - Migration 20261203110000_xfce_panel_first_start (Xfce, #95):
+      /etc/xdg/caramos-xfce/xfce4/panel/default.xml links to CaramOS's panel
+      defaults, so xfce4-panel 4.18, which silently loads the first
+      default.xml when it finds no /panels, gives CaramOS's layout and not
+      Xfce's bar and dock. Settings > "Restore CaramOS Look"
+      (caramos-restore-look) brings the layout back to an account that has
+      Xfce's already.
+    - Boot update (#96): a systemctl start/restart made during the update
+      at a start (migration v1_0_12 and the old Lotus unit ordered
+      After=multi-user.target on 1.0.10/1.0.11 installs: "0 of 68 steps
+      done" for 55 minutes) is stopped by boot_guard once it has waited for
+      a job that waits for the update itself; the job stays queued and runs
+      when the start goes on.
+    - App Center 0.7.0 (released from its own repository): install links
+      take a catalog id, for the Start Menu's suggestions.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Thu, 03 Dec 2026 11:43:58 +0700
+
 caramos-ota (1.5.2.10-0caramos1) noble; urgency=medium
 
   * CaramOS 1.5.2.10: Phòng máy (Computer Lab) follows students' computers

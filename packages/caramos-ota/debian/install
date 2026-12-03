@@ -94,3 +94,5 @@ usr/bin/caramos-windows-transfer usr/bin/
 usr/share/caramos-ota/windows-transfer usr/share/caramos-ota/
 usr/share/applications/caramos-windows-transfer.desktop usr/share/applications/
 usr/share/applications/caramos-restore-look.desktop usr/share/applications/
+usr/share/caramos-ota/sound usr/share/caramos-ota/
+usr/lib/systemd/user/caramos-sound-level.service usr/lib/systemd/user/

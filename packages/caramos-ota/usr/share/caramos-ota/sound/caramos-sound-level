@@ -1,0 +1,51 @@
+#!/bin/sh
+# CaramOS: sound comes out at the level the volume slider shows.
+#
+# After a start, PipeWire sometimes keeps and shows the right level of an output (the slider says 50 %) but plays at
+# 100 %, until that level changes once. A CaramOS user with the monitor's speakers on HDMI got this every morning
+# (3/12/2026); PipeWire issue 1845 (open since 2021) and others report it for HDMI and USB outputs. HDMI has no
+# hardware volume, so PipeWire scales the sound itself, and that gain ("softVolumes") stayed at 1.0.
+# Setting the level an output already has changes nothing, so this changes it for real: one step up and back, as the
+# user did by hand. Nobody hears a 1 % step, and the level ends exactly where it was.
+# It does that for every sound card output when PipeWire starts with the session, and for each new one later: a
+# monitor turned on after the computer, USB speakers plugged in. Bluetooth outputs are left alone, as a headset may
+# beep at a volume change. Only 'new' events count: the change itself raises change events for the output and its
+# card. Started with PipeWire's PulseAudio server (caramos-sound-level.service, a user service).
+
+command -v pactl >/dev/null 2>&1 || exit 0
+# pactl's event lines are translated otherwise.
+export LC_ALL=C
+
+# sound_card_outputs [INDEX]: the sound card outputs, or that one if it is one.
+sound_card_outputs() {
+    pactl list sinks short | awk -v want="${1:-}" '$2 ~ /^alsa_output\./ && (want == "" || $1 == want) {print $1}'
+}
+
+# Up one step, then back to the exact level of each channel read before. One step down instead would lower the level a
+# little each time (PipeWire rounds it), and wpctl would lose the balance between left and right.
+nudge() {
+    levels=$(pactl get-sink-volume "$1" | head -n 1 | grep -oE '[0-9]+ /' | tr -d ' /')
+    [ -n "$levels" ] || return 0
+    # shellcheck disable=SC2086 # one argument per channel
+    pactl set-sink-volume "$1" +1% && pactl set-sink-volume "$1" $levels
+}
+
+# The outputs there already are count as new once the events are being read, so none is missed in between.
+{
+    pactl subscribe &
+    sleep 3
+    echo "Event 'new' on sink #all"
+    wait
+} | while read -r _ event _ facility index; do
+    [ "$event" = "'new'" ] && [ "$facility" = sink ] || continue
+    # Let WirePlumber restore the output's level first.
+    sleep 2
+    index=${index#\#}
+    [ "$index" = all ] && index=
+    for sink in $(sound_card_outputs "$index"); do
+        nudge "$sink"
+    done
+done
+
+# pactl lost PipeWire: the service starts this again.
+exit 1

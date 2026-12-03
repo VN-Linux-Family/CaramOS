@@ -102,6 +102,8 @@ class MigrationTests(unittest.TestCase):
 
 class IsoTests(unittest.TestCase):
     def test_the_iso_has_the_link(self) -> None:
+        if not OVERLAY.is_dir():
+            self.skipTest("the source package has no config/")
         link = OVERLAY / "xdg/caramos-xfce/xfce4/panel/default.xml"
         self.assertTrue(link.is_symlink())
         self.assertEqual(migration.LINK_TARGET, os.readlink(link))

@@ -1,0 +1,18 @@
+# Sound comes out at the level the volume slider shows, also after a start with the speakers on HDMI or USB
+# (usr/share/caramos-ota/sound/caramos-sound-level). Enabled for every user by the package; it starts with PipeWire's
+# PulseAudio server, which each session starts, and stops and restarts with it.
+[Unit]
+Description=CaramOS: sound at the level the volume slider shows
+# Desktop users only: not the login screen's account or other system accounts.
+ConditionUser=!@system
+After=pipewire-pulse.service wireplumber.service
+PartOf=pipewire-pulse.service
+
+[Service]
+Type=exec
+ExecStart=/usr/share/caramos-ota/sound/caramos-sound-level
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=pipewire-pulse.service

@@ -156,6 +156,7 @@ class SelfUpdateTests(unittest.TestCase):
                 mock.patch.object(cli, "broken_packages", return_value=["nvidia-dkms-470"]), \
                 mock.patch.object(cli, "installed_version", return_value=status.get("caramos-ota", ("", ""))[1]), \
                 mock.patch.object(cli, "update_installed_app_center"), \
+                mock.patch.object(cli, "update_installed_own_apps"), \
                 mock.patch.object(cli.os, "execv") as execv, redirect_stdout(io.StringIO()) as out:
             try:
                 cli.self_update_ota_if_needed(skip_self_update=False, reexec_args=["/usr/bin/caramos-ota", "--check"])
@@ -207,6 +208,7 @@ class SelfUpdateTests(unittest.TestCase):
                 mock.patch.object(cli, "broken_packages", return_value=["nvidia-dkms-470"]), \
                 mock.patch.object(cli, "installed_version", side_effect=lambda name: next(versions)), \
                 mock.patch.object(cli, "update_installed_app_center"), \
+                mock.patch.object(cli, "update_installed_own_apps"), \
                 mock.patch.object(cli.os, "execv", side_effect=lambda *args: self.assertIn("nvidia-dkms-470", Pipe.flushed_text)) as execv, \
                 mock.patch.object(cli.sys, "stdout", pipe):
             cli.self_update_ota_if_needed(skip_self_update=False, reexec_args=["/usr/bin/caramos-ota", "--check"])

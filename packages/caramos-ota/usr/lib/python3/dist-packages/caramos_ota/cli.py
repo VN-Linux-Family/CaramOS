@@ -28,6 +28,7 @@ from caramos_ota_update import zalo_update
 
 from . import auto_update, stats
 from .app_center import update_installed_app_center
+from .own_apps import update_installed_own_apps
 from .constants import EXIT_APT, EXIT_CANCEL, EXIT_ERROR, EXIT_LATER, EXIT_OK, TOOL_NAME, TOOL_VERSION
 from .errors import OtaError
 from .logging_utils import current_log_file, init_log, log_error, log_info, log_warn, now_iso
@@ -103,6 +104,8 @@ def self_update_ota_if_needed(*, skip_self_update: bool, reexec_args: list[str])
             print(f"Warning: these packages are not fully installed and need a repair: {broken}")
 
         update_installed_app_center()
+        # CaramOS Doanh nghiệp, Ký số, the Xfce plugin: when installed, they update with CaramOS (own_apps.py).
+        update_installed_own_apps()
     after = installed_version("caramos-ota")
     log_info(f"OTA self-update after version: {after or '(not installed)'}")
     if before == after:

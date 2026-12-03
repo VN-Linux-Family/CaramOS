@@ -184,6 +184,12 @@ Trang **Báo cáo an toàn** cho biết, theo lần báo gần nhất của từ
 
 - **Nhật ký** ghi mọi thay đổi: ai làm, lúc nào.
 - **Sao lưu**: tạo bản sao lưu có mật khẩu và cất ở nơi an toàn. Bản sao lưu gồm cả phiếu hỗ trợ, tài sản, bản quyền đã mua và tệp ghép máy. Nếu máy quản lý hỏng, cài CaramOS Doanh nghiệp trên máy khác, chọn **Khôi phục máy quản lý từ bản sao lưu**: các máy nhân viên tự tìm thấy máy mới, không phải ghép lại. Mất mật khẩu thì không mở được bản sao lưu.
+- **Đổi sang máy quản lý khác** (từ bản 0.4), khi máy cũ vẫn chạy. Cả hai máy cần CaramOS Doanh nghiệp 0.4 trở lên, cùng mạng công ty, và máy mới chưa chọn vai trò.
+  1. Trên máy cũ: vào **Sao lưu**, bấm **Chuyển sang máy khác…**. Máy hiện một mã 6 số, dùng được 10 phút.
+  2. Trên máy mới: cài CaramOS Doanh nghiệp từ App Center, mở lên, chọn **Nhận vai trò từ máy quản lý cũ**. Chọn máy cũ trong danh sách, nhập mã, bấm **Nhận vai trò** rồi nhập mật khẩu.
+  3. Khóa, thiết lập, danh sách máy và nhật ký đi qua mạng, có mã hóa. Xong thì máy mới là máy quản lý. Máy cũ tự thôi làm máy quản lý, xóa khóa của mình, và có thể dùng làm máy nhân viên.
+
+  Các máy nhân viên tự tìm thấy máy mới trong vài phút, không phải ghép lại hay cập nhật gì. Máy ở chi nhánh khác nối qua VPN thì tìm máy quản lý theo địa chỉ IP: hãy cho máy mới giữ đúng địa chỉ IP của máy cũ.
 
 ## 14. Bỏ một máy
 

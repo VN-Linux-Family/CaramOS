@@ -1,8 +1,10 @@
-"""Nhật ký (the newest 500 lines of the audit log) and Sao lưu (a backup another machine can restore)."""
+"""Nhật ký (the newest 500 lines of the audit log) and Sao lưu (a backup another machine can restore, and handing
+the admin role over to another machine, PROTOCOL.md part 4)."""
 
 from __future__ import annotations
 
 import datetime
+import time
 from pathlib import Path
 from typing import Any
 
@@ -12,8 +14,8 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 
-from .. import admin, backup, summaries, text  # noqa: E402
-from ..i18n import _  # noqa: E402
+from .. import HANDED_OVER, HANDOVER, admin, backup, role_transfer, summaries, text  # noqa: E402
+from ..i18n import _, ngettext  # noqa: E402
 from . import common  # noqa: E402
 from .admin_window import Context, Page  # noqa: E402
 
@@ -47,9 +49,37 @@ class AuditPage(Page):
         self.body.append(target)
 
 
+def read_handover(remembered: dict[str, Any] | None) -> dict[str, Any] | None:
+    """The open handover window: role_transfer.json (root:sudo 0640), or the helper's last answer when it cannot be read."""
+
+    window = role_transfer.read_window(HANDOVER)
+    if window is None and remembered and remembered.get("until", 0) > time.time() and HANDOVER.exists():
+        return remembered
+    return window
+
+
 class BackupPage(Page):
     def __init__(self, ctx: Context) -> None:
         super().__init__(ctx, _("Backup"), "backup")
+        self.remembered: dict[str, Any] | None = None
+        self.code_box: Gtk.Box | None = None
+        self.timer = GLib.timeout_add_seconds(1, self.tick)
+        self.navigation_page.connect("hidden", lambda _page: self.stop_timer())
+
+    def stop_timer(self) -> None:
+        if self.timer:
+            GLib.source_remove(self.timer)
+            self.timer = 0
+
+    def tick(self) -> bool:
+        if role_transfer.read_handed_over(HANDED_OVER):
+            # The new admin took over: this machine has no role now (PROTOCOL.md part 4).
+            self.timer = 0
+            self.ctx.window.show_page()
+            return False
+        if self.code_box is not None:
+            self.refresh_handover()
+        return True
 
     def refresh(self, force: bool = False) -> None:
         if not force:
@@ -75,6 +105,59 @@ class BackupPage(Page):
             last.add(common.row(summaries.audit_text(lines[0], lambda key: key, self.ctx.machine_name),
                                 text.clock(lines[0].get("time", ""))))
             self.body.append(last)
+        self.body.append(self.handover_group())
+        self.refresh_handover()
+
+    def handover_group(self) -> Adw.PreferencesGroup:
+        group = common.group(_("Hand over to another machine"), _(
+            "When the company changes its admin machine. The keys, the settings, the machine list and the activity log "
+            "go to the new machine over the network, encrypted; the employee machines find it by themselves, without "
+            "pairing again. This machine then stops being the admin machine."))
+        group.add(common.row(_("On the new machine"), _(
+            "Install CaramOS Business from the App Center, on the same network. Open it, choose Take over from the old "
+            "admin machine, and type the code this machine shows.")))
+        self.code_label = common.label("", "pairing-code", selectable=True, xalign=0.5)
+        self.code_hint = common.secondary("", xalign=0.5)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_top=12, margin_bottom=12)
+        box.append(self.code_label)
+        box.append(self.code_hint)
+        self.code_box = box
+        group.add(box)
+        self.handover_button = common.button(_("Hand over to another machine…"), self.toggle_handover)
+        self.handover_button.set_halign(Gtk.Align.START)
+        self.handover_button.set_margin_top(12)
+        group.add(self.handover_button)
+        return group
+
+    def refresh_handover(self) -> None:
+        if self.code_box is None:
+            return
+        window = read_handover(self.remembered)
+        self.code_box.set_visible(window is not None)
+        if window is None:
+            self.handover_button.set_label(_("Hand over to another machine…"))
+            self.handover_button.remove_css_class("destructive-action")
+            return
+        self.handover_button.set_label(_("Stop handing over"))
+        self.handover_button.add_css_class("destructive-action")
+        self.code_label.set_label(f"{window['code'][:3]} {window['code'][3:]}")
+        minutes = max(1, int((window["until"] - time.time()) // 60) + 1)
+        self.code_hint.set_label(ngettext("Type it on the new machine. Works for %d more minute.",
+                                          "Type it on the new machine. Works for %d more minutes.", minutes) % minutes)
+
+    def toggle_handover(self) -> None:
+        action = "close" if read_handover(self.remembered) is not None else "open"
+
+        def done(ok: bool, answer: dict[str, Any]) -> None:
+            if not ok:
+                self.ctx.toast(answer.get("error", _("Could not change it.")))
+            elif action == "open":
+                self.remembered = {"code": answer.get("code", ""), "until": answer.get("until", 0)}
+            else:
+                self.remembered = None
+            self.refresh_handover()
+
+        self.ctx.helper(["handover", action], done)
 
     def make(self) -> None:
         first = Adw.PasswordEntryRow(title=_("Passphrase"))

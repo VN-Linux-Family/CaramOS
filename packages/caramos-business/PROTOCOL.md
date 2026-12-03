@@ -1921,3 +1921,67 @@ does in the users' sessions; the fourth adds keys that the agent sends and an ol
   - packages with the same name in the licence report say their package: "Screenshot (gnome-screenshot)" and
     "Screenshot (xfce4-screenshooter)";
   - the audit line of the licence register counts with ngettext: "(1 entry)", "(1 mục)".
+
+# Part 4: version 0.4
+
+Version 0.4 adds handing the admin role over to another machine (owner, 2026-12-03): a company that changes its admin
+machine moves the keys and the state over the LAN, and the employee machines follow without pairing again. Before, the
+only way was a backup restored on the new machine, which the window offered for an admin machine that broke, and the
+old machine kept its role and its keys.
+
+Only the two admin machines need 0.4. The employee machines and the agent do not change: they find the new admin by
+discovery, as after a restore (part 2, "Admin backup and restore"), since the key is the same.
+
+## Handing the admin role over
+
+- **The window (old admin):** Backup > "Hand over to another machine…" runs the helper's `handover open`, which draws
+  `secrets.randbelow(1_000_000)` and writes `/run/caramos-business/handover.json` (`root:sudo` 0640, the pairing
+  window's format): `{"code", "until"}`, 10 minutes. `handover close` removes it and the copy. 20 failed
+  confirmations close it too, with an audit line.
+- **Discovery and `/hello`:** both carry `"handover": true` while the window is open (absent or false otherwise).
+  Agents and 0.3 windows ignore the field.
+- **SPAKE2:** as in "Pairing with a code" of part 3, with `idA=b"caramos-business new admin"` (the new machine, side
+  A) and `idB=b"caramos-business admin"`. The same session limits (16, 2 per IP address, 60 s).
+- **Keys:** `k_new`, `k_admin` and `k_data` are `HKDF-SHA256(ikm=K, salt=b"caramos-business/3", length=32)` with
+  `info` `b"handover new"`, `b"handover admin"` and `b"handover data"`.
+- **Transcript `T`:** the canonical JSON (part 3) of `{"kind": "caramos-business/4 handover", "session", "msg_a",
+  "msg_b", "admin_name", "fingerprint", "new_name"}`. `M(step, extra)` is `T + b"\n" + step`, plus `b"\n" + extra`
+  when there is one.
+
+| Method and path | Body | Answer |
+|---|---|---|
+| `POST /handover/start` | `{"msg": "<base64 of the new machine's 33 bytes>"}` | 200 `{"session", "msg", "admin_name", "fingerprint"}`; 403 `{"error": "handover closed"}`; 429 busy; 400 |
+| `POST /handover/finish` | `{"session", "name": "<the new machine's hostname>", "confirm": "<base64 HMAC(k_new, T)>"}` | 200 `{"size", "sha256", "confirm": "<base64 HMAC(k_admin, M("ready", sha256))>"}`; 403 `{"error": "session" or "wrong code" or "handover closed"}` |
+| `POST /handover/data` | `{"session", "proof": "<base64 HMAC(k_new, M("data"))>"}` | 200, `application/octet-stream`: the copy; 403 `{"error": "session"}` |
+| `POST /handover/done` | `{"session", "proof": "<base64 HMAC(k_new, M("done"))>"}` | 200 `{"confirm": "<base64 HMAC(k_admin, M("done"))>"}`; 403 `{"error": "session"}` |
+
+- **The copy:** on a right confirmation the server writes an audit line `handover` (`to`, `ip`) and then, under the
+  state lock, `/var/lib/caramos-business/handover-payload` (0600): a 12-byte nonce, then AES-256-GCM under `k_data`,
+  with `T` as associated data, of the backup's tar (part 2: the key files of `/etc/caramos-business` and all of
+  `/var/lib/caramos-business/admin`). `size` and `sha256` describe that file; the copy's log already says where it
+  went. A later right confirmation replaces the copy.
+- **The new machine (helper `takeover IP CODE`, only without a role):**
+  1. the exchange; it checks the admin's `ready` confirmation, which covers the digest;
+  2. downloads the copy to `/var/lib/caramos-business/.takeover-payload` (0600), checks size and digest, decrypts it
+     and removes the file;
+  3. writes the keys and state as a restore does (`backup.restore_tar`); no role file yet, no server;
+  4. sends `done` and checks the confirmation; a lost answer is sent again (3 tries, 2 s apart);
+  5. confirmed: the role, the firewall, the server enabled and started, an audit line `handover` (`handover: "took
+     over"`, `old`). Not confirmed: it removes the keys and the state it wrote ("nothing changed: try again"), since
+     the old admin still has the role.
+- **The old admin after `done`:** it writes `/var/lib/caramos-business/handed-over.json` (0644) `{"to", "ip",
+  "time"}`, removes the copy and the window, and answers. From then on:
+  - discovery is silent, so that the employee machines find the new admin;
+  - `GET /hello` answers `{"name", "fingerprint", "pairing": false, "handover": false, "handed_over": {"to",
+    "time"}}`;
+  - `/handover/done` with the same proof is answered again;
+  - every other request gets 503 `{"error": "handed over"}`.
+- **15 s later** the server removes the role file, the admin's key files, the state folder, the pairing and handover
+  windows and the copy (`role_transfer.finish_old`), and exits 0. `ReadWritePaths=/etc/caramos-business` lets it. The
+  unit's `ConditionPathExists` on the key keeps it from starting again. A server that starts while `handed-over.json`
+  exists (a power cut within the 15 s) finishes the job and exits without serving.
+- **The windows:** on the old machine the Backup page sees `handed-over.json` and shows the role page, which says
+  where the role went. Choosing a role, pairing, restoring or taking over again removes `handed-over.json` first.
+- **What can be lost:** what reaches the old admin between the copy and `done` (seconds) stays on the old machine.
+  Check-ins and inventories come again at the machines' next check-in; a help request sent in those seconds is lost.
+

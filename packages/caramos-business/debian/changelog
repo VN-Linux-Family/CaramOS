@@ -1,3 +1,31 @@
+caramos-business (0.4.0) noble; urgency=medium
+
+  * Hand the admin role over to another machine (PROTOCOL.md part 4). On
+    the old admin machine, Backup > "Hand over to another machine…" shows
+    a 6-digit code for 10 minutes. On the new machine, which has no role
+    yet, the first page has "Take over from the old admin machine": it
+    finds the admin machines that are handing over, and takes the code.
+    - The code never travels: SPAKE2 as in pairing, with its own ids; the
+      new machine confirms first, and 20 wrong codes close the window.
+    - The keys and the admin state (the backup's tar) go over the LAN
+      encrypted with AES-256-GCM under a key from the exchange, then the
+      new machine writes them and says done. Only when the old admin
+      confirms does it take the role and start the server; otherwise it
+      removes what it wrote.
+    - The old admin then stops answering discovery and requests, deletes
+      its role, keys and state 15 s later and exits; a server that starts
+      after a power cut in between finishes that and serves nothing. The
+      server may now write /etc/caramos-business for this.
+    - The employee machines find the new admin by discovery (the same
+      key): they need no update and no new pairing.
+  * "Restore the admin machine from a backup" now says it is for an old
+    admin machine that broke or is gone.
+  * A new icon (caramos-business, hicolor scalable): a briefcase with the
+    CaramOS starfruit on CaramOS green, as Driver Check has a chip. The
+    menu, the taskbar and every window of the package use it.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Thu, 03 Dec 2026 17:00:00 +0700
+
 caramos-business (0.3.1) noble; urgency=medium
 
   * Licence report: apps whose copyright file is in the older free-form

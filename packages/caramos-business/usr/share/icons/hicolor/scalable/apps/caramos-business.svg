@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+<!-- CaramOS Business (CaramOS Doanh nghiệp): a briefcase on CaramOS forest green, with the starfruit of the CaramOS
+     logo on its front (the disc, segments and seeds of caramos-logo.svg), as the Driver Check icon has it on a chip. -->
+<circle cx="64" cy="64" r="60" fill="#2b6a44"/>
+<path d="M49 42 V36 a7 7 0 0 1 7 -7 h16 a7 7 0 0 1 7 7 V42" fill="none" stroke="#e8f1ea" stroke-width="7" stroke-linejoin="round"/>
+<rect x="23" y="41" width="82" height="57" rx="11" fill="#ffffff"/>
+<rect x="23" y="64" width="82" height="5" fill="#d3e5d8"/>
+<g transform="translate(64,67) scale(0.1347)"><circle r="147" fill="#f9a825"/><g transform="scale(1.1)" fill="#ffffff" stroke="#ffffff" stroke-width="5" stroke-linejoin="round"><path transform="rotate(0)" d="M 0,0 Q 50,-35 0,-100 -50,-35 0,0"/><path transform="rotate(72)" d="M 0,0 Q 50,-35 0,-100 -50,-35 0,0"/><path transform="rotate(144)" d="M 0,0 Q 50,-35 0,-100 -50,-35 0,0"/><path transform="rotate(-144)" d="M 0,0 Q 50,-35 0,-100 -50,-35 0,0"/><path transform="rotate(-72)" d="M 0,0 Q 50,-35 0,-100 -50,-35 0,0"/></g><g fill="#f9a825"><path transform="rotate(0)" d="m 0,-50 q 10,20 0,40 -10,-20 0,-40"/><path transform="rotate(72)" d="m 0,-50 q 10,20 0,40 -10,-20 0,-40"/><path transform="rotate(144)" d="m 0,-50 q 10,20 0,40 -10,-20 0,-40"/><path transform="rotate(-144)" d="m 0,-50 q 10,20 0,40 -10,-20 0,-40"/><path transform="rotate(-72)" d="m 0,-50 q 10,20 0,40 -10,-20 0,-40"/></g></g>
+</svg>

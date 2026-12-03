@@ -484,7 +484,7 @@ class ServerTests(Fixture):
 
     def test_hello_and_no_key(self) -> None:
         self.assertEqual({"name": "quan-ly", "fingerprint": protocol.fingerprint(protocol.public_bytes(self.key)),
-                          "pairing": False}, self.call("/hello")[1])
+                          "pairing": False, "handover": False}, self.call("/hello")[1])
         self.assertEqual(404, self.call("/key")[0], "part 3: the pairing code no longer comes from the key")
         admin.open_pairing(600, self.pairing)
         self.assertTrue(self.call("/hello")[1]["pairing"])

@@ -115,8 +115,11 @@ class Sessions:
     def _prune(self, now: float) -> None:
         self.items = {key: value for key, value in self.items.items() if now - value["started"] < SESSION_SECONDS}
 
-    def start(self, code: str, msg_a: bytes, ip: str, now: float | None = None) -> tuple[str, bytes, bytes]:
-        """(session, msg_b, key) for an employee's first message; raises PairingBusy or ProtocolError."""
+    def start(self, code: str, msg_a: bytes, ip: str, now: float | None = None,
+              ids: tuple[bytes, bytes] = (protocol.PAIR_ID_EMPLOYEE, protocol.PAIR_ID_ADMIN)
+              ) -> tuple[str, bytes, bytes]:
+        """(session, msg_b, key) for the other side's first message (an employee's, or with the handover ids a new
+        admin's); raises PairingBusy or ProtocolError."""
 
         now = time.time() if now is None else now
         with self.lock:
@@ -125,7 +128,7 @@ class Sessions:
                     SESSIONS_PER_IP:
                 raise PairingBusy("too many pairing sessions")
         spake2 = spake2_module()
-        side = spake2.SPAKE2_B(code.encode("ascii"), idA=protocol.PAIR_ID_EMPLOYEE, idB=protocol.PAIR_ID_ADMIN)
+        side = spake2.SPAKE2_B(code.encode("ascii"), idA=ids[0], idB=ids[1])
         msg_b = side.start()
         try:
             key = side.finish(msg_a)

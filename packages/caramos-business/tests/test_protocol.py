@@ -113,8 +113,8 @@ class MessageTests(unittest.TestCase):
 
     def test_discovery(self) -> None:
         datagram = protocol.here_datagram("máy-quản-lý", PUBLIC, True)
-        self.assertEqual({"name": "máy-quản-lý", "port": 47022, "fingerprint": TEST_KEY["fingerprint"], "pairing": True},
-                         protocol.parse_here(datagram))
+        self.assertEqual({"name": "máy-quản-lý", "port": 47022, "fingerprint": TEST_KEY["fingerprint"], "pairing": True,
+                          "handover": False}, protocol.parse_here(datagram))
         for bad in (b"CARAMOS-BUSINESS/1 HERE {", b"HELLO", b"CARAMOS-BUSINESS/1 HERE " + b"x" * 3000,
                     b'CARAMOS-BUSINESS/1 HERE {"name": "a", "port": 0, "fingerprint": "00", "pairing": true}'):
             with self.subTest(bad=bad[:40]):

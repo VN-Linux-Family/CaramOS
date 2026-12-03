@@ -110,7 +110,12 @@ def restore(blob: bytes, passphrase: str, etc: Path, state: Path) -> list[str]:
     """Writes a backup's files back (keys 0600); the names of the files written. Nothing is written unless the
     whole backup opens and holds the admin's signing key."""
 
-    data = decrypt(blob, passphrase)
+    return restore_tar(decrypt(blob, passphrase), etc, state)
+
+
+def restore_tar(data: bytes, etc: Path, state: Path) -> list[str]:
+    """Writes the files of a backup's tar (make_tar) back; a handover (part 4) sends the same tar."""
+
     try:
         tar = tarfile.open(fileobj=io.BytesIO(data), mode="r")
         members = tar.getmembers()

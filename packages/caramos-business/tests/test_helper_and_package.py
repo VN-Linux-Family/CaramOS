@@ -468,7 +468,8 @@ class HelperTests(HelperFixture):
             helper.run(["pair", "192.168.1.5", "123456"])
         (self.agent_state / "policy.json").write_text("{}")
         source = self.root / "caramos-business-enroll.json"
-        source.write_text(json.dumps(enroll_file()))
+        enrolment = enroll_file()  # once: its expiry comes from the clock, which may tick between two calls
+        source.write_text(json.dumps(enrolment))
         with mock.patch.object(helper.subprocess, "run") as run, mock.patch.object(helper, "leave",
                                                                                   wraps=helper.leave) as leave:
             self.assertEqual({"enroll": True}, helper.run(["prepare-image"], json.dumps({"enroll_file": str(source)})))
@@ -479,7 +480,7 @@ class HelperTests(HelperFixture):
         for name in ("agent.json", "agent-box.key"):
             self.assertFalse((self.etc / name).exists(), name)
         self.assertFalse(self.agent_state.exists())
-        self.assertEqual(enroll_file(), json.loads((self.etc / "enroll-on-boot.json").read_text()))
+        self.assertEqual(enrolment, json.loads((self.etc / "enroll-on-boot.json").read_text()))
         self.assertEqual(0o600, (self.etc / "enroll-on-boot.json").stat().st_mode & 0o777)
         self.assertIn(mock.call("enable", caramos_business.HOSTNAME_UNIT, caramos_business.ENROLL_UNIT),
                       self.systemctl.call_args_list)
@@ -676,6 +677,18 @@ class PackageTests(unittest.TestCase):
         for line in (ROOT / "debian/install").read_text().splitlines():
             source = line.split()[0]
             self.assertTrue((ROOT / source).exists(), source)
+
+    def test_the_app_has_its_own_icon(self) -> None:
+        icon = "usr/share/icons/hicolor/scalable/apps/caramos-business.svg"
+        self.assertIn(f"{icon} usr/share/icons/hicolor/scalable/apps/", (ROOT / "debian/install").read_text())
+        self.assertIn("Icon=caramos-business\n", (ROOT / "usr/share/applications/caramos-business.desktop").read_text())
+        svg = (ROOT / icon).read_text(encoding="utf-8")
+        self.assertIn('viewBox="0 0 128 128"', svg)
+        self.assertIn("#f9a825", svg, "the CaramOS starfruit's orange")
+
+    def test_the_server_may_remove_its_keys_after_a_handover(self) -> None:
+        unit = (ROOT / "lib/systemd/system/caramos-business-server.service").read_text()
+        self.assertIn("ReadWritePaths=/etc/caramos-business\n", unit)
 
     def test_services_wait_for_a_role(self) -> None:
         rules = (ROOT / "debian/rules").read_text()

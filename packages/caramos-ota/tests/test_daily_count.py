@@ -1,5 +1,6 @@
 """The daily count of CaramOS computers in use (caramos_ota.stats): once a day the daily check sends an id that changes
-every day, the version and the edition, nothing else; off with /etc/caramos-ota/stats.conf STATS=no or
+every day, the version, the edition and where the computer is used (home, a Computer Lab or CaramOS Business, with a
+group id that changes every day), nothing else; off with /etc/caramos-ota/stats.conf STATS=no or
 `caramos-ota --stats off`. Never the real address in these tests: a fake sender, or a server on 127.0.0.1."""
 
 from __future__ import annotations
@@ -54,7 +55,7 @@ class Folder(unittest.TestCase):
     def daily(self, sender: Sender, now: datetime, edition: str = "cinnamon", live: bool = False) -> str:
         with mock.patch.object(stats, "log_info"):
             return stats.daily("1.5.2", edition, now=now, sender=sender, settings=self.settings, last=self.last,
-                               machine=self.machine, live=lambda: live)
+                               machine=self.machine, live=lambda: live, root=self.root)
 
 
 class CountTests(Folder):
@@ -66,7 +67,7 @@ class CountTests(Folder):
         address, data, timeout = sender.calls[0]
         self.assertEqual("https://caramos.vietnamlinuxfamily.net/api/active", address)
         expected = hashlib.sha256(f"{MACHINE}:2026-11-25:caramos-active".encode()).hexdigest()
-        self.assertEqual({"id": expected, "version": "1.5.2", "edition": "cinnamon"}, data)
+        self.assertEqual({"id": expected, "version": "1.5.2", "edition": "cinnamon", "setting": "home"}, data)
         self.assertLessEqual(timeout, 10)
         self.assertEqual({"last_sent": "2026-11-25"}, json.loads(self.last.read_text(encoding="utf-8")))
 
@@ -160,7 +161,7 @@ class HttpTests(Folder):
         self.assertEqual("application/json", headers["content-type"])
         self.assertEqual("caramos-ota", headers["user-agent"])
         self.assertNotIn("cookie", headers)
-        self.assertEqual(["edition", "id", "version"], sorted(json.loads(data)))
+        self.assertEqual(["edition", "id", "setting", "version"], sorted(json.loads(data)))
 
     def test_an_error_status_is_a_failure(self) -> None:
         server = Server(503)
@@ -168,6 +169,82 @@ class HttpTests(Folder):
         with mock.patch.dict(os.environ, {"CARAMOS_OTA_STATS_URL": server.url}):
             self.assertEqual(stats.FAILED, self.daily(None, datetime(2026, 11, 25, 9, 0, tzinfo=ICT)))
         self.assertFalse(self.last.exists())
+
+
+class PlaceTests(Folder):
+    """Where the computer is used (1.5.4.1): a Computer Lab, CaramOS Business, or neither."""
+
+    NOW = datetime(2026, 12, 4, 9, 30, tzinfo=ICT)
+
+    def write(self, path: Path, text: str) -> None:
+        target = self.root / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding="utf-8")
+
+    def sent(self, now: datetime | None = None) -> dict:
+        sender = Sender()
+        self.last.unlink(missing_ok=True)
+        self.assertEqual(stats.SENT, self.daily(sender, now or self.NOW))
+        return sender.calls[0][1]
+
+    def test_a_lab_student_and_its_teacher_share_the_group_of_the_day(self) -> None:
+        self.write(stats.LAB_STATE, json.dumps({"role": "student", "backend": "veyon", "room": "Phòng 1",
+                                                "teacher": {"host": "10.0.0.2", "name": "GV"}, "code": "123456"}))
+        student = self.sent()
+        self.write(stats.LAB_STATE, json.dumps({"role": "teacher", "backend": "veyon", "room": "Phòng 1",
+                                                "user": "co-lan", "code": "123456"}))
+        teacher = self.sent()
+        self.assertEqual(("school", "student"), (student["setting"], student["role"]))
+        self.assertEqual(("school", "teacher"), (teacher["setting"], teacher["role"]))
+        self.assertEqual(student["org"], teacher["org"])
+        self.assertEqual(hashlib.sha256(b"school:123456:2026-12-04:caramos-org").hexdigest()[:16], teacher["org"])
+        self.assertNotEqual(teacher["org"], self.sent(self.NOW + timedelta(days=1))["org"], "the next day's differs")
+        for text in ("123456", "Phòng 1", "co-lan", "10.0.0.2", "GV"):
+            self.assertNotIn(text, json.dumps(teacher))
+
+    def test_business_employees_share_their_admins_group(self) -> None:
+        try:
+            from cryptography.hazmat.primitives import serialization
+            from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+        except ImportError:
+            self.skipTest("python3-cryptography is not installed (CaramOS Business brings it)")
+
+        key = Ed25519PrivateKey.generate()
+        public = key.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
+        fingerprint = hashlib.sha256(public).hexdigest()[:16]
+        self.write(stats.BUSINESS_ROLE, "admin\n")
+        (self.root / stats.BUSINESS_ADMIN_KEY).write_bytes(key.private_bytes(
+            serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
+        admin = self.sent()
+        self.write(stats.BUSINESS_ROLE, "employee\n")
+        self.write(stats.BUSINESS_EMPLOYEE, json.dumps({"admin_name": "quan-ly", "admin_url": "http://10.0.0.9:47022",
+                                                        "fingerprint": fingerprint, "machine_id": "m-1"}))
+        employee = self.sent()
+        self.assertEqual(("business", "admin"), (admin["setting"], admin["role"]))
+        self.assertEqual(("business", "employee"), (employee["setting"], employee["role"]))
+        self.assertEqual(admin["org"], employee["org"])
+        self.assertNotIn(fingerprint, json.dumps(admin))
+        self.assertNotIn("quan-ly", json.dumps(employee))
+
+    def test_business_comes_before_the_lab_and_unreadable_groups_still_count(self) -> None:
+        self.write(stats.LAB_STATE, json.dumps({"role": "student", "code": "123456"}))
+        self.write(stats.BUSINESS_ROLE, "employee\n")
+        self.write(stats.BUSINESS_EMPLOYEE, "not json")
+        self.assertEqual({"setting": "business", "role": "employee"},
+                         {k: v for k, v in self.sent().items() if k in ("setting", "role", "org")})
+        self.write(stats.BUSINESS_ROLE, "admin\n")   # no key file
+        self.assertNotIn("org", self.sent())
+        self.write(stats.BUSINESS_HANDED_OVER, "{}")   # an old admin that handed over: the lab is what is left
+        data = self.sent()
+        self.assertEqual(("school", "student"), (data["setting"], data["role"]))
+        self.write(stats.LAB_STATE, json.dumps({"role": "student", "code": "12 34"}))
+        self.assertNotIn("org", self.sent())
+
+    def test_neither_is_home_and_a_broken_reading_sends_no_setting(self) -> None:
+        self.assertEqual("home", self.sent()["setting"])
+        self.assertNotIn("role", self.sent())
+        with mock.patch.object(stats, "place", side_effect=RuntimeError("bug")):
+            self.assertNotIn("setting", self.sent())
 
 
 class CliTests(unittest.TestCase):

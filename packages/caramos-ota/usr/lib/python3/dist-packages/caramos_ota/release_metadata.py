@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-PRODUCT_VERSION = "1.5.4"
+PRODUCT_VERSION = "1.5.4.1"
 
 # What each recent version changes besides its migrations: a version that changes CaramOS's own programs, such as a
 # hotfix (docs/release-version-tracking.md). Newest first: (version, title_vi, title_en, notes_vi, notes_en).
@@ -12,6 +12,28 @@ PRODUCT_VERSION = "1.5.4"
 # shows these rows instead of "Thông tin phiên bản". Add an entry with each such version, keep the ones computers
 # still update from, and drop older ones. tools/prepare-release.py changes only PRODUCT_VERSION.
 RELEASE_HISTORY: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], ...] = (
+    (
+        "1.5.4.1",
+        "Thống kê số máy hằng ngày biết thêm máy dùng ở trường hay ở công ty",
+        "The daily count of computers also tells whether they are used in a school or a company",
+        (
+            "Mỗi ngày một lần, máy vẫn báo cho trang CaramOS rằng máy đang được dùng, kèm phiên bản và bản Cinnamon "
+            "hay Xfce. Từ bản này, máy báo thêm nó thuộc Phòng máy (máy giáo viên hay học sinh), thuộc CaramOS "
+            "Doanh nghiệp (máy quản lý hay nhân viên), hay không thuộc nhóm nào.",
+            "Các máy cùng một phòng máy, hoặc cùng một công ty, gửi kèm một mã nhóm giống nhau để biết mỗi nơi có bao "
+            "nhiêu máy. Mã này đổi mỗi ngày và không chứa tên trường, tên công ty hay tên máy. Không gửi gì khác.",
+            "Muốn tắt hẳn việc đếm máy: chạy sudo caramos-ota --stats off.",
+        ),
+        (
+            "Once a day the computer still tells the CaramOS site that it is in use, with its version and edition. From "
+            "this version it also says whether it is in a Computer Lab (a teacher's or a student's computer), in "
+            "CaramOS Business (the admin or an employee), or neither.",
+            "The computers of one lab, or of one company, send the same group number, so the count shows how many "
+            "computers each place has. The number changes every day and names no school, company or computer. Nothing "
+            "else is sent.",
+            "To turn the count off: run sudo caramos-ota --stats off.",
+        ),
+    ),
     (
         "1.5.4",
         "Ứng dụng của CaramOS tự lên bản mới; loa màn hình không còn to hết cỡ lúc bật máy",

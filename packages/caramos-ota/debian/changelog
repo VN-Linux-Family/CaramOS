@@ -1,3 +1,19 @@
+caramos-ota (1.5.4.1-0caramos1) noble; urgency=medium
+
+  * CaramOS 1.5.4.1: the daily count says where the computer is used.
+    - caramos_ota/stats.py: the daily report adds "setting" (home, school
+      for a Computer Lab teacher or student, business for a CaramOS
+      Business admin or employee), "role", and "org": 16 hex digits of a
+      SHA-256 of the lab's pairing code or the business admin's key
+      fingerprint, with the setting and the UTC day. The computers of one
+      lab or one business share it on a day; it changes every day. The
+      site's statistics page counts computers and places per setting
+      (VN-Linux-Family/caramos-landing#12).
+    - A setting that cannot be read is left out; the site then counts the
+      computer as unknown.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Thu, 03 Dec 2026 22:11:01 +0700
+
 caramos-ota (1.5.4-0caramos1) noble; urgency=medium
 
   * CaramOS 1.5.4: CaramOS's own apps update with CaramOS, and monitor

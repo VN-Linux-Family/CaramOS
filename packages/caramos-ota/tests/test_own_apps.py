@@ -4,6 +4,7 @@ version, never one that is held or half-installed, and a failure never stops the
 from __future__ import annotations
 
 import unittest
+from types import SimpleNamespace
 from unittest import mock
 
 from caramos_ota import cli, own_apps
@@ -76,18 +77,44 @@ class OwnAppsTests(unittest.TestCase):
         find.assert_not_called()
         install.assert_not_called()
 
-    def test_the_check_runs_it_after_the_app_center(self) -> None:
+    def test_the_self_update_leaves_them_to_the_new_engine(self) -> None:
         order: list[str] = []
-        with mock.patch.object(cli, "installed_version", side_effect=["1.5.3.1-0caramos1", "1.5.3.1-0caramos1"]), \
+        with mock.patch.object(cli, "installed_version", side_effect=["1.5.3.1-0caramos1", "1.5.4-0caramos1"]), \
                 mock.patch.object(cli, "finish_interrupted_dpkg"), \
                 mock.patch.object(cli, "repairable_packages", return_value=[]), \
                 mock.patch.object(cli, "install_packages", side_effect=lambda packages: order.append("ota") or True), \
                 mock.patch.object(cli, "update_installed_app_center", side_effect=lambda: order.append("app-center")), \
                 mock.patch.object(cli, "update_installed_own_apps", side_effect=lambda: order.append("own")), \
+                mock.patch.object(cli.os, "execv", side_effect=lambda *args: order.append("re-exec")), \
                 mock.patch("sys.stdout"):
             cli.self_update_ota_if_needed(skip_self_update=False, reexec_args=["caramos-ota", "--check"])
-        self.assertEqual(["ota", "app-center", "own"], order)
+        self.assertEqual(["ota", "app-center", "re-exec"], order)
 
+    def run_main(self, argv: list[str]) -> list[str]:
+        order: list[str] = []
+        with mock.patch.object(cli, "require_root"), mock.patch.object(cli, "init_log"), \
+                mock.patch.object(cli, "acquire_lock"), mock.patch.object(cli, "log_info"), \
+                mock.patch.object(cli, "load_state", return_value={}), mock.patch.object(cli, "save_state"), \
+                mock.patch.object(cli, "detect_caramos", return_value=SimpleNamespace(version="1.5.4")), \
+                mock.patch.object(cli, "banner"), mock.patch.object(cli.stats, "run_from_check"), \
+                mock.patch.object(cli, "verify_repo"), mock.patch.object(cli, "apt_update"), \
+                mock.patch.object(cli, "self_update_ota_if_needed",
+                                  side_effect=lambda **kwargs: order.append("self-update")), \
+                mock.patch.object(cli, "update_installed_own_apps", side_effect=lambda: order.append("own")), \
+                mock.patch.object(cli.zalo_update, "resume_in_background"), \
+                mock.patch.object(cli, "detect_updates", return_value=(None, [])), mock.patch("builtins.print"):
+            cli.main(argv)
+        return order
+
+    def test_the_check_runs_it_after_the_self_update(self) -> None:
+        self.assertEqual(["self-update", "own"], self.run_main(["--check"]))
+
+    def test_the_engine_a_self_update_restarted_runs_it(self) -> None:
+        # What 1.5.3.1 runs after installing 1.5.4: the first check that brings 1.5.4 updates the apps too.
+        self.assertEqual(["self-update", "own"], self.run_main(["--check", "--skip-self-update"]))
+
+    def test_the_update_runs_it_too(self) -> None:
+        self.assertEqual(["self-update", "own"], self.run_main(["--upgrade", "--yes", "--skip-self-update"]))
 
 if __name__ == "__main__":
     unittest.main()

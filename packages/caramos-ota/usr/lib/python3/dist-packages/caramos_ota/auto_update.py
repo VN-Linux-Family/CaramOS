@@ -518,11 +518,12 @@ def reboot_marker(path: Path | None = None) -> str | None:
 
 
 def run_upgrade(language: str | None = None, *, environment_extra: dict[str, str] | None = None,
-                progress: Callable[[], None] | None = None) -> tuple[int, str]:
+                progress: Callable[[], None] | None = None,
+                guard: Callable[[], object] | None = None) -> tuple[int, str]:
     """`caramos-ota --upgrade --yes --unattended` while a logind lock delays shutting down: (exit code, output).
 
     environment_extra goes to the update (the time limit of the update at a start); progress, when given, is called
-    every PROGRESS_SECONDS while it runs.
+    every PROGRESS_SECONDS while it runs, and guard with it (the update at a start: caramos_ota_update.boot_guard).
     """
 
     why = INHIBIT_WHY.get(language or system_language(), INHIBIT_WHY["en"])
@@ -550,6 +551,11 @@ def run_upgrade(language: str | None = None, *, environment_extra: dict[str, str
                                      env=environment)
             while child.poll() is None:
                 progress()
+                if guard is not None:
+                    try:
+                        guard()
+                    except Exception as exc:   # noqa: BLE001 - the guard never stops the update
+                        log_warn(f"Update at start-up: boot guard: {exc}")
                 time.sleep(PROGRESS_SECONDS)
             progress()
             output.seek(0)
@@ -754,12 +760,13 @@ def install(update: dict[str, Any], plan, release_info, *, at_start: bool = Fals
     previous = signal.signal(signal.SIGTERM, lambda *_args: log_warn(f"{who}: asked to stop; finishing first"))
     try:
         if at_start:
+            from caramos_ota_update.boot_guard import BootGuard
             from caramos_ota_update.runner import DEADLINE_ENV
 
             ids = [item.migration_id for item in plan.migrations]
             limit = str(int(time.time()) + BOOT_MINUTES * 60)
             code, output = run_upgrade(language, environment_extra={DEADLINE_ENV: limit},
-                                       progress=boot_progress(ids, language))
+                                       progress=boot_progress(ids, language), guard=BootGuard(log_warn).check)
         else:
             code, output = run_upgrade()
     finally:

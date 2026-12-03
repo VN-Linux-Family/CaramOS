@@ -131,6 +131,28 @@ class MigrationRunner:
         cursor = current_version
         limit = deadline()
         desktop = current_desktop()
+        # At a start, before anyone can log in: a systemctl of a migration that waits for the start itself is let go
+        # (boot_guard).
+        guard = None
+        if limit is not None:
+            from .boot_guard import BootGuard
+
+            guard = BootGuard(log_info)
+            guard.watch()
+        try:
+            cursor = self._run_plan(plan, transaction_id, ledger, cursor, limit, desktop)
+        finally:
+            if guard is not None:
+                guard.stop()
+
+        if version_lt(cursor, plan.target_version):
+            self.context.update_release_file(plan.target_version)
+        mark_transaction_success(transaction_id=transaction_id, installed_version=plan.target_version)
+
+    def _run_plan(self, plan: MigrationPlan, transaction_id: str, ledger, cursor: str, limit: float | None,
+                  desktop: str) -> str:
+        """Each migration of the plan in turn (run()): the release the legacy ones reached."""
+
         for index, migration in enumerate(plan.migrations):
             # Past the limit, only a migration with something to run waits; the other edition's are recorded below.
             if limit is not None and time.time() >= limit and applies(migration.desktops, desktop):
@@ -154,10 +176,7 @@ class MigrationRunner:
                     message=str(exc),
                 )
                 raise
-
-        if version_lt(cursor, plan.target_version):
-            self.context.update_release_file(plan.target_version)
-        mark_transaction_success(transaction_id=transaction_id, installed_version=plan.target_version)
+        return cursor
 
     def _run_one(self, migration: MigrationDescriptor) -> None:
         desktop = current_desktop()

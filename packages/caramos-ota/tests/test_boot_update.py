@@ -157,18 +157,20 @@ class BootRunTests(StateCase):
         self.leave_flag()
         calls = []
 
-        def upgrade(language, environment_extra=None, progress=None):
-            calls.append((language, environment_extra, progress))
+        def upgrade(language, environment_extra=None, progress=None, guard=None):
+            calls.append((language, environment_extra, progress, guard))
             return 0, "Update complete.\n"
 
         before = time.time()
         with mock.patch.object(auto_update, "run_upgrade", side_effect=upgrade):
             self.assertEqual(0, auto_update.boot_run())
-        language, extra, progress = calls[0]
+        language, extra, progress, guard = calls[0]
         self.assertEqual("vi", language)
         limit = float(extra[DEADLINE_ENV])
         self.assertAlmostEqual(before + auto_update.BOOT_MINUTES * 60, limit, delta=5)
         self.assertTrue(callable(progress))
+        # A systemctl that waits for the start itself is let go (caramos_ota_update.boot_guard).
+        self.assertTrue(callable(guard))
         # Open desktops cannot stop it: nobody can be logged in yet.
         self.assertTrue(auto_update.skip_reason.call_args.kwargs["at_start"])
         self.assertEqual(auto_update.DONE, self.result()["outcome"])

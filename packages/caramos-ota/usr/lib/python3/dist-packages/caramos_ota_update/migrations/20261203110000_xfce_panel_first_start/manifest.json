@@ -1,0 +1,24 @@
+{
+  "schema": 2,
+  "unattended": "anytime",
+  "desktops": ["xfce"],
+  "codename": "noble",
+  "channel": "stable",
+  "severity": "feature",
+  "size": "Thanh tác vụ (dưới 1 MB)",
+  "size_en": "Taskbar (under 1 MB)",
+  "title": "Thanh tác vụ không tự đổi kiểu nữa, và về lại chỉ với một bấm",
+  "summary": "Bản Xfce: thanh tác vụ không còn tự chuyển sang kiểu một thanh ở trên, một dock ở dưới; Settings có thêm ô Khôi phục giao diện CaramOS.",
+  "title_en": "The taskbar keeps its look, and one click brings it back",
+  "summary_en": "Xfce edition: the taskbar no longer turns into a bar at the top with a dock at the bottom; Settings has a new Restore CaramOS Look tile.",
+  "release_notes_vi": [
+    "Có máy từng tự đổi sang bố cục gốc của Xfce: một thanh ở trên, một dock nhỏ ở dưới với vài nút trống. Không ai bấm gì cả: lúc đăng nhập, nếu panel không đọc được cài đặt của CaramOS, nó tự lấy bố cục gốc đó và giữ luôn. Giờ bố cục gốc trên máy CaramOS chính là giao diện CaramOS.",
+    "Trong Settings, cạnh Appearance, có ô mới Khôi phục giao diện CaramOS. Bấm vào rồi chọn Khôi phục: sau vài giây, thanh tác vụ và menu Start về như lúc mới cài. File, ứng dụng, hình nền và màu giao diện giữ nguyên; các app ghim trên thanh tác vụ và mục yêu thích trong menu về như cũ.",
+    "Máy nào đã bị đổi: mở Settings, bấm Khôi phục giao diện CaramOS."
+  ],
+  "release_notes_en": [
+    "Some computers had switched to Xfce's own layout: a bar at the top and a small dock at the bottom with a few blank buttons. Nobody clicked anything: when the panel could not read CaramOS's settings at login, it took that layout by itself and kept it. That fallback is now the CaramOS look.",
+    "Settings has a new Restore CaramOS Look tile, next to Appearance. Click it and choose Restore: within a few seconds the taskbar and the Start menu go back to how a new install has them. Files, apps, the wallpaper and the colours stay; apps pinned to the taskbar and the menu's favourites go back to the defaults.",
+    "A computer that already switched: open Settings and click Restore CaramOS Look."
+  ]
+}

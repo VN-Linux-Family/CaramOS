@@ -1,0 +1,158 @@
+#!/usr/bin/python3
+"""CaramOS Xfce: Settings > "Restore CaramOS Look" puts the taskbar and the Start menu back as a new install has them.
+
+A school lab (3/12) found two computers with Xfce's own layout, a bar at the top and a small dock at the bottom,
+which the teacher called "the Debian look": finding no panels in its settings at a login, xfce4-panel had loaded
+Xfce's default config into the account's own settings (migration 20261203110000_xfce_panel_first_start makes that
+fallback CaramOS's). The layout of CaramOS is the system default
+(/etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml), so dropping the account's own panel settings
+brings it back:
+1. xfce4-panel --quit (the session does not start it again);
+2. xfconf-query -c xfce4-panel -p / -R -r: every panel setting of the account goes back to the system's;
+3. ~/.config/xfce4/panel goes: the account's copies of the plugins' files (the taskbar's pinned apps, the menu's
+   favourites), so CaramOS's come from /etc/xdg/caramos-xfce/xfce4/panel;
+4. xfce4-panel starts again, on its own (not a child of this window), even when a step failed.
+Files, apps, the wallpaper and the theme stay. `caramos-restore-look --yes` does it without asking (a terminal).
+"""
+
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+import sys
+import time
+from collections.abc import Callable
+from pathlib import Path
+
+try:
+    from caramos_ota.i18n import prefers_vietnamese
+except ImportError:  # caramos-ota's Python package missing: English
+    def prefers_vietnamese() -> bool:
+        return False
+
+TEXTS = {
+    "vi": {
+        "title": "Khôi phục giao diện CaramOS?",
+        "body": ("Thanh tác vụ và menu Start sẽ về như lúc mới cài CaramOS. Các app ghim trên thanh tác vụ và mục yêu "
+                 "thích trong menu cũng về như cũ.\n\nFile, ứng dụng, hình nền và màu giao diện giữ nguyên."),
+        "cancel": "Hủy",
+        "restore": "Khôi phục",
+        "failed": "Chưa khôi phục được giao diện CaramOS",
+    },
+    "en": {
+        "title": "Restore the CaramOS look?",
+        "body": ("The taskbar and the Start menu go back to how a new CaramOS install has them. Apps pinned to the "
+                 "taskbar and the menu's favourites go back too.\n\nFiles, apps, the wallpaper and the colours stay "
+                 "as they are."),
+        "cancel": "Cancel",
+        "restore": "Restore",
+        "failed": "The CaramOS look could not be restored",
+    },
+}
+
+PANEL = "xfce4-panel"
+QUIT_WAIT = 5.0  # seconds for the panel to quit before it is stopped
+
+Runner = Callable[..., subprocess.CompletedProcess]
+Spawner = Callable[..., object]
+
+
+def texts() -> dict[str, str]:
+    return TEXTS["vi" if prefers_vietnamese() else "en"]
+
+
+def panel_running(run: Runner) -> bool:
+    return run(["pgrep", "-u", str(os.getuid()), "-x", PANEL], stdout=subprocess.DEVNULL,
+               stderr=subprocess.DEVNULL, check=False).returncode == 0
+
+
+def stop_panel(run: Runner, sleep: Callable[[float], None] = time.sleep) -> None:
+    run([PANEL, "--quit"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+    waited = 0.0
+    while panel_running(run) and waited < QUIT_WAIT:
+        sleep(0.2)
+        waited += 0.2
+    if panel_running(run):
+        run(["pkill", "-u", str(os.getuid()), "-x", PANEL], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            check=False)
+        sleep(0.5)
+
+
+def restore(home: Path | None = None, run: Runner = subprocess.run, spawn: Spawner = subprocess.Popen,
+            sleep: Callable[[float], None] = time.sleep) -> str:
+    """Steps 1 to 4; "" when they worked, else what failed. The panel is started again in every case."""
+
+    home = Path.home() if home is None else home
+    problem = ""
+    try:
+        stop_panel(run, sleep)
+        reset = run(["xfconf-query", "-c", PANEL, "-p", "/", "-R", "-r"], stdout=subprocess.DEVNULL,
+                    stderr=subprocess.PIPE, text=True, check=False)
+        if reset.returncode != 0:
+            problem = (reset.stderr or "").strip() or f"xfconf-query: {reset.returncode}"
+        plugins = home / ".config/xfce4/panel"
+        if plugins.is_symlink() or plugins.is_file():
+            plugins.unlink()
+        elif plugins.is_dir():
+            shutil.rmtree(plugins)
+    except OSError as exc:
+        problem = problem or str(exc)
+    finally:
+        try:
+            spawn([PANEL], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                  start_new_session=True)
+        except OSError as exc:
+            problem = problem or f"{PANEL}: {exc}"
+    return problem
+
+
+def ask() -> bool:
+    import gi
+    gi.require_version("Gtk", "3.0")
+    from gi.repository import Gtk
+
+    text = texts()
+    dialog = Gtk.MessageDialog(message_type=Gtk.MessageType.QUESTION, buttons=Gtk.ButtonsType.NONE,
+                               text=text["title"])
+    dialog.format_secondary_text(text["body"])
+    dialog.add_button(text["cancel"], Gtk.ResponseType.CANCEL)
+    dialog.add_button(text["restore"], Gtk.ResponseType.OK)
+    dialog.set_default_response(Gtk.ResponseType.OK)
+    dialog.set_icon_name("edit-undo")
+    dialog.set_title(text["title"].rstrip("?"))
+    dialog.set_position(Gtk.WindowPosition.CENTER)
+    answer = dialog.run()
+    dialog.destroy()
+    while Gtk.events_pending():
+        Gtk.main_iteration()
+    return answer == Gtk.ResponseType.OK
+
+
+def tell_failure(problem: str) -> None:
+    import gi
+    gi.require_version("Gtk", "3.0")
+    from gi.repository import Gtk
+
+    dialog = Gtk.MessageDialog(message_type=Gtk.MessageType.ERROR, buttons=Gtk.ButtonsType.CLOSE,
+                               text=texts()["failed"])
+    dialog.format_secondary_text(problem)
+    dialog.run()
+    dialog.destroy()
+
+
+def main(argv: list[str]) -> int:
+    quiet = "--yes" in argv
+    if not quiet and not ask():
+        return 1
+    problem = restore()
+    if problem:
+        print(f"{texts()['failed']}: {problem}", file=sys.stderr)
+        if not quiet:
+            tell_failure(problem)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

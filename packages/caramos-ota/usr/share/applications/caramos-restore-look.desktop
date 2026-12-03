@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Restore CaramOS Look
+Name[vi]=Khôi phục giao diện CaramOS
+Comment=Put the taskbar and the Start menu back as a new install has them
+Comment[vi]=Đưa thanh tác vụ và menu Start về như lúc mới cài CaramOS
+Exec=/usr/share/caramos-ota/xfce/caramos-restore-look
+Icon=edit-undo
+Terminal=false
+StartupNotify=false
+# Xfce's Settings shows it in Personal, next to Appearance and Panel (caramos-restore-look says why).
+Categories=Settings;DesktopSettings;X-XFCE-SettingsDialog;X-XFCE-PersonalSettings;
+OnlyShowIn=XFCE;
+Keywords=panel;taskbar;menu;reset;restore;default;layout;look;Debian;thanh tác vụ;khôi phục;mặc định;giao diện;bố cục;

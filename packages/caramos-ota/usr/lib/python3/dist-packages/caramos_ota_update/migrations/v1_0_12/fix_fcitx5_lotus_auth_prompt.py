@@ -68,7 +68,10 @@ while IFS=: read -r user _ uid _ _ home shell; do
         */nologin|*/false) continue ;;
     esac
 
-    if ! systemctl enable --now "fcitx5-lotus-server@${user}.service" >/dev/null 2>&1; then
+    # --no-block: Lotus units before 2026-09 are ordered After=multi-user.target, and this runs while
+    # multi-user.target waits (the update at a start, caramos-ota-boot-update.service). Waiting for the
+    # start job there waits for ever.
+    if ! systemctl enable --now --no-block "fcitx5-lotus-server@${user}.service" >/dev/null 2>&1; then
         echo "caramos-fcitx5-lotus-system-enable: failed to enable service for ${user}" >&2
     fi
 done < /etc/passwd

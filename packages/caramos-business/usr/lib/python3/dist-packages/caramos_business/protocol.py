@@ -947,6 +947,59 @@ def validate_pair_finish(body: Any) -> dict[str, Any]:
             "confirm": body["confirm"]}
 
 
+# -- handing the admin role over (part 4) --------------------------------------------------------------------------------
+
+HANDOVER_ID_NEW = b"caramos-business new admin"
+HANDOVER_SECONDS = 600
+
+
+def handover_keys(key: bytes) -> tuple[bytes, bytes, bytes]:
+    """(k_new, k_admin, k_data) from SPAKE2's key."""
+
+    return derive_3(key, b"handover new"), derive_3(key, b"handover admin"), derive_3(key, b"handover data")
+
+
+def handover_transcript(session: str, msg_a: str, msg_b: str, admin_name: str, admin_fingerprint: str,
+                        new_name: str) -> bytes:
+    return canonical({"kind": "caramos-business/4 handover", "session": session, "msg_a": msg_a, "msg_b": msg_b,
+                      "admin_name": admin_name, "fingerprint": admin_fingerprint, "new_name": new_name})
+
+
+def handover_message(transcript: bytes, step: str, extra: str = "") -> bytes:
+    """What a proof or confirmation after the first one covers: the transcript, the step ("ready", "data", "done")
+    and, for "ready", the payload's sha256."""
+
+    return transcript + b"\n" + step.encode("ascii") + (b"\n" + extra.encode("ascii") if extra else b"")
+
+
+def validate_handover_start(body: Any) -> bytes:
+    """POST /handover/start: the new machine's SPAKE2 message (33 bytes, side A)."""
+
+    _require(isinstance(body, dict), "not an object")
+    message = unb64(body.get("msg"), SPAKE2_MESSAGE)
+    _require(message[:1] == b"A", "not a new admin's message")
+    return message
+
+
+def validate_handover_finish(body: Any) -> dict[str, Any]:
+    """POST /handover/finish: {"session", "name", "confirm"}."""
+
+    _require(isinstance(body, dict), "not an object")
+    _require(isinstance(body.get("session"), str) and UUID.match(body["session"]) is not None, "bad session")
+    _require(_clean_text(body.get("name"), 64, empty=False), "bad name")
+    unb64(body.get("confirm"), 32)
+    return {"session": body["session"], "name": body["name"], "confirm": body["confirm"]}
+
+
+def validate_handover_proof(body: Any) -> dict[str, Any]:
+    """POST /handover/data and /handover/done: {"session", "proof"}."""
+
+    _require(isinstance(body, dict), "not an object")
+    _require(isinstance(body.get("session"), str) and UUID.match(body["session"]) is not None, "bad session")
+    unb64(body.get("proof"), 32)
+    return {"session": body["session"], "proof": body["proof"]}
+
+
 def validate_enroll_file(data: Any, now: datetime.datetime | None = None) -> dict[str, Any]:
     """An enrolment file ("Enrolment file" of part 3): checked before anything is pinned from it."""
 
@@ -1220,9 +1273,12 @@ def validate_inventory(inventory: Any) -> dict[str, Any]:
     return result
 
 
-def here_datagram(name: str, public: bytes, pairing: bool) -> bytes:
-    body = json.dumps({"name": name, "port": HTTP_PORT, "fingerprint": fingerprint(public), "pairing": pairing},
-                      ensure_ascii=False)
+def here_datagram(name: str, public: bytes, pairing: bool, handover: bool = False) -> bytes:
+    """The admin's answer to discovery. "handover" (part 4) is true while the admin hands its role over; agents and
+    0.3 windows ignore it."""
+
+    body = json.dumps({"name": name, "port": HTTP_PORT, "fingerprint": fingerprint(public), "pairing": pairing,
+                       "handover": handover}, ensure_ascii=False)
     return (HERE + body).encode("utf-8")
 
 
@@ -1248,4 +1304,5 @@ def parse_here(data: bytes) -> dict[str, Any] | None:
     if not (_short_text(name, 64) and isinstance(port, int) and 0 < port < 65536 and isinstance(print_, str)
             and re.fullmatch(r"[0-9a-f]{16}", print_) and isinstance(pairing, bool)):
         return None
-    return {"name": name, "port": port, "fingerprint": print_, "pairing": pairing}
+    handover = answer.get("handover", False)
+    return {"name": name, "port": port, "fingerprint": print_, "pairing": pairing, "handover": handover is True}

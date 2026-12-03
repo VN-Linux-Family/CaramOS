@@ -52,10 +52,10 @@ from pathlib import Path
 from typing import Any
 
 from . import (ADMIN, ADMIN_BOX_KEY, ADMIN_KEY, ADMIN_STATE, AGENT, AGENT_BOX_KEY, AGENT_CONFIG, AGENT_STATE,
-               AGENT_UNIT, EMPLOYEE, ENROLL_ON_BOOT, ENROLL_UNIT, ETC, HOSTNAME_UNIT, OS_MACHINE_ID, PAIRING,
-               REMOTE_HELP_PORT,
+               AGENT_UNIT, EMPLOYEE, ENROLL_ON_BOOT, ENROLL_UNIT, ETC, HANDED_OVER, HANDOVER, HANDOVER_PAYLOAD,
+               HOSTNAME_UNIT, OS_MACHINE_ID, PAIRING, REMOTE_HELP_PORT, TAKEOVER_PAYLOAD,
                REMOTE_HELP_PSK, REMOTE_HELP_UNIT, ROLE_FILE, RUN, SERVER_UNIT, VIEWER_PORT, admin, assets, backup, client,
-               health, licences, pairing as pairing_module, protocol, role, summaries, text, tickets)
+               health, licences, pairing as pairing_module, protocol, role, role_transfer, summaries, text, tickets)
 from .i18n import _, ngettext
 from .store import locked, write_atomic, write_json
 
@@ -120,6 +120,7 @@ def set_role(value: str) -> dict[str, Any]:
         raise HelperError(_("This machine is the admin machine already.") if current == ADMIN else
                           _("This machine is an employee machine already: leave the admin machine first."))
     if value == ADMIN:
+        HANDED_OVER.unlink(missing_ok=True)  # an old handover must not stop the new server (PROTOCOL.md part 4)
         ensure_admin()
         open_firewall()
         write_atomic(ROLE_FILE, b"admin\n")
@@ -127,6 +128,7 @@ def set_role(value: str) -> dict[str, Any]:
         systemctl("restart", SERVER_UNIT)
         audit("role", _("This machine became the admin machine."))
     else:
+        HANDED_OVER.unlink(missing_ok=True)
         open_firewall(EMPLOYEE)
         write_atomic(ROLE_FILE, b"employee\n")
     return {"role": value}
@@ -170,6 +172,51 @@ def pairing(action: str) -> dict[str, Any]:
         audit("pairing", _("Adding machines closed."), pairing="closed")
         return {}
     raise HelperError("open or close")
+
+
+def handover_window(action: str) -> dict[str, Any]:
+    """The old admin's handover window (PROTOCOL.md part 4): open draws a new code for 10 minutes."""
+
+    need(ADMIN)
+    if action == "open":
+        RUN.mkdir(parents=True, exist_ok=True)
+        window = role_transfer.open_window(HANDOVER)
+        audit("handover", _("Handing over to another machine opened for 10 minutes."), handover="open")
+        return window
+    if action == "close":
+        role_transfer.close_window(HANDOVER)
+        HANDOVER_PAYLOAD.unlink(missing_ok=True)
+        audit("handover", _("Handing over to another machine closed."), handover="closed")
+        return {}
+    raise HelperError("open or close")
+
+
+def take_over(ip: str, code: str) -> dict[str, Any]:
+    """This machine takes the admin role from the old admin at ip (PROTOCOL.md part 4)."""
+
+    if role() is not None:
+        raise HelperError(_("Only a machine without a role can take over as the admin machine."))
+    try:
+        socket.inet_aton(ip)
+    except OSError as exc:
+        raise HelperError(_("Not an IPv4 address.")) from exc
+    if not (len(code) == 6 and code.isdigit()):
+        raise HelperError(_("The code has 6 digits."))
+    HANDED_OVER.unlink(missing_ok=True)
+    TAKEOVER_PAYLOAD.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        result = role_transfer.take_over(client.admin_url(ip), code, hostname(), ETC, ADMIN_STATE, TAKEOVER_PAYLOAD,
+                                    before_done=lambda: admin.prepare_state(ADMIN_STATE))
+    except role_transfer.TransferError as exc:
+        raise HelperError(str(exc)) from exc
+    ensure_admin()
+    open_firewall()
+    write_atomic(ROLE_FILE, b"admin\n")
+    systemctl("enable", SERVER_UNIT)
+    systemctl("restart", SERVER_UNIT)
+    audit("handover", _("This machine took over as the admin machine from %s.") % result["admin_name"],
+          handover="took over", old=result["admin_name"])
+    return {"role": ADMIN, "admin_name": result["admin_name"]}
 
 
 def options(stdin: str) -> dict[str, Any]:
@@ -637,6 +684,7 @@ def restore(source: str, stdin: str) -> dict[str, Any]:
             blob = path.read_bytes()
         except OSError as exc:
             raise HelperError(_("Could not read %(file)s: %(error)s") % {"file": path, "error": exc.strerror}) from exc
+    HANDED_OVER.unlink(missing_ok=True)
     admin.prepare_state(ADMIN_STATE)
     try:
         backup.restore(blob, stdin.rstrip("\n"), ETC, ADMIN_STATE)
@@ -654,6 +702,8 @@ def restore(source: str, stdin: str) -> dict[str, Any]:
 def write_pairing(config: dict[str, str], box_private: bytes, state: str, start: bool = True) -> dict[str, Any]:
     """What pairing leaves on an employee machine (PROTOCOL.md parts 2 and 3), then the agent starts (unless start is
     false: enroll-on-boot starts it itself)."""
+
+    HANDED_OVER.unlink(missing_ok=True)  # an old admin that handed over is an employee machine now (part 4)
 
     # This disk's machine id: a disk cloned from here later carries the pairing, and the agent then stops
     # (PROTOCOL.md part 2 "Cloned disks").
@@ -916,6 +966,10 @@ def run(argv: list[str], stdin: str = "") -> dict[str, Any]:
         return make_backup(argv[1], stdin)
     if argv[:1] == ["restore"] and len(argv) == 2:
         return restore(argv[1], stdin)
+    if argv[:1] == ["handover"] and len(argv) == 2:
+        return handover_window(argv[1])
+    if argv[:1] == ["takeover"] and len(argv) == 3:
+        return take_over(argv[1], argv[2])
     if argv[:1] == ["pair"] and len(argv) == 3:
         return pair(argv[1], argv[2])
     if argv[:1] == ["pair-file"] and len(argv) == 2:

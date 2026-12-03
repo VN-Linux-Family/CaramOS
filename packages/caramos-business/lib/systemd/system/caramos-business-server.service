@@ -14,6 +14,8 @@ StateDirectory=caramos-business
 RuntimeDirectory=caramos-business
 RuntimeDirectoryPreserve=yes
 ProtectSystem=strict
+# After a handover (PROTOCOL.md part 4) the server deletes the keys and the role itself.
+ReadWritePaths=/etc/caramos-business
 ProtectHome=true
 PrivateTmp=true
 NoNewPrivileges=true

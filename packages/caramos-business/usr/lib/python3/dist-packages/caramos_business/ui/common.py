@@ -22,6 +22,8 @@ from ..i18n import _  # noqa: E402
 
 LOGO = Path("/usr/share/pixmaps/caramos-logo.png")
 APP_ID = "net.vietnamlinuxfamily.caramos.Business"
+# The app's icon (usr/share/icons/hicolor/scalable/apps): a briefcase with the CaramOS starfruit, as Driver Check has.
+ICON = "caramos-business"
 
 
 def data_dir() -> Path:
@@ -33,9 +35,12 @@ def data_dir() -> Path:
 
 
 def load_css() -> None:
+    """The package's stylesheets, and its icon for every window (each kind of window calls this when it starts)."""
+
     display = Gdk.Display.get_default()
     if display is None:
         return
+    Gtk.Window.set_default_icon_name(ICON)
     base = Gtk.CssProvider()
     base.load_from_path(str(data_dir() / "style.css"))
     Gtk.StyleContext.add_provider_for_display(display, base, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
@@ -175,7 +180,7 @@ def status_page(icon: str, title: str, description: str = "", *buttons: Gtk.Widg
 
 
 def logo(size: int) -> Gtk.Image:
-    image = Gtk.Image.new_from_file(str(LOGO)) if LOGO.is_file() else Gtk.Image.new_from_icon_name("network-server")
+    image = Gtk.Image.new_from_file(str(LOGO)) if LOGO.is_file() else Gtk.Image.new_from_icon_name(ICON)
     image.set_pixel_size(size)
     image.set_valign(Gtk.Align.START)
     return image

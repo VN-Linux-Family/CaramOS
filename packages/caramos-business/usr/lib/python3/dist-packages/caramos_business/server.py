@@ -1,4 +1,4 @@
-"""caramos-business-server: the admin machine's side of the network (PROTOCOL.md, parts 1 to 3). A systemd service,
+"""caramos-business-server: the admin machine's side of the network (PROTOCOL.md, parts 1 to 4). A systemd service,
 root: it reads the keys and writes the state the window shows.
 
 UDP 47021 answers discovery. HTTP 47022 pairs machines with a code (SPAKE2) while pairing is open, enrols machines
@@ -6,13 +6,17 @@ with a token from an enrolment file, and serves the authenticated requests of pa
 policy and its files, check-ins with health, inventories, the long-poll /wait for commands and new policies, results,
 help requests (which become tickets) and the machine's signed ticket list. A removed machine gets its signed removal
 notice. A thread sends Wake-on-LAN packets at the wake and maintenance times of the policy. Everything that comes in
-is checked before it is stored."""
+is checked before it is stored.
+
+While the window hands the role over (part 4), a new machine that knows the code downloads an encrypted copy of the
+keys and state; once it says it took over, this server stops answering, deletes the keys and state and exits."""
 
 from __future__ import annotations
 
 import datetime
 import json
 import logging
+import os
 import re
 import socket
 import subprocess
@@ -24,7 +28,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
-from . import ADMIN_BOX_KEY, ADMIN_KEY, ADMIN_STATE, PAIRING, VIEWER_PORT, admin, health, pairing, protocol, tickets
+from . import (ADMIN_BOX_KEY, ADMIN_KEY, ADMIN_STATE, ETC, HANDED_OVER, HANDOVER, HANDOVER_PAYLOAD, PAIRING,
+               VIEWER_PORT, admin, health, pairing, protocol, role_transfer, tickets)
 from .i18n import _
 from .store import locked, read_json, write_json
 
@@ -125,8 +130,14 @@ class Admin:
     """What the handlers share: the keys, the state folder, the cached snapshot and the machines' MAC keys."""
 
     def __init__(self, key: Any, name: str, state: Path = ADMIN_STATE, pairing_file: Path = PAIRING,
-                 box_path: Path = ADMIN_BOX_KEY) -> None:
+                 box_path: Path = ADMIN_BOX_KEY, etc: Path = ETC, handover_file: Path = HANDOVER,
+                 handed_over: Path = HANDED_OVER, payload: Path = HANDOVER_PAYLOAD) -> None:
         self.key = key
+        self.etc = etc
+        self.handover = role_transfer.Handover(handover_file, handed_over, payload)
+        self.grace: float = role_transfer.GRACE_SECONDS
+        # Called once the keys and state are gone after a handover: main() stops the HTTP server with it.
+        self.on_handed_over: Any = None
         self.public = protocol.public_bytes(key)
         self.public_b64 = protocol.b64(self.public)
         self.name = name
@@ -149,8 +160,28 @@ class Admin:
         self._box: bytes | None = None
 
     def hello(self) -> dict[str, Any]:
+        record = self.handover.handed_over()
+        if record:
+            return {"name": self.name, "fingerprint": protocol.fingerprint(self.public), "pairing": False,
+                    "handover": False, "handed_over": {"to": record["to"], "time": record.get("time", "")}}
         return {"name": self.name, "fingerprint": protocol.fingerprint(self.public),
-                "pairing": self.pairing_code() is not None}
+                "pairing": self.pairing_code() is not None, "handover": self.handover.code() is not None}
+
+    def make_payload(self, k_data: bytes, transcript: bytes, to: str, ip: str) -> tuple[int, str]:
+        """The copy for the new admin; its activity log already says who it went to."""
+
+        with locked(self.state):
+            admin.audit("handover", _("The keys and settings were copied for the new admin machine %s.") % to, "",
+                        self.state, to=to, ip=ip)
+            return role_transfer.make_payload(self.etc, self.state, k_data, transcript, self.handover.payload)
+
+    def finish_handover(self) -> None:
+        """The new admin took over: the keys and state go, then the server stops (main)."""
+
+        LOG.info("handed over to %s: deleting the keys and the admin state", (self.handover.handed_over() or {}).get("to"))
+        role_transfer.finish_old(self.etc, self.state, extra=(self.pairing, self.handover.window, self.handover.payload))
+        if self.on_handed_over:
+            self.on_handed_over()
 
     def box_private(self) -> bytes | None:
         """The admin's box key; read when first needed (an admin from before 0.2 gets it from the helper)."""
@@ -489,6 +520,9 @@ def make_handler(state: Admin) -> type[BaseHTTPRequestHandler]:
             if path == "/hello":
                 self.answer(200, state.hello())
                 return
+            if state.handover.handed_over():
+                self.answer(503, {"error": "handed over"})
+                return
             is_file = FILE_PATH.match(f"{protocol.PREFIX}{path}") is not None
             if path not in ("/policy", "/wait", "/tickets") and not is_file:
                 self.answer(404, {"error": "not found"})
@@ -556,7 +590,12 @@ def make_handler(state: Admin) -> type[BaseHTTPRequestHandler]:
                 self.answer(413, {"error": "the body is too big"})
                 return
             unauthenticated = {"/pair/start": self.pair_start, "/pair/finish": self.pair_finish,
-                               "/register": self.register}
+                               "/register": self.register, "/handover/start": self.handover_start,
+                               "/handover/finish": self.handover_finish, "/handover/data": self.handover_data,
+                               "/handover/done": self.handover_done}
+            if state.handover.handed_over() and path != "/handover/done":
+                self.answer(503, {"error": "handed over"})
+                return
             if path in unauthenticated:
                 try:
                     body = json.loads(raw.decode("utf-8"))
@@ -634,6 +673,89 @@ def make_handler(state: Admin) -> type[BaseHTTPRequestHandler]:
             self.answer(200, {"machine_id": machine_id, "state": pairing_state,
                               "confirm": protocol.hmac_b64(k_admin, protocol.answer_message(transcript, machine_id,
                                                                                              pairing_state))})
+
+        def handover_start(self, body: Any) -> None:
+            try:
+                msg_a = protocol.validate_handover_start(body)
+                session, msg_b = state.handover.start(msg_a, self.client_address[0])
+            except role_transfer.TransferError:
+                self.answer(403, {"error": "handover closed"})
+                return
+            except pairing.PairingBusy:
+                self.answer(429, {"error": "busy"})
+                return
+            except protocol.ProtocolError as exc:
+                self.answer(400, {"error": str(exc)})
+                return
+            self.answer(200, {"session": session, "msg": protocol.b64(msg_b), "admin_name": state.name,
+                              "fingerprint": protocol.fingerprint(state.public)})
+
+        def handover_finish(self, body: Any) -> None:
+            try:
+                request = protocol.validate_handover_finish(body)
+            except protocol.ProtocolError as exc:
+                self.answer(400, {"error": str(exc)})
+                return
+            try:
+                ip = self.client_address[0]
+                outcome, ready = state.handover.finish(
+                    request, state.name, protocol.fingerprint(state.public), ip,
+                    lambda k_data, transcript: state.make_payload(k_data, transcript, request["name"], ip))
+            except (OSError, role_transfer.TransferError) as exc:
+                LOG.error("handover copy: %s", exc)
+                self.answer(500, {"error": "copy"})
+                return
+            if outcome == "wrong code" and state.handover.code() is None:
+                LOG.warning("handover closed after %d wrong codes", MAX_WRONG_CODES)
+                with locked(state.state):
+                    admin.audit("handover", _("Handing over stopped by itself after 20 wrong codes."), "",
+                                state.state, handover="closed", reason="wrong codes")
+            if outcome != "ok":
+                self.answer(403, {"error": "handover closed" if outcome == "closed" else outcome})
+                return
+            LOG.info("handover copy ready for %s (%s), %d bytes", request["name"], self.client_address[0],
+                     ready["size"])
+            self.answer(200, ready)
+
+        def handover_data(self, body: Any) -> None:
+            try:
+                request = protocol.validate_handover_proof(body)
+            except protocol.ProtocolError as exc:
+                self.answer(400, {"error": str(exc)})
+                return
+            if state.handover.check(request, "data") is None:
+                self.answer(403, {"error": "session"})
+                return
+            try:
+                with open(state.handover.payload, "rb") as handle:
+                    size = os.fstat(handle.fileno()).st_size
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/octet-stream")
+                    self.send_header("Content-Length", str(size))
+                    self.end_headers()
+                    for chunk in iter(lambda: handle.read(role_transfer.CHUNK), b""):
+                        self.wfile.write(chunk)
+            except FileNotFoundError:
+                self.answer(404, {"error": "no copy"})
+
+        def handover_done(self, body: Any) -> None:
+            try:
+                request = protocol.validate_handover_proof(body)
+            except protocol.ProtocolError as exc:
+                self.answer(400, {"error": str(exc)})
+                return
+            record = state.handover.check(request, "done")
+            if record is None:
+                self.answer(403, {"error": "session"})
+                return
+            first = not state.handover.handed_over()
+            answer = state.handover.mark_done(record)
+            self.answer(200, answer)
+            if first:
+                LOG.info("%s (%s) took over as the admin machine", record["name"], record["ip"])
+                timer = threading.Timer(state.grace, state.finish_handover)
+                timer.daemon = True
+                timer.start()
 
         def register(self, body: Any) -> None:
             """Enrolment with a token from an enrolment file (PROTOCOL.md part 3)."""
@@ -713,9 +835,11 @@ def serve_discovery(state: Admin, sock: socket.socket) -> None:
         except OSError:
             return
         if data.strip() == protocol.DISCOVER.encode("ascii"):
+            if state.handover.handed_over():
+                continue  # the employee machines must find the new admin, not this one
             try:
-                sock.sendto(protocol.here_datagram(state.name, state.public, state.pairing_code() is not None),
-                            sender)
+                sock.sendto(protocol.here_datagram(state.name, state.public, state.pairing_code() is not None,
+                                                   state.handover.code() is not None), sender)
             except OSError as exc:
                 LOG.warning("discovery answer to %s: %s", sender, exc)
 
@@ -743,6 +867,11 @@ def main(argv: list[str] | None = None) -> int:
         clear_remote_help_rules()
     except (OSError, subprocess.SubprocessError) as exc:
         LOG.warning("could not check the remote help rules: %s", exc)
+    if role_transfer.read_handed_over(HANDED_OVER) is not None:
+        # Handed over, but the keys were still here (a power cut within the grace time): finish the job, never serve.
+        role_transfer.finish_old(ETC, ADMIN_STATE, extra=(PAIRING, HANDOVER, HANDOVER_PAYLOAD))
+        LOG.info("this machine handed the admin role over: nothing to serve")
+        return 0
     try:
         key = protocol.key_from_pem(ADMIN_KEY.read_bytes())
     except (OSError, ValueError) as exc:
@@ -758,6 +887,7 @@ def main(argv: list[str] | None = None) -> int:
     threading.Thread(target=state.watch, daemon=True).start()
     threading.Thread(target=serve_wake, args=(state,), daemon=True).start()
     http = Server(("0.0.0.0", protocol.HTTP_PORT), make_handler(state))
+    state.on_handed_over = lambda: threading.Thread(target=http.shutdown, daemon=True).start()
     LOG.info("serving %s on UDP %d and HTTP %d", state.name, protocol.UDP_PORT, protocol.HTTP_PORT)
     try:
         http.serve_forever()

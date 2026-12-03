@@ -248,6 +248,16 @@ def audit_text(line: dict[str, Any], department_name: Callable[[str], str],
         if action == "options":
             return _("Each new machine now waits for approval.") if details["approve_machines"] else \
                 _("New machines join without approval.")
+        if action == "handover":
+            step = details.get("handover")
+            if step == "open":
+                return _("Handing over to another machine opened for 10 minutes.")
+            if step == "closed":
+                return _("Handing over stopped by itself after 20 wrong codes.") if details.get("reason") else \
+                    _("Handing over to another machine closed.")
+            if step == "took over":
+                return _("This machine took over as the admin machine from %s.") % details["old"]
+            return _("The keys and settings were copied for the new admin machine %s.") % details["to"]
         if action == "approve":
             return _("%s was approved and joined the company.") % details["name"]
         if action == "reject":

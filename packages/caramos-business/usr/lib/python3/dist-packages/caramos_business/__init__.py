@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-VERSION = "0.3.1"
+VERSION = "0.4.0"
 
 ETC = Path("/etc/caramos-business")
 ROLE_FILE = ETC / "role"
@@ -23,6 +23,10 @@ AGENT_STATE = STATE / "agent"
 OS_MACHINE_ID = Path("/etc/machine-id")
 RUN = Path("/run/caramos-business")
 PAIRING = RUN / "pairing.json"
+HANDOVER = RUN / "handover.json"              # the old admin's handover window (part 4)
+HANDED_OVER = STATE / "handed-over.json"      # the old admin handed its role over (part 4)
+HANDOVER_PAYLOAD = STATE / "handover-payload"  # the encrypted copy the new admin downloads
+TAKEOVER_PAYLOAD = STATE / ".takeover-payload"  # the new admin's download
 REMOTE_HELP_PSK = RUN / "remote-help.psk"
 
 ADMIN = "admin"

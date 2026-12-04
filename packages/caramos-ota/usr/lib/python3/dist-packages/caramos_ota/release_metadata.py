@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-PRODUCT_VERSION = "1.5.4.1"
+PRODUCT_VERSION = "1.5.4.2"
 
 # What each recent version changes besides its migrations: a version that changes CaramOS's own programs, such as a
 # hotfix (docs/release-version-tracking.md). Newest first: (version, title_vi, title_en, notes_vi, notes_en).
@@ -12,6 +12,32 @@ PRODUCT_VERSION = "1.5.4.1"
 # shows these rows instead of "Thông tin phiên bản". Add an entry with each such version, keep the ones computers
 # still update from, and drop older ones. tools/prepare-release.py changes only PRODUCT_VERSION.
 RELEASE_HISTORY: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], ...] = (
+    (
+        "1.5.4.2",
+        "Máy còn ở CaramOS 1.0 lên được bản mới ngay khi đang dùng",
+        "Computers still on CaramOS 1.0 update while in use",
+        (
+            "Máy còn ở CaramOS 1.0 trước đây chỉ cài được bản mới lúc bật máy. Nếu lúc đó mạng chưa kịp vào, nhất là "
+            "Wi-Fi chỉ kết nối sau khi đăng nhập, máy bỏ qua và cứ đứng ở bản cũ. Từ bản này, máy cài được ngay khi bạn"
+            " đang dùng. Thanh tác vụ mới, gõ tiếng Việt ngay và biểu tượng App Center hiện từ lần đăng nhập sau.",
+            "Máy nhân viên CaramOS Doanh nghiệp hiện đúng tên máy quản lý mới sau khi chuyển vai trò sang máy khác "
+            "(CaramOS Doanh nghiệp 0.4.1).",
+            "Khi máy biết có bản mới mà chưa cài được, lần đếm máy hằng ngày gửi kèm lý do, ví dụ lúc bật máy chưa có "
+            "mạng, để nhóm phát triển biết mà sửa. Không gửi gì khác. Muốn tắt hẳn việc đếm máy: chạy sudo caramos-ota "
+            "--stats off.",
+        ),
+        (
+            "Computers still on CaramOS 1.0 could install a new version only while starting. When the network was not "
+            "up yet, above all a Wi-Fi that connects only after login, they skipped it and stayed on their old version."
+            " From this version they update while you use them. The new taskbar, Vietnamese typing from the start and "
+            "the App Center icon show from the next login.",
+            "CaramOS Business employee computers show the new admin's name after the admin role moves to another "
+            "computer (CaramOS Business 0.4.1).",
+            "When a computer knows of a new version it could not install, the daily count adds why, for example no "
+            "network at start-up, so the team can fix it. Nothing else is sent. To turn the count off: run sudo "
+            "caramos-ota --stats off.",
+        ),
+    ),
     (
         "1.5.4.1",
         "Thống kê số máy hằng ngày biết thêm máy dùng ở trường hay ở công ty",

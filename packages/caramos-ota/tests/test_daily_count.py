@@ -55,7 +55,16 @@ class Folder(unittest.TestCase):
     def daily(self, sender: Sender, now: datetime, edition: str = "cinnamon", live: bool = False) -> str:
         with mock.patch.object(stats, "log_info"):
             return stats.daily("1.5.2", edition, now=now, sender=sender, settings=self.settings, last=self.last,
-                               machine=self.machine, live=lambda: live, root=self.root)
+                               machine=self.machine, live=lambda: live, root=self.root,
+                               update_state=self.root / "var/lib/caramos-ota/state.json")
+
+    def last_try(self, **entry) -> None:
+        """state.json with the last automatic try, as auto_update.record writes it."""
+
+        path = self.root / "var/lib/caramos-ota/state.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"schema": 2, "auto_update": {"at": "2026-12-04T12:30:00+07:00", **entry}}),
+                        encoding="utf-8")
 
 
 class CountTests(Folder):
@@ -70,6 +79,50 @@ class CountTests(Folder):
         self.assertEqual({"id": expected, "version": "1.5.2", "edition": "cinnamon", "setting": "home"}, data)
         self.assertLessEqual(timeout, 10)
         self.assertEqual({"last_sent": "2026-11-25"}, json.loads(self.last.read_text(encoding="utf-8")))
+
+    def test_a_waiting_update_says_why(self) -> None:
+        """1.0.16 computers reported their old version every day (2026-12-04): the reason of the last automatic try
+        goes with the count while the version it was for is still newer than this computer's."""
+
+        for entry, wait in (
+                ({"outcome": "skipped", "reason": "no-network", "release": "1.5.4.1"}, "no-network"),
+                ({"outcome": "skipped", "reason": "in-use", "release": "1.5.4.1"}, "in-use"),
+                ({"outcome": "skipped", "reason": "gave-up", "release": "1.5.4.1"}, "gave-up"),
+                ({"outcome": "failed", "reason": "", "release": "1.5.4.1"}, "failed")):
+            with self.subTest(entry=entry):
+                self.last.unlink(missing_ok=True)
+                self.last_try(update="1.5.4.1:x", **entry)
+                sender = Sender()
+                self.assertEqual(stats.SENT, self.daily(sender, self.NOW))
+                self.assertEqual(wait, sender.calls[0][1].get("wait"))
+
+    def test_no_reason_once_the_update_is_in_or_unknown(self) -> None:
+        state = self.root / "var/lib/caramos-ota/state.json"
+        for entry in (
+                {"outcome": "skipped", "reason": "no-network", "release": "1.5.2"},     # installed since
+                {"outcome": "skipped", "reason": "no-network", "release": "1.3.3"},     # an old try
+                {"outcome": "done", "reason": "", "release": "1.5.4.1"},               # installed by the try
+                {"outcome": "skipped", "reason": "something new", "release": "1.5.4.1"},
+                {"outcome": "skipped", "reason": "no-network", "release": "1.5.4.1 beta"},
+                None, "broken"):
+            with self.subTest(entry=entry):
+                self.last.unlink(missing_ok=True)
+                if entry is None:
+                    state.unlink(missing_ok=True)
+                elif entry == "broken":
+                    state.write_text("{not json", encoding="utf-8")
+                else:
+                    self.last_try(**entry)
+                sender = Sender()
+                self.assertEqual(stats.SENT, self.daily(sender, self.NOW))
+                self.assertNotIn("wait", sender.calls[0][1])
+
+    def test_the_reasons_are_the_automatic_updates(self) -> None:
+        from caramos_ota import auto_update
+
+        self.last_try(outcome="skipped", reason=auto_update.NO_NETWORK, release="1.5.4.1")
+        self.assertEqual("no-network", stats.waiting("1.0.16", self.root / "var/lib/caramos-ota/state.json"))
+        self.assertIn("no-network", auto_update.REASONS)
 
     def test_once_a_day_with_an_id_of_that_day(self) -> None:
         sender = Sender()

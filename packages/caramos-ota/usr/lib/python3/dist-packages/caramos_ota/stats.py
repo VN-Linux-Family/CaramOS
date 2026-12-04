@@ -13,6 +13,10 @@ What is sent
     - org is 16 hex digits of a SHA-256 that the computers of one lab, or of one business, share on that day: the lab's
       pairing code, or the business admin's key fingerprint, with the setting and the day. It tells how many computers
       one place has that day; it changes every day and names no school, company or computer.
+    - wait (from 1.5.4.2), only while a newer CaramOS version waits to install: why the last automatic try did not
+      install it, one of the codes of auto_update.REASONS ("no-network": the start had no network, "in-use": someone
+      was logged in, "battery", "gave-up", ...) or "failed". Computers that report an old version day after day (1.0.16
+      on 2026-12-04) can then be told apart by the reason, which the counts could not show.
     Nothing else: no host name, user, address or hardware. The site answers 204 (or 200).
 
 When
@@ -48,11 +52,13 @@ SETTINGS_FILE = Path("/etc/caramos-ota/stats.conf")
 SETTING = "STATS"
 SETTINGS_TEXT = """\
 # CaramOS counts the computers in use each day: the daily check sends a number that changes every day, the CaramOS
-# version, the edition, and whether the computer is in a Computer Lab or in CaramOS Business with a group number that
-# also changes every day, nothing else. no: send nothing. Change it with: sudo caramos-ota --stats on|off
+# version, the edition, whether the computer is in a Computer Lab or in CaramOS Business with a group number that
+# also changes every day, and why a waiting update did not install, nothing else. no: send nothing.
+# Change it with: sudo caramos-ota --stats on|off
 {key}={value}
 """
 LAST_FILE = STATE_DIR / "stats.json"
+UPDATE_STATE = STATE_DIR / "state.json"   # caramos_ota.state's file, only read here
 MACHINE_ID = Path("/etc/machine-id")
 SALT = "caramos-active"
 TIMEOUT_SECONDS = 5
@@ -205,11 +211,36 @@ def org_id(setting: str, group: str, day: str) -> str:
     return hashlib.sha256(f"{setting}:{group}:{day}:{ORG_SALT}".encode("utf-8")).hexdigest()[:16]
 
 
+def waiting(version: str, path: Path | None = None) -> str | None:
+    """Why the newest update waits: the reason of the last automatic try (auto_update.record), or "failed", while
+    the version it was for is newer than this computer's; None when nothing waits or it cannot be read."""
+
+    from .auto_update import FAILED as TRY_FAILED, REASONS, SKIPPED, STATUS_KEY
+    from .notices import version_key
+
+    try:
+        state = json.loads((path or UPDATE_STATE).read_text(encoding="utf-8"))
+    except (OSError, ValueError, UnicodeDecodeError):
+        return None
+    last = state.get(STATUS_KEY) if isinstance(state, dict) else None
+    if not isinstance(last, dict):
+        return None
+    target, current = version_key(str(last.get("release") or "")), version_key(version)
+    if target is None or current is None or target <= current:
+        return None    # installed since (also from the Update Center), or an old try
+    if last.get("outcome") == TRY_FAILED:
+        return TRY_FAILED
+    reason = last.get("reason")
+    return reason if last.get("outcome") == SKIPPED and reason in REASONS else None
+
+
 def body(machine: str, day: str, version: str, edition: str,
-         where: tuple[str, str | None, str | None] | None = None) -> bytes:
+         where: tuple[str, str | None, str | None] | None = None, wait: str | None = None) -> bytes:
     """The report; without where (it could not be read), the site counts the computer with an unknown setting."""
 
     data = {"id": daily_id(machine, day), "version": version, "edition": edition}
+    if wait:
+        data["wait"] = wait
     if where is None:
         return json.dumps(data, separators=(",", ":")).encode("utf-8")
     setting, role, group = where
@@ -264,7 +295,7 @@ def post(address: str, data: bytes, timeout: float) -> int:
 
 def daily(version: str, edition: str, *, now: datetime | None = None, sender: Post | None = None,
           settings: Path | None = None, last: Path | None = None, machine: Path | None = None,
-          live: Callable[[], bool] | None = None, root: Path | None = None) -> str:
+          live: Callable[[], bool] | None = None, root: Path | None = None, update_state: Path | None = None) -> str:
     """Count this computer for today, once (the daily check): how it ended (SENT, ALREADY, OFF, FAILED...)."""
 
     if not is_enabled(settings):
@@ -286,7 +317,11 @@ def daily(version: str, edition: str, *, now: datetime | None = None, sender: Po
     except Exception:   # noqa: BLE001 - a file that cannot be read never stops the count
         where = None
     try:
-        status = (sender or post)(url(), body(identity, day, version, edition, where), TIMEOUT_SECONDS)
+        wait = waiting(version, update_state)
+    except Exception:   # noqa: BLE001 - the reason is a detail: the count goes without it
+        wait = None
+    try:
+        status = (sender or post)(url(), body(identity, day, version, edition, where, wait), TIMEOUT_SECONDS)
     except Exception as exc:   # noqa: BLE001 - no network, a timeout, a broken answer: the next check tries again
         log_info(f"Daily count: not sent ({exc.__class__.__name__}); the next check tries again")
         return FAILED

@@ -12,6 +12,7 @@ from typing import Any
 
 from .constants import (APT_NONINTERACTIVE_OPTIONS, DPKG_NONINTERACTIVE_OPTIONS, EXIT_APT, NONINTERACTIVE_ENV,
                         PPA_PATTERN)
+from . import package_scripts
 from .errors import OtaError
 from .logging_utils import current_log_file, log_error, log_info, log_warn, now_iso, print_fail, print_ok
 from .manifest import manifest_for_plan, resolve_update_plan, version_entries, version_only_update
@@ -418,6 +419,33 @@ def finish_interrupted_dpkg() -> bool:
     log_warn("dpkg could not finish the interrupted work; the installs that follow may fail")
     return False
 
+
+def mend_package_scripts() -> bool:
+    """Repair the scripts of outside packages that fail on CaramOS, and finish a package dpkg left unfinished because
+    of them (package_scripts.py): WPS Office half-configured failed every apt-get run (ticket H-1252). Whether all of
+    them are installed now."""
+
+    try:
+        changed = package_scripts.repair()
+    except OSError as exc:
+        log_warn(f"could not repair package scripts: {exc}")
+        return False
+    for path in changed:
+        log_info(f"repaired {path}: it failed for a user folder name with spaces")
+    ok = True
+    for package in package_scripts.PACKAGES:
+        status, _version = package_status(package)
+        if len(status) < 2 or status[1] not in UNFINISHED_STATES:
+            continue
+        print(f"Finishing the install of {package}...")
+        log_info(f"{package} is not fully installed; finishing it with dpkg --configure")
+        if run_command(["dpkg", "--configure", *DPKG_NONINTERACTIVE_OPTIONS, package], allow_fail=True,
+                       env=noninteractive_environment()).returncode == 0:
+            log_info(f"{package} is installed")
+        else:
+            log_warn(f"dpkg could not finish {package}")
+            ok = False
+    return ok
 
 def repair_apt() -> bool:
     return run_command(apt_get("--fix-broken", "install", "--yes"), allow_fail=True,

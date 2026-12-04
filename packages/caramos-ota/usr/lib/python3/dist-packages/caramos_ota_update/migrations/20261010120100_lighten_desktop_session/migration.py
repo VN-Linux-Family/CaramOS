@@ -36,6 +36,10 @@ Boot and login also do less work:
   although org.fcitx.Fcitx5.desktop starts it at the same time. It now restarts Fcitx only when a
   default changed. It no longer resets the custom0 keyboard shortcut (Flameshot, Super+Shift+S), a
   cleanup of an old experiment that also undid a user's change to that shortcut at every login.
+
+Only system files and services change; what a session reads shows from the next login. An automatic update runs it
+while people work ("unattended": "anytime", since 1.5.4.2: computers still on 1.0.x had to restart with the network
+up to get it).
 """
 
 from __future__ import annotations

@@ -82,12 +82,18 @@ Mỗi migration phải nói nó có được chạy lúc đó không, bằng tr�
   hàng đợi máy in) hoặc chạy `dconf update`, thứ Cinnamon 6.6 không chịu được khi đang chạy. Bản cập nhật tự chạy có
   migration này sẽ chờ đến lúc không ai mở phiên đồ họa. Từ CaramOS 1.5.2.1, nó được cài ở lần khởi động sau, trước
   màn hình đăng nhập (`caramos-ota-boot-update.service`, `auto_update.boot_run`); trong lúc chờ, Trung tâm cập nhật
-  vẫn hiện bản cập nhật.
+  vẫn hiện bản cập nhật. Từ 1.5.4.2 chỉ còn các migration legacy (CaramOS 1.0.2 đến 1.0.12) là loại này.
 
 **Migration mới luôn là `"anytime"`.** Danh sách `nobody-logged-in` đã đóng ở `20261105120000_keep_lotus_settings`
 (CaramOS 1.3.4): việc cập nhật lúc khởi động chỉ diễn ra một lần, với máy từ 1.3.3 trở về trước, và màn hình khởi
 động hứa với người dùng như vậy (owner, 2026-11-27). Migration mới đổi cái người dùng đang nhìn thì để phần đó lại
 cho lần đăng nhập sau như dưới đây.
+
+Từ 1.5.4.2, mười migration timestamp từng là `nobody-logged-in` (`20260715090258_install_control_center` đến
+`20261105120000_keep_lotus_settings`) cũng đổi sang `"anytime"` theo cách dưới đây. Lý do: máy 1.0.x chỉ cài được
+chúng lúc khởi động, và nếu lúc đó chưa có mạng trong 30 giây (Wi-Fi chỉ lưu cho người dùng, mạng chậm) thì máy kẹt
+ở bản cũ mãi. Giờ chúng cài được ngay trong phiên; phần người đang đăng nhập nhìn thấy (panel, Lotus, biểu tượng
+trên màn hình nền) chờ lần đăng nhập sau, còn `dconf update` chờ lần khởi động sau.
 
 Một migration đổi thiết lập riêng của từng người (panel, biểu tượng trên màn hình nền) vẫn là `"anytime"` được nếu nó
 để phần nhìn thấy lại cho lần đăng nhập sau của người đang đăng nhập (`caramos_ota_update/deferred.py`):

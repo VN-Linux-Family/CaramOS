@@ -16,6 +16,12 @@ Two faults of the CaramOS Lotus setup:
 The order changes in /etc/skel and in each profile that is still the CaramOS one (Lotus, then one keyboard
 layout, no layout of their own); any other profile stays as it is. Fcitx writes its profile when it quits,
 so for a logged-in user it is stopped first, the profile written, and Fcitx started again in their session.
+
+An automatic update runs it while people work ("unattended": "anytime", since 1.5.4.2: computers still on 1.0.x
+had to restart with the network up to get it). Fcitx is not stopped under someone typing then: the profile of a
+user who is logged in changes at their next login, before Fcitx starts (deferred.wait_for_login, LOGIN_ACTIONS).
+Fcitx writes the old profile back as the session ends, and the login step reads it again after that. Accounts that
+are not logged in, and every account in an update from the Update Center, change at once as before.
 """
 
 from __future__ import annotations
@@ -29,11 +35,15 @@ import tempfile
 import time
 from pathlib import Path
 
+from caramos_ota_update import deferred
 from caramos_ota_update.context import MigrationContext
 
 start_fcitx = importlib.import_module("caramos_ota_update.migrations.20261022120000_start_fcitx_at_login.migration")
 
 DESCRIPTION = "Keep input method settings and start every session typing Vietnamese"
+MIGRATION = Path(__file__).resolve().parent.name
+# The step a logged-in user's next login runs after an automatic update (LOGIN_ACTIONS, at the end).
+LOGIN_STEP = "vietnamese-first"
 
 SYSTEMD_RUNTIME = Path("/run/systemd/system")
 LOGIN_HELPER = start_fcitx.LOGIN_HELPER
@@ -195,6 +205,8 @@ def _update_user(context: MigrationContext, user: pwd.struct_passwd, systemd: bo
     if new_profile(path) is None:
         context.log(f"the input methods of {user.pw_name} are their own; leave them as they are")
         return
+    if not context.dry_run and deferred.wait_for_login(context, MIGRATION, LOGIN_STEP, user.pw_name, user.pw_uid):
+        return
     environment = start_fcitx.session_environment(user.pw_uid) if systemd else None
     pids = _fcitx_pids(user.pw_uid) if systemd else []
     if context.dry_run:
@@ -225,3 +237,30 @@ def run(context: MigrationContext) -> None:
     systemd = SYSTEMD_RUNTIME.is_dir()
     for user in start_fcitx._desktop_users():
         _update_user(context, user, systemd)
+
+
+# The next login, after an automatic update ----------------------------------------------------------------------
+
+def vietnamese_first_at_login(session: deferred.Session) -> None:
+    """The keyboard layout before Lotus, before Fcitx starts (both editions)."""
+
+    path = session.home / PROFILE
+    if not _owned_file(session.home, path, session.uid):
+        return
+    content = new_profile(path)
+    if content is None:
+        session.log(f"the input methods of {session.username} are their own; leave them as they are")
+        return
+    # Nobody types yet. A Fcitx started already would write the old order back as it quits: it quits first.
+    pids = _fcitx_pids(session.uid)
+    if pids and not _stop(pids):
+        raise RuntimeError("Fcitx did not quit")
+    content = new_profile(path) if _owned_file(session.home, path, session.uid) else None
+    if content is not None:
+        _write_file(path, content, None)
+        session.log(f"{session.username} starts typing Vietnamese: keyboard layout before Lotus in {path}")
+    if pids:
+        session.run(["fcitx5", "-d"])
+
+
+LOGIN_ACTIONS = {LOGIN_STEP: vietnamese_first_at_login}

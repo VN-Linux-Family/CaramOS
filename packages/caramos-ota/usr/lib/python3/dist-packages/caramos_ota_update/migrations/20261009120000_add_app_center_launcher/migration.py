@@ -9,6 +9,12 @@ session user of ISOs built with this migration.
 A launcher that is already there is left alone. The Desktop folder comes from XDG_DESKTOP_DIR in
 ~/.config/user-dirs.dirs (localized names such as "Màn hình nền"); a folder that is a symlink, lies
 outside the home or belongs to someone else is skipped, since this runs as root.
+
+An automatic update runs it while people work ("unattended": "anytime", since 1.5.4.2: computers still on 1.0.x
+had to restart with the network up to get it, and a start without network left them without the App Center).
+The launcher of a user who is logged in then appears at their next login, before the desktop starts
+(deferred.wait_for_login, LOGIN_ACTIONS). Accounts that are not logged in, and every account in an update from the
+Update Center, get it at once as before.
 """
 
 from __future__ import annotations
@@ -19,9 +25,13 @@ import tempfile
 from pathlib import Path
 
 from caramos_ota.app_center import AppCenterUpdateError, update_app_center
+from caramos_ota_update import deferred
 from caramos_ota_update.context import MigrationContext
 
 DESCRIPTION = "Install the App Center and put its launcher on the Desktop"
+MIGRATION = Path(__file__).resolve().parent.name
+# The step a logged-in user's next login runs after an automatic update (LOGIN_ACTIONS, at the end).
+LOGIN_STEP = "desktop-launcher"
 
 PACKAGE = "caramos-app-center"
 LAUNCHER_NAME = "caramos-app-center.desktop"
@@ -66,13 +76,15 @@ def _safe_user_dir(directory: Path, home: Path, uid: int) -> bool:
     return home.resolve() in resolved.parents and resolved.stat().st_uid == uid
 
 
-def _place(context: MigrationContext, content: str, directory: Path, owner: tuple[int, int] | None) -> bool:
+def _place(context, content: str, directory: Path, owner: tuple[int, int] | None) -> bool:
+    """The launcher in the folder; context is a MigrationContext, or the deferred.Session of a login."""
+
     target = directory / LAUNCHER_NAME
     if target.exists() or target.is_symlink():
         context.log(f"keep existing {target}")
         return False
     context.log(f"add App Center launcher {target}")
-    if context.dry_run:
+    if getattr(context, "dry_run", False):
         return True
     # mkstemp creates a new file (O_EXCL) and os.replace renames over the name without following it,
     # so nothing the user put in their folder can redirect this root write.
@@ -110,9 +122,29 @@ def run(context: MigrationContext) -> None:
         _place(context, content, SKEL_DESKTOP, None)
 
     for info in _desktop_users():
+        if not context.dry_run and deferred.wait_for_login(context, MIGRATION, LOGIN_STEP, info.pw_name, info.pw_uid):
+            continue
         home = Path(info.pw_dir)
         directory = desktop_dir(home)
         if not _safe_user_dir(directory, home, info.pw_uid):
             context.log(f"skip {info.pw_name}: no usable Desktop folder at {directory}")
             continue
         _place(context, content, directory, (info.pw_uid, info.pw_gid))
+
+
+# The next login, after an automatic update ----------------------------------------------------------------------
+
+def launcher_at_login(session: deferred.Session) -> None:
+    """The launcher on the user's Desktop, before the desktop starts (both editions)."""
+
+    if not SYSTEM_LAUNCHER.is_file():
+        session.log(f"{SYSTEM_LAUNCHER} is missing; no Desktop launcher")
+        return
+    directory = desktop_dir(session.home)
+    if not _safe_user_dir(directory, session.home, session.uid):
+        session.log(f"no usable Desktop folder at {directory}")
+        return
+    _place(session, SYSTEM_LAUNCHER.read_text(encoding="utf-8"), directory, None)
+
+
+LOGIN_ACTIONS = {LOGIN_STEP: launcher_at_login}

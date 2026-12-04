@@ -14,8 +14,14 @@ This migration
   once; the dot under running apps comes back from the next login. Sizes a user picked stay as they are.
 
 Cinnamon 6.6 crashes when the system dconf database is rebuilt under a running session (see migration
-20261012180000), so while someone is logged in the database waits for a later `dconf update`; each user's
-own setting carries the new size meanwhile.
+20261012180000), so while someone is logged in the database is rebuilt at the next start
+(deferred.dconf_update_at_next_start); each user's own setting carries the new size meanwhile.
+
+An automatic update runs it while people work ("unattended": "anytime", since 1.5.4.2: computers still on 1.0.x
+had to restart with the network up to get it). A user who is logged in then gets the size at their next login,
+before Cinnamon starts (deferred.wait_for_login, LOGIN_ACTIONS); the changes to Cinnamon's files show from the next
+login anyway. Accounts that are not logged in, and every account in an update from the Update Center, change at once
+as before.
 """
 
 from __future__ import annotations
@@ -28,10 +34,14 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from caramos_ota_update import cinnamon_patches
+from caramos_ota_update import cinnamon_patches, deferred
 from caramos_ota_update.context import MigrationContext
+from caramos_ota_update.desktop import CINNAMON
 
 DESCRIPTION = "Restore the CaramOS taskbar after a Cinnamon update and size the middle icons at 32 px"
+MIGRATION = Path(__file__).resolve().parent.name
+# The step a logged-in user's next login runs after an automatic update (LOGIN_ACTIONS, at the end).
+LOGIN_STEP = "middle-icon-size"
 
 KEY = "panel-zone-icon-sizes"
 ICON_SIZES = '[{"panelId": 1, "left": 32, "center": 32, "right": 18}]'
@@ -147,23 +157,29 @@ def _gsettings(username: str, env: dict[str, str], args: list[str]) -> subproces
     return subprocess.run([*command, "gsettings", *args], check=False, capture_output=True, text=True, env=env)
 
 
-def _update_user(context: MigrationContext, username: str, uid: int, home: Path) -> None:
-    env = _user_environment(username, uid, home)
-    current = _gsettings(username, env, ["get", "org.cinnamon", KEY])
+def size_for(gsettings, log, username: str) -> None:
+    """The 32 px middle zone for a user with the CaramOS sizes; gsettings(args) runs gsettings as the user."""
+
+    current = gsettings(["get", "org.cinnamon", KEY])
     if current.returncode != 0:
-        context.log(f"warning: could not read the panel icon sizes of {username}: {current.stderr.strip()}")
+        log(f"warning: could not read the panel icon sizes of {username}: {current.stderr.strip()}")
         return
     if parse_icon_sizes(current.stdout) == json.loads(ICON_SIZES):
-        context.log(f"the middle panel icons of {username} are already 32 px")
+        log(f"the middle panel icons of {username} are already 32 px")
         return
     if not is_caramos_value(current.stdout):
-        context.log(f"{username} picked their own panel icon sizes; leave them as they are")
+        log(f"{username} picked their own panel icon sizes; leave them as they are")
         return
-    result = _gsettings(username, env, ["set", "org.cinnamon", KEY, repr(ICON_SIZES)])
+    result = gsettings(["set", "org.cinnamon", KEY, repr(ICON_SIZES)])
     if result.returncode == 0:
-        context.log(f"sized the middle panel icons of {username} at 32 px")
+        log(f"sized the middle panel icons of {username} at 32 px")
     else:
-        context.log(f"warning: could not set the panel icon sizes of {username}: {result.stderr.strip()}")
+        log(f"warning: could not set the panel icon sizes of {username}: {result.stderr.strip()}")
+
+
+def _update_user(context: MigrationContext, username: str, uid: int, home: Path) -> None:
+    env = _user_environment(username, uid, home)
+    size_for(lambda args: _gsettings(username, env, args), context.log, username)
 
 
 def run(context: MigrationContext) -> None:
@@ -179,8 +195,23 @@ def run(context: MigrationContext) -> None:
     if defaults_changed:
         logged_in = [username for username, uid, _home in users if _session_bus(uid).exists()]
         if logged_in:
-            context.log(f"{', '.join(logged_in)} logged in: dconf update waits, Cinnamon would crash under it")
+            context.log(f"{', '.join(logged_in)} logged in")
+            deferred.dconf_update_at_next_start(context)
         else:
             context.run_command(["dconf", "update"], allow_fail=True)
     for username, uid, home in users:
+        if deferred.wait_for_login(context, MIGRATION, LOGIN_STEP, username, uid):
+            continue
         _update_user(context, username, uid, home)
+
+
+# The next login, after an automatic update ----------------------------------------------------------------------
+
+def size_at_login(session: deferred.Session) -> None:
+    """The middle icon size, before Cinnamon starts."""
+
+    if session.desktop == CINNAMON:
+        size_for(lambda args: session.gsettings(*args), session.log, session.username)
+
+
+LOGIN_ACTIONS = {LOGIN_STEP: size_at_login}

@@ -1,4 +1,12 @@
-"""Timestamp migration for CaramOS 1.0.14: split panel applets into three zones."""
+"""Timestamp migration for CaramOS 1.0.14: split panel applets into three zones.
+
+An automatic update runs it while people work ("unattended": "anytime", since 1.5.4.2: computers still on 1.0.x
+had to restart with the network up to get it). The changes to Cinnamon's files and theme show from the next login
+anyway. Cinnamon 6.6 crashes when the system dconf database is rebuilt under a running session, so with someone
+logged in `dconf update` waits for the next start (deferred.dconf_update_at_next_start), and the panel of a user who
+is logged in changes at their next login, before Cinnamon starts (deferred.wait_for_login, LOGIN_ACTIONS). In an
+update from the Update Center, an open panel changes at once as before.
+"""
 
 from __future__ import annotations
 
@@ -10,9 +18,14 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from caramos_ota_update import deferred
 from caramos_ota_update.context import MigrationContext
+from caramos_ota_update.desktop import CINNAMON
 
 DESCRIPTION = "Split the CaramOS taskbar into three Cinnamon zones"
+MIGRATION = Path(__file__).resolve().parent.name
+# The step a logged-in user's next login runs after an automatic update (LOGIN_ACTIONS, at the end).
+LOGIN_STEP = "three-zones"
 
 APPLET_MENU = "Cinnamenu@json"
 APPLET_TASKLIST = "grouped-window-list@cinnamon.org"
@@ -659,8 +672,9 @@ def _normalize_json_setting(value: str) -> str:
     return "".join(value.strip().strip("'").split())
 
 
-def _reset_previous_override(context: MigrationContext, user: str, env: dict[str, str], key: str) -> None:
-    current = _run_as_user(user, env, ["gsettings", "get", "org.cinnamon", key])
+def _reset_previous_override(context, user: str, env: dict[str, str] | None, key: str, run=None) -> None:
+    run = run or (lambda args: _run_as_user(user, env, args))
+    current = run(["gsettings", "get", "org.cinnamon", key])
     if current.returncode != 0:
         return
     bad = current.stdout.strip() == BAD_PANEL_HEIGHT if key == "panels-height" else (
@@ -668,13 +682,14 @@ def _reset_previous_override(context: MigrationContext, user: str, env: dict[str
     )
     if not bad:
         return
-    result = _run_as_user(user, env, ["gsettings", "reset", "org.cinnamon", key])
+    result = run(["gsettings", "reset", "org.cinnamon", key])
     if result.returncode == 0:
         context.log(f"remove previous taskbar override {key} for live user: {user}")
 
 
-def _set_left_dock_icon_size(context: MigrationContext, user: str, env: dict[str, str]) -> None:
-    current = _run_as_user(user, env, ["gsettings", "get", "org.cinnamon", "panel-zone-icon-sizes"])
+def _set_left_dock_icon_size(context, user: str, env: dict[str, str] | None, run=None) -> None:
+    run = run or (lambda args: _run_as_user(user, env, args))
+    current = run(["gsettings", "get", "org.cinnamon", "panel-zone-icon-sizes"])
     if current.returncode != 0:
         return
     normalized = _normalize_json_setting(current.stdout)
@@ -690,23 +705,14 @@ def _set_left_dock_icon_size(context: MigrationContext, user: str, env: dict[str
         return
     if normalized == _normalize_json_setting(LEFT_DOCK_ICON_SIZES):
         return
-    result = _run_as_user(
-        user,
-        env,
-        [
-            "gsettings",
-            "set",
-            "org.cinnamon",
-            "panel-zone-icon-sizes",
-            repr(LEFT_DOCK_ICON_SIZES),
-        ],
-    )
+    result = run(["gsettings", "set", "org.cinnamon", "panel-zone-icon-sizes", repr(LEFT_DOCK_ICON_SIZES)])
     if result.returncode == 0:
         context.log(f"set native 32px left-zone icon size: {user}")
 
 
-def _set_dock_panel_height(context: MigrationContext, user: str, env: dict[str, str]) -> None:
-    current = _run_as_user(user, env, ["gsettings", "get", "org.cinnamon", "panels-height"])
+def _set_dock_panel_height(context, user: str, env: dict[str, str] | None, run=None) -> None:
+    run = run or (lambda args: _run_as_user(user, env, args))
+    current = run(["gsettings", "get", "org.cinnamon", "panels-height"])
     if current.returncode != 0:
         return
     if current.stdout.strip() not in (
@@ -719,23 +725,19 @@ def _set_dock_panel_height(context: MigrationContext, user: str, env: dict[str, 
         return
     if current.stdout.strip() == DOCK_PANEL_HEIGHT:
         return
-    result = _run_as_user(
-        user,
-        env,
-        ["gsettings", "set", "org.cinnamon", "panels-height", DOCK_PANEL_HEIGHT],
-    )
+    result = run(["gsettings", "set", "org.cinnamon", "panels-height", DOCK_PANEL_HEIGHT])
     if result.returncode == 0:
         context.log(f"set 48px panel height for 8px center-dock insets: {user}")
 
 
-def _apply_layout(context: MigrationContext, user: str, uid: int, home: Path) -> None:
-    env = _session_environment(uid, home)
-    if env is None:
-        return
-    _reset_previous_override(context, user, env, "panel-zone-symbolic-icon-sizes")
-    _set_left_dock_icon_size(context, user, env)
-    _set_dock_panel_height(context, user, env)
-    current = _run_as_user(user, env, ["gsettings", "get", "org.cinnamon", "enabled-applets"])
+def layout_for(context, user: str, run) -> None:
+    """The three zones on the user's panel; run(args) runs a command as the user, context logs (a MigrationContext
+    or a deferred.Session)."""
+
+    _reset_previous_override(context, user, None, "panel-zone-symbolic-icon-sizes", run=run)
+    _set_left_dock_icon_size(context, user, None, run=run)
+    _set_dock_panel_height(context, user, None, run=run)
+    current = run(["gsettings", "get", "org.cinnamon", "enabled-applets"])
     if current.returncode != 0:
         context.log(f"warning: could not read enabled applets for {user}: {current.stderr.strip()}")
         return
@@ -746,9 +748,16 @@ def _apply_layout(context: MigrationContext, user: str, uid: int, home: Path) ->
     if updated == current.stdout.strip():
         context.log(f"three-zone applet layout already active for live user: {user}")
         return
-    result = _run_as_user(user, env, ["gsettings", "set", "org.cinnamon", "enabled-applets", updated])
+    result = run(["gsettings", "set", "org.cinnamon", "enabled-applets", updated])
     if result.returncode == 0:
         context.log(f"split menu, applications, and status applets into three zones for live user: {user}")
+
+
+def _apply_layout(context: MigrationContext, user: str, uid: int, home: Path) -> None:
+    env = _session_environment(uid, home)
+    if env is None:
+        return
+    layout_for(context, user, lambda args: _run_as_user(user, env, args))
 
 
 def run(context: MigrationContext) -> None:
@@ -770,9 +779,16 @@ def run(context: MigrationContext) -> None:
     dconf_changed = _update_system_defaults(context) or dconf_changed
     live_users = _live_desktop_users()
     for user, uid, home in live_users:
+        if deferred.wait_for_login(context, MIGRATION, LOGIN_STEP, user, uid):
+            continue
         _apply_layout(context, user, uid, home)
     if dconf_changed:
-        context.run_command(["dconf", "update"], allow_fail=True)
+        logged_in = [user for user, uid, _home in live_users if deferred.logged_in(uid)]
+        if logged_in:
+            context.log(f"{', '.join(logged_in)} logged in")
+            deferred.dconf_update_at_next_start(context)
+        else:
+            context.run_command(["dconf", "update"], allow_fail=True)
     dock_css_changed = _install_dock_shell_css(
         context,
         running_dot=running_dot_result is not None,
@@ -781,3 +797,15 @@ def run(context: MigrationContext) -> None:
         context.log("three dock shells apply after next Cinnamon login")
     if running_dot_result:
         context.log("running dot applies after next Cinnamon login")
+
+
+# The next login, after an automatic update ----------------------------------------------------------------------
+
+def three_zones_at_login(session: deferred.Session) -> None:
+    """The three zones on the panel, before Cinnamon starts."""
+
+    if session.desktop == CINNAMON:
+        layout_for(session, session.username, session.run)
+
+
+LOGIN_ACTIONS = {LOGIN_STEP: three_zones_at_login}

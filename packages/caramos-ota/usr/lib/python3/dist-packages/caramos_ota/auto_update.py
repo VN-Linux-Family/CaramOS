@@ -37,12 +37,15 @@ Open desktops
     Start Menu is not reloaded, Fcitx is not started), so nothing moves on the screen while someone works. A
     migration whose visible part concerns each user's own settings changes the system at once and leaves that part
     for the next login of each user who is logged in (caramos_ota_update.deferred), and says "anytime" too: Show
-    desktop and the Trash on the desktop (both from 1.5.1) do.
+    desktop and the Trash on the desktop (both from 1.5.1) do. Since 1.5.4.2 so do the ten timestamp migrations of
+    CaramOS 1.0.13 .. 1.3.4 that waited for nobody (a start without the network left 1.0.x computers behind for
+    good); only the legacy migrations (CaramOS 1.0.2 .. 1.0.12) still wait.
 
 At the next start (boot_run)
-    Every migration up to CaramOS 1.3.4 waits for nobody to be logged in, and the daily check runs while someone works
-    (at midnight or soon after the computer starts): computers on 1.3.3 or older never updated by themselves, and on
-    2026-11-27 they were 70 of the 177 computers counted. So an update that waited for open desktops leaves BOOT_FLAG,
+    Every migration up to CaramOS 1.3.4 waited for nobody to be logged in (until 1.5.4.2: now only the legacy ones,
+    for computers older than 1.0.12), and the daily check runs while someone works (at midnight or soon after the
+    computer starts): computers on 1.3.3 or older never updated by themselves, and on 2026-11-27 they were 70 of the
+    177 computers counted. So an update that waited for open desktops leaves BOOT_FLAG,
     and BOOT_UNIT runs `caramos-ota --boot-update` at the next start, after NetworkManager starts and before the login
     screen or any other login (systemd-user-sessions): nobody can be logged in. A line under the start-up animation
     says "Đang cập nhật CaramOS … Đừng tắt máy" with the steps done (Plymouth's two-step theme). Network within

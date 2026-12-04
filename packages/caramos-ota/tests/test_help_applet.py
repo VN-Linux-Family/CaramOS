@@ -346,18 +346,24 @@ class PanelTests(unittest.TestCase):
         self.assertIsNone(migration.updated_defaults("[org/cinnamon]\npanels-height=['1:48']\n"))
         self.assertIsNone(migration.updated_defaults(f"[org/other]\nenabled-applets={self.STOCK}\n"))
 
-    def run_migration(self, dry_run: bool, logged_in: bool = False) -> tuple[str, mock.Mock, mock.Mock]:
+    def run_migration(self, dry_run: bool, logged_in: bool = False,
+                      unattended: bool = False) -> tuple[str, mock.Mock, mock.Mock]:
         with tempfile.TemporaryDirectory() as temp:
             applet = Path(temp) / "applet"
             applet.mkdir()
             (applet / "applet.js").write_text("", encoding="utf-8")
             defaults = Path(temp) / "01-caramos-task17-panel"
             defaults.write_text(f"[org/cinnamon]\nenabled-applets={self.STOCK}\n", encoding="utf-8")
-            bus = Path(temp) / "bus"
+            bus = Path(temp) / "run/1000/bus"
             if logged_in:
+                bus.parent.mkdir(parents=True)
                 bus.touch()
-            context = MigrationContext(dry_run=dry_run)
-            with mock.patch.object(migration, "APPLET_DIR", applet), \
+            flag, queue = Path(temp) / "dconf-update-pending", Path(temp) / "queue"
+            context = MigrationContext(dry_run=dry_run, unattended=unattended)
+            with mock.patch.object(migration.deferred, "DCONF_FLAG", flag), \
+                    mock.patch.object(migration.deferred, "RUNTIME_ROOT", Path(temp) / "run"), \
+                    mock.patch.object(migration.deferred, "QUEUE_DIR", queue), \
+                    mock.patch.object(migration, "APPLET_DIR", applet), \
                     mock.patch.object(migration, "PANEL_DCONF_FILE", defaults), \
                     mock.patch.object(migration, "_desktop_users", return_value=[("caram", 1000, Path(temp))]), \
                     mock.patch.object(migration, "_session_bus", return_value=bus), \
@@ -365,6 +371,8 @@ class PanelTests(unittest.TestCase):
                     mock.patch.object(context, "run_command") as run_command, \
                     mock.patch.object(context, "log"):
                 migration.run(context)
+            self.flag = flag.exists()
+            self.queued = (queue / "1000.json").read_text(encoding="utf-8") if (queue / "1000.json").exists() else ""
             return defaults.read_text(encoding="utf-8"), run_command, add_for_user
 
     def test_run_updates_the_defaults_and_every_user(self) -> None:
@@ -378,7 +386,28 @@ class PanelTests(unittest.TestCase):
         text, run_command, add_for_user = self.run_migration(dry_run=False, logged_in=True)
         self.assertIn(HELP, text)
         run_command.assert_not_called()
+        self.assertTrue(self.flag)   # the next start runs it, before anyone logs in
         self.assertEqual("caram", add_for_user.call_args.args[1])
+
+    def test_an_automatic_update_leaves_a_logged_in_panel_for_the_next_login(self) -> None:
+        text, run_command, add_for_user = self.run_migration(dry_run=False, logged_in=True, unattended=True)
+        self.assertIn(HELP, text)
+        run_command.assert_not_called()
+        self.assertTrue(self.flag)
+        add_for_user.assert_not_called()
+        self.assertIn(f'"action": "{migration.LOGIN_STEP}"', self.queued)
+
+    def test_the_login_step_adds_the_applet_once(self) -> None:
+        answers = [subprocess.CompletedProcess([], 0, self.STOCK + "\n", ""), subprocess.CompletedProcess([], 0, "", "")]
+        session = mock.Mock(desktop="cinnamon", username="caram")
+        session.gsettings.side_effect = answers
+        migration.LOGIN_ACTIONS[migration.LOGIN_STEP](session)
+        set_args = session.gsettings.call_args_list[1].args
+        self.assertEqual(("set", "org.cinnamon", "enabled-applets"), set_args[:3])
+        self.assertIn(HELP, set_args[3])
+        xfce = mock.Mock(desktop="xfce")
+        migration.LOGIN_ACTIONS[migration.LOGIN_STEP](xfce)
+        xfce.gsettings.assert_not_called()
 
     def test_dry_run_changes_nothing(self) -> None:
         text, run_command, add_for_user = self.run_migration(dry_run=True)

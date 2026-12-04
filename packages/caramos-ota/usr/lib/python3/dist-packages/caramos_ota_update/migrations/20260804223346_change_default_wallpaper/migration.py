@@ -1,4 +1,11 @@
-"""Install the CaramOS wallpaper collection and force Sage Mist as default."""
+"""Install the CaramOS wallpaper collection and force Sage Mist as default.
+
+An automatic update runs it while people work ("unattended": "anytime", since 1.5.4.2: computers still on 1.0.x
+had to restart with the network up to get it). A wallpaper someone picked is not forced away under them then: only
+the collection and the default (default.png) change. A desktop that shows the default follows the new file, so it
+turns to Sage Mist at once (seen on a 1.0.11 VM); windows and panels do not move. An update from the Update Center
+forces Sage Mist on open desktops as before.
+"""
 
 from __future__ import annotations
 
@@ -537,7 +544,12 @@ def run(context: MigrationContext) -> None:
     if context.dry_run:
         context.log("force Sage Mist for every active desktop user")
         return
-    for user, uid, home in _live_desktop_users():
+    live_users = _live_desktop_users()
+    if live_users and context.unattended:
+        context.log(f"{', '.join(user for user, _uid, _home in live_users)} logged in: a wallpaper of their own stays "
+                    "(automatic update)")
+        live_users = []
+    for user, uid, home in live_users:
         _apply_to_live_user(context, user, uid, home)
     if changed:
         context.log("CaramOS wallpaper collection is active for desktop and login-screen consumers")

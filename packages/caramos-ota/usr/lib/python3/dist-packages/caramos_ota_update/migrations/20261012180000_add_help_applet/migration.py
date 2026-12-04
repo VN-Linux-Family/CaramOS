@@ -8,8 +8,14 @@ it is; a user who removes the applet later keeps it removed, as this runs once.
 
 Cinnamon 6.6 crashes when the system dconf database is rebuilt (`dconf update`) under a running session:
 cinnamon-launcher starts it again, but the panel blinks and the clock loses its Vietnamese format until
-the next login. While someone is logged in, the database is therefore left for a later `dconf update` and
-each user's panel gets the applet through gsettings, which Cinnamon applies at once.
+the next login. While someone is logged in, the database is therefore rebuilt at the next start
+(deferred.dconf_update_at_next_start) and each user's panel gets the applet through gsettings, which Cinnamon
+applies at once.
+
+An automatic update runs it while people work ("unattended": "anytime", since 1.5.4.2: computers still on 1.0.x
+had to restart with the network up to get it). The panel of a user who is logged in then gets the applet at their
+next login, before Cinnamon starts (deferred.wait_for_login, LOGIN_ACTIONS). Accounts that are not logged in, and
+every account in an update from the Update Center, change at once as before.
 """
 
 from __future__ import annotations
@@ -21,9 +27,14 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from caramos_ota_update import deferred
 from caramos_ota_update.context import MigrationContext
+from caramos_ota_update.desktop import CINNAMON
 
 DESCRIPTION = "Add the Feedback & Help applet to the Cinnamon panel"
+MIGRATION = Path(__file__).resolve().parent.name
+# The step a logged-in user's next login runs after an automatic update (LOGIN_ACTIONS, at the end).
+LOGIN_STEP = "help-applet"
 
 APPLET_UUID = "caramos-help@caramos"
 APPLET_DIR = Path("/usr/share/cinnamon/applets") / APPLET_UUID
@@ -156,24 +167,30 @@ def _gsettings(username: str, env: dict[str, str], args: list[str]) -> subproces
     return subprocess.run([*command, "gsettings", *args], check=False, capture_output=True, text=True, env=env)
 
 
-def _add_for_user(context: MigrationContext, username: str, uid: int, home: Path) -> None:
-    env = _user_environment(username, uid, home)
-    current = _gsettings(username, env, ["get", "org.cinnamon", "enabled-applets"])
+def add_for(gsettings, log, username: str) -> None:
+    """Feedback & Help on the user's panel; gsettings(args) runs gsettings as the user."""
+
+    current = gsettings(["get", "org.cinnamon", "enabled-applets"])
     if current.returncode != 0:
-        context.log(f"warning: could not read the panel of {username}: {current.stderr.strip()}")
+        log(f"warning: could not read the panel of {username}: {current.stderr.strip()}")
         return
     updated = add_applet(current.stdout)
     if updated is None:
-        context.log(f"warning: unexpected panel applets for {username}; leave the panel as it is")
+        log(f"warning: unexpected panel applets for {username}; leave the panel as it is")
         return
     if updated == current.stdout.strip().removeprefix("@as ").lstrip():
-        context.log(f"Feedback & Help is already on the panel of {username}")
+        log(f"Feedback & Help is already on the panel of {username}")
         return
-    result = _gsettings(username, env, ["set", "org.cinnamon", "enabled-applets", updated])
+    result = gsettings(["set", "org.cinnamon", "enabled-applets", updated])
     if result.returncode == 0:
-        context.log(f"added Feedback & Help to the panel of {username}")
+        log(f"added Feedback & Help to the panel of {username}")
     else:
-        context.log(f"warning: could not add Feedback & Help for {username}: {result.stderr.strip()}")
+        log(f"warning: could not add Feedback & Help for {username}: {result.stderr.strip()}")
+
+
+def _add_for_user(context: MigrationContext, username: str, uid: int, home: Path) -> None:
+    env = _user_environment(username, uid, home)
+    add_for(lambda args: _gsettings(username, env, args), context.log, username)
 
 
 def run(context: MigrationContext) -> None:
@@ -188,8 +205,23 @@ def run(context: MigrationContext) -> None:
     if defaults_changed:
         logged_in = [username for username, uid, _home in users if _session_bus(uid).exists()]
         if logged_in:
-            context.log(f"{', '.join(logged_in)} logged in: dconf update waits, Cinnamon would crash under it")
+            context.log(f"{', '.join(logged_in)} logged in")
+            deferred.dconf_update_at_next_start(context)
         else:
             context.run_command(["dconf", "update"], allow_fail=True)
     for username, uid, home in users:
+        if deferred.wait_for_login(context, MIGRATION, LOGIN_STEP, username, uid):
+            continue
         _add_for_user(context, username, uid, home)
+
+
+# The next login, after an automatic update ----------------------------------------------------------------------
+
+def help_at_login(session: deferred.Session) -> None:
+    """Feedback & Help on the panel, before Cinnamon starts."""
+
+    if session.desktop == CINNAMON:
+        add_for(lambda args: session.gsettings(*args), session.log, session.username)
+
+
+LOGIN_ACTIONS = {LOGIN_STEP: help_at_login}

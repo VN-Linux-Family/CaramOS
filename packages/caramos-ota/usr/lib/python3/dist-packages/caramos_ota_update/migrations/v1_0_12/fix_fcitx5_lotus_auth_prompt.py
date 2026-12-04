@@ -1,4 +1,8 @@
-"""Migration for 1.0.12: move Lotus system service enablement out of login."""
+"""Migration for 1.0.12: move Lotus system service enablement out of login.
+
+Nothing changes on an open desktop: an automatic update runs it while people work ("unattended": "anytime" in its
+manifest, since 1.5.4.2: computers still on 1.0.11 had to restart with the network up to get it).
+"""
 
 from __future__ import annotations
 

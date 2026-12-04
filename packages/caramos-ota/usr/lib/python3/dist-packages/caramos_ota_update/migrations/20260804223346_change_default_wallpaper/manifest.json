@@ -1,6 +1,6 @@
 {
   "schema": 2,
-  "unattended": "nobody-logged-in",
+  "unattended": "anytime",
   "desktops": ["cinnamon"],
   "codename": "noble",
   "channel": "stable",

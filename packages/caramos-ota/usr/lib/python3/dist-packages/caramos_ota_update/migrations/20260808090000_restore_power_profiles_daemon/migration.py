@@ -1,4 +1,8 @@
-"""Restore Cinnamon power profiles through power-profiles-daemon."""
+"""Restore Cinnamon power profiles through power-profiles-daemon.
+
+Nothing changes on an open desktop: an automatic update runs it while people work ("unattended": "anytime", since
+1.5.4.2: computers still on 1.0.x had to restart with the network up to get it).
+"""
 
 from __future__ import annotations
 

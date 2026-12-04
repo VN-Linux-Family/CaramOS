@@ -552,8 +552,12 @@ class CliTests(unittest.TestCase):
 class ClassificationTests(unittest.TestCase):
     """Which migrations an automatic update runs while people work (the manifests' "unattended")."""
 
-    # Each changes what someone sees on an open desktop: see their docstrings and caramos_ota.auto_update.
-    WAIT_FOR_NOBODY = {
+    # Until 1.5.4.2 ten migrations (20260715090258 .. 20261105120000) waited for nobody to be logged in, so a computer
+    # still on 1.0.x installed them only at a start with the network up, and a start without it left the computer
+    # behind for good. They run while people work now and leave what shows for the next login
+    # (caramos_ota_update.deferred). So does the legacy v1_0_12 (Lotus helpers only); the older legacy migrations
+    # (CaramOS 1.0.2 .. 1.0.11) still wait, for computers older than 1.0.11.
+    CONVERTED = (
         "20260715090258_install_control_center",
         "20260803120000_apply_three_dock_taskbar",
         "20260804223346_change_default_wallpaper",
@@ -564,7 +568,7 @@ class ClassificationTests(unittest.TestCase):
         "20261012180000_add_help_applet",
         "20261018120000_restore_taskbar_after_cinnamon_update",
         "20261105120000_keep_lotus_settings",
-    }
+    )
 
     def test_every_timestamp_migration_says_when_it_may_run(self) -> None:
         for manifest in sorted(MIGRATIONS.glob("2*/manifest.json")):
@@ -572,22 +576,32 @@ class ClassificationTests(unittest.TestCase):
                 raw = json.loads(manifest.read_text(encoding="utf-8"))
                 self.assertIn(raw.get("unattended"), (ANYTIME, NOBODY_LOGGED_IN))
 
-    def test_the_migrations_that_change_open_desktops_wait(self) -> None:
+    def test_no_timestamp_migration_waits_for_nobody_to_be_logged_in(self) -> None:
+        # The update at start-up (caramos-ota-boot-update.service) is left to computers older than 1.0.12. A migration
+        # leaves what shows for the next login instead (caramos_ota_update.deferred, MIGRATIONS.md).
         catalog = {item.migration_id: item for item in discover_migrations()}
-        waiting = {migration_id for migration_id, item in catalog.items()
-                   if not item.legacy and item.unattended == NOBODY_LOGGED_IN}
-        self.assertEqual(self.WAIT_FOR_NOBODY, waiting)
-        self.assertTrue(all(item.unattended == NOBODY_LOGGED_IN for item in catalog.values() if item.legacy))
+        waiting = [migration_id for migration_id, item in catalog.items()
+                   if not item.legacy and item.unattended == NOBODY_LOGGED_IN]
+        self.assertEqual([], waiting)
+        self.assertEqual(ANYTIME, catalog["v1_0_12"].unattended)
+        self.assertTrue(all(item.unattended == NOBODY_LOGGED_IN for item in catalog.values()
+                            if item.legacy and item.migration_id != "v1_0_12"))
+        for migration_id in self.CONVERTED:
+            self.assertEqual(ANYTIME, catalog[migration_id].unattended, migration_id)
 
-    def test_no_new_migration_waits_for_nobody_to_be_logged_in(self) -> None:
-        # Closed at 1.3.4: the update at start-up (caramos-ota-boot-update.service) happens once, to computers on 1.3.3
-        # or older, and the start-up screen tells users so (owner, 2026-11-27). A new migration leaves what shows for
-        # the next login instead (caramos_ota_update.deferred, MIGRATIONS.md).
-        last = max(self.WAIT_FOR_NOBODY)
-        later = [item.migration_id for item in discover_migrations()
-                 if not item.legacy and item.migration_id > last and item.unattended == NOBODY_LOGGED_IN]
-        self.assertEqual([], later)
-        self.assertEqual("20261105120000_keep_lotus_settings", last)
+    def test_the_converted_migrations_leave_open_desktops_for_the_next_login(self) -> None:
+        # Each one that changes a user's own settings queues a login step for a logged-in user (its LOGIN_ACTIONS);
+        # the others change only system files, services, or nothing a running session shows.
+        system_only = {"20260804223346_change_default_wallpaper", "20260808090000_restore_power_profiles_daemon",
+                       "20261010120100_lighten_desktop_session"}
+        for migration_id in self.CONVERTED:
+            with self.subTest(migration=migration_id):
+                source = (MIGRATIONS / migration_id / "migration.py").read_text(encoding="utf-8")
+                self.assertIn("1.5.4.2", source)
+                if migration_id in system_only:
+                    continue
+                self.assertIn("deferred.wait_for_login(", source)
+                self.assertIn("LOGIN_ACTIONS = {LOGIN_STEP:", source)
 
     def test_a_manifest_without_it_waits_and_a_wrong_value_is_refused(self) -> None:
         tmp = Path(tempfile.mkdtemp())

@@ -228,8 +228,12 @@ class PinsTests(Deferred):
     def test_the_login_step_cleans_the_desktop_and_pins_before_cinnamon_starts(self) -> None:
         session = SimpleNamespace(desktop="cinnamon", username="caram", uid=os.getuid(), home=self.home,
                                   log=mock.Mock(), run=lambda args: done(STOCK_APPLETS))
-        with mock.patch.object(pins, "_effective_stock_pins", return_value=list(pins.TARGET_PINNED_APPS)):
+        # A login step runs as the user, never as root (the package build runs the tests as root).
+        with mock.patch.object(pins, "_effective_stock_pins", return_value=list(pins.TARGET_PINNED_APPS)), \
+                mock.patch.object(pins.os, "geteuid", return_value=1000), \
+                mock.patch.object(pins.shutil, "chown") as chown:
             pins.LOGIN_ACTIONS["pins-and-desktop"](session)
+        chown.assert_not_called()
         self.assertFalse(self.shortcut.exists())
         config = self.home / ".config/cinnamon/spices/grouped-window-list@cinnamon.org/1.json"
         pinned = json.loads(config.read_text(encoding="utf-8"))["pinned-apps"]["value"]

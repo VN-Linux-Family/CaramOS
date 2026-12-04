@@ -86,6 +86,27 @@ class AdminStateTests(Fixture):
         signed = json.loads((self.state / admin.SIGNED).read_text(encoding="utf-8"))
         self.assertEqual(second, protocol.verify_signed_policy(signed, protocol.public_bytes(self.key)))
 
+    def test_a_new_admin_name_signs_the_settings_again(self) -> None:
+        draft = {"settings": {"folders": {"share": "smb://nas/nhanvien/%u", "tidy": True}}}
+        first = self.save(draft)
+        self.assertEqual("quan-ly", first["admin"])
+        # The same machine starting again: nothing to do.
+        self.assertFalse(server.rename(self.state, self.key, "quan-ly", self.box))
+        # The role was handed over to another machine (its state restored there): the settings are signed again
+        # under the new name, one serial up, and verify with the same key.
+        self.assertTrue(server.rename(self.state, self.key, "may-quan-ly-moi", self.box))
+        signed = json.loads((self.state / admin.SIGNED).read_text(encoding="utf-8"))
+        again = protocol.verify_signed_policy(signed, protocol.public_bytes(self.key))
+        self.assertEqual("may-quan-ly-moi", again["admin"])
+        self.assertEqual(first["serial"] + 1, again["serial"])
+        self.assertEqual(first["settings"], again["settings"])
+        self.assertFalse(server.rename(self.state, self.key, "may-quan-ly-moi", self.box))
+        # No box key yet, or nothing saved yet: nothing is signed.
+        self.assertFalse(server.rename(self.state, self.key, "khac", None))
+        empty = self.root / "empty-state"
+        empty.mkdir()
+        self.assertFalse(server.rename(empty, self.key, "khac", self.box))
+
     def test_save_policy_checks_everything(self) -> None:
         with self.assertRaises(protocol.ProtocolError):  # a picture never copied in
             self.save({"settings": {"wallpaper": {"default": "a" * 64, "periods": [], "lock": False}}})

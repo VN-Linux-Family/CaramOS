@@ -388,6 +388,25 @@ def resign(state: Path, key: Any, name: str, machine_id: str, department: str | 
     return True
 
 
+def rename(state: Path, key: Any, name: str, box_private: bytes | None) -> bool:
+    """The stored policy names another admin machine: the role was handed over to this machine (PROTOCOL.md part 4)
+    or its host name changed. The same settings are signed again (serial + 1) with this machine's name, so that the
+    employee machines show the admin they are connected to (they take the name of a policy signed with the pinned
+    key). Called with locked(state) when the server starts; whether it signed."""
+
+    policy = admin.read_policy(state)
+    if not policy.get("serial") or box_private is None or policy.get("admin") == name[:64]:
+        return False
+    try:
+        saved = admin.save_policy(admin.draft_from_policy(policy), key, name, state, box_private=box_private)
+    except (protocol.ProtocolError, OSError) as exc:
+        LOG.warning("could not sign the policy again as %s: %s", name, exc)
+        return False
+    LOG.info("signed the policy again as serial %d: it named the admin %r, this machine is %r", saved["serial"],
+             policy.get("admin"), name)
+    return True
+
+
 def magic_packet(mac: str) -> bytes:
     return b"\xff" * 6 + bytes.fromhex(mac.replace(":", "")) * 16
 
@@ -880,6 +899,9 @@ def main(argv: list[str] | None = None) -> int:
     state = Admin(key, socket.gethostname().split(".")[0])
     if state.box_private() is None:
         LOG.warning("no box key yet: paired machines cannot authenticate until the window saves once")
+    else:
+        with locked(state.state):
+            rename(state.state, key, state.name, state.box_private())
     udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     udp.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     udp.bind(("0.0.0.0", protocol.UDP_PORT))

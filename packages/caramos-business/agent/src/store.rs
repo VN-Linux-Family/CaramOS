@@ -225,14 +225,26 @@ pub fn admin_url(ip: Ipv4Addr, port: u16) -> String {
 
 /// Writes `url` as agent.json's admin_url, keeping its other fields as they are and its mode, 0600.
 pub fn save_admin_url(path: &Path, url: &str) -> Result<(), String> {
+    save_fields(path, &[("admin_url", url)], 0o600)
+}
+
+/// Writes `name` as agent.json's admin_name, keeping its other fields as they are and its mode, 0600.
+pub fn save_admin_name(path: &Path, name: &str) -> Result<(), String> {
+    save_fields(path, &[("admin_name", name)], 0o600)
+}
+
+/// Sets text `fields` in the JSON object of `path`, keeping its other fields, written atomically with `mode`.
+fn save_fields(path: &Path, fields: &[(&str, &str)], mode: u32) -> Result<(), String> {
     let data = read_limited(path, MAX_CONFIG).map_err(|error| format!("cannot read {}: {error}", path.display()))?;
     let mut value: serde_json::Value =
         serde_json::from_slice(&data).map_err(|error| format!("{} is not JSON: {error}", path.display()))?;
     let object = value.as_object_mut().ok_or_else(|| format!("{} is not a JSON object", path.display()))?;
-    object.insert("admin_url".to_string(), serde_json::Value::String(url.to_string()));
+    for (key, text) in fields {
+        object.insert(key.to_string(), serde_json::Value::String(text.to_string()));
+    }
     let mut text = serde_json::to_string_pretty(&value).map_err(|error| error.to_string())?;
     text.push('\n');
-    write_atomic(path, text.as_bytes(), 0o600).map_err(|error| format!("cannot write {}: {error}", path.display()))
+    write_atomic(path, text.as_bytes(), mode).map_err(|error| format!("cannot write {}: {error}", path.display()))
 }
 
 /// /var/lib/caramos-business/agent: the last policy that passed the checks, and its files.
@@ -256,6 +268,27 @@ impl Store {
 
     pub fn effective_path(&self) -> PathBuf {
         self.dir.join("effective.json")
+    }
+
+    /// The public `admin.json` (0644) that the helper writes at pairing, for the window: who this machine is
+    /// paired with.
+    pub fn public_admin_path(&self) -> PathBuf {
+        self.dir.join("admin.json")
+    }
+
+    /// Brings the public admin.json's `admin_name` and `admin_url` up to date (the admin moved or was renamed),
+    /// keeping its other fields. Nothing is written when the file does not exist or already says so.
+    pub fn refresh_public_admin(&self, name: &str, url: &str) -> Result<(), String> {
+        let path = self.public_admin_path();
+        let current = match read_limited(&path, MAX_CONFIG) {
+            Ok(data) => serde_json::from_slice::<serde_json::Value>(&data).unwrap_or_default(),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
+            Err(error) => return Err(format!("cannot read {}: {error}", path.display())),
+        };
+        if current["admin_name"].as_str() == Some(name) && current["admin_url"].as_str() == Some(url) {
+            return Ok(());
+        }
+        save_fields(&path, &[("admin_name", name), ("admin_url", url)], 0o644)
     }
 
     /// What the daemon changed on the system, to put it back (PROTOCOL.md part 2 "Files").
@@ -430,6 +463,42 @@ mod tests {
         assert_eq!(config.admin_port, 47022);
         assert!(AgentConfig::parse(&config_json("http://192.168.1.10:47022", "0000000000000000")).is_err());
         assert!(AgentConfig::parse(&config_json("ftp://x", "")).is_err());
+    }
+
+    #[test]
+    fn admin_name_update_keeps_the_rest() {
+        let root = TempDir::new("admin-name");
+        let path = root.path().join("agent.json");
+        write_atomic(&path, config_json("http://192.168.1.10:47022", "").as_bytes(), 0o600).unwrap();
+        save_admin_name(&path, "may-quan-ly-moi").unwrap();
+        let config = AgentConfig::load(&path).unwrap().unwrap();
+        assert_eq!(config.admin_name, "may-quan-ly-moi");
+        assert_eq!(config.admin_url, "http://192.168.1.10:47022");
+        let value: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+        assert_eq!(value["paired"], "kept");
+        assert_eq!(fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
+    }
+
+    #[test]
+    fn the_public_admin_file_follows_the_admin() {
+        let root = TempDir::new("public-admin");
+        let store = Store::new(root.path());
+        // Not paired by the helper (no public file): nothing is written.
+        store.refresh_public_admin("may-quan-ly-moi", "http://192.168.1.77:47022").unwrap();
+        assert!(!store.public_admin_path().exists());
+        let public = r#"{"admin_name": "may-quan-ly", "admin_url": "http://192.168.1.10:47022", "fingerprint": "56475aa75463474c",
+                         "machine_id": "0f8fad5b-d9cb-469f-a165-70867728950e"}"#;
+        write_atomic(&store.public_admin_path(), public.as_bytes(), 0o644).unwrap();
+        let before = fs::metadata(store.public_admin_path()).unwrap().modified().unwrap();
+        store.refresh_public_admin("may-quan-ly", "http://192.168.1.10:47022").unwrap();
+        assert_eq!(fs::metadata(store.public_admin_path()).unwrap().modified().unwrap(), before, "unchanged: not rewritten");
+        store.refresh_public_admin("may-quan-ly-moi", "http://192.168.1.77:47022").unwrap();
+        let value: serde_json::Value = serde_json::from_slice(&fs::read(store.public_admin_path()).unwrap()).unwrap();
+        assert_eq!(value["admin_name"], "may-quan-ly-moi");
+        assert_eq!(value["admin_url"], "http://192.168.1.77:47022");
+        assert_eq!(value["fingerprint"], "56475aa75463474c");
+        assert_eq!(value["machine_id"], "0f8fad5b-d9cb-469f-a165-70867728950e");
+        assert_eq!(fs::metadata(store.public_admin_path()).unwrap().permissions().mode() & 0o777, 0o644);
     }
 
     #[test]

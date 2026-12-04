@@ -1985,3 +1985,17 @@ discovery, as after a restore (part 2, "Admin backup and restore"), since the ke
 - **What can be lost:** what reaches the old admin between the copy and `done` (seconds) stays on the old machine.
   Check-ins and inventories come again at the machines' next check-in; a help request sent in those seconds is lost.
 
+### The admin's name after a handover (0.4.1)
+
+In 0.4.0 the employee window kept the old admin's name and address after a handover: the agent writes `admin_name`
+(agent.json) and the public `admin.json` only at pairing, and the new admin served the policy the old one had signed,
+whose `"admin"` is the old hostname.
+
+- **Admin server:** at start, when the signed policy's `"admin"` is not its own hostname (cut to 64 characters), it
+  signs the settings again with `admin.draft_from_policy` and `admin.save_policy` (next serial, same settings). It
+  skips this without a serial or without the box key, and logs why.
+- **Agent:** every round, after the policy is verified, a non-empty `"admin"` (at most 64 characters, no control
+  characters) that differs from `admin_name` replaces it in agent.json. The agent then refreshes
+  `/var/lib/caramos-business/agent/admin.json` (0644) with `admin_name` and `admin_url` when the file exists and
+  either differs; its other fields stay. An agent before 0.4.1 ignores the field, as before.
+

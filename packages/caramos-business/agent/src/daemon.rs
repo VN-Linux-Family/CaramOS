@@ -262,6 +262,12 @@ fn find_moved_admin(config: &AgentConfig, auth: &Auth) -> Option<(std::net::Ipv4
     })
 }
 
+/// The admin name to keep when a verified policy names the admin `signed` and agent.json says `stored`: None when
+/// they agree or the policy names none.
+pub fn renamed_admin(stored: &str, signed: &str) -> Option<String> {
+    (!signed.is_empty() && signed != stored).then(|| signed.to_string())
+}
+
 /// Whether `url` serves a policy, or a removal notice, signed with `key` (the request signed with `auth`).
 pub fn serves_signed_policy(url: &str, key: &[u8; 32], auth: &Auth) -> bool {
     match Admin::with_auth(url, auth.clone()).signed_policy() {
@@ -979,6 +985,18 @@ impl Daemon {
             Fetched::Pending | Fetched::Removed(_) => unreachable!("handled above"),
         });
         let proven = outcome.as_ref().map_or_else(Failure::admin_proven, |_| true);
+        // The stored policy passed the signature check with the pinned key: its admin name is the one to show (the
+        // role may have moved to another machine, PROTOCOL.md part 4). The window reads the public admin.json.
+        if let Some(name) = self.store.load().and_then(|(_, policy)| renamed_admin(&config.admin_name, &policy.admin)) {
+            log!("the admin machine is called {name} now (it was {})", config.admin_name);
+            if let Err(error) = store::save_admin_name(&self.paths.config, &name) {
+                log!("{error}");
+            }
+            config.admin_name = name;
+        }
+        if let Err(error) = self.store.refresh_public_admin(&config.admin_name, &config.admin_url) {
+            log!("{error}");
+        }
         let current = Current::load(config, box_key, &self.store);
         *lock(&self.current) = Some(current.clone());
         let file = current.effective_file();
@@ -2271,6 +2289,14 @@ mod tests {
     use super::*;
     use crate::settings::{Schedule, Snapshots};
     use crate::testutil::TempDir;
+
+    #[test]
+    fn the_signed_admin_name_wins() {
+        assert_eq!(renamed_admin("may-quan-ly", "may-quan-ly-moi"), Some("may-quan-ly-moi".to_string()));
+        assert_eq!(renamed_admin("may-quan-ly", "may-quan-ly"), None);
+        assert_eq!(renamed_admin("may-quan-ly", ""), None, "a policy without a name keeps the stored one");
+        assert_eq!(renamed_admin("", "quan-ly"), Some("quan-ly".to_string()));
+    }
 
     fn test_daemon(root: &Path) -> Daemon {
         let paths = Paths {

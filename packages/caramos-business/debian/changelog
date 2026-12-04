@@ -1,3 +1,17 @@
+caramos-business (0.4.1) noble; urgency=medium
+
+  * After a handover the employee machines show the new admin machine's
+    name and address. Before, their window kept "Connected to <the old
+    admin>" and its address, because the agent wrote both only at pairing,
+    and the new admin served the policy the old one had signed.
+    - The admin server signs the settings again at start when the name in
+      them is not its own hostname (same settings, next serial).
+    - The agent takes the admin's name from the signed policy (the field
+      "admin"), keeps it in agent.json and refreshes the employee window's
+      admin.json with the name and the address it now reaches.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Fri, 04 Dec 2026 12:00:00 +0700
+
 caramos-business (0.4.0) noble; urgency=medium
 
   * Hand the admin role over to another machine (PROTOCOL.md part 4). On

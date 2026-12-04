@@ -103,6 +103,9 @@ pub struct MachineEntry {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Policy {
     pub serial: u64,
+    /// The admin machine's name as it signed the policy (`"admin"`, its host name). After the admin role moved to
+    /// another machine (PROTOCOL.md part 4) this is how the employee machines learn the new name. Empty when absent.
+    pub admin: String,
     /// The admin's X25519 public key: this machine's requests and secrets are keyed with it. Taken from a verified
     /// policy (or, before the first one, from agent.json, which the pairing wrote: see store.rs).
     pub admin_box_key: [u8; 32],
@@ -119,6 +122,8 @@ pub fn parse(text: &str) -> Result<Policy, PolicyError> {
     #[derive(Deserialize)]
     struct Raw {
         serial: u64,
+        #[serde(default)]
+        admin: Value,
         admin_box_key: String,
         #[serde(default)]
         files: BTreeMap<String, FileEntry>,
@@ -154,6 +159,8 @@ pub fn parse(text: &str) -> Result<Policy, PolicyError> {
     let admin_box_key = crypto::decode_key32(&raw.admin_box_key, "admin_box_key").map_err(PolicyError)?;
     let policy = Policy {
         serial: raw.serial,
+        // Only a name to show: one that is not a short plain text is left out rather than refusing the policy.
+        admin: raw.admin.as_str().filter(|name| is_admin_name(name)).unwrap_or_default().to_string(),
         admin_box_key,
         files: raw.files,
         settings: raw.settings,
@@ -170,6 +177,12 @@ pub fn is_machine_id(text: &str) -> bool {
     let groups: Vec<&str> = text.split('-').collect();
     groups.len() == 5
         && groups.iter().zip([8, 4, 4, 4, 12]).all(|(group, len)| group.len() == len && group.bytes().all(|b| b.is_ascii_hexdigit()))
+}
+
+/// Whether a text can be shown as the admin machine's name: 1 to 64 characters, no control characters (the admin
+/// writes at most 64, `admin.py` `build_policy`).
+pub fn is_admin_name(text: &str) -> bool {
+    !text.trim().is_empty() && text.chars().count() <= 64 && !text.chars().any(char::is_control)
 }
 
 /// A department id, `[a-z0-9-]{1,32}`.
@@ -353,6 +366,20 @@ impl Wallpaper {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_admin_name_is_read_and_a_bad_one_left_out() {
+        let with = |admin: &str| parse(&format!(r#"{{"format": {FORMAT}, "serial": 3, "admin": {admin}, "admin_box_key": "{BOX}"}}"#));
+        assert_eq!(with(r#""may-quan-ly-moi""#).unwrap().admin, "may-quan-ly-moi");
+        assert_eq!(with(r#""Kế toán""#).unwrap().admin, "Kế toán");
+        let none = parse(&format!(r#"{{"format": {FORMAT}, "serial": 3, "admin_box_key": "{BOX}"}}"#)).unwrap();
+        assert_eq!(none.admin, "");
+        // Only a name to show: a strange one is dropped, the policy itself still counts.
+        for bad in [r#""""#, r#""   ""#, r#""a\nb""#, r#"5"#, r#"null"#, &format!(r#""{}""#, "x".repeat(65))] {
+            assert_eq!(with(bad).unwrap().admin, "", "{bad}");
+        }
+        assert_eq!(with(&format!(r#""{}""#, "é".repeat(64))).unwrap().admin.chars().count(), 64);
+    }
 
     const A: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
     const B: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";

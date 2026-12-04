@@ -18,6 +18,7 @@ from .apt import (
     install_packages,
     installed_version,
     is_installed,
+    mend_package_scripts,
     print_repair_result,
     remove_package,
     repair_apt,
@@ -131,6 +132,14 @@ def update_own_apps() -> None:
         update_installed_own_apps()
 
 
+def finish_outside_packages() -> None:
+    """WPS Office left half-configured by its own scripts (ticket H-1252) failed every apt-get run: repaired and
+    finished, after self_update_ota_if_needed for the same reason as update_own_apps."""
+
+    with finishing_before_stopping("finishing an unfinished install"):
+        mend_package_scripts()
+
+
 def run_migration_update(target_version: str, *, dry_run: bool, unattended: bool = False) -> None:
     """Invoke caramos-ota-update for the target CaramOS version."""
 
@@ -228,6 +237,8 @@ def do_repair() -> None:
     print("──────────────────\n")
     log_info("Starting repair")
 
+    # WPS Office's scripts stopped dpkg --configure -a too (ticket H-1252).
+    mend_package_scripts()
     print("Running dpkg --configure -a ...")
     print_repair_result(repair_dpkg(), "dpkg configure completed", "dpkg configure had errors")
 
@@ -435,6 +446,7 @@ def main(argv: list[str] | None = None) -> int:
             skip_self_update=args.skip_self_update,
             reexec_args=["caramos-ota", "--check", "--skip-self-update"],
         )
+        finish_outside_packages()
         update_own_apps()
         zalo_update.resume_in_background()
         state["last_check"] = now_iso()
@@ -462,6 +474,7 @@ def main(argv: list[str] | None = None) -> int:
                 skip_self_update=args.skip_self_update,
                 reexec_args=reexec_args,
             )
+            finish_outside_packages()
             update_own_apps()
             zalo_update.resume_in_background()
             state["last_check"] = now_iso()

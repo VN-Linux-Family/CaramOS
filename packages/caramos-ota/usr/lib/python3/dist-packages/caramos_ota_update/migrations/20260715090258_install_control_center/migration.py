@@ -1,4 +1,12 @@
-"""Timestamp migration for 1.0.13: install CaramOS Control Center applet."""
+"""Timestamp migration for 1.0.13: install CaramOS Control Center applet.
+
+An automatic update runs it while people work ("unattended": "anytime", since 1.5.4.2: computers still on 1.0.x
+had to restart with the network up to get it). Cinnamon 6.6 crashes when the system dconf database is rebuilt under
+a running session, so with someone logged in `dconf update` waits for the next start
+(deferred.dconf_update_at_next_start), and the panel of a user who is logged in changes at their next login, before
+Cinnamon starts (deferred.wait_for_login, LOGIN_ACTIONS). Accounts that are not logged in, and every account in an
+update from the Update Center, change at once as before.
+"""
 
 from __future__ import annotations
 
@@ -11,9 +19,14 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from caramos_ota_update import deferred
 from caramos_ota_update.context import MigrationContext
+from caramos_ota_update.desktop import CINNAMON
 
 DESCRIPTION = "Install CaramOS Control Center Cinnamon applet"
+MIGRATION = Path(__file__).resolve().parent.name
+# The step a logged-in user's next login runs after an automatic update (LOGIN_ACTIONS, at the end).
+LOGIN_STEP = "control-center"
 
 APPLET_UUID = "caramos-control-center@caramos"
 REPLACED_APPLET_UUIDS = frozenset(
@@ -301,41 +314,46 @@ def _update_system_defaults(context: MigrationContext) -> bool:
     return True
 
 
-def _apply_to_user(context: MigrationContext, username: str, uid: int, home: Path) -> None:
-    env = _user_environment(username, uid, home)
+def apply_for(gsettings, log, username: str) -> None:
+    """The Control Center on the user's panel and no Blueman tray icon; gsettings(args) runs gsettings as the user."""
 
-    current = _run_gsettings(username, env, ["get", "org.cinnamon", "enabled-applets"])
+    current = gsettings(["get", "org.cinnamon", "enabled-applets"])
     if current.returncode != 0:
-        context.log(f"warning: could not read Cinnamon applets for {username}: {current.stderr.strip()}")
+        log(f"warning: could not read Cinnamon applets for {username}: {current.stderr.strip()}")
     else:
         updated_applets = _update_enabled_applets(current.stdout)
         if updated_applets is None:
-            context.log(f"warning: unexpected enabled-applets format for {username}; skip Control Center panel update")
+            log(f"warning: unexpected enabled-applets format for {username}; skip Control Center panel update")
         elif updated_applets == current.stdout.strip():
-            context.log(f"kept existing Control Center panel layout for user: {username}")
+            log(f"kept existing Control Center panel layout for user: {username}")
         else:
-            result = _run_gsettings(username, env, ["set", "org.cinnamon", "enabled-applets", updated_applets])
+            result = gsettings(["set", "org.cinnamon", "enabled-applets", updated_applets])
             if result.returncode == 0:
-                context.log(f"enabled Control Center and removed redundant network, sound, and power applets for: {username}")
+                log(f"enabled Control Center and removed redundant network, sound, and power applets for: {username}")
             else:
-                context.log(f"warning: could not update Control Center panel for {username}: {result.stderr.strip()}")
+                log(f"warning: could not update Control Center panel for {username}: {result.stderr.strip()}")
 
-    plugins = _run_gsettings(username, env, ["get", "org.blueman.general", "plugin-list"])
+    plugins = gsettings(["get", "org.blueman.general", "plugin-list"])
     if plugins.returncode != 0:
-        context.log(f"warning: could not read Blueman plugins for {username}: {plugins.stderr.strip()}")
+        log(f"warning: could not read Blueman plugins for {username}: {plugins.stderr.strip()}")
         return
     updated_plugins = _update_blueman_plugins(plugins.stdout)
     if updated_plugins is None:
-        context.log(f"warning: unexpected Blueman plugin-list format for {username}; keep current plugins")
+        log(f"warning: unexpected Blueman plugin-list format for {username}; keep current plugins")
         return
     if updated_plugins == plugins.stdout.strip():
-        context.log(f"kept Blueman tray icon disabled for user: {username}")
+        log(f"kept Blueman tray icon disabled for user: {username}")
         return
-    result = _run_gsettings(username, env, ["set", "org.blueman.general", "plugin-list", updated_plugins])
+    result = gsettings(["set", "org.blueman.general", "plugin-list", updated_plugins])
     if result.returncode == 0:
-        context.log(f"disabled redundant Blueman tray icon for user: {username}")
+        log(f"disabled redundant Blueman tray icon for user: {username}")
     else:
-        context.log(f"warning: could not disable Blueman tray icon for {username}: {result.stderr.strip()}")
+        log(f"warning: could not disable Blueman tray icon for {username}: {result.stderr.strip()}")
+
+
+def _apply_to_user(context: MigrationContext, username: str, uid: int, home: Path) -> None:
+    env = _user_environment(username, uid, home)
+    apply_for(lambda args: _run_gsettings(username, env, args), context.log, username)
 
 
 def run(context: MigrationContext) -> None:
@@ -348,9 +366,29 @@ def run(context: MigrationContext) -> None:
         return
 
     _install_applet(context)
+    users = _desktop_users()
     defaults_changed = _update_system_defaults(context)
     if defaults_changed:
-        context.run_command(["dconf", "update"], allow_fail=True)
+        logged_in = [username for username, uid, _home in users if deferred.logged_in(uid)]
+        if logged_in:
+            context.log(f"{', '.join(logged_in)} logged in")
+            deferred.dconf_update_at_next_start(context)
+        else:
+            context.run_command(["dconf", "update"], allow_fail=True)
 
-    for username, uid, home in _desktop_users():
+    for username, uid, home in users:
+        if deferred.wait_for_login(context, MIGRATION, LOGIN_STEP, username, uid):
+            continue
         _apply_to_user(context, username, uid, home)
+
+
+# The next login, after an automatic update ----------------------------------------------------------------------
+
+def control_center_at_login(session: deferred.Session) -> None:
+    """The Control Center on the panel, before Cinnamon starts."""
+
+    if session.desktop == CINNAMON:
+        apply_for(lambda args: session.gsettings(*args), session.log, session.username)
+
+
+LOGIN_ACTIONS = {LOGIN_STEP: control_center_at_login}

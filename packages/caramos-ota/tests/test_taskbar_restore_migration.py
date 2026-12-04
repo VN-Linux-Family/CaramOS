@@ -104,16 +104,21 @@ class IconSizeTests(unittest.TestCase):
 
 
 class RunTests(unittest.TestCase):
-    def run_migration(self, *, dry_run: bool = False, logged_in: bool = False,
+    def run_migration(self, *, dry_run: bool = False, logged_in: bool = False, unattended: bool = False,
                       restore_error: Exception | None = None) -> tuple[str, mock.Mock, mock.Mock, mock.Mock]:
         with tempfile.TemporaryDirectory() as temp:
             defaults = Path(temp) / "01-caramos-task17-panel"
             defaults.write_text(f"[org/cinnamon]\npanel-zone-icon-sizes={OLD}\n", encoding="utf-8")
-            bus = Path(temp) / "bus"
+            bus = Path(temp) / "run/1000/bus"
             if logged_in:
+                bus.parent.mkdir(parents=True)
                 bus.touch()
-            context = MigrationContext(dry_run=dry_run)
-            with mock.patch.object(migration, "DCONF_DEFAULT_FILES", (defaults, Path(temp) / "missing")), \
+            flag, queue = Path(temp) / "dconf-update-pending", Path(temp) / "queue"
+            context = MigrationContext(dry_run=dry_run, unattended=unattended)
+            with mock.patch.object(migration.deferred, "DCONF_FLAG", flag), \
+                    mock.patch.object(migration.deferred, "RUNTIME_ROOT", Path(temp) / "run"), \
+                    mock.patch.object(migration.deferred, "QUEUE_DIR", queue), \
+                    mock.patch.object(migration, "DCONF_DEFAULT_FILES", (defaults, Path(temp) / "missing")), \
                     mock.patch.object(migration, "_desktop_users", return_value=[("caram", 1000, Path(temp))]), \
                     mock.patch.object(migration, "_session_bus", return_value=bus), \
                     mock.patch.object(migration.cinnamon_patches, "restore", side_effect=restore_error) as restore, \
@@ -121,6 +126,8 @@ class RunTests(unittest.TestCase):
                     mock.patch.object(context, "run_command") as run_command, \
                     mock.patch.object(context, "log"):
                 migration.run(context)
+            self.flag = flag.exists()
+            self.queued = (queue / "1000.json").read_text(encoding="utf-8") if (queue / "1000.json").exists() else ""
             return defaults.read_text(encoding="utf-8"), restore, run_command, update_user
 
     def test_restores_cinnamon_and_sizes_every_user(self) -> None:
@@ -134,7 +141,24 @@ class RunTests(unittest.TestCase):
         text, _restore, run_command, update_user = self.run_migration(logged_in=True)
         self.assertIn(NEW, text)
         run_command.assert_not_called()
+        self.assertTrue(self.flag)   # the next start runs it, before anyone logs in
         update_user.assert_called_once()
+
+    def test_an_automatic_update_leaves_a_logged_in_panel_for_the_next_login(self) -> None:
+        text, _restore, run_command, update_user = self.run_migration(logged_in=True, unattended=True)
+        self.assertIn(NEW, text)
+        run_command.assert_not_called()
+        self.assertTrue(self.flag)
+        update_user.assert_not_called()
+        self.assertIn(f'"migration": "{migration.MIGRATION}"', self.queued)
+        self.assertIn(f'"action": "{migration.LOGIN_STEP}"', self.queued)
+        self.assertIn(migration.LOGIN_STEP, migration.LOGIN_ACTIONS)
+
+    def test_an_automatic_update_changes_accounts_that_are_not_logged_in(self) -> None:
+        _text, _restore, run_command, update_user = self.run_migration(unattended=True)
+        run_command.assert_called_once_with(["dconf", "update"], allow_fail=True)
+        update_user.assert_called_once()
+        self.assertEqual("", self.queued)
 
     def test_the_size_is_set_even_when_cinnamon_cannot_be_changed(self) -> None:
         text, _restore, _run_command, update_user = self.run_migration(restore_error=RuntimeError("boom"))

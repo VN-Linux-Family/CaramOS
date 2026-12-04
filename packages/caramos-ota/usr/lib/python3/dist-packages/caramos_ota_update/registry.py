@@ -21,7 +21,9 @@ VERSION_RE = re.compile(r"^\d+(?:\.\d+){1,3}(?:[-+~][A-Za-z0-9.+:~_-]+)?$")
 # When an automatic update (caramos_ota.auto_update) may run a migration, from the manifest's "unattended":
 # ANYTIME, also while people work: nothing it changes shows on an open desktop before the next login, or it leaves out
 # what would (context.unattended); NOBODY_LOGGED_IN, only while nobody has a desktop open: it reloads the panel, the
-# wallpaper or Fcitx, or runs `dconf update`. Without the field, and for every legacy migration: NOBODY_LOGGED_IN.
+# wallpaper or Fcitx, or runs `dconf update`. Without the field: NOBODY_LOGGED_IN, as for every legacy migration
+# but v1_0_12 (since 1.5.4.2: it only writes the Lotus helpers, so 1.0.11 computers no longer need a start with the
+# network up).
 ANYTIME = "anytime"
 NOBODY_LOGGED_IN = "nobody-logged-in"
 UNATTENDED_VALUES = (ANYTIME, NOBODY_LOGGED_IN)
@@ -239,7 +241,7 @@ def _descriptor(directory: Path) -> MigrationDescriptor:
     desktops = raw.get("desktops", [])
     if not (isinstance(desktops, list) and all(item in KNOWN_DESKTOPS for item in desktops)):
         raise MigrationRegistryError(f"desktops in {manifest_path} must be a list of {', '.join(KNOWN_DESKTOPS)}")
-    unattended = raw.get("unattended", NOBODY_LOGGED_IN) if schema == 2 else NOBODY_LOGGED_IN
+    unattended = raw.get("unattended", NOBODY_LOGGED_IN)
     if unattended not in UNATTENDED_VALUES:
         raise MigrationRegistryError(f"unattended in {manifest_path} must be one of {', '.join(UNATTENDED_VALUES)}")
     return MigrationDescriptor(

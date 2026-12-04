@@ -1,4 +1,12 @@
-"""Timestamp migration for CaramOS 1.0.16: update taskbar pins and clean Desktop."""
+"""Timestamp migration for CaramOS 1.0.16: update taskbar pins and clean Desktop.
+
+An automatic update runs it while people work ("unattended": "anytime", since 1.5.4.2: computers still on 1.0.x
+had to restart with the network up to get it). Cinnamon 6.6 crashes when the system dconf database is rebuilt under
+a running session, so with someone logged in `dconf update` waits for the next start
+(deferred.dconf_update_at_next_start). The pins and the Desktop of a user who is logged in change at their next
+login, before Cinnamon starts (deferred.wait_for_login, LOGIN_ACTIONS); the taskbar does not reload under them.
+Accounts that are not logged in, and every account in an update from the Update Center, change at once as before.
+"""
 
 from __future__ import annotations
 
@@ -11,9 +19,14 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from caramos_ota_update import deferred
 from caramos_ota_update.context import MigrationContext
+from caramos_ota_update.desktop import CINNAMON
 
 DESCRIPTION = "Pin Zalo and Software Manager and remove stock Desktop shortcuts"
+MIGRATION = Path(__file__).resolve().parent.name
+# The step a logged-in user's next login runs after an automatic update (LOGIN_ACTIONS, at the end).
+LOGIN_STEP = "pins-and-desktop"
 
 GROUPED_WINDOW_LIST_UUID = "grouped-window-list@cinnamon.org"
 APPLICATION_DIRS = (Path("/usr/share/applications"), Path("/usr/local/share/applications"))
@@ -176,7 +189,12 @@ def _update_dconf_defaults(context: MigrationContext, apps: list[str]) -> bool:
         return False
     context.log("update pinned app defaults: " + ", ".join(changed_files))
     if not context.dry_run:
-        context.run_command(["dconf", "update"], allow_fail=True)
+        logged_in = [user for user, uid, _home in _all_desktop_users() if deferred.logged_in(uid)]
+        if logged_in:
+            context.log(f"{', '.join(logged_in)} logged in")
+            deferred.dconf_update_at_next_start(context)
+        else:
+            context.run_command(["dconf", "update"], allow_fail=True)
     return True
 
 
@@ -238,8 +256,9 @@ def _run_as_user(user: str, env: dict[str, str], args: list[str]) -> subprocess.
     )
 
 
-def _grouped_window_list_instances(user: str, env: dict[str, str]) -> list[str]:
-    result = _run_as_user(user, env, ["gsettings", "get", "org.cinnamon", "enabled-applets"])
+def _grouped_window_list_instances(user: str, env: dict[str, str] | None, run=None) -> list[str]:
+    run = run or (lambda args: _run_as_user(user, env, args))
+    result = run(["gsettings", "get", "org.cinnamon", "enabled-applets"])
     if result.returncode != 0:
         return ["1"]
     try:
@@ -259,7 +278,7 @@ def _grouped_window_list_instances(user: str, env: dict[str, str]) -> list[str]:
 
 
 def _update_spice_config(
-    context: MigrationContext,
+    context,
     user: str,
     uid: int,
     home: Path,
@@ -290,13 +309,14 @@ def _update_spice_config(
     if updated == current:
         return False
     context.log(f"update grouped-window-list pinned apps for live user: {user}, instance {instance}")
-    if context.dry_run:
+    if getattr(context, "dry_run", False):
         return True
     config_dir.mkdir(parents=True, exist_ok=True)
     data["pinned-apps"] = {"value": updated}
     _atomic_write_text(path, json.dumps(data, indent=4, ensure_ascii=False) + "\n", 0o644)
-    shutil.chown(config_dir, user=user, group=user)
-    shutil.chown(path, user=user, group=user)
+    if os.geteuid() == 0:
+        shutil.chown(config_dir, user=user, group=user)
+        shutil.chown(path, user=user, group=user)
     return True
 
 
@@ -343,7 +363,7 @@ def _is_stock_desktop_shortcut(path: Path) -> bool:
     return all(marker in content for marker in required)
 
 
-def _remove_stock_desktop_shortcut(context: MigrationContext, path: Path) -> bool:
+def _remove_stock_desktop_shortcut(context, path: Path) -> bool:
     if path.is_symlink():
         context.log(f"kept symlink desktop launcher: {path}")
         return False
@@ -356,14 +376,14 @@ def _remove_stock_desktop_shortcut(context: MigrationContext, path: Path) -> boo
         context.log(f"kept custom desktop launcher: {path}")
         return False
     context.log(f"remove stock desktop launcher: {path}")
-    if not context.dry_run:
+    if not getattr(context, "dry_run", False):
         path.unlink()
     return True
 
 
-def _cleanup_desktops(context: MigrationContext) -> None:
+def _cleanup_desktops(context: MigrationContext, waiting: frozenset[int] = frozenset()) -> None:
     desktop_dirs = [SKEL_DESKTOP]
-    desktop_dirs.extend(home / "Desktop" for _, _, home in _all_desktop_users())
+    desktop_dirs.extend(home / "Desktop" for _, uid, home in _all_desktop_users() if uid not in waiting)
     for desktop_dir in desktop_dirs:
         for filename in DESKTOP_SHORTCUT_FINGERPRINTS:
             _remove_stock_desktop_shortcut(context, desktop_dir / filename)
@@ -373,6 +393,26 @@ def run(context: MigrationContext) -> None:
     """Pin installed apps and remove only stock CaramOS Desktop shortcuts."""
     target = _effective_stock_pins(context)
     _update_dconf_defaults(context, target)
-    _cleanup_desktops(context)
+    waiting = frozenset(uid for user, uid, _home in _all_desktop_users()
+                        if deferred.wait_for_login(context, MIGRATION, LOGIN_STEP, user, uid))
+    _cleanup_desktops(context, waiting)
     for user, uid, home in _live_desktop_users():
-        _apply_live_user(context, user, uid, home, target)
+        if uid not in waiting:
+            _apply_live_user(context, user, uid, home, target)
+
+
+# The next login, after an automatic update ----------------------------------------------------------------------
+
+def pins_at_login(session: deferred.Session) -> None:
+    """The stock Desktop shortcuts go and the pins come, before Cinnamon starts (no reload needed then)."""
+
+    if session.desktop != CINNAMON:
+        return
+    for filename in DESKTOP_SHORTCUT_FINGERPRINTS:
+        _remove_stock_desktop_shortcut(session, session.home / "Desktop" / filename)
+    target = _effective_stock_pins(session)
+    for instance in _grouped_window_list_instances(session.username, None, run=session.run):
+        _update_spice_config(session, session.username, session.uid, session.home, instance, target)
+
+
+LOGIN_ACTIONS = {LOGIN_STEP: pins_at_login}

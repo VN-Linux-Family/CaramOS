@@ -199,4 +199,7 @@ jobs:
             ${{ env.CHECKSUMS }}
           body_path: RELEASE_DOWNLOADS.md
           append_body: true
-          generate_release_notes: true
+          # Only the second job (xfce) adds GitHub's generated notes, after both download sections. With
+          # append_body, action-gh-release adds a fresh "What's Changed" block on every run, so when both jobs asked
+          # for it the release page listed the changes twice.
+          generate_release_notes: ${{ matrix.edition == 'xfce' }}

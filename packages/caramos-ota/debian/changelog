@@ -1,3 +1,18 @@
+caramos-ota (1.5.4.3-0caramos1) noble; urgency=medium
+
+  * CaramOS 1.5.4.3: WPS Office installs and removes on Vietnamese
+    computers.
+    - WPS Office 12.1's scripts stopped at a Desktop folder name with
+      spaces, such as "Màn hình nền" (ticket H-1252): WPS stayed
+      half-configured and every later apt-get run failed on it. Each check
+      and update repairs the scripts and finishes the package
+      (caramos_ota/package_scripts.py, apt.mend_package_scripts), and
+      --repair does so before dpkg --configure -a.
+    - App Center 0.7.2 (GitHub Release, installed by the daily check)
+      repairs them before its own installs and removals.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Fri, 04 Dec 2026 17:31:17 +0700
+
 caramos-ota (1.5.4.2-0caramos1) noble; urgency=medium
 
   * CaramOS 1.5.4.2: 1.0.x computers install their update while in use.

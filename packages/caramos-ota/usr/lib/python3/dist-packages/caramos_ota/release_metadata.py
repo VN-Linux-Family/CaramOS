@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-PRODUCT_VERSION = "1.5.4.2"
+PRODUCT_VERSION = "1.5.4.3"
 
 # What each recent version changes besides its migrations: a version that changes CaramOS's own programs, such as a
 # hotfix (docs/release-version-tracking.md). Newest first: (version, title_vi, title_en, notes_vi, notes_en).
@@ -12,6 +12,21 @@ PRODUCT_VERSION = "1.5.4.2"
 # shows these rows instead of "Thông tin phiên bản". Add an entry with each such version, keep the ones computers
 # still update from, and drop older ones. tools/prepare-release.py changes only PRODUCT_VERSION.
 RELEASE_HISTORY: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], ...] = (
+    (
+        "1.5.4.3",
+        "Cài và gỡ được WPS Office trên máy tiếng Việt",
+        "WPS Office installs and removes on Vietnamese computers",
+        (
+            "Trên máy cài bằng tiếng Việt, cài WPS Office trong App Center trước đây dừng giữa chừng. Từ đó mọi lần "
+            "cài ứng dụng hay cập nhật khác đều báo lỗi, và gỡ WPS cũng không được. App Center 0.7.2 đã sửa lỗi này, "
+            "còn bản cập nhật này tự cài nốt WPS trên máy đang bị kẹt.",
+        ),
+        (
+            "On computers installed in Vietnamese, installing WPS Office from the App Center used to stop half-way. "
+            "After that every other install or update failed, and WPS could not be removed either. App Center 0.7.2 "
+            "fixes it, and this update finishes WPS on computers that were stuck.",
+        ),
+    ),
     (
         "1.5.4.2",
         "Máy còn ở CaramOS 1.0 lên được bản mới ngay khi đang dùng",

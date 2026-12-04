@@ -1,3 +1,20 @@
+caramos-ota (1.5.4.2-0caramos1) noble; urgency=medium
+
+  * CaramOS 1.5.4.2: 1.0.x computers install their update while in use.
+    - The ten timestamp migrations of 1.0.13 .. 1.3.4 that waited for
+      nobody to be logged in, and the legacy v1_0_12, say "anytime" and
+      follow caramos_ota_update.deferred: the system changes at once,
+      dconf update waits for the next start, and what a logged-in user
+      would see (panel, pins, Lotus order, Desktop launchers) waits for
+      their next login. A start without network within 30 s left 1.0.x
+      computers on their old version for good (PR #110).
+    - The daily count adds "wait": the reason code of the last automatic
+      try when a newer version is waiting (PR #109).
+    - Release notes mention CaramOS Business 0.4.1 (employee computers
+      show the new admin after a handover).
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Fri, 04 Dec 2026 14:18:05 +0700
+
 caramos-ota (1.5.4.1-0caramos1) noble; urgency=medium
 
   * CaramOS 1.5.4.1: the daily count says where the computer is used.

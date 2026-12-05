@@ -3513,6 +3513,15 @@ msgstr "Chưa chụp được màn hình"
 msgid "Try again, or press Super+Shift+S."
 msgstr "Bấm PrtSc lần nữa, hoặc bấm Super+Shift+S."
 
+#: usr/bin/caramos-print-screen:97
+#, python-format
+msgid "Screenshot in %d seconds"
+msgstr "Chụp màn hình sau %d giây"
+
+#: usr/bin/caramos-print-screen:98
+msgid "Open the menu or window you want now. A shutter sound says when the screen is taken."
+msgstr "Giờ bạn mở menu hay cửa sổ cần chụp. Nghe tiếng tách là đã chụp xong."
+
 #: usr/bin/caramos-print-screen:72
 msgid "Screenshot copied to the clipboard"
 msgstr "Đã chụp màn hình và chép vào bộ nhớ tạm"

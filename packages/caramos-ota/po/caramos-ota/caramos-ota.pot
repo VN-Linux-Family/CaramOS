@@ -3236,6 +3236,15 @@ msgstr ""
 msgid "Try again, or press Super+Shift+S."
 msgstr ""
 
+#: usr/bin/caramos-print-screen:97
+#, python-format
+msgid "Screenshot in %d seconds"
+msgstr ""
+
+#: usr/bin/caramos-print-screen:98
+msgid "Open the menu or window you want now. A shutter sound says when the screen is taken."
+msgstr ""
+
 #: usr/bin/caramos-print-screen:72
 msgid "Screenshot copied to the clipboard"
 msgstr ""

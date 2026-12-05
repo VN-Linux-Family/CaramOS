@@ -1,0 +1,26 @@
+{
+  "schema": 2,
+  "unattended": "anytime",
+  "desktops": ["xfce"],
+  "codename": "noble",
+  "channel": "stable",
+  "severity": "feature",
+  "size": "Phím tắt (dưới 1 MB)",
+  "size_en": "Shortcuts (under 1 MB)",
+  "title": "Chụp được cả menu đang mở: chụp hẹn giờ 5 giây",
+  "summary": "Bấm Ctrl+PrtSc rồi mở menu cần chụp: mỗi giây có một tiếng tích, tới giây thứ 5 có tiếng tách là cả màn hình đã ở bộ nhớ tạm, Ctrl+V để dán.",
+  "title_en": "Take a picture of an open menu: a 5-second timed screenshot",
+  "summary_en": "Press Ctrl+PrtSc, then open the menu you want: a tick each second, and after 5 seconds a shutter sound means the whole screen is on the clipboard; Ctrl+V pastes it.",
+  "release_notes_vi": [
+    "Trên bản Xfce, lúc một menu đang mở (menu Start, Control Center hay menu trong ứng dụng), phím PrtSc không chụp được, vì menu đó giữ bàn phím.",
+    "Giờ bạn bấm Ctrl+PrtSc trước, rồi mở menu cần chụp. Mỗi giây có một tiếng tích; sau 5 giây có tiếng tách là cả màn hình đã nằm trong bộ nhớ tạm, bấm Ctrl+V để dán vào Zalo, Word hay trang web.",
+    "Không nhớ phím tắt thì mở menu, tìm \"Chụp màn hình sau 5 giây\": bấm vào đó rồi mở menu cần chụp.",
+    "Ai đã dùng Ctrl+PrtSc cho việc khác thì vẫn giữ nguyên."
+  ],
+  "release_notes_en": [
+    "On the Xfce edition, while a menu is open (the Start menu, the Control Center or an application's menu), PrtSc takes no picture, because the menu holds the keyboard.",
+    "Now press Ctrl+PrtSc first, then open the menu you want. A tick sounds each second; after 5 seconds a shutter sound means the whole screen is on the clipboard: Ctrl+V pastes it into Zalo, Word or a web page.",
+    "Don't remember the shortcut? Search the menu for \"Screenshot in 5 Seconds\", click it, then open the menu you want.",
+    "If you use Ctrl+PrtSc for something else already, it stays yours."
+  ]
+}

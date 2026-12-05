@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Screenshot in 5 Seconds
+Name[vi]=Chụp màn hình sau 5 giây
+Comment=Click, then open the menu or window you want: after 5 seconds a shutter sounds and the whole screen is on the clipboard
+Comment[vi]=Bấm vào đây rồi mở menu hay cửa sổ cần chụp: sau 5 giây có tiếng tách, ảnh cả màn hình đã ở bộ nhớ tạm, Ctrl+V để dán
+Exec=caramos-print-screen --delay 5
+Icon=applets-screenshooter
+Terminal=false
+StartupNotify=false
+# ticket H-1250: an open menu holds the keyboard, so Print Screen cannot take a picture of it; this starts first.
+Categories=Utility;
+Keywords=screenshot;print screen;timer;delay;countdown;menu;chụp màn hình;chụp ảnh màn hình;hẹn giờ;đếm ngược;chup man hinh;

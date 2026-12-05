@@ -83,6 +83,7 @@ usr/share/caramos-ota/open-document usr/share/caramos-ota/
 usr/share/applications/caramos-open-document.desktop usr/share/applications/
 usr/bin/caramos-clipboard usr/bin/
 usr/bin/caramos-print-screen usr/bin/
+usr/share/applications/caramos-timed-screenshot.desktop usr/share/applications/
 usr/share/applications/x-cinnamon-mimeapps.list usr/share/applications/
 usr/share/applications/xfce-mimeapps.list usr/share/applications/
 usr/lib/modules-load.d/caramos-ddc.conf usr/lib/modules-load.d/

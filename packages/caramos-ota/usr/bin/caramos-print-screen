@@ -10,13 +10,24 @@ copied.
 
 Cinnamon's custom shortcut and Xfce's keyboard shortcut for Print run this (ISO defaults, migration
 20261124100200).
+
+--delay N takes the picture N seconds later, with a tick each second and a shutter sound when it is taken (ticket
+H-1250). On Xfce an open menu (the Start menu, the Control Center, an application's menu) holds the keyboard, so
+Print Screen cannot reach the shortcut: Ctrl+Print (Xfce, migration 20261205100200) or "Screenshot in 5 seconds" in
+the menu starts the count, then the menu can be opened. The sounds say when the picture is taken, because the menu
+hides the notification. A notification at the start says what happens; it is gone before the picture is taken.
 """
 
 from __future__ import annotations
 
+import argparse
 import gettext
 import os
+import shutil
+import subprocess
 import sys
+import time
+from pathlib import Path
 
 import gi
 
@@ -30,6 +41,13 @@ _ = gettext.translation("caramos-ota", localedir=os.environ.get("CARAMOS_OTA_LOC
 PNG = "image/png"
 ICON = "applets-screenshooter"
 SHOWN_MS = 3000  # a short notification
+COUNTDOWN_SHOWN_MS = 2500  # the one before a delayed picture, gone when it is taken
+COUNTDOWN_NOTICE_FROM = 4  # seconds: a shorter delay would put the notification in the picture
+MAX_DELAY = 60
+SOUNDS = Path("/usr/share/sounds/freedesktop/stereo")  # sound-theme-freedesktop, on both editions
+TICK = SOUNDS / "audio-volume-change.oga"
+SHUTTER = SOUNDS / "camera-shutter.oga"
+PLAYERS = ("paplay", "pw-play")  # PipeWire's PulseAudio server takes paplay; pw-play is PipeWire's own
 
 
 def capture() -> object | None:
@@ -41,7 +59,7 @@ def capture() -> object | None:
     return Gdk.pixbuf_get_from_window(root, 0, 0, root.get_width(), root.get_height())
 
 
-def notify(summary: str, body: str) -> None:
+def notify(summary: str, body: str, shown_ms: int = SHOWN_MS) -> None:
     """A notification that does not stay in the list of notifications."""
 
     try:
@@ -49,21 +67,70 @@ def notify(summary: str, body: str) -> None:
         bus.call_sync("org.freedesktop.Notifications", "/org/freedesktop/Notifications",
                       "org.freedesktop.Notifications", "Notify",
                       GLib.Variant("(susssasa{sv}i)", (_("Screenshot"), 0, ICON, summary, body, [],
-                                                         {"transient": GLib.Variant("b", True)}, SHOWN_MS)),
+                                                         {"transient": GLib.Variant("b", True)}, shown_ms)),
                       None, Gio.DBusCallFlags.NONE, 5000, None)
     except GLib.Error:
         pass  # no notification service: the picture is in the clipboard all the same
 
 
-def main() -> int:
+def play(sound: Path) -> None:
+    """Play a sound without waiting for it; nothing when the file or a player is missing."""
+
+    if not sound.is_file():
+        return
+    for player in PLAYERS:
+        path = shutil.which(player)
+        if path is None:
+            continue
+        try:
+            subprocess.Popen([path, str(sound)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL, start_new_session=True)
+            return
+        except OSError:
+            continue
+
+
+def count_down(seconds: int, sleep=time.sleep) -> None:
+    """Wait seconds, with a tick each second, after a notification when there is time for it to go."""
+
+    if seconds >= COUNTDOWN_NOTICE_FROM:
+        notify(_("Screenshot in %d seconds") % seconds,
+               _("Open the menu or window you want now. A shutter sound says when the screen is taken."),
+               COUNTDOWN_SHOWN_MS)
+    for _second in range(seconds):
+        play(TICK)
+        sleep(1)
+
+
+def delay_seconds(text: str) -> int:
+    value = int(text)
+    if not 0 <= value <= MAX_DELAY:
+        raise argparse.ArgumentTypeError(f"from 0 to {MAX_DELAY}")
+    return value
+
+
+def parse_args(argv: list[str]) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(prog="caramos-print-screen",
+                                     description="Copy the whole screen to the clipboard, as Print Screen does.")
+    parser.add_argument("--delay", type=delay_seconds, default=0, metavar="SECONDS",
+                        help="take the picture this many seconds later, with a tick each second")
+    return parser.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parse_args(sys.argv[1:] if argv is None else argv)
     display = Gdk.Display.get_default()
     if display is None:
         print("caramos-print-screen: no display", file=sys.stderr)
         return 1
+    if args.delay:
+        count_down(args.delay)
     picture = capture()
     if picture is None:
         notify(_("Could not take a screenshot"), _("Try again, or press Super+Shift+S."))
         return 1
+    if args.delay:
+        play(SHUTTER)
     clipboard = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
     clipboard.set_image(picture)
     # Only PNG goes to the clipboard manager: one copy of a few megabytes, which every program pastes.

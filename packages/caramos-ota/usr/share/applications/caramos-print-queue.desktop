@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Print Queue
+Name[vi]=Hàng đợi in
+Comment=See the print jobs of every printer, cancel them or send them to another printer
+Comment[vi]=Xem các lệnh in của mọi máy in, hủy lệnh in hoặc chuyển sang máy in khác
+Exec=caramos-print-queue
+# The window is system-config-printer's job list: no entry without it.
+TryExec=system-config-printer
+Icon=printer
+Terminal=false
+StartupNotify=true
+StartupWMClass=caramos-print-queue
+Categories=Settings;HardwareSettings;Printing;
+Keywords=print;printer;queue;job;jobs;cancel;stuck;spooler;in;máy in;lệnh in;hàng đợi;hủy in;huỷ in;in nhầm;kẹt lệnh in;

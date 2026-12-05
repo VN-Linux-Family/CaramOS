@@ -66,6 +66,8 @@ SHARED_ON_PURPOSE = {
     "20261125130000_lock_screen_later": "the screen locks later on both: Cinnamon's delay and light-locker's in the "
                                         "gschema override both editions have, Xfce's blank time only where its "
                                         "defaults are",
+    "20261205100100_print_queue": "Print Queue is in the menu of both editions (this package's menu entry); only "
+                                  "Cinnamon's panel gets the printers applet, by the desktop it runs on",
     "v1_0_9": "Fcitx/Lotus setup for both; it only resets old Cinnamon keybinding experiments",
     "v1_0_12": "Fcitx/Lotus setup for both; it only resets old Cinnamon keybinding experiments",
 }

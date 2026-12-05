@@ -26,7 +26,8 @@ Depends: ${misc:Depends},
  kmod,
  pkexec
 Recommends: earlyoom,
- ubuntu-drivers-common
+ ubuntu-drivers-common,
+ system-config-printer
 Suggests: hw-probe
 Description: CaramOS over-the-air update and offline audit tools
  Provides a CaramOS-specific OTA update command, daily update check,

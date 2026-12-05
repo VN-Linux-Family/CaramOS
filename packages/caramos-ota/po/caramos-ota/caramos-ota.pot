@@ -3895,3 +3895,15 @@ msgstr ""
 #, javascript-format
 msgid "See all %d requests"
 msgstr ""
+
+#: usr/share/caramos-ota/applets/caramos-printers@caramos/applet.js:118
+#, javascript-format
+msgid "%d print job is waiting. Click to see it or cancel it."
+msgid_plural "%d print jobs are waiting. Click to see them or cancel them."
+msgstr[0] ""
+msgstr[1] ""
+
+#: usr/bin/caramos-print-queue:63
+#: usr/share/caramos-ota/applets/caramos-printers@caramos/applet.js:120
+msgid "Print Queue"
+msgstr ""

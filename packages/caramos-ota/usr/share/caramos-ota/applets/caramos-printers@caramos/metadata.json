@@ -1,0 +1,8 @@
+{
+  "uuid": "caramos-printers@caramos",
+  "name": "CaramOS Print Queue",
+  "description": "A printer and the number of print jobs while something prints; a click opens Print Queue",
+  "version": "1.0.0",
+  "icon": "printer",
+  "max-instances": 1
+}

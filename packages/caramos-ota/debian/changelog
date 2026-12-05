@@ -1,3 +1,26 @@
+caramos-ota (1.5.4.4-0caramos1) noble; urgency=medium
+
+  * CaramOS 1.5.4.4: Print Queue, timed screenshots, Veyon 4.11.6.
+    - Print Queue (ticket H-1251): every job of every printer in one
+      window, to cancel it or move it to another printer
+      (caramos-print-queue, both editions). On Cinnamon, a printer with the
+      number of waiting jobs shows next to the system tray while there are
+      jobs (caramos-printers@caramos, migration
+      20261205100100_print_queue), and next-applet-id moves past every
+      applet on the panel.
+    - Timed screenshot (ticket H-1250): caramos-print-screen --delay N, a
+      tick each second and a shutter sound; Ctrl+Print on Xfce (migration
+      20261205100200_xfce_timed_screenshot) and "Screenshot in 5 Seconds"
+      in the menu of both editions.
+    - Computer Lab: Veyon 4.11.6 from the CaramOS PPA (GitHub issue #83,
+      migration 20261205100000_computer_lab_veyon_4_11_6). /etc/hosts
+      mounted over a file (containers) is written in place.
+    - App Center 0.7.3 (GitHub Release, installed by the daily check): the
+      app picker remembers the apps you untick, and has Untick all (ticket
+      H-1253).
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sat, 05 Dec 2026 11:02:31 +0700
+
 caramos-ota (1.5.4.3-0caramos1) noble; urgency=medium
 
   * CaramOS 1.5.4.3: WPS Office installs and removes on Vietnamese

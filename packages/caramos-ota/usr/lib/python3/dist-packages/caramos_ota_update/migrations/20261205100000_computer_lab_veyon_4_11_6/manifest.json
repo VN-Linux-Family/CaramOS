@@ -7,9 +7,9 @@
   "size": "Veyon 4.11.6 (khoảng 2 MB)",
   "size_en": "Veyon 4.11.6 (about 2 MB)",
   "title": "Phòng máy: Veyon 4.11.6",
-  "summary": "Veyon trên máy giáo viên và máy học sinh lên bản 4.11.6: hết lỗi Veyon chạy nặng máy sau khi mạng rớt, chiếu màn hình hiện đủ khi máy giáo viên phóng to chữ, thêm vài sửa lỗi bảo mật. Không phải ghép nối lại.",
+  "summary": "Veyon trên máy giáo viên và máy học sinh lên bản 4.11.6: hết lỗi Veyon chạy nặng máy sau khi mạng rớt, Chiếu màn hình hiện đủ khi máy giáo viên để tỉ lệ hiển thị trên 100%, thêm vài sửa lỗi bảo mật. Không phải ghép nối lại.",
   "title_en": "Computer Lab: Veyon 4.11.6",
-  "summary_en": "Veyon on the teacher's and the students' computers goes to 4.11.6: no more Veyon keeping the computer busy after the network drops, Demo shows the whole screen when the teacher's computer is zoomed in, and a few security fixes. No new pairing.",
+  "summary_en": "Veyon on the teacher's and the students' computers goes to 4.11.6: no more Veyon keeping the computer busy after the network drops, Demo shows the whole screen when the teacher's display scaling is above 100%, and a few security fixes. No new pairing.",
   "release_notes_vi": [
     "Veyon trong Phòng máy lên bản 4.11.6, bản mới nhất của Veyon. Phòng, mã ghép nối và cài đặt của máy giáo viên và máy học sinh giữ nguyên.",
     "Sau khi mạng rớt rồi có lại, Veyon có lúc cứ chạy nặng một nhân CPU. Bản này hết lỗi đó.",

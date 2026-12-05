@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-PRODUCT_VERSION = "1.5.4.3"
+PRODUCT_VERSION = "1.5.4.4"
 
 # What each recent version changes besides its migrations: a version that changes CaramOS's own programs, such as a
 # hotfix (docs/release-version-tracking.md). Newest first: (version, title_vi, title_en, notes_vi, notes_en).
@@ -12,6 +12,21 @@ PRODUCT_VERSION = "1.5.4.3"
 # shows these rows instead of "Thông tin phiên bản". Add an entry with each such version, keep the ones computers
 # still update from, and drop older ones. tools/prepare-release.py changes only PRODUCT_VERSION.
 RELEASE_HISTORY: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], ...] = (
+    (
+        "1.5.4.4",
+        "App Center nhớ các ứng dụng bạn đã bỏ chọn",
+        "App Center remembers the apps you untick",
+        (
+            "Trang \"Chọn những ứng dụng bạn cần\" trong App Center không còn tự chọn lại những ứng dụng gợi ý bạn đã "
+            "bỏ chọn ở lần trước. Có thêm nút Bỏ chọn tất cả, và liên kết tìm thêm ứng dụng trên "
+            "apps.vietnamlinuxfamily.net nằm ngay đầu trang.",
+        ),
+        (
+            "In the App Center, \"Pick the apps you need\" no longer ticks again the suggested apps you unticked the "
+            "time before. There is a new Untick all button, and the link to more apps on apps.vietnamlinuxfamily.net "
+            "is at the top.",
+        ),
+    ),
     (
         "1.5.4.3",
         "Cài và gỡ được WPS Office trên máy tiếng Việt",

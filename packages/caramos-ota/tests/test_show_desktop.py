@@ -74,7 +74,10 @@ class CinnamonPanelTests(unittest.TestCase):
 
     @unittest.skipUnless(ISO_CINNAMON.is_file(), "the source package has no config/")
     def test_new_installs_have_it(self) -> None:
-        expected = migration.add_corner_bar(ISO_1_5_0)
+        # With the printers applet after the tray (migration 20261205100100), which moves the applets after it on.
+        print_queue = importlib.import_module("caramos_ota_update.migrations.20261205100100_print_queue.migration")
+        expected = print_queue.add_printers(migration.add_corner_bar(ISO_1_5_0))
+        self.assertTrue(expected.endswith("'panel1:right:6:cornerbar@cinnamon.org:9']"))
         for path in (ISO_CINNAMON, HOOK):
             with self.subTest(path=path.name):
                 self.assertIn(f"enabled-applets={expected}\n", path.read_text(encoding="utf-8"))

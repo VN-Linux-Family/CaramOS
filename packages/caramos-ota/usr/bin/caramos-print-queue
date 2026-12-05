@@ -1,0 +1,74 @@
+#!/usr/bin/python3
+"""Print Queue: the print jobs of every printer in one window, to cancel them or move them to another printer.
+
+A job sent to a printer that is switched off or not connected waits in that printer's queue, also after the same
+document went to another printer (ticket H-1251). Printers (system-config-printer) shows one printer's queue at a
+time: right-click the printer, View Print Queue (`system-config-printer --show-jobs PRINTER`). This opens the same
+window, system-config-printer's job list (jobviewer.JobViewer), for all printers at once: Cancel, Hold, Release,
+Move To another printer. It is in the menu of both editions, and on Cinnamon the CaramOS Print Queue applet opens it
+(the printer on the panel while something prints, migration 20261205100100_print_queue).
+
+Nothing stays in the background: the window ends with this process.
+"""
+
+from __future__ import annotations
+
+import gettext
+import locale
+import os
+import sys
+
+# system-config-printer's own modules: jobviewer, its translations (config), the CUPS connection helpers.
+PKGDATA = "/usr/share/system-config-printer"
+
+
+def _(text: str) -> str:
+    """CaramOS's words (the caramos-ota catalog); system-config-printer's modules translate theirs with the `_` that
+    gettext.install gives them."""
+
+    return gettext.dgettext("caramos-ota", text)
+
+
+def main() -> int:
+    sys.path.insert(0, PKGDATA)
+    try:
+        locale.setlocale(locale.LC_ALL, "")
+    except locale.Error:
+        os.environ["LC_ALL"] = "C"
+        locale.setlocale(locale.LC_ALL, "")
+    import config  # system-config-printer's, in PKGDATA
+
+    gettext.install(domain=config.PACKAGE, localedir=config.localedir)
+
+    import gi
+
+    gi.require_version("Gdk", "3.0")
+    gi.require_version("Gtk", "3.0")
+    from gi.repository import Gdk, GLib, Gtk
+
+    import cups
+    from dbus.mainloop.glib import DBusGMainLoop
+
+    # As `system-config-printer --show-jobs` starts its job list (system-config-printer.py, main()).
+    cups.setUser(os.environ.get("CUPS_USER", cups.getUser()))
+    # The window list shows this window with caramos-print-queue.desktop's name and icon.
+    GLib.set_prgname("caramos-print-queue")
+    Gdk.threads_init()
+    DBusGMainLoop(set_as_default=True)
+
+    import jobviewer
+
+    viewer = jobviewer.JobViewer(None, None, my_jobs=False, specific_dests=None)
+    # Named as in the menu and on the panel; system-config-printer calls it Document Print Status (all jobs).
+    viewer.JobsWindow.set_title(_("Print Queue"))
+    viewer.connect("finished", Gtk.main_quit)
+    Gdk.threads_enter()
+    try:
+        Gtk.main()
+    finally:
+        Gdk.threads_leave()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

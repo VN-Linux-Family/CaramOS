@@ -4204,6 +4204,17 @@ msgstr "Xem máy còn thiếu driver nào"
 msgid "See all %d requests"
 msgstr "Xem tất cả %d yêu cầu"
 
+#: usr/share/caramos-ota/applets/caramos-printers@caramos/applet.js:118
+#, javascript-format
+msgid "%d print job is waiting. Click to see it or cancel it."
+msgid_plural "%d print jobs are waiting. Click to see them or cancel them."
+msgstr[0] "Có %d lệnh in đang chờ. Bấm để xem hoặc hủy lệnh in."
+
+#: usr/bin/caramos-print-queue:63
+#: usr/share/caramos-ota/applets/caramos-printers@caramos/applet.js:120
+msgid "Print Queue"
+msgstr "Hàng đợi in"
+
 #~ msgid "Attach the Driver Check results"
 #~ msgstr "Kèm kết quả Kiểm tra driver"
 

@@ -1,0 +1,25 @@
+{
+  "schema": 2,
+  "unattended": "anytime",
+  "codename": "noble",
+  "channel": "stable",
+  "severity": "feature",
+  "size": "Hàng đợi in (dưới 1 MB)",
+  "size_en": "Print Queue (under 1 MB)",
+  "title": "Hàng đợi in: xem và hủy lệnh in bị kẹt",
+  "summary": "Lỡ in vào máy in chưa bật hay chưa cắm, lệnh in cũ nằm chờ ở đó. Giờ mở \"Hàng đợi in\" trong menu là thấy lệnh in của mọi máy in, hủy hay chuyển sang máy in khác được ngay.",
+  "title_en": "Print Queue: see and cancel stuck print jobs",
+  "summary_en": "A job sent to a printer that is off or not plugged in waits there. Now Print Queue in the menu shows the jobs of every printer, to cancel them or send them to another printer.",
+  "release_notes_vi": [
+    "Mở menu, tìm \"Hàng đợi in\": một cửa sổ hiện mọi lệnh in đang chờ của tất cả máy in. Chọn lệnh in rồi bấm Hủy, hoặc bấm chuột phải để chuyển nó sang máy in khác (Di chuyển tới).",
+    "Bản Cinnamon: lúc đang có lệnh in, trên thanh tác vụ, cạnh các biểu tượng khay, hiện thêm hình máy in kèm số lệnh in đang chờ. Bấm vào đó là mở Hàng đợi in. Hết lệnh in thì biểu tượng tự ẩn.",
+    "Bình thường thanh tác vụ trông như cũ. Hàng đợi in cũng không chạy ngầm, nên không tốn thêm bộ nhớ.",
+    "Khi máy tự cập nhật lúc bạn đang dùng, biểu tượng máy in có từ lần đăng nhập sau. Mục Hàng đợi in trong menu có ngay."
+  ],
+  "release_notes_en": [
+    "Open the menu and search for \"Print Queue\": one window shows the waiting jobs of every printer. Pick a job and click Cancel, or right-click it to send it to another printer (Move To).",
+    "Cinnamon edition: while there are print jobs, a printer with the number of waiting jobs shows on the taskbar, next to the tray icons. Click it to open Print Queue. It hides again when no job is left.",
+    "The rest of the time the taskbar looks as before. Print Queue does not run in the background either, so it takes no extra memory.",
+    "When the computer updates itself while you use it, the printer icon shows from your next login. Print Queue is in the menu at once."
+  ]
+}

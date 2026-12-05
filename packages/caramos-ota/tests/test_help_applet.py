@@ -294,8 +294,12 @@ class PanelTests(unittest.TestCase):
     @unittest.skipUnless((REPO / "config").is_dir(), "ISO tree is not in the source package")
     def test_new_installs_have_it_at_the_right_end(self) -> None:
         # The last icon: only Show desktop's strip, which shows nothing until pointed at, comes after it
-        # (Cinnamon's corner bar, migration 20261124100000).
-        with_corner_bar = self.WITH_HELP[:-1] + ", 'panel1:right:5:cornerbar@cinnamon.org:9']"
+        # (Cinnamon's corner bar, migration 20261124100000). The printers applet, shown only while something prints,
+        # follows the tray (migration 20261205100100).
+        print_queue = importlib.import_module("caramos_ota_update.migrations.20261205100100_print_queue.migration")
+        with_corner_bar = print_queue.add_printers(self.WITH_HELP[:-1] + ", 'panel1:right:5:cornerbar@cinnamon.org:9']")
+        self.assertTrue(with_corner_bar.endswith("'panel1:right:5:caramos-help@caramos:8', "
+                                                 "'panel1:right:6:cornerbar@cinnamon.org:9']"))
         for path in (PANEL_DEFAULTS, PANEL_HOOK):
             with self.subTest(path=path.name):
                 self.assertIn(f"enabled-applets={with_corner_bar}\n", path.read_text(encoding="utf-8"))

@@ -136,12 +136,23 @@ class MenuEntryTests(unittest.TestCase):
 
 
 class XfceDefaultsTests(unittest.TestCase):
-    def test_after_print_screen(self) -> None:
-        before = ISO_XFCE.read_text(encoding="utf-8").replace(f"      {migration.XFCE_PROPERTY}\n", "")
+    def assert_after_print_screen(self, before: str) -> None:
         new = migration.xfce_defaults_updated(before)
         lines = new.splitlines()
         self.assertEqual(lines.index("      " + migration.XFCE_PROPERTY), lines.index("      " + migration.PRINT) + 1)
         self.assertEqual("", migration.xfce_defaults_updated(new), "once")
+
+    def test_after_print_screen(self) -> None:
+        # The shortcuts since Print runs caramos-print-screen, made from the file in tests/data: the source package
+        # that Launchpad builds and tests has no config/.
+        flameshot = '<property name="Print" type="string" value="flameshot gui"/>'
+        self.assertEqual(1, SHORTCUTS_1_5_0.count(flameshot))
+        self.assert_after_print_screen(SHORTCUTS_1_5_0.replace(flameshot, migration.PRINT))
+
+    @unittest.skipUnless(ISO_XFCE.is_file(), "the source package has no config/")
+    def test_after_print_screen_in_the_iso_file(self) -> None:
+        self.assert_after_print_screen(
+            ISO_XFCE.read_text(encoding="utf-8").replace(f"      {migration.XFCE_PROPERTY}\n", ""))
 
     @unittest.skipUnless(ISO_XFCE.is_file(), "the source package has no config/")
     def test_new_installs_have_it(self) -> None:

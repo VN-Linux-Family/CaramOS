@@ -15,6 +15,10 @@ Canon.
 Các máy CAPT khác (LBP3300, LBP6020...) chỉ chạy với driver của Canon. Giấy phép của Canon không cho đưa driver đó lên
 PPA.
 
+Với LBP6000: ngày 22/11/2026, một người dùng upstream báo rằng nhánh `0.2.1-pr` ở đúng commit gói đang ghim, dùng
+`CanonLBP-6000.ppd`, in khổ A4 đúng lề như driver Windows của Canon
+([PR #59](https://github.com/mounaiban/captdriver/pull/59)). Mình chưa thử trên máy thật nên vẫn ghi "Thử nghiệm".
+
 ## Vì sao cần gói này
 
 Trên CaramOS 1.3.6, cắm LBP2900 vào thì bước tự cấu hình máy in (`udev-configure-printer`) không tìm thấy PPD nào khớp.
@@ -31,6 +35,8 @@ giấy, và Driver Check cũng không báo gì. Lỗi này được thấy bằn
   merge.
   - Bản vá giải mã trạng thái theo kích thước payload.
   - Trước đó bộ đếm trang lấy phải byte cũ hoặc rác, có thể làm lệnh in không bao giờ ra giấy.
+  - Ngày 03/12/2026, thêm một người dùng LBP2900 (macOS, CUPS 2.3.4) báo đúng triệu chứng này: lệnh in dừng ở
+    `pages 1/0/0/0`. Sửa theo cách tương tự thì máy in ra giấy.
 - **`debian/patches/0002`:** bản vá của CaramOS, đã gửi upstream thành
   [PR #56](https://github.com/mounaiban/captdriver/pull/56). Nội dung bản vá giống hệt PR.
   - Mỗi PPD có `*1284DeviceID` đúng chuỗi `MDL` mà captdriver so khớp.
@@ -226,6 +232,12 @@ tự hỏng theo upstream.
 8. `make record-upstream`, rồi commit.
 
 Nếu upstream nhận bản vá 0002, mỗi lần nâng cấp sẽ nhẹ hơn (mục dưới).
+
+**Lần duyệt ngày 05/12/2026 (issue #82):** thay đổi duy nhất là
+[PR #59](https://github.com/mounaiban/captdriver/pull/59). PR này sửa lề trang cho LBP6000, mở trên nhánh `master`.
+- Người viết tự đóng PR ngay trong ngày, vì commit `dd8d989` trên `0.2.1-pr` đã sửa lỗi lề này.
+- Commit `dd8d989` đã nằm trong bản gói đang ghim (`f2d2da8`).
+- Vì vậy không nâng gói, chỉ chạy `make record-upstream`.
 
 ## Việc tiếp theo
 

@@ -30,12 +30,19 @@ VERSION = "4.11.5+repack1-0caramos1"
 
 
 def run(context: MigrationContext) -> None:
+    upgrade_to(context, VERSION)
+
+
+def upgrade_to(context: MigrationContext, version: str) -> None:
+    """The Veyon packages installed here up to version (later Veyon migrations call this with theirs)."""
+
+    upstream = version.split("+", 1)[0]
     core = veyon_fix.installed_version(context, CORE_PACKAGE)
     if core is None:
         context.log(f"{CORE_PACKAGE} is not installed (no Veyon here); nothing to change")
         return
-    if not veyon_fix.older(context, core, VERSION):
-        context.log(f"{CORE_PACKAGE} {core} is Veyon 4.11.5 or newer already")
+    if not veyon_fix.older(context, core, version):
+        context.log(f"{CORE_PACKAGE} {core} is Veyon {upstream} or newer already")
         return
     present = [package for package in PACKAGES if veyon_fix.installed_version(context, package)]
     auto = veyon_fix.automatic(context, present)
@@ -49,7 +56,7 @@ def run(context: MigrationContext) -> None:
         if auto:
             context.run_command(["apt-mark", "auto", *auto], allow_fail=True)
     now = veyon_fix.installed_version(context, CORE_PACKAGE)
-    if now and not veyon_fix.older(context, now, VERSION):
-        context.log(f"{CORE_PACKAGE} {now}: Veyon 4.11.5")
+    if now and not veyon_fix.older(context, now, version):
+        context.log(f"{CORE_PACKAGE} {now}: Veyon {upstream}")
     else:
-        context.log(f"warning: {CORE_PACKAGE} is {now}, older than {VERSION}; the CaramOS PPA may not have it yet")
+        context.log(f"warning: {CORE_PACKAGE} is {now}, older than {version}; the CaramOS PPA may not have it yet")

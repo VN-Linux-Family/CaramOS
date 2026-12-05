@@ -338,7 +338,7 @@ Workflow không commit và không đưa gì lên PPA. Khi có issue báo dựng 
 1. `make -C packages/veyon/4.11 bump NEW=x.y.z`, rồi commit.
 2. Thử trên phòng máy ảo, gồm máy giáo viên và máy học sinh cài từ bản CaramOS mới nhất: khóa màn hình, chiếu màn hình, tin nhắn, máy cập nhật lệch nhau.
 3. `make -C packages/veyon/4.11 source upload`, rồi chờ Launchpad dựng xong.
-4. Thêm một migration mới trong `caramos-ota`, theo mẫu `20261126120000_computer_lab_veyon_4_11`, để máy Phòng máy tự lên bản này, rồi phát hành `caramos-ota`. Không có migration thì bản mới chỉ hiện trong Trình quản lý cập nhật.
+4. Thêm một migration mới trong `caramos-ota` gọi `upgrade_to(context, VERSION)` của `20261126120000_computer_lab_veyon_4_11`, như `20261205100000_computer_lab_veyon_4_11_6`, để máy Phòng máy tự lên bản này, rồi phát hành `caramos-ota`. Không có migration thì bản mới chỉ hiện trong Trình quản lý cập nhật.
 
 Issue báo không qua sẽ ghi bước bị dừng và phần cuối nhật ký. Sửa gói xong thì chạy lại workflow bằng tay (Run workflow, nhập version). Trên máy mình, `make check-upstream` làm đúng bước kiểm tra đó.
 
@@ -693,7 +693,7 @@ trước đó là Open Beta. Từ 1.4.0 có hai bản: Cinnamon và Xfce (bản 
 | `fastfetch` | `2.71.0-0caramos1` trên cùng PPA (từ 1.5.1, ticket H-1203): bản backport cho noble, cấu hình mặc định có logo CaramOS; migration `20261124130000_install_fastfetch` cài nó |
 | `caramos-business` | `0.3.1` trên cùng PPA (lên PPA từ 1.5.0): CaramOS Doanh nghiệp, cài từ App Center |
 | `fcitx5` | `5.1.7-1build3+caramos1` trên cùng PPA (từ 1.5.1, `packages/fcitx5`): fcitx5 của Ubuntu 24.04 thêm một bản vá để khay hiện đúng bộ gõ đang dùng (chữ V của Lotus) ngay khi đăng nhập; migration `20261125090000_fcitx5_tray_shows_input_method` nâng cấp nó trên bản Cinnamon |
-| `veyon` | `4.11.5+repack1-0caramos2` trên cùng PPA (từ CaramOS 1.5.2.7, `packages/veyon/4.11`): Veyon 4.11.5, bản mới nhất, dựng từ packaging của Debian trên Qt 6 với cùng năm tên gói. `0caramos2` thêm bản vá 1004: máy giáo viên có từ hai màn hình thì Demo mặc định chiếu màn hình chính; migration `20261130120000_computer_lab_demo_main_screen` nâng nó trên máy giáo viên và bật hỏi lại trước khi tắt máy. `0caramos1` từ `caramos-ota` 1.5.2-0caramos4; migration `20261126120000_computer_lab_veyon_4_11` nâng cấp nó trên máy Phòng máy đã cài Veyon. Trước đó (1.5.2): `4.7.5+repack1-1ubuntu5+caramos1` (`packages/veyon`, migration `20261125120100_veyon_lock_and_demo_show`). Workflow `veyon-upstream` báo mỗi khi Veyon có bản mới |
+| `veyon` | `4.11.6+repack1-0caramos1` trên cùng PPA (từ CaramOS 1.5.4.4, `packages/veyon/4.11`): Veyon 4.11.6, bản mới nhất, dựng từ packaging của Debian trên Qt 6 với cùng năm tên gói. Bản này hết lỗi Veyon Server chạy nặng một nhân CPU sau khi mạng rớt, và lỗi Demo một màn hình chỉ hiện góc trên bên trái khi máy giáo viên đặt tỉ lệ hiển thị trên 100%. Nó cũng có thêm vài sửa lỗi bảo mật; bản vá 1004 vẫn giữ. Migration `20261205100000_computer_lab_veyon_4_11_6` nâng nó trên máy Phòng máy. Trước đó: `4.11.5+repack1-0caramos2` (từ CaramOS 1.5.2.7). `0caramos2` thêm bản vá 1004: máy giáo viên có từ hai màn hình thì Demo mặc định chiếu màn hình chính; migration `20261130120000_computer_lab_demo_main_screen` nâng nó trên máy giáo viên và bật hỏi lại trước khi tắt máy. `0caramos1` từ `caramos-ota` 1.5.2-0caramos4; migration `20261126120000_computer_lab_veyon_4_11` nâng cấp nó trên máy Phòng máy đã cài Veyon. Trước đó (1.5.2): `4.7.5+repack1-1ubuntu5+caramos1` (`packages/veyon`, migration `20261125120100_veyon_lock_and_demo_show`). Workflow `veyon-upstream` báo mỗi khi Veyon có bản mới |
 | `printer-driver-captdriver` | `0.2.1~git20260813.f2d2da8-0caramos1` trên cùng PPA (lên PPA từ 1.3.7, không đổi từ đó); Kiểm tra driver cài nó khi thấy máy in Canon CAPT mà captdriver chạy được |
 | Driver CAPT của Canon | Không có trên PPA (điều khoản của Canon cấm phát tán lại): từ 1.3.9, Kiểm tra driver tải `linux-capt-drv-v271-uken.tar.gz` từ Canon về máy người dùng, sau khi người dùng đồng ý điều khoản, và kiểm tra SHA-256 (`caramos_driver_check/canon_capt.py`) |
 | App Center | `caramos-app-center` 0.4.2, GitHub Release của repo `VN-Linux-Family/CaramOS-app-center` (từ 0.4.0 mở được liên kết cài `caramos-app://install/<Flathub id>` của apps.vietnamlinuxfamily.net; từ 0.4.1 làm nốt lần cài bị ngắt, `dpkg --configure -a`, trước khi cài hay gỡ; từ 0.4.2 cửa sổ chọn ứng dụng lần đầu chỉ tự mở một lần) |
@@ -732,7 +732,7 @@ git commit -am "[build] Release 1.5.2" && git push origin main
 git tag -a v1.5.2 -m "CaramOS 1.5.2" && git push origin v1.5.2   # CI: ISO hai bản, R2, SourceForge, GitHub Release
 
 # 3. caramos-ota lên PPA, và caramos-business khi gói này thay đổi (1.5.0: lần đầu)
-# veyon lên PPA và build xong TRƯỚC caramos-ota khi gói này thay đổi (1.5.2: lần đầu; 4.11.5 từ 1.5.2-0caramos4):
+# veyon lên PPA và build xong TRƯỚC caramos-ota khi gói này thay đổi (1.5.2: lần đầu; 4.11.5 từ 1.5.2-0caramos4; 4.11.6 từ 1.5.4.4):
 # migration nâng cấp nó
 make -C packages/veyon/4.11 source upload
 make -C packages/caramos-ota source

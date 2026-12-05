@@ -20,6 +20,7 @@ that did not answer keeps its last known address.
 
 from __future__ import annotations
 
+import errno
 import ipaddress
 import json
 import os
@@ -146,7 +147,16 @@ def write_hosts(mapping: dict[str, str], path: Path | None = None) -> bool:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
             handle.write(new)
         os.chmod(name, 0o644)
-        os.replace(name, path)
+        try:
+            os.replace(name, path)
+        except OSError as exc:
+            if exc.errno != errno.EBUSY:
+                raise
+            # A container's /etc/hosts is a file mounted over (Docker, LXC, systemd-nspawn): it cannot be replaced,
+            # only written again in place.
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write(new)
+            Path(name).unlink(missing_ok=True)
     except BaseException:
         Path(name).unlink(missing_ok=True)
         raise

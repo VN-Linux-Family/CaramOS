@@ -1,3 +1,18 @@
+veyon (4.11.6+repack1-0caramos1) noble; urgency=medium
+
+  * New upstream release 4.11.6:
+    https://github.com/veyon/veyon/releases/tag/v4.11.6
+    - Veyon Server no longer keeps a CPU core busy after a network interface
+      went down (libvncserver).
+    - Demo of a single screen shows the whole screen when the teacher's
+      display scaling is above 100%.
+    - Server hardening: messages before authentication are limited to 64 KiB,
+      text messages show only safe rich text, password checks through the
+      service's D-Bus interface are rate-limited.
+  * 1004_demo-shares-the-primary-screen-by-default.patch applies unchanged.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sat, 05 Dec 2026 02:17:09 +0000
+
 veyon (4.11.5+repack1-0caramos2) noble; urgency=medium
 
   * 1004_demo-shares-the-primary-screen-by-default.patch: on a teacher's

@@ -20,7 +20,7 @@ ORIG_VERSION := $(UPSTREAM_VERSION)+repack1
 # re-serialized translations. mk-origtargz removes the Files-Excluded of debian/copyright from it.
 UPSTREAM_TARBALL := $(PACKAGE)-$(UPSTREAM_VERSION)-src.tar.bz2
 UPSTREAM_URL := https://github.com/veyon/veyon/releases/download/v$(UPSTREAM_VERSION)/$(UPSTREAM_TARBALL)
-UPSTREAM_SHA256 := 3530b7ed47f22049981d4482e5a4517bf35d88261a12651d5c2fa3d983e5bd6c
+UPSTREAM_SHA256 := 5945dca81bc83ee9dfaf4c6a805347bf8f3f54f1ed14e54e357fe7129857328d
 
 BUILD := build
 DOWNLOAD := $(BUILD)/upstream/$(UPSTREAM_TARBALL)

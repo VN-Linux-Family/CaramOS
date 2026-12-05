@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import errno
 import json
 import subprocess
 import sys
@@ -190,6 +191,23 @@ class AddressTests(unittest.TestCase):
         with self.assertRaises(OSError):
             addresses.write_hosts({"caramos-lab-a": "192.168.1.9"}, link)
         self.assertEqual("x\n", target.read_text(encoding="utf-8"))
+
+    def test_a_hosts_file_mounted_over_is_written_in_place(self) -> None:
+        # Docker, LXC and systemd-nspawn mount the container's /etc/hosts over it: rename() says EBUSY.
+        busy = OSError(errno.EBUSY, "Device or resource busy")
+        with mock.patch.object(addresses.os, "replace", side_effect=busy):
+            self.assertTrue(addresses.write_hosts({"caramos-lab-a": "192.168.1.9"}, self.hosts))
+        self.assertEqual({"caramos-lab-a": "192.168.1.9"}, self.block())
+        self.assertEqual(["hosts"], sorted(item.name for item in self.root.iterdir() if item.name != "arp"),
+                         "no temporary file is left next to it")
+
+    def test_other_errors_still_stop_the_write(self) -> None:
+        before = self.hosts.read_text(encoding="utf-8")
+        with mock.patch.object(addresses.os, "replace", side_effect=OSError(errno.EROFS, "Read-only file system")):
+            with self.assertRaises(OSError):
+                addresses.write_hosts({"caramos-lab-a": "192.168.1.9"}, self.hosts)
+        self.assertEqual(before, self.hosts.read_text(encoding="utf-8"))
+        self.assertEqual(["hosts"], sorted(item.name for item in self.root.iterdir() if item.name != "arp"))
 
 
 class WatchdogFollowsStudentsTests(unittest.TestCase):

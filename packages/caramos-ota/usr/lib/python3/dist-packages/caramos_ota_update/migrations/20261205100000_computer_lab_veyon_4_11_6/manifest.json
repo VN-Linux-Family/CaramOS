@@ -1,0 +1,27 @@
+{
+  "schema": 2,
+  "unattended": "anytime",
+  "codename": "noble",
+  "channel": "stable",
+  "severity": "normal",
+  "size": "Veyon 4.11.6 (khoảng 2 MB)",
+  "size_en": "Veyon 4.11.6 (about 2 MB)",
+  "title": "Phòng máy: Veyon 4.11.6",
+  "summary": "Veyon trên máy giáo viên và máy học sinh lên bản 4.11.6: hết lỗi Veyon chạy nặng máy sau khi mạng rớt, chiếu màn hình hiện đủ khi máy giáo viên phóng to chữ, thêm vài sửa lỗi bảo mật. Không phải ghép nối lại.",
+  "title_en": "Computer Lab: Veyon 4.11.6",
+  "summary_en": "Veyon on the teacher's and the students' computers goes to 4.11.6: no more Veyon keeping the computer busy after the network drops, Demo shows the whole screen when the teacher's computer is zoomed in, and a few security fixes. No new pairing.",
+  "release_notes_vi": [
+    "Veyon trong Phòng máy lên bản 4.11.6, bản mới nhất của Veyon. Phòng, mã ghép nối và cài đặt của máy giáo viên và máy học sinh giữ nguyên.",
+    "Sau khi mạng rớt rồi có lại, Veyon có lúc cứ chạy nặng một nhân CPU. Bản này hết lỗi đó.",
+    "Máy giáo viên đặt tỉ lệ hiển thị trên 100% thì Chiếu màn hình trước đây chỉ hiện góc trên bên trái. Giờ máy học sinh thấy đủ cả màn hình.",
+    "Thêm vài sửa lỗi bảo mật: tin nhắn gửi tới máy học sinh chỉ hiện chữ và định dạng an toàn, máy lạ không gửi được khối dữ liệu lớn trước khi xác thực.",
+    "Chỉ máy đã cài Veyon bằng Phòng máy mới cập nhật. Lúc cập nhật, Veyon khởi động lại một lần: Veyon Master tự nối lại sau vài giây; nếu đang khóa màn hình hay đang chiếu thì bật lại là được."
+  ],
+  "release_notes_en": [
+    "Veyon in Computer Lab goes to 4.11.6, the newest Veyon. The room, the pairing and the settings of the teacher's and the students' computers stay as they are.",
+    "After the network dropped and came back, Veyon could keep one CPU core busy. Not any more.",
+    "With display scaling above 100% on the teacher's computer, Demo used to show only the upper left part of the screen. The students now see the whole screen.",
+    "A few security fixes: a text message shows only safe text and formatting on the students' computers, and an unknown computer can no longer send large amounts of data before it is authenticated.",
+    "Only computers with Veyon from Computer Lab update. Veyon restarts once while it updates: Veyon Master reconnects within seconds; a lock or a demo in progress can be started again."
+  ]
+}

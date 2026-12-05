@@ -18,7 +18,7 @@ from pathlib import Path
 tree = Path(sys.argv[1])
 sys.path[:0] = [str(tree / "usr/share/caramos-ota/lab"), str(tree / "usr/lib/python3/dist-packages")]
 
-from caramos_lab import STUDENT, TEACHER, VEYON, helper, system  # noqa: E402
+from caramos_lab import STUDENT, TEACHER, VEYON, addresses, helper, system  # noqa: E402
 from caramos_lab.pairing import Student  # noqa: E402
 
 ROOM = "Phòng máy 1"
@@ -74,8 +74,12 @@ helper.add_computer(ROOM, Student(name="may02", ip="192.168.1.12", mac="52:54:00
 helper.add_computer(ROOM, Student(name="may01", ip="192.168.1.21", mac="52:54:00:00:00:11"))  # new IP
 by_mac = {item.get("MacAddress", "").lower(): item for item in computers()}
 check(len(computers()) == 3, f"3 computers in the room: {[c.get('Name') for c in computers()]}")
-check(by_mac.get("52:54:00:00:00:11", {}).get("HostAddress") == "192.168.1.21",
-      "a computer that pairs again with a new IP replaces its old entry (networkobjects remove by uid)")
+# Since CaramOS 1.5.2.10 a student's computer goes in by the name of its network card, which /etc/hosts points at.
+name = addresses.alias("52:54:00:00:00:11")
+hosts = addresses.hosts_block(addresses.HOSTS.read_text(encoding="utf-8"))
+check(by_mac.get("52:54:00:00:00:11", {}).get("HostAddress") == name and hosts.get(name) == "192.168.1.21",
+      f"a computer that pairs again with a new IP replaces its old entry (networkobjects remove by uid): "
+      f"{name} is at {hosts.get(name)} in /etc/hosts")
 check(all(item.get("ParentUid") == room for item in computers()), "all computers are in the room")
 listing = helper.veyon("networkobjects", "list").stdout
 check("may02" in listing and ROOM in listing, "networkobjects list shows the room and its computers")

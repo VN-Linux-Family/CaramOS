@@ -128,6 +128,26 @@ nhật chạy bản `caramos-ota` đang cài. Một câu hỏi của dpkg làm b
 - Gói không thêm tệp cấu hình trong `/etc` mang tên mà người dùng hay chương trình khác có thể đã tạo. Thiết lập mặc
   định của hệ thống để trong `/usr/share` khi chuẩn cho phép, ví dụ `/usr/share/applications/<desktop>-mimeapps.list`.
 
+## Gói có thể đã bị gỡ
+
+Từ App Center 1.0, người dùng gỡ được phần lớn những gì có trên máy ở mục Đã cài. Việc này áp dụng cả với gói có sẵn từ
+lúc cài máy và gói do bản cập nhật CaramOS thêm vào. Chỉ những gì App Center khóa thì không gỡ được (`protected.json`
+trong `packages/caramos-app-center`). Vì vậy, migration không được coi một gói là lúc nào cũng có.
+
+- Migration sửa tệp, cấu hình hay dịch vụ của một gói đã có từ trước thì kiểm tra gói còn cài không rồi mới làm. Xem
+  ví dụ `20261120100300_external_monitor_brightness`:
+  `context.run_command(["dpkg-query", "-W", "-f=${db:Status-Abbrev}", gói], allow_fail=True)`. Nếu kết quả bắt đầu
+  bằng `ii` thì gói còn cài.
+- Nếu gói không còn, migration làm một trong hai việc: cài lại bằng `context.apt_install`, hoặc bỏ qua bước đó. Nếu
+  cài lại không được thì ghi log rồi làm tiếp, như ví dụ trên. Không bao giờ để migration lỗi vì thiếu gói, vì migration
+  lỗi không được ghi vào ledger và chặn mọi migration sau nó.
+- Chỉ cài lại khi bản cập nhật thật sự cần gói đó. Người dùng tự gỡ thì thường là họ không muốn giữ nó. Hộp thoại gỡ của
+  App Center báo trước cho họ: "CopyQ do CaramOS thêm qua bản cập nhật. Một bản cập nhật sau có thể cài lại nó."
+- Migration cài thêm gói mới bằng `context.apt_install` thì thêm tên gói vào `caramos_update_added` trong
+  `usr/share/caramos-app-center/classify.json` của App Center. App Center dùng danh sách này, cùng với
+  `/var/log/apt/history.log`, để xếp gói vào "Có sẵn trong CaramOS" thay vì "Bạn tự cài". Gói nằm trong danh sách này
+  cũng không bị đưa vào tệp danh sách ứng dụng mà người dùng xuất ra.
+
 ## Ledger
 
 Runner dùng ledger để biết timestamp migration nào đã chạy thành công.
@@ -180,6 +200,8 @@ Không hardcode target release vào manifest, docs test local, hoặc script val
       `context.unattended` là `True`.
 - [ ] Không thêm cơ chế chọn migration theo product version.
 - [ ] Migration idempotent hoặc có guard rõ.
+- [ ] Mọi gói migration đụng tới đều có thể đã bị gỡ. Migration kiểm tra trước, rồi cài lại hoặc bỏ qua, và không lỗi.
+- [ ] Gói mới mà migration cài thêm có tên trong `caramos_update_added` của App Center.
 - [ ] `dry-run` không sửa hệ thống.
 - [ ] `make compile` pass.
 - [ ] `make validate` pass.

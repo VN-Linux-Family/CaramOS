@@ -85,6 +85,18 @@ Desktop hoặc menu; cần thêm ứng dụng khác thì nút **Xem thêm** dẫ
 [apps.vietnamlinuxfamily.net](https://apps.vietnamlinuxfamily.net). Trên trang đó, nút **Cài trên CaramOS**
 mở App Center để cài ứng dụng ấy, không phải gõ lệnh.
 
+Từ App Center 1.0, bên trái cửa sổ có bốn mục: **Gợi ý** (trang chọn ứng dụng ở trên), **Tìm ứng dụng**,
+**Đã cài** và **Cập nhật**. Đã cài liệt kê mọi thứ trên máy bằng tên dễ hiểu, chia hai thẻ Ứng dụng của bạn
+và Hệ thống. Mỗi thứ có trang riêng ghi cài từ đâu, phiên bản, dung lượng, RAM, kèm nút **Cập nhật**,
+**Cài lại**, **Gỡ**; dịch vụ chạy nền thì bật, tắt và xem nhật ký được. Trước khi gỡ, App Center nói rõ thứ
+gì đi kèm và dịch vụ nào dừng; phần máy cần để chạy thì không có nút Gỡ. Mục Cập nhật cập nhật ngay từng ứng
+dụng hay tất cả, có lịch sử cập nhật. Muốn máy khác có đủ ứng dụng như máy này thì **Xuất danh sách ứng
+dụng** ra tệp `.caramos-apps`, mang sang máy kia mở ra rồi bấm cài.
+
+<p align="center">
+  <img src="assets/screenshots/app-center-installed.webp" alt="Mục Đã cài của App Center 1.0: các ứng dụng có cửa sổ, mỗi dòng có nút Cập nhật, Cài lại, Gỡ" width="860">
+</p>
+
 ### Kiểm tra driver — biết ngay máy còn thiếu gì
 
 <p align="center">

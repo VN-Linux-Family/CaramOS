@@ -83,6 +83,19 @@ App Center any time from the Desktop or the menu; **See more** leads to
 [apps.vietnamlinuxfamily.net](https://apps.vietnamlinuxfamily.net) for everything else, where **Install on
 CaramOS** opens the App Center on that app, with no command to type.
 
+Since App Center 1.0 the window has four sections on the left: **Suggestions** (the picker above),
+**Find apps**, **Installed** and **Updates**. Installed lists everything on the computer by plain names, in
+two tabs, Your apps and System. Each item has a page with where it came from, its version, disk space and
+memory, and **Update**, **Reinstall** and **Remove**; background services can be started, stopped and their
+logs read. Before removing, the App Center says what goes along and which services stop; what the computer
+needs to run has no Remove button. Updates updates one app or all of them right away and keeps a history.
+To give another computer the same apps, **Export app list** to a `.caramos-apps` file, open it there and
+click Install.
+
+<p align="center">
+  <img src="assets/screenshots/app-center-installed.webp" alt="Installed in App Center 1.0: apps with a window, each row with Update, Reinstall and Remove" width="860">
+</p>
+
 ### Driver Check — know what your computer is missing
 
 <p align="center">

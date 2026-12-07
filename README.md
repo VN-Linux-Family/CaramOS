@@ -61,26 +61,29 @@ khác chỉ cần vài cú bấm. Từ 1.4.0 có thêm **bản Xfce**, nhẹ hơ
 ### App Center — chọn ứng dụng, CaramOS cài giúp
 
 <p align="center">
-  <img src="assets/screenshots/app-center.webp" alt="App Center CaramOS: chọn bộ ứng dụng văn phòng" width="860">
+  <img src="assets/screenshots/app-center.webp" alt="App Center CaramOS: nhóm Bộ ứng dụng văn phòng đang mở, CHITUP Office được đánh dấu bằng ô vuông" width="860">
 </p>
 
-Lần đăng nhập đầu tiên, App Center mở ra với một trang duy nhất chia theo nhóm. Bộ đề xuất đã được chọn
-sẵn: chỉ cần bấm **Cài** ở cuối trang, rồi dùng máy bình thường trong lúc CaramOS tải và cài.
+Lần đăng nhập đầu tiên, App Center mở ra trang **Gợi ý**: ứng dụng chia theo nhóm, nhóm nào cũng gập lại
+cho gọn. Không có ứng dụng nào được chọn sẵn. Bạn mở nhóm ra, đánh dấu vào ô vuông cạnh những ứng dụng mình
+cần (một nhóm chọn mấy cái cũng được), bấm **Cài** ở cuối trang, rồi dùng máy bình thường trong lúc CaramOS
+tải và cài.
 
-- **Bộ văn phòng:** ONLYOFFICE, WPS Office, LibreOffice.
+- **Bộ văn phòng:** ONLYOFFICE, CHITUP Office (của người Việt làm, miễn phí cho cá nhân, kích hoạt cho 1
+  máy), WPS Office, LibreOffice.
 - **Trình duyệt:** Google Chrome, Cốc Cốc, Microsoft Edge, Brave, Firefox.
 - **Liên lạc và họp trực tuyến:** Zalo (gọi thoại, gọi video được), Telegram, Zoom, Teams for Linux, Discord.
 - **Tiện ích:** font Microsoft (Times New Roman, Arial...), VLC, OBS Studio, RustDesk, GIMP, Thunderbird.
 
 <table>
   <tr>
-    <td align="center"><img src="assets/screenshots/app-center-chat.webp" alt="Nhóm Liên lạc và họp trực tuyến trong App Center" width="560"></td>
-    <td align="center"><img src="assets/screenshots/app-center-remove.webp" alt="Nút Gỡ cài đặt trên thẻ ứng dụng đã cài" width="260"></td>
+    <td align="center"><img src="assets/screenshots/app-center-chat.webp" alt="Nhóm Liên lạc và họp trực tuyến đang mở, Zalo và Zoom đã được đánh dấu" width="560"></td>
+    <td align="center"><img src="assets/screenshots/app-center-info.webp" alt="Thông tin CHITUP Office: điểm mạnh, điều cần biết và trang web" width="300"></td>
   </tr>
 </table>
 
-Mỗi ứng dụng ghi rõ ưu và nhược điểm, dung lượng, và nguồn cài: Flathub, kho Ubuntu hay gói tải về. Ứng
-dụng đã cài có nút **Gỡ cài đặt** ngay trên thẻ. Mở lại App Center bất cứ lúc nào từ biểu tượng trên
+Bấm nút ⓘ cạnh một ứng dụng để xem điểm mạnh, điều cần biết, dung lượng và nguồn cài: Flathub, kho Ubuntu
+hay trang web của nhà phát triển. Mở lại App Center bất cứ lúc nào từ biểu tượng trên
 Desktop hoặc menu; cần thêm ứng dụng khác thì nút **Xem thêm** dẫn tới
 [apps.vietnamlinuxfamily.net](https://apps.vietnamlinuxfamily.net). Trên trang đó, nút **Cài trên CaramOS**
 mở App Center để cài ứng dụng ấy, không phải gõ lệnh.

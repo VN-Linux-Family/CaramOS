@@ -57,14 +57,15 @@ away. Since 1.4.0 there is also a lighter **Xfce edition** for 2 GB computers an
 ### App Center — pick your apps, CaramOS installs them
 
 <p align="center">
-  <img src="assets/screenshots/app-center.webp" alt="CaramOS App Center: picking an office suite" width="860">
+  <img src="assets/screenshots/app-center.webp" alt="CaramOS App Center: the Office suite group open, CHITUP Office ticked" width="860">
 </p>
 
-At the first login the App Center opens on a single page, grouped by purpose. A recommended set is
-already selected: click **Install** at the bottom and keep using the computer while CaramOS downloads and
-installs.
+At the first login the App Center opens on **Suggestions**: apps in groups, every group folded. Nothing is
+selected for you. Open a group, tick the boxes next to the apps you want (as many per group as you like),
+click **Install** at the bottom and keep using the computer while CaramOS downloads and installs.
 
-- **Office suites:** ONLYOFFICE, WPS Office, LibreOffice.
+- **Office suites:** ONLYOFFICE, CHITUP Office (made in Vietnam, free for personal use, activated on 1
+  computer), WPS Office, LibreOffice.
 - **Browsers:** Google Chrome, Cốc Cốc, Microsoft Edge, Brave, Firefox.
 - **Chat and meetings:** Zalo (with voice and video calls), Telegram, Zoom, Teams for Linux, Discord.
 - **Everyday tools:** Microsoft fonts (Times New Roman, Arial...), VLC, OBS Studio, RustDesk, GIMP,
@@ -72,13 +73,13 @@ installs.
 
 <table>
   <tr>
-    <td align="center"><img src="assets/screenshots/app-center-chat.webp" alt="Chat and meeting apps in the App Center" width="560"></td>
-    <td align="center"><img src="assets/screenshots/app-center-remove.webp" alt="The Remove button on an installed app's card" width="260"></td>
+    <td align="center"><img src="assets/screenshots/app-center-chat.webp" alt="The Chat and meetings group open, with Zalo and Zoom ticked" width="560"></td>
+    <td align="center"><img src="assets/screenshots/app-center-info.webp" alt="CHITUP Office details: strengths, what to know and the website" width="300"></td>
   </tr>
 </table>
 
-Every app lists its strengths and weaknesses, its size and where it comes from: Flathub, the Ubuntu
-archive or a downloaded package. Installed apps have a **Remove** button on their card. Open the
+The ⓘ button next to an app shows its strengths, what to know, its size and where it comes from: Flathub,
+the Ubuntu archive or the developer's website. Open the
 App Center any time from the Desktop or the menu; **See more** leads to
 [apps.vietnamlinuxfamily.net](https://apps.vietnamlinuxfamily.net) for everything else, where **Install on
 CaramOS** opens the App Center on that app, with no command to type.

@@ -1,3 +1,19 @@
+caramos-ota (1.5.4.5-0caramos1) noble; urgency=medium
+
+  * CaramOS 1.5.4.5: VPN settings on Cinnamon open the connection editor.
+    - Cinnamon Control Center: "Open VPN settings", and the VPN tile when
+      NetworkManager does not answer, open nm-connection-editor ("Network
+      Connections") instead of cinnamon-settings network, whose + > Cisco
+      AnyConnect or OpenConnect said it could not load the VPN connection
+      editor. The OpenConnect editor needs libnma's NmaCertChooser, which
+      cinnamon-settings network has not loaded ("Invalid object type
+      'NmaCertChooser'"); nm-connection-editor loads every VPN editor, as
+      the Xfce Control Center already does. Wi-Fi and wired settings stay
+      in cinnamon-settings network. The panel takes the change at the next
+      login.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Tue, 08 Dec 2026 22:24:08 +0700
+
 caramos-ota (1.5.4.4-0caramos1) noble; urgency=medium
 
   * CaramOS 1.5.4.4: Print Queue, timed screenshots, Veyon 4.11.6.

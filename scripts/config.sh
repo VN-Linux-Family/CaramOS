@@ -14,7 +14,7 @@ else
 fi
 
 # CaramOS product version. `make release VERSION=x` stamps this value.
-CARAMOS_VERSION="1.5.4.4"
+CARAMOS_VERSION="1.5.4.5"
 CARAMOS_CODENAME="Official Release"
 
 # Version metadata ban đầu ghi vào rootfs trước khi chạy OTA bootstrap.

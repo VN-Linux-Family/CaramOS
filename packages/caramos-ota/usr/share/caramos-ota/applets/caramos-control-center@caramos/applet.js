@@ -1653,6 +1653,9 @@ function spawnAllowed(command) {
         settings: 'cinnamon-settings',
         soundSettings: 'cinnamon-settings sound',
         networkSettings: 'cinnamon-settings network',
+        // The OpenConnect VPN editor needs libnma's NmaCertChooser, which cinnamon-settings network has not loaded
+        // ("Invalid object type 'NmaCertChooser'"); nm-connection-editor loads every VPN editor.
+        vpnSettings: commandExists('nm-connection-editor') ? 'nm-connection-editor' : 'cinnamon-settings network',
         bluetoothSettings: 'blueman-manager',
         powerSettings: 'cinnamon-settings power',
         lock: commandExists('dm-tool') ? 'dm-tool lock' : 'cinnamon-screensaver-command --lock',
@@ -4668,7 +4671,7 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
 
     _toggleVpn() {
         if (!this._vpnState.available) {
-            this._openSettings('networkSettings');
+            this._openSettings('vpnSettings');
             return;
         }
         const active = this._vpnState.profiles.filter(profile => profile.active);
@@ -4741,7 +4744,7 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
         body.add_child(new St.Widget({ style_class: 'caramos-cc-expand-separator' }));
         body.add_child(createIconRow('preferences-system-symbolic', _('Open VPN settings'), null, () => {
             this._closeInlinePanel();
-            spawnAllowed('networkSettings');
+            spawnAllowed('vpnSettings');
         }));
         restoreFocus();
     }

@@ -29,12 +29,20 @@ UPDATE = {"release": "1.4.1", "current_version": "1.4.0", "migration_ids": ["202
 NOW = datetime(2026, 11, 23, 12, 0).astimezone()
 
 
-def result(outcome: str = system.DONE, *, age_days: float = 0, restart: bool = False, **extra) -> dict:
-    finished = NOW - timedelta(days=age_days)
+def result(outcome: str = system.DONE, *, age_days: float = 0, restart: bool = False, now: datetime = NOW,
+           **extra) -> dict:
+    finished = now - timedelta(days=age_days)
     return dict({"schema": 1, "id": "20261123120000-abcd1234", "outcome": outcome, "exit_code": 0 if outcome == system.DONE else 1,
                  "started_at": (finished - timedelta(minutes=2)).isoformat(), "finished_at": finished.isoformat(),
                  "from_version": "1.4.0", "to_version": "1.4.1", "restart": restart, "update": UPDATE,
                  "update_key": system.update_key(UPDATE), "output": "Error: Migration update failed.\n"}, **extra)
+
+
+def just_now(outcome: str = system.DONE) -> dict:
+    """A result that has just finished by the real clock: notify_result() and at_login() read the clock, and a result
+    older than MAX_AGE_DAYS is not shown."""
+
+    return result(outcome, now=datetime.now().astimezone())
 
 
 def builder_source(name: str) -> str:
@@ -156,7 +164,7 @@ class NotificationTests(unittest.TestCase):
         self.assertEqual("Tự động cập nhật", switch[0])
 
     def test_the_notification_is_shown_once_and_its_button_opens_the_update_center(self) -> None:
-        done = result()
+        done = just_now()
         with mock.patch.object(notifier.auto_update, "read_result", return_value=done), \
                 mock.patch.object(notifier, "read_state", return_value={}), \
                 mock.patch.object(notifier, "load_seen", return_value={}), \
@@ -254,14 +262,14 @@ class NotificationTests(unittest.TestCase):
                           "/usr/bin/caramos-ota-notifier", "--show-auto-update"], popen.call_args.args[0])
 
     def test_at_login(self) -> None:
-        failed = result(system.FAILED)
+        failed = just_now(system.FAILED)
         with mock.patch.object(notifier.auto_update, "read_result", return_value=failed), \
                 mock.patch.object(notifier, "read_state", return_value={"available_update": UPDATE}), \
                 mock.patch.object(notifier, "load_seen", return_value={}), \
                 mock.patch.object(notifier, "mark") as mark:
             self.assertIs(failed, notifier.at_login())
         mark.assert_called_once_with(failed, "notified", "opened")
-        done = result()
+        done = just_now()
         with mock.patch.object(notifier.auto_update, "read_result", return_value=done), \
                 mock.patch.object(notifier, "read_state", return_value={}), \
                 mock.patch.object(notifier, "load_seen", return_value={}), \

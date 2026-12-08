@@ -83,10 +83,10 @@ tải và cài.
 </table>
 
 Bấm nút ⓘ cạnh một ứng dụng để xem điểm mạnh, điều cần biết, dung lượng và nguồn cài: Flathub, kho Ubuntu
-hay trang web của nhà phát triển. Mở lại App Center bất cứ lúc nào từ biểu tượng trên
-Desktop hoặc menu; cần thêm ứng dụng khác thì nút **Xem thêm** dẫn tới
-[apps.vietnamlinuxfamily.net](https://apps.vietnamlinuxfamily.net). Trên trang đó, nút **Cài trên CaramOS**
-mở App Center để cài ứng dụng ấy, không phải gõ lệnh.
+hay trang web của nhà phát triển. Mở lại App Center bất cứ lúc nào từ biểu tượng trên Desktop hoặc menu.
+Cần ứng dụng khác thì bấm **Tìm ứng dụng khác**, hoặc gõ luôn tên ứng dụng ngay trên trang Gợi ý. Trên trang
+[apps.vietnamlinuxfamily.net](https://apps.vietnamlinuxfamily.net), nút **Cài trên CaramOS** cũng mở App
+Center để cài ứng dụng ấy, không phải gõ lệnh.
 
 Từ App Center 1.0, bên trái cửa sổ có bốn mục: **Gợi ý** (trang chọn ứng dụng ở trên), **Tìm ứng dụng**,
 **Đã cài** và **Cập nhật**. Đã cài liệt kê mọi thứ trên máy bằng tên dễ hiểu, chia hai thẻ Ứng dụng của bạn
@@ -98,6 +98,14 @@ dụng** ra tệp `.caramos-apps`, mang sang máy kia mở ra rồi bấm cài.
 
 <p align="center">
   <img src="assets/screenshots/app-center-installed.webp" alt="Mục Đã cài của App Center 1.0: các ứng dụng có cửa sổ, mỗi dòng có nút Cập nhật, Cài lại, Gỡ" width="860">
+</p>
+
+Từ App Center 1.2, **Tìm ứng dụng** tìm ngay trên máy trong gần 1.000 ứng dụng của trang apps: App Center tải
+danh sách một lần, rồi gõ tới đâu ra tới đó, gõ không dấu cũng được ("van phong" ra "văn phòng"). Tìm thấy ít
+thì App Center hỏi thêm trang apps, nơi đọc cả phần mô tả dài, nên gõ "teamviewer" vẫn ra RustDesk.
+
+<p align="center">
+  <img src="assets/screenshots/app-center-find.webp" alt="Tìm ứng dụng trong App Center 1.2: gõ van phong không dấu, các bộ văn phòng hiện thành ô" width="860">
 </p>
 
 ### Kiểm tra driver — biết ngay máy còn thiếu gì
@@ -252,9 +260,10 @@ Thanh tác vụ của CaramOS tách thành ba "đảo" nổi, bo tròn, cách đ
   sinh. Máy giáo viên hiện một mã 6 số; máy học sinh tìm máy giáo viên trong mạng của trường, nhập mã là xong.
   Máy học sinh không tự khoá hay tự ngủ trong giờ học, Veyon tự chạy lại khi bị tắt, và Khoá màn hình cùng
   Trình chiếu toàn màn hình hiện đúng trên máy học sinh.
-- **App Center** có mục Giáo dục: GCompris, Tux Paint, Klavaro, KTurtle, Thonny, Stellarium, TurboWarp
-  (Scratch 3) và GeoGebra 6; nhóm Tin học cho các em (Tux Typing, KTouch, KolourPaint và các trang tập dùng
-  chuột không quảng cáo) và nhóm Lập trình, Toán, Khoa học và soạn bài giảng (eXeLearning, LeoCAD, Polypad).
+- **App Center** có nhóm Giáo dục, 19 ứng dụng: GCompris, TurboWarp (Scratch 3), GeoGebra 6, Tux Paint,
+  KolourPaint, KTouch, Klavaro, Tux Typing, Klickety, KTurtle, Thonny, Stellarium, LeoCAD, eXeLearning, Veyon cho
+  phòng máy, cùng vài trang web để tập dùng chuột (MiniMouse), tô màu (TheColor.com) và xếp hình tangram
+  (Polypad).
 
 ## Trải nghiệm CaramOS
 

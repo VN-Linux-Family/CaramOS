@@ -79,10 +79,10 @@ click **Install** at the bottom and keep using the computer while CaramOS downlo
 </table>
 
 The ⓘ button next to an app shows its strengths, what to know, its size and where it comes from: Flathub,
-the Ubuntu archive or the developer's website. Open the
-App Center any time from the Desktop or the menu; **See more** leads to
-[apps.vietnamlinuxfamily.net](https://apps.vietnamlinuxfamily.net) for everything else, where **Install on
-CaramOS** opens the App Center on that app, with no command to type.
+the Ubuntu archive or the developer's website. Open the App Center any time from the Desktop or the menu. For
+other apps, click **Find other apps**, or just type an app's name on Suggestions. On
+[apps.vietnamlinuxfamily.net](https://apps.vietnamlinuxfamily.net), **Install on CaramOS** also opens the App
+Center on that app, with no command to type.
 
 Since App Center 1.0 the window has four sections on the left: **Suggestions** (the picker above),
 **Find apps**, **Installed** and **Updates**. Installed lists everything on the computer by plain names, in
@@ -95,6 +95,15 @@ click Install.
 
 <p align="center">
   <img src="assets/screenshots/app-center-installed.webp" alt="Installed in App Center 1.0: apps with a window, each row with Update, Reinstall and Remove" width="860">
+</p>
+
+Since App Center 1.2, **Find apps** searches the apps site's nearly 1,000 apps on the computer: the App Center
+downloads the list once, then results come as you type, with or without accents ("van phong" finds "văn
+phòng"). When it finds few, it also asks the apps site, which reads the long descriptions too, so "teamviewer"
+still finds RustDesk.
+
+<p align="center">
+  <img src="assets/screenshots/app-center-find.webp" alt="Find apps in App Center 1.2: van phong typed without accents, the office suites shown as tiles" width="860">
 </p>
 
 ### Driver Check — know what your computer is missing
@@ -252,10 +261,10 @@ The CaramOS taskbar is split into three rounded, floating, evenly spaced islands
   computers. The teacher's computer shows a 6-digit code; a student's computer finds it on the school network,
   and entering the code is all it takes. Students' computers do not lock or sleep during the lesson, Veyon starts
   again when it stops, and Lock and the full-screen Demo show on the students' computers.
-- **App Center** has an Education category: GCompris, Tux Paint, Klavaro, KTurtle, Thonny, Stellarium,
-  TurboWarp (Scratch 3) and GeoGebra 6; a Computer skills for children step (Tux Typing, KTouch, KolourPaint and
-  ad-free mouse practice websites) and a Programming, maths, science and lessons step (eXeLearning, LeoCAD,
-  Polypad).
+- **App Center** has an Education group of 19 apps: GCompris, TurboWarp (Scratch 3), GeoGebra 6, Tux Paint,
+  KolourPaint, KTouch, Klavaro, Tux Typing, Klickety, KTurtle, Thonny, Stellarium, LeoCAD, eXeLearning, Veyon for
+  the computer lab, and websites for mouse practice (MiniMouse), colouring (TheColor.com) and tangrams
+  (Polypad).
 
 ## The CaramOS experience
 

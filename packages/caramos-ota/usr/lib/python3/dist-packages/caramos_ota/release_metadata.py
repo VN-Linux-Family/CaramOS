@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-PRODUCT_VERSION = "1.5.4.4"
+PRODUCT_VERSION = "1.5.4.5"
 
 # What each recent version changes besides its migrations: a version that changes CaramOS's own programs, such as a
 # hotfix (docs/release-version-tracking.md). Newest first: (version, title_vi, title_en, notes_vi, notes_en).
@@ -12,6 +12,21 @@ PRODUCT_VERSION = "1.5.4.4"
 # shows these rows instead of "Thông tin phiên bản". Add an entry with each such version, keep the ones computers
 # still update from, and drop older ones. tools/prepare-release.py changes only PRODUCT_VERSION.
 RELEASE_HISTORY: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], ...] = (
+    (
+        "1.5.4.5",
+        "Tạo được VPN OpenConnect từ nút Mở cài đặt VPN",
+        "Open VPN settings can set up an OpenConnect VPN",
+        (
+            "Trên bản Cinnamon, nút \"Mở cài đặt VPN\" trong Control Center giờ mở cửa sổ \"Kết nối mạng\". Bấm dấu +, "
+            "chọn Cisco AnyConnect or OpenConnect rồi bấm Create… là điền được thông tin VPN. Trước đây cửa sổ cũ báo "
+            "không tải được trình chỉnh sửa kết nối VPN. Nút mới có tác dụng từ lần đăng nhập sau.",
+        ),
+        (
+            "On Cinnamon, the Control Center's \"Open VPN settings\" now opens \"Network Connections\". Press +, pick "
+            "Cisco AnyConnect or OpenConnect and Create to fill in the VPN. The window it opened before said it could "
+            "not load the VPN connection editor. The new button works from the next login.",
+        ),
+    ),
     (
         "1.5.4.4",
         "App Center nhớ các ứng dụng bạn đã bỏ chọn",

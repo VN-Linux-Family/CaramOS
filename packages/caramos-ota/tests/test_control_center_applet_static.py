@@ -398,6 +398,26 @@ class ControlCenterAppletStaticTests(unittest.TestCase):
         self.assertNotIn("this.menu.close()", close_body)
         self.assertIn("closeBtn.connect('clicked', () => this._closeOverlay())", self.source)
 
+    def test_vpn_settings_open_the_connection_editor(self) -> None:
+        # The OpenConnect VPN editor builds an NmaCertChooser from libnma, which `cinnamon-settings network` has not
+        # loaded: its + > OpenConnect showed "không thể tải trình chỉnh sửa kết nối VPN" (log: "Invalid object type
+        # 'NmaCertChooser'", 8/12/2026). nm-connection-editor loads every VPN editor, as in the Xfce Control Center.
+        # Wi-Fi and wired settings stay in cinnamon-settings network.
+        self.assertIn(
+            "vpnSettings: commandExists('nm-connection-editor') ? 'nm-connection-editor' : 'cinnamon-settings network',",
+            self.source,
+        )
+        self.assertIn("networkSettings: 'cinnamon-settings network',", self.source)
+        for method, call in (("_fillVpnList", "spawnAllowed('vpnSettings')"), ("_toggleVpn", "this._openSettings('vpnSettings')")):
+            body = re.search(r"\n    %s\([^)]*\) \{([\s\S]*?)\n    \}\n" % method, self.source)
+            self.assertIsNotNone(body, method)
+            self.assertIn(call, body.group(1), method)
+            self.assertNotIn("networkSettings", body.group(1), method)
+        for method in ("_fillWifiList", "_fillEthernetList"):
+            body = re.search(r"\n    %s\([^)]*\) \{([\s\S]*?)\n    \}\n" % method, self.source)
+            self.assertIsNotNone(body, method)
+            self.assertIn("spawnAllowed('networkSettings')", body.group(1), method)
+
     def test_audio_selection_stays_open_and_settings_closes_menu(self) -> None:
         audio = re.search(r"_fillAudioDeviceList\(body, type\) \{([\s\S]*?)\n    \}\n\n    _applyStreamVolume", self.source)
         self.assertIsNotNone(audio)

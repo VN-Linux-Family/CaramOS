@@ -67,7 +67,7 @@ click **Install** at the bottom and keep using the computer while CaramOS downlo
 - **Office suites:** ONLYOFFICE, CHITUP Office (made in Vietnam, free for personal use, activated on 1
   computer), WPS Office, LibreOffice.
 - **Browsers:** Google Chrome, Cốc Cốc, Microsoft Edge, Brave, Firefox.
-- **Chat and meetings:** Zalo (with voice and video calls), Telegram, Zoom, Teams for Linux, Discord.
+- **Chat and meetings:** Zalo (with voice and video calls), LINE (the Windows app through Wine, unofficial), Telegram, Zoom, Teams for Linux, Discord.
 - **Everyday tools:** Microsoft fonts (Times New Roman, Arial...), VLC, OBS Studio, RustDesk, GIMP,
   Thunderbird.
 

@@ -68,6 +68,7 @@ usr/share/caramos-ota/templates usr/share/caramos-ota/
 usr/lib/systemd/user/caramos-templates.service usr/lib/systemd/user/
 usr/lib/systemd/user/caramos-templates.timer usr/lib/systemd/user/
 etc/X11/Xsession.d/85caramos-nemo-menu etc/X11/Xsession.d/
+etc/X11/Xsession.d/85caramos-firefox-touch etc/X11/Xsession.d/
 etc/X11/Xsession.d/85caramos-nemo-desktop-labels etc/X11/Xsession.d/
 etc/X11/Xsession.d/96caramos-login-actions etc/X11/Xsession.d/
 usr/share/caramos-ota/login usr/share/caramos-ota/

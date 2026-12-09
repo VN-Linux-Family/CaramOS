@@ -1,0 +1,10 @@
+# This file is sourced by Xsession(5), not executed.
+# CaramOS: Firefox on X11 reads a touchscreen only through XInput 2, and it turns XInput 2 on only when
+# MOZ_USE_XINPUT2=1 (Mozilla bug 1207700, still open). Without it a finger acts as a mouse: a swipe selects text
+# instead of scrolling the page (ticket H-1264). Fedora's Firefox sets the same. Touchpads get smooth scrolling too.
+# A value set before (in /etc/environment, say) stays.
+
+if [ -z "${MOZ_USE_XINPUT2+set}" ]; then
+  MOZ_USE_XINPUT2=1
+  export MOZ_USE_XINPUT2
+fi

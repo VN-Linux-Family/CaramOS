@@ -886,15 +886,29 @@ class App(Adw.Application):
     def __init__(self):
         super().__init__(application_id="net.vietnamlinuxfamily.caramos.Customize",
                          flags=Gio.ApplicationFlags.HANDLES_OPEN)
+        self.first_run = False
+        self.add_main_option("first-run", 0, GLib.OptionFlags.NONE, GLib.OptionArg.NONE,
+                             "Hỏi \"Bạn quen dùng máy nào?\" ở lần đăng nhập đầu (chỉ khi còn dấu first-run)", None)
+
+    def do_handle_local_options(self, options):
+        if options.contains("first-run"):
+            if not engine.first_run_wanted():
+                return 0
+            self.first_run = True
+        return -1
 
     def do_activate(self):
         win = self.props.active_window
         if not win:
+            css = CSS
+            if self.first_run:
+                import firstrun
+                css += firstrun.CSS
             prov = Gtk.CssProvider()
-            prov.load_from_data(CSS)
+            prov.load_from_data(css)
             Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), prov,
                                                       Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
-            win = Window(self)
+            win = firstrun.Chooser(self) if self.first_run else Window(self)
         win.present()
 
     def do_open(self, files, *_hint):

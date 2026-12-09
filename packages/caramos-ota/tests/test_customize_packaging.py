@@ -46,6 +46,8 @@ class CustomizePackagingTests(unittest.TestCase):
             "usr/share/applications/caramos-customize.desktop usr/share/applications/",
             "usr/share/nemo/actions/caramos-customize.nemo_action usr/share/nemo/actions/",
             "usr/share/mime/packages/caramos-look.xml usr/share/mime/packages/",
+            "etc/xdg/autostart/caramos-customize-first-run.desktop etc/xdg/autostart/",
+            "etc/skel/.config/caramos/look/first-run etc/skel/.config/caramos/look/",
             # The top bar of the macOS and Unity looks shows the active app's name with it.
             "usr/share/caramos-ota/applets/caramos-appname@caramos usr/share/cinnamon/applets/",
         ):
@@ -101,6 +103,27 @@ class CustomizePackagingTests(unittest.TestCase):
         customize = (APP / "customize.py").read_text(encoding="utf-8")
         self.assertIn('LOOK_FILE = ".caramos-look"', customize)
         self.assertIn("Gio.ApplicationFlags.HANDLES_OPEN", customize)
+
+    def test_new_accounts_are_asked_once_at_their_first_login(self) -> None:
+        """ "Bạn quen dùng máy nào?" (firstrun.py, design 7.5): the mark comes from /etc/skel, so accounts made before
+        this update never see it; Tùy biến takes the mark away once the chooser closes."""
+        engine = (APP / "engine.py").read_text(encoding="utf-8")
+        self.assertIn('CONF = HOME / ".config/caramos/look"', engine)
+        self.assertIn('FIRST_RUN = CONF / "first-run"', engine)
+        self.assertTrue((ROOT / "etc/skel/.config/caramos/look/first-run").is_file())
+        entry = desktop_entry(ROOT / "etc/xdg/autostart/caramos-customize-first-run.desktop")
+        self.assertEqual("caramos-customize --first-run", entry["Exec"])
+        self.assertEqual("X-Cinnamon;", entry["OnlyShowIn"])
+        self.assertEqual("true", entry["NoDisplay"])
+        # Before the App Center's first-run window (8 s), which waits while this one is open.
+        self.assertLess(int(entry["X-GNOME-Autostart-Delay"]), 8)
+        self.assertIn('/ "caramos-look-first-run"', (APP / "firstrun.py").read_text(encoding="utf-8"))
+        customize = (APP / "customize.py").read_text(encoding="utf-8")
+        self.assertIn('self.add_main_option("first-run"', customize)
+        self.assertIn("if not engine.first_run_wanted():", customize)
+        if shutil.which("desktop-file-validate"):
+            subprocess.run(["desktop-file-validate", str(ROOT / "etc/xdg/autostart/caramos-customize-first-run.desktop")],
+                           check=True)
 
     def test_the_desktop_menu_opens_it(self) -> None:
         parser = configparser.ConfigParser(interpolation=None, strict=False)

@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Name=Customize
+Name[vi]=Tùy biến
+Comment=Choose the look of the desktop the first time you log in
+Comment[vi]=Chọn kiểu giao diện ở lần đăng nhập đầu tiên
+# Shows only while ~/.config/caramos/look/first-run is there (from /etc/skel: new accounts), and exits at once
+# otherwise. The App Center's first-run window (8 s) waits while it is open.
+Exec=caramos-customize --first-run
+Icon=preferences-desktop-theme
+Terminal=false
+NoDisplay=true
+# The looks are made for Cinnamon; Xfce comes later.
+OnlyShowIn=X-Cinnamon;
+X-GNOME-Autostart-Phase=Applications
+X-GNOME-Autostart-Delay=2

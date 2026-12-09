@@ -1,0 +1,3 @@
+# Tùy biến asks "Bạn quen dùng máy nào?" at this account's first login (caramos-customize --first-run, from
+# /etc/xdg/autostart/caramos-customize-first-run.desktop), then takes this file away. CaramOS puts it in /etc/skel,
+# so only accounts made after Tùy biến came get it.

@@ -1,0 +1,210 @@
+#!/usr/bin/python3
+""""Bạn quen dùng máy nào?": the chooser at the first login of a new account (design 7.5).
+
+`caramos-customize --first-run` (an autostart entry of CaramOS) shows it when ~/.config/caramos/look/first-run is
+there, no look of Tùy biến is in use and the computer has no look for every account (/etc/caramos/look/system.json;
+then the mark goes). CaramOS puts the mark in /etc/skel, so accounts made before Tùy biến came never see it. A card changes the desktop at
+once, Sáng and Tối pick its half; Xong, Để sau or closing the window take the mark away, so it shows once.
+
+While it is open, $XDG_RUNTIME_DIR/caramos-look-first-run holds its process id: the first-login windows of the App
+Center and Driver Check wait for it, so there is one window at a time.
+"""
+import os
+import pathlib
+import subprocess
+import sys
+import threading
+
+import gi
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+from gi.repository import Adw, GLib, Gtk  # noqa: E402
+
+HERE = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import engine  # noqa: E402
+
+OPEN_MARK = pathlib.Path(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}") / "caramos-look-first-run"
+PREVIEWS = HERE / "previews"  # FAMILY-light.jpg and FAMILY-dark.jpg (tools/build.py)
+# The three looks of the chooser (design 7.5): the family of their presets (caramos is CaramOS's own), name, line.
+LOOKS = (
+    ("caramos", "CaramOS", "Giao diện riêng của CaramOS"),
+    ("win", "Windows", "Thanh liền ở dưới, Start ở giữa"),
+    ("mac", "macOS", "Thanh trên, Dock ở dưới"),
+)
+CSS = b"""
+.first-card { padding: 8px; border-radius: 14px; border: 2px solid transparent; background: none; }
+.first-card:hover { background: alpha(currentColor, 0.05); }
+.first-card.picked { border-color: @accent_bg_color; background: alpha(@accent_bg_color, 0.08); }
+.first-card picture { border-radius: 8px; }
+"""
+
+
+def is_dark():
+    try:
+        out = subprocess.run(["gsettings", "get", "org.x.apps.portal", "color-scheme"], capture_output=True,
+                             text=True, timeout=5).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return "prefer-dark" in out
+
+
+class Chooser(Adw.ApplicationWindow):
+    def __init__(self, app):
+        super().__init__(application=app, title="Tùy biến", default_width=960, default_height=640)
+        OPEN_MARK.write_text(str(os.getpid()), encoding="utf-8")
+        self.on_screen = ("caramos", "dark" if is_dark() else "light")
+        self.want = self.on_screen
+        self.busy = False
+        self.closing = False
+
+        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, valign=Gtk.Align.CENTER,
+                       margin_start=32, margin_end=32, margin_bottom=24)
+        page.append(Gtk.Image(file=str(HERE / "start" / "khe-color.svg"), pixel_size=56))
+        page.append(Gtk.Label(label="Bạn quen dùng máy nào?", css_classes=["title-1"], margin_top=8))
+        page.append(Gtk.Label(label="Chọn một kiểu, máy đổi ngay. Lúc nào cũng đổi lại được trong Tùy biến.",
+                              css_classes=["dim-label"], wrap=True, justify=Gtk.Justification.CENTER))
+        row = Gtk.Box(spacing=16, homogeneous=True, halign=Gtk.Align.CENTER, margin_top=20)
+        self.cards = {}
+        for family, name, line in LOOKS:
+            card = Gtk.Button(css_classes=["first-card"])
+            card.update_property([Gtk.AccessibleProperty.LABEL], [f"{name}: {line}"])
+            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+            card.picture = Gtk.Picture(width_request=256, height_request=160, content_fit=Gtk.ContentFit.COVER)
+            box.append(card.picture)
+            box.append(Gtk.Label(label=name, css_classes=["heading"], margin_top=6))
+            box.append(Gtk.Label(label=line, css_classes=["dim-label", "caption"], wrap=True,
+                                 justify=Gtk.Justification.CENTER, max_width_chars=28))
+            card.set_child(box)
+            card.connect("clicked", lambda _b, f=family: self._choose(family=f))
+            row.append(card)
+            self.cards[family] = card
+        page.append(row)
+        halves = Gtk.Box(css_classes=["linked"], halign=Gtk.Align.CENTER, margin_top=14)
+        self.light = Gtk.ToggleButton(label="Sáng", width_request=96)
+        self.dark = Gtk.ToggleButton(label="Tối", width_request=96, group=self.light)
+        (self.dark if self.on_screen[1] == "dark" else self.light).set_active(True)
+        self.light.connect("toggled", self._on_half)
+        halves.append(self.light)
+        halves.append(self.dark)
+        page.append(halves)
+        status = Gtk.Box(spacing=8, halign=Gtk.Align.CENTER, margin_top=10, height_request=24)
+        self.spinner = Gtk.Spinner()
+        self.status = Gtk.Label(wrap=True, justify=Gtk.Justification.CENTER, max_width_chars=70)
+        status.append(self.spinner)
+        status.append(self.status)
+        page.append(status)
+
+        bottom = Gtk.Box(spacing=8, halign=Gtk.Align.END, margin_end=24, margin_bottom=20)
+        self.later = Gtk.Button(label="Để sau")
+        self.later.connect("clicked", lambda _b: self.close())
+        self.done = Gtk.Button(label="Xong", css_classes=["suggested-action"], width_request=96)
+        self.done.connect("clicked", lambda _b: self.close())
+        bottom.append(self.later)
+        bottom.append(self.done)
+        view = Adw.ToolbarView(content=page)
+        view.add_top_bar(Adw.HeaderBar(show_title=False, css_classes=["flat"]))
+        view.add_bottom_bar(bottom)
+        self.set_content(view)
+        self.connect("close-request", self._on_close)
+        self._show()
+
+    def _show(self):
+        family, half = self.want
+        for f, card in self.cards.items():
+            (card.add_css_class if f == family else card.remove_css_class)("picked")
+            pic = PREVIEWS / f"{f}-{half}.jpg"
+            card.picture.set_filename(str(pic) if pic.is_file() else None)
+        self.later.set_visible(self.want == ("caramos", self.on_screen[1]) and self.on_screen[0] == "caramos")
+
+    def _on_half(self, button):
+        self._choose(half="light" if button.get_active() else "dark")
+
+    def _choose(self, family=None, half=None):
+        if self.closing:
+            return
+        self.want = (family or self.want[0], half or self.want[1])
+        self._show()
+        if not self.busy:
+            self._run()
+
+    def _run(self):
+        """Put the look chosen on the screen, in a thread; the last choice made meanwhile follows."""
+        if self.want == self.on_screen:
+            if self.closing:
+                self._finish()
+            return
+        family, half = want = self.want
+        name = next(n for f, n, _l in LOOKS if f == family)
+        self.busy = True
+        self.spinner.start()
+        self.status.set_label(f"Đang đổi sang {'CaramOS' if family == 'caramos' else 'kiểu ' + name}…")
+
+        def work():
+            code, err = 0, ""
+            if family != "caramos":
+                code, err = self._engine(["preset", f"{family}-{half}"])
+            else:
+                if self.on_screen[0] != "caramos":  # a look of this chooser is on screen: the user's own settings back
+                    code, err = self._engine(["preset", "caramos"])
+                if code == 0:
+                    for schema, key, value in engine.own_variant(half == "dark"):
+                        subprocess.run(["gsettings", "set", schema, key, value], check=False)
+            GLib.idle_add(self._ran, want, code, err)
+        threading.Thread(target=work, daemon=True).start()
+
+    def _engine(self, args, data=None):
+        p = subprocess.Popen([sys.executable, str(HERE / "engine.py"), *args], stdin=subprocess.PIPE if data else
+                             subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        if data:
+            p.stdin.write(data)
+            p.stdin.close()
+        for line in p.stdout:
+            w = line.split()
+            if len(w) == 3 and w[0] == "download" and w[1].isdigit() and w[2].isdigit():
+                GLib.idle_add(self._downloading, int(w[1]), int(w[2]))
+        err = p.stderr.read()
+        return p.wait(), err[-400:]
+
+    def _downloading(self, done, total):
+        mb = lambda n: f"{n / 1e6:.1f}".replace(".", ",")  # noqa: E731
+        self.status.set_label(f"Đang tải bộ biểu tượng và theme của kiểu này… {mb(done)} / {mb(total)} MB")
+        return False
+
+    def _ran(self, want, code, err):
+        self.busy = False
+        self.spinner.stop()
+        if code == 0:
+            self.on_screen = want
+            self.status.set_label("")
+        else:
+            if code == engine.DOWNLOAD_FAILED:
+                self.status.set_label("Kiểu này cần tải bộ biểu tượng và theme, mà máy chưa vào được mạng. Lúc có "
+                                      "mạng, mở Tùy biến để chọn lại.")
+            else:
+                print(err, file=sys.stderr)
+                self.status.set_label("Không đổi được kiểu này. Lúc khác mở Tùy biến để chọn lại.")
+            self.want = self.on_screen  # the cards show what is on screen again
+            (self.dark if self.want[1] == "dark" else self.light).set_active(True)
+        self._show()
+        self._run()
+        return False
+
+    def _on_close(self, _win):
+        """Xong, Để sau and the window's close button: the chooser is done. Still changing: finish that first."""
+        if self.busy:
+            self.closing = True
+            self.set_visible(False)
+            self.get_application().hold()
+            return True
+        self._forget()
+        return False
+
+    def _finish(self):
+        self.get_application().release()
+        self._forget()
+        self.destroy()
+
+    def _forget(self):
+        engine.FIRST_RUN.unlink(missing_ok=True)
+        OPEN_MARK.unlink(missing_ok=True)

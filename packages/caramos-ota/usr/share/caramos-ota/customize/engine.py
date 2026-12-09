@@ -54,6 +54,10 @@ HISTORY_KEEP = 10
 PENDING = CONF / "pending"
 PENDING_WAIT = 20  # seconds: the 15 s question, and a little more, before anything else goes back for it
 LOCK = CONF / "lock"
+# A new account's first login: "Bạn quen dùng máy nào?" (firstrun.py). CaramOS puts it in /etc/skel.
+FIRST_RUN = CONF / "first-run"
+SYSTEM_LOOK = pathlib.Path("/etc/caramos/look/system.json")  # a look for every account (design 7.18)
+STYLES = pathlib.Path("/usr/share/cinnamon/styles.d")  # Cinnamon's styles; CaramOS's own look is "CaramOS"
 # The look of a desktop no look has touched yet: the user's own settings, kept in orig.json (apply.caramos()).
 OWN = {"schema": 1, "preset": "caramos", "restore": True, "variant": "light", "modules": {}}
 LOOK_KEYS = ("preset", "restore", "variant", "modules", "pins")
@@ -550,6 +554,47 @@ def on_screen(mods, look):
     """A look record (active.json, Tùy biến's state) as the screen shows it: preset, variant and every part."""
     v = look.get("variant", "light")
     return {"preset": look.get("preset"), "variant": v, "modules": resolve(mods, look.get("modules") or {}, v)}
+
+
+# ---------------------------------------------------------------- the first login (firstrun.py)
+
+def first_run_wanted():
+    """Whether "Bạn quen dùng máy nào?" (firstrun.py) has anything to ask. A look already in use (Tùy biến opened
+    before) or one for every account (a computer lab) takes the mark away: the App Center's and Driver Check's
+    first-login windows wait while the mark is there and the chooser is not up yet."""
+    if not FIRST_RUN.exists():
+        return False
+    if SYSTEM_LOOK.exists():
+        FIRST_RUN.unlink(missing_ok=True)
+        return False
+    try:
+        if not json.loads(ACTIVE.read_text(encoding="utf-8")).get("restore"):
+            FIRST_RUN.unlink(missing_ok=True)
+            return False
+    except (OSError, ValueError, AttributeError):
+        pass
+    return True
+
+
+def own_variant(dark):
+    """The keys of CaramOS's own look in its light or dark half, in the order Control Center writes them: the colour
+    scheme, then the set of the CaramOS style in Cinnamon's styles.d (GTK, icons, shell, cursor). Control Center moves
+    the wallpaper along (Sage Mist and Indigo Night)."""
+    keys = [("org.x.apps.portal", "color-scheme", "prefer-dark" if dark else "prefer-light")]
+    for f in sorted(STYLES.glob("*.styles")):
+        try:
+            styles = json.loads(f.read_text(encoding="utf-8"))["styles"]
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+        for s in styles:
+            sets = s.get("dark" if dark else "light") if isinstance(s, dict) and s.get("name") == "CaramOS" else None
+            if sets:
+                v = next((x for x in sets if x.get("default") == "true"), sets[0])
+                return keys + [("org.cinnamon.desktop.interface", "gtk-theme", v["gtk"]),
+                               ("org.cinnamon.desktop.interface", "icon-theme", v["icons"]),
+                               ("org.cinnamon.theme", "name", v["cinnamon"]),
+                               ("org.cinnamon.desktop.interface", "cursor-theme", v["cursor"])]
+    return keys
 
 
 # ---------------------------------------------------------------- .caramos-look files

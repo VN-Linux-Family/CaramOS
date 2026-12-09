@@ -103,9 +103,17 @@ class CustomizePackagingTests(unittest.TestCase):
         self.assertIn("customize: 'caramos-customize',", applet)
         self.assertIn(f"const LOOK_ENGINE = '/usr/share/caramos-ota/customize/engine.py';", applet)
         self.assertIn("'variant', wantDark ? 'dark' : 'light'", applet)
+        self.assertIn("['set', `taskbar.align=${alignment}`]", applet)
+        self.assertIn("const LOOK_MODULES = '/usr/share/caramos-ota/customize/modules';", applet)
         self.assertTrue((APP / "presets").is_dir())
-        # The engine has the command Control Center's dark mode runs.
-        self.assertTrue("engine.py variant light|dark" in (APP / "engine.py").read_text(encoding="utf-8"))
+        # The engine has the commands Control Center's dark mode and taskbar tile run, and the Windows look's bar
+        # still has the Centre/Left option the tile reads.
+        engine = (APP / "engine.py").read_text(encoding="utf-8")
+        self.assertTrue("engine.py variant light|dark" in engine)
+        self.assertTrue("engine.py set SLOT.KEY=VALUE" in engine)
+        bar = json.loads((APP / "modules/taskbar/bar/module.json").read_text(encoding="utf-8"))
+        align = next(o for o in bar["options"] if o["key"] == "align")
+        self.assertEqual(["center", "left"], [c["value"] for c in align["choices"]])
 
     def test_the_macos_control_center_still_fits_this_control_center(self) -> None:
         """The macOS look runs a patched copy of this package's Control Center (apply.cc_copy): every piece it

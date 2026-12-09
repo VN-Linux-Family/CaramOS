@@ -100,6 +100,10 @@ class Window(Adw.ApplicationWindow):
         self.applying = False
         self.keep_timer = 0
         self.left = 0
+        # Control Center changes the look too (dark mode, taskbar Centre/Left): the window follows it.
+        self.active_timer = 0
+        self.active_monitor = Gio.File.new_for_path(str(engine.ACTIVE)).monitor_file(Gio.FileMonitorFlags.NONE, None)
+        self.active_monitor.connect("changed", self._on_active_changed)
 
         self.split = Adw.NavigationSplitView(min_sidebar_width=300, max_sidebar_width=340, sidebar_width_fraction=0.3)
         self.sidebar = Gtk.ListBox(css_classes=["navigation-sidebar"])
@@ -206,6 +210,29 @@ class Window(Adw.ApplicationWindow):
         self.dirty = False
         self._refresh_sidebar()
         self._rerender()
+
+    def _on_active_changed(self, *_args):
+        if self.active_timer:
+            GLib.source_remove(self.active_timer)
+        self.active_timer = GLib.timeout_add(500, self._follow_active)  # the engine writes it in more than one go
+
+    def _follow_active(self):
+        """active.json changed: if not by this window, show the look now on screen. Changes not applied yet stay,
+        to be applied over it; nothing changes while the window applies or asks "Giữ giao diện này?"."""
+        self.active_timer = 0
+        if self.applying or self.keep_timer:
+            return False
+        try:
+            now = engine.on_screen(self.mods, json.loads(engine.ACTIVE.read_text(encoding="utf-8")))
+        except (OSError, ValueError):
+            return False  # half written: another change event comes
+        if now != engine.on_screen(self.mods, self.applied):
+            if self.dirty:
+                self.applied = now
+            else:
+                self._reload_state()
+        self._sync_buttons()
+        return False
 
     def _refresh_sidebar(self):
         sel = self._sel()

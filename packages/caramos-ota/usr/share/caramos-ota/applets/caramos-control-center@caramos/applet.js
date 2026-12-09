@@ -90,6 +90,7 @@ const TASKBAR_THEME_RELOAD_MS = 300;
 // use, dark mode asks its engine for the other half of the pair, and the taskbar tile opens Tùy biến.
 const LOOK_ENGINE = '/usr/share/caramos-ota/customize/engine.py';
 const LOOK_PRESETS = '/usr/share/caramos-ota/customize/presets';
+const LOOK_MODULES = '/usr/share/caramos-ota/customize/modules';
 // Ticket H-1183: the brightness of external monitors through DDC/CI (caramos-ddc, with ddcutil): a slider for each
 // monitor that answers, under the laptop's; none when no monitor does. Finding them can take seconds the first time.
 const DDC_HELPER = '/usr/share/caramos-ota/control-center/caramos-ddc';
@@ -1662,8 +1663,20 @@ function readJsonFile(path) {
     }
 }
 
-// The look Tùy biến applied ({preset, dark, name}), or null while CaramOS's own look is in use (none applied yet, or
-// "CaramOS" chosen again).
+// 'center' or 'left' when the look's taskbar can put Start and the apps in the middle or on the left (the Windows
+// look's bar), else null.
+function lookTaskbarAlignment(look) {
+    const chosen = look.modules && look.modules.taskbar;
+    if (!chosen || typeof chosen.use !== 'string' || !/^[a-z0-9-]+$/.test(chosen.use)) return null;
+    const module = readJsonFile(GLib.build_filenamev([LOOK_MODULES, 'taskbar', chosen.use, 'module.json']));
+    const option = module && Array.isArray(module.options) ? module.options.find(o => o && o.key === 'align') : null;
+    if (!option) return null;
+    const value = chosen.align !== undefined ? chosen.align : option.default;
+    return TASKBAR_ALIGNMENTS.indexOf(value) !== -1 ? value : null;
+}
+
+// The look Tùy biến applied ({preset, dark, name, align}), or null while CaramOS's own look is in use (none applied
+// yet, or "CaramOS" chosen again).
 function activeLook() {
     if (!GLib.file_test(LOOK_ENGINE, GLib.FileTest.EXISTS)) return null;
     const look = readJsonFile(GLib.build_filenamev([GLib.get_user_config_dir(), 'caramos', 'look', 'active.json']));
@@ -1671,7 +1684,8 @@ function activeLook() {
     const preset = readJsonFile(GLib.build_filenamev([LOOK_PRESETS, `${look.preset}.json`]));
     const name = preset && preset.name && typeof preset.name.vi === 'string' ? preset.name.vi : look.preset;
     // "Kiểu Windows sáng" -> "Kiểu Windows", as Tùy biến's sidebar says it.
-    return { preset: look.preset, dark: look.variant === 'dark', name: name.replace(/ (sáng|tối)$/, '') };
+    return { preset: look.preset, dark: look.variant === 'dark', name: name.replace(/ (sáng|tối)$/, ''),
+        align: lookTaskbarAlignment(look) };
 }
 
 function spawnAllowed(command) {
@@ -2517,6 +2531,7 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
         this._portalSignalId = 0;
         this._appearanceStyles = [];
         this._appearancePending = null;
+        this._taskbarPending = null;
         this._lastAppearanceDark = null;
         this._wallpaperModeId = 0;
         this._accentSettings = optionalSettings(ACCENT_SCHEMA);
@@ -3943,7 +3958,8 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
     }
 
     _openTaskbarPanel() {
-        if (activeLook()) {
+        const look = activeLook();
+        if (look && !look.align) {
             this._openSettings('customize');
             return;
         }
@@ -3956,7 +3972,7 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
         if (!body) return;
         const restoreFocus = this._parkInlineFocus(body);
         body.destroy_all_children();
-        const current = taskbarAlignment(global.settings.get_strv('enabled-applets'));
+        const current = this._currentTaskbarAlignment(activeLook());
         const list = new St.BoxLayout({ vertical: true, style_class: 'caramos-cc-inline-list' });
         const choices = [
             // Translators: taskbar choice: the apps' island in the middle of the screen.
@@ -3972,7 +3988,20 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
         restoreFocus();
     }
 
+    // A look's taskbar is the look's: its engine moves Start and the apps (Windows 11 or Windows 10), so active.json
+    // stays in step with the panel and Hoàn tác can move them back.
     _setTaskbarAlignment(alignment) {
+        const look = activeLook();
+        if (look) {
+            if (!look.align || this._taskbarPending || alignment === look.align) return;
+            if (!this._runLookEngine(['set', `taskbar.align=${alignment}`], () => {
+                this._taskbarPending = null;
+                this._refreshTaskbarTile();
+            })) return;
+            this._taskbarPending = alignment;
+            this._refreshTaskbarTile();
+            return;
+        }
         const applets = global.settings.get_strv('enabled-applets');
         const moved = withTaskbarAlignment(applets, alignment);
         if (!moved || moved.join('\n') === applets.join('\n')) return;
@@ -3991,17 +4020,23 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
     _refreshTaskbarTile() {
         const tile = this._taskbarTile;
         if (!tile) return;
-        // A look's taskbar is the look's: Tùy biến changes it, so the island does not move under it.
+        // A look's taskbar is the look's: with Centre/Left (the Windows look) its engine moves it, else the tile names
+        // the look and opens Tùy biến.
         const look = activeLook();
-        const alignment = look ? null : taskbarAlignment(global.settings.get_strv('enabled-applets'));
+        const alignment = this._currentTaskbarAlignment(look);
         setTileEnabled(tile, alignment !== null || !!look);
-        const label = look ? look.name
-            : alignment === 'left' ? _('Left') : alignment === 'center' ? _('Centre') : _('Unavailable');
+        const label = alignment === 'left' ? _('Left') : alignment === 'center' ? _('Centre')
+            : look ? look.name : _('Unavailable');
         tile.subtitleLabel.set_text(label);
         tile.icon.icon_name = alignment === 'left' ? 'format-justify-left-symbolic' : 'format-justify-center-symbolic';
         setAccessibleName(tile.button, _('%s: %s').format(_('Taskbar'), label));
         this._refreshLookTile(look);
         if (this._expandedKind === 'taskbar' && this._expandedPanel && this._expandedPanel.visible) this._fillTaskbarList();
+    }
+
+    _currentTaskbarAlignment(look) {
+        if (look) return look.align ? this._taskbarPending || look.align : null;
+        return taskbarAlignment(global.settings.get_strv('enabled-applets'));
     }
 
     _volumeIconName(percent, muted) {
@@ -4472,22 +4507,30 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
     // A Tùy biến look: its engine switches the whole look to its light or dark half (and Hoàn tác can take it back).
     // That takes several seconds; the tile shows the new state meanwhile.
     _switchLookVariant(wantDark) {
+        if (!this._runLookEngine(['variant', wantDark ? 'dark' : 'light'], () => {
+            this._appearancePending = null;
+            this._onAppearanceChanged();
+        })) return;
+        this._appearancePending = wantDark;
+        this._refreshAppearanceTile();
+    }
+
+    // Runs the look engine (it takes several seconds); done() once it ends, unless the applet went away. False when
+    // it could not start.
+    _runLookEngine(args, done) {
         let pid = 0;
         try {
-            [, pid] = GLib.spawn_async(null, ['python3', '-I', LOOK_ENGINE, 'variant', wantDark ? 'dark' : 'light'],
+            [, pid] = GLib.spawn_async(null, ['python3', '-I', LOOK_ENGINE, ...args],
                 null, GLib.SpawnFlags.SEARCH_PATH | GLib.SpawnFlags.DO_NOT_REAP_CHILD, null);
         } catch (e) {
             global.logError(e);
-            return;
+            return false;
         }
-        this._appearancePending = wantDark;
-        this._refreshAppearanceTile();
         GLib.child_watch_add(GLib.PRIORITY_DEFAULT, pid, () => {
             GLib.spawn_close_pid(pid);
-            if (this._removed) return;
-            this._appearancePending = null;
-            this._onAppearanceChanged();
+            if (!this._removed) done();
         });
+        return true;
     }
 
     _toggleDarkMode() {

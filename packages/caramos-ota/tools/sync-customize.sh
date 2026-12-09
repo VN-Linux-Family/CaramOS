@@ -3,6 +3,7 @@
 #
 #     tools/sync-customize.sh v0.2.0
 #
+# (A second argument, a local clone, tries a branch before it is merged; SOURCE then names that clone.)
 # caramos-looks (https://github.com/VN-Linux-Family/caramos-looks) holds the app, its modules and looks, and builds
 # what a machine runs with `tools/build.py` (Pillow needed). This copies that build into
 # usr/share/caramos-ota/customize and the applet it brings into usr/share/caramos-ota/applets, and writes which commit
@@ -11,12 +12,13 @@
 # usr/share/caramos-ota/customize/caramos-looks-release.gpg. Edit the app in caramos-looks, never here.
 set -euo pipefail
 
-ref=${1:?usage: tools/sync-customize.sh <caramos-looks tag or commit>}
+ref=${1:?usage: tools/sync-customize.sh <caramos-looks tag or commit> [caramos-looks clone, to try a branch]}
+repo=${2:-https://github.com/VN-Linux-Family/caramos-looks}
 here=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-git clone -q https://github.com/VN-Linux-Family/caramos-looks "$work/src"
+git clone -q "$repo" "$work/src"
 git -C "$work/src" -c advice.detachedHead=false checkout -q "$ref"
 "${PYTHON:-python3}" "$work/src/tools/build.py" "$work/dist" >/dev/null
 
@@ -26,7 +28,7 @@ for applet in "$work"/dist/applets/*/; do
 done
 find "$here/usr/share/caramos-ota/customize" -name __pycache__ -prune -exec rm -rf {} +
 {
-    echo "repository https://github.com/VN-Linux-Family/caramos-looks"
+    echo "repository $repo"
     echo "commit $(git -C "$work/src" rev-parse HEAD)"
     echo "version $(git -C "$work/src" describe --tags --always)"
 } > "$here/usr/share/caramos-ota/customize/SOURCE"

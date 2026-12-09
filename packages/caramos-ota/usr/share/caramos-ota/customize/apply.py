@@ -11,13 +11,16 @@ import sys
 import time
 
 HOME = pathlib.Path.home()
-# The look files (modules, applets, small copies of the wallpapers): ~/.local/share/caramos/look while trying them,
-# a read-only folder in /usr/share once installed. Nothing is written here; what belongs to the user goes to STATE
+# The look files (modules, applets, small copies of the wallpapers): a copy of dist/look while trying them, the
+# read-only /usr/share/caramos-ota/customize once installed. Nothing is written here; what belongs to the user goes to STATE
 # and ~/.config, and the wallpapers, downloaded (download.py), to WALLPAPERS.
 HERE = pathlib.Path(__file__).resolve().parent
 STATE = HOME / ".local/share/caramos/look"
 ORIG = STATE / "orig.json"
 WALLPAPERS = STATE / "caramos-wallpapers"  # "Hình nền giao diện" and Launchpad's "blur", from the release
+# When the applet copies and stylesheets were last made. CaramOS (caramos-ota) leaves a mark when an update changes
+# what they are made from, and at the next login, if the mark is newer, runs `engine.py refresh` before Cinnamon starts.
+REFRESHED = STATE / "refreshed"
 
 
 def copy_in(src, dst):
@@ -700,6 +703,35 @@ def give_back(kept):
         if not f.exists():
             f.parent.mkdir(parents=True, exist_ok=True)
             f.write_bytes(data)
+
+
+def refresh_copies():
+    """After an update changed the applets the copies come from (Cinnamon's, CaramOS's Control Center, this app's
+    code): make each copy again from what is installed now, with the same switches. An old copy shadows the new
+    applet, and one made for an older Cinnamon can break the panel. A copy whose patch no longer fits is removed, so
+    the stock applet runs instead. Returns the names of the copies removed."""
+    lost = []
+
+    def again(path, make):
+        try:
+            make()
+        except Exception:  # a patch that no longer fits, a file that moved or went away
+            if path.exists():
+                remove_tree(path)
+            lost.append(path.name)
+
+    if GWL_USER.exists():
+        again(GWL_USER, lambda: gwl_copy(True))
+    if CMENU_USER.exists():
+        def menu():
+            keys = json.loads((CMENU_USER / "5.8" / "settings-schema.json").read_text())
+            start_copy(START_KEY in keys, LP_KEY in keys, WS_KEY in keys)
+        again(CMENU_USER, menu)
+    if CC_USER.exists():
+        again(CC_USER, lambda: cc_copy(True))
+    if TODAY_USER.exists():
+        again(TODAY_USER, lambda: today_copy(True))
+    return lost
 
 
 def next_id_above(applets):

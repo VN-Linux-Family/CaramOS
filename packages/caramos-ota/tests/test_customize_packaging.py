@@ -119,12 +119,116 @@ class CustomizePackagingTests(unittest.TestCase):
         fpr = [line.split(":")[9] for line in shown.splitlines() if line.startswith("fpr")]
         self.assertEqual(["1DDC6F35C3303CA826E5CD7D4AC2F8D289108178"], fpr)
 
+    def test_the_extension_is_installed_for_everyone(self) -> None:
+        """Cinnamon loads the looks' stylesheet loader from its system folder; Tùy biến only switches it on (and copies
+        it into the user's folder only when run from another tree)."""
+        self.assertIn("usr/share/caramos-ota/customize/extension/caramos-look@caramos usr/share/cinnamon/extensions/\n",
+                      (ROOT / "debian/install").read_text(encoding="utf-8"))
+        self.assertEqual('EXT_SYS = pathlib.Path("/usr/share/cinnamon/extensions") / EXT_UUID',
+                         re.search(r"^EXT_SYS = .*?(?=  #|$)", (APP / "engine.py").read_text(encoding="utf-8"),
+                                   re.M).group(0))
+
+
     def test_dependencies(self) -> None:
         control = (ROOT / "debian/control").read_text(encoding="utf-8")
         depends = control.split("\nDepends:", 1)[1].split("\nRecommends:", 1)[0]
         # The window (GTK 4 + libadwaita), the pictures of the sets (GdkPixbuf), and gpgv for the signed release.
         for package in ("gir1.2-gtk-4.0", "gir1.2-adw-1", "gpgv"):
             self.assertRegex(depends, rf"(^|[\s,]){re.escape(package)}([\s,(]|$)")
+
+
+
+class LookRefreshTests(unittest.TestCase):
+    """After an update of Cinnamon's applets or of this package, the looks' patched applet copies (in the user's
+    folder, where they shadow the system ones) are made again at the next login, before Cinnamon starts."""
+
+    HOOK = ROOT / "etc/X11/Xsession.d/86caramos-look-refresh"
+    MARK = "/var/lib/caramos-ota/look-sources-changed"
+    ENGINE = "/usr/share/caramos-ota/customize/engine.py"
+
+    def test_an_update_leaves_the_mark(self) -> None:
+        postinst = (ROOT / "debian/postinst").read_text(encoding="utf-8")
+        configure = postinst.split("    configure)", 1)[1].split("    triggered)", 1)[0]
+        triggered = postinst.split("    triggered)", 1)[1].split("esac", 1)[0]
+        for part in (configure, triggered):
+            self.assertIn(f"touch {self.MARK} || true", part)
+        # In the triggered part, after the CaramOS changes to Cinnamon's taskbar and calendar: the copies come from those.
+        self.assertLess(triggered.index("cinnamon_patches"), triggered.index(self.MARK))
+        triggers = (ROOT / "debian/triggers").read_text(encoding="utf-8")
+        for applet in ("grouped-window-list@cinnamon.org", "calendar@cinnamon.org"):
+            self.assertIn(f"interest-noawait /usr/share/cinnamon/applets/{applet}\n", triggers)
+        self.assertIn("etc/X11/Xsession.d/86caramos-look-refresh etc/X11/Xsession.d/\n",
+                      (ROOT / "debian/install").read_text(encoding="utf-8"))
+        self.assertEqual(self.ENGINE, str(Path("/usr/share/caramos-ota/customize/engine.py")))
+        self.assertTrue('elif cmd == "refresh":' in (APP / "engine.py").read_text(encoding="utf-8"), "no refresh")
+
+    def test_migrations_leave_the_mark(self) -> None:
+        """Migrations patch the system Start menu and taskbar (the copies come from those)."""
+        import tempfile
+        from unittest import mock
+
+        from caramos_ota_update import runner
+
+        self.assertEqual(Path(self.MARK), runner.LOOK_SOURCES_CHANGED)
+        with tempfile.TemporaryDirectory() as tmp:
+            with mock.patch.object(runner, "LOOK_SOURCES_CHANGED", Path(tmp) / "mark"):
+                runner.look_sources_changed()
+                self.assertTrue((Path(tmp) / "mark").exists())
+            with mock.patch.object(runner, "LOOK_SOURCES_CHANGED", Path(tmp) / "missing" / "mark"):
+                runner.look_sources_changed()  # never fails the update
+
+    def login(self, home: Path, mark: Path, engine: Path) -> subprocess.CompletedProcess:
+        hook = self.HOOK.read_text(encoding="utf-8")
+        self.assertEqual(1, hook.count(self.MARK))
+        self.assertEqual(1, hook.count(self.ENGINE))
+        script = home.parent / "hook"
+        script.write_text(hook.replace(self.MARK, str(mark)).replace(self.ENGINE, str(engine)), encoding="utf-8")
+        return subprocess.run(["sh", "-c", 'set -e; . "$1"; echo "login goes on"', "sh", str(script)],
+                              capture_output=True, text=True, env={"HOME": str(home), "PATH": "/usr/bin:/bin"})
+
+    def test_the_login_refreshes_only_after_an_update(self) -> None:
+        import os
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            home, mark = Path(tmp) / "home", Path(tmp) / "mark"
+            engine = Path(tmp) / "engine.py"
+            ran = Path(tmp) / "ran"
+            engine.write_text(f"import pathlib, sys\npathlib.Path({str(ran)!r}).write_text(' '.join(sys.argv[1:]))\n")
+            refreshed = home / ".local/share/caramos/look/refreshed"
+            active = home / ".config/caramos/look/active.json"
+
+            def login() -> bool:
+                ran.unlink(missing_ok=True)
+                out = self.login(home, mark, engine)
+                self.assertEqual("login goes on", out.stdout.strip(), out.stderr)
+                return ran.exists()
+
+            home.mkdir()
+            mark.touch()
+            self.assertFalse(login(), "nobody here uses a look")
+            active.parent.mkdir(parents=True)
+            active.write_text("{}")
+            self.assertTrue(login(), "a look, never refreshed")
+            self.assertEqual("refresh", ran.read_text())
+            refreshed.parent.mkdir(parents=True)
+            refreshed.touch()
+            os.utime(mark, (1_000_000, 1_000_000))
+            self.assertFalse(login(), "made after the last update")
+            os.utime(mark, None)
+            os.utime(refreshed, (1_000_000, 1_000_000))
+            self.assertTrue(login(), "an update since")
+            mark.unlink()
+            self.assertFalse(login(), "no update ever")
+
+    def test_a_failing_refresh_does_not_stop_the_login(self) -> None:
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            home, mark, engine = Path(tmp) / "home", Path(tmp) / "mark", Path(tmp) / "engine.py"
+            (home / ".config/caramos/look").mkdir(parents=True)
+            (home / ".config/caramos/look/active.json").write_text("{}")
+            mark.touch()
+            engine.write_text("raise SystemExit(3)\n")
+            self.assertEqual("login goes on", self.login(home, mark, engine).stdout.strip())
 
 
 if __name__ == "__main__":

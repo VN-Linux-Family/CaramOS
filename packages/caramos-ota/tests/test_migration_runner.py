@@ -37,9 +37,12 @@ class MigrationRunnerTests(unittest.TestCase):
             patch("caramos_ota_update.runner.mark_migration_complete"),
             patch("caramos_ota_update.runner.mark_applied"),
             patch.object(runner, "_run_one") as run_one,
+            patch("caramos_ota_update.runner.look_sources_changed") as look_sources_changed,
         ):
             runner.run(current_version="1.0.15", target_version="1.0.16")
 
+        # Tùy biến's applet copies are made again at the next login (tests/test_customize_packaging.py).
+        look_sources_changed.assert_called_once_with()
         start.assert_called_once_with(
             target_version="1.0.16",
             migration_ids=[

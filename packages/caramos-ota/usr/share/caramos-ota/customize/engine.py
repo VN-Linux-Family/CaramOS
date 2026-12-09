@@ -10,6 +10,8 @@ Usage:
   engine.py list                         modules and presets as JSON (for the Customize window)
   engine.py preset ID [--use SLOT=ID]... [--set SLOT.KEY=VALUE]... [--dry]
   engine.py active [--dry]               apply ~/.config/caramos/look/active.json
+  engine.py refresh                      make the applet copies and stylesheets again after an update (no setting
+                                         changes; CaramOS runs it at login, before Cinnamon starts)
   engine.py css ID                       print the stylesheet a preset makes
 
 Templates: @NAME@ is an option (lower case), a theme colour (TEXT, HOVER, ...), a module colour from "vars", or
@@ -37,6 +39,7 @@ BUILD = CONF / "build"
 EXT_UUID = "caramos-look@caramos"
 EXT_SRC = HERE / "extension" / EXT_UUID
 EXT_DST = HOME / ".local/share/cinnamon/extensions" / EXT_UUID
+EXT_SYS = pathlib.Path("/usr/share/cinnamon/extensions") / EXT_UUID  # where caramos-ota installs it, for everyone
 SLOTS = ["windows", "icons", "cursor", "wallpaper", "taskbar", "topbar", "start-button", "start-menu",
          "control-center", "today", "clock", "files"]
 
@@ -70,6 +73,8 @@ def wallpaper_tone(path):
     """'dark' or 'light' for the desktop labels on this picture, or None when it cannot be read (the variant decides)."""
     import apply
     try:
+        import gi
+        gi.require_version("GdkPixbuf", "2.0")
         from gi.repository import GdkPixbuf, GLib
         pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(path), 96, 54, False)
     except (ImportError, ValueError, GLib.Error):
@@ -380,17 +385,34 @@ def build_look(mods, sel, variant, orig, pins):
 
 # ---------------------------------------------------------------- apply
 
-def ensure_extension():
-    """Install the stylesheet loader for this user and switch it on (once)."""
+def same_files(src, dst):
+    return dst.is_dir() and all((dst / f.name).is_file() and (dst / f.name).read_bytes() == f.read_bytes()
+                                for f in src.iterdir())
+
+
+def extension_files():
+    """Where Cinnamon finds the stylesheet loader. CaramOS installs it for everyone; this app run from another tree
+    (while developing) puts its own copy in the user's folder, which shadows that one. A copy the user's folder kept
+    from an older version is taken away once the installed one is the same as this app's. True when Cinnamon should
+    load it again."""
     import apply
-    changed = False
-    same = EXT_DST.exists() and all((EXT_DST / f.name).exists() and (EXT_DST / f.name).read_bytes() == f.read_bytes()
-                                    for f in EXT_SRC.iterdir())
-    if not same:
+    if same_files(EXT_SRC, EXT_SYS):
         if EXT_DST.exists():
             apply.remove_tree(EXT_DST)
-        apply.copy_in(EXT_SRC, EXT_DST)
-        changed = True
+            return True
+        return False
+    if same_files(EXT_SRC, EXT_DST):
+        return False
+    if EXT_DST.exists():
+        apply.remove_tree(EXT_DST)
+    apply.copy_in(EXT_SRC, EXT_DST)
+    return True
+
+
+def ensure_extension():
+    """The stylesheet loader in place, and switched on (once)."""
+    import apply
+    changed = extension_files()
     cur = subprocess.run(["gsettings", "get", "org.cinnamon", "enabled-extensions"], capture_output=True, text=True).stdout
     on = re.findall(r"'([^']+)'", cur)
     if EXT_UUID not in on:
@@ -422,23 +444,57 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None):
         download.ensure(download.wanted(mods, sel), progress)
     orig = apply.save_orig() if not dry else None
     pic = wallpaper_path(sel, orig) if orig else None
-    css, gtk = compose(mods, sel, variant, build=not dry, labels=wallpaper_tone(pic) if pic else None)
+    labels = wallpaper_tone(pic) if pic else None
+    css, gtk = compose(mods, sel, variant, build=not dry, labels=labels)
     if dry:
         print(json.dumps({"variant": variant, "selection": sel, "layout": layout(mods, sel)}, ensure_ascii=False, indent=1))
         print(css)
         return
     CONF.mkdir(parents=True, exist_ok=True)
     ACTIVE.write_text(json.dumps({"schema": 1, "preset": preset_id, "restore": restore, "variant": variant, "modules": sel,
-                                  **({"pins": pins} if pins else {})}, ensure_ascii=False, indent=1))
+                                  "labels": labels, **({"pins": pins} if pins else {})}, ensure_ascii=False, indent=1))
     ensure_extension()
     if restore:
         write_css("")
         apply.apply(apply.caramos(orig))
-        return
-    write_css(css)
-    look = build_look(mods, sel, variant, orig, pins)
-    look["user-gtk-text"] = apply.MARK + "\n" + gtk
-    apply.apply(look)
+    else:
+        write_css(css)
+        look = build_look(mods, sel, variant, orig, pins)
+        look["user-gtk-text"] = apply.MARK + "\n" + gtk
+        apply.apply(look)
+    apply.STATE.mkdir(parents=True, exist_ok=True)
+    apply.REFRESHED.touch()
+
+
+def refresh():
+    """At login, after an update changed what the look is made from (caramos-ota, before Cinnamon starts): the applet
+    copies and the stylesheets again, from the code installed now, so fixes reach looks applied before. Changes no
+    setting and talks to no running desktop. Prints what it had to drop."""
+    import apply
+    try:
+        lost = apply.refresh_copies()
+        extension_files()
+        try:
+            a = json.loads(ACTIVE.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            a = {"restore": True}
+        if not a.get("restore"):
+            try:
+                mods = load_modules()
+                sel = resolve(mods, a["modules"], a["variant"])
+                css, gtk = compose(mods, sel, a["variant"], labels=a.get("labels"))
+            except Exception as e:  # a module this version no longer has: keep the stylesheets as they are
+                lost.append(f"stylesheet ({e!r})")
+            else:
+                write_css(css)
+                if apply.USER_GTK.exists() and apply.USER_GTK.read_text().startswith(apply.MARK):
+                    apply.USER_GTK.write_text(apply.MARK + "\n" + gtk)
+        for name in lost:
+            print(f"dropped {name}", file=sys.stderr)
+    finally:
+        # Once per update, even when something failed: a login must not try again and again.
+        apply.STATE.mkdir(parents=True, exist_ok=True)
+        apply.REFRESHED.touch()
 
 
 def parse_changes(args, chosen):
@@ -488,6 +544,8 @@ def commands(argv):
         chosen = parse_changes(changes, chosen)
         restore = p.get("restore", False) and not any(a in ("--use", "--set") for a in changes)
         run(chosen, p["variant"], p.get("pins"), restore, "--dry" in changes, p["id"])
+    elif cmd == "refresh":
+        refresh()
     elif cmd == "active":
         a = json.loads(ACTIVE.read_text(encoding="utf-8"))
         restore = a.get("restore", False)

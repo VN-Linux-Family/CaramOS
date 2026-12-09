@@ -3,6 +3,9 @@
 // The engine (engine.py) writes ~/.config/caramos/look/cinnamon.css. This extension loads it, and loads it again when
 // the file changes (inotify, no polling) or when Cinnamon builds a new theme (theme-set drops extra stylesheets).
 // Nothing runs while idle.
+//
+// At enable it also looks for a look change that was never kept ("Giữ giao diện này?" in Tùy biến, cut short by the
+// end of the session): the engine named in that mark goes back to the look before.
 const Gio = imports.gi.Gio;
 const GLib = imports.gi.GLib;
 const St = imports.gi.St;
@@ -11,6 +14,7 @@ const Main = imports.ui.main;
 const DIR = GLib.build_filenamev([GLib.get_user_config_dir(), 'caramos', 'look']);
 const SOURCE = GLib.build_filenamev([DIR, 'cinnamon.css']);
 const CACHE = GLib.build_filenamev([GLib.get_user_cache_dir(), 'caramos', 'look']);
+const PENDING = GLib.build_filenamev([DIR, 'pending']);
 
 let monitor = null;
 let monitorId = 0;
@@ -67,6 +71,22 @@ function later() {
     timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 150, load);
 }
 
+function goBackIfNeverKept() {
+    // The engine waits until the question has had its time, and does nothing if Tùy biến answered meanwhile.
+    let engine = null;
+    try {
+        const [ok, bytes] = GLib.file_get_contents(PENDING);
+        if (ok) engine = JSON.parse(imports.byteArray.toString(bytes)).engine;
+    } catch (e) { return; /* nothing waits */ }
+    if (typeof engine !== 'string' || !engine.endsWith('/engine.py') || !GLib.file_test(engine, GLib.FileTest.EXISTS))
+        return;
+    try {
+        GLib.spawn_async(null, ['python3', '-I', engine, 'undo', '--pending'], null, GLib.SpawnFlags.SEARCH_PATH, null);
+    } catch (e) {
+        global.logError('caramos-look: ' + e);
+    }
+}
+
 function init(meta) {}
 
 function enable() {
@@ -78,6 +98,7 @@ function enable() {
     });
     themeId = Main.themeManager.connect('theme-set', later);
     load();
+    goBackIfNeverKept();
 }
 
 function disable() {

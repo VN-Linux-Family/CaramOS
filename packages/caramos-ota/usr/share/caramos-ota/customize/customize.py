@@ -1,13 +1,16 @@
 #!/usr/bin/python3
 """Tùy biến: every screen is built from the modules' module.json; nothing here knows a module by name.
 
-Changes are collected and applied once, with "Áp dụng" (engine.py active), so Cinnamon reloads once per apply.
+Changes are collected and applied once, with "Áp dụng" (engine.py apply), so Cinnamon reloads once per apply. The
+engine keeps the looks before (Hoàn tác); after a change that moves the bars, "Giữ giao diện này?" goes back by itself
+in 15 seconds.
 """
 import json
 import pathlib
 import subprocess
 import sys
 import threading
+import time
 
 import gi
 gi.require_version("Gtk", "4.0")
@@ -35,7 +38,10 @@ SLOT_INFO = {
 POINTERS = ("left_ptr", "hand2", "xterm", "watch")  # what a cursor module's card shows; tools/previews.py draws the same
 PAGE_ORDER = ["presets", "taskbar", "start-button", "start-menu", "control-center", "topbar", "today", "clock",
               "icons", "windows", "wallpaper", "cursor", "files"]
+KEEP_SECONDS = 15  # "Giữ giao diện này?" after a big change (engine.big_change)
 CSS = b"""
+.keep-bar { padding: 10px 12px 10px 18px; background: alpha(@accent_bg_color, 0.12);
+            border-bottom: 1px solid alpha(currentColor, 0.12); }
 .thumb { border-radius: 8px; }
 .thumb-frame { border-radius: 10px; padding: 3px; border: 2px solid transparent; }
 .thumb-frame.picked { border-color: @accent_bg_color; }
@@ -89,14 +95,23 @@ class Window(Adw.ApplicationWindow):
         self.mods = engine.load_modules()
         self.presets = {p.stem: engine.load_preset(p.stem) for p in sorted(engine.PRESETS.glob("*.json"))}
         self.state = self._initial_state()
+        self.applied = self._look()  # what is on screen, to tell a big change (engine.big_change)
+        self.dirty = False  # changes not applied yet
         self.applying = False
+        self.keep_timer = 0
+        self.left = 0
 
         self.split = Adw.NavigationSplitView(min_sidebar_width=300, max_sidebar_width=340, sidebar_width_fraction=0.3)
         self.sidebar = Gtk.ListBox(css_classes=["navigation-sidebar"])
         self.sidebar.connect("row-selected", self._on_page)
         side_page = Adw.NavigationPage(title="Tùy biến")
         side_view = Adw.ToolbarView()
-        side_view.add_top_bar(Adw.HeaderBar())
+        side_header = Adw.HeaderBar()
+        self.undo_btn = Gtk.Button(icon_name="edit-undo-symbolic", tooltip_text="Hoàn tác")
+        self.undo_btn.update_property([Gtk.AccessibleProperty.LABEL], ["Hoàn tác"])
+        self.undo_btn.connect("clicked", lambda _b: self._undo())
+        side_header.pack_end(self.undo_btn)
+        side_view.add_top_bar(side_header)
         side_view.set_content(Gtk.ScrolledWindow(child=self.sidebar, vexpand=True))
         side_page.set_child(side_view)
         self.split.set_sidebar(side_page)
@@ -112,8 +127,21 @@ class Window(Adw.ApplicationWindow):
         header.pack_end(self.spinner)
         header.pack_end(self.status)
         self.content_view.add_top_bar(header)
-        self.toasts = Adw.ToastOverlay()
-        self.content_view.set_content(self.toasts)
+        self.toasts = Adw.ToastOverlay(vexpand=True)
+        self.keep_bar = Gtk.Revealer(transition_type=Gtk.RevealerTransitionType.SLIDE_DOWN)
+        bar = Gtk.Box(spacing=8, css_classes=["keep-bar"])
+        bar.append(Gtk.Label(label="Giữ giao diện này?", xalign=0, hexpand=True, css_classes=["heading"]))
+        self.back_btn = Gtk.Button()
+        self.back_btn.connect("clicked", lambda _b: self._go_back())
+        keep_btn = Gtk.Button(label="Giữ", css_classes=["suggested-action"])
+        keep_btn.connect("clicked", lambda _b: self._keep())
+        bar.append(self.back_btn)
+        bar.append(keep_btn)
+        self.keep_bar.set_child(bar)
+        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        content.append(self.keep_bar)
+        content.append(self.toasts)
+        self.content_view.set_content(content)
         self.content_page.set_child(self.content_view)
         self.split.set_content(self.content_page)
         self.set_content(self.split)
@@ -131,13 +159,23 @@ class Window(Adw.ApplicationWindow):
             self.sidebar.append(row)
         self._refresh_sidebar()
         self.sidebar.select_row(self.sidebar.get_row_at_index(0))
+        self._sync_buttons()
+        self.connect("close-request", self._on_close)
+        if engine.PENDING.exists():
+            # The last big change was never kept: the window or the session closed while it asked.
+            GLib.idle_add(self._go_back_for_last_time)
 
     # ------------------------------------------------------------ state
     def _initial_state(self):
         try:
             a = json.loads(engine.ACTIVE.read_text(encoding="utf-8"))
-            return {"preset": a.get("preset"), "variant": a.get("variant", "light"),
-                    "modules": a["modules"], "pins": a.get("pins"), "edited": False}
+            p = self.presets.get(a.get("preset") or "")
+            variant = a.get("variant", "light")
+            # "(đã chỉnh)": the parts differ from the look's own.
+            edited = bool(p) and not p.get("restore") and \
+                engine.resolve(self.mods, p["modules"], variant) != engine.resolve(self.mods, a["modules"], variant)
+            return {"preset": a.get("preset"), "variant": variant,
+                    "modules": a["modules"], "pins": a.get("pins"), "edited": edited}
         except (OSError, ValueError, KeyError):
             p = self.presets["caramos"]
             return {"preset": "caramos", "variant": p["variant"], "modules": json.loads(json.dumps(p["modules"])),
@@ -146,11 +184,28 @@ class Window(Adw.ApplicationWindow):
     def _sel(self):
         return engine.resolve(self.mods, self.state["modules"], self.state["variant"])
 
+    def _look(self):
+        """The look chosen, as the engine gets it: every part with all its options."""
+        return {"preset": self.state["preset"], "variant": self.state["variant"], "modules": self._sel()}
+
     def _changed(self):
         self.state["edited"] = True
-        self.apply_btn.set_sensitive(not self.applying)
+        self.dirty = True
+        self._sync_buttons()
         self.status.set_label("Có thay đổi chưa áp dụng")
         self._refresh_sidebar()
+
+    def _sync_buttons(self):
+        self.apply_btn.set_sensitive(self.dirty and not self.applying)
+        self.undo_btn.set_sensitive(bool(engine.history()) and not self.applying)
+
+    def _reload_state(self):
+        """What the engine applied (after Hoàn tác, a different look than the one on screen)."""
+        self.state = self._initial_state()
+        self.applied = self._look()
+        self.dirty = False
+        self._refresh_sidebar()
+        self._rerender()
 
     def _refresh_sidebar(self):
         sel = self._sel()
@@ -508,47 +563,136 @@ class Window(Adw.ApplicationWindow):
     def _apply(self, _btn):
         if self.applying:
             return
-        self.applying = True
-        self.apply_btn.set_sensitive(False)
-        self.spinner.start()
-        self.status.set_label("Đang áp dụng…")
+        if self.keep_timer:  # applying again while asked: the look being changed is kept, Hoàn tác still goes back
+            self._stop_asking()
+            engine.PENDING.unlink(missing_ok=True)
         p = self.presets.get(self.state["preset"] or "", {})
         restore = bool(p.get("restore")) and not self.state["edited"]
         data = {"schema": 1, "preset": self.state["preset"], "restore": restore, "variant": self.state["variant"],
                 "modules": self._sel(), **({"pins": self.state["pins"]} if self.state.get("pins") else {})}
-        engine.CONF.mkdir(parents=True, exist_ok=True)
-        engine.ACTIVE.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+        big = engine.big_change(self.applied, data)
+
+        def done(code, err):
+            if code == engine.DOWNLOAD_FAILED:
+                msg = next((ln[len("download-error "):] for ln in reversed(err.splitlines())
+                            if ln.startswith("download-error ")), "Không tải được phần còn thiếu của kiểu này.")
+                self.toasts.add_toast(Adw.Toast(title=msg, timeout=8))
+            elif code != 0:
+                self.toasts.add_toast(Adw.Toast(title="Không áp dụng được, xem nhật ký"))
+            else:
+                self.dirty = False
+                self.applied = data
+                if big:
+                    self._ask_keep()
+                else:
+                    self.toasts.add_toast(Adw.Toast(title="Đã áp dụng"))
+            self._sync_buttons()
+
+        self._run_engine(["apply"], json.dumps(data, ensure_ascii=False), "Đang áp dụng…", done)
+
+    def _run_engine(self, args, data, status, done):
+        """engine.py with args (and data on stdin) in a thread; done(code, stderr tail) back on the main loop."""
+        self.applying = True
+        self._sync_buttons()
+        self.spinner.start()
+        self.status.set_label(status)
 
         def work():
-            p = subprocess.Popen([sys.executable, str(HERE / "engine.py"), "active"], stdout=subprocess.PIPE,
-                                 stderr=subprocess.PIPE, text=True)
+            p = subprocess.Popen([sys.executable, str(HERE / "engine.py"), *args], stdout=subprocess.PIPE,
+                                 stderr=subprocess.PIPE, stdin=subprocess.PIPE if data else subprocess.DEVNULL,
+                                 text=True)
+            if data:
+                p.stdin.write(data)
+                p.stdin.close()
             for line in p.stdout:
                 w = line.split()
                 if len(w) == 3 and w[0] == "download" and w[1].isdigit() and w[2].isdigit():
                     GLib.idle_add(self._downloading, int(w[1]), int(w[2]))
             err = p.stderr.read()
-            GLib.idle_add(self._applied, p.wait(), err[-400:])
+            GLib.idle_add(self._finished, p.wait(), err[-400:], done)
         threading.Thread(target=work, daemon=True).start()
+
+    def _finished(self, code, err, done):
+        self.applying = False
+        self.spinner.stop()
+        self.status.set_label("")
+        if code not in (0, engine.DOWNLOAD_FAILED, engine.NOTHING_TO_UNDO):
+            print(err, file=sys.stderr)
+        done(code, err)
+        self._sync_buttons()
+        return False
 
     def _downloading(self, done, total):
         mb = lambda n: f"{n / 1e6:.1f}".replace(".", ",")  # noqa: E731
         self.status.set_label(f"Đang tải phần còn thiếu của kiểu này… {mb(done)} / {mb(total)} MB")
         return False
 
-    def _applied(self, code, err):
-        self.applying = False
-        self.spinner.stop()
-        self.status.set_label("")
-        if code == engine.DOWNLOAD_FAILED:
-            msg = next((ln[len("download-error "):] for ln in reversed(err.splitlines())
-                        if ln.startswith("download-error ")), "Không tải được phần còn thiếu của kiểu này.")
-            self.toasts.add_toast(Adw.Toast(title=msg, timeout=8))
-        else:
-            self.toasts.add_toast(Adw.Toast(title="Đã áp dụng" if code == 0 else "Không áp dụng được, xem nhật ký"))
-        if code != 0:
-            print(err, file=sys.stderr)
-            self.apply_btn.set_sensitive(True)
+    # ------------------------------------------------------------ Hoàn tác and "Giữ giao diện này?"
+    def _undo(self, args=("undo",), toast="Đã quay lại giao diện trước", then=None):
+        if self.applying:
+            return
+        self._stop_asking()
+
+        def done(code, _err):
+            if code == 0:
+                self._reload_state()
+                if toast:
+                    self.toasts.add_toast(Adw.Toast(title=toast))
+            elif code != engine.NOTHING_TO_UNDO:
+                self.toasts.add_toast(Adw.Toast(title="Không quay lại được, xem nhật ký"))
+            if then:
+                then()
+        self._run_engine(list(args), None, "Đang quay lại…", done)
+
+    def _ask_keep(self):
+        engine.PENDING.write_text(json.dumps({"engine": str(HERE / "engine.py"), "since": time.time()}),
+                                  encoding="utf-8")
+        self.left = KEEP_SECONDS
+        self.back_btn.set_label(f"Quay lại ({self.left})")
+        self.keep_bar.set_reveal_child(True)
+        self.keep_timer = GLib.timeout_add_seconds(1, self._tick)
+
+    def _tick(self):
+        self.left -= 1
+        if self.left > 0:
+            self.back_btn.set_label(f"Quay lại ({self.left})")
+            return True
+        self.keep_timer = 0
+        self._go_back()
         return False
+
+    def _stop_asking(self):
+        if self.keep_timer:
+            GLib.source_remove(self.keep_timer)
+            self.keep_timer = 0
+        self.keep_bar.set_reveal_child(False)
+
+    def _keep(self):
+        self._stop_asking()
+        engine.PENDING.unlink(missing_ok=True)
+        self.toasts.add_toast(Adw.Toast(title="Đã giữ giao diện này"))
+
+    def _go_back(self):
+        self._undo()  # the engine takes the pending mark away once it is back
+
+    def _go_back_for_last_time(self):
+        self._undo(("undo", "--pending", "--quiet"),
+                   "Giao diện đã quay lại như trước, vì lần đổi trước chưa được bấm Giữ.")
+        return False
+
+    def _on_close(self, _win):
+        """Closing the window while it asks means no: go back first, then close."""
+        if not self.keep_timer:
+            return False
+        app = self.get_application()
+        app.hold()
+        self.set_visible(False)
+
+        def closed():
+            app.release()
+            self.destroy()
+        self._undo(toast=None, then=closed)
+        return True
 
 
 class App(Adw.Application):

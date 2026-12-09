@@ -10,6 +10,10 @@ Usage:
   engine.py list                         modules and presets as JSON (for the Customize window)
   engine.py preset ID [--use SLOT=ID]... [--set SLOT.KEY=VALUE]... [--dry]
   engine.py active [--dry]               apply ~/.config/caramos/look/active.json
+  engine.py apply                        apply the look given as JSON on stdin (as in active.json)
+  engine.py undo [--pending] [--quiet]   back to the look before (Hoàn tác); --pending: only when a big change still
+                                         waits for "Giữ" (after the window or the session closed first), with a
+                                         notification unless --quiet
   engine.py refresh                      make the applet copies and stylesheets again after an update (no setting
                                          changes; CaramOS runs it at login, before Cinnamon starts)
   engine.py css ID                       print the stylesheet a preset makes
@@ -34,6 +38,18 @@ HOME = pathlib.Path.home()
 CONF = HOME / ".config/caramos/look"
 ACTIVE = CONF / "active.json"
 DOWNLOAD_FAILED = 3  # exit code: a set the look needs could not be downloaded; stderr says why, in Vietnamese
+NOTHING_TO_UNDO = 4  # exit code of undo
+HISTORY = CONF / "history"  # the looks in use before the last ones (newest last), for Hoàn tác
+HISTORY_KEEP = 10
+# A big change waiting for "Giữ": {"engine": this file, "since": time}. Tùy biến writes it when it asks, and takes it
+# away on Giữ or Quay lại. Left behind (the window or the session closed first), it makes the next opening of
+# Tùy biến, or the extension at the next login, go back (undo --pending).
+PENDING = CONF / "pending"
+PENDING_WAIT = 20  # seconds: the 15 s question, and a little more, before anything else goes back for it
+LOCK = CONF / "lock"
+# The look of a desktop no look has touched yet: the user's own settings, kept in orig.json (apply.caramos()).
+OWN = {"schema": 1, "preset": "caramos", "restore": True, "variant": "light", "modules": {}}
+LOOK_KEYS = ("preset", "restore", "variant", "modules", "pins")
 CSS_OUT = CONF / "cinnamon.css"
 BUILD = CONF / "build"
 EXT_UUID = "caramos-look@caramos"
@@ -434,7 +450,103 @@ def progress(done, total):
     print(f"download {done} {total}", flush=True)
 
 
-def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None):
+# Changes that move or replace the bars: besides a whole new look, Tùy biến asks "Giữ giao diện này?" after them.
+BIG = (("taskbar", "use"), ("topbar", "use"), ("taskbar", "align"), ("taskbar", "autohide"), ("topbar", "start_here"),
+       ("topbar", "tray_here"))
+
+
+def family(look):
+    """The look's preset without its light or dark: mac-light and mac-dark are one look, with the same bars."""
+    p, v = look.get("preset") or "", look.get("variant") or ""
+    return p[:-len(v) - 1] if v and p.endswith("-" + v) else p
+
+
+def big_change(old, new):
+    """Whether going from look `old` to `new` (as in active.json) moves or replaces the bars."""
+    if family(old) != family(new):
+        return True
+    om, nm = old.get("modules") or {}, new.get("modules") or {}
+    return any((om.get(slot) or {}).get(key) != (nm.get(slot) or {}).get(key) for slot, key in BIG)
+
+
+def history():
+    return sorted(HISTORY.glob("*.json")) if HISTORY.is_dir() else []
+
+
+def same_look(a, b):
+    return all(a.get(k) == b.get(k) for k in LOOK_KEYS)
+
+
+def remember(new):
+    """Keep the look in use before `new` replaces it, for Hoàn tác (HISTORY_KEEP of them)."""
+    try:
+        cur = json.loads(ACTIVE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        cur = OWN
+    if same_look(cur, new):
+        return
+    HISTORY.mkdir(parents=True, exist_ok=True)
+    have = history()
+    n = int(have[-1].stem) + 1 if have and have[-1].stem.isdigit() else 1
+    (HISTORY / f"{n:06d}.json").write_text(json.dumps({k: cur[k] for k in LOOK_KEYS if k in cur}, ensure_ascii=False,
+                                                      indent=1), encoding="utf-8")
+    for old in history()[:-HISTORY_KEEP]:
+        old.unlink()
+
+
+def locked(fn):
+    """One look change at a time: Tùy biến, a command and the extension's undo after a login may overlap."""
+    def inner(*args, **kw):
+        import fcntl
+        CONF.mkdir(parents=True, exist_ok=True)
+        with open(LOCK, "w") as f:
+            fcntl.flock(f, fcntl.LOCK_EX)
+            return fn(*args, **kw)
+    return inner
+
+
+def notify(title, body):
+    import shutil
+    if shutil.which("notify-send"):
+        subprocess.run(["notify-send", "--app-name=Tùy biến", "--icon=preferences-desktop-theme", title, body],
+                       check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def undo(pending=False, quiet=False):
+    """Back to the look in use before the last one. pending: only if a big change still waits for "Giữ", once the
+    question has had its time (Tùy biến may still be asking)."""
+    import time
+    if pending:
+        try:
+            since = json.loads(PENDING.read_text(encoding="utf-8")).get("since", 0)
+        except (OSError, ValueError):
+            return
+        time.sleep(max(0.0, min(PENDING_WAIT, since + PENDING_WAIT - time.time())))
+        if not PENDING.exists():
+            return
+    return locked(back)(pending, quiet)
+
+
+def back(pending, quiet=False):
+    if pending and not PENDING.exists():  # Tùy biến answered while this waited for the lock
+        return
+    entries = history()
+    if not entries:
+        PENDING.unlink(missing_ok=True)
+        sys.exit(NOTHING_TO_UNDO)
+    a = json.loads(entries[-1].read_text(encoding="utf-8"))
+    try:
+        run(a.get("modules", {}), a.get("variant", "light"), a.get("pins"), a.get("restore", False),
+            preset_id=a.get("preset"), keep=False)
+    finally:  # failed or not, once: else every login would try again
+        PENDING.unlink(missing_ok=True)
+    entries[-1].unlink()
+    if pending and not quiet:  # quiet: Tùy biến says it in its own window
+        notify("Giao diện đã quay lại như trước", "Lần đổi giao diện trước chưa được bấm Giữ.")
+
+
+def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, keep=True):
+    """Apply a look. keep: remember the look it replaces, for Hoàn tác (not when going back to one)."""
     import apply
     import download
     mods = load_modules()
@@ -451,8 +563,11 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None):
         print(css)
         return
     CONF.mkdir(parents=True, exist_ok=True)
-    ACTIVE.write_text(json.dumps({"schema": 1, "preset": preset_id, "restore": restore, "variant": variant, "modules": sel,
-                                  "labels": labels, **({"pins": pins} if pins else {})}, ensure_ascii=False, indent=1))
+    new = {"schema": 1, "preset": preset_id, "restore": restore, "variant": variant, "modules": sel, "labels": labels,
+           **({"pins": pins} if pins else {})}
+    if keep:
+        remember(new)
+    ACTIVE.write_text(json.dumps(new, ensure_ascii=False, indent=1))
     ensure_extension()
     if restore:
         write_css("")
@@ -543,13 +658,19 @@ def commands(argv):
         changes = argv[2:]
         chosen = parse_changes(changes, chosen)
         restore = p.get("restore", False) and not any(a in ("--use", "--set") for a in changes)
-        run(chosen, p["variant"], p.get("pins"), restore, "--dry" in changes, p["id"])
+        locked(run)(chosen, p["variant"], p.get("pins"), restore, "--dry" in changes, p["id"])
     elif cmd == "refresh":
         refresh()
     elif cmd == "active":
         a = json.loads(ACTIVE.read_text(encoding="utf-8"))
         restore = a.get("restore", False)
-        run(a["modules"], a["variant"], a.get("pins"), restore, "--dry" in argv, a.get("preset"))
+        locked(run)(a["modules"], a["variant"], a.get("pins"), restore, "--dry" in argv, a.get("preset"), keep=False)
+    elif cmd == "apply":
+        a = json.loads(sys.stdin.read())
+        locked(run)(a.get("modules", {}), a.get("variant", "light"), a.get("pins"), a.get("restore", False),
+                    preset_id=a.get("preset"))
+    elif cmd == "undo":
+        undo(pending="--pending" in argv, quiet="--quiet" in argv)
     else:
         sys.exit(f"unknown command {cmd}")
 

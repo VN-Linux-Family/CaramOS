@@ -841,7 +841,6 @@ def apply(look):
         gset("org.nemo.preferences", "disable-menu-warning", "true")
         gset("org.nemo.window-state", "start-with-menu-bar", "false")
         gset("org.nemo.window-state", "side-pane-view", "places")
-        gset("net.vietnamlinuxfamily.caramos.control-center", "accent-color", look["accent"])
         gset("org.x.apps.portal", "color-scheme", look["scheme"])
         gset("org.gnome.desktop.interface", "color-scheme", look["scheme"])
         if look.get("bg"):

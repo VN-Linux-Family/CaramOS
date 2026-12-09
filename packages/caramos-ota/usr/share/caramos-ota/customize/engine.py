@@ -380,7 +380,8 @@ def build_look(mods, sel, variant, orig, pins):
     look["menu"] = menu
     cc = mods["control-center"][sel["control-center"]["use"]]
     look["cc-tahoe"] = "cc-tahoe" in cc.get("hooks", [])
-    look["accent"] = cc.get("accent") or orig["gs"]["net.vietnamlinuxfamily.caramos.control-center accent-color"].strip("'")
+    # No accent: the person's own stays, also one picked while a look is in use. On "auto" (the default) Control
+    # Center takes the look's (cc["accent"]) itself. CaramOS's own look gives back the one from before (apply.GS).
     fmt_ = sel["clock"]["format"]
     if fmt_ == "caramos":
         look["calendar"] = orig["calendar"]

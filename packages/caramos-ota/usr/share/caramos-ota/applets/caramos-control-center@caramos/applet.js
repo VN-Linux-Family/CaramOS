@@ -1675,8 +1675,17 @@ function lookTaskbarAlignment(look) {
     return TASKBAR_ALIGNMENTS.indexOf(value) !== -1 ? value : null;
 }
 
-// The look Tùy biến applied ({preset, dark, name, align}), or null while CaramOS's own look is in use (none applied
-// yet, or "CaramOS" chosen again).
+// The accent of the look's Control Center part (the Windows and macOS looks: 'blue'), one of ACCENTS, else null.
+function lookAccent(look) {
+    const chosen = look.modules && look.modules['control-center'];
+    if (!chosen || typeof chosen.use !== 'string' || !/^[a-z0-9-]+$/.test(chosen.use)) return null;
+    const module = readJsonFile(GLib.build_filenamev([LOOK_MODULES, 'control-center', chosen.use, 'module.json']));
+    const accent = module ? module.accent : null;
+    return ACCENTS.some(known => known.key === accent) ? accent : null;
+}
+
+// The look Tùy biến applied ({preset, dark, name, align, accent}), or null while CaramOS's own look is in use (none
+// applied yet, or "CaramOS" chosen again).
 function activeLook() {
     if (!GLib.file_test(LOOK_ENGINE, GLib.FileTest.EXISTS)) return null;
     const look = readJsonFile(GLib.build_filenamev([GLib.get_user_config_dir(), 'caramos', 'look', 'active.json']));
@@ -1685,7 +1694,7 @@ function activeLook() {
     const name = preset && preset.name && typeof preset.name.vi === 'string' ? preset.name.vi : look.preset;
     // "Kiểu Windows sáng" -> "Kiểu Windows", as Tùy biến's sidebar says it.
     return { preset: look.preset, dark: look.variant === 'dark', name: name.replace(/ (sáng|tối)$/, ''),
-        align: lookTaskbarAlignment(look) };
+        align: lookTaskbarAlignment(look), accent: lookAccent(look) };
 }
 
 function spawnAllowed(command) {
@@ -4353,8 +4362,18 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
     }
 
     _currentAccentKey() {
-        if (this._accentChoice() === 'custom') return 'custom';
-        return accentKeyFor(this._accentChoice(), this._appearanceStyles, this._currentAppearance());
+        const choice = this._accentChoice();
+        if (choice === 'custom') return 'custom';
+        const look = ACCENTS.some(accent => accent.key === choice) ? null : activeLook();
+        if (look && look.accent) return look.accent;
+        return accentKeyFor(choice, this._appearanceStyles, this._currentAppearance());
+    }
+
+    // The colour of 'auto': a look of Tùy biến brings its own (design 7.13), else the theme's.
+    _themedAccentKey() {
+        const look = activeLook();
+        if (look && look.accent) return look.accent;
+        return accentFromAppearance(this._appearanceStyles, this._currentAppearance());
     }
 
     _applyAccentClass(actor) {
@@ -4452,7 +4471,7 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
         body.destroy_all_children();
         const choice = this._accentChoice();
         const list = new St.BoxLayout({ vertical: true, style_class: 'caramos-cc-inline-list' });
-        const themed = accentFromAppearance(this._appearanceStyles, this._currentAppearance());
+        const themed = this._themedAccentKey();
         const auto = choice !== 'custom' && !ACCENTS.some(accent => accent.key === choice);
         // Translators: first choice of the accent colour list: use the colour of the current theme.
         list.add_child(createAccentRow(accentColor(themed), _('Follow the theme'), auto, () => this._setAccent('auto')).actor);

@@ -111,6 +111,13 @@ class CustomizePackagingTests(unittest.TestCase):
         engine = (APP / "engine.py").read_text(encoding="utf-8")
         self.assertTrue("engine.py variant light|dark" in engine)
         self.assertTrue("engine.py set SLOT.KEY=VALUE" in engine)
+        # "auto" accent under a look: the look's Control Center part names one of the Control Center's colours.
+        accents = set(re.findall(r"\{ key: '([a-z]+)', color: '#[0-9a-f]{6}' \}", applet))
+        self.assertIn("blue", accents)
+        for part in sorted((APP / "modules/control-center").glob("*/module.json")):
+            accent = json.loads(part.read_text(encoding="utf-8")).get("accent")
+            self.assertIn(accent, accents | {None}, part.parent.name)
+        self.assertIn("if (look && look.accent) return look.accent;", applet)
         bar = json.loads((APP / "modules/taskbar/bar/module.json").read_text(encoding="utf-8"))
         align = next(o for o in bar["options"] if o["key"] == "align")
         self.assertEqual(["center", "left"], [c["value"] for c in align["choices"]])

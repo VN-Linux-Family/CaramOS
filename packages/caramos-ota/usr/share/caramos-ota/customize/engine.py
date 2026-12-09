@@ -14,6 +14,8 @@ Usage:
   engine.py undo [--pending] [--quiet]   back to the look before (Hoàn tác); --pending: only when a big change still
                                          waits for "Giữ" (after the window or the session closed first), with a
                                          notification unless --quiet
+  engine.py variant light|dark           the look in use in light or dark (Control Center's dark mode); exit 5 when
+                                         CaramOS's own look is in use
   engine.py refresh                      make the applet copies and stylesheets again after an update (no setting
                                          changes; CaramOS runs it at login, before Cinnamon starts)
   engine.py css ID                       print the stylesheet a preset makes
@@ -39,6 +41,7 @@ CONF = HOME / ".config/caramos/look"
 ACTIVE = CONF / "active.json"
 DOWNLOAD_FAILED = 3  # exit code: a set the look needs could not be downloaded; stderr says why, in Vietnamese
 NOTHING_TO_UNDO = 4  # exit code of undo
+NOT_A_LOOK = 5  # exit code of variant: CaramOS's own look is in use
 HISTORY = CONF / "history"  # the looks in use before the last ones (newest last), for Hoàn tác
 HISTORY_KEEP = 10
 # A big change waiting for "Giữ": {"engine": this file, "since": time}. Tùy biến writes it when it asks, and takes it
@@ -456,9 +459,49 @@ BIG = (("taskbar", "use"), ("topbar", "use"), ("taskbar", "align"), ("taskbar", 
 
 
 def family(look):
-    """The look's preset without its light or dark: mac-light and mac-dark are one look, with the same bars."""
-    p, v = look.get("preset") or "", look.get("variant") or ""
-    return p[:-len(v) - 1] if v and p.endswith("-" + v) else p
+    """The look's preset without its light or dark: mac-light and mac-dark are one look, with the same bars (an edited
+    mac-light stays mac-light when it turns dark)."""
+    p = look.get("preset") or ""
+    return next((p[:-len(end)] for end in ("-light", "-dark") if p.endswith(end)), p)
+
+
+def edited(mods, look):
+    """Whether the look's parts differ from its preset's own (Tùy biến's "(đã chỉnh)")."""
+    try:
+        p = load_preset(look.get("preset") or "")
+    except (OSError, ValueError):
+        return False
+    v = look.get("variant", "light")
+    return not p.get("restore") and resolve(mods, p["modules"], v) != resolve(mods, look.get("modules") or {}, v)
+
+
+def with_variant(mods, look, variant):
+    """The same look in light or dark (Tùy biến's "Sáng hay tối", Control Center's dark mode). A look not edited
+    takes its pair's own parts (mac-light -> mac-dark); an edited one keeps its parts, and the options whose default
+    differs between light and dark (colours) go back to the new default."""
+    new = json.loads(json.dumps({k: look[k] for k in LOOK_KEYS if k in look}))
+    pair = f"{family(look)}-{variant}"
+    if pair != look.get("preset") and (PRESETS / f"{pair}.json").exists() and not edited(mods, look):
+        new.update(preset=pair, modules=json.loads(json.dumps(load_preset(pair)["modules"])))
+    for slot, chosen in (new.get("modules") or {}).items():
+        m = mods.get(slot, {}).get(chosen.get("use"))
+        for o in (m or {}).get("options", []):
+            if isinstance(o["default"], dict) and o["key"] in chosen:
+                chosen.pop(o["key"])
+    new["variant"] = variant
+    return new
+
+
+def switch_variant(variant):
+    """engine.py variant: the look in use, in light or dark. False for CaramOS's own look, which Control Center
+    switches with Cinnamon's theme styles as before."""
+    a = json.loads(ACTIVE.read_text(encoding="utf-8"))
+    if a.get("restore"):
+        return False
+    if a.get("variant") != variant:
+        new = with_variant(load_modules(), a, variant)
+        run(new["modules"], variant, new.get("pins"), preset_id=new.get("preset"))
+    return True
 
 
 def big_change(old, new):
@@ -671,6 +714,11 @@ def commands(argv):
                     preset_id=a.get("preset"))
     elif cmd == "undo":
         undo(pending="--pending" in argv, quiet="--quiet" in argv)
+    elif cmd == "variant":
+        if argv[1:2] not in (["light"], ["dark"]):
+            sys.exit("engine.py variant light|dark")
+        if not locked(switch_variant)(argv[1]):
+            sys.exit(NOT_A_LOOK)
     else:
         sys.exit(f"unknown command {cmd}")
 

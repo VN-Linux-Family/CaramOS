@@ -308,18 +308,7 @@ class Window(Adw.ApplicationWindow):
     def _pick_variant(self, check, v):
         if not check.get_active() or self.state["variant"] == v:
             return
-        self.state["variant"] = v
-        pid = self.state["preset"] or ""
-        stem = pid.rsplit("-", 1)[0]
-        if pid.endswith(("-light", "-dark")) and not self.state["edited"] and f"{stem}-{v}" in self.presets:
-            p = self.presets[f"{stem}-{v}"]
-            self.state.update(preset=p["id"], modules=json.loads(json.dumps(p["modules"])))
-        # Options that differ between light and dark (colours) go back to the new variant's default.
-        for slot, chosen in self.state["modules"].items():
-            m = self.mods[slot].get(chosen.get("use"))
-            for o in (m or {}).get("options", []):
-                if isinstance(o["default"], dict) and o["key"] in chosen:
-                    chosen.pop(o["key"])
+        self.state.update(engine.with_variant(self.mods, self.state, v))
         edited = self.state["edited"]
         self._changed()
         self.state["edited"] = edited

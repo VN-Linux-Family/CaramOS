@@ -85,6 +85,11 @@ const NOTIFICATIONS_KEY = 'display-notifications';
 const TASKBAR_APPLET = 'grouped-window-list@cinnamon.org';
 const TASKBAR_ALIGNMENTS = ['center', 'left'];
 const TASKBAR_THEME_RELOAD_MS = 300;
+// Tùy biến (caramos-looks, shipped in this package): a look it applied has its own light and dark (theme, icons,
+// cursor, wallpaper) and its own taskbar, which CaramOS's theme styles and the island know nothing of. While one is in
+// use, dark mode asks its engine for the other half of the pair, and the taskbar tile opens Tùy biến.
+const LOOK_ENGINE = '/usr/share/caramos-ota/customize/engine.py';
+const LOOK_PRESETS = '/usr/share/caramos-ota/customize/presets';
 // Ticket H-1183: the brightness of external monitors through DDC/CI (caramos-ddc, with ddcutil): a slider for each
 // monitor that answers, under the laptop's; none when no monitor does. Finding them can take seconds the first time.
 const DDC_HELPER = '/usr/share/caramos-ota/control-center/caramos-ddc';
@@ -1648,9 +1653,31 @@ function emptyNetworkState(snapshot, backend) {
     };
 }
 
+function readJsonFile(path) {
+    try {
+        const [ok, bytes] = GLib.file_get_contents(path);
+        return ok ? JSON.parse(new TextDecoder('utf-8').decode(bytes)) : null;
+    } catch (e) {
+        return null;
+    }
+}
+
+// The look Tùy biến applied ({preset, dark, name}), or null while CaramOS's own look is in use (none applied yet, or
+// "CaramOS" chosen again).
+function activeLook() {
+    if (!GLib.file_test(LOOK_ENGINE, GLib.FileTest.EXISTS)) return null;
+    const look = readJsonFile(GLib.build_filenamev([GLib.get_user_config_dir(), 'caramos', 'look', 'active.json']));
+    if (!look || look.restore || typeof look.preset !== 'string' || !/^[a-z0-9-]+$/.test(look.preset)) return null;
+    const preset = readJsonFile(GLib.build_filenamev([LOOK_PRESETS, `${look.preset}.json`]));
+    const name = preset && preset.name && typeof preset.name.vi === 'string' ? preset.name.vi : look.preset;
+    // "Kiểu Windows sáng" -> "Kiểu Windows", as Tùy biến's sidebar says it.
+    return { preset: look.preset, dark: look.variant === 'dark', name: name.replace(/ (sáng|tối)$/, '') };
+}
+
 function spawnAllowed(command) {
     const allowed = {
         settings: 'cinnamon-settings',
+        customize: 'caramos-customize',
         soundSettings: 'cinnamon-settings sound',
         networkSettings: 'cinnamon-settings network',
         // The OpenConnect VPN editor needs libnma's NmaCertChooser, which cinnamon-settings network has not loaded
@@ -2601,6 +2628,9 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
                 this._addOneShot(1, () => this._focusFirstControl(this._container));
                 this._refreshVpnState();
                 this._refreshDdc();
+                // Tùy biến may have changed the look since (no setting tells this applet).
+                this._refreshTaskbarTile();
+                this._refreshAppearanceTile();
             } else {
                 this._restoreFocus();
             }
@@ -3053,12 +3083,23 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
         this._notificationsRow.add_child(this._taskbarTile.actor);
         this._refreshDoNotDisturbTile();
         this._refreshTaskbarTile();
+        // Translators: the last tile of the Control Center: opens Tùy biến (looks like macOS, Windows...). Its
+        // subtitle is the look in use.
+        this._lookTile = createSimpleTile('preferences-desktop-theme-symbolic', _('Customize appearance'), 'CaramOS',
+            false, () => this._openSettings('customize'));
+        this._lookTile.icon.gicon = Gio.ThemedIcon.new_from_names(['preferences-desktop-theme-symbolic',
+            'applications-graphics-symbolic']);
+        this._lookRow = new St.BoxLayout({ vertical: false, style_class: 'caramos-cc-grid-row', x_expand: true, x_align: Clutter.ActorAlign.FILL });
+        this._lookRow.add_child(this._lookTile.actor);
+        this._lookRow.visible = GLib.file_test(LOOK_ENGINE, GLib.FileTest.EXISTS);
+        this._refreshLookTile();
 
         container.add_child(this._networkRow);
         container.add_child(this._connectionsRow);
         container.add_child(this._displayRow);
         container.add_child(this._powerRow);
         container.add_child(this._notificationsRow);
+        container.add_child(this._lookRow);
         this._refreshAppearanceTile();
 
         this._container = container;
@@ -3902,6 +3943,10 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
     }
 
     _openTaskbarPanel() {
+        if (activeLook()) {
+            this._openSettings('customize');
+            return;
+        }
         this._toggleInlinePanel('taskbar', 'format-justify-center-symbolic', _('Taskbar'),
             body => this._fillTaskbarList(body), this._notificationsRow);
     }
@@ -3946,12 +3991,16 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
     _refreshTaskbarTile() {
         const tile = this._taskbarTile;
         if (!tile) return;
-        const alignment = taskbarAlignment(global.settings.get_strv('enabled-applets'));
-        setTileEnabled(tile, alignment !== null);
-        const label = alignment === 'left' ? _('Left') : alignment === 'center' ? _('Centre') : _('Unavailable');
+        // A look's taskbar is the look's: Tùy biến changes it, so the island does not move under it.
+        const look = activeLook();
+        const alignment = look ? null : taskbarAlignment(global.settings.get_strv('enabled-applets'));
+        setTileEnabled(tile, alignment !== null || !!look);
+        const label = look ? look.name
+            : alignment === 'left' ? _('Left') : alignment === 'center' ? _('Centre') : _('Unavailable');
         tile.subtitleLabel.set_text(label);
         tile.icon.icon_name = alignment === 'left' ? 'format-justify-left-symbolic' : 'format-justify-center-symbolic';
         setAccessibleName(tile.button, _('%s: %s').format(_('Taskbar'), label));
+        this._refreshLookTile(look);
         if (this._expandedKind === 'taskbar' && this._expandedPanel && this._expandedPanel.visible) this._fillTaskbarList();
     }
 
@@ -4402,15 +4451,52 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
             return;
         }
         const pending = this._appearancePending !== null;
-        const dark = pending ? this._appearancePending : appearanceIsDark(this._appearanceStyles, this._currentAppearance());
+        const look = pending ? null : activeLook();
+        const dark = pending ? this._appearancePending
+            : look ? look.dark : appearanceIsDark(this._appearanceStyles, this._currentAppearance());
         const label = dark ? _('Enabled') : _('Disabled');
         tile.subtitleLabel.set_text(label);
         setAccessibleName(tile.button, _('%s: %s').format(_('Dark mode'), label));
         this._setSimpleTileState(tile, dark, pending);
     }
 
+    _refreshLookTile(look) {
+        const tile = this._lookTile;
+        if (!tile) return;
+        if (look === undefined) look = activeLook();
+        const name = look ? look.name : 'CaramOS';
+        tile.subtitleLabel.set_text(name);
+        setAccessibleName(tile.button, _('%s: %s').format(_('Customize appearance'), name));
+    }
+
+    // A Tùy biến look: its engine switches the whole look to its light or dark half (and Hoàn tác can take it back).
+    // That takes several seconds; the tile shows the new state meanwhile.
+    _switchLookVariant(wantDark) {
+        let pid = 0;
+        try {
+            [, pid] = GLib.spawn_async(null, ['python3', '-I', LOOK_ENGINE, 'variant', wantDark ? 'dark' : 'light'],
+                null, GLib.SpawnFlags.SEARCH_PATH | GLib.SpawnFlags.DO_NOT_REAP_CHILD, null);
+        } catch (e) {
+            global.logError(e);
+            return;
+        }
+        this._appearancePending = wantDark;
+        this._refreshAppearanceTile();
+        GLib.child_watch_add(GLib.PRIORITY_DEFAULT, pid, () => {
+            GLib.spawn_close_pid(pid);
+            if (this._removed) return;
+            this._appearancePending = null;
+            this._onAppearanceChanged();
+        });
+    }
+
     _toggleDarkMode() {
         if (!this._themeSettings || this._appearancePending !== null) return;
+        const look = activeLook();
+        if (look) {
+            this._switchLookVariant(!look.dark);
+            return;
+        }
         this._appearanceStyles = loadAppearanceStyles();
         const current = this._currentAppearance();
         const wantDark = !appearanceIsDark(this._appearanceStyles, current);

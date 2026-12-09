@@ -552,6 +552,7 @@ def tray_text_colour():
 
 
 LOTUS_CONF = HOME / ".config/fcitx5/conf/lotus.conf"
+LOTUS_DRAWN_WITH = ("org.cinnamon.desktop.interface icon-theme", "org.x.apps.portal color-scheme")
 LOTUS_LIB = "/usr/lib/*/fcitx5/liblotus.so"
 LOTUS_ICONS = re.compile(r'^IconTheme=.*$', re.M)
 
@@ -743,6 +744,9 @@ def next_id_above(applets):
 
 def apply(look):
     zones = look["zones"]
+    # Lotus draws its V once, from the icon theme and the mode it finds then: after a light/dark change it kept the
+    # V of the other mode (black on the dark Windows bar) until fcitx5 started again.
+    drawn_with = [run("gsettings", "get", *k.split(" ")) for k in LOTUS_DRAWN_WITH]
     # Applets the new layout drops (or moves to another panel) go first: a horizontal-only applet still sitting on a
     # panel that turns vertical makes Cinnamon ask what to do with it.
     cur = re.findall(r"'([^']+)'", run("gsettings", "get", "org.cinnamon", "enabled-applets"))
@@ -862,6 +866,7 @@ def apply(look):
     else:
         colour = tray_text_colour()
         lotus = lotus_icons_for(colour, look["scheme"]) if colour else lotus_icons()
-    input_method_back_in_tray(look["enabled-applets"], restart=set_lotus_icons(lotus))
+    redraw = drawn_with != [run("gsettings", "get", *k.split(" ")) for k in LOTUS_DRAWN_WITH]
+    input_method_back_in_tray(look["enabled-applets"], restart=set_lotus_icons(lotus) or redraw)
 
 

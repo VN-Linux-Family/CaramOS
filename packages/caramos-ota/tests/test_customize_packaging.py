@@ -44,6 +44,7 @@ class CustomizePackagingTests(unittest.TestCase):
             "usr/bin/caramos-customize usr/bin/",
             "usr/share/caramos-ota/customize usr/share/caramos-ota/",
             "usr/share/applications/caramos-customize.desktop usr/share/applications/",
+            "usr/share/nemo/actions/caramos-customize.nemo_action usr/share/nemo/actions/",
             # The top bar of the macOS and Unity looks shows the active app's name with it.
             "usr/share/caramos-ota/applets/caramos-appname@caramos usr/share/cinnamon/applets/",
         ):
@@ -85,6 +86,26 @@ class CustomizePackagingTests(unittest.TestCase):
         if shutil.which("desktop-file-validate"):
             subprocess.run(["desktop-file-validate", str(ROOT / "usr/share/applications/caramos-customize.desktop")],
                            check=True)
+
+    def test_the_desktop_menu_opens_it(self) -> None:
+        parser = configparser.ConfigParser(interpolation=None, strict=False)
+        parser.optionxform = str
+        parser.read(ROOT / "usr/share/nemo/actions/caramos-customize.nemo_action", encoding="utf-8")
+        action = parser["Nemo Action"]
+        self.assertEqual("Tùy biến giao diện…", action["Name[vi]"])
+        self.assertEqual("caramos-customize", action["Exec"])
+        # The desktop's own menu (right-click on nothing), not every folder's.
+        self.assertEqual(("None", "any;", "desktop;"), (action["Selection"], action["Extensions"], action["Conditions"]))
+
+    def test_control_center_opens_it_and_follows_the_look(self) -> None:
+        applet = (ROOT / "usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js").read_text(
+            encoding="utf-8")
+        self.assertIn("customize: 'caramos-customize',", applet)
+        self.assertIn(f"const LOOK_ENGINE = '/usr/share/caramos-ota/customize/engine.py';", applet)
+        self.assertIn("'variant', wantDark ? 'dark' : 'light'", applet)
+        self.assertTrue((APP / "presets").is_dir())
+        # The engine has the command Control Center's dark mode runs.
+        self.assertTrue("engine.py variant light|dark" in (APP / "engine.py").read_text(encoding="utf-8"))
 
     def test_the_macos_control_center_still_fits_this_control_center(self) -> None:
         """The macOS look runs a patched copy of this package's Control Center (apply.cc_copy): every piece it

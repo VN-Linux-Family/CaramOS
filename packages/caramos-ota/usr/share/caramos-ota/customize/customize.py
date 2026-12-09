@@ -3,7 +3,7 @@
 
 Changes are collected and applied once, with "Áp dụng" (engine.py apply), so Cinnamon reloads once per apply. The
 engine keeps the looks before (Hoàn tác); after a change that moves the bars, "Giữ giao diện này?" goes back by itself
-in 15 seconds.
+in 15 seconds. The [≡] menu saves the look to a .caramos-look file and opens one (also: caramos-customize FILE).
 """
 import json
 import pathlib
@@ -39,6 +39,8 @@ POINTERS = ("left_ptr", "hand2", "xterm", "watch")  # what a cursor module's car
 PAGE_ORDER = ["presets", "taskbar", "start-button", "start-menu", "control-center", "topbar", "today", "clock",
               "icons", "windows", "wallpaper", "cursor", "files"]
 KEEP_SECONDS = 15  # "Giữ giao diện này?" after a big change (engine.big_change)
+LOOK_FILE = ".caramos-look"
+KINDS = {"themes": "cửa sổ", "icons": "icon và con trỏ chuột"}
 CSS = b"""
 .keep-bar { padding: 10px 12px 10px 18px; background: alpha(@accent_bg_color, 0.12);
             border-bottom: 1px solid alpha(currentColor, 0.12); }
@@ -114,6 +116,23 @@ class Window(Adw.ApplicationWindow):
         self.undo_btn = Gtk.Button(icon_name="edit-undo-symbolic", tooltip_text="Hoàn tác")
         self.undo_btn.update_property([Gtk.AccessibleProperty.LABEL], ["Hoàn tác"])
         self.undo_btn.connect("clicked", lambda _b: self._undo())
+        menu, files, own, about = Gio.Menu(), Gio.Menu(), Gio.Menu(), Gio.Menu()
+        files.append("Lưu kiểu hiện tại thành tệp…", "win.save-look")
+        files.append("Mở tệp kiểu…", "win.open-look")
+        own.append("Về mặc định CaramOS", "win.restore-own")
+        about.append("Giới thiệu và ghi công", "win.about")
+        for section in (files, own, about):
+            menu.append_section(None, section)
+        menu_btn = Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu, primary=True, tooltip_text="Menu")
+        menu_btn.update_property([Gtk.AccessibleProperty.LABEL], ["Menu"])
+        self.actions = {}
+        for name, run in (("save-look", self._save_file), ("open-look", self._pick_file),
+                          ("restore-own", self._restore_own), ("about", self._about)):
+            action = Gio.SimpleAction.new(name, None)
+            action.connect("activate", lambda _a, _p, run=run: run())
+            self.add_action(action)
+            self.actions[name] = action
+        side_header.pack_end(menu_btn)
         side_header.pack_end(self.undo_btn)
         side_view.add_top_bar(side_header)
         side_view.set_content(Gtk.ScrolledWindow(child=self.sidebar, vexpand=True))
@@ -142,8 +161,12 @@ class Window(Adw.ApplicationWindow):
         bar.append(self.back_btn)
         bar.append(keep_btn)
         self.keep_bar.set_child(bar)
+        # What a .caramos-look file asked for that this computer does not have (engine.read_look_file).
+        self.file_banner = Adw.Banner(button_label="Đóng")
+        self.file_banner.connect("button-clicked", lambda b: b.set_revealed(False))
         content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         content.append(self.keep_bar)
+        content.append(self.file_banner)
         content.append(self.toasts)
         self.content_view.set_content(content)
         self.content_page.set_child(self.content_view)
@@ -192,6 +215,13 @@ class Window(Adw.ApplicationWindow):
         """The look chosen, as the engine gets it: every part with all its options."""
         return {"preset": self.state["preset"], "variant": self.state["variant"], "modules": self._sel()}
 
+    def _data(self):
+        """The look chosen, as engine.py apply gets it."""
+        p = self.presets.get(self.state["preset"] or "", {})
+        restore = bool(p.get("restore")) and not self.state["edited"]
+        return {"schema": 1, "preset": self.state["preset"], "restore": restore, "variant": self.state["variant"],
+                "modules": self._sel(), **({"pins": self.state["pins"]} if self.state.get("pins") else {})}
+
     def _changed(self):
         self.state["edited"] = True
         self.dirty = True
@@ -202,6 +232,8 @@ class Window(Adw.ApplicationWindow):
     def _sync_buttons(self):
         self.apply_btn.set_sensitive(self.dirty and not self.applying)
         self.undo_btn.set_sensitive(bool(engine.history()) and not self.applying)
+        for name in ("open-look", "restore-own"):
+            self.actions[name].set_enabled(not self.applying)
 
     def _reload_state(self):
         """What the engine applied (after Hoàn tác, a different look than the one on screen)."""
@@ -582,10 +614,7 @@ class Window(Adw.ApplicationWindow):
         if self.keep_timer:  # applying again while asked: the look being changed is kept, Hoàn tác still goes back
             self._stop_asking()
             engine.PENDING.unlink(missing_ok=True)
-        p = self.presets.get(self.state["preset"] or "", {})
-        restore = bool(p.get("restore")) and not self.state["edited"]
-        data = {"schema": 1, "preset": self.state["preset"], "restore": restore, "variant": self.state["variant"],
-                "modules": self._sel(), **({"pins": self.state["pins"]} if self.state.get("pins") else {})}
+        data = self._data()
         big = engine.big_change(self.applied, data)
 
         def done(code, err):
@@ -598,6 +627,7 @@ class Window(Adw.ApplicationWindow):
             else:
                 self.dirty = False
                 self.applied = data
+                self.file_banner.set_revealed(False)
                 if big:
                     self._ask_keep()
                 else:
@@ -642,6 +672,147 @@ class Window(Adw.ApplicationWindow):
         mb = lambda n: f"{n / 1e6:.1f}".replace(".", ",")  # noqa: E731
         self.status.set_label(f"Đang tải phần còn thiếu của kiểu này… {mb(done)} / {mb(total)} MB")
         return False
+
+    # ------------------------------------------------------------ the [≡] menu
+    def _file_dialog(self, title):
+        f = Gtk.FileFilter(name="Tệp kiểu (.caramos-look)")
+        f.add_pattern(f"*{LOOK_FILE}")
+        filters = Gio.ListStore.new(Gtk.FileFilter)
+        filters.append(f)
+        return Gtk.FileDialog(title=title, modal=True, filters=filters, default_filter=f)
+
+    def _save_file(self):
+        p = self.presets.get(self.state["preset"] or "")
+        name = "Kiểu của tôi" if self.state["edited"] or not p else \
+            vi(p["name"]).replace(" sáng", "").replace(" tối", "")
+        dialog = self._file_dialog("Lưu kiểu hiện tại thành tệp")
+        dialog.set_initial_name(name + LOOK_FILE)
+        dialog.save(self, None, self._saved)
+
+    def _saved(self, dialog, result):
+        try:
+            path = pathlib.Path(dialog.save_finish(result).get_path() or "")
+        except GLib.Error:
+            return  # closed without a name
+        if not path.suffix:  # "Lưu" with a bare name: the file manager knows the file by its ending
+            path = path.with_name(path.name + LOOK_FILE)
+            if path.exists():
+                self.toasts.add_toast(Adw.Toast(title=f"Đã có tệp {path.name}, hãy chọn tên khác", timeout=6))
+                return
+        try:
+            engine.export_look(self._data(), path)
+        except OSError:
+            self.toasts.add_toast(Adw.Toast(title="Không lưu được tệp ở chỗ này"))
+            return
+        self.toasts.add_toast(Adw.Toast(title=f"Đã lưu {path.name}"))
+
+    def _pick_file(self):
+        self._file_dialog("Mở tệp kiểu").open(self, None, self._picked)
+
+    def _picked(self, dialog, result):
+        try:
+            path = dialog.open_finish(result).get_path()
+        except GLib.Error:
+            return
+        if path:
+            self.open_file(path)
+
+    def open_file(self, path):
+        """A .caramos-look file into the window, as changes not applied yet: the window shows what it holds."""
+        if self.applying:  # going back from a change never kept, at start: open the file after
+            GLib.timeout_add(300, lambda: self.open_file(path) and False)
+            return
+        try:
+            look, dropped = engine.read_look_file(path, self.mods)
+        except engine.LookFileError as e:
+            self.toasts.add_toast(Adw.Toast(title=str(e), timeout=8))
+            return
+        self._stop_asking()
+        if look.get("restore"):
+            self._choose_own()
+        else:
+            p = self.presets.get(look["preset"] or "")
+            self.state = {"preset": look["preset"], "variant": look["variant"], "modules": look["modules"],
+                          "pins": look.get("pins") or (p or {}).get("pins"),
+                          "edited": not p or engine.resolve(self.mods, p["modules"], look["variant"]) != look["modules"]}
+        self.dirty = True
+        self._sync_buttons()
+        self.status.set_label("Có thay đổi chưa áp dụng")
+        self._refresh_sidebar()
+        self.sidebar.select_row(self.sidebar.get_row_at_index(0))
+        self._rerender()
+        names = [SLOT_INFO[s][0] if s in SLOT_INFO else s for s in dropped]
+        names = " và ".join([", ".join(names[:-1]), names[-1]] if len(names) > 1 else names)
+        p = self.presets.get(self.state["preset"] or "")
+        look_name = vi(p["name"]).replace(" sáng", "").replace(" tối", "") if p else "CaramOS"
+        self.file_banner.set_title(f"Máy này không có {names} mà tệp dùng, nên lấy phần của {look_name} thay vào."
+                                   if dropped else "")
+        self.file_banner.set_revealed(bool(dropped))
+        name = pathlib.Path(path).name.removesuffix(LOOK_FILE)
+        self.toasts.add_toast(Adw.Toast(title=f"Đã mở “{name}”. Bấm Áp dụng để dùng kiểu này.", timeout=8))
+
+    def _choose_own(self):
+        own = next(k for k, p in self.presets.items() if p.get("restore"))
+        p = self.presets[own]
+        self.state = {"preset": own, "variant": p["variant"], "modules": json.loads(json.dumps(p["modules"])),
+                      "pins": p.get("pins"), "edited": False}
+
+    def _restore_own(self):
+        """Về mặc định CaramOS: the CaramOS look, applied now (the bars move: "Giữ giao diện này?")."""
+        if self.applying:
+            return
+        self._choose_own()
+        self._refresh_sidebar()
+        self._rerender()
+        self._apply(None)
+
+    def _about(self):
+        """Giới thiệu và ghi công, in Vietnamese (Adw.AboutDialog's own words are English on CaramOS)."""
+        source = {}
+        try:
+            for line in (HERE / "SOURCE").read_text(encoding="utf-8").splitlines():
+                key, _, value = line.partition(" ")
+                source[key] = value
+        except OSError:
+            pass
+        try:
+            credits = json.loads((HERE / "credits.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            credits = []
+        page = Adw.PreferencesPage()
+        top = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_bottom=6)
+        top.append(Gtk.Image(icon_name="preferences-desktop-theme", pixel_size=96))
+        top.append(Gtk.Label(label="Tùy biến", css_classes=["title-1"]))
+        top.append(Gtk.Label(label=f"Phiên bản {source.get('version', 'đang phát triển').removeprefix('v')}",
+                             css_classes=["dim-label"]))
+        top.append(Gtk.Label(label="Đổi giao diện CaramOS: chọn nhanh cả một kiểu, hoặc đổi từng phần như thanh tác "
+                                   "vụ, menu Start, icon, con trỏ chuột, hình nền.", wrap=True, justify=Gtk.Justification.CENTER,
+                             max_width_chars=44, margin_top=6))
+        head = Adw.PreferencesGroup()
+        head.add(top)
+        page.add(head)
+
+        def link(group, title, subtitle, uri):
+            row = Adw.ActionRow(title=title, subtitle=subtitle, activatable=True, use_markup=False)
+            row.add_suffix(Gtk.Image(icon_name="adw-external-link-symbolic"))
+            row.connect("activated", lambda _r: Gtk.UriLauncher(uri=uri).launch(self, None, None, None))
+            group.add(row)
+        repo = "https://github.com/VN-Linux-Family/caramos-looks"
+        made = Adw.PreferencesGroup(title="Dự án")
+        link(made, "VN Linux Family", "Mã nguồn của Tùy biến, giấy phép GPL-3.0", repo)
+        link(made, "Báo lỗi", "Trên GitHub; cũng có thể gửi qua Feedback & Help của CaramOS", repo + "/issues")
+        page.add(made)
+        thanks = Adw.PreferencesGroup(title="Ghi công", description="Các bộ giao diện và icon lấy từ những dự án này, "
+                                                                     "CaramOS chỉnh lại cho hợp và giữ nguyên giấy phép.")
+        for c in credits:
+            link(thanks, f"{c['name']}, {KINDS.get(c['kind'], c['kind'])}", f"{c['author']} · {c['license']}",
+                 c["upstream"])
+        thanks.add(Adw.ActionRow(title="Logo khế, hình nền và các kiểu", subtitle="Dự án CaramOS · GPL-3.0",
+                                 use_markup=False))
+        page.add(thanks)
+        view = Adw.ToolbarView(content=page)
+        view.add_top_bar(Adw.HeaderBar())
+        Adw.Dialog(title="Giới thiệu và ghi công", content_width=460, content_height=640, child=view).present(self)
 
     # ------------------------------------------------------------ Hoàn tác and "Giữ giao diện này?"
     def _undo(self, args=("undo",), toast="Đã quay lại giao diện trước", then=None):
@@ -714,13 +885,23 @@ class Window(Adw.ApplicationWindow):
 class App(Adw.Application):
     def __init__(self):
         super().__init__(application_id="net.vietnamlinuxfamily.caramos.Customize",
-                         flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
+                         flags=Gio.ApplicationFlags.HANDLES_OPEN)
 
     def do_activate(self):
-        prov = Gtk.CssProvider()
-        prov.load_from_data(CSS)
-        Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), prov, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
-        (self.props.active_window or Window(self)).present()
+        win = self.props.active_window
+        if not win:
+            prov = Gtk.CssProvider()
+            prov.load_from_data(CSS)
+            Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), prov,
+                                                      Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+            win = Window(self)
+        win.present()
+
+    def do_open(self, files, *_hint):
+        """caramos-customize FILE.caramos-look (double-click in the file manager): the window, with the file."""
+        self.activate()
+        if files and files[0].get_path():
+            self.props.active_window.open_file(files[0].get_path())
 
 
 if __name__ == "__main__":

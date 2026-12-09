@@ -21,6 +21,7 @@ Usage:
   engine.py refresh                      make the applet copies and stylesheets again after an update (no setting
                                          changes; CaramOS runs it at login, before Cinnamon starts)
   engine.py css ID                       print the stylesheet a preset makes
+  engine.py export FILE                  save the look in use as a .caramos-look file
 
 Templates: @NAME@ is an option (lower case), a theme colour (TEXT, HOVER, ...), a module colour from "vars", or
 ASSETS / THEMEDIR / VARIANT. @{ expr }@ is a small expression (numbers, strings, + - * / // %, comparisons,
@@ -551,6 +552,89 @@ def on_screen(mods, look):
     return {"preset": look.get("preset"), "variant": v, "modules": resolve(mods, look.get("modules") or {}, v)}
 
 
+# ---------------------------------------------------------------- .caramos-look files
+
+VARIANTS = ("light", "dark")
+LOOK_FILE_MAX = 20 << 20  # bytes of a .caramos-look file (design 7.17)
+LOOK_JSON_MAX = 1 << 20   # bytes of its look.json, unpacked
+LOOK_FILE_KIND = "caramos-look"
+PIN_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+-]*\.desktop")
+
+
+class LookFileError(Exception):
+    """A .caramos-look file that cannot be opened; the message is for the person (Vietnamese)."""
+
+
+def export_look(look, path):
+    """Write `look` (as in active.json) to `path` as a .caramos-look file: a zip with look.json only. The record
+    holds part and option names, never a computer's name, a person's name or a path in their home."""
+    import zipfile
+    data = {"schema": 1, "kind": LOOK_FILE_KIND, **{k: look[k] for k in LOOK_KEYS if k in look}}
+    path = pathlib.Path(path)
+    tmp = path.with_name(f".{path.name}.tmp")
+    with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("look.json", json.dumps(data, ensure_ascii=False, indent=1))
+    tmp.replace(path)
+
+
+def read_look_file(path, mods):
+    """A .caramos-look file -> (look as in active.json, names of the parts left out). The file comes from anyone:
+    nothing but look.json, sizes capped, every part and option checked against the modules of this computer.
+    Parts this computer does not have fall back to the look's own (or CaramOS's) and are named in the list."""
+    import zipfile
+    path = pathlib.Path(path)
+    try:
+        if path.stat().st_size > LOOK_FILE_MAX:
+            raise LookFileError("Tệp kiểu lớn quá 20 MB.")
+        with zipfile.ZipFile(path) as z:
+            names = z.namelist()
+            if names != ["look.json"]:
+                raise LookFileError("Tệp kiểu có những tệp lạ, nên không mở.")
+            info = z.getinfo("look.json")
+            if info.file_size > LOOK_JSON_MAX:
+                raise LookFileError("Tệp kiểu lớn quá mức.")
+            raw = z.read(info)
+    except (OSError, zipfile.BadZipFile, KeyError) as e:
+        if isinstance(e, LookFileError):
+            raise
+        raise LookFileError("Không đọc được tệp này. Tệp kiểu phải có đuôi .caramos-look.") from None
+    try:
+        data = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError):
+        raise LookFileError("Tệp kiểu bị hỏng.") from None
+    if not isinstance(data, dict) or data.get("kind") != LOOK_FILE_KIND:
+        raise LookFileError("Đây không phải tệp kiểu của Tùy biến.")
+    if data.get("schema") != 1:
+        raise LookFileError("Tệp kiểu này của bản Tùy biến mới hơn. Hãy cập nhật CaramOS rồi mở lại.")
+    if data.get("restore") is True:
+        return dict(OWN), []
+    variant = data.get("variant") if data.get("variant") in VARIANTS else "light"
+    preset = data.get("preset") if isinstance(data.get("preset"), str) and \
+        re.fullmatch(r"[a-z0-9-]+", data["preset"]) and (PRESETS / f"{data['preset']}.json").exists() else None
+    base = json.loads(json.dumps(load_preset(preset or "caramos")["modules"]))
+    dropped = []
+    given = data.get("modules") if isinstance(data.get("modules"), dict) else {}
+    for slot, chosen in given.items():
+        if slot not in SLOTS or not isinstance(chosen, dict) or chosen.get("use") not in mods[slot]:
+            dropped.append(str(slot)[:40])
+            continue
+        keys = {o["key"] for o in mods[slot][chosen["use"]].get("options", [])}
+        base[slot] = {"use": chosen["use"], **{k: v for k, v in chosen.items() if k in keys}}
+    sel = resolve(mods, base, variant)
+    own = resolve(mods, load_preset(preset or "caramos")["modules"], variant)
+    for slot, chosen in sel.items():  # a picture not among the looks' (one of the sender's own) is not in the file
+        for o in mods[slot][chosen["use"]].get("options", []):
+            if o["type"] == "file" and chosen[o["key"]] != "caramos" and not (HERE / o["folder"] / chosen[o["key"]]).is_file():
+                sel[slot] = own[slot]
+                dropped.append(slot)
+                break
+    look = {"preset": preset, "restore": False, "variant": variant, "modules": sel}
+    pins = data.get("pins")
+    if isinstance(pins, list) and pins and all(isinstance(x, str) and PIN_RE.fullmatch(x) for x in pins[:30]):
+        look["pins"] = pins[:30]
+    return look, dropped
+
+
 def big_change(old, new):
     """Whether going from look `old` to `new` (as in active.json) moves or replaces the bars."""
     if family(old) != family(new):
@@ -751,6 +835,8 @@ def commands(argv):
         locked(run)(chosen, p["variant"], p.get("pins"), restore, "--dry" in changes, p["id"])
     elif cmd == "refresh":
         refresh()
+    elif cmd == "export":
+        export_look(json.loads(ACTIVE.read_text(encoding="utf-8")) if ACTIVE.exists() else OWN, argv[1])
     elif cmd == "active":
         a = json.loads(ACTIVE.read_text(encoding="utf-8"))
         restore = a.get("restore", False)

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- CaramOS: a look of Tùy biến saved to a file (engine.export_look in /usr/share/caramos-ota/customize), a zip
+     holding look.json. A double-click opens it in Tùy biến (caramos-customize.desktop). -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-caramos-look">
+    <comment>CaramOS look</comment>
+    <comment xml:lang="vi">Kiểu giao diện CaramOS</comment>
+    <sub-class-of type="application/zip"/>
+    <generic-icon name="preferences-desktop-theme"/>
+    <glob pattern="*.caramos-look"/>
+  </mime-type>
+</mime-info>

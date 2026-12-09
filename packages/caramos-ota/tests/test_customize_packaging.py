@@ -45,6 +45,7 @@ class CustomizePackagingTests(unittest.TestCase):
             "usr/share/caramos-ota/customize usr/share/caramos-ota/",
             "usr/share/applications/caramos-customize.desktop usr/share/applications/",
             "usr/share/nemo/actions/caramos-customize.nemo_action usr/share/nemo/actions/",
+            "usr/share/mime/packages/caramos-look.xml usr/share/mime/packages/",
             # The top bar of the macOS and Unity looks shows the active app's name with it.
             "usr/share/caramos-ota/applets/caramos-appname@caramos usr/share/cinnamon/applets/",
         ):
@@ -78,7 +79,8 @@ class CustomizePackagingTests(unittest.TestCase):
 
     def test_menu_entry(self) -> None:
         entry = desktop_entry(ROOT / "usr/share/applications/caramos-customize.desktop")
-        self.assertEqual("caramos-customize", entry["Exec"])
+        self.assertEqual("caramos-customize %f", entry["Exec"])  # a saved look, double-clicked
+        self.assertEqual("application/x-caramos-look;", entry["MimeType"])
         self.assertEqual("Tùy biến", entry["Name[vi]"])
         self.assertEqual("caramos-customize", entry["StartupWMClass"])
         self.assertEqual("X-Cinnamon;", entry["OnlyShowIn"])
@@ -86,6 +88,19 @@ class CustomizePackagingTests(unittest.TestCase):
         if shutil.which("desktop-file-validate"):
             subprocess.run(["desktop-file-validate", str(ROOT / "usr/share/applications/caramos-customize.desktop")],
                            check=True)
+
+    def test_a_saved_look_is_a_file_type_of_its_own(self) -> None:
+        """Tùy biến saves looks as NAME.caramos-look (a zip); the file manager knows them by that ending."""
+        import xml.etree.ElementTree as ET
+        ns = {"m": "http://www.freedesktop.org/standards/shared-mime-info"}
+        root = ET.parse(ROOT / "usr/share/mime/packages/caramos-look.xml").getroot()
+        (kind,) = root.findall("m:mime-type", ns)
+        self.assertEqual("application/x-caramos-look", kind.get("type"))
+        self.assertEqual(["*.caramos-look"], [g.get("pattern") for g in kind.findall("m:glob", ns)])
+        self.assertEqual("application/zip", kind.find("m:sub-class-of", ns).get("type"))
+        customize = (APP / "customize.py").read_text(encoding="utf-8")
+        self.assertIn('LOOK_FILE = ".caramos-look"', customize)
+        self.assertIn("Gio.ApplicationFlags.HANDLES_OPEN", customize)
 
     def test_the_desktop_menu_opens_it(self) -> None:
         parser = configparser.ConfigParser(interpolation=None, strict=False)

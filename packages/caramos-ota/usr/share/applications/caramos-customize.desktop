@@ -6,7 +6,7 @@ GenericName=Desktop look
 GenericName[vi]=Giao diện
 Comment=Change the taskbar, the Start menu, icons, the pointer, the wallpaper and windows, or pick a whole look like Windows or macOS
 Comment[vi]=Đổi thanh tác vụ, menu Start, icon, con trỏ chuột, hình nền và cửa sổ, hoặc chọn nhanh cả một kiểu như Windows, macOS
-Exec=caramos-customize
+Exec=caramos-customize %f
 Icon=preferences-desktop-theme
 Terminal=false
 # The looks are made for Cinnamon; Xfce comes later.
@@ -16,3 +16,5 @@ Keywords=look;theme;taskbar;dock;panel;icons;cursor;wallpaper;Windows;macOS;Unit
 StartupNotify=true
 # Matches the window so the taskbar and the top bar show this entry's name and icon.
 StartupWMClass=caramos-customize
+# A double-click on a saved look (usr/share/mime/packages/caramos-look.xml) opens it here.
+MimeType=application/x-caramos-look;

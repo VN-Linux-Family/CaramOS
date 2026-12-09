@@ -5,7 +5,9 @@
 // Nothing runs while idle.
 //
 // At enable it also looks for a look change that was never kept ("Giữ giao diện này?" in Tùy biến, cut short by the
-// end of the session): the engine named in that mark goes back to the look before.
+// end of the session): the engine named in that mark goes back to the look before. A few seconds later it looks at
+// the bars: with no bar, or no Start button or window list on one, it asks the engine to repair them (the engine
+// decides, see engine.broken). That is a few settings and two folders; nothing runs when the bars are whole.
 const Gio = imports.gi.Gio;
 const GLib = imports.gi.GLib;
 const St = imports.gi.St;
@@ -15,6 +17,11 @@ const DIR = GLib.build_filenamev([GLib.get_user_config_dir(), 'caramos', 'look']
 const SOURCE = GLib.build_filenamev([DIR, 'cinnamon.css']);
 const CACHE = GLib.build_filenamev([GLib.get_user_cache_dir(), 'caramos', 'look']);
 const PENDING = GLib.build_filenamev([DIR, 'pending']);
+const ENGINE = GLib.build_filenamev([DIR, 'engine']);
+const APPLYING = GLib.build_filenamev([DIR, 'applying']);
+const REPAIR_OFF = GLib.build_filenamev([DIR, 'repair-off']);
+const ESSENTIAL = ['Cinnamenu@json', 'grouped-window-list@cinnamon.org'];  // engine.ESSENTIAL
+const CHECK_AFTER = 4;  // seconds after enable: Cinnamon has settled, and a look being applied has written its mark
 
 let monitor = null;
 let monitorId = 0;
@@ -22,6 +29,7 @@ let themeId = 0;
 let loaded = null;      // {theme, path}
 let serial = 0;
 let timer = 0;
+let checkTimer = 0;
 
 function restyle() {
     // St keeps finished style nodes in a cache keyed by the actor's classes, so a new stylesheet reaches actors that
@@ -87,6 +95,44 @@ function goBackIfNeverKept() {
     }
 }
 
+function readText(path) {
+    try {
+        const [ok, bytes] = GLib.file_get_contents(path);
+        return ok ? imports.byteArray.toString(bytes).trim() : null;
+    } catch (e) {
+        return null;
+    }
+}
+
+function appletOnDisk(uuid) {
+    const dirs = [GLib.get_user_data_dir(), ...GLib.get_system_data_dirs()];
+    return dirs.some(d => GLib.file_test(GLib.build_filenamev([d, 'cinnamon', 'applets', uuid]), GLib.FileTest.IS_DIR));
+}
+
+function barsBroken() {
+    const on = new Set(global.settings.get_strv('panels-enabled').map(p => p.split(':')[0]));
+    if (on.size === 0) return true;
+    const applets = global.settings.get_strv('enabled-applets').map(a => a.split(':'));
+    return ESSENTIAL.some(uuid => !appletOnDisk(uuid) ||
+        !applets.some(f => f.length >= 4 && f[3] === uuid && on.has(f[0].replace(/^panel/, ''))));
+}
+
+function repairIfBroken() {
+    checkTimer = 0;
+    const engine = readText(ENGINE);
+    if (!engine || !engine.endsWith('/engine.py') || !GLib.file_test(engine, GLib.FileTest.EXISTS)) return GLib.SOURCE_REMOVE;
+    if (GLib.file_test(REPAIR_OFF, GLib.FileTest.EXISTS)) return GLib.SOURCE_REMOVE;
+    const pid = readText(APPLYING);  // a look is being applied: its bars are half built
+    if (pid && /^[0-9]+$/.test(pid) && GLib.file_test(`/proc/${pid}`, GLib.FileTest.EXISTS)) return GLib.SOURCE_REMOVE;
+    if (!barsBroken()) return GLib.SOURCE_REMOVE;
+    try {
+        GLib.spawn_async(null, ['python3', '-I', engine, 'repair'], null, GLib.SpawnFlags.SEARCH_PATH, null);
+    } catch (e) {
+        global.logError('caramos-look: ' + e);
+    }
+    return GLib.SOURCE_REMOVE;
+}
+
 function init(meta) {}
 
 function enable() {
@@ -99,11 +145,14 @@ function enable() {
     themeId = Main.themeManager.connect('theme-set', later);
     load();
     goBackIfNeverKept();
+    checkTimer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, CHECK_AFTER, repairIfBroken);
 }
 
 function disable() {
     if (timer) GLib.source_remove(timer);
     timer = 0;
+    if (checkTimer) GLib.source_remove(checkTimer);
+    checkTimer = 0;
     if (monitor) {
         monitor.disconnect(monitorId);
         monitor.cancel();

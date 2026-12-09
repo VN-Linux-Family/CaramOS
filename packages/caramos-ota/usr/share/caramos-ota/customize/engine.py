@@ -28,6 +28,10 @@ Usage:
   engine.py system clear                 as root: no look for every account any more (each keeps the one it has)
   engine.py system login                 at login, once Cinnamon is up: the look for every account, if this account
                                          has not had it yet, or it is locked and something was changed
+  engine.py repair                       the bars of the look in use again when they are broken (no bar, no Start
+                                         button or no window list), with a notice that can undo it (the extension
+                                         runs it when Cinnamon starts and sees one of these)
+  engine.py repair-undo                  back to the bars from before the last repair; no repair until the next look
 
 Templates: @NAME@ is an option (lower case), a theme colour (TEXT, HOVER, ...), a module colour from "vars", or
 ASSETS / THEMEDIR / VARIANT. @{ expr }@ is a small expression (numbers, strings, + - * / // %, comparisons,
@@ -75,6 +79,11 @@ SYSTEM_DONE = CONF / "system"
 NOT_ROOT = 7  # exit code of system set and clear
 BAD_LOOK = 8  # exit code of system set: the look cannot be used (stderr says why, in Vietnamese)
 # What the login step compares when the look is locked: changed in Cinnamon's own settings, it comes back.
+ENGINE_MARK = CONF / "engine"  # where this engine is, for the extension (it repairs broken bars)
+APPLYING = CONF / "applying"  # the pid of a run() under way: the extension leaves the bars alone meanwhile
+REPAIRED = CONF / "repaired.json"  # the bars before the last repair, for its Hoàn tác
+REPAIR_OFF = CONF / "repair-off"  # no repair until the next look: Hoàn tác of one, or a repair that did not help
+PANEL_KEYS = ("enabled-applets", "panels-enabled", "panels-height", "panels-autohide")  # in the order they go back
 SYSTEM_KEYS = (("org.cinnamon", "enabled-applets"), ("org.cinnamon", "panels-enabled"),
                ("org.cinnamon.desktop.interface", "gtk-theme"), ("org.cinnamon.desktop.interface", "icon-theme"),
                ("org.cinnamon.desktop.interface", "cursor-theme"), ("org.cinnamon.theme", "name"),
@@ -108,6 +117,9 @@ ITEMS = {
     "launchers": ("panel-launchers@cinnamon.org", 22),
     "today": ("caramos-today@caramos", 23),
 }
+# What every look has (the tests check every combination of parts): a bar with the Start button and the window list.
+# Without one of them the desktop is broken, not changed by hand.
+ESSENTIAL = (ITEMS["start"][0], ITEMS["tasks"][0])
 SHADOWS = {"soft": ([30, -1, 0, 12, 110], [20, -1, 0, 8, 60]), "medium": ([24, -1, 0, 8, 90], [16, -1, 0, 4, 50])}
 DESKTOP_LABELS = {
     "light": ".nemo-desktop.nemo-canvas-item {\n  color: #1d1d1f;\n  text-shadow: 0 1px 1px rgba(255, 255, 255, 0.45);\n}\n",
@@ -824,6 +836,95 @@ def system_login():
     return True
 
 
+def applet_dirs():
+    data = os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share"
+    return [HOME / ".local/share/cinnamon/applets",
+            *(pathlib.Path(d) / "cinnamon/applets" for d in data.split(":") if d)]
+
+
+def broken(panels, applets, dirs=None):
+    """Why the bars are broken (design 7.16), or None: no bar, or the Start button or the window list is on no bar
+    that is on, or its applet is gone from the disk. Anything else is the person's own change."""
+    on = {p.split(":")[0] for p in panels}
+    if not on:
+        return "no-panel"
+    dirs = applet_dirs() if dirs is None else dirs
+    for uuid, what in zip(ESSENTIAL, ("no-start", "no-tasks")):
+        if not any(len(f := a.split(":")) >= 4 and f[3] == uuid and f[0].removeprefix("panel") in on for a in applets):
+            return what
+        if not any((d / uuid).is_dir() for d in dirs):
+            return what
+    return None
+
+
+def panel_keys():
+    """PANEL_KEYS as gsettings prints them; None for a key that cannot be read."""
+    out = {}
+    for key in PANEL_KEYS:
+        r = subprocess.run(["gsettings", "get", "org.cinnamon", key], capture_output=True, text=True)
+        out[key] = r.stdout.strip() if r.returncode == 0 else None
+    return out
+
+
+def strv(text):
+    """A gsettings string array as printed ("@as []", "['a', 'b']") -> list."""
+    return re.findall(r"'([^']*)'", text or "")
+
+
+def bars_broken():
+    keys = panel_keys()
+    return broken(strv(keys["panels-enabled"]), strv(keys["enabled-applets"])), keys
+
+
+def repair():
+    """The bars of the look in use again, when they are broken. -> whether it repaired. One try: when the look itself
+    does not bring them back, no more tries until the next look."""
+    if REPAIR_OFF.exists() or not ACTIVE.exists():
+        return False
+    reason, before = bars_broken()
+    if not reason:
+        return False
+    try:
+        a = json.loads(ACTIVE.read_text(encoding="utf-8"))
+        chosen, variant = a["modules"], a["variant"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+    run(chosen, variant, a.get("pins"), a.get("restore", False), preset_id=a.get("preset"), keep=False)
+    if bars_broken()[0]:
+        REPAIR_OFF.write_text(reason, encoding="utf-8")
+        return False
+    REPAIRED.write_text(json.dumps(before, ensure_ascii=False, indent=1), encoding="utf-8")
+    subprocess.Popen([sys.executable, "-I", str(HERE / "engine.py"), "repair-notice"], start_new_session=True,
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return True
+
+
+def repair_notice():
+    """The notice of a repair, in its own process; Hoàn tác puts the bars from before back."""
+    r = subprocess.run(["notify-send", "--app-name=Tùy biến", "--icon=preferences-desktop-theme",
+                        "--action=undo=Hoàn tác", "Đã dựng lại thanh tác vụ",
+                        "Thanh tác vụ bị hỏng nên CaramOS đã dựng lại theo kiểu bạn chọn."],
+                       capture_output=True, text=True, check=False)
+    if r.stdout.strip() == "undo":
+        locked(repair_undo)()
+
+
+def repair_undo():
+    """Back to the bars from before the last repair, as they were; no repair until the next look."""
+    try:
+        before = json.loads(REPAIRED.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    CONF.mkdir(parents=True, exist_ok=True)
+    REPAIR_OFF.write_text("undo", encoding="utf-8")
+    for key in PANEL_KEYS:
+        value = before.get(key) if isinstance(before, dict) else None
+        if isinstance(value, str) and value:
+            subprocess.run(["gsettings", "set", "org.cinnamon", key, value], check=False)
+    REPAIRED.unlink(missing_ok=True)
+    return True
+
+
 def big_change(old, new):
     """Whether going from look `old` to `new` (as in active.json) moves or replaces the bars."""
     if family(old) != family(new):
@@ -931,15 +1032,21 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
     if keep:
         remember(new)
     ACTIVE.write_text(json.dumps(new, ensure_ascii=False, indent=1))
-    ensure_extension()
-    if restore:
-        write_css("")
-        apply.apply(apply.caramos(orig))
-    else:
-        write_css(css)
-        look = build_look(mods, sel, variant, orig, pins)
-        look["user-gtk-text"] = apply.MARK + "\n" + gtk
-        apply.apply(look)
+    ENGINE_MARK.write_text(str(HERE / "engine.py"), encoding="utf-8")
+    REPAIR_OFF.unlink(missing_ok=True)  # a new look: its bars may be repaired again
+    APPLYING.write_text(str(os.getpid()), encoding="utf-8")
+    try:
+        ensure_extension()
+        if restore:
+            write_css("")
+            apply.apply(apply.caramos(orig))
+        else:
+            write_css(css)
+            look = build_look(mods, sel, variant, orig, pins)
+            look["user-gtk-text"] = apply.MARK + "\n" + gtk
+            apply.apply(look)
+    finally:
+        APPLYING.unlink(missing_ok=True)
     apply.STATE.mkdir(parents=True, exist_ok=True)
     apply.REFRESHED.touch()
 
@@ -956,6 +1063,8 @@ def refresh():
             a = json.loads(ACTIVE.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             a = {"restore": True}
+        else:  # a look from before the extension repaired bars: it needs to know where this engine is
+            ENGINE_MARK.write_text(str(HERE / "engine.py"), encoding="utf-8")
         if not a.get("restore"):
             try:
                 mods = load_modules()
@@ -1043,6 +1152,12 @@ def commands(argv):
             sys.exit(NOT_A_LOOK)
     elif cmd == "system":
         system_command(argv[1:])
+    elif cmd == "repair":
+        locked(repair)()
+    elif cmd == "repair-notice":
+        repair_notice()
+    elif cmd == "repair-undo":
+        locked(repair_undo)()
     elif cmd == "set":
         if len(argv) != 2 or not re.fullmatch(r"[a-z-]+\.[a-z_]+=.+", argv[1]):
             sys.exit("engine.py set SLOT.KEY=VALUE")

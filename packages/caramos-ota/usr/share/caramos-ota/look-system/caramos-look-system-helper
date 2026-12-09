@@ -7,7 +7,7 @@ net.vietnamlinuxfamily.caramos-ota.look-system): one look for every account of t
 
 Tùy biến's engine (/usr/share/caramos-ota/customize/engine.py) checks the look as it checks a file from anyone,
 installs its sets in /usr/share for every account and writes /etc/caramos/look/system.json (and lock). Each account
-gets the look at its next login (caramos-look-system-login).
+gets the look at its next login (caramos-look-login).
 """
 
 import os

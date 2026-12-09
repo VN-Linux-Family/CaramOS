@@ -22,6 +22,7 @@ from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk  # noqa: E402
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import engine  # noqa: E402
+import motion  # noqa: E402
 
 SLOT_INFO = {
     "icons": ("Icon", "applications-graphics-symbolic"),
@@ -431,6 +432,8 @@ class Window(Adw.ApplicationWindow):
             for o in basic:
                 g.add(self._option_row(slot, o, sel[o["key"]]))
             page.add(g)
+        if slot == "windows":
+            page.add(self._motion_group())
         if adv:
             g = Adw.PreferencesGroup()
             exp = Adw.ExpanderRow(title="Nâng cao")
@@ -438,9 +441,59 @@ class Window(Adw.ApplicationWindow):
                 exp.add_row(self._option_row(slot, o, sel[o["key"]]))
             g.add(exp)
             page.add(g)
-        if not opts and len(mods) <= 1:
+        if not opts and len(mods) <= 1 and slot != "windows":
             g = Adw.PreferencesGroup(description="Phần này không có gì để chỉnh.")
             page.add(g)
+
+    def _motion_group(self):
+        """Hiệu ứng chuyển động (design 7.21): of this machine, not of the look, so it changes at once, without
+        Áp dụng, and stays when the look changes."""
+        choice = motion.load().get("choice")
+        choice = choice if choice in motion.CHOICES else "auto"
+        m = motion.machine()
+        level, reason = motion.auto_level(m)
+        g = Adw.PreferencesGroup(title="Hiệu ứng chuyển động",
+                                 description="Đổi là có tác dụng ngay, không cần bấm Áp dụng.")
+        subtitles = {"auto": motion.why(level, reason, m), "full": "",
+                     "light": "Bỏ hiệu ứng mở, đóng, thu nhỏ cửa sổ", "off": "Không có hiệu ứng nào"}
+        first = None
+        for c in motion.CHOICES:
+            check = Gtk.CheckButton(group=first, valign=Gtk.Align.CENTER, active=c == choice)
+            first = first or check
+            row = Adw.ActionRow(title=motion.NAMES[c], subtitle=subtitles[c], activatable_widget=check)
+            row.add_prefix(check)
+            if c == "auto" and reason == "driver" and motion.DRIVER_CHECK.exists():
+                btn = Gtk.Button(label="Kiểm tra driver", valign=Gtk.Align.CENTER)
+                btn.connect("clicked", lambda _b: subprocess.Popen([str(motion.DRIVER_CHECK)], start_new_session=True))
+                row.add_suffix(btn)
+            check.connect("toggled", self._pick_motion, c)
+            g.add(row)
+        return g
+
+    def _pick_motion(self, check, choice):
+        if check.get_active():
+            self._set_motion(choice, toast=True)
+
+    def _set_motion(self, choice, toast=False, rerender=False):
+        """motion.choose in a thread: a few gsettings calls. rerender: show the new choice after (it was not
+        clicked on the page)."""
+        def work():
+            try:
+                motion.choose(choice)
+                ok = True
+            except OSError as e:
+                print(f"motion: {e}", file=sys.stderr)
+                ok = False
+            if toast or not ok:
+                name = motion.NAMES[choice]
+                if choice == "auto":
+                    name += f" (mức {motion.NAMES[motion.load().get('level', 'full')].lower()})"
+                GLib.idle_add(lambda: self.toasts.add_toast(Adw.Toast(
+                    title=f"Hiệu ứng chuyển động: {name}" if ok else
+                    "Không đổi được hiệu ứng chuyển động, xem nhật ký")) and False)
+            if rerender:
+                GLib.idle_add(lambda: self._rerender() and False)
+        threading.Thread(target=work, daemon=True).start()
 
     def _preview_group(self, slot, mods, current):
         g = Adw.PreferencesGroup(title="Chọn bộ " + SLOT_INFO[slot][0].lower())
@@ -909,9 +962,12 @@ class Window(Adw.ApplicationWindow):
                       "pins": p.get("pins"), "edited": False}
 
     def _restore_own(self):
-        """Về mặc định CaramOS: the CaramOS look, applied now (the bars move: "Giữ giao diện này?")."""
+        """Về mặc định CaramOS: the CaramOS look, applied now (the bars move: "Giữ giao diện này?"), and the motion
+        level back to Tự động."""
         if self.applying:
             return
+        if motion.load().get("choice", "auto") != "auto":
+            self._set_motion("auto", rerender=True)
         self._choose_own()
         self._refresh_sidebar()
         self._rerender()

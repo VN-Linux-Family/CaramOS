@@ -10,6 +10,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 from xml.etree import ElementTree
 from pathlib import Path
@@ -129,7 +130,7 @@ class CustomizePackagingTests(unittest.TestCase):
     def test_an_admin_sets_one_look_for_every_account(self) -> None:
         """Tùy biến's "Máy này" (design 7.18): its root helper through pkexec, and the step at each login."""
         helper = ROOT / "usr/share/caramos-ota/look-system/caramos-look-system-helper"
-        login = ROOT / "usr/share/caramos-ota/look-system/caramos-look-system-login"
+        login = ROOT / "usr/share/caramos-ota/look-system/caramos-look-login"
         for f in (helper, login):
             self.assertTrue(f.stat().st_mode & 0o111, f)
         self.assertIn(f'SYSTEM_HELPER = pathlib.Path("/{helper.relative_to(ROOT)}")',
@@ -147,19 +148,55 @@ class CustomizePackagingTests(unittest.TestCase):
         engine = (APP / "engine.py").read_text(encoding="utf-8")
         self.assertIn('SYSTEM_LOOK = SYSTEM_DIR / "system.json"', engine)
         self.assertIn('SYSTEM_DIR = pathlib.Path("/etc/caramos/look")', engine)
-        # Without a look for every account, a login costs one test of a file in the shell.
+        # Without a look for every account, a login costs one test of a file in the shell; Cinnamon only.
         script = login.read_text(encoding="utf-8")
-        self.assertIn("[ -e /etc/caramos/look/system.json ] || exit 0\n", script)
-        self.assertLess(script.index("|| exit 0"), script.index("python3"))
-        entry = desktop_entry(ROOT / "etc/xdg/autostart/caramos-look-system-login.desktop")
+        self.assertIn("*:X-Cinnamon:*) [ -e /etc/caramos/look/system.json ] && exec /usr/bin/python3 -I "
+                      '"$look/engine.py" system login ;;', script)
+        entry = desktop_entry(ROOT / "etc/xdg/autostart/caramos-look-login.desktop")
         self.assertEqual(f"/{login.relative_to(ROOT)}", entry["Exec"])
-        self.assertEqual("X-Cinnamon;", entry["OnlyShowIn"])
+        self.assertEqual("X-Cinnamon;XFCE;", entry["OnlyShowIn"])
         install = (ROOT / "debian/install").read_text(encoding="utf-8").splitlines()
         self.assertIn("usr/share/caramos-ota/look-system usr/share/caramos-ota/", install)
-        self.assertIn("etc/xdg/autostart/caramos-look-system-login.desktop etc/xdg/autostart/", install)
+        self.assertIn("etc/xdg/autostart/caramos-look-login.desktop etc/xdg/autostart/", install)
         if shutil.which("desktop-file-validate"):
-            subprocess.run(["desktop-file-validate", str(ROOT / "etc/xdg/autostart/caramos-look-system-login.desktop")],
+            subprocess.run(["desktop-file-validate", str(ROOT / "etc/xdg/autostart/caramos-look-login.desktop")],
                            check=True)
+
+    def test_the_motion_level_fits_the_machine_at_login(self) -> None:
+        """Hiệu ứng chuyển động (design 7.21): motion.py runs when the machine's mark changed, before the look for
+        every account (which removes the mark of a new account that motion.py reads); other logins only compare."""
+        login = ROOT / "usr/share/caramos-ota/look-system/caramos-look-login"
+        script = login.read_text(encoding="utf-8")
+        self.assertLess(script.index('"$look/motion.py" login'), script.index('"$look/engine.py" system login'))
+        self.assertIn("\nlook=/usr/share/caramos-ota/customize\n", script)
+        with tempfile.TemporaryDirectory() as home:
+            copy = Path(home) / "login"
+            copy.write_text(script.replace("look=/usr/share/caramos-ota/customize", f"look={APP}", 1)
+                            .replace("/usr/bin/python3", sys.executable), encoding="utf-8")
+            env = {"HOME": home, "PATH": "/usr/bin:/bin", "XDG_CURRENT_DESKTOP": "", "PYTHONDONTWRITEBYTECODE": "1"}
+            conf = Path(home) / ".config/caramos/look"
+
+            def login_now() -> None:
+                subprocess.run(["sh", str(copy)], env=env, check=True)
+
+            login_now()
+            mark = (conf / "motion-machine").read_text(encoding="utf-8")
+            self.assertRegex(mark, r"^([a-z0-9_-]+ )*[0-9]+ [0-9]+ $")  # drivers, threads, memory in 256 MB
+            self.assertEqual("auto", json.loads((conf / "motion.json").read_text(encoding="utf-8"))["choice"])
+            (conf / "motion.json").unlink()
+            login_now()  # the same machine: nothing runs
+            self.assertFalse((conf / "motion.json").exists())
+            (conf / "motion-machine").write_text("i915 2 16 ", encoding="utf-8")
+            login_now()  # another machine: Tự động again
+            self.assertTrue((conf / "motion.json").exists())
+            self.assertEqual(mark, (conf / "motion-machine").read_text(encoding="utf-8"))
+
+    def test_a_weak_machine_is_the_same_for_tuy_bien_and_caramos(self) -> None:
+        from caramos_ota import gtk_renderer
+
+        motion = vendored("motion")
+        self.assertEqual(gtk_renderer.GPU_DRIVERS, motion.GPU_DRIVERS)
+        self.assertEqual(gtk_renderer.LOW_MEMORY_KIB, motion.LOW_MEMORY_KIB)
 
     def test_the_desktop_menu_opens_it(self) -> None:
         parser = configparser.ConfigParser(interpolation=None, strict=False)

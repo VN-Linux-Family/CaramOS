@@ -1,6 +1,0 @@
-#!/bin/sh
-# At login, once Cinnamon is up (etc/xdg/autostart/caramos-look-system-login.desktop): the look an admin set for
-# every account in Tùy biến's "Máy này" (design 7.18). The engine applies it the first time an account logs in after
-# it was set, and again after a change while it is locked. Without /etc/caramos/look/system.json this is all it does.
-[ -e /etc/caramos/look/system.json ] || exit 0
-exec /usr/bin/python3 -I /usr/share/caramos-ota/customize/engine.py system login

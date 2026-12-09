@@ -24,7 +24,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import engine  # noqa: E402
 
-OPEN_MARK = pathlib.Path(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}") / "caramos-look-first-run"
+OPEN_MARK = engine.OPEN_MARK  # $XDG_RUNTIME_DIR/caramos-look-first-run
 PREVIEWS = HERE / "previews"  # FAMILY-light.jpg and FAMILY-dark.jpg (tools/build.py)
 # The three looks of the chooser (design 7.5): the family of their presets (caramos is CaramOS's own), name, line.
 LOOKS = (

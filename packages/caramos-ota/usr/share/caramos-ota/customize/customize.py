@@ -4,6 +4,8 @@
 Changes are collected and applied once, with "Áp dụng" (engine.py apply), so Cinnamon reloads once per apply. The
 engine keeps the looks before (Hoàn tác); after a change that moves the bars, "Giữ giao diện này?" goes back by itself
 in 15 seconds. The [≡] menu saves the look to a .caramos-look file and opens one (also: caramos-customize FILE).
+"Máy này" sets the look in use for every account of the computer, locked or not (engine.py system, through pkexec
+and CaramOS's helper); a locked look keeps an account that is not an admin from changing it here.
 """
 import json
 import pathlib
@@ -41,6 +43,16 @@ PAGE_ORDER = ["presets", "taskbar", "start-button", "start-menu", "control-cente
 KEEP_SECONDS = 15  # "Giữ giao diện này?" after a big change (engine.big_change)
 LOOK_FILE = ".caramos-look"
 KINDS = {"themes": "cửa sổ", "icons": "icon và con trỏ chuột"}
+# CaramOS's root helper for "Máy này": engine.py system set|clear, with its own polkit message. From a checkout, the
+# engine itself through pkexec.
+SYSTEM_HELPER = pathlib.Path("/usr/share/caramos-ota/look-system/caramos-look-system-helper")
+PKEXEC_CANCELLED = (126, 127)  # the password dialog was closed, or the password was wrong
+
+
+def system_command(*args):
+    if SYSTEM_HELPER.exists():
+        return ["pkexec", str(SYSTEM_HELPER), *args]
+    return ["pkexec", sys.executable, "-I", str(HERE / "engine.py"), "system", *args]
 CSS = b"""
 .keep-bar { padding: 10px 12px 10px 18px; background: alpha(@accent_bg_color, 0.12);
             border-bottom: 1px solid alpha(currentColor, 0.12); }
@@ -53,6 +65,7 @@ CSS = b"""
 .strip { margin-top: 6px; }
 .logo-tile { background-color: #8b939c; border-radius: 10px; padding: 8px; }
 .part-row .dim-label { font-size: 0.9em; }
+.machine-row { margin-top: 12px; }
 """
 
 
@@ -101,6 +114,8 @@ class Window(Adw.ApplicationWindow):
         self.dirty = False  # changes not applied yet
         self.applying = False
         self.keep_timer = 0
+        # A look for every account, locked by an admin (engine.system_look): nothing to change here.
+        self.locked = engine.system_look()[1] and not engine.is_admin()
         self.left = 0
         # Control Center changes the look too (dark mode, taskbar Centre/Left): the window follows it.
         self.active_timer = 0
@@ -164,7 +179,10 @@ class Window(Adw.ApplicationWindow):
         # What a .caramos-look file asked for that this computer does not have (engine.read_look_file).
         self.file_banner = Adw.Banner(button_label="Đóng")
         self.file_banner.connect("button-clicked", lambda b: b.set_revealed(False))
+        self.lock_banner = Adw.Banner(title="Máy này do quản trị đặt giao diện, nên không đổi được ở đây.",
+                                      revealed=self.locked)
         content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        content.append(self.lock_banner)
         content.append(self.keep_bar)
         content.append(self.file_banner)
         content.append(self.toasts)
@@ -184,6 +202,14 @@ class Window(Adw.ApplicationWindow):
             row.sub = Gtk.Label(css_classes=["dim-label", "caption"], xalign=1)
             box.append(row.sub)
             self.sidebar.append(row)
+        box = Gtk.Box(spacing=12, margin_top=8, margin_bottom=8, margin_start=6, margin_end=6)
+        box.append(Gtk.Image(icon_name="computer-symbolic"))
+        box.append(Gtk.Label(label="Máy này", xalign=0, hexpand=True))
+        row = Gtk.ListBoxRow(child=box, css_classes=["machine-row"])
+        row.key = "machine"
+        row.sub = Gtk.Label(css_classes=["dim-label", "caption"], xalign=1)
+        box.append(row.sub)
+        self.sidebar.append(row)
         self._refresh_sidebar()
         self.sidebar.select_row(self.sidebar.get_row_at_index(0))
         self._sync_buttons()
@@ -230,10 +256,10 @@ class Window(Adw.ApplicationWindow):
         self._refresh_sidebar()
 
     def _sync_buttons(self):
-        self.apply_btn.set_sensitive(self.dirty and not self.applying)
-        self.undo_btn.set_sensitive(bool(engine.history()) and not self.applying)
+        self.apply_btn.set_sensitive(self.dirty and not self.applying and not self.locked)
+        self.undo_btn.set_sensitive(bool(engine.history()) and not self.applying and not self.locked)
         for name in ("open-look", "restore-own"):
-            self.actions[name].set_enabled(not self.applying)
+            self.actions[name].set_enabled(not self.applying and not self.locked)
 
     def _reload_state(self):
         """What the engine applied (after Hoàn tác, a different look than the one on screen)."""
@@ -274,6 +300,9 @@ class Window(Adw.ApplicationWindow):
                 p = self.presets.get(self.state["preset"])
                 name = vi(p["name"]).replace(" sáng", "").replace(" tối", "") if p else ""
                 row.sub.set_label(name + (" (đã chỉnh)" if self.state["edited"] else ""))
+            elif row.key == "machine":
+                look, _locked = engine.system_look()
+                row.sub.set_label(self._name_of(look) if look else "")
             else:
                 row.sub.set_label(self._summary(row.key, sel[row.key]))
             i += 1
@@ -300,6 +329,9 @@ class Window(Adw.ApplicationWindow):
         if row.key == "presets":
             self._presets_page(page)
             self.content_page.set_title("Chọn nhanh")
+        elif row.key == "machine":
+            self._machine_page(page)
+            self.content_page.set_title("Máy này")
         else:
             self._slot_page(page, row.key)
             self.content_page.set_title(SLOT_INFO[row.key][0])
@@ -636,15 +668,17 @@ class Window(Adw.ApplicationWindow):
 
         self._run_engine(["apply"], json.dumps(data, ensure_ascii=False), "Đang áp dụng…", done)
 
-    def _run_engine(self, args, data, status, done):
-        """engine.py with args (and data on stdin) in a thread; done(code, stderr tail) back on the main loop."""
+    def _run_engine(self, args, data, status, done, command=None):
+        """engine.py with args (and data on stdin) in a thread; done(code, stderr tail) back on the main loop.
+        command: another way to run it (the root helper of "Máy này"). Lines "dropped X" go to self.dropped."""
         self.applying = True
+        self.dropped = []
         self._sync_buttons()
         self.spinner.start()
         self.status.set_label(status)
 
         def work():
-            p = subprocess.Popen([sys.executable, str(HERE / "engine.py"), *args], stdout=subprocess.PIPE,
+            p = subprocess.Popen(command or [sys.executable, str(HERE / "engine.py"), *args], stdout=subprocess.PIPE,
                                  stderr=subprocess.PIPE, stdin=subprocess.PIPE if data else subprocess.DEVNULL,
                                  text=True)
             if data:
@@ -654,6 +688,8 @@ class Window(Adw.ApplicationWindow):
                 w = line.split()
                 if len(w) == 3 and w[0] == "download" and w[1].isdigit() and w[2].isdigit():
                     GLib.idle_add(self._downloading, int(w[1]), int(w[2]))
+                elif len(w) == 2 and w[0] == "dropped":
+                    self.dropped.append(w[1])
             err = p.stderr.read()
             GLib.idle_add(self._finished, p.wait(), err[-400:], done)
         threading.Thread(target=work, daemon=True).start()
@@ -662,7 +698,7 @@ class Window(Adw.ApplicationWindow):
         self.applying = False
         self.spinner.stop()
         self.status.set_label("")
-        if code not in (0, engine.DOWNLOAD_FAILED, engine.NOTHING_TO_UNDO):
+        if code not in (0, engine.DOWNLOAD_FAILED, engine.NOTHING_TO_UNDO, *PKEXEC_CANCELLED):
             print(err, file=sys.stderr)
         done(code, err)
         self._sync_buttons()
@@ -672,6 +708,121 @@ class Window(Adw.ApplicationWindow):
         mb = lambda n: f"{n / 1e6:.1f}".replace(".", ",")  # noqa: E731
         self.status.set_label(f"Đang tải phần còn thiếu của kiểu này… {mb(done)} / {mb(total)} MB")
         return False
+
+    # ------------------------------------------------------------ Máy này (design 7.18)
+    def _name_of(self, look):
+        """The name of a look record (as in active.json or a .caramos-look file): its preset, "(đã chỉnh)" when its
+        parts are not the preset's own."""
+        if not look or look.get("restore"):
+            return "CaramOS"
+        p = self.presets.get(look.get("preset") or "")
+        if not p:
+            return "Kiểu riêng"
+        name = vi(p["name"]).replace(" sáng", "").replace(" tối", "")
+        try:
+            own = engine.resolve(self.mods, p["modules"], look.get("variant", "light"))
+            mine = engine.resolve(self.mods, look.get("modules") or {}, look.get("variant", "light"))
+        except Exception:  # a part this version no longer has
+            return name
+        return name + (" (đã chỉnh)" if own != mine else "")
+
+    def _machine_page(self, page):
+        look, locked = engine.system_look()
+        mine = self._active_record()
+        group = Adw.PreferencesGroup(
+            title="Giao diện cho mọi tài khoản",
+            description="Cho phòng máy và văn phòng: mọi tài khoản trên máy này dùng chung một giao diện. "
+                        "Mỗi việc ở đây cần mật khẩu quản trị.")
+        now = Adw.ActionRow(title="Đang đặt", subtitle=(
+            f"{self._name_of(look)}, có khoá" if look and locked else self._name_of(look) if look
+            else "Chưa đặt. Mỗi tài khoản tự chọn giao diện của mình."))
+        now.add_prefix(Gtk.Image(icon_name="computer-symbolic"))
+        group.add(now)
+        set_row = Adw.ActionRow(title="Đặt giao diện đang dùng cho mọi tài khoản",
+                                subtitle="Có thay đổi chưa áp dụng: bấm Áp dụng trước." if self.dirty else
+                                f"Đang dùng: {self._name_of(mine)}. Mỗi tài khoản nhận giao diện này ở lần đăng "
+                                "nhập sau, tài khoản mới nhận ngay.")
+        set_btn = Gtk.Button(label="Đặt cho mọi tài khoản", valign=Gtk.Align.CENTER,
+                             sensitive=not self.dirty and not self.applying)
+        set_row.add_suffix(set_btn)
+        group.add(set_row)
+        lock_row = Adw.SwitchRow(title="Khoá, không cho đổi", active=locked,
+                                 subtitle="Tài khoản không phải quản trị không đổi được giao diện trong Tùy biến. "
+                                          "Đổi ở chỗ khác thì lần đăng nhập sau sẽ trở lại.")
+        group.add(lock_row)
+        set_btn.connect("clicked", lambda _b: self._set_for_all(self._file_json(mine), lock_row.get_active()))
+
+        def lock_changed(row, _pspec):
+            if look and row.get_active() != locked:  # set already: the same look, with or without the lock
+                self._set_for_all(engine.SYSTEM_LOOK.read_text(encoding="utf-8"), row.get_active(),
+                                  "Đã khoá giao diện cho mọi tài khoản" if row.get_active() else
+                                  "Đã bỏ khoá: mỗi tài khoản lại tự đổi được giao diện")
+        lock_row.connect("notify::active", lock_changed)
+        if look:
+            clear_row = Adw.ActionRow(title="Bỏ đặt cho mọi tài khoản",
+                                      subtitle="Mỗi tài khoản giữ giao diện đang có và tự đổi được.")
+            clear_btn = Gtk.Button(label="Bỏ đặt", valign=Gtk.Align.CENTER, css_classes=["destructive-action"],
+                                   sensitive=not self.applying)
+            clear_btn.connect("clicked", lambda _b: self._clear_for_all())
+            clear_row.add_suffix(clear_btn)
+            group.add(clear_row)
+        page.add(group)
+
+    def _machine_changed(self):
+        self.locked = engine.system_look()[1] and not engine.is_admin()
+        self.lock_banner.set_revealed(self.locked)
+        self._sync_buttons()
+        self._refresh_sidebar()
+        self._rerender()
+
+    def _active_record(self):
+        try:
+            return json.loads(engine.ACTIVE.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return dict(engine.OWN)
+
+    @staticmethod
+    def _file_json(look):
+        return json.dumps({"schema": 1, "kind": engine.LOOK_FILE_KIND,
+                           **{k: look[k] for k in engine.LOOK_KEYS if k in look}}, ensure_ascii=False)
+
+    def _set_for_all(self, data, lock, toast="Đã đặt giao diện cho mọi tài khoản"):
+        if self.applying:
+            return
+
+        def done(code, err):
+            if code == 0:
+                engine.system_done_here()  # this account has it already: nothing to apply at its next login
+                names = [SLOT_INFO[s][0] if s in SLOT_INFO else s for s in self.dropped]
+                self.toasts.add_toast(Adw.Toast(title=toast + (f" (trừ {', '.join(names)}: máy này không có)"
+                                                               if names else ""), timeout=6))
+            elif code in PKEXEC_CANCELLED:
+                self.toasts.add_toast(Adw.Toast(title="Chưa đổi gì: cần mật khẩu quản trị"))
+            elif code == engine.DOWNLOAD_FAILED:
+                msg = next((ln[len("download-error "):] for ln in reversed(err.splitlines())
+                            if ln.startswith("download-error ")), "Không tải được phần còn thiếu của kiểu này.")
+                self.toasts.add_toast(Adw.Toast(title=msg, timeout=8))
+            else:
+                self.toasts.add_toast(Adw.Toast(title=(err.strip().splitlines() or ["Không đặt được"])[-1], timeout=8))
+            self._machine_changed()
+
+        args = ("set", "--lock") if lock else ("set",)
+        self._run_engine([], data, "Đang đặt cho mọi tài khoản…", done, command=system_command(*args))
+
+    def _clear_for_all(self):
+        if self.applying:
+            return
+
+        def done(code, _err):
+            if code == 0:
+                self.toasts.add_toast(Adw.Toast(title="Đã bỏ đặt. Mỗi tài khoản tự chọn giao diện của mình."))
+            elif code in PKEXEC_CANCELLED:
+                self.toasts.add_toast(Adw.Toast(title="Chưa đổi gì: cần mật khẩu quản trị"))
+            else:
+                self.toasts.add_toast(Adw.Toast(title="Không bỏ đặt được, xem nhật ký"))
+            self._machine_changed()
+
+        self._run_engine([], None, "Đang bỏ đặt…", done, command=system_command("clear"))
 
     # ------------------------------------------------------------ the [≡] menu
     def _file_dialog(self, title):

@@ -10,6 +10,9 @@ before anything is unpacked. Nothing downloaded runs. A set is unpacked next to 
 ~/.local/share/icons, ~/.local/share/themes or ~/.local/share/caramos/look only once it is complete, so a lost
 connection leaves no half set.
 
+On a computer lab, `engine.py system set` (as root) puts the sets where every account finds them (SYSTEM_FOLDERS), so
+no account downloads them again.
+
     python3 download.py icons/caramos-mactahoe-light ...
 """
 import hashlib
@@ -36,6 +39,10 @@ URL = os.environ.get("CARAMOS_LOOKS_RELEASE",
                      "https://github.com/VN-Linux-Family/caramos-looks/releases/latest/download/")
 FOLDERS = {"icons": HOME / ".local/share/icons", "themes": HOME / ".local/share/themes",
            "wallpapers": HOME / ".local/share/caramos/look"}  # apply.WALLPAPERS is the set in there
+# For every account (design 7.18). /usr/share and not /usr/local/share: cursors are looked for in ~/.icons,
+# ~/.local/share/icons and /usr/share/icons only (libXcursor). apply.SYSTEM_WALLPAPERS is the set in the last one.
+SYSTEM_FOLDERS = {"icons": pathlib.Path("/usr/share/icons"), "themes": pathlib.Path("/usr/share/themes"),
+                  "wallpapers": pathlib.Path("/usr/share/caramos/look")}
 PREFIX = "caramos-"
 SET = re.compile(r"^(icons|themes|wallpapers)/(caramos-[a-z0-9-]+)$")
 WALLS = "Hình nền giao diện"  # as apply.WALLS: the look holds a small copy of each wallpaper there
@@ -77,16 +84,17 @@ def wanted(mods, sel):
     return sorted(out)
 
 
-def place(key):
+def place(key, system=False):
     m = SET.match(key)
     if not m:
         raise ValueError(f"{key!r}: not icons/caramos-…, themes/caramos-… or wallpapers/caramos-…")
-    return FOLDERS[m.group(1)], m.group(2)
+    return (SYSTEM_FOLDERS if system else FOLDERS)[m.group(1)], m.group(2)
 
 
-def here(key):
-    folder, name = place(key)
-    return (folder / name).is_dir()
+def here(key, system=False):
+    """Whether the set is on the computer, in the account's folder or in the one for every account (system: only
+    there)."""
+    return any((folder / name).is_dir() for folder, name in (place(key, s) for s in ((True,) if system else (False, True))))
 
 
 def get(name, limit, progress=None):
@@ -175,8 +183,20 @@ def unpack(data, root, name, allowed):
         raise DownloadError(BROKEN) from e
 
 
-def install(key, s, progress=None):
-    folder, name = place(key)
+def readable(root):
+    """Every account may read a set installed for all of them (the archive's modes, without anyone's write bits)."""
+    root.chmod(0o755)
+    for d, dirs, files in os.walk(root):
+        for n in dirs:
+            os.chmod(os.path.join(d, n), 0o755)
+        for n in files:
+            p = os.path.join(d, n)
+            if not os.path.islink(p):
+                os.chmod(p, 0o644)
+
+
+def install(key, s, progress=None, system=False):
+    folder, name = place(key, system)
     data = get(s["file"], s["size"], progress)
     if len(data) != s["size"] or hashlib.sha256(data).hexdigest() != s["sha256"]:
         raise DownloadError(BROKEN)
@@ -185,27 +205,30 @@ def install(key, s, progress=None):
     try:
         unpack(data, tmp, name, {name} | {place(n)[1] for n in s.get("needs", [])})
         (tmp / name / MARK).write_text(s["sha256"] + "\n")
+        if system:
+            folder.chmod(0o755)
+            readable(tmp / name)
         final = folder / name
         if final.is_symlink() or final.exists():
             final.rename(tmp / ".old")
         (tmp / name).rename(final)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
-    if folder == FOLDERS["icons"] and shutil.which("gtk-update-icon-cache"):
+    if key.startswith("icons/") and shutil.which("gtk-update-icon-cache"):
         subprocess.run(["gtk-update-icon-cache", "-q", "-f", "-t", str(folder / name)], capture_output=True)
 
 
-def ensure(keys, progress=None):
-    """Download and unpack the sets of keys that are not here yet, with the sets they need.
-    progress(done, total) gets the bytes downloaded so far. -> the sets installed."""
-    if all(here(k) for k in keys):
+def ensure(keys, progress=None, system=False):
+    """Download and unpack the sets of keys that are not here yet, with the sets they need. system: for every account
+    (as root). progress(done, total) gets the bytes downloaded so far. -> the sets installed."""
+    if all(here(k, system) for k in keys):
         return []
     sets = manifest()["sets"]
-    todo = [k for k in closure(sets, keys) if not here(k)]
+    todo = [k for k in closure(sets, keys) if not here(k, system)]
     total = sum(sets[k]["size"] for k in todo)
     done = 0
     for k in todo:
-        install(k, sets[k], (lambda n, done=done: progress(done + n, total)) if progress else None)
+        install(k, sets[k], (lambda n, done=done: progress(done + n, total)) if progress else None, system)
         done += sets[k]["size"]
     return todo
 

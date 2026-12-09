@@ -18,6 +18,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 STATE = HOME / ".local/share/caramos/look"
 ORIG = STATE / "orig.json"
 WALLPAPERS = STATE / "caramos-wallpapers"  # "Hình nền giao diện" and Launchpad's "blur", from the release
+SYSTEM_WALLPAPERS = pathlib.Path("/usr/share/caramos/look/caramos-wallpapers")  # for every account (computer labs)
 # When the applet copies and stylesheets were last made. CaramOS (caramos-ota) leaves a mark when an update changes
 # what they are made from, and at the next login, if the mark is newer, runs `engine.py refresh` before Cinnamon starts.
 REFRESHED = STATE / "refreshed"
@@ -487,15 +488,21 @@ WALLS = "Hình nền giao diện"
 BG_FOLDERS = HOME / ".config/cinnamon/backgrounds/user-folders.lst"
 
 
+def wallpapers():
+    """Where the looks' wallpapers are: the account's own download, or the copy for every account."""
+    return WALLPAPERS if (WALLPAPERS / WALLS).is_dir() or not (SYSTEM_WALLPAPERS / WALLS).is_dir() else SYSTEM_WALLPAPERS
+
+
 def walls_folder(on):
     """List (or unlist) the looks' wallpaper folder in System Settings > Backgrounds, next to the user's own,
     once it has been downloaded."""
-    folder = str(WALLPAPERS / WALLS)
+    folder = str(wallpapers() / WALLS)
     lines = BG_FOLDERS.read_text().splitlines() if BG_FOLDERS.exists() else [str(HOME / "Ảnh")]
     # The look's own folder holds only small copies now: it was the one listed (from STATE, where the look was
     # tried) before the wallpapers came from the release.
-    lines = [line for line in lines if line not in (folder, str(HERE / WALLS), str(STATE / WALLS))]
-    lines += [folder] if on and (WALLPAPERS / WALLS).is_dir() else []
+    lines = [line for line in lines if line not in (folder, str(HERE / WALLS), str(STATE / WALLS),
+                                                    str(WALLPAPERS / WALLS), str(SYSTEM_WALLPAPERS / WALLS))]
+    lines += [folder] if on and (wallpapers() / WALLS).is_dir() else []
     BG_FOLDERS.parent.mkdir(parents=True, exist_ok=True)
     BG_FOLDERS.write_text("\n".join(lines) + "\n")
 
@@ -844,7 +851,7 @@ def apply(look):
         gset("org.x.apps.portal", "color-scheme", look["scheme"])
         gset("org.gnome.desktop.interface", "color-scheme", look["scheme"])
         if look.get("bg"):
-            gset("org.cinnamon.desktop.background", "picture-uri", (WALLPAPERS / look["bg"]).as_uri())
+            gset("org.cinnamon.desktop.background", "picture-uri", (wallpapers() / look["bg"]).as_uri())
         else:  # the user's own wallpaper
             subprocess.run(["gsettings", "set", "org.cinnamon.desktop.background", "picture-uri",
                             save_orig()["gs"]["org.cinnamon.desktop.background picture-uri"]], check=False)

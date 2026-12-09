@@ -70,10 +70,9 @@ class LookChooserTests(unittest.TestCase):
 
     def test_the_same_files_as_the_chooser_and_its_autostart_entry(self) -> None:
         engine = (PACKAGE / "usr/share/caramos-ota/customize/engine.py").read_text(encoding="utf-8")
-        firstrun = (PACKAGE / "usr/share/caramos-ota/customize/firstrun.py").read_text(encoding="utf-8")
         self.assertIn('"first-run"', engine)
         self.assertIn('CONF = HOME / ".config/caramos/look"', engine)
-        self.assertIn(f'/ "{look_chooser.OPEN_FILE}"', firstrun)
+        self.assertIn(f'/ "{look_chooser.OPEN_FILE}"', engine)
         self.assertTrue((PACKAGE / "etc/skel" / look_chooser.MARK).is_file())
 
 

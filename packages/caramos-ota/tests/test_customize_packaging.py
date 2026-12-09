@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import sys
 import unittest
+from xml.etree import ElementTree
 from pathlib import Path
 
 ROOT = Path(__file__).parents[1]
@@ -117,12 +118,47 @@ class CustomizePackagingTests(unittest.TestCase):
         self.assertEqual("true", entry["NoDisplay"])
         # Before the App Center's first-run window (8 s), which waits while this one is open.
         self.assertLess(int(entry["X-GNOME-Autostart-Delay"]), 8)
-        self.assertIn('/ "caramos-look-first-run"', (APP / "firstrun.py").read_text(encoding="utf-8"))
+        self.assertIn('/ "caramos-look-first-run"', engine)
         customize = (APP / "customize.py").read_text(encoding="utf-8")
         self.assertIn('self.add_main_option("first-run"', customize)
         self.assertIn("if not engine.first_run_wanted():", customize)
         if shutil.which("desktop-file-validate"):
             subprocess.run(["desktop-file-validate", str(ROOT / "etc/xdg/autostart/caramos-customize-first-run.desktop")],
+                           check=True)
+
+    def test_an_admin_sets_one_look_for_every_account(self) -> None:
+        """Tùy biến's "Máy này" (design 7.18): its root helper through pkexec, and the step at each login."""
+        helper = ROOT / "usr/share/caramos-ota/look-system/caramos-look-system-helper"
+        login = ROOT / "usr/share/caramos-ota/look-system/caramos-look-system-login"
+        for f in (helper, login):
+            self.assertTrue(f.stat().st_mode & 0o111, f)
+        self.assertIn(f'SYSTEM_HELPER = pathlib.Path("/{helper.relative_to(ROOT)}")',
+                      (APP / "customize.py").read_text(encoding="utf-8"))
+        tree = ElementTree.parse(ROOT / "usr/share/polkit-1/actions/net.vietnamlinuxfamily.caramos-ota.policy")
+        action = tree.find("action[@id='net.vietnamlinuxfamily.caramos-ota.look-system']")
+        annotations = {a.get("key"): a.text for a in action.findall("annotate")}
+        self.assertEqual(f"/{helper.relative_to(ROOT)}", annotations["org.freedesktop.policykit.exec.path"])
+        self.assertEqual(("no", "no", "auth_admin_keep"), tuple(action.find(f"defaults/allow_{k}").text
+                                                                 for k in ("any", "inactive", "active")))
+        # Only set and clear reach the engine as root; anything else stops before it is imported.
+        for args in ([], ["login"], ["set", "--lock", "x"], ["clear", "--lock"], ["set", "/etc/shadow"]):
+            done = subprocess.run([sys.executable, "-I", str(helper), *args], capture_output=True, text=True)
+            self.assertEqual(2, done.returncode, args)
+        engine = (APP / "engine.py").read_text(encoding="utf-8")
+        self.assertIn('SYSTEM_LOOK = SYSTEM_DIR / "system.json"', engine)
+        self.assertIn('SYSTEM_DIR = pathlib.Path("/etc/caramos/look")', engine)
+        # Without a look for every account, a login costs one test of a file in the shell.
+        script = login.read_text(encoding="utf-8")
+        self.assertIn("[ -e /etc/caramos/look/system.json ] || exit 0\n", script)
+        self.assertLess(script.index("|| exit 0"), script.index("python3"))
+        entry = desktop_entry(ROOT / "etc/xdg/autostart/caramos-look-system-login.desktop")
+        self.assertEqual(f"/{login.relative_to(ROOT)}", entry["Exec"])
+        self.assertEqual("X-Cinnamon;", entry["OnlyShowIn"])
+        install = (ROOT / "debian/install").read_text(encoding="utf-8").splitlines()
+        self.assertIn("usr/share/caramos-ota/look-system usr/share/caramos-ota/", install)
+        self.assertIn("etc/xdg/autostart/caramos-look-system-login.desktop etc/xdg/autostart/", install)
+        if shutil.which("desktop-file-validate"):
+            subprocess.run(["desktop-file-validate", str(ROOT / "etc/xdg/autostart/caramos-look-system-login.desktop")],
                            check=True)
 
     def test_the_desktop_menu_opens_it(self) -> None:

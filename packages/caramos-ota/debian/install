@@ -107,6 +107,8 @@ usr/share/caramos-ota/customize usr/share/caramos-ota/
 usr/share/applications/caramos-customize.desktop usr/share/applications/
 usr/share/mime/packages/caramos-look.xml usr/share/mime/packages/
 etc/xdg/autostart/caramos-customize-first-run.desktop etc/xdg/autostart/
+etc/xdg/autostart/caramos-look-system-login.desktop etc/xdg/autostart/
+usr/share/caramos-ota/look-system usr/share/caramos-ota/
 etc/skel/.config/caramos/look/first-run etc/skel/.config/caramos/look/
 usr/share/nemo/actions/caramos-customize.nemo_action usr/share/nemo/actions/
 usr/share/caramos-ota/customize/extension/caramos-look@caramos usr/share/cinnamon/extensions/

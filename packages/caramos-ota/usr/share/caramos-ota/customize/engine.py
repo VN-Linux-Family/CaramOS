@@ -22,6 +22,12 @@ Usage:
                                          changes; CaramOS runs it at login, before Cinnamon starts)
   engine.py css ID                       print the stylesheet a preset makes
   engine.py export FILE                  save the look in use as a .caramos-look file
+  engine.py system set [--lock]          as root: the look on stdin (as in a .caramos-look file) for every account of
+                                         the computer, its sets installed for all; --lock: back at every login.
+                                         Exit 7 without root, 8 for a look that cannot be used
+  engine.py system clear                 as root: no look for every account any more (each keeps the one it has)
+  engine.py system login                 at login, once Cinnamon is up: the look for every account, if this account
+                                         has not had it yet, or it is locked and something was changed
 
 Templates: @NAME@ is an option (lower case), a theme colour (TEXT, HOVER, ...), a module colour from "vars", or
 ASSETS / THEMEDIR / VARIANT. @{ expr }@ is a small expression (numbers, strings, + - * / // %, comparisons,
@@ -30,6 +36,7 @@ keep or drop the lines between them.
 """
 import ast
 import json
+import os
 import pathlib
 import re
 import subprocess
@@ -56,7 +63,22 @@ PENDING_WAIT = 20  # seconds: the 15 s question, and a little more, before anyth
 LOCK = CONF / "lock"
 # A new account's first login: "Bạn quen dùng máy nào?" (firstrun.py). CaramOS puts it in /etc/skel.
 FIRST_RUN = CONF / "first-run"
-SYSTEM_LOOK = pathlib.Path("/etc/caramos/look/system.json")  # a look for every account (design 7.18)
+# While a look is set at the first login (firstrun.py, or system_login), its process id is in there: the first-login
+# windows of the App Center and Driver Check wait, so there is one window at a time.
+OPEN_MARK = pathlib.Path(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}") / "caramos-look-first-run"
+# A computer lab (design 7.18): a look for every account, set as root (engine.py system set), as in a .caramos-look
+# file. With the lock it comes back at every login. SYSTEM_DONE: what the login step applied to this account.
+SYSTEM_DIR = pathlib.Path("/etc/caramos/look")
+SYSTEM_LOOK = SYSTEM_DIR / "system.json"
+SYSTEM_LOCK = SYSTEM_DIR / "lock"
+SYSTEM_DONE = CONF / "system"
+NOT_ROOT = 7  # exit code of system set and clear
+BAD_LOOK = 8  # exit code of system set: the look cannot be used (stderr says why, in Vietnamese)
+# What the login step compares when the look is locked: changed in Cinnamon's own settings, it comes back.
+SYSTEM_KEYS = (("org.cinnamon", "enabled-applets"), ("org.cinnamon", "panels-enabled"),
+               ("org.cinnamon.desktop.interface", "gtk-theme"), ("org.cinnamon.desktop.interface", "icon-theme"),
+               ("org.cinnamon.desktop.interface", "cursor-theme"), ("org.cinnamon.theme", "name"),
+               ("org.cinnamon.desktop.background", "picture-uri"))
 STYLES = pathlib.Path("/usr/share/cinnamon/styles.d")  # Cinnamon's styles; CaramOS's own look is "CaramOS"
 # The look of a desktop no look has touched yet: the user's own settings, kept in orig.json (apply.caramos()).
 OWN = {"schema": 1, "preset": "caramos", "restore": True, "variant": "light", "modules": {}}
@@ -116,7 +138,7 @@ def wallpaper_path(sel, orig):
     import apply
     wp = sel["wallpaper"]["file"]
     if wp != "caramos":
-        return apply.WALLPAPERS / apply.WALLS / wp
+        return apply.wallpapers() / apply.WALLS / wp
     uri = orig["gs"]["org.cinnamon.desktop.background picture-uri"].strip("'")
     return pathlib.Path(uri[len("file://"):]) if uri.startswith("file://") else None
 
@@ -624,8 +646,8 @@ def export_look(look, path):
 
 def read_look_file(path, mods):
     """A .caramos-look file -> (look as in active.json, names of the parts left out). The file comes from anyone:
-    nothing but look.json, sizes capped, every part and option checked against the modules of this computer.
-    Parts this computer does not have fall back to the look's own (or CaramOS's) and are named in the list."""
+    nothing but look.json, sizes capped, every part and option checked against the modules of this computer
+    (read_look_json)."""
     import zipfile
     path = pathlib.Path(path)
     try:
@@ -643,6 +665,14 @@ def read_look_file(path, mods):
         if isinstance(e, LookFileError):
             raise
         raise LookFileError("Không đọc được tệp này. Tệp kiểu phải có đuôi .caramos-look.") from None
+    return read_look_json(raw, mods)
+
+
+def read_look_json(raw, mods):
+    """The look.json of a .caramos-look file (or /etc/caramos/look/system.json) -> (look as in active.json, names of
+    the parts left out). Parts this computer does not have fall back to the look's own (or CaramOS's)."""
+    if len(raw) > LOOK_JSON_MAX:
+        raise LookFileError("Tệp kiểu lớn quá mức.")
     try:
         data = json.loads(raw.decode("utf-8"))
     except (UnicodeDecodeError, ValueError):
@@ -669,7 +699,9 @@ def read_look_file(path, mods):
     own = resolve(mods, load_preset(preset or "caramos")["modules"], variant)
     for slot, chosen in sel.items():  # a picture not among the looks' (one of the sender's own) is not in the file
         for o in mods[slot][chosen["use"]].get("options", []):
-            if o["type"] == "file" and chosen[o["key"]] != "caramos" and not (HERE / o["folder"] / chosen[o["key"]]).is_file():
+            v = chosen[o["key"]]
+            if o["type"] == "file" and v != "caramos" and (not isinstance(v, str) or "/" in v or v.startswith(".") or
+                                                            not (HERE / o["folder"] / v).is_file()):
                 sel[slot] = own[slot]
                 dropped.append(slot)
                 break
@@ -678,6 +710,118 @@ def read_look_file(path, mods):
     if isinstance(pins, list) and pins and all(isinstance(x, str) and PIN_RE.fullmatch(x) for x in pins[:30]):
         look["pins"] = pins[:30]
     return look, dropped
+
+
+# ---------------------------------------------------------------- a look for every account (design 7.18)
+
+def is_admin():
+    """Whether this account may run things as root (CaramOS's first account, and those made administrators). The
+    lock is for the others: an admin gets the look for every account once, and may change it after."""
+    import grp
+    names = set()
+    for g in os.getgroups():
+        try:
+            names.add(grp.getgrgid(g).gr_name)
+        except KeyError:
+            pass
+    return bool(names & {"sudo", "admin", "wheel"})
+
+
+def system_look():
+    """(the look for every account as in a .caramos-look file, or None; whether it is locked). Tùy biến shows it."""
+    try:
+        data = json.loads(SYSTEM_LOOK.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None, False
+    return (data if isinstance(data, dict) else None), SYSTEM_LOCK.exists()
+
+
+def system_set(raw, lock):
+    """As root: the look in raw (look.json of a .caramos-look file) for every account. Its sets go where every account
+    finds them; parts this computer lacks fall back as when a file is opened. -> the parts left out."""
+    import download
+    mods = load_modules()
+    look, dropped = read_look_json(raw, mods)
+    if not look["restore"]:
+        download.ensure(download.wanted(mods, look["modules"]), progress, system=True)
+    SYSTEM_DIR.mkdir(parents=True, exist_ok=True)
+    SYSTEM_DIR.chmod(0o755)
+    data = {"schema": 1, "kind": LOOK_FILE_KIND, **{k: look[k] for k in LOOK_KEYS if k in look}}
+    tmp = SYSTEM_DIR / ".system.json.tmp"
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+    os.chmod(tmp, 0o644)
+    if lock:
+        SYSTEM_LOCK.touch()
+        SYSTEM_LOCK.chmod(0o644)
+    else:
+        SYSTEM_LOCK.unlink(missing_ok=True)
+    tmp.replace(SYSTEM_LOOK)  # last: a login in between sees the old look with the old lock, or the new with the new
+    return dropped
+
+
+def system_clear():
+    """As root: no look for every account. Each account keeps the look it has, and the sets stay."""
+    SYSTEM_LOOK.unlink(missing_ok=True)
+    SYSTEM_LOCK.unlink(missing_ok=True)
+
+
+def live_keys():
+    """The SYSTEM_KEYS as they are now (gsettings get), to see at the next login whether one was changed."""
+    out = {}
+    for schema, key in SYSTEM_KEYS:
+        r = subprocess.run(["gsettings", "get", schema, key], capture_output=True, text=True)
+        out[f"{schema} {key}"] = r.stdout.strip() if r.returncode == 0 else None
+    return out
+
+
+def system_done_here():
+    """This account already has the look for every account (the admin who set it from the look in use): the next
+    login has nothing to apply."""
+    import hashlib
+    try:
+        raw = SYSTEM_LOOK.read_bytes()
+        mine = json.loads(ACTIVE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return
+    look, _ = read_look_json(raw, load_modules())
+    if same_look(mine, look) or (look["restore"] and mine.get("restore")):
+        CONF.mkdir(parents=True, exist_ok=True)
+        SYSTEM_DONE.write_text(json.dumps({"look": hashlib.sha256(raw).hexdigest(), "keys": live_keys()},
+                                          ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def system_login():
+    """At login, once Cinnamon is up (CaramOS's autostart entry): the look for every account, the first time this
+    account logs in after it was set, and again at a login after a change while it is locked (not for an admin).
+    -> whether it applied. Without /etc/caramos/look/system.json it reads nothing else."""
+    import hashlib
+    try:
+        raw = SYSTEM_LOOK.read_bytes()
+    except OSError:
+        return False
+    stamp = hashlib.sha256(raw).hexdigest()
+    try:
+        done = json.loads(SYSTEM_DONE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        done = {}
+    if not isinstance(done, dict):
+        done = {}
+    if done.get("look") == stamp and (not SYSTEM_LOCK.exists() or is_admin() or done.get("keys") == live_keys()):
+        return False
+    look, _ = read_look_json(raw, load_modules())
+    FIRST_RUN.unlink(missing_ok=True)  # a look for every account: no "Bạn quen dùng máy nào?"
+    try:
+        OPEN_MARK.write_text(str(os.getpid()), encoding="utf-8")
+    except OSError:
+        pass
+    try:
+        locked(run)(look["modules"], look["variant"], look.get("pins"), look["restore"], preset_id=look["preset"])
+    finally:
+        OPEN_MARK.unlink(missing_ok=True)
+    CONF.mkdir(parents=True, exist_ok=True)
+    SYSTEM_DONE.write_text(json.dumps({"look": stamp, "keys": live_keys()}, ensure_ascii=False, indent=1),
+                           encoding="utf-8")
+    return True
 
 
 def big_change(old, new):
@@ -897,6 +1041,8 @@ def commands(argv):
             sys.exit("engine.py variant light|dark")
         if not locked(switch_variant)(argv[1]):
             sys.exit(NOT_A_LOOK)
+    elif cmd == "system":
+        system_command(argv[1:])
     elif cmd == "set":
         if len(argv) != 2 or not re.fullmatch(r"[a-z-]+\.[a-z_]+=.+", argv[1]):
             sys.exit("engine.py set SLOT.KEY=VALUE")
@@ -909,6 +1055,28 @@ def commands(argv):
             sys.exit(NOT_A_LOOK)
     else:
         sys.exit(f"unknown command {cmd}")
+
+
+def system_command(argv):
+    sub = argv[0] if argv else ""
+    if sub == "login":
+        system_login()
+        return
+    if sub not in ("set", "clear"):
+        sys.exit("engine.py system set [--lock] | clear | login")
+    if os.geteuid() != 0:
+        print("Cần quyền quản trị.", file=sys.stderr)
+        sys.exit(NOT_ROOT)
+    if sub == "clear":
+        system_clear()
+        return
+    try:
+        dropped = system_set(sys.stdin.buffer.read(LOOK_JSON_MAX + 1), "--lock" in argv[1:])
+    except LookFileError as e:
+        print(str(e), file=sys.stderr)
+        sys.exit(BAD_LOOK)
+    for name in dropped:
+        print(f"dropped {name}", flush=True)
 
 
 if __name__ == "__main__":

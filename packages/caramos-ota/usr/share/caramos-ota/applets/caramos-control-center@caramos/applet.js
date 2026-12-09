@@ -3085,10 +3085,10 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
         this._refreshTaskbarTile();
         // Translators: the last tile of the Control Center: opens Tùy biến (looks like macOS, Windows...). Its
         // subtitle is the look in use.
-        this._lookTile = createSimpleTile('preferences-desktop-theme-symbolic', _('Customize appearance'), 'CaramOS',
+        // A palette: preferences-desktop-theme-symbolic is missing from Tela-circle, Fluent and MacTahoe, and GTK then
+        // falls back to a colour icon. The desktop menu's entry uses the same.
+        this._lookTile = createSimpleTile('applications-graphics-symbolic', _('Customize appearance'), 'CaramOS',
             false, () => this._openSettings('customize'));
-        this._lookTile.icon.gicon = Gio.ThemedIcon.new_from_names(['preferences-desktop-theme-symbolic',
-            'applications-graphics-symbolic']);
         this._lookRow = new St.BoxLayout({ vertical: false, style_class: 'caramos-cc-grid-row', x_expand: true, x_align: Clutter.ActorAlign.FILL });
         this._lookRow.add_child(this._lookTile.actor);
         this._lookRow.visible = GLib.file_test(LOOK_ENGINE, GLib.FileTest.EXISTS);

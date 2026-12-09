@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: caramos-control-center\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-10 02:18+0700\n"
+"POT-Creation-Date: 2026-12-10 02:34+0700\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -44,11 +44,11 @@ msgstr ""
 #: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3520
 #: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3999
 #: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4449
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4742
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5102
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5112
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5168
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5182
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4743
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5103
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5113
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5169
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5183
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/backends/network.py:36
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:310
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:323
@@ -62,7 +62,7 @@ msgstr ""
 
 #: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:276
 #: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:291
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4798
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4799
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/backends/network.py:36
 msgid "Disconnected"
 msgstr ""
@@ -147,7 +147,7 @@ msgid "Limited connectivity"
 msgstr ""
 
 #: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:856
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5253
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5254
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:368
 msgid "Battery"
 msgstr ""
@@ -226,9 +226,9 @@ msgstr ""
 #: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4002
 #: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4399
 #: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4459
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4468
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4848
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5254
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4469
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4849
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5255
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/indicator.py:40
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/indicator.py:42
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:369
@@ -295,8 +295,8 @@ msgid "Brightness"
 msgstr ""
 
 #: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3039
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4842
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4864
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4843
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4865
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/indicator.py:42
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:101
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:103
@@ -314,7 +314,7 @@ msgstr ""
 
 #: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3040
 #: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3431
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4906
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4907
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/indicator.py:40
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:105
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:106
@@ -322,8 +322,8 @@ msgid "Wi‑Fi"
 msgstr ""
 
 #: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3045
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4649
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4838
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4650
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4839
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/backends/network.py:347
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:108
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:109
@@ -332,7 +332,7 @@ msgid "VPN"
 msgstr ""
 
 #: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3045
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4745
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4746
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:108
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:341
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:351
@@ -340,7 +340,7 @@ msgid "Not connected"
 msgstr ""
 
 #: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3046
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4913
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4914
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:111
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:112
 msgid "Bluetooth"
@@ -371,7 +371,7 @@ msgstr ""
 #: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3073
 #: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3878
 #: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4457
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5109
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5110
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:114
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:117
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:126
@@ -417,8 +417,10 @@ msgstr ""
 
 #. Translators: the last tile of the Control Center: opens Tùy biến (looks like macOS, Windows...). Its
 #. subtitle is the look in use.
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3088
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4468
+#. A palette: preferences-desktop-theme-symbolic is missing from Tela-circle, Fluent and MacTahoe, and GTK then
+#. falls back to a colour icon. The desktop menu's entry uses the same.
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3090
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4469
 msgid "Customize appearance"
 msgstr ""
 
@@ -616,18 +618,18 @@ msgid "Other colour…"
 msgstr ""
 
 #: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4457
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5109
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5110
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:392
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:396
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:471
 msgid "Enabled"
 msgstr ""
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4546
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4565
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4567
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4589
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4616
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4547
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4566
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4568
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4590
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4617
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:331
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:358
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:442
@@ -635,11 +637,11 @@ msgstr ""
 msgid "On"
 msgstr ""
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4546
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4565
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4547
 #: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4566
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4589
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4616
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4567
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4590
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4617
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:329
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:358
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:442
@@ -647,25 +649,25 @@ msgstr ""
 msgid "Off"
 msgstr ""
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4563
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5169
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5183
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4564
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5170
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5184
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:312
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:325
 msgid "No device"
 msgstr ""
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4564
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4565
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:327
 msgid "Blocked by hardware"
 msgstr ""
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4704
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4705
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/backends/network.py:376
 msgid "Could not read the VPN status"
 msgstr ""
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4744
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4745
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:347
 #, python-format, javascript-format
 msgid "%d active connection"
@@ -673,208 +675,208 @@ msgid_plural "%d active connections"
 msgstr[0] ""
 msgstr[1] ""
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4745
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4746
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:349
 msgid "No profiles"
 msgstr ""
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4780
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4781
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/backends/network.py:386
 msgid "Could not change the VPN connection"
 msgstr ""
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4797
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4798
 msgid "WireGuard active"
 msgstr ""
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4797
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4798
 msgid "Active"
 msgstr ""
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4798
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4799
 msgid "WireGuard"
 msgstr ""
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4809
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4859
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4810
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4860
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:598
 msgid "NetworkManager unavailable"
 msgstr ""
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4811
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4812
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:596
 msgid "Reading VPN profiles…"
 msgstr ""
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4814
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4815
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:599
 msgid "Try again"
 msgstr ""
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4816
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4817
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:601
 msgid "No VPN profiles"
 msgstr ""
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4830
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4831
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:611
 msgid "Open VPN settings"
 msgstr ""
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4861
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4862
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:532
 msgid "No wired network devices"
 msgstr ""
 
 #. Translators: %s is a network interface name; marks the device that carries the default route.
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4866
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4867
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:536
 #, python-format, javascript-format
 msgid "%s · default route"
 msgstr ""
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4874
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4875
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:537
 msgid "Status"
 msgstr ""
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4875
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4876
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:537
 msgid "Profile"
 msgstr ""
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4876
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4877
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:538
 msgid "Link"
 msgstr ""
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4876
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4877
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:538
 msgid "Signal detected"
 msgstr ""
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4876
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4877
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:538
 msgid "No signal"
 msgstr ""
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4877
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4878
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:539
 msgid "Speed"
 msgstr ""
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4878
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4879
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:539
 msgid "Address"
 msgstr ""
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4879
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4880
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:540
 msgid "Gateway"
 msgstr ""
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4880
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4881
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:540
 msgid "DNS"
 msgstr ""
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4894
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4895
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:552
 msgid "Open network sign-in page"
 msgstr ""
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4899
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4958
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4900
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4959
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:555
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:582
 msgid "Open network settings"
 msgstr ""
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4931
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4932
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:565
 msgid "No Wi‑Fi device"
 msgstr ""
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4933
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4934
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:567
 msgid "Wi‑Fi is blocked by hardware"
 msgstr ""
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4935
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4936
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:569
 msgid "Wi‑Fi is off"
 msgstr ""
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4938
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4939
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:571
 msgid "Searching for Wi‑Fi networks…"
 msgstr ""
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4938
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4939
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:572
 msgid "No Wi‑Fi networks found"
 msgstr ""
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4954
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4955
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:580
 msgid "Scan for Wi‑Fi networks again"
 msgstr ""
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5014
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5015
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:617
 msgid "Searching for Bluetooth devices…"
 msgstr ""
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5032
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5033
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:625
 msgid "No available or connected devices"
 msgstr ""
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5033
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5034
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:626
 msgid "BlueZ unavailable; open Bluetooth settings"
 msgstr ""
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5043
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5044
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:631
 msgid "Stop searching"
 msgstr ""
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5043
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5044
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:631
 msgid "Search for new devices"
 msgstr ""
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5051
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5052
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:633
 msgid "Bluetooth settings"
 msgstr ""
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5170
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5171
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:314
 msgid "In use for Internet"
 msgstr ""
 
 #. Translators: remaining battery time, abbreviated hours and minutes (e.g. "2h 15m").
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5241
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5242
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/backends/power.py:55
 #, python-format, javascript-format
 msgid "%dh %dm"
 msgstr ""
 
 #. Translators: remaining battery time, abbreviated minutes (e.g. "45m").
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5243
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5244
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/backends/power.py:55
 #, python-format, javascript-format
 msgid "%dm"
 msgstr ""
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5253
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5254
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:368
 msgid "UPS"
 msgstr ""
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5253
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5254
 #, javascript-format
 msgid "%d power device"
 msgid_plural "%d power devices"

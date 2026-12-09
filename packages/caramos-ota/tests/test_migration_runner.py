@@ -112,9 +112,10 @@ class MigrationRunnerTests(unittest.TestCase):
                 "20261205100000_computer_lab_veyon_4_11_6",
                 "20261205100100_print_queue",
                 "20261205100200_xfce_timed_screenshot",
+                "20261209200000_fcitx5_no_freeze_at_theme_change",
             ],
         )
-        self.assertEqual(69, run_one.call_count)
+        self.assertEqual(70, run_one.call_count)
         self.assertEqual(
             [
                 "20260805111120_update_taskbar_pins_cleanup_desktop",
@@ -186,6 +187,7 @@ class MigrationRunnerTests(unittest.TestCase):
                 "20261205100000_computer_lab_veyon_4_11_6",
                 "20261205100100_print_queue",
                 "20261205100200_xfce_timed_screenshot",
+                "20261209200000_fcitx5_no_freeze_at_theme_change",
             ],
             [entry.args[0].migration_id for entry in run_one.call_args_list],
         )

@@ -1,0 +1,38 @@
+Description: Send the X server ungrab at once after reading XSETTINGS
+ XCBUI::refreshManager() and XCBUI::readXSettings() grab the X server, read
+ the XSETTINGS owner and property, and queue xcb_ungrab_server(). The request
+ stays in XCB's buffer until the event loop flushes the connection. When the
+ theme or the icon theme changes, what runs in between can block: Lotus
+ (fcitx5-lotus 7.0/7.1) picks its tray icon by running dbus-send for the
+ portal's color-scheme and waits for it. The portal asks
+ xdg-desktop-portal-xapp, an X client, which cannot run while the server is
+ grabbed; so do Cinnamon and every other X client. The desktop froze until
+ the portal gave up after 25 seconds: in 3 of 8 light/dark switches of a
+ CaramOS test. Flushing after the ungrab sends it before anything else
+ runs.
+Author: Vietnam Linux Family <developer@vietnamlinuxfamily.net>
+Forwarded: no
+Last-Update: 2026-12-09
+---
+--- a/src/ui/classic/xcbui.cpp
++++ b/src/ui/classic/xcbui.cpp
+@@ -495,6 +495,9 @@
+                                  XCB_EVENT_MASK_PROPERTY_CHANGE);
+     }
+     xcb_ungrab_server(conn_);
++    // Send the ungrab now: what runs before the event loop flushes may block (Lotus waits for a
++    // D-Bus reply when it picks its tray icon), and every other X client waits while the server is grabbed.
++    xcb_flush(conn_);
+ 
+     readXSettings();
+ }
+@@ -530,6 +533,9 @@
+         }
+     } while (more);
+     xcb_ungrab_server(conn_);
++    // Send the ungrab now: what runs before the event loop flushes may block (Lotus waits for a
++    // D-Bus reply when it picks its tray icon), and every other X client waits while the server is grabbed.
++    xcb_flush(conn_);
+ 
+     if (error || data.empty()) {
+         return;

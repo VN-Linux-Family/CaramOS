@@ -9,20 +9,20 @@ BUILD_IMAGE ?= ubuntu:24.04
 # update of fcitx5 (5.1.7-1ubuntu0.x) sorts higher again and replaces it; then this package has to be made again on
 # top of that update (UBUNTU_VERSION, VERSION).
 UBUNTU_VERSION := 5.1.7-1build3
-VERSION := 5.1.7-1build3+caramos1
-PATCH := caramos-tray-icon-without-focus.patch
+VERSION := 5.1.7-1build3+caramos2
+PATCHES := caramos-tray-icon-without-focus.patch caramos-xsettings-ungrab-at-once.patch
 BUILD := build
 UID_GID := $(shell id -u):$(shell id -g)
 
 .PHONY: help source deb upload
 
 help:
-	@printf '%s\n' 'fcitx5: Ubuntu 24.04 fcitx5 whose tray shows the input method in use (Lotus V at login)' '' \
+	@printf '%s\n' 'fcitx5: Ubuntu 24.04 fcitx5: the tray shows the input method in use (Lotus V at login), no freeze at theme changes' '' \
 	  '  make source      Build the source package for the PPA (build/*.dsc, build/*_source.changes)' \
 	  '  make deb         Build the .debs from it in an Ubuntu 24.04 container (build/debs/)' \
 	  '  make upload      Sign and upload the source package to $(PPA)'
 
-# Ubuntu's source of UBUNTU_VERSION, the patch added to its debian/patches, a changelog entry for VERSION. Files of an
+# Ubuntu's source of UBUNTU_VERSION, the patches added to its debian/patches, a changelog entry for VERSION. Files of an
 # earlier run in build/ are overwritten.
 source:
 	mkdir -p $(BUILD)
@@ -34,7 +34,7 @@ source:
 	  dpkg-source -x $(PACKAGE)_$(UBUNTU_VERSION).dsc src >/dev/null; cd src; \
 	  test "$$(dpkg-parsechangelog -S Version)" = "$(UBUNTU_VERSION)"; \
 	  test "$$(cat debian/source/format)" = "3.0 (quilt)"; \
-	  mkdir -p debian/patches; cp /pkg/$(PATCH) debian/patches/; echo $(PATCH) >> debian/patches/series; \
+	  mkdir -p debian/patches; for p in $(PATCHES); do cp /pkg/$$p debian/patches/; echo $$p >> debian/patches/series; done; \
 	  { printf "$(PACKAGE) ($(VERSION)) noble; urgency=medium\n\n"; cat /pkg/changelog-entry.txt; \
 	    printf "\n -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  %s\n\n" "$$(date -R)"; \
 	    cat debian/changelog; } > /tmp/changelog; mv /tmp/changelog debian/changelog; \

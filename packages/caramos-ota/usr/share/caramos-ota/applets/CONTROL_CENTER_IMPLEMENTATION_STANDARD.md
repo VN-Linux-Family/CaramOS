@@ -1096,6 +1096,20 @@ Phải phân biệt:
 - Nếu format unknown: skip safely + log reason.
 - Test calendar present/absent, malformed list, multiple right entries, applet already present.
 
+### 20.3.1 Kiểu chọn trong Tùy biến
+
+Từ CaramOS 1.6.0 người dùng chọn được kiểu macOS, Windows, Unity trong Tùy biến. Kiểu đó có thanh tác vụ và Control
+Center riêng (kiểu macOS chạy bản chép đã vá của applet này, xem `apply.CC_APPLET` trong caramos-looks).
+
+- Migration thêm, bỏ hay dời applet trên thanh của từng người thì bỏ qua người đã chọn kiểu
+  (`look.keeps_custom_look`, `look.unless_custom_look`; luật đầy đủ ở `MIGRATIONS.md`, mục "Kiểu người dùng chọn trong
+  Tùy biến").
+- Khi đang dùng một kiểu, Control Center không tự đổi theme hay dời applet: Chế độ tối gọi
+  `engine.py variant dark|light`, ô Thanh tác vụ gọi `engine.py set taskbar.align=center|left` (chỉ với kiểu có Giữa/Trái),
+  kiểu khác thì mở Tùy biến. Nhờ vậy `active.json` luôn khớp với màn hình và Hoàn tác lùi lại được.
+- Đổi đoạn mã mà kiểu macOS vá (các neo trong `CC_APPLET`) thì cập nhật caramos-looks rồi đồng bộ lại; test
+  `test_the_macos_control_center_still_fits_this_control_center` báo khi neo không còn khớp.
+
 ### 20.4 Upgrade/purge
 
 - Package source path `/usr/share/caramos-ota/applets/...` phải có ownership rõ.

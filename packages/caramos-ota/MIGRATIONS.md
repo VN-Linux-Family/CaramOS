@@ -148,6 +148,28 @@ trong `packages/caramos-app-center`). Vì vậy, migration không được coi m
   `/var/log/apt/history.log`, để xếp gói vào "Có sẵn trong CaramOS" thay vì "Bạn tự cài". Gói nằm trong danh sách này
   cũng không bị đưa vào tệp danh sách ứng dụng mà người dùng xuất ra.
 
+## Kiểu người dùng chọn trong Tùy biến
+
+Từ CaramOS 1.6.0, người dùng chọn được kiểu macOS, Windows, Unity trong Tùy biến (`caramos-customize`). Mỗi kiểu tự
+sắp thanh tác vụ, theme, icon và con trỏ của riêng người đó. Bản cập nhật không được đổi những thứ này sau lưng họ.
+
+- Migration đổi bố cục thanh (`enabled-applets`, `panels-height`, `panel-zone-icon-sizes`...), theme, icon hay con trỏ
+  của từng người thì bỏ qua người đã chọn kiểu khác CaramOS. Dùng
+  `caramos_ota_update.look`:
+  - trong vòng lặp qua người dùng, trước `deferred.wait_for_login`:
+    `if look.keeps_custom_look(context, username, home): continue`;
+  - bước chờ lần đăng nhập sau thì bọc lại: `LOGIN_ACTIONS = {LOGIN_STEP: look.unless_custom_look(step_at_login)}`.
+- `look.user_has_custom_look(home)` đọc `~/.config/caramos/look/active.json`. Chưa mở Tùy biến hay đã chọn lại
+  "CaramOS" thì là `False`, migration làm như cũ.
+- Thay đổi chung của cả máy (tệp hệ thống, dconf mặc định cho tài khoản mới) vẫn làm. Kiểu của người dùng nằm trong
+  thiết lập riêng của họ nên không bị ảnh hưởng.
+- Các migration có bước chờ đăng nhập đụng thanh tác vụ đã được thêm kiểm tra này: `20260715090258`, `20260803120000`,
+  `20261012180000`, `20261018120000`, `20261124100000` (phần Cinnamon), `20261205100100`. Máy cũ cập nhật lúc người
+  dùng đang làm việc, rồi họ chọn một kiểu ngay trong phiên đó: bước chờ không xếp lại thanh của kiểu ở lần đăng nhập
+  sau. Bước đó được tính là đã chạy, nên không quay lại nếu sau này họ chọn lại "CaramOS"; Tùy biến trả lại thanh họ
+  có trước khi chọn kiểu.
+- `tests/test_custom_look_guard.py` kiểm luật này cho mọi migration mới đụng các khóa trên.
+
 ## Ledger
 
 Runner dùng ledger để biết timestamp migration nào đã chạy thành công.
@@ -202,6 +224,8 @@ Không hardcode target release vào manifest, docs test local, hoặc script val
 - [ ] Migration idempotent hoặc có guard rõ.
 - [ ] Mọi gói migration đụng tới đều có thể đã bị gỡ. Migration kiểm tra trước, rồi cài lại hoặc bỏ qua, và không lỗi.
 - [ ] Gói mới mà migration cài thêm có tên trong `caramos_update_added` của App Center.
+- [ ] Migration đổi bố cục thanh, theme, icon hay con trỏ của từng người thì bỏ qua người đã chọn kiểu trong Tùy biến
+      (`look.keeps_custom_look`, `look.unless_custom_look`).
 - [ ] `dry-run` không sửa hệ thống.
 - [ ] `make compile` pass.
 - [ ] `make validate` pass.

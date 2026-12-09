@@ -38,7 +38,7 @@ import importlib
 import re
 from pathlib import Path
 
-from caramos_ota_update import deferred
+from caramos_ota_update import deferred, look
 from caramos_ota_update.context import MigrationContext
 from caramos_ota_update.desktop import CINNAMON, current_desktop
 
@@ -230,6 +230,8 @@ def run_cinnamon(context: MigrationContext) -> None:
         context.log("add the printers applet to the panel of every Cinnamon user")
         return
     for username, uid, home in users:
+        if look.keeps_custom_look(context, username, home):
+            continue
         if deferred.wait_for_login(context, MIGRATION, CINNAMON_STEP, username, uid):
             continue
         cinnamon_user(context, username, uid, home)
@@ -252,4 +254,4 @@ def printers_at_login(session: deferred.Session) -> None:
         printers_for(lambda args: session.gsettings(*args), session.log, session.username)
 
 
-LOGIN_ACTIONS = {CINNAMON_STEP: printers_at_login}
+LOGIN_ACTIONS = {CINNAMON_STEP: look.unless_custom_look(printers_at_login)}

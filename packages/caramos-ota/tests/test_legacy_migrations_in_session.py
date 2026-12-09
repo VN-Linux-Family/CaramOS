@@ -39,6 +39,8 @@ keep_lotus = load("20261105120000_keep_lotus_settings")
 UID = 1000
 STOCK_APPLETS = ("['panel1:left:0:menu@cinnamon.org:0', 'panel1:center:0:grouped-window-list@cinnamon.org:1', "
                  "'panel1:right:0:systray@cinnamon.org:2', 'panel1:right:1:calendar@cinnamon.org:7']")
+# A home without a look of Tùy biến (caramos_ota_update.look): the login steps do their work.
+NO_LOOK = Path("/nonexistent/caram")
 
 
 def done(stdout: str = "") -> subprocess.CompletedProcess[str]:
@@ -118,7 +120,7 @@ class ControlCenterTests(Deferred):
         self.assertTrue(self.flag.exists())
 
     def test_the_login_step(self) -> None:
-        session = mock.Mock(desktop="cinnamon", username="caram")
+        session = mock.Mock(desktop="cinnamon", username="caram", home=NO_LOOK)
         session.gsettings.side_effect = [done(STOCK_APPLETS), done(), done("['AutoConnect', 'StatusIcon']"), done()]
         control_center.LOGIN_ACTIONS["control-center"](session)
         applets = session.gsettings.call_args_list[1].args
@@ -165,7 +167,7 @@ class ThreeDockTests(Deferred):
                 return done({"panels-height": "['1:32']", "enabled-applets": STOCK_APPLETS}.get(args[3], "@as []"))
             return done()
 
-        session = SimpleNamespace(desktop="cinnamon", username="caram", run=run, log=mock.Mock())
+        session = SimpleNamespace(desktop="cinnamon", username="caram", home=NO_LOOK, run=run, log=mock.Mock())
         three_dock.LOGIN_ACTIONS["three-zones"](session)
         self.assertTrue(all(command[0] == "gsettings" for command in commands))
         self.assertIn(["gsettings", "set", "org.cinnamon", "panels-height", three_dock.DOCK_PANEL_HEIGHT], commands)
@@ -325,7 +327,7 @@ class KeepLotusTests(Deferred):
 
 class RestoreTaskbarLoginStep(unittest.TestCase):
     def test_the_middle_icons_get_32_px(self) -> None:
-        session = mock.Mock(desktop="cinnamon", username="caram")
+        session = mock.Mock(desktop="cinnamon", username="caram", home=NO_LOOK)
         session.gsettings.side_effect = [done("'[{\"panelId\": 1, \"left\": 32, \"right\": 18}]'\n"), done()]
         restore_taskbar.LOGIN_ACTIONS[restore_taskbar.LOGIN_STEP](session)
         self.assertEqual(("set", "org.cinnamon", restore_taskbar.KEY, repr(restore_taskbar.ICON_SIZES)),

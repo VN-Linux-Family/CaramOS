@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "slot": "control-center",
+  "id": "tahoe",
+  "name": {
+    "vi": "Kính kiểu macOS",
+    "en": "Kính kiểu macOS"
+  },
+  "description": {
+    "vi": "Các khối kính nổi trên màn hình nền, như macOS Tahoe",
+    "en": "Các khối kính nổi trên màn hình nền, như macOS Tahoe"
+  },
+  "accent": "blue",
+  "hooks": [
+    "cc-tahoe"
+  ]
+}

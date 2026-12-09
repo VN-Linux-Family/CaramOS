@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "slot": "icons",
+  "id": "mactahoe",
+  "name": {
+    "vi": "Kiểu macOS",
+    "en": "Kiểu macOS"
+  },
+  "description": {
+    "vi": "Icon vuông bo góc, nổi khối",
+    "en": "Icon vuông bo góc, nổi khối"
+  },
+  "set": {
+    "light": "caramos-mactahoe-light",
+    "dark": "caramos-mactahoe-dark"
+  },
+  "preview_icons": [
+    "folder",
+    "user-home",
+    "firefox",
+    "utilities-terminal",
+    "accessories-calculator",
+    "accessories-text-editor",
+    "preferences-system",
+    "user-trash"
+  ]
+}

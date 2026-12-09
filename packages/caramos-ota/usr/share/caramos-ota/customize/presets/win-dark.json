@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "id": "win-dark",
+  "name": {
+    "vi": "Kiểu Windows tối",
+    "en": "Kiểu Windows tối"
+  },
+  "summary": {
+    "vi": "Dải liền, Start ở giữa, Hôm nay bên trái",
+    "en": "Dải liền, Start ở giữa, Hôm nay bên trái"
+  },
+  "variant": "dark",
+  "modules": {
+    "windows": {
+      "use": "fluent",
+      "buttons": "right",
+      "title": "Be Vietnam Pro 9.5",
+      "shadow": "medium"
+    },
+    "icons": {
+      "use": "fluent"
+    },
+    "cursor": {
+      "use": "fluent"
+    },
+    "taskbar": {
+      "use": "bar"
+    },
+    "topbar": {
+      "use": "none"
+    },
+    "start-button": {
+      "use": "khe",
+      "icon": "glass-1",
+      "size": 24
+    },
+    "start-menu": {
+      "use": "win11"
+    },
+    "control-center": {
+      "use": "win11"
+    },
+    "today": {
+      "use": "today"
+    },
+    "clock": {
+      "use": "clock",
+      "format": "%H:%M"
+    },
+    "files": {
+      "use": "explorer"
+    },
+    "wallpaper": {
+      "use": "picture",
+      "file": "Hoa khế tối.jpg"
+    }
+  },
+  "pins": [
+    "firefox.desktop",
+    "nemo.desktop",
+    "caramos-app-center.desktop",
+    "org.x.editor.desktop",
+    "org.gnome.Calculator.desktop"
+  ]
+}

@@ -1,0 +1,99 @@
+{
+  "schema": 1,
+  "slot": "taskbar",
+  "id": "islands",
+  "name": {
+    "vi": "Đảo CaramOS",
+    "en": "Đảo CaramOS"
+  },
+  "description": {
+    "vi": "Ba cụm nổi ở đáy màn hình, như CaramOS",
+    "en": "Ba cụm nổi ở đáy màn hình, như CaramOS"
+  },
+  "layout": {
+    "panel": "bottom",
+    "left": [
+      "start"
+    ],
+    "center": [
+      "tasks"
+    ],
+    "right": [
+      "tray",
+      "printers",
+      "notifications",
+      "clock",
+      "control-center",
+      "help",
+      "show-desktop"
+    ]
+  },
+  "options": [
+    {
+      "key": "icon",
+      "type": "int",
+      "label": {
+        "vi": "Cỡ biểu tượng",
+        "en": "Cỡ biểu tượng"
+      },
+      "default": 32,
+      "min": 24,
+      "max": 40,
+      "step": 2,
+      "unit": "px"
+    },
+    {
+      "key": "show_desktop",
+      "type": "switch",
+      "label": {
+        "vi": "Nút hiện màn hình nền ở góc phải",
+        "en": "Nút hiện màn hình nền ở góc phải"
+      },
+      "default": true
+    },
+    {
+      "key": "autohide",
+      "type": "choice",
+      "label": {
+        "vi": "Tự ẩn",
+        "en": "Tự ẩn"
+      },
+      "default": "false",
+      "advanced": true,
+      "choices": [
+        {
+          "value": "false",
+          "label": {
+            "vi": "Không",
+            "en": "Không"
+          }
+        },
+        {
+          "value": "intel",
+          "label": {
+            "vi": "Khi cửa sổ chạm vào",
+            "en": "Khi cửa sổ chạm vào"
+          }
+        },
+        {
+          "value": "true",
+          "label": {
+            "vi": "Luôn ẩn",
+            "en": "Luôn ẩn"
+          }
+        }
+      ]
+    }
+  ],
+  "panel": {
+    "height": "icon + 16",
+    "zones": [
+      "icon",
+      "icon",
+      18,
+      20,
+      20,
+      16
+    ]
+  }
+}

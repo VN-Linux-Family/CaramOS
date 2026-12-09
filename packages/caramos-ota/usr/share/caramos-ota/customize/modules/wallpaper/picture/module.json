@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "slot": "wallpaper",
+  "id": "picture",
+  "name": {
+    "vi": "Hình nền",
+    "en": "Hình nền"
+  },
+  "options": [
+    {
+      "key": "file",
+      "type": "file",
+      "label": {
+        "vi": "Ảnh",
+        "en": "Ảnh"
+      },
+      "default": "Sóng sáng.jpg",
+      "folder": "Hình nền giao diện"
+    }
+  ]
+}

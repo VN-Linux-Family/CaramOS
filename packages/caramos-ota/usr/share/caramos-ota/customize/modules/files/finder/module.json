@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "slot": "files",
+  "id": "finder",
+  "name": {
+    "vi": "Kiểu Finder",
+    "en": "Kiểu Finder"
+  },
+  "description": {
+    "vi": "Thanh bên xám, dòng thoáng, bỏ thanh trạng thái",
+    "en": "Thanh bên xám, dòng thoáng, bỏ thanh trạng thái"
+  },
+  "gtk": "gtk.css",
+  "nemo": {
+    "org.nemo.window-state start-with-status-bar": "false",
+    "org.nemo.preferences show-up-icon-toolbar": "false",
+    "org.nemo.preferences show-compact-view-icon-toolbar": "false",
+    "org.nemo.preferences show-edit-icon-toolbar": "false"
+  },
+  "vars": {
+    "light": {
+      "SIDE": "#f2f1f0",
+      "SIDESEL": "rgba(0, 0, 0, 0.08)",
+      "SIDELINE": "rgba(0, 0, 0, 0.07)"
+    },
+    "dark": {
+      "SIDE": "#2b2b2d",
+      "SIDESEL": "rgba(255, 255, 255, 0.10)",
+      "SIDELINE": "rgba(255, 255, 255, 0.07)"
+    }
+  }
+}

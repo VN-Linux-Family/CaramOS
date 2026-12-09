@@ -1,0 +1,18 @@
+/* Menus: the theme's own rounded, shadowed frame, made fully opaque (no blur here to soften what shows through). */
+.menu,
+.popup-menu,
+.popup-combo-menu {
+  border-image: url("file://@THEMEDIR@/assets/caramos-menu.svg") 20 20 23 20;
+}
+#menu-search-entry {
+  border-radius: 9px;
+}
+.menu-application-button,
+.menu-application-button-selected {
+  border-radius: 12px;
+}
+/* Launchpad has no loud selection: a soft grey tile, the label keeps its colour. */
+.menu-application-button-selected {
+  background-color: @SEL@;
+  color: @TEXT@;
+}

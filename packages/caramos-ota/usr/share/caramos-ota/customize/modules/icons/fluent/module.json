@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "slot": "icons",
+  "id": "fluent",
+  "name": {
+    "vi": "Kiểu Windows 11",
+    "en": "Kiểu Windows 11"
+  },
+  "description": {
+    "vi": "Icon Fluent phẳng, màu tươi",
+    "en": "Icon Fluent phẳng, màu tươi"
+  },
+  "set": {
+    "light": "caramos-fluent",
+    "dark": "caramos-fluent-dark"
+  },
+  "preview_icons": [
+    "folder",
+    "user-home",
+    "firefox",
+    "utilities-terminal",
+    "accessories-calculator",
+    "accessories-text-editor",
+    "preferences-system",
+    "user-trash"
+  ]
+}

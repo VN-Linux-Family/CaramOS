@@ -1,0 +1,76 @@
+/* No CaramOS islands on this panel. */
+#panel.panel-left {
+  background-color: transparent;
+}
+.panel-left .panelLeft,
+.panel-left .panelCenter,
+.panel-left .panelRight,
+.panel-left .grouped-window-list-box,
+.panel-left .panelLeft .applet-box,
+.panel-left .panelRight .applet-box {
+  background-color: transparent;
+  box-shadow: none;
+  border-radius: 0;
+}
+/* Taskbar "Unity": a dark launcher down the left edge; every icon on a soft square tile, a small arrow at the
+   left edge for a running app and one at the right edge for the app in front. */
+#panel.panel-left {
+  background-color: @{ rgba(color, 1 - transparency / 100) }@;
+  background-image: none;
+  border: none;
+  border-right: 1px solid @{ rgba('#ffffff', 0.10) }@;
+  box-shadow: none;
+}
+.panel-left #panelLeft,
+.panel-left #panelCenter,
+.panel-left #panelRight {
+  spacing: 0;
+  padding: 0;
+}
+.panel-left .applet-box {
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+.panel-left .applet-box:hover {
+  background-color: @{ rgba('#ffffff', 0.10) }@;
+}
+.panel-left .grouped-window-list-item-box,
+.panel-left .launcher {
+  border: none;
+  border-width: 0;
+  border-radius: 0;
+  margin: 0;
+  padding: 5px 0;
+  background-color: transparent;
+  background-image: url("file://@ASSETS@/n.svg");
+  background-position: 0px 0px;
+}
+.panel-left .grouped-window-list-item-box:hover,
+.panel-left .launcher:hover {
+  background-color: transparent;
+  background-image: url("file://@ASSETS@/h.svg");
+}
+.panel-left .grouped-window-list-item-box:hover,
+.panel-left .grouped-window-list-item-box:focus,
+.panel-left .grouped-window-list-item-box:active {
+  border-width: 0;
+  border-radius: 0;
+}
+.panel-left .grouped-window-list-item-box:active {
+  background-color: transparent;
+  background-image: url("file://@ASSETS@/r.svg");
+}
+.panel-left .grouped-window-list-item-box:focus {
+  background-color: transparent;
+  background-image: url("file://@ASSETS@/f.svg");
+}
+.panel-left .grouped-window-list-item-box:active:hover {
+  background-image: url("file://@ASSETS@/rh.svg");
+}
+.panel-left .grouped-window-list-item-box:focus:hover {
+  background-image: url("file://@ASSETS@/fh.svg");
+}
+.panel-left .caramos-running-dot {
+  width: 0;
+  height: 0;
+}

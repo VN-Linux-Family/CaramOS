@@ -1,0 +1,83 @@
+/* No CaramOS islands on this panel. */
+#panel.panel-bottom {
+  background-color: transparent;
+}
+.panel-bottom .panelLeft,
+.panel-bottom .panelCenter,
+.panel-bottom .panelRight,
+.panel-bottom .grouped-window-list-box,
+.panel-bottom .panelLeft .applet-box,
+.panel-bottom .panelRight .applet-box {
+  background-color: transparent;
+  box-shadow: none;
+  border-radius: 0;
+}
+/* Taskbar "Dải liền": one strip along the bottom, like Windows 11. Floating: a see-through border of @float@ px
+   around it, so the strip sits off the screen edges (the panel itself always spans the screen). */
+#panel.panel-bottom {
+  background-color: @{ rgba(color, 1 - transparency / 100) }@;
+  background-image: none;
+  box-shadow: none;
+/*@if float or glass != 'none'@*/
+  /* The floating strip is a picture (bar.svg: fill, hairline, soft shadow), cut in nine so it stretches to any
+     screen width; the see-through border keeps the icons inside it. */
+  background-color: transparent;
+  border: @float@px solid transparent;
+  border-image: url("file://@ASSETS@/bar.svg") @{ float + max(radius, 2) }@ @{ float + max(radius, 2) }@ @{ float + max(radius, 2) }@ @{ float + max(radius, 2) }@;
+/*@else@*/
+  border: none;
+  border-top: 1px solid @LINE@;
+  border-radius: @radius@px @radius@px 0 0;
+/*@end@*/
+}
+.panel-bottom .applet-box {
+  border-radius: 6px;
+  margin: 4px 1px;
+  padding: 0 8px;
+}
+.panel-bottom .applet-box:hover,
+.panel-bottom .applet-box:checked {
+  background-color: @HOVER@;
+}
+.panel-bottom .applet-label {
+  font-weight: normal;
+  text-align: center;
+}
+
+/* Task buttons: rounded tiles; a mark under running apps, a longer accent one under the focused app. */
+.panel-bottom .grouped-window-list-item-box {
+  border: none;
+  border-radius: 6px;
+  margin: 4px 1px;
+  padding: 0 8px;
+  background-color: transparent;
+}
+.panel-bottom .grouped-window-list-item-box:hover {
+  background-color: @HOVER@;
+}
+.panel-bottom .grouped-window-list-item-box:active {
+  background-color: transparent;
+/*@if indicator == 'pill'@*/
+  background-image: url("file://@ASSETS@/pill-grey.svg");
+  /* St takes no 'center' here: (icon + 16 px padding - 6 px pill) / 2. */
+  background-position: @{ icon // 2 + 5 }@px @{ icon + 9 }@px;
+/*@end@*/
+/*@if indicator == 'dot'@*/
+  background-image: url("file://@ASSETS@/dot.svg");
+  background-position: @{ icon // 2 + 6 }@px @{ icon + 8 }@px;
+/*@end@*/
+}
+.panel-bottom .grouped-window-list-item-box:active:hover {
+  background-color: @HOVER@;
+}
+.panel-bottom .grouped-window-list-item-box:focus {
+  background-color: @FOCUS@;
+/*@if indicator == 'pill'@*/
+  background-image: url("file://@ASSETS@/pill-accent.svg");
+  background-position: @{ icon // 2 }@px @{ icon + 9 }@px;
+/*@end@*/
+/*@if indicator == 'dot'@*/
+  background-image: url("file://@ASSETS@/dot.svg");
+  background-position: @{ icon // 2 + 6 }@px @{ icon + 8 }@px;
+/*@end@*/
+}

@@ -1,0 +1,6 @@
+{
+    "uuid": "caramos-look@caramos",
+    "name": "CaramOS look",
+    "description": "Loads the stylesheet the CaramOS look modules make (~/.config/caramos/look/cinnamon.css).",
+    "cinnamon-version": ["6.0", "6.2", "6.4", "6.6"]
+}

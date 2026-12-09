@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "slot": "cursor",
+  "id": "mactahoe",
+  "name": {
+    "vi": "Kiểu macOS",
+    "en": "Kiểu macOS"
+  },
+  "set": "caramos-mactahoe-cursors",
+  "preview_cursor": "caramos-mactahoe-cursors"
+}

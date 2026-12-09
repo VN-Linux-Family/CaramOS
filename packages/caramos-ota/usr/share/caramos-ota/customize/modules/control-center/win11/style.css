@@ -1,0 +1,83 @@
+/* Quick settings (CaramOS Control Center) like Windows 11: an 8 px flyout, 6 px buttons with a hairline, the
+   accent fill when on, thin sliders. The applet's stylesheet loads after the theme: these selectors carry more
+   classes than its rules (five on its dark ones). */
+.menu.caramos-cc-popup.caramos-cc-accent-blue,
+.menu.caramos-cc-popup.caramos-cc-dark.caramos-cc-accent-blue {
+  background-color: @CCBG@;
+  border: 1px solid @MENULINE@;
+  border-radius: 8px;
+}
+/* One surface: the theme's menu frame (border, shadow, fill) stays off the content box inside the flyout. */
+.caramos-cc-popup.caramos-cc-accent-blue .popup-menu-content,
+.caramos-cc-popup.caramos-cc-accent-blue .caramos-cc-popup-box {
+  border-radius: 8px;
+  border: none;
+  box-shadow: none;
+  background-color: transparent;
+}
+.caramos-cc-popup.caramos-cc-accent-blue .caramos-cc-container {
+  padding: 14px 16px;
+}
+.caramos-cc-popup.caramos-cc-accent-blue .caramos-cc-header .caramos-cc-battery-pill,
+.caramos-cc-popup.caramos-cc-accent-blue .caramos-cc-header .caramos-cc-round-button,
+.caramos-cc-popup.caramos-cc-dark.caramos-cc-accent-blue .caramos-cc-header .caramos-cc-battery-pill,
+.caramos-cc-popup.caramos-cc-dark.caramos-cc-accent-blue .caramos-cc-header .caramos-cc-round-button {
+  border-radius: 4px;
+  background-color: transparent;
+}
+.caramos-cc-popup.caramos-cc-accent-blue .caramos-cc-header .caramos-cc-battery-pill:hover,
+.caramos-cc-popup.caramos-cc-accent-blue .caramos-cc-header .caramos-cc-round-button:hover,
+.caramos-cc-popup.caramos-cc-dark.caramos-cc-accent-blue .caramos-cc-header .caramos-cc-battery-pill:hover,
+.caramos-cc-popup.caramos-cc-dark.caramos-cc-accent-blue .caramos-cc-header .caramos-cc-round-button:hover {
+  background-color: @HOVER@;
+}
+.caramos-cc-popup.caramos-cc-accent-blue .caramos-cc-grid-row .caramos-cc-split-tile,
+.caramos-cc-popup.caramos-cc-accent-blue .caramos-cc-grid-row .caramos-cc-simple-tile,
+.caramos-cc-popup.caramos-cc-dark.caramos-cc-accent-blue .caramos-cc-grid-row .caramos-cc-split-tile,
+.caramos-cc-popup.caramos-cc-dark.caramos-cc-accent-blue .caramos-cc-grid-row .caramos-cc-simple-tile {
+  background-color: @CCTILE@;
+  border: 1px solid @CCTILELINE@;
+  border-radius: 6px;
+  min-height: 46px;
+}
+.caramos-cc-popup.caramos-cc-accent-blue .caramos-cc-grid-row .caramos-cc-split-wrapper,
+.caramos-cc-popup.caramos-cc-accent-blue .caramos-cc-grid-row .caramos-cc-split-main,
+.caramos-cc-popup.caramos-cc-accent-blue .caramos-cc-grid-row .caramos-cc-split-arrow {
+  min-height: 46px;
+}
+.caramos-cc-popup.caramos-cc-accent-blue .caramos-cc-grid-row .caramos-cc-split-main,
+.caramos-cc-popup.caramos-cc-accent-blue .caramos-cc-grid-row .caramos-cc-split-arrow {
+  border-radius: 6px;
+}
+.caramos-cc-popup.caramos-cc-accent-blue .caramos-cc-grid-row .caramos-cc-split-tile.caramos-cc-tile-active,
+.caramos-cc-popup.caramos-cc-accent-blue .caramos-cc-grid-row .caramos-cc-simple-tile.caramos-cc-tile-active,
+.caramos-cc-popup.caramos-cc-dark.caramos-cc-accent-blue .caramos-cc-grid-row .caramos-cc-split-tile.caramos-cc-tile-active,
+.caramos-cc-popup.caramos-cc-dark.caramos-cc-accent-blue .caramos-cc-grid-row .caramos-cc-simple-tile.caramos-cc-tile-active,
+.caramos-cc-popup.caramos-cc-dark.caramos-cc-accent-blue .caramos-cc-grid-row .caramos-cc-simple-tile.caramos-cc-tile-active:hover {
+  background-color: @ACCENT@;
+  border-color: @ACCENT@;
+}
+.caramos-cc-popup.caramos-cc-accent-blue .caramos-cc-grid-row .caramos-cc-tile-active .caramos-cc-tile-title,
+.caramos-cc-popup.caramos-cc-accent-blue .caramos-cc-grid-row .caramos-cc-tile-active .caramos-cc-tile-subtitle,
+.caramos-cc-popup.caramos-cc-accent-blue .caramos-cc-grid-row .caramos-cc-tile-active .caramos-cc-tile-icon,
+.caramos-cc-popup.caramos-cc-accent-blue .caramos-cc-grid-row .caramos-cc-tile-active .caramos-cc-arrow-icon,
+.caramos-cc-popup.caramos-cc-dark.caramos-cc-accent-blue .caramos-cc-grid-row .caramos-cc-tile-active .caramos-cc-tile-title,
+.caramos-cc-popup.caramos-cc-dark.caramos-cc-accent-blue .caramos-cc-grid-row .caramos-cc-tile-active .caramos-cc-tile-subtitle,
+.caramos-cc-popup.caramos-cc-dark.caramos-cc-accent-blue .caramos-cc-grid-row .caramos-cc-tile-active .caramos-cc-tile-icon,
+.caramos-cc-popup.caramos-cc-dark.caramos-cc-accent-blue .caramos-cc-grid-row .caramos-cc-tile-active .caramos-cc-arrow-icon {
+  color: @ONACCENT@;
+  opacity: 1;
+}
+.caramos-cc-popup.caramos-cc-accent-blue .caramos-cc-grid-row .caramos-cc-tile-active .caramos-cc-split-arrow {
+  border-left: 1px solid @ONACCENTLINE@;
+}
+.caramos-cc-popup.caramos-cc-accent-blue .caramos-cc-slider-row .caramos-cc-slider-item,
+.caramos-cc-popup.caramos-cc-accent-blue .caramos-cc-slider-row .caramos-cc-slider-item .popup-slider-menu-item,
+.caramos-cc-popup.caramos-cc-dark.caramos-cc-accent-blue .caramos-cc-slider-row .caramos-cc-slider-item,
+.caramos-cc-popup.caramos-cc-dark.caramos-cc-accent-blue .caramos-cc-slider-row .caramos-cc-slider-item .popup-slider-menu-item {
+  -slider-height: 4px;
+  -slider-handle-radius: 8px;
+  -slider-background-color: @CCTRACK@;
+  -slider-active-background-color: @ACCENT@;
+  color: @ACCENT@;
+}

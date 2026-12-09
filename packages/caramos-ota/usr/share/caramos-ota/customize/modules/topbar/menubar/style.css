@@ -1,0 +1,55 @@
+/* No CaramOS islands on this panel. */
+#panel.panel-top {
+  background-color: transparent;
+}
+.panel-top .panelLeft,
+.panel-top .panelCenter,
+.panel-top .panelRight,
+.panel-top .grouped-window-list-box,
+.panel-top .panelLeft .applet-box,
+.panel-top .panelRight .applet-box {
+  background-color: transparent;
+  box-shadow: none;
+  border-radius: 0;
+}
+
+/* Every panel box carries the bar's text colour: the tray takes its icon colour from the panel it first lived in. */
+#panel,
+#panel #panelLeft,
+#panel #panelCenter,
+#panel #panelRight {
+  color: @fg@;
+}
+
+/* Top bar: see-through like macOS Tahoe, no line under it; the app name is the only bold text. */
+#panel.panel-top {
+  background-color: @{ rgba(color, 1 - transparency / 100) }@;
+  color: @fg@;
+  box-shadow: none;
+  border: none;
+}
+.panel-top .applet-box,
+.panel-top .applet-label,
+.panel-top .applet-icon {
+  color: @fg@;
+  font-weight: normal;
+}
+.panel-top .applet-box {
+  border-radius: 6px;
+  padding: 0 8px;
+  margin: @{ max(1, (height - 22) // 2) }@px 0;
+}
+.panel-top .applet-box:hover,
+.panel-top .applet-box:checked {
+  background-color: @HOVER@;
+}
+.panel-top .applet-box:checked .applet-label,
+.panel-top .applet-box:hover .applet-label {
+  color: @fg@;
+}
+.panel-top .caramos-appname .applet-label {
+  font-weight: bold;
+}
+/*@if not bold@*/
+.panel-top .caramos-appname .applet-label { font-weight: normal; }
+/*@end@*/

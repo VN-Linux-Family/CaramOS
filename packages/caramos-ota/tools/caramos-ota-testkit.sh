@@ -82,8 +82,10 @@ compile_sources() {
     usr/share/caramos-ota/driver-check/caramos-driver-check-helper \
     usr/bin/caramos-unicode \
     usr/bin/caramos-windows-transfer \
+    usr/bin/caramos-customize \
     $(find usr/lib/python3/dist-packages usr/share/caramos-ota/driver-check -name '*.py' | sort) \
-    $(find usr/share/caramos-ota/unicode usr/share/caramos-ota/windows-transfer -name '*.py' | sort)
+    $(find usr/share/caramos-ota/unicode usr/share/caramos-ota/windows-transfer -name '*.py' | sort) \
+    $(find usr/share/caramos-ota/customize -name '*.py' | sort)
   rm -rf "${pycache_prefix}"
   trap - RETURN
   echo "[OK] Python compile passed"
@@ -127,6 +129,7 @@ clean_build() {
   find debian -maxdepth 1 \( -name '*.substvars' -o -name '*.debhelper.log' \) -delete
   find usr/lib/python3/dist-packages -name __pycache__ -type d -prune -exec rm -rf {} +
   find usr/share/caramos-ota/driver-check -name __pycache__ -type d -prune -exec rm -rf {} +
+  find usr/share/caramos-ota/customize -name __pycache__ -type d -prune -exec rm -rf {} +
   find usr/lib/python3/dist-packages -name '*.pyc' -delete
   rm -rf usr/share/locale
   rm -f "${PKG_DIR}/../caramos-ota_"*.buildinfo \

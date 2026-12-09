@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+  <!-- Sleep: an outlined crescent moon, as in the Windows 11 power menu; filled shapes so the theme can recolour it. -->
+  <path fill="#2e3436" fill-rule="evenodd" d="M13.972 9.104 A6.5 6.5 0 1 1 7.529 2.000 A5.0 5.0 0 0 0 13.972 9.104 Z M12.605 10.546 A5.5 5.5 0 1 1 5.961 3.220 A6.0 6.0 0 0 0 12.605 10.546 Z"/>
+</svg>

@@ -1,0 +1,42 @@
+/* CaramOS looks: Launchpad (full-screen app grid). Same in light and dark, as on a Mac: the blurred,
+   slightly darkened wallpaper with white labels. */
+.caramos-lp-backdrop-plain { background-color: #24302b; }
+.caramos-lp-dim { background-color: rgba(0, 0, 0, 0.30); }
+StEntry.caramos-lp-search,
+StEntry.caramos-lp-search:hover,
+StEntry.caramos-lp-search:focus {
+  min-height: 22px;
+  padding: 5px 12px 5px 9px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.20);
+  background-color: rgba(255, 255, 255, 0.14);
+  background-gradient-direction: none;
+  box-shadow: none;
+  color: #ffffff;
+  caret-color: #ffffff;
+  selection-background-color: rgba(255, 255, 255, 0.35);
+  selected-color: #ffffff;
+  font-size: 10.5pt;
+}
+StEntry.caramos-lp-search:focus { border-color: rgba(255, 255, 255, 0.34); }
+StEntry.caramos-lp-search StLabel.hint-text { color: rgba(255, 255, 255, 0.62); }
+.caramos-lp-search-icon { icon-size: 14px; color: rgba(255, 255, 255, 0.72); padding-right: 6px; }
+.caramos-lp-item { border-radius: 16px; padding: 0; }
+.caramos-lp-item:selected { background-color: rgba(255, 255, 255, 0.16); }
+.caramos-lp-label {
+  color: #ffffff;
+  font-size: 10pt;
+  text-align: center;
+  padding-top: 9px;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.50);
+}
+.caramos-lp-dots { spacing: 10px; }
+.caramos-lp-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+  padding: 0;
+  background-color: rgba(255, 255, 255, 0.34);
+}
+.caramos-lp-dot:checked { background-color: rgba(255, 255, 255, 0.95); }
+.caramos-lp-empty { color: rgba(255, 255, 255, 0.80); font-size: 14pt; }

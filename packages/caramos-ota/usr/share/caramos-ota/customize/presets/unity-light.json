@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "id": "unity-light",
+  "name": {
+    "vi": "Kiểu Unity xưa sáng",
+    "en": "Kiểu Unity xưa sáng"
+  },
+  "summary": {
+    "vi": "Thanh dọc bên trái, thanh trên tối, như Ubuntu thời Unity",
+    "en": "Thanh dọc bên trái, thanh trên tối, như Ubuntu thời Unity"
+  },
+  "variant": "light",
+  "modules": {
+    "windows": {
+      "use": "caramos",
+      "buttons": "left",
+      "shadow": "medium"
+    },
+    "icons": {
+      "use": "humanity"
+    },
+    "cursor": {
+      "use": "dmz"
+    },
+    "taskbar": {
+      "use": "unity"
+    },
+    "topbar": {
+      "use": "menubar",
+      "start_here": false,
+      "tray_here": true,
+      "height": 26,
+      "transparency": 0,
+      "color": "#3c3b37",
+      "fg": "#dfdbd2",
+      "bold": true
+    },
+    "start-button": {
+      "use": "khe",
+      "icon": "khe-color",
+      "size": 32
+    },
+    "start-menu": {
+      "use": "launchpad"
+    },
+    "control-center": {
+      "use": "caramos"
+    },
+    "today": {
+      "use": "none"
+    },
+    "clock": {
+      "use": "clock",
+      "format": "%H:%M"
+    },
+    "files": {
+      "use": "caramos"
+    },
+    "wallpaper": {
+      "use": "picture",
+      "file": "Dải lụa tối.jpg"
+    }
+  },
+  "pins": [
+    "firefox.desktop",
+    "nemo.desktop",
+    "caramos-app-center.desktop",
+    "org.x.editor.desktop",
+    "org.gnome.Calculator.desktop"
+  ]
+}

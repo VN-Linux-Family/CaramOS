@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "slot": "cursor",
+  "id": "fluent",
+  "name": {
+    "vi": "Kiểu Windows 11",
+    "en": "Kiểu Windows 11"
+  },
+  "set": "caramos-fluent-cursors",
+  "preview_cursor": "caramos-fluent-cursors"
+}

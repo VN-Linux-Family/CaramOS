@@ -1,0 +1,25 @@
+
+/* Files like Finder: grey sidebar, roomy rows, no tree arrows. */
+.nemo-window.background .sidebar {
+  background-color: @SIDE@;
+}
+.nemo-window.background .sidebar .view,
+.nemo-window.background .sidebar row {
+  padding-top: 4px;
+  padding-bottom: 4px;
+  -GtkTreeView-vertical-separator: 4;
+}
+.nemo-window.background .sidebar .view.expander {
+  color: transparent;
+  -gtk-icon-source: none;
+}
+.nemo-window.background .sidebar .view:selected,
+.nemo-window.background .sidebar .view.cell:selected {
+  background-color: @SIDESEL@;
+}
+.nemo-window.background paned > separator {
+  background-image: image(@SIDELINE@);
+}
+.nemo-window.background .primary-toolbar {
+  border-bottom: 1px solid @SIDELINE@;
+}

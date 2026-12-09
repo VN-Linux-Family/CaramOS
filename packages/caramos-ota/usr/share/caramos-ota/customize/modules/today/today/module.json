@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "slot": "today",
+  "id": "today",
+  "name": {
+    "vi": "Hôm nay",
+    "en": "Hôm nay"
+  },
+  "description": {
+    "vi": "Trăng, thứ, ngày và ngày âm lịch ở đầu thanh; bấm để mở lịch",
+    "en": "Trăng, thứ, ngày và ngày âm lịch ở đầu thanh; bấm để mở lịch"
+  },
+  "hooks": [
+    "today"
+  ],
+  "css": "style.css"
+}

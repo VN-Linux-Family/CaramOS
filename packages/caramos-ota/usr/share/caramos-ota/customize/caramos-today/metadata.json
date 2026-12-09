@@ -1,0 +1,6 @@
+{
+    "uuid": "caramos-today@caramos",
+    "name": "Hôm nay",
+    "description": "CaramOS looks: today's date and lunar date at the left of the Windows-style taskbar",
+    "max-instances": 1
+}

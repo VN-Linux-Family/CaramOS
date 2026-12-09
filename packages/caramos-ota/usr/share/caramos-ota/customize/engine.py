@@ -1,0 +1,500 @@
+#!/usr/bin/python3
+"""CaramOS look engine: builds the desktop from modules.
+
+A module is a folder modules/<slot>/<id>/ with a module.json (name, options, layout, hooks) and, if it draws
+anything, a style.css template. One module fills each slot (taskbar, topbar, start-button, start-menu,
+control-center, today, clock, windows, files, theme, wallpaper). A preset (presets/<id>.json) picks a module for
+every slot and sets option values; the user may then change any module or option.
+
+Usage:
+  engine.py list                         modules and presets as JSON (for the Customize window)
+  engine.py preset ID [--use SLOT=ID]... [--set SLOT.KEY=VALUE]... [--dry]
+  engine.py active [--dry]               apply ~/.config/caramos/look/active.json
+  engine.py css ID                       print the stylesheet a preset makes
+
+Templates: @NAME@ is an option (lower case), a theme colour (TEXT, HOVER, ...), a module colour from "vars", or
+ASSETS / THEMEDIR / VARIANT. @{ expr }@ is a small expression (numbers, strings, + - * / // %, comparisons,
+and/or/not, x if c else y, rgba(hex, alpha), min, max, round, int). Lines /*@if expr@*/, /*@else@*/, /*@end@*/
+keep or drop the lines between them.
+"""
+import ast
+import json
+import pathlib
+import re
+import subprocess
+import sys
+
+HERE = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+MODULES = HERE / "modules"
+PRESETS = HERE / "presets"
+HOME = pathlib.Path.home()
+CONF = HOME / ".config/caramos/look"
+ACTIVE = CONF / "active.json"
+DOWNLOAD_FAILED = 3  # exit code: a set the look needs could not be downloaded; stderr says why, in Vietnamese
+CSS_OUT = CONF / "cinnamon.css"
+BUILD = CONF / "build"
+EXT_UUID = "caramos-look@caramos"
+EXT_SRC = HERE / "extension" / EXT_UUID
+EXT_DST = HOME / ".local/share/cinnamon/extensions" / EXT_UUID
+SLOTS = ["windows", "icons", "cursor", "wallpaper", "taskbar", "topbar", "start-button", "start-menu",
+         "control-center", "today", "clock", "files"]
+
+# Panel items and the applet (uuid, instance) behind each. Layouts in module.json name items, never applets.
+ITEMS = {
+    "start": ("Cinnamenu@json", 0),
+    "tasks": ("grouped-window-list@cinnamon.org", 1),
+    "tray": ("systray@cinnamon.org", 2),
+    "notifications": ("notifications@cinnamon.org", 5),
+    "clock": ("calendar@cinnamon.org", 7),
+    "help": ("caramos-help@caramos", 8),
+    "show-desktop": ("cornerbar@cinnamon.org", 9),
+    "printers": ("caramos-printers@caramos", 10),
+    "control-center": ("caramos-control-center@caramos", 24),  # CaramOS has it as 0, the Start menu's id
+    "appname": ("caramos-appname@caramos", 20),
+    "separator": ("separator@cinnamon.org", 21),
+    "launchers": ("panel-launchers@cinnamon.org", 22),
+    "today": ("caramos-today@caramos", 23),
+}
+SHADOWS = {"soft": ([30, -1, 0, 12, 110], [20, -1, 0, 8, 60]), "medium": ([24, -1, 0, 8, 90], [16, -1, 0, 4, 50])}
+DESKTOP_LABELS = {
+    "light": ".nemo-desktop.nemo-canvas-item {\n  color: #1d1d1f;\n  text-shadow: 0 1px 1px rgba(255, 255, 255, 0.45);\n}\n",
+    "dark": ".nemo-desktop.nemo-canvas-item {\n  color: #ffffff;\n  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);\n}\n",
+}
+# Mean relative luminance of the wallpaper's left third, where the desktop's icons sit: below it the labels are white.
+# Light wallpapers measure 0.5-0.8 there and dark ones 0.01-0.11.
+LABELS_DARK_BELOW = 0.25
+
+
+def wallpaper_tone(path):
+    """'dark' or 'light' for the desktop labels on this picture, or None when it cannot be read (the variant decides)."""
+    import apply
+    try:
+        from gi.repository import GdkPixbuf, GLib
+        pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(path), 96, 54, False)
+    except (ImportError, ValueError, GLib.Error):
+        return None
+    px, stride, n = pb.get_pixels(), pb.get_rowstride(), pb.get_n_channels()
+    lums = [apply.luminance(px[y * stride + x * n:y * stride + x * n + 3]) for y in range(pb.get_height()) for x in range(32)]
+    return "dark" if sum(lums) / len(lums) < LABELS_DARK_BELOW else "light"
+
+
+def wallpaper_path(sel, orig):
+    """The picture the look puts on the desktop: one of the looks' wallpapers, or the user's own."""
+    import apply
+    wp = sel["wallpaper"]["file"]
+    if wp != "caramos":
+        return apply.WALLPAPERS / apply.WALLS / wp
+    uri = orig["gs"]["org.cinnamon.desktop.background picture-uri"].strip("'")
+    return pathlib.Path(uri[len("file://"):]) if uri.startswith("file://") else None
+
+
+# ---------------------------------------------------------------- modules and presets
+
+def load_modules():
+    mods = {}
+    for f in sorted(MODULES.glob("*/*/module.json")):
+        m = json.loads(f.read_text(encoding="utf-8"))
+        m["dir"] = f.parent
+        mods.setdefault(m["slot"], {})[m["id"]] = m
+    return mods
+
+
+def load_preset(pid):
+    return json.loads((PRESETS / f"{pid}.json").read_text(encoding="utf-8"))
+
+
+def by_variant(value, variant):
+    return value[variant] if isinstance(value, dict) and set(value) == {"light", "dark"} else value
+
+
+def clean(o, value, variant):
+    """The option's value, or its default when the value is missing or out of place."""
+    default = by_variant(o["default"], variant)
+    if value is None:
+        return default
+    t = o["type"]
+    try:
+        if t == "int":
+            v = int(value)
+            v = max(o.get("min", v), min(o.get("max", v), v))
+            return v
+        if t == "switch":
+            return value if isinstance(value, bool) else str(value).lower() in ("1", "true", "yes", "on")
+        if t == "choice":
+            return value if value in [c["value"] for c in o["choices"]] else default
+        if t == "color":
+            return value if re.fullmatch(r"#[0-9a-fA-F]{6}", str(value)) else default
+        if t == "file":
+            return str(value) if "/" not in str(value) else default
+        if t == "image":
+            return value if value in [c["value"] for c in o["choices"]] else default
+    except (TypeError, ValueError):
+        pass
+    return default
+
+
+def resolve(mods, chosen, variant):
+    """chosen: {slot: {"use": id, key: value}} -> the same with every slot filled and every option cleaned."""
+    out = {}
+    for slot in SLOTS:
+        want = dict(chosen.get(slot, {}))
+        mid = want.pop("use", None)
+        if mid not in mods.get(slot, {}):
+            mid = next(iter(mods[slot]))
+        m = mods[slot][mid]
+        out[slot] = {"use": mid, **{o["key"]: clean(o, want.get(o["key"]), variant) for o in m.get("options", [])}}
+    return out
+
+
+# ---------------------------------------------------------------- templates
+
+class Expr:
+    FUNCS = {"min": min, "max": max, "round": round, "int": int}
+
+    def __init__(self, env):
+        self.env = env
+
+    @staticmethod
+    def rgba(hexcolor, alpha):
+        h = hexcolor.lstrip("#")
+        r, g, b = (int(h[i:i + 2], 16) for i in (0, 2, 4))
+        return f"rgba({r}, {g}, {b}, {round(float(alpha), 3):g})"
+
+    def eval(self, text):
+        return self._ev(ast.parse(text.strip(), mode="eval").body)
+
+    def _ev(self, n):
+        if isinstance(n, ast.Constant) and isinstance(n.value, (int, float, str, bool)):
+            return n.value
+        if isinstance(n, ast.Name):
+            if n.id in self.env:
+                return self.env[n.id]
+            raise NameError(n.id)
+        if isinstance(n, ast.BinOp):
+            a, b = self._ev(n.left), self._ev(n.right)
+            ops = {ast.Add: lambda: a + b, ast.Sub: lambda: a - b, ast.Mult: lambda: a * b, ast.Div: lambda: a / b,
+                   ast.FloorDiv: lambda: a // b, ast.Mod: lambda: a % b}
+            return ops[type(n.op)]()
+        if isinstance(n, ast.UnaryOp):
+            v = self._ev(n.operand)
+            return {ast.USub: lambda: -v, ast.Not: lambda: not v, ast.UAdd: lambda: v}[type(n.op)]()
+        if isinstance(n, ast.BoolOp):
+            vals = [self._ev(v) for v in n.values]
+            return all(vals) if isinstance(n.op, ast.And) else any(vals)
+        if isinstance(n, ast.Compare):
+            left = self._ev(n.left)
+            for op, right in zip(n.ops, n.comparators):
+                r = self._ev(right)
+                ok = {ast.Eq: left == r, ast.NotEq: left != r, ast.Lt: left < r, ast.LtE: left <= r,
+                      ast.Gt: left > r, ast.GtE: left >= r}[type(op)]
+                if not ok:
+                    return False
+                left = r
+            return True
+        if isinstance(n, ast.IfExp):
+            return self._ev(n.body) if self._ev(n.test) else self._ev(n.orelse)
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and not n.keywords:
+            args = [self._ev(a) for a in n.args]
+            if n.func.id == "rgba":
+                return self.rgba(*args)
+            if n.func.id in self.FUNCS:
+                return self.FUNCS[n.func.id](*args)
+        raise ValueError(f"not allowed in a template: {ast.dump(n)[:80]}")
+
+
+def fmt(v):
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if isinstance(v, float):
+        return f"{v:g}"
+    return str(v)
+
+
+def render(text, env, where):
+    ex = Expr(env)
+    out, keep = [], [True]
+    for line in text.splitlines(keepends=True):
+        s = line.strip()
+        m = re.fullmatch(r"/\*@if (.+)@\*/", s)
+        if m:
+            keep.append(keep[-1] and bool(ex.eval(m.group(1))))
+            continue
+        if s == "/*@else@*/":
+            outer = keep[-2]
+            keep[-1] = outer and not keep[-1]
+            continue
+        if s == "/*@end@*/":
+            keep.pop()
+            continue
+        if keep[-1]:
+            out.append(line)
+    text = "".join(out)
+    text = re.sub(r"@\{(.+?)\}@", lambda m: fmt(ex.eval(m.group(1))), text)
+
+    def name(m):
+        if m.group(1) not in env:
+            raise KeyError(f"{where}: no value for @{m.group(1)}@")
+        return fmt(env[m.group(1)])
+    return re.sub(r"@([A-Za-z_][A-Za-z0-9_]*)@", name, text)
+
+
+# ---------------------------------------------------------------- compose
+
+def theme_dir(name):
+    for base in (HOME / ".local/share/themes", HOME / ".themes", pathlib.Path("/usr/share/themes")):
+        if (base / name / "cinnamon").is_dir():
+            return base / name / "cinnamon"
+    return pathlib.Path("/usr/share/themes") / name / "cinnamon"
+
+
+def compose(mods, sel, variant, build=True, labels=None):
+    """-> (css, gtk_css, layout pieces and settings) for apply.apply(). labels: 'light' or 'dark' desktop labels
+    (dark ones on a light wallpaper); by default those of the variant."""
+    import apply
+    theme = mods["windows"][sel["windows"]["use"]]
+    palette = theme["palette"][variant]
+    tset = theme["set"][variant]
+    css_parts, gtk_parts = [], [DESKTOP_LABELS[labels or variant]]
+    for slot in SLOTS:
+        m = mods[slot][sel[slot]["use"]]
+        if "css" not in m and "gtk" not in m:
+            continue
+        assets = BUILD / f"{slot}-{m['id']}"
+        env = {"VARIANT": variant, "ASSETS": str(assets), "THEMEDIR": str(theme_dir(tset["theme"])),
+               **palette, **by_variant(m.get("vars", {}), variant), **sel[slot]}
+        env.pop("use", None)
+        if build:
+            if assets.exists():
+                apply.remove_tree(assets)
+            assets.mkdir(parents=True)
+            for f in m["dir"].iterdir():
+                if f.name in ("module.json", "style.css", "gtk.css"):
+                    continue
+                if f.suffix == ".in":
+                    (assets / f.stem).write_text(render(f.read_text(encoding="utf-8"), env, f"{slot}/{m['id']}/{f.name}"))
+                elif f.is_file():
+                    apply.copy_in(f, assets / f.name)
+        if "css" in m:
+            css = render((m["dir"] / m["css"]).read_text(encoding="utf-8"), env, f"{slot}/{m['id']}")
+            css_parts.append(f"/* ===== {slot}: {m['id']} ===== */\n{css}")
+        if "gtk" in m:
+            gtk_parts.append(render((m["dir"] / m["gtk"]).read_text(encoding="utf-8"), env, f"{slot}/{m['id']}/gtk"))
+    return "\n".join(css_parts), "\n".join(gtk_parts)
+
+
+def panel_expr(spec, env):
+    ex = Expr(env)
+    return [int(ex.eval(v)) if isinstance(v, str) else int(v) for v in spec]
+
+
+def layout(mods, sel):
+    tb = mods["taskbar"][sel["taskbar"]["use"]]
+    tbo = sel["taskbar"]
+    top = mods["topbar"][sel["topbar"]["use"]]
+    topo = sel["topbar"]
+    have = {"today": sel["today"]["use"] == "today",
+            "show-desktop": tbo.get("show_desktop", False),
+            "separator": tbo.get("trash", False), "launchers": tbo.get("trash", False),
+            "appname": topo.get("appname", False)}
+
+    def wanted(item):
+        return have.get(item, True)
+
+    panels = [(tb["layout"].get("panel", "bottom"), tb, tbo)]
+    if "layout" in top:
+        panels.append(("top", top, topo))
+    claimed = set()
+    zones_of = {}
+    for _, m, o in reversed(panels):           # the top bar claims its items first
+        skip = {i for k, items in m.get("moves", {}).items() if not o.get(k, True) for i in items}
+        lay = {z: [i for i in m["layout"].get(z, []) if wanted(i) and i not in claimed and i not in skip]
+               for z in ("left", "center", "right")}
+        if o.get("align") == "left":
+            lay["right"] = [i for i in lay["left"] if i == "today"] + lay["right"]
+            lay["left"] = [i for i in lay["left"] if i != "today"] + lay["center"]
+            lay["center"] = []
+        for z in lay.values():
+            claimed.update(z)
+        zones_of[m["slot"]] = lay
+    applets, heights, hide, zones, enabled = [], [], [], [], []
+    for n, (side, m, o) in enumerate(panels, start=1):
+        enabled.append(f"{n}:0:{side}")
+        env = {k: v for k, v in o.items() if k != "use"}
+        h = panel_expr([m["panel"]["height"]], env)[0]
+        heights.append(f"{n}:{h}")
+        hide.append(f"{n}:{o.get('autohide', 'false')}")
+        zones.append((n, *panel_expr(m["panel"]["zones"], env)))
+        for z, items in zones_of[m["slot"]].items():
+            for order, item in enumerate(items):
+                uuid, inst = ITEMS[item]
+                applets.append(f"panel{n}:{z}:{order}:{uuid}:{inst}")
+    return {"panels-enabled": enabled, "enabled-applets": applets, "panels-height": heights,
+            "panels-autohide": hide, "zones": zones}
+
+
+def build_look(mods, sel, variant, orig, pins):
+    import apply
+    theme = mods["windows"][sel["windows"]["use"]]["set"][variant]
+    look = layout(mods, sel)
+    look.update(theme=theme["theme"], font=theme["font"],
+                icons=mods["icons"][sel["icons"]["use"]]["set"][variant],
+                cursor=mods["cursor"][sel["cursor"]["use"]]["set"],
+                scheme="prefer-dark" if variant == "dark" else "prefer-light")
+    # Start button and menu: settings of the one Cinnamenu applet.
+    menu = {k: orig["menu"].get(k) for k in apply.MENU_KEYS}
+    sb = sel["start-button"]
+    if sb["use"] == "khe":
+        logo = next((HERE / "start").glob(f"{sb['icon']}.*"))
+        menu.update({"menu-icon": str(logo), "menu-icon-size-custom": True,
+                     "menu-icon-size": sb["size"]})
+    sm = sel["start-menu"]["use"]
+    menu.update({apply.START_KEY: False, apply.LP_KEY: sm == "launchpad", apply.WS_KEY: sm == "win11"})
+    look["menu"] = menu
+    cc = mods["control-center"][sel["control-center"]["use"]]
+    look["cc-tahoe"] = "cc-tahoe" in cc.get("hooks", [])
+    look["accent"] = cc.get("accent") or orig["gs"]["net.vietnamlinuxfamily.caramos.control-center accent-color"].strip("'")
+    fmt_ = sel["clock"]["format"]
+    if fmt_ == "caramos":
+        look["calendar"] = orig["calendar"]
+    else:
+        look["clock"] = fmt_
+    w = sel["windows"]
+    look["buttons"] = "close,minimize,maximize:" if w["buttons"] == "left" else ":minimize,maximize,close"
+    if w["title"] != "caramos":
+        look["wm-font"] = w["title"]
+    if w["shadow"] != "caramos":
+        look["shadows"] = apply.shadow_table(*SHADOWS[w["shadow"]])
+    else:
+        look["shadows"] = orig["shadows"]
+    files = mods["files"][sel["files"]["use"]]
+    if "nemo" in files:
+        look["nemo"] = {tuple(k.split(" ")): v for k, v in files["nemo"].items()}
+    wp = sel["wallpaper"]["file"]
+    look["bg"] = f"{apply.WALLS}/{wp}" if wp != "caramos" else None
+    look["pins"] = pins or orig["pins"]
+    if sel["taskbar"].get("trash"):
+        look["launchers"] = ["caramos-trash.desktop"]
+    return look
+
+
+# ---------------------------------------------------------------- apply
+
+def ensure_extension():
+    """Install the stylesheet loader for this user and switch it on (once)."""
+    import apply
+    changed = False
+    same = EXT_DST.exists() and all((EXT_DST / f.name).exists() and (EXT_DST / f.name).read_bytes() == f.read_bytes()
+                                    for f in EXT_SRC.iterdir())
+    if not same:
+        if EXT_DST.exists():
+            apply.remove_tree(EXT_DST)
+        apply.copy_in(EXT_SRC, EXT_DST)
+        changed = True
+    cur = subprocess.run(["gsettings", "get", "org.cinnamon", "enabled-extensions"], capture_output=True, text=True).stdout
+    on = re.findall(r"'([^']+)'", cur)
+    if EXT_UUID not in on:
+        subprocess.run(["gsettings", "set", "org.cinnamon", "enabled-extensions", json.dumps(on + [EXT_UUID]).replace('"', "'")],
+                       check=True)
+    elif changed:
+        apply.dbus("ReloadXlet", "(ss)", (EXT_UUID, "EXTENSION"))
+
+
+def write_css(css):
+    CONF.mkdir(parents=True, exist_ok=True)
+    tmp = CSS_OUT.with_suffix(".tmp")
+    tmp.write_text(css, encoding="utf-8")
+    tmp.replace(CSS_OUT)
+
+
+def progress(done, total):
+    """For Tùy biến, which reads it to show how far the download is."""
+    print(f"download {done} {total}", flush=True)
+
+
+def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None):
+    import apply
+    import download
+    mods = load_modules()
+    sel = resolve(mods, chosen, variant)
+    if not dry and not restore:
+        # Before anything changes: without its sets a look would come out half applied.
+        download.ensure(download.wanted(mods, sel), progress)
+    orig = apply.save_orig() if not dry else None
+    pic = wallpaper_path(sel, orig) if orig else None
+    css, gtk = compose(mods, sel, variant, build=not dry, labels=wallpaper_tone(pic) if pic else None)
+    if dry:
+        print(json.dumps({"variant": variant, "selection": sel, "layout": layout(mods, sel)}, ensure_ascii=False, indent=1))
+        print(css)
+        return
+    CONF.mkdir(parents=True, exist_ok=True)
+    ACTIVE.write_text(json.dumps({"schema": 1, "preset": preset_id, "restore": restore, "variant": variant, "modules": sel,
+                                  **({"pins": pins} if pins else {})}, ensure_ascii=False, indent=1))
+    ensure_extension()
+    if restore:
+        write_css("")
+        apply.apply(apply.caramos(orig))
+        return
+    write_css(css)
+    look = build_look(mods, sel, variant, orig, pins)
+    look["user-gtk-text"] = apply.MARK + "\n" + gtk
+    apply.apply(look)
+
+
+def parse_changes(args, chosen):
+    for i, a in enumerate(args):
+        if a == "--use":
+            slot, mid = args[i + 1].split("=", 1)
+            chosen[slot] = {"use": mid}
+        elif a == "--set":
+            k, v = args[i + 1].split("=", 1)
+            slot, key = k.split(".", 1)
+            try:
+                chosen.setdefault(slot, {})[key] = json.loads(v)
+            except ValueError:
+                chosen.setdefault(slot, {})[key] = v
+    return chosen
+
+
+def main(argv):
+    import download
+    try:
+        commands(argv)
+    except download.DownloadError as e:
+        print(f"download-error {e}", file=sys.stderr)
+        sys.exit(DOWNLOAD_FAILED)
+
+
+def commands(argv):
+    if not argv or argv[0] in ("-h", "--help"):
+        print(__doc__)
+        return
+    cmd = argv[0]
+    if cmd == "list":
+        mods = load_modules()
+        print(json.dumps({"slots": SLOTS,
+                          "modules": {s: {i: {k: v for k, v in m.items() if k != "dir"} for i, m in ms.items()}
+                                      for s, ms in mods.items()},
+                          "presets": [load_preset(p.stem) for p in sorted(PRESETS.glob("*.json"))]},
+                         ensure_ascii=False))
+    elif cmd == "css":
+        p = load_preset(argv[1])
+        mods = load_modules()
+        print(compose(mods, resolve(mods, p["modules"], p["variant"]), p["variant"], build=False)[0])
+    elif cmd == "preset":
+        p = load_preset(argv[1])
+        chosen = json.loads(json.dumps(p["modules"]))
+        changes = argv[2:]
+        chosen = parse_changes(changes, chosen)
+        restore = p.get("restore", False) and not any(a in ("--use", "--set") for a in changes)
+        run(chosen, p["variant"], p.get("pins"), restore, "--dry" in changes, p["id"])
+    elif cmd == "active":
+        a = json.loads(ACTIVE.read_text(encoding="utf-8"))
+        restore = a.get("restore", False)
+        run(a["modules"], a["variant"], a.get("pins"), restore, "--dry" in argv, a.get("preset"))
+    else:
+        sys.exit(f"unknown command {cmd}")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

@@ -16,6 +16,7 @@ usr/share/caramos-ota/keys usr/share/caramos-ota/
 usr/share/caramos-ota/applets/caramos-control-center@caramos usr/share/cinnamon/applets/
 usr/share/caramos-ota/applets/caramos-help@caramos usr/share/cinnamon/applets/
 usr/share/caramos-ota/applets/caramos-printers@caramos usr/share/cinnamon/applets/
+usr/share/caramos-ota/applets/caramos-appname@caramos usr/share/cinnamon/applets/
 usr/share/applications/caramos-update-center.desktop usr/share/applications/
 usr/share/applications/caramos-audit.desktop usr/share/applications/
 usr/share/applications/caramos-driver-check.desktop usr/share/applications/
@@ -101,3 +102,6 @@ usr/share/caramos-ota/sound usr/share/caramos-ota/
 usr/lib/systemd/user/caramos-sound-level.service usr/lib/systemd/user/
 usr/bin/caramos-print-queue usr/bin/
 usr/share/applications/caramos-print-queue.desktop usr/share/applications/
+usr/bin/caramos-customize usr/bin/
+usr/share/caramos-ota/customize usr/share/caramos-ota/
+usr/share/applications/caramos-customize.desktop usr/share/applications/

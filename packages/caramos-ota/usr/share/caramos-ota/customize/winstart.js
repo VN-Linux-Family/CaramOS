@@ -1,0 +1,684 @@
+// CaramOS looks: a Windows 11 Start menu, opened from the Start button or the Super key when Cinnamenu's
+// `caramos-winstart` switch is on. Search across the top; "Đã ghim" (pinned apps, 6 x 3) and "Đề xuất" (recent
+// files, 2 x 3) in the middle; the user and the power button along the bottom. "Tất cả" lists every app A to Z,
+// "Thêm" lists more recent files, and typing searches apps, settings and recent files.
+//
+// Light by design, like launchpad.js: nothing exists while it is closed (built on open, destroyed on close), and the
+// only animation is the slide-up on open and the drop on close, which follow Cinnamon's "effects on menus" switch.
+
+const Clutter = imports.gi.Clutter;
+const Cinnamon = imports.gi.Cinnamon;
+const Gio = imports.gi.Gio;
+const GLib = imports.gi.GLib;
+const Gtk = imports.gi.Gtk;
+const Pango = imports.gi.Pango;
+const St = imports.gi.St;
+const Main = imports.ui.main;
+const Util = imports.misc.util;
+
+const COLS = 6;
+const ROWS = 3;
+const WIDTH = 640;
+const PAD = 32;                                // content inset from the panel's sides
+const CELL_W = (WIDTH - 2 * PAD) / COLS;       // 96, as in Windows 11
+const CELL_H = 86;
+const HINT = 'Tìm ứng dụng, cài đặt và tệp';
+// The theme has no moon for "Ngủ": the look ships one next to its other files.
+const SLEEP_ICON = GLib.build_filenamev([GLib.get_home_dir(), '.local/share/caramos/look/ws-sleep-symbolic.svg']);
+
+// What Windows 11 pins out of the box, with the CaramOS app that does the same job; apps that are missing are skipped.
+const PINS = [
+    'firefox.desktop', 'nemo.desktop', 'caramos-app-center.desktop', 'cinnamon-settings.desktop',
+    'xviewer.desktop', 'io.github.celluloid_player.Celluloid.desktop',
+    'org.x.editor.desktop', 'org.gnome.Calculator.desktop', 'org.gnome.Calendar.desktop', 'sticky.desktop',
+    'org.gnome.Screenshot.desktop', 'org.gnome.Terminal.desktop',
+    'caramos-windows-transfer.desktop', 'caramos-update-center.desktop', 'org.x.Warpinator.desktop',
+    'simple-scan.desktop', 'xreader.desktop', 'caramos-help.desktop',
+];
+
+function fold(s) {
+    return (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D')
+        .toLowerCase();
+}
+
+// The A-to-Z group of an app name: Đ keeps its own group; Ă, Â, Ê, Ô, Ơ, Ư sit with their base letter.
+function letterOf(name) {
+    const c = (name || '').trim().charAt(0);
+    if (c === 'Đ' || c === 'đ') return 'Đ';
+    const base = c.normalize('NFD').charAt(0).toUpperCase();
+    return /[A-Z]/.test(base) ? base : '#';
+}
+
+// "5 phút trước", "2 giờ trước", "Hôm qua lúc 15:20", "3/12": how Windows 11 dates its recommendations.
+function ago(seconds) {
+    const now = Date.now() / 1000;
+    const d = now - seconds;
+    if (d < 60) return 'Vừa xong';
+    if (d < 3600) return `${Math.floor(d / 60)} phút trước`;
+    const then = new Date(seconds * 1000), today = new Date();
+    if (then.toDateString() === today.toDateString()) return `${Math.floor(d / 3600)} giờ trước`;
+    const yesterday = new Date(today);
+    yesterday.setDate(today.getDate() - 1);
+    const hm = `${then.getHours()}:${String(then.getMinutes()).padStart(2, '0')}`;
+    if (then.toDateString() === yesterday.toDateString()) return `Hôm qua lúc ${hm}`;
+    const year = then.getFullYear() !== today.getFullYear() ? `/${then.getFullYear()}` : '';
+    return `${then.getDate()}/${then.getMonth() + 1}${year}`;
+}
+
+function recentFiles(limit) {
+    let items;
+    try {
+        items = Gtk.RecentManager.get_default().get_items();
+    } catch (e) {
+        return [];
+    }
+    return items.filter(i => i.exists())
+        .sort((a, b) => b.get_modified() - a.get_modified())
+        .slice(0, limit);
+}
+
+var WinStart = class WinStart {
+    constructor(applet) {
+        this.applet = applet;
+        this.actor = null;
+    }
+
+    get isOpen() {
+        return this.actor !== null;
+    }
+
+    toggle() {
+        if (this.isOpen) this.close();
+        else this.open();
+    }
+
+    _animate() {
+        return global.settings.get_boolean('desktop-effects-on-menus');
+    }
+
+    _panelHeight() {
+        const panel = this.applet.panel;
+        return panel && panel.actor ? panel.actor.get_height() : 48;
+    }
+
+    // Every launchable app with its search text; settings panes are searched but not listed under "Tất cả".
+    _pool() {
+        const pool = [];
+        for (const app of Cinnamon.AppSystem.get_default().get_all()) {
+            if (app.get_nodisplay()) continue;
+            const info = app.get_app_info();
+            if (info && !info.should_show()) continue;
+            const id = app.get_id() || '';
+            const cats = (info && info.get_categories && info.get_categories()) || '';
+            // System Settings' own panes (display, colour, tablet...): Windows lists these under Settings, not apps.
+            const settings = id.startsWith('cinnamon-settings-') || cats.includes('X-Cinnamon-Settings-Panel');
+            const gen = info && info.get_generic_name ? info.get_generic_name() || '' : '';
+            const kw = info && info.get_keywords ? (info.get_keywords() || []).join(' ') : '';
+            pool.push({app, name: app.get_name(), settings,
+                       hay: fold(`${app.get_name()} ${gen} ${kw} ${id}`)});
+        }
+        pool.sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+        return pool;
+    }
+
+    open() {
+        if (this.isOpen) return;
+        const mon = Main.layoutManager.primaryMonitor;
+        this.mon = mon;
+        this.pool = this._pool();
+        this.rows = [];
+        this.selected = -1;
+        this._fit = [];
+
+        // A see-through layer over the whole screen: a click outside the menu closes it, as on Windows.
+        this.actor = new St.Widget({style_class: 'caramos-ws-catcher', reactive: true, x: mon.x, y: mon.y,
+                                    width: mon.width, height: mon.height});
+        const barH = this._panelHeight();
+        const height = Math.min(720, mon.height - barH - 24);
+        this.panel = new St.BoxLayout({style_class: 'caramos-ws', vertical: true, reactive: true,
+                                       width: WIDTH, height});
+        this.panel.set_position(Math.round((mon.width - WIDTH) / 2), mon.height - barH - 12 - height);
+        this.actor.add_child(this.panel);
+
+        const top = new St.BoxLayout({style_class: 'caramos-ws-top'});
+        this.search = new St.Entry({style_class: 'caramos-ws-search', hint_text: HINT, can_focus: true,
+                                    track_hover: true});
+        this.search.set_primary_icon(new St.Icon({icon_name: 'edit-find-symbolic', style_class: 'caramos-ws-search-icon'}));
+        top.add(this.search, {expand: true, x_fill: true, y_fill: false, y_align: St.Align.MIDDLE});
+        this.panel.add(top, {x_fill: true});
+        this.body = new St.BoxLayout({style_class: 'caramos-ws-body', vertical: true});
+        this.panel.add(this.body, {expand: true, x_fill: true, y_fill: true});
+        this.panel.add(this._footer(), {x_fill: true});
+
+        this.search.clutter_text.connect('text-changed', () => this._queueSearch());
+        this._connectPreedit();
+        this.search.clutter_text.connect('key-press-event', (a, e) => this._onKey(e));
+        this.search.clutter_text.connect('key-release-event', (a, e) => this._onKeyRelease(e));
+
+        // A flyout (power, account) closes on any click outside it; a click on its own button only closes it.
+        this.actor.connect('captured-event', (a, e) => {
+            if (e.type() !== Clutter.EventType.BUTTON_PRESS || !this._fly) return Clutter.EVENT_PROPAGATE;
+            const src = e.get_source();
+            if (this._fly.contains(src)) return Clutter.EVENT_PROPAGATE;
+            const onAnchor = this._flyAnchor && this._flyAnchor.contains(src);
+            this._closeFlyout();
+            return onAnchor ? Clutter.EVENT_STOP : Clutter.EVENT_PROPAGATE;
+        });
+        // Only a full click outside counts: the release of the click that opened it lands here too.
+        this.actor.connect('button-press-event', (a, e) => {
+            this._pressed = e.get_source() === this.actor;
+            return Clutter.EVENT_STOP;
+        });
+        this.actor.connect('button-release-event', (a, e) => {
+            if (this._pressed && e.get_source() === this.actor) this.close();
+            this._pressed = false;
+            return Clutter.EVENT_STOP;
+        });
+        this.actor.connect('key-press-event', (a, e) => this._onKey(e));
+        // Super closes it on release: closing on press would hand the release to Cinnamon, which opens it again.
+        this.actor.connect('key-release-event', (a, e) => this._onKeyRelease(e));
+
+        Main.uiGroup.add_child(this.actor);
+        this._home();
+        if (!Main.pushModal(this.actor)) {
+            this.actor.destroy();
+            this.actor = null;
+            return;
+        }
+        global.stage.set_key_focus(this.search);
+
+        if (this._animate()) {
+            this.panel.opacity = 0;
+            this.panel.translation_y = 48;
+            this.panel.ease({opacity: 255, translation_y: 0, duration: 240, mode: Clutter.AnimationMode.EASE_OUT_CUBIC});
+        }
+    }
+
+    close() {
+        if (!this.isOpen) return;
+        const actor = this.actor;
+        this.actor = null;
+        Main.popModal(actor);
+        this._disconnectPreedit();
+        if (this._searchId) {
+            GLib.source_remove(this._searchId);
+            this._searchId = 0;
+        }
+        this._fly = null;
+        this.rows = [];
+        this.scroll = null;
+        if (this._animate()) {
+            this.panel.ease({opacity: 0, translation_y: 32, duration: 150, mode: Clutter.AnimationMode.EASE_IN_QUAD,
+                             onComplete: () => actor.destroy()});
+        } else {
+            actor.destroy();
+        }
+    }
+
+    // ----- Views -----
+
+    _clearBody() {
+        this.body.destroy_all_children();
+        this.rows = [];
+        this.selected = -1;
+        this.scroll = null;
+        this._fit = [];
+    }
+
+    _home() {
+        this.view = 'home';
+        this._clearBody();
+        this.body.add(this._header('Đã ghim', 'Tất cả', () => this._all()), {x_fill: true});
+        const sys = Cinnamon.AppSystem.get_default();
+        const pins = PINS.map(id => sys.lookup_app(id)).filter(app => app).slice(0, COLS * ROWS);
+        const grid = new St.BoxLayout({style_class: 'caramos-ws-grid', vertical: true});
+        for (let r = 0; r * COLS < pins.length; r++) {
+            const row = new St.BoxLayout({});
+            pins.slice(r * COLS, (r + 1) * COLS).forEach(app => row.add(this._tile(app)));
+            grid.add(row);
+        }
+        this.body.add(grid);
+
+        this.body.add(this._header('Đề xuất', 'Thêm', () => this._more()), {x_fill: true});
+        const recent = recentFiles(COLS);
+        if (recent.length) {
+            const rec = new St.BoxLayout({style_class: 'caramos-ws-recs', vertical: true});
+            for (let r = 0; r * 2 < recent.length; r++) {
+                const row = new St.BoxLayout({});
+                recent.slice(r * 2, r * 2 + 2).forEach(info => row.add(this._recItem(info, (WIDTH - 2 * PAD) / 2)));
+                rec.add(row);
+            }
+            this.body.add(rec);
+        } else {
+            this.body.add(new St.Label({style_class: 'caramos-ws-empty', text: 'Tệp bạn mở gần đây sẽ hiện ở đây.'}),
+                          {x_fill: false, x_align: St.Align.START});
+        }
+        this._fitLabels();
+    }
+
+    _all() {
+        this.view = 'all';
+        this._clearBody();
+        this.body.add(this._header('Tất cả', 'Quay lại', () => this._home(), true), {x_fill: true});
+        const list = this._list();
+        let letter = null;
+        for (const entry of this.pool) {
+            if (entry.settings) continue;
+            const l = letterOf(entry.name);
+            if (l !== letter) {
+                letter = l;
+                list.add(new St.Label({style_class: 'caramos-ws-letter', text: l}), {x_fill: false, x_align: St.Align.START});
+            }
+            list.add(this._row(entry.app.create_icon_texture(24), entry.name, () => this._launchApp(entry.app)),
+                     {x_fill: true});
+        }
+    }
+
+    _more() {
+        this.view = 'more';
+        this._clearBody();
+        this.body.add(this._header('Đề xuất', 'Quay lại', () => this._home(), true), {x_fill: true});
+        const list = this._list();
+        const recent = recentFiles(40);
+        if (!recent.length) {
+            list.add(new St.Label({style_class: 'caramos-ws-empty', text: 'Tệp bạn mở gần đây sẽ hiện ở đây.'}));
+        }
+        for (const info of recent) {
+            list.add(this._row(this._fileIcon(info, 24), info.get_display_name(), () => this._openUri(info.get_uri()),
+                               ago(info.get_modified())), {x_fill: true});
+        }
+    }
+
+    _results(q) {
+        this.view = 'search';
+        this._clearBody();
+        const words = q.split(/\s+/);
+        const match = hay => words.every(w => hay.includes(w));
+        const byName = list => {
+            const starts = [], rest = [];
+            for (const e of list) (fold(e.name).startsWith(words[0]) ? starts : rest).push(e);
+            return starts.concat(rest);
+        };
+        const apps = byName(this.pool.filter(e => !e.settings && match(e.hay))).slice(0, 10);
+        const settings = byName(this.pool.filter(e => e.settings && match(e.hay))).slice(0, 6);
+        const files = recentFiles(60).filter(i => match(fold(i.get_display_name()))).slice(0, 6);
+        const list = this._list();
+        if (!apps.length && !settings.length && !files.length) {
+            list.add(new St.Label({style_class: 'caramos-ws-empty', text: 'Không tìm thấy kết quả nào.'}));
+            return;
+        }
+        const group = (title, items, make) => {
+            if (!items.length) return;
+            list.add(new St.Label({style_class: 'caramos-ws-group', text: title}), {x_fill: false, x_align: St.Align.START});
+            items.forEach(i => list.add(make(i), {x_fill: true}));
+        };
+        group('Ứng dụng', apps, e => this._row(e.app.create_icon_texture(24), e.name, () => this._launchApp(e.app)));
+        group('Cài đặt', settings, e => this._row(e.app.create_icon_texture(24), e.name, () => this._launchApp(e.app)));
+        group('Tệp', files, i => this._row(this._fileIcon(i, 24), i.get_display_name(), () => this._openUri(i.get_uri()),
+                                           ago(i.get_modified())));
+        this._select(0);
+    }
+
+    // ----- Parts -----
+
+    _header(title, action, callback, back) {
+        const row = new St.BoxLayout({style_class: 'caramos-ws-header'});
+        row.add(new St.Label({style_class: 'caramos-ws-title', text: title}),
+                {expand: true, x_fill: false, x_align: St.Align.START, y_fill: false, y_align: St.Align.MIDDLE});
+        const button = new St.Button({style_class: 'caramos-ws-more', reactive: true, track_hover: true});
+        const box = new St.BoxLayout({style_class: 'caramos-ws-more-box'});
+        const icon = new St.Icon({icon_name: back ? 'go-previous-symbolic' : 'go-next-symbolic', icon_size: 12,
+                                  style_class: 'caramos-ws-more-icon'});
+        const label = new St.Label({style_class: 'caramos-ws-more-label', text: action});
+        if (back) box.add(icon, {y_fill: false, y_align: St.Align.MIDDLE});
+        box.add(label, {y_fill: false, y_align: St.Align.MIDDLE});
+        if (!back) box.add(icon, {y_fill: false, y_align: St.Align.MIDDLE});
+        button.set_child(box);
+        button.connect('clicked', callback);
+        row.add(button, {x_fill: false, y_fill: false, y_align: St.Align.MIDDLE});
+        return row;
+    }
+
+    _tile(app) {
+        const button = new St.Button({style_class: 'caramos-ws-tile', reactive: true, track_hover: true,
+                                      width: CELL_W, height: CELL_H});
+        const box = new St.BoxLayout({vertical: true, style_class: 'caramos-ws-tile-box'});
+        box.add(app.create_icon_texture(32), {x_fill: false, x_align: St.Align.MIDDLE, y_fill: false});
+        const lines = [0, 1].map(() => {
+            const label = new St.Label({style_class: 'caramos-ws-tile-label', text: ''});
+            label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+            box.add(label, {x_fill: false, x_align: St.Align.MIDDLE});
+            return label;
+        });
+        lines[1].add_style_class_name('caramos-ws-tile-label2');
+        button.set_child(box);
+        button.connect('clicked', () => this._launchApp(app));
+        button._activate = () => this._launchApp(app);
+        this.rows.push(button);
+        this._fit.push({lines, text: app.get_name()});
+        return button;
+    }
+
+    // Windows 11 lets a pinned name take two lines: break it after the last word that fits the first line and
+    // ellipsize the rest on the second. Measured once the labels are on stage, where the theme's font applies.
+    _fitLabels() {
+        const max = CELL_W - 10;
+        for (const {lines, text} of this._fit) {
+            const [first, second] = lines;
+            // Pango measures directly: a label's preferred width stays cached until the next relayout.
+            first.ensure_style();
+            const font = first.get_theme_node().get_font();
+            const width = t => {
+                const layout = first.clutter_text.create_pango_layout(t);
+                layout.set_font_description(font);
+                return layout.get_pixel_size()[0];
+            };
+            const words = text.split(' ');
+            let cut = words.length;
+            if (width(text) > max) {
+                // Vietnamese words are syllables, so the most even break keeps compounds together ("Cài đặt /
+                // Hệ thống", "Máy tính / bỏ túi"); when no break fits both lines, fill the first and ellipsize.
+                let best = Infinity;
+                cut = 0;
+                for (let i = 1; i < words.length; i++) {
+                    const a = width(words.slice(0, i).join(' ')), b = width(words.slice(i).join(' '));
+                    if (a <= max && b <= max && Math.max(a, b) < best) {
+                        best = Math.max(a, b);
+                        cut = i;
+                    }
+                }
+                if (!cut) {
+                    for (let i = 1; i < words.length && width(words.slice(0, i).join(' ')) <= max; i++) cut = i;
+                }
+            }
+            if (cut === 0) cut = 1;  // one long word: it takes the first line, ellipsized
+            first.text = words.slice(0, cut).join(' ');
+            second.text = words.slice(cut).join(' ');
+            for (const label of lines) {
+                if (width(label.text) > max) label.set_width(max);
+                label.clutter_text.line_alignment = Pango.Alignment.CENTER;
+            }
+            second.visible = second.text !== '';
+        }
+        this._fit = [];
+    }
+
+    _recItem(info, width) {
+        const button = new St.Button({style_class: 'caramos-ws-rec', reactive: true, track_hover: true, width,
+                                      x_fill: true, x_align: St.Align.START});
+        const box = new St.BoxLayout({style_class: 'caramos-ws-rec-box'});
+        box.add(this._fileIcon(info, 32), {y_fill: false, y_align: St.Align.MIDDLE});
+        const text = new St.BoxLayout({vertical: true});
+        const name = new St.Label({style_class: 'caramos-ws-rec-name', text: info.get_display_name()});
+        name.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+        text.add(name, {x_fill: true});
+        text.add(new St.Label({style_class: 'caramos-ws-rec-time', text: ago(info.get_modified())}), {x_fill: true});
+        box.add(text, {expand: true, x_fill: true, y_fill: false, y_align: St.Align.MIDDLE});
+        button.set_child(box);
+        button.connect('clicked', () => this._openUri(info.get_uri()));
+        return button;
+    }
+
+    _fileIcon(info, size) {
+        const gicon = info.get_gicon();
+        return gicon ? new St.Icon({gicon, icon_size: size}) : new St.Icon({icon_name: 'text-x-generic', icon_size: size});
+    }
+
+    _list() {
+        const scroll = new St.ScrollView({style_class: 'caramos-ws-scroll vfade', x_fill: true, y_fill: true});
+        scroll.set_policy(St.PolicyType.NEVER, St.PolicyType.AUTOMATIC);
+        const box = new St.BoxLayout({style_class: 'caramos-ws-list', vertical: true});
+        scroll.add_actor(box);
+        this.body.add(scroll, {expand: true, x_fill: true, y_fill: true});
+        this.scroll = scroll;
+        return box;
+    }
+
+    _row(icon, text, callback, sub) {
+        const button = new St.Button({style_class: 'caramos-ws-row', reactive: true, track_hover: true,
+                                      x_fill: true, x_align: St.Align.START});
+        const box = new St.BoxLayout({style_class: 'caramos-ws-row-box'});
+        box.add(icon, {y_fill: false, y_align: St.Align.MIDDLE});
+        const label = new St.Label({style_class: 'caramos-ws-row-label', text});
+        label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+        box.add(label, {expand: true, x_fill: true, y_fill: false, y_align: St.Align.MIDDLE});
+        if (sub) box.add(new St.Label({style_class: 'caramos-ws-row-sub', text: sub}), {y_fill: false, y_align: St.Align.MIDDLE});
+        button.set_child(box);
+        button.connect('clicked', callback);
+        button._activate = callback;
+        this.rows.push(button);
+        return button;
+    }
+
+    _footer() {
+        const foot = new St.BoxLayout({style_class: 'caramos-ws-foot'});
+        const user = new St.Button({style_class: 'caramos-ws-user', reactive: true, track_hover: true});
+        const box = new St.BoxLayout({});
+        // A round avatar as on Windows 11: the user's picture, or a person on a soft grey disc.
+        const face = GLib.build_filenamev([GLib.get_home_dir(), '.face']);
+        let avatar;
+        if (GLib.file_test(face, GLib.FileTest.EXISTS)) {
+            avatar = new St.Bin({style_class: 'caramos-ws-avatar caramos-ws-avatar-photo'});
+            avatar.style = `background-image: url("file://${face}"); background-size: cover;`;
+        } else {
+            avatar = new St.DrawingArea({style_class: 'caramos-ws-avatar'});
+            avatar.connect('repaint', area => this._drawPerson(area));
+        }
+        box.add(avatar, {y_fill: false, y_align: St.Align.MIDDLE});
+        box.add(new St.Label({style_class: 'caramos-ws-name', text: GLib.get_real_name() || GLib.get_user_name()}),
+                {y_fill: false, y_align: St.Align.MIDDLE});
+        user.set_child(box);
+        // Windows 11's account menu and power menu; restart and shut down act at once, as there.
+        user.connect('clicked', () => this._flyout(user, [
+            [null, 'Đổi cài đặt tài khoản', 'cinnamon-settings user'],
+            [null, 'Khóa', 'cinnamon-screensaver-command --lock'],
+            [null, 'Đăng xuất', 'cinnamon-session-quit --logout --no-prompt'],
+        ], false));
+        foot.add(user, {expand: true, x_fill: false, x_align: St.Align.START, y_fill: false, y_align: St.Align.MIDDLE});
+        const power = new St.Button({style_class: 'caramos-ws-power', reactive: true, track_hover: true,
+                                     child: new St.Icon({icon_name: 'system-shutdown-symbolic', icon_size: 16})});
+        power.connect('clicked', () => this._flyout(power, [
+            [SLEEP_ICON, 'Ngủ', 'systemctl suspend'],
+            ['system-shutdown-symbolic', 'Tắt máy', 'cinnamon-session-quit --power-off --no-prompt'],
+            ['system-reboot-symbolic', 'Khởi động lại', 'cinnamon-session-quit --reboot --no-prompt'],
+        ], true));
+        foot.add(power, {x_fill: false, y_fill: false, y_align: St.Align.MIDDLE});
+        return foot;
+    }
+
+    _drawPerson(area) {
+        const cr = area.get_context();
+        const [w, h] = area.get_surface_size();
+        const node = area.get_theme_node();
+        const [, disc] = node.lookup_color('-caramos-disc', false);
+        const person = node.get_foreground_color();
+        const rgba = c => cr.setSourceRGBA(c.red / 255, c.green / 255, c.blue / 255, c.alpha / 255);
+        const r = Math.min(w, h) / 2;
+        cr.arc(w / 2, h / 2, r, 0, 2 * Math.PI);
+        rgba(disc);
+        cr.fillPreserve();
+        cr.clip();
+        rgba(person);
+        cr.arc(w / 2, h * 0.39, r * 0.36, 0, 2 * Math.PI);
+        cr.fill();
+        cr.save();
+        cr.translate(w / 2, h * 1.02);
+        cr.scale(r * 0.70, r * 0.52);
+        cr.arc(0, 0, 1, 0, 2 * Math.PI);
+        cr.restore();
+        cr.fill();
+        cr.$dispose();
+    }
+
+    _flyout(anchor, items, alignRight) {
+        this._closeFlyout();
+        const fly = new St.BoxLayout({style_class: 'caramos-ws-flyout', vertical: true, reactive: true});
+        for (const [icon, text, command] of items) {
+            const gicon = icon && icon.startsWith('/') ? new Gio.FileIcon({file: Gio.File.new_for_path(icon)}) : null;
+            const button = new St.Button({style_class: 'caramos-ws-flyout-item', reactive: true, track_hover: true,
+                                          x_fill: true, x_align: St.Align.START});
+            const row = new St.BoxLayout({style_class: 'caramos-ws-flyout-row'});
+            if (icon) {
+                row.add(gicon ? new St.Icon({gicon, icon_size: 16}) : new St.Icon({icon_name: icon, icon_size: 16}),
+                        {y_fill: false, y_align: St.Align.MIDDLE});
+            }
+            row.add(new St.Label({text}), {y_fill: false, y_align: St.Align.MIDDLE});
+            button.set_child(row);
+            button.connect('clicked', () => {
+                this.close();
+                Util.spawnCommandLine(command);
+            });
+            fly.add(button, {x_fill: true});
+        }
+        this.actor.add_child(fly);
+        const [ax, ay] = anchor.get_transformed_position();
+        const [, w] = fly.get_preferred_width(-1);
+        const [, h] = fly.get_preferred_height(w);
+        const x = alignRight ? ax + anchor.width - w : ax;
+        fly.set_position(Math.round(x - this.mon.x), Math.round(ay - this.mon.y - h - 6));
+        this._fly = fly;
+        this._flyAnchor = anchor;
+    }
+
+    _closeFlyout() {
+        if (this._fly) this._fly.destroy();
+        this._fly = null;
+        this._flyAnchor = null;
+    }
+
+    // ----- Actions -----
+
+    _launchApp(app) {
+        this.close();
+        app.activate();
+    }
+
+    _openUri(uri) {
+        this.close();
+        try {
+            Gio.AppInfo.launch_default_for_uri(uri, global.create_app_launch_context(0, -1));
+        } catch (e) {
+            global.logError(`caramos-winstart: cannot open ${uri}: ${e.message}`);
+        }
+    }
+
+    // ----- Search (with Vietnamese typing) -----
+
+    // Lotus holds the word being typed as preedit: drawn in the box but not its text until a space or Enter, so
+    // text-changed alone would search nothing while a word is typed. Its IBus context has the preedit signals.
+    _connectPreedit() {
+        this._preedit = '';
+        const ctx = Main.inputMethod && Main.inputMethod._context;
+        if (!ctx) return;
+        this._imContext = ctx;
+        this._imIds = [
+            ctx.connect('update-preedit-text', (c, text, pos, visible) => this._setPreedit(visible ? text.get_text() : '')),
+            ctx.connect('show-preedit-text', () => this._setPreedit(Main.inputMethod._preeditStr || '')),
+            ctx.connect('hide-preedit-text', () => this._setPreedit('')),
+            ctx.connect('commit-text', () => this._setPreedit('')),
+        ];
+    }
+
+    _disconnectPreedit() {
+        if (this._imContext) this._imIds.forEach(id => this._imContext.disconnect(id));
+        this._imContext = null;
+        this._imIds = [];
+        this._preedit = '';
+    }
+
+    _setPreedit(text) {
+        if (!this.isOpen || text === this._preedit) return;
+        this._preedit = text;
+        this.search.hint_text = text ? '' : HINT;
+        this._queueSearch();
+    }
+
+    _queueSearch() {
+        if (this._searchId) return;
+        this._searchId = GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+            this._searchId = 0;
+            if (this.isOpen) this._onSearch();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _onSearch() {
+        this._closeFlyout();
+        const q = fold((this.search.get_text() + (this._preedit || '')).trim());
+        if (q) this._results(q);
+        else if (this.view === 'search') this._home();
+    }
+
+    _clearSearch() {
+        const im = Main.inputMethod;
+        if (this._preedit && im) {
+            if (im._context) im._context.reset();
+            im.set_preedit_text(null, 0);
+            im._preeditStr = '';
+        }
+        this.search.set_text('');
+        this._setPreedit('');
+    }
+
+    // ----- Keyboard -----
+
+    _select(index) {
+        if (this.selected >= 0 && this.rows[this.selected]) this.rows[this.selected].remove_style_pseudo_class('selected');
+        this.selected = index;
+        const item = this.rows[index];
+        if (index < 0 || !item) return;
+        item.add_style_pseudo_class('selected');
+        if (!this.scroll) return;
+        const bar = this.scroll.get_vscroll_bar();
+        const adj = bar && bar.get_adjustment();
+        if (!adj) return;
+        const box = item.get_allocation_box();
+        if (box.y1 < adj.value) adj.value = box.y1;
+        else if (box.y2 > adj.value + adj.page_size) adj.value = box.y2 - adj.page_size;
+    }
+
+    _onKey(event) {
+        const sym = event.get_key_symbol();
+        if (sym === Clutter.KEY_Escape) {
+            if (this._fly) this._closeFlyout();
+            else if (this.search.get_text() || this._preedit) this._clearSearch();
+            else if (this.view !== 'home') this._home();
+            else this.close();
+            return Clutter.EVENT_STOP;
+        }
+        if (sym === Clutter.KEY_Super_L || sym === Clutter.KEY_Super_R) return Clutter.EVENT_STOP;
+        const n = this.rows.length;
+        const grid = this.view === 'home';
+        const keys = grid
+            ? {[Clutter.KEY_Right]: 1, [Clutter.KEY_Left]: -1, [Clutter.KEY_Down]: COLS, [Clutter.KEY_Up]: -COLS}
+            : {[Clutter.KEY_Down]: 1, [Clutter.KEY_Up]: -1};
+        const move = keys[sym];
+        if (move !== undefined && n) {
+            const from = this.selected < 0 ? (move > 0 ? -1 : n) : this.selected;
+            const to = from + move;
+            if (to >= 0 && to < n) this._select(to);
+            return Clutter.EVENT_STOP;
+        }
+        // Enter opens the selection, or the first result while searching (on Windows, Enter on the empty Start
+        // does nothing).
+        const pick = this.selected >= 0 ? this.selected : this.view === 'search' ? 0 : -1;
+        if ((sym === Clutter.KEY_Return || sym === Clutter.KEY_KP_Enter) && n && pick >= 0) {
+            this.rows[pick]._activate();
+            return Clutter.EVENT_STOP;
+        }
+        return Clutter.EVENT_PROPAGATE;
+    }
+
+    _onKeyRelease(event) {
+        const sym = event.get_key_symbol();
+        if (sym === Clutter.KEY_Super_L || sym === Clutter.KEY_Super_R) {
+            this.close();
+            return Clutter.EVENT_STOP;
+        }
+        return Clutter.EVENT_PROPAGATE;
+    }
+
+    destroy() {
+        this.close();
+    }
+};

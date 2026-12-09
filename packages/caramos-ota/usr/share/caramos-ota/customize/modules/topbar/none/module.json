@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "slot": "topbar",
+  "id": "none",
+  "name": {
+    "vi": "Không có",
+    "en": "Không có"
+  },
+  "description": {
+    "vi": "Chỉ một thanh ở đáy",
+    "en": "Chỉ một thanh ở đáy"
+  }
+}

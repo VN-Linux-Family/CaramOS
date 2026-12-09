@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "slot": "start-menu",
+  "id": "launchpad",
+  "name": {
+    "vi": "Launchpad",
+    "en": "Launchpad"
+  },
+  "description": {
+    "vi": "Lưới ứng dụng toàn màn hình trên nền mờ, như macOS",
+    "en": "Lưới ứng dụng toàn màn hình trên nền mờ, như macOS"
+  },
+  "hooks": [
+    "launchpad"
+  ],
+  "css": "style.css"
+}

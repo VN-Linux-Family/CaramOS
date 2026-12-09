@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "slot": "cursor",
+  "id": "dmz",
+  "name": {
+    "vi": "DMZ trắng",
+    "en": "DMZ trắng"
+  },
+  "set": "DMZ-White",
+  "preview_cursor": "DMZ-White"
+}

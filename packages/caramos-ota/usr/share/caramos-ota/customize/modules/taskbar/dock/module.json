@@ -1,0 +1,198 @@
+{
+  "schema": 1,
+  "slot": "taskbar",
+  "id": "dock",
+  "name": {
+    "vi": "Dock",
+    "en": "Dock"
+  },
+  "description": {
+    "vi": "Kệ kính nổi giữa đáy màn hình, như macOS",
+    "en": "Kệ kính nổi giữa đáy màn hình, như macOS"
+  },
+  "layout": {
+    "panel": "bottom",
+    "center": [
+      "tasks",
+      "separator",
+      "launchers"
+    ],
+    "right": [
+      "tray",
+      "printers",
+      "notifications",
+      "help",
+      "control-center",
+      "clock"
+    ],
+    "left": [
+      "start"
+    ]
+  },
+  "options": [
+    {
+      "key": "icon",
+      "type": "int",
+      "label": {
+        "vi": "Cỡ biểu tượng",
+        "en": "Cỡ biểu tượng"
+      },
+      "default": 60,
+      "min": 40,
+      "max": 80,
+      "step": 4,
+      "unit": "px"
+    },
+    {
+      "key": "radius",
+      "type": "int",
+      "label": {
+        "vi": "Bo góc",
+        "en": "Bo góc"
+      },
+      "default": 24,
+      "min": 0,
+      "max": 32,
+      "unit": "px"
+    },
+    {
+      "key": "transparency",
+      "type": "int",
+      "label": {
+        "vi": "Độ trong suốt",
+        "en": "Độ trong suốt"
+      },
+      "default": {
+        "light": 64,
+        "dark": 52
+      },
+      "min": 0,
+      "max": 90,
+      "unit": "%"
+    },
+    {
+      "key": "indicator",
+      "type": "choice",
+      "label": {
+        "vi": "Dấu ứng dụng đang mở",
+        "en": "Dấu ứng dụng đang mở"
+      },
+      "default": "dot",
+      "choices": [
+        {
+          "value": "dot",
+          "label": {
+            "vi": "Chấm",
+            "en": "Chấm"
+          }
+        },
+        {
+          "value": "none",
+          "label": {
+            "vi": "Không",
+            "en": "Không"
+          }
+        }
+      ]
+    },
+    {
+      "key": "trash",
+      "type": "switch",
+      "label": {
+        "vi": "Thùng rác ở cuối dock",
+        "en": "Thùng rác ở cuối dock"
+      },
+      "default": true
+    },
+    {
+      "key": "glass",
+      "type": "choice",
+      "label": {
+        "vi": "Nhấn góc (viền kính 3D)",
+        "en": "Nhấn góc (viền kính 3D)"
+      },
+      "default": "soft",
+      "choices": [
+        {
+          "value": "none",
+          "label": {
+            "vi": "Không",
+            "en": "Không"
+          }
+        },
+        {
+          "value": "soft",
+          "label": {
+            "vi": "Nhẹ",
+            "en": "Nhẹ"
+          }
+        },
+        {
+          "value": "strong",
+          "label": {
+            "vi": "Rõ",
+            "en": "Rõ"
+          }
+        }
+      ]
+    },
+    {
+      "key": "color",
+      "type": "color",
+      "label": {
+        "vi": "Màu kính",
+        "en": "Màu kính"
+      },
+      "default": {
+        "light": "#ffffff",
+        "dark": "#262827"
+      },
+      "advanced": true
+    },
+    {
+      "key": "autohide",
+      "type": "choice",
+      "label": {
+        "vi": "Tự ẩn",
+        "en": "Tự ẩn"
+      },
+      "default": "intel",
+      "advanced": true,
+      "choices": [
+        {
+          "value": "false",
+          "label": {
+            "vi": "Không",
+            "en": "Không"
+          }
+        },
+        {
+          "value": "intel",
+          "label": {
+            "vi": "Khi cửa sổ chạm vào",
+            "en": "Khi cửa sổ chạm vào"
+          }
+        },
+        {
+          "value": "true",
+          "label": {
+            "vi": "Luôn ẩn",
+            "en": "Luôn ẩn"
+          }
+        }
+      ]
+    }
+  ],
+  "panel": {
+    "height": "icon + 24",
+    "zones": [
+      "icon",
+      "icon",
+      "icon",
+      20,
+      20,
+      16
+    ]
+  },
+  "css": "style.css"
+}

@@ -1,0 +1,143 @@
+{
+  "schema": 1,
+  "slot": "windows",
+  "id": "mactahoe",
+  "name": {
+    "vi": "Kiểu macOS",
+    "en": "Kiểu macOS"
+  },
+  "description": {
+    "vi": "Nút tròn đỏ vàng xanh, góc bo lớn, menu trắng đục",
+    "en": "Nút tròn đỏ vàng xanh, góc bo lớn, menu trắng đục"
+  },
+  "options": [
+    {
+      "key": "buttons",
+      "type": "choice",
+      "label": {
+        "vi": "Nút đóng, thu nhỏ",
+        "en": "Nút đóng, thu nhỏ"
+      },
+      "default": "right",
+      "choices": [
+        {
+          "value": "right",
+          "label": {
+            "vi": "Bên phải",
+            "en": "Bên phải"
+          }
+        },
+        {
+          "value": "left",
+          "label": {
+            "vi": "Bên trái",
+            "en": "Bên trái"
+          }
+        }
+      ]
+    },
+    {
+      "key": "title",
+      "type": "choice",
+      "label": {
+        "vi": "Chữ tiêu đề",
+        "en": "Chữ tiêu đề"
+      },
+      "default": "caramos",
+      "choices": [
+        {
+          "value": "caramos",
+          "label": {
+            "vi": "Như CaramOS",
+            "en": "Như CaramOS"
+          }
+        },
+        {
+          "value": "Be Vietnam Pro SemiBold 10",
+          "label": {
+            "vi": "Đậm",
+            "en": "Đậm"
+          }
+        },
+        {
+          "value": "Be Vietnam Pro 9.5",
+          "label": {
+            "vi": "Thường, nhỏ",
+            "en": "Thường, nhỏ"
+          }
+        }
+      ]
+    },
+    {
+      "key": "shadow",
+      "type": "choice",
+      "label": {
+        "vi": "Bóng cửa sổ",
+        "en": "Bóng cửa sổ"
+      },
+      "default": "caramos",
+      "choices": [
+        {
+          "value": "caramos",
+          "label": {
+            "vi": "Như CaramOS",
+            "en": "Như CaramOS"
+          }
+        },
+        {
+          "value": "soft",
+          "label": {
+            "vi": "Lớn và mềm",
+            "en": "Lớn và mềm"
+          }
+        },
+        {
+          "value": "medium",
+          "label": {
+            "vi": "Vừa",
+            "en": "Vừa"
+          }
+        }
+      ]
+    }
+  ],
+  "set": {
+    "light": {
+      "theme": "caramos-mactahoe-light",
+      "font": "Be Vietnam Pro 10"
+    },
+    "dark": {
+      "theme": "caramos-mactahoe-dark",
+      "font": "Be Vietnam Pro 10"
+    }
+  },
+  "palette": {
+    "light": {
+      "TEXT": "#1d1d1f",
+      "SUBTEXT": "rgba(60, 60, 67, 0.70)",
+      "HOVER": "rgba(0, 0, 0, 0.08)",
+      "SEL": "rgba(0, 0, 0, 0.07)",
+      "FOCUS": "rgba(0, 0, 0, 0.05)",
+      "ACCENT": "#0088ff",
+      "ONACCENT": "#ffffff",
+      "MENUBG": "rgba(255, 255, 255, 0.98)",
+      "MENULINE": "rgba(0, 0, 0, 0.10)",
+      "MENUSHADOW": "0.20",
+      "LINE": "rgba(0, 0, 0, 0.08)"
+    },
+    "dark": {
+      "TEXT": "#f5f5f7",
+      "SUBTEXT": "rgba(235, 235, 245, 0.62)",
+      "HOVER": "rgba(255, 255, 255, 0.12)",
+      "SEL": "rgba(255, 255, 255, 0.10)",
+      "FOCUS": "rgba(255, 255, 255, 0.06)",
+      "ACCENT": "#0a84ff",
+      "ONACCENT": "#ffffff",
+      "MENUBG": "rgba(36, 37, 38, 0.97)",
+      "MENULINE": "rgba(255, 255, 255, 0.10)",
+      "MENUSHADOW": "0.45",
+      "LINE": "rgba(255, 255, 255, 0.10)"
+    }
+  },
+  "css": "style.css"
+}

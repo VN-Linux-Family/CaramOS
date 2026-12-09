@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "slot": "icons",
+  "id": "mint",
+  "name": {
+    "vi": "Mint-Y",
+    "en": "Mint-Y"
+  },
+  "description": {
+    "vi": "Icon của Linux Mint",
+    "en": "Icon của Linux Mint"
+  },
+  "set": {
+    "light": "Mint-Y",
+    "dark": "Mint-Y"
+  },
+  "preview_icons": [
+    "folder",
+    "user-home",
+    "firefox",
+    "utilities-terminal",
+    "accessories-calculator",
+    "accessories-text-editor",
+    "preferences-system",
+    "user-trash"
+  ]
+}

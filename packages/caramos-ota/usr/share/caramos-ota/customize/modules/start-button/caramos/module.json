@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "slot": "start-button",
+  "id": "caramos",
+  "name": {
+    "vi": "Như CaramOS",
+    "en": "Như CaramOS"
+  },
+  "description": {
+    "vi": "Logo khế của CaramOS",
+    "en": "Logo khế của CaramOS"
+  }
+}

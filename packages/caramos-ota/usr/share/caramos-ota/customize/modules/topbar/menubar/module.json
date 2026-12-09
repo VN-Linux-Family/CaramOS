@@ -1,0 +1,143 @@
+{
+  "schema": 1,
+  "slot": "topbar",
+  "id": "menubar",
+  "name": {
+    "vi": "Thanh trên",
+    "en": "Thanh trên"
+  },
+  "description": {
+    "vi": "Thanh mảnh trên cùng có Start, tên ứng dụng, khay và giờ, như macOS",
+    "en": "Thanh mảnh trên cùng có Start, tên ứng dụng, khay và giờ, như macOS"
+  },
+  "layout": {
+    "panel": "top",
+    "left": [
+      "start",
+      "appname"
+    ],
+    "right": [
+      "tray",
+      "printers",
+      "notifications",
+      "help",
+      "control-center",
+      "clock"
+    ]
+  },
+  "moves": {
+    "start_here": [
+      "start"
+    ],
+    "tray_here": [
+      "tray",
+      "printers",
+      "notifications",
+      "help",
+      "control-center",
+      "clock"
+    ]
+  },
+  "options": [
+    {
+      "key": "start_here",
+      "type": "switch",
+      "label": {
+        "vi": "Nút Start ở thanh trên",
+        "en": "Nút Start ở thanh trên"
+      },
+      "default": true
+    },
+    {
+      "key": "tray_here",
+      "type": "switch",
+      "label": {
+        "vi": "Khay, Control Center và giờ ở thanh trên",
+        "en": "Khay, Control Center và giờ ở thanh trên"
+      },
+      "default": true
+    },
+    {
+      "key": "height",
+      "type": "int",
+      "label": {
+        "vi": "Chiều cao",
+        "en": "Chiều cao"
+      },
+      "default": 26,
+      "min": 22,
+      "max": 36,
+      "step": 2,
+      "unit": "px"
+    },
+    {
+      "key": "transparency",
+      "type": "int",
+      "label": {
+        "vi": "Độ trong suốt",
+        "en": "Độ trong suốt"
+      },
+      "default": 100,
+      "min": 0,
+      "max": 100,
+      "unit": "%"
+    },
+    {
+      "key": "appname",
+      "type": "switch",
+      "label": {
+        "vi": "Tên ứng dụng đang dùng",
+        "en": "Tên ứng dụng đang dùng"
+      },
+      "default": true
+    },
+    {
+      "key": "bold",
+      "type": "switch",
+      "label": {
+        "vi": "Tên ứng dụng chữ đậm",
+        "en": "Tên ứng dụng chữ đậm"
+      },
+      "default": true,
+      "advanced": true
+    },
+    {
+      "key": "color",
+      "type": "color",
+      "label": {
+        "vi": "Màu nền",
+        "en": "Màu nền"
+      },
+      "default": {
+        "light": "#ffffff",
+        "dark": "#000000"
+      },
+      "advanced": true
+    },
+    {
+      "key": "fg",
+      "type": "color",
+      "label": {
+        "vi": "Màu chữ",
+        "en": "Màu chữ"
+      },
+      "default": {
+        "light": "#1d1d1f",
+        "dark": "#f5f5f7"
+      },
+      "advanced": true
+    }
+  ],
+  "panel": {
+    "height": "height",
+    "zones": [
+      18,
+      16,
+      16,
+      16,
+      16,
+      16
+    ]
+  },
+  "css": "style.css"
+}

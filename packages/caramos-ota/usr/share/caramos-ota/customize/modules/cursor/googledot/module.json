@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "slot": "cursor",
+  "id": "googledot",
+  "name": {
+    "vi": "Chấm Google",
+    "en": "Chấm Google"
+  },
+  "set": "GoogleDot-Black",
+  "preview_cursor": "GoogleDot-Black"
+}

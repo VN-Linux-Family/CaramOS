@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "slot": "control-center",
+  "id": "win11",
+  "name": {
+    "vi": "Kiểu Windows 11",
+    "en": "Kiểu Windows 11"
+  },
+  "description": {
+    "vi": "Ô vuông bo 6 px, màu nhấn khi bật, thanh trượt mảnh",
+    "en": "Ô vuông bo 6 px, màu nhấn khi bật, thanh trượt mảnh"
+  },
+  "accent": "blue",
+  "vars": {
+    "light": {
+      "CCBG": "rgba(243, 243, 243, 0.99)",
+      "CCTILE": "rgba(255, 255, 255, 0.75)",
+      "CCTILELINE": "rgba(0, 0, 0, 0.07)",
+      "ONACCENTLINE": "rgba(255, 255, 255, 0.30)",
+      "CCTRACK": "rgba(0, 0, 0, 0.42)"
+    },
+    "dark": {
+      "CCBG": "rgba(44, 44, 44, 0.99)",
+      "CCTILE": "rgba(255, 255, 255, 0.06)",
+      "CCTILELINE": "rgba(255, 255, 255, 0.07)",
+      "ONACCENTLINE": "rgba(0, 0, 0, 0.22)",
+      "CCTRACK": "rgba(255, 255, 255, 0.54)"
+    }
+  },
+  "css": "style.css"
+}

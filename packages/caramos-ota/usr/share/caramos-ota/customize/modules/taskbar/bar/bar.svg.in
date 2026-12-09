@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="@{ 2 * (float + max(radius, 2)) + 4 }@" height="@{ height + 2 * float }@">
+  <defs><filter id="s" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="@{ max(1, float / 3) }@"/></filter></defs>
+  <rect x="@float@" y="@{ float + 1 }@" width="@{ 2 * max(radius, 2) + 4 }@" height="@height@" rx="@radius@"
+        fill="#000000" fill-opacity="@{ 0.10 if VARIANT == 'light' else 0.30 }@" filter="url(#s)"/>
+  <rect x="@{ float + 0.5 }@" y="@{ float + 0.5 }@" width="@{ 2 * max(radius, 2) + 3 }@" height="@{ height - 1 }@" rx="@radius@"
+        fill="@color@" fill-opacity="@{ 1 - transparency / 100 }@" stroke="@LINE@" stroke-width="1"/>
+/*@if glass != 'none'@*/
+  <defs>
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="@{ 1.0 if glass == 'strong' else 0.8 }@"/>
+      <stop offset="0.22" stop-color="#ffffff" stop-opacity="@{ 0.22 if glass == 'strong' else 0.12 }@"/>
+      <stop offset="0.78" stop-color="#ffffff" stop-opacity="@{ 0.18 if glass == 'strong' else 0.08 }@"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="@{ 0.8 if glass == 'strong' else 0.55 }@"/>
+    </linearGradient>
+    <linearGradient id="rim-lens" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="@{ 0.5 if glass == 'strong' else 0.3 }@"/>
+      <stop offset="0.35" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="0.7" stop-color="#000000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="@{ 0.14 if glass == 'strong' else 0.08 }@"/>
+    </linearGradient>
+    <radialGradient id="rim-glint">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="@{ 0.55 if glass == 'strong' else 0.3 }@"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="rim-glint2">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="@{ 0.35 if glass == 'strong' else 0.18 }@"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+/*@end@*/
+/*@if glass != 'none'@*/
+  <clipPath id="rim-clip"><rect x="@{ float }@" y="@{ float }@" width="@{ 2 * max(radius, 2) + 4 }@" height="@{ height }@" rx="@{ radius }@"/></clipPath>
+  <g clip-path="url(#rim-clip)">
+    <!-- Glints stay inside the corner slices, so a nine-slice stretch never smears them along an edge. -->
+    <ellipse cx="@{ float + max(radius, 6) * 0.45 }@" cy="@{ float + max(radius, 6) * 0.3 }@" rx="@{ max(radius, 6) * 0.5 }@" ry="@{ max(radius, 6) * 0.32 }@" fill="url(#rim-glint)"/>
+    <ellipse cx="@{ float + 2 * max(radius, 2) + 4 - max(radius, 6) * 0.45 }@" cy="@{ float + height - max(radius, 6) * 0.3 }@" rx="@{ max(radius, 6) * 0.5 }@" ry="@{ max(radius, 6) * 0.32 }@" fill="url(#rim-glint2)"/>
+  </g>
+  <rect x="@{ float + 1 }@" y="@{ float + 1 }@" width="@{ 2 * max(radius, 2) + 4 - 2 }@" height="@{ height - 2 }@" rx="@{ max(radius - 1, 0) }@"
+        fill="none" stroke="url(#rim)" stroke-width="@{ 2 if glass == 'strong' else 1.5 }@"/>
+  <rect x="@{ float + 3 }@" y="@{ float + 3 }@" width="@{ 2 * max(radius, 2) + 4 - 6 }@" height="@{ height - 6 }@" rx="@{ max(radius - 3, 0) }@"
+        fill="none" stroke="url(#rim-lens)" stroke-width="2"/>
+/*@end@*/
+</svg>

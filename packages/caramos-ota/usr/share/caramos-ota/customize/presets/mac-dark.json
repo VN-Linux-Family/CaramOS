@@ -1,0 +1,69 @@
+{
+  "schema": 1,
+  "id": "mac-dark",
+  "name": {
+    "vi": "Kiểu macOS tối",
+    "en": "Kiểu macOS tối"
+  },
+  "summary": {
+    "vi": "Thanh trên, Dock, Launchpad, Control Center kính",
+    "en": "Thanh trên, Dock, Launchpad, Control Center kính"
+  },
+  "variant": "dark",
+  "modules": {
+    "windows": {
+      "use": "mactahoe",
+      "buttons": "left",
+      "title": "Be Vietnam Pro SemiBold 10",
+      "shadow": "soft"
+    },
+    "icons": {
+      "use": "mactahoe"
+    },
+    "cursor": {
+      "use": "mactahoe"
+    },
+    "taskbar": {
+      "use": "dock"
+    },
+    "topbar": {
+      "use": "menubar"
+    },
+    "start-button": {
+      "use": "khe",
+      "icon": "khe-white",
+      "size": 18
+    },
+    "start-menu": {
+      "use": "launchpad"
+    },
+    "control-center": {
+      "use": "tahoe"
+    },
+    "today": {
+      "use": "none"
+    },
+    "clock": {
+      "use": "clock",
+      "format": "%a %e thg %m  %H:%M"
+    },
+    "files": {
+      "use": "finder"
+    },
+    "wallpaper": {
+      "use": "picture",
+      "file": "Đồi kính tối.jpg"
+    }
+  },
+  "pins": [
+    "nemo.desktop",
+    "firefox.desktop",
+    "caramos-app-center.desktop",
+    "org.x.editor.desktop",
+    "org.gnome.Calculator.desktop",
+    "org.gnome.Terminal.desktop",
+    "xviewer.desktop",
+    "io.github.celluloid_player.Celluloid.desktop",
+    "cinnamon-settings.desktop"
+  ]
+}

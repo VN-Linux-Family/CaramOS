@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "slot": "start-menu",
+  "id": "win11",
+  "name": {
+    "vi": "Start kiểu Windows 11",
+    "en": "Start kiểu Windows 11"
+  },
+  "description": {
+    "vi": "Ô tìm trên cùng, ứng dụng ghim, đề xuất, nút nguồn ở đáy",
+    "en": "Ô tìm trên cùng, ứng dụng ghim, đề xuất, nút nguồn ở đáy"
+  },
+  "hooks": [
+    "winstart"
+  ],
+  "vars": {
+    "light": {
+      "SEARCHBG": "#ffffff",
+      "SEARCHLINE": "rgba(0, 0, 0, 0.06)",
+      "SEARCHEDGE": "rgba(0, 0, 0, 0.16)",
+      "STARTFOOT": "rgba(0, 0, 0, 0.025)",
+      "BTN": "rgba(255, 255, 255, 0.70)",
+      "BTNLINE": "rgba(0, 0, 0, 0.07)",
+      "BTNHOVER": "rgba(249, 249, 249, 0.55)",
+      "AVATARDISC": "#dadde1",
+      "AVATAR": "#8a9099"
+    },
+    "dark": {
+      "SEARCHBG": "rgba(255, 255, 255, 0.06)",
+      "SEARCHLINE": "rgba(255, 255, 255, 0.08)",
+      "SEARCHEDGE": "rgba(255, 255, 255, 0.14)",
+      "STARTFOOT": "rgba(0, 0, 0, 0.18)",
+      "BTN": "rgba(255, 255, 255, 0.06)",
+      "BTNLINE": "rgba(255, 255, 255, 0.09)",
+      "BTNHOVER": "rgba(255, 255, 255, 0.09)",
+      "AVATARDISC": "#4a4d52",
+      "AVATAR": "#c3c7cc"
+    }
+  },
+  "css": "style.css"
+}

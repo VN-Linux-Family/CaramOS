@@ -1,0 +1,252 @@
+{
+  "schema": 1,
+  "slot": "taskbar",
+  "id": "bar",
+  "name": {
+    "vi": "Dải liền",
+    "en": "Dải liền"
+  },
+  "description": {
+    "vi": "Một dải liền ở đáy màn hình, như Windows 11",
+    "en": "Một dải liền ở đáy màn hình, như Windows 11"
+  },
+  "layout": {
+    "panel": "bottom",
+    "left": [
+      "today"
+    ],
+    "center": [
+      "start",
+      "tasks"
+    ],
+    "right": [
+      "tray",
+      "printers",
+      "control-center",
+      "clock",
+      "notifications",
+      "help",
+      "show-desktop"
+    ]
+  },
+  "options": [
+    {
+      "key": "height",
+      "type": "int",
+      "label": {
+        "vi": "Chiều cao",
+        "en": "Chiều cao"
+      },
+      "default": 48,
+      "min": 36,
+      "max": 64,
+      "step": 2,
+      "unit": "px"
+    },
+    {
+      "key": "icon",
+      "type": "int",
+      "label": {
+        "vi": "Cỡ biểu tượng",
+        "en": "Cỡ biểu tượng"
+      },
+      "default": 24,
+      "min": 16,
+      "max": 32,
+      "step": 2,
+      "unit": "px"
+    },
+    {
+      "key": "align",
+      "type": "choice",
+      "label": {
+        "vi": "Nút Start và ứng dụng",
+        "en": "Nút Start và ứng dụng"
+      },
+      "default": "center",
+      "choices": [
+        {
+          "value": "center",
+          "label": {
+            "vi": "Ở giữa",
+            "en": "Ở giữa"
+          }
+        },
+        {
+          "value": "left",
+          "label": {
+            "vi": "Bên trái",
+            "en": "Bên trái"
+          }
+        }
+      ]
+    },
+    {
+      "key": "radius",
+      "type": "int",
+      "label": {
+        "vi": "Bo góc",
+        "en": "Bo góc"
+      },
+      "default": 0,
+      "min": 0,
+      "max": 24,
+      "unit": "px"
+    },
+    {
+      "key": "float",
+      "type": "int",
+      "label": {
+        "vi": "Cách mép màn hình",
+        "en": "Cách mép màn hình"
+      },
+      "default": 0,
+      "min": 0,
+      "max": 16,
+      "unit": "px"
+    },
+    {
+      "key": "transparency",
+      "type": "int",
+      "label": {
+        "vi": "Độ trong suốt",
+        "en": "Độ trong suốt"
+      },
+      "default": 6,
+      "min": 0,
+      "max": 60,
+      "unit": "%"
+    },
+    {
+      "key": "indicator",
+      "type": "choice",
+      "label": {
+        "vi": "Dấu ứng dụng đang mở",
+        "en": "Dấu ứng dụng đang mở"
+      },
+      "default": "pill",
+      "choices": [
+        {
+          "value": "pill",
+          "label": {
+            "vi": "Gạch",
+            "en": "Gạch"
+          }
+        },
+        {
+          "value": "dot",
+          "label": {
+            "vi": "Chấm",
+            "en": "Chấm"
+          }
+        },
+        {
+          "value": "none",
+          "label": {
+            "vi": "Không",
+            "en": "Không"
+          }
+        }
+      ]
+    },
+    {
+      "key": "glass",
+      "type": "choice",
+      "label": {
+        "vi": "Nhấn góc (viền kính 3D)",
+        "en": "Nhấn góc (viền kính 3D)"
+      },
+      "default": "none",
+      "choices": [
+        {
+          "value": "none",
+          "label": {
+            "vi": "Không",
+            "en": "Không"
+          }
+        },
+        {
+          "value": "soft",
+          "label": {
+            "vi": "Nhẹ",
+            "en": "Nhẹ"
+          }
+        },
+        {
+          "value": "strong",
+          "label": {
+            "vi": "Rõ",
+            "en": "Rõ"
+          }
+        }
+      ]
+    },
+    {
+      "key": "show_desktop",
+      "type": "switch",
+      "label": {
+        "vi": "Nút hiện màn hình nền ở góc phải",
+        "en": "Nút hiện màn hình nền ở góc phải"
+      },
+      "default": true
+    },
+    {
+      "key": "color",
+      "type": "color",
+      "label": {
+        "vi": "Màu nền",
+        "en": "Màu nền"
+      },
+      "default": {
+        "light": "#f3f3f3",
+        "dark": "#202020"
+      },
+      "advanced": true
+    },
+    {
+      "key": "autohide",
+      "type": "choice",
+      "label": {
+        "vi": "Tự ẩn",
+        "en": "Tự ẩn"
+      },
+      "default": "false",
+      "advanced": true,
+      "choices": [
+        {
+          "value": "false",
+          "label": {
+            "vi": "Không",
+            "en": "Không"
+          }
+        },
+        {
+          "value": "intel",
+          "label": {
+            "vi": "Khi cửa sổ chạm vào",
+            "en": "Khi cửa sổ chạm vào"
+          }
+        },
+        {
+          "value": "true",
+          "label": {
+            "vi": "Luôn ẩn",
+            "en": "Luôn ẩn"
+          }
+        }
+      ]
+    }
+  ],
+  "panel": {
+    "height": "height + 2 * float",
+    "zones": [
+      24,
+      "icon",
+      16,
+      16,
+      16,
+      16
+    ]
+  },
+  "css": "style.css"
+}

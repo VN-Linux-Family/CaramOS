@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "slot": "icons",
+  "id": "papirus",
+  "name": {
+    "vi": "Papirus",
+    "en": "Papirus"
+  },
+  "description": {
+    "vi": "Icon phẳng, gọn, rất nhiều ứng dụng",
+    "en": "Icon phẳng, gọn, rất nhiều ứng dụng"
+  },
+  "set": {
+    "light": "Papirus-Light",
+    "dark": "Papirus-Dark"
+  },
+  "preview_icons": [
+    "folder",
+    "user-home",
+    "firefox",
+    "utilities-terminal",
+    "accessories-calculator",
+    "accessories-text-editor",
+    "preferences-system",
+    "user-trash"
+  ]
+}

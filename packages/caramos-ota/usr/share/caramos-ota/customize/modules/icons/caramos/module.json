@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "slot": "icons",
+  "id": "caramos",
+  "name": {
+    "vi": "Tela tròn (CaramOS)",
+    "en": "Tela tròn (CaramOS)"
+  },
+  "description": {
+    "vi": "Icon tròn nhiều màu, mặc định của CaramOS",
+    "en": "Icon tròn nhiều màu, mặc định của CaramOS"
+  },
+  "set": {
+    "light": "Tela-circle-light",
+    "dark": "Tela-circle-dark"
+  },
+  "preview_icons": [
+    "folder",
+    "user-home",
+    "firefox",
+    "utilities-terminal",
+    "accessories-calculator",
+    "accessories-text-editor",
+    "preferences-system",
+    "user-trash"
+  ]
+}

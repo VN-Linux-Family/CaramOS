@@ -1,0 +1,17 @@
+
+/* Files like Explorer: a navigation pane of 32 px rows, no tree arrows, a soft grey pick. */
+.nemo-window.background .sidebar .view,
+.nemo-window.background .sidebar row {
+  padding-top: 4px;
+  padding-bottom: 4px;
+  -GtkTreeView-vertical-separator: 4;
+}
+.nemo-window.background .sidebar .view.expander {
+  color: transparent;
+  -gtk-icon-source: none;
+}
+.nemo-window.background .sidebar .view:selected,
+.nemo-window.background .sidebar .view.cell:selected {
+  background-color: @SIDESEL@;
+  color: inherit;
+}

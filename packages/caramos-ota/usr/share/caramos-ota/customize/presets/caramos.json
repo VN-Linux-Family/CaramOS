@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "id": "caramos",
+  "name": {
+    "vi": "CaramOS",
+    "en": "CaramOS"
+  },
+  "summary": {
+    "vi": "Đảo ở đáy, menu CaramOS, icon Tela tròn",
+    "en": "Đảo ở đáy, menu CaramOS, icon Tela tròn"
+  },
+  "variant": "light",
+  "modules": {
+    "windows": {
+      "use": "caramos"
+    },
+    "icons": {
+      "use": "caramos"
+    },
+    "cursor": {
+      "use": "bibata"
+    },
+    "taskbar": {
+      "use": "islands"
+    },
+    "topbar": {
+      "use": "none"
+    },
+    "start-button": {
+      "use": "caramos"
+    },
+    "start-menu": {
+      "use": "cinnamenu"
+    },
+    "control-center": {
+      "use": "caramos"
+    },
+    "today": {
+      "use": "none"
+    },
+    "clock": {
+      "use": "clock"
+    },
+    "files": {
+      "use": "caramos"
+    },
+    "wallpaper": {
+      "use": "picture",
+      "file": "caramos"
+    }
+  },
+  "restore": true
+}

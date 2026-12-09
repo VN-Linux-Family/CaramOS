@@ -1,0 +1,117 @@
+{
+  "schema": 1,
+  "slot": "start-button",
+  "id": "khe",
+  "name": {
+    "vi": "Chọn logo",
+    "en": "Chọn logo"
+  },
+  "description": {
+    "vi": "Chọn hình và cỡ của nút Start",
+    "en": "Chọn hình và cỡ của nút Start"
+  },
+  "options": [
+    {
+      "key": "icon",
+      "type": "image",
+      "label": {
+        "vi": "Logo",
+        "en": "Logo"
+      },
+      "default": "khe-color",
+      "folder": "start",
+      "choices": [
+        {
+          "value": "khe-color",
+          "label": {
+            "vi": "Khế màu",
+            "en": "Khế màu"
+          }
+        },
+        {
+          "value": "khe-white",
+          "label": {
+            "vi": "Khế trắng",
+            "en": "Khế trắng"
+          }
+        },
+        {
+          "value": "khe-dark",
+          "label": {
+            "vi": "Khế đen",
+            "en": "Khế đen"
+          }
+        },
+        {
+          "value": "glass-1",
+          "label": {
+            "vi": "Kính xanh 1",
+            "en": "Kính xanh 1"
+          }
+        },
+        {
+          "value": "glass-2",
+          "label": {
+            "vi": "Kính xanh 2",
+            "en": "Kính xanh 2"
+          }
+        },
+        {
+          "value": "glass-3",
+          "label": {
+            "vi": "Cam xanh",
+            "en": "Cam xanh"
+          }
+        },
+        {
+          "value": "square-1",
+          "label": {
+            "vi": "Vuông cam 1",
+            "en": "Vuông cam 1"
+          }
+        },
+        {
+          "value": "square-2",
+          "label": {
+            "vi": "Vuông cam 2",
+            "en": "Vuông cam 2"
+          }
+        },
+        {
+          "value": "square-3",
+          "label": {
+            "vi": "Vuông cam 3",
+            "en": "Vuông cam 3"
+          }
+        },
+        {
+          "value": "square-dark-1",
+          "label": {
+            "vi": "Vuông tối 1",
+            "en": "Vuông tối 1"
+          }
+        },
+        {
+          "value": "square-dark-2",
+          "label": {
+            "vi": "Vuông tối 2",
+            "en": "Vuông tối 2"
+          }
+        }
+      ]
+    },
+    {
+      "key": "size",
+      "type": "int",
+      "label": {
+        "vi": "Cỡ",
+        "en": "Cỡ"
+      },
+      "default": 22,
+      "min": 14,
+      "max": 32,
+      "step": 2,
+      "unit": "px"
+    }
+  ]
+}

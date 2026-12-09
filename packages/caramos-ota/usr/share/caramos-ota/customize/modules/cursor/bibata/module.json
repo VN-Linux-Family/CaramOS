@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "slot": "cursor",
+  "id": "bibata",
+  "name": {
+    "vi": "Bibata đen (CaramOS)",
+    "en": "Bibata đen (CaramOS)"
+  },
+  "set": "Bibata-Modern-Classic",
+  "preview_cursor": "Bibata-Modern-Classic"
+}

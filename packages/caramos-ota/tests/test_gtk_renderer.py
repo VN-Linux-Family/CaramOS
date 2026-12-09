@@ -86,8 +86,18 @@ class ProgramsTests(unittest.TestCase):
                 self.assertIn("gtk_renderer.apply()", body)
                 self.assertLess(body.index("gtk_renderer.apply()"), body.index('gi.require_version("Gtk", "4.0")'))
 
+    # Programs whose code comes from elsewhere and loads GTK 4 as it is imported: their command picks the renderer.
+    COMMANDS = (("customize", "usr/bin/caramos-customize", "from customize import"),)
+
+    def test_command_before_gtk(self) -> None:
+        for _directory, command, gtk in self.COMMANDS:
+            with self.subTest(command):
+                source = (ROOT / command).read_text(encoding="utf-8")
+                self.assertLess(source.index("gtk_renderer.apply()"), source.index(gtk))
+
     def test_every_gtk4_program_is_listed(self) -> None:
         listed = {path.split("/")[0] + "/" + path.split("/")[1] for path, _function in self.PROGRAMS}
+        listed |= {directory for directory, _command, _gtk in self.COMMANDS}
         using_gtk4 = {str(path.relative_to(SHARE).parent) for path in SHARE.rglob("*.py")
                       if re.search(r'require_version\("Gtk", "4', path.read_text(encoding="utf-8"))}
         for directory in using_gtk4:

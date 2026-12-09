@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "slot": "control-center",
+  "id": "caramos",
+  "name": {
+    "vi": "Như CaramOS",
+    "en": "Như CaramOS"
+  },
+  "description": {
+    "vi": "Control Center của CaramOS",
+    "en": "Control Center của CaramOS"
+  }
+}

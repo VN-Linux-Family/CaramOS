@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "slot": "icons",
+  "id": "humanity",
+  "name": {
+    "vi": "Humanity (Ubuntu xưa)",
+    "en": "Humanity (Ubuntu xưa)"
+  },
+  "description": {
+    "vi": "Icon nâu cam của Ubuntu thời Unity",
+    "en": "Icon nâu cam của Ubuntu thời Unity"
+  },
+  "set": {
+    "light": "Humanity",
+    "dark": "Humanity-Dark"
+  },
+  "preview_icons": [
+    "folder",
+    "user-home",
+    "firefox",
+    "utilities-terminal",
+    "accessories-calculator",
+    "accessories-text-editor",
+    "preferences-system",
+    "user-trash"
+  ]
+}

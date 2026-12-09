@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "slot": "clock",
+  "id": "clock",
+  "name": {
+    "vi": "Đồng hồ",
+    "en": "Đồng hồ"
+  },
+  "options": [
+    {
+      "key": "format",
+      "type": "choice",
+      "label": {
+        "vi": "Cách hiện",
+        "en": "Cách hiện"
+      },
+      "default": "caramos",
+      "choices": [
+        {
+          "value": "caramos",
+          "label": {
+            "vi": "Như CaramOS",
+            "en": "Như CaramOS"
+          }
+        },
+        {
+          "value": "%H:%M",
+          "label": {
+            "vi": "Chỉ giờ",
+            "en": "Chỉ giờ"
+          }
+        },
+        {
+          "value": "%a %e thg %m  %H:%M",
+          "label": {
+            "vi": "Thứ, ngày và giờ",
+            "en": "Thứ, ngày và giờ"
+          }
+        }
+      ]
+    }
+  ]
+}

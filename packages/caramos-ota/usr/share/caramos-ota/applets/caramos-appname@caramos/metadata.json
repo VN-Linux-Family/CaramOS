@@ -1,0 +1,6 @@
+{
+  "uuid": "caramos-appname@caramos",
+  "name": "Tên ứng dụng",
+  "description": "Hiện tên ứng dụng đang dùng, như thanh trên của macOS",
+  "max-instances": 1
+}

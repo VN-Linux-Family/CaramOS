@@ -1,0 +1,74 @@
+/* No CaramOS islands on this panel. */
+#panel.panel-bottom {
+  background-color: transparent;
+}
+.panel-bottom .panelLeft,
+.panel-bottom .panelCenter,
+.panel-bottom .panelRight,
+.panel-bottom .grouped-window-list-box,
+.panel-bottom .panelLeft .applet-box,
+.panel-bottom .panelRight .applet-box {
+  background-color: transparent;
+  box-shadow: none;
+  border-radius: 0;
+}
+/* Taskbar "Dock": see-through panel, the apps in a floating rounded glass shelf in the middle, like macOS. */
+#panel.panel-bottom {
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+  border: none;
+}
+.panel-bottom #panelCenter {
+/*@if glass != 'none'@*/
+  background-color: transparent;
+  border-width: 0;
+  border-image: url("file://@ASSETS@/dock.svg") @{ max(radius, 2) + 2 }@ @{ max(radius, 2) + 2 }@ @{ max(radius, 2) + 2 }@ @{ max(radius, 2) + 2 }@;
+/*@else@*/
+  background-color: @{ rgba(color, 1 - transparency / 100) }@;
+  border: 1px solid @{ rgba('#ffffff', 0.6 if VARIANT == 'light' else 0.14) }@;
+/*@end@*/
+  border-radius: @radius@px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, @{ 0.18 if VARIANT == 'light' else 0.35 }@);
+  margin-top: 4px;
+  margin-bottom: 6px;
+  padding: 0 8px;
+  spacing: 0;
+}
+/* Trash after a thin line, like the Dock. */
+.panel-bottom .applet-separator {
+  padding: @{ icon // 4 + 1 }@px 6px;
+}
+.panel-bottom .applet-separator-line {
+  width: 1px;
+  background: @{ rgba('#000000', 0.16) if VARIANT == 'light' else rgba('#ffffff', 0.22) }@;
+}
+.panel-bottom .launcher {
+  padding: 0 6px;
+  border-radius: @{ min(radius, 14) }@px;
+}
+.panel-bottom .launcher:hover {
+  background-color: @{ rgba('#ffffff', 0.45 if VARIANT == 'light' else 0.14) }@;
+}
+.panel-bottom .grouped-window-list-item-box {
+  border: none;
+  border-radius: @{ min(radius, 14) }@px;
+  margin: 0;
+  padding: 0 6px;
+  background-color: transparent;
+}
+.panel-bottom .grouped-window-list-item-box:hover {
+  background-color: @{ rgba('#ffffff', 0.45 if VARIANT == 'light' else 0.14) }@;
+}
+.panel-bottom .grouped-window-list-item-box:active,
+.panel-bottom .grouped-window-list-item-box:focus {
+  background-color: transparent;
+/*@if indicator == 'dot'@*/
+  background-image: url("file://@ASSETS@/dot.svg");
+  background-position: @{ icon // 2 + 5 }@px @{ icon + 4 }@px;
+/*@end@*/
+}
+.panel-bottom .grouped-window-list-item-box:active:hover,
+.panel-bottom .grouped-window-list-item-box:focus:hover {
+  background-color: @{ rgba('#ffffff', 0.45 if VARIANT == 'light' else 0.14) }@;
+}

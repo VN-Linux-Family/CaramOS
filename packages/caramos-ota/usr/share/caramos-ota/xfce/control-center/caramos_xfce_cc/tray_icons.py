@@ -6,12 +6,19 @@ the theme and the icon theme the session's programs get (XSETTINGS), and once a 
 Control Centers' caramos-tray-refresh with the island's text colour, the colour of this button's own icons, which the
 tray also uses for symbolic icons: see that script for what it does. Lotus's V follows by itself (migration
 20261124170000_tray_icons_follow_theme).
+
+Customize (caramos-looks) turns a look light or dark and starts the panel again, this Control Center with it, which
+then never saw the change: Update Manager's shield stayed dark on the dark top bar. So the theme last seen is kept for
+the session (in XDG_RUNTIME_DIR, gone once the user's last session ends), and a Control Center that starts in another
+theme than the one kept draws the icons again.
 """
 
 from __future__ import annotations
 
 import logging
+import os
 from collections.abc import Callable
+from pathlib import Path
 
 import gi
 
@@ -25,6 +32,7 @@ LOG = logging.getLogger("caramos-control-center")
 TRAY_REFRESH = "/usr/share/caramos-ota/control-center/caramos-tray-refresh"
 # The tile writes the theme, the icon theme and the cursor one after the other, and GTK restyles at the next frame.
 SETTLE_MS = 1500
+SEEN_FILE = "caramos-control-center-tray-themes"  # in XDG_RUNTIME_DIR: the theme and icon theme, one per line
 
 
 def to_hex(red: float, green: float, blue: float) -> str:
@@ -56,17 +64,51 @@ def widget_colour(widget: Gtk.Widget | None) -> str | None:
     return to_hex(colour.red, colour.green, colour.blue)
 
 
+def seen_path() -> Path | None:
+    runtime = os.environ.get("XDG_RUNTIME_DIR")
+    return Path(runtime) / SEEN_FILE if runtime else None
+
+
+def load_seen(path: Path | None) -> tuple[str, str] | None:
+    """The theme and icon theme kept by an earlier Control Center of this session, or None."""
+
+    if path is None:
+        return None
+    try:
+        lines = path.read_text(encoding="utf-8").split("\n")
+    except (OSError, UnicodeDecodeError):
+        return None
+    return (lines[0], lines[1]) if len(lines) >= 2 and lines[0] else None
+
+
+def save_seen(path: Path | None, themes: tuple[str, str]) -> None:
+    if path is None:
+        return
+    try:
+        path.write_text(f"{themes[0]}\n{themes[1]}\n", encoding="utf-8")
+    except OSError as exc:
+        LOG.warning("tray icons: %s not written: %s", path, exc)
+
+
 class TrayIcons:
     """Runs caramos-tray-refresh after the theme or the icon theme changed."""
 
-    def __init__(self, colour: Callable[[], str | None], run: Callable[[list[str]], bool] = spawn) -> None:
+    def __init__(self, colour: Callable[[], str | None], run: Callable[[list[str]], bool] = spawn,
+                 path: Path | None = None) -> None:
         self.colour = colour
         self.run = run
+        self.path = path or seen_path()
         self.settings = Gtk.Settings.get_default()
         self.seen = self.themes()
         self.timeout = 0
         for prop in ("gtk-theme-name", "gtk-icon-theme-name"):
             self.settings.connect(f"notify::{prop}", self._on_changed)
+        kept = load_seen(self.path)
+        if kept and kept != self.seen:  # started again in another theme (the panel, by Tùy biến): draw them again
+            self.seen = kept
+            self._on_changed()
+        else:
+            save_seen(self.path, self.seen)
 
     def themes(self) -> tuple[str, str]:
         return (self.settings.props.gtk_theme_name or "", self.settings.props.gtk_icon_theme_name or "")
@@ -81,6 +123,7 @@ class TrayIcons:
         now = self.themes()
         args = refresh_args(self.seen, now, self.colour())
         self.seen = now
+        save_seen(self.path, now)
         if args:
             LOG.info("theme %s, icons %s: tray icons drawn again", *now)
             self.run([TRAY_REFRESH, *args])

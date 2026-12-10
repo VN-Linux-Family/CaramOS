@@ -516,6 +516,60 @@ class AppearanceTests(unittest.TestCase):
         square = switch("Mint-Y", True)
         self.assertEqual(("Cinnamon-Delight-Dark", "Mint-Y"), (square["/Net/ThemeName"], square["/Net/IconThemeName"]))
 
+    def test_a_look_of_tui_bien(self) -> None:
+        import json
+        import tempfile
+
+        from caramos_xfce_cc.backends import appearance
+
+        with tempfile.TemporaryDirectory() as tmp:
+            look_dir, config = Path(tmp, "customize"), Path(tmp, "config")
+            for path, data in (("presets/win-dark.json", {"name": {"vi": "Kiểu Windows tối"}}),
+                               ("presets/mac-light.json", {"name": {"vi": "Kiểu macOS sáng"}}),
+                               ("modules/taskbar/bar/module.json", {"options": [{"key": "align", "default": "center"}]}),
+                               ("modules/taskbar/dock/module.json", {"options": [{"key": "icon", "default": 48}]}),
+                               ("modules/control-center/win11/module.json", {"accent": "blue"})):
+                (look_dir / path).parent.mkdir(parents=True, exist_ok=True)
+                (look_dir / path).write_text(json.dumps(data), encoding="utf-8")
+            (look_dir / "engine.py").write_text("", encoding="utf-8")
+            active = config / "caramos/look/active.json"
+            active.parent.mkdir(parents=True)
+
+            def look(data):
+                active.write_text(json.dumps(data), encoding="utf-8")
+                with unittest.mock.patch.multiple(appearance, LOOK_DIR=str(look_dir),
+                                                  LOOK_ENGINE=str(look_dir / "engine.py")):
+                    return appearance.active_look(str(config))
+
+            self.assertEqual({"preset": "win-dark", "dark": True, "name": "Kiểu Windows", "align": "left",
+                              "accent": "blue"},
+                             look({"preset": "win-dark", "variant": "dark", "modules": {
+                                 "taskbar": {"use": "bar", "align": "left"}, "control-center": {"use": "win11"}}}))
+            self.assertEqual({"preset": "mac-light", "dark": False, "name": "Kiểu macOS", "align": None,
+                              "accent": None},
+                             look({"preset": "mac-light", "variant": "light", "modules": {"taskbar": {"use": "dock"}}}))
+            self.assertIsNone(look({"preset": "caramos", "restore": True, "variant": "dark"}))  # CaramOS's own
+            self.assertIsNone(look({"preset": "../../etc/x", "variant": "dark"}))
+            self.assertIsNone(look(["not", "a", "look"]))
+
+    def test_dark_mode_of_a_look_asks_its_engine(self) -> None:
+        from caramos_xfce_cc.backends import appearance
+
+        backend = appearance.Appearance()
+        ran = []
+        win = {"preset": "win-light", "dark": False, "name": "Kiểu Windows", "align": "center", "accent": "blue"}
+        with unittest.mock.patch.object(appearance, "active_look", return_value=win), \
+                unittest.mock.patch.object(appearance, "run_look_engine",
+                                           side_effect=lambda args, done: ran.append((args, done)) or True):
+            self.assertFalse(backend.is_dark())
+            self.assertEqual("#3584e4", backend.accent_for_mode())  # the look's blue
+            backend.set_dark(True)
+            backend.set_dark(True)  # once at a time
+            self.assertEqual([["variant", "dark"]], [args for args, _done in ran])
+            self.assertTrue(backend.is_dark())  # meanwhile
+            ran[0][1](True)
+            self.assertIsNone(backend.pending)
+
     def test_accent_colours(self) -> None:
         from caramos_xfce_cc.backends.appearance import accent_for_theme, mix
 

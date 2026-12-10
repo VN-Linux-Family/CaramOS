@@ -159,7 +159,9 @@ class XfcePlanTests(unittest.TestCase):
     def test_the_popup_has_the_tile(self) -> None:
         popup = (XFCE_CC / "caramos_xfce_cc/popup.py").read_text(encoding="utf-8")
         self.assertIn("self.notifications_row = self._row(self.dnd, self.taskbar)", popup)
-        self.assertIn("self.hide_popup()\n        self.b.taskbar.set_alignment(place)", popup)
+        # The popup goes before the panel restarts; a look of Tùy biến moves its own bar through its engine.
+        self.assertIn("self.hide_popup()\n        if look is None:\n            self.b.taskbar.set_alignment(place)", popup)
+        self.assertIn('run_look_engine(["set", f"taskbar.align={place}"], self._taskbar_moved)', popup)
 
     def test_the_panel_restarts_without_the_callers_pipes(self) -> None:
         source = (XFCE_CC / "caramos_xfce_cc/backends/taskbar.py").read_text(encoding="utf-8")

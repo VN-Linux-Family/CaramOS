@@ -13,10 +13,15 @@ brings it back:
    favourites), so CaramOS's come from /etc/xdg/caramos-xfce/xfce4/panel;
 4. xfce4-panel starts again, on its own (not a child of this window), even when a step failed.
 Files, apps, the wallpaper and the theme stay. `caramos-restore-look --yes` does it without asking (a terminal).
+
+With a look of Tùy biến in use (Windows, macOS...; ~/.config/caramos/look/active.json), the bars and the theme are
+the look's, so Tùy biến's own way back to CaramOS does it (engine.py preset caramos): the bars, the theme, icons,
+pointer and wallpaper as they were before the first look, and Tùy biến can bring the look back.
 """
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import subprocess
@@ -39,6 +44,9 @@ TEXTS = {
         "cancel": "Hủy",
         "restore": "Khôi phục",
         "failed": "Chưa khôi phục được giao diện CaramOS",
+        "body_look": ("Giao diện sẽ về lại như CaramOS: thanh tác vụ, menu Start, màu giao diện, biểu tượng, con trỏ "
+                      "chuột và hình nền như trước khi bạn chọn kiểu trong Tùy biến.\n\nFile và ứng dụng giữ nguyên. "
+                      "Muốn dùng lại kiểu cũ thì mở Tùy biến, bấm Hoàn tác."),
     },
     "en": {
         "title": "Restore the CaramOS look?",
@@ -48,10 +56,14 @@ TEXTS = {
         "cancel": "Cancel",
         "restore": "Restore",
         "failed": "The CaramOS look could not be restored",
+        "body_look": ("The taskbar, the Start menu, the colours, icons, pointer and wallpaper go back to CaramOS's, "
+                      "as they were before you picked a look in Customize.\n\nFiles and apps stay as they are. "
+                      "Customize can bring that look back (Undo)."),
     },
 }
 
 PANEL = "xfce4-panel"
+LOOK_ENGINE = "/usr/share/caramos-ota/customize/engine.py"
 QUIT_WAIT = 5.0  # seconds for the panel to quit before it is stopped
 
 Runner = Callable[..., subprocess.CompletedProcess]
@@ -107,7 +119,31 @@ def restore(home: Path | None = None, run: Runner = subprocess.run, spawn: Spawn
     return problem
 
 
-def ask() -> bool:
+def look_in_use(home: Path | None = None) -> bool:
+    """Whether a look of Tùy biến is in use (not CaramOS's own)."""
+
+    home = Path.home() if home is None else home
+    if not os.path.exists(LOOK_ENGINE):
+        return False
+    try:
+        look = json.loads((home / ".config/caramos/look/active.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return isinstance(look, dict) and not look.get("restore")
+
+
+def back_to_caramos(run: Runner = subprocess.run) -> str:
+    """Tùy biến's CaramOS look; "" when it worked, else what failed."""
+
+    done = run(["python3", "-I", LOOK_ENGINE, "preset", "caramos"], stdin=subprocess.DEVNULL,
+               stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, check=False)
+    if done.returncode == 0:
+        return ""
+    lines = (done.stderr or "").strip().splitlines()
+    return lines[-1] if lines else f"engine.py: {done.returncode}"
+
+
+def ask(with_look: bool = False) -> bool:
     import gi
     gi.require_version("Gtk", "3.0")
     from gi.repository import Gtk
@@ -115,7 +151,7 @@ def ask() -> bool:
     text = texts()
     dialog = Gtk.MessageDialog(message_type=Gtk.MessageType.QUESTION, buttons=Gtk.ButtonsType.NONE,
                                text=text["title"])
-    dialog.format_secondary_text(text["body"])
+    dialog.format_secondary_text(text["body_look" if with_look else "body"])
     dialog.add_button(text["cancel"], Gtk.ResponseType.CANCEL)
     dialog.add_button(text["restore"], Gtk.ResponseType.OK)
     dialog.set_default_response(Gtk.ResponseType.OK)
@@ -143,9 +179,10 @@ def tell_failure(problem: str) -> None:
 
 def main(argv: list[str]) -> int:
     quiet = "--yes" in argv
-    if not quiet and not ask():
+    with_look = look_in_use()
+    if not quiet and not ask(with_look):
         return 1
-    problem = restore()
+    problem = back_to_caramos() if with_look else restore()
     if problem:
         print(f"{texts()['failed']}: {problem}", file=sys.stderr)
         if not quiet:

@@ -87,8 +87,9 @@ class CustomizePackagingTests(unittest.TestCase):
         self.assertEqual("application/x-caramos-look;", entry["MimeType"])
         self.assertEqual("Tùy biến", entry["Name[vi]"])
         self.assertEqual("caramos-customize", entry["StartupWMClass"])
-        self.assertEqual("X-Cinnamon;", entry["OnlyShowIn"])
+        self.assertEqual("X-Cinnamon;XFCE;", entry["OnlyShowIn"])
         self.assertIn("DesktopSettings", entry["Categories"])
+        self.assertIn("X-XFCE-PersonalSettings", entry["Categories"])  # Xfce's Settings, next to Appearance
         if shutil.which("desktop-file-validate"):
             subprocess.run(["desktop-file-validate", str(ROOT / "usr/share/applications/caramos-customize.desktop")],
                            check=True)
@@ -115,7 +116,8 @@ class CustomizePackagingTests(unittest.TestCase):
         self.assertTrue((ROOT / "etc/skel/.config/caramos/look/first-run").is_file())
         entry = desktop_entry(ROOT / "etc/xdg/autostart/caramos-customize-first-run.desktop")
         self.assertEqual("caramos-customize --first-run", entry["Exec"])
-        self.assertEqual("X-Cinnamon;", entry["OnlyShowIn"])
+        self.assertEqual("X-Cinnamon;XFCE;", entry["OnlyShowIn"])
+        self.assertTrue((APP / "previews/xfce/win-light.jpg").is_file())  # the Xfce edition's pictures
         self.assertEqual("true", entry["NoDisplay"])
         # Before the App Center's first-run window (8 s), which waits while this one is open.
         self.assertLess(int(entry["X-GNOME-Autostart-Delay"]), 8)
@@ -191,6 +193,37 @@ class CustomizePackagingTests(unittest.TestCase):
             self.assertTrue((conf / "motion.json").exists())
             self.assertEqual(mark, (conf / "motion-machine").read_text(encoding="utf-8"))
 
+    def test_xfce_repairs_a_look_at_login(self) -> None:
+        """On Xfce, session.py does what Tùy biến's extension does as Cinnamon starts (design 7.16), and only for an
+        account with a look of Tùy biến or a change waiting for "Giữ"."""
+        script = (ROOT / "usr/share/caramos-ota/look-system/caramos-look-login").read_text(encoding="utf-8")
+        self.assertTrue((APP / "session.py").is_file())
+        with tempfile.TemporaryDirectory() as home:
+            look = Path(home) / "look"
+            look.mkdir()
+            ran = Path(home) / "ran"
+            (look / "session.py").write_text(f"open({str(ran)!r}, 'a').write('session\\n')\n", encoding="utf-8")
+            (look / "motion.py").write_text("", encoding="utf-8")
+            copy = Path(home) / "login"
+            copy.write_text(script.replace("look=/usr/share/caramos-ota/customize", f"look={look}", 1)
+                            .replace("/usr/bin/python3", sys.executable), encoding="utf-8")
+            conf = Path(home) / ".config/caramos/look"
+            conf.mkdir(parents=True)
+
+            def login(desktop: str) -> list[str]:
+                ran.unlink(missing_ok=True)
+                env = {"HOME": home, "PATH": "/usr/bin:/bin", "XDG_CURRENT_DESKTOP": desktop}
+                subprocess.run(["sh", str(copy)], env=env, check=True)
+                return ran.read_text(encoding="utf-8").split() if ran.exists() else []
+
+            self.assertEqual([], login("XFCE"))  # never used Tùy biến
+            (conf / "pending").write_text("", encoding="utf-8")
+            self.assertEqual(["session"], login("XFCE"))
+            (conf / "pending").unlink()
+            (conf / "active.json").write_text("{}", encoding="utf-8")
+            self.assertEqual(["session"], login("XFCE"))
+            self.assertEqual([], login("X-Cinnamon"))  # Cinnamon's extension does it there
+
     def test_a_weak_machine_is_the_same_for_tuy_bien_and_caramos(self) -> None:
         from caramos_ota import gtk_renderer
 
@@ -212,7 +245,7 @@ class CustomizePackagingTests(unittest.TestCase):
         applet = (ROOT / "usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js").read_text(
             encoding="utf-8")
         self.assertIn("customize: 'caramos-customize',", applet)
-        self.assertIn(f"const LOOK_ENGINE = '/usr/share/caramos-ota/customize/engine.py';", applet)
+        self.assertIn("const LOOK_ENGINE = '/usr/share/caramos-ota/customize/engine.py';", applet)
         self.assertIn("'variant', wantDark ? 'dark' : 'light'", applet)
         self.assertIn("['set', `taskbar.align=${alignment}`]", applet)
         self.assertIn("const LOOK_MODULES = '/usr/share/caramos-ota/customize/modules';", applet)

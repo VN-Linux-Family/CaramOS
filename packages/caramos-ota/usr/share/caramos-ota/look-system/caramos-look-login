@@ -6,6 +6,9 @@
 # - On Cinnamon, the look an admin set for every account in "Máy này" (design 7.18): the engine applies it the first
 #   time an account logs in after it was set, and again after a change while it is locked. Without
 #   /etc/caramos/look/system.json it costs one test of a file.
+# - On Xfce, what Tùy biến's extension does as Cinnamon starts (design 7.16): a big change left without "Giữ" goes
+#   back, and a look's bars that broke are built again (session.py, which reads xfconf's files and loads the engine
+#   only when there is something to do). An account that never used a look of Tùy biến costs two tests of a file.
 look=/usr/share/caramos-ota/customize
 mark=$(
     {
@@ -22,5 +25,9 @@ mark=$(
     /usr/bin/python3 -I "$look/motion.py" login "$mark"
 case ":$XDG_CURRENT_DESKTOP:" in
 *:X-Cinnamon:*) [ -e /etc/caramos/look/system.json ] && exec /usr/bin/python3 -I "$look/engine.py" system login ;;
+*:XFCE:*)
+    { [ -e "$HOME/.config/caramos/look/active.json" ] || [ -e "$HOME/.config/caramos/look/pending" ]; } &&
+        exec /usr/bin/python3 -I "$look/session.py"
+    ;;
 esac
 exit 0

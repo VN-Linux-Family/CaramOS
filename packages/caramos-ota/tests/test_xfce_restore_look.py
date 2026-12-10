@@ -191,6 +191,26 @@ class RestoreTests(unittest.TestCase):
         restore.assert_not_called()
 
 
+    def test_a_look_of_tui_bien_goes_back_through_its_engine(self) -> None:
+        engine = self.home / "engine.py"
+        engine.write_text("", encoding="utf-8")
+        active = self.home / ".config/caramos/look/active.json"
+        active.parent.mkdir(parents=True)
+        with mock.patch.object(self.script, "LOOK_ENGINE", str(engine)):
+            self.assertFalse(self.script.look_in_use(self.home))  # never used Tùy biến
+            active.write_text(json.dumps({"preset": "caramos", "restore": True}), encoding="utf-8")
+            self.assertFalse(self.script.look_in_use(self.home))  # CaramOS's own
+            active.write_text(json.dumps({"preset": "win-light", "variant": "light"}), encoding="utf-8")
+            self.assertTrue(self.script.look_in_use(self.home))
+            self.assertEqual("", self.script.back_to_caramos(run=self.fake_run))
+            self.assertEqual(["python3", "-I", str(engine), "preset", "caramos"], self.calls[-1])
+        with mock.patch.object(self.script, "look_in_use", return_value=True), \
+                mock.patch.object(self.script, "back_to_caramos", return_value="") as back, \
+                mock.patch.object(self.script, "restore", side_effect=AssertionError("the look's bars reset")):
+            self.assertEqual(0, self.script.main(["--yes"]))
+        back.assert_called_once()
+
+
 class SettingsTileTests(unittest.TestCase):
     def test_desktop_file(self) -> None:
         entry = configparser.RawConfigParser(strict=True)

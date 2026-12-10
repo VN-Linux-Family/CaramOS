@@ -9,9 +9,9 @@ Comment[vi]=Đổi thanh tác vụ, menu Start, icon, con trỏ chuột, hình n
 Exec=caramos-customize %f
 Icon=preferences-desktop-theme
 Terminal=false
-# The looks are made for Cinnamon; Xfce comes later.
-OnlyShowIn=X-Cinnamon;
-Categories=Settings;DesktopSettings;GTK;
+OnlyShowIn=X-Cinnamon;XFCE;
+# Xfce's Settings shows it in Personal, next to Appearance.
+Categories=Settings;DesktopSettings;GTK;X-XFCE-SettingsDialog;X-XFCE-PersonalSettings;
 Keywords=look;theme;taskbar;dock;panel;icons;cursor;wallpaper;Windows;macOS;Unity;giao diện;tùy biến;thanh tác vụ;biểu tượng;con trỏ;hình nền;kiểu;
 StartupNotify=true
 # Matches the window so the taskbar and the top bar show this entry's name and icon.

@@ -14,7 +14,7 @@ from gi.repository import Gdk, GLib, Gtk  # noqa: E402
 
 from . import widgets as w  # noqa: E402
 from .backends import session  # noqa: E402
-from .backends.appearance import ACCENTS, Appearance  # noqa: E402
+from .backends.appearance import ACCENTS, LOOK_ENGINE, Appearance, active_look, run_look_engine  # noqa: E402
 from .backends.audio import AudioBackend, volume_icon  # noqa: E402
 from .backends.bluetooth import BluetoothBackend  # noqa: E402
 from .backends.brightness import Brightness  # noqa: E402
@@ -126,13 +126,22 @@ class Popup(CardPopup):
                           _("Do not disturb"), _("Disabled"), self.toggle_dnd)
         # The taskbar's middle island in the middle or next to the menu (ticket H-1181).
         self.taskbar = w.Tile("format-justify-center-symbolic", _("Taskbar"), "", self.open_taskbar)
+        self.taskbar_pending: str | None = None  # where a look's engine is moving the look's bar
+        # Tùy biến (looks like Windows or macOS); the subtitle is the look in use. A palette:
+        # preferences-desktop-theme-symbolic is missing from Tela-circle, Fluent and MacTahoe.
+        self.look = w.Tile("applications-graphics-symbolic", _("Customize appearance"), "CaramOS",
+                           lambda: self._run("customize"))
         self.network_row = self._row(self.wired, self.wifi)
         self.connections_row = self._row(self.vpn, self.bluetooth)
         self.display_row = self._row(self.dark, self.night)
         self.power_row = self._row(self.power_mode, self.accent)
         self.notifications_row = self._row(self.dnd, self.taskbar)
+        self.look_row = Gtk.Box()
+        self.look_row.pack_start(self.look, True, True, 0)
+        self.card.pack_start(self.look_row, False, False, 0)
 
         self.card.show_all()
+        self.look_row.set_visible(os.path.exists(LOOK_ENGINE))
         self.brightness.hide()
         self.pill.hide()
         for signal_source in (self.b.audio, self.b.network, self.b.vpn, self.b.bluetooth, self.b.battery,
@@ -402,10 +411,20 @@ class Popup(CardPopup):
         self.dnd.set_subtitle(_("Notifications hidden") if quiet else _("Disabled") if notifications.available
                               else _("Unavailable"))
         self.dnd.set_active(quiet)
-        place = self.b.taskbar.alignment
-        self.taskbar.set_enabled(place is not None)
-        self.taskbar.set_subtitle(_("Left") if place == LEFT else _("Centre") if place == CENTER else _("Unavailable"))
+        # A look's taskbar is the look's: with Centre/Left (the Windows look) its engine moves it, else the tile names
+        # the look and opens Tùy biến.
+        look = active_look()
+        place = self._taskbar_place(look)
+        self.taskbar.set_enabled(place is not None or look is not None)
+        self.taskbar.set_subtitle(_("Left") if place == LEFT else _("Centre") if place == CENTER
+                                  else look["name"] if look else _("Unavailable"))
         self.taskbar.set_icon_name("format-justify-left-symbolic" if place == LEFT else "format-justify-center-symbolic")
+        self.look.set_subtitle(look["name"] if look else "CaramOS")
+
+    def _taskbar_place(self, look: dict | None) -> str | None:
+        if look is not None:
+            return (self.taskbar_pending or look["align"]) if look["align"] else None
+        return self.b.taskbar.alignment
 
     def _read_brightness(self) -> None:
         def got(fraction: float | None) -> None:
@@ -488,15 +507,28 @@ class Popup(CardPopup):
         self.refresh()
 
     def open_taskbar(self) -> None:
+        look = active_look()
+        if look is not None and not look["align"]:
+            self._run("customize")
+            return
         self.toggle_inline("taskbar", "format-justify-center-symbolic", _("Taskbar"), self.fill_taskbar,
                            self.notifications_row)
 
     def set_taskbar(self, place: str) -> None:
-        if place == self.b.taskbar.alignment:
+        look = active_look()
+        if place == self._taskbar_place(look):
             return
         # xfce4-panel restarts to move the dock, and takes this popup with it.
         self.hide_popup()
-        self.b.taskbar.set_alignment(place)
+        if look is None:
+            self.b.taskbar.set_alignment(place)
+        elif look["align"] and not self.taskbar_pending:  # the look's engine, so Hoàn tác can move it back
+            if run_look_engine(["set", f"taskbar.align={place}"], self._taskbar_moved):
+                self.taskbar_pending = place
+
+    def _taskbar_moved(self, _succeeded: bool) -> None:
+        self.taskbar_pending = None
+        self.refresh()
 
     def open_power_mode(self) -> None:
         self.toggle_inline("power-mode", "preferences-system-power-symbolic", _("Power mode"), self.fill_power_mode,
@@ -653,7 +685,7 @@ class Popup(CardPopup):
                                       lambda: self._run("powerSettings")))
 
     def fill_taskbar(self) -> None:
-        place = self.b.taskbar.alignment
+        place = self._taskbar_place(active_look())
         if place is None:
             # Translators: the taskbar's panels were changed, so the Taskbar choices cannot move the apps' island.
             self.inline.append(w.empty_text(_("The taskbar was changed in the panel settings")))

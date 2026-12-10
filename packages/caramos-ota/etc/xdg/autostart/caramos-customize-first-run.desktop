@@ -10,7 +10,6 @@ Exec=caramos-customize --first-run
 Icon=preferences-desktop-theme
 Terminal=false
 NoDisplay=true
-# The looks are made for Cinnamon; Xfce comes later.
-OnlyShowIn=X-Cinnamon;
+OnlyShowIn=X-Cinnamon;XFCE;
 X-GNOME-Autostart-Phase=Applications
 X-GNOME-Autostart-Delay=2

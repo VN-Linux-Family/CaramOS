@@ -6,6 +6,11 @@ borders. Like Cinnamon it also tells applications through org.x.apps.portal (GTK
 wallpaper follows the mode: Sage Mist by day, Indigo Night in dark mode.
 
 The accent colour is the same setting on both editions (net.vietnamlinuxfamily.caramos.control-center).
+
+A look of the Customize app (caramos-looks, in /usr/share/caramos-ota/customize) has its own light and dark half (theme, icons,
+cursor, wallpaper, its bars' colours) and its own taskbar, which CaramOS's style knows nothing of. While one is in use,
+dark mode asks its engine for the other half and the accent "Follow the theme" is the look's, as the Cinnamon applet
+does it.
 """
 
 from __future__ import annotations
@@ -14,6 +19,8 @@ import json
 import logging
 import os
 import re
+import subprocess
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from gi.repository import Gio, GLib, GObject
@@ -35,6 +42,11 @@ ACCENT_WORDS = (("aqua", "blue"), ("blue", "blue"), ("teal", "teal"), ("green", 
                 ("magenta", "purple"), ("pink", "pink"), ("red", "red"), ("grey", "graphite"), ("gray", "graphite"),
                 ("orange", "orange"), ("yellow", "orange"), ("sand", "orange"), ("brown", "orange"))
 
+
+LOOK_DIR = "/usr/share/caramos-ota/customize"
+LOOK_ENGINE = f"{LOOK_DIR}/engine.py"
+LOOK_ID = re.compile(r"^[a-z0-9-]+$")
+LOOK_ALIGNMENTS = ("center", "left")
 
 # The Variant field each xsettings property comes from.
 KEYS = {"/Net/IconThemeName": "icons", "/Gtk/CursorThemeName": "cursor"}
@@ -67,6 +79,69 @@ def load_styles(path: str = STYLES_FILE) -> tuple[Variant | None, Variant | None
 
     style = next((s for s in styles if isinstance(s, dict) and s.get("name") == "CaramOS"), styles[0] if styles else {})
     return pick(style.get("light", [])), pick(style.get("dark", []))
+
+
+def _read_json(path: str) -> object:
+    try:
+        with open(path, encoding="utf-8") as handle:
+            return json.load(handle)
+    except (OSError, ValueError):
+        return None
+
+
+def _look_module(slot: str, chosen: object) -> dict:
+    if not isinstance(chosen, dict) or not LOOK_ID.match(str(chosen.get("use", ""))):
+        return {}
+    module = _read_json(os.path.join(LOOK_DIR, "modules", slot, chosen["use"], "module.json"))
+    return module if isinstance(module, dict) else {}
+
+
+def active_look(config_dir: str | None = None) -> dict | None:
+    """The look the Customize app applied: {"preset", "dark", "name", "align", "accent"}, or None while CaramOS's own
+    look is in use (none applied yet, or CaramOS chosen again) or the app is not there. align: "center" or "left" when the
+    look's taskbar can put Start and the apps in the middle or on the left (the Windows look's bar); accent: one of
+    ACCENTS when the look brings its own (the Windows and macOS looks: blue)."""
+
+    if not os.path.exists(LOOK_ENGINE):
+        return None
+    config_dir = config_dir or GLib.get_user_config_dir()
+    look = _read_json(os.path.join(config_dir, "caramos", "look", "active.json"))
+    if not isinstance(look, dict) or look.get("restore") or not LOOK_ID.match(str(look.get("preset", ""))):
+        return None
+    preset = _read_json(os.path.join(LOOK_DIR, "presets", f"{look['preset']}.json"))
+    names = preset.get("name") if isinstance(preset, dict) else None
+    name = names.get("vi") if isinstance(names, dict) and isinstance(names.get("vi"), str) else look["preset"]
+    modules = look.get("modules") if isinstance(look.get("modules"), dict) else {}
+    taskbar = modules.get("taskbar")
+    option = next((o for o in _look_module("taskbar", taskbar).get("options", [])
+                   if isinstance(o, dict) and o.get("key") == "align"), None)
+    align = taskbar.get("align", option.get("default")) if option else None
+    accent = _look_module("control-center", modules.get("control-center")).get("accent")
+    # The name without its half (light or dark): "Kiểu Windows", as the Customize app's sidebar says it.
+    if re.search(r"-(light|dark)$", look["preset"]) and " " in name:
+        name = name.rsplit(" ", 1)[0]
+    return {"preset": look["preset"], "dark": look.get("variant") == "dark", "name": name,
+            "align": align if align in LOOK_ALIGNMENTS else None,
+            "accent": accent if accent in dict(ACCENTS) else None}
+
+
+def run_look_engine(args: list[str], done: Callable[[bool], None]) -> bool:
+    """Run the Customize app's engine in its own session (a look that moves the bars restarts xfce4-panel, and this popup with
+    it); done(succeeded) in the main loop once it ends. False when it could not start."""
+
+    try:
+        process = subprocess.Popen(["python3", "-I", LOOK_ENGINE, *args], start_new_session=True,
+                                   stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError as exc:
+        LOG.warning("customize: %s", exc)
+        return False
+
+    def ended(_pid: int, status: int) -> None:
+        process.returncode = status  # reaped by GLib
+        done(status == 0)
+
+    GLib.child_watch_add(GLib.PRIORITY_DEFAULT, process.pid, ended)
+    return True
 
 
 def theme_is_dark(gtk_theme: str, dark: Variant | None) -> bool:
@@ -110,6 +185,7 @@ def accent_for_theme(gtk_theme: str) -> str:
 
 class Appearance(GObject.Object):
     __gsignals__ = {"changed": (GObject.SignalFlags.RUN_FIRST, None, ())}
+    pending: bool | None = None  # the half a look of the Customize app (Tùy biến) is switching to
 
     def __init__(self) -> None:
         super().__init__()
@@ -140,15 +216,24 @@ class Appearance(GObject.Object):
 
     @property
     def available(self) -> bool:
-        return self.xsettings is not None and self.light is not None and self.dark is not None
+        return active_look() is not None or (self.xsettings is not None and self.light is not None and
+                                             self.dark is not None)
 
     def gtk_theme(self) -> str:
         return self.xsettings.get_string("/Net/ThemeName", "") if self.xsettings else ""
 
     def is_dark(self) -> bool:
-        return theme_is_dark(self.gtk_theme(), self.dark)
+        if self.pending is not None:
+            return self.pending
+        look = active_look()
+        return look["dark"] if look else theme_is_dark(self.gtk_theme(), self.dark)
 
     def set_dark(self, dark: bool) -> None:
+        if active_look() is not None:  # the look's other half, by its engine (Hoàn tác can take it back)
+            if self.pending is None and run_look_engine(["variant", "dark" if dark else "light"], self._look_done):
+                self.pending = dark
+                self.emit("changed")
+            return
         variant = self.dark if dark else self.light
         if not self.available or variant is None:
             return
@@ -165,6 +250,10 @@ class Appearance(GObject.Object):
         if has_xfwm4_theme(variant.gtk):
             self.xfwm4.set_string("/general/theme", variant.gtk)
         self._switch_wallpaper(dark)
+
+    def _look_done(self, _succeeded: bool) -> None:
+        self.pending = None
+        self.emit("changed")
 
     def _switch_wallpaper(self, dark: bool) -> None:
         if self.desktop is None:
@@ -206,8 +295,12 @@ class Appearance(GObject.Object):
         return self.accent_for_mode()
 
     def accent_for_mode(self) -> str:
-        """The accent of the CaramOS theme set in use ("Follow the theme")."""
+        """The accent of the CaramOS theme set in use ("Follow the theme"), or the one of a look of the Customize
+        app."""
 
+        look = active_look()
+        if look and look["accent"]:
+            return dict(ACCENTS)[look["accent"]]
         return accent_for_theme(self.gtk_theme())
 
     def set_accent(self, choice: str) -> None:

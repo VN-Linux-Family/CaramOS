@@ -57,6 +57,8 @@ SHARED_ON_PURPOSE = {
                                           "plugin, by the desktop it runs on",
     "20261124100200_print_screen_to_clipboard": "Print Screen copies the screen on both: a Cinnamon custom shortcut "
                                                 "or an Xfce keyboard shortcut, by the desktop it runs on",
+    "20261210180000_vietnamese_dates_and_files_icon": "the Files launcher from /etc/skel is on the desktop of both "
+                                                       "editions; the Cinnamon dates come with the package",
     "20261124140000_show_trash_on_desktop": "the Trash on the desktop of both: nemo-desktop's setting or xfdesktop's, "
                                             "by the desktop it runs on",
     "20261124170000_tray_icons_follow_theme": "Lotus and the Tela icon themes are the same on both editions; each "

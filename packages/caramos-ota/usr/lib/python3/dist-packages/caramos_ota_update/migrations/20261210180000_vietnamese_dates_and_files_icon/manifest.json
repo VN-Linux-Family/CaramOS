@@ -1,0 +1,25 @@
+{
+  "schema": 2,
+  "unattended": "anytime",
+  "codename": "noble",
+  "channel": "stable",
+  "severity": "normal",
+  "size": "Ngày tháng và biểu tượng Tệp tin (dưới 1 MB)",
+  "size_en": "Dates and the Files icon (under 1 MB)",
+  "title": "Ngày tháng viết kiểu Việt, biểu tượng Tệp tin có tên tiếng Việt",
+  "summary": "Đồng hồ, lịch và màn hình khoá ghi \"Thứ năm, 10 tháng 12\" thay cho \"Tháng 12 10\". Biểu tượng Files trên màn hình nền giờ tên là Tệp tin.",
+  "title_en": "Vietnamese dates read the Vietnamese way, and the Files icon gets its Vietnamese name",
+  "summary_en": "In Vietnamese, the clock, the calendar and the lock screen say the day before the month, without a capital in the middle. The Files icon on the desktop gets its Vietnamese name.",
+  "release_notes_vi": [
+    "Đồng hồ trên thanh tác vụ ghi \"Thứ năm 17:33, 10 tháng 12\", không còn viết hoa \"Tháng\" ở giữa câu.",
+    "Rê chuột lên đồng hồ: \"Thứ năm, ngày 10 tháng 12 năm 2026\". Màn hình khoá: \"Thứ năm, 10 tháng 12\", không còn \"Tháng 12 10\".",
+    "Biểu tượng Files trên màn hình nền giờ tên là Tệp tin. Biểu tượng bạn đã tự sửa thì giữ nguyên.",
+    "Có hiệu lực từ lần đăng nhập sau."
+  ],
+  "release_notes_en": [
+    "In Vietnamese, the taskbar clock writes the month after the day, without a capital in the middle.",
+    "The clock's tooltip and the lock screen put the day before the month too.",
+    "The Files icon on the desktop gets its Vietnamese name. An icon you changed yourself stays as it is.",
+    "Takes effect from your next login."
+  ]
+}

@@ -80,7 +80,7 @@ class MigrationRegistryTests(unittest.TestCase):
         catalog = discover_migrations()
         descriptors = {item.migration_id: item for item in catalog}
 
-        self.assertEqual(84, len(catalog))
+        self.assertEqual(85, len(catalog))
         self.assertNotIn("v1_0_13", descriptors)
         self.assertNotIn("v1_0_14", descriptors)
         self.assertEqual("1.0.12", latest_legacy_release(catalog))
@@ -161,6 +161,7 @@ class MigrationRegistryTests(unittest.TestCase):
                 "20261205100100_print_queue",
                 "20261205100200_xfce_timed_screenshot",
                 "20261210120000_nemo_menu_spaces",
+                "20261210180000_vietnamese_dates_and_files_icon",
             ],
             timestamp_ids,
         )
@@ -257,6 +258,7 @@ class MigrationRegistryTests(unittest.TestCase):
                 "20261205100100_print_queue",
                 "20261205100200_xfce_timed_screenshot",
                 "20261210120000_nemo_menu_spaces",
+                "20261210180000_vietnamese_dates_and_files_icon",
             ],
             [item.migration_id for item in plan.migrations],
         )
@@ -349,6 +351,7 @@ class MigrationRegistryTests(unittest.TestCase):
                 "20261205100100_print_queue",
                 "20261205100200_xfce_timed_screenshot",
                 "20261210120000_nemo_menu_spaces",
+                "20261210180000_vietnamese_dates_and_files_icon",
             ],
             [item.migration_id for item in plan.migrations],
         )

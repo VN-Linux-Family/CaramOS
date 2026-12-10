@@ -174,6 +174,12 @@ def lunar_text(date: datetime.date, language: str | None) -> str:
     return f"Lunar calendar: day {lunar.day} of month {lunar.month}{' (leap)' if lunar.leap else ''}, {year} year"
 
 
+def vietnamese_day_and_month(date: datetime.date) -> str:
+    """"10 tháng 12", for the clock on the taskbar."""
+
+    return f"{date.day} tháng {date.month}"
+
+
 def vietnamese_date(date: datetime.date) -> str:
     """"20 tháng 11 năm 2026": the date the Vietnamese way (glibc's vi_VN writes the month "Tháng 11")."""
 

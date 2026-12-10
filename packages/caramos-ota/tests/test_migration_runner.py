@@ -113,9 +113,10 @@ class MigrationRunnerTests(unittest.TestCase):
                 "20261205100100_print_queue",
                 "20261205100200_xfce_timed_screenshot",
                 "20261210120000_nemo_menu_spaces",
+                "20261210180000_vietnamese_dates_and_files_icon",
             ],
         )
-        self.assertEqual(70, run_one.call_count)
+        self.assertEqual(71, run_one.call_count)
         self.assertEqual(
             [
                 "20260805111120_update_taskbar_pins_cleanup_desktop",
@@ -188,6 +189,7 @@ class MigrationRunnerTests(unittest.TestCase):
                 "20261205100100_print_queue",
                 "20261205100200_xfce_timed_screenshot",
                 "20261210120000_nemo_menu_spaces",
+                "20261210180000_vietnamese_dates_and_files_icon",
             ],
             [entry.args[0].migration_id for entry in run_one.call_args_list],
         )

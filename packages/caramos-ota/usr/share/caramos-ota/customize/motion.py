@@ -157,6 +157,8 @@ def why(level, reason, m):
     if reason == "driver":
         return tr("Máy này hợp với mức {level}, vì chưa chạy driver card đồ hoạ").format(level=NAMES[level])
     if reason == "threads":
+        if m['threads'] == 1:  # English: one thread, 2 threads
+            return tr("Máy này hợp với mức {level}, vì CPU chỉ có một luồng").format(level=NAMES[level])
         return tr("Máy này hợp với mức {level}, vì CPU chỉ có {n} luồng").format(level=NAMES[level], n=m['threads'])
     if reason == "memory":
         return tr("Máy này hợp với mức {level}, vì máy có {n} GB RAM").format(

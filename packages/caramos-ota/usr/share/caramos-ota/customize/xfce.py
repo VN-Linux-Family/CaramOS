@@ -140,8 +140,10 @@ def write_layer(base, css, current, islands=None, same=False):
         shutil.rmtree(dst)
     dst.mkdir(parents=True)
     (dst / "index.theme").write_text(
-        "[Desktop Entry]\nType=X-GNOME-Metatheme\nName=Tùy biến CaramOS\n"
-        f"Comment=The look of CaramOS's Tùy biến over {base}\n\n[X-GNOME-Metatheme]\nGtkTheme={name}\n",
+        # Name and Comment in the session's language for the tools that show them (Xfce's Appearance lists the folder).
+        "[Desktop Entry]\nType=X-GNOME-Metatheme\nName=CaramOS Customize\nName[vi]=Tùy biến CaramOS\n"
+        f"Comment=The look picked in CaramOS Customize, over {base}\n"
+        f"Comment[vi]=Giao diện chọn trong Tùy biến CaramOS, trên nền {base}\n\n[X-GNOME-Metatheme]\nGtkTheme={name}\n",
         encoding="utf-8")
     island = ""
     if islands:

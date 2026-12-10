@@ -68,11 +68,43 @@ CSS = b"""
 .value { font-variant-numeric: tabular-nums; min-width: 52px; }
 .pick { border-radius: 10px; padding: 6px; border: 2px solid transparent; }
 .pick.picked { border-color: @accent_bg_color; background: alpha(@accent_bg_color, 0.08); }
+.pick-mark { background: @accent_bg_color; color: @accent_fg_color; border-radius: 999px; padding: 3px; }
 .strip { margin-top: 6px; }
 .logo-tile { background-color: #8b939c; border-radius: 10px; padding: 8px; }
 .part-row .dim-label { font-size: 0.9em; }
 .machine-row { margin-top: 12px; }
 """
+
+
+def pick_flow(flow, tiles, on_pick):
+    """Fills flow (a Gtk.FlowBox) with tiles, [(widget, value, name, picked)], one of which is picked. A click, or Enter
+    or Space on the focused tile (Tab and the arrows move the focus), picks a tile: FlowBox's child-activated. The
+    picked tile has the "picked" border and a check mark at its top right, so colour is not the only sign, and each
+    tile's accessible name is its name, "(đang chọn)" after the picked one's (design 7.3)."""
+    marks = {}
+
+    def show(value):
+        for v, (widget, mark, child, name) in marks.items():
+            (widget.add_css_class if v == value else widget.remove_css_class)("picked")
+            mark.set_visible(v == value)
+            child.update_property([Gtk.AccessibleProperty.LABEL],
+                                  [name + tr(" (đang chọn)") if v == value else name])
+
+    for widget, value, name, picked in tiles:
+        over = Gtk.Overlay(child=widget)
+        mark = Gtk.Image(icon_name="object-select-symbolic", pixel_size=12, css_classes=["pick-mark"],
+                         halign=Gtk.Align.END, valign=Gtk.Align.START, margin_top=6, margin_end=6, can_target=False)
+        over.add_overlay(mark)
+        child = Gtk.FlowBoxChild(child=over)
+        child.pick_value = value
+        flow.append(child)
+        marks[value] = (widget, mark, child, name)
+    show(next((v for _w, v, _n, picked in tiles if picked), None))
+
+    def activated(_flow, child):
+        show(child.pick_value)
+        on_pick(child.pick_value)
+    flow.connect("child-activated", activated)
 
 
 def xcursor_pixbuf(path, want=32):
@@ -126,6 +158,12 @@ class Window(Adw.ApplicationWindow):
         self.split = Adw.NavigationSplitView(min_sidebar_width=300, max_sidebar_width=340, sidebar_width_fraction=0.3)
         self.sidebar = Gtk.ListBox(css_classes=["navigation-sidebar"])
         self.sidebar.connect("row-selected", self._on_page)
+        # GtkListBox takes Tab as Down, and a row that gets the focus opens its page: Tab went from page to page, and
+        # only the last page could be reached from the keyboard. The arrows move between the pages; Tab goes into the
+        # page, Shift+Tab to the buttons above (design 7.3: the whole window works from the keyboard).
+        sidebar_keys = Gtk.EventControllerKey(propagation_phase=Gtk.PropagationPhase.CAPTURE)
+        sidebar_keys.connect("key-pressed", self._on_sidebar_key)
+        self.sidebar.add_controller(sidebar_keys)
         side_page = Adw.NavigationPage(title=tr("Tùy biến"))
         side_view = Adw.ToolbarView()
         side_header = Adw.HeaderBar()
@@ -150,6 +188,7 @@ class Window(Adw.ApplicationWindow):
             self.actions[name] = action
         side_header.pack_end(menu_btn)
         side_header.pack_end(self.undo_btn)
+        self.side_header = side_header
         side_view.add_top_bar(side_header)
         side_view.set_content(Gtk.ScrolledWindow(child=self.sidebar, vexpand=True))
         side_page.set_child(side_view)
@@ -192,6 +231,7 @@ class Window(Adw.ApplicationWindow):
         content.append(self.keep_bar)
         content.append(self.file_banner)
         content.append(self.toasts)
+        self.page_box = content
         self.content_view.set_content(content)
         self.content_page.set_child(self.content_view)
         self.split.set_content(self.content_page)
@@ -299,9 +339,13 @@ class Window(Adw.ApplicationWindow):
 
     def _changed(self):
         self.state["edited"] = True
-        self.dirty = True
+        # Back to the look in use (a part picked, then the one before it again): nothing to apply, as for a file of
+        # the look in use (_open_file). Parts changed by hand would change back.
+        self.dirty = bool(self.hand) or not engine.same_on_screen(self.mods, self._data(), self._active_record())
+        if not self.dirty:
+            self.state["edited"] = self._initial_state()["edited"]
         self._sync_buttons()
-        self.status.set_label(tr("Có thay đổi chưa áp dụng"))
+        self.status.set_label(tr("Có thay đổi chưa áp dụng") if self.dirty else "")
         self._refresh_sidebar()
 
     def _sync_buttons(self):
@@ -374,6 +418,15 @@ class Window(Adw.ApplicationWindow):
         return tr("Có")
 
     # ------------------------------------------------------------ pages
+    def _on_sidebar_key(self, _keys, keyval, _code, state):
+        if keyval not in (Gdk.KEY_Tab, Gdk.KEY_ISO_Left_Tab, Gdk.KEY_KP_Tab):
+            return False
+        if keyval == Gdk.KEY_ISO_Left_Tab or state & Gdk.ModifierType.SHIFT_MASK:
+            self.side_header.child_focus(Gtk.DirectionType.TAB_BACKWARD)
+        else:
+            self.page_box.child_focus(Gtk.DirectionType.TAB_FORWARD)
+        return True
+
     def _on_page(self, box, row):
         if row is None:
             return
@@ -600,21 +653,13 @@ class Window(Adw.ApplicationWindow):
                 for f in self._cursor_files(m["preview_cursor"]):
                     strip.append(Gtk.Image(paintable=Gdk.Texture.new_for_pixbuf(f), pixel_size=32))
             card.append(strip)
-            if mid == current:
-                card.add_css_class("picked")
-            click = Gtk.GestureClick()
+            cards.append((card, mid, pick(m["name"]), mid == current))
 
-            def chosen(_g, _n, _x, _y, mid=mid, me=card):
-                for other in cards:
-                    other.remove_css_class("picked")
-                me.add_css_class("picked")
-                if self.state["modules"].get(slot, {}).get("use") != mid:
-                    self.state["modules"][slot] = {"use": mid}
-                    self._changed()
-            click.connect("released", chosen)
-            card.add_controller(click)
-            cards.append(card)
-            flow.append(card)
+        def chosen(mid):
+            if self.state["modules"].get(slot, {}).get("use") != mid:
+                self.state["modules"][slot] = {"use": mid}
+                self._changed()
+        pick_flow(flow, cards, chosen)
         g.add(flow)
         return g
 
@@ -712,19 +757,8 @@ class Window(Adw.ApplicationWindow):
             tile.append(Gtk.Image(paintable=Gdk.Texture.new_for_pixbuf(pb), pixel_size=48))
             frame.append(tile)
             frame.append(Gtk.Label(label=pick(c["label"]), css_classes=["caption"]))
-            if c["value"] == value:
-                frame.add_css_class("picked")
-            click = Gtk.GestureClick()
-
-            def chosen(_g, _n, _x, _y, v=c["value"], fr=frame):
-                for other in frames:
-                    other.remove_css_class("picked")
-                fr.add_css_class("picked")
-                self._set(slot, o["key"], v)
-            click.connect("released", chosen)
-            frame.add_controller(click)
-            frames.append(frame)
-            flow.append(frame)
+            frames.append((frame, c["value"], pick(c["label"]), c["value"] == value))
+        pick_flow(flow, frames, lambda v: self._set(slot, o["key"], v))
         box.append(flow)
         row.set_child(box)
         return row
@@ -745,20 +779,10 @@ class Window(Adw.ApplicationWindow):
             pic.set_size_request(200, 113)
             frame = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, css_classes=["thumb-frame"])
             frame.append(pic)
-            frame.append(Gtk.Label(label=tr(f.stem), css_classes=["caption"]))  # the wallpapers' names are in en.json
-            if f.name == value:
-                frame.add_css_class("picked")
-            click = Gtk.GestureClick()
-
-            def chosen(_g, _n, _x, _y, name=f.name, fr=frame):
-                for other in frames:
-                    other.remove_css_class("picked")
-                fr.add_css_class("picked")
-                self._set(slot, o["key"], name)
-            click.connect("released", chosen)
-            frame.add_controller(click)
-            frames.append(frame)
-            flow.append(frame)
+            shown = tr(f.stem)  # the wallpapers' names are in en.json
+            frame.append(Gtk.Label(label=shown, css_classes=["caption"]))
+            frames.append((frame, f.name, shown, f.name == value))
+        pick_flow(flow, frames, lambda name: self._set(slot, o["key"], name))
         box.append(flow)
         row.set_child(box)
         return row

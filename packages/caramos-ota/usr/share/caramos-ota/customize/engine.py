@@ -51,6 +51,7 @@ import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import words  # noqa: E402
 from words import tr  # noqa: E402
 MODULES = HERE / "modules"
 PRESETS = HERE / "presets"
@@ -625,7 +626,8 @@ def build_look(mods, sel, variant, orig, pins):
     if fmt_ == "caramos":
         look["calendar"] = orig["calendar"]
     else:
-        look["clock"] = fmt_
+        # "thg" (tháng) is Vietnamese: an English session shows the month's short name, "Thu 10 Dec  09:41".
+        look["clock"] = fmt_ if words.LANG == "vi" else fmt_.replace(" thg %m", " %b")
     w = sel["windows"]
     look["buttons"] = "close,minimize,maximize:" if w["buttons"] == "left" else ":minimize,maximize,close"
     if w["title"] != "caramos":

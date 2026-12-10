@@ -52,6 +52,8 @@ function letterOf(name) {
     return /[A-Z]/.test(base) ? base : '#';
 }
 
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
 // "5 phút trước", "2 giờ trước", "Hôm qua lúc 15:20", "3/12": how Windows 11 dates its recommendations.
 function ago(seconds) {
     const now = Date.now() / 1000;
@@ -65,8 +67,10 @@ function ago(seconds) {
     yesterday.setDate(today.getDate() - 1);
     const hm = `${then.getHours()}:${String(then.getMinutes()).padStart(2, '0')}`;
     if (then.toDateString() === yesterday.toDateString()) return tr(`Hôm qua lúc ${hm}`, `Yesterday at ${hm}`);
-    const year = then.getFullYear() !== today.getFullYear() ? `/${then.getFullYear()}` : '';
-    return `${then.getDate()}/${then.getMonth() + 1}${year}`;
+    const other = then.getFullYear() !== today.getFullYear();
+    // English names the month: "3/12" reads as March 12 to an American.
+    return tr(`${then.getDate()}/${then.getMonth() + 1}${other ? `/${then.getFullYear()}` : ''}`,
+        `${then.getDate()} ${MONTHS[then.getMonth()]}${other ? ` ${then.getFullYear()}` : ''}`);
 }
 
 function recentFiles(limit) {

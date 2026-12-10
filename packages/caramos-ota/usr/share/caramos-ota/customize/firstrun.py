@@ -39,6 +39,7 @@ CSS = b"""
 .first-card { padding: 8px; border-radius: 14px; border: 2px solid transparent; background: none; }
 .first-card:hover { background: alpha(currentColor, 0.05); }
 .first-card.picked { border-color: @accent_bg_color; background: alpha(@accent_bg_color, 0.08); }
+.pick-mark { background: @accent_bg_color; color: @accent_fg_color; border-radius: 999px; padding: 3px; }
 .first-card picture { border-radius: 8px; }
 """
 
@@ -71,10 +72,16 @@ class Chooser(Adw.ApplicationWindow):
         self.cards = {}
         for family, name, line in LOOKS:
             card = Gtk.Button(css_classes=["first-card"])
-            card.update_property([Gtk.AccessibleProperty.LABEL], [f"{name}: {line}"])
+            card.label = f"{name}: {line}"
             box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
             card.picture = Gtk.Picture(width_request=256, height_request=160, content_fit=Gtk.ContentFit.COVER)
-            box.append(card.picture)
+            # The picked card has a check mark besides its border: colour is not the only sign (design 7.3).
+            card.mark = Gtk.Image(icon_name="object-select-symbolic", pixel_size=12, css_classes=["pick-mark"],
+                                  halign=Gtk.Align.END, valign=Gtk.Align.START, margin_top=8, margin_end=8,
+                                  can_target=False)
+            over = Gtk.Overlay(child=card.picture)
+            over.add_overlay(card.mark)
+            box.append(over)
             box.append(Gtk.Label(label=name, css_classes=["heading"], margin_top=6))
             box.append(Gtk.Label(label=line, css_classes=["dim-label", "caption"], wrap=True,
                                  justify=Gtk.Justification.CENTER, max_width_chars=28))
@@ -119,6 +126,9 @@ class Chooser(Adw.ApplicationWindow):
         family, half = self.want
         for f, card in self.cards.items():
             (card.add_css_class if f == family else card.remove_css_class)("picked")
+            card.mark.set_visible(f == family)
+            card.update_property([Gtk.AccessibleProperty.LABEL],
+                                 [card.label + tr(" (đang chọn)") if f == family else card.label])
             pic = PREVIEWS / f"{f}-{half}.jpg"
             card.picture.set_filename(str(pic) if pic.is_file() else None)
         self.later.set_visible(self.want == ("caramos", self.on_screen[1]) and self.on_screen[0] == "caramos")

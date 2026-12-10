@@ -351,6 +351,8 @@ def start_copy(start, launchpad, winstart=False):
         add_switch(LP_KEY, "Full-screen app grid (Launchpad)")
     if winstart:
         copy_in(HERE / "winstart.js", d / "winstart.js")
+        STATE.mkdir(parents=True, exist_ok=True)
+        copy_in(HERE / "ws-sleep-symbolic.svg", STATE / "ws-sleep-symbolic.svg")  # winstart.js's SLEEP_ICON
         patch("applet.js", WS_APPLET)
         add_switch(WS_KEY, "Windows 11 Start menu (pinned, recommended, all apps)")
     schema_file.write_text(json.dumps(schema, indent=4, ensure_ascii=False))
@@ -769,6 +771,11 @@ def refresh_copies():
         again(CC_USER, lambda: cc_copy(True))
     if TODAY_USER.exists():
         again(TODAY_USER, lambda: today_copy(True))
+    try:
+        if TRASH.exists() and TRASH.read_text(encoding="utf-8") != TRASH_TEXT:
+            TRASH.write_text(TRASH_TEXT, encoding="utf-8")  # the Dock's Trash: an older one had only "Thùng rác"
+    except OSError:
+        pass
     return lost
 
 

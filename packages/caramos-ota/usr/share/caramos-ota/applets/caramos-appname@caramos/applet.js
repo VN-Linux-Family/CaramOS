@@ -1,7 +1,12 @@
 // CaramOS looks: the name of the focused app, bold, next to the menu (the macOS menu bar's app name).
 const Applet = imports.ui.applet;
 const Cinnamon = imports.gi.Cinnamon;
+const GLib = imports.gi.GLib;
 const Meta = imports.gi.Meta;
+
+// Vietnamese as written, English for a session in any other language (as Tùy biến's words.py).
+const VI = GLib.get_language_names()[0].startsWith('vi');
+const tr = (vi, en) => (VI ? vi : en);
 
 class AppNameApplet extends Applet.TextApplet {
     constructor(metadata, orientation, panelHeight, instanceId) {
@@ -19,7 +24,7 @@ class AppNameApplet extends Applet.TextApplet {
             const app = this._tracker.get_window_app(w);
             name = app ? app.get_name() : "";
             if (w.get_window_type() === Meta.WindowType.DESKTOP || !name)
-                name = "Màn hình nền";
+                name = tr('Màn hình nền', 'Desktop');
         }
         this.set_applet_label(name);
         this.set_applet_tooltip("");

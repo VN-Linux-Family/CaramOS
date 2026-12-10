@@ -1004,6 +1004,8 @@ VARIANTS = ("light", "dark")
 LOOK_FILE_MAX = 20 << 20  # bytes of a .caramos-look file (design 7.17)
 LOOK_JSON_MAX = 1 << 20   # bytes of its look.json, unpacked
 LOOK_FILE_KIND = "caramos-look"
+# look.json's fields (schema/look-1.json); "award" is the contest's (design 7.17), read only in the official list
+LOOK_FILE_FIELDS = ("schema", "kind", *LOOK_KEYS, "award")
 PIN_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+-]*\.desktop")
 
 
@@ -1053,7 +1055,8 @@ def read_look_file(path, mods):
 
 def read_look_json(raw, mods):
     """The look.json of a .caramos-look file (or /etc/caramos/look/system.json) -> (look as in active.json, names of
-    the parts left out). Parts this computer does not have fall back to the look's own (or CaramOS's)."""
+    the parts left out). Parts this computer does not have fall back to the look's own (or CaramOS's). Fields and
+    options it does not know (a newer Tùy biến's, a hand-made file's) are left out and logged (design 7.2)."""
     if len(raw) > LOOK_JSON_MAX:
         raise LookFileError(tr("Tệp kiểu lớn quá mức."))
     try:
@@ -1071,6 +1074,7 @@ def read_look_json(raw, mods):
         re.fullmatch(r"[a-z0-9-]+", data["preset"]) and (PRESETS / f"{data['preset']}.json").exists() else None
     base = json.loads(json.dumps(load_preset(preset or "caramos")["modules"]))
     dropped = []
+    unknown = [str(k)[:40] for k in data if k not in LOOK_FILE_FIELDS]
     given = data.get("modules") if isinstance(data.get("modules"), dict) else {}
     for slot, chosen in given.items():
         if slot not in SLOTS or not isinstance(chosen, dict) or chosen.get("use") not in mods[slot]:
@@ -1078,6 +1082,9 @@ def read_look_json(raw, mods):
             continue
         keys = {o["key"] for o in mods[slot][chosen["use"]].get("options", [])}
         base[slot] = {"use": chosen["use"], **{k: v for k, v in chosen.items() if k in keys}}
+        unknown += [f"{slot}.{str(k)[:40]}" for k in chosen if k != "use" and k not in keys]
+    if unknown:
+        print(f"look-file: left out {', '.join(unknown[:20])}", file=sys.stderr)
     sel = resolve(mods, base, variant)
     own = resolve(mods, load_preset(preset or "caramos")["modules"], variant)
     for slot, chosen in sel.items():  # a picture not among the looks' (one of the sender's own) is not in the file

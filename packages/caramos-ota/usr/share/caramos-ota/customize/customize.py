@@ -575,6 +575,17 @@ class Window(Adw.ApplicationWindow):
             self.page_box.child_focus(Gtk.DirectionType.TAB_FORWARD)
         return True
 
+    def show_page(self, key):
+        """caramos-customize --page KEY: that page of the sidebar, also on a narrow window. -> whether there is one."""
+        i = 0
+        while (row := self.sidebar.get_row_at_index(i)) is not None:
+            if row.key == key:
+                self.sidebar.select_row(row)
+                self.split.set_show_content(True)
+                return True
+            i += 1
+        return False
+
     def _on_page(self, box, row):
         if row is None:
             return
@@ -1548,15 +1559,37 @@ class App(Adw.Application):
         super().__init__(application_id="net.vietnamlinuxfamily.caramos.Customize",
                          flags=Gio.ApplicationFlags.HANDLES_OPEN)
         self.first_run = False
+        self.page = None
         self.add_main_option("first-run", 0, GLib.OptionFlags.NONE, GLib.OptionArg.NONE,
                              tr("Hỏi \"Bạn quen dùng máy nào?\" ở lần đăng nhập đầu (chỉ khi còn dấu first-run)"), None)
+        self.add_main_option("page", 0, GLib.OptionFlags.NONE, GLib.OptionArg.STRING,
+                             tr("Mở thẳng một trang: {pages}").format(pages=", ".join(PAGES + ["machine"])), tr("TÊN"))
+        # The page goes through an action: when Tùy biến is open already, the running one turns to it.
+        action = Gio.SimpleAction.new("page", GLib.VariantType.new("s"))
+        action.connect("activate", self._on_page_action)
+        self.add_action(action)
 
     def do_handle_local_options(self, options):
         if options.contains("first-run"):
             if not engine.first_run_wanted():
                 return 0
             self.first_run = True
+        elif options.contains("page"):
+            page = options.lookup_value("page", GLib.VariantType.new("s")).get_string()
+            if page in PAGES or page == "machine":
+                self.register(None)
+                self.activate_action("page", GLib.Variant("s", page))
+            else:
+                print(f"caramos-customize: no page {page!r} here; pages: {', '.join(PAGES + ['machine'])}",
+                      file=sys.stderr)
         return -1
+
+    def _on_page_action(self, _action, value):
+        self.page = value.get_string()
+        win = self.props.active_window
+        if isinstance(win, Window):
+            win.show_page(self.page)
+            self.page = None
 
     def do_activate(self):
         win = self.props.active_window
@@ -1570,6 +1603,9 @@ class App(Adw.Application):
             Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), prov,
                                                       Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
             win = firstrun.Chooser(self) if self.first_run else Window(self)
+            if self.page and isinstance(win, Window):
+                win.show_page(self.page)
+            self.page = None
         win.present()
 
     def do_open(self, files, *_hint):

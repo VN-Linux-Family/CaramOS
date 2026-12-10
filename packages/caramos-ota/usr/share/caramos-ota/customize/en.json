@@ -211,5 +211,7 @@
  "Xoá bộ {name}": "Delete {name}",
  "Đang tải bản mới…": "Downloading the new version…",
  "Đã cập nhật {name}": "{name} updated",
- "Đã xoá {name}": "{name} deleted"
+ "Đã xoá {name}": "{name} deleted",
+ "Mở thẳng một trang: {pages}": "Open one page at once: {pages}",
+ "TÊN": "NAME"
 }

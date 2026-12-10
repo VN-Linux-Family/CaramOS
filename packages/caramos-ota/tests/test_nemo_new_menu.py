@@ -199,8 +199,18 @@ class CatalogTests(unittest.TestCase):
         return found
 
     def test_vietnamese_words_follow_windows(self) -> None:
-        self.assertEqual({"Create New _Document": "_Mới", "Create New _Folder": "_Thư mục", "_Paste": "_Dán"},
+        self.assertEqual({"Create New _Document": "_Mới", "Create New _Folder": "_Thư mục", "_Paste": "_Dán",
+                          "Change Desktop _Background": "Thay đổi hình nền _màn hình chính",
+                          "_Empty _Trash": "_Làm trống Thùng rác"},
                          self.messages("vi_VN.po"))
+
+    def test_no_word_glued_to_the_next(self) -> None:
+        # Mint's catalog had "hình nền_màn hình chính": the mnemonic's underscore took the space's place. Where the
+        # English marks the start of a word, so does the Vietnamese.
+        for msgid, msgstr in self.messages("vi_VN.po").items():
+            if not re.search(r"\S_", msgid):
+                self.assertNotRegex(msgstr, r"\S_", msgstr)
+            self.assertNotIn("  ", msgstr)
 
     def test_english_words(self) -> None:
         self.assertEqual({"Create New _Document": "_New", "Create New _Folder": "_Folder"}, self.messages("en.po"))

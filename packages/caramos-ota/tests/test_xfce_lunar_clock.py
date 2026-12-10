@@ -262,6 +262,44 @@ class ControlCenterTests(unittest.TestCase):
         for declaration in ('font-family: "Be Vietnam Pro";', "font-weight: bold;", "font-size: 10pt;"):
             self.assertIn(declaration, rule)
 
+    def test_the_clock_says_the_month_the_vietnamese_way(self) -> None:
+        self.assertEqual("10 tháng 12", lunar.vietnamese_day_and_month(datetime.date(2026, 12, 10)))
+        self.assertEqual("1 tháng 1", lunar.vietnamese_day_and_month(datetime.date(2027, 1, 1)))
+        try:  # the label itself needs GTK, which Launchpad's builders and the ISO's CI do not have
+            import gi
+
+            gi.require_version("Gtk", "3.0")
+            from gi.repository import GLib
+        except (ImportError, ValueError):
+            self.skipTest("GTK 3")
+        clock = importlib.import_module("caramos_xfce_cc.clock")
+        now = GLib.DateTime.new_local(2026, 12, 10, 17, 33, 0)
+        self.assertEqual(f"{now.format('%A')} 17:33, 10 tháng 12", clock.time_label(now, "vi_VN"))
+        self.assertEqual(now.format("%A 17:33, 10 %B"), clock.time_label(now, "en_US"))
+
+    def test_dates_follow_lc_time_and_words_the_interface(self) -> None:
+        """CaramOS Xfce installed in Vietnam: English interface, Vietnamese dates (LC_TIME=vi_VN). The clock wrote
+        "Thứ năm 19:34, 10 Tháng 12", the Vietnamese names in the American order."""
+
+        for env, vietnamese in (
+            ({"LANG": "en_US.UTF-8", "LC_TIME": "vi_VN"}, True),
+            ({"LANG": "vi_VN.UTF-8"}, True),
+            ({"LANG": "vi_VN.UTF-8", "LC_TIME": "en_US.UTF-8"}, False),
+            ({"LANG": "en_US.UTF-8", "LC_ALL": "vi_VN.UTF-8", "LC_TIME": "en_US.UTF-8"}, True),
+            ({"LANG": "en_US.UTF-8", "LANGUAGE": "vi"}, False),  # LANGUAGE picks the words, not the dates
+            ({"LC_TIME": ""}, False),
+        ):
+            with self.subTest(env=env):
+                self.assertEqual(vietnamese, lunar.is_vietnamese(lunar.time_language(env)))
+        for name in ("clock.py", "calendar_popup.py"):
+            source = (PACKAGE / name).read_text(encoding="utf-8")
+            self.assertIn("self.time_language = lunar.time_language()", source)
+            self.assertIn("lunar.lunar_text(", source)
+            self.assertNotIn("lunar_text(self.today, self.time_language", source)
+        clock_source = (PACKAGE / "clock.py").read_text(encoding="utf-8")
+        self.assertIn("time_label(now, self.time_language)", clock_source)
+        self.assertIn("long_date(now, self.time_language)", clock_source)
+
     def test_the_popups_share_their_mechanics(self) -> None:
         for name in ("popup.py", "calendar_popup.py"):
             self.assertRegex(self.source(name), r"class \w+\(CardPopup\):")

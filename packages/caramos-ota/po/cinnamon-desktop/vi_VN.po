@@ -1,0 +1,33 @@
+# Dates CaramOS changes in the clock and the lock screen of Cinnamon (gettext domain "cinnamon-desktop", the
+# library's GnomeWallClock). Mint's Vietnamese catalog is /usr/share/locale/vi/LC_MESSAGES/cinnamon-desktop.mo
+# (cinnamon-l10n). It leaves the lock screen's date in the English order, "Thứ năm, Tháng 12 10", and glibc's vi_VN
+# names the month "Tháng 12", with a capital in the middle of the line. gettext looks in vi_VN before vi, message by
+# message, so this catalog holds only the changes. The clock picks these formats by LC_TIME's language.
+msgid ""
+msgstr ""
+"Project-Id-Version: caramos-ota (cinnamon-desktop)\n"
+"PO-Revision-Date: 2026-12-10 18:00+0700\n"
+"Last-Translator: Vietnam Linux Family <developer@vietnamlinuxfamily.net>\n"
+"Language-Team: Vietnamese\n"
+"Language: vi\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+# The lock screen's date: "Thứ năm, 10 tháng 12".
+msgid "%A, %B %-e"
+msgstr "%A, %-e tháng %-m"
+
+# The taskbar clock with the date (CaramOS shows it, 24 hours): "Thứ năm 17:33, 10 tháng 12".
+msgid "%A %B %-e, %R"
+msgstr "%A %R, %-e tháng %-m"
+
+msgid "%A %B %-e, %R:%S"
+msgstr "%A %R:%S, %-e tháng %-m"
+
+msgid "%A %B %-e, %-l:%M %p"
+msgstr "%A %-e tháng %-m, %-l:%M %p"
+
+msgid "%A %B %-e, %-l:%M:%S %p"
+msgstr "%A %-e tháng %-m, %-l:%M:%S %p"

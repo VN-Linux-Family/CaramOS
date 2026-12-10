@@ -26,6 +26,15 @@ def today(now: GLib.DateTime) -> datetime.date:
     return datetime.date(now.get_year(), now.get_month(), now.get_day_of_month())
 
 
+def time_label(now: GLib.DateTime, language: str) -> str:
+    """The clock's own text, "Thursday 17:33, 10 December". In Vietnamese the day and the month as
+    lunar.vietnamese_day_and_month writes them: glibc's vi_VN names the month with a capital, mid-line."""
+
+    if lunar.is_vietnamese(language):
+        return f"{now.format('%A %H:%M')}, {lunar.vietnamese_day_and_month(today(now))}"
+    return now.format(FORMAT) or ""
+
+
 def long_date(now: GLib.DateTime, language: str) -> str:
     """The weekday and the date: in Vietnamese the Vietnamese way (lunar.vietnamese_date), else "Friday 20 November
     2026"."""
@@ -39,7 +48,8 @@ class Clock(Gtk.Button):
     def __init__(self, panel_clock: object, on_click: Callable[["Clock", int], None]) -> None:
         super().__init__()
         self.panel_clock = panel_clock
-        self.language = GLib.get_language_names()[0]
+        self.language = GLib.get_language_names()[0]  # the words, such as the lunar line
+        self.time_language = lunar.time_language()  # the dates
         self.set_name("clock-button")
         self.set_relief(Gtk.ReliefStyle.NONE)
         self.label = w.styled(Gtk.Label(), "caramos-cc-clock-label")
@@ -58,8 +68,8 @@ class Clock(Gtk.Button):
 
     def update(self) -> None:
         now = GLib.DateTime.new_now_local()
-        self.label.set_text(now.format(FORMAT) or "")
-        text = f"{long_date(now, self.language)}\n{lunar.lunar_text(today(now), self.language)}"
+        self.label.set_text(time_label(now, self.time_language))
+        text = f"{long_date(now, self.time_language)}\n{lunar.lunar_text(today(now), self.language)}"
         self.tooltip = text
         if not self.get_state_flags() & Gtk.StateFlags.CHECKED:  # the calendar is not open (set_open)
             self.set_tooltip_text(text)

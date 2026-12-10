@@ -532,6 +532,9 @@ def layout(mods, sel):
 
 # Panel items on Xfce and the panel plugin behind each (CaramOS Xfce's xfce4-panel.xml); the others have none there.
 # The Control Center's plugin holds the clock. Separators a look adds get ids from XFCE_SEPARATORS up.
+# The clock's tooltip once a look has its own clock format. Cinnamon then reads "custom-tooltip-format", whose default
+# "%A, %B %e, %H:%M" has no translation: "Thứ năm, Tháng 12 10, 17:30". The date as CaramOS writes it instead.
+CLOCK_TIP = {"vi": "%A, ngày %-e tháng %-m năm %Y", "en": "%A, %B %-e, %Y"}
 XFCE_ITEMS = {"start": 1, "tasks": 2, "tray": 3, "control-center": 5, "clock": 5, "help": 6, "show-desktop": 15}
 XFCE_SEPARATORS = 100
 XFCE_EDGES = {"bottom": 12, "top": 11, "left": 5}  # xfce4-panel's snap positions along a whole edge
@@ -626,8 +629,9 @@ def build_look(mods, sel, variant, orig, pins):
     if fmt_ == "caramos":
         look["calendar"] = orig["calendar"]
     else:
-        # "thg" (tháng) is Vietnamese: an English session shows the month's short name, "Thu 10 Dec  09:41".
-        look["clock"] = fmt_ if words.LANG == "vi" else fmt_.replace(" thg %m", " %b")
+        # "thg" (tháng) is Vietnamese: English dates show the month's short name, "Thu 10 Dec  09:41".
+        look["clock"] = fmt_ if words.TIME_LANG == "vi" else fmt_.replace(" thg %m", " %b")
+        look["clock-tip"] = CLOCK_TIP[words.TIME_LANG]
     w = sel["windows"]
     look["buttons"] = "close,minimize,maximize:" if w["buttons"] == "left" else ":minimize,maximize,close"
     if w["title"] != "caramos":

@@ -71,6 +71,7 @@ RIGHT = [
 MENU = ("Cinnamenu@json", "0")
 GWL = ("grouped-window-list@cinnamon.org", "1")
 CAL = ("calendar@cinnamon.org", "7")
+CAL_KEYS = ("use-custom-format", "custom-format", "custom-tooltip-format")
 MENU_KEYS = ["show-categories", "apps-grid-icon-size", "custom-menu-width", "custom-menu-height",
              "menu-icon", "menu-icon-size-custom", "menu-icon-size", "description-placement",
              "sidebar-placement", "all-apps-old-style", "sidebar-icon-size"]
@@ -137,21 +138,23 @@ def save_orig():
         # Keys added to GS later: their current value is still the user's own (no look has changed them yet).
         missing = {f"{s} {k}": run("gsettings", "get", s, k) for s, k in GS if f"{s} {k}" not in orig["gs"]}
         missing_menu = {k: applet_value(*MENU, k) for k in MENU_KEYS if k not in orig["menu"]}
+        missing_cal = {k: applet_value(*CAL, k) for k in CAL_KEYS if k not in orig["calendar"]}
         new_shadows = "shadows" not in orig  # no look had touched the shadows before this key came
         if new_shadows:
             orig["shadows"] = get_shadows()
         new_lotus = "lotus-icons" not in orig  # the same for Lotus's icon colour
         if new_lotus:
             orig["lotus-icons"] = lotus_icons()
-        if missing or missing_menu or new_shadows or new_lotus:
+        if missing or missing_menu or missing_cal or new_shadows or new_lotus:
             orig["gs"].update(missing)
             orig["menu"].update(missing_menu)
+            orig["calendar"].update(missing_cal)
             ORIG.write_text(json.dumps(orig, ensure_ascii=False, indent=1))
         return orig
     orig = {
         "menu": {k: applet_value(*MENU, k) for k in MENU_KEYS},
         "pins": applet_value(*GWL, "pinned-apps"),
-        "calendar": {k: applet_value(*CAL, k) for k in ("use-custom-format", "custom-format")},
+        "calendar": {k: applet_value(*CAL, k) for k in CAL_KEYS},
         "gs": {f"{s} {k}": run("gsettings", "get", s, k) for s, k in GS},
         "shadows": get_shadows(),
         "lotus-icons": lotus_icons(),
@@ -866,6 +869,8 @@ def apply(look):
     else:
         write_setting(CAL, "use-custom-format", True)
         write_setting(CAL, "custom-format", look["clock"])
+        if look.get("clock-tip"):
+            write_setting(CAL, "custom-tooltip-format", look["clock-tip"])
     # The taskbar ignores pinned-apps changes until it is reloaded (which keeps its settings file).
     gwl_copy("gs" not in look)
     write_setting(GWL, "pinned-apps", look["pins"])

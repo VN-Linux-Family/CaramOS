@@ -22,7 +22,16 @@ def language(env=None):
     return "vi" if first.startswith("vi") else "en"
 
 
+def time_language(env=None):
+    """"vi" or "en" for dates, from LC_ALL, LC_TIME or LANG: day and month names follow LC_TIME, and Cinnamon's own
+    clock also picks its date formats by LC_TIME's language. An English session with Vietnamese dates says "Thứ năm"."""
+    env = os.environ if env is None else env
+    locale = next((env[k] for k in ("LC_ALL", "LC_TIME", "LANG") if env.get(k)), "")
+    return "vi" if locale.startswith("vi") else "en"
+
+
 LANG = language()
+TIME_LANG = time_language()
 EN = json.loads((HERE / "en.json").read_text(encoding="utf-8"))
 
 

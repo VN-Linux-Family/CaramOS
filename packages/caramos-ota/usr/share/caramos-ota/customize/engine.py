@@ -884,9 +884,22 @@ def xfce_pins(pins):
     return out or None
 
 
+def xfce_lotus(panels, variant):
+    """Lotus's "Icon Color" for the bar that holds the tray, as apply.lotus_icons_for() on Cinnamon: Lotus picks its
+    black or white V by the mode, and the dark top bar of the light Unity look got the black V. A bar that lets the
+    wallpaper through (under half opaque) leaves it to the mode: Auto."""
+    import apply
+    holder = next((p for p in panels if XFCE_ITEMS["tray"] in p["plugins"]), None)
+    if holder is None or holder["fill"][3] < 0.5:
+        return "Auto"
+    want = "Dark" if apply.luminance([round(c * 255) for c in holder["fill"][:3]]) < 0.18 else "Light"
+    return "Auto" if want == ("Dark" if variant == "dark" else "Light") else want
+
+
 def xfce_look(mods, sel, variant, orig, css, pins=None):
     """The look for xfce.apply(): what build_look() is for Cinnamon."""
     theme = mods["windows"][sel["windows"]["use"]]["set"][variant]
+    panels = xfce_layout(mods, sel)
     w, sb = sel["windows"], sel["start-button"]
     pic = wallpaper_path(sel, orig) if sel["wallpaper"]["file"] != "caramos" else None
     files = mods["files"][sel["files"]["use"]]
@@ -900,7 +913,7 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
             "bg": str(pic) if pic else None,
             "logo": str(next((HERE / "start").glob(f"{sb['icon']}.*"))) if sb["use"] == "khe" else None,
             "view": XFCE_VIEW.get(sel["start-menu"]["use"]),
-            "nemo": files.get("nemo", {}), "panels": xfce_layout(mods, sel),
+            "nemo": files.get("nemo", {}), "panels": panels, "lotus": xfce_lotus(panels, variant),
             "dock": {"icon": int(sel["taskbar"].get("icon", 32)), "indicator": sel["taskbar"].get("indicator", "dot"),
                      "color": mods["windows"][sel["windows"]["use"]]["palette"][variant]["ACCENT"],
                      "inactive": mods["windows"][sel["windows"]["use"]]["palette"][variant]["SUBTEXT"],

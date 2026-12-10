@@ -179,21 +179,35 @@ def wallpapers():
 
 def save_orig():
     """The account's own settings that looks change, kept once (before the first look): the wallpapers, the dock's
-    pinned apps and Nemo's bars (NEMO_KEYS)."""
+    pinned apps, Nemo's bars (NEMO_KEYS) and Lotus's icon colour."""
     orig = {}
     if ORIG.exists():
         try:
             orig = json.loads(ORIG.read_text(encoding="utf-8"))
         except ValueError:
             pass
-    if "wallpapers" in orig and "pins" in orig and "nemo" in orig:
+    if "wallpapers" in orig and "pins" in orig and "nemo" in orig and "lotus-icons" in orig:
         return orig
+    orig.setdefault("lotus-icons", lotus_now())  # no look set it before this key came: still the account's own
     orig.setdefault("wallpapers", wallpapers())
     orig.setdefault("nemo", {f"{s} {k}": gget(s, k) for s, k in NEMO_KEYS})
     orig.setdefault("pins", (read_rc(DOCKLIKE) or read_rc(DOCKLIKE_DEFAULTS)).get("pinned"))
     ORIG.parent.mkdir(parents=True, exist_ok=True)
     ORIG.write_text(json.dumps(orig, ensure_ascii=False, indent=1), encoding="utf-8")
     return orig
+
+
+def lotus_now():
+    import apply as cinnamon  # Lotus's settings file is the same on both desktops (xfce.apply is a function here)
+    return cinnamon.lotus_icons()
+
+
+def set_lotus(value):
+    """Lotus's V in the colour the tray's bar needs (engine.xfce_lotus); fcitx5 starts again to draw it, as on
+    Cinnamon."""
+    import apply as cinnamon
+    if cinnamon.set_lotus_icons(value):
+        cinnamon.input_method_back_in_tray([], restart=True)
 
 
 def set_wallpaper(picture):
@@ -276,6 +290,9 @@ def apply(look, orig):
     else:
         caramos_panels(orig.get("pins"))
     gset("org.x.apps.portal", "color-scheme", "prefer-dark" if look.get("dark") else "default")
+    lotus = look.get("lotus") or orig.get("lotus-icons")  # CaramOS's own look: the account's own colour again
+    if lotus:
+        set_lotus(lotus)
     nemo = look.get("nemo") or {}
     for s, k in NEMO_KEYS:
         value = nemo.get(f"{s} {k}", (orig.get("nemo") or {}).get(f"{s} {k}"))

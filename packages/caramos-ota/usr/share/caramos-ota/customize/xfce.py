@@ -364,8 +364,21 @@ def live_keys():
     return out
 
 
+OWN = range(100, 300)  # plugins a look writes itself: separators from 100, engine.XFCE_TASKLIST and its pins from 200
+
+
 def separators_of(panels):
-    return sorted({i for p in panels for i in p["plugins"] if i >= 100})
+    return sorted({i for p in panels for i in p["plugins"] if 100 <= i < 200})
+
+
+def write_own(panels):
+    """The plugins of the panels' "own" (engine.xfce_layout()): the window list of "Hiện tên cửa sổ" and its pins.
+    xfce4-panel takes a change of their settings while it runs."""
+    for p in panels:
+        for i, kind, settings in p.get("own", []):
+            put(PANEL, f"/plugins/plugin-{i}", "string", kind)
+            for key, (typ, value) in settings.items():
+                put(PANEL, f"/plugins/plugin-{i}/{key}", typ, value)
 
 
 def panel_running():
@@ -477,7 +490,7 @@ def write_panels(panels, dock):
                 put(PANEL, f"{at}/background-rgba", "double", [round(float(v), 4) for v in p["background"]])
             put(PANEL, f"{at}/plugin-ids", "int", p["plugins"])
         if restart:
-            for i in [i for i in range(100, 200) if f"/plugins/plugin-{i}" in props(PANEL, "/plugins")]:
+            for i in [i for i in OWN if f"/plugins/plugin-{i}" in props(PANEL, "/plugins")]:
                 reset(PANEL, f"/plugins/plugin-{i}", recursive=True)
             for i in separators_of(panels):
                 put(PANEL, f"/plugins/plugin-{i}", "string", "separator")
@@ -485,6 +498,7 @@ def write_panels(panels, dock):
                 put(PANEL, f"/plugins/plugin-{i}/style", "uint", 0)
             put(PANEL, "/panels", "int", list(want))
             write_rc(DOCKLIKE, rc)
+        write_own(panels)
         PANELS_MARK.parent.mkdir(parents=True, exist_ok=True)
         PANELS_MARK.touch()
     finally:
@@ -579,7 +593,7 @@ def caramos_panels(pins=None):
     rc = docklike_values(None)
     if pins:
         rc["pinned"] = pins
-    seps = [i for i in range(100, 200) if f"/plugins/plugin-{i}" in props(PANEL, "/plugins")]
+    seps = [i for i in OWN if f"/plugins/plugin-{i}" in props(PANEL, "/plugins")]
     if not PANELS_MARK.exists() and not seps and panels_now() == CARAMOS_PANELS and rc == read_rc(DOCKLIKE):
         return False
     stop_panel()

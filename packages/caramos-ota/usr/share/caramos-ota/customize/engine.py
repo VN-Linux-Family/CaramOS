@@ -460,13 +460,13 @@ def compose(mods, sel, variant, build=True, labels=None):
     return "\n".join(css_parts), "\n".join(gtk_parts)
 
 
-def compose_xfce(mods, sel, variant, labels=None):
+def compose_xfce(mods, sel, variant, labels=None, pins=None):
     """The CSS the modules make for Xfce (the template named by their "xfce": {"css"}, GTK 3 CSS for the panel and its
     plugins), for the theme layer of xfce.py, and the desktop's labels for the wallpaper (labels: 'light' or 'dark',
     as compose()). Run compose() first: the templates use the drawings it builds (@ASSETS@)."""
     theme = mods["windows"][sel["windows"]["use"]]
     palette, tset = theme["palette"][variant], theme["set"][variant]
-    panels = xfce_layout(mods, sel)
+    panels = xfce_layout(mods, sel, pins)
     parts = [XFCE_DESKTOP_LABELS.format(**XFCE_LABEL_COLOURS[labels or variant])]
     for slot in SLOTS:
         m = mods[slot][sel[slot]["use"]]
@@ -475,6 +475,11 @@ def compose_xfce(mods, sel, variant, labels=None):
         # HAS_START, HAS_TRAY...: whether the module's own bar holds that plugin (a top bar may take some).
         held = {i for p in panels if p["slot"] == slot for i in p["plugins"]}
         has = {f"HAS_{name.upper().replace('-', '_')}": pid in held for name, pid in XFCE_ITEMS.items()}
+        # The window list of "Hiện tên cửa sổ" and its pins: GTK 3 matches the panel's plugins by their names only
+        # (launcher-201), never by their kind. QUICK: the pins' selectors, each with a comma after it.
+        quick = [i for p in panels if p["slot"] == slot for i, kind, _ in p.get("own", []) if kind == "launcher"]
+        has.update(HAS_TASKLIST=XFCE_TASKLIST in held, QUICK="".join(f"#launcher-{i} button,\n" for i in quick),
+                   QUICK_HOVER="".join(f"#launcher-{i} button:hover,\n" for i in quick))
         env = {"VARIANT": variant, "ASSETS": str(BUILD / f"{slot}-{m['id']}"), "THEMEDIR": str(theme_dir(tset["theme"])),
                **has, **palette, **by_variant(m.get("vars", {}), variant), **xfce_options(m, sel[slot], variant)}
         env.pop("use", None)
@@ -613,6 +618,14 @@ def layout(mods, sel):
 CLOCK_TIP = {"vi": "%A, ngày %-e tháng %-m năm %Y", "en": "%A, %B %-e, %Y"}
 XFCE_ITEMS = {"start": 1, "tasks": 2, "tray": 3, "control-center": 5, "clock": 5, "help": 6, "show-desktop": 15}
 XFCE_SEPARATORS = 100
+# "Hiện tên cửa sổ" on Xfce: docklike shows no names, so xfce4-panel's own window list takes its place, a button per
+# window with its name after the icon, and the pinned apps sit before it as launchers, one each, as Quick Launch did
+# on Windows XP (the window list holds no pins). The look writes these plugins itself, from 200 on.
+XFCE_TASKLIST = 200
+XFCE_QUICK = 201
+XFCE_QUICK_MAX = 20
+TASKLIST_SETTINGS = {"show-labels": ("bool", True), "grouping": ("uint", 0), "flat-buttons": ("bool", True),
+                     "show-handle": ("bool", False), "sort-order": ("uint", 1), "include-all-workspaces": ("bool", False)}
 XFCE_EDGES = {"bottom": 12, "top": 11, "left": 5}  # xfce4-panel's snap positions along a whole edge
 XFCE_ISLANDS = (("left", 8), ("center", 10), ("right", 4))  # bottom left, middle, right: CaramOS's three panels
 XFCE_HIDE = {"false": 0, "intel": 1, "true": 2}  # autohide-behavior: never, when a window covers it, always
@@ -628,9 +641,11 @@ def xfce_options(m, o, variant="light"):
     return {**o, **{x["key"]: clean(x, None, variant) for x in m.get("options", []) if x.get("xfce") is False}}
 
 
-def xfce_layout(mods, sel):
+def xfce_layout(mods, sel, pins=None):
     """The look's Xfce panels, in the order of bars(): [{"slot", "module", "position", "length", "size", "icon",
-    "autohide", "vertical", "background", "plugins": [ids]}]. A module's "xfce": {"panel"} says how its bar is laid
+    "autohide", "vertical", "background", "plugins": [ids]}], and "own": [[id, type, {property: [type, value]}]] on
+    a panel that holds plugins the look writes itself (the window list of "Hiện tên cửa sổ" and the pins before it,
+    xfce_quick(pins)). A module's "xfce": {"panel"} says how its bar is laid
     out: "bar" (the default) a whole edge with its zones apart, "islands" a panel per zone as CaramOS has them, "dock"
     one panel in the middle of its edge, as long as what it holds. {"background"} says what paints it: "clear" (the
     default: the panel draws nothing, the module's CSS paints its plugins, as the islands), "theme" (the module's CSS
@@ -642,10 +657,20 @@ def xfce_layout(mods, sel):
     for side, m, o, lay in bars(mods, sel):
         o = xfce_options(m, o)
         env = {k: v for k, v in o.items() if k != "use"}
-        ids = {z: list(dict.fromkeys(XFCE_ITEMS[i] for i in items if i in XFCE_ITEMS)) for z, items in lay.items()}
+        own = []
+        if o.get("labels") and side != "left":
+            quick = xfce_quick(pins)
+            own = [[XFCE_QUICK + n, "launcher", {"items": ["string", [f]]}] for n, f in enumerate(quick)]
+            own.append([XFCE_TASKLIST, "tasklist", {k: list(v) for k, v in TASKLIST_SETTINGS.items()}])
+
+        def plugins_of(item):
+            if item == "tasks" and own:
+                return [i for i, _, _ in own]
+            return [XFCE_ITEMS[item]] if item in XFCE_ITEMS else []
+        ids = {z: list(dict.fromkeys(i for item in items for i in plugins_of(item))) for z, items in lay.items()}
         base = {"slot": m["slot"], "module": m["id"], "size": panel_expr([m["panel"]["height"]], env)[0],
                 "icon": int(o.get("icon", 16)), "autohide": XFCE_HIDE[str(o.get("autohide", "false"))],
-                "vertical": side == "left"}
+                "vertical": side == "left", **({"own": own} if own else {})}
         kind = m.get("xfce", {}).get("panel", "bar")
         paint = m.get("xfce", {}).get("background", "clear")
         if paint == "clear":
@@ -971,6 +996,23 @@ def xfce_pins(pins):
     return out or None
 
 
+def xfce_quick(pins):
+    """The files of the apps pinned before the window list of "Hiện tên cửa sổ" (xfce_layout()): the look's pins, or
+    the account's dock pins (docklike's, kept while the window list is in its place); those installed, at most
+    XFCE_QUICK_MAX."""
+    names = xfce_pins(pins)
+    if names is None:
+        import xfce
+        rc = xfce.read_rc(xfce.DOCKLIKE) or xfce.read_rc(xfce.DOCKLIKE_DEFAULTS)
+        names = [p if p.endswith(".desktop") else f"{p}.desktop" for p in rc.get("pinned", "").split(";") if p.strip()]
+    out = []
+    for name in names:
+        f = next((d / name for d in APP_DIRS if (d / name).is_file()), None)
+        if f is not None and str(f) not in out:
+            out.append(str(f))
+    return out[:XFCE_QUICK_MAX]
+
+
 def xfce_lotus(panels, variant):
     """Lotus's "Icon Color" for the bar that holds the tray, as apply.lotus_icons_for() on Cinnamon: Lotus picks its
     black or white V by the mode, and the dark top bar of the light Unity look got the black V. A bar that lets the
@@ -986,7 +1028,7 @@ def xfce_lotus(panels, variant):
 def xfce_look(mods, sel, variant, orig, css, pins=None):
     """The look for xfce.apply(): what build_look() is for Cinnamon."""
     theme = mods["windows"][sel["windows"]["use"]]["set"][variant]
-    panels = xfce_layout(mods, sel)
+    panels = xfce_layout(mods, sel, pins)
     w, sb = sel["windows"], sel["start-button"]
     pic = wallpaper_path(sel, orig) if sel["wallpaper"]["file"] != "caramos" else None
     files = mods["files"][sel["files"]["use"]]
@@ -1637,7 +1679,7 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
     CONF.mkdir(parents=True, exist_ok=True)
     if xf:
         look = (xfce.caramos_look(own_set(variant == "dark"), variant == "dark") if restore else
-                xfce_look(mods, shown, variant, orig, compose_xfce(mods, shown, variant, labels), pins))
+                xfce_look(mods, shown, variant, orig, compose_xfce(mods, shown, variant, labels, pins), pins))
     elif not restore:
         look = build_look(mods, shown, variant, orig, pins)
         look["user-gtk-text"] = apply.MARK + "\n" + gtk
@@ -1713,8 +1755,8 @@ def refresh_layer(mods, sel, a):
     current = xfce.xml_channel("xsettings").get("/Net/ThemeName")
     if current not in xfce.LAYERS:
         return
-    look = xfce_look(mods, sel, a["variant"], {}, compose_xfce(mods, sel, a["variant"], a.get("labels")),
-                     a.get("pins"))
+    look = xfce_look(mods, sel, a["variant"], {},
+                     compose_xfce(mods, sel, a["variant"], a.get("labels"), a.get("pins")), a.get("pins"))
     xfce.write_layer(look["theme"], look["css"], current, look.get("islands"), same=True)
 
 

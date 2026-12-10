@@ -1652,10 +1652,14 @@ class Window(Adw.ApplicationWindow):
         return True
 
 
+ICON = "preferences-desktop-theme"  # caramos-customize.desktop's: the window's icon in Xfce's window list too
+
+
 class App(Adw.Application):
     def __init__(self):
         super().__init__(application_id="net.vietnamlinuxfamily.caramos.Customize",
                          flags=Gio.ApplicationFlags.HANDLES_OPEN)
+        Gtk.Window.set_default_icon_name(ICON)
         self.first_run = False
         self.page = None
         self.add_main_option("first-run", 0, GLib.OptionFlags.NONE, GLib.OptionArg.NONE,

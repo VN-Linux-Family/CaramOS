@@ -199,8 +199,7 @@
         "vi": "Hiện tên cửa sổ, mỗi cửa sổ một nút",
         "en": "Show window names, one button per window"
       },
-      "default": false,
-      "xfce": false
+      "default": false
     },
     {
       "key": "color",

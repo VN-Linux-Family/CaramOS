@@ -72,6 +72,61 @@
   background-color: @HOVER@;
 }
 
+/*@if HAS_TASKLIST@*/
+/* "Hiện tên cửa sổ": xfce4-panel's window list in docklike's place, a button per window with its name, and the
+   pinned apps before it, a launcher each (engine.XFCE_QUICK): the same tiles. The focused window's button is
+   checked; the list cuts a long name. */
+@QUICK@#tasklist-200 button {
+  margin: 4px 1px;
+  padding: 0 8px;
+  min-width: 0;
+  min-height: 0;
+  border: none;
+  border-radius: 6px;
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+}
+
+@QUICK_HOVER@#tasklist-200 button:hover {
+  background-color: @HOVER@;
+}
+
+#tasklist-200 button:checked {
+  background-color: @FOCUS@;
+}
+
+#tasklist-200 button:checked:hover {
+  background-color: @HOVER@;
+}
+
+#tasklist-200 button label {
+  padding-left: 6px;
+  color: @TEXT@;
+}
+
+/* The open app marker, under every window's button (each is an open app) and longer, in the accent colour, under
+   the focused one: the drawings of the Cinnamon bar. */
+/*@if indicator == 'pill'@*/
+#tasklist-200 button {
+  background-image: url("file://@ASSETS@/pill-grey.svg");
+  background-repeat: no-repeat;
+  background-position: center bottom;
+}
+
+#tasklist-200 button:checked {
+  background-image: url("file://@ASSETS@/pill-accent.svg");
+}
+/*@end@*/
+/*@if indicator == 'dot'@*/
+#tasklist-200 button {
+  background-image: url("file://@ASSETS@/dot.svg");
+  background-repeat: no-repeat;
+  background-position: center bottom;
+}
+/*@end@*/
+/*@end@*/
+
 /*@if HAS_TRAY or HAS_HELP@*/
 #launcher-6 button,
 #systray-3 button {

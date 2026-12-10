@@ -154,8 +154,9 @@ class Chooser(Adw.ApplicationWindow):
         name = next(n for f, n, _l in LOOKS if f == family)
         self.busy = True
         self.spinner.start()
-        self.status.set_label(tr("Đang đổi sang CaramOS…") if family == "caramos" else
-                              tr("Đang đổi sang kiểu {name}…").format(name=name))
+        self.busy_status = (tr("Đang đổi sang CaramOS…") if family == "caramos" else
+                            tr("Đang đổi sang kiểu {name}…").format(name=name))
+        self.status.set_label(self.busy_status)
 
         def work():
             code, err = 0, ""
@@ -187,6 +188,9 @@ class Chooser(Adw.ApplicationWindow):
         return p.wait(), err[-400:]
 
     def _downloading(self, done, total):
+        if done >= total:  # all there: the look is being put on the screen now (it takes a while longer)
+            self.status.set_label(self.busy_status)
+            return False
         self.status.set_label(tr("Đang tải bộ biểu tượng và theme của kiểu này… {done} / {total} MB").format(
             done=megabytes(done), total=megabytes(total)))
         return False

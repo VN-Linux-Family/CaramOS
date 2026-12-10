@@ -410,7 +410,7 @@ class PanelTests(unittest.TestCase):
         set_args = session.gsettings.call_args_list[1].args
         self.assertEqual(("set", "org.cinnamon", "enabled-applets"), set_args[:3])
         self.assertIn(HELP, set_args[3])
-        xfce = mock.Mock(desktop="xfce")
+        xfce = mock.Mock(desktop="xfce", username="caram", home=Path("/nonexistent/caram"))
         migration.LOGIN_ACTIONS[migration.LOGIN_STEP](xfce)
         xfce.gsettings.assert_not_called()
 

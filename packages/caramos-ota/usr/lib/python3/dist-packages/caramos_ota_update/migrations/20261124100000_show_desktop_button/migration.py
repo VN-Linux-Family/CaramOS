@@ -376,6 +376,8 @@ def run_xfce(context: MigrationContext) -> None:
         context.log("add Show desktop to the end of the taskbar of every Xfce user")
         return
     for username, uid, home in clipboard._desktop_users():
+        if look.keeps_custom_look(context, username, home):
+            continue
         xfce_user(context, username, uid, home)
 
 
@@ -405,4 +407,5 @@ def strip_at_login(session: deferred.Session) -> None:
         strip_for(lambda args: session.run([*lunar_clock.QUERY, *args]), session.log, session.username)
 
 
-LOGIN_ACTIONS = {CINNAMON_STEP: look.unless_custom_look(corner_bar_at_login), XFCE_STEP: strip_at_login}
+LOGIN_ACTIONS = {CINNAMON_STEP: look.unless_custom_look(corner_bar_at_login),
+                 XFCE_STEP: look.unless_custom_look(strip_at_login)}

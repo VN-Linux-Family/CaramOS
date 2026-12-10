@@ -1,7 +1,7 @@
 """Tùy biến: whether a person chose a look other than CaramOS's own (Super Customize design, 7.13).
 
 Tùy biến (/usr/share/caramos-ota/customize, `caramos-customize`) lays out the panel, the theme and the icons of a
-look the person picks: macOS, Windows, Unity. An update must not change that under them. So a migration that
+look the person picks: macOS, Windows, Unity, on Cinnamon and on Xfce. An update must not change that under them. So a migration that
 changes one person's panel layout, theme or icons skips the people for whom user_has_custom_look() is true, both in
 its run() and in the steps it leaves for their next login (unless_custom_look). See MIGRATIONS.md.
 
@@ -16,8 +16,6 @@ import json
 import os
 import stat
 from pathlib import Path
-
-from caramos_ota_update.desktop import CINNAMON
 
 ACTIVE = Path(".config/caramos/look/active.json")
 MAX_SIZE = 1 << 20  # active.json is a few kB; anything bigger is not one
@@ -57,13 +55,13 @@ def keeps_custom_look(context, username: str, home: Path) -> bool:
 
 
 def unless_custom_look(step):
-    """A step for the next login (LOGIN_ACTIONS) that leaves people with their own look alone in Cinnamon, the
-    desktop Tùy biến lays out; an Xfce login runs it as before. A step left out is still done: it does not come back
-    if they later choose CaramOS's own look again, which puts back the panel they had."""
+    """A step for the next login (LOGIN_ACTIONS) that leaves people with their own look alone, on Cinnamon and on
+    Xfce: Tùy biến lays out both. A step left out is still done: it does not come back if they later choose CaramOS's
+    own look again, which puts back the panel they had."""
 
     @functools.wraps(step)
     def guarded(session):
-        if session.desktop == CINNAMON and keeps_custom_look(session, session.username, session.home):
+        if keeps_custom_look(session, session.username, session.home):
             return None
         return step(session)
 

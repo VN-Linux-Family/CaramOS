@@ -3,6 +3,7 @@ Tùy biến"): migrations that change one person's panel, theme or icons skip pe
 
 from __future__ import annotations
 
+import ast
 import json
 import os
 import re
@@ -26,9 +27,11 @@ PANEL_STEPS = {
     "20261124100000_show_desktop_button": "corner-bar",
     "20261205100100_print_queue": "printers-applet",
 }
-# Keys of one person's panel, theme, icons and cursor.
+XFCE_PANEL_STEPS = {"20261124100000_show_desktop_button": "xfce-strip"}
+# Keys of one person's panel, theme, icons and cursor: Cinnamon's, then Xfce's (xfconf channels and properties).
 LOOK_KEYS = re.compile(r"enabled-applets|panels-height|panel-zone-icon-sizes|panel-zone-symbolic-icon-sizes|"
-                       r"icon-theme|gtk-theme|cursor-theme|org\.cinnamon\.theme")
+                       r"icon-theme|gtk-theme|cursor-theme|org\.cinnamon\.theme|"
+                       r"xfce4-panel|/Net/ThemeName|/Net/IconThemeName|/Gtk/CursorThemeName|/general/theme")
 # Read only: it finds the taskbar's instances to pin two apps, which every look's taskbar takes as well.
 NOT_LAYOUT = {"20260805111120_update_taskbar_pins_cleanup_desktop"}
 # Tùy biến comes with the version after this: from then on a person may have a look when any migration runs.
@@ -109,14 +112,36 @@ class LoginStepTests(Home):
                 self.assertIn("Tùy biến", session.log.call_args.args[0])
                 (self.home / look.ACTIVE).unlink()
 
-    def test_an_xfce_login_runs_the_step_as_before(self) -> None:
-        # Tùy biến lays out Cinnamon only; the Xfce half of a step that has one is not its business.
-        self.write(WINDOWS)
-        step = mock.Mock()
-        session = self.session()
-        session.desktop = "xfce"
-        look.unless_custom_look(step)(session)
-        step.assert_called_once_with(session)
+    def test_an_xfce_login_leaves_a_look_alone_too(self) -> None:
+        # Tùy biến lays out Xfce as well: the strip must not land in the panel of a macOS look.
+        for migration, step in XFCE_PANEL_STEPS.items():
+            with self.subTest(migration=migration):
+                action = deferred.find_action(migration, step)
+                self.assertIsNotNone(action, step)
+                (self.home / ".config/xfce4/xfconf/xfce-perchannel-xml").mkdir(parents=True, exist_ok=True)
+                (self.home / ".config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml").write_text(
+                    "<channel/>", encoding="utf-8")
+                session = self.session()
+                session.desktop = "xfce"
+                action(session)
+                self.assertTrue(session.run.called, "without a look the step does its work")
+                self.write(WINDOWS)
+                session = self.session()
+                session.desktop = "xfce"
+                action(session)
+                session.run.assert_not_called()
+                self.assertIn("Tùy biến", session.log.call_args.args[0])
+                (self.home / look.ACTIVE).unlink()
+
+
+def login_actions(text: str) -> list[ast.expr]:
+    """The values of a migration's LOGIN_ACTIONS dict."""
+
+    for node in ast.parse(text).body:
+        if isinstance(node, ast.Assign) and [ast.unparse(t) for t in node.targets] == ["LOGIN_ACTIONS"]:
+            assert isinstance(node.value, ast.Dict)
+            return list(node.value.values)
+    raise AssertionError("no LOGIN_ACTIONS")
 
 
 class RuleTests(unittest.TestCase):
@@ -132,8 +157,10 @@ class RuleTests(unittest.TestCase):
             with self.subTest(migration=name):
                 self.assertIn("look.keeps_custom_look(context, ", text)
                 if waits:
-                    actions = re.search(r"^LOGIN_ACTIONS = \{(.*)\}$", text, re.M).group(1)
-                    self.assertIn("look.unless_custom_look(", actions)
+                    # Every step it leaves for the next login, Cinnamon's and Xfce's.
+                    for step in login_actions(text):
+                        self.assertIsInstance(step, ast.Call, ast.unparse(step))
+                        self.assertEqual("look.unless_custom_look", ast.unparse(step.func))
 
     def test_the_skip_comes_before_the_wait(self) -> None:
         # Nothing is queued for someone whose look stays: the check is the first thing in the loop.

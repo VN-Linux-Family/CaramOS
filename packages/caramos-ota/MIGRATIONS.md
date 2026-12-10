@@ -150,11 +150,13 @@ trong `packages/caramos-app-center`). Vì vậy, migration không được coi m
 
 ## Kiểu người dùng chọn trong Tùy biến
 
-Từ CaramOS 1.6.0, người dùng chọn được kiểu macOS, Windows, Unity trong Tùy biến (`caramos-customize`). Mỗi kiểu tự
-sắp thanh tác vụ, theme, icon và con trỏ của riêng người đó. Bản cập nhật không được đổi những thứ này sau lưng họ.
+Từ CaramOS 1.6.0, người dùng chọn được kiểu macOS, Windows, Unity trong Tùy biến (`caramos-customize`), trên cả
+Cinnamon lẫn Xfce. Mỗi kiểu tự sắp thanh tác vụ, theme, icon và con trỏ của riêng người đó. Bản cập nhật không được
+đổi những thứ này sau lưng họ.
 
-- Migration đổi bố cục thanh (`enabled-applets`, `panels-height`, `panel-zone-icon-sizes`...), theme, icon hay con trỏ
-  của từng người thì bỏ qua người đã chọn kiểu khác CaramOS. Dùng
+- Migration đổi bố cục thanh (Cinnamon: `enabled-applets`, `panels-height`, `panel-zone-icon-sizes`...; Xfce: kênh
+  `xfce4-panel`), theme, icon hay con trỏ (Xfce: `/Net/ThemeName`, `/Net/IconThemeName`, `/Gtk/CursorThemeName`,
+  `/general/theme` của xfwm4) của từng người thì bỏ qua người đã chọn kiểu khác CaramOS, trên mọi desktop. Dùng
   `caramos_ota_update.look`:
   - trong vòng lặp qua người dùng, trước `deferred.wait_for_login`:
     `if look.keeps_custom_look(context, username, home): continue`;
@@ -164,7 +166,7 @@ sắp thanh tác vụ, theme, icon và con trỏ của riêng người đó. B�
 - Thay đổi chung của cả máy (tệp hệ thống, dconf mặc định cho tài khoản mới) vẫn làm. Kiểu của người dùng nằm trong
   thiết lập riêng của họ nên không bị ảnh hưởng.
 - Các migration có bước chờ đăng nhập đụng thanh tác vụ đã được thêm kiểm tra này: `20260715090258`, `20260803120000`,
-  `20261012180000`, `20261018120000`, `20261124100000` (phần Cinnamon), `20261205100100`. Máy cũ cập nhật lúc người
+  `20261012180000`, `20261018120000`, `20261124100000` (cả Cinnamon lẫn Xfce), `20261205100100`. Máy cũ cập nhật lúc người
   dùng đang làm việc, rồi họ chọn một kiểu ngay trong phiên đó: bước chờ không xếp lại thanh của kiểu ở lần đăng nhập
   sau. Bước đó được tính là đã chạy, nên không quay lại nếu sau này họ chọn lại "CaramOS"; Tùy biến trả lại thanh họ
   có trước khi chọn kiểu.

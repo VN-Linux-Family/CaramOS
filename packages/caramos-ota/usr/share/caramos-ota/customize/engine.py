@@ -26,8 +26,10 @@ Usage:
                                          the computer, its sets installed for all; --lock: back at every login.
                                          Exit 7 without root, 8 for a look that cannot be used
   engine.py system clear                 as root: no look for every account any more (each keeps the one it has)
-  engine.py system login                 at login, once Cinnamon is up: the look for every account, if this account
-                                         has not had it yet, or it is locked and something was changed
+  engine.py system boot khe|still       as root: the boot screen, Khế động or Khế tĩnh (update-initramfs, up to a
+                                         minute). Exit 7 without root, 9 when it stays as it was
+  engine.py system login                 at login, once Cinnamon or Xfce is up: the look for every account, if this
+                                         account has not had it yet, or it is locked and something was changed
   engine.py repair                       the bars of the look in use again when they are broken (no bar, no Start
                                          button or no window list), with a notice that can undo it (the extension
                                          runs it when Cinnamon starts and sees one of these)
@@ -77,8 +79,13 @@ SYSTEM_DIR = pathlib.Path("/etc/caramos/look")
 SYSTEM_LOOK = SYSTEM_DIR / "system.json"
 SYSTEM_LOCK = SYSTEM_DIR / "lock"
 SYSTEM_DONE = CONF / "system"
-NOT_ROOT = 7  # exit code of system set and clear
+NOT_ROOT = 7  # exit code of system set, clear and boot
 BAD_LOOK = 8  # exit code of system set: the look cannot be used (stderr says why, in Vietnamese)
+# Máy này's "Màn khởi động" (design 7.9): CaramOS's Plymouth themes, "khe" (Khế động, caramos-ota from 1.6.0) and
+# "still" (Khế tĩnh, made by the ISO's hook 0900-caramos-plymouth).
+PLYMOUTH = pathlib.Path("/usr/share/plymouth/themes")
+BOOT_SCREENS = {"khe": "caramos-khe/caramos-khe.plymouth", "still": "caramos/caramos.plymouth"}
+BOOT_FAILED = 9  # exit code of system boot: the boot screen stays as it was (stderr says why, in Vietnamese)
 # What the login step compares when the look is locked: changed in Cinnamon's own settings, it comes back.
 ENGINE_MARK = CONF / "engine"  # where this engine is, for the extension (it repairs broken bars)
 APPLYING = CONF / "applying"  # the pid of a run() under way: the extension leaves the bars alone meanwhile
@@ -1008,6 +1015,41 @@ def system_clear():
     SYSTEM_LOCK.unlink(missing_ok=True)
 
 
+def boot_screen():
+    """(the boot screen in use: "khe", "still", or None for another one or none; those this computer has)."""
+    link = PLYMOUTH / "default.plymouth"
+    now = os.path.realpath(link) if os.path.lexists(link) else ""
+    have = [k for k, path in BOOT_SCREENS.items() if (PLYMOUTH / path).is_file()]
+    return next((k for k in have if now == str(PLYMOUTH / BOOT_SCREENS[k])), None), have
+
+
+def system_boot(which):
+    """As root: the boot screen "khe" or "still". update-alternatives, then update-initramfs -u, because Plymouth
+    starts from the initramfs: up to a minute on a slow computer. When the initramfs cannot be written, the boot screen
+    goes back to the one before. -> None, or why not in Vietnamese."""
+    now, have = boot_screen()
+    if which not in have:
+        return "Máy này không có màn khởi động đó."
+    if now == which:
+        return None
+    link, name = PLYMOUTH / "default.plymouth", "default.plymouth"
+    path = str(PLYMOUTH / BOOT_SCREENS[which])
+    before = os.path.realpath(link) if os.path.lexists(link) else None
+    listed = subprocess.run(["update-alternatives", "--list", name], capture_output=True, text=True).stdout.split()
+    if path not in listed:  # below the ISO's "caramos" (300): only a choice (--set) makes it the boot screen
+        subprocess.run(["update-alternatives", "--install", str(link), name, path, "100"], check=True)
+    subprocess.run(["update-alternatives", "--set", name, path], check=True)
+    r = subprocess.run(["update-initramfs", "-u"], capture_output=True, text=True)
+    if r.returncode == 0:
+        return None
+    if before in listed:
+        subprocess.run(["update-alternatives", "--set", name, before])
+    print(r.stderr[-400:], file=sys.stderr)
+    if "No space left" in r.stdout + r.stderr:
+        return "Ổ /boot đã đầy, nên chưa đổi được màn khởi động."
+    return "Chưa đổi được màn khởi động: update-initramfs báo lỗi."
+
+
 def live_keys():
     """The SYSTEM_KEYS as they are now (gsettings get), to see at the next login whether one was changed; on Xfce,
     xfce.live_keys()."""
@@ -1537,11 +1579,17 @@ def system_command(argv):
     if sub == "login":
         system_login()
         return
-    if sub not in ("set", "clear"):
-        sys.exit("engine.py system set [--lock] | clear | login")
+    if sub not in ("set", "clear", "boot") or (sub == "boot" and argv[1:] not in (["khe"], ["still"])):
+        sys.exit("engine.py system set [--lock] | clear | boot khe|still | login")
     if os.geteuid() != 0:
         print("Cần quyền quản trị.", file=sys.stderr)
         sys.exit(NOT_ROOT)
+    if sub == "boot":
+        why = system_boot(argv[1])
+        if why:
+            print(why, file=sys.stderr)
+            sys.exit(BOOT_FAILED)
+        return
     if sub == "clear":
         system_clear()
         return

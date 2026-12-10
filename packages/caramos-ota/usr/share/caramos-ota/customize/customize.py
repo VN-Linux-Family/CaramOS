@@ -4,8 +4,9 @@
 Changes are collected and applied once, with "Áp dụng" (engine.py apply), so Cinnamon reloads once per apply. The
 engine keeps the looks before (Hoàn tác); after a change that moves the bars, "Giữ giao diện này?" goes back by itself
 in 15 seconds. The [≡] menu saves the look to a .caramos-look file and opens one (also: caramos-customize FILE).
-"Máy này" sets the look in use for every account of the computer, locked or not (engine.py system, through pkexec
-and CaramOS's helper); a locked look keeps an account that is not an admin from changing it here.
+"Máy này" sets the look in use for every account of the computer, locked or not, and the boot screen (engine.py
+system, through pkexec and CaramOS's helper); a locked look keeps an account that is not an admin from changing it
+here.
 """
 import json
 import pathlib
@@ -877,6 +878,51 @@ class Window(Adw.ApplicationWindow):
             clear_row.add_suffix(clear_btn)
             group.add(clear_row)
         page.add(group)
+        self._boot_group(page)
+
+    def _boot_group(self, page):
+        """Màn khởi động (design 7.9): Khế động or Khế tĩnh, for the whole computer."""
+        now, have = engine.boot_screen()
+        if len(have) < 2:  # a computer without CaramOS's two boot screens (caramos-ota before 1.6.0, a checkout)
+            return
+        group = Adw.PreferencesGroup(title="Màn khởi động", description="Hiện lúc bật và tắt máy, với mọi tài khoản.")
+        def toggled(check, key):
+            if check.get_active() and key != engine.boot_screen()[0]:
+                self._set_boot(key)
+
+        first, self.boot_checks = None, []
+        for key, title, subtitle in (("khe", "Khế động", "Năm cánh khế sáng lần lượt theo vòng"),
+                                     ("still", "Khế tĩnh", "Logo đứng yên, như các bản CaramOS trước 1.6")):
+            check = Gtk.CheckButton(active=now == key, valign=Gtk.Align.CENTER, sensitive=not self.applying)
+            if first:
+                check.set_group(first)
+            first = first or check
+            row = Adw.ActionRow(title=title, subtitle=subtitle, activatable_widget=check)
+            row.add_prefix(check)
+            group.add(row)
+            check.connect("toggled", toggled, key)
+            self.boot_checks.append(check)
+        page.add(group)
+
+    def _set_boot(self, which):
+        if self.applying:
+            return
+
+        def done(code, err):
+            if code == 0:
+                self.toasts.add_toast(Adw.Toast(title="Đã đổi màn khởi động. Bạn sẽ thấy ở lần bật máy sau.",
+                                                timeout=6))
+            elif code in PKEXEC_CANCELLED:
+                self.toasts.add_toast(Adw.Toast(title="Chưa đổi gì: cần mật khẩu quản trị"))
+            else:
+                self.toasts.add_toast(Adw.Toast(title=(err.strip().splitlines() or ["Chưa đổi được màn khởi động"])[-1],
+                                                timeout=8))
+            self._machine_changed()  # the page again, as the computer has it
+
+        self._run_engine([], None, "Đang ghi màn khởi động… Máy yếu có thể mất một phút.", done,
+                         command=system_command("boot", which))
+        for check in self.boot_checks:  # until it is written: the page comes again then (done)
+            check.set_sensitive(False)
 
     def _machine_changed(self):
         self.locked = engine.system_look()[1] and not engine.is_admin()

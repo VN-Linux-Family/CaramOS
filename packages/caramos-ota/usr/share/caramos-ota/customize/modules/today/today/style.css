@@ -1,5 +1,5 @@
 /* "Hôm nay" at the left end of the taskbar, where Windows 11 has its weather widget. */
-.panel-bottom .caramos-today { padding: 0 12px 0 8px; margin-left: 4px; }
+.panel-bottom .caramos-today, .panel-top .caramos-today { padding: 0 12px 0 8px; margin-left: 4px; }
 .caramos-today-box { spacing: 9px; }
 .caramos-today-day { font-size: 9pt; font-weight: normal; color: @TEXT@; }
 .caramos-today-lunar { font-size: 8.5pt; font-weight: normal; color: @SUBTEXT@; }

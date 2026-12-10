@@ -143,6 +143,20 @@
       "swatches": true
     },
     {
+      "key": "gap",
+      "type": "int",
+      "label": {
+        "vi": "Khoảng cách giữa icon",
+        "en": "Space between icons"
+      },
+      "default": 10,
+      "min": 6,
+      "max": 32,
+      "step": 2,
+      "unit": "px",
+      "advanced": true
+    },
+    {
       "key": "autohide",
       "type": "choice",
       "label": {

@@ -1,4 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="@{ icon + 16 }@" height="@{ icon + 10 }@">
+<svg xmlns="http://www.w3.org/2000/svg" width="@{ icon + 16 }@" height="@{ icon + gap }@">
+<!-- Drawn for a 10 px space between icons, moved to the middle of the button's height (icon + gap). -->
+<g transform="translate(0 @{ (gap - 10) / 2 }@)">
 /*@if tile@*/
   <rect x="5.5" y="2.5" width="@{ icon + 5 }@" height="@{ icon + 5 }@" rx="@{ round((icon + 6) * 0.2) }@" fill="#ffffff" fill-opacity="0.1" stroke="#ffffff" stroke-opacity="0.16"/>
 /*@if glass != 'none'@*/
@@ -41,4 +43,5 @@
 /*@else@*/
   <rect x="3" y="0" width="@{ icon + 10 }@" height="@{ icon + 10 }@" rx="6" fill="#ffffff" fill-opacity="0"/>
 /*@end@*/
+</g>
 </svg>

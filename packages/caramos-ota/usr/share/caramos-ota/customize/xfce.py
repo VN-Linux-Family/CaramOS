@@ -455,7 +455,7 @@ def write_rc(path, values):
 
 
 def docklike_values(dock):
-    """The account's docklike settings with the look's on top (dock: {"icon", "indicator", "pins", "vertical"}), or
+    """The account's docklike settings with the look's on top (dock: {"icon", "indicator", "pins", "vertical", "top"}), or
     CaramOS's own (dock None) with the account's pins kept."""
     mine = read_rc(DOCKLIKE) or read_rc(DOCKLIKE_DEFAULTS)
     if dock is None:
@@ -467,7 +467,9 @@ def docklike_values(dock):
     new.update(iconSize=str(dock["icon"]), forceIconSize="true")
     style = INDICATORS.get(dock.get("indicator"), 1)
     new.update(indicatorStyle=str(style), inactiveIndicatorStyle=str(style),
-               indicatorOrientation="4" if dock.get("vertical") else "1", indicatorColorFromTheme="false")
+               indicatorColorFromTheme="false",
+               # docklike's 1 bottom, 3 top, 4 left: the screen's side of the button
+               indicatorOrientation="4" if dock.get("vertical") else "3" if dock.get("top") else "1")
     # docklike takes rgb(r,g,b); "from theme" gives nothing with the look's theme layer (seen on 0.4.2).
     for key, colour in (("indicatorColor", dock.get("color")), ("inactiveColor", dock.get("inactive"))):
         c = str(colour or "").lstrip("#")

@@ -11,8 +11,13 @@
   border-image: url("file://@ASSETS@/bar.svg") @{ float + max(radius, 2) }@ @{ float + max(radius, 2) }@ @{ float + max(radius, 2) }@ @{ float + max(radius, 2) }@;
 /*@else@*/
   border: none;
+/*@if position == 'top'@*/
+  border-bottom: 1px solid @LINE@;
+  border-radius: 0 0 @radius@px @radius@px;
+/*@else@*/
   border-top: 1px solid @LINE@;
   border-radius: @radius@px @radius@px 0 0;
+/*@end@*/
 /*@end@*/
 }
 
@@ -111,7 +116,7 @@
 #tasklist-200 button {
   background-image: url("file://@ASSETS@/pill-grey.svg");
   background-repeat: no-repeat;
-  background-position: center bottom;
+  background-position: center @position@;
 }
 
 #tasklist-200 button:checked {
@@ -122,7 +127,7 @@
 #tasklist-200 button {
   background-image: url("file://@ASSETS@/dot.svg");
   background-repeat: no-repeat;
-  background-position: center bottom;
+  background-position: center @position@;
 }
 /*@end@*/
 /*@end@*/

@@ -1,20 +1,20 @@
 /* No CaramOS islands on this panel. */
-#panel.panel-bottom {
+#panel.panel-@{ position }@ {
   background-color: transparent;
 }
-.panel-bottom .panelLeft,
-.panel-bottom .panelCenter,
-.panel-bottom .panelRight,
-.panel-bottom .grouped-window-list-box,
-.panel-bottom .panelLeft .applet-box,
-.panel-bottom .panelRight .applet-box {
+.panel-@{ position }@ .panelLeft,
+.panel-@{ position }@ .panelCenter,
+.panel-@{ position }@ .panelRight,
+.panel-@{ position }@ .grouped-window-list-box,
+.panel-@{ position }@ .panelLeft .applet-box,
+.panel-@{ position }@ .panelRight .applet-box {
   background-color: transparent;
   box-shadow: none;
   border-radius: 0;
 }
-/* Taskbar "Dải liền": one strip along the bottom, like Windows 11. Floating: a see-through border of @float@ px
+/* Taskbar "Dải liền": one strip along the bottom (or the top: "Vị trí"), like Windows 11. Floating: a see-through border of @float@ px
    around it, so the strip sits off the screen edges (the panel itself always spans the screen). */
-#panel.panel-bottom {
+#panel.panel-@{ position }@ {
   background-color: @{ rgba(color, 1 - transparency / 100) }@;
   background-image: none;
   box-shadow: none;
@@ -26,71 +26,77 @@
   border-image: url("file://@ASSETS@/bar.svg") @{ float + max(radius, 2) }@ @{ float + max(radius, 2) }@ @{ float + max(radius, 2) }@ @{ float + max(radius, 2) }@;
 /*@else@*/
   border: none;
+/*@if position == 'top'@*/
+  border-bottom: 1px solid @LINE@;
+  border-radius: 0 0 @radius@px @radius@px;
+/*@else@*/
   border-top: 1px solid @LINE@;
   border-radius: @radius@px @radius@px 0 0;
 /*@end@*/
+/*@end@*/
 }
-.panel-bottom .applet-box {
+.panel-@{ position }@ .applet-box {
   border-radius: 6px;
   margin: 4px 1px;
   padding: 0 8px;
 }
 /* The tray's own: Cinnamon-Delight gives it a hover of its own, as specific as these. */
-.panel-bottom .applet-box:hover,
-.panel-bottom .applet-box:checked,
-.panel-bottom .systray .applet-box:hover,
-.panel-bottom .systray .applet-box:checked {
+.panel-@{ position }@ .applet-box:hover,
+.panel-@{ position }@ .applet-box:checked,
+.panel-@{ position }@ .systray .applet-box:hover,
+.panel-@{ position }@ .systray .applet-box:checked {
   background-color: @HOVER@;
   border-radius: 6px;  /* Cinnamon-Delight's hover is a pill */
 }
-.panel-bottom .applet-label {
+.panel-@{ position }@ .applet-label {
   font-weight: normal;
   text-align: center;
 }
 
-/* Task buttons: rounded tiles; a mark under running apps, a longer accent one under the focused app. The taskbar
+/* Task buttons: rounded tiles; a mark under running apps, a longer accent one under the focused app (over them on a
+   bar at the top: the screen's side, the icon's middle as far away). The taskbar
    sets their padding itself (none); its copy makes a button the icon and -caramos-gap wide ("Khoảng cách giữa
    icon", apply.GWL_GAP). */
-.panel-bottom .grouped-window-list-item-box {
+.panel-@{ position }@ .grouped-window-list-item-box {
   border: none;
   border-radius: 6px;
   margin: 4px 1px;
   -caramos-gap: @gap@px;
   background-color: transparent;
 }
-.panel-bottom .grouped-window-list-item-box:hover {
+.panel-@{ position }@ .grouped-window-list-item-box:hover {
   background-color: @HOVER@;
 }
 /*@if labels@*/
 /* "Hiện tên cửa sổ": the window's name after its icon, as in Windows 7 and 10 (the taskbar's own label, cut at
    150 px a button). */
-.panel-bottom .grouped-window-list-button-label {
+.panel-@{ position }@ .grouped-window-list-button-label {
   padding-left: 6px;
 }
 /*@end@*/
-.panel-bottom .grouped-window-list-item-box:active {
+.panel-@{ position }@ .grouped-window-list-item-box:active {
   background-color: transparent;
 /*@if indicator == 'pill'@*/
   background-image: url("file://@ASSETS@/pill-grey.svg");
   /* St takes no 'center' here: (icon + gap - 6 px pill) / 2. */
-  background-position: @{ icon // 2 + gap // 2 - 3 }@px @{ icon + 9 }@px;
+  background-position: @{ icon // 2 + gap // 2 - 3 }@px @{ (height - 8) // 2 + icon // 2 + 1 if position == 'bottom' else (height - 8) // 2 - icon // 2 - 4 }@px;
 /*@end@*/
 /*@if indicator == 'dot'@*/
   background-image: url("file://@ASSETS@/dot.svg");
-  background-position: @{ icon // 2 + gap // 2 - 2 }@px @{ icon + 8 }@px;
+  background-position: @{ icon // 2 + gap // 2 - 2 }@px @{ (height - 8) // 2 + icon // 2 if position == 'bottom' else (height - 8) // 2 - icon // 2 - 5 }@px;
 /*@end@*/
 }
-.panel-bottom .grouped-window-list-item-box:active:hover {
+.panel-@{ position }@ .grouped-window-list-item-box:active:hover {
   background-color: @HOVER@;
 }
-.panel-bottom .grouped-window-list-item-box:focus {
+.panel-@{ position }@ .grouped-window-list-item-box:focus {
   background-color: @FOCUS@;
 /*@if indicator == 'pill'@*/
   background-image: url("file://@ASSETS@/pill-accent.svg");
-  background-position: @{ icon // 2 + gap // 2 - 8 }@px @{ icon + 9 }@px;
+  background-position: @{ icon // 2 + gap // 2 - 8 }@px @{ (height - 8) // 2 + icon // 2 + 1 if position == 'bottom' else (height - 8) // 2 - icon // 2 - 4 }@px;
 /*@end@*/
 /*@if indicator == 'dot'@*/
   background-image: url("file://@ASSETS@/dot.svg");
-  background-position: @{ icon // 2 + gap // 2 - 2 }@px @{ icon + 8 }@px;
+  background-position: @{ icon // 2 + gap // 2 - 2 }@px @{ (height - 8) // 2 + icon // 2 if position == 'bottom' else (height - 8) // 2 - icon // 2 - 5 }@px;
 /*@end@*/
 }

@@ -82,6 +82,31 @@
       ]
     },
     {
+      "key": "position",
+      "type": "choice",
+      "label": {
+        "vi": "Vị trí",
+        "en": "Position"
+      },
+      "default": "bottom",
+      "choices": [
+        {
+          "value": "bottom",
+          "label": {
+            "vi": "Dưới",
+            "en": "Bottom"
+          }
+        },
+        {
+          "value": "top",
+          "label": {
+            "vi": "Trên (thay Thanh trên)",
+            "en": "Top (no top bar)"
+          }
+        }
+      ]
+    },
+    {
       "key": "radius",
       "type": "int",
       "label": {

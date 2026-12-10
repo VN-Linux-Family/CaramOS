@@ -109,6 +109,11 @@ var WinStart = class WinStart {
         return panel && panel.actor ? panel.actor.get_height() : 48;
     }
 
+    // The bar on the top edge ("Vị trí" of the solid bar): the menu hangs under it and slides down.
+    _atTop() {
+        return this.applet._orientation === St.Side.TOP;
+    }
+
     // Every launchable app with its search text; settings panes are searched but not listed under "Tất cả".
     _pool() {
         const pool = [];
@@ -145,7 +150,8 @@ var WinStart = class WinStart {
         const height = Math.min(720, mon.height - barH - 24);
         this.panel = new St.BoxLayout({style_class: 'caramos-ws', vertical: true, reactive: true,
                                        width: WIDTH, height});
-        this.panel.set_position(Math.round((mon.width - WIDTH) / 2), mon.height - barH - 12 - height);
+        this.panel.set_position(Math.round((mon.width - WIDTH) / 2),
+                                this._atTop() ? barH + 12 : mon.height - barH - 12 - height);
         this.actor.add_child(this.panel);
 
         const top = new St.BoxLayout({style_class: 'caramos-ws-top'});
@@ -197,7 +203,7 @@ var WinStart = class WinStart {
 
         if (this._animate()) {
             this.panel.opacity = 0;
-            this.panel.translation_y = 48;
+            this.panel.translation_y = this._atTop() ? -48 : 48;
             this.panel.ease({opacity: 255, translation_y: 0, duration: 240, mode: Clutter.AnimationMode.EASE_OUT_CUBIC});
         }
     }
@@ -216,7 +222,7 @@ var WinStart = class WinStart {
         this.rows = [];
         this.scroll = null;
         if (this._animate()) {
-            this.panel.ease({opacity: 0, translation_y: 32, duration: 150, mode: Clutter.AnimationMode.EASE_IN_QUAD,
+            this.panel.ease({opacity: 0, translation_y: this._atTop() ? -32 : 32, duration: 150, mode: Clutter.AnimationMode.EASE_IN_QUAD,
                              onComplete: () => actor.destroy()});
         } else {
             actor.destroy();

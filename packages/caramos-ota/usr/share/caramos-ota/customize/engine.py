@@ -299,6 +299,10 @@ def resolve(mods, chosen, variant):
             mid = next(iter(mods[slot]))
         m = mods[slot][mid]
         out[slot] = {"use": mid, **{o["key"]: clean(o, want.get(o["key"]), variant) for o in m.get("options", [])}}
+    # Cinnamon has one panel an edge: a taskbar on top ("Vị trí") takes the top bar's place. `chosen` keeps the top
+    # bar, back with the taskbar at the bottom.
+    if out["taskbar"].get("position") == "top" and out["topbar"]["use"] != "none" and "none" in mods["topbar"]:
+        out["topbar"] = resolve(mods, {"topbar": {"use": "none"}}, variant)["topbar"]
     return out
 
 
@@ -575,7 +579,7 @@ def bars(mods, sel):
     def wanted(item):
         return have.get(item, True)
 
-    panels = [(tb["layout"].get("panel", "bottom"), tb, tbo)]
+    panels = [(tbo.get("position") or tb["layout"].get("panel", "bottom"), tb, tbo)]
     if "layout" in top:
         panels.append(("top", top, topo))
     claimed = set()
@@ -1061,6 +1065,7 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
                      "color": mods["windows"][sel["windows"]["use"]]["palette"][variant]["ACCENT"],
                      "inactive": mods["windows"][sel["windows"]["use"]]["palette"][variant]["SUBTEXT"],
                      "vertical": mods["taskbar"][sel["taskbar"]["use"]]["layout"].get("panel") == "left",
+                     "top": sel["taskbar"].get("position") == "top",
                      "pins": xfce_pins(pins)}}
 
 

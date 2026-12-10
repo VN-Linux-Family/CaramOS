@@ -10,7 +10,7 @@
   padding: 0;
   min-width: 0;
   min-height: 0;
-  border: 3px solid transparent;
+  border: @{ max(1, (gap - 4) // 2) }@px solid transparent;  /* 3 px at the default 10 px space between icons */
   border-left-width: 6px;
   border-right-width: 6px;
   border-radius: 12px;

@@ -92,13 +92,14 @@ window.caramos-cc {
   padding: 0 7px 0 15px;
 }
 
-/* The colours of the Cinnamon theme's slider (Cinnamon-Delight): the applet only sets the active part. */
+/* The colours of the Cinnamon theme's slider (Cinnamon-Delight): the applet only sets the active part. @cc_trough is
+   Cinnamon-Delight's colour, or a neutral grey with another theme (a look's), defined by the program. */
 .caramos-cc-card scale trough {
   min-height: 3px;
   border-radius: 999px;
   border: none;
   background-image: none;
-  background-color: #a39394;
+  background-color: @cc_trough;
   box-shadow: none;
 }
 

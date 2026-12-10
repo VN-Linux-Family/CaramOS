@@ -41,6 +41,25 @@ if HAVE_GI:
     sys.path.insert(0, str(CC_DIR))
 
 
+def _have_gtk3() -> bool:
+    """Gtk and Gdk 3.0 typelibs: the ISO build's test run has PyGObject without them."""
+
+    if not HAVE_GI:
+        return False
+    try:
+        import gi
+
+        gi.require_version("Gdk", "3.0")
+        gi.require_version("Gtk", "3.0")
+        from gi.repository import Gdk, Gtk  # noqa: F401
+    except (ImportError, ValueError):
+        return False
+    return True
+
+
+HAVE_GTK3 = _have_gtk3()
+
+
 def code_strings(path: Path) -> list[str]:
     """The string constants of a Python file, without its docstrings."""
 
@@ -581,8 +600,7 @@ class AppearanceTests(unittest.TestCase):
         self.assertEqual("#808080", mix("#000000", "#ffffff", 0.5))
 
 
-@unittest.skipUnless(HAVE_GI, "PyGObject is unavailable")
-@unittest.skipUnless(HAVE_GI, "python3-gi not installed")
+@unittest.skipUnless(HAVE_GTK3, "Gtk/Gdk 3.0 are unavailable")
 class CardPlaceTests(unittest.TestCase):
     """The popup and the calendar open above a bar at the bottom of the screen and below one at the top (Tùy biến's
     macOS and Unity looks): placed above a top bar, they were off the screen."""

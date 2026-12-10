@@ -251,7 +251,9 @@ def apply(look, orig):
         put("xfwm4", "/general/shadow_opacity", "int", SHADOW_OPACITY[look["shadow"]])
     else:
         reset("xfwm4", "/general/shadow_opacity")
-    if look.get("bg"):
+    if look.get("keep-bg"):  # changed by hand (engine.by_hand)
+        pass
+    elif look.get("bg"):
         set_wallpaper(look["bg"])
     else:
         for prop, picture in orig.get("wallpapers", {}).items():

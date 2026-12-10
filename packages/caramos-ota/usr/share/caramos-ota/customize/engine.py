@@ -1062,7 +1062,8 @@ def system_login():
     except OSError:
         pass
     try:
-        locked(run)(look["modules"], look["variant"], look.get("pins"), look["restore"], preset_id=look["preset"])
+        locked(run)(look["modules"], look["variant"], look.get("pins"), look["restore"], preset_id=look["preset"],
+                    hand=())  # the look for every account, all of it
     finally:
         OPEN_MARK.unlink(missing_ok=True)
     CONF.mkdir(parents=True, exist_ok=True)
@@ -1266,8 +1267,78 @@ def back(pending, quiet=False):
         notify("Giao diện đã quay lại như trước", "Lần đổi giao diện trước chưa được bấm Giữ.")
 
 
-def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, keep=True):
-    """Apply a look. keep: remember the look it replaces, for Hoàn tác (not when going back to one)."""
+# ---------------------------------------------------------------- parts changed by hand (design 7.16)
+
+# Parts people change outside Tùy biến (Cài đặt, the desktop's menu). A look keeps what they set there while other
+# parts change (Control Center's dark mode, another taskbar), until they pick that part again in Tùy biến.
+HAND = ("icons", "cursor", "wallpaper")
+
+
+def look_parts(look):
+    """{part: value} of HAND as the look (build_look(), xfce_look()) sets it, as live_parts() reads it; None: the
+    look leaves that part as it is."""
+    import apply
+    bg = look.get("bg")
+    if bg and desktop() != "xfce":
+        bg = (apply.wallpapers() / bg).as_uri()
+    return {"icons": look.get("icons"), "cursor": look.get("cursor"), "wallpaper": bg or None}
+
+
+def live_parts():
+    """{part: value} of HAND as they are now."""
+    if desktop() == "xfce":
+        import xfce
+        pics = sorted({p for p in xfce.wallpapers().values() if p})
+        return {"icons": xfce.get("xsettings", "/Net/IconThemeName"),
+                "cursor": xfce.get("xsettings", "/Gtk/CursorThemeName"),
+                "wallpaper": pics[0] if len(pics) == 1 else json.dumps(pics, ensure_ascii=False)}
+
+    def get(schema, key):
+        r = subprocess.run(["gsettings", "get", schema, key], capture_output=True, text=True)
+        return r.stdout.strip().strip("'") if r.returncode == 0 else None
+    i = "org.cinnamon.desktop.interface"
+    return {"icons": get(i, "icon-theme"), "cursor": get(i, "cursor-theme"),
+            "wallpaper": get("org.cinnamon.desktop.background", "picture-uri")}
+
+
+def by_hand(a=None):
+    """{part: its value now} of the HAND parts changed outside Tùy biến since the look in use set them (a: the look
+    in use, active.json). Nothing for CaramOS's own look, or a look applied before Tùy biến kept track."""
+    if a is None:
+        try:
+            a = json.loads(ACTIVE.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+    want = a.get("set") if isinstance(a, dict) and not a.get("restore") else None
+    want = {p: v for p, v in want.items() if p in HAND and v} if isinstance(want, dict) else {}
+    if not want:
+        return {}
+    now = live_parts()
+    return {p: now[p] for p, v in want.items() if now.get(p) and now[p] != v}
+
+
+def hand_picture(value):
+    """The picture of a wallpaper changed by hand (by_hand()), for the desktop labels' colour; None if many."""
+    from urllib.parse import unquote, urlparse
+    if value.startswith("file://"):
+        return pathlib.Path(unquote(urlparse(value).path))
+    return pathlib.Path(value) if value.startswith("/") else None
+
+
+def keep_by_hand(look, kept):
+    """The look with the parts in kept (by_hand()) left as they are."""
+    for part in ("icons", "cursor"):
+        if part in kept:
+            look[part] = kept[part]
+    if "wallpaper" in kept:
+        look["bg"] = None
+        look["keep-bg"] = True
+    return look
+
+
+def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, keep=True, hand=HAND):
+    """Apply a look. keep: remember the look it replaces, for Hoàn tác (not when going back to one). hand: the parts
+    that stay as they are when they were changed outside Tùy biến (by_hand()); () when the look sets every part."""
     import apply
     import download
     mods = load_modules()
@@ -1279,7 +1350,10 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
     if xf:
         import xfce
     orig = (xfce.save_orig() if xf else apply.save_orig()) if not dry else None
+    kept = {} if restore or dry else {p: v for p, v in by_hand().items() if p in hand}
     pic = wallpaper_path(sel, orig) if orig else None
+    if "wallpaper" in kept:
+        pic = hand_picture(kept["wallpaper"])
     labels = wallpaper_tone(pic) if pic else None
     css, gtk = compose(mods, sel, variant, build=not dry, labels=labels)
     if dry:
@@ -1287,8 +1361,16 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
         print(css)
         return
     CONF.mkdir(parents=True, exist_ok=True)
+    if xf:
+        look = (xfce.caramos_look(own_set(variant == "dark"), variant == "dark") if restore else
+                xfce_look(mods, sel, variant, orig, compose_xfce(mods, sel, variant, labels), pins))
+    elif not restore:
+        look = build_look(mods, sel, variant, orig, pins)
+        look["user-gtk-text"] = apply.MARK + "\n" + gtk
     new = {"schema": 1, "preset": preset_id, "restore": restore, "variant": variant, "modules": sel, "labels": labels,
-           **({"pins": pins} if pins else {})}
+           **({"pins": pins} if pins else {}), **({} if restore else {"set": look_parts(look)})}
+    if not restore:
+        keep_by_hand(look, kept)
     if keep:
         remember(new)
     ACTIVE.write_text(json.dumps(new, ensure_ascii=False, indent=1))
@@ -1297,8 +1379,7 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
     APPLYING.write_text(str(os.getpid()), encoding="utf-8")
     try:
         if xf:
-            xfce.apply(xfce.caramos_look(own_set(variant == "dark"), variant == "dark") if restore else
-                       xfce_look(mods, sel, variant, orig, compose_xfce(mods, sel, variant, labels), pins), orig)
+            xfce.apply(look, orig)
             apply.user_gtk(None if restore else apply.MARK + "\n" + gtk)
         elif restore:
             ensure_extension()
@@ -1307,8 +1388,6 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
         else:
             ensure_extension()
             write_css(css)
-            look = build_look(mods, sel, variant, orig, pins)
-            look["user-gtk-text"] = apply.MARK + "\n" + gtk
             apply.apply(look)
     finally:
         APPLYING.unlink(missing_ok=True)
@@ -1408,7 +1487,7 @@ def commands(argv):
         changes = argv[2:]
         chosen = parse_changes(changes, chosen)
         restore = p.get("restore", False) and not any(a in ("--use", "--set") for a in changes)
-        locked(run)(chosen, p["variant"], p.get("pins"), restore, "--dry" in changes, p["id"])
+        locked(run)(chosen, p["variant"], p.get("pins"), restore, "--dry" in changes, p["id"], hand=())
     elif cmd == "refresh":
         refresh()
     elif cmd == "export":
@@ -1419,8 +1498,9 @@ def commands(argv):
         locked(run)(a["modules"], a["variant"], a.get("pins"), restore, "--dry" in argv, a.get("preset"), keep=False)
     elif cmd == "apply":
         a = json.loads(sys.stdin.read())
+        follow = a.get("follow", HAND)  # the parts picked in Tùy biến: the look sets them even if changed by hand
         locked(run)(a.get("modules", {}), a.get("variant", "light"), a.get("pins"), a.get("restore", False),
-                    preset_id=a.get("preset"))
+                    preset_id=a.get("preset"), hand=tuple(p for p in HAND if p not in follow))
     elif cmd == "undo":
         undo(pending="--pending" in argv, quiet="--quiet" in argv)
     elif cmd == "variant":

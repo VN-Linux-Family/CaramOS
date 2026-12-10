@@ -858,7 +858,9 @@ def apply(look):
         gset("org.nemo.window-state", "side-pane-view", "places")
         gset("org.x.apps.portal", "color-scheme", look["scheme"])
         gset("org.gnome.desktop.interface", "color-scheme", look["scheme"])
-        if look.get("bg"):
+        if look.get("keep-bg"):  # changed by hand (engine.by_hand)
+            pass
+        elif look.get("bg"):
             gset("org.cinnamon.desktop.background", "picture-uri", (wallpapers() / look["bg"]).as_uri())
         else:  # the user's own wallpaper
             subprocess.run(["gsettings", "set", "org.cinnamon.desktop.background", "picture-uri",

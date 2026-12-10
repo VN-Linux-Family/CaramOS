@@ -185,8 +185,13 @@ class Window(Adw.ApplicationWindow):
         self.file_banner.connect("button-clicked", lambda b: b.set_revealed(False))
         self.lock_banner = Adw.Banner(title="Máy này do quản trị đặt giao diện, nên không đổi được ở đây.",
                                       revealed=self.locked)
+        # Parts changed outside Tùy biến (engine.by_hand): kept until picked again here, or the look takes them back.
+        self.hand = {}
+        self.hand_banner = Adw.Banner(button_label="Theo kiểu")
+        self.hand_banner.connect("button-clicked", lambda _b: self._follow_look())
         content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         content.append(self.lock_banner)
+        content.append(self.hand_banner)
         content.append(self.keep_bar)
         content.append(self.file_banner)
         content.append(self.toasts)
@@ -214,7 +219,7 @@ class Window(Adw.ApplicationWindow):
         row.sub = Gtk.Label(css_classes=["dim-label", "caption"], xalign=1)
         box.append(row.sub)
         self.sidebar.append(row)
-        self._refresh_sidebar()
+        self._check_hand()
         self.sidebar.select_row(self.sidebar.get_row_at_index(0))
         self._sync_buttons()
         self.connect("close-request", self._on_close)
@@ -246,11 +251,52 @@ class Window(Adw.ApplicationWindow):
         return {"preset": self.state["preset"], "variant": self.state["variant"], "modules": self._sel()}
 
     def _data(self):
-        """The look chosen, as engine.py apply gets it."""
+        """The look chosen, as engine.py apply gets it. follow: the parts picked here since the last apply, which the
+        look sets even when they were changed by hand (engine.by_hand)."""
         p = self.presets.get(self.state["preset"] or "", {})
         restore = bool(p.get("restore")) and not self.state["edited"]
         return {"schema": 1, "preset": self.state["preset"], "restore": restore, "variant": self.state["variant"],
-                "modules": self._sel(), **({"pins": self.state["pins"]} if self.state.get("pins") else {})}
+                "modules": self._sel(), **({"pins": self.state["pins"]} if self.state.get("pins") else {}),
+                "follow": [s for s in engine.HAND if s not in self._kept()]}
+
+    def _kept(self):
+        """The parts changed by hand that the look chosen here leaves as they are: not picked again since."""
+        if not self.hand:
+            return set()
+        before = engine.on_screen(self.mods, self.applied)["modules"]
+        now = self._sel()
+        return {s for s in self.hand if before.get(s) == now.get(s)}
+
+    def _check_hand(self):
+        """Ask the engine which parts were changed by hand, and say so (design 7.16)."""
+        before = set(self.hand)
+        self.hand = {} if self.locked else engine.by_hand()
+        names = [SLOT_INFO[s][0] for s in engine.HAND if s in self.hand]
+        if names:
+            listed = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " và " + names[-1]
+            these = "phần đó" if len(names) == 1 else "các phần đó"
+            self.hand_banner.set_title(f"Bạn đã tự đổi {listed} ngoài Tùy biến. Đổi phần khác ở đây thì {these} "
+                                       "vẫn giữ nguyên.")
+        self.hand_banner.set_revealed(bool(names))
+        self._refresh_sidebar()
+        if set(self.hand) != before and self.sidebar.get_selected_row() is not None:
+            self._rerender()  # the page lists the parts too
+
+    def _follow_look(self):
+        """"Theo kiểu": the parts changed by hand back to the look's own."""
+        if self.applying or self.locked:
+            return
+        self.hand_banner.set_revealed(False)
+        data = {**self._data(), "follow": list(engine.HAND)}
+
+        def done(code, _err):
+            if code == 0:
+                self.toasts.add_toast(Adw.Toast(title="Đã áp dụng"))
+            else:
+                self.toasts.add_toast(Adw.Toast(title="Không áp dụng được, xem nhật ký"))
+            self._check_hand()
+            self._sync_buttons()
+        self._run_engine(["apply"], json.dumps(data, ensure_ascii=False), "Đang áp dụng…", done)
 
     def _changed(self):
         self.state["edited"] = True
@@ -270,6 +316,7 @@ class Window(Adw.ApplicationWindow):
         self.state = self._initial_state()
         self.applied = self._look()
         self.dirty = False
+        self._check_hand()
         self._refresh_sidebar()
         self._rerender()
 
@@ -307,6 +354,8 @@ class Window(Adw.ApplicationWindow):
             elif row.key == "machine":
                 look, _locked = engine.system_look()
                 row.sub.set_label(self._name_of(look) if look else "")
+            elif row.key in self._kept():
+                row.sub.set_label("Bạn tự đổi")
             else:
                 row.sub.set_label(self._summary(row.key, sel[row.key]))
             i += 1
@@ -384,7 +433,8 @@ class Window(Adw.ApplicationWindow):
                 continue
             row = Adw.ActionRow(title=SLOT_INFO[key][0], activatable=True, css_classes=["part-row"])
             row.add_prefix(Gtk.Image(icon_name=SLOT_INFO[key][1]))
-            row.add_suffix(Gtk.Label(label=self._summary(key, sel[key]), css_classes=["dim-label"]))
+            row.add_suffix(Gtk.Label(label="Bạn tự đổi" if key in self._kept() else self._summary(key, sel[key]),
+                                     css_classes=["dim-label"]))
             row.add_suffix(Gtk.Image(icon_name="go-next-symbolic"))
             row.connect("activated", lambda _r, n=i: self.sidebar.select_row(self.sidebar.get_row_at_index(n)))
             g3.add(row)
@@ -717,6 +767,7 @@ class Window(Adw.ApplicationWindow):
                 self.dirty = False
                 self.applied = data
                 self.file_banner.set_revealed(False)
+                self._check_hand()
                 if big:
                     self._ask_keep()
                 else:

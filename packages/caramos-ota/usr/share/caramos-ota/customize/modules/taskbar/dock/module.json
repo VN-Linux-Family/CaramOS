@@ -102,7 +102,8 @@
         "vi": "Thùng rác ở cuối dock",
         "en": "Thùng rác ở cuối dock"
       },
-      "default": true
+      "default": true,
+      "xfce": false
     },
     {
       "key": "glass",
@@ -134,7 +135,8 @@
             "en": "Rõ"
           }
         }
-      ]
+      ],
+      "xfce": false
     },
     {
       "key": "color",
@@ -194,5 +196,9 @@
       16
     ]
   },
-  "css": "style.css"
+  "css": "style.css",
+  "xfce": {
+    "panel": "dock",
+    "css": "xfce.css"
+  }
 }

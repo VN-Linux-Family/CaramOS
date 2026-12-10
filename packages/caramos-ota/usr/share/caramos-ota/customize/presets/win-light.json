@@ -9,6 +9,10 @@
     "vi": "Dải liền, Start ở giữa, Hôm nay bên trái",
     "en": "Dải liền, Start ở giữa, Hôm nay bên trái"
   },
+  "summary_xfce": {
+    "vi": "Dải liền, Start ở giữa",
+    "en": "Dải liền, Start ở giữa"
+  },
   "variant": "light",
   "modules": {
     "windows": {

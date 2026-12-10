@@ -1,0 +1,595 @@
+#!/usr/bin/python3
+"""Tùy biến on Xfce (design 7.12): the look written where Xfce keeps it.
+
+The engine composes a look the same way on both desktops; this file writes it for Xfce 4.18 (CaramOS Xfce):
+
+- GTK theme: the look's colours, spacing and corners are CSS in a theme of the account's own, a "layer"
+  (~/.local/share/themes/caramos-look-a or -b) that imports the look's GTK theme and adds the CSS the modules make
+  for Xfce. Every GTK 3 program reloads its theme when xsettings' /Net/ThemeName changes, the panel, Whisker and
+  docklike too, but not when the files of the theme in use change: each look goes to the other name.
+- xsettings: icons, cursor, font; xfwm4: the window frames of the theme (when it has some), the buttons, the
+  title font, the shadow; xfce4-desktop: the wallpaper of every monitor and workspace; Whisker (plugin 1 of the
+  panel): the Start button's logo and the menu's view; Nemo, as on Cinnamon.
+- CaramOS's own look uses no layer: the theme of CaramOS's style (light or dark, as Control Center's dark mode
+  sets it) and the account's settings back to CaramOS's defaults (/etc/xdg/caramos-xfce), except the wallpaper,
+  which goes back to the one from before the first look.
+
+Every value goes through xfconf-query, so the running desktop takes it at once, as Xfce's own settings do.
+"""
+import json
+import os
+import pathlib
+import re
+import shutil
+import subprocess
+import time
+
+HOME = pathlib.Path.home()
+STATE = HOME / ".local/share/caramos/look"
+ORIG = STATE / "orig-xfce.json"
+THEMES = HOME / ".local/share/themes"
+THEME_DIRS = (THEMES, HOME / ".themes", pathlib.Path("/usr/share/themes"))
+LAYERS = ("caramos-look-a", "caramos-look-b")
+OTA_XFCE = pathlib.Path("/usr/share/caramos-ota/xfce")
+# CaramOS's own theme imports the islands on Xfce (hook 0170 of the ISO); a layer over it must leave them out
+# unless the look's taskbar is the islands.
+ISLANDS_IMPORT = re.compile(r'[ \t]*@import url\("file:///usr/share/caramos-ota/xfce/panel-islands(?:-dark)?\.css"\);'
+                            r'[ \t]*\n?')
+CSS_URL = re.compile(r'url\((["\']?)(?![a-zA-Z][a-zA-Z0-9+.-]*:)([^"\')]+)\1\)')
+CSS_IMPORT = re.compile(r'@import\s+(["\'])(?![a-zA-Z][a-zA-Z0-9+.-]*:)([^"\']+)\1')
+
+WM_RIGHT = "O|HMC"  # CaramOS Xfce's own (xfwm4.xml): the window menu at the left, the three buttons at the right
+WM_LEFT = "CHM|"     # close, minimise, maximise at the left, as macOS has them
+SHADOW_OPACITY = {"soft": 35, "medium": 60}  # xfwm4's frame shadow; CaramOS's own is 50 (xfwm4.xml)
+WHISKER = "/plugins/plugin-1"
+
+
+def query(*args):
+    return subprocess.run(["xfconf-query", *args], capture_output=True, text=True)
+
+
+def get(channel, prop):
+    """The value of a property: a string, a list of strings for an array, None when it has none."""
+    r = query("-c", channel, "-p", prop)
+    if r.returncode != 0:
+        return None
+    lines = r.stdout.splitlines()
+    if lines and lines[0].startswith("Value is an array with"):
+        return [line for line in lines[1:] if line != ""]
+    return r.stdout.rstrip("\n")
+
+
+def put(channel, prop, typ, value):
+    """Set a property, creating it if needed; a list makes an array of `typ`."""
+    args = ["-c", channel, "-p", prop, "-n"]
+    if isinstance(value, list):
+        args.append("-a")
+        for v in value:
+            args += ["-t", typ, "-s", fmt(v)]
+    else:
+        args += ["-t", typ, "-s", fmt(value)]
+    r = query(*args)
+    if r.returncode != 0:
+        raise OSError(f"xfconf-query {channel} {prop}: {r.stderr.strip()}")
+
+
+def fmt(v):
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    return str(v)
+
+
+def reset(channel, prop, recursive=False):
+    """Drop the account's own value: the system's default (CaramOS's /etc/xdg) shows again."""
+    query("-c", channel, "-p", prop, "-r", *(["-R"] if recursive else []))
+
+
+def props(channel, base="/"):
+    """The names of the properties under `base` that have a value."""
+    r = query("-c", channel, "-l", "-p", base)
+    return [line.strip() for line in r.stdout.splitlines() if line.startswith("/")] if r.returncode == 0 else []
+
+
+# ---------------------------------------------------------------- the theme layer
+
+def theme_path(name):
+    return next((d / name for d in THEME_DIRS if (d / name).is_dir()), None)
+
+
+def has_frames(name):
+    t = theme_path(name)
+    return bool(t) and (t / "xfwm4" / "themerc").is_file()
+
+
+def absolute(css, folder):
+    """A theme's CSS with its relative addresses made absolute, so a copy elsewhere finds the same files."""
+    def url(m):
+        return f'url("{(folder / m.group(2)).resolve().as_uri()}")'
+
+    def imp(m):
+        return f'@import url("{(folder / m.group(2)).resolve().as_uri()}")'
+    return CSS_URL.sub(url, CSS_IMPORT.sub(imp, css))
+
+
+def base_import(path):
+    """The CSS that brings in a theme file: an @import, or, for a file that imports CaramOS's islands, a copy
+    without them (its addresses made absolute)."""
+    text = path.read_text(encoding="utf-8", errors="replace")
+    if not ISLANDS_IMPORT.search(text):
+        return f'@import url("{path.resolve().as_uri()}");\n'
+    return absolute(ISLANDS_IMPORT.sub("", text), path.parent)
+
+
+def layer_in_use(current):
+    return current if current in LAYERS else None
+
+
+def write_layer(base, css, current, islands=None, same=False):
+    """Write the layer over theme `base` with the modules' CSS, under the name not in use now (`current` is
+    /Net/ThemeName; same: under `current` itself, for a session not started yet). islands: 'light' or 'dark' to
+    import CaramOS's islands too. -> the layer's name."""
+    if same and current in LAYERS:
+        name = current
+    else:
+        name = LAYERS[1] if current == LAYERS[0] else LAYERS[0]
+    src = theme_path(base)
+    dst = THEMES / name
+    if dst.exists():
+        shutil.rmtree(dst)
+    dst.mkdir(parents=True)
+    (dst / "index.theme").write_text(
+        "[Desktop Entry]\nType=X-GNOME-Metatheme\nName=Tùy biến CaramOS\n"
+        f"Comment=The look of CaramOS's Tùy biến over {base}\n\n[X-GNOME-Metatheme]\nGtkTheme={name}\n",
+        encoding="utf-8")
+    island = ""
+    if islands:
+        island = f'@import url("{(OTA_XFCE / ("panel-islands-dark.css" if islands == "dark" else "panel-islands.css")).as_uri()}");\n'
+    for gtk in ("gtk-3.0", "gtk-4.0"):
+        for f in ("gtk.css", "gtk-dark.css"):
+            theirs = src / gtk / f if src else None
+            if not theirs or not theirs.is_file():
+                continue
+            (dst / gtk).mkdir(exist_ok=True)
+            extra = (island + css) if gtk == "gtk-3.0" else ""
+            (dst / gtk / f).write_text(f"/* Tùy biến CaramOS: {base} and the look's own CSS. */\n"
+                                       + base_import(theirs) + extra, encoding="utf-8")
+    rc = src / "gtk-2.0" / "gtkrc" if src else None
+    if rc and rc.is_file():
+        (dst / "gtk-2.0").mkdir()
+        (dst / "gtk-2.0" / "gtkrc").write_text(f'include "{rc.resolve()}"\n', encoding="utf-8")
+    return name
+
+
+def drop_layers(keep=None):
+    for name in LAYERS:
+        if name != keep and (THEMES / name).exists():
+            shutil.rmtree(THEMES / name, ignore_errors=True)
+
+
+# ---------------------------------------------------------------- what was there before the first look
+
+def wallpapers():
+    """{property: picture} of every monitor and workspace of xfdesktop."""
+    return {p: get("xfce4-desktop", p) for p in props("xfce4-desktop", "/backdrop") if p.endswith("/last-image")}
+
+
+def save_orig():
+    """The account's own settings that looks change, kept once (before the first look): the wallpapers, the dock's
+    pinned apps and Nemo's bars (NEMO_KEYS)."""
+    orig = {}
+    if ORIG.exists():
+        try:
+            orig = json.loads(ORIG.read_text(encoding="utf-8"))
+        except ValueError:
+            pass
+    if "wallpapers" in orig and "pins" in orig and "nemo" in orig:
+        return orig
+    orig.setdefault("wallpapers", wallpapers())
+    orig.setdefault("nemo", {f"{s} {k}": gget(s, k) for s, k in NEMO_KEYS})
+    orig.setdefault("pins", (read_rc(DOCKLIKE) or read_rc(DOCKLIKE_DEFAULTS)).get("pinned"))
+    ORIG.parent.mkdir(parents=True, exist_ok=True)
+    ORIG.write_text(json.dumps(orig, ensure_ascii=False, indent=1), encoding="utf-8")
+    return orig
+
+
+def set_wallpaper(picture):
+    found = [p for p in props("xfce4-desktop", "/backdrop") if p.endswith("/last-image")]
+    for p in found or ["/backdrop/screen0/monitor0/workspace0/last-image"]:
+        put("xfce4-desktop", p, "string", str(picture))
+
+
+# ---------------------------------------------------------------- apply
+
+def gset(schema, key, value):
+    subprocess.run(["gsettings", "set", schema, key, value], capture_output=True)
+
+
+def gget(schema, key):
+    r = subprocess.run(["gsettings", "get", schema, key], capture_output=True, text=True)
+    return r.stdout.strip() if r.returncode == 0 else None
+
+
+# Nemo's settings a Files look may change (apply.MAC_NEMO): the account's own come back without one.
+NEMO_KEYS = (("org.nemo.window-state", "start-with-status-bar"), ("org.nemo.preferences", "show-up-icon-toolbar"),
+             ("org.nemo.preferences", "show-compact-view-icon-toolbar"),
+             ("org.nemo.preferences", "show-edit-icon-toolbar"))
+
+
+def apply(look, orig):
+    """Write a look made by engine.xfce_look() (or caramos_look()) into the running Xfce session."""
+    current = get("xsettings", "/Net/ThemeName")
+    if look.get("css") is None:
+        name = look["theme"]
+    else:
+        name = write_layer(look["theme"], look["css"], current, look.get("islands"))
+    put("xsettings", "/Net/ThemeName", "string", name)
+    for prop, key in (("/Net/IconThemeName", "icons"), ("/Gtk/CursorThemeName", "cursor"), ("/Gtk/FontName", "font")):
+        if look.get(key):
+            put("xsettings", prop, "string", look[key])
+        else:
+            reset("xsettings", prop)
+    # A theme without frames of its own gets CaramOS's of the same half: not those of the look before (macOS buttons
+    # on the Windows look), nor light ones on a dark look.
+    frames = next((t for t in (look["theme"], look.get("own-theme")) if t and has_frames(t)), None)
+    if frames:
+        put("xfwm4", "/general/theme", "string", frames)
+    else:
+        reset("xfwm4", "/general/theme")
+    if look.get("buttons"):
+        put("xfwm4", "/general/button_layout", "string", WM_LEFT if look["buttons"] == "left" else WM_RIGHT)
+    else:
+        reset("xfwm4", "/general/button_layout")
+    if look.get("title"):
+        put("xfwm4", "/general/title_font", "string", look["title"])
+    else:
+        reset("xfwm4", "/general/title_font")
+    if look.get("shadow") in SHADOW_OPACITY:
+        put("xfwm4", "/general/shadow_opacity", "int", SHADOW_OPACITY[look["shadow"]])
+    else:
+        reset("xfwm4", "/general/shadow_opacity")
+    if look.get("bg"):
+        set_wallpaper(look["bg"])
+    else:
+        for prop, picture in orig.get("wallpapers", {}).items():
+            if picture and look.get("css") is None:  # CaramOS's own look
+                picture = own_wallpaper(picture, look.get("dark"))
+            if picture:
+                put("xfce4-desktop", prop, "string", picture)
+    if look.get("logo"):
+        put("xfce4-panel", f"{WHISKER}/button-icon", "string", look["logo"])
+    else:
+        reset("xfce4-panel", f"{WHISKER}/button-icon")
+    if look.get("view") is not None:
+        put("xfce4-panel", f"{WHISKER}/view-mode", "int", look["view"])
+    else:
+        reset("xfce4-panel", f"{WHISKER}/view-mode")
+    if look.get("panels"):
+        write_panels(look["panels"], look.get("dock"))
+    else:
+        caramos_panels(orig.get("pins"))
+    gset("org.x.apps.portal", "color-scheme", "prefer-dark" if look.get("dark") else "default")
+    nemo = look.get("nemo") or {}
+    for s, k in NEMO_KEYS:
+        value = nemo.get(f"{s} {k}", (orig.get("nemo") or {}).get(f"{s} {k}"))
+        if value is not None:
+            gset(s, k, value)
+    if look.get("css") is None:
+        drop_layers()
+    return name
+
+
+# CaramOS's default wallpapers by day and in dark mode, which the Xfce Control Center swaps when it changes the mode
+# (caramos_xfce_cc/backends/appearance.py): CaramOS's own look in dark has Indigo Night where the account had Sage Mist.
+OWN_WALLPAPERS = "/usr/share/backgrounds/CaramOS"
+LIGHT_WALLPAPERS = (f"{OWN_WALLPAPERS}/03-sage-mist-2k.jpg", "/usr/share/backgrounds/caramos/default.png",
+                    "/usr/share/backgrounds/caramos/03-sage-mist-2k.jpg")
+DARK_WALLPAPER = f"{OWN_WALLPAPERS}/02-indigo-night-2k.jpg"
+
+
+def own_wallpaper(picture, dark):
+    """The account's wallpaper in CaramOS's own look, light or dark: CaramOS's default one of that mode in place of
+    the other mode's, a picture of the user's own as it is."""
+    other = DARK_WALLPAPER if dark and picture in LIGHT_WALLPAPERS else \
+        LIGHT_WALLPAPERS[0] if not dark and picture == DARK_WALLPAPER else None
+    return other if other and os.path.exists(other) else picture
+
+
+def caramos_look(own, dark):
+    """CaramOS's own look: its theme, icons and cursor in light or dark (engine.own_set()), everything else back
+    to CaramOS's defaults, the wallpaper from before the first look."""
+    return {"theme": own["theme"], "icons": own["icons"], "cursor": own["cursor"], "font": None, "buttons": None,
+            "title": None, "shadow": None, "dark": dark, "css": None, "bg": None, "logo": None, "view": None,
+            "nemo": {}, "panels": None, "dock": None}
+
+
+# ---------------------------------------------------------------- panels
+
+PANEL = "xfce4-panel"
+DOCKLIKE = HOME / ".config/xfce4/panel/docklike-2.rc"
+DOCKLIKE_DEFAULTS = pathlib.Path("/etc/xdg/caramos-xfce/xfce4/panel/docklike.rc")
+DOCKLIKE_KEYS = ("iconSize", "forceIconSize", "indicatorStyle", "inactiveIndicatorStyle", "indicatorOrientation",
+                 "indicatorColorFromTheme", "indicatorColor", "inactiveColor")
+# docklike's indicatorStyle: 0 Bars (the button's width), 1 Dots, 2 Rectangles (a short bar), 3 Ciliora, 4 Circles, 5 None.
+INDICATORS = {"pill": 2, "dot": 1, "arrow": 1, "none": 5}
+QUIT_WAIT = 5.0
+
+
+def panels_now(read=None):
+    """{panel number: [plugin ids]} of the panels in use. read: where values come from (property -> value, as get()
+    for xfce4-panel; xml_channel()'s .get for the login step)."""
+    read = read or (lambda prop: get(PANEL, prop))
+    out = {}
+    for n in read("/panels") or []:
+        if str(n).isdigit():
+            out[int(n)] = [int(i) for i in read(f"/panels/panel-{n}/plugin-ids") or [] if str(i).isdigit()]
+    return out
+
+
+def separators_of(panels):
+    return sorted({i for p in panels for i in p["plugins"] if i >= 100})
+
+
+def panel_running():
+    return subprocess.run(["pgrep", "-u", str(os.getuid()), "-x", PANEL], stdout=subprocess.DEVNULL).returncode == 0
+
+
+def stop_panel():
+    subprocess.run([PANEL, "--quit"], capture_output=True)
+    waited = 0.0
+    while panel_running() and waited < QUIT_WAIT:
+        time.sleep(0.2)
+        waited += 0.2
+    if panel_running():
+        subprocess.run(["pkill", "-u", str(os.getuid()), "-x", PANEL], capture_output=True)
+        time.sleep(0.5)
+
+
+def start_panel():
+    subprocess.Popen([PANEL], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                     start_new_session=True)
+
+
+def read_rc(path):
+    """[user] of a docklike rc -> {key: value} in order."""
+    out = {}
+    try:
+        for line in path.read_text(encoding="utf-8").splitlines():
+            k, eq, v = line.partition("=")
+            if eq and not line.startswith(("[", "#")):
+                out[k.strip()] = v.strip()
+    except OSError:
+        pass
+    return out
+
+
+def write_rc(path, values):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("[user]\n" + "".join(f"{k}={v}\n" for k, v in values.items()), encoding="utf-8")
+
+
+def docklike_values(dock):
+    """The account's docklike settings with the look's on top (dock: {"icon", "indicator", "pins", "vertical"}), or
+    CaramOS's own (dock None) with the account's pins kept."""
+    mine = read_rc(DOCKLIKE) or read_rc(DOCKLIKE_DEFAULTS)
+    if dock is None:
+        ours = read_rc(DOCKLIKE_DEFAULTS)
+        new = {k: v for k, v in mine.items() if k not in DOCKLIKE_KEYS}
+        new.update({k: v for k, v in ours.items() if k in DOCKLIKE_KEYS})
+        return new
+    new = dict(mine)
+    new.update(iconSize=str(dock["icon"]), forceIconSize="true")
+    style = INDICATORS.get(dock.get("indicator"), 1)
+    new.update(indicatorStyle=str(style), inactiveIndicatorStyle=str(style),
+               indicatorOrientation="4" if dock.get("vertical") else "1", indicatorColorFromTheme="false")
+    # docklike takes rgb(r,g,b); "from theme" gives nothing with the look's theme layer (seen on 0.4.2).
+    for key, colour in (("indicatorColor", dock.get("color")), ("inactiveColor", dock.get("inactive"))):
+        c = str(colour or "").lstrip("#")
+        if re.fullmatch(r"[0-9a-fA-F]{6}", c):
+            new[key] = "rgb({},{},{})".format(*(int(c[i:i + 2], 16) for i in (0, 2, 4)))
+    if dock.get("pins"):
+        new["pinned"] = ";".join(p[:-len(".desktop")] if p.endswith(".desktop") else p for p in dock["pins"]) + ";"
+    return new
+
+
+def write_panels(panels, dock):
+    """The look's panels (engine.xfce_layout()), numbered from 1 in that order, and docklike's settings. Panels are
+    written with xfce4-panel stopped and started again (it reads which plugins a panel holds only when it starts),
+    once per look; a look that keeps every panel's plugins is written into the running panel."""
+    want = {n: p["plugins"] for n, p in enumerate(panels, start=1)}
+    rc = docklike_values(dock)
+    restart = want != panels_now() or rc != read_rc(DOCKLIKE)
+    if restart:
+        stop_panel()
+    try:
+        for n, p in enumerate(panels, start=1):
+            if restart:
+                reset(PANEL, f"/panels/panel-{n}", recursive=True)
+            at = f"/panels/panel-{n}"
+            put(PANEL, f"{at}/position", "string", f"p={p['position']};x=0;y=0")
+            put(PANEL, f"{at}/length", "uint", p["length"])
+            put(PANEL, f"{at}/length-adjust", "bool", p["length"] != 100)
+            put(PANEL, f"{at}/position-locked", "bool", True)
+            put(PANEL, f"{at}/mode", "uint", 1 if p["vertical"] else 0)
+            put(PANEL, f"{at}/size", "uint", p["size"])
+            put(PANEL, f"{at}/icon-size", "uint", p["icon"])
+            put(PANEL, f"{at}/autohide-behavior", "uint", p["autohide"])
+            if p["background"] == "theme":  # the look's CSS paints the panel window
+                put(PANEL, f"{at}/background-style", "uint", 0)
+            else:
+                put(PANEL, f"{at}/background-style", "uint", 1)
+                put(PANEL, f"{at}/background-rgba", "double", [round(float(v), 4) for v in p["background"]])
+            put(PANEL, f"{at}/plugin-ids", "int", p["plugins"])
+        if restart:
+            for i in [i for i in range(100, 200) if f"/plugins/plugin-{i}" in props(PANEL, "/plugins")]:
+                reset(PANEL, f"/plugins/plugin-{i}", recursive=True)
+            for i in separators_of(panels):
+                put(PANEL, f"/plugins/plugin-{i}", "string", "separator")
+                put(PANEL, f"/plugins/plugin-{i}/expand", "bool", True)
+                put(PANEL, f"/plugins/plugin-{i}/style", "uint", 0)
+            put(PANEL, "/panels", "int", list(want))
+            write_rc(DOCKLIKE, rc)
+        PANELS_MARK.parent.mkdir(parents=True, exist_ok=True)
+        PANELS_MARK.touch()
+    finally:
+        if restart:
+            start_panel()
+    edges = {side for side, pos in EDGES.items() for p in panels if p["position"] == pos and not p["autohide"]}
+    if edges:
+        clear_of_bars(edges)
+    return restart
+
+
+EDGES = {"top": 11, "left": 5}  # snap positions of a whole top or left edge (engine.XFCE_EDGES)
+BARS_WAIT = 4.0  # seconds for the bars to hold their room once the panel is back
+
+
+def clear_of_bars(edges, wait=BARS_WAIT):
+    """Move the windows out from under a new top or left bar (edges: "top", "left"). xfwm4 leaves windows where they
+    are when a bar comes, Cinnamon moves them: on the macOS look the title bar of a window, Tùy biến's own too, sat
+    under the top bar, and on Unity the left side of one under the bar. Once the bars hold their room (the work area
+    has moved), a window whose top or left edge is in that room moves to its edge; its size stays. GDK 3 does it here,
+    in this process; without a display, nothing."""
+    try:
+        import gi
+        gi.require_version("Gdk", "3.0")
+        from gi.repository import Gdk
+        if not Gdk.init_check([])[0]:
+            return
+    except (ImportError, ValueError, TypeError):
+        return
+    display, screen = Gdk.Display.get_default(), Gdk.Screen.get_default()
+    if display is None or screen is None:
+        return
+    end = time.monotonic() + wait
+    while True:
+        area = display.get_primary_monitor() or display.get_monitor(0)
+        area = area.get_workarea() if area else None
+        if area and ("top" not in edges or area.y > 0) and ("left" not in edges or area.x > 0):
+            break
+        if time.monotonic() > end:
+            return
+        time.sleep(0.1)
+    for w in screen.get_window_stack() or []:
+        if w.get_type_hint() not in (Gdk.WindowTypeHint.NORMAL, Gdk.WindowTypeHint.DIALOG):
+            continue
+        monitor = display.get_monitor_at_window(w)
+        if monitor is None:
+            continue
+        area, frame = monitor.get_workarea(), w.get_frame_extents()
+        x, y = max(frame.x, area.x) if "left" in edges else frame.x, max(frame.y, area.y) if "top" in edges else frame.y
+        if (x, y) != (frame.x, frame.y):
+            w.move(x, y)
+    display.flush()
+
+
+CARAMOS_PANELS = {1: [1], 2: [2], 3: [3, 5, 6, 15]}  # CaramOS Xfce's xfce4-panel.xml
+PANELS_MARK = STATE / "xfce-panels"  # a look wrote the panels: CaramOS's own look puts CaramOS's back
+
+
+def caramos_panels(pins=None):
+    """CaramOS's own panels: every panel setting back to CaramOS's defaults (as caramos-restore-look does), but the
+    menu's favourites stay and the dock gets back its pins from before the first look (pins: docklike's "pinned").
+    Only when a look changed them, or the panels are not CaramOS's. -> whether the panel restarted."""
+    favourites = get(PANEL, f"{WHISKER}/favorites")
+    rc = docklike_values(None)
+    if pins:
+        rc["pinned"] = pins
+    seps = [i for i in range(100, 200) if f"/plugins/plugin-{i}" in props(PANEL, "/plugins")]
+    if not PANELS_MARK.exists() and not seps and panels_now() == CARAMOS_PANELS and rc == read_rc(DOCKLIKE):
+        return False
+    stop_panel()
+    try:
+        dark = get(PANEL, "/panels/dark-mode")
+        reset(PANEL, "/panels", recursive=True)
+        if dark is not None:
+            put(PANEL, "/panels/dark-mode", "bool", dark == "true")
+        for i in seps:
+            reset(PANEL, f"/plugins/plugin-{i}", recursive=True)
+        if isinstance(favourites, list):
+            put(PANEL, f"{WHISKER}/favorites", "string", favourites)
+        write_rc(DOCKLIKE, rc)
+        PANELS_MARK.unlink(missing_ok=True)
+    finally:
+        start_panel()
+    return True
+
+
+# ---------------------------------------------------------------- broken bars (design 7.16)
+
+PLUGINS = pathlib.Path("/usr/share/xfce4/panel/plugins")  # a .desktop file for every plugin installed
+STARTS = {"whiskermenu", "applicationsmenu"}
+TASKS = {"docklike", "tasklist"}
+
+
+def plugin_types(values=None):
+    """{plugin id: type} of every plugin the channel names, in one call (or from xml_channel()'s values)."""
+    out = {}
+    if values is not None:
+        lines = [f"{p} {v}" for p, v in values.items() if isinstance(v, str)]
+    else:
+        lines = query("-c", PANEL, "-l", "-v").stdout.splitlines()
+    for line in lines:
+        m = re.fullmatch(r"/plugins/plugin-(\d+)\s+(\S+)", line.strip())
+        if m:
+            out[int(m.group(1))] = m.group(2)
+    return out
+
+
+def xml_channel(channel):
+    """{property: value} of a channel as xfconfd reads it when a session starts: the account's file over the
+    system's (XDG_CONFIG_DIRS), each property on its own; arrays as lists of strings. Asks nothing of xfconfd: quick,
+    for the login step (design 7.16: 50 ms when there is nothing to do)."""
+    import xml.etree.ElementTree as ET
+    home = os.environ.get("XDG_CONFIG_HOME") or str(HOME / ".config")
+    dirs = [home] + [d for d in (os.environ.get("XDG_CONFIG_DIRS") or "/etc/xdg").split(":") if d]
+    out = {}
+
+    def walk(node, path):
+        for prop in node.findall("property"):
+            p = f"{path}/{prop.get('name')}"
+            if prop.get("type") == "array":
+                out[p] = [v.get("value") for v in prop.findall("value")]
+            elif prop.get("type") != "empty" and prop.get("value") is not None:
+                out[p] = prop.get("value")
+            walk(prop, p)
+    for d in reversed(dirs):  # the account's file last: its properties win
+        try:
+            root = ET.parse(pathlib.Path(d) / "xfce4/xfconf/xfce-perchannel-xml" / f"{channel}.xml").getroot()
+        except (OSError, ET.ParseError):
+            continue
+        walk(root, "")
+    return out
+
+
+def bars_broken(values=None):
+    """Why the bars are broken, or None: no bar, no Start, no dock or window list, or a plugin that is not installed.
+    Anything else is the person's own change. values: xml_channel("xfce4-panel") instead of asking xfconfd.
+    -> (reason, the bars as they are, for put_bars_back())."""
+    now = panels_now(values.get if values is not None else None)
+    before = {"panels": {str(n): ids for n, ids in now.items()}}
+    if not any(now.values()):
+        return "no bar", before
+    types = plugin_types(values)
+    held = [types.get(i) for ids in now.values() for i in ids]
+    if None in held or any(not (PLUGINS / f"{t}.desktop").is_file() for t in held):
+        return "a plugin that is not installed", before
+    if not STARTS & set(held):
+        return "no Start", before
+    if not TASKS & set(held):
+        return "no dock", before
+    return None, before
+
+
+def put_bars_back(before):
+    """Hoàn tác of a repair: the panels and what they held, from bars_broken()."""
+    panels = before.get("panels") if isinstance(before, dict) else None
+    if not isinstance(panels, dict):
+        return False
+    stop_panel()
+    try:
+        for n, ids in panels.items():
+            put(PANEL, f"/panels/panel-{int(n)}/plugin-ids", "int", [int(i) for i in ids])
+        put(PANEL, "/panels", "int", [int(n) for n in panels])
+    finally:
+        start_panel()
+    return True

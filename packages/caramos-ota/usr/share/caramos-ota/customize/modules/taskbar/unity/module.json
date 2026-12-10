@@ -79,7 +79,8 @@
             "en": "Rõ"
           }
         }
-      ]
+      ],
+      "xfce": false
     },
     {
       "key": "indicator",
@@ -125,7 +126,8 @@
         "vi": "Thùng rác ở cuối thanh",
         "en": "Thùng rác ở cuối thanh"
       },
-      "default": true
+      "default": true,
+      "xfce": false
     },
     {
       "key": "color",
@@ -185,5 +187,9 @@
       16
     ]
   },
-  "css": "style.css"
+  "css": "style.css",
+  "xfce": {
+    "background": "color",
+    "css": "xfce.css"
+  }
 }

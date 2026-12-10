@@ -1,7 +1,10 @@
 
-/* Files like Finder: grey sidebar, roomy rows, no tree arrows. */
+/* Files like Finder: grey sidebar, roomy rows, no tree arrows.
+   GTK reads this file (~/.config/gtk-3.0/gtk.css) once, as an app starts: a window of Files open since another look
+   keeps these rules. So the colours are the theme's, which GTK reads again at every change: a fixed light grey stayed
+   behind the light names of the dark theme. */
 .nemo-window.background .sidebar {
-  background-color: @SIDE@;
+  background-color: shade(@theme_bg_color, 0.99);
 }
 .nemo-window.background .sidebar .view,
 .nemo-window.background .sidebar row {
@@ -15,11 +18,11 @@
 }
 .nemo-window.background .sidebar .view:selected,
 .nemo-window.background .sidebar .view.cell:selected {
-  background-color: @SIDESEL@;
+  background-color: alpha(@theme_fg_color, 0.09);
 }
 .nemo-window.background paned > separator {
-  background-image: image(@SIDELINE@);
+  background-image: image(alpha(@theme_fg_color, 0.07));
 }
 .nemo-window.background .primary-toolbar {
-  border-bottom: 1px solid @SIDELINE@;
+  border-bottom: 1px solid alpha(@theme_fg_color, 0.07);
 }

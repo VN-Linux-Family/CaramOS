@@ -41,6 +41,9 @@ SLOT_INFO = {
 POINTERS = ("left_ptr", "hand2", "xterm", "watch")  # what a cursor module's card shows; tools/previews.py draws the same
 PAGE_ORDER = ["presets", "taskbar", "start-button", "start-menu", "control-center", "topbar", "today", "clock",
               "icons", "windows", "wallpaper", "cursor", "files"]
+XFCE = engine.desktop() == "xfce"
+# The sidebar's pages: on Xfce without the parts it has no counterpart for (engine.XFCE_SLOTS_OFF).
+PAGES = [k for k in PAGE_ORDER if not (XFCE and k in engine.XFCE_SLOTS_OFF)]
 KEEP_SECONDS = 15  # "Giữ giao diện này?" after a big change (engine.big_change)
 LOOK_FILE = ".caramos-look"
 KINDS = {"themes": "cửa sổ", "icons": "icon và con trỏ chuột"}
@@ -192,7 +195,7 @@ class Window(Adw.ApplicationWindow):
         self.split.set_content(self.content_page)
         self.set_content(self.split)
 
-        for key in PAGE_ORDER:
+        for key in PAGES:
             title, icon = ("Chọn nhanh", "view-paged-symbolic") if key == "presets" else SLOT_INFO[key]
             box = Gtk.Box(spacing=12, margin_top=8, margin_bottom=8, margin_start=6, margin_end=6)
             box.append(Gtk.Image(icon_name=icon))
@@ -358,7 +361,8 @@ class Window(Adw.ApplicationWindow):
             cur = (self.state["preset"] or "").rsplit("-", 1)[0] if (self.state["preset"] or "").endswith(("-light", "-dark")) else self.state["preset"]
             check.set_active(stem == cur)
             row = Adw.ActionRow(title=vi(p["name"]).replace(" sáng", "").replace(" tối", ""), activatable_widget=check)
-            row.set_subtitle(vi(p.get("summary", "")))
+            # On Xfce a look has no Hôm nay and no Control Center of its own: its line says what it does there.
+            row.set_subtitle(vi(p.get("summary_xfce") if XFCE and p.get("summary_xfce") else p.get("summary", "")))
             row.add_prefix(check)
             check.connect("toggled", self._pick_preset, stem)
             g.add(row)
@@ -375,7 +379,7 @@ class Window(Adw.ApplicationWindow):
         page.add(g2)
         sel = self._sel()
         g3 = Adw.PreferencesGroup(title="Từng phần đang chọn", description="Bấm vào một phần để đổi riêng phần đó.")
-        for i, key in enumerate(PAGE_ORDER):
+        for i, key in enumerate(PAGES):
             if key == "presets":
                 continue
             row = Adw.ActionRow(title=SLOT_INFO[key][0], activatable=True, css_classes=["part-row"])
@@ -424,7 +428,7 @@ class Window(Adw.ApplicationWindow):
                 g.add(row)
             page.add(g)
         m = mods[sel["use"]]
-        opts = m.get("options", [])
+        opts = [o for o in m.get("options", []) if not (XFCE and o.get("xfce") is False)]
         basic = [o for o in opts if not o.get("advanced")]
         adv = [o for o in opts if o.get("advanced")]
         if basic:
@@ -719,7 +723,9 @@ class Window(Adw.ApplicationWindow):
                     self.toasts.add_toast(Adw.Toast(title="Đã áp dụng"))
             self._sync_buttons()
 
-        self._run_engine(["apply"], json.dumps(data, ensure_ascii=False), "Đang áp dụng…", done)
+        # Xfce: a look that moves the bars restarts xfce4-panel (design 7.12): say so before it happens.
+        status = "Đang áp dụng… Thanh tác vụ sẽ chớp một lần." if XFCE and big else "Đang áp dụng…"
+        self._run_engine(["apply"], json.dumps(data, ensure_ascii=False), status, done)
 
     def _run_engine(self, args, data, status, done, command=None):
         """engine.py with args (and data on stdin) in a thread; done(code, stderr tail) back on the main loop.

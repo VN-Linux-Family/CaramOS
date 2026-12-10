@@ -1,0 +1,41 @@
+/* Taskbar "Unity" on Xfce: a dark launcher down the left edge (engine.xfce_layout; xfce4-panel paints it in the
+   option's colour). Every icon on a soft square tile when "tile" is on; docklike's marks sit at the left edge.
+   docklike draws nothing outside the button's margins: the button takes the bar's width, and a see-through border
+   makes the tile. */
+/*@if HAS_START@*/
+#whiskermenu-1 button,
+/*@end@*/
+#docklike-plugin button {
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  min-height: 0;
+  border: 3px solid transparent;
+  border-left-width: 6px;
+  border-right-width: 6px;
+  border-radius: 12px;
+/*@if tile@*/
+  background-color: @{ rgba('#ffffff', 0.08) }@;
+/*@else@*/
+  background-color: transparent;
+/*@end@*/
+  background-clip: padding-box;
+  background-image: none;
+  box-shadow: none;
+}
+
+/*@if HAS_START@*/
+#whiskermenu-1 button:hover,
+#whiskermenu-1 button:checked,
+/*@end@*/
+#docklike-plugin button:hover {
+  background-color: @{ rgba('#ffffff', 0.18) }@;
+}
+
+#docklike-plugin button.active_group {
+  background-color: @{ rgba('#ffffff', 0.14 if tile else 0.08) }@;
+}
+
+#docklike-plugin button.active_group:hover {
+  background-color: @{ rgba('#ffffff', 0.18) }@;
+}

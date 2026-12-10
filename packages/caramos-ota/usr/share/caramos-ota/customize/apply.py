@@ -749,6 +749,18 @@ def next_id_above(applets):
         gset("org.cinnamon", "next-applet-id", str(top + 1))
 
 
+def user_gtk(text):
+    """~/.config/gtk-3.0/gtk.css: the look's (a file of ours, starting with MARK), or none for CaramOS's own look.
+    A file of the user's own stays."""
+    if text is not None:
+        if USER_GTK.exists() and not USER_GTK.read_text().startswith(MARK):
+            sys.exit("~/.config/gtk-3.0/gtk.css is the user's own: not touching it")
+        USER_GTK.parent.mkdir(parents=True, exist_ok=True)
+        USER_GTK.write_text(text)
+    elif USER_GTK.exists() and USER_GTK.read_text().startswith(MARK):
+        USER_GTK.unlink()
+
+
 def apply(look):
     zones = look["zones"]
     # Lotus draws its V once, from the icon theme and the mode it finds then: after a light/dark change it kept the
@@ -780,13 +792,7 @@ def apply(look):
     gset("org.cinnamon", "panel-zone-text-sizes",
          json.dumps([{"panelId": z[0], "left": 0.0, "center": 0.0, "right": 0.0} for z in zones]))
     time.sleep(1.5)
-    if "user-gtk-text" in look:
-        if USER_GTK.exists() and not USER_GTK.read_text().startswith(MARK):
-            sys.exit("~/.config/gtk-3.0/gtk.css is the user's own: not touching it")
-        USER_GTK.parent.mkdir(parents=True, exist_ok=True)
-        USER_GTK.write_text(look["user-gtk-text"])
-    elif USER_GTK.exists() and USER_GTK.read_text().startswith(MARK):
-        USER_GTK.unlink()
+    user_gtk(look.get("user-gtk-text"))
     # The desktop (nemo-desktop) reads that file only when it starts.
     subprocess.run(["nemo-desktop", "--quit"], check=False)
     # A second nemo-desktop exits at once while the old one is still closing, and the old labels stay.

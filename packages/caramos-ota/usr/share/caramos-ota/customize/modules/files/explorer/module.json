@@ -10,13 +10,5 @@
     "vi": "Thanh bên dòng cao, chọn màu xám nhẹ",
     "en": "Thanh bên dòng cao, chọn màu xám nhẹ"
   },
-  "gtk": "gtk.css",
-  "vars": {
-    "light": {
-      "SIDESEL": "rgba(0, 0, 0, 0.06)"
-    },
-    "dark": {
-      "SIDESEL": "rgba(255, 255, 255, 0.08)"
-    }
-  }
+  "gtk": "gtk.css"
 }

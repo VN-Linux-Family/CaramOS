@@ -95,5 +95,8 @@
       20,
       16
     ]
+  },
+  "xfce": {
+    "panel": "islands"
   }
 }

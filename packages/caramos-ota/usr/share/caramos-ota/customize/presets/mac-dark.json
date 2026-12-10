@@ -9,6 +9,10 @@
     "vi": "Thanh trên, Dock, Launchpad, Control Center kính",
     "en": "Thanh trên, Dock, Launchpad, Control Center kính"
   },
+  "summary_xfce": {
+    "vi": "Thanh trên, Dock ở giữa đáy, menu Start dạng lưới",
+    "en": "Thanh trên, Dock ở giữa đáy, menu Start dạng lưới"
+  },
   "variant": "dark",
   "modules": {
     "windows": {

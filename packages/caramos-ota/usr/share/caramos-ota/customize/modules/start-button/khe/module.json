@@ -111,7 +111,8 @@
       "min": 14,
       "max": 32,
       "step": 2,
-      "unit": "px"
+      "unit": "px",
+      "xfce": false
     }
   ]
 }

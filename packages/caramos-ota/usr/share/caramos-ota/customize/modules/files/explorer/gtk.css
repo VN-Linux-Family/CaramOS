@@ -1,5 +1,6 @@
 
-/* Files like Explorer: a navigation pane of 32 px rows, no tree arrows, a soft grey pick. */
+/* Files like Explorer: a navigation pane of 32 px rows, no tree arrows, a soft grey pick. Colours from the theme, as in
+   files/finder/gtk.css (a window open since another look keeps this file's rules). */
 .nemo-window.background .sidebar .view,
 .nemo-window.background .sidebar row {
   padding-top: 4px;
@@ -12,6 +13,6 @@
 }
 .nemo-window.background .sidebar .view:selected,
 .nemo-window.background .sidebar .view.cell:selected {
-  background-color: @SIDESEL@;
+  background-color: alpha(@theme_fg_color, 0.07);
   color: inherit;
 }

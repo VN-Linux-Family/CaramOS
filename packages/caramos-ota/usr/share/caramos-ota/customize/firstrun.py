@@ -9,6 +9,7 @@ once, Sáng and Tối pick its half; Xong, Để sau or closing the window take 
 While it is open, $XDG_RUNTIME_DIR/caramos-look-first-run holds its process id: the first-login windows of the App
 Center and Driver Check wait for it, so there is one window at a time.
 """
+import json
 import os
 import pathlib
 import subprocess
@@ -25,7 +26,8 @@ sys.path.insert(0, str(HERE))
 import engine  # noqa: E402
 
 OPEN_MARK = engine.OPEN_MARK  # $XDG_RUNTIME_DIR/caramos-look-first-run
-PREVIEWS = HERE / "previews"  # FAMILY-light.jpg and FAMILY-dark.jpg (tools/build.py)
+# FAMILY-light.jpg and FAMILY-dark.jpg (tools/build.py), in xfce/ as the Xfce edition shows them.
+PREVIEWS = HERE / "previews" / ("xfce" if engine.desktop() == "xfce" else "")
 # The three looks of the chooser (design 7.5): the family of their presets (caramos is CaramOS's own), name, line.
 LOOKS = (
     ("caramos", "CaramOS", "Giao diện riêng của CaramOS"),
@@ -144,6 +146,9 @@ class Chooser(Adw.ApplicationWindow):
             code, err = 0, ""
             if family != "caramos":
                 code, err = self._engine(["preset", f"{family}-{half}"])
+            elif engine.desktop() == "xfce":  # Xfce's settings are not Cinnamon's keys: CaramOS's look in that half
+                code, err = self._engine(["apply"], json.dumps({"schema": 1, "preset": "caramos", "restore": True,
+                                                                "variant": half}))
             else:
                 if self.on_screen[0] != "caramos":  # a look of this chooser is on screen: the user's own settings back
                     code, err = self._engine(["preset", "caramos"])

@@ -89,7 +89,8 @@
         "vi": "Tên ứng dụng đang dùng",
         "en": "Tên ứng dụng đang dùng"
       },
-      "default": true
+      "default": true,
+      "xfce": false
     },
     {
       "key": "bold",
@@ -99,7 +100,8 @@
         "en": "Tên ứng dụng chữ đậm"
       },
       "default": true,
-      "advanced": true
+      "advanced": true,
+      "xfce": false
     },
     {
       "key": "color",
@@ -139,5 +141,9 @@
       16
     ]
   },
-  "css": "style.css"
+  "css": "style.css",
+  "xfce": {
+    "background": "color",
+    "css": "xfce.css"
+  }
 }

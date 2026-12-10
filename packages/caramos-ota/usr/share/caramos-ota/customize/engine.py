@@ -1384,6 +1384,10 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
     import apply
     import download
     mods = load_modules()
+    if restore:
+        # CaramOS's own look, whatever came back to it: Hoàn tác to the desktop before any look (OWN) has no parts,
+        # and resolve() would fill each with its first module (Dải liền, Thanh trên, Sóng sáng) for Tùy biến to show.
+        chosen = load_preset("caramos")["modules"]
     sel = resolve(mods, chosen, variant)
     if not dry and not restore:
         # Before anything changes: without its sets a look would come out half applied.

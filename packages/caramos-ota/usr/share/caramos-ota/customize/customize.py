@@ -234,6 +234,8 @@ class Window(Adw.ApplicationWindow):
             a = json.loads(engine.ACTIVE.read_text(encoding="utf-8"))
             p = self.presets.get(a.get("preset") or "")
             variant = a.get("variant", "light")
+            if a.get("restore"):  # CaramOS's own look (a record of an older engine may hold other parts)
+                a["modules"] = json.loads(json.dumps(self.presets["caramos"]["modules"]))
             # "(đã chỉnh)": the parts differ from the look's own.
             edited = bool(p) and not p.get("restore") and \
                 engine.resolve(self.mods, p["modules"], variant) != engine.resolve(self.mods, a["modules"], variant)

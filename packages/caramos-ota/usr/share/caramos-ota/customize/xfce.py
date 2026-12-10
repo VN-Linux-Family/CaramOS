@@ -384,7 +384,22 @@ def stop_panel():
 
 def start_panel():
     subprocess.Popen([PANEL], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                     start_new_session=True)
+                     start_new_session=True, env=panel_env())
+
+
+CARAMOS_XDG = "/etc/xdg/caramos-xfce"  # CaramOS's Xfce defaults: the panels, the menu's favourites, the dock's pins
+
+
+def panel_env(environ=None):
+    """The environment xfce4-panel starts in: ours, with CaramOS's Xfce defaults first in XDG_CONFIG_DIRS when they
+    are missing from it (engine.py run from a terminal, over ssh, by a service). Without them the Start menu reads
+    Xfce's own favourites, which CaramOS hides, drops every one it cannot show and saves the empty list for good:
+    Favourites stays empty after every later login."""
+    env = dict(os.environ if environ is None else environ)
+    dirs = [d for d in env.get("XDG_CONFIG_DIRS", "/etc/xdg").split(":") if d]
+    if CARAMOS_XDG not in dirs and os.path.isdir(CARAMOS_XDG):
+        env["XDG_CONFIG_DIRS"] = ":".join([CARAMOS_XDG] + dirs)
+    return env
 
 
 def read_rc(path):

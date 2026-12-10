@@ -96,6 +96,9 @@ class Chooser(Adw.ApplicationWindow):
         status.append(self.spinner)
         status.append(self.status)
         page.append(status)
+        self.closing_note = Gtk.Label(label="Cửa sổ tự đóng khi đổi xong.", css_classes=["dim-label", "caption"],
+                                      visible=False)
+        page.append(self.closing_note)
 
         bottom = Gtk.Box(spacing=8, halign=Gtk.Align.END, margin_end=24, margin_bottom=20)
         self.later = Gtk.Button(label="Để sau")
@@ -183,6 +186,9 @@ class Chooser(Adw.ApplicationWindow):
             self.on_screen = want
             self.status.set_label("")
         else:
+            if self.closing:  # what went wrong stays on screen; Xong or Để sau close the window then
+                self.closing = False
+                self._lock(False)
             if code == engine.DOWNLOAD_FAILED:
                 self.status.set_label("Kiểu này cần tải bộ biểu tượng và theme, mà máy chưa vào được mạng. Lúc có "
                                       "mạng, mở Tùy biến để chọn lại.")
@@ -196,17 +202,22 @@ class Chooser(Adw.ApplicationWindow):
         return False
 
     def _on_close(self, _win):
-        """Xong, Để sau and the window's close button: the chooser is done. Still changing: finish that first."""
+        """Xong, Để sau and the window's close button: the chooser is done. Still changing: finish that first, with
+        the window on screen (a download of the look's icons and theme can take minutes), and close it then."""
         if self.busy:
             self.closing = True
-            self.set_visible(False)
-            self.get_application().hold()
+            self._lock(True)
             return True
         self._forget()
         return False
 
+    def _lock(self, on):
+        """While the window waits to close: nothing more to pick, and a line that says it closes by itself."""
+        for widget in (*self.cards.values(), self.light, self.dark, self.later, self.done):
+            widget.set_sensitive(not on)
+        self.closing_note.set_visible(on)
+
     def _finish(self):
-        self.get_application().release()
         self._forget()
         self.destroy()
 

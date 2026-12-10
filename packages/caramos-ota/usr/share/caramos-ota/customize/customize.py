@@ -121,6 +121,7 @@ class Window(Adw.ApplicationWindow):
         self.keep_timer = 0
         # A look for every account, locked by an admin (engine.system_look): nothing to change here.
         self.locked = engine.system_look()[1] and not engine.is_admin()
+        self.motion_group = None  # Hiệu ứng chuyển động on the page shown: it stays when the look is locked
         self.left = 0
         # Control Center changes the look too (dark mode, taskbar Centre/Left): the window follows it.
         self.active_timer = 0
@@ -391,8 +392,22 @@ class Window(Adw.ApplicationWindow):
         else:
             self._slot_page(page, row.key)
             self.content_page.set_title(SLOT_INFO[row.key][0])
+        if self.locked and row.key != "machine":
+            self._lock_page(page)
         self.toasts.set_child(page)
         self.current = row.key
+
+    def _lock_page(self, page):
+        """A look an admin locked for every account: the page shows it, and nothing on it can be picked (it could not
+        be applied). Hiệu ứng chuyển động stays: it is of this machine and this account, not of the look."""
+        def walk(w):
+            while w is not None:
+                if isinstance(w, Adw.PreferencesGroup):
+                    w.set_sensitive(w is self.motion_group)
+                else:
+                    walk(w.get_first_child())
+                w = w.get_next_sibling()
+        walk(page.get_first_child())
 
     def _rerender(self):
         row = self.sidebar.get_selected_row()
@@ -525,6 +540,7 @@ class Window(Adw.ApplicationWindow):
                 row.add_suffix(btn)
             check.connect("toggled", self._pick_motion, c)
             g.add(row)
+        self.motion_group = g
         return g
 
     def _pick_motion(self, check, choice):

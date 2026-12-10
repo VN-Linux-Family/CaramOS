@@ -52,6 +52,7 @@ MANIFEST_MAX = 1 << 20
 SIG_MAX = 64 << 10
 ARCHIVE_MAX = 64 << 20
 UNPACKED_MAX = 1 << 30
+MEMBERS_MAX = 200_000  # the biggest set (icons/caramos-mactahoe, v0.3.0) has 27 497
 TIMEOUT = 60
 CHUNK = 64 << 10
 
@@ -164,6 +165,8 @@ def unpack(data, root, name, allowed):
     try:
         with tarfile.open(fileobj=io.BytesIO(data), mode="r:xz") as t:
             members = t.getmembers()
+            if len(members) > MEMBERS_MAX:
+                raise DownloadError(BROKEN)
             total = 0
             for m in members:
                 p = posixpath.normpath(m.name)

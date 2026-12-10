@@ -86,12 +86,12 @@ BAD_LOOK = 8  # exit code of system set: the look cannot be used (stderr says wh
 PLYMOUTH = pathlib.Path("/usr/share/plymouth/themes")
 BOOT_SCREENS = {"khe": "caramos-khe/caramos-khe.plymouth", "still": "caramos/caramos.plymouth"}
 BOOT_FAILED = 9  # exit code of system boot: the boot screen stays as it was (stderr says why, in Vietnamese)
-# What the login step compares when the look is locked: changed in Cinnamon's own settings, it comes back.
 ENGINE_MARK = CONF / "engine"  # where this engine is, for the extension (it repairs broken bars)
 APPLYING = CONF / "applying"  # the pid of a run() under way: the extension leaves the bars alone meanwhile
 REPAIRED = CONF / "repaired.json"  # the bars before the last repair, for its Hoàn tác
 REPAIR_OFF = CONF / "repair-off"  # no repair until the next look: Hoàn tác of one, or a repair that did not help
 PANEL_KEYS = ("enabled-applets", "panels-enabled", "panels-height", "panels-autohide")  # in the order they go back
+# What the login step compares when the look is locked: changed in Cinnamon's own settings, it comes back.
 SYSTEM_KEYS = (("org.cinnamon", "enabled-applets"), ("org.cinnamon", "panels-enabled"),
                ("org.cinnamon.desktop.interface", "gtk-theme"), ("org.cinnamon.desktop.interface", "icon-theme"),
                ("org.cinnamon.desktop.interface", "cursor-theme"), ("org.cinnamon.theme", "name"),

@@ -20,10 +20,10 @@
       "tray",
       "printers",
       "notifications",
-      "help",
       "control-center",
       "clock",
-      "launchers"
+      "launchers",
+      "help"
     ]
   },
   "options": [

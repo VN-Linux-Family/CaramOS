@@ -21,9 +21,9 @@
       "tray",
       "printers",
       "notifications",
-      "help",
       "control-center",
-      "clock"
+      "clock",
+      "help"
     ],
     "left": [
       "start"

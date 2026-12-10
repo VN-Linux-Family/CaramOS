@@ -20,9 +20,9 @@
       "tray",
       "printers",
       "notifications",
-      "help",
       "control-center",
-      "clock"
+      "clock",
+      "help"
     ]
   },
   "moves": {
@@ -33,9 +33,9 @@
       "tray",
       "printers",
       "notifications",
-      "help",
       "control-center",
-      "clock"
+      "clock",
+      "help"
     ]
   },
   "options": [

@@ -161,8 +161,8 @@ class Popup(CardPopup):
 
     # -- showing ---------------------------------------------------------------------------------------------------
 
-    def show_popup(self, anchor: tuple[int, int] | None, event_time: int = Gdk.CURRENT_TIME) -> None:
-        """anchor: (right edge, top) of the panel button in screen coordinates."""
+    def show_popup(self, anchor: tuple[int, int, int] | None, event_time: int = Gdk.CURRENT_TIME) -> None:
+        """anchor: (right edge, top, bottom) of the panel button in screen coordinates."""
 
         self._anchor = anchor
         self.close_inline()

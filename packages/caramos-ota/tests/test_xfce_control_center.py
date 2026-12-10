@@ -582,6 +582,51 @@ class AppearanceTests(unittest.TestCase):
 
 
 @unittest.skipUnless(HAVE_GI, "PyGObject is unavailable")
+@unittest.skipUnless(HAVE_GI, "python3-gi not installed")
+class CardPlaceTests(unittest.TestCase):
+    """The popup and the calendar open above a bar at the bottom of the screen and below one at the top (Tùy biến's
+    macOS and Unity looks): placed above a top bar, they were off the screen."""
+
+    def place(self, anchor: tuple[int, int, int] | None) -> tuple[int, int]:
+        from types import SimpleNamespace
+
+        from caramos_xfce_cc import popupbase
+
+        area = SimpleNamespace(x=0, y=0, width=1280, height=800)
+        monitor = SimpleNamespace(get_geometry=lambda: area)
+        display = SimpleNamespace(get_monitor_at_point=lambda x, y: monitor, get_primary_monitor=lambda: monitor)
+        moved = []
+        card = SimpleNamespace(_anchor=anchor, get_size=lambda: (340, 450), move=lambda x, y: moved.append((x, y)))
+        card.left = lambda a, width: popupbase.CardPopup.left(card, a, width)
+        with unittest.mock.patch.object(popupbase, "Gdk", SimpleNamespace(
+                Display=SimpleNamespace(get_default=lambda: display))):
+            popupbase.CardPopup._place(card)
+        return moved[-1]
+
+    def test_above_a_bottom_bar_below_a_top_bar(self) -> None:
+        self.assertEqual((1280 - 4 - 340, 752 - 450), self.place((1276, 752, 800)))  # CaramOS, Windows: bottom bar
+        self.assertEqual((1280 - 4 - 340, 26), self.place((1276, 0, 26)))  # macOS, Unity: the top bar
+        self.assertEqual((1280 - 4 - 340, 800 - 48 + 4 - 450), self.place(None))  # --toggle without the button
+
+    def test_the_buttons_give_their_bottom(self) -> None:
+        for module in ("indicator.py", "clock.py"):
+            source = (PACKAGE / module).read_text(encoding="utf-8")
+            self.assertIn("y + allocation.y + allocation.height)", source, module)
+
+    def test_no_tooltip_on_top_of_an_open_card(self) -> None:
+        app = (PACKAGE / "app.py").read_text(encoding="utf-8")
+        self.assertIn('self.popup.connect("show", lambda *_: self.indicator.set_open(True))', app)
+        self.assertIn('self.popup.connect("hide", lambda *_: self.indicator.set_open(False))', app)
+        self.assertIn('self.calendar.connect("show", lambda *_: clock.set_open(True))', app)
+        indicator = (PACKAGE / "indicator.py").read_text(encoding="utf-8")
+        self.assertIn("        if not self.open:\n            self.set_tooltip_text(self.tooltip)", indicator)
+        clock = (PACKAGE / "clock.py").read_text(encoding="utf-8")
+        self.assertIn("            self.set_has_tooltip(False)  # not on top of the calendar", clock)
+        # Every tooltip text goes through self.tooltip: the first one, the guarded one, the one back after closing.
+        self.assertEqual(3, indicator.count("self.set_tooltip_text("))
+        self.assertEqual(2, clock.count("self.set_tooltip_text("))
+
+
 class NightLightTests(unittest.TestCase):
     def test_white_point(self) -> None:
         from caramos_xfce_cc.backends.nightlight import TEMPERATURE, white_point

@@ -49,7 +49,9 @@ class Indicator(Gtk.Button):
         self.b = backends
         self.set_name("caramos-cc-indicator")
         self.set_relief(Gtk.ReliefStyle.NONE)
-        self.set_tooltip_text(_("CaramOS Control Center"))
+        self.tooltip = _("CaramOS Control Center")
+        self.open = False
+        self.set_tooltip_text(self.tooltip)
         self.get_accessible().set_name(_("CaramOS Control Center"))
         box = Gtk.Box(spacing=8)
         self.network = w.icon("network-offline-symbolic", 16, "caramos-cc-panel-icon")
@@ -105,14 +107,26 @@ class Indicator(Gtk.Button):
             w.set_icon(self.battery_icon, battery.icon)
             self.battery_label.set_text(f"{round(battery.percentage)}%")
             lines.append(f"{_('Battery')}: {battery_text(battery)}")
-        self.set_tooltip_text("\n".join(lines))
+        self.tooltip = "\n".join(lines)
+        if not self.open:
+            self.set_tooltip_text(self.tooltip)
 
-    def anchor(self) -> tuple[int, int]:
-        """(right edge, top) of this button on the screen, for the popup."""
+    def set_open(self, open_: bool) -> None:
+        """No tooltip while the popup is open: setting its text (each refresh) showed it again on top of the card,
+        under the pointer that had just clicked."""
+
+        self.open = open_
+        if open_:
+            self.set_has_tooltip(False)
+        else:
+            self.set_tooltip_text(self.tooltip)
+
+    def anchor(self) -> tuple[int, int, int]:
+        """(right edge, top, bottom) of this button on the screen, for the popup."""
 
         window = self.get_window()
         if window is None:
-            return (0, 0)
+            return (0, 0, 0)
         _ok, x, y = window.get_origin()
         allocation = self.get_allocation()
-        return (x + allocation.x + allocation.width, y + allocation.y)
+        return (x + allocation.x + allocation.width, y + allocation.y, y + allocation.y + allocation.height)

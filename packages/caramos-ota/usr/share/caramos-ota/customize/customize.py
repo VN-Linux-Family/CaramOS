@@ -607,6 +607,8 @@ class Window(Adw.ApplicationWindow):
             self.content_page.set_title(SLOT_INFO[row.key][0])
         if self.locked and row.key != "machine":
             self._lock_page(page)
+        # Not on Máy này: an admin's password still changes everything there (its own words say so).
+        self.lock_banner.set_revealed(self.locked and row.key != "machine")
         self.toasts.set_child(page)
         self.current = row.key
 
@@ -704,6 +706,9 @@ class Window(Adw.ApplicationWindow):
             page.add(self._preview_group(slot, mods, sel["use"]))
         elif len(mods) > 1:
             g = Adw.PreferencesGroup(title=tr("Kiểu"))
+            if slot == "topbar" and self._sel()["taskbar"].get("position") == "top":
+                g.set_description(tr("Thanh tác vụ đang ở cạnh trên nên không có Thanh trên. Chọn một Thanh trên thì "
+                                     "thanh tác vụ về cạnh dưới."))
             first = None
             for mid, m in mods.items():
                 check = Gtk.CheckButton(group=first, valign=Gtk.Align.CENTER, active=mid == sel["use"])
@@ -855,6 +860,10 @@ class Window(Adw.ApplicationWindow):
     def _pick_module(self, check, slot, mid):
         if not check.get_active() or self.state["modules"].get(slot, {}).get("use") == mid:
             return
+        tb = self._sel()["taskbar"]
+        if slot == "topbar" and mid != "none" and tb.get("position") == "top":
+            # One panel an edge: a top bar picked takes the top edge back, the taskbar goes to the bottom.
+            self.state["modules"].setdefault("taskbar", {"use": tb["use"]})["position"] = "bottom"
         self.state["modules"][slot] = {"use": mid}
         self._changed()
         GLib.idle_add(self._rerender)
@@ -1152,6 +1161,7 @@ class Window(Adw.ApplicationWindow):
         self._sync_buttons()
         self.spinner.start()
         self.status.set_label(status)
+        self.busy_status = status
 
         def work():
             p = subprocess.Popen(command or [sys.executable, str(HERE / "engine.py"), *args], stdout=subprocess.PIPE,
@@ -1177,10 +1187,14 @@ class Window(Adw.ApplicationWindow):
         if code not in (0, engine.DOWNLOAD_FAILED, engine.NOTHING_TO_UNDO, *PKEXEC_CANCELLED):
             print(err, file=sys.stderr)
         done(code, err)
+        self._refresh_notes()  # the sets it downloaded are here now: no "Tải … MB" on them any more
         self._sync_buttons()
         return False
 
     def _downloading(self, done, total):
+        if done >= total:  # all there: the look is being applied now (it takes a while longer)
+            self.status.set_label(self.busy_status)
+            return False
         self.status.set_label(tr("Đang tải phần còn thiếu của kiểu này… {done} / {total} MB").format(
             done=megabytes(done), total=megabytes(total)))
         return False
@@ -1292,7 +1306,7 @@ class Window(Adw.ApplicationWindow):
 
     def _machine_changed(self):
         self.locked = engine.system_look()[1] and not engine.is_admin()
-        self.lock_banner.set_revealed(self.locked)
+        self.lock_banner.set_revealed(self.locked and self.current != "machine")
         self._sync_buttons()
         self._refresh_sidebar()
         self._rerender()

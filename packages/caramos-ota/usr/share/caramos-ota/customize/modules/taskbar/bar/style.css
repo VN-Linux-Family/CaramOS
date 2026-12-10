@@ -52,6 +52,25 @@
   font-weight: normal;
   text-align: center;
 }
+/* Text and tray icons in the look's ink, or its opposite on a colour of the other tone ("Màu khác…"): MacTahoe writes
+   its panels white (for its see-through top bar), unreadable on this light strip once it holds the clock and the tray
+   (no top bar, or the bar on top). Every panel box too: the tray takes its icon colour from the panel it first lived
+   in; and a hovered or pressed applet, which the themes give a colour of their own. */
+#panel.panel-@{ position }@,
+.panel-@{ position }@ #panelLeft,
+.panel-@{ position }@ #panelCenter,
+.panel-@{ position }@ #panelRight,
+.panel-@{ position }@ .applet-box,
+.panel-@{ position }@ .applet-label,
+.panel-@{ position }@ .applet-icon,
+.panel-@{ position }@ .applet-box:hover,
+.panel-@{ position }@ .applet-box:checked,
+.panel-@{ position }@ .applet-box:hover .applet-label,
+.panel-@{ position }@ .applet-box:checked .applet-label,
+.panel-@{ position }@ .applet-box:hover .applet-icon,
+.panel-@{ position }@ .applet-box:checked .applet-icon {
+  color: @{ TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff') }@;
+}
 
 /* Task buttons: rounded tiles; a mark under running apps, a longer accent one under the focused app (over them on a
    bar at the top: the screen's side, the icon's middle as far away). The taskbar

@@ -274,6 +274,8 @@ def clean(o, value, variant):
         if t == "switch":
             return value if isinstance(value, bool) else str(value).lower() in ("1", "true", "yes", "on")
         if t == "choice":
+            if isinstance(value, (int, float)) and not isinstance(value, bool):
+                value = json.dumps(value)  # --set cursor.size=48: the choices are words ("48"), the command line a number
             return value if value in [c["value"] for c in o["choices"]] else default
         if t == "color":
             return value if re.fullmatch(r"#[0-9a-fA-F]{6}", str(value)) else default
@@ -299,17 +301,26 @@ def resolve(mods, chosen, variant):
             mid = next(iter(mods[slot]))
         m = mods[slot][mid]
         out[slot] = {"use": mid, **{o["key"]: clean(o, want.get(o["key"]), variant) for o in m.get("options", [])}}
-    # Cinnamon has one panel an edge: a taskbar on top ("Vị trí") takes the top bar's place. `chosen` keeps the top
-    # bar, back with the taskbar at the bottom.
-    if out["taskbar"].get("position") == "top" and out["topbar"]["use"] != "none" and "none" in mods["topbar"]:
-        out["topbar"] = resolve(mods, {"topbar": {"use": "none"}}, variant)["topbar"]
+    # Cinnamon has one panel an edge: a taskbar on top ("Vị trí") takes the top bar's place. The top bar it took waits
+    # in the top bar's "under" (active.json keeps it), back with the taskbar at the bottom.
+    under = (chosen.get("topbar") or {}).get("under")
+    under = under if isinstance(under, dict) and under.get("use") in mods["topbar"] and under["use"] != "none" else None
+    if out["taskbar"].get("position") == "top" and "none" in mods["topbar"]:
+        if out["topbar"]["use"] != "none":
+            under = out["topbar"]
+        elif under:
+            under = resolve(mods, {"topbar": under}, variant)["topbar"]
+        if under:
+            out["topbar"] = {**resolve(mods, {"topbar": {"use": "none"}}, variant)["topbar"], "under": under}
+    elif under and out["topbar"]["use"] == "none":
+        out["topbar"] = resolve(mods, {"topbar": under}, variant)["topbar"]
     return out
 
 
 # ---------------------------------------------------------------- templates
 
 class Expr:
-    FUNCS = {"min": min, "max": max, "round": round, "int": int}
+    FUNCS = {"min": min, "max": max, "round": round, "int": int, "light": light_colour}
 
     def __init__(self, env):
         self.env = env
@@ -480,8 +491,9 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
         held = {i for p in panels if p["slot"] == slot for i in p["plugins"]}
         has = {f"HAS_{name.upper().replace('-', '_')}": pid in held for name, pid in XFCE_ITEMS.items()}
         # The window list of "Hiện tên cửa sổ" and its pins: GTK 3 matches the panel's plugins by their names only
-        # (launcher-201), never by their kind. QUICK: the pins' selectors, each with a comma after it.
-        quick = [i for p in panels if p["slot"] == slot for i, kind, _ in p.get("own", []) if kind == "launcher"]
+        # (launcher-201), never by their kind. QUICK: the pins' selectors, each with a comma after it: every number a pin
+        # can have, as refresh_layer() writes the CSS again from the apps installed then, the panel keeps its plugins.
+        quick = range(XFCE_QUICK, XFCE_QUICK + XFCE_QUICK_MAX) if XFCE_TASKLIST in held else ()
         has.update(HAS_TASKLIST=XFCE_TASKLIST in held, QUICK="".join(f"#launcher-{i} button,\n" for i in quick),
                    QUICK_HOVER="".join(f"#launcher-{i} button:hover,\n" for i in quick))
         env = {"VARIANT": variant, "ASSETS": str(BUILD / f"{slot}-{m['id']}"), "THEMEDIR": str(theme_dir(tset["theme"])),
@@ -820,8 +832,8 @@ def progress(done, total):
 
 
 # Changes that move or replace the bars: besides a whole new look, Tùy biến asks "Giữ giao diện này?" after them.
-BIG = (("taskbar", "use"), ("topbar", "use"), ("taskbar", "align"), ("taskbar", "autohide"), ("topbar", "start_here"),
-       ("topbar", "tray_here"))
+BIG = (("taskbar", "use"), ("topbar", "use"), ("taskbar", "align"), ("taskbar", "autohide"), ("taskbar", "position"),
+       ("topbar", "start_here"), ("topbar", "tray_here"))
 
 
 def family(look):
@@ -867,7 +879,11 @@ def with_variant(mods, look, variant):
                 ours.update(changed)
         new.update(preset=pair, modules=modules)
     was = look.get("variant", "light")
-    for slot, chosen in (new.get("modules") or {}).items():
+    parts = list((new.get("modules") or {}).items())
+    under = (new.get("modules") or {}).get("topbar", {}).get("under")
+    if isinstance(under, dict):
+        parts.append(("topbar", under))  # the top bar a taskbar on top took: in the new tone when it comes back
+    for slot, chosen in parts:
         m = mods.get(slot, {}).get(chosen.get("use"))
         for o in (m or {}).get("options", []):
             if isinstance(o["default"], dict) and o["key"] in chosen:
@@ -1110,6 +1126,9 @@ def export_look(look, path):
     holds part and option names, never a computer's name, a person's name or a path in their home."""
     import zipfile
     data = json.loads(json.dumps({"schema": 1, "kind": LOOK_FILE_KIND, **{k: look[k] for k in LOOK_KEYS if k in look}}))
+    topbar = (data.get("modules") or {}).get("topbar")
+    if isinstance(topbar, dict):
+        topbar.pop("under", None)  # the top bar a taskbar on top took: of this computer's past, not of the look
     wallpaper = (data.get("modules") or {}).get("wallpaper")
     if isinstance(wallpaper, dict) and str(wallpaper.get("file", "")).startswith("/"):
         # A picture of the user's own ("Ảnh khác…"): its path is in their home. Opened, the file has its look's.

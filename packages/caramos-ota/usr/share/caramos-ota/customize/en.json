@@ -220,5 +220,6 @@
  "Hồng": "Pink",
  "Xám": "Grey",
  "Màu khác…": "Other colour…",
- "Màu khác": "Other colour"
+ "Màu khác": "Other colour",
+ "Thanh tác vụ đang ở cạnh trên nên không có Thanh trên. Chọn một Thanh trên thì thanh tác vụ về cạnh dưới.": "The taskbar is on the top edge, so there is no top bar. Pick a top bar and the taskbar goes back to the bottom."
 }

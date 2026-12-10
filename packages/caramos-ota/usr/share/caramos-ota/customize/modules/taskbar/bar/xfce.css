@@ -107,7 +107,7 @@
 
 #tasklist-200 button label {
   padding-left: 6px;
-  color: @TEXT@;
+  color: @{ TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff') }@;
 }
 
 /* The open app marker, under every window's button (each is an open app) and longer, in the accent colour, under
@@ -133,8 +133,16 @@
 /*@end@*/
 
 /*@if HAS_TRAY or HAS_HELP@*/
+/* The tray's and Feedback & Help's icons in the bar's ink, as its text (style.css on Cinnamon): MacTahoe draws them
+   white, for its see-through top bar. */
+#launcher-6,
+#systray-3 {
+  color: @{ TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff') }@;
+}
+
 #launcher-6 button,
 #systray-3 button {
+  color: @{ TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff') }@;
   margin: 4px 1px;
   min-width: 0;
   min-height: 0;
@@ -182,7 +190,7 @@
 #caramos-cc-indicator image,
 #caramos-cc-indicator label,
 #clock-button label {
-  color: @TEXT@;
+  color: @{ TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff') }@;
 }
 /*@end@*/
 

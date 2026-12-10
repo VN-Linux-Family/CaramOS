@@ -7,8 +7,8 @@
     "en": "Solid bar"
   },
   "description": {
-    "vi": "Một dải liền ở đáy màn hình, như Windows 11",
-    "en": "One solid bar along the bottom of the screen, as in Windows 11"
+    "vi": "Một dải liền dọc mép dưới (hay mép trên) màn hình, như Windows 11",
+    "en": "One solid bar along the bottom (or top) of the screen, as in Windows 11"
   },
   "layout": {
     "panel": "bottom",

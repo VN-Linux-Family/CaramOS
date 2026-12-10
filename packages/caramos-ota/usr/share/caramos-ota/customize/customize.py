@@ -55,6 +55,19 @@ KEEP_SECONDS = 15  # "Giữ giao diện này?" after a big change (engine.big_ch
 # it is not a thin strip in the middle, and it narrows below TIGHTENING_WIDTH.
 CONTENT_WIDTH = 1040
 TIGHTENING_WIDTH = 720
+# The window's first size, smaller on a smaller screen with room left for the panel and the title bar, as the App
+# Center's (its ui/common.py): Xfce does not shrink a window taller than the screen, and at 1366 x 768 the bottom of
+# Tùy biến was below it.
+WINDOW_SIZE = (1180, 780)
+
+
+def window_size(screens):
+    """The first size on the smallest of the screens [(width, height)...]; WINDOW_SIZE when there is none."""
+    if not screens:
+        return WINDOW_SIZE
+    width = min(w for w, _h in screens)
+    height = min(h for _w, h in screens)
+    return min(WINDOW_SIZE[0], width - 48), min(WINDOW_SIZE[1], height - 64)
 LOOK_FILE = ".caramos-look"
 OTHER_PICTURE = "\x00other"  # the value of the "Ảnh khác…" tile on the Hình nền page: never a file's name
 KINDS = {"themes": tr("cửa sổ"), "icons": tr("icon và con trỏ chuột")}
@@ -159,7 +172,9 @@ def xcursor_pixbuf(path, want=32):
 
 class Window(Adw.ApplicationWindow):
     def __init__(self, app):
-        super().__init__(application=app, title=tr("Tùy biến"), default_width=1180, default_height=780)
+        import firstrun  # its screens(): the monitors' sizes
+        width, height = window_size(firstrun.screens())
+        super().__init__(application=app, title=tr("Tùy biến"), default_width=width, default_height=height)
         self.mods = engine.load_modules()
         self.presets = {p.stem: engine.load_preset(p.stem) for p in sorted(engine.PRESETS.glob("*.json"))}
         self.state = self._initial_state()

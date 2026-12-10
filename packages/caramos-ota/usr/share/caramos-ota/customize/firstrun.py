@@ -58,6 +58,7 @@ def chooser_size(screens):
 
 
 def screens():
+    """The monitors' (width, height), for the first size of this window and of Tùy biến's (customize.window_size)."""
     try:
         monitors = Gdk.Display.get_default().get_monitors()
         geometry = [monitors.get_item(i).get_geometry() for i in range(monitors.get_n_items())]

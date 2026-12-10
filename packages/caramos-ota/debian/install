@@ -45,6 +45,7 @@ etc/xdg/autostart/caramos-driver-check.desktop etc/xdg/autostart/
 etc/xdg/autostart/caramos-xfce-trusted-launchers.desktop etc/xdg/autostart/
 etc/xdg/autostart/caramos-xfce-super-key.desktop etc/xdg/autostart/
 etc/logrotate.d/caramos-ota etc/logrotate.d/
+etc/xdg/flameshot/flameshot.ini etc/xdg/flameshot/
 usr/share/themes/Cinnamon-Delight-Dark usr/share/themes/
 usr/share/cinnamon/styles.d/30_caramos.styles usr/share/cinnamon/styles.d/
 usr/share/glib-2.0/schemas/60_caramos-ota.gschema.override usr/share/glib-2.0/schemas/

@@ -1,0 +1,158 @@
+# Vietnamese words of xdg-desktop-portal-gtk, the program that draws the Open and Save dialogs of Chrome, of GTK 4
+# apps (Tùy biến) and of Flatpak apps. Ubuntu has no Vietnamese catalog for it, and then GLib leaves out the
+# translations of GTK too in that program (a program not translated into the language stays in one language), so
+# the whole dialog was English: Name, Home, Cancel, Open files read-only. This catalog makes GLib translate again,
+# and GTK's own words come from Ubuntu's gtk30 catalog. Template: xdg-desktop-portal-gtk.pot.
+msgid ""
+msgstr ""
+"Project-Id-Version: xdg-desktop-portal-gtk 1.15.1\n"
+"Report-Msgid-Bugs-To: \n"
+"PO-Revision-Date: 2026-12-11 00:30+0700\n"
+"Last-Translator: Vietnam Linux Family <developer@vietnamlinuxfamily.net>\n"
+"Language-Team: Vietnamese\n"
+"Language: vi\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#: src/access.c:271
+msgid "Deny Access"
+msgstr "Từ chối"
+
+#: src/access.c:274
+msgid "Grant Access"
+msgstr "Cho phép"
+
+#: src/accountdialog.c:176
+msgid "Select an Image"
+msgstr "Chọn ảnh"
+
+#: src/accountdialog.c:179 src/wallpaperdialog.ui:18
+msgid "Cancel"
+msgstr "Thôi"
+
+#: src/accountdialog.c:180
+msgid "Select"
+msgstr "Chọn"
+
+#: src/accountdialog.c:181
+msgid "Clear"
+msgstr "Xóa"
+
+#: src/accountdialog.c:195
+msgid "Images"
+msgstr "Ảnh"
+
+#: src/accountdialog.c:272
+#, c-format
+msgid "Share your personal information with %s?"
+msgstr "Chia sẻ thông tin cá nhân của bạn với %s?"
+
+#: src/accountdialog.c:275
+msgid "Share your personal information with the requesting application?"
+msgstr "Chia sẻ thông tin cá nhân của bạn với ứng dụng đang hỏi?"
+
+#: src/appchooserdialog.c:229
+msgid "Failed to start Software"
+msgstr "Không mở được trình cài phần mềm"
+
+#: src/appchooserdialog.c:385
+#, c-format
+msgid "Choose an application to open the file “%s”."
+msgstr "Chọn ứng dụng để mở tệp “%s”."
+
+#: src/appchooserdialog.c:390
+msgid "Choose an application."
+msgstr "Chọn một ứng dụng."
+
+#: src/appchooserdialog.c:407
+#, c-format
+msgid ""
+"No apps installed that can open “%s”. You can find more applications in "
+"Software"
+msgstr ""
+"Chưa có ứng dụng nào mở được “%s”. Bạn tìm thêm ứng dụng trong trình cài "
+"phần mềm"
+
+#: src/appchooserdialog.c:412
+msgid "No suitable app installed. You can find more applications in Software."
+msgstr ""
+"Chưa có ứng dụng phù hợp. Bạn tìm thêm ứng dụng trong trình cài phần mềm."
+
+#: src/dynamic-launcher.c:259
+msgid "Create Web Application"
+msgstr "Tạo ứng dụng web"
+
+#: src/dynamic-launcher.c:261
+msgid "Create Application"
+msgstr "Tạo ứng dụng"
+
+#: src/dynamic-launcher.c:267 src/filechooser.c:468 src/accountdialog.ui:14
+#: src/appchooserdialog.ui:14
+msgid "_Cancel"
+msgstr "_Thôi"
+
+#: src/dynamic-launcher.c:269
+msgid "C_reate"
+msgstr "_Tạo"
+
+#: src/filechooser.c:463 src/appchooserdialog.ui:23
+msgid "_Open"
+msgstr "_Mở"
+
+#: src/filechooser.c:463
+msgid "_Select"
+msgstr "_Chọn"
+
+#: src/filechooser.c:465
+msgid "_Save"
+msgstr "_Lưu"
+
+#: src/filechooser.c:647
+msgid "Open files read-only"
+msgstr "Mở tệp ở chế độ chỉ đọc"
+
+#: src/settings.c:216
+msgid "Requested setting not found"
+msgstr "Không tìm thấy thiết lập được yêu cầu"
+
+#: src/accountdialog.ui:10
+msgid "Share Details"
+msgstr "Chia sẻ thông tin"
+
+#: src/accountdialog.ui:22
+msgid "_Share"
+msgstr "_Chia sẻ"
+
+#: src/accountdialog.ui:148
+msgid "Make changes before sharing the information"
+msgstr "Sửa trước khi chia sẻ thông tin"
+
+#: src/appchooserdialog.ui:10
+msgid "Open With…"
+msgstr "Mở bằng…"
+
+#: src/appchooserdialog.ui:115
+msgid "No Apps available"
+msgstr "Không có ứng dụng nào"
+
+#: src/appchooserdialog.ui:159
+msgid "_Find More in Software"
+msgstr "_Tìm thêm trong trình cài phần mềm"
+
+#: src/wallpaperdialog.ui:13
+msgid "Set Background"
+msgstr "Đặt hình nền"
+
+#: src/wallpaperdialog.ui:26
+msgid "Set"
+msgstr "Đặt"
+
+#: src/wallpaperdialog.ui:57
+msgid "Failed to load image file"
+msgstr "Không mở được tệp ảnh"
+
+#: src/wallpaperpreview.ui:57
+msgid "Activities"
+msgstr "Hoạt động"

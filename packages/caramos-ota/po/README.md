@@ -7,7 +7,7 @@ Source strings in the code are English. Each folder is one gettext domain with a
 | `caramos-ota` | Update Center, Audit tool, notices from the CaramOS team (`caramos_ota/notices_window.py`), Driver Check and Feedback & Help (`caramos_ota.i18n`), Feedback & Help applet, Phòng máy, the office documents dialog, the clipboard history (Super+V), Print Screen to the clipboard, Chuyển mã sang Unicode, Chuyển dữ liệu từ Windows, Print Queue and its panel applet | `usr/lib/python3/dist-packages/caramos_ota_notifier/*.py`, `caramos_ota_audit/{ui,cli}.py`, `usr/share/caramos-ota/driver-check/caramos_driver_check/**/*.py`, `usr/share/caramos-ota/lab/caramos_lab/*.py`, `usr/share/caramos-ota/open-document/caramos_open_document.py`, `usr/bin/caramos-clipboard`, `usr/bin/caramos-print-screen`, `usr/bin/caramos-print-queue`, `usr/share/caramos-ota/unicode/caramos_unicode/*.py`, `usr/share/caramos-ota/windows-transfer/caramos_transfer/*.py`, `usr/share/caramos-ota/applets/caramos-help@caramos/applet.js`, `usr/share/caramos-ota/applets/caramos-printers@caramos/applet.js` |
 | `caramos-control-center` | Control Center: the Cinnamon applet and the Xfce edition's Control Center (one catalog, the same words) | `usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js`, `usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/**/*.py` |
 
-Three more folders are domains of other programs. Their `vi_VN.po` holds only the messages CaramOS changes in Mint's
+Three more folders are domains of other programs whose `vi_VN.po` holds only the messages CaramOS changes in Mint's
 Vietnamese catalogs (`/usr/share/locale/vi`): gettext looks in vi_VN before vi, message by message, so everything else
 still comes from Mint.
 
@@ -16,6 +16,12 @@ still comes from Mint.
 | `nemo` | Files (Nemo) | The words of the right-click "Mới" menu, as in Windows (`en.po` has the English ones) |
 | `cinnamon-desktop` | Cinnamon's clock and lock screen | Dates: the day before the month, "10 tháng 12" |
 | `cinnamon` | Cinnamon's calendar applet | Dates: "ngày 10 tháng 12 năm 2026" |
+
+`xdg-desktop-portal-gtk` is the program that draws the Open and Save dialogs of Chrome, of GTK 4 apps (Tùy biến) and
+of Flatpak apps. Ubuntu has no Vietnamese catalog for it, and GLib then leaves out GTK's translations too in that
+program, so the whole dialog was English. Its `vi.po` is a whole catalog, merged against
+`xdg-desktop-portal-gtk.pot`, made from upstream's sources of the version Ubuntu ships (1.15.1): xgettext over the
+`.c` and `.ui` files of upstream's `po/POTFILES.in`.
 
 `tools/caramos-ota-testkit.sh compile` (run by the package build) compiles every `po/<domain>/<lang>.po` to
 `usr/share/locale/<lang>/LC_MESSAGES/<domain>.mo`, which `debian/install` ships. Build dependency: `gettext`.

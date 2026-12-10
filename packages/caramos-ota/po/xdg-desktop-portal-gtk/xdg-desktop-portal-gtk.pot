@@ -1,0 +1,152 @@
+# Template of xdg-desktop-portal-gtk 1.15.1 (Ubuntu 24.04), from upstream's sources: xgettext over the files of
+# po/POTFILES.in (the .c and .ui ones). Kept here to merge vi.po against when Ubuntu ships another version.
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: xdg-desktop-portal-gtk 1.15.1\n"
+"Report-Msgid-Bugs-To: \n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: src/access.c:271
+msgid "Deny Access"
+msgstr ""
+
+#: src/access.c:274
+msgid "Grant Access"
+msgstr ""
+
+#: src/accountdialog.c:176
+msgid "Select an Image"
+msgstr ""
+
+#: src/accountdialog.c:179 src/wallpaperdialog.ui:18
+msgid "Cancel"
+msgstr ""
+
+#: src/accountdialog.c:180
+msgid "Select"
+msgstr ""
+
+#: src/accountdialog.c:181
+msgid "Clear"
+msgstr ""
+
+#: src/accountdialog.c:195
+msgid "Images"
+msgstr ""
+
+#: src/accountdialog.c:272
+#, c-format
+msgid "Share your personal information with %s?"
+msgstr ""
+
+#: src/accountdialog.c:275
+msgid "Share your personal information with the requesting application?"
+msgstr ""
+
+#: src/appchooserdialog.c:229
+msgid "Failed to start Software"
+msgstr ""
+
+#: src/appchooserdialog.c:385
+#, c-format
+msgid "Choose an application to open the file “%s”."
+msgstr ""
+
+#: src/appchooserdialog.c:390
+msgid "Choose an application."
+msgstr ""
+
+#: src/appchooserdialog.c:407
+#, c-format
+msgid ""
+"No apps installed that can open “%s”. You can find more applications in "
+"Software"
+msgstr ""
+
+#: src/appchooserdialog.c:412
+msgid "No suitable app installed. You can find more applications in Software."
+msgstr ""
+
+#: src/dynamic-launcher.c:259
+msgid "Create Web Application"
+msgstr ""
+
+#: src/dynamic-launcher.c:261
+msgid "Create Application"
+msgstr ""
+
+#: src/dynamic-launcher.c:267 src/filechooser.c:468 src/accountdialog.ui:14
+#: src/appchooserdialog.ui:14
+msgid "_Cancel"
+msgstr ""
+
+#: src/dynamic-launcher.c:269
+msgid "C_reate"
+msgstr ""
+
+#: src/filechooser.c:463 src/appchooserdialog.ui:23
+msgid "_Open"
+msgstr ""
+
+#: src/filechooser.c:463
+msgid "_Select"
+msgstr ""
+
+#: src/filechooser.c:465
+msgid "_Save"
+msgstr ""
+
+#: src/filechooser.c:647
+msgid "Open files read-only"
+msgstr ""
+
+#: src/settings.c:216
+msgid "Requested setting not found"
+msgstr ""
+
+#: src/accountdialog.ui:10
+msgid "Share Details"
+msgstr ""
+
+#: src/accountdialog.ui:22
+msgid "_Share"
+msgstr ""
+
+#: src/accountdialog.ui:148
+msgid "Make changes before sharing the information"
+msgstr ""
+
+#: src/appchooserdialog.ui:10
+msgid "Open With…"
+msgstr ""
+
+#: src/appchooserdialog.ui:115
+msgid "No Apps available"
+msgstr ""
+
+#: src/appchooserdialog.ui:159
+msgid "_Find More in Software"
+msgstr ""
+
+#: src/wallpaperdialog.ui:13
+msgid "Set Background"
+msgstr ""
+
+#: src/wallpaperdialog.ui:26
+msgid "Set"
+msgstr ""
+
+#: src/wallpaperdialog.ui:57
+msgid "Failed to load image file"
+msgstr ""
+
+#: src/wallpaperpreview.ui:57
+msgid "Activities"
+msgstr ""

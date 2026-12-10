@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import datetime
 import importlib
-import importlib.util
 import json
 import re
 import shutil
@@ -263,14 +262,19 @@ class ControlCenterTests(unittest.TestCase):
         for declaration in ('font-family: "Be Vietnam Pro";', "font-weight: bold;", "font-size: 10pt;"):
             self.assertIn(declaration, rule)
 
-    @unittest.skipUnless(importlib.util.find_spec("gi"), "PyGObject")  # Launchpad's builders do not have it
     def test_the_clock_says_the_month_the_vietnamese_way(self) -> None:
-        from gi.repository import GLib
+        self.assertEqual("10 tháng 12", lunar.vietnamese_day_and_month(datetime.date(2026, 12, 10)))
+        self.assertEqual("1 tháng 1", lunar.vietnamese_day_and_month(datetime.date(2027, 1, 1)))
+        try:  # the label itself needs GTK, which Launchpad's builders and the ISO's CI do not have
+            import gi
 
+            gi.require_version("Gtk", "3.0")
+            from gi.repository import GLib
+        except (ImportError, ValueError):
+            self.skipTest("GTK 3")
         clock = importlib.import_module("caramos_xfce_cc.clock")
         now = GLib.DateTime.new_local(2026, 12, 10, 17, 33, 0)
         self.assertEqual(f"{now.format('%A')} 17:33, 10 tháng 12", clock.time_label(now, "vi_VN"))
-        self.assertEqual("1 tháng 1", lunar.vietnamese_day_and_month(datetime.date(2027, 1, 1)))
         self.assertEqual(now.format("%A 17:33, 10 %B"), clock.time_label(now, "en_US"))
 
     def test_the_popups_share_their_mechanics(self) -> None:

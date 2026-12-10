@@ -1002,7 +1002,11 @@ def system_clear():
 
 
 def live_keys():
-    """The SYSTEM_KEYS as they are now (gsettings get), to see at the next login whether one was changed."""
+    """The SYSTEM_KEYS as they are now (gsettings get), to see at the next login whether one was changed; on Xfce,
+    xfce.live_keys()."""
+    if desktop() == "xfce":
+        import xfce
+        return xfce.live_keys()
     out = {}
     for schema, key in SYSTEM_KEYS:
         r = subprocess.run(["gsettings", "get", schema, key], capture_output=True, text=True)
@@ -1027,7 +1031,7 @@ def system_done_here():
 
 
 def system_login():
-    """At login, once Cinnamon is up (CaramOS's autostart entry): the look for every account, the first time this
+    """At login, once Cinnamon or Xfce is up (CaramOS's autostart entry): the look for every account, the first time this
     account logs in after it was set, and again at a login after a change while it is locked (not for an admin).
     -> whether it applied. Without /etc/caramos/look/system.json it reads nothing else."""
     import hashlib

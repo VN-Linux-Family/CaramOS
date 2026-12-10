@@ -202,6 +202,24 @@ def apply(level, force, where):
     return out
 
 
+def bars_written(panels):
+    """Xfce, as a look writes its bars (xfce.write_panels): {panel number: popdown speed} as the level has them, and
+    motion.json keeps the keys of these panels in place of the old ones. A look starts its panels afresh, which took
+    away the speed Nhẹ and Tắt had set: autohidden bars slid in again."""
+    state = load()
+    if state.get("level") not in LEVELS:
+        return {}
+    default, values = XFCE_PANEL_VALUES
+    want = values.get(state["level"], default)
+    speeds = {} if want == default else {n: want for n in panels}
+    old = state.get("keys") if isinstance(state.get("keys"), dict) else {}
+    keys = {k: v for k, v in old.items() if not k.startswith("xfconf xfce4-panel /panels/")}
+    keys.update({XFCE_PANEL.format(n): v for n, v in speeds.items()})
+    if keys != old:
+        save({**state, "keys": keys})
+    return speeds
+
+
 def choose(choice, where=None):
     """The user's choice: Tự động (the level the machine gets now), or a level."""
     where = where or desktop()

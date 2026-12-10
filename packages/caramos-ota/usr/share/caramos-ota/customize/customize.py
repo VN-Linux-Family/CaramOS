@@ -374,6 +374,11 @@ class Window(Adw.ApplicationWindow):
         self.active_timer = 0
         if self.applying or self.keep_timer:
             return False
+        if engine.applying():
+            # active.json comes first, the settings after (dark mode from Control Center, a look from the command
+            # line): checked now, the icons, pointer and wallpaper not set yet read as "Bạn tự đổi" (round 3).
+            self.active_timer = GLib.timeout_add(500, self._follow_active)
+            return False
         try:
             now = engine.on_screen(self.mods, json.loads(engine.ACTIVE.read_text(encoding="utf-8")))
         except (OSError, ValueError):

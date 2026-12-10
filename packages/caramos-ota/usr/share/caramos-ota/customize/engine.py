@@ -1416,6 +1416,19 @@ def live_parts():
             "wallpaper": get("org.cinnamon.desktop.background", "picture-uri")}
 
 
+def applying():
+    """Whether a run() is under way (APPLYING holds its pid): active.json already names the new look, and its
+    settings are not all on screen yet."""
+    try:
+        pid = int(APPLYING.read_text(encoding="utf-8"))
+        os.kill(pid, 0)
+    except PermissionError:  # alive, another account's: not ours to know about, but alive
+        return True
+    except (OSError, ValueError):  # no run, or one that died before it cleaned up
+        return False
+    return True
+
+
 def by_hand(a=None):
     """{part: its value now} of the HAND parts changed outside Tùy biến since the look in use set them (a: the look
     in use, active.json). Nothing for CaramOS's own look, or a look applied before Tùy biến kept track."""

@@ -508,7 +508,8 @@ def clear_of_bars(edges, wait=BARS_WAIT):
     try:
         import gi
         gi.require_version("Gdk", "3.0")
-        from gi.repository import Gdk
+        gi.require_version("GdkX11", "3.0")
+        from gi.repository import Gdk, GdkX11  # noqa: F401 (GdkX11: the windows' get_xid())
         if not Gdk.init_check([])[0]:
             return
     except (ImportError, ValueError, TypeError):
@@ -532,10 +533,37 @@ def clear_of_bars(edges, wait=BARS_WAIT):
         if monitor is None:
             continue
         area, frame = monitor.get_workarea(), w.get_frame_extents()
-        x, y = max(frame.x, area.x) if "left" in edges else frame.x, max(frame.y, area.y) if "top" in edges else frame.y
+        x, y = out_of_bars((frame.x, frame.y), (area.x, area.y), csd_shadow(w), edges)
         if (x, y) != (frame.x, frame.y):
             w.move(x, y)
     display.flush()
+
+
+def out_of_bars(frame, area, shadow, edges):
+    """Where a window goes, (x, y) of its frame, so that its visible top or left edge is not in the room of the new
+    bars: at the work area's edge when it was in that room, where it is otherwise. shadow: the window's invisible
+    margin (left, right, top, bottom; csd_shadow()), so that a window drawing its own frame lands with what shows at
+    that edge, not 55 px below it (Tùy biến's own window, round 3)."""
+    left, top = shadow[0], shadow[2]
+    x = max(frame[0] + left, area[0]) - left if "left" in edges else frame[0]
+    y = max(frame[1] + top, area[1]) - top if "top" in edges else frame[1]
+    return x, y
+
+
+GTK_FRAME_EXTENTS = re.compile(r"=\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+)")
+
+
+def csd_shadow(w):
+    """(left, right, top, bottom): the invisible shadow round a window that draws its own frame (_GTK_FRAME_EXTENTS:
+    Tùy biến, GNOME's apps); 0s for a window xfwm4 frames, or without xprop. GDK 3 cannot read another client's
+    property from Python (Gdk.property_get), xprop can."""
+    try:
+        out = subprocess.run(["xprop", "-id", str(w.get_xid()), "_GTK_FRAME_EXTENTS"], capture_output=True,
+                             text=True, timeout=2).stdout
+    except (AttributeError, OSError, subprocess.TimeoutExpired):
+        return (0, 0, 0, 0)
+    m = GTK_FRAME_EXTENTS.search(out)
+    return tuple(int(v) for v in m.groups()) if m else (0, 0, 0, 0)
 
 
 CARAMOS_PANELS = {1: [1], 2: [2], 3: [3, 5, 6, 15]}  # CaramOS Xfce's xfce4-panel.xml

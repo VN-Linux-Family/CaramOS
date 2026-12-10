@@ -148,6 +148,23 @@ class StyleTests(unittest.TestCase):
         # The accent colours come from the program, which defines them before the file.
         self.assertIn("@cc_accent", css)
         self.assertNotIn("@define-color cc_accent", css)
+        self.assertIn("background-color: @cc_trough;", css)
+        self.assertNotIn("@define-color cc_trough", css)
+
+    def test_the_slider_trough_follows_the_theme(self) -> None:
+        """Cinnamon-Delight's mauve grey only with Cinnamon-Delight: under a look's theme (MacTahoe, Fluent...) the
+        part of the volume slider not filled was brownish (re-check of Tùy biến, 11/12)."""
+        from caramos_xfce_cc.backends.appearance import DELIGHT_TROUGH, NEUTRAL_TROUGH, trough_for_theme
+
+        self.assertEqual("#a39394", DELIGHT_TROUGH)
+        for theme in ("Cinnamon-Delight", "Cinnamon-Delight-Dark", "cinnamon-delight"):
+            self.assertEqual(DELIGHT_TROUGH, trough_for_theme(theme), theme)
+        for theme in ("caramos-mactahoe-light", "caramos-fluent-round-light", "Ambiance", "Mint-Y", ""):
+            self.assertEqual(NEUTRAL_TROUGH, trough_for_theme(theme), theme)
+        app = (PACKAGE / "app.py").read_text(encoding="utf-8")
+        self.assertIn("@define-color cc_trough {trough_for_theme(self.backends.appearance.gtk_theme())}", app)
+        # A theme change emits "changed", which loads the stylesheet again with the other colour.
+        self.assertIn('self.backends.appearance.connect("changed", lambda *_: self.load_style())', app)
 
     @unittest.skipUnless(HAVE_GI, "PyGObject is unavailable")
     def test_the_stylesheets_parse(self) -> None:
@@ -160,7 +177,8 @@ class StyleTests(unittest.TestCase):
                 from gi.repository import GLib, Gtk
             except (ImportError, ValueError):
                 sys.exit(77)  # PyGObject without GTK 3, like GitHub's runners that build the ISO
-            header = "@define-color cc_accent #f59f22;\\n@define-color cc_accent_hover #f7ad43;\\n"
+            header = ("@define-color cc_accent #f59f22;\\n@define-color cc_accent_hover #f7ad43;\\n"
+                      "@define-color cc_trough #a39394;\\n")
             for path in sys.argv[1:]:
                 errors = []
                 provider = Gtk.CssProvider()

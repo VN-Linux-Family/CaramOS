@@ -176,6 +176,16 @@ def mix(color: str, other: str, amount: float) -> str:
     return "#" + "".join(f"{round(x + (y - x) * amount):02x}" for x, y in zip(a, b))
 
 
+# The part of a slider not filled yet, in light mode: Cinnamon-Delight's own colour, the one the Cinnamon applet shows
+# with it. A look's theme (MacTahoe, Fluent, Ambiance...) gets a neutral grey, as the volume OSD's, not that mauve.
+DELIGHT_TROUGH = "#a39394"
+NEUTRAL_TROUGH = "rgba(0, 0, 0, 0.16)"
+
+
+def trough_for_theme(gtk_theme: str) -> str:
+    return DELIGHT_TROUGH if gtk_theme.lower().startswith("cinnamon-delight") else NEUTRAL_TROUGH
+
+
 def accent_for_theme(gtk_theme: str) -> str:
     """The accent "Follow the theme" gives, as the Cinnamon applet decides it: CaramOS's own theme is orange, a
     colour word in the theme name gives that colour, Mint without one is green and Adwaita blue."""

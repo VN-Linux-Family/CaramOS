@@ -1,6 +1,6 @@
 {
     "uuid": "caramos-today@caramos",
-    "name": "Hôm nay",
-    "description": "CaramOS looks: today's date and lunar date at the left of the Windows-style taskbar",
+    "name": "Today",
+    "description": "CaramOS Customize: today's date and the lunar date at the left end of the Windows-style taskbar",
     "max-instances": 1
 }

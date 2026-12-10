@@ -494,6 +494,50 @@ def today_copy(on):
     return existed
 
 
+# The names of the look's own applets and extension, where Cinnamon shows them: the Applets and Extensions lists in
+# System Settings, and "Remove 'Today'" in the panel's menu. metadata.json holds them in English; Cinnamon finds the
+# Vietnamese in a catalog named after the applet, in ~/.local/share/locale (the panel looks nowhere else).
+XLET_NAMES = HERE / "xlet-names.json"
+LOCALE = HOME / ".local/share/locale"
+
+
+def mo_bytes(catalog):
+    """A gettext catalog (.mo) of {msgid: msgstr}, with the header that says UTF-8."""
+    import struct
+    entries = {"": "Content-Type: text/plain; charset=UTF-8\n", **catalog}
+    keys = sorted(entries, key=lambda k: k.encode())  # gettext searches the msgids in byte order
+    ids = [k.encode() for k in keys]
+    strs = [entries[k].encode() for k in keys]
+    head = 7 * 4
+    id_table, str_table = head, head + 8 * len(keys)
+    data_start = head + 16 * len(keys)
+    table, blob = [], b""
+    for chunk in (ids, strs):
+        for s in chunk:
+            table += [len(s), data_start + len(blob)]
+            blob += s + b"\0"
+    return (struct.pack("<7I", 0x950412DE, 0, len(keys), id_table, str_table, 0, 0)
+            + struct.pack(f"<{len(table)}I", *table) + blob)
+
+
+def xlet_names():
+    """Writes the Vietnamese catalogs of the look's applets and extension where Cinnamon reads them, when they
+    changed. An English name is no reason to stop a look: errors are ignored."""
+    try:
+        names = json.loads(XLET_NAMES.read_text(encoding="utf-8"))
+        for uuid, fields in names.items():
+            data = mo_bytes({f["en"]: f["vi"] for f in fields.values()})
+            mo = LOCALE / "vi" / "LC_MESSAGES" / f"{uuid}.mo"
+            if mo.is_file() and not mo.is_symlink() and mo.read_bytes() == data:
+                continue
+            mo.parent.mkdir(parents=True, exist_ok=True)
+            if mo.is_symlink() or mo.exists():
+                mo.unlink()
+            mo.write_bytes(data)
+    except (OSError, ValueError, KeyError):
+        pass
+
+
 WALLS = "Hình nền giao diện"
 BG_FOLDERS = HOME / ".config/cinnamon/backgrounds/user-folders.lst"
 
@@ -774,6 +818,7 @@ def refresh_copies():
         again(CC_USER, lambda: cc_copy(True))
     if TODAY_USER.exists():
         again(TODAY_USER, lambda: today_copy(True))
+    xlet_names()  # an update may have renamed them
     try:
         if TRASH.exists() and TRASH.read_text(encoding="utf-8") != TRASH_TEXT:
             TRASH.write_text(TRASH_TEXT, encoding="utf-8")  # the Dock's Trash: an older one had only "Thùng rác"
@@ -851,6 +896,7 @@ def apply(look):
                   look["menu"].get(WS_KEY, False)):
         dbus("ReloadXlet", "(ss)", (MENU[0], "APPLET"))
         time.sleep(2.5)
+    xlet_names()  # before the applets load: Cinnamon reads an applet's catalog once
     if today_copy(any(":caramos-today@caramos:" in a for a in look["enabled-applets"])):
         dbus("ReloadXlet", "(ss)", ("caramos-today@caramos", "APPLET"))
     if cc_copy(look.get("cc-tahoe", False)):

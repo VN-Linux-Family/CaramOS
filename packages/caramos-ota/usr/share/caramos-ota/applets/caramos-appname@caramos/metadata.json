@@ -1,6 +1,6 @@
 {
   "uuid": "caramos-appname@caramos",
-  "name": "Tên ứng dụng",
-  "description": "Hiện tên ứng dụng đang dùng, như thanh trên của macOS",
+  "name": "App name",
+  "description": "CaramOS Customize: the name of the app in use, as on the macOS top bar",
   "max-instances": 1
 }

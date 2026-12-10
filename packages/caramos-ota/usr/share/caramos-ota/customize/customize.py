@@ -179,6 +179,8 @@ class Window(Adw.ApplicationWindow):
             menu.append_section(None, section)
         menu_btn = Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu, primary=True, tooltip_text="Menu")
         menu_btn.update_property([Gtk.AccessibleProperty.LABEL], ["Menu"])
+        # The pointer stays on the button once the menu is open, and GTK then showed "Menu" over its first line.
+        menu_btn.connect("notify::active", lambda b, _p: b.set_has_tooltip(not b.get_active()))
         self.actions = {}
         for name, run in (("save-look", self._save_file), ("open-look", self._pick_file),
                           ("restore-own", self._restore_own), ("about", self._about)):

@@ -19,6 +19,7 @@ them again only at the next login: dark icons on the dark island, light ones on 
 - Flameshot keeps its flame too where the tray is the old XEmbed one (Cinnamon); on Xfce the panel draws it by name.
   With --icons a Flameshot that waits in the background starts again, as it was started.
 - Lotus's V needs nothing here: its icons follow the icon theme (migration 20261124170000_tray_icons_follow_theme).
+  It only must not be lost: the name above is not owned while xapp-sn-watcher waits to leave (sni_host_settled).
 
 Programs that are not running are not started. Only one of these runs at a time.
 """
@@ -46,6 +47,8 @@ LOG = logging.getLogger("caramos-tray-refresh")
 MONITOR_NAMESPACE = "org.x.StatusIconMonitor"
 POKE_NAME = f"{MONITOR_NAMESPACE}.caramos_tray_refresh"
 SNI_WATCHER = "org.kde.StatusNotifierWatcher"
+SNI_HOST = "xapp-sn-watcher"
+SNI_HOST_GRACE = 35.0  # xapp-sn-watcher waits 30 s for a status monitor after it starts, then leaves
 COLOUR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 STOP_TIMEOUT = 10.0  # seconds a program gets to save and stop
 LOCK_TIMEOUT = 30.0
@@ -177,6 +180,35 @@ def has_owner(bus: object, name: str) -> bool:
     except Exception as exc:  # noqa: BLE001 - a bus error only means "do not know"
         LOG.info("NameHasOwner %s: %s", name, exc)
         return False
+
+
+def sni_host_settled(bus: object,
+                     processes: Callable[[str], list[Process]] | None = None,
+                     alive: Callable[[int], bool] | None = None,
+                     timeout: float = SNI_HOST_GRACE,
+                     sleep: Callable[[float], None] = time.sleep,
+                     clock: Callable[[], float] = time.monotonic) -> bool:
+    """Whether a status monitor's name can be owned now (redraw_status_icons) without losing Lotus's V; waits for it.
+
+    xapp-sn-watcher, which Cinnamon starts at login, is the StatusNotifierWatcher only while a status monitor (the XApp
+    status applet) is on the bus. CaramOS's bars have none, so it leaves 30 s after it started. A monitor's name owned
+    in those 30 s woke it for good: it took org.kde.StatusNotifierWatcher, fcitx5 then showed its icon as a
+    StatusNotifierItem and took its own tray icon away, and nothing drew that item in Cinnamon's tray. Lotus's V was
+    gone until the next login, after a theme change in the first half minute (Dark mode, a look from Tùy biến, the
+    look for every account at an account's first login). So this waits until it left, or serves (a real monitor
+    came); False when it still waits after the timeout."""
+
+    processes = processes or own_processes
+    alive = alive or pid_alive
+    deadline = clock() + timeout
+    while True:
+        if has_owner(bus, SNI_WATCHER):
+            return True  # it serves a monitor that is there: one more name changes nothing
+        if not any(alive(process.pid) for process in processes(SNI_HOST)):
+            return True
+        if clock() > deadline:
+            return False
+        sleep(0.5)
 
 
 def redraw_status_icons(bus: object) -> bool:
@@ -346,7 +378,8 @@ def refresh(tray_colour: str | None, theme: bool, icons: bool,
             redraw: Callable[[object], bool] = redraw_status_icons,
             copyq_stop: Callable[[], Restart | str] = stop_copyq,
             flameshot_stop: Callable[[bool], Restart | str] = stop_flameshot,
-            wait: Callable[[list[int], float], bool] = wait_gone) -> dict[str, object]:
+            wait: Callable[[list[int], float], bool] = wait_gone,
+            settle: Callable[[object], bool] = sni_host_settled) -> dict[str, object]:
     """Does what the change needs; returns what it did, for the log and the tests. The icons go away and come back
     together: the programs are stopped, Mint's icons made again, then the programs started again."""
 
@@ -358,6 +391,10 @@ def refresh(tray_colour: str | None, theme: bool, icons: bool,
     except Exception as exc:  # noqa: BLE001
         LOG.warning("no session bus: %s", exc)
         bus = None
+    # Without --tray-colour the desktop sets the tray's colours itself (Cinnamon), at each theme change.
+    redraw_wanted = bus is not None and (icons or colour_changed or theme and not tray_colour)
+    # Before the programs stop, which would wait with it.
+    settled = redraw_wanted and settle(bus)
     restarts: dict[str, Restart] = {}
     if icons:
         for name, result in (("copyq", copyq_stop()),
@@ -366,9 +403,8 @@ def refresh(tray_colour: str | None, theme: bool, icons: bool,
                 restarts[name] = result
             else:
                 done[name] = result
-    # Without --tray-colour the desktop sets the tray's colours itself (Cinnamon), at each theme change.
-    if bus is not None and (icons or colour_changed or theme and not tray_colour):
-        done["status icons"] = redraw(bus)
+    if redraw_wanted:
+        done["status icons"] = redraw(bus) if settled else "not now: xapp-sn-watcher still waits to leave"
     for name, restart in restarts.items():
         if wait(restart.pids, STOP_TIMEOUT):
             restart.start()

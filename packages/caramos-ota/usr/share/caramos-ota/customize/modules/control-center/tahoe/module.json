@@ -4,11 +4,11 @@
   "id": "tahoe",
   "name": {
     "vi": "Kính kiểu macOS",
-    "en": "Kính kiểu macOS"
+    "en": "macOS-style glass"
   },
   "description": {
     "vi": "Các khối kính nổi trên màn hình nền, như macOS Tahoe",
-    "en": "Các khối kính nổi trên màn hình nền, như macOS Tahoe"
+    "en": "Glass blocks floating over the desktop, as in macOS Tahoe"
   },
   "accent": "blue",
   "hooks": [

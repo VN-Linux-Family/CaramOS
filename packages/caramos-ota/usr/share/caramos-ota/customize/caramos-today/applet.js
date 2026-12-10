@@ -10,9 +10,15 @@ const St = imports.gi.St;
 const Cairo = imports.cairo;
 const Lunar = require('./lunar');
 
-const DAYS = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+// Vietnamese as written, English for a session in any other language (as Tùy biến's words.py).
+const VI = GLib.get_language_names()[0].startsWith('vi');
+const tr = (vi, en) => (VI ? vi : en);
+
+const DAYS = VI ? ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy']
+    : ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 function lunarMonthName(month) {
+    if (!VI) return String(month);
     return month === 1 ? 'Giêng' : month === 12 ? 'Chạp' : String(month);
 }
 
@@ -48,11 +54,15 @@ class TodayApplet extends Applet.Applet {
         this._shown = key;
         this._day.text = `${DAYS[now.getDay()]}, ${now.getDate()}/${now.getMonth() + 1}`;
         const lunar = Lunar.caramosLunar(now.getDate(), now.getMonth() + 1, now.getFullYear());
-        const month = lunarMonthName(lunar.month) + (lunar.leap ? ' nhuận' : '');
-        if (lunar.day === 1) this._lunar.text = `Mùng 1 tháng ${month}`;
-        else if (lunar.day === 15) this._lunar.text = `Rằm tháng ${month}`;
-        else this._lunar.text = `${lunar.day}/${lunar.month}${lunar.leap ? ' nhuận' : ''} âm lịch`;
-        this.set_applet_tooltip(Lunar.caramosLunarText(now, 'vi'));
+        const leap = lunar.leap ? tr(' nhuận', ' (leap)') : '';
+        const month = lunarMonthName(lunar.month) + leap;
+        if (lunar.day === 1) this._lunar.text = tr(`Mùng 1 tháng ${month}`, `Lunar month ${month} begins`);
+        else if (lunar.day === 15) this._lunar.text = tr(`Rằm tháng ${month}`, `Full moon, lunar month ${month}`);
+        else {
+            const date = `${lunar.day}/${lunar.month}${leap}`;
+            this._lunar.text = tr(`${date} âm lịch`, `Lunar ${date}`);
+        }
+        this.set_applet_tooltip(Lunar.caramosLunarText(now, VI ? 'vi' : 'en'));
         this._lunarDay = lunar.day;
         this._moon.queue_repaint();
     }

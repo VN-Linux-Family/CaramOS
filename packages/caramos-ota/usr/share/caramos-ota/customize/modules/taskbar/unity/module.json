@@ -4,11 +4,11 @@
   "id": "unity",
   "name": {
     "vi": "Thanh dọc Unity",
-    "en": "Thanh dọc Unity"
+    "en": "Unity launcher"
   },
   "description": {
     "vi": "Thanh dọc bên trái, icon trên ô nền, mũi tên báo ứng dụng đang mở, như Ubuntu thời Unity",
-    "en": "Thanh dọc bên trái, icon trên ô nền, mũi tên báo ứng dụng đang mở, như Ubuntu thời Unity"
+    "en": "A vertical bar on the left, icons on tiles, arrows mark open apps, as in Ubuntu's Unity days"
   },
   "layout": {
     "panel": "left",
@@ -32,7 +32,7 @@
       "type": "int",
       "label": {
         "vi": "Cỡ biểu tượng",
-        "en": "Cỡ biểu tượng"
+        "en": "Icon size"
       },
       "default": 48,
       "min": 32,
@@ -45,7 +45,7 @@
       "type": "switch",
       "label": {
         "vi": "Ô nền sau biểu tượng",
-        "en": "Ô nền sau biểu tượng"
+        "en": "Tile behind each icon"
       },
       "default": true
     },
@@ -54,7 +54,7 @@
       "type": "choice",
       "label": {
         "vi": "Nhấn góc (viền kính 3D)",
-        "en": "Nhấn góc (viền kính 3D)"
+        "en": "Corner highlight (3D glass edge)"
       },
       "default": "soft",
       "choices": [
@@ -62,21 +62,21 @@
           "value": "none",
           "label": {
             "vi": "Không",
-            "en": "Không"
+            "en": "None"
           }
         },
         {
           "value": "soft",
           "label": {
             "vi": "Nhẹ",
-            "en": "Nhẹ"
+            "en": "Soft"
           }
         },
         {
           "value": "strong",
           "label": {
             "vi": "Rõ",
-            "en": "Rõ"
+            "en": "Strong"
           }
         }
       ],
@@ -87,7 +87,7 @@
       "type": "choice",
       "label": {
         "vi": "Dấu ứng dụng đang mở",
-        "en": "Dấu ứng dụng đang mở"
+        "en": "Open app marker"
       },
       "default": "arrow",
       "choices": [
@@ -95,14 +95,14 @@
           "value": "arrow",
           "label": {
             "vi": "Mũi tên",
-            "en": "Mũi tên"
+            "en": "Arrows"
           }
         },
         {
           "value": "none",
           "label": {
             "vi": "Không",
-            "en": "Không"
+            "en": "None"
           }
         }
       ]
@@ -112,7 +112,7 @@
       "type": "int",
       "label": {
         "vi": "Độ trong suốt",
-        "en": "Độ trong suốt"
+        "en": "Transparency"
       },
       "default": 18,
       "min": 0,
@@ -124,7 +124,7 @@
       "type": "switch",
       "label": {
         "vi": "Thùng rác ở cuối thanh",
-        "en": "Thùng rác ở cuối thanh"
+        "en": "Trash at the end of the bar"
       },
       "default": true,
       "xfce": false
@@ -134,7 +134,7 @@
       "type": "color",
       "label": {
         "vi": "Màu thanh",
-        "en": "Màu thanh"
+        "en": "Bar colour"
       },
       "default": {
         "light": "#2f2e2b",
@@ -147,7 +147,7 @@
       "type": "choice",
       "label": {
         "vi": "Tự ẩn",
-        "en": "Tự ẩn"
+        "en": "Auto-hide"
       },
       "default": "false",
       "advanced": true,
@@ -156,21 +156,21 @@
           "value": "false",
           "label": {
             "vi": "Không",
-            "en": "Không"
+            "en": "None"
           }
         },
         {
           "value": "intel",
           "label": {
             "vi": "Khi cửa sổ chạm vào",
-            "en": "Khi cửa sổ chạm vào"
+            "en": "When a window touches it"
           }
         },
         {
           "value": "true",
           "label": {
             "vi": "Luôn ẩn",
-            "en": "Luôn ẩn"
+            "en": "Always"
           }
         }
       ]

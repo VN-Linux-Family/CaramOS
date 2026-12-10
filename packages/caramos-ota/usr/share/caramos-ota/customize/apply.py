@@ -10,6 +10,8 @@ import subprocess
 import sys
 import time
 
+from words import tr
+
 HOME = pathlib.Path.home()
 # The look files (modules, applets, small copies of the wallpapers): a copy of dist/look while trying them, the
 # read-only /usr/share/caramos-ota/customize once installed. Nothing is written here; what belongs to the user goes to STATE
@@ -162,7 +164,8 @@ def save_orig():
 TRASH = HOME / ".local/share/applications/caramos-trash.desktop"
 TRASH_TEXT = """[Desktop Entry]
 Type=Application
-Name=Thùng rác
+Name=Trash
+Name[vi]=Thùng rác
 Exec=nemo trash:///
 Icon=user-trash
 NoDisplay=true
@@ -202,7 +205,8 @@ START_DISPLAY = [
         this.startLayout = this.applet.settings.caramosStartLayout && this.applet.settings.showSidebar &&
                            sidebarPlacement === SidebarPlacement.BOTTOM;
         if (this.startLayout) {
-            this.searchView.searchEntry.hint_text = 'Tìm ứng dụng, cài đặt và tệp';
+            this.searchView.searchEntry.hint_text = imports.gi.GLib.get_language_names()[0].startsWith('vi')
+                ? 'Tìm ứng dụng, cài đặt và tệp' : 'Search for apps, settings and files';
             this.topPane = new St.BoxLayout({style_class: 'caramos-start-top'});
             this.topPane.add(this.searchView.searchBox, {expand: true, x_fill: true, y_fill: false,
                                                          y_align: St.Align.MIDDLE});
@@ -400,13 +404,14 @@ function createSimpleTile("""),
         endIcon(this._volumeRow, 'audio-volume-high-symbolic');
         endIcon(this._micRow, 'microphone-sensitivity-high-symbolic');
         endIcon(this._brightnessRow, 'display-brightness-symbolic');
-        [[this._audioOutputGroup, 'Âm thanh'], [this._audioInputGroup, 'Mic']].forEach(([group, text]) => {
+        const vi = GLib.get_language_names()[0].startsWith('vi');
+        [[this._audioOutputGroup, vi ? 'Âm thanh' : 'Sound'], [this._audioInputGroup, 'Mic']].forEach(([group, text]) => {
             group.add_style_class_name('caramos-cc-module');
             group.insert_child_at_index(title(text), 0);
         });
         // The brightness row hides itself when there is no backlight: its module follows it.
         const brightness = new St.BoxLayout({ vertical: true, style_class: 'caramos-cc-module', x_expand: true });
-        brightness.add_child(title('Màn hình'));
+        brightness.add_child(title(vi ? 'Màn hình' : 'Display'));
         this._brightnessRow.actor.get_parent().remove_child(this._brightnessRow.actor);
         brightness.add_child(this._brightnessRow.actor);
         brightness.visible = this._brightnessRow.actor.visible;
@@ -493,11 +498,23 @@ def wallpapers():
     return WALLPAPERS if (WALLPAPERS / WALLS).is_dir() or not (SYSTEM_WALLPAPERS / WALLS).is_dir() else SYSTEM_WALLPAPERS
 
 
+def pictures():
+    """The account's Pictures folder ("Ảnh" in Vietnamese, "Pictures" in English), from XDG_PICTURES_DIR: what
+    Backgrounds lists before user-folders.lst exists."""
+    try:
+        for line in (HOME / ".config/user-dirs.dirs").read_text(encoding="utf-8").splitlines():
+            if line.startswith("XDG_PICTURES_DIR="):
+                return pathlib.Path(line.split("=", 1)[1].strip().strip('"').replace("$HOME", str(HOME)))
+    except OSError:
+        pass
+    return HOME / "Ảnh"
+
+
 def walls_folder(on):
     """List (or unlist) the looks' wallpaper folder in System Settings > Backgrounds, next to the user's own,
     once it has been downloaded."""
     folder = str(wallpapers() / WALLS)
-    lines = BG_FOLDERS.read_text().splitlines() if BG_FOLDERS.exists() else [str(HOME / "Ảnh")]
+    lines = BG_FOLDERS.read_text().splitlines() if BG_FOLDERS.exists() else [str(pictures())]
     # The look's own folder holds only small copies now: it was the one listed (from STATE, where the look was
     # tried) before the wallpapers came from the release.
     lines = [line for line in lines if line not in (folder, str(HERE / WALLS), str(STATE / WALLS),

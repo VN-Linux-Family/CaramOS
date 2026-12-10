@@ -543,8 +543,12 @@ class AppearanceTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             look_dir, config = Path(tmp, "customize"), Path(tmp, "config")
-            for path, data in (("presets/win-dark.json", {"name": {"vi": "Kiểu Windows tối"}}),
-                               ("presets/mac-light.json", {"name": {"vi": "Kiểu macOS sáng"}}),
+            for path, data in (("presets/win-dark.json", {"name": {"vi": "Kiểu Windows tối", "en": "Windows style, dark"}}),
+                               ("presets/win-light.json", {"name": {"vi": "Kiểu Windows sáng", "en": "Windows style, light"}}),
+                               ("presets/mac-light.json", {"name": {"vi": "Kiểu macOS sáng", "en": "macOS style, light"}}),
+                               ("presets/mac-dark.json", {"name": {"vi": "Kiểu macOS tối", "en": "macOS style, dark"}}),
+                               ("presets/unity-dark.json", {"name": {"vi": "Kiểu Unity xưa tối"}}),
+                               ("presets/caramos.json", {"name": {"vi": "CaramOS", "en": "CaramOS"}}),
                                ("modules/taskbar/bar/module.json", {"options": [{"key": "align", "default": "center"}]}),
                                ("modules/taskbar/dock/module.json", {"options": [{"key": "icon", "default": 48}]}),
                                ("modules/control-center/win11/module.json", {"accent": "blue"})):
@@ -554,20 +558,41 @@ class AppearanceTests(unittest.TestCase):
             active = config / "caramos/look/active.json"
             active.parent.mkdir(parents=True)
 
-            def look(data):
+            def look(data, language="vi_VN.UTF-8"):
                 active.write_text(json.dumps(data), encoding="utf-8")
                 with unittest.mock.patch.multiple(appearance, LOOK_DIR=str(look_dir),
                                                   LOOK_ENGINE=str(look_dir / "engine.py")):
-                    return appearance.active_look(str(config))
+                    return appearance.active_look(str(config), language)
 
             self.assertEqual({"preset": "win-dark", "dark": True, "name": "Kiểu Windows", "accent": "blue"},
                              look({"preset": "win-dark", "variant": "dark", "modules": {
                                  "taskbar": {"use": "bar", "align": "left"}, "control-center": {"use": "win11"}}}))
             self.assertEqual({"preset": "mac-light", "dark": False, "name": "Kiểu macOS", "accent": None},
                              look({"preset": "mac-light", "variant": "light", "modules": {"taskbar": {"use": "dock"}}}))
+            # CaramOS Xfce installs in English: the tile says the look's English name.
+            self.assertEqual("Windows style", look({"preset": "win-dark", "variant": "dark"}, "en_US.UTF-8")["name"])
+            self.assertEqual("macOS style", look({"preset": "mac-light", "variant": "light"}, "C")["name"])
+            # Without its other half (unity-light is missing here) or without halves, the name stays whole.
+            self.assertEqual("Kiểu Unity xưa tối", look({"preset": "unity-dark", "variant": "dark"})["name"])
+            self.assertEqual("Kiểu Unity xưa tối", look({"preset": "unity-dark", "variant": "dark"}, "en_US")["name"])
+            self.assertEqual("CaramOS", look({"preset": "caramos", "variant": "dark"})["name"])
             self.assertIsNone(look({"preset": "caramos", "restore": True, "variant": "dark"}))  # CaramOS's own
             self.assertIsNone(look({"preset": "../../etc/x", "variant": "dark"}))
             self.assertIsNone(look(["not", "a", "look"]))
+
+        # The looks Tùy biến ships: the tile names each as Tùy biến's own sidebar does (words.bare drops the half).
+        shipped = ROOT / "usr/share/caramos-ota/customize/presets"
+        with tempfile.TemporaryDirectory() as tmp:
+            active = Path(tmp, "caramos/look/active.json")
+            active.parent.mkdir(parents=True)
+            for preset in sorted(shipped.glob("*.json")):
+                names = json.loads(preset.read_text(encoding="utf-8"))["name"]
+                active.write_text(json.dumps({"preset": preset.stem}), encoding="utf-8")
+                for lang in ("vi", "en"):
+                    with unittest.mock.patch.multiple(appearance, LOOK_DIR=str(shipped.parent),
+                                                      LOOK_ENGINE=str(shipped.parent / "engine.py")):
+                        got = appearance.active_look(tmp, lang)["name"]
+                    self.assertEqual(re.sub(r"( (sáng|tối)|, (light|dark))$", "", names[lang]), got, preset.name)
 
     def test_dark_mode_of_a_look_asks_its_engine(self) -> None:
         from caramos_xfce_cc.backends import appearance

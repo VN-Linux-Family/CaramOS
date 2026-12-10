@@ -4,11 +4,11 @@
   "id": "caramos",
   "name": {
     "vi": "Tela tròn (CaramOS)",
-    "en": "Tela tròn (CaramOS)"
+    "en": "Tela circle (CaramOS)"
   },
   "description": {
     "vi": "Icon tròn nhiều màu, mặc định của CaramOS",
-    "en": "Icon tròn nhiều màu, mặc định của CaramOS"
+    "en": "Round, colourful icons, CaramOS's default"
   },
   "set": {
     "light": "Tela-circle-light",

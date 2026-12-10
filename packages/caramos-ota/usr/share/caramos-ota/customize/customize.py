@@ -24,20 +24,21 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import engine  # noqa: E402
 import motion  # noqa: E402
+from words import bare, megabytes, pick, tr  # noqa: E402
 
 SLOT_INFO = {
-    "icons": ("Icon", "applications-graphics-symbolic"),
-    "cursor": ("Con trỏ chuột", "input-mouse-symbolic"),
-    "wallpaper": ("Hình nền", "preferences-desktop-wallpaper-symbolic"),
-    "taskbar": ("Thanh tác vụ", "view-app-grid-symbolic"),
-    "topbar": ("Thanh trên", "go-top-symbolic"),
-    "start-button": ("Nút Start", "starred-symbolic"),
-    "start-menu": ("Menu Start", "view-grid-symbolic"),
+    "icons": (tr("Icon"), "applications-graphics-symbolic"),
+    "cursor": (tr("Con trỏ chuột"), "input-mouse-symbolic"),
+    "wallpaper": (tr("Hình nền"), "preferences-desktop-wallpaper-symbolic"),
+    "taskbar": (tr("Thanh tác vụ"), "view-app-grid-symbolic"),
+    "topbar": (tr("Thanh trên"), "go-top-symbolic"),
+    "start-button": (tr("Nút Start"), "starred-symbolic"),
+    "start-menu": (tr("Menu Start"), "view-grid-symbolic"),
     "control-center": ("Control Center", "emblem-system-symbolic"),
-    "today": ("Hôm nay", "x-office-calendar-symbolic"),
-    "clock": ("Đồng hồ", "preferences-system-time-symbolic"),
-    "windows": ("Cửa sổ", "focus-windows-symbolic"),
-    "files": ("Tệp", "folder-symbolic"),
+    "today": (tr("Hôm nay"), "x-office-calendar-symbolic"),
+    "clock": (tr("Đồng hồ"), "preferences-system-time-symbolic"),
+    "windows": (tr("Cửa sổ"), "focus-windows-symbolic"),
+    "files": (tr("Tệp"), "folder-symbolic"),
 }
 POINTERS = ("left_ptr", "hand2", "xterm", "watch")  # what a cursor module's card shows; tools/previews.py draws the same
 PAGE_ORDER = ["presets", "taskbar", "start-button", "start-menu", "control-center", "topbar", "today", "clock",
@@ -47,7 +48,7 @@ XFCE = engine.desktop() == "xfce"
 PAGES = [k for k in PAGE_ORDER if not (XFCE and k in engine.XFCE_SLOTS_OFF)]
 KEEP_SECONDS = 15  # "Giữ giao diện này?" after a big change (engine.big_change)
 LOOK_FILE = ".caramos-look"
-KINDS = {"themes": "cửa sổ", "icons": "icon và con trỏ chuột"}
+KINDS = {"themes": tr("cửa sổ"), "icons": tr("icon và con trỏ chuột")}
 # CaramOS's root helper for "Máy này": engine.py system set|clear, with its own polkit message. From a checkout, the
 # engine itself through pkexec.
 SYSTEM_HELPER = pathlib.Path("/usr/share/caramos-ota/look-system/caramos-look-system-helper")
@@ -103,15 +104,9 @@ def xcursor_pixbuf(path, want=32):
         return None
 
 
-def vi(d):
-    if isinstance(d, dict):
-        return d.get("vi") or d.get("en") or ""
-    return str(d or "")
-
-
 class Window(Adw.ApplicationWindow):
     def __init__(self, app):
-        super().__init__(application=app, title="Tùy biến", default_width=1180, default_height=780)
+        super().__init__(application=app, title=tr("Tùy biến"), default_width=1180, default_height=780)
         self.mods = engine.load_modules()
         self.presets = {p.stem: engine.load_preset(p.stem) for p in sorted(engine.PRESETS.glob("*.json"))}
         self.state = self._initial_state()
@@ -131,17 +126,17 @@ class Window(Adw.ApplicationWindow):
         self.split = Adw.NavigationSplitView(min_sidebar_width=300, max_sidebar_width=340, sidebar_width_fraction=0.3)
         self.sidebar = Gtk.ListBox(css_classes=["navigation-sidebar"])
         self.sidebar.connect("row-selected", self._on_page)
-        side_page = Adw.NavigationPage(title="Tùy biến")
+        side_page = Adw.NavigationPage(title=tr("Tùy biến"))
         side_view = Adw.ToolbarView()
         side_header = Adw.HeaderBar()
-        self.undo_btn = Gtk.Button(icon_name="edit-undo-symbolic", tooltip_text="Hoàn tác")
-        self.undo_btn.update_property([Gtk.AccessibleProperty.LABEL], ["Hoàn tác"])
+        self.undo_btn = Gtk.Button(icon_name="edit-undo-symbolic", tooltip_text=tr("Hoàn tác"))
+        self.undo_btn.update_property([Gtk.AccessibleProperty.LABEL], [tr("Hoàn tác")])
         self.undo_btn.connect("clicked", lambda _b: self._undo())
         menu, files, own, about = Gio.Menu(), Gio.Menu(), Gio.Menu(), Gio.Menu()
-        files.append("Lưu kiểu hiện tại thành tệp…", "win.save-look")
-        files.append("Mở tệp kiểu…", "win.open-look")
-        own.append("Về mặc định CaramOS", "win.restore-own")
-        about.append("Giới thiệu và ghi công", "win.about")
+        files.append(tr("Lưu kiểu hiện tại thành tệp…"), "win.save-look")
+        files.append(tr("Mở tệp kiểu…"), "win.open-look")
+        own.append(tr("Về mặc định CaramOS"), "win.restore-own")
+        about.append(tr("Giới thiệu và ghi công"), "win.about")
         for section in (files, own, about):
             menu.append_section(None, section)
         menu_btn = Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu, primary=True, tooltip_text="Menu")
@@ -165,7 +160,7 @@ class Window(Adw.ApplicationWindow):
         header = Adw.HeaderBar()
         self.status = Gtk.Label(css_classes=["dim-label"])
         self.spinner = Gtk.Spinner()
-        self.apply_btn = Gtk.Button(label="Áp dụng", css_classes=["suggested-action"], sensitive=False)
+        self.apply_btn = Gtk.Button(label=tr("Áp dụng"), css_classes=["suggested-action"], sensitive=False)
         self.apply_btn.connect("clicked", self._apply)
         header.pack_end(self.apply_btn)
         header.pack_end(self.spinner)
@@ -174,22 +169,22 @@ class Window(Adw.ApplicationWindow):
         self.toasts = Adw.ToastOverlay(vexpand=True)
         self.keep_bar = Gtk.Revealer(transition_type=Gtk.RevealerTransitionType.SLIDE_DOWN)
         bar = Gtk.Box(spacing=8, css_classes=["keep-bar"])
-        bar.append(Gtk.Label(label="Giữ giao diện này?", xalign=0, hexpand=True, css_classes=["heading"]))
+        bar.append(Gtk.Label(label=tr("Giữ giao diện này?"), xalign=0, hexpand=True, css_classes=["heading"]))
         self.back_btn = Gtk.Button()
         self.back_btn.connect("clicked", lambda _b: self._go_back())
-        keep_btn = Gtk.Button(label="Giữ", css_classes=["suggested-action"])
+        keep_btn = Gtk.Button(label=tr("Giữ"), css_classes=["suggested-action"])
         keep_btn.connect("clicked", lambda _b: self._keep())
         bar.append(self.back_btn)
         bar.append(keep_btn)
         self.keep_bar.set_child(bar)
         # What a .caramos-look file asked for that this computer does not have (engine.read_look_file).
-        self.file_banner = Adw.Banner(button_label="Đóng")
+        self.file_banner = Adw.Banner(button_label=tr("Đóng"))
         self.file_banner.connect("button-clicked", lambda b: b.set_revealed(False))
-        self.lock_banner = Adw.Banner(title="Máy này do quản trị đặt giao diện, nên không đổi được ở đây.",
+        self.lock_banner = Adw.Banner(title=tr("Máy này do quản trị đặt giao diện, nên không đổi được ở đây."),
                                       revealed=self.locked)
         # Parts changed outside Tùy biến (engine.by_hand): kept until picked again here, or the look takes them back.
         self.hand = {}
-        self.hand_banner = Adw.Banner(button_label="Theo kiểu")
+        self.hand_banner = Adw.Banner(button_label=tr("Theo kiểu"))
         self.hand_banner.connect("button-clicked", lambda _b: self._follow_look())
         content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         content.append(self.lock_banner)
@@ -203,7 +198,7 @@ class Window(Adw.ApplicationWindow):
         self.set_content(self.split)
 
         for key in PAGES:
-            title, icon = ("Chọn nhanh", "view-paged-symbolic") if key == "presets" else SLOT_INFO[key]
+            title, icon = (tr("Chọn nhanh"), "view-paged-symbolic") if key == "presets" else SLOT_INFO[key]
             box = Gtk.Box(spacing=12, margin_top=8, margin_bottom=8, margin_start=6, margin_end=6)
             box.append(Gtk.Image(icon_name=icon))
             label = Gtk.Label(label=title, xalign=0, hexpand=True)
@@ -215,7 +210,7 @@ class Window(Adw.ApplicationWindow):
             self.sidebar.append(row)
         box = Gtk.Box(spacing=12, margin_top=8, margin_bottom=8, margin_start=6, margin_end=6)
         box.append(Gtk.Image(icon_name="computer-symbolic"))
-        box.append(Gtk.Label(label="Máy này", xalign=0, hexpand=True))
+        box.append(Gtk.Label(label=tr("Máy này"), xalign=0, hexpand=True))
         row = Gtk.ListBoxRow(child=box, css_classes=["machine-row"])
         row.key = "machine"
         row.sub = Gtk.Label(css_classes=["dim-label", "caption"], xalign=1)
@@ -277,10 +272,10 @@ class Window(Adw.ApplicationWindow):
         self.hand = {} if self.locked else engine.by_hand()
         names = [SLOT_INFO[s][0] for s in engine.HAND if s in self.hand]
         if names:
-            listed = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " và " + names[-1]
-            these = "phần đó" if len(names) == 1 else "các phần đó"
-            self.hand_banner.set_title(f"Bạn đã tự đổi {listed} ngoài Tùy biến. Đổi phần khác ở đây thì {these} "
-                                       "vẫn giữ nguyên.")
+            listed = names[0] if len(names) == 1 else ", ".join(names[:-1]) + tr(" và ") + names[-1]
+            these = tr("phần đó") if len(names) == 1 else tr("các phần đó")
+            self.hand_banner.set_title(tr("Bạn đã tự đổi {listed} ngoài Tùy biến. Đổi phần khác ở đây thì {these} "
+                                          "vẫn giữ nguyên.").format(listed=listed, these=these))
         self.hand_banner.set_revealed(bool(names))
         self._refresh_sidebar()
         if set(self.hand) != before and self.sidebar.get_selected_row() is not None:
@@ -295,18 +290,18 @@ class Window(Adw.ApplicationWindow):
 
         def done(code, _err):
             if code == 0:
-                self.toasts.add_toast(Adw.Toast(title="Đã áp dụng"))
+                self.toasts.add_toast(Adw.Toast(title=tr("Đã áp dụng")))
             else:
-                self.toasts.add_toast(Adw.Toast(title="Không áp dụng được, xem nhật ký"))
+                self.toasts.add_toast(Adw.Toast(title=tr("Không áp dụng được, xem nhật ký")))
             self._check_hand()
             self._sync_buttons()
-        self._run_engine(["apply"], json.dumps(data, ensure_ascii=False), "Đang áp dụng…", done)
+        self._run_engine(["apply"], json.dumps(data, ensure_ascii=False), tr("Đang áp dụng…"), done)
 
     def _changed(self):
         self.state["edited"] = True
         self.dirty = True
         self._sync_buttons()
-        self.status.set_label("Có thay đổi chưa áp dụng")
+        self.status.set_label(tr("Có thay đổi chưa áp dụng"))
         self._refresh_sidebar()
 
     def _sync_buttons(self):
@@ -353,13 +348,13 @@ class Window(Adw.ApplicationWindow):
         while (row := self.sidebar.get_row_at_index(i)) is not None:
             if row.key == "presets":
                 p = self.presets.get(self.state["preset"])
-                name = vi(p["name"]).replace(" sáng", "").replace(" tối", "") if p else ""
-                row.sub.set_label(name + (" (đã chỉnh)" if self.state["edited"] else ""))
+                name = bare(pick(p["name"])) if p else ""
+                row.sub.set_label(name + (tr(" (đã chỉnh)") if self.state["edited"] else ""))
             elif row.key == "machine":
                 look, _locked = engine.system_look()
                 row.sub.set_label(self._name_of(look) if look else "")
             elif row.key in self._kept():
-                row.sub.set_label("Bạn tự đổi")
+                row.sub.set_label(tr("Bạn tự đổi"))
             else:
                 row.sub.set_label(self._summary(row.key, sel[row.key]))
             i += 1
@@ -367,16 +362,16 @@ class Window(Adw.ApplicationWindow):
     def _summary(self, slot, chosen):
         """What the sidebar shows for a part: the module's name, or its main value when the name says nothing."""
         m = self.mods[slot][chosen["use"]]
-        name = vi(m["name"])
+        name = pick(m["name"])
         if slot == "wallpaper":
-            return "CaramOS" if chosen.get("file") == "caramos" else pathlib.Path(chosen.get("file", "")).stem
+            return "CaramOS" if chosen.get("file") == "caramos" else tr(pathlib.Path(chosen.get("file", "")).stem)
         opts = m.get("options", [])
         if name.lower() != SLOT_INFO[slot][0].lower() and not any(o["type"] == "image" for o in opts):
             return name
         for o in sorted(opts, key=lambda o: o["type"] != "image"):
             if o["type"] in ("choice", "image"):
-                return next((vi(c["label"]) for c in o["choices"] if c["value"] == chosen.get(o["key"])), name)
-        return "Có"
+                return next((pick(c["label"]) for c in o["choices"] if c["value"] == chosen.get(o["key"])), name)
+        return tr("Có")
 
     # ------------------------------------------------------------ pages
     def _on_page(self, box, row):
@@ -385,10 +380,10 @@ class Window(Adw.ApplicationWindow):
         page = Adw.PreferencesPage()
         if row.key == "presets":
             self._presets_page(page)
-            self.content_page.set_title("Chọn nhanh")
+            self.content_page.set_title(tr("Chọn nhanh"))
         elif row.key == "machine":
             self._machine_page(page)
-            self.content_page.set_title("Máy này")
+            self.content_page.set_title(tr("Máy này"))
         else:
             self._slot_page(page, row.key)
             self.content_page.set_title(SLOT_INFO[row.key][0])
@@ -414,9 +409,9 @@ class Window(Adw.ApplicationWindow):
         self._on_page(self.sidebar, row)
 
     def _presets_page(self, page):
-        g = Adw.PreferencesGroup(title="Bạn quen dùng máy nào?",
-                                 description="Bấm một kiểu để chọn sẵn mọi phần cho giống máy đó. Sau đó đổi phần nào "
-                                             "cũng được, ví dụ giữ kiểu Windows mà vẫn bật Thanh trên.")
+        g = Adw.PreferencesGroup(title=tr("Bạn quen dùng máy nào?"),
+                                 description=tr("Bấm một kiểu để chọn sẵn mọi phần cho giống máy đó. Sau đó đổi phần nào "
+                                                "cũng được, ví dụ giữ kiểu Windows mà vẫn bật Thanh trên."))
         first = None
         base = {}
         for pid, p in self.presets.items():
@@ -427,16 +422,16 @@ class Window(Adw.ApplicationWindow):
             first = first or check
             cur = (self.state["preset"] or "").rsplit("-", 1)[0] if (self.state["preset"] or "").endswith(("-light", "-dark")) else self.state["preset"]
             check.set_active(stem == cur)
-            row = Adw.ActionRow(title=vi(p["name"]).replace(" sáng", "").replace(" tối", ""), activatable_widget=check)
+            row = Adw.ActionRow(title=bare(pick(p["name"])), activatable_widget=check)
             # On Xfce a look has no Hôm nay and no Control Center of its own: its line says what it does there.
-            row.set_subtitle(vi(p.get("summary_xfce") if XFCE and p.get("summary_xfce") else p.get("summary", "")))
+            row.set_subtitle(pick(p.get("summary_xfce") if XFCE and p.get("summary_xfce") else p.get("summary", "")))
             row.add_prefix(check)
             check.connect("toggled", self._pick_preset, stem)
             g.add(row)
         page.add(g)
-        g2 = Adw.PreferencesGroup(title="Sáng hay tối")
+        g2 = Adw.PreferencesGroup(title=tr("Sáng hay tối"))
         first = None
-        for v, name in (("light", "Sáng"), ("dark", "Tối")):
+        for v, name in (("light", tr("Sáng")), ("dark", tr("Tối"))):
             check = Gtk.CheckButton(group=first, valign=Gtk.Align.CENTER, active=self.state["variant"] == v)
             first = first or check
             row = Adw.ActionRow(title=name, activatable_widget=check)
@@ -445,13 +440,14 @@ class Window(Adw.ApplicationWindow):
             g2.add(row)
         page.add(g2)
         sel = self._sel()
-        g3 = Adw.PreferencesGroup(title="Từng phần đang chọn", description="Bấm vào một phần để đổi riêng phần đó.")
+        g3 = Adw.PreferencesGroup(title=tr("Từng phần đang chọn"),
+                                  description=tr("Bấm vào một phần để đổi riêng phần đó."))
         for i, key in enumerate(PAGES):
             if key == "presets":
                 continue
             row = Adw.ActionRow(title=SLOT_INFO[key][0], activatable=True, css_classes=["part-row"])
             row.add_prefix(Gtk.Image(icon_name=SLOT_INFO[key][1]))
-            row.add_suffix(Gtk.Label(label="Bạn tự đổi" if key in self._kept() else self._summary(key, sel[key]),
+            row.add_suffix(Gtk.Label(label=tr("Bạn tự đổi") if key in self._kept() else self._summary(key, sel[key]),
                                      css_classes=["dim-label"]))
             row.add_suffix(Gtk.Image(icon_name="go-next-symbolic"))
             row.connect("activated", lambda _r, n=i: self.sidebar.select_row(self.sidebar.get_row_at_index(n)))
@@ -485,12 +481,13 @@ class Window(Adw.ApplicationWindow):
         if any("preview_icons" in m or "preview_cursor" in m for m in mods.values()):
             page.add(self._preview_group(slot, mods, sel["use"]))
         elif len(mods) > 1:
-            g = Adw.PreferencesGroup(title="Kiểu")
+            g = Adw.PreferencesGroup(title=tr("Kiểu"))
             first = None
             for mid, m in mods.items():
                 check = Gtk.CheckButton(group=first, valign=Gtk.Align.CENTER, active=mid == sel["use"])
                 first = first or check
-                row = Adw.ActionRow(title=vi(m["name"]), subtitle=vi(m.get("description", "")), activatable_widget=check)
+                row = Adw.ActionRow(title=pick(m["name"]), subtitle=pick(m.get("description", "")),
+                                    activatable_widget=check)
                 row.add_prefix(check)
                 check.connect("toggled", self._pick_module, slot, mid)
                 g.add(row)
@@ -500,7 +497,7 @@ class Window(Adw.ApplicationWindow):
         basic = [o for o in opts if not o.get("advanced")]
         adv = [o for o in opts if o.get("advanced")]
         if basic:
-            g = Adw.PreferencesGroup(title="Tùy chỉnh" if len(mods) > 1 else "")
+            g = Adw.PreferencesGroup(title=tr("Tùy chỉnh") if len(mods) > 1 else "")
             for o in basic:
                 g.add(self._option_row(slot, o, sel[o["key"]]))
             page.add(g)
@@ -508,13 +505,13 @@ class Window(Adw.ApplicationWindow):
             page.add(self._motion_group())
         if adv:
             g = Adw.PreferencesGroup()
-            exp = Adw.ExpanderRow(title="Nâng cao")
+            exp = Adw.ExpanderRow(title=tr("Nâng cao"))
             for o in adv:
                 exp.add_row(self._option_row(slot, o, sel[o["key"]]))
             g.add(exp)
             page.add(g)
         if not opts and len(mods) <= 1 and slot != "windows":
-            g = Adw.PreferencesGroup(description="Phần này không có gì để chỉnh.")
+            g = Adw.PreferencesGroup(description=tr("Phần này không có gì để chỉnh."))
             page.add(g)
 
     def _motion_group(self):
@@ -524,10 +521,10 @@ class Window(Adw.ApplicationWindow):
         choice = choice if choice in motion.CHOICES else "auto"
         m = motion.machine()
         level, reason = motion.auto_level(m)
-        g = Adw.PreferencesGroup(title="Hiệu ứng chuyển động",
-                                 description="Đổi là có tác dụng ngay, không cần bấm Áp dụng.")
+        g = Adw.PreferencesGroup(title=tr("Hiệu ứng chuyển động"),
+                                 description=tr("Đổi là có tác dụng ngay, không cần bấm Áp dụng."))
         subtitles = {"auto": motion.why(level, reason, m), "full": "",
-                     "light": "Bỏ hiệu ứng mở, đóng, thu nhỏ cửa sổ", "off": "Không có hiệu ứng nào"}
+                     "light": tr("Bỏ hiệu ứng mở, đóng, thu nhỏ cửa sổ"), "off": tr("Không có hiệu ứng nào")}
         first = None
         for c in motion.CHOICES:
             check = Gtk.CheckButton(group=first, valign=Gtk.Align.CENTER, active=c == choice)
@@ -535,7 +532,7 @@ class Window(Adw.ApplicationWindow):
             row = Adw.ActionRow(title=motion.NAMES[c], subtitle=subtitles[c], activatable_widget=check)
             row.add_prefix(check)
             if c == "auto" and reason == "driver" and motion.DRIVER_CHECK.exists():
-                btn = Gtk.Button(label="Kiểm tra driver", valign=Gtk.Align.CENTER)
+                btn = Gtk.Button(label=tr("Kiểm tra driver"), valign=Gtk.Align.CENTER)
                 btn.connect("clicked", lambda _b: subprocess.Popen([str(motion.DRIVER_CHECK)], start_new_session=True))
                 row.add_suffix(btn)
             check.connect("toggled", self._pick_motion, c)
@@ -560,25 +557,26 @@ class Window(Adw.ApplicationWindow):
             if toast or not ok:
                 name = motion.NAMES[choice]
                 if choice == "auto":
-                    name += f" (mức {motion.NAMES[motion.load().get('level', 'full')].lower()})"
+                    name += tr(" (mức {level})").format(level=motion.NAMES[motion.load().get('level', 'full')].lower())
                 GLib.idle_add(lambda: self.toasts.add_toast(Adw.Toast(
-                    title=f"Hiệu ứng chuyển động: {name}" if ok else
-                    "Không đổi được hiệu ứng chuyển động, xem nhật ký")) and False)
+                    title=tr("Hiệu ứng chuyển động: {name}").format(name=name) if ok else
+                    tr("Không đổi được hiệu ứng chuyển động, xem nhật ký"))) and False)
             if rerender:
                 GLib.idle_add(lambda: self._rerender() and False)
         threading.Thread(target=work, daemon=True).start()
 
     def _preview_group(self, slot, mods, current):
-        g = Adw.PreferencesGroup(title="Chọn bộ " + SLOT_INFO[slot][0].lower())
+        g = Adw.PreferencesGroup(title=tr("Chọn bộ {part}").format(part=SLOT_INFO[slot][0].lower()))
         flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=2, min_children_per_line=1,
                            column_spacing=8, row_spacing=8, homogeneous=True)
         cards = []
         variant = self.state["variant"]
         for mid, m in mods.items():
             card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, css_classes=["pick", "card"])
-            card.append(Gtk.Label(label=vi(m["name"]), xalign=0, css_classes=["heading"], margin_start=6, margin_top=4))
+            card.append(Gtk.Label(label=pick(m["name"]), xalign=0, css_classes=["heading"], margin_start=6,
+                                  margin_top=4))
             if m.get("description"):
-                card.append(Gtk.Label(label=vi(m["description"]), xalign=0, css_classes=["dim-label", "caption"],
+                card.append(Gtk.Label(label=pick(m["description"]), xalign=0, css_classes=["dim-label", "caption"],
                                       margin_start=6))
             strip = Gtk.Box(spacing=10, css_classes=["strip"], margin_start=6, margin_bottom=6, margin_end=6)
             # The caramos-* sets come only once a look uses them (download.py): until then, pictures made by
@@ -648,13 +646,13 @@ class Window(Adw.ApplicationWindow):
 
     def _option_row(self, slot, o, value):
         t = o["type"]
-        title = vi(o["label"])
+        title = pick(o["label"])
         if t == "switch":
             row = Adw.SwitchRow(title=title, active=bool(value))
             row.connect("notify::active", lambda r, _p: self._set(slot, o["key"], r.get_active()))
             return row
         if t == "choice":
-            labels = [vi(c["label"]) for c in o["choices"]]
+            labels = [pick(c["label"]) for c in o["choices"]]
             values = [c["value"] for c in o["choices"]]
             row = Adw.ComboRow(title=title, model=Gtk.StringList.new(labels))
             row.set_selected(values.index(value) if value in values else 0)
@@ -700,7 +698,7 @@ class Window(Adw.ApplicationWindow):
         row = Adw.PreferencesRow(activatable=False)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin_top=12, margin_bottom=12,
                       margin_start=12, margin_end=12)
-        box.append(Gtk.Label(label=vi(o["label"]), xalign=0))
+        box.append(Gtk.Label(label=pick(o["label"]), xalign=0))
         flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=6, min_children_per_line=3,
                            column_spacing=6, row_spacing=6, homogeneous=True)
         frames = []
@@ -713,7 +711,7 @@ class Window(Adw.ApplicationWindow):
             tile = Gtk.Box(css_classes=["logo-tile"], halign=Gtk.Align.CENTER)
             tile.append(Gtk.Image(paintable=Gdk.Texture.new_for_pixbuf(pb), pixel_size=48))
             frame.append(tile)
-            frame.append(Gtk.Label(label=vi(c["label"]), css_classes=["caption"]))
+            frame.append(Gtk.Label(label=pick(c["label"]), css_classes=["caption"]))
             if c["value"] == value:
                 frame.add_css_class("picked")
             click = Gtk.GestureClick()
@@ -735,7 +733,7 @@ class Window(Adw.ApplicationWindow):
         row = Adw.PreferencesRow(activatable=False)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin_top=12, margin_bottom=12,
                       margin_start=12, margin_end=12)
-        box.append(Gtk.Label(label=vi(o["label"]), xalign=0))
+        box.append(Gtk.Label(label=pick(o["label"]), xalign=0))
         flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=4, min_children_per_line=2,
                            column_spacing=6, row_spacing=6, homogeneous=True)
         folder = engine.HERE / o["folder"]
@@ -747,7 +745,7 @@ class Window(Adw.ApplicationWindow):
             pic.set_size_request(200, 113)
             frame = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, css_classes=["thumb-frame"])
             frame.append(pic)
-            frame.append(Gtk.Label(label=f.stem, css_classes=["caption"]))
+            frame.append(Gtk.Label(label=tr(f.stem), css_classes=["caption"]))  # the wallpapers' names are in en.json
             if f.name == value:
                 frame.add_css_class("picked")
             click = Gtk.GestureClick()
@@ -778,10 +776,10 @@ class Window(Adw.ApplicationWindow):
         def done(code, err):
             if code == engine.DOWNLOAD_FAILED:
                 msg = next((ln[len("download-error "):] for ln in reversed(err.splitlines())
-                            if ln.startswith("download-error ")), "Không tải được phần còn thiếu của kiểu này.")
+                            if ln.startswith("download-error ")), tr("Không tải được phần còn thiếu của kiểu này."))
                 self.toasts.add_toast(Adw.Toast(title=msg, timeout=8))
             elif code != 0:
-                self.toasts.add_toast(Adw.Toast(title="Không áp dụng được, xem nhật ký"))
+                self.toasts.add_toast(Adw.Toast(title=tr("Không áp dụng được, xem nhật ký")))
             else:
                 self.dirty = False
                 self.applied = data
@@ -790,11 +788,11 @@ class Window(Adw.ApplicationWindow):
                 if big:
                     self._ask_keep()
                 else:
-                    self.toasts.add_toast(Adw.Toast(title="Đã áp dụng"))
+                    self.toasts.add_toast(Adw.Toast(title=tr("Đã áp dụng")))
             self._sync_buttons()
 
         # Xfce: a look that moves the bars restarts xfce4-panel (design 7.12): say so before it happens.
-        status = "Đang áp dụng… Thanh tác vụ sẽ chớp một lần." if XFCE and big else "Đang áp dụng…"
+        status = tr("Đang áp dụng… Thanh tác vụ sẽ chớp một lần.") if XFCE and big else tr("Đang áp dụng…")
         self._run_engine(["apply"], json.dumps(data, ensure_ascii=False), status, done)
 
     def _run_engine(self, args, data, status, done, command=None):
@@ -834,8 +832,8 @@ class Window(Adw.ApplicationWindow):
         return False
 
     def _downloading(self, done, total):
-        mb = lambda n: f"{n / 1e6:.1f}".replace(".", ",")  # noqa: E731
-        self.status.set_label(f"Đang tải phần còn thiếu của kiểu này… {mb(done)} / {mb(total)} MB")
+        self.status.set_label(tr("Đang tải phần còn thiếu của kiểu này… {done} / {total} MB").format(
+            done=megabytes(done), total=megabytes(total)))
         return False
 
     # ------------------------------------------------------------ Máy này (design 7.18)
@@ -846,51 +844,51 @@ class Window(Adw.ApplicationWindow):
             return "CaramOS"
         p = self.presets.get(look.get("preset") or "")
         if not p:
-            return "Kiểu riêng"
-        name = vi(p["name"]).replace(" sáng", "").replace(" tối", "")
+            return tr("Kiểu riêng")
+        name = bare(pick(p["name"]))
         try:
             own = engine.resolve(self.mods, p["modules"], look.get("variant", "light"))
             mine = engine.resolve(self.mods, look.get("modules") or {}, look.get("variant", "light"))
         except Exception:  # a part this version no longer has
             return name
-        return name + (" (đã chỉnh)" if own != mine else "")
+        return name + (tr(" (đã chỉnh)") if own != mine else "")
 
     def _machine_page(self, page):
         look, locked = engine.system_look()
         mine = self._active_record()
         group = Adw.PreferencesGroup(
-            title="Giao diện cho mọi tài khoản",
-            description="Cho phòng máy và văn phòng: mọi tài khoản trên máy này dùng chung một giao diện. "
-                        "Mỗi việc ở đây cần mật khẩu quản trị.")
-        now = Adw.ActionRow(title="Đang đặt", subtitle=(
-            f"{self._name_of(look)}, có khoá" if look and locked else self._name_of(look) if look
-            else "Chưa đặt. Mỗi tài khoản tự chọn giao diện của mình."))
+            title=tr("Giao diện cho mọi tài khoản"),
+            description=tr("Cho phòng máy và văn phòng: mọi tài khoản trên máy này dùng chung một giao diện. "
+                           "Mỗi việc ở đây cần mật khẩu quản trị."))
+        now = Adw.ActionRow(title=tr("Đang đặt"), subtitle=(
+            tr("{name}, có khoá").format(name=self._name_of(look)) if look and locked else self._name_of(look) if look
+            else tr("Chưa đặt. Mỗi tài khoản tự chọn giao diện của mình.")))
         now.add_prefix(Gtk.Image(icon_name="computer-symbolic"))
         group.add(now)
-        set_row = Adw.ActionRow(title="Đặt giao diện đang dùng cho mọi tài khoản",
-                                subtitle="Có thay đổi chưa áp dụng: bấm Áp dụng trước." if self.dirty else
-                                f"Đang dùng: {self._name_of(mine)}. Mỗi tài khoản nhận giao diện này ở lần đăng "
-                                "nhập sau, tài khoản mới nhận ngay.")
-        set_btn = Gtk.Button(label="Đặt cho mọi tài khoản", valign=Gtk.Align.CENTER,
+        set_row = Adw.ActionRow(title=tr("Đặt giao diện đang dùng cho mọi tài khoản"),
+                                subtitle=tr("Có thay đổi chưa áp dụng: bấm Áp dụng trước.") if self.dirty else
+                                tr("Đang dùng: {name}. Mỗi tài khoản nhận giao diện này ở lần đăng "
+                                   "nhập sau, tài khoản mới nhận ngay.").format(name=self._name_of(mine)))
+        set_btn = Gtk.Button(label=tr("Đặt cho mọi tài khoản"), valign=Gtk.Align.CENTER,
                              sensitive=not self.dirty and not self.applying)
         set_row.add_suffix(set_btn)
         group.add(set_row)
-        lock_row = Adw.SwitchRow(title="Khoá, không cho đổi", active=locked,
-                                 subtitle="Tài khoản không phải quản trị không đổi được giao diện trong Tùy biến. "
-                                          "Đổi ở chỗ khác thì lần đăng nhập sau sẽ trở lại.")
+        lock_row = Adw.SwitchRow(title=tr("Khoá, không cho đổi"), active=locked,
+                                 subtitle=tr("Tài khoản không phải quản trị không đổi được giao diện trong Tùy biến. "
+                                             "Đổi ở chỗ khác thì lần đăng nhập sau sẽ trở lại."))
         group.add(lock_row)
         set_btn.connect("clicked", lambda _b: self._set_for_all(self._file_json(mine), lock_row.get_active()))
 
         def lock_changed(row, _pspec):
             if look and row.get_active() != locked:  # set already: the same look, with or without the lock
                 self._set_for_all(engine.SYSTEM_LOOK.read_text(encoding="utf-8"), row.get_active(),
-                                  "Đã khoá giao diện cho mọi tài khoản" if row.get_active() else
-                                  "Đã bỏ khoá: mỗi tài khoản lại tự đổi được giao diện")
+                                  tr("Đã khoá giao diện cho mọi tài khoản") if row.get_active() else
+                                  tr("Đã bỏ khoá: mỗi tài khoản lại tự đổi được giao diện"))
         lock_row.connect("notify::active", lock_changed)
         if look:
-            clear_row = Adw.ActionRow(title="Bỏ đặt cho mọi tài khoản",
-                                      subtitle="Mỗi tài khoản giữ giao diện đang có và tự đổi được.")
-            clear_btn = Gtk.Button(label="Bỏ đặt", valign=Gtk.Align.CENTER, css_classes=["destructive-action"],
+            clear_row = Adw.ActionRow(title=tr("Bỏ đặt cho mọi tài khoản"),
+                                      subtitle=tr("Mỗi tài khoản giữ giao diện đang có và tự đổi được."))
+            clear_btn = Gtk.Button(label=tr("Bỏ đặt"), valign=Gtk.Align.CENTER, css_classes=["destructive-action"],
                                    sensitive=not self.applying)
             clear_btn.connect("clicked", lambda _b: self._clear_for_all())
             clear_row.add_suffix(clear_btn)
@@ -903,14 +901,15 @@ class Window(Adw.ApplicationWindow):
         now, have = engine.boot_screen()
         if len(have) < 2:  # a computer without CaramOS's two boot screens (caramos-ota before 1.6.0, a checkout)
             return
-        group = Adw.PreferencesGroup(title="Màn khởi động", description="Hiện lúc bật và tắt máy, với mọi tài khoản.")
+        group = Adw.PreferencesGroup(title=tr("Màn khởi động"),
+                                     description=tr("Hiện lúc bật và tắt máy, với mọi tài khoản."))
         def toggled(check, key):
             if check.get_active() and key != engine.boot_screen()[0]:
                 self._set_boot(key)
 
         first, self.boot_checks = None, []
-        for key, title, subtitle in (("khe", "Khế động", "Năm cánh khế sáng lần lượt theo vòng"),
-                                     ("still", "Khế tĩnh", "Logo đứng yên, như các bản CaramOS trước 1.6")):
+        for key, title, subtitle in (("khe", tr("Khế động"), tr("Năm cánh khế sáng lần lượt theo vòng")),
+                                     ("still", tr("Khế tĩnh"), tr("Logo đứng yên, như các bản CaramOS trước 1.6"))):
             check = Gtk.CheckButton(active=now == key, valign=Gtk.Align.CENTER, sensitive=not self.applying)
             if first:
                 check.set_group(first)
@@ -928,16 +927,16 @@ class Window(Adw.ApplicationWindow):
 
         def done(code, err):
             if code == 0:
-                self.toasts.add_toast(Adw.Toast(title="Đã đổi màn khởi động. Bạn sẽ thấy ở lần bật máy sau.",
+                self.toasts.add_toast(Adw.Toast(title=tr("Đã đổi màn khởi động. Bạn sẽ thấy ở lần bật máy sau."),
                                                 timeout=6))
             elif code in PKEXEC_CANCELLED:
-                self.toasts.add_toast(Adw.Toast(title="Chưa đổi gì: cần mật khẩu quản trị"))
+                self.toasts.add_toast(Adw.Toast(title=tr("Chưa đổi gì: cần mật khẩu quản trị")))
             else:
-                self.toasts.add_toast(Adw.Toast(title=(err.strip().splitlines() or ["Chưa đổi được màn khởi động"])[-1],
+                self.toasts.add_toast(Adw.Toast(title=(err.strip().splitlines() or [tr("Chưa đổi được màn khởi động")])[-1],
                                                 timeout=8))
             self._machine_changed()  # the page again, as the computer has it
 
-        self._run_engine([], None, "Đang ghi màn khởi động… Máy yếu có thể mất một phút.", done,
+        self._run_engine([], None, tr("Đang ghi màn khởi động… Máy yếu có thể mất một phút."), done,
                          command=system_command("boot", which))
         for check in self.boot_checks:  # until it is written: the page comes again then (done)
             check.set_sensitive(False)
@@ -960,7 +959,7 @@ class Window(Adw.ApplicationWindow):
         return json.dumps({"schema": 1, "kind": engine.LOOK_FILE_KIND,
                            **{k: look[k] for k in engine.LOOK_KEYS if k in look}}, ensure_ascii=False)
 
-    def _set_for_all(self, data, lock, toast="Đã đặt giao diện cho mọi tài khoản"):
+    def _set_for_all(self, data, lock, toast=tr("Đã đặt giao diện cho mọi tài khoản")):
         if self.applying:
             return
 
@@ -968,20 +967,20 @@ class Window(Adw.ApplicationWindow):
             if code == 0:
                 engine.system_done_here()  # this account has it already: nothing to apply at its next login
                 names = [SLOT_INFO[s][0] if s in SLOT_INFO else s for s in self.dropped]
-                self.toasts.add_toast(Adw.Toast(title=toast + (f" (trừ {', '.join(names)}: máy này không có)"
-                                                               if names else ""), timeout=6))
+                self.toasts.add_toast(Adw.Toast(title=toast + (tr(" (trừ {names}: máy này không có)").format(
+                    names=", ".join(names)) if names else ""), timeout=6))
             elif code in PKEXEC_CANCELLED:
-                self.toasts.add_toast(Adw.Toast(title="Chưa đổi gì: cần mật khẩu quản trị"))
+                self.toasts.add_toast(Adw.Toast(title=tr("Chưa đổi gì: cần mật khẩu quản trị")))
             elif code == engine.DOWNLOAD_FAILED:
                 msg = next((ln[len("download-error "):] for ln in reversed(err.splitlines())
-                            if ln.startswith("download-error ")), "Không tải được phần còn thiếu của kiểu này.")
+                            if ln.startswith("download-error ")), tr("Không tải được phần còn thiếu của kiểu này."))
                 self.toasts.add_toast(Adw.Toast(title=msg, timeout=8))
             else:
-                self.toasts.add_toast(Adw.Toast(title=(err.strip().splitlines() or ["Không đặt được"])[-1], timeout=8))
+                self.toasts.add_toast(Adw.Toast(title=(err.strip().splitlines() or [tr("Không đặt được")])[-1], timeout=8))
             self._machine_changed()
 
         args = ("set", "--lock") if lock else ("set",)
-        self._run_engine([], data, "Đang đặt cho mọi tài khoản…", done, command=system_command(*args))
+        self._run_engine([], data, tr("Đang đặt cho mọi tài khoản…"), done, command=system_command(*args))
 
     def _clear_for_all(self):
         if self.applying:
@@ -989,18 +988,18 @@ class Window(Adw.ApplicationWindow):
 
         def done(code, _err):
             if code == 0:
-                self.toasts.add_toast(Adw.Toast(title="Đã bỏ đặt. Mỗi tài khoản tự chọn giao diện của mình."))
+                self.toasts.add_toast(Adw.Toast(title=tr("Đã bỏ đặt. Mỗi tài khoản tự chọn giao diện của mình.")))
             elif code in PKEXEC_CANCELLED:
-                self.toasts.add_toast(Adw.Toast(title="Chưa đổi gì: cần mật khẩu quản trị"))
+                self.toasts.add_toast(Adw.Toast(title=tr("Chưa đổi gì: cần mật khẩu quản trị")))
             else:
-                self.toasts.add_toast(Adw.Toast(title="Không bỏ đặt được, xem nhật ký"))
+                self.toasts.add_toast(Adw.Toast(title=tr("Không bỏ đặt được, xem nhật ký")))
             self._machine_changed()
 
-        self._run_engine([], None, "Đang bỏ đặt…", done, command=system_command("clear"))
+        self._run_engine([], None, tr("Đang bỏ đặt…"), done, command=system_command("clear"))
 
     # ------------------------------------------------------------ the [≡] menu
     def _file_dialog(self, title):
-        f = Gtk.FileFilter(name="Tệp kiểu (.caramos-look)")
+        f = Gtk.FileFilter(name=tr("Tệp kiểu (.caramos-look)"))
         f.add_pattern(f"*{LOOK_FILE}")
         filters = Gio.ListStore.new(Gtk.FileFilter)
         filters.append(f)
@@ -1008,9 +1007,9 @@ class Window(Adw.ApplicationWindow):
 
     def _save_file(self):
         p = self.presets.get(self.state["preset"] or "")
-        name = "Kiểu của tôi" if self.state["edited"] or not p else \
-            vi(p["name"]).replace(" sáng", "").replace(" tối", "")
-        dialog = self._file_dialog("Lưu kiểu hiện tại thành tệp")
+        name = tr("Kiểu của tôi") if self.state["edited"] or not p else \
+            bare(pick(p["name"]))
+        dialog = self._file_dialog(tr("Lưu kiểu hiện tại thành tệp"))
         dialog.set_initial_name(name + LOOK_FILE)
         dialog.save(self, None, self._saved)
 
@@ -1022,17 +1021,18 @@ class Window(Adw.ApplicationWindow):
         if not path.suffix:  # "Lưu" with a bare name: the file manager knows the file by its ending
             path = path.with_name(path.name + LOOK_FILE)
             if path.exists():
-                self.toasts.add_toast(Adw.Toast(title=f"Đã có tệp {path.name}, hãy chọn tên khác", timeout=6))
+                self.toasts.add_toast(Adw.Toast(title=tr("Đã có tệp {name}, hãy chọn tên khác").format(name=path.name),
+                                                timeout=6))
                 return
         try:
             engine.export_look(self._data(), path)
         except OSError:
-            self.toasts.add_toast(Adw.Toast(title="Không lưu được tệp ở chỗ này"))
+            self.toasts.add_toast(Adw.Toast(title=tr("Không lưu được tệp ở chỗ này")))
             return
-        self.toasts.add_toast(Adw.Toast(title=f"Đã lưu {path.name}"))
+        self.toasts.add_toast(Adw.Toast(title=tr("Đã lưu {name}").format(name=path.name)))
 
     def _pick_file(self):
-        self._file_dialog("Mở tệp kiểu").open(self, None, self._picked)
+        self._file_dialog(tr("Mở tệp kiểu")).open(self, None, self._picked)
 
     def _picked(self, dialog, result):
         try:
@@ -1063,20 +1063,21 @@ class Window(Adw.ApplicationWindow):
         # The look in use (a file just saved, opened again): nothing to apply. Parts changed by hand would change back.
         self.dirty = bool(self.hand) or not engine.same_on_screen(self.mods, self._data(), self._active_record())
         self._sync_buttons()
-        self.status.set_label("Có thay đổi chưa áp dụng" if self.dirty else "")
+        self.status.set_label(tr("Có thay đổi chưa áp dụng") if self.dirty else "")
         self._refresh_sidebar()
         self.sidebar.select_row(self.sidebar.get_row_at_index(0))
         self._rerender()
         names = [SLOT_INFO[s][0] if s in SLOT_INFO else s for s in dropped]
-        names = " và ".join([", ".join(names[:-1]), names[-1]] if len(names) > 1 else names)
+        names = tr(" và ").join([", ".join(names[:-1]), names[-1]] if len(names) > 1 else names)
         p = self.presets.get(self.state["preset"] or "")
-        look_name = vi(p["name"]).replace(" sáng", "").replace(" tối", "") if p else "CaramOS"
-        self.file_banner.set_title(f"Máy này không có {names} mà tệp dùng, nên lấy phần của {look_name} thay vào."
-                                   if dropped else "")
+        look_name = bare(pick(p["name"])) if p else "CaramOS"
+        self.file_banner.set_title(tr("Máy này không có {names} mà tệp dùng, nên lấy phần của {look} thay vào.").format(
+            names=names, look=look_name) if dropped else "")
         self.file_banner.set_revealed(bool(dropped))
         name = pathlib.Path(path).name.removesuffix(LOOK_FILE)
-        self.toasts.add_toast(Adw.Toast(title=f"Đã mở “{name}”. Bấm Áp dụng để dùng kiểu này." if self.dirty else
-                                        f"Máy đang dùng đúng kiểu trong “{name}” rồi.", timeout=8))
+        self.toasts.add_toast(Adw.Toast(title=(tr("Đã mở “{name}”. Bấm Áp dụng để dùng kiểu này.") if self.dirty else
+                                               tr("Máy đang dùng đúng kiểu trong “{name}” rồi.")).format(name=name),
+                                        timeout=8))
 
     def _choose_own(self):
         own = next(k for k, p in self.presets.items() if p.get("restore"))
@@ -1112,12 +1113,13 @@ class Window(Adw.ApplicationWindow):
         page = Adw.PreferencesPage()
         top = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_bottom=6)
         top.append(Gtk.Image(icon_name="preferences-desktop-theme", pixel_size=96))
-        top.append(Gtk.Label(label="Tùy biến", css_classes=["title-1"]))
-        top.append(Gtk.Label(label=f"Phiên bản {source.get('version', 'đang phát triển').removeprefix('v')}",
+        top.append(Gtk.Label(label=tr("Tùy biến"), css_classes=["title-1"]))
+        top.append(Gtk.Label(label=tr("Phiên bản {version}").format(
+                             version=source.get('version', tr('đang phát triển')).removeprefix('v')),
                              css_classes=["dim-label"]))
-        top.append(Gtk.Label(label="Đổi giao diện CaramOS: chọn nhanh cả một kiểu, hoặc đổi từng phần như thanh tác "
-                                   "vụ, menu Start, icon, con trỏ chuột, hình nền.", wrap=True, justify=Gtk.Justification.CENTER,
-                             max_width_chars=44, margin_top=6))
+        top.append(Gtk.Label(label=tr("Đổi giao diện CaramOS: chọn nhanh cả một kiểu, hoặc đổi từng phần như thanh tác "
+                                      "vụ, menu Start, icon, con trỏ chuột, hình nền."),
+                             wrap=True, justify=Gtk.Justification.CENTER, max_width_chars=44, margin_top=6))
         head = Adw.PreferencesGroup()
         head.add(top)
         page.add(head)
@@ -1128,24 +1130,25 @@ class Window(Adw.ApplicationWindow):
             row.connect("activated", lambda _r: Gtk.UriLauncher(uri=uri).launch(self, None, None, None))
             group.add(row)
         repo = "https://github.com/VN-Linux-Family/caramos-looks"
-        made = Adw.PreferencesGroup(title="Dự án")
-        link(made, "VN Linux Family", "Mã nguồn của Tùy biến, giấy phép GPL-3.0", repo)
-        link(made, "Báo lỗi", "Trên GitHub; cũng có thể gửi qua Feedback & Help của CaramOS", repo + "/issues")
+        made = Adw.PreferencesGroup(title=tr("Dự án"))
+        link(made, "VN Linux Family", tr("Mã nguồn của Tùy biến, giấy phép GPL-3.0"), repo)
+        link(made, tr("Báo lỗi"), tr("Trên GitHub; cũng có thể gửi qua Feedback & Help của CaramOS"), repo + "/issues")
         page.add(made)
-        thanks = Adw.PreferencesGroup(title="Ghi công", description="Các bộ giao diện và icon lấy từ những dự án này, "
-                                                                     "CaramOS chỉnh lại cho hợp và giữ nguyên giấy phép.")
+        thanks = Adw.PreferencesGroup(title=tr("Ghi công"),
+                                      description=tr("Các bộ giao diện và icon lấy từ những dự án này, CaramOS chỉnh "
+                                                     "lại cho hợp và giữ nguyên giấy phép."))
         for c in credits:
             link(thanks, f"{c['name']}, {KINDS.get(c['kind'], c['kind'])}", f"{c['author']} · {c['license']}",
                  c["upstream"])
-        thanks.add(Adw.ActionRow(title="Logo khế, hình nền và các kiểu", subtitle="Dự án CaramOS · GPL-3.0",
+        thanks.add(Adw.ActionRow(title=tr("Logo khế, hình nền và các kiểu"), subtitle=tr("Dự án CaramOS · GPL-3.0"),
                                  use_markup=False))
         page.add(thanks)
         view = Adw.ToolbarView(content=page)
         view.add_top_bar(Adw.HeaderBar())
-        Adw.Dialog(title="Giới thiệu và ghi công", content_width=460, content_height=640, child=view).present(self)
+        Adw.Dialog(title=tr("Giới thiệu và ghi công"), content_width=460, content_height=640, child=view).present(self)
 
     # ------------------------------------------------------------ Hoàn tác and "Giữ giao diện này?"
-    def _undo(self, args=("undo",), toast="Đã quay lại giao diện trước", then=None):
+    def _undo(self, args=("undo",), toast=tr("Đã quay lại giao diện trước"), then=None):
         if self.applying:
             return
         self._stop_asking()
@@ -1156,23 +1159,23 @@ class Window(Adw.ApplicationWindow):
                 if toast:
                     self.toasts.add_toast(Adw.Toast(title=toast))
             elif code != engine.NOTHING_TO_UNDO:
-                self.toasts.add_toast(Adw.Toast(title="Không quay lại được, xem nhật ký"))
+                self.toasts.add_toast(Adw.Toast(title=tr("Không quay lại được, xem nhật ký")))
             if then:
                 then()
-        self._run_engine(list(args), None, "Đang quay lại…", done)
+        self._run_engine(list(args), None, tr("Đang quay lại…"), done)
 
     def _ask_keep(self):
         engine.PENDING.write_text(json.dumps({"engine": str(HERE / "engine.py"), "since": time.time()}),
                                   encoding="utf-8")
         self.left = KEEP_SECONDS
-        self.back_btn.set_label(f"Quay lại ({self.left})")
+        self.back_btn.set_label(tr("Quay lại ({seconds})").format(seconds=self.left))
         self.keep_bar.set_reveal_child(True)
         self.keep_timer = GLib.timeout_add_seconds(1, self._tick)
 
     def _tick(self):
         self.left -= 1
         if self.left > 0:
-            self.back_btn.set_label(f"Quay lại ({self.left})")
+            self.back_btn.set_label(tr("Quay lại ({seconds})").format(seconds=self.left))
             return True
         self.keep_timer = 0
         self._go_back()
@@ -1187,14 +1190,14 @@ class Window(Adw.ApplicationWindow):
     def _keep(self):
         self._stop_asking()
         engine.PENDING.unlink(missing_ok=True)
-        self.toasts.add_toast(Adw.Toast(title="Đã giữ giao diện này"))
+        self.toasts.add_toast(Adw.Toast(title=tr("Đã giữ giao diện này")))
 
     def _go_back(self):
         self._undo()  # the engine takes the pending mark away once it is back
 
     def _go_back_for_last_time(self):
         self._undo(("undo", "--pending", "--quiet"),
-                   "Giao diện đã quay lại như trước, vì lần đổi trước chưa được bấm Giữ.")
+                   tr("Giao diện đã quay lại như trước, vì lần đổi trước chưa được bấm Giữ."))
         return False
 
     def _on_close(self, _win):
@@ -1218,7 +1221,7 @@ class App(Adw.Application):
                          flags=Gio.ApplicationFlags.HANDLES_OPEN)
         self.first_run = False
         self.add_main_option("first-run", 0, GLib.OptionFlags.NONE, GLib.OptionArg.NONE,
-                             "Hỏi \"Bạn quen dùng máy nào?\" ở lần đăng nhập đầu (chỉ khi còn dấu first-run)", None)
+                             tr("Hỏi \"Bạn quen dùng máy nào?\" ở lần đăng nhập đầu (chỉ khi còn dấu first-run)"), None)
 
     def do_handle_local_options(self, options):
         if options.contains("first-run"):

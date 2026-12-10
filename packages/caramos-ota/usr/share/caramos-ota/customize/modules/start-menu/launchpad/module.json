@@ -8,7 +8,7 @@
   },
   "description": {
     "vi": "Lưới ứng dụng toàn màn hình trên nền mờ, như macOS",
-    "en": "Lưới ứng dụng toàn màn hình trên nền mờ, như macOS"
+    "en": "A full-screen grid of apps over a blurred background, as in macOS"
   },
   "hooks": [
     "launchpad"

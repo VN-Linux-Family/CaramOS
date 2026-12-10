@@ -4,11 +4,11 @@
   "id": "fluent",
   "name": {
     "vi": "Kiểu Windows 11",
-    "en": "Kiểu Windows 11"
+    "en": "Windows 11 style"
   },
   "description": {
     "vi": "Icon Fluent phẳng, màu tươi",
-    "en": "Icon Fluent phẳng, màu tươi"
+    "en": "Flat Fluent icons, bright colours"
   },
   "set": {
     "light": "caramos-fluent",

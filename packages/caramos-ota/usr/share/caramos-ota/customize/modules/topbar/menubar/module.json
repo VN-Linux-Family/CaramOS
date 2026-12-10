@@ -4,11 +4,11 @@
   "id": "menubar",
   "name": {
     "vi": "Thanh trên",
-    "en": "Thanh trên"
+    "en": "Top bar"
   },
   "description": {
     "vi": "Thanh mảnh trên cùng có Start, tên ứng dụng, khay và giờ, như macOS",
-    "en": "Thanh mảnh trên cùng có Start, tên ứng dụng, khay và giờ, như macOS"
+    "en": "A slim bar across the top with Start, the app's name, the tray and the clock, as in macOS"
   },
   "layout": {
     "panel": "top",
@@ -44,7 +44,7 @@
       "type": "switch",
       "label": {
         "vi": "Nút Start ở thanh trên",
-        "en": "Nút Start ở thanh trên"
+        "en": "Start button on the top bar"
       },
       "default": true
     },
@@ -53,7 +53,7 @@
       "type": "switch",
       "label": {
         "vi": "Khay, Control Center và giờ ở thanh trên",
-        "en": "Khay, Control Center và giờ ở thanh trên"
+        "en": "Tray, Control Center and clock on the top bar"
       },
       "default": true
     },
@@ -62,7 +62,7 @@
       "type": "int",
       "label": {
         "vi": "Chiều cao",
-        "en": "Chiều cao"
+        "en": "Height"
       },
       "default": 26,
       "min": 22,
@@ -75,7 +75,7 @@
       "type": "int",
       "label": {
         "vi": "Độ trong suốt",
-        "en": "Độ trong suốt"
+        "en": "Transparency"
       },
       "default": 100,
       "min": 0,
@@ -87,7 +87,7 @@
       "type": "switch",
       "label": {
         "vi": "Tên ứng dụng đang dùng",
-        "en": "Tên ứng dụng đang dùng"
+        "en": "Name of the app in use"
       },
       "default": true,
       "xfce": false
@@ -97,7 +97,7 @@
       "type": "switch",
       "label": {
         "vi": "Tên ứng dụng chữ đậm",
-        "en": "Tên ứng dụng chữ đậm"
+        "en": "App name in bold"
       },
       "default": true,
       "advanced": true,
@@ -108,7 +108,7 @@
       "type": "color",
       "label": {
         "vi": "Màu nền",
-        "en": "Màu nền"
+        "en": "Background colour"
       },
       "default": {
         "light": "#ffffff",
@@ -121,7 +121,7 @@
       "type": "color",
       "label": {
         "vi": "Màu chữ",
-        "en": "Màu chữ"
+        "en": "Text colour"
       },
       "default": {
         "light": "#1d1d1f",

@@ -4,11 +4,11 @@
   "id": "win11",
   "name": {
     "vi": "Start kiểu Windows 11",
-    "en": "Start kiểu Windows 11"
+    "en": "Windows 11 Start"
   },
   "description": {
     "vi": "Ô tìm trên cùng, ứng dụng ghim, đề xuất, nút nguồn ở đáy",
-    "en": "Ô tìm trên cùng, ứng dụng ghim, đề xuất, nút nguồn ở đáy"
+    "en": "Search at the top, pinned apps, recommendations, power at the bottom"
   },
   "hooks": [
     "winstart"

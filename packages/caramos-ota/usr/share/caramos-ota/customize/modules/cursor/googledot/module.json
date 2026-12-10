@@ -4,7 +4,7 @@
   "id": "googledot",
   "name": {
     "vi": "Chấm Google",
-    "en": "Chấm Google"
+    "en": "Google dot"
   },
   "set": "GoogleDot-Black",
   "preview_cursor": "GoogleDot-Black",
@@ -14,7 +14,7 @@
       "type": "choice",
       "label": {
         "vi": "Cỡ con trỏ",
-        "en": "Cỡ con trỏ"
+        "en": "Pointer size"
       },
       "default": "mouse",
       "advanced": true,
@@ -23,28 +23,28 @@
           "value": "mouse",
           "label": {
             "vi": "Như trong cài đặt Chuột",
-            "en": "Như trong cài đặt Chuột"
+            "en": "As in the Mouse settings"
           }
         },
         {
           "value": "24",
           "label": {
             "vi": "Vừa (24)",
-            "en": "Vừa (24)"
+            "en": "Medium (24)"
           }
         },
         {
           "value": "32",
           "label": {
             "vi": "Lớn (32)",
-            "en": "Lớn (32)"
+            "en": "Large (32)"
           }
         },
         {
           "value": "48",
           "label": {
             "vi": "Rất lớn (48)",
-            "en": "Rất lớn (48)"
+            "en": "Extra large (48)"
           }
         }
       ]

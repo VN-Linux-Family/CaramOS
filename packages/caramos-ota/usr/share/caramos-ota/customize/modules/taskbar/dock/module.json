@@ -8,7 +8,7 @@
   },
   "description": {
     "vi": "Kệ kính nổi giữa đáy màn hình, như macOS",
-    "en": "Kệ kính nổi giữa đáy màn hình, như macOS"
+    "en": "A glass shelf floating at the bottom middle of the screen, as in macOS"
   },
   "layout": {
     "panel": "bottom",
@@ -35,7 +35,7 @@
       "type": "int",
       "label": {
         "vi": "Cỡ biểu tượng",
-        "en": "Cỡ biểu tượng"
+        "en": "Icon size"
       },
       "default": 60,
       "min": 40,
@@ -48,7 +48,7 @@
       "type": "int",
       "label": {
         "vi": "Bo góc",
-        "en": "Bo góc"
+        "en": "Rounded corners"
       },
       "default": 24,
       "min": 0,
@@ -60,7 +60,7 @@
       "type": "int",
       "label": {
         "vi": "Độ trong suốt",
-        "en": "Độ trong suốt"
+        "en": "Transparency"
       },
       "default": {
         "light": 64,
@@ -75,7 +75,7 @@
       "type": "choice",
       "label": {
         "vi": "Dấu ứng dụng đang mở",
-        "en": "Dấu ứng dụng đang mở"
+        "en": "Open app marker"
       },
       "default": "dot",
       "choices": [
@@ -83,14 +83,14 @@
           "value": "dot",
           "label": {
             "vi": "Chấm",
-            "en": "Chấm"
+            "en": "Dot"
           }
         },
         {
           "value": "none",
           "label": {
             "vi": "Không",
-            "en": "Không"
+            "en": "None"
           }
         }
       ]
@@ -100,7 +100,7 @@
       "type": "switch",
       "label": {
         "vi": "Thùng rác ở cuối dock",
-        "en": "Thùng rác ở cuối dock"
+        "en": "Trash at the end of the dock"
       },
       "default": true,
       "xfce": false
@@ -110,7 +110,7 @@
       "type": "choice",
       "label": {
         "vi": "Nhấn góc (viền kính 3D)",
-        "en": "Nhấn góc (viền kính 3D)"
+        "en": "Corner highlight (3D glass edge)"
       },
       "default": "soft",
       "choices": [
@@ -118,21 +118,21 @@
           "value": "none",
           "label": {
             "vi": "Không",
-            "en": "Không"
+            "en": "None"
           }
         },
         {
           "value": "soft",
           "label": {
             "vi": "Nhẹ",
-            "en": "Nhẹ"
+            "en": "Soft"
           }
         },
         {
           "value": "strong",
           "label": {
             "vi": "Rõ",
-            "en": "Rõ"
+            "en": "Strong"
           }
         }
       ],
@@ -143,7 +143,7 @@
       "type": "color",
       "label": {
         "vi": "Màu kính",
-        "en": "Màu kính"
+        "en": "Glass colour"
       },
       "default": {
         "light": "#ffffff",
@@ -156,7 +156,7 @@
       "type": "choice",
       "label": {
         "vi": "Tự ẩn",
-        "en": "Tự ẩn"
+        "en": "Auto-hide"
       },
       "default": "intel",
       "advanced": true,
@@ -165,21 +165,21 @@
           "value": "false",
           "label": {
             "vi": "Không",
-            "en": "Không"
+            "en": "None"
           }
         },
         {
           "value": "intel",
           "label": {
             "vi": "Khi cửa sổ chạm vào",
-            "en": "Khi cửa sổ chạm vào"
+            "en": "When a window touches it"
           }
         },
         {
           "value": "true",
           "label": {
             "vi": "Luôn ẩn",
-            "en": "Luôn ẩn"
+            "en": "Always"
           }
         }
       ]

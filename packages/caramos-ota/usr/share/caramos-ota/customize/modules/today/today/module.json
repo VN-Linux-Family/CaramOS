@@ -4,11 +4,11 @@
   "id": "today",
   "name": {
     "vi": "Hôm nay",
-    "en": "Hôm nay"
+    "en": "Today"
   },
   "description": {
     "vi": "Trăng, thứ, ngày và ngày âm lịch ở đầu thanh; bấm để mở lịch",
-    "en": "Trăng, thứ, ngày và ngày âm lịch ở đầu thanh; bấm để mở lịch"
+    "en": "The moon, weekday, date and lunar date at the start of the bar; click to open the calendar"
   },
   "hooks": [
     "today"

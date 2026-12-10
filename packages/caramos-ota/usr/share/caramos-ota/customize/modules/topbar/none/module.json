@@ -4,10 +4,10 @@
   "id": "none",
   "name": {
     "vi": "Không có",
-    "en": "Không có"
+    "en": "None"
   },
   "description": {
     "vi": "Chỉ một thanh ở đáy",
-    "en": "Chỉ một thanh ở đáy"
+    "en": "Only one bar, at the bottom"
   }
 }

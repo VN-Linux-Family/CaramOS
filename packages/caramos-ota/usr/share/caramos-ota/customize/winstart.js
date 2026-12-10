@@ -22,7 +22,10 @@ const WIDTH = 640;
 const PAD = 32;                                // content inset from the panel's sides
 const CELL_W = (WIDTH - 2 * PAD) / COLS;       // 96, as in Windows 11
 const CELL_H = 86;
-const HINT = 'Tìm ứng dụng, cài đặt và tệp';
+// Vietnamese as written, English for a session in any other language (as Tùy biến's words.py).
+const VI = GLib.get_language_names()[0].startsWith('vi');
+const tr = (vi, en) => (VI ? vi : en);
+const HINT = tr('Tìm ứng dụng, cài đặt và tệp', 'Search for apps, settings and files');
 // The theme has no moon for "Ngủ": the look ships one next to its other files.
 const SLEEP_ICON = GLib.build_filenamev([GLib.get_home_dir(), '.local/share/caramos/look/ws-sleep-symbolic.svg']);
 
@@ -53,14 +56,15 @@ function letterOf(name) {
 function ago(seconds) {
     const now = Date.now() / 1000;
     const d = now - seconds;
-    if (d < 60) return 'Vừa xong';
-    if (d < 3600) return `${Math.floor(d / 60)} phút trước`;
+    if (d < 60) return tr('Vừa xong', 'Just now');
+    if (d < 3600) return tr(`${Math.floor(d / 60)} phút trước`, `${Math.floor(d / 60)} min ago`);
     const then = new Date(seconds * 1000), today = new Date();
-    if (then.toDateString() === today.toDateString()) return `${Math.floor(d / 3600)} giờ trước`;
+    const hours = Math.floor(d / 3600);
+    if (then.toDateString() === today.toDateString()) return tr(`${hours} giờ trước`, `${hours} h ago`);
     const yesterday = new Date(today);
     yesterday.setDate(today.getDate() - 1);
     const hm = `${then.getHours()}:${String(then.getMinutes()).padStart(2, '0')}`;
-    if (then.toDateString() === yesterday.toDateString()) return `Hôm qua lúc ${hm}`;
+    if (then.toDateString() === yesterday.toDateString()) return tr(`Hôm qua lúc ${hm}`, `Yesterday at ${hm}`);
     const year = then.getFullYear() !== today.getFullYear() ? `/${then.getFullYear()}` : '';
     return `${then.getDate()}/${then.getMonth() + 1}${year}`;
 }
@@ -228,7 +232,7 @@ var WinStart = class WinStart {
     _home() {
         this.view = 'home';
         this._clearBody();
-        this.body.add(this._header('Đã ghim', 'Tất cả', () => this._all()), {x_fill: true});
+        this.body.add(this._header(tr('Đã ghim', 'Pinned'), tr('Tất cả', 'All'), () => this._all()), {x_fill: true});
         const sys = Cinnamon.AppSystem.get_default();
         const pins = PINS.map(id => sys.lookup_app(id)).filter(app => app).slice(0, COLS * ROWS);
         const grid = new St.BoxLayout({style_class: 'caramos-ws-grid', vertical: true});
@@ -239,7 +243,7 @@ var WinStart = class WinStart {
         }
         this.body.add(grid);
 
-        this.body.add(this._header('Đề xuất', 'Thêm', () => this._more()), {x_fill: true});
+        this.body.add(this._header(tr('Đề xuất', 'Recommended'), tr('Thêm', 'More'), () => this._more()), {x_fill: true});
         const recent = recentFiles(COLS);
         if (recent.length) {
             const rec = new St.BoxLayout({style_class: 'caramos-ws-recs', vertical: true});
@@ -250,7 +254,8 @@ var WinStart = class WinStart {
             }
             this.body.add(rec);
         } else {
-            this.body.add(new St.Label({style_class: 'caramos-ws-empty', text: 'Tệp bạn mở gần đây sẽ hiện ở đây.'}),
+            this.body.add(new St.Label({style_class: 'caramos-ws-empty', text: tr('Tệp bạn mở gần đây sẽ hiện ở đây.',
+                'Files you open will show up here.')}),
                           {x_fill: false, x_align: St.Align.START});
         }
         this._fitLabels();
@@ -259,7 +264,7 @@ var WinStart = class WinStart {
     _all() {
         this.view = 'all';
         this._clearBody();
-        this.body.add(this._header('Tất cả', 'Quay lại', () => this._home(), true), {x_fill: true});
+        this.body.add(this._header(tr('Tất cả', 'All'), tr('Quay lại', 'Back'), () => this._home(), true), {x_fill: true});
         const list = this._list();
         let letter = null;
         for (const entry of this.pool) {
@@ -277,11 +282,12 @@ var WinStart = class WinStart {
     _more() {
         this.view = 'more';
         this._clearBody();
-        this.body.add(this._header('Đề xuất', 'Quay lại', () => this._home(), true), {x_fill: true});
+        this.body.add(this._header(tr('Đề xuất', 'Recommended'), tr('Quay lại', 'Back'), () => this._home(), true), {x_fill: true});
         const list = this._list();
         const recent = recentFiles(40);
         if (!recent.length) {
-            list.add(new St.Label({style_class: 'caramos-ws-empty', text: 'Tệp bạn mở gần đây sẽ hiện ở đây.'}));
+            list.add(new St.Label({style_class: 'caramos-ws-empty', text: tr('Tệp bạn mở gần đây sẽ hiện ở đây.',
+                'Files you open will show up here.')}));
         }
         for (const info of recent) {
             list.add(this._row(this._fileIcon(info, 24), info.get_display_name(), () => this._openUri(info.get_uri()),
@@ -304,7 +310,7 @@ var WinStart = class WinStart {
         const files = recentFiles(60).filter(i => match(fold(i.get_display_name()))).slice(0, 6);
         const list = this._list();
         if (!apps.length && !settings.length && !files.length) {
-            list.add(new St.Label({style_class: 'caramos-ws-empty', text: 'Không tìm thấy kết quả nào.'}));
+            list.add(new St.Label({style_class: 'caramos-ws-empty', text: tr('Không tìm thấy kết quả nào.', 'No results.')}));
             return;
         }
         const group = (title, items, make) => {
@@ -312,9 +318,10 @@ var WinStart = class WinStart {
             list.add(new St.Label({style_class: 'caramos-ws-group', text: title}), {x_fill: false, x_align: St.Align.START});
             items.forEach(i => list.add(make(i), {x_fill: true}));
         };
-        group('Ứng dụng', apps, e => this._row(e.app.create_icon_texture(24), e.name, () => this._launchApp(e.app)));
-        group('Cài đặt', settings, e => this._row(e.app.create_icon_texture(24), e.name, () => this._launchApp(e.app)));
-        group('Tệp', files, i => this._row(this._fileIcon(i, 24), i.get_display_name(), () => this._openUri(i.get_uri()),
+        const app = e => this._row(e.app.create_icon_texture(24), e.name, () => this._launchApp(e.app));
+        group(tr('Ứng dụng', 'Apps'), apps, app);
+        group(tr('Cài đặt', 'Settings'), settings, app);
+        group(tr('Tệp', 'Files'), files, i => this._row(this._fileIcon(i, 24), i.get_display_name(), () => this._openUri(i.get_uri()),
                                            ago(i.get_modified())));
         this._select(0);
     }
@@ -470,17 +477,17 @@ var WinStart = class WinStart {
         user.set_child(box);
         // Windows 11's account menu and power menu; restart and shut down act at once, as there.
         user.connect('clicked', () => this._flyout(user, [
-            [null, 'Đổi cài đặt tài khoản', 'cinnamon-settings user'],
-            [null, 'Khóa', 'cinnamon-screensaver-command --lock'],
-            [null, 'Đăng xuất', 'cinnamon-session-quit --logout --no-prompt'],
+            [null, tr('Đổi cài đặt tài khoản', 'Change account settings'), 'cinnamon-settings user'],
+            [null, tr('Khóa', 'Lock'), 'cinnamon-screensaver-command --lock'],
+            [null, tr('Đăng xuất', 'Sign out'), 'cinnamon-session-quit --logout --no-prompt'],
         ], false));
         foot.add(user, {expand: true, x_fill: false, x_align: St.Align.START, y_fill: false, y_align: St.Align.MIDDLE});
         const power = new St.Button({style_class: 'caramos-ws-power', reactive: true, track_hover: true,
                                      child: new St.Icon({icon_name: 'system-shutdown-symbolic', icon_size: 16})});
         power.connect('clicked', () => this._flyout(power, [
-            [SLEEP_ICON, 'Ngủ', 'systemctl suspend'],
-            ['system-shutdown-symbolic', 'Tắt máy', 'cinnamon-session-quit --power-off --no-prompt'],
-            ['system-reboot-symbolic', 'Khởi động lại', 'cinnamon-session-quit --reboot --no-prompt'],
+            [SLEEP_ICON, tr('Ngủ', 'Sleep'), 'systemctl suspend'],
+            ['system-shutdown-symbolic', tr('Tắt máy', 'Shut down'), 'cinnamon-session-quit --power-off --no-prompt'],
+            ['system-reboot-symbolic', tr('Khởi động lại', 'Restart'), 'cinnamon-session-quit --reboot --no-prompt'],
         ], true));
         foot.add(power, {x_fill: false, y_fill: false, y_align: St.Align.MIDDLE});
         return foot;

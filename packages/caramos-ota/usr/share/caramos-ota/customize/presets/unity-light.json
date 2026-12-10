@@ -3,11 +3,11 @@
   "id": "unity-light",
   "name": {
     "vi": "Kiểu Unity xưa sáng",
-    "en": "Kiểu Unity xưa sáng"
+    "en": "Classic Unity, light"
   },
   "summary": {
     "vi": "Thanh dọc bên trái, thanh trên tối, như Ubuntu thời Unity",
-    "en": "Thanh dọc bên trái, thanh trên tối, như Ubuntu thời Unity"
+    "en": "Vertical bar on the left, dark top bar, as in Ubuntu's Unity days"
   },
   "variant": "light",
   "modules": {

@@ -4,11 +4,11 @@
   "id": "win11",
   "name": {
     "vi": "Kiểu Windows 11",
-    "en": "Kiểu Windows 11"
+    "en": "Windows 11 style"
   },
   "description": {
     "vi": "Ô vuông bo 6 px, màu nhấn khi bật, thanh trượt mảnh",
-    "en": "Ô vuông bo 6 px, màu nhấn khi bật, thanh trượt mảnh"
+    "en": "Tiles with 6 px corners, accent colour when on, thin sliders"
   },
   "accent": "blue",
   "vars": {

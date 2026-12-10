@@ -95,10 +95,21 @@ def _look_module(slot: str, chosen: object) -> dict:
     return module if isinstance(module, dict) else {}
 
 
-def active_look(config_dir: str | None = None) -> dict | None:
+def _preset_name(preset: str, lang: str) -> str:
+    """A look's name from the Customize app's presets/<preset>.json in lang ("vi" or "en"), the Vietnamese one when it
+    has none in lang, "" when there is no such look."""
+
+    data = _read_json(os.path.join(LOOK_DIR, "presets", f"{preset}.json"))
+    names = data.get("name") if isinstance(data, dict) else None
+    names = names if isinstance(names, dict) else {}
+    return next((n for n in (names.get(lang), names.get("vi")) if isinstance(n, str) and n), "")
+
+
+def active_look(config_dir: str | None = None, language: str | None = None) -> dict | None:
     """The look the Customize app applied: {"preset", "dark", "name", "accent"}, or None while CaramOS's own look is in
     use (none applied yet, or CaramOS chosen again) or the app is not there. accent: one of ACCENTS when the look brings
-    its own (the Windows and macOS looks: blue)."""
+    its own (the Windows and macOS looks: blue). name: in Vietnamese for a Vietnamese session, else in English, as the
+    Customize app says it (language: the first of GLib.get_language_names())."""
 
     if not os.path.exists(LOOK_ENGINE):
         return None
@@ -106,14 +117,18 @@ def active_look(config_dir: str | None = None) -> dict | None:
     look = _read_json(os.path.join(config_dir, "caramos", "look", "active.json"))
     if not isinstance(look, dict) or look.get("restore") or not LOOK_ID.match(str(look.get("preset", ""))):
         return None
-    preset = _read_json(os.path.join(LOOK_DIR, "presets", f"{look['preset']}.json"))
-    names = preset.get("name") if isinstance(preset, dict) else None
-    name = names.get("vi") if isinstance(names, dict) and isinstance(names.get("vi"), str) else look["preset"]
+    lang = "vi" if (language or GLib.get_language_names()[0]).startswith("vi") else "en"
+    name = _preset_name(look["preset"], lang) or look["preset"]
     modules = look.get("modules") if isinstance(look.get("modules"), dict) else {}
     accent = _look_module("control-center", modules.get("control-center")).get("accent")
-    # The name without its half (light or dark): "Kiểu Windows", as the Customize app's sidebar says it.
-    if re.search(r"-(light|dark)$", look["preset"]) and " " in name:
-        name = name.rsplit(" ", 1)[0]
+    # The name without its half (light or dark): "Kiểu Windows", "Windows style", as the Customize app's sidebar says it.
+    # The words both halves share, so no Vietnamese sits in this code (its words come from vi.po).
+    half = re.match(r"^(.+)-(light|dark)$", look["preset"])
+    if half:
+        other = _preset_name(f"{half[1]}-{'dark' if half[2] == 'light' else 'light'}", lang)
+        common = os.path.commonprefix([name, other]) if other and other != name else ""
+        cut = max(common.rfind(" "), common.rfind(","))
+        name = common[:cut].rstrip(" ,") if cut > 0 else name
     return {"preset": look["preset"], "dark": look.get("variant") == "dark", "name": name,
             "accent": accent if accent in dict(ACCENTS) else None}
 

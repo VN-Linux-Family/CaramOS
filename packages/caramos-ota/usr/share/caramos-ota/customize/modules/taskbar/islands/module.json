@@ -4,11 +4,11 @@
   "id": "islands",
   "name": {
     "vi": "Đảo CaramOS",
-    "en": "Đảo CaramOS"
+    "en": "CaramOS islands"
   },
   "description": {
     "vi": "Ba cụm nổi ở đáy màn hình, như CaramOS",
-    "en": "Ba cụm nổi ở đáy màn hình, như CaramOS"
+    "en": "Three floating groups at the bottom of the screen, as in CaramOS"
   },
   "layout": {
     "panel": "bottom",
@@ -34,7 +34,7 @@
       "type": "int",
       "label": {
         "vi": "Cỡ biểu tượng",
-        "en": "Cỡ biểu tượng"
+        "en": "Icon size"
       },
       "default": 32,
       "min": 24,
@@ -47,7 +47,7 @@
       "type": "choice",
       "label": {
         "vi": "Vị trí ứng dụng",
-        "en": "Vị trí ứng dụng"
+        "en": "App position"
       },
       "default": "center",
       "choices": [
@@ -55,14 +55,14 @@
           "value": "center",
           "label": {
             "vi": "Ở giữa",
-            "en": "Ở giữa"
+            "en": "In the middle"
           }
         },
         {
           "value": "left",
           "label": {
             "vi": "Cạnh nút Start",
-            "en": "Cạnh nút Start"
+            "en": "Next to the Start button"
           }
         }
       ]
@@ -72,7 +72,7 @@
       "type": "switch",
       "label": {
         "vi": "Nút hiện màn hình nền ở góc phải",
-        "en": "Nút hiện màn hình nền ở góc phải"
+        "en": "Show desktop button in the right corner"
       },
       "default": true
     },
@@ -81,7 +81,7 @@
       "type": "choice",
       "label": {
         "vi": "Tự ẩn",
-        "en": "Tự ẩn"
+        "en": "Auto-hide"
       },
       "default": "false",
       "advanced": true,
@@ -90,21 +90,21 @@
           "value": "false",
           "label": {
             "vi": "Không",
-            "en": "Không"
+            "en": "None"
           }
         },
         {
           "value": "intel",
           "label": {
             "vi": "Khi cửa sổ chạm vào",
-            "en": "Khi cửa sổ chạm vào"
+            "en": "When a window touches it"
           }
         },
         {
           "value": "true",
           "label": {
             "vi": "Luôn ẩn",
-            "en": "Luôn ẩn"
+            "en": "Always"
           }
         }
       ]

@@ -4,7 +4,7 @@
   "id": "clock",
   "name": {
     "vi": "Đồng hồ",
-    "en": "Đồng hồ"
+    "en": "Clock"
   },
   "options": [
     {
@@ -12,7 +12,7 @@
       "type": "choice",
       "label": {
         "vi": "Cách hiện",
-        "en": "Cách hiện"
+        "en": "Show"
       },
       "default": "caramos",
       "choices": [
@@ -20,21 +20,21 @@
           "value": "caramos",
           "label": {
             "vi": "Như CaramOS",
-            "en": "Như CaramOS"
+            "en": "As in CaramOS"
           }
         },
         {
           "value": "%H:%M",
           "label": {
             "vi": "Chỉ giờ",
-            "en": "Chỉ giờ"
+            "en": "Time only"
           }
         },
         {
           "value": "%a %e thg %m  %H:%M",
           "label": {
             "vi": "Thứ, ngày và giờ",
-            "en": "Thứ, ngày và giờ"
+            "en": "Day, date and time"
           }
         }
       ]

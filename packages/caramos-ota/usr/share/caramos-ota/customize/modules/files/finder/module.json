@@ -4,11 +4,11 @@
   "id": "finder",
   "name": {
     "vi": "Kiểu Finder",
-    "en": "Kiểu Finder"
+    "en": "Finder style"
   },
   "description": {
     "vi": "Thanh bên xám, dòng thoáng, bỏ thanh trạng thái",
-    "en": "Thanh bên xám, dòng thoáng, bỏ thanh trạng thái"
+    "en": "Grey sidebar, airy rows, no status bar"
   },
   "gtk": "gtk.css",
   "nemo": {

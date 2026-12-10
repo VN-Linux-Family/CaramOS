@@ -3,15 +3,15 @@
   "id": "mac-dark",
   "name": {
     "vi": "Kiểu macOS tối",
-    "en": "Kiểu macOS tối"
+    "en": "macOS style, dark"
   },
   "summary": {
     "vi": "Thanh trên, Dock, Launchpad, Control Center kính",
-    "en": "Thanh trên, Dock, Launchpad, Control Center kính"
+    "en": "Top bar, Dock, Launchpad, glass Control Center"
   },
   "summary_xfce": {
     "vi": "Thanh trên, Dock ở giữa đáy, menu Start dạng lưới",
-    "en": "Thanh trên, Dock ở giữa đáy, menu Start dạng lưới"
+    "en": "Top bar, Dock at the bottom middle, a grid Start menu"
   },
   "variant": "dark",
   "modules": {

@@ -51,6 +51,7 @@ import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+from words import tr  # noqa: E402
 MODULES = HERE / "modules"
 PRESETS = HERE / "presets"
 HOME = pathlib.Path.home()
@@ -959,19 +960,19 @@ def read_look_file(path, mods):
     path = pathlib.Path(path)
     try:
         if path.stat().st_size > LOOK_FILE_MAX:
-            raise LookFileError("Tệp kiểu lớn quá 20 MB.")
+            raise LookFileError(tr("Tệp kiểu lớn quá 20 MB."))
         with zipfile.ZipFile(path) as z:
             names = z.namelist()
             if names != ["look.json"]:
-                raise LookFileError("Tệp kiểu có những tệp lạ, nên không mở.")
+                raise LookFileError(tr("Tệp kiểu có những tệp lạ, nên không mở."))
             info = z.getinfo("look.json")
             if info.file_size > LOOK_JSON_MAX:
-                raise LookFileError("Tệp kiểu lớn quá mức.")
+                raise LookFileError(tr("Tệp kiểu lớn quá mức."))
             raw = z.read(info)
     except (OSError, zipfile.BadZipFile, KeyError) as e:
         if isinstance(e, LookFileError):
             raise
-        raise LookFileError("Không đọc được tệp này. Tệp kiểu phải có đuôi .caramos-look.") from None
+        raise LookFileError(tr("Không đọc được tệp này. Tệp kiểu phải có đuôi .caramos-look.")) from None
     return read_look_json(raw, mods)
 
 
@@ -979,15 +980,15 @@ def read_look_json(raw, mods):
     """The look.json of a .caramos-look file (or /etc/caramos/look/system.json) -> (look as in active.json, names of
     the parts left out). Parts this computer does not have fall back to the look's own (or CaramOS's)."""
     if len(raw) > LOOK_JSON_MAX:
-        raise LookFileError("Tệp kiểu lớn quá mức.")
+        raise LookFileError(tr("Tệp kiểu lớn quá mức."))
     try:
         data = json.loads(raw.decode("utf-8"))
     except (UnicodeDecodeError, ValueError):
-        raise LookFileError("Tệp kiểu bị hỏng.") from None
+        raise LookFileError(tr("Tệp kiểu bị hỏng.")) from None
     if not isinstance(data, dict) or data.get("kind") != LOOK_FILE_KIND:
-        raise LookFileError("Đây không phải tệp kiểu của Tùy biến.")
+        raise LookFileError(tr("Đây không phải tệp kiểu của Tùy biến."))
     if data.get("schema") != 1:
-        raise LookFileError("Tệp kiểu này của bản Tùy biến mới hơn. Hãy cập nhật CaramOS rồi mở lại.")
+        raise LookFileError(tr("Tệp kiểu này của bản Tùy biến mới hơn. Hãy cập nhật CaramOS rồi mở lại."))
     if data.get("restore") is True:
         return dict(OWN), []
     variant = data.get("variant") if data.get("variant") in VARIANTS else "light"
@@ -1086,7 +1087,7 @@ def system_boot(which):
     goes back to the one before. -> None, or why not in Vietnamese."""
     now, have = boot_screen()
     if which not in have:
-        return "Máy này không có màn khởi động đó."
+        return tr("Máy này không có màn khởi động đó.")
     if now == which:
         return None
     link, name = PLYMOUTH / "default.plymouth", "default.plymouth"
@@ -1103,8 +1104,8 @@ def system_boot(which):
         subprocess.run(["update-alternatives", "--set", name, before])
     print(r.stderr[-400:], file=sys.stderr)
     if "No space left" in r.stdout + r.stderr:
-        return "Ổ /boot đã đầy, nên chưa đổi được màn khởi động."
-    return "Chưa đổi được màn khởi động: update-initramfs báo lỗi."
+        return tr("Ổ /boot đã đầy, nên chưa đổi được màn khởi động.")
+    return tr("Chưa đổi được màn khởi động: update-initramfs báo lỗi.")
 
 
 def live_keys():
@@ -1253,9 +1254,9 @@ def repair_notice():
     """The notice of a repair, in its own process; Hoàn tác puts the bars from before back."""
     # Xfce's notices go after 10 s, and the button with them: this one stays 30 s there.
     longer = ["--expire-time=30000"] if desktop() == "xfce" else []
-    r = subprocess.run(["notify-send", "--app-name=Tùy biến", "--icon=preferences-desktop-theme", *longer,
-                        "--action=undo=Hoàn tác", "Đã dựng lại thanh tác vụ",
-                        "Thanh tác vụ bị hỏng nên CaramOS đã dựng lại theo kiểu bạn chọn."],
+    r = subprocess.run(["notify-send", "--app-name=" + tr("Tùy biến"), "--icon=preferences-desktop-theme", *longer,
+                        "--action=undo=" + tr("Hoàn tác"), tr("Đã dựng lại thanh tác vụ"),
+                        tr("Thanh tác vụ bị hỏng nên CaramOS đã dựng lại theo kiểu bạn chọn.")],
                        capture_output=True, text=True, check=False)
     if r.stdout.strip() == "undo":
         locked(repair_undo)()
@@ -1329,7 +1330,7 @@ def locked(fn):
 def notify(title, body):
     import shutil
     if shutil.which("notify-send"):
-        subprocess.run(["notify-send", "--app-name=Tùy biến", "--icon=preferences-desktop-theme", title, body],
+        subprocess.run(["notify-send", "--app-name=" + tr("Tùy biến"), "--icon=preferences-desktop-theme", title, body],
                        check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
@@ -1363,7 +1364,7 @@ def back(pending, quiet=False):
         PENDING.unlink(missing_ok=True)
     entries[-1].unlink()
     if pending and not quiet:  # quiet: Tùy biến says it in its own window
-        notify("Giao diện đã quay lại như trước", "Lần đổi giao diện trước chưa được bấm Giữ.")
+        notify(tr("Giao diện đã quay lại như trước"), tr("Lần đổi giao diện trước chưa được bấm Giữ."))
 
 
 # ---------------------------------------------------------------- parts changed by hand (design 7.16)
@@ -1645,7 +1646,7 @@ def system_command(argv):
     if sub not in ("set", "clear", "boot") or (sub == "boot" and argv[1:] not in (["khe"], ["still"])):
         sys.exit("engine.py system set [--lock] | clear | boot khe|still | login")
     if os.geteuid() != 0:
-        print("Cần quyền quản trị.", file=sys.stderr)
+        print(tr("Cần quyền quản trị."), file=sys.stderr)
         sys.exit(NOT_ROOT)
     if sub == "boot":
         why = system_boot(argv[1])

@@ -4,11 +4,11 @@
   "id": "mactahoe",
   "name": {
     "vi": "Kiểu macOS",
-    "en": "Kiểu macOS"
+    "en": "macOS style"
   },
   "description": {
     "vi": "Icon vuông bo góc, nổi khối",
-    "en": "Icon vuông bo góc, nổi khối"
+    "en": "Rounded square icons with depth"
   },
   "set": {
     "light": "caramos-mactahoe-light",

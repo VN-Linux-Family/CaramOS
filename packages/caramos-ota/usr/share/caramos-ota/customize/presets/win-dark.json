@@ -3,15 +3,15 @@
   "id": "win-dark",
   "name": {
     "vi": "Kiểu Windows tối",
-    "en": "Kiểu Windows tối"
+    "en": "Windows style, dark"
   },
   "summary": {
     "vi": "Dải liền, Start ở giữa, Hôm nay bên trái",
-    "en": "Dải liền, Start ở giữa, Hôm nay bên trái"
+    "en": "Solid bar, Start in the middle, Today on the left"
   },
   "summary_xfce": {
     "vi": "Dải liền, Start ở giữa",
-    "en": "Dải liền, Start ở giữa"
+    "en": "Solid bar, Start in the middle"
   },
   "variant": "dark",
   "modules": {

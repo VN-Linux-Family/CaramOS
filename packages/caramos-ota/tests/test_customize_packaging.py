@@ -174,8 +174,10 @@ class CustomizePackagingTests(unittest.TestCase):
         self.assertIn("\nlook=/usr/share/caramos-ota/customize\n", script)
         with tempfile.TemporaryDirectory() as home:
             copy = Path(home) / "login"
+            # -B: python3 -I ignores PYTHONDONTWRITEBYTECODE, and motion.py's import of words.py would leave a
+            # __pycache__ in the package's tree (test_the_wallpapers_and_sets_stay_out_of_the_package).
             copy.write_text(script.replace("look=/usr/share/caramos-ota/customize", f"look={APP}", 1)
-                            .replace("/usr/bin/python3", sys.executable), encoding="utf-8")
+                            .replace("/usr/bin/python3", f"{sys.executable} -B"), encoding="utf-8")
             env = {"HOME": home, "PATH": "/usr/bin:/bin", "XDG_CURRENT_DESKTOP": "", "PYTHONDONTWRITEBYTECODE": "1"}
             conf = Path(home) / ".config/caramos/look"
 

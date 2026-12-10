@@ -4,11 +4,11 @@
   "id": "fluent",
   "name": {
     "vi": "Kiểu Windows 11",
-    "en": "Kiểu Windows 11"
+    "en": "Windows 11 style"
   },
   "description": {
     "vi": "Nút vuông bên phải, góc bo nhỏ, menu nổi viền mảnh",
-    "en": "Nút vuông bên phải, góc bo nhỏ, menu nổi viền mảnh"
+    "en": "Square buttons on the right, small rounded corners, floating menus with a thin border"
   },
   "options": [
     {
@@ -16,7 +16,7 @@
       "type": "choice",
       "label": {
         "vi": "Nút đóng, thu nhỏ",
-        "en": "Nút đóng, thu nhỏ"
+        "en": "Close and minimize buttons"
       },
       "default": "right",
       "choices": [
@@ -24,14 +24,14 @@
           "value": "right",
           "label": {
             "vi": "Bên phải",
-            "en": "Bên phải"
+            "en": "On the right"
           }
         },
         {
           "value": "left",
           "label": {
             "vi": "Bên trái",
-            "en": "Bên trái"
+            "en": "On the left"
           }
         }
       ]
@@ -41,7 +41,7 @@
       "type": "choice",
       "label": {
         "vi": "Chữ tiêu đề",
-        "en": "Chữ tiêu đề"
+        "en": "Title text"
       },
       "default": "caramos",
       "choices": [
@@ -49,21 +49,21 @@
           "value": "caramos",
           "label": {
             "vi": "Như CaramOS",
-            "en": "Như CaramOS"
+            "en": "As in CaramOS"
           }
         },
         {
           "value": "Be Vietnam Pro SemiBold 10",
           "label": {
             "vi": "Đậm",
-            "en": "Đậm"
+            "en": "Bold"
           }
         },
         {
           "value": "Be Vietnam Pro 9.5",
           "label": {
             "vi": "Thường, nhỏ",
-            "en": "Thường, nhỏ"
+            "en": "Regular, small"
           }
         }
       ]
@@ -73,7 +73,7 @@
       "type": "choice",
       "label": {
         "vi": "Bóng cửa sổ",
-        "en": "Bóng cửa sổ"
+        "en": "Window shadow"
       },
       "default": "caramos",
       "choices": [
@@ -81,21 +81,21 @@
           "value": "caramos",
           "label": {
             "vi": "Như CaramOS",
-            "en": "Như CaramOS"
+            "en": "As in CaramOS"
           }
         },
         {
           "value": "soft",
           "label": {
             "vi": "Lớn và mềm",
-            "en": "Lớn và mềm"
+            "en": "Large and soft"
           }
         },
         {
           "value": "medium",
           "label": {
             "vi": "Vừa",
-            "en": "Vừa"
+            "en": "Medium"
           }
         }
       ]

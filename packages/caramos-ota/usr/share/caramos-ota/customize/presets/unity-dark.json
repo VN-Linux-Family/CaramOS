@@ -3,11 +3,11 @@
   "id": "unity-dark",
   "name": {
     "vi": "Kiểu Unity xưa tối",
-    "en": "Kiểu Unity xưa tối"
+    "en": "Classic Unity, dark"
   },
   "summary": {
     "vi": "Thanh dọc bên trái, thanh trên tối, như Ubuntu thời Unity",
-    "en": "Thanh dọc bên trái, thanh trên tối, như Ubuntu thời Unity"
+    "en": "Vertical bar on the left, dark top bar, as in Ubuntu's Unity days"
   },
   "variant": "dark",
   "modules": {

@@ -4,11 +4,11 @@
   "id": "bar",
   "name": {
     "vi": "Dải liền",
-    "en": "Dải liền"
+    "en": "Solid bar"
   },
   "description": {
     "vi": "Một dải liền ở đáy màn hình, như Windows 11",
-    "en": "Một dải liền ở đáy màn hình, như Windows 11"
+    "en": "One solid bar along the bottom of the screen, as in Windows 11"
   },
   "layout": {
     "panel": "bottom",
@@ -35,7 +35,7 @@
       "type": "int",
       "label": {
         "vi": "Chiều cao",
-        "en": "Chiều cao"
+        "en": "Height"
       },
       "default": 48,
       "min": 36,
@@ -48,7 +48,7 @@
       "type": "int",
       "label": {
         "vi": "Cỡ biểu tượng",
-        "en": "Cỡ biểu tượng"
+        "en": "Icon size"
       },
       "default": 24,
       "min": 16,
@@ -61,7 +61,7 @@
       "type": "choice",
       "label": {
         "vi": "Nút Start và ứng dụng",
-        "en": "Nút Start và ứng dụng"
+        "en": "Start button and apps"
       },
       "default": "center",
       "choices": [
@@ -69,14 +69,14 @@
           "value": "center",
           "label": {
             "vi": "Ở giữa",
-            "en": "Ở giữa"
+            "en": "In the middle"
           }
         },
         {
           "value": "left",
           "label": {
             "vi": "Bên trái",
-            "en": "Bên trái"
+            "en": "On the left"
           }
         }
       ]
@@ -86,7 +86,7 @@
       "type": "int",
       "label": {
         "vi": "Bo góc",
-        "en": "Bo góc"
+        "en": "Rounded corners"
       },
       "default": 0,
       "min": 0,
@@ -98,7 +98,7 @@
       "type": "int",
       "label": {
         "vi": "Cách mép màn hình",
-        "en": "Cách mép màn hình"
+        "en": "Gap from the screen edge"
       },
       "default": 0,
       "min": 0,
@@ -111,7 +111,7 @@
       "type": "int",
       "label": {
         "vi": "Độ trong suốt",
-        "en": "Độ trong suốt"
+        "en": "Transparency"
       },
       "default": 6,
       "min": 0,
@@ -123,7 +123,7 @@
       "type": "choice",
       "label": {
         "vi": "Dấu ứng dụng đang mở",
-        "en": "Dấu ứng dụng đang mở"
+        "en": "Open app marker"
       },
       "default": "pill",
       "choices": [
@@ -131,21 +131,21 @@
           "value": "pill",
           "label": {
             "vi": "Gạch",
-            "en": "Gạch"
+            "en": "Line"
           }
         },
         {
           "value": "dot",
           "label": {
             "vi": "Chấm",
-            "en": "Chấm"
+            "en": "Dot"
           }
         },
         {
           "value": "none",
           "label": {
             "vi": "Không",
-            "en": "Không"
+            "en": "None"
           }
         }
       ]
@@ -155,7 +155,7 @@
       "type": "choice",
       "label": {
         "vi": "Nhấn góc (viền kính 3D)",
-        "en": "Nhấn góc (viền kính 3D)"
+        "en": "Corner highlight (3D glass edge)"
       },
       "default": "none",
       "choices": [
@@ -163,21 +163,21 @@
           "value": "none",
           "label": {
             "vi": "Không",
-            "en": "Không"
+            "en": "None"
           }
         },
         {
           "value": "soft",
           "label": {
             "vi": "Nhẹ",
-            "en": "Nhẹ"
+            "en": "Soft"
           }
         },
         {
           "value": "strong",
           "label": {
             "vi": "Rõ",
-            "en": "Rõ"
+            "en": "Strong"
           }
         }
       ],
@@ -188,7 +188,7 @@
       "type": "switch",
       "label": {
         "vi": "Nút hiện màn hình nền ở góc phải",
-        "en": "Nút hiện màn hình nền ở góc phải"
+        "en": "Show desktop button in the right corner"
       },
       "default": true
     },
@@ -197,7 +197,7 @@
       "type": "color",
       "label": {
         "vi": "Màu nền",
-        "en": "Màu nền"
+        "en": "Background colour"
       },
       "default": {
         "light": "#f3f3f3",
@@ -210,7 +210,7 @@
       "type": "choice",
       "label": {
         "vi": "Tự ẩn",
-        "en": "Tự ẩn"
+        "en": "Auto-hide"
       },
       "default": "false",
       "advanced": true,
@@ -219,21 +219,21 @@
           "value": "false",
           "label": {
             "vi": "Không",
-            "en": "Không"
+            "en": "None"
           }
         },
         {
           "value": "intel",
           "label": {
             "vi": "Khi cửa sổ chạm vào",
-            "en": "Khi cửa sổ chạm vào"
+            "en": "When a window touches it"
           }
         },
         {
           "value": "true",
           "label": {
             "vi": "Luôn ẩn",
-            "en": "Luôn ẩn"
+            "en": "Always"
           }
         }
       ]

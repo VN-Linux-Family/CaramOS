@@ -1673,9 +1673,12 @@ function activeLook() {
     const look = readJsonFile(GLib.build_filenamev([GLib.get_user_config_dir(), 'caramos', 'look', 'active.json']));
     if (!look || look.restore || typeof look.preset !== 'string' || !/^[a-z0-9-]+$/.test(look.preset)) return null;
     const preset = readJsonFile(GLib.build_filenamev([LOOK_PRESETS, `${look.preset}.json`]));
-    const name = preset && preset.name && typeof preset.name.vi === 'string' ? preset.name.vi : look.preset;
-    // "Kiểu Windows sáng" -> "Kiểu Windows", as Tùy biến's sidebar says it.
-    return { preset: look.preset, dark: look.variant === 'dark', name: name.replace(/ (sáng|tối)$/, ''),
+    // In the session's language, as Tùy biến says it: Vietnamese, else English.
+    const language = GLib.get_language_names()[0].startsWith('vi') ? 'vi' : 'en';
+    const names = preset && preset.name ? preset.name : {};
+    const name = [names[language], names.vi].find(n => typeof n === 'string' && n) || look.preset;
+    // "Kiểu Windows sáng" -> "Kiểu Windows", "Windows style, light" -> "Windows style", as Tùy biến's sidebar says it.
+    return { preset: look.preset, dark: look.variant === 'dark', name: name.replace(/( (sáng|tối)|, (light|dark))$/, ''),
         accent: lookAccent(look) };
 }
 

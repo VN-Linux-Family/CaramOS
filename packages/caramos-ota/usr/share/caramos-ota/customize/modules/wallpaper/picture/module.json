@@ -4,7 +4,7 @@
   "id": "picture",
   "name": {
     "vi": "Hình nền",
-    "en": "Hình nền"
+    "en": "Wallpaper"
   },
   "options": [
     {
@@ -12,7 +12,7 @@
       "type": "file",
       "label": {
         "vi": "Ảnh",
-        "en": "Ảnh"
+        "en": "Picture"
       },
       "default": "Sóng sáng.jpg",
       "folder": "Hình nền giao diện"

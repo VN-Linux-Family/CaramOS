@@ -4,11 +4,11 @@
   "id": "khe",
   "name": {
     "vi": "Chọn logo",
-    "en": "Chọn logo"
+    "en": "Choose a logo"
   },
   "description": {
     "vi": "Chọn hình và cỡ của nút Start",
-    "en": "Chọn hình và cỡ của nút Start"
+    "en": "Choose the Start button's picture and size"
   },
   "options": [
     {
@@ -25,77 +25,77 @@
           "value": "khe-color",
           "label": {
             "vi": "Khế màu",
-            "en": "Khế màu"
+            "en": "Coloured star fruit"
           }
         },
         {
           "value": "khe-white",
           "label": {
             "vi": "Khế trắng",
-            "en": "Khế trắng"
+            "en": "White star fruit"
           }
         },
         {
           "value": "khe-dark",
           "label": {
             "vi": "Khế đen",
-            "en": "Khế đen"
+            "en": "Black star fruit"
           }
         },
         {
           "value": "glass-1",
           "label": {
             "vi": "Kính xanh 1",
-            "en": "Kính xanh 1"
+            "en": "Blue glass 1"
           }
         },
         {
           "value": "glass-2",
           "label": {
             "vi": "Kính xanh 2",
-            "en": "Kính xanh 2"
+            "en": "Blue glass 2"
           }
         },
         {
           "value": "glass-3",
           "label": {
             "vi": "Cam xanh",
-            "en": "Cam xanh"
+            "en": "Orange and blue"
           }
         },
         {
           "value": "square-1",
           "label": {
             "vi": "Vuông cam 1",
-            "en": "Vuông cam 1"
+            "en": "Orange square 1"
           }
         },
         {
           "value": "square-2",
           "label": {
             "vi": "Vuông cam 2",
-            "en": "Vuông cam 2"
+            "en": "Orange square 2"
           }
         },
         {
           "value": "square-3",
           "label": {
             "vi": "Vuông cam 3",
-            "en": "Vuông cam 3"
+            "en": "Orange square 3"
           }
         },
         {
           "value": "square-dark-1",
           "label": {
             "vi": "Vuông tối 1",
-            "en": "Vuông tối 1"
+            "en": "Dark square 1"
           }
         },
         {
           "value": "square-dark-2",
           "label": {
             "vi": "Vuông tối 2",
-            "en": "Vuông tối 2"
+            "en": "Dark square 2"
           }
         }
       ]
@@ -105,7 +105,7 @@
       "type": "int",
       "label": {
         "vi": "Cỡ",
-        "en": "Cỡ"
+        "en": "Size"
       },
       "default": 22,
       "min": 14,

@@ -14,6 +14,10 @@ const Pango = imports.gi.Pango;
 const St = imports.gi.St;
 const Main = imports.ui.main;
 
+// Vietnamese as written, English for a session in any other language (as Tùy biến's words.py).
+const VI = GLib.get_language_names()[0].startsWith('vi');
+const tr = (vi, en) => (VI ? vi : en);
+
 const COLS = 7;
 const ROWS = 5;
 const PER_PAGE = COLS * ROWS;
@@ -104,7 +108,7 @@ var Launchpad = class Launchpad {
         this.gridX = Math.round((mon.width - this.cellW * COLS) / 2);
         this.gridY = Math.round(mon.height * 0.135);
 
-        this.search = new St.Entry({style_class: 'caramos-lp-search', hint_text: 'Tìm kiếm', can_focus: true,
+        this.search = new St.Entry({style_class: 'caramos-lp-search', hint_text: tr('Tìm kiếm', 'Search'), can_focus: true,
                                     track_hover: true});
         this.search.set_primary_icon(new St.Icon({icon_name: 'edit-find-symbolic', style_class: 'caramos-lp-search-icon'}));
         const searchW = Math.max(240, Math.round(mon.width * 0.14));
@@ -198,7 +202,7 @@ var Launchpad = class Launchpad {
             });
         }
         if (this.shown.length === 0) {
-            const none = new St.Label({style_class: 'caramos-lp-empty', text: 'Không tìm thấy ứng dụng'});
+            const none = new St.Label({style_class: 'caramos-lp-empty', text: tr('Không tìm thấy ứng dụng', 'No apps found')});
             this.pages.add_child(none);
             none.set_position(Math.round(this.mon.width / 2 - 120), Math.round(this.mon.height * 0.4));
         }
@@ -310,7 +314,7 @@ var Launchpad = class Launchpad {
         if (!this.isOpen || text === this._preedit) return;
         this._preedit = text;
         // The hint would sit under the word being typed.
-        this.search.hint_text = text ? '' : 'Tìm kiếm';
+        this.search.hint_text = text ? '' : tr('Tìm kiếm', 'Search');
         this._queueSearch();
     }
 

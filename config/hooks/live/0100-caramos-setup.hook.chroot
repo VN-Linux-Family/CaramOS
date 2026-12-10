@@ -53,17 +53,21 @@ disable_package_data_downloads
 # theo lựa chọn của người dùng ở lần đăng nhập đầu tiên (/etc/caramos-app-center/first-run).
 
 # --- Themes/assets ---
+# Upstream commits the ISO is built from, the ones of CaramOS 1.5.4 (3/12): a change upstream (an icon renamed, a
+# font file moved) reaches the ISO only when one is bumped here on purpose, after a look at what changed.
+TELA_COMMIT=ee3cf47bcb05c3d99a0860b54254d2ff3d1d2c69          # vinceliuice/Tela-circle-icon-theme, 2026-08-16
+BE_VIETNAM_PRO_COMMIT=804e62d81abbbcdcce5686069c69b41b8c245192 # bettergui/BeVietnamPro, 2021-08-15
 echo "[CaramOS] Using Cinnamon Delight theme from Task 17; ChromeOS theme is intentionally not installed."
 
 echo "[CaramOS] Installing Cinnamon Delight icons..."
-if wget -q -O /tmp/tela-icons.zip "https://github.com/vinceliuice/Tela-circle-icon-theme/archive/refs/heads/master.zip"; then
+if wget -q -O /tmp/tela-icons.zip "https://github.com/vinceliuice/Tela-circle-icon-theme/archive/${TELA_COMMIT}.zip"; then
     unzip -qo /tmp/tela-icons.zip -d /tmp/
-    cd /tmp/Tela-circle-icon-theme-master
+    cd "/tmp/Tela-circle-icon-theme-${TELA_COMMIT}"
     # Only the standard colour (Tela-circle, -light, -dark): CaramOS uses Tela-circle-light and
     # Tela-circle-dark. All 15 colours (-a) were ~600 000 small files, 1.2 GB once installed.
     ./install.sh standard || true
     cd /
-    rm -rf /tmp/tela-icons.zip /tmp/Tela-circle-icon-theme-master
+    rm -rf /tmp/tela-icons.zip "/tmp/Tela-circle-icon-theme-${TELA_COMMIT}"
 fi
 
 echo "[CaramOS] Installing Bibata cursor..."
@@ -75,7 +79,7 @@ fi
 
 echo "[CaramOS] Installing Be Vietnam Pro font..."
 mkdir -p /usr/share/fonts/truetype/be-vietnam-pro
-if wget -q -O /tmp/be-vietnam-pro.zip "https://github.com/bettergui/BeVietnamPro/archive/refs/heads/master.zip"; then
+if wget -q -O /tmp/be-vietnam-pro.zip "https://github.com/bettergui/BeVietnamPro/archive/${BE_VIETNAM_PRO_COMMIT}.zip"; then
     if file /tmp/be-vietnam-pro.zip | grep -q "Zip"; then
         unzip -qo /tmp/be-vietnam-pro.zip -d /tmp/be-vietnam-pro-extract/
         find /tmp/be-vietnam-pro-extract/ -name "*.ttf" -exec cp {} /usr/share/fonts/truetype/be-vietnam-pro/ \;

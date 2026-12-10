@@ -1,0 +1,19 @@
+{
+  "schema": 2,
+  "unattended": "anytime",
+  "codename": "noble",
+  "channel": "stable",
+  "severity": "normal",
+  "size": "Flameshot (dưới 1 MB)",
+  "size_en": "Flameshot (under 1 MB)",
+  "title": "Flameshot thôi chào bằng tiếng Anh",
+  "summary": "Mỗi lần đăng nhập, Flameshot không còn hiện ô \"Hello, I'm here!\" bằng tiếng Anh ở góc màn hình.",
+  "title_en": "Flameshot without its English greeting",
+  "summary_en": "At each login, Flameshot no longer shows its \"Hello, I'm here!\" balloon in English at the corner of the screen.",
+  "release_notes_vi": [
+    "Flameshot (chụp màn hình) không còn hiện ô \"Hello, I'm here!\" bằng tiếng Anh ở góc màn hình mỗi lần đăng nhập. Flameshot vẫn chạy như cũ, biểu tượng ngọn lửa vẫn ở trên khay."
+  ],
+  "release_notes_en": [
+    "Flameshot (screenshots) no longer shows its \"Hello, I'm here!\" balloon in English at each login. It still runs as before, with its flame in the tray."
+  ]
+}

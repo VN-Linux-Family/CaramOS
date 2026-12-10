@@ -596,15 +596,28 @@ def lotus_icons_for(text_colour, scheme):
     return "Auto" if want == ("Dark" if scheme == "prefer-dark" else "Light") else want
 
 
+TRAY_REDISPLAY = "imports.ui.main.statusIconDispatcher.redisplay(); true"
+
+
 def input_method_back_in_tray(applets, restart=False):
-    """Lotus's V in the tray is fcitx5's XEmbed window, docked when fcitx5 starts. A new panel layout makes a new
-    systray applet; the old one lets the window go, and fcitx5 docks again only when a tray manager announces itself,
-    which Cinnamon's does not do again. fcitx5's own Restart (D-Bus) starts it again in place, input method and
-    state kept, and it docks. Only when the layout has a tray, fcitx5 runs and its icon is missing, or when Lotus's
-    settings changed (restart: Lotus reads them again and draws its V again)."""
+    """Every tray icon in the tray of the new layout, Lotus's V included.
+
+    Flameshot, System Reports, Lotus's V... are XEmbed windows that Cinnamon's tray manager holds. The systray applet
+    asks it to show them all again (redisplay) only when the applet is reloaded; a layout that moves the tray to
+    another bar (Thanh trên's "Khay ... ở thanh trên") adds the applet without that, and the new tray stayed empty but
+    for icons that docked again. So the tray asks once here.
+
+    The V is fcitx5's window, docked when fcitx5 starts. If it is still missing, fcitx5's own Restart (D-Bus) starts it
+    again in place, input method and state kept, and it docks. Only when the layout has a tray, fcitx5 runs and its
+    icon is missing, or when Lotus's settings changed (restart: Lotus reads them again and draws its V again)."""
     from gi.repository import Gio, GLib
     if not restart and not any(":systray@cinnamon.org:" in a for a in applets):
         return False
+    if not restart:
+        try:
+            cinnamon_eval(TRAY_REDISPLAY)
+        except (GLib.Error, RuntimeError) as e:
+            print(f"tray: {e}", file=sys.stderr)
     bus = Gio.bus_get_sync(Gio.BusType.SESSION)
     running = bus.call_sync("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameHasOwner",
                             GLib.Variant("(s)", ("org.fcitx.Fcitx5",)), None, Gio.DBusCallFlags.NONE, 5000, None)

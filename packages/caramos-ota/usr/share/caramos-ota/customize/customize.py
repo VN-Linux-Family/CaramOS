@@ -1044,9 +1044,10 @@ class Window(Adw.ApplicationWindow):
             self.state = {"preset": look["preset"], "variant": look["variant"], "modules": look["modules"],
                           "pins": look.get("pins") or (p or {}).get("pins"),
                           "edited": not p or engine.resolve(self.mods, p["modules"], look["variant"]) != look["modules"]}
-        self.dirty = True
+        # The look in use (a file just saved, opened again): nothing to apply. Parts changed by hand would change back.
+        self.dirty = bool(self.hand) or not engine.same_on_screen(self.mods, self._data(), self._active_record())
         self._sync_buttons()
-        self.status.set_label("Có thay đổi chưa áp dụng")
+        self.status.set_label("Có thay đổi chưa áp dụng" if self.dirty else "")
         self._refresh_sidebar()
         self.sidebar.select_row(self.sidebar.get_row_at_index(0))
         self._rerender()
@@ -1058,7 +1059,8 @@ class Window(Adw.ApplicationWindow):
                                    if dropped else "")
         self.file_banner.set_revealed(bool(dropped))
         name = pathlib.Path(path).name.removesuffix(LOOK_FILE)
-        self.toasts.add_toast(Adw.Toast(title=f"Đã mở “{name}”. Bấm Áp dụng để dùng kiểu này.", timeout=8))
+        self.toasts.add_toast(Adw.Toast(title=f"Đã mở “{name}”. Bấm Áp dụng để dùng kiểu này." if self.dirty else
+                                        f"Máy đang dùng đúng kiểu trong “{name}” rồi.", timeout=8))
 
     def _choose_own(self):
         own = next(k for k, p in self.presets.items() if p.get("restore"))

@@ -769,6 +769,14 @@ def on_screen(mods, look):
     return {"preset": look.get("preset"), "variant": v, "modules": resolve(mods, look.get("modules") or {}, v)}
 
 
+def same_on_screen(mods, a, b):
+    """Whether two look records give the same desktop: preset, variant, every part and the apps pinned to the bar.
+    A .caramos-look file of the look in use (one just saved, opened again) has nothing to apply."""
+    if a.get("restore") and b.get("restore"):
+        return True  # CaramOS's own look, both (a record of an older engine may hold other parts, or none)
+    return on_screen(mods, a) == on_screen(mods, b) and (a.get("pins") or None) == (b.get("pins") or None)
+
+
 # ---------------------------------------------------------------- the first login (firstrun.py)
 
 def first_run_wanted():

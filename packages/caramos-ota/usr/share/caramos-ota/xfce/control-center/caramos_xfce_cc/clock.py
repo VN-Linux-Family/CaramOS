@@ -48,7 +48,8 @@ class Clock(Gtk.Button):
     def __init__(self, panel_clock: object, on_click: Callable[["Clock", int], None]) -> None:
         super().__init__()
         self.panel_clock = panel_clock
-        self.language = GLib.get_language_names()[0]
+        self.language = GLib.get_language_names()[0]  # the words, such as the lunar line
+        self.time_language = lunar.time_language()  # the dates
         self.set_name("clock-button")
         self.set_relief(Gtk.ReliefStyle.NONE)
         self.label = w.styled(Gtk.Label(), "caramos-cc-clock-label")
@@ -67,8 +68,8 @@ class Clock(Gtk.Button):
 
     def update(self) -> None:
         now = GLib.DateTime.new_now_local()
-        self.label.set_text(time_label(now, self.language))
-        text = f"{long_date(now, self.language)}\n{lunar.lunar_text(today(now), self.language)}"
+        self.label.set_text(time_label(now, self.time_language))
+        text = f"{long_date(now, self.time_language)}\n{lunar.lunar_text(today(now), self.language)}"
         self.set_tooltip_text(text)
         self.get_accessible().set_name(text)
         # The next minute, a little after it starts.

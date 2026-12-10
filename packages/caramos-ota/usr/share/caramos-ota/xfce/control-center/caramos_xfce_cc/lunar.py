@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import datetime
 import math
+import os
 from functools import lru_cache
 from typing import NamedTuple
 
@@ -159,6 +160,18 @@ def is_vietnamese(language: str | None) -> bool:
     """language: the first of GLib.get_language_names(), as the Cinnamon calendar decides."""
 
     return str(language or "").startswith("vi")
+
+
+def time_language(env: dict[str, str] | None = None) -> str:
+    """The language dates are written in: LC_TIME's (LC_ALL before it, LANG after), which glibc's weekday and month
+    names follow, not the interface's. CaramOS Xfce installed in Vietnam has an English interface and Vietnamese
+    dates, and the clock wrote them the American way: "Thứ năm 19:34, 10 Tháng 12". Cinnamon decides the same way."""
+
+    env = os.environ if env is None else env
+    for key in ("LC_ALL", "LC_TIME", "LANG"):
+        if env.get(key):
+            return env[key]
+    return "C"
 
 
 def lunar_text(date: datetime.date, language: str | None) -> str:

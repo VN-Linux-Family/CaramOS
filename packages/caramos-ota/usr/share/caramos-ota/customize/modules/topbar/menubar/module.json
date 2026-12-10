@@ -114,7 +114,7 @@
         "light": "#ffffff",
         "dark": "#000000"
       },
-      "advanced": true
+      "swatches": true
     },
     {
       "key": "fg",

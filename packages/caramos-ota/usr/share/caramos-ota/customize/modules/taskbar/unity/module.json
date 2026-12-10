@@ -140,7 +140,7 @@
         "light": "#2f2e2b",
         "dark": "#1d1c1a"
       },
-      "advanced": true
+      "swatches": true
     },
     {
       "key": "autohide",

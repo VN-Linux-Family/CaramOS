@@ -235,6 +235,31 @@ def by_variant(value, variant):
     return value[variant] if isinstance(value, dict) and set(value) == {"light", "dark"} else value
 
 
+# The five colours a bar's colour option ("swatches": true) offers besides the look's own (design 7.6), as (pale,
+# deep). A bar whose own colour is light in a variant gets the pale ones: the theme writes dark text and icons on it;
+# a dark one (the Unity bar, every bar in dark mode) the deep ones. Both of a pair are the same colour, so dark mode
+# keeps the colour picked (with_variant).
+SWATCHES = {"green": ("#dcebe0", "#1f3a2b"), "caramel": ("#f5e4cf", "#47301d"), "blue": ("#dde7f3", "#1c2a3c"),
+            "rose": ("#f3dfe4", "#3c2028"), "stone": ("#e9e7e1", "#2d2c29")}
+
+
+def light_colour(hexcolour):
+    """Whether dark text reads on a colour: its relative luminance (sRGB) is 0.18 or more."""
+    def lin(c):
+        c /= 255
+        return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+    r, g, b = (lin(int(hexcolour[i:i + 2], 16)) for i in (1, 3, 5))
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b >= 0.18
+
+
+def swatches(o, variant):
+    """{name: #rrggbb} a colour option offers in a variant: pale or deep as the look's own colour there."""
+    if o.get("type") != "color" or not o.get("swatches"):
+        return {}
+    tone = 0 if light_colour(by_variant(o["default"], variant)) else 1
+    return {name: pair[tone] for name, pair in SWATCHES.items()}
+
+
 def clean(o, value, variant):
     """The option's value, or its default when the value is missing or out of place."""
     default = by_variant(o["default"], variant)
@@ -781,7 +806,7 @@ def with_variant(mods, look, variant):
     parts (mac-light -> mac-dark: the dark wallpaper, the white Start logo), with what the user changed on top: an
     edited Windows look with the taskbar on the left keeps it on the left, but gets the dark wallpaper unless the
     user picked another one. The options whose default differs between light and dark (colours) go back to the new
-    default."""
+    default, but for one of a bar's five colours, which keeps its colour in the other tone."""
     new = json.loads(json.dumps({k: look[k] for k in LOOK_KEYS if k in look}))
     pair = f"{family(look)}-{variant}"
     try:
@@ -801,11 +826,17 @@ def with_variant(mods, look, variant):
             if changed and ours.get("use", chosen["use"]) == chosen["use"]:
                 ours.update(changed)
         new.update(preset=pair, modules=modules)
+    was = look.get("variant", "light")
     for slot, chosen in (new.get("modules") or {}).items():
         m = mods.get(slot, {}).get(chosen.get("use"))
         for o in (m or {}).get("options", []):
             if isinstance(o["default"], dict) and o["key"] in chosen:
-                chosen.pop(o["key"])
+                # One of the five colours: the same one in the other tone. Another colour: the new variant's own.
+                name = next((n for n, v in swatches(o, was).items() if v == str(chosen[o["key"]]).lower()), None)
+                if name:
+                    chosen[o["key"]] = swatches(o, variant)[name]
+                else:
+                    chosen.pop(o["key"])
     new["variant"] = variant
     return new
 

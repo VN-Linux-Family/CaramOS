@@ -41,6 +41,9 @@ SLOT_INFO = {
     "windows": (tr("Cửa sổ"), "focus-windows-symbolic"),
     "files": (tr("Tệp"), "folder-symbolic"),
 }
+OWN_COLOUR, OTHER_COLOUR = "own", "other"  # a bar's colour: the look's own, or one from the colour picker
+SWATCH_NAMES = {OWN_COLOUR: tr("Theo kiểu"), "green": tr("Xanh lá"), "caramel": tr("Cam"), "blue": tr("Xanh dương"),
+                "rose": tr("Hồng"), "stone": tr("Xám"), OTHER_COLOUR: tr("Màu khác…")}
 POINTERS = ("left_ptr", "hand2", "xterm", "watch")  # what a cursor module's card shows; tools/previews.py draws the same
 PAGE_ORDER = ["presets", "taskbar", "start-button", "start-menu", "control-center", "topbar", "today", "clock",
               "icons", "windows", "wallpaper", "cursor", "files"]
@@ -75,6 +78,9 @@ CSS = b"""
 .pick-mark { background: @accent_bg_color; color: @accent_fg_color; border-radius: 999px; padding: 3px; }
 .strip { margin-top: 6px; }
 .logo-tile { background-color: #8b939c; border-radius: 10px; padding: 8px; }
+.swatch-other { color: alpha(currentColor, 0.7); }
+.swatch.pick { padding: 3px; border-radius: 999px; }
+.swatch .pick-mark { padding: 1px; }
 .part-row .dim-label { font-size: 0.9em; }
 .machine-row { margin-top: 12px; }
 """
@@ -889,6 +895,8 @@ class Window(Adw.ApplicationWindow):
             row.add_suffix(scale)
             row.add_suffix(label)
             return row
+        if t == "color" and o.get("swatches"):
+            return self._swatch_row(slot, o, value)
         if t == "color":
             row = Adw.ActionRow(title=title)
             rgba = Gdk.RGBA()
@@ -906,6 +914,96 @@ class Window(Adw.ApplicationWindow):
         if t == "image":
             return self._image_row(slot, o, value)
         return Adw.ActionRow(title=title, subtitle=str(value))
+
+    def _swatch_row(self, slot, o, value):
+        """A bar's colour (design 7.6): the look's own, five colours in the bar's tone (engine.swatches: pale where
+        the theme writes dark text, deep where it writes light), or any other from the colour picker."""
+        variant = self.state["variant"]
+        colours = {OWN_COLOUR: engine.by_variant(o["default"], variant), **engine.swatches(o, variant)}
+        value = str(value).lower()
+        current = next((n for n, c in colours.items() if c == value), OTHER_COLOUR)
+        row = Adw.PreferencesRow(activatable=False)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin_top=12, margin_bottom=12,
+                      margin_start=12, margin_end=12)
+        head = Gtk.Box(spacing=12)
+        head.append(Gtk.Label(label=pick(o["label"]), xalign=0, hexpand=True))
+        named = Gtk.Label(css_classes=["dim-label"], xalign=1)  # the colour's name: colour is not the only sign
+        head.append(named)
+        box.append(head)
+        flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=7, min_children_per_line=7,
+                           column_spacing=4, row_spacing=4, halign=Gtk.Align.START)
+        other = {"colour": value if current == OTHER_COLOUR else None}
+
+        def chip(colour_of):
+            def draw(_area, cr, w, h):
+                colour = colour_of()
+                r = min(w, h) / 2 - 1
+                cr.arc(w / 2, h / 2, r, 0, 6.2832)
+                if colour:
+                    rgba = Gdk.RGBA()
+                    rgba.parse(colour)
+                    cr.set_source_rgb(rgba.red, rgba.green, rgba.blue)
+                    cr.fill_preserve()
+                cr.set_source_rgba(0.5, 0.5, 0.5, 0.45)  # a ring, so a white swatch shows on a white row
+                cr.set_line_width(1)
+                cr.stroke()
+            area = Gtk.DrawingArea(content_width=34, content_height=34, halign=Gtk.Align.CENTER)
+            area.set_draw_func(draw)
+            return area
+
+        tiles = []
+        for name, colour in [*colours.items(), (OTHER_COLOUR, None)]:
+            frame = Gtk.Box(css_classes=["pick", "swatch"], tooltip_text=SWATCH_NAMES[name])
+            if name == OTHER_COLOUR:
+                over = Gtk.Overlay(child=chip(lambda: other["colour"]))
+                icon = Gtk.Image(icon_name="color-select-symbolic", pixel_size=16, css_classes=["swatch-other"],
+                                 halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER, can_target=False)
+                over.add_overlay(icon)
+                icon.set_visible(other["colour"] is None)
+                frame.append(over)
+                other["chip"], other["icon"] = over.get_child(), icon
+            else:
+                frame.append(chip(lambda c=colour: c))
+            tiles.append((frame, name, SWATCH_NAMES[name], name == current))
+        shown = {"name": current}
+
+        def name_it():
+            n = shown["name"]
+            named.set_label(f"{tr('Màu khác')} {other['colour']}" if n == OTHER_COLOUR else SWATCH_NAMES[n])
+        name_it()
+
+        def picked(name):
+            if name != OTHER_COLOUR:
+                shown["name"] = name
+                name_it()
+                self._set(slot, o["key"], colours[name])
+                return
+            start = Gdk.RGBA()
+            start.parse(other["colour"] or colours.get(shown["name"], colours[OWN_COLOUR]))
+
+            def done(dialog, result):
+                try:
+                    c = dialog.choose_rgba_finish(result)
+                except GLib.Error:  # closed without a colour: the one before stays
+                    show(shown["name"])
+                    return
+                hexed = "#%02x%02x%02x" % (round(c.red * 255), round(c.green * 255), round(c.blue * 255))
+                match = next((n for n, v in colours.items() if v == hexed), None)
+                if match:  # one of the colours above after all
+                    show(match)
+                    picked(match)
+                    return
+                other["colour"] = hexed
+                other["icon"].set_visible(False)
+                other["chip"].queue_draw()
+                shown["name"] = OTHER_COLOUR
+                name_it()
+                self._set(slot, o["key"], hexed)
+            Gtk.ColorDialog(with_alpha=False, title=pick(o["label"])).choose_rgba(self, start, None, done)
+        _add, show = pick_flow(flow, tiles, picked)
+        box.append(flow)
+        row.set_child(box)
+        return row
 
     def _image_row(self, slot, o, value):
         row = Adw.PreferencesRow(activatable=False)

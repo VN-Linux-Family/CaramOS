@@ -213,5 +213,12 @@
  "Đã cập nhật {name}": "{name} updated",
  "Đã xoá {name}": "{name} deleted",
  "Mở thẳng một trang: {pages}": "Open one page at once: {pages}",
- "TÊN": "NAME"
+ "TÊN": "NAME",
+ "Xanh lá": "Green",
+ "Cam": "Orange",
+ "Xanh dương": "Blue",
+ "Hồng": "Pink",
+ "Xám": "Grey",
+ "Màu khác…": "Other colour…",
+ "Màu khác": "Other colour"
 }

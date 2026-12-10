@@ -51,6 +51,10 @@ XFCE = engine.desktop() == "xfce"
 # The sidebar's pages: on Xfce without the parts it has no counterpart for (engine.XFCE_SLOTS_OFF).
 PAGES = [k for k in PAGE_ORDER if not (XFCE and k in engine.XFCE_SLOTS_OFF)]
 KEEP_SECONDS = 15  # "Giữ giao diện này?" after a big change (engine.big_change)
+# The pages' column, as wide as the App Center's (its ui/common.py): a page grows with the window, so on a Full HD screen
+# it is not a thin strip in the middle, and it narrows below TIGHTENING_WIDTH.
+CONTENT_WIDTH = 1040
+TIGHTENING_WIDTH = 720
 LOOK_FILE = ".caramos-look"
 OTHER_PICTURE = "\x00other"  # the value of the "Ảnh khác…" tile on the Hình nền page: never a file's name
 KINDS = {"themes": tr("cửa sổ"), "icons": tr("icon và con trỏ chuột")}
@@ -596,6 +600,7 @@ class Window(Adw.ApplicationWindow):
         if row is None:
             return
         page = Adw.PreferencesPage()
+        self._widen(page)
         if row.key == "presets":
             self._presets_page(page)
             self.content_page.set_title(tr("Chọn nhanh"))
@@ -611,6 +616,23 @@ class Window(Adw.ApplicationWindow):
         self.lock_banner.set_revealed(self.locked and row.key != "machine")
         self.toasts.set_child(page)
         self.current = row.key
+
+    @staticmethod
+    def _widen(page):
+        """Adw.PreferencesPage keeps its groups in an Adw.Clamp of 600 px, with no property to change it: that clamp
+        gets CONTENT_WIDTH. True when it was found (libadwaita 1.5 has it in the page's template)."""
+        todo = [page]
+        while todo:
+            w = todo.pop()
+            if isinstance(w, Adw.Clamp):
+                w.set_maximum_size(CONTENT_WIDTH)
+                w.set_tightening_threshold(TIGHTENING_WIDTH)
+                return True
+            child = w.get_first_child()
+            while child is not None:
+                todo.append(child)
+                child = child.get_next_sibling()
+        return False
 
     def _lock_page(self, page):
         """A look an admin locked for every account: the page shows it, and nothing on it can be picked (it could not
@@ -797,12 +819,13 @@ class Window(Adw.ApplicationWindow):
 
     def _preview_group(self, slot, mods, current):
         g = Adw.PreferencesGroup(title=tr("Chọn bộ {part}").format(part=SLOT_INFO[slot][0].lower()))
-        flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=2, min_children_per_line=1,
+        flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=3, min_children_per_line=1,
                            column_spacing=8, row_spacing=8, homogeneous=True)
         cards = []
         variant = self.state["variant"]
         for mid, m in mods.items():
-            card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, css_classes=["pick", "card"])
+            # vexpand set on the card: its strip's (below) stays inside it, or the page's cards grow to fill the window.
+            card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, css_classes=["pick", "card"], vexpand=False)
             card.append(Gtk.Label(label=pick(m["name"]), xalign=0, css_classes=["heading"], margin_start=6,
                                   margin_top=4))
             if m.get("description"):
@@ -810,7 +833,9 @@ class Window(Adw.ApplicationWindow):
                                       margin_start=6))
             note = Gtk.Label(xalign=0, css_classes=["caption", "download-note"], margin_start=6)
             card.append(self._note(note, note.set_label, download.module_sets(slot, m)))
-            strip = Gtk.Box(spacing=10, css_classes=["strip"], margin_start=6, margin_bottom=6, margin_end=6)
+            # At the foot of the card: the strips of a line stay level when one card has a download note.
+            strip = Gtk.Box(spacing=10, css_classes=["strip"], margin_start=6, margin_bottom=6, margin_end=6,
+                            vexpand=True, valign=Gtk.Align.END)
             # The caramos-* sets come only once a look uses them (download.py): until then, pictures made by
             # tools/previews.py stand in for them.
             pics = m["dir"] / "preview"

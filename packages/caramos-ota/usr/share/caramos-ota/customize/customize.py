@@ -18,7 +18,7 @@ import time
 import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk  # noqa: E402
+from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango  # noqa: E402
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -48,6 +48,7 @@ XFCE = engine.desktop() == "xfce"
 PAGES = [k for k in PAGE_ORDER if not (XFCE and k in engine.XFCE_SLOTS_OFF)]
 KEEP_SECONDS = 15  # "Giữ giao diện này?" after a big change (engine.big_change)
 LOOK_FILE = ".caramos-look"
+OTHER_PICTURE = "\x00other"  # the value of the "Ảnh khác…" tile on the Hình nền page: never a file's name
 KINDS = {"themes": tr("cửa sổ"), "icons": tr("icon và con trỏ chuột")}
 # CaramOS's root helper for "Máy này": engine.py system set|clear, with its own polkit message. From a checkout, the
 # engine itself through pkexec.
@@ -65,6 +66,7 @@ CSS = b"""
 .thumb { border-radius: 8px; }
 .thumb-frame { border-radius: 10px; padding: 3px; border: 2px solid transparent; }
 .thumb-frame.picked { border-color: @accent_bg_color; }
+.other-picture { border-radius: 8px; background: alpha(currentColor, 0.06); }
 .value { font-variant-numeric: tabular-nums; min-width: 52px; }
 .pick { border-radius: 10px; padding: 6px; border: 2px solid transparent; }
 .pick.picked { border-color: @accent_bg_color; background: alpha(@accent_bg_color, 0.08); }
@@ -80,7 +82,8 @@ def pick_flow(flow, tiles, on_pick):
     """Fills flow (a Gtk.FlowBox) with tiles, [(widget, value, name, picked)], one of which is picked. A click, or Enter
     or Space on the focused tile (Tab and the arrows move the focus), picks a tile: FlowBox's child-activated. The
     picked tile has the "picked" border and a check mark at its top right, so colour is not the only sign, and each
-    tile's accessible name is its name, "(đang chọn)" after the picked one's (design 7.3)."""
+    tile's accessible name is its name, "(đang chọn)" after the picked one's (design 7.3). Returns add(widget, value,
+    name, position) for a tile that comes later, and show(value), which picks a tile without on_pick."""
     marks = {}
 
     def show(value):
@@ -90,21 +93,27 @@ def pick_flow(flow, tiles, on_pick):
             child.update_property([Gtk.AccessibleProperty.LABEL],
                                   [name + tr(" (đang chọn)") if v == value else name])
 
-    for widget, value, name, picked in tiles:
+    def add(widget, value, name, position=-1):
+        if value in marks:
+            return  # its tile is there already
         over = Gtk.Overlay(child=widget)
         mark = Gtk.Image(icon_name="object-select-symbolic", pixel_size=12, css_classes=["pick-mark"],
                          halign=Gtk.Align.END, valign=Gtk.Align.START, margin_top=6, margin_end=6, can_target=False)
         over.add_overlay(mark)
         child = Gtk.FlowBoxChild(child=over)
         child.pick_value = value
-        flow.append(child)
+        flow.insert(child, position)
         marks[value] = (widget, mark, child, name)
+
+    for widget, value, name, _picked in tiles:
+        add(widget, value, name)
     show(next((v for _w, v, _n, picked in tiles if picked), None))
 
     def activated(_flow, child):
         show(child.pick_value)
         on_pick(child.pick_value)
     flow.connect("child-activated", activated)
+    return add, show
 
 
 def xcursor_pixbuf(path, want=32):
@@ -259,6 +268,13 @@ class Window(Adw.ApplicationWindow):
         box.append(row.sub)
         self.sidebar.append(row)
         self._check_hand()
+        gone = None if self.locked else engine.picture_gone(self._active_record())
+        if gone:
+            self.dirty = True
+            self.status.set_label(tr("Có thay đổi chưa áp dụng"))
+            self.toasts.add_toast(Adw.Toast(
+                title=tr("Ảnh “{name}” đã bị xóa hoặc chuyển chỗ. Bấm Áp dụng để dùng hình nền của kiểu.")
+                .format(name=gone.name), timeout=10))
         self.sidebar.select_row(self.sidebar.get_row_at_index(0))
         self._sync_buttons()
         self.connect("close-request", self._on_close)
@@ -269,7 +285,7 @@ class Window(Adw.ApplicationWindow):
     # ------------------------------------------------------------ state
     def _initial_state(self):
         try:
-            a = json.loads(engine.ACTIVE.read_text(encoding="utf-8"))
+            a = engine.without_gone_picture(json.loads(engine.ACTIVE.read_text(encoding="utf-8")))
             p = self.presets.get(a.get("preset") or "")
             variant = a.get("variant", "light")
             if a.get("restore"):  # CaramOS's own look (a record of an older engine may hold other parts)
@@ -343,12 +359,19 @@ class Window(Adw.ApplicationWindow):
         self.state["edited"] = True
         # Back to the look in use (a part picked, then the one before it again): nothing to apply, as for a file of
         # the look in use (_open_file). Parts changed by hand would change back.
-        self.dirty = bool(self.hand) or not engine.same_on_screen(self.mods, self._data(), self._active_record())
+        self.dirty = self._needs_apply()
         if not self.dirty:
             self.state["edited"] = self._initial_state()["edited"]
         self._sync_buttons()
         self.status.set_label(tr("Có thay đổi chưa áp dụng") if self.dirty else "")
         self._refresh_sidebar()
+
+    def _needs_apply(self):
+        """Parts changed by hand would change back; a picture of the user's own that is gone (engine.picture_gone)
+        shows as the look's wallpaper, which is not on the screen yet."""
+        active = self._active_record()
+        return bool(self.hand) or engine.picture_gone(active) is not None or \
+            not engine.same_on_screen(self.mods, self._data(), active)
 
     def _sync_buttons(self):
         self.apply_btn.set_sensitive(self.dirty and not self.applying and not self.locked)
@@ -780,19 +803,78 @@ class Window(Adw.ApplicationWindow):
         folder = engine.HERE / o["folder"]
         frames = []
         for f in sorted(folder.glob("*.jpg")):
-            pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(f), 200, 113, True)
-            pic = Gtk.Picture.new_for_paintable(Gdk.Texture.new_for_pixbuf(pb))
-            pic.add_css_class("thumb")
-            pic.set_size_request(200, 113)
-            frame = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, css_classes=["thumb-frame"])
-            frame.append(pic)
             shown = tr(f.stem)  # the wallpapers' names are in en.json
-            frame.append(Gtk.Label(label=shown, css_classes=["caption"]))
-            frames.append((frame, f.name, shown, f.name == value))
-        pick_flow(flow, frames, lambda name: self._set(slot, o["key"], name))
+            frames.append(self._picture_tile(f, shown, f.name, f.name == value))
+        if isinstance(value, str) and value.startswith("/"):  # a picture of the user's own, picked with "Ảnh khác…"
+            frames.append(self._picture_tile(pathlib.Path(value), pathlib.Path(value).stem, value, True))
+        frames = [f for f in frames if f]
+        other = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, css_classes=["thumb-frame"])
+        tile = Gtk.Box(css_classes=["other-picture"], width_request=200, height_request=113, halign=Gtk.Align.CENTER)
+        tile.append(Gtk.Image(icon_name="folder-pictures-symbolic", pixel_size=32, hexpand=True))
+        other.append(tile)
+        other.append(Gtk.Label(label=tr("Ảnh khác…"), css_classes=["caption"]))
+        frames.append((other, OTHER_PICTURE, tr("Ảnh khác…"), False))
+
+        def picked(v):
+            if v == OTHER_PICTURE:
+                at = 0
+                while flow.get_child_at_index(at).pick_value != OTHER_PICTURE:
+                    at += 1
+                self._choose_picture(slot, o["key"], tiles, at)  # before "Ảnh khác…", which stays last
+            else:
+                self._set(slot, o["key"], v)
+        tiles = pick_flow(flow, frames, picked)
         box.append(flow)
         row.set_child(box)
         return row
+
+    @staticmethod
+    def _picture_tile(path, shown, value, picked):
+        """A wallpaper's tile for pick_flow: its picture, small, with its name under it; None if it cannot be read."""
+        try:
+            pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(path), 200, 113, True)
+        except GLib.Error:
+            return None
+        pic = Gtk.Picture.new_for_paintable(Gdk.Texture.new_for_pixbuf(pb))
+        pic.add_css_class("thumb")
+        pic.set_size_request(200, 113)
+        frame = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, css_classes=["thumb-frame"])
+        frame.append(pic)
+        frame.append(Gtk.Label(label=shown, css_classes=["caption"], ellipsize=Pango.EllipsizeMode.MIDDLE,
+                               max_width_chars=24))
+        return frame, value, shown, picked
+
+    def _choose_picture(self, slot, key, tiles, at):
+        """"Ảnh khác…": a picture of the user's own, JPG or PNG, from Pictures first. Its tile goes at `at`, before
+        "Ảnh khác…", with tiles (pick_flow's add and show): the page stays where it is."""
+        f = Gtk.FileFilter(name=tr("Ảnh JPG, PNG"))
+        for suffix in engine.OWN_PICTURE:
+            f.add_suffix(suffix[1:])
+        filters = Gio.ListStore.new(Gtk.FileFilter)
+        filters.append(f)
+        dialog = Gtk.FileDialog(title=tr("Chọn ảnh làm hình nền"), modal=True, filters=filters, default_filter=f)
+        pictures = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_PICTURES)
+        if pictures and pathlib.Path(pictures).is_dir():
+            dialog.set_initial_folder(Gio.File.new_for_path(pictures))
+        dialog.open(self, None, lambda d, r: self._picture_chosen(d, r, slot, key, tiles, at))
+
+    def _picture_chosen(self, dialog, result, slot, key, tiles, at):
+        add, show = tiles
+        try:
+            path = dialog.open_finish(result).get_path()
+        except GLib.Error:
+            path = None  # closed without a picture
+        tile = self._picture_tile(pathlib.Path(path), pathlib.Path(path).stem, path, True) \
+            if path and engine.own_picture(path) else None
+        if tile is None:
+            if path:
+                said = tr("Không mở được ảnh này") if engine.own_picture(path) else tr("Chỉ dùng được ảnh JPG hoặc PNG")
+                self.toasts.add_toast(Adw.Toast(title=said, timeout=6))
+            show(self._sel()[slot][key])  # the tile picked before
+            return
+        add(*tile[:3], position=at)
+        show(path)
+        self._set(slot, key, path)
 
     # ------------------------------------------------------------ apply
     def _apply(self, _btn):
@@ -1092,7 +1174,7 @@ class Window(Adw.ApplicationWindow):
                           "pins": look.get("pins") or (p or {}).get("pins"),
                           "edited": not p or engine.resolve(self.mods, p["modules"], look["variant"]) != look["modules"]}
         # The look in use (a file just saved, opened again): nothing to apply. Parts changed by hand would change back.
-        self.dirty = bool(self.hand) or not engine.same_on_screen(self.mods, self._data(), self._active_record())
+        self.dirty = self._needs_apply()
         self._sync_buttons()
         self.status.set_label(tr("Có thay đổi chưa áp dụng") if self.dirty else "")
         self._refresh_sidebar()

@@ -103,12 +103,10 @@
   ],
   "set": {
     "light": {
-      "theme": "Cinnamon-Delight",
-      "font": "Be Vietnam Pro 10"
+      "theme": "Cinnamon-Delight"
     },
     "dark": {
-      "theme": "Cinnamon-Delight-Dark",
-      "font": "Be Vietnam Pro 10"
+      "theme": "Cinnamon-Delight-Dark"
     }
   },
   "palette": {

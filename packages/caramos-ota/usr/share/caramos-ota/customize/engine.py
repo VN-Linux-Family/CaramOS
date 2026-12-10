@@ -147,18 +147,63 @@ def wallpaper_tone(path):
         import gi
         gi.require_version("GdkPixbuf", "2.0")
         from gi.repository import GdkPixbuf, GLib
+    except (ImportError, ValueError):
+        return None  # no GdkPixbuf: the variant decides
+    try:
         pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(path), 96, 54, False)
-    except (ImportError, ValueError, GLib.Error):
+    except GLib.Error:
         return None
     px, stride, n = pb.get_pixels(), pb.get_rowstride(), pb.get_n_channels()
     lums = [apply.luminance(px[y * stride + x * n:y * stride + x * n + 3]) for y in range(pb.get_height()) for x in range(32)]
     return "dark" if sum(lums) / len(lums) < LABELS_DARK_BELOW else "light"
 
 
+# A picture of the user's own, picked with "Ảnh khác…" on the Hình nền page: kept as its path, read where it is (as
+# System Settings > Backgrounds does), never put in a look file (export_look, read_look_json).
+OWN_PICTURE = (".jpg", ".jpeg", ".png")
+
+
+def own_picture(value):
+    """Whether value is the path of a picture of the user's own that is there."""
+    p = pathlib.Path(str(value))
+    return p.is_absolute() and p.suffix.lower() in OWN_PICTURE and p.is_file()
+
+
+def picture_gone(look):
+    """The picture of the user's own ("Ảnh khác…") that a look record (active.json) has for the wallpaper, when it is
+    not there any more (deleted, moved, or on a USB drive that is out); None otherwise. clean() puts the look's own
+    wallpaper in its place, so Tùy biến shows that one, and Áp dụng sets it."""
+    if not isinstance(look, dict) or look.get("restore"):
+        return None
+    wp = (look.get("modules") or {}).get("wallpaper")
+    f = str(wp.get("file") or "") if isinstance(wp, dict) else ""
+    return pathlib.Path(f) if f.startswith("/") and not own_picture(f) else None
+
+
+def without_gone_picture(look):
+    """look, with its preset's wallpaper part in place of a picture of the user's own that is gone (picture_gone()):
+    clean() alone would give the wallpaper module's first picture, not the look's."""
+    if picture_gone(look) is None:
+        return look
+    look = json.loads(json.dumps(look))
+    try:
+        own = load_preset(look.get("preset") or "")["modules"].get("wallpaper")
+    except (OSError, ValueError, KeyError, TypeError):
+        own = None  # a look from a file, with no preset of this computer
+    if own:
+        look["modules"]["wallpaper"] = own
+    else:
+        look["modules"].pop("wallpaper")
+    return look
+
+
 def wallpaper_path(sel, orig):
-    """The picture the look puts on the desktop: one of the looks' wallpapers, or the user's own."""
+    """The picture the look puts on the desktop: one of the looks' wallpapers, or the user's own (the one from
+    before the first look, "caramos", or one picked with "Ảnh khác…")."""
     import apply
     wp = sel["wallpaper"]["file"]
+    if wp.startswith("/"):
+        return pathlib.Path(wp)
     if wp != "caramos":
         return apply.wallpapers() / apply.WALLS / wp
     if "gs" not in orig:  # Xfce: the first monitor's picture from before the first look
@@ -205,7 +250,10 @@ def clean(o, value, variant):
         if t == "color":
             return value if re.fullmatch(r"#[0-9a-fA-F]{6}", str(value)) else default
         if t == "file":
-            return str(value) if "/" not in str(value) else default
+            v = str(value)
+            if "/" not in v:
+                return v
+            return v if own_picture(v) else default
         if t == "image":
             return value if value in [c["value"] for c in o["choices"]] else default
     except (TypeError, ValueError):
@@ -607,7 +655,7 @@ def build_look(mods, sel, variant, orig, pins):
     import apply
     theme = mods["windows"][sel["windows"]["use"]]["set"][variant]
     look = layout(mods, sel)
-    look.update(theme=theme["theme"], font=theme["font"],
+    look.update(theme=theme["theme"],
                 icons=mods["icons"][sel["icons"]["use"]]["set"][variant],
                 cursor=mods["cursor"][sel["cursor"]["use"]]["set"], **{"cursor-size": cursor_size(sel)},
                 scheme="prefer-dark" if variant == "dark" else "prefer-light")
@@ -644,8 +692,9 @@ def build_look(mods, sel, variant, orig, pins):
     if "nemo" in files:
         look["nemo"] = {tuple(k.split(" ")): v for k, v in files["nemo"].items()}
     wp = sel["wallpaper"]["file"]
-    look["bg"] = f"{apply.WALLS}/{wp}" if wp != "caramos" else None
+    look["bg"] = None if wp == "caramos" else wp if wp.startswith("/") else f"{apply.WALLS}/{wp}"
     look["pins"] = pins or orig["pins"]
+    look["gwl"] = dict(apply.GWL_NAMES) if sel["taskbar"].get("labels") else orig.get("gwl", {})
     if sel["taskbar"].get("trash"):
         look["launchers"] = ["caramos-trash.desktop"]
     return look
@@ -761,7 +810,7 @@ def with_variant(mods, look, variant):
 def switch_variant(variant):
     """engine.py variant: the look in use, in light or dark. False for CaramOS's own look, which Control Center
     switches with Cinnamon's theme styles as before."""
-    a = json.loads(ACTIVE.read_text(encoding="utf-8"))
+    a = without_gone_picture(json.loads(ACTIVE.read_text(encoding="utf-8")))
     if a.get("restore"):
         return False
     if a.get("variant") != variant:
@@ -773,7 +822,7 @@ def switch_variant(variant):
 def set_option(slot, key, value):
     """engine.py set: one option of the look in use, as Tùy biến would change it. False for CaramOS's own look;
     None when the part in use has no such option or it cannot take that value."""
-    a = json.loads(ACTIVE.read_text(encoding="utf-8"))
+    a = without_gone_picture(json.loads(ACTIVE.read_text(encoding="utf-8")))
     if a.get("restore"):
         return False
     mods, variant = load_modules(), a.get("variant", "light")
@@ -907,7 +956,7 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
     w, sb = sel["windows"], sel["start-button"]
     pic = wallpaper_path(sel, orig) if sel["wallpaper"]["file"] != "caramos" else None
     files = mods["files"][sel["files"]["use"]]
-    return {"theme": theme["theme"], "font": theme["font"],
+    return {"theme": theme["theme"],
             "icons": mods["icons"][sel["icons"]["use"]]["set"][variant],
             "cursor": mods["cursor"][sel["cursor"]["use"]]["set"], "cursor-size": cursor_size(sel),
             "buttons": w["buttons"], "title": None if w["title"] == "caramos" else w["title"],
@@ -963,7 +1012,11 @@ def export_look(look, path):
     """Write `look` (as in active.json) to `path` as a .caramos-look file: a zip with look.json only. The record
     holds part and option names, never a computer's name, a person's name or a path in their home."""
     import zipfile
-    data = {"schema": 1, "kind": LOOK_FILE_KIND, **{k: look[k] for k in LOOK_KEYS if k in look}}
+    data = json.loads(json.dumps({"schema": 1, "kind": LOOK_FILE_KIND, **{k: look[k] for k in LOOK_KEYS if k in look}}))
+    wallpaper = (data.get("modules") or {}).get("wallpaper")
+    if isinstance(wallpaper, dict) and str(wallpaper.get("file", "")).startswith("/"):
+        # A picture of the user's own ("Ảnh khác…"): its path is in their home. Opened, the file has its look's.
+        data["modules"].pop("wallpaper")
     path = pathlib.Path(path)
     tmp = path.with_name(f".{path.name}.tmp")
     with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
@@ -1631,7 +1684,7 @@ def commands(argv):
     elif cmd == "export":
         export_look(json.loads(ACTIVE.read_text(encoding="utf-8")) if ACTIVE.exists() else OWN, argv[1])
     elif cmd == "active":
-        a = json.loads(ACTIVE.read_text(encoding="utf-8"))
+        a = without_gone_picture(json.loads(ACTIVE.read_text(encoding="utf-8")))
         restore = a.get("restore", False)
         locked(run)(a["modules"], a["variant"], a.get("pins"), restore, "--dry" in argv, a.get("preset"), keep=False)
     elif cmd == "apply":

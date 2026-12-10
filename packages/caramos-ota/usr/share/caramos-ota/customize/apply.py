@@ -71,6 +71,9 @@ RIGHT = [
 MENU = ("Cinnamenu@json", "0")
 GWL = ("grouped-window-list@cinnamon.org", "1")
 CAL = ("calendar@cinnamon.org", "7")
+# The taskbar's button labels: "Hiện tên cửa sổ" (taskbar "Dải liền") sets them, other looks give back the user's.
+GWL_KEYS = ("title-display", "group-apps")
+GWL_NAMES = {"title-display": 3, "group-apps": False}  # the window's title, one button per window
 CAL_KEYS = ("use-custom-format", "custom-format", "custom-tooltip-format")
 MENU_KEYS = ["show-categories", "apps-grid-icon-size", "custom-menu-width", "custom-menu-height",
              "menu-icon", "menu-icon-size-custom", "menu-icon-size", "description-placement",
@@ -107,11 +110,11 @@ def caramos(orig):
         "theme": "Cinnamon-Delight",
         "icons": "Tela-circle-light",
         "cursor": "Bibata-Modern-Classic",
-        "font": "Be Vietnam Pro 10",
         "buttons": ":minimize,maximize,close",
         "menu": {"description-placement": 0, **orig["menu"]},
         "pins": orig["pins"],
         "calendar": orig["calendar"],
+        "gwl": orig.get("gwl", {}),
         "gs": orig["gs"],
         "shadows": orig["shadows"],
     }
@@ -132,6 +135,14 @@ def applet_value(uuid, instance, key):
     return d.get(key, {}).get("value")
 
 
+def gwl_labels():
+    """The taskbar's GWL_KEYS as the user has them; None for one its settings file does not have (or no file)."""
+    try:
+        return {k: applet_value(*GWL, k) for k in GWL_KEYS}
+    except (OSError, ValueError):
+        return dict.fromkeys(GWL_KEYS)
+
+
 def save_orig():
     if ORIG.exists():
         orig = json.loads(ORIG.read_text())
@@ -145,7 +156,9 @@ def save_orig():
         new_lotus = "lotus-icons" not in orig  # the same for Lotus's icon colour
         if new_lotus:
             orig["lotus-icons"] = lotus_icons()
-        if missing or missing_menu or missing_cal or new_shadows or new_lotus:
+        missing_gwl = {k: v for k, v in gwl_labels().items() if k not in orig.setdefault("gwl", {})}
+        orig["gwl"].update(missing_gwl)
+        if missing or missing_menu or missing_cal or new_shadows or new_lotus or missing_gwl:
             orig["gs"].update(missing)
             orig["menu"].update(missing_menu)
             orig["calendar"].update(missing_cal)
@@ -158,6 +171,7 @@ def save_orig():
         "gs": {f"{s} {k}": run("gsettings", "get", s, k) for s, k in GS},
         "shadows": get_shadows(),
         "lotus-icons": lotus_icons(),
+        "gwl": gwl_labels(),
     }
     ORIG.parent.mkdir(parents=True, exist_ok=True)
     ORIG.write_text(json.dumps(orig, ensure_ascii=False, indent=1))
@@ -920,6 +934,9 @@ def apply(look):
     # The taskbar ignores pinned-apps changes until it is reloaded (which keeps its settings file).
     gwl_copy("gs" not in look)
     write_setting(GWL, "pinned-apps", look["pins"])
+    for k, v in look.get("gwl", {}).items():
+        if v is not None:  # a key the applet's settings file did not have
+            write_setting(GWL, k, v)
     dbus("ReloadXlet", "(ss)", (GWL[0], "APPLET"))
     time.sleep(2)
     i = "org.cinnamon.desktop.interface"
@@ -928,8 +945,7 @@ def apply(look):
     gset(i, "cursor-theme", look["cursor"])
     if look.get("cursor-size"):
         gset(i, "cursor-size", look["cursor-size"])
-    gset(i, "font-name", look["font"])
-    gset("org.gnome.desktop.interface", "font-name", look["font"])
+    # The font stays the user's own (Cài đặt > Phông chữ): someone who made the text bigger keeps it.
     gset("org.cinnamon.theme", "name", look["theme"])
     gset("org.cinnamon.desktop.wm.preferences", "theme", look["theme"])
     gset("org.cinnamon.desktop.wm.preferences", "button-layout", look["buttons"])

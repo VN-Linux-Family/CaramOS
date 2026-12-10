@@ -7,7 +7,7 @@ The engine composes a look the same way on both desktops; this file writes it fo
   (~/.local/share/themes/caramos-look-a or -b) that imports the look's GTK theme and adds the CSS the modules make
   for Xfce. Every GTK 3 program reloads its theme when xsettings' /Net/ThemeName changes, the panel, Whisker and
   docklike too, but not when the files of the theme in use change: each look goes to the other name.
-- xsettings: icons, cursor, font; xfwm4: the window frames of the theme (when it has some), the buttons, the
+- xsettings: icons, cursor (not the font: the user's own); xfwm4: the window frames of the theme (when it has some), the buttons, the
   title font, the shadow; xfce4-desktop: the wallpaper of every monitor and workspace; Whisker (plugin 1 of the
   panel): the Start button's logo and the menu's view; Nemo, as on Cinnamon.
 - CaramOS's own look uses no layer: the theme of CaramOS's style (light or dark, as Control Center's dark mode
@@ -241,7 +241,8 @@ def apply(look, orig):
     else:
         name = write_layer(look["theme"], look["css"], current, look.get("islands"))
     put("xsettings", "/Net/ThemeName", "string", name)
-    for prop, key in (("/Net/IconThemeName", "icons"), ("/Gtk/CursorThemeName", "cursor"), ("/Gtk/FontName", "font")):
+    # /Gtk/FontName stays the user's own (Cài đặt > Giao diện > Phông chữ), as on Cinnamon.
+    for prop, key in (("/Net/IconThemeName", "icons"), ("/Gtk/CursorThemeName", "cursor")):
         if look.get(key):
             put("xsettings", prop, "string", look[key])
         else:
@@ -322,7 +323,7 @@ def own_wallpaper(picture, dark):
 def caramos_look(own, dark):
     """CaramOS's own look: its theme, icons and cursor in light or dark (engine.own_set()), everything else back
     to CaramOS's defaults, the wallpaper from before the first look."""
-    return {"theme": own["theme"], "icons": own["icons"], "cursor": own["cursor"], "font": None, "buttons": None,
+    return {"theme": own["theme"], "icons": own["icons"], "cursor": own["cursor"], "buttons": None,
             "title": None, "shadow": None, "dark": dark, "css": None, "bg": None, "logo": None, "view": None,
             "nemo": {}, "panels": None, "dock": None}
 

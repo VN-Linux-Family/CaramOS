@@ -103,12 +103,10 @@
   ],
   "set": {
     "light": {
-      "theme": "caramos-mactahoe-light",
-      "font": "Be Vietnam Pro 10"
+      "theme": "caramos-mactahoe-light"
     },
     "dark": {
-      "theme": "caramos-mactahoe-dark",
-      "font": "Be Vietnam Pro 10"
+      "theme": "caramos-mactahoe-dark"
     }
   },
   "palette": {

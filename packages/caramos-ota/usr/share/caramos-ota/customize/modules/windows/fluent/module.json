@@ -103,12 +103,10 @@
   ],
   "set": {
     "light": {
-      "theme": "caramos-fluent-round-light",
-      "font": "Be Vietnam Pro 10"
+      "theme": "caramos-fluent-round-light"
     },
     "dark": {
-      "theme": "caramos-fluent-round-dark",
-      "font": "Be Vietnam Pro 10"
+      "theme": "caramos-fluent-round-dark"
     }
   },
   "palette": {

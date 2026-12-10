@@ -179,5 +179,11 @@
  "Đổi giao diện CaramOS: chọn nhanh cả một kiểu, hoặc đổi từng phần như thanh tác vụ, menu Start, icon, con trỏ chuột, hình nền.": "Change how CaramOS looks: pick a whole look at once, or change one part at a time, such as the taskbar, the Start menu, icons, the mouse pointer or the wallpaper.",
  "Đổi là có tác dụng ngay, không cần bấm Áp dụng.": "Takes effect at once, no need to click Apply.",
  "đang phát triển": "in development",
- "Ổ /boot đã đầy, nên chưa đổi được màn khởi động.": "The /boot drive is full, so the boot screen was not changed."
+ "Ổ /boot đã đầy, nên chưa đổi được màn khởi động.": "The /boot drive is full, so the boot screen was not changed.",
+ "Ảnh khác…": "Other picture…",
+ "Ảnh JPG, PNG": "JPG or PNG pictures",
+ "Chọn ảnh làm hình nền": "Choose a picture for the wallpaper",
+ "Chỉ dùng được ảnh JPG hoặc PNG": "Only JPG and PNG pictures can be used",
+ "Không mở được ảnh này": "This picture could not be opened",
+ "Ảnh “{name}” đã bị xóa hoặc chuyển chỗ. Bấm Áp dụng để dùng hình nền của kiểu.": "The picture “{name}” was deleted or moved. Click Apply to use the look's wallpaper."
 }

@@ -59,6 +59,13 @@
 .panel-bottom .grouped-window-list-item-box:hover {
   background-color: @HOVER@;
 }
+/*@if labels@*/
+/* "Hiện tên cửa sổ": the window's name after its icon, as in Windows 7 and 10 (the taskbar's own label, cut at
+   150 px a button). */
+.panel-bottom .grouped-window-list-button-label {
+  padding-left: 6px;
+}
+/*@end@*/
 .panel-bottom .grouped-window-list-item-box:active {
   background-color: transparent;
 /*@if indicator == 'pill'@*/

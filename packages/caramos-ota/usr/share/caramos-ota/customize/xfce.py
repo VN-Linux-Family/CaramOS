@@ -230,6 +230,8 @@ def apply(look, orig):
             put("xsettings", prop, "string", look[key])
         else:
             reset("xsettings", prop)
+    if look.get("cursor-size"):
+        put("xsettings", "/Gtk/CursorThemeSize", "int", look["cursor-size"])
     # A theme without frames of its own gets CaramOS's of the same half: not those of the look before (macOS buttons
     # on the Windows look), nor light ones on a dark look.
     frames = next((t for t in (look["theme"], look.get("own-theme")) if t and has_frames(t)), None)

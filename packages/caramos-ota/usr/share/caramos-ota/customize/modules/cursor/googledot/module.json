@@ -7,5 +7,47 @@
     "en": "Chấm Google"
   },
   "set": "GoogleDot-Black",
-  "preview_cursor": "GoogleDot-Black"
+  "preview_cursor": "GoogleDot-Black",
+  "options": [
+    {
+      "key": "size",
+      "type": "choice",
+      "label": {
+        "vi": "Cỡ con trỏ",
+        "en": "Cỡ con trỏ"
+      },
+      "default": "mouse",
+      "advanced": true,
+      "choices": [
+        {
+          "value": "mouse",
+          "label": {
+            "vi": "Như trong cài đặt Chuột",
+            "en": "Như trong cài đặt Chuột"
+          }
+        },
+        {
+          "value": "24",
+          "label": {
+            "vi": "Vừa (24)",
+            "en": "Vừa (24)"
+          }
+        },
+        {
+          "value": "32",
+          "label": {
+            "vi": "Lớn (32)",
+            "en": "Lớn (32)"
+          }
+        },
+        {
+          "value": "48",
+          "label": {
+            "vi": "Rất lớn (48)",
+            "en": "Rất lớn (48)"
+          }
+        }
+      ]
+    }
+  ]
 }

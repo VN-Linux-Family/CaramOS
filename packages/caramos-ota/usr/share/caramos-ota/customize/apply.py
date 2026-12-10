@@ -838,6 +838,8 @@ def apply(look):
     gset(i, "gtk-theme", look["theme"])
     gset(i, "icon-theme", look["icons"])
     gset(i, "cursor-theme", look["cursor"])
+    if look.get("cursor-size"):
+        gset(i, "cursor-size", look["cursor-size"])
     gset(i, "font-name", look["font"])
     gset("org.gnome.desktop.interface", "font-name", look["font"])
     gset("org.cinnamon.theme", "name", look["theme"])

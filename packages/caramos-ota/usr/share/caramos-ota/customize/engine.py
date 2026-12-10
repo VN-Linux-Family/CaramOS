@@ -564,13 +564,20 @@ def xfce_layout(mods, sel):
     return panels
 
 
+def cursor_size(sel):
+    """The pointer size the look sets, or None: "Như trong cài đặt Chuột" leaves the size the account has (Chuột in
+    Cài đặt writes the same key), so a look never undoes a bigger pointer someone needs."""
+    size = sel["cursor"].get("size", "mouse")
+    return int(size) if str(size).isdigit() else None
+
+
 def build_look(mods, sel, variant, orig, pins):
     import apply
     theme = mods["windows"][sel["windows"]["use"]]["set"][variant]
     look = layout(mods, sel)
     look.update(theme=theme["theme"], font=theme["font"],
                 icons=mods["icons"][sel["icons"]["use"]]["set"][variant],
-                cursor=mods["cursor"][sel["cursor"]["use"]]["set"],
+                cursor=mods["cursor"][sel["cursor"]["use"]]["set"], **{"cursor-size": cursor_size(sel)},
                 scheme="prefer-dark" if variant == "dark" else "prefer-light")
     # Start button and menu: settings of the one Cinnamenu applet.
     menu = {k: orig["menu"].get(k) for k in apply.MENU_KEYS}
@@ -818,7 +825,7 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
     files = mods["files"][sel["files"]["use"]]
     return {"theme": theme["theme"], "font": theme["font"],
             "icons": mods["icons"][sel["icons"]["use"]]["set"][variant],
-            "cursor": mods["cursor"][sel["cursor"]["use"]]["set"],
+            "cursor": mods["cursor"][sel["cursor"]["use"]]["set"], "cursor-size": cursor_size(sel),
             "buttons": w["buttons"], "title": None if w["title"] == "caramos" else w["title"],
             "shadow": None if w["shadow"] == "caramos" else w["shadow"], "dark": variant == "dark",
             "own-theme": own_set(variant == "dark")["theme"],

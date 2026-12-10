@@ -52,6 +52,11 @@ def bare(name):
     return VARIANT.sub("", name)
 
 
+def listing(names):
+    """["a", "b", "c"] -> "a, b và c"."""
+    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + tr(" và ") + names[-1]
+
+
 def megabytes(n):
     """A download's size in MB, one decimal, with the decimal mark of the session's language."""
     s = f"{n / 1e6:.1f}"

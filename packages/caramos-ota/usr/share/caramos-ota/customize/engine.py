@@ -8,7 +8,7 @@ every slot and sets option values; the user may then change any module or option
 
 Usage:
   engine.py list                         modules and presets as JSON (for the Customize window)
-  engine.py preset ID [--use SLOT=ID]... [--set SLOT.KEY=VALUE]... [--dry]
+  engine.py preset ID [--use SLOT=ID]... [--set SLOT.KEY=VALUE]... [--dry] [--partial]
   engine.py active [--dry]               apply ~/.config/caramos/look/active.json
   engine.py apply                        apply the look given as JSON on stdin (as in active.json)
   engine.py undo [--pending] [--quiet]   back to the look before (Hoàn tác); --pending: only when a big change still
@@ -26,6 +26,9 @@ Usage:
                                          the computer, its sets installed for all; --lock: back at every login.
                                          Exit 7 without root, 8 for a look that cannot be used
   engine.py system clear                 as root: no look for every account any more (each keeps the one it has)
+  engine.py system sets                  as root: the sets installed for every account again, those with a new
+                                         release (CaramOS's daily check); prints each one. Exit 3 when the release
+                                         cannot be had, 7 without root
   engine.py system boot khe|still       as root: the boot screen, Khế động or Khế tĩnh (update-initramfs, up to a
                                          minute). Exit 7 without root, 9 when it stays as it was
   engine.py system login                 at login, once Cinnamon or Xfce is up: the look for every account, if this
@@ -815,7 +818,7 @@ def switch_variant(variant):
         return False
     if a.get("variant") != variant:
         new = with_variant(load_modules(), a, variant)
-        run(new["modules"], variant, new.get("pins"), preset_id=new.get("preset"))
+        run(new["modules"], variant, new.get("pins"), preset_id=new.get("preset"), partial=True)
     return True
 
 
@@ -835,7 +838,7 @@ def set_option(slot, key, value):
     if sel[slot][key] != value:
         new = json.loads(json.dumps(a.get("modules") or {}))
         new.setdefault(slot, {"use": sel[slot]["use"]})[key] = value
-        run(new, variant, a.get("pins"), preset_id=a.get("preset"))
+        run(new, variant, a.get("pins"), preset_id=a.get("preset"), partial=True)
     return True
 
 
@@ -1302,7 +1305,7 @@ def repair():
         chosen, variant = a["modules"], a["variant"]
     except (OSError, ValueError, KeyError, TypeError):
         return False
-    run(chosen, variant, a.get("pins"), a.get("restore", False), preset_id=a.get("preset"), keep=False)
+    run(chosen, variant, a.get("pins"), a.get("restore", False), preset_id=a.get("preset"), keep=False, partial=True)
     if check()[0]:
         REPAIR_OFF.write_text(reason, encoding="utf-8")
         return False
@@ -1431,7 +1434,7 @@ def back(pending, quiet=False):
     a = json.loads(entries[-1].read_text(encoding="utf-8"))
     try:
         run(a.get("modules", {}), a.get("variant", "light"), a.get("pins"), a.get("restore", False),
-            preset_id=a.get("preset"), keep=False)
+            preset_id=a.get("preset"), keep=False, partial=True)
     finally:  # failed or not, once: else every login would try again
         PENDING.unlink(missing_ok=True)
     entries[-1].unlink()
@@ -1521,9 +1524,44 @@ def keep_by_hand(look, kept):
     return look
 
 
-def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, keep=True, hand=HAND):
+def without_missing_sets(mods, sel, variant):
+    """sel, with CaramOS's own module in each part whose sets are not on the computer (a look picked with no network,
+    design 7.5), and the wallpaper from before for a missing set of wallpapers -> (sel, [those parts])."""
+    import download
+    own = resolve(mods, load_preset("caramos")["modules"], variant)
+    out = json.loads(json.dumps(sel))
+    parts = [slot for slot, keys in download.wanted_by_part(mods, sel).items()
+             if not all(download.here(k) for k in keys)]
+    for slot in parts:
+        if slot == "wallpaper":
+            out["wallpaper"] = {**out["wallpaper"], "file": "caramos"}
+        else:
+            out[slot] = {**out[slot], "use": own[slot]["use"]}  # options of the same name stay (window buttons)
+    return resolve(mods, out, variant), [s for s in SLOTS if s in parts]
+
+
+# The parts a look picked with no network waits for (missing_parts()), as Tùy biến and the chooser name them.
+MISSING_NAMES = {"windows": tr("theme cửa sổ"), "icons": tr("bộ icon"), "cursor": tr("con trỏ chuột"),
+                 "wallpaper": tr("hình nền")}
+
+
+def missing_names(parts):
+    return [MISSING_NAMES[p] for p in parts if p in MISSING_NAMES]
+
+
+def missing_parts():
+    """The parts of the look in use still waiting for their sets (run() with partial), in SLOTS order."""
+    try:
+        return list(json.loads(ACTIVE.read_text(encoding="utf-8")).get("missing") or [])
+    except (OSError, ValueError, AttributeError):
+        return []
+
+
+def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, keep=True, hand=HAND, partial=False):
     """Apply a look. keep: remember the look it replaces, for Hoàn tác (not when going back to one). hand: the parts
-    that stay as they are when they were changed outside Tùy biến (by_hand()); () when the look sets every part."""
+    that stay as they are when they were changed outside Tùy biến (by_hand()); () when the look sets every part.
+    partial: when its sets cannot be downloaded, apply the rest (without_missing_sets()); active.json then names the
+    parts still "missing", and Tùy biến offers to finish (the first login, Control Center, a repair, Hoàn tác)."""
     import apply
     import download
     mods = load_modules()
@@ -1532,19 +1570,28 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
         # and resolve() would fill each with its first module (Dải liền, Thanh trên, Sóng sáng) for Tùy biến to show.
         chosen = load_preset("caramos")["modules"]
     sel = resolve(mods, chosen, variant)
+    shown, missing = sel, []
     if not dry and not restore:
         # Before anything changes: without its sets a look would come out half applied.
-        download.ensure(download.wanted(mods, sel), progress)
+        try:
+            download.ensure(download.wanted(mods, sel), progress)
+        except download.DownloadError as e:
+            if not partial:
+                raise
+            shown, missing = without_missing_sets(mods, sel, variant)
+            if not missing:
+                raise
+            print(f"download-error {e}", file=sys.stderr)
     xf = desktop() == "xfce"
     if xf:
         import xfce
     orig = (xfce.save_orig() if xf else apply.save_orig()) if not dry else None
     kept = {} if restore or dry else {p: v for p, v in by_hand().items() if p in hand}
-    pic = wallpaper_path(sel, orig) if orig else None
+    pic = wallpaper_path(shown, orig) if orig else None
     if "wallpaper" in kept:
         pic = hand_picture(kept["wallpaper"])
     labels = wallpaper_tone(pic) if pic else None
-    css, gtk = compose(mods, sel, variant, build=not dry, labels=labels)
+    css, gtk = compose(mods, shown, variant, build=not dry, labels=labels)
     if dry:
         print(json.dumps({"variant": variant, "selection": sel, "layout": layout(mods, sel)}, ensure_ascii=False, indent=1))
         print(css)
@@ -1552,12 +1599,13 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
     CONF.mkdir(parents=True, exist_ok=True)
     if xf:
         look = (xfce.caramos_look(own_set(variant == "dark"), variant == "dark") if restore else
-                xfce_look(mods, sel, variant, orig, compose_xfce(mods, sel, variant, labels), pins))
+                xfce_look(mods, shown, variant, orig, compose_xfce(mods, shown, variant, labels), pins))
     elif not restore:
-        look = build_look(mods, sel, variant, orig, pins)
+        look = build_look(mods, shown, variant, orig, pins)
         look["user-gtk-text"] = apply.MARK + "\n" + gtk
     new = {"schema": 1, "preset": preset_id, "restore": restore, "variant": variant, "modules": sel, "labels": labels,
-           **({"pins": pins} if pins else {}), **({} if restore else {"set": look_parts(look)})}
+           **({"pins": pins} if pins else {}), **({} if restore else {"set": look_parts(look)}),
+           **({"missing": missing} if missing else {})}
     if not restore:
         keep_by_hand(look, kept)
     if keep:
@@ -1678,7 +1726,8 @@ def commands(argv):
         changes = argv[2:]
         chosen = parse_changes(changes, chosen)
         restore = p.get("restore", False) and not any(a in ("--use", "--set") for a in changes)
-        locked(run)(chosen, p["variant"], p.get("pins"), restore, "--dry" in changes, p["id"], hand=())
+        locked(run)(chosen, p["variant"], p.get("pins"), restore, "--dry" in changes, p["id"], hand=(),
+                    partial="--partial" in changes)
     elif cmd == "refresh":
         refresh()
     elif cmd == "export":
@@ -1686,7 +1735,8 @@ def commands(argv):
     elif cmd == "active":
         a = without_gone_picture(json.loads(ACTIVE.read_text(encoding="utf-8")))
         restore = a.get("restore", False)
-        locked(run)(a["modules"], a["variant"], a.get("pins"), restore, "--dry" in argv, a.get("preset"), keep=False)
+        locked(run)(a["modules"], a["variant"], a.get("pins"), restore, "--dry" in argv, a.get("preset"), keep=False,
+                    partial=True)
     elif cmd == "apply":
         a = json.loads(sys.stdin.read())
         follow = a.get("follow", HAND)  # the parts picked in Tùy biến: the look sets them even if changed by hand
@@ -1723,16 +1773,31 @@ def commands(argv):
         sys.exit(f"unknown command {cmd}")
 
 
+def system_sets():
+    """Design 7.8: the sets installed for every account (download.SYSTEM_FOLDERS, by Máy này), downloaded again when
+    the release has a new archive of them. Only caramos-* folders; CaramOS's own sets are never touched. No network
+    when there are none. -> the sets updated."""
+    import download
+    if not download.installed(system=True):
+        return []
+    sets = download.manifest()["sets"]
+    return download.update(download.outdated(sets, system=True), sets, system=True)
+
+
 def system_command(argv):
     sub = argv[0] if argv else ""
     if sub == "login":
         system_login()
         return
-    if sub not in ("set", "clear", "boot") or (sub == "boot" and argv[1:] not in (["khe"], ["still"])):
-        sys.exit("engine.py system set [--lock] | clear | boot khe|still | login")
+    if sub not in ("set", "clear", "boot", "sets") or (sub == "boot" and argv[1:] not in (["khe"], ["still"])):
+        sys.exit("engine.py system set [--lock] | clear | boot khe|still | sets | login")
     if os.geteuid() != 0:
         print(tr("Cần quyền quản trị."), file=sys.stderr)
         sys.exit(NOT_ROOT)
+    if sub == "sets":
+        for key in system_sets():
+            print(key, flush=True)
+        return
     if sub == "boot":
         why = system_boot(argv[1])
         if why:

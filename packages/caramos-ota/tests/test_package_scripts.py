@@ -162,17 +162,19 @@ class CheckFlowTests(unittest.TestCase):
                                   side_effect=lambda **kwargs: order.append("self-update")), \
                 mock.patch.object(cli, "mend_package_scripts", side_effect=lambda: order.append("mend") or True), \
                 mock.patch.object(cli, "update_installed_own_apps", side_effect=lambda: order.append("own")), \
+                mock.patch.object(cli, "update_look_sets", side_effect=lambda: order.append("looks")), \
                 mock.patch.object(cli.zalo_update, "resume_in_background"), \
                 mock.patch.object(cli, "detect_updates", return_value=(None, [])), mock.patch("builtins.print"):
             cli.main(argv)
         return order
 
     def test_the_check_mends_after_the_self_update(self) -> None:
-        self.assertEqual(["self-update", "mend", "own"], self.run_main(["--check"]))
-        self.assertEqual(["self-update", "mend", "own"], self.run_main(["--check", "--skip-self-update"]))
+        self.assertEqual(["self-update", "mend", "own", "looks"], self.run_main(["--check"]))
+        self.assertEqual(["self-update", "mend", "own", "looks"], self.run_main(["--check", "--skip-self-update"]))
 
     def test_the_update_mends_too(self) -> None:
-        self.assertEqual(["self-update", "mend", "own"], self.run_main(["--upgrade", "--yes", "--skip-self-update"]))
+        self.assertEqual(["self-update", "mend", "own", "looks"],
+                         self.run_main(["--upgrade", "--yes", "--skip-self-update"]))
 
     def test_the_repair_mends_before_dpkg_configure(self) -> None:
         order: list[str] = []

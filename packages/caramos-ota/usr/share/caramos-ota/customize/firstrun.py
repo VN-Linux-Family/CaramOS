@@ -24,7 +24,7 @@ from gi.repository import Adw, GLib, Gtk  # noqa: E402
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import engine  # noqa: E402
-from words import megabytes, tr  # noqa: E402
+from words import listing, megabytes, tr  # noqa: E402
 
 OPEN_MARK = engine.OPEN_MARK  # $XDG_RUNTIME_DIR/caramos-look-first-run
 # FAMILY-light.jpg and FAMILY-dark.jpg (tools/build.py), in xfce/ as the Xfce edition shows them.
@@ -160,7 +160,7 @@ class Chooser(Adw.ApplicationWindow):
         def work():
             code, err = 0, ""
             if family != "caramos":
-                code, err = self._engine(["preset", f"{family}-{half}"])
+                code, err = self._engine(["preset", f"{family}-{half}", "--partial"])
             elif engine.desktop() == "xfce":  # Xfce's settings are not Cinnamon's keys: CaramOS's look in that half
                 code, err = self._engine(["apply"], json.dumps({"schema": 1, "preset": "caramos", "restore": True,
                                                                 "variant": half}))
@@ -196,7 +196,21 @@ class Chooser(Adw.ApplicationWindow):
         self.spinner.stop()
         if code == 0:
             self.on_screen = want
-            self.status.set_label("")
+            # No network (design 7.5): the bars, the Start menu and the window buttons changed; the icons, theme and
+            # wallpaper come when Tùy biến applies the look again. The window waits for Xong to say so.
+            missing = engine.missing_names(engine.missing_parts()) if want[0] != "caramos" else []
+            partial = bool(missing)
+            if partial:
+                text, listed = tr("Đã đổi thanh tác vụ, menu Start và nút cửa sổ. {listed} của kiểu này cần mạng để "
+                                  "tải: lúc có mạng, mở Tùy biến rồi bấm Áp dụng."), listing(missing)
+                if ". {listed}" in text:  # at the start of a sentence
+                    listed = listed[:1].upper() + listed[1:]
+                self.status.set_label(text.format(listed=listed))
+            else:
+                self.status.set_label("")
+            if partial and self.closing and want == self.want:
+                self.closing = False
+                self._lock(False)
         else:
             if self.closing:  # what went wrong stays on screen; Xong or Để sau close the window then
                 self.closing = False

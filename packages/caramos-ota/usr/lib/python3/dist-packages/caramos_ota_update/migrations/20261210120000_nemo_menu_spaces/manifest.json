@@ -1,0 +1,26 @@
+{
+  "schema": 2,
+  "unattended": "anytime",
+  "desktops": [
+    "cinnamon"
+  ],
+  "codename": "noble",
+  "channel": "stable",
+  "severity": "normal",
+  "size": "Menu chuột phải (dưới 1 MB)",
+  "size_en": "Right-click menus (under 1 MB)",
+  "title": "Menu chuột phải không còn dính chữ",
+  "summary": "Bấm chuột phải lên màn hình nền giờ ghi \"Thay đổi hình nền màn hình chính\", không còn \"hình nềnmàn hình\". Mục làm trống thùng rác cũng hết dính chữ.",
+  "title_en": "Right-click menus without words run together",
+  "summary_en": "Right-clicking the desktop, the Vietnamese name of the wallpaper item ran two words together; it now has its space, as does the item that empties the Trash.",
+  "release_notes_vi": [
+    "Bấm chuột phải lên màn hình nền, mục đổi hình nền từng ghi \"Thay đổi hình nềnmàn hình chính\", thiếu dấu cách. Giờ ghi đúng \"Thay đổi hình nền màn hình chính\".",
+    "Mục \"Làm trống Thùng rác\" trong menu của thùng rác cũng hết dính chữ.",
+    "Có hiệu lực ngay, lần mở menu sau."
+  ],
+  "release_notes_en": [
+    "In Vietnamese, the desktop's right-click item for the wallpaper (Change Desktop Background) ran two words together: the space was missing. It now reads right.",
+    "The same goes for Empty Trash in the Trash's menu.",
+    "Works right away, the next time a menu opens."
+  ]
+}

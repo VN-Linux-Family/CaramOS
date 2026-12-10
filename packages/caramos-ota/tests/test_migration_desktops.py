@@ -29,6 +29,7 @@ CINNAMON_ONLY = {
     "20261125090000_fcitx5_tray_shows_input_method",
     "20261124120000_desktop_icon_labels",
     "20261203100000_start_menu_search",
+    "20261210120000_nemo_menu_spaces",
     "v1_0_7", "v1_0_8", "v1_0_10",
 }
 XFCE_ONLY = {"20261118090100_xfce_wallpapers", "20261119100200_lighten_xfce_session",

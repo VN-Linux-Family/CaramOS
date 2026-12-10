@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: caramos-control-center\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-10 02:34+0700\n"
+"POT-Creation-Date: 2026-12-10 13:36+0700\n"
 "PO-Revision-Date: 2026-11-18 21:30+0700\n"
 "Last-Translator: CaramOS Team\n"
 "Language-Team: Vietnamese\n"
@@ -15,14 +15,14 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:273
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:287
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:268
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:282
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:292
 #: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:297
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:302
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:308
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:315
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:317
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3440
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:303
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:310
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:312
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3405
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/backends/network.py:36
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/backends/network.py:41
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/backends/network.py:47
@@ -30,184 +30,182 @@ msgstr ""
 msgid "Unknown"
 msgstr "Không xác định"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:274
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:293
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:269
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:288
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/backends/network.py:36
 msgid "Unmanaged"
 msgstr "Không được quản lý"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:275
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:292
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3520
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3999
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4449
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4743
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5103
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5113
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5169
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5183
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:270
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:287
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3485
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4362
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4664
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5024
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5034
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5090
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5104
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/backends/network.py:36
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:310
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:323
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:358
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:382
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:392
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:403
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:407
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:313
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:326
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:361
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:385
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:395
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:406
 msgid "Unavailable"
 msgstr "Không khả dụng"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:276
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:291
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4799
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:271
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:286
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4720
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/backends/network.py:36
 msgid "Disconnected"
 msgstr "Đã ngắt kết nối"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:277
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:272
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/backends/network.py:36
 msgid "Preparing"
 msgstr "Đang chuẩn bị"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:278
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:273
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/backends/network.py:37
 msgid "Configuring"
 msgstr "Đang cấu hình"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:279
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:274
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/backends/network.py:37
 msgid "Authentication required"
 msgstr "Cần xác thực"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:280
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:275
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/backends/network.py:37
 msgid "Getting network address"
 msgstr "Đang lấy địa chỉ mạng"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:281
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:276
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/backends/network.py:38
 msgid "Checking connection"
 msgstr "Đang kiểm tra kết nối"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:282
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:277
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/backends/network.py:38
 msgid "Finishing"
 msgstr "Đang hoàn tất"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:283
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:290
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:278
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:285
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/backends/network.py:38
 msgid "Connected"
 msgstr "Đã kết nối"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:284
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:279
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/backends/network.py:38
 msgid "Disconnecting"
 msgstr "Đang ngắt kết nối"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:285
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:295
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:280
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:290
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/backends/network.py:39
 msgid "Connection failed"
 msgstr "Kết nối thất bại"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:294
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:289
 msgid "Connecting"
 msgstr "Đang kết nối"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:303
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:311
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:298
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:306
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/backends/network.py:47
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/indicator.py:37
 msgid "No network"
 msgstr "Không có mạng"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:304
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:299
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/backends/network.py:47
 msgid "Local network only"
 msgstr "Chỉ mạng cục bộ"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:305
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:312
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:300
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:307
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/backends/network.py:47
 msgid "Network sign-in required"
 msgstr "Cần đăng nhập mạng"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:306
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:314
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:301
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:309
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/backends/network.py:48
 msgid "Internet access"
 msgstr "Có Internet"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:313
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:308
 msgid "Limited connectivity"
 msgstr "Kết nối hạn chế"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:856
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5254
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:368
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:851
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5175
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:371
 msgid "Battery"
 msgstr "Pin"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:1087
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:645
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:1082
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:635
 msgid "Could not change the power mode"
 msgstr "Không thể đổi chế độ nguồn"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:1894
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:780
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:1899
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:758
 msgid "Blue"
 msgstr "Xanh dương"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:1895
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:780
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:1900
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:758
 msgid "Teal"
 msgstr "Xanh ngọc"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:1896
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:780
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:1901
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:758
 msgid "Green"
 msgstr "Xanh lá"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:1897
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:781
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:1902
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:759
 msgid "Purple"
 msgstr "Tím"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:1898
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:781
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:1903
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:759
 msgid "Pink"
 msgstr "Hồng"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:1899
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:781
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:1904
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:759
 msgid "Red"
 msgstr "Đỏ"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:1900
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:781
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:1905
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:759
 msgid "Graphite"
 msgstr "Xám"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:1901
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:780
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:1906
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:758
 msgid "Orange"
 msgstr "Cam"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:2086
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:2063
 msgid "Battery and power status"
 msgstr "Trạng thái pin và nguồn điện"
 
 #. Translators: accessible name of the icon button in front of a slider; %s is the slider name.
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:2112
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:2089
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/widgets.py:108
 #, python-format, javascript-format
 msgid "Mute or unmute %s"
 msgstr "Bật hoặc tắt tiếng %s"
 
 #. Translators: accessible name of a disclosure button; %s is a slider or tile name.
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:2146
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:2221
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:2123
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:2198
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/widgets.py:136
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/widgets.py:205
 #, python-format, javascript-format
@@ -216,665 +214,641 @@ msgstr "Mở chi tiết %s"
 
 #. Translators: "label: value" pair, e.g. a tile name and its state ("Power mode: Balanced") or a
 #. network detail ("Gateway: 192.168.1.1").
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:2204
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:2253
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3522
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3880
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4002
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4399
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4459
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4469
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4849
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5255
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:2181
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:2230
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3487
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3845
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4312
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4372
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4382
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4770
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5176
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/indicator.py:40
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/indicator.py:42
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:369
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:372
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/widgets.py:219
 #, python-format, javascript-format
 msgid "%s: %s"
 msgstr "%s: %s"
 
 #
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:2390
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:524
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:2367
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:514
 msgid "Volume step"
 msgstr "Mỗi nấc âm lượng"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:2401
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:2378
 #, javascript-format
 msgid "Volume step: %d%%"
 msgstr "Mỗi nấc âm lượng: %d%%"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:2436
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:2413
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/indicator.py:52
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/indicator.py:53
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/indicator.py:103
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:44
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:283
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:288
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/indicator.py:55
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/indicator.py:105
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:43
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:286
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:291
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:294
 msgid "CaramOS Control Center"
 msgstr "Trung tâm điều khiển CaramOS"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:2984
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:57
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:2955
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:56
 msgid "Take a screenshot"
 msgstr "Chụp màn hình"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:2985
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:58
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:2956
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:57
 msgid "Open system settings"
 msgstr "Mở cài đặt hệ thống"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:2986
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:59
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:2957
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:58
 msgid "Lock screen"
 msgstr "Khóa màn hình"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:2987
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:60
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:2958
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:59
 msgid "Open power menu"
 msgstr "Mở menu nguồn"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:2991
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:81
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:2962
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:80
 msgid "Volume"
 msgstr "Âm lượng"
 
 #. Translators: screen-reader name of the microphone volume slider; a short form is fine.
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3000
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:86
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:2971
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:85
 msgid "Microphone"
 msgstr "Mic"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3018
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:92
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:2989
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:91
 msgid "Brightness"
 msgstr "Ánh sáng"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3039
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4843
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4865
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3010
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4764
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4786
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/indicator.py:42
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:101
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:103
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:100
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:102
 msgid "Wired network"
 msgstr "Mạng dây"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3039
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3040
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3046
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:101
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:105
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:111
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3010
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3011
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3017
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:100
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:104
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:110
 msgid "Checking…"
 msgstr "Đang kiểm tra"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3040
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3431
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4907
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3011
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3396
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4828
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/indicator.py:40
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:104
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:105
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:106
 msgid "Wi‑Fi"
 msgstr "Wi‑Fi"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3045
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4650
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4839
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3016
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4571
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4760
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/backends/network.py:347
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:107
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:108
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:109
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:456
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:457
 msgid "VPN"
 msgstr "VPN"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3045
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4746
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:108
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:341
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:351
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3016
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4667
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:107
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:344
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:354
 msgid "Not connected"
 msgstr "Chưa kết nối"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3046
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4914
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3017
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4835
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:110
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:111
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:112
 msgid "Bluetooth"
 msgstr "Bluetooth"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3053
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3456
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3522
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:118
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:502
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3024
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3421
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3487
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:117
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:492
 msgid "Power mode"
 msgstr "Chế độ nguồn"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3054
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3517
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:118
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:376
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3025
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3482
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:117
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:379
 msgid "Loading…"
 msgstr "Đang tải"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3059
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4459
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:114
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3030
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4372
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:113
 msgid "Dark mode"
 msgstr "Chế độ tối"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3059
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3073
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3878
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4457
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5110
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:114
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:117
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:126
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:392
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:396
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:402
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:471
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3030
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3044
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3843
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4370
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5031
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:113
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:116
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:125
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:395
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:399
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:405
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:472
 msgid "Disabled"
 msgstr "Đang tắt"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3062
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:116
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3033
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:115
 msgid "Night Light"
 msgstr "Ánh sáng đêm"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3062
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3033
 msgid "Turn Night Light on or off"
 msgstr "Bật/tắt Night Light"
 
 #. Translators: the colour of this popup's tiles and sliders, as Windows calls it ("accent color").
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3069
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4399
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4408
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:121
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:123
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3040
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4312
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4321
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:120
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:122
 msgid "Accent colour"
 msgstr "Màu nhấn"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3073
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3880
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:126
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3044
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3845
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:125
 msgid "Do not disturb"
 msgstr "Không làm phiền"
 
-#. Translators: tile of the Control Center: where the apps' island of the taskbar sits (centre or left).
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3078
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3950
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4002
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:128
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:491
-msgid "Taskbar"
-msgstr "Thanh tác vụ"
-
 #. Translators: the last tile of the Control Center: opens Tùy biến (looks like macOS, Windows...). Its
-#. subtitle is the look in use.
+#. subtitle is the look in use. It took the place of the Taskbar tile, next to Do not disturb, so it is half
+#. as wide: the app's English name, "Customize", fits there.
 #. A palette: preferences-desktop-theme-symbolic is missing from Tela-circle, Fluent and MacTahoe, and GTK then
 #. falls back to a colour icon. The desktop menu's entry uses the same.
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3090
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4469
-msgid "Customize appearance"
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3057
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4382
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:130
+msgid "Customize"
 msgstr "Tùy biến giao diện"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3146
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3111
 msgid "Close dialog"
 msgstr "Đóng hộp thoại"
 
 #. Translators: accessible name of the close button of an inline panel; %s is the panel title.
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3360
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3325
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/widgets.py:312
 #, python-format, javascript-format
 msgid "Close %s"
 msgstr "Đóng %s"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3436
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3401
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/backends/power.py:36
 msgid "Performance"
 msgstr "Hiệu năng"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3437
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3402
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/backends/power.py:36
 msgid "Balanced"
 msgstr "Cân bằng"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3438
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3403
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/backends/power.py:37
 msgid "Power saver"
 msgstr "Tiết kiệm pin"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3470
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:639
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3435
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:629
 msgid "Loading power modes…"
 msgstr "Đang tải chế độ nguồn…"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3472
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:641
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3437
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:631
 msgid "Power mode service unavailable"
 msgstr "Dịch vụ chế độ nguồn không khả dụng"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3474
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:643
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3439
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:633
 msgid "No power modes"
 msgstr "Không có chế độ nguồn"
 
 #. Translators: %s is a power mode name; shown when the daemon reports degraded performance.
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3479
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:380
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3444
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:383
 #, python-format, javascript-format
 msgid "%s · limited"
 msgstr "%s · bị giới hạn"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3494
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:652
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3459
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:642
 msgid "Power settings"
 msgstr "Cài đặt nguồn"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3513
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:372
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3478
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:375
 msgid "Changing…"
 msgstr "Đang đổi…"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3515
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:374
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3480
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:377
 msgid "Change failed"
 msgstr "Không đổi được"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3529
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:61
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3494
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:60
 msgid "Power"
 msgstr "Nguồn"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3544
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:673
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3509
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:651
 msgid "Session service unavailable"
 msgstr "Dịch vụ phiên không khả dụng"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3548
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3513
 msgid "Processing…"
 msgstr "Đang xử lý…"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3550
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:676
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3515
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:654
 msgid "Suspend"
 msgstr "Tạm ngưng"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3551
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:677
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3516
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:655
 msgid "Hibernate"
 msgstr "Ngủ đông"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3552
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:678
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3517
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:656
 msgid "Restart…"
 msgstr "Khởi động lại…"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3553
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:679
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3518
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:657
 msgid "Shut down…"
 msgstr "Tắt máy…"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3555
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:684
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3520
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:662
 msgid "Log out…"
 msgstr "Đăng xuất…"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3556
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:685
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3521
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:663
 msgid "Switch user…"
 msgstr "Chuyển người dùng…"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3607
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:84
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3572
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:83
 msgid "Output device"
 msgstr "Thiết bị phát"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3607
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:90
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3572
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:89
 msgid "Input device"
 msgstr "Thiết bị thu"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3652
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3617
 msgid "Sound output devices"
 msgstr "Thiết bị phát âm thanh"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3652
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3617
 msgid "Sound input devices"
 msgstr "Thiết bị thu âm"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3665
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:511
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3630
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:501
 msgid "No sound devices"
 msgstr "Không có thiết bị âm thanh"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3705
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:526
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3670
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:516
 msgid "Open sound settings"
 msgstr "Mở cài đặt âm thanh"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3878
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:402
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3843
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:405
 msgid "Notifications hidden"
 msgstr "Đang ẩn thông báo"
 
 #. Translators: accessible name of the brightness slider of an external monitor; %s is its model.
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3904
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:425
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3869
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:426
 #, python-format, javascript-format
 msgid "Brightness of %s"
 msgstr "Độ sáng %s"
 
 #
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3905
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:425
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3870
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:426
 msgid "Monitor brightness"
 msgstr "Độ sáng màn hình"
 
-#. Translators: taskbar choice: the apps' island in the middle of the screen.
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3963
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3999
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:407
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:661
-msgid "Centre"
-msgstr "Ở giữa"
-
-#. Translators: taskbar choice: the apps' island on the left, next to the menu button.
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3965
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3999
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:407
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:662
-msgid "Left"
-msgstr "Bên trái"
-
 #. Translators: subtitle of the accent colour tile for a colour picked with the colour chooser.
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4395
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:772
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4308
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:750
 msgid "Custom colour"
 msgstr "Màu tự chọn"
 
 #. Translators: subtitle of the accent colour tile when the colour follows the theme; %s is a colour name.
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4397
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:776
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4310
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:754
 #, python-format, javascript-format
 msgid "%s · from the theme"
 msgstr "%s · theo chủ đề"
 
 #. Translators: first choice of the accent colour list: use the colour of the current theme.
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4423
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:727
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4336
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:705
 msgid "Follow the theme"
 msgstr "Theo chủ đề hệ thống"
 
 #. Translators: last row of the accent colour list; opens a colour chooser for any colour.
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4426
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:742
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4339
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:720
 msgid "Other colour…"
 msgstr "Màu khác…"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4457
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5110
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:392
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:396
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:471
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4370
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5031
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:395
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:399
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:472
 msgid "Enabled"
 msgstr "Đang bật"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4547
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4566
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4568
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4590
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4617
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:331
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:358
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:442
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:463
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4468
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4487
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4489
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4511
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4538
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:334
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:361
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:443
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:464
 msgid "On"
 msgstr "Bật"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4547
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4566
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4567
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4590
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4617
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:329
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:358
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:442
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:463
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4468
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4487
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4488
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4511
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4538
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:332
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:361
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:443
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:464
 msgid "Off"
 msgstr "Tắt"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4564
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5170
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5184
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:312
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:325
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4485
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5091
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5105
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:315
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:328
 msgid "No device"
 msgstr "Không có thiết bị"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4565
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:327
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4486
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:330
 msgid "Blocked by hardware"
 msgstr "Bị chặn bởi phần cứng"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4705
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4626
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/backends/network.py:376
 msgid "Could not read the VPN status"
 msgstr "Không thể đọc trạng thái VPN"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4745
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:347
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4666
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:350
 #, python-format, javascript-format
 msgid "%d active connection"
 msgid_plural "%d active connections"
 msgstr[0] "%d kết nối đang hoạt động"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4746
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:349
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4667
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:352
 msgid "No profiles"
 msgstr "Không có cấu hình"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4781
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4702
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/backends/network.py:386
 msgid "Could not change the VPN connection"
 msgstr "Không thể thay đổi VPN"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4798
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4719
 msgid "WireGuard active"
 msgstr "WireGuard đang hoạt động"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4798
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4719
 msgid "Active"
 msgstr "Đang hoạt động"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4799
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4720
 msgid "WireGuard"
 msgstr "WireGuard"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4810
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4860
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:598
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4731
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4781
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:588
 msgid "NetworkManager unavailable"
 msgstr "NetworkManager không khả dụng"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4812
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:596
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4733
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:586
 msgid "Reading VPN profiles…"
 msgstr "Đang đọc cấu hình VPN…"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4815
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:599
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4736
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:589
 msgid "Try again"
 msgstr "Thử lại"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4817
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:601
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4738
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:591
 msgid "No VPN profiles"
 msgstr "Không có cấu hình VPN"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4831
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:611
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4752
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:601
 msgid "Open VPN settings"
 msgstr "Mở cài đặt VPN"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4862
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:532
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4783
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:522
 msgid "No wired network devices"
 msgstr "Không có thiết bị mạng dây"
 
 #. Translators: %s is a network interface name; marks the device that carries the default route.
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4867
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:536
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4788
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:526
 #, python-format, javascript-format
 msgid "%s · default route"
 msgstr "%s · tuyến mặc định"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4875
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:537
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4796
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:527
 msgid "Status"
 msgstr "Trạng thái"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4876
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:537
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4797
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:527
 msgid "Profile"
 msgstr "Cấu hình"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4877
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:538
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4798
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:528
 msgid "Link"
 msgstr "Liên kết"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4877
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:538
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4798
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:528
 msgid "Signal detected"
 msgstr "Có tín hiệu"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4877
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:538
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4798
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:528
 msgid "No signal"
 msgstr "Mất tín hiệu"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4878
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:539
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4799
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:529
 msgid "Speed"
 msgstr "Tốc độ"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4879
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:539
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4800
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:529
 msgid "Address"
 msgstr "Địa chỉ"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4880
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:540
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4801
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:530
 msgid "Gateway"
 msgstr "Cổng mạng"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4881
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:540
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4802
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:530
 msgid "DNS"
 msgstr "DNS"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4895
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:552
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4816
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:542
 msgid "Open network sign-in page"
 msgstr "Mở trang đăng nhập mạng"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4900
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4959
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:555
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:582
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4821
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4880
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:545
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:572
 msgid "Open network settings"
 msgstr "Mở cài đặt mạng"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4932
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:565
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4853
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:555
 msgid "No Wi‑Fi device"
 msgstr "Không có thiết bị Wi‑Fi"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4934
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:567
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4855
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:557
 msgid "Wi‑Fi is blocked by hardware"
 msgstr "Wi‑Fi bị chặn bởi phần cứng"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4936
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:569
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4857
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:559
 msgid "Wi‑Fi is off"
 msgstr "Wi‑Fi đang tắt"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4939
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:571
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4860
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:561
 msgid "Searching for Wi‑Fi networks…"
 msgstr "Đang tìm mạng Wi‑Fi…"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4939
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:572
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4860
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:562
 msgid "No Wi‑Fi networks found"
 msgstr "Không thấy mạng Wi‑Fi"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4955
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:580
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4876
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:570
 msgid "Scan for Wi‑Fi networks again"
 msgstr "Tìm lại mạng Wi‑Fi"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5015
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:617
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4936
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:607
 msgid "Searching for Bluetooth devices…"
 msgstr "Đang tìm thiết bị Bluetooth…"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5033
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:625
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4954
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:615
 msgid "No available or connected devices"
 msgstr "Không có thiết bị khả dụng hoặc đã kết nối"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5034
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:626
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4955
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:616
 msgid "BlueZ unavailable; open Bluetooth settings"
 msgstr "BlueZ không khả dụng; mở cài đặt Bluetooth"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5044
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:631
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4965
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:621
 msgid "Stop searching"
 msgstr "Dừng tìm thiết bị"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5044
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:631
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4965
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:621
 msgid "Search for new devices"
 msgstr "Tìm thiết bị mới"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5052
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:633
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4973
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:623
 msgid "Bluetooth settings"
 msgstr "Cài đặt Bluetooth"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5171
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:314
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5092
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:317
 msgid "In use for Internet"
 msgstr "Đang dùng Internet"
 
 #. Translators: remaining battery time, abbreviated hours and minutes (e.g. "2h 15m").
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5242
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5163
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/backends/power.py:55
 #, python-format, javascript-format
 msgid "%dh %dm"
 msgstr "%dh %dm"
 
 #. Translators: remaining battery time, abbreviated minutes (e.g. "45m").
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5244
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5165
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/backends/power.py:55
 #, python-format, javascript-format
 msgid "%dm"
 msgstr "%dm"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5254
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:368
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5175
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:371
 msgid "UPS"
 msgstr "UPS"
 
-#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5254
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5175
 #, javascript-format
 msgid "%d power device"
 msgid_plural "%d power devices"
@@ -904,85 +878,91 @@ msgstr "Năm sau"
 msgid "Date and Time Settings"
 msgstr "Cài đặt Ngày và Giờ"
 
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:73
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:72
 msgid "USB drives and memory cards"
 msgstr "USB và thẻ nhớ"
 
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:259
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:262
 #, python-format
 msgid "Safely removing %s…"
 msgstr "Đang tháo an toàn %s…"
 
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:261
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:264
 #, python-format
 msgid "Open %s in Files"
 msgstr "Mở %s trong Tệp"
 
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:264
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:267
 #, python-format
 msgid "Safely remove %s"
 msgstr "Tháo an toàn %s"
 
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:283
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:286
 #, python-format
 msgid "Writing the last files to %s"
 msgstr "Đang ghi nốt dữ liệu vào %s"
 
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:283
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:286
 msgid "Do not unplug it yet."
 msgstr "Đừng rút ra vội."
 
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:288
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:291
 #, python-format
 msgid "You can unplug %s now"
 msgstr "Giờ có thể rút %s ra"
 
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:288
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:291
 msgid "It was removed safely."
 msgstr "Đã tháo an toàn."
 
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:291
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:294
 #, python-format
 msgid "%s was not removed"
 msgstr "Chưa tháo được %s"
 
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:292
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:295
 msgid "Close the files and windows that use it, then try again."
 msgstr "Hãy đóng các tệp và cửa sổ đang dùng nó rồi thử lại."
 
-#. Translators: the taskbar's panels were changed, so the Taskbar choices cannot move the apps' island.
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:659
-msgid "The taskbar was changed in the panel settings"
-msgstr "Thanh tác vụ đã được đổi trong phần cài đặt panel"
-
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:665
-msgid "The taskbar reloads for a second or two."
-msgstr "Thanh tác vụ sẽ tải lại trong một hai giây."
-
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:699
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:677
 msgid "Restart the computer?"
 msgstr "Khởi động lại máy?"
 
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:699
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:677
 msgid "Restart"
 msgstr "Khởi động lại"
 
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:700
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:678
 msgid "Shut down the computer?"
 msgstr "Tắt máy?"
 
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:700
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:678
 msgid "Shut down"
 msgstr "Tắt máy"
 
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:701
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:679
 msgid "Log out of CaramOS?"
 msgstr "Đăng xuất khỏi CaramOS?"
 
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:701
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:679
 msgid "Log out"
 msgstr "Đăng xuất"
 
-#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:705
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:683
 msgid "Cancel"
 msgstr "Hủy"
+
+#~ msgid "Taskbar"
+#~ msgstr "Thanh tác vụ"
+
+#~ msgid "Centre"
+#~ msgstr "Ở giữa"
+
+#~ msgid "Left"
+#~ msgstr "Bên trái"
+
+#~ msgid "The taskbar was changed in the panel settings"
+#~ msgstr "Thanh tác vụ đã được đổi trong phần cài đặt panel"
+
+#~ msgid "The taskbar reloads for a second or two."
+#~ msgstr "Thanh tác vụ sẽ tải lại trong một hai giây."

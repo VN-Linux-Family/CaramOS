@@ -113,4 +113,4 @@ usr/share/plymouth/themes/caramos-khe usr/share/plymouth/themes/
 etc/skel/.config/caramos/look/first-run etc/skel/.config/caramos/look/
 usr/share/nemo/actions/caramos-customize.nemo_action usr/share/nemo/actions/
 usr/share/caramos-ota/customize/extension/caramos-look@caramos usr/share/cinnamon/extensions/
-etc/X11/Xsession.d/86caramos-look-refresh etc/X11/Xsession.d/
+etc/X11/Xsession.d/97caramos-look-refresh etc/X11/Xsession.d/

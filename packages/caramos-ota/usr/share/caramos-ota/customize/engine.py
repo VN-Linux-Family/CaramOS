@@ -822,6 +822,35 @@ def desktop():
     return "xfce" if "XFCE" in os.environ.get("XDG_CURRENT_DESKTOP", "").split(":") else "cinnamon"
 
 
+def own_align():
+    """'left' when CaramOS's own taskbar has its apps next to Start, as the Taskbar tile of Control Center (CaramOS 1.3
+    to 1.5) could put them, else None. Before any look Tùy biến shows CaramOS's parts: their "align" must say where the
+    apps are, or the next change of a part would move them back to the middle."""
+    try:
+        if desktop() == "xfce":
+            import xfce
+            types = xfce.plugin_types()
+            # The tile moved the dock into the menu's panel (panel-1), after the menu.
+            return "left" if {"whiskermenu", "docklike"} <= {types.get(i) for i in xfce.panels_now().get(1, [])} \
+                else None
+        import apply
+        for entry in re.findall(r"'([^']+)'", apply.run("gsettings", "get", "org.cinnamon", "enabled-applets")):
+            p = entry.split(":")
+            if len(p) >= 5 and p[0] == "panel1" and p[3] == ITEMS["tasks"][0]:
+                return "left" if p[1] == "left" else None
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return None
+
+
+def own_modules(preset_modules):
+    """CaramOS's own parts as Tùy biến shows them before any look: the preset's, with the apps where they are now."""
+    modules = json.loads(json.dumps(preset_modules))
+    if own_align() == "left":
+        modules.setdefault("taskbar", {"use": "islands"})["align"] = "left"
+    return modules
+
+
 def own_set(dark):
     """CaramOS's own GTK theme, icons and cursor in light or dark, from the CaramOS style in Cinnamon's styles.d
     (the Xfce edition's Control Center reads the same file)."""
@@ -1505,9 +1534,11 @@ def refresh():
 
 
 def refresh_layer(mods, sel, a):
-    """Xfce: the theme layer of the look in use again, under its own name (the session has not read it yet)."""
+    """Xfce: the theme layer of the look in use again, under its own name (the session has not read it yet). From
+    xfconf's files, never xfconfd: an xfconfd started this early would lack the session's XDG_CONFIG_DIRS, with
+    CaramOS's panel defaults in it, and the panel starting next would drop every plugin it found without a type."""
     import xfce
-    current = xfce.get("xsettings", "/Net/ThemeName")
+    current = xfce.xml_channel("xsettings").get("/Net/ThemeName")
     if current not in xfce.LAYERS:
         return
     look = xfce_look(mods, sel, a["variant"], {}, compose_xfce(mods, sel, a["variant"], a.get("labels")),

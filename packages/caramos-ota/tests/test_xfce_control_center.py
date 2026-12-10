@@ -560,12 +560,10 @@ class AppearanceTests(unittest.TestCase):
                                                   LOOK_ENGINE=str(look_dir / "engine.py")):
                     return appearance.active_look(str(config))
 
-            self.assertEqual({"preset": "win-dark", "dark": True, "name": "Kiểu Windows", "align": "left",
-                              "accent": "blue"},
+            self.assertEqual({"preset": "win-dark", "dark": True, "name": "Kiểu Windows", "accent": "blue"},
                              look({"preset": "win-dark", "variant": "dark", "modules": {
                                  "taskbar": {"use": "bar", "align": "left"}, "control-center": {"use": "win11"}}}))
-            self.assertEqual({"preset": "mac-light", "dark": False, "name": "Kiểu macOS", "align": None,
-                              "accent": None},
+            self.assertEqual({"preset": "mac-light", "dark": False, "name": "Kiểu macOS", "accent": None},
                              look({"preset": "mac-light", "variant": "light", "modules": {"taskbar": {"use": "dock"}}}))
             self.assertIsNone(look({"preset": "caramos", "restore": True, "variant": "dark"}))  # CaramOS's own
             self.assertIsNone(look({"preset": "../../etc/x", "variant": "dark"}))
@@ -576,7 +574,7 @@ class AppearanceTests(unittest.TestCase):
 
         backend = appearance.Appearance()
         ran = []
-        win = {"preset": "win-light", "dark": False, "name": "Kiểu Windows", "align": "center", "accent": "blue"}
+        win = {"preset": "win-light", "dark": False, "name": "Kiểu Windows", "accent": "blue"}
         with unittest.mock.patch.object(appearance, "active_look", return_value=win), \
                 unittest.mock.patch.object(appearance, "run_look_engine",
                                            side_effect=lambda args, done: ran.append((args, done)) or True):

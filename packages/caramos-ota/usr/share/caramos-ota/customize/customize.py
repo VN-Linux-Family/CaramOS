@@ -236,7 +236,7 @@ class Window(Adw.ApplicationWindow):
             p = self.presets.get(a.get("preset") or "")
             variant = a.get("variant", "light")
             if a.get("restore"):  # CaramOS's own look (a record of an older engine may hold other parts)
-                a["modules"] = json.loads(json.dumps(self.presets["caramos"]["modules"]))
+                a["modules"] = engine.own_modules(self.presets["caramos"]["modules"])
             # "(đã chỉnh)": the parts differ from the look's own.
             edited = bool(p) and not p.get("restore") and \
                 engine.resolve(self.mods, p["modules"], variant) != engine.resolve(self.mods, a["modules"], variant)
@@ -244,7 +244,7 @@ class Window(Adw.ApplicationWindow):
                     "modules": a["modules"], "pins": a.get("pins"), "edited": edited}
         except (OSError, ValueError, KeyError):
             p = self.presets["caramos"]
-            return {"preset": "caramos", "variant": p["variant"], "modules": json.loads(json.dumps(p["modules"])),
+            return {"preset": "caramos", "variant": p["variant"], "modules": engine.own_modules(p["modules"]),
                     "pins": p.get("pins"), "edited": False}
 
     def _sel(self):

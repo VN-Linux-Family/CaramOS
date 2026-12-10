@@ -43,6 +43,31 @@
       "unit": "px"
     },
     {
+      "key": "align",
+      "type": "choice",
+      "label": {
+        "vi": "Vị trí ứng dụng",
+        "en": "Vị trí ứng dụng"
+      },
+      "default": "center",
+      "choices": [
+        {
+          "value": "center",
+          "label": {
+            "vi": "Ở giữa",
+            "en": "Ở giữa"
+          }
+        },
+        {
+          "value": "left",
+          "label": {
+            "vi": "Cạnh nút Start",
+            "en": "Cạnh nút Start"
+          }
+        }
+      ]
+    },
+    {
       "key": "show_desktop",
       "type": "switch",
       "label": {

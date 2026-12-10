@@ -1105,8 +1105,10 @@ Center riêng (kiểu macOS chạy bản chép đã vá của applet này, xem `
   (`look.keeps_custom_look`, `look.unless_custom_look`; luật đầy đủ ở `MIGRATIONS.md`, mục "Kiểu người dùng chọn trong
   Tùy biến").
 - Khi đang dùng một kiểu, Control Center không tự đổi theme hay dời applet: Chế độ tối gọi
-  `engine.py variant dark|light`, ô Thanh tác vụ gọi `engine.py set taskbar.align=center|left` (chỉ với kiểu có Giữa/Trái),
-  kiểu khác thì mở Tùy biến. Nhờ vậy `active.json` luôn khớp với màn hình và Hoàn tác lùi lại được.
+  `engine.py variant dark|light`. Nhờ vậy `active.json` luôn khớp với màn hình và Hoàn tác lùi lại được.
+- Từ 1.6.0 Control Center không còn ô Thanh tác vụ (ticket H-1181). Chọn ứng dụng ở giữa hay cạnh nút Start là lựa chọn
+  "Vị trí ứng dụng" của thanh tác vụ trong Tùy biến, kể cả thanh của giao diện CaramOS gốc. Chỗ của ô đó, cạnh Không làm
+  phiền, giờ là ô Tùy biến giao diện (tiếng Anh "Customize", tên của ứng dụng, vì ô chỉ rộng nửa hàng).
 - Đổi đoạn mã mà kiểu macOS vá (các neo trong `CC_APPLET`) thì cập nhật caramos-looks rồi đồng bộ lại; test
   `test_the_macos_control_center_still_fits_this_control_center` báo khi neo không còn khớp.
 

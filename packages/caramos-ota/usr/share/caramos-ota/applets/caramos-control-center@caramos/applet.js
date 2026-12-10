@@ -78,16 +78,10 @@ const VOLUME_KEYS = [['volume-up', 'XF86AudioRaiseVolume', 1], ['volume-down', '
 // Do not disturb (ticket H-1179): Cinnamon keeps notifications without showing them while this is false.
 const NOTIFICATIONS_SCHEMA = 'org.cinnamon.desktop.notifications';
 const NOTIFICATIONS_KEY = 'display-notifications';
-// Ticket H-1181: the middle island, Cinnamon's window list, in the middle zone of the panel or in the left one next to
-// the menu, as Windows 11's taskbar alignment. The theme paints the island on the window list itself (migration
-// 20261120100100), so it goes along; the first move of a session loads the theme again from the disk, in case an
-// update changed it since the login.
-const TASKBAR_APPLET = 'grouped-window-list@cinnamon.org';
-const TASKBAR_ALIGNMENTS = ['center', 'left'];
-const TASKBAR_THEME_RELOAD_MS = 300;
 // Tùy biến (caramos-looks, shipped in this package): a look it applied has its own light and dark (theme, icons,
 // cursor, wallpaper) and its own taskbar, which CaramOS's theme styles and the island know nothing of. While one is in
-// use, dark mode asks its engine for the other half of the pair, and the taskbar tile opens Tùy biến.
+// use, dark mode asks its engine for the other half of the pair. Its tile took the place of the Taskbar tile (ticket
+// H-1181): Centre or next to Start is a choice of Tùy biến's taskbar now, CaramOS's own included.
 const LOOK_ENGINE = '/usr/share/caramos-ota/customize/engine.py';
 const LOOK_PRESETS = '/usr/share/caramos-ota/customize/presets';
 const LOOK_MODULES = '/usr/share/caramos-ota/customize/modules';
@@ -1663,18 +1657,6 @@ function readJsonFile(path) {
     }
 }
 
-// 'center' or 'left' when the look's taskbar can put Start and the apps in the middle or on the left (the Windows
-// look's bar), else null.
-function lookTaskbarAlignment(look) {
-    const chosen = look.modules && look.modules.taskbar;
-    if (!chosen || typeof chosen.use !== 'string' || !/^[a-z0-9-]+$/.test(chosen.use)) return null;
-    const module = readJsonFile(GLib.build_filenamev([LOOK_MODULES, 'taskbar', chosen.use, 'module.json']));
-    const option = module && Array.isArray(module.options) ? module.options.find(o => o && o.key === 'align') : null;
-    if (!option) return null;
-    const value = chosen.align !== undefined ? chosen.align : option.default;
-    return TASKBAR_ALIGNMENTS.indexOf(value) !== -1 ? value : null;
-}
-
 // The accent of the look's Control Center part (the Windows and macOS looks: 'blue'), one of ACCENTS, else null.
 function lookAccent(look) {
     const chosen = look.modules && look.modules['control-center'];
@@ -1684,7 +1666,7 @@ function lookAccent(look) {
     return ACCENTS.some(known => known.key === accent) ? accent : null;
 }
 
-// The look Tùy biến applied ({preset, dark, name, align, accent}), or null while CaramOS's own look is in use (none
+// The look Tùy biến applied ({preset, dark, name, accent}), or null while CaramOS's own look is in use (none
 // applied yet, or "CaramOS" chosen again).
 function activeLook() {
     if (!GLib.file_test(LOOK_ENGINE, GLib.FileTest.EXISTS)) return null;
@@ -1694,7 +1676,7 @@ function activeLook() {
     const name = preset && preset.name && typeof preset.name.vi === 'string' ? preset.name.vi : look.preset;
     // "Kiểu Windows sáng" -> "Kiểu Windows", as Tùy biến's sidebar says it.
     return { preset: look.preset, dark: look.variant === 'dark', name: name.replace(/ (sáng|tối)$/, ''),
-        align: lookTaskbarAlignment(look), accent: lookAccent(look) };
+        accent: lookAccent(look) };
 }
 
 function spawnAllowed(command) {
@@ -2028,34 +2010,6 @@ function loadAppearanceStyles() {
 }
 
 // Gio.Settings.new() aborts the whole shell on a missing schema, so optional schemas are looked up first.
-// 'center' or 'left' for the window list of the first panel in Cinnamon's enabled-applets, else null.
-function taskbarAlignment(enabledApplets) {
-    for (const entry of enabledApplets) {
-        const parts = entry.split(':');
-        if (parts.length < 5 || parts[0] !== 'panel1' || parts[3] !== TASKBAR_APPLET) continue;
-        return TASKBAR_ALIGNMENTS.indexOf(parts[1]) !== -1 ? parts[1] : null;
-    }
-    return null;
-}
-
-// enabled-applets with the window list in the middle zone, or in the left one after the applets there; null when
-// the window list is not where CaramOS puts it.
-function withTaskbarAlignment(enabledApplets, alignment) {
-    if (!taskbarAlignment(enabledApplets) || TASKBAR_ALIGNMENTS.indexOf(alignment) === -1) return null;
-    const leftOrders = enabledApplets.map(entry => entry.split(':'))
-        .filter(parts => parts.length >= 5 && parts[0] === 'panel1' && parts[1] === 'left' && parts[3] !== TASKBAR_APPLET)
-        .map(parts => parseInt(parts[2], 10))
-        .filter(order => !isNaN(order));
-    const order = alignment === 'left' && leftOrders.length ? Math.max(...leftOrders) + 1 : 0;
-    return enabledApplets.map(entry => {
-        const parts = entry.split(':');
-        if (parts.length < 5 || parts[0] !== 'panel1' || parts[3] !== TASKBAR_APPLET) return entry;
-        parts[1] = alignment;
-        parts[2] = String(order);
-        return parts.join(':');
-    });
-}
-
 // The monitors of `caramos-ddc list` (JSON) that the sliders can show: [{bus, name, percent, max}].
 function ddcDisplays(output) {
     let found;
@@ -2540,7 +2494,6 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
         this._portalSignalId = 0;
         this._appearanceStyles = [];
         this._appearancePending = null;
-        this._taskbarPending = null;
         this._lastAppearanceDark = null;
         this._wallpaperModeId = 0;
         this._accentSettings = optionalSettings(ACCENT_SCHEMA);
@@ -2561,12 +2514,10 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
             this._notificationSignalId = this._notificationSettings.connect(`changed::${NOTIFICATIONS_KEY}`,
                 () => this._refreshDoNotDisturbTile());
         }
-        this._taskbarThemeReloaded = false;
         this._ddcRows = new Map();
         this._ddcWrites = new Map();
         this._ddcBuses = '';
         this._ddcListing = false;
-        this._taskbarSignalId = global.settings.connect('changed::enabled-applets', () => this._refreshTaskbarTile());
         this._customAccentPath = null;
         this._customAccentTheme = null;
         this._customAccentClass = null;
@@ -2653,7 +2604,7 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
                 this._refreshVpnState();
                 this._refreshDdc();
                 // Tùy biến may have changed the look since (no setting tells this applet).
-                this._refreshTaskbarTile();
+                this._refreshLookTile();
                 this._refreshAppearanceTile();
             } else {
                 this._restoreFocus();
@@ -2769,10 +2720,6 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
             try { this._notificationSettings.disconnect(this._notificationSignalId); } catch (e) { /* disposed */ }
         }
         this._notificationSignalId = 0;
-        if (this._taskbarSignalId) {
-            try { global.settings.disconnect(this._taskbarSignalId); } catch (e) { /* disposed */ }
-        }
-        this._taskbarSignalId = 0;
         if (this._accentSettings && this._accentSignalId) {
             try { this._accentSettings.disconnect(this._accentSignalId); } catch (e) { /* disposed */ }
         }
@@ -3098,24 +3045,19 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
             () => this._toggleDoNotDisturb());
         this._dndTile.icon.gicon = Gio.ThemedIcon.new_from_names(['notifications-disabled-symbolic',
             'preferences-system-notifications-symbolic']);
-        // Translators: tile of the Control Center: where the apps' island of the taskbar sits (centre or left).
-        this._taskbarTile = createSimpleTile('format-justify-center-symbolic', _('Taskbar'), '', false,
-            () => this._openTaskbarPanel());
         this._notificationsRow = new St.BoxLayout({ vertical: false, style_class: 'caramos-cc-grid-row', x_expand: true, x_align: Clutter.ActorAlign.FILL });
         this._notificationsRow.layout_manager.homogeneous = true;   // two halves, as the tiles above
         this._notificationsRow.add_child(this._dndTile.actor);
-        this._notificationsRow.add_child(this._taskbarTile.actor);
         this._refreshDoNotDisturbTile();
-        this._refreshTaskbarTile();
         // Translators: the last tile of the Control Center: opens Tùy biến (looks like macOS, Windows...). Its
-        // subtitle is the look in use.
+        // subtitle is the look in use. It took the place of the Taskbar tile, next to Do not disturb, so it is half
+        // as wide: the app's English name, "Customize", fits there.
         // A palette: preferences-desktop-theme-symbolic is missing from Tela-circle, Fluent and MacTahoe, and GTK then
         // falls back to a colour icon. The desktop menu's entry uses the same.
-        this._lookTile = createSimpleTile('applications-graphics-symbolic', _('Customize appearance'), 'CaramOS',
+        this._lookTile = createSimpleTile('applications-graphics-symbolic', _('Customize'), 'CaramOS',
             false, () => this._openSettings('customize'));
-        this._lookRow = new St.BoxLayout({ vertical: false, style_class: 'caramos-cc-grid-row', x_expand: true, x_align: Clutter.ActorAlign.FILL });
-        this._lookRow.add_child(this._lookTile.actor);
-        this._lookRow.visible = GLib.file_test(LOOK_ENGINE, GLib.FileTest.EXISTS);
+        this._notificationsRow.add_child(this._lookTile.actor);
+        this._lookTile.actor.visible = GLib.file_test(LOOK_ENGINE, GLib.FileTest.EXISTS);
         this._refreshLookTile();
 
         container.add_child(this._networkRow);
@@ -3123,7 +3065,6 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
         container.add_child(this._displayRow);
         container.add_child(this._powerRow);
         container.add_child(this._notificationsRow);
-        container.add_child(this._lookRow);
         this._refreshAppearanceTile();
 
         this._container = container;
@@ -3966,88 +3907,6 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
         send();
     }
 
-    _openTaskbarPanel() {
-        const look = activeLook();
-        if (look && !look.align) {
-            this._openSettings('customize');
-            return;
-        }
-        this._toggleInlinePanel('taskbar', 'format-justify-center-symbolic', _('Taskbar'),
-            body => this._fillTaskbarList(body), this._notificationsRow);
-    }
-
-    _fillTaskbarList(body) {
-        body = body || this._expandedBody;
-        if (!body) return;
-        const restoreFocus = this._parkInlineFocus(body);
-        body.destroy_all_children();
-        const current = this._currentTaskbarAlignment(activeLook());
-        const list = new St.BoxLayout({ vertical: true, style_class: 'caramos-cc-inline-list' });
-        const choices = [
-            // Translators: taskbar choice: the apps' island in the middle of the screen.
-            ['center', 'format-justify-center-symbolic', _('Centre')],
-            // Translators: taskbar choice: the apps' island on the left, next to the menu button.
-            ['left', 'format-justify-left-symbolic', _('Left')],
-        ];
-        for (const [alignment, iconName, label] of choices) {
-            list.add_child(createPowerProfileRow(iconName, label, alignment === current,
-                () => this._setTaskbarAlignment(alignment)).actor);
-        }
-        body.add_child(list);
-        restoreFocus();
-    }
-
-    // A look's taskbar is the look's: its engine moves Start and the apps (Windows 11 or Windows 10), so active.json
-    // stays in step with the panel and Hoàn tác can move them back.
-    _setTaskbarAlignment(alignment) {
-        const look = activeLook();
-        if (look) {
-            if (!look.align || this._taskbarPending || alignment === look.align) return;
-            if (!this._runLookEngine(['set', `taskbar.align=${alignment}`], () => {
-                this._taskbarPending = null;
-                this._refreshTaskbarTile();
-            })) return;
-            this._taskbarPending = alignment;
-            this._refreshTaskbarTile();
-            return;
-        }
-        const applets = global.settings.get_strv('enabled-applets');
-        const moved = withTaskbarAlignment(applets, alignment);
-        if (!moved || moved.join('\n') === applets.join('\n')) return;
-        global.settings.set_strv('enabled-applets', moved);
-        if (this._taskbarThemeReloaded) return;
-        this._taskbarThemeReloaded = true;
-        this._addOneShot(TASKBAR_THEME_RELOAD_MS, () => {
-            try {
-                Main.themeManager._changeTheme();
-            } catch (e) {
-                global.logError(e);
-            }
-        });
-    }
-
-    _refreshTaskbarTile() {
-        const tile = this._taskbarTile;
-        if (!tile) return;
-        // A look's taskbar is the look's: with Centre/Left (the Windows look) its engine moves it, else the tile names
-        // the look and opens Tùy biến.
-        const look = activeLook();
-        const alignment = this._currentTaskbarAlignment(look);
-        setTileEnabled(tile, alignment !== null || !!look);
-        const label = alignment === 'left' ? _('Left') : alignment === 'center' ? _('Centre')
-            : look ? look.name : _('Unavailable');
-        tile.subtitleLabel.set_text(label);
-        tile.icon.icon_name = alignment === 'left' ? 'format-justify-left-symbolic' : 'format-justify-center-symbolic';
-        setAccessibleName(tile.button, _('%s: %s').format(_('Taskbar'), label));
-        this._refreshLookTile(look);
-        if (this._expandedKind === 'taskbar' && this._expandedPanel && this._expandedPanel.visible) this._fillTaskbarList();
-    }
-
-    _currentTaskbarAlignment(look) {
-        if (look) return look.align ? this._taskbarPending || look.align : null;
-        return taskbarAlignment(global.settings.get_strv('enabled-applets'));
-    }
-
     _volumeIconName(percent, muted) {
         if (muted || percent <= 0) return 'audio-volume-muted-symbolic';
         if (percent < 34) return 'audio-volume-low-symbolic';
@@ -4520,7 +4379,7 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
         if (look === undefined) look = activeLook();
         const name = look ? look.name : 'CaramOS';
         tile.subtitleLabel.set_text(name);
-        setAccessibleName(tile.button, _('%s: %s').format(_('Customize appearance'), name));
+        setAccessibleName(tile.button, _('%s: %s').format(_('Customize'), name));
     }
 
     // A Tùy biến look: its engine switches the whole look to its light or dark half (and Hoàn tác can take it back).

@@ -46,7 +46,6 @@ ACCENT_WORDS = (("aqua", "blue"), ("blue", "blue"), ("teal", "teal"), ("green", 
 LOOK_DIR = "/usr/share/caramos-ota/customize"
 LOOK_ENGINE = f"{LOOK_DIR}/engine.py"
 LOOK_ID = re.compile(r"^[a-z0-9-]+$")
-LOOK_ALIGNMENTS = ("center", "left")
 
 # The Variant field each xsettings property comes from.
 KEYS = {"/Net/IconThemeName": "icons", "/Gtk/CursorThemeName": "cursor"}
@@ -97,10 +96,9 @@ def _look_module(slot: str, chosen: object) -> dict:
 
 
 def active_look(config_dir: str | None = None) -> dict | None:
-    """The look the Customize app applied: {"preset", "dark", "name", "align", "accent"}, or None while CaramOS's own
-    look is in use (none applied yet, or CaramOS chosen again) or the app is not there. align: "center" or "left" when the
-    look's taskbar can put Start and the apps in the middle or on the left (the Windows look's bar); accent: one of
-    ACCENTS when the look brings its own (the Windows and macOS looks: blue)."""
+    """The look the Customize app applied: {"preset", "dark", "name", "accent"}, or None while CaramOS's own look is in
+    use (none applied yet, or CaramOS chosen again) or the app is not there. accent: one of ACCENTS when the look brings
+    its own (the Windows and macOS looks: blue)."""
 
     if not os.path.exists(LOOK_ENGINE):
         return None
@@ -112,16 +110,11 @@ def active_look(config_dir: str | None = None) -> dict | None:
     names = preset.get("name") if isinstance(preset, dict) else None
     name = names.get("vi") if isinstance(names, dict) and isinstance(names.get("vi"), str) else look["preset"]
     modules = look.get("modules") if isinstance(look.get("modules"), dict) else {}
-    taskbar = modules.get("taskbar")
-    option = next((o for o in _look_module("taskbar", taskbar).get("options", [])
-                   if isinstance(o, dict) and o.get("key") == "align"), None)
-    align = taskbar.get("align", option.get("default")) if option else None
     accent = _look_module("control-center", modules.get("control-center")).get("accent")
     # The name without its half (light or dark): "Kiểu Windows", as the Customize app's sidebar says it.
     if re.search(r"-(light|dark)$", look["preset"]) and " " in name:
         name = name.rsplit(" ", 1)[0]
     return {"preset": look["preset"], "dark": look.get("variant") == "dark", "name": name,
-            "align": align if align in LOOK_ALIGNMENTS else None,
             "accent": accent if accent in dict(ACCENTS) else None}
 
 

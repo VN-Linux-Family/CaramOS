@@ -256,11 +256,12 @@ class CustomizePackagingTests(unittest.TestCase):
         self.assertIn("customize: 'caramos-customize',", applet)
         self.assertIn("const LOOK_ENGINE = '/usr/share/caramos-ota/customize/engine.py';", applet)
         self.assertIn("'variant', wantDark ? 'dark' : 'light'", applet)
-        self.assertIn("['set', `taskbar.align=${alignment}`]", applet)
+        # The Taskbar tile went away (owner 10/12): Tùy biến's tile has its place, and Tùy biến moves the apps.
+        self.assertNotIn("taskbar.align", applet)
         self.assertIn("const LOOK_MODULES = '/usr/share/caramos-ota/customize/modules';", applet)
         self.assertTrue((APP / "presets").is_dir())
-        # The engine has the commands Control Center's dark mode and taskbar tile run, and the Windows look's bar
-        # still has the Centre/Left option the tile reads.
+        # The engine has the command Control Center's dark mode runs, and Tùy biến's taskbars have the Centre/Left the
+        # Taskbar tile used to give (ticket H-1181): the Windows bar and CaramOS's own islands.
         engine = (APP / "engine.py").read_text(encoding="utf-8")
         self.assertTrue("engine.py variant light|dark" in engine)
         self.assertTrue("engine.py set SLOT.KEY=VALUE" in engine)
@@ -271,9 +272,10 @@ class CustomizePackagingTests(unittest.TestCase):
             accent = json.loads(part.read_text(encoding="utf-8")).get("accent")
             self.assertIn(accent, accents | {None}, part.parent.name)
         self.assertIn("if (look && look.accent) return look.accent;", applet)
-        bar = json.loads((APP / "modules/taskbar/bar/module.json").read_text(encoding="utf-8"))
-        align = next(o for o in bar["options"] if o["key"] == "align")
-        self.assertEqual(["center", "left"], [c["value"] for c in align["choices"]])
+        for taskbar in ("bar", "islands"):
+            module = json.loads((APP / f"modules/taskbar/{taskbar}/module.json").read_text(encoding="utf-8"))
+            align = next(o for o in module["options"] if o["key"] == "align")
+            self.assertEqual(["center", "left"], [c["value"] for c in align["choices"]], taskbar)
 
     def test_the_macos_control_center_still_fits_this_control_center(self) -> None:
         """The macOS look runs a patched copy of this package's Control Center (apply.cc_copy): every piece it
@@ -331,7 +333,7 @@ class LookRefreshTests(unittest.TestCase):
     """After an update of Cinnamon's applets or of this package, the looks' patched applet copies (in the user's
     folder, where they shadow the system ones) are made again at the next login, before Cinnamon starts."""
 
-    HOOK = ROOT / "etc/X11/Xsession.d/86caramos-look-refresh"
+    HOOK = ROOT / "etc/X11/Xsession.d/97caramos-look-refresh"
     MARK = "/var/lib/caramos-ota/look-sources-changed"
     ENGINE = "/usr/share/caramos-ota/customize/engine.py"
 
@@ -346,7 +348,7 @@ class LookRefreshTests(unittest.TestCase):
         triggers = (ROOT / "debian/triggers").read_text(encoding="utf-8")
         for applet in ("grouped-window-list@cinnamon.org", "calendar@cinnamon.org"):
             self.assertIn(f"interest-noawait /usr/share/cinnamon/applets/{applet}\n", triggers)
-        self.assertIn("etc/X11/Xsession.d/86caramos-look-refresh etc/X11/Xsession.d/\n",
+        self.assertIn("etc/X11/Xsession.d/97caramos-look-refresh etc/X11/Xsession.d/\n",
                       (ROOT / "debian/install").read_text(encoding="utf-8"))
         self.assertEqual(self.ENGINE, str(Path("/usr/share/caramos-ota/customize/engine.py")))
         self.assertTrue('elif cmd == "refresh":' in (APP / "engine.py").read_text(encoding="utf-8"), "no refresh")
@@ -365,6 +367,13 @@ class LookRefreshTests(unittest.TestCase):
                 self.assertTrue((Path(tmp) / "mark").exists())
             with mock.patch.object(runner, "LOOK_SOURCES_CHANGED", Path(tmp) / "missing" / "mark"):
                 runner.look_sources_changed()  # never fails the update
+
+    def test_the_refresh_comes_after_the_session_environment_reaches_d_bus(self) -> None:
+        """Before Cinnamon starts (99x11-common_start) but after 95dbus_update-activation-env: an xfconfd that the
+        refresh started earlier would lack XDG_CONFIG_DIRS, and Xfce's panel would drop its plugins."""
+        order = int(self.HOOK.name[:2])
+        self.assertGreater(order, 95)
+        self.assertLess(order, 99)
 
     def login(self, home: Path, mark: Path, engine: Path) -> subprocess.CompletedProcess:
         hook = self.HOOK.read_text(encoding="utf-8")

@@ -44,17 +44,19 @@
   background: @{ rgba('#000000', 0.16) if VARIANT == 'light' else rgba('#ffffff', 0.22) }@;
 }
 .panel-bottom .launcher {
-  padding: 0 6px;
+  padding: 0 @{ gap // 2 - 2 }@px;
   border-radius: @{ min(radius, 14) }@px;
 }
 .panel-bottom .launcher:hover {
   background-color: @{ rgba('#ffffff', 0.45 if VARIANT == 'light' else 0.14) }@;
 }
+/* The taskbar sets its buttons' padding itself (none); its copy makes a button the icon and -caramos-gap wide
+   ("Khoảng cách giữa icon", apply.GWL_GAP). */
 .panel-bottom .grouped-window-list-item-box {
   border: none;
   border-radius: @{ min(radius, 14) }@px;
   margin: 0;
-  padding: 0 6px;
+  -caramos-gap: @gap@px;
   background-color: transparent;
 }
 .panel-bottom .grouped-window-list-item-box:hover {
@@ -65,7 +67,7 @@
   background-color: transparent;
 /*@if indicator == 'dot'@*/
   background-image: url("file://@ASSETS@/dot.svg");
-  background-position: @{ icon // 2 + 5 }@px @{ icon + 4 }@px;
+  background-position: @{ icon // 2 + gap // 2 - 3 }@px @{ icon + 4 }@px;
 /*@end@*/
 }
 .panel-bottom .grouped-window-list-item-box:active:hover,

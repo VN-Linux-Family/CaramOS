@@ -124,6 +124,82 @@ def run(*args, **kw):
     return subprocess.run(list(args), capture_output=True, text=True, **kw).stdout.strip()
 
 
+WM = "org.cinnamon.desktop.wm.preferences"
+FONT_MARK = STATE / "font.json"  # the font a look's pick replaced, and the one it wrote (follow_font)
+# The words of a Pango font name after its family: "Be Vietnam Pro Bold 10" is Be Vietnam Pro, bold, 10 pt.
+FONT_STYLES = {"Thin", "Hairline", "ExtraLight", "UltraLight", "Light", "SemiLight", "Book", "Regular", "Normal",
+               "Medium", "SemiBold", "DemiBold", "Bold", "ExtraBold", "UltraBold", "Black", "Heavy", "ExtraBlack",
+               "Italic", "Oblique", "Condensed", "SemiCondensed", "Expanded", "SemiExpanded", "Small-Caps"}
+
+
+def split_font(name):
+    """A Pango font name -> (family, [style words], size or None)."""
+    words = str(name or "").split()
+    size = float(words.pop()) if words and re.fullmatch(r"\d+(\.\d+)?", words[-1]) else None
+    styles = []
+    while len(words) > 1 and words[-1] in FONT_STYLES:
+        styles.insert(0, words.pop())
+    return " ".join(words), styles, size
+
+
+# The window titles' fonts (CaramOS's, the "Chữ tiêu đề" choices) go with 10 pt text: a text size moves them as much.
+TITLE_BASE = 10.0
+
+
+def with_font(name, family=None, size=None, base=None):
+    """The font name `name` ("Be Vietnam Pro Bold 10") in another family and/or size, its style words kept. With
+    `base` (pt), a size moves `name` by as much as it moves `base`: a window title 0.5 pt smaller stays so."""
+    fam, styles, now = split_font(name)
+    if size is not None:
+        now = float(size) + (now - base if now is not None and base is not None else 0)
+    sz = f"{now:g}" if now is not None else "10"
+    return " ".join([family or fam or "Be Vietnam Pro", *styles, sz])
+
+
+def follow_font(pick, now, write):
+    """The interface font for the look's pick ("Phông chữ", "Cỡ chữ"; {"family", "size"} or None). A pick changes the
+    font the account had before the first one (FONT_MARK keeps it): a family picked alone keeps that size. No pick
+    ("Như trong cài đặt") puts it back, unless the font was changed by hand since (Cài đặt > Phông chữ), when it is
+    the account's own and stays. now: the font name now (None when unset); write(name), None to unset it."""
+    try:
+        mark = json.loads(FONT_MARK.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        mark = None
+    if mark and mark.get("wrote") != now:
+        mark = None  # changed by hand since the last pick
+    if pick:
+        before = mark["before"] if mark else now
+        new = with_font(before, pick.get("family"), pick.get("size"))
+        if new != now:
+            write(new)
+        FONT_MARK.parent.mkdir(parents=True, exist_ok=True)
+        FONT_MARK.write_text(json.dumps({"before": before, "wrote": new}, ensure_ascii=False), encoding="utf-8")
+        return
+    if mark and mark["before"] != now:
+        write(mark["before"])
+    FONT_MARK.unlink(missing_ok=True)
+
+
+def title_font(pick, now):
+    """The window titles' font for a font pick, from the one the look's "Chữ tiêu đề" just set (`now`)."""
+    return with_font(now, pick.get("family"), pick.get("size"), TITLE_BASE)
+
+
+def set_font(pick):
+    """Cinnamon: the interface's font (Cinnamon's, and GNOME's for GTK 4 apps), then the window titles'."""
+    i = "org.cinnamon.desktop.interface"
+
+    def write(name):
+        for schema in (i, "org.gnome.desktop.interface"):
+            if name:
+                gset(schema, "font-name", name)
+            else:
+                subprocess.run(["gsettings", "reset", schema, "font-name"], check=False)
+    follow_font(pick, run("gsettings", "get", i, "font-name").strip("'") or None, write)
+    if pick:
+        gset(WM, "titlebar-font", title_font(pick, run("gsettings", "get", WM, "titlebar-font").strip("'")))
+
+
 def gset(schema, key, value):
     if not isinstance(value, str):
         value = json.dumps(value).replace('"', "'")
@@ -194,6 +270,10 @@ MARK = "/* caramos-look-preview */"  # marks a gtk.css we wrote; kept as is so o
 GWL_SYS = pathlib.Path("/usr/share/cinnamon/applets/grouped-window-list@cinnamon.org")
 GWL_USER = HOME / ".local/share/cinnamon/applets/grouped-window-list@cinnamon.org"
 GWL_FIXED = "this.iconSize = this.state.isHorizontal ? 32 * global.ui_scale : iconSize;"
+# The stock taskbar makes a button the icon and 16 px wide on a horizontal panel, and sets its padding to none itself:
+# the copy takes the width from the look's CSS (-caramos-gap, "Khoảng cách giữa icon"), 16 px without it.
+GWL_WIDTH = "alloc.natural_size = iconNaturalSize + 16 * global.ui_scale;"
+GWL_GAP = "alloc.natural_size = iconNaturalSize + (this.actor.get_theme_node().get_length('-caramos-gap') || 16 * global.ui_scale);"
 
 
 def gwl_copy(on):
@@ -207,7 +287,8 @@ def gwl_copy(on):
         t = f.read_text()
         fixed_height = "this.actor.height = 40 * global.ui_scale;"
         assert GWL_FIXED in t and fixed_height in t
-        t = t.replace(GWL_FIXED, "this.iconSize = iconSize;")
+        # Without the width line (a later Cinnamon), only the gap stays as it is.
+        t = t.replace(GWL_FIXED, "this.iconSize = iconSize;").replace(GWL_WIDTH, GWL_GAP)
         f.write_text(t.replace(fixed_height, "this.actor.height = this.iconSize + 14 * global.ui_scale;"))
 
 
@@ -945,7 +1026,8 @@ def apply(look):
     gset(i, "cursor-theme", look["cursor"])
     if look.get("cursor-size"):
         gset(i, "cursor-size", look["cursor-size"])
-    # The font stays the user's own (Cài đặt > Phông chữ): someone who made the text bigger keeps it.
+    # The font stays the user's own (Cài đặt > Phông chữ), someone who made the text bigger keeps it, unless the look
+    # picks one (Cửa sổ, Nâng cao: "Phông chữ", "Cỡ chữ"; set_font(), after the window titles).
     gset("org.cinnamon.theme", "name", look["theme"])
     gset("org.cinnamon.desktop.wm.preferences", "theme", look["theme"])
     gset("org.cinnamon.desktop.wm.preferences", "button-layout", look["buttons"])
@@ -978,6 +1060,7 @@ def apply(look):
             for sch, key in MAC_NEMO:
                 orig_v = save_orig()["gs"][f"{sch} {key}"]
                 subprocess.run(["gsettings", "set", sch, key, orig_v], check=False)
+    set_font(look.get("font"))
     if "shadows" in look:
         set_shadows({k: list(v) for k, v in look["shadows"].items()})
     time.sleep(2)

@@ -48,12 +48,14 @@
   text-align: center;
 }
 
-/* Task buttons: rounded tiles; a mark under running apps, a longer accent one under the focused app. */
+/* Task buttons: rounded tiles; a mark under running apps, a longer accent one under the focused app. The taskbar
+   sets their padding itself (none); its copy makes a button the icon and -caramos-gap wide ("Khoảng cách giữa
+   icon", apply.GWL_GAP). */
 .panel-bottom .grouped-window-list-item-box {
   border: none;
   border-radius: 6px;
   margin: 4px 1px;
-  padding: 0 8px;
+  -caramos-gap: @gap@px;
   background-color: transparent;
 }
 .panel-bottom .grouped-window-list-item-box:hover {
@@ -70,12 +72,12 @@
   background-color: transparent;
 /*@if indicator == 'pill'@*/
   background-image: url("file://@ASSETS@/pill-grey.svg");
-  /* St takes no 'center' here: (icon + 16 px padding - 6 px pill) / 2. */
-  background-position: @{ icon // 2 + 5 }@px @{ icon + 9 }@px;
+  /* St takes no 'center' here: (icon + gap - 6 px pill) / 2. */
+  background-position: @{ icon // 2 + gap // 2 - 3 }@px @{ icon + 9 }@px;
 /*@end@*/
 /*@if indicator == 'dot'@*/
   background-image: url("file://@ASSETS@/dot.svg");
-  background-position: @{ icon // 2 + 6 }@px @{ icon + 8 }@px;
+  background-position: @{ icon // 2 + gap // 2 - 2 }@px @{ icon + 8 }@px;
 /*@end@*/
 }
 .panel-bottom .grouped-window-list-item-box:active:hover {
@@ -85,10 +87,10 @@
   background-color: @FOCUS@;
 /*@if indicator == 'pill'@*/
   background-image: url("file://@ASSETS@/pill-accent.svg");
-  background-position: @{ icon // 2 }@px @{ icon + 9 }@px;
+  background-position: @{ icon // 2 + gap // 2 - 8 }@px @{ icon + 9 }@px;
 /*@end@*/
 /*@if indicator == 'dot'@*/
   background-image: url("file://@ASSETS@/dot.svg");
-  background-position: @{ icon // 2 + 6 }@px @{ icon + 8 }@px;
+  background-position: @{ icon // 2 + gap // 2 - 2 }@px @{ icon + 8 }@px;
 /*@end@*/
 }

@@ -697,6 +697,15 @@ def xfce_layout(mods, sel, pins=None):
     return panels
 
 
+def font_pick(sel):
+    """The look's "Phông chữ" and "Cỡ chữ" (Cửa sổ, Nâng cao): {"family", "size"}, or None when both are "Như trong cài
+    đặt": the account's own font stays, as the pointer size (a look never undoes bigger text someone needs)."""
+    w = sel["windows"]
+    pick = {"family": w.get("font", "system"), "size": w.get("font_size", "system")}
+    pick = {k: v for k, v in pick.items() if v != "system"}
+    return pick or None
+
+
 def cursor_size(sel):
     """The pointer size the look sets, or None: "Như trong cài đặt Chuột" leaves the size the account has (Chuột in
     Cài đặt writes the same key), so a look never undoes a bigger pointer someone needs."""
@@ -748,6 +757,8 @@ def build_look(mods, sel, variant, orig, pins):
     look["bg"] = None if wp == "caramos" else wp if wp.startswith("/") else f"{apply.WALLS}/{wp}"
     look["pins"] = pins or orig["pins"]
     look["gwl"] = dict(apply.GWL_NAMES) if sel["taskbar"].get("labels") else orig.get("gwl", {})
+    if font_pick(sel):
+        look["font"] = font_pick(sel)
     if sel["taskbar"].get("trash"):
         look["launchers"] = ["caramos-trash.desktop"]
     return look
@@ -889,6 +900,8 @@ def set_option(slot, key, value):
         return None
     sel = resolve(mods, a.get("modules") or {}, variant)
     opt = next((o for o in mods[slot][sel[slot]["use"]].get("options", []) if o["key"] == key), None)
+    if opt is not None and opt["type"] == "choice" and not isinstance(value, str):
+        value = json.dumps(value)  # set cursor.size=48: the choices are words ("48"), the command line read a number
     if opt is None or clean(opt, value, variant) != value:
         return None
     if sel[slot][key] != value:
@@ -1035,6 +1048,7 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
     return {"theme": theme["theme"],
             "icons": mods["icons"][sel["icons"]["use"]]["set"][variant],
             "cursor": mods["cursor"][sel["cursor"]["use"]]["set"], "cursor-size": cursor_size(sel),
+            **({"font": font_pick(sel)} if font_pick(sel) else {}),
             "buttons": w["buttons"], "title": None if w["title"] == "caramos" else w["title"],
             "shadow": None if w["shadow"] == "caramos" else w["shadow"], "dark": variant == "dark",
             "own-theme": own_set(variant == "dark")["theme"],

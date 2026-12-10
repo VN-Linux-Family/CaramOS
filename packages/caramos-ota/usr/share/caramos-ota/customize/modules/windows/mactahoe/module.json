@@ -99,6 +99,114 @@
           }
         }
       ]
+    },
+    {
+      "key": "font",
+      "type": "choice",
+      "label": {
+        "vi": "Phông chữ",
+        "en": "Font"
+      },
+      "default": "system",
+      "advanced": true,
+      "choices": [
+        {
+          "value": "system",
+          "label": {
+            "vi": "Như trong cài đặt",
+            "en": "As in the settings"
+          }
+        },
+        {
+          "value": "Be Vietnam Pro",
+          "label": {
+            "vi": "Be Vietnam Pro (của CaramOS)",
+            "en": "Be Vietnam Pro (CaramOS's)"
+          }
+        },
+        {
+          "value": "Noto Sans",
+          "label": {
+            "vi": "Noto Sans",
+            "en": "Noto Sans"
+          }
+        },
+        {
+          "value": "Ubuntu Sans",
+          "label": {
+            "vi": "Ubuntu Sans",
+            "en": "Ubuntu Sans"
+          }
+        },
+        {
+          "value": "Ubuntu",
+          "label": {
+            "vi": "Ubuntu",
+            "en": "Ubuntu"
+          }
+        },
+        {
+          "value": "DejaVu Sans",
+          "label": {
+            "vi": "DejaVu Sans",
+            "en": "DejaVu Sans"
+          }
+        },
+        {
+          "value": "Liberation Sans",
+          "label": {
+            "vi": "Liberation Sans (như Arial)",
+            "en": "Liberation Sans (like Arial)"
+          }
+        }
+      ]
+    },
+    {
+      "key": "font_size",
+      "type": "choice",
+      "label": {
+        "vi": "Cỡ chữ",
+        "en": "Text size"
+      },
+      "default": "system",
+      "advanced": true,
+      "choices": [
+        {
+          "value": "system",
+          "label": {
+            "vi": "Như trong cài đặt",
+            "en": "As in the settings"
+          }
+        },
+        {
+          "value": "9",
+          "label": {
+            "vi": "Nhỏ (9)",
+            "en": "Small (9)"
+          }
+        },
+        {
+          "value": "10",
+          "label": {
+            "vi": "Vừa (10)",
+            "en": "Medium (10)"
+          }
+        },
+        {
+          "value": "11",
+          "label": {
+            "vi": "Lớn (11)",
+            "en": "Large (11)"
+          }
+        },
+        {
+          "value": "12",
+          "label": {
+            "vi": "Rất lớn (12)",
+            "en": "Extra large (12)"
+          }
+        }
+      ]
     }
   ],
   "set": {

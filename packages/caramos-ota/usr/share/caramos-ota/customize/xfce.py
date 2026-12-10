@@ -222,6 +222,24 @@ def gset(schema, key, value):
     subprocess.run(["gsettings", "set", schema, key, value], capture_output=True)
 
 
+def set_font(pick):
+    """"Phông chữ", "Cỡ chữ" (apply.follow_font): xsettings' font (and GNOME's, for GTK 4 apps), then the window
+    titles, from the font "Chữ tiêu đề" just set (xfwm4's own, bold, when it set none)."""
+    import apply as cinnamon
+
+    def write(name):
+        if name:
+            put("xsettings", "/Gtk/FontName", "string", name)
+            gset("org.gnome.desktop.interface", "font-name", name)
+        else:
+            reset("xsettings", "/Gtk/FontName")
+            subprocess.run(["gsettings", "reset", "org.gnome.desktop.interface", "font-name"], capture_output=True)
+    cinnamon.follow_font(pick, get("xsettings", "/Gtk/FontName"), write)
+    if pick:
+        title = get("xfwm4", "/general/title_font") or "Sans Bold 9"
+        put("xfwm4", "/general/title_font", "string", cinnamon.title_font(pick, title))
+
+
 def gget(schema, key):
     r = subprocess.run(["gsettings", "get", schema, key], capture_output=True, text=True)
     return r.stdout.strip() if r.returncode == 0 else None
@@ -241,7 +259,8 @@ def apply(look, orig):
     else:
         name = write_layer(look["theme"], look["css"], current, look.get("islands"))
     put("xsettings", "/Net/ThemeName", "string", name)
-    # /Gtk/FontName stays the user's own (Cài đặt > Giao diện > Phông chữ), as on Cinnamon.
+    # /Gtk/FontName stays the user's own (Cài đặt > Giao diện > Phông chữ), as on Cinnamon, unless the look picks one
+    # (after the window titles, below).
     for prop, key in (("/Net/IconThemeName", "icons"), ("/Gtk/CursorThemeName", "cursor")):
         if look.get(key):
             put("xsettings", prop, "string", look[key])
@@ -264,6 +283,7 @@ def apply(look, orig):
         put("xfwm4", "/general/title_font", "string", look["title"])
     else:
         reset("xfwm4", "/general/title_font")
+    set_font(look.get("font"))
     if look.get("shadow") in SHADOW_OPACITY:
         put("xfwm4", "/general/shadow_opacity", "int", SHADOW_OPACITY[look["shadow"]])
     else:

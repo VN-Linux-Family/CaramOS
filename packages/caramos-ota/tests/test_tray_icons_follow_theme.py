@@ -405,6 +405,7 @@ class XfceControlCenterTests(unittest.TestCase):
         icons.settings = mock.Mock(props=Props())
         icons.colour = lambda: "#ece8f0"
         icons.run = ran.append
+        icons.path = None
         icons.seen = icons.themes()
         icons.timeout = 0
         with mock.patch.object(module.GLib, "timeout_add", return_value=7) as timeout_add, \
@@ -419,6 +420,58 @@ class XfceControlCenterTests(unittest.TestCase):
         self.assertEqual([[module.TRAY_REFRESH, "--tray-colour", "#ece8f0", "--theme", "--icons"]], ran)
         self.assertFalse(icons._settled())
         self.assertEqual(1, len(ran), "nothing changed since")
+
+    def start(self, path: Path, theme: str, icons: str) -> tuple[object, list, mock.Mock]:
+        """A TrayIcons made as the app makes it, in a session whose settings say theme and icons."""
+        settings = mock.Mock()
+        settings.props = mock.Mock(gtk_theme_name=theme, gtk_icon_theme_name=icons)
+        ran: list = []
+        with mock.patch.object(self.module.Gtk.Settings, "get_default", return_value=settings), \
+                mock.patch.object(self.module.GLib, "timeout_add", return_value=9) as timeout_add:
+            tray = self.module.TrayIcons(lambda: "#ece8f0", run=ran.append, path=path)
+        self.assertEqual(2, settings.connect.call_count)
+        return tray, ran, timeout_add
+
+    def test_started_again_in_another_theme_draws_the_icons_again(self) -> None:
+        # Tùy biến turned the look dark and started the panel again: the new Control Center never saw the change.
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / self.module.SEEN_FILE
+            path.write_text("MacTahoe-Light\ncaramos-mactahoe-light\n", encoding="utf-8")
+            tray, ran, timeout_add = self.start(path, "MacTahoe-Dark", "caramos-mactahoe-dark")
+            timeout_add.assert_called_once()
+            self.assertEqual(("MacTahoe-Light", "caramos-mactahoe-light"), tray.seen)
+            self.assertFalse(tray._settled())
+            self.assertEqual([[self.module.TRAY_REFRESH, "--tray-colour", "#ece8f0", "--theme", "--icons"]], ran)
+            self.assertEqual("MacTahoe-Dark\ncaramos-mactahoe-dark\n", path.read_text(encoding="utf-8"))
+
+    def test_started_in_the_theme_kept_or_first_in_the_session(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / self.module.SEEN_FILE
+            tray, ran, timeout_add = self.start(path, "MacTahoe-Light", "caramos-mactahoe-light")  # login: no file
+            timeout_add.assert_not_called()
+            self.assertEqual("MacTahoe-Light\ncaramos-mactahoe-light\n", path.read_text(encoding="utf-8"))
+            tray, ran, timeout_add = self.start(path, "MacTahoe-Light", "caramos-mactahoe-light")  # the same again
+            timeout_add.assert_not_called()
+            self.assertEqual([], ran)
+
+    def test_the_kept_themes(self) -> None:
+        module = self.module
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / module.SEEN_FILE
+            self.assertIsNone(module.load_seen(path))
+            module.save_seen(path, ("Mint-Y", "Tela-circle-light"))
+            self.assertEqual(("Mint-Y", "Tela-circle-light"), module.load_seen(path))
+            path.write_bytes(b"\xff\xfe")
+            self.assertIsNone(module.load_seen(path))
+            path.write_text("\n\n", encoding="utf-8")
+            self.assertIsNone(module.load_seen(path))
+            module.save_seen(Path(tmp) / "missing" / "file", ("a", "b"))  # logged, not raised
+        self.assertIsNone(module.load_seen(None))
+        module.save_seen(None, ("a", "b"))
+        with mock.patch.dict(os.environ, {"XDG_RUNTIME_DIR": "/run/user/1000"}):
+            self.assertEqual(Path("/run/user/1000") / module.SEEN_FILE, module.seen_path())
+        with mock.patch.dict(os.environ, {}, clear=True):
+            self.assertIsNone(module.seen_path())
 
     def test_colour_of_the_island(self) -> None:
         class Context:

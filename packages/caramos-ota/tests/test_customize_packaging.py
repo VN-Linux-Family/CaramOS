@@ -195,7 +195,7 @@ class CustomizePackagingTests(unittest.TestCase):
 
     def test_xfce_repairs_a_look_at_login(self) -> None:
         """On Xfce, session.py does what Tùy biến's extension does as Cinnamon starts (design 7.16), and only for an
-        account with a look of Tùy biến or a change waiting for "Giữ"."""
+        account with a look of Tùy biến or a change waiting for "Giữ"; the look for every account comes first."""
         script = (ROOT / "usr/share/caramos-ota/look-system/caramos-look-login").read_text(encoding="utf-8")
         self.assertTrue((APP / "session.py").is_file())
         with tempfile.TemporaryDirectory() as home:
@@ -203,6 +203,8 @@ class CustomizePackagingTests(unittest.TestCase):
             look.mkdir()
             ran = Path(home) / "ran"
             (look / "session.py").write_text(f"open({str(ran)!r}, 'a').write('session\\n')\n", encoding="utf-8")
+            (look / "engine.py").write_text(f"import sys; open({str(ran)!r}, 'a').write(' '.join(sys.argv[1:]) + '\\n')"
+                                            f"; sys.exit(1)\n", encoding="utf-8")  # a failure does not stop the rest
             (look / "motion.py").write_text("", encoding="utf-8")
             copy = Path(home) / "login"
             copy.write_text(script.replace("look=/usr/share/caramos-ota/customize", f"look={look}", 1)
@@ -213,7 +215,7 @@ class CustomizePackagingTests(unittest.TestCase):
             def login(desktop: str) -> list[str]:
                 ran.unlink(missing_ok=True)
                 env = {"HOME": home, "PATH": "/usr/bin:/bin", "XDG_CURRENT_DESKTOP": desktop}
-                subprocess.run(["sh", str(copy)], env=env, check=True)
+                subprocess.run(["sh", str(copy)], env=env, check=False)  # Cinnamon execs the engine: its exit code
                 return ran.read_text(encoding="utf-8").split() if ran.exists() else []
 
             self.assertEqual([], login("XFCE"))  # never used Tùy biến
@@ -223,6 +225,12 @@ class CustomizePackagingTests(unittest.TestCase):
             (conf / "active.json").write_text("{}", encoding="utf-8")
             self.assertEqual(["session"], login("XFCE"))
             self.assertEqual([], login("X-Cinnamon"))  # Cinnamon's extension does it there
+            system = Path(home) / "system.json"  # /etc/caramos/look/system.json: a look for every account (Máy này)
+            copy.write_text(copy.read_text(encoding="utf-8").replace("/etc/caramos/look/system.json", str(system)),
+                            encoding="utf-8")
+            system.write_text("{}", encoding="utf-8")
+            self.assertEqual(["system", "login", "session"], login("XFCE"))
+            self.assertEqual(["system", "login"], login("X-Cinnamon"))
 
     def test_a_weak_machine_is_the_same_for_tuy_bien_and_caramos(self) -> None:
         from caramos_ota import gtk_renderer

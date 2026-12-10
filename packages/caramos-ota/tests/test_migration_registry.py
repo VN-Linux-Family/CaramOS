@@ -164,6 +164,7 @@ class MigrationRegistryTests(unittest.TestCase):
                 "20261210120000_nemo_menu_spaces",
                 "20261210180000_vietnamese_dates_and_files_icon",
                 "20261210190000_login_names_readable",
+                "20261210200000_whisker_favourites_fallback",
             ],
             timestamp_ids,
         )
@@ -263,6 +264,7 @@ class MigrationRegistryTests(unittest.TestCase):
                 "20261210120000_nemo_menu_spaces",
                 "20261210180000_vietnamese_dates_and_files_icon",
                 "20261210190000_login_names_readable",
+                "20261210200000_whisker_favourites_fallback",
             ],
             [item.migration_id for item in plan.migrations],
         )
@@ -358,6 +360,7 @@ class MigrationRegistryTests(unittest.TestCase):
                 "20261210120000_nemo_menu_spaces",
                 "20261210180000_vietnamese_dates_and_files_icon",
                 "20261210190000_login_names_readable",
+                "20261210200000_whisker_favourites_fallback",
             ],
             [item.migration_id for item in plan.migrations],
         )

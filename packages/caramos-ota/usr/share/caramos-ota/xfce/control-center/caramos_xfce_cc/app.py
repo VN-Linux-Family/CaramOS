@@ -101,7 +101,7 @@ class App(Gtk.Application):
         self.hold()  # stay for the session, with or without the popup open
 
     def load_style(self) -> None:
-        from .backends.appearance import mix
+        from .backends.appearance import mix, trough_for_theme
 
         accent = self.backends.appearance.accent_color()
         try:
@@ -110,7 +110,8 @@ class App(Gtk.Application):
         except OSError as exc:
             LOG.error("style: %s", exc)
             css = ""
-        header = f"@define-color cc_accent {accent};\n@define-color cc_accent_hover {mix(accent, '#ffffff', 0.15)};\n"
+        header = (f"@define-color cc_accent {accent};\n@define-color cc_accent_hover {mix(accent, '#ffffff', 0.15)};\n"
+                  f"@define-color cc_trough {trough_for_theme(self.backends.appearance.gtk_theme())};\n")
         try:
             self.provider.load_from_data((header + css).encode())
         except GLib.Error as exc:

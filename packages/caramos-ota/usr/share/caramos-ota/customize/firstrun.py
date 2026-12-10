@@ -19,7 +19,7 @@ import threading
 import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, GLib, Gtk  # noqa: E402
+from gi.repository import Adw, Gdk, GLib, Gtk  # noqa: E402
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -42,6 +42,28 @@ CSS = b"""
 .pick-mark { background: @accent_bg_color; color: @accent_fg_color; border-radius: 999px; padding: 3px; }
 .first-card picture { border-radius: 8px; }
 """
+# The window and the looks' pictures, (window width, height, picture width, height): bigger on a Full HD screen or
+# larger, where the 960 x 640 window left the three looks as 256 px stamps. The pictures are 512 x 320 (build.py).
+SIZES = (
+    ((1600, 1000), (1200, 760, 336, 210)),
+    ((0, 0), (960, 640, 256, 160)),
+)
+
+
+def chooser_size(screens):
+    """The size for the smallest of the screens [(width, height)...]: the window opens on any of them."""
+    width = min((w for w, _h in screens), default=0)
+    height = min((h for _w, h in screens), default=0)
+    return next(size for (min_w, min_h), size in SIZES if width >= min_w and height >= min_h)
+
+
+def screens():
+    try:
+        monitors = Gdk.Display.get_default().get_monitors()
+        geometry = [monitors.get_item(i).get_geometry() for i in range(monitors.get_n_items())]
+    except (AttributeError, TypeError):
+        return []
+    return [(g.width, g.height) for g in geometry]
 
 
 def is_dark():
@@ -55,7 +77,8 @@ def is_dark():
 
 class Chooser(Adw.ApplicationWindow):
     def __init__(self, app):
-        super().__init__(application=app, title=tr("Tùy biến"), default_width=960, default_height=640)
+        width, height, pic_width, pic_height = chooser_size(screens())
+        super().__init__(application=app, title=tr("Tùy biến"), default_width=width, default_height=height)
         OPEN_MARK.write_text(str(os.getpid()), encoding="utf-8")
         self.on_screen = ("caramos", "dark" if is_dark() else "light")
         self.want = self.on_screen
@@ -74,7 +97,8 @@ class Chooser(Adw.ApplicationWindow):
             card = Gtk.Button(css_classes=["first-card"])
             card.label = f"{name}: {line}"
             box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
-            card.picture = Gtk.Picture(width_request=256, height_request=160, content_fit=Gtk.ContentFit.COVER)
+            card.picture = Gtk.Picture(width_request=pic_width, height_request=pic_height,
+                                       content_fit=Gtk.ContentFit.COVER)
             # The picked card has a check mark besides its border: colour is not the only sign (design 7.3).
             card.mark = Gtk.Image(icon_name="object-select-symbolic", pixel_size=12, css_classes=["pick-mark"],
                                   halign=Gtk.Align.END, valign=Gtk.Align.START, margin_top=8, margin_end=8,

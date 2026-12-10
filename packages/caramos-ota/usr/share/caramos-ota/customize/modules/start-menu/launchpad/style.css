@@ -1,7 +1,7 @@
 /* CaramOS looks: Launchpad (full-screen app grid). Same in light and dark, as on a Mac: the blurred,
    slightly darkened wallpaper with white labels. */
 .caramos-lp-backdrop-plain { background-color: #24302b; }
-.caramos-lp-dim { background-color: rgba(0, 0, 0, 0.30); }
+.caramos-lp-dim { background-color: rgba(0, 0, 0, 0.30); }  /* launchpad.js darkens it more on a light wallpaper */
 StEntry.caramos-lp-search,
 StEntry.caramos-lp-search:hover,
 StEntry.caramos-lp-search:focus {
@@ -13,6 +13,7 @@ StEntry.caramos-lp-search:focus {
   background-gradient-direction: none;
   box-shadow: none;
   color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
   caret-color: #ffffff;
   selection-background-color: rgba(255, 255, 255, 0.35);
   selected-color: #ffffff;

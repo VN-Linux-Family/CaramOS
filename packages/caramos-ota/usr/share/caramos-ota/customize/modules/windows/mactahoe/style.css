@@ -16,3 +16,27 @@
   background-color: @SEL@;
   color: @TEXT@;
 }
+/* Dialogs (the password prompt, Log out): the theme draws them dark in light and dark alike, 96 % opaque. St has no
+   blur, so the page behind showed through; and the light theme gave the account name and the password the dark text
+   of its light menus, dark on dark. Opaque here, with light text. The OSDs keep their own background. */
+.dialog,
+.modal-dialog {
+  background-color: rgb(42, 42, 42);
+}
+.polkit-dialog-user-combo,
+.polkit-dialog-user-combo:hover,
+.polkit-dialog-user-combo:active,
+.polkit-dialog-user-combo:insensitive {
+  color: #dedede;
+}
+.prompt-dialog-password-entry,
+.prompt-dialog-password-entry:hover,
+.prompt-dialog-password-entry:focus {
+  color: #ffffff;
+  background-color: rgba(255, 255, 255, 0.10);
+}
+/* While it checks the password: the theme's is near black on this dark box. */
+.prompt-dialog-password-entry:insensitive {
+  color: rgba(255, 255, 255, 0.45);
+  background-color: rgba(255, 255, 255, 0.06);
+}

@@ -49,6 +49,22 @@
 .caramos-cc-popup.caramos-cc-accent-blue .caramos-cc-grid-row .caramos-cc-split-arrow {
   border-radius: 6px;
 }
+/* Hover: the tile a shade off its rest fill, as in Windows 11. The rules above outweigh the applet's own :hover,
+   so without these a tile did not react to the pointer. Before the "on" rules: on a tie those win. */
+.caramos-cc-popup.caramos-cc-accent-blue .caramos-cc-grid-row .caramos-cc-simple-tile:hover,
+.caramos-cc-popup.caramos-cc-dark.caramos-cc-accent-blue .caramos-cc-grid-row .caramos-cc-simple-tile:hover {
+  background-color: @CCTILEHOVER@;
+}
+.caramos-cc-popup.caramos-cc-accent-blue .caramos-cc-grid-row .caramos-cc-split-main:hover,
+.caramos-cc-popup.caramos-cc-accent-blue .caramos-cc-grid-row .caramos-cc-split-arrow:hover,
+.caramos-cc-popup.caramos-cc-dark.caramos-cc-accent-blue .caramos-cc-grid-row .caramos-cc-split-main:hover,
+.caramos-cc-popup.caramos-cc-dark.caramos-cc-accent-blue .caramos-cc-grid-row .caramos-cc-split-arrow:hover {
+  background-color: @CCPARTHOVER@;
+}
+.caramos-cc-popup.caramos-cc-accent-blue .caramos-cc-grid-row .caramos-cc-tile-active .caramos-cc-split-main:hover,
+.caramos-cc-popup.caramos-cc-accent-blue .caramos-cc-grid-row .caramos-cc-tile-active .caramos-cc-split-arrow:hover {
+  background-color: rgba(255, 255, 255, 0.12);
+}
 .caramos-cc-popup.caramos-cc-accent-blue .caramos-cc-grid-row .caramos-cc-split-tile.caramos-cc-tile-active,
 .caramos-cc-popup.caramos-cc-accent-blue .caramos-cc-grid-row .caramos-cc-simple-tile.caramos-cc-tile-active,
 .caramos-cc-popup.caramos-cc-dark.caramos-cc-accent-blue .caramos-cc-grid-row .caramos-cc-split-tile.caramos-cc-tile-active,

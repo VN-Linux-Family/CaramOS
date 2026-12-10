@@ -120,7 +120,7 @@
       "FOCUS": "rgba(0, 0, 0, 0.035)",
       "ACCENT": "#005fb8",
       "ONACCENT": "#ffffff",
-      "MENUBG": "rgba(243, 243, 243, 0.98)",
+      "MENUBG": "rgb(243, 243, 243)",
       "MENULINE": "rgba(0, 0, 0, 0.10)",
       "MENUSHADOW": "0.20",
       "LINE": "rgba(0, 0, 0, 0.08)"
@@ -133,7 +133,7 @@
       "FOCUS": "rgba(255, 255, 255, 0.05)",
       "ACCENT": "#60cdff",
       "ONACCENT": "#000000",
-      "MENUBG": "rgba(40, 40, 40, 0.98)",
+      "MENUBG": "rgb(40, 40, 40)",
       "MENULINE": "rgba(255, 255, 255, 0.08)",
       "MENUSHADOW": "0.45",
       "LINE": "rgba(255, 255, 255, 0.08)"

@@ -320,6 +320,26 @@ def render(text, env, where):
 
 # ---------------------------------------------------------------- compose
 
+# Cinnamon's St weighs the rules of two stylesheets by their selectors and, on a tie, takes the one it loaded first:
+# the theme. The look's stylesheet comes last (the extension loads it on top of the theme), so a rule that named its
+# element as the theme does (.dialog, .menu) did nothing. The extension puts SCOPE on Main.uiGroup, under which
+# Cinnamon draws everything it styles (bars, menus, dialogs, OSDs, the windows' group), and every selector of the
+# modules starts with it: one class more than the theme's own rule.
+SCOPE = "caramos-look"
+
+
+def over_theme(css):
+    """css with every selector under .SCOPE. Comments stay; a selector list must not hold one."""
+    def scoped(m):
+        lead = m.group(1)[:len(m.group(1)) - len(m.group(1).lstrip())]
+        sels = [s.strip() for s in m.group(1).split(",")]
+        if not all(sels):
+            raise ValueError(f"an empty selector in {m.group(1)!r}")
+        return lead + ",\n".join(f".{SCOPE} {s}" for s in sels) + " {"
+    parts = re.split(r"(/\*.*?\*/)", css, flags=re.S)
+    return "".join(p if p.startswith("/*") else re.sub(r"([^{}]+)\{", scoped, p) for p in parts)
+
+
 def theme_dir(name):
     for base in (HOME / ".local/share/themes", HOME / ".themes", pathlib.Path("/usr/share/themes")):
         if (base / name / "cinnamon").is_dir():
@@ -355,7 +375,7 @@ def compose(mods, sel, variant, build=True, labels=None):
                 elif f.is_file():
                     apply.copy_in(f, assets / f.name)
         if "css" in m:
-            css = render((m["dir"] / m["css"]).read_text(encoding="utf-8"), env, f"{slot}/{m['id']}")
+            css = over_theme(render((m["dir"] / m["css"]).read_text(encoding="utf-8"), env, f"{slot}/{m['id']}"))
             css_parts.append(f"/* ===== {slot}: {m['id']} ===== */\n{css}")
         if "gtk" in m:
             gtk_parts.append(render((m["dir"] / m["gtk"]).read_text(encoding="utf-8"), env, f"{slot}/{m['id']}/gtk"))

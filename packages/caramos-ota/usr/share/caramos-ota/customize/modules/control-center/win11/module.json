@@ -16,6 +16,8 @@
       "CCBG": "rgba(243, 243, 243, 0.99)",
       "CCTILE": "rgba(255, 255, 255, 0.75)",
       "CCTILELINE": "rgba(0, 0, 0, 0.07)",
+      "CCTILEHOVER": "rgba(255, 255, 255, 0.15)",
+      "CCPARTHOVER": "rgba(0, 0, 0, 0.03)",
       "ONACCENTLINE": "rgba(255, 255, 255, 0.30)",
       "CCTRACK": "rgba(0, 0, 0, 0.42)"
     },
@@ -23,6 +25,8 @@
       "CCBG": "rgba(44, 44, 44, 0.99)",
       "CCTILE": "rgba(255, 255, 255, 0.06)",
       "CCTILELINE": "rgba(255, 255, 255, 0.07)",
+      "CCTILEHOVER": "rgba(255, 255, 255, 0.10)",
+      "CCPARTHOVER": "rgba(255, 255, 255, 0.04)",
       "ONACCENTLINE": "rgba(0, 0, 0, 0.22)",
       "CCTRACK": "rgba(255, 255, 255, 0.54)"
     }

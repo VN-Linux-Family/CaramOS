@@ -39,12 +39,17 @@
   padding: 0 8px;
   margin: @{ max(1, (height - 22) // 2) }@px 0;
 }
+/* The colour too: MacTahoe's .applet-box:checked:hover, as specific as the plain rule, is white on this light bar. */
 .panel-top .applet-box:hover,
 .panel-top .applet-box:checked {
   background-color: @HOVER@;
+  color: @fg@;
 }
+/* The themes give a pressed or hovered applet their own text colour (white in MacTahoe light, on this light bar). */
 .panel-top .applet-box:checked .applet-label,
-.panel-top .applet-box:hover .applet-label {
+.panel-top .applet-box:hover .applet-label,
+.panel-top .applet-box:checked .applet-icon,
+.panel-top .applet-box:hover .applet-icon {
   color: @fg@;
 }
 .panel-top .caramos-appname .applet-label {

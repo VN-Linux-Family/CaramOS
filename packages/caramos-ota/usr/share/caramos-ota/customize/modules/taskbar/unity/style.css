@@ -34,8 +34,10 @@
 .panel-left .applet-box:hover {
   background-color: @{ rgba('#ffffff', 0.10) }@;
 }
+/* .panel-launchers too: Cinnamon-Delight pads vertical launchers 2 px with a selector as specific as the plain one. */
 .panel-left .grouped-window-list-item-box,
-.panel-left .launcher {
+.panel-left .launcher,
+.panel-left .panel-launchers .launcher {
   border: none;
   border-width: 0;
   border-radius: 0;

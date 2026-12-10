@@ -35,9 +35,13 @@
   margin: 4px 1px;
   padding: 0 8px;
 }
+/* The tray's own: Cinnamon-Delight gives it a hover of its own, as specific as these. */
 .panel-bottom .applet-box:hover,
-.panel-bottom .applet-box:checked {
+.panel-bottom .applet-box:checked,
+.panel-bottom .systray .applet-box:hover,
+.panel-bottom .systray .applet-box:checked {
   background-color: @HOVER@;
+  border-radius: 6px;  /* Cinnamon-Delight's hover is a pill */
 }
 .panel-bottom .applet-label {
   font-weight: normal;

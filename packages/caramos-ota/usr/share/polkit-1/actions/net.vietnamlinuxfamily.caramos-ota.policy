@@ -93,13 +93,13 @@
     </defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/usr/share/caramos-ota/lab/caramos-lab-helper</annotate>
   </action>
-  <!-- Tùy biến's "Máy này": one look for every account of the computer, locked or not (design 7.18). _keep so turning
-       the lock on or off just after does not ask again. -->
+  <!-- Tùy biến's "Máy này": one look for every account of the computer, locked or not (design 7.18), and the boot
+       screen (design 7.9). _keep so turning the lock on or off just after does not ask again. -->
   <action id="net.vietnamlinuxfamily.caramos-ota.look-system">
-    <description>Set the look for every account</description>
-    <description xml:lang="vi">Đặt giao diện cho mọi tài khoản</description>
-    <message>Authentication is required to set the look for every account of this computer</message>
-    <message xml:lang="vi">Cần xác thực để đặt giao diện cho mọi tài khoản trên máy này</message>
+    <description>Set the look or the boot screen for every account</description>
+    <description xml:lang="vi">Đặt giao diện hoặc màn khởi động cho mọi tài khoản</description>
+    <message>Authentication is required to set the look or the boot screen for every account of this computer</message>
+    <message xml:lang="vi">Cần xác thực để đặt giao diện hoặc màn khởi động cho mọi tài khoản trên máy này</message>
     <icon_name>preferences-desktop-theme</icon_name>
     <defaults>
       <allow_any>no</allow_any>

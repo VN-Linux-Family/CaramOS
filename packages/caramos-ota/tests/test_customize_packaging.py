@@ -143,8 +143,9 @@ class CustomizePackagingTests(unittest.TestCase):
         self.assertEqual(f"/{helper.relative_to(ROOT)}", annotations["org.freedesktop.policykit.exec.path"])
         self.assertEqual(("no", "no", "auth_admin_keep"), tuple(action.find(f"defaults/allow_{k}").text
                                                                  for k in ("any", "inactive", "active")))
-        # Only set and clear reach the engine as root; anything else stops before it is imported.
-        for args in ([], ["login"], ["set", "--lock", "x"], ["clear", "--lock"], ["set", "/etc/shadow"]):
+        # Only set, clear and boot khe|still reach the engine as root; anything else stops before it is imported.
+        for args in ([], ["login"], ["set", "--lock", "x"], ["clear", "--lock"], ["set", "/etc/shadow"], ["boot"],
+                     ["boot", "bgrt"], ["boot", "khe", "--lock"], ["boot", "../../etc/shadow"]):
             done = subprocess.run([sys.executable, "-I", str(helper), *args], capture_output=True, text=True)
             self.assertEqual(2, done.returncode, args)
         engine = (APP / "engine.py").read_text(encoding="utf-8")

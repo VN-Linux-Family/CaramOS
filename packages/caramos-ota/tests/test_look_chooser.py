@@ -64,9 +64,11 @@ class LookChooserTests(unittest.TestCase):
         self.chooser(None)
         self.assertEqual(look_chooser.START_WAIT, self.wait(10**6, mark=True))  # a mark but no chooser comes
 
-    def test_only_on_cinnamon(self) -> None:
-        self.chooser("4242")
-        self.assertEqual(0, self.wait(5, desktop="XFCE"))
+    def test_on_both_editions_only(self) -> None:
+        for desktop, waited in (("X-Cinnamon", 5), ("XFCE", 5), ("GNOME", 0), ("", 0)):
+            with self.subTest(desktop=desktop):
+                self.chooser("4242")
+                self.assertEqual(waited, self.wait(5, desktop=desktop))
 
     def test_the_same_files_as_the_chooser_and_its_autostart_entry(self) -> None:
         engine = (PACKAGE / "usr/share/caramos-ota/customize/engine.py").read_text(encoding="utf-8")
@@ -74,6 +76,8 @@ class LookChooserTests(unittest.TestCase):
         self.assertIn('CONF = HOME / ".config/caramos/look"', engine)
         self.assertIn(f'/ "{look_chooser.OPEN_FILE}"', engine)
         self.assertTrue((PACKAGE / "etc/skel" / look_chooser.MARK).is_file())
+        entry = (PACKAGE / "etc/xdg/autostart/caramos-customize-first-run.desktop").read_text(encoding="utf-8")
+        self.assertIn("\nOnlyShowIn=" + "".join(f"{d};" for d in look_chooser.DESKTOPS) + "\n", entry)
 
 
 class DriverCheckFirstLoginTests(unittest.TestCase):

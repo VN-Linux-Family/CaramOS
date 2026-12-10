@@ -4,7 +4,7 @@ caramos-customize --first-run starts 2 s after login (etc/xdg/autostart/caramos-
 the account has the mark ~/.config/caramos/look/first-run (from /etc/skel). While it is open, its process id is in
 $XDG_RUNTIME_DIR/caramos-look-first-run. Closing it, or finding nothing to ask, takes the mark away. Driver Check's
 first check waits for it, and so does the App Center's picker (its own copy of this, in caramos_app_center.firstrun):
-one window at a time.
+one window at a time. Both editions ask (Cinnamon and Xfce); other desktops never see the chooser.
 """
 
 from __future__ import annotations
@@ -16,6 +16,7 @@ from pathlib import Path
 OPEN_FILE = "caramos-look-first-run"
 MARK = Path(".config/caramos/look/first-run")
 WAIT = 15 * 60  # seconds, at most, for the chooser to close
+DESKTOPS = ("X-Cinnamon", "XFCE")  # where the chooser opens: OnlyShowIn of its autostart entry
 START_WAIT = 20  # seconds, at most, for a chooser that has its mark but is not up yet (a slow first login)
 
 
@@ -38,9 +39,9 @@ def wait(
     sleep=time.sleep,
     clock=time.monotonic,
 ) -> None:
-    """Return when the chooser is not open (Cinnamon only: it is not on Xfce), at most WAIT seconds from now."""
+    """Return when the chooser is not open (on a desktop it opens on), at most WAIT seconds from now."""
     desktop = os.environ.get("XDG_CURRENT_DESKTOP", "") if desktop is None else desktop
-    if "X-Cinnamon" not in desktop.split(":"):
+    if not set(DESKTOPS) & set(desktop.split(":")):
         return
     mark = (Path.home() if home is None else home) / MARK
     start = clock()

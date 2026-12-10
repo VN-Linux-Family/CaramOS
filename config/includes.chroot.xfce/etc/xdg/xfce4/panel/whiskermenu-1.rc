@@ -1,0 +1,4 @@
+# CaramOS: the Start menu's favourites, also for a panel started without /etc/xdg/caramos-xfce
+# (migration 20261210200000_whisker_favourites_fallback). Whisker drops the favourites it cannot show and saves
+# what is left; Xfce's own are hidden on CaramOS, so without this list the menu's favourites became empty.
+favorites=firefox.desktop,nemo.desktop,caramos-app-center.desktop,caramos-lab.desktop,caramos-update-center.desktop,caramos-driver-check.desktop,xfce4-terminal.desktop,xfce-settings-manager.desktop

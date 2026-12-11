@@ -30,3 +30,11 @@ show-welcome-page=false
 # one run. An account that set the key itself keeps its choice.
 [org.gnome.calculator]
 show-thousands=true
+
+# Open and Save dialogs on the Xfce edition (GTK 3: Firefox, Chrome, and the portal's dialog that GTK 4 and Flatpak
+# apps show) opened at GTK's own size for an account that never resized one, 1096x822 with CaramOS's font: taller than
+# a 768 or 800 px screen, so Save and Cancel sat under the screen's edge. Xfwm4 does not shrink a window to the screen
+# as Cinnamon does. 880x560 fits a 1366x768 screen with the panel and the title bar. A size someone gives a dialog
+# stays: GTK saves it for that account.
+[org.gtk.Settings.FileChooser:XFCE]
+window-size=(880, 560)

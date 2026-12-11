@@ -20,6 +20,7 @@ usr/share/applications/caramos-update-center.desktop usr/share/applications/
 usr/share/applications/caramos-audit.desktop usr/share/applications/
 usr/share/applications/caramos-driver-check.desktop usr/share/applications/
 usr/share/icons/hicolor/scalable/apps/caramos-driver-check.svg usr/share/icons/hicolor/scalable/apps/
+usr/share/icons/hicolor/scalable/apps/caramos-update-center.svg usr/share/icons/hicolor/scalable/apps/
 usr/share/applications/caramos-help.desktop usr/share/applications/
 usr/share/pixmaps/caramos-logo.png usr/share/pixmaps/
 usr/share/pixmaps/caramos-logo.png usr/share/icons/hicolor/512x512/apps/

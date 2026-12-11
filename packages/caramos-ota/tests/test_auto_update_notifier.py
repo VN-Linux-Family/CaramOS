@@ -244,16 +244,27 @@ class NotificationTests(unittest.TestCase):
         self.assertIsNone(note.icon)   # xfce4-notifyd drew the 512 px themed icon as it is
         self.assertEqual(notifier.POPUP_MS, note.timeout)
         self.assertEqual(("s", "caramos-update-center"), note.hints["desktop-entry"])
-        self.assertEqual("caramos-logo", self.show_with("cinnamon", image=None).icon)
+        self.assertEqual("caramos-update-center", self.show_with("cinnamon", image=None).icon)
 
     def test_the_logo_picture(self) -> None:
-        with mock.patch.object(notifier, "LOGO_FILE", ROOT / "usr/share/pixmaps/caramos-logo.png"):
+        with mock.patch.object(notifier, "ICON_FILE", ROOT / "missing.svg"), \
+                mock.patch.object(notifier, "LOGO_FILE", ROOT / "usr/share/pixmaps/caramos-logo.png"):
             image = notifier.logo_image()
         if image is None:
             self.skipTest("GdkPixbuf is not available")
         self.assertEqual((notifier.IMAGE_SIZE, notifier.IMAGE_SIZE), (image.get_width(), image.get_height()))
-        with mock.patch.object(notifier, "LOGO_FILE", ROOT / "missing.png"):
+        with mock.patch.object(notifier, "ICON_FILE", ROOT / "missing.svg"), \
+                mock.patch.object(notifier, "LOGO_FILE", ROOT / "missing.png"):
             self.assertIsNone(notifier.logo_image())
+
+    def test_the_picture_is_the_update_center_icon_when_it_can_be_read(self) -> None:
+        svg = ROOT / "usr/share/icons/hicolor/scalable/apps/caramos-update-center.svg"
+        with mock.patch.object(notifier, "ICON_FILE", svg), \
+                mock.patch.object(notifier, "LOGO_FILE", ROOT / "missing.png"):
+            image = notifier.logo_image()
+        if image is None:
+            self.skipTest("GdkPixbuf cannot read SVG here")
+        self.assertEqual((notifier.IMAGE_SIZE, notifier.IMAGE_SIZE), (image.get_width(), image.get_height()))
 
     def test_the_button_gets_a_scope_of_its_own_under_systemd(self) -> None:
         with mock.patch.dict(os.environ, {"INVOCATION_ID": "x"}), mock.patch.object(notifier.subprocess, "Popen") as popen:

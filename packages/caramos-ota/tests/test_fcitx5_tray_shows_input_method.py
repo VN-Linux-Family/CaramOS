@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import importlib
 import json
+import re
 import shutil
 import subprocess
 import unittest
@@ -119,7 +120,12 @@ class RunTests(unittest.TestCase):
         makefile = (Path(__file__).parents[2] / "fcitx5" / "Makefile")
         if not makefile.exists():
             self.skipTest("packages/fcitx5 is not next to this package")
-        self.assertIn(f"VERSION := {migration.FIXED_VERSION}\n", makefile.read_text(encoding="utf-8"))
+        # packages/fcitx5 builds this version or a later one (+caramos2 keeps this patch).
+        version = re.search(r"^VERSION := (\S+)$", makefile.read_text(encoding="utf-8"), re.M).group(1)
+        if shutil.which("dpkg"):
+            self.assertEqual(0, subprocess.run(["dpkg", "--compare-versions", version, "ge", migration.FIXED_VERSION],
+                                               check=False).returncode, version)
+        self.assertIn("caramos-tray-icon-without-focus.patch", makefile.read_text(encoding="utf-8"))
 
     def test_manifest(self) -> None:
         manifest = json.loads((Path(migration.__file__).parent / "manifest.json").read_text(encoding="utf-8"))

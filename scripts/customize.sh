@@ -107,9 +107,10 @@ step_customize() {
             # Print Queue: a printer on the panel while something prints (hook 0170, migration 20261205100100).
             test -f /usr/share/cinnamon/applets/caramos-printers@caramos/applet.js
             grep -q "caramos-printers@caramos" /etc/dconf/db/local.d/01-caramos-task17-panel
-            # fcitx5 from the CaramOS PPA, whose tray shows the V of Lotus from the login on (migration
-            # 20261125090000_fcitx5_tray_shows_input_method); like fastfetch, a migration that cannot get it only logs.
-            dpkg --compare-versions "$(dpkg-query -W -f="\${Version}" fcitx5-modules)" ge 5.1.7-1build3+caramos1
+            # fcitx5 from the CaramOS PPA, whose tray shows the V of Lotus from the login on and which does not freeze
+            # the desktop at a theme change (migrations 20261125090000_fcitx5_tray_shows_input_method and
+            # 20261209200000_fcitx5_no_freeze_at_theme_change); like fastfetch, a migration that cannot get it only logs.
+            dpkg --compare-versions "$(dpkg-query -W -f="\${Version}" fcitx5-modules)" ge 5.1.7-1build3+caramos2
         fi
         date -u +"%Y-%m-%dT%H:%M:%SZ" > /etc/caramos-customized
     '

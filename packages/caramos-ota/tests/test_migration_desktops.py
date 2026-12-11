@@ -26,7 +26,7 @@ CINNAMON_ONLY = {
     "20261105120200_start_menu_file_search_without_freeze", "20261111090000_start_menu_ctrl_scroll_icon_size",
     "20261112100000_screenshot_shortcuts", "20261120100200_lunar_calendar", "20261123120000_hidden_password_typing",
     "20261124180000_tray_icons_keep_their_place",
-    "20261125090000_fcitx5_tray_shows_input_method",
+    "20261125090000_fcitx5_tray_shows_input_method", "20261209200000_fcitx5_no_freeze_at_theme_change",
     "20261124120000_desktop_icon_labels",
     "20261203100000_start_menu_search",
     "20261210120000_nemo_menu_spaces",

@@ -1,0 +1,24 @@
+{
+  "schema": 2,
+  "unattended": "anytime",
+  "desktops": ["cinnamon"],
+  "codename": "noble",
+  "channel": "stable",
+  "severity": "normal",
+  "size": "Bộ gõ (khoảng 9 MB)",
+  "size_en": "Input method (about 9 MB)",
+  "title": "Bật Chế độ tối không còn làm máy đứng",
+  "summary": "Bật hay tắt Chế độ tối, hoặc đổi bộ biểu tượng, có lúc làm màn hình đứng im khoảng 25 giây. Giờ hết rồi.",
+  "title_en": "Dark mode no longer freezes the desktop",
+  "summary_en": "Turning Dark mode on or off, or changing the icon theme, sometimes froze the screen for about 25 seconds. Not any more.",
+  "release_notes_vi": [
+    "Trước đây, bật hay tắt Chế độ tối, đổi chủ đề hay bộ biểu tượng thì có lúc cả màn hình đứng im khoảng 25 giây, bấm gì cũng không ăn, rồi mới chạy tiếp.",
+    "Lỗi nằm ở bộ gõ fcitx5: nó giữ màn hình lại trong lúc bộ gõ Lotus chờ hỏi máy đang dùng màu sáng hay tối, mà câu hỏi đó lại phải chờ màn hình. Giờ fcitx5 nhả ra ngay, đổi sáng tối là xong liền. Gõ tiếng Việt vẫn như cũ.",
+    "Có hiệu lực từ lần đăng nhập sau."
+  ],
+  "release_notes_en": [
+    "Before, turning Dark mode on or off, or changing the theme or the icon theme, sometimes froze the whole screen for about 25 seconds, with no answer to clicks, before it went on.",
+    "The cause was the fcitx5 input method: it held the screen while Lotus waited to learn whether the desktop is light or dark, and that answer needed the screen. Now fcitx5 lets go at once, and switching is instant. Vietnamese typing works as before.",
+    "Works from the next login."
+  ]
+}

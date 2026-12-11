@@ -1,6 +1,6 @@
-"""Widget helpers shared by the two windows, after CaramOS's design rules (DESIGN.md): libadwaita's header bars and
-boxed lists, the forest green accent as the only colour, weights 400 and 600, sentences instead of chips. User data
-(names in certificates, file names) is always shown as plain text, never as markup."""
+"""Widget helpers shared by the two windows, in the look of Customize (caramos-looks): libadwaita's header bars and
+boxed lists, the system's accent colour, sentences instead of chips. User data (names in certificates, file names)
+is always shown as plain text, never as markup."""
 
 from __future__ import annotations
 

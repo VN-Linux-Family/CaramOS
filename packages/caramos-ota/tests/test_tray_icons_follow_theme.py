@@ -97,8 +97,14 @@ class TrayColourTests(unittest.TestCase):
 
 class RefreshTests(unittest.TestCase):
     def refresh(self, colour: str | None, theme: bool, icons: bool, colour_changed: bool = True, watcher: bool = True,
-                bus: bool = True, flameshot: bool = True, stops: bool = True) -> tuple[dict, list]:
+                bus: bool = True, flameshot: bool = True, stops: bool = True, settled: bool = True,
+                record_settle: bool = False) -> tuple[dict, list]:
         calls: list = []
+
+        def settle(b: object) -> bool:
+            if record_settle:
+                calls.append(("settle", b))
+            return settled
 
         def bus_factory() -> object:
             if not bus:
@@ -125,7 +131,8 @@ class RefreshTests(unittest.TestCase):
                 redraw=lambda b: calls.append(("redraw", b)) or True,
                 copyq_stop=lambda: stop("copyq", 1),
                 flameshot_stop=stop_flameshot,
-                wait=wait)
+                wait=wait,
+                settle=settle)
         return done, calls
 
     def test_xfce_dark_mode(self) -> None:
@@ -167,6 +174,23 @@ class RefreshTests(unittest.TestCase):
         done, calls = self.refresh(None, True, True, watcher=False, stops=False)
         self.assertNotIn(("start", "copyq"), calls)
         self.assertEqual(("did not stop", "did not stop"), (done["copyq"], done["flameshot"]))
+
+    def test_mints_icons_wait_for_xapp_sn_watcher_to_leave(self) -> None:
+        # In the first 30 s after login: no monitor's name owned (Lotus's V would go), the programs come back anyway.
+        done, calls = self.refresh(None, True, True, watcher=False, settled=False)
+        self.assertNotIn(("redraw", "bus"), calls)
+        self.assertEqual("not now: xapp-sn-watcher still waits to leave", done["status icons"])
+        self.assertEqual(("started again", "started again"), (done["copyq"], done["flameshot"]))
+
+    def test_the_wait_comes_before_the_programs_stop(self) -> None:
+        _done, calls = self.refresh(None, True, True, watcher=False, record_settle=True)
+        self.assertEqual([("settle", "bus"), ("stop", "copyq")], calls[:2])
+
+    def test_no_wait_when_nothing_is_drawn_again(self) -> None:
+        _done, calls = self.refresh("#3d3833", True, False, colour_changed=False, record_settle=True)
+        self.assertNotIn(("settle", "bus"), calls)
+        _done, calls = self.refresh(None, True, True, bus=False, record_settle=True)
+        self.assertEqual([], [call for call in calls if call[0] == "settle"])
 
     def test_main(self) -> None:
         with mock.patch.object(tray, "refresh", return_value={}) as refresh, \
@@ -217,6 +241,58 @@ class StatusIconTests(unittest.TestCase):
         with mock.patch.object(tray, "bus_call", bus_call):
             self.assertFalse(tray.redraw_status_icons("bus"))
         self.assertEqual(["RequestName"], calls)
+
+
+class SniHostTests(unittest.TestCase):
+    """xapp-sn-watcher waits 30 s for a status monitor after login, then leaves (xapp, xapp-sn-watcher.c:
+    watcher_startup, "No active monitors, exiting in 30s"). A monitor's name owned in that time keeps it as the
+    StatusNotifierWatcher, and fcitx5's V went into a StatusNotifierItem that Cinnamon's tray does not draw."""
+
+    def settled(self, owner: list[bool], alive: list[bool], running: bool = True, timeout: float = 35.0) -> tuple:
+        now = [0.0]
+        slept: list[float] = []
+        owners, lives = iter(owner), iter(alive)
+
+        def sleep(seconds: float) -> None:
+            slept.append(seconds)
+            now[0] += seconds
+
+        def processes(name: str) -> list:
+            self.assertEqual("xapp-sn-watcher", name)
+            return [tray.Process(7, ["/usr/lib/x86_64-linux-gnu/xapps/xapp-sn-watcher"])] if running else []
+
+        with mock.patch.object(tray, "has_owner", lambda _bus, name: self.assertEqual(tray.SNI_WATCHER, name)
+                               or next(owners)):
+            result = tray.sni_host_settled("bus", processes=processes, alive=lambda pid: next(lives), timeout=timeout,
+                                           sleep=sleep, clock=lambda: now[0])
+        return result, slept
+
+    def test_names_and_time(self) -> None:
+        self.assertEqual("xapp-sn-watcher", tray.SNI_HOST)  # its comm, 15 characters
+        self.assertGreater(tray.SNI_HOST_GRACE, 30)
+
+    def test_not_running(self) -> None:
+        self.assertEqual((True, []), self.settled([False], [], running=False))
+
+    def test_serving_a_monitor_that_is_there(self) -> None:
+        self.assertEqual((True, []), self.settled([True], []))
+
+    def test_waits_until_it_left(self) -> None:
+        self.assertEqual((True, [0.5, 0.5]), self.settled([False] * 3, [True, True, False]))
+
+    def test_waits_until_a_monitor_came(self) -> None:
+        self.assertEqual((True, [0.5]), self.settled([False, True], [True]))
+
+    def test_gives_up_after_the_timeout(self) -> None:
+        result, slept = self.settled([False] * 10, [True] * 10, timeout=2.0)
+        self.assertFalse(result)
+        self.assertEqual([0.5] * 5, slept)
+
+    def test_the_real_helpers_are_used_by_default(self) -> None:
+        with mock.patch.object(tray, "has_owner", return_value=False), \
+                mock.patch.object(tray, "own_processes", return_value=[]) as processes:
+            self.assertTrue(tray.sni_host_settled("bus"))
+        processes.assert_called_once_with("xapp-sn-watcher")
 
 
 class CopyQTests(unittest.TestCase):
@@ -329,6 +405,7 @@ class XfceControlCenterTests(unittest.TestCase):
         icons.settings = mock.Mock(props=Props())
         icons.colour = lambda: "#ece8f0"
         icons.run = ran.append
+        icons.path = None
         icons.seen = icons.themes()
         icons.timeout = 0
         with mock.patch.object(module.GLib, "timeout_add", return_value=7) as timeout_add, \
@@ -343,6 +420,58 @@ class XfceControlCenterTests(unittest.TestCase):
         self.assertEqual([[module.TRAY_REFRESH, "--tray-colour", "#ece8f0", "--theme", "--icons"]], ran)
         self.assertFalse(icons._settled())
         self.assertEqual(1, len(ran), "nothing changed since")
+
+    def start(self, path: Path, theme: str, icons: str) -> tuple[object, list, mock.Mock]:
+        """A TrayIcons made as the app makes it, in a session whose settings say theme and icons."""
+        settings = mock.Mock()
+        settings.props = mock.Mock(gtk_theme_name=theme, gtk_icon_theme_name=icons)
+        ran: list = []
+        with mock.patch.object(self.module.Gtk.Settings, "get_default", return_value=settings), \
+                mock.patch.object(self.module.GLib, "timeout_add", return_value=9) as timeout_add:
+            tray = self.module.TrayIcons(lambda: "#ece8f0", run=ran.append, path=path)
+        self.assertEqual(2, settings.connect.call_count)
+        return tray, ran, timeout_add
+
+    def test_started_again_in_another_theme_draws_the_icons_again(self) -> None:
+        # Tùy biến turned the look dark and started the panel again: the new Control Center never saw the change.
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / self.module.SEEN_FILE
+            path.write_text("MacTahoe-Light\ncaramos-mactahoe-light\n", encoding="utf-8")
+            tray, ran, timeout_add = self.start(path, "MacTahoe-Dark", "caramos-mactahoe-dark")
+            timeout_add.assert_called_once()
+            self.assertEqual(("MacTahoe-Light", "caramos-mactahoe-light"), tray.seen)
+            self.assertFalse(tray._settled())
+            self.assertEqual([[self.module.TRAY_REFRESH, "--tray-colour", "#ece8f0", "--theme", "--icons"]], ran)
+            self.assertEqual("MacTahoe-Dark\ncaramos-mactahoe-dark\n", path.read_text(encoding="utf-8"))
+
+    def test_started_in_the_theme_kept_or_first_in_the_session(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / self.module.SEEN_FILE
+            tray, ran, timeout_add = self.start(path, "MacTahoe-Light", "caramos-mactahoe-light")  # login: no file
+            timeout_add.assert_not_called()
+            self.assertEqual("MacTahoe-Light\ncaramos-mactahoe-light\n", path.read_text(encoding="utf-8"))
+            tray, ran, timeout_add = self.start(path, "MacTahoe-Light", "caramos-mactahoe-light")  # the same again
+            timeout_add.assert_not_called()
+            self.assertEqual([], ran)
+
+    def test_the_kept_themes(self) -> None:
+        module = self.module
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / module.SEEN_FILE
+            self.assertIsNone(module.load_seen(path))
+            module.save_seen(path, ("Mint-Y", "Tela-circle-light"))
+            self.assertEqual(("Mint-Y", "Tela-circle-light"), module.load_seen(path))
+            path.write_bytes(b"\xff\xfe")
+            self.assertIsNone(module.load_seen(path))
+            path.write_text("\n\n", encoding="utf-8")
+            self.assertIsNone(module.load_seen(path))
+            module.save_seen(Path(tmp) / "missing" / "file", ("a", "b"))  # logged, not raised
+        self.assertIsNone(module.load_seen(None))
+        module.save_seen(None, ("a", "b"))
+        with mock.patch.dict(os.environ, {"XDG_RUNTIME_DIR": "/run/user/1000"}):
+            self.assertEqual(Path("/run/user/1000") / module.SEEN_FILE, module.seen_path())
+        with mock.patch.dict(os.environ, {}, clear=True):
+            self.assertIsNone(module.seen_path())
 
     def test_colour_of_the_island(self) -> None:
         class Context:

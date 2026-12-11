@@ -1,0 +1,22 @@
+{
+  "schema": 2,
+  "unattended": "anytime",
+  "desktops": ["xfce"],
+  "codename": "noble",
+  "channel": "stable",
+  "severity": "normal",
+  "size": "Menu Start (dưới 1 MB)",
+  "size_en": "Start menu (under 1 MB)",
+  "title": "Mục Yêu thích của menu Start không còn bị trống",
+  "summary": "Thanh tác vụ khởi động thiếu cài đặt mặc định của CaramOS thì mục Yêu thích của menu Start từng bị xoá trắng. Giờ danh sách của CaramOS luôn có sẵn.",
+  "title_en": "The Start menu's Favourites no longer go empty",
+  "summary_en": "A taskbar started without CaramOS's default settings used to empty the Favourites of the Start menu. CaramOS's list is now always there.",
+  "release_notes_vi": [
+    "Bản Xfce: khi thanh tác vụ khởi động mà không thấy cài đặt mặc định của CaramOS (ví dụ ở vài máy phòng máy), menu Start từng lấy danh sách Yêu thích của Xfce, mà các mục đó bị ẩn trên CaramOS, nên xoá hết và lưu lại danh sách trống. Giờ danh sách Yêu thích của CaramOS luôn có sẵn.",
+    "Máy đã bị trống mục Yêu thích: chạy `xfconf-query -c xfce4-panel -p /plugins/plugin-1/favorites -r` trong tài khoản đó, rồi đăng nhập lại."
+  ],
+  "release_notes_en": [
+    "Xfce edition: when the taskbar started without CaramOS's default settings (on some lab computers, for example), the Start menu took Xfce's Favourites, which CaramOS hides, dropped them all and saved an empty list. CaramOS's Favourites are now always there.",
+    "If an account's Favourites are empty already, run `xfconf-query -c xfce4-panel -p /plugins/plugin-1/favorites -r` in it, then log in again."
+  ]
+}

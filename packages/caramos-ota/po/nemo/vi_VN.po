@@ -3,7 +3,9 @@
 # message by message, so this catalog holds only the changes:
 # - right-click > "Mới" > "Thư mục", as in Windows and the Tin học textbooks; the menu layout itself comes from
 #   /usr/share/caramos-ota/nemo-menu/caramos-nemo-menu;
-# - "Dán", which Mint's catalog leaves in English.
+# - "Dán", which Mint's catalog leaves in English;
+# - two items whose Vietnamese put the mnemonic's underscore where the space goes, so they read "hình nềnmàn hình"
+#   and "Làm trốngThùng Rác": the desktop's "Change Desktop Background" and the Trash's "Empty Trash".
 msgid ""
 msgstr ""
 "Project-Id-Version: caramos-ota (nemo)\n"
@@ -24,3 +26,9 @@ msgstr "_Thư mục"
 
 msgid "_Paste"
 msgstr "_Dán"
+
+msgid "Change Desktop _Background"
+msgstr "Thay đổi hình nền _màn hình chính"
+
+msgid "_Empty _Trash"
+msgstr "_Làm trống Thùng rác"

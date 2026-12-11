@@ -72,7 +72,7 @@ tải và cài.
 - **Bộ văn phòng:** ONLYOFFICE, CHITUP Office (của người Việt làm, miễn phí cho cá nhân, kích hoạt cho 1
   máy), WPS Office, LibreOffice.
 - **Trình duyệt:** Google Chrome, Cốc Cốc, Microsoft Edge, Brave, Firefox.
-- **Liên lạc và họp trực tuyến:** Zalo (gọi thoại, gọi video được), Telegram, Zoom, Teams for Linux, Discord.
+- **Liên lạc và họp trực tuyến:** Zalo (gọi thoại, gọi video được), LINE (bản cho Windows chạy qua Wine, không chính thức), Telegram, Zoom, Teams for Linux, Discord.
 - **Tiện ích:** font Microsoft (Times New Roman, Arial...), VLC, OBS Studio, RustDesk, GIMP, Thunderbird.
 
 <table>

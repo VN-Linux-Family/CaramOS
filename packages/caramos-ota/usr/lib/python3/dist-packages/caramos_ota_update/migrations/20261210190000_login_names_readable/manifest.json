@@ -1,0 +1,21 @@
+{
+  "schema": 2,
+  "unattended": "anytime",
+  "codename": "noble",
+  "channel": "stable",
+  "severity": "normal",
+  "size": "Màn hình đăng nhập (dưới 1 MB)",
+  "size_en": "Login screen (under 1 MB)",
+  "title": "Tên tài khoản trên màn hình đăng nhập dễ đọc hơn",
+  "summary": "Máy có nhiều tài khoản, tên các tài khoản khác gần như chìm vào hình nền sáng. Giờ chữ có bóng tối nên đọc rõ.",
+  "title_en": "Account names on the login screen are easier to read",
+  "summary_en": "On a computer with several accounts, the names of the other accounts almost vanished on the light wallpaper. The text now has a dark shadow.",
+  "release_notes_vi": [
+    "Máy có nhiều tài khoản (phòng máy, gia đình): tên các tài khoản chưa chọn trên màn hình đăng nhập từng gần như chìm vào hình nền sáng. Giờ chữ có viền bóng tối, giống tên biểu tượng trên màn hình nền.",
+    "Có hiệu lực từ lần mở màn hình đăng nhập sau, kể cả khi khoá máy trên bản Xfce."
+  ],
+  "release_notes_en": [
+    "On computers with several accounts (labs, families), the names of the accounts not selected almost vanished on the light wallpaper of the login screen. The text now has a dark shadow, like the names of the desktop icons.",
+    "Shows the next time the login screen opens, also when an Xfce session is locked."
+  ]
+}

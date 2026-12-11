@@ -29,13 +29,15 @@ CINNAMON_ONLY = {
     "20261125090000_fcitx5_tray_shows_input_method", "20261209200000_fcitx5_no_freeze_at_theme_change",
     "20261124120000_desktop_icon_labels",
     "20261203100000_start_menu_search",
+    "20261210120000_nemo_menu_spaces",
     "v1_0_7", "v1_0_8", "v1_0_10",
 }
 XFCE_ONLY = {"20261118090100_xfce_wallpapers", "20261119100200_lighten_xfce_session",
              "20261120100400_xfce_lunar_clock",
              "20261120100500_xfce_round_menus", "20261124100100_xfce_super_d_super_e",
              "20261124100300_xfce_event_sounds", "20261126200100_xfce_notifications_bottom_right",
-             "20261203110000_xfce_panel_first_start", "20261205100200_xfce_timed_screenshot"}
+             "20261203110000_xfce_panel_first_start", "20261205100200_xfce_timed_screenshot",
+             "20261210200000_whisker_favourites_fallback"}
 # Migrations that run on both editions although their code talks about Cinnamon, and why that is right on Xfce.
 SHARED_ON_PURPOSE = {
     "20260808090000_restore_power_profiles_daemon": "power-profiles-daemon is a system service, not part of Cinnamon",
@@ -56,6 +58,10 @@ SHARED_ON_PURPOSE = {
                                           "plugin, by the desktop it runs on",
     "20261124100200_print_screen_to_clipboard": "Print Screen copies the screen on both: a Cinnamon custom shortcut "
                                                 "or an Xfce keyboard shortcut, by the desktop it runs on",
+    "20261210180000_vietnamese_dates_and_files_icon": "the Files launcher from /etc/skel is on the desktop of both "
+                                                       "editions; the Cinnamon dates come with the package",
+    "20261210190000_login_names_readable": "slick-greeter is the login screen of both editions (and of a locked Xfce "
+                                           "session)",
     "20261124140000_show_trash_on_desktop": "the Trash on the desktop of both: nemo-desktop's setting or xfdesktop's, "
                                             "by the desktop it runs on",
     "20261124170000_tray_icons_follow_theme": "Lotus and the Tela icon themes are the same on both editions; each "

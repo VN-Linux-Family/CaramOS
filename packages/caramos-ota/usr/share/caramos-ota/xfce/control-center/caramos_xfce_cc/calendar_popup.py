@@ -79,7 +79,8 @@ class CalendarPopup(CardPopup):
         super().__init__(_("Calendar"), "caramos-cc-calendar")
         self.card.set_size_request(CARD_WIDTH, -1)
         self.appearance = appearance
-        self.language = GLib.get_language_names()[0]
+        self.language = GLib.get_language_names()[0]  # the words, such as the lunar line
+        self.time_language = lunar.time_language()  # the dates
         self.first_day: int | None = None  # from the locale, the first time the calendar opens
         self.today = datetime.date.today()
         self.shown = (self.today.year, self.today.month)
@@ -150,7 +151,7 @@ class CalendarPopup(CardPopup):
         """anchor: (middle, top) of the clock on the screen."""
 
         if self.first_day is None:
-            self.first_day = month.locale_week_start(lunar.is_vietnamese(self.language))
+            self.first_day = month.locale_week_start(lunar.is_vietnamese(self.time_language))
             for column, heading in enumerate(self.headings):
                 day = (self.first_day + column) % 7
                 # 1 January 2023 was a Sunday.
@@ -168,7 +169,7 @@ class CalendarPopup(CardPopup):
         now = GLib.DateTime.new_now_local()
         self.today = datetime.date(now.get_year(), now.get_month(), now.get_day_of_month())
         self.weekday.set_text(now.format("%A") or "")
-        if lunar.is_vietnamese(self.language):
+        if lunar.is_vietnamese(self.time_language):
             self.date.set_text(lunar.vietnamese_date(self.today))
         else:
             self.date.set_text(now.format("%-d %B %Y") or "")

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import datetime
 import math
+import os
 from functools import lru_cache
 from typing import NamedTuple
 
@@ -161,6 +162,18 @@ def is_vietnamese(language: str | None) -> bool:
     return str(language or "").startswith("vi")
 
 
+def time_language(env: dict[str, str] | None = None) -> str:
+    """The language dates are written in: LC_TIME's (LC_ALL before it, LANG after), which glibc's weekday and month
+    names follow, not the interface's. CaramOS Xfce installed in Vietnam has an English interface and Vietnamese
+    dates, and the clock wrote them the American way: "Thứ năm 19:34, 10 Tháng 12". Cinnamon decides the same way."""
+
+    env = os.environ if env is None else env
+    for key in ("LC_ALL", "LC_TIME", "LANG"):
+        if env.get(key):
+            return env[key]
+    return "C"
+
+
 def lunar_text(date: datetime.date, language: str | None) -> str:
     """"Âm lịch: mùng 5 tháng Giêng năm Bính Ngọ" in Vietnamese, else "Lunar calendar: day 5 of month 1, Bính Ngọ
     year", as on Cinnamon."""
@@ -172,6 +185,12 @@ def lunar_text(date: datetime.date, language: str | None) -> str:
         month = "Giêng" if lunar.month == 1 else "Chạp" if lunar.month == 12 else str(lunar.month)
         return f"Âm lịch: {day} tháng {month}{' nhuận' if lunar.leap else ''} năm {year}"
     return f"Lunar calendar: day {lunar.day} of month {lunar.month}{' (leap)' if lunar.leap else ''}, {year} year"
+
+
+def vietnamese_day_and_month(date: datetime.date) -> str:
+    """"10 tháng 12", for the clock on the taskbar."""
+
+    return f"{date.day} tháng {date.month}"
 
 
 def vietnamese_date(date: datetime.date) -> str:

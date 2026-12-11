@@ -6,6 +6,25 @@ export DEBIAN_FRONTEND=noninteractive
 APT_LOCK_TIMEOUT="${APT_LOCK_TIMEOUT:-600}"
 APT_GET=(apt-get -o DPkg::Lock::Timeout="${APT_LOCK_TIMEOUT}")
 
+# Upstream commits the ISO is built from, the ones of CaramOS 1.5.4 (3/12): Tùy biến (caramos-looks) patches
+# Cinnamenu by its source text, so a new upstream version reaches the ISO only when bumped here on purpose.
+declare -A SPICES_COMMIT=(
+    [linuxmint/cinnamon-spices-applets]=6162ff7144a5eac5dfb35fd9e135650bdb558e9e     # 2026-12-03
+    [linuxmint/cinnamon-spices-extensions]=656fce5e317d0eaa1943b6e0abdbbb39b35038d6  # 2026-12-02
+    [linuxmint/cinnamon-spices-actions]=aabb3f4337ad63078b080368e747f476a2c30399     # 2026-12-03
+)
+DELIGHT_COMMIT=85f5d21e53662213f2dc83d1a86672883ae50aa5        # DrMcC0y/Cinnamon-Delight, 2026-03-24
+DELIGHT_ICONS_COMMIT=65fdf32e45ee45f1cbf946e3f5b6c65b7ddf0467  # DrMcC0y/Cinnamon-Delight-Icons, 2026-07-07
+
+# A repository at one commit, as a shallow clone would have it (GitHub serves a commit by its id).
+clone_at() {
+    local repo="$1" dir="$2" commit="$3"
+    rm -rf "$dir"
+    git init -q "$dir" &&
+        git -C "$dir" fetch -q --depth 1 "https://github.com/${repo}.git" "$commit" &&
+        git -C "$dir" checkout -q FETCH_HEAD
+}
+
 install_spice_from_repo() {
     local repo="$1"
     local uuid="$2"
@@ -18,7 +37,7 @@ install_spice_from_repo() {
     rm -rf "$archive" "$extract_dir"
 
     echo "[CaramOS] Installing Cinnamon spice: $uuid"
-    if ! wget -q -O "$archive" "https://github.com/${repo}/archive/refs/heads/master.zip"; then
+    if ! wget -q -O "$archive" "https://github.com/${repo}/archive/${SPICES_COMMIT[$repo]}.zip"; then
         echo "[CaramOS] WARNING: cannot download ${repo}" >&2
         return 0
     fi
@@ -58,7 +77,7 @@ dpkg-query -W -f='${Status}' git 2>/dev/null | grep -q 'install ok installed' &&
 # Themes from task 17.
 echo "[CaramOS] Installing Cinnamon Delight theme..."
 rm -rf /tmp/Cinnamon-Delight /tmp/Cinnamon-Delight-Icons
-if git clone --depth 1 https://github.com/DrMcC0y/Cinnamon-Delight.git /tmp/Cinnamon-Delight; then
+if clone_at DrMcC0y/Cinnamon-Delight /tmp/Cinnamon-Delight "$DELIGHT_COMMIT"; then
     rm -rf /usr/share/themes/Cinnamon-Delight
     if [ -d /tmp/Cinnamon-Delight/Cinnamon-Delight ]; then
         cp -a /tmp/Cinnamon-Delight/Cinnamon-Delight /usr/share/themes/
@@ -66,6 +85,8 @@ if git clone --depth 1 https://github.com/DrMcC0y/Cinnamon-Delight.git /tmp/Cinn
         mkdir -p /usr/share/themes/Cinnamon-Delight
         cp -a /tmp/Cinnamon-Delight/. /usr/share/themes/Cinnamon-Delight/
     fi
+    # The theme is the repository's top folder: not its git data (up to 1.5.4 the ISO had it, 452 KB).
+    rm -rf /usr/share/themes/Cinnamon-Delight/.git /usr/share/themes/Cinnamon-Delight/.gitignore
 else
     echo "[CaramOS] WARNING: cannot download Cinnamon Delight theme" >&2
 fi
@@ -73,7 +94,7 @@ fi
 # Upstream icon project is published on OpenDesktop as project 2317461.
 # Use the author's GitHub namespace first if available, then keep build non-fatal.
 echo "[CaramOS] Installing Cinnamon Delight icons..."
-if git clone --depth 1 https://github.com/DrMcC0y/Cinnamon-Delight-Icons.git /tmp/Cinnamon-Delight-Icons; then
+if clone_at DrMcC0y/Cinnamon-Delight-Icons /tmp/Cinnamon-Delight-Icons "$DELIGHT_ICONS_COMMIT"; then
     rm -rf /usr/share/icons/Cinnamon-Delight-Icons
     if [ -d /tmp/Cinnamon-Delight-Icons/Cinnamon-Delight-Icons ]; then
         cp -a /tmp/Cinnamon-Delight-Icons/Cinnamon-Delight-Icons /usr/share/icons/
@@ -81,6 +102,7 @@ if git clone --depth 1 https://github.com/DrMcC0y/Cinnamon-Delight-Icons.git /tm
         mkdir -p /usr/share/icons/Cinnamon-Delight-Icons
         cp -a /tmp/Cinnamon-Delight-Icons/. /usr/share/icons/Cinnamon-Delight-Icons/
     fi
+    rm -rf /usr/share/icons/Cinnamon-Delight-Icons/.git /usr/share/icons/Cinnamon-Delight-Icons/.gitignore  # 3.4 MB
 fi
 rm -rf /tmp/Cinnamon-Delight /tmp/Cinnamon-Delight-Icons
 

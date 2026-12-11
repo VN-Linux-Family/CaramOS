@@ -166,6 +166,7 @@ class MigrationRegistryTests(unittest.TestCase):
                 "20261210180000_vietnamese_dates_and_files_icon",
                 "20261210190000_login_names_readable",
                 "20261210200000_whisker_favourites_fallback",
+                "20261211140000_xfce_file_dialogs_fit",
             ],
             timestamp_ids,
         )
@@ -267,6 +268,7 @@ class MigrationRegistryTests(unittest.TestCase):
                 "20261210180000_vietnamese_dates_and_files_icon",
                 "20261210190000_login_names_readable",
                 "20261210200000_whisker_favourites_fallback",
+                "20261211140000_xfce_file_dialogs_fit",
             ],
             [item.migration_id for item in plan.migrations],
         )
@@ -364,6 +366,7 @@ class MigrationRegistryTests(unittest.TestCase):
                 "20261210180000_vietnamese_dates_and_files_icon",
                 "20261210190000_login_names_readable",
                 "20261210200000_whisker_favourites_fallback",
+                "20261211140000_xfce_file_dialogs_fit",
             ],
             [item.migration_id for item in plan.migrations],
         )

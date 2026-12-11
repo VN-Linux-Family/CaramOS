@@ -132,6 +132,7 @@ class StyleTests(unittest.TestCase):
         self.assertIn("background-color: @cc_trough;", css)
         self.assertNotIn("@define-color cc_trough", css)
 
+    @unittest.skipUnless(HAVE_GI, "PyGObject is unavailable")
     def test_the_slider_trough_follows_the_theme(self) -> None:
         """Cinnamon-Delight's mauve grey only with Cinnamon-Delight: under a look's theme (MacTahoe, Fluent...) the
         part of the volume slider not filled was brownish (re-check of Tùy biến, 11/12)."""

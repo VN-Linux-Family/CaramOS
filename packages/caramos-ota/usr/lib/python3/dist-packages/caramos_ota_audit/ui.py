@@ -33,7 +33,7 @@ def run_gui(*, summary: str = "", steps: str = "", expected: str = "", actual: s
     """Show one-click collector; optional note only helps identify symptom. GTK 4 + libadwaita, like the Update
     Center and Customize."""
 
-    Gtk, Adw, GLib = import_gtk()
+    Gtk, Adw, GLib = import_gtk("caramos-ota-audit")
     apply_theme(Gtk, Adw)
 
     window = Adw.Window(title="CaramOS Audit", default_width=620, default_height=520)

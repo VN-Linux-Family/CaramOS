@@ -527,6 +527,7 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         Gtk, _adw, GLib = import_gtk()
+        GLib.set_application_name(_("Update Center"))
     except Exception:
         return 0
 

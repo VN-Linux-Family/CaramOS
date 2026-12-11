@@ -51,11 +51,12 @@ CSS = """
 _styled = False
 
 
-def import_gtk():
+def import_gtk(program: str = "caramos-ota-notifier"):
     """Import GTK 4 and libadwaita lazily, so sessions without a desktop exit quietly; (Gtk, Adw, GLib).
 
     The renderer is chosen first (caramos_ota.gtk_renderer: cairo where OpenGL would run on the CPU), as every
-    CaramOS GTK 4 tool does: the window opens by itself at login on 2 GB machines.
+    CaramOS GTK 4 tool does: the window opens by itself at login on 2 GB machines. program: the name GTK gives the
+    window (its WM_CLASS), set before GTK starts, which the taskbar matches to the menu entry's StartupWMClass.
     """
 
     from caramos_ota import gtk_renderer
@@ -63,6 +64,9 @@ def import_gtk():
     gtk_renderer.apply()
     import gi
 
+    from gi.repository import GLib
+
+    GLib.set_prgname(program)
     gi.require_version("Gtk", "4.0")
     gi.require_version("Gdk", "4.0")
     gi.require_version("Adw", "1")

@@ -1,8 +1,7 @@
 """Widget helpers shared by the pages of CaramOS Doanh nghiệp.
 
-The look follows CaramOS's design rules (DESIGN.md in the CaramOS repository): libadwaita's header bars, surfaces and
-boxed lists, the forest green accent as the only colour, two font weights, sentences instead of chips. Rows show
-user data as plain text, never as markup."""
+The look is Customize's (caramos-looks): libadwaita's header bars, surfaces and boxed lists, the system's accent
+colour, sentences instead of chips. Rows show user data as plain text, never as markup."""
 
 from __future__ import annotations
 

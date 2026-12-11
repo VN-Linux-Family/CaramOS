@@ -1,35 +1,10 @@
-/* CaramOS Driver Check and Feedback & Help, after CaramOS's design rules (DESIGN.md in the CaramOS repository), like
- * the App Center: libadwaita's own header bars, surfaces and boxed lists, the system font (Be Vietnam Pro) in two
- * weights, 400 and 600. CaramOS shows in its colours, used lightly: forest green for the main button, a light green
- * for the other buttons, and the orange of the CaramOS logo for the short mark before a section title and for
- * "needs attention". style-dark.css has the dark values and is loaded on top when the system uses a dark style. */
+/* CaramOS Driver Check and Feedback & Help, styled like caramos-looks (Customize), the owner's model for every
+ * CaramOS app (2026-12-11), as the App Center is: libadwaita's own header bars, lists, buttons and the system's accent
+ * colour, nothing tinted, no colour of CaramOS's own. The font is the system's (Be Vietnam Pro): this file sets sizes
+ * and the lines of the lists. A state (works, needs a look, broken) takes libadwaita's success, warning and error
+ * colours. style-dark.css has the dark values and is loaded on top when the system uses a dark style. */
 
-@define-color accent_bg_color #2b6a44;
-@define-color accent_fg_color #ffffff;
-@define-color accent_color #276140;
 @define-color caramos_line_color rgba(0, 0, 0, 0.09);
-@define-color caramos_orange #f9a825;
-@define-color caramos_orange_text #a85d00;
-@define-color caramos_tint alpha(#2b6a44, 0.10);
-@define-color caramos_tint_hover alpha(#2b6a44, 0.16);
-@define-color caramos_tint_active alpha(#2b6a44, 0.24);
-@define-color caramos_error #c01c28;
-
-/* Two weights. libadwaita's titles are 700 to 800 and its buttons bold. */
-.title-1,
-.title-2,
-.title-3,
-.title-4,
-.heading,
-headerbar .title,
-windowtitle .title,
-button {
-  font-weight: 600;
-}
-button.link,
-button.kind-card {
-  font-weight: inherit;
-}
 
 /* Type scale */
 .page-title,
@@ -41,7 +16,6 @@ button.kind-card {
 }
 .section-title,
 .card-title {
-  font-size: 1.15em;
   font-weight: 600;
 }
 .row-title,
@@ -60,33 +34,7 @@ button.kind-card {
   line-height: 1.5;
 }
 
-/* The short orange mark before a section title: the one touch of the CaramOS logo's colour on a page. */
-.section-mark {
-  min-width: 4px;
-  min-height: 18px;
-  border-radius: 2px;
-  background-color: @caramos_orange;
-}
-
-/* Buttons: the main one forest green (libadwaita's suggested-action with the accent above), the others a light
- * green with green text instead of grey. */
-button.tinted {
-  background-color: @caramos_tint;
-  color: @accent_color;
-}
-button.tinted:hover {
-  background-color: @caramos_tint_hover;
-}
-button.tinted:active,
-button.tinted:checked {
-  background-color: @caramos_tint_active;
-}
-button.tinted:disabled {
-  background-color: alpha(currentColor, 0.06);
-  color: alpha(@window_fg_color, 0.5);
-}
 button.see-more {
-  color: @accent_color;
   padding: 4px 6px;
 }
 
@@ -103,29 +51,22 @@ row.text-row {
 row.hardware-row.absent {
   opacity: 0.6;
 }
-list.boxed-list > row.hardware-row box.title > label.title {
-  font-weight: 600;
-}
 
-/* The state of a piece of hardware or of a finding: the icon and the word at the right in its colour. */
-.level-icon,
-.accent-icon {
-  color: @accent_color;
-}
+/* The state of a piece of hardware or of a finding: the word at the right in libadwaita's colour for it. */
 .level-text {
   font-size: 0.92em;
   font-weight: 600;
 }
 .level-ok,
 .level-tip {
-  color: @accent_color;
+  color: @success_color;
 }
 .level-warning,
 .level-info {
-  color: @caramos_orange_text;
+  color: @warning_color;
 }
 .level-critical {
-  color: @caramos_error;
+  color: @error_color;
 }
 .level-absent {
   color: alpha(@window_fg_color, 0.55);
@@ -143,20 +84,17 @@ list.boxed-list > row.hardware-row box.title > label.title {
 .hero-card {
   padding: 0;
 }
-.hero-point image {
-  color: @accent_color;
-}
 .bubble {
   background: none;
 }
 .status-ok {
-  color: @accent_color;
+  color: @success_color;
 }
 .status-warning {
-  color: @caramos_orange_text;
+  color: @warning_color;
 }
 .status-critical {
-  color: @caramos_error;
+  color: @error_color;
 }
 .issue-card {
   padding: 12px 14px;
@@ -172,14 +110,14 @@ list.boxed-list > row.hardware-row box.title > label.title {
 .badge {
   font-size: 0.92em;
   font-weight: 600;
-  color: @caramos_orange_text;
+  color: @warning_color;
 }
 .badge.badge-ok,
 .badge.badge-tip {
-  color: @accent_color;
+  color: @success_color;
 }
 .badge.badge-critical {
-  color: @caramos_error;
+  color: @error_color;
 }
 .badge.badge-absent {
   color: alpha(@window_fg_color, 0.55);
@@ -194,7 +132,6 @@ progressbar.overall progress {
 .probe-url {
   font-size: 1.15em;
   font-weight: 600;
-  color: @accent_color;
 }
 .log-view {
   font-size: 0.92em;
@@ -206,8 +143,8 @@ progressbar.overall progress {
 
 /* Development demo: impossible to mistake for a real check */
 banner.demo-banner > revealer > widget {
-  background-color: @caramos_orange;
-  color: #1f2a22;
+  background-color: @warning_bg_color;
+  color: @warning_fg_color;
   font-weight: 600;
 }
 
@@ -244,7 +181,7 @@ button.attachment-remove {
 }
 .recording-hint,
 .attachment-error {
-  color: @caramos_error;
+  color: @error_color;
 }
 .recording-hint {
   font-weight: 600;
@@ -263,11 +200,8 @@ button.kind-card:hover {
   box-shadow: 0 0 0 1px alpha(@accent_bg_color, 0.5);
 }
 button.kind-card:checked {
-  background-color: @caramos_tint;
+  background-color: alpha(@accent_bg_color, 0.1);
   box-shadow: 0 0 0 2px @accent_bg_color;
-}
-button.kind-card image {
-  color: @accent_color;
 }
 .kind-name {
   font-weight: 600;

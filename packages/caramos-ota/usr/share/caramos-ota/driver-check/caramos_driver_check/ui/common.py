@@ -155,7 +155,8 @@ def action_button(text: str, callback, *, suggested: bool = False, icon_name: st
         widget.set_child(content)
     else:
         widget.set_label(text)
-    widget.add_css_class("suggested-action" if suggested else "tinted")
+    if suggested:
+        widget.add_css_class("suggested-action")
     widget.connect("clicked", lambda _button: callback())
     return widget
 
@@ -233,13 +234,11 @@ def text_row(child: Gtk.Widget) -> Gtk.ListBoxRow:
 
 
 def section(title: str, child: Gtk.Widget, *, hint: str = "", description: str = "") -> Gtk.Box:
-    """A titled group: the title with a short orange mark and a hint at the right, a sentence, then the list."""
+    """A titled group, like a libadwaita preferences group: the title and a hint at the right, a sentence, then the
+    list."""
 
     box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
     head = Gtk.Box(spacing=10)
-    mark = Gtk.Box(valign=Gtk.Align.CENTER)
-    mark.add_css_class("section-mark")
-    head.append(mark)
     heading = label(title, "section-title")
     heading.set_hexpand(True)
     heading.set_valign(Gtk.Align.CENTER)

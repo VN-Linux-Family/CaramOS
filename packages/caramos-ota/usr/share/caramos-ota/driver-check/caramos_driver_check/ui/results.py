@@ -242,8 +242,7 @@ class ResultsView(Gtk.Box):
             row.add_css_class("hardware-row")
             if area.level == ABSENT:
                 row.add_css_class("absent")
-            row.add_prefix(icon(AREA_ICONS.get(area.key, AREA_ICONS["other"]), 20, "level-icon",
-                                f"level-{area.level}"))
+            row.add_prefix(icon(AREA_ICONS.get(area.key, AREA_ICONS["other"]), 20, "level-icon"))
             row.add_suffix(level_label(area.level))
             listbox.append(row)
         box = section(_("Hardware on this computer"), listbox)

@@ -571,14 +571,14 @@ def lab_msgids() -> set[str]:
 
 
 class DesignTests(unittest.TestCase):
-    """The window looks like the rest of CaramOS (DESIGN.md): the green accent, two weights, sentences, pills only on
+    """The window looks like the rest of CaramOS (adw_style.py, like Customize): the system accent, sentences, pills only on
     status pages."""
 
     def test_the_look_comes_from_caramos_style(self) -> None:
         from caramos_lab import app as lab_app
 
         source = APP.read_text(encoding="utf-8")
-        self.assertIn("adw_style.apply()", source, "the forest green accent instead of libadwaita's blue")
+        self.assertIn("adw_style.apply()", source, "the look of every CaramOS app (adw_style.py)")
         self.assertNotIn("800", lab_app.CSS)
         self.assertNotRegex(lab_app.CSS, r"#[0-9a-fA-F]{3,6}|rgb|color", "no colour of its own")
         self.assertEqual({"600"}, set(__import__("re").findall(r"font-weight:\s*(\w+)", lab_app.CSS)))

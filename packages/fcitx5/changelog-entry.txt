@@ -6,3 +6,8 @@
       state with ShareInputState=All), not only a focused input context;
     - switching the input method while nothing has the focus redraws the
       tray.
+  * The desktop no longer freezes for 25 seconds when the theme or the icon
+    theme changes (debian/patches/caramos-xsettings-ungrab-at-once.patch).
+    XCBUI sends the X server ungrab right after reading XSETTINGS: it stayed
+    queued while Lotus waited for the portal's color-scheme, and the portal
+    could not answer while the server was grabbed.

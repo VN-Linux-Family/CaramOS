@@ -112,13 +112,14 @@ class MigrationRunnerTests(unittest.TestCase):
                 "20261205100000_computer_lab_veyon_4_11_6",
                 "20261205100100_print_queue",
                 "20261205100200_xfce_timed_screenshot",
+                "20261209200000_fcitx5_no_freeze_at_theme_change",
                 "20261210120000_nemo_menu_spaces",
                 "20261210180000_vietnamese_dates_and_files_icon",
                 "20261210190000_login_names_readable",
                 "20261210200000_whisker_favourites_fallback",
             ],
         )
-        self.assertEqual(73, run_one.call_count)
+        self.assertEqual(74, run_one.call_count)
         self.assertEqual(
             [
                 "20260805111120_update_taskbar_pins_cleanup_desktop",
@@ -190,6 +191,7 @@ class MigrationRunnerTests(unittest.TestCase):
                 "20261205100000_computer_lab_veyon_4_11_6",
                 "20261205100100_print_queue",
                 "20261205100200_xfce_timed_screenshot",
+                "20261209200000_fcitx5_no_freeze_at_theme_change",
                 "20261210120000_nemo_menu_spaces",
                 "20261210180000_vietnamese_dates_and_files_icon",
                 "20261210190000_login_names_readable",

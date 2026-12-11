@@ -1,11 +1,3 @@
-/* Loaded on top of style.css when the system uses a dark style: DESIGN.md's dark values. */
+/* Loaded on top of style.css when the system uses a dark style. */
 
-@define-color accent_bg_color #3a855a;
-@define-color accent_fg_color #ffffff;
-@define-color accent_color #8ccfa5;
 @define-color caramos_line_color rgba(255, 255, 255, 0.08);
-@define-color caramos_orange_text #f9a825;
-@define-color caramos_tint alpha(#3a855a, 0.24);
-@define-color caramos_tint_hover alpha(#3a855a, 0.32);
-@define-color caramos_tint_active alpha(#3a855a, 0.42);
-@define-color caramos_error #ff7b63;

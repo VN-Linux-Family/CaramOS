@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-PRODUCT_VERSION = "1.5.4.6"
+PRODUCT_VERSION = "1.5.4.7"
 
 # What each recent version changes besides its migrations: a version that changes CaramOS's own programs, such as a
 # hotfix (docs/release-version-tracking.md). Newest first: (version, title_vi, title_en, notes_vi, notes_en).
@@ -12,6 +12,21 @@ PRODUCT_VERSION = "1.5.4.6"
 # shows these rows instead of "Thông tin phiên bản". Add an entry with each such version, keep the ones computers
 # still update from, and drop older ones. tools/prepare-release.py changes only PRODUCT_VERSION.
 RELEASE_HISTORY: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], ...] = (
+    (
+        "1.5.4.7",
+        "Một sửa nhỏ cho bản Xfce",
+        "A small fix for the Xfce edition",
+        (
+            "Hộp thoại Mở tệp, Lưu tệp mở vừa màn hình cao 768 hay 800 điểm ảnh, từ lần đăng nhập sau. Ai đã tự kéo "
+            "hộp thoại về cỡ vừa thì giữ nguyên.",
+            "Bản Cinnamon không có gì đổi.",
+        ),
+        (
+            "The Open and Save dialogs fit screens 768 or 800 pixels tall, from the next login. Anyone who resized a "
+            "dialog to a size that fits keeps it.",
+            "The Cinnamon edition is unchanged.",
+        ),
+    ),
     (
         "1.5.4.6",
         "Firefox cuộn bằng ngón tay, hộp thoại Mở và Lưu tệp nói tiếng Việt",

@@ -1,3 +1,34 @@
+caramos-ota (1.5.4.6-0caramos1) noble; urgency=medium
+
+  * CaramOS 1.5.4.6: a theme change no longer freezes Cinnamon, dates read
+    the Vietnamese way, and the fixes merged since 1.5.4.5.
+    - Cinnamon: migration 20261209200000 installs fcitx5
+      5.1.7-1build3+caramos2, which flushes its X server ungrab after reading
+      XSETTINGS. Dark mode, theme and icon changes no longer freeze the screen
+      for about 25 s while Lotus waits for the portal (#129).
+    - Firefox scrolls on a touchscreen swipe: Xsession.d exports
+      MOZ_USE_XINPUT2=1 unless set (H-1264, #127).
+    - Right-click menus: the Vietnamese Nemo mnemonics no longer eat a space
+      (#133).
+    - Vietnamese dates on the lock screen, panel clock and Xfce clock
+      ("10 tháng 12"); the Xfce clock follows LC_TIME; the Files desktop icon
+      is "Tệp tin" (#135, #137).
+    - Login screen names get a dark text shadow on both editions (#136).
+    - Xfce: CaramOS's Whisker favourites in /etc/xdg/xfce4/panel, so the Start
+      menu never saves an empty list (#138).
+    - Flameshot starts without its greeting (/etc/xdg/flameshot/flameshot.ini,
+      #141).
+    - Open and Save dialogs: a Vietnamese catalog for xdg-desktop-portal-gtk
+      (#142).
+    - caramos-tray-refresh keeps Lotus's V in the Cinnamon tray (#143); the
+      Xfce Control Center refreshes the tray after a theme change across a
+      panel restart (#144), and its slider trough follows the theme (#145).
+    - App Center 1.3.0 (LINE through Wine) and 1.3.1 in the ISO submodule
+      (#130, #134).
+    - Update Center notes for 1.5.4.6 (RELEASE_HISTORY).
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Fri, 11 Dec 2026 12:21:56 +0700
+
 caramos-ota (1.5.4.5-0caramos1) noble; urgency=medium
 
   * CaramOS 1.5.4.5: VPN settings on Cinnamon open the connection editor.

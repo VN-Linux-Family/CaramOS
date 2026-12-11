@@ -73,6 +73,7 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual({"%A, %B %-e, %Y", "%B %-e, %Y"}, set(messages("cinnamon")))
 
 
+@unittest.skipUnless(SKEL_FILES.is_file(), "the source package has no config/")
 class FilesIconTests(unittest.TestCase):
     def setUp(self) -> None:
         tmp = tempfile.TemporaryDirectory()

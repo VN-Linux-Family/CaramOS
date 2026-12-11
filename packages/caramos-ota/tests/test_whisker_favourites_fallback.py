@@ -38,6 +38,7 @@ class WhiskerFavouritesTests(unittest.TestCase):
     def run_it(self, dry_run: bool = False) -> None:
         migration.run(MigrationContext(dry_run=dry_run), self.target)
 
+    @unittest.skipUnless(CARAMOS_RC.is_file(), "the source package has no config/")
     def test_the_list_is_caramos_own(self) -> None:
         caramos = CARAMOS_RC.read_text(encoding="utf-8")
         self.assertEqual(rc_value(caramos, "favorites"), ",".join(migration.FAVORITES))

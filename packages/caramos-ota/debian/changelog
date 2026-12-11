@@ -1,3 +1,18 @@
+caramos-ota (1.5.4.7-0caramos1) noble; urgency=medium
+
+  * CaramOS 1.5.4.7: Open and Save dialogs fit the screen on the Xfce
+    edition.
+    - Xfce: GTK's file chooser opened 1096x822 for accounts that never
+      resized it, so on 768 and 800 pixel screens Save, Cancel and Open sat
+      under the screen's edge; Xfce does not shrink dialogs the way Muffin
+      does. The gschema override sets 880x560 for XFCE sessions, and
+      migration 20261211140000 resets an own height above 680 (logged-in
+      users at their next login); smaller own sizes stay. Cinnamon is
+      unchanged (#148).
+    - Update Center notes for 1.5.4.7 (RELEASE_HISTORY).
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Fri, 11 Dec 2026 16:25:40 +0700
+
 caramos-ota (1.5.4.6-0caramos1) noble; urgency=medium
 
   * CaramOS 1.5.4.6: a theme change no longer freezes Cinnamon, dates read

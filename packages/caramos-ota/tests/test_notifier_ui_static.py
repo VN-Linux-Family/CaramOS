@@ -66,7 +66,7 @@ class UpdatePageTextTests(unittest.TestCase):
         self.assertTrue(ui.is_security_update(dict(UPDATE, severity="security")))
         page = builder_source("build_update_page")
         self.assertIn('if is_security_update(update_info):', page)
-        self.assertIn('"uc-warning"', page)
+        self.assertIn('"warning"', page)
 
     def test_sizes_and_the_channel_are_only_under_details(self) -> None:
         self.assertEqual([("Size", "CopyQ (~3 MB)\nLook (under 1 MB)"), ("Update channel", "stable")],
@@ -75,7 +75,7 @@ class UpdatePageTextTests(unittest.TestCase):
                         "packages": [{"name": "CaramOS release metadata"}]}
         self.assertEqual([("Update channel", "stable")], ui.update_details(version_only))
         page = builder_source("build_update_page")
-        self.assertIn("_details(Gtk, details)", page)
+        self.assertIn("_details(Adw, details)", page)
         for removed in ("chip", "Severity", "_(\"Update channel\")", "version-box", "→"):
             self.assertNotIn(removed, page)
 
@@ -122,15 +122,16 @@ class PageStructureTests(unittest.TestCase):
         self.assertIn("window.set_size_request(380, 360)", source)
         for builder in ("build_update_page", "build_progress_page"):
             body = builder_source(builder)
-            self.assertIn("return _page(Gtk", body.replace("page = _page(Gtk", "return _page(Gtk"), builder)
+            self.assertIn("return _page(Gtk, Adw", body.replace("page = _page(Gtk, Adw", "return _page(Gtk, Adw"),
+                          builder)
         for builder in ("build_result_page", "build_no_update_page"):
-            self.assertIn("return _status_page(Gtk", builder_source(builder), builder)
-        # The action bar is packed outside the scrolled body; a status page has its buttons right under its text,
-        # above the details, so they show at the smallest window size.
+            self.assertIn("return _status_page(Gtk, Adw", builder_source(builder), builder)
+        # The action bar comes after the scrolled body, outside it; a status page has its buttons right under its
+        # text, above the details, so they show at the smallest window size.
         page = builder_source("_page")
-        self.assertLess(page.index("page.pack_start(scroll"), page.index("page.pack_end(bar"))
+        self.assertLess(page.index("page.append(scroll)"), page.index("page.append(bar)"))
         status = builder_source("_status_page")
-        self.assertLess(status.index("status.pack_start(row"), status.index("_log_details(Gtk, detail"))
+        self.assertLess(status.index("status.append(row)"), status.index("_log_details(Gtk, detail"))
 
     def test_the_window_title_is_the_name_of_the_app(self) -> None:
         window = builder_source("build_update_window")
@@ -139,26 +140,19 @@ class PageStructureTests(unittest.TestCase):
         self.assertNotIn("CaramOS - ", UI.read_text(encoding="utf-8"))
         self.assertNotIn("set_title(", (DIST / "caramos_ota_notifier/app.py").read_text(encoding="utf-8"))
 
-    def test_stylesheet_uses_the_design_colours_and_the_system_font(self) -> None:
-        light, dark = ui.stylesheet(False), ui.stylesheet(True)
-        for value in ("#fafafb", "#ffffff", "rgba(0, 0, 0, 0.09)", "#2b6a44", "rgba(0, 0, 0, 0.82)",
-                      "rgba(0, 0, 0, 0.55)", "#9c6e03"):
-            self.assertIn(value, light)
-        for value in ("#242424", "#2f2f2f", "rgba(255, 255, 255, 0.08)", "#3a855a", "rgba(255, 255, 255, 0.6)",
-                      "#f5c04a"):
-            self.assertIn(value, dark)
-        for css in (light, dark):
-            self.assertEqual({"600"}, set(re.findall(r"font-weight:\s*(\w+)", css)))
-            self.assertEqual(["monospace"], re.findall(r"font-family:\s*([^;]+);", css))   # the log only
-            self.assertNotIn("gradient", css)
-            self.assertEqual({"none"}, set(re.findall(r"box-shadow:\s*([^;]+);", css)))
-            self.assertIn("border-radius: 12px", css)
-            # Scoped to the Update Center: the Audit tool's dialog loads the same stylesheet.
-            selectors = [selector.strip() for block in css.split("}") if "{" in block
-                         for selector in block.split("{", 1)[0].split(",")]
-            self.assertGreater(len(selectors), 20)
-            for selector in selectors:
-                self.assertTrue(selector.startswith("window.caramos-ota"), selector)
+    def test_the_look_is_libadwaita_with_the_system_accent(self) -> None:
+        # The owner's model is Customize (caramos-looks, 2026-12-11): libadwaita's own widgets, the accent the person
+        # chose, no colour or font of the Update Center's own (caramos_ota.adw_style has CaramOS's shared rules).
+        source = UI.read_text(encoding="utf-8")
+        for widget in ("Adw.ToolbarView(", "Adw.HeaderBar(", "Adw.PreferencesGroup(", "Adw.ActionRow(",
+                       "Adw.ExpanderRow(", "Adw.Clamp("):
+            self.assertIn(widget, source)
+        self.assertIn("adw_style.apply()", source)
+        self.assertEqual(["monospace"], re.findall(r"font-family:\s*([^;]+);", ui.CSS))   # the log only
+        self.assertNotIn("#", ui.CSS)
+        self.assertNotIn("rgba", ui.CSS)
+        for removed in ("uc-section-mark", "stylesheet(", "Gtk.HeaderBar", "OffscreenWindow", "pack_start"):
+            self.assertNotIn(removed, source)
 
 
 LAYOUT_CHECK = textwrap.dedent(
@@ -166,10 +160,10 @@ LAYOUT_CHECK = textwrap.dedent(
     import json, sys, time
     from caramos_ota_notifier import ui
     from caramos_ota_notifier.constants import BUSY, CANCELLED, DONE, FAILED
-    Gtk, Gdk, GLib = ui.import_gtk()
-    if not Gtk.init_check(None)[0]:
+    Gtk, Adw, GLib = ui.import_gtk()
+    if not Gtk.init_check():
         print("SKIP"); sys.exit(0)
-    ui.apply_theme(Gtk, Gdk)
+    ui.apply_theme(Gtk, Adw)
     long = "Như Win+V trên Windows: Super+V hiện những gì bạn sao chép gần đây ngay chỗ con trỏ chuột. " * 2
     info = {"release": "1.4.0", "current_version": "1.3.11", "channel": "stable", "severity": "security",
             "size": "CopyQ (~3 MB)", "packages": [{"name": "Thay đổi %d" % n, "description": long} for n in range(8)]}
@@ -184,30 +178,34 @@ LAYOUT_CHECK = textwrap.dedent(
     for outcome in (DONE, FAILED, CANCELLED, BUSY):
         pages[outcome] = ui.build_result_page(outcome, "Error\\n" * 50, noop, noop if outcome == FAILED else None,
                                               noop if outcome in (CANCELLED, BUSY) else None, update_info=info)
+    context = GLib.MainContext.default()
     result = {}
     for name, page in pages.items():
-        window = Gtk.OffscreenWindow()
-        window.get_style_context().add_class("caramos-ota")
-        window.add(page)
-        window.set_size_request(380, 360 - 46)   # the smallest window, without its header bar
-        window.show_all()
+        window, stack = ui.build_update_window()
+        stack.add_named(page, name)
+        window.set_default_size(380, 360)   # the smallest window
+        window.present()
         deadline = time.time() + 0.5
         while time.time() < deadline:
-            while Gtk.events_pending():
-                Gtk.main_iteration_do(False)
+            while context.pending():
+                context.iteration(False)
             time.sleep(0.01)
         buttons = []
         def walk(widget):
             if isinstance(widget, Gtk.Button) and widget.get_mapped():
-                x, y = widget.translate_coordinates(window, 0, 0)
-                buttons.append({"label": widget.get_label(), "x": x, "y": y, "w": widget.get_allocated_width(),
-                                "h": widget.get_allocated_height(),
+                _found, box = widget.compute_bounds(window)
+                buttons.append({"label": widget.get_label(), "x": box.get_x(), "y": box.get_y(),
+                                "w": box.get_width(), "h": box.get_height(),
                                 "scrolled": widget.get_ancestor(Gtk.ScrolledWindow) is not None})
-            if isinstance(widget, Gtk.Container):
-                widget.forall(walk)
+            child = widget.get_first_child()
+            while child is not None:
+                walk(child)
+                child = child.get_next_sibling()
         walk(page)
-        result[name] = {"width": window.get_allocated_width(), "height": window.get_allocated_height(),
-                        "buttons": buttons}
+        # GTK 4 gives the content its height at its narrowest, also when that is taller than the window: then the
+        # bottom of the page, with its buttons, is cut off (a wrapping hint did it in the first GTK 4 version).
+        result[name] = {"width": window.get_width(), "height": window.get_height(), "buttons": buttons,
+                        "content": window.get_content().get_height()}
         window.destroy()
     print(json.dumps(result))
     """
@@ -216,15 +214,15 @@ LAYOUT_CHECK = textwrap.dedent(
 
 class SmallWindowLayoutTests(unittest.TestCase):
     def test_buttons_are_fully_visible_in_the_smallest_window(self) -> None:
-        env = dict(os.environ, PYTHONPATH=str(DIST), NO_AT_BRIDGE="1")
+        env = dict(os.environ, PYTHONPATH=str(DIST), NO_AT_BRIDGE="1", GSK_RENDERER="cairo")
         try:
             run = subprocess.run([sys.executable, "-c", LAYOUT_CHECK], env=env, capture_output=True, text=True,
                                  timeout=60)
         except subprocess.TimeoutExpired:
             self.skipTest("GTK did not answer")
-        if "No module named 'gi'" in run.stderr or "Namespace Gtk not available" in run.stderr \
+        if "No module named 'gi'" in run.stderr or "not available" in run.stderr \
                 or run.stdout.strip() == "SKIP" or "cannot open display" in run.stderr.lower():
-            self.skipTest("GTK 3 with a display is not available")
+            self.skipTest("GTK 4 with a display is not available")
         self.assertEqual(0, run.returncode, run.stderr[-2000:])
         pages = json.loads(run.stdout.strip().splitlines()[-1])
         self.assertEqual({"update", "progress", "none", "auto-updated", DONE, FAILED, CANCELLED, BUSY}, set(pages))
@@ -233,6 +231,10 @@ class SmallWindowLayoutTests(unittest.TestCase):
                     "progress": []}
         for name, page in pages.items():
             with self.subTest(page=name):
+                # The page fits the smallest window: it did not grow the window, and is not cut off by it.
+                self.assertLessEqual(page["width"], 380)
+                self.assertLessEqual(page["height"], 360)
+                self.assertLessEqual(page["content"], page["height"])
                 self.assertEqual(expected[name], [button["label"] for button in page["buttons"]])
                 for button in page["buttons"]:
                     self.assertGreaterEqual(button["x"], 0)
@@ -245,18 +247,18 @@ class SmallWindowLayoutTests(unittest.TestCase):
 
 
 class GtkImportTests(unittest.TestCase):
-    def test_gtk3_imports_even_when_gtk4_typelibs_are_installed(self) -> None:
+    def test_gtk4_and_libadwaita_import_even_when_gtk3_typelibs_are_installed(self) -> None:
         code = (
             "import gi\n"
             "from caramos_ota_notifier.ui import import_gtk\n"
-            "Gtk, Gdk, _ = import_gtk()\n"
-            "print(Gtk.get_major_version(), gi.get_required_version('Gdk'))\n"
+            "Gtk, Adw, _ = import_gtk()\n"
+            "print(Gtk.get_major_version(), gi.get_required_version('Gdk'), gi.get_required_version('Adw'))\n"
         )
         env = dict(os.environ, PYTHONPATH=str(DIST))
         result = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True)
-        if "Namespace Gtk not available" in result.stderr or "No module named 'gi'" in result.stderr:
-            self.skipTest("GTK 3 introspection is not installed")
-        self.assertEqual("3 3.0", result.stdout.strip(), result.stderr)
+        if "not available" in result.stderr or "No module named 'gi'" in result.stderr:
+            self.skipTest("GTK 4 or libadwaita introspection is not installed")
+        self.assertEqual("4 4.0 1", result.stdout.strip(), result.stderr)
 
 
 if __name__ == "__main__":

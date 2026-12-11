@@ -1,4 +1,4 @@
-"""One-click GTK UI for CaramOS audit collection."""
+"""One-click GTK 4 UI for CaramOS audit collection."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ import threading
 from pathlib import Path
 
 from caramos_ota.i18n import _
-from caramos_ota_notifier.ui import apply_theme, import_gtk, set_caramos_icon
+from caramos_ota_notifier.ui import apply_theme, icon_name, import_gtk
 
 from .cli import AuditReport, create_audit_bundle
 
@@ -30,86 +30,67 @@ def _open_folder(path: Path) -> None:
 
 
 def run_gui(*, summary: str = "", steps: str = "", expected: str = "", actual: str = "", area: str = "", output_dir: str = DEFAULT_OUTPUT_DIR) -> int:
-    """Show one-click collector; optional note only helps identify symptom."""
+    """Show one-click collector; optional note only helps identify symptom. GTK 4 + libadwaita, like the Update
+    Center and Customize."""
 
-    Gtk, Gdk, GLib = import_gtk()
-    apply_theme(Gtk, Gdk)
+    Gtk, Adw, GLib = import_gtk("caramos-ota-audit")
+    apply_theme(Gtk, Adw)
 
-    dialog = Gtk.Dialog(title="CaramOS Audit")
-    dialog.set_default_size(620, 430)
-    dialog.set_position(Gtk.WindowPosition.CENTER)
-    set_caramos_icon(dialog, Gtk)
+    window = Adw.Window(title="CaramOS Audit", default_width=620, default_height=520)
+    window.set_icon_name(icon_name(Gtk))
+    loop = GLib.MainLoop()
+    window.connect("close-request", lambda _window: loop.quit() or False)
 
-    outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
-    outer.set_margin_top(16)
-    outer.set_margin_bottom(16)
-    outer.set_margin_start(18)
-    outer.set_margin_end(18)
-    dialog.get_content_area().pack_start(outer, True, True, 0)
+    outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=24, margin_top=24, margin_bottom=24,
+                    margin_start=24, margin_end=24)
+    title = Gtk.Label(label=_("Collect a bug report"), xalign=0, wrap=True)
+    title.add_css_class("page-title")
+    outer.append(title)
+    intro = Gtk.Label(label=_("After the problem happens, press the button below. CaramOS collects the state and logs it needs."),
+                      xalign=0, wrap=True)
+    outer.append(intro)
+    privacy = Gtk.Label(label=_("No steps to type. Nothing is uploaded. Passwords, cookies, the clipboard, SSH/GPG keys and browser history are never collected."),
+                        xalign=0, wrap=True)
+    privacy.add_css_class("dim-label")
+    outer.append(privacy)
 
-    hero = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-    hero.get_style_context().add_class("hero")
-    title = Gtk.Label()
-    title.set_markup(
-        "<span foreground='#ffffff' size='large' weight='bold'>{}</span>".format(GLib.markup_escape_text(_("Collect a bug report")))
-    )
-    title.set_xalign(0)
-    hero.pack_start(title, False, False, 0)
-    intro = Gtk.Label(label=_("After the problem happens, press the button below. CaramOS collects the state and logs it needs."))
-    intro.set_xalign(0)
-    intro.set_line_wrap(True)
-    hero.pack_start(intro, False, False, 0)
-    outer.pack_start(hero, False, False, 0)
-
-    privacy = Gtk.Label(label=_("No steps to type. Nothing is uploaded. Passwords, cookies, the clipboard, SSH/GPG keys and browser history are never collected."))
-    privacy.set_xalign(0)
-    privacy.set_line_wrap(True)
-    privacy.get_style_context().add_class("warning")
-    outer.pack_start(privacy, False, False, 0)
-
-    area_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
-    area_label = Gtk.Label(label=_("Problem area:"))
-    area_label.set_xalign(0)
-    area_box.pack_start(area_label, False, False, 0)
-    area_combo = Gtk.ComboBoxText()
-    for label, value in AREAS:
-        area_combo.append(value, label)
-    area_combo.set_active_id(area if any(value == area for _, value in AREAS) else "automatic")
-    area_box.pack_start(area_combo, True, True, 0)
-    outer.pack_start(area_box, False, False, 0)
-
-    note = Gtk.Entry()
-    note.set_placeholder_text(_("Optional short note, for example: Wi-Fi does not connect when I click it"))
+    group = Adw.PreferencesGroup()
+    area_row = Adw.ComboRow(title=_("Problem area:").rstrip(":"), model=Gtk.StringList.new([label for label, _value in AREAS]))
+    values = [value for _label, value in AREAS]
+    area_row.set_selected(values.index(area) if area in values else 0)
+    group.add(area_row)
+    note = Adw.EntryRow(title=_("Optional short note, for example: Wi-Fi does not connect when I click it"))
     note.set_text(summary)
-    outer.pack_start(note, False, False, 0)
+    group.add(note)
+    outer.append(group)
 
-    status = Gtk.Label(label=_("Ready. Press Collect now right after the problem happens."))
-    status.set_xalign(0)
-    status.set_line_wrap(True)
-    outer.pack_start(status, False, False, 0)
+    status = Gtk.Label(label=_("Ready. Press Collect now right after the problem happens."), xalign=0, wrap=True)
+    outer.append(status)
+    progress = Gtk.ProgressBar(show_text=True, text=_("Not collected yet"))
+    outer.append(progress)
 
-    progress = Gtk.ProgressBar()
-    progress.set_show_text(True)
-    progress.set_text(_("Not collected yet"))
-    outer.pack_start(progress, False, False, 0)
-
-    buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+    buttons = Gtk.Box(spacing=12, halign=Gtk.Align.END)
+    open_button = Gtk.Button(label=_("Open containing folder"), visible=False)
     close_button = Gtk.Button(label=_("Close"))
     collect_button = Gtk.Button(label=_("Collect now"))
-    collect_button.get_style_context().add_class("suggested-action")
-    buttons.pack_end(close_button, False, False, 0)
-    buttons.pack_end(collect_button, False, False, 0)
-    outer.pack_start(buttons, False, False, 0)
+    collect_button.add_css_class("suggested-action")
+    for button in (open_button, close_button, collect_button):
+        buttons.append(button)
+    outer.append(buttons)
+
+    view = Adw.ToolbarView(content=Gtk.ScrolledWindow(child=Adw.Clamp(maximum_size=600, child=outer),
+                                                      hscrollbar_policy=Gtk.PolicyType.NEVER))
+    view.add_top_bar(Adw.HeaderBar())
+    window.set_content(view)
+    opened: list[Path] = []
 
     def finish(result) -> bool:
         progress.set_fraction(1.0)
         progress.set_text(_("Done"))
         status.set_text(_("Created: %s") % result.bundle_path)
         collect_button.set_sensitive(True)
-        open_button = Gtk.Button(label=_("Open containing folder"))
-        open_button.connect("clicked", lambda _: _open_folder(result.output_dir))
-        buttons.pack_start(open_button, False, False, 0)
-        open_button.show()
+        opened[:] = [result.output_dir]
+        open_button.set_visible(True)
         return False
 
     def fail(message: str) -> bool:
@@ -120,7 +101,7 @@ def run_gui(*, summary: str = "", steps: str = "", expected: str = "", actual: s
         return False
 
     def start(_: object) -> None:
-        selected_area = area_combo.get_active_id() or "automatic"
+        selected_area = values[area_row.get_selected()] if area_row.get_selected() < len(values) else "automatic"
         user_note = note.get_text().strip()
         report = AuditReport(
             summary=user_note or _("Automatic report after the problem happened"),
@@ -149,9 +130,13 @@ def run_gui(*, summary: str = "", steps: str = "", expected: str = "", actual: s
 
         threading.Thread(target=worker, daemon=True).start()
 
+    def close(_button) -> None:
+        window.destroy()
+        loop.quit()
+
     collect_button.connect("clicked", start)
-    close_button.connect("clicked", lambda _: dialog.response(Gtk.ResponseType.CLOSE))
-    dialog.show_all()
-    dialog.run()
-    dialog.destroy()
+    open_button.connect("clicked", lambda _button: opened and _open_folder(opened[0]))
+    close_button.connect("clicked", close)
+    window.present()
+    loop.run()
     return 0

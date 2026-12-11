@@ -1,8 +1,9 @@
-"""GTK 3 pages of the CaramOS Update Center, the window of caramos-ota-notifier.
+"""GTK 4 + libadwaita pages of the CaramOS Update Center, the window of caramos-ota-notifier.
 
-The look follows DESIGN.md at the root of the CaramOS repository: a plain header bar drawn by the desktop's theme,
-neutral surfaces, one accent colour (forest green) for the main button and the progress bar only, the desktop's font
-(Be Vietnam Pro on CaramOS) at weights 400 and 600, boxed lists, and technical words only under "Details".
+The look is caramos-looks' (Customize), the owner's model for every CaramOS app (2026-12-11), as the App Center and
+Driver Check: libadwaita's header bar, boxed lists, switches and buttons with the system's accent colour, nothing
+tinted, no colour of CaramOS's own (caramos_ota.adw_style); the desktop's font (Be Vietnam Pro on CaramOS); technical
+words only under "Details". Up to 1.5.4.7 the window was GTK 3 drawn to look like libadwaita.
 
 The update page keeps its buttons in a bar under the scrolled body, so they stay on screen however small the window
 or long the list of changes (issue #77). The status pages (updated, not updated, nothing new) centre a short text with
@@ -16,7 +17,6 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Any
 
 from caramos_ota import auto_update as system_auto_update
@@ -25,15 +25,15 @@ from caramos_ota.i18n import _, localized, ngettext
 from .constants import BUSY, CANCELLED, DONE, FAILED, OFFLINE
 from .state import RELEASE_METADATA_NAME, change_rows, format_value, size_parts, update_versions, version_text
 
-CARAMOS_ICON = Path("/usr/share/pixmaps/caramos-logo.png")
-LOGO_SIZE = 48
+# The window's icon, the Update Center's own in the icon theme; the CaramOS flower where an older theme lacks it.
+ICON_NAMES = ("caramos-update-center", "caramos-logo")
+LOGO_SIZE = 64
 STATUS_ICON_SIZE = 64
 SPINNER_SIZE = 32
-# GTK measures a label by Be Vietnam Pro's widest digit, about 1.45 times an average letter of Vietnamese text: 48 such
-# "characters" let a line hold about 70 letters, the longest line DESIGN.md allows.
-LINE_CHARS = 48
-# Pango scales the font's own line height (1.35 times the size for Be Vietnam Pro): 1.1 gives paragraphs about 1.5.
-PARAGRAPH_LINE_HEIGHT = 1.1
+# The width of the text, as the App Center and Customize: lines of about 70 letters at most (DESIGN.md).
+CONTENT_WIDTH = 560
+LINE_CHARS = 60
+SMALLEST = (380, 360)
 
 STATUS_ICONS = {
     DONE: "emblem-ok-symbolic",
@@ -43,161 +43,70 @@ STATUS_ICONS = {
 }
 UP_TO_DATE_ICON = "emblem-ok-symbolic"
 
-# The colours of DESIGN.md. CaramOS shows lightly, as in the App Center and Driver Check: the main button forest green,
-# the other buttons a light green with green text, and a short mark in the orange of the CaramOS logo before each
-# section heading. The progress trough is the text colour at low opacity, as libadwaita.
-LIGHT = {
-    "accent_bg": "#2b6a44", "accent_fg": "#ffffff", "accent": "#276140", "orange": "#f9a825",
-    "window": "#fafafb", "list": "#ffffff", "line": "rgba(0, 0, 0, 0.09)",
-    "fg": "rgba(0, 0, 0, 0.82)", "dim": "rgba(0, 0, 0, 0.55)", "warning": "#9c6e03",
-    "button": "rgba(43, 106, 68, 0.10)", "button_hover": "rgba(43, 106, 68, 0.16)",
-    "button_active": "rgba(43, 106, 68, 0.24)",
-    "trough": "rgba(0, 0, 0, 0.08)",
-    "switch_off": "rgba(0, 0, 0, 0.15)", "slider": "#ffffff",
-}
-DARK = {
-    "accent_bg": "#3a855a", "accent_fg": "#ffffff", "accent": "#8ccfa5", "orange": "#f9a825",
-    "window": "#242424", "list": "#2f2f2f", "line": "rgba(255, 255, 255, 0.08)",
-    "fg": "#ffffff", "dim": "rgba(255, 255, 255, 0.6)", "warning": "#f5c04a",
-    "button": "rgba(58, 133, 90, 0.24)", "button_hover": "rgba(58, 133, 90, 0.32)",
-    "button_active": "rgba(58, 133, 90, 0.42)",
-    "trough": "rgba(255, 255, 255, 0.1)",
-    "switch_off": "rgba(255, 255, 255, 0.15)", "slider": "#ffffff",
-}
-
-# Every rule is scoped to the Update Center window: the Audit tool loads the same provider for its dialog.
+# Only what libadwaita does not do: the log's font. caramos_ota.adw_style has the rest.
 CSS = """
-window.caramos-ota { background-color: %(window)s; color: %(fg)s; }
-
-window.caramos-ota .uc-page label { color: %(fg)s; }
-window.caramos-ota .uc-page label.uc-title { font-size: 1.8em; font-weight: 600; }
-window.caramos-ota .uc-page label.uc-heading { font-size: 1.15em; font-weight: 600; }
-window.caramos-ota .uc-section-mark { min-width: 4px; min-height: 18px; border-radius: 2px; background-color: %(orange)s; }
-window.caramos-ota .uc-page label.uc-row-title { font-weight: 600; }
-window.caramos-ota .uc-page label.uc-dim { font-size: 0.92em; color: %(dim)s; }
-window.caramos-ota .uc-page label.uc-warning { color: %(warning)s; }
-
-window.caramos-ota scrolledwindow.uc-body undershoot,
-window.caramos-ota scrolledwindow.uc-body overshoot { background-image: none; }
-
-window.caramos-ota .uc-list { background-color: %(list)s; border: 1px solid %(line)s; border-radius: 12px; }
-window.caramos-ota .uc-row { padding: 12px 14px; }
-window.caramos-ota .uc-row:not(:first-child) { border-top: 1px solid %(line)s; }
-
-window.caramos-ota image.uc-status-icon, window.caramos-ota spinner.uc-status-icon { color: %(dim)s; }
-
-window.caramos-ota .uc-actions { border-top: 1px solid %(line)s; padding: 12px 24px; }
-
-window.caramos-ota button.uc-button {
-  min-height: 24px; padding: 5px 14px; border: none; border-radius: 6px; -gtk-outline-radius: 6px;
-  background-image: none; box-shadow: none; text-shadow: none; -gtk-icon-shadow: none;
-  background-color: %(button)s; color: %(accent)s;
-}
-window.caramos-ota button.uc-button:hover { background-color: %(button_hover)s; }
-window.caramos-ota button.uc-button:active { background-color: %(button_active)s; }
-window.caramos-ota button.uc-button label { color: inherit; font-weight: 600; }
-window.caramos-ota button.uc-button.suggested-action { background-color: %(accent_bg)s; color: %(accent_fg)s; }
-window.caramos-ota button.uc-button.suggested-action:hover { background-color: mix(%(accent_bg)s, #ffffff, 0.1); }
-window.caramos-ota button.uc-button.suggested-action:active { background-color: mix(%(accent_bg)s, #000000, 0.1); }
-window.caramos-ota button.uc-button.pill { padding: 10px 32px; border-radius: 9999px; -gtk-outline-radius: 9999px; }
-
-window.caramos-ota switch {
-  border: none; border-radius: 9999px; background-image: none; box-shadow: none; color: transparent;
-  background-color: %(switch_off)s;
-}
-window.caramos-ota switch:checked { background-color: %(accent_bg)s; }
-window.caramos-ota switch slider {
-  min-width: 20px; min-height: 20px; margin: 3px; border: none; border-radius: 9999px;
-  background-image: none; box-shadow: none; background-color: %(slider)s;
-}
-window.caramos-ota switch:disabled { opacity: 0.5; }
-
-window.caramos-ota expander.uc-details title label,
-window.caramos-ota expander.uc-details title arrow { color: %(dim)s; }
-
-window.caramos-ota progressbar.uc-progress trough,
-window.caramos-ota progressbar.uc-progress progress {
-  min-height: 6px; border: none; border-radius: 3px; background-image: none; box-shadow: none;
-}
-window.caramos-ota progressbar.uc-progress trough { background-color: %(trough)s; }
-window.caramos-ota progressbar.uc-progress progress { background-color: %(accent_bg)s; }
-
-window.caramos-ota scrolledwindow.uc-log { background-color: %(list)s; border: 1px solid %(line)s; border-radius: 8px; }
-window.caramos-ota textview.uc-log-view,
-window.caramos-ota textview.uc-log-view text {
-  background-color: transparent; color: %(fg)s; font-family: monospace; font-size: 0.92em;
-}
+.uc-log-view, .uc-log-view text { font-family: monospace; font-size: 0.92em; }
 """
 
-_provider = None
+_styled = False
 
 
-def import_gtk():
-    """Import GTK3 lazily so non-GUI sessions can exit quietly."""
+def import_gtk(program: str = "caramos-ota-notifier"):
+    """Import GTK 4 and libadwaita lazily, so sessions without a desktop exit quietly; (Gtk, Adw, GLib).
 
-    import gi
-
-    # Pin Gdk and Pango too: with GTK 4 typelibs installed (the App Center needs them), an unpinned Gdk
-    # loads 4.0 and GTK 3 then fails to import, so the Update Center never opened.
-    gi.require_version("Gtk", "3.0")
-    gi.require_version("Gdk", "3.0")
-    gi.require_version("Pango", "1.0")
-    gi.require_version("GdkPixbuf", "2.0")
-    from gi.repository import Gdk, GLib, Gtk
-
-    return Gtk, Gdk, GLib
-
-
-def set_caramos_icon(dialog, Gtk) -> None:
-    """Use the CaramOS brand icon for OTA dialogs.
-
-    The 512 px pixmap is too large for GTK 3 to publish as _NET_WM_ICON, which left the taskbar entry
-    blank; the themed icon (or the pixmap scaled down) is published.
+    The renderer is chosen first (caramos_ota.gtk_renderer: cairo where OpenGL would run on the CPU), as every
+    CaramOS GTK 4 tool does: the window opens by itself at login on 2 GB machines. program: the name GTK gives the
+    window (its WM_CLASS), set before GTK starts, which the taskbar matches to the menu entry's StartupWMClass.
     """
 
-    theme = Gtk.IconTheme.get_default()
-    if theme is not None and theme.has_icon("caramos-logo"):
-        dialog.set_icon_name("caramos-logo")
-    elif CARAMOS_ICON.exists():
-        from gi.repository import GdkPixbuf
+    from caramos_ota import gtk_renderer
 
-        dialog.set_icon(GdkPixbuf.Pixbuf.new_from_file_at_size(str(CARAMOS_ICON), 128, 128))
+    gtk_renderer.apply()
+    import gi
 
+    from gi.repository import GLib
 
-def prefers_dark(Gtk) -> bool:
-    """True when the desktop uses a dark GTK theme (CaramOS dark mode switches to a -Dark theme)."""
+    GLib.set_prgname(program)
+    gi.require_version("Gtk", "4.0")
+    gi.require_version("Gdk", "4.0")
+    gi.require_version("Adw", "1")
+    from gi.repository import Adw, GLib, Gtk
 
-    settings = Gtk.Settings.get_default()
-    if settings is None:
-        return False
-    theme = (settings.get_property("gtk-theme-name") or "").lower()
-    return bool(settings.get_property("gtk-application-prefer-dark-theme")) or "dark" in theme
+    return Gtk, Adw, GLib
 
 
-def stylesheet(dark: bool) -> str:
-    return CSS % (DARK if dark else LIGHT)
+def apply_theme(Gtk, Adw) -> None:
+    """libadwaita, CaramOS's shared rules (adw_style) and the log's font, once; libadwaita follows light and dark."""
+
+    global _styled
+    if _styled:
+        return
+    _styled = True
+    Adw.init()
+    from caramos_ota import adw_style
+
+    adw_style.apply()
+    from gi.repository import Gdk
+
+    display = Gdk.Display.get_default()
+    if display is not None:
+        provider = Gtk.CssProvider()
+        provider.load_from_string(CSS)
+        Gtk.StyleContext.add_provider_for_display(display, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 
 
-def apply_theme(Gtk, Gdk) -> None:
-    """Style the Update Center window, and restyle it when the desktop switches between light and dark."""
+def icon_name(Gtk) -> str:
+    """The first of ICON_NAMES the icon theme has."""
 
-    global _provider
-    if _provider is None:
-        _provider = Gtk.CssProvider()
-        Gtk.StyleContext.add_provider_for_screen(
-            Gdk.Screen.get_default(),
-            _provider,
-            Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION,
-        )
-        settings = Gtk.Settings.get_default()
-        if settings is not None:
-            for name in ("gtk-theme-name", "gtk-application-prefer-dark-theme"):
-                settings.connect(f"notify::{name}", lambda *_args: _load_stylesheet(Gtk))
-    _load_stylesheet(Gtk)
+    from gi.repository import Gdk
 
-
-def _load_stylesheet(Gtk) -> None:
-    _provider.load_from_data(stylesheet(prefers_dark(Gtk)).encode("utf-8"))
+    display = Gdk.Display.get_default()
+    if display is not None:
+        theme = Gtk.IconTheme.get_for_display(display)
+        for name in ICON_NAMES:
+            if theme.has_icon(name):
+                return name
+    return ICON_NAMES[-1]
 
 
 # What the pages say ----------------------------------------------------------------------------
@@ -354,202 +263,141 @@ def no_update_text(status: dict[str, str] | None) -> str:
     return "\n".join((using, _("The computer checks for new versions every day.")))
 
 
+
+
 # Widgets -------------------------------------------------------------------------------------------
 
 
-def _box(Gtk, vertical: bool = True, spacing: int = 0, *classes: str):
-    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL if vertical else Gtk.Orientation.HORIZONTAL, spacing=spacing)
-    for css_class in classes:
-        box.get_style_context().add_class(css_class)
-    return box
-
-
-def _label(Gtk, text: str, *classes: str, center: bool = False, paragraph: bool = False):
+def _label(Gtk, text: str, *classes: str, center: bool = False):
     """A wrapping label whose lines stay short enough to read (LINE_CHARS)."""
 
     from gi.repository import Pango
 
-    label = Gtk.Label(label=text)
-    label.set_line_wrap(True)
-    label.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)
-    label.set_max_width_chars(LINE_CHARS)
-    label.set_xalign(0.5 if center else 0.0)
-    # Not stretched across the row: the label keeps its natural width, so it wraps at LINE_CHARS.
-    label.set_halign(Gtk.Align.CENTER if center else Gtk.Align.START)
+    label = Gtk.Label(label=text, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR, max_width_chars=LINE_CHARS,
+                      xalign=0.5 if center else 0.0, halign=Gtk.Align.CENTER if center else Gtk.Align.FILL)
     if center:
         label.set_justify(Gtk.Justification.CENTER)
-    if paragraph:
-        try:
-            attributes = Pango.AttrList()
-            attributes.insert(Pango.attr_line_height_new(PARAGRAPH_LINE_HEIGHT))
-            label.set_attributes(attributes)
-        except (AttributeError, TypeError):
-            pass   # Pango before 1.50 has no line height
     for css_class in classes:
-        label.get_style_context().add_class(css_class)
+        label.add_css_class(css_class)
     return label
 
 
 def _button(Gtk, text: str, callback, *, suggested: bool = False, pill: bool = False):
     button = Gtk.Button(label=text)
-    context = button.get_style_context()
-    context.add_class("uc-button")
     if suggested:
-        context.add_class("suggested-action")
+        button.add_css_class("suggested-action")
     if pill:
-        context.add_class("pill")
+        button.add_css_class("pill")
     button.connect("clicked", lambda _button: callback())
     return button
 
 
-def _logo(Gtk):
-    """The CaramOS flower, which only the page that introduces the update shows."""
+def _escape(text: str) -> str:
+    from gi.repository import GLib
 
-    theme = Gtk.IconTheme.get_default()
-    if theme is not None and theme.has_icon("caramos-logo"):
-        image = Gtk.Image.new_from_icon_name("caramos-logo", Gtk.IconSize.DIALOG)
-        image.set_pixel_size(LOGO_SIZE)
-        return image
-    if CARAMOS_ICON.exists():
-        from gi.repository import GdkPixbuf
-
-        return Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_size(str(CARAMOS_ICON), LOGO_SIZE, LOGO_SIZE))
-    return None
+    return GLib.markup_escape_text(text)
 
 
 def _intro(Gtk, headline: str, sentence: str):
-    intro = _box(Gtk, False, 16)
-    logo = _logo(Gtk)
-    if logo is not None:
-        logo.set_valign(Gtk.Align.CENTER)
-        intro.pack_start(logo, False, False, 0)
-    texts = _box(Gtk, True, 2)
-    texts.set_valign(Gtk.Align.CENTER)
-    texts.pack_start(_label(Gtk, headline, "uc-title"), False, False, 0)
+    """The Update Center's icon beside the version and a sentence, as the top of an app's page in the App Center."""
+
+    intro = Gtk.Box(spacing=16)
+    intro.append(Gtk.Image(icon_name=icon_name(Gtk), pixel_size=LOGO_SIZE, valign=Gtk.Align.CENTER))
+    texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, valign=Gtk.Align.CENTER, hexpand=True)
+    texts.append(_label(Gtk, headline, "page-title"))
     if sentence:
-        texts.pack_start(_label(Gtk, sentence, "uc-dim", paragraph=True), False, False, 0)
-    intro.pack_start(texts, True, True, 0)
+        texts.append(_label(Gtk, sentence, "dim-label"))
+    intro.append(texts)
     return intro
 
 
-def _row(Gtk, title: str, description: str = "", *classes: str):
-    row = _box(Gtk, True, 2, "uc-row")
-    row.pack_start(_label(Gtk, title, "uc-row-title", *classes), False, False, 0)
-    if description:
-        row.pack_start(_label(Gtk, description, "uc-dim", *classes, paragraph=True), False, False, 0)
+def _row(Adw, title: str, description: str = "", *classes: str):
+    row = Adw.ActionRow(title=_escape(title), subtitle=_escape(description), title_lines=0, subtitle_lines=0)
+    for css_class in classes:
+        row.add_css_class(css_class)
     return row
 
 
-def _section(Gtk, heading: str, rows: list):
-    """A heading over a boxed list."""
+def _section(Adw, heading: str, rows: list):
+    """A titled boxed list: libadwaita's preferences group."""
 
-    section = _box(Gtk, True, 8)
-    head = _box(Gtk, False, 10)
-    mark = _box(Gtk, False, 0, "uc-section-mark")
-    mark.set_valign(Gtk.Align.CENTER)
-    head.pack_start(mark, False, False, 0)
-    title = _label(Gtk, heading, "uc-heading")
-    title.set_valign(Gtk.Align.CENTER)
-    head.pack_start(title, True, True, 0)
-    section.pack_start(head, False, False, 0)
-    boxed = _box(Gtk, True, 0, "uc-list")
+    group = Adw.PreferencesGroup(title=_escape(heading))
     for row in rows:
-        boxed.pack_start(row, False, False, 0)
-    section.pack_start(boxed, False, False, 0)
-    return section
+        group.add(row)
+    return group
 
 
-def _details(Gtk, rows: list[tuple[str, str]]):
-    """Technical facts in a collapsed Details expander: names in a column, their values beside them."""
+def _details(Adw, rows: list[tuple[str, str]]):
+    """Technical facts in a collapsed Details row: each name over its value."""
 
-    expander = Gtk.Expander(label=_("Details"))
-    expander.get_style_context().add_class("uc-details")
-    expander.set_spacing(8)
-    grid = Gtk.Grid()
-    grid.set_column_spacing(16)
-    grid.set_row_spacing(6)
-    for index, (name, value) in enumerate(rows):
-        key = _label(Gtk, name, "uc-dim")
-        key.set_line_wrap(False)
-        key.set_valign(Gtk.Align.START)
-        grid.attach(key, 0, index, 1, 1)
-        grid.attach(_label(Gtk, value, "uc-dim", paragraph=True), 1, index, 1, 1)
-    expander.add(grid)
-    return expander
+    group = Adw.PreferencesGroup()
+    expander = Adw.ExpanderRow(title=_("Details"))
+    for name, value in rows:
+        row = Adw.ActionRow(title=_escape(name), subtitle=_escape(value), subtitle_lines=0)
+        row.add_css_class("property")
+        expander.add_row(row)
+    group.add(expander)
+    return group
 
 
 def _log_details(Gtk, text: str, *, fill: bool):
-    """A collapsed Details expander over a read-only log; returns (box, text view).
+    """A collapsed Details expander over a read-only log; returns (expander, text view).
 
-    The log sits under the expander rather than inside it: GTK 3's expander keeps its natural height, so a log inside
-    could not grow. fill: once open, the log takes the rest of the page (the progress page) instead of 180 px.
+    fill: once open, the log takes the rest of the page (the progress page) instead of 180 px.
     """
 
-    box = _box(Gtk, True, 8)
-    expander = Gtk.Expander(label=_("Details"))
-    expander.get_style_context().add_class("uc-details")
-    scroll = Gtk.ScrolledWindow()
-    scroll.get_style_context().add_class("uc-log")
+    expander = Gtk.Expander(label=_("Details"), vexpand=fill)
+    scroll = Gtk.ScrolledWindow(min_content_height=180, vexpand=fill, margin_top=8)
+    scroll.add_css_class("card")
     scroll.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
-    scroll.set_min_content_height(180)
-    scroll.set_vexpand(fill)
-    view = Gtk.TextView()
-    view.get_style_context().add_class("uc-log-view")
-    view.set_editable(False)
-    view.set_cursor_visible(False)
-    view.set_wrap_mode(Gtk.WrapMode.WORD_CHAR)
-    view.set_left_margin(12)
-    view.set_right_margin(12)
-    view.set_top_margin(8)
-    view.set_bottom_margin(8)
+    view = Gtk.TextView(editable=False, cursor_visible=False, wrap_mode=Gtk.WrapMode.WORD_CHAR, left_margin=12,
+                        right_margin=12, top_margin=8, bottom_margin=8)
+    view.add_css_class("uc-log-view")
     view.get_buffer().set_text(text)
-    view.show()
-    scroll.add(view)
-    # Hidden until the expander opens; the window's show_all() leaves it hidden.
-    scroll.set_no_show_all(True)
-    expander.connect("notify::expanded", lambda widget, _param: scroll.set_visible(widget.get_expanded()))
-    box.pack_start(expander, False, False, 0)
-    box.pack_start(scroll, True, True, 0)
-    return box, view
+    scroll.set_child(view)
+    expander.set_child(scroll)
+    return expander, view
 
 
-def _scrolled_body(Gtk):
-    """(scrolled window, body box) of a page: 24 px margins, 24 px between sections."""
+def _scrolled_body(Gtk, Adw):
+    """(scrolled window, body box) of a page: the text at CONTENT_WIDTH in the middle, 24 px margins and between
+    sections."""
 
-    scroll = Gtk.ScrolledWindow()
-    scroll.get_style_context().add_class("uc-body")
-    scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-    scroll.set_min_content_height(120)
-    body = _box(Gtk, True, 24)
-    for side in ("top", "bottom", "start", "end"):
-        getattr(body, f"set_margin_{side}")(24)
-    scroll.add(body)
+    body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=24, margin_top=24, margin_bottom=24,
+                   margin_start=24, margin_end=24)
+    clamp = Adw.Clamp(maximum_size=CONTENT_WIDTH, tightening_threshold=CONTENT_WIDTH, child=body)
+    scroll = Gtk.ScrolledWindow(vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER, child=clamp,
+                                min_content_height=120)
     return scroll, body
 
 
-def _page(Gtk, body_children: list, buttons: list, hint: str = ""):
-    """A scrolled body over a fixed action bar that is always visible: the hint at the left, the buttons at the right
-    with the main one last."""
+def _page(Gtk, Adw, body_children: list, buttons: list, hint: str = ""):
+    """A scrolled body over a fixed bar that is always visible: the hint at the left, the buttons at the right with the
+    main one last."""
 
-    page = _box(Gtk, True, 0, "uc-page")
-    scroll, body = _scrolled_body(Gtk)
+    page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+    scroll, body = _scrolled_body(Gtk, Adw)
     for child in body_children:
-        # fill: a child that expands (the open log) gets the space; without it GTK centres the child in the space.
-        body.pack_start(child, False, True, 0)
-    page.pack_start(scroll, True, True, 0)
-
+        body.append(child)
+    page.append(scroll)
     if buttons or hint:
-        bar = _box(Gtk, False, 12, "uc-actions")
-        if hint:
-            note = _label(Gtk, hint, "uc-dim")
-            note.set_valign(Gtk.Align.CENTER)
-            bar.pack_start(note, True, True, 0)
-        row = _box(Gtk, False, 12)
-        row.set_valign(Gtk.Align.CENTER)
+        page.append(Gtk.Separator())
+        bar = Gtk.Box(spacing=12)
+        bar.add_css_class("action-bar")
+        note = _label(Gtk, hint, "dim-label")
+        note.set_hexpand(True)
+        note.set_valign(Gtk.Align.CENTER)
+        # At least 12 letters a line. GTK 4 sizes the window's content by its height at its narrowest: a hint that
+        # could wrap after every letter was 45 lines tall there, and pushed the bar out of a small window.
+        from gi.repository import Pango
+
+        note.set_wrap_mode(Pango.WrapMode.WORD)
+        note.set_width_chars(12)
+        bar.append(note)
         for button in buttons:
-            row.pack_start(button, False, False, 0)
-        bar.pack_end(row, False, False, 0)
-        page.pack_end(bar, False, False, 0)
+            button.set_valign(Gtk.Align.CENTER)
+            bar.append(button)
+        page.append(bar)
     return page
 
 
@@ -567,16 +415,12 @@ class AutoUpdateSwitch:
     note: str = ""
 
 
-def _auto_update_list(Gtk, model: AutoUpdateSwitch):
+def _auto_update_list(Gtk, Adw, model: AutoUpdateSwitch):
     """The switch in a boxed list (title, description, switch at the right), and the note under it."""
 
     title, description = auto_update_texts()
-    switch = Gtk.Switch()
-    switch.set_active(model.enabled)
-    switch.set_valign(Gtk.Align.CENTER)
-    accessible = switch.get_accessible()
-    if accessible is not None:
-        accessible.set_name(title)
+    switch = Gtk.Switch(active=model.enabled, valign=Gtk.Align.CENTER)
+    switch.update_property([Gtk.AccessibleProperty.LABEL], [title])
     syncing = [False]
 
     def finish(actual: bool) -> bool:
@@ -596,160 +440,130 @@ def _auto_update_list(Gtk, model: AutoUpdateSwitch):
         return True   # the switch shows the new place; its state follows once the setting is written
 
     switch.connect("state-set", state_set)
-    row = _box(Gtk, False, 12, "uc-row")
-    texts = _box(Gtk, True, 2)
-    texts.pack_start(_label(Gtk, title, "uc-row-title"), False, False, 0)
-    texts.pack_start(_label(Gtk, description, "uc-dim", paragraph=True), False, False, 0)
-    row.pack_start(texts, True, True, 0)
-    row.pack_end(switch, False, False, 0)
-    boxed = _box(Gtk, True, 0, "uc-list")
-    boxed.pack_start(row, False, False, 0)
+    row = Adw.ActionRow(title=_escape(title), subtitle=_escape(description), subtitle_lines=0)
+    row.add_suffix(switch)
+    row.set_activatable_widget(switch)
+    group = Adw.PreferencesGroup()
+    group.add(row)
     note = waiting_text(model.note) if model.enabled else ""
     if not note:
-        return boxed
-    section = _box(Gtk, True, 8)
-    section.pack_start(boxed, False, False, 0)
-    section.pack_start(_label(Gtk, note, "uc-dim", paragraph=True), False, False, 0)
+        return group
+    section = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+    section.append(group)
+    section.append(_label(Gtk, note, "dim-label"))
     return section
 
 
-def _status_page(Gtk, icon_name: str, title: str, text: str, buttons: list, detail: str = "", extra=None):
-    """A centred status: a 64 px symbolic icon, the title, a sentence or two, then the buttons right under them, so
-    they are on screen at the smallest window size; the details sit at the bottom. extra: a widget under the buttons
-    (the switch of the page that says CaramOS is up to date), where it does not push them off a small window.
-    icon_name "": a spinner instead of the icon, while the window waits for something."""
+def _status_page(Gtk, Adw, icon_name_: str, title: str, text: str, buttons: list, detail: str = "", extra=None):
+    """A centred status, as libadwaita's status page: a 64 px symbolic icon, the title, a sentence or two, then the
+    buttons right under them, so they are on screen at the smallest window size; the details sit at the bottom.
+    extra: a widget under the buttons (the switch of the page that says CaramOS is up to date), where it does not
+    push them off a small window. icon_name_ "": a spinner instead of the icon, while the window waits for something."""
 
-    page = _box(Gtk, True, 0, "uc-page")
-    scroll, body = _scrolled_body(Gtk)
-    status = _box(Gtk, True, 0)
-    status.set_valign(Gtk.Align.CENTER)
-    status.set_vexpand(True)
-    if icon_name:
-        icon = Gtk.Image.new_from_icon_name(icon_name, Gtk.IconSize.DIALOG)
-        icon.set_pixel_size(STATUS_ICON_SIZE)
-        icon.set_margin_bottom(24)
+    scroll, body = _scrolled_body(Gtk, Adw)
+    status = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER, vexpand=True)
+    if icon_name_:
+        icon = Gtk.Image(icon_name=icon_name_, pixel_size=STATUS_ICON_SIZE, margin_bottom=24)
+        icon.add_css_class("dim-label")
     else:
-        # The theme's spinner is a filled disc: at the icons' 64 px it looked heavy. Smaller, in the same space, so the
-        # title does not move when the result replaces it.
-        icon = Gtk.Spinner()
-        icon.set_size_request(SPINNER_SIZE, SPINNER_SIZE)
-        icon.set_halign(Gtk.Align.CENTER)
+        # A smaller spinner in the icon's space, so the title does not move when the result replaces it.
         margin = (STATUS_ICON_SIZE - SPINNER_SIZE) // 2
-        icon.set_margin_top(margin)
-        icon.set_margin_bottom(24 + margin)
-        icon.start()
-    icon.get_style_context().add_class("uc-status-icon")
-    status.pack_start(icon, False, False, 0)
-    status.pack_start(_label(Gtk, title, "uc-title", center=True), False, False, 0)
-    sentence = _label(Gtk, text, center=True, paragraph=True)
+        icon = Gtk.Spinner(spinning=True, width_request=SPINNER_SIZE, height_request=SPINNER_SIZE,
+                           halign=Gtk.Align.CENTER, margin_top=margin, margin_bottom=24 + margin)
+    status.append(icon)
+    # title-2, as libadwaita's status page when it is small: title-1 pushed Try again under a 360 px window.
+    status.append(_label(Gtk, title, "title-2", center=True))
+    sentence = _label(Gtk, text, "body", center=True)
     sentence.set_margin_top(12)
-    status.pack_start(sentence, False, False, 0)
-    row = _box(Gtk, False, 12)
-    row.set_halign(Gtk.Align.CENTER)
-    row.set_margin_top(24)
+    status.append(sentence)
+    row = Gtk.Box(spacing=12, halign=Gtk.Align.CENTER, margin_top=24)
     for button in buttons:
-        row.pack_start(button, False, False, 0)
-    status.pack_start(row, False, False, 0)
+        row.append(button)
+    status.append(row)
     if extra is not None:
         extra.set_margin_top(24)
-        extra.set_halign(Gtk.Align.CENTER)
-        status.pack_start(extra, False, False, 0)
-    body.pack_start(status, True, True, 0)
+        status.append(extra)
+    body.append(status)
     if detail:
         details, _view = _log_details(Gtk, detail, fill=False)
-        body.pack_start(details, False, True, 0)
-    page.pack_start(scroll, True, True, 0)
-    return page
+        body.append(details)
+    return scroll
 
 
 # Window and pages ------------------------------------------------------------------------------
 
 
 def build_update_window():
-    """Build the single top-level window used by every notifier state."""
+    """Build the single top-level window used by every notifier state: (window, stack)."""
 
-    Gtk, Gdk, _glib = import_gtk()
-    apply_theme(Gtk, Gdk)
-
-    window = Gtk.Window()
-    window.get_style_context().add_class("caramos-ota")
-    # A plain header bar as the desktop's theme draws it; the title is the name of the app in the menu.
-    header = Gtk.HeaderBar()
-    header.set_show_close_button(True)
-    header.set_title(_("Update Center"))
-    window.set_titlebar(header)
+    Gtk, Adw, _glib = import_gtk()
+    apply_theme(Gtk, Adw)
+    stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, transition_duration=180)
+    view = Adw.ToolbarView(content=stack)
+    # A plain header bar; the title is the name of the app in the menu.
+    view.add_top_bar(Adw.HeaderBar(title_widget=Adw.WindowTitle(title=_("Update Center"))))
+    window = Adw.Window(content=view)
     window.set_title(_("Update Center"))
-    window.set_default_size(*_screen_dialog_size(Gdk))
+    window.set_icon_name(icon_name(Gtk))
+    window.set_default_size(*_screen_dialog_size())
     # Small enough for any laptop screen; the page bodies scroll and the action bar stays visible.
     window.set_size_request(380, 360)
-    window.set_resizable(True)
-    window.set_position(Gtk.WindowPosition.CENTER)
-    set_caramos_icon(window, Gtk)
-
-    stack = Gtk.Stack()
-    stack.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
-    stack.set_transition_duration(180)
-    window.add(stack)
     return window, stack
 
 
 def build_update_page(update_info: dict[str, Any], on_accept, on_close, auto_update: AutoUpdateSwitch | None = None):
     """Build the available-update page: what the update brings, the Automatic updates switch, Later and Update."""
 
-    Gtk, _gdk, _glib = import_gtk()
+    Gtk, Adw, _glib = import_gtk()
     headline, sentence = update_intro(update_info)
     rows = []
     if is_security_update(update_info):
-        rows.append(_row(Gtk, _("Security update"), _("It fixes a security problem. Update soon."), "uc-warning"))
-    rows += [_row(Gtk, title, description) for title, description in change_rows(update_info)]
-    children = [_intro(Gtk, headline, sentence), _section(Gtk, _("What's new"), rows)]
+        rows.append(_row(Adw, _("Security update"), _("It fixes a security problem. Update soon."), "warning"))
+    rows += [_row(Adw, title, description) for title, description in change_rows(update_info)]
+    children = [_intro(Gtk, headline, sentence), _section(Adw, _("What's new"), rows)]
     if auto_update is not None:
-        children.append(_auto_update_list(Gtk, auto_update))
+        children.append(_auto_update_list(Gtk, Adw, auto_update))
     details = update_details(update_info)
     if details:
-        children.append(_details(Gtk, details))
+        children.append(_details(Adw, details))
     later = _button(Gtk, _("Later"), on_close)
     buttons = [later, _button(Gtk, _("Update"), on_accept, suggested=True)]
-    # The window would focus the first control in the page, the Details expander under the list, and scroll down to
-    # it. Later takes the focus instead: the window can open by itself at login, while someone types elsewhere.
+    # The window would focus the first control in the page and scroll to it. Later takes the focus instead: the window
+    # can open by itself at login, while someone types elsewhere.
     later.connect("map", lambda button: button.grab_focus())
-    return _page(Gtk, children, buttons, hint=_("You can keep using the computer while it updates."))
+    return _page(Gtk, Adw, children, buttons, hint=_("You can keep using the computer while it updates."))
 
 
-def _screen_dialog_size(Gdk, *, max_width: int = 600, max_height: int = 680) -> tuple[int, int]:
-    """Default window size: comfortable on large screens, never larger than the monitor's work area."""
+def _screen_dialog_size(*, max_width: int = 640, max_height: int = 700) -> tuple[int, int]:
+    """Default window size: comfortable on large screens, never larger than the monitor."""
+
+    from gi.repository import Gdk
 
     width, height = 1024, 728
     display = Gdk.Display.get_default()
-    monitor = None
-    if display is not None:
-        monitor = display.get_primary_monitor() or display.get_monitor(0)
-    if monitor is not None:
-        area = monitor.get_workarea()
-        width, height = area.width, area.height
-    return max(380, min(max_width, width - 64)), max(360, min(max_height, height - 64))
+    monitors = display.get_monitors() if display is not None else None
+    if monitors is not None and monitors.get_n_items():
+        area = monitors.get_item(0).get_geometry()
+        width, height = area.width, area.height - 48   # a panel
+    return max(SMALLEST[0], min(max_width, width - 64)), max(SMALLEST[1], min(max_height, height - 64))
 
 
 def build_progress_page(update_info: dict[str, Any] | None = None):
     """Build the progress page shown during the update: (page, progress bar, stage label, log view)."""
 
-    Gtk, _gdk, _glib = import_gtk()
-    status = _box(Gtk, True, 0)
-    status.pack_start(_label(Gtk, progress_title(update_info), "uc-title"), False, False, 0)
+    Gtk, Adw, _glib = import_gtk()
+    status = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+    status.append(_label(Gtk, progress_title(update_info), "page-title"))
     stage_lbl = _label(Gtk, _("Getting ready…"))
     stage_lbl.set_margin_top(4)
-    status.pack_start(stage_lbl, False, False, 0)
-    progress = Gtk.ProgressBar()
-    progress.get_style_context().add_class("uc-progress")
-    progress.set_pulse_step(0.05)
-    progress.set_margin_top(16)
-    status.pack_start(progress, False, False, 0)
-    hint = _label(Gtk, _("Do not turn off the computer until it finishes."), "uc-dim")
+    status.append(stage_lbl)
+    progress = Gtk.ProgressBar(pulse_step=0.05, margin_top=16)
+    status.append(progress)
+    hint = _label(Gtk, _("Do not turn off the computer until it finishes."), "dim-label")
     hint.set_margin_top(8)
-    status.pack_start(hint, False, False, 0)
-
+    status.append(hint)
     details, log_view = _log_details(Gtk, "", fill=True)
-    page = _page(Gtk, [status, details], [])
+    page = _page(Gtk, Adw, [status, details], [])
     return page, progress, stage_lbl, log_view
 
 
@@ -761,7 +575,7 @@ def build_result_page(outcome: str, detail: str, on_close, on_help=None, on_retr
     no password was given or another update was running.
     """
 
-    Gtk, _gdk, _glib = import_gtk()
+    Gtk, Adw, _glib = import_gtk()
     title, text = result_texts(outcome, update_info, can_ask_for_help=on_help is not None)
     # Close first, the action last, as Later and Update on the update page.
     buttons = [_button(Gtk, _("Close"), on_close, pill=True)]
@@ -769,15 +583,15 @@ def build_result_page(outcome: str, detail: str, on_close, on_help=None, on_retr
         buttons.append(_button(Gtk, _("Ask for help"), on_help, pill=True))
     if on_retry is not None:
         buttons.append(_button(Gtk, _("Try again"), on_retry, suggested=True, pill=True))
-    return _status_page(Gtk, STATUS_ICONS.get(outcome, STATUS_ICONS[FAILED]), title, text, buttons,
+    return _status_page(Gtk, Adw, STATUS_ICONS.get(outcome, STATUS_ICONS[FAILED]), title, text, buttons,
                         detail="" if outcome == DONE else detail or "")
 
 
 def build_checking_page(on_close):
     """Build the page shown while the Update Center checks for new versions, a few seconds to a minute."""
 
-    Gtk, _gdk, _glib = import_gtk()
-    return _status_page(Gtk, "", _("Checking for updates…"),
+    Gtk, Adw, _glib = import_gtk()
+    return _status_page(Gtk, Adw, "", _("Checking for updates…"),
                         _("The Update Center is asking the CaramOS update server for new versions."),
                         [_button(Gtk, _("Close"), on_close, pill=True)])
 
@@ -786,7 +600,7 @@ def build_check_failed_page(outcome: str, detail: str, on_close, on_help=None, o
     """Build the page shown when the check for new versions did not work (outcome: OFFLINE, BUSY, CANCELLED or
     FAILED), with the check's output under Details."""
 
-    Gtk, _gdk, _glib = import_gtk()
+    Gtk, Adw, _glib = import_gtk()
     title, text = check_failed_texts(outcome, can_ask_for_help=on_help is not None)
     buttons = [_button(Gtk, _("Close"), on_close, pill=True)]
     if on_help is not None:
@@ -794,15 +608,15 @@ def build_check_failed_page(outcome: str, detail: str, on_close, on_help=None, o
     if on_retry is not None:
         buttons.append(_button(Gtk, _("Try again"), on_retry, suggested=True, pill=True))
     icon = STATUS_ICONS[BUSY] if outcome == BUSY else STATUS_ICONS[FAILED]
-    return _status_page(Gtk, icon, title, text, buttons, detail=detail or "")
+    return _status_page(Gtk, Adw, icon, title, text, buttons, detail=detail or "")
 
 
 def build_no_update_page(status: dict[str, str] | None, on_close, auto_update: AutoUpdateSwitch | None = None):
     """Build the page shown after a manual check finds no update, with the Automatic updates switch."""
 
-    Gtk, _gdk, _glib = import_gtk()
-    extra = _auto_update_list(Gtk, auto_update) if auto_update is not None else None
-    return _status_page(Gtk, UP_TO_DATE_ICON, _("CaramOS is up to date"), no_update_text(status),
+    Gtk, Adw, _glib = import_gtk()
+    extra = _auto_update_list(Gtk, Adw, auto_update) if auto_update is not None else None
+    return _status_page(Gtk, Adw, UP_TO_DATE_ICON, _("CaramOS is up to date"), no_update_text(status),
                         [_button(Gtk, _("Close"), on_close, pill=True)], extra=extra)
 
 
@@ -810,13 +624,13 @@ def build_auto_updated_page(result: dict[str, Any], on_close, auto_update: AutoU
     """Build the page of what an automatic update installed ("See what's new" in its notification): the version, the
     changes, the switch, and in the action bar whether a restart or the next login finishes it."""
 
-    Gtk, _gdk, _glib = import_gtk()
+    Gtk, Adw, _glib = import_gtk()
     update_info = result.get("update") or {}
     headline, sentence, hint = auto_updated_texts(result)
-    rows = [_row(Gtk, title, description) for title, description in change_rows(update_info)]
-    children = [_intro(Gtk, headline, sentence), _section(Gtk, _("What's new"), rows)]
+    rows = [_row(Adw, title, description) for title, description in change_rows(update_info)]
+    children = [_intro(Gtk, headline, sentence), _section(Adw, _("What's new"), rows)]
     if auto_update is not None:
-        children.append(_auto_update_list(Gtk, auto_update))
+        children.append(_auto_update_list(Gtk, Adw, auto_update))
     close = _button(Gtk, _("Close"), on_close)
     close.connect("map", lambda button: button.grab_focus())
-    return _page(Gtk, children, [close], hint=hint)
+    return _page(Gtk, Adw, children, [close], hint=hint)

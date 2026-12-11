@@ -60,10 +60,6 @@ class FakeStack:
 class FakePage:
     def __init__(self, name: str) -> None:
         self.name = name
-        self.shown = False
-
-    def show_all(self) -> None:
-        self.shown = True
 
 
 class FakeThread:
@@ -88,6 +84,10 @@ class FakeGLib:
 
     def timeout_add(self, _interval, callback) -> int:
         return 2
+
+    def MainLoop(self):   # noqa: N802 - GLib's name
+        self.loop = mock.Mock()
+        return self.loop
 
 
 class CheckOutcomeTests(unittest.TestCase):
@@ -182,7 +182,6 @@ class CheckingControllerTests(unittest.TestCase):
         with mock.patch.object(app, "resolve_available_update_now", return_value=(None, {"current_version": "1.5.1"})):
             controller.on_check_done(CHECKED, "No CaramOS OTA updates are available.")
         self.assertEqual("no-update", self.stack.visible)
-        self.assertTrue(self.stack.children["no-update"].shown)
         self.assertFalse(controller.checking)
 
     def test_an_update_found_by_the_check_is_offered(self) -> None:
@@ -192,7 +191,6 @@ class CheckingControllerTests(unittest.TestCase):
             controller.on_check_done(CHECKED, "")
         self.assertEqual("info", self.stack.visible)
         self.assertIn("progress", self.stack.children)
-        self.assertTrue(self.stack.children["progress"].shown)
         self.assertIs(update, controller.update_info)
         self.assertIsNotNone(controller.progress_bar)
 
@@ -223,10 +221,9 @@ class CheckingControllerTests(unittest.TestCase):
         self.assertEqual(2, len(FakeThread.started))
 
     def test_the_window_can_be_closed_while_it_checks(self) -> None:
-        gtk = mock.Mock()
-        controller = app.UpdateWindowController(gtk, self.glib, None, {}, check=True)
+        controller = app.UpdateWindowController(mock.Mock(), self.glib, None, {}, check=True)
         self.assertFalse(controller.close())
-        gtk.main_quit.assert_called_once()
+        self.glib.loop.quit.assert_called_once()
 
     def test_ask_for_help_sends_the_check_log(self) -> None:
         with tempfile.TemporaryDirectory() as home, mock.patch.dict(os.environ, {"XDG_CACHE_HOME": home}), \

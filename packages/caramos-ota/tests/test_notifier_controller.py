@@ -29,34 +29,25 @@ class FakeWindow:
     def destroy(self) -> None:
         self.destroyed = True
 
-    def show_all(self) -> None:
+    def present(self) -> None:
         self.shown = True
-        if self.stack is not None:
-            self.stack.show_all()
 
 
 class FakeStack:
-    """GtkStack as GTK 3 has it: set_visible_child_name() does nothing for a page that is not shown, and while no
-    page is visible the first one shown (or added already shown) becomes the visible one."""
+    """GtkStack as GTK 4 has it: the first page added is the visible one until set_visible_child_name() names
+    another; removing the visible page shows the first one left."""
 
     def __init__(self) -> None:
         self.children = {}
         self.visible = None
 
-    @staticmethod
-    def _shown(child) -> bool:
-        return bool(getattr(child, "shown", False))
-
-    def _first_shown(self):
-        return next((name for name, child in self.children.items() if self._shown(child)), None)
-
     def add_named(self, child, name: str) -> None:
         self.children[name] = child
-        if self.visible is None and self._shown(child):
+        if self.visible is None:
             self.visible = name
 
     def set_visible_child_name(self, name: str) -> None:
-        if name in self.children and self._shown(self.children[name]):
+        if name in self.children:
             self.visible = name
 
     def get_child_by_name(self, name: str):
@@ -67,13 +58,7 @@ class FakeStack:
             if current is child:
                 del self.children[name]
                 if self.visible == name:
-                    self.visible = self._first_shown()
-
-    def show_all(self) -> None:
-        for name, child in self.children.items():
-            child.show_all()
-            if self.visible is None:
-                self.visible = name
+                    self.visible = next(iter(self.children), None)
 
 
 class FakeProgressBar:
@@ -192,17 +177,21 @@ class FakeTextView:
 class FakePage:
     def __init__(self, name: str) -> None:
         self.name = name
-        self.shown = False
-
-    def show_all(self) -> None:
-        self.shown = True
 
 
 class FakeGtk:
+    pass
+
+
+class FakeMainLoop:
     def __init__(self) -> None:
         self.quit_calls = 0
+        self.runs = 0
 
-    def main_quit(self) -> None:
+    def run(self) -> None:
+        self.runs += 1
+
+    def quit(self) -> None:
         self.quit_calls += 1
 
 
@@ -210,6 +199,7 @@ class FakeGLib:
     PRIORITY_LOW = 300
 
     def __init__(self) -> None:
+        self.loops = []
         self.timeout_callbacks = []
         self.idle_callbacks = []
         self.low_idle_callbacks = []
@@ -233,6 +223,10 @@ class FakeGLib:
 
     def source_remove(self, source_id: int) -> None:
         self.removed_sources.append(source_id)
+
+    def MainLoop(self) -> FakeMainLoop:   # noqa: N802 - GLib's name
+        self.loops.append(FakeMainLoop())
+        return self.loops[-1]
 
 
 class FakeThread:
@@ -278,8 +272,8 @@ class UpdateWindowControllerTests(unittest.TestCase):
         self.assertEqual({"no-update"}, set(self.stack.children))
 
     def test_an_update_waiting_at_login_opens_on_its_update_page(self) -> None:
-        # The login autostart builds the pages before the window is shown. 1.5.1 added the progress page first and
-        # GtkStack ignored showing the update page, which was not shown yet: the window opened on "Updating to
+        # The login autostart builds the pages before the window is shown. 1.5.1 (GTK 3) added the progress page first
+        # and GtkStack ignored showing the update page, which was not shown yet: the window opened on "Updating to
         # CaramOS 1.1" / "Getting ready…" with no button, and the update never started.
         controller = self.make_controller({"release": "1.1"})
         controller.show()
@@ -314,7 +308,10 @@ class UpdateWindowControllerTests(unittest.TestCase):
         self.assertTrue(controller.thread.started)
         self.assertTrue(controller.close())
         self.assertFalse(self.window.destroyed)
-        self.assertEqual(0, self.gtk.quit_calls)
+        self.assertEqual(0, self.glib.loops[0].quit_calls)
+        # The window's close button does nothing either.
+        self.assertTrue(self.window.signals["close-request"](self.window))
+        self.assertEqual(0, self.glib.loops[0].quit_calls)
 
     def test_upgrade_done_switches_same_window_to_result(self) -> None:
         controller = self.make_controller({"release": "1.1"})
@@ -331,7 +328,6 @@ class UpdateWindowControllerTests(unittest.TestCase):
         self.assertEqual("Updated.", self.stage.text)
         self.assertEqual("result", self.stack.visible)
         self.assertIs(result_page, self.stack.children["result"])
-        self.assertTrue(result_page.shown)
         self.assertTrue(self.window.deletable)
         build_result.assert_called_once_with(app.DONE, "complete", controller.close, None, None,
                                              update_info={"release": "1.1"})
@@ -503,7 +499,16 @@ class UpdateWindowControllerTests(unittest.TestCase):
 
         self.assertFalse(controller.close())
         self.assertTrue(self.window.destroyed)
-        self.assertEqual(1, self.gtk.quit_calls)
+        self.assertEqual(1, self.glib.loops[0].quit_calls)
+
+    def test_the_close_button_ends_the_loop_when_not_updating(self) -> None:
+        controller = self.make_controller({"release": "1.1"})
+        controller.show()
+        self.assertTrue(self.window.shown)
+        controller.run()
+        self.assertEqual(1, self.glib.loops[0].runs)
+        self.assertFalse(self.window.signals["close-request"](self.window))
+        self.assertEqual(1, self.glib.loops[0].quit_calls)
 
 
 class NotifierMainTests(unittest.TestCase):
@@ -520,7 +525,6 @@ class NotifierMainTests(unittest.TestCase):
 
         self.assertEqual(0, result)
         controller.assert_not_called()
-        fake_gtk.main.assert_not_called()
 
 
 if __name__ == "__main__":

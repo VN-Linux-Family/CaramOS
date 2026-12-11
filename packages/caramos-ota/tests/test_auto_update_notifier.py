@@ -286,35 +286,34 @@ class NotificationTests(unittest.TestCase):
 
 class PageTests(unittest.TestCase):
     def test_the_pages_have_the_switch(self) -> None:
-        self.assertIn("children.append(_auto_update_list(Gtk, auto_update))", builder_source("build_update_page"))
-        self.assertIn("_auto_update_list(Gtk, auto_update)", builder_source("build_no_update_page"))
+        self.assertIn("children.append(_auto_update_list(Gtk, Adw, auto_update))",
+                      builder_source("build_update_page"))
+        self.assertIn("_auto_update_list(Gtk, Adw, auto_update)", builder_source("build_no_update_page"))
         self.assertIn("extra=extra", builder_source("build_no_update_page"))
         page = builder_source("build_auto_updated_page")
-        self.assertIn("children.append(_auto_update_list(Gtk, auto_update))", page)
-        self.assertIn("return _page(Gtk, children, [close], hint=hint)", page)
-        # The switch is a row of a boxed list: title, description, the control at the right.
+        self.assertIn("children.append(_auto_update_list(Gtk, Adw, auto_update))", page)
+        self.assertIn("return _page(Gtk, Adw, children, [close], hint=hint)", page)
+        # The switch is a row of a libadwaita boxed list: title, description, the control at the right.
         switch = builder_source("_auto_update_list")
-        self.assertIn("Gtk.Switch()", switch)
+        self.assertIn("Gtk.Switch(", switch)
         self.assertIn('switch.connect("state-set", state_set)', switch)
-        self.assertIn('"uc-list"', switch)
-        self.assertIn('"uc-row"', switch)
+        self.assertIn("Adw.ActionRow(", switch)
+        self.assertIn("row.add_suffix(switch)", switch)
+        self.assertIn("Adw.PreferencesGroup()", switch)
 
     def test_the_page_of_an_automatic_update(self) -> None:
         self.assertEqual(("Updated to CaramOS 1.4.1", "CaramOS installed this update by itself.",
                           "Some changes show after you log in again."), ui.auto_updated_texts(result()))
         self.assertEqual("Restart to finish.", ui.auto_updated_texts(result(restart=True))[2])
 
-    def test_the_switch_is_styled_with_the_accent(self) -> None:
-        light, dark = ui.stylesheet(False), ui.stylesheet(True)
-        self.assertIn("window.caramos-ota switch:checked { background-color: #2b6a44; }", light)
-        self.assertIn("window.caramos-ota switch:checked { background-color: #3a855a; }", dark)
+    def test_the_switch_has_the_system_accent(self) -> None:
+        # libadwaita draws it with the accent the person chose, as in Customize: no colour of CaramOS's own.
+        self.assertNotIn("switch", ui.CSS)
+        self.assertNotIn("#", ui.CSS)
 
 
 class Page(str):
-    """A page, named by its stack name: the controller shows a page (show_all) before the stack shows it."""
-
-    def show_all(self) -> None:
-        pass
+    """A page, named by its stack name."""
 
 
 class FakeSwitchStack:

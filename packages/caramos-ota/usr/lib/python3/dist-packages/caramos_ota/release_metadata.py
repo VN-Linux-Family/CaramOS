@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-PRODUCT_VERSION = "1.5.4.5"
+PRODUCT_VERSION = "1.5.4.6"
 
 # What each recent version changes besides its migrations: a version that changes CaramOS's own programs, such as a
 # hotfix (docs/release-version-tracking.md). Newest first: (version, title_vi, title_en, notes_vi, notes_en).
@@ -12,6 +12,26 @@ PRODUCT_VERSION = "1.5.4.5"
 # shows these rows instead of "Thông tin phiên bản". Add an entry with each such version, keep the ones computers
 # still update from, and drop older ones. tools/prepare-release.py changes only PRODUCT_VERSION.
 RELEASE_HISTORY: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], ...] = (
+    (
+        "1.5.4.6",
+        "Firefox cuộn bằng ngón tay, hộp thoại Mở và Lưu tệp nói tiếng Việt",
+        "Firefox scrolls with a finger, Open and Save dialogs in Vietnamese",
+        (
+            "Máy có màn hình cảm ứng: vuốt ngón tay trong Firefox giờ cuộn trang, không còn bôi đen chữ.",
+            "Hộp thoại Mở tệp, Lưu tệp của Chrome và các ứng dụng Flatpak giờ hiện tiếng Việt, từ lần đăng nhập sau.",
+            "Chữ V của bộ gõ Lotus không còn biến khỏi khay khi giao diện đổi ngay sau lúc đăng nhập. Flameshot thôi "
+            "chào bằng tiếng Anh mỗi lần khởi động.",
+            "Bản Xfce để giao diện tiếng Anh mà chọn định dạng ngày tiếng Việt thì đồng hồ cũng ghi ngày kiểu Việt.",
+        ),
+        (
+            "On touchscreens, a finger swipe in Firefox scrolls the page instead of selecting text.",
+            "The Open and Save dialogs of Chrome and of Flatpak apps speak Vietnamese, from the next login.",
+            "The Lotus V no longer leaves the tray when the look changes right after login. Flameshot no longer greets "
+            "in English at every start.",
+            "On the Xfce edition with an English interface and Vietnamese dates, the clock writes dates the "
+            "Vietnamese way too.",
+        ),
+    ),
     (
         "1.5.4.5",
         "Tạo được VPN OpenConnect từ nút Mở cài đặt VPN",

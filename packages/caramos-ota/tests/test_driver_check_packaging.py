@@ -73,13 +73,14 @@ class DriverCheckPackagingTests(unittest.TestCase):
         self.assertIn("HardwareSettings", entry["Categories"])
 
     def test_own_icon_everywhere(self) -> None:
-        """The icon with the CaramOS starfruit, for the menu, the login check, its notifications and the window."""
+        """Its own icon, on the plate the CaramOS apps share, for the menu, the login check, its notifications and the
+        window."""
 
         icon = "usr/share/icons/hicolor/scalable/apps/caramos-driver-check.svg"
         self.assertIn(f"{icon} usr/share/icons/hicolor/scalable/apps/\n",
                       (ROOT / "debian/install").read_text(encoding="utf-8"))
         ElementTree.parse(ROOT / icon)   # well-formed, so the icon theme can draw it
-        self.assertIn('fill="#f9a825"', (ROOT / icon).read_text(encoding="utf-8"))   # the logo's orange
+        self.assertIn('stop-color="#3f95a6"', (ROOT / icon).read_text(encoding="utf-8"))   # the teal plate
         for path in ("usr/share/applications/caramos-driver-check.desktop",
                      "etc/xdg/autostart/caramos-driver-check.desktop"):
             self.assertEqual("caramos-driver-check", desktop_entry(ROOT / path)["Icon"], path)

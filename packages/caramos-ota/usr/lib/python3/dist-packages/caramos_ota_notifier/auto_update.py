@@ -36,7 +36,9 @@ from caramos_ota.i18n import _
 from .constants import PKEXEC_COMMAND, STATE_FILE
 
 NOTIFIER = "/usr/bin/caramos-ota-notifier"
-ICON = "caramos-logo"
+ICON = "caramos-update-center"
+# The Update Center's icon as a picture for Xfce's notifications; the CaramOS flower when the SVG cannot be read.
+ICON_FILE = Path("/usr/share/icons/hicolor/scalable/apps/caramos-update-center.svg")
 LOGO_FILE = Path("/usr/share/pixmaps/caramos-logo.png")
 IMAGE_SIZE = 64
 DESKTOP_ENTRY = "caramos-update-center"
@@ -218,8 +220,9 @@ def open_update_center() -> None:
 
 
 def logo_image(size: int = IMAGE_SIZE):
-    """The CaramOS flower as a picture of the size notifications show: the icon theme has it at 512 px only, which
-    xfce4-notifyd draws as it is, over half the screen. None when it cannot be read."""
+    """The Update Center's icon as a picture of the size notifications show (ICON_FILE, else the CaramOS flower of
+    LOGO_FILE): xfce4-notifyd draws a themed icon at the largest size the theme has, over half the screen. None when
+    neither can be read."""
 
     try:
         import gi
@@ -228,10 +231,12 @@ def logo_image(size: int = IMAGE_SIZE):
         from gi.repository import GdkPixbuf, GLib
     except (ImportError, ValueError):
         return None
-    try:
-        return GdkPixbuf.Pixbuf.new_from_file_at_size(str(LOGO_FILE), size, size)
-    except GLib.Error:
-        return None
+    for path in (ICON_FILE, LOGO_FILE):
+        try:
+            return GdkPixbuf.Pixbuf.new_from_file_at_size(str(path), size, size)
+        except GLib.Error:
+            continue
+    return None
 
 
 def show_notification(title: str, body: str, button: str, on_open: Callable[[], Any],

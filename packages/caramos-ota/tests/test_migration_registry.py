@@ -80,7 +80,7 @@ class MigrationRegistryTests(unittest.TestCase):
         catalog = discover_migrations()
         descriptors = {item.migration_id: item for item in catalog}
 
-        self.assertEqual(88, len(catalog))
+        self.assertEqual(89, len(catalog))
         self.assertNotIn("v1_0_13", descriptors)
         self.assertNotIn("v1_0_14", descriptors)
         self.assertEqual("1.0.12", latest_legacy_release(catalog))
@@ -165,6 +165,7 @@ class MigrationRegistryTests(unittest.TestCase):
                 "20261210180000_vietnamese_dates_and_files_icon",
                 "20261210190000_login_names_readable",
                 "20261210200000_whisker_favourites_fallback",
+                "20261211140000_xfce_file_dialogs_fit",
             ],
             timestamp_ids,
         )
@@ -265,6 +266,7 @@ class MigrationRegistryTests(unittest.TestCase):
                 "20261210180000_vietnamese_dates_and_files_icon",
                 "20261210190000_login_names_readable",
                 "20261210200000_whisker_favourites_fallback",
+                "20261211140000_xfce_file_dialogs_fit",
             ],
             [item.migration_id for item in plan.migrations],
         )
@@ -361,6 +363,7 @@ class MigrationRegistryTests(unittest.TestCase):
                 "20261210180000_vietnamese_dates_and_files_icon",
                 "20261210190000_login_names_readable",
                 "20261210200000_whisker_favourites_fallback",
+                "20261211140000_xfce_file_dialogs_fit",
             ],
             [item.migration_id for item in plan.migrations],
         )

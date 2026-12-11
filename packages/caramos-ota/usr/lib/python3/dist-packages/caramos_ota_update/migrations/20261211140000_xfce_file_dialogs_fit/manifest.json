@@ -1,0 +1,26 @@
+{
+  "schema": 2,
+  "unattended": "anytime",
+  "desktops": [
+    "xfce"
+  ],
+  "codename": "noble",
+  "channel": "stable",
+  "severity": "normal",
+  "size": "Hộp thoại Mở, Lưu tệp (dưới 1 MB)",
+  "size_en": "Open and Save dialogs (under 1 MB)",
+  "title": "Hộp thoại Mở tệp, Lưu tệp vừa màn hình trên bản Xfce",
+  "summary": "Trên màn hình nhỏ, hộp thoại Mở tệp và Lưu tệp từng cao quá, nút Lưu và Hủy bị khuất dưới mép màn hình. Giờ hộp thoại vừa màn hình.",
+  "title_en": "Open and Save dialogs fit the screen on the Xfce edition",
+  "summary_en": "On small screens, the Open and Save dialogs used to be too tall, with Save and Cancel hidden under the screen's edge. The dialogs now fit the screen.",
+  "release_notes_vi": [
+    "Bản Xfce: trên màn hình cao 768 hay 800 điểm ảnh (nhiều laptop và máy phòng máy), hộp thoại Mở tệp, Lưu tệp của Firefox, Chrome và nhiều ứng dụng khác mở cao quá màn hình, nên nút Lưu, Hủy, Mở nằm khuất dưới mép. Giờ hộp thoại mở vừa màn hình.",
+    "Ai đã tự kéo hộp thoại về một cỡ vừa màn hình thì giữ nguyên cỡ đó.",
+    "Có hiệu lực từ lần đăng nhập sau."
+  ],
+  "release_notes_en": [
+    "Xfce edition: on screens 768 or 800 pixels tall (many laptops and lab computers), the Open and Save dialogs of Firefox, Chrome and many other apps opened taller than the screen, with Save, Cancel and Open hidden under its edge. The dialogs now open at a size that fits.",
+    "Anyone who resized a dialog to a size that fits keeps that size.",
+    "Works from the next login."
+  ]
+}

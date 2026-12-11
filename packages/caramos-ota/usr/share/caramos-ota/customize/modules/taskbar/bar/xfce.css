@@ -1,0 +1,220 @@
+/* Taskbar "Dải liền" on Xfce: one panel along the bottom (engine.xfce_layout), which draws no background of its own
+   (background-style 0), so the panel window here is the strip. Floating: a see-through border of @float@ px around
+   it, as on Cinnamon; the panel is that much higher. The plugins are CaramOS Xfce's (ids of xfce4-panel.xml). */
+#XfcePanelWindow {
+  background-color: @{ rgba(color, 1 - transparency / 100) }@;
+  background-image: none;
+  box-shadow: none;
+/*@if float or glass != 'none'@*/
+  background-color: transparent;
+  border: @float@px solid transparent;
+  border-image: url("file://@ASSETS@/bar.svg") @{ float + max(radius, 2) }@ @{ float + max(radius, 2) }@ @{ float + max(radius, 2) }@ @{ float + max(radius, 2) }@;
+/*@else@*/
+  border: none;
+/*@if position == 'top'@*/
+  border-bottom: 1px solid @LINE@;
+  border-radius: 0 0 @radius@px @radius@px;
+/*@else@*/
+  border-top: 1px solid @LINE@;
+  border-radius: @radius@px @radius@px 0 0;
+/*@end@*/
+/*@end@*/
+}
+
+/* Plugins that run in a process of their own (the dock, the tray, the Control Center) sit in a window of their own,
+   which the panel does not paint under: it gets the strip's colour. */
+#XfcePanelWindowWrapper {
+  background-color: @{ rgba(color, 1 - transparency / 100) }@;
+  background-image: none;
+}
+
+/* The strip's buttons: rounded tiles, lit when pointed at. A plugin may sit on another bar (HAS_*: on this one). */
+/*@if HAS_START@*/
+#whiskermenu-1 button {
+  margin: 4px 1px;
+  padding: 0 8px;
+  min-width: 0;
+  min-height: 0;
+  border: none;
+  border-radius: 6px;
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+}
+
+#whiskermenu-1 button:hover,
+#whiskermenu-1 button:checked {
+  background-color: @HOVER@;
+}
+/*@end@*/
+
+/* docklike draws its marks under running apps at the bottom of the button, and draws nothing outside the button's
+   margins: the button takes the panel's height, and a see-through border makes the tile. */
+#docklike-plugin button {
+  margin: 0;
+  padding: 0 @{ gap // 2 - 1 }@px;  /* and the 1 px sides: icon + gap, as on Cinnamon */
+  min-width: 0;
+  min-height: 0;
+  border: 4px solid transparent;
+  border-left-width: 1px;
+  border-right-width: 1px;
+  border-radius: 10px;
+  background-color: transparent;
+  background-clip: padding-box;
+  background-image: none;
+  box-shadow: none;
+}
+
+#docklike-plugin button:hover {
+  background-color: @HOVER@;
+}
+
+#docklike-plugin button.active_group {
+  background-color: @FOCUS@;
+}
+
+#docklike-plugin button.active_group:hover {
+  background-color: @HOVER@;
+}
+
+/*@if HAS_TASKLIST@*/
+/* "Hiện tên cửa sổ": xfce4-panel's window list in docklike's place, a button per window with its name, and the
+   pinned apps before it, a launcher each (engine.XFCE_QUICK): the same tiles. The focused window's button is
+   checked; the list cuts a long name. */
+@QUICK@#tasklist-200 button {
+  margin: 4px 1px;
+  padding: 0 @{ gap // 2 }@px;
+  min-width: 0;
+  min-height: 0;
+  border: none;
+  border-radius: 6px;
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+}
+
+@QUICK_HOVER@#tasklist-200 button:hover {
+  background-color: @HOVER@;
+}
+
+#tasklist-200 button:checked {
+  background-color: @FOCUS@;
+}
+
+#tasklist-200 button:checked:hover {
+  background-color: @HOVER@;
+}
+
+#tasklist-200 button label {
+  padding-left: 6px;
+  color: @{ TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff') }@;
+}
+
+/* The open app marker, under every window's button (each is an open app) and longer, in the accent colour, under
+   the focused one: the drawings of the Cinnamon bar. */
+/*@if indicator == 'pill'@*/
+#tasklist-200 button {
+  background-image: url("file://@ASSETS@/pill-grey.svg");
+  background-repeat: no-repeat;
+  background-position: center @position@;
+}
+
+#tasklist-200 button:checked {
+  background-image: url("file://@ASSETS@/pill-accent.svg");
+}
+/*@end@*/
+/*@if indicator == 'dot'@*/
+#tasklist-200 button {
+  background-image: url("file://@ASSETS@/dot.svg");
+  background-repeat: no-repeat;
+  background-position: center @position@;
+}
+/*@end@*/
+/*@end@*/
+
+/*@if HAS_TRAY or HAS_HELP@*/
+/* The tray's and Feedback & Help's icons in the bar's ink, as its text (style.css on Cinnamon): MacTahoe draws them
+   white, for its see-through top bar. */
+#launcher-6,
+#systray-3 {
+  color: @{ TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff') }@;
+}
+
+#launcher-6 button,
+#systray-3 button {
+  color: @{ TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff') }@;
+  margin: 4px 1px;
+  min-width: 0;
+  min-height: 0;
+  border: none;
+  border-radius: 6px;
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+}
+
+#launcher-6 button:hover,
+#systray-3 button:hover {
+  background-color: @HOVER@;
+}
+/*@end@*/
+
+/*@if HAS_CLOCK@*/
+/* The clock and the Control Center button take the panel's whole height (the engine paints them the strip's colour,
+   XFCE_CC_FILL) and light a rounded patch inside when pointed at. */
+#caramos-cc-indicator,
+#clock-button {
+  margin: 0;
+  padding: 0 1px;
+  min-width: 0;
+  min-height: 0;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+#caramos-cc-indicator > box,
+#clock-button label {
+  margin: 4px 0;
+  padding: 0 8px;
+  border-radius: 6px;
+}
+
+#caramos-cc-indicator:hover > box,
+#caramos-cc-indicator:active > box,
+#clock-button:hover label,
+#clock-button:checked label {
+  background-color: @HOVER@;
+}
+
+#caramos-cc-indicator image,
+#caramos-cc-indicator label,
+#clock-button label {
+  color: @{ TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff') }@;
+}
+/*@end@*/
+
+/*@if HAS_HELP@*/
+/* Feedback & Help: a tray-sized icon in a panel of @icon@ px icons. */
+#launcher-6 button image {
+  -gtk-icon-transform: scale(@{ min(1, 16 / icon) }@);
+}
+/*@end@*/
+
+/* Show desktop: the corner, a thin line when pointed at, as on Windows. */
+#caramos-show-desktop {
+  margin: 0;
+  padding: 0;
+  min-width: 10px;
+  min-height: 0;
+  border: none;
+  border-left: 1px solid transparent;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+#caramos-show-desktop:hover {
+  border-left-color: @LINE@;
+  background-color: @HOVER@;
+}

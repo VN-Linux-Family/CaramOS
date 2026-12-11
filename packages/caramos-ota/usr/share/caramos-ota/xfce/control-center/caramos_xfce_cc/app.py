@@ -137,6 +137,8 @@ class App(Gtk.Application):
         box = Gtk.Box()
         self.clock = Clock(self.backends.panel_clock, self.on_clock)
         self.indicator = Indicator(self.backends, self.on_indicator)
+        self.popup.connect("show", lambda *_: self.indicator.set_open(True))
+        self.popup.connect("hide", lambda *_: self.indicator.set_open(False))
         box.pack_start(self.clock, False, False, 0)
         box.pack_start(self.indicator, False, False, 0)
         return box

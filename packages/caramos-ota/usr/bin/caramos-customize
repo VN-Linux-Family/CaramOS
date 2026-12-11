@@ -1,0 +1,18 @@
+#!/usr/bin/env python3
+"""Command entrypoint for Tùy biến (the Customize app), installed in /usr/share/caramos-ota/customize.
+
+The app comes from caramos-looks (tools/sync-customize.sh). Started from here, GLib names the program after this file,
+so the window's class is caramos-customize, which caramos-customize.desktop matches."""
+
+import sys
+
+from caramos_ota import gtk_renderer
+
+gtk_renderer.apply()  # cairo where OpenGL would run on the CPU; customize.py loads GTK 4 as it is imported
+sys.path.insert(0, "/usr/share/caramos-ota/customize")
+
+from customize import App  # noqa: E402
+
+
+if __name__ == "__main__":
+    raise SystemExit(App().run(sys.argv))

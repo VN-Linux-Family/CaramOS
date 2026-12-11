@@ -5,6 +5,9 @@ interest-noawait /usr/share/cinnamon/applets/systray@cinnamon.org
 interest-noawait /usr/share/cinnamon/cinnamon-settings/modules
 interest-noawait /usr/share/cinnamon/applets/calendar@cinnamon.org
 interest-noawait /usr/share/cinnamon/js/misc
+# Tùy biến's looks also run patched copies of the taskbar and the calendar above: postinst leaves the mark that makes
+# them again at the next login (etc/X11/Xsession.d/97caramos-look-refresh). Their Start menu, Cinnamenu, is no
+# package's: the ISO puts it in and CaramOS's migrations change it, and the migration runner leaves the same mark.
 # Nemo's menus live in libnemo-extension: after a Nemo update, postinst writes the "Mới > Thư mục" menus again
 # from the new library (/usr/share/caramos-ota/nemo-menu/caramos-nemo-menu).
 interest-noawait /usr/lib/x86_64-linux-gnu/libnemo-extension.so.1

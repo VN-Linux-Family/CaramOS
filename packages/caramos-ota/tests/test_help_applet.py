@@ -403,13 +403,14 @@ class PanelTests(unittest.TestCase):
 
     def test_the_login_step_adds_the_applet_once(self) -> None:
         answers = [subprocess.CompletedProcess([], 0, self.STOCK + "\n", ""), subprocess.CompletedProcess([], 0, "", "")]
-        session = mock.Mock(desktop="cinnamon", username="caram")
+        # A home without a look of Tùy biến (caramos_ota_update.look): the step does its work.
+        session = mock.Mock(desktop="cinnamon", username="caram", home=Path("/nonexistent/caram"))
         session.gsettings.side_effect = answers
         migration.LOGIN_ACTIONS[migration.LOGIN_STEP](session)
         set_args = session.gsettings.call_args_list[1].args
         self.assertEqual(("set", "org.cinnamon", "enabled-applets"), set_args[:3])
         self.assertIn(HELP, set_args[3])
-        xfce = mock.Mock(desktop="xfce")
+        xfce = mock.Mock(desktop="xfce", username="caram", home=Path("/nonexistent/caram"))
         migration.LOGIN_ACTIONS[migration.LOGIN_STEP](xfce)
         xfce.gsettings.assert_not_called()
 

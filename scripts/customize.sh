@@ -80,6 +80,9 @@ step_customize() {
         test -f /etc/systemd/zram-generator.conf
         grep -q "^zram-size = ram / 2$" /etc/systemd/zram-generator.conf
         test -f /usr/share/plymouth/themes/caramos/caramos.plymouth
+        # Hook 0900 makes the still boot screen "caramos"; migration 20261210100000_boot_screen_khe moves it to
+        # "Khế động" and writes the initramfs again, which repack.sh copies to casper/initrd.lz.
+        test "$(readlink -f /usr/share/plymouth/themes/default.plymouth)" = /usr/share/plymouth/themes/caramos-khe/caramos-khe.plymouth
         # Driver Check runs at the first login; its hardware reports need hw-probe (OTA migration).
         test -f /etc/xdg/autostart/caramos-driver-check.desktop
         command -v hw-probe

@@ -1,16 +1,12 @@
-"""The taskbar's middle island in the middle of the screen or next to the menu (ticket H-1181): the Cinnamon applet's
-Taskbar tile, the Xfce Control Center's, and migration 20261120100100, which paints Cinnamon's island on the window
-list."""
+"""The taskbar's middle island in the middle of the screen or next to the menu (ticket H-1181): migration
+20261120100100, which paints Cinnamon's island on the window list. The Taskbar tile of both Control Centers that moved
+it went away when Tùy biến came (its taskbar has the choice)."""
 
 from __future__ import annotations
 
 import importlib
-import importlib.util
 import json
 import re
-import shutil
-import subprocess
-import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -26,146 +22,23 @@ DARK_THEME_CSS = ROOT / "usr/share/themes/Cinnamon-Delight-Dark/cinnamon/cinnamo
 migration = importlib.import_module("caramos_ota_update.migrations.20261120100100_taskbar_alignment.migration")
 three_docks = importlib.import_module("caramos_ota_update.migrations.20260803120000_apply_three_dock_taskbar.migration")
 
-sys.path.insert(0, str(XFCE_CC))
-# The Xfce Control Center imports PyGObject, which Launchpad's builders do not have.
-HAVE_GI = importlib.util.find_spec("gi") is not None
-taskbar = importlib.import_module("caramos_xfce_cc.backends.taskbar") if HAVE_GI else None
+class TileGoneTests(unittest.TestCase):
+    """Owner 10/12: Tùy biến has the taskbar now, so the Taskbar tile left both Control Centers and Tùy biến's tile
+    took its place next to Do not disturb (Centre or next to Start is a choice of Tùy biến's taskbar)."""
 
-# Cinnamon's enabled-applets on CaramOS 1.4.0.
-CARAMOS_APPLETS = [
-    "panel1:left:0:Cinnamenu@json:0",
-    "panel1:center:0:grouped-window-list@cinnamon.org:1",
-    "panel1:right:0:systray@cinnamon.org:2",
-    "panel1:right:3:notifications@cinnamon.org:5",
-    "panel1:right:5:calendar@cinnamon.org:7",
-    "panel1:right:6:caramos-control-center@caramos:0",
-    "panel1:right:7:caramos-help@caramos:8",
-]
-
-
-def extract_function(source: str, name: str) -> str:
-    match = re.search(rf"^function {name}\(.*?^\}}\n", source, re.S | re.M)
-    if not match:
-        raise AssertionError(f"function {name} not found in applet.js")
-    return match.group(0)
-
-
-class CinnamonAppletLogicTests(unittest.TestCase):
-    """The applet's pure functions under node."""
-
-    @classmethod
-    def setUpClass(cls) -> None:
-        cls.node = shutil.which("node")
+    def test_cinnamon(self) -> None:
         source = APPLET_JS.read_text(encoding="utf-8")
-        constants = [re.search(rf"^const {name} = .*?;\n", source, re.S | re.M).group(0)
-                     for name in ("TASKBAR_APPLET", "TASKBAR_ALIGNMENTS")]
-        cls.program = "".join(constants) + "".join(extract_function(source, name)
-                                                   for name in ("taskbarAlignment", "withTaskbarAlignment"))
+        self.assertIn("this._notificationsRow.add_child(this._dndTile.actor);", source)
+        self.assertIn("this._notificationsRow.add_child(this._lookTile.actor);", source)
+        for gone in ("_taskbarTile", "_openTaskbarPanel", "withTaskbarAlignment", "lookTaskbarAlignment", "_lookRow"):
+            self.assertNotIn(gone, source)
 
-    def js(self, expression: str) -> object:
-        if not self.node:
-            self.skipTest("node is unavailable")
-        script = self.program + f"process.stdout.write(JSON.stringify({expression}));\n"
-        return json.loads(subprocess.run([self.node, "-e", script], check=True, capture_output=True,
-                                         text=True).stdout)
-
-    def test_where_the_window_list_is(self) -> None:
-        self.assertEqual("center", self.js(f"taskbarAlignment({json.dumps(CARAMOS_APPLETS)})"))
-        left = [entry.replace("panel1:center:0:grouped", "panel1:left:1:grouped") for entry in CARAMOS_APPLETS]
-        self.assertEqual("left", self.js(f"taskbarAlignment({json.dumps(left)})"))
-        right = [entry.replace("panel1:center:0:grouped", "panel1:right:9:grouped") for entry in CARAMOS_APPLETS]
-        self.assertIsNone(self.js(f"taskbarAlignment({json.dumps(right)})"))
-        without = [entry for entry in CARAMOS_APPLETS if "grouped-window-list" not in entry]
-        self.assertIsNone(self.js(f"taskbarAlignment({json.dumps(without)})"))
-        other_panel = [entry.replace("panel1:center", "panel2:center") for entry in CARAMOS_APPLETS]
-        self.assertIsNone(self.js(f"taskbarAlignment({json.dumps(other_panel)})"))
-
-    def test_left_after_the_menu_and_back(self) -> None:
-        left = self.js(f"withTaskbarAlignment({json.dumps(CARAMOS_APPLETS)}, 'left')")
-        self.assertEqual("panel1:left:1:grouped-window-list@cinnamon.org:1", left[1])
-        self.assertEqual(CARAMOS_APPLETS[:1] + CARAMOS_APPLETS[2:], left[:1] + left[2:], "the others stay as they are")
-        self.assertEqual(CARAMOS_APPLETS, self.js(f"withTaskbarAlignment({json.dumps(left)}, 'center')"))
-
-    def test_after_every_applet_of_the_left_zone(self) -> None:
-        applets = CARAMOS_APPLETS + ["panel1:left:4:show-desktop@cinnamon.org:9"]
-        left = self.js(f"withTaskbarAlignment({json.dumps(applets)}, 'left')")
-        self.assertIn("panel1:left:5:grouped-window-list@cinnamon.org:1", left)
-
-    def test_nothing_to_move(self) -> None:
-        self.assertEqual(CARAMOS_APPLETS, self.js(f"withTaskbarAlignment({json.dumps(CARAMOS_APPLETS)}, 'center')"))
-        self.assertIsNone(self.js(f"withTaskbarAlignment({json.dumps(CARAMOS_APPLETS)}, 'right')"))
-        without = [entry for entry in CARAMOS_APPLETS if "grouped-window-list" not in entry]
-        self.assertIsNone(self.js(f"withTaskbarAlignment({json.dumps(without)}, 'left')"))
-
-
-class CinnamonAppletContractTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls) -> None:
-        cls.source = APPLET_JS.read_text(encoding="utf-8")
-
-    def method(self, name: str) -> str:
-        match = re.search(rf"\n    {name}\([^)]*\) \{{([\s\S]*?)\n    \}}\n", self.source)
-        self.assertIsNotNone(match, name)
-        return match.group(1)
-
-    def test_the_tile_is_next_to_do_not_disturb(self) -> None:
-        self.assertIn("this._notificationsRow.add_child(this._dndTile.actor);\n"
-                      "        this._notificationsRow.add_child(this._taskbarTile.actor);", self.source)
-
-    def test_the_theme_loads_again_once_through_the_theme_manager(self) -> None:
-        body = self.method("_setTaskbarAlignment")
-        # Main.loadTheme() alone leaves the applets' stylesheets out: Cinnamon adds them back on 'theme-set'.
-        self.assertIn("Main.themeManager._changeTheme();", body)
-        self.assertNotIn("Main.loadTheme", body)
-        self.assertIn("if (this._taskbarThemeReloaded) return;", body)
-
-    def test_the_tile_follows_the_panel(self) -> None:
-        self.assertIn("global.settings.connect('changed::enabled-applets', () => this._refreshTaskbarTile())", self.source)
-        self.assertIn("global.settings.disconnect(this._taskbarSignalId)", self.source)
-
-
-@unittest.skipUnless(HAVE_GI, "PyGObject is unavailable")
-class XfcePlanTests(unittest.TestCase):
-    NAMES = {1: "whiskermenu", 2: "docklike", 3: "systray", 4: "clock", 7: "caramos-control-center"}
-
-    def test_caramos_panels(self) -> None:
-        centre = ([1, 2, 3], {1: [1], 2: [2]})
-        self.assertEqual("center", taskbar.alignment(*centre, self.NAMES))
-        self.assertEqual({"/panels": [1, 3], "/panels/panel-1/plugin-ids": [1, 2]},
-                         taskbar.plan(*centre, self.NAMES, "left"))
-        left = ([1, 3], {1: [1, 2], 2: [2]})
-        self.assertEqual("left", taskbar.alignment(*left, self.NAMES))
-        self.assertEqual({"/panels": [1, 2, 3], "/panels/panel-1/plugin-ids": [1],
-                          "/panels/panel-2/plugin-ids": [2]}, taskbar.plan(*left, self.NAMES, "center"))
-
-    def test_left_when_panel_2_settings_are_gone(self) -> None:
-        # xfce4-panel may drop the settings of a panel that is not in its list; Centre writes them again.
-        left = ([1, 3], {1: [1, 2], 2: []})
-        self.assertEqual("left", taskbar.alignment(*left, self.NAMES))
-        self.assertEqual([2], taskbar.plan(*left, self.NAMES, "center")["/panels/panel-2/plugin-ids"])
-
-    def test_nothing_to_do(self) -> None:
-        self.assertEqual({}, taskbar.plan([1, 2, 3], {1: [1], 2: [2]}, self.NAMES, "center"))
-
-    def test_panels_changed_by_the_user(self) -> None:
-        for panels, ids in (([1, 2, 3], {1: [4], 2: [2]}),          # no menu in panel-1
-                            ([1, 2, 3], {1: [1], 2: [3]}),          # no dock
-                            ([1, 2, 3], {1: [1, 2], 2: [2]}),       # the dock twice
-                            ([2, 3], {1: [1], 2: [2]})):            # no panel-1
-            with self.subTest(panels=panels, ids=ids):
-                self.assertIsNone(taskbar.alignment(panels, ids, self.NAMES))
-                self.assertIsNone(taskbar.plan(panels, ids, self.NAMES, "left"))
-
-    def test_the_popup_has_the_tile(self) -> None:
+    def test_xfce(self) -> None:
         popup = (XFCE_CC / "caramos_xfce_cc/popup.py").read_text(encoding="utf-8")
-        self.assertIn("self.notifications_row = self._row(self.dnd, self.taskbar)", popup)
-        self.assertIn("self.hide_popup()\n        self.b.taskbar.set_alignment(place)", popup)
-
-    def test_the_panel_restarts_without_the_callers_pipes(self) -> None:
-        source = (XFCE_CC / "caramos_xfce_cc/backends/taskbar.py").read_text(encoding="utf-8")
-        self.assertIn('subprocess.Popen(["xfce4-panel", "--restart"], stdin=subprocess.DEVNULL, '
-                      'stdout=subprocess.DEVNULL,', source)
-        self.assertIn("start_new_session=True", source)
+        self.assertIn("self.notifications_row = self._row(self.dnd, self.look)", popup)
+        for gone in ("self.taskbar", "backends.taskbar", "look_row"):
+            self.assertNotIn(gone, popup)
+        self.assertFalse((XFCE_CC / "caramos_xfce_cc/backends/taskbar.py").exists())
 
 
 class IslandCssTests(unittest.TestCase):

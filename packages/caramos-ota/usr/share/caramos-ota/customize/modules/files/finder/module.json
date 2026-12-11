@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "slot": "files",
+  "id": "finder",
+  "name": {
+    "vi": "Kiểu Finder",
+    "en": "Finder style"
+  },
+  "description": {
+    "vi": "Thanh bên xám, dòng thoáng, bỏ thanh trạng thái",
+    "en": "Grey sidebar, airy rows, no status bar"
+  },
+  "gtk": "gtk.css",
+  "nemo": {
+    "org.nemo.window-state start-with-status-bar": "false",
+    "org.nemo.preferences show-up-icon-toolbar": "false",
+    "org.nemo.preferences show-compact-view-icon-toolbar": "false",
+    "org.nemo.preferences show-edit-icon-toolbar": "false"
+  }
+}

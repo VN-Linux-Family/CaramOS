@@ -14,7 +14,7 @@ from gi.repository import Gdk, GLib, Gtk  # noqa: E402
 
 from . import widgets as w  # noqa: E402
 from .backends import session  # noqa: E402
-from .backends.appearance import ACCENTS, Appearance  # noqa: E402
+from .backends.appearance import ACCENTS, LOOK_ENGINE, Appearance, active_look, run_look_engine  # noqa: E402
 from .backends.audio import AudioBackend, volume_icon  # noqa: E402
 from .backends.bluetooth import BluetoothBackend  # noqa: E402
 from .backends.brightness import Brightness  # noqa: E402
@@ -26,7 +26,6 @@ from .backends.nightlight import NightLight  # noqa: E402
 from .backends.notifications import Notifications  # noqa: E402
 from .backends.panelclock import PanelClock  # noqa: E402
 from .backends.power import PROFILE_ICONS, BatteryBackend, ProfilesBackend, battery_text, profile_label  # noqa: E402
-from .backends.taskbar import CENTER, LEFT, Taskbar  # noqa: E402
 from .i18n import _, ngettext  # noqa: E402
 from .popupbase import CardPopup  # noqa: E402
 from .util import notify, spawn, spawn_named  # noqa: E402
@@ -124,20 +123,24 @@ class Popup(CardPopup):
         # Do not disturb (ticket H-1179): xfce4-notifyd keeps notifications without showing them.
         self.dnd = w.Tile(["notifications-disabled-symbolic", "preferences-system-notifications-symbolic"],
                           _("Do not disturb"), _("Disabled"), self.toggle_dnd)
-        # The taskbar's middle island in the middle or next to the menu (ticket H-1181).
-        self.taskbar = w.Tile("format-justify-center-symbolic", _("Taskbar"), "", self.open_taskbar)
+        # Tùy biến (looks like Windows or macOS); the subtitle is the look in use. It took the place of the Taskbar
+        # tile (ticket H-1181), whose Centre/Left is a choice of Tùy biến's taskbar now. A palette:
+        # preferences-desktop-theme-symbolic is missing from Tela-circle, Fluent and MacTahoe. Half as wide as before:
+        # the app's English name, "Customize", fits there.
+        self.look = w.Tile("applications-graphics-symbolic", _("Customize"), "CaramOS",
+                           lambda: self._run("customize"))
         self.network_row = self._row(self.wired, self.wifi)
         self.connections_row = self._row(self.vpn, self.bluetooth)
         self.display_row = self._row(self.dark, self.night)
         self.power_row = self._row(self.power_mode, self.accent)
-        self.notifications_row = self._row(self.dnd, self.taskbar)
+        self.notifications_row = self._row(self.dnd, self.look)
 
         self.card.show_all()
+        self.look.set_visible(os.path.exists(LOOK_ENGINE))
         self.brightness.hide()
         self.pill.hide()
         for signal_source in (self.b.audio, self.b.network, self.b.vpn, self.b.bluetooth, self.b.battery,
-                              self.b.profiles, self.b.appearance, self.b.notifications, self.b.taskbar,
-                              self.b.drives):
+                              self.b.profiles, self.b.appearance, self.b.notifications, self.b.drives):
             signal_source.connect("changed", lambda *_: self.refresh())
         self.b.drives.connect("removed", self._drive_removed)
         self.b.drives.connect("writing", self._drive_writing)
@@ -152,8 +155,8 @@ class Popup(CardPopup):
 
     # -- showing ---------------------------------------------------------------------------------------------------
 
-    def show_popup(self, anchor: tuple[int, int] | None, event_time: int = Gdk.CURRENT_TIME) -> None:
-        """anchor: (right edge, top) of the panel button in screen coordinates."""
+    def show_popup(self, anchor: tuple[int, int, int] | None, event_time: int = Gdk.CURRENT_TIME) -> None:
+        """anchor: (right edge, top, bottom) of the panel button in screen coordinates."""
 
         self._anchor = anchor
         self.close_inline()
@@ -402,10 +405,8 @@ class Popup(CardPopup):
         self.dnd.set_subtitle(_("Notifications hidden") if quiet else _("Disabled") if notifications.available
                               else _("Unavailable"))
         self.dnd.set_active(quiet)
-        place = self.b.taskbar.alignment
-        self.taskbar.set_enabled(place is not None)
-        self.taskbar.set_subtitle(_("Left") if place == LEFT else _("Centre") if place == CENTER else _("Unavailable"))
-        self.taskbar.set_icon_name("format-justify-left-symbolic" if place == LEFT else "format-justify-center-symbolic")
+        look = active_look()
+        self.look.set_subtitle(look["name"] if look else "CaramOS")
 
     def _read_brightness(self) -> None:
         def got(fraction: float | None) -> None:
@@ -486,17 +487,6 @@ class Popup(CardPopup):
     def toggle_dnd(self) -> None:
         self.b.notifications.set_quiet(not self.b.notifications.quiet)
         self.refresh()
-
-    def open_taskbar(self) -> None:
-        self.toggle_inline("taskbar", "format-justify-center-symbolic", _("Taskbar"), self.fill_taskbar,
-                           self.notifications_row)
-
-    def set_taskbar(self, place: str) -> None:
-        if place == self.b.taskbar.alignment:
-            return
-        # xfce4-panel restarts to move the dock, and takes this popup with it.
-        self.hide_popup()
-        self.b.taskbar.set_alignment(place)
 
     def open_power_mode(self) -> None:
         self.toggle_inline("power-mode", "preferences-system-power-symbolic", _("Power mode"), self.fill_power_mode,
@@ -652,18 +642,6 @@ class Popup(CardPopup):
         self.inline.append(w.list_row("preferences-system-symbolic", _("Power settings"), None,
                                       lambda: self._run("powerSettings")))
 
-    def fill_taskbar(self) -> None:
-        place = self.b.taskbar.alignment
-        if place is None:
-            # Translators: the taskbar's panels were changed, so the Taskbar choices cannot move the apps' island.
-            self.inline.append(w.empty_text(_("The taskbar was changed in the panel settings")))
-            return
-        for choice, icon_name, text in ((CENTER, "format-justify-center-symbolic", _("Centre")),
-                                         (LEFT, "format-justify-left-symbolic", _("Left"))):
-            self.inline.append(w.list_row(icon_name, text, "object-select-symbolic" if choice == place else None,
-                                          lambda c=choice: self.set_taskbar(c)))
-        self.inline.append(w.empty_text(_("The taskbar reloads for a second or two.")))
-
     def fill_power(self) -> None:
         if self.confirming:
             self._fill_confirm(self.confirming)
@@ -792,7 +770,6 @@ class Backends:
         self.appearance = Appearance()
         self.night_light = NightLight()
         self.notifications = Notifications()
-        self.taskbar = Taskbar()
         self.panel_clock = PanelClock()
         self.brightness = Brightness()
         self.ddc = Ddc()

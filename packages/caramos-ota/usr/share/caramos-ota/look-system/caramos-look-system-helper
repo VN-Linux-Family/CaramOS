@@ -1,0 +1,34 @@
+#!/usr/bin/python3 -I
+"""Root side of Tùy biến's "Máy này" (design 7.18), run through pkexec (polkit action
+net.vietnamlinuxfamily.caramos-ota.look-system): one look for every account of the computer, and its boot screen.
+
+    caramos-look-system-helper set [--lock]    the look on stdin, as in a .caramos-look file (its look.json)
+    caramos-look-system-helper clear           no look for every account any more
+    caramos-look-system-helper boot khe|still  the boot screen: Khế động (caramos-khe) or Khế tĩnh (caramos); writes
+                                               the initramfs again, up to a minute on a slow computer
+
+Tùy biến's engine (/usr/share/caramos-ota/customize/engine.py) checks the look as it checks a file from anyone,
+installs its sets in /usr/share for every account and writes /etc/caramos/look/system.json (and lock). Each account
+gets the look at its next login (caramos-look-login).
+"""
+
+import os
+import sys
+
+ENGINE = "/usr/share/caramos-ota/customize"
+
+
+def main(argv: list[str]) -> int:
+    if argv not in (["set"], ["set", "--lock"], ["clear"], ["boot", "khe"], ["boot", "still"]):
+        print("usage: caramos-look-system-helper set [--lock] | clear | boot khe|still", file=sys.stderr)
+        return 2
+    os.umask(0o022)  # what it installs is read by every account
+    sys.path.insert(0, ENGINE)
+    import engine  # noqa: E402
+
+    engine.main(["system", *argv])  # exits 3, 7, 8 or 9 on a failure (engine.py --help)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="tint" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="rgb(255,255,255)" stop-opacity="0.15"/>
+      <stop offset="1" stop-color="rgb(255,255,255)" stop-opacity="0.07"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity="0.75"/>
+      <stop offset="0.28" stop-color="#fff" stop-opacity="0.14"/>
+      <stop offset="0.72" stop-color="#fff" stop-opacity="0.14"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0.45"/>
+    </linearGradient>
+    <linearGradient id="lens" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity="0.16"/>
+      <stop offset="0.35" stop-color="#fff" stop-opacity="0"/>
+      <stop offset="0.75" stop-color="#000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0.18"/>
+    </linearGradient>
+    <linearGradient id="glow" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0.55" stop-color="#fff" stop-opacity="0"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0.08"/>
+    </linearGradient>
+  </defs>
+  <rect x="1" y="1" width="62" height="62" rx="31" fill="rgb(18,20,19)" fill-opacity="0.34"/>
+  <rect x="1" y="1" width="62" height="62" rx="31" fill="url(#tint)"/>
+  <rect x="1" y="1" width="62" height="62" rx="31" fill="url(#glow)"/>
+  <rect x="0.5" y="0.5" width="63" height="63" rx="31.5" fill="none"
+        stroke="rgb(0,0,0)" stroke-opacity="0.3" stroke-width="1"/>
+  <rect x="1.75" y="1.75" width="60.5" height="60.5" rx="30.25" fill="none"
+        stroke="url(#rim)" stroke-width="1.5"/>
+  <!-- The glass's thickness: a soft second edge inside, light at the top and shaded at the bottom. -->
+  <rect x="3.5" y="3.5" width="57" height="57" rx="28.5" fill="none"
+        stroke="url(#lens)" stroke-width="2.5"/>
+</svg>

@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "slot": "topbar",
+  "id": "none",
+  "name": {
+    "vi": "Không có",
+    "en": "None"
+  },
+  "description": {
+    "vi": "Chỉ có thanh tác vụ",
+    "en": "The taskbar only"
+  }
+}

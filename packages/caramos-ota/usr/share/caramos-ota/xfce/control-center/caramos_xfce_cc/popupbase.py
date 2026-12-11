@@ -1,5 +1,5 @@
 """A card that opens above the taskbar's right island, as the Cinnamon applets' menus do: the Control Center's popup
-and the clock's calendar."""
+and the clock's calendar. Under a bar at the top of the screen (the macOS and Unity looks of the Customize app) it opens below."""
 
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ class CardPopup(Gtk.Window):
         # it, and it takes the pointer and keyboard while open (a click outside or Esc closes it).
         super().__init__(type=Gtk.WindowType.POPUP)
         self.hidden_at = 0.0
-        self._anchor: tuple[int, int] | None = None
+        self._anchor: tuple[int, int, int] | None = None
         self._grabbed = False
         self.set_title(title)
         visual = self.get_screen().get_rgba_visual()
@@ -48,7 +48,7 @@ class CardPopup(Gtk.Window):
                              *card_classes)
         self.add(self.card)
 
-    def toggle(self, anchor: tuple[int, int] | None, event_time: int = Gdk.CURRENT_TIME) -> None:
+    def toggle(self, anchor: tuple[int, int, int] | None, event_time: int = Gdk.CURRENT_TIME) -> None:
         if self.get_visible():
             self.hide_popup()
             return
@@ -56,7 +56,7 @@ class CardPopup(Gtk.Window):
             return
         self.show_popup(anchor, event_time)
 
-    def show_popup(self, anchor: tuple[int, int] | None, event_time: int = Gdk.CURRENT_TIME) -> None:
+    def show_popup(self, anchor: tuple[int, int, int] | None, event_time: int = Gdk.CURRENT_TIME) -> None:
         self._anchor = anchor
         self.show_all()
         self._place()
@@ -67,16 +67,20 @@ class CardPopup(Gtk.Window):
         return area.x + area.width - EDGE - width
 
     def _place(self) -> bool:
-        """The card's bottom just above the right island."""
+        """The card's bottom just above the right island; its top just below a bar at the top of the screen."""
 
         display = Gdk.Display.get_default()
-        monitor = display.get_monitor_at_point(*self._anchor) if self._anchor else display.get_primary_monitor()
+        monitor = display.get_monitor_at_point(*self._anchor[:2]) if self._anchor else display.get_primary_monitor()
         if monitor is None:
             monitor = display.get_monitor(0)
         area = monitor.get_geometry()
-        top = self._anchor[1] if self._anchor else area.y + area.height - 48 + EDGE
         width, height = self.get_size()
-        self.move(self.left(area, width), top - GAP - height)
+        if self._anchor and self._anchor[1] - area.y < area.height // 2:
+            y = self._anchor[2] + GAP
+        else:
+            top = self._anchor[1] if self._anchor else area.y + area.height - 48 + EDGE
+            y = top - GAP - height
+        self.move(self.left(area, width), y)
         return False
 
     def _grab(self) -> None:

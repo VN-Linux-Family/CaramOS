@@ -16,6 +16,7 @@ usr/share/caramos-ota/keys usr/share/caramos-ota/
 usr/share/caramos-ota/applets/caramos-control-center@caramos usr/share/cinnamon/applets/
 usr/share/caramos-ota/applets/caramos-help@caramos usr/share/cinnamon/applets/
 usr/share/caramos-ota/applets/caramos-printers@caramos usr/share/cinnamon/applets/
+usr/share/caramos-ota/applets/caramos-appname@caramos usr/share/cinnamon/applets/
 usr/share/applications/caramos-update-center.desktop usr/share/applications/
 usr/share/applications/caramos-audit.desktop usr/share/applications/
 usr/share/applications/caramos-driver-check.desktop usr/share/applications/
@@ -102,3 +103,15 @@ usr/share/caramos-ota/sound usr/share/caramos-ota/
 usr/lib/systemd/user/caramos-sound-level.service usr/lib/systemd/user/
 usr/bin/caramos-print-queue usr/bin/
 usr/share/applications/caramos-print-queue.desktop usr/share/applications/
+usr/bin/caramos-customize usr/bin/
+usr/share/caramos-ota/customize usr/share/caramos-ota/
+usr/share/applications/caramos-customize.desktop usr/share/applications/
+usr/share/mime/packages/caramos-look.xml usr/share/mime/packages/
+etc/xdg/autostart/caramos-customize-first-run.desktop etc/xdg/autostart/
+etc/xdg/autostart/caramos-look-login.desktop etc/xdg/autostart/
+usr/share/caramos-ota/look-system usr/share/caramos-ota/
+usr/share/plymouth/themes/caramos-khe usr/share/plymouth/themes/
+etc/skel/.config/caramos/look/first-run etc/skel/.config/caramos/look/
+usr/share/nemo/actions/caramos-customize.nemo_action usr/share/nemo/actions/
+usr/share/caramos-ota/customize/extension/caramos-look@caramos usr/share/cinnamon/extensions/
+etc/X11/Xsession.d/97caramos-look-refresh etc/X11/Xsession.d/

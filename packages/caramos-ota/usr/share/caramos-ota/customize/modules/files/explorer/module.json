@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "slot": "files",
+  "id": "explorer",
+  "name": {
+    "vi": "Kiểu Explorer",
+    "en": "Explorer style"
+  },
+  "description": {
+    "vi": "Thanh bên dòng cao, chọn màu xám nhẹ",
+    "en": "Tall sidebar rows, light grey selection"
+  },
+  "gtk": "gtk.css"
+}

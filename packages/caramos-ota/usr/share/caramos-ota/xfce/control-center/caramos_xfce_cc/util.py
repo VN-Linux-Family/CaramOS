@@ -26,6 +26,7 @@ COMMANDS: dict[str, Sequence[str]] = {
     "switchUser": ("dm-tool", "switch-to-greeter"),
     "screenshot": ("flameshot", "gui"),
     "accentPicker": (ACCENT_PICKER,),
+    "customize": ("caramos-customize",),  # Tùy biến
 }
 
 

@@ -1,0 +1,17 @@
+{
+  "caramos-today@caramos": {
+    "name": {"vi": "Hôm nay", "en": "Today"},
+    "description": {"vi": "Tùy biến CaramOS: ngày hôm nay và ngày âm lịch ở đầu trái thanh tác vụ kiểu Windows",
+                    "en": "CaramOS Customize: today's date and the lunar date at the left end of the Windows-style taskbar"}
+  },
+  "caramos-appname@caramos": {
+    "name": {"vi": "Tên ứng dụng", "en": "App name"},
+    "description": {"vi": "Tùy biến CaramOS: tên ứng dụng đang dùng, như trên thanh trên của macOS",
+                    "en": "CaramOS Customize: the name of the app in use, as on the macOS top bar"}
+  },
+  "caramos-look@caramos": {
+    "name": {"vi": "Giao diện CaramOS", "en": "CaramOS look"},
+    "description": {"vi": "Tùy biến CaramOS: nạp tệp CSS các mô-đun giao diện tạo ra (~/.config/caramos/look/cinnamon.css)",
+                    "en": "CaramOS Customize: loads the stylesheet the look modules make (~/.config/caramos/look/cinnamon.css)"}
+  }
+}

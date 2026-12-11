@@ -1,0 +1,6 @@
+{
+  "uuid": "caramos-appname@caramos",
+  "name": "App name",
+  "description": "CaramOS Customize: the name of the app in use, as on the macOS top bar",
+  "max-instances": 1
+}

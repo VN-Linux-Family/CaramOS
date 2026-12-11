@@ -18,7 +18,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from caramos_ota_update import deferred
+from caramos_ota_update import deferred, look
 from caramos_ota_update.context import MigrationContext
 from caramos_ota_update.desktop import CINNAMON
 
@@ -779,6 +779,8 @@ def run(context: MigrationContext) -> None:
     dconf_changed = _update_system_defaults(context) or dconf_changed
     live_users = _live_desktop_users()
     for user, uid, home in live_users:
+        if look.keeps_custom_look(context, user, home):
+            continue
         if deferred.wait_for_login(context, MIGRATION, LOGIN_STEP, user, uid):
             continue
         _apply_layout(context, user, uid, home)
@@ -808,4 +810,4 @@ def three_zones_at_login(session: deferred.Session) -> None:
         layout_for(session, session.username, session.run)
 
 
-LOGIN_ACTIONS = {LOGIN_STEP: three_zones_at_login}
+LOGIN_ACTIONS = {LOGIN_STEP: look.unless_custom_look(three_zones_at_login)}

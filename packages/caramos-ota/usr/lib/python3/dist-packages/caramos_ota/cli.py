@@ -29,6 +29,7 @@ from caramos_ota_update import zalo_update
 
 from . import auto_update, stats
 from .app_center import update_installed_app_center
+from .look_sets import update_look_sets
 from .own_apps import update_installed_own_apps
 from .constants import EXIT_APT, EXIT_CANCEL, EXIT_ERROR, EXIT_LATER, EXIT_OK, TOOL_NAME, TOOL_VERSION
 from .errors import OtaError
@@ -122,7 +123,8 @@ def self_update_ota_if_needed(*, skip_self_update: bool, reexec_args: list[str])
 
 
 def update_own_apps() -> None:
-    """CaramOS Doanh nghiệp, Ký số, the Xfce plugin: when installed, they update with CaramOS (own_apps.py).
+    """CaramOS Doanh nghiệp, Ký số, the Xfce plugin: when installed, they update with CaramOS (own_apps.py); so do
+    Tùy biến's sets installed for every account (look_sets.py).
 
     Called after self_update_ota_if_needed, not inside it, so that it runs in the engine the self-update just
     installed: the one before 1.5.4 re-execs into it with --skip-self-update and has no such step, so the first check
@@ -130,6 +132,7 @@ def update_own_apps() -> None:
 
     with finishing_before_stopping("updating CaramOS apps"):
         update_installed_own_apps()
+    update_look_sets()
 
 
 def finish_outside_packages() -> None:

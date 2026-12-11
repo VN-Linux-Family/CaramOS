@@ -1,0 +1,23 @@
+{
+  "schema": 2,
+  "unattended": "anytime",
+  "codename": "noble",
+  "channel": "stable",
+  "severity": "feature",
+  "size": "Màn khởi động (dưới 1 MB)",
+  "size_en": "Boot screen (under 1 MB)",
+  "title": "Màn khởi động mới: khế sáng từng cánh",
+  "summary": "Lúc máy khởi động, năm cánh khế trên logo CaramOS sáng lần lượt theo vòng. Thích màn cũ thì chọn lại trong Tùy biến, trang Máy này.",
+  "title_en": "A new boot screen: the starfruit lights up petal by petal",
+  "summary_en": "While the computer starts, the five petals of the CaramOS logo light up in turn. To keep the old screen, pick it again in Customize, on the This computer page.",
+  "release_notes_vi": [
+    "Lúc máy khởi động, năm cánh khế trên logo CaramOS sáng lần lượt theo vòng, để bạn biết máy vẫn đang chạy.",
+    "Màn mới hiện từ lần khởi động sau. Máy yếu có thể mất chừng một phút lúc cài bản cập nhật này.",
+    "Ai đã chọn màn khởi động khác thì vẫn giữ nguyên. Muốn quay lại logo đứng yên như trước thì mở Tùy biến, trang Máy này, mục Màn khởi động."
+  ],
+  "release_notes_en": [
+    "While the computer starts, the five petals of the CaramOS logo light up in turn, so you can see it is still working.",
+    "The new screen shows from the next start. On a slow computer this update can take about a minute to install.",
+    "If you chose another boot screen, it stays. To go back to the still logo, open Customize, the This computer page, Boot screen."
+  ]
+}

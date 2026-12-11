@@ -1,0 +1,127 @@
+{
+  "schema": 1,
+  "slot": "taskbar",
+  "id": "islands",
+  "name": {
+    "vi": "Đảo CaramOS",
+    "en": "CaramOS islands"
+  },
+  "description": {
+    "vi": "Ba cụm nổi ở đáy màn hình, như CaramOS",
+    "en": "Three floating groups at the bottom of the screen, as in CaramOS"
+  },
+  "layout": {
+    "panel": "bottom",
+    "left": [
+      "start"
+    ],
+    "center": [
+      "tasks"
+    ],
+    "right": [
+      "tray",
+      "printers",
+      "notifications",
+      "clock",
+      "control-center",
+      "help",
+      "show-desktop"
+    ]
+  },
+  "options": [
+    {
+      "key": "icon",
+      "type": "int",
+      "label": {
+        "vi": "Cỡ biểu tượng",
+        "en": "Icon size"
+      },
+      "default": 32,
+      "min": 24,
+      "max": 40,
+      "step": 2,
+      "unit": "px"
+    },
+    {
+      "key": "align",
+      "type": "choice",
+      "label": {
+        "vi": "Vị trí ứng dụng",
+        "en": "App position"
+      },
+      "default": "center",
+      "choices": [
+        {
+          "value": "center",
+          "label": {
+            "vi": "Ở giữa",
+            "en": "In the middle"
+          }
+        },
+        {
+          "value": "left",
+          "label": {
+            "vi": "Cạnh nút Start",
+            "en": "Next to the Start button"
+          }
+        }
+      ]
+    },
+    {
+      "key": "show_desktop",
+      "type": "switch",
+      "label": {
+        "vi": "Nút hiện màn hình nền ở góc phải",
+        "en": "Show desktop button in the right corner"
+      },
+      "default": true
+    },
+    {
+      "key": "autohide",
+      "type": "choice",
+      "label": {
+        "vi": "Tự ẩn",
+        "en": "Auto-hide"
+      },
+      "default": "false",
+      "advanced": true,
+      "choices": [
+        {
+          "value": "false",
+          "label": {
+            "vi": "Không",
+            "en": "None"
+          }
+        },
+        {
+          "value": "intel",
+          "label": {
+            "vi": "Khi cửa sổ chạm vào",
+            "en": "When a window touches it"
+          }
+        },
+        {
+          "value": "true",
+          "label": {
+            "vi": "Luôn ẩn",
+            "en": "Always"
+          }
+        }
+      ]
+    }
+  ],
+  "panel": {
+    "height": "icon + 16",
+    "zones": [
+      "icon",
+      "icon",
+      18,
+      20,
+      20,
+      16
+    ]
+  },
+  "xfce": {
+    "panel": "islands"
+  }
+}

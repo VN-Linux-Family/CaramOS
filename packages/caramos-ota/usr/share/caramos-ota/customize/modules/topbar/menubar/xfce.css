@@ -1,0 +1,84 @@
+/* Top bar on Xfce: one panel along the top (engine.xfce_layout), painted by xfce4-panel in the bar's colour
+   ("background": "color"); see-through like macOS Tahoe. Xfce has no app name in a panel: the bar holds the Start
+   button, the tray, Feedback & Help and the Control Center with its clock, when they are on it (HAS_*). */
+/*@if HAS_START@*/
+#whiskermenu-1 button {
+  margin: @{ max(1, (height - 22) // 2) }@px 4px;
+  padding: 0 8px;
+  min-width: 0;
+  min-height: 0;
+  border: none;
+  border-radius: 6px;
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+  color: @fg@;
+}
+
+#whiskermenu-1 button:hover,
+#whiskermenu-1 button:checked {
+  background-color: @{ rgba(fg, 0.1) }@;
+}
+/*@end@*/
+
+/*@if HAS_TRAY or HAS_HELP@*/
+#systray-3,
+#launcher-6 {
+  color: @fg@;
+}
+
+#systray-3 button,
+#launcher-6 button {
+  margin: @{ max(1, (height - 22) // 2) }@px 1px;
+  padding: 0 4px;
+  min-width: 0;
+  min-height: 0;
+  border: none;
+  border-radius: 6px;
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+  color: @fg@;
+}
+
+#systray-3 button:hover,
+#launcher-6 button:hover {
+  background-color: @{ rgba(fg, 0.1) }@;
+}
+/*@end@*/
+
+/*@if HAS_CLOCK@*/
+/* The clock and the Control Center button take the bar's height and light a rounded patch inside when pointed at;
+   the engine paints them the bar's colour (XFCE_CC_FILL). */
+#caramos-cc-indicator,
+#clock-button {
+  margin: 0;
+  padding: 0 1px;
+  min-width: 0;
+  min-height: 0;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+#caramos-cc-indicator > box,
+#clock-button label {
+  margin: @{ max(1, (height - 22) // 2) }@px 0;
+  padding: 0 8px;
+  border-radius: 6px;
+}
+
+#caramos-cc-indicator:hover > box,
+#caramos-cc-indicator:active > box,
+#clock-button:hover label,
+#clock-button:checked label {
+  background-color: @{ rgba(fg, 0.1) }@;
+}
+
+#caramos-cc-indicator image,
+#caramos-cc-indicator label,
+#clock-button label {
+  color: @fg@;
+  font-weight: normal;
+}
+/*@end@*/

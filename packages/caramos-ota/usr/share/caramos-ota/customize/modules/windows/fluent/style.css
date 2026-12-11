@@ -1,0 +1,16 @@
+/* Menus: Windows 11 flyout look. */
+.menu .popup-menu-content,
+.popup-menu .popup-menu-content,
+.popup-combo-menu .popup-menu-content {
+  background-color: @MENUBG@;
+  border: 1px solid @MENULINE@;
+  border-radius: 8px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, @MENUSHADOW@);
+}
+#menu-search-entry {
+  border-radius: 6px;
+}
+.menu-application-button,
+.menu-application-button-selected {
+  border-radius: 6px;
+}

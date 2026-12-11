@@ -1,0 +1,218 @@
+{
+  "schema": 1,
+  "slot": "taskbar",
+  "id": "dock",
+  "name": {
+    "vi": "Dock",
+    "en": "Dock"
+  },
+  "description": {
+    "vi": "Kệ kính nổi giữa đáy màn hình, như macOS",
+    "en": "A glass shelf floating at the bottom middle of the screen, as in macOS"
+  },
+  "layout": {
+    "panel": "bottom",
+    "center": [
+      "tasks",
+      "separator",
+      "launchers"
+    ],
+    "right": [
+      "tray",
+      "printers",
+      "notifications",
+      "control-center",
+      "clock",
+      "help"
+    ],
+    "left": [
+      "start"
+    ]
+  },
+  "options": [
+    {
+      "key": "icon",
+      "type": "int",
+      "label": {
+        "vi": "Cỡ biểu tượng",
+        "en": "Icon size"
+      },
+      "default": 60,
+      "min": 40,
+      "max": 80,
+      "step": 4,
+      "unit": "px"
+    },
+    {
+      "key": "radius",
+      "type": "int",
+      "label": {
+        "vi": "Bo góc",
+        "en": "Rounded corners"
+      },
+      "default": 24,
+      "min": 0,
+      "max": 32,
+      "unit": "px"
+    },
+    {
+      "key": "transparency",
+      "type": "int",
+      "label": {
+        "vi": "Độ trong suốt",
+        "en": "Transparency"
+      },
+      "default": {
+        "light": 64,
+        "dark": 52
+      },
+      "min": 0,
+      "max": 90,
+      "unit": "%"
+    },
+    {
+      "key": "indicator",
+      "type": "choice",
+      "label": {
+        "vi": "Dấu ứng dụng đang mở",
+        "en": "Open app marker"
+      },
+      "default": "dot",
+      "choices": [
+        {
+          "value": "dot",
+          "label": {
+            "vi": "Chấm",
+            "en": "Dot"
+          }
+        },
+        {
+          "value": "none",
+          "label": {
+            "vi": "Không",
+            "en": "None"
+          }
+        }
+      ]
+    },
+    {
+      "key": "trash",
+      "type": "switch",
+      "label": {
+        "vi": "Thùng rác ở cuối dock",
+        "en": "Trash at the end of the dock"
+      },
+      "default": true,
+      "xfce": false
+    },
+    {
+      "key": "glass",
+      "type": "choice",
+      "label": {
+        "vi": "Nhấn góc (viền kính 3D)",
+        "en": "Corner highlight (3D glass edge)"
+      },
+      "default": "soft",
+      "choices": [
+        {
+          "value": "none",
+          "label": {
+            "vi": "Không",
+            "en": "None"
+          }
+        },
+        {
+          "value": "soft",
+          "label": {
+            "vi": "Nhẹ",
+            "en": "Soft"
+          }
+        },
+        {
+          "value": "strong",
+          "label": {
+            "vi": "Rõ",
+            "en": "Strong"
+          }
+        }
+      ],
+      "xfce": false
+    },
+    {
+      "key": "color",
+      "type": "color",
+      "label": {
+        "vi": "Màu kính",
+        "en": "Glass colour"
+      },
+      "default": {
+        "light": "#ffffff",
+        "dark": "#262827"
+      },
+      "swatches": true
+    },
+    {
+      "key": "gap",
+      "type": "int",
+      "label": {
+        "vi": "Khoảng cách giữa icon",
+        "en": "Space between icons"
+      },
+      "default": 16,
+      "min": 4,
+      "max": 32,
+      "step": 2,
+      "unit": "px",
+      "advanced": true
+    },
+    {
+      "key": "autohide",
+      "type": "choice",
+      "label": {
+        "vi": "Tự ẩn",
+        "en": "Auto-hide"
+      },
+      "default": "intel",
+      "advanced": true,
+      "choices": [
+        {
+          "value": "false",
+          "label": {
+            "vi": "Không",
+            "en": "None"
+          }
+        },
+        {
+          "value": "intel",
+          "label": {
+            "vi": "Khi cửa sổ chạm vào",
+            "en": "When a window touches it"
+          }
+        },
+        {
+          "value": "true",
+          "label": {
+            "vi": "Luôn ẩn",
+            "en": "Always"
+          }
+        }
+      ]
+    }
+  ],
+  "panel": {
+    "height": "icon + 24",
+    "zones": [
+      "icon",
+      "icon",
+      "icon",
+      20,
+      20,
+      16
+    ]
+  },
+  "css": "style.css",
+  "xfce": {
+    "panel": "dock",
+    "css": "xfce.css"
+  }
+}

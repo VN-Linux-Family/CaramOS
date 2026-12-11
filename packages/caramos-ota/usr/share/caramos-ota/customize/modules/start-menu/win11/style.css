@@ -1,0 +1,88 @@
+/* Windows 11 Start (winstart.js, switch caramos-winstart): 640 px wide, search pill on top, "Đã ghim" 6 x 3,
+   "Đề xuất" 2 x 3, user and power along the bottom; 8 px corners, 4 px item corners, as in Windows 11. */
+.caramos-ws {
+  background-color: @MENUBG@;
+  border: 1px solid @MENULINE@;
+  border-radius: 8px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, @MENUSHADOW@);
+  color: @TEXT@;
+}
+.caramos-ws-top { padding: 32px 32px 4px 32px; }
+StEntry.caramos-ws-search,
+StEntry.caramos-ws-search:hover,
+StEntry.caramos-ws-search:focus {
+  min-height: 34px;
+  padding: 0 16px;
+  border-radius: 18px;
+  background-color: @SEARCHBG@;
+  border: 1px solid @SEARCHLINE@;
+  border-bottom-color: @SEARCHEDGE@;
+  box-shadow: none;
+  color: @TEXT@;
+  font-size: 10pt;
+  caret-color: @TEXT@;
+  selection-background-color: @ACCENT@;
+  selected-color: #ffffff;
+}
+StEntry.caramos-ws-search StLabel.hint-text { color: @SUBTEXT@; }
+.caramos-ws-search-icon { icon-size: 16px; color: @SUBTEXT@; padding-right: 10px; }
+.caramos-ws-body { padding: 0 32px; }
+.caramos-ws-header { padding: 20px 20px 8px 20px; }
+.caramos-ws-title { font-size: 10.5pt; font-weight: 600; color: @TEXT@; }
+.caramos-ws-more {
+  padding: 3px 8px 3px 11px;
+  border-radius: 4px;
+  background-color: @BTN@;
+  border: 1px solid @BTNLINE@;
+  color: @TEXT@;
+}
+.caramos-ws-more:hover { background-color: @BTNHOVER@; }
+.caramos-ws-more-box { spacing: 7px; }
+.caramos-ws-more-label { font-size: 9pt; }
+.caramos-ws-more-icon { icon-size: 12px; }
+.caramos-ws-tile { border-radius: 4px; }
+.caramos-ws-tile:hover,
+.caramos-ws-tile:selected { background-color: @HOVER@; }
+.caramos-ws-tile-box { padding-top: 13px; }
+.caramos-ws-tile-box StIcon { margin-bottom: 7px; }
+.caramos-ws-tile-label { font-size: 9pt; color: @TEXT@; }
+.caramos-ws-rec { border-radius: 4px; padding: 9px 12px 9px 16px; }
+.caramos-ws-rec:hover { background-color: @HOVER@; }
+.caramos-ws-rec-box { spacing: 14px; }
+.caramos-ws-rec-name { font-size: 9pt; color: @TEXT@; }
+.caramos-ws-rec-time { font-size: 8.5pt; color: @SUBTEXT@; padding-top: 2px; }
+.caramos-ws-empty { padding: 6px 20px; font-size: 9pt; color: @SUBTEXT@; }
+.caramos-ws-list { padding-bottom: 16px; }
+.caramos-ws-letter,
+.caramos-ws-group { padding: 14px 12px 6px 12px; font-size: 9pt; font-weight: 600; color: @TEXT@; }
+.caramos-ws-row { border-radius: 4px; padding: 6px 12px; }
+.caramos-ws-row:hover,
+.caramos-ws-row:selected { background-color: @HOVER@; }
+.caramos-ws-row-box { spacing: 14px; }
+.caramos-ws-row-label { font-size: 9.5pt; color: @TEXT@; }
+.caramos-ws-row-sub { font-size: 8.5pt; color: @SUBTEXT@; padding-left: 12px; }
+.caramos-ws-foot {
+  min-height: 64px;
+  padding: 0 40px;
+  background-color: @STARTFOOT@;
+  border-top: 1px solid @MENULINE@;
+  border-radius: 0 0 7px 7px;
+}
+.caramos-ws-user { border-radius: 4px; padding: 6px 14px 6px 12px; }
+.caramos-ws-user:hover,
+.caramos-ws-power:hover { background-color: @HOVER@; }
+.caramos-ws-avatar { width: 28px; height: 28px; margin-right: 12px; color: @AVATAR@; -caramos-disc: @AVATARDISC@; }
+.caramos-ws-avatar-photo { border-radius: 14px; }
+.caramos-ws-name { font-size: 9pt; color: @TEXT@; }
+.caramos-ws-power { border-radius: 4px; padding: 10px; color: @TEXT@; }
+.caramos-ws-flyout {
+  min-width: 190px;
+  padding: 4px;
+  background-color: @MENUBG@;
+  border: 1px solid @MENULINE@;
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, @MENUSHADOW@);
+}
+.caramos-ws-flyout-item { border-radius: 4px; padding: 8px 12px; color: @TEXT@; font-size: 9.5pt; }
+.caramos-ws-flyout-item:hover { background-color: @HOVER@; }
+.caramos-ws-flyout-row { spacing: 12px; }

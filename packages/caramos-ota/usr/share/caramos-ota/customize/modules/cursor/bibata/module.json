@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "slot": "cursor",
+  "id": "bibata",
+  "name": {
+    "vi": "Bibata đen (CaramOS)",
+    "en": "Bibata black (CaramOS)"
+  },
+  "set": "Bibata-Modern-Classic",
+  "preview_cursor": "Bibata-Modern-Classic",
+  "options": [
+    {
+      "key": "size",
+      "type": "choice",
+      "label": {
+        "vi": "Cỡ con trỏ",
+        "en": "Pointer size"
+      },
+      "default": "mouse",
+      "advanced": true,
+      "choices": [
+        {
+          "value": "mouse",
+          "label": {
+            "vi": "Như trong cài đặt Chuột",
+            "en": "As in the Mouse settings"
+          }
+        },
+        {
+          "value": "24",
+          "label": {
+            "vi": "Vừa (24)",
+            "en": "Medium (24)"
+          }
+        },
+        {
+          "value": "32",
+          "label": {
+            "vi": "Lớn (32)",
+            "en": "Large (32)"
+          }
+        },
+        {
+          "value": "48",
+          "label": {
+            "vi": "Rất lớn (48)",
+            "en": "Extra large (48)"
+          }
+        }
+      ]
+    }
+  ]
+}

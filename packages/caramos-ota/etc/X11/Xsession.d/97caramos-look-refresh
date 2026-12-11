@@ -1,0 +1,18 @@
+# This file is sourced by Xsession(5), not executed.
+# CaramOS Tùy biến: some looks run patched copies of system applets from ~/.local/share/cinnamon/applets (the
+# taskbar, the Start menu, the Control Center, "Hôm nay"), and they shadow the system ones. When an update changed
+# what they are made from, caramos-ota's postinst touches the mark below (its dpkg triggers on Cinnamon's applets,
+# and every caramos-ota upgrade). At the next login of someone who uses a look, before Cinnamon starts, the copies and
+# the look's stylesheets are made again from the new code (engine.py refresh in /usr/share/caramos-ota/customize).
+# After 95dbus_update-activation-env, like 96caramos-login-actions: a daemon started through D-Bus from here gets
+# this session's environment. An xfconfd started earlier would not see /etc/xdg/caramos-xfce, and the Xfce panel
+# that starts next would drop every plugin it found without a type (both bars empty).
+# Any other login only runs shell tests; a step that hangs is stopped and the login goes on. (dash's -nt is false when
+# the second file is missing, hence the test for a look never refreshed.)
+CARAMOS_LOOK_MARK=/var/lib/caramos-ota/look-sources-changed
+CARAMOS_LOOK_DONE="$HOME/.local/share/caramos/look/refreshed"
+if [ -e "$HOME/.config/caramos/look/active.json" ] && [ -e "$CARAMOS_LOOK_MARK" ] && \
+    { [ ! -e "$CARAMOS_LOOK_DONE" ] || [ "$CARAMOS_LOOK_MARK" -nt "$CARAMOS_LOOK_DONE" ]; }; then
+  timeout 30 python3 -I /usr/share/caramos-ota/customize/engine.py refresh </dev/null || true
+fi
+unset CARAMOS_LOOK_MARK CARAMOS_LOOK_DONE

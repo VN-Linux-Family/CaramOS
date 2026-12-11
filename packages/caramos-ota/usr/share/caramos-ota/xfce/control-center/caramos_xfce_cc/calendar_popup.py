@@ -142,13 +142,13 @@ class CalendarPopup(CardPopup):
         self.connect("scroll-event", self._on_scroll)
 
     def left(self, area: Gdk.Rectangle, width: int) -> int:
-        """Above the clock, centred on it, as Cinnamon opens its calendar; inside the screen."""
+        """Above (or below) the clock, centred on it, as Cinnamon opens its calendar; inside the screen."""
 
         middle = self._anchor[0] if self._anchor else area.x + area.width - EDGE - width // 2
         return max(area.x + EDGE, min(middle - width // 2, area.x + area.width - EDGE - width))
 
-    def show_popup(self, anchor: tuple[int, int] | None, event_time: int = Gdk.CURRENT_TIME) -> None:
-        """anchor: (middle, top) of the clock on the screen."""
+    def show_popup(self, anchor: tuple[int, int, int] | None, event_time: int = Gdk.CURRENT_TIME) -> None:
+        """anchor: (middle, top, bottom) of the clock on the screen."""
 
         if self.first_day is None:
             self.first_day = month.locale_week_start(lunar.is_vietnamese(self.time_language))

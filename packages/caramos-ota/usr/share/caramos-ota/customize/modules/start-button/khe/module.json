@@ -1,0 +1,163 @@
+{
+  "schema": 1,
+  "slot": "start-button",
+  "id": "khe",
+  "name": {
+    "vi": "Chọn logo",
+    "en": "Choose a logo"
+  },
+  "description": {
+    "vi": "Chọn hình và cỡ của nút Start",
+    "en": "Choose the Start button's picture and size"
+  },
+  "options": [
+    {
+      "key": "icon",
+      "type": "image",
+      "label": {
+        "vi": "Logo",
+        "en": "Logo"
+      },
+      "default": "khe-spin",
+      "folder": "start",
+      "choices": [
+        {
+          "value": "khe-spin",
+          "label": {
+            "vi": "Khế động",
+            "en": "Turning star fruit"
+          },
+          "picture": "khe-color",
+          "spin": true,
+          "hint": {
+            "vi": "Xoay nhẹ khi rê chuột vào hay bấm",
+            "en": "Turns a little when you point at it or click it"
+          }
+        },
+        {
+          "value": "khe-color",
+          "label": {
+            "vi": "Khế màu",
+            "en": "Coloured star fruit"
+          },
+          "hint": {
+            "vi": "Đứng yên",
+            "en": "Stands still"
+          }
+        },
+        {
+          "value": "khe-mono",
+          "label": {
+            "vi": "Khế một màu",
+            "en": "One-colour star fruit"
+          },
+          "dark_bar": "khe-white",
+          "light_bar": "khe-dark",
+          "was": [
+            "khe-white",
+            "khe-dark"
+          ],
+          "hint": {
+            "vi": "Trắng trên thanh tối, xám đậm trên thanh sáng",
+            "en": "White on a dark bar, dark grey on a light bar"
+          }
+        },
+        {
+          "value": "khe-outline",
+          "label": {
+            "vi": "Khế viền",
+            "en": "Outlined star fruit"
+          },
+          "dark_bar": "khe-outline-white",
+          "light_bar": "khe-outline-dark",
+          "hint": {
+            "vi": "Trắng trên thanh tối, xám đậm trên thanh sáng",
+            "en": "White on a dark bar, dark grey on a light bar"
+          }
+        },
+        {
+          "value": "glass-1",
+          "label": {
+            "vi": "Kính xanh 1",
+            "en": "Blue glass 1"
+          }
+        },
+        {
+          "value": "glass-2",
+          "label": {
+            "vi": "Kính xanh 2",
+            "en": "Blue glass 2"
+          }
+        },
+        {
+          "value": "glass-3",
+          "label": {
+            "vi": "Cam xanh",
+            "en": "Orange and blue"
+          }
+        },
+        {
+          "value": "square-1",
+          "label": {
+            "vi": "Vuông cam 1",
+            "en": "Orange square 1"
+          }
+        },
+        {
+          "value": "square-2",
+          "label": {
+            "vi": "Vuông cam 2",
+            "en": "Orange square 2"
+          }
+        },
+        {
+          "value": "square-3",
+          "label": {
+            "vi": "Vuông cam 3",
+            "en": "Orange square 3"
+          }
+        },
+        {
+          "value": "square-dark-1",
+          "label": {
+            "vi": "Vuông tối 1",
+            "en": "Dark square 1"
+          }
+        },
+        {
+          "value": "square-dark-2",
+          "label": {
+            "vi": "Vuông tối 2",
+            "en": "Dark square 2"
+          }
+        },
+        {
+          "value": "custom",
+          "label": {
+            "vi": "Ảnh của bạn",
+            "en": "Your own picture"
+          },
+          "custom": true,
+          "hint": {
+            "vi": "Chọn ảnh trong phần Nâng cao bên dưới",
+            "en": "Pick a picture under Advanced below"
+          }
+        }
+      ]
+    },
+    {
+      "key": "size",
+      "type": "int",
+      "label": {
+        "vi": "Cỡ",
+        "en": "Size"
+      },
+      "default": 22,
+      "min": 14,
+      "max": 32,
+      "step": 2,
+      "unit": "px",
+      "xfce": false
+    }
+  ]
+}

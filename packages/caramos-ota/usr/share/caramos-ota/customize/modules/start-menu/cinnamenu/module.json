@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "slot": "start-menu",
+  "id": "cinnamenu",
+  "name": {
+    "vi": "Menu CaramOS",
+    "en": "CaramOS menu"
+  },
+  "description": {
+    "vi": "Menu Start quen thuộc của CaramOS",
+    "en": "CaramOS's familiar Start menu"
+  }
+}

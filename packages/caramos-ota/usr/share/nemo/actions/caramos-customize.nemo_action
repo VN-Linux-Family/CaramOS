@@ -1,0 +1,13 @@
+[Nemo Action]
+# Tùy biến (caramos-ota): in the desktop's right-click menu only, as Windows has "Personalize" there. Labels are
+# translated here, as Nemo reads them from this file.
+Name=Customize appearance…
+Name[vi]=Tùy biến giao diện…
+Comment=Looks like macOS, Windows or classic Unity, and every part of the desktop
+Comment[vi]=Kiểu macOS, Windows, Unity xưa, và từng phần của màn hình
+Exec=caramos-customize
+Icon-Name=applications-graphics-symbolic
+Selection=None
+Extensions=any;
+Conditions=desktop;
+Dependencies=caramos-customize;cinnamon;

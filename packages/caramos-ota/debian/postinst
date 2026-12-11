@@ -42,6 +42,10 @@ case "$1" in
             python3 -I -m caramos_ota.control_center_restart --old-version "$2" || true
         fi
         rm -f "$DPKG_ROOT/run/caramos-ota/control-center-before.md5sums" || true
+
+        # Tùy biến and the Control Center may have changed: the looks' applet copies and stylesheets are made again
+        # at the next login of each person who uses a look (etc/X11/Xsession.d/97caramos-look-refresh).
+        touch /var/lib/caramos-ota/look-sources-changed || true
         ;;
     triggered)
         # A Cinnamon update put back its own panel files: make the CaramOS changes again. A failure is
@@ -49,6 +53,9 @@ case "$1" in
         python3 -I -m caramos_ota_update.cinnamon_patches || true
         # A Nemo update: the "Mới > Thư mục" menus are written again from its library.
         /usr/share/caramos-ota/nemo-menu/caramos-nemo-menu || true
+        # Cinnamon's taskbar, calendar or Start menu changed (after the CaramOS changes above): the looks' copies of
+        # them are made again at the next login.
+        touch /var/lib/caramos-ota/look-sources-changed || true
         ;;
 esac
 

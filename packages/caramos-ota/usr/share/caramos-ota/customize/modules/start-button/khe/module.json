@@ -18,28 +18,61 @@
         "vi": "Logo",
         "en": "Logo"
       },
-      "default": "khe-color",
+      "default": "khe-spin",
       "folder": "start",
       "choices": [
+        {
+          "value": "khe-spin",
+          "label": {
+            "vi": "Khế động",
+            "en": "Turning star fruit"
+          },
+          "picture": "khe-color",
+          "spin": true,
+          "hint": {
+            "vi": "Xoay nhẹ khi rê chuột vào hay bấm",
+            "en": "Turns a little when you point at it or click it"
+          }
+        },
         {
           "value": "khe-color",
           "label": {
             "vi": "Khế màu",
             "en": "Coloured star fruit"
+          },
+          "hint": {
+            "vi": "Đứng yên",
+            "en": "Stands still"
           }
         },
         {
-          "value": "khe-white",
+          "value": "khe-mono",
           "label": {
-            "vi": "Khế trắng",
-            "en": "White star fruit"
+            "vi": "Khế một màu",
+            "en": "One-colour star fruit"
+          },
+          "dark_bar": "khe-white",
+          "light_bar": "khe-dark",
+          "was": [
+            "khe-white",
+            "khe-dark"
+          ],
+          "hint": {
+            "vi": "Trắng trên thanh tối, xám đậm trên thanh sáng",
+            "en": "White on a dark bar, dark grey on a light bar"
           }
         },
         {
-          "value": "khe-dark",
+          "value": "khe-outline",
           "label": {
-            "vi": "Khế đen",
-            "en": "Black star fruit"
+            "vi": "Khế viền",
+            "en": "Outlined star fruit"
+          },
+          "dark_bar": "khe-outline-white",
+          "light_bar": "khe-outline-dark",
+          "hint": {
+            "vi": "Trắng trên thanh tối, xám đậm trên thanh sáng",
+            "en": "White on a dark bar, dark grey on a light bar"
           }
         },
         {
@@ -96,6 +129,18 @@
           "label": {
             "vi": "Vuông tối 2",
             "en": "Dark square 2"
+          }
+        },
+        {
+          "value": "custom",
+          "label": {
+            "vi": "Ảnh của bạn",
+            "en": "Your own picture"
+          },
+          "custom": true,
+          "hint": {
+            "vi": "Chọn ảnh trong phần Nâng cao bên dưới",
+            "en": "Pick a picture under Advanced below"
           }
         }
       ]

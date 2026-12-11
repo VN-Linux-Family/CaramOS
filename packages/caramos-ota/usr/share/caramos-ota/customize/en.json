@@ -221,5 +221,13 @@
  "Xám": "Grey",
  "Màu khác…": "Other colour…",
  "Màu khác": "Other colour",
- "Thanh tác vụ đang ở cạnh trên nên không có Thanh trên. Chọn một Thanh trên thì thanh tác vụ về cạnh dưới.": "The taskbar is on the top edge, so there is no top bar. Pick a top bar and the taskbar goes back to the bottom."
+ "Thanh tác vụ đang ở cạnh trên nên không có Thanh trên. Chọn một Thanh trên thì thanh tác vụ về cạnh dưới.": "The taskbar is on the top edge, so there is no top bar. Pick a top bar and the taskbar goes back to the bottom.",
+ "Ảnh lớn hơn 1 MB. Hãy chọn ảnh nhỏ hơn.": "The picture is larger than 1 MB. Pick a smaller one.",
+ "Chỉ dùng được ảnh PNG hoặc SVG.": "Only PNG and SVG pictures work.",
+ "Không mở được ảnh này.": "This picture could not be opened.",
+ "Ảnh của bạn": "Your own picture",
+ "Ảnh PNG hoặc SVG, tối đa 1 MB. Logo này đứng yên.": "A PNG or SVG picture, up to 1 MB. This logo stands still.",
+ "Chọn ảnh…": "Choose a picture…",
+ "Ảnh PNG hoặc SVG": "PNG and SVG pictures",
+ "Chọn ảnh cho nút Start": "Choose a picture for the Start button"
 }

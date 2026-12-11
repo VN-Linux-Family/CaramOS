@@ -170,6 +170,28 @@ def xcursor_pixbuf(path, want=32):
         return None
 
 
+def shown_value(o, value):
+    """The choice Tùy biến shows for `value`: on Xfce the turning khế is the coloured one, which it is there (Whisker
+    shows a still picture), so that choice is left out and the coloured one stands for it."""
+    c = next((c for c in o.get("choices", []) if c["value"] == value), {})
+    return c.get("picture", value) if XFCE and c.get("spin") else value
+
+
+def own_logo_png(path):
+    """The picture at `path` as the PNG bytes of a Start logo (at most 256 px a side), or what is wrong with it."""
+    try:
+        if not path or pathlib.Path(path).stat().st_size > engine.OWN_LOGO_MAX:
+            return tr("Ảnh lớn hơn 1 MB. Hãy chọn ảnh nhỏ hơn.")
+        info = GdkPixbuf.Pixbuf.get_file_info(path)
+        if not info or not info[0] or info[0].get_name() not in ("png", "svg"):
+            return tr("Chỉ dùng được ảnh PNG hoặc SVG.")
+        pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(path, 256, 256, True)
+        ok, data = pb.save_to_bufferv("png", [], [])
+    except (OSError, GLib.Error):
+        return tr("Không mở được ảnh này.")
+    return bytes(data) if ok else tr("Không mở được ảnh này.")
+
+
 class Window(Adw.ApplicationWindow):
     def __init__(self, app):
         import firstrun  # its screens(): the monitors' sizes
@@ -587,7 +609,8 @@ class Window(Adw.ApplicationWindow):
             return name
         for o in sorted(opts, key=lambda o: o["type"] != "image"):
             if o["type"] in ("choice", "image"):
-                return next((pick(c["label"]) for c in o["choices"] if c["value"] == chosen.get(o["key"])), name)
+                value = shown_value(o, chosen.get(o["key"]))
+                return next((pick(c["label"]) for c in o["choices"] if c["value"] == value), name)
         return tr("Có")
 
     # ------------------------------------------------------------ pages
@@ -770,11 +793,14 @@ class Window(Adw.ApplicationWindow):
             page.add(g)
         if slot == "windows":
             page.add(self._motion_group())
-        if adv:
+        own_logo = slot == "start-button" and any(c.get("custom") for o in opts for c in o.get("choices", []))
+        if adv or own_logo:
             g = Adw.PreferencesGroup()
             exp = Adw.ExpanderRow(title=tr("Nâng cao"))
             for o in adv:
                 exp.add_row(self._option_row(slot, o, sel[o["key"]]))
+            if own_logo:
+                exp.add_row(self._own_logo_row())
             g.add(exp)
             page.add(g)
         if not opts and len(mods) <= 1 and slot != "windows":
@@ -1062,8 +1088,17 @@ class Window(Adw.ApplicationWindow):
         flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=6, min_children_per_line=3,
                            column_spacing=6, row_spacing=6, homogeneous=True)
         frames = []
+        value = shown_value(o, value)
         for c in o["choices"]:
-            f = next((engine.HERE / o["folder"]).glob(c["value"] + ".*"), None)
+            if XFCE and c.get("spin"):
+                continue
+            # the picture of a choice: its own, or the one for a dark bar (white, on the grey tile); the person's own
+            # once they picked one (Nâng cao)
+            if c.get("custom"):
+                f = engine.own_logo()
+            else:
+                f = next((engine.HERE / o["folder"]).glob((c.get("picture") or c.get("dark_bar") or c["value"]) + ".*"),
+                         None)
             if f is None:
                 continue
             pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(f), 112, 112, True)
@@ -1072,11 +1107,43 @@ class Window(Adw.ApplicationWindow):
             tile.append(Gtk.Image(paintable=Gdk.Texture.new_for_pixbuf(pb), pixel_size=48))
             frame.append(tile)
             frame.append(Gtk.Label(label=pick(c["label"]), css_classes=["caption"]))
+            if c.get("hint"):
+                frame.set_tooltip_text(pick(c["hint"]))
             frames.append((frame, c["value"], pick(c["label"]), c["value"] == value))
         pick_flow(flow, frames, lambda v: self._set(slot, o["key"], v))
         box.append(flow)
         row.set_child(box)
         return row
+
+    def _own_logo_row(self):
+        """Ảnh của bạn (design 7.9): a PNG or SVG of the person's, as a 256 px PNG; it stands still."""
+        row = Adw.ActionRow(title=tr("Ảnh của bạn"), subtitle=tr("Ảnh PNG hoặc SVG, tối đa 1 MB. Logo này đứng yên."))
+        btn = Gtk.Button(label=tr("Chọn ảnh…"), valign=Gtk.Align.CENTER)
+        btn.connect("clicked", lambda _b: self._pick_own_logo())
+        row.add_suffix(btn)
+        return row
+
+    def _pick_own_logo(self):
+        f = Gtk.FileFilter(name=tr("Ảnh PNG hoặc SVG"))
+        f.add_mime_type("image/png")
+        f.add_mime_type("image/svg+xml")
+        filters = Gio.ListStore.new(Gtk.FileFilter)
+        filters.append(f)
+        Gtk.FileDialog(title=tr("Chọn ảnh cho nút Start"), modal=True, filters=filters, default_filter=f).open(
+            self, None, self._own_logo_picked)
+
+    def _own_logo_picked(self, dialog, result):
+        try:
+            path = dialog.open_finish(result).get_path()
+        except GLib.Error:
+            return
+        msg = own_logo_png(path)
+        if isinstance(msg, str):
+            self.toasts.add_toast(Adw.Toast(title=msg, timeout=6))
+            return
+        engine.save_own_logo(msg)
+        self._set("start-button", "icon", "custom")
+        self._rerender()
 
     def _file_row(self, slot, o, value):
         row = Adw.PreferencesRow(activatable=False)

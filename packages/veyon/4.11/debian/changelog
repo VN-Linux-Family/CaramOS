@@ -1,3 +1,41 @@
+veyon (4.11.7+repack1-0caramos1) noble; urgency=medium
+
+  * New upstream release 4.11.7:
+    https://github.com/veyon/veyon/releases/tag/v4.11.7
+    - Security fixes (GHSA-gqpv-6xvf-xfch, GHSA-q864-46h7-xjrp,
+      GHSA-www3-5h89-xrr5): Veyon Server running as root no longer takes
+      toolkit, XDG and other settings from the session user's environment
+      (local privilege escalation); collected files never land in hidden,
+      existing or symlinked paths of the teacher's home directory (by
+      default they go to ~/Veyon, one folder per collection); the WebAPI
+      refuses file transfers and screenshots.
+    - Logging out Xfce sessions works; logout runs as the session user.
+    - The first picture of a computer (screenshot, thumbnail) is no longer
+      black because it was taken before the whole screen had arrived.
+    - Veyon Server no longer crashes when it stops while three or more
+      clients are connected.
+    - veyon-cli feature start/stop fails with a non-zero exit code when the
+      feature could not be controlled; files can be distributed and
+      collected through veyon-cli.
+  * debian/rules: -DWITH_BUNDLED_LIBVNC=OFF. Upstream builds its own copy
+    of LibVNCServer/LibVNCClient by default since 4.11.7; this package
+    keeps the archive's (libvncserver-dev), as up to 4.11.6 and as Debian,
+    whose Files-Excluded removes 3rdparty/libvncserver.
+  * debian/patches:
+    - 1002_build-without-unity-build.patch: drop the FileCollection.h and
+      FileTransferPlugin.cpp parts, which upstream has now (734f678d); keep
+      the includes of ScreenshotFeaturePlugin.cpp.
+    - 1001_tests-use-system-libfakekey.patch and both 2001 patches:
+      refreshed (the code moved).
+    - 1003_tests-without-home-directory.patch and
+      1004_demo-shares-the-primary-screen-by-default.patch apply unchanged.
+    - Add 1005_tests-skip-portal-activation-test-in-the-test-function.patch:
+      upstream's new PortalSessionTestWithoutActivation failed with Qt 6.4,
+      whose QSKIP in a helper function does not end the test; the test went
+      on and stopped the portal that the next tests need.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sat, 12 Dec 2026 13:06:16 +0000
+
 veyon (4.11.6+repack1-0caramos1) noble; urgency=medium
 
   * New upstream release 4.11.6:

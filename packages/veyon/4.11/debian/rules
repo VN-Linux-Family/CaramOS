@@ -22,8 +22,11 @@ unexport CI_COMMIT_TAG GITHUB_REF_NAME
 # -DWITH_LTO=OFF and -DWITH_STACK_PROTECTION=OFF: dpkg-buildflags already adds LTO (Ubuntu) and
 # -fstack-protector-strong; upstream would add its own flags on top. CONTRIBUTORS is the release tarball's file
 # (the About dialog), as debian/patches/2001_disable-upstream-Git-version-detection.patch drops the git shortlog.
+# -DWITH_BUNDLED_LIBVNC=OFF: LibVNCServer/LibVNCClient of the archive (libvncserver-dev), as up to 4.11.6. Since 4.11.7
+# upstream builds its copy in 3rdparty/libvncserver by default, which the orig tarball does not have (Files-Excluded).
 CONFIGURE_OPTS += -DCMAKE_SKIP_RPATH=OFF \
                   -DWITH_QT6=ON \
+                  -DWITH_BUNDLED_LIBVNC=OFF \
                   -DVEYON_X11VNC_EXTERNAL=ON \
                   -DDATAROOTDIR=/usr/share \
                   -DWITH_PCH=OFF \

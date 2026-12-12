@@ -3,11 +3,11 @@ Description: Don't detect upstream release version from Git, fails with the veyo
  (-DCONTRIBUTORS in debian/rules).
 Author: Mike Gabriel <mike.gabriel@das-netzwerkteam.de>
 Forwarded: not needed, Debian-specific
-Last-Update: 2026-11-26
+Last-Update: 2026-12-12
 
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -63,35 +63,6 @@
+@@ -65,35 +65,6 @@
  	string(REPLACE "v" "" VERSION_STRING "${VERSION_STRING}")
  endif()
  

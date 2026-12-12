@@ -6128,7 +6128,7 @@ msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/window.py:80
 msgid "Which one is this machine?"
-msgstr "Máy này là máy nào?"
+msgstr "Bạn đang cài cho máy nào?"
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/window.py:83
 msgid ""

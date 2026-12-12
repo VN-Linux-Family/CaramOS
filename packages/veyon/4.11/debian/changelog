@@ -10,8 +10,8 @@ veyon (4.11.7+repack1-0caramos1) noble; urgency=medium
       default they go to ~/Veyon, one folder per collection); the WebAPI
       refuses file transfers and screenshots.
     - Logging out Xfce sessions works; logout runs as the session user.
-    - The first picture of a computer (screenshot, thumbnail) is no longer
-      black because it was taken before the whole screen had arrived.
+    - The first framebuffer image (e.g. WebAPI, veyon-cli screenshots) is no
+      longer black: it was used before it had been received completely.
     - Veyon Server no longer crashes when it stops while three or more
       clients are connected.
     - veyon-cli feature start/stop fails with a non-zero exit code when the

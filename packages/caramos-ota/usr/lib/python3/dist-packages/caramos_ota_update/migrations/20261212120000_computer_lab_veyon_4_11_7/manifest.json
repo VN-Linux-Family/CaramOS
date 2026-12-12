@@ -1,0 +1,25 @@
+{
+  "schema": 2,
+  "unattended": "anytime",
+  "codename": "noble",
+  "channel": "stable",
+  "severity": "normal",
+  "size": "Veyon 4.11.7 (khoảng 2 MB)",
+  "size_en": "Veyon 4.11.7 (about 2 MB)",
+  "title": "Phòng máy: Veyon 4.11.7",
+  "summary": "Veyon trên máy giáo viên và máy học sinh lên bản 4.11.7: vá ba lỗi bảo mật nặng, bài thu về có thư mục riêng. Không phải ghép nối lại.",
+  "title_en": "Computer Lab: Veyon 4.11.7",
+  "summary_en": "Veyon on the teacher's and the students' computers goes to 4.11.7: three serious security fixes, and collected files get a folder of their own. No new pairing.",
+  "release_notes_vi": [
+    "Veyon trong Phòng máy lên bản 4.11.7, bản mới nhất của Veyon. Phòng, mã ghép nối và cài đặt của máy giáo viên và máy học sinh giữ nguyên.",
+    "Vá ba lỗi bảo mật nặng. Lỗi nặng nhất: người đang dùng máy học sinh có thể nhờ Veyon chạy lệnh với quyền quản trị của máy đó.",
+    "Thu bài (nút Collect) không còn ghi vào thư mục ẩn hay ghi đè tệp có sẵn trên máy giáo viên. Bài thu về nằm trong thư mục Veyon ở thư mục cá nhân của giáo viên, mỗi lần thu một thư mục riêng.",
+    "Chỉ máy đã cài Veyon bằng Phòng máy mới cập nhật. Lúc cập nhật, Veyon khởi động lại một lần: Veyon Master tự nối lại sau vài giây; nếu đang khóa màn hình hay đang chiếu thì bật lại là được."
+  ],
+  "release_notes_en": [
+    "Veyon in Computer Lab goes to 4.11.7, the newest Veyon. The room, the pairing and the settings of the teacher's and the students' computers stay as they are.",
+    "Three serious security fixes. The worst one: whoever used a student's computer could make Veyon run commands as that computer's administrator.",
+    "Collecting files (the Collect button) no longer writes into hidden folders or over existing files on the teacher's computer. Collected files go to the Veyon folder in the teacher's home folder, one folder per collection.",
+    "Only computers with Veyon from Computer Lab update. Veyon restarts once while it updates: Veyon Master reconnects within seconds; a lock or a demo in progress can be started again."
+  ]
+}

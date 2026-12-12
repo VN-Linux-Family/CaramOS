@@ -2,8 +2,8 @@
 Type=Application
 Name=CaramOS Update Center
 Name[vi]=Trung tâm cập nhật CaramOS
-Comment=Check for and install CaramOS OTA updates
-Comment[vi]=Kiểm tra và cài đặt các bản cập nhật OTA của CaramOS
+Comment=Check for and install CaramOS updates
+Comment[vi]=Kiểm tra và cài bản cập nhật CaramOS
 Exec=/usr/bin/caramos-ota-notifier
 Icon=caramos-update-center
 Terminal=false

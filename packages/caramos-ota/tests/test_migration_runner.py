@@ -118,9 +118,10 @@ class MigrationRunnerTests(unittest.TestCase):
                 "20261210190000_login_names_readable",
                 "20261210200000_whisker_favourites_fallback",
                 "20261211140000_xfce_file_dialogs_fit",
+                "20261212160000_theme_setup_first_login_only",
             ],
         )
-        self.assertEqual(75, run_one.call_count)
+        self.assertEqual(76, run_one.call_count)
         self.assertEqual(
             [
                 "20260805111120_update_taskbar_pins_cleanup_desktop",
@@ -198,6 +199,7 @@ class MigrationRunnerTests(unittest.TestCase):
                 "20261210190000_login_names_readable",
                 "20261210200000_whisker_favourites_fallback",
                 "20261211140000_xfce_file_dialogs_fit",
+                "20261212160000_theme_setup_first_login_only",
             ],
             [entry.args[0].migration_id for entry in run_one.call_args_list],
         )

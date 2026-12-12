@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=CaramOS Update Center
-Comment=Check for and install CaramOS OTA updates
+Comment=Check for and install CaramOS updates
 Exec=/usr/bin/caramos-ota-notifier --autostart
 Icon=caramos-update-center
 Terminal=false

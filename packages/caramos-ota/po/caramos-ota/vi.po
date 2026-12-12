@@ -236,7 +236,7 @@ msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:339
 msgid "This account may not check for updates on this computer."
-msgstr "Tài khoản này không được kiểm tra bản cập nhật trên máy này."
+msgstr "Tài khoản này không có quyền kiểm tra bản cập nhật."
 
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:340
 msgid "Ask the computer's administrator to open the Update Center."
@@ -1180,7 +1180,7 @@ msgid ""
 "sound driver made for each computer model, and Linux %s has none for this "
 "one yet. Ask the community for help with the button below."
 msgstr ""
-"Âm thanh của máy này đi qua bộ xử lý âm thanh Intel SST, cần driver làm "
+"Âm thanh trên máy bạn đi qua bộ xử lý âm thanh Intel SST, cần driver làm "
 "riêng cho từng mẫu máy, và Linux %s chưa có cho mẫu này. Bấm nút bên dưới để "
 "nhờ cộng đồng giúp."
 
@@ -1253,7 +1253,7 @@ msgid ""
 "Atom chips. Linux only has an unfinished driver for it, so apps cannot use "
 "these cameras; a USB webcam works right away."
 msgstr ""
-"Camera của máy này nối qua bộ xử lý hình ảnh của chip Intel Atom. Linux mới "
+"Camera trên máy bạn nối qua bộ xử lý hình ảnh của chip Intel Atom. Linux mới "
 "có driver chưa hoàn thiện cho bộ này nên ứng dụng chưa dùng được camera; "
 "webcam USB thì cắm vào là dùng được ngay."
 
@@ -1312,11 +1312,11 @@ msgid ""
 msgstr ""
 "Máy in Canon này dùng ngôn ngữ in riêng của Canon (CAPT), nên chưa có driver "
 "CAPT thì nó không in ra được gì. Hãy cài captdriver, một driver mã nguồn mở "
-"cho máy này; sau đó máy in sẽ tự được thiết lập."
+"cho dòng máy in này; sau đó máy in sẽ tự được thiết lập."
 
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/analysis.py:815
 msgid "Support for this model is still experimental."
-msgstr "Driver hỗ trợ mẫu máy này mới ở mức thử nghiệm."
+msgstr "Driver cho mẫu này mới ở mức thử nghiệm."
 
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/analysis.py:817
 msgid "Install the printer driver"
@@ -1330,9 +1330,9 @@ msgid ""
 "and sets up the printer."
 msgstr ""
 "Máy in Canon này dùng ngôn ngữ in riêng của Canon (CAPT), và chỉ driver của "
-"Canon hỗ trợ mẫu máy này. Sau khi bạn đồng ý với điều khoản của Canon, Kiểm "
-"tra driver sẽ tải driver từ Canon (khoảng 120 MB), cài đúng như Canon phát "
-"hành và thiết lập máy in."
+"Canon hỗ trợ mẫu này. Sau khi bạn đồng ý với điều khoản của Canon, Kiểm tra "
+"driver sẽ tải driver từ Canon (khoảng 120 MB), cài đúng như Canon phát hành "
+"và thiết lập máy in."
 
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/analysis.py:824
 msgid "Install Canon's driver"
@@ -1345,8 +1345,8 @@ msgid ""
 "for help with the button below."
 msgstr ""
 "Máy in Canon này dùng ngôn ngữ in riêng của Canon (CAPT), và cả captdriver "
-"lẫn driver Linux của Canon đều không hỗ trợ mẫu máy này. Hãy nhờ cộng đồng "
-"giúp bằng nút bên dưới."
+"lẫn driver Linux của Canon đều không hỗ trợ mẫu này. Hãy nhờ cộng đồng giúp "
+"bằng nút bên dưới."
 
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/analysis.py:831
 msgid "The printer has no driver"
@@ -1487,7 +1487,7 @@ msgstr "Báo cáo phần cứng"
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:262
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:286
 msgid "This computer"
-msgstr "Máy này"
+msgstr "Máy của bạn"
 
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/export.py:163
 #, python-brace-format
@@ -1844,8 +1844,7 @@ msgid ""
 "The driver also comes with Canon's software licence agreement, kept on this "
 "computer as %s."
 msgstr ""
-"Driver còn kèm theo thỏa thuận cấp phép phần mềm của Canon, được lưu trên "
-"máy này tại %s."
+"Driver còn kèm theo thỏa thuận cấp phép phần mềm của Canon, được lưu tại %s."
 
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/canon.py:73
 msgid "Canon's download page"
@@ -2037,7 +2036,7 @@ msgstr "Tìm hiểu về hw-probe"
 
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:218
 msgid "Send this computer's details"
-msgstr "Gửi kèm thông tin máy này"
+msgstr "Gửi kèm thông tin máy bạn"
 
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:223
 msgid ""
@@ -2561,7 +2560,7 @@ msgid ""
 "online: the profile is then made and attached for you."
 msgstr ""
 "Chép file sang máy có mạng, tải lên linux-hardware.org rồi gửi link cho "
-"VNLF. Hoặc khi máy này đã có mạng, hãy nhờ giúp đỡ lại: hồ sơ sẽ được tạo và "
+"VNLF. Hoặc chờ máy bạn có mạng rồi nhờ giúp đỡ lại: hồ sơ sẽ được tạo và "
 "đính kèm giúp bạn."
 
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/report.py:110
@@ -2673,7 +2672,7 @@ msgid ""
 "This computer keeps up to %d of your latest requests. Click one to open its "
 "page, where VNLF answers."
 msgstr ""
-"Máy này lưu tối đa %d yêu cầu gần nhất của bạn. Bấm vào một yêu cầu để mở "
+"Danh sách giữ tối đa %d yêu cầu gần nhất của bạn. Bấm vào một yêu cầu để mở "
 "trang của nó, nơi VNLF trả lời."
 
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/requests.py:169
@@ -2757,7 +2756,7 @@ msgstr ""
 
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:141
 msgid "This computer works well with CaramOS"
-msgstr "Máy này chạy tốt với CaramOS"
+msgstr "Máy bạn chạy tốt với CaramOS"
 
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:142
 msgid ""
@@ -2771,7 +2770,7 @@ msgstr ""
 #, python-format
 msgid ""
 "Checked %(kinds)d kinds of hardware; this computer has %(found)d of them."
-msgstr "Đã kiểm tra %(kinds)d nhóm phần cứng, máy này có %(found)d nhóm."
+msgstr "Đã kiểm tra %(kinds)d nhóm phần cứng, máy bạn có %(found)d nhóm."
 
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:158
 msgid ""
@@ -2898,7 +2897,7 @@ msgid ""
 "computer."
 msgstr ""
 "Chế độ demo: phần cứng giả lập (%s) để xem giao diện. Đây KHÔNG phải kết quả "
-"kiểm tra máy này."
+"kiểm tra máy bạn."
 
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/window.py:58
 msgid "Driver Check (demo)"

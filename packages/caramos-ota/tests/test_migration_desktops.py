@@ -30,6 +30,7 @@ CINNAMON_ONLY = {
     "20261124120000_desktop_icon_labels",
     "20261203100000_start_menu_search",
     "20261210120000_nemo_menu_spaces",
+    "20261212160000_theme_setup_first_login_only",
     "v1_0_7", "v1_0_8", "v1_0_10",
 }
 XFCE_ONLY = {"20261118090100_xfce_wallpapers", "20261119100200_lighten_xfce_session",

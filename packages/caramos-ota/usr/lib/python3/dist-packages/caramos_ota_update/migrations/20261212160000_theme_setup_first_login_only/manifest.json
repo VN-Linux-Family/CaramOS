@@ -1,0 +1,28 @@
+{
+  "schema": 2,
+  "unattended": "anytime",
+  "desktops": [
+    "cinnamon"
+  ],
+  "codename": "noble",
+  "channel": "stable",
+  "severity": "normal",
+  "size": "Lúc đăng nhập (dưới 1 MB)",
+  "size_en": "At login (under 1 MB)",
+  "title": "Phần đặt giao diện chỉ chạy ở lần đăng nhập đầu",
+  "summary": "Phần đặt giao diện CaramOS cho tài khoản mới giờ chỉ chạy ở lần đăng nhập đầu tiên, như dự định. Trước đây máy gọi nó ở mọi lần đăng nhập, rồi nó tự dừng ngay.",
+  "title_en": "The look setup runs at the first login only",
+  "summary_en": "CaramOS's look setup for a new account now runs at its first login only, as intended. It used to be started at every login and then stop at once.",
+  "release_notes_vi": [
+    "Phần đặt giao diện CaramOS (chủ đề, hình nền, phông chữ) cho mỗi tài khoản vẫn chạy ở lần đăng nhập đầu tiên. Trước đây máy gọi nó ở mọi lần đăng nhập vì tìm nhầm chỗ tệp đánh dấu; nó thấy mình đã chạy rồi nên dừng ngay. Giờ máy không gọi nó nữa.",
+    "Trang Khởi động cùng máy trong App Center không còn ghi nó là chạy mỗi lần đăng nhập.",
+    "Giao diện, hình nền và những gì bạn đã đổi vẫn giữ nguyên.",
+    "Có hiệu lực từ lần đăng nhập sau."
+  ],
+  "release_notes_en": [
+    "CaramOS's look setup (theme, wallpaper, fonts) for each account still runs at its first login. It used to be started at every login because the computer looked for its marker file in the wrong place; it saw it had run before and stopped at once. The computer no longer starts it.",
+    "The App Center's Startup apps page no longer says it starts at each login.",
+    "Your look, wallpaper and whatever you changed stay as they are.",
+    "Works from the next login."
+  ]
+}

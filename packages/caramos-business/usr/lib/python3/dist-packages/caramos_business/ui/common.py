@@ -19,7 +19,6 @@ from gi.repository import Adw, Gdk, Gio, GLib, GObject, Graphene, Gtk, Pango  # 
 from .. import DATA  # noqa: E402
 from ..i18n import _  # noqa: E402
 
-LOGO = Path("/usr/share/pixmaps/caramos-logo.png")
 APP_ID = "net.vietnamlinuxfamily.caramos.Business"
 # The app's icon (usr/share/icons/hicolor/scalable/apps): a briefcase with the CaramOS starfruit, as Driver Check has.
 ICON = "caramos-business"
@@ -179,7 +178,9 @@ def status_page(icon: str, title: str, description: str = "", *buttons: Gtk.Widg
 
 
 def logo(size: int) -> Gtk.Image:
-    image = Gtk.Image.new_from_file(str(LOGO)) if LOGO.is_file() else Gtk.Image.new_from_icon_name(ICON)
+    """The app's own icon for the intro of a first page (DESIGN.md), the one the menu and the taskbar show."""
+
+    image = Gtk.Image.new_from_icon_name(ICON)
     image.set_pixel_size(size)
     image.set_valign(Gtk.Align.START)
     return image

@@ -80,7 +80,7 @@ class MigrationRegistryTests(unittest.TestCase):
         catalog = discover_migrations()
         descriptors = {item.migration_id: item for item in catalog}
 
-        self.assertEqual(90, len(catalog))
+        self.assertEqual(91, len(catalog))
         self.assertNotIn("v1_0_13", descriptors)
         self.assertNotIn("v1_0_14", descriptors)
         self.assertEqual("1.0.12", latest_legacy_release(catalog))
@@ -166,6 +166,7 @@ class MigrationRegistryTests(unittest.TestCase):
                 "20261210190000_login_names_readable",
                 "20261210200000_whisker_favourites_fallback",
                 "20261211140000_xfce_file_dialogs_fit",
+                "20261212120000_computer_lab_veyon_4_11_7",
                 "20261212160000_theme_setup_first_login_only",
             ],
             timestamp_ids,
@@ -268,6 +269,7 @@ class MigrationRegistryTests(unittest.TestCase):
                 "20261210190000_login_names_readable",
                 "20261210200000_whisker_favourites_fallback",
                 "20261211140000_xfce_file_dialogs_fit",
+                "20261212120000_computer_lab_veyon_4_11_7",
                 "20261212160000_theme_setup_first_login_only",
             ],
             [item.migration_id for item in plan.migrations],
@@ -366,6 +368,7 @@ class MigrationRegistryTests(unittest.TestCase):
                 "20261210190000_login_names_readable",
                 "20261210200000_whisker_favourites_fallback",
                 "20261211140000_xfce_file_dialogs_fit",
+                "20261212120000_computer_lab_veyon_4_11_7",
                 "20261212160000_theme_setup_first_login_only",
             ],
             [item.migration_id for item in plan.migrations],

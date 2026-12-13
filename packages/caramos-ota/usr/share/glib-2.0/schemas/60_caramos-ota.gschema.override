@@ -38,3 +38,14 @@ show-thousands=true
 # stays: GTK saves it for that account.
 [org.gtk.Settings.FileChooser:XFCE]
 window-size=(880, 560)
+
+# System Monitor (gnome-system-monitor) moves its Resources graphs every 100 ms, GNOME's default, and reads new values
+# every tenth move: ten frames a second for the desktop while the tab is open. Without a graphics card driver the CPU
+# draws every frame: on a 2-CPU VM the open tab kept Cinnamon at 85-104 % of a CPU, System Monitor at 16-23 % and Xorg
+# at 7-10 % (13/12/2026), so the tool people open to see why the computer is slow made it slow, and its CPU graph
+# showed 70 %. Every 200 ms with 30 points the graphs still cover the last minute and the values change every 2 s:
+# Cinnamon 43-44 %, System Monitor 8-9 %, Xorg 3.5-4 %, half the CPU in all. An account that set the keys itself keeps
+# its choice.
+[org.gnome.gnome-system-monitor]
+graph-update-interval=200
+graph-data-points=30

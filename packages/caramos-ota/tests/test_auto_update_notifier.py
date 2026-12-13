@@ -298,13 +298,14 @@ class NotificationTests(unittest.TestCase):
 
 class PageTests(unittest.TestCase):
     def test_the_pages_have_the_switch(self) -> None:
-        self.assertIn("children.append(_auto_update_list(Gtk, Adw, auto_update))",
+        # Under the changes, beside Details on a large screen (_changes).
+        self.assertIn("extras = [_auto_update_list(Gtk, Adw, auto_update)] if auto_update is not None else []",
                       builder_source("build_update_page"))
         self.assertIn("_auto_update_list(Gtk, Adw, auto_update)", builder_source("build_no_update_page"))
         self.assertIn("extra=extra", builder_source("build_no_update_page"))
         page = builder_source("build_auto_updated_page")
-        self.assertIn("children.append(_auto_update_list(Gtk, Adw, auto_update))", page)
-        self.assertIn("return _page(Gtk, Adw, children, buttons, hint=hint)", page)
+        self.assertIn("extras = [_auto_update_list(Gtk, Adw, auto_update)] if auto_update is not None else []", page)
+        self.assertIn("return _page(Gtk, Adw, children, buttons, hint=hint, wide=wide)", page)
         # The switch is a row of a libadwaita boxed list: title, description, the control at the right.
         switch = builder_source("_auto_update_list")
         self.assertIn("Gtk.Switch(", switch)

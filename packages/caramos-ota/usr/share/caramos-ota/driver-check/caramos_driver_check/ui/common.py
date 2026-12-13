@@ -255,10 +255,33 @@ def section(title: str, child: Gtk.Widget, *, hint: str = "", description: str =
     return box
 
 
+# From WIDE_FROM px of window width (a maximized window on 1366x768 and up) the results page is WIDE_WIDTH wide, in two
+# columns: one 820 px column was a strip down the middle of a Full HD screen (owner, 7/12), and wider it would make
+# the lines too long to read.
+WIDE_FROM = 1200
+WIDE_WIDTH = 1100
+
+
 def clamp(child: Gtk.Widget, width: int = 820) -> Adw.Clamp:
     widget = Adw.Clamp(maximum_size=width, tightening_threshold=width - 200)
     widget.set_child(child)
     return widget
+
+
+def responsive(child: Gtk.Widget, clamps: list[Adw.Clamp], setters: list[tuple[Gtk.Widget, str, object]]):
+    """child in a libadwaita breakpoint bin: from WIDE_FROM px of window width, the clamps are WIDE_WIDTH wide and each
+    (widget, property, value) of setters applies."""
+
+    # A breakpoint bin needs a size of its own: the smallest window's, without the header bar and the bottom bar.
+    responsive_bin = Adw.BreakpointBin(child=child, width_request=360, height_request=200, vexpand=True)
+    wide = Adw.Breakpoint.new(Adw.BreakpointCondition.parse(f"min-width: {WIDE_FROM}px"))
+    for widget in clamps:
+        wide.add_setter(widget, "maximum-size", WIDE_WIDTH)
+        wide.add_setter(widget, "tightening-threshold", WIDE_WIDTH - 200)
+    for widget, name, value in setters:
+        wide.add_setter(widget, name, value)
+    responsive_bin.add_breakpoint(wide)
+    return responsive_bin
 
 
 def scrolled(child: Gtk.Widget) -> Gtk.ScrolledWindow:

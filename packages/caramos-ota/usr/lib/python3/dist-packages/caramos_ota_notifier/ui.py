@@ -34,6 +34,11 @@ SPINNER_SIZE = 32
 CONTENT_WIDTH = 560
 LINE_CHARS = 60
 SMALLEST = (380, 360)
+# From WIDE_FROM px of window width (a maximized window on 1366x768 and up), the update pages put the changes in two
+# lists side by side and the switch beside Details, in WIDE_WIDTH: one 560 px column was a strip down the middle of a
+# Full HD screen (owner, 7/12). Each list stays about as wide as the one column, so its lines stay as short.
+WIDE_FROM = 960
+WIDE_WIDTH = 1100
 
 STATUS_ICONS = {
     DONE: "emblem-ok-symbolic",
@@ -367,27 +372,43 @@ def _log_details(Gtk, text: str, *, fill: bool):
     return expander, view
 
 
-def _scrolled_body(Gtk, Adw):
-    """(scrolled window, body box) of a page: the text at CONTENT_WIDTH in the middle, 24 px margins and between
-    sections."""
+def _scrolled_body(Gtk, Adw, width: int = CONTENT_WIDTH):
+    """(scrolled window, body box, clamp) of a page: the text at width (CONTENT_WIDTH) in the middle, 24 px margins and
+    between sections."""
 
     body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=24, margin_top=24, margin_bottom=24,
                    margin_start=24, margin_end=24)
-    clamp = Adw.Clamp(maximum_size=CONTENT_WIDTH, tightening_threshold=CONTENT_WIDTH, child=body)
+    clamp = Adw.Clamp(maximum_size=width, tightening_threshold=width, child=body)
     scroll = Gtk.ScrolledWindow(vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER, child=clamp,
                                 min_content_height=120)
-    return scroll, body
+    return scroll, body, clamp
 
 
-def _page(Gtk, Adw, body_children: list, buttons: list, hint: str = ""):
+def _page(Gtk, Adw, body_children: list, buttons: list, hint: str = "", *, wide: list | None = None,
+          width: int = CONTENT_WIDTH):
     """A scrolled body over a fixed bar that is always visible: the hint at the left, the buttons at the right with the
-    main one last."""
+    main one last. The bar's content is as wide as the body's, so the buttons end where the text ends.
+
+    wide: (widget, property, value) to set while the window is at least WIDE_FROM wide; the body and the bar are then
+    WIDE_WIDTH wide. None: the page never changes its layout (width: its body's width).
+    """
 
     page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-    scroll, body = _scrolled_body(Gtk, Adw)
+    scroll, body, clamp = _scrolled_body(Gtk, Adw, width)
     for child in body_children:
         body.append(child)
-    page.append(scroll)
+    if wide is None:
+        page.append(scroll)
+    else:
+        # Adw.BreakpointBin needs a size of its own: the smallest window's, without the header bar and the action bar.
+        responsive = Adw.BreakpointBin(child=scroll, width_request=SMALLEST[0], height_request=120, vexpand=True)
+        breakpoint_ = Adw.Breakpoint.new(Adw.BreakpointCondition.parse(f"min-width: {WIDE_FROM}px"))
+        for name in ("maximum-size", "tightening-threshold"):
+            breakpoint_.add_setter(clamp, name, WIDE_WIDTH)
+        for widget, name, value in wide:
+            breakpoint_.add_setter(widget, name, value)
+        responsive.add_breakpoint(breakpoint_)
+        page.append(responsive)
     if buttons or hint:
         page.append(Gtk.Separator())
         bar = Gtk.Box(spacing=12)
@@ -405,8 +426,57 @@ def _page(Gtk, Adw, body_children: list, buttons: list, hint: str = ""):
         for button in buttons:
             button.set_valign(Gtk.Align.CENTER)
             bar.append(button)
-        page.append(bar)
+        # The action bar's padding stays on the whole width; its content is as wide as the body's text, inside the
+        # body's 24 px margins.
+        bar_width = width - 48
+        bar_clamp = Adw.Clamp(maximum_size=bar_width, tightening_threshold=bar_width, child=bar)
+        bar_clamp.add_css_class("action-bar")
+        bar.remove_css_class("action-bar")
+        if wide is not None:
+            for name in ("maximum-size", "tightening-threshold"):
+                breakpoint_.add_setter(bar_clamp, name, WIDE_WIDTH - 48)
+        page.append(bar_clamp)
     return page
+
+
+def _changes(Gtk, Adw, heading: str, changes: list[tuple[str, str, tuple[str, ...]]], extras: list):
+    """The changes of an update under heading, then extras (the Automatic updates switch, Details): (children, wide).
+
+    One boxed list, the extras under it; from WIDE_FROM, two boxed lists side by side (the first half of the changes,
+    then the rest) and the extras side by side under them. Rows hold only text, so the two layouts have rows of their
+    own; the extras, which have state, move between the two places.
+    changes: (title, description, CSS classes) of each row.
+    """
+
+    narrow = _section(Adw, heading, [_row(Adw, title, text, *classes) for title, text, classes in changes])
+    half = (len(changes) + 1) // 2
+    columns = Gtk.Box(spacing=24, homogeneous=True)
+    for part in (changes[:half], changes[half:]):
+        if part:
+            listbox = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE, valign=Gtk.Align.START)
+            listbox.add_css_class("boxed-list")
+            for title, text, classes in part:
+                listbox.append(_row(Adw, title, text, *classes))
+            columns.append(listbox)
+        else:
+            columns.append(Gtk.Box())   # an empty right column: a single change stays half as wide, its lines short
+    wide_section = Adw.PreferencesGroup(title=_escape(heading), visible=False)
+    wide_section.add(columns)
+    children = [narrow, wide_section]
+    wide = [(narrow, "visible", False), (wide_section, "visible", True)]
+    if extras:
+        below = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=24)
+        for extra in extras:
+            extra.set_valign(Gtk.Align.START)
+            below.append(extra)
+        wide += [(below, "orientation", Gtk.Orientation.HORIZONTAL), (below, "homogeneous", True)]
+        if len(extras) == 1:
+            # The same for a lone switch; the empty column shows only side by side.
+            empty = Gtk.Box(visible=False)
+            below.append(empty)
+            wide.append((empty, "visible", True))
+        children.append(below)
+    return children, wide
 
 
 @dataclass
@@ -468,7 +538,7 @@ def _status_page(Gtk, Adw, icon_name_: str, title: str, text: str, buttons: list
     extra: a widget under the buttons (the switch of the page that says CaramOS is up to date), where it does not
     push them off a small window. icon_name_ "": a spinner instead of the icon, while the window waits for something."""
 
-    scroll, body = _scrolled_body(Gtk, Adw)
+    scroll, body, _clamp = _scrolled_body(Gtk, Adw)
     status = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER, vexpand=True)
     if icon_name_:
         icon = Gtk.Image(icon_name=icon_name_, pixel_size=STATUS_ICON_SIZE, margin_bottom=24)
@@ -524,22 +594,22 @@ def build_update_page(update_info: dict[str, Any], on_accept, on_close, auto_upd
 
     Gtk, Adw, _glib = import_gtk()
     headline, sentence = update_intro(update_info)
-    rows = []
+    changes = []
     if is_security_update(update_info):
-        rows.append(_row(Adw, _("Security update"), _("It fixes a security problem. Update soon."), "warning"))
-    rows += [_row(Adw, title, description) for title, description in change_rows(update_info)]
-    children = [_intro(Gtk, headline, sentence), _section(Adw, _("What's new"), rows)]
-    if auto_update is not None:
-        children.append(_auto_update_list(Gtk, Adw, auto_update))
+        changes.append((_("Security update"), _("It fixes a security problem. Update soon."), ("warning",)))
+    changes += [(title, description, ()) for title, description in change_rows(update_info)]
+    extras = [_auto_update_list(Gtk, Adw, auto_update)] if auto_update is not None else []
     details = update_details(update_info)
     if details:
-        children.append(_details(Adw, details))
+        extras.append(_details(Adw, details))
+    sections, wide = _changes(Gtk, Adw, _("What's new"), changes, extras)
+    children = [_intro(Gtk, headline, sentence)] + sections
     later = _button(Gtk, _("Later"), on_close)
     buttons = [later, _button(Gtk, _("Update"), on_accept, suggested=True)]
     # The window would focus the first control in the page and scroll to it. Later takes the focus instead: the window
     # can open by itself at login, while someone types elsewhere.
     later.connect("map", lambda button: button.grab_focus())
-    return _page(Gtk, Adw, children, buttons, hint=_("You can keep using the computer while it updates."))
+    return _page(Gtk, Adw, children, buttons, hint=_("You can keep using the computer while it updates."), wide=wide)
 
 
 def _screen_dialog_size(*, max_width: int = 640, max_height: int = 700) -> tuple[int, int]:
@@ -571,7 +641,8 @@ def build_progress_page(update_info: dict[str, Any] | None = None):
     hint.set_margin_top(8)
     status.append(hint)
     details, log_view = _log_details(Gtk, "", fill=True)
-    page = _page(Gtk, Adw, [status, details], [])
+    # No paragraph here: the bar and the log take the width of the update pages on a large screen.
+    page = _page(Gtk, Adw, [status, details], [], wide=[])
     return page, progress, stage_lbl, log_view
 
 
@@ -641,10 +712,10 @@ def build_auto_updated_page(result: dict[str, Any], on_close, auto_update: AutoU
     update_info = result.get("update") or {}
     restart = bool(result.get("restart")) and on_restart is not None
     headline, sentence, hint = auto_updated_texts(result, can_restart=restart)
-    rows = [_row(Adw, title, description) for title, description in change_rows(update_info)]
-    children = [_intro(Gtk, headline, sentence), _section(Adw, _("What's new"), rows)]
-    if auto_update is not None:
-        children.append(_auto_update_list(Gtk, Adw, auto_update))
+    changes = [(title, description, ()) for title, description in change_rows(update_info)]
+    extras = [_auto_update_list(Gtk, Adw, auto_update)] if auto_update is not None else []
+    sections, wide = _changes(Gtk, Adw, _("What's new"), changes, extras)
+    children = [_intro(Gtk, headline, sentence)] + sections
     if restart:
         # Later takes the focus, so that Enter never restarts the computer by surprise.
         close = _button(Gtk, _("Later"), on_close)
@@ -653,4 +724,4 @@ def build_auto_updated_page(result: dict[str, Any], on_close, auto_update: AutoU
         close = _button(Gtk, _("Close"), on_close)
         buttons = [close]
     close.connect("map", lambda button: button.grab_focus())
-    return _page(Gtk, Adw, children, buttons, hint=hint)
+    return _page(Gtk, Adw, children, buttons, hint=hint, wide=wide)

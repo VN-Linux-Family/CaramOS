@@ -339,8 +339,11 @@ def scrolled(child: Gtk.Widget) -> Gtk.ScrolledWindow:
     return window
 
 
-def clamp(child: Gtk.Widget, width: int = 760) -> Adw.Clamp:
-    widget = Adw.Clamp(maximum_size=width, tightening_threshold=width - 120)
+def clamp(child: Gtk.Widget, width: int = 1000) -> Adw.Clamp:
+    """The column of a page. Up to 640 px it fills the window; then it grows more slowly, up to 1000 px in a maximized
+    window on a large screen, where 760 px was a strip down the middle (owner, 7/12)."""
+
+    widget = Adw.Clamp(maximum_size=width, tightening_threshold=640)
     widget.set_child(child)
     return widget
 

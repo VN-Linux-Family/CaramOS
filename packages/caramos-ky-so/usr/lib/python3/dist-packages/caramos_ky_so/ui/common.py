@@ -76,6 +76,55 @@ def page(*children: Gtk.Widget) -> Gtk.ScrolledWindow:
     return Gtk.ScrolledWindow(child=clamp, hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True)
 
 
+# From WIDE_FROM px of window width (a maximized window on 1366x768 and up) the signing form is WIDE_WIDTH wide, in two
+# columns: one 720 px column was a strip down the middle of a Full HD screen (owner, 7/12), and it needed scrolling
+# on a 768 px high screen.
+WIDE_FROM = 1000
+WIDE_WIDTH = 1100
+
+
+def form_page(intro: Gtk.Widget, left: list, right: list, bar: Gtk.Widget) -> Gtk.Box:
+    """A form: the intro, then the groups of left and of right one under the other, or side by side from WIDE_FROM px
+    of window width; under it the bar (the hint at the left, the main button at the right) in line with the groups."""
+
+    columns = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=24)
+    for groups in (left, right):
+        column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=24, valign=Gtk.Align.START)
+        for group in groups:
+            column.append(group)
+        columns.append(column)
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=24, margin_top=24, margin_bottom=24,
+                  margin_start=24, margin_end=24)
+    box.append(intro)
+    box.append(columns)
+    # No easing between the window's width and the clamp's (tightening threshold = maximum), so that the bar's
+    # clamp lines up at every width.
+    clamp = Adw.Clamp(maximum_size=720, tightening_threshold=720, child=box)
+    scroll = Gtk.ScrolledWindow(child=clamp, hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True)
+    # The bar's 24 px padding (style.css) matches the page's margins, so its clamp is the page's less 48 px.
+    bar_clamp = Adw.Clamp(maximum_size=720 - 48, tightening_threshold=720 - 48, child=bar)
+    bar_box = Gtk.Box()
+    bar_box.add_css_class("action-bar")
+    bar_clamp.set_hexpand(True)
+    bar_box.append(bar_clamp)
+
+    # A breakpoint bin needs a size of its own: about the smallest window's, without the header bar and the bar.
+    responsive = Adw.BreakpointBin(child=scroll, width_request=360, height_request=200, vexpand=True)
+    wide = Adw.Breakpoint.new(Adw.BreakpointCondition.parse(f"min-width: {WIDE_FROM}px"))
+    wide.add_setter(clamp, "maximum-size", WIDE_WIDTH)
+    wide.add_setter(clamp, "tightening-threshold", WIDE_WIDTH)
+    wide.add_setter(bar_clamp, "maximum-size", WIDE_WIDTH - 48)
+    wide.add_setter(bar_clamp, "tightening-threshold", WIDE_WIDTH - 48)
+    wide.add_setter(columns, "orientation", Gtk.Orientation.HORIZONTAL)
+    wide.add_setter(columns, "homogeneous", True)
+    responsive.add_breakpoint(wide)
+
+    form = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+    form.append(responsive)
+    form.append(bar_box)
+    return form
+
+
 def status_page(icon: str, title: str, description: str = "", *buttons: Gtk.Widget,
                 child: Optional[Gtk.Widget] = None) -> Adw.StatusPage:
     status = Adw.StatusPage(title=GLib.markup_escape_text(title), description=GLib.markup_escape_text(description))

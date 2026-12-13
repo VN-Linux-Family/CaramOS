@@ -129,7 +129,8 @@ class PageStructureTests(unittest.TestCase):
         # The action bar comes after the scrolled body, outside it; a status page has its buttons right under its
         # text, above the details, so they show at the smallest window size.
         page = builder_source("_page")
-        self.assertLess(page.index("page.append(scroll)"), page.index("page.append(bar)"))
+        self.assertLess(page.index("page.append(scroll)"), page.index("page.append(bar_clamp)"))
+        self.assertLess(page.index("page.append(responsive)"), page.index("page.append(bar_clamp)"))
         status = builder_source("_status_page")
         self.assertLess(status.index("status.append(row)"), status.index("_log_details(Gtk, detail"))
 
@@ -248,6 +249,95 @@ class SmallWindowLayoutTests(unittest.TestCase):
                 if name in ("update", "auto-updated"):
                     # In the fixed bar, not in the scrolled list of changes.
                     self.assertFalse(any(button["scrolled"] for button in page["buttons"]))
+
+
+WIDE_CHECK = textwrap.dedent(
+    """
+    import json, sys, time
+    from caramos_ota_notifier import ui
+    Gtk, Adw, GLib = ui.import_gtk()
+    if not Gtk.init_check():
+        print("SKIP"); sys.exit(0)
+    ui.apply_theme(Gtk, Adw)
+    long = "Như Win+V trên Windows: Super+V hiện những gì bạn sao chép gần đây ngay chỗ con trỏ chuột. " * 2
+    info = {"release": "1.4.0", "current_version": "1.3.11", "channel": "stable", "size": "CopyQ (~3 MB)",
+            "packages": [{"name": "Thay đổi %d" % n, "description": long} for n in range(5)]}
+    switch = ui.AutoUpdateSwitch(True, lambda wanted, finish: None)
+    context = GLib.MainContext.default()
+    result = {}
+    for width, height in ((1366, 720), (1920, 1032), (640, 700)):
+        window, stack = ui.build_update_window()
+        stack.add_named(ui.build_update_page(info, lambda: None, lambda: None, auto_update=switch), "update")
+        window.set_default_size(width, height)
+        window.present()
+        deadline = time.time() + 0.8
+        while time.time() < deadline:
+            while context.pending():
+                context.iteration(False)
+            time.sleep(0.01)
+        lists, rows, switches, buttons = [], [], [], []
+        def walk(widget):
+            if not widget.get_mapped():
+                return
+            _found, box = widget.compute_bounds(window)
+            where = [box.get_x(), box.get_x() + box.get_width(), box.get_y()]
+            if isinstance(widget, Gtk.ListBox) and widget.has_css_class("boxed-list"):
+                lists.append(where)
+            if isinstance(widget, Adw.ActionRow) and widget.get_title().startswith("Thay"):
+                rows.append(widget.get_title())
+            if isinstance(widget, Gtk.Switch):
+                switches.append(where)
+            if isinstance(widget, Gtk.Button) and widget.get_label() in ("Later", "Update"):
+                buttons.append(where)
+            child = widget.get_first_child()
+            while child is not None:
+                walk(child)
+                child = child.get_next_sibling()
+        walk(window.get_content())
+        result["%dx%d" % (width, height)] = {"width": window.get_width(), "lists": lists, "rows": rows,
+                                             "switches": switches, "buttons": buttons}
+        window.destroy()
+    print(json.dumps(result))
+    """
+)
+
+
+class LargeScreenLayoutTests(unittest.TestCase):
+    def test_two_columns_on_a_large_screen(self) -> None:
+        """A maximized window on 1366x768 or Full HD: the changes in two lists side by side, 1100 px in all, the bar's
+        buttons where the text ends; the default window keeps one 560 px list."""
+
+        env = dict(os.environ, PYTHONPATH=str(DIST), NO_AT_BRIDGE="1", GSK_RENDERER="cairo")
+        try:
+            run = subprocess.run([sys.executable, "-c", WIDE_CHECK], env=env, capture_output=True, text=True,
+                                 timeout=60)
+        except subprocess.TimeoutExpired:
+            self.skipTest("GTK did not answer")
+        if "No module named 'gi'" in run.stderr or "not available" in run.stderr \
+                or run.stdout.strip() == "SKIP" or "cannot open display" in run.stderr.lower():
+            self.skipTest("GTK 4 with a display is not available")
+        self.assertEqual(0, run.returncode, run.stderr[-2000:])
+        sizes = json.loads(run.stdout.strip().splitlines()[-1])
+        for size in ("1366x720", "1920x1032"):
+            with self.subTest(size=size):
+                found = sizes[size]
+                # Each change once, in reading order: the first three on the left, the other two on the right.
+                self.assertEqual(["Thay đổi %d" % n for n in range(5)], found["rows"])
+                changes, extras = found["lists"][:2], found["lists"][2:]
+                left, right = changes
+                self.assertEqual(left[2], right[2])   # side by side
+                self.assertLess(left[1], right[0])
+                self.assertEqual(1100 - 48, right[1] - left[0])   # WIDE_WIDTH inside the 24 px margins
+                self.assertEqual((found["width"] - (1100 - 48)) // 2, left[0])
+                self.assertEqual(2, len(extras))   # the switch beside Details
+                self.assertEqual(extras[0][2], extras[1][2])
+                self.assertEqual(right[1], found["buttons"][-1][1])   # Update ends where the text ends
+        narrow = sizes["640x700"]
+        self.assertEqual(["Thay đổi %d" % n for n in range(5)], narrow["rows"])
+        changes = narrow["lists"][0]
+        self.assertEqual(560 - 48, changes[1] - changes[0])
+        self.assertEqual(changes[1], narrow["buttons"][-1][1])
+        self.assertGreater(narrow["switches"][0][2], changes[2])
 
 
 class GtkImportTests(unittest.TestCase):

@@ -41,6 +41,7 @@ from .common import (
     link_button,
     notes_text,
     page_box,
+    responsive,
     scrolled,
     secondary,
     section,
@@ -73,22 +74,37 @@ class ResultsView(Gtk.Box):
 
         content = page_box()
         content.append(self._intro(report))
+        # What to do on the left and the hardware on the right on a large screen (common.WIDE_FROM); one column under
+        # it, as before.
+        actions = []
         if came_online and any(finding.area in {"wifi", "ethernet"} for finding in report.problems) \
                 and not report.needs_connection:
-            content.append(self._online_row())
+            actions.append(self._online_row())
         if report.needs_connection:
-            content.append(self._connect_section(report))
+            actions.append(self._connect_section(report))
 
         problems = [finding for finding in report.findings if finding.level in PROBLEM_LEVELS]
         suggestions = [finding for finding in report.findings if finding.level in (INFO, TIP)]
         if problems:
-            content.append(section(_("To do"), self._findings(problems),
+            actions.append(section(_("To do"), self._findings(problems),
                                    hint=ngettext("%d thing", "%d things", len(problems)) % len(problems)))
         if suggestions:
-            content.append(section(_("Suggestions"), self._findings(suggestions), hint=_("Optional")))
-        content.append(self._hardware(report))
+            actions.append(section(_("Suggestions"), self._findings(suggestions), hint=_("Optional")))
+        hardware, wide = self._hardware(report, two_lists=not actions)
+        if actions:
+            columns = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=24)
+            left = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=24, valign=Gtk.Align.START)
+            for widget in actions:
+                left.append(widget)
+            columns.append(left)
+            hardware.set_valign(Gtk.Align.START)
+            columns.append(hardware)
+            content.append(columns)
+            wide += [(columns, "orientation", Gtk.Orientation.HORIZONTAL), (columns, "homogeneous", True)]
+        else:
+            content.append(hardware)
 
-        view.set_content(scrolled(clamp(content)))
+        page = clamp(content)
         view.set_vexpand(True)
         self.append(view)
 
@@ -99,7 +115,9 @@ class ResultsView(Gtk.Box):
                                  lambda: on_install_all(installs), suggested=True)
         else:
             main = action_button(_("Close"), on_close, suggested=True)
-        self.append(bottom_bar(self._summary(report), self._detail(report), [report_button, main]))
+        bar = bottom_bar(self._summary(report), self._detail(report), [report_button, main])
+        view.set_content(responsive(scrolled(page), [page, bar.get_first_child()], wide))
+        self.append(bar)
 
     # Parts -----------------------------------------------------------------------------------
 
@@ -212,7 +230,10 @@ class ResultsView(Gtk.Box):
         if finding.notes:
             texts.append(secondary(notes_text(finding.notes), "paragraph"))
 
-        buttons = Gtk.Box(spacing=8)
+        # A flow box: in a narrow window, or in a column of a large one, the link goes under the button instead of
+        # making the page wider than the window.
+        buttons = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, column_spacing=8, row_spacing=8,
+                              max_children_per_line=4, halign=Gtk.Align.START)
         buttons.set_margin_top(8)
         first = True
         for action in finding.actions:
@@ -223,32 +244,54 @@ class ResultsView(Gtk.Box):
             if action.kind == INSTALL and not self.report.can_install(finding):
                 widget.set_sensitive(False)
                 widget.set_tooltip_text(_("Needs internet"))
+            widget.set_halign(Gtk.Align.START)   # its own width when it has a line to itself
             buttons.append(widget)
+            buttons.get_last_child().set_focusable(False)   # the button takes the focus, not its place in the box
             first = False
         if finding.link:
             link = link_button(_("This device on linux-hardware.org"), finding.link)
             if buttons.get_first_child() is None:
                 link.set_margin_start(-6)   # its text lines up with the paragraphs above
+            link.set_halign(Gtk.Align.START)
             buttons.append(link)
+            buttons.get_last_child().set_focusable(False)
         if buttons.get_first_child() is not None:
             texts.append(buttons)
         box.append(texts)
         return box
 
-    def _hardware(self, report: Report) -> Gtk.Widget:
+    def _hardware(self, report: Report, *, two_lists: bool = False) -> tuple[Gtk.Widget, list]:
+        """The hardware section, and the (widget, property, value) for a large screen: with two_lists (nothing to do
+        beside it), two lists side by side there, the first half of the areas and the rest, with rows of their own."""
+
+        def row(area) -> Adw.ActionRow:
+            widget = Adw.ActionRow(title=area_label(area.key), subtitle=area.summary)
+            widget.add_css_class("hardware-row")
+            if area.level == ABSENT:
+                widget.add_css_class("absent")
+            widget.add_prefix(icon(AREA_ICONS.get(area.key, AREA_ICONS["other"]), 20, "level-icon"))
+            widget.add_suffix(level_label(area.level))
+            return widget
+
         listbox = boxed_list()
         for area in report.areas:
-            row = Adw.ActionRow(title=area_label(area.key), subtitle=area.summary)
-            row.add_css_class("hardware-row")
-            if area.level == ABSENT:
-                row.add_css_class("absent")
-            row.add_prefix(icon(AREA_ICONS.get(area.key, AREA_ICONS["other"]), 20, "level-icon"))
-            row.add_suffix(level_label(area.level))
-            listbox.append(row)
+            listbox.append(row(area))
         box = section(_("Hardware on this computer"), listbox)
+        wide = []
+        if two_lists and len(report.areas) > 1:
+            half = (len(report.areas) + 1) // 2
+            columns = Gtk.Box(spacing=24, homogeneous=True, visible=False)
+            for part in (report.areas[:half], report.areas[half:]):
+                column = boxed_list()
+                column.set_valign(Gtk.Align.START)
+                for area in part:
+                    column.append(row(area))
+                columns.append(column)
+            box.append(columns)
+            wide = [(listbox, "visible", False), (columns, "visible", True)]
         if self.on_canon_network is not None:
             box.append(self._canon_network_row(self.on_canon_network))
-        return box
+        return box, wide
 
     @staticmethod
     def _canon_network_row(on_add: Callable[[], None]) -> Gtk.Widget:

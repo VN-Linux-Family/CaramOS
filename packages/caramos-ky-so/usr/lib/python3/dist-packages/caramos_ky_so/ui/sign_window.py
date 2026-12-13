@@ -19,7 +19,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk
 from .. import pkcs11, settings as settings_store, tsa
 from ..i18n import _, ngettext
 from ..pinhints import PIN_STATE, dialog_hint, empty_list_text
-from .common import day, label, open_folder, page, pdf_filter, pill, secondary, status_page
+from .common import day, form_page, label, open_folder, pdf_filter, pill, secondary, status_page
 
 PROBE_TIMEOUT = 20
 PACKAGE_PARENT = str(Path(__file__).resolve().parents[2])
@@ -130,13 +130,11 @@ class SignWindow(Adw.ApplicationWindow):
         self.hint = secondary(_("Choose the files and a certificate."), wrap=True)
         self.hint.set_hexpand(True)
         bar = Gtk.Box(spacing=12)
-        bar.add_css_class("action-bar")
         bar.append(self.hint)
         bar.append(self.sign_button)
 
-        form = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        form.append(page(intro, self.files_group, self.certs_group, stamp_group, time_group))
-        form.append(bar)
+        # What to sign and with what on the left, how the signature looks on the right (two columns on a large screen).
+        form = form_page(intro, [self.files_group, self.certs_group], [stamp_group, time_group], bar)
         self.stack.add_named(form, "form")
 
     def update_tsa_text(self) -> None:

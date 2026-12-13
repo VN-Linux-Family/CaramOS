@@ -1,3 +1,16 @@
+caramos-ky-so (0.1.1) noble; urgency=medium
+
+  * The look of the system: the system accent colour and libadwaita's
+    buttons instead of CaramOS's own green and font weights (CaramOS #152).
+  * Xfce: the Ký PDF and Kiểm tra chữ ký PDF windows show their own icon in
+    the taskbar instead of a grey gear; broken since 0.1.0 (#160).
+  * The signing form uses two columns on large screens and fits a 768 px
+    screen without scrolling (#166).
+  * cairo and no OpenGL in memory without a graphics driver or with at most
+    8.5 GiB, as CaramOS's other GTK 4 programs (#172).
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 13 Dec 2026 19:59:35 +0700
+
 caramos-ky-so (0.1.0) noble; urgency=medium
 
   * First release: "Kiểm tra chữ ký PDF" and "Ký PDF", the CaramOS entry of

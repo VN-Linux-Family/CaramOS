@@ -1,6 +1,7 @@
 {
   "schema": 2,
   "unattended": "anytime",
+  "if_installed": ["veyon-master"],
   "codename": "noble",
   "channel": "stable",
   "severity": "normal",

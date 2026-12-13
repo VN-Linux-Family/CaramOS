@@ -27,6 +27,8 @@ VERSION_RE = re.compile(r"^\d+(?:\.\d+){1,3}(?:[-+~][A-Za-z0-9.+:~_-]+)?$")
 ANYTIME = "anytime"
 NOBODY_LOGGED_IN = "nobody-logged-in"
 UNATTENDED_VALUES = (ANYTIME, NOBODY_LOGGED_IN)
+# A Debian package name, as in "if_installed".
+PACKAGE_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9+.-]+$")
 
 
 class MigrationRegistryError(RuntimeError):
@@ -61,6 +63,10 @@ class MigrationDescriptor:
     desktops: tuple[str, ...] = ()
     # When an automatic update may run it: ANYTIME or NOBODY_LOGGED_IN.
     unattended: str = NOBODY_LOGGED_IN
+    # Packages of which one must be installed for the migration to change anything (desktop.applies_here): Phòng
+    # máy's Veyon. Elsewhere the Update Center does not list it and it is no update by itself; the runner still runs
+    # it, and its code finds nothing to do. Empty: every computer.
+    if_installed: tuple[str, ...] = ()
 
     @property
     def legacy(self) -> bool:
@@ -244,6 +250,10 @@ def _descriptor(directory: Path) -> MigrationDescriptor:
     unattended = raw.get("unattended", NOBODY_LOGGED_IN)
     if unattended not in UNATTENDED_VALUES:
         raise MigrationRegistryError(f"unattended in {manifest_path} must be one of {', '.join(UNATTENDED_VALUES)}")
+    if_installed = raw.get("if_installed", [])
+    if not (isinstance(if_installed, list)
+            and all(isinstance(item, str) and PACKAGE_NAME_RE.fullmatch(item) for item in if_installed)):
+        raise MigrationRegistryError(f"if_installed in {manifest_path} must be a list of package names")
     return MigrationDescriptor(
         migration_id=migration_id,
         release=release,
@@ -267,6 +277,7 @@ def _descriptor(directory: Path) -> MigrationDescriptor:
         size_en=str(raw.get("size_en") or ""),
         desktops=tuple(desktops),
         unattended=unattended,
+        if_installed=tuple(if_installed),
     )
 
 

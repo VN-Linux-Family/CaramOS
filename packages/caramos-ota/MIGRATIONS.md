@@ -59,6 +59,12 @@ Quy tắc:
   báo "Bản cập nhật bảo mật" ở đầu danh sách, khi bất kỳ migration nào đang chờ có mức này. Các mức khác chỉ chọn
   `title` đại diện cho cả bản cập nhật, dùng trong lời nhắn và nhật ký gửi kèm khi nhờ hỗ trợ.
 
+- `desktops` (`["cinnamon"]` hoặc `["xfce"]`): migration chỉ dành cho một bản. Bản kia không coi nó là bản cập
+  nhật, không liệt kê nó; runner ghi nó là đã xong mà không chạy.
+- `if_installed` (danh sách tên gói): migration chỉ đổi gì đó trên máy có ít nhất một gói trong danh sách, ví dụ các
+  lần nâng Veyon của Phòng máy (`["libveyon-core"]`). Máy không có gói nào trong đó không coi nó là bản cập nhật, và
+  Trung tâm cập nhật không liệt kê tên, ghi chú hay dung lượng của nó. Runner vẫn chạy nó cùng bản cập nhật kế tiếp,
+  nên `migration.py` phải tự kiểm tra và không làm gì khi thiếu gói.
 - Không thêm `release`, `version`, `from_version`, `to_version` vào manifest schema 2.
 - Không thêm command, shell script inline, URL tải `.deb`, hoặc package list điều khiển runtime vào manifest.
 - Manifest chỉ phục vụ UI/log/check metadata.

@@ -16,7 +16,7 @@ from . import package_scripts
 from .errors import OtaError
 from .logging_utils import current_log_file, log_error, log_info, log_warn, now_iso, print_fail, print_ok
 from .manifest import manifest_for_plan, resolve_update_plan, version_entries, version_only_update
-from caramos_ota_update.desktop import applies
+from caramos_ota_update.desktop import applies_here
 from caramos_ota_update.registry import version_lt
 from .models import Manifest, ReleaseInfo, UpdatePackage
 from .state import save_state
@@ -302,7 +302,8 @@ def detect_updates(
     # Only what changes this edition is an update (Cinnamon's calendar is not one on the Xfce edition). The runner
     # records the other edition's migrations as done with the next update of this one. Up to 1.5.2-0caramos7 they
     # counted when nothing else waited: every Cinnamon computer showed Xfce's "notifications at the bottom right" as
-    # an update, and with automatic updates on its users were told "CaramOS was updated" for it.
+    # an update, and with automatic updates on its users were told "CaramOS was updated" for it. The same for a change
+    # only some computers have something to do with ("if_installed": Phòng máy's Veyon upgrades, desktop.applies_here).
     updates = [
         UpdatePackage(
             name=item.title,
@@ -314,7 +315,7 @@ def detect_updates(
             description_en=item.summary_en,
         )
         for item in plan.migrations
-        if applies(item.desktops)
+        if applies_here(item)
     ]
     target_newer = version_lt(release_info.version, manifest.release)
     if target_newer and not updates:

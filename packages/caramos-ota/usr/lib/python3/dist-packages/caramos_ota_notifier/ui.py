@@ -452,12 +452,14 @@ def _changes(Gtk, Adw, heading: str, changes: list[tuple[str, str, tuple[str, ..
     half = (len(changes) + 1) // 2
     columns = Gtk.Box(spacing=24, homogeneous=True)
     for part in (changes[:half], changes[half:]):
-        listbox = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE, valign=Gtk.Align.START)
-        listbox.add_css_class("boxed-list")
-        for title, text, classes in part:
-            listbox.append(_row(Adw, title, text, *classes))
-        listbox.set_visible(bool(part))
-        columns.append(listbox)
+        if part:
+            listbox = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE, valign=Gtk.Align.START)
+            listbox.add_css_class("boxed-list")
+            for title, text, classes in part:
+                listbox.append(_row(Adw, title, text, *classes))
+            columns.append(listbox)
+        else:
+            columns.append(Gtk.Box())   # an empty right column: a single change stays half as wide, its lines short
     wide_section = Adw.PreferencesGroup(title=_escape(heading), visible=False)
     wide_section.add(columns)
     children = [narrow, wide_section]
@@ -467,8 +469,13 @@ def _changes(Gtk, Adw, heading: str, changes: list[tuple[str, str, tuple[str, ..
         for extra in extras:
             extra.set_valign(Gtk.Align.START)
             below.append(extra)
-        children.append(below)
         wide += [(below, "orientation", Gtk.Orientation.HORIZONTAL), (below, "homogeneous", True)]
+        if len(extras) == 1:
+            # The same for a lone switch; the empty column shows only side by side.
+            empty = Gtk.Box(visible=False)
+            below.append(empty)
+            wide.append((empty, "visible", True))
+        children.append(below)
     return children, wide
 
 

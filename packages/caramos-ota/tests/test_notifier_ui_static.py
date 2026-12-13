@@ -265,9 +265,10 @@ WIDE_CHECK = textwrap.dedent(
     switch = ui.AutoUpdateSwitch(True, lambda wanted, finish: None)
     context = GLib.MainContext.default()
     result = {}
-    for width, height in ((1366, 720), (1920, 1032), (640, 700)):
+    one = dict(info, packages=info["packages"][:1], size="")
+    for width, height, update in ((1366, 720, info), (1920, 1032, info), (640, 700, info), (1366, 721, one)):
         window, stack = ui.build_update_window()
-        stack.add_named(ui.build_update_page(info, lambda: None, lambda: None, auto_update=switch), "update")
+        stack.add_named(ui.build_update_page(update, lambda: None, lambda: None, auto_update=switch), "update")
         window.set_default_size(width, height)
         window.present()
         deadline = time.time() + 0.8
@@ -338,6 +339,12 @@ class LargeScreenLayoutTests(unittest.TestCase):
         self.assertEqual(560 - 48, changes[1] - changes[0])
         self.assertEqual(changes[1], narrow["buttons"][-1][1])
         self.assertGreater(narrow["switches"][0][2], changes[2])
+        # One change and the switch: each in the left column, as wide as a column, not the whole page.
+        alone = sizes["1366x721"]
+        self.assertEqual(["Thay đổi 0"], alone["rows"])
+        column = (1100 - 48 - 24) // 2
+        for found in alone["lists"]:
+            self.assertEqual(column, found[1] - found[0])
 
 
 class GtkImportTests(unittest.TestCase):

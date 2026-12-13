@@ -26,6 +26,8 @@ LAUNCHER_DIRS = (
 )
 # Tùy biến (caramos-looks) ships later, in caramos-ota; its launcher joins the folder when it appears.
 NOT_YET_SHIPPED = {"caramos-customize.desktop"}
+# caramos-ota's source package alone (Launchpad builds it from its tarball) has none of the other folders above.
+WHOLE_REPOSITORY = (REPO / "config/includes.chroot").is_dir()
 
 
 def desktop_entry(path: Path) -> configparser.SectionProxy:
@@ -91,6 +93,8 @@ class CaramOSFolderTests(unittest.TestCase):
         for name in sorted(names - NOT_YET_SHIPPED):
             if name.startswith("caramos-app-center") and not app_center.is_dir():
                 continue   # the submodule is not checked out
+            if name not in found and not WHOLE_REPOSITORY:
+                continue   # another package's launcher, not in caramos-ota's source package
             with self.subTest(launcher=name):
                 self.assertTrue(name in found, f"no launcher {name} in this repository")
                 self.assertTrue(visible(desktop_entry(found[name])), f"{name} is hidden, it never shows in the folder")

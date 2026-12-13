@@ -571,9 +571,12 @@ make docker-release VERSION=x.y.z
 
 ### Quy trình release
 
-Workflow CI nằm ở [.github/workflows/build.yml](.github/workflows/build.yml).
+Workflow CI nằm ở [.github/workflows/pr-checks.yml](.github/workflows/pr-checks.yml) và
+[.github/workflows/build.yml](.github/workflows/build.yml).
 
-- Push/PR vào branch `main` hoặc `develop`: build dev ISO bằng `./build.sh`.
+- PR vào `main`: chạy các kiểm tra nhanh (test, migration, dựng các gói `.deb`), vài phút, chưa dựng ISO.
+- Push vào branch `main` hoặc `develop`: build dev ISO bằng `./build.sh`. Trước khi gắn tag phát hành, hai bản
+  dựng ISO mới nhất của `main` phải xanh.
 - Push tag `v*`: kiểm tra tag khớp `CARAMOS_VERSION`, build release bằng `./build.sh --release`, tạo
   `SHA256SUMS`, đưa ISO lên SourceForge và tạo GitHub Release có link tải.
 

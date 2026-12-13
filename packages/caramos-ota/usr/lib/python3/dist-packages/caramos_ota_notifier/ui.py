@@ -222,10 +222,18 @@ def waiting_text(reason: str) -> str:
     return texts.get(reason, "")
 
 
-def auto_updated_texts(result: dict[str, Any]) -> tuple[str, str, str]:
-    """Title, sentence and hint of the page of what an automatic update installed."""
+def auto_updated_texts(result: dict[str, Any], *, can_restart: bool = False) -> tuple[str, str, str]:
+    """Title, sentence and hint of the page of what an automatic update installed.
 
-    hint = _("Restart to finish.") if result.get("restart") else _("Some changes show after you log in again.")
+    can_restart: the page has a Restart button, so the hint also asks to save first, as Driver Check does.
+    """
+
+    if result.get("restart"):
+        hint = _("Restart to finish.")
+        if can_restart:
+            hint = " ".join((hint, _("Save your work first.")))
+    else:
+        hint = _("Some changes show after you log in again.")
     return done_title(result.get("update") or {}), _("CaramOS installed this update by itself."), hint
 
 
@@ -620,17 +628,29 @@ def build_no_update_page(status: dict[str, str] | None, on_close, auto_update: A
                         [_button(Gtk, _("Close"), on_close, pill=True)], extra=extra)
 
 
-def build_auto_updated_page(result: dict[str, Any], on_close, auto_update: AutoUpdateSwitch | None = None):
+def build_auto_updated_page(result: dict[str, Any], on_close, auto_update: AutoUpdateSwitch | None = None,
+                            on_restart=None):
     """Build the page of what an automatic update installed ("See what's new" in its notification): the version, the
-    changes, the switch, and in the action bar whether a restart or the next login finishes it."""
+    changes, the switch, and in the action bar whether a restart or the next login finishes it.
+
+    on_restart: restart the computer (app.restart_computer). When the update needs a restart, the bar then has Later
+    and Restart, as Driver Check's after a driver; up to 1.5.4.7 it said "Restart to finish." over a lone Close.
+    """
 
     Gtk, Adw, _glib = import_gtk()
     update_info = result.get("update") or {}
-    headline, sentence, hint = auto_updated_texts(result)
+    restart = bool(result.get("restart")) and on_restart is not None
+    headline, sentence, hint = auto_updated_texts(result, can_restart=restart)
     rows = [_row(Adw, title, description) for title, description in change_rows(update_info)]
     children = [_intro(Gtk, headline, sentence), _section(Adw, _("What's new"), rows)]
     if auto_update is not None:
         children.append(_auto_update_list(Gtk, Adw, auto_update))
-    close = _button(Gtk, _("Close"), on_close)
+    if restart:
+        # Later takes the focus, so that Enter never restarts the computer by surprise.
+        close = _button(Gtk, _("Later"), on_close)
+        buttons = [close, _button(Gtk, _("Restart"), on_restart, suggested=True)]
+    else:
+        close = _button(Gtk, _("Close"), on_close)
+        buttons = [close]
     close.connect("map", lambda button: button.grab_focus())
-    return _page(Gtk, Adw, children, [close], hint=hint)
+    return _page(Gtk, Adw, children, buttons, hint=hint)

@@ -221,7 +221,7 @@ def main(argv: list[str] | None = None) -> int:
             page = ui.build_update_page(update, lambda: print("Update pressed"), close, auto_update=switch)
         elif args.page in ("auto-updated", "auto-restart"):
             page = ui.build_auto_updated_page(auto_result(update, "done", restart=args.page == "auto-restart"), close,
-                                              auto_update=switch)
+                                              auto_update=switch, on_restart=lambda: print("Restart pressed"))
         elif args.page == "auto-failed":
             result = auto_result(update, "failed")
             page = ui.build_result_page(app.FAILED, app.auto_update_ui.failure_detail(result), close,

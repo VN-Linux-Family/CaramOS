@@ -25,6 +25,12 @@ case "$1" in
         # Files (Nemo): right-click > "Mới" > "Thư mục" from the next login (see the script).
         /usr/share/caramos-ota/nemo-menu/caramos-nemo-menu || true
 
+        # Flathub's video players keep GTK's OpenGL renderer where the session draws GTK 4 with cairo
+        # (/etc/X11/Xsession.d/90caramos-gtk4-renderer, caramos_ota/opengl_apps.py).
+        if [ "${DPKG_ROOT:-/}" = / ]; then
+            python3 -I -m caramos_ota.opengl_apps || true
+        fi
+
         # The office defaults of 1.4.0 and 1.5.0 (see preinst): delete the unchanged /etc/xdg/mimeapps.list that
         # preinst moved aside, and the copy of that list a failed configure left (the .dpkg-new file of ticket H-1207).
         # The checksum is that list's; any other file stays.

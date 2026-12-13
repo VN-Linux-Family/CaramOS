@@ -64,7 +64,7 @@ def import_gtk(program: str = "caramos-ota-notifier"):
     window (its WM_CLASS), set before GTK starts, which the taskbar matches to the menu entry's StartupWMClass.
     """
 
-    from caramos_ota import gtk_renderer
+    from caramos_ota import gl_off, gtk_renderer
 
     gtk_renderer.apply()
     import gi
@@ -75,7 +75,8 @@ def import_gtk(program: str = "caramos-ota-notifier"):
     gi.require_version("Gtk", "4.0")
     gi.require_version("Gdk", "4.0")
     gi.require_version("Adw", "1")
-    from gi.repository import Adw, GLib, Gtk
+    with gl_off.while_gtk_opens():   # and then no OpenGL in memory either
+        from gi.repository import Adw, GLib, Gtk
 
     return Gtk, Adw, GLib
 

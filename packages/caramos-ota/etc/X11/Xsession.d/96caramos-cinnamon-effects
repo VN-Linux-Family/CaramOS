@@ -1,0 +1,13 @@
+# This file is sourced by Xsession(5), not executed.
+# CaramOS: on a computer without a graphics card driver the CPU draws the desktop, every frame of Cinnamon's animations
+# included; Muffin 6.6 does not see that and leaves them on. Turned off once per account before Cinnamon starts, as
+# Cinnamon itself would; Settings can turn them on again (caramos_ota/cinnamon_effects.py). After
+# 95dbus_update-activation-env, so the settings reach dconf through this session's bus. Cinnamon sessions only: LightDM
+# sets DESKTOP_SESSION=cinnamon here; XDG_CURRENT_DESKTOP comes later, from cinnamon-session.
+case "${XDG_CURRENT_DESKTOP:-}:${DESKTOP_SESSION:-}" in
+  *[Cc]innamon*)
+    if [ -x /usr/share/caramos-ota/login/caramos-cinnamon-effects ]; then
+      timeout 10 /usr/share/caramos-ota/login/caramos-cinnamon-effects </dev/null || true
+    fi
+    ;;
+esac

@@ -1,0 +1,78 @@
+Description: Show the right icon for apps installed while the panel runs
+ An app installed after the panel started could get a grey button: the
+ generic application icon, or the missing-icon picture, until the panel
+ restarted.
+ .
+ - The desktop entries are read again from all the application directories
+   when they change, but the list of these directories was made once at
+   startup. A directory created later, such as
+   ~/.local/share/flatpak/exports/share/applications at the first per-user
+   Flatpak app, was never read. Make the list again before reading.
+ - GtkIconTheme only notices new icons when a theme directory itself
+   changes. An icon added to an existing directory, such as
+   ~/.local/share/icons/hicolor/48x48/apps, stayed missing for a group
+   made afterwards. When a group's icon is not in the icon theme, read
+   the icon theme again (once for all the groups drawn at the same time).
+Author: Vietnam Linux Family <developer@vietnamlinuxfamily.net>
+Forwarded: no
+Last-Update: 2026-12-13
+---
+--- a/src/AppInfos.cpp
++++ b/src/AppInfos.cpp
+@@ -194,6 +194,10 @@
+ 					mAppInfoIds.clear();
+ 					mAppInfoNames.clear();
+ 					mAppInfoWMClasses.clear();
++					// application directories may have been created since the last scan
++					// (e.g. the first user-wide Flatpak app)
++					mXdgDataDirs.clear();
++					findXDGDirectories();
+ 					loadXDGDirectories();
+ 					Dock::drawGroups();
+ 				}),
+--- a/src/Group.cpp
++++ b/src/Group.cpp
+@@ -10,6 +10,32 @@
+ static GtkTargetEntry entries[1] = {{(gchar*)"application/docklike_group", 0, 0}};
+ static GtkTargetList* targetList = gtk_target_list_new(entries, 1);
+ 
++// The icon theme only notices new icons when a theme directory itself changes, so the icon
++// of an app installed after the panel started can be missing: read the icon theme again
++static void reloadIconThemeIfMissing(const gchar* iconName)
++{
++	static bool reloaded = false;
++	GtkIconTheme* iconTheme = gtk_icon_theme_get_default();
++
++	// one reload is enough for all the groups drawn at once
++	if (reloaded || gtk_icon_theme_has_icon(iconTheme, iconName))
++		return;
++
++	reloaded = true;
++	g_idle_add(
++		+[](gpointer data) -> gboolean {
++			reloaded = false;
++			return G_SOURCE_REMOVE;
++		},
++		nullptr);
++
++	gchar** path;
++	gint nElements;
++	gtk_icon_theme_get_search_path(iconTheme, &path, &nElements);
++	gtk_icon_theme_set_search_path(iconTheme, (const gchar**)path, nElements);
++	g_strfreev(path);
++}
++
+ Group::Group(std::shared_ptr<AppInfo> appInfo, bool pinned) : mGroupMenu(this)
+ {
+ 	mIconPixbuf = nullptr;
+@@ -191,7 +217,10 @@
+ 		if (mAppInfo->icon[0] == '/' && g_file_test(mAppInfo->icon.c_str(), G_FILE_TEST_IS_REGULAR))
+ 			mIconPixbuf = gdk_pixbuf_new_from_file(mAppInfo->icon.c_str(), nullptr);
+ 		else
++		{
++			reloadIconThemeIfMissing(mAppInfo->icon.c_str());
+ 			gtk_image_set_from_icon_name(GTK_IMAGE(mImage), mAppInfo->icon.c_str(), GTK_ICON_SIZE_BUTTON);
++		}
+ 	}
+ 	else
+ 		gtk_image_set_from_icon_name(GTK_IMAGE(mImage), "application-x-executable", GTK_ICON_SIZE_BUTTON);

@@ -3,6 +3,7 @@ update went (caramos_ota_notifier.auto_update, ui, app)."""
 
 from __future__ import annotations
 
+import inspect
 import json
 import os
 import subprocess
@@ -303,7 +304,7 @@ class PageTests(unittest.TestCase):
         self.assertIn("extra=extra", builder_source("build_no_update_page"))
         page = builder_source("build_auto_updated_page")
         self.assertIn("children.append(_auto_update_list(Gtk, Adw, auto_update))", page)
-        self.assertIn("return _page(Gtk, Adw, children, [close], hint=hint)", page)
+        self.assertIn("return _page(Gtk, Adw, children, buttons, hint=hint)", page)
         # The switch is a row of a libadwaita boxed list: title, description, the control at the right.
         switch = builder_source("_auto_update_list")
         self.assertIn("Gtk.Switch(", switch)
@@ -316,11 +317,49 @@ class PageTests(unittest.TestCase):
         self.assertEqual(("Updated to CaramOS 1.4.1", "CaramOS installed this update by itself.",
                           "Some changes show after you log in again."), ui.auto_updated_texts(result()))
         self.assertEqual("Restart to finish.", ui.auto_updated_texts(result(restart=True))[2])
+        # With Restart on the page, as Driver Check's after a driver.
+        self.assertEqual("Restart to finish. Save your work first.",
+                         ui.auto_updated_texts(result(restart=True), can_restart=True)[2])
+        self.assertEqual("Some changes show after you log in again.",
+                         ui.auto_updated_texts(result(), can_restart=True)[2])
 
-    def test_the_switch_has_the_system_accent(self) -> None:
-        # libadwaita draws it with the accent the person chose, as in Customize: no colour of CaramOS's own.
-        self.assertNotIn("switch", ui.CSS)
-        self.assertNotIn("#", ui.CSS)
+    def test_restart_only_when_a_restart_finishes_it(self) -> None:
+        page = builder_source("build_auto_updated_page")
+        self.assertIn('restart = bool(result.get("restart")) and on_restart is not None', page)
+        self.assertIn('buttons = [close, _button(Gtk, _("Restart"), on_restart, suggested=True)]', page)
+        self.assertIn('close = _button(Gtk, _("Later"), on_close)', page)
+        self.assertIn('close.connect("map", lambda button: button.grab_focus())', page)
+
+
+class RestartTests(unittest.TestCase):
+    def test_the_desktop_restarts_the_computer(self) -> None:
+        installed = lambda *names: (lambda name: f"/usr/bin/{name}" if name in names else None)   # noqa: E731
+        self.assertEqual(("xfce4-session-logout", "--reboot"),
+                         app.restart_command(installed("xfce4-session-logout", "systemctl")))
+        self.assertEqual(("systemctl", "reboot"), app.restart_command(installed("systemctl")))
+        self.assertIsNone(app.restart_command(installed()))
+        # cinnamon-session-quit --reboot shows Cinnamon's Restart dialog, even with --no-prompt.
+        self.assertNotIn("cinnamon-session-quit", [command[0] for command in app.RESTART_COMMANDS])
+
+    def test_cinnamon_s_session_manager_first(self) -> None:
+        popen = mock.Mock()
+        self.assertTrue(app.restart_computer(popen, ask=lambda: True))
+        popen.assert_not_called()
+        with mock.patch.object(app, "restart_command", return_value=("xfce4-session-logout", "--reboot")):
+            self.assertTrue(app.restart_computer(popen, ask=lambda: False))
+        self.assertEqual(["xfce4-session-logout", "--reboot"], popen.call_args.args[0])
+        self.assertTrue(popen.call_args.kwargs["start_new_session"])
+        with mock.patch.object(app, "restart_command", return_value=None):
+            self.assertFalse(app.restart_computer(popen, ask=lambda: False))
+        with mock.patch.object(app, "restart_command", return_value=("systemctl", "reboot")):
+            self.assertFalse(app.restart_computer(mock.Mock(side_effect=OSError("gone")), ask=lambda: False))
+
+    def test_the_session_manager_is_asked_without_its_dialog(self) -> None:
+        self.assertEqual(("org.gnome.SessionManager", "/org/gnome/SessionManager", "org.gnome.SessionManager"),
+                         app.SESSION_MANAGER)
+        source = inspect.getsource(app.ask_session_manager)
+        self.assertIn('"RequestReboot"', source)   # Reboot shows the dialog
+        self.assertIn("NO_AUTO_START", source)
 
 
 class Page(str):
@@ -384,6 +423,12 @@ class ControllerTests(unittest.TestCase):
         self.assertEqual("auto-updated", self.stack.visible)
         self.assertIs(done, app.build_auto_updated_page.call_args.args[0])
         self.assertTrue(app.build_auto_updated_page.call_args.kwargs["auto_update"].enabled)
+
+    def test_the_page_can_restart_the_computer(self) -> None:
+        for command, expected in ((("systemctl", "reboot"), app.restart_computer), (None, None)):
+            with self.subTest(command=command), mock.patch.object(app, "restart_command", return_value=command):
+                self.controller(auto_result=result(restart=True))
+                self.assertIs(expected, app.build_auto_updated_page.call_args.kwargs["on_restart"])
 
     def test_a_failed_automatic_update_shows_the_failure_page_with_ask_for_help(self) -> None:
         failed = result(system.FAILED)

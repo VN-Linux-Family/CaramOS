@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-PRODUCT_VERSION = "1.5.4.8"
+PRODUCT_VERSION = "1.5.4.9"
 
 # What each recent version changes besides its migrations: a version that changes CaramOS's own programs, such as a
 # hotfix (docs/release-version-tracking.md). Newest first: (version, title_vi, title_en, notes_vi, notes_en).
@@ -12,6 +12,34 @@ PRODUCT_VERSION = "1.5.4.8"
 # shows these rows instead of "Thông tin phiên bản". Add an entry with each such version, keep the ones computers
 # still update from, and drop older ones. tools/prepare-release.py changes only PRODUCT_VERSION.
 RELEASE_HISTORY: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], ...] = (
+    (
+        "1.5.4.9",
+        "Máy tự cài bản vá của Ubuntu, Firefox và kernel",
+        "The computer installs Ubuntu, Firefox and kernel fixes by itself",
+        (
+            "Trước đây Trình quản lý cập nhật của Linux Mint giữ lại các bản vá của Ubuntu, nên nhiều máy chưa nhận "
+            "được bản vá bảo mật, Firefox mới hay kernel mới. Từ bản này, mỗi ngày một lần CaramOS tự cài các bản "
+            "vá đó khi máy đang cắm sạc. Lần đầu máy chỉ cài bản vá bảo mật trước, phần còn lại cài dần trong vài "
+            "ngày sau.",
+            "Trung tâm cập nhật có thêm công tắc Tự cài bản vá hệ thống, bật sẵn. Tắt đi thì máy không tự cài nữa.",
+            "Cài kernel mới xong, máy báo khởi động lại khi tiện và có nút Khởi động lại. Máy không bao giờ tự khởi "
+            "động lại.",
+            "Trình quản lý cập nhật của Linux Mint không còn chạy nền và không còn trong menu, máy đỡ được khoảng "
+            "50 MB RAM.",
+        ),
+        (
+            "Linux Mint's Update Manager used to hold back Ubuntu's fixes, so many computers had not received "
+            "security fixes, a new Firefox or a new kernel. From this version CaramOS installs them once a day, while "
+            "the computer is plugged in. The first time it installs the security fixes first, the rest over the next "
+            "few days.",
+            "The Update Center gets an \"Install system fixes automatically\" switch, on by default. Turned off, the "
+            "computer stops installing them by itself.",
+            "After a new kernel, the computer says to restart when convenient and shows a Restart button. It never "
+            "restarts by itself.",
+            "Linux Mint's Update Manager no longer runs in the background or shows in the menu, which saves about 50 "
+            "MB of memory.",
+        ),
+    ),
     (
         "1.5.4.8",
         "Thư mục CaramOS trong menu Start, máy chưa có driver card đồ họa chạy nhẹ hơn",

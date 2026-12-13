@@ -1,0 +1,12 @@
+# Started by caramos-ota-reboot-notice.path: "Đã cài bản cập nhật hệ thống" with "Khởi động lại", once per kernel
+# release and user; what the user has not seen also comes at login (caramos-ota-notifier --autostart). Never restarts
+# by itself.
+[Unit]
+Description=CaramOS: tell the user a system update needs a restart
+# Only in a desktop session: not for a user logged in over SSH alone.
+ConditionEnvironment=|DISPLAY
+ConditionEnvironment=|WAYLAND_DISPLAY
+
+[Service]
+Type=exec
+ExecStart=/usr/bin/caramos-ota-notifier --reboot-notice

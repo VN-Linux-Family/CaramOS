@@ -1,8 +1,9 @@
 """The Update Center's side of automatic updates; caramos_ota.auto_update is the system's side.
 
-The switch
-    enabled() reads the setting (no file: on). change() runs caramos-auto-update-helper through pkexec, which asks for
-    an administrator's password, and returns the setting as it is afterwards: unchanged when the window was closed.
+The switches
+    enabled() and system_enabled() read the settings in /etc/caramos-ota/auto-update.conf (absent: on). change() and
+    change_system() run caramos-auto-update-helper through pkexec, which asks for an administrator's password, and
+    return the setting as it is afterwards: unchanged when the window was closed.
 
 The end of an automatic update, for the user of this session
     caramos-ota-auto-update-notify.path, a systemd user unit, runs `caramos-ota-notifier --auto-update-result` when the
@@ -30,7 +31,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from caramos_ota import auto_update
+from caramos_ota import auto_update, system_update
 from caramos_ota.i18n import _
 
 from .constants import PKEXEC_COMMAND, STATE_FILE
@@ -55,7 +56,7 @@ FAILED_NOTIFICATION = "notify-failed"
 FAILED_PAGE = "page-failed"
 
 
-# The switch --------------------------------------------------------------------------------------
+# The switches ------------------------------------------------------------------------------------
 
 
 def enabled() -> bool:
@@ -71,6 +72,22 @@ def change(wanted: bool) -> bool:
     except (OSError, subprocess.SubprocessError):
         pass
     return auto_update.is_enabled()
+
+
+def system_enabled() -> bool:
+    return system_update.is_enabled()
+
+
+def change_system(wanted: bool) -> bool:
+    """Turn background system updates on or off through pkexec; the setting afterwards."""
+
+    try:
+        subprocess.run([PKEXEC_COMMAND, auto_update.HELPER, "system", "on" if wanted else "off"],
+                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                       timeout=HELPER_TIMEOUT, check=False)
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return system_update.is_enabled()
 
 
 def read_state(path: Path = STATE_FILE) -> dict[str, Any]:

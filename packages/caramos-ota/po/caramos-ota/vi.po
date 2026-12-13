@@ -4201,3 +4201,23 @@ msgstr "Xem tất cả %d yêu cầu"
 msgid "%d print job is waiting. Click to see it or cancel it."
 msgid_plural "%d print jobs are waiting. Click to see them or cancel them."
 msgstr[0] "Có %d lệnh in đang chờ. Bấm để xem hoặc hủy lệnh in."
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:210
+msgid "Install system fixes automatically"
+msgstr "Tự cài bản vá hệ thống"
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:211
+msgid ""
+"Security and bug fixes for Ubuntu, Firefox and the kernel, installed in the "
+"background while the computer is plugged in."
+msgstr ""
+"Bản vá bảo mật và bản sửa lỗi của Ubuntu, Firefox, kernel. Cài ở nền khi máy "
+"cắm sạc."
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/reboot_notice.py:30
+msgid "System updates installed"
+msgstr "Đã cài bản cập nhật hệ thống"
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/reboot_notice.py:31
+msgid "Restart the computer when convenient to use the new kernel."
+msgstr "Khởi động lại máy khi tiện để dùng kernel mới."

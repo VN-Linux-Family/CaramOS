@@ -84,9 +84,16 @@ from .logging_utils import log_error, log_info, log_warn, now_iso
 
 SETTINGS_FILE = Path("/etc/caramos-ota/auto-update.conf")
 SETTING = "AUTO_UPDATE"
+# Background system updates (caramos_ota.system_update) keep their own switch in the same file.
+SYSTEM_UPDATES_KEY = "SYSTEM_UPDATES"
 SETTINGS_TEXT = """\
 # CaramOS automatic updates: Update Center > Automatic updates, or sudo caramos-ota --auto-update on|off.
 # yes: new CaramOS versions install by themselves; no: the Update Center asks first. Without this file: yes.
+{key}={value}
+"""
+SYSTEM_UPDATES_TEXT = """\
+# Background system updates (security and bug fixes of Ubuntu, Firefox, the kernel): Update Center > Install system
+# fixes automatically, or sudo caramos-ota --system-updates on|off. Without this line: yes.
 {key}={value}
 """
 RESULT_FILE = STATE_DIR / "auto-update.json"
@@ -195,8 +202,8 @@ BOOT_TEXTS = {
 # The setting -------------------------------------------------------------------------------------
 
 
-def read_setting(path: Path | None = None) -> bool | None:
-    """AUTO_UPDATE of the settings file: True, False, or None when the file or a clear value is missing."""
+def read_setting(path: Path | None = None, key: str = SETTING) -> bool | None:
+    """AUTO_UPDATE (or `key`) of the settings file: True, False, or None when the file or a clear value is missing."""
 
     try:
         text = (path or SETTINGS_FILE).read_text(encoding="utf-8")
@@ -207,8 +214,8 @@ def read_setting(path: Path | None = None) -> bool | None:
         line = line.strip()
         if not line or line.startswith("#") or "=" not in line:
             continue
-        key, raw = line.split("=", 1)
-        if key.strip() != SETTING:
+        name, raw = line.split("=", 1)
+        if name.strip() != key:
             continue
         word = raw.strip().strip("\"'").strip().lower()
         value = True if word in ("yes", "true", "on", "1") else False if word in ("no", "false", "off", "0") else None
@@ -221,15 +228,34 @@ def is_enabled(path: Path | None = None) -> bool:
     return read_setting(path) is not False
 
 
+def setting_enabled(key: str, path: Path | None = None) -> bool:
+    """A switch of the settings file is on unless it says no."""
+
+    return read_setting(path, key) is not False
+
+
 def set_enabled(enabled: bool, path: Path | None = None) -> None:
-    """Write the setting (root): a new file renamed over the old one, readable by everyone."""
+    """Write AUTO_UPDATE (root); the system updates switch keeps its value."""
+
+    write_setting(SETTING, enabled, path)
+
+
+def write_setting(key: str, enabled: bool, path: Path | None = None) -> None:
+    """Write one switch (root): a new file renamed over the old one, readable by everyone. Both switches are written,
+    the other one with its value of now; SYSTEM_UPDATES only when it was set, so the file stays as before otherwise."""
 
     path = path or SETTINGS_FILE
+    values = {SETTING: read_setting(path, SETTING), SYSTEM_UPDATES_KEY: read_setting(path, SYSTEM_UPDATES_KEY)}
+    values[key] = enabled
+    text = SETTINGS_TEXT.format(key=SETTING, value="no" if values[SETTING] is False else "yes")
+    if values[SYSTEM_UPDATES_KEY] is not None:
+        text += SYSTEM_UPDATES_TEXT.format(key=SYSTEM_UPDATES_KEY,
+                                           value="yes" if values[SYSTEM_UPDATES_KEY] else "no")
     path.parent.mkdir(mode=0o755, parents=True, exist_ok=True)
     fd, staging = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            handle.write(SETTINGS_TEXT.format(key=SETTING, value="yes" if enabled else "no"))
+            handle.write(text)
         os.chmod(staging, 0o644)
         os.replace(staging, path)
     except BaseException:
@@ -259,19 +285,27 @@ def caller(environ: dict[str, str] | None = None) -> str:
 
 
 def helper_main(argv: list[str]) -> int:
-    """The Update Center's switch: `pkexec caramos-auto-update-helper on|off`."""
+    """The Update Center's switches: `pkexec caramos-auto-update-helper on|off` (automatic updates) and
+    `pkexec caramos-auto-update-helper system on|off` (background system updates)."""
 
     from .logging_utils import init_log
 
+    system = len(argv) == 2 and argv[0] == "system"
+    if system:
+        argv = argv[1:]
     if len(argv) != 1 or argv[0] not in ("on", "off"):
-        print("Usage: caramos-auto-update-helper on|off")
+        print("Usage: caramos-auto-update-helper [system] on|off")
         return 2
     if os.geteuid() != 0:
         print("Error: run through pkexec.")
         return 2
     init_log()
     try:
-        change_setting(argv[0] == "on", f"{caller()} (Update Center)")
+        if system:
+            from . import system_update
+            system_update.change_setting(argv[0] == "on", f"{caller()} (Update Center)")
+        else:
+            change_setting(argv[0] == "on", f"{caller()} (Update Center)")
     except OSError as exc:
         log_error(f"Could not write {SETTINGS_FILE}: {exc}")
         print(f"Error: {exc}")

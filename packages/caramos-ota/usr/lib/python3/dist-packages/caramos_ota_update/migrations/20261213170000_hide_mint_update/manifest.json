@@ -1,0 +1,27 @@
+{
+  "schema": 2,
+  "unattended": "anytime",
+  "codename": "noble",
+  "channel": "stable",
+  "severity": "normal",
+  "size": "Bộ nhớ lúc đăng nhập (khoảng 45 đến 52 MB)",
+  "size_en": "Memory at login (about 45 to 52 MB)",
+  "title": "Cập nhật hệ thống do CaramOS lo, bớt khay Update Manager",
+  "summary": "Khay Update Manager của Linux Mint không chạy lúc đăng nhập nữa và không còn trong menu. Việc cập nhật hệ thống, gồm cả bản vá bảo mật, do CaramOS tự làm ở nền.",
+  "title_en": "CaramOS takes care of system updates, without the Update Manager tray",
+  "summary_en": "Linux Mint's Update Manager tray no longer starts at login and is no longer in the menu. CaramOS installs system updates, security fixes included, by itself in the background.",
+  "release_notes_vi": [
+    "Khay Update Manager của Linux Mint không chạy lúc đăng nhập nữa, bớt khoảng 45 MB RAM trên bản Xfce và 52 MB trên bản Cinnamon. Nó cũng không còn tự nạp danh sách gói mỗi 2 giờ.",
+    "Update Manager không còn trong menu. Ai cần vẫn mở được bằng lệnh mintupdate.",
+    "Lý do: Update Manager chỉ hiện một gói (mint-upgrade-info) và giấu mọi bản cập nhật còn lại cho tới khi gói đó được cài, kể cả bản vá bảo mật. Trên máy mới cài có 523 bản cập nhật đang chờ mà nó không hiện. Giờ CaramOS tự cập nhật hệ thống ở nền.",
+    "Cần bật lại khay thì vào Session and Startup (Xfce) hoặc Startup Applications (Cinnamon) và thêm Update Manager; lựa chọn của bạn được giữ nguyên.",
+    "Có hiệu lực từ lần đăng nhập sau. Khay đang chạy không bị tắt giữa chừng."
+  ],
+  "release_notes_en": [
+    "Linux Mint's Update Manager tray no longer starts at login: about 45 MB less memory on the Xfce edition and 52 MB less on Cinnamon. It also stops loading the package lists every 2 hours.",
+    "Update Manager is no longer in the menu. You can still open it with the mintupdate command.",
+    "Why: Update Manager shows a single package (mint-upgrade-info) and hides every other update, security fixes included, until that one is installed. A fresh install has 523 updates waiting that it never shows. CaramOS now updates the system by itself in the background.",
+    "To turn the tray on again, open Session and Startup (Xfce) or Startup Applications (Cinnamon) and add Update Manager; your choice is kept.",
+    "It takes effect from the next login. A tray that is running is not stopped in the middle of its work."
+  ]
+}

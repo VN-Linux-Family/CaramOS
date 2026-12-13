@@ -14,7 +14,7 @@ from caramos_ota import auto_update as system_auto_update
 from caramos_ota import session_restart
 
 from . import auto_update as auto_update_ui
-from . import problem
+from . import problem, reboot_notice
 from .constants import (
     BUSY,
     CANCELLED,
@@ -337,7 +337,13 @@ class UpdateWindowController:
             pass
 
     def auto_update_switch(self, note: str = "") -> AutoUpdateSwitch:
-        return AutoUpdateSwitch(enabled=auto_update_ui.enabled(), on_toggle=self.toggle_auto_update, note=note)
+        return AutoUpdateSwitch(
+            enabled=auto_update_ui.enabled(),
+            on_toggle=self.toggle_auto_update,
+            note=note,
+            system_enabled=auto_update_ui.system_enabled(),
+            on_system_toggle=self.toggle_system_update,
+        )
 
     def toggle_auto_update(self, wanted: bool, finish) -> None:
         """The person flipped Automatic updates: pkexec asks for an administrator's password in a thread of its own,
@@ -345,6 +351,14 @@ class UpdateWindowController:
 
         def work() -> None:
             self.GLib.idle_add(finish, auto_update_ui.change(wanted))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def toggle_system_update(self, wanted: bool, finish) -> None:
+        """The person flipped Install system fixes automatically: pkexec asks in a thread of its own, as above."""
+
+        def work() -> None:
+            self.GLib.idle_add(finish, auto_update_ui.change_system(wanted))
 
         threading.Thread(target=work, daemon=True).start()
 
@@ -523,6 +537,11 @@ def main(argv: list[str] | None = None) -> int:
         help="Tell this user how the last automatic update went, once (caramos-ota-auto-update-notify.service).",
     )
     parser.add_argument(
+        "--reboot-notice",
+        action="store_true",
+        help="Tell this user a background system update installed a new kernel, once (caramos-ota-reboot-notice.service).",
+    )
+    parser.add_argument(
         "--show-auto-update",
         action="store_true",
         help="Show what the last automatic update installed, or why it failed.",
@@ -537,6 +556,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.auto_update_result:
         # A notification only: GTK starts if the person clicks its button (--show-auto-update).
         return auto_update_ui.notify_result()
+    if args.reboot_notice:
+        return reboot_notice.notify()
 
     if not has_display():
         return 0
@@ -556,6 +577,7 @@ def main(argv: list[str] | None = None) -> int:
         # A failed automatic update the user has not seen opens its failure page; a finished one has its
         # notification, started on its own.
         auto_result = auto_update_ui.at_login()
+        reboot_notice.at_login()
 
     update_info = read_available_update() if args.autostart else None
     no_update_status = read_no_update_status()

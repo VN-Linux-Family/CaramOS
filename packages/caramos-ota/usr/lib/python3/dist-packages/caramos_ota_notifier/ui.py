@@ -9,8 +9,9 @@ The update page keeps its buttons in a bar under the scrolled body, so they stay
 or long the list of changes (issue #77). The status pages (updated, not updated, nothing new) centre a short text with
 its buttons right under it, above the collapsed details.
 
-The "Automatic updates" switch (caramos_ota.auto_update) is a row of a boxed list on the update page, the page saying
-CaramOS is up to date, and the page of what an automatic update installed.
+The "Automatic updates" and "Install system fixes automatically" switches (caramos_ota.auto_update,
+caramos_ota.system_update) are rows of a boxed list on the update page, the page saying CaramOS is up to date, and the
+page of what an automatic update installed.
 """
 
 from __future__ import annotations
@@ -205,6 +206,16 @@ def auto_update_texts() -> tuple[str, str]:
     """Title and description of the "Automatic updates" switch."""
 
     return _("Automatic updates"), _("New versions of CaramOS install by themselves, and you are told when they are done.")
+
+
+def system_update_texts() -> tuple[str, str]:
+    """Title and description of the "Install system fixes automatically" switch."""
+
+    return (
+        _("Install system fixes automatically"),
+        _("Security and bug fixes for Ubuntu, Firefox and the kernel, installed in the background while the computer "
+          "is plugged in."),
+    )
 
 
 def waiting_text(reason: str) -> str:
@@ -487,48 +498,54 @@ def _changes(Gtk, Adw, heading: str, changes: list[tuple[str, str, tuple[str, ..
 
 @dataclass
 class AutoUpdateSwitch:
-    """The "Automatic updates" switch of a page.
+    """The update switches of a page: "Automatic updates" and "Install system fixes automatically".
 
-    on_toggle(wanted, finish) runs when the person flips it; it changes the setting (an administrator's password) and
-    then calls finish(actual) with the setting as it is, which puts the switch there. note: why the last automatic try
-    waited (caramos_ota.auto_update.REASONS), said under the switch.
+    on_toggle(wanted, finish) and on_system_toggle(wanted, finish) run when the person flips a switch; each changes its
+    setting (an administrator's password) and then calls finish(actual) with the setting as it is, which puts the switch
+    there. note: why the last automatic try waited (caramos_ota.auto_update.REASONS), said under the switches.
     """
 
     enabled: bool
     on_toggle: Callable[[bool, Callable[[bool], Any]], Any]
     note: str = ""
+    system_enabled: bool = True
+    on_system_toggle: Callable[[bool, Callable[[bool], Any]], Any] | None = None
 
 
 def _auto_update_list(Gtk, Adw, model: AutoUpdateSwitch):
-    """The switch in a boxed list (title, description, switch at the right), and the note under it."""
+    """The switches in a boxed list (title, description, switch at the right), and the note under them."""
 
-    title, description = auto_update_texts()
-    switch = Gtk.Switch(active=model.enabled, valign=Gtk.Align.CENTER)
-    switch.update_property([Gtk.AccessibleProperty.LABEL], [title])
-    syncing = [False]
-
-    def finish(actual: bool) -> bool:
-        syncing[0] = True
-        switch.set_active(actual)
-        switch.set_state(actual)
-        syncing[0] = False
-        switch.set_sensitive(True)
-        model.enabled = actual
-        return False   # once, as a GLib idle callback
-
-    def state_set(widget, wanted: bool) -> bool:
-        if syncing[0] or wanted == model.enabled:
-            return False
-        widget.set_sensitive(False)
-        model.on_toggle(wanted, finish)
-        return True   # the switch shows the new place; its state follows once the setting is written
-
-    switch.connect("state-set", state_set)
-    row = Adw.ActionRow(title=_escape(title), subtitle=_escape(description), subtitle_lines=0)
-    row.add_suffix(switch)
-    row.set_activatable_widget(switch)
     group = Adw.PreferencesGroup()
-    group.add(row)
+
+    def add_row(title: str, description: str, attr: str, on_toggle) -> None:
+        switch = Gtk.Switch(active=getattr(model, attr), valign=Gtk.Align.CENTER)
+        switch.update_property([Gtk.AccessibleProperty.LABEL], [title])
+        syncing = [False]
+
+        def finish(actual: bool) -> bool:
+            syncing[0] = True
+            switch.set_active(actual)
+            switch.set_state(actual)
+            syncing[0] = False
+            switch.set_sensitive(True)
+            setattr(model, attr, actual)
+            return False   # once, as a GLib idle callback
+
+        def state_set(widget, wanted: bool) -> bool:
+            if syncing[0] or wanted == getattr(model, attr) or on_toggle is None:
+                return False
+            widget.set_sensitive(False)
+            on_toggle(wanted, finish)
+            return True   # the switch shows the new place; its state follows once the setting is written
+
+        switch.connect("state-set", state_set)
+        row = Adw.ActionRow(title=_escape(title), subtitle=_escape(description), subtitle_lines=0)
+        row.add_suffix(switch)
+        row.set_activatable_widget(switch)
+        group.add(row)
+
+    add_row(*auto_update_texts(), "enabled", model.on_toggle)
+    add_row(*system_update_texts(), "system_enabled", model.on_system_toggle)
     note = waiting_text(model.note) if model.enabled else ""
     if not note:
         return group

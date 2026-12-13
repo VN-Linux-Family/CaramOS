@@ -1,0 +1,32 @@
+# CaramOS background system updates (caramos_ota.system_update). caramos-ota-system-update.timer starts this once a
+# day. With the switch on, on mains power and on a connection that is not metered, it installs a part of the waiting
+# package upgrades (security ones first), without anyone to answer; otherwise it ends at once. Nothing enables the
+# service itself, and package upgrades never start it. The runner wraps only its apt-get install in systemd-inhibit.
+[Unit]
+Description=CaramOS system updates
+After=network-online.target
+Wants=network-online.target
+# APT or dpkg busy (exit code 75): tried again 15 minutes later, at most 4 more times; then the next day's timer
+# tries again.
+StartLimitIntervalSec=2h
+StartLimitBurst=5
+
+[Service]
+# Not oneshot: systemd allows RestartForceExitStatus only for the other types, and nothing waits for this unit.
+Type=exec
+ExecStart=/usr/bin/caramos-ota --system-update
+RestartForceExitStatus=75
+RestartSec=15min
+# The first run on a new computer installs a part of about 500 packages, and the lock timeout of APT is 10 minutes;
+# an update that hangs longer is stopped.
+RuntimeMaxSec=2h
+# Shutting down while it installs: systemd asks only the main process to stop, which lets the install finish within
+# 15 minutes, since a dpkg killed halfway breaks every later update.
+KillMode=mixed
+TimeoutStopSec=15min
+# The person at the computer comes first.
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+# No sandbox: dpkg runs the triggers of 32-bit packages (Steam, Wine), which SystemCallArchitectures=native would
+# stop, and the maintainer scripts write anywhere.

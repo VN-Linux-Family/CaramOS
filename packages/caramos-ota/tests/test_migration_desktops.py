@@ -41,6 +41,7 @@ XFCE_ONLY = {"20261118090100_xfce_wallpapers", "20261119100200_lighten_xfce_sess
              "20261210200000_whisker_favourites_fallback", "20261211140000_xfce_file_dialogs_fit"}
 # Migrations that run on both editions although their code talks about Cinnamon, and why that is right on Xfce.
 SHARED_ON_PURPOSE = {
+    "20261213170000_hide_mint_update": "Update Manager starts on both; one autostart override per desktop's xdg folder",
     "20260808090000_restore_power_profiles_daemon": "power-profiles-daemon is a system service, not part of Cinnamon",
     "20261010120100_lighten_desktop_session": "its Cinnamon overrides go to /etc/xdg/xdg-cinnamon, which Xfce never reads",
     "20261022120000_start_fcitx_at_login": "Fcitx starts at login on both; it only looks for a running Cinnamon session",

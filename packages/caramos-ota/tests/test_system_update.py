@@ -1,0 +1,483 @@
+"""Tests for caramos_ota.system_update: one run of the background system updates, with a fake command runner."""
+
+import json
+import sys
+import tempfile
+import unittest
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from caramos_ota import auto_update  # noqa: E402
+from caramos_ota import system_update as su  # noqa: E402
+from caramos_ota.system_update_plan import Pkg, Plan  # noqa: E402
+
+SECURITY = ("noble-security",)
+UPDATES = ("noble-updates",)
+KERNEL = "6.14.0-37-generic"
+KERNEL_MEMBERS = ("linux-image-generic-hwe-24.04", "linux-modules-6.14.0-37-generic",
+                  "linux-headers-6.14.0-37-generic")
+NOW = datetime(2026, 12, 13, 12, 0, tzinfo=timezone.utc)
+BUSY = "E: Could not get lock /var/lib/dpkg/lock-frontend. It is held by process 4242 (apt-get)"
+
+
+def pkg(name, origins=UPDATES):
+    return Pkg(name, "1", "2", origins, False, False, False, ())
+
+
+class FakeRunner:
+    """Stands for run_command: records every command, answers (0, "") unless a rule says otherwise.
+
+    on(needles, *replies): a command that has all the needles as arguments gets the replies in turn (the last one
+    stays). The first rule that matches answers.
+    """
+
+    def __init__(self):
+        self.calls = []
+        self.rules = []
+
+    def on(self, needles, *replies):
+        self.rules.append([tuple(needles), list(replies)])
+
+    def __call__(self, command_line, **_kwargs):
+        self.calls.append(list(command_line))
+        for needles, replies in self.rules:
+            if all(needle in command_line for needle in needles):
+                return replies.pop(0) if len(replies) > 1 else replies[0]
+        return 0, ""
+
+    def with_arg(self, word):
+        return [call for call in self.calls if word in call]
+
+    def installs(self):
+        """The package names of each apt-get install."""
+
+        return [call[call.index("-y") + 1:] for call in self.calls if "install" in call and "apt-get" in call]
+
+
+class RunTestCase(unittest.TestCase):
+    def setUp(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.power = root / "power_supply"
+        self.power.mkdir()
+        self.state_file = root / "system-update.json"
+        self.notice = root / "reboot-required-notice"
+        self.settings = root / "auto-update.conf"
+        self.runner = FakeRunner()
+        self.snapshot = su.Snapshot([], set(), KERNEL)
+        self.now = NOW
+        self.logs = []
+        self.enterContext(patch.object(auto_update, "SETTINGS_FILE", self.settings))
+        for name, value in (("STATE_FILE", self.state_file), ("NOTICE_FILE", self.notice),
+                            ("POWER_SUPPLY", self.power), ("run_command", self.runner),
+                            ("read_cache", lambda: self.snapshot), ("_now", lambda: self.now)):
+            self.enterContext(patch.object(su, name, value))
+        for level in ("info", "warn", "error"):
+            self.enterContext(patch.object(su, f"log_{level}", lambda message, level=level: self.logs.append(
+                f"{level}: {message}")))
+        self.enterContext(patch.object(su.shutil, "which", lambda name: f"/usr/bin/{name}"))
+
+    def state(self):
+        return json.loads(self.state_file.read_text(encoding="utf-8"))
+
+    def write_state(self, **values):
+        self.state_file.write_text(json.dumps(values), encoding="utf-8")
+
+    def packages(self, *packages, auto=()):
+        self.snapshot = su.Snapshot(list(packages), set(auto), KERNEL)
+
+    def supply(self, name, kind, online=None):
+        folder = self.power / name
+        folder.mkdir()
+        (folder / "type").write_text(f"{kind}\n", encoding="utf-8")
+        if online is not None:
+            (folder / "online").write_text(f"{online}\n", encoding="utf-8")
+
+    def logged(self, text):
+        return any(text in line for line in self.logs)
+
+
+class SwitchTests(RunTestCase):
+    def test_on_by_default(self):
+        self.assertTrue(su.is_enabled())
+
+    def test_off_and_on_again(self):
+        su.set_enabled(False)
+        self.assertTrue(self.settings.exists())
+        self.assertIn("SYSTEM_UPDATES=no", self.settings.read_text(encoding="utf-8"))
+        self.assertFalse(su.is_enabled())
+        su.set_enabled(True)
+        self.assertIn("SYSTEM_UPDATES=yes", self.settings.read_text(encoding="utf-8"))
+        self.assertTrue(su.is_enabled())
+
+    def test_turning_on_twice_is_fine(self):
+        su.set_enabled(True)
+        self.assertTrue(su.is_enabled())
+
+    def test_run_with_the_switch_off_does_nothing(self):
+        su.set_enabled(False)
+        self.packages(pkg("a", SECURITY))
+        self.assertEqual(su.run(), 0)
+        self.assertEqual(self.runner.calls, [])
+        self.assertTrue(self.logged("off"))
+        self.assertFalse(self.state_file.exists())
+
+
+class PowerTests(RunTestCase):
+    def test_battery_only_is_not_ac(self):
+        self.supply("BAT0", "Battery")
+        self.supply("AC", "Mains", online=0)
+        self.assertFalse(su.on_ac_power())
+
+    def test_any_mains_online_is_ac(self):
+        self.supply("AC", "Mains", online=0)
+        self.supply("ADP1", "Mains", online=1)
+        self.assertTrue(su.on_ac_power())
+
+    def test_no_mains_supply_is_a_desktop(self):
+        self.supply("BAT0", "Battery")
+        self.assertTrue(su.on_ac_power())
+
+    def test_no_power_supply_at_all_is_a_desktop(self):
+        self.assertTrue(su.on_ac_power())
+        self.assertTrue(su.on_ac_power(self.power / "missing"))
+
+    def test_run_on_battery_does_nothing(self):
+        self.supply("AC", "Mains", online=0)
+        self.packages(pkg("a", SECURITY))
+        self.assertEqual(su.run(), 0)
+        self.assertEqual(self.runner.calls, [])
+        self.assertTrue(self.logged("battery"))
+
+    def test_run_on_ac_goes_on(self):
+        self.supply("AC", "Mains", online=1)
+        self.packages(pkg("a", SECURITY))
+        self.assertEqual(su.run(), 0)
+        self.assertEqual(self.runner.installs(), [["a"]])
+
+
+class MeteredTests(RunTestCase):
+    NMCLI = ("GENERAL.DEVICE:eth0\nGENERAL.METERED:no\n\nGENERAL.DEVICE:wlan0\nGENERAL.METERED:yes (guessed)\n\n"
+             "GENERAL.DEVICE:lo\nGENERAL.METERED:unknown\n")
+
+    def default_route(self, device):
+        self.runner.on(("ip",), (0, f"default via 10.0.0.1 dev {device} proto dhcp metric 600\n"))
+
+    def test_default_route_on_a_metered_device(self):
+        self.runner.on(("nmcli",), (0, self.NMCLI))
+        self.default_route("wlan0")
+        self.assertTrue(su.metered())
+
+    def test_another_device_metered_does_not_count(self):
+        self.runner.on(("nmcli",), (0, self.NMCLI))
+        self.default_route("eth0")
+        self.assertFalse(su.metered())
+
+    def test_nmcli_fails(self):
+        self.runner.on(("nmcli",), (1, "nmcli: command not found"))
+        self.default_route("wlan0")
+        self.assertFalse(su.metered())
+
+    def test_no_default_route(self):
+        self.runner.on(("nmcli",), (0, self.NMCLI))
+        self.assertFalse(su.metered())
+
+    def test_run_on_a_metered_connection_does_nothing(self):
+        self.runner.on(("nmcli",), (0, self.NMCLI))
+        self.default_route("wlan0")
+        self.packages(pkg("a", SECURITY))
+        self.assertEqual(su.run(), 0)
+        self.assertEqual(self.runner.with_arg("apt-get"), [])
+        self.assertTrue(self.logged("metered"))
+
+
+class PhaseTests(RunTestCase):
+    def setUp(self):
+        super().setUp()
+        self.packages(pkg("sec1", SECURITY), pkg("rest1", UPDATES))
+
+    def test_first_run_is_security(self):
+        self.assertEqual(su.run(), 0)
+        self.assertEqual(self.runner.installs(), [["sec1"]])
+        self.assertEqual(self.state()["last_phase"], "security")
+        self.assertEqual(self.state()["last_run"], NOW.isoformat(timespec="seconds"))
+
+    def test_after_rest_comes_security(self):
+        self.write_state(last_phase="rest")
+        su.run()
+        self.assertEqual(self.runner.installs(), [["sec1"]])
+        self.assertEqual(self.state()["last_phase"], "security")
+
+    def test_after_security_comes_rest(self):
+        self.write_state(last_phase="security")
+        su.run()
+        self.assertEqual(self.runner.installs(), [["rest1"]])
+        self.assertEqual(self.state()["last_phase"], "rest")
+
+    def test_phase_with_nothing_falls_back_to_the_other(self):
+        self.packages(pkg("rest1", UPDATES))
+        self.write_state(last_phase="rest")   # security is next, and has nothing
+        su.run()
+        self.assertEqual(self.runner.installs(), [["rest1"]])
+        self.assertEqual(self.state()["last_phase"], "rest")
+
+    def test_nothing_in_either_phase(self):
+        self.packages()
+        self.write_state(last_phase="rest")
+        self.assertEqual(su.run(), 0)
+        self.assertEqual(self.runner.installs(), [])
+        self.assertEqual(self.state()["last_phase"], "rest")
+        self.assertEqual(self.state()["last_run"], NOW.isoformat(timespec="seconds"))
+
+    def test_steps_in_order(self):
+        su.run()
+        firsts = [call[0] for call in self.runner.calls]
+        # The metered check (nmcli) comes first; the first apt-get call refreshes the lists.
+        self.assertEqual(next(call for call in self.runner.calls if call[0] == "apt-get")[-1], "update")
+        self.assertLess(firsts.index("dpkg"), firsts.index("systemd-inhibit"))
+
+    def test_only_the_install_is_inhibited(self):
+        su.run()
+        install = self.runner.with_arg("install")[0]
+        self.assertEqual(install[:5], list(su.INHIBIT))
+        self.assertIn("--what=shutdown:sleep", install)
+        self.assertEqual(install[5], "apt-get")
+        self.assertNotIn("systemd-inhibit", [call[0] for call in self.runner.calls if "update" in call])
+
+    def test_apt_get_has_the_lock_timeout_and_the_dpkg_options(self):
+        su.run()
+        update = self.runner.with_arg("update")[0]
+        self.assertIn("DPkg::Lock::Timeout=600", update)
+        self.assertIn("Dpkg::Options::=--force-confold", update)
+
+
+class AptUpdateErrorTests(RunTestCase):
+    def test_a_failed_source_does_not_stop_the_run(self):
+        self.packages(pkg("a", SECURITY))
+        self.runner.on(("apt-get", "update"), (100, "E: Release file for https://ppa.example/InRelease is not valid yet"))
+        self.assertEqual(su.run(), 0)
+        self.assertTrue(self.runner.with_arg("install"))
+
+
+class DpkgRepairTests(RunTestCase):
+    def test_half_configured_dpkg_is_repaired_before_the_install(self):
+        self.packages(pkg("a", SECURITY))
+        self.runner.on(("dpkg", "--audit"), (0, "The following packages are only half configured: foo\n"))
+        self.assertEqual(su.run(), 0)
+        names = [call[0] for call in self.runner.calls]
+        self.assertNotIn("apt-get", names[:names.index("nmcli")] if "nmcli" in names else [])
+        self.assertLess(self.runner.calls.index(["dpkg", *su.DPKG_CONFIGURE[1:]]), names.index("systemd-inhibit"))
+
+    def test_clean_dpkg_is_left_alone(self):
+        self.packages(pkg("a", SECURITY))
+        su.run()
+        self.assertEqual(self.runner.with_arg("--configure"), [])
+
+    def test_failed_repair_stops_the_run(self):
+        self.packages(pkg("a", SECURITY))
+        self.runner.on(("dpkg", "--audit"), (0, "half configured\n"))
+        self.runner.on(("--configure",), (1, "dpkg: error"))
+        self.assertEqual(su.run(), 1)
+        self.assertEqual(self.runner.installs(), [])
+        self.assertEqual(self.state()["failures"], 1)
+
+
+class AutoMarkTests(RunTestCase):
+    def test_auto_marks_are_restored_after_the_install(self):
+        self.packages(pkg("lib1", SECURITY), pkg("app1", SECURITY), auto={"lib1", "other"})
+        su.run()
+        marks = [call for call in self.runner.calls if call[:2] == ["apt-mark", "auto"]]
+        self.assertEqual(marks, [["apt-mark", "auto", "lib1"]])
+        self.assertGreater(self.runner.calls.index(marks[0]), self.runner.calls.index(
+            next(call for call in self.runner.calls if "install" in call)))
+
+    def test_nothing_auto_no_apt_mark(self):
+        self.packages(pkg("app1", SECURITY), auto={"other"})
+        su.run()
+        self.assertEqual(self.runner.with_arg("apt-mark"), [])
+
+    def test_failed_install_restores_nothing(self):
+        self.packages(pkg("lib1", SECURITY), auto={"lib1"})
+        self.runner.on(("install",), (1, "E: broken"))
+        self.assertEqual(su.run(), 1)
+        self.assertEqual(self.runner.with_arg("apt-mark"), [])
+
+
+class HalvingTests(RunTestCase):
+    NAMES = ("pkg-a", "pkg-b", "pkg-c", "pkg-d")
+
+    def setUp(self):
+        super().setUp()
+        self.packages(*(pkg(name) for name in self.NAMES), auto=self.NAMES)
+        self.write_state(last_phase="security")
+
+    def test_exit_100_retries_in_two_halves(self):
+        self.runner.on(self.NAMES + ("install",), (100, "E: Unable to correct problems"))
+        self.assertEqual(su.run(), 0)
+        self.assertEqual(self.runner.installs(), [list(self.NAMES), ["pkg-a", "pkg-b"], ["pkg-c", "pkg-d"]])
+        self.assertEqual(self.state()["failures"], 0)
+
+    def test_the_half_that_fails_is_logged(self):
+        self.runner.on(self.NAMES + ("install",), (100, "E: conflict"))
+        self.runner.on(("pkg-c", "install"), (100, "E: conflict"))
+        self.assertEqual(su.run(), 1)
+        self.assertTrue(self.logged("error: System update: this part failed (exit code 100): pkg-c, pkg-d"))
+        self.assertFalse(self.logged("pkg-a, pkg-b"))
+        self.assertEqual(self.state()["failures"], 1)
+        # Only what installed goes back to auto.
+        self.assertEqual(self.runner.with_arg("apt-mark"), [["apt-mark", "auto", "pkg-a", "pkg-b"]])
+
+    def test_each_half_is_tried_once(self):
+        self.runner.on(("install",), (100, "E: conflict"))
+        self.assertEqual(su.run(), 1)
+        self.assertEqual(len(self.runner.installs()), 3)
+
+    def test_another_exit_code_is_not_split(self):
+        self.runner.on(("install",), (1, "E: something else"))
+        self.assertEqual(su.run(), 1)
+        self.assertEqual(len(self.runner.installs()), 1)
+
+    def test_one_package_cannot_be_split(self):
+        self.packages(pkg("pkg-a"))
+        self.runner.on(("install",), (100, "E: conflict"))
+        self.assertEqual(su.run(), 1)
+        self.assertEqual(len(self.runner.installs()), 1)
+
+    def test_the_kernel_group_is_never_split(self):
+        names = ["pkg-a", "pkg-b", "pkg-c", *KERNEL_MEMBERS]
+        self.assertEqual(su.split_for_retry(names), [["pkg-a", "pkg-b"], ["pkg-c"], list(KERNEL_MEMBERS)])
+        self.assertEqual(su.split_for_retry(list(KERNEL_MEMBERS)), [list(KERNEL_MEMBERS)])
+
+    def test_failures_go_back_to_zero_after_a_good_run(self):
+        self.write_state(last_phase="security", failures=3)
+        self.assertEqual(su.run(), 0)
+        self.assertEqual(self.state()["failures"], 0)
+
+
+class CleanupTests(RunTestCase):
+    def cleanup_calls(self):
+        return self.runner.with_arg("autoremove"), self.runner.with_arg("--unused")
+
+    def test_never_cleaned_runs_the_cleanup(self):
+        self.assertEqual(su.run(), 0)
+        autoremove, flatpak = self.cleanup_calls()
+        self.assertEqual(len(autoremove), 1)
+        self.assertEqual(autoremove[0][-2:], ["autoremove", "-y"])
+        self.assertIn("Dpkg::Options::=--force-confdef", autoremove[0])
+        self.assertEqual(flatpak, [["flatpak", "uninstall", "--unused", "-y", "--noninteractive"]])
+        self.assertEqual(self.state()["last_cleanup"], NOW.isoformat(timespec="seconds"))
+
+    def test_cleaned_a_day_ago_waits(self):
+        self.write_state(last_cleanup=(NOW - timedelta(days=1)).isoformat())
+        su.run()
+        self.assertEqual(self.cleanup_calls(), ([], []))
+        self.assertEqual(self.state()["last_cleanup"], (NOW - timedelta(days=1)).isoformat())
+
+    def test_cleaned_eight_days_ago_runs(self):
+        self.write_state(last_cleanup=(NOW - timedelta(days=8)).isoformat())
+        su.run()
+        self.assertEqual(len(self.cleanup_calls()[0]), 1)
+
+    def test_without_flatpak(self):
+        with patch.object(su.shutil, "which", lambda name: None):
+            su.run()
+        autoremove, flatpak = self.cleanup_calls()
+        self.assertEqual((len(autoremove), flatpak), (1, []))
+
+    def test_failed_autoremove_is_tried_again_next_run(self):
+        self.runner.on(("autoremove",), (1, "E: nope"))
+        self.assertEqual(su.run(), 0)
+        self.assertNotIn("last_cleanup", self.state())
+        self.assertEqual(self.cleanup_calls()[1], [])
+
+    def test_no_cleanup_after_a_failed_install(self):
+        self.packages(pkg("a", SECURITY))
+        self.runner.on(("install",), (1, "E: broken"))
+        su.run()
+        self.assertEqual(self.cleanup_calls(), ([], []))
+
+    def test_busy_cleanup_waits_without_failing(self):
+        self.runner.on(("autoremove",), (100, BUSY))
+        self.assertEqual(su.run(), 0)
+        self.assertNotIn("last_cleanup", self.state())
+
+
+class RebootNoticeTests(RunTestCase):
+    def kernel_group(self, origins):
+        return [pkg(name, origins) for name in KERNEL_MEMBERS]
+
+    def test_kernel_group_installed_writes_the_release(self):
+        self.packages(*self.kernel_group(SECURITY), pkg("a", SECURITY))
+        self.assertEqual(su.run(), 0)
+        self.assertEqual(self.notice.read_text(encoding="utf-8"), f"{KERNEL}\n")
+
+    def test_no_kernel_no_notice(self):
+        self.packages(pkg("a", SECURITY))
+        su.run()
+        self.assertFalse(self.notice.exists())
+
+    def test_failed_kernel_install_writes_nothing(self):
+        self.packages(*self.kernel_group(SECURITY))
+        self.runner.on(("install",), (1, "E: broken"))
+        su.run()
+        self.assertFalse(self.notice.exists())
+
+    def test_kernel_group_that_failed_in_the_retry_writes_nothing(self):
+        self.packages(*self.kernel_group(SECURITY), pkg("a", SECURITY))
+        self.runner.on(("install", "a", KERNEL_MEMBERS[0]), (100, "E: conflict"))
+        self.runner.on(("install", KERNEL_MEMBERS[0]), (100, "E: conflict"))
+        su.run()
+        self.assertFalse(self.notice.exists())
+
+    def test_kernel_group_in_the_other_phase_waits(self):
+        self.packages(*self.kernel_group(UPDATES), pkg("a", SECURITY))
+        su.run()   # first run: security, without the kernel group
+        self.assertFalse(self.notice.exists())
+        self.assertEqual(self.runner.installs(), [["a"]])
+
+    def test_nothing_reboots(self):
+        self.packages(*self.kernel_group(SECURITY))
+        su.run()
+        self.assertEqual([call for call in self.runner.calls if call[0] in ("reboot", "shutdown", "systemctl")], [])
+
+
+class BusyTests(RunTestCase):
+    def test_busy_apt_update_is_exit_75(self):
+        self.packages(pkg("a", SECURITY))
+        self.runner.on(("update",), (100, BUSY))
+        self.assertEqual(su.run(), 75)
+        self.assertEqual(self.runner.installs(), [])
+        self.assertFalse(self.state_file.exists())
+        self.assertTrue(self.logged("busy"))
+
+    def test_busy_install_is_exit_75_without_halving(self):
+        self.packages(pkg("a", SECURITY), pkg("b", SECURITY))
+        self.runner.on(("install",), (100, BUSY))
+        self.assertEqual(su.run(), 75)
+        self.assertEqual(len(self.runner.installs()), 1)
+        self.assertFalse(self.state_file.exists())
+
+    def test_busy_dpkg_repair_is_exit_75(self):
+        self.packages(pkg("a", SECURITY))
+        self.runner.on(("dpkg", "--audit"), (0, "half configured\n"))
+        self.runner.on(("--configure",), (2, "dpkg: error: dpkg frontend lock was locked by another process"))
+        self.assertEqual(su.run(), 75)
+
+    def test_other_failure_is_not_75(self):
+        self.packages(pkg("a", SECURITY))
+        self.runner.on(("install",), (1, "E: Unable to locate package"))
+        self.assertEqual(su.run(), 1)
+
+
+class PlanArgumentTests(unittest.TestCase):
+    def test_the_install_command_is_the_one_of_system_update_apt(self):
+        from caramos_ota.system_update_apt import command
+        with patch.object(su, "run_command", FakeRunner()) as runner, patch.object(su, "log_warn"):
+            su._install(["x", "y"])
+        self.assertEqual(runner.calls, [[*su.INHIBIT, *command(Plan(install=["x", "y"]))]])
+
+
+if __name__ == "__main__":
+    unittest.main()

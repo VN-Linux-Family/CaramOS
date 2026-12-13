@@ -20,6 +20,9 @@ case "$1" in
             # Without waiting: the daily check runs this upgrade itself, and a start that waited for a stop of the
             # check (a shutdown) waited for ever (debian/rules).
             systemctl --no-block start caramos-ota-check.timer || true
+            # Background system updates (caramos_ota/system_update.py): the same, once a day.
+            systemctl enable caramos-ota-system-update.timer || true
+            systemctl --no-block start caramos-ota-system-update.timer || true
         fi
 
         # Files (Nemo): right-click > "Mới" > "Thư mục" from the next login (see the script).

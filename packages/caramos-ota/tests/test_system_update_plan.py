@@ -1,0 +1,508 @@
+"""Tests for caramos_ota.system_update_plan and the command of caramos_ota.system_update_apt (no apt needed)."""
+
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from caramos_ota.system_update_apt import (  # noqa: E402
+    BROKEN_DEPENDENCIES, _is_dkms, _removes, auto_installed, command, restore_auto_command)
+from caramos_ota.system_update_plan import (  # noqa: E402
+    DKMS_NO_PREBUILT, GROUP_BLOCKED, HELD, PROTECTED, WOULD_REMOVE, Pkg, Plan, is_kernel_package, plan)
+
+RUNNING = "6.14.0-37-generic"
+SECURITY = ("noble-security",)
+UPDATES = ("noble-updates",)
+
+KERNEL_MEMBERS = (
+    "linux-generic-hwe-24.04",
+    "linux-image-generic-hwe-24.04",
+    "linux-headers-generic-hwe-24.04",
+    "linux-image-6.14.0-37-generic",
+    "linux-modules-6.14.0-37-generic",
+    "linux-modules-nvidia-580-6.14.0-37-generic",
+    "linux-headers-6.14.0-37-generic",
+    "linux-hwe-6.14-headers-6.14.0-37",
+)
+
+
+def pkg(name, *, installed="1", candidate="2", origins=UPDATES, held=False, is_dkms=False, prebuilt=False,
+        removes=()):
+    return Pkg(name, installed, candidate, origins, held, is_dkms, prebuilt, removes)
+
+
+def run(packages, phase="rest", **kwargs):
+    return plan(packages, phase=phase, running_kernel=RUNNING, **kwargs)
+
+
+def kernel_group(origins=UPDATES, **kwargs):
+    return [pkg(name, origins=origins, **kwargs) for name in KERNEL_MEMBERS]
+
+
+class PhaseTests(unittest.TestCase):
+    def test_security_phase_takes_only_security_origins(self):
+        result = run([pkg("a", origins=SECURITY), pkg("b", origins=UPDATES)], phase="security")
+        self.assertEqual(result.install, ["a"])
+
+    def test_rest_phase_takes_the_others(self):
+        result = run([pkg("a", origins=SECURITY), pkg("b", origins=UPDATES)], phase="rest")
+        self.assertEqual(result.install, ["b"])
+
+    def test_one_security_origin_among_several_is_security(self):
+        both = pkg("a", origins=("noble-updates", "noble-security"))
+        self.assertEqual(run([both], phase="security").install, ["a"])
+        self.assertEqual(run([both], phase="rest").install, [])
+
+    def test_origin_must_end_in_security(self):
+        self.assertEqual(run([pkg("a", origins=("noble-security-extra",))], phase="rest").install, ["a"])
+        self.assertEqual(run([pkg("a", origins=("security-noble",))], phase="security").install, [])
+
+    def test_no_origin_is_not_security(self):
+        self.assertEqual(run([pkg("a", origins=())], phase="rest").install, ["a"])
+
+    def test_unknown_phase_raises(self):
+        with self.assertRaises(ValueError):
+            run([pkg("a")], phase="all")
+
+    def test_package_of_the_other_phase_is_not_reported_as_skipped(self):
+        result = run([pkg("a", origins=SECURITY, held=True)], phase="rest")
+        self.assertEqual(result, Plan())
+
+    def test_empty_list(self):
+        self.assertEqual(run([]), Plan())
+
+    def test_same_version_is_no_upgrade(self):
+        self.assertEqual(run([pkg("a", installed="2", candidate="2")]), Plan())
+
+    def test_no_candidate_is_no_upgrade(self):
+        self.assertEqual(run([pkg("a", candidate=None)]), Plan())
+
+    def test_not_installed_is_no_upgrade(self):
+        self.assertEqual(run([pkg("a", installed=None)]), Plan())
+
+    def test_install_is_sorted(self):
+        self.assertEqual(run([pkg("c"), pkg("a"), pkg("b")]).install, ["a", "b", "c"])
+
+
+class NeverTests(unittest.TestCase):
+    def test_held_is_skipped(self):
+        result = run([pkg("a", held=True)])
+        self.assertEqual(result.install, [])
+        self.assertEqual(result.skipped, {"a": HELD})
+
+    def test_caramos_ota_is_skipped(self):
+        self.assertEqual(run([pkg("caramos-ota")]).skipped, {"caramos-ota": PROTECTED})
+
+    def test_caramos_app_center_is_skipped(self):
+        self.assertEqual(run([pkg("caramos-app-center")]).skipped, {"caramos-app-center": PROTECTED})
+
+    def test_other_caramos_names_are_not_protected(self):
+        self.assertEqual(run([pkg("caramos-ota-extras"), pkg("caramos-theme")]).install,
+                         ["caramos-ota-extras", "caramos-theme"])
+
+    def test_nvidia_packages_are_skipped(self):
+        for name in ("nvidia-driver-580", "nvidia-settings", "nvidia-dkms-470", "nvidia-kernel-source-580",
+                     "libnvidia-gl-580", "libnvidia-compute-580", "xserver-xorg-video-nvidia-580",
+                     "xserver-xorg-video-nvidia"):
+            with self.subTest(name=name):
+                result = run([pkg(name)])
+                self.assertEqual(result.install, [])
+                self.assertEqual(result.skipped, {name: PROTECTED})
+
+    def test_nvidia_in_the_security_phase_too(self):
+        result = run([pkg("nvidia-driver-580", origins=SECURITY)], phase="security")
+        self.assertEqual(result.skipped, {"nvidia-driver-580": PROTECTED})
+
+    def test_protected_beats_the_other_reasons(self):
+        result = run([pkg("nvidia-driver-580", held=True, removes=("x",))])
+        self.assertEqual(result.skipped, {"nvidia-driver-580": PROTECTED})
+
+    def test_held_beats_would_remove(self):
+        self.assertEqual(run([pkg("a", held=True, removes=("x",))]).skipped, {"a": HELD})
+
+    def test_linux_modules_nvidia_is_not_protected(self):
+        result = run(kernel_group())
+        self.assertIn("linux-modules-nvidia-580-6.14.0-37-generic", result.install)
+
+    def test_linux_modules_nvidia_does_not_go_alone_when_the_group_is_blocked(self):
+        result = run([pkg("linux-modules-nvidia-580-6.14.0-37-generic", held=True)])
+        self.assertEqual(result.skipped, {"linux-modules-nvidia-580-6.14.0-37-generic": HELD})
+
+
+class RemovesTests(unittest.TestCase):
+    def test_package_that_would_remove_is_skipped(self):
+        result = run([pkg("a", removes=("old-lib",)), pkg("b")])
+        self.assertEqual(result.install, ["b"])
+        self.assertEqual(result.skipped, {"a": WOULD_REMOVE})
+
+    def test_empty_removes_installs(self):
+        self.assertEqual(run([pkg("a", removes=())]).install, ["a"])
+
+    def test_skipped_does_not_count_toward_the_limit(self):
+        result = run([pkg("a", removes=("x",)), pkg("b"), pkg("c")], max_packages=2)
+        self.assertEqual(result.install, ["b", "c"])
+        self.assertEqual(result.deferred, [])
+
+    def test_broken_dependencies_is_skipped_like_a_removal(self):
+        result = run([pkg("a", removes=(BROKEN_DEPENDENCIES,)), pkg("b")])
+        self.assertEqual(result.install, ["b"])
+        self.assertEqual(result.skipped, {"a": WOULD_REMOVE})
+
+
+class KernelGroupTests(unittest.TestCase):
+    def test_membership(self):
+        for name in KERNEL_MEMBERS:
+            with self.subTest(name=name):
+                self.assertTrue(is_kernel_package(name))
+
+    def test_not_members(self):
+        for name in ("linux-firmware", "linux-libc-dev", "linux-tools-common", "linux-base", "firefox",
+                     "nvidia-driver-580", "xserver-xorg-core"):
+            with self.subTest(name=name):
+                self.assertFalse(is_kernel_package(name))
+
+    def test_whole_group_installs_together(self):
+        result = run(kernel_group())
+        self.assertEqual(result.install, sorted(KERNEL_MEMBERS))
+        self.assertEqual(result.skipped, {})
+
+    def test_reboot_needed_when_the_group_is_in(self):
+        self.assertTrue(run(kernel_group()).reboot_needed_if_installed)
+
+    def test_no_reboot_without_the_kernel(self):
+        self.assertFalse(run([pkg("a")]).reboot_needed_if_installed)
+
+    def test_no_reboot_when_the_group_is_blocked(self):
+        group = kernel_group()
+        group[0] = pkg(KERNEL_MEMBERS[0], held=True)
+        self.assertFalse(run(group).reboot_needed_if_installed)
+
+    def test_kernel_goes_with_the_others(self):
+        result = run([*kernel_group(), pkg("firefox")])
+        self.assertEqual(result.install, sorted([*KERNEL_MEMBERS, "firefox"]))
+
+    def test_single_member_is_a_group_of_one(self):
+        result = run([pkg("linux-headers-6.14.0-37-generic")])
+        self.assertEqual(result.install, ["linux-headers-6.14.0-37-generic"])
+        self.assertTrue(result.reboot_needed_if_installed)
+
+    def test_held_member_blocks_all(self):
+        group = kernel_group()
+        group[3] = pkg("linux-image-6.14.0-37-generic", held=True)
+        result = run(group)
+        self.assertEqual(result.install, [])
+        self.assertEqual(result.skipped["linux-image-6.14.0-37-generic"], HELD)
+        others = {name: reason for name, reason in result.skipped.items() if name != "linux-image-6.14.0-37-generic"}
+        self.assertEqual(set(others), set(KERNEL_MEMBERS) - {"linux-image-6.14.0-37-generic"})
+        self.assertEqual(set(others.values()), {GROUP_BLOCKED})
+
+    def test_would_remove_member_blocks_all(self):
+        group = kernel_group()
+        group[4] = pkg("linux-modules-6.14.0-37-generic", removes=("linux-modules-6.8.0-1-generic",))
+        result = run(group)
+        self.assertEqual(result.install, [])
+        self.assertEqual(result.skipped["linux-modules-6.14.0-37-generic"], WOULD_REMOVE)
+        self.assertEqual(result.skipped["linux-generic-hwe-24.04"], GROUP_BLOCKED)
+
+    def test_blocked_group_leaves_other_packages_alone(self):
+        group = kernel_group()
+        group[0] = pkg(KERNEL_MEMBERS[0], held=True)
+        self.assertEqual(run([*group, pkg("firefox")]).install, ["firefox"])
+
+    def test_group_in_security_phase_when_one_member_is_security(self):
+        group = kernel_group()
+        group[1] = pkg(KERNEL_MEMBERS[1], origins=SECURITY)
+        self.assertEqual(run(group, phase="security").install, sorted(KERNEL_MEMBERS))
+        self.assertEqual(run(group, phase="rest"), Plan())
+
+    def test_group_in_rest_phase_without_security_origins(self):
+        group = kernel_group()
+        self.assertEqual(run(group, phase="rest").install, sorted(KERNEL_MEMBERS))
+        self.assertEqual(run(group, phase="security"), Plan())
+
+
+class DkmsTests(unittest.TestCase):
+    def test_dkms_without_prebuilt_skips_the_whole_group(self):
+        result = run([*kernel_group(), pkg("nvidia-dkms-580", installed="1", candidate="1", is_dkms=True)])
+        self.assertEqual(result.install, [])
+        self.assertEqual(result.skipped, {name: DKMS_NO_PREBUILT for name in KERNEL_MEMBERS})
+        self.assertFalse(result.reboot_needed_if_installed)
+
+    def test_dkms_with_prebuilt_does_not_block(self):
+        dkms = pkg("nvidia-dkms-580", installed="1", candidate="1", is_dkms=True, prebuilt=True)
+        result = run([*kernel_group(), dkms])
+        self.assertEqual(result.install, sorted(KERNEL_MEMBERS))
+
+    def test_one_dkms_without_prebuilt_is_enough(self):
+        good = pkg("nvidia-dkms-580", installed="1", candidate="1", is_dkms=True, prebuilt=True)
+        bad = pkg("nvidia-dkms-470", installed="1", candidate="1", is_dkms=True, prebuilt=False)
+        self.assertEqual(run([*kernel_group(), good, bad]).install, [])
+
+    def test_prebuilt_flag_does_not_matter_without_dkms(self):
+        other = pkg("a", installed="1", candidate="1", is_dkms=False, prebuilt=False)
+        self.assertEqual(run([*kernel_group(), other]).install, sorted(KERNEL_MEMBERS))
+
+    def test_dkms_not_installed_is_ignored(self):
+        absent = pkg("nvidia-dkms-470", installed=None, candidate="1", is_dkms=True)
+        self.assertEqual(run([*kernel_group(), absent]).install, sorted(KERNEL_MEMBERS))
+
+    def test_held_dkms_package_still_blocks(self):
+        held = pkg("nvidia-dkms-470", installed="1", candidate="2", is_dkms=True, held=True)
+        result = run([*kernel_group(), held])
+        self.assertEqual(result.install, [])
+        self.assertEqual(result.skipped["linux-image-6.14.0-37-generic"], DKMS_NO_PREBUILT)
+        self.assertEqual(result.skipped["nvidia-dkms-470"], PROTECTED)
+
+    def test_dkms_in_the_other_phase_still_blocks(self):
+        dkms = pkg("nvidia-dkms-470", installed="1", candidate="2", is_dkms=True, origins=SECURITY)
+        result = run([*kernel_group(), dkms], phase="rest")
+        self.assertEqual(result.install, [])
+        self.assertEqual(result.skipped, {name: DKMS_NO_PREBUILT for name in KERNEL_MEMBERS})
+
+    def test_dkms_does_not_stop_other_packages(self):
+        dkms = pkg("nvidia-dkms-470", installed="1", candidate="1", is_dkms=True)
+        self.assertEqual(run([*kernel_group(), dkms, pkg("firefox")]).install, ["firefox"])
+
+    def test_dkms_without_a_kernel_in_the_plan_changes_nothing(self):
+        dkms = pkg("nvidia-dkms-470", installed="1", candidate="1", is_dkms=True)
+        result = run([dkms, pkg("firefox")])
+        self.assertEqual(result, Plan(install=["firefox"]))
+
+    def test_other_dkms_package_that_upgrades_is_a_normal_package(self):
+        # virtualbox-dkms is not an NVIDIA driver: the adapter gives it is_dkms=False.
+        dkms = pkg("virtualbox-dkms", installed="1", candidate="2", is_dkms=False)
+        self.assertEqual(run([dkms]).install, ["virtualbox-dkms"])
+
+    def test_other_dkms_package_does_not_block_the_kernel(self):
+        wifi = pkg("rtl8821ce-dkms", installed="1", candidate="1", is_dkms=False, prebuilt=False)
+        self.assertEqual(run([*kernel_group(), wifi]).install, sorted(KERNEL_MEMBERS))
+
+
+class LimitTests(unittest.TestCase):
+    def test_default_limit_is_150(self):
+        result = run([pkg(f"p{i:03d}") for i in range(160)])
+        self.assertEqual(len(result.install), 150)
+        self.assertEqual(len(result.deferred), 10)
+
+    def test_extra_packages_are_deferred(self):
+        result = run([pkg(n) for n in "edcba"], max_packages=3)
+        self.assertEqual(result.install, ["a", "b", "c"])
+        self.assertEqual(result.deferred, ["d", "e"])
+
+    def test_exactly_the_limit_defers_nothing(self):
+        result = run([pkg("a"), pkg("b")], max_packages=2)
+        self.assertEqual(result.install, ["a", "b"])
+        self.assertEqual(result.deferred, [])
+
+    def test_zero_limit_defers_everything(self):
+        result = run([pkg("a"), pkg("b")], max_packages=0)
+        self.assertEqual(result.install, [])
+        self.assertEqual(result.deferred, ["a", "b"])
+
+    def test_deferred_is_sorted(self):
+        self.assertEqual(run([pkg(n) for n in "dcbae"], max_packages=1).deferred, ["b", "c", "d", "e"])
+
+    def test_kernel_group_counts_as_its_members(self):
+        limit = len(KERNEL_MEMBERS) + 2
+        result = run([*kernel_group(), pkg("a"), pkg("b")], max_packages=limit)
+        self.assertEqual(len(result.install), limit)
+        self.assertEqual(result.deferred, [])
+        self.assertTrue(result.reboot_needed_if_installed)
+
+    def test_kernel_group_that_does_not_fit_by_one_waits_whole(self):
+        result = run([*kernel_group(), pkg("a"), pkg("b")], max_packages=len(KERNEL_MEMBERS) + 1)
+        self.assertEqual(result.install, ["a", "b"])
+        self.assertEqual(result.deferred, sorted(KERNEL_MEMBERS))
+        self.assertFalse(result.reboot_needed_if_installed)
+
+    def test_kernel_group_is_never_split(self):
+        limit = len(KERNEL_MEMBERS) - 1
+        result = run(kernel_group(), max_packages=limit)
+        self.assertEqual(result.install, [])
+        self.assertEqual(result.deferred, sorted(KERNEL_MEMBERS))
+        self.assertFalse(result.reboot_needed_if_installed)
+
+    def test_kernel_group_waits_whole_behind_the_others(self):
+        # The others fill the limit first: the group does not squeeze in by pieces.
+        others = [pkg(f"p{i}") for i in range(3)]
+        result = run([*kernel_group(), *others], max_packages=4)
+        self.assertEqual(result.install, ["p0", "p1", "p2"])
+        self.assertEqual(result.deferred, sorted(KERNEL_MEMBERS))
+        self.assertFalse(result.reboot_needed_if_installed)
+
+    def test_group_fits_exactly(self):
+        result = run(kernel_group(), max_packages=len(KERNEL_MEMBERS))
+        self.assertEqual(result.install, sorted(KERNEL_MEMBERS))
+        self.assertEqual(result.deferred, [])
+
+
+class CommandTests(unittest.TestCase):
+    def test_argv(self):
+        self.assertEqual(
+            command(Plan(install=["a", "b"])),
+            ["apt-get", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold",
+             "-o", "DPkg::Lock::Timeout=600", "install", "--no-remove", "-y", "a", "b"])
+
+    def test_never_confnew(self):
+        self.assertNotIn("confnew", " ".join(command(Plan(install=["a"]))))
+
+    def test_nothing_to_install_raises(self):
+        with self.assertRaises(ValueError):
+            command(Plan())
+
+
+class FakeAptPackage:
+    """What auto_installed() and _is_dkms() read from a python3-apt Package."""
+
+    def __init__(self, name, *, installed=True, auto=False):
+        self.name = name
+        self.installed = object() if installed else None
+        self.is_auto_installed = auto
+
+
+class AutoInstalledTests(unittest.TestCase):
+    def test_only_installed_auto_packages(self):
+        cache = [FakeAptPackage("lib-auto", auto=True),
+                 FakeAptPackage("app-manual", auto=False),
+                 FakeAptPackage("lib-removed", installed=False, auto=True)]
+        self.assertEqual(auto_installed(cache), {"lib-auto"})
+
+    def test_empty_cache(self):
+        self.assertEqual(auto_installed([]), set())
+
+    def test_runner_restores_only_the_names_in_the_plan(self):
+        cache = [FakeAptPackage("lib-a", auto=True), FakeAptPackage("lib-b", auto=True),
+                 FakeAptPackage("app", auto=False)]
+        before = auto_installed(cache)
+        install = Plan(install=["app", "lib-a"]).install
+        self.assertEqual(restore_auto_command(before & set(install)), ["apt-mark", "auto", "lib-a"])
+
+    def test_restore_auto_command_is_sorted(self):
+        self.assertEqual(restore_auto_command({"c", "a", "b"}), ["apt-mark", "auto", "a", "b", "c"])
+
+    def test_restore_auto_command_takes_any_iterable(self):
+        self.assertEqual(restore_auto_command(["b", "a"]), ["apt-mark", "auto", "a", "b"])
+
+
+class FakeTarget:
+    def __init__(self, name, *, error=None):
+        self.name = name
+        self.error = error
+        self.marked = None
+
+    def mark_install(self, **kwargs):
+        if self.error is not None:
+            raise self.error
+        self.marked = kwargs
+
+
+class FakeChange:
+    def __init__(self, name, marked_delete):
+        self.name = name
+        self.marked_delete = marked_delete
+
+
+class FakeCache:
+    def __init__(self, *, broken_count=0, changes=()):
+        self.broken_count = broken_count
+        self.changes = list(changes)
+        self.cleared = 0
+
+    def get_changes(self):
+        return self.changes
+
+    def clear(self):
+        self.cleared += 1
+
+
+class RemovesAdapterTests(unittest.TestCase):
+    def test_nothing_removed(self):
+        cache = FakeCache(changes=[FakeChange("a", False), FakeChange("a-lib", False)])
+        target = FakeTarget("a")
+        self.assertEqual(_removes(cache, target), ())
+        self.assertEqual(target.marked, {"auto_fix": False, "from_user": True})
+        self.assertEqual(cache.cleared, 1)
+
+    def test_removed_names_are_sorted(self):
+        cache = FakeCache(changes=[FakeChange("z-old", True), FakeChange("a", False), FakeChange("b-old", True)])
+        self.assertEqual(_removes(cache, FakeTarget("a")), ("b-old", "z-old"))
+
+    def test_broken_dependencies_is_not_installable(self):
+        cache = FakeCache(broken_count=1, changes=[FakeChange("a", False)])
+        self.assertEqual(_removes(cache, FakeTarget("a")), (BROKEN_DEPENDENCIES,))
+        self.assertEqual(BROKEN_DEPENDENCIES, "(broken dependencies)")
+        self.assertEqual(cache.cleared, 1)
+
+    def test_broken_dependencies_beats_the_removals(self):
+        cache = FakeCache(broken_count=2, changes=[FakeChange("old", True)])
+        self.assertEqual(_removes(cache, FakeTarget("a")), (BROKEN_DEPENDENCIES,))
+
+    def test_unresolvable_upgrade(self):
+        cache = FakeCache()
+        self.assertEqual(_removes(cache, FakeTarget("a", error=SystemError())), ("(cannot resolve a)",))
+        self.assertEqual(cache.cleared, 1)
+
+
+class IsDkmsTests(unittest.TestCase):
+    def test_nvidia_dkms_packages(self):
+        for name in ("nvidia-dkms-580", "nvidia-dkms-580-open", "nvidia-dkms-470"):
+            with self.subTest(name=name):
+                self.assertTrue(_is_dkms(FakeAptPackage(name)))
+
+    def test_other_dkms_packages_are_not(self):
+        for name in ("virtualbox-dkms", "v4l2loopback-dkms", "broadcom-sta-dkms", "rtl8821ce-dkms",
+                     "dkms", "nvidia-driver-580", "nvidia-kernel-source-580"):
+            with self.subTest(name=name):
+                self.assertFalse(_is_dkms(FakeAptPackage(name)))
+
+    def test_depending_on_dkms_is_not_enough(self):
+        # The old rule looked at the dependencies of the installed version; the name is all that counts now.
+        wifi = FakeAptPackage("rtl88xxau")
+        wifi.installed = type("Version", (), {"dependencies": [[type("Base", (), {"name": "dkms"})()]]})()
+        self.assertFalse(_is_dkms(wifi))
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
+class _Group:
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+class GroupCache(FakeCache):
+    def actiongroup(self):
+        return _Group()
+
+
+class AllRemoveNothingTests(unittest.TestCase):
+    def test_clean_set_skips_the_one_by_one_check(self):
+        from caramos_ota.system_update_apt import _all_remove_nothing
+        cache = GroupCache(changes=[FakeChange("a", False)])
+        targets = [FakeTarget("a"), FakeTarget("b")]
+        self.assertTrue(_all_remove_nothing(cache, targets))
+        self.assertTrue(all(t.marked == {"auto_fix": False, "from_user": True} for t in targets))
+        self.assertEqual(cache.cleared, 1)
+
+    def test_a_removal_in_the_set_needs_the_one_by_one_check(self):
+        from caramos_ota.system_update_apt import _all_remove_nothing
+        self.assertFalse(_all_remove_nothing(GroupCache(changes=[FakeChange("old", True)]), [FakeTarget("a")]))
+
+    def test_broken_set_needs_the_one_by_one_check(self):
+        from caramos_ota.system_update_apt import _all_remove_nothing
+        self.assertFalse(_all_remove_nothing(GroupCache(broken_count=1), [FakeTarget("a")]))
+
+    def test_unresolvable_set_needs_the_one_by_one_check(self):
+        from caramos_ota.system_update_apt import _all_remove_nothing
+        cache = GroupCache()
+        self.assertFalse(_all_remove_nothing(cache, [FakeTarget("a", error=SystemError("x"))]))
+        self.assertEqual(cache.cleared, 1)
+
+    def test_no_upgrades(self):
+        from caramos_ota.system_update_apt import _all_remove_nothing
+        self.assertTrue(_all_remove_nothing(GroupCache(), []))

@@ -33,8 +33,9 @@
     </defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/usr/share/caramos-ota/check/caramos-ota-check-helper</annotate>
   </action>
-  <!-- The Update Center's "Automatic updates" switch (caramos_ota.auto_update): only an administrator turns it on or off.
-       _keep so turning it back at once does not ask again. -->
+  <!-- The Update Center's "Automatic updates" and "Install system fixes automatically" switches
+       (caramos_ota.auto_update, caramos_ota.system_update): only an administrator turns them on or off. _keep so
+       flipping both switches or turning one back at once does not ask again. -->
   <action id="net.vietnamlinuxfamily.caramos-ota.auto-update">
     <description>Turn automatic CaramOS updates on or off</description>
     <description xml:lang="vi">Bật hoặc tắt tự động cập nhật CaramOS</description>

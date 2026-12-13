@@ -1,0 +1,13 @@
+# Background system updates (caramos_ota.system_update): when a new kernel is installed, the service writes its release
+# to /var/lib/caramos-ota/reboot-required-notice, which everyone can read. Each user's service manager watches that
+# file and tells the user in their session, once per kernel release.
+[Unit]
+Description=CaramOS: watch for a system update that needs a restart
+# Desktop users only: not the login screen's account or other system accounts.
+ConditionUser=!@system
+
+[Path]
+PathChanged=/var/lib/caramos-ota/reboot-required-notice
+
+[Install]
+WantedBy=default.target

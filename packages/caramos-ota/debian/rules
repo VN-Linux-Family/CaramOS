@@ -27,9 +27,12 @@ override_dh_install:
 # or `systemctl stop` waits for the check (KillMode=mixed, caramos_ota/stopping.py) is ordered after the check's stop,
 # which waits for this postinst: both waited until TimeoutStopSec and dpkg was killed. Here nothing is started or
 # stopped; the postinst enables the timer and starts it without waiting (systemctl --no-block).
+# caramos-ota-system-update.timer runs the background system updates (caramos_ota/system_update.py) once a day: the
+# same way, so an upgrade of this package never stops an apt-get install that the system update is running.
 override_dh_installsystemd:
 	dh_installsystemd --no-start --no-stop-on-upgrade caramos-ota-check.service caramos-ota-check.timer
 	dh_installsystemd caramos-boot-success.timer
 	dh_installsystemd --no-start --no-stop-on-upgrade caramos-canon-capt.service caramos-canon-capt-setup.service
 	dh_installsystemd --no-start --no-stop-on-upgrade caramos-ota-dconf-update.service
 	dh_installsystemd --no-start --no-stop-on-upgrade caramos-ota-boot-update.service
+	dh_installsystemd --no-start --no-stop-on-upgrade caramos-ota-system-update.service caramos-ota-system-update.timer

@@ -1,0 +1,41 @@
+<!DOCTYPE Menu PUBLIC "-//freedesktop//DTD Menu 1.0//EN"
+ "http://www.freedesktop.org/standards/menu-spec/1.0/menu.dtd">
+<!--
+  The "CaramOS" folder of the Start Menu (caramos-ota), on both editions: Cinnamenu (cinnamon-applications.menu) and
+  the Xfce Whisker menu (xfce-applications.menu) merge every file in this folder through <DefaultMergeDirs/>, and both
+  reload by themselves when it changes. The name of the top menu here does not matter: it merges into the root.
+
+  It holds the apps CaramOS writes. They stay in their usual categories too, like any app with several categories:
+  "All applications" and search list each app once. An app CaramOS adds later joins with Categories=...;X-CaramOS;
+  or by its file name below (caramos-customize.desktop is Tùy biến, which ships later). Hidden entries (NoDisplay)
+  never show, and caramos-restore-look.desktop only on Xfce (OnlyShowIn).
+-->
+<Menu>
+  <Name>Applications</Name>
+  <Menu>
+    <Name>CaramOS</Name>
+    <Directory>caramos.directory</Directory>
+    <Include>
+      <Or>
+        <Category>X-CaramOS</Category>
+        <!-- caramos-ota -->
+        <Filename>caramos-update-center.desktop</Filename>
+        <Filename>caramos-help.desktop</Filename>
+        <Filename>caramos-driver-check.desktop</Filename>
+        <Filename>caramos-lab.desktop</Filename>
+        <Filename>caramos-windows-transfer.desktop</Filename>
+        <Filename>caramos-print-queue.desktop</Filename>
+        <Filename>caramos-timed-screenshot.desktop</Filename>
+        <Filename>caramos-restore-look.desktop</Filename>
+        <Filename>caramos-customize.desktop</Filename>
+        <!-- App Center, CaramOS Doanh nghiệp, Ký số -->
+        <Filename>caramos-app-center.desktop</Filename>
+        <Filename>caramos-business.desktop</Filename>
+        <Filename>net.vietnamlinuxfamily.caramos.KyPdf.desktop</Filename>
+        <Filename>net.vietnamlinuxfamily.caramos.KiemTraChuKy.desktop</Filename>
+        <!-- "Cài đặt CaramOS" in the live session of the ISO -->
+        <Filename>ubiquity.desktop</Filename>
+      </Or>
+    </Include>
+  </Menu>
+</Menu>

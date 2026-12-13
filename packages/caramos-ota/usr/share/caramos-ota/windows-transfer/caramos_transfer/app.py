@@ -664,9 +664,10 @@ def build_window(app, folder: Path | None = None):
 
 
 def open_window(folder: Path | None = None) -> int:
-    from caramos_ota import adw_style, gl_off, gtk_renderer
+    from caramos_ota import adw_style, gl_off, gtk_renderer, session_env
 
-    gtk_renderer.apply()  # cairo where OpenGL would run on the CPU
+    session_env.remember()  # for the programs these windows start
+    gtk_renderer.apply()  # cairo without a graphics card driver or with 8 GB of memory or less
     with gl_off.while_gtk_opens():   # and then no OpenGL in memory either
         import gi
 

@@ -1,4 +1,4 @@
-"""caramos_ota.gtk_renderer: cairo for CaramOS's GTK 4 programs where OpenGL would run on the CPU or memory is short."""
+"""caramos_ota.gtk_renderer: cairo for CaramOS's GTK 4 programs where OpenGL would run on the CPU or memory is 8 GB or less."""
 
 from __future__ import annotations
 
@@ -18,11 +18,14 @@ GIB = 1024 * 1024
 class RendererTests(unittest.TestCase):
     def test_choice(self) -> None:
         cases = [
-            ({}, set(), 8 * GIB, "cairo"),                      # no graphics driver (a VM, simpledrm, vesa)
-            ({}, {"virtio_gpu"}, 8 * GIB, "cairo"),
-            ({}, {"i915"}, 8 * GIB, None),                      # a real card and memory enough: GTK's choice
-            ({}, {"i915", "nvidia"}, 16 * GIB, None),
-            ({}, {"amdgpu"}, 4 * GIB - 200 * 1024, "cairo"),    # a "4 GB" machine has a little under 4 GiB
+            ({}, set(), 16 * GIB, "cairo"),                     # no graphics driver (a VM, simpledrm, vesa)
+            ({}, {"virtio_gpu"}, 16 * GIB, "cairo"),
+            ({}, {"amdgpu"}, 4 * GIB - 200 * 1024, "cairo"),    # a "4 GB" machine
+            ({}, {"i915"}, 8 * GIB, "cairo"),                   # exactly 8 GiB
+            ({}, {"i915"}, 8 * GIB - 400 * 1024, "cairo"),      # an "8 GB" machine has a little under 8 GiB
+            ({}, {"i915"}, 8 * GIB + 512 * 1024, "cairo"),      # the line, 8.5 GiB
+            ({}, {"i915"}, 8 * GIB + 513 * 1024, None),
+            ({}, {"i915", "nvidia"}, 12 * GIB - 400 * 1024, None),   # a "12 GB" machine: GTK's choice
             ({}, {"nouveau"}, None, None),
             ({"GSK_RENDERER": "ngl"}, set(), 2 * GIB, None),    # the user's choice stays
         ]
@@ -32,13 +35,33 @@ class RendererTests(unittest.TestCase):
 
     def test_apply(self) -> None:
         environ: dict[str, str] = {}
-        with mock.patch.object(gtk_renderer, "gpu_drivers", return_value=set()), \
-                mock.patch.object(gtk_renderer, "memory_kib", return_value=8 * GIB):
+        with mock.patch.object(gtk_renderer, "gpu_drivers", return_value={"i915"}), \
+                mock.patch.object(gtk_renderer, "memory_kib", return_value=8 * GIB - 300 * 1024):
             self.assertEqual("cairo", gtk_renderer.apply(environ))
             self.assertEqual({"GSK_RENDERER": "cairo"}, environ)
             environ = {"GSK_RENDERER": "vulkan"}
             self.assertIsNone(gtk_renderer.apply(environ))
             self.assertEqual({"GSK_RENDERER": "vulkan"}, environ)
+        environ = {}
+        with mock.patch.object(gtk_renderer, "gpu_drivers", return_value={"i915"}), \
+                mock.patch.object(gtk_renderer, "memory_kib", return_value=16 * GIB):
+            self.assertIsNone(gtk_renderer.apply(environ))
+        self.assertEqual({}, environ)
+
+    def test_opengl_costly(self) -> None:
+        """WebKit's rule in the App Center's web windows stays at 4 GiB."""
+
+        cases = [
+            (set(), 8 * GIB, True),                       # no graphics driver (a VM, simpledrm, vesa)
+            ({"virtio_gpu"}, 8 * GIB, True),
+            ({"i915"}, 8 * GIB, False),                   # a real card and memory enough
+            ({"i915", "nvidia"}, 16 * GIB, False),
+            ({"amdgpu"}, 4 * GIB - 200 * 1024, True),     # a "4 GB" machine has a little under 4 GiB
+            ({"nouveau"}, None, False),
+        ]
+        for drivers, memory, expected in cases:
+            with self.subTest(drivers=drivers, memory=memory):
+                self.assertEqual(expected, gtk_renderer.opengl_costly(drivers, memory))
 
     def test_graphics_drivers_from_sysfs(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

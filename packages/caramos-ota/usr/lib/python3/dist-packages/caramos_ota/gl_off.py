@@ -16,25 +16,31 @@ import os
 from collections.abc import Iterator, MutableMapping
 from contextlib import contextmanager
 
+from caramos_ota import session_env
+
 FLAG = "gl-disable"
 
 
 @contextmanager
 def while_gtk_opens(environ: MutableMapping[str, str] | None = None) -> Iterator[None]:
     """Around the import of Gtk: no OpenGL when GSK_RENDERER is cairo; the user's own GDK_DEBUG flags stay, and
-    GDK_DEBUG is as it was afterwards."""
+    GDK_DEBUG is as it was afterwards. GSK_RENDERER goes back to the session's value when the first window shows
+    (session_env.py), for the programs the window starts."""
 
+    own = environ is None
     environ = os.environ if environ is None else environ
     if environ.get("GSK_RENDERER") != "cairo":
         yield
-        return
-    old = environ.get("GDK_DEBUG")
-    flags = [flag for flag in (old or "").split(",") if flag.strip()]
-    environ["GDK_DEBUG"] = ",".join([*flags, FLAG]) if FLAG not in flags else old
-    try:
-        yield
-    finally:
-        if old is None:
-            environ.pop("GDK_DEBUG", None)
-        else:
-            environ["GDK_DEBUG"] = old
+    else:
+        old = environ.get("GDK_DEBUG")
+        flags = [flag for flag in (old or "").split(",") if flag.strip()]
+        environ["GDK_DEBUG"] = ",".join([*flags, FLAG]) if FLAG not in flags else old
+        try:
+            yield
+        finally:
+            if old is None:
+                environ.pop("GDK_DEBUG", None)
+            else:
+                environ["GDK_DEBUG"] = old
+    if own:
+        session_env.give_back_when_shown()

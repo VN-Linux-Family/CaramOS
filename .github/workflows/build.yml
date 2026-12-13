@@ -1,5 +1,9 @@
 name: Build CaramOS ISO
 
+# The ISO builds take about 10 minutes each, so pull requests run only the fast checks (pr-checks.yml); the ISOs are
+# built after the merge, on main, and on every release tag. Before a release tag, the latest ISO builds of main must be
+# green (AGENTS.md, CI/CD). An ISO build of a pull request can still be started by hand: Actions, Build CaramOS ISO,
+# Run workflow, on the pull request's branch.
 on:
   push:
     branches: [main, develop]
@@ -9,8 +13,6 @@ on:
     # filters to tag pushes).
     paths-ignore:
       - '**.md'
-  pull_request:
-    branches: [main]
   workflow_dispatch:
 
 permissions:

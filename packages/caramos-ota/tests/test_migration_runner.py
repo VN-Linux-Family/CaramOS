@@ -121,9 +121,11 @@ class MigrationRunnerTests(unittest.TestCase):
                 "20261212120000_computer_lab_veyon_4_11_7",
                 "20261212160000_theme_setup_first_login_only",
                 "20261213170000_hide_mint_update",
+                "20261213200000_xfce_windows_open_centred",
+                "20261213200100_login_list_readable",
             ],
         )
-        self.assertEqual(78, run_one.call_count)
+        self.assertEqual(80, run_one.call_count)
         self.assertEqual(
             [
                 "20260805111120_update_taskbar_pins_cleanup_desktop",
@@ -204,6 +206,8 @@ class MigrationRunnerTests(unittest.TestCase):
                 "20261212120000_computer_lab_veyon_4_11_7",
                 "20261212160000_theme_setup_first_login_only",
                 "20261213170000_hide_mint_update",
+                "20261213200000_xfce_windows_open_centred",
+                "20261213200100_login_list_readable",
             ],
             [entry.args[0].migration_id for entry in run_one.call_args_list],
         )

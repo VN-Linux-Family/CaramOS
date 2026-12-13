@@ -422,12 +422,12 @@ def changes_open_desktops(plan, desktop: str | None = None) -> list[str]:
     Migrations for the other edition do not count: the runner only records them as done.
     """
 
-    from caramos_ota_update.desktop import applies, current_desktop
+    from caramos_ota_update.desktop import applies_here, current_desktop
     from caramos_ota_update.registry import ANYTIME
 
     desktop = current_desktop() if desktop is None else desktop
     return [item.migration_id for item in plan.migrations
-            if applies(item.desktops, desktop) and item.unattended != ANYTIME]
+            if applies_here(item, desktop) and item.unattended != ANYTIME]
 
 
 def update_key(update: dict[str, Any] | None) -> str:

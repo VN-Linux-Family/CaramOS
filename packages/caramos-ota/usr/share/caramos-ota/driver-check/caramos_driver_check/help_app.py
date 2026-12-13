@@ -60,14 +60,15 @@ def main(argv: list[str] | None = None) -> int:
         print("caramos-help: no desktop session", file=sys.stderr)
         return 1
 
-    from caramos_ota import gtk_renderer
+    from caramos_ota import gl_off, gtk_renderer
 
     gtk_renderer.apply()  # cairo where OpenGL would run on the CPU
-    import gi
+    with gl_off.while_gtk_opens():   # and then no OpenGL in memory either
+        import gi
 
-    gi.require_version("Gtk", "4.0")
-    gi.require_version("Adw", "1")
-    from gi.repository import Adw, Gio, GLib
+        gi.require_version("Gtk", "4.0")
+        gi.require_version("Adw", "1")
+        from gi.repository import Adw, Gio, GLib
 
     from .ui.common import load_css
     from .ui.help_window import HelpWindow

@@ -34,11 +34,15 @@ def to_show(now: datetime | None = None) -> tuple[list[notices.Notice], Path]:
 
 
 def show(todo: list[notices.Notice], seen_path: Path) -> int:
-    import gi
+    from . import gl_off, gtk_renderer
 
-    gi.require_version("Gtk", "4.0")
-    gi.require_version("Adw", "1")
-    from gi.repository import Adw, Gio, Gtk
+    gtk_renderer.apply()  # cairo where OpenGL would run on the CPU
+    with gl_off.while_gtk_opens():   # and then no OpenGL in memory either
+        import gi
+
+        gi.require_version("Gtk", "4.0")
+        gi.require_version("Adw", "1")
+        from gi.repository import Adw, Gio, Gtk
 
     from . import adw_style
 

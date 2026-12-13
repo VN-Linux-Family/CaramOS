@@ -106,14 +106,15 @@ def has_display() -> bool:
 
 
 def open_window() -> int:
-    from caramos_ota import gtk_renderer
+    from caramos_ota import gl_off, gtk_renderer
 
     gtk_renderer.apply()  # cairo where OpenGL would run on the CPU
-    import gi
+    with gl_off.while_gtk_opens():   # and then no OpenGL in memory either
+        import gi
 
-    gi.require_version("Gtk", "4.0")
-    gi.require_version("Adw", "1")
-    from gi.repository import Adw, GLib
+        gi.require_version("Gtk", "4.0")
+        gi.require_version("Adw", "1")
+        from gi.repository import Adw, GLib
 
     from .ui.common import load_css
     from .ui.window import MainWindow

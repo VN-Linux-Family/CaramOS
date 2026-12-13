@@ -664,14 +664,15 @@ def build_window(app, folder: Path | None = None):
 
 
 def open_window(folder: Path | None = None) -> int:
-    from caramos_ota import adw_style, gtk_renderer
+    from caramos_ota import adw_style, gl_off, gtk_renderer
 
     gtk_renderer.apply()  # cairo where OpenGL would run on the CPU
-    import gi
+    with gl_off.while_gtk_opens():   # and then no OpenGL in memory either
+        import gi
 
-    gi.require_version("Gtk", "4.0")
-    gi.require_version("Adw", "1")
-    from gi.repository import Adw, GLib
+        gi.require_version("Gtk", "4.0")
+        gi.require_version("Adw", "1")
+        from gi.repository import Adw, GLib
 
     GLib.set_prgname("caramos-windows-transfer")
     GLib.set_application_name(_("Windows Data Transfer"))

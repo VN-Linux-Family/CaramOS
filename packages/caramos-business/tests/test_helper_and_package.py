@@ -802,6 +802,31 @@ class PackageTests(unittest.TestCase):
         self.assertEqual("multi-user.target", parser["Install"]["WantedBy"])
 
 
+class RendererTests(unittest.TestCase):
+    """cairo and no OpenGL in memory, as CaramOS's other GTK 4 programs (caramos-ota's gtk_renderer and gl_off)."""
+
+    APP = Path(__file__).resolve().parents[1] / "usr/lib/python3/dist-packages/caramos_business/ui/app.py"
+
+    def test_gtk_opens_inside_the_guard(self):
+        source = self.APP.read_text(encoding="utf-8")
+        body = source[source.index("def use_renderer("):source.index("def main(")]
+        apply = body.rindex("gtk_renderer.apply()")   # the first one is for a caramos-ota without session_env.py
+        self.assertLess(body.index("session_env.remember()"), apply)
+        guard = body.index("with gl_off.while_gtk_opens():")
+        opening = body.index("from gi.repository import Adw, Gtk")
+        self.assertLess(apply, guard)
+        self.assertLess(guard, opening)
+
+    def test_every_window_uses_it_first(self):
+        source = self.APP.read_text(encoding="utf-8")
+        main = source[source.index("def main("):]
+        self.assertLess(main.index("use_renderer()"), main.index("from gi.repository"))
+        prompt = main[main.index('["--prompt"]'):main.index('["--help-request"]')]
+        self.assertLess(prompt.index("use_renderer()"), prompt.index("return run("))
+        helping = main[main.index('["--help-request"]'):]
+        self.assertLess(helping.index("use_renderer()"), helping.index("return run_help_request()"))
+
+
 if __name__ == "__main__":
     unittest.main()
 

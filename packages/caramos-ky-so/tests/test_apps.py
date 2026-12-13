@@ -37,5 +37,21 @@ class AppIconTests(unittest.TestCase):
         self.assertLess(main.index("Gtk.Window.set_default_icon_name(ICONS[mode])"), main.index("App(mode).run("))
 
 
+class RendererTests(unittest.TestCase):
+    """cairo and no OpenGL in memory, as CaramOS's other GTK 4 programs: both chosen before GTK opens the display."""
+
+    def test_chosen_before_gtk_opens(self):
+        source = APPS.read_text(encoding="utf-8")
+        apply = source.index("gtk_renderer.apply()")
+        self.assertLess(source.index("session_env.remember()"), apply)
+        guard = source.index("gl_off.while_gtk_opens()")
+        opening = source.index("from gi.repository import Adw, Gio, GLib, Gtk")
+        self.assertLess(apply, guard)
+        self.assertLess(guard, opening)
+        self.assertEqual(source.index("from gi.repository"), opening)   # nothing opened GTK before
+        line = source[source.rindex("\n", 0, opening) + 1:opening]
+        self.assertTrue(line.startswith("    "), "the import is inside the guard")
+
+
 if __name__ == "__main__":
     unittest.main()

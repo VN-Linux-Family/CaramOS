@@ -5,15 +5,32 @@ running instance adds them to it (Nemo's "Kiểm tra chữ ký số" and "Ký s�
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import sys
 from pathlib import Path
 
 import gi
 
-gi.require_version("Gtk", "4.0")
-gi.require_version("Adw", "1")
-from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
+# cairo and no OpenGL in memory where memory counts, as CaramOS's other GTK 4 programs (caramos-ota's gtk_renderer.py,
+# gl_off.py and session_env.py). GTK reads both when it opens the display, at the import of Gtk below; the programs
+# these windows start get the session's renderer back.
+try:
+    from caramos_ota import gtk_renderer
+except ImportError:  # not on CaramOS
+    gtk_renderer = None
+try:
+    from caramos_ota import gl_off, session_env
+except ImportError:  # not on CaramOS, or a caramos-ota older than gl_off.py and session_env.py
+    gl_off = session_env = None
+if session_env is not None:
+    session_env.remember()
+if gtk_renderer is not None:
+    gtk_renderer.apply()
+with gl_off.while_gtk_opens() if gl_off is not None else contextlib.nullcontext():
+    gi.require_version("Gtk", "4.0")
+    gi.require_version("Adw", "1")
+    from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 
 from .. import use_vendored  # noqa: E402
 

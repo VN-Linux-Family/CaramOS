@@ -195,6 +195,7 @@ class GLOffTests(unittest.TestCase):
                 opening = re.search(r"\n( *)from gi\.repository import [^\n]*\b(Gtk|Adw)\b", body)
                 self.assertIsNotNone(opening)
                 guard = body.index("with gl_off.while_gtk_opens():")
+                self.assertLess(body.index("session_env.remember()"), body.index("gtk_renderer.apply()"))
                 self.assertLess(body.index("gtk_renderer.apply()"), guard)
                 self.assertLess(guard, opening.start())
                 guard_indent = guard - body.rindex("\n", 0, guard) - 1

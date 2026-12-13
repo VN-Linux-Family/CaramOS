@@ -1,3 +1,26 @@
+caramos-ota (1.5.4.9-0caramos1) noble; urgency=medium
+
+  * CaramOS 1.5.4.9: background system updates; Mint Update no longer runs
+    in the background.
+    - caramos-ota-system-update.timer runs caramos-ota --system-update once
+      a day on mains power and an unmetered connection: noble-security and
+      the other updates take turns, at most 150 packages a run, with
+      apt-get install --no-remove --force-confold; never held packages,
+      caramos-ota, caramos-app-center or the NVIDIA driver; the kernel goes
+      with prebuilt NVIDIA modules, and nvidia-dkms without modules for the
+      new kernel keeps the old one; weekly autoremove and unused Flatpaks.
+    - Update Center: a "Tự cài bản vá hệ thống" switch (SYSTEM_UPDATES in
+      /etc/caramos-ota/auto-update.conf, on by default);
+      caramos-ota --system-updates on|off.
+    - caramos-ota-reboot-notice.path/.service: after a new kernel, a
+      notification with a Restart button; never an automatic restart.
+    - Migration 20261213170000 hides Mint Update's tray (autostart Hidden for
+      Xfce and Cinnamon) and its menu entry; the package stays (#176).
+    - Brings the waiting Ubuntu fixes (kernel 7.0, Firefox, ...) and
+      xfce4-docklike-plugin 0.4.2-0caramos2 to installed computers.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 13 Dec 2026 23:21:08 +0700
+
 caramos-ota (1.5.4.8-0caramos1) noble; urgency=medium
 
   * CaramOS 1.5.4.8: a CaramOS folder in the Start menu, the CaramOS apps in

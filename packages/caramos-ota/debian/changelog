@@ -1,3 +1,47 @@
+caramos-ota (1.5.4.8-0caramos1) noble; urgency=medium
+
+  * CaramOS 1.5.4.8: a CaramOS folder in the Start menu, the CaramOS apps in
+    the look of the system, lighter computers without a graphics driver, and
+    App Center 1.4.0.
+    - Computer Lab: migration 20261212120000 upgrades installed Veyon
+      packages to 4.11.7 (three security fixes; Collect writes into its own
+      folder), like the 4.11.6 one (#155, #156). Manifests may now name
+      if_installed packages: the Veyon migrations show and count only where
+      libveyon-core is installed (#162).
+    - Cinnamon: migration 20261212160000 fixes caramos-theme.desktop's
+      unless-exists path, so the look setup starts at an account's first
+      login only (#157).
+    - A merged XDG menu (/etc/xdg/menus/applications-merged/caramos.menu) and
+      caramos.directory give Cinnamenu and Whisker a CaramOS folder with
+      every CaramOS app; CaramOS Audit is NoDisplay (#165).
+    - Update Center and CaramOS Audit in GTK 4 and libadwaita; Driver Check,
+      Feedback & Help, Computer Lab, Unicode and Windows Data Transfer on the
+      system accent and libadwaita's buttons and levels (#150, #151, #158).
+      New icons for the Update Center and Driver Check (#154).
+    - Update Center, Driver Check and the Ký PDF form use up to about
+      1100 px on large screens, in two columns (#166).
+    - Update Center: a Restart button on the done page of an automatic update
+      that needs one, "Để sau" by default (#163). Driver Check's Restart
+      goes through session_restart.py and works on Xfce (#171).
+    - "máy này" replaced in the Vietnamese texts of Driver Check, the Update
+      Center, Computer Lab and Windows Data Transfer; the Update Center's
+      menu comment drops "OTA" (#159, #164).
+    - Xsession.d/96caramos-cinnamon-effects: Cinnamon animations off once per
+      account when no Intel, AMD or NVIDIA driver is in use; Muffin 6.6 takes
+      llvmpipe for a GPU (#167).
+    - Xsession.d/90caramos-gtk4-renderer: GSK_RENDERER=cairo for the session
+      without a graphics driver; Flatpak video players keep GTK's choice
+      (#170). CaramOS's GTK 4 programs use cairo and keep OpenGL out of
+      memory without a graphics driver or with at most 8.5 GiB, and give the
+      session's renderer back to what they start (gl_off.py, session_env.py,
+      #172).
+    - System Monitor: graphs at 5 frames a second over 30 points, still one
+      minute (gschema override, #168).
+    - App Center 1.4.0 in the ISO submodule.
+    - Update Center notes for 1.5.4.8 (RELEASE_HISTORY).
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 13 Dec 2026 19:58:15 +0700
+
 caramos-ota (1.5.4.7-0caramos1) noble; urgency=medium
 
   * CaramOS 1.5.4.7: Open and Save dialogs fit the screen on the Xfce

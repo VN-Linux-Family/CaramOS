@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-PRODUCT_VERSION = "1.5.4.7"
+PRODUCT_VERSION = "1.5.4.8"
 
 # What each recent version changes besides its migrations: a version that changes CaramOS's own programs, such as a
 # hotfix (docs/release-version-tracking.md). Newest first: (version, title_vi, title_en, notes_vi, notes_en).
@@ -12,6 +12,43 @@ PRODUCT_VERSION = "1.5.4.7"
 # shows these rows instead of "Thông tin phiên bản". Add an entry with each such version, keep the ones computers
 # still update from, and drop older ones. tools/prepare-release.py changes only PRODUCT_VERSION.
 RELEASE_HISTORY: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], ...] = (
+    (
+        "1.5.4.8",
+        "Thư mục CaramOS trong menu Start, máy chưa có driver card đồ họa chạy nhẹ hơn",
+        "A CaramOS folder in the Start menu, lighter without a graphics driver",
+        (
+            "Menu Start có thêm thư mục CaramOS, gom mọi ứng dụng của CaramOS: Trung tâm cập nhật, App Center, Kiểm "
+            "tra driver, Phòng máy, Góp ý & hỗ trợ… Các ứng dụng vẫn nằm ở nhóm cũ như trước.",
+            "Trung tâm cập nhật có giao diện mới. Trung tâm cập nhật, Kiểm tra driver và App Center có biểu tượng "
+            "riêng. Trên màn hình lớn, cửa sổ phóng to dùng gần hết bề ngang thay vì một cột hẹp ở giữa.",
+            "Tự cập nhật xong mà cần khởi động lại thì trang báo xong có nút Khởi động lại. Nút Khởi động lại của Kiểm "
+            "tra driver giờ chạy được cả trên bản Xfce.",
+            "Máy chưa có driver card đồ họa (CPU phải tự vẽ màn hình, như máy ảo) chạy nhẹ hơn từ lần đăng nhập sau: "
+            "bản Cinnamon tắt hiệu ứng động một lần cho mỗi tài khoản, bật lại được trong Cài đặt; ứng dụng GTK 4 "
+            "vẽ theo cách nhẹ hơn.",
+            "Ứng dụng của CaramOS nhẹ đi khoảng 50 MB mỗi cửa sổ trên máy từ 8 GB RAM trở xuống. Biểu đồ của System "
+            "Monitor chỉ còn tốn khoảng một nửa CPU.",
+            "App Center lên bản 1.4.0: thêm 64 ứng dụng, phần lớn cài thẳng từ hãng (trợ lý AI, lập trình, nhắn tin "
+            "công việc), Nhờ tìm app, sao lưu ứng dụng vào tài khoản VNLF, các trang Lịch sử, Dọn dẹp, Khởi động "
+            "cùng máy, và dùng chưa tới một nửa RAM so với trước.",
+        ),
+        (
+            "The Start menu gets a CaramOS folder with every app CaramOS makes: Update Center, App Center, Driver "
+            "Check, Computer Lab, Feedback & Help… The apps stay in their old groups too.",
+            "The Update Center has a new look. The Update Center, Driver Check and the App Center have icons of their "
+            "own. On a large screen a maximized window uses most of the width instead of a narrow middle column.",
+            "When an automatic update needs a restart, its done page has a Restart button. Driver Check's Restart "
+            "button now works on the Xfce edition too.",
+            "Computers without a graphics driver (the CPU draws the screen, as in a virtual machine) run lighter from "
+            "the next login: the Cinnamon edition turns animations off once for each account, and they can be turned "
+            "back on in Settings; GTK 4 apps draw the lighter way.",
+            "CaramOS's own apps use about 50 MB less per window on computers with 8 GB of memory or less. System "
+            "Monitor's graphs take about half the CPU they took.",
+            "App Center 1.4.0: 64 new apps, most installed straight from their developers (AI assistants, "
+            "programming, work chat), Ask for an app, app backups in the VNLF account, the History, Cleanup and "
+            "Startup apps pages, and less than half the memory it used.",
+        ),
+    ),
     (
         "1.5.4.7",
         "Một sửa nhỏ cho bản Xfce",

@@ -1,3 +1,20 @@
+caramos-business (0.4.2) noble; urgency=medium
+
+  * The look of the system: the system accent colour, libadwaita's buttons
+    instead of CaramOS's own green and font weights; security updates in
+    libadwaita's warning colour; the thin list lines stay (CaramOS #152).
+  * The first page shows the app's own icon instead of the CaramOS flower,
+    and asks "Bạn đang cài cho máy nào?" (#161).
+  * No "máy này" left in the Vietnamese texts (84 sentences): "máy bạn",
+    "máy quản lý" or the machine's name, with the English to match (#164).
+  * Pages use up to 1000 px beside the sidebar on large screens (#166).
+  * GTK opens inside caramos-ota's gl_off guard: cairo and no OpenGL in
+    memory without a graphics driver or with at most 8.5 GiB, and the
+    session's renderer for what it starts; with a caramos-ota older than
+    gl_off.py and session_env.py it falls back to gtk_renderer (#172).
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 13 Dec 2026 19:59:35 +0700
+
 caramos-business (0.4.1) noble; urgency=medium
 
   * After a handover the employee machines show the new admin machine's

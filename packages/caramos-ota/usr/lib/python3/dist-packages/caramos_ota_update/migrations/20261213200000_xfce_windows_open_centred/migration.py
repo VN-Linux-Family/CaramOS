@@ -10,8 +10,11 @@ and Customize all went to the top left corner. The xfwm4 channel's /general/plac
   session reads before Xfce's own), for accounts that never had it;
 - for each account where it is still 20 with the windows centred: that is the old default, not a choice. Another
   ratio, or windows placed under the mouse, stays.
-A logged-in user gets it at once, through the xfconfd of the session (xfwm4 follows the change, so the next window
-opens in the middle); another user through a D-Bus session of its own, as migration 20261126200100 does.
+A logged-in user gets it at once, through the xfconfd of the session: xfwm4 follows the change, so the next window
+opens in the middle. That runs before the system default is rewritten. A session's xfconfd may read the new default
+file at once and answer 100 while the running xfwm4 still holds 20 (seen on caramxfce1.5.4c): it never hears of a
+change, and setting the same value again sends none. Another user goes through a D-Bus session of its own, as
+migration 20261126200100 does, after the default: only an account with 20 in its own settings still needs it.
 """
 
 from __future__ import annotations
@@ -82,7 +85,7 @@ def xfce_user(context: MigrationContext, username: str, uid: int, home: Path,
 
     ratio = read(RATIO)
     if ratio != OLD:
-        context.log(f"windows of {username}: " + (f"ratio {ratio} of their own, kept" if ratio
+        context.log(f"windows of {username}: " + (f"ratio {ratio}, kept" if ratio
                                                    else "the system default, in the middle"))
         return
     mode = read(MODE)
@@ -99,9 +102,15 @@ def xfce_user(context: MigrationContext, username: str, uid: int, home: Path,
 
 
 def run(context: MigrationContext) -> None:
-    xfce_defaults(context)
     if context.dry_run:
+        xfce_defaults(context)
         context.log("centre the new windows of every Xfce user still at the old placement ratio 20")
         return
-    for username, uid, home in clipboard._desktop_users():
+    users = clipboard._desktop_users()
+    logged_in = [user for user in users if clipboard._logged_in(user[1])]
+    for username, uid, home in logged_in:  # while their xfconfd still sees 20: a real change, which xfwm4 hears
         xfce_user(context, username, uid, home)
+    xfce_defaults(context)
+    for username, uid, home in users:
+        if (username, uid, home) not in logged_in:
+            xfce_user(context, username, uid, home)

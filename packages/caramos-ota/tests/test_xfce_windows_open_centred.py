@@ -132,18 +132,21 @@ class UserTests(unittest.TestCase):
         _commands, logged = self.run_user(logged_in=True, ratio="20", write_fails=True)
         self.assertTrue(logged[-1].startswith("warning:"))
 
-    def test_run(self) -> None:
-        users = [("minh", 1000, Path("/home/minh")), ("lan", 1001, Path("/home/lan"))]
+    def test_run_logged_in_users_before_the_default(self) -> None:
+        """A session's xfconfd may already answer the new default while its xfwm4 holds 20; so the logged-in users
+        are changed while the default file still says 20, and the others after it."""
+        users = [("minh", 1000, Path("/home/minh")), ("lan", 1001, Path("/home/lan")), ("an", 1002, Path("/home/an"))]
+        order: list[str] = []
         with mock.patch.object(migration.clipboard, "_desktop_users", return_value=users), \
-                mock.patch.object(migration, "xfce_defaults") as defaults, \
-                mock.patch.object(migration, "xfce_user") as user, \
+                mock.patch.object(migration.clipboard, "_logged_in", side_effect=lambda uid, *a: uid == 1001), \
+                mock.patch.object(migration, "xfce_defaults", side_effect=lambda *a: order.append("defaults")), \
+                mock.patch.object(migration, "xfce_user", side_effect=lambda c, name, *a: order.append(name)), \
                 mock.patch.object(MigrationContext, "log"):
             migration.run(MigrationContext())
-            defaults.assert_called_once()
-            self.assertEqual(["minh", "lan"], [call.args[1] for call in user.call_args_list])
-            user.reset_mock()
+            self.assertEqual(["lan", "defaults", "minh", "an"], order)
+            order.clear()
             migration.run(MigrationContext(dry_run=True))
-            user.assert_not_called()
+            self.assertEqual(["defaults"], order)
 
     def test_manifest(self) -> None:
         manifest = json.loads((FOLDER / "manifest.json").read_text(encoding="utf-8"))

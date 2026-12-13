@@ -47,6 +47,13 @@ def _folder(path: Path, uid: int, gid: int, context: MigrationContext) -> bool:
 
 
 def run(context: MigrationContext) -> None:
+    install(context, CSS)
+
+
+def install(context: MigrationContext, css: str) -> None:
+    """Write css as the greeter account's GTK user CSS, unless that file is a link or someone else's (no MARK).
+    Migration 20261213200100_login_list_readable writes a newer CSS through this too."""
+
     try:
         info = pwd.getpwnam(GREETER_USER)
     except KeyError:
@@ -63,7 +70,7 @@ def run(context: MigrationContext) -> None:
         return
     if target.exists():
         current = target.read_text(encoding="utf-8", errors="replace")
-        if current == CSS:
+        if current == css:
             context.log(f"{target} is already there")
             return
         if MARK not in current:
@@ -79,7 +86,7 @@ def run(context: MigrationContext) -> None:
     fd, staging = tempfile.mkstemp(prefix=".gtk.css.", dir=folder)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            handle.write(CSS)
+            handle.write(css)
             os.fchmod(handle.fileno(), 0o644)
             if os.geteuid() == 0:
                 os.fchown(handle.fileno(), info.pw_uid, info.pw_gid)

@@ -38,7 +38,8 @@ XFCE_ONLY = {"20261118090100_xfce_wallpapers", "20261119100200_lighten_xfce_sess
              "20261120100500_xfce_round_menus", "20261124100100_xfce_super_d_super_e",
              "20261124100300_xfce_event_sounds", "20261126200100_xfce_notifications_bottom_right",
              "20261203110000_xfce_panel_first_start", "20261205100200_xfce_timed_screenshot",
-             "20261210200000_whisker_favourites_fallback", "20261211140000_xfce_file_dialogs_fit"}
+             "20261210200000_whisker_favourites_fallback", "20261211140000_xfce_file_dialogs_fit",
+             "20261213200000_xfce_windows_open_centred"}
 # Migrations that run on both editions although their code talks about Cinnamon, and why that is right on Xfce.
 SHARED_ON_PURPOSE = {
     "20261213170000_hide_mint_update": "Update Manager starts on both; one autostart override per desktop's xdg folder",
@@ -64,6 +65,8 @@ SHARED_ON_PURPOSE = {
                                                        "editions; the Cinnamon dates come with the package",
     "20261210190000_login_names_readable": "slick-greeter is the login screen of both editions (and of a locked Xfce "
                                            "session)",
+    "20261213200100_login_list_readable": "slick-greeter is the login screen of both editions (and of a locked Xfce "
+                                          "session)",
     "20261124140000_show_trash_on_desktop": "the Trash on the desktop of both: nemo-desktop's setting or xfdesktop's, "
                                             "by the desktop it runs on",
     "20261124170000_tray_icons_follow_theme": "Lotus and the Tela icon themes are the same on both editions; each "

@@ -3,7 +3,10 @@
      no shadow under the panels: they are clear rectangles that the taskbar islands are drawn in, and xfwm4's dock
      shadow follows the rectangle, so it darkened a band of the wallpaper around each island.
      vblank_mode xpresent: the default, auto, picks OpenGL (GLX), which loads Mesa and LLVM into xfwm4 (about 44 of
-     its 54 MiB on a 2 GB computer); XPresent synchronises with the screen through X alone. -->
+     its 54 MiB on a 2 GB computer); XPresent synchronises with the screen through X alone.
+     placement_ratio 100: every new window opens in the middle of the screen. With Mint's 20, xfwm4 centred only
+     windows smaller than 20% of the screen and put the others where they cover the least, the top left corner
+     (migration 20261213200000_xfce_windows_open_centred). -->
 
 <channel name="xfwm4" version="1.0">
   <property name="general" type="empty">
@@ -32,7 +35,7 @@
     <property name="inactive_opacity" type="int" value="100"/>
     <property name="maximized_offset" type="int" value="0"/>
     <property name="move_opacity" type="int" value="100"/>
-    <property name="placement_ratio" type="int" value="20"/>
+    <property name="placement_ratio" type="int" value="100"/>
     <property name="placement_mode" type="string" value="center"/>
     <property name="popup_opacity" type="int" value="100"/>
     <property name="mousewheel_rollup" type="bool" value="true"/>

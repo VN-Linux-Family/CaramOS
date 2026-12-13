@@ -80,7 +80,7 @@ class MigrationRegistryTests(unittest.TestCase):
         catalog = discover_migrations()
         descriptors = {item.migration_id: item for item in catalog}
 
-        self.assertEqual(92, len(catalog))
+        self.assertEqual(94, len(catalog))
         self.assertNotIn("v1_0_13", descriptors)
         self.assertNotIn("v1_0_14", descriptors)
         self.assertEqual("1.0.12", latest_legacy_release(catalog))
@@ -169,6 +169,8 @@ class MigrationRegistryTests(unittest.TestCase):
                 "20261212120000_computer_lab_veyon_4_11_7",
                 "20261212160000_theme_setup_first_login_only",
                 "20261213170000_hide_mint_update",
+                "20261213200000_xfce_windows_open_centred",
+                "20261213200100_login_list_readable",
             ],
             timestamp_ids,
         )
@@ -273,6 +275,8 @@ class MigrationRegistryTests(unittest.TestCase):
                 "20261212120000_computer_lab_veyon_4_11_7",
                 "20261212160000_theme_setup_first_login_only",
                 "20261213170000_hide_mint_update",
+                "20261213200000_xfce_windows_open_centred",
+                "20261213200100_login_list_readable",
             ],
             [item.migration_id for item in plan.migrations],
         )
@@ -373,6 +377,8 @@ class MigrationRegistryTests(unittest.TestCase):
                 "20261212120000_computer_lab_veyon_4_11_7",
                 "20261212160000_theme_setup_first_login_only",
                 "20261213170000_hide_mint_update",
+                "20261213200000_xfce_windows_open_centred",
+                "20261213200100_login_list_readable",
             ],
             [item.migration_id for item in plan.migrations],
         )

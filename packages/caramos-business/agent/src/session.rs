@@ -322,7 +322,7 @@ impl Session {
         (notice, reader)
     }
 
-    /// On a frozen machine, each user at each login: `caramos-business --prompt frozen` ("Máy này tự xóa mọi thay đổi khi
+    /// On a frozen machine, each user at each login: `caramos-business --prompt frozen` ("Máy bạn tự xóa mọi thay đổi khi
     /// khởi động lại…", PROTOCOL.md part 3 "Freeze"). The login is told once, even when this part starts again in it
     /// (an upgrade): the login session's id is kept in the runtime folder.
     fn tell_frozen(&mut self, session_id: Option<&str>) {
@@ -503,7 +503,7 @@ pub fn managed_sections(settings: &Map<String, Value>) -> Vec<String> {
 
 /// Whether the session part may start again with the upgraded program: once, and only while nothing it opened is on
 /// the screen. An open notice counts: the new program knows nothing of it and would open a second one beside it (seen
-/// in the 0.3 end-to-end pass: two "Máy này do công ty quản lý" windows after the agent was updated twice).
+/// in the 0.3 end-to-end pass: two "Máy bạn do công ty quản lý" windows after the agent was updated twice).
 fn may_restart(tried: bool, busy: bool, notice_open: bool, replaced: impl FnOnce() -> bool) -> bool {
     !tried && !busy && !notice_open && replaced()
 }

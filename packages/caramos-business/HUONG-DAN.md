@@ -16,7 +16,7 @@ Các máy phải cùng mạng nội bộ của công ty. Nếu đã bật tườ
 ## 2. Máy quản lý
 
 1. Mở **CaramOS Doanh nghiệp**, chọn **Máy quản lý**, rồi nhập mật khẩu.
-2. Nên chọn một máy luôn bật trong giờ làm việc: máy nhân viên nhận thiết lập và thao tác từ máy này.
+2. Nên chọn một máy luôn bật trong giờ làm việc: máy nhân viên nhận thiết lập và thao tác từ máy quản lý.
 
 Chỉ người dùng được cài phần mềm trên máy (nhóm quản trị) mới mở được phần quản lý.
 
@@ -44,7 +44,7 @@ Dùng khi thêm nhiều máy, hoặc cho phòng máy (xem mục 4).
 
 ### Duyệt từng máy
 
-Bật **Duyệt từng máy mới** ở trang **Thêm máy** nếu muốn tự tay cho từng máy vào công ty. Máy mới (bằng mã hay bằng tệp) hiện ở mục **Chờ duyệt** trên trang **Máy nhân viên** và trang **Tổng quan**, kèm địa chỉ IP, địa chỉ MAC, giờ xin vào và cách ghép. Bấm **Duyệt** cho máy bạn biết, **Từ chối** cho máy lạ. Trước khi được duyệt, máy không nhận được gì từ công ty, và cửa sổ trên máy đó ghi "Đang chờ máy quản lý duyệt máy này".
+Bật **Duyệt từng máy mới** ở trang **Thêm máy** nếu muốn tự tay cho từng máy vào công ty. Máy mới (bằng mã hay bằng tệp) hiện ở mục **Chờ duyệt** trên trang **Máy nhân viên** và trang **Tổng quan**, kèm địa chỉ IP, địa chỉ MAC, giờ xin vào và cách ghép. Bấm **Duyệt** cho máy bạn biết, **Từ chối** cho máy lạ. Trước khi được duyệt, máy không nhận được gì từ công ty, và cửa sổ trên máy đó ghi "Đang chờ máy quản lý duyệt máy bạn".
 
 ## 4. Phòng máy: nhân ổ đĩa cho nhiều máy
 
@@ -56,7 +56,7 @@ Cho phòng máy của trường hay công ty, nơi cài một máy mẫu rồi n
 4. Trên máy mẫu, mở **CaramOS Doanh nghiệp**, chọn **Chuẩn bị tạo ảnh đĩa…**, chọn tệp ghép máy, bấm **Chuẩn bị** rồi nhập mật khẩu. Máy mẫu rời công ty (nếu đang ghép), quên danh tính của mình (việc ghép máy, mã máy, khóa SSH) và cất tệp ghép máy để các bản sao dùng.
 5. **Tắt máy mẫu ngay, và đừng bật lại** trước khi nhân xong ổ đĩa: bật lên một lần là nó tự vào công ty, và các bản sao sẽ dùng chung chỗ của nó.
 6. Nhân ổ đĩa sang các máy khác.
-7. Bật từng máy: mỗi máy tự tạo mã máy mới, tự đặt tên, rồi tự vào công ty khi máy quản lý trả lời (máy quản lý phải đang bật). Nếu máy quản lý chưa bật, máy thử lại mỗi phút. Nếu tệp đã hết hạn hay hết lượt, cửa sổ trên máy đó báo "Tệp ghép máy đã hết hạn hoặc hết lượt: hãy ghép máy này bằng mã".
+7. Bật từng máy: mỗi máy tự tạo mã máy mới, tự đặt tên, rồi tự vào công ty khi máy quản lý trả lời (máy quản lý phải đang bật). Nếu máy quản lý chưa bật, máy thử lại mỗi phút. Nếu tệp đã hết hạn hay hết lượt, cửa sổ trên máy đó báo "Tệp ghép máy đã hết hạn hoặc hết lượt: hãy ghép máy bạn bằng mã".
 
 Không cần làm gì trên từng máy. Nếu đã bật **Duyệt từng máy mới**, nhớ duyệt các máy ở trang **Máy nhân viên**.
 
@@ -65,7 +65,7 @@ Không cần làm gì trên từng máy. Nếu đã bật **Duyệt từng máy 
 Theo Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15, điều 25, người lao động phải được biết các biện pháp công ty dùng trên máy của họ.
 
 - Hãy **báo cho nhân viên bằng văn bản** những tính năng bạn bật, ví dụ ghi vào nội quy lao động hoặc gửi thông báo nội bộ. Trang **Báo cáo an toàn** có sẵn một đoạn văn liệt kê đúng những biện pháp bạn đã bật, để dán vào nội quy lao động (mục 12).
-- Trên mỗi máy nhân viên, sau khi ghép máy, mỗi người dùng thấy một thông báo nói công ty quản lý những gì. Người đang dùng máy lúc ghép thấy thông báo ngay, trước khi các thiết lập của công ty có hiệu lực; người khác thấy nó khi đăng nhập. Khi bạn bật thêm một tính năng, thông báo hiện lại. Trong cửa sổ CaramOS Doanh nghiệp luôn có trang **Máy này do công ty quản lý**, liệt kê đúng những tính năng đang bật trên máy đó.
+- Trên mỗi máy nhân viên, sau khi ghép máy, mỗi người dùng thấy một thông báo nói công ty quản lý những gì. Người đang dùng máy lúc ghép thấy thông báo ngay, trước khi các thiết lập của công ty có hiệu lực; người khác thấy nó khi đăng nhập. Khi bạn bật thêm một tính năng, thông báo hiện lại. Trong cửa sổ CaramOS Doanh nghiệp luôn có trang **Máy bạn do công ty quản lý**, liệt kê đúng những tính năng đang bật trên máy đó.
 - Công ty **không xem được**: màn hình (trừ khi nhân viên đồng ý cho hỗ trợ từ xa), những gì nhân viên gõ, các trang web họ vào, tin nhắn của họ, và tệp nằm ngoài thư mục của công ty. CaramOS Doanh nghiệp chặn, không theo dõi.
 
 ## 6. Phòng ban
@@ -113,7 +113,7 @@ Mọi thay đổi chỉ có hiệu lực khi bấm **Lưu và gửi** ở thanh 
 
 **Máy dùng chung.** Cho máy nhiều người cùng dùng: phòng máy, phòng họp, quầy lễ tân.
 - **Phiên khách**: màn hình đăng nhập có thêm phiên khách, ai cũng vào được mà không cần tài khoản; tệp của khách bị xóa khi khách đăng xuất.
-- **Đóng băng máy**: mọi thay đổi trên máy (tệp, thiết lập, ứng dụng cài thêm) bị xóa khi khởi động lại, nên máy luôn sạch như lúc đóng băng. Bật hay tắt đều có hiệu lực từ lần khởi động lại tới. Mỗi khi có người đăng nhập, máy nhắc: "Máy này tự xóa mọi thay đổi khi khởi động lại. Hãy lưu tệp vào ổ dùng chung hoặc USB."
+- **Đóng băng máy**: mọi thay đổi trên máy (tệp, thiết lập, ứng dụng cài thêm) bị xóa khi khởi động lại, nên máy luôn sạch như lúc đóng băng. Bật hay tắt đều có hiệu lực từ lần khởi động lại tới. Mỗi khi có người đăng nhập, máy nhắc: "Máy bạn tự xóa mọi thay đổi khi khởi động lại. Hãy lưu tệp vào ổ dùng chung hoặc USB."
 - **Giờ bảo trì** (bắt buộc khi đóng băng): máy đóng băng chỉ nhận bản cập nhật và ứng dụng của công ty vào giờ này, ví dụ 2:00 sáng Chủ nhật. Đến giờ, máy quản lý đánh thức máy, máy khởi động lại ở chế độ bảo trì, cập nhật, rồi khởi động lại và đóng băng như cũ. Trong lúc bảo trì không ai đăng nhập được. Nếu có người đang dùng máy, máy thử lại mỗi 15 phút, quá thời gian bảo trì thì bỏ qua hôm đó. Máy quản lý nên bật vào giờ bảo trì.
 - Máy dưới 3 GB bộ nhớ không đóng băng, trừ khi bật **Vẫn đóng băng máy có dưới 3 GB bộ nhớ**: khi đóng băng, mọi thay đổi nằm trong bộ nhớ nên máy ít bộ nhớ có thể chậm.
 - Không bật được đóng băng cùng lúc với **Bản lưu hệ thống**, hay với việc dọn Màn hình nền và Tài liệu lên máy chủ: khi lưu sẽ bị từ chối.
@@ -193,7 +193,7 @@ Trang **Báo cáo an toàn** cho biết, theo lần báo gần nhất của từ
 
 ## 14. Bỏ một máy
 
-- **Trên máy quản lý**: ở trang của máy, bấm **Gỡ khỏi công ty**. Máy nhận một thông báo có chữ ký của máy quản lý, tự trả lại mọi thứ như trước khi ghép (kể cả tường lửa), rồi thôi nhận thiết lập. Cửa sổ trên máy đó ghi: "Công ty đã gỡ máy này khỏi máy quản lý … lúc … ngày …". Máy đang tắt sẽ nhận thông báo khi bật lên (trong vòng một năm).
+- **Trên máy quản lý**: ở trang của máy, bấm **Gỡ khỏi công ty**. Máy nhận một thông báo có chữ ký của máy quản lý, tự trả lại mọi thứ như trước khi ghép (kể cả tường lửa), rồi thôi nhận thiết lập. Cửa sổ trên máy đó ghi: "Công ty đã gỡ máy bạn khỏi máy quản lý … lúc … ngày …". Máy đang tắt sẽ nhận thông báo khi bật lên (trong vòng một năm).
 - **Trên máy nhân viên**: bấm **Rời máy quản lý của công ty**. Desktop và Tài liệu trở về máy, tệp trên máy chủ vẫn ở đó.
 - **Máy đang đóng băng**: khi rời hay bị gỡ, máy cần **khởi động lại một lần** để gỡ hẳn thiết lập của công ty; cửa sổ sẽ nhắc.
 - **Máy được sao ổ đĩa từ một máy đã ghép** (nhân bản, không qua **Chuẩn bị tạo ảnh đĩa**): máy mới không làm gì cho công ty (Desktop và Tài liệu của người dùng trở về thư mục trên máy), và cửa sổ CaramOS Doanh nghiệp trên đó báo là bản sao, với nút **Ghép lại**: bấm rồi ghép như một máy mới. Nếu bản sao giống hệt đến từng byte, máy nhân viên không tự nhận ra được, nhưng máy quản lý báo **có thể là máy nhân bản**: gỡ máy đó khỏi công ty, rồi trên từng máy bấm **Rời máy quản lý của công ty** và ghép lại. Lần sau, hãy nhân ổ đĩa theo mục 4.

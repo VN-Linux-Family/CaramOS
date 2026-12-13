@@ -123,7 +123,7 @@ class AssetForm:
         """"Nhân viên nghỉ việc": the steps, kept with the asset."""
 
         done = set(self.entry.get("leaver") or [])
-        target = common.group(_("An employee leaves"), _("The steps when the person using this machine leaves the "
+        target = common.group(_("An employee leaves"), _("The steps when the person given this asset leaves the "
                                                          "company. Tick each one when it is done."))
         for key, title in leaver_titles():
             check = Gtk.CheckButton(active=key in done, valign=Gtk.Align.CENTER)

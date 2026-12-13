@@ -1,6 +1,6 @@
 """The employee machine's window: pairing with the admin's code or with an enrolment file (found on a USB drive or
 picked); the states of a machine waiting for approval, enrolling at its first boot, or removed by the company. Once
-paired, the connection's state, "Nhờ IT hỗ trợ" and "Yêu cầu của bạn", the page "Máy này do công ty quản lý" (only
+paired, the connection's state, "Nhờ IT hỗ trợ" and "Yêu cầu của bạn", the page "Máy bạn do công ty quản lý" (only
 the features in effect for this machine, and what the company never sees), preparing a disk image, and leaving."""
 
 from __future__ import annotations
@@ -101,7 +101,7 @@ class EmployeeView(Adw.Bin):
         if isinstance(self.paired, dict) and client.cloned(self.paired, OS_MACHINE_ID, AGENT_STATE / "clone.json"):
             root = self.clone_page()
         elif client.paired_by_older_version(self.paired, AGENT_BOX_KEY):
-            root = self.pair_again_page(_("This machine needs pairing again"),
+            root = self.pair_again_page(_("Your machine needs pairing again"),
                                         _("It was paired by an older version of CaramOS Business. Pair it again to "
                                           "keep taking the company's settings."))
         elif isinstance(self.paired, dict):
@@ -124,7 +124,7 @@ class EmployeeView(Adw.Bin):
         """This disk was cloned from a paired machine: it does nothing for the company until it is paired again."""
 
         return self.pair_again_page(
-            _("This machine is a copy of a paired machine"),
+            _("Your machine is a copy of a paired machine"),
             _("Its disk was cloned from another employee machine, so it does nothing for the company until it is paired "
               "again as a machine of its own."))
 
@@ -146,7 +146,7 @@ class EmployeeView(Adw.Bin):
         shut.connect("clicked", lambda _button: Gio.Subprocess.new(["systemctl", "poweroff"],
                                                                    Gio.SubprocessFlags.NONE))
         return common.status_page("drive-harddisk-symbolic", _("Ready for its disk to be copied"),
-                                  _("Shut this machine down and copy its disk. Do not start it again before: started "
+                                  _("Shut your machine down and copy its disk. Do not start it again before: started "
                                     "once, it would join the company itself."), shut)
 
     def enrolling_page(self) -> Gtk.Widget:
@@ -173,26 +173,26 @@ class EmployeeView(Adw.Bin):
         pending = self.approval.get("state") == "pending"
         if pending:
             waiting = common.group()
-            row = common.row(_("Waiting for the admin machine to approve this machine"),
-                             _("The company approves each new machine. Until then this machine takes nothing from "
+            row = common.row(_("Waiting for the admin machine to approve your machine"),
+                             _("The company approves each new machine. Until then your machine takes nothing from "
                                "it."))
             row.add_prefix(Gtk.Spinner(spinning=True, valign=Gtk.Align.CENTER))
             waiting.add(row)
             body.append(waiting)
         connection = common.group(_("Connected to %s") % admin_name,
-                                  _("This machine takes the company's settings from that admin machine."))
+                                  _("Your machine takes the company's settings from that admin machine."))
         self.status_rows = common.Rows(connection)
         self.connection = connection
         body.append(connection)
         managed = common.group()
-        row = common.row(_("This machine is managed by the company"),
+        row = common.row(_("Your machine is managed by the company"),
                          _("What the company has turned on here, and what it never sees."), activatable=True)
         row.connect("activated", lambda _row: self.show_managed())
         managed.add(row)
         body.append(managed)
         if not pending:
             help_group = common.group(_("Ask IT for help"), _("Send a short note to the company's IT. They see it with "
-                                                              "this machine's name and contact you."))
+                                                              "your machine's name and contact you."))
             requests = common.row(_("Your requests"), _("What you asked IT, and their answers."), activatable=True)
             requests.connect("activated", lambda _row: self.show_requests())
             help_group.add(requests)
@@ -203,7 +203,7 @@ class EmployeeView(Adw.Bin):
             body.append(help_group)
         body.append(self.image_group())
         leave_group = common.group(_("Leave the admin machine"))
-        leave_group.add(common.row(_("The company's settings are taken off this machine. Files on the server stay "
+        leave_group.add(common.row(_("The company's settings are taken off your machine. Files on the server stay "
                                      "there.")))
         leave = common.button(_("Leave the company's admin machine…"), self.leave, "destructive-action")
         leave.set_halign(Gtk.Align.START)
@@ -238,8 +238,8 @@ class EmployeeView(Adw.Bin):
                 "off": _("your own")}.get(status.get("wallpaper"), _("not yet"))))
         if settings.get("folders"):
             self.status_rows.add(common.property_row(_("Desktop and Documents"), {
-                "server": _("on the server"), "local": _("on this machine for now"),
-                "failed": _("could not reach the server"), "off": _("on this machine")}.get(status.get("folders"),
+                "server": _("on the server"), "local": _("on your machine for now"),
+                "failed": _("could not reach the server"), "off": _("on your machine")}.get(status.get("folders"),
                                                                                           _("not yet"))))
         freezing = freeze_text(bool((settings.get("shared") or {}).get("freeze")), frozen_now())
         if freezing:
@@ -250,7 +250,7 @@ class EmployeeView(Adw.Bin):
     def show_managed(self) -> None:
         settings, admin_name = transparency.stored_settings()
         body = common.page_box()
-        body.append(common.label(_("Your company manages this machine with CaramOS Business, from the machine %s. "
+        body.append(common.label(_("The company manages your machine with CaramOS Business, from the machine %s. "
                                    "Only what is listed here is on.") % (admin_name or "?"), "paragraph"))
         doing = common.group(_("What the company does here"))
         for title, sentence in transparency.always_items() + transparency.managed_items(settings):
@@ -296,7 +296,7 @@ class EmployeeView(Adw.Bin):
             run_helper(["leave"], done)
 
         common.confirm(self.window, _("Leave the admin machine?"),
-                       _("What the company set is taken off: Desktop and Documents come back to this machine within "
+                       _("What the company set is taken off: Desktop and Documents come back to your machine within "
                          "half a minute, the wallpaper stays as it is. Files on the server stay there."),
                        _("Leave"), go, destructive=True)
 
@@ -305,8 +305,8 @@ class EmployeeView(Adw.Bin):
     def image_group(self) -> Adw.PreferencesGroup:
         target = common.group(_("A model machine for a computer lab"))
         row = common.row(_("Prepare a disk image…"),
-                         _("Before copying this machine's disk to others: it forgets who it is, and each copy joins the "
-                           "company by itself."), activatable=True)
+                         _("Before copying your machine's disk to others: it forgets who it is, and each copy joins "
+                           "the company by itself."), activatable=True)
         row.connect("activated", lambda _row: self.prepare_image())
         target.add(row)
         return target
@@ -327,24 +327,24 @@ class EmployeeView(Adw.Bin):
         def go() -> None:
             def done(ok: bool, result: dict[str, Any]) -> None:
                 if not ok:
-                    self.window.toast(result.get("error", _("Could not prepare this machine.")))
+                    self.window.toast(result.get("error", _("Could not prepare your machine.")))
                     return
                 self.window.show_page()
                 reboot_dialog(self.window, _("Shut it down now and copy its disk"),
-                              _("Do not start this machine again before its disk is copied: started once, it would "
+                              _("Do not start your machine again before its disk is copied: started once, it would "
                                 "join the company itself, and its copies would share its place.") if result.get(
-                                  "enroll") else _("Do not start this machine again before its disk is copied."),
+                                  "enroll") else _("Do not start your machine again before its disk is copied."),
                               _("Shut down"), ["systemctl", "poweroff"])
 
             stdin = json.dumps({"enroll_file": str(choice["file"]) if choice["file"] else None})
             run_helper(["prepare-image"], done, stdin)
 
         details = Adw.ExpanderRow(title=_("Details"), use_markup=False)
-        details.add_row(common.row(_("What this machine forgets"),
+        details.add_row(common.row(_("What your machine forgets"),
                                    _("Its pairing, its machine id (/etc/machine-id) and its SSH host keys. The "
                                      "enrolment file is kept for the copies' first start.")))
         common.form_dialog(self.window, _("Prepare a disk image"),
-                           _("This machine leaves the company and forgets who it is. With an enrolment file, each copy "
+                           _("Your machine leaves the company and forgets who it is. With an enrolment file, each copy "
                              "of its disk joins the company at its first start. Afterwards, shut it down and copy its "
                              "disk."), [file_row, details], _("Prepare"), go)
 
@@ -377,21 +377,21 @@ class EmployeeView(Adw.Bin):
             if (AGENT_STATE / "leave-pending.json").exists():
                 # A frozen machine: the disk still holds the company's settings until the next restart (PROTOCOL.md
                 # part 3, "Leaving and removal of a frozen machine").
-                text = _("The company removed this machine from the admin machine %(admin)s at %(hour)s on %(day)s. "
+                text = _("The company removed your machine from the admin machine %(admin)s at %(hour)s on %(day)s. "
                          "Restart the machine to take the company's settings off it for good.") % values
                 notice.set_header_suffix(common.button(_("Restart"), lambda: reboot_dialog(
                     self.window, _("Restart to finish"),
                     _("The machine needs a restart to remove the company's settings for good."), _("Restart"),
                     ["systemctl", "reboot"])))
             else:
-                text = _("The company removed this machine from the admin machine %(admin)s at %(hour)s on %(day)s. "
-                         "The company's settings have been taken off this machine.") % values
-            notice.add(common.row(_("The company removed this machine"), text, icon="dialog-information-symbolic"))
+                text = _("The company removed your machine from the admin machine %(admin)s at %(hour)s on %(day)s. "
+                         "The company's settings have been taken off it.") % values
+            notice.add(common.row(_("The company removed your machine"), text, icon="dialog-information-symbolic"))
             body.append(notice)
         elif isinstance(failed, dict):
             notice = common.group()
             notice.add(common.row(_("The enrolment file did not work"),
-                                  _("It has expired or been used up: pair this machine with a code."),
+                                  _("It has expired or been used up: pair your machine with a code."),
                                   icon="dialog-warning-symbolic"))
             body.append(notice)
         self.file_group = common.group(_("Enrolment file"), _("If IT gave you a USB drive with an enrolment file, plug "
@@ -459,7 +459,7 @@ class EmployeeView(Adw.Bin):
         expander.add_row(common.property_row(_("Address"), data["admin_url"]))
         details.append(expander)
         dialog = Adw.AlertDialog(heading=_("Join the company with this file?"),
-                                 body=_("This machine will take the settings of the company's admin machine. Check "
+                                 body=_("Your machine will take the settings of the company's admin machine. Check "
                                         "that the name below is your company's."))
         dialog.set_extra_child(details)
         dialog.add_response("cancel", _("Cancel"))
@@ -476,7 +476,7 @@ class EmployeeView(Adw.Bin):
                     self.window.show_page()
                     self.window.toast(_("Connected: the company's settings come within a minute.") if
                                       result.get("state") != "pending" else
-                                      _("Connected: waiting for the admin machine to approve this machine."))
+                                      _("Connected: waiting for the admin machine to approve your machine."))
                 else:
                     self.window.toast(result.get("error", _("Could not connect.")))
 
@@ -528,7 +528,7 @@ class EmployeeView(Adw.Bin):
                 self.window.show_page()
                 self.window.toast(_("Connected: the company's settings come within a minute.") if
                                   answer.get("state") != "pending" else
-                                  _("Connected: waiting for the admin machine to approve this machine."))
+                                  _("Connected: waiting for the admin machine to approve your machine."))
             else:
                 self.window.toast(answer.get("error", _("Could not connect.")))
 
@@ -614,8 +614,8 @@ class RequestsPage:
             child = following
         if not tickets and not self.path().exists() and not private_group(os.getuid()):
             self.body.append(common.status_page(
-                "help-browser-symbolic", _("Your requests cannot be shown on this machine"),
-                _("Your account has no group of its own, so this machine cannot keep your requests where only you can "
+                "help-browser-symbolic", _("Your requests cannot be shown"),
+                _("Your account has no group of its own, so the machine cannot keep your requests where only you can "
                   "read them. IT still gets what you send with Ask IT for help; ask them to answer by phone, or to give "
                   "your account a group of its own.")))
             return

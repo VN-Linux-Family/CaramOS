@@ -269,7 +269,7 @@ def build(kind: str, options: dict[str, Any], application: Any, done: Callable[[
     elif kind == "consent":
         admin = options["admin"] or _("The company's IT")
         window.set_title(_("Remote help"))
-        body.append(common.label(_("%s wants to help you on this machine") % admin, "title-2"))
+        body.append(common.label(_("%s wants to help you remotely") % admin, "title-2"))
         body.append(common.label(_("They will see your screen but cannot use it.") if options["mode"] == "view" else
                                  _("They will see your screen and can use the mouse and keyboard."), "paragraph"))
         body.append(common.label(_("While they help, a small window shows it, with a button to stop."), "paragraph"))
@@ -318,10 +318,10 @@ def build(kind: str, options: dict[str, Any], application: Any, done: Callable[[
         from .. import transparency
 
         settings, admin_name = transparency.stored_settings()
-        window.set_title(_("This machine is managed by the company"))
+        window.set_title(_("Your machine is managed by the company"))
         window.set_default_size(520, -1)
-        body.append(common.label(_("This machine is managed by the company"), "title-2"))
-        body.append(common.label(_("Your company manages this machine with CaramOS Business, from the machine %s. "
+        body.append(common.label(_("Your machine is managed by the company"), "title-2"))
+        body.append(common.label(_("The company manages your machine with CaramOS Business, from the machine %s. "
                                    "This is what it does:") % (admin_name or "?"), "paragraph"))
         lists = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin_end=6)
         listing = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
@@ -342,9 +342,9 @@ def build(kind: str, options: dict[str, Any], application: Any, done: Callable[[
         add_button(_("I understand"), "ok", "suggested-action").grab_focus()
         window.connect("map", lambda _window: mark_shown())
     elif kind == "frozen":
-        window.set_title(_("This machine is frozen"))
-        body.append(common.label(_("This machine is frozen"), "title-2"))
-        body.append(common.label(_("This machine undoes every change when it restarts. Save your files on the shared "
+        window.set_title(_("Your machine is frozen"))
+        body.append(common.label(_("Your machine is frozen"), "title-2"))
+        body.append(common.label(_("Your machine undoes every change when it restarts. Save your files on the shared "
                                    "drive or on a USB drive."), "paragraph"))
         add_button(_("I understand"), "ok", "suggested-action").grab_focus()
     if kind != "banner":

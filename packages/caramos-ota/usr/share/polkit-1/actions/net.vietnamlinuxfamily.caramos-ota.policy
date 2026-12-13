@@ -83,8 +83,8 @@
   <action id="net.vietnamlinuxfamily.caramos-ota.lab">
     <description>Set up the computer lab (Veyon, Epoptes)</description>
     <description xml:lang="vi">Thiết lập phòng máy (Veyon, Epoptes)</description>
-    <message>Authentication is required to set up this computer for the computer lab</message>
-    <message xml:lang="vi">Cần xác thực để thiết lập máy này cho phòng máy</message>
+    <message>Authentication is required to set up the computer lab</message>
+    <message xml:lang="vi">Cần xác thực để thiết lập phòng máy</message>
     <icon_name>applications-education</icon_name>
     <defaults>
       <allow_any>no</allow_any>

@@ -135,7 +135,7 @@ pub fn run(id: &str, args: &Value, admin_name: &str, runtime_dir: &Path, cancel:
     let control = given == "control" && asked == "control";
     let mode = if control { "control" } else { "view" };
     let (Some(stunnel), Some(x11vnc)) = (program(&["stunnel4", "stunnel"]), program(&["x11vnc"])) else {
-        return answer(id, "failed", "máy này chưa cài stunnel4 hoặc x11vnc", &given);
+        return answer(id, "failed", "máy nhân viên chưa cài stunnel4 hoặc x11vnc", &given);
     };
     let Ok(display) = std::env::var("DISPLAY") else {
         return answer(id, "failed", "phiên này không có DISPLAY", &given);

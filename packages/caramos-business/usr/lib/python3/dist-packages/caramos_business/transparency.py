@@ -1,6 +1,6 @@
 """What an employee is told about the company's management of their machine (PROTOCOL.md part 2, "Transparency";
 Personal Data Protection Law 91/2025/QH15, article 25): the features in effect for this machine, in plain words, and
-what the company never sees. The notice after pairing and the window's page "Máy này do công ty quản lý" both use it.
+what the company never sees. The notice after pairing and the window's page "Máy bạn do công ty quản lý" both use it.
 
 Only what is in effect is listed: every feature is opt-in."""
 
@@ -101,7 +101,7 @@ def _describe(section: str, value: Any) -> str:
         return ngettext("The screen locks after %d minute without use.",
                         "The screen locks after %d minutes without use.", value["idle_minutes"]) % value["idle_minutes"]
     if section == "firewall":
-        return _("The firewall is on: other machines cannot connect to this one.")
+        return _("The firewall is on: other machines cannot connect to yours.")
     if section == "inventory":
         return _("The machine sends its hardware and its list of apps to the company's IT, for the asset list.")
     if section == "wifi":

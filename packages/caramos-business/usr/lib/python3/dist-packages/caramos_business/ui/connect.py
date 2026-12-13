@@ -79,7 +79,7 @@ class ConnectWindow(Adw.ApplicationWindow):
         self.account.set_text(GLib.get_user_name())
         self.password = Adw.PasswordEntryRow(title=_("Password"))
         self.password.connect("entry-activated", lambda _row: self.connect_now())
-        self.remember = Adw.SwitchRow(title=_("Remember the password on this computer"), active=True)
+        self.remember = Adw.SwitchRow(title=_("Remember the password"), active=True)
         for row in (self.account, self.password, self.remember):
             group.add(row)
         page.add(group)

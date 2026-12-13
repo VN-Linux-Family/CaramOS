@@ -256,7 +256,7 @@ def audit_text(line: dict[str, Any], department_name: Callable[[str], str],
                 return _("Handing over stopped by itself after 20 wrong codes.") if details.get("reason") else \
                     _("Handing over to another machine closed.")
             if step == "took over":
-                return _("This machine took over as the admin machine from %s.") % details["old"]
+                return _("Took over as the admin machine from %s.") % details["old"]
             return _("The keys and settings were copied for the new admin machine %s.") % details["to"]
         if action == "approve":
             return _("%s was approved and joined the company.") % details["name"]
@@ -330,9 +330,9 @@ def audit_text(line: dict[str, Any], department_name: Callable[[str], str],
         if action == "backup":
             return _("A backup was made: %s.") % details["file"]
         if action == "restore":
-            return _("This machine took over as the admin machine from a backup.")
+            return _("Took over as the admin machine from a backup.")
         if action == "role":
-            return _("This machine became the admin machine.")
+            return _("Became the admin machine.")
     except (KeyError, TypeError, AttributeError, ValueError):
         pass
     return str(line.get("summary", ""))

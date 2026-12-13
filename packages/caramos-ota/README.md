@@ -93,7 +93,7 @@ sudo caramos-ota --upgrade
 sudo caramos-ota --upgrade --yes
 sudo caramos-ota --repair
 sudo caramos-ota --auto-update off   # hoặc on (mặc định)
-sudo caramos-ota --stats off         # không đếm máy này trong số máy CaramOS đang dùng mỗi ngày (on: mặc định)
+sudo caramos-ota --stats off         # không đếm máy bạn trong số máy CaramOS đang dùng mỗi ngày (on: mặc định)
 sudo caramos-ota --auto-upgrade
 sudo caramos-ota-update --dry-run
 sudo caramos-ota-update

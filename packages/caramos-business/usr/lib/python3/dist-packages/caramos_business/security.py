@@ -199,7 +199,7 @@ def labour_rules_paragraph(policy: dict[str, Any]) -> str:
     lines.append("2. Phần mềm không ghi lại màn hình (trừ khi người lao động đồng ý cho hỗ trợ từ xa), không ghi lại "
                  "phím gõ, không lưu lịch sử trang web, tin nhắn hay vị trí, và không đọc tệp nằm ngoài thư mục của "
                  "công ty.")
-    lines.append("3. Trên mỗi máy, trang \"Máy này do công ty quản lý\" của ứng dụng CaramOS Doanh nghiệp luôn liệt kê "
+    lines.append("3. Trên mỗi máy, trang \"Máy bạn do công ty quản lý\" của ứng dụng CaramOS Doanh nghiệp luôn liệt kê "
                  "đúng những biện pháp đang áp dụng trên máy đó.")
     return "\n".join(lines)
 

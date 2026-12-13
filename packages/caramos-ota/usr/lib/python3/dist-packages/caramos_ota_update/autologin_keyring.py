@@ -54,14 +54,14 @@ KEYRINGS = Path(".local/share/keyrings")
 SET_ASIDE = "locked-by-password"
 # gnome-keyring writes a keyring with a password in its encrypted binary format, one without in a text format.
 BINARY_HEADER = b"GnomeKeyring\n\r\x00\n"
-README = """Các chùm chìa khoá trong thư mục này có mật khẩu. Máy này tự đăng nhập, không gõ mật khẩu, nên không mở được
+README = """Các chùm chìa khoá trong thư mục này có mật khẩu. Máy bạn tự đăng nhập, không gõ mật khẩu, nên không mở được
 chúng, và ứng dụng cứ hỏi mật khẩu của chúng mỗi lần đăng nhập. CaramOS đã cất chúng vào đây; máy dùng một chùm chìa khoá
 không mật khẩu thay thế. Không có gì bị xoá.
 
 Cần lấy lại mật khẩu đã lưu trong một chùm chìa khoá cũ: chép file .keyring của nó về thư mục ~/.local/share/keyrings,
 mở “Mật khẩu và khoá”, mở khoá nó bằng mật khẩu cũ, rồi chép thứ cần lấy, hoặc đổi mật khẩu của nó thành để trống.
 
-The keyrings in this folder have a password. This computer logs in by itself, without a password, so it could not open
+The keyrings in this folder have a password. Your computer logs in by itself, without a password, so it could not open
 them, and apps asked for their password at every login. CaramOS moved them here; the computer uses a keyring without a
 password instead. Nothing was deleted.
 

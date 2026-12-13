@@ -11,8 +11,8 @@
   "title_en": "Moving from Windows is easier",
   "summary_en": "The new Windows Data Transfer app copies documents, pictures, bookmarks, Outlook mail and fonts from the old computer. Old documents typed in TCVN3 or VNI: right-click the file and choose Convert to Unicode.",
   "release_notes_vi": [
-    "Mở menu, tìm Chuyển dữ liệu từ Windows. Chọn ổ Windows trên máy này, ổ cứng của máy cũ cắm qua USB, hay thư mục chia sẻ của máy cũ trên mạng, rồi chọn tài khoản và những gì cần chép. Máy Windows không bị thay đổi gì.",
-    "Màn hình nền, Tài liệu, Ảnh, Tải về, Nhạc, Video và tệp nhận qua Zalo vào đúng thư mục của máy này. Tệp trùng tên được đặt tên mới có “(2)”, không ghi đè tệp nào.",
+    "Mở menu, tìm Chuyển dữ liệu từ Windows. Chọn ổ Windows trong máy, ổ cứng của máy cũ cắm qua USB, hay thư mục chia sẻ của máy cũ trên mạng, rồi chọn tài khoản và những gì cần chép. Máy Windows không bị thay đổi gì.",
+    "Màn hình nền, Tài liệu, Ảnh, Tải về, Nhạc, Video và tệp nhận qua Zalo vào đúng thư mục trên máy bạn. Tệp trùng tên được đặt tên mới có “(2)”, không ghi đè tệp nào.",
     "Dấu trang của Chrome, Edge và Cốc Cốc gom vào một tệp để nhập vào Firefox. Thư Outlook (.pst) thành tệp thư mở được bằng Thunderbird. Phông chữ bạn tự cài được cài lại cho tài khoản này. Cuối cùng chọn kiểu gõ quen dùng: Telex hay VNI.",
     "Văn bản cũ gõ bằng phông .VnTime hay VNI-Times hiện ra toàn ký tự lạ: bấm chuột phải vào tệp trong Tệp, chọn Chuyển mã sang Unicode. Một tệp mới có “(Unicode)” trong tên hiện ra bên cạnh, dùng phông Times New Roman; tệp cũ giữ nguyên.",
     "Kiểm tra driver có thêm nút Lưu báo cáo: lưu kết quả kiểm tra thành một trang web, chẳng hạn vào USB khi chạy thử CaramOS trên máy văn phòng."

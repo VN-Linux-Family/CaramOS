@@ -403,7 +403,7 @@ enum Round {
 }
 
 /// What the daemon and the session parts log on a cloned disk (PROTOCOL.md part 2 "Cloned disks").
-pub const CLONE_MESSAGE: &str = "máy này là bản sao của máy đã ghép; hãy ghép lại";
+pub const CLONE_MESSAGE: &str = "ổ đĩa được sao từ một máy đã ghép; hãy ghép lại máy";
 /// What `round_now` says for a machine waiting for approval.
 pub const PENDING_MESSAGE: &str = "the admin has not approved this machine yet";
 /// What `round_now` says once the company removed the machine.

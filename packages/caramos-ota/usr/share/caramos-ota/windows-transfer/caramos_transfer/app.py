@@ -193,19 +193,19 @@ def build_window(app, folder: Path | None = None):
             texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, hexpand=True)
             texts.append(label(_("Windows Data Transfer"), "page-title"))
             texts.append(label(_("Copy documents, pictures, browser bookmarks, Outlook mail and fonts from your old "
-                                 "Windows computer to this one. Nothing on the Windows side is changed.")))
+                                 "Windows computer to CaramOS. Nothing on the Windows side is changed.")))
             intro.append(texts)
             box.append(intro)
             section(box, _("Where is the data?"))
             group = Adw.PreferencesGroup()
             for partition in sources.windows_partitions():
                 if partition.locked:
-                    subtitle = _("On this computer, {size}. Locked with BitLocker: Windows has to unlock it "
+                    subtitle = _("Inside the computer, {size}. Locked with BitLocker: Windows has to unlock it "
                                  "first.").format(size=human_size(partition.size))
                     group.add(chevron_row(partition.title(), subtitle,
                                           lambda p=partition: self.push(self.locked_page(p))))
                     continue
-                subtitle = _("On this computer, {size}. Read only: nothing is written to it.").format(
+                subtitle = _("Inside the computer, {size}. Read only: nothing is written to it.").format(
                     size=human_size(partition.size))
                 group.add(chevron_row(partition.title(), subtitle, lambda p=partition: self.open_partition(p)))
             group.add(chevron_row(_("A folder"), _("The old computer's disk on a USB adapter, or a folder copied "
@@ -475,7 +475,7 @@ def build_window(app, folder: Path | None = None):
         def typing_page(self) -> Adw.NavigationPage:
             box = content_box()
             box.append(label(_("How do you type Vietnamese?"), "page-title"))
-            box.append(label(_("This computer will type the way you did on Windows with Unikey or EVKey.")))
+            box.append(label(_("You will type the way you did on Windows with Unikey or EVKey.")))
             group = Adw.PreferencesGroup(margin_top=16)
             first = None
             choices = ((input_method.TELEX, "Telex", _("aa gives â, dd gives đ, s adds the acute accent: "

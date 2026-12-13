@@ -41,8 +41,8 @@ class OverviewPage(Page):
         intro.append(common.logo(48))
         texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, valign=Gtk.Align.CENTER)
         texts.append(common.label(_("CaramOS Business"), "page-title"))
-        texts.append(common.label(ngettext("This machine manages %d employee machine.",
-                                           "This machine manages %d employee machines.", len(machines)) % len(machines)
+        texts.append(common.label(ngettext("Your machine manages %d employee machine.",
+                                           "Your machine manages %d employee machines.", len(machines)) % len(machines)
                                   if machines else _("No employee machine yet: add the first ones."), "paragraph"))
         intro.append(texts)
         self.body.append(intro)

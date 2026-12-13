@@ -162,6 +162,7 @@ class SettingsPage(Page):
         else:
             above, source = draft.above(scope, name)
             machine = scope_kind(scope) == "machine"
+            machine_name = self.ctx.machine_name(scope_key(scope)) if machine else ""
             if source is None:
                 inherited = _("The company has not turned this on.")
             elif source == COMPANY:
@@ -171,9 +172,10 @@ class SettingsPage(Page):
                     "department": self.ctx.scope_title(source), "summary": summaries.summary(name, above)}
             choices = [
                 (INHERIT, _("Use the shared settings") if machine else _("Use the company's settings"), inherited),
-                (OWN, _("Own settings for this machine") if machine else _("Own settings for this department"), ""),
-                (OFF, _("Off for this machine") if machine else _("Off for this department"),
-                 _("This machine stays as it is.") if machine else
+                (OWN, _("Own settings for the machine %s") % machine_name if machine else
+                 _("Own settings for this department"), ""),
+                (OFF, _("Off for the machine %s") % machine_name if machine else _("Off for this department"),
+                 _("The machine %s stays as it is.") % machine_name if machine else
                  _("Machines of this department stay as they are.")),
             ]
 
@@ -184,7 +186,7 @@ class SettingsPage(Page):
 
             sections.radio_rows(target, choices, mode, chosen)
             if machine and scope_key(scope) not in self.ctx.machines:
-                target.set_description(_("This machine is no longer in the company."))
+                target.set_description(_("The machine is no longer in the company."))
         widgets: list[Gtk.Widget] = [target]
         if mode == OWN:
             widgets += self.editors.build(name, draft.get(scope, name))

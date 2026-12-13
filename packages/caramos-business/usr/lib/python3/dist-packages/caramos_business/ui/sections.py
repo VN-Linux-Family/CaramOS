@@ -662,7 +662,7 @@ class Editors:
         widgets: list[Gtk.Widget] = []
         if not apps:
             missing = common.group()
-            missing.add(common.row(_("App Center is not installed on this machine"),
+            missing.add(common.row(_("App Center is not installed on your machine"),
                                    _("Install App Center to choose apps from its list.")))
             widgets.append(missing)
         for key, title, description in (
@@ -1014,9 +1014,9 @@ class Editors:
 def maintenance_text(maintenance: dict[str, Any]) -> str:
     """What happens at the maintenance time, in plain words."""
 
-    return _("At %(time)s on %(days)s this machine wakes the frozen machines; each one restarts unfrozen, takes its "
-             "updates and the company's apps, then restarts frozen again. When someone is using a machine, it tries "
-             "again every 15 minutes for up to %(minutes)d minutes, then skips the day.") % {
+    return _("At %(time)s on %(days)s the admin machine wakes the frozen machines; each one restarts unfrozen, takes "
+             "its updates and the company's apps, then restarts frozen again. When someone is using a machine, it "
+             "tries again every 15 minutes for up to %(minutes)d minutes, then skips the day.") % {
         "time": maintenance.get("time", ""), "days": text.days_text(maintenance.get("days") or []) or _("no day"),
         "minutes": maintenance.get("max_minutes", 60)}
 

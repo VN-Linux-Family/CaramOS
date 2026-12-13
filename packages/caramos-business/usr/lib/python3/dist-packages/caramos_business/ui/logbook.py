@@ -85,10 +85,10 @@ class BackupPage(Page):
         if not force:
             return
         self.clear()
-        self.body.append(common.label(_("A backup holds this machine's keys and every setting, the machine list, the "
-                                        "asset details and the activity log. If this machine breaks, install CaramOS "
-                                        "Business on another one and choose Restore from a backup: the employee "
-                                        "machines find the new one by themselves, without pairing again."),
+        self.body.append(common.label(_("A backup holds the admin machine's keys and every setting, the machine list, "
+                                        "the asset details and the activity log. If the admin machine breaks, install "
+                                        "CaramOS Business on another one and choose Restore from a backup: the "
+                                        "employee machines find the new one by themselves, without pairing again."),
                                       "paragraph"))
         target = common.group(_("Make a backup"))
         target.add(common.row(_("Keep the file and its passphrase in a safe place"),
@@ -112,10 +112,10 @@ class BackupPage(Page):
         group = common.group(_("Hand over to another machine"), _(
             "When the company changes its admin machine. The keys, the settings, the machine list and the activity log "
             "go to the new machine over the network, encrypted; the employee machines find it by themselves, without "
-            "pairing again. This machine then stops being the admin machine."))
+            "pairing again. Your machine then stops being the admin machine."))
         group.add(common.row(_("On the new machine"), _(
             "Install CaramOS Business from the App Center, on the same network. Open it, choose Take over from the old "
-            "admin machine, and type the code this machine shows.")))
+            "admin machine, and type the code below.")))
         self.code_label = common.label("", "pairing-code", selectable=True, xalign=0.5)
         self.code_hint = common.secondary("", xalign=0.5)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_top=12, margin_bottom=12)

@@ -101,8 +101,8 @@ def reported(entry: dict[str, Any], record: dict[str, Any], effective: dict[str,
 
     if sum(1 for when in entry.get("mac_switches") or [] if lately(when)) >= CLONE_SWITCHES:
         cards = sorted(mac for mac, when in (entry.get("macs") or {}).items() if lately(when))
-        found["clone"] = _("It may be a cloned disk: machines with the network cards %s report as this one. Remove it, "
-                           "then pair each machine again.") % ", ".join(cards)
+        found["clone"] = _("It may be a cloned disk: machines with the network cards %s report as one machine. Remove "
+                           "it, then pair each machine again.") % ", ".join(cards)
     health = entry.get("health") or {}
     if health:
         free = health.get("disk_free_pct")

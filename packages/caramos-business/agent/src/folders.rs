@@ -36,9 +36,9 @@ const TOOL_TIMEOUT: Duration = Duration::from_secs(20);
 const CONNECT_PROGRAM: &str = "caramos-business";
 
 /// PROTOCOL.md "Folders", step 4.
-pub const UNREACHABLE_VI: &str = "Không kết nối được thư mục trên máy chủ: tạm lưu trên máy này.";
+pub const UNREACHABLE_VI: &str = "Không kết nối được thư mục trên máy chủ: tạm lưu trên máy bạn.";
 /// The same for the English edition (CaramOS Xfce runs in English).
-pub const UNREACHABLE_EN: &str = "Cannot connect to the folders on the server: saving on this computer for now.";
+pub const UNREACHABLE_EN: &str = "Cannot connect to the folders on the server: saving on your computer for now.";
 
 /// A share's URL as the folders part uses it: `smb://host[:port]/share[/rest]`, `%u` replaced by the login name.
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -342,8 +342,8 @@ class SecurityReportPage(Page):
 
     def audit_group(self) -> Adw.PreferencesGroup:
         lines, start, end = self.audit_lines()
-        target = common.group(_("Activity log"), _("What was done on this machine in the period: it goes into the "
-                                                   "exported report."))
+        target = common.group(_("Activity log"), _("What was done on the admin machine in the period: it goes into "
+                                                   "the exported report."))
         combo = Adw.ComboRow(title=_("Period"), use_markup=False, model=Gtk.StringList.new(
             [title for title, _value in periods()]))
         combo.set_selected(self.period)

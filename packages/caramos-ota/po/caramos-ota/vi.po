@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: caramos-ota\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-01 08:18+0700\n"
+"POT-Creation-Date: 2026-12-13 12:08+0700\n"
 "PO-Revision-Date: 2026-10-12 00:00+0700\n"
 "Last-Translator: Vietnam Linux Family <developer@vietnamlinuxfamily.net>\n"
 "Language-Team: Vietnamese <developer@vietnamlinuxfamily.net>\n"
@@ -14,77 +14,77 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:211
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:124
 #, python-format
 msgid "You are using %s."
 msgstr "Bạn đang dùng %s."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:214
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:127
 #, python-format
 msgid "This update has %d change for the version you have."
 msgid_plural "This update has %d changes for the version you have."
 msgstr[0] "Bản cập nhật này có %d thay đổi cho phiên bản bạn đang dùng."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:219
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:132
 #, python-format
 msgid "An update for CaramOS %s"
 msgstr "Bản cập nhật cho CaramOS %s"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:220
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:133
 msgid "A new CaramOS update is available"
 msgstr "CaramOS có bản cập nhật mới"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:236
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:149
 msgid "Size"
 msgstr "Dung lượng"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:239
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:152
 msgid "Update channel"
 msgstr "Kênh cập nhật"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:246
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:159
 #, python-format
 msgid "Updating to CaramOS %s"
 msgstr "Đang cập nhật lên CaramOS %s"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:247
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:160
 msgid "Updating CaramOS"
 msgstr "Đang cập nhật CaramOS"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:253
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:166
 #, python-format
 msgid "Updated to CaramOS %s"
 msgstr "Đã cập nhật lên CaramOS %s"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:254
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:192
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:167
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:194
 msgid "CaramOS was updated"
 msgstr "Đã cập nhật CaramOS"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:264
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:315
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:193
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:177
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:228
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:195
 msgid "Some changes show after you log in again."
 msgstr "Một số thay đổi sẽ hiện ra sau khi bạn đăng nhập lại."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:266
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:179
 msgid "Not updated yet"
 msgstr "Chưa cập nhật"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:267
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:180
 msgid "Updating needs the password of an administrator account."
 msgstr "Cập nhật cần mật khẩu của tài khoản quản trị."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:268
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:181
 msgid "Click Try again and type it when asked."
 msgstr "Bấm Thử lại rồi nhập mật khẩu khi được hỏi."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:271
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:326
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:184
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:239
 msgid "Another update is running"
 msgstr "Đang có một lần cập nhật khác"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:272
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:185
 msgid ""
 "CaramOS is already updating, in another Update Center window or in the "
 "background."
@@ -92,63 +92,63 @@ msgstr ""
 "CaramOS đang được cập nhật ở một cửa sổ Trung tâm cập nhật khác hoặc chạy "
 "ngầm."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:273
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:186
 msgid "Wait until it finishes, then click Try again."
 msgstr "Đợi lần đó xong rồi bấm Thử lại."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:275
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:188
 msgid "Click Ask for help to ask VNLF, with this update's log attached."
 msgstr "Bấm Nhờ giúp đỡ để hỏi VNLF, kèm nhật ký của lần cập nhật này."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:276
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:343
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:189
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:256
 msgid "Open the Update Center again later to try once more."
 msgstr "Hãy mở lại Trung tâm cập nhật sau để thử lần nữa."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:277
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:190
 msgid "Could not update"
 msgstr "Chưa cập nhật được"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:277
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:190
 msgid "The update stopped because of an error."
 msgstr "Bản cập nhật gặp lỗi nên đã dừng lại."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:283
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:196
 msgid "Automatic updates"
 msgstr "Tự động cập nhật"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:283
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:196
 msgid ""
 "New versions of CaramOS install by themselves, and you are told when they "
 "are done."
 msgstr "Bản CaramOS mới tự cài khi có, xong sẽ báo cho bạn."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:290
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:203
 msgid "It did not update by itself this time: the connection is metered."
 msgstr "Lần này máy chưa tự cập nhật vì đang dùng mạng tính theo dung lượng."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:291
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:204
 msgid ""
 "It did not update by itself this time: the battery is low and the charger is "
 "not plugged in."
 msgstr "Lần này máy chưa tự cập nhật vì pin yếu và chưa cắm sạc."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:293
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:206
 msgid "It did not update by itself this time: the disk is almost full."
 msgstr "Lần này máy chưa tự cập nhật vì ổ đĩa sắp đầy."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:294
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:207
 msgid ""
 "It did not update by itself this time: another program was installing "
 "software."
 msgstr ""
 "Lần này máy chưa tự cập nhật vì một chương trình khác đang cài phần mềm."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:296
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:209
 msgid "It did not update by itself this time: another update was running."
 msgstr "Lần này máy chưa tự cập nhật vì đang có một lần cập nhật khác chạy."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:297
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:210
 msgid ""
 "This update changes the desktop, so it installs by itself at the next start, "
 "before the login screen. This happens only once. Click Update to install it "
@@ -158,7 +158,7 @@ msgstr ""
 "động tới, trước màn hình đăng nhập. Việc này chỉ có một lần. Bấm Cập nhật để "
 "cài ngay."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:300
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:213
 msgid ""
 "It did not update by itself at the start: there was no network, or the "
 "CaramOS servers could not be reached. It tries again at the next start."
@@ -166,7 +166,7 @@ msgstr ""
 "Lần này máy chưa tự cập nhật lúc khởi động vì chưa có mạng hoặc chưa kết nối "
 "được tới máy chủ CaramOS. Máy sẽ thử lại ở lần khởi động tới."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:302
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:215
 msgid ""
 "Part of this update installed at the start; the rest installs at the next "
 "start. Click Update to finish it now."
@@ -174,59 +174,59 @@ msgstr ""
 "Máy đã cài được một phần bản cập nhật lúc khởi động, phần còn lại sẽ cài ở "
 "lần khởi động tới. Bấm Cập nhật để cài nốt ngay."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:304
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:217
 msgid ""
 "The last three starts did not finish this update. Click Update to install it."
 msgstr ""
 "Ba lần khởi động gần đây máy vẫn chưa cài xong bản cập nhật này. Bấm Cập "
 "nhật để cài."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:305
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:218
 msgid "The last automatic try did not work. Click Update to try again."
 msgstr "Lần tự cập nhật trước không thành công. Bấm Cập nhật để thử lại."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:306
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:219
 msgid "The computer runs from a USB stick, so it does not update by itself."
 msgstr "Máy đang chạy từ USB nên không tự cập nhật."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:307
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:220
 msgid "The system drive is frozen, so the computer does not update by itself."
 msgstr "Ổ hệ thống đang được đóng băng nên máy không tự cập nhật."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:315
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:193
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:228
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:195
 msgid "Restart to finish."
 msgstr "Khởi động lại để hoàn tất."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:316
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:229
 msgid "CaramOS installed this update by itself."
 msgstr "CaramOS đã tự cài bản cập nhật này."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:327
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:240
 msgid ""
 "CaramOS is already checking or updating, in another window or in the "
 "background."
 msgstr "CaramOS đang kiểm tra hoặc cập nhật ở một cửa sổ khác hoặc chạy ngầm."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:328
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:241
 msgid "Wait a moment, then click Try again."
 msgstr "Đợi một lát rồi bấm Thử lại."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:331
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:338
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:344
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:244
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:251
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:257
 msgid "Could not check for updates"
 msgstr "Chưa kiểm tra được bản cập nhật"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:332
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:245
 msgid "The computer could not reach the CaramOS update server."
 msgstr "Máy chưa kết nối được tới máy chủ cập nhật của CaramOS."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:333
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:246
 msgid "Check the internet connection, then click Try again."
 msgstr "Bạn kiểm tra kết nối mạng rồi bấm Thử lại."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:334
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:247
 msgid ""
 "On a company network, ask its administrator to allow the CaramOS update "
 "server: its address is under Details."
@@ -234,128 +234,129 @@ msgstr ""
 "Nếu dùng mạng công ty, nhờ người quản trị mạng cho phép máy chủ cập nhật của "
 "CaramOS; địa chỉ có trong phần Chi tiết."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:339
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:252
 msgid "This account may not check for updates on this computer."
 msgstr "Tài khoản này không có quyền kiểm tra bản cập nhật."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:340
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:253
 msgid "Ask the computer's administrator to open the Update Center."
 msgstr "Nhờ người quản trị máy mở Trung tâm cập nhật."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:342
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:255
 msgid "Click Ask for help to ask VNLF, with the check's log attached."
 msgstr "Bấm Nhờ giúp đỡ để hỏi VNLF, kèm nhật ký của lần kiểm tra này."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:344
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:257
 msgid "Checking stopped because of an error."
 msgstr "Việc kiểm tra gặp lỗi nên đã dừng lại."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:349
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:262
 #, python-format
 msgid "You are using the latest version, %s."
 msgstr "Bạn đang dùng bản mới nhất, %s."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:349
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:262
 msgid "You are using the latest version."
 msgstr "Bạn đang dùng bản mới nhất."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:350
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:263
 msgid "The computer checks for new versions every day."
 msgstr "Máy tự kiểm tra bản mới mỗi ngày."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:454
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:478
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/common.py:239
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:334
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:349
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/common.py:308
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:346
 msgid "Details"
 msgstr "Chi tiết"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:668
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:670
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:248
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:504
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:506
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:530
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:253
 msgid "Update Center"
 msgstr "Trung tâm cập nhật"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:692
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:521
 msgid "Security update"
 msgstr "Bản cập nhật bảo mật"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:692
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:521
 msgid "It fixes a security problem. Update soon."
 msgstr "Bản này vá một lỗi bảo mật. Nên cập nhật sớm."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:694
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:806
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:523
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:631
 msgid "What's new"
 msgstr "Có gì mới"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:700
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:173
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:529
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:174
 msgid "Later"
 msgstr "Để sau"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:701
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:530
 msgid "Update"
 msgstr "Cập nhật"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:705
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:534
 msgid "You can keep using the computer while it updates."
 msgstr "Máy vẫn dùng bình thường trong lúc cập nhật."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:728
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:387
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:557
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:390
 msgid "Getting ready…"
 msgstr "Đang chuẩn bị…"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:736
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:562
 msgid "Do not turn off the computer until it finishes."
 msgstr "Đừng tắt máy cho tới khi xong."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:756
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:771
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:780
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:795
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:809
-#: usr/lib/python3/dist-packages/caramos_ota_audit/ui.py:97
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:581
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:596
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:605
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:620
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:634
+#: usr/lib/python3/dist-packages/caramos_ota_audit/ui.py:74
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help_window.py:92
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help_window.py:95
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:105
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:101
 msgid "Close"
 msgstr "Đóng"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:758
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:782
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:583
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:607
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/analysis.py:174
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:77
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:81
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:716
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:181
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:99
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:719
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:182
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:95
 #: usr/share/caramos-ota/applets/caramos-help@caramos/applet.js:167
 msgid "Ask for help"
 msgstr "Nhờ giúp đỡ"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:760
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:784
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:585
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:609
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:590
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:616
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:687
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:178
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/report.py:122
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:617
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:690
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:179
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/report.py:125
 msgid "Try again"
 msgstr "Thử lại"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:769
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:594
 msgid "Checking for updates…"
 msgstr "Đang kiểm tra bản cập nhật…"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:770
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:595
 msgid "The Update Center is asking the CaramOS update server for new versions."
 msgstr ""
 "Trung tâm cập nhật đang hỏi máy chủ cập nhật của CaramOS xem có phiên bản "
 "mới không."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:794
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:619
 msgid "CaramOS is up to date"
 msgstr "CaramOS đã được cập nhật"
 
@@ -380,7 +381,7 @@ msgid "Saving the new version number…"
 msgstr "Đang lưu số phiên bản mới…"
 
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:83
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:20
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:21
 msgid "Finishing…"
 msgstr "Đang hoàn tất…"
 
@@ -406,19 +407,19 @@ msgstr "Không tìm thấy lệnh pkexec."
 msgid "Checking for updates took too long."
 msgstr "Việc kiểm tra bản cập nhật mất quá lâu."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:474
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:478
 msgid "Updated."
 msgstr "Đã cập nhật."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:474
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:478
 msgid "Not updated."
 msgstr "Chưa cập nhật."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:474
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:478
 msgid "Another update is running."
 msgstr "Đang có một lần cập nhật khác."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:475
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:479
 msgid "Could not update."
 msgstr "Chưa cập nhật được."
 
@@ -457,46 +458,46 @@ msgstr "Trung tâm cập nhật không cài được bản cập nhật “%s”
 msgid "The Update Center could not install the update."
 msgstr "Trung tâm cập nhật không cài được bản cập nhật."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:189
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:191
 msgid "CaramOS could not update itself"
 msgstr "CaramOS không tự cập nhật được"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:190
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:192
 msgid "Open the Update Center to see what went wrong and to ask for help."
 msgstr "Mở Trung tâm cập nhật để xem lỗi và nhờ giúp đỡ."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:190
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:192
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/notify.py:45
 msgid "View details"
 msgstr "Xem chi tiết"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:192
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:194
 #, python-format
 msgid "CaramOS updated to %s"
 msgstr "CaramOS đã cập nhật lên %s"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:194
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:196
 msgid "See what's new"
 msgstr "Xem có gì mới"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:401
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:406
 #, python-format
 msgid "CaramOS %s is waiting to install"
 msgstr "CaramOS %s đang chờ cài"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:401
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:406
 msgid "A CaramOS update is waiting to install"
 msgstr "Có bản cập nhật CaramOS đang chờ cài"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:402
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:407
 msgid ""
 "It installs by itself when the computer can, for example at the next start "
 "with a network. Click Update now to install it now."
 msgstr ""
-"Bản này tự cài khi máy cài được, ví dụ ở lần bật máy sau khi có mạng. "
-"Bấm Cập nhật ngay để cài luôn."
+"Bản này tự cài khi máy cài được, ví dụ ở lần bật máy sau khi có mạng. Bấm "
+"Cập nhật ngay để cài luôn."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:404
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:409
 msgid "Update now"
 msgstr "Cập nhật ngay"
 
@@ -529,11 +530,11 @@ msgstr "Cập nhật OTA"
 msgid "Other"
 msgstr "Khác"
 
-#: usr/lib/python3/dist-packages/caramos_ota_audit/ui.py:54
+#: usr/lib/python3/dist-packages/caramos_ota_audit/ui.py:46
 msgid "Collect a bug report"
 msgstr "Thu thập báo cáo lỗi"
 
-#: usr/lib/python3/dist-packages/caramos_ota_audit/ui.py:58
+#: usr/lib/python3/dist-packages/caramos_ota_audit/ui.py:49
 msgid ""
 "After the problem happens, press the button below. CaramOS collects the "
 "state and logs it needs."
@@ -541,7 +542,7 @@ msgstr ""
 "Sau khi lỗi xảy ra, bấm nút bên dưới. CaramOS tự lấy trạng thái và log cần "
 "thiết."
 
-#: usr/lib/python3/dist-packages/caramos_ota_audit/ui.py:64
+#: usr/lib/python3/dist-packages/caramos_ota_audit/ui.py:52
 msgid ""
 "No steps to type. Nothing is uploaded. Passwords, cookies, the clipboard, "
 "SSH/GPG keys and browser history are never collected."
@@ -549,29 +550,33 @@ msgstr ""
 "Không cần nhập các bước. Không upload. Không lấy mật khẩu, cookie, "
 "clipboard, SSH/GPG hoặc lịch sử trình duyệt."
 
-#: usr/lib/python3/dist-packages/caramos_ota_audit/ui.py:71
+#: usr/lib/python3/dist-packages/caramos_ota_audit/ui.py:58
 msgid "Problem area:"
 msgstr "Lỗi liên quan:"
 
-#: usr/lib/python3/dist-packages/caramos_ota_audit/ui.py:82
+#: usr/lib/python3/dist-packages/caramos_ota_audit/ui.py:62
 msgid ""
 "Optional short note, for example: Wi-Fi does not connect when I click it"
 msgstr "Ghi chú ngắn nếu muốn, ví dụ: bấm kết nối Wi-Fi nhưng không vào được"
 
-#: usr/lib/python3/dist-packages/caramos_ota_audit/ui.py:86
+#: usr/lib/python3/dist-packages/caramos_ota_audit/ui.py:67
 msgid "Ready. Press Collect now right after the problem happens."
 msgstr "Sẵn sàng. Hãy bấm Thu thập ngay sau khi lỗi xảy ra."
 
-#: usr/lib/python3/dist-packages/caramos_ota_audit/ui.py:93
+#: usr/lib/python3/dist-packages/caramos_ota_audit/ui.py:69
 msgid "Not collected yet"
 msgstr "Chưa thu thập"
 
-#: usr/lib/python3/dist-packages/caramos_ota_audit/ui.py:98
+#: usr/lib/python3/dist-packages/caramos_ota_audit/ui.py:73
+msgid "Open containing folder"
+msgstr "Mở thư mục chứa file"
+
+#: usr/lib/python3/dist-packages/caramos_ota_audit/ui.py:75
 msgid "Collect now"
 msgstr "Thu thập ngay"
 
-#: usr/lib/python3/dist-packages/caramos_ota_audit/ui.py:106
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:176
+#: usr/lib/python3/dist-packages/caramos_ota_audit/ui.py:89
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:177
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:336
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:492
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:724
@@ -581,48 +586,44 @@ msgstr "Thu thập ngay"
 msgid "Done"
 msgstr "Đã xong"
 
-#: usr/lib/python3/dist-packages/caramos_ota_audit/ui.py:107
+#: usr/lib/python3/dist-packages/caramos_ota_audit/ui.py:90
 #, python-format
 msgid "Created: %s"
 msgstr "Đã tạo: %s"
 
-#: usr/lib/python3/dist-packages/caramos_ota_audit/ui.py:109
-msgid "Open containing folder"
-msgstr "Mở thư mục chứa file"
-
-#: usr/lib/python3/dist-packages/caramos_ota_audit/ui.py:117
+#: usr/lib/python3/dist-packages/caramos_ota_audit/ui.py:98
 msgid "Error"
 msgstr "Lỗi"
 
-#: usr/lib/python3/dist-packages/caramos_ota_audit/ui.py:118
+#: usr/lib/python3/dist-packages/caramos_ota_audit/ui.py:99
 #, python-format
 msgid "Could not create the report: %s"
 msgstr "Không tạo được báo cáo: %s"
 
-#: usr/lib/python3/dist-packages/caramos_ota_audit/ui.py:126
+#: usr/lib/python3/dist-packages/caramos_ota_audit/ui.py:107
 #: usr/lib/python3/dist-packages/caramos_ota_audit/cli.py:260
 msgid "Automatic report after the problem happened"
 msgstr "Báo cáo tự động sau khi lỗi xảy ra"
 
-#: usr/lib/python3/dist-packages/caramos_ota_audit/ui.py:127
+#: usr/lib/python3/dist-packages/caramos_ota_audit/ui.py:108
 msgid "The user reproduced the problem, then opened CaramOS Audit"
 msgstr "Người dùng tái hiện lỗi rồi mở CaramOS Audit"
 
-#: usr/lib/python3/dist-packages/caramos_ota_audit/ui.py:128
+#: usr/lib/python3/dist-packages/caramos_ota_audit/ui.py:109
 #: usr/lib/python3/dist-packages/caramos_ota_audit/cli.py:262
 msgid "The feature works normally"
 msgstr "Tính năng hoạt động bình thường"
 
-#: usr/lib/python3/dist-packages/caramos_ota_audit/ui.py:129
+#: usr/lib/python3/dist-packages/caramos_ota_audit/ui.py:110
 #: usr/lib/python3/dist-packages/caramos_ota_audit/cli.py:263
 msgid "See the automatically collected state and logs"
 msgstr "Xem trạng thái và log được thu thập tự động"
 
-#: usr/lib/python3/dist-packages/caramos_ota_audit/ui.py:135
+#: usr/lib/python3/dist-packages/caramos_ota_audit/ui.py:116
 msgid "Collecting"
 msgstr "Đang thu thập"
 
-#: usr/lib/python3/dist-packages/caramos_ota_audit/ui.py:137
+#: usr/lib/python3/dist-packages/caramos_ota_audit/ui.py:118
 msgid "Collecting the hardware, network and sound state and the latest logs…"
 msgstr "Đang lấy trạng thái phần cứng, mạng, âm thanh và log gần nhất..."
 
@@ -807,7 +808,7 @@ msgstr ""
 
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/analysis.py:354
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/analysis.py:357
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/scan.py:94
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/scan.py:87
 msgid "Not found on this computer"
 msgstr "Máy không có"
 
@@ -1380,7 +1381,7 @@ msgstr "Cài driver"
 
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/app.py:122
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/notify.py:45
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:59
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:63
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/scan.py:53
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/window.py:36
 #: usr/share/caramos-ota/applets/caramos-help@caramos/applet.js:173
@@ -1388,28 +1389,28 @@ msgid "Driver Check"
 msgstr "Kiểm tra driver"
 
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/export.py:78
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/common.py:44
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/common.py:45
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/common.py:47
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/common.py:48
 msgid "Works"
 msgstr "Hoạt động"
 
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/export.py:78
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/common.py:46
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/common.py:49
 msgid "Limited"
 msgstr "Hạn chế"
 
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/export.py:78
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/common.py:47
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/common.py:50
 msgid "Needs attention"
 msgstr "Cần xử lý"
 
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/export.py:79
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/common.py:48
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/common.py:51
 msgid "Not working"
 msgstr "Không hoạt động"
 
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/export.py:79
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/common.py:49
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/common.py:52
 msgid "Not present"
 msgstr "Không có"
 
@@ -1473,7 +1474,7 @@ msgid "{count} things need attention; everything else works."
 msgstr "Có {count} việc cần xử lý; mọi thứ khác đều chạy tốt."
 
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/export.py:144
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:146
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:137
 msgid "CaramOS found drivers for all the hardware it checked."
 msgstr "CaramOS đã có driver cho mọi phần cứng được kiểm tra."
 
@@ -1499,7 +1500,7 @@ msgid "Computer"
 msgstr "Máy tính"
 
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/export.py:164
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:83
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:85
 msgid "To do"
 msgstr "Cần làm"
 
@@ -1509,7 +1510,7 @@ msgid "Suggestions"
 msgstr "Gợi ý"
 
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/export.py:165
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:268
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:248
 msgid "Hardware on this computer"
 msgstr "Phần cứng của máy"
 
@@ -1714,7 +1715,7 @@ msgid "Remove"
 msgstr "Bỏ tệp này"
 
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/attachments.py:287
-#: usr/bin/caramos-print-screen:51
+#: usr/bin/caramos-print-screen:69
 msgid "Screenshot"
 msgstr "Ảnh chụp màn hình"
 
@@ -1898,10 +1899,6 @@ msgstr ""
 msgid "Continue"
 msgstr "Tiếp tục"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/common.py:218
-msgid "CaramOS"
-msgstr "CaramOS"
-
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:77
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:81
 #: usr/share/caramos-ota/applets/caramos-help@caramos/applet.js:168
@@ -2077,18 +2074,18 @@ msgstr "Gửi"
 msgid "Save the hardware profile"
 msgstr "Lưu hồ sơ phần cứng"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:271
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:270
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/requests.py:75
 #: usr/share/caramos-ota/applets/caramos-help@caramos/applet.js:302
 msgid "Your requests"
 msgstr "Yêu cầu của bạn"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:321
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:320
 #, python-format
 msgid "Attach the app's log (%s)"
 msgstr "Kèm nhật ký của ứng dụng (%s)"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:416
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:415
 msgid ""
 "No internet: get online first, or save the hardware profile and send it from "
 "another device."
@@ -2096,63 +2093,63 @@ msgstr ""
 "Chưa có mạng: hãy vào mạng trước, hoặc lưu hồ sơ phần cứng rồi gửi từ máy "
 "khác."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:419
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:418
 msgid "No internet: connect to the internet to send it."
 msgstr "Chưa có mạng: hãy kết nối Internet để gửi."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:421
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:420
 msgid "Reading this computer's details…"
 msgstr "Đang đọc thông tin máy…"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:423
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:422
 msgid "Write a few words about the problem to send it."
 msgstr "Viết vài dòng về vấn đề để gửi."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:425
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:424
 msgid "The message is too long; keep it under 5000 characters."
 msgstr "Lời nhắn quá dài, hãy viết dưới 5000 ký tự."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:427
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:426
 msgid "Recording the screen: stop it (Ctrl+Shift+Alt+R) to send the video."
 msgstr "Đang quay màn hình: hãy dừng quay (Ctrl+Shift+Alt+R) để gửi kèm video."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:429
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:428
 msgid "Making the pictures and videos smaller…"
 msgstr "Đang nén ảnh và video…"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:431
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:430
 msgid "Ready to send."
 msgstr "Sẵn sàng gửi."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:436
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:435
 msgid "(your message)"
 msgstr "(lời nhắn của bạn)"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:484
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:483
 msgid "Sending your request…"
 msgstr "Đang gửi yêu cầu…"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:485
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:484
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/report.py:49
 msgid "Collecting hardware information…"
 msgstr "Đang thu thập thông tin phần cứng…"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:485
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:510
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:551
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:484
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:509
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:550
 msgid "Sending to VNLF…"
 msgstr "Đang gửi tới VNLF…"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:532
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:531
 #, python-format
 msgid "Uploading the pictures and videos (%(number)d of %(count)d)…"
 msgstr "Đang tải ảnh và video lên (%(number)d/%(count)d)…"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:578
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:577
 msgid "The hardware profile was not made"
 msgstr "Chưa tạo được hồ sơ phần cứng"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:580
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:579
 msgid ""
 "hw-probe needs your password to read the hardware, and the password was not "
 "entered."
@@ -2160,14 +2157,14 @@ msgstr ""
 "hw-probe cần mật khẩu của bạn để đọc thông tin phần cứng, nhưng mật khẩu "
 "chưa được nhập."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:582
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:581
 msgid ""
 "hw-probe stopped before it was done. Check the internet connection and try "
 "again."
 msgstr ""
 "hw-probe dừng lại trước khi chạy xong. Hãy kiểm tra kết nối mạng rồi thử lại."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:584
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:583
 msgid ""
 "Your request has not been sent yet. Try again, or send it without the "
 "hardware profile."
@@ -2175,17 +2172,17 @@ msgstr ""
 "Yêu cầu của bạn chưa được gửi. Hãy thử lại, hoặc gửi mà không kèm hồ sơ phần "
 "cứng."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:589
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:588
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:615
 msgid "Not sent yet"
 msgstr "Chưa gửi"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:589
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:588
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:615
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:687
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:719
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:178
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/report.py:122
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:689
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:722
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:179
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/report.py:124
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:396
 #: usr/share/caramos-ota/windows-transfer/caramos_transfer/app.py:225
 msgid "Back"
@@ -2228,11 +2225,11 @@ msgstr ""
 "Yêu cầu của bạn chưa được gửi. Hãy thử lại, hoặc gửi mà không kèm ảnh và "
 "video."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:615
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:616
 msgid "Send without them"
 msgstr "Gửi không kèm ảnh, video"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:622
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:623
 msgid ""
 "Could not reach VNLF. Check the internet connection, or post the request "
 "yourself below."
@@ -2240,13 +2237,13 @@ msgstr ""
 "Không kết nối được tới VNLF. Hãy kiểm tra mạng, hoặc tự đăng yêu cầu theo "
 "hướng dẫn bên dưới."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:625
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:626
 #, python-format
 msgid "You sent several requests in a short time. Try again in %d minutes."
 msgstr ""
 "Bạn vừa gửi nhiều yêu cầu trong thời gian ngắn. Hãy thử lại sau %d phút."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:627
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:628
 msgid ""
 "The VNLF help service is not available yet. You can post the request "
 "yourself below."
@@ -2254,12 +2251,12 @@ msgstr ""
 "Dịch vụ nhờ giúp đỡ của VNLF chưa sẵn sàng. Bạn có thể tự đăng yêu cầu theo "
 "hướng dẫn bên dưới."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:629
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:630
 msgid "VNLF did not accept the request. You can post it yourself below."
 msgstr ""
 "VNLF không nhận yêu cầu này. Bạn có thể tự đăng theo hướng dẫn bên dưới."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:630
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:631
 msgid ""
 "The VNLF server has a problem right now. Try again later, or post the "
 "request yourself below."
@@ -2267,11 +2264,11 @@ msgstr ""
 "Máy chủ VNLF đang gặp lỗi. Hãy thử lại sau, hoặc tự đăng yêu cầu theo hướng "
 "dẫn bên dưới."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:639
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:640
 msgid "Your request was sent"
 msgstr "Đã gửi yêu cầu"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:640
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:641
 msgid ""
 "VNLF answers on your request's page. You can open it again any time from "
 "Feedback & Help (the question mark in the panel)."
@@ -2279,45 +2276,45 @@ msgstr ""
 "VNLF sẽ trả lời ngay trên trang yêu cầu của bạn. Bạn mở lại trang này lúc "
 "nào cũng được từ Góp ý & hỗ trợ (biểu tượng dấu chấm hỏi trên thanh tác vụ)."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:643
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:644
 #, python-format
 msgid "They may also contact you at: %s"
 msgstr "VNLF cũng có thể liên lạc với bạn qua: %s"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:647
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:648
 #, python-format
 msgid "With %d picture or video."
 msgid_plural "With %d pictures or videos."
 msgstr[0] "Kèm %d ảnh hoặc video."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:650
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:651
 msgid ""
 "Shared with the VNLF community: it is published once VNLF has reviewed it."
 msgstr ""
 "Đã chia sẻ với cộng đồng VNLF: yêu cầu sẽ được đăng sau khi VNLF duyệt."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:655
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:656
 #, python-format
 msgid "Request number: %s"
 msgstr "Mã yêu cầu: %s"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:659
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:660
 msgid "Follow your request"
 msgstr "Theo dõi yêu cầu"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:664
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:665
 msgid "Request sent"
 msgstr "Đã gửi"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:668
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:669
 msgid "The request was not sent"
 msgstr "Chưa gửi được yêu cầu"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:672
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:673
 msgid "Post it yourself"
 msgstr "Tự đăng yêu cầu"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:673
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:674
 msgid ""
 "Copy the request and paste it as a new post on vietnamlinuxfamily.net, or in "
 "the VNLF Facebook group, Telegram or Discord."
@@ -2325,31 +2322,31 @@ msgstr ""
 "Chép nội dung yêu cầu rồi dán thành bài đăng mới trên vietnamlinuxfamily."
 "net, hoặc trong nhóm Facebook, Telegram, Discord của VNLF."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:677
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:678
 msgid "Copy the request"
 msgstr "Chép nội dung"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:679
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/report.py:95
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:681
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/report.py:96
 msgid "Open VNLF"
 msgstr "Mở trang VNLF"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:683
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:685
 msgid "Open the pictures and videos"
 msgstr "Mở thư mục ảnh và video"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:687
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:689
 msgid "Not sent"
 msgstr "Chưa gửi được"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:695
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/report.py:134
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:698
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/report.py:136
 msgid "Copied"
 msgstr "Đã sao chép"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:722
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/report.py:98
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/report.py:113
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:725
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/report.py:99
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/report.py:115
 msgid "Back to Driver Check"
 msgstr "Quay lại Kiểm tra driver"
 
@@ -2358,50 +2355,50 @@ msgstr "Quay lại Kiểm tra driver"
 msgid "Please wait until it finishes."
 msgstr "Vui lòng chờ đến khi xong."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:17
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:18
 msgid "Downloading the package list…"
 msgstr "Đang tải danh sách gói..."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:18
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:19
 msgid "Reading the driver from the CaramOS USB stick…"
 msgstr "Đang đọc driver từ USB cài CaramOS…"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:19
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:20
 msgid "Downloading and installing the driver…"
 msgstr "Đang tải và cài driver…"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:21
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:22
 msgid "Downloading Canon's driver from Canon's website…"
 msgstr "Đang tải driver từ trang web của Canon…"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:22
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:23
 msgid "Setting up the printer…"
 msgstr "Đang thiết lập máy in…"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:28
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:29
 msgid ""
 "This computer is not online. Get online (see the ways on the previous page) "
 "and try again."
 msgstr ""
 "Máy chưa có mạng. Hãy vào mạng (xem các cách ở trang trước) rồi thử lại."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:29
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:30
 msgid ""
 "The CaramOS USB stick was not found. Plug it into this computer and try "
 "again."
 msgstr "Không tìm thấy USB cài CaramOS. Cắm USB vào máy rồi thử lại."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:30
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:31
 msgid ""
 "This driver is not for this computer's hardware, so it was not installed."
 msgstr "Driver này không dành cho phần cứng của máy nên không được cài."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:31
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:32
 msgid ""
 "Another driver installation is running. Wait for it to finish and try again."
 msgstr "Đang có một lần cài driver khác. Chờ xong rồi thử lại."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:32
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:33
 msgid ""
 "Installing the packages failed. The details below show why; you can also "
 "send a hardware report to ask the community."
@@ -2409,13 +2406,13 @@ msgstr ""
 "Cài gói bị lỗi. Xem lý do ở phần chi tiết bên dưới; bạn cũng có thể gửi báo "
 "cáo phần cứng để hỏi cộng đồng."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:34
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:35
 msgid ""
 "There is not enough free disk space for this driver. Free up some space and "
 "try again."
 msgstr "Ổ đĩa không đủ chỗ trống để cài driver này. Hãy dọn bớt rồi thử lại."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:35
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:36
 msgid ""
 "Canon's driver could not be downloaded from Canon's website. Check that this "
 "computer is online and try again."
@@ -2423,7 +2420,7 @@ msgstr ""
 "Không tải được driver từ trang web của Canon. Hãy kiểm tra kết nối mạng của "
 "máy rồi thử lại."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:37
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:38
 msgid ""
 "The file from Canon's website is not the one CaramOS checked, so it was not "
 "installed. Canon may have changed it: ask the community for help."
@@ -2431,7 +2428,7 @@ msgstr ""
 "Tệp tải từ trang web của Canon không khớp với tệp CaramOS đã kiểm tra nên "
 "không được cài. Có thể Canon đã thay đổi tệp này: hãy nhờ cộng đồng giúp."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:39
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:40
 msgid ""
 "A program has Canon's printer daemon in its command line (see the details "
 "below), and Canon's installer would close it. Close it and try again."
@@ -2440,7 +2437,7 @@ msgstr ""
 "phần chi tiết bên dưới), nên trình cài đặt của Canon sẽ tắt nó. Hãy đóng "
 "chương trình đó rồi thử lại."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:41
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:42
 msgid ""
 "The driver is installed, but the printer could not be set up. The details "
 "below show why."
@@ -2448,75 +2445,75 @@ msgstr ""
 "Đã cài driver nhưng chưa thiết lập được máy in. Xem lý do ở phần chi tiết "
 "bên dưới."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:42
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:43
 msgid "Something went wrong. The details below show what happened."
 msgstr "Đã có lỗi xảy ra. Xem phần chi tiết bên dưới."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:48
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:49
 #, python-format
 msgid "When you print, choose the printer “%s”."
 msgid_plural "When you print, choose one of these printers: %s."
 msgstr[0] "Khi in, hãy chọn máy in: %s."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:70
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:146
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:71
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:147
 msgid "Installing drivers"
 msgstr "Cài driver"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:79
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:80
 #, python-format
 msgid "Installing %d driver"
 msgid_plural "Installing %d drivers"
 msgstr[0] "Đang cài %d driver"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:81
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:82
 msgid ""
 "Please keep the computer on. Depending on the network this takes a few "
 "minutes."
 msgstr "Vui lòng không tắt máy. Tùy tốc độ mạng, việc này mất vài phút."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:83
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:84
 msgid "Waiting for your password…"
 msgstr "Đang chờ bạn nhập mật khẩu…"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:151
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:152
 msgid "The printer is ready"
 msgid_plural "The printers are ready"
 msgstr[0] "Máy in đã sẵn sàng"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:156
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:157
 msgid "The driver is installed"
 msgstr "Đã cài xong driver"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:157
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:158
 msgid "Restart the computer to start using it."
 msgstr "Khởi động lại máy để bắt đầu dùng."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:158
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:159
 msgid "It is working already; no restart needed."
 msgstr "Driver đã chạy, không cần khởi động lại."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:161
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:162
 msgid "The driver was not installed"
 msgstr "Chưa cài được driver"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:173
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:174
 msgid "Restart now"
 msgstr "Khởi động lại ngay"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:174
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:175
 msgid "Restart to finish"
 msgstr "Khởi động lại để hoàn tất"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:174
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:175
 msgid "Save your work first."
 msgstr "Hãy lưu công việc đang làm trước."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:176
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:177
 msgid "Back to the results"
 msgstr "Quay lại kết quả"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:182
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:183
 msgid "Not installed"
 msgstr "Chưa cài được"
 
@@ -2540,20 +2537,20 @@ msgstr ""
 msgid "Copy link"
 msgstr "Sao chép link"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/report.py:94
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/report.py:95
 msgid "Open the link"
 msgstr "Mở link"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/report.py:98
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/report.py:99
 msgid "Report uploaded"
 msgstr "Đã tải báo cáo lên"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/report.py:101
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/report.py:113
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/report.py:102
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/report.py:115
 msgid "Report saved"
 msgstr "Đã lưu báo cáo"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/report.py:102
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/report.py:103
 msgid ""
 "Copy the file to a device with internet, upload it on linux-hardware.org and "
 "share the link with VNLF. Or ask for help again once this computer is "
@@ -2563,15 +2560,15 @@ msgstr ""
 "VNLF. Hoặc chờ máy bạn có mạng rồi nhờ giúp đỡ lại: hồ sơ sẽ được tạo và "
 "đính kèm giúp bạn."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/report.py:110
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/report.py:111
 msgid "Open folder"
 msgstr "Mở thư mục"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/report.py:116
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/report.py:118
 msgid "The hardware report did not finish"
 msgstr "Chưa tạo xong báo cáo phần cứng"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/report.py:117
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/report.py:119
 msgid ""
 "hw-probe stopped before it was done, or the password was not entered. Check "
 "the internet connection and try again."
@@ -2579,7 +2576,7 @@ msgstr ""
 "hw-probe dừng giữa chừng hoặc chưa nhập mật khẩu. Hãy kiểm tra kết nối mạng "
 "rồi thử lại."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/report.py:122
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/report.py:124
 msgid "Not finished"
 msgstr "Chưa xong"
 
@@ -2648,25 +2645,25 @@ msgstr "Trang cộng đồng"
 msgid "Open the request's page"
 msgstr "Mở trang của yêu cầu"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/requests.py:139
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/requests.py:144
 msgid "Write a request"
 msgstr "Viết yêu cầu"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/requests.py:152
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/requests.py:153
 #, python-format
 msgid "%d request"
 msgid_plural "%d requests"
 msgstr[0] "%d yêu cầu"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/requests.py:155
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/requests.py:156
 msgid "You have not sent any requests yet"
 msgstr "Bạn chưa gửi yêu cầu nào"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/requests.py:156
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/requests.py:157
 msgid "Requests you send from Feedback & Help or Driver Check show here."
 msgstr "Yêu cầu bạn gửi từ Góp ý & hỗ trợ hoặc Kiểm tra driver sẽ hiện ở đây."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/requests.py:159
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/requests.py:160
 #, python-format
 msgid ""
 "This computer keeps up to %d of your latest requests. Click one to open its "
@@ -2675,32 +2672,32 @@ msgstr ""
 "Danh sách giữ tối đa %d yêu cầu gần nhất của bạn. Bấm vào một yêu cầu để mở "
 "trang của nó, nơi VNLF trả lời."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/requests.py:169
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/requests.py:170
 msgid "Asking VNLF how they are doing…"
 msgstr "Đang hỏi VNLF tình trạng các yêu cầu…"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/requests.py:175
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/requests.py:176
 msgid "Could not reach VNLF: this is what it said last time."
 msgstr "Không kết nối được VNLF: đây là tình trạng lần trước."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/requests.py:177
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/requests.py:178
 #, python-format
 msgid "Updated at %s"
 msgstr "Cập nhật lúc %s"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:60
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:64
 msgid "Check again"
 msgstr "Kiểm tra lại"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:65
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:69
 msgid "Save report"
 msgstr "Lưu báo cáo"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:65
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:69
 msgid "Save what Driver Check found as a web page"
 msgstr "Lưu kết quả kiểm tra thành một trang web"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:84
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:86
 #, python-format
 msgid "%d thing"
 msgid_plural "%d things"
@@ -2710,35 +2707,35 @@ msgstr[0] "%d việc"
 msgid "Optional"
 msgstr "Không bắt buộc"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:102
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:98
 #, python-format
 msgid "Install %d driver"
 msgid_plural "Install %d drivers"
 msgstr[0] "Cài %d driver"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:113
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:131
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:109
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:125
 msgid "This computer cannot get online yet"
 msgstr "Máy chưa vào được mạng"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:116
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:137
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:112
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:130
 #, python-format
 msgid "%d thing needs your attention"
 msgid_plural "%d things need your attention"
 msgstr[0] "Có %d việc cần xử lý"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:117
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:145
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:113
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:136
 msgid "All drivers are installed"
 msgstr "Máy đã đủ driver"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:121
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:117
 #, python-format
 msgid "Checked at %s"
 msgstr "Kiểm tra lúc %s"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:132
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:126
 msgid ""
 "Without a working network card it cannot download drivers. Get online one of "
 "the ways below, then install the driver."
@@ -2746,7 +2743,7 @@ msgstr ""
 "Card mạng chưa chạy nên máy chưa tải được driver. Hãy vào mạng bằng một "
 "trong các cách dưới đây, rồi cài driver."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:138
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:131
 msgid ""
 "Everything else works. Follow the steps below to finish setting up this "
 "computer."
@@ -2754,11 +2751,11 @@ msgstr ""
 "Mọi thứ khác đều chạy tốt. Làm theo hướng dẫn bên dưới để hoàn tất cài đặt "
 "máy."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:141
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:133
 msgid "This computer works well with CaramOS"
 msgstr "Máy bạn chạy tốt với CaramOS"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:142
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:134
 msgid ""
 "CaramOS found drivers for all the hardware it checked. You can install it "
 "with confidence."
@@ -2766,13 +2763,13 @@ msgstr ""
 "CaramOS đã có driver cho mọi phần cứng được kiểm tra. Bạn có thể yên tâm cài "
 "đặt."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:154
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:139
 #, python-format
 msgid ""
 "Checked %(kinds)d kinds of hardware; this computer has %(found)d of them."
 msgstr "Đã kiểm tra %(kinds)d nhóm phần cứng, máy bạn có %(found)d nhóm."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:158
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:142
 msgid ""
 "You are trying CaramOS from the USB stick. After installing CaramOS, Driver "
 "Check runs again at the first login."
@@ -2780,23 +2777,19 @@ msgstr ""
 "Bạn đang chạy thử CaramOS từ USB. Sau khi cài CaramOS, Kiểm tra driver sẽ "
 "chạy lại ở lần đăng nhập đầu tiên."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:161
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:145
 msgid "This is a virtual machine: graphics are not checked."
 msgstr "Đây là máy ảo: không kiểm tra card đồ họa."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:181
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:152
 msgid "You are online now. Follow the steps below."
 msgstr "Đã có mạng! Giờ hãy làm theo hướng dẫn bên dưới."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:188
-msgid "How to get online"
-msgstr "Cách vào mạng"
-
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:191
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:165
 msgid "Plug a network cable into the computer's network port."
 msgstr "Cắm dây mạng LAN vào cổng mạng của máy."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:193
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:167
 msgid ""
 "Use your phone's internet: connect the phone with a USB cable and turn on "
 "USB tethering. Android: Settings → Hotspot & tethering → USB tethering. "
@@ -2807,7 +2800,7 @@ msgstr ""
 "Chia sẻ kết nối qua USB. iPhone: bật Điểm truy cập cá nhân, cắm cáp rồi chọn "
 "Tin cậy trên điện thoại."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:198
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:172
 msgid ""
 "No way to get online? Plug in the CaramOS USB stick: the Broadcom driver "
 "installs from it."
@@ -2815,19 +2808,23 @@ msgstr ""
 "Không có cách nào vào mạng? Cắm USB cài CaramOS vào máy: driver Broadcom sẽ "
 "được cài từ USB."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:215
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:185
 msgid "Waiting for a connection… This page updates by itself."
 msgstr "Đang chờ có mạng… Trang này sẽ tự cập nhật."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:257
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:187
+msgid "How to get online"
+msgstr "Cách vào mạng"
+
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:225
 msgid "Needs internet"
 msgstr "Cần có mạng"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:261
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:229
 msgid "This device on linux-hardware.org"
 msgstr "Xem thiết bị này trên linux-hardware.org"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:299
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:257
 msgid ""
 "A Canon laser printer on the office network that needs Canon's driver, such "
 "as the LBP6300dn?"
@@ -2835,58 +2832,42 @@ msgstr ""
 "Máy in laser Canon trong mạng văn phòng cần driver của Canon, ví dụ "
 "LBP6300dn?"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:304
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:261
 msgid "Add printer…"
 msgstr "Thêm máy in…"
-
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:313
-msgid "Urgent"
-msgstr "Cần làm ngay"
-
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:314
-msgid "Should do"
-msgstr "Nên làm"
-
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:315
-msgid "For your information"
-msgstr "Để bạn biết"
-
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:316
-msgid "Tip"
-msgstr "Mẹo"
 
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/scan.py:25
 msgid "Waiting…"
 msgstr "Đang chờ…"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/scan.py:58
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/scan.py:56
 msgid "Checking your hardware…"
 msgstr "Đang kiểm tra phần cứng của bạn…"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/scan.py:59
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/scan.py:57
 msgid "CaramOS looks at every device to see whether it has a working driver."
 msgstr "CaramOS xem từng thiết bị đã có driver chạy được chưa."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/scan.py:66
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/scan.py:61
 msgid "Recommended drivers"
 msgstr "Driver đề xuất"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/scan.py:81
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/scan.py:98
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/scan.py:74
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/scan.py:91
 msgid "Checking…"
 msgstr "Đang kiểm tra…"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/scan.py:102
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/scan.py:95
 msgid "Looking for drivers Ubuntu recommends…"
 msgstr "Đang tìm driver Ubuntu khuyên dùng…"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/scan.py:111
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/scan.py:104
 #, python-format
 msgid "%d driver to install"
 msgid_plural "%d drivers to install"
 msgstr[0] "%d driver nên cài"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/scan.py:114
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/scan.py:107
 msgid "No extra driver needed"
 msgstr "Không cần thêm driver"
 
@@ -3035,8 +3016,8 @@ msgstr "Thôi làm máy giáo viên"
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:265
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:306
 #, python-brace-format
-msgid "{software} stops on this computer. You can set it up again later."
-msgstr "{software} sẽ dừng trên máy này. Bạn có thể thiết lập lại sau."
+msgid "{software} stops on your computer. You can set it up again later."
+msgstr "{software} sẽ dừng trên máy bạn. Bạn có thể thiết lập lại sau."
 
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:269
 #, python-brace-format
@@ -3062,12 +3043,13 @@ msgstr ""
 "Đây là máy học sinh của “{room}”, đã ghép nối với máy giáo viên {name} "
 "({host})."
 
+#
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:282
 msgid ""
-"While it is in the lab, this computer does not lock, sleep or turn its "
+"While it is in the lab, your computer does not lock, sleep or turn its "
 "screen off by itself, so that the teacher always sees it."
 msgstr ""
-"Khi còn trong phòng máy, máy này không tự khóa, không tự ngủ và không tự tắt "
+"Khi còn trong phòng máy, máy bạn không tự khóa, không tự ngủ và không tự tắt "
 "màn hình, để giáo viên luôn thấy được máy."
 
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:288
@@ -3087,9 +3069,9 @@ msgstr "Rời phòng máy"
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:291
 #, python-brace-format
 msgid ""
-"{software} stops on this computer, and it locks and sleeps by itself as "
+"{software} stops on your computer, and it locks and sleeps by itself as "
 "before."
-msgstr "{software} sẽ dừng trên máy này, và máy lại tự khóa, tự ngủ như trước."
+msgstr "{software} sẽ dừng trên máy bạn, và máy lại tự khóa, tự ngủ như trước."
 
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:303
 msgid "Stop being the teacher's computer?"
@@ -3098,10 +3080,10 @@ msgstr "Thôi làm máy giáo viên?"
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:304
 #, python-brace-format
 msgid ""
-"{software} stops on this computer and its key is deleted: if you set it up "
+"{software} stops on your computer and its key is deleted: if you set it up "
 "again, the students' computers have to pair again."
 msgstr ""
-"{software} sẽ dừng trên máy này và khóa của máy bị xóa: nếu thiết lập lại, "
+"{software} sẽ dừng trên máy bạn và khóa của máy bị xóa: nếu thiết lập lại, "
 "các máy học sinh phải ghép nối lại."
 
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:310
@@ -3111,10 +3093,10 @@ msgstr "Rời phòng máy?"
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:311
 #, python-brace-format
 msgid ""
-"{software} stops on this computer and it leaves “{room}”. You can pair it "
+"{software} stops on your computer and it leaves “{room}”. You can pair it "
 "again later."
 msgstr ""
-"{software} sẽ dừng trên máy này và máy rời khỏi “{room}”. Bạn có thể ghép "
+"{software} sẽ dừng trên máy bạn và máy rời khỏi “{room}”. Bạn có thể ghép "
 "nối lại sau."
 
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:321
@@ -3124,23 +3106,24 @@ msgstr "Đang rời phòng máy"
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:330
 #, python-brace-format
 msgid ""
-"{software} no longer runs on this computer, and it locks and sleeps by "
+"{software} no longer runs on your computer, and it locks and sleeps by "
 "itself as before."
 msgstr ""
-"{software} không còn chạy trên máy này, và máy lại tự khóa, tự ngủ như trước."
+"{software} không còn chạy trên máy bạn, và máy lại tự khóa, tự ngủ như trước."
 
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:333
 #, python-brace-format
 msgid ""
-"{software} no longer runs on this computer. You can set it up again at any "
+"{software} no longer runs on your computer. You can set it up again at any "
 "time."
 msgstr ""
-"{software} không còn chạy trên máy này. Bạn có thể thiết lập lại bất cứ lúc "
+"{software} không còn chạy trên máy bạn. Bạn có thể thiết lập lại bất cứ lúc "
 "nào."
 
+#
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:335
-msgid "This computer left the computer lab"
-msgstr "Máy này đã rời phòng máy"
+msgid "Your computer left the computer lab"
+msgstr "Máy bạn đã rời phòng máy"
 
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:351
 msgid "Waiting for the password…"
@@ -3174,9 +3157,10 @@ msgstr "Chưa thiết lập xong"
 msgid "Something went wrong. The details below say what."
 msgstr "Có lỗi xảy ra. Xem phần Chi tiết bên dưới."
 
+#
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:420
-msgid "The students' computers find this computer by the room's name."
-msgstr "Máy học sinh tìm máy này theo tên phòng."
+msgid "The students' computers find the teacher's computer by the room's name."
+msgstr "Máy học sinh tìm máy giáo viên theo tên phòng."
 
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:422
 msgid "Room name"
@@ -3216,13 +3200,15 @@ msgstr "Tên phòng chỉ gồm chữ, số, dấu cách hoặc gạch ngang (t�
 msgid "Setting up the teacher's computer"
 msgstr "Đang thiết lập máy giáo viên"
 
+#
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:460
-msgid "Set up this computer"
-msgstr "Thiết lập máy này"
+msgid "Set up as the teacher's computer"
+msgstr "Thiết lập làm máy giáo viên"
 
+#
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:472
-msgid "The teacher's key is missing: set this computer up again."
-msgstr "Thiếu khóa của máy giáo viên: hãy thiết lập lại máy này."
+msgid "The teacher's key is missing: set it up again."
+msgstr "Thiếu khóa của máy giáo viên: hãy thiết lập lại."
 
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:476
 #, python-brace-format
@@ -3235,8 +3221,8 @@ msgstr ""
 
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:481
 #, python-brace-format
-msgid "This computer is {name}, at {address}."
-msgstr "Máy này là {name}, địa chỉ {address}."
+msgid "Your computer is {name}, at {address}."
+msgstr "Máy bạn tên {name}, địa chỉ {address}."
 
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:483
 msgid "Paired computers"
@@ -3364,8 +3350,8 @@ msgstr "Ghép nối"
 
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:720
 #, python-brace-format
-msgid "This computer is in “{room}”"
-msgstr "Máy này đã vào “{room}”"
+msgid "Your computer is in “{room}”"
+msgstr "Máy bạn đã vào “{room}”"
 
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:722
 #, python-brace-format
@@ -3373,7 +3359,7 @@ msgid ""
 "The teacher can see it now in {software}. While it is in the lab, it does "
 "not lock, sleep or turn its screen off by itself."
 msgstr ""
-"Giáo viên đã thấy máy này trong {software}. Khi còn trong phòng máy, máy "
+"Giáo viên đã thấy máy bạn trong {software}. Khi còn trong phòng máy, máy "
 "không tự khóa, không tự ngủ và không tự tắt màn hình."
 
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:726
@@ -3385,7 +3371,7 @@ msgid ""
 "The teacher's computer did not add it to the room's list: keep the pairing "
 "page open on the teacher's computer and pair again."
 msgstr ""
-"Máy giáo viên chưa thêm máy này vào danh sách của phòng: giữ trang ghép nối "
+"Máy giáo viên chưa thêm máy bạn vào danh sách của phòng: giữ trang ghép nối "
 "trên máy giáo viên mở rồi ghép nối lại."
 
 #: usr/share/caramos-ota/open-document/caramos_open_document.py:115
@@ -3504,30 +3490,37 @@ msgstr "Chưa có gì trong lịch sử clipboard"
 msgid "Copy some text or a picture (Ctrl+C), then press Super+V again."
 msgstr "Hãy sao chép (Ctrl+C) một đoạn chữ hoặc một ảnh, rồi bấm lại Super+V."
 
-#: usr/bin/caramos-print-screen:65
-msgid "Could not take a screenshot"
-msgstr "Chưa chụp được màn hình"
-
-#: usr/bin/caramos-print-screen:65
-msgid "Try again, or press Super+Shift+S."
-msgstr "Bấm PrtSc lần nữa, hoặc bấm Super+Shift+S."
-
 #: usr/bin/caramos-print-screen:97
 #, python-format
 msgid "Screenshot in %d seconds"
 msgstr "Chụp màn hình sau %d giây"
 
 #: usr/bin/caramos-print-screen:98
-msgid "Open the menu or window you want now. A shutter sound says when the screen is taken."
+msgid ""
+"Open the menu or window you want now. A shutter sound says when the screen "
+"is taken."
 msgstr "Giờ bạn mở menu hay cửa sổ cần chụp. Nghe tiếng tách là đã chụp xong."
 
-#: usr/bin/caramos-print-screen:72
+#: usr/bin/caramos-print-screen:130
+msgid "Could not take a screenshot"
+msgstr "Chưa chụp được màn hình"
+
+#: usr/bin/caramos-print-screen:130
+msgid "Try again, or press Super+Shift+S."
+msgstr "Bấm PrtSc lần nữa, hoặc bấm Super+Shift+S."
+
+#: usr/bin/caramos-print-screen:139
 msgid "Screenshot copied to the clipboard"
 msgstr "Đã chụp màn hình và chép vào bộ nhớ tạm"
 
-#: usr/bin/caramos-print-screen:72
+#: usr/bin/caramos-print-screen:139
 msgid "Press Ctrl+V to paste it."
 msgstr "Bấm Ctrl+V để dán ảnh."
+
+#: usr/bin/caramos-print-queue:63
+#: usr/share/caramos-ota/applets/caramos-printers@caramos/applet.js:120
+msgid "Print Queue"
+msgstr "Hàng đợi in"
 
 #: usr/share/caramos-ota/unicode/caramos_unicode/app.py:28
 msgid "TCVN3 and VNI"
@@ -3818,14 +3811,14 @@ msgstr ""
 msgid "Windows Data Transfer"
 msgstr "Chuyển dữ liệu từ Windows"
 
+#
 #: usr/share/caramos-ota/windows-transfer/caramos_transfer/app.py:195
 msgid ""
 "Copy documents, pictures, browser bookmarks, Outlook mail and fonts from "
-"your old Windows computer to this one. Nothing on the Windows side is "
-"changed."
+"your old Windows computer to CaramOS. Nothing on the Windows side is changed."
 msgstr ""
 "Chép tài liệu, ảnh, dấu trang trình duyệt, thư Outlook và phông chữ từ máy "
-"Windows cũ sang máy này. Máy Windows không bị thay đổi gì."
+"Windows cũ sang CaramOS. Máy Windows không bị thay đổi gì."
 
 #: usr/share/caramos-ota/windows-transfer/caramos_transfer/app.py:199
 msgid "Where is the data?"
@@ -3834,15 +3827,15 @@ msgstr "Dữ liệu ở đâu?"
 #: usr/share/caramos-ota/windows-transfer/caramos_transfer/app.py:203
 #, python-brace-format
 msgid ""
-"On this computer, {size}. Locked with BitLocker: Windows has to unlock it "
+"Inside the computer, {size}. Locked with BitLocker: Windows has to unlock it "
 "first."
 msgstr ""
-"Trên máy này, {size}. BitLocker đang khoá ổ: cần mở khoá trong Windows trước."
+"Ổ trong máy, {size}. BitLocker đang khoá ổ: cần mở khoá trong Windows trước."
 
 #: usr/share/caramos-ota/windows-transfer/caramos_transfer/app.py:208
 #, python-brace-format
-msgid "On this computer, {size}. Read only: nothing is written to it."
-msgstr "Trên máy này, {size}. Chỉ đọc, không ghi gì vào ổ."
+msgid "Inside the computer, {size}. Read only: nothing is written to it."
+msgstr "Ổ trong máy, {size}. Chỉ đọc, không ghi gì vào ổ."
 
 #: usr/share/caramos-ota/windows-transfer/caramos_transfer/app.py:211
 msgid "A folder"
@@ -3948,8 +3941,8 @@ msgid ""
 "From the account “{name}”. Files that are here already stay; a copy with the "
 "same name gets “(2)” in its name."
 msgstr ""
-"Từ tài khoản “{name}”. Tệp đã có trên máy này giữ nguyên; tệp trùng tên được "
-"chép với “(2)” trong tên."
+"Từ tài khoản “{name}”. Tệp đã có sẵn giữ nguyên; tệp trùng tên được chép với "
+"“(2)” trong tên."
 
 #: usr/share/caramos-ota/windows-transfer/caramos_transfer/app.py:387
 msgid "What to copy"
@@ -3983,10 +3976,10 @@ msgstr "Cần chép khoảng {needed}; máy còn trống {free}."
 msgid "How do you type Vietnamese?"
 msgstr "Bạn quen gõ tiếng Việt kiểu nào?"
 
+#
 #: usr/share/caramos-ota/windows-transfer/caramos_transfer/app.py:478
-msgid ""
-"This computer will type the way you did on Windows with Unikey or EVKey."
-msgstr "Máy này sẽ gõ giống như bạn đã gõ bằng Unikey hay EVKey trên Windows."
+msgid "You will type the way you did on Windows with Unikey or EVKey."
+msgstr "Bạn sẽ gõ giống như đã gõ bằng Unikey hay EVKey trên Windows."
 
 #: usr/share/caramos-ota/windows-transfer/caramos_transfer/app.py:481
 msgid ""
@@ -4208,14 +4201,3 @@ msgstr "Xem tất cả %d yêu cầu"
 msgid "%d print job is waiting. Click to see it or cancel it."
 msgid_plural "%d print jobs are waiting. Click to see them or cancel them."
 msgstr[0] "Có %d lệnh in đang chờ. Bấm để xem hoặc hủy lệnh in."
-
-#: usr/bin/caramos-print-queue:63
-#: usr/share/caramos-ota/applets/caramos-printers@caramos/applet.js:120
-msgid "Print Queue"
-msgstr "Hàng đợi in"
-
-#~ msgid "Attach the Driver Check results"
-#~ msgstr "Kèm kết quả Kiểm tra driver"
-
-#~ msgid "Get help"
-#~ msgstr "Nhờ hỗ trợ"

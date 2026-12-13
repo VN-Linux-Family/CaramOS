@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: caramos-business\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-03 15:49+0700\n"
+"POT-Creation-Date: 2026-12-13 12:17+0700\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -128,7 +128,7 @@ msgid "The passphrase is wrong, or the backup is damaged."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/backup.py:87
-msgid "This machine has no admin key to back up."
+msgid "Your machine has no admin key to back up."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/backup.py:123
@@ -280,8 +280,8 @@ msgstr[1] ""
 #: usr/lib/python3/dist-packages/caramos_business/health.py:104
 #, python-format
 msgid ""
-"It may be a cloned disk: machines with the network cards %s report as this "
-"one. Remove it, then pair each machine again."
+"It may be a cloned disk: machines with the network cards %s report as one "
+"machine. Remove it, then pair each machine again."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/health.py:110
@@ -372,25 +372,25 @@ msgstr ""
 #: usr/lib/python3/dist-packages/caramos_business/helper.py:734
 #: usr/lib/python3/dist-packages/caramos_business/helper.py:774
 #: usr/lib/python3/dist-packages/caramos_business/helper.py:793
-msgid "This machine is the admin machine already."
+msgid "Your machine is the admin machine already."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/helper.py:121
 msgid ""
-"This machine is an employee machine already: leave the admin machine first."
+"Your machine is an employee machine already: leave the admin machine first."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/helper.py:129
 #: usr/lib/python3/dist-packages/caramos_business/summaries.py:335
-msgid "This machine became the admin machine."
+msgid "Became the admin machine."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/helper.py:139
-msgid "This machine is not the admin machine."
+msgid "Your machine is not the admin machine."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/helper.py:140
-msgid "This machine is not an employee machine."
+msgid "Your machine is not an employee machine."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/helper.py:168
@@ -425,7 +425,7 @@ msgstr ""
 #: usr/lib/python3/dist-packages/caramos_business/helper.py:217
 #: usr/lib/python3/dist-packages/caramos_business/summaries.py:259
 #, python-format
-msgid "This machine took over as the admin machine from %s."
+msgid "Took over as the admin machine from %s."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/helper.py:226
@@ -442,7 +442,7 @@ msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/helper.py:237
 #: usr/lib/python3/dist-packages/caramos_business/helper.py:256
-msgid "This machine is not waiting for approval."
+msgid "The machine you chose is not waiting for approval any more."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/helper.py:246
@@ -460,7 +460,7 @@ msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/helper.py:270
 msgid ""
-"This machine has no network address: connect it to the company's network "
+"Your machine has no network address: connect it to the company's network "
 "first."
 msgstr ""
 
@@ -648,7 +648,7 @@ msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/helper.py:698
 #: usr/lib/python3/dist-packages/caramos_business/summaries.py:333
-msgid "This machine took over as the admin machine from a backup."
+msgid "Took over as the admin machine from a backup."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/helper.py:753
@@ -732,13 +732,13 @@ msgstr ""
 #: usr/lib/python3/dist-packages/caramos_business/pairing.py:383
 msgid ""
 "This enrolment file has expired, has been used up, or was withdrawn: pair "
-"this machine with a code."
+"your machine with a code."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/pairing.py:386
 msgid ""
-"The admin machine did not accept this enrolment file. Check the date and "
-"time of this machine."
+"The admin machine did not accept this enrolment file. Check your machine's "
+"date and time."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/pairing.py:394
@@ -1049,7 +1049,7 @@ msgid "LibreOffice could not make the PDF: %s"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/role_transfer.py:69
-msgid "This machine has no admin key to hand over."
+msgid "Your machine has no admin key to hand over."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/role_transfer.py:199
@@ -1133,17 +1133,17 @@ msgid ""
 "%(old)d (this admin machine was restored from an older backup)."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/server.py:667
+#: usr/lib/python3/dist-packages/caramos_business/server.py:686
 #: usr/lib/python3/dist-packages/caramos_business/summaries.py:293
 msgid "Adding machines stopped by itself after 20 wrong codes."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/server.py:711
+#: usr/lib/python3/dist-packages/caramos_business/server.py:730
 #: usr/lib/python3/dist-packages/caramos_business/summaries.py:256
 msgid "Handing over stopped by itself after 20 wrong codes."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/server.py:775
+#: usr/lib/python3/dist-packages/caramos_business/server.py:794
 #: usr/lib/python3/dist-packages/caramos_business/summaries.py:270
 msgid "An enrolment file was turned off after too many wrong requests."
 msgstr ""
@@ -1790,7 +1790,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: usr/lib/python3/dist-packages/caramos_business/transparency.py:104
-msgid "The firewall is on: other machines cannot connect to this one."
+msgid "The firewall is on: other machines cannot connect to yours."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/transparency.py:106
@@ -2205,13 +2205,13 @@ msgid "Could not send it."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/admin_window.py:253
-msgid "Only this machine's administrators can open this"
+msgid "Only an administrator account can open this"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/admin_window.py:254
 msgid ""
-"The company's settings on this machine are kept for the users who can "
-"install software on it. Log in with such an account."
+"The company's settings are kept for the accounts that can install software "
+"on the computer. Log in with such an account."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/admin_window.py:309
@@ -2436,8 +2436,8 @@ msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/assets_page.py:126
 msgid ""
-"The steps when the person using this machine leaves the company. Tick each "
-"one when it is done."
+"The steps when the person given this asset leaves the company. Tick each one "
+"when it is done."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/assets_page.py:183
@@ -2615,7 +2615,7 @@ msgid "Password"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/connect.py:82
-msgid "Remember the password on this computer"
+msgid "Remember the password"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/connect.py:87
@@ -2748,7 +2748,7 @@ msgid "Done"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:104
-msgid "This machine needs pairing again"
+msgid "Your machine needs pairing again"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:105
@@ -2758,7 +2758,7 @@ msgid ""
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:127
-msgid "This machine is a copy of a paired machine"
+msgid "Your machine is a copy of a paired machine"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:128
@@ -2777,7 +2777,7 @@ msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:149
 msgid ""
-"Shut this machine down and copy its disk. Do not start it again before: "
+"Shut your machine down and copy its disk. Do not start it again before: "
 "started once, it would join the company itself."
 msgstr ""
 
@@ -2792,12 +2792,12 @@ msgid ""
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:176
-msgid "Waiting for the admin machine to approve this machine"
+msgid "Waiting for the admin machine to approve your machine"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:177
 msgid ""
-"The company approves each new machine. Until then this machine takes nothing "
+"The company approves each new machine. Until then your machine takes nothing "
 "from it."
 msgstr ""
 
@@ -2807,13 +2807,13 @@ msgid "Connected to %s"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:183
-msgid "This machine takes the company's settings from that admin machine."
+msgid "Your machine takes the company's settings from that admin machine."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:188
 #: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:321
 #: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:323
-msgid "This machine is managed by the company"
+msgid "Your machine is managed by the company"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:189
@@ -2828,7 +2828,7 @@ msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:194
 msgid ""
-"Send a short note to the company's IT. They see it with this machine's name "
+"Send a short note to the company's IT. They see it with your machine's name "
 "and contact you."
 msgstr ""
 
@@ -2854,7 +2854,7 @@ msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:206
 msgid ""
-"The company's settings are taken off this machine. Files on the server stay "
+"The company's settings are taken off your machine. Files on the server stay "
 "there."
 msgstr ""
 
@@ -2898,7 +2898,7 @@ msgid "on the server"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:241
-msgid "on this machine for now"
+msgid "on your machine for now"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:242
@@ -2906,7 +2906,7 @@ msgid "could not reach the server"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:242
-msgid "on this machine"
+msgid "on your machine"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:246
@@ -2922,8 +2922,8 @@ msgstr ""
 #: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:253
 #, python-format
 msgid ""
-"Your company manages this machine with CaramOS Business, from the machine "
-"%s. Only what is listed here is on."
+"The company manages your machine with CaramOS Business, from the machine %s. "
+"Only what is listed here is on."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:255
@@ -2965,7 +2965,7 @@ msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:299
 msgid ""
-"What the company set is taken off: Desktop and Documents come back to this "
+"What the company set is taken off: Desktop and Documents come back to your "
 "machine within half a minute, the wallpaper stays as it is. Files on the "
 "server stay there."
 msgstr ""
@@ -2984,7 +2984,7 @@ msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:308
 msgid ""
-"Before copying this machine's disk to others: it forgets who it is, and each "
+"Before copying your machine's disk to others: it forgets who it is, and each "
 "copy joins the company by itself."
 msgstr ""
 
@@ -2998,7 +2998,7 @@ msgid "None: each copy will be paired with a code"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:330
-msgid "Could not prepare this machine."
+msgid "Could not prepare your machine."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:333
@@ -3007,12 +3007,12 @@ msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:334
 msgid ""
-"Do not start this machine again before its disk is copied: started once, it "
+"Do not start your machine again before its disk is copied: started once, it "
 "would join the company itself, and its copies would share its place."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:336
-msgid "Do not start this machine again before its disk is copied."
+msgid "Do not start your machine again before its disk is copied."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:342
@@ -3022,7 +3022,7 @@ msgid "Details"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:343
-msgid "What this machine forgets"
+msgid "What your machine forgets"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:344
@@ -3037,7 +3037,7 @@ msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:347
 msgid ""
-"This machine leaves the company and forgets who it is. With an enrolment "
+"Your machine leaves the company and forgets who it is. With an enrolment "
 "file, each copy of its disk joins the company at its first start. "
 "Afterwards, shut it down and copy its disk."
 msgstr ""
@@ -3053,7 +3053,7 @@ msgstr ""
 #: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:380
 #, python-format
 msgid ""
-"The company removed this machine from the admin machine %(admin)s at "
+"The company removed your machine from the admin machine %(admin)s at "
 "%(hour)s on %(day)s. Restart the machine to take the company's settings off "
 "it for good."
 msgstr ""
@@ -3061,12 +3061,12 @@ msgstr ""
 #: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:387
 #, python-format
 msgid ""
-"The company removed this machine from the admin machine %(admin)s at "
-"%(hour)s on %(day)s. The company's settings have been taken off this machine."
+"The company removed your machine from the admin machine %(admin)s at "
+"%(hour)s on %(day)s. The company's settings have been taken off it."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:389
-msgid "The company removed this machine"
+msgid "The company removed your machine"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:393
@@ -3074,7 +3074,7 @@ msgid "The enrolment file did not work"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:394
-msgid "It has expired or been used up: pair this machine with a code."
+msgid "It has expired or been used up: pair your machine with a code."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:397
@@ -3147,7 +3147,7 @@ msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:462
 msgid ""
-"This machine will take the settings of the company's admin machine. Check "
+"Your machine will take the settings of the company's admin machine. Check "
 "that the name below is your company's."
 msgstr ""
 
@@ -3162,7 +3162,7 @@ msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:479
 #: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:531
-msgid "Connected: waiting for the admin machine to approve this machine."
+msgid "Connected: waiting for the admin machine to approve your machine."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:481
@@ -3209,12 +3209,12 @@ msgid "no department"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:617
-msgid "Your requests cannot be shown on this machine"
+msgid "Your requests cannot be shown"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:618
 msgid ""
-"Your account has no group of its own, so this machine cannot keep your "
+"Your account has no group of its own, so the machine cannot keep your "
 "requests where only you can read them. IT still gets what you send with Ask "
 "IT for help; ask them to answer by phone, or to give your account a group of "
 "its own."
@@ -3280,10 +3280,10 @@ msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/logbook.py:88
 msgid ""
-"A backup holds this machine's keys and every setting, the machine list, the "
-"asset details and the activity log. If this machine breaks, install CaramOS "
-"Business on another one and choose Restore from a backup: the employee "
-"machines find the new one by themselves, without pairing again."
+"A backup holds the admin machine's keys and every setting, the machine list, "
+"the asset details and the activity log. If the admin machine breaks, install "
+"CaramOS Business on another one and choose Restore from a backup: the "
+"employee machines find the new one by themselves, without pairing again."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/logbook.py:93
@@ -3318,7 +3318,7 @@ msgid ""
 "When the company changes its admin machine. The keys, the settings, the "
 "machine list and the activity log go to the new machine over the network, "
 "encrypted; the employee machines find it by themselves, without pairing "
-"again. This machine then stops being the admin machine."
+"again. Your machine then stops being the admin machine."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/logbook.py:116
@@ -3328,8 +3328,7 @@ msgstr ""
 #: usr/lib/python3/dist-packages/caramos_business/ui/logbook.py:117
 msgid ""
 "Install CaramOS Business from the App Center, on the same network. Open it, "
-"choose Take over from the old admin machine, and type the code this machine "
-"shows."
+"choose Take over from the old admin machine, and type the code below."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/logbook.py:126
@@ -3826,10 +3825,11 @@ msgstr ""
 msgid "Settings in effect"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/machines.py:538
+#: usr/lib/python3/dist-packages/caramos_business/ui/machines.py:539
+#, python-format
 msgid ""
-"What this machine has from the last save, and where it comes from. Open one "
-"to give this machine its own."
+"What %s has from the last save, and where it comes from. Open one to give it "
+"its own."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/machines.py:549
@@ -3848,7 +3848,7 @@ msgid "Take out of the company…"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/machines.py:578
-msgid "This machine is no longer in the company"
+msgid "The machine is no longer in the company"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/machines.py:611
@@ -3873,7 +3873,7 @@ msgid "From the company."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/machines.py:650
-msgid "This machine's own."
+msgid "Its own setting."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/machines.py:651
@@ -3894,7 +3894,7 @@ msgid "It sends it when it starts. Press Take inventory again to ask now."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/machines.py:684
-msgid "No inventory: the automatic inventory is not on for this machine"
+msgid "No inventory: the automatic inventory is off for the machine"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/machines.py:685
@@ -3908,7 +3908,7 @@ msgid "Turn on the inventory…"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/machines.py:699
-msgid "The automatic inventory is not on for this machine: turn it on first."
+msgid "The automatic inventory is off for the machine: turn it on first."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/machines.py:722
@@ -4049,8 +4049,8 @@ msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/overview.py:44
 #, python-format
-msgid "This machine manages %d employee machine."
-msgid_plural "This machine manages %d employee machines."
+msgid "Your machine manages %d employee machine."
+msgid_plural "Your machine manages %d employee machines."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -4204,7 +4204,7 @@ msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:272
 #, python-format
-msgid "%s wants to help you on this machine"
+msgid "%s wants to help you remotely"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:273
@@ -4259,8 +4259,8 @@ msgstr ""
 #: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:324
 #, python-format
 msgid ""
-"Your company manages this machine with CaramOS Business, from the machine "
-"%s. This is what it does:"
+"The company manages your machine with CaramOS Business, from the machine %s. "
+"This is what it does:"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:332
@@ -4274,12 +4274,12 @@ msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:345
 #: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:346
-msgid "This machine is frozen"
+msgid "Your machine is frozen"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:347
 msgid ""
-"This machine undoes every change when it restarts. Save your files on the "
+"Your machine undoes every change when it restarts. Save your files on the "
 "shared drive or on a USB drive."
 msgstr ""
 
@@ -4309,12 +4309,12 @@ msgid "Could not send: %s"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/remote.py:63
-#: usr/lib/python3/dist-packages/caramos_business/ui/settings_page.py:187
-msgid "This machine is no longer in the company."
+#: usr/lib/python3/dist-packages/caramos_business/ui/settings_page.py:189
+msgid "The machine is no longer in the company."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/remote.py:66
-msgid "Remote help needs the tigervnc-viewer package on this machine."
+msgid "Remote help needs the tigervnc-viewer package on your machine."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/remote.py:69
@@ -4363,7 +4363,7 @@ msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/remote.py:173
 #, python-format
-msgid "This machine has no address toward %s."
+msgid "Your machine has no address toward %s."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/remote.py:181
@@ -4707,7 +4707,7 @@ msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:345
 msgid ""
-"What was done on this machine in the period: it goes into the exported "
+"What was done on the admin machine in the period: it goes into the exported "
 "report."
 msgstr ""
 
@@ -5269,7 +5269,7 @@ msgid "Change"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/sections.py:665
-msgid "App Center is not installed on this machine"
+msgid "App Center is not installed on your machine"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/sections.py:666
@@ -5540,10 +5540,10 @@ msgstr ""
 #: usr/lib/python3/dist-packages/caramos_business/ui/sections.py:1017
 #, python-format
 msgid ""
-"At %(time)s on %(days)s this machine wakes the frozen machines; each one "
-"restarts unfrozen, takes its updates and the company's apps, then restarts "
-"frozen again. When someone is using a machine, it tries again every 15 "
-"minutes for up to %(minutes)d minutes, then skips the day."
+"At %(time)s on %(days)s the admin machine wakes the frozen machines; each "
+"one restarts unfrozen, takes its updates and the company's apps, then "
+"restarts frozen again. When someone is using a machine, it tries again every "
+"15 minutes for up to %(minutes)d minutes, then skips the day."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/sections.py:1020
@@ -5676,44 +5676,47 @@ msgstr ""
 msgid "Not on: employee machines stay as they are."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/settings_page.py:166
+#: usr/lib/python3/dist-packages/caramos_business/ui/settings_page.py:167
 msgid "The company has not turned this on."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/settings_page.py:170
+#: usr/lib/python3/dist-packages/caramos_business/ui/settings_page.py:171
 #, python-format
 msgid "From %(department)s: %(summary)s"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/settings_page.py:173
+#: usr/lib/python3/dist-packages/caramos_business/ui/settings_page.py:174
 msgid "Use the shared settings"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/settings_page.py:173
+#: usr/lib/python3/dist-packages/caramos_business/ui/settings_page.py:174
 msgid "Use the company's settings"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/settings_page.py:174
-msgid "Own settings for this machine"
-msgstr ""
-
-#: usr/lib/python3/dist-packages/caramos_business/ui/settings_page.py:174
-msgid "Own settings for this department"
-msgstr ""
-
 #: usr/lib/python3/dist-packages/caramos_business/ui/settings_page.py:175
-msgid "Off for this machine"
-msgstr ""
-
-#: usr/lib/python3/dist-packages/caramos_business/ui/settings_page.py:175
-msgid "Off for this department"
+#, python-format
+msgid "Own settings for the machine %s"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/settings_page.py:176
-msgid "This machine stays as it is."
+msgid "Own settings for this department"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/settings_page.py:177
+#, python-format
+msgid "Off for the machine %s"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_business/ui/settings_page.py:177
+msgid "Off for this department"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_business/ui/settings_page.py:178
+#, python-format
+msgid "The machine %s stays as it is."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_business/ui/settings_page.py:179
 msgid "Machines of this department stay as they are."
 msgstr ""
 
@@ -5895,14 +5898,14 @@ msgid ""
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/window.py:74
-msgid "This machine handed the admin role over"
+msgid "Your machine handed the admin role over"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/window.py:75
 #, python-format
 msgid ""
 "To %(machine)s, %(when)s. The employee machines follow that machine now; "
-"this one can become an employee machine."
+"yours can become an employee machine."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/window.py:80
@@ -5941,7 +5944,7 @@ msgid "From a backup file, when the old admin machine broke or is gone"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/window.py:103
-msgid "Could not make this the admin machine."
+msgid "Could not make your machine the admin machine."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/window.py:117
@@ -5957,7 +5960,7 @@ msgid "Choose the backup"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/window.py:136
-msgid "This machine is the admin machine now."
+msgid "Your machine is the admin machine now."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/window.py:138
@@ -6010,7 +6013,7 @@ msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/window.py:230
 #, python-format
-msgid "This machine is the admin machine now, in place of %s."
+msgid "Your machine is the admin machine now, in place of %s."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/window.py:232

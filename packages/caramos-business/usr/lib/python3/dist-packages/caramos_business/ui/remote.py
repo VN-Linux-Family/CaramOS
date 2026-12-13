@@ -60,10 +60,10 @@ def ask_remote_help(ctx: Any, machine_id: str, help_id: str | None = None) -> No
     """Asks how to help (see or control), then starts."""
 
     if machine_id not in ctx.machines:
-        ctx.toast(_("This machine is no longer in the company."))
+        ctx.toast(_("The machine is no longer in the company."))
         return
     if not shutil.which("vncviewer"):
-        ctx.toast(_("Remote help needs the tigervnc-viewer package on this machine."), 6)
+        ctx.toast(_("Remote help needs the tigervnc-viewer package on your machine."), 6)
         return
     name = ctx.machine_name(machine_id)
     dialog = Adw.AlertDialog(heading=_("Remote help on %s") % name,
@@ -170,7 +170,7 @@ class RemoteHelp:
         except OSError:
             host = ""
         if not host:
-            self.stop(_("Remote help could not start"), _("This machine has no address toward %s.") % self.name)
+            self.stop(_("Remote help could not start"), _("Your machine has no address toward %s.") % self.name)
             return
         self.ctx.command({"machines": [self.machine_id]}, "remote_help",
                          {"admin_host": host, "port": REMOTE_HELP_PORT, "mode": self.mode, "admin_name": admin_name()},

@@ -647,7 +647,7 @@ class WindowTests(unittest.TestCase):
     def test_teacher_pages_have_one_main_action_at_the_bottom(self) -> None:
         self.assertEqual([_("Open Veyon Master")], self.result["teacher"]["main"])
         self.assertEqual([], self.result["teacher"]["pills"])
-        self.assertEqual([_("Set up this computer")], self.result["teacher_setup"]["main"])
+        self.assertEqual([_("Set up as the teacher's computer")], self.result["teacher_setup"]["main"])
         self.assertEqual([], self.result["teacher_setup"]["pills"])
 
     def test_student_pages(self) -> None:
@@ -670,7 +670,7 @@ class WindowTests(unittest.TestCase):
     def test_leaving_ends_on_a_status_page(self) -> None:
         left = self.result["left"]
         self.assertEqual("left", left["tag"])
-        self.assertEqual(_("This computer left the computer lab"), left["status"][0][0])
+        self.assertEqual(_("Your computer left the computer lab"), left["status"][0][0])
         self.assertEqual([_("Done")], left["pills"])
 
 

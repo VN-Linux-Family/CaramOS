@@ -71,13 +71,25 @@ class App:
         return False
 
 
+# The lists' other lines: a downloaded .deb or AppImage opens in the App Center (caramos-app-center-file.desktop, App
+# Center 1.4.2), Mint's Captain after it for an older App Center.
+INSTALLER_FILES = {
+    "application/vnd.debian.binary-package": ("caramos-app-center-file.desktop", "captain.desktop"),
+    "application/x-deb": ("caramos-app-center-file.desktop", "captain.desktop"),
+    "application/x-debian-package": ("caramos-app-center-file.desktop", "captain.desktop"),
+    "application/vnd.appimage": ("caramos-app-center-file.desktop",),
+    "application/x-iso9660-appimage": ("caramos-app-center-file.desktop",),
+}
+
+
 class DefaultAppsTests(unittest.TestCase):
     def test_the_system_lists_are_the_programs_list(self) -> None:
         for path in SYSTEM_LISTS:
             defaults = read_list(path)["Default Applications"]
             written = {content_type: tuple(filter(None, value.split(";"))) for content_type, value in defaults.items()}
-            self.assertEqual(opener.DEFAULTS, written, path.name)
+            self.assertEqual(opener.DEFAULTS | INSTALLER_FILES, written, path.name)
         self.assertEqual(*(path.read_bytes() for path in SYSTEM_LISTS))
+        self.assertFalse(set(opener.DEFAULTS) & set(INSTALLER_FILES))
 
     def test_the_suites_come_first_and_this_program_last(self) -> None:
         for content_type, apps in opener.DEFAULTS.items():

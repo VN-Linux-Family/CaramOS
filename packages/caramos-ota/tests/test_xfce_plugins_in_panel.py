@@ -131,6 +131,8 @@ class XfcePluginsInPanelTests(unittest.TestCase):
         self.assertEqual(("whiskermenu", "docklike", "systray"), migration.PLUGINS)
         self.assertFalse(("x.desktop" + migration.DIVERTED_SUFFIX).endswith(".desktop"))
 
+    @unittest.skipUnless((REPO / "packages/xfce4-caramos-plugin").is_dir(),
+                         "the source package has only packages/caramos-ota")
     def test_the_control_center_plugin_says_internal_itself(self) -> None:
         entry = (REPO / "packages/xfce4-caramos-plugin/src/caramos-control-center.desktop").read_text(encoding="utf-8")
         self.assertIn("\nX-XFCE-Internal=true\n", entry)

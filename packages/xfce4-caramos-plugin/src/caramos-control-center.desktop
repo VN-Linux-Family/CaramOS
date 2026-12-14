@@ -6,6 +6,6 @@ Comment=Sound, network, Bluetooth, battery, power mode, dark mode and Night Ligh
 Comment[vi]=Âm thanh, mạng, Bluetooth, pin, chế độ nguồn, chế độ tối và ánh sáng đêm, như trên CaramOS Cinnamon
 Icon=preferences-system
 X-XFCE-Module=caramos-control-center
-X-XFCE-Internal=false
+X-XFCE-Internal=true
 X-XFCE-Unique=true
 X-XFCE-API=2.0

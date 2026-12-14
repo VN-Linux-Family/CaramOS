@@ -187,7 +187,7 @@ class PanelLayoutTests(unittest.TestCase):
         control_center_id = self.panel(3)["ids"][1]
         self.assertEqual(self.plugin(control_center_id), entry["X-XFCE-Module"])
         self.assertEqual("true", entry["X-XFCE-Unique"])
-        self.assertEqual("false", entry["X-XFCE-Internal"], "an external plugin: the panel survives its crashes")
+        self.assertEqual("true", entry["X-XFCE-Internal"], "inside the panel: no wrapper-2.0 process (about 10 MiB)")
         source = (PLUGIN / "src/caramos-control-center.c").read_text(encoding="utf-8")
         self.assertIn(f'#define CONTROL_CENTER "/{CONTROL_CENTER.relative_to(ROOT)}"', source)
         self.assertIn('"--plug"', source)

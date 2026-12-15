@@ -23,7 +23,7 @@ from caramos_ota import control_center_restart as ccr
 
 ROOT = Path(__file__).resolve().parents[1]
 DEBIAN = ROOT / "debian"
-PLUGIN = ROOT.parent / "xfce4-caramos-plugin/src/control-center/cc-plugin.c"
+PLUGIN = ROOT.parent / "xfce4-caramos-plugin/src/control-center"
 
 MD5SUMS = """\
 11111111111111111111111111111111  usr/share/caramos-ota/xfce/caramos-control-center
@@ -245,13 +245,16 @@ class MaintainerScriptTests(unittest.TestCase):
 
 
 class PanelPluginTests(unittest.TestCase):
+    @unittest.skipUnless(PLUGIN.is_dir(), "the source package has only packages/caramos-ota")
     def test_the_panel_plugin_no_longer_starts_the_python_control_center(self):
         # The Control Center of the panel is C code inside the plugin (no child process to start again). The Python
         # program stays in caramos-ota, so the update still ends the running ones.
-        self.assertTrue(PLUGIN.exists())
-        source = PLUGIN.read_text(encoding="utf-8")
-        self.assertNotIn(ccr.LAUNCHER, source)
-        self.assertNotIn("RESTART_SECONDS", source)
+        files = sorted(PLUGIN.glob("*.c"))
+        self.assertTrue(files)
+        for path in files:
+            source = path.read_text(encoding="utf-8")
+            self.assertNotIn(ccr.LAUNCHER, source, path.name)
+            self.assertNotIn("RESTART_SECONDS", source, path.name)
 
     def test_the_launcher_is_the_python_program(self):
         launcher = ROOT / ccr.LAUNCHER.lstrip("/")

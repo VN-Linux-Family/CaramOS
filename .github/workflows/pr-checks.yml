@@ -100,6 +100,12 @@ jobs:
         run: |
           cd build/${{ matrix.package }}-*/
           dpkg-buildpackage -us -uc -b
+      - name: Run the plugin's tests again under AddressSanitizer
+        if: matrix.package == 'xfce4-caramos-plugin'
+        working-directory: packages/${{ matrix.package }}
+        run: |
+          cd build/${{ matrix.package }}-*/
+          make -C src check-asan
       - uses: actions/upload-artifact@v5
         with:
           name: ${{ matrix.package }}-deb

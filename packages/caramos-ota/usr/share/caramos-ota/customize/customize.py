@@ -348,19 +348,19 @@ class Window(Adw.ApplicationWindow):
     # ------------------------------------------------------------ state
     def _initial_state(self):
         try:
-            a = engine.without_gone_picture(json.loads(engine.ACTIVE.read_text(encoding="utf-8")))
+            a = engine.classic(engine.without_gone_picture(json.loads(engine.ACTIVE.read_text(encoding="utf-8"))))
             p = self.presets.get(a.get("preset") or "")
             variant = a.get("variant", "light")
             if a.get("restore"):  # CaramOS's own look (a record of an older engine may hold other parts)
-                a["modules"] = engine.own_modules(self.presets["caramos"]["modules"])
+                a["modules"] = engine.own_modules(self.presets[engine.CLASSIC]["modules"])
             # "(đã chỉnh)": the parts differ from the look's own.
             edited = bool(p) and not p.get("restore") and \
                 engine.resolve(self.mods, p["modules"], variant) != engine.resolve(self.mods, a["modules"], variant)
             return {"preset": a.get("preset"), "variant": variant,
                     "modules": a["modules"], "pins": a.get("pins"), "edited": edited}
         except (OSError, ValueError, KeyError):
-            p = self.presets["caramos"]
-            return {"preset": "caramos", "variant": p["variant"], "modules": engine.own_modules(p["modules"]),
+            p = self.presets[engine.CLASSIC]
+            return {"preset": engine.CLASSIC, "variant": p["variant"], "modules": engine.own_modules(p["modules"]),
                     "pins": p.get("pins"), "edited": False}
 
     def _sel(self):
@@ -698,7 +698,8 @@ class Window(Adw.ApplicationWindow):
         for pid, p in self.presets.items():
             stem = pid.rsplit("-", 1)[0] if pid.endswith(("-light", "-dark")) else pid
             base.setdefault(stem, p)
-        for stem, p in base.items():
+        # The new CaramOS look first, then CaramOS cổ điển, then the others A to Z.
+        for stem, p in sorted(base.items(), key=lambda sp: (sp[0] != "caramos", sp[0] != engine.CLASSIC)):
             check = Gtk.CheckButton(group=first, valign=Gtk.Align.CENTER)
             first = first or check
             cur = (self.state["preset"] or "").rsplit("-", 1)[0] if (self.state["preset"] or "").endswith(("-light", "-dark")) else self.state["preset"]
@@ -707,7 +708,7 @@ class Window(Adw.ApplicationWindow):
             # On Xfce a look has no Hôm nay and no Control Center of its own: its line says what it does there.
             row.set_subtitle(pick(p.get("summary_xfce") if XFCE and p.get("summary_xfce") else p.get("summary", "")))
             row.add_prefix(check)
-            pv = self.presets.get(f"{stem}-{self.state['variant']}", p)
+            pv = self.presets.get(engine.preset_for(stem, self.state["variant"]) or "", p)
             note = Gtk.Label(css_classes=["caption", "download-note"], valign=Gtk.Align.CENTER)
             row.add_suffix(self._note(note, note.set_label, [] if pv.get("restore") else download.wanted(
                 self.mods, engine.resolve(self.mods, pv["modules"], pv["variant"]))))
@@ -742,7 +743,7 @@ class Window(Adw.ApplicationWindow):
     def _pick_preset(self, check, stem):
         if not check.get_active():
             return
-        pid = stem if stem in self.presets else f"{stem}-{self.state['variant']}"
+        pid = engine.preset_for(stem, self.state["variant"]) or stem
         p = self.presets[pid]
         self.state.update(preset=pid, variant=p["variant"], modules=json.loads(json.dumps(p["modules"])), pins=p.get("pins"))
         self._changed()

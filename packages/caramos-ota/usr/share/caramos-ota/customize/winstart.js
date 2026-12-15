@@ -1,7 +1,7 @@
 // CaramOS looks: a Windows 11 Start menu, opened from the Start button or the Super key when Cinnamenu's
 // `caramos-winstart` switch is on. Search across the top; "Đã ghim" (pinned apps, 6 x 3) and "Đề xuất" (recent
-// files, 2 x 3) in the middle; the user and the power button along the bottom. "Tất cả" lists every app A to Z,
-// "Thêm" lists more recent files, and typing searches apps, settings and recent files.
+// files, 2 x 3) in the middle; the user and the power button along the bottom. "Tất cả" lists every app in the classic
+// menu's groups (CaramOS's first), "Thêm" lists more recent files, and typing searches apps, settings and recent files.
 //
 // Light by design, like launchpad.js: nothing exists while it is closed (built on open, destroyed on close), and the
 // only animation is the slide-up on open and the drop on close, which follow Cinnamon's "effects on menus" switch.
@@ -15,6 +15,7 @@ const Pango = imports.gi.Pango;
 const St = imports.gi.St;
 const Main = imports.ui.main;
 const Util = imports.misc.util;
+const {menuGroups} = require('./menugroups');
 
 const COLS = 6;
 const ROWS = 3;
@@ -44,12 +45,17 @@ function fold(s) {
         .toLowerCase();
 }
 
-// The A-to-Z group of an app name: Đ keeps its own group; Ă, Â, Ê, Ô, Ơ, Ư sit with their base letter.
-function letterOf(name) {
-    const c = (name || '').trim().charAt(0);
-    if (c === 'Đ' || c === 'đ') return 'Đ';
-    const base = c.normalize('NFD').charAt(0).toUpperCase();
-    return /[A-Z]/.test(base) ? base : '#';
+// System Settings' own panes (display, colour, tablet...): Windows lists these under Settings, not apps.
+function isSetting(app) {
+    const info = app.get_app_info();
+    const cats = (info && info.get_categories && info.get_categories()) || '';
+    return (app.get_id() || '').startsWith('cinnamon-settings-') || cats.includes('X-Cinnamon-Settings-Panel');
+}
+
+function listed(app) {
+    if (app.get_nodisplay() || isSetting(app)) return false;
+    const info = app.get_app_info();
+    return !info || info.should_show();
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -122,9 +128,7 @@ var WinStart = class WinStart {
             const info = app.get_app_info();
             if (info && !info.should_show()) continue;
             const id = app.get_id() || '';
-            const cats = (info && info.get_categories && info.get_categories()) || '';
-            // System Settings' own panes (display, colour, tablet...): Windows lists these under Settings, not apps.
-            const settings = id.startsWith('cinnamon-settings-') || cats.includes('X-Cinnamon-Settings-Panel');
+            const settings = isSetting(app);
             const gen = info && info.get_generic_name ? info.get_generic_name() || '' : '';
             const kw = info && info.get_keywords ? (info.get_keywords() || []).join(' ') : '';
             pool.push({app, name: app.get_name(), settings,
@@ -276,16 +280,12 @@ var WinStart = class WinStart {
         this._clearBody();
         this.body.add(this._header(tr('Tất cả', 'All'), tr('Quay lại', 'Back'), () => this._home(), true), {x_fill: true});
         const list = this._list();
-        let letter = null;
-        for (const entry of this.pool) {
-            if (entry.settings) continue;
-            const l = letterOf(entry.name);
-            if (l !== letter) {
-                letter = l;
-                list.add(new St.Label({style_class: 'caramos-ws-letter', text: l}), {x_fill: false, x_align: St.Align.START});
+        // The classic menu's groups under their names, CaramOS's first.
+        for (const group of menuGroups(listed)) {
+            list.add(new St.Label({style_class: 'caramos-ws-group', text: group.name}), {x_fill: false, x_align: St.Align.START});
+            for (const app of group.apps) {
+                list.add(this._row(app.create_icon_texture(24), app.get_name(), () => this._launchApp(app)), {x_fill: true});
             }
-            list.add(this._row(entry.app.create_icon_texture(24), entry.name, () => this._launchApp(entry.app)),
-                     {x_fill: true});
         }
     }
 

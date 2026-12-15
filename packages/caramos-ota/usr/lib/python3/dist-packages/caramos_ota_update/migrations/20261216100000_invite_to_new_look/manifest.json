@@ -1,10 +1,6 @@
 {
   "schema": 2,
   "unattended": "anytime",
-  "desktops": [
-    "cinnamon",
-    "xfce"
-  ],
   "codename": "noble",
   "channel": "stable",
   "severity": "normal",

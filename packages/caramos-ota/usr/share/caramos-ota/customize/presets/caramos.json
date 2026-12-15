@@ -6,13 +6,25 @@
     "en": "CaramOS"
   },
   "summary": {
-    "vi": "Đảo ở đáy, menu CaramOS, icon Tela tròn",
-    "en": "Islands at the bottom, CaramOS menu, Tela circle icons"
+    "vi": "Kệ ở đáy, nút khế tròn, cài đặt nhanh, ngày âm lịch",
+    "en": "Shelf at the bottom, round star fruit button, quick settings, lunar date"
+  },
+  "summary_xfce": {
+    "vi": "Kệ ở đáy, nút khế tròn, menu ô lưới",
+    "en": "Shelf at the bottom, round star fruit button, grid menu"
   },
   "variant": "light",
+  "pins": [
+    "firefox.desktop",
+    "nemo.desktop",
+    "onlyoffice-desktopeditors.desktop",
+    "zalo.desktop",
+    "caramos-app-center.desktop",
+    "cinnamon-settings.desktop"
+  ],
   "modules": {
     "windows": {
-      "use": "caramos"
+      "use": "chromeos"
     },
     "icons": {
       "use": "caramos"
@@ -21,25 +33,28 @@
       "use": "bibata"
     },
     "taskbar": {
-      "use": "islands"
+      "use": "shelf"
     },
     "topbar": {
       "use": "none"
     },
     "start-button": {
-      "use": "caramos"
+      "use": "khe",
+      "icon": "khe-circle",
+      "size": 36
     },
     "start-menu": {
-      "use": "cinnamenu"
+      "use": "launcher"
     },
     "control-center": {
-      "use": "caramos"
+      "use": "quick"
     },
     "today": {
       "use": "none"
     },
     "clock": {
-      "use": "clock"
+      "use": "clock",
+      "format": "date-lunar"
     },
     "files": {
       "use": "caramos"
@@ -48,6 +63,5 @@
       "use": "picture",
       "file": "caramos"
     }
-  },
-  "restore": true
+  }
 }

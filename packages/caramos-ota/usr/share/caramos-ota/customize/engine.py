@@ -75,6 +75,17 @@ PENDING_WAIT = 20  # seconds: the 15 s question, and a little more, before anyth
 LOCK = CONF / "lock"
 # A new account's first login: "Bạn quen dùng máy nào?" (firstrun.py). CaramOS puts it in /etc/skel.
 FIRST_RUN = CONF / "first-run"
+# The mark from CaramOS's update for accounts made before 1.6.0, still on the old look: the chooser invites them to the
+# new CaramOS look and keeps the look they have on the screen until they pick one (firstrun.first_pick).
+INVITE = "invite"
+
+
+def invited():
+    """Whether the first-run mark is an update's invitation (INVITE), not a new account's."""
+    try:
+        return FIRST_RUN.read_text(encoding="utf-8").strip() == INVITE
+    except OSError:
+        return False
 # While a look is set at the first login (firstrun.py, or system_login), its process id is in there: the first-login
 # windows of the App Center and Driver Check wait, so there is one window at a time.
 OPEN_MARK = pathlib.Path(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}") / "caramos-look-first-run"
@@ -108,7 +119,10 @@ SYSTEM_KEYS = (("org.cinnamon", "enabled-applets"), ("org.cinnamon", "panels-ena
                ("org.cinnamon.desktop.background", "picture-uri"))
 STYLES = pathlib.Path("/usr/share/cinnamon/styles.d")  # Cinnamon's styles; CaramOS's own look is "CaramOS"
 # The look of a desktop no look has touched yet: the user's own settings, kept in orig.json (apply.caramos()).
-OWN = {"schema": 1, "preset": "caramos", "restore": True, "variant": "light", "modules": {}}
+# CaramOS's look before 1.6.0, "CaramOS cổ điển": the desktop's own settings (restore). Records of older engines
+# call it "caramos", the id of the new CaramOS look now (classic() reads them right).
+CLASSIC = "caramos-classic"
+OWN = {"schema": 1, "preset": CLASSIC, "restore": True, "variant": "light", "modules": {}}
 LOOK_KEYS = ("preset", "restore", "variant", "modules", "pins")
 CSS_OUT = CONF / "cinnamon.css"
 BUILD = CONF / "build"
@@ -205,9 +219,26 @@ def without_gone_picture(look):
     return look
 
 
-def wallpaper_path(sel, orig):
+# CaramOS's own wallpapers (Cinnamon's folder and the Xfce edition's): Control Center shows Indigo Night in dark mode
+# where the account has Sage Mist, and Sage Mist in light where it has Indigo Night.
+OWN_WALLPAPER_DIRS = ("/usr/share/backgrounds/caramos", "/usr/share/backgrounds/CaramOS")
+OWN_DAY = ("03-sage-mist-2k.jpg", "default.png")
+OWN_NIGHT = "02-indigo-night-2k.jpg"
+
+
+def own_wallpaper_in(path, dark):
+    """CaramOS's own wallpaper in light or dark as Control Center swaps it; any other picture as it is."""
+    if path is None or str(path.parent) not in OWN_WALLPAPER_DIRS:
+        return path
+    other = path.parent / OWN_NIGHT if dark and path.name in OWN_DAY else \
+        path.parent / OWN_DAY[0] if not dark and path.name == OWN_NIGHT else None
+    return other if other and other.exists() else path
+
+
+def wallpaper_path(sel, orig, variant=None):
     """The picture the look puts on the desktop: one of the looks' wallpapers, or the user's own (the one from
-    before the first look, "caramos", or one picked with "Ảnh khác…")."""
+    before the first look, "caramos", or one picked with "Ảnh khác…"). With a variant, CaramOS's own wallpaper is
+    the one of that mode (own_wallpaper_in), for the desktop labels' tone."""
     import apply
     wp = sel["wallpaper"]["file"]
     if wp.startswith("/"):
@@ -216,9 +247,11 @@ def wallpaper_path(sel, orig):
         return apply.wallpapers() / apply.WALLS / wp
     if "gs" not in orig:  # Xfce: the first monitor's picture from before the first look
         own = next((p for p in orig.get("wallpapers", {}).values() if p), None)
-        return pathlib.Path(own) if own else None
+        path = pathlib.Path(own) if own else None
+        return own_wallpaper_in(path, variant == "dark") if variant else path
     uri = orig["gs"]["org.cinnamon.desktop.background picture-uri"].strip("'")
-    return pathlib.Path(uri[len("file://"):]) if uri.startswith("file://") else None
+    path = pathlib.Path(uri[len("file://"):]) if uri.startswith("file://") else None
+    return own_wallpaper_in(path, variant == "dark") if variant else path
 
 
 # ---------------------------------------------------------------- modules and presets
@@ -446,6 +479,42 @@ def theme_dir(name):
     return pathlib.Path("/usr/share/themes") / name / "cinnamon"
 
 
+# The folder of each module's drawings, as compose() last named it: compose_xfce() uses the same.
+ASSETS_NOW = {}
+
+
+def build_assets(slot, m, env, build=True):
+    """A module's drawings (its *.in templates, rendered, and its other files) in a folder of BUILD named after what
+    they hold: Cinnamon keeps a picture it has shown by its file name, even after the file changed, so new drawings
+    need a new name. The module's older folders go. -> the folder."""
+    import apply
+    import hashlib
+    files = {}
+    for f in sorted(m["dir"].iterdir()):
+        if f.name in ("module.json", "style.css", "gtk.css", "xfce.css") or not f.is_file():
+            continue
+        if f.suffix == ".in":
+            files[f.stem] = render(f.read_text(encoding="utf-8"), env, f"{slot}/{m['id']}/{f.name}").encode()
+        else:
+            files[f.name] = f.read_bytes()
+    digest = hashlib.sha256(b"".join(n.encode() + b"\0" + b + b"\0" for n, b in files.items())).hexdigest()[:12]
+    assets = BUILD / f"{slot}-{m['id']}-{digest}"
+    ASSETS_NOW[(slot, m["id"])] = assets
+    if build:
+        for old in BUILD.glob(f"{slot}-{m['id']}*") if BUILD.is_dir() else ():
+            if old != assets and old.name in (f"{slot}-{m['id']}", f"{slot}-{m['id']}-{old.name[-12:]}"):
+                apply.remove_tree(old)
+        if not assets.is_dir():
+            tmp = assets.with_name(assets.name + ".tmp")
+            if tmp.exists():
+                apply.remove_tree(tmp)
+            tmp.mkdir(parents=True)
+            for name, data in files.items():
+                (tmp / name).write_bytes(data)
+            tmp.rename(assets)
+    return assets
+
+
 def compose(mods, sel, variant, build=True, labels=None):
     """-> (css, gtk_css, layout pieces and settings) for apply.apply(). labels: 'light' or 'dark' desktop labels
     (dark ones on a light wallpaper); by default those of the variant."""
@@ -458,21 +527,11 @@ def compose(mods, sel, variant, build=True, labels=None):
         m = mods[slot][sel[slot]["use"]]
         if "css" not in m and "gtk" not in m:
             continue
-        assets = BUILD / f"{slot}-{m['id']}"
-        env = {"VARIANT": variant, "ASSETS": str(assets), "THEMEDIR": str(theme_dir(tset["theme"])),
+        env = {"VARIANT": variant, "THEMEDIR": str(theme_dir(tset["theme"])),
                **palette, **by_variant(m.get("vars", {}), variant), **sel[slot]}
         env.pop("use", None)
-        if build:
-            if assets.exists():
-                apply.remove_tree(assets)
-            assets.mkdir(parents=True)
-            for f in m["dir"].iterdir():
-                if f.name in ("module.json", "style.css", "gtk.css", "xfce.css"):
-                    continue
-                if f.suffix == ".in":
-                    (assets / f.stem).write_text(render(f.read_text(encoding="utf-8"), env, f"{slot}/{m['id']}/{f.name}"))
-                elif f.is_file():
-                    apply.copy_in(f, assets / f.name)
+        assets = build_assets(slot, m, env, build)
+        env["ASSETS"] = str(assets)
         if "css" in m:
             css = over_theme(render((m["dir"] / m["css"]).read_text(encoding="utf-8"), env, f"{slot}/{m['id']}"))
             css_parts.append(f"/* ===== {slot}: {m['id']} ===== */\n{css}")
@@ -502,7 +561,11 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
         quick = range(XFCE_QUICK, XFCE_QUICK + XFCE_QUICK_MAX) if XFCE_TASKLIST in held else ()
         has.update(HAS_TASKLIST=XFCE_TASKLIST in held, QUICK="".join(f"#launcher-{i} button,\n" for i in quick),
                    QUICK_HOVER="".join(f"#launcher-{i} button:hover,\n" for i in quick))
-        env = {"VARIANT": variant, "ASSETS": str(BUILD / f"{slot}-{m['id']}"), "THEMEDIR": str(theme_dir(tset["theme"])),
+        # The drawings compose() made; at login (refresh_layer) the folder it made when the look was applied.
+        drawn = ASSETS_NOW.get((slot, m["id"])) or build_assets(slot, m, {
+            "VARIANT": variant, "THEMEDIR": str(theme_dir(tset["theme"])), **palette,
+            **by_variant(m.get("vars", {}), variant), **{k: v for k, v in sel[slot].items() if k != "use"}}, build=False)
+        env = {"VARIANT": variant, "ASSETS": str(drawn), "THEMEDIR": str(theme_dir(tset["theme"])),
                **has, **palette, **by_variant(m.get("vars", {}), variant), **xfce_options(m, sel[slot], variant)}
         env.pop("use", None)
         css = render((m["dir"] / m["xfce"]["css"]).read_text(encoding="utf-8"), env, f"{slot}/{m['id']}/xfce")
@@ -513,7 +576,10 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
     if top and left and left["plugins"][0] in XFCE_WIDGETS:
         parts.append(XFCE_BELOW_TOP.format(XFCE_WIDGETS[left["plugins"][0]], top["size"]))
     holder = next((p for p in panels if XFCE_ITEMS["clock"] in p["plugins"]), None)
-    if holder and holder["fill"][3] > 0:
+    # Only under a bar xfce4-panel paints itself (a colour in its settings): a bar the layer's CSS paints (background
+    # "theme": the shelf, the Windows bar) shows through the Control Center as through every other plugin, and a fill
+    # there painted the bar's colour twice, a square box behind the clock and the status (owner, 15/12).
+    if holder and holder["background"] != "theme" and holder["fill"][3] > 0:
         r, g, b, a = holder["fill"]
         parts.append(XFCE_CC_FILL.format(round(r * 255), round(g * 255), round(b * 255), f"{round(a, 3):g}"))
     return "\n".join(parts)
@@ -568,7 +634,8 @@ XFCE_BELOW_TOP = """/* ===== The left bar starts below the top bar ===== */
 """
 
 # The Control Center's clock and button are drawn by the Control Center, in a window that xfce4-panel shows but does
-# not paint under (a socket): they take the colour of the panel that holds them, as a piece of the strip.
+# not paint under (a socket): they take the colour of the panel that holds them, as a piece of the strip. Not on a bar
+# the layer paints (compose_xfce).
 XFCE_CC_FILL = """/* ===== Control Center: the colour of its panel ===== */
 #caramos-cc-indicator,
 #clock-button {{
@@ -724,6 +791,13 @@ def xfce_options(m, o, variant="light"):
     return {**o, **{x["key"]: clean(x, None, variant) for x in m.get("options", []) if x.get("xfce") is False}}
 
 
+def xfce_part(m, o, key, default):
+    """A module's "xfce" {key}: a value, or one picked by an option ({"by": option, value: ...}: the shelf's "Kiểu
+    kệ" is one bar or CaramOS's islands)."""
+    v = m.get("xfce", {}).get(key, default)
+    return v[str(o.get(v["by"]))] if isinstance(v, dict) and "by" in v else v
+
+
 def xfce_layout(mods, sel, pins=None):
     """The look's Xfce panels, in the order of bars(): [{"slot", "module", "position", "length", "size", "icon",
     "autohide", "vertical", "background", "plugins": [ids]}], and "own": [[id, type, {property: [type, value]}]] on
@@ -754,8 +828,8 @@ def xfce_layout(mods, sel, pins=None):
         base = {"slot": m["slot"], "module": m["id"], "size": panel_expr([m["panel"]["height"]], env)[0],
                 "icon": int(o.get("icon", 16)), "autohide": XFCE_HIDE[str(o.get("autohide", "false"))],
                 "vertical": side == "left", **({"own": own} if own else {})}
-        kind = m.get("xfce", {}).get("panel", "bar")
-        paint = m.get("xfce", {}).get("background", "clear")
+        kind = xfce_part(m, o, "panel", "bar")
+        paint = xfce_part(m, o, "background", "clear")
         if paint == "clear":
             base["fill"] = [0.0, 0.0, 0.0, 0.0]
         else:
@@ -814,13 +888,18 @@ def build_look(mods, sel, variant, orig, pins):
         menu.update({"menu-icon": str(logo), "menu-icon-size-custom": True,
                      "menu-icon-size": sb["size"]})
     sm = sel["start-menu"]["use"]
-    menu.update({apply.START_KEY: False, apply.LP_KEY: sm == "launchpad", apply.WS_KEY: sm == "win11"})
+    menu.update({apply.START_KEY: False, apply.LP_KEY: sm == "launchpad", apply.WS_KEY: sm == "win11",
+                 apply.LN_KEY: sm == "launcher"})
     look["menu"] = menu
     cc = mods["control-center"][sel["control-center"]["use"]]
-    look["cc-tahoe"] = "cc-tahoe" in cc.get("hooks", [])
+    hooks = cc.get("hooks", [])
+    look["cc-copy"] = "tahoe" if "cc-tahoe" in hooks else "quick" if "cc-quick" in hooks else None
     # No accent: the person's own stays, also one picked while a look is in use. On "auto" (the default) Control
     # Center takes the look's (cc["accent"]) itself. CaramOS's own look gives back the one from before (apply.GS).
     fmt_ = sel["clock"]["format"]
+    look["cal-lunar"] = fmt_ == "date-lunar"  # the date pill: the date here, the lunar day from apply.cal_copy
+    if fmt_ == "date-lunar":
+        fmt_ = "%d/%m"
     if fmt_ == "caramos":
         look["calendar"] = orig["calendar"]
     else:
@@ -905,17 +984,36 @@ BIG = (("taskbar", "use"), ("topbar", "use"), ("taskbar", "align"), ("taskbar", 
        ("topbar", "start_here"), ("topbar", "tray_here"))
 
 
+def classic(look):
+    """A look record with CaramOS's look before 1.6.0 under its name of now: an older engine wrote
+    {"preset": "caramos", "restore": true}, and "caramos" is the new CaramOS look now."""
+    if isinstance(look, dict) and look.get("restore") and look.get("preset") != CLASSIC:
+        return {**look, "preset": CLASSIC}
+    return look
+
+
+def preset_for(fam, variant):
+    """The preset of a look's family in light or dark: mac -> mac-light, mac-dark; caramos -> caramos (light) and
+    caramos-dark. None when the family has no such half."""
+    if (PRESETS / f"{fam}-{variant}.json").exists():
+        return f"{fam}-{variant}"
+    try:
+        return fam if load_preset(fam).get("variant") == variant else None
+    except (OSError, ValueError):
+        return None
+
+
 def family(look):
     """The look's preset without its light or dark: mac-light and mac-dark are one look, with the same bars (an edited
     mac-light stays mac-light when it turns dark)."""
-    p = look.get("preset") or ""
+    p = classic(look).get("preset") or ""
     return next((p[:-len(end)] for end in ("-light", "-dark") if p.endswith(end)), p)
 
 
 def edited(mods, look):
     """Whether the look's parts differ from its preset's own (CaramOS Looks's "(đã chỉnh)")."""
     try:
-        p = load_preset(look.get("preset") or "")
+        p = load_preset(classic(look).get("preset") or "")
     except (OSError, ValueError):
         return False
     v = look.get("variant", "light")
@@ -929,12 +1027,12 @@ def with_variant(mods, look, variant):
     user picked another one. The options whose default differs between light and dark (colours) go back to the new
     default, but for one of a bar's five colours, which keeps its colour in the other tone."""
     new = json.loads(json.dumps({k: look[k] for k in LOOK_KEYS if k in look}))
-    pair = f"{family(look)}-{variant}"
+    pair = preset_for(family(look), variant)
     try:
-        own = load_preset(look.get("preset") or "")
+        own = load_preset(classic(look).get("preset") or "")
     except (OSError, ValueError):
         own = None
-    if pair != look.get("preset") and (PRESETS / f"{pair}.json").exists() and own and not own.get("restore"):
+    if pair and pair != look.get("preset") and own and not own.get("restore"):
         v = look.get("variant", "light")
         mine, base = resolve(mods, look.get("modules") or {}, v), resolve(mods, own["modules"], v)
         modules = json.loads(json.dumps(load_preset(pair)["modules"]))
@@ -1079,7 +1177,19 @@ def own_set(dark):
 
 
 # Whisker's view (/view-mode: 0 icons, 1 list, 2 tree) for each Start menu; None keeps CaramOS's list.
-XFCE_VIEW = {"launchpad": 0, "win11": 0}
+XFCE_VIEW = {"launchpad": 0, "win11": 0, "launcher": 0}
+# Whisker's /menu-opacity: the CaramOS look's launcher is see-through (xfwm4's compositor); CaramOS's own menus are
+# 99 (round corners need less than 100: the xfce round-menus migration). Whisker fades its whole window, text and
+# icons too, so the windows behind showed through the labels at 88 (VM, 15/12): the launcher keeps 99 and its card
+# is see-through in its own CSS (start-menu/launcher/xfce.css), so only the card's colour lets the wallpaper through.
+XFCE_OPACITY = {}
+# Whisker set out like the CaramOS look's launcher on Cinnamon (owner, 15/12: Whisker in its icon grid, with the
+# groups): search on top, no name or buttons above it (power is in quick settings), "Recently Used" first, 48 px icons
+# in a 624 x 656 window, and the groups in the menu's own order (CaramOS first: xfce.MENU_ORDER) instead of by name.
+XFCE_WHISKER = {"launcher": {"position-search-alternate": False, "show-command-settings": False,
+                             "show-command-lockscreen": False, "show-command-logout": False, "profile-shape": 2,
+                             "default-category": 1, "launcher-icon-size": 4, "menu-width": 624, "menu-height": 656,
+                             "sort-categories": False}}
 # Pins of the looks that are Cinnamon's own programs, and Xfce's for them; other pins stay if Xfce has them.
 XFCE_PINS = {"cinnamon-settings.desktop": "xfce-settings-manager.desktop",
              "org.gnome.Terminal.desktop": "xfce4-terminal.desktop"}
@@ -1132,6 +1242,7 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
     """The look for xfce.apply(): what build_look() is for Cinnamon."""
     import apply
     theme = mods["windows"][sel["windows"]["use"]]["set"][variant]
+    tb = mods["taskbar"][sel["taskbar"]["use"]]
     panels = xfce_layout(mods, sel, pins)
     w, sb = sel["windows"], sel["start-button"]
     pic = wallpaper_path(sel, orig) if sel["wallpaper"]["file"] != "caramos" else None
@@ -1143,17 +1254,21 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
             "buttons": w["buttons"], "title": None if w["title"] == "caramos" else w["title"],
             "shadow": None if w["shadow"] == "caramos" else w["shadow"], "dark": variant == "dark",
             "own-theme": own_set(variant == "dark")["theme"],
-            "css": css, "islands": variant if sel["taskbar"]["use"] == "islands" else None,
+            "css": css, "islands": variant if xfce_part(tb, sel["taskbar"], "panel", "bar") == "islands" else None,
             "bg": str(pic) if pic else None,
             "logo": str(start_logo(mods, sel, variant)[0]) if sb["use"] == "khe" else None,  # Whisker: never turns
             "view": XFCE_VIEW.get(sel["start-menu"]["use"]),
+            "opacity": XFCE_OPACITY.get(sel["start-menu"]["use"]),
+            "whisker": XFCE_WHISKER.get(sel["start-menu"]["use"]),
             "nemo": files.get("nemo", {}), "panels": panels, "lotus": xfce_lotus(panels, variant),
             "dock": {"icon": int(sel["taskbar"].get("icon", 32)), "indicator": sel["taskbar"].get("indicator", "dot"),
                      "color": mods["windows"][sel["windows"]["use"]]["palette"][variant]["ACCENT"],
                      "inactive": mods["windows"][sel["windows"]["use"]]["palette"][variant]["SUBTEXT"],
-                     "vertical": mods["taskbar"][sel["taskbar"]["use"]]["layout"].get("panel") == "left",
+                     "vertical": tb["layout"].get("panel") == "left",
                      "top": sel["taskbar"].get("position") == "top",
-                     "pins": xfce_pins(pins)}}
+                     "pins": xfce_pins(pins),
+                     # A taskbar's own marks (the shelf: an orange bar under the focused app, a dot under the others).
+                     **tb.get("xfce", {}).get("dock", {})}}
 
 
 def own_variant(dark):
@@ -1255,7 +1370,7 @@ def read_look_json(raw, mods):
     variant = data.get("variant") if data.get("variant") in VARIANTS else "light"
     preset = data.get("preset") if isinstance(data.get("preset"), str) and \
         re.fullmatch(r"[a-z0-9-]+", data["preset"]) and (PRESETS / f"{data['preset']}.json").exists() else None
-    base = json.loads(json.dumps(load_preset(preset or "caramos")["modules"]))
+    base = json.loads(json.dumps(load_preset(preset or CLASSIC)["modules"]))
     dropped = []
     unknown = [str(k)[:40] for k in data if k not in LOOK_FILE_FIELDS]
     given = data.get("modules") if isinstance(data.get("modules"), dict) else {}
@@ -1269,7 +1384,7 @@ def read_look_json(raw, mods):
     if unknown:
         print(f"look-file: left out {', '.join(unknown[:20])}", file=sys.stderr)
     sel = resolve(mods, base, variant)
-    own = resolve(mods, load_preset(preset or "caramos")["modules"], variant)
+    own = resolve(mods, load_preset(preset or CLASSIC)["modules"], variant)
     for slot, chosen in sel.items():  # a picture not among the looks' (one of the sender's own) is not in the file
         for o in mods[slot][chosen["use"]].get("options", []):
             v = chosen[o["key"]]
@@ -1740,7 +1855,7 @@ def without_missing_sets(mods, sel, variant):
     """sel, with CaramOS's own module in each part whose sets are not on the computer (a look picked with no network,
     design 7.5), and the wallpaper from before for a missing set of wallpapers -> (sel, [those parts])."""
     import download
-    own = resolve(mods, load_preset("caramos")["modules"], variant)
+    own = resolve(mods, load_preset(CLASSIC)["modules"], variant)
     out = json.loads(json.dumps(sel))
     parts = [slot for slot, keys in download.wanted_by_part(mods, sel).items()
              if not all(download.here(k) for k in keys)]
@@ -1780,7 +1895,7 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
     if restore:
         # CaramOS's own look, whatever came back to it: Hoàn tác to the desktop before any look (OWN) has no parts,
         # and resolve() would fill each with its first module (Dải liền, Thanh trên, Sóng sáng) for CaramOS Looks to show.
-        chosen = load_preset("caramos")["modules"]
+        chosen = load_preset(CLASSIC)["modules"]
     sel = resolve(mods, chosen, variant)
     shown, missing = sel, []
     if not dry and not restore:
@@ -1799,7 +1914,7 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
         import xfce
     orig = (xfce.save_orig() if xf else apply.save_orig()) if not dry else None
     kept = {} if restore or dry else {p: v for p, v in by_hand().items() if p in hand}
-    pic = wallpaper_path(shown, orig) if orig else None
+    pic = wallpaper_path(shown, orig, variant) if orig else None
     if "wallpaper" in kept:
         pic = hand_picture(kept["wallpaper"])
     labels = wallpaper_tone(pic) if pic else None

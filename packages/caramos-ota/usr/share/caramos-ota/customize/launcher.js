@@ -1,0 +1,733 @@
+// CaramOS looks: the launcher of the CaramOS look, opened from the Start button or the Super key when Cinnamenu's
+// `caramos-launcher` switch is on. A bubble in the bottom-left corner, 8 px from the screen edge and the shelf:
+// search across the top, "Mở gần đây" (the five apps opened most), then every app A to Z in five columns. Typing
+// searches apps and settings. No power buttons: they are in the quick settings.
+//
+// Built on the first opening and kept, hidden, while closed, as Cinnamon's own menu is: building it at every opening
+// held the first frame 0.6 to 1.7 s on a computer without a graphics driver (perfbench, menu-open). The list is
+// built again only when apps come or go, the "Mở gần đây" row when it changes. The only animation is the rise on
+// open and the drop on close, which follow Cinnamon's "effects on menus" switch.
+
+const Clutter = imports.gi.Clutter;
+const Gio = imports.gi.Gio;
+const Cinnamon = imports.gi.Cinnamon;
+const GLib = imports.gi.GLib;
+const Pango = imports.gi.Pango;
+const St = imports.gi.St;
+const Main = imports.ui.main;
+const {menuGroups} = require('./menugroups');
+const {everyday, recentRow} = require('./recent');
+
+const WIDTH = 624;
+const HEIGHT = 656;
+const GAP = 8;                                  // from the screen edge and from the shelf
+const COLS = 5;
+const RECENT = 5;
+const PAD = 12;                                 // the grid's inset from the bubble's sides
+const BAR = 12;                                 // room for the scroll bar on the right
+const CELL_W = Math.floor((WIDTH - 2 * PAD - BAR) / COLS);
+const CELL_H = 112;
+const ICON = 48;
+const FOLDER_ICON = 20;                         // the four icons on a folder's 48 px plate
+const WARM_STEP = 24;                           // widgets styled per idle turn before the first opening
+const SHADE = 56;                               // the shadow picture's room around the bubble (shadow.svg)
+// Opening shows the first rows at once and adds the others once it has risen, a few rows at a time while Cinnamon is
+// idle: building every tile before the first frame took 1.7 s on a computer without a graphics driver (perfbench,
+// menu-open), and rows built during the rise slowed it to 6 frames a second.
+const FIRST = COLS * 4;
+const CHUNK = COLS * 4;
+// How a name breaks over two lines, measured once per name for the session: [first line, second line, too wide].
+const FITS = new Map();
+// Vietnamese as written, English for a session in any other language (as CaramOS Looks's words.py).
+const VI = GLib.get_language_names()[0].startsWith('vi');
+const tr = (vi, en) => (VI ? vi : en);
+const HINT = tr('Tìm ứng dụng, cài đặt…', 'Search for apps and settings…');
+
+function fold(s) {
+    return (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D')
+        .toLowerCase();
+}
+
+function shown(app) {
+    if (!app || app.get_nodisplay()) return false;
+    const info = app.get_app_info();
+    return !info || info.should_show();
+}
+
+var Launcher = class Launcher {
+    constructor(applet) {
+        this.applet = applet;
+        this.actor = null;
+        this._open = false;
+        this.pool = null;
+        this.rows = [];
+        this.selected = -1;
+        // Apps installed or removed: the list is built again at the next opening.
+        this._appsId = Cinnamon.AppSystem.get_default().connect('installed-changed', () => {
+            this.pool = null;
+            this._prepareSoon();
+        });
+        this._prepareSoon();
+    }
+
+    // Built while Cinnamon has nothing else to do, so even the first opening only shows it.
+    _prepareSoon() {
+        if (this._prepId) return;
+        this._prepId = GLib.idle_add(GLib.PRIORITY_LOW, () => {
+            this._prepId = 0;
+            if (!this.isOpen && this._ready() && this.view !== 'home') this._home();
+            this._warmSoon();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    // Style the prebuilt bubble while Cinnamon is idle, a few widgets at a time: the first opening after login
+    // styled every widget and looked up every icon (the folders' small ones too) at once and took 2 s on a computer
+    // without a graphics driver. Icons load when their style is set, mapped or not.
+    _warmSoon() {
+        if (this._warmId || !this.bubble) return;
+        const todo = [];
+        const walk = a => {
+            if (a instanceof St.Widget) todo.push(a);
+            a.get_children().forEach(walk);
+        };
+        walk(this.bubble);
+        this._warmId = GLib.idle_add(GLib.PRIORITY_LOW, () => {
+            if (this.isOpen || !todo.length) {
+                this._warmId = 0;
+                return GLib.SOURCE_REMOVE;
+            }
+            todo.splice(0, WARM_STEP).forEach(w => w.get_stage() && w.ensure_style());
+            return GLib.SOURCE_CONTINUE;
+        });
+    }
+
+    // The bubble for this screen and bar, and the list of apps: false while there is no screen yet.
+    _ready() {
+        const mon = Main.layoutManager.primaryMonitor;
+        if (!mon) return false;
+        const barH = this._panelHeight();
+        const where = `${mon.x},${mon.y},${mon.width}x${mon.height},${barH},${this._atTop()}`;
+        if (!this.actor || this._where !== where) {
+            this._build(mon, barH);
+            this._where = where;
+        }
+        if (!this.pool) {
+            this.pool = this._pool();
+            this.groups = menuGroups(shown);
+            this.view = null;
+        }
+        return true;
+    }
+
+    get isOpen() {
+        return this._open;
+    }
+
+    toggle() {
+        if (this.isOpen) this.close();
+        else this.open();
+    }
+
+    _animate() {
+        return global.settings.get_boolean('desktop-effects-on-menus');
+    }
+
+    _panelHeight() {
+        const panel = this.applet.panel;
+        return panel && panel.actor ? panel.actor.get_height() : 48;
+    }
+
+    _atTop() {
+        return this.applet._orientation === St.Side.TOP;
+    }
+
+    // Every launchable app with its search text; settings panes are searched but not listed A to Z.
+    _pool() {
+        const pool = [];
+        for (const app of Cinnamon.AppSystem.get_default().get_all()) {
+            if (!shown(app)) continue;
+            const info = app.get_app_info();
+            const id = app.get_id() || '';
+            const cats = (info && info.get_categories && info.get_categories()) || '';
+            const settings = id.startsWith('cinnamon-settings-') || cats.includes('X-Cinnamon-Settings-Panel');
+            const gen = info && info.get_generic_name ? info.get_generic_name() || '' : '';
+            const kw = info && info.get_keywords ? (info.get_keywords() || []).join(' ') : '';
+            pool.push({app, name: app.get_name(), settings, hay: fold(`${app.get_name()} ${gen} ${kw} ${id}`)});
+        }
+        pool.sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+        return pool;
+    }
+
+    // "Mở gần đây": the apps opened most (Cinnamon counts them), topped up with the everyday apps (recent.js), five
+    // at most.
+    _recent() {
+        let used = [];
+        try {
+            used = Cinnamon.AppUsage.get_default().get_most_used();
+        } catch (e) {
+            try {
+                used = Cinnamon.AppUsage.get_default().get_most_used('');
+            } catch (e2) {
+                used = [];
+            }
+        }
+        const sys = Cinnamon.AppSystem.get_default();
+        let browser = null;
+        try {
+            const web = Gio.AppInfo.get_default_for_uri_scheme('http');
+            browser = web ? web.get_id() : null;
+        } catch (e) {
+            browser = null;
+        }
+        const fill = everyday(browser).map(id => sys.lookup_app(id));
+        return recentRow(used, fill, RECENT, app => (shown(app) ? app.get_id() : null));
+    }
+
+    // The bubble, for this screen and bar: built again when they change.
+    _build(mon, barH) {
+        if (this.actor) this.actor.destroy();
+        this.mon = mon;
+        this.rows = [];
+        this.selected = -1;
+        this.view = null;
+        this._recentKey = null;
+
+        const height = Math.min(HEIGHT, mon.height - barH - 2 * GAP);
+        const width = Math.min(WIDTH, mon.width - 2 * GAP);
+        // The bubble over its shadow, which is a picture (the theme's .caramos-ln-shade): neither the shadow nor the
+        // holder takes clicks, so a click in the shadow is a click outside (_onCaptured). No layer over the whole
+        // screen: showing one made every opening repaint all of it.
+        this.bubble = new St.Widget({width: width + 2 * SHADE, height: height + 2 * SHADE});
+        this.bubble.set_position(mon.x + GAP - SHADE,
+                                 mon.y + (this._atTop() ? barH + GAP : mon.height - barH - GAP - height) - SHADE);
+        this.bubble.add_child(new St.Widget({style_class: 'caramos-ln-shade', width: width + 2 * SHADE,
+                                             height: height + 2 * SHADE}));
+        this.panel = new St.BoxLayout({style_class: 'caramos-ln', vertical: true, reactive: true, width, height});
+        this.panel.set_position(SHADE, SHADE);
+        this.bubble.add_child(this.panel);
+        this.actor = this.bubble;
+
+        const top = new St.BoxLayout({style_class: 'caramos-ln-top'});
+        this.search = new St.Entry({style_class: 'caramos-ln-search', hint_text: HINT, can_focus: true,
+                                    track_hover: true});
+        this.search.set_primary_icon(new St.Icon({icon_name: 'edit-find-symbolic', style_class: 'caramos-ln-search-icon'}));
+        top.add(this.search, {expand: true, x_fill: true, y_fill: false, y_align: St.Align.MIDDLE});
+        this.panel.add(top, {x_fill: true});
+        this.panel.add(new St.Widget({style_class: 'caramos-ln-line caramos-ln-top-line'}), {x_fill: true});
+
+        const scroll = new St.ScrollView({style_class: 'caramos-ln-scroll vfade', x_fill: true, y_fill: true});
+        scroll.set_policy(St.PolicyType.NEVER, St.PolicyType.AUTOMATIC);
+        this.body = new St.BoxLayout({style_class: 'caramos-ln-body', vertical: true});
+        scroll.add_actor(this.body);
+        this.scroll = scroll;
+        this.panel.add(scroll, {expand: true, x_fill: true, y_fill: true});
+
+        this.search.clutter_text.connect('text-changed', () => this._queueSearch());
+        this.search.clutter_text.connect('key-press-event', (a, e) => this._onKey(e));
+        this.search.clutter_text.connect('key-release-event', (a, e) => this._onKeyRelease(e));
+        this.actor.connect('key-press-event', (a, e) => this._onKey(e));
+        // Super closes it on release: closing on press would hand the release to Cinnamon, which opens it again.
+        this.actor.connect('key-release-event', (a, e) => this._onKeyRelease(e));
+
+        this.actor.hide();
+        Main.uiGroup.add_child(this.actor);
+    }
+
+    open() {
+        if (this.isOpen || !this._ready()) return;
+        this._open = true;
+        this._pressed = false;
+        this._rising = this._animate();
+        // The button answers the click at once (the shelf's ring), as the classic menu's does.
+        if (this.applet.actor) this.applet.actor.add_style_pseudo_class('checked');
+        if (this.view !== 'home') this._home();
+        else this._freshen();
+        // The rows under the first ones stay hidden until it has risen: laying them all out held the first frame.
+        this._fold(true);
+        this.actor.show();
+        // The search box's focus before the first frame, so the grab after it changes nothing on screen.
+        const before = global.stage.get_key_focus();
+        this._before = before && !this.actor.contains(before) ? before : null;
+        global.stage.set_key_focus(this.search);
+
+        this.bubble.remove_all_transitions();
+        this.bubble.opacity = 255;
+        this.bubble.translation_y = 0;
+        const risen = () => {
+            this._rising = false;
+            if (!this.isOpen) return;
+            this._fold(false);
+            this._startRest();
+        };
+        if (this._animate()) {
+            // Half seen from the first frame: a rise from nothing showed nothing for a frame more. The fade draws the
+            // bubble once into a picture that the next frames move (a slide alone drew it all again at every frame).
+            this.bubble.opacity = 96;
+            this.bubble.translation_y = this._atTop() ? -16 : 16;
+            this.bubble.ease({opacity: 255, translation_y: 0, duration: 200, mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
+                              onComplete: risen});
+        }
+        // The grab takes 40-100 ms without a graphics driver: after the first frame.
+        this._paintId = global.stage.connect('after-paint', () => {
+            global.stage.disconnect(this._paintId);
+            this._paintId = 0;
+            this._grab();
+            if (!this._animate()) risen();
+        });
+        this.actor.queue_redraw();
+    }
+
+    // The modal actor is the text that has the focus already: pushModal gives it the focus, which is then no change.
+    _grab() {
+        if (!this.isOpen || this._modal) return;
+        this._modalActor = global.stage.get_key_focus() || this.search.clutter_text;
+        if (!Main.pushModal(this._modalActor)) {
+            this._open = false;
+            this.actor.hide();
+            this._unfocus();
+            return;
+        }
+        this._modal = true;
+        this._connectPreedit();
+        this._capturedId = global.stage.connect('captured-event', (a, e) => this._onCaptured(e));
+    }
+
+    // The focus back where it was before the launcher opened.
+    _unfocus() {
+        const focus = global.stage.get_key_focus();
+        if (focus && this.actor.contains(focus)) global.stage.set_key_focus(this._before);
+        this._before = null;
+    }
+
+    // A full click outside the bubble closes it: the release of the click that opened it comes here too.
+    _onCaptured(event) {
+        const type = event.type();
+        const press = type === Clutter.EventType.BUTTON_PRESS || type === Clutter.EventType.TOUCH_BEGIN;
+        const release = type === Clutter.EventType.BUTTON_RELEASE || type === Clutter.EventType.TOUCH_END;
+        if (!press && !release && type !== Clutter.EventType.SCROLL) return Clutter.EVENT_PROPAGATE;
+        const source = event.get_source();
+        if (source && this.panel.contains(source)) return Clutter.EVENT_PROPAGATE;
+        if (press) this._pressed = true;
+        else if (release && this._pressed) {
+            this._pressed = false;
+            this.close();
+        }
+        return Clutter.EVENT_STOP;
+    }
+
+    // The grids after the first while it opens (true), all of them once it has risen (false).
+    _fold(folded) {
+        if (!this.body) return;
+        const grids = this.body.get_children().filter(c => c !== this.top);
+        grids.slice(1).forEach(c => (folded ? c.hide() : c.show()));
+    }
+
+    close() {
+        if (!this.isOpen) return;
+        if (this._restId) {
+            GLib.source_remove(this._restId);
+            this._restId = 0;
+        }
+        this._rising = false;
+        this._open = false;
+        if (this.applet.actor) this.applet.actor.remove_style_pseudo_class('checked');
+        const actor = this.actor;
+        if (this._paintId) {
+            global.stage.disconnect(this._paintId);
+            this._paintId = 0;
+        }
+        if (this._capturedId) {
+            global.stage.disconnect(this._capturedId);
+            this._capturedId = 0;
+        }
+        if (this._modal) Main.popModal(this._modalActor);
+        this._modal = false;
+        this._modalActor = null;
+        this._unfocus();
+        this._disconnectPreedit();
+        if (this._searchId) {
+            GLib.source_remove(this._searchId);
+            this._searchId = 0;
+        }
+        // Hidden, it finishes the list and goes back to it from a search, so the next opening shows it at once.
+        const after = () => {
+            if (this.isOpen || this.actor !== actor) return;
+            actor.hide();
+            if (this.search.get_text()) this.search.set_text('');
+            if (this.view !== 'home') this._home();
+            this._startRest();
+        };
+        if (this._animate()) {
+            this.bubble.ease({opacity: 0, translation_y: this._atTop() ? -16 : 16, duration: 120,
+                              mode: Clutter.AnimationMode.EASE_IN_QUAD, onComplete: after});
+        } else {
+            after();
+        }
+    }
+
+    // ----- Views -----
+
+    _clear() {
+        if (this._restId) {
+            GLib.source_remove(this._restId);
+            this._restId = 0;
+        }
+        this._rest = null;
+        this.body.destroy_all_children();
+        this.rows = [];
+        this._fit = [];
+        this.selected = -1;
+        const bar = this.scroll.get_vscroll_bar();
+        const adj = bar && bar.get_adjustment();
+        if (adj) adj.value = 0;
+    }
+
+    _home() {
+        this.view = 'home';
+        this._clear();
+        this.top = new St.BoxLayout({vertical: true});
+        this.body.add(this.top, {x_fill: true});
+        this._nRecent = 0;
+        this._fillRecent(this._recent());
+        // The classic menu's groups as folders, CaramOS's first, a group of one app too (owner, 15/12: everything
+        // in groups; only "Mở gần đây" holds apps at the top).
+        this._gridSoon(this.groups || []);
+    }
+
+    // A folder opened in the launcher: its name with a way back, and its apps (built when it opens).
+    _folder(group) {
+        this.view = 'folder';
+        this._clear();
+        const head = new St.BoxLayout({style_class: 'caramos-ln-head'});
+        const back = new St.Button({style_class: 'caramos-ln-back', reactive: true, track_hover: true,
+                                    accessible_name: tr('Quay lại', 'Back'),
+                                    child: new St.Icon({icon_name: 'go-previous-symbolic', icon_size: 16})});
+        back.connect('clicked', () => this._home());
+        head.add(back, {y_fill: false, y_align: St.Align.MIDDLE});
+        head.add(new St.Label({style_class: 'caramos-ln-title caramos-ln-folder-title', text: group.name}),
+                 {y_fill: false, y_align: St.Align.MIDDLE});
+        this.body.add(head, {x_fill: true});
+        this.top = head;
+        this._gridSoon(group.apps);
+    }
+
+    // "Mở gần đây": its tiles are the first of this.rows.
+    _fillRecent(recent) {
+        this._recentKey = recent.map(a => a.get_id()).join(' ');
+        this.top.destroy_all_children();
+        const rest = this.rows.slice(this._nRecent);
+        this.rows = [];
+        if (recent.length) {
+            this.top.add(new St.Label({style_class: 'caramos-ln-title', text: tr('Mở gần đây', 'Recently opened')}),
+                         {x_fill: false, x_align: St.Align.START});
+            this._grid(recent, this.top);
+            this.top.add(new St.Widget({style_class: 'caramos-ln-line'}), {x_fill: true});
+            this._fitLabels();
+        }
+        this._nRecent = this.rows.length;
+        this.rows = this.rows.concat(rest);
+    }
+
+    // An opening of the kept list: at the top, nothing chosen, "Mở gần đây" as it is now.
+    _freshen() {
+        this._select(-1);
+        const recent = this._recent();
+        if (recent.map(a => a.get_id()).join(' ') !== this._recentKey) this._fillRecent(recent);
+        const bar = this.scroll.get_vscroll_bar();
+        const adj = bar && bar.get_adjustment();
+        if (adj) adj.value = 0;
+    }
+
+    // The first rows now, the rest when Cinnamon is idle (FIRST, CHUNK).
+    _gridSoon(apps) {
+        this._grid(apps.slice(0, FIRST));
+        this._fitLabels();
+        let at = FIRST;
+        if (at >= apps.length) return;
+        const body = this.body;
+        const more = () => {
+            if (this.body !== body) {
+                this._restId = 0;
+                return GLib.SOURCE_REMOVE;
+            }
+            this._grid(apps.slice(at, at + CHUNK));
+            this._fitLabels();
+            at += CHUNK;
+            if (at < apps.length) return GLib.SOURCE_CONTINUE;
+            this._restId = 0;
+            return GLib.SOURCE_REMOVE;
+        };
+        this._rest = more;
+        if (!this._rising) this._startRest();
+    }
+
+    // The rows _gridSoon keeps for later, once the launcher has risen.
+    _startRest() {
+        if (!this._rest || this._restId) return;
+        this._restId = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, this._rest);
+        this._rest = null;
+    }
+
+    _results(q) {
+        this.view = 'search';
+        this._clear();
+        const words = q.split(/\s+/);
+        const found = this.pool.filter(e => words.every(w => e.hay.includes(w)));
+        // Names that start with the first word first, apps before settings panes.
+        const rank = e => (fold(e.name).startsWith(words[0]) ? 0 : 2) + (e.settings ? 1 : 0);
+        found.sort((a, b) => rank(a) - rank(b));
+        if (!found.length) {
+            this.body.add(new St.Label({style_class: 'caramos-ln-empty', text: tr('Không tìm thấy ứng dụng nào.',
+                'No apps found.')}), {x_fill: false, x_align: St.Align.MIDDLE});
+            return;
+        }
+        this._gridSoon(found.map(e => e.app));
+        this._select(0);
+    }
+
+    _grid(apps, parent = this.body) {
+        const grid = new St.BoxLayout({style_class: 'caramos-ln-grid', vertical: true});
+        for (let r = 0; r * COLS < apps.length; r++) {
+            const row = new St.BoxLayout({style_class: 'caramos-ln-row'});
+            apps.slice(r * COLS, (r + 1) * COLS).forEach(app => row.add(app.apps ? this._folderTile(app) : this._tile(app)));
+            grid.add(row);
+        }
+        parent.add(grid, {x_fill: false, x_align: St.Align.START});
+    }
+
+    _tile(app) {
+        // The box fills the tile from the top: icons stay on one line whether a name takes one line or two.
+        const button = new St.Button({style_class: 'caramos-ln-tile', reactive: true, track_hover: true,
+                                      width: CELL_W, height: CELL_H, x_fill: true, y_fill: true});
+        const box = new St.BoxLayout({vertical: true, style_class: 'caramos-ln-tile-box'});
+        box.add(app.create_icon_texture(ICON), {x_fill: false, x_align: St.Align.MIDDLE, y_fill: false});
+        // A name takes two lines at most: a wrapped label would ellipsize its one line, so two labels.
+        const lines = [0, 1].map(() => {
+            const label = new St.Label({style_class: 'caramos-ln-label', text: ''});
+            label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+            box.add(label, {x_fill: false, x_align: St.Align.MIDDLE});
+            return label;
+        });
+        this._fit.push({lines, text: app.get_name()});
+        button.set_child(box);
+        button.connect('clicked', () => this._launch(app));
+        button._activate = () => this._launch(app);
+        this.rows.push(button);
+        return button;
+    }
+
+    // A folder: the first four icons of its apps on a round plate, two by two, and its name.
+    _folderTile(group) {
+        const button = new St.Button({style_class: 'caramos-ln-tile caramos-ln-folder-tile', reactive: true,
+                                      track_hover: true, width: CELL_W, height: CELL_H, x_fill: true, y_fill: true});
+        const box = new St.BoxLayout({vertical: true, style_class: 'caramos-ln-tile-box'});
+        const plate = new St.BoxLayout({vertical: true, style_class: 'caramos-ln-folder'});
+        for (let r = 0; r < 2; r++) {
+            const row = new St.BoxLayout({style_class: 'caramos-ln-folder-row'});
+            group.apps.slice(r * 2, r * 2 + 2).forEach(app => row.add(app.create_icon_texture(FOLDER_ICON)));
+            plate.add(row);
+        }
+        box.add(plate, {x_fill: false, x_align: St.Align.MIDDLE, y_fill: false});
+        const lines = [0, 1].map(() => {
+            const label = new St.Label({style_class: 'caramos-ln-label', text: ''});
+            label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+            box.add(label, {x_fill: false, x_align: St.Align.MIDDLE});
+            return label;
+        });
+        this._fit.push({lines, text: group.name});
+        button.set_child(box);
+        button.connect('clicked', () => this._folder(group));
+        button._activate = () => this._folder(group);
+        this.rows.push(button);
+        return button;
+    }
+
+    // Break a name after the last word that fits the first line, evenly when both lines fit (Vietnamese words are
+    // syllables: "Trung tâm / cập nhật"); the rest ellipsized on the second. Measured once the labels have their
+    // style, where the theme's font applies (as winstart.js).
+    _fitLabels() {
+        const max = CELL_W - 12;
+        for (const {lines, text} of this._fit) {
+            const [first, second] = lines;
+            const known = FITS.get(text);
+            if (known) {
+                [first.text, second.text] = known;
+                if (known[2]) first.set_width(max);
+                if (known[3]) second.set_width(max);
+                second.visible = second.text !== '';
+                continue;
+            }
+            first.ensure_style();
+            const font = first.get_theme_node().get_font();
+            const width = t => {
+                const layout = first.clutter_text.create_pango_layout(t);
+                layout.set_font_description(font);
+                return layout.get_pixel_size()[0];
+            };
+            const words = text.split(' ');
+            let cut = words.length;
+            if (width(text) > max) {
+                let best = Infinity;
+                cut = 0;
+                for (let i = 1; i < words.length; i++) {
+                    const a = width(words.slice(0, i).join(' ')), b = width(words.slice(i).join(' '));
+                    if (a <= max && b <= max && Math.max(a, b) < best) {
+                        best = Math.max(a, b);
+                        cut = i;
+                    }
+                }
+                if (!cut) {
+                    for (let i = 1; i < words.length && width(words.slice(0, i).join(' ')) <= max; i++) cut = i;
+                }
+            }
+            if (cut === 0) cut = 1;
+            first.text = words.slice(0, cut).join(' ');
+            second.text = words.slice(cut).join(' ');
+            const wide = lines.map(label => width(label.text) > max);
+            lines.forEach((label, i) => wide[i] && label.set_width(max));
+            FITS.set(text, [first.text, second.text, ...wide]);
+            second.visible = second.text !== '';
+        }
+        this._fit = [];
+    }
+
+    _launch(app) {
+        this.close();
+        app.activate();
+    }
+
+    // ----- Search (with Vietnamese typing) -----
+
+    // Lotus holds the word being typed as preedit: drawn in the box but not its text until a space or Enter, so
+    // text-changed alone would search nothing while a word is typed. Its IBus context has the preedit signals.
+    _connectPreedit() {
+        this._preedit = '';
+        const ctx = Main.inputMethod && Main.inputMethod._context;
+        if (!ctx) return;
+        this._imContext = ctx;
+        this._imIds = [
+            ctx.connect('update-preedit-text', (c, text, pos, visible) => this._setPreedit(visible ? text.get_text() : '')),
+            ctx.connect('show-preedit-text', () => this._setPreedit(Main.inputMethod._preeditStr || '')),
+            ctx.connect('hide-preedit-text', () => this._setPreedit('')),
+            ctx.connect('commit-text', () => this._setPreedit('')),
+        ];
+    }
+
+    _disconnectPreedit() {
+        if (this._imContext) this._imIds.forEach(id => this._imContext.disconnect(id));
+        this._imContext = null;
+        this._imIds = [];
+        this._preedit = '';
+    }
+
+    _setPreedit(text) {
+        if (!this.isOpen || text === this._preedit) return;
+        this._preedit = text;
+        this.search.hint_text = text ? '' : HINT;
+        this._queueSearch();
+    }
+
+    _queueSearch() {
+        if (this._searchId) return;
+        this._searchId = GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+            this._searchId = 0;
+            if (this.isOpen) this._onSearch();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _onSearch() {
+        const q = fold((this.search.get_text() + (this._preedit || '')).trim());
+        if (q) this._results(q);
+        else if (this.view === 'search') this._home();
+    }
+
+    _clearSearch() {
+        const im = Main.inputMethod;
+        if (this._preedit && im) {
+            if (im._context) im._context.reset();
+            im.set_preedit_text(null, 0);
+            im._preeditStr = '';
+        }
+        this.search.set_text('');
+        this._setPreedit('');
+    }
+
+    // ----- Keyboard -----
+
+    _select(index) {
+        if (this.selected >= 0 && this.rows[this.selected]) this.rows[this.selected].remove_style_pseudo_class('selected');
+        this.selected = index;
+        const item = this.rows[index];
+        if (index < 0 || !item) return;
+        item.add_style_pseudo_class('selected');
+        const bar = this.scroll && this.scroll.get_vscroll_bar();
+        const adj = bar && bar.get_adjustment();
+        if (!adj) return;
+        // The tile's place in the scrolled box: its row's place plus the grid's.
+        const row = item.get_parent(), grid = row && row.get_parent();
+        if (!row || !grid) return;
+        const y1 = grid.get_allocation_box().y1 + row.get_allocation_box().y1;
+        const y2 = y1 + item.get_height();
+        if (y1 < adj.value) adj.value = y1;
+        else if (y2 > adj.value + adj.page_size) adj.value = y2 - adj.page_size;
+    }
+
+    _onKey(event) {
+        const sym = event.get_key_symbol();
+        if (sym === Clutter.KEY_Escape) {
+            if (this.search.get_text() || this._preedit) this._clearSearch();
+            else if (this.view === 'folder') this._home();
+            else this.close();
+            return Clutter.EVENT_STOP;
+        }
+        if (sym === Clutter.KEY_Super_L || sym === Clutter.KEY_Super_R) return Clutter.EVENT_STOP;
+        const n = this.rows.length;
+        const move = {[Clutter.KEY_Right]: 1, [Clutter.KEY_Left]: -1, [Clutter.KEY_Down]: COLS, [Clutter.KEY_Up]: -COLS}[sym];
+        // Left and right move the caret while there is text to search; the grid takes them once a tile is chosen.
+        const typing = (sym === Clutter.KEY_Left || sym === Clutter.KEY_Right) && this.selected < 0 &&
+            this.search.get_text() !== '';
+        if (move !== undefined && n && !typing) {
+            // The first key only chooses the first tile; then the keys move through the grid.
+            this._select(this.selected < 0 ? 0 : Math.max(0, Math.min(n - 1, this.selected + move)));
+            return Clutter.EVENT_STOP;
+        }
+        const pick = this.selected >= 0 ? this.selected : this.view === 'search' ? 0 : -1;
+        if ((sym === Clutter.KEY_Return || sym === Clutter.KEY_KP_Enter) && n && pick >= 0) {
+            this.rows[pick]._activate();
+            return Clutter.EVENT_STOP;
+        }
+        return Clutter.EVENT_PROPAGATE;
+    }
+
+    _onKeyRelease(event) {
+        const sym = event.get_key_symbol();
+        if (sym === Clutter.KEY_Super_L || sym === Clutter.KEY_Super_R) {
+            this.close();
+            return Clutter.EVENT_STOP;
+        }
+        return Clutter.EVENT_PROPAGATE;
+    }
+
+    destroy() {
+        this.close();
+        if (this._prepId) {
+            GLib.source_remove(this._prepId);
+            this._prepId = 0;
+        }
+        if (this._warmId) {
+            GLib.source_remove(this._warmId);
+            this._warmId = 0;
+        }
+        if (this._restId) {
+            GLib.source_remove(this._restId);
+            this._restId = 0;
+        }
+        if (this._appsId) Cinnamon.AppSystem.get_default().disconnect(this._appsId);
+        this._appsId = 0;
+        if (this.actor) this.actor.destroy();
+        this.actor = null;
+        this.body = null;
+    }
+};

@@ -1,0 +1,123 @@
+/* Quick settings of the CaramOS look on Xfce: CaramOS's Control Center (caramos_xfce_cc) loads its style at
+   application priority; this file is the user's gtk.css, a higher priority, so these rules win. Only the Control
+   Center has these classes. The date and the lunar date at the end are Cinnamon's only (apply.CC_QUICK). Its card
+   keeps the Xfce Control Center's height (it does not scroll): tiles 48 px and sliders 24 px here, 56 and 28 on
+   Cinnamon. */
+.caramos-cc-card,
+.dark .caramos-cc-card {
+  background-color: @QSURFACE@;
+  color: @QTEXT@;
+  border: 1px solid @QLINE@;
+  border-radius: 24px;
+  padding: 12px 14px;
+}
+/* See-through needs xfwm4's compositor: without it the Control Center marks its window .caramos-cc-solid. */
+.caramos-cc-solid .caramos-cc-card,
+.caramos-cc-solid.dark .caramos-cc-card,
+.dark .caramos-cc-solid .caramos-cc-card {
+  background-color: @QSOLID@;
+}
+.caramos-cc-card .caramos-cc-battery-pill,
+.caramos-cc-card .caramos-cc-round-button {
+  min-height: 36px;
+  border-radius: 18px;
+  background-color: @QSURFACE2@;
+  color: @QTEXT@;
+}
+.caramos-cc-card .caramos-cc-round-button {
+  min-width: 36px;
+  padding: 0;
+}
+.caramos-cc-card .caramos-cc-battery-pill:hover,
+.caramos-cc-card .caramos-cc-round-button:hover {
+  background-color: @QSURFACE2HOVER@;
+}
+.caramos-cc-card .caramos-cc-pill-icon,
+.caramos-cc-card .caramos-cc-round-icon,
+.caramos-cc-card .caramos-cc-tile-icon,
+.caramos-cc-card .caramos-cc-row-lead-icon,
+.caramos-cc-card .caramos-cc-row-trail-icon {
+  color: @QTEXT@;
+}
+.caramos-cc-card .caramos-cc-split-tile,
+.caramos-cc-card .caramos-cc-simple-tile,
+.caramos-cc-card .caramos-cc-split-main,
+.caramos-cc-card .caramos-cc-split-arrow {
+  min-height: 48px;
+}
+.caramos-cc-card .caramos-cc-split-tile,
+.caramos-cc-card .caramos-cc-simple-tile {
+  border: none;
+  border-radius: 24px;
+  background-color: @QSURFACE2@;
+}
+.caramos-cc-card .caramos-cc-split-main {
+  border-radius: 24px 0 0 24px;
+}
+.caramos-cc-card .caramos-cc-split-arrow {
+  border-radius: 0 24px 24px 0;
+}
+.caramos-cc-card .caramos-cc-simple-tile:hover,
+.caramos-cc-card .caramos-cc-split-main:hover,
+.caramos-cc-card .caramos-cc-split-arrow:hover {
+  background-color: @QSURFACE2HOVER@;
+}
+.caramos-cc-card .caramos-cc-tile-active.caramos-cc-simple-tile,
+.caramos-cc-card .caramos-cc-tile-active.caramos-cc-split-tile {
+  background-color: @QACCENT@;
+}
+.caramos-cc-card .caramos-cc-tile-active.caramos-cc-simple-tile:hover,
+.caramos-cc-card .caramos-cc-tile-active .caramos-cc-split-main:hover,
+.caramos-cc-card .caramos-cc-tile-active .caramos-cc-split-arrow:hover {
+  background-color: @QACCENTHOVER@;
+}
+/* The name whole on one line, the state under it smaller (GTK cuts it with "…" when it is long): the Control
+   Center's tile leaves about 100 px for them. */
+.caramos-cc-card .caramos-cc-tile-title {
+  font-weight: 600;
+  font-size: 0.82em;
+}
+.caramos-cc-card .caramos-cc-tile-subtitle {
+  font-size: 0.72em;
+}
+.caramos-cc-card .caramos-cc-split-main {
+  padding: 0 2px 0 10px;
+}
+.caramos-cc-card .caramos-cc-simple-tile {
+  padding: 0 8px 0 10px;
+}
+.caramos-cc-card .caramos-cc-split-arrow {
+  min-width: 20px;
+  padding: 0 6px 0 2px;
+}
+.caramos-cc-card .caramos-cc-tile-subtitle,
+.caramos-cc-card .caramos-cc-slider-icon,
+.caramos-cc-card .caramos-cc-slider-value,
+.caramos-cc-card .caramos-cc-arrow-icon {
+  color: @QSUBTEXT@;
+}
+.caramos-cc-card .caramos-cc-tile-active,
+.caramos-cc-card .caramos-cc-tile-active label,
+.caramos-cc-card .caramos-cc-tile-active .caramos-cc-tile-subtitle,
+.caramos-cc-card .caramos-cc-tile-active .caramos-cc-tile-icon,
+.caramos-cc-card .caramos-cc-tile-active .caramos-cc-arrow-icon {
+  color: @QONACCENT@;
+}
+.caramos-cc-card scale trough {
+  min-height: 24px;
+  border-radius: 12px;
+  background-color: @QTRACK@;
+}
+.caramos-cc-card scale highlight {
+  min-height: 24px;
+  border-radius: 12px;
+  background-color: @QACCENT@;
+}
+.caramos-cc-card scale slider {
+  min-width: 4px;
+  min-height: 16px;
+  margin: 0 -2px;
+  border-radius: 2px;
+  background-color: @QONACCENT@;
+  border: none;
+}

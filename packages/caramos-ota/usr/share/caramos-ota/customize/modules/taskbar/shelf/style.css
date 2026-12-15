@@ -1,0 +1,137 @@
+/* Taskbar "Kệ CaramOS" (the new default look, design 3): a shelf along the bottom, 48 px with 32 px icons. "Kệ liền"
+   is one strip; "3 đảo" keeps CaramOS's three islands in the shelf's colours (Cinnamon-Delight's islands are not
+   under this look's window theme, so they are drawn here). See-through, no blur anywhere: Cinnamon has none, and
+   a blur would be drawn on the CPU of a computer without a graphics driver. */
+#panel.panel-bottom {
+/*@if style == 'shelf'@*/
+  background-color: @{ rgba(color, SHELF_ALPHA) }@;
+/*@else@*/
+  background-color: transparent;
+/*@end@*/
+  background-image: none;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+.panel-bottom .panelLeft,
+.panel-bottom .panelCenter,
+.panel-bottom .panelRight,
+.panel-bottom .grouped-window-list-box,
+.panel-bottom .panelLeft .applet-box {
+  background-color: transparent;
+  box-shadow: none;
+  border-radius: 0;
+}
+.panel-bottom .panelLeft {
+  padding-left: 8px;
+}
+.panel-bottom .panelRight {
+  padding-right: 8px;
+  spacing: 4px;
+}
+/*@if style == 'islands'@*/
+/* The middle island is the window list's own box, as CaramOS has it, the right one the right zone; 2 px from the
+   shelf's edges, so the marks fit under the icons inside the island. The taskbar's buttons are the icon and 14 px
+   high (its copy, apply.gwl_copy), taller than the island: its box keeps the shelf's height, and the island is a
+   picture inside it (island.svg, cut in nine to stretch along). */
+.panel-bottom .grouped-window-list-box {
+  background-color: transparent;
+  border-image: url("file://@ASSETS@/island.svg") @{ (icon + 16) // 2 }@ @{ (icon + 16) // 2 }@ @{ (icon + 16) // 2 }@ @{ (icon + 16) // 2 }@;
+  padding: 0 4px;
+}
+.panel-bottom .panelRight {
+  background-color: @{ rgba(color, SHELF_ALPHA) }@;
+  border-radius: @{ (icon + 12) // 2 }@px;
+  box-shadow: inset 0 0 0 1px @LINE@;
+  margin-top: 2px;
+  margin-bottom: 2px;
+  margin-right: 4px;
+  padding-left: 4px;
+  padding-right: 4px;
+}
+/*@end@*/
+
+/* The round khế: its picture is the button (khe-circle), nothing drawn around it. */
+.panel-bottom .panelLeft .applet-box {
+  margin: 0;
+  padding: 0;
+}
+.panel-bottom .panelLeft .applet-box:hover,
+.panel-bottom .panelLeft .applet-box:checked {
+  background-color: transparent;
+}
+/* Pointed at, and while the launcher is open (launcher.js): a ring round the plate, as the other shelf buttons get a
+   patch; the button answers before the launcher's first frame. No blur: a blurred shadow is drawn on the CPU. */
+.panel-bottom .panelLeft .applet-box:hover,
+.panel-bottom .panelLeft .applet-box:checked {
+  border-radius: 999px;
+  box-shadow: 0 0 0 4px @PILL_HOVER@;
+}
+
+/* The right side: tray icons, the date and the status pills (their applets add .caramos-pill), Feedback & Help; a
+   32 px round patch when pointed at. */
+.panel-bottom .panelRight .applet-box {
+  margin: @{ (icon + (16 if style == 'shelf' else 12) - 32) // 2 }@px 0;
+  padding: 0 8px;
+  border-radius: 16px;
+}
+.panel-bottom .panelRight .applet-box.caramos-pill {
+  background-color: @{ rgba(PILL, PILL_ALPHA) }@;
+  padding: 0 12px;
+}
+.panel-bottom .panelRight .applet-box:hover,
+.panel-bottom .panelRight .applet-box:checked,
+.panel-bottom .systray .applet-box:hover,
+.panel-bottom .systray .applet-box:checked {
+  background-color: @HOVER@;
+  border-radius: 16px;
+}
+.panel-bottom .panelRight .applet-box.caramos-pill:hover,
+.panel-bottom .panelRight .applet-box.caramos-pill:checked {
+  background-color: @PILL_HOVER@;
+}
+.panel-bottom .applet-label {
+  font-weight: 500;
+}
+#panel.panel-bottom,
+.panel-bottom #panelLeft,
+.panel-bottom #panelCenter,
+.panel-bottom #panelRight,
+.panel-bottom .applet-box,
+.panel-bottom .applet-label,
+.panel-bottom .applet-icon,
+.panel-bottom .applet-box:hover,
+.panel-bottom .applet-box:checked,
+.panel-bottom .applet-box:hover .applet-label,
+.panel-bottom .applet-box:checked .applet-label,
+.panel-bottom .applet-box:hover .applet-icon,
+.panel-bottom .applet-box:checked .applet-icon {
+  color: @{ TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff') }@;
+}
+
+/* The apps: a button the shelf's height and the icon and -caramos-gap wide (the taskbar's copy, apply.GWL_GAP), so
+   the marks can sit under the 40 px plate: the plate and the marks are pictures, as tall as the shelf. */
+.panel-bottom .grouped-window-list-item-box {
+  border: none;
+  border-radius: 0;
+  margin: 0;
+  -caramos-gap: @gap@px;
+  background-color: transparent;
+  background-image: none;
+}
+.panel-bottom .grouped-window-list-item-box:hover {
+  background-color: transparent;
+  background-image: url("file://@ASSETS@/hover.svg");
+}
+.panel-bottom .grouped-window-list-item-box:active {
+  background-color: transparent;
+  background-image: url("file://@ASSETS@/run.svg");
+}
+.panel-bottom .grouped-window-list-item-box:active:hover {
+  background-image: url("file://@ASSETS@/run-hover.svg");
+}
+.panel-bottom .grouped-window-list-item-box:focus,
+.panel-bottom .grouped-window-list-item-box:focus:hover {
+  background-color: transparent;
+  background-image: url("file://@ASSETS@/focus.svg");
+}

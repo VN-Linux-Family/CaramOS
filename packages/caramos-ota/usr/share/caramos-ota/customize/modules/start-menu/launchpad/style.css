@@ -41,3 +41,12 @@ StEntry.caramos-lp-search StLabel.hint-text { color: rgba(255, 255, 255, 0.62); 
 }
 .caramos-lp-dot:checked { background-color: rgba(255, 255, 255, 0.95); }
 .caramos-lp-empty { color: rgba(255, 255, 255, 0.80); font-size: 14pt; }
+/* Folders: the classic menu's groups, CaramOS's first; the four icons sit on a light plate, the open folder's name
+   above its apps. */
+.caramos-lp-folder { background-color: rgba(255, 255, 255, 0.22); }
+.caramos-lp-folder-title {
+  color: #ffffff;
+  font-size: 15pt;
+  font-weight: bold;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.50);
+}

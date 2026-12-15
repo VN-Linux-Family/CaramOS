@@ -1,0 +1,54 @@
+/* The launcher on Xfce is Whisker (owner, 15/12), set out by engine.XFCE_WHISKER and drawn here like the Cinnamon
+   bubble: a 24 px round card in the launcher's see-through colour, the search box on top, flat groups on the left,
+   the icon grid on the card. Whisker's corners and see-through card need its menu opacity under 100 (99: the text
+   stays solid) and xfwm4's compositor; without it the card is drawn solid. */
+#whiskermenu-window {
+  border-radius: 24px;
+  background-color: @LNBG@;
+  color: @TEXT@;
+}
+
+#whiskermenu-window > frame > border {
+  border: 1px solid @LINE@;
+  border-radius: 24px;
+}
+
+#whiskermenu-window scrolledwindow,
+#whiskermenu-window treeview.view,
+#whiskermenu-window iconview.view {
+  border: none;
+  background-color: transparent;
+  color: @TEXT@;
+}
+
+#whiskermenu-window iconview.view:selected,
+#whiskermenu-window treeview.view:selected,
+#whiskermenu-window treeview.view:hover {
+  border-radius: 12px;
+  background-color: @SEL@;
+  color: @TEXT@;
+}
+
+#whiskermenu-window .categories button {
+  border: none;
+  border-radius: 999px;
+  background-image: none;
+  background-color: transparent;
+  box-shadow: none;
+  color: @TEXT@;
+}
+
+#whiskermenu-window .categories button:hover,
+#whiskermenu-window .categories button:checked {
+  background-color: @HOVER@;
+}
+
+#whiskermenu-window .search-area entry {
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: none;
+  background-color: @LNSEARCH@;
+  box-shadow: none;
+  color: @TEXT@;
+}

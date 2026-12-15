@@ -76,6 +76,19 @@
           }
         },
         {
+          "value": "khe-circle",
+          "label": {
+            "vi": "Khế tròn",
+            "en": "Round star fruit"
+          },
+          "dark_bar": "khe-circle-dark",
+          "light_bar": "khe-circle-light",
+          "hint": {
+            "vi": "Khế cam trong nút tròn, như giao diện CaramOS",
+            "en": "The orange star fruit in a round button, as in the CaramOS look"
+          }
+        },
+        {
           "value": "glass-1",
           "label": {
             "vi": "Kính xanh 1",
@@ -154,7 +167,7 @@
       },
       "default": 22,
       "min": 14,
-      "max": 32,
+      "max": 40,
       "step": 2,
       "unit": "px",
       "xfce": false

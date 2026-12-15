@@ -113,7 +113,7 @@ class InviteTests(unittest.TestCase):
         manifest = json.loads((MIGRATION_DIR / "manifest.json").read_text(encoding="utf-8"))
         self.assertEqual(2, manifest["schema"])
         self.assertEqual("anytime", manifest["unattended"])
-        self.assertEqual(["cinnamon", "xfce"], manifest["desktops"])
+        self.assertNotIn("desktops", manifest)  # both editions: no "desktops" (test_migration_desktops)
         for key in ("release", "version", "from_version", "to_version"):
             self.assertNotIn(key, manifest)
         text = json.dumps(manifest, ensure_ascii=False)

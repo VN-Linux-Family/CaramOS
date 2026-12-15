@@ -1,0 +1,67 @@
+{
+  "schema": 1,
+  "id": "caramos-dark",
+  "name": {
+    "vi": "CaramOS tối",
+    "en": "CaramOS, dark"
+  },
+  "summary": {
+    "vi": "Kệ ở đáy, nút khế tròn, cài đặt nhanh, ngày âm lịch",
+    "en": "Shelf at the bottom, round star fruit button, quick settings, lunar date"
+  },
+  "summary_xfce": {
+    "vi": "Kệ ở đáy, nút khế tròn, menu ô lưới",
+    "en": "Shelf at the bottom, round star fruit button, grid menu"
+  },
+  "variant": "dark",
+  "pins": [
+    "firefox.desktop",
+    "nemo.desktop",
+    "onlyoffice-desktopeditors.desktop",
+    "zalo.desktop",
+    "caramos-app-center.desktop",
+    "cinnamon-settings.desktop"
+  ],
+  "modules": {
+    "windows": {
+      "use": "chromeos"
+    },
+    "icons": {
+      "use": "caramos"
+    },
+    "cursor": {
+      "use": "bibata"
+    },
+    "taskbar": {
+      "use": "shelf"
+    },
+    "topbar": {
+      "use": "none"
+    },
+    "start-button": {
+      "use": "khe",
+      "icon": "khe-circle",
+      "size": 36
+    },
+    "start-menu": {
+      "use": "launcher"
+    },
+    "control-center": {
+      "use": "quick"
+    },
+    "today": {
+      "use": "none"
+    },
+    "clock": {
+      "use": "clock",
+      "format": "date-lunar"
+    },
+    "files": {
+      "use": "caramos"
+    },
+    "wallpaper": {
+      "use": "picture",
+      "file": "caramos"
+    }
+  }
+}

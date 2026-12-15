@@ -126,9 +126,14 @@ def active_look(config_dir: str | None = None, language: str | None = None) -> d
     half = re.match(r"^(.+)-(light|dark)$", look["preset"])
     if half:
         other = _preset_name(f"{half[1]}-{'dark' if half[2] == 'light' else 'light'}", lang)
-        common = os.path.commonprefix([name, other]) if other and other != name else ""
-        cut = max(common.rfind(" "), common.rfind(","))
-        name = common[:cut].rstrip(" ,") if cut > 0 else name
+        if not other and half[2] == "dark":  # caramos-dark: its light half is caramos, the look's whole name
+            other = _preset_name(half[1], lang)
+        if other and name[len(other):len(other) + 1] in (" ", ",") and name.startswith(other):
+            name = other
+        else:
+            common = os.path.commonprefix([name, other]) if other and other != name else ""
+            cut = max(common.rfind(" "), common.rfind(","))
+            name = common[:cut].rstrip(" ,") if cut > 0 else name
     return {"preset": look["preset"], "dark": look.get("variant") == "dark", "name": name,
             "accent": accent if accent in dict(ACCENTS) else None}
 

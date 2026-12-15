@@ -1,0 +1,127 @@
+/* Taskbar "Kệ CaramOS" on Xfce (design 7): "Kệ liền" is one panel along the bottom that the layer paints,
+   see-through as on Cinnamon (xfwm4's compositor, on in CaramOS; no blur); "3 đảo" is CaramOS's three panels with
+   its panel-islands.css (engine.xfce_look imports it), in the shelf's colours. The plugin ids are CaramOS Xfce's. */
+/*@if style == 'islands'@*/
+@define-color caramos_island @{ rgba(color, SHELF_ALPHA) }@;
+@define-color caramos_island_ring @LINE@;
+@define-color caramos_island_hover @HOVER@;
+@define-color caramos_island_fg @TEXT@;
+/*@else@*/
+#XfcePanelWindow,
+#XfcePanelWindowWrapper {
+  background-color: @{ rgba(color, SHELF_ALPHA) }@;
+  background-image: none;
+  border: none;
+  box-shadow: none;
+}
+/*@end@*/
+
+/* The round khế: its picture is the button (khe-circle). */
+#whiskermenu-1 button {
+  margin: 0 0 0 @{ 8 if style == 'shelf' else 4 }@px;
+  padding: 0;
+  min-width: 0;
+  min-height: 0;
+  border: none;
+  border-radius: 999px;
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+}
+
+#whiskermenu-1 button:hover,
+#whiskermenu-1 button:active,
+#whiskermenu-1 button:checked {
+  background-color: transparent;
+  background-image: none;
+}
+
+/* The apps: a 40 px plate under the one in front, a patch when pointed at; docklike draws the marks (an orange bar
+   under the focused app, a dot under the others that run: engine.xfce_look's "dock"). */
+#docklike-plugin button {
+  margin: 0;
+  padding: 0 @{ gap // 2 - 4 }@px;
+  min-width: 0;
+  min-height: 0;
+  border: 4px solid transparent;
+  border-left-width: 4px;
+  border-right-width: 4px;
+  border-radius: 16px;
+  background-color: transparent;
+  background-clip: padding-box;
+  background-image: none;
+  box-shadow: none;
+}
+
+#docklike-plugin button:hover {
+  background-color: @HOVER@;
+}
+
+#docklike-plugin button.active_group,
+#docklike-plugin button.active_group:hover {
+  background-color: @{ rgba(PILL, PILL_ALPHA) }@;
+}
+
+/* The right side on the one bar: tray icons and Feedback & Help light a 32 px round patch; the date and the status
+   are pills. "3 đảo" keeps the island pieces of panel-islands.css there (its right island ends round). */
+/*@if style == 'shelf'@*/
+#launcher-6,
+#systray-3 {
+  color: @TEXT@;
+}
+
+#launcher-6 button,
+#systray-3 button {
+  color: @TEXT@;
+  margin: @{ (icon + 16 - 32) // 2 }@px 1px;
+  min-width: 0;
+  min-height: 0;
+  border: none;
+  border-radius: 16px;
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+}
+
+#launcher-6 button:hover,
+#systray-3 button:hover {
+  background-color: @HOVER@;
+}
+
+#launcher-6 button image {
+  -gtk-icon-transform: scale(@{ min(1, 18 / icon) }@);
+}
+
+#caramos-cc-indicator,
+#clock-button {
+  margin: 0;
+  padding: 0 2px;
+  min-width: 0;
+  min-height: 0;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+#caramos-cc-indicator > box,
+#clock-button label {
+  margin: @{ (icon + 16 - 32) // 2 }@px 0;
+  padding: 0 12px;
+  border-radius: 16px;
+  background-color: @{ rgba(PILL, PILL_ALPHA) }@;
+}
+
+#caramos-cc-indicator:hover > box,
+#caramos-cc-indicator:active > box,
+#clock-button:hover label,
+#clock-button:checked label {
+  background-color: @PILL_HOVER@;
+}
+
+#caramos-cc-indicator image,
+#caramos-cc-indicator label,
+#clock-button label {
+  color: @TEXT@;
+  font-weight: 500;
+}
+/*@end@*/

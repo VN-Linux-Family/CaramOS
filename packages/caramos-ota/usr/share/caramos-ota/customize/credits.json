@@ -1,5 +1,13 @@
 [
  {
+  "id": "chromeos-gtk",
+  "kind": "themes",
+  "name": "ChromeOS-theme",
+  "author": "vinceliuice",
+  "license": "GPL-3.0",
+  "upstream": "https://github.com/vinceliuice/ChromeOS-theme"
+ },
+ {
   "id": "fluent-gtk",
   "kind": "themes",
   "name": "Fluent",

@@ -1,0 +1,201 @@
+{
+  "schema": 1,
+  "slot": "taskbar",
+  "id": "shelf",
+  "name": {
+    "vi": "Kệ CaramOS",
+    "en": "CaramOS shelf"
+  },
+  "description": {
+    "vi": "Kệ ở đáy màn hình: nút khế tròn bên trái, ứng dụng ở giữa, ngày và trạng thái bên phải",
+    "en": "A shelf at the bottom of the screen: the round star fruit button on the left, apps in the middle, the date and status on the right"
+  },
+  "layout": {
+    "panel": "bottom",
+    "left": [
+      "start"
+    ],
+    "center": [
+      "tasks"
+    ],
+    "right": [
+      "tray",
+      "printers",
+      "notifications",
+      "clock",
+      "control-center",
+      "help"
+    ]
+  },
+  "options": [
+    {
+      "key": "style",
+      "type": "choice",
+      "label": {
+        "vi": "Kiểu kệ",
+        "en": "Shelf style"
+      },
+      "default": "shelf",
+      "choices": [
+        {
+          "value": "shelf",
+          "label": {
+            "vi": "Kệ liền",
+            "en": "One shelf"
+          }
+        },
+        {
+          "value": "islands",
+          "label": {
+            "vi": "3 đảo",
+            "en": "3 islands"
+          }
+        }
+      ]
+    },
+    {
+      "key": "icon",
+      "type": "int",
+      "label": {
+        "vi": "Cỡ biểu tượng",
+        "en": "Icon size"
+      },
+      "default": 32,
+      "min": 24,
+      "max": 32,
+      "step": 2,
+      "unit": "px"
+    },
+    {
+      "key": "align",
+      "type": "choice",
+      "label": {
+        "vi": "Nút Start và ứng dụng",
+        "en": "Start button and apps"
+      },
+      "default": "center",
+      "choices": [
+        {
+          "value": "center",
+          "label": {
+            "vi": "Ở giữa",
+            "en": "In the middle"
+          }
+        },
+        {
+          "value": "left",
+          "label": {
+            "vi": "Bên trái",
+            "en": "On the left"
+          }
+        }
+      ]
+    },
+    {
+      "key": "color",
+      "type": "color",
+      "label": {
+        "vi": "Màu nền",
+        "en": "Background colour"
+      },
+      "default": {
+        "light": "#eef3ef",
+        "dark": "#161a17"
+      },
+      "swatches": true
+    },
+    {
+      "key": "gap",
+      "type": "int",
+      "label": {
+        "vi": "Khoảng cách giữa icon",
+        "en": "Space between icons"
+      },
+      "default": 16,
+      "min": 8,
+      "max": 32,
+      "step": 2,
+      "unit": "px",
+      "advanced": true
+    },
+    {
+      "key": "autohide",
+      "type": "choice",
+      "label": {
+        "vi": "Tự ẩn",
+        "en": "Auto-hide"
+      },
+      "default": "false",
+      "advanced": true,
+      "choices": [
+        {
+          "value": "false",
+          "label": {
+            "vi": "Không",
+            "en": "None"
+          }
+        },
+        {
+          "value": "intel",
+          "label": {
+            "vi": "Khi cửa sổ chạm vào",
+            "en": "When a window touches it"
+          }
+        },
+        {
+          "value": "true",
+          "label": {
+            "vi": "Luôn ẩn",
+            "en": "Always"
+          }
+        }
+      ]
+    }
+  ],
+  "vars": {
+    "light": {
+      "PILL": "#d8e3db",
+      "SHELF_ALPHA": "0.82",
+      "MARK": "#f9a825",
+      "PILL_HOVER": "#cbd8ce",
+      "PILL_ALPHA": "0.88"
+    },
+    "dark": {
+      "PILL": "#2b322d",
+      "SHELF_ALPHA": "0.78",
+      "MARK": "#f9a825",
+      "PILL_HOVER": "#353d37",
+      "PILL_ALPHA": "0.82"
+    }
+  },
+  "panel": {
+    "height": "icon + 16",
+    "zones": [
+      24,
+      "icon",
+      18,
+      20,
+      20,
+      18
+    ]
+  },
+  "css": "style.css",
+  "xfce": {
+    "panel": {
+      "by": "style",
+      "shelf": "bar",
+      "islands": "islands"
+    },
+    "background": {
+      "by": "style",
+      "shelf": "theme",
+      "islands": "clear"
+    },
+    "dock": {
+      "indicator": "pill",
+      "inactive_indicator": "dot",
+      "color": "#f9a825"
+    },
+    "css": "xfce.css"
+  }
+}

@@ -36,6 +36,13 @@
             "vi": "Thứ, ngày và giờ",
             "en": "Day, date and time"
           }
+        },
+        {
+          "value": "date-lunar",
+          "label": {
+            "vi": "Ngày và âm lịch",
+            "en": "Date and lunar date"
+          }
         }
       ]
     }

@@ -426,16 +426,25 @@ WS_APPLET = [(a, b.replace("{Launchpad} = require('./launchpad')", "{WinStart} =
              for a, b in LP_APPLET]
 
 
-def start_copy(start, launchpad, winstart=False):
+LN_KEY = "caramos-launcher"
+LN_APPLET = [(a, b.replace("{Launchpad} = require('./launchpad')", "{Launcher} = require('./launcher')")
+                  .replace("this.launchpad = new Launchpad(this)", "this.launcher = new Launcher(this)")
+                  .replace("this.launchpad", "this.launcher").replace("caramosLaunchpad", "caramosLauncher")
+                  .replace("caramos-launchpad", "caramos-launcher"))
+             for a, b in LP_APPLET]
+
+
+def start_copy(start, launchpad, winstart=False, launcher=False):
     """The menu variants the stock Cinnamenu cannot do: the Windows 11 Start (search across the top, user and power
     along the bottom) and the macOS Launchpad (a full-screen app grid, launchpad.js). The look runs a patched copy
     from the user's applet folder (it shadows the system one) behind new switches; the real looks would carry the same
-    code in CaramOS's own Cinnamenu. Returns True when the menu code changed and needs a reload."""
+    code in CaramOS's own Cinnamenu. The CaramOS look's launcher (launcher.js) is a bubble over the shelf. Returns
+    True when the menu code changed and needs a reload."""
     import shutil
     existed = CMENU_USER.exists()
     if existed:
         remove_tree(CMENU_USER)
-    if not (start or launchpad or winstart):
+    if not (start or launchpad or winstart or launcher):
         return existed
     copy_in(CMENU_SYS, CMENU_USER)
     d = CMENU_USER / "5.8"
@@ -470,6 +479,14 @@ def start_copy(start, launchpad, winstart=False):
         copy_in(HERE / "ws-sleep-symbolic.svg", STATE / "ws-sleep-symbolic.svg")  # winstart.js's SLEEP_ICON
         patch("applet.js", WS_APPLET)
         add_switch(WS_KEY, "Windows 11 Start menu (pinned, recommended, all apps)")
+    if launcher:
+        copy_in(HERE / "launcher.js", d / "launcher.js")
+        copy_in(HERE / "recent.js", d / "recent.js")  # its "Mở gần đây" row
+        patch("applet.js", LN_APPLET)
+        add_switch(LN_KEY, "CaramOS launcher (recently opened, all apps)")
+    if launchpad or winstart or launcher:
+        # Their folders are the classic menu's groups, CaramOS's own first (menugroups.js).
+        copy_in(HERE / "menugroups.js", d / "menugroups.js")
     schema_file.write_text(json.dumps(schema, indent=4, ensure_ascii=False))
     return True
 
@@ -560,22 +577,116 @@ function createSimpleTile("""),
 ]
 
 
-def cc_copy(on):
-    """macOS Tahoe Control Center: a patched copy of CaramOS's applet in the user's applet folder (it shadows the
-    system one), its stylesheet followed by the Tahoe rules. Returns True when the applet changed and needs a reload."""
-    import shutil
+# Quick settings of the CaramOS look (control-center/quick): the status pill shows the time before its icons; the
+# popup keeps the Control Center's tile rows first, moves the sliders after them and ends with today's date and the
+# lunar date (lunar.js, the lunar block of CaramOS's calendar, as "Hôm nay" has it). Only the Control Center's own
+# rows move: one that hides itself (no backlight, no DDC monitor) stays hidden, and the inline panels still open
+# under the rows they know.
+CC_QUICK = [
+    # The colour "theo chủ đề" of the CaramOS look's window theme (caramos-light/dark) is its green, not the orange
+    # the Control Center gives a theme without a colour in its name: the tile says so ("Xanh lá · theo chủ đề").
+    ("    if ((active && active.style.name === 'CaramOS') || /^cinnamon-delight/i.test(gtk)) return 'orange';\n",
+     "    // CaramOS Looks: the CaramOS look's window theme is green.\n"
+     "    if (/^caramos-(light|dark)$/i.test(gtk)) return 'green';\n"
+     "    if ((active && active.style.name === 'CaramOS') || /^cinnamon-delight/i.test(gtk)) return 'orange';\n"),
+    ("const Pango = imports.gi.Pango;\n",
+     "const Pango = imports.gi.Pango;\nconst CinnamonDesktop = imports.gi.CinnamonDesktop;\n"
+     "// CaramOS Looks: the lunar date at the end of the quick settings.\n"
+     "const CaramosLunar = (() => { try { return require('./lunar'); } catch (e) { return null; } })();\n"),
+    ("        box.add_child(this._panelQuietIcon);\n",
+     """        // CaramOS Looks: the status pill, the time before the icons.
+        this.actor.add_style_class_name('caramos-pill');
+        this._caramosTime = new St.Label({ style_class: 'caramos-cc-panel-time', y_align: Clutter.ActorAlign.CENTER });
+        box.add_child(this._caramosTime);
+        this._caramosWallClock = new CinnamonDesktop.WallClock();
+        this._caramosWallClockId = this._caramosWallClock.connect('notify::clock', () => this._caramosTickTime());
+        this._caramosTickTime();
+        box.add_child(this._panelQuietIcon);
+"""),
+    ("    on_applet_removed_from_panel() {\n",
+     """    on_applet_removed_from_panel() {
+        if (this._caramosWallClockId) {
+            this._caramosWallClock.disconnect(this._caramosWallClockId);
+            this._caramosWallClockId = 0;
+        }
+"""),
+    ("        this._container = container;\n",
+     "        this._container = container;\n        this._caramosQuick();\n"),
+    ("    _buildOverlay() {", r"""    _caramosTickTime() {
+        if (this._caramosTime) this._caramosTime.text = this._caramosWallClock.get_clock_for_format('%H:%M');
+    }
+
+    // CaramOS Looks: the quick settings of the CaramOS look. The tile rows stay first, the sliders go after them,
+    // today's date and the lunar date end the popup.
+    _caramosQuick() {
+        const c = this._container;
+        this.menu.actor.add_style_class_name('caramos-cc-quick');
+        const toEnd = actor => {
+            const parent = actor.get_parent();
+            if (parent) parent.remove_child(actor);
+            c.add_child(actor);
+        };
+        [this._audioOutputGroup, this._audioInputGroup, this._brightnessRow.actor, this._ddcGroup].forEach(toEnd);
+        const footer = new St.BoxLayout({ vertical: true, style_class: 'caramos-cc-quick-footer', x_expand: true });
+        this._caramosDate = new St.Label({ style_class: 'caramos-cc-quick-date' });
+        this._caramosLunarDate = new St.Label({ style_class: 'caramos-cc-quick-lunar' });
+        footer.add_child(this._caramosDate);
+        footer.add_child(this._caramosLunarDate);
+        c.add_child(footer);
+        if (!this._caramosQuickOpenId)
+            this._caramosQuickOpenId = this.menu.connect('open-state-changed', (_menu, open) => {
+                if (open) this._caramosQuickDate();
+            });
+        this._caramosQuickDate();
+    }
+
+    _caramosQuickDate() {
+        const now = new Date();
+        const language = String(GLib.get_language_names()[0]);
+        const vi = language.startsWith('vi');
+        const today = GLib.DateTime.new_now_local();
+        const weekday = today.format('%A');
+        this._caramosDate.text = vi ? `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)}, ${now.getDate()} tháng ${now.getMonth() + 1}`
+            : today.format('%A, %B %-d');
+        const lunar = CaramosLunar && typeof CaramosLunar.caramosLunarText === 'function'
+            ? CaramosLunar.caramosLunarText(now, language) : '';
+        this._caramosLunarDate.text = lunar;
+        this._caramosLunarDate.visible = lunar !== '';
+    }
+
+    _buildOverlay() {"""),
+]
+
+
+def cc_kind(path):
+    """The kind of Control Center copy at `path` ("tahoe" or "quick"), from what its patch wrote."""
+    t = (path / "applet.js").read_text()
+    return "quick" if "this._caramosQuick();" in t else "tahoe"
+
+
+def cc_copy(kind):
+    """A patched copy of CaramOS's Control Center in the user's applet folder (it shadows the system one): "tahoe"
+    (macOS Tahoe; True, from older callers, means it too), its stylesheet followed by the Tahoe rules, or "quick"
+    (the CaramOS look's quick settings, its rules in the look's CSS); None: no copy. Returns True when the applet
+    changed and needs a reload."""
     existed = CC_USER.exists()
     if existed:
         remove_tree(CC_USER)
-    if not on:
+    if not kind:
         return existed
+    kind = "tahoe" if kind is True else kind
     copy_in(CC_SYS, CC_USER)
     f = CC_USER / "applet.js"
     t = f.read_text()
-    for a, b in CC_APPLET:
+    for a, b in (CC_QUICK if kind == "quick" else CC_APPLET):
         assert t.count(a) == 1, ("cc", a[:60])
         t = t.replace(a, b)
     f.write_text(t)
+    if kind == "quick":
+        lunar = CAL_JS.read_text()
+        start = lunar.index("// CARAMOS_LUNAR_START")
+        (CC_USER / "lunar.js").write_text(lunar[start:lunar.index("// CARAMOS_LUNAR_END", start)])
+        return True
     src = HERE / "cc-tahoe"
     copy_in(src / "glass", CC_USER / "glass")
     css = CC_USER / "stylesheet.css"
@@ -587,6 +698,55 @@ def cc_copy(on):
 
 TODAY_USER = HOME / ".local/share/cinnamon/applets/caramos-today@caramos"
 CAL_JS = pathlib.Path("/usr/share/cinnamon/applets/calendar@cinnamon.org/calendar.js")
+
+
+CAL_USER = HOME / ".local/share/cinnamon/applets/calendar@cinnamon.org"
+# The date pill of the new look (clock "date-lunar"): CaramOS's lunar calendar, its applet a pill (.caramos-pill, the
+# shelf's CSS) that shows the date and the lunar day after it, lighter; mùng 1 and rằm in orange there and in the
+# month grid. It needs CaramOS's lunar block (calendar.js, CARAMOS_LUNAR_START): without it no copy, the stock clock.
+CAL_APPLET = [
+    ("        this.setAllowedLayout(Applet.AllowedLayout.BOTH);\n",
+     "        this.setAllowedLayout(Applet.AllowedLayout.BOTH);\n"
+     "        this.actor.add_style_class_name('caramos-pill');  // CaramOS Looks: the date pill\n"),
+    ("        this.set_applet_label(label_string);\n",
+     """        this.set_applet_label(label_string);
+        // CaramOS Looks: the date pill, "15/12" and the lunar day after it, lighter ("7/11 âm"), mùng 1 and rằm in
+        // orange.
+        if (typeof Calendar.caramosLunar === 'function') {
+            let now = new Date();
+            let l = Calendar.caramosLunar(now.getDate(), now.getMonth() + 1, now.getFullYear());
+            let vi = String(GLib.get_language_names()[0]).startsWith('vi');
+            let mark = (l.day === 1 || l.day === 15) ? 'foreground="#e8930c"' : 'alpha="62%"';
+            this._applet_label.clutter_text.set_markup(
+                `${GLib.markup_escape_text(label_string, -1)}  <span ${mark}>${l.day}/${l.month}${vi ? ' âm' : ''}</span>`);
+        }
+"""),
+]
+CAL_CALENDAR = [("' color: #d1493f;'", "' color: #e8930c;'")]
+
+
+def cal_copy(on):
+    """The date pill: a patched copy of CaramOS's calendar applet in the user's applet folder (it shadows the system
+    one). Returns True when an applet that was running from there changed."""
+    existed = CAL_USER.exists()
+    if existed:
+        remove_tree(CAL_USER)
+    if not on:
+        return existed
+    src = CAL_JS.parent
+    texts = {name: (src / name).read_text() for name in ("applet.js", "calendar.js")}
+    fits = "// CARAMOS_LUNAR_START" in texts["calendar.js"] and \
+        all(texts["applet.js"].count(a) == 1 for a, _ in CAL_APPLET) and \
+        all(texts["calendar.js"].count(a) == 1 for a, _ in CAL_CALENDAR)
+    if not fits:
+        return existed
+    copy_in(src, CAL_USER)
+    for name, patches in (("applet.js", CAL_APPLET), ("calendar.js", CAL_CALENDAR)):
+        t = texts[name]
+        for a, b in patches:
+            t = t.replace(a, b)
+        (CAL_USER / name).write_text(t)
+    return existed
 
 
 def today_copy(on):
@@ -924,12 +1084,19 @@ def refresh_copies():
     if CMENU_USER.exists():
         def menu():
             keys = json.loads((CMENU_USER / "5.8" / "settings-schema.json").read_text())
-            start_copy(START_KEY in keys, LP_KEY in keys, WS_KEY in keys)
+            start_copy(START_KEY in keys, LP_KEY in keys, WS_KEY in keys, LN_KEY in keys)
         again(CMENU_USER, menu)
     if CC_USER.exists():
-        again(CC_USER, lambda: cc_copy(True))
+        kind = cc_kind(CC_USER)
+        again(CC_USER, lambda: cc_copy(kind))
     if TODAY_USER.exists():
         again(TODAY_USER, lambda: today_copy(True))
+    if CAL_USER.exists():
+        def calendar():
+            cal_copy(True)
+            if not CAL_USER.exists():
+                raise RuntimeError("the calendar patch no longer fits")
+        again(CAL_USER, calendar)
     xlet_names()  # an update may have renamed them
     try:
         if TRASH.exists() and TRASH.read_text(encoding="utf-8") != TRASH_TEXT:
@@ -1005,13 +1172,15 @@ def apply(look):
     # Swap the Start menu code before the panel changes: reloading it while applets are being added races them
     # (the Dock came back with 24 px icons and no Trash).
     if start_copy(look["menu"].get(START_KEY, False), look["menu"].get(LP_KEY, False),
-                  look["menu"].get(WS_KEY, False)):
+                  look["menu"].get(WS_KEY, False), look["menu"].get(LN_KEY, False)):
         dbus("ReloadXlet", "(ss)", (MENU[0], "APPLET"))
         time.sleep(2.5)
     xlet_names()  # before the applets load: Cinnamon reads an applet's catalog once
     if today_copy(any(":caramos-today@caramos:" in a for a in look["enabled-applets"])):
         dbus("ReloadXlet", "(ss)", ("caramos-today@caramos", "APPLET"))
-    if cc_copy(look.get("cc-tahoe", False)):
+    if cal_copy(look.get("cal-lunar", False)) or look.get("cal-lunar"):
+        dbus("ReloadXlet", "(ss)", (CAL[0], "APPLET"))
+    if cc_copy(look.get("cc-copy")):
         dbus("ReloadXlet", "(ss)", ("caramos-control-center@caramos", "APPLET"))
         time.sleep(2)
     gset("org.cinnamon", "enabled-applets", look["enabled-applets"])

@@ -51,6 +51,9 @@ SET = re.compile(r"^(icons|themes|wallpapers)/(caramos-[a-z0-9-]+)$")
 WALLS = "Hình nền giao diện"  # as apply.WALLS: the look holds a small copy of each wallpaper there
 FILE = re.compile(r"^[a-z]+-caramos-[a-z0-9-]+\.tar\.xz$")
 MARK = ".caramos-set"  # in each unpacked set: the SHA-256 of the archive it came from
+# A set a CaramOS package puts in the system folders (the new look's caramos-light/dark, so it works offline on a
+# fresh install) has this in its MARK: the package keeps it up to date, never the release.
+PACKAGED = "packaged"
 MANIFEST_MAX = 1 << 20
 SIG_MAX = 64 << 10
 ARCHIVE_MAX = 64 << 20
@@ -284,7 +287,7 @@ def installed(system=False):
 def outdated(sets, system=False):
     """The installed sets (installed()) whose archive is not the release's any more, the needed ones first."""
     have = installed(system)
-    keys = {k for k, sha in have.items() if k in sets and sha != sets[k]["sha256"]}
+    keys = {k for k, sha in have.items() if k in sets and sha not in (sets[k]["sha256"], PACKAGED)}
     return [k for k in closure(sets, sorted(keys)) if k in keys]
 
 

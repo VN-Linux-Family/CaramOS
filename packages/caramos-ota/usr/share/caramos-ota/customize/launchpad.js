@@ -14,6 +14,7 @@ const GLib = imports.gi.GLib;
 const Pango = imports.gi.Pango;
 const St = imports.gi.St;
 const Main = imports.ui.main;
+const {menuGroups} = require('./menugroups');
 
 // Vietnamese as written, English for a session in any other language (as CaramOS Looks's words.py).
 const VI = GLib.get_language_names()[0].startsWith('vi');
@@ -22,6 +23,14 @@ const tr = (vi, en) => (VI ? vi : en);
 const COLS = 7;
 const ROWS = 5;
 const PER_PAGE = COLS * ROWS;
+
+// Settings panes stay in System Settings, as on a Mac.
+function listed(app) {
+    if (app.get_nodisplay()) return false;
+    if ((app.get_id() || '').startsWith('cinnamon-settings-')) return false;
+    const info = app.get_app_info();
+    return !info || info.should_show();
+}
 
 function fold(s) {
     return (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D')
@@ -96,14 +105,7 @@ var Launchpad = class Launchpad {
     }
 
     _apps() {
-        const apps = Cinnamon.AppSystem.get_default().get_all().filter(app => {
-            if (app.get_nodisplay()) return false;
-            const id = app.get_id() || '';
-            // Settings panes stay in System Settings, as on a Mac.
-            if (id.startsWith('cinnamon-settings-')) return false;
-            const info = app.get_app_info();
-            return !info || info.should_show();
-        });
+        const apps = Cinnamon.AppSystem.get_default().get_all().filter(listed);
         apps.sort((a, b) => a.get_name().localeCompare(b.get_name(), 'vi'));
         return apps;
     }
@@ -114,8 +116,12 @@ var Launchpad = class Launchpad {
         this.mon = mon;
         this.page = 0;
         this.selected = -1;
+        // The grid holds the classic menu's groups as folders, CaramOS's first, a group of one app too;
+        // search looks through every app.
         this.allApps = this._apps();
-        this.shown = this.allApps;
+        this.root = menuGroups(listed);
+        this.folder = null;
+        this.shown = this.root;
 
         this.actor = new St.Widget({style_class: 'caramos-lp', reactive: true, x: mon.x, y: mon.y,
                                     width: mon.width, height: mon.height});
@@ -151,6 +157,10 @@ var Launchpad = class Launchpad {
         this._connectPreedit();
         this.search.clutter_text.connect('key-press-event', (a, e) => this._onKey(e));
 
+        // The name of the open folder, between the search box and the grid.
+        this.title = new St.Label({style_class: 'caramos-lp-folder-title', visible: false});
+        this.actor.add_child(this.title);
+
         this.pages = new Clutter.Actor({x: 0, y: 0, width: mon.width, height: mon.height});
         this.pages.set_pivot_point(0.5, 0.45);
         this.actor.add_child(this.pages);
@@ -165,7 +175,9 @@ var Launchpad = class Launchpad {
         });
         this.actor.connect('button-release-event', (a, e) => {
             if (this._pressed && e.get_source() === this.actor && (e.get_button() === 1 || e.get_button() === 3)) {
-                this.close();
+                // From an open folder, empty space goes back to every folder first.
+                if (this.folder) this._openFolder(null);
+                else this.close();
             }
             this._pressed = false;
             return Clutter.EVENT_STOP;
@@ -222,13 +234,15 @@ var Launchpad = class Launchpad {
         this.dots.destroy_all_children();
         this.items = [];
         const pageCount = this._pageCount();
+        // An open folder's apps sit lower, under its name.
+        const top = this.gridY + (this.folder ? Math.round(this.mon.height * 0.05) : 0);
         for (let p = 0; p < pageCount; p++) {
             const page = new Clutter.Actor({x: p * this.mon.width, y: 0, width: this.mon.width, height: this.mon.height});
             this.pages.add_child(page);
             const slice = this.shown.slice(p * PER_PAGE, (p + 1) * PER_PAGE);
             slice.forEach((app, i) => {
                 const item = this._item(app, p * PER_PAGE + i);
-                item.set_position(this.gridX + (i % COLS) * this.cellW, this.gridY + Math.floor(i / COLS) * this.cellH);
+                item.set_position(this.gridX + (i % COLS) * this.cellW, top + Math.floor(i / COLS) * this.cellH);
                 page.add_child(item);
                 this.items.push(item);
             });
@@ -253,15 +267,30 @@ var Launchpad = class Launchpad {
         this.dots.set_position(Math.round((this.mon.width - dotsW) / 2), Math.round(this.mon.height * 0.905));
     }
 
+    // A folder's icon: the first four icons of its apps, two by two, on a round plate the size of an app icon.
+    _folderIcon(group) {
+        const small = Math.round(this.iconSize * 0.36);
+        const plate = new St.BoxLayout({vertical: true, style_class: 'caramos-lp-folder', width: this.iconSize,
+                                        height: this.iconSize});
+        plate.style = `padding: ${Math.round(this.iconSize * 0.1)}px; spacing: ${Math.round(this.iconSize * 0.08)}px;`
+            + ` border-radius: ${Math.round(this.iconSize * 0.24)}px;`;
+        for (let r = 0; r < 2; r++) {
+            const row = new St.BoxLayout({style: `spacing: ${Math.round(this.iconSize * 0.08)}px;`});
+            group.apps.slice(r * 2, r * 2 + 2).forEach(app => row.add(app.create_icon_texture(small)));
+            plate.add(row);
+        }
+        return plate;
+    }
+
     _item(app, index) {
         const button = new St.Button({style_class: 'caramos-lp-item', reactive: true, can_focus: false,
                                       track_hover: true, width: this.cellW, height: this.cellH});
         const box = new St.BoxLayout({vertical: true, x_expand: true, y_align: Clutter.ActorAlign.CENTER});
-        const icon = app.create_icon_texture(this.iconSize);
+        const icon = app.apps ? this._folderIcon(app) : app.create_icon_texture(this.iconSize);
         // Cinnamon's St.BoxLayout fills the width unless told not to (St.Align, not Clutter.ActorAlign: St.Bin's
         // own x-align takes St.Align, so ActorAlign.CENTER there means END and pushed the icon to the right).
         box.add(icon, {x_fill: false, x_align: St.Align.MIDDLE, y_fill: false});
-        const label = new St.Label({style_class: 'caramos-lp-label', text: app.get_name(),
+        const label = new St.Label({style_class: 'caramos-lp-label', text: app.apps ? app.name : app.get_name(),
                                     x_align: Clutter.ActorAlign.CENTER});
         label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
         label.set_width(this.cellW - 16);
@@ -274,8 +303,27 @@ var Launchpad = class Launchpad {
     }
 
     _launch(app) {
+        if (app.apps) {
+            this._openFolder(app);
+            return;
+        }
         this.close();
         app.activate();
+    }
+
+    // Open a folder in the grid under its name, or go back to every folder (null).
+    _openFolder(group) {
+        this.folder = group;
+        this.title.text = group ? group.name : '';
+        this.title.visible = !!group;
+        if (group) {
+            const [, w] = this.title.get_preferred_width(-1);
+            this.title.set_position(Math.round((this.mon.width - w) / 2), Math.round(this.mon.height * 0.118));
+        }
+        this.shown = group ? group.apps : this.root;
+        this.page = 0;
+        this._build();
+        this._select(-1);
     }
 
     _goto(page) {
@@ -362,8 +410,13 @@ var Launchpad = class Launchpad {
 
     _onSearch() {
         const q = fold((this.search.get_text() + (this._preedit || '')).trim());
+        if (q && this.folder) {
+            // Search runs over every app, so a folder closes when typing starts.
+            this.folder = null;
+            this.title.visible = false;
+        }
         if (!q) {
-            this.shown = this.allApps;
+            this.shown = this.folder ? this.folder.apps : this.root;
         } else {
             const words = q.split(/\s+/);
             const hay = app => {
@@ -411,6 +464,7 @@ var Launchpad = class Launchpad {
         const sym = event.get_key_symbol();
         if (sym === Clutter.KEY_Escape) {
             if (this.search.get_text() || this._preedit) this._clearSearch();
+            else if (this.folder) this._openFolder(null);
             else this.close();
             return Clutter.EVENT_STOP;
         }

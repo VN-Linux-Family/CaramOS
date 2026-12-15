@@ -44,6 +44,7 @@ WM_RIGHT = "O|HMC"  # CaramOS Xfce's own (xfwm4.xml): the window menu at the lef
 WM_LEFT = "CHM|"     # close, minimise, maximise at the left, as macOS has them
 SHADOW_OPACITY = {"soft": 35, "medium": 60}  # xfwm4's frame shadow; CaramOS's own is 50 (xfwm4.xml)
 WHISKER = "/plugins/plugin-1"
+MENU_OPACITY = 99  # the CaramOS look's launcher: round corners need < 100, and Whisker fades its text below it
 
 
 def query(*args):
@@ -59,6 +60,84 @@ def get(channel, prop):
     if lines and lines[0].startswith("Value is an array with"):
         return [line for line in lines[1:] if line != ""]
     return r.stdout.rstrip("\n")
+
+
+# The Whisker settings the CaramOS look's launcher changes (engine.XFCE_WHISKER), with their xfconf types.
+WHISKER_KEYS = {"position-search-alternate": "bool", "show-command-settings": "bool", "show-command-lockscreen": "bool",
+                "show-command-logout": "bool", "profile-shape": "int", "default-category": "int",
+                "launcher-icon-size": "int", "menu-width": "int", "menu-height": "int", "sort-categories": "bool"}
+# Every other look has Whisker exactly as it was (owner, 15/12: CaramOS cổ điển, Windows, macOS, Unity keep today's
+# Whisker): before the launcher changes them, these keys' values are kept in WHISKER_BEFORE, and the next look that is
+# not the launcher puts them back as they were (None: the account had none) and drops the file.
+WHISKER_SAVED = {**WHISKER_KEYS, "menu-opacity": "int", "view-mode": "int"}
+WHISKER_BEFORE = STATE / "whisker-before.json"
+# Whisker 2.8 sorts its groups by name unless /sort-categories is off; then they follow the menu's <Layout>. This
+# account's own merged menu puts "CaramOS" first and Settings last, as the classic Start menu, and keeps Xfce's own
+# top entries where xfce-applications.menu puts them (the desktop's right-click menu reads the same layout).
+MENU_ORDER = HOME / ".config/menus/applications-merged/caramos-looks-order.menu"
+MENU_ORDER_XML = """<!DOCTYPE Menu PUBLIC "-//freedesktop//DTD Menu 1.0//EN"
+ "http://www.freedesktop.org/standards/menu-spec/1.0/menu.dtd">
+<!-- Written by CaramOS Looks for the CaramOS look's launcher on Xfce; removed with any other look. -->
+<Menu>
+  <Name>Applications</Name>
+  <Layout>
+    <Filename>xfce4-run.desktop</Filename>
+    <Separator/>
+    <Filename>xfce4-terminal-emulator.desktop</Filename>
+    <Filename>xfce4-file-manager.desktop</Filename>
+    <Filename>xfce4-mail-reader.desktop</Filename>
+    <Filename>xfce4-web-browser.desktop</Filename>
+    <Separator/>
+    <Menuname>CaramOS</Menuname>
+    <Merge type="menus"/>
+    <Menuname>Settings</Menuname>
+    <Separator/>
+    <Merge type="files"/>
+    <Separator/>
+    <Filename>xfce4-about.desktop</Filename>
+    <Filename>xfce4-session-logout.desktop</Filename>
+  </Layout>
+</Menu>
+"""
+
+
+def menu_order(on):
+    """Write or remove MENU_ORDER (Whisker and garcon reload by themselves when it changes)."""
+    if on:
+        MENU_ORDER.parent.mkdir(parents=True, exist_ok=True)
+        if not MENU_ORDER.exists() or MENU_ORDER.read_text(encoding="utf-8") != MENU_ORDER_XML:
+            MENU_ORDER.write_text(MENU_ORDER_XML, encoding="utf-8")
+    elif MENU_ORDER.exists():
+        MENU_ORDER.unlink()
+
+
+def whisker_launcher(whisker, view, opacity):
+    """Whisker set out as the CaramOS look's launcher, its settings from before kept once (WHISKER_BEFORE)."""
+    if not WHISKER_BEFORE.exists():
+        before = {key: get(PANEL, f"{WHISKER}/{key}") for key in WHISKER_SAVED}
+        WHISKER_BEFORE.parent.mkdir(parents=True, exist_ok=True)
+        WHISKER_BEFORE.write_text(json.dumps(before, indent=1), encoding="utf-8")
+    for key, value in {**whisker, "view-mode": view, "menu-opacity": opacity}.items():
+        if value is not None:
+            put(PANEL, f"{WHISKER}/{key}", WHISKER_SAVED[key], value)
+
+
+def whisker_back():
+    """Whisker's settings as they were before the CaramOS look's launcher (WHISKER_BEFORE), if it changed them.
+    -> whether it did."""
+    try:
+        before = json.loads(WHISKER_BEFORE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    for key, typ in WHISKER_SAVED.items():
+        value = before.get(key) if isinstance(before, dict) else None
+        if value is None:
+            reset(PANEL, f"{WHISKER}/{key}")
+        else:
+            put(PANEL, f"{WHISKER}/{key}", typ, value == "true" if typ == "bool" else int(value) if typ == "int"
+                else value)
+    WHISKER_BEFORE.unlink(missing_ok=True)
+    return True
 
 
 def put(channel, prop, typ, value):
@@ -302,10 +381,16 @@ def apply(look, orig):
         put("xfce4-panel", f"{WHISKER}/button-icon", "string", look["logo"])
     else:
         reset("xfce4-panel", f"{WHISKER}/button-icon")
-    if look.get("view") is not None:
-        put("xfce4-panel", f"{WHISKER}/view-mode", "int", look["view"])
+    whisker = look.get("whisker") or {}
+    if whisker:
+        whisker_launcher(whisker, look.get("view"), look.get("opacity") or MENU_OPACITY)
     else:
-        reset("xfce4-panel", f"{WHISKER}/view-mode")
+        back = whisker_back()
+        if look.get("view") is not None:
+            put("xfce4-panel", f"{WHISKER}/view-mode", "int", look["view"])
+        elif not back:  # put back as it was just now otherwise
+            reset("xfce4-panel", f"{WHISKER}/view-mode")
+    menu_order(whisker.get("sort-categories") is False)
     if look.get("panels"):
         write_panels(look["panels"], look.get("dock"))
     else:
@@ -344,7 +429,7 @@ def caramos_look(own, dark):
     """CaramOS's own look: its theme, icons and cursor in light or dark (engine.own_set()), everything else back
     to CaramOS's defaults, the wallpaper from before the first look."""
     return {"theme": own["theme"], "icons": own["icons"], "cursor": own["cursor"], "buttons": None,
-            "title": None, "shadow": None, "dark": dark, "css": None, "bg": None, "logo": None, "view": None,
+            "title": None, "shadow": None, "dark": dark, "css": None, "bg": None, "logo": None, "view": None, "opacity": None, "whisker": None,
             "nemo": {}, "panels": None, "dock": None}
 
 
@@ -466,7 +551,8 @@ def docklike_values(dock):
     new = dict(mine)
     new.update(iconSize=str(dock["icon"]), forceIconSize="true")
     style = INDICATORS.get(dock.get("indicator"), 1)
-    new.update(indicatorStyle=str(style), inactiveIndicatorStyle=str(style),
+    inactive = INDICATORS.get(dock.get("inactive_indicator"), style)  # the apps not in front, when they differ
+    new.update(indicatorStyle=str(style), inactiveIndicatorStyle=str(inactive),
                indicatorColorFromTheme="false",
                # docklike's 1 bottom, 3 top, 4 left: the screen's side of the button
                indicatorOrientation="4" if dock.get("vertical") else "3" if dock.get("top") else "1")

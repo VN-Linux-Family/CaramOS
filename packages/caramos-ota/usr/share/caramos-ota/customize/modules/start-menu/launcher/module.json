@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "slot": "start-menu",
+  "id": "launcher",
+  "name": {
+    "vi": "Bảng ứng dụng CaramOS",
+    "en": "CaramOS launcher"
+  },
+  "description": {
+    "vi": "Bảng nổi ở góc trái: ô tìm, ứng dụng mở gần đây, mọi ứng dụng từ A đến Z",
+    "en": "A floating panel in the left corner: search, recently opened apps, every app A to Z"
+  },
+  "hooks": [
+    "launcher"
+  ],
+  "vars": {
+    "light": {
+      "LNBG": "rgba(247, 249, 247, 0.94)",
+      "LNSEARCH": "#e7eee9"
+    },
+    "dark": {
+      "LNBG": "rgba(30, 35, 32, 0.94)",
+      "LNSEARCH": "#2c332e"
+    }
+  },
+  "css": "style.css",
+  "xfce": {
+    "css": "xfce.css"
+  }
+}

@@ -40,7 +40,6 @@
  "Dự án CaramOS · GPL-3.0": "The CaramOS project · GPL-3.0",
  "Ghi công": "Credits",
  "Giao diện cho mọi tài khoản": "One look for every account",
- "Giao diện riêng của CaramOS": "CaramOS's own look",
  "Giao diện đã quay lại như trước": "The look went back to how it was",
  "Giao diện đã quay lại như trước, vì lần đổi trước chưa được bấm Giữ.": "The look went back to how it was, because the last change was not kept.",
  "Giới thiệu và ghi công": "About and credits",
@@ -152,7 +151,6 @@
  "Đang áp dụng… Thanh tác vụ sẽ chớp một lần.": "Applying… The taskbar will blink once.",
  "Đang đặt": "Current setting",
  "Đang đặt cho mọi tài khoản…": "Setting it for every account…",
- "Đang đổi sang CaramOS…": "Switching to CaramOS…",
  "Đang đổi sang kiểu {name}…": "Switching to the {name} look…",
  "Đây không phải tệp kiểu của CaramOS Looks.": "This is not a CaramOS Looks file.",
  "Đã bỏ khoá: mỗi tài khoản lại tự đổi được giao diện": "Unlocked: each account can change its look again",
@@ -229,5 +227,11 @@
  "Ảnh PNG hoặc SVG, tối đa 1 MB. Logo này đứng yên.": "A PNG or SVG picture, up to 1 MB. This logo stands still.",
  "Chọn ảnh…": "Choose a picture…",
  "Ảnh PNG hoặc SVG": "PNG and SVG pictures",
- "Chọn ảnh cho nút Start": "Choose a picture for the Start button"
+ "Chọn ảnh cho nút Start": "Choose a picture for the Start button",
+ "CaramOS cổ điển": "CaramOS classic",
+ "Kệ ở đáy, cài đặt nhanh, ngày âm lịch": "Shelf at the bottom, quick settings, lunar date",
+ "Ba đảo ở đáy, như CaramOS trước đây": "Three islands at the bottom, as CaramOS had them",
+ "Đang đổi sang {name}…": "Switching to {name}…",
+ "CaramOS có giao diện mới": "CaramOS has a new look",
+ "Bấm CaramOS để thử, hoặc giữ kiểu đang dùng. Lúc nào cũng đổi lại được trong CaramOS Looks.": "Click CaramOS to try it, or keep the look you have. You can always change it again in CaramOS Looks."
 }

@@ -86,7 +86,7 @@ SYSTEM_LOCK = SYSTEM_DIR / "lock"
 SYSTEM_DONE = CONF / "system"
 NOT_ROOT = 7  # exit code of system set, clear and boot
 BAD_LOOK = 8  # exit code of system set: the look cannot be used (stderr says why, in Vietnamese)
-# Máy này's "Màn khởi động" (design 7.9): CaramOS's Plymouth themes, "khe" (Khế động, caramos-ota from 1.6.0) and
+# Mọi tài khoản's "Màn khởi động" (design 7.9): CaramOS's Plymouth themes, "khe" (Khế động, caramos-ota from 1.6.0) and
 # "still" (Khế tĩnh, made by the ISO's hook 0900-caramos-plymouth).
 PLYMOUTH = pathlib.Path("/usr/share/plymouth/themes")
 BOOT_SCREENS = {"khe": "caramos-khe/caramos-khe.plymouth", "still": "caramos/caramos.plymouth"}
@@ -802,7 +802,8 @@ def build_look(mods, sel, variant, orig, pins):
     look = layout(mods, sel)
     look.update(theme=theme["theme"],
                 icons=mods["icons"][sel["icons"]["use"]]["set"][variant],
-                cursor=mods["cursor"][sel["cursor"]["use"]]["set"], **{"cursor-size": cursor_size(sel)},
+                cursor=apply.own_cursor(mods["cursor"][sel["cursor"]["use"]]["set"]),
+                **{"cursor-size": cursor_size(sel)},
                 scheme="prefer-dark" if variant == "dark" else "prefer-light")
     # Start button and menu: settings of the one Cinnamenu applet.
     menu = {k: orig["menu"].get(k) for k in apply.MENU_KEYS}
@@ -1070,10 +1071,11 @@ def own_modules(preset_modules):
 def own_set(dark):
     """CaramOS's own GTK theme, icons and cursor in light or dark, from the CaramOS style in Cinnamon's styles.d
     (the Xfce edition's Control Center reads the same file)."""
+    import apply
     found = {k: v for _, k, v in own_variant(dark)}
     return {"theme": found.get("gtk-theme", "Cinnamon-Delight-Dark" if dark else "Cinnamon-Delight"),
             "icons": found.get("icon-theme", "Tela-circle-dark" if dark else "Tela-circle-light"),
-            "cursor": found.get("cursor-theme", "Bibata-Modern-Classic")}
+            "cursor": apply.own_cursor(found.get("cursor-theme", apply.CARAMOS_CURSOR))}
 
 
 # Whisker's view (/view-mode: 0 icons, 1 list, 2 tree) for each Start menu; None keeps CaramOS's list.
@@ -1128,6 +1130,7 @@ def xfce_lotus(panels, variant):
 
 def xfce_look(mods, sel, variant, orig, css, pins=None):
     """The look for xfce.apply(): what build_look() is for Cinnamon."""
+    import apply
     theme = mods["windows"][sel["windows"]["use"]]["set"][variant]
     panels = xfce_layout(mods, sel, pins)
     w, sb = sel["windows"], sel["start-button"]
@@ -1135,7 +1138,7 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
     files = mods["files"][sel["files"]["use"]]
     return {"theme": theme["theme"],
             "icons": mods["icons"][sel["icons"]["use"]]["set"][variant],
-            "cursor": mods["cursor"][sel["cursor"]["use"]]["set"], "cursor-size": cursor_size(sel),
+            "cursor": apply.own_cursor(mods["cursor"][sel["cursor"]["use"]]["set"]), "cursor-size": cursor_size(sel),
             **({"font": font_pick(sel)} if font_pick(sel) else {}),
             "buttons": w["buttons"], "title": None if w["title"] == "caramos" else w["title"],
             "shadow": None if w["shadow"] == "caramos" else w["shadow"], "dark": variant == "dark",
@@ -1157,6 +1160,7 @@ def own_variant(dark):
     """The keys of CaramOS's own look in its light or dark half, in the order Control Center writes them: the colour
     scheme, then the set of the CaramOS style in Cinnamon's styles.d (GTK, icons, shell, cursor). Control Center moves
     the wallpaper along (Sage Mist and Indigo Night)."""
+    import apply
     keys = [("org.x.apps.portal", "color-scheme", "prefer-dark" if dark else "prefer-light")]
     for f in sorted(STYLES.glob("*.styles")):
         try:
@@ -1170,7 +1174,7 @@ def own_variant(dark):
                 return keys + [("org.cinnamon.desktop.interface", "gtk-theme", v["gtk"]),
                                ("org.cinnamon.desktop.interface", "icon-theme", v["icons"]),
                                ("org.cinnamon.theme", "name", v["cinnamon"]),
-                               ("org.cinnamon.desktop.interface", "cursor-theme", v["cursor"])]
+                               ("org.cinnamon.desktop.interface", "cursor-theme", apply.own_cursor(v["cursor"]))]
     return keys
 
 
@@ -1348,7 +1352,7 @@ def system_boot(which):
     goes back to the one before. -> None, or why not in Vietnamese."""
     now, have = boot_screen()
     if which not in have:
-        return tr("Máy này không có màn khởi động đó.")
+        return tr("Chưa cài màn khởi động đó.")
     if now == which:
         return None
     link, name = PLYMOUTH / "default.plymouth", "default.plymouth"
@@ -1380,6 +1384,22 @@ def live_keys():
         r = subprocess.run(["gsettings", "get", schema, key], capture_output=True, text=True)
         out[f"{schema} {key}"] = r.stdout.strip() if r.returncode == 0 else None
     return out
+
+
+CURSOR_KEYS = ("org.cinnamon.desktop.interface cursor-theme", "xsettings /Gtk/CursorThemeName")
+
+
+def same_keys(was, now):
+    """live_keys() then and now alike, CaramOS's own pointer and Bibata's own counting as one (caramos-ota moves the
+    accounts from one to the other: that is no change by hand)."""
+    import apply
+
+    def plain(keys):
+        if not isinstance(keys, dict):
+            return keys
+        return {k: v.replace(apply.CARAMOS_CURSOR, apply.BIBATA_CURSOR) if k in CURSOR_KEYS and isinstance(v, str)
+                else v for k, v in keys.items()}
+    return plain(was) == plain(now)
 
 
 def system_done_here():
@@ -1414,7 +1434,8 @@ def system_login():
         done = {}
     if not isinstance(done, dict):
         done = {}
-    if done.get("look") == stamp and (not SYSTEM_LOCK.exists() or is_admin() or done.get("keys") == live_keys()):
+    if done.get("look") == stamp and (not SYSTEM_LOCK.exists() or is_admin() or
+                                      same_keys(done.get("keys"), live_keys())):
         return False
     look, _ = read_look_json(raw, load_modules())
     FIRST_RUN.unlink(missing_ok=True)  # a look for every account: no "Bạn quen dùng máy nào?"
@@ -1690,8 +1711,10 @@ def by_hand(a=None):
     want = {p: v for p, v in want.items() if p in HAND and v} if isinstance(want, dict) else {}
     if not want:
         return {}
+    import apply
     now = live_parts()
-    return {p: now[p] for p, v in want.items() if now.get(p) and now[p] != v}
+    return {p: now[p] for p, v in want.items()
+            if now.get(p) and now[p] != v and not (p == "cursor" and apply.same_cursor(now[p], v))}
 
 
 def hand_picture(value):
@@ -1973,7 +1996,7 @@ def commands(argv):
 
 
 def system_sets():
-    """Design 7.8: the sets installed for every account (download.SYSTEM_FOLDERS, by Máy này), downloaded again when
+    """Design 7.8: the sets installed for every account (download.SYSTEM_FOLDERS, by Mọi tài khoản), downloaded again when
     the release has a new archive of them. Only caramos-* folders; CaramOS's own sets are never touched. No network
     when there are none. -> the sets updated."""
     import download

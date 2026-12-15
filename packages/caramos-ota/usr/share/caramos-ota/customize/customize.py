@@ -4,7 +4,7 @@
 Changes are collected and applied once, with "Áp dụng" (engine.py apply), so Cinnamon reloads once per apply. The
 engine keeps the looks before (Hoàn tác); after a change that moves the bars, "Giữ giao diện này?" goes back by itself
 in 15 seconds. The [≡] menu saves the look to a .caramos-look file and opens one (also: caramos-customize FILE).
-"Máy này" sets the look in use for every account of the computer, locked or not, and the boot screen (engine.py
+"Mọi tài khoản" sets the look in use for every account of the computer, locked or not, and the boot screen (engine.py
 system, through pkexec and CaramOS's helper); a locked look keeps an account that is not an admin from changing it
 here.
 """
@@ -71,7 +71,7 @@ def window_size(screens):
 LOOK_FILE = ".caramos-look"
 OTHER_PICTURE = "\x00other"  # the value of the "Ảnh khác…" tile on the Hình nền page: never a file's name
 KINDS = {"themes": tr("cửa sổ"), "icons": tr("icon và con trỏ chuột")}
-# CaramOS's root helper for "Máy này": engine.py system set|clear, with its own polkit message. From a checkout, the
+# CaramOS's root helper for "Mọi tài khoản": engine.py system set|clear, with its own polkit message. From a checkout, the
 # engine itself through pkexec.
 SYSTEM_HELPER = pathlib.Path("/usr/share/caramos-ota/look-system/caramos-look-system-helper")
 PKEXEC_CANCELLED = (126, 127)  # the password dialog was closed, or the password was wrong
@@ -286,7 +286,8 @@ class Window(Adw.ApplicationWindow):
         # What a .caramos-look file asked for that this computer does not have (engine.read_look_file).
         self.file_banner = Adw.Banner(button_label=tr("Đóng"))
         self.file_banner.connect("button-clicked", lambda b: b.set_revealed(False))
-        self.lock_banner = Adw.Banner(title=tr("Máy này do quản trị đặt giao diện, nên không đổi được ở đây."),
+        self.lock_banner = Adw.Banner(title=tr("Quản trị đã đặt chung một giao diện cho mọi tài khoản, nên bạn không "
+                                               "đổi được ở đây."),
                                       revealed=self.locked)
         # Parts changed outside CaramOS Looks (engine.by_hand): kept until picked again here, or the look takes them back.
         self.hand = {}
@@ -317,7 +318,7 @@ class Window(Adw.ApplicationWindow):
             self.sidebar.append(row)
         box = Gtk.Box(spacing=12, margin_top=8, margin_bottom=8, margin_start=6, margin_end=6)
         box.append(Gtk.Image(icon_name="computer-symbolic"))
-        box.append(Gtk.Label(label=tr("Máy này"), xalign=0, hexpand=True))
+        box.append(Gtk.Label(label=tr("Mọi tài khoản"), xalign=0, hexpand=True))
         row = Gtk.ListBoxRow(child=box, css_classes=["machine-row"])
         row.key = "machine"
         row.sub = Gtk.Label(css_classes=["dim-label", "caption"], xalign=1)
@@ -644,13 +645,13 @@ class Window(Adw.ApplicationWindow):
             self.content_page.set_title(tr("Chọn nhanh"))
         elif row.key == "machine":
             self._machine_page(page)
-            self.content_page.set_title(tr("Máy này"))
+            self.content_page.set_title(tr("Mọi tài khoản"))
         else:
             self._slot_page(page, row.key)
             self.content_page.set_title(SLOT_INFO[row.key][0])
         if self.locked and row.key != "machine":
             self._lock_page(page)
-        # Not on Máy này: an admin's password still changes everything there (its own words say so).
+        # Not on Mọi tài khoản: an admin's password still changes everything there (its own words say so).
         self.lock_banner.set_revealed(self.locked and row.key != "machine")
         self.toasts.set_child(page)
         self.current = row.key
@@ -1262,7 +1263,7 @@ class Window(Adw.ApplicationWindow):
 
     def _run_engine(self, args, data, status, done, command=None):
         """engine.py with args (and data on stdin) in a thread; done(code, stderr tail) back on the main loop.
-        command: another way to run it (the root helper of "Máy này"). Lines "dropped X" go to self.dropped."""
+        command: another way to run it (the root helper of "Mọi tài khoản"). Lines "dropped X" go to self.dropped."""
         self.applying = True
         self.dropped = []
         self._sync_buttons()
@@ -1306,7 +1307,7 @@ class Window(Adw.ApplicationWindow):
             done=megabytes(done), total=megabytes(total)))
         return False
 
-    # ------------------------------------------------------------ Máy này (design 7.18)
+    # ------------------------------------------------------------ Mọi tài khoản (design 7.18)
     def _name_of(self, look):
         """The name of a look record (as in active.json or a .caramos-look file): its preset, "(đã chỉnh)" when its
         parts are not the preset's own."""
@@ -1328,7 +1329,7 @@ class Window(Adw.ApplicationWindow):
         mine = self._active_record()
         group = Adw.PreferencesGroup(
             title=tr("Giao diện cho mọi tài khoản"),
-            description=tr("Cho phòng máy và văn phòng: mọi tài khoản trên máy này dùng chung một giao diện. "
+            description=tr("Cho phòng máy và văn phòng: mọi tài khoản dùng chung một giao diện. "
                            "Mỗi việc ở đây cần mật khẩu quản trị."))
         now = Adw.ActionRow(title=tr("Đang đặt"), subtitle=(
             tr("{name}, có khoá").format(name=self._name_of(look)) if look and locked else self._name_of(look) if look
@@ -1437,7 +1438,7 @@ class Window(Adw.ApplicationWindow):
             if code == 0:
                 engine.system_done_here()  # this account has it already: nothing to apply at its next login
                 names = [SLOT_INFO[s][0] if s in SLOT_INFO else s for s in self.dropped]
-                self.toasts.add_toast(Adw.Toast(title=toast + (tr(" (trừ {names}: máy này không có)").format(
+                self.toasts.add_toast(Adw.Toast(title=toast + (tr(" (trừ {names}, vì chưa có trên máy)").format(
                     names=", ".join(names)) if names else ""), timeout=6))
             elif code in PKEXEC_CANCELLED:
                 self.toasts.add_toast(Adw.Toast(title=tr("Chưa đổi gì: cần mật khẩu quản trị")))
@@ -1541,7 +1542,8 @@ class Window(Adw.ApplicationWindow):
         names = listing(names) if names else ""
         p = self.presets.get(self.state["preset"] or "")
         look_name = bare(pick(p["name"])) if p else "CaramOS"
-        self.file_banner.set_title(tr("Máy này không có {names} mà tệp dùng, nên lấy phần của {look} thay vào.").format(
+        self.file_banner.set_title(tr("Tệp dùng {names} nhưng máy chưa có, nên CaramOS Looks lấy phần của {look} "
+                                      "thay vào.").format(
             names=names, look=look_name) if dropped else "")
         self.file_banner.set_revealed(bool(dropped))
         name = pathlib.Path(path).name.removesuffix(LOOK_FILE)

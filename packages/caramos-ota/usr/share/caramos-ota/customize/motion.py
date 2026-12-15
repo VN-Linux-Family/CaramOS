@@ -33,7 +33,7 @@ CONF = HOME / ".config/caramos/look"
 STATE = CONF / "motion.json"
 MACHINE_MARK = CONF / "motion-machine"
 FIRST_RUN = CONF / "first-run"  # engine.FIRST_RUN: a new account (CaramOS puts it in /etc/skel)
-SYSTEM_LOOK = pathlib.Path("/etc/caramos/look/system.json")  # engine.SYSTEM_LOOK: Máy này (design 7.18)
+SYSTEM_LOOK = pathlib.Path("/etc/caramos/look/system.json")  # engine.SYSTEM_LOOK: Mọi tài khoản (design 7.18)
 LAB_STATE = pathlib.Path("/var/lib/caramos-ota/lab/state.json")  # CaramOS's Phòng máy (Veyon or Epoptes)
 DRIVER_CHECK = pathlib.Path("/usr/bin/caramos-driver-check")
 
@@ -160,15 +160,15 @@ def auto_level(m):
 def why(level, reason, m):
     """The line under Tự động in CaramOS Looks (also when another level is picked)."""
     if reason == "driver":
-        return tr("Máy này hợp với mức {level}, vì chưa chạy driver card đồ hoạ").format(level=NAMES[level])
+        return tr("Chọn mức {level}, vì máy chưa chạy driver card đồ hoạ").format(level=NAMES[level])
     if reason == "threads":
         if m['threads'] == 1:  # English: one thread, 2 threads
-            return tr("Máy này hợp với mức {level}, vì CPU chỉ có một luồng").format(level=NAMES[level])
-        return tr("Máy này hợp với mức {level}, vì CPU chỉ có {n} luồng").format(level=NAMES[level], n=m['threads'])
+            return tr("Chọn mức {level}, vì CPU chỉ có một luồng").format(level=NAMES[level])
+        return tr("Chọn mức {level}, vì CPU chỉ có {n} luồng").format(level=NAMES[level], n=m['threads'])
     if reason == "memory":
-        return tr("Máy này hợp với mức {level}, vì máy có {n} GB RAM").format(
+        return tr("Chọn mức {level}, vì máy có {n} GB RAM").format(
             level=NAMES[level], n=max(1, round(m['memory'] / 1024 ** 2)))
-    return tr("Máy này đủ khoẻ để chạy mọi hiệu ứng")
+    return tr("Máy đủ khoẻ để chạy mọi hiệu ứng")
 
 
 def load():
@@ -238,7 +238,7 @@ def choose(choice, where=None):
 
 
 def lab():
-    """Máy này has a look for every account, or the computer is in CaramOS's Phòng máy."""
+    """Mọi tài khoản has a look for every account, or the computer is in CaramOS's Phòng máy."""
     if SYSTEM_LOOK.exists():
         return True
     try:
@@ -269,11 +269,10 @@ def ask(level):
 
 def notice(level):
     if level == "light":
-        body = tr("Máy này hơi yếu nên CaramOS đã bỏ bớt hiệu ứng khi mở, đóng và thu nhỏ cửa sổ, cho máy chạy "
-                  "nhanh hơn.")
+        body = tr("Máy hơi yếu nên CaramOS đã bỏ bớt hiệu ứng khi mở, đóng và thu nhỏ cửa sổ cho đỡ chậm.")
         other = "keep=" + tr("Để vậy")
     else:
-        body = tr("Máy này chưa chạy driver card đồ hoạ nên CaramOS đã tắt hiệu ứng chuyển động cho đỡ giật.")
+        body = tr("Máy chưa chạy driver card đồ hoạ nên CaramOS đã tắt hiệu ứng chuyển động cho đỡ giật.")
         other = "driver=" + tr("Kiểm tra driver") if DRIVER_CHECK.exists() else "keep=" + tr("Để vậy")
     try:
         r = run(["notify-send", "--app-name=" + tr("CaramOS Looks"), "--icon=preferences-desktop-theme",

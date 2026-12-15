@@ -371,7 +371,7 @@ def panels_now(read=None):
     return out
 
 
-# What the lock of "Máy này" compares at each login on Xfce (engine.live_keys), as SYSTEM_KEYS on Cinnamon.
+# What the lock of "Mọi tài khoản" compares at each login on Xfce (engine.live_keys), as SYSTEM_KEYS on Cinnamon.
 LIVE_KEYS = (("xsettings", "/Net/ThemeName"), ("xsettings", "/Net/IconThemeName"),
              ("xsettings", "/Gtk/CursorThemeName"), ("xfwm4", "/general/theme"))
 

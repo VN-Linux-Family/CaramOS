@@ -24,6 +24,23 @@ SYSTEM_WALLPAPERS = pathlib.Path("/usr/share/caramos/look/caramos-wallpapers")  
 # When the applet copies and stylesheets were last made. CaramOS (caramos-ota) leaves a mark when an update changes
 # what they are made from, and at the next login, if the mark is newer, runs `engine.py refresh` before Cinnamon starts.
 REFRESHED = STATE / "refreshed"
+# CaramOS's own pointer: Bibata black with a busy pointer that turns evenly (caramos-ota, H-1269). It holds only the
+# busy pointers and takes the rest from Bibata's own, which a CaramOS from before it still uses: there a look keeps
+# Bibata's own. Both are CaramOS's own pointer when CaramOS Looks reads what the desktop has.
+CARAMOS_CURSOR = "Bibata-Modern-Classic-CaramOS"
+BIBATA_CURSOR = "Bibata-Modern-Classic"
+CARAMOS_CURSOR_DIR = pathlib.Path("/usr/share/icons") / CARAMOS_CURSOR
+
+
+def own_cursor(name=CARAMOS_CURSOR):
+    """The pointer theme to write for name: Bibata's own in place of CaramOS's when that is not installed yet."""
+    return BIBATA_CURSOR if name == CARAMOS_CURSOR and not CARAMOS_CURSOR_DIR.is_dir() else name
+
+
+def same_cursor(a, b):
+    """Whether two pointer themes are the same for CaramOS Looks: CaramOS's own counts as Bibata's own."""
+    own = (CARAMOS_CURSOR, BIBATA_CURSOR)
+    return a == b or (a in own and b in own)
 
 
 def copy_in(src, dst):
@@ -109,7 +126,7 @@ def caramos(orig):
         "zones": [(1, 32, 32, 18, 20, 20, 16)],
         "theme": "Cinnamon-Delight",
         "icons": "Tela-circle-light",
-        "cursor": "Bibata-Modern-Classic",
+        "cursor": own_cursor(),
         "buttons": ":minimize,maximize,close",
         "menu": {"description-placement": 0, **orig["menu"]},
         "pins": orig["pins"],

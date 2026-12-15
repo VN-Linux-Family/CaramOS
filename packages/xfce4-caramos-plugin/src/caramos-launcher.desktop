@@ -1,0 +1,10 @@
+[Xfce Panel]
+Type=X-XFCE-PanelPlugin
+Name=CaramOS launcher
+Name[vi]=Bảng ứng dụng CaramOS
+Comment=The Start button of the CaramOS look: search, recently opened apps and the menu's folders, in a floating panel
+Comment[vi]=Nút Start của giao diện CaramOS: ô tìm, ứng dụng mở gần đây và các thư mục ứng dụng trong một bảng nổi
+Icon=start-here
+X-XFCE-Module=caramos-launcher
+X-XFCE-Internal=true
+X-XFCE-API=2.0

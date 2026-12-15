@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Trình quản lý thiết lập
+Exec=true
+Icon=xfce-settings-manager
+Categories=X-Xfce-Toplevel;

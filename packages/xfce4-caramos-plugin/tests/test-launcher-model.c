@@ -1,0 +1,322 @@
+/*
+ * CaramOS launcher for the Xfce panel: tests of the apps, their folders, the search and "Mở gần đây".
+ *
+ * Copyright (C) 2026 Vietnam Linux Family <developer@vietnamlinuxfamily.net>
+ *
+ * This program is free software; you can redistribute it and/or modify it under the terms of the GNU General
+ * Public License as published by the Free Software Foundation; either version 2 of the License, or (at your
+ * option) any later version.
+ *
+ * The menu is fixtures/launcher/test.menu. Its names are written in Vietnamese without a [vi] translation, so the
+ * tests need no Vietnamese locale (Launchpad has none). No display is needed.
+ */
+
+#include <garcon/garcon.h>
+#include <glib/gstdio.h>
+#include <string.h>
+
+#include "ln-model.h"
+
+#ifndef FIXTURES_DIR
+#error "the tests Makefile passes -DFIXTURES_DIR"
+#endif
+
+static LnModel *
+load (void)
+{
+  g_autofree char *path = g_build_filename (FIXTURES_DIR, "launcher", "test.menu", NULL);
+  g_autoptr (GError) error = NULL;
+  LnModel *model = ln_model_load (path, &error);
+
+  g_assert_no_error (error);
+  g_assert_nonnull (model);
+  return model;
+}
+
+static gboolean
+has_app (GPtrArray *apps, const char *id)
+{
+  for (guint i = 0; i < apps->len; i++)
+    if (g_str_equal (((LnApp *) apps->pdata[i])->id, id))
+      return TRUE;
+  return FALSE;
+}
+
+static void
+test_fold (void)
+{
+  const char *cases[][2] = {
+    { "Tệp", "tep" },           { "Đồ họa", "do hoa" },     { "ĐƯỜNG", "duong" }, { "Trình soạn thảo", "trinh soan thao" },
+    { "Bảng tính", "bang tinh" }, { "café", "cafe" },        { "", "" },           { "ABC", "abc" },
+  };
+
+  for (guint i = 0; i < G_N_ELEMENTS (cases); i++)
+    {
+      g_autofree char *folded = ln_fold (cases[i][0]);
+
+      g_assert_cmpstr (folded, ==, cases[i][1]);
+    }
+  /* Text written without NFC (e + combining marks) folds the same. */
+  {
+    g_autofree char *folded = ln_fold ("Te\xcc\x82\xcc\xa3p");
+
+    g_assert_cmpstr (folded, ==, "tep");
+  }
+}
+
+/* Every menu category is a folder, even with one app; CaramOS's first, the others as the <Layout> says (Settings by
+ * name, then the merged ones by name); an empty one is left out. */
+static void
+test_folders (void)
+{
+  g_autoptr (LnModel) model = load ();
+  const char *order[] = { "caramos", "xfce-settings", "xfce-accessories", "xfce-office" };
+
+  g_assert_cmpuint (model->folders->len, ==, G_N_ELEMENTS (order));
+  for (guint i = 0; i < G_N_ELEMENTS (order); i++)
+    g_assert_cmpstr (((LnFolder *) model->folders->pdata[i])->id, ==, order[i]);
+  g_assert_cmpstr (((LnFolder *) model->folders->pdata[1])->name, ==, "Cài đặt");
+  /* Office holds one app and is still a folder. */
+  g_assert_cmpuint (((LnFolder *) model->folders->pdata[3])->apps->len, ==, 1);
+  /* A folder's sub-folders are part of it; hidden apps are not shown. */
+  {
+    GPtrArray *apps = ((LnFolder *) model->folders->pdata[2])->apps;
+
+    g_assert_true (has_app (apps, "deep.desktop"));
+    g_assert_true (has_app (apps, "files.desktop"));
+    g_assert_false (has_app (apps, "hidden.desktop"));
+    g_assert_cmpuint (apps->len, ==, 4);
+  }
+  /* CaramOS's own apps. */
+  g_assert_true (has_app (((LnFolder *) model->folders->pdata[0])->apps, "center.desktop"));
+  g_assert_true (has_app (((LnFolder *) model->folders->pdata[0])->apps, "drawing.desktop"));
+}
+
+static void
+test_apps (void)
+{
+  g_autoptr (LnModel) model = load ();
+  LnApp *files = ln_model_lookup (model, "files.desktop");
+  LnApp *appearance = ln_model_lookup (model, "appearance.desktop");
+
+  /* Every app once, the root's own items (Run Program) too; never a hidden one. */
+  g_assert_cmpuint (model->apps->len, ==, 15);
+  g_assert_nonnull (ln_model_lookup (model, "run.desktop"));
+  g_assert_null (ln_model_lookup (model, "hidden.desktop"));
+  g_assert_nonnull (files);
+  g_assert_cmpstr (files->name, ==, "Tệp");
+  g_assert_true (g_str_has_suffix (files->path, "/launcher/share/applications/files.desktop"));
+  g_assert_cmpstr (files->icon, ==, "files");
+  g_assert_false (files->settings);
+  g_assert_true (appearance->settings);
+  /* The search text: name, generic name, keywords (in Vietnamese here) and id, folded. */
+  g_assert_nonnull (strstr (files->hay, "tep"));
+  g_assert_nonnull (strstr (files->hay, "thu muc"));
+  g_assert_nonnull (strstr (files->hay, "files.desktop"));
+}
+
+static GPtrArray *
+search (LnModel *model, const char *query)
+{
+  return ln_model_search (model, query);
+}
+
+static void
+test_search (void)
+{
+  g_autoptr (LnModel) model = load ();
+  g_autoptr (GPtrArray) tep = search (model, "tep");
+  g_autoptr (GPtrArray) accented = search (model, "tệp");
+  g_autoptr (GPtrArray) words = search (model, "  đồ   HOA ");
+  g_autoptr (GPtrArray) none = search (model, "khongco");
+  g_autoptr (GPtrArray) blank = search (model, "   ");
+  g_autoptr (GPtrArray) run = search (model, "chay");
+  g_autoptr (GPtrArray) generic = search (model, "kitchen");
+  g_autoptr (GPtrArray) settings = search (model, "giao");
+
+  /* Names that start with the word first (Tệp, Tepper), then the others (notepad is a keyword of the editor). */
+  g_assert_cmpuint (tep->len, ==, 3);
+  g_assert_true (has_app (tep, "files.desktop") && has_app (tep, "tepper.desktop"));
+  g_assert_cmpstr (((LnApp *) tep->pdata[2])->id, ==, "editor.desktop");
+  /* "tệp" with its tone marks finds the same, and so does a Vietnamese name typed without them. */
+  g_assert_cmpuint (accented->len, ==, 3);
+  g_assert_cmpuint (words->len, ==, 1);
+  g_assert_cmpstr (((LnApp *) words->pdata[0])->id, ==, "drawing.desktop");
+  g_assert_cmpuint (none->len, ==, 0);
+  g_assert_cmpuint (blank->len, ==, 0);
+  g_assert_cmpuint (run->len, ==, 1);
+  g_assert_cmpuint (generic->len, ==, 1);
+  g_assert_cmpuint (settings->len, ==, 1);
+  g_assert_true (((LnApp *) settings->pdata[0])->settings);
+}
+
+/* An app and a settings dialog whose names start with the word: the app first. */
+static void
+test_search_settings_last (void)
+{
+  g_autoptr (LnModel) model = load ();
+  g_autoptr (GPtrArray) found = NULL;
+  LnApp *appearance = ln_model_lookup (model, "appearance.desktop");
+  char *name = appearance->folded;
+
+  /* Make "Giao diện" and "Tệp" start alike for this test only. */
+  appearance->folded = g_strdup ("tep giao dien");
+  g_free (appearance->hay);
+  appearance->hay = g_strdup ("tep giao dien");
+  found = search (model, "tep");
+  g_assert_cmpstr (((LnApp *) found->pdata[found->len - 2])->id, ==, "appearance.desktop");
+  g_free (appearance->folded);
+  appearance->folded = name;
+}
+
+static void
+test_recent (void)
+{
+  g_autoptr (LnModel) model = load ();
+  const char *seed[] = { "calc.desktop", "gone.desktop", "files.desktop", NULL };
+  const char *starters[] = { "files.desktop", "center.desktop", "editor.desktop", NULL };
+  g_auto (GStrv) one = NULL;
+  g_auto (GStrv) two = NULL;
+  g_auto (GStrv) read = NULL;
+  g_autoptr (GPtrArray) apps = NULL;
+  g_autoptr (GMainContext) context = g_main_context_ref_thread_default ();
+  g_autofree char *file = NULL;
+
+  /* Pushing puts an id first, once, and keeps at most MAX. */
+  one = ln_recent_push (seed, "files.desktop", 3);
+  g_assert_cmpstrv (one, ((const char *const[]){ "files.desktop", "calc.desktop", "gone.desktop", NULL }));
+  two = ln_recent_push ((const char *const *) one, "new.desktop", 2);
+  g_assert_cmpstrv (two, ((const char *const[]){ "new.desktop", "files.desktop", NULL }));
+
+  /* Shown: the recent apps the model has, then the starters, five at most, each once. */
+  apps = ln_recent_apps (model, seed, starters, 5);
+  g_assert_cmpuint (apps->len, ==, 4);
+  g_assert_cmpstr (((LnApp *) apps->pdata[0])->id, ==, "calc.desktop");
+  g_assert_cmpstr (((LnApp *) apps->pdata[1])->id, ==, "files.desktop");
+  g_assert_cmpstr (((LnApp *) apps->pdata[2])->id, ==, "center.desktop");
+  g_ptr_array_unref (g_steal_pointer (&apps));
+  apps = ln_recent_apps (model, NULL, starters, 2);
+  g_assert_cmpuint (apps->len, ==, 2);
+
+  /* The state file (XDG_STATE_HOME was set before anything read it: see main). */
+  g_assert_null (ln_recent_read ());
+  ln_recent_write_async ((const char *const *) one);
+  file = g_build_filename (g_get_user_state_dir (), "caramos-launcher", "recent", NULL);
+  /* Written in the background: the file may exist and still be empty for a moment. */
+  for (int i = 0; i < 300; i++)
+    {
+      g_auto (GStrv) now = NULL;
+
+      while (g_main_context_iteration (context, FALSE))
+        ;
+      now = ln_recent_read ();
+      if (now != NULL && g_strv_length (now) == g_strv_length (one))
+        break;
+      g_usleep (10000);
+    }
+  read = ln_recent_read ();
+  g_assert_cmpstrv (read, one);
+  g_remove (file);
+}
+
+/* "Mở gần đây" is never empty: the file manager, App Center, the web browser and the settings fill the slots the
+ * apps opened leave, those that are installed and shown, each once (as the Cinnamon launcher). */
+static void
+test_defaults (void)
+{
+  g_autoptr (LnModel) model = load ();
+  g_auto (GStrv) plain = ln_default_apps (model, NULL, NULL);
+  g_auto (GStrv) chromium = ln_default_apps (model, NULL, "chromium.desktop");
+  g_auto (GStrv) gone = ln_default_apps (model, "gone.desktop", "gone.desktop");
+  g_auto (GStrv) twice = ln_default_apps (model, NULL, "nemo.desktop");
+  g_auto (GStrv) thunar = ln_default_apps (model, "thunar.desktop", NULL);
+  g_auto (GStrv) hidden = ln_default_apps (model, "hidden.desktop", NULL);
+  g_auto (GStrv) missing = NULL;
+  const char *one[] = { "calc.desktop", "firefox.desktop", NULL };
+  const char *five[] = { "calc.desktop", "editor.desktop", "files.desktop", "drawing.desktop", "run.desktop", NULL };
+  g_autoptr (GPtrArray) fresh = NULL;
+  g_autoptr (GPtrArray) some = NULL;
+  g_autoptr (GPtrArray) full = NULL;
+
+  g_assert_cmpstrv (plain, ((const char *const[]){ "nemo.desktop", "caramos-app-center.desktop", "firefox.desktop",
+                                                   "xfce-settings-manager.desktop", NULL }));
+  /* The default browser, else Firefox. */
+  g_assert_cmpstr (chromium[2], ==, "chromium.desktop");
+  g_assert_cmpstr (gone[2], ==, "firefox.desktop");
+  g_assert_cmpstr (twice[2], ==, "firefox.desktop");
+  g_assert_cmpuint (g_strv_length (twice), ==, 4);
+  /* The default file manager, else Nemo; one the menu does not show (NoDisplay) is passed over. */
+  g_assert_cmpstr (thunar[0], ==, "thunar.desktop");
+  g_assert_cmpstr (gone[0], ==, "nemo.desktop");
+  g_assert_cmpstr (hidden[0], ==, "nemo.desktop");
+
+  /* A new account: the four; some apps opened: those first, then the rest, no app twice; a full row: no default. */
+  fresh = ln_recent_apps (model, NULL, (const char *const *) plain, 5);
+  g_assert_cmpuint (fresh->len, ==, 4);
+  g_assert_cmpstr (((LnApp *) fresh->pdata[0])->id, ==, "nemo.desktop");
+  some = ln_recent_apps (model, one, (const char *const *) plain, 5);
+  g_assert_cmpuint (some->len, ==, 5);
+  g_assert_cmpstr (((LnApp *) some->pdata[0])->id, ==, "calc.desktop");
+  g_assert_cmpstr (((LnApp *) some->pdata[1])->id, ==, "firefox.desktop");
+  g_assert_cmpstr (((LnApp *) some->pdata[2])->id, ==, "nemo.desktop");
+  g_assert_cmpstr (((LnApp *) some->pdata[4])->id, ==, "xfce-settings-manager.desktop");
+  full = ln_recent_apps (model, five, (const char *const *) plain, 5);
+  g_assert_cmpuint (full->len, ==, 5);
+  for (guint i = 0; i < full->len; i++)
+    g_assert_cmpstr (((LnApp *) full->pdata[i])->id, ==, five[i]);
+
+  /* An app that is not installed is left out. */
+  g_hash_table_remove (model->by_id, "caramos-app-center.desktop");
+  missing = ln_default_apps (model, NULL, NULL);
+  g_assert_cmpstrv (missing, ((const char *const[]){ "nemo.desktop", "firefox.desktop", "xfce-settings-manager.desktop",
+                                                     NULL }));
+}
+
+static void
+loaded (GObject *source, GAsyncResult *result, gpointer data)
+{
+  g_autoptr (GError) error = NULL;
+  LnModel **out = data;
+
+  *out = ln_model_load_finish (result, &error);
+  g_assert_no_error (error);
+}
+
+/* The panel reads the menu in a thread. */
+static void
+test_load_async (void)
+{
+  g_autofree char *path = g_build_filename (FIXTURES_DIR, "launcher", "test.menu", NULL);
+  LnModel *model = NULL;
+
+  ln_model_load_async (path, NULL, loaded, &model);
+  while (model == NULL)
+    g_main_context_iteration (NULL, TRUE);
+  g_assert_cmpuint (model->folders->len, ==, 4);
+  g_assert_nonnull (model->menu);
+  ln_model_unref (model);
+}
+
+int
+main (int argc, char **argv)
+{
+  g_autofree char *state = g_dir_make_tmp ("ln-test-XXXXXX", NULL);
+
+  /* Before GLib reads them: the menu in Vietnamese, the state file in a folder of the test's own. */
+  g_setenv ("XDG_STATE_HOME", state, TRUE);
+  g_setenv ("XDG_CONFIG_HOME", state, TRUE);
+  g_setenv ("XDG_DATA_HOME", state, TRUE);
+  g_setenv ("XDG_DATA_DIRS", FIXTURES_DIR "/launcher/share", TRUE);
+  g_setenv ("XDG_CONFIG_DIRS", FIXTURES_DIR "/launcher", TRUE);
+  garcon_set_environment ("XFCE");
+  g_test_init (&argc, &argv, NULL);
+  g_test_add_func ("/launcher/fold", test_fold);
+  g_test_add_func ("/launcher/folders", test_folders);
+  g_test_add_func ("/launcher/apps", test_apps);
+  g_test_add_func ("/launcher/search", test_search);
+  g_test_add_func ("/launcher/search-settings-last", test_search_settings_last);
+  g_test_add_func ("/launcher/recent", test_recent);
+  g_test_add_func ("/launcher/defaults", test_defaults);
+  g_test_add_func ("/launcher/load-async", test_load_async);
+  return g_test_run ();
+}

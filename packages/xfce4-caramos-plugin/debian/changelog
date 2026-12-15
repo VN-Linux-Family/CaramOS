@@ -1,3 +1,19 @@
+xfce4-caramos-plugin (2.1.0) UNRELEASED; urgency=medium
+
+  * Launcher (caramos-launcher): the Start button of the new CaramOS look on
+    Xfce, in C inside the panel, as the CaramOS look's launcher on Cinnamon:
+    a floating panel at the bottom left with a search box, "Recently opened"
+    and one folder per menu category (CaramOS's first, the others in the
+    menu's order, read with garcon), opened inside the panel. The search
+    ignores Vietnamese tone marks and follows Lotus while a word is typed.
+    "Recently opened" is never empty: Files, App Center, the default web
+    browser and Settings fill the places the apps opened leave.
+  * caramos-launcher (command): opens the launcher, or Whisker when the
+    panel has none; --use launcher|whisker swaps the panel's Start button.
+  * The launcher's words ship with this package (domain caramos-launcher).
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Wed, 16 Dec 2026 00:30:00 +0700
+
 xfce4-caramos-plugin (2.0.0) noble; urgency=medium
 
   * Control Center (caramos-control-center): rewritten in C and part of this

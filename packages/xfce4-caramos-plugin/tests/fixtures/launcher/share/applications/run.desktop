@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Chạy chương trình
+Exec=true
+Icon=run
+Categories=X-Xfce-Toplevel;

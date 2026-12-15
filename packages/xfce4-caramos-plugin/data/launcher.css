@@ -1,0 +1,252 @@
+/* The CaramOS launcher on Xfce (ln-window.c): the look of the CaramOS look's launcher on Cinnamon (caramos-looks
+   look/modules/start-menu/launcher/style.css), in GTK 3 CSS. A bubble 624 x 656, radius 24, 8 px from the screen's
+   edge and from the shelf; search 60 px high over a hairline; "Mở gần đây" and the folders in five columns, 48 px
+   icons in 117 x 112 cells. Translucent (0.94) when xfwm4's compositor runs, opaque without it (.opaque); no blur and
+   no shadow. Colours: the CaramOS look's palette, light, and dark under .dark (the GTK theme's background is dark).
+   Loaded once for the panel's screen, above the account's gtk.css: every rule is under .caramos-ln-window. */
+
+window.caramos-ln-window {
+  background-color: transparent;
+}
+
+.caramos-ln-window .caramos-ln {
+  background-color: rgba(247, 249, 247, 0.94);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 24px;
+  color: #1a1f1b;
+}
+
+.caramos-ln-window.dark .caramos-ln {
+  background-color: rgba(30, 35, 32, 0.94);
+  border-color: rgba(255, 255, 255, 0.08);
+  color: #e9eee9;
+}
+
+.caramos-ln-window.opaque .caramos-ln {
+  background-color: rgb(247, 249, 247);
+}
+
+.caramos-ln-window.opaque.dark .caramos-ln {
+  background-color: rgb(30, 35, 32);
+}
+
+/* Every button and entry starts plain: the theme's frames, gradients and shadows are not the launcher's. */
+.caramos-ln-window button,
+.caramos-ln-window entry {
+  background-image: none;
+  background-color: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  text-shadow: none;
+  -gtk-icon-shadow: none;
+  outline: none;
+  min-height: 0;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  color: inherit;
+}
+
+.caramos-ln-window label {
+  color: inherit;
+  text-shadow: none;
+}
+
+/* ---- search ---- */
+
+.caramos-ln-window .caramos-ln-top {
+  min-height: 60px;
+  padding: 0 16px;
+}
+
+.caramos-ln-window .caramos-ln-search {
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 20px;
+  background-color: #e7eee9;
+}
+
+.caramos-ln-window.dark .caramos-ln-search {
+  background-color: #2c332e;
+}
+
+.caramos-ln-window .caramos-ln-search-icon {
+  color: #1a1f1b;
+  margin-right: 12px;
+}
+
+.caramos-ln-window.dark .caramos-ln-search-icon {
+  color: #e9eee9;
+}
+
+.caramos-ln-window entry.caramos-ln-entry {
+  font-size: 11pt;
+  caret-color: #2b6a44;
+  min-height: 40px;
+}
+
+.caramos-ln-window .caramos-ln-hint {
+  font-size: 11pt;
+  color: #5a645d;
+}
+
+.caramos-ln-window.dark .caramos-ln-hint {
+  color: #a6b0a8;
+}
+
+.caramos-ln-window.dark entry.caramos-ln-entry {
+  caret-color: #327a50;
+}
+
+.caramos-ln-window entry.caramos-ln-entry selection {
+  background-color: #d6eadc;
+  color: #1a1f1b;
+}
+
+.caramos-ln-window.dark entry.caramos-ln-entry selection {
+  background-color: #244331;
+  color: #e9eee9;
+}
+
+/* ---- body ---- */
+
+.caramos-ln-window .caramos-ln-line {
+  min-height: 1px;
+  margin: 8px 8px;
+  background-color: rgba(0, 0, 0, 0.08);
+}
+
+.caramos-ln-window.dark .caramos-ln-line {
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+.caramos-ln-window .caramos-ln-top-line {
+  margin: 0;
+}
+
+.caramos-ln-window .caramos-ln-body {
+  padding: 12px 12px 16px 12px;
+}
+
+.caramos-ln-window .caramos-ln-title {
+  padding: 4px 8px;
+  font-size: 9.5pt;
+  font-weight: 600;
+  color: #5a645d;
+}
+
+.caramos-ln-window.dark .caramos-ln-title {
+  color: #a6b0a8;
+}
+
+.caramos-ln-window .caramos-ln-empty {
+  padding: 32px 0;
+  color: #5a645d;
+}
+
+.caramos-ln-window.dark .caramos-ln-empty {
+  color: #a6b0a8;
+}
+
+/* ---- tiles ---- */
+
+.caramos-ln-window button.caramos-ln-tile {
+  border-radius: 16px;
+}
+
+.caramos-ln-window button.caramos-ln-tile:hover {
+  background-color: rgba(0, 0, 0, 0.05);
+}
+
+.caramos-ln-window.dark button.caramos-ln-tile:hover {
+  background-color: rgba(255, 255, 255, 0.06);
+}
+
+.caramos-ln-window button.caramos-ln-tile.selected,
+.caramos-ln-window button.caramos-ln-tile.selected:hover {
+  background-color: #d6eadc;
+}
+
+.caramos-ln-window.dark button.caramos-ln-tile.selected,
+.caramos-ln-window.dark button.caramos-ln-tile.selected:hover {
+  background-color: #244331;
+}
+
+.caramos-ln-window .caramos-ln-tile-box {
+  padding-top: 10px;
+}
+
+.caramos-ln-window .caramos-ln-tile-box > image,
+.caramos-ln-window .caramos-ln-tile-box > grid {
+  margin-bottom: 8px;
+}
+
+.caramos-ln-window .caramos-ln-label {
+  font-size: 9.5pt;
+}
+
+/* Folders: the first four icons on a 48 px round plate. */
+.caramos-ln-window .caramos-ln-folder {
+  min-width: 42px;
+  min-height: 42px;
+  padding: 3px;
+  border-radius: 16px;
+  background-color: #e7eee9;
+}
+
+.caramos-ln-window.dark .caramos-ln-folder {
+  background-color: #2c332e;
+}
+
+/* An opened folder: a round back button and its name. */
+.caramos-ln-window .caramos-ln-head {
+  padding: 0 4px 4px 4px;
+}
+
+.caramos-ln-window button.caramos-ln-back {
+  min-width: 32px;
+  min-height: 32px;
+  border-radius: 16px;
+}
+
+.caramos-ln-window button.caramos-ln-back:hover {
+  background-color: rgba(0, 0, 0, 0.05);
+}
+
+.caramos-ln-window.dark button.caramos-ln-back:hover {
+  background-color: rgba(255, 255, 255, 0.06);
+}
+
+.caramos-ln-window .caramos-ln-folder-title {
+  font-size: 11pt;
+  font-weight: normal;
+  padding: 0;
+  color: inherit;
+}
+
+/* The scroll bar: thin, in the text's colour. */
+.caramos-ln-window scrollbar {
+  background-color: transparent;
+  border: none;
+}
+
+.caramos-ln-window scrollbar slider {
+  min-width: 6px;
+  border-radius: 3px;
+  border: none;
+  background-color: rgba(0, 0, 0, 0.28);
+}
+
+.caramos-ln-window.dark scrollbar slider {
+  background-color: rgba(255, 255, 255, 0.28);
+}
+
+/* No dashed line where the list can scroll further (GTK's undershoot), no glow at its ends. */
+.caramos-ln-window scrolledwindow undershoot.top,
+.caramos-ln-window scrolledwindow undershoot.bottom,
+.caramos-ln-window scrolledwindow overshoot.top,
+.caramos-ln-window scrolledwindow overshoot.bottom {
+  background: none;
+  box-shadow: none;
+}

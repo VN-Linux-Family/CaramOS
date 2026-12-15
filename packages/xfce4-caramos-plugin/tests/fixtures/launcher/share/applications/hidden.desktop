@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Ẩn
+Exec=true
+Icon=hidden
+Categories=Utility;
+NoDisplay=true

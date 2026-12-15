@@ -24,7 +24,7 @@ help:
 tree:
 	rm -rf '$(TREE)'
 	mkdir -p '$(TREE)'
-	cp -a debian src data tests '$(TREE)/'
+	cp -a debian src data po tests '$(TREE)/'
 
 source: tree
 	cd '$(TREE)' && dpkg-buildpackage -S -d -us -uc

@@ -75,6 +75,24 @@ mẫu đối chiếu, nhưng plugin 2.0.0 không chạy nó. Gói này vẫn ph�
 Giữ nguyên tên D-Bus `net.vietnamlinuxfamily.caramos.ControlCenter`, giao diện `org.gtk.Actions` với hai action `osd`
 (tham số `output` hoặc `input`) và `toggle`.
 
+### Khi dùng một giao diện của CaramOS Looks
+
+Từ bản 2.2.0, Control Center đọc `~/.config/caramos/look/active.json` (`src/control-center/cc-look.c`) và theo dõi tệp
+này. Chỉ tính là đang dùng giao diện khi có `/usr/share/caramos-ota/customize/engine.py` và `restore` không phải
+`true`. Giao diện CaramOS cổ điển có `restore: true`, nên khi đó mọi thứ giữ như cũ.
+
+- Ô Chế độ tối lấy `variant` của giao diện. Bấm vào thì chạy
+  `python3 -I /usr/share/caramos-ota/customize/engine.py variant dark|light` trong phiên riêng, và ô chờ tới khi lệnh
+  xong. Control Center không tự ghi theme, icon, theme cửa sổ hay hình nền.
+- "Theo chủ đề" của màu nhấn lấy `accent` trong `modules/control-center/<use>/module.json` của giao diện.
+- `control-center.use = "quick"` (Cài đặt nhanh của giao diện CaramOS mới): ô bật tắt lên đầu, rồi các thanh trượt, ổ
+  USB, ngày và ngày âm ở cuối; bảng cách mép màn hình và thanh tác vụ 8 px.
+- `clock.format = "date-lunar"`: đồng hồ hiện "16/12  8/11 âm", ngày âm nhạt hơn; mùng 1 và rằm màu cam (cả trong
+  lịch tháng). Giờ chuyển sang đầu nút trạng thái.
+
+Không có trình quản lý cửa sổ ghép hình (compositor) thì cửa sổ của Control Center có class `caramos-cc-solid`, để
+style của giao diện tô nền đặc cho bảng.
+
 ## Dùng
 
 ```bash

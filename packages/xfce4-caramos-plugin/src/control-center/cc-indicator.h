@@ -35,7 +35,8 @@ typedef void (*CcIndicatorClicked) (CcIndicator *indicator, guint32 time, gpoint
  * it follows. */
 GtkWidget *cc_indicator_new (CcBackends *backends, CcIndicatorClicked on_click, gpointer user_data);
 
-/* Shows the state of the backends now (done by itself on each of their changes). */
+/* Shows the state of the backends now (done by itself on each of their changes). Under the new CaramOS look's date
+ * pill (cc_look_date_lunar) the time comes first: the clock calls this every minute. */
 void cc_indicator_update (CcIndicator *indicator);
 
 /* The button's rectangle on the screen; FALSE while it has no window. */

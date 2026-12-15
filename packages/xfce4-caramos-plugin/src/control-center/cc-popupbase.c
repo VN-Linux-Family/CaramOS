@@ -27,6 +27,8 @@ typedef struct
   gboolean grabbed;
   guint retry_id;
   gint64 hidden_at; /* monotonic microseconds */
+  int edge, gap;    /* CC_POPUP_EDGE and CC_POPUP_GAP unless cc_card_popup_set_margins */
+  GdkScreen *screen; /* whose "composited-changed" marks the window .caramos-cc-solid */
 } CcCardPopupPrivate;
 
 G_DEFINE_TYPE_WITH_PRIVATE (CcCardPopup, cc_card_popup, GTK_TYPE_WINDOW)
@@ -34,7 +36,28 @@ G_DEFINE_TYPE_WITH_PRIVATE (CcCardPopup, cc_card_popup, GTK_TYPE_WINDOW)
 static int
 default_left (CcCardPopup *popup, const GdkRectangle *area, int width)
 {
-  return area->x + area->width - CC_POPUP_EDGE - width;
+  return area->x + area->width - cc_card_popup_edge (popup) - width;
+}
+
+int
+cc_card_popup_edge (CcCardPopup *popup)
+{
+  CcCardPopupPrivate *priv = cc_card_popup_get_instance_private (popup);
+
+  return priv->edge;
+}
+
+void
+cc_card_popup_set_margins (CcCardPopup *popup, int edge, int gap)
+{
+  CcCardPopupPrivate *priv = cc_card_popup_get_instance_private (popup);
+
+  if (priv->edge == edge && priv->gap == gap)
+    return;
+  priv->edge = edge;
+  priv->gap = gap;
+  if (gtk_widget_get_visible (GTK_WIDGET (popup)))
+    cc_card_popup_place (popup);
 }
 
 int
@@ -64,9 +87,9 @@ cc_card_popup_place (CcCardPopup *popup)
   /* The monitor's geometry, not its work area, as popupbase.py: the card lines up with the screen's edge, where the
    * right island ends, also when a panel at the side reserves room. */
   gdk_monitor_get_geometry (monitor, &geometry);
-  top = priv->has_anchor ? priv->anchor.y : geometry.y + geometry.height - 48 + CC_POPUP_EDGE;
+  top = priv->has_anchor ? priv->anchor.y : geometry.y + geometry.height - 48 + priv->edge;
   gtk_window_get_size (GTK_WINDOW (popup), &width, &height);
-  gtk_window_move (GTK_WINDOW (popup), cc_card_popup_left (popup, &geometry, width), top - CC_POPUP_GAP - height);
+  gtk_window_move (GTK_WINDOW (popup), cc_card_popup_left (popup, &geometry, width), top - priv->gap - height);
 }
 
 static void
@@ -275,9 +298,24 @@ on_grab_broken (GtkWidget *widget, GdkEvent *event, gpointer user_data)
   return FALSE;
 }
 
+/* Without xfwm4's compositor a see-through card comes out over black: a look's style (CaramOS Looks' quick settings)
+ * fills it with a solid colour on .caramos-cc-solid. CaramOS's own style has no such rule. */
+static void
+update_solid (GdkScreen *screen, gpointer user_data)
+{
+  cc_set_class (GTK_WIDGET (user_data), "caramos-cc-solid", !gdk_screen_is_composited (screen));
+}
+
 static void
 cc_card_popup_dispose (GObject *object)
 {
+  CcCardPopupPrivate *priv = cc_card_popup_get_instance_private (CC_CARD_POPUP (object));
+
+  if (priv->screen != NULL)
+    {
+      g_signal_handlers_disconnect_by_data (priv->screen, object);
+      priv->screen = NULL;
+    }
   release_grab (CC_CARD_POPUP (object));
   G_OBJECT_CLASS (cc_card_popup_parent_class)->dispose (object);
 }
@@ -317,6 +355,11 @@ cc_card_popup_init (CcCardPopup *popup)
   /* The card fills the window, which is transparent outside the card's round corners. */
   priv->card = cc_styled (gtk_box_new (GTK_ORIENTATION_VERTICAL, 8), "caramos-cc-card", NULL);
   gtk_container_add (GTK_CONTAINER (popup), priv->card);
+  priv->edge = CC_POPUP_EDGE;
+  priv->gap = CC_POPUP_GAP;
+  priv->screen = gtk_widget_get_screen (widget);
+  g_signal_connect (priv->screen, "composited-changed", G_CALLBACK (update_solid), popup);
+  update_solid (priv->screen, popup);
 }
 
 CcCardPopup *

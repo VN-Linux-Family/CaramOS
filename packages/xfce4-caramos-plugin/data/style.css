@@ -180,6 +180,19 @@ window.caramos-cc {
   color: rgba(60, 60, 60, 0.72);
 }
 
+/* The last lines of the new CaramOS look's quick settings: today, then its lunar date, lighter. */
+.caramos-cc-quick-date {
+  margin-top: 4px;
+  padding: 0 4px;
+  font-weight: 600;
+}
+
+.caramos-cc-quick-lunar {
+  padding: 0 4px;
+  font-size: 0.9em;
+  color: rgba(60, 60, 60, 0.72);
+}
+
 .caramos-cc-tile-active.caramos-cc-simple-tile,
 .caramos-cc-tile-active.caramos-cc-split-tile {
   background-color: @cc_accent;
@@ -392,6 +405,7 @@ window.caramos-cc {
 }
 
 .dark .caramos-cc-tile-subtitle,
+.dark .caramos-cc-quick-lunar,
 .dark .caramos-cc-slider-value,
 .dark .caramos-cc-expand-empty,
 .dark .caramos-cc-detail-key {
@@ -619,6 +633,12 @@ window.caramos-cc {
 /* Mùng 1 and rằm, as Vietnamese wall calendars mark them. */
 .caramos-cc-cal-mark {
   color: #d1493f;
+}
+
+/* Under the new CaramOS look's date pill (clock format date-lunar) they are orange, as in the pill, light or dark
+   (one class more than `.dark .caramos-cc-cal-mark`). */
+.caramos-cc.caramos-cc-look-lunar .caramos-cc-cal-mark {
+  color: #e8930c;
 }
 
 .caramos-cc-cal-other-month .caramos-cc-cal-day-number {

@@ -634,7 +634,7 @@ body_construct_twice_frees_all (void)
       CcBackends *b = cc_control_center_backends (box);
       gpointer objects[] = { b->audio,        b->network,       b->vpn,     b->bluetooth,   b->battery,
                              b->profiles,     b->appearance,    b->night_light, b->notifications, b->taskbar,
-                             b->panel_clock,  b->brightness,    b->ddc,     b->drives,
+                             b->panel_clock,  b->brightness,    b->ddc,     b->drives,      b->look,
                              cc_control_center_popup (box), cc_control_center_clock (box),
                              cc_control_center_indicator (box), cc_control_center_actions (box) };
 
@@ -781,6 +781,115 @@ body_toggle_action_opens_popup (void)
   gtk_widget_destroy (window);
   g_object_unref (bus);
   pump (200);
+  stop_bus ();
+}
+
+/* The first widget under WIDGET (itself included) with the style class CSS_CLASS, or NULL. */
+static GtkWidget *
+find_class (GtkWidget *widget, const char *css_class)
+{
+  GtkWidget *found = NULL;
+
+  if (gtk_style_context_has_class (gtk_widget_get_style_context (widget), css_class))
+    return widget;
+  if (GTK_IS_CONTAINER (widget))
+    {
+      GList *children = gtk_container_get_children (GTK_CONTAINER (widget));
+
+      for (GList *l = children; l != NULL && found == NULL; l = l->next)
+        found = find_class (l->data, css_class);
+      g_list_free (children);
+    }
+  return found;
+}
+
+/* The place of the card's child that is or holds a widget of CSS_CLASS, -1 when none. */
+static int
+card_index (GtkWidget *card, const char *css_class)
+{
+  GList *children = gtk_container_get_children (GTK_CONTAINER (card));
+  int index = -1, i = 0;
+
+  for (GList *l = children; l != NULL; l = l->next, i++)
+    if (find_class (l->data, css_class) != NULL)
+      {
+        index = i;
+        break;
+      }
+  g_list_free (children);
+  return index;
+}
+
+static void
+write_look (const char *fixture)
+{
+  char *from = g_build_filename (FIXTURES_DIR, "look", fixture, NULL);
+  char *dir = under_root ("caramos/look");
+  char *to = g_build_filename (dir, "active.json", NULL);
+  char *text = NULL;
+
+  g_assert_cmpint (g_mkdir_with_parents (dir, 0700), ==, 0);
+  g_assert_true (g_file_get_contents (from, &text, NULL, NULL));
+  g_assert_true (g_file_set_contents (to, text, -1, NULL));
+  g_free (text);
+  g_free (to);
+  g_free (dir);
+  g_free (from);
+}
+
+/* Under the new CaramOS look (quick settings, the date pill) the popup has the tiles first and today at the end, 8 px
+ * from the edges; the clock shows the date and the indicator the time. When CaramOS Looks puts the classic look back,
+ * everything is as before, without a restart. */
+static void
+body_look_quick_settings (void)
+{
+  GtkWidget *box, *window, *card, *clock_label, *time;
+  CcPopup *popup;
+  const char *text;
+
+  start_bus (FALSE);
+  g_setenv ("CARAMOS_CC_LOOKS_DIR", FIXTURES_DIR "/look/customize", TRUE);
+  write_look ("quick-dark.json");
+  window = make_control_center (&box);
+  popup = cc_control_center_popup (box);
+  card = cc_card_popup_card (CC_CARD_POPUP (popup));
+  clock_label = gtk_bin_get_child (GTK_BIN (cc_control_center_clock (box)));
+  time = find_class (GTK_WIDGET (cc_control_center_indicator (box)), "caramos-cc-panel-time");
+  g_assert_nonnull (time);
+
+  g_assert_true (gtk_style_context_has_class (gtk_widget_get_style_context (GTK_WIDGET (popup)), "caramos-cc-quick"));
+  g_assert_cmpint (card_index (card, "caramos-cc-header"), ==, 0);
+  g_assert_cmpint (card_index (card, "caramos-cc-tile-title"), ==, 1);
+  g_assert_cmpint (card_index (card, "caramos-cc-slider-row"), ==, 6);
+  g_assert_cmpint (card_index (card, "caramos-cc-drives"), ==, 10);
+  g_assert_cmpint (card_index (card, "caramos-cc-quick-date"), ==, 11);
+  g_assert_cmpint (card_index (card, "caramos-cc-quick-lunar"), ==, 12);
+  g_assert_true (gtk_widget_get_visible (find_class (card, "caramos-cc-quick-date")));
+  g_assert_cmpint (cc_card_popup_edge (CC_CARD_POPUP (popup)), ==, 8);
+  /* The C locale: "16/12  7/11", no "âm", no time. */
+  text = gtk_label_get_text (GTK_LABEL (clock_label));
+  g_assert_nonnull (strchr (text, '/'));
+  g_assert_null (strchr (text, ':'));
+  g_assert_true (gtk_widget_get_visible (time));
+  g_assert_nonnull (strchr (gtk_label_get_text (GTK_LABEL (time)), ':'));
+  /* Dark mode is the look's. */
+  g_assert_true (cc_appearance_is_dark (cc_control_center_backends (box)->appearance));
+
+  write_look ("restore.json");
+  g_assert_true (WAIT (!cc_look_active (cc_control_center_backends (box)->look)));
+  g_assert_false (gtk_style_context_has_class (gtk_widget_get_style_context (GTK_WIDGET (popup)), "caramos-cc-quick"));
+  g_assert_cmpint (card_index (card, "caramos-cc-header"), ==, 0);
+  g_assert_cmpint (card_index (card, "caramos-cc-drives"), ==, 1);
+  g_assert_cmpint (card_index (card, "caramos-cc-slider-row"), ==, 2);
+  g_assert_cmpint (card_index (card, "caramos-cc-tile-title"), ==, 6);
+  g_assert_false (gtk_widget_get_visible (find_class (card, "caramos-cc-quick-date")));
+  g_assert_cmpint (cc_card_popup_edge (CC_CARD_POPUP (popup)), ==, CC_POPUP_EDGE);
+  g_assert_nonnull (strchr (gtk_label_get_text (GTK_LABEL (clock_label)), ':'));
+  g_assert_false (gtk_widget_get_visible (time));
+
+  gtk_widget_destroy (window);
+  pump (200);
+  g_unsetenv ("CARAMOS_CC_LOOKS_DIR");
   stop_bus ();
 }
 
@@ -1131,6 +1240,7 @@ main (int argc, char **argv)
   g_test_add_data_func ("/plugin/osd-action-shows-osd", body_osd_action_shows_osd, in_subprocess_with_pulse);
   g_test_add_data_func ("/plugin/osd-without-sound-server", body_osd_without_sound_server, in_subprocess);
   g_test_add_data_func ("/plugin/toggle-action-opens-popup", body_toggle_action_opens_popup, in_subprocess);
+  g_test_add_data_func ("/plugin/look-quick-settings", body_look_quick_settings, in_subprocess);
   g_test_add_data_func ("/plugin/right-click-like-left-click", body_right_click_like_left_click, in_subprocess);
   g_test_add_data_func ("/plugin/clock-opens-calendar", body_clock_opens_calendar, in_subprocess);
   g_test_add_data_func ("/plugin/power-menu-asks-before-restart", body_power_menu_asks_before_restart,

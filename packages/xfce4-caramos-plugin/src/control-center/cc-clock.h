@@ -18,6 +18,7 @@
 
 #include <gtk/gtk.h>
 
+#include "cc-look.h"
 #include "cc-panelclock.h"
 
 G_BEGIN_DECLS
@@ -26,9 +27,15 @@ G_BEGIN_DECLS
 G_DECLARE_FINAL_TYPE (CcClock, cc_clock, CC, CLOCK, GtkButton)
 
 typedef void (*CcClockClicked) (CcClock *clock, guint32 time, gpointer user_data);
+typedef void (*CcClockTicked) (CcClock *clock, gpointer user_data);
 
-/* ON_CLICK is called on each button release (TIME is the event's). The clock keeps a reference to PANEL_CLOCK. */
-GtkWidget *cc_clock_new (CcPanelClock *panel_clock, CcClockClicked on_click, gpointer user_data);
+/* ON_CLICK is called on each button release (TIME is the event's). The clock keeps a reference to PANEL_CLOCK and
+ * LOOK (NULL: none): under a look whose clock is "date-lunar" it shows the date pill (cc_look_date_pill_markup) in
+ * place of the time; its tooltip stays the same. */
+GtkWidget *cc_clock_new (CcPanelClock *panel_clock, CcLook *look, CcClockClicked on_click, gpointer user_data);
+
+/* ON_TICK is called after each update (every minute, after waking up, when the look changes). */
+void cc_clock_set_tick_handler (CcClock *clock, CcClockTicked on_tick, gpointer user_data);
 
 /* Sets the text and tooltip for now (done by itself every minute and after the computer wakes up). */
 void cc_clock_update (CcClock *clock);

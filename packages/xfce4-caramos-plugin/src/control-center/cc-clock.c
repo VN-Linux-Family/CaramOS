@@ -21,6 +21,9 @@ struct _CcClock
   GtkButton parent_instance;
 
   CcPanelClock *panel_clock;
+  CcLook *look;
+  CcClockTicked on_tick;
+  gpointer tick_data;
   CcClockClicked on_click;
   gpointer user_data;
   GtkWidget *label;
@@ -57,7 +60,17 @@ cc_clock_update (CcClock *clock)
   AtkObject *accessible = gtk_widget_get_accessible (GTK_WIDGET (clock));
   int delay;
 
-  gtk_label_set_text (GTK_LABEL (clock->label), label);
+  /* The new CaramOS look's clock: the date and the lunar date, the time going to the status pill. */
+  if (clock->look != NULL && cc_look_date_lunar (clock->look))
+    {
+      char *markup = cc_look_date_pill_markup (now, clock->language);
+
+      gtk_label_set_markup (GTK_LABEL (clock->label), markup);
+      g_free (markup);
+    }
+  else
+    gtk_label_set_text (GTK_LABEL (clock->label), label);
+  cc_set_class (GTK_WIDGET (clock), "caramos-cc-clock-date", clock->look != NULL && cc_look_date_lunar (clock->look));
   gtk_widget_set_tooltip_text (GTK_WIDGET (clock), text);
   if (accessible != NULL)
     atk_object_set_name (accessible, text);
@@ -72,6 +85,15 @@ cc_clock_update (CcClock *clock)
   g_free (label);
   g_date_free (today);
   g_date_time_unref (now);
+  if (clock->on_tick != NULL)
+    clock->on_tick (clock, clock->tick_data);
+}
+
+void
+cc_clock_set_tick_handler (CcClock *clock, CcClockTicked on_tick, gpointer user_data)
+{
+  clock->on_tick = on_tick;
+  clock->tick_data = user_data;
 }
 
 static void
@@ -180,6 +202,12 @@ cc_clock_dispose (GObject *object)
       g_signal_handlers_disconnect_by_data (clock->panel_clock, clock);
       g_clear_object (&clock->panel_clock);
     }
+  if (clock->look != NULL)
+    {
+      g_signal_handlers_disconnect_by_data (clock->look, clock);
+      g_clear_object (&clock->look);
+    }
+  clock->on_tick = NULL;
   G_OBJECT_CLASS (cc_clock_parent_class)->dispose (object);
 }
 
@@ -216,11 +244,16 @@ cc_clock_init (CcClock *clock)
 }
 
 GtkWidget *
-cc_clock_new (CcPanelClock *panel_clock, CcClockClicked on_click, gpointer user_data)
+cc_clock_new (CcPanelClock *panel_clock, CcLook *look, CcClockClicked on_click, gpointer user_data)
 {
   CcClock *clock = g_object_new (CC_TYPE_CLOCK, NULL);
 
   clock->panel_clock = g_object_ref (panel_clock);
+  if (look != NULL)
+    {
+      clock->look = g_object_ref (look);
+      g_signal_connect_swapped (look, "changed", G_CALLBACK (cc_clock_update), clock);
+    }
   clock->on_click = on_click;
   clock->user_data = user_data;
   cc_clock_update (clock);

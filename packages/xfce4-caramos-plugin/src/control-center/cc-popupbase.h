@@ -55,13 +55,19 @@ void cc_card_popup_hide (CcCardPopup *popup);
 
 int cc_card_popup_left (CcCardPopup *popup, const GdkRectangle *area, int width);
 
+/* The card's distance from the screen's edge (EDGE) and from the panel (GAP): CC_POPUP_EDGE and CC_POPUP_GAP until
+ * set (a look's quick settings leave 8 and 8). An open card moves at once. */
+void cc_card_popup_set_margins (CcCardPopup *popup, int edge, int gap);
+int cc_card_popup_edge (CcCardPopup *popup);
+
 /* The anchor the popup was last shown at; FALSE (RECT untouched) when it was shown without one. */
 gboolean cc_card_popup_get_anchor (CcCardPopup *popup, GdkRectangle *rect);
 
 /* Moves the card above its anchor again (after its content changed size while open). */
 void cc_card_popup_place (CcCardPopup *popup);
 
-/* Marks the dark look on this window only (the CSS has `.dark .caramos-cc-...` rules); never on the screen. */
+/* The window has the class caramos-cc-solid while the screen has no compositor (and follows "composited-changed").
+ * Marks the dark look on this window only (the CSS has `.dark .caramos-cc-...` rules); never on the screen. */
 void cc_card_popup_set_dark (CcCardPopup *popup, gboolean dark);
 
 G_END_DECLS

@@ -1,6 +1,2 @@
 # Text drawing (GTK, Pango) loads fontconfig, which keeps its font cache until the process ends: not ours.
 leak:libfontconfig
-# libxfconf leaks the variants of its property-changed signal handling and keeps its D-Bus connection until exit.
-leak:libxfconf-0
-# The same leak seen from the GDBus worker thread: the messages whose variants libxfconf keeps.
-leak:g_dbus_message_new_from_blob

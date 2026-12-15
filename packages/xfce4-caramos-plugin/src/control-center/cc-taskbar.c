@@ -33,11 +33,27 @@ enum
 };
 static guint signals[N_SIGNALS];
 
+/* The probe found no xfconfd: the object is not available after all. */
+static void
+on_xfconf_gone (gpointer data)
+{
+  CcTaskbar *self = data;
+
+  self->channel = NULL;
+  if (self->xfconf_started)
+    {
+      self->xfconf_started = FALSE;
+      cc_xfconf_stop ();
+    }
+  g_signal_emit (self, signals[SIGNAL_CHANGED], 0);
+}
+
 static void
 cc_taskbar_dispose (GObject *object)
 {
   CcTaskbar *self = CC_TASKBAR (object);
 
+  cc_xfconf_unwatch (on_xfconf_gone, self);
   self->channel = NULL;
   if (self->xfconf_started)
     {
@@ -62,6 +78,7 @@ cc_taskbar_init (CcTaskbar *self)
     return;
   self->xfconf_started = TRUE;
   self->channel = xfconf_channel_get (CHANNEL);
+  cc_xfconf_watch (on_xfconf_gone, self);
 }
 
 CcTaskbar *

@@ -42,7 +42,6 @@ struct _CcAppearance
   gboolean xfconf_started;
   XfconfChannel *xsettings, *xfwm4, *desktop;
   GSettings *portal, *accent_settings;
-  gulong xsettings_id, accent_id;
   char *wallpapers_dir;
   char **themes_dirs;
 };
@@ -293,11 +292,28 @@ settings_if_installed (GSettingsSchemaSource *source, const char *schema)
   return settings;
 }
 
+/* The probe found no xfconfd: the theme is not ours to switch after all. */
+static void
+on_xfconf_gone (gpointer data)
+{
+  CcAppearance *self = data;
+
+  g_signal_handlers_disconnect_by_data (self->xsettings, self);
+  self->xsettings = self->xfwm4 = self->desktop = NULL;
+  if (self->xfconf_started)
+    {
+      self->xfconf_started = FALSE;
+      cc_xfconf_stop ();
+    }
+  g_signal_emit (self, signals[SIGNAL_CHANGED], 0);
+}
+
 static void
 cc_appearance_dispose (GObject *object)
 {
   CcAppearance *self = CC_APPEARANCE (object);
 
+  cc_xfconf_unwatch (on_xfconf_gone, self);
   if (self->xsettings != NULL)
     g_signal_handlers_disconnect_by_data (self->xsettings, self);
   if (self->accent_settings != NULL)
@@ -356,13 +372,13 @@ cc_appearance_new_with_paths (const char *styles_file, const char *const *themes
       self->xsettings = xfconf_channel_get ("xsettings");
       self->xfwm4 = xfconf_channel_get ("xfwm4");
       self->desktop = xfconf_channel_get ("xfce4-desktop");
-      self->xsettings_id
-          = g_signal_connect (self->xsettings, "property-changed", G_CALLBACK (on_xsettings_changed), self);
+      g_signal_connect (self->xsettings, "property-changed", G_CALLBACK (on_xsettings_changed), self);
+      cc_xfconf_watch (on_xfconf_gone, self);
     }
   self->portal = settings_if_installed (source, PORTAL_SCHEMA);
   self->accent_settings = settings_if_installed (source, ACCENT_SCHEMA);
   if (self->accent_settings != NULL)
-    self->accent_id = g_signal_connect (self->accent_settings, "changed", G_CALLBACK (on_accent_changed), self);
+    g_signal_connect (self->accent_settings, "changed", G_CALLBACK (on_accent_changed), self);
   return self;
 }
 

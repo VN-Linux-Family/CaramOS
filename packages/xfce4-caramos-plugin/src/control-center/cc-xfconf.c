@@ -14,46 +14,108 @@
 #include "cc-xfconf.h"
 
 #define XFCONF_NAME "org.xfce.Xfconf"
+#define DBUS_NAME "org.freedesktop.DBus"
+#define DBUS_PATH "/org/freedesktop/DBus"
+#define CALL_TIMEOUT_MS 10000
 
-/* TRUE when xfconfd runs on the session bus or the bus can start it. libxfconf connects lazily, so xfconf_init
- * succeeds without a daemon and every later call then fails quietly. Both questions go to the bus daemon only: nothing
- * is started and no process is waited for. */
-static gboolean
-xfconfd_reachable (void)
+/* What the one process-wide probe found. While it is pending the backends treat xfconf as available, as the Python
+ * did. Only a definite "no such service, and none to start" makes them unavailable; a bus that is slow or an error
+ * leaves them available. */
+typedef enum
 {
-  GDBusConnection *connection = g_bus_get_sync (G_BUS_TYPE_SESSION, NULL, NULL);
-  GVariant *answer;
-  gboolean found = FALSE;
+  PROBE_IDLE,
+  PROBE_PENDING,
+  PROBE_AVAILABLE,
+  PROBE_ABSENT
+} ProbeState;
 
-  if (connection == NULL)
-    return FALSE;
-  answer = g_dbus_connection_call_sync (connection, "org.freedesktop.DBus", "/org/freedesktop/DBus",
-                                        "org.freedesktop.DBus", "NameHasOwner", g_variant_new ("(s)", XFCONF_NAME),
-                                        G_VARIANT_TYPE ("(b)"), G_DBUS_CALL_FLAGS_NONE, 1000, NULL, NULL);
+static ProbeState probe_state = PROBE_IDLE;
+
+typedef struct
+{
+  CcXfconfGone func;
+  gpointer data;
+} Watcher;
+
+static GSList *watchers;
+
+static void
+probe_done (gboolean absent)
+{
+  GSList *copy = watchers;
+
+  probe_state = absent ? PROBE_ABSENT : PROBE_AVAILABLE;
+  watchers = NULL;
+  for (GSList *l = copy; l != NULL; l = l->next)
+    {
+      Watcher *watcher = l->data;
+
+      if (absent)
+        watcher->func (watcher->data);
+      g_free (watcher);
+    }
+  g_slist_free (copy);
+}
+
+static void
+on_activatable (GObject *source, GAsyncResult *result, gpointer user_data)
+{
+  GVariant *answer = g_dbus_connection_call_finish (G_DBUS_CONNECTION (source), result, NULL);
+  gboolean found = TRUE; /* an error is not an answer */
+
   if (answer != NULL)
     {
-      g_variant_get (answer, "(b)", &found);
+      GVariantIter *names;
+      const char *name;
+
+      found = FALSE;
+      g_variant_get (answer, "(as)", &names);
+      while (!found && g_variant_iter_next (names, "&s", &name))
+        found = strcmp (name, XFCONF_NAME) == 0;
+      g_variant_iter_free (names);
       g_variant_unref (answer);
     }
-  if (!found)
-    {
-      answer = g_dbus_connection_call_sync (connection, "org.freedesktop.DBus", "/org/freedesktop/DBus",
-                                            "org.freedesktop.DBus", "ListActivatableNames", NULL,
-                                            G_VARIANT_TYPE ("(as)"), G_DBUS_CALL_FLAGS_NONE, 1000, NULL, NULL);
-      if (answer != NULL)
-        {
-          GVariantIter *names;
-          const char *name;
+  probe_done (!found);
+}
 
-          g_variant_get (answer, "(as)", &names);
-          while (!found && g_variant_iter_next (names, "&s", &name))
-            found = strcmp (name, XFCONF_NAME) == 0;
-          g_variant_iter_free (names);
-          g_variant_unref (answer);
-        }
+static void
+on_has_owner (GObject *source, GAsyncResult *result, gpointer user_data)
+{
+  GDBusConnection *connection = G_DBUS_CONNECTION (source);
+  GVariant *answer = g_dbus_connection_call_finish (connection, result, NULL);
+  gboolean owned = TRUE; /* an error is not an answer */
+
+  if (answer != NULL)
+    {
+      g_variant_get (answer, "(b)", &owned);
+      g_variant_unref (answer);
     }
+  if (owned)
+    {
+      probe_done (FALSE);
+      return;
+    }
+  /* Not running now: it is fine when the bus can start it, as it does on the first use. */
+  g_dbus_connection_call (connection, DBUS_NAME, DBUS_PATH, DBUS_NAME, "ListActivatableNames", NULL,
+                          G_VARIANT_TYPE ("(as)"), G_DBUS_CALL_FLAGS_NONE, CALL_TIMEOUT_MS, NULL, on_activatable,
+                          NULL);
+}
+
+static void
+on_bus (GObject *source, GAsyncResult *result, gpointer user_data)
+{
+  GDBusConnection *connection = g_bus_get_finish (result, NULL);
+
+  if (connection == NULL)
+    {
+      /* No session bus at all: nothing to ask xfconfd on. */
+      probe_done (TRUE);
+      return;
+    }
+  g_dbus_connection_call (connection, DBUS_NAME, DBUS_PATH, DBUS_NAME, "NameHasOwner",
+                          g_variant_new ("(s)", XFCONF_NAME), G_VARIANT_TYPE ("(b)"), G_DBUS_CALL_FLAGS_NONE,
+                          CALL_TIMEOUT_MS, NULL, on_has_owner, NULL);
   g_object_unref (connection);
-  return found;
 }
 
 gboolean
@@ -61,18 +123,58 @@ cc_xfconf_start (const char *what)
 {
   GError *error = NULL;
 
-  if (xfconf_init (&error))
+  if (probe_state == PROBE_ABSENT)
+    return FALSE;
+  if (!xfconf_init (&error))
     {
-      if (xfconfd_reachable ())
-        return TRUE;
-      xfconf_shutdown ();
-      g_message ("xfconf (%s): xfconfd is not on the session bus", what);
+      /* Only a message, not a warning: a missing xfconfd is a state the backends handle. */
+      g_message ("xfconf (%s): %s", what, error != NULL ? error->message : "failed");
+      g_clear_error (&error);
       return FALSE;
     }
-  /* Only a message, not a warning: a missing xfconfd is a state the backends handle. */
-  g_message ("xfconf (%s): %s", what, error != NULL ? error->message : "failed");
-  g_clear_error (&error);
-  return FALSE;
+  /* libxfconf connects lazily, so xfconf_init succeeds without a daemon and later calls fail quietly: ask the bus
+   * daemon, once, in the background. */
+  if (probe_state == PROBE_IDLE)
+    {
+      probe_state = PROBE_PENDING;
+      g_bus_get (G_BUS_TYPE_SESSION, NULL, on_bus, NULL);
+    }
+  return TRUE;
+}
+
+gboolean
+cc_xfconf_probe_done (void)
+{
+  return probe_state == PROBE_AVAILABLE || probe_state == PROBE_ABSENT;
+}
+
+void
+cc_xfconf_watch (CcXfconfGone func, gpointer data)
+{
+  Watcher *watcher;
+
+  if (probe_state != PROBE_PENDING)
+    return;
+  watcher = g_new0 (Watcher, 1);
+  watcher->func = func;
+  watcher->data = data;
+  watchers = g_slist_prepend (watchers, watcher);
+}
+
+void
+cc_xfconf_unwatch (CcXfconfGone func, gpointer data)
+{
+  for (GSList *l = watchers; l != NULL; l = l->next)
+    {
+      Watcher *watcher = l->data;
+
+      if (watcher->func == func && watcher->data == data)
+        {
+          g_free (watcher);
+          watchers = g_slist_delete_link (watchers, l);
+          return;
+        }
+    }
 }
 
 void
@@ -97,9 +199,10 @@ cc_xfconf_ints (XfconfChannel *channel, const char *property)
         number = g_value_get_int (value);
       else if (G_VALUE_HOLDS_UINT (value))
         number = (int) g_value_get_uint (value);
-      else if (G_VALUE_HOLDS_INT64 (value))
+      else if (G_VALUE_HOLDS_INT64 (value) && g_value_get_int64 (value) >= G_MININT
+               && g_value_get_int64 (value) <= G_MAXINT)
         number = (int) g_value_get_int64 (value);
-      else if (G_VALUE_HOLDS_UINT64 (value))
+      else if (G_VALUE_HOLDS_UINT64 (value) && g_value_get_uint64 (value) <= G_MAXINT)
         number = (int) g_value_get_uint64 (value);
       else
         continue;

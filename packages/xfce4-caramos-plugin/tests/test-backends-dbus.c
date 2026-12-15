@@ -7,10 +7,10 @@
  * Public License as published by the Free Software Foundation; either version 2 of the License, or (at your
  * option) any later version.
  *
- * Each test runs in a subprocess with a private session bus (GTestDBus), so that libxfconf's connection and
- * GSettings' schema source start afresh. Tests that need xfconf start the real xfconfd on that bus, with its files in
- * a temporary folder; they write the "other process" side with xfconf-query, as the panel and Xfce's settings dialogs
- * do. They are skipped when xfconfd is not installed. No display is needed.
+ * Each test runs in a subprocess with a private session bus (a dbus-daemon the test starts, see start_bus), so that
+ * libxfconf's connection and GSettings' schema source start afresh. Tests that need xfconf start the real xfconfd on
+ * that bus, with its files in a temporary folder; they write the "other process" side with xfconf-query, as the panel
+ * and Xfce's settings dialogs do. They are skipped when xfconfd is not installed. No display is needed.
  */
 
 #include <gio/gio.h>
@@ -29,6 +29,23 @@
 #include "cc-taskbar.h"
 #include "cc-text.h"
 #include "cc-util.h"
+#include "cc-xfconf.h"
+
+/* ---- leak suppressions ---- */
+
+#if defined(__SANITIZE_ADDRESS__)
+/* Only this test binary has them, and only for what libxfconf does with the property-changed signals it receives: its
+ * handler (a closure the GDBus signal emission calls) allocates variants and structures that it keeps for ever, and
+ * the GDBus message they point into. Both frames below are in that path. libxfconf has no symbols here, so a frame of
+ * its own cannot be named, and its module as a whole would hide our own leaks: with these two, a result of
+ * xfconf_channel_get_string or _arrayv that an object forgets to free is still reported (checked: see the fix
+ * report). A leak inside one of our signal handlers has the closure frame too and is not covered. */
+const char *
+__lsan_default_suppressions (void)
+{
+  return "leak:g_closure_invoke\nleak:g_dbus_message_new_from_blob\n";
+}
+#endif
 
 /* ---- environment ---- */
 
@@ -46,6 +63,7 @@ find_xfconfd (void)
 
 static char *tmp_root;
 static GPid bus_pid;
+static gboolean xfconf_held;
 
 static void
 remove_tree (const char *path)
@@ -154,11 +172,24 @@ start_bus (gboolean with_xfconfd)
   g_free (config);
   g_free (data);
   g_free (cache);
+  if (with_xfconfd)
+    {
+      /* The panel has started libxfconf before the Control Center is loaded, and keeps it: hold such a reference,
+       * so that an object's own xfconf_shutdown does not destroy the channels and with them any handler it forgot
+       * to disconnect. */
+      g_assert_true (xfconf_init (NULL));
+      xfconf_held = TRUE;
+    }
 }
 
 static void
 stop_bus (void)
 {
+  if (xfconf_held)
+    {
+      xfconf_held = FALSE;
+      xfconf_shutdown ();
+    }
   /* xfconfd leaves when its bus does; wait for the bus so that nothing writes to tmp_root after it is removed. */
   kill (bus_pid, SIGTERM);
   waitpid (bus_pid, NULL, 0);
@@ -346,6 +377,62 @@ pump_until (const int *counter, int at_least)
   return *counter >= at_least;
 }
 
+/* Runs the main loop until the probe of cc-xfconf.c has its answer (FALSE after 10 s). */
+static gboolean
+pump_probe (void)
+{
+  gint64 end = g_get_monotonic_time () + 10 * G_USEC_PER_SEC;
+
+  while (!cc_xfconf_probe_done () && g_get_monotonic_time () < end)
+    {
+      g_main_context_iteration (NULL, FALSE);
+      g_usleep (2000);
+    }
+  return cc_xfconf_probe_done ();
+}
+
+static void
+on_sentinel (XfconfChannel *channel, const char *property, const GValue *value, int *seen)
+{
+  if (g_strcmp0 (property, "/sentinel") == 0)
+    (*seen)++;
+}
+
+/* Returns when everything another process wrote to CHANNEL so far has reached this process: the daemon sends its
+ * signals in order, so the one for a sentinel property comes after the ones before it. Use it instead of a fixed wait
+ * before an assertion that nothing happened. */
+static void
+sync_events (const char *channel)
+{
+  static int round;
+  XfconfChannel *xfconf = xfconf_channel_get (channel);
+  char *value = g_strdup_printf ("%d", ++round);
+  int seen = 0;
+  gulong id = g_signal_connect (xfconf, "property-changed", G_CALLBACK (on_sentinel), &seen);
+
+  put (channel, "/sentinel", "string", value);
+  g_assert_true (pump_until (&seen, 1));
+  g_signal_handler_disconnect (xfconf, id);
+  g_free (value);
+}
+
+/* Waits (up to 10 s) until PROPERTY reads EXPECTED, for a change a backend makes in answer to an event. */
+static void
+wait_get (const char *channel, const char *property, const char *expected)
+{
+  gint64 end = g_get_monotonic_time () + 10 * G_USEC_PER_SEC;
+  char *value = get (channel, property);
+
+  while (strcmp (value, expected) != 0 && g_get_monotonic_time () < end)
+    {
+      g_free (value);
+      pump (50);
+      value = get (channel, property);
+    }
+  g_assert_cmpstr (value, ==, expected);
+  g_free (value);
+}
+
 static void
 count_changes (gpointer object, int *counter)
 {
@@ -388,28 +475,50 @@ in_subprocess_with_xfconfd (gconstpointer data)
 static void
 body_without_xfconfd (void)
 {
+  const char *dirs[] = { "/nonexistent", NULL };
+  char *styles = g_build_filename (FIXTURES_DIR, "30_caramos.styles", NULL);
   CcAppearance *appearance;
-  CcNotifications *notifications;
+  CcNotifications *notifications, *late;
   CcTaskbar *taskbar;
   CcPanelClock *clock;
   CcEventSounds *sounds;
+  int appearance_changes = 0, notifications_changes = 0, taskbar_changes = 0, clock_changes = 0;
   char *text;
 
   start_bus (FALSE);
   /* No xfconfd on the bus, and none of our schemas installed. */
-  appearance = cc_appearance_new ();
+  appearance = cc_appearance_new_with_paths (styles, dirs, "/nonexistent");
   notifications = cc_notifications_new ();
   taskbar = cc_taskbar_new ();
   clock = cc_panel_clock_new ();
   sounds = cc_event_sounds_new ();
+  g_signal_connect (appearance, "changed", G_CALLBACK (count_changes), &appearance_changes);
+  g_signal_connect (notifications, "changed", G_CALLBACK (count_changes), &notifications_changes);
+  g_signal_connect (taskbar, "changed", G_CALLBACK (count_changes), &taskbar_changes);
+  g_signal_connect (clock, "changed", G_CALLBACK (count_changes), &clock_changes);
 
+  /* While the probe is pending, as the Python did, they count as available. */
+  g_assert_true (cc_appearance_available (appearance));
+  g_assert_true (cc_notifications_available (notifications));
+
+  /* The bus daemon answers in the main loop: no xfconfd, and none to start. */
+  g_assert_true (pump_probe ());
   g_assert_false (cc_appearance_available (appearance));
+  g_assert_false (cc_notifications_available (notifications));
+  g_assert_cmpint (appearance_changes, ==, 1);
+  g_assert_cmpint (notifications_changes, ==, 1);
+  g_assert_cmpint (taskbar_changes, ==, 1);
+  g_assert_cmpint (clock_changes, ==, 0); /* it showed nothing, and shows nothing */
+  /* An object made later is unavailable at once. */
+  late = cc_notifications_new ();
+  g_assert_false (cc_notifications_available (late));
+  g_object_unref (late);
+
   g_assert_false (cc_appearance_is_dark (appearance));
   text = cc_appearance_gtk_theme (appearance);
   g_assert_cmpstr (text, ==, "");
   g_free (text);
   cc_appearance_set_dark (appearance, TRUE);
-  g_assert_false (cc_notifications_available (notifications));
   g_assert_false (cc_notifications_quiet (notifications));
   cc_notifications_set_quiet (notifications, TRUE);
   g_assert_null (cc_taskbar_get_alignment (taskbar));
@@ -435,6 +544,7 @@ body_without_xfconfd (void)
   g_object_unref (taskbar);
   g_object_unref (clock);
   g_object_unref (sounds);
+  g_free (styles);
   stop_bus ();
 }
 
@@ -501,7 +611,8 @@ holds_string (XfconfChannel *channel, const char *property)
 static void
 on_xsettings (XfconfChannel *channel, const char *property, const GValue *value, GPtrArray *seen)
 {
-  g_ptr_array_add (seen, g_strdup (property));
+  if (g_strcmp0 (property, "/sentinel") != 0)
+    g_ptr_array_add (seen, g_strdup (property));
 }
 
 static void
@@ -550,6 +661,9 @@ body_appearance_set_dark_writes (void)
   xsettings = xfconf_channel_get ("xsettings");
   g_signal_connect (xsettings, "property-changed", G_CALLBACK (on_xsettings), seen);
   g_assert_true (cc_appearance_available (appearance));
+  /* The probe finds xfconfd: it stays available. */
+  g_assert_true (pump_probe ());
+  g_assert_true (cc_appearance_available (appearance));
   g_assert_false (cc_appearance_is_dark (appearance));
   text = cc_appearance_gtk_theme (appearance);
   g_assert_cmpstr (text, ==, "Cinnamon-Delight");
@@ -578,7 +692,8 @@ body_appearance_set_dark_writes (void)
   g_assert_true (holds_string (xfconf_channel_get ("xfce4-desktop"),
                                "/backdrop/screen0/monitor0/workspace0/last-image"));
   /* xsettings is written theme, icons, cursor, and the object reports the change. */
-  pump (300);
+  g_assert_true (pump_until (&changes, 1));
+  sync_events ("xsettings");
   g_assert_cmpuint (seen->len, ==, 3);
   g_assert_cmpstr (g_ptr_array_index (seen, 0), ==, "/Net/ThemeName");
   g_assert_cmpstr (g_ptr_array_index (seen, 1), ==, "/Net/IconThemeName");
@@ -598,7 +713,7 @@ body_appearance_set_dark_writes (void)
 
   /* Icons and a cursor the user picked stay, a wallpaper that is not ours too. */
   put ("xsettings", "/Net/IconThemeName", "string", "Mint-Y");
-  pump (300); /* the daemon tells our channel */
+  sync_events ("xsettings"); /* the daemon tells our channel */
   xfconf_channel_set_string (xsettings, "/Gtk/CursorThemeName", "Adwaita");
   cc_appearance_set_dark (appearance, TRUE);
   assert_get ("xsettings", "/Net/IconThemeName", "Mint-Y");
@@ -607,6 +722,7 @@ body_appearance_set_dark_writes (void)
   assert_get ("xfce4-desktop", "/backdrop/screen0/monitor1/workspace0/last-image", "/home/u/cat.jpg");
 
   /* A wallpaper file that is missing is not set. */
+  sync_events ("xsettings"); /* the writes of the click before are done (libxfconf cancels one still pending) */
   g_assert_cmpint (g_unlink (light_file), ==, 0);
   cc_appearance_set_dark (appearance, FALSE);
   assert_get ("xfce4-desktop", "/backdrop/screen0/monitor0/workspace0/last-image", wall_dark);
@@ -646,8 +762,21 @@ body_appearance_set_dark_writes (void)
   }
   g_assert_cmpint (changes, >=, 5);
 
-  g_object_unref (settings);
+  /* Disposed: no handler is left on the xsettings channel or on the accent settings. */
   g_object_unref (appearance);
+  changes = 0;
+  put ("xsettings", "/Net/ThemeName", "string", "Adwaita");
+  put ("xsettings", "/Net/IconThemeName", "string", "Adwaita");
+  sync_events ("xsettings");
+  {
+    GSettings *accent = g_settings_new ("net.vietnamlinuxfamily.caramos.control-center");
+
+    g_settings_set_string (accent, "accent-color", "teal");
+    pump (200);
+    g_object_unref (accent);
+  }
+  g_assert_cmpint (changes, ==, 0);
+  g_object_unref (settings);
   g_ptr_array_unref (seen);
   g_free (styles);
   g_free (light_file);
@@ -688,10 +817,19 @@ body_notifications (void)
   notifications = cc_notifications_new ();
   g_signal_connect (notifications, "changed", G_CALLBACK (count_changes), &changes);
   g_assert_true (cc_notifications_available (notifications));
+  g_assert_true (pump_probe ());
+  g_assert_true (cc_notifications_available (notifications)); /* xfconfd is there */
   g_assert_false (cc_notifications_quiet (notifications));
 
   cc_notifications_set_quiet (notifications, TRUE);
   assert_get ("xfce4-notifyd", "/do-not-disturb", "true");
+  {
+    GValue value = G_VALUE_INIT;
+
+    g_assert_true (xfconf_channel_get_property (xfconf_channel_get ("xfce4-notifyd"), "/do-not-disturb", &value));
+    g_assert_true (G_VALUE_HOLDS_BOOLEAN (&value));
+    g_value_unset (&value);
+  }
   g_assert_true (cc_notifications_quiet (notifications));
   g_assert_true (pump_until (&changes, 1));
 
@@ -702,12 +840,13 @@ body_notifications (void)
 
   /* Another property of the channel is not ours. */
   put ("xfce4-notifyd", "/theme", "string", "Default");
-  pump (300);
+  sync_events ("xfce4-notifyd");
   g_assert_cmpint (changes, ==, 2);
   g_object_unref (notifications);
-  /* No handler is left: a change after dispose does nothing (and does not crash). */
+  /* No handler is left: the channel outlives the object (the panel keeps libxfconf), and a change after dispose must
+   * not reach it. A handler left behind would call a freed object. */
   g_free (xq ("-c", "xfce4-notifyd", "-p", "/do-not-disturb", "-s", "true", NULL));
-  pump (300);
+  sync_events ("xfce4-notifyd");
   g_assert_cmpint (changes, ==, 2);
   stop_bus ();
 }
@@ -774,7 +913,16 @@ body_taskbar (void)
   g_assert_cmpuint (spawned->len, ==, 1);
   g_assert_cmpstr (g_ptr_array_index (spawned, 0), ==, "xfce4-panel --restart");
   g_assert_cmpstr (cc_taskbar_get_alignment (taskbar), ==, CC_TASKBAR_LEFT);
-  /* The values are integers, and panel-2's own settings stay. */
+  /* The values are integers (as the panel writes them), and panel-2's own settings stay. */
+  {
+    GPtrArray *items = xfconf_channel_get_arrayv (xfconf_channel_get ("xfce4-panel"), "/panels");
+
+    g_assert_nonnull (items);
+    g_assert_cmpuint (items->len, ==, 2);
+    for (guint i = 0; i < items->len; i++)
+      g_assert_true (G_VALUE_HOLDS_INT (g_ptr_array_index (items, i)));
+    xfconf_array_free (items);
+  }
   assert_ints ("xfce4-panel", "/panels", "1,3");
   assert_ints ("xfce4-panel", "/panels/panel-1/plugin-ids", "1,2");
   assert_ints ("xfce4-panel", "/panels/panel-2/plugin-ids", "2");
@@ -792,7 +940,7 @@ body_taskbar (void)
 
   /* Another layout: unknown, and left alone. */
   put_ints ("xfce4-panel", "/panels", 1, 3, -1);
-  pump (300);
+  sync_events ("xfce4-panel");
   g_assert_null (cc_taskbar_get_alignment (taskbar));
   g_assert_false (cc_taskbar_set_alignment (taskbar, CC_TASKBAR_LEFT));
   g_assert_cmpint (changes, ==, 2);
@@ -873,11 +1021,16 @@ body_panel_clock_added_then_removed (void)
   put_ints ("xfce4-panel", "/panels/panel-3/plugin-ids", 3, 5, 6, -1);
   g_assert_true (pump_until (&record.count, 2));
   g_assert_false (cc_panel_clock_shown (clock));
-  pump (300);
+  sync_events ("xfce4-panel");
   g_assert_cmpint (record.count, ==, 2);
   g_assert_true (record.shown[0]);
   g_assert_false (record.shown[1]);
   g_object_unref (clock);
+  /* Disposed: later changes do not reach it (a handler left behind would call a freed object). */
+  put ("xfce4-panel", "/plugins/plugin-9", "string", "clock");
+  put_ints ("xfce4-panel", "/panels/panel-3/plugin-ids", 3, 5, 6, 9, -1);
+  sync_events ("xfce4-panel");
+  g_assert_cmpint (record.count, ==, 2);
   stop_bus ();
 }
 
@@ -894,7 +1047,7 @@ body_panel_clock_of_the_last_login_removed (void)
   put_ints ("xfce4-panel", "/panels/panel-3/plugin-ids", 3, 5, 6, -1);
   g_assert_true (pump_until (&record.count, 1));
   g_assert_false (cc_panel_clock_shown (clock));
-  pump (300);
+  sync_events ("xfce4-panel");
   g_assert_cmpint (record.count, ==, 1);
   g_assert_false (record.shown[0]);
   g_object_unref (clock);
@@ -911,7 +1064,7 @@ body_panel_clock_waits_for_the_panel (void)
   start_bus (TRUE);
   clock = watch (TRUE, &record);
   put_ints ("xfce4-panel", "/panels/panel-3/plugin-ids", 3, 5, 6, -1);
-  pump (500);
+  sync_events ("xfce4-panel");
   g_assert_true (cc_panel_clock_shown (clock));
   g_assert_cmpint (record.count, ==, 0);
   g_object_unref (clock);
@@ -930,14 +1083,14 @@ body_panel_clock_other_plugins_change_nothing (void)
   put_ints ("xfce4-panel", "/panels/panel-3/plugin-ids", 3, 4, 5, -1);
   put ("xfce4-panel", "/plugins/plugin-10", "string", "separator");
   put_ints ("xfce4-panel", "/panels/panel-2/plugin-ids", 2, 10, -1);
-  pump (500);
+  sync_events ("xfce4-panel");
   g_assert_true (cc_panel_clock_shown (clock));
   drop ("xfce4-panel", "/plugins/plugin-4");
   put_ints ("xfce4-panel", "/panels/panel-3/plugin-ids", 3, 5, -1);
   put ("xfce4-panel", "/plugins/plugin-11", "string", "launcher");
   put_ints ("xfce4-panel", "/panels/panel-1/plugin-ids", 1, 11, -1);
   g_assert_true (pump_until (&record.count, 1));
-  pump (300);
+  sync_events ("xfce4-panel");
   g_assert_false (cc_panel_clock_shown (clock));
   g_assert_cmpint (record.count, ==, 1);
   g_assert_false (record.shown[0]);
@@ -960,13 +1113,13 @@ body_panel_clock_one_of_two_removed (void)
   g_assert_true (cc_panel_clock_shown (clock));
   drop ("xfce4-panel", "/plugins/plugin-4");
   put_ints ("xfce4-panel", "/panels/panel-3/plugin-ids", 3, 5, 6, -1);
-  pump (500);
+  sync_events ("xfce4-panel");
   g_assert_true (cc_panel_clock_shown (clock)); /* the clock of panel 1 is still there */
   drop ("xfce4-panel", "/plugins/plugin-8");
   put_ints ("xfce4-panel", "/panels/panel-1/plugin-ids", 1, -1);
   g_assert_true (pump_until (&record.count, 1));
   g_assert_false (cc_panel_clock_shown (clock));
-  pump (300);
+  sync_events ("xfce4-panel");
   g_assert_cmpint (record.count, ==, 1);
   g_object_unref (clock);
   stop_bus ();
@@ -1006,25 +1159,29 @@ body_event_sounds (void)
   sounds = cc_event_sounds_new ();
   assert_get ("xsettings", "/Gtk/Modules", "canberra-gtk-module");
 
-  /* The switch goes off in another process (Settings Manager): the module leaves the list. */
+  /* The switch goes off in another process (Settings Manager): the module leaves the list, which is a reset and not
+   * an empty string. */
   g_free (xq ("-c", "xsettings", "-p", "/Net/EnableEventSounds", "-s", "false", NULL));
-  pump (500);
-  assert_get ("xsettings", "/Gtk/Modules", "");
+  wait_get ("xsettings", "/Gtk/Modules", "");
+  {
+    XfconfChannel *channel = xfconf_channel_get ("xsettings");
+
+    sync_events ("xsettings");
+    g_assert_false (xfconf_channel_has_property (channel, "/Gtk/Modules"));
+  }
 
   /* The other switch, with a module of someone else's in the list. */
   put ("xsettings", "/Gtk/Modules", "string", "gail");
   put ("xsettings", "/Net/EnableInputFeedbackSounds", "bool", "true");
-  pump (500);
-  assert_get ("xsettings", "/Gtk/Modules", "gail:canberra-gtk-module");
+  wait_get ("xsettings", "/Gtk/Modules", "gail:canberra-gtk-module");
   put ("xsettings", "/Gtk/Modules", "string", "gail:canberra-gtk-module:atk-bridge");
   g_free (xq ("-c", "xsettings", "-p", "/Net/EnableInputFeedbackSounds", "-s", "false", NULL));
-  pump (500);
-  assert_get ("xsettings", "/Gtk/Modules", "gail:atk-bridge");
+  wait_get ("xsettings", "/Gtk/Modules", "gail:atk-bridge");
 
-  /* Disposed: later changes are not applied. */
+  /* Disposed: later changes are not applied (and no handler is left to call a freed object). */
   g_object_unref (sounds);
   g_free (xq ("-c", "xsettings", "-p", "/Net/EnableEventSounds", "-s", "true", NULL));
-  pump (300);
+  sync_events ("xsettings");
   assert_get ("xsettings", "/Gtk/Modules", "gail:atk-bridge");
   stop_bus ();
 }

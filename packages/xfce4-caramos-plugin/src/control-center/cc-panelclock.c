@@ -143,11 +143,32 @@ on_property_changed (XfconfChannel *channel, const char *property, const GValue 
     }
 }
 
+/* The probe found no xfconfd: no clock is known, and the object is not available after all. */
+static void
+on_xfconf_gone (gpointer data)
+{
+  CcPanelClock *self = data;
+  gboolean was_shown = self->shown;
+
+  g_signal_handlers_disconnect_by_data (self->channel, self);
+  self->channel = NULL;
+  g_hash_table_remove_all (self->clocks);
+  self->shown = FALSE;
+  if (self->xfconf_started)
+    {
+      self->xfconf_started = FALSE;
+      cc_xfconf_stop ();
+    }
+  if (was_shown)
+    g_signal_emit (self, signals[SIGNAL_CHANGED], 0);
+}
+
 static void
 cc_panel_clock_dispose (GObject *object)
 {
   CcPanelClock *self = CC_PANEL_CLOCK (object);
 
+  cc_xfconf_unwatch (on_xfconf_gone, self);
   if (self->channel != NULL)
     g_signal_handlers_disconnect_by_data (self->channel, self);
   self->channel = NULL;
@@ -186,6 +207,7 @@ cc_panel_clock_init (CcPanelClock *self)
   self->xfconf_started = TRUE;
   self->channel = xfconf_channel_get (CHANNEL);
   g_signal_connect (self->channel, "property-changed", G_CALLBACK (on_property_changed), self);
+  cc_xfconf_watch (on_xfconf_gone, self);
   /* The Xfce clocks on the taskbar now, as far as the settings tell: the panel shows those it held when it started
    * and those added since, until it removes them. */
   read_clocks (self, self->clocks);

@@ -63,11 +63,27 @@ on_property_changed (XfconfChannel *channel, const char *property, const GValue 
       }
 }
 
+/* The probe found no xfconfd: there is nothing to apply to. */
+static void
+on_xfconf_gone (gpointer data)
+{
+  CcEventSounds *self = data;
+
+  g_signal_handlers_disconnect_by_data (self->channel, self);
+  self->channel = NULL;
+  if (self->xfconf_started)
+    {
+      self->xfconf_started = FALSE;
+      cc_xfconf_stop ();
+    }
+}
+
 static void
 cc_event_sounds_dispose (GObject *object)
 {
   CcEventSounds *self = CC_EVENT_SOUNDS (object);
 
+  cc_xfconf_unwatch (on_xfconf_gone, self);
   if (self->channel != NULL)
     g_signal_handlers_disconnect_by_data (self->channel, self);
   self->channel = NULL;
@@ -93,6 +109,7 @@ cc_event_sounds_init (CcEventSounds *self)
   self->xfconf_started = TRUE;
   self->channel = xfconf_channel_get ("xsettings");
   g_signal_connect (self->channel, "property-changed", G_CALLBACK (on_property_changed), self);
+  cc_xfconf_watch (on_xfconf_gone, self);
   cc_event_sounds_apply (self);
 }
 

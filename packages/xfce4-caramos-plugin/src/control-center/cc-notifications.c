@@ -37,11 +37,28 @@ on_property_changed (XfconfChannel *channel, const char *property, const GValue 
     g_signal_emit (user_data, signals[SIGNAL_CHANGED], 0);
 }
 
+/* The probe found no xfconfd: the object is not available after all. */
+static void
+on_xfconf_gone (gpointer data)
+{
+  CcNotifications *self = data;
+
+  g_signal_handlers_disconnect_by_data (self->channel, self);
+  self->channel = NULL;
+  if (self->xfconf_started)
+    {
+      self->xfconf_started = FALSE;
+      cc_xfconf_stop ();
+    }
+  g_signal_emit (self, signals[SIGNAL_CHANGED], 0);
+}
+
 static void
 cc_notifications_dispose (GObject *object)
 {
   CcNotifications *self = CC_NOTIFICATIONS (object);
 
+  cc_xfconf_unwatch (on_xfconf_gone, self);
   if (self->channel != NULL)
     g_signal_handlers_disconnect_by_data (self->channel, self);
   self->channel = NULL;
@@ -69,6 +86,7 @@ cc_notifications_init (CcNotifications *self)
   self->xfconf_started = TRUE;
   self->channel = xfconf_channel_get (CHANNEL);
   g_signal_connect (self->channel, "property-changed", G_CALLBACK (on_property_changed), self);
+  cc_xfconf_watch (on_xfconf_gone, self);
 }
 
 CcNotifications *

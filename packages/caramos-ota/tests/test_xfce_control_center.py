@@ -687,6 +687,7 @@ class CardPlaceTests(unittest.TestCase):
         self.assertEqual(2, clock.count("self.set_tooltip_text("))
 
 
+@unittest.skipUnless(HAVE_GI, "PyGObject is unavailable")
 class NightLightTests(unittest.TestCase):
     def test_white_point(self) -> None:
         from caramos_xfce_cc.backends.nightlight import TEMPERATURE, white_point

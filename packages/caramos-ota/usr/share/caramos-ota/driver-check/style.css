@@ -138,6 +138,7 @@ progressbar.overall progress {
 }
 .log-scroll {
   border-radius: 8px;
+  background-color: @view_bg_color;
   box-shadow: 0 0 0 1px @caramos_line_color;
 }
 
@@ -156,6 +157,14 @@ banner.demo-banner > revealer > widget {
 }
 .help-message-frame:focus-within {
   box-shadow: 0 0 0 2px alpha(@accent_bg_color, 0.6);
+}
+/* The frame paints the box: a text view's own square background covered the frame's rounded corners, so the
+   outline lost its corners (ticket H-1269). */
+.help-message-frame > textview,
+.help-message-frame > textview > text,
+.log-scroll > textview,
+.log-scroll > textview > text {
+  background-color: transparent;
 }
 
 /* Ask for help: pictures and videos */

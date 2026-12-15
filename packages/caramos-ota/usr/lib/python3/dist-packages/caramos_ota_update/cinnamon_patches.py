@@ -12,6 +12,8 @@ CaramOS changes these files of the Mint package cinnamon-common:
   (migration 20261123120000_hidden_password_typing);
 - systray@cinnamon.org/applet.js again: the tray icons in a fixed order (migration
   20261124180000_tray_icons_keep_their_place);
+- js/ui/panel.js: the apps' island in the middle of the taskbar keeps its room when many apps are open (migration
+  20261215100000_taskbar_apps_keep_their_room);
 - and, of the Mint package nemo-data, nemo/actions/change-background.nemo_action: the desktop menu's "Thay đổi hình
   nền màn hình chính" with its space (migration 20261210120000_nemo_menu_spaces).
 An update of Cinnamon installs the original files again: after 6.6.4 -> 6.6.9 the icons in the middle grew
@@ -47,6 +49,7 @@ LUNAR_MIGRATION = "20261120100200_lunar_calendar"
 PASSWORD_MIGRATION = "20261123120000_hidden_password_typing"
 TRAY_ORDER_MIGRATION = "20261124180000_tray_icons_keep_their_place"
 NEMO_SPACES_MIGRATION = "20261210120000_nemo_menu_spaces"
+TASKBAR_ROOM_MIGRATION = "20261215100000_taskbar_apps_keep_their_room"
 # Since 6.6.9 Cinnamon itself makes tray buttons as high as the panel, which is what the hover change did.
 NATIVE_FULL_HEIGHT_TRAY = "            button.set_y_align(Clutter.ActorAlign.FILL);\n"
 
@@ -115,6 +118,8 @@ def restore(context: MigrationContext, applied: Collection[str] | None = None) -
         _migration(TRAY_ORDER_MIGRATION).restore(context)
     if applied is None or NEMO_SPACES_MIGRATION in applied:
         _migration(NEMO_SPACES_MIGRATION).restore(context)
+    if applied is None or TASKBAR_ROOM_MIGRATION in applied:
+        _migration(TASKBAR_ROOM_MIGRATION).restore(context)
 
 
 def main() -> int:

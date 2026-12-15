@@ -31,6 +31,7 @@ CINNAMON_ONLY = {
     "20261203100000_start_menu_search",
     "20261210120000_nemo_menu_spaces",
     "20261212160000_theme_setup_first_login_only",
+    "20261215100000_taskbar_apps_keep_their_room",
     "v1_0_7", "v1_0_8", "v1_0_10",
 }
 XFCE_ONLY = {"20261118090100_xfce_wallpapers", "20261119100200_lighten_xfce_session",
@@ -67,6 +68,8 @@ SHARED_ON_PURPOSE = {
                                            "session)",
     "20261213200100_login_list_readable": "slick-greeter is the login screen of both editions (and of a locked Xfce "
                                           "session)",
+    "20261215100100_login_back_button_visible": "slick-greeter is the login screen of both editions (and of a locked "
+                                                "Xfce session)",
     "20261124140000_show_trash_on_desktop": "the Trash on the desktop of both: nemo-desktop's setting or xfdesktop's, "
                                             "by the desktop it runs on",
     "20261124170000_tray_icons_follow_theme": "Lotus and the Tela icon themes are the same on both editions; each "

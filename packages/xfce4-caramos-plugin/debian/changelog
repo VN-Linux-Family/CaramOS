@@ -1,3 +1,15 @@
+xfce4-caramos-plugin (2.1.1) UNRELEASED; urgency=medium
+
+  * Launcher: it rises and fades in when it opens (200 ms) and sinks and
+    fades out when it closes (120 ms), as the CaramOS look's launcher on
+    Cinnamon; only with the compositor and when GTK animations are on.
+    Each frame changes only the window's opacity and place.
+  * "Recently opened" puts the apps opened most often first (the most
+    recent first among equals), as Cinnamon's launcher; the state file
+    keeps a count per app.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Tue, 15 Dec 2026 23:30:00 +0700
+
 xfce4-caramos-plugin (2.1.0) UNRELEASED; urgency=medium
 
   * Launcher (caramos-launcher): the Start button of the new CaramOS look on

@@ -169,27 +169,64 @@ test_search_settings_last (void)
   appearance->folded = name;
 }
 
+/* The ids of a list of uses, in its order, and their uses as "3,1,1". */
+static char *
+uses_text (GPtrArray *list)
+{
+  GString *text = g_string_new (NULL);
+
+  for (guint i = 0; list != NULL && i < list->len; i++)
+    g_string_append_printf (text, "%s%s=%u", i > 0 ? "," : "", ((LnUse *) list->pdata[i])->id,
+                            ((LnUse *) list->pdata[i])->uses);
+  return g_string_free (text, FALSE);
+}
+
 static void
 test_recent (void)
 {
   g_autoptr (LnModel) model = load ();
-  const char *seed[] = { "calc.desktop", "gone.desktop", "files.desktop", NULL };
+  const char *seed_ids[] = { "calc.desktop", "gone.desktop", "files.desktop", NULL };
   const char *starters[] = { "files.desktop", "center.desktop", "editor.desktop", NULL };
-  g_auto (GStrv) one = NULL;
-  g_auto (GStrv) two = NULL;
-  g_auto (GStrv) read = NULL;
+  g_autoptr (GPtrArray) seed = ln_recent_from_ids (seed_ids);
+  g_autoptr (GPtrArray) one = NULL;
+  g_autoptr (GPtrArray) two = NULL;
+  g_autoptr (GPtrArray) three = NULL;
+  g_autoptr (GPtrArray) four = NULL;
+  g_autoptr (GPtrArray) read = NULL;
+  g_auto (GStrv) ranked = NULL;
   g_autoptr (GPtrArray) apps = NULL;
   g_autoptr (GMainContext) context = g_main_context_ref_thread_default ();
   g_autofree char *file = NULL;
+  g_autofree char *text = NULL;
 
-  /* Pushing puts an id first, once, and keeps at most MAX. */
+  /* Pushing puts an id first with one use more, and keeps the last opened, MAX at most. */
   one = ln_recent_push (seed, "files.desktop", 3);
-  g_assert_cmpstrv (one, ((const char *const[]){ "files.desktop", "calc.desktop", "gone.desktop", NULL }));
-  two = ln_recent_push ((const char *const *) one, "new.desktop", 2);
-  g_assert_cmpstrv (two, ((const char *const[]){ "new.desktop", "files.desktop", NULL }));
+  text = uses_text (one);
+  g_assert_cmpstr (text, ==, "files.desktop=2,calc.desktop=1,gone.desktop=1");
+  g_free (g_steal_pointer (&text));
+  two = ln_recent_push (one, "new.desktop", 2);
+  text = uses_text (two);
+  g_assert_cmpstr (text, ==, "new.desktop=1,files.desktop=2");
+  g_free (g_steal_pointer (&text));
+  three = ln_recent_push (NULL, "calc.desktop", 5);
+  text = uses_text (three);
+  g_assert_cmpstr (text, ==, "calc.desktop=1");
+  g_free (g_steal_pointer (&text));
+
+  /* Shown most used first, as Cinnamon's AppUsage; among equal uses, the last opened first. */
+  four = ln_recent_push (one, "gone.desktop", 5); /* gone=2, files=2, calc=1 */
+  ranked = ln_recent_ranked (four);
+  g_assert_cmpstrv (ranked, ((const char *const[]){ "gone.desktop", "files.desktop", "calc.desktop", NULL }));
+  g_strfreev (g_steal_pointer (&ranked));
+  ranked = ln_recent_ranked (two);
+  g_assert_cmpstrv (ranked, ((const char *const[]){ "files.desktop", "new.desktop", NULL }));
+  g_strfreev (g_steal_pointer (&ranked));
+  ranked = ln_recent_ranked (NULL);
+  g_assert_cmpuint (g_strv_length (ranked), ==, 0);
+  g_strfreev (g_steal_pointer (&ranked));
 
   /* Shown: the recent apps the model has, then the starters, five at most, each once. */
-  apps = ln_recent_apps (model, seed, starters, 5);
+  apps = ln_recent_apps (model, seed_ids, starters, 5);
   g_assert_cmpuint (apps->len, ==, 4);
   g_assert_cmpstr (((LnApp *) apps->pdata[0])->id, ==, "calc.desktop");
   g_assert_cmpstr (((LnApp *) apps->pdata[1])->id, ==, "files.desktop");
@@ -198,24 +235,39 @@ test_recent (void)
   apps = ln_recent_apps (model, NULL, starters, 2);
   g_assert_cmpuint (apps->len, ==, 2);
 
-  /* The state file (XDG_STATE_HOME was set before anything read it: see main). */
+  /* The state file (XDG_STATE_HOME was set before anything read it: see main): "USES ID" a line. */
   g_assert_null (ln_recent_read ());
-  ln_recent_write_async ((const char *const *) one);
+  ln_recent_write_async (four);
   file = g_build_filename (g_get_user_state_dir (), "caramos-launcher", "recent", NULL);
   /* Written in the background: the file may exist and still be empty for a moment. */
   for (int i = 0; i < 300; i++)
     {
-      g_auto (GStrv) now = NULL;
+      g_autoptr (GPtrArray) now = NULL;
 
       while (g_main_context_iteration (context, FALSE))
         ;
       now = ln_recent_read ();
-      if (now != NULL && g_strv_length (now) == g_strv_length (one))
+      if (now != NULL && now->len == four->len)
         break;
       g_usleep (10000);
     }
+  {
+    g_autofree char *saved = NULL;
+
+    g_assert_true (g_file_get_contents (file, &saved, NULL, NULL));
+    g_assert_cmpstr (saved, ==, "2 gone.desktop\n2 files.desktop\n1 calc.desktop\n");
+  }
   read = ln_recent_read ();
-  g_assert_cmpstrv (read, one);
+  text = uses_text (read);
+  g_assert_cmpstr (text, ==, "gone.desktop=2,files.desktop=2,calc.desktop=1");
+  g_free (g_steal_pointer (&text));
+  g_ptr_array_unref (g_steal_pointer (&read));
+
+  /* The file of launcher 2.1.0 (ids alone) counts each once; a line that is not one is left out. */
+  g_assert_true (g_file_set_contents (file, "firefox.desktop\n\n 7 nemo.desktop \n0 zero.desktop\nx y\n", -1, NULL));
+  read = ln_recent_read ();
+  text = uses_text (read);
+  g_assert_cmpstr (text, ==, "firefox.desktop=1,nemo.desktop=7");
   g_remove (file);
 }
 

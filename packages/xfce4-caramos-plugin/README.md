@@ -16,8 +16,9 @@ Center. Bảng nổi ở góc dưới bên trái, cách mép màn hình và than
 
 - ô tìm ở trên ("Tìm ứng dụng, cài đặt…"): tìm trên mọi ứng dụng, gõ không dấu vẫn ra ("tep" ra "Tệp"), tìm ngay
   cả khi Lotus còn đang giữ chữ (preedit);
-- "Mở gần đây": năm ứng dụng mở gần nhất từ bảng này (`~/.local/state/caramos-launcher/recent`). Lần đầu lấy danh
-  sách gần đây của Whisker (`recent` của plugin). Hàng này không bao giờ trống: còn chỗ thì thêm Tệp tin, App Center,
+- "Mở gần đây": năm ứng dụng mở nhiều nhất từ bảng này, bằng nhau thì cái mở gần hơn đứng trước
+  (`~/.local/state/caramos-launcher/recent`, mỗi dòng là số lần mở rồi tên tệp .desktop). Lần đầu lấy danh sách gần
+  đây của Whisker (`recent` của plugin). Hàng này không bao giờ trống: còn chỗ thì thêm Tệp tin, App Center,
   trình duyệt mặc định (không có thì Firefox) và Cài đặt, ứng dụng nào chưa cài thì bỏ qua, không lặp lại;
 - mỗi nhóm trong menu (đọc bằng garcon, có cả `~/.config/menus/applications-merged`) là một thư mục, kể cả nhóm chỉ
   có một ứng dụng. Thư mục CaramOS đứng đầu, các thư mục khác theo thứ tự `<Layout>` của menu. Bấm vào thì thư mục
@@ -27,7 +28,8 @@ Phím: mũi tên để chọn, Enter để mở, Tab qua lại giữa ô tìm v�
 Super (Alt+F1) mở và đóng bảng.
 
 Màu theo giao diện sáng/tối của GTK (`data/launcher.css`). Bảng trong mờ khi xfwm4 bật compositor, không có
-compositor thì đặc.
+compositor thì đặc. Có compositor thì bảng trồi lên và hiện dần khi mở (200 ms), chìm xuống và mờ dần khi đóng
+(120 ms), như bản Cinnamon; tắt hiệu ứng của GTK (`gtk-enable-animations`) thì bảng hiện và tắt ngay.
 
 Menu được đọc trong một luồng riêng lúc thanh tác vụ khởi động và đọc lại khi có ứng dụng cài thêm hoặc gỡ đi. Cửa sổ
 dựng sẵn và giữ lại giữa các lần mở; biểu tượng nạp sẵn sau khi đọc menu vài giây.

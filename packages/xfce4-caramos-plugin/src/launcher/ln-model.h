@@ -77,15 +77,30 @@ GPtrArray *ln_model_search (LnModel *model, const char *query);
 
 /* ---- "Mở gần đây": the apps the launcher opened, the last one first ---- */
 
-/* The ids in the state file (g_get_user_state_dir ()/caramos-launcher/recent, one per line); NULL when the file is
- * missing. Free with g_strfreev. */
-char **ln_recent_read (void);
+/* An app opened from the launcher and how many times. "Mở gần đây" lists the apps by uses, as Cinnamon's AppUsage,
+ * the last opened first among equals. */
+typedef struct
+{
+  char *id;
+  guint uses;
+} LnUse;
 
-/* Puts ID first in LIST (a new list without its old place, at most MAX ids). Free with g_strfreev. */
-char **ln_recent_push (const char *const *list, const char *id, guint max);
+/* The uses in the state file (g_get_user_state_dir ()/caramos-launcher/recent: "USES ID" a line, the last opened
+ * first; a line of an id alone, from launcher 2.1.0, counts once); NULL when the file is missing. A GPtrArray of
+ * LnUse, the last opened first, that frees them. */
+GPtrArray *ln_recent_read (void);
+
+/* IDS (Whisker's recent apps, the last first) as uses of once each. */
+GPtrArray *ln_recent_from_ids (const char *const *ids);
+
+/* LIST (may be NULL) with ID opened once more and first: a new list of at most MAX apps, the last opened kept. */
+GPtrArray *ln_recent_push (GPtrArray *list, const char *id, guint max);
 
 /* Writes LIST to the state file without waiting. */
-void ln_recent_write_async (const char *const *list);
+void ln_recent_write_async (GPtrArray *list);
+
+/* LIST's ids, the most used first, the last opened first among equals. Free with g_strfreev. */
+char **ln_recent_ranked (GPtrArray *list);
 
 /* The apps "Mở gần đây" falls back on, so that it is never empty, as on Cinnamon: the file manager (FILES, the
  * default app of folders, else Nemo or Thunar), App Center, the web browser (BROWSER, the default handler of http,

@@ -11,6 +11,9 @@ xfce4-caramos-plugin (2.1.0) UNRELEASED; urgency=medium
   * caramos-launcher (command): opens the launcher, or Whisker when the
     panel has none; --use launcher|whisker swaps the panel's Start button.
   * The launcher's words ship with this package (domain caramos-launcher).
+  * The launcher's Start button is flat with a round patch 4 px inside it
+    when pointed at or open, never the theme's square box; a look tints
+    the patch with the button's colour.
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Wed, 16 Dec 2026 00:30:00 +0700
 

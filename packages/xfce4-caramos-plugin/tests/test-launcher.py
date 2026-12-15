@@ -58,6 +58,23 @@ class LauncherCssTests(unittest.TestCase):
             self.assertRegex(first, r"^[a-z]*\.caramos-ln-window(?![\w-])", selector)
 
 
+class LauncherButtonCssTests(unittest.TestCase):
+    """The Start button's own CSS (ln-plugin.c) applies to the whole panel at the application's priority: it may only
+    touch the launcher's button, and it must keep it round."""
+
+    def test_only_the_launchers_button(self):
+        source = (ROOT / "src" / "launcher" / "ln-plugin.c").read_text(encoding="utf-8")
+        block = re.search(r"BUTTON_CSS\[\] =\s*((?:\s*\"[^\n]*\"\n?)+);", source)
+        self.assertIsNotNone(block)
+        css = "".join(re.findall(r'"((?:[^"\\]|\\.)*)"', block.group(1)))
+        found = selectors(css)
+        self.assertTrue(found)
+        for selector in found:
+            self.assertRegex(selector, r"^#caramos-launcher-button(:[a-z]+)?$", selector)
+        self.assertIn("border-radius: 999px", css)
+        self.assertIn("background-image: none", css)
+
+
 class LauncherWordsTests(unittest.TestCase):
     def test_template_matches_the_code(self):
         template = po_entries((ROOT / "po" / "caramos-launcher.pot").read_text(encoding="utf-8"))

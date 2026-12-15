@@ -312,6 +312,45 @@ free_data (XfcePanelPlugin *plugin, Launcher *l)
   g_free (l);
 }
 
+/* The Start button's own shape, so it is never the theme's square box: flat, and a round patch 4 px inside the
+ * button when pointed at or open, off the screen's edge (the whole button, up to the screen's corner, still takes the
+ * click). In the panel's process the panel's own styles beat a theme's, and a look's (part of the theme), for the
+ * colour and the corners, so this sits at the application's priority. The patch is the button's text colour, faint:
+ * a look tints it with `color` on #caramos-launcher-1 button. */
+static const char BUTTON_CSS[] =
+  "#caramos-launcher-button {"
+  "  padding: 4px;"
+  "  border: none;"
+  "  border-radius: 999px;"
+  "  background-image: none;"
+  "  background-color: transparent;"
+  "  background-clip: content-box;"
+  "  box-shadow: none;"
+  "  outline: none;"
+  "}"
+  "#caramos-launcher-button:hover {"
+  "  background-color: alpha(currentColor, 0.10);"
+  "}"
+  "#caramos-launcher-button:active,"
+  "#caramos-launcher-button:checked {"
+  "  background-color: alpha(currentColor, 0.16);"
+  "}";
+
+static void
+button_style_load (GtkWidget *button)
+{
+  static gboolean loaded = FALSE;
+  g_autoptr (GtkCssProvider) provider = NULL;
+
+  if (loaded)
+    return;
+  loaded = TRUE;
+  provider = gtk_css_provider_new ();
+  gtk_css_provider_load_from_data (provider, BUTTON_CSS, -1, NULL);
+  gtk_style_context_add_provider_for_screen (gtk_widget_get_screen (button), GTK_STYLE_PROVIDER (provider),
+                                             GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+}
+
 static void
 construct (XfcePanelPlugin *plugin)
 {
@@ -345,6 +384,7 @@ construct (XfcePanelPlugin *plugin)
 
   l->button = xfce_panel_create_toggle_button ();
   gtk_widget_set_name (l->button, "caramos-launcher-button");
+  button_style_load (l->button);
   atk_object_set_name (gtk_widget_get_accessible (l->button), _("Apps"));
   gtk_widget_set_tooltip_text (l->button, NULL);
   l->image = gtk_image_new ();

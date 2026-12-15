@@ -1,0 +1,329 @@
+/*
+ * CaramOS Control Center for the Xfce panel: the card popup.
+ *
+ * Copyright (C) 2026 Vietnam Linux Family <developer@vietnamlinuxfamily.net>
+ *
+ * This program is free software; you can redistribute it and/or modify it under the terms of the GNU General
+ * Public License as published by the Free Software Foundation; either version 2 of the License, or (at your
+ * option) any later version.
+ *
+ * See cc-widgets.h.
+ */
+
+#include <gdk/gdkkeysyms.h>
+
+#include "cc-popupbase.h"
+#include "cc-util.h"
+#include "cc-widgets.h"
+
+/* The sound keys' command (an Xfce keyboard shortcut): while the popup holds the keyboard, the popup runs it. */
+#define SOUND_KEYS "/usr/share/caramos-ota/xfce/caramos-volume"
+
+typedef struct
+{
+  GtkWidget *card;
+  GdkRectangle anchor;
+  gboolean has_anchor;
+  gboolean grabbed;
+  guint retry_id;
+  gint64 hidden_at; /* monotonic microseconds */
+} CcCardPopupPrivate;
+
+G_DEFINE_TYPE_WITH_PRIVATE (CcCardPopup, cc_card_popup, GTK_TYPE_WINDOW)
+
+static int
+default_left (CcCardPopup *popup, const GdkRectangle *area, int width)
+{
+  return area->x + area->width - CC_POPUP_EDGE - width;
+}
+
+int
+cc_card_popup_left (CcCardPopup *popup, const GdkRectangle *area, int width)
+{
+  return CC_CARD_POPUP_GET_CLASS (popup)->left (popup, area, width);
+}
+
+/* The card's bottom just above the right island. */
+void
+cc_card_popup_place (CcCardPopup *popup)
+{
+  CcCardPopupPrivate *priv = cc_card_popup_get_instance_private (popup);
+  GdkDisplay *display = gdk_display_get_default ();
+  GdkMonitor *monitor = NULL;
+  GdkRectangle geometry;
+  int top, width, height;
+
+  if (priv->has_anchor)
+    monitor = gdk_display_get_monitor_at_point (display, priv->anchor.x + priv->anchor.width / 2, priv->anchor.y);
+  else
+    monitor = gdk_display_get_primary_monitor (display);
+  if (monitor == NULL)
+    monitor = gdk_display_get_monitor (display, 0);
+  if (monitor == NULL)
+    return;
+  /* The monitor's geometry, not its work area, as popupbase.py: the card lines up with the screen's edge, where the
+   * right island ends, also when a panel at the side reserves room. */
+  gdk_monitor_get_geometry (monitor, &geometry);
+  top = priv->has_anchor ? priv->anchor.y : geometry.y + geometry.height - 48 + CC_POPUP_EDGE;
+  gtk_window_get_size (GTK_WINDOW (popup), &width, &height);
+  gtk_window_move (GTK_WINDOW (popup), cc_card_popup_left (popup, &geometry, width), top - CC_POPUP_GAP - height);
+}
+
+static void
+on_size_allocate (GtkWidget *widget, GdkRectangle *allocation, gpointer user_data)
+{
+  cc_card_popup_place (CC_CARD_POPUP (widget));
+}
+
+static void grab_seat (CcCardPopup *popup);
+
+static gboolean
+retry_grab (gpointer user_data)
+{
+  CcCardPopup *popup = user_data;
+  CcCardPopupPrivate *priv = cc_card_popup_get_instance_private (popup);
+
+  priv->retry_id = 0;
+  if (gtk_widget_get_visible (GTK_WIDGET (popup)) && !priv->grabbed)
+    grab_seat (popup);
+  return G_SOURCE_REMOVE;
+}
+
+static void
+grab_seat (CcCardPopup *popup)
+{
+  CcCardPopupPrivate *priv = cc_card_popup_get_instance_private (popup);
+  GdkWindow *window = gtk_widget_get_window (GTK_WIDGET (popup));
+  GdkSeat *seat = gdk_display_get_default_seat (gdk_display_get_default ());
+
+  if (window == NULL || seat == NULL)
+    return;
+  priv->grabbed
+      = gdk_seat_grab (seat, window, GDK_SEAT_CAPABILITY_ALL, TRUE, NULL, NULL, NULL, NULL) == GDK_GRAB_SUCCESS;
+  /* Someone else holds the pointer (a menu): try once more in a moment. */
+  if (!priv->grabbed && priv->retry_id == 0)
+    priv->retry_id = g_timeout_add (100, retry_grab, popup);
+}
+
+static void
+release_grab (CcCardPopup *popup)
+{
+  CcCardPopupPrivate *priv = cc_card_popup_get_instance_private (popup);
+
+  if (priv->retry_id != 0)
+    {
+      g_source_remove (priv->retry_id);
+      priv->retry_id = 0;
+    }
+  if (priv->grabbed)
+    {
+      GdkSeat *seat = gdk_display_get_default_seat (gdk_display_get_default ());
+
+      if (seat != NULL)
+        gdk_seat_ungrab (seat);
+      priv->grabbed = FALSE;
+    }
+}
+
+static void
+default_hide_popup (CcCardPopup *popup)
+{
+  CcCardPopupPrivate *priv = cc_card_popup_get_instance_private (popup);
+
+  release_grab (popup);
+  if (gtk_widget_get_visible (GTK_WIDGET (popup)))
+    {
+      gtk_widget_hide (GTK_WIDGET (popup));
+      priv->hidden_at = g_get_monotonic_time ();
+    }
+}
+
+static void
+default_show_popup (CcCardPopup *popup, const GdkRectangle *anchor, guint32 time)
+{
+  CcCardPopupPrivate *priv = cc_card_popup_get_instance_private (popup);
+
+  priv->has_anchor = anchor != NULL;
+  if (anchor != NULL)
+    priv->anchor = *anchor;
+  gtk_widget_show_all (GTK_WIDGET (popup));
+  cc_card_popup_place (popup);
+}
+
+void
+cc_card_popup_hide (CcCardPopup *popup)
+{
+  CC_CARD_POPUP_GET_CLASS (popup)->hide_popup (popup);
+}
+
+void
+cc_card_popup_show (CcCardPopup *popup, const GdkRectangle *anchor, guint32 time)
+{
+  CC_CARD_POPUP_GET_CLASS (popup)->show_popup (popup, anchor, time);
+}
+
+gboolean
+cc_card_popup_get_anchor (CcCardPopup *popup, GdkRectangle *rect)
+{
+  CcCardPopupPrivate *priv = cc_card_popup_get_instance_private (popup);
+
+  if (priv->has_anchor && rect != NULL)
+    *rect = priv->anchor;
+  return priv->has_anchor;
+}
+
+void
+cc_card_popup_toggle (CcCardPopup *popup, const GdkRectangle *anchor, guint32 time)
+{
+  CcCardPopupPrivate *priv = cc_card_popup_get_instance_private (popup);
+
+  if (gtk_widget_get_visible (GTK_WIDGET (popup)))
+    {
+      cc_card_popup_hide (popup);
+      return;
+    }
+  /* The click that took the focus away is this one. */
+  if (priv->hidden_at != 0 && g_get_monotonic_time () - priv->hidden_at < 300 * 1000)
+    return;
+  cc_card_popup_show (popup, anchor, time);
+}
+
+GtkWidget *
+cc_card_popup_card (CcCardPopup *popup)
+{
+  CcCardPopupPrivate *priv = cc_card_popup_get_instance_private (popup);
+
+  return priv->card;
+}
+
+void
+cc_card_popup_set_dark (CcCardPopup *popup, gboolean dark)
+{
+  cc_set_class (GTK_WIDGET (popup), "dark", dark);
+}
+
+/* With the grab, a click anywhere reaches this window: outside the card it closes the popup. */
+static gboolean
+on_button_press (GtkWidget *widget, GdkEventButton *event, gpointer user_data)
+{
+  CcCardPopup *popup = CC_CARD_POPUP (widget);
+  CcCardPopupPrivate *priv = cc_card_popup_get_instance_private (popup);
+  GdkWindow *window = gtk_widget_get_window (widget);
+  GtkAllocation card;
+  int origin_x, origin_y;
+  double x, y;
+
+  if (window == NULL)
+    return FALSE;
+  gdk_window_get_origin (window, &origin_x, &origin_y);
+  gtk_widget_get_allocation (priv->card, &card);
+  x = event->x_root - origin_x;
+  y = event->y_root - origin_y;
+  if (card.x <= x && x < card.x + card.width && card.y <= y && y < card.y + card.height)
+    return FALSE;
+  cc_card_popup_hide (popup);
+  return TRUE;
+}
+
+static gboolean
+default_key_press (CcCardPopup *popup, GdkEventKey *event)
+{
+  const char *arg = NULL;
+
+  switch (event->keyval)
+    {
+    case GDK_KEY_Escape:
+      cc_card_popup_hide (popup);
+      return TRUE;
+    case GDK_KEY_AudioRaiseVolume:
+      arg = "up";
+      break;
+    case GDK_KEY_AudioLowerVolume:
+      arg = "down";
+      break;
+    case GDK_KEY_AudioMute:
+      arg = "mute";
+      break;
+    case GDK_KEY_AudioMicMute:
+      arg = "mic-mute";
+      break;
+    default:
+      return FALSE;
+    }
+  /* The popup holds the keyboard, so the session's shortcut for the sound keys does not see them: run it here. */
+  cc_spawn ((const char *const[]){ SOUND_KEYS, arg, NULL });
+  return TRUE;
+}
+
+static gboolean
+on_key_press (GtkWidget *widget, GdkEventKey *event, gpointer user_data)
+{
+  return CC_CARD_POPUP_GET_CLASS (widget)->key_press (CC_CARD_POPUP (widget), event);
+}
+
+static gboolean
+on_map_event (GtkWidget *widget, GdkEvent *event, gpointer user_data)
+{
+  grab_seat (CC_CARD_POPUP (widget));
+  return FALSE;
+}
+
+static gboolean
+on_grab_broken (GtkWidget *widget, GdkEvent *event, gpointer user_data)
+{
+  cc_card_popup_hide (CC_CARD_POPUP (widget));
+  return FALSE;
+}
+
+static void
+cc_card_popup_dispose (GObject *object)
+{
+  release_grab (CC_CARD_POPUP (object));
+  G_OBJECT_CLASS (cc_card_popup_parent_class)->dispose (object);
+}
+
+static void
+cc_card_popup_class_init (CcCardPopupClass *klass)
+{
+  G_OBJECT_CLASS (klass)->dispose = cc_card_popup_dispose;
+  klass->left = default_left;
+  klass->show_popup = default_show_popup;
+  klass->hide_popup = default_hide_popup;
+  klass->key_press = default_key_press;
+}
+
+static void
+cc_card_popup_init (CcCardPopup *popup)
+{
+  CcCardPopupPrivate *priv = cc_card_popup_get_instance_private (popup);
+  GtkWidget *widget = GTK_WIDGET (popup);
+  GdkVisual *visual = gdk_screen_get_rgba_visual (gtk_widget_get_screen (widget));
+
+  /* A popup window, as GTK's menus are: the window manager does not move it or draw a square shadow around it, and
+   * it takes the pointer and keyboard while open (a click outside or Esc closes it). */
+  if (visual != NULL)
+    gtk_widget_set_visual (widget, visual);
+  gtk_widget_set_app_paintable (widget, TRUE);
+  gtk_window_set_type_hint (GTK_WINDOW (popup), GDK_WINDOW_TYPE_HINT_POPUP_MENU);
+  gtk_window_set_resizable (GTK_WINDOW (popup), FALSE);
+  cc_styled (widget, "caramos-cc", NULL);
+  gtk_widget_add_events (widget, GDK_BUTTON_PRESS_MASK | GDK_KEY_PRESS_MASK);
+  g_signal_connect (popup, "button-press-event", G_CALLBACK (on_button_press), NULL);
+  g_signal_connect (popup, "key-press-event", G_CALLBACK (on_key_press), NULL);
+  g_signal_connect (popup, "map-event", G_CALLBACK (on_map_event), NULL);
+  g_signal_connect (popup, "grab-broken-event", G_CALLBACK (on_grab_broken), NULL);
+  g_signal_connect (popup, "size-allocate", G_CALLBACK (on_size_allocate), NULL);
+
+  /* The card fills the window, which is transparent outside the card's round corners. */
+  priv->card = cc_styled (gtk_box_new (GTK_ORIENTATION_VERTICAL, 8), "caramos-cc-card", NULL);
+  gtk_container_add (GTK_CONTAINER (popup), priv->card);
+}
+
+CcCardPopup *
+cc_card_popup_new (const char *title)
+{
+  CcCardPopup *popup = g_object_new (CC_TYPE_CARD_POPUP, "type", GTK_WINDOW_POPUP, NULL);
+
+  gtk_window_set_title (GTK_WINDOW (popup), title);
+  return popup;
+}

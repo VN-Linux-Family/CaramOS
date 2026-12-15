@@ -82,7 +82,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        package: [caramos-business, caramos-ky-so]
+        package: [caramos-business, caramos-ky-so, xfce4-caramos-plugin]
     steps:
       - uses: actions/checkout@v7
       - name: Install build dependencies
@@ -92,11 +92,20 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends build-essential dpkg-dev fakeroot
           sudo apt-get build-dep -y -qq --no-install-recommends ./build/${{ matrix.package }}-*/
+      - name: Install pulseaudio for the plugin's sound tests (not a build dependency)
+        if: matrix.package == 'xfce4-caramos-plugin'
+        run: sudo apt-get install -y -qq --no-install-recommends pulseaudio pulseaudio-utils
       - name: Build the .deb (runs its tests)
         working-directory: packages/${{ matrix.package }}
         run: |
           cd build/${{ matrix.package }}-*/
           dpkg-buildpackage -us -uc -b
+      - name: Run the plugin's tests again under AddressSanitizer
+        if: matrix.package == 'xfce4-caramos-plugin'
+        working-directory: packages/${{ matrix.package }}
+        run: |
+          cd build/${{ matrix.package }}-*/
+          make -C src check-asan
       - uses: actions/upload-artifact@v5
         with:
           name: ${{ matrix.package }}-deb

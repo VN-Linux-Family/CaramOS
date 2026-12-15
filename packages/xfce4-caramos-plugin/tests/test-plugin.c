@@ -1,0 +1,1140 @@
+/*
+ * CaramOS Control Center for the Xfce panel: tests of the whole Control Center, as the panel plugin makes it.
+ *
+ * Copyright (C) 2026 Vietnam Linux Family <developer@vietnamlinuxfamily.net>
+ *
+ * This program is free software; you can redistribute it and/or modify it under the terms of the GNU General
+ * Public License as published by the Free Software Foundation; either version 2 of the License, or (at your
+ * option) any later version.
+ *
+ * The box comes from cc_control_center_new, the function cc-plugin.c packs into the panel; no panel is needed. Each
+ * test runs in a subprocess with a private dbus-daemon that is both the session and the system bus (so the D-Bus
+ * name, the actions and every service lookup stay in the test), libpulse pointed at no server or, when pulseaudio is
+ * installed, at a private one, and the real xfconfd for the test that needs a panel layout (skipped without it).
+ * cc_spawn and the Night Light's X calls are replaced, so nothing real is started or changed. A display is needed
+ * (Xvfb in `make check`); without one the program exits 77.
+ *
+ * The test that needs xfconfd is built from this same file as test-plugin-xfconf (CC_TEST_PLUGIN_XFCONF), the only
+ * binary with the leak suppressions libxfconf needs: in this one a leak in any of our signal handlers is reported.
+ */
+
+#include <gio/gio.h>
+#include <glib/gstdio.h>
+#include <gdk/gdkkeysyms.h>
+#include <gtk/gtk.h>
+#include <signal.h>
+#include <stdarg.h>
+#include <string.h>
+#include <sys/prctl.h>
+#include <sys/wait.h>
+#include <xfconf/xfconf.h>
+
+#include "cc-control-center.h"
+#include "cc-dbus.h"
+#include "cc-drives.h"
+#include "cc-nightlight.h"
+#include "cc-util.h"
+#include "cc-widgets.h"
+
+/* Each of the two binaries registers only its own tests; the others' bodies and helpers stay unused. */
+#pragma GCC diagnostic ignored "-Wunused-function"
+
+#if defined(__SANITIZE_ADDRESS__) && defined(CC_TEST_PLUGIN_XFCONF)
+/* As in test-backends-dbus.c: what libxfconf keeps of the property-changed signals it receives (it has no symbols to
+ * name it more narrowly). These also hide leaks in our own signal handlers, so only test-plugin-xfconf has them. */
+const char *
+__lsan_default_suppressions (void)
+{
+  return "leak:g_closure_invoke\nleak:g_dbus_message_new_from_blob\n";
+}
+#endif
+
+/* ---- environment ---- */
+
+static char *tmp_root;
+static char *bus_address;
+static GPid bus_pid;
+static GPid pulse_pid;
+static GPtrArray *spawned;
+
+static void
+remove_tree (const char *path)
+{
+  GDir *dir = g_dir_open (path, 0, NULL);
+  const char *name;
+
+  if (dir != NULL)
+    {
+      while ((name = g_dir_read_name (dir)) != NULL)
+        {
+          char *child = g_build_filename (path, name, NULL);
+
+          remove_tree (child);
+          g_free (child);
+        }
+      g_dir_close (dir);
+    }
+  g_remove (path);
+}
+
+static char *
+under_root (const char *name)
+{
+  return g_build_filename (tmp_root, name, NULL);
+}
+
+static void
+die_with_parent (gpointer data)
+{
+  prctl (PR_SET_PDEATHSIG, SIGTERM);
+}
+
+static void
+stop_child (GPid pid)
+{
+  kill (pid, SIGTERM);
+  waitpid (pid, NULL, 0);
+  g_spawn_close_pid (pid);
+}
+
+static char *
+find_xfconfd (void)
+{
+  const char *candidates[] = { "/usr/lib/" MULTIARCH "/xfce4/xfconf/xfconfd", "/usr/lib/xfce4/xfconf/xfconfd",
+                               "/usr/libexec/xfce4/xfconf/xfconfd", "/usr/libexec/xfconfd" };
+
+  for (guint i = 0; i < G_N_ELEMENTS (candidates); i++)
+    if (g_file_test (candidates[i], G_FILE_TEST_IS_EXECUTABLE))
+      return g_strdup (candidates[i]);
+  return NULL;
+}
+
+static gboolean
+have_pulse (void)
+{
+  static const char *const programs[] = { "pulseaudio", "pactl" };
+
+  for (guint i = 0; i < G_N_ELEMENTS (programs); i++)
+    {
+      char *path = g_find_program_in_path (programs[i]);
+
+      if (path == NULL)
+        return FALSE;
+      g_free (path);
+    }
+  return TRUE;
+}
+
+static gboolean
+record_spawn (const char *const *argv)
+{
+  g_ptr_array_add (spawned, g_strjoinv (" ", (char **) argv));
+  return TRUE;
+}
+
+static gboolean
+no_gamma (const double multipliers[3])
+{
+  return TRUE;
+}
+
+static GList *
+no_drives (void)
+{
+  return NULL;
+}
+
+/* Compiles the accent schema (and Mint's portal stand-in) into the temporary root, for GSettings. */
+static void
+install_schemas (void)
+{
+  char *dir = under_root ("schemas");
+  const char *files[] = { "net.vietnamlinuxfamily.caramos.control-center.gschema.xml",
+                          "org.x.apps.portal.gschema.xml" };
+  char *argv[] = { (char *) "glib-compile-schemas", dir, NULL };
+  GError *error = NULL;
+  int status;
+
+  g_assert_cmpint (g_mkdir_with_parents (dir, 0700), ==, 0);
+  for (guint i = 0; i < G_N_ELEMENTS (files); i++)
+    {
+      char *from = g_build_filename (FIXTURES_DIR, files[i], NULL);
+      char *to = g_build_filename (dir, files[i], NULL);
+      char *contents;
+
+      g_file_get_contents (from, &contents, NULL, &error);
+      g_assert_no_error (error);
+      g_file_set_contents (to, contents, -1, &error);
+      g_assert_no_error (error);
+      g_free (contents);
+      g_free (from);
+      g_free (to);
+    }
+  g_spawn_sync (NULL, argv, NULL, G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, NULL, &status, &error);
+  g_assert_no_error (error);
+  g_assert_true (g_spawn_check_wait_status (status, NULL));
+  g_setenv ("GSETTINGS_SCHEMA_DIR", dir, TRUE);
+  g_free (dir);
+}
+
+/* The private bus, as the session and the system bus; with WITH_XFCONFD the real xfconfd is activated on it. */
+static void
+start_bus (gboolean with_xfconfd)
+{
+  GError *error = NULL;
+  char *data, *services, *socket, *conf, *config_arg, *text, *run, *client;
+  char *argv[] = { (char *) "dbus-daemon", (char *) "--nofork", (char *) "--print-address=1", NULL, NULL };
+  int out_fd;
+  GIOChannel *channel;
+
+  tmp_root = g_dir_make_tmp ("cc-plugin-XXXXXX", &error);
+  g_assert_no_error (error);
+  data = under_root ("data");
+  run = under_root ("run");
+  g_mkdir (run, 0700);
+  g_setenv ("HOME", tmp_root, TRUE);
+  g_setenv ("XDG_RUNTIME_DIR", run, TRUE);
+  g_setenv ("XDG_CONFIG_HOME", tmp_root, TRUE);
+  g_setenv ("XDG_DATA_HOME", data, TRUE);
+  {
+    /* The system's folders stay after ours: GTK finds its hicolor icon theme there. */
+    char *dirs = g_strdup_printf ("%s:/usr/local/share:/usr/share", data);
+
+    g_setenv ("XDG_DATA_DIRS", dirs, TRUE);
+    g_free (dirs);
+  }
+  g_setenv ("XDG_CACHE_HOME", tmp_root, TRUE);
+  g_setenv ("XDG_CONFIG_DIRS", tmp_root, TRUE);
+  g_setenv ("GSETTINGS_BACKEND", "memory", TRUE);
+  /* libpulse must not start a server of its own, and finds none unless a test starts one. */
+  client = under_root ("client.conf");
+  g_file_set_contents (client, "autospawn = no\n", -1, &error);
+  g_assert_no_error (error);
+  g_setenv ("PULSE_CLIENTCONFIG", client, TRUE);
+  g_setenv ("PULSE_SERVER", "unix:/nonexistent", TRUE);
+  install_schemas ();
+
+  services = g_build_filename (data, "dbus-1", "services", NULL);
+  g_assert_cmpint (g_mkdir_with_parents (services, 0700), ==, 0);
+  if (with_xfconfd)
+    {
+      char *xfconfd = find_xfconfd ();
+      char *file = g_build_filename (services, "org.xfce.Xfconf.service", NULL);
+      char *service = g_strdup_printf ("[D-BUS Service]\nName=org.xfce.Xfconf\nExec=%s\n", xfconfd);
+
+      g_assert_nonnull (xfconfd);
+      g_file_set_contents (file, service, -1, &error);
+      g_assert_no_error (error);
+      g_free (service);
+      g_free (file);
+      g_free (xfconfd);
+    }
+  socket = under_root ("bus");
+  conf = under_root ("bus.conf");
+  text = g_strdup_printf ("<busconfig><type>session</type><listen>unix:path=%s</listen><auth>EXTERNAL</auth>"
+                          "<servicedir>%s</servicedir><policy context=\"default\"><allow send_destination=\"*\" "
+                          "eavesdrop=\"true\"/><allow eavesdrop=\"true\"/><allow own=\"*\"/></policy></busconfig>",
+                          socket, services);
+  g_file_set_contents (conf, text, -1, &error);
+  g_assert_no_error (error);
+  config_arg = g_strdup_printf ("--config-file=%s", conf);
+  argv[3] = config_arg;
+  g_spawn_async_with_pipes (NULL, argv, NULL,
+                            G_SPAWN_SEARCH_PATH | G_SPAWN_DO_NOT_REAP_CHILD | G_SPAWN_STDERR_TO_DEV_NULL,
+                            die_with_parent, NULL, &bus_pid, NULL, &out_fd, NULL, &error);
+  g_assert_no_error (error);
+  channel = g_io_channel_unix_new (out_fd);
+  g_assert_cmpint (g_io_channel_read_line (channel, &bus_address, NULL, NULL, &error), ==, G_IO_STATUS_NORMAL);
+  g_assert_no_error (error);
+  g_io_channel_unref (channel);
+  g_strstrip (bus_address);
+  g_setenv ("DBUS_SESSION_BUS_ADDRESS", bus_address, TRUE);
+  g_setenv ("DBUS_SYSTEM_BUS_ADDRESS", bus_address, TRUE);
+  g_free (text);
+  g_free (config_arg);
+  g_free (conf);
+  g_free (socket);
+  g_free (services);
+  g_free (client);
+  g_free (run);
+  g_free (data);
+
+  spawned = g_ptr_array_new_with_free_func (g_free);
+  cc_spawn_set_hook (record_spawn);
+  cc_nightlight_set_gamma_hook (no_gamma);
+  cc_drives_backend_set_source (no_drives);
+}
+
+static void
+stop_bus (void)
+{
+  cc_spawn_set_hook (NULL);
+  g_clear_pointer (&spawned, g_ptr_array_unref);
+  if (pulse_pid != 0)
+    {
+      stop_child (pulse_pid);
+      pulse_pid = 0;
+    }
+  stop_child (bus_pid);
+  g_usleep (200000); /* xfconfd leaves with its bus; nothing may write to tmp_root after it is removed */
+  remove_tree (tmp_root);
+  g_clear_pointer (&tmp_root, g_free);
+  g_clear_pointer (&bus_address, g_free);
+}
+
+/* Runs the main loop until EXPR holds (FALSE after 8 s). */
+#define WAIT(expr) \
+  ({ \
+    gint64 end_ = g_get_monotonic_time () + 8 * G_USEC_PER_SEC; \
+    while (!(expr) && g_get_monotonic_time () < end_) \
+      { \
+        while (g_main_context_iteration (NULL, FALSE)) \
+          ; \
+        g_usleep (2000); \
+      } \
+    (expr) ? TRUE : FALSE; \
+  })
+
+static void
+pump (guint ms)
+{
+  gint64 end = g_get_monotonic_time () + ms * 1000;
+
+  while (g_get_monotonic_time () < end)
+    {
+      while (g_main_context_iteration (NULL, FALSE))
+        ;
+      g_usleep (2000);
+    }
+}
+
+/* A private pulseaudio with one null sink (Alpha at 40 %); libpulse finds it. */
+static void
+start_pulse (void)
+{
+  GError *error = NULL;
+  /* Not "pulse": the server keeps its state in $XDG_CONFIG_HOME/pulse. */
+  char *socket = under_root ("pulse-socket");
+  char *protocol = g_strdup_printf ("--load=module-native-protocol-unix socket=%s auth-anonymous=1", socket);
+  char *argv[] = { (char *) "pulseaudio", (char *) "-n", (char *) "--daemonize=no", (char *) "--exit-idle-time=-1",
+                   (char *) "--use-pid-file=no", (char *) "--realtime=no", (char *) "--high-priority=no",
+                   (char *) "--log-target=stderr", (char *) "--log-level=error",
+                   (char *) "--load=module-null-sink sink_name=a sink_properties=device.description=Alpha",
+                   protocol, NULL };
+  char *server;
+  gboolean ready;
+  int status;
+
+  g_spawn_async (NULL, argv, NULL,
+                 G_SPAWN_SEARCH_PATH | G_SPAWN_DO_NOT_REAP_CHILD | G_SPAWN_STDOUT_TO_DEV_NULL
+                     | G_SPAWN_STDERR_TO_DEV_NULL,
+                 die_with_parent, NULL, &pulse_pid, &error);
+  g_assert_no_error (error);
+  ready = WAIT (g_file_test (socket, G_FILE_TEST_EXISTS));
+  g_assert_true (ready);
+  server = g_strdup_printf ("unix:%s", socket);
+  g_setenv ("PULSE_SERVER", server, TRUE);
+  /* The socket file comes a moment before the server takes connections. */
+  ready = WAIT (g_spawn_command_line_sync ("pactl set-sink-volume a 40%", NULL, NULL, &status, &error)
+                && g_spawn_check_wait_status (status, NULL));
+  g_assert_no_error (error);
+  g_assert_true (ready);
+  g_free (server);
+  g_free (protocol);
+  g_free (socket);
+}
+
+/* ---- xfconf, written as another process (xfconf-query) ---- */
+
+static void
+xq (const char *first, ...)
+{
+  GPtrArray *argv = g_ptr_array_new ();
+  GError *error = NULL;
+  int status;
+  va_list args;
+
+  g_ptr_array_add (argv, (char *) "xfconf-query");
+  va_start (args, first);
+  for (const char *arg = first; arg != NULL; arg = va_arg (args, const char *))
+    g_ptr_array_add (argv, (char *) arg);
+  va_end (args);
+  g_ptr_array_add (argv, NULL);
+  g_spawn_sync (NULL, (char **) argv->pdata, NULL, G_SPAWN_SEARCH_PATH | G_SPAWN_STDERR_TO_DEV_NULL, NULL, NULL, NULL,
+                NULL, &status, &error);
+  g_assert_no_error (error);
+  g_assert_true (g_spawn_check_wait_status (status, NULL));
+  g_ptr_array_free (argv, TRUE);
+}
+
+/* The panels of CaramOS Xfce: menu, dock, right island; with XFCE_CLOCK Xfce's clock in the island. */
+static void
+seed_panels (gboolean xfce_clock)
+{
+  xq ("-c", "xfce4-panel", "-p", "/plugins/plugin-1", "-n", "-t", "string", "-s", "whiskermenu", NULL);
+  xq ("-c", "xfce4-panel", "-p", "/plugins/plugin-2", "-n", "-t", "string", "-s", "docklike", NULL);
+  xq ("-c", "xfce4-panel", "-p", "/plugins/plugin-3", "-n", "-t", "string", "-s", "systray", NULL);
+  xq ("-c", "xfce4-panel", "-p", "/plugins/plugin-4", "-n", "-t", "string", "-s", "clock", NULL);
+  xq ("-c", "xfce4-panel", "-p", "/plugins/plugin-5", "-n", "-t", "string", "-s", "caramos-control-center", NULL);
+  xq ("-c", "xfce4-panel", "-p", "/panels", "-n", "-a", "-t", "int", "-s", "1", "-t", "int", "-s", "2", "-t", "int",
+      "-s", "3", NULL);
+  xq ("-c", "xfce4-panel", "-p", "/panels/panel-1/plugin-ids", "-n", "-a", "-t", "int", "-s", "1", NULL);
+  xq ("-c", "xfce4-panel", "-p", "/panels/panel-2/plugin-ids", "-n", "-a", "-t", "int", "-s", "2", NULL);
+  if (xfce_clock)
+    xq ("-c", "xfce4-panel", "-p", "/panels/panel-3/plugin-ids", "-n", "-a", "-t", "int", "-s", "3", "-t", "int",
+        "-s", "4", "-t", "int", "-s", "5", NULL);
+  else
+    xq ("-c", "xfce4-panel", "-p", "/panels/panel-3/plugin-ids", "-n", "-a", "-t", "int", "-s", "3", "-t", "int",
+        "-s", "5", NULL);
+}
+
+/* ---- the Control Center, as the plugin makes it ---- */
+
+/* The box in a window of its own, as the plugin is in the panel. */
+static GtkWidget *
+make_control_center (GtkWidget **box)
+{
+  GtkWidget *window = gtk_window_new (GTK_WINDOW_TOPLEVEL);
+
+  *box = cc_control_center_new ();
+  gtk_container_add (GTK_CONTAINER (window), *box);
+  gtk_widget_show (window);
+  return window;
+}
+
+/* A connection of the test's own, to call the Control Center as caramos-volume does from another process. */
+static GDBusConnection *
+other_process (void)
+{
+  GError *error = NULL;
+  GDBusConnection *connection = g_dbus_connection_new_for_address_sync (
+      bus_address, G_DBUS_CONNECTION_FLAGS_AUTHENTICATION_CLIENT | G_DBUS_CONNECTION_FLAGS_MESSAGE_BUS_CONNECTION,
+      NULL, NULL, &error);
+
+  g_assert_no_error (error);
+  return connection;
+}
+
+/* The unique name of the owner of the Control Center's name, or NULL. Free with g_free. */
+static char *
+name_owner (GDBusConnection *connection)
+{
+  GVariant *reply = g_dbus_connection_call_sync (connection, "org.freedesktop.DBus", "/org/freedesktop/DBus",
+                                                 "org.freedesktop.DBus", "GetNameOwner",
+                                                 g_variant_new ("(s)", CC_DBUS_NAME), G_VARIANT_TYPE ("(s)"),
+                                                 G_DBUS_CALL_FLAGS_NONE, -1, NULL, NULL);
+  char *owner = NULL;
+
+  if (reply != NULL)
+    {
+      g_variant_get (reply, "(s)", &owner);
+      g_variant_unref (reply);
+    }
+  return owner;
+}
+
+/* TRUE when the name has an owner other than CONNECTION. */
+static gboolean
+owned_by_other (GDBusConnection *connection)
+{
+  char *owner = name_owner (connection);
+  gboolean other = owner != NULL && g_strcmp0 (owner, g_dbus_connection_get_unique_name (connection)) != 0;
+
+  g_free (owner);
+  return other;
+}
+
+static guint32
+bus_name_call (GDBusConnection *connection, const char *method, GVariant *parameters)
+{
+  GError *error = NULL;
+  GVariant *reply = g_dbus_connection_call_sync (connection, "org.freedesktop.DBus", "/org/freedesktop/DBus",
+                                                 "org.freedesktop.DBus", method, parameters, G_VARIANT_TYPE ("(u)"),
+                                                 G_DBUS_CALL_FLAGS_NONE, -1, NULL, &error);
+  guint32 result;
+
+  g_assert_no_error (error);
+  g_variant_get (reply, "(u)", &result);
+  g_variant_unref (reply);
+  return result;
+}
+
+static gboolean
+name_has_owner (GDBusConnection *connection)
+{
+  GError *error = NULL;
+  GVariant *reply = g_dbus_connection_call_sync (connection, "org.freedesktop.DBus", "/org/freedesktop/DBus",
+                                                 "org.freedesktop.DBus", "NameHasOwner",
+                                                 g_variant_new ("(s)", CC_DBUS_NAME), G_VARIANT_TYPE ("(b)"),
+                                                 G_DBUS_CALL_FLAGS_NONE, -1, NULL, &error);
+  gboolean owned;
+
+  g_assert_no_error (error);
+  g_variant_get (reply, "(b)", &owned);
+  g_variant_unref (reply);
+  return owned;
+}
+
+static void
+activated (GObject *source, GAsyncResult *result, gpointer user_data)
+{
+  GError *error = NULL;
+  GVariant *reply = g_dbus_connection_call_finish (G_DBUS_CONNECTION (source), result, &error);
+
+  g_assert_no_error (error);
+  g_variant_unref (reply);
+  *(gboolean *) user_data = TRUE;
+}
+
+/* What caramos-volume runs: gdbus call ... --method org.gtk.Actions.Activate "'osd'" "[<'output'>]" '{}'. The
+ * answer comes once the action ran: the main loop runs meanwhile, since this process answers. */
+static void
+activate (GDBusConnection *connection, const char *action, GVariant *parameter)
+{
+  GVariantBuilder parameters;
+  gboolean done = FALSE;
+
+  g_variant_builder_init (&parameters, G_VARIANT_TYPE ("av"));
+  if (parameter != NULL)
+    g_variant_builder_add (&parameters, "v", parameter);
+  g_dbus_connection_call (connection, CC_DBUS_NAME, CC_DBUS_PATH, "org.gtk.Actions", "Activate",
+                          g_variant_new ("(sava{sv})", action, &parameters, NULL), NULL, G_DBUS_CALL_FLAGS_NONE, 2000,
+                          NULL, activated, &done);
+  g_assert_true (WAIT (done));
+}
+
+static void
+watch_finalized (gpointer object, GPtrArray *watched)
+{
+  gpointer *slot = g_new (gpointer, 1);
+
+  *slot = object;
+  g_object_add_weak_pointer (object, slot);
+  g_ptr_array_add (watched, slot);
+}
+
+static gboolean
+all_finalized (GPtrArray *watched)
+{
+  for (guint i = 0; i < watched->len; i++)
+    if (*(gpointer *) g_ptr_array_index (watched, i) != NULL)
+      return FALSE;
+  return TRUE;
+}
+
+
+/* The first widget under ROOT (ROOT included) for which MATCH says yes. */
+static GtkWidget *
+find (GtkWidget *root, gboolean (*match) (GtkWidget *widget, const char *text), const char *text)
+{
+  GtkWidget *found = NULL;
+  GList *children;
+
+  if (match (root, text))
+    return root;
+  if (!GTK_IS_CONTAINER (root))
+    return NULL;
+  children = gtk_container_get_children (GTK_CONTAINER (root));
+  for (GList *child = children; child != NULL && found == NULL; child = child->next)
+    found = find (child->data, match, text);
+  g_list_free (children);
+  return found;
+}
+
+static gboolean
+has_tooltip (GtkWidget *widget, const char *text)
+{
+  char *tooltip = gtk_widget_get_tooltip_text (widget);
+  gboolean same = GTK_IS_BUTTON (widget) && g_strcmp0 (tooltip, text) == 0;
+
+  g_free (tooltip);
+  return same;
+}
+
+static gboolean
+is_label (GtkWidget *widget, const char *text)
+{
+  return GTK_IS_LABEL (widget) && g_strcmp0 (gtk_label_get_text (GTK_LABEL (widget)), text) == 0;
+}
+
+/* The button that holds the label TEXT. */
+static GtkWidget *
+button_with_label (GtkWidget *root, const char *text)
+{
+  GtkWidget *label = find (root, is_label, text);
+  GtkWidget *button = label != NULL ? gtk_widget_get_ancestor (label, GTK_TYPE_BUTTON) : NULL;
+
+  g_assert_nonnull (button);
+  return button;
+}
+
+static gboolean
+press_key (GtkWidget *window, guint keyval)
+{
+  GdkEvent *event = gdk_event_new (GDK_KEY_PRESS);
+  gboolean handled = FALSE;
+
+  event->key.keyval = keyval;
+  g_signal_emit_by_name (window, "key-press-event", event, &handled);
+  gdk_event_free (event);
+  return handled;
+}
+
+static void
+release_on (GtkWidget *widget)
+{
+  GdkEvent *event = gdk_event_new (GDK_BUTTON_RELEASE);
+  gboolean handled = FALSE;
+
+  event->button.button = 1;
+  event->button.time = GDK_CURRENT_TIME;
+  g_signal_emit_by_name (widget, "button-release-event", event, &handled);
+  gdk_event_free (event);
+}
+
+/* A press of BUTTON with PRESS_STATE held, then its release with RELEASE_STATE held (Ctrl can change in between).
+ * Returns whether the press was handled (stopped the panel's own menu). */
+static gboolean
+click_on (GtkWidget *widget, guint button, GdkModifierType press_state, GdkModifierType release_state)
+{
+  gboolean handled = FALSE, ignored = FALSE;
+  GdkEvent *event = gdk_event_new (GDK_BUTTON_PRESS);
+
+  event->button.button = button;
+  event->button.state = press_state;
+  event->button.time = GDK_CURRENT_TIME;
+  g_signal_emit_by_name (widget, "button-press-event", event, &handled);
+  gdk_event_free (event);
+  event = gdk_event_new (GDK_BUTTON_RELEASE);
+  event->button.button = button;
+  event->button.state = release_state;
+  event->button.time = GDK_CURRENT_TIME;
+  g_signal_emit_by_name (widget, "button-release-event", event, &ignored);
+  gdk_event_free (event);
+  /* Let the popup map, then grab, before the next click. */
+  pump (100);
+  return handled;
+}
+
+/* ---- the tests ---- */
+
+static void
+body_construct_twice_frees_all (void)
+{
+  GDBusConnection *bus;
+
+  start_bus (FALSE);
+  if (have_pulse ())
+    start_pulse (); /* so that the OSD is made, and freed */
+  bus = other_process ();
+  for (int round = 0; round < 2; round++)
+    {
+      GPtrArray *watched = g_ptr_array_new_with_free_func (g_free);
+      GtkWidget *box, *window = make_control_center (&box);
+      CcBackends *b = cc_control_center_backends (box);
+      gpointer objects[] = { b->audio,        b->network,       b->vpn,     b->bluetooth,   b->battery,
+                             b->profiles,     b->appearance,    b->night_light, b->notifications, b->taskbar,
+                             b->panel_clock,  b->brightness,    b->ddc,     b->drives,
+                             cc_control_center_popup (box), cc_control_center_clock (box),
+                             cc_control_center_indicator (box), cc_control_center_actions (box) };
+
+      /* The name is the Control Center's (each round: the first one gave it back), and the box shows the clock and
+       * the indicator, in that order. */
+      g_assert_true (WAIT (name_has_owner (bus)));
+      {
+        GList *children = gtk_container_get_children (GTK_CONTAINER (box));
+
+        g_assert_cmpuint (g_list_length (children), ==, 2);
+        g_assert_true (children->data == cc_control_center_clock (box));
+        g_assert_cmpstr (gtk_widget_get_name (children->data), ==, "clock-button");
+        g_assert_cmpstr (gtk_widget_get_name (children->next->data), ==, "caramos-cc-indicator");
+        g_list_free (children);
+      }
+      g_assert_true (gtk_widget_get_visible (cc_control_center_clock (box))); /* no xfconfd: no Xfce clock */
+      for (guint i = 0; i < G_N_ELEMENTS (objects); i++)
+        watch_finalized (objects[i], watched);
+      pump (300);
+
+      /* The windows made on demand go too: the OSD after a sound key (only with a sound server), the calendar after a
+       * click on the clock. */
+      if (pulse_pid != 0)
+        g_assert_true (WAIT (cc_audio_backend_state (b->audio)->available
+                             && cc_audio_state_device (cc_audio_backend_state (b->audio), "output") != NULL));
+      activate (bus, "osd", g_variant_new_string ("output"));
+      if (pulse_pid != 0)
+        {
+          g_assert_true (WAIT (cc_control_center_osd (box) != NULL));
+          watch_finalized (cc_control_center_osd (box), watched);
+        }
+      release_on (cc_control_center_clock (box));
+      g_assert_nonnull (cc_control_center_calendar (box));
+      watch_finalized (cc_control_center_calendar (box), watched);
+      pump (100);
+
+      gtk_widget_destroy (window);
+      /* Every service, window and widget is finalized, and the name is free again. */
+      g_assert_true (WAIT (all_finalized (watched)));
+      g_assert_true (WAIT (!name_has_owner (bus)));
+      g_ptr_array_unref (watched);
+    }
+  g_object_unref (bus);
+  pump (200);
+  stop_bus ();
+}
+
+static void
+body_osd_action_shows_osd (void)
+{
+  GDBusConnection *bus;
+  GtkWidget *box, *window;
+  CcBackends *b;
+  CcOsd *osd;
+  gint64 shown_at;
+
+  start_bus (FALSE);
+  start_pulse ();
+  bus = other_process ();
+  window = make_control_center (&box);
+  b = cc_control_center_backends (box);
+  g_assert_true (WAIT (name_has_owner (bus)));
+  g_assert_true (WAIT (cc_audio_backend_state (b->audio)->available
+                       && cc_audio_state_device (cc_audio_backend_state (b->audio), "output") != NULL));
+  g_assert_null (cc_control_center_osd (box));
+
+  activate (bus, "osd", g_variant_new_string ("output"));
+  g_assert_true (WAIT ((osd = cc_control_center_osd (box)) != NULL && gtk_widget_get_visible (GTK_WIDGET (osd))));
+  shown_at = g_get_monotonic_time ();
+  {
+    GtkWidget *card = gtk_bin_get_child (GTK_BIN (osd));
+    GList *parts = gtk_container_get_children (GTK_CONTAINER (card));
+
+    /* The slim bar: icon, level and its percentage. */
+    g_assert_cmpuint (g_list_length (parts), ==, 3);
+    g_assert_true (gtk_style_context_has_class (gtk_widget_get_style_context (card), "caramos-cc-osd"));
+    g_assert_cmpstr (gtk_label_get_text (GTK_LABEL (g_list_nth_data (parts, 2))), ==, "40%");
+    g_assert_cmpfloat_with_epsilon (gtk_level_bar_get_value (GTK_LEVEL_BAR (g_list_nth_data (parts, 1))), 0.4, 0.01);
+    g_list_free (parts);
+  }
+  /* It hides by itself, CC_OSD_SHOW_MS after it showed. */
+  pump (1000);
+  g_assert_true (gtk_widget_get_visible (GTK_WIDGET (osd)));
+  g_assert_true (WAIT (!gtk_widget_get_visible (GTK_WIDGET (osd))));
+  g_assert_cmpint (g_get_monotonic_time () - shown_at, >=, (CC_OSD_SHOW_MS - 50) * 1000);
+  g_assert_cmpint (g_get_monotonic_time () - shown_at, <, (CC_OSD_SHOW_MS + 1500) * 1000);
+
+  gtk_widget_destroy (window);
+  g_object_unref (bus);
+  pump (200);
+  stop_bus ();
+}
+
+static void
+body_osd_without_sound_server (void)
+{
+  GDBusConnection *bus;
+  GtkWidget *box, *window;
+
+  /* No sound server: the refresh asks nothing, and there is no level to show. Nothing waits for an answer that never
+   * comes, and nothing shows. */
+  start_bus (FALSE);
+  bus = other_process ();
+  window = make_control_center (&box);
+  g_assert_true (WAIT (name_has_owner (bus)));
+  activate (bus, "osd", g_variant_new_string ("input"));
+  pump (CC_OSD_FOLLOW_US / 1000 + 300);
+  g_assert_null (cc_control_center_osd (box));
+  gtk_widget_destroy (window);
+  g_object_unref (bus);
+  pump (200);
+  stop_bus ();
+}
+
+static void
+body_toggle_action_opens_popup (void)
+{
+  GDBusConnection *bus;
+  GtkWidget *box, *window;
+  CcPopup *popup;
+
+  start_bus (FALSE);
+  bus = other_process ();
+  window = make_control_center (&box);
+  popup = cc_control_center_popup (box);
+  g_assert_true (WAIT (name_has_owner (bus)));
+  g_assert_false (gtk_widget_get_visible (GTK_WIDGET (popup)));
+
+  activate (bus, "toggle", NULL);
+  g_assert_true (gtk_widget_get_visible (GTK_WIDGET (popup)));
+  {
+    GtkWidget *card = cc_card_popup_card (CC_CARD_POPUP (popup));
+    int width;
+
+    /* The card of the Cinnamon applet, above the indicator, with no inline card open. */
+    gtk_widget_get_size_request (card, &width, NULL);
+    g_assert_cmpint (width, ==, CC_POPUP_CARD_WIDTH);
+    g_assert_cmpstr (cc_popup_inline_kind (popup), ==, "");
+  }
+  pump (100);
+  activate (bus, "toggle", NULL);
+  g_assert_false (gtk_widget_get_visible (GTK_WIDGET (popup)));
+
+  gtk_widget_destroy (window);
+  g_object_unref (bus);
+  pump (200);
+  stop_bus ();
+}
+
+static void
+body_clock_hidden_when_xfce_clock (void)
+{
+  GtkWidget *box, *window;
+
+  /* Xfce's clock is on the right island (ticket H-1230): the lunar clock stays hidden; it shows once Xfce's clock is
+   * taken out of the island. */
+  start_bus (TRUE);
+  g_assert_true (xfconf_init (NULL)); /* the panel holds libxfconf before it loads the plugin */
+  seed_panels (TRUE);
+  window = make_control_center (&box);
+  pump (300);
+  g_assert_false (gtk_widget_get_visible (cc_control_center_clock (box)));
+  xq ("-c", "xfce4-panel", "-p", "/plugins/plugin-4", "-r", NULL);
+  xq ("-c", "xfce4-panel", "-p", "/panels/panel-3/plugin-ids", "-n", "-a", "-t", "int", "-s", "3", "-t", "int", "-s",
+      "5", NULL);
+  g_assert_true (WAIT (gtk_widget_get_visible (cc_control_center_clock (box))));
+  gtk_widget_destroy (window);
+  pump (300);
+  xfconf_shutdown ();
+  stop_bus ();
+}
+
+
+/* Whether the calendar (CLOCK) or the Control Center's popup is shown. */
+static gboolean
+card_shown (GtkWidget *box, gboolean clock)
+{
+  GtkWidget *card = clock ? GTK_WIDGET (cc_control_center_calendar (box)) : GTK_WIDGET (cc_control_center_popup (box));
+
+  return card != NULL && gtk_widget_get_visible (card);
+}
+
+/* The clicks of one taskbar button, starting with its card closed and ending closed. A click just after the card hid
+ * does not open it again (cc_card_popup_toggle), hence the pauses. */
+static void
+check_clicks (GtkWidget *box, GtkWidget *button, gboolean clock)
+{
+  g_assert_false (card_shown (box, clock));
+  /* Left opens. */
+  g_assert_false (click_on (button, 1, 0, 0));
+  g_assert_true (card_shown (box, clock));
+  /* Right, no Ctrl, does the same as left (here it closes) and its press is stopped. */
+  g_assert_true (click_on (button, 3, 0, 0));
+  g_assert_false (card_shown (box, clock));
+  pump (350);
+  g_assert_true (click_on (button, 3, 0, 0));
+  g_assert_true (card_shown (box, clock));
+  /* Ctrl+right goes to Xfce's plugin menu and opens or closes nothing. */
+  g_assert_false (click_on (button, 3, GDK_CONTROL_MASK, GDK_CONTROL_MASK));
+  g_assert_true (card_shown (box, clock));
+  /* Ctrl held on the press only: still the menu, still nothing. */
+  g_assert_false (click_on (button, 3, GDK_CONTROL_MASK, 0));
+  g_assert_true (card_shown (box, clock));
+  /* Ctrl held on the release only: a plain right-click, it closes. */
+  g_assert_true (click_on (button, 3, 0, GDK_CONTROL_MASK));
+  g_assert_false (card_shown (box, clock));
+  pump (350);
+  /* Middle-click toggles like left-click (as in the Python Control Center). */
+  g_assert_false (click_on (button, 2, 0, 0));
+  g_assert_true (card_shown (box, clock));
+  g_assert_false (click_on (button, 2, 0, 0));
+  g_assert_false (card_shown (box, clock));
+}
+
+static void
+body_right_click_like_left_click (void)
+{
+  GtkWidget *box, *window;
+
+  start_bus (FALSE);
+  window = make_control_center (&box);
+  pump (300);
+  check_clicks (box, cc_control_center_clock (box), TRUE);
+  pump (350);
+  check_clicks (box, cc_control_center_indicator (box), FALSE);
+
+  gtk_widget_destroy (window);
+  pump (200);
+  stop_bus ();
+}
+
+static void
+body_clock_opens_calendar (void)
+{
+  GtkWidget *box, *window, *clock, *card;
+  CcCalendar *calendar;
+  GdkRectangle anchor = { 0 };
+  int year, month, width, next_year, next_month;
+
+  start_bus (FALSE);
+  window = make_control_center (&box);
+  clock = cc_control_center_clock (box);
+  pump (300);
+  g_assert_null (cc_control_center_calendar (box));
+
+  /* A click on the clock opens the calendar above it (made the first time), never with the Control Center's popup,
+   * and the clock keeps its round patch while it is open. */
+  cc_card_popup_show (CC_CARD_POPUP (cc_control_center_popup (box)), NULL, GDK_CURRENT_TIME);
+  release_on (clock);
+  calendar = cc_control_center_calendar (box);
+  g_assert_nonnull (calendar);
+  g_assert_true (gtk_widget_get_visible (GTK_WIDGET (calendar)));
+  g_assert_false (gtk_widget_get_visible (GTK_WIDGET (cc_control_center_popup (box))));
+  g_assert_true (gtk_widget_get_state_flags (clock) & GTK_STATE_FLAG_CHECKED);
+  card = cc_card_popup_card (CC_CARD_POPUP (calendar));
+  g_assert_true (gtk_style_context_has_class (gtk_widget_get_style_context (card), "caramos-cc-calendar"));
+  gtk_widget_get_size_request (card, &width, NULL);
+  g_assert_cmpint (width, ==, CC_CALENDAR_CARD_WIDTH);
+  g_assert_true (cc_card_popup_get_anchor (CC_CARD_POPUP (calendar), &anchor));
+  /* Centred on the clock, on a screen wide enough not to push it inside. */
+  g_assert_cmpint (cc_card_popup_left (CC_CARD_POPUP (calendar),
+                                       &(GdkRectangle){ anchor.x + anchor.width / 2 - 2000, 0, 4000, 1000 }, 296),
+                   ==, anchor.x + anchor.width / 2 - 148);
+  /* Not dark: the light theme is in use (no xsettings). The dark look is the calendar window's own class. */
+  g_assert_false (gtk_style_context_has_class (gtk_widget_get_style_context (GTK_WIDGET (calendar)), "dark"));
+
+  /* Page Down shows the next month; Home shows this month again; Escape closes it. */
+  cc_calendar_shown (calendar, &year, &month);
+  g_assert_true (press_key (GTK_WIDGET (calendar), GDK_KEY_Page_Down));
+  cc_calendar_shown (calendar, &next_year, &next_month);
+  g_assert_cmpint (next_year * 12 + next_month, ==, year * 12 + month + 1);
+  g_assert_true (press_key (GTK_WIDGET (calendar), GDK_KEY_Home));
+  cc_calendar_shown (calendar, &next_year, &next_month);
+  g_assert_cmpint (next_year * 12 + next_month, ==, year * 12 + month);
+  g_assert_true (press_key (GTK_WIDGET (calendar), GDK_KEY_Escape));
+  g_assert_false (gtk_widget_get_visible (GTK_WIDGET (calendar)));
+  g_assert_false (gtk_widget_get_state_flags (clock) & GTK_STATE_FLAG_CHECKED);
+
+  gtk_widget_destroy (window);
+  pump (200);
+  stop_bus ();
+}
+
+static void
+body_power_menu_asks_before_restart (void)
+{
+  GtkWidget *box, *window, *card;
+  CcPopup *popup;
+  CcBackends *b;
+
+  start_bus (FALSE);
+  window = make_control_center (&box);
+  popup = cc_control_center_popup (box);
+  b = cc_control_center_backends (box);
+  pump (500); /* logind (none here) has answered; then the session tools are said to be there */
+  b->session_state.available = TRUE;
+  b->session_state.can_restart = TRUE;
+  cc_card_popup_show (CC_CARD_POPUP (popup), NULL, GDK_CURRENT_TIME);
+  card = cc_card_popup_card (CC_CARD_POPUP (popup));
+
+  /* The power button opens the power menu under the header; Restart asks first, and Cancel goes back to the menu. */
+  gtk_button_clicked (GTK_BUTTON (find (card, has_tooltip, "Open power menu")));
+  g_assert_cmpstr (cc_popup_inline_kind (popup), ==, "power");
+  gtk_button_clicked (GTK_BUTTON (button_with_label (card, "Restart…")));
+  g_assert_nonnull (find (card, is_label, "Restart the computer?"));
+  g_assert_cmpuint (spawned->len, ==, 0);
+  gtk_button_clicked (GTK_BUTTON (button_with_label (card, "Cancel")));
+  g_assert_null (find (card, is_label, "Restart the computer?"));
+
+  /* Restart, then the confirmation's Restart: the popup closes and the session restarts. */
+  gtk_button_clicked (GTK_BUTTON (button_with_label (card, "Restart…")));
+  gtk_button_clicked (GTK_BUTTON (button_with_label (card, "Restart")));
+  g_assert_false (gtk_widget_get_visible (GTK_WIDGET (popup)));
+  g_assert_cmpuint (spawned->len, ==, 1);
+  g_assert_cmpstr (g_ptr_array_index (spawned, 0), ==, "xfce4-session-logout --reboot");
+
+  /* Escape closes an open inline card before the popup. */
+  cc_card_popup_show (CC_CARD_POPUP (popup), NULL, GDK_CURRENT_TIME);
+  g_assert_cmpstr (cc_popup_inline_kind (popup), ==, "");
+  gtk_button_clicked (GTK_BUTTON (find (card, has_tooltip, "Open power menu")));
+  g_assert_true (press_key (GTK_WIDGET (popup), GDK_KEY_Escape));
+  g_assert_cmpstr (cc_popup_inline_kind (popup), ==, "");
+  g_assert_true (gtk_widget_get_visible (GTK_WIDGET (popup)));
+  g_assert_true (press_key (GTK_WIDGET (popup), GDK_KEY_Escape));
+  g_assert_false (gtk_widget_get_visible (GTK_WIDGET (popup)));
+
+  gtk_widget_destroy (window);
+  pump (200);
+  stop_bus ();
+}
+
+static void
+waits_for_old_owner (gboolean with_pulse)
+{
+  GDBusConnection *bus;
+  GtkWidget *box, *window;
+  CcOsd *osd;
+
+  /* The Python Control Center of the old plugin still has the name when the new plugin starts (it leaves on its own,
+   * a moment after the panel restarted). The new one waits in the queue and takes the name when the old one lets
+   * go: the sound keys keep their OSD. */
+  start_bus (FALSE);
+  if (with_pulse)
+    start_pulse ();
+  bus = other_process ();
+  g_assert_cmpuint (bus_name_call (bus, "RequestName", g_variant_new ("(su)", CC_DBUS_NAME, 4 /* do not queue */)),
+                    ==, 1 /* primary owner */);
+  window = make_control_center (&box);
+  pump (500);
+  g_assert_false (owned_by_other (bus));
+  g_assert_cmpuint (bus_name_call (bus, "ReleaseName", g_variant_new ("(s)", CC_DBUS_NAME)), ==, 1 /* released */);
+  g_assert_true (WAIT (owned_by_other (bus)));
+
+  if (with_pulse)
+    {
+      g_assert_true (WAIT (cc_audio_backend_state (cc_control_center_backends (box)->audio)->available));
+      activate (bus, "osd", g_variant_new_string ("output"));
+      g_assert_true (WAIT ((osd = cc_control_center_osd (box)) != NULL && gtk_widget_get_visible (GTK_WIDGET (osd))));
+    }
+  else
+    {
+      /* Without a sound server the action still answers, the name stays with the C side and no bar shows. */
+      activate (bus, "osd", g_variant_new_string ("output"));
+      pump (CC_OSD_FOLLOW_US / 1000 + 300);
+      g_assert_true (name_has_owner (bus));
+      g_assert_true (owned_by_other (bus));
+      g_assert_null (cc_control_center_osd (box));
+    }
+
+  gtk_widget_destroy (window);
+  g_assert_true (WAIT (!name_has_owner (bus)));
+  g_object_unref (bus);
+  pump (200);
+  stop_bus ();
+}
+
+static void
+body_waits_for_old_owner (void)
+{
+  waits_for_old_owner (FALSE);
+}
+
+static void
+body_waits_for_old_owner_then_osd (void)
+{
+  waits_for_old_owner (TRUE);
+}
+
+static gboolean
+provider_has (GtkCssProvider *provider, const char *text)
+{
+  char *css = gtk_css_provider_to_string (provider);
+  gboolean found = strstr (css, text) != NULL;
+
+  g_free (css);
+  return found;
+}
+
+static void
+body_style_reloads_on_new_colours_only (void)
+{
+  GtkWidget *box, *window;
+  CcBackends *b;
+  GtkCssProvider *provider;
+
+  /* A reload restyles the whole panel. The appearance changes for many reasons; only a new accent reloads. A marker
+   * rule loaded by hand stays until the style sheet is really loaded again. */
+  start_bus (FALSE);
+  window = make_control_center (&box);
+  b = cc_control_center_backends (box);
+  pump (300);
+  provider = cc_style_provider ();
+  g_assert_nonnull (provider);
+  g_assert_true (gtk_css_provider_load_from_data (provider, ".caramos-cc-marker { opacity: 0.5; }", -1, NULL));
+  g_signal_emit_by_name (b->appearance, "changed");
+  pump (100);
+  g_assert_true (provider_has (provider, "caramos-cc-marker"));
+
+  /* Teal, #1a9aa0: the style sheet is loaded again, with the new colour. */
+  cc_appearance_set_accent (b->appearance, "teal");
+  g_assert_true (WAIT (provider_has (provider, "rgb(26,154,160)")));
+  g_assert_false (provider_has (provider, "caramos-cc-marker"));
+
+  gtk_widget_destroy (window);
+  pump (200);
+  stop_bus ();
+}
+
+typedef void (*Body) (void);
+
+static void
+in_subprocess (gconstpointer data)
+{
+  if (g_test_subprocess ())
+    {
+      ((Body) data) ();
+      return;
+    }
+  g_test_trap_subprocess (NULL, 90 * G_USEC_PER_SEC, G_TEST_SUBPROCESS_INHERIT_STDERR);
+  g_test_trap_assert_passed ();
+}
+
+static void
+in_subprocess_with_pulse (gconstpointer data)
+{
+  if (!g_test_subprocess () && !have_pulse ())
+    {
+      g_test_skip ("pulseaudio is not installed");
+      return;
+    }
+  in_subprocess (data);
+}
+
+static void
+in_subprocess_with_xfconfd (gconstpointer data)
+{
+  char *xfconfd = find_xfconfd ();
+  char *query = g_find_program_in_path ("xfconf-query");
+  gboolean missing = xfconfd == NULL || query == NULL;
+
+  g_free (xfconfd);
+  g_free (query);
+  if (missing && !g_test_subprocess ())
+    {
+      g_test_skip ("xfconfd or xfconf-query is not installed");
+      return;
+    }
+  in_subprocess (data);
+}
+
+int
+main (int argc, char **argv)
+{
+  g_setenv ("LC_ALL", "C", TRUE);
+  g_setenv ("NO_AT_BRIDGE", "1", TRUE);
+  g_setenv ("CARAMOS_CC_DATADIR", DATA_DIR, TRUE);
+  g_setenv ("GIO_USE_VFS", "local", TRUE);
+  if (g_getenv ("DISPLAY") == NULL || !gtk_init_check (&argc, &argv))
+    {
+      g_print ("no display: skipped\n");
+      return 77;
+    }
+  g_test_init (&argc, &argv, NULL);
+#if defined(CC_TEST_PLUGIN_XFCONF)
+  g_test_add_data_func ("/plugin/clock-hidden-when-xfce-clock", body_clock_hidden_when_xfce_clock,
+                        in_subprocess_with_xfconfd);
+#else
+  g_test_add_data_func ("/plugin/construct-twice-frees-all", body_construct_twice_frees_all, in_subprocess);
+  g_test_add_data_func ("/plugin/waits-for-old-owner", body_waits_for_old_owner, in_subprocess);
+  g_test_add_data_func ("/plugin/waits-for-old-owner-then-osd", body_waits_for_old_owner_then_osd,
+                        in_subprocess_with_pulse);
+  g_test_add_data_func ("/plugin/style-reloads-on-new-colours-only", body_style_reloads_on_new_colours_only,
+                        in_subprocess);
+  g_test_add_data_func ("/plugin/osd-action-shows-osd", body_osd_action_shows_osd, in_subprocess_with_pulse);
+  g_test_add_data_func ("/plugin/osd-without-sound-server", body_osd_without_sound_server, in_subprocess);
+  g_test_add_data_func ("/plugin/toggle-action-opens-popup", body_toggle_action_opens_popup, in_subprocess);
+  g_test_add_data_func ("/plugin/right-click-like-left-click", body_right_click_like_left_click, in_subprocess);
+  g_test_add_data_func ("/plugin/clock-opens-calendar", body_clock_opens_calendar, in_subprocess);
+  g_test_add_data_func ("/plugin/power-menu-asks-before-restart", body_power_menu_asks_before_restart,
+                        in_subprocess);
+#endif
+  return g_test_run ();
+}

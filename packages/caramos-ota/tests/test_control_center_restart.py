@@ -23,7 +23,7 @@ from caramos_ota import control_center_restart as ccr
 
 ROOT = Path(__file__).resolve().parents[1]
 DEBIAN = ROOT / "debian"
-PLUGIN = ROOT.parent / "xfce4-caramos-plugin/src/caramos-control-center.c"
+PLUGIN = ROOT.parent / "xfce4-caramos-plugin/src/control-center"
 
 MD5SUMS = """\
 11111111111111111111111111111111  usr/share/caramos-ota/xfce/caramos-control-center
@@ -245,14 +245,18 @@ class MaintainerScriptTests(unittest.TestCase):
 
 
 class PanelPluginTests(unittest.TestCase):
-    @unittest.skipUnless(PLUGIN.exists(), "needs the xfce4-caramos-plugin source")
-    def test_the_panel_plugin_starts_the_control_center_again_when_it_ends(self):
-        source = PLUGIN.read_text(encoding="utf-8")
-        self.assertIn("#define RESTART_SECONDS 3", source)
-        self.assertIn('g_signal_connect (cc->socket, "plug-removed", G_CALLBACK (plug_removed), cc);', source)
-        self.assertIn("g_child_watch_add (cc->pid, control_center_exited, cc);", source)
+    @unittest.skipUnless(PLUGIN.is_dir(), "the source package has only packages/caramos-ota")
+    def test_the_panel_plugin_no_longer_starts_the_python_control_center(self):
+        # The Control Center of the panel is C code inside the plugin (no child process to start again). The Python
+        # program stays in caramos-ota, so the update still ends the running ones.
+        files = sorted(PLUGIN.glob("*.c"))
+        self.assertTrue(files)
+        for path in files:
+            source = path.read_text(encoding="utf-8")
+            self.assertNotIn(ccr.LAUNCHER, source, path.name)
+            self.assertNotIn("RESTART_SECONDS", source, path.name)
 
-    def test_the_launcher_is_the_one_the_panel_plugin_starts(self):
+    def test_the_launcher_is_the_python_program(self):
         launcher = ROOT / ccr.LAUNCHER.lstrip("/")
         self.assertTrue(launcher.exists())
         self.assertEqual("#!/usr/bin/python3", launcher.read_text(encoding="utf-8").splitlines()[0])

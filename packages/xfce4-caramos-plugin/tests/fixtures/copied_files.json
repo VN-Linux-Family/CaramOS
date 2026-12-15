@@ -1,0 +1,153 @@
+{
+  "lists": [
+    {
+      "data_hex": "636f70790a66696c653a2f2f2f686f6d652f616e2f4465736b746f702f546573742e646f63780d0a",
+      "result": {
+        "action": "copy",
+        "bytes_hex": "636f70790a66696c653a2f2f2f686f6d652f616e2f4465736b746f702f546573742e646f6378",
+        "uris": [
+          "file:///home/an/Desktop/Test.docx"
+        ]
+      }
+    },
+    {
+      "data_hex": "6375740a66696c653a2f2f2f686f6d652f616e2f4465736b746f702f422543332541316f253230632543332541316f253230253233322e7478740d0a66696c653a2f2f2f686f6d652f616e2f4465736b746f702f546573742e646f63780d0a",
+      "result": {
+        "action": "cut",
+        "bytes_hex": "6375740a66696c653a2f2f2f686f6d652f616e2f4465736b746f702f422543332541316f253230632543332541316f253230253233322e7478740a66696c653a2f2f2f686f6d652f616e2f4465736b746f702f546573742e646f6378",
+        "uris": [
+          "file:///home/an/Desktop/B%C3%A1o%20c%C3%A1o%20%232.txt",
+          "file:///home/an/Desktop/Test.docx"
+        ]
+      }
+    },
+    {
+      "data_hex": "636f70790d0a66696c653a2f2f2f610d0a66696c653a2f2f2f6220630d0a",
+      "result": {
+        "action": "copy",
+        "bytes_hex": "636f70790a66696c653a2f2f2f610a66696c653a2f2f2f622063",
+        "uris": [
+          "file:///a",
+          "file:///b c"
+        ]
+      }
+    },
+    {
+      "data_hex": "636f70790a66696c653a2f2f2f610d0a0d0a66696c653a2f2f2f620d0a0d0a",
+      "result": {
+        "action": "copy",
+        "bytes_hex": "636f70790a66696c653a2f2f2f610a66696c653a2f2f2f62",
+        "uris": [
+          "file:///a",
+          "file:///b"
+        ]
+      }
+    },
+    {
+      "data_hex": "636f70790a66696c653a2f2f2f686f6d652f616e2f546573742e646f6378",
+      "result": null
+    },
+    {
+      "data_hex": "636f70790a66696c653a2f2f2f686f6d652f616e2f546573742e646f63780a",
+      "result": null
+    },
+    {
+      "data_hex": "66696c653a2f2f2f686f6d652f616e2f546573742e646f63780d0a",
+      "result": null
+    },
+    {
+      "data_hex": "636f70790d0a",
+      "result": null
+    },
+    {
+      "data_hex": "6375740d",
+      "result": null
+    },
+    {
+      "data_hex": "0d0a",
+      "result": null
+    },
+    {
+      "data_hex": "0d",
+      "result": null
+    },
+    {
+      "data_hex": "636f70790a0d0a",
+      "result": null
+    },
+    {
+      "data_hex": "70617374650a66696c653a2f2f2f610d0a",
+      "result": null
+    },
+    {
+      "data_hex": "434f50590a66696c653a2f2f2f610d0a",
+      "result": null
+    },
+    {
+      "data_hex": "20636f70790a66696c653a2f2f2f610d0a",
+      "result": null
+    },
+    {
+      "data_hex": "636f70790a66696c653a2f2f2f610d66696c653a2f2f2f620d0a",
+      "result": {
+        "action": "copy",
+        "bytes_hex": "636f70790a66696c653a2f2f2f610d66696c653a2f2f2f62",
+        "uris": [
+          "file:///a\rfile:///b"
+        ]
+      }
+    },
+    {
+      "data_hex": "0d0d0a636f70790a66696c653a2f2f2f610d0a",
+      "result": null
+    },
+    {
+      "data_hex": "636f70790a66696c653a2f2f2fc3a10d0a",
+      "result": {
+        "action": "copy",
+        "bytes_hex": "636f70790a66696c653a2f2f2fc3a1",
+        "uris": [
+          "file:///á"
+        ]
+      }
+    },
+    {
+      "data_hex": "fffe0d0a",
+      "result": null
+    },
+    {
+      "data_hex": "636f70790a66696c653a2f2f2fff0d0a",
+      "result": null
+    },
+    {
+      "data_hex": "",
+      "result": null
+    }
+  ],
+  "paths": [
+    {
+      "result": "",
+      "uris": []
+    },
+    {
+      "result": "/home/an/Desktop/Test.docx",
+      "uris": [
+        "file:///home/an/Desktop/Test.docx"
+      ]
+    },
+    {
+      "result": "/home/an/Desktop/Báo cáo #2.txt\n/home/an/Desktop/Test.docx",
+      "uris": [
+        "file:///home/an/Desktop/B%C3%A1o%20c%C3%A1o%20%232.txt",
+        "file:///home/an/Desktop/Test.docx"
+      ]
+    },
+    {
+      "result": "/tmp/a b\n/tmp/€",
+      "uris": [
+        "file:///tmp/a%20b",
+        "file:///tmp/%E2%82%AC"
+      ]
+    }
+  ]
+}

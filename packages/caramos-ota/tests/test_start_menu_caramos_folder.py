@@ -121,12 +121,18 @@ class CaramOSFolderTests(unittest.TestCase):
     def test_three_groups_get_clearer_vietnamese_names(self) -> None:
         """Bổ trợ, Tùy thích and Quản lý (Mint's words) read oddly next to the new look's menus: caramos.menu's
         <DirectoryDir> finds caramos-ota's copies of those groups' .directory files first, named Phụ kiện, Cài đặt and
-        Quản trị, on both editions, without replacing another package's file."""
+        Quản trị, on both editions, without replacing another package's file. Xfce's own files have no Vietnamese at
+        all (Ubuntu moves it to language packs): every group of xfce-applications.menu gets its name (15/12)."""
 
         renamed = ROOT / "usr/share/caramos-ota/desktop-directories"
         want = {"cinnamon-utility.directory": "Phụ kiện", "cinnamon-settings.directory": "Cài đặt",
                 "cinnamon-settings-system.directory": "Quản trị", "xfce-accessories.directory": "Phụ kiện",
-                "xfce-settings.directory": "Cài đặt"}
+                "xfce-settings.directory": "Cài đặt", "xfce-development.directory": "Lập trình",
+                "xfce-education.directory": "Giáo dục", "xfce-games.directory": "Trò chơi",
+                "xfce-graphics.directory": "Đồ họa", "xfce-multimedia.directory": "Âm thanh và video",
+                "xfce-network.directory": "Mạng", "xfce-office.directory": "Văn phòng", "xfce-other.directory": "Khác",
+                "xfce-science.directory": "Khoa học", "xfce-screensavers.directory": "Bảo vệ màn hình",
+                "xfce-system.directory": "Hệ thống"}
         self.assertEqual(set(want), {p.name for p in renamed.glob("*.directory")})
         for name, vi in want.items():
             with self.subTest(directory=name):

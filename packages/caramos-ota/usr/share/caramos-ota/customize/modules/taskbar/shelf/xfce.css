@@ -29,6 +29,12 @@
   box-shadow: none;
 }
 
+/* Whisker draws its picture at the bar's icon size: drawn bigger, the khế is 36 px as on Cinnamon (start-button's
+   size there), a little bigger than the apps (owner, 15/12). */
+#whiskermenu-1 button image {
+  -gtk-icon-transform: scale(@{ 36 / icon }@);
+}
+
 #whiskermenu-1 button:hover,
 #whiskermenu-1 button:active,
 #whiskermenu-1 button:checked {

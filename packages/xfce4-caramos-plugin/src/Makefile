@@ -14,6 +14,8 @@ CC_OBJECTS := $(CC_SOURCES:.c=.o)
 
 CFLAGS ?= -O2 -g
 override CFLAGS += -Wall -Wextra -Wno-unused-parameter -fPIC
+# -MMD -MP: each object keeps a .d file of the headers it read, so editing a header rebuilds it.
+DEPFLAGS := -MMD -MP
 
 all: $(PLUGINS:%=lib%.so)
 
@@ -24,11 +26,13 @@ libcaramos-control-center.so: $(CC_OBJECTS)
 
 control-center/%.o: override CFLAGS += $(shell $(PKG_CONFIG) --cflags $(CC_PACKAGES))
 control-center/%.o: control-center/%.c
-	$(CC) $(CPPFLAGS) $(CFLAGS) -c -o $@ $<
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(DEPFLAGS) -c -o $@ $<
 
 libcaramos-show-desktop.so: caramos-show-desktop.c
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(shell $(PKG_CONFIG) --cflags $(PACKAGES)) -shared -o $@ $< $(LDFLAGS) \
 	  $(shell $(PKG_CONFIG) --libs $(PACKAGES))
+
+-include $(CC_OBJECTS:.o=.d)
 
 # The unit tests live in ../tests (see the variables at the top of ../tests/Makefile).
 check:
@@ -47,7 +51,7 @@ install: all
 	install -D -m644 ../data/reset.css $(DESTDIR)$(DATADIR)/reset.css
 
 clean:
-	rm -f $(PLUGINS:%=lib%.so) $(CC_OBJECTS)
+	rm -f $(PLUGINS:%=lib%.so) $(CC_OBJECTS) $(CC_OBJECTS:.o=.d)
 	$(MAKE) -C ../tests clean
 
 .PHONY: all check check-asan install clean

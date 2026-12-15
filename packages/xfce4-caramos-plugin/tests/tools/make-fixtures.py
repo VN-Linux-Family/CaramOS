@@ -17,7 +17,7 @@ from pathlib import Path
 
 FIXTURES_DIR = Path(__file__).resolve().parent.parent / "fixtures"
 
-# name -> function(module_loader) returning a JSON-able value. Later steps add one function per fixture here.
+# name -> function() returning a JSON-able value. Later steps add one function per fixture here.
 FIXTURES = {}
 
 
@@ -43,7 +43,7 @@ def write(name, data):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--python-root", required=True, help="the control-center folder that holds caramos_xfce_cc")
-    parser.add_argument("name", help="a fixture name, or `all`")
+    parser.add_argument("name", nargs="?", default="all", help="a fixture name, or `all` (the default)")
     args = parser.parse_args(argv)
     setup_imports(args.python_root)
     if args.name == "all":

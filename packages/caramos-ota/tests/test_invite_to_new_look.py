@@ -83,6 +83,22 @@ class InviteTests(unittest.TestCase):
                 self.run_migration(MigrationContext(unattended=True), desktop)
                 self.assertEqual("invite\n", self.marks()["minh"])
 
+    def test_an_invitation_is_given_once_even_if_the_migration_runs_again(self) -> None:
+        # The chooser deletes the mark when it closes (firstrun._forget): a second run must not ask again.
+        self.run_migration(MigrationContext(unattended=True))
+        for name in ("minh", "lan"):
+            (self.homes[name] / ".config/caramos/look/first-run").unlink()
+        log = self.run_migration(MigrationContext(unattended=True))
+        self.assertEqual({"minh": None, "lan": None, "hoa": None, "tuan": None, "linh": "# new account\n"},
+                         self.marks())
+        self.assertTrue(any("minh was invited before" in line for line in log), log)
+        stamp = self.homes["minh"] / ".config/caramos/look" / migration.STAMP
+        self.assertEqual(0o644, stamp.stat().st_mode & 0o777)
+        firstrun = (APP / "firstrun.py").read_text(encoding="utf-8")
+        self.assertIn("engine.FIRST_RUN.unlink(missing_ok=True)", firstrun)
+        for source in APP.glob("*.py"):
+            self.assertNotIn(f'"{migration.STAMP}"', source.read_text(encoding="utf-8"), source.name)
+
     def test_the_mark_is_the_one_caramos_looks_reads(self) -> None:
         engine = (APP / "engine.py").read_text(encoding="utf-8")
         self.assertIn('FIRST_RUN = CONF / "first-run"', engine)

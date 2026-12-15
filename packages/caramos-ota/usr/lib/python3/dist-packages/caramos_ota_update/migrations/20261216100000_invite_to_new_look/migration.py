@@ -9,6 +9,10 @@ Not invited: an account on a look of its own (Windows, macOS, Unity, an edited l
 look.user_has_custom_look), one that has a mark already, and every account of a computer with one look for all of
 them (CaramOS Looks' Mọi tài khoản, /etc/caramos/look/system.json: a computer lab keeps the look its admin set).
 
+Once only, also when the migration runs again (an update cut off before the ledger records it): the chooser deletes
+the mark when it closes, so a second mark would ask again someone who already answered. Next to the mark goes
+"invited" (STAMP), which CaramOS Looks never touches; an account that has it is not invited again.
+
 Root writes in the person's home, so every folder on the way is opened without following a link, and the mark is
 created only where none is, owned by the person. It is a file, read at the next login: a person logged in during the
 update sees nothing until then, and an automatic update may do it.
@@ -31,11 +35,13 @@ SYSTEM_LOOK = Path("/etc/caramos/look/system.json")
 FOLDERS = (".config", "caramos", "look")
 MARK = "first-run"
 INVITE = "invite\n"
+STAMP = "invited"  # stays after the chooser took the mark away: the invitation is never given twice
 
 
 def leave_mark(home: Path, uid: int, gid: int) -> bool:
     """Write the invitation into home/.config/caramos/look/first-run as the account's -> whether it was written (not
-    when the mark is there already). Never follows a link; a folder it makes is the account's."""
+    when the mark is there already, nor when the account was invited before: STAMP). Never follows a link; a folder or
+    file it makes is the account's."""
 
     fds = [os.open(home, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)]
     try:
@@ -48,6 +54,14 @@ def leave_mark(home: Path, uid: int, gid: int) -> bool:
             fds.append(os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fds[-1]))
             if made:
                 os.fchown(fds[-1], uid, gid)
+        try:
+            stamp = os.open(STAMP, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644, dir_fd=fds[-1])
+        except FileExistsError:
+            return False
+        try:
+            os.fchown(stamp, uid, gid)
+        finally:
+            os.close(stamp)
         try:
             fd = os.open(MARK, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644, dir_fd=fds[-1])
         except FileExistsError:
@@ -87,4 +101,4 @@ def run(context: MigrationContext, desktop: str | None = None) -> None:
             context.log(f"warning: could not invite {username}: {error}")
             continue
         context.log(f"{username} invited to the new CaramOS look" if written else
-                    f"{username} has CaramOS Looks' first-run mark already; left as it is")
+                    f"{username} was invited before, or has CaramOS Looks' first-run mark already; left as it is")

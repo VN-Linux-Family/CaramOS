@@ -1,17 +1,24 @@
 #!/usr/bin/env python3
-"""Command entrypoint for Tùy biến (the Customize app), installed in /usr/share/caramos-ota/customize.
+"""Command entrypoint for CaramOS Looks, installed in /usr/share/caramos-ota/customize.
 
 The app comes from caramos-looks (tools/sync-customize.sh). Started from here, GLib names the program after this file,
-so the window's class is caramos-customize, which caramos-customize.desktop matches."""
+so the window's class is caramos-customize, which caramos-customize.desktop matches.
+
+Every way in comes through here: the menu entry, the first-login chooser (--first-run), the Control Center's tile, the
+desktop's right-click menu and a double-clicked .caramos-look file. So the renderer is chosen here, as CaramOS's own
+GTK 4 programs choose it (caramos_ota/gtk_renderer.py, gl_off.py, session_env.py): customize.py and firstrun.py load
+GTK 4 as they are imported."""
 
 import sys
 
-from caramos_ota import gtk_renderer
+from caramos_ota import gl_off, gtk_renderer, session_env
 
-gtk_renderer.apply()  # cairo where OpenGL would run on the CPU; customize.py loads GTK 4 as it is imported
+session_env.remember()  # for the programs it starts: the panel it restarts, Nemo, a browser
+gtk_renderer.apply()  # cairo without a graphics card driver or with 8 GB of memory or less
 sys.path.insert(0, "/usr/share/caramos-ota/customize")
 
-from customize import App  # noqa: E402
+with gl_off.while_gtk_opens():  # and then no OpenGL in memory either
+    from customize import App  # noqa: E402
 
 
 if __name__ == "__main__":

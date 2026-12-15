@@ -1,12 +1,12 @@
 # Giao diện ứng dụng CaramOS
 
-Hướng dẫn chung cho các ứng dụng hệ thống của CaramOS: Trung tâm cập nhật, App Center, Tùy biến, Kiểm tra driver, Góp ý & hỗ trợ, Phòng máy, Doanh nghiệp, Ký số. Áp dụng từ bản thiết kế lại ngày 21/11/2026; từ ngày 11/12/2026 mọi ứng dụng theo kiểu của Tùy biến (caramos-looks).
+Hướng dẫn chung cho các ứng dụng hệ thống của CaramOS: Trung tâm cập nhật, App Center, CaramOS Looks, Kiểm tra driver, Góp ý & hỗ trợ, Phòng máy, Doanh nghiệp, Ký số. Áp dụng từ bản thiết kế lại ngày 21/11/2026; từ ngày 11/12/2026 mọi ứng dụng theo kiểu của CaramOS Looks (caramos-looks; trước đây gọi là Tùy biến).
 
 ## Hướng đi: là một phần của hệ thống
 
 Đây là công cụ hệ thống, không phải trang quảng cáo. Chúng phải trông như một phần của máy, giống Cài đặt hay Tệp: bình tĩnh, gọn, đáng tin.
 
-Ngày 11/12/2026 chủ dự án chọn Tùy biến làm mẫu cho mọi ứng dụng CaramOS: "UI của caramos looks khá oce, giờ toàn bộ UI của mấy cái app của CaramOS chuyển về style đó hết". Kiểu đó là libadwaita gần như nguyên bản:
+Ngày 11/12/2026 chủ dự án chọn CaramOS Looks (lúc đó tên là Tùy biến) làm mẫu cho mọi ứng dụng CaramOS: "UI của caramos looks khá oce, giờ toàn bộ UI của mấy cái app của CaramOS chuyển về style đó hết". Kiểu đó là libadwaita gần như nguyên bản:
 - **Màu nhấn của hệ thống.** Nút chính, công tắc, mục đang chọn và thanh tiến trình theo màu nhấn người dùng chọn trong Cài đặt. Ứng dụng không đặt màu nhấn riêng.
 - **Nút phụ xám** của libadwaita. Không tô màu nền nút.
 - **Thanh bên** (nếu ứng dụng có nhiều trang) theo mẫu libadwaita, mỗi trang một biểu tượng symbolic.
@@ -87,3 +87,44 @@ Dùng phông của hệ thống: Be Vietnam Pro 10pt. Không đặt lại phông
 - Một hành động giữ đúng một tên suốt luồng. Nút "Cập nhật" dẫn tới "Đang cập nhật…" rồi "Đã cập nhật".
 - Lỗi nói rõ chuyện gì xảy ra và cách sửa, không xin lỗi, không mơ hồ.
 - Trang trống chỉ ra việc có thể làm tiếp.
+
+## Giao diện mặc định mới "CaramOS" (từ 1.6.0)
+
+Phần trên nói về cửa sổ của ứng dụng. Phần này nói về màn hình: thanh tác vụ, nút Start, launcher, cài đặt nhanh, khung cửa sổ. Đó là giao diện "CaramOS" của CaramOS Looks: bố cục kiểu ChromeOS, màu của CaramOS. Đặc tả đầy đủ nằm ở caramos-looks, `docs/superpowers/specs/2026-12-15-new-default-look-design.md`. Giá trị thật nằm trong các `module.json` của CaramOS Looks. Bảng dưới đây ghi lại những giá trị đó, để mọi ứng dụng và mọi thay đổi sau này khớp với chúng.
+
+Máy mới dùng nửa tối. Giao diện cũ vẫn còn, tên là "CaramOS cổ điển".
+
+**Màu cam rất ít.** Màu cam chỉ có ở ba chỗ: quả khế trên nút Start, vạch dưới ứng dụng đang mở, và ngày mùng 1, rằm trong lịch âm. Ô cài đặt nhanh đang bật màu xanh lá. Thư mục màu xanh dương (bộ biểu tượng Tela-circle).
+
+| Vai trò | Sáng | Tối |
+|---|---|---|
+| Màu nhấn: ô đang bật, thanh trượt, viền khi chọn | `#2b6a44` | `#327a50` |
+| Nền nhấn nhạt: dòng đang chọn, pill trạng thái khi mở | `#d6eadc` | `#244331` |
+| Chữ trên nền nhấn nhạt | `#12402a` | `#cfe9d8` |
+| Cam (khế, vạch ứng dụng đang mở, mùng 1 và rằm) | `#f9a825` | `#f9a825` |
+| Thanh tác vụ ("Kệ liền") | `#eef3ef`, độ đục 0,82 | `#161a17`, độ đục 0,78 |
+| Pill ngày, pill trạng thái, nền nút Start | `#d8e3db`, độ đục 0,88 | `#2b322d`, độ đục 0,82 |
+| Launcher, cài đặt nhanh | `rgba(247,249,247,0.94)` | `rgba(30,35,32,0.94)` |
+| Cùng các thẻ đó khi không có compositor | `#f7f9f7` | `#1e2320` |
+| Ô đang tắt, ô tìm kiếm, nút tròn | `#e7eee9` | `#2c332e` |
+| Rãnh thanh trượt | `#dfe7e1` | `#323a34` |
+| Chữ, chữ phụ | `#1a1f1b`, `#5a645d` | `#e9eee9`, `#a6b0a8` |
+| Đường kẻ | `rgba(0,0,0,0.08)` | `rgba(255,255,255,0.08)` |
+
+Không làm mờ nền ở đâu cả. Trên Xfce, launcher và cài đặt nhanh có độ đục 0,98 vì Whisker và xfwm4 vẽ trong suốt khác Cinnamon.
+
+| Phần | Kích thước |
+|---|---|
+| Thanh tác vụ | cao 48px, hết bề ngang, ở đáy; ứng dụng ở giữa |
+| Nút Start | tròn 36px, quả khế cam bên trong |
+| Ứng dụng trên thanh | biểu tượng 32px; đang chạy có chấm nhỏ, đang dùng có nền pill và vạch cam |
+| Pill | cao 32px, bo 16px; pill ngày ghi "15/12 7/11 âm", pill trạng thái ghi giờ rồi tới các biểu tượng |
+| Thứ tự bên phải | khay, Lotus (V), pill ngày, pill trạng thái, Trợ giúp ở cuối |
+| Launcher | 624 x 656px, bo 24px; dòng "Mở gần đây" rồi lưới 5 cột, biểu tượng 48px; mọi nhóm là thư mục, nhóm CaramOS đứng đầu |
+| Cài đặt nhanh | rộng 420px, bo 24px, cách mép màn hình và thanh tác vụ 8px; các ô hai cột, rồi thanh trượt, cuối cùng là ngày và âm lịch |
+| Ô, thanh trượt | ô cao 56px, bo 28px; thanh trượt cao 36px |
+| Cửa sổ | bo 12px, thanh tiêu đề 40px, nút ở bên phải |
+| Menu | bo 12px, dòng cao 34px |
+
+Không có nút "Hiện màn hình nền" (vẫn có Super+D). Ghim sẵn trên thanh: Firefox, Tệp, ONLYOFFICE, Zalo, App Center, Cài đặt.
+

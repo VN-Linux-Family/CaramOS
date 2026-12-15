@@ -15,8 +15,10 @@ brings it back:
 Files, apps, the wallpaper and the theme stay. `caramos-restore-look --yes` does it without asking (a terminal).
 
 With a look of CaramOS Looks in use (Windows, macOS...; ~/.config/caramos/look/active.json), the bars and the theme are
-the look's, so CaramOS Looks' own way back to CaramOS does it (engine.py preset caramos): the bars, the theme, icons,
-pointer and wallpaper as they were before the first look, and CaramOS Looks can bring the look back.
+the look's, so CaramOS Looks' own way back to CaramOS does it (engine.py preset caramos-classic, CaramOS cổ điển: the
+look of CaramOS before 1.6.0): the bars, the theme, icons, pointer and wallpaper as they were before the first look,
+and CaramOS Looks can bring the look back. An account on CaramOS's new look (preset caramos or caramos-dark, a new
+account's since 1.6.0) gets that look written again instead: the bars, the launcher and the theme of its own half.
 """
 
 from __future__ import annotations
@@ -132,10 +134,26 @@ def look_in_use(home: Path | None = None) -> bool:
     return isinstance(look, dict) and not look.get("restore")
 
 
-def back_to_caramos(run: Runner = subprocess.run) -> str:
-    """CaramOS Looks' CaramOS look; "" when it worked, else what failed."""
+NEW_LOOK = ("caramos", "caramos-dark")  # CaramOS Looks' presets of CaramOS's look since 1.6.0
+CLASSIC_LOOK = "caramos-classic"  # CaramOS cổ điển, CaramOS's look before
 
-    done = run(["python3", "-I", LOOK_ENGINE, "preset", "caramos"], stdin=subprocess.DEVNULL,
+
+def caramos_preset(home: Path | None = None) -> str:
+    """The CaramOS look to go back to: the account's own new CaramOS look again, else CaramOS cổ điển."""
+
+    home = Path.home() if home is None else home
+    try:
+        look = json.loads((home / ".config/caramos/look/active.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return CLASSIC_LOOK
+    preset = look.get("preset") if isinstance(look, dict) and not look.get("restore") else None
+    return preset if preset in NEW_LOOK else CLASSIC_LOOK
+
+
+def back_to_caramos(run: Runner = subprocess.run, home: Path | None = None) -> str:
+    """CaramOS Looks' CaramOS look (caramos_preset()); "" when it worked, else what failed."""
+
+    done = run(["python3", "-I", LOOK_ENGINE, "preset", caramos_preset(home)], stdin=subprocess.DEVNULL,
                stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, check=False)
     if done.returncode == 0:
         return ""

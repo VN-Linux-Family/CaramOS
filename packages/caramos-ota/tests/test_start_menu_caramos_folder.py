@@ -122,11 +122,13 @@ class CaramOSFolderTests(unittest.TestCase):
         """Bổ trợ, Tùy thích and Quản lý (Mint's words) read oddly next to the new look's menus: caramos.menu's
         <DirectoryDir> finds caramos-ota's copies of those groups' .directory files first, named Phụ kiện, Cài đặt and
         Quản trị, on both editions, without replacing another package's file. Xfce's own files have no Vietnamese at
-        all (Ubuntu moves it to language packs): every group of xfce-applications.menu gets its name (15/12)."""
+        all (Ubuntu moves it to language packs): every group of xfce-applications.menu gets its name; Mint's "Âm thanh và
+        Ảnh động" is Video mistranslated: Âm thanh và video on both editions (15/12)."""
 
         renamed = ROOT / "usr/share/caramos-ota/desktop-directories"
         want = {"cinnamon-utility.directory": "Phụ kiện", "cinnamon-settings.directory": "Cài đặt",
-                "cinnamon-settings-system.directory": "Quản trị", "xfce-accessories.directory": "Phụ kiện",
+                "cinnamon-settings-system.directory": "Quản trị", "cinnamon-audio-video.directory": "Âm thanh và video",
+                "xfce-accessories.directory": "Phụ kiện",
                 "xfce-settings.directory": "Cài đặt", "xfce-development.directory": "Lập trình",
                 "xfce-education.directory": "Giáo dục", "xfce-games.directory": "Trò chơi",
                 "xfce-graphics.directory": "Đồ họa", "xfce-multimedia.directory": "Âm thanh và video",

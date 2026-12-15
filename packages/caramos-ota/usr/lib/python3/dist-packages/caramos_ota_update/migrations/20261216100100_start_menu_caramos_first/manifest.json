@@ -1,0 +1,24 @@
+{
+  "schema": 2,
+  "unattended": "anytime",
+  "desktops": ["cinnamon"],
+  "codename": "noble",
+  "channel": "stable",
+  "severity": "normal",
+  "size": "Start Menu (dưới 1 MB)",
+  "size_en": "Start Menu (under 1 MB)",
+  "title": "Thư mục CaramOS đứng đầu Start Menu",
+  "summary": "Trong Start Menu, thư mục CaramOS (App Center, Trung tâm cập nhật, Trợ giúp...) giờ đứng đầu danh sách nhóm ứng dụng, không còn nằm lẫn giữa các nhóm khác.",
+  "title_en": "The CaramOS folder comes first in the Start Menu",
+  "summary_en": "In the Start Menu, the CaramOS folder (App Center, Update Center, Help...) now comes first among the app groups instead of somewhere in the middle.",
+  "release_notes_vi": [
+    "Thư mục CaramOS đứng đầu danh sách nhóm ứng dụng trong Start Menu, nên các công cụ của CaramOS dễ tìm hơn.",
+    "Các nhóm khác vẫn xếp theo tên như trước, nhóm Cài đặt và Quản lý vẫn ở cuối.",
+    "Có hiệu lực ngay, không cần đăng nhập lại."
+  ],
+  "release_notes_en": [
+    "The CaramOS folder comes first among the app groups in the Start Menu, so CaramOS's own tools are easier to find.",
+    "The other groups keep their order by name, with the settings and administration groups last.",
+    "Works right away, without logging in again."
+  ]
+}

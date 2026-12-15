@@ -135,9 +135,10 @@ class MigrationRunnerTests(unittest.TestCase):
                 "20261215130000_smooth_busy_cursor",
                 "20261215140000_hide_software_manager",
                 "20261216100000_invite_to_new_look",
+                "20261216100100_start_menu_caramos_first",
             ],
         )
-        self.assertEqual(89, run_one.call_count)
+        self.assertEqual(90, run_one.call_count)
         self.assertEqual(
             [
                 "20260805111120_update_taskbar_pins_cleanup_desktop",
@@ -229,6 +230,7 @@ class MigrationRunnerTests(unittest.TestCase):
                 "20261215130000_smooth_busy_cursor",
                 "20261215140000_hide_software_manager",
                 "20261216100000_invite_to_new_look",
+                "20261216100100_start_menu_caramos_first",
             ],
             [entry.args[0].migration_id for entry in run_one.call_args_list],
         )

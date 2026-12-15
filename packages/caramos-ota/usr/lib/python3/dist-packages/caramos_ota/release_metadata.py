@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-PRODUCT_VERSION = "1.5.4.9"
+PRODUCT_VERSION = "1.5.4.10"
 
 # What each recent version changes besides its migrations: a version that changes CaramOS's own programs, such as a
 # hotfix (docs/release-version-tracking.md). Newest first: (version, title_vi, title_en, notes_vi, notes_en).

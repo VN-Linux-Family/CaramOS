@@ -592,6 +592,27 @@ release_on (GtkWidget *widget)
   gdk_event_free (event);
 }
 
+/* A press and a release of BUTTON with STATE held. Returns whether the press was handled (stopped the panel's own menu). */
+static gboolean
+click_on (GtkWidget *widget, guint button, GdkModifierType state)
+{
+  gboolean handled = FALSE, ignored = FALSE;
+  GdkEvent *event = gdk_event_new (GDK_BUTTON_PRESS);
+
+  event->button.button = button;
+  event->button.state = state;
+  event->button.time = GDK_CURRENT_TIME;
+  g_signal_emit_by_name (widget, "button-press-event", event, &handled);
+  gdk_event_free (event);
+  event = gdk_event_new (GDK_BUTTON_RELEASE);
+  event->button.button = button;
+  event->button.state = state;
+  event->button.time = GDK_CURRENT_TIME;
+  g_signal_emit_by_name (widget, "button-release-event", event, &ignored);
+  gdk_event_free (event);
+  return handled;
+}
+
 /* ---- the tests ---- */
 
 static void
@@ -783,6 +804,68 @@ body_clock_hidden_when_xfce_clock (void)
   stop_bus ();
 }
 
+
+static void
+body_right_click_like_left_click (void)
+{
+  GtkWidget *box, *window, *clock, *indicator;
+  GtkWidget *popup;
+
+  start_bus (FALSE);
+  window = make_control_center (&box);
+  clock = cc_control_center_clock (box);
+  indicator = cc_control_center_indicator (box);
+  popup = GTK_WIDGET (cc_control_center_popup (box));
+  pump (300);
+
+  /* The clock: left opens the calendar, right (no Ctrl) closes it again, and its press is stopped; Ctrl+right does
+   * nothing and its press goes on to Xfce's plugin menu. */
+  g_assert_false (click_on (clock, 1, 0));
+  pump (100); /* let the popup map, then grab, before the next click */
+  g_assert_nonnull (cc_control_center_calendar (box));
+  g_assert_true (gtk_widget_get_visible (GTK_WIDGET (cc_control_center_calendar (box))));
+  g_assert_true (click_on (clock, 3, 0));
+  pump (100); /* let the popup map, then grab, before the next click */
+  g_assert_false (gtk_widget_get_visible (GTK_WIDGET (cc_control_center_calendar (box))));
+  pump (350); /* a click just after it hid does not open it again (cc_card_popup_toggle) */
+  g_assert_true (click_on (clock, 3, 0));
+  pump (100); /* let the popup map, then grab, before the next click */
+  g_assert_true (gtk_widget_get_visible (GTK_WIDGET (cc_control_center_calendar (box))));
+  g_assert_false (click_on (clock, 3, GDK_CONTROL_MASK));
+  pump (100); /* let the popup map, then grab, before the next click */
+  g_assert_true (gtk_widget_get_visible (GTK_WIDGET (cc_control_center_calendar (box))));
+  g_assert_false (click_on (clock, 2, 0));
+  pump (100); /* let the popup map, then grab, before the next click */
+  g_assert_true (press_key (GTK_WIDGET (cc_control_center_calendar (box)), GDK_KEY_Escape));
+  g_assert_false (gtk_widget_get_visible (GTK_WIDGET (cc_control_center_calendar (box))));
+
+  /* The indicator: the same. */
+  g_assert_false (gtk_widget_get_visible (popup));
+  g_assert_false (click_on (indicator, 1, 0));
+  pump (100); /* let the popup map, then grab, before the next click */
+  g_assert_true (gtk_widget_get_visible (popup));
+  g_assert_true (click_on (indicator, 3, 0));
+  pump (100); /* let the popup map, then grab, before the next click */
+  g_assert_false (gtk_widget_get_visible (popup));
+  pump (350);
+  g_assert_true (click_on (indicator, 3, 0));
+  pump (100); /* let the popup map, then grab, before the next click */
+  g_assert_true (gtk_widget_get_visible (popup));
+  g_assert_false (click_on (indicator, 3, GDK_CONTROL_MASK));
+  pump (100); /* let the popup map, then grab, before the next click */
+  g_assert_true (gtk_widget_get_visible (popup));
+  g_assert_true (click_on (indicator, 3, 0));
+  pump (100); /* let the popup map, then grab, before the next click */
+  g_assert_false (gtk_widget_get_visible (popup));
+  pump (350);
+  g_assert_false (click_on (indicator, 3, GDK_CONTROL_MASK));
+  pump (100); /* let the popup map, then grab, before the next click */
+  g_assert_false (gtk_widget_get_visible (popup));
+
+  gtk_widget_destroy (window);
+  pump (200);
+  stop_bus ();
+}
 
 static void
 body_clock_opens_calendar (void)
@@ -1049,6 +1132,7 @@ main (int argc, char **argv)
   g_test_add_data_func ("/plugin/osd-action-shows-osd", body_osd_action_shows_osd, in_subprocess_with_pulse);
   g_test_add_data_func ("/plugin/osd-without-sound-server", body_osd_without_sound_server, in_subprocess);
   g_test_add_data_func ("/plugin/toggle-action-opens-popup", body_toggle_action_opens_popup, in_subprocess);
+  g_test_add_data_func ("/plugin/right-click-like-left-click", body_right_click_like_left_click, in_subprocess);
   g_test_add_data_func ("/plugin/clock-opens-calendar", body_clock_opens_calendar, in_subprocess);
   g_test_add_data_func ("/plugin/power-menu-asks-before-restart", body_power_menu_asks_before_restart,
                         in_subprocess);

@@ -33,6 +33,7 @@ Phase 1: `xfce4-caramos-plugin` 2.0 holds the whole Control Center, with nothing
 - On the taskbar (right island, plugin-5 of `xfce4-panel.xml`): the clock with its lunar-calendar popup and tooltip
   (`clock.py`, `calendar_popup.py`, `lunar.py`, `month.py`, `backends/panelclock.py`), and the indicator icons:
   network, VPN, microphone, volume, battery (`indicator.py`). Scrolling on the indicator changes the volume.
+  Right-click opens the same thing as left-click; Ctrl+right-click opens the Xfce panel menu (Move, Remove).
 - The popup (`popup.py`, `popupbase.py`, `widgets.py`): header with the battery pill, screenshot, settings, lock and
   power menu; sliders for volume, microphone, laptop brightness and DDC monitors; tiles for wired, Wi-Fi, VPN,
   Bluetooth, dark mode, Night Light, power mode, accent colour, Do not disturb, taskbar position; USB drives with
@@ -41,8 +42,8 @@ Phase 1: `xfce4-caramos-plugin` 2.0 holds the whole Control Center, with nothing
 - The sound level OSD (`osd.py`) for the sound keys, through the same D-Bus call `caramos-volume` makes today
   (`org.gtk.Actions.Activate 'osd'` on `net.vietnamlinuxfamily.caramos.ControlCenter`,
   `/net/vietnamlinuxfamily/caramos/ControlCenter`), so `caramos-volume` and the keyboard shortcuts stay unchanged.
-- `caramos-control-center --toggle` keeps working (a small launcher that activates a `toggle` action on the same
-  object).
+- The D-Bus `toggle` action on the same object replaces `caramos-control-center --toggle`. No launcher is shipped,
+  because nothing CaramOS ships calls it.
 - The background jobs the Python process does for the session: Night Light gamma at login and on monitor changes,
   the copied-files fix (H-1204), event sounds (H-1206), tray icons following the theme (H-1211).
 - Translations from the existing `caramos-control-center` catalog (same msgids, so `vi.po` keeps working).

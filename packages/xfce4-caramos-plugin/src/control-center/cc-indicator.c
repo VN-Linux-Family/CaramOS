@@ -103,11 +103,21 @@ on_scroll (GtkWidget *widget, GdkEventScroll *event, gpointer user_data)
   return TRUE;
 }
 
+/* Right-click does what left-click does, as in the Python Control Center: students in a lab must not find "Remove" one
+ * right-click away. Ctrl+right-click still gives Xfce's plugin menu (Move, Remove). */
+static gboolean
+on_button_press (GtkWidget *widget, GdkEventButton *event, gpointer user_data)
+{
+  return event->button == 3 && (event->state & GDK_CONTROL_MASK) == 0;
+}
+
 static gboolean
 on_button_release (GtkWidget *widget, GdkEventButton *event, gpointer user_data)
 {
   CcIndicator *indicator = CC_INDICATOR (widget);
 
+  if (event->button == 3 && (event->state & GDK_CONTROL_MASK) != 0)
+    return FALSE; /* the Xfce menu was shown on the press */
   if (indicator->on_click != NULL)
     indicator->on_click (indicator, event->time, indicator->user_data);
   return FALSE;
@@ -204,6 +214,7 @@ cc_indicator_init (CcIndicator *indicator)
     gtk_box_pack_start (GTK_BOX (box), children[i], FALSE, FALSE, 0);
   gtk_container_add (GTK_CONTAINER (indicator), box);
   gtk_widget_show_all (GTK_WIDGET (indicator));
+  g_signal_connect (indicator, "button-press-event", G_CALLBACK (on_button_press), NULL);
   g_signal_connect (indicator, "button-release-event", G_CALLBACK (on_button_release), NULL);
   /* Notches only: with the smooth-scroll mask, GTK on X11 reports a wheel click as a smooth scroll whose delta is 0
    * after the pointer enters the window, so the first clicks would do nothing. */

@@ -30,6 +30,8 @@ LAUNCHER_DIRS = (
     REPO / "packages/caramos-app-center/usr/share/applications",
     REPO / "config/includes.chroot/usr/share/applications",   # ubiquity.desktop: "Cài đặt CaramOS" on the live ISO
 )
+# CaramOS's launchers that stay out of the folder, in their usual group only: Phòng máy is in Giáo dục (owner, 15/12).
+OUTSIDE = {"caramos-lab.desktop"}
 # Launchers named in the folder that come with a later version (none: CaramOS Looks ships in caramos-ota since 1.6.0).
 NOT_YET_SHIPPED: set[str] = set()
 # caramos-ota's source package alone (Launchpad builds it from its tarball) has none of the other folders above.
@@ -88,6 +90,9 @@ class CaramOSFolderTests(unittest.TestCase):
                 continue
             in_category = "X-CaramOS" in entry.get("Categories", "").split(";")
             with self.subTest(launcher=name):
+                if name in OUTSIDE:
+                    self.assertFalse(name in names or in_category, f"{name} belongs in its own group only")
+                    continue
                 self.assertTrue(name in names or in_category, f"{name} is missing from the CaramOS folder")
 
     def test_every_file_name_in_the_folder_is_a_launcher_of_this_repository(self) -> None:
@@ -104,6 +109,14 @@ class CaramOSFolderTests(unittest.TestCase):
             with self.subTest(launcher=name):
                 self.assertTrue(name in found, f"no launcher {name} in this repository")
                 self.assertTrue(visible(desktop_entry(found[name])), f"{name} is hidden, it never shows in the folder")
+
+    def test_phong_may_is_in_giao_duc_only(self) -> None:
+        """Phòng máy is a school app: the owner wants it in Giáo dục, not in the CaramOS folder (15/12)."""
+
+        self.assertNotIn("caramos-lab.desktop", included()[0])
+        entry = desktop_entry(ROOT / "usr/share/applications/caramos-lab.desktop")
+        self.assertIn("Education", entry["Categories"].split(";"))
+        self.assertNotIn("X-CaramOS", entry["Categories"].split(";"))
 
     def test_later_apps_can_join_by_category(self) -> None:
         _names, categories = included()

@@ -36,6 +36,13 @@ make upload       # ký và đưa lên ppa:vietnamlinuxfamily/caram-os
 make ubuntu-diff  # so debian/ với của Ubuntu
 ```
 
+Khi dựng ISO bản Xfce, `scripts/ota_bootstrap.sh` (`install_xfce_panel_plugins`) cài `xfdesktop4` và
+`xfdesktop4-data` sau caramos-ota: có sẵn `build/*.deb` thì cài bản đó, không thì lấy từ PPA. Bản dựng dừng lại nếu
+gói vẫn là bản của Ubuntu (kiểm tra ở `ota_bootstrap.sh` và `customize.sh`), vì vậy phải đưa gói lên PPA trước khi
+gắn tag. Máy đã cài thì nhận bản mới qua lần kiểm tra cập nhật hằng ngày của caramos-ota (`OWN_APPS` trong
+`caramos_ota/own_apps.py`, chỉ nâng gói đã cài, nên bản Cinnamon không bị đụng tới), kể cả khi tắt tự cài bản vá hệ
+thống.
+
 Phiên bản `4.18.1-1build3+caramosN` cao hơn bản của Ubuntu nên APT chọn bản trên PPA. Nếu Ubuntu ra bản cập nhật
 xfdesktop4 (4.18.1-1ubuntu0.x chẳng hạn), bản đó cao hơn và thay gói này; khi đó phải dựng lại gói trên nền bản cập
 nhật đó (`UBUNTU_VERSION`, các SHA-256 trong `Makefile`, `debian/`).

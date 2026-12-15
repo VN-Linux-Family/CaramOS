@@ -178,7 +178,8 @@ class PanelLayoutTests(unittest.TestCase):
 
     def test_the_iso_installs_the_control_center_plugin(self) -> None:
         bootstrap = BOOTSTRAP.read_text(encoding="utf-8")
-        self.assertIn("for name in xfce4-docklike-plugin xfce4-caramos-plugin; do", bootstrap)
+        self.assertIn("xfce4-docklike-plugin:xfce4-docklike-plugin:amd64 xfce4-caramos-plugin:xfce4-caramos-plugin:amd64",
+                      bootstrap)
         self.assertIn("/usr/share/xfce4/panel/plugins/caramos-control-center.desktop", bootstrap)
         self.assertFalse((REPO / "packages/xfce4-pulseaudio-plugin").exists(), "the sound button is the Control Center")
 

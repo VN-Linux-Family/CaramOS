@@ -3,7 +3,7 @@
 #
 # To add a C test program: write tests/test-NAME.c and add NAME to C_TESTS. It is linked with every file of
 # src/control-center/ except cc-plugin.c, which only holds the panel plugin entry point.
-C_TESTS := lunar text copied-files
+C_TESTS := lunar text copied-files widgets
 # Python tests (they need nothing built).
 PY_TESTS := test-css-scope.py
 
@@ -13,7 +13,7 @@ SRCDIR := ../src/control-center
 LIB_SOURCES := $(filter-out $(SRCDIR)/cc-plugin.c,$(sort $(wildcard $(SRCDIR)/*.c)))
 
 CFLAGS ?= -O2 -g
-override CFLAGS += -Wall -Wextra -Wno-unused-parameter -ffp-contract=off -DFIXTURES_DIR='"$(CURDIR)/fixtures"' -I$(SRCDIR) $(SAN) $(shell $(PKG_CONFIG) --cflags $(PACKAGES))
+override CFLAGS += -Wall -Wextra -Wno-unused-parameter -ffp-contract=off -DFIXTURES_DIR='"$(CURDIR)/fixtures"' -DDATA_DIR='"$(abspath ../data)"' -I$(SRCDIR) $(SAN) $(shell $(PKG_CONFIG) --cflags $(PACKAGES))
 override LDLIBS += $(shell $(PKG_CONFIG) --libs $(PACKAGES)) -lm
 
 # One build directory per mode, so the normal and the sanitized programs do not overwrite one another.
@@ -32,6 +32,7 @@ check: $(C_TESTS:%=$(OUT)/test-%)
 	  if [ $$status -eq 77 ]; then echo "SKIP test-$$t"; elif [ $$status -ne 0 ]; then exit $$status; fi; \
 	done
 
+check-asan: export LSAN_OPTIONS := suppressions=$(CURDIR)/lsan.supp
 check-asan:
 	$(MAKE) check OUT=out-asan SAN='-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined'
 

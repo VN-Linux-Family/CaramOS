@@ -1,0 +1,295 @@
+/*
+ * CaramOS Control Center for the Xfce panel: tests of the widgets and the card popup.
+ *
+ * Copyright (C) 2026 Vietnam Linux Family <developer@vietnamlinuxfamily.net>
+ *
+ * This program is free software; you can redistribute it and/or modify it under the terms of the GNU General
+ * Public License as published by the Free Software Foundation; either version 2 of the License, or (at your
+ * option) any later version.
+ *
+ * Every test needs a display and exits 77 (skipped) without one; `make check` runs it under xvfb-run.
+ */
+
+#include <gdk/gdkkeysyms.h>
+#include <gtk/gtk.h>
+#include <string.h>
+
+#include "cc-popupbase.h"
+#include "cc-util.h"
+#include "cc-widgets.h"
+
+static gboolean
+has_class (GtkWidget *widget, const char *css_class)
+{
+  return gtk_style_context_has_class (gtk_widget_get_style_context (widget), css_class);
+}
+
+static void
+iterate_for (guint ms)
+{
+  gint64 end = g_get_monotonic_time () + ms * 1000;
+
+  while (g_get_monotonic_time () < end)
+    {
+      while (gtk_events_pending ())
+        gtk_main_iteration ();
+      g_usleep (2000);
+    }
+}
+
+static void
+noop (GtkWidget *widget, gpointer data)
+{
+}
+
+static void
+test_tile_classes (void)
+{
+  GtkWidget *simple = g_object_ref_sink (cc_tile_new (CC_ICON ("dark-mode-symbolic"), "Dark mode", "Off", G_CALLBACK (noop), NULL, NULL));
+  GtkWidget *split = g_object_ref_sink (cc_tile_new (CC_ICON ("network-wireless-symbolic"), "Wi-Fi", "Home", G_CALLBACK (noop), G_CALLBACK (noop), NULL));
+  GtkWidget *tiles[2] = { simple, split };
+
+  /* A simple tile is a box around its button, a split one carries the classes itself. */
+  g_assert_true (cc_tile_target (simple) != simple);
+  g_assert_true (has_class (cc_tile_target (simple), "caramos-cc-simple-tile"));
+  g_assert_true (cc_tile_target (split) == split);
+  g_assert_true (has_class (split, "caramos-cc-split-tile"));
+  for (int i = 0; i < 2; i++)
+    {
+      GtkWidget *target = cc_tile_target (tiles[i]);
+      int w, h;
+
+      gtk_widget_get_size_request (tiles[i], &w, &h);
+      g_assert_cmpint (w, ==, 130);
+      g_assert_cmpint (h, ==, 44);
+      g_assert_true (gtk_widget_get_hexpand (tiles[i]));
+      g_assert_false (has_class (target, "caramos-cc-tile-active"));
+      cc_tile_set_active (tiles[i], TRUE);
+      g_assert_true (has_class (target, "caramos-cc-tile-active"));
+      cc_tile_set_active (tiles[i], FALSE);
+      g_assert_false (has_class (target, "caramos-cc-tile-active"));
+      cc_tile_set_loading (tiles[i], TRUE);
+      g_assert_true (has_class (target, "caramos-cc-loading"));
+      cc_tile_set_loading (tiles[i], FALSE);
+      g_assert_false (has_class (target, "caramos-cc-loading"));
+      cc_tile_set_enabled (tiles[i], FALSE);
+      g_assert_true (has_class (target, "caramos-cc-disabled"));
+      cc_tile_set_enabled (tiles[i], TRUE);
+      g_assert_false (has_class (target, "caramos-cc-disabled"));
+    }
+  g_object_unref (simple);
+  g_object_unref (split);
+}
+
+static int changes;
+static double last_change;
+
+static void
+on_change (double value, gpointer data)
+{
+  changes++;
+  last_change = value;
+}
+
+static void
+fake_button (GtkWidget *widget, GdkEventType type)
+{
+  GdkEvent *event = gdk_event_new (type);
+  gboolean handled;
+
+  g_signal_emit_by_name (widget, type == GDK_BUTTON_PRESS ? "button-press-event" : "button-release-event", event, &handled);
+  gdk_event_free (event);
+}
+
+static void
+test_slider_ignores_set_while_dragging (void)
+{
+  GtkWidget *row = g_object_ref_sink (cc_slider_row_new ("audio-volume-high-symbolic", "Volume", on_change, NULL, NULL));
+  GtkWidget *scale = cc_slider_row_scale (row);
+
+  /* The program's own set does not call ON_CHANGE. */
+  cc_slider_row_set_value (row, 0.4);
+  g_assert_cmpfloat (gtk_range_get_value (GTK_RANGE (scale)), ==, 0.4);
+  g_assert_cmpint (changes, ==, 0);
+
+  /* The user's change does. */
+  gtk_range_set_value (GTK_RANGE (scale), 0.5);
+  g_assert_cmpint (changes, ==, 1);
+  g_assert_cmpfloat (last_change, ==, 0.5);
+
+  fake_button (scale, GDK_BUTTON_PRESS);
+  cc_slider_row_set_value (row, 0.9);
+  g_assert_cmpfloat (gtk_range_get_value (GTK_RANGE (scale)), ==, 0.5);
+
+  /* After the release the drag stays "on" for 250 ms, then values from outside are taken again. */
+  fake_button (scale, GDK_BUTTON_RELEASE);
+  cc_slider_row_set_value (row, 0.9);
+  g_assert_cmpfloat (gtk_range_get_value (GTK_RANGE (scale)), ==, 0.5);
+  iterate_for (400);
+  cc_slider_row_set_value (row, 0.9);
+  g_assert_cmpfloat (gtk_range_get_value (GTK_RANGE (scale)), ==, 0.9);
+  g_assert_cmpint (changes, ==, 1);
+
+  /* Out of range values are clamped. */
+  cc_slider_row_set_value (row, 3);
+  g_assert_cmpfloat (gtk_range_get_value (GTK_RANGE (scale)), ==, 1.0);
+  g_object_unref (row);
+}
+
+static void
+test_tile_long_subtitle_keeps_width (void)
+{
+  CcCardPopup *popup = cc_card_popup_new ("Test");
+  GtkWidget *card = cc_card_popup_card (popup);
+  GtkWidget *row = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 10);
+  GtkAllocation allocation;
+  int min;
+
+  gtk_box_set_homogeneous (GTK_BOX (row), TRUE);
+  gtk_widget_set_size_request (card, 362, -1);
+  for (int i = 0; i < 2; i++)
+    gtk_box_pack_start (GTK_BOX (row), cc_tile_new (CC_ICON ("network-wireless-symbolic"), "Wi-Fi",
+                                                    "Mạng không dây của gia đình và công ty Việt", G_CALLBACK (noop),
+                                                    i ? G_CALLBACK (noop) : NULL, NULL),
+                        TRUE, TRUE, 0);
+  gtk_box_pack_start (GTK_BOX (card), row, FALSE, FALSE, 0);
+  cc_card_popup_show (popup, NULL, 0);
+  gtk_widget_get_preferred_width (card, &min, NULL); /* hidden widgets ask for nothing, so after show */
+  g_assert_cmpint (min, ==, 362);
+  iterate_for (100);
+  gtk_widget_get_allocation (card, &allocation);
+  g_assert_cmpint (allocation.width, ==, 362);
+  cc_card_popup_hide (popup);
+  gtk_widget_destroy (GTK_WIDGET (popup));
+}
+
+
+static void
+test_popup_left_clamps_to_edge (void)
+{
+  CcCardPopup *popup = cc_card_popup_new ("Test");
+  GdkRectangle first = { 0, 0, 1920, 1080 };
+  GdkRectangle second = { 1920, 0, 1366, 768 };
+
+  g_assert_cmpint (cc_card_popup_left (popup, &first, 362), ==, 1920 - 4 - 362);
+  g_assert_cmpint (cc_card_popup_left (popup, &second, 296), ==, 1920 + 1366 - 4 - 296);
+  gtk_widget_destroy (GTK_WIDGET (popup));
+}
+
+static GPtrArray *spawned;
+
+static gboolean
+record_spawn (const char *const *argv)
+{
+  g_ptr_array_add (spawned, g_strjoinv (" ", (char **) argv));
+  return TRUE;
+}
+
+static gboolean
+press (CcCardPopup *popup, guint keyval)
+{
+  GdkEvent *event = gdk_event_new (GDK_KEY_PRESS);
+  gboolean handled = FALSE;
+
+  event->key.keyval = keyval;
+  g_signal_emit_by_name (popup, "key-press-event", event, &handled);
+  gdk_event_free (event);
+  return handled;
+}
+
+static void
+test_sound_keys_forwarded (void)
+{
+  static const struct
+  {
+    guint key;
+    const char *want;
+  } cases[] = {
+    { GDK_KEY_AudioRaiseVolume, "/usr/share/caramos-ota/xfce/caramos-volume up" },
+    { GDK_KEY_AudioLowerVolume, "/usr/share/caramos-ota/xfce/caramos-volume down" },
+    { GDK_KEY_AudioMute, "/usr/share/caramos-ota/xfce/caramos-volume mute" },
+    { GDK_KEY_AudioMicMute, "/usr/share/caramos-ota/xfce/caramos-volume mic-mute" },
+  };
+  CcCardPopup *popup = cc_card_popup_new ("Test");
+
+  spawned = g_ptr_array_new_with_free_func (g_free);
+  cc_spawn_set_hook (record_spawn);
+  for (guint i = 0; i < G_N_ELEMENTS (cases); i++)
+    {
+      g_assert_true (press (popup, cases[i].key));
+      g_assert_cmpuint (spawned->len, ==, i + 1);
+      g_assert_cmpstr (g_ptr_array_index (spawned, i), ==, cases[i].want);
+    }
+  /* Other keys are left to GTK, Escape closes the popup. */
+  g_assert_false (press (popup, GDK_KEY_a));
+  g_assert_cmpuint (spawned->len, ==, G_N_ELEMENTS (cases));
+  cc_card_popup_show (popup, NULL, 0);
+  g_assert_true (gtk_widget_get_visible (GTK_WIDGET (popup)));
+  g_assert_true (press (popup, GDK_KEY_Escape));
+  g_assert_false (gtk_widget_get_visible (GTK_WIDGET (popup)));
+  cc_spawn_set_hook (NULL);
+  g_ptr_array_free (spawned, TRUE);
+  gtk_widget_destroy (GTK_WIDGET (popup));
+}
+
+static void
+test_style_load_reloads_one_provider (void)
+{
+  GtkCssProvider *first;
+  char *css; /* GTK prints the parsed colours as rgb() */
+
+  g_assert_null (cc_style_provider ());
+  cc_style_load ("#123456", "#abcdef");
+  first = cc_style_provider ();
+  g_assert_nonnull (first);
+  css = gtk_css_provider_to_string (first);
+  g_assert_nonnull (strstr (css, "@define-color cc_accent rgb(18,52,86);"));
+  g_assert_nonnull (strstr (css, "@define-color cc_trough rgb(171,205,239);"));
+  g_assert_nonnull (strstr (css, "@define-color cc_accent_hover rgb(54,82,111);")); /* 15% towards white */
+  g_free (css);
+
+  cc_style_load ("#654321", "#fedcba");
+  g_assert_true (cc_style_provider () == first);
+  css = gtk_css_provider_to_string (first);
+  g_assert_nonnull (strstr (css, "@define-color cc_accent rgb(101,67,33);"));
+  g_assert_null (strstr (css, "rgb(18,52,86)"));
+  g_assert_nonnull (strstr (css, ".caramos-cc-card")); /* style.css itself was read */
+  g_free (css);
+}
+
+static void
+test_dark_is_per_window (void)
+{
+  CcCardPopup *popup = cc_card_popup_new ("Test");
+  GtkWidget *window = GTK_WIDGET (popup);
+
+  g_assert_true (has_class (window, "caramos-cc"));
+  g_assert_false (has_class (window, "dark"));
+  cc_card_popup_set_dark (popup, TRUE);
+  g_assert_true (has_class (window, "dark"));
+  cc_card_popup_set_dark (popup, FALSE);
+  g_assert_false (has_class (window, "dark"));
+  gtk_widget_destroy (window);
+}
+
+int
+main (int argc, char **argv)
+{
+  g_setenv ("LC_ALL", "C", TRUE);
+  g_setenv ("NO_AT_BRIDGE", "1", TRUE);
+  g_setenv ("CARAMOS_CC_DATADIR", DATA_DIR, TRUE);
+  if (g_getenv ("DISPLAY") == NULL || !gtk_init_check (&argc, &argv))
+    {
+      g_print ("no display: skipped\n");
+      return 77;
+    }
+  g_test_init (&argc, &argv, NULL);
+  g_test_add_func ("/widgets/tile-classes", test_tile_classes);
+  g_test_add_func ("/widgets/slider-ignores-set-while-dragging", test_slider_ignores_set_while_dragging);
+  g_test_add_func ("/widgets/tile-long-subtitle-keeps-width", test_tile_long_subtitle_keeps_width);
+  g_test_add_func ("/widgets/popup-left-clamps-to-edge", test_popup_left_clamps_to_edge);
+  g_test_add_func ("/widgets/sound-keys-forwarded", test_sound_keys_forwarded);
+  g_test_add_func ("/widgets/style-load-reloads-one-provider", test_style_load_reloads_one_provider);
+  g_test_add_func ("/widgets/dark-is-per-window", test_dark_is_per_window);
+  return g_test_run ();
+}

@@ -39,8 +39,9 @@ typedef void (*CcDdcReadFunc) (GPtrArray *displays, gpointer user_data);
 
 /* Finding the monitors can take seconds the first time. FUNC is called from the main loop when the helper ends (with
  * no monitors when it failed). Nothing happens, and FUNC is not called, while a listing runs or when the helper is
- * not installed, or when the object is gone by then. */
-void cc_ddc_read_async (CcDdc *self, CcDdcReadFunc func, gpointer user_data);
+ * not installed, or when the object is gone by then. DESTROY (may be NULL) frees USER_DATA exactly once, after FUNC or
+ * when FUNC will not be called (at once when nothing is started). */
+void cc_ddc_read_async (CcDdc *self, CcDdcReadFunc func, gpointer user_data, GDestroyNotify destroy);
 
 /* DDC is slow: one write at a time for each monitor, and the last value wins. */
 void cc_ddc_set (CcDdc *self, const CcDdcDisplay *display, double fraction);

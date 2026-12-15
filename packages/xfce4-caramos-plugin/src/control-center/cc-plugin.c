@@ -44,6 +44,8 @@ stay_loaded (void)
       else
         g_warning ("control center: %s stays unloadable: %s", info.dli_fname, g_module_error ());
     }
+  else
+    g_warning ("control center: the plugin's own library was not found; removing the plugin may crash the panel");
 }
 
 static void

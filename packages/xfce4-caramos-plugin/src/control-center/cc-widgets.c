@@ -648,15 +648,15 @@ cc_style_load (const char *accent, const char *trough)
                                                  GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
       gtk_style_context_add_provider_for_screen (screen, GTK_STYLE_PROVIDER (reset_provider),
                                                  GTK_STYLE_PROVIDER_PRIORITY_APPLICATION - 1);
+      /* reset.css has no colours: it is read once. Every load restyles the whole panel. */
+      path = data_path ("reset.css");
+      if (!gtk_css_provider_load_from_path (reset_provider, path, &error))
+        {
+          g_warning ("style: %s", error->message);
+          g_clear_error (&error);
+        }
+      g_free (path);
     }
-
-  path = data_path ("reset.css");
-  if (!gtk_css_provider_load_from_path (reset_provider, path, &error))
-    {
-      g_warning ("style: %s", error->message);
-      g_clear_error (&error);
-    }
-  g_free (path);
 
   path = data_path ("style.css");
   if (!g_file_get_contents (path, &css, NULL, &error))

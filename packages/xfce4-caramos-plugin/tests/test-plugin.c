@@ -13,6 +13,9 @@
  * installed, at a private one, and the real xfconfd for the test that needs a panel layout (skipped without it).
  * cc_spawn and the Night Light's X calls are replaced, so nothing real is started or changed. A display is needed
  * (Xvfb in `make check`); without one the program exits 77.
+ *
+ * The test that needs xfconfd is built from this same file as test-plugin-xfconf (CC_TEST_PLUGIN_XFCONF), the only
+ * binary with the leak suppressions libxfconf needs: in this one a leak in any of our signal handlers is reported.
  */
 
 #include <gio/gio.h>
@@ -31,10 +34,14 @@
 #include "cc-drives.h"
 #include "cc-nightlight.h"
 #include "cc-util.h"
+#include "cc-widgets.h"
 
-#if defined(__SANITIZE_ADDRESS__)
+/* Each of the two binaries registers only its own tests; the others' bodies and helpers stay unused. */
+#pragma GCC diagnostic ignored "-Wunused-function"
+
+#if defined(__SANITIZE_ADDRESS__) && defined(CC_TEST_PLUGIN_XFCONF)
 /* As in test-backends-dbus.c: what libxfconf keeps of the property-changed signals it receives (it has no symbols to
- * name it more narrowly). */
+ * name it more narrowly). These also hide leaks in our own signal handlers, so only test-plugin-xfconf has them. */
 const char *
 __lsan_default_suppressions (void)
 {
@@ -408,6 +415,50 @@ other_process (void)
   return connection;
 }
 
+/* The unique name of the owner of the Control Center's name, or NULL. Free with g_free. */
+static char *
+name_owner (GDBusConnection *connection)
+{
+  GVariant *reply = g_dbus_connection_call_sync (connection, "org.freedesktop.DBus", "/org/freedesktop/DBus",
+                                                 "org.freedesktop.DBus", "GetNameOwner",
+                                                 g_variant_new ("(s)", CC_DBUS_NAME), G_VARIANT_TYPE ("(s)"),
+                                                 G_DBUS_CALL_FLAGS_NONE, -1, NULL, NULL);
+  char *owner = NULL;
+
+  if (reply != NULL)
+    {
+      g_variant_get (reply, "(s)", &owner);
+      g_variant_unref (reply);
+    }
+  return owner;
+}
+
+/* TRUE when the name has an owner other than CONNECTION. */
+static gboolean
+owned_by_other (GDBusConnection *connection)
+{
+  char *owner = name_owner (connection);
+  gboolean other = owner != NULL && g_strcmp0 (owner, g_dbus_connection_get_unique_name (connection)) != 0;
+
+  g_free (owner);
+  return other;
+}
+
+static guint32
+bus_name_call (GDBusConnection *connection, const char *method, GVariant *parameters)
+{
+  GError *error = NULL;
+  GVariant *reply = g_dbus_connection_call_sync (connection, "org.freedesktop.DBus", "/org/freedesktop/DBus",
+                                                 "org.freedesktop.DBus", method, parameters, G_VARIANT_TYPE ("(u)"),
+                                                 G_DBUS_CALL_FLAGS_NONE, -1, NULL, &error);
+  guint32 result;
+
+  g_assert_no_error (error);
+  g_variant_get (reply, "(u)", &result);
+  g_variant_unref (reply);
+  return result;
+}
+
 static gboolean
 name_has_owner (GDBusConnection *connection)
 {
@@ -549,6 +600,8 @@ body_construct_twice_frees_all (void)
   GDBusConnection *bus;
 
   start_bus (FALSE);
+  if (have_pulse ())
+    start_pulse (); /* so that the OSD is made, and freed */
   bus = other_process ();
   for (int round = 0; round < 2; round++)
     {
@@ -577,6 +630,22 @@ body_construct_twice_frees_all (void)
       for (guint i = 0; i < G_N_ELEMENTS (objects); i++)
         watch_finalized (objects[i], watched);
       pump (300);
+
+      /* The windows made on demand go too: the OSD after a sound key (only with a sound server), the calendar after a
+       * click on the clock. */
+      if (pulse_pid != 0)
+        g_assert_true (WAIT (cc_audio_backend_state (b->audio)->available
+                             && cc_audio_state_device (cc_audio_backend_state (b->audio), "output") != NULL));
+      activate (bus, "osd", g_variant_new_string ("output"));
+      if (pulse_pid != 0)
+        {
+          g_assert_true (WAIT (cc_control_center_osd (box) != NULL));
+          watch_finalized (cc_control_center_osd (box), watched);
+        }
+      release_on (cc_control_center_clock (box));
+      g_assert_nonnull (cc_control_center_calendar (box));
+      watch_finalized (cc_control_center_calendar (box), watched);
+      pump (100);
 
       gtk_widget_destroy (window);
       /* Every service, window and widget is finalized, and the name is free again. */
@@ -815,6 +884,78 @@ body_power_menu_asks_before_restart (void)
   stop_bus ();
 }
 
+static void
+body_waits_for_old_owner (void)
+{
+  GDBusConnection *bus;
+  GtkWidget *box, *window;
+  CcOsd *osd;
+
+  /* The Python Control Center of the old plugin still has the name when the new plugin starts (it leaves on its own,
+   * a moment after the panel restarted). The new one waits in the queue and takes the name when the old one lets
+   * go: the sound keys keep their OSD. */
+  start_bus (FALSE);
+  start_pulse ();
+  bus = other_process ();
+  g_assert_cmpuint (bus_name_call (bus, "RequestName", g_variant_new ("(su)", CC_DBUS_NAME, 4 /* do not queue */)),
+                    ==, 1 /* primary owner */);
+  window = make_control_center (&box);
+  pump (500);
+  g_assert_false (owned_by_other (bus));
+  g_assert_cmpuint (bus_name_call (bus, "ReleaseName", g_variant_new ("(s)", CC_DBUS_NAME)), ==, 1 /* released */);
+  g_assert_true (WAIT (owned_by_other (bus)));
+
+  g_assert_true (WAIT (cc_audio_backend_state (cc_control_center_backends (box)->audio)->available));
+  activate (bus, "osd", g_variant_new_string ("output"));
+  g_assert_true (WAIT ((osd = cc_control_center_osd (box)) != NULL && gtk_widget_get_visible (GTK_WIDGET (osd))));
+
+  gtk_widget_destroy (window);
+  g_assert_true (WAIT (!name_has_owner (bus)));
+  g_object_unref (bus);
+  pump (200);
+  stop_bus ();
+}
+
+static gboolean
+provider_has (GtkCssProvider *provider, const char *text)
+{
+  char *css = gtk_css_provider_to_string (provider);
+  gboolean found = strstr (css, text) != NULL;
+
+  g_free (css);
+  return found;
+}
+
+static void
+body_style_reloads_on_new_colours_only (void)
+{
+  GtkWidget *box, *window;
+  CcBackends *b;
+  GtkCssProvider *provider;
+
+  /* A reload restyles the whole panel. The appearance changes for many reasons; only a new accent reloads. A marker
+   * rule loaded by hand stays until the style sheet is really loaded again. */
+  start_bus (FALSE);
+  window = make_control_center (&box);
+  b = cc_control_center_backends (box);
+  pump (300);
+  provider = cc_style_provider ();
+  g_assert_nonnull (provider);
+  g_assert_true (gtk_css_provider_load_from_data (provider, ".caramos-cc-marker { opacity: 0.5; }", -1, NULL));
+  g_signal_emit_by_name (b->appearance, "changed");
+  pump (100);
+  g_assert_true (provider_has (provider, "caramos-cc-marker"));
+
+  /* Teal, #1a9aa0: the style sheet is loaded again, with the new colour. */
+  cc_appearance_set_accent (b->appearance, "teal");
+  g_assert_true (WAIT (provider_has (provider, "rgb(26,154,160)")));
+  g_assert_false (provider_has (provider, "caramos-cc-marker"));
+
+  gtk_widget_destroy (window);
+  pump (200);
+  stop_bus ();
+}
+
 typedef void (*Body) (void);
 
 static void
@@ -870,14 +1011,20 @@ main (int argc, char **argv)
       return 77;
     }
   g_test_init (&argc, &argv, NULL);
+#if defined(CC_TEST_PLUGIN_XFCONF)
+  g_test_add_data_func ("/plugin/clock-hidden-when-xfce-clock", body_clock_hidden_when_xfce_clock,
+                        in_subprocess_with_xfconfd);
+#else
   g_test_add_data_func ("/plugin/construct-twice-frees-all", body_construct_twice_frees_all, in_subprocess);
+  g_test_add_data_func ("/plugin/waits-for-old-owner", body_waits_for_old_owner, in_subprocess_with_pulse);
+  g_test_add_data_func ("/plugin/style-reloads-on-new-colours-only", body_style_reloads_on_new_colours_only,
+                        in_subprocess);
   g_test_add_data_func ("/plugin/osd-action-shows-osd", body_osd_action_shows_osd, in_subprocess_with_pulse);
   g_test_add_data_func ("/plugin/osd-without-sound-server", body_osd_without_sound_server, in_subprocess);
   g_test_add_data_func ("/plugin/toggle-action-opens-popup", body_toggle_action_opens_popup, in_subprocess);
   g_test_add_data_func ("/plugin/clock-opens-calendar", body_clock_opens_calendar, in_subprocess);
   g_test_add_data_func ("/plugin/power-menu-asks-before-restart", body_power_menu_asks_before_restart,
                         in_subprocess);
-  g_test_add_data_func ("/plugin/clock-hidden-when-xfce-clock", body_clock_hidden_when_xfce_clock,
-                        in_subprocess_with_xfconfd);
+#endif
   return g_test_run ();
 }

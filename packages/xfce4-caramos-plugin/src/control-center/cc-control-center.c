@@ -43,6 +43,8 @@ typedef struct
   GObject *copied_files;
   CcEventSounds *event_sounds;
   CcTrayIcons *tray_icons;
+  char *style_accent; /* what the style sheet was last loaded with */
+  char *style_trough;
 } CcControlCenter;
 
 static CcControlCenter *
@@ -51,13 +53,23 @@ control_center (GtkWidget *box)
   return g_object_get_data (G_OBJECT (box), DATA_KEY);
 }
 
+/* Appearance changes for many reasons (night light, icon theme...). A reload restyles the whole panel, the Whisker
+ * menu included, since they share this process: only a new accent or trough colour reloads. */
 static void
 load_style (CcControlCenter *cc)
 {
   char *accent = cc_appearance_accent_color (cc->b->appearance);
   char *theme = cc_appearance_gtk_theme (cc->b->appearance);
+  const char *trough = cc_trough_for_theme (theme);
 
-  cc_style_load (accent, cc_trough_for_theme (theme));
+  if (g_strcmp0 (accent, cc->style_accent) != 0 || g_strcmp0 (trough, cc->style_trough) != 0)
+    {
+      cc_style_load (accent, trough);
+      g_free (cc->style_accent);
+      g_free (cc->style_trough);
+      cc->style_accent = g_strdup (accent);
+      cc->style_trough = g_strdup (trough);
+    }
   g_free (theme);
   g_free (accent);
 }
@@ -205,6 +217,8 @@ on_box_destroyed (GtkWidget *box, gpointer user_data)
   cc_backends_free (cc->b);
   cc->b = NULL;
   g_object_set_data (G_OBJECT (box), DATA_KEY, NULL);
+  g_free (cc->style_accent);
+  g_free (cc->style_trough);
   g_free (cc);
 }
 

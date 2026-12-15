@@ -94,8 +94,8 @@ void cc_inline_card_append (GtkWidget *card, GtkWidget *widget);
 /* ---- style sheet ---- */
 
 /* Loads reset.css (below the application priority) and style.css, with the @define-color header, for the whole screen,
- * as App.load_style does. Calling it again reloads the same providers. The files are in /usr/share/xfce4-caramos-plugin,
- * or in $CARAMOS_CC_DATADIR. */
+ * as App.load_style does. Calling it again reloads style.css into the same provider (reset.css is read only once).
+ * The files are in /usr/share/xfce4-caramos-plugin, or in $CARAMOS_CC_DATADIR. */
 void cc_style_load (const char *accent, const char *trough);
 /* The provider that holds style.css, NULL before the first cc_style_load. */
 GtkCssProvider *cc_style_provider (void);

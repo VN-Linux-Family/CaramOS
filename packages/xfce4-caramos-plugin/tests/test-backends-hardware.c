@@ -124,6 +124,14 @@ pump (int ms)
 
 static double read_fraction = 99;
 static int read_calls;
+/* How often a read's DESTROY ran: exactly once for each read, whether FUNC was called or not. */
+static int destroy_calls;
+
+static void
+count_destroy (gpointer data)
+{
+  destroy_calls++;
+}
 
 static void
 on_read (double fraction, gpointer data)
@@ -190,7 +198,7 @@ test_brightness_read_and_set (void)
   brightness = make_brightness (TRUE, GOOD_HELPER);
   g_assert_false (cc_brightness_available (brightness));
   cc_brightness_set (brightness, 0.5); /* not available: nothing runs */
-  cc_brightness_read_async (brightness, on_read, NULL);
+  cc_brightness_read_async (brightness, on_read, NULL, NULL);
   g_assert_cmpint (read_calls, ==, 0); /* never before it returns */
   PUMP_UNTIL (read_calls == 1);
   g_assert_cmpfloat_with_epsilon (read_fraction, 100.0 / 255.0, 1e-9);
@@ -225,7 +233,7 @@ test_brightness_unavailable (void)
   make_root ();
   /* No helper. */
   brightness = make_brightness (TRUE, NULL);
-  cc_brightness_read_async (brightness, on_read, NULL);
+  cc_brightness_read_async (brightness, on_read, NULL, NULL);
   PUMP_UNTIL (read_calls == 1);
   g_assert_cmpfloat (read_fraction, <, 0);
   g_assert_false (cc_brightness_available (brightness));
@@ -235,7 +243,7 @@ test_brightness_unavailable (void)
   /* A helper, but no backlight (a desktop). */
   make_root ();
   brightness = make_brightness (FALSE, GOOD_HELPER);
-  cc_brightness_read_async (brightness, on_read, NULL);
+  cc_brightness_read_async (brightness, on_read, NULL, NULL);
   PUMP_UNTIL (read_calls == 1);
   g_assert_cmpfloat (read_fraction, <, 0);
   g_object_unref (brightness);
@@ -244,7 +252,7 @@ test_brightness_unavailable (void)
   /* A maximum that is not a number. */
   make_root ();
   brightness = make_brightness (TRUE, "echo none");
-  cc_brightness_read_async (brightness, on_read, NULL);
+  cc_brightness_read_async (brightness, on_read, NULL, NULL);
   PUMP_UNTIL (read_calls == 1);
   g_assert_cmpfloat (read_fraction, <, 0);
   g_assert_false (cc_brightness_available (brightness));
@@ -261,13 +269,15 @@ test_brightness_disposed_while_running (void)
   make_root ();
   install_fake_pkexec ();
   brightness = make_brightness (TRUE, GOOD_HELPER);
-  cc_brightness_read_async (brightness, on_read, NULL);
+  destroy_calls = 0;
+  cc_brightness_read_async (brightness, on_read, NULL, count_destroy);
   g_object_unref (brightness);
   pump (500);
   g_assert_cmpint (read_calls, ==, 0);
+  g_assert_cmpint (destroy_calls, ==, 1); /* the caller's data is freed all the same */
 
   brightness = make_brightness (TRUE, GOOD_HELPER);
-  cc_brightness_read_async (brightness, on_read, NULL);
+  cc_brightness_read_async (brightness, on_read, NULL, NULL);
   PUMP_UNTIL (read_calls == 1);
   cc_brightness_set (brightness, 0.5);
   cc_brightness_set (brightness, 0.6);
@@ -344,15 +354,15 @@ test_ddc_read_and_last_value_wins (void)
   g_assert_true (cc_ddc_available (ddc));
   g_assert_false (cc_ddc_busy (ddc, 4));
   ddc_calls = 0;
-  cc_ddc_read_async (ddc, on_ddc_read, NULL);
-  cc_ddc_read_async (ddc, on_ddc_read, NULL); /* a listing runs: ignored */
+  cc_ddc_read_async (ddc, on_ddc_read, NULL, NULL);
+  cc_ddc_read_async (ddc, on_ddc_read, NULL, NULL); /* a listing runs: ignored */
   PUMP_UNTIL (ddc_calls >= 1);
   pump (100);
   g_assert_cmpint (ddc_calls, ==, 1);
   g_assert_cmpuint (ddc_shown, ==, 2);
   g_assert_cmpint (ddc_first_bus, ==, 4);
   g_assert_cmpfloat_with_epsilon (ddc_first_fraction, 0.3, 1e-9);
-  cc_ddc_read_async (ddc, on_ddc_read, NULL); /* the next listing is welcome */
+  cc_ddc_read_async (ddc, on_ddc_read, NULL, NULL); /* the next listing is welcome */
   PUMP_UNTIL (ddc_calls == 2);
 
   /* One write at a time for each monitor, the last value wins; another monitor goes on at the same time. */
@@ -386,7 +396,9 @@ test_ddc_without_helper_and_disposed (void)
   ddc = cc_ddc_new_with_helper (missing);
   g_assert_false (cc_ddc_available (ddc));
   ddc_calls = 0;
-  cc_ddc_read_async (ddc, on_ddc_read, NULL);
+  destroy_calls = 0;
+  cc_ddc_read_async (ddc, on_ddc_read, NULL, count_destroy);
+  g_assert_cmpint (destroy_calls, ==, 1); /* nothing started: freed at once */
   pump (200);
   g_assert_cmpint (ddc_calls, ==, 0);
   g_object_unref (ddc);
@@ -394,10 +406,12 @@ test_ddc_without_helper_and_disposed (void)
   /* Gone before the helper answers, with a write running. */
   helper = ddc_helper ();
   ddc = cc_ddc_new_with_helper (helper);
-  cc_ddc_read_async (ddc, on_ddc_read, NULL);
+  destroy_calls = 0;
+  cc_ddc_read_async (ddc, on_ddc_read, NULL, count_destroy);
   g_object_unref (ddc);
   pump (500);
   g_assert_cmpint (ddc_calls, ==, 0);
+  g_assert_cmpint (destroy_calls, ==, 1);
   ddc = cc_ddc_new_with_helper (helper);
   {
     CcDdcDisplay display = { 4, (char *) "", 0.3, 100 };

@@ -32,12 +32,13 @@ unexport (Owner *owner)
  * finds nothing. Two instances in one panel share the session connection: the second export fails, and the name is
  * not the second one's anyway. */
 static void
-on_bus_acquired (GDBusConnection *connection, const char *name, gpointer user_data)
+export (Owner *owner, GDBusConnection *connection)
 {
-  Owner *owner = user_data;
   GError *error = NULL;
 
-  owner->connection = g_object_ref (connection);
+  if (owner->export_id != 0)
+    return;
+  g_set_object (&owner->connection, connection);
   owner->export_id = g_dbus_connection_export_action_group (connection, CC_DBUS_PATH, owner->actions, &error);
   if (owner->export_id == 0)
     {
@@ -47,15 +48,24 @@ on_bus_acquired (GDBusConnection *connection, const char *name, gpointer user_da
 }
 
 static void
+on_bus_acquired (GDBusConnection *connection, const char *name, gpointer user_data)
+{
+  export (user_data, connection);
+}
+
+/* Normally the actions are on the bus already (on_bus_acquired). After a wait in the queue they may have been taken
+ * off (GLib can report the name lost before it comes), so they go back on. */
+static void
 on_name_acquired (GDBusConnection *connection, const char *name, gpointer user_data)
 {
   g_debug ("control center: %s is ours", name);
+  export (user_data, connection);
 }
 
 static void
 on_name_lost (GDBusConnection *connection, const char *name, gpointer user_data)
 {
-  g_info ("control center: %s belongs to another process, or the session bus is gone", name);
+  g_info ("control center: %s belongs to another process or instance, or the session bus is gone", name);
   unexport (user_data);
 }
 
@@ -75,7 +85,7 @@ cc_dbus_own (GActionGroup *actions)
   Owner *owner = g_new0 (Owner, 1);
 
   owner->actions = g_object_ref (actions);
-  return g_bus_own_name (G_BUS_TYPE_SESSION, CC_DBUS_NAME, G_BUS_NAME_OWNER_FLAGS_DO_NOT_QUEUE, on_bus_acquired,
+  return g_bus_own_name (G_BUS_TYPE_SESSION, CC_DBUS_NAME, G_BUS_NAME_OWNER_FLAGS_NONE, on_bus_acquired,
                          on_name_acquired, on_name_lost, owner, owner_free);
 }
 

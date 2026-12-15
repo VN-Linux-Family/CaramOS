@@ -3,7 +3,8 @@
 #
 # To add a C test program: write tests/test-NAME.c and add NAME to C_TESTS. It is linked with every file of
 # src/control-center/ except cc-plugin.c, which only holds the panel plugin entry point.
-C_TESTS := lunar text copied-files widgets backends-dbus backends-system backends-media backends-hardware plugin
+C_TESTS := lunar text copied-files widgets backends-dbus backends-system backends-media backends-hardware plugin \
+  plugin-xfconf
 # Python tests (they need nothing built).
 PY_TESTS := test-css-scope.py
 
@@ -39,6 +40,9 @@ check-asan:
 $(OUT)/test-%: test-%.c test-helpers.h $(LIB_SOURCES) $(wildcard $(SRCDIR)/*.h)
 	@mkdir -p $(OUT)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -o $@ test-$*.c $(LIB_SOURCES) $(LDFLAGS) $(LDLIBS)
+
+# test-plugin-xfconf is test-plugin.c built with CC_TEST_PLUGIN_XFCONF.
+$(OUT)/test-plugin-xfconf: test-plugin.c
 
 clean:
 	rm -rf out out-asan

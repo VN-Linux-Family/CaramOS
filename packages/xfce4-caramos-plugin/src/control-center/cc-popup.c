@@ -19,6 +19,7 @@
 #include "cc-popup.h"
 #include "cc-text.h"
 #include "cc-util.h"
+#include "cc-weak.h"
 #include "cc-widgets.h"
 
 #define ACCENT_PICKER "/usr/share/caramos-ota/control-center/caramos-accent-picker"
@@ -644,14 +645,31 @@ refresh (CcPopup *popup)
       }
 }
 
+/* The reads below get a weak reference to the popup (freed by the backend with free_weak): the helper can answer after
+ * the popup is gone. */
+static void
+free_weak (gpointer data)
+{
+  g_weak_ref_clear (data);
+  g_free (data);
+}
+
 static void
 got_brightness (double fraction, gpointer data)
 {
-  CcPopup *popup = data;
+  CcPopup *popup = g_weak_ref_get (data);
 
+  if (popup == NULL)
+    return;
+  if (popup->b == NULL) /* destroyed, not yet finalized */
+    {
+      g_object_unref (popup);
+      return;
+    }
   gtk_widget_set_visible (popup->brightness, fraction >= 0 && gtk_widget_get_visible (GTK_WIDGET (popup)));
   if (fraction >= 0)
     cc_slider_row_set_value (popup->brightness, fraction);
+  g_object_unref (popup);
 }
 
 static void
@@ -674,8 +692,17 @@ ddc_row_free (gpointer data)
 static void
 show_ddc (GPtrArray *displays, gpointer data)
 {
-  CcPopup *popup = data;
-  gboolean same = displays->len == popup->ddc_buses->len;
+  CcPopup *popup = g_weak_ref_get (data);
+  gboolean same;
+
+  if (popup == NULL)
+    return;
+  if (popup->b == NULL)
+    {
+      g_object_unref (popup);
+      return;
+    }
+  same = displays->len == popup->ddc_buses->len;
 
   for (guint i = 0; same && i < displays->len; i++)
     same = ((CcDdcDisplay *) g_ptr_array_index (displays, i))->bus == g_array_index (popup->ddc_buses, int, i);
@@ -715,6 +742,7 @@ show_ddc (GPtrArray *displays, gpointer data)
       if (!cc_ddc_busy (popup->b->ddc, display->bus))
         cc_slider_row_set_value (g_ptr_array_index (popup->ddc_rows, i), display->fraction);
     }
+  g_object_unref (popup);
 }
 
 /* ---- tiles ---- */
@@ -1629,8 +1657,8 @@ popup_show_popup (CcCardPopup *card_popup, const GdkRectangle *anchor, guint32 t
 
   close_inline (popup);
   cc_vpn_backend_refresh (popup->b->vpn);
-  cc_brightness_read_async (popup->b->brightness, got_brightness, popup);
-  cc_ddc_read_async (popup->b->ddc, show_ddc, popup);
+  cc_brightness_read_async (popup->b->brightness, got_brightness, cc_weak_new (popup), free_weak);
+  cc_ddc_read_async (popup->b->ddc, show_ddc, cc_weak_new (popup), free_weak);
   refresh (popup);
   CC_CARD_POPUP_CLASS (cc_popup_parent_class)->show_popup (card_popup, anchor, time);
   apply_visibility (popup);

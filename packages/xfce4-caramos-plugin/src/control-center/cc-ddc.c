@@ -90,6 +90,7 @@ typedef struct
   GWeakRef weak;
   CcDdcReadFunc func;
   gpointer user_data;
+  GDestroyNotify destroy;
 } ReadData;
 
 static void
@@ -108,23 +109,30 @@ got_list (gboolean ok, const char *out, const char *err, gpointer user_data)
       g_ptr_array_unref (shown);
       g_object_unref (self);
     }
+  if (data->destroy != NULL)
+    data->destroy (data->user_data);
   g_weak_ref_clear (&data->weak);
   g_free (data);
 }
 
 void
-cc_ddc_read_async (CcDdc *self, CcDdcReadFunc func, gpointer user_data)
+cc_ddc_read_async (CcDdc *self, CcDdcReadFunc func, gpointer user_data, GDestroyNotify destroy)
 {
   ReadData *data;
   const char *argv[] = { self->helper, "list", NULL };
 
   if (self->listing || !cc_ddc_available (self))
-    return;
+    {
+      if (destroy != NULL)
+        destroy (user_data);
+      return;
+    }
   self->listing = TRUE;
   data = g_new0 (ReadData, 1);
   g_weak_ref_init (&data->weak, self);
   data->func = func;
   data->user_data = user_data;
+  data->destroy = destroy;
   cc_run_async (argv, got_list, data);
 }
 

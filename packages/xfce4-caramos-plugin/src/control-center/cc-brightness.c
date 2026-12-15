@@ -92,6 +92,7 @@ typedef struct
   GWeakRef weak;
   CcBrightnessReadFunc func;
   gpointer user_data;
+  GDestroyNotify destroy;
 } ReadData;
 
 /* The helper prints a number: the first line, digits only (the Python code's isdigit). -1 when it is not one. */
@@ -110,6 +111,8 @@ parse_number (const char *out)
 static void
 free_read (ReadData *data)
 {
+  if (data->destroy != NULL)
+    data->destroy (data->user_data);
   g_weak_ref_clear (&data->weak);
   g_free (data);
 }
@@ -187,13 +190,14 @@ read_nothing (gpointer user_data)
 }
 
 void
-cc_brightness_read_async (CcBrightness *self, CcBrightnessReadFunc func, gpointer user_data)
+cc_brightness_read_async (CcBrightness *self, CcBrightnessReadFunc func, gpointer user_data, GDestroyNotify destroy)
 {
   ReadData *data = g_new0 (ReadData, 1);
 
   g_weak_ref_init (&data->weak, self);
   data->func = func;
   data->user_data = user_data;
+  data->destroy = destroy;
   if (access (self->helper, X_OK) != 0 || no_backlight (self->backlight_dir))
     g_idle_add (read_nothing, data);
   else

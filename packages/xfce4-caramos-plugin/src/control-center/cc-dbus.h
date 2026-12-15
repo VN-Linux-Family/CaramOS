@@ -21,9 +21,12 @@
 #define CC_DBUS_NAME "net.vietnamlinuxfamily.caramos.ControlCenter"
 #define CC_DBUS_PATH "/net/vietnamlinuxfamily/caramos/ControlCenter"
 
-/* Asks for the name, without waiting, and exports ACTIONS while it is ours. When someone else has the name (the Python
- * Control Center of the old plugin until the panel restarts, or a second instance of the plugin) it is left to them
- * and not queued for: the clock and the indicator work all the same. Returns the owner id for cc_dbus_unown. */
+/* Asks for the name, without waiting, and exports ACTIONS while it is ours. When another process has the name (the
+ * Python Control Center of the old plugin, which leaves on its own when the panel restarts) this one waits in the
+ * bus's queue and becomes the owner as soon as that process lets go: otherwise a slow exit would leave the name to
+ * nobody, and the sound keys without an OSD, for the whole session. A second instance of the plugin in the same panel
+ * shares the panel's connection: the bus says it already owns the name, GLib reports the name lost, and the second
+ * instance never owns it (the clock and the indicator work all the same). Returns the owner id for cc_dbus_unown. */
 guint cc_dbus_own (GActionGroup *actions);
 
 /* Takes the actions off the bus and gives the name back. GLib releases the name with a synchronous call to the bus

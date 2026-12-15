@@ -37,8 +37,10 @@ int cc_brightness_level (CcBrightness *self);
 typedef void (*CcBrightnessReadFunc) (double fraction, gpointer user_data);
 
 /* Reads the maximum and the level, then calls FUNC from the main loop (never before this returns). It is not called
- * when the object is gone by then. */
-void cc_brightness_read_async (CcBrightness *self, CcBrightnessReadFunc func, gpointer user_data);
+ * when the object is gone by then. DESTROY (may be NULL) frees USER_DATA exactly once, after FUNC or when FUNC will
+ * not be called: so the caller can pass a weak reference to itself and outlive nothing. */
+void cc_brightness_read_async (CcBrightness *self, CcBrightnessReadFunc func, gpointer user_data,
+                               GDestroyNotify destroy);
 
 /* Sets the level to FRACTION (never below 5 %, so that the slider stays visible). One helper runs at a time; a value
  * that arrives meanwhile waits, and the latest one wins. Does nothing while not available. */

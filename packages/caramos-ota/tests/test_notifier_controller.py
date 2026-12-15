@@ -360,6 +360,7 @@ class UpdateWindowControllerTests(unittest.TestCase):
         self.assertEqual(app.CANCELLED, app.upgrade_outcome(126))   # pkexec: the password window was closed
         self.assertEqual(app.CANCELLED, app.upgrade_outcome(127))   # pkexec: not authorized
         self.assertEqual(app.BUSY, app.upgrade_outcome(7))          # caramos-ota: another run holds the lock
+        self.assertEqual(app.APT_BUSY, app.upgrade_outcome(10))     # another program holds APT's lock (H-1272)
         for code in (1, 4, 5, 6, 8):
             self.assertEqual(app.FAILED, app.upgrade_outcome(code))
 
@@ -376,7 +377,8 @@ class UpdateWindowControllerTests(unittest.TestCase):
         self.assertEqual(["Error executing command as another user: Request dismissed"], lines)
 
     def test_no_password_or_a_busy_updater_offer_try_again_and_no_help(self) -> None:
-        for outcome, stage in ((app.CANCELLED, "Not updated."), (app.BUSY, "Another update is running.")):
+        for outcome, stage in ((app.CANCELLED, "Not updated."), (app.BUSY, "Another update is running."),
+                               (app.APT_BUSY, "Another program is installing software.")):
             with self.subTest(outcome=outcome):
                 controller = self.make_controller({"release": "1.1"})
                 controller.start_upgrade()

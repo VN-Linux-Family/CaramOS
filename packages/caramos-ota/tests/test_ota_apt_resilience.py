@@ -23,6 +23,10 @@ E: The repository 'https://github.io ./ InRelease' is not signed.
 """
 PPA_FAILURE = """E: Failed to fetch https://ppa.launchpadcontent.net/vietnamlinuxfamily/caram-os/ubuntu/dists/noble/InRelease  Could not resolve 'ppa.launchpadcontent.net'
 """
+# What apt-get update said on the computer of ticket H-1272, while Mint's Update Manager installed 66 updates.
+LISTS_LOCKED = """E: Could not get lock /var/lib/apt/lists/lock. It is held by process 7603 (aptk)
+E: Unable to lock directory /var/lib/apt/lists/
+"""
 PPA_SOURCES = """Types: deb
 URIs: https://ppa.launchpadcontent.net/vietnamlinuxfamily/caram-os/ubuntu
 Suites: noble
@@ -85,7 +89,7 @@ class AptUpdateTests(unittest.TestCase):
 
     def test_a_failed_caramos_ppa_still_stops_the_update(self) -> None:
         for results in ([done(100, GITHUB_IO_FAILURE), done(100, PPA_FAILURE)],
-                        [done(100, "E: Could not get lock /var/lib/apt/lists/lock\n")]):
+                        [done(100, "E: Problem executing scripts APT::Update::Post-Invoke-Success\n")]):
             self.calls = []
             with mock.patch.object(apt, "_apt_get_update", side_effect=self.fake_update(results)), \
                     redirect_stdout(io.StringIO()) as out, self.assertRaises(SystemExit):
@@ -114,11 +118,70 @@ class AptUpdateTests(unittest.TestCase):
             apt.apt_update()
         self.assertEqual([[]], self.calls)
 
+    def test_another_program_holding_the_lock_is_not_an_error(self) -> None:
+        """Ticket H-1272: Mint's Update Manager installed updates through AptKit while the Update Center checked; the
+        check said it had stopped because of an error."""
+
+        with mock.patch.object(apt, "_apt_get_update", side_effect=self.fake_update([done(100, LISTS_LOCKED)])), \
+                mock.patch.object(apt, "log_error"), redirect_stdout(io.StringIO()) as out, \
+                self.assertRaises(SystemExit) as stopped:
+            apt.apt_update()
+        self.assertEqual(apt.EXIT_APT_BUSY, stopped.exception.code)
+        self.assertEqual([[]], self.calls)
+        self.assertIn("Another program is installing or updating software (process 7603, aptk)", out.getvalue())
+        self.assertNotIn("Failed to update package index", out.getvalue())
+
     def test_a_clean_update_runs_once(self) -> None:
         with mock.patch.object(apt, "_apt_get_update", side_effect=self.fake_update([done(0)])), \
                 redirect_stdout(io.StringIO()):
             apt.apt_update()
         self.assertEqual([[]], self.calls)
+
+
+class ListsLockTests(unittest.TestCase):
+    """apt-get update does not wait for /var/lib/apt/lists/lock (DPkg::Lock::Timeout is for dpkg's lock only): the
+    OTA engine waits for it, as long as apt waits for dpkg's."""
+
+    def run_update(self, results, *, seconds=30.0):
+        answers = iter(results)
+        clock = [0.0]
+        slept = []
+
+        def sleep(delay):
+            slept.append(delay)
+            clock[0] += delay
+
+        with mock.patch.object(apt.subprocess, "run", side_effect=lambda *args, **kwargs: next(answers)) as run, \
+                mock.patch.object(apt.time, "monotonic", side_effect=lambda: clock[0]), \
+                mock.patch.object(apt.time, "sleep", side_effect=sleep), \
+                mock.patch.object(apt, "log_info"), mock.patch.object(apt, "_append_to_log") as logged, \
+                redirect_stdout(io.StringIO()) as out:
+            result = apt._apt_get_update([], wait_seconds=seconds)
+        return result, run.call_count, slept, out.getvalue(), logged
+
+    def test_it_waits_for_another_program_to_let_go_of_the_lists(self) -> None:
+        result, runs, slept, out, logged = self.run_update([done(100, LISTS_LOCKED), done(100, LISTS_LOCKED), done(0)])
+        self.assertEqual(0, result.returncode)
+        self.assertEqual(3, runs)
+        self.assertEqual([apt.LISTS_LOCK_RETRY_SECONDS] * 2, slept)
+        self.assertIn("Waiting for another program", out)
+        logged.assert_called_once()   # only the last answer goes to the log
+
+    def test_it_gives_up_when_the_lock_stays_taken(self) -> None:
+        result, runs, slept, _out, _logged = self.run_update([done(100, LISTS_LOCKED)] * 20, seconds=12)
+        self.assertEqual(100, result.returncode)
+        self.assertTrue(apt.lock_held(result.stderr))
+        self.assertEqual(4, runs)   # at 0, 5, 10 and 15 seconds
+        self.assertEqual(3, len(slept))
+
+    def test_other_failures_are_not_tried_again(self) -> None:
+        for answer in (done(0), done(100, GITHUB_IO_FAILURE)):
+            _result, runs, slept, out, _logged = self.run_update([answer])
+            self.assertEqual((1, []), (runs, slept))
+            self.assertEqual("", out)
+
+    def test_apt_waits_as_long_for_the_lists_as_for_dpkg(self) -> None:
+        self.assertEqual(apt.DPKG_LOCK_TIMEOUT_SECONDS, apt.LISTS_LOCK_WAIT_SECONDS)
 
 
 class CandidateVersionTests(unittest.TestCase):
@@ -138,7 +201,8 @@ class CandidateVersionTests(unittest.TestCase):
 
 
 class SelfUpdateTests(unittest.TestCase):
-    def run_self_update(self, *, install_ok: bool, status: dict[str, tuple[str, str]], candidates: dict[str, str]):
+    def run_self_update(self, *, install_ok: bool, status: dict[str, tuple[str, str]], candidates: dict[str, str],
+                        apt_busy: bool = False):
         installed = []
 
         def package_status(name):
@@ -149,6 +213,7 @@ class SelfUpdateTests(unittest.TestCase):
             return install_ok
 
         with mock.patch.object(cli, "install_packages", side_effect=install), \
+                mock.patch.object(cli.auto_update, "apt_busy", return_value=apt_busy), \
                 mock.patch.object(cli, "finish_interrupted_dpkg", side_effect=lambda: installed.append("repair")), \
                 mock.patch.object(apt, "package_status", side_effect=package_status), \
                 mock.patch.object(cli, "candidate_version", side_effect=lambda name: candidates.get(name, "")), \
@@ -177,6 +242,14 @@ class SelfUpdateTests(unittest.TestCase):
             install_ok=False, status={"caramos-ota": ("ii", "1.3.3-0caramos1")}, candidates={"caramos-ota": "1.3.4-0caramos1"})
         self.assertEqual(apt.EXIT_APT, exit_code)
         self.assertIn("Failed to update caramos-ota", out)
+
+    def test_another_program_holding_dpkg_is_not_a_failed_update(self) -> None:
+        with mock.patch.object(apt, "log_error"):
+            _installed, exit_code, out, _execv = self.run_self_update(
+                install_ok=False, status={"caramos-ota": ("ii", "1.3.3-0caramos1")},
+                candidates={"caramos-ota": "1.3.4-0caramos1"}, apt_busy=True)
+        self.assertEqual(apt.EXIT_APT_BUSY, exit_code)
+        self.assertIn("Another program is installing or updating software", out)
 
     def test_without_a_known_candidate_a_failed_install_stops(self) -> None:
         _installed, exit_code, _out, _execv = self.run_self_update(

@@ -1,4 +1,4 @@
-"""Tùy biến's "Bạn quen dùng máy nào?" at a new account's first login, seen from the other first-login windows.
+"""CaramOS Looks' "Bạn quen dùng máy nào?" at a new account's first login, seen from the other first-login windows.
 
 caramos-customize --first-run starts 2 s after login (etc/xdg/autostart/caramos-customize-first-run.desktop) when
 the account has the mark ~/.config/caramos/look/first-run (from /etc/skel). While it is open, its process id is in

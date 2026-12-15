@@ -7,7 +7,7 @@ wallpaper follows the mode: Sage Mist by day, Indigo Night in dark mode.
 
 The accent colour is the same setting on both editions (net.vietnamlinuxfamily.caramos.control-center).
 
-A look of the Customize app (caramos-looks, in /usr/share/caramos-ota/customize) has its own light and dark half (theme, icons,
+A look of CaramOS Looks (caramos-looks, in /usr/share/caramos-ota/customize) has its own light and dark half (theme, icons,
 cursor, wallpaper, its bars' colours) and its own taskbar, which CaramOS's style knows nothing of. While one is in use,
 dark mode asks its engine for the other half and the accent "Follow the theme" is the look's, as the Cinnamon applet
 does it.
@@ -96,7 +96,7 @@ def _look_module(slot: str, chosen: object) -> dict:
 
 
 def _preset_name(preset: str, lang: str) -> str:
-    """A look's name from the Customize app's presets/<preset>.json in lang ("vi" or "en"), the Vietnamese one when it
+    """A look's name from CaramOS Looks' presets/<preset>.json in lang ("vi" or "en"), the Vietnamese one when it
     has none in lang, "" when there is no such look."""
 
     data = _read_json(os.path.join(LOOK_DIR, "presets", f"{preset}.json"))
@@ -106,10 +106,10 @@ def _preset_name(preset: str, lang: str) -> str:
 
 
 def active_look(config_dir: str | None = None, language: str | None = None) -> dict | None:
-    """The look the Customize app applied: {"preset", "dark", "name", "accent"}, or None while CaramOS's own look is in
+    """The look CaramOS Looks applied: {"preset", "dark", "name", "accent"}, or None while CaramOS's own look is in
     use (none applied yet, or CaramOS chosen again) or the app is not there. accent: one of ACCENTS when the look brings
     its own (the Windows and macOS looks: blue). name: in Vietnamese for a Vietnamese session, else in English, as the
-    Customize app says it (language: the first of GLib.get_language_names())."""
+    CaramOS Looks says it (language: the first of GLib.get_language_names())."""
 
     if not os.path.exists(LOOK_ENGINE):
         return None
@@ -121,7 +121,7 @@ def active_look(config_dir: str | None = None, language: str | None = None) -> d
     name = _preset_name(look["preset"], lang) or look["preset"]
     modules = look.get("modules") if isinstance(look.get("modules"), dict) else {}
     accent = _look_module("control-center", modules.get("control-center")).get("accent")
-    # The name without its half (light or dark): "Kiểu Windows", "Windows style", as the Customize app's sidebar says it.
+    # The name without its half (light or dark): "Kiểu Windows", "Windows style", as CaramOS Looks' sidebar says it.
     # The words both halves share, so no Vietnamese sits in this code (its words come from vi.po).
     half = re.match(r"^(.+)-(light|dark)$", look["preset"])
     if half:
@@ -134,7 +134,7 @@ def active_look(config_dir: str | None = None, language: str | None = None) -> d
 
 
 def run_look_engine(args: list[str], done: Callable[[bool], None]) -> bool:
-    """Run the Customize app's engine in its own session (a look that moves the bars restarts xfce4-panel, and this popup with
+    """Run CaramOS Looks' engine in its own session (a look that moves the bars restarts xfce4-panel, and this popup with
     it); done(succeeded) in the main loop once it ends. False when it could not start."""
 
     try:
@@ -203,7 +203,7 @@ def accent_for_theme(gtk_theme: str) -> str:
 
 class Appearance(GObject.Object):
     __gsignals__ = {"changed": (GObject.SignalFlags.RUN_FIRST, None, ())}
-    pending: bool | None = None  # the half a look of the Customize app (Tùy biến) is switching to
+    pending: bool | None = None  # the half a look of CaramOS Looks is switching to
 
     def __init__(self) -> None:
         super().__init__()
@@ -313,8 +313,8 @@ class Appearance(GObject.Object):
         return self.accent_for_mode()
 
     def accent_for_mode(self) -> str:
-        """The accent of the CaramOS theme set in use ("Follow the theme"), or the one of a look of the Customize
-        app."""
+        """The accent of the CaramOS theme set in use ("Follow the theme"), or the one of a look of CaramOS
+        Looks."""
 
         look = active_look()
         if look and look["accent"]:

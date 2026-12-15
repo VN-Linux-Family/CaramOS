@@ -123,11 +123,11 @@ class Popup(CardPopup):
         # Do not disturb (ticket H-1179): xfce4-notifyd keeps notifications without showing them.
         self.dnd = w.Tile(["notifications-disabled-symbolic", "preferences-system-notifications-symbolic"],
                           _("Do not disturb"), _("Disabled"), self.toggle_dnd)
-        # Tùy biến (looks like Windows or macOS); the subtitle is the look in use. It took the place of the Taskbar
-        # tile (ticket H-1181), whose Centre/Left is a choice of Tùy biến's taskbar now. A palette:
+        # CaramOS Looks (looks like Windows or macOS); the subtitle is the look in use. It took the place of the Taskbar
+        # tile (ticket H-1181), whose Centre/Left is a choice of CaramOS Looks' taskbar now. A palette:
         # preferences-desktop-theme-symbolic is missing from Tela-circle, Fluent and MacTahoe. Half as wide as before:
-        # the app's English name, "Customize", fits there.
-        self.look = w.Tile("applications-graphics-symbolic", _("Customize"), "CaramOS",
+        # the app's name, "CaramOS Looks", the same in Vietnamese, fits there.
+        self.look = w.Tile("applications-graphics-symbolic", _("CaramOS Looks"), "CaramOS",
                            lambda: self._run("customize"))
         self.network_row = self._row(self.wired, self.wifi)
         self.connections_row = self._row(self.vpn, self.bluetooth)

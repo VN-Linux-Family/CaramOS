@@ -154,7 +154,7 @@ class StyleTests(unittest.TestCase):
     @unittest.skipUnless(HAVE_GI, "PyGObject is unavailable")
     def test_the_slider_trough_follows_the_theme(self) -> None:
         """Cinnamon-Delight's mauve grey only with Cinnamon-Delight: under a look's theme (MacTahoe, Fluent...) the
-        part of the volume slider not filled was brownish (re-check of Tùy biến, 11/12)."""
+        part of the volume slider not filled was brownish (re-check of CaramOS Looks, 11/12)."""
         from caramos_xfce_cc.backends.appearance import DELIGHT_TROUGH, NEUTRAL_TROUGH, trough_for_theme
 
         self.assertEqual("#a39394", DELIGHT_TROUGH)
@@ -599,7 +599,7 @@ class AppearanceTests(unittest.TestCase):
             self.assertIsNone(look({"preset": "../../etc/x", "variant": "dark"}))
             self.assertIsNone(look(["not", "a", "look"]))
 
-        # The looks Tùy biến ships: the tile names each as Tùy biến's own sidebar does (words.bare drops the half).
+        # The looks CaramOS Looks ships: the tile names each as CaramOS Looks' own sidebar does (words.bare drops the half).
         shipped = ROOT / "usr/share/caramos-ota/customize/presets"
         with tempfile.TemporaryDirectory() as tmp:
             active = Path(tmp, "caramos/look/active.json")
@@ -644,7 +644,7 @@ class AppearanceTests(unittest.TestCase):
 
 @unittest.skipUnless(HAVE_GTK3, "Gtk/Gdk 3.0 are unavailable")
 class CardPlaceTests(unittest.TestCase):
-    """The popup and the calendar open above a bar at the bottom of the screen and below one at the top (Tùy biến's
+    """The popup and the calendar open above a bar at the bottom of the screen and below one at the top (CaramOS Looks'
     macOS and Unity looks): placed above a top bar, they were off the screen."""
 
     def place(self, anchor: tuple[int, int, int] | None) -> tuple[int, int]:

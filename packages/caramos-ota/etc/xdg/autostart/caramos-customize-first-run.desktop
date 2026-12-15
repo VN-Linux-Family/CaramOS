@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
-Name=Customize
-Name[vi]=Tùy biến
+Name=CaramOS Looks
+Name[vi]=CaramOS Looks
 Comment=Choose the look of the desktop the first time you log in
 Comment[vi]=Chọn kiểu giao diện ở lần đăng nhập đầu tiên
 # Shows only while ~/.config/caramos/look/first-run is there (from /etc/skel: new accounts), and exits at once

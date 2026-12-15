@@ -1,5 +1,5 @@
-"""Tùy biến's sets for every account update with the daily check (caramos_ota/look_sets.py): through the engine of
-the Tùy biến installed, as root, and a failure never stops the check."""
+"""CaramOS Looks' sets for every account update with the daily check (caramos_ota/look_sets.py): through the engine of
+the CaramOS Looks installed, as root, and a failure never stops the check."""
 
 from __future__ import annotations
 
@@ -38,7 +38,7 @@ class LookSetsTests(unittest.TestCase):
         self.assertEqual([["/usr/bin/python3", "-I", str(self.engine), "system", "sets"]], self.calls)
         self.assertIn("icons/caramos-mactahoe-cursors", info.call_args.args[0])
 
-    def test_without_tuy_bien_nothing_runs(self) -> None:
+    def test_without_caramos_looks_nothing_runs(self) -> None:
         self.engine.unlink()
         self.assertEqual([], look_sets.update_look_sets(self.engine, self.runner()))
         self.assertEqual([], self.calls)

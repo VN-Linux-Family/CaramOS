@@ -1,6 +1,6 @@
-"""Tùy biến's Cinnamon extension on for every account (migration 20261211160000_look_extension_for_everyone).
+"""CaramOS Looks' Cinnamon extension on for every account (migration 20261211160000_look_extension_for_everyone).
 
-The extension turns CaramOS's khế on the Start button on hover. Tùy biến and the first-login chooser switch it on for
+The extension turns CaramOS's khế on the Start button on hover. CaramOS Looks and the first-login chooser switch it on for
 the accounts that use them; this switches it on for accounts from before 1.6.0 too (design 7.9)."""
 
 from __future__ import annotations
@@ -168,7 +168,8 @@ class ManifestTests(unittest.TestCase):
         for key in ("title", "summary", "title_en", "summary_en", "size", "size_en"):
             self.assertTrue(manifest[key].strip(), key)
         self.assertEqual(len(manifest["release_notes_vi"]), len(manifest["release_notes_en"]))
-        self.assertNotIn("Tùy biến", json.dumps(manifest, ensure_ascii=False))
+        for name in ("CaramOS Looks", "Tùy biến"):
+            self.assertNotIn(name, json.dumps(manifest, ensure_ascii=False))
 
 
 if __name__ == "__main__":

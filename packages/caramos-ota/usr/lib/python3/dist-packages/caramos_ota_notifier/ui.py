@@ -1,6 +1,6 @@
 """GTK 4 + libadwaita pages of the CaramOS Update Center, the window of caramos-ota-notifier.
 
-The look is caramos-looks' (Customize), the owner's model for every CaramOS app (2026-12-11), as the App Center and
+The look is caramos-looks' (CaramOS Looks), the owner's model for every CaramOS app (2026-12-11), as the App Center and
 Driver Check: libadwaita's header bar, boxed lists, switches and buttons with the system's accent colour, nothing
 tinted, no colour of CaramOS's own (caramos_ota.adw_style); the desktop's font (Be Vietnam Pro on CaramOS); technical
 words only under "Details". Up to 1.5.4.7 the window was GTK 3 drawn to look like libadwaita.
@@ -31,7 +31,7 @@ ICON_NAMES = ("caramos-update-center", "caramos-logo")
 LOGO_SIZE = 64
 STATUS_ICON_SIZE = 64
 SPINNER_SIZE = 32
-# The width of the text, as the App Center and Customize: lines of about 70 letters at most (DESIGN.md).
+# The width of the text, as the App Center and CaramOS Looks: lines of about 70 letters at most (DESIGN.md).
 CONTENT_WIDTH = 560
 LINE_CHARS = 60
 SMALLEST = (380, 360)

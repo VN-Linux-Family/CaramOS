@@ -78,10 +78,10 @@ const VOLUME_KEYS = [['volume-up', 'XF86AudioRaiseVolume', 1], ['volume-down', '
 // Do not disturb (ticket H-1179): Cinnamon keeps notifications without showing them while this is false.
 const NOTIFICATIONS_SCHEMA = 'org.cinnamon.desktop.notifications';
 const NOTIFICATIONS_KEY = 'display-notifications';
-// Tùy biến (caramos-looks, shipped in this package): a look it applied has its own light and dark (theme, icons,
+// CaramOS Looks (caramos-looks, shipped in this package): a look it applied has its own light and dark (theme, icons,
 // cursor, wallpaper) and its own taskbar, which CaramOS's theme styles and the island know nothing of. While one is in
 // use, dark mode asks its engine for the other half of the pair. Its tile took the place of the Taskbar tile (ticket
-// H-1181): Centre or next to Start is a choice of Tùy biến's taskbar now, CaramOS's own included.
+// H-1181): Centre or next to Start is a choice of CaramOS Looks' taskbar now, CaramOS's own included.
 const LOOK_ENGINE = '/usr/share/caramos-ota/customize/engine.py';
 const LOOK_PRESETS = '/usr/share/caramos-ota/customize/presets';
 const LOOK_MODULES = '/usr/share/caramos-ota/customize/modules';
@@ -1666,18 +1666,18 @@ function lookAccent(look) {
     return ACCENTS.some(known => known.key === accent) ? accent : null;
 }
 
-// The look Tùy biến applied ({preset, dark, name, accent}), or null while CaramOS's own look is in use (none
+// The look CaramOS Looks applied ({preset, dark, name, accent}), or null while CaramOS's own look is in use (none
 // applied yet, or "CaramOS" chosen again).
 function activeLook() {
     if (!GLib.file_test(LOOK_ENGINE, GLib.FileTest.EXISTS)) return null;
     const look = readJsonFile(GLib.build_filenamev([GLib.get_user_config_dir(), 'caramos', 'look', 'active.json']));
     if (!look || look.restore || typeof look.preset !== 'string' || !/^[a-z0-9-]+$/.test(look.preset)) return null;
     const preset = readJsonFile(GLib.build_filenamev([LOOK_PRESETS, `${look.preset}.json`]));
-    // In the session's language, as Tùy biến says it: Vietnamese, else English.
+    // In the session's language, as CaramOS Looks says it: Vietnamese, else English.
     const language = GLib.get_language_names()[0].startsWith('vi') ? 'vi' : 'en';
     const names = preset && preset.name ? preset.name : {};
     const name = [names[language], names.vi].find(n => typeof n === 'string' && n) || look.preset;
-    // "Kiểu Windows sáng" -> "Kiểu Windows", "Windows style, light" -> "Windows style", as Tùy biến's sidebar says it.
+    // "Kiểu Windows sáng" -> "Kiểu Windows", "Windows style, light" -> "Windows style", as CaramOS Looks' sidebar says it.
     return { preset: look.preset, dark: look.variant === 'dark', name: name.replace(/( (sáng|tối)|, (light|dark))$/, ''),
         accent: lookAccent(look) };
 }
@@ -2606,7 +2606,7 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
                 this._addOneShot(1, () => this._focusFirstControl(this._container));
                 this._refreshVpnState();
                 this._refreshDdc();
-                // Tùy biến may have changed the look since (no setting tells this applet).
+                // CaramOS Looks may have changed the look since (no setting tells this applet).
                 this._refreshLookTile();
                 this._refreshAppearanceTile();
             } else {
@@ -3052,12 +3052,12 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
         this._notificationsRow.layout_manager.homogeneous = true;   // two halves, as the tiles above
         this._notificationsRow.add_child(this._dndTile.actor);
         this._refreshDoNotDisturbTile();
-        // Translators: the last tile of the Control Center: opens Tùy biến (looks like macOS, Windows...). Its
+        // Translators: the last tile of the Control Center: opens CaramOS Looks (looks like macOS, Windows...). Its
         // subtitle is the look in use. It took the place of the Taskbar tile, next to Do not disturb, so it is half
-        // as wide: the app's English name, "Customize", fits there.
+        // as wide: the app's name, "CaramOS Looks", the same in Vietnamese, fits there.
         // A palette: preferences-desktop-theme-symbolic is missing from Tela-circle, Fluent and MacTahoe, and GTK then
         // falls back to a colour icon. The desktop menu's entry uses the same.
-        this._lookTile = createSimpleTile('applications-graphics-symbolic', _('Customize'), 'CaramOS',
+        this._lookTile = createSimpleTile('applications-graphics-symbolic', _('CaramOS Looks'), 'CaramOS',
             false, () => this._openSettings('customize'));
         this._notificationsRow.add_child(this._lookTile.actor);
         this._lookTile.actor.visible = GLib.file_test(LOOK_ENGINE, GLib.FileTest.EXISTS);
@@ -4231,7 +4231,7 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
         return accentKeyFor(choice, this._appearanceStyles, this._currentAppearance());
     }
 
-    // The colour of 'auto': a look of Tùy biến brings its own (design 7.13), else the theme's.
+    // The colour of 'auto': a look of CaramOS Looks brings its own (design 7.13), else the theme's.
     _themedAccentKey() {
         const look = activeLook();
         if (look && look.accent) return look.accent;
@@ -4382,10 +4382,10 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
         if (look === undefined) look = activeLook();
         const name = look ? look.name : 'CaramOS';
         tile.subtitleLabel.set_text(name);
-        setAccessibleName(tile.button, _('%s: %s').format(_('Customize'), name));
+        setAccessibleName(tile.button, _('%s: %s').format(_('CaramOS Looks'), name));
     }
 
-    // A Tùy biến look: its engine switches the whole look to its light or dark half (and Hoàn tác can take it back).
+    // A CaramOS Looks look: its engine switches the whole look to its light or dark half (and Hoàn tác can take it back).
     // That takes several seconds; the tile shows the new state meanwhile.
     _switchLookVariant(wantDark) {
         if (!this._runLookEngine(['variant', wantDark ? 'dark' : 'light'], () => {

@@ -1,4 +1,4 @@
-"""Tùy biến (the Customize app) ships with the OTA package: the build of caramos-looks in
+"""CaramOS Looks ships with the OTA package: the build of caramos-looks in
 /usr/share/caramos-ota/customize (tools/sync-customize.sh), its command, its menu entry and the applet its top bar
 uses. Its icon sets, themes and wallpapers are not in the package: it downloads them from the caramos-looks release."""
 
@@ -85,7 +85,11 @@ class CustomizePackagingTests(unittest.TestCase):
         entry = desktop_entry(ROOT / "usr/share/applications/caramos-customize.desktop")
         self.assertEqual("caramos-customize %f", entry["Exec"])  # a saved look, double-clicked
         self.assertEqual("application/x-caramos-look;", entry["MimeType"])
-        self.assertEqual("Tùy biến", entry["Name[vi]"])
+        self.assertEqual("CaramOS Looks", entry["Name"])
+        self.assertEqual("CaramOS Looks", entry["Name[vi]"])  # one name in both languages (owner 15/12)
+        keywords = entry["Keywords"].split(";")
+        for word in ("CaramOS Looks", "looks", "tùy biến"):  # "tùy biến", the old name, still finds it
+            self.assertIn(word, keywords)
         self.assertEqual("caramos-customize", entry["StartupWMClass"])
         self.assertEqual("X-Cinnamon;XFCE;", entry["OnlyShowIn"])
         self.assertIn("DesktopSettings", entry["Categories"])
@@ -95,7 +99,7 @@ class CustomizePackagingTests(unittest.TestCase):
                            check=True)
 
     def test_a_saved_look_is_a_file_type_of_its_own(self) -> None:
-        """Tùy biến saves looks as NAME.caramos-look (a zip); the file manager knows them by that ending."""
+        """CaramOS Looks saves looks as NAME.caramos-look (a zip); the file manager knows them by that ending."""
         import xml.etree.ElementTree as ET
         ns = {"m": "http://www.freedesktop.org/standards/shared-mime-info"}
         root = ET.parse(ROOT / "usr/share/mime/packages/caramos-look.xml").getroot()
@@ -109,7 +113,7 @@ class CustomizePackagingTests(unittest.TestCase):
 
     def test_new_accounts_are_asked_once_at_their_first_login(self) -> None:
         """ "Bạn quen dùng máy nào?" (firstrun.py, design 7.5): the mark comes from /etc/skel, so accounts made before
-        this update never see it; Tùy biến takes the mark away once the chooser closes."""
+        this update never see it; CaramOS Looks takes the mark away once the chooser closes."""
         engine = (APP / "engine.py").read_text(encoding="utf-8")
         self.assertIn('CONF = HOME / ".config/caramos/look"', engine)
         self.assertIn('FIRST_RUN = CONF / "first-run"', engine)
@@ -130,7 +134,7 @@ class CustomizePackagingTests(unittest.TestCase):
                            check=True)
 
     def test_an_admin_sets_one_look_for_every_account(self) -> None:
-        """Tùy biến's "Máy này" (design 7.18): its root helper through pkexec, and the step at each login."""
+        """CaramOS Looks' "Máy này" (design 7.18): its root helper through pkexec, and the step at each login."""
         helper = ROOT / "usr/share/caramos-ota/look-system/caramos-look-system-helper"
         login = ROOT / "usr/share/caramos-ota/look-system/caramos-look-login"
         for f in (helper, login):
@@ -197,8 +201,8 @@ class CustomizePackagingTests(unittest.TestCase):
             self.assertEqual(mark, (conf / "motion-machine").read_text(encoding="utf-8"))
 
     def test_xfce_repairs_a_look_at_login(self) -> None:
-        """On Xfce, session.py does what Tùy biến's extension does as Cinnamon starts (design 7.16), and only for an
-        account with a look of Tùy biến or a change waiting for "Giữ"; the look for every account comes first."""
+        """On Xfce, session.py does what CaramOS Looks' extension does as Cinnamon starts (design 7.16), and only for an
+        account with a look of CaramOS Looks or a change waiting for "Giữ"; the look for every account comes first."""
         script = (ROOT / "usr/share/caramos-ota/look-system/caramos-look-login").read_text(encoding="utf-8")
         self.assertTrue((APP / "session.py").is_file())
         with tempfile.TemporaryDirectory() as home:
@@ -221,7 +225,7 @@ class CustomizePackagingTests(unittest.TestCase):
                 subprocess.run(["sh", str(copy)], env=env, check=False)  # Cinnamon execs the engine: its exit code
                 return ran.read_text(encoding="utf-8").split() if ran.exists() else []
 
-            self.assertEqual([], login("XFCE"))  # never used Tùy biến
+            self.assertEqual([], login("XFCE"))  # never used CaramOS Looks
             (conf / "pending").write_text("", encoding="utf-8")
             self.assertEqual(["session"], login("XFCE"))
             (conf / "pending").unlink()
@@ -235,7 +239,7 @@ class CustomizePackagingTests(unittest.TestCase):
             self.assertEqual(["system", "login", "session"], login("XFCE"))
             self.assertEqual(["system", "login"], login("X-Cinnamon"))
 
-    def test_a_weak_machine_is_the_same_for_tuy_bien_and_caramos(self) -> None:
+    def test_a_weak_machine_is_the_same_for_caramos_looks_and_caramos(self) -> None:
         from caramos_ota import gtk_renderer
 
         motion = vendored("motion")
@@ -247,7 +251,8 @@ class CustomizePackagingTests(unittest.TestCase):
         parser.optionxform = str
         parser.read(ROOT / "usr/share/nemo/actions/caramos-customize.nemo_action", encoding="utf-8")
         action = parser["Nemo Action"]
-        self.assertEqual("Tùy biến giao diện…", action["Name[vi]"])
+        self.assertEqual("CaramOS Looks…", action["Name"])
+        self.assertEqual("CaramOS Looks…", action["Name[vi]"])  # the owner's choice (15/12): the name, no verb
         self.assertEqual("caramos-customize", action["Exec"])
         # The desktop's own menu (right-click on nothing), not every folder's.
         self.assertEqual(("None", "any;", "desktop;"), (action["Selection"], action["Extensions"], action["Conditions"]))
@@ -258,11 +263,11 @@ class CustomizePackagingTests(unittest.TestCase):
         self.assertIn("customize: 'caramos-customize',", applet)
         self.assertIn("const LOOK_ENGINE = '/usr/share/caramos-ota/customize/engine.py';", applet)
         self.assertIn("'variant', wantDark ? 'dark' : 'light'", applet)
-        # The Taskbar tile went away (owner 10/12): Tùy biến's tile has its place, and Tùy biến moves the apps.
+        # The Taskbar tile went away (owner 10/12): CaramOS Looks' tile has its place, and CaramOS Looks moves the apps.
         self.assertNotIn("taskbar.align", applet)
         self.assertIn("const LOOK_MODULES = '/usr/share/caramos-ota/customize/modules';", applet)
         self.assertTrue((APP / "presets").is_dir())
-        # The engine has the command Control Center's dark mode runs, and Tùy biến's taskbars have the Centre/Left the
+        # The engine has the command Control Center's dark mode runs, and CaramOS Looks' taskbars have the Centre/Left the
         # Taskbar tile used to give (ticket H-1181): the Windows bar and CaramOS's own islands.
         engine = (APP / "engine.py").read_text(encoding="utf-8")
         self.assertTrue("engine.py variant light|dark" in engine)
@@ -313,7 +318,7 @@ class CustomizePackagingTests(unittest.TestCase):
         self.assertEqual(["1DDC6F35C3303CA826E5CD7D4AC2F8D289108178"], fpr)
 
     def test_the_extension_is_installed_for_everyone(self) -> None:
-        """Cinnamon loads the looks' stylesheet loader from its system folder; Tùy biến only switches it on (and copies
+        """Cinnamon loads the looks' stylesheet loader from its system folder; CaramOS Looks only switches it on (and copies
         it into the user's folder only when run from another tree)."""
         self.assertIn("usr/share/caramos-ota/customize/extension/caramos-look@caramos usr/share/cinnamon/extensions/\n",
                       (ROOT / "debian/install").read_text(encoding="utf-8"))

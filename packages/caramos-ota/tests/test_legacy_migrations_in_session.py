@@ -39,7 +39,7 @@ keep_lotus = load("20261105120000_keep_lotus_settings")
 UID = 1000
 STOCK_APPLETS = ("['panel1:left:0:menu@cinnamon.org:0', 'panel1:center:0:grouped-window-list@cinnamon.org:1', "
                  "'panel1:right:0:systray@cinnamon.org:2', 'panel1:right:1:calendar@cinnamon.org:7']")
-# A home without a look of Tùy biến (caramos_ota_update.look): the login steps do their work.
+# A home without a look of CaramOS Looks (caramos_ota_update.look): the login steps do their work.
 NO_LOOK = Path("/nonexistent/caram")
 
 

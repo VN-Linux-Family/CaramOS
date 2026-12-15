@@ -128,7 +128,7 @@ def self_update_ota_if_needed(*, skip_self_update: bool, reexec_args: list[str])
 
 def update_own_apps() -> None:
     """CaramOS Doanh nghiệp, Ký số, the Xfce plugin: when installed, they update with CaramOS (own_apps.py); so do
-    Tùy biến's sets installed for every account (look_sets.py).
+    CaramOS Looks' sets installed for every account (look_sets.py).
 
     Called after self_update_ota_if_needed, not inside it, so that it runs in the engine the self-update just
     installed: the one before 1.5.4 re-execs into it with --skip-self-update and has no such step, so the first check

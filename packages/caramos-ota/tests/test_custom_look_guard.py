@@ -1,5 +1,5 @@
-"""Updates leave a look chosen in Tùy biến alone (caramos_ota_update.look, MIGRATIONS.md "Kiểu người dùng chọn trong
-Tùy biến"): migrations that change one person's panel, theme or icons skip people with their own look."""
+"""Updates leave a look chosen in CaramOS Looks alone (caramos_ota_update.look, MIGRATIONS.md "Kiểu người dùng chọn trong
+CaramOS Looks"): migrations that change one person's panel, theme or icons skip people with their own look."""
 
 from __future__ import annotations
 
@@ -39,7 +39,7 @@ NOT_LAYOUT = {
     # anyone's panel: a look's bars load the same plugins.
     "20261214100000_xfce_plugins_in_panel",
 }
-# Tùy biến comes with the version after this: from then on a person may have a look when any migration runs.
+# CaramOS Looks comes with the version after this: from then on a person may have a look when any migration runs.
 FIRST_WITH_LOOKS = "20261211000000"
 WINDOWS = {"schema": 1, "preset": "win-light", "restore": False, "variant": "light",
            "modules": {"taskbar": {"use": "bar", "align": "center"}}}
@@ -63,7 +63,7 @@ class UserHasCustomLookTests(Home):
         self.write(WINDOWS)
         self.assertTrue(look.user_has_custom_look(self.home))
 
-    def test_caramos_own_look_and_no_tuy_bien_do_not(self) -> None:
+    def test_caramos_own_look_and_no_caramos_looks_do_not(self) -> None:
         self.assertFalse(look.user_has_custom_look(self.home))
         self.write({**WINDOWS, "preset": "caramos", "restore": True})
         self.assertFalse(look.user_has_custom_look(self.home))
@@ -114,11 +114,11 @@ class LoginStepTests(Home):
                 session = self.session()
                 action(session)
                 session.run.assert_not_called()
-                self.assertIn("Tùy biến", session.log.call_args.args[0])
+                self.assertIn("CaramOS Looks", session.log.call_args.args[0])
                 (self.home / look.ACTIVE).unlink()
 
     def test_an_xfce_login_leaves_a_look_alone_too(self) -> None:
-        # Tùy biến lays out Xfce as well: the strip must not land in the panel of a macOS look.
+        # CaramOS Looks lays out Xfce as well: the strip must not land in the panel of a macOS look.
         for migration, step in XFCE_PANEL_STEPS.items():
             with self.subTest(migration=migration):
                 action = deferred.find_action(migration, step)
@@ -135,7 +135,7 @@ class LoginStepTests(Home):
                 session.desktop = "xfce"
                 action(session)
                 session.run.assert_not_called()
-                self.assertIn("Tùy biến", session.log.call_args.args[0])
+                self.assertIn("CaramOS Looks", session.log.call_args.args[0])
                 (self.home / look.ACTIVE).unlink()
 
 

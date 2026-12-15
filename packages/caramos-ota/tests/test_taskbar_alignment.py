@@ -1,6 +1,6 @@
 """The taskbar's middle island in the middle of the screen or next to the menu (ticket H-1181): migration
 20261120100100, which paints Cinnamon's island on the window list. The Taskbar tile of both Control Centers that moved
-it went away when Tùy biến came (its taskbar has the choice)."""
+it went away when CaramOS Looks came (its taskbar has the choice)."""
 
 from __future__ import annotations
 
@@ -23,8 +23,8 @@ migration = importlib.import_module("caramos_ota_update.migrations.2026112010010
 three_docks = importlib.import_module("caramos_ota_update.migrations.20260803120000_apply_three_dock_taskbar.migration")
 
 class TileGoneTests(unittest.TestCase):
-    """Owner 10/12: Tùy biến has the taskbar now, so the Taskbar tile left both Control Centers and Tùy biến's tile
-    took its place next to Do not disturb (Centre or next to Start is a choice of Tùy biến's taskbar)."""
+    """Owner 10/12: CaramOS Looks has the taskbar now, so the Taskbar tile left both Control Centers and CaramOS Looks' tile
+    took its place next to Do not disturb (Centre or next to Start is a choice of CaramOS Looks' taskbar)."""
 
     def test_cinnamon(self) -> None:
         source = APPLET_JS.read_text(encoding="utf-8")

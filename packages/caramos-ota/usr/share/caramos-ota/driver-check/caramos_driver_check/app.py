@@ -162,7 +162,7 @@ def autostart(hotplug: bool = False) -> int:
         return 0
     if decision.action == user_state.SHOW_WINDOW:
         if not decision.new:
-            # The first check found nothing missing: after "Bạn quen dùng máy nào?" (Tùy biến), not on top of it.
+            # The first check found nothing missing: after "Bạn quen dùng máy nào?" (CaramOS Looks), not on top of it.
             # A missing driver shows at once: Windows and macOS looks need the internet to download their icons.
             from caramos_ota import look_chooser
 

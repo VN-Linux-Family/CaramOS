@@ -1,5 +1,5 @@
 # This file is sourced by Xsession(5), not executed.
-# CaramOS Tùy biến: some looks run patched copies of system applets from ~/.local/share/cinnamon/applets (the
+# CaramOS Looks: some looks run patched copies of system applets from ~/.local/share/cinnamon/applets (the
 # taskbar, the Start menu, the Control Center, "Hôm nay"), and they shadow the system ones. When an update changed
 # what they are made from, caramos-ota's postinst touches the mark below (its dpkg triggers on Cinnamon's applets,
 # and every caramos-ota upgrade). At the next login of someone who uses a look, before Cinnamon starts, the copies and

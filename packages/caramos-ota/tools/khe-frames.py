@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Frames of the Plymouth theme caramos-khe, "Khế động" (Tùy biến's design 7.9): CaramOS's boot logo (the khế on its
+"""Frames of the Plymouth theme caramos-khe, "Khế động" (CaramOS Looks' design 7.9): CaramOS's boot logo (the khế on its
 orange circle, the word CaramOS below) with its five petals lighting up in turn, clockwise from the top, one turn in
 two seconds.
 

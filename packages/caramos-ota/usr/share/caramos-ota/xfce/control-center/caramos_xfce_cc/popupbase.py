@@ -1,5 +1,5 @@
 """A card that opens above the taskbar's right island, as the Cinnamon applets' menus do: the Control Center's popup
-and the clock's calendar. Under a bar at the top of the screen (the macOS and Unity looks of the Customize app) it opens below."""
+and the clock's calendar. Under a bar at the top of the screen (the macOS and Unity looks of CaramOS Looks) it opens below."""
 
 from __future__ import annotations
 

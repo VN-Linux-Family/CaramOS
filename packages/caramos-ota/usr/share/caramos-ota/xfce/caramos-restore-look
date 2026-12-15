@@ -14,9 +14,9 @@ brings it back:
 4. xfce4-panel starts again, on its own (not a child of this window), even when a step failed.
 Files, apps, the wallpaper and the theme stay. `caramos-restore-look --yes` does it without asking (a terminal).
 
-With a look of Tùy biến in use (Windows, macOS...; ~/.config/caramos/look/active.json), the bars and the theme are
-the look's, so Tùy biến's own way back to CaramOS does it (engine.py preset caramos): the bars, the theme, icons,
-pointer and wallpaper as they were before the first look, and Tùy biến can bring the look back.
+With a look of CaramOS Looks in use (Windows, macOS...; ~/.config/caramos/look/active.json), the bars and the theme are
+the look's, so CaramOS Looks' own way back to CaramOS does it (engine.py preset caramos): the bars, the theme, icons,
+pointer and wallpaper as they were before the first look, and CaramOS Looks can bring the look back.
 """
 
 from __future__ import annotations
@@ -45,8 +45,8 @@ TEXTS = {
         "restore": "Khôi phục",
         "failed": "Chưa khôi phục được giao diện CaramOS",
         "body_look": ("Giao diện sẽ về lại như CaramOS: thanh tác vụ, menu Start, màu giao diện, biểu tượng, con trỏ "
-                      "chuột và hình nền như trước khi bạn chọn kiểu trong Tùy biến.\n\nFile và ứng dụng giữ nguyên. "
-                      "Muốn dùng lại kiểu cũ thì mở Tùy biến, bấm Hoàn tác."),
+                      "chuột và hình nền như trước khi bạn chọn kiểu trong CaramOS Looks.\n\nFile và ứng dụng giữ nguyên. "
+                      "Muốn dùng lại kiểu cũ thì mở CaramOS Looks, bấm Hoàn tác."),
     },
     "en": {
         "title": "Restore the CaramOS look?",
@@ -57,8 +57,8 @@ TEXTS = {
         "restore": "Restore",
         "failed": "The CaramOS look could not be restored",
         "body_look": ("The taskbar, the Start menu, the colours, icons, pointer and wallpaper go back to CaramOS's, "
-                      "as they were before you picked a look in Customize.\n\nFiles and apps stay as they are. "
-                      "Customize can bring that look back (Undo)."),
+                      "as they were before you picked a look in CaramOS Looks.\n\nFiles and apps stay as they are. "
+                      "CaramOS Looks can bring that look back (Undo)."),
     },
 }
 
@@ -120,7 +120,7 @@ def restore(home: Path | None = None, run: Runner = subprocess.run, spawn: Spawn
 
 
 def look_in_use(home: Path | None = None) -> bool:
-    """Whether a look of Tùy biến is in use (not CaramOS's own)."""
+    """Whether a look of CaramOS Looks is in use (not CaramOS's own)."""
 
     home = Path.home() if home is None else home
     if not os.path.exists(LOOK_ENGINE):
@@ -133,7 +133,7 @@ def look_in_use(home: Path | None = None) -> bool:
 
 
 def back_to_caramos(run: Runner = subprocess.run) -> str:
-    """Tùy biến's CaramOS look; "" when it worked, else what failed."""
+    """CaramOS Looks' CaramOS look; "" when it worked, else what failed."""
 
     done = run(["python3", "-I", LOOK_ENGINE, "preset", "caramos"], stdin=subprocess.DEVNULL,
                stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, check=False)

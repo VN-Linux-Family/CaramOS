@@ -1,4 +1,4 @@
-"""Tùy biến's "Bạn quen dùng máy nào?" comes before Driver Check's first-login window (caramos_ota.look_chooser)."""
+"""CaramOS Looks' "Bạn quen dùng máy nào?" comes before Driver Check's first-login window (caramos_ota.look_chooser)."""
 
 from __future__ import annotations
 

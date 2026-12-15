@@ -1,4 +1,4 @@
-"""The Open and Save dialogs drawn by xdg-desktop-portal-gtk (Chrome, GTK 4 apps such as Tùy biến, Flatpak apps)
+"""The Open and Save dialogs drawn by xdg-desktop-portal-gtk (Chrome, GTK 4 apps such as CaramOS Looks, Flatpak apps)
 speak Vietnamese: po/xdg-desktop-portal-gtk/vi.po.
 
 Ubuntu has no Vietnamese catalog for the portal, and GLib then leaves out GTK's translations too in that program, so

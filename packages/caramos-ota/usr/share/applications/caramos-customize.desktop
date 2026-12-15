@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
-Name=Customize
-Name[vi]=Tùy biến
+Name=CaramOS Looks
+Name[vi]=CaramOS Looks
 GenericName=Desktop look
 GenericName[vi]=Giao diện
 Comment=Change the taskbar, the Start menu, icons, the pointer, the wallpaper and windows, or pick a whole look like Windows or macOS
@@ -12,7 +12,7 @@ Terminal=false
 OnlyShowIn=X-Cinnamon;XFCE;
 # Xfce's Settings shows it in Personal, next to Appearance.
 Categories=Settings;DesktopSettings;GTK;X-XFCE-SettingsDialog;X-XFCE-PersonalSettings;
-Keywords=look;theme;taskbar;dock;panel;icons;cursor;wallpaper;Windows;macOS;Unity;giao diện;tùy biến;thanh tác vụ;biểu tượng;con trỏ;hình nền;kiểu;
+Keywords=CaramOS Looks;looks;look;theme;taskbar;dock;panel;icons;cursor;wallpaper;Windows;macOS;Unity;giao diện;tùy biến;thanh tác vụ;biểu tượng;con trỏ;hình nền;kiểu;
 StartupNotify=true
 # Matches the window so the taskbar and the top bar show this entry's name and icon.
 StartupWMClass=caramos-customize

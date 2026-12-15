@@ -1,9 +1,9 @@
-"""Tùy biến's Cinnamon extension on for every account: CaramOS's own Start logo turns a little on hover.
+"""CaramOS Looks' Cinnamon extension on for every account: CaramOS's own Start logo turns a little on hover.
 
 The extension (caramos-look@caramos, from the package into /usr/share/cinnamon/extensions) loads the stylesheet of a
-look from Tùy biến and turns the khế of the Start button when the pointer comes to it or it is clicked. Tùy biến
+look from CaramOS Looks and turns the khế of the Start button when the pointer comes to it or it is clicked. CaramOS Looks
 switches it on for an account the first time it applies a look, and so does "Bạn quen dùng máy nào?" at a new
-account's first login. Accounts from before 1.6.0 that never open Tùy biến would keep a still logo, so this switches
+account's first login. Accounts from before 1.6.0 that never open CaramOS Looks would keep a still logo, so this switches
 it on for them too (design 7.9: "Bật cho mọi người bằng một migration"). Without a look it does nothing else: no
 stylesheet to load, and its repair of broken bars needs a look in use (engine.repair).
 
@@ -23,7 +23,7 @@ from caramos_ota_update import deferred
 from caramos_ota_update.context import MigrationContext
 from caramos_ota_update.desktop import CINNAMON, current_desktop
 
-DESCRIPTION = "Tùy biến's Cinnamon extension on for every account"
+DESCRIPTION = "CaramOS Looks' Cinnamon extension on for every account"
 
 MIGRATION = "20261211160000_look_extension_for_everyone"
 STEP = "look-extension"
@@ -62,13 +62,13 @@ def switch_on(read: Callable[[], str | None], write: Callable[[str], tuple[bool,
         log(f"warning: could not read the Cinnamon extensions of {username}; left as they are")
         return False
     if UUID in names:
-        log(f"Tùy biến's extension is already on for {username}")
+        log(f"CaramOS Looks' extension is already on for {username}")
         return False
     ok, error = write(with_ours(names))
     if ok:
-        log(f"Tùy biến's extension on for {username}")
+        log(f"CaramOS Looks' extension on for {username}")
     else:
-        log(f"warning: could not switch Tùy biến's extension on for {username}: {error.strip()[:200]}")
+        log(f"warning: could not switch CaramOS Looks' extension on for {username}: {error.strip()[:200]}")
     return ok
 
 
@@ -119,10 +119,10 @@ def run(context: MigrationContext, desktop: str | None = None) -> None:
         if deferred.logged_in(uid):
             deferred.queue_for_login(context, MIGRATION, STEP, username, uid)
         elif context.dry_run:
-            context.log(f"Tùy biến's extension: switch it on for {username}")
+            context.log(f"CaramOS Looks' extension: switch it on for {username}")
         else:
             extension_user(username, uid, home, context.log)
-    context.log("CaramOS's Start logo turns on hover for every account (Tùy biến's extension)")
+    context.log("CaramOS's Start logo turns on hover for every account (CaramOS Looks' extension)")
 
 
 LOGIN_ACTIONS = {STEP: extension_at_login}

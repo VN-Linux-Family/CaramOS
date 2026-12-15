@@ -41,7 +41,7 @@ class MigrationRunnerTests(unittest.TestCase):
         ):
             runner.run(current_version="1.0.15", target_version="1.0.16")
 
-        # Tùy biến's applet copies are made again at the next login (tests/test_customize_packaging.py).
+        # CaramOS Looks' applet copies are made again at the next login (tests/test_customize_packaging.py).
         look_sources_changed.assert_called_once_with()
         start.assert_called_once_with(
             target_version="1.0.16",

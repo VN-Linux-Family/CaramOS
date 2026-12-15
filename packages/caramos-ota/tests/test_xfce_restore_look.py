@@ -197,7 +197,7 @@ class RestoreTests(unittest.TestCase):
         active = self.home / ".config/caramos/look/active.json"
         active.parent.mkdir(parents=True)
         with mock.patch.object(self.script, "LOOK_ENGINE", str(engine)):
-            self.assertFalse(self.script.look_in_use(self.home))  # never used Tùy biến
+            self.assertFalse(self.script.look_in_use(self.home))  # never used CaramOS Looks
             active.write_text(json.dumps({"preset": "caramos", "restore": True}), encoding="utf-8")
             self.assertFalse(self.script.look_in_use(self.home))  # CaramOS's own
             active.write_text(json.dumps({"preset": "win-light", "variant": "light"}), encoding="utf-8")

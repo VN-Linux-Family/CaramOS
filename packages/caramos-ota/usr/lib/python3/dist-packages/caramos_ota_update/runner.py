@@ -36,7 +36,7 @@ from .state import (
 DEADLINE_ENV = "CARAMOS_OTA_DEADLINE"
 
 
-# Migrations change system applets that Tùy biến's looks run patched copies of (the Start menu, the taskbar): the
+# Migrations change system applets that CaramOS Looks' looks run patched copies of (the Start menu, the taskbar): the
 # copies are made again at the next login (etc/X11/Xsession.d/97caramos-look-refresh, debian/postinst).
 LOOK_SOURCES_CHANGED = STATE_DIR / "look-sources-changed"
 

@@ -403,15 +403,15 @@ msgstr ""
 msgid "Do not disturb"
 msgstr ""
 
-#. Translators: the last tile of the Control Center: opens Tùy biến (looks like macOS, Windows...). Its
+#. Translators: the last tile of the Control Center: opens CaramOS Looks (looks like macOS, Windows...). Its
 #. subtitle is the look in use. It took the place of the Taskbar tile, next to Do not disturb, so it is half
-#. as wide: the app's English name, "Customize", fits there.
+#. as wide: the app's name, "CaramOS Looks", the same in Vietnamese, fits there.
 #. A palette: preferences-desktop-theme-symbolic is missing from Tela-circle, Fluent and MacTahoe, and GTK then
 #. falls back to a colour icon. The desktop menu's entry uses the same.
 #: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3057
 #: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4382
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:130
-msgid "Customize"
+msgid "CaramOS Looks"
 msgstr ""
 
 #: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3111

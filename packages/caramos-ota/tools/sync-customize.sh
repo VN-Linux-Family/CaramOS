@@ -1,5 +1,5 @@
 #!/bin/bash
-# Bring Tùy biến (the Customize app) into this package from caramos-looks at a tag or commit:
+# Bring CaramOS Looks into this package from caramos-looks at a tag or commit:
 #
 #     tools/sync-customize.sh v0.2.0
 #
@@ -8,7 +8,7 @@
 # what a machine runs with `tools/build.py` (Pillow needed). This copies that build into
 # usr/share/caramos-ota/customize and the applet it brings into usr/share/caramos-ota/applets, and writes which commit
 # it came from into usr/share/caramos-ota/customize/SOURCE. Icon sets, themes, cursors and the wallpapers are not
-# copied: Tùy biến downloads them from the caramos-looks release when a look needs them, signed with the key in
+# copied: CaramOS Looks downloads them from the caramos-looks release when a look needs them, signed with the key in
 # usr/share/caramos-ota/customize/caramos-looks-release.gpg. Edit the app in caramos-looks, never here.
 set -euo pipefail
 
@@ -32,4 +32,4 @@ find "$here/usr/share/caramos-ota/customize" -name __pycache__ -prune -exec rm -
     echo "commit $(git -C "$work/src" rev-parse HEAD)"
     echo "version $(git -C "$work/src" describe --tags --always)"
 } > "$here/usr/share/caramos-ota/customize/SOURCE"
-echo "Tùy biến from caramos-looks $(git -C "$work/src" describe --tags --always)"
+echo "CaramOS Looks from caramos-looks $(git -C "$work/src" describe --tags --always)"

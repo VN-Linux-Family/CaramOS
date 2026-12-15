@@ -182,16 +182,17 @@ class PanelLayoutTests(unittest.TestCase):
         self.assertIn("/usr/share/xfce4/panel/plugins/caramos-control-center.desktop", bootstrap)
         self.assertFalse((REPO / "packages/xfce4-pulseaudio-plugin").exists(), "the sound button is the Control Center")
 
-    def test_the_plugin_starts_caramos_ota_control_center(self) -> None:
+    def test_the_plugin_is_the_control_center_in_the_panel(self) -> None:
         entry = desktop_entry(PLUGIN / "src/caramos-control-center.desktop")
         control_center_id = self.panel(3)["ids"][1]
         self.assertEqual(self.plugin(control_center_id), entry["X-XFCE-Module"])
         self.assertEqual("true", entry["X-XFCE-Unique"])
         self.assertEqual("true", entry["X-XFCE-Internal"], "inside the panel: no wrapper-2.0 process (about 10 MiB)")
-        source = (PLUGIN / "src/caramos-control-center.c").read_text(encoding="utf-8")
-        self.assertIn(f'#define CONTROL_CENTER "/{CONTROL_CENTER.relative_to(ROOT)}"', source)
-        self.assertIn('"--plug"', source)
-        self.assertTrue(os.access(CONTROL_CENTER, os.X_OK))
+        # The Control Center is C code inside the plugin; the plugin no longer starts the Python program.
+        source = PLUGIN / "src/control-center/cc-plugin.c"
+        self.assertTrue(source.exists())
+        self.assertNotIn("/usr/share/caramos-ota/xfce/caramos-control-center", source.read_text(encoding="utf-8"))
+        self.assertFalse((PLUGIN / "src/caramos-control-center.c").exists())
         control = (PLUGIN / "debian/control").read_text(encoding="utf-8")
         self.assertRegex(control, r"Depends: .*caramos-ota, xfce4-panel")
 

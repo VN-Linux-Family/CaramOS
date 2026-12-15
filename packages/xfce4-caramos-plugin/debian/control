@@ -3,10 +3,21 @@ Section: xfce
 Priority: optional
 Maintainer: Vietnam Linux Family <developer@vietnamlinuxfamily.net>
 Build-Depends: debhelper-compat (= 13),
+               dbus,
+               dbus-x11,
+               gettext,
                libgtk-3-dev,
+               libjson-glib-dev,
+               libnm-dev,
+               libpulse-dev,
                libx11-dev,
                libxfce4panel-2.0-dev,
-               pkgconf
+               libxfconf-0-dev,
+               libxrandr-dev,
+               pkgconf,
+               python3,
+               xauth,
+               xvfb
 Rules-Requires-Root: no
 Standards-Version: 4.6.2
 Homepage: https://vietnamlinuxfamily.net

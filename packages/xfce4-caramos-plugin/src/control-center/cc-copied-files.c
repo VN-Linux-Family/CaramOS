@@ -169,7 +169,7 @@ on_copied_files (GtkClipboard *clipboard, GtkSelectionData *selection, gpointer 
       self->action = action;
       self->uris = uris;
       if (gtk_selection_owner_set (self->widget, GDK_SELECTION_CLIPBOARD, server_time (self)))
-        g_message ("copied files: offered %u with plain line ends", g_strv_length (uris));
+        g_debug ("copied files: offered %u with plain line ends", g_strv_length (uris));
       else
         {
           g_warning ("copied files: could not take the clipboard");

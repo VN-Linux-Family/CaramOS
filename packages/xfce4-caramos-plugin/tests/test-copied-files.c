@@ -191,6 +191,27 @@ iterate_for (guint ms)
     g_main_context_iteration (NULL, TRUE);
 }
 
+/* Polls until the clipboard serves the copied-files list without "\r" (the fix has taken it over), 5 s at most, so a
+ * slow builder only makes the test slower. */
+static void
+wait_for_fix (GtkClipboard *clipboard)
+{
+  gint64 end = g_get_monotonic_time () + 5 * G_USEC_PER_SEC;
+
+  while (g_get_monotonic_time () < end)
+    {
+      GtkSelectionData *selection = request (clipboard, OFFERED[0]);
+      gboolean fixed = selection != NULL && gtk_selection_data_get_length (selection) > 0
+                       && strchr ((const char *) gtk_selection_data_get_data (selection), '\r') == NULL;
+
+      if (selection != NULL)
+        gtk_selection_data_free (selection);
+      if (fixed)
+        return;
+      iterate_for (20);
+    }
+}
+
 /* This process plays both xfdesktop (it owns the clipboard with CRLF lists) and the pasting program (it asks the
  * clipboard through GtkClipboard). The fix, in the same process, sees the owner change through GTK's XFixes
  * notification, reads the list through a real selection conversion and takes the clipboard. What this proves: after the
@@ -211,7 +232,7 @@ test_watcher_refixes_clipboard (void)
 
   g_assert_true (gtk_clipboard_set_with_data (clipboard, targets, G_N_ELEMENTS (targets), xfdesktop_get,
                                               xfdesktop_clear, NULL));
-  iterate_for (500);
+  wait_for_fix (clipboard);
 
   selection = request (clipboard, OFFERED[0]);
   g_assert_nonnull (selection);
@@ -244,6 +265,7 @@ test_watcher_refixes_clipboard (void)
 
   /* Plain text from another owner is left alone: the fix must not take the clipboard for it. */
   gtk_clipboard_set_text (clipboard, "just text", -1);
+  /* Nothing to poll for when the fix does nothing: give it time to act wrongly, then look. */
   iterate_for (300);
   selection = request (clipboard, "UTF8_STRING");
   g_assert_nonnull (selection);
@@ -254,6 +276,8 @@ test_watcher_refixes_clipboard (void)
     g_free (text);
   }
   gtk_selection_data_free (selection);
+  /* The fix did not take the clipboard: the copied-files target is gone with the old owner. */
+  g_assert_false (gtk_clipboard_wait_is_target_available (clipboard, gdk_atom_intern (OFFERED[0], FALSE)));
 
   g_object_unref (fix);
   /* No handler stays connected: another owner change must not reach freed memory (ASan would report it). */

@@ -31,7 +31,7 @@ GBytes *cc_copied_files_bytes (const char *action, char **uris);
 char *cc_copied_files_paths (char **uris);
 
 /* A watcher of the CLIPBOARD of the default display, as an object: it connects to "owner-change" when created and
- * disconnects, and lets go of the clipboard if it owns it, when the object is finalized. It never waits. */
+ * disconnects, and lets go of the clipboard if it owns it, when the object is disposed. It never waits. */
 GObject *cc_copied_files_fix_new (void);
 
 #endif

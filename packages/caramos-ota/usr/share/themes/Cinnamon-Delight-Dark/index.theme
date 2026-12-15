@@ -8,5 +8,5 @@ Encoding=UTF-8
 GtkTheme=Cinnamon-Delight-Dark
 MetacityTheme=Mint-Y
 IconTheme=Tela-circle-dark
-CursorTheme=Bibata-Modern-Classic
+CursorTheme=Bibata-Modern-Classic-CaramOS
 ButtonLayout=menu:minimize,maximize,close

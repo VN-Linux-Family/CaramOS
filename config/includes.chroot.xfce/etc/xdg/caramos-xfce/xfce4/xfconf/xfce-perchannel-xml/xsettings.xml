@@ -36,7 +36,7 @@
     <property name="MenuImages" type="bool" value="true"/>
     <property name="ButtonImages" type="bool" value="false"/>
     <property name="MenuBarAccel" type="empty"/>
-    <property name="CursorThemeName" type="string" value="Bibata-Modern-Classic"/>
+    <property name="CursorThemeName" type="string" value="Bibata-Modern-Classic-CaramOS"/>
     <property name="CursorThemeSize" type="int" value="24"/>
     <property name="IMModule" type="empty"/>
   </property>

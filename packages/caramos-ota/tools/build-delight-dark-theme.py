@@ -230,7 +230,7 @@ def build(source: Path) -> None:
         f"GtkTheme={THEME_NAME}\n"
         "MetacityTheme=Mint-Y\n"
         "IconTheme=Tela-circle-dark\n"
-        "CursorTheme=Bibata-Modern-Classic\n"
+        "CursorTheme=Bibata-Modern-Classic-CaramOS\n"
         "ButtonLayout=menu:minimize,maximize,close\n",
         encoding="utf-8",
     )

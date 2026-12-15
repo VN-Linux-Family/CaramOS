@@ -51,8 +51,8 @@ MINT_STYLES = {
     ]
 }
 
-CARAMOS_LIGHT = {"gtk": "Cinnamon-Delight", "icons": "Tela-circle-light", "cinnamon": "Cinnamon-Delight", "cursor": "Bibata-Modern-Classic"}
-CARAMOS_DARK = {"gtk": "Cinnamon-Delight-Dark", "icons": "Tela-circle-dark", "cinnamon": "Cinnamon-Delight-Dark", "cursor": "Bibata-Modern-Classic"}
+CARAMOS_LIGHT = {"gtk": "Cinnamon-Delight", "icons": "Tela-circle-light", "cinnamon": "Cinnamon-Delight", "cursor": "Bibata-Modern-Classic-CaramOS"}
+CARAMOS_DARK = {"gtk": "Cinnamon-Delight-Dark", "icons": "Tela-circle-dark", "cinnamon": "Cinnamon-Delight-Dark", "cursor": "Bibata-Modern-Classic-CaramOS"}
 
 
 def extract_function(source: str, name: str) -> str:
@@ -163,7 +163,7 @@ class AppearanceLogicTests(unittest.TestCase):
         self.assertFalse(self.is_dark(documents, {**custom, "colorScheme": "prefer-light"}))
 
     def test_missing_dark_theme_falls_back_to_color_scheme_only(self) -> None:
-        installed = {"Cinnamon-Delight", "Tela-circle-light", "Bibata-Modern-Classic"}
+        installed = {"Cinnamon-Delight", "Tela-circle-light", "Bibata-Modern-Classic-CaramOS"}
         current = {**CARAMOS_LIGHT, "colorScheme": "default"}
 
         plan = self.plan(self.caramos_styles(), current, True, installed)

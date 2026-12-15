@@ -71,6 +71,8 @@ if wget -q -O /tmp/tela-icons.zip "https://github.com/vinceliuice/Tela-circle-ic
 fi
 
 echo "[CaramOS] Installing Bibata cursor..."
+# CaramOS's cursor theme, Bibata-Modern-Classic-CaramOS (caramos-ota: only the busy cursors, which turn evenly),
+# takes every other cursor from this one.
 BIBATA_VER="2.0.6"
 if wget -q -O /tmp/bibata.tar.xz "https://github.com/ful1e5/Bibata_Cursor/releases/download/v${BIBATA_VER}/Bibata-Modern-Classic.tar.xz"; then
     tar -xf /tmp/bibata.tar.xz -C /usr/share/icons/
@@ -218,7 +220,7 @@ name='Cinnamon-Delight'
 [org/cinnamon/desktop/interface]
 gtk-theme='Cinnamon-Delight'
 icon-theme='Tela-circle-light'
-cursor-theme='Bibata-Modern-Classic'
+cursor-theme='Bibata-Modern-Classic-CaramOS'
 font-name='Be Vietnam Pro 10'
 clock-show-date=true
 clock-use-24h=true
@@ -229,7 +231,7 @@ theme='Cinnamon-Delight'
 [org/gnome/desktop/interface]
 gtk-theme='Cinnamon-Delight'
 icon-theme='Tela-circle-light'
-cursor-theme='Bibata-Modern-Classic'
+cursor-theme='Bibata-Modern-Classic-CaramOS'
 font-name='Be Vietnam Pro 10'
 
 [org/gnome/desktop/wm/preferences]

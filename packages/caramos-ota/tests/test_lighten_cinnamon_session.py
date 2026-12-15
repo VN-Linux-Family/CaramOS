@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 MIGRATION_ID = "20261215210000_lighten_cinnamon_session"
 FOLDER = ROOT / "usr/lib/python3/dist-packages/caramos_ota_update/migrations" / MIGRATION_ID
 migration = importlib.import_module(f"caramos_ota_update.migrations.{MIGRATION_ID}.migration")
+wait = importlib.import_module("caramos_ota_update.migrations.20261215220000_bluetooth_waits_flameshot_dbus.migration")
 
 BLUEMAN = """[Desktop Entry]
 Name[vi]=Blueman
@@ -81,6 +82,7 @@ class LightenCinnamonTests(unittest.TestCase):
         self.system = self.root / "etc/xdg/autostart"
         self.system.mkdir(parents=True)
         self.cinnamon = self.root / "etc/xdg/xdg-cinnamon/autostart"
+        self.cinnamon2d = self.root / "etc/xdg/xdg-cinnamon2d/autostart"
         self.wrapper = self.root / "usr/local/libexec/caramos-blueman-applet"
         self.context = mock.Mock(dry_run=False)
 
@@ -89,7 +91,7 @@ class LightenCinnamonTests(unittest.TestCase):
 
     def run_migration(self, homes: list[tuple[Path, int]] | None = None) -> None:
         # Never the real /etc, /usr, /etc/skel and /home.
-        migration.run(self.context, self.system, self.cinnamon, self.wrapper, homes=homes or [])
+        migration.run(self.context, self.system, (self.cinnamon, self.cinnamon2d), self.wrapper, homes=homes or [])
 
     def home(self, name: str, entry: str | None = FLAMESHOT) -> Path:
         home = self.root / "home" / name
@@ -110,7 +112,10 @@ class LightenCinnamonTests(unittest.TestCase):
         self.assertEqual(len(manifest["release_notes_vi"]), len(manifest["release_notes_en"]))
 
     def test_the_overrides_go_where_cinnamon_looks_first(self) -> None:
-        self.assertEqual(Path("/etc/xdg/xdg-cinnamon/autostart"), migration.CINNAMON_AUTOSTART)
+        # Xsession.d/60x11-common_xdg_path: /etc/xdg/xdg-$DESKTOP_SESSION, "cinnamon" or "cinnamon2d" (Software
+        # Rendering).
+        self.assertEqual((Path("/etc/xdg/xdg-cinnamon/autostart"), Path("/etc/xdg/xdg-cinnamon2d/autostart")),
+                         migration.CINNAMON_AUTOSTART_DIRS)
         self.assertEqual(Path("/usr/local/libexec/caramos-blueman-applet"), migration.BLUEMAN_WRAPPER)
 
     def test_system_reports_switched_off_in_startup_applications(self) -> None:
@@ -175,27 +180,10 @@ class LightenCinnamonTests(unittest.TestCase):
         self.assertNotIn("Exec=blueman-applet", override)
         self.assertNotIn("X-GNOME-Autostart-enabled", override)  # on in Startup Applications
         self.assertTrue(os.access(self.wrapper, os.X_OK))
-        # The wrapper against a fake /sys/class/bluetooth and a fake blueman-applet that leaves a mark.
-        sysfs, bin_dir = self.root / "sys-bluetooth", self.root / "bin"
-        sysfs.mkdir()
-        bin_dir.mkdir()
-        mark = self.root / "started"
-        applet = bin_dir / "blueman-applet"
-        applet.write_text(f"#!/bin/sh\necho \"$@\" > {mark}\n", encoding="utf-8")
-        applet.chmod(0o755)
-        script = self.root / "wrapper.sh"
-        script.write_text(self.wrapper.read_text(encoding="utf-8").replace("/sys/class/bluetooth", str(sysfs)),
-                          encoding="utf-8")
-
-        def start() -> int:
-            return subprocess.run(["/bin/sh", str(script), "--x"], env={"PATH": str(bin_dir)},
-                                  timeout=10).returncode
-
-        self.assertEqual(0, start())
-        self.assertFalse(mark.exists(), "no adapter: no applet")
-        (sysfs / "hci0").mkdir()
-        self.assertEqual(0, start())
-        self.assertEqual("--x\n", mark.read_text(encoding="utf-8"), "an adapter: the applet starts")
+        # The wrapper that waits for a late adapter (its behaviour: test_bluetooth_waits_flameshot_dbus).
+        self.assertEqual(wait.BLUEMAN_WRAPPER_SCRIPT, self.wrapper.read_text(encoding="utf-8"))
+        # The software rendering session gets the same entry.
+        self.assertEqual(override, (self.cinnamon2d / "blueman.desktop").read_text(encoding="utf-8"))
 
     def test_unexpected_bluetooth_entry_is_left_alone(self) -> None:
         (self.system / "blueman.desktop").write_text(BLUEMAN.replace("Exec=blueman-applet", "Exec=other"),
@@ -208,6 +196,8 @@ class LightenCinnamonTests(unittest.TestCase):
         self.run_migration()
         entry = (self.cinnamon / "cinnamon-killer-daemon.desktop").read_text(encoding="utf-8")
         self.assertEqual(migration.KILLER_ENTRY, entry)
+        # cinnamon2d.session (Cinnamon, Software Rendering) requires it too.
+        self.assertEqual(entry, (self.cinnamon2d / "cinnamon-killer-daemon.desktop").read_text(encoding="utf-8"))
         lines = entry.splitlines()
         self.assertEqual("[Desktop Entry]", lines[0])
         for line in ("Hidden=true", "NoDisplay=true", "Exec=cinnamon-killer-daemon", "Type=Application"):
@@ -270,6 +260,80 @@ class LightenCinnamonTests(unittest.TestCase):
         self.assertFalse(self.cinnamon.exists())
         self.assertFalse(self.wrapper.exists())
 
+    def test_dry_run_makes_no_autostart_folder(self) -> None:
+        (self.system / "mintreport.desktop").write_text(MINTREPORT, encoding="utf-8")
+        home = self.root / "home/an"
+        (home / ".config").mkdir(parents=True)
+        self.context = mock.Mock(dry_run=True)
+        self.run_migration([(home, os.getuid())])
+        self.assertEqual([], list((home / ".config").iterdir()))
+        self.assertIn(f"would stop System Reports from starting at login: {home}/.config/autostart/mintreport.desktop",
+                      self.logged())
+
+    def test_new_folder_and_copy_belong_to_the_user(self) -> None:
+        # The migration runs as root in another user's home: what it makes is given to that user (and the group of
+        # their ~/.config). os.fchown is recorded, as these tests do not run as root.
+        (self.system / "mintreport.desktop").write_text(MINTREPORT, encoding="utf-8")
+        home = self.root / "home/an"
+        (home / ".config").mkdir(parents=True)
+        group = (home / ".config").stat().st_gid
+        with mock.patch.object(migration.os, "fchown") as fchown:
+            self.run_migration([(home, os.getuid())])
+        self.assertTrue((home / ".config/autostart/mintreport.desktop").is_file())
+        self.assertEqual([mock.call(mock.ANY, os.getuid(), group), mock.call(mock.ANY, os.getuid(), group)],
+                         fchown.call_args_list)
+        # An autostart folder that was there already is not given away again; only the new copy is.
+        other = self.home("binh", None)
+        with mock.patch.object(migration.os, "fchown") as fchown:
+            self.run_migration([(other, os.getuid())])
+        self.assertEqual(1, fchown.call_count)
+
+    def test_a_flameshot_entry_of_another_owner_is_skipped(self) -> None:
+        # Say root owns ~/.config/autostart/flameshot.desktop in the user's own folder: left alone.
+        home = self.home("an")
+        real_fstat = os.fstat
+
+        def fstat(fd: int) -> os.stat_result:
+            info = real_fstat(fd)
+            if os.readlink(f"/proc/self/fd/{fd}").endswith("/flameshot.desktop"):
+                fields = list(info)
+                fields[4] = info.st_uid + 1  # st_uid
+                return os.stat_result(fields)
+            return info
+
+        with mock.patch.object(migration.os, "fstat", side_effect=fstat):
+            self.run_migration([(home, os.getuid())])
+        self.assertEqual(FLAMESHOT, (home / ".config/autostart/flameshot.desktop").read_text(encoding="utf-8"))
+        self.assertIn("not a file of its user", self.logged())
+
+    def test_homes_are_skel_and_the_desktop_users(self) -> None:
+        (self.system / "mintreport.desktop").write_text(MINTREPORT, encoding="utf-8")
+        skel = self.root / "etc/skel"
+        (skel / ".config/autostart").mkdir(parents=True)
+        user = self.home("an")
+        info = mock.Mock(pw_dir=str(user), pw_uid=os.getuid())
+        with mock.patch.object(migration, "SKEL", skel), \
+                mock.patch.object(migration.lighten, "_desktop_users", return_value=[info]):
+            migration.run(self.context, self.system, (self.cinnamon, self.cinnamon2d), self.wrapper)
+        # /etc/skel is root's: these tests are not root, so it is looked at and skipped, never written as theirs.
+        self.assertIn(f"skip {skel}/.config/autostart/flameshot.desktop", self.logged())
+        self.assertEqual([], list((skel / ".config/autostart").iterdir()))
+        self.assertTrue((user / ".config/autostart/mintreport.desktop").is_file())
+        self.assertTrue((user / ".config/autostart/flameshot.desktop").read_text(encoding="utf-8")
+                        .endswith("X-GNOME-Autostart-enabled=false\n"))
+
+    def test_running_again_keeps_the_system_reports_copy(self) -> None:
+        (self.system / "mintreport.desktop").write_text(MINTREPORT, encoding="utf-8")
+        home = self.home("an")
+        self.run_migration([(home, os.getuid())])
+        copy = home / ".config/autostart/mintreport.desktop"
+        first = copy.read_text(encoding="utf-8")
+        inode = copy.stat().st_ino
+        self.context.log.reset_mock()
+        self.run_migration([(home, os.getuid())])
+        self.assertEqual((first, inode), (copy.read_text(encoding="utf-8"), copy.stat().st_ino))
+        self.assertIn(f"{copy}: already off, or the user's own; left alone", self.logged())
+
     def test_switched_off_stays_in_the_desktop_entry_group(self) -> None:
         entry = "[Desktop Entry]\nName=X\nExec=x\nX-GNOME-Autostart-enabled=true\n\n[Desktop Action New]\nExec=x -n\n"
         self.assertEqual("[Desktop Entry]\nName=X\nExec=x\n# why\nX-GNOME-Autostart-enabled=false\n\n"
@@ -280,11 +344,13 @@ class LightenCinnamonTests(unittest.TestCase):
         self.assertEqual("", migration.switched_off("Exec=x\n", ("Exec=x",), ("why",)))
 
     @unittest.skipUnless(ISO_FLAMESHOT.is_file(), "the repository's config/ (not in the source package)")
-    def test_the_isos_entry_is_recognised(self) -> None:
+    def test_the_isos_entry_is_already_off(self) -> None:
+        # make overlay / make quick copy the overlay again after the migrations ran in the ISO build: the overlay's
+        # entry must already be the switched-off one, not turn Flameshot on again in /etc/skel.
+        self.assertEqual(FLAMESHOT_OFF, ISO_FLAMESHOT.read_text(encoding="utf-8"))
         home = self.home("iso", ISO_FLAMESHOT.read_text(encoding="utf-8"))
         self.run_migration([(home, os.getuid())])
-        self.assertTrue((home / ".config/autostart/flameshot.desktop").read_text(encoding="utf-8")
-                        .endswith("X-GNOME-Autostart-enabled=false\n"))
+        self.assertIn("already off, or the user's own; left alone", self.logged())
 
     @unittest.skipUnless(ISO_SCREENSHOT_KEYS.is_file(), "the repository's config/ (not in the source package)")
     def test_super_shift_s_still_runs_flameshot_gui(self) -> None:

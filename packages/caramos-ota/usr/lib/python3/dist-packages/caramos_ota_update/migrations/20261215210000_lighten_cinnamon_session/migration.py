@@ -4,7 +4,7 @@ Measured on the 4 GB Cinnamon test VM (CaramOS 1.5.4), 3 minutes after login wit
 
 - Linux Mint's System Reports tray icon, mintreport-tray (about 30 MiB). The Xfce edition stopped it on 2026-11-19
   (migration 20261119100200). System Reports stays in the menu.
-- The Bluetooth tray applet, blueman-applet (about 24 MiB), also on computers without Bluetooth, like most school
+- The Bluetooth tray applet, blueman-applet (about 25 MiB), also on computers without Bluetooth, like most school
   and office desktops. Linux Mint's Cinnamon has no Bluetooth part of its own: this applet is the tray icon, and
   Blueman's manager and adapters windows open from the menu. It now starts only where there is an adapter at login,
   through the same wrapper as on Xfce. A dongle plugged in later gets the icon at the next login.
@@ -26,15 +26,24 @@ How, with system files CaramOS owns; no file of a Mint package is changed:
   entry (/etc/xdg/autostart), finds them equal and tries to delete the copy, which a user cannot (PermissionError,
   seen on the test VM), so the switch would never turn on. Flameshot's entry is changed only while its Exec line is
   still CaramOS's.
-- Blueman gets a copy in /etc/xdg/xdg-cinnamon/autostart, which Cinnamon sessions read before /etc/xdg/autostart
-  (XDG_CONFIG_DIRS), as migrations 20261010120100 and 20261213170000 do, that runs the wrapper. Startup Applications
-  lists it switched on; switching it off and on again writes the user's own copy that runs blueman-applet directly.
+- Blueman gets a copy that runs the wrapper in /etc/xdg/xdg-cinnamon/autostart, which Cinnamon sessions read before
+  /etc/xdg/autostart (XDG_CONFIG_DIRS), as migrations 20261010120100 and 20261213170000 do, and in
+  /etc/xdg/xdg-cinnamon2d/autostart for the "Cinnamon (Software Rendering)" session (Xsession.d/60x11-common_xdg_path
+  puts /etc/xdg/xdg-$DESKTOP_SESSION first). The wrapper looks for an adapter once a second for up to 10 seconds, as
+  one can show up a few seconds after an automatic login (migration 20261215220000, which gives Xfce the same).
+  Startup Applications lists it switched on; switching it off and on again writes the user's own copy that runs
+  blueman-applet directly.
 - cinnamon-killer-daemon is not an autostart entry: it is a RequiredComponents of cinnamon.session and
   cinnamon2d.session. cinnamon-session looks for a required component's desktop file in the autostart folders first
   (csm_util_find_desktop_file_for_app_name with autostart_first), so a cinnamon-killer-daemon.desktop with Hidden=true
-  in /etc/xdg/xdg-cinnamon/autostart is the one it reads. A disabled app is skipped at start ("Skipping disabled app"),
-  and the session neither waits for it nor reports a failure. The entry has NoDisplay=true, like the package's, so
-  Startup Applications does not list it. Removing the file brings Ctrl+Alt+Esc back.
+  in /etc/xdg/xdg-cinnamon/autostart (xdg-cinnamon2d for cinnamon2d.session) is the one it reads. A disabled app is
+  skipped at start ("Skipping disabled app"), and the session neither waits for it nor reports a failure. The entry
+  has NoDisplay=true, like the package's, so Startup Applications does not list it. Removing the files brings
+  Ctrl+Alt+Esc back.
+
+Homes are those of /etc/skel and of the users with a uid from 1000, a login shell and a home under /home
+(20261010120100's _desktop_users); others are not touched. A home without ~/.config gets nothing (logged); a missing
+~/.config/autostart is made for the System Reports copy. --dry-run writes nothing.
 
 Nothing that runs now is stopped: the programs go from the next login, and nothing on screen changes now, so an
 automatic update may run it at any time (unattended "anytime").
@@ -55,8 +64,12 @@ DESCRIPTION = ("Cinnamon sessions no longer start System Reports, Flameshot and 
 
 lighten = importlib.import_module("caramos_ota_update.migrations.20261010120100_lighten_desktop_session.migration")
 xfce = importlib.import_module("caramos_ota_update.migrations.20261119100200_lighten_xfce_session.migration")
+wait = importlib.import_module("caramos_ota_update.migrations.20261215220000_bluetooth_waits_flameshot_dbus.migration")
 
 CINNAMON_AUTOSTART = lighten.CINNAMON_AUTOSTART
+# Xsession.d/60x11-common_xdg_path puts /etc/xdg/xdg-$DESKTOP_SESSION first in XDG_CONFIG_DIRS: "cinnamon" for
+# Cinnamon, "cinnamon2d" for Cinnamon (Software Rendering).
+CINNAMON_AUTOSTART_DIRS = (CINNAMON_AUTOSTART, Path("/etc/xdg/xdg-cinnamon2d/autostart"))
 SYSTEM_AUTOSTART = lighten.SYSTEM_AUTOSTART
 ENABLED_KEY = "X-GNOME-Autostart-enabled"
 
@@ -70,15 +83,8 @@ MINTREPORT_COMMENT = (
 
 BLUEMAN = xfce.BLUEMAN
 BLUEMAN_WRAPPER = xfce.BLUEMAN_WRAPPER  # the same path as on Xfce
-BLUEMAN_WRAPPER_SCRIPT = """\
-#!/bin/sh
-# CaramOS (caramos-ota): the Bluetooth tray applet (~24 MiB) only on a computer with Bluetooth. A dongle plugged in
-# later gets it at the next login.
-for adapter in /sys/class/bluetooth/hci*; do
-    [ -e "$adapter" ] && exec blueman-applet "$@"
-done
-exit 0
-"""
+# The wrapper that waits up to 10 s for a late adapter; 20261215220000 gives Xfce's wrapper the same text.
+BLUEMAN_WRAPPER_SCRIPT = wait.BLUEMAN_WRAPPER_SCRIPT
 
 FLAMESHOT_AUTOSTART = lighten.FLAMESHOT_AUTOSTART
 AUTOSTART = FLAMESHOT_AUTOSTART.parent  # .config/autostart in a home
@@ -210,8 +216,10 @@ def user_entry(home: Path, uid: int, name: str, change: Callable[[str | None], s
 
     target = home / AUTOSTART / name
     try:
-        folder = _autostart_folder(home, uid, create=change(None) != "")
+        folder = _autostart_folder(home, uid, create=change(None) != "" and not dry_run)
     except FileNotFoundError:
+        if dry_run and change(None):
+            return f"would stop {what} from starting at login: {target}"
         return f"no {target.parent}"
     except OSError as exc:
         return f"skip {target}: {exc.strerror or exc} (a symbolic link?)"
@@ -265,19 +273,21 @@ def switch_off_system_reports(home: Path, uid: int, original: str, dry_run: bool
 
 
 def run(context: MigrationContext, system_autostart: Path = SYSTEM_AUTOSTART,
-        cinnamon_autostart: Path = CINNAMON_AUTOSTART, blueman_wrapper: Path = BLUEMAN_WRAPPER,
+        cinnamon_autostart: tuple[Path, ...] = CINNAMON_AUTOSTART_DIRS, blueman_wrapper: Path = BLUEMAN_WRAPPER,
         homes: list[tuple[Path, int]] | None = None) -> None:
     original = system_autostart / BLUEMAN
     if original.is_file():
         override = blueman_override(original.read_text(encoding="utf-8"))
         if override:
             lighten._write(context, blueman_wrapper, BLUEMAN_WRAPPER_SCRIPT, 0o755)
-            lighten._write(context, cinnamon_autostart / BLUEMAN, override)
+            for directory in cinnamon_autostart:
+                lighten._write(context, directory / BLUEMAN, override)
         else:
             context.log(f"{original} has an unexpected Exec line; left alone")
     else:
         context.log(f"no {original}")
-    lighten._write(context, cinnamon_autostart / KILLER, KILLER_ENTRY)
+    for directory in cinnamon_autostart:
+        lighten._write(context, directory / KILLER, KILLER_ENTRY)
     if homes is None:
         homes = [(SKEL, 0)] + [(Path(info.pw_dir), info.pw_uid) for info in lighten._desktop_users()]
     original = system_autostart / MINTREPORT

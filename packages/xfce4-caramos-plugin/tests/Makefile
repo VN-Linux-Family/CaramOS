@@ -3,7 +3,7 @@
 #
 # To add a C test program: write tests/test-NAME.c and add NAME to C_TESTS. It is linked with every file of
 # src/control-center/ except cc-plugin.c, which only holds the panel plugin entry point.
-C_TESTS :=
+C_TESTS := lunar
 # Python tests (they need nothing built).
 PY_TESTS := test-css-scope.py
 
@@ -13,8 +13,8 @@ SRCDIR := ../src/control-center
 LIB_SOURCES := $(filter-out $(SRCDIR)/cc-plugin.c,$(sort $(wildcard $(SRCDIR)/*.c)))
 
 CFLAGS ?= -O2 -g
-override CFLAGS += -Wall -Wextra -Wno-unused-parameter -I$(SRCDIR) $(SAN) $(shell $(PKG_CONFIG) --cflags $(PACKAGES))
-override LDLIBS += $(shell $(PKG_CONFIG) --libs $(PACKAGES))
+override CFLAGS += -Wall -Wextra -Wno-unused-parameter -ffp-contract=off -DFIXTURES_DIR='"$(CURDIR)/fixtures"' -I$(SRCDIR) $(SAN) $(shell $(PKG_CONFIG) --cflags $(PACKAGES))
+override LDLIBS += $(shell $(PKG_CONFIG) --libs $(PACKAGES)) -lm
 
 # One build directory per mode, so the normal and the sanitized programs do not overwrite one another.
 OUT ?= out

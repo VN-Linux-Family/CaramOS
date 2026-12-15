@@ -13,7 +13,7 @@ CC_SOURCES := $(sort $(wildcard control-center/*.c))
 CC_OBJECTS := $(CC_SOURCES:.c=.o)
 
 CFLAGS ?= -O2 -g
-override CFLAGS += -Wall -Wextra -Wno-unused-parameter -fPIC
+override CFLAGS += -Wall -Wextra -Wno-unused-parameter -ffp-contract=off -fPIC
 # -MMD -MP: each object keeps a .d file of the headers it read, so editing a header rebuilds it.
 DEPFLAGS := -MMD -MP
 
@@ -22,7 +22,7 @@ all: $(PLUGINS:%=lib%.so)
 # The Control Center is every file of control-center/ in one library.
 libcaramos-control-center.so: override CFLAGS += $(shell $(PKG_CONFIG) --cflags $(CC_PACKAGES))
 libcaramos-control-center.so: $(CC_OBJECTS)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -shared -o $@ $^ $(LDFLAGS) $(shell $(PKG_CONFIG) --libs $(CC_PACKAGES))
+	$(CC) $(CPPFLAGS) $(CFLAGS) -shared -o $@ $^ $(LDFLAGS) $(shell $(PKG_CONFIG) --libs $(CC_PACKAGES)) -lm
 
 control-center/%.o: override CFLAGS += $(shell $(PKG_CONFIG) --cflags $(CC_PACKAGES))
 control-center/%.o: control-center/%.c

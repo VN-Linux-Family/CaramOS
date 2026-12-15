@@ -20,10 +20,12 @@
 #include <stdarg.h>
 #include <string.h>
 #include <sys/wait.h>
+#include <gtk/gtk.h>
 #include <xfconf/xfconf.h>
 
 #include "cc-appearance.h"
 #include "cc-event-sounds.h"
+#include "cc-nightlight.h"
 #include "cc-notifications.h"
 #include "cc-panelclock.h"
 #include "cc-taskbar.h"
@@ -1200,6 +1202,80 @@ body_event_sounds_on_start (void)
   stop_bus ();
 }
 
+/* ---- night light ---- */
+
+static int gamma_calls;
+static double gamma_last[3];
+
+static gboolean
+gamma_hook (const double multipliers[3])
+{
+  gamma_calls++;
+  for (int i = 0; i < 3; i++)
+    gamma_last[i] = multipliers[i];
+  return TRUE;
+}
+
+static void
+assert_gamma (int calls, const double expected[3])
+{
+  g_assert_cmpint (gamma_calls, ==, calls);
+  for (int i = 0; i < 3; i++)
+    g_assert_cmpfloat (gamma_last[i], ==, expected[i]);
+}
+
+/* On with the choice kept, the ramps are set again each time the screens change; off, they are left alone. */
+static void
+body_night_light (void)
+{
+  const double white[3] = { 1.0, 1.0, 1.0 };
+  double warm[3];
+  CcNightLight *light;
+  GdkScreen *screen;
+
+  g_setenv ("NO_AT_BRIDGE", "1", TRUE);
+  if (!gtk_init_check (NULL, NULL))
+    return; /* no display: nothing to watch */
+  screen = gdk_screen_get_default ();
+  cc_white_point (CC_NIGHT_LIGHT_TEMPERATURE, warm);
+  start_bus (TRUE);
+  cc_nightlight_set_gamma_hook (gamma_hook);
+  light = cc_night_light_new ();
+  g_assert_false (cc_night_light_enabled (light));
+  cc_night_light_apply (light);
+  g_signal_emit_by_name (screen, "monitors-changed");
+  g_assert_cmpint (gamma_calls, ==, 0);
+
+  /* Turned on by another process: every change of the screens sets the warm ramps again. */
+  put ("caramos-control-center", "/night-light", "bool", "true");
+  for (gint64 end = g_get_monotonic_time () + 10 * G_USEC_PER_SEC;
+       !cc_night_light_enabled (light) && g_get_monotonic_time () < end;)
+    pump (20);
+  g_assert_true (cc_night_light_enabled (light));
+  g_signal_emit_by_name (screen, "monitors-changed");
+  assert_gamma (1, warm);
+  g_signal_emit_by_name (screen, "monitors-changed");
+  assert_gamma (2, warm);
+
+  /* Turned off: the ramps go back to linear once; later changes of the screens leave them alone. */
+  cc_night_light_set_enabled (light, FALSE);
+  assert_gamma (3, white);
+  g_assert_false (cc_night_light_enabled (light));
+  g_signal_emit_by_name (screen, "monitors-changed");
+  g_assert_cmpint (gamma_calls, ==, 3);
+  cc_night_light_set_enabled (light, TRUE);
+  assert_gamma (4, warm);
+  g_assert_true (cc_night_light_enabled (light));
+
+  /* Gone: the screen's signal does not reach a freed object. */
+  g_object_unref (light);
+  g_signal_emit_by_name (screen, "monitors-changed");
+  g_assert_cmpint (gamma_calls, ==, 4);
+  assert_get ("caramos-control-center", "/night-light", "true"); /* the choice was kept */
+  cc_nightlight_set_gamma_hook (NULL);
+  stop_bus ();
+}
+
 int
 main (int argc, char **argv)
 {
@@ -1229,6 +1305,8 @@ main (int argc, char **argv)
   g_test_add_data_func ("/backends/sounds-follow-the-switches", body_event_sounds,
                         in_subprocess_with_xfconfd);
   g_test_add_data_func ("/backends/sounds-on-start", body_event_sounds_on_start,
+                        in_subprocess_with_xfconfd);
+  g_test_add_data_func ("/backends/night-light-follows-the-screens", body_night_light,
                         in_subprocess_with_xfconfd);
   return g_test_run ();
 }

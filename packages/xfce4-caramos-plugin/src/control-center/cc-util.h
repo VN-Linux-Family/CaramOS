@@ -29,7 +29,9 @@ gboolean cc_spawn (const char *const *argv);
  * real one back. */
 void cc_spawn_set_hook (gboolean (*hook) (const char *const *argv));
 
-/* Runs a command and calls CALLBACK in the main loop when it ends. OUT and ERR are its output (never NULL). */
+/* Runs a command (with no standard input) and calls CALLBACK in the main loop when it ends, also when it could not be
+ * started (then SUCCEEDED is FALSE and ERR says why): never before this function returns. OUT and ERR are its output
+ * (never NULL). */
 typedef void (*CcRunCallback) (gboolean succeeded, const char *out, const char *err, gpointer user_data);
 void cc_run_async (const char *const *argv, CcRunCallback callback, gpointer user_data);
 

@@ -567,6 +567,62 @@ test_command_exists (void)
   g_assert_false (cc_command_exists (NULL));
 }
 
+static int run_calls;
+static gboolean run_ok = TRUE;
+static char *run_out, *run_err;
+
+static void
+run_done (gboolean ok, const char *out, const char *err, gpointer user_data)
+{
+  run_calls++;
+  run_ok = ok;
+  g_free (run_out);
+  g_free (run_err);
+  run_out = g_strdup (out);
+  run_err = g_strdup (err);
+  g_main_loop_quit (user_data);
+}
+
+static void
+test_run_async_failed_start (void)
+{
+  const char *const missing[] = { "/nonexistent/caramos-no-such-program", NULL };
+  GMainLoop *loop = g_main_loop_new (NULL, FALSE);
+
+  run_calls = 0;
+  cc_run_async (missing, run_done, loop);
+  g_assert_cmpint (run_calls, ==, 0); /* not before cc_run_async returns */
+  g_main_loop_run (loop);
+  g_assert_cmpint (run_calls, ==, 1);
+  g_assert_false (run_ok);
+  g_assert_cmpstr (run_out, ==, "");
+  g_assert_cmpuint (strlen (run_err), >, 0);
+  g_main_loop_unref (loop);
+}
+
+static void
+test_run_async_output_and_no_stdin (void)
+{
+  /* `cat` ends at once only when its standard input is closed; it must not wait for the test's own. */
+  const char *const cat[] = { "sh", "-c", "cat; echo done; echo oops >&2", NULL };
+  const char *const fails[] = { "sh", "-c", "exit 3", NULL };
+  GMainLoop *loop = g_main_loop_new (NULL, FALSE);
+
+  run_calls = 0;
+  cc_run_async (cat, run_done, loop);
+  g_main_loop_run (loop);
+  g_assert_true (run_ok);
+  g_assert_cmpstr (run_out, ==, "done\n");
+  g_assert_cmpstr (run_err, ==, "oops\n");
+  cc_run_async (fails, run_done, loop);
+  g_main_loop_run (loop);
+  g_assert_false (run_ok);
+  g_assert_cmpint (run_calls, ==, 2);
+  g_main_loop_unref (loop);
+  g_clear_pointer (&run_out, g_free);
+  g_clear_pointer (&run_err, g_free);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -598,6 +654,8 @@ main (int argc, char **argv)
   g_test_add_func ("/util/spawn-hook", test_spawn_hook);
   g_test_add_func ("/util/first-line", test_first_line);
   g_test_add_func ("/util/command-exists", test_command_exists);
+  g_test_add_func ("/util/run-async-failed-start", test_run_async_failed_start);
+  g_test_add_func ("/util/run-async-output-no-stdin", test_run_async_output_and_no_stdin);
   status = g_test_run ();
   g_object_unref (fixture);
   return status;

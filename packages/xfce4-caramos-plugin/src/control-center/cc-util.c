@@ -117,18 +117,44 @@ run_finished (GObject *source, GAsyncResult *result, gpointer user_data)
   g_free (data);
 }
 
+/* A start that failed still reports from the main loop, never before cc_run_async returns, so a caller that marks
+ * itself busy after the call is not told it is done too early. */
+typedef struct
+{
+  CcRunCallback callback;
+  gpointer user_data;
+  char *message;
+} FailedRun;
+
+static gboolean
+run_failed (gpointer user_data)
+{
+  FailedRun *failed = user_data;
+
+  failed->callback (FALSE, "", failed->message, failed->user_data);
+  g_free (failed->message);
+  g_free (failed);
+  return G_SOURCE_REMOVE;
+}
+
 void
 cc_run_async (const char *const *argv, CcRunCallback callback, gpointer user_data)
 {
   GError *error = NULL;
-  GSubprocess *process = g_subprocess_newv (argv, G_SUBPROCESS_FLAGS_STDOUT_PIPE | G_SUBPROCESS_FLAGS_STDERR_PIPE,
-                                            &error);
+  /* STDIN_PIPE: the child gets a pipe that communicate closes at once, not the panel's own standard input. */
+  GSubprocess *process = g_subprocess_newv (argv, G_SUBPROCESS_FLAGS_STDIN_PIPE | G_SUBPROCESS_FLAGS_STDOUT_PIPE
+                                                      | G_SUBPROCESS_FLAGS_STDERR_PIPE, &error);
   RunData *data;
 
   if (process == NULL)
     {
-      callback (FALSE, "", error->message, user_data);
+      FailedRun *failed = g_new0 (FailedRun, 1);
+
+      failed->callback = callback;
+      failed->user_data = user_data;
+      failed->message = g_strdup (error->message);
       g_error_free (error);
+      g_idle_add (run_failed, failed);
       return;
     }
   data = g_new0 (RunData, 1);

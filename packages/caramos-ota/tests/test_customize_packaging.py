@@ -76,6 +76,32 @@ class CustomizePackagingTests(unittest.TestCase):
         self.assertFalse(list(APP.rglob("__pycache__")))
         self.assertFalse((APP / "blur").exists())
 
+    def test_a_new_account_gets_caramos_s_own_look_offline(self) -> None:
+        """Since 1.6.0 a new account's first login puts on CaramOS's look in its dark half (firstrun.first_pick). Its
+        window theme is in the package (usr/share/themes, from tools/sync-customize.sh), so that works on a fresh
+        install with no network; marked "packaged", CaramOS Looks never downloads it again."""
+        firstrun = (APP / "firstrun.py").read_text(encoding="utf-8")
+        self.assertIn('return CLASSIC, "caramos", "dark"', firstrun)
+        download, engine = vendored("download"), vendored("engine")
+        mods = engine.load_modules()
+        preset = engine.load_preset("caramos-dark")
+        wanted = download.wanted_by_part(mods, engine.resolve(mods, preset["modules"], preset["variant"]))
+        keys = sorted({k for ks in wanted.values() for k in ks})
+        self.assertEqual(["themes/caramos-dark", "themes/caramos-light"], keys)
+        install = (ROOT / "debian/install").read_text(encoding="utf-8")
+        for key in keys:
+            with self.subTest(set=key):
+                folder = ROOT / "usr/share" / key
+                self.assertIn(f"usr/share/{key} usr/share/themes/\n", install)
+                self.assertEqual(download.PACKAGED, (folder / download.MARK).read_text(encoding="utf-8").strip())
+                for part in ("index.theme", "gtk-3.0/gtk.css", "gtk-4.0/gtk.css", "cinnamon/cinnamon.css",
+                             "xfwm4/themerc", "metacity-1/metacity-theme-2.xml", "CREDITS"):
+                    self.assertTrue((folder / part).is_file(), part)
+        self.assertEqual(download.SYSTEM_FOLDERS["themes"], Path("/usr/share/themes"))
+        sync = (ROOT / "tools/sync-customize.sh").read_text(encoding="utf-8")
+        self.assertIn('engine.load_preset("caramos-dark")', sync)
+        self.assertIn("download.PACKAGED", sync)
+
     def test_command_loads_the_app_from_usr_share(self) -> None:
         text = (ROOT / "usr/bin/caramos-customize").read_text(encoding="utf-8")
         self.assertIn('sys.path.insert(0, "/usr/share/caramos-ota/customize")', text)

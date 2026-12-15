@@ -53,6 +53,8 @@ etc/xdg/autostart/caramos-xfce-super-key.desktop etc/xdg/autostart/
 etc/logrotate.d/caramos-ota etc/logrotate.d/
 etc/xdg/flameshot/flameshot.ini etc/xdg/flameshot/
 usr/share/themes/Cinnamon-Delight-Dark usr/share/themes/
+usr/share/themes/caramos-light usr/share/themes/
+usr/share/themes/caramos-dark usr/share/themes/
 usr/share/icons/Bibata-Modern-Classic-CaramOS usr/share/icons/
 usr/share/cinnamon/styles.d/30_caramos.styles usr/share/cinnamon/styles.d/
 usr/share/glib-2.0/schemas/60_caramos-ota.gschema.override usr/share/glib-2.0/schemas/

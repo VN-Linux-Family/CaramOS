@@ -1,0 +1,8 @@
+caramos-light is built by caramos-looks (tools/packs.py, https://github.com/VN-Linux-Family/caramos-looks)
+from ChromeOS-theme by vinceliuice, licence GPL-3.0:
+
+  upstream  https://github.com/vinceliuice/ChromeOS-theme
+  fork      https://github.com/VN-Linux-Family/ChromeOS-theme (branch caramos)
+  commit    4cf002333b7a07f7a13aa09948b1b1673be0951f
+
+What CaramOS changed: the GNOME Shell, Unity and Plank parts are left out, and the folder and theme names start with caramos-; CaramOS's colours (green accent, green-grey surfaces, 12 px windows) compiled in, with the Cinnamon shell theme and window frames of vinceliuice's Fluent theme recoloured the same way (CREDITS-THEME). The licence above still applies: COPYING, next to this file.

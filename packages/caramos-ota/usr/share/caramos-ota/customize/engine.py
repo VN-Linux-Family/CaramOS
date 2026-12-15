@@ -254,6 +254,17 @@ def wallpaper_path(sel, orig, variant=None):
     return own_wallpaper_in(path, variant == "dark") if variant else path
 
 
+def own_half_uri(sel, orig, pic):
+    """On Cinnamon, the URI of CaramOS's own wallpaper in the look's half (pic: wallpaper_path() with the variant)
+    when it is not the one from before the first look: Sage Mist and Indigo Night. Control Center swaps them only
+    when the colour scheme changes, so a look applied again in the same half put back the light one from before
+    (the dark look on Sage Mist, its white desktop labels on a pale picture). None: the picture from before, as it
+    is (a picture of the user's own, or CaramOS's own one already in this half)."""
+    if sel["wallpaper"]["file"] != "caramos" or not pic or pic == wallpaper_path(sel, orig):
+        return None
+    return pic.as_uri()
+
+
 # ---------------------------------------------------------------- modules and presets
 
 def load_modules():
@@ -1931,6 +1942,9 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
     elif not restore:
         look = build_look(mods, shown, variant, orig, pins)
         spin = look.pop("spin")  # the Start logo turns on hover: the extension reads SPIN
+        own_bg = own_half_uri(shown, orig, pic) if "wallpaper" not in kept else None
+        if own_bg:
+            look["own-bg"] = own_bg
         look["user-gtk-text"] = apply.MARK + "\n" + gtk
     new = {"schema": 1, "preset": preset_id, "restore": restore, "variant": variant, "modules": sel, "labels": labels,
            **({"pins": pins} if pins else {}), **({} if restore else {"set": look_parts(look)}),

@@ -373,7 +373,9 @@ def apply(look, orig):
         set_wallpaper(look["bg"])
     else:
         for prop, picture in orig.get("wallpapers", {}).items():
-            if picture and look.get("css") is None:  # CaramOS's own look
+            # CaramOS's own wallpaper in the look's half, as on Cinnamon (engine.own_half_uri): CaramOS cổ điển and
+            # every look that keeps the account's wallpaper ("caramos"), the CaramOS look's dark half too.
+            if picture:
                 picture = own_wallpaper(picture, look.get("dark"))
             if picture:
                 put("xfce4-desktop", prop, "string", picture)

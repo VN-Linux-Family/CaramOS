@@ -583,6 +583,13 @@ function createSimpleTile("""),
 # rows move: one that hides itself (no backlight, no DDC monitor) stays hidden, and the inline panels still open
 # under the rows they know.
 CC_QUICK = [
+    # The popup stops 8 px from the screen's edge and 8 px above the bar, as in mockups 05 and 06 (the Control
+    # Center's own popup sits on the bar, at the edge).
+    ("const POPUP_EDGE_MARGIN = 0;\n",
+     "// CaramOS Looks: the CaramOS look's quick settings stop 8 px from the screen's edge and above the bar.\n"
+     "const POPUP_EDGE_MARGIN = 8;\n"),
+    ("        const y = Math.max(y1, Math.min(sourceY - menuHeight, y2 - menuHeight));\n",
+     "        const y = Math.max(y1, Math.min(sourceY - menuHeight, y2 - menuHeight) - POPUP_EDGE_MARGIN);\n"),
     # The colour "theo chủ đề" of the CaramOS look's window theme (caramos-light/dark) is its green, not the orange
     # the Control Center gives a theme without a colour in its name: the tile says so ("Xanh lá · theo chủ đề").
     ("    if ((active && active.style.name === 'CaramOS') || /^cinnamon-delight/i.test(gtk)) return 'orange';\n",
@@ -1234,6 +1241,8 @@ def apply(look):
             pass
         elif look.get("bg"):
             gset("org.cinnamon.desktop.background", "picture-uri", (wallpapers() / look["bg"]).as_uri())
+        elif look.get("own-bg"):  # CaramOS's own wallpaper in the look's half (engine.own_half_uri)
+            gset("org.cinnamon.desktop.background", "picture-uri", look["own-bg"])
         else:  # the user's own wallpaper
             subprocess.run(["gsettings", "set", "org.cinnamon.desktop.background", "picture-uri",
                             save_orig()["gs"]["org.cinnamon.desktop.background picture-uri"]], check=False)

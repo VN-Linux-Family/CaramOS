@@ -1299,8 +1299,16 @@ skip_without_display (gconstpointer test)
 int
 main (int argc, char **argv)
 {
+  GTestDBus *bus;
+  int status;
+
   g_setenv ("NO_AT_BRIDGE", "1", TRUE); /* no accessibility bus: its init leaks, and the test needs none */
   have_display = gtk_init_check (&argc, &argv);
+  /* GTK's mount operation (made by the drive removal) asks the session bus for the session manager and asserts when
+   * there is no bus at all, as on Launchpad (HOME=/sbuild-nonexistent: nothing starts a bus). A private bus of
+   * its own, with no services, gives it an answer. */
+  bus = g_test_dbus_new (G_TEST_DBUS_NONE);
+  g_test_dbus_up (bus);
   g_test_init (&argc, &argv, NULL);
   g_test_add_func ("/hardware/brightness-read-and-set", test_brightness_read_and_set);
   g_test_add_func ("/hardware/brightness-unavailable", test_brightness_unavailable);
@@ -1322,5 +1330,8 @@ main (int argc, char **argv)
   g_test_add_data_func ("/hardware/tray-started-in-another-theme", test_tray_started_in_another_theme,
                         skip_without_display);
   g_test_add_data_func ("/hardware/tray-widget-colour", test_tray_widget_colour, skip_without_display);
-  return g_test_run ();
+  status = g_test_run ();
+  g_test_dbus_down (bus);
+  g_object_unref (bus);
+  return status;
 }

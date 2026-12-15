@@ -885,7 +885,7 @@ body_power_menu_asks_before_restart (void)
 }
 
 static void
-body_waits_for_old_owner (void)
+waits_for_old_owner (gboolean with_pulse)
 {
   GDBusConnection *bus;
   GtkWidget *box, *window;
@@ -895,7 +895,8 @@ body_waits_for_old_owner (void)
    * a moment after the panel restarted). The new one waits in the queue and takes the name when the old one lets
    * go: the sound keys keep their OSD. */
   start_bus (FALSE);
-  start_pulse ();
+  if (with_pulse)
+    start_pulse ();
   bus = other_process ();
   g_assert_cmpuint (bus_name_call (bus, "RequestName", g_variant_new ("(su)", CC_DBUS_NAME, 4 /* do not queue */)),
                     ==, 1 /* primary owner */);
@@ -905,15 +906,36 @@ body_waits_for_old_owner (void)
   g_assert_cmpuint (bus_name_call (bus, "ReleaseName", g_variant_new ("(s)", CC_DBUS_NAME)), ==, 1 /* released */);
   g_assert_true (WAIT (owned_by_other (bus)));
 
-  g_assert_true (WAIT (cc_audio_backend_state (cc_control_center_backends (box)->audio)->available));
-  activate (bus, "osd", g_variant_new_string ("output"));
-  g_assert_true (WAIT ((osd = cc_control_center_osd (box)) != NULL && gtk_widget_get_visible (GTK_WIDGET (osd))));
+  if (with_pulse)
+    {
+      g_assert_true (WAIT (cc_audio_backend_state (cc_control_center_backends (box)->audio)->available));
+      activate (bus, "osd", g_variant_new_string ("output"));
+      g_assert_true (WAIT ((osd = cc_control_center_osd (box)) != NULL && gtk_widget_get_visible (GTK_WIDGET (osd))));
+    }
+  else
+    {
+      /* Without a sound server the action still answers and nothing crashes. */
+      activate (bus, "osd", g_variant_new_string ("output"));
+      pump (300);
+    }
 
   gtk_widget_destroy (window);
   g_assert_true (WAIT (!name_has_owner (bus)));
   g_object_unref (bus);
   pump (200);
   stop_bus ();
+}
+
+static void
+body_waits_for_old_owner (void)
+{
+  waits_for_old_owner (FALSE);
+}
+
+static void
+body_waits_for_old_owner_then_osd (void)
+{
+  waits_for_old_owner (TRUE);
 }
 
 static gboolean
@@ -1016,7 +1038,9 @@ main (int argc, char **argv)
                         in_subprocess_with_xfconfd);
 #else
   g_test_add_data_func ("/plugin/construct-twice-frees-all", body_construct_twice_frees_all, in_subprocess);
-  g_test_add_data_func ("/plugin/waits-for-old-owner", body_waits_for_old_owner, in_subprocess_with_pulse);
+  g_test_add_data_func ("/plugin/waits-for-old-owner", body_waits_for_old_owner, in_subprocess);
+  g_test_add_data_func ("/plugin/waits-for-old-owner-then-osd", body_waits_for_old_owner_then_osd,
+                        in_subprocess_with_pulse);
   g_test_add_data_func ("/plugin/style-reloads-on-new-colours-only", body_style_reloads_on_new_colours_only,
                         in_subprocess);
   g_test_add_data_func ("/plugin/osd-action-shows-osd", body_osd_action_shows_osd, in_subprocess_with_pulse);

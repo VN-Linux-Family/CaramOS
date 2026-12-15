@@ -82,7 +82,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        package: [caramos-business, caramos-ky-so]
+        package: [caramos-business, caramos-ky-so, xfce4-caramos-plugin]
     steps:
       - uses: actions/checkout@v7
       - name: Install build dependencies

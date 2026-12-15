@@ -12,6 +12,9 @@
  * pactl makes, so the devices, the defaults, the volumes and the mutes are the same. Every call is asynchronous. The
  * object emits "changed" when the state changes (server events are gathered for CC_AUDIO_REFRESH_DELAY_MS); when the
  * server goes away the state is unavailable and the object connects again every CC_AUDIO_RESUBSCRIBE_SECONDS.
+ *
+ * "changed" is often emitted from inside libpulse's dispatch on the GLib main loop (a server answer, a lost
+ * connection): a handler must never drop the last reference to the object. Unref it from an idle callback instead.
  */
 
 #ifndef CC_AUDIO_H

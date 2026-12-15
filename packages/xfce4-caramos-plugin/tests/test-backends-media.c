@@ -393,6 +393,9 @@ body_audio_server (void)
   /* Rounded to a percent, cut to whole steps as pactl does (33 % = 21626.88), and held between 0 and 100 %. */
   cc_audio_backend_set_volume (audio, "output", 0.333);
   g_assert_true (WAIT (pactl_says ("get-sink-volume a", "front-left: 21626 /  33%")));
+  /* A half goes to the even percent, as Python's round(): 12.5 % is 12 % (7864.32), not 13 %. */
+  cc_audio_backend_set_volume (audio, "output", 0.125);
+  g_assert_true (WAIT (pactl_says ("get-sink-volume a", "front-left: 7864 /  12%")));
   cc_audio_backend_set_volume (audio, "output", 1.7);
   g_assert_true (WAIT (pactl_says ("get-sink-volume a", "front-left: 65536 / 100%")));
   /* While one value is on its way, only the newest of the next ones is sent. */
@@ -860,8 +863,6 @@ in_subprocess_with_pulse (gconstpointer data)
 int
 main (int argc, char **argv)
 {
-  /* libpulse writes into sockets whose server may be gone: as in the panel, a write must fail, not end the test. */
-  signal (SIGPIPE, SIG_IGN);
   g_test_init (&argc, &argv, NULL);
   g_test_add_func ("/media/audio-state-device", test_audio_state_device);
   g_test_add_data_func ("/media/audio-without-server", body_audio_without_server, in_subprocess);

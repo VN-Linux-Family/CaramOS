@@ -7,7 +7,9 @@
  * Public License as published by the Free Software Foundation; either version 2 of the License, or (at your
  * option) any later version.
  *
- * Every pa_operation is unreferenced as soon as it is started: libpulse keeps it alive until it ends. The callbacks get
+ * Every pa_operation is unreferenced as soon as it is started: libpulse keeps it alive until it ends. A call that could
+ * not be started returns NULL, which pa_operation_unref would abort the panel on: unref_op takes it, and the caller
+ * then does what the operation's failure would have done. The callbacks get
  * the object itself as user data, which is safe because the context never outlives the object and disconnecting it
  * (dispose, or a lost server) cancels its pending operations without calling them.
  */
@@ -64,6 +66,17 @@ enum
 static guint signals[N_SIGNALS];
 
 static void connect_server (CcAudioBackend *self);
+
+/* FALSE when the operation could not be started (OPERATION is NULL). */
+static gboolean
+unref_op (pa_operation *operation)
+{
+  if (operation == NULL)
+    return FALSE;
+  pa_operation_unref (operation);
+  return TRUE;
+}
+
 static void schedule_refresh (CcAudioBackend *self);
 
 static void
@@ -299,10 +312,15 @@ cc_audio_backend_refresh (CcAudioBackend *self)
   self->new_inputs = device_array ();
   /* The server answers in order; each list ends with its own last call. */
   self->answers_left = 4;
-  pa_operation_unref (pa_context_get_server_info (self->context, on_server_info, self));
-  pa_operation_unref (pa_context_get_sink_info_list (self->context, on_sink, self));
-  pa_operation_unref (pa_context_get_source_info_list (self->context, on_source, self));
-  pa_operation_unref (pa_context_get_source_output_info_list (self->context, on_source_output, self));
+  /* A request that could not be started counts as a failed answer. */
+  if (!unref_op (pa_context_get_server_info (self->context, on_server_info, self)))
+    answered (self);
+  if (!unref_op (pa_context_get_sink_info_list (self->context, on_sink, self)))
+    answered (self);
+  if (!unref_op (pa_context_get_source_info_list (self->context, on_source, self)))
+    answered (self);
+  if (!unref_op (pa_context_get_source_output_info_list (self->context, on_source_output, self)))
+    answered (self);
 }
 
 static gboolean
@@ -398,7 +416,7 @@ on_state (pa_context *context, void *user_data)
     {
     case PA_CONTEXT_READY:
       pa_context_set_subscribe_callback (context, on_event, self);
-      pa_operation_unref (pa_context_subscribe (context, SUBSCRIPTION, NULL, NULL));
+      unref_op (pa_context_subscribe (context, SUBSCRIPTION, NULL, NULL));
       cc_audio_backend_refresh (self);
       break;
     case PA_CONTEXT_FAILED:
@@ -548,7 +566,8 @@ on_input_volume_set (pa_context *context, int success, void *user_data)
 static pa_volume_t
 percent_volume (double fraction)
 {
-  double percent = round (CLAMP (fraction, 0.0, 1.0) * 100);
+  /* Python's round() goes to the even number at a half (12.5 -> 12); nearbyint does too, round() would not. */
+  double percent = nearbyint (CLAMP (fraction, 0.0, 1.0) * 100);
 
   return (pa_volume_t) (percent * (double) PA_VOLUME_NORM / 100);
 }
@@ -564,7 +583,8 @@ on_output_for_volume (pa_context *context, const pa_sink_info *info, int eol, vo
   if (eol != 0)
     return;
   pa_cvolume_set (&volume, info->channel_map.channels, percent_volume (self->volume[OUTPUT].sending));
-  pa_operation_unref (pa_context_set_sink_volume_by_name (context, info->name, &volume, on_output_volume_set, self));
+  if (!unref_op (pa_context_set_sink_volume_by_name (context, info->name, &volume, on_output_volume_set, self)))
+    volume_done (self, OUTPUT);
 }
 
 static void
@@ -578,7 +598,8 @@ on_input_for_volume (pa_context *context, const pa_source_info *info, int eol, v
   if (eol != 0)
     return;
   pa_cvolume_set (&volume, info->channel_map.channels, percent_volume (self->volume[INPUT].sending));
-  pa_operation_unref (pa_context_set_source_volume_by_name (context, info->name, &volume, on_input_volume_set, self));
+  if (!unref_op (pa_context_set_source_volume_by_name (context, info->name, &volume, on_input_volume_set, self)))
+    volume_done (self, INPUT);
 }
 
 /* Sends the newest value; a newer one waits in the slot until this one is done. */
@@ -586,14 +607,18 @@ static void
 send_volume (CcAudioBackend *self, int kind)
 {
   VolumeSlot *slot = &self->volume[kind];
+  gboolean started;
 
   slot->pending = FALSE;
   slot->busy = TRUE;
   slot->sending = slot->fraction;
   if (kind == OUTPUT)
-    pa_operation_unref (pa_context_get_sink_info_by_name (self->context, slot->name, on_output_for_volume, self));
+    started = unref_op (pa_context_get_sink_info_by_name (self->context, slot->name, on_output_for_volume, self));
   else
-    pa_operation_unref (pa_context_get_source_info_by_name (self->context, slot->name, on_input_for_volume, self));
+    started = unref_op (pa_context_get_source_info_by_name (self->context, slot->name, on_input_for_volume, self));
+  /* Not sent: the next value may try again. */
+  if (!started)
+    slot->busy = FALSE;
 }
 
 void
@@ -618,9 +643,9 @@ on_output_for_mute (pa_context *context, const pa_sink_info *info, int eol, void
 {
   if (eol < 0)
     schedule_refresh (user_data);
-  if (eol == 0)
-    pa_operation_unref (pa_context_set_sink_mute_by_name (context, info->name, !info->mute, on_done_refresh,
-                                                          user_data));
+  if (eol == 0 && !unref_op (pa_context_set_sink_mute_by_name (context, info->name, !info->mute, on_done_refresh,
+                                                                user_data)))
+    schedule_refresh (user_data);
 }
 
 static void
@@ -628,34 +653,42 @@ on_input_for_mute (pa_context *context, const pa_source_info *info, int eol, voi
 {
   if (eol < 0)
     schedule_refresh (user_data);
-  if (eol == 0)
-    pa_operation_unref (pa_context_set_source_mute_by_name (context, info->name, !info->mute, on_done_refresh,
-                                                            user_data));
+  if (eol == 0 && !unref_op (pa_context_set_source_mute_by_name (context, info->name, !info->mute, on_done_refresh,
+                                                                  user_data)))
+    schedule_refresh (user_data);
 }
 
 void
 cc_audio_backend_toggle_mute (CcAudioBackend *self, const char *kind)
 {
   CcAudioDevice *device = cc_audio_state_device (&self->state, kind);
+  gboolean started;
 
   if (device == NULL || !context_ready (self))
     return;
   device->muted = !device->muted;
   /* `pactl set-sink-mute NAME toggle` flips what the server has, which may differ from what the state showed. */
   if (kind_index (kind) == OUTPUT)
-    pa_operation_unref (pa_context_get_sink_info_by_name (self->context, device->name, on_output_for_mute, self));
+    started = unref_op (pa_context_get_sink_info_by_name (self->context, device->name, on_output_for_mute, self));
   else
-    pa_operation_unref (pa_context_get_source_info_by_name (self->context, device->name, on_input_for_mute, self));
+    started = unref_op (pa_context_get_source_info_by_name (self->context, device->name, on_input_for_mute, self));
+  /* As a failed pactl did: the refresh shows what the server really has. */
+  if (!started)
+    schedule_refresh (self);
   changed (self);
 }
 
 void
 cc_audio_backend_set_default (CcAudioBackend *self, const char *kind, const char *name)
 {
+  gboolean started;
+
   if (name == NULL || !context_ready (self))
     return;
   if (kind_index (kind) == OUTPUT)
-    pa_operation_unref (pa_context_set_default_sink (self->context, name, on_done_refresh, self));
+    started = unref_op (pa_context_set_default_sink (self->context, name, on_done_refresh, self));
   else
-    pa_operation_unref (pa_context_set_default_source (self->context, name, on_done_refresh, self));
+    started = unref_op (pa_context_set_default_source (self->context, name, on_done_refresh, self));
+  if (!started)
+    schedule_refresh (self);
 }

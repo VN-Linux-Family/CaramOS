@@ -126,9 +126,10 @@ class MigrationRunnerTests(unittest.TestCase):
                 "20261214100000_xfce_plugins_in_panel",
                 "20261215100000_taskbar_apps_keep_their_room",
                 "20261215100100_login_back_button_visible",
+                "20261215120000_start_menu_keeps_typing",
             ],
         )
-        self.assertEqual(83, run_one.call_count)
+        self.assertEqual(84, run_one.call_count)
         self.assertEqual(
             [
                 "20260805111120_update_taskbar_pins_cleanup_desktop",
@@ -214,6 +215,7 @@ class MigrationRunnerTests(unittest.TestCase):
                 "20261214100000_xfce_plugins_in_panel",
                 "20261215100000_taskbar_apps_keep_their_room",
                 "20261215100100_login_back_button_visible",
+                "20261215120000_start_menu_keeps_typing",
             ],
             [entry.args[0].migration_id for entry in run_one.call_args_list],
         )

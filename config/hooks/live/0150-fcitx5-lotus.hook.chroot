@@ -27,7 +27,9 @@ printf 'deb [arch=amd64 signed-by=/etc/apt/keyrings/fcitx5-lotus.gpg] https://fc
 # --no-install-recommends: python3-qtpy (a Lotus dependency) recommends Qt WebEngine (~150 MB) and
 # fcitx5-config-qt the Chinese libime dictionaries (~40 MB); Lotus uses neither. The frontends fcitx5
 # recommends (fcitx5-frontend-all) are listed instead, so typing works in GTK 2/3/4 and Qt 5/6 apps.
-"${APT_GET[@]}" install -y --no-install-recommends fcitx5-lotus fcitx5-config-qt \
+# fcitx5 is listed too, so APT marks it as installed by hand: removing Lotus then leaves fcitx5 (ticket H-1273,
+# migration 20261215120000_start_menu_keeps_typing does the same on installed computers).
+"${APT_GET[@]}" install -y --no-install-recommends fcitx5 fcitx5-lotus fcitx5-config-qt \
     fcitx5-frontend-gtk2 fcitx5-frontend-gtk3 fcitx5-frontend-gtk4 fcitx5-frontend-qt5 fcitx5-frontend-qt6 im-config
 
 mkdir -p /etc/profile.d /etc/xdg/autostart /etc/skel/.config/fcitx5/conf /etc/skel/.config/environment.d

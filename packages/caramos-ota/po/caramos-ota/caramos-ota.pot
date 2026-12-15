@@ -3934,3 +3934,19 @@ msgstr ""
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/reboot_notice.py:31
 msgid "Restart the computer when convenient to use the new kernel."
 msgstr ""
+
+#: usr/share/caramos-ota/remove-application/caramos_remove_application.py
+msgid "It is the Vietnamese input method of CaramOS: without it, you cannot type Vietnamese any more."
+msgstr ""
+
+#: usr/share/caramos-ota/remove-application/caramos_remove_application.py
+msgid "It is part of CaramOS: the computer needs it to work properly."
+msgstr ""
+
+#: usr/share/caramos-ota/remove-application/caramos_remove_application.py
+msgid "This app cannot be uninstalled"
+msgstr ""
+
+#: usr/share/caramos-ota/remove-application/caramos_remove_application.py
+msgid "Uninstall"
+msgstr ""

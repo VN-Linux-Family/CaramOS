@@ -70,6 +70,8 @@ SHARED_ON_PURPOSE = {
                                           "session)",
     "20261215100100_login_back_button_visible": "slick-greeter is the login screen of both editions (and of a locked "
                                                 "Xfce session)",
+    "20261215120000_start_menu_keeps_typing": "the input method, its menu entries and Mint's remove program are the "
+                                              "same on both editions; only Cinnamon's menu has Uninstall",
     "20261124140000_show_trash_on_desktop": "the Trash on the desktop of both: nemo-desktop's setting or xfdesktop's, "
                                             "by the desktop it runs on",
     "20261124170000_tray_icons_follow_theme": "Lotus and the Tela icon themes are the same on both editions; each "

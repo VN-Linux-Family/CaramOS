@@ -42,7 +42,8 @@ XFCE_ONLY = {"20261118090100_xfce_wallpapers", "20261119100200_lighten_xfce_sess
              "20261124100300_xfce_event_sounds", "20261126200100_xfce_notifications_bottom_right",
              "20261203110000_xfce_panel_first_start", "20261205100200_xfce_timed_screenshot",
              "20261210200000_whisker_favourites_fallback", "20261211140000_xfce_file_dialogs_fit",
-             "20261213200000_xfce_windows_open_centred", "20261214100000_xfce_plugins_in_panel"}
+             "20261213200000_xfce_windows_open_centred", "20261214100000_xfce_plugins_in_panel",
+             "20261216100200_whisker_caramos_first"}
 # Migrations that run on both editions although their code talks about Cinnamon, and why that is right on Xfce.
 SHARED_ON_PURPOSE = {
     "20261216100000_invite_to_new_look": "CaramOS Looks has the new look on both editions; it invites accounts on "

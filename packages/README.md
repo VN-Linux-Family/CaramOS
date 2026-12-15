@@ -301,6 +301,10 @@ packages/
 │   ├── Makefile
 │   ├── debian/
 │   └── src/
+├── xfdesktop4/
+│   ├── README.md
+│   ├── Makefile
+│   └── debian/
 ├── *.deb
 ├── *.buildinfo
 └── *.changes
@@ -372,6 +376,19 @@ Tài liệu chi tiết:
 
 - [xfce4-docklike-plugin/README.md](./xfce4-docklike-plugin/README.md)
 - [xfce4-caramos-plugin/README.md](./xfce4-caramos-plugin/README.md)
+
+### `xfdesktop4/`
+
+Màn hình nền của bản Xfce: xfdesktop 4.18.1 của Ubuntu 24.04 (gói nguồn `xfdesktop4` 4.18.1-1build3, SHA-256 ghim
+trong `Makefile`) thêm một bản vá để menu chuột phải có **New ▸ Folder** (tiếng Việt: **Mới ▸ Thư mục**) như Nemo và
+sách Tin học: "Folder" rồi các mẫu tài liệu và "Empty File" trong một menu con "New". `debian/` là của Ubuntu cộng
+bản vá và một mục changelog (`make ubuntu-diff`). ISO bản Xfce cài nó cùng hai plugin thanh tác vụ (dừng dựng nếu
+thiếu, nên phải lên PPA trước khi gắn tag); máy đã cài nhận bản mới qua `OWN_APPS` của caramos-ota. Khi Ubuntu ra bản
+xfdesktop4 mới hơn, phải dựng lại gói trên bản đó.
+
+Tài liệu chi tiết:
+
+- [xfdesktop4/README.md](./xfdesktop4/README.md)
 
 ### `caram-os-demo/`
 

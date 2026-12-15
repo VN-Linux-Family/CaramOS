@@ -32,6 +32,7 @@ CINNAMON_ONLY = {
     "20261210120000_nemo_menu_spaces",
     "20261212160000_theme_setup_first_login_only",
     "20261215100000_taskbar_apps_keep_their_room",
+    "20261215210000_lighten_cinnamon_session",
     "v1_0_7", "v1_0_8", "v1_0_10",
 }
 XFCE_ONLY = {"20261118090100_xfce_wallpapers", "20261119100200_lighten_xfce_session",

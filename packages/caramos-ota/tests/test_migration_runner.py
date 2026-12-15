@@ -128,9 +128,10 @@ class MigrationRunnerTests(unittest.TestCase):
                 "20261215100100_login_back_button_visible",
                 "20261215120000_start_menu_keeps_typing",
                 "20261215130000_smooth_busy_cursor",
+                "20261215140000_hide_software_manager",
             ],
         )
-        self.assertEqual(85, run_one.call_count)
+        self.assertEqual(86, run_one.call_count)
         self.assertEqual(
             [
                 "20260805111120_update_taskbar_pins_cleanup_desktop",
@@ -218,6 +219,7 @@ class MigrationRunnerTests(unittest.TestCase):
                 "20261215100100_login_back_button_visible",
                 "20261215120000_start_menu_keeps_typing",
                 "20261215130000_smooth_busy_cursor",
+                "20261215140000_hide_software_manager",
             ],
             [entry.args[0].migration_id for entry in run_one.call_args_list],
         )

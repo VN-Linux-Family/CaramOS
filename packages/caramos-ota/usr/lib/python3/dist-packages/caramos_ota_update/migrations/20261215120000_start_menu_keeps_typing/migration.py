@@ -25,8 +25,9 @@ Three changes, on both editions:
   changed, the autostart entry of fcitx5 (/etc/xdg/autostart) is another file and stays, and "Fcitx 5 Configuration"
   and Lotus's settings stay in the menu. The copies are made again on every run, so they follow the packages' files.
 
-It takes effect at once for the check and the mark, and for the menu when the menu reads its entries again (Cinnamon
-and Whisker watch the applications folders); safe at any time (unattended "anytime").
+It takes effect at once for the check and the mark. Whisker drops the menu entries at once, Cinnamon's menu from the
+next login (it does not watch /usr/local/share/applications when that folder did not exist as it started). Safe at
+any time (unattended "anytime").
 """
 
 from __future__ import annotations

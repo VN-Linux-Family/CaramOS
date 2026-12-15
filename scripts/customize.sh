@@ -93,6 +93,9 @@ step_customize() {
         grep -q caramos-remove-application /usr/bin/mint-remove-application
         test -z "$(apt-mark showauto fcitx5)"
         grep -q "^NoDisplay=true" /usr/local/share/applications/org.fcitx.Fcitx5.desktop
+        # Software Manager is out of the menu: the App Center is the one place to get apps (migration
+        # 20261215140000_hide_software_manager).
+        grep -q "^NoDisplay=true" /usr/local/share/applications/mintinstall.desktop
         if [ "$MINT_EDITION" = xfce ]; then
             # Bản Xfce: panel CaramOS (Whisker menu, Góp ý & hỗ trợ) và Nemo làm trình quản lý tệp.
             test -f /etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml

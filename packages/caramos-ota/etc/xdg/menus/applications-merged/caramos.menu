@@ -13,6 +13,11 @@
 -->
 <Menu>
   <Name>Applications</Name>
+  <!-- Clearer Vietnamese names for three of the system's groups, in every Start menu at once (coordinator, 15/12):
+       Bổ trợ is Phụ kiện, Tùy thích Cài đặt, Quản lý Quản trị. A <DirectoryDir> merged here comes after the edition
+       menu's <DefaultDirectoryDirs/>, so its copies of those .directory files are found first; no file of another
+       package is replaced. -->
+  <DirectoryDir>/usr/share/caramos-ota/desktop-directories</DirectoryDir>
   <Menu>
     <Name>CaramOS</Name>
     <Directory>caramos.directory</Directory>

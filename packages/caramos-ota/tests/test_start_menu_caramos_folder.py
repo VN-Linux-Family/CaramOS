@@ -118,6 +118,77 @@ class CaramOSFolderTests(unittest.TestCase):
         self.assertIn("Education", entry["Categories"].split(";"))
         self.assertNotIn("X-CaramOS", entry["Categories"].split(";"))
 
+    def test_three_groups_get_clearer_vietnamese_names(self) -> None:
+        """Bổ trợ, Tùy thích and Quản lý (Mint's words) read oddly next to the new look's menus: caramos.menu's
+        <DirectoryDir> finds caramos-ota's copies of those groups' .directory files first, named Phụ kiện, Cài đặt and
+        Quản trị, on both editions, without replacing another package's file."""
+
+        renamed = ROOT / "usr/share/caramos-ota/desktop-directories"
+        want = {"cinnamon-utility.directory": "Phụ kiện", "cinnamon-settings.directory": "Cài đặt",
+                "cinnamon-settings-system.directory": "Quản trị", "xfce-accessories.directory": "Phụ kiện",
+                "xfce-settings.directory": "Cài đặt"}
+        self.assertEqual(set(want), {p.name for p in renamed.glob("*.directory")})
+        for name, vi in want.items():
+            with self.subTest(directory=name):
+                entry = desktop_entry(renamed / name)
+                self.assertEqual(vi, entry["Name[vi]"])
+                self.assertEqual("Directory", entry["Type"])
+        dirs = [element.text.strip() for element in ElementTree.parse(MENU).getroot().findall("DirectoryDir")]
+        self.assertEqual(["/usr/share/caramos-ota/desktop-directories"], dirs)
+
+        probe = subprocess.run([sys.executable, "-c", "import gi; gi.require_version('GMenu', '3.0')"],
+                               capture_output=True)
+        if probe.returncode != 0:
+            self.skipTest("GMenu 3.0 (gir1.2-gmenu-3.0) is not installed")
+        script = textwrap.dedent("""\
+            import gi
+            gi.require_version("GMenu", "3.0")
+            from gi.repository import GMenu
+            tree = GMenu.Tree.new("applications.menu", GMenu.TreeFlags.NONE)
+            tree.load_sync()
+            names = []
+            items = tree.get_root_directory().iter()
+            while (kind := items.next()) != GMenu.TreeItemType.INVALID:
+                if kind == GMenu.TreeItemType.DIRECTORY:
+                    names.append(items.get_directory().get_menu_id() + "=" + items.get_directory().get_name())
+            print("|".join(sorted(names)))
+            """)
+        groups = (("Accessories", "cinnamon-utility.directory", "Utility"),
+                  ("Preferences", "cinnamon-settings.directory", "Settings"),
+                  ("Administration", "cinnamon-settings-system.directory", "System"))
+        with tempfile.TemporaryDirectory() as tmp:
+            config, data, bin_dir = Path(tmp) / "config", Path(tmp) / "data", Path(tmp) / "bin"
+            (config / "menus/applications-merged").mkdir(parents=True)
+            # The edition's menu as Cinnamon's: its directories read before the merged files, its groups after them.
+            (config / "menus/applications-merged/caramos.menu").write_text(
+                MENU.read_text(encoding="utf-8").replace("/usr/share/caramos-ota/desktop-directories", str(renamed)),
+                encoding="utf-8")
+            (config / "menus/applications.menu").write_text(
+                '<!DOCTYPE Menu PUBLIC "-//freedesktop//DTD Menu 1.0//EN"\n'
+                ' "http://www.freedesktop.org/standards/menu-spec/1.0/menu.dtd">\n'
+                "<Menu><Name>Applications</Name><DefaultAppDirs/><DefaultDirectoryDirs/><DefaultMergeDirs/>"
+                + "".join(f"<Menu><Name>{n}</Name><Directory>{d}</Directory><Include><Category>{c}</Category>"
+                          "</Include></Menu>" for n, d, c in groups) + "</Menu>\n", encoding="utf-8")
+            (data / "applications").mkdir(parents=True)
+            (data / "desktop-directories").mkdir()
+            bin_dir.mkdir()
+            (bin_dir / "true-app").write_text("#!/bin/sh\n", encoding="utf-8")
+            (bin_dir / "true-app").chmod(0o755)
+            for n, d, c in groups:
+                (data / "desktop-directories" / d).write_text(
+                    f"[Desktop Entry]\nType=Directory\nName={n}\nName[vi]=Mint {n}\n", encoding="utf-8")
+                (data / f"applications/{c}.desktop").write_text(
+                    f"[Desktop Entry]\nType=Application\nName={c}\nExec=true-app\nCategories={c};\n",
+                    encoding="utf-8")
+            environ = dict(os.environ, XDG_CONFIG_DIRS=str(config), XDG_DATA_DIRS=str(data),
+                           XDG_CONFIG_HOME=str(Path(tmp) / "home-config"), XDG_DATA_HOME=str(Path(tmp) / "home-data"),
+                           XDG_MENU_PREFIX="", LANG="vi_VN.UTF-8", LANGUAGE="vi", LC_ALL="",
+                           PATH=f"{bin_dir}:{os.environ.get('PATH', '/usr/bin:/bin')}")
+            result = subprocess.run([sys.executable, "-c", script], env=environ, capture_output=True, text=True,
+                                    timeout=60)
+            self.assertEqual(0, result.returncode, result.stderr)
+            self.assertEqual("Accessories=Phụ kiện|Administration=Quản trị|Preferences=Cài đặt", result.stdout.strip())
+
     def test_later_apps_can_join_by_category(self) -> None:
         _names, categories = included()
         self.assertEqual({"X-CaramOS"}, categories)

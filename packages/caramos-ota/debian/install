@@ -13,6 +13,7 @@ usr/share/caramos-ota/slideshow usr/share/caramos-ota/
 usr/share/caramos-ota/driver-check usr/share/caramos-ota/
 usr/share/caramos-ota/applets usr/share/caramos-ota/
 usr/share/caramos-ota/keys usr/share/caramos-ota/
+usr/share/caramos-ota/desktop-directories usr/share/caramos-ota/
 usr/share/caramos-ota/applets/caramos-control-center@caramos usr/share/cinnamon/applets/
 usr/share/caramos-ota/applets/caramos-help@caramos usr/share/cinnamon/applets/
 usr/share/caramos-ota/applets/caramos-printers@caramos usr/share/cinnamon/applets/

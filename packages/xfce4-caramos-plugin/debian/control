@@ -17,6 +17,7 @@ Build-Depends: debhelper-compat (= 13),
                pkgconf,
                python3,
                xauth,
+               xfconf,
                xvfb
 Rules-Requires-Root: no
 Standards-Version: 4.6.2

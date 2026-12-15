@@ -7,7 +7,7 @@ icon-theme-name='Tela-circle-light'
 font-name='Be Vietnam Pro 11'
 background='/usr/share/backgrounds/caramos/default.png'
 draw-user-backgrounds=false
-cursor-theme-name='Bibata-Modern-Classic'
+cursor-theme-name='Bibata-Modern-Classic-CaramOS'
 cursor-theme-size=24
 
 [org.blueman.general]
@@ -32,7 +32,7 @@ name='Cinnamon-Delight'
 gtk-key-theme='Default'
 gtk-theme='Cinnamon-Delight'
 icon-theme='Tela-circle-light'
-cursor-theme='Bibata-Modern-Classic'
+cursor-theme='Bibata-Modern-Classic-CaramOS'
 font-name='Be Vietnam Pro 10'
 menus-have-icons=true
 clock-show-date=true
@@ -54,7 +54,7 @@ picture-options='zoom'
 [org.gnome.desktop.interface]
 gtk-theme='Cinnamon-Delight'
 icon-theme='Tela-circle-light'
-cursor-theme='Bibata-Modern-Classic'
+cursor-theme='Bibata-Modern-Classic-CaramOS'
 font-name='Be Vietnam Pro 10'
 document-font-name='Be Vietnam Pro 10'
 monospace-font-name='DejaVu Sans Mono 10'

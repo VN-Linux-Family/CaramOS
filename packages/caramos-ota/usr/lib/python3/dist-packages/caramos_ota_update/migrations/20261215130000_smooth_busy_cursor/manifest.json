@@ -1,0 +1,23 @@
+{
+  "schema": 2,
+  "unattended": "anytime",
+  "codename": "noble",
+  "channel": "stable",
+  "severity": "normal",
+  "size": "Con trỏ chuột (khoảng 1 MB)",
+  "size_en": "Mouse pointer (about 1 MB)",
+  "title": "Con trỏ chờ quay đều, không còn giật",
+  "summary": "Khi máy đang bận, vòng bốn màu của con trỏ chuột giờ quay đều một tốc độ thay vì co giãn rồi biến mất, nên không còn trông như bị giật.",
+  "title_en": "The busy pointer turns evenly",
+  "summary_en": "While the computer is busy, the pointer's four-colour wheel now turns at one speed instead of growing, shrinking and vanishing, so it no longer looks jerky.",
+  "release_notes_vi": [
+    "Con trỏ chờ (khi mở ứng dụng hoặc máy đang bận) giữ nguyên kiểu Bibata quen thuộc, nhưng bốn ô màu quay đều thay vì co giãn, nên không còn trông như vừa quay vừa giật.",
+    "Mọi cỡ con trỏ đều có, kể cả màn hình độ phân giải cao. Các con trỏ khác giữ nguyên.",
+    "Nếu bạn đã tự chọn một bộ con trỏ khác thì bộ đó được giữ nguyên. Khi máy tự cập nhật lúc bạn đang dùng, con trỏ mới có từ lần đăng nhập sau."
+  ],
+  "release_notes_en": [
+    "The busy pointer (while an app opens or the computer is busy) keeps the familiar Bibata look, but its four coloured slices turn evenly instead of growing and shrinking, so it no longer looks jerky.",
+    "Every pointer size has it, high-resolution screens included. The other pointers stay as they are.",
+    "If you chose another pointer set, it stays. When the computer updates itself while you use it, the new pointer shows from your next login."
+  ]
+}

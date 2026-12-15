@@ -720,7 +720,7 @@ MPRIS/player controls là `P2`:
 | GTK + khung cửa sổ | `Cinnamon-Delight` | `Cinnamon-Delight-Dark` |
 | Cinnamon (panel/menu) | `Cinnamon-Delight` + CSS 3 dock sáng | `Cinnamon-Delight-Dark` + CSS 3 dock tối |
 | Icon | `Tela-circle-light` (symbolic `#565656`) | `Tela-circle-dark` (symbolic `#aaaaaa`) |
-| Con trỏ | `Bibata-Modern-Classic` | `Bibata-Modern-Classic` |
+| Con trỏ | `Bibata-Modern-Classic-CaramOS` | `Bibata-Modern-Classic-CaramOS` |
 | `color-scheme` | `prefer-light` | `prefer-dark` |
 
 **Theme tối phải trông như Delight, không phải một theme khác.** `Cinnamon-Delight-Dark` được sinh bằng

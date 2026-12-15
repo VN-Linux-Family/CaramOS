@@ -1,0 +1,102 @@
+/*
+ * CaramOS launcher for the Xfce panel: the apps and their folders.
+ *
+ * Copyright (C) 2026 Vietnam Linux Family <developer@vietnamlinuxfamily.net>
+ *
+ * This program is free software; you can redistribute it and/or modify it under the terms of the GNU General
+ * Public License as published by the Free Software Foundation; either version 2 of the License, or (at your
+ * option) any later version.
+ *
+ * The system menu as garcon reads it (xfce-applications.menu with every file merged into it, CaramOS's caramos.menu
+ * among them), in plain structs: the launcher's folders in the menu's <Layout> order with CaramOS's first, and every
+ * app once for the search. Loading reads every .desktop file, so it runs in a thread (ln_model_load_async); the
+ * model is never changed after it is made and is shared by reference.
+ */
+
+#ifndef LN_MODEL_H
+#define LN_MODEL_H
+
+#include <gio/gio.h>
+
+G_BEGIN_DECLS
+
+typedef struct
+{
+  char *id;       /* desktop file id: firefox.desktop */
+  char *name;     /* as the menu shows it, in the session's language */
+  char *icon;     /* icon name or absolute path; may be NULL */
+  char *path;     /* the .desktop file, for launching */
+  char *hay;      /* ln_fold of the name, generic name, keywords and id: what the search looks in */
+  char *folded;   /* ln_fold of the name alone */
+  char *sort_key; /* g_utf8_collate_key of the name */
+  gboolean settings; /* a settings dialog: listed after the apps in a search */
+} LnApp;
+
+typedef struct
+{
+  char *id;         /* the .directory file's name without .directory: caramos, xfce-accessories */
+  char *name;
+  GPtrArray *apps;  /* LnApp, borrowed from the model's apps; sorted by name */
+} LnFolder;
+
+typedef struct
+{
+  gatomicrefcount ref;
+  GPtrArray *apps;    /* LnApp, owned; every app of the menu once, sorted by name */
+  GPtrArray *folders; /* LnFolder, owned; the menu's folders, CaramOS's first; none is empty */
+  GHashTable *by_id;  /* id -> LnApp, borrowed */
+  GObject *menu;      /* the GarconMenu it was read from: its "reload-required" signal says when to read it again */
+} LnModel;
+
+/* The folder CaramOS's own apps are in (caramos-ota's caramos.menu, Directory caramos.directory). */
+#define LN_CARAMOS_FOLDER "caramos"
+
+LnModel *ln_model_ref (LnModel *model);
+void ln_model_unref (LnModel *model);
+G_DEFINE_AUTOPTR_CLEANUP_FUNC (LnModel, ln_model_unref)
+
+/* Reads MENU_FILE (NULL: the session's applications menu, XDG_MENU_PREFIX + applications.menu) in a thread and
+ * calls back with the model, or NULL and an error. ln_model_load_finish returns a new reference. */
+void ln_model_load_async (const char *menu_file, GCancellable *cancellable, GAsyncReadyCallback callback,
+                          gpointer user_data);
+LnModel *ln_model_load_finish (GAsyncResult *result, GError **error);
+
+/* The same, without a thread (the tests). */
+LnModel *ln_model_load (const char *menu_file, GError **error);
+
+LnApp *ln_model_lookup (LnModel *model, const char *id);
+
+/* Text as the search compares it: no Vietnamese tone marks or other diacritics, đ as d, lower case. "Tệp" -> "tep",
+ * "Đồ họa" -> "do hoa". Free with g_free. */
+char *ln_fold (const char *text);
+
+/* The apps whose search text holds every word of QUERY (folded and split at spaces): names that start with the
+ * first word first, apps before settings dialogs, otherwise by name. A new array of borrowed LnApp; empty when
+ * nothing matches or QUERY is blank. */
+GPtrArray *ln_model_search (LnModel *model, const char *query);
+
+/* ---- "Mở gần đây": the apps the launcher opened, the last one first ---- */
+
+/* The ids in the state file (g_get_user_state_dir ()/caramos-launcher/recent, one per line); NULL when the file is
+ * missing. Free with g_strfreev. */
+char **ln_recent_read (void);
+
+/* Puts ID first in LIST (a new list without its old place, at most MAX ids). Free with g_strfreev. */
+char **ln_recent_push (const char *const *list, const char *id, guint max);
+
+/* Writes LIST to the state file without waiting. */
+void ln_recent_write_async (const char *const *list);
+
+/* The apps "Mở gần đây" falls back on, so that it is never empty, as on Cinnamon: the file manager (FILES, the
+ * default app of folders, else Nemo or Thunar), App Center, the web browser (BROWSER, the default handler of http,
+ * else Firefox) and the system settings; those the model shows (not missing, not NoDisplay or Hidden), each once, in
+ * that order. FILES and BROWSER may be NULL. Free with g_strfreev. */
+char **ln_default_apps (LnModel *model, const char *files, const char *browser);
+
+/* The apps to show: those of RECENT that the model has, then those of STARTERS, MAX in all, each once. A new array of
+ * borrowed LnApp. */
+GPtrArray *ln_recent_apps (LnModel *model, const char *const *recent, const char *const *starters, guint max);
+
+G_END_DECLS
+
+#endif

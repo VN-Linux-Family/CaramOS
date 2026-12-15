@@ -1,11 +1,53 @@
 # xfce4-caramos-plugin
 
-Plugin thanh tác vụ Xfce của CaramOS, đóng gói cho PPA. Trên CaramOS Xfce nó gồm hai plugin trong thanh tác vụ:
+Plugin thanh tác vụ Xfce của CaramOS, đóng gói cho PPA. Trên CaramOS Xfce nó gồm ba plugin trong thanh tác vụ:
 
 - `caramos-control-center`: Control Center trong đảo phải (giữa khay hệ thống và nút Góp ý & hỗ trợ), như applet
   Control Center của bản Cinnamon. Đồng hồ và lịch âm, nút mạng/âm lượng/pin, bảng điều khiển và ô hiện mức âm lượng
   đều nằm ở đây;
-- `caramos-show-desktop`: dải hẹp ở cuối thanh tác vụ để hiện màn hình nền.
+- `caramos-show-desktop`: dải hẹp ở cuối thanh tác vụ để hiện màn hình nền;
+- `caramos-launcher`: nút Start của giao diện CaramOS mới, mở bảng ứng dụng nổi giống launcher của bản Cinnamon.
+  Các giao diện khác vẫn dùng Whisker.
+
+## Bảng ứng dụng (caramos-launcher)
+
+Viết bằng C và GTK 3 (`src/launcher/`, dựng thành `libcaramos-launcher.so`), chạy trong thanh tác vụ như Control
+Center. Bảng nổi ở góc dưới bên trái, cách mép màn hình và thanh tác vụ 8 px, rộng 624, cao 656, bo góc 24:
+
+- ô tìm ở trên ("Tìm ứng dụng, cài đặt…"): tìm trên mọi ứng dụng, gõ không dấu vẫn ra ("tep" ra "Tệp"), tìm ngay
+  cả khi Lotus còn đang giữ chữ (preedit);
+- "Mở gần đây": năm ứng dụng mở gần nhất từ bảng này (`~/.local/state/caramos-launcher/recent`). Lần đầu lấy danh
+  sách gần đây của Whisker (`recent` của plugin). Hàng này không bao giờ trống: còn chỗ thì thêm Tệp tin, App Center,
+  trình duyệt mặc định (không có thì Firefox) và Cài đặt, ứng dụng nào chưa cài thì bỏ qua, không lặp lại;
+- mỗi nhóm trong menu (đọc bằng garcon, có cả `~/.config/menus/applications-merged`) là một thư mục, kể cả nhóm chỉ
+  có một ứng dụng. Thư mục CaramOS đứng đầu, các thư mục khác theo thứ tự `<Layout>` của menu. Bấm vào thì thư mục
+  mở ngay trong bảng, có mũi tên quay lại.
+
+Phím: mũi tên để chọn, Enter để mở, Tab qua lại giữa ô tìm và lưới, Esc xóa chữ đang tìm, rồi lùi một cấp, rồi đóng.
+Super (Alt+F1) mở và đóng bảng.
+
+Màu theo giao diện sáng/tối của GTK (`data/launcher.css`). Bảng trong mờ khi xfwm4 bật compositor, không có
+compositor thì đặc.
+
+Menu được đọc trong một luồng riêng lúc thanh tác vụ khởi động và đọc lại khi có ứng dụng cài thêm hoặc gỡ đi. Cửa sổ
+dựng sẵn và giữ lại giữa các lần mở; biểu tượng nạp sẵn sau khi đọc menu vài giây.
+
+### Bật, tắt
+
+Lệnh `caramos-launcher` (cài vào `/usr/bin`):
+
+```bash
+caramos-launcher                 # mở/đóng bảng; không có bảng trên thanh tác vụ thì mở Whisker
+caramos-launcher --use launcher  # nút Start thành bảng ứng dụng (giao diện CaramOS)
+caramos-launcher --use whisker   # nút Start thành Whisker như cũ
+caramos-launcher --status        # in "launcher" hoặc "whisker"
+```
+
+`--use` đổi kiểu plugin của nút Start (`/plugins/plugin-N` trong kênh `xfce4-panel`, giữ nguyên số và các thiết lập
+như `button-icon`) lúc thanh tác vụ đang tắt, rồi mở lại thanh tác vụ. Phím `<Alt>F1` (`xfce4-keyboard-shortcuts`)
+được trỏ sang lệnh tương ứng nếu nó đang chạy một trong hai lệnh. Whisker vẫn cài sẵn.
+
+Bản dịch của bảng nằm trong gói này (`po/`, domain `caramos-launcher`), xem `po/README.md`.
 
 ## Control Center viết bằng C
 
@@ -35,7 +77,7 @@ make upload   # ký và đưa lên ppa:vietnamlinuxfamily/caram-os
 ```
 
 Thư viện cần để dựng (đã ghi trong `debian/control`): `libgtk-3-dev libxfce4panel-2.0-dev libxfconf-0-dev libnm-dev
-libpulse-dev libxrandr-dev libjson-glib-dev libx11-dev gettext`. Test cần thêm `xvfb xauth dbus dbus-x11 xfconf
+libpulse-dev libxrandr-dev libjson-glib-dev libx11-dev libgarcon-1-dev gettext`. Test cần thêm `xvfb xauth dbus dbus-x11 xfconf
 python3`.
 
 Chạy test (cần một màn hình; không có `DISPLAY` thì test màn hình tự bỏ qua; test cần pulseaudio cũng bỏ qua nếu

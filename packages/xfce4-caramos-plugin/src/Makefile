@@ -3,7 +3,9 @@ PKG_CONFIG ?= pkg-config
 PACKAGES := libxfce4panel-2.0 gtk+-3.0 x11
 # Everything the Control Center will use; --as-needed (debian/rules) drops what stays unused.
 CC_PACKAGES := libxfce4panel-2.0 gtk+-3.0 libxfconf-0 libnm libpulse libpulse-mainloop-glib xrandr x11 json-glib-1.0
-PLUGINS := caramos-control-center caramos-show-desktop
+# The launcher (the CaramOS look's Start button) reads the system menu with garcon.
+LN_PACKAGES := libxfce4panel-2.0 gtk+-3.0 libxfconf-0 garcon-1
+PLUGINS := caramos-control-center caramos-show-desktop caramos-launcher
 MULTIARCH ?= $(shell dpkg-architecture -qDEB_HOST_MULTIARCH 2>/dev/null || $(CC) -print-multiarch)
 PLUGINDIR := /usr/lib/$(MULTIARCH)/xfce4/panel/plugins
 DESKTOPDIR := /usr/share/xfce4/panel/plugins
@@ -11,6 +13,10 @@ DATADIR := /usr/share/xfce4-caramos-plugin
 
 CC_SOURCES := $(sort $(wildcard control-center/*.c))
 CC_OBJECTS := $(CC_SOURCES:.c=.o)
+LN_SOURCES := $(sort $(wildcard launcher/*.c))
+LN_OBJECTS := $(LN_SOURCES:.c=.o)
+# The launcher's words in Vietnamese (domain caramos-launcher, ../po).
+LOCALES := vi
 
 CFLAGS ?= -O2 -g
 override CFLAGS += -Wall -Wextra -Wno-unused-parameter -ffp-contract=off -fPIC
@@ -28,11 +34,19 @@ control-center/%.o: override CFLAGS += $(shell $(PKG_CONFIG) --cflags $(CC_PACKA
 control-center/%.o: control-center/%.c
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(DEPFLAGS) -c -o $@ $<
 
+libcaramos-launcher.so: override CFLAGS += $(shell $(PKG_CONFIG) --cflags $(LN_PACKAGES))
+libcaramos-launcher.so: $(LN_OBJECTS)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -shared -o $@ $^ $(LDFLAGS) $(shell $(PKG_CONFIG) --libs $(LN_PACKAGES)) -lm
+
+launcher/%.o: override CFLAGS += $(shell $(PKG_CONFIG) --cflags $(LN_PACKAGES))
+launcher/%.o: launcher/%.c
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(DEPFLAGS) -c -o $@ $<
+
 libcaramos-show-desktop.so: caramos-show-desktop.c
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(shell $(PKG_CONFIG) --cflags $(PACKAGES)) -shared -o $@ $< $(LDFLAGS) \
 	  $(shell $(PKG_CONFIG) --libs $(PACKAGES))
 
--include $(CC_OBJECTS:.o=.d)
+-include $(CC_OBJECTS:.o=.d) $(LN_OBJECTS:.o=.d)
 
 # The unit tests live in ../tests (see the variables at the top of ../tests/Makefile).
 check:
@@ -49,9 +63,15 @@ install: all
 	done
 	install -D -m644 ../data/style.css $(DESTDIR)$(DATADIR)/style.css
 	install -D -m644 ../data/reset.css $(DESTDIR)$(DATADIR)/reset.css
+	install -D -m644 ../data/launcher.css $(DESTDIR)$(DATADIR)/launcher.css
+	install -D -m755 caramos-launcher $(DESTDIR)/usr/bin/caramos-launcher
+	for lang in $(LOCALES); do \
+	  install -d $(DESTDIR)/usr/share/locale/$$lang/LC_MESSAGES && \
+	  msgfmt --check -o $(DESTDIR)/usr/share/locale/$$lang/LC_MESSAGES/caramos-launcher.mo ../po/$$lang.po || exit 1; \
+	done
 
 clean:
-	rm -f $(PLUGINS:%=lib%.so) $(CC_OBJECTS) $(CC_OBJECTS:.o=.d)
+	rm -f $(PLUGINS:%=lib%.so) $(CC_OBJECTS) $(CC_OBJECTS:.o=.d) $(LN_OBJECTS) $(LN_OBJECTS:.o=.d)
 	$(MAKE) -C ../tests clean
 
 .PHONY: all check check-asan install clean

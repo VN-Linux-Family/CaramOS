@@ -1,0 +1,392 @@
+/*
+ * CaramOS launcher for the Xfce panel: tests of the launcher window (views, keys, search, Vietnamese typing).
+ *
+ * Copyright (C) 2026 Vietnam Linux Family <developer@vietnamlinuxfamily.net>
+ *
+ * This program is free software; you can redistribute it and/or modify it under the terms of the GNU General
+ * Public License as published by the Free Software Foundation; either version 2 of the License, or (at your
+ * option) any later version.
+ *
+ * The apps are fixtures/launcher/test.menu (names in Vietnamese, see test-launcher-model.c); nothing is started (a launch hook records the app). Keys
+ * are sent to the window as the X server would send them while the launcher holds the keyboard. A display is needed
+ * (Xvfb in `make check`); without one the program exits 77.
+ */
+
+#include <garcon/garcon.h>
+#include <gdk/gdkkeysyms.h>
+#include <glib/gstdio.h>
+#include <gtk/gtk.h>
+#include <string.h>
+
+#include "ln-window.h"
+
+#ifndef FIXTURES_DIR
+#error "the tests Makefile passes -DFIXTURES_DIR"
+#endif
+
+typedef struct
+{
+  LnWindow *window;
+  LnModel *model;
+  char *launched;
+  int opened, closed;
+} Fixture;
+
+static gboolean
+on_launch (const LnApp *app, gpointer data)
+{
+  Fixture *f = data;
+
+  g_free (f->launched);
+  f->launched = g_strdup (app->id);
+  return TRUE;
+}
+
+static void
+on_open_changed (gboolean open, gpointer data)
+{
+  Fixture *f = data;
+
+  if (open)
+    f->opened++;
+  else
+    f->closed++;
+}
+
+static void
+setup (Fixture *f, gconstpointer data)
+{
+  g_autofree char *path = g_build_filename (FIXTURES_DIR, "launcher", "test.menu", NULL);
+  g_autoptr (GError) error = NULL;
+  const char *seed[] = { "calc.desktop", "gone.desktop", NULL };
+  g_autofree char *recent = g_build_filename (g_get_user_state_dir (), "caramos-launcher", "recent", NULL);
+
+  /* Every test starts as a new account: what an earlier test started is forgotten. */
+  g_remove (recent);
+  f->model = ln_model_load (path, &error);
+  g_assert_no_error (error);
+  f->window = ln_window_new ();
+  ln_window_set_launch_hook (f->window, on_launch, f);
+  ln_window_on_open_changed (f->window, on_open_changed, f);
+  ln_window_set_recent_seed (f->window, seed);
+  ln_window_set_model (f->window, f->model);
+}
+
+static void
+teardown (Fixture *f, gconstpointer data)
+{
+  ln_window_free (f->window);
+  ln_model_unref (f->model);
+  g_free (f->launched);
+}
+
+static void
+flush (void)
+{
+  while (gtk_events_pending ())
+    gtk_main_iteration ();
+}
+
+static void
+key (Fixture *f, guint keyval, GdkModifierType state)
+{
+  GtkWidget *widget = ln_window_get_widget (f->window);
+  GdkEvent *event = gdk_event_new (GDK_KEY_PRESS);
+  GdkDisplay *display = gtk_widget_get_display (widget);
+
+  event->key.window = g_object_ref (gtk_widget_get_window (widget));
+  event->key.keyval = keyval;
+  event->key.state = state;
+  event->key.time = GDK_CURRENT_TIME;
+  gdk_event_set_device (event, gdk_seat_get_keyboard (gdk_display_get_default_seat (display)));
+  gtk_widget_event (widget, event);
+  gdk_event_free (event);
+  flush ();
+}
+
+/* A launch saves "Mở gần đây" in the background: waits until the file starts with ID, so that no write is left over
+ * for the next test. */
+static void
+wait_recent (const char *id)
+{
+  for (int i = 0; i < 300; i++)
+    {
+      g_auto (GStrv) now = NULL;
+
+      flush ();
+      now = ln_recent_read ();
+      if (now != NULL && now[0] != NULL && g_str_equal (now[0], id))
+        return;
+      g_usleep (10000);
+    }
+  g_assert_not_reached ();
+}
+
+static GtkWidget *
+tile (Fixture *f, guint index)
+{
+  GPtrArray *tiles = ln_window_get_tiles (f->window);
+
+  g_assert_cmpuint (index, <, tiles->len);
+  return tiles->pdata[index];
+}
+
+static const char *
+tile_id (Fixture *f, guint index)
+{
+  LnApp *app = g_object_get_data (G_OBJECT (tile (f, index)), "ln-app");
+  LnFolder *folder = g_object_get_data (G_OBJECT (tile (f, index)), "ln-folder");
+
+  return app != NULL ? app->id : folder->id;
+}
+
+static void
+open_it (Fixture *f)
+{
+  ln_window_show (f->window, NULL, GDK_CURRENT_TIME);
+  flush ();
+  g_assert_true (ln_window_is_open (f->window));
+}
+
+static void
+type (Fixture *f, const char *text)
+{
+  gtk_entry_set_text (GTK_ENTRY (ln_window_get_entry (f->window)), text);
+  ln_window_flush_search (f->window);
+}
+
+/* Home: "Mở gần đây" (the seed's apps the menu has, then Files, App Center, the browser and the settings: never
+ * empty), then every folder, CaramOS's first; a folder tile has the first four icons of its apps. */
+static void
+test_home (Fixture *f, gconstpointer data)
+{
+  GtkWidget *widget = ln_window_get_widget (f->window);
+  int width, height;
+
+  open_it (f);
+  g_assert_cmpint (f->opened, ==, 1);
+  g_assert_cmpint (ln_window_get_view (f->window), ==, LN_VIEW_HOME);
+  g_assert_cmpuint (ln_window_get_tiles (f->window)->len, ==, LN_RECENT + 4);
+  g_assert_cmpstr (tile_id (f, 0), ==, "calc.desktop");
+  g_assert_cmpstr (tile_id (f, 1), ==, "nemo.desktop");
+  g_assert_cmpstr (tile_id (f, 2), ==, "caramos-app-center.desktop");
+  /* tile 3: the build machine's default browser, else Firefox */
+  g_assert_cmpstr (tile_id (f, 4), ==, "xfce-settings-manager.desktop");
+  g_assert_cmpstr (tile_id (f, 5), ==, "caramos");
+  g_assert_cmpstr (tile_id (f, 8), ==, "xfce-office");
+  g_assert_cmpint (ln_window_get_selected (f->window), ==, -1);
+  /* 624 x 656, as on Cinnamon. */
+  gtk_window_get_size (GTK_WINDOW (widget), &width, &height);
+  g_assert_cmpint (width, ==, LN_WIDTH);
+  g_assert_cmpint (height, <=, LN_HEIGHT);
+  {
+    g_autoptr (GList) children = NULL;
+    GtkWidget *box = gtk_bin_get_child (GTK_BIN (tile (f, 5)));
+    GtkWidget *plate;
+
+    children = gtk_container_get_children (GTK_CONTAINER (box));
+    plate = children->data;
+    g_assert_true (GTK_IS_GRID (plate));
+    g_assert_true (gtk_style_context_has_class (gtk_widget_get_style_context (plate), "caramos-ln-folder"));
+    g_list_free (g_steal_pointer (&children));
+    children = gtk_container_get_children (GTK_CONTAINER (plate));
+    g_assert_cmpuint (g_list_length (children), ==, 2); /* CaramOS's folder has two apps */
+  }
+  ln_window_hide (f->window);
+  g_assert_false (ln_window_is_open (f->window));
+  g_assert_cmpint (f->closed, ==, 1);
+}
+
+/* Arrows choose tiles (the first key only the first tile), across "Mở gần đây" and the folders; Enter opens a folder
+ * inside the launcher; Esc goes back one level, then closes. */
+static void
+test_keys_and_folders (Fixture *f, gconstpointer data)
+{
+  open_it (f);
+  key (f, GDK_KEY_Down, 0);
+  g_assert_cmpint (ln_window_get_selected (f->window), ==, 0);
+  key (f, GDK_KEY_Down, 0);
+  g_assert_cmpint (ln_window_get_selected (f->window), ==, 5);
+  g_assert_true (gtk_style_context_has_class (gtk_widget_get_style_context (tile (f, 5)), "selected"));
+  key (f, GDK_KEY_Right, 0);
+  g_assert_cmpint (ln_window_get_selected (f->window), ==, 6);
+  key (f, GDK_KEY_Up, 0);
+  g_assert_cmpint (ln_window_get_selected (f->window), ==, 1);
+  key (f, GDK_KEY_Left, 0);
+  g_assert_cmpint (ln_window_get_selected (f->window), ==, 0);
+  key (f, GDK_KEY_Left, 0);
+  g_assert_cmpint (ln_window_get_selected (f->window), ==, 0);
+  key (f, GDK_KEY_Down, 0);
+  key (f, GDK_KEY_Right, 0);
+  key (f, GDK_KEY_Right, 0);
+  g_assert_cmpstr (tile_id (f, ln_window_get_selected (f->window)), ==, "xfce-accessories");
+  key (f, GDK_KEY_Return, 0);
+  g_assert_cmpint (ln_window_get_view (f->window), ==, LN_VIEW_FOLDER);
+  g_assert_cmpstr (ln_window_get_title (f->window), ==, "Phụ kiện");
+  g_assert_cmpuint (ln_window_get_tiles (f->window)->len, ==, 4);
+  g_assert_cmpint (ln_window_get_selected (f->window), ==, -1);
+  key (f, GDK_KEY_Escape, 0);
+  g_assert_cmpint (ln_window_get_view (f->window), ==, LN_VIEW_HOME);
+  g_assert_true (ln_window_is_open (f->window));
+  key (f, GDK_KEY_Escape, 0);
+  g_assert_false (ln_window_is_open (f->window));
+
+  /* Backspace with nothing to delete backs out of a folder too; a one-app folder is a folder. */
+  open_it (f);
+  key (f, GDK_KEY_Down, 0);
+  key (f, GDK_KEY_Down, 0);
+  for (int i = 0; i < 3; i++)
+    key (f, GDK_KEY_Right, 0);
+  key (f, GDK_KEY_KP_Enter, 0);
+  g_assert_cmpstr (ln_window_get_title (f->window), ==, "Văn phòng");
+  g_assert_cmpuint (ln_window_get_tiles (f->window)->len, ==, 1);
+  key (f, GDK_KEY_BackSpace, 0);
+  g_assert_cmpint (ln_window_get_view (f->window), ==, LN_VIEW_HOME);
+
+  /* Tab moves between the search box and the grid. */
+  key (f, GDK_KEY_Tab, 0);
+  g_assert_cmpint (ln_window_get_selected (f->window), ==, 0);
+  key (f, GDK_KEY_ISO_Left_Tab, GDK_SHIFT_MASK);
+  g_assert_cmpint (ln_window_get_selected (f->window), ==, -1);
+
+  /* Enter on an app starts it and closes the launcher; it then comes first in "Mở gần đây". */
+  key (f, GDK_KEY_Tab, 0);
+  key (f, GDK_KEY_Return, 0);
+  g_assert_cmpstr (f->launched, ==, "calc.desktop");
+  g_assert_false (ln_window_is_open (f->window));
+  wait_recent ("calc.desktop");
+
+  /* The Start menu's shortcut (Alt+F1, which Super sends) closes it. */
+  open_it (f);
+  key (f, GDK_KEY_F1, GDK_MOD1_MASK);
+  g_assert_false (ln_window_is_open (f->window));
+}
+
+/* Typing searches every app; Enter starts the first; Esc empties the box, then closes. */
+static void
+test_search (Fixture *f, gconstpointer data)
+{
+  open_it (f);
+  type (f, "tep");
+  g_assert_cmpint (ln_window_get_view (f->window), ==, LN_VIEW_SEARCH);
+  g_assert_cmpuint (ln_window_get_tiles (f->window)->len, ==, 3);
+  g_assert_cmpint (ln_window_get_selected (f->window), ==, 0);
+  /* Left and right move the caret while nothing is chosen with the keys... the first result is chosen already, so
+   * the grid takes them. */
+  key (f, GDK_KEY_Right, 0);
+  g_assert_cmpint (ln_window_get_selected (f->window), ==, 1);
+  key (f, GDK_KEY_Escape, 0);
+  g_assert_cmpstr (gtk_entry_get_text (GTK_ENTRY (ln_window_get_entry (f->window))), ==, "");
+  g_assert_cmpint (ln_window_get_view (f->window), ==, LN_VIEW_HOME);
+  g_assert_true (ln_window_is_open (f->window));
+
+  type (f, "khong co gi");
+  g_assert_cmpuint (ln_window_get_tiles (f->window)->len, ==, 0);
+  key (f, GDK_KEY_Return, 0);
+  g_assert_null (f->launched);
+
+  type (f, "đồ họa");
+  g_assert_cmpuint (ln_window_get_tiles (f->window)->len, ==, 1);
+  key (f, GDK_KEY_Return, 0);
+  g_assert_cmpstr (f->launched, ==, "drawing.desktop");
+  g_assert_false (ln_window_is_open (f->window));
+  wait_recent ("drawing.desktop");
+
+  /* Closed, it goes back to the home view with an empty box. */
+  open_it (f);
+  g_assert_cmpint (ln_window_get_view (f->window), ==, LN_VIEW_HOME);
+  g_assert_cmpstr (gtk_entry_get_text (GTK_ENTRY (ln_window_get_entry (f->window))), ==, "");
+  /* The app just started is first in "Mở gần đây". */
+  g_assert_cmpstr (tile_id (f, 0), ==, "drawing.desktop");
+  g_assert_cmpstr (tile_id (f, 1), ==, "calc.desktop");
+}
+
+/* Lotus keeps the word being typed as preedit, outside the entry's text: the search follows it. */
+static void
+test_preedit (Fixture *f, gconstpointer data)
+{
+  GtkWidget *entry = ln_window_get_entry (f->window);
+  g_autoptr (GPtrArray) te = ln_model_search (f->model, "te");
+
+  open_it (f);
+  g_signal_emit_by_name (entry, "preedit-changed", "tệ");
+  ln_window_flush_search (f->window);
+  g_assert_cmpint (ln_window_get_view (f->window), ==, LN_VIEW_SEARCH);
+  g_assert_cmpuint (te->len, >, 3);
+  g_assert_cmpuint (ln_window_get_tiles (f->window)->len, ==, te->len);
+  /* The word committed: the text holds it, the preedit is empty. */
+  g_signal_emit_by_name (entry, "preedit-changed", "");
+  gtk_entry_set_text (GTK_ENTRY (entry), "tệp");
+  ln_window_flush_search (f->window);
+  g_assert_cmpuint (ln_window_get_tiles (f->window)->len, ==, 3);
+  /* Text and preedit together: "bảng" then "tí" being typed. */
+  gtk_entry_set_text (GTK_ENTRY (entry), "bảng ");
+  g_signal_emit_by_name (entry, "preedit-changed", "tí");
+  ln_window_flush_search (f->window);
+  g_assert_cmpuint (ln_window_get_tiles (f->window)->len, ==, 1);
+  g_assert_cmpstr (tile_id (f, 0), ==, "calc.desktop");
+  /* Esc drops the preedit too. */
+  key (f, GDK_KEY_Escape, 0);
+  g_assert_cmpint (ln_window_get_view (f->window), ==, LN_VIEW_HOME);
+}
+
+/* The look: light or dark, translucent or opaque, as classes on the window that launcher.css reads. */
+static void
+test_look (Fixture *f, gconstpointer data)
+{
+  GtkStyleContext *context = gtk_widget_get_style_context (ln_window_get_widget (f->window));
+
+  ln_window_set_look (f->window, TRUE, FALSE);
+  g_assert_true (gtk_style_context_has_class (context, "dark"));
+  g_assert_false (gtk_style_context_has_class (context, "opaque"));
+  ln_window_set_look (f->window, FALSE, TRUE);
+  g_assert_false (gtk_style_context_has_class (context, "dark"));
+  g_assert_true (gtk_style_context_has_class (context, "opaque"));
+  open_it (f);
+  ln_window_hide (f->window);
+}
+
+/* A menu read again (an app installed): the launcher shows the new apps, the old tiles are gone. */
+static void
+test_new_model (Fixture *f, gconstpointer data)
+{
+  g_autofree char *path = g_build_filename (FIXTURES_DIR, "launcher", "test.menu", NULL);
+  g_autoptr (LnModel) again = ln_model_load (path, NULL);
+
+  open_it (f);
+  type (f, "tep");
+  ln_window_set_model (f->window, again);
+  g_assert_false (ln_window_is_open (f->window));
+  open_it (f);
+  g_assert_cmpint (ln_window_get_view (f->window), ==, LN_VIEW_HOME);
+  g_assert_cmpuint (ln_window_get_tiles (f->window)->len, ==, LN_RECENT + 4);
+}
+
+int
+main (int argc, char **argv)
+{
+  g_autofree char *state = g_dir_make_tmp ("ln-test-XXXXXX", NULL);
+
+  g_setenv ("XDG_STATE_HOME", state, TRUE);
+  g_setenv ("XDG_CONFIG_HOME", state, TRUE);
+  g_setenv ("XDG_DATA_HOME", state, TRUE);
+  /* The icons, pixbuf loaders and MIME data of the system; the menu has its apps from its own folder. */
+  g_setenv ("XDG_CONFIG_DIRS", FIXTURES_DIR "/launcher", TRUE);
+  g_setenv ("CARAMOS_LN_DATADIR", DATA_DIR, TRUE);
+  if (g_getenv ("DISPLAY") == NULL || !gtk_init_check (&argc, &argv))
+    {
+      g_print ("no display: skipped\n");
+      return 77;
+    }
+  garcon_set_environment ("XFCE");
+  ln_style_load ();
+  g_test_init (&argc, &argv, NULL);
+#define ADD(path, func) g_test_add ("/launcher-window/" path, Fixture, NULL, setup, func, teardown)
+  ADD ("home", test_home);
+  ADD ("keys-and-folders", test_keys_and_folders);
+  ADD ("search", test_search);
+  ADD ("preedit", test_preedit);
+  ADD ("look", test_look);
+  ADD ("new-model", test_new_model);
+  return g_test_run ();
+}

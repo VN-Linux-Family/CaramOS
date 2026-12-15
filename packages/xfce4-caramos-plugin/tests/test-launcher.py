@@ -1,0 +1,120 @@
+#!/usr/bin/env python3
+"""Checks of the launcher that need nothing built: its style sheet, its words, its command and its .desktop file.
+
+- Every selector of launcher.css starts with .caramos-ln-window (or window.caramos-ln-window): GTK applies the sheet to the whole panel process
+  (the Whisker menu and every other plugin too).
+- Every _() string of src/launcher/ is in po/caramos-launcher.pot and translated in po/vi.po; nothing says "máy này".
+- caramos-launcher is valid sh and answers --help without a session.
+"""
+
+import re
+import shutil
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from importlib import import_module  # noqa: E402
+
+selectors = import_module("test-css-scope").selectors
+
+
+def po_entries(text):
+    """msgid -> msgstr of a .po/.pot file, the header and obsolete entries left out."""
+    entries = {}
+    for block in re.split(r"\n\s*\n", text):
+        if block.lstrip().startswith("#~"):
+            continue
+        fields = {}
+        key = None
+        for line in block.splitlines():
+            match = re.match(r'(msgid|msgstr)\s+"(.*)"$', line)
+            if match:
+                key = match.group(1)
+                fields[key] = match.group(2)
+            elif key and re.match(r'\s*".*"$', line):
+                fields[key] += line.strip()[1:-1]
+        if fields.get("msgid"):
+            entries[fields["msgid"]] = fields.get("msgstr", "")
+    return entries
+
+
+def source_strings():
+    found = set()
+    for path in sorted((ROOT / "src" / "launcher").glob("*.c")):
+        text = path.read_text(encoding="utf-8")
+        found.update(re.findall(r'\b_\s*\(\s*"((?:[^"\\]|\\.)*)"\s*\)', text))
+    return found
+
+
+class LauncherCssTests(unittest.TestCase):
+    def test_every_selector_is_the_launchers(self):
+        found = selectors((ROOT / "data" / "launcher.css").read_text(encoding="utf-8"))
+        self.assertTrue(found)
+        for selector in found:
+            first = re.split(r"\s*[\s>+~]\s*", selector)[0]
+            self.assertRegex(first, r"^[a-z]*\.caramos-ln-window(?![\w-])", selector)
+
+
+class LauncherButtonCssTests(unittest.TestCase):
+    """The Start button's own CSS (ln-plugin.c) applies to the whole panel at the application's priority: it may only
+    touch the launcher's button, and it must keep it round."""
+
+    def test_only_the_launchers_button(self):
+        source = (ROOT / "src" / "launcher" / "ln-plugin.c").read_text(encoding="utf-8")
+        block = re.search(r"BUTTON_CSS\[\] =\s*((?:\s*\"[^\n]*\"\n?)+);", source)
+        self.assertIsNotNone(block)
+        css = "".join(re.findall(r'"((?:[^"\\]|\\.)*)"', block.group(1)))
+        found = selectors(css)
+        self.assertTrue(found)
+        for selector in found:
+            self.assertRegex(selector, r"^#caramos-launcher-button(:[a-z]+)?$", selector)
+        self.assertIn("border-radius: 999px", css)
+        self.assertIn("background-image: none", css)
+
+
+class LauncherWordsTests(unittest.TestCase):
+    def test_template_matches_the_code(self):
+        template = po_entries((ROOT / "po" / "caramos-launcher.pot").read_text(encoding="utf-8"))
+        self.assertEqual(set(template), source_strings())
+
+    def test_every_word_is_translated(self):
+        vi = po_entries((ROOT / "po" / "vi.po").read_text(encoding="utf-8"))
+        for msgid in source_strings():
+            self.assertIn(msgid, vi)
+            self.assertTrue(vi[msgid], msgid)
+
+    def test_no_may_nay(self):
+        for path in [ROOT / "po" / "vi.po", ROOT / "src" / "caramos-launcher.desktop", ROOT / "src" / "caramos-launcher"]:
+            self.assertNotIn("máy này", path.read_text(encoding="utf-8").lower(), path.name)
+
+    @unittest.skipUnless(shutil.which("msgfmt"), "no msgfmt")
+    def test_vi_po_compiles(self):
+        subprocess.run(["msgfmt", "--check", "-o", "/dev/null", str(ROOT / "po" / "vi.po")], check=True)
+
+
+class LauncherCommandTests(unittest.TestCase):
+    COMMAND = ROOT / "src" / "caramos-launcher"
+
+    def test_valid_sh(self):
+        subprocess.run(["sh", "-n", str(self.COMMAND)], check=True)
+
+    def test_help(self):
+        out = subprocess.run(["sh", str(self.COMMAND), "--help"], check=True, capture_output=True, text=True).stdout
+        for word in ("--use launcher", "--use whisker", "--status"):
+            self.assertIn(word, out)
+
+    def test_unknown_option_fails(self):
+        result = subprocess.run(["sh", str(self.COMMAND), "--nope"], capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+
+    def test_desktop_file(self):
+        text = (ROOT / "src" / "caramos-launcher.desktop").read_text(encoding="utf-8")
+        self.assertIn("X-XFCE-Module=caramos-launcher\n", text)
+        self.assertIn("X-XFCE-Internal=true\n", text)
+
+
+if __name__ == "__main__":
+    sys.exit(unittest.main())

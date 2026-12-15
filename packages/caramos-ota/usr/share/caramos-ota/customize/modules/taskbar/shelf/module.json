@@ -105,6 +105,155 @@
       "swatches": true
     },
     {
+      "key": "transparency",
+      "type": "int",
+      "label": {
+        "vi": "Độ trong suốt",
+        "en": "Transparency"
+      },
+      "default": {
+        "light": 18,
+        "dark": 22
+      },
+      "min": 0,
+      "max": 90,
+      "unit": "%"
+    },
+    {
+      "key": "pill_color",
+      "type": "color",
+      "label": {
+        "vi": "Màu các viên ngày giờ và trạng thái",
+        "en": "Colour of the date and status pills"
+      },
+      "default": "auto",
+      "auto": true,
+      "swatches": true,
+      "tone": {
+        "light": "#d8e3db",
+        "dark": "#2b322d"
+      }
+    },
+    {
+      "key": "indicator",
+      "type": "choice",
+      "label": {
+        "vi": "Dấu ứng dụng đang mở",
+        "en": "Open app marker"
+      },
+      "default": "pill",
+      "choices": [
+        {
+          "value": "pill",
+          "label": {
+            "vi": "Gạch",
+            "en": "Line"
+          }
+        },
+        {
+          "value": "dot",
+          "label": {
+            "vi": "Chấm",
+            "en": "Dot"
+          }
+        },
+        {
+          "value": "none",
+          "label": {
+            "vi": "Không",
+            "en": "None"
+          }
+        }
+      ]
+    },
+    {
+      "key": "active_color",
+      "type": "color",
+      "label": {
+        "vi": "Màu nền ứng dụng đang dùng",
+        "en": "Behind the app in use"
+      },
+      "default": "auto",
+      "auto": true,
+      "swatches": true,
+      "tone": {
+        "light": "#d8e3db",
+        "dark": "#2b322d"
+      }
+    },
+    {
+      "key": "fg",
+      "type": "color",
+      "label": {
+        "vi": "Màu chữ và biểu tượng",
+        "en": "Text and icon colour"
+      },
+      "default": "auto",
+      "auto": true,
+      "swatches": "text",
+      "advanced": true
+    },
+    {
+      "key": "border",
+      "type": "choice",
+      "label": {
+        "vi": "Viền",
+        "en": "Outline"
+      },
+      "default": "auto",
+      "advanced": true,
+      "choices": [
+        {
+          "value": "auto",
+          "label": {
+            "vi": "Như kiểu kệ",
+            "en": "As the shelf style"
+          }
+        },
+        {
+          "value": "none",
+          "label": {
+            "vi": "Không viền",
+            "en": "None"
+          }
+        },
+        {
+          "value": "hairline",
+          "label": {
+            "vi": "Viền mảnh",
+            "en": "Hairline"
+          }
+        },
+        {
+          "value": "accent",
+          "label": {
+            "vi": "Viền màu nhấn",
+            "en": "Accent colour"
+          }
+        },
+        {
+          "value": "custom",
+          "label": {
+            "vi": "Màu viền riêng",
+            "en": "Own colour"
+          }
+        }
+      ]
+    },
+    {
+      "key": "border_color",
+      "type": "color",
+      "label": {
+        "vi": "Màu viền riêng",
+        "en": "Own outline colour"
+      },
+      "default": {
+        "light": "#2b6a44",
+        "dark": "#7fbf95"
+      },
+      "advanced": true
+    },
+    {
       "key": "gap",
       "type": "int",
       "label": {
@@ -150,22 +299,44 @@
           }
         }
       ]
+    },
+    {
+      "key": "mark_color",
+      "type": "color",
+      "label": {
+        "vi": "Màu dấu ứng dụng đang dùng",
+        "en": "Mark of the app in use"
+      },
+      "default": "auto",
+      "auto": true,
+      "swatches": "marks",
+      "advanced": true
     }
   ],
   "vars": {
     "light": {
       "PILL": "#d8e3db",
-      "SHELF_ALPHA": "0.82",
       "MARK": "#f9a825",
       "PILL_HOVER": "#cbd8ce",
-      "PILL_ALPHA": "0.88"
+      "PILL_ALPHA": "0.88",
+      "PILL_PALE": "#d8e3db",
+      "PILL_PALE_HOVER": "#cbd8ce",
+      "PILL_PALE_ALPHA": "0.88",
+      "PILL_DEEP": "#2b322d",
+      "PILL_DEEP_HOVER": "#353d37",
+      "PILL_DEEP_ALPHA": "0.82"
     },
     "dark": {
       "PILL": "#2b322d",
-      "SHELF_ALPHA": "0.78",
       "MARK": "#f9a825",
       "PILL_HOVER": "#353d37",
-      "PILL_ALPHA": "0.82"
+      "PILL_ALPHA": "0.82",
+      "PILL_PALE": "#d8e3db",
+      "PILL_PALE_HOVER": "#cbd8ce",
+      "PILL_PALE_ALPHA": "0.88",
+      "PILL_DEEP": "#2b322d",
+      "PILL_DEEP_HOVER": "#353d37",
+      "PILL_DEEP_ALPHA": "0.82"
     }
   },
   "panel": {
@@ -192,8 +363,18 @@
       "islands": "clear"
     },
     "dock": {
-      "indicator": "pill",
-      "inactive_indicator": "dot",
+      "indicator": {
+        "by": "indicator",
+        "pill": "pill",
+        "dot": "dot",
+        "none": "none"
+      },
+      "inactive_indicator": {
+        "by": "indicator",
+        "pill": "dot",
+        "dot": "dot",
+        "none": "none"
+      },
       "color": "#f9a825"
     },
     "css": "xfce.css"

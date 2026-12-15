@@ -43,7 +43,10 @@ SLOT_INFO = {
 }
 OWN_COLOUR, OTHER_COLOUR = "own", "other"  # a bar's colour: the look's own, or one from the colour picker
 SWATCH_NAMES = {OWN_COLOUR: tr("Theo kiểu"), "green": tr("Xanh lá"), "caramel": tr("Cam"), "blue": tr("Xanh dương"),
-                "rose": tr("Hồng"), "stone": tr("Xám"), OTHER_COLOUR: tr("Màu khác…")}
+                "rose": tr("Hồng"), "stone": tr("Xám"), "white": tr("Trắng"), "black": tr("Đen"),
+                "orange": tr("Cam"), "leaf": tr("Xanh lá"), "sky": tr("Xanh dương"), "pink": tr("Hồng"),
+                OTHER_COLOUR: tr("Màu khác…")}
+AUTO_NAME = tr("Tự động")  # a colour option's "auto" (engine.AUTO): the look picks it, light or dark
 POINTERS = ("left_ptr", "hand2", "xterm", "watch")  # what a cursor module's card shows; tools/previews.py draws the same
 PAGE_ORDER = ["presets", "taskbar", "start-button", "start-menu", "control-center", "topbar", "today", "clock",
               "icons", "windows", "wallpaper", "cursor", "files"]
@@ -998,6 +1001,7 @@ class Window(Adw.ApplicationWindow):
         variant = self.state["variant"]
         colours = {OWN_COLOUR: engine.by_variant(o["default"], variant), **engine.swatches(o, variant)}
         value = str(value).lower()
+        names = {**SWATCH_NAMES, **({OWN_COLOUR: AUTO_NAME} if colours[OWN_COLOUR] == engine.AUTO else {})}
         current = next((n for n, c in colours.items() if c == value), OTHER_COLOUR)
         row = Adw.PreferencesRow(activatable=False)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin_top=12, margin_bottom=12,
@@ -1015,6 +1019,14 @@ class Window(Adw.ApplicationWindow):
             def draw(_area, cr, w, h):
                 colour = colour_of()
                 r = min(w, h) / 2 - 1
+                if colour == engine.AUTO:  # "Tự động": half light, half dark
+                    for start, shade in ((1.5708, 0.96), (4.7124, 0.16)):
+                        cr.move_to(w / 2, h / 2)
+                        cr.arc(w / 2, h / 2, r, start, start + 3.1416)
+                        cr.close_path()
+                        cr.set_source_rgb(shade, shade, shade)
+                        cr.fill()
+                    colour = None
                 cr.arc(w / 2, h / 2, r, 0, 6.2832)
                 if colour:
                     rgba = Gdk.RGBA()
@@ -1030,7 +1042,7 @@ class Window(Adw.ApplicationWindow):
 
         tiles = []
         for name, colour in [*colours.items(), (OTHER_COLOUR, None)]:
-            frame = Gtk.Box(css_classes=["pick", "swatch"], tooltip_text=SWATCH_NAMES[name])
+            frame = Gtk.Box(css_classes=["pick", "swatch"], tooltip_text=names[name])
             if name == OTHER_COLOUR:
                 over = Gtk.Overlay(child=chip(lambda: other["colour"]))
                 icon = Gtk.Image(icon_name="color-select-symbolic", pixel_size=16, css_classes=["swatch-other"],
@@ -1041,12 +1053,12 @@ class Window(Adw.ApplicationWindow):
                 other["chip"], other["icon"] = over.get_child(), icon
             else:
                 frame.append(chip(lambda c=colour: c))
-            tiles.append((frame, name, SWATCH_NAMES[name], name == current))
+            tiles.append((frame, name, names[name], name == current))
         shown = {"name": current}
 
         def name_it():
             n = shown["name"]
-            named.set_label(f"{tr('Màu khác')} {other['colour']}" if n == OTHER_COLOUR else SWATCH_NAMES[n])
+            named.set_label(f"{tr('Màu khác')} {other['colour']}" if n == OTHER_COLOUR else names[n])
         name_it()
 
         def picked(name):
@@ -1056,7 +1068,8 @@ class Window(Adw.ApplicationWindow):
                 self._set(slot, o["key"], colours[name])
                 return
             start = Gdk.RGBA()
-            start.parse(other["colour"] or colours.get(shown["name"], colours[OWN_COLOUR]))
+            first = other["colour"] or colours.get(shown["name"], colours[OWN_COLOUR])
+            start.parse(engine.by_variant(o.get("tone", "#808080"), variant) if first == engine.AUTO else first)
 
             def done(dialog, result):
                 try:

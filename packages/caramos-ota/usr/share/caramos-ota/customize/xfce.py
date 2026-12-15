@@ -44,6 +44,12 @@ WM_RIGHT = "O|HMC"  # CaramOS Xfce's own (xfwm4.xml): the window menu at the lef
 WM_LEFT = "CHM|"     # close, minimise, maximise at the left, as macOS has them
 SHADOW_OPACITY = {"soft": 35, "medium": 60}  # xfwm4's frame shadow; CaramOS's own is 50 (xfwm4.xml)
 WHISKER = "/plugins/plugin-1"
+# The CaramOS look's Start button on Xfce: xfce4-caramos-plugin's launcher (owner, 15/12), the same as Cinnamon's. Its
+# command turns the panel's Start plugin into it or back into Whisker (keeping the plugin's number and settings,
+# button-icon too), and points Alt+F1 at the right one. Without it (an older xfce4-caramos-plugin) Whisker stands in,
+# set out as a grid (whisker_launcher, LAUNCHER_VIEW).
+LAUNCHER = "caramos-launcher"
+LAUNCHER_VIEW = 0
 MENU_OPACITY = 99  # the CaramOS look's launcher: round corners need < 100, and Whisker fades its text below it
 
 
@@ -109,6 +115,25 @@ def menu_order(on):
             MENU_ORDER.write_text(MENU_ORDER_XML, encoding="utf-8")
     elif MENU_ORDER.exists():
         MENU_ORDER.unlink()
+
+
+def start_button(look):
+    """The panel plugin the look's Start button is: "caramos-launcher" for the CaramOS look's launcher, "whiskermenu"
+    for every other look; None when xfce4-caramos-plugin has no launcher (nothing to switch: Whisker it is)."""
+    if not shutil.which(LAUNCHER) or not (PLUGINS / f"{LAUNCHER}.desktop").is_file():
+        return None
+    return LAUNCHER if look.get("launcher") else "whiskermenu"
+
+
+def use_start_button(start):
+    """caramos-launcher --use: the Start plugin made `start` (it restarts the panel only if that changes it) and Alt+F1
+    pointed at it, if Alt+F1 runs one of the two."""
+    if start:
+        try:
+            subprocess.run([LAUNCHER, "--use", "launcher" if start == LAUNCHER else "whisker"], capture_output=True,
+                           timeout=30)
+        except (OSError, subprocess.TimeoutExpired):
+            pass
 
 
 def whisker_launcher(whisker, view, opacity):
@@ -281,18 +306,43 @@ def lotus_now():
     return cinnamon.lotus_icons()
 
 
-def set_lotus(value):
+def set_lotus(value, own=False):
     """Lotus's V in the colour the tray's bar needs (engine.xfce_lotus); fcitx5 starts again to draw it, as on
-    Cinnamon."""
+    Cinnamon. own: the account's own colour again, without Looks's links (apply.set_lotus_icons)."""
     import apply as cinnamon
-    if cinnamon.set_lotus_icons(value):
+    if cinnamon.set_lotus_icons(value, own=own):
         cinnamon.input_method_back_in_tray([], restart=True)
 
 
 def set_wallpaper(picture):
     found = [p for p in props("xfce4-desktop", "/backdrop") if p.endswith("/last-image")]
+    if not live():
+        found += [p for p in first_backdrops() if p not in found]
     for p in found or ["/backdrop/screen0/monitor0/workspace0/last-image"]:
         put("xfce4-desktop", p, "string", str(picture))
+
+
+def first_backdrops():
+    """Before xfdesktop first starts (engine.first_login): the wallpaper properties it will make for each screen
+    (output name without spaces) and workspace. It makes them from monitor0's image-path, the system's picture, and
+    the look's own would not show (VM, 16/12). Written with the zoom xfdesktop gives them itself."""
+    try:
+        out = subprocess.run(["xrandr", "--query"], capture_output=True, text=True, timeout=5).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    names = [line.split()[0] for line in out.splitlines() if " connected" in line]
+    try:
+        spaces = max(1, int(get("xfwm4", "/general/workspace_count") or 4))
+    except ValueError:
+        spaces = 4
+    paths = []
+    for name in names:
+        for n in range(spaces):
+            at = f"/backdrop/screen0/monitor{name.replace(' ', '')}/workspace{n}"
+            put("xfce4-desktop", f"{at}/color-style", "int", 0)
+            put("xfce4-desktop", f"{at}/image-style", "int", 5)
+            paths.append(f"{at}/last-image")
+    return paths
 
 
 # ---------------------------------------------------------------- apply
@@ -372,7 +422,11 @@ def apply(look, orig):
     elif look.get("bg"):
         set_wallpaper(look["bg"])
     else:
-        for prop, picture in orig.get("wallpapers", {}).items():
+        own = dict(orig.get("wallpapers", {}))
+        if not live() and own:  # the screens xfdesktop makes at its first start: the account's picture there too
+            first = next((v for v in own.values() if v), None)
+            own.update({p: first for p in first_backdrops() if p not in own})
+        for prop, picture in own.items():
             # CaramOS's own wallpaper in the look's half, as on Cinnamon (engine.own_half_uri): CaramOS cổ điển and
             # every look that keeps the account's wallpaper ("caramos"), the CaramOS look's dark half too.
             if picture:
@@ -383,24 +437,29 @@ def apply(look, orig):
         put("xfce4-panel", f"{WHISKER}/button-icon", "string", look["logo"])
     else:
         reset("xfce4-panel", f"{WHISKER}/button-icon")
-    whisker = look.get("whisker") or {}
+    start = start_button(look)
+    # Whisker is restyled only to stand in for the launcher; under caramos-launcher it keeps its own settings.
+    whisker = (look.get("whisker") or {}) if start != LAUNCHER else {}
     if whisker:
-        whisker_launcher(whisker, look.get("view"), look.get("opacity") or MENU_OPACITY)
+        view = LAUNCHER_VIEW if look.get("launcher") and look.get("view") is None else look.get("view")
+        whisker_launcher(whisker, view, look.get("opacity") or MENU_OPACITY)
     else:
         back = whisker_back()
         if look.get("view") is not None:
             put("xfce4-panel", f"{WHISKER}/view-mode", "int", look["view"])
         elif not back:  # put back as it was just now otherwise
             reset("xfce4-panel", f"{WHISKER}/view-mode")
-    menu_order(whisker.get("sort-categories") is False)
+    # CaramOS first and Settings last: Whisker standing in reads it (sort-categories off), caramos-launcher too.
+    menu_order(start == LAUNCHER or whisker.get("sort-categories") is False)
     if look.get("panels"):
-        write_panels(look["panels"], look.get("dock"))
+        write_panels(look["panels"], look.get("dock"), start)
     else:
-        caramos_panels(orig.get("pins"))
+        caramos_panels(orig.get("pins"), start)
+    use_start_button(start)
     gset("org.x.apps.portal", "color-scheme", "prefer-dark" if look.get("dark") else "default")
     lotus = look.get("lotus") or orig.get("lotus-icons")  # CaramOS's own look: the account's own colour again
     if lotus:
-        set_lotus(lotus)
+        set_lotus(lotus, own=not look.get("lotus"))
     nemo = look.get("nemo") or {}
     for s, k in NEMO_KEYS:
         value = nemo.get(f"{s} {k}", (orig.get("nemo") or {}).get(f"{s} {k}"))
@@ -472,6 +531,13 @@ def live_keys():
 
 
 OWN = range(100, 300)  # plugins a look writes itself: separators from 100, engine.XFCE_TASKLIST and its pins from 200
+
+
+def own_plugins():
+    """The plugins of OWN the panel has: one xfconf-query for all (once per id made 200, 5 s before the first login's
+    desktop on the VM)."""
+    have = set(props(PANEL, "/plugins"))
+    return [i for i in OWN if f"/plugins/plugin-{i}" in have]
 
 
 def separators_of(panels):
@@ -568,15 +634,24 @@ def docklike_values(dock):
     return new
 
 
-def write_panels(panels, dock):
+def live():
+    """False while a look is set before the desktop starts (apply.LIVE, engine.first_login): xfce4-panel is not up
+    yet and reads its settings when the session starts it."""
+    import apply as cinnamon
+    return cinnamon.LIVE
+
+
+def write_panels(panels, dock, start=None):
     """The look's panels (engine.xfce_layout()), numbered from 1 in that order, and docklike's settings. Panels are
     written with xfce4-panel stopped and started again (it reads which plugins a panel holds only when it starts),
-    once per look; a look that keeps every panel's plugins is written into the running panel."""
+    once per look; a look that keeps every panel's plugins is written into the running panel. start: the Start
+    plugin's type (start_button), written while the panel is stopped so the switch costs no second restart."""
     want = {n: p["plugins"] for n, p in enumerate(panels, start=1)}
     rc = docklike_values(dock)
     restart = want != panels_now() or rc != read_rc(DOCKLIKE)
+    running = live()  # before the desktop starts: written as for a restart, no panel to stop or start
     speeds = motion.bars_written(list(want))  # Hiệu ứng chuyển động Nhẹ or Tắt: autohidden bars show at once
-    if restart:
+    if restart and running:
         stop_panel()
     try:
         for n, p in enumerate(panels, start=1):
@@ -599,8 +674,10 @@ def write_panels(panels, dock):
                 put(PANEL, f"{at}/background-style", "uint", 1)
                 put(PANEL, f"{at}/background-rgba", "double", [round(float(v), 4) for v in p["background"]])
             put(PANEL, f"{at}/plugin-ids", "int", p["plugins"])
+        if restart and start:
+            put_start(start)
         if restart:
-            for i in [i for i in OWN if f"/plugins/plugin-{i}" in props(PANEL, "/plugins")]:
+            for i in own_plugins():
                 reset(PANEL, f"/plugins/plugin-{i}", recursive=True)
             for i in separators_of(panels):
                 put(PANEL, f"/plugins/plugin-{i}", "string", "separator")
@@ -612,10 +689,10 @@ def write_panels(panels, dock):
         PANELS_MARK.parent.mkdir(parents=True, exist_ok=True)
         PANELS_MARK.touch()
     finally:
-        if restart:
+        if restart and running:
             start_panel()
     edges = {side for side, pos in EDGES.items() for p in panels if p["position"] == pos and not p["autohide"]}
-    if edges:
+    if edges and running:
         clear_of_bars(edges)
     return restart
 
@@ -695,7 +772,14 @@ CARAMOS_PANELS = {1: [1], 2: [2], 3: [3, 5, 6, 15]}  # CaramOS Xfce's xfce4-pane
 PANELS_MARK = STATE / "xfce-panels"  # a look wrote the panels: CaramOS's own look puts CaramOS's back
 
 
-def caramos_panels(pins=None):
+def put_start(start):
+    """The Start plugins (Whisker's or the launcher) made `start`, while xfce4-panel is stopped."""
+    for i, kind in plugin_types().items():
+        if kind in (LAUNCHER, "whiskermenu") and kind != start:
+            put(PANEL, f"/plugins/plugin-{i}", "string", start)
+
+
+def caramos_panels(pins=None, start=None):
     """CaramOS's own panels: every panel setting back to CaramOS's defaults (as caramos-restore-look does), but the
     menu's favourites stay and the dock gets back its pins from before the first look (pins: docklike's "pinned").
     Only when a look changed them, or the panels are not CaramOS's. -> whether the panel restarted."""
@@ -703,7 +787,7 @@ def caramos_panels(pins=None):
     rc = docklike_values(None)
     if pins:
         rc["pinned"] = pins
-    seps = [i for i in OWN if f"/plugins/plugin-{i}" in props(PANEL, "/plugins")]
+    seps = own_plugins()
     if not PANELS_MARK.exists() and not seps and panels_now() == CARAMOS_PANELS and rc == read_rc(DOCKLIKE):
         return False
     stop_panel()
@@ -718,6 +802,8 @@ def caramos_panels(pins=None):
             put(PANEL, f"{WHISKER}/favorites", "string", favourites)
         write_rc(DOCKLIKE, rc)
         PANELS_MARK.unlink(missing_ok=True)
+        if start:
+            put_start(start)
     finally:
         start_panel()
     return True
@@ -726,7 +812,7 @@ def caramos_panels(pins=None):
 # ---------------------------------------------------------------- broken bars (design 7.16)
 
 PLUGINS = pathlib.Path("/usr/share/xfce4/panel/plugins")  # a .desktop file for every plugin installed
-STARTS = {"whiskermenu", "applicationsmenu"}
+STARTS = {"whiskermenu", "applicationsmenu", LAUNCHER}
 TASKS = {"docklike", "tasklist"}
 
 

@@ -1,4 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="@{ icon + gap }@" height="@{ icon + 14 }@">
-  <rect x="@{ gap // 2 - 4 }@" y="@{ 3 if style == 'shelf' else 2 }@" width="@{ icon + 8 }@" height="@{ icon + 6 }@" rx="12" fill="@PILL@"/>
-  <rect x="@{ (icon + gap) // 2 - 7 }@" y="@{ icon + (10 if style == 'shelf' else 9) }@" width="14" height="@{ 4 if style == 'shelf' else 3 }@" rx="@{ 2 if style == 'shelf' else 1.5 }@" fill="@MARK@"/>
+  <rect x="@{ gap // 2 - 4 }@" y="@{ 3 if style == 'shelf' else 2 }@" width="@{ icon + 8 }@" height="@{ icon + 6 }@" rx="12" fill="@{ auto(active_color, PILL) }@"/>
+/*@if indicator == 'pill'@*/
+  <rect x="@{ (icon + gap) // 2 - 7 }@" y="@{ icon + (10 if style == 'shelf' else 9) }@" width="14" height="@{ 4 if style == 'shelf' else 3 }@" rx="@{ 2 if style == 'shelf' else 1.5 }@" fill="@{ auto(mark_color, MARK) }@"/>
+/*@end@*/
+/*@if indicator == 'dot'@*/
+  <rect x="@{ (icon + gap) // 2 - 2 }@" y="@{ icon + (10 if style == 'shelf' else 9) }@" width="4" height="@{ 4 if style == 'shelf' else 3 }@" rx="@{ 2 if style == 'shelf' else 1.5 }@" fill="@{ auto(mark_color, MARK) }@"/>
+/*@end@*/
 </svg>

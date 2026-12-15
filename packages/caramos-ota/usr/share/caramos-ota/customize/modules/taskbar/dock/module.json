@@ -152,6 +152,21 @@
       "swatches": true
     },
     {
+      "key": "active_color",
+      "type": "color",
+      "label": {
+        "vi": "Màu nền ứng dụng đang dùng",
+        "en": "Behind the app in use"
+      },
+      "default": "auto",
+      "auto": true,
+      "swatches": true,
+      "tone": {
+        "light": "#ffffff",
+        "dark": "#262827"
+      }
+    },
+    {
       "key": "gap",
       "type": "int",
       "label": {
@@ -197,6 +212,18 @@
           }
         }
       ]
+    },
+    {
+      "key": "mark_color",
+      "type": "color",
+      "label": {
+        "vi": "Màu dấu ứng dụng đang dùng",
+        "en": "Mark of the app in use"
+      },
+      "default": "auto",
+      "auto": true,
+      "swatches": "marks",
+      "advanced": true
     }
   ],
   "panel": {

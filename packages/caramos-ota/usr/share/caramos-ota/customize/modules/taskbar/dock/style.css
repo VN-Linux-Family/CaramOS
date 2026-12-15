@@ -74,3 +74,14 @@
 .panel-bottom .grouped-window-list-item-box:focus:hover {
   background-color: @{ rgba('#ffffff', 0.45 if VARIANT == 'light' else 0.14) }@;
 }
+/*@if active_color != 'auto' or (mark_color != 'auto' and indicator == 'dot')@*/
+/* The app in use, in the colours the person picked: a tile behind it, its own dot. */
+.panel-bottom .grouped-window-list-item-box:focus {
+/*@if active_color != 'auto'@*/
+  background-color: @{ rgba(active_color, 0.7) }@;
+/*@end@*/
+/*@if mark_color != 'auto' and indicator == 'dot'@*/
+  background-image: url("file://@ASSETS@/dot-focus.svg");
+/*@end@*/
+}
+/*@end@*/

@@ -1,0 +1,16 @@
+/* Taskbar "Đảo CaramOS" on Xfce: CaramOS's panel-islands.css draws the islands from its named colours; the look
+   names them again, after it, only for what the person changed. */
+/*@if color != 'auto' or transparency != TDEF@*/
+@define-color caramos_island @{ rgba(auto(color, XISLAND), XALPHA if transparency == TDEF else 1 - transparency / 100) }@;
+/*@end@*/
+/*@if border != 'auto'@*/
+@define-color caramos_island_ring @{ 'transparent' if border == 'none' else LINE if border == 'hairline' else ACCENT if border == 'accent' else border_color if border == 'custom' else 'transparent' }@;
+/*@end@*/
+/*@if fg != 'auto'@*/
+@define-color caramos_island_fg @fg@;
+/*@end@*/
+/*@if active_color != 'auto'@*/
+#docklike-plugin button.active_group {
+  background-color: @active_color@;
+}
+/*@end@*/

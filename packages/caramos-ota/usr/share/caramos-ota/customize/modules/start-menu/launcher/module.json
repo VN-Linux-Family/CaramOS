@@ -16,10 +16,12 @@
   "vars": {
     "light": {
       "LNBG": "rgba(247, 249, 247, 0.94)",
+      "LNBG_XFCE": "rgba(247, 249, 247, 0.98)",
       "LNSEARCH": "#e7eee9"
     },
     "dark": {
       "LNBG": "rgba(30, 35, 32, 0.94)",
+      "LNBG_XFCE": "rgba(30, 35, 32, 0.98)",
       "LNSEARCH": "#2c332e"
     }
   },

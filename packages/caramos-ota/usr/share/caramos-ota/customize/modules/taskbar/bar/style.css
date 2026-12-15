@@ -109,13 +109,13 @@
   background-color: @HOVER@;
 }
 .panel-@{ position }@ .grouped-window-list-item-box:focus {
-  background-color: @FOCUS@;
+  background-color: @{ auto(active_color, FOCUS) }@;
 /*@if indicator == 'pill'@*/
   background-image: url("file://@ASSETS@/pill-accent.svg");
   background-position: @{ icon // 2 + gap // 2 - 8 }@px @{ (height - 8) // 2 + icon // 2 + 1 if position == 'bottom' else (height - 8) // 2 - icon // 2 - 4 }@px;
 /*@end@*/
 /*@if indicator == 'dot'@*/
-  background-image: url("file://@ASSETS@/dot.svg");
+  background-image: url("file://@ASSETS@/@{ 'dot' if mark_color == 'auto' else 'dot-focus' }@.svg");
   background-position: @{ icon // 2 + gap // 2 - 2 }@px @{ (height - 8) // 2 + icon // 2 if position == 'bottom' else (height - 8) // 2 - icon // 2 - 5 }@px;
 /*@end@*/
 }

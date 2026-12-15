@@ -2,7 +2,8 @@
    ("background": "color"); see-through like macOS Tahoe. Xfce has no app name in a panel: the bar holds the Start
    button, the tray, Feedback & Help and the Control Center with its clock, when they are on it (HAS_*). */
 /*@if HAS_START@*/
-#whiskermenu-1 button {
+#whiskermenu-1 button,
+#caramos-launcher-1 button {
   margin: @{ max(1, (height - 22) // 2) }@px 4px;
   padding: 0 8px;
   min-width: 0;
@@ -16,7 +17,9 @@
 }
 
 #whiskermenu-1 button:hover,
-#whiskermenu-1 button:checked {
+#caramos-launcher-1 button:hover,
+#whiskermenu-1 button:checked,
+#caramos-launcher-1 button:checked {
   background-color: @{ rgba(fg, 0.1) }@;
 }
 /*@end@*/

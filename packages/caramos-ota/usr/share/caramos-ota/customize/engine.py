@@ -18,6 +18,9 @@ Usage:
                                          CaramOS's own look is in use
   engine.py set SLOT.KEY=VALUE           one option of the look in use (Control Center's taskbar Centre/Left); exit 5
                                          for CaramOS's own look, 6 when the part in use has no such option or value
+  engine.py first-login                  before the desktop starts (CaramOS's Xsession hook): a new account's first
+                                         login gets CaramOS's look in dark at once, offline; "Bạn quen dùng máy nào?"
+                                         still opens once with it picked
   engine.py refresh                      make the applet copies and stylesheets again after an update (no setting
                                          changes; CaramOS runs it at login, before Cinnamon starts)
   engine.py css ID                       print the stylesheet a preset makes
@@ -78,6 +81,12 @@ FIRST_RUN = CONF / "first-run"
 # The mark from CaramOS's update for accounts made before 1.6.0, still on the old look: the chooser invites them to the
 # new CaramOS look and keeps the look they have on the screen until they pick one (firstrun.first_pick).
 INVITE = "invite"
+
+
+# The look first_login() put on a new account before its desktop started (its preset id): "Bạn quen dùng máy nào?" opens
+# once over it, with it picked, instead of taking it for a look the person chose.
+FIRST_LOOK = CONF / "first-look"
+FIRST_LOOK_PRESET = "caramos-dark"  # CaramOS's look since 1.6.0, in dark as ChromeOS (owner, 15/12)
 
 
 def invited():
@@ -290,6 +299,14 @@ def by_variant(value, variant):
 # keeps the colour picked (with_variant).
 SWATCHES = {"green": ("#dcebe0", "#1f3a2b"), "caramel": ("#f5e4cf", "#47301d"), "blue": ("#dde7f3", "#1c2a3c"),
             "rose": ("#f3dfe4", "#3c2028"), "stone": ("#e9e7e1", "#2d2c29")}
+# A text colour option ("swatches": "text"): white or near black, besides "auto" (dark or light, whichever reads on
+# the bar's colour).
+TEXT_SWATCHES = {"white": "#ffffff", "black": "#1b1b1b"}
+# A mark's colour ("swatches": "marks"): bright, the same in light and dark (CaramOS's orange first).
+MARK_SWATCHES = {"orange": "#f9a825", "leaf": "#3fae6a", "sky": "#3d8fe0", "pink": "#e5577b", "white": "#ffffff"}
+# The value of a colour option with "auto": the look picks it (from the light or dark half, the bar's colour, the
+# theme). Such an option names its tone (pale or deep) in "tone", as its default does not.
+AUTO = "auto"
 
 
 def light_colour(hexcolour):
@@ -305,7 +322,11 @@ def swatches(o, variant):
     """{name: #rrggbb} a colour option offers in a variant: pale or deep as the look's own colour there."""
     if o.get("type") != "color" or not o.get("swatches"):
         return {}
-    tone = 0 if light_colour(by_variant(o["default"], variant)) else 1
+    if o["swatches"] == "text":
+        return dict(TEXT_SWATCHES)
+    if o["swatches"] == "marks":
+        return dict(MARK_SWATCHES)
+    tone = 0 if light_colour(by_variant(o.get("tone", o["default"]), variant)) else 1
     return {name: pair[tone] for name, pair in SWATCHES.items()}
 
 
@@ -327,6 +348,8 @@ def clean(o, value, variant):
                 value = json.dumps(value)  # --set cursor.size=48: the choices are words ("48"), the command line a number
             return value if value in [c["value"] for c in o["choices"]] else default
         if t == "color":
+            if value == AUTO and o.get("auto"):
+                return AUTO
             return value if re.fullmatch(r"#[0-9a-fA-F]{6}", str(value)) else default
         if t == "file":
             v = str(value)
@@ -370,7 +393,9 @@ def resolve(mods, chosen, variant):
 # ---------------------------------------------------------------- templates
 
 class Expr:
-    FUNCS = {"min": min, "max": max, "round": round, "int": int, "light": light_colour}
+    # auto(option, fallback): a colour option's value, or the fallback while it is "auto".
+    FUNCS = {"min": min, "max": max, "round": round, "int": int, "light": light_colour,
+             "auto": lambda value, fallback: fallback if value == AUTO else value}
 
     def __init__(self, env):
         self.env = env
@@ -590,9 +615,15 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
     # Only under a bar xfce4-panel paints itself (a colour in its settings): a bar the layer's CSS paints (background
     # "theme": the shelf, the Windows bar) shows through the Control Center as through every other plugin, and a fill
     # there painted the bar's colour twice, a square box behind the clock and the status (owner, 15/12).
-    if holder and holder["background"] != "theme" and holder["fill"][3] > 0:
-        r, g, b, a = holder["fill"]
+    if holder and holder["background"] != "theme" and holder["background"][3] > 0:
+        r, g, b, a = holder["background"]
         parts.append(XFCE_CC_FILL.format(round(r * 255), round(g * 255), round(b * 255), f"{round(a, 3):g}"))
+    elif holder and holder["background"] == "theme" and holder["fill"][3] > 0:
+        # The Python Control Center (xfce4-caramos-plugin 1.x, CaramOS up to 1.5.4.x) draws in a window of its own,
+        # see-through: under the shelf it was a hole where the wallpaper showed. Only what that window holds takes the
+        # bar's colour, as see-through as the bar; the C Control Center (2.0) has no such window and gets nothing.
+        r, g, b, a = holder["fill"]
+        parts.append(XFCE_CC_PLUG_FILL.format(round(r * 255), round(g * 255), round(b * 255), f"{round(a, 3):g}"))
     return "\n".join(parts)
 
 
@@ -637,7 +668,7 @@ XfdesktopIconView:active {{
 
 # CSS selectors of the plugins that may come first on a bar: widgets that take a CSS margin (the plugin itself, an
 # event box, does not), so the bar gives the plugin that much more room.
-XFCE_WIDGETS = {1: "whiskermenu-1 button", 2: "docklike-plugin"}
+XFCE_WIDGETS = {1: "whiskermenu-1 button, #caramos-launcher-1 button", 2: "docklike-plugin"}
 XFCE_BELOW_TOP = """/* ===== The left bar starts below the top bar ===== */
 #{} {{
   margin-top: {}px;
@@ -650,6 +681,15 @@ XFCE_BELOW_TOP = """/* ===== The left bar starts below the top bar ===== */
 XFCE_CC_FILL = """/* ===== Control Center: the colour of its panel ===== */
 #caramos-cc-indicator,
 #clock-button {{
+  background-color: rgba({}, {}, {}, {});
+  background-image: none;
+}}
+"""
+
+# The Python Control Center's window is see-through by its own rule, above the theme's (PLUG_CSS in caramos-ota's
+# caramos_xfce_cc/app.py): the box it holds, as big as the window, takes the colour.
+XFCE_CC_PLUG_FILL = """/* ===== Control Center (Python): its window takes the bar's colour ===== */
+window.caramos-cc-plug > box {{
   background-color: rgba({}, {}, {}, {});
   background-image: none;
 }}
@@ -726,9 +766,9 @@ def start_bar_dark(mods, sel, variant):
         and top.get("start_here", True)
     slot = "topbar" if on_top else "taskbar"
     o = sel[slot]
-    if isinstance(o.get("fg"), str):
+    if isinstance(o.get("fg"), str) and o["fg"] != AUTO:
         return luminance(o["fg"]) > 0.5
-    if isinstance(o.get("color"), str):
+    if isinstance(o.get("color"), str) and o["color"] != AUTO:
         return luminance(o["color"]) < 0.5
     return variant == "dark"
 
@@ -819,7 +859,8 @@ def xfce_layout(mods, sel, pins=None):
     default: the panel draws nothing, the module's CSS paints its plugins, as the islands), "theme" (the module's CSS
     paints the panel window; one such panel per look, the CSS cannot tell panels apart) or "color" (xfce4-panel
     paints it in the option "color", less "transparency" %): background [r, g, b, a] or "theme". "fill" [r, g, b, a] is
-    the colour the panel shows, either way ([0, 0, 0, 0] when clear)."""
+    the colour the panel shows, either way ([0, 0, 0, 0] when clear, unless {"fill": ["color"]} says the CSS paints
+    the plugins in the option "color": the islands, once the person picked their colour)."""
     seps = iter(range(XFCE_SEPARATORS, XFCE_SEPARATORS + 100))
     panels = []
     for side, m, o, lay in bars(mods, sel):
@@ -841,12 +882,13 @@ def xfce_layout(mods, sel, pins=None):
                 "vertical": side == "left", **({"own": own} if own else {})}
         kind = xfce_part(m, o, "panel", "bar")
         paint = xfce_part(m, o, "background", "clear")
-        if paint == "clear":
-            base["fill"] = [0.0, 0.0, 0.0, 0.0]
-        else:
-            c = str(o.get("color", "#000000")).lstrip("#")
-            base["fill"] = [int(c[i:i + 2], 16) / 255 for i in (0, 2, 4)] + [1 - int(o.get("transparency", 0)) / 100]
-        base["background"] = "theme" if paint == "theme" else base["fill"]
+        colour = str(o.get("color", "#000000"))
+        shown = [int(colour[i:i + 2], 16) / 255 for i in (1, 3, 5)] + [1 - int(o.get("transparency", 0)) / 100] \
+            if colour.startswith("#") else None
+        # A clear panel shows what the module's CSS paints: the islands' own colour once the person picked one.
+        painted = paint != "clear" or "color" in m.get("xfce", {}).get("fill", [])
+        base["fill"] = shown if shown and painted else [0.0, 0.0, 0.0, 0.0]
+        base["background"] = "theme" if paint == "theme" else [0.0, 0.0, 0.0, 0.0] if paint == "clear" else base["fill"]
         if kind == "islands":
             # The right island's icons are the tray's, 16 px (CaramOS's panel-3).
             panels += [{**base, "position": pos, "length": 1, "plugins": ids[z], **({"icon": 16} if z == "right" else {})}
@@ -923,7 +965,7 @@ def build_look(mods, sel, variant, orig, pins):
         look["wm-font"] = w["title"]
     if w["shadow"] != "caramos":
         look["shadows"] = apply.shadow_table(*SHADOWS[w["shadow"]])
-    else:
+    elif "shadows" in orig:  # none before the desktop starts (apply.LIVE): Muffin's own then
         look["shadows"] = orig["shadows"]
     files = mods["files"][sel["files"]["use"]]
     if "nemo" in files:
@@ -1064,12 +1106,13 @@ def with_variant(mods, look, variant):
     for slot, chosen in parts:
         m = mods.get(slot, {}).get(chosen.get("use"))
         for o in (m or {}).get("options", []):
-            if isinstance(o["default"], dict) and o["key"] in chosen:
-                # One of the five colours: the same one in the other tone. Another colour: the new variant's own.
+            if o["key"] in chosen and (isinstance(o["default"], dict) or o.get("swatches")):
+                # One of the five colours: the same one in the other tone. Another colour: the new variant's own,
+                # where the default differs between light and dark; "auto" and the colour picked stay otherwise.
                 name = next((n for n, v in swatches(o, was).items() if v == str(chosen[o["key"]]).lower()), None)
                 if name:
                     chosen[o["key"]] = swatches(o, variant)[name]
-                else:
+                elif isinstance(o["default"], dict):
                     chosen.pop(o["key"])
     new["variant"] = variant
     return new
@@ -1135,11 +1178,38 @@ def first_run_wanted():
         FIRST_RUN.unlink(missing_ok=True)
         return False
     try:
-        if not json.loads(ACTIVE.read_text(encoding="utf-8")).get("restore"):
+        a = json.loads(ACTIVE.read_text(encoding="utf-8"))
+        if not a.get("restore") and not first_look_on(a):
             FIRST_RUN.unlink(missing_ok=True)
+            FIRST_LOOK.unlink(missing_ok=True)
             return False
     except (OSError, ValueError, AttributeError):
         pass
+    return True
+
+
+def first_look_on(a):
+    """Whether the look in use (active record a) is still the one first_login() put there."""
+    try:
+        return FIRST_LOOK.read_text(encoding="utf-8").strip() == a.get("preset")
+    except OSError:
+        return False
+
+
+def first_login():
+    """Before the desktop starts (CaramOS's Xsession hook, after its classic settings are in place): a new account
+    gets CaramOS's look in dark, so its first session opens in it instead of changing a few seconds in. Offline: the
+    sets are CaramOS's own (packaged). Nothing waits for, asks or starts a part of the desktop (apply.LIVE). Only for
+    the first-run mark of a new account (not an update's invitation), with no look in use and no look for every
+    account. -> whether it applied."""
+    if not FIRST_RUN.exists() or invited() or ACTIVE.exists() or SYSTEM_LOOK.exists():
+        return False
+    import apply
+    apply.LIVE = False
+    p = load_preset(FIRST_LOOK_PRESET)
+    locked(run)(json.loads(json.dumps(p["modules"])), p["variant"], p.get("pins"), False, preset_id=p["id"],
+                hand=(), partial=True)
+    FIRST_LOOK.write_text(p["id"], encoding="utf-8")
     return True
 
 
@@ -1157,8 +1227,8 @@ def own_align():
             import xfce
             types = xfce.plugin_types()
             # The tile moved the dock into the menu's panel (panel-1), after the menu.
-            return "left" if {"whiskermenu", "docklike"} <= {types.get(i) for i in xfce.panels_now().get(1, [])} \
-                else None
+            held = {types.get(i) for i in xfce.panels_now().get(1, [])}
+            return "left" if "docklike" in held and held & {"whiskermenu", xfce.LAUNCHER} else None
         import apply
         for entry in re.findall(r"'([^']+)'", apply.run("gsettings", "get", "org.cinnamon", "enabled-applets")):
             p = entry.split(":")
@@ -1187,8 +1257,10 @@ def own_set(dark):
             "cursor": apply.own_cursor(found.get("cursor-theme", apply.CARAMOS_CURSOR))}
 
 
-# Whisker's view (/view-mode: 0 icons, 1 list, 2 tree) for each Start menu; None keeps CaramOS's list.
-XFCE_VIEW = {"launchpad": 0, "win11": 0, "launcher": 0}
+# Whisker's view (/view-mode: 0 icons, 1 list, 2 tree) for each Start menu; None keeps CaramOS's list. The CaramOS
+# look's launcher is xfce4-caramos-plugin's caramos-launcher (xfce.start_button); Whisker only stands in for it where
+# that is not installed, in its icon grid then (xfce.LAUNCHER_VIEW).
+XFCE_VIEW = {"launchpad": 0, "win11": 0}
 # Whisker's /menu-opacity: the CaramOS look's launcher is see-through (xfwm4's compositor); CaramOS's own menus are
 # 99 (round corners need less than 100: the xfce round-menus migration). Whisker fades its whole window, text and
 # icons too, so the windows behind showed through the labels at 88 (VM, 15/12): the launcher keeps 99 and its card
@@ -1269,6 +1341,7 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
             "bg": str(pic) if pic else None,
             "logo": str(start_logo(mods, sel, variant)[0]) if sb["use"] == "khe" else None,  # Whisker: never turns
             "view": XFCE_VIEW.get(sel["start-menu"]["use"]),
+            "launcher": sel["start-menu"]["use"] == "launcher",  # the Start button: caramos-launcher, else Whisker
             "opacity": XFCE_OPACITY.get(sel["start-menu"]["use"]),
             "whisker": XFCE_WHISKER.get(sel["start-menu"]["use"]),
             "nemo": files.get("nemo", {}), "panels": panels, "lotus": xfce_lotus(panels, variant),
@@ -1279,7 +1352,17 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
                      "top": sel["taskbar"].get("position") == "top",
                      "pins": xfce_pins(pins),
                      # A taskbar's own marks (the shelf: an orange bar under the focused app, a dot under the others).
-                     **tb.get("xfce", {}).get("dock", {})}}
+                     **xfce_marks(tb, sel["taskbar"])}}
+
+
+def xfce_marks(m, o):
+    """docklike's marks a taskbar module asks for: its "xfce" {"dock"}, a value of which may be picked by an option as
+    in xfce_part() (the shelf's "Dấu ứng dụng đang mở"), then the option "mark_color" when the person picked one."""
+    dock = {k: v[str(o.get(v["by"]))] if isinstance(v, dict) and "by" in v else v
+            for k, v in m.get("xfce", {}).get("dock", {}).items()}
+    if str(o.get("mark_color", AUTO)).startswith("#"):
+        dock["color"] = o["mark_color"]
+    return dock
 
 
 def own_variant(dark):
@@ -2079,6 +2162,8 @@ def commands(argv):
         restore = p.get("restore", False) and not any(a in ("--use", "--set") for a in changes)
         locked(run)(chosen, p["variant"], p.get("pins"), restore, "--dry" in changes, p["id"], hand=(),
                     partial="--partial" in changes)
+    elif cmd == "first-login":
+        first_login()
     elif cmd == "refresh":
         refresh()
     elif cmd == "export":

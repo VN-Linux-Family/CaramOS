@@ -2,22 +2,27 @@
    see-through as on Cinnamon (xfwm4's compositor, on in CaramOS; no blur); "3 đảo" is CaramOS's three panels with
    its panel-islands.css (engine.xfce_look imports it), in the shelf's colours. The plugin ids are CaramOS Xfce's. */
 /*@if style == 'islands'@*/
-@define-color caramos_island @{ rgba(color, SHELF_ALPHA) }@;
-@define-color caramos_island_ring @LINE@;
+@define-color caramos_island @{ rgba(color, 1 - transparency / 100) }@;
+@define-color caramos_island_ring @{ LINE if border == 'hairline' or (border == 'auto' and style == 'islands') else ACCENT if border == 'accent' else border_color if border == 'custom' else 'transparent' }@;
 @define-color caramos_island_hover @HOVER@;
-@define-color caramos_island_fg @TEXT@;
+@define-color caramos_island_fg @{ auto(fg, TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff')) }@;
 /*@else@*/
 #XfcePanelWindow,
 #XfcePanelWindowWrapper {
-  background-color: @{ rgba(color, SHELF_ALPHA) }@;
+  background-color: @{ rgba(color, 1 - transparency / 100) }@;
   background-image: none;
   border: none;
+/*@if border != 'auto' and border != 'none'@*/
+  box-shadow: inset 0 1px 0 0 @{ LINE if border == 'hairline' or (border == 'auto' and style == 'islands') else ACCENT if border == 'accent' else border_color if border == 'custom' else 'transparent' }@;  /* "Viền": a line along the shelf's top edge */
+/*@else@*/
   box-shadow: none;
+/*@end@*/
 }
 /*@end@*/
 
 /* The round khế: its picture is the button (khe-circle). */
-#whiskermenu-1 button {
+#whiskermenu-1 button,
+#caramos-launcher-1 button {
   margin: 0 0 0 @{ 8 if style == 'shelf' else 4 }@px;
   padding: 0;
   min-width: 0;
@@ -31,15 +36,41 @@
 
 /* Whisker draws its picture at the bar's icon size: drawn bigger, the khế is 36 px as on Cinnamon (start-button's
    size there), a little bigger than the apps (owner, 15/12). */
-#whiskermenu-1 button image {
+#whiskermenu-1 button image,
+#caramos-launcher-1 button image {
   -gtk-icon-transform: scale(@{ 36 / icon }@);
 }
 
 #whiskermenu-1 button:hover,
+#caramos-launcher-1 button:hover,
 #whiskermenu-1 button:active,
-#whiskermenu-1 button:checked {
+#caramos-launcher-1 button:active,
+#whiskermenu-1 button:checked,
+#caramos-launcher-1 button:checked {
   background-color: transparent;
   background-image: none;
+}
+
+/* The launcher's button (xfce4-caramos-plugin) as Cinnamon's khế: nothing drawn but a 4 px ring round the plate when
+   pointed at and while the launcher is open (owner, 15/12: no square patch). The plugin styles its button itself, at
+   the application's priority, above this layer: flat and round, with a patch in its text colour, faint, when pointed
+   at or open. Of the rules above only the margins reach it, and the patch goes with a see-through text colour (the
+   button has no text). Its picture it leaves alone: the button is the bar's height square and the picture fills it,
+   so the ring goes round the picture's own box, kept to the icon's square (the bar is 16 px taller than its icons;
+   xfce4-panel keeps 1 px at the top and bottom), beyond the plate drawn bigger above. */
+#caramos-launcher-1 button {
+  color: transparent;
+}
+
+#caramos-launcher-1 button image {
+  margin: 7px 8px;
+  padding: 0;
+  border-radius: 999px;
+}
+
+#caramos-launcher-1 button:hover image,
+#caramos-launcher-1 button:checked image {
+  box-shadow: 0 0 0 @{ 4 + (36 - icon) // 2 }@px @PILL_HOVER@;
 }
 
 /* The apps: a 40 px plate under the one in front, a patch when pointed at; docklike draws the marks (an orange bar
@@ -65,7 +96,7 @@
 
 #docklike-plugin button.active_group,
 #docklike-plugin button.active_group:hover {
-  background-color: @{ rgba(PILL, PILL_ALPHA) }@;
+  background-color: @{ rgba(PILL, PILL_ALPHA) if active_color == 'auto' else active_color }@;
 }
 
 /* The right side on the one bar: tray icons and Feedback & Help light a 32 px round patch; the date and the status
@@ -73,12 +104,12 @@
 /*@if style == 'shelf'@*/
 #launcher-6,
 #systray-3 {
-  color: @TEXT@;
+  color: @{ auto(fg, TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff')) }@;
 }
 
 #launcher-6 button,
 #systray-3 button {
-  color: @TEXT@;
+  color: @{ auto(fg, TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff')) }@;
   margin: @{ (icon + 16 - 32) // 2 }@px 1px;
   min-width: 0;
   min-height: 0;
@@ -114,20 +145,20 @@
   margin: @{ (icon + 16 - 32) // 2 }@px 0;
   padding: 0 12px;
   border-radius: 16px;
-  background-color: @{ rgba(PILL, PILL_ALPHA) }@;
+  background-color: @{ rgba(auto(pill_color, PILL_PALE if light(color) else PILL_DEEP), PILL_PALE_ALPHA if light(color) else PILL_DEEP_ALPHA) }@;
 }
 
 #caramos-cc-indicator:hover > box,
 #caramos-cc-indicator:active > box,
 #clock-button:hover label,
 #clock-button:checked label {
-  background-color: @PILL_HOVER@;
+  background-color: @{ auto(pill_color, PILL_PALE_HOVER if light(color) else PILL_DEEP_HOVER) }@;
 }
 
 #caramos-cc-indicator image,
 #caramos-cc-indicator label,
 #clock-button label {
-  color: @TEXT@;
+  color: @{ auto(fg, (TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff')) if pill_color == 'auto' else ('#1b1b1b' if light(pill_color) else '#ffffff')) }@;
   font-weight: 500;
 }
 /*@end@*/

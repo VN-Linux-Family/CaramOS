@@ -86,6 +86,18 @@ def first_pick():
     return fam, fam, None
 
 
+def on_screen_half(dark_mode):
+    """The half on the screen: the look's own when one is in use (the one engine.first_login put there before the
+    desktop started is dark), else the desktop's mode (dark_mode)."""
+    try:
+        a = json.loads(engine.ACTIVE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return "dark" if dark_mode else "light"
+    if isinstance(a, dict) and not a.get("restore") and a.get("variant") in ("light", "dark"):
+        return a["variant"]
+    return "dark" if dark_mode else "light"
+
+
 def is_dark():
     try:
         out = subprocess.run(["gsettings", "get", "org.x.apps.portal", "color-scheme"], capture_output=True,
@@ -101,7 +113,7 @@ class Chooser(Adw.ApplicationWindow):
         super().__init__(application=app, title=tr("CaramOS Looks"), default_width=width, default_height=height)
         OPEN_MARK.write_text(str(os.getpid()), encoding="utf-8")
         on, pick, picked_half = first_pick()
-        half = "dark" if is_dark() else "light"
+        half = on_screen_half(is_dark())
         self.on_screen = (on, half)
         self.want = (pick, picked_half or half)
         self.busy = False
@@ -311,4 +323,5 @@ class Chooser(Adw.ApplicationWindow):
 
     def _forget(self):
         engine.FIRST_RUN.unlink(missing_ok=True)
+        engine.FIRST_LOOK.unlink(missing_ok=True)
         OPEN_MARK.unlink(missing_ok=True)

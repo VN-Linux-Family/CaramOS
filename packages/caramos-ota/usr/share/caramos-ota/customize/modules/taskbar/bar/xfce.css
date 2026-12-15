@@ -30,7 +30,8 @@
 
 /* The strip's buttons: rounded tiles, lit when pointed at. A plugin may sit on another bar (HAS_*: on this one). */
 /*@if HAS_START@*/
-#whiskermenu-1 button {
+#whiskermenu-1 button,
+#caramos-launcher-1 button {
   margin: 4px 1px;
   padding: 0 8px;
   min-width: 0;
@@ -43,7 +44,9 @@
 }
 
 #whiskermenu-1 button:hover,
-#whiskermenu-1 button:checked {
+#caramos-launcher-1 button:hover,
+#whiskermenu-1 button:checked,
+#caramos-launcher-1 button:checked {
   background-color: @HOVER@;
 }
 /*@end@*/
@@ -70,7 +73,7 @@
 }
 
 #docklike-plugin button.active_group {
-  background-color: @FOCUS@;
+  background-color: @{ auto(active_color, FOCUS) }@;
 }
 
 #docklike-plugin button.active_group:hover {

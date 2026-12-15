@@ -1,0 +1,43 @@
+/* Taskbar "Đảo CaramOS" (CaramOS classic): CaramOS's theme draws the three islands (Cinnamon-Delight, caramos-ota
+   migration 20260803120000 and its dark copy: the Start button's box, the window list's box and the right zone).
+   This sheet only writes what the person changed, so the classic look stays as the theme draws it. */
+/*@if color != 'auto' or transparency != TDEF@*/
+.panel-bottom .panelLeft .applet-box,
+.panel-bottom .grouped-window-list-box,
+.panel-bottom .panelRight {
+  background-color: @{ rgba(auto(color, ISLAND), 1 - transparency / 100) }@;
+}
+/*@end@*/
+/*@if border != 'auto'@*/
+.panel-bottom .panelLeft .applet-box,
+.panel-bottom .grouped-window-list-box,
+.panel-bottom .panelRight {
+/*@if border == 'none'@*/
+  box-shadow: none;
+/*@else@*/
+  box-shadow: inset 0 0 0 1px @{ LINE if border == 'hairline' else ACCENT if border == 'accent' else border_color if border == 'custom' else 'transparent' }@;
+/*@end@*/
+}
+/*@end@*/
+/*@if fg != 'auto'@*/
+#panel.panel-bottom,
+.panel-bottom #panelLeft,
+.panel-bottom #panelCenter,
+.panel-bottom #panelRight,
+.panel-bottom .applet-box,
+.panel-bottom .applet-label,
+.panel-bottom .applet-icon,
+.panel-bottom .applet-box:hover,
+.panel-bottom .applet-box:checked,
+.panel-bottom .applet-box:hover .applet-label,
+.panel-bottom .applet-box:checked .applet-label,
+.panel-bottom .applet-box:hover .applet-icon,
+.panel-bottom .applet-box:checked .applet-icon {
+  color: @fg@;
+}
+/*@end@*/
+/*@if active_color != 'auto'@*/
+.panel-bottom .grouped-window-list-item-box:focus {
+  background-color: @active_color@;
+}
+/*@end@*/

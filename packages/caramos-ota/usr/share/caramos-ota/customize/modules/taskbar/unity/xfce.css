@@ -4,6 +4,7 @@
    makes the tile. */
 /*@if HAS_START@*/
 #whiskermenu-1 button,
+#caramos-launcher-1 button,
 /*@end@*/
 #docklike-plugin button {
   margin: 0;
@@ -26,14 +27,16 @@
 
 /*@if HAS_START@*/
 #whiskermenu-1 button:hover,
+#caramos-launcher-1 button:hover,
 #whiskermenu-1 button:checked,
+#caramos-launcher-1 button:checked,
 /*@end@*/
 #docklike-plugin button:hover {
   background-color: @{ rgba('#ffffff', 0.18) }@;
 }
 
 #docklike-plugin button.active_group {
-  background-color: @{ rgba('#ffffff', 0.14 if tile else 0.08) }@;
+  background-color: @{ rgba('#ffffff', 0.14 if tile else 0.08) if active_color == 'auto' else rgba(active_color, 0.5) }@;
 }
 
 #docklike-plugin button.active_group:hover {

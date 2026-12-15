@@ -32,7 +32,7 @@
 }
 
 #docklike-plugin button.active_group {
-  background-color: transparent;
+  background-color: @{ 'transparent' if active_color == 'auto' else rgba(active_color, 0.7) }@;
 }
 
 #docklike-plugin button.active_group:hover {

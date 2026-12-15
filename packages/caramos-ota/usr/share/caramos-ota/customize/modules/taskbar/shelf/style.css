@@ -4,14 +4,18 @@
    a blur would be drawn on the CPU of a computer without a graphics driver. */
 #panel.panel-bottom {
 /*@if style == 'shelf'@*/
-  background-color: @{ rgba(color, SHELF_ALPHA) }@;
+  background-color: @{ rgba(color, 1 - transparency / 100) }@;
 /*@else@*/
   background-color: transparent;
 /*@end@*/
   background-image: none;
   border: none;
   border-radius: 0;
+/*@if style == 'shelf' and border != 'auto' and border != 'none'@*/
+  box-shadow: inset 0 1px 0 0 @{ LINE if border == 'hairline' or (border == 'auto' and style == 'islands') else ACCENT if border == 'accent' else border_color if border == 'custom' else 'transparent' }@;  /* "Viền": a line along the shelf's top edge */
+/*@else@*/
   box-shadow: none;
+/*@end@*/
 }
 .panel-bottom .panelLeft,
 .panel-bottom .panelCenter,
@@ -40,9 +44,9 @@
   padding: 0 4px;
 }
 .panel-bottom .panelRight {
-  background-color: @{ rgba(color, SHELF_ALPHA) }@;
+  background-color: @{ rgba(color, 1 - transparency / 100) }@;
   border-radius: @{ (icon + 12) // 2 }@px;
-  box-shadow: inset 0 0 0 1px @LINE@;
+  box-shadow: inset 0 0 0 1px @{ LINE if border == 'hairline' or (border == 'auto' and style == 'islands') else ACCENT if border == 'accent' else border_color if border == 'custom' else 'transparent' }@;
   margin-top: 2px;
   margin-bottom: 2px;
   margin-right: 4px;
@@ -76,7 +80,7 @@
   border-radius: 16px;
 }
 .panel-bottom .panelRight .applet-box.caramos-pill {
-  background-color: @{ rgba(PILL, PILL_ALPHA) }@;
+  background-color: @{ rgba(auto(pill_color, PILL_PALE if light(color) else PILL_DEEP), PILL_PALE_ALPHA if light(color) else PILL_DEEP_ALPHA) }@;
   padding: 0 12px;
 }
 .panel-bottom .panelRight .applet-box:hover,
@@ -88,7 +92,7 @@
 }
 .panel-bottom .panelRight .applet-box.caramos-pill:hover,
 .panel-bottom .panelRight .applet-box.caramos-pill:checked {
-  background-color: @PILL_HOVER@;
+  background-color: @{ auto(pill_color, PILL_PALE_HOVER if light(color) else PILL_DEEP_HOVER) }@;
 }
 .panel-bottom .applet-label {
   font-weight: 500;
@@ -106,8 +110,17 @@
 .panel-bottom .applet-box:checked .applet-label,
 .panel-bottom .applet-box:hover .applet-icon,
 .panel-bottom .applet-box:checked .applet-icon {
-  color: @{ TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff') }@;
+  color: @{ auto(fg, TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff')) }@;
 }
+/*@if pill_color != 'auto' and fg == 'auto'@*/
+/* A pill colour of the person's own: the text on the pills reads on it. */
+.panel-bottom .panelRight .applet-box.caramos-pill,
+.panel-bottom .panelRight .applet-box.caramos-pill .applet-label,
+.panel-bottom .panelRight .applet-box.caramos-pill:hover .applet-label,
+.panel-bottom .panelRight .applet-box.caramos-pill:checked .applet-label {
+  color: @{ '#1b1b1b' if light(pill_color) else '#ffffff' }@;
+}
+/*@end@*/
 
 /* The apps: a button the shelf's height and the icon and -caramos-gap wide (the taskbar's copy, apply.GWL_GAP), so
    the marks can sit under the 40 px plate: the plate and the marks are pictures, as tall as the shelf. */

@@ -125,6 +125,20 @@ class DriverCheckPackagingTests(unittest.TestCase):
         # No bytecode may end up in the .deb.
         self.assertIn("find usr/share/caramos-ota/driver-check -name __pycache__", testkit)
 
+    def test_text_boxes_keep_their_round_corners(self) -> None:
+        """The frame paints the message box and the log preview: a text view's own square background covered the
+        corners of the frame's rounded outline (ticket H-1269)."""
+
+        css = (APP / "style.css").read_text(encoding="utf-8")
+        for frame in ("help-message-frame", "log-scroll"):
+            rule = re.search(r"\." + frame + r" \{([^}]*)\}", css)
+            self.assertIsNotNone(rule, frame)
+            self.assertIn("border-radius:", rule.group(1))
+            self.assertIn("background-color: @view_bg_color;", rule.group(1))
+            for view in (f".{frame} > textview", f".{frame} > textview > text"):
+                transparent = re.search(re.escape(view) + r"[^{]*\{\s*background-color: transparent;\s*\}", css)
+                self.assertIsNotNone(transparent, view)
+
 
 if __name__ == "__main__":
     unittest.main()

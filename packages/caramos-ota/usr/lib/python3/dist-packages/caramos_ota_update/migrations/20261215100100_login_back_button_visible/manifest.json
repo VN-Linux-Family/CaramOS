@@ -1,0 +1,23 @@
+{
+  "schema": 2,
+  "unattended": "anytime",
+  "codename": "noble",
+  "channel": "stable",
+  "severity": "normal",
+  "size": "Màn hình đăng nhập (dưới 1 MB)",
+  "size_en": "Login screen (under 1 MB)",
+  "title": "Nút quay lại cạnh danh sách môi trường làm việc dễ thấy hơn",
+  "summary": "Ở màn hình đăng nhập, sau khi bấm biểu tượng chọn môi trường làm việc, nút quay lại chỉ là một mũi tên trắng mảnh, gần như chìm vào hình nền sáng. Giờ nút có nền tối như khung danh sách, nhìn là thấy.",
+  "title_en": "The back button beside the list of desktop sessions is easier to see",
+  "summary_en": "On the login screen, after pressing the icon that picks the desktop session, the back button was only a thin white arrow that almost vanished on the light wallpaper. It now has a dark background like the list's box and is easy to spot.",
+  "release_notes_vi": [
+    "Ở màn hình đăng nhập, bấm biểu tượng tròn ở góc khung đăng nhập sẽ mở danh sách môi trường làm việc (Cinnamon, Software Rendering...). Nút quay lại nằm bên trái danh sách nhưng chỉ là một mũi tên trắng mảnh, trên hình nền sáng gần như không thấy.",
+    "Giờ nút quay lại có nền tối như khung danh sách. Phím Esc hoặc phím mũi tên trái cũng đưa bạn quay lại khung đăng nhập.",
+    "Có hiệu lực từ lần mở màn hình đăng nhập sau, kể cả khi khoá máy trên bản Xfce."
+  ],
+  "release_notes_en": [
+    "On the login screen, the round icon in the corner of the login box opens the list of desktop sessions (Cinnamon, Software Rendering...). The back button sits left of the list, but it was only a thin white arrow that could hardly be seen on the light wallpaper.",
+    "The back button now has a dark background like the list's box. The Escape key or the Left arrow key also take you back to the login box.",
+    "Shows the next time the login screen opens, also when an Xfce session is locked."
+  ]
+}

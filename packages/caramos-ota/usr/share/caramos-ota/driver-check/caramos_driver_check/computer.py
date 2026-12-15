@@ -14,6 +14,11 @@ computers lock or sleep. The log has:
   manager (xfconf) and light-locker; "set by this user" marks what the person changed. Whether LightDM logs someone
   in by itself (on or off, not who), and whether the keyring where Zalo, Lark and the browsers keep their sign-in is
   locked now: after an automatic login no password unlocks it, so they ask for it, or lose the sign-in;
+- Vietnamese typing for this user: the versions of fcitx5, Lotus and the parts programs type through (or that one
+  was removed), whether fcitx5 and the Lotus server run, the session's input method variables, the input methods
+  fcitx5 switches between (a Vietnamese keyboard layout added next to Lotus turns w and j into letters of its own,
+  with no tone marks) and the one in use, Lotus's typing method and mode, and the keys that turn Vietnamese on and
+  off;
 - the logins, logouts, locks (Xfce's lock is a LightDM login screen), sleeps and wake-ups of this boot and the one
   before, one line each, from the system journal (readable by the adm group, which the first user of an install is
   in): no program's messages, no user names.
@@ -66,6 +71,13 @@ KEYRING_LABELS = ("Login", "login", "Default keyring", "Default")
 JOURNAL_LINE = re.compile(r"^(\d{4})-(\d\d-\d\d)T(\d\d:\d\d:\d\d)\S* \S+ ([\w.@-]+?)(?:\[\d+\])?: (.*)$")
 LIGHTDM_SERVICES = {"lightdm-greeter": "the login screen", "lightdm-autologin": "an automatic login",
                     "lightdm": "a login with the password"}
+
+# Vietnamese typing: the input method (fcitx5), Lotus, and the parts browsers and other programs type through.
+TYPING_PACKAGES = ("fcitx5", "fcitx5-modules", "fcitx5-lotus", "fcitx5-frontend-gtk3", "fcitx5-frontend-gtk4",
+                   "fcitx5-frontend-qt5", "fcitx5-frontend-qt6")
+TYPING_VARIABLES = ("GTK_IM_MODULE", "QT_IM_MODULE", "XMODIFIERS", "SDL_IM_MODULE")
+FCITX_STATES = {"0": "closed", "1": "off (English)", "2": "on"}
+LOTUS_KEYS = ("InputMethod", "Mode", "SpellCheck", "AutoNonVnRestore", "EnableMacro")
 
 Runner = Callable[[Sequence[str]], "subprocess.CompletedProcess[str]"]
 
@@ -391,6 +403,103 @@ def session_lines(runner: Runner, me: str) -> list[str]:
     return lines
 
 
+# Vietnamese typing ---------------------------------------------------------------------------------------------------
+
+
+def _packages(runner: Runner) -> str:
+    """Each input method package: its version, "removed (settings left)" or "not installed"."""
+
+    result = runner(["dpkg-query", "-W", "-f", "${Package} ${db:Status-Abbrev} ${Version}\\n", *TYPING_PACKAGES])
+    found = {}
+    for line in result.stdout.splitlines():
+        parts = line.split()
+        if len(parts) >= 2:
+            found[parts[0].split(":")[0]] = parts[1:]
+    shown = []
+    for package in TYPING_PACKAGES:
+        status = found.get(package, [])
+        if status[:1] == ["ii"] and len(status) > 1:
+            shown.append(f"{package} {status[1]}")
+        elif status[:1] == ["rc"]:
+            shown.append(f"{package} removed (its settings are left)")
+        elif status and status[0] != "un":
+            shown.append(f"{package} {status[0]} (half installed or removed)")
+        else:
+            shown.append(f"{package} not installed")
+    return " · ".join(shown)
+
+
+def _ini(text: str) -> dict[str, dict[str, str]]:
+    """The sections of an fcitx5 configuration file and their keys."""
+
+    sections: dict[str, dict[str, str]] = {}
+    section = ""
+    for raw in text.splitlines():
+        line = raw.strip()
+        if line.startswith("[") and line.endswith("]"):
+            section = line[1:-1]
+            sections.setdefault(section, {})
+        elif "=" in line and not line.startswith("#"):
+            key, value = line.split("=", 1)
+            sections.setdefault(section, {})[key.strip()] = value.strip().strip('"')
+    return sections
+
+
+def _profile(home: Path) -> list[str]:
+    """The input method groups of fcitx5's profile, in order: what Ctrl+Shift and the tray switch between."""
+
+    text = _read(home / ".config/fcitx5/profile")
+    if not text:
+        return ["Input methods: no fcitx5 profile (fcitx5 makes one when it starts)"]
+    sections = _ini(text)
+    lines = []
+    number = 0
+    while f"Groups/{number}" in sections:
+        group = sections[f"Groups/{number}"]
+        items = []
+        item = 0
+        while f"Groups/{number}/Items/{item}" in sections:
+            entry = sections[f"Groups/{number}/Items/{item}"]
+            name = entry.get("Name", "?")
+            items.append(name + (f" (layout {entry['Layout']})" if entry.get("Layout") else ""))
+            item += 1
+        lines.append(f"Input methods, group {number + 1}: {', '.join(items) or 'none'} · keyboard layout "
+                     f"{group.get('Default Layout') or '?'}")
+        number += 1
+    return lines or ["Input methods: the fcitx5 profile has no group"]
+
+
+def typing_lines(runner: Runner, environ: Mapping[str, str], me: str) -> list[str]:
+    """Vietnamese typing for this user: the packages, whether fcitx5 and Lotus run, the session's input method
+    variables, the input methods fcitx5 switches between and the one in use, Lotus's typing method and mode, and the
+    keys that turn Vietnamese on and off. A Vietnamese keyboard layout added next to Lotus (H-1275) turns w and j into
+    letters of its own and leaves Telex as typed; a removed fcitx5 (H-1273) types nothing Vietnamese at all."""
+
+    home = Path(environ.get("HOME") or Path.home())
+    lines = ["", "== Vietnamese typing (this user) =="]
+    lines.append(f"Packages: {_packages(runner)}")
+    fcitx = runner(["pgrep", "-u", str(os.getuid()), "-x", "fcitx5"]).returncode == 0
+    # is-active says "inactive" or "failed" with a non-zero exit, so its words are read whatever it exits with.
+    server = runner(["systemctl", "is-active", f"fcitx5-lotus-server@{me}.service"]).stdout.strip()
+    lines.append(f"Running: fcitx5 {'yes' if fcitx else 'no'} · Lotus server {server or 'unknown'}")
+    variables = [f"{key}={environ[key]}" for key in TYPING_VARIABLES if environ.get(key)]
+    lines.append("Input method variables: " + (", ".join(variables) or "none set"))
+    lines += _profile(home)
+    if fcitx:
+        name = _out(runner, ["fcitx5-remote", "-n"]).strip()
+        state = _out(runner, ["fcitx5-remote"]).strip()
+        lines.append(f"In use: {name or '?'}, {FCITX_STATES.get(state, state or '?')}")
+    lotus = _ini(_read(home / ".config/fcitx5/conf/lotus.conf")).get("", {})
+    shown = [f"{key} {lotus[key]}" for key in LOTUS_KEYS if key in lotus]
+    lines.append("Lotus: " + (", ".join(shown) or "Lotus's own defaults") + " (conf/lotus.conf)")
+    keys = _ini(_read(home / ".config/fcitx5/config")).get("Hotkey/TriggerKeys", {})
+    lines.append("On/off keys: " + (", ".join(keys[key] for key in sorted(keys)) or "fcitx5's own (Control+space)"))
+    hidden = _ini(_read(home / ".config/autostart/org.fcitx.Fcitx5.desktop")).get("Desktop Entry", {})
+    if hidden.get("Hidden", "").lower() == "true":
+        lines.append("Autostart: this user switched fcitx5's own autostart entry off")
+    return lines
+
+
 def computer_log(root: Path = Path("/"), runner: Runner = run, environ: Mapping[str, str] | None = None) -> str:
     environ = os.environ if environ is None else environ
     try:
@@ -399,8 +508,8 @@ def computer_log(root: Path = Path("/"), runner: Runner = run, environ: Mapping[
         me = ""
     desktop = edition(root, environ)
     lines = ["== This computer ==", *summary(root, environ), *devices(runner)]
-    for part in (lambda: printer_lines(runner), lambda: login_lines(root, runner, desktop),
-                 lambda: session_lines(runner, me)):
+    for part in (lambda: printer_lines(runner), lambda: typing_lines(runner, environ, me),
+                 lambda: login_lines(root, runner, desktop), lambda: session_lines(runner, me)):
         try:
             lines += part()
         except Exception as exc:   # noqa: BLE001 - one part that cannot be read must not cost the others

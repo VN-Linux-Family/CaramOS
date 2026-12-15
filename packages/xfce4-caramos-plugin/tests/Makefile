@@ -3,7 +3,7 @@
 #
 # To add a C test program: write tests/test-NAME.c and add NAME to C_TESTS. It is linked with every file of
 # src/control-center/ except cc-plugin.c, which only holds the panel plugin entry point.
-C_TESTS := lunar text
+C_TESTS := lunar text copied-files
 # Python tests (they need nothing built).
 PY_TESTS := test-css-scope.py
 
@@ -19,12 +19,16 @@ override LDLIBS += $(shell $(PKG_CONFIG) --libs $(PACKAGES)) -lm
 # One build directory per mode, so the normal and the sanitized programs do not overwrite one another.
 OUT ?= out
 
+# Tests that need a display run under a virtual one when the build has none (Launchpad); without xvfb-run they skip
+# the parts that need it.
+XVFB := $(if $(DISPLAY),,$(if $(shell command -v xvfb-run 2>/dev/null),xvfb-run -a))
+
 check: $(C_TESTS:%=$(OUT)/test-%)
 	@set -e; \
 	for t in $(PY_TESTS); do echo "== $$t"; python3 $$t; done; \
 	for t in $(C_TESTS); do \
 	  echo "== test-$$t"; \
-	  status=0; $(OUT)/test-$$t || status=$$?; \
+	  status=0; $(XVFB) $(OUT)/test-$$t || status=$$?; \
 	  if [ $$status -eq 77 ]; then echo "SKIP test-$$t"; elif [ $$status -ne 0 ]; then exit $$status; fi; \
 	done
 

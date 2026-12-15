@@ -324,6 +324,51 @@ def text_fixture():
     return out
 
 
+@fixture("copied_files")
+def copied_files_fixture():
+    """fixed_list, copied_files and paths of backends/copied_files.py over xfdesktop-style and other lists. Data is
+    given as hex so CR, LF and invalid bytes survive JSON. paths() needs GIO, so it runs with the real gi (file://
+    URIs only: other schemes depend on which GVfs is installed)."""
+    (module,) = import_with_gi_stub("caramos_xfce_cc.backends.copied_files")
+    saved = {name: sys.modules.get(name) for name in ("gi", "gi.repository")}
+    for name in saved:
+        sys.modules.pop(name, None)
+    import gi
+
+    gi.require_version("Gio", "2.0")
+    from gi.repository import Gio
+
+    module.Gio = Gio
+    datas = [
+        b"copy\nfile:///home/an/Desktop/Test.docx\r\n",
+        b"cut\nfile:///home/an/Desktop/B%C3%A1o%20c%C3%A1o%20%232.txt\r\nfile:///home/an/Desktop/Test.docx\r\n",
+        b"copy\r\nfile:///a\r\nfile:///b c\r\n",
+        b"copy\nfile:///a\r\n\r\nfile:///b\r\n\r\n",
+        b"copy\nfile:///home/an/Test.docx",
+        b"copy\nfile:///home/an/Test.docx\n",
+        b"file:///home/an/Test.docx\r\n",
+        b"copy\r\n", b"cut\r", b"\r\n", b"\r", b"copy\n\r\n",
+        b"paste\nfile:///a\r\n", b"COPY\nfile:///a\r\n", b" copy\nfile:///a\r\n",
+        b"copy\nfile:///a\rfile:///b\r\n", b"\r\r\ncopy\nfile:///a\r\n",
+        b"copy\nfile:///\xc3\xa1\r\n", b"\xff\xfe\r\n", b"copy\nfile:///\xff\r\n", b"",
+    ]
+    rows = []
+    for data in datas:
+        found = module.fixed_list(data)
+        rows.append({"data_hex": data.hex(), "result": None if found is None else {
+            "action": found[0], "uris": found[1], "bytes_hex": module.copied_files(*found).hex()}})
+    # None as data is the C NULL pointer case; the C test covers it separately.
+    path_lists = [
+        [], ["file:///home/an/Desktop/Test.docx"],
+        ["file:///home/an/Desktop/B%C3%A1o%20c%C3%A1o%20%232.txt", "file:///home/an/Desktop/Test.docx"],
+        ["file:///tmp/a%20b", "file:///tmp/%E2%82%AC"],
+    ]
+    paths = [{"uris": u, "result": module.paths(u)} for u in path_lists]
+    for name, value in saved.items():  # block gi again for the other fixtures
+        sys.modules[name] = value
+    return {"lists": rows, "paths": paths}
+
+
 def setup_imports(python_root):
     sys.modules["gi"] = None  # `import gi` raises ImportError: no GTK in the fixtures
     sys.path.insert(0, str(Path(python_root).resolve()))

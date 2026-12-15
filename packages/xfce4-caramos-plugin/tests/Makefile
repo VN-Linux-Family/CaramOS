@@ -3,7 +3,7 @@
 #
 # To add a C test program: write tests/test-NAME.c and add NAME to C_TESTS. It is linked with every file of
 # src/control-center/ except cc-plugin.c, which only holds the panel plugin entry point.
-C_TESTS := lunar text copied-files widgets backends-dbus backends-system
+C_TESTS := lunar text copied-files widgets backends-dbus backends-system backends-media
 # Python tests (they need nothing built).
 PY_TESTS := test-css-scope.py
 

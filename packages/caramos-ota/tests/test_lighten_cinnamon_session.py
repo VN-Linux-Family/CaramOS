@@ -315,9 +315,14 @@ class LightenCinnamonTests(unittest.TestCase):
         with mock.patch.object(migration, "SKEL", skel), \
                 mock.patch.object(migration.lighten, "_desktop_users", return_value=[info]):
             migration.run(self.context, self.system, (self.cinnamon, self.cinnamon2d), self.wrapper)
-        # /etc/skel is root's: these tests are not root, so it is looked at and skipped, never written as theirs.
-        self.assertIn(f"skip {skel}/.config/autostart/flameshot.desktop", self.logged())
-        self.assertEqual([], list((skel / ".config/autostart").iterdir()))
+        # /etc/skel is taken as root's (uid 0): written when these tests run as root (the ISO build's CI), skipped
+        # otherwise, never written as another user's.
+        self.assertIn(f"{skel}/.config/autostart/mintreport.desktop", self.logged())
+        if os.getuid() == 0:
+            self.assertTrue((skel / ".config/autostart/mintreport.desktop").is_file())
+        else:
+            self.assertIn(f"skip {skel}/.config/autostart/flameshot.desktop", self.logged())
+            self.assertEqual([], list((skel / ".config/autostart").iterdir()))
         self.assertTrue((user / ".config/autostart/mintreport.desktop").is_file())
         self.assertTrue((user / ".config/autostart/flameshot.desktop").read_text(encoding="utf-8")
                         .endswith("X-GNOME-Autostart-enabled=false\n"))

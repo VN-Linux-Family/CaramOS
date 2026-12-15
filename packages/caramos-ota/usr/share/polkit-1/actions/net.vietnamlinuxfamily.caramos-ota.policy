@@ -94,7 +94,7 @@
     </defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/usr/share/caramos-ota/lab/caramos-lab-helper</annotate>
   </action>
-  <!-- CaramOS Looks' "Máy này": one look for every account of the computer, locked or not (design 7.18), and the boot
+  <!-- CaramOS Looks' "Mọi tài khoản": one look for every account of the computer, locked or not (design 7.18), and the boot
        screen (design 7.9). _keep so turning the lock on or off just after does not ask again. -->
   <action id="net.vietnamlinuxfamily.caramos-ota.look-system">
     <description>Set the look or the boot screen for every account</description>

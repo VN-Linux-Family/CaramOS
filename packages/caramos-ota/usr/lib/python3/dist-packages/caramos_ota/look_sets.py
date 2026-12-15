@@ -1,6 +1,6 @@
 """CaramOS Looks' sets for every account update with the daily check.
 
-Máy này in CaramOS Looks (caramos-looks) installs the icon sets, themes, cursors and wallpapers of a look for every account
+Mọi tài khoản in CaramOS Looks (caramos-looks) installs the icon sets, themes, cursors and wallpapers of a look for every account
 in /usr/share/icons/caramos-*, /usr/share/themes/caramos-* and /usr/share/caramos/look/caramos-*. `engine.py system
 sets` downloads again those that have a new archive in the caramos-looks release, checked against the release key
 that ships with CaramOS Looks, and prints each one. It never touches CaramOS's own sets (Tela-circle, Cinnamon-Delight,

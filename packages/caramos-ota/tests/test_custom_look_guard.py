@@ -38,6 +38,10 @@ NOT_LAYOUT = {
     # Changes the Xfce panel plugins' own .desktop files for the whole machine (they run inside the panel), not
     # anyone's panel: a look's bars load the same plugins.
     "20261214100000_xfce_plugins_in_panel",
+    # Swaps Bibata-Modern-Classic for Bibata-Modern-Classic-CaramOS, the same pointer with a smooth busy one: CaramOS
+    # Looks counts both as CaramOS's own pointer (caramos-looks #89, apply.same_cursor, engine.same_keys), so a look
+    # and a locked look for all accounts stay as they were, and their busy pointer turns evenly too.
+    "20261215130000_smooth_busy_cursor",
 }
 # CaramOS Looks comes with the version after this: from then on a person may have a look when any migration runs.
 FIRST_WITH_LOOKS = "20261211000000"

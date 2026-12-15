@@ -3,7 +3,7 @@ package; CaramOS Looks' design 7.9).
 
 A computer on CaramOS's still boot screen (the theme "caramos", which the ISO's hook 0900-caramos-plymouth makes)
 moves to caramos-khe: update-alternatives, then update-initramfs -u, because Plymouth starts from the initramfs. A
-computer on another boot screen keeps it: someone chose that one. The theme "caramos" stays, and CaramOS Looks' Máy này
+computer on another boot screen keeps it: someone chose that one. The theme "caramos" stays, and CaramOS Looks' Mọi tài khoản
 puts it back as "Khế tĩnh".
 
 Nothing changes on the screen before the next start, so this runs at any time. update-initramfs takes up to a minute

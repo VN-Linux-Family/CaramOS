@@ -134,7 +134,7 @@ class CustomizePackagingTests(unittest.TestCase):
                            check=True)
 
     def test_an_admin_sets_one_look_for_every_account(self) -> None:
-        """CaramOS Looks' "Máy này" (design 7.18): its root helper through pkexec, and the step at each login."""
+        """CaramOS Looks' "Mọi tài khoản" (design 7.18): its root helper through pkexec, and the step at each login."""
         helper = ROOT / "usr/share/caramos-ota/look-system/caramos-look-system-helper"
         login = ROOT / "usr/share/caramos-ota/look-system/caramos-look-login"
         for f in (helper, login):
@@ -232,7 +232,7 @@ class CustomizePackagingTests(unittest.TestCase):
             (conf / "active.json").write_text("{}", encoding="utf-8")
             self.assertEqual(["session"], login("XFCE"))
             self.assertEqual([], login("X-Cinnamon"))  # Cinnamon's extension does it there
-            system = Path(home) / "system.json"  # /etc/caramos/look/system.json: a look for every account (Máy này)
+            system = Path(home) / "system.json"  # /etc/caramos/look/system.json: a look for every account (Mọi tài khoản)
             copy.write_text(copy.read_text(encoding="utf-8").replace("/etc/caramos/look/system.json", str(system)),
                             encoding="utf-8")
             system.write_text("{}", encoding="utf-8")

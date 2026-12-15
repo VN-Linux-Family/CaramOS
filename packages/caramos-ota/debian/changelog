@@ -1,3 +1,18 @@
+caramos-ota (1.5.4.10-0caramos1) noble; urgency=medium
+
+  * CaramOS 1.5.4.10: a lighter Xfce panel.
+    - Migration 20261214100000 (Xfce only) runs the Whisker menu, the dock
+      and the tray inside xfce4-panel instead of a wrapper-2.0 process each:
+      a local dpkg diversion of their plugin .desktop files to *.distrib
+      and X-XFCE-Internal=true, kept across package upgrades (#181).
+    - xfce4-caramos-plugin 1.1.1 (PPA) runs the Control Center plugin
+      inside the panel too; installed computers get it through the own-apps
+      upgrade.
+    - About 25 MB less memory at login on a 2 GB computer (606-619 to
+      581-594 MiB used on caramxfce1.5.4b); takes effect from the next login.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Tue, 15 Dec 2026 08:47:50 +0700
+
 caramos-ota (1.5.4.9-0caramos1) noble; urgency=medium
 
   * CaramOS 1.5.4.9: background system updates; Mint Update no longer runs

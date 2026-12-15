@@ -462,5 +462,69 @@ class LookRefreshTests(unittest.TestCase):
             self.assertEqual("login goes on", self.login(home, mark, engine).stdout.strip())
 
 
+
+class LookFirstLoginTests(unittest.TestCase):
+    """A new account's first session opens in CaramOS's look: CaramOS Looks sets it before Cinnamon or xfce4-panel
+    start (engine.py first-login), offline, instead of the classic desktop changing a few seconds in (VM, 16/12)."""
+
+    HOOK = ROOT / "etc/X11/Xsession.d/97caramos-look-first-login"
+    ENGINE = "/usr/share/caramos-ota/customize/engine.py"
+    THEME = "/usr/bin/caramos-theme-apply"
+
+    def test_it_is_packaged_and_runs_before_the_desktop(self) -> None:
+        self.assertIn("etc/X11/Xsession.d/97caramos-look-first-login etc/X11/Xsession.d/\n",
+                      (ROOT / "debian/install").read_text(encoding="utf-8"))
+        self.assertTrue('elif cmd == "first-login":' in (APP / "engine.py").read_text(encoding="utf-8"))
+        # After 95dbus_update-activation-env (xfconfd gets the session's XDG_CONFIG_DIRS), before the desktop
+        # (99x11-common_start), and before the refresh, which the look just made needless.
+        self.assertGreater(int(self.HOOK.name[:2]), 95)
+        self.assertLess(int(self.HOOK.name[:2]), 99)
+        self.assertLess(self.HOOK.name, LookRefreshTests.HOOK.name)
+        self.assertTrue((ROOT.parent.parent / "config/includes.chroot/usr/bin/caramos-theme-apply").is_file())
+
+    def login(self, home: Path, engine: Path, theme: Path, desktop: str, session: str = "") -> subprocess.CompletedProcess:
+        hook = self.HOOK.read_text(encoding="utf-8")
+        self.assertEqual(2, hook.count(self.ENGINE))
+        self.assertEqual(2, hook.count(self.THEME))
+        script = home.parent / "hook"
+        script.write_text(hook.replace(self.ENGINE, str(engine)).replace(self.THEME, str(theme)), encoding="utf-8")
+        return subprocess.run(["sh", "-c", 'set -e; . "$1"; echo "login goes on"', "sh", str(script)],
+                              capture_output=True, text=True,
+                              env={"HOME": str(home), "PATH": "/usr/bin:/bin", "XDG_CURRENT_DESKTOP": desktop,
+                                   "DESKTOP_SESSION": session})
+
+    def test_only_a_new_accounts_first_login_and_classic_settings_first(self) -> None:
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            home, ran = Path(tmp) / "home", Path(tmp) / "ran"
+            engine, theme = Path(tmp) / "engine.py", Path(tmp) / "theme-apply"
+            engine.write_text(f"import os, sys\nwith open({str(ran)!r}, 'a') as f: "
+                              f"f.write(' '.join(sys.argv[1:]) + '@' + os.environ['XDG_CURRENT_DESKTOP'] + '\\n')\n")
+            theme.write_text(f"#!/bin/sh\necho theme >> {ran}\n")
+            theme.chmod(0o755)
+            look = home / ".config/caramos/look"
+
+            def login(desktop: str, session: str = "") -> list:
+                ran.unlink(missing_ok=True)
+                out = self.login(home, engine, theme, desktop, session)
+                self.assertEqual("login goes on", out.stdout.strip(), out.stderr)
+                return ran.read_text().split() if ran.exists() else []
+
+            home.mkdir()
+            self.assertEqual([], login("X-Cinnamon"), "an account from before CaramOS Looks")
+            look.mkdir(parents=True)
+            (look / "first-run").write_text("# a new account\n")
+            self.assertEqual(["theme", "first-login@X-Cinnamon"], login("X-Cinnamon"))
+            # LightDM leaves XDG_CURRENT_DESKTOP unset for Cinnamon at this point (VM, 16/12): the session's name.
+            self.assertEqual(["theme", "first-login@X-Cinnamon"], login("", "cinnamon"))
+            self.assertEqual(["first-login@XFCE"], login("XFCE"), "Xfce has its classic settings in /etc/xdg")
+            self.assertEqual(["first-login@XFCE"], login("", "xfce"))
+            (look / "active.json").write_text("{}")
+            self.assertEqual([], login("X-Cinnamon"), "a look in use already")
+            (look / "active.json").unlink()
+            engine.write_text("raise SystemExit(3)\n")
+            self.assertEqual(["theme"], login("X-Cinnamon"), "a failing look does not stop the login")
+
+
 if __name__ == "__main__":
     unittest.main()

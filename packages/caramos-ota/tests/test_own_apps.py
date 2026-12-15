@@ -27,7 +27,8 @@ def finder(status: dict[str, tuple[str, str]], candidates: dict[str, str], holds
 
 class OwnAppsTests(unittest.TestCase):
     def test_the_list(self) -> None:
-        self.assertEqual(("caramos-business", "caramos-ky-so", "xfce4-caramos-plugin"), own_apps.OWN_APPS)
+        self.assertEqual(("caramos-business", "caramos-ky-so", "xfce4-caramos-plugin", "xfdesktop4", "xfdesktop4-data"),
+                         own_apps.OWN_APPS)
         self.assertNotIn("caramos-ota", own_apps.OWN_APPS, "the self-update installs it")
         self.assertNotIn("caramos-app-center", own_apps.OWN_APPS, "it comes from its GitHub Release")
 
@@ -52,6 +53,28 @@ class OwnAppsTests(unittest.TestCase):
                       holds={"xfce4-caramos-plugin"}, held_calls=calls)
         self.assertEqual([], find())
         self.assertEqual([1], calls, "apt-mark is asked once, and only when something could be updated")
+
+    def test_xfdesktop_follows_the_ppa_rebuild_on_xfce_only(self) -> None:
+        # Xfce: Ubuntu's 4.18.1-1build3 installed, the PPA has the CaramOS rebuild of both packages.
+        installed = {"xfdesktop4": ("ii", "4.18.1-1build3"), "xfdesktop4-data": ("ii", "4.18.1-1build3")}
+        rebuild = {"xfdesktop4": "4.18.1-1build3+caramos1", "xfdesktop4-data": "4.18.1-1build3+caramos1"}
+
+        def find(status: dict[str, tuple[str, str]], candidates: dict[str, str]) -> list[str]:
+            return own_apps.upgradable_own_apps(
+                status=lambda name: status.get(name, ("", "")), candidate=lambda name: candidates.get(name, ""),
+                newer=lambda left, right: left != right and left.startswith(right + "+caramos"), held=set)
+
+        self.assertEqual(["xfdesktop4", "xfdesktop4-data"], find(installed, rebuild),
+                         "both together: xfdesktop4 depends on xfdesktop4-data of the same version")
+        self.assertEqual([], find({}, rebuild), "Cinnamon has no xfdesktop4: nothing is installed")
+        self.assertEqual([], find(installed, {"xfdesktop4": "4.18.1-1build3", "xfdesktop4-data": "4.18.1-1build3"}),
+                         "nothing until the PPA has the rebuild")
+
+    def test_xfdesktop_goes_to_apt_in_one_command(self) -> None:
+        install = mock.Mock(return_value=True)
+        own_apps.update_installed_own_apps(install=install, find=lambda: ["xfdesktop4", "xfdesktop4-data"],
+                                           is_root=lambda: True)
+        install.assert_called_once_with(["xfdesktop4", "xfdesktop4-data"])
 
     def test_update_installs_what_it_found(self) -> None:
         install = mock.Mock(return_value=True)

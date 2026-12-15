@@ -2592,6 +2592,23 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
         this.menu.actor.add_style_class_name('caramos-cc-popup');
         if (this.menu.box) this.menu.box.add_style_class_name('caramos-cc-popup-box');
         this.menu._calculatePosition = () => this._calculateMenuPosition();
+        // When the popup opens, Cinnamon's menu manager gives key focus to the whole popup, and the applet then
+        // moves it to the first control. St restyles every actor of the popup each time the popup itself gains or
+        // loses focus (:focus), about 20 ms per move on a 2016 laptop (HD 520), all before the first frame. So the
+        // manager's focus goes straight to the first control. Any other call focuses the popup as before.
+        this.menu.actor.grab_key_focus = () => {
+            if (this._focusFirstOnOpen) {
+                this._focusFirstOnOpen = false;
+                const first = this._focusableControls(this._container)[0];
+                if (first) {
+                    try {
+                        first.grab_key_focus();
+                        return;
+                    } catch (e) { /* toolkit version */ }
+                }
+            }
+            Clutter.Actor.prototype.grab_key_focus.call(this.menu.actor);
+        };
         this.menu.connect('open-state-changed', (_menu, open) => {
             ccDebug('parent-open-state', {
                 open,
@@ -2602,14 +2619,15 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
             });
             if (open) {
                 this._focusOpener = global.stage.get_key_focus();
+                this._focusFirstOnOpen = true;   // for the menu manager's focus, which comes right after this
                 this._alignMenuToRightEdge();
-                this._addOneShot(1, () => this._focusFirstControl(this._container));
-                this._refreshVpnState();
-                this._refreshDdc();
-                // CaramOS Looks may have changed the look since (no setting tells this applet).
-                this._refreshLookTile();
-                this._refreshAppearanceTile();
+                this._addOneShot(1, () => {
+                    this._focusFirstOnOpen = false;
+                    this._focusFirstControl(this._container);
+                });
+                this._afterOpenAnimation();
             } else {
+                this._focusFirstOnOpen = false;
                 this._restoreFocus();
             }
         });
@@ -2790,6 +2808,8 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
             this._audioDeviceRefreshIds[type] = 0;
         });
         if (this._menuAlignId) Mainloop.source_remove(this._menuAlignId);
+        if (this._afterOpenId) Mainloop.source_remove(this._afterOpenId);
+        this._afterOpenId = 0;
         if (this._vpnRefreshId) Mainloop.source_remove(this._vpnRefreshId);
         this._oneShotIds.forEach(id => Mainloop.source_remove(id));
         this._oneShotIds = [];
@@ -2828,9 +2848,27 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
         this._closeSubmenus();
         ccDebug('menu-toggle-explicit', { menuOpen: this.menu.isOpen });
         this.menu.toggle();
-        this._addOneShot(1, () => {
+        this._addOneShot(1, () => this._alignMenuToRightEdge());
+    }
+
+    // The popup shows what it knew when it closed, and fades in at once. What may have changed since (tiles,
+    // VPN profiles, external monitors) is read once the opening animation is over: the nmcli and ddcutil runs
+    // start a process each (about 11 ms of Cinnamon's time on a 2016 laptop), and a refresh can change the
+    // popup's size, which would restart its layout in the middle of the animation.
+    _afterOpenAnimation() {
+        if (this._afterOpenId) Mainloop.source_remove(this._afterOpenId);
+        const animationMs = (Main.wm && Main.wm.MENU_ANIMATION_TIME) || 150;
+        this._afterOpenId = Mainloop.timeout_add(animationMs + 30, () => {
+            this._afterOpenId = 0;
+            if (this._removed || !this.menu || !this.menu.isOpen) return false;
             this._refresh();
+            this._refreshVpnState();
+            this._refreshDdc();
+            // CaramOS Looks may have changed the look since (no setting tells this applet).
+            this._refreshLookTile();
+            this._refreshAppearanceTile();
             this._alignMenuToRightEdge();
+            return false;
         });
     }
 

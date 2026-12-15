@@ -48,8 +48,10 @@ struct _CcDrivesBackend
 {
   GObject parent;
   GHashTable *busy; /* keys of the drives being removed */
-  GVolumeMonitor *monitor;
+  GVolumeMonitor *monitor; /* NULL until the idle has run (or for good when a test gives the drives) */
   GCancellable *cancellable;
+  guint idle_id;
+  gboolean ready; /* the first list can be made */
 };
 
 G_DEFINE_FINAL_TYPE (CcDrivesBackend, cc_drives_backend, G_TYPE_OBJECT)
@@ -74,7 +76,8 @@ drive_key (GDrive *drive)
   if (device != NULL && *device != '\0')
     return device;
   g_free (device);
-  return g_drive_get_name (drive);
+  device = g_drive_get_name (drive);
+  return device != NULL ? device : g_strdup ("");
 }
 
 /* The first symbolic name of the drive's icon, else a generic one. */
@@ -100,8 +103,12 @@ symbolic_icon (GDrive *drive)
 static GList *
 listed_drives (CcDrivesBackend *self)
 {
-  GList *all = drive_source != NULL ? drive_source () : g_volume_monitor_get_connected_drives (self->monitor);
-  GList *kept = NULL;
+  GList *all, *kept = NULL;
+
+  /* Nothing is listed before the monitor is started: see start_monitor. */
+  if (!self->ready)
+    return NULL;
+  all = drive_source != NULL ? drive_source () : g_volume_monitor_get_connected_drives (self->monitor);
 
   for (GList *item = all; item != NULL; item = item->next)
     if (cc_drive_listed (item->data))
@@ -397,11 +404,46 @@ static const char *const MONITOR_SIGNALS[] = { "drive-connected", "drive-disconn
                                                "volume-added",    "volume-removed",     "volume-changed",
                                                "mount-added",     "mount-removed",      "mount-changed" };
 
+/* The first g_volume_monitor_get of a process loads gvfs's remote monitors (udisks2, MTP, gphoto2, AFC, GOA), which
+ * make synchronous D-Bus calls, and so it must not run while the panel starts: it runs from a low-priority idle, after
+ * the panel has painted. Tests that give the drives need no monitor. */
+static gboolean
+start_monitor (gpointer data)
+{
+  CcDrivesBackend *self = data;
+
+  self->idle_id = 0;
+  if (drive_source == NULL)
+    {
+      self->monitor = g_volume_monitor_get ();
+      for (guint i = 0; i < G_N_ELEMENTS (MONITOR_SIGNALS); i++)
+        g_signal_connect_swapped (self->monitor, MONITOR_SIGNALS[i], G_CALLBACK (on_monitor_event), self);
+    }
+  self->ready = TRUE;
+  g_signal_emit (self, signals[SIGNAL_CHANGED], 0);
+  return G_SOURCE_REMOVE;
+}
+
+gboolean
+cc_drives_backend_ready (CcDrivesBackend *self)
+{
+  return self->ready;
+}
+
+gboolean
+cc_drives_backend_has_monitor (CcDrivesBackend *self)
+{
+  return self->monitor != NULL;
+}
+
 static void
 cc_drives_backend_dispose (GObject *object)
 {
   CcDrivesBackend *self = CC_DRIVES_BACKEND (object);
 
+  if (self->idle_id != 0)
+    g_source_remove (self->idle_id);
+  self->idle_id = 0;
   /* A removal that still runs is cancelled; its answer finds no object any more. */
   g_cancellable_cancel (self->cancellable);
   if (self->monitor != NULL)
@@ -438,9 +480,7 @@ cc_drives_backend_init (CcDrivesBackend *self)
 {
   self->busy = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, NULL);
   self->cancellable = g_cancellable_new ();
-  self->monitor = g_volume_monitor_get ();
-  for (guint i = 0; i < G_N_ELEMENTS (MONITOR_SIGNALS); i++)
-    g_signal_connect_swapped (self->monitor, MONITOR_SIGNALS[i], G_CALLBACK (on_monitor_event), self);
+  self->idle_id = g_idle_add_full (G_PRIORITY_LOW, start_monitor, self, NULL);
 }
 
 CcDrivesBackend *

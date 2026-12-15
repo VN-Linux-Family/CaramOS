@@ -10,7 +10,7 @@
  * Each test runs in a subprocess with a private session bus (a dbus-daemon the test starts, see start_bus), so that
  * libxfconf's connection and GSettings' schema source start afresh. Tests that need xfconf start the real xfconfd on
  * that bus, with its files in a temporary folder; they write the "other process" side with xfconf-query, as the panel
- * and Xfce's settings dialogs do. They are skipped when xfconfd is not installed. No display is needed.
+ * and Xfce's settings dialogs do. They are skipped when xfconfd is not installed. Only the Night Light test needs a display (skipped without one).
  */
 
 #include <gio/gio.h>
@@ -470,6 +470,18 @@ in_subprocess_with_xfconfd (gconstpointer data)
     }
   g_free (xfconfd);
   in_subprocess (data);
+}
+
+/* The same for a test that also needs a display. */
+static void
+in_subprocess_with_display (gconstpointer data)
+{
+  if (!g_test_subprocess () && g_getenv ("DISPLAY") == NULL)
+    {
+      g_test_skip ("no display");
+      return;
+    }
+  in_subprocess_with_xfconfd (data);
 }
 
 /* ---- without xfconfd ---- */
@@ -1234,8 +1246,7 @@ body_night_light (void)
   GdkScreen *screen;
 
   g_setenv ("NO_AT_BRIDGE", "1", TRUE);
-  if (!gtk_init_check (NULL, NULL))
-    return; /* no display: nothing to watch */
+  g_assert_true (gtk_init_check (NULL, NULL)); /* the wrapper skipped the test without a display */
   screen = gdk_screen_get_default ();
   cc_white_point (CC_NIGHT_LIGHT_TEMPERATURE, warm);
   start_bus (TRUE);
@@ -1307,6 +1318,6 @@ main (int argc, char **argv)
   g_test_add_data_func ("/backends/sounds-on-start", body_event_sounds_on_start,
                         in_subprocess_with_xfconfd);
   g_test_add_data_func ("/backends/night-light-follows-the-screens", body_night_light,
-                        in_subprocess_with_xfconfd);
+                        in_subprocess_with_display);
   return g_test_run ();
 }

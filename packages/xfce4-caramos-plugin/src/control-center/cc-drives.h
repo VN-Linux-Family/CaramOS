@@ -45,6 +45,12 @@ CcDrivesBackend *cc_drives_backend_new (void);
  * CD/DVD drive. */
 gboolean cc_drive_listed (GDrive *drive);
 
+/* The volume monitor starts from a low-priority idle after the object is made (its first start in a process makes
+ * synchronous D-Bus calls): until then the list is empty, and "changed" is emitted once it is ready. */
+gboolean cc_drives_backend_ready (CcDrivesBackend *self);
+/* TRUE once a real volume monitor was created (never when a test gives the drives). */
+gboolean cc_drives_backend_has_monitor (CcDrivesBackend *self);
+
 /* The drives to list now, a GPtrArray of CcRemovable (new on each call). */
 GPtrArray *cc_drives_backend_drives (CcDrivesBackend *self);
 

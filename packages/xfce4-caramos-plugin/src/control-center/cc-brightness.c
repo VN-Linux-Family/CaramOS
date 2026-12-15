@@ -125,7 +125,8 @@ got_level (gboolean ok, const char *out, const char *err, gpointer user_data)
       int level = ok ? parse_number (out) : -1;
 
       self->level = MAX (level, 0);
-      data->func ((double) self->level / self->maximum, data->user_data);
+      /* Two reads can overlap, and the other one may have found no maximum meanwhile. */
+      data->func (self->maximum > 0 ? (double) self->level / self->maximum : -1.0, data->user_data);
       g_object_unref (self);
     }
   free_read (data);

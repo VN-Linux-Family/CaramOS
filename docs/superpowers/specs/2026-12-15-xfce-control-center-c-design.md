@@ -73,7 +73,9 @@ Xfce session (migration). Designed in detail after phase 1 is in the owner's han
 ## Constraints
 
 - Ubuntu 24.04 / Mint 22: xfce4-panel 4.18, GTK 3.24, libnm 1.46, libpulse 16 (PipeWire's pipewire-pulse answers it),
-  BlueZ, UPower, power-profiles-daemon, udisks2 through GIO.
+  BlueZ, UPower, power-profiles-daemon, udisks2 through GIO. The one-off start-up of gvfs's volume monitors (its
+  first `g_volume_monitor_get` makes synchronous D-Bus calls) is deferred to a low-priority idle after the panel has
+  painted, so the drives list is empty until then.
 - The plugin is in the PPA package `xfce4-caramos-plugin` (native, `packages/xfce4-caramos-plugin`); installed
   computers get new versions through caramos-ota's own-apps upgrade. It depends on `caramos-ota` without a version
   (a versioned dependency broke the ISO builds).

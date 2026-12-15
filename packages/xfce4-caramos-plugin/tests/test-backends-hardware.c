@@ -815,6 +815,9 @@ backend_for (Seen *seen)
   g_signal_connect (backend, "changed", G_CALLBACK (on_changed), seen);
   g_signal_connect (backend, "writing", G_CALLBACK (on_writing), seen);
   g_signal_connect (backend, "removed", G_CALLBACK (on_removed), seen);
+  /* The list is ready once the low-priority idle has run; the tests count from there. */
+  PUMP_UNTIL (seen->changed == 1);
+  seen->changed = 0;
   return backend;
 }
 
@@ -869,6 +872,51 @@ test_drives_list (void)
   g_object_unref (usb);
   g_object_unref (internal);
   g_object_unref (card);
+}
+
+/* The volume monitor is not made by the constructor (its first start makes synchronous D-Bus calls): the list is
+ * empty and no monitor exists right after construction; the idle then starts it and says "changed". */
+static void
+test_drives_start_deferred (void)
+{
+  FakeDrive *usb = new_drive ("Kingston", "/dev/sdb", TRUE, TRUE, FALSE);
+  CcDrivesBackend *backend;
+  GPtrArray *list;
+  Seen seen;
+
+  add_volume (usb, new_volume ("KINGSTON", TRUE));
+  set_drives (usb, NULL);
+  backend = cc_drives_backend_new ();
+  memset (&seen, 0, sizeof seen);
+  g_signal_connect (backend, "changed", G_CALLBACK (on_changed), &seen);
+  g_assert_false (cc_drives_backend_ready (backend));
+  g_assert_false (cc_drives_backend_has_monitor (backend));
+  list = cc_drives_backend_drives (backend);
+  g_assert_cmpuint (list->len, ==, 0);
+  g_ptr_array_unref (list);
+  PUMP_UNTIL (seen.changed == 1);
+  g_assert_true (cc_drives_backend_ready (backend));
+  g_assert_false (cc_drives_backend_has_monitor (backend)); /* the given drives won: no real monitor */
+  list = cc_drives_backend_drives (backend);
+  g_assert_cmpuint (list->len, ==, 1);
+  g_ptr_array_unref (list);
+  g_object_unref (backend);
+
+  /* Gone before the idle runs: it is removed, nothing fires. */
+  backend = cc_drives_backend_new ();
+  g_object_unref (backend);
+  pump (50);
+
+  /* No drives given: the real monitor starts from the idle. */
+  cc_drives_backend_set_source (NULL);
+  backend = cc_drives_backend_new ();
+  g_assert_false (cc_drives_backend_has_monitor (backend));
+  PUMP_UNTIL (cc_drives_backend_ready (backend));
+  g_assert_true (cc_drives_backend_has_monitor (backend));
+  g_object_unref (backend);
+  g_list_free_full (the_drives, g_object_unref);
+  the_drives = NULL;
+  g_object_unref (usb);
 }
 
 /* Runs the removal of the drive with MODE and waits for the answer; the drive stays for the test to look at. */
@@ -1247,6 +1295,7 @@ main (int argc, char **argv)
   g_test_add_func ("/hardware/ddc-without-helper-and-disposed", test_ddc_without_helper_and_disposed);
   g_test_add_func ("/hardware/tray-to-hex-and-args", test_tray_to_hex_and_args);
   g_test_add_data_func ("/hardware/drives-listed", test_drives_listed, skip_without_display);
+  g_test_add_data_func ("/hardware/drives-start-deferred", test_drives_start_deferred, skip_without_display);
   g_test_add_data_func ("/hardware/drives-list", test_drives_list, skip_without_display);
   g_test_add_data_func ("/hardware/drives-remove-ok", test_drives_remove_ok, skip_without_display);
   g_test_add_data_func ("/hardware/drives-eject", test_drives_remove_ejects_when_it_cannot_stop, skip_without_display);

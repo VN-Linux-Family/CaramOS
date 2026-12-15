@@ -20,6 +20,9 @@ Nothing else looks different: the other cursors are Bibata's own. A logged-in de
 the Update Center; in an automatic update it changes at the user's next login (deferred.wait_for_login), and accounts
 that are not logged in change at once. Without Bibata-Modern-Classic (the ISO downloads it), nothing changes: the new
 theme takes all its other cursors from it.
+
+An account with a look chosen in CaramOS Looks keeps its cursor: the look set it (caramos_ota_update.look,
+MIGRATIONS.md), and CaramOS Looks would take a cursor changed under it for one changed by hand.
 """
 
 from __future__ import annotations
@@ -28,7 +31,7 @@ import importlib
 import re
 from pathlib import Path
 
-from caramos_ota_update import deferred
+from caramos_ota_update import deferred, look
 from caramos_ota_update.context import MigrationContext
 from caramos_ota_update.desktop import CINNAMON, XFCE, current_desktop
 
@@ -205,7 +208,7 @@ def cursor_at_login(session: deferred.Session) -> None:
         switch_xfconf(session.run, session.log, session.username)
 
 
-LOGIN_ACTIONS = {LOGIN_STEP: cursor_at_login}
+LOGIN_ACTIONS = {LOGIN_STEP: look.unless_custom_look(cursor_at_login)}
 
 
 def run(context: MigrationContext, desktop: str | None = None, icons: Path = ICONS) -> None:
@@ -222,6 +225,8 @@ def run(context: MigrationContext, desktop: str | None = None, icons: Path = ICO
         context.log(f"{NEW} for every account still on {OLD}")
         return
     for username, uid, home in users:
+        if look.keeps_custom_look(context, username, home):
+            continue
         if deferred.wait_for_login(context, MIGRATION, LOGIN_STEP, username, uid):
             continue
         if desktop == CINNAMON:

@@ -33,7 +33,12 @@ LOOK_KEYS = re.compile(r"enabled-applets|panels-height|panel-zone-icon-sizes|pan
                        r"icon-theme|gtk-theme|cursor-theme|org\.cinnamon\.theme|"
                        r"xfce4-panel|/Net/ThemeName|/Net/IconThemeName|/Gtk/CursorThemeName|/general/theme")
 # Read only: it finds the taskbar's instances to pin two apps, which every look's taskbar takes as well.
-NOT_LAYOUT = {"20260805111120_update_taskbar_pins_cleanup_desktop"}
+NOT_LAYOUT = {
+    "20260805111120_update_taskbar_pins_cleanup_desktop",
+    # Changes the Xfce panel plugins' own .desktop files for the whole machine (they run inside the panel), not
+    # anyone's panel: a look's bars load the same plugins.
+    "20261214100000_xfce_plugins_in_panel",
+}
 # Tùy biến comes with the version after this: from then on a person may have a look when any migration runs.
 FIRST_WITH_LOOKS = "20261211000000"
 WINDOWS = {"schema": 1, "preset": "win-light", "restore": False, "variant": "light",

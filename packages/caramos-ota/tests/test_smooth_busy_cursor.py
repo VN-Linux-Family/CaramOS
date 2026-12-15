@@ -14,7 +14,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from caramos_ota_update import deferred
+from caramos_ota_update import deferred, look
 from caramos_ota_update.context import MigrationContext
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -22,6 +22,9 @@ REPO = ROOT.parents[1]
 THEME = ROOT / "usr/share/icons/Bibata-Modern-Classic-CaramOS"
 MIGRATION_DIR = ROOT / "usr/lib/python3/dist-packages/caramos_ota_update/migrations/20261215130000_smooth_busy_cursor"
 migration = importlib.import_module("caramos_ota_update.migrations.20261215130000_smooth_busy_cursor.migration")
+# ~/.config/caramos/look/active.json of an account that chose a look in CaramOS Looks.
+A_LOOK = {"schema": 1, "preset": "win-light", "restore": False, "variant": "light",
+          "modules": {"cursor": {"use": "bibata"}}}
 
 _spec = importlib.util.spec_from_file_location("build_busy_cursor", ROOT / "tools/build-busy-cursor.py")
 try:
@@ -302,9 +305,9 @@ class RunTests(unittest.TestCase):
             patcher.start()
             self.addCleanup(patcher.stop)
 
-    def run_migration(self, desktop: str, unattended: bool):
+    def run_migration(self, desktop: str, unattended: bool, users=None):
         context = MigrationContext(unattended=unattended)
-        users = [("minh", 1000, Path("/home/minh")), ("lan", 1001, Path("/home/lan"))]
+        users = users or [("minh", 1000, Path("/home/minh")), ("lan", 1001, Path("/home/lan"))]
         with mock.patch.object(context, "run_command", return_value=done()) as run_command, \
                 mock.patch.object(migration.help_applet, "_desktop_users", return_value=users), \
                 mock.patch.object(migration, "cinnamon_user") as cinnamon, \
@@ -334,6 +337,27 @@ class RunTests(unittest.TestCase):
         cinnamon.assert_not_called()
         self.assertEqual(["minh", "lan"], [call.args[1] for call in xfce.call_args_list])
 
+    def test_an_account_with_a_caramos_looks_look_keeps_its_cursor(self) -> None:
+        homes = {name: self.root / "home" / name for name in ("minh", "lan")}
+        active = homes["lan"] / look.ACTIVE
+        active.parent.mkdir(parents=True)
+        active.write_text(json.dumps(A_LOOK), encoding="utf-8")
+        users = [("minh", 1000, homes["minh"]), ("lan", 1001, homes["lan"])]
+        for desktop in ("cinnamon", "xfce"):
+            with self.subTest(desktop=desktop):
+                _run, cinnamon, xfce = self.run_migration(desktop, unattended=False, users=users)
+                changed = cinnamon if desktop == "cinnamon" else xfce
+                self.assertEqual(["minh"], [call.args[1] for call in changed.call_args_list])
+
+    def test_the_next_login_leaves_a_caramos_looks_look_alone(self) -> None:
+        home = self.root / "home/lan"
+        (home / look.ACTIVE).parent.mkdir(parents=True)
+        (home / look.ACTIVE).write_text(json.dumps(A_LOOK), encoding="utf-8")
+        session = mock.Mock(username="lan", home=home, desktop="cinnamon")
+        migration.LOGIN_ACTIONS["busy-cursor"](session)
+        session.gsettings.assert_not_called()
+        session.run.assert_not_called()
+
     def test_the_next_login_switches_before_the_desktop_starts(self) -> None:
         commands = []
 
@@ -356,7 +380,7 @@ class RunTests(unittest.TestCase):
         migration.LOGIN_ACTIONS["busy-cursor"](Session("lan", 1001, Path("/home/lan"), "xfce", environ={}))
         self.assertEqual(["xfconf-query", "-c", "xsettings", "-p", "/Gtk/CursorThemeName", "-s",
                           "Bibata-Modern-Classic-CaramOS"], commands[-1])
-        self.assertIs(migration.cursor_at_login, deferred.find_action(migration.MIGRATION, "busy-cursor"))
+        self.assertIs(migration.LOGIN_ACTIONS["busy-cursor"], deferred.find_action(migration.MIGRATION, "busy-cursor"))
 
 
 if __name__ == "__main__":

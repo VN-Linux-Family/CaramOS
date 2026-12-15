@@ -22,9 +22,9 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
 
-from caramos_ota.constants import EXIT_APT, EXIT_LOCK
+from caramos_ota.constants import EXIT_APT, EXIT_APT_BUSY, EXIT_LOCK
 from caramos_ota_notifier import app, problem, ui
-from caramos_ota_notifier.constants import BUSY, CANCELLED, CHECK_HELPER, CHECKED, FAILED, OFFLINE
+from caramos_ota_notifier.constants import APT_BUSY, BUSY, CANCELLED, CHECK_HELPER, CHECKED, FAILED, OFFLINE
 
 ROOT = Path(__file__).resolve().parents[1]
 HELPER = ROOT / CHECK_HELPER.lstrip("/")
@@ -96,6 +96,12 @@ class CheckOutcomeTests(unittest.TestCase):
         self.assertEqual(CANCELLED, app.check_outcome(126, ""))
         self.assertEqual(CANCELLED, app.check_outcome(127, ""))
         self.assertEqual(BUSY, app.check_outcome(EXIT_LOCK, "Another caramos-ota is running"))
+        # Ticket H-1272: Mint's Update Manager held APT's lock; up to 1.5.4.10 the check said it met an error.
+        self.assertEqual(APT_BUSY, app.check_outcome(EXIT_APT_BUSY, "Error: Another program is installing"))
+        self.assertEqual(APT_BUSY, app.upgrade_outcome(EXIT_APT_BUSY))
+        self.assertEqual(BUSY, app.upgrade_outcome(EXIT_LOCK))
+        self.assertEqual("Waiting for another program that is installing software…",
+                         app.stage_for_line("Waiting for another program that is installing software..."))
         self.assertEqual(OFFLINE, app.check_outcome(EXIT_APT, UNREACHABLE_OUTPUT))
         # What an older updater prints, from apt-get, after the check installed nothing new.
         self.assertEqual(OFFLINE, app.check_outcome(EXIT_APT, "E: Failed to fetch https://ppa.launchpadcontent.net/"
@@ -220,6 +226,16 @@ class CheckingControllerTests(unittest.TestCase):
         self.assertEqual("checking", self.stack.visible)
         self.assertEqual(2, len(FakeThread.started))
 
+    def test_another_program_installing_offers_try_again_and_no_help(self) -> None:
+        controller = self.controller()
+        with mock.patch.object(app.problem, "help_available", return_value=True):
+            controller.on_check_done(APT_BUSY, "Error: Another program is installing or updating software.")
+        self.assertEqual("check-failed", self.stack.visible)
+        outcome, _detail, on_help, on_retry = self.failed_calls[-1]
+        self.assertEqual(APT_BUSY, outcome)
+        self.assertIsNone(on_help)   # nothing went wrong: no log to VNLF
+        self.assertEqual(controller.start_check, on_retry)
+
     def test_the_window_can_be_closed_while_it_checks(self) -> None:
         controller = app.UpdateWindowController(mock.Mock(), self.glib, None, {}, check=True)
         self.assertFalse(controller.close())
@@ -280,11 +296,18 @@ class TextTests(unittest.TestCase):
         self.assertIn("Try again", text)
         self.assertIn("company network", text)
         self.assertIn("Try again", ui.check_failed_texts(BUSY, can_ask_for_help=False)[1])
+        title, text = ui.check_failed_texts(APT_BUSY, can_ask_for_help=False)
+        self.assertEqual("Another program is installing software", title)
+        self.assertIn("Try again", text)
+        self.assertNotIn("error", text)
+        title, text = ui.result_texts(APT_BUSY, None, can_ask_for_help=False)
+        self.assertEqual("Another program is installing software", title)
+        self.assertIn("Try again", text)
         self.assertIn("administrator", ui.check_failed_texts(CANCELLED, can_ask_for_help=False)[1])
         self.assertIn("Ask for help", ui.check_failed_texts(FAILED, can_ask_for_help=True)[1])
         self.assertNotIn("Ask for help", ui.check_failed_texts(FAILED, can_ask_for_help=False)[1])
         # Never "up to date" when it could not check.
-        for outcome in (OFFLINE, BUSY, CANCELLED, FAILED):
+        for outcome in (OFFLINE, BUSY, APT_BUSY, CANCELLED, FAILED):
             self.assertNotIn("up to date", " ".join(ui.check_failed_texts(outcome, can_ask_for_help=True)))
 
 

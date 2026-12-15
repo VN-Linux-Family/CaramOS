@@ -9,6 +9,7 @@ import sys
 from typing import Any
 
 from .apt import (
+    apt_busy_exit,
     apt_update,
     broken_packages,
     candidate_version,
@@ -96,6 +97,9 @@ def self_update_ota_if_needed(*, skip_self_update: bool, reexec_args: list[str])
             # module does not build) fails each install, though caramos-ota itself was installed.
             candidate = candidate_version("caramos-ota")
             if candidate in ("", "(none)") or not is_installed("caramos-ota", candidate):
+                if auto_update.apt_busy():
+                    # Another program kept dpkg's lock longer than apt waited for it (ticket H-1272).
+                    apt_busy_exit()
                 log_error("OTA self-update failed")
                 print("Error: Failed to update caramos-ota before checking/running migrations.")
                 print(f"Log: {current_log_file()}")

@@ -7,11 +7,12 @@ import re
 import shutil
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 from typing import Any
 
-from .constants import (APT_NONINTERACTIVE_OPTIONS, DPKG_NONINTERACTIVE_OPTIONS, EXIT_APT, NONINTERACTIVE_ENV,
-                        PPA_PATTERN)
+from .constants import (APT_NONINTERACTIVE_OPTIONS, DPKG_LOCK_TIMEOUT_SECONDS, DPKG_NONINTERACTIVE_OPTIONS, EXIT_APT,
+                        EXIT_APT_BUSY, NONINTERACTIVE_ENV, PPA_PATTERN)
 from . import package_scripts
 from .errors import OtaError
 from .logging_utils import current_log_file, log_error, log_info, log_warn, now_iso, print_fail, print_ok
@@ -131,10 +132,48 @@ def _append_to_log(text: str) -> None:
             handle.write(text if text.endswith("\n") else text + "\n")
 
 
-def _apt_get_update(extra: list[str]) -> subprocess.CompletedProcess[str]:
+# apt-get update takes /var/lib/apt/lists/lock and stops at once when another program holds it: DPkg::Lock::Timeout
+# covers dpkg's lock only (apt 2.7). The Update Center then said its check had failed with an error and offered to ask
+# VNLF, while Linux Mint's Update Manager was installing updates (ticket H-1272: "E: Could not get lock
+# /var/lib/apt/lists/lock. It is held by process 7603 (aptk)"). It now waits as long as apt waits for dpkg's lock.
+LISTS_LOCK_WAIT_SECONDS = DPKG_LOCK_TIMEOUT_SECONDS
+LISTS_LOCK_RETRY_SECONDS = 5
+LOCK_MESSAGES = ("Could not get lock", "Unable to lock directory", "Unable to acquire the dpkg frontend lock")
+LOCK_HOLDER = re.compile(r"held by process (\d+) \(([^)]*)\)")
+
+
+def lock_held(output: str) -> bool:
+    """apt or dpkg stopped because another program held its lock."""
+
+    return any(message in output for message in LOCK_MESSAGES)
+
+
+def apt_busy_exit(output: str = "") -> None:
+    """Stop with EXIT_APT_BUSY: another program installs or updates software, which is not an error."""
+
+    holder = LOCK_HOLDER.search(output)
+    who = f" (process {holder.group(1)}, {holder.group(2)})" if holder else ""
+    print(f"Error: Another program is installing or updating software{who}.")
+    print("Wait until it finishes, then try again.")
+    print(f"Log: {current_log_file()}")
+    log_error(f"APT or dpkg is busy: another program holds its lock{who}")
+    raise SystemExit(EXIT_APT_BUSY)
+
+
+def _apt_get_update(extra: list[str], wait_seconds: float | None = None) -> subprocess.CompletedProcess[str]:
     args = ["apt-get", "update", "-qq", *extra]
     log_info("Running: " + " ".join(args))
-    result = subprocess.run(args, check=False, text=True, capture_output=True, env=english_environment())
+    deadline = time.monotonic() + (LISTS_LOCK_WAIT_SECONDS if wait_seconds is None else wait_seconds)
+    waiting = False
+    while True:
+        result = subprocess.run(args, check=False, text=True, capture_output=True, env=english_environment())
+        if result.returncode == 0 or not lock_held(result.stderr or "") or time.monotonic() >= deadline:
+            break
+        if not waiting:
+            waiting = True
+            log_info("apt-get update waits: another program holds APT's lock")
+            print("Waiting for another program that is installing software...", flush=True)
+        time.sleep(LISTS_LOCK_RETRY_SECONDS)
     _append_to_log((result.stdout or "") + (result.stderr or ""))
     return result
 
@@ -207,6 +246,8 @@ def apt_update() -> None:
               "the CaramOS update goes on.")
         log_info("apt-get update completed for the CaramOS repository")
         return
+    if lock_held(result.stderr or ""):
+        apt_busy_exit(result.stderr or "")
     print("Error: Failed to update package index.")
     print("Check your network connection and repository configuration.")
     print(f"Log: {current_log_file()}")

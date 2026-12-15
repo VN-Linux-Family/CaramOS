@@ -78,7 +78,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from .constants import EXIT_APT, EXIT_ERROR, EXIT_LATER, EXIT_LOCK, EXIT_OK, EXIT_REPO, LOCK_FILE, STATE_DIR
+from .constants import (EXIT_APT, EXIT_APT_BUSY, EXIT_ERROR, EXIT_LATER, EXIT_LOCK, EXIT_OK, EXIT_REPO, LOCK_FILE,
+                        STATE_DIR)
 from .diskspace import MIB, Needs, Shortage, shortages
 from .logging_utils import log_error, log_info, log_warn, now_iso
 
@@ -814,6 +815,14 @@ def install(update: dict[str, Any], plan, release_info, *, at_start: bool = Fals
             log_info(f"{who} waits: another caramos-ota run took the lock; the next start tries again")
             return EXIT_OK
         log_info("Automatic update waits: another caramos-ota run took the lock; trying again in 15 minutes")
+        return EXIT_RETRY
+    if code == EXIT_APT_BUSY:
+        # Another program kept APT's lock while the update waited for it (ticket H-1272): nothing changed yet.
+        record(SKIPPED, update, APT_BUSY)
+        if at_start:
+            log_info(f"{who} waits: another program is installing software; the next start tries again")
+            return EXIT_OK
+        log_info("Automatic update waits: another program is installing software; trying again in 15 minutes")
         return EXIT_RETRY
     if at_start and code == EXIT_LATER:
         record(SKIPPED, update, TIME_LIMIT)

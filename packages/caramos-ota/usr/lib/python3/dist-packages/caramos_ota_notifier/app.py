@@ -16,6 +16,8 @@ from caramos_ota import session_restart
 from . import auto_update as auto_update_ui
 from . import problem, reboot_notice
 from .constants import (
+    APT_BUSY,
+    APT_LOCKED,
     BUSY,
     CANCELLED,
     CHECK_HELPER,
@@ -70,6 +72,9 @@ def stage_for_line(line: str) -> str:
     """Map updater output to a progress stage in plain words."""
 
     text = line.lower()
+    if "waiting for another program" in text:
+        # caramos_ota.apt waits up to 2 minutes for APT's lock (ticket H-1272).
+        return _("Waiting for another program that is installing software…")
     if "updating package index" in text or "apt-get update" in text:
         return _("Downloading the list of software…")
     if "repository:" in text:
@@ -88,7 +93,8 @@ def stage_for_line(line: str) -> str:
 
 
 def upgrade_outcome(return_code: int) -> str:
-    """DONE, CANCELLED (no password given), BUSY (another update holds the OTA lock) or FAILED.
+    """DONE, CANCELLED (no password given), BUSY (another update holds the OTA lock), APT_BUSY (another program
+    holds APT's lock) or FAILED.
 
     Up to 1.3.9 a closed password window and an update already running elsewhere showed "Update failed" and
     offered to send the log to VNLF, though nothing went wrong.
@@ -100,6 +106,8 @@ def upgrade_outcome(return_code: int) -> str:
         return CANCELLED
     if return_code == OTA_BUSY:
         return BUSY
+    if return_code == APT_LOCKED:
+        return APT_BUSY
     return FAILED
 
 
@@ -147,8 +155,9 @@ def run_upgrade_stream(on_line) -> tuple[str, str]:
 
 
 def check_outcome(return_code: int, output: str) -> str:
-    """CHECKED, CANCELLED (pkexec refused), BUSY (another update holds the OTA lock), OFFLINE (the CaramOS update
-    server could not be reached) or FAILED."""
+    """CHECKED, CANCELLED (pkexec refused), BUSY (another update holds the OTA lock), APT_BUSY (another program
+    holds APT's lock: up to 1.5.4.10 that was an error, ticket H-1272), OFFLINE (the CaramOS update server could not
+    be reached) or FAILED."""
 
     if return_code == 0:
         return CHECKED
@@ -156,6 +165,8 @@ def check_outcome(return_code: int, output: str) -> str:
         return CANCELLED
     if return_code == OTA_BUSY:
         return BUSY
+    if return_code == APT_LOCKED:
+        return APT_BUSY
     text = output.lower()
     if any(marker in text for marker in UNREACHABLE):
         return OFFLINE
@@ -505,14 +516,15 @@ class UpdateWindowController:
         if self.progress_bar is not None:
             self.progress_bar.set_fraction(1.0)
         if self.stage_label is not None:
-            stages = {DONE: _("Updated."), CANCELLED: _("Not updated."), BUSY: _("Another update is running.")}
+            stages = {DONE: _("Updated."), CANCELLED: _("Not updated."), BUSY: _("Another update is running."),
+                      APT_BUSY: _("Another program is installing software.")}
             self.stage_label.set_text(stages.get(outcome, _("Could not update.")))
 
         # Only a real failure goes to VNLF; no password or a busy updater only needs another try.
         on_help = None
         if outcome == FAILED and problem.help_available():
             on_help = lambda: problem.ask_for_help(detail, self.update_info)   # noqa: E731
-        on_retry = self.start_upgrade if outcome in (CANCELLED, BUSY) else None
+        on_retry = self.start_upgrade if outcome in (CANCELLED, BUSY, APT_BUSY) else None
         self._show_page("result", build_result_page(outcome, detail, self.close, on_help, on_retry,
                                                     update_info=self.update_info))
         # The title stays the app's name, "Update Center": the page says how the update went.

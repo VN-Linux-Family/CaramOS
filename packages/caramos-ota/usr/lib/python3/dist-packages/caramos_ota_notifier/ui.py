@@ -23,7 +23,7 @@ from typing import Any
 from caramos_ota import auto_update as system_auto_update
 from caramos_ota.i18n import _, localized, ngettext
 
-from .constants import BUSY, CANCELLED, DONE, FAILED, OFFLINE
+from .constants import APT_BUSY, BUSY, CANCELLED, DONE, FAILED, OFFLINE
 from .state import RELEASE_METADATA_NAME, change_rows, format_value, size_parts, update_versions, version_text
 
 # The window's icon, the Update Center's own in the icon theme; the CaramOS flower where an older theme lacks it.
@@ -45,6 +45,7 @@ STATUS_ICONS = {
     DONE: "emblem-ok-symbolic",
     CANCELLED: "dialog-password-symbolic",
     BUSY: "emblem-synchronizing-symbolic",
+    APT_BUSY: "emblem-synchronizing-symbolic",
     FAILED: "dialog-warning-symbolic",
 }
 UP_TO_DATE_ICON = "emblem-ok-symbolic"
@@ -197,6 +198,11 @@ def result_texts(outcome: str, update_info: dict[str, Any] | None, *, can_ask_fo
             _("CaramOS is already updating, in another Update Center window or in the background."),
             _("Wait until it finishes, then click Try again."),
         ))
+    if outcome == APT_BUSY:
+        return _("Another program is installing software"), "\n".join((
+            _("Another program, such as the App Center or Update Manager, is installing software on this computer."),
+            _("When it has finished, click Try again."),
+        ))
     advice = (_("Click Ask for help to ask VNLF, with this update's log attached.") if can_ask_for_help
               else _("Open the Update Center again later to try once more."))
     return _("Could not update"), "\n".join((_("The update stopped because of an error."), advice))
@@ -269,6 +275,12 @@ def check_failed_texts(outcome: str, *, can_ask_for_help: bool) -> tuple[str, st
         return _("Another update is running"), "\n".join((
             _("CaramOS is already checking or updating, in another window or in the background."),
             _("Wait a moment, then click Try again."),
+        ))
+    if outcome == APT_BUSY:
+        # Up to 1.5.4.10 this said the check had stopped because of an error, and offered to ask VNLF (ticket H-1272).
+        return _("Another program is installing software"), "\n".join((
+            _("Another program, such as the App Center or Update Manager, is installing software on this computer."),
+            _("When it has finished, click Try again."),
         ))
     if outcome == OFFLINE:
         return _("Could not check for updates"), "\n".join((
@@ -671,7 +683,7 @@ def build_progress_page(update_info: dict[str, Any] | None = None):
 
 def build_result_page(outcome: str, detail: str, on_close, on_help=None, on_retry=None, *,
                       update_info: dict[str, Any] | None = None):
-    """Build the status page shown after an update run (outcome: DONE, FAILED, CANCELLED or BUSY).
+    """Build the status page shown after an update run (outcome: DONE, FAILED, CANCELLED, BUSY or APT_BUSY).
 
     on_help: after a failure, ask VNLF for help with the log. on_retry: run the update again, offered when
     no password was given or another update was running.
@@ -699,7 +711,7 @@ def build_checking_page(on_close):
 
 
 def build_check_failed_page(outcome: str, detail: str, on_close, on_help=None, on_retry=None):
-    """Build the page shown when the check for new versions did not work (outcome: OFFLINE, BUSY, CANCELLED or
+    """Build the page shown when the check for new versions did not work (outcome: OFFLINE, BUSY, APT_BUSY, CANCELLED or
     FAILED), with the check's output under Details."""
 
     Gtk, Adw, _glib = import_gtk()
@@ -709,7 +721,7 @@ def build_check_failed_page(outcome: str, detail: str, on_close, on_help=None, o
         buttons.append(_button(Gtk, _("Ask for help"), on_help, pill=True))
     if on_retry is not None:
         buttons.append(_button(Gtk, _("Try again"), on_retry, suggested=True, pill=True))
-    icon = STATUS_ICONS[BUSY] if outcome == BUSY else STATUS_ICONS[FAILED]
+    icon = STATUS_ICONS[BUSY] if outcome in (BUSY, APT_BUSY) else STATUS_ICONS[FAILED]
     return _status_page(Gtk, Adw, icon, title, text, buttons, detail=detail or "")
 
 

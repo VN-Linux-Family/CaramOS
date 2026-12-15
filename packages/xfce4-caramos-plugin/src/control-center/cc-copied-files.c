@@ -162,6 +162,12 @@ on_copied_files (GtkClipboard *clipboard, GtkSelectionData *selection, gpointer 
   char **uris = NULL;
   gint length = gtk_selection_data_get_length (selection);
 
+  /* Disposed while the answer was on its way: take nothing (the user's copy must stay). */
+  if (self->widget == NULL)
+    {
+      g_object_unref (self);
+      return;
+    }
   if (length > 0
       && cc_copied_files_fixed_list (gtk_selection_data_get_data (selection), length, &action, &uris))
     {
@@ -185,6 +191,11 @@ on_targets (GtkClipboard *clipboard, GdkAtom *atoms, gint n_atoms, gpointer user
   CcCopiedFilesFix *self = user_data;
   GdkAtom copied = gdk_atom_intern_static_string (COPIED_FILES);
 
+  if (self->widget == NULL)
+    {
+      g_object_unref (self);
+      return;
+    }
   for (gint i = 0; i < n_atoms; i++)
     if (atoms[i] == copied)
       {

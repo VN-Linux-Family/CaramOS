@@ -38,7 +38,9 @@ typedef void (*CcBrightnessReadFunc) (double fraction, gpointer user_data);
 
 /* Reads the maximum and the level, then calls FUNC from the main loop (never before this returns). It is not called
  * when the object is gone by then. DESTROY (may be NULL) frees USER_DATA exactly once, after FUNC or when FUNC will
- * not be called: so the caller can pass a weak reference to itself and outlive nothing. */
+ * not be called: so the caller can pass a weak reference to itself and outlive nothing.
+ * The backend guarantees only its own lifetime: a caller whose USER_DATA can die first must pass a weak reference
+ * (as cc-popup.c does with cc_weak_new) and its GDestroyNotify as DESTROY. */
 void cc_brightness_read_async (CcBrightness *self, CcBrightnessReadFunc func, gpointer user_data,
                                GDestroyNotify destroy);
 

@@ -50,6 +50,17 @@ cached (GDBusProxy *proxy, const char *name)
   return proxy != NULL ? g_dbus_proxy_get_cached_property (proxy, name) : NULL;
 }
 
+/* The cached property NAME when it has TYPE, else NULL (a service may send any type); the caller unrefs it. */
+static GVariant *
+cached_typed (GDBusProxy *proxy, const char *name, const GVariantType *type)
+{
+  GVariant *value = cached (proxy, name);
+
+  if (value != NULL && !g_variant_is_of_type (value, type))
+    g_clear_pointer (&value, g_variant_unref);
+  return value;
+}
+
 /* TRUE when someone owns the proxy's service name (the answer of get_name_owner is a string to free). */
 static gboolean
 has_owner (GDBusProxy *proxy)
@@ -72,13 +83,13 @@ refresh_battery (CcBatteryBackend *self)
     {
       guint kind, device_state;
 
-      type = cached (self->proxy, "Type");
-      state = cached (self->proxy, "State");
-      present = cached (self->proxy, "IsPresent");
-      percentage = cached (self->proxy, "Percentage");
-      to_full = cached (self->proxy, "TimeToFull");
-      to_empty = cached (self->proxy, "TimeToEmpty");
-      icon = cached (self->proxy, "IconName");
+      type = cached_typed (self->proxy, "Type", G_VARIANT_TYPE_UINT32);
+      state = cached_typed (self->proxy, "State", G_VARIANT_TYPE_UINT32);
+      present = cached_typed (self->proxy, "IsPresent", G_VARIANT_TYPE_BOOLEAN);
+      percentage = cached_typed (self->proxy, "Percentage", G_VARIANT_TYPE_DOUBLE);
+      to_full = cached_typed (self->proxy, "TimeToFull", G_VARIANT_TYPE_INT64);
+      to_empty = cached_typed (self->proxy, "TimeToEmpty", G_VARIANT_TYPE_INT64);
+      icon = cached_typed (self->proxy, "IconName", G_VARIANT_TYPE_STRING);
       kind = type != NULL ? g_variant_get_uint32 (type) : 0;
       device_state = state != NULL ? g_variant_get_uint32 (state) : 0;
 

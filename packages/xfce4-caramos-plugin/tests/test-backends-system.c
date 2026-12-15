@@ -333,6 +333,30 @@ start_upower (GDBusConnection *conn)
   return fake;
 }
 
+/* The same device, but every property has a type UPower never uses. */
+static Fake *
+start_upower_wrong_types (GDBusConnection *conn)
+{
+  Fake *fake = fake_new (conn, UPOWER_PATH, "org.freedesktop.UPower.Device",
+                         "<node><interface name='org.freedesktop.UPower.Device'>"
+                         "<property name='Type' type='s' access='read'/>"
+                         "<property name='State' type='s' access='read'/>"
+                         "<property name='IsPresent' type='s' access='read'/>"
+                         "<property name='Percentage' type='s' access='read'/>"
+                         "<property name='TimeToFull' type='s' access='read'/>"
+                         "<property name='TimeToEmpty' type='s' access='read'/>"
+                         "<property name='IconName' type='i' access='read'/></interface></node>");
+
+  fake_prop (fake, "Type", g_variant_new_string ("battery"));
+  fake_prop (fake, "State", g_variant_new_string ("charging"));
+  fake_prop (fake, "IsPresent", g_variant_new_string ("yes"));
+  fake_prop (fake, "Percentage", g_variant_new_string ("42"));
+  fake_prop (fake, "TimeToFull", g_variant_new_string ("0"));
+  fake_prop (fake, "TimeToEmpty", g_variant_new_string ("3900"));
+  fake_prop (fake, "IconName", g_variant_new_int32 (7));
+  return fake;
+}
+
 static char *
 battery_text_of (CcBatteryBackend *backend)
 {
@@ -410,6 +434,35 @@ body_battery (void)
   g_dbus_connection_close_sync (conn, NULL, NULL);
   g_assert_true (WAIT (!cc_battery_backend_battery (backend)->present));
   g_assert_false (cc_battery_backend_available (backend));
+
+  g_object_unref (backend);
+  g_object_unref (conn);
+  stop_bus ();
+}
+
+/* A device that sends wrong types must not crash the panel or log a critical (they are fatal here): it reads as no
+ * battery, with the defaults. */
+static void
+body_battery_wrong_types (void)
+{
+  GDBusConnection *conn;
+  CcBatteryBackend *backend;
+  const CcBattery *battery;
+
+  start_bus ();
+  conn = fake_connection ("org.freedesktop.UPower");
+  start_upower_wrong_types (conn);
+  backend = cc_battery_backend_new ();
+
+  g_assert_true (WAIT (cc_battery_backend_available (backend)));
+  battery = cc_battery_backend_battery (backend);
+  g_assert_false (battery->present);
+  g_assert_false (battery->charging);
+  g_assert_false (battery->ups);
+  g_assert_cmpfloat (battery->percentage, ==, 0.0);
+  g_assert_cmpint (battery->seconds, ==, 0);
+  g_assert_nonnull (battery->icon);
+  g_assert_cmpstr (battery->icon, !=, "");
 
   g_object_unref (backend);
   g_object_unref (conn);
@@ -1147,6 +1200,7 @@ main (int argc, char **argv)
   g_test_add_func ("/system/session-run", test_session_run);
   g_test_add_data_func ("/system/no-services", body_no_services, in_subprocess);
   g_test_add_data_func ("/system/battery", body_battery, in_subprocess);
+  g_test_add_data_func ("/system/battery-wrong-types", body_battery_wrong_types, in_subprocess);
   g_test_add_data_func ("/system/profiles-freedesktop", body_profiles_freedesktop, in_subprocess);
   g_test_add_data_func ("/system/profiles-hadess", body_profiles_hadess, in_subprocess);
   g_test_add_data_func ("/system/bluetooth", body_bluetooth, in_subprocess);

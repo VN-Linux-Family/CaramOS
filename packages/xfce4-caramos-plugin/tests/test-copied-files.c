@@ -123,6 +123,9 @@ test_paths (void)
 
 static const char *const OFFERED[] = { "x-special/gnome-copied-files", "text/uri-list", "UTF8_STRING" };
 
+/* When set, the owner disposes this fix while it serves the copied-files list: the fix's answer then comes late. */
+static GObject *dispose_while_serving;
+
 /* xfdesktop's own offer, made by this test: CRLF line ends. */
 static void
 xfdesktop_get (GtkClipboard *clipboard, GtkSelectionData *selection, guint info, gpointer data)
@@ -131,6 +134,11 @@ xfdesktop_get (GtkClipboard *clipboard, GtkSelectionData *selection, guint info,
 
   if (target == gdk_atom_intern ("x-special/gnome-copied-files", FALSE))
     {
+      if (dispose_while_serving != NULL)
+        {
+          g_object_run_dispose (dispose_while_serving);
+          dispose_while_serving = NULL;
+        }
       const char *list = "cut\nfile:///tmp/a%20b.txt\r\nfile:///tmp/c.txt\r\n";
 
       gtk_selection_data_set (selection, target, 8, (const guchar *) list, strlen (list));
@@ -286,6 +294,41 @@ test_watcher_refixes_clipboard (void)
   gtk_clipboard_clear (clipboard);
 }
 
+static void
+remember_clear (GtkClipboard *clipboard, gpointer data)
+{
+  *(gboolean *) data = TRUE;
+}
+
+/* A clipboard answer that arrives after dispose must be dropped: no critical (warnings are fatal here) and the files
+ * the user just copied stay on the clipboard (the fix must not take it, with a NULL widget, or let go of it). */
+static void
+test_watcher_dispose_with_pending_answer (void)
+{
+  GtkClipboard *clipboard = gtk_clipboard_get (GDK_SELECTION_CLIPBOARD);
+  GtkTargetEntry targets[] = {
+    { (char *) "x-special/gnome-copied-files", 0, 0 }, { (char *) "text/uri-list", 0, 1 },
+    { (char *) "UTF8_STRING", 0, 2 },
+  };
+  GObject *fix = cc_copied_files_fix_new ();
+  gboolean cleared = FALSE;
+  GtkSelectionData *selection;
+
+  dispose_while_serving = fix;
+  g_assert_true (gtk_clipboard_set_with_data (clipboard, targets, G_N_ELEMENTS (targets), xfdesktop_get,
+                                              remember_clear, &cleared));
+  iterate_for (500);
+  g_assert_null (dispose_while_serving); /* the fix did ask for the list, and was disposed while it was served */
+  g_object_unref (fix);
+
+  g_assert_false (cleared);
+  selection = request (clipboard, OFFERED[0]);
+  g_assert_nonnull (selection);
+  g_assert_nonnull (strchr ((const char *) gtk_selection_data_get_data (selection), '\r'));
+  gtk_selection_data_free (selection);
+  gtk_clipboard_clear (clipboard);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -299,7 +342,10 @@ main (int argc, char **argv)
   g_test_add_func ("/copied-files/null-and-empty", test_null_and_empty);
   g_test_add_func ("/copied-files/paths", test_paths);
   if (g_getenv ("DISPLAY") != NULL && gtk_init_check (&argc, &argv))
-    g_test_add_func ("/copied-files/watcher", test_watcher_refixes_clipboard);
+    {
+      g_test_add_func ("/copied-files/watcher", test_watcher_refixes_clipboard);
+      g_test_add_func ("/copied-files/dispose-pending", test_watcher_dispose_with_pending_answer);
+    }
   else
     g_test_message ("no display: the watcher test is skipped");
   status = g_test_run ();

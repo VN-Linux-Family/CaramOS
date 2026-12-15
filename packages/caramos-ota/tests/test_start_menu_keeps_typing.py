@@ -53,6 +53,15 @@ AUTOREMOVE_NOTHING = "Reading package lists...\n0 upgraded, 0 newly installed, 0
 AUTOREMOVE_OLD_KERNEL = "Reading package lists...\nRemv linux-image-6.8.0-40-generic [6.8.0-40.40]\n"
 
 
+# A part of the App Center's protected.json, for the source package build (no submodule there).
+PROTECTED_PART = {
+    "schema": 1,
+    "packages": {"apt": "core", **{name: "caramos" for name in sorted(guard.FALLBACK)}},
+    "package_patterns": {"nvidia-driver-*": "driver"},
+    "session": {"X-Cinnamon": ["mint-meta-cinnamon", "cinnamon"], "XFCE": ["mint-meta-xfce", "xfce4-session"]},
+}
+
+
 class FakeSystem:
     """dpkg-query and apt-get answers for the guard."""
 
@@ -92,7 +101,10 @@ class GuardTests(unittest.TestCase):
         self.tmp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.tmp)
         self.protected = self.tmp / "protected.json"
-        shutil.copy(APP_CENTER_PROTECTED, self.protected)
+        if APP_CENTER_PROTECTED.exists():
+            shutil.copy(APP_CENTER_PROTECTED, self.protected)
+        else:  # the source package has no App Center submodule: the parts of its list these tests use
+            self.protected.write_text(json.dumps(PROTECTED_PART), encoding="utf-8")
         self.execs: list[tuple[str, list[str]]] = []
         self.refusals: list[list[str]] = []
 
@@ -180,6 +192,7 @@ class GuardTests(unittest.TestCase):
             self.assertTrue(locks.locked("fcitx5-lotus"))
             self.assertFalse(locks.locked("gnome-calculator"))
 
+    @unittest.skipUnless(APP_CENTER_PROTECTED.exists(), "the source package has no App Center submodule")
     def test_fallback_is_the_app_center_caramos_group(self) -> None:
         data = json.loads(APP_CENTER_PROTECTED.read_text(encoding="utf-8"))
         caramos = {name for name, why in data["packages"].items() if why == "caramos"}
@@ -370,6 +383,7 @@ class MigrationTests(unittest.TestCase):
         for name in ("fcitx5-configtool.desktop", "org.fcitx.Fcitx5.Addon.Lotus.Settings.desktop"):
             self.assertNotIn(name, migration.HIDDEN_ENTRIES)
 
+    @unittest.skipUnless((REPO / "scripts/customize.sh").exists(), "the source package has no scripts/ or config/")
     def test_iso_build_checks_it(self) -> None:
         customize = (REPO / "scripts/customize.sh").read_text(encoding="utf-8")
         self.assertIn("mint-remove-application.distrib", customize)

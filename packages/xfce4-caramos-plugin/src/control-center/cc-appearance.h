@@ -63,4 +63,7 @@ char *cc_appearance_accent_color (CcAppearance *self);
 const char *cc_appearance_accent_for_mode (CcAppearance *self);
 void cc_appearance_set_accent (CcAppearance *self, const char *choice);
 
+/* The schema's custom-accent, the colour "Other colour…" picked ("" without the schema). Free with g_free. */
+char *cc_appearance_custom_accent (CcAppearance *self);
+
 #endif

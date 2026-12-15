@@ -27,5 +27,7 @@ const char *cc_gettext (const char *msgid);
 const char *cc_ngettext (const char *one, const char *many, gulong n);
 
 #define _(s) cc_gettext (s)
+/* Marks a msgid that is translated later, with _() on the variable. */
+#define N_(s) (s)
 
 #endif

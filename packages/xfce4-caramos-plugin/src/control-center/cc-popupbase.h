@@ -28,9 +28,18 @@ struct _CcCardPopupClass
 {
   GtkWindowClass parent_class;
 
-  /* The card's left edge on the screen, for a card WIDTH pixels wide on the monitor area AREA. The default puts its
-   * right edge EDGE px from the area's. */
+  /* The card's left edge on the screen, for a card WIDTH pixels wide on the monitor AREA (its geometry, as the Python
+   * code takes it). The default puts its right edge EDGE px from the area's. */
   int (*left) (CcCardPopup *popup, const GdkRectangle *area, int width);
+
+  /* What cc_card_popup_show, cc_card_popup_hide and a key press do, so that the Control Center's popup and the
+   * calendar can do more, as popup.py and calendar_popup.py override show_popup, hide_popup and _on_key. An override
+   * chains up to the parent class. The default show keeps ANCHOR, shows the window and places it; the default hide
+   * lets go of the pointer and keyboard and hides it; the default key handler closes on Escape and runs the sound
+   * keys' command. */
+  void (*show_popup) (CcCardPopup *popup, const GdkRectangle *anchor, guint32 time);
+  void (*hide_popup) (CcCardPopup *popup);
+  gboolean (*key_press) (CcCardPopup *popup, GdkEventKey *event);
 };
 
 CcCardPopup *cc_card_popup_new (const char *title);
@@ -45,6 +54,12 @@ void cc_card_popup_show (CcCardPopup *popup, const GdkRectangle *anchor, guint32
 void cc_card_popup_hide (CcCardPopup *popup);
 
 int cc_card_popup_left (CcCardPopup *popup, const GdkRectangle *area, int width);
+
+/* The anchor the popup was last shown at; FALSE (RECT untouched) when it was shown without one. */
+gboolean cc_card_popup_get_anchor (CcCardPopup *popup, GdkRectangle *rect);
+
+/* Moves the card above its anchor again (after its content changed size while open). */
+void cc_card_popup_place (CcCardPopup *popup);
 
 /* Marks the dark look on this window only (the CSS has `.dark .caramos-cc-...` rules); never on the screen. */
 void cc_card_popup_set_dark (CcCardPopup *popup, gboolean dark);

@@ -529,6 +529,13 @@ cc_appearance_accent_color (CcAppearance *self)
   return result;
 }
 
+char *
+cc_appearance_custom_accent (CcAppearance *self)
+{
+  return has_key (self, "custom-accent") ? g_settings_get_string (self->accent_settings, "custom-accent")
+                                         : g_strdup ("");
+}
+
 void
 cc_appearance_set_accent (CcAppearance *self, const char *choice)
 {

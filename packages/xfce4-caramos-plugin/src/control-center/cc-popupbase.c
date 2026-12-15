@@ -44,13 +44,13 @@ cc_card_popup_left (CcCardPopup *popup, const GdkRectangle *area, int width)
 }
 
 /* The card's bottom just above the right island. */
-static void
-place (CcCardPopup *popup)
+void
+cc_card_popup_place (CcCardPopup *popup)
 {
   CcCardPopupPrivate *priv = cc_card_popup_get_instance_private (popup);
   GdkDisplay *display = gdk_display_get_default ();
   GdkMonitor *monitor = NULL;
-  GdkRectangle geometry, area;
+  GdkRectangle geometry;
   int top, width, height;
 
   if (priv->has_anchor)
@@ -61,17 +61,18 @@ place (CcCardPopup *popup)
     monitor = gdk_display_get_monitor (display, 0);
   if (monitor == NULL)
     return;
+  /* The monitor's geometry, not its work area, as popupbase.py: the card lines up with the screen's edge, where the
+   * right island ends, also when a panel at the side reserves room. */
   gdk_monitor_get_geometry (monitor, &geometry);
-  gdk_monitor_get_workarea (monitor, &area);
   top = priv->has_anchor ? priv->anchor.y : geometry.y + geometry.height - 48 + CC_POPUP_EDGE;
   gtk_window_get_size (GTK_WINDOW (popup), &width, &height);
-  gtk_window_move (GTK_WINDOW (popup), cc_card_popup_left (popup, &area, width), top - CC_POPUP_GAP - height);
+  gtk_window_move (GTK_WINDOW (popup), cc_card_popup_left (popup, &geometry, width), top - CC_POPUP_GAP - height);
 }
 
 static void
 on_size_allocate (GtkWidget *widget, GdkRectangle *allocation, gpointer user_data)
 {
-  place (CC_CARD_POPUP (widget));
+  cc_card_popup_place (CC_CARD_POPUP (widget));
 }
 
 static void grab_seat (CcCardPopup *popup);
@@ -97,7 +98,8 @@ grab_seat (CcCardPopup *popup)
 
   if (window == NULL || seat == NULL)
     return;
-  priv->grabbed = gdk_seat_grab (seat, window, GDK_SEAT_CAPABILITY_ALL, TRUE, NULL, NULL, NULL, NULL) == GDK_GRAB_SUCCESS;
+  priv->grabbed
+      = gdk_seat_grab (seat, window, GDK_SEAT_CAPABILITY_ALL, TRUE, NULL, NULL, NULL, NULL) == GDK_GRAB_SUCCESS;
   /* Someone else holds the pointer (a menu): try once more in a moment. */
   if (!priv->grabbed && priv->retry_id == 0)
     priv->retry_id = g_timeout_add (100, retry_grab, popup);
@@ -123,8 +125,8 @@ release_grab (CcCardPopup *popup)
     }
 }
 
-void
-cc_card_popup_hide (CcCardPopup *popup)
+static void
+default_hide_popup (CcCardPopup *popup)
 {
   CcCardPopupPrivate *priv = cc_card_popup_get_instance_private (popup);
 
@@ -136,8 +138,8 @@ cc_card_popup_hide (CcCardPopup *popup)
     }
 }
 
-void
-cc_card_popup_show (CcCardPopup *popup, const GdkRectangle *anchor, guint32 time)
+static void
+default_show_popup (CcCardPopup *popup, const GdkRectangle *anchor, guint32 time)
 {
   CcCardPopupPrivate *priv = cc_card_popup_get_instance_private (popup);
 
@@ -145,7 +147,29 @@ cc_card_popup_show (CcCardPopup *popup, const GdkRectangle *anchor, guint32 time
   if (anchor != NULL)
     priv->anchor = *anchor;
   gtk_widget_show_all (GTK_WIDGET (popup));
-  place (popup);
+  cc_card_popup_place (popup);
+}
+
+void
+cc_card_popup_hide (CcCardPopup *popup)
+{
+  CC_CARD_POPUP_GET_CLASS (popup)->hide_popup (popup);
+}
+
+void
+cc_card_popup_show (CcCardPopup *popup, const GdkRectangle *anchor, guint32 time)
+{
+  CC_CARD_POPUP_GET_CLASS (popup)->show_popup (popup, anchor, time);
+}
+
+gboolean
+cc_card_popup_get_anchor (CcCardPopup *popup, GdkRectangle *rect)
+{
+  CcCardPopupPrivate *priv = cc_card_popup_get_instance_private (popup);
+
+  if (priv->has_anchor && rect != NULL)
+    *rect = priv->anchor;
+  return priv->has_anchor;
 }
 
 void
@@ -202,14 +226,14 @@ on_button_press (GtkWidget *widget, GdkEventButton *event, gpointer user_data)
 }
 
 static gboolean
-on_key_press (GtkWidget *widget, GdkEventKey *event, gpointer user_data)
+default_key_press (CcCardPopup *popup, GdkEventKey *event)
 {
   const char *arg = NULL;
 
   switch (event->keyval)
     {
     case GDK_KEY_Escape:
-      cc_card_popup_hide (CC_CARD_POPUP (widget));
+      cc_card_popup_hide (popup);
       return TRUE;
     case GDK_KEY_AudioRaiseVolume:
       arg = "up";
@@ -229,6 +253,12 @@ on_key_press (GtkWidget *widget, GdkEventKey *event, gpointer user_data)
   /* The popup holds the keyboard, so the session's shortcut for the sound keys does not see them: run it here. */
   cc_spawn ((const char *const[]){ SOUND_KEYS, arg, NULL });
   return TRUE;
+}
+
+static gboolean
+on_key_press (GtkWidget *widget, GdkEventKey *event, gpointer user_data)
+{
+  return CC_CARD_POPUP_GET_CLASS (widget)->key_press (CC_CARD_POPUP (widget), event);
 }
 
 static gboolean
@@ -257,6 +287,9 @@ cc_card_popup_class_init (CcCardPopupClass *klass)
 {
   G_OBJECT_CLASS (klass)->dispose = cc_card_popup_dispose;
   klass->left = default_left;
+  klass->show_popup = default_show_popup;
+  klass->hide_popup = default_hide_popup;
+  klass->key_press = default_key_press;
 }
 
 static void

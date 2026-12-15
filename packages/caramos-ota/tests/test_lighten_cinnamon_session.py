@@ -65,6 +65,12 @@ Type=Application
 # starts it when it is needed. Startup Applications can switch this on again.
 X-GNOME-Autostart-enabled=false
 """
+
+
+def parse(text: str) -> dict[str, str]:
+    return dict(line.split("=", 1) for line in text.splitlines() if "=" in line and not line.startswith("#"))
+
+
 ISO_FLAMESHOT = ROOT.parents[1] / "config/includes.chroot/etc/skel/.config/autostart/flameshot.desktop"
 ISO_SCREENSHOT_KEYS = ROOT.parents[1] / "config/includes.chroot/etc/dconf/db/local.d/02-caramos-screenshot-keys"
 
@@ -109,26 +115,55 @@ class LightenCinnamonTests(unittest.TestCase):
 
     def test_system_reports_switched_off_in_startup_applications(self) -> None:
         (self.system / "mintreport.desktop").write_text(MINTREPORT, encoding="utf-8")
-        self.run_migration()
-        override = self.cinnamon / "mintreport.desktop"
-        text = override.read_text(encoding="utf-8")
-        self.assertEqual(MINTREPORT + "# CaramOS (caramos-ota): a copy of /etc/xdg/autostart/mintreport.desktop. The "
-                         "System Reports tray icon (~30 MiB)\n# does not start at login; System Reports is in the "
-                         "menu. Startup Applications can switch it on again.\nX-GNOME-Autostart-enabled=false\n", text)
-        # Not Hidden: Startup Applications lists only entries that are not hidden, and shows this one switched off.
-        self.assertNotIn("Hidden", text)
-        self.assertEqual(0o644, override.stat().st_mode & 0o777)
-        self.run_migration()
-        self.assertEqual(text, override.read_text(encoding="utf-8"))
+        homes = [self.home("an"), self.home("binh", None)]
+        self.run_migration([(home, os.getuid()) for home in homes])
+        expected = (MINTREPORT + "# CaramOS (caramos-ota): a copy of /etc/xdg/autostart/mintreport.desktop, switched "
+                    "off as Startup Applications\n# does it. The System Reports tray icon (~30 MiB) does not start at "
+                    "login; System Reports is in the menu.\n# Switching it on again in Startup Applications removes "
+                    "this file.\nX-GNOME-Autostart-enabled=false\n")
+        for home in homes:
+            copy = home / ".config/autostart/mintreport.desktop"
+            self.assertEqual(expected, copy.read_text(encoding="utf-8"))
+            self.assertEqual(0o644, copy.stat().st_mode & 0o777)
+            self.assertEqual(os.getuid(), copy.stat().st_uid)
+            self.assertEqual([], [p.name for p in copy.parent.iterdir() if p.name.startswith(".")])
+        # Not in /etc/xdg/xdg-cinnamon/autostart: Startup Applications could not switch that one on again.
+        self.assertFalse((self.cinnamon / "mintreport.desktop").exists())
+        # Switching it on in Startup Applications gives the package's entry again, which it then deletes.
+        switched_on = expected.replace("X-GNOME-Autostart-enabled=false", "X-GNOME-Autostart-enabled=true")
+        self.assertEqual({k: v for k, v in parse(MINTREPORT).items()},
+                         {k: v for k, v in parse(switched_on).items() if k != "X-GNOME-Autostart-enabled"})
+        self.run_migration([(home, os.getuid()) for home in homes])
+        self.assertEqual(expected, (homes[0] / ".config/autostart/mintreport.desktop").read_text(encoding="utf-8"))
+
+    def test_system_reports_of_the_user_are_left_alone(self) -> None:
+        (self.system / "mintreport.desktop").write_text(MINTREPORT, encoding="utf-8")
+        own = MINTREPORT + "X-GNOME-Autostart-enabled=true\n"
+        home = self.home("an")
+        (home / ".config/autostart/mintreport.desktop").write_text(own, encoding="utf-8")
+        self.run_migration([(home, os.getuid())])
+        self.assertEqual(own, (home / ".config/autostart/mintreport.desktop").read_text(encoding="utf-8"))
+
+    def test_system_reports_autostart_folder_made_when_missing(self) -> None:
+        (self.system / "mintreport.desktop").write_text(MINTREPORT, encoding="utf-8")
+        home = self.root / "home/an"
+        (home / ".config").mkdir(parents=True)
+        bare = self.root / "home/bare"
+        bare.mkdir(parents=True)
+        self.run_migration([(home, os.getuid()), (bare, os.getuid())])
+        self.assertTrue((home / ".config/autostart/mintreport.desktop").is_file())
+        self.assertEqual(0o755, (home / ".config/autostart").stat().st_mode & 0o777)
+        self.assertFalse((bare / ".config").exists(), "no ~/.config: nothing is made")
 
     def test_system_reports_changed_by_someone_is_left_alone(self) -> None:
+        home = self.home("an", None)
         for changed in (MINTREPORT.replace("Exec=mintreport-tray", "Exec=mintreport-tray --debug"),
                         MINTREPORT + "X-GNOME-Autostart-enabled=false\n", MINTREPORT + "Hidden=true\n"):
             (self.system / "mintreport.desktop").write_text(changed, encoding="utf-8")
-            self.run_migration()
-            self.assertFalse((self.cinnamon / "mintreport.desktop").exists())
+            self.run_migration([(home, os.getuid())])
+            self.assertFalse((home / ".config/autostart/mintreport.desktop").exists())
         (self.system / "mintreport.desktop").unlink()
-        self.run_migration()
+        self.run_migration([(home, os.getuid())])
         self.assertIn(f"no {self.system / 'mintreport.desktop'}", self.logged())
 
     def test_bluetooth_applet_only_with_an_adapter(self) -> None:
@@ -198,7 +233,7 @@ class LightenCinnamonTests(unittest.TestCase):
         self.context.log.reset_mock()
         self.run_migration([(homes["an"], os.getuid())])
         self.assertEqual(FLAMESHOT_OFF, (homes["an"] / ".config/autostart/flameshot.desktop").read_text("utf-8"))
-        self.assertIn("already off, or changed by its user; left alone", self.logged())
+        self.assertIn("already off, or the user's own; left alone", self.logged())
 
     def test_flameshot_entries_of_the_user_are_left_alone(self) -> None:
         entries = {
@@ -231,6 +266,7 @@ class LightenCinnamonTests(unittest.TestCase):
         self.context = mock.Mock(dry_run=True)
         self.run_migration([(home, os.getuid())])
         self.assertEqual(FLAMESHOT, (home / ".config/autostart/flameshot.desktop").read_text(encoding="utf-8"))
+        self.assertFalse((home / ".config/autostart/mintreport.desktop").exists())
         self.assertFalse(self.cinnamon.exists())
         self.assertFalse(self.wrapper.exists())
 

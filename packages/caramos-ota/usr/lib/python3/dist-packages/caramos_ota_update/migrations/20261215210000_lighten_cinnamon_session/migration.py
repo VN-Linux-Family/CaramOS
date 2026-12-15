@@ -17,12 +17,18 @@ Measured on the 4 GB Cinnamon test VM (CaramOS 1.5.4), 3 minutes after login wit
 
 How, with system files CaramOS owns; no file of a Mint package is changed:
 
-- Cinnamon sessions read /etc/xdg/xdg-cinnamon/autostart before /etc/xdg/autostart (XDG_CONFIG_DIRS), as migrations
-  20261010120100 and 20261213170000 already use. System Reports gets a copy there with X-GNOME-Autostart-enabled=false,
-  which is what the switch of Cinnamon's Startup Applications writes: it still lists System Reports, switched off, and
-  switching it on writes the user's own ~/.config/autostart copy, which wins. Blueman gets a copy that runs the
-  wrapper. In each user's Flameshot entry, while its Exec line is still CaramOS's, the same key goes from true to
-  false, also as that switch writes it, so Startup Applications shows Flameshot switched off.
+- System Reports and Flameshot are switched off in each user's ~/.config/autostart and in /etc/skel, with
+  X-GNOME-Autostart-enabled=false, which is what the switch of Cinnamon's Startup Applications writes: it still lists
+  them, switched off, and switching one on works. For System Reports that is a copy of the package's entry, made only
+  where the user has no entry of that name (one there is the user's own choice). Switching it on again makes the copy
+  equal to the package's entry, so Startup Applications deletes it. A switched-off copy in /etc/xdg/xdg-cinnamon/
+  autostart would not do: Startup Applications compares the user's change with the last system folder that has the
+  entry (/etc/xdg/autostart), finds them equal and tries to delete the copy, which a user cannot (PermissionError,
+  seen on the test VM), so the switch would never turn on. Flameshot's entry is changed only while its Exec line is
+  still CaramOS's.
+- Blueman gets a copy in /etc/xdg/xdg-cinnamon/autostart, which Cinnamon sessions read before /etc/xdg/autostart
+  (XDG_CONFIG_DIRS), as migrations 20261010120100 and 20261213170000 do, that runs the wrapper. Startup Applications
+  lists it switched on; switching it off and on again writes the user's own copy that runs blueman-applet directly.
 - cinnamon-killer-daemon is not an autostart entry: it is a RequiredComponents of cinnamon.session and
   cinnamon2d.session. cinnamon-session looks for a required component's desktop file in the autostart folders first
   (csm_util_find_desktop_file_for_app_name with autostart_first), so a cinnamon-killer-daemon.desktop with Hidden=true
@@ -39,6 +45,7 @@ from __future__ import annotations
 import importlib
 import os
 import stat
+from collections.abc import Callable
 from pathlib import Path
 
 from caramos_ota_update.context import MigrationContext
@@ -56,8 +63,9 @@ ENABLED_KEY = "X-GNOME-Autostart-enabled"
 MINTREPORT = "mintreport.desktop"
 MINTREPORT_EXEC = "Exec=mintreport-tray"
 MINTREPORT_COMMENT = (
-    f"CaramOS (caramos-ota): a copy of {SYSTEM_AUTOSTART / MINTREPORT}. The System Reports tray icon (~30 MiB)",
-    "does not start at login; System Reports is in the menu. Startup Applications can switch it on again.",
+    f"CaramOS (caramos-ota): a copy of {SYSTEM_AUTOSTART / MINTREPORT}, switched off as Startup Applications",
+    "does it. The System Reports tray icon (~30 MiB) does not start at login; System Reports is in the menu.",
+    "Switching it on again in Startup Applications removes this file.",
 )
 
 BLUEMAN = xfce.BLUEMAN
@@ -73,6 +81,7 @@ exit 0
 """
 
 FLAMESHOT_AUTOSTART = lighten.FLAMESHOT_AUTOSTART
+AUTOSTART = FLAMESHOT_AUTOSTART.parent  # .config/autostart in a home
 FLAMESHOT_EXECS = xfce.FLAMESHOT_EXECS
 FLAMESHOT_COMMENT = (
     "CaramOS (caramos-ota): Flameshot does not wait in the background from login (~26 MiB). Super+Shift+S",
@@ -139,75 +148,125 @@ def blueman_override(original: str) -> str:
     return "\n".join(lines) + "\n"
 
 
-def switch_off_flameshot(home: Path, uid: int, dry_run: bool = False) -> str:
-    """Switch off <home>/.config/autostart/flameshot.desktop, a file of `uid`, while it is CaramOS's.
+def _rewrite(folder: int, name: str, content: str, uid: int, gid: int, mode: int) -> None:
+    """Replace or create `name` in the folder `folder` in a single rename, owned by uid:gid with `mode`."""
 
-    It runs as root in the users' homes, so, as on Xfce (20261119100200), it follows no symbolic link and changes only
-    a file of the user in folders of the user, replacing it in a single rename with the same owner and mode. Says what
-    happened.
+    temporary = f".{name}.caramos-ota-{os.getpid()}"
+    handle = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=folder)
+    try:
+        with os.fdopen(handle, "wb") as output:
+            output.write(content.encode("utf-8"))
+            output.flush()
+            os.fsync(output.fileno())
+            os.fchown(output.fileno(), uid, gid)
+            os.fchmod(output.fileno(), mode)
+        os.rename(temporary, name, src_dir_fd=folder, dst_dir_fd=folder)
+    except BaseException:
+        try:
+            os.unlink(temporary, dir_fd=folder)
+        except OSError:
+            pass
+        raise
+
+
+def _autostart_folder(home: Path, uid: int, create: bool) -> int:
+    """A descriptor of <home>/.config/autostart, every folder owned by `uid` and opened without following a link.
+
+    With `create`, a missing autostart folder in an existing ~/.config is made, owned by `uid` and the group of
+    ~/.config.
     """
 
-    target = home / FLAMESHOT_AUTOSTART
     try:
-        folder = xfce._open_folder(home, FLAMESHOT_AUTOSTART.parent.parts, uid)
+        return xfce._open_folder(home, AUTOSTART.parts, uid)
     except FileNotFoundError:
-        return f"no {target}"
+        if not create:
+            raise
+    config = xfce._open_folder(home, AUTOSTART.parts[:-1], uid)
+    try:
+        try:
+            os.mkdir(AUTOSTART.name, 0o755, dir_fd=config)
+            created = True
+        except FileExistsError:
+            created = False
+        folder = os.open(AUTOSTART.name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=config)
+        if created:
+            os.fchown(folder, uid, os.fstat(config).st_gid)
+        elif os.fstat(folder).st_uid != uid:
+            os.close(folder)
+            raise PermissionError(f"{AUTOSTART.name} is not its user's")
+        return folder
+    finally:
+        os.close(config)
+
+
+def user_entry(home: Path, uid: int, name: str, change: Callable[[str | None], str], what: str,
+               dry_run: bool = False) -> str:
+    """Write <home>/.config/autostart/<name>, a file of `uid`: change(its text, or None when there is none).
+
+    change returns the new text, or "" to leave the file as it is. It runs as root in the users' homes, so, as on Xfce
+    (20261119100200), it follows no symbolic link and writes only a file of the user in folders of the user, in a
+    single rename; an existing file keeps its owner and mode. Says what happened.
+    """
+
+    target = home / AUTOSTART / name
+    try:
+        folder = _autostart_folder(home, uid, create=change(None) != "")
+    except FileNotFoundError:
+        return f"no {target.parent}"
     except OSError as exc:
         return f"skip {target}: {exc.strerror or exc} (a symbolic link?)"
-    name = FLAMESHOT_AUTOSTART.name
     try:
         try:
             handle = os.open(name, os.O_RDONLY | os.O_NOFOLLOW, dir_fd=folder)
         except FileNotFoundError:
-            return f"no {target}"
+            handle = None
         except OSError as exc:
             return f"skip {target}: {exc.strerror} (a symbolic link?)"
-        with os.fdopen(handle, "rb") as source:
-            info = os.fstat(source.fileno())
-            if not stat.S_ISREG(info.st_mode) or info.st_uid != uid:
-                return f"skip {target}: not a file of its user"
-            raw = source.read()
-        try:
-            new = switched_off(raw.decode("utf-8"), FLAMESHOT_EXECS, FLAMESHOT_COMMENT)
-        except UnicodeDecodeError:
-            return f"skip {target}: not UTF-8"
-        if not new:
-            return f"{target}: already off, or changed by its user; left alone"
-        if dry_run:
-            return f"would stop Flameshot from starting at login: {target}"
-        temporary = f".{name}.caramos-ota-{os.getpid()}"
-        handle = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=folder)
-        try:
-            with os.fdopen(handle, "wb") as output:
-                output.write(new.encode("utf-8"))
-                output.flush()
-                os.fsync(output.fileno())
-                os.fchown(output.fileno(), info.st_uid, info.st_gid)
-                os.fchmod(output.fileno(), stat.S_IMODE(info.st_mode))
-            os.rename(temporary, name, src_dir_fd=folder, dst_dir_fd=folder)
-        except BaseException:
+        if handle is None:
+            owner = os.fstat(folder)
+            uid_gid_mode, text = (owner.st_uid, owner.st_gid, 0o644), None
+        else:
+            with os.fdopen(handle, "rb") as source:
+                info = os.fstat(source.fileno())
+                if not stat.S_ISREG(info.st_mode) or info.st_uid != uid:
+                    return f"skip {target}: not a file of its user"
+                raw = source.read()
+            uid_gid_mode = (info.st_uid, info.st_gid, stat.S_IMODE(info.st_mode))
             try:
-                os.unlink(temporary, dir_fd=folder)
-            except OSError:
-                pass
-            raise
-        return f"Flameshot no longer starts at login: {target}"
+                text = raw.decode("utf-8")
+            except UnicodeDecodeError:
+                return f"skip {target}: not UTF-8"
+        new = change(text)
+        if not new:
+            return f"{target}: already off, or the user's own; left alone"
+        if dry_run:
+            return f"would stop {what} from starting at login: {target}"
+        _rewrite(folder, name, new, *uid_gid_mode)
+        return f"{what} no longer starts at login: {target}"
     finally:
         os.close(folder)
+
+
+def switch_off_flameshot(home: Path, uid: int, dry_run: bool = False) -> str:
+    """Switch off <home>/.config/autostart/flameshot.desktop, a file of `uid`, while it is CaramOS's."""
+
+    return user_entry(home, uid, FLAMESHOT_AUTOSTART.name,
+                      lambda text: switched_off(text, FLAMESHOT_EXECS, FLAMESHOT_COMMENT) if text else "",
+                      "Flameshot", dry_run)
+
+
+def switch_off_system_reports(home: Path, uid: int, original: str, dry_run: bool = False) -> str:
+    """Put a switched-off copy of the package's System Reports entry in <home>/.config/autostart, unless the user
+    has an entry of that name already (turned on or off by them)."""
+
+    return user_entry(home, uid, MINTREPORT,
+                      lambda text: switched_off(original, (MINTREPORT_EXEC,), MINTREPORT_COMMENT)
+                      if text is None else "", "System Reports", dry_run)
 
 
 def run(context: MigrationContext, system_autostart: Path = SYSTEM_AUTOSTART,
         cinnamon_autostart: Path = CINNAMON_AUTOSTART, blueman_wrapper: Path = BLUEMAN_WRAPPER,
         homes: list[tuple[Path, int]] | None = None) -> None:
-    original = system_autostart / MINTREPORT
-    if original.is_file():
-        override = switched_off(original.read_text(encoding="utf-8"), (MINTREPORT_EXEC,), MINTREPORT_COMMENT)
-        if override:
-            lighten._write(context, cinnamon_autostart / MINTREPORT, override)
-        else:
-            context.log(f"{original} is not as expected; left alone")
-    else:
-        context.log(f"no {original}")
     original = system_autostart / BLUEMAN
     if original.is_file():
         override = blueman_override(original.read_text(encoding="utf-8"))
@@ -221,8 +280,17 @@ def run(context: MigrationContext, system_autostart: Path = SYSTEM_AUTOSTART,
     lighten._write(context, cinnamon_autostart / KILLER, KILLER_ENTRY)
     if homes is None:
         homes = [(SKEL, 0)] + [(Path(info.pw_dir), info.pw_uid) for info in lighten._desktop_users()]
+    original = system_autostart / MINTREPORT
+    mintreport = original.read_text(encoding="utf-8") if original.is_file() else ""
+    if not mintreport:
+        context.log(f"no {original}")
+    elif not switched_off(mintreport, (MINTREPORT_EXEC,), MINTREPORT_COMMENT):
+        context.log(f"{original} is not as expected; left alone")
+        mintreport = ""
     for home, uid in homes:
         try:
             context.log(switch_off_flameshot(home, uid, dry_run=context.dry_run))
+            if mintreport:
+                context.log(switch_off_system_reports(home, uid, mintreport, dry_run=context.dry_run))
         except OSError as exc:
-            context.log(f"could not change {home / FLAMESHOT_AUTOSTART}: {exc}")
+            context.log(f"could not change {home / AUTOSTART}: {exc}")

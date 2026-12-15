@@ -22,7 +22,7 @@ const WIDTH = 640;
 const PAD = 32;                                // content inset from the panel's sides
 const CELL_W = (WIDTH - 2 * PAD) / COLS;       // 96, as in Windows 11
 const CELL_H = 86;
-// Vietnamese as written, English for a session in any other language (as Tùy biến's words.py).
+// Vietnamese as written, English for a session in any other language (as CaramOS Looks's words.py).
 const VI = GLib.get_language_names()[0].startsWith('vi');
 const tr = (vi, en) => (VI ? vi : en);
 const HINT = tr('Tìm ứng dụng, cài đặt và tệp', 'Search for apps, settings and files');

@@ -4,14 +4,14 @@
 // the file changes (inotify, no polling) or when Cinnamon builds a new theme (theme-set drops extra stylesheets).
 // Nothing runs while idle.
 //
-// At enable it also looks for a look change that was never kept ("Giữ giao diện này?" in Tùy biến, cut short by the
+// At enable it also looks for a look change that was never kept ("Giữ giao diện này?" in CaramOS Looks, cut short by the
 // end of the session): the engine named in that mark goes back to the look before. A few seconds later it looks at
 // the bars: with no bar, or no Start button or window list on one, it asks the engine to repair them (the engine
 // decides, see engine.broken). That is a few settings and two folders; nothing runs when the bars are whole.
 //
 // The Start logo "Khế động" (design 7.9): the khế on the Start button turns a fifth of a round and grows a little, once,
 // when the pointer comes onto it or it is clicked (300 ms). Five petals: after 72 degrees it looks as before. With a
-// look from Tùy biến the engine says when (the start-spin mark); without one, when the button shows CaramOS's own logo.
+// look from CaramOS Looks the engine says when (the start-spin mark); without one, when the button shows CaramOS's own logo.
 // Not while Cinnamon has animations off.
 const Clutter = imports.gi.Clutter;
 const Gio = imports.gi.Gio;
@@ -96,7 +96,7 @@ function later() {
 }
 
 function goBackIfNeverKept() {
-    // The engine waits until the question has had its time, and does nothing if Tùy biến answered meanwhile.
+    // The engine waits until the question has had its time, and does nothing if CaramOS Looks answered meanwhile.
     let engine = null;
     try {
         const [ok, bytes] = GLib.file_get_contents(PENDING);

@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Tùy biến: every screen is built from the modules' module.json; nothing here knows a module by name.
+"""CaramOS Looks: every screen is built from the modules' module.json; nothing here knows a module by name.
 
 Changes are collected and applied once, with "Áp dụng" (engine.py apply), so Cinnamon reloads once per apply. The
 engine keeps the looks before (Hoàn tác); after a change that moves the bars, "Giữ giao diện này?" goes back by itself
@@ -57,7 +57,7 @@ CONTENT_WIDTH = 1040
 TIGHTENING_WIDTH = 720
 # The window's first size, smaller on a smaller screen with room left for the panel and the title bar, as the App
 # Center's (its ui/common.py): Xfce does not shrink a window taller than the screen, and at 1366 x 768 the bottom of
-# Tùy biến was below it.
+# CaramOS Looks was below it.
 WINDOW_SIZE = (1180, 780)
 
 
@@ -171,7 +171,7 @@ def xcursor_pixbuf(path, want=32):
 
 
 def shown_value(o, value):
-    """The choice Tùy biến shows for `value`: on Xfce the turning khế is the coloured one, which it is there (Whisker
+    """The choice CaramOS Looks shows for `value`: on Xfce the turning khế is the coloured one, which it is there (Whisker
     shows a still picture), so that choice is left out and the coloured one stands for it."""
     c = next((c for c in o.get("choices", []) if c["value"] == value), {})
     return c.get("picture", value) if XFCE and c.get("spin") else value
@@ -196,7 +196,7 @@ class Window(Adw.ApplicationWindow):
     def __init__(self, app):
         import firstrun  # its screens(): the monitors' sizes
         width, height = window_size(firstrun.screens())
-        super().__init__(application=app, title=tr("Tùy biến"), default_width=width, default_height=height)
+        super().__init__(application=app, title=tr("CaramOS Looks"), default_width=width, default_height=height)
         self.mods = engine.load_modules()
         self.presets = {p.stem: engine.load_preset(p.stem) for p in sorted(engine.PRESETS.glob("*.json"))}
         self.state = self._initial_state()
@@ -228,7 +228,7 @@ class Window(Adw.ApplicationWindow):
         sidebar_keys = Gtk.EventControllerKey(propagation_phase=Gtk.PropagationPhase.CAPTURE)
         sidebar_keys.connect("key-pressed", self._on_sidebar_key)
         self.sidebar.add_controller(sidebar_keys)
-        side_page = Adw.NavigationPage(title=tr("Tùy biến"))
+        side_page = Adw.NavigationPage(title=tr("CaramOS Looks"))
         side_view = Adw.ToolbarView()
         side_header = Adw.HeaderBar()
         self.undo_btn = Gtk.Button(icon_name="edit-undo-symbolic", tooltip_text=tr("Hoàn tác"))
@@ -288,7 +288,7 @@ class Window(Adw.ApplicationWindow):
         self.file_banner.connect("button-clicked", lambda b: b.set_revealed(False))
         self.lock_banner = Adw.Banner(title=tr("Máy này do quản trị đặt giao diện, nên không đổi được ở đây."),
                                       revealed=self.locked)
-        # Parts changed outside Tùy biến (engine.by_hand): kept until picked again here, or the look takes them back.
+        # Parts changed outside CaramOS Looks (engine.by_hand): kept until picked again here, or the look takes them back.
         self.hand = {}
         self.hand_banner = Adw.Banner(button_label=tr("Theo kiểu"))
         self.hand_banner.connect("button-clicked", lambda _b: self._follow_look())
@@ -496,7 +496,7 @@ class Window(Adw.ApplicationWindow):
         if names:
             listed = listing(names)
             these = tr("phần đó") if len(names) == 1 else tr("các phần đó")
-            self.hand_banner.set_title(tr("Bạn đã tự đổi {listed} ngoài Tùy biến. Đổi phần khác ở đây thì {these} "
+            self.hand_banner.set_title(tr("Bạn đã tự đổi {listed} ngoài CaramOS Looks. Đổi phần khác ở đây thì {these} "
                                           "vẫn giữ nguyên.").format(listed=listed, these=these))
         self.hand_banner.set_revealed(bool(names))
         self._refresh_sidebar()
@@ -1344,7 +1344,7 @@ class Window(Adw.ApplicationWindow):
         set_row.add_suffix(set_btn)
         group.add(set_row)
         lock_row = Adw.SwitchRow(title=tr("Khoá, không cho đổi"), active=locked,
-                                 subtitle=tr("Tài khoản không phải quản trị không đổi được giao diện trong Tùy biến. "
+                                 subtitle=tr("Tài khoản không phải quản trị không đổi được giao diện trong CaramOS Looks. "
                                              "Đổi ở chỗ khác thì lần đăng nhập sau sẽ trở lại."))
         group.add(lock_row)
         set_btn.connect("clicked", lambda _b: self._set_for_all(self._file_json(mine), lock_row.get_active()))
@@ -1599,8 +1599,8 @@ class Window(Adw.ApplicationWindow):
         """Bộ đã tải về (design 7.8): each part of a look downloaded for this account, its size, "Có bản mới" with
         Cập nhật, and Xoá for those no look in use needs."""
         group = Adw.PreferencesGroup(description=tr(
-            "Bộ icon, theme, con trỏ và hình nền Tùy biến đã tải cho tài khoản này. Bộ của kiểu đang dùng tự cập nhật "
-            "khi mở Tùy biến; bộ đã xoá thì tải lại khi áp kiểu cần nó."))
+            "Bộ icon, theme, con trỏ và hình nền CaramOS Looks đã tải cho tài khoản này. Bộ của kiểu đang dùng tự cập nhật "
+            "khi mở CaramOS Looks; bộ đã xoá thì tải lại khi áp kiểu cần nó."))
         page = Adw.PreferencesPage()
         page.add(group)
         toasts = Adw.ToastOverlay(child=page)
@@ -1671,7 +1671,7 @@ class Window(Adw.ApplicationWindow):
         page = Adw.PreferencesPage()
         top = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_bottom=6)
         top.append(Gtk.Image(icon_name="preferences-desktop-theme", pixel_size=96))
-        top.append(Gtk.Label(label=tr("Tùy biến"), css_classes=["title-1"]))
+        top.append(Gtk.Label(label=tr("CaramOS Looks"), css_classes=["title-1"]))
         top.append(Gtk.Label(label=tr("Phiên bản {version}").format(
                              version=source.get('version', tr('đang phát triển')).removeprefix('v')),
                              css_classes=["dim-label"]))
@@ -1689,7 +1689,7 @@ class Window(Adw.ApplicationWindow):
             group.add(row)
         repo = "https://github.com/VN-Linux-Family/caramos-looks"
         made = Adw.PreferencesGroup(title=tr("Dự án"))
-        link(made, "VN Linux Family", tr("Mã nguồn của Tùy biến, giấy phép GPL-3.0"), repo)
+        link(made, "VN Linux Family", tr("Mã nguồn của CaramOS Looks, giấy phép GPL-3.0"), repo)
         link(made, tr("Báo lỗi"), tr("Trên GitHub; cũng có thể gửi qua Feedback & Help của CaramOS"), repo + "/issues")
         page.add(made)
         thanks = Adw.PreferencesGroup(title=tr("Ghi công"),
@@ -1787,7 +1787,7 @@ class App(Adw.Application):
                              tr("Hỏi \"Bạn quen dùng máy nào?\" ở lần đăng nhập đầu (chỉ khi còn dấu first-run)"), None)
         self.add_main_option("page", 0, GLib.OptionFlags.NONE, GLib.OptionArg.STRING,
                              tr("Mở thẳng một trang: {pages}").format(pages=", ".join(PAGES + ["machine"])), tr("TÊN"))
-        # The page goes through an action: when Tùy biến is open already, the running one turns to it.
+        # The page goes through an action: when CaramOS Looks is open already, the running one turns to it.
         action = Gio.SimpleAction.new("page", GLib.VariantType.new("s"))
         action.connect("activate", self._on_page_action)
         self.add_action(action)

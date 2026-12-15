@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Tùy biến on Xfce (design 7.12): the look written where Xfce keeps it.
+"""CaramOS Looks on Xfce (design 7.12): the look written where Xfce keeps it.
 
 The engine composes a look the same way on both desktops; this file writes it for Xfce 4.18 (CaramOS Xfce):
 
@@ -141,9 +141,9 @@ def write_layer(base, css, current, islands=None, same=False):
     dst.mkdir(parents=True)
     (dst / "index.theme").write_text(
         # Name and Comment in the session's language for the tools that show them (Xfce's Appearance lists the folder).
-        "[Desktop Entry]\nType=X-GNOME-Metatheme\nName=CaramOS Customize\nName[vi]=Tùy biến CaramOS\n"
-        f"Comment=The look picked in CaramOS Customize, over {base}\n"
-        f"Comment[vi]=Giao diện chọn trong Tùy biến CaramOS, trên nền {base}\n\n[X-GNOME-Metatheme]\nGtkTheme={name}\n",
+        "[Desktop Entry]\nType=X-GNOME-Metatheme\nName=CaramOS Looks\nName[vi]=CaramOS Looks\n"
+        f"Comment=The look picked in CaramOS Looks, over {base}\n"
+        f"Comment[vi]=Giao diện chọn trong CaramOS Looks, trên nền {base}\n\n[X-GNOME-Metatheme]\nGtkTheme={name}\n",
         encoding="utf-8")
     island = ""
     if islands:
@@ -155,7 +155,7 @@ def write_layer(base, css, current, islands=None, same=False):
                 continue
             (dst / gtk).mkdir(exist_ok=True)
             extra = (island + css) if gtk == "gtk-3.0" else ""
-            (dst / gtk / f).write_text(f"/* Tùy biến CaramOS: {base} and the look's own CSS. */\n"
+            (dst / gtk / f).write_text(f"/* CaramOS Looks: {base} and the look's own CSS. */\n"
                                        + base_import(theirs) + extra, encoding="utf-8")
     rc = src / "gtk-2.0" / "gtkrc" if src else None
     if rc and rc.is_file():
@@ -538,7 +538,7 @@ BARS_WAIT = 4.0  # seconds for the bars to hold their room once the panel is bac
 
 def clear_of_bars(edges, wait=BARS_WAIT):
     """Move the windows out from under a new top or left bar (edges: "top", "left"). xfwm4 leaves windows where they
-    are when a bar comes, Cinnamon moves them: on the macOS look the title bar of a window, Tùy biến's own too, sat
+    are when a bar comes, Cinnamon moves them: on the macOS look the title bar of a window, CaramOS Looks's own too, sat
     under the top bar, and on Unity the left side of one under the bar. Once the bars hold their room (the work area
     has moved), a window whose top or left edge is in that room moves to its edge; its size stays. GDK 3 does it here,
     in this process; without a display, nothing."""
@@ -580,7 +580,7 @@ def out_of_bars(frame, area, shadow, edges):
     """Where a window goes, (x, y) of its frame, so that its visible top or left edge is not in the room of the new
     bars: at the work area's edge when it was in that room, where it is otherwise. shadow: the window's invisible
     margin (left, right, top, bottom; csd_shadow()), so that a window drawing its own frame lands with what shows at
-    that edge, not 55 px below it (Tùy biến's own window, round 3)."""
+    that edge, not 55 px below it (CaramOS Looks's own window, round 3)."""
     left, top = shadow[0], shadow[2]
     x = max(frame[0] + left, area[0]) - left if "left" in edges else frame[0]
     y = max(frame[1] + top, area[1]) - top if "top" in edges else frame[1]
@@ -592,7 +592,7 @@ GTK_FRAME_EXTENTS = re.compile(r"=\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+)")
 
 def csd_shadow(w):
     """(left, right, top, bottom): the invisible shadow round a window that draws its own frame (_GTK_FRAME_EXTENTS:
-    Tùy biến, GNOME's apps); 0s for a window xfwm4 frames, or without xprop. GDK 3 cannot read another client's
+    CaramOS Looks, GNOME's apps); 0s for a window xfwm4 frames, or without xprop. GDK 3 cannot read another client's
     property from Python (Gdk.property_get), xprop can."""
     try:
         out = subprocess.run(["xprop", "-id", str(w.get_xid()), "_GTK_FRAME_EXTENTS"], capture_output=True,

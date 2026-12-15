@@ -7,7 +7,7 @@ control-center, today, clock, windows, files, theme, wallpaper). A preset (prese
 every slot and sets option values; the user may then change any module or option.
 
 Usage:
-  engine.py list                         modules and presets as JSON (for the Customize window)
+  engine.py list                         modules and presets as JSON (for the CaramOS Looks window)
   engine.py preset ID [--use SLOT=ID]... [--set SLOT.KEY=VALUE]... [--dry] [--partial]
   engine.py active [--dry]               apply ~/.config/caramos/look/active.json
   engine.py apply                        apply the look given as JSON on stdin (as in active.json)
@@ -67,9 +67,9 @@ NOT_A_LOOK = 5  # exit code of variant and set: CaramOS's own look is in use
 NO_SUCH_OPTION = 6  # exit code of set: the part in use has no such option, or not that value
 HISTORY = CONF / "history"  # the looks in use before the last ones (newest last), for Hoàn tác
 HISTORY_KEEP = 10
-# A big change waiting for "Giữ": {"engine": this file, "since": time}. Tùy biến writes it when it asks, and takes it
+# A big change waiting for "Giữ": {"engine": this file, "since": time}. CaramOS Looks writes it when it asks, and takes it
 # away on Giữ or Quay lại. Left behind (the window or the session closed first), it makes the next opening of
-# Tùy biến, or the extension at the next login, go back (undo --pending).
+# CaramOS Looks, or the extension at the next login, go back (undo --pending).
 PENDING = CONF / "pending"
 PENDING_WAIT = 20  # seconds: the 15 s question, and a little more, before anything else goes back for it
 LOCK = CONF / "lock"
@@ -95,6 +95,7 @@ ENGINE_MARK = CONF / "engine"  # where this engine is, for the extension (it rep
 APPLYING = CONF / "applying"  # the pid of a run() under way: the extension leaves the bars alone meanwhile
 REPAIRED = CONF / "repaired.json"  # the bars before the last repair, for its Hoàn tác
 REPAIR_OFF = CONF / "repair-off"  # no repair until the next look: Hoàn tác of one, or a repair that did not help
+NOTICE_WAIT = 600  # seconds the repair notice waits for Hoàn tác (motion.NOTICE_WAIT: a notice kept for good)
 SPIN = CONF / "start-spin"  # the Start logo turns on hover (the extension reads it)
 CARAMOS_LOGO = "/usr/share/pixmaps/caramos-logo.png"  # CaramOS's own Start logo: a khế too, it turns as well
 OWN_LOGO = HOME / ".local/share/caramos/look"  # logo-custom-<hash>.png: the person's own Start logo (Ảnh của bạn)
@@ -179,7 +180,7 @@ def own_picture(value):
 def picture_gone(look):
     """The picture of the user's own ("Ảnh khác…") that a look record (active.json) has for the wallpaper, when it is
     not there any more (deleted, moved, or on a USB drive that is out); None otherwise. clean() puts the look's own
-    wallpaper in its place, so Tùy biến shows that one, and Áp dụng sets it."""
+    wallpaper in its place, so CaramOS Looks shows that one, and Áp dụng sets it."""
     if not isinstance(look, dict) or look.get("restore"):
         return None
     wp = (look.get("modules") or {}).get("wallpaper")
@@ -660,7 +661,7 @@ def own_logo():
 
 
 def save_own_logo(png):
-    """Keep `png` (a 256 px PNG Tùy biến made from the picture picked) as the own Start logo. A new name for every
+    """Keep `png` (a 256 px PNG CaramOS Looks made from the picture picked) as the own Start logo. A new name for every
     picture: Cinnamon keeps the picture of a name it has shown."""
     import hashlib
     OWN_LOGO.mkdir(parents=True, exist_ok=True)
@@ -713,7 +714,7 @@ XFCE_ISLANDS = (("left", 8), ("center", 10), ("right", 4))  # bottom left, middl
 XFCE_HIDE = {"false": 0, "intel": 1, "true": 2}  # autohide-behavior: never, when a window covers it, always
 
 
-# Parts of a look that CaramOS Xfce has no counterpart for: Tùy biến does not show them there. Options are marked
+# Parts of a look that CaramOS Xfce has no counterpart for: CaramOS Looks does not show them there. Options are marked
 # in module.json ("xfce": false); on Xfce they keep their defaults.
 XFCE_SLOTS_OFF = ("control-center", "today", "clock")
 
@@ -894,11 +895,11 @@ def write_css(css):
 
 
 def progress(done, total):
-    """For Tùy biến, which reads it to show how far the download is."""
+    """For CaramOS Looks, which reads it to show how far the download is."""
     print(f"download {done} {total}", flush=True)
 
 
-# Changes that move or replace the bars: besides a whole new look, Tùy biến asks "Giữ giao diện này?" after them.
+# Changes that move or replace the bars: besides a whole new look, CaramOS Looks asks "Giữ giao diện này?" after them.
 BIG = (("taskbar", "use"), ("topbar", "use"), ("taskbar", "align"), ("taskbar", "autohide"), ("taskbar", "position"),
        ("topbar", "start_here"), ("topbar", "tray_here"))
 
@@ -911,7 +912,7 @@ def family(look):
 
 
 def edited(mods, look):
-    """Whether the look's parts differ from its preset's own (Tùy biến's "(đã chỉnh)")."""
+    """Whether the look's parts differ from its preset's own (CaramOS Looks's "(đã chỉnh)")."""
     try:
         p = load_preset(look.get("preset") or "")
     except (OSError, ValueError):
@@ -921,7 +922,7 @@ def edited(mods, look):
 
 
 def with_variant(mods, look, variant):
-    """The same look in light or dark (Tùy biến's "Sáng hay tối", Control Center's dark mode). It takes its pair's
+    """The same look in light or dark (CaramOS Looks's "Sáng hay tối", Control Center's dark mode). It takes its pair's
     parts (mac-light -> mac-dark: the dark wallpaper, the white Start logo), with what the user changed on top: an
     edited Windows look with the taskbar on the left keeps it on the left, but gets the dark wallpaper unless the
     user picked another one. The options whose default differs between light and dark (colours) go back to the new
@@ -977,7 +978,7 @@ def switch_variant(variant):
 
 
 def set_option(slot, key, value):
-    """engine.py set: one option of the look in use, as Tùy biến would change it. False for CaramOS's own look;
+    """engine.py set: one option of the look in use, as CaramOS Looks would change it. False for CaramOS's own look;
     None when the part in use has no such option or it cannot take that value."""
     a = without_gone_picture(json.loads(ACTIVE.read_text(encoding="utf-8")))
     if a.get("restore"):
@@ -999,7 +1000,7 @@ def set_option(slot, key, value):
 
 
 def on_screen(mods, look):
-    """A look record (active.json, Tùy biến's state) as the screen shows it: preset, variant and every part."""
+    """A look record (active.json, CaramOS Looks's state) as the screen shows it: preset, variant and every part."""
     v = look.get("variant", "light")
     return {"preset": look.get("preset"), "variant": v, "modules": resolve(mods, look.get("modules") or {}, v)}
 
@@ -1015,7 +1016,7 @@ def same_on_screen(mods, a, b):
 # ---------------------------------------------------------------- the first login (firstrun.py)
 
 def first_run_wanted():
-    """Whether "Bạn quen dùng máy nào?" (firstrun.py) has anything to ask. A look already in use (Tùy biến opened
+    """Whether "Bạn quen dùng máy nào?" (firstrun.py) has anything to ask. A look already in use (CaramOS Looks opened
     before) or one for every account (a computer lab) takes the mark away: the App Center's and Driver Check's
     first-login windows wait while the mark is there and the chooser is not up yet."""
     if not FIRST_RUN.exists():
@@ -1039,7 +1040,7 @@ def desktop():
 
 def own_align():
     """'left' when CaramOS's own taskbar has its apps next to Start, as the Taskbar tile of Control Center (CaramOS 1.3
-    to 1.5) could put them, else None. Before any look Tùy biến shows CaramOS's parts: their "align" must say where the
+    to 1.5) could put them, else None. Before any look CaramOS Looks shows CaramOS's parts: their "align" must say where the
     apps are, or the next change of a part would move them back to the middle."""
     try:
         if desktop() == "xfce":
@@ -1059,7 +1060,7 @@ def own_align():
 
 
 def own_modules(preset_modules):
-    """CaramOS's own parts as Tùy biến shows them before any look: the preset's, with the apps where they are now."""
+    """CaramOS's own parts as CaramOS Looks shows them before any look: the preset's, with the apps where they are now."""
     modules = json.loads(json.dumps(preset_modules))
     if own_align() == "left":
         modules.setdefault("taskbar", {"use": "islands"})["align"] = "left"
@@ -1234,7 +1235,7 @@ def read_look_file(path, mods):
 def read_look_json(raw, mods):
     """The look.json of a .caramos-look file (or /etc/caramos/look/system.json) -> (look as in active.json, names of
     the parts left out). Parts this computer does not have fall back to the look's own (or CaramOS's). Fields and
-    options it does not know (a newer Tùy biến's, a hand-made file's) are left out and logged (design 7.2)."""
+    options it does not know (a newer CaramOS Looks's, a hand-made file's) are left out and logged (design 7.2)."""
     if len(raw) > LOOK_JSON_MAX:
         raise LookFileError(tr("Tệp kiểu lớn quá mức."))
     try:
@@ -1242,9 +1243,9 @@ def read_look_json(raw, mods):
     except (UnicodeDecodeError, ValueError):
         raise LookFileError(tr("Tệp kiểu bị hỏng.")) from None
     if not isinstance(data, dict) or data.get("kind") != LOOK_FILE_KIND:
-        raise LookFileError(tr("Đây không phải tệp kiểu của Tùy biến."))
+        raise LookFileError(tr("Đây không phải tệp kiểu của CaramOS Looks."))
     if data.get("schema") != 1:
-        raise LookFileError(tr("Tệp kiểu này của bản Tùy biến mới hơn. Hãy cập nhật CaramOS rồi mở lại."))
+        raise LookFileError(tr("Tệp kiểu này của bản CaramOS Looks mới hơn. Hãy cập nhật CaramOS rồi mở lại."))
     if data.get("restore") is True:
         return dict(OWN), []
     variant = data.get("variant") if data.get("variant") in VARIANTS else "light"
@@ -1296,7 +1297,7 @@ def is_admin():
 
 
 def system_look():
-    """(the look for every account as in a .caramos-look file, or None; whether it is locked). Tùy biến shows it."""
+    """(the look for every account as in a .caramos-look file, or None; whether it is locked). CaramOS Looks shows it."""
     try:
         data = json.loads(SYSTEM_LOOK.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -1514,10 +1515,13 @@ def repair_notice():
     """The notice of a repair, in its own process; Hoàn tác puts the bars from before back."""
     # Xfce's notices go after 10 s, and the button with them: this one stays 30 s there.
     longer = ["--expire-time=30000"] if desktop() == "xfce" else []
-    r = subprocess.run(["notify-send", "--app-name=" + tr("Tùy biến"), "--icon=preferences-desktop-theme", *longer,
-                        "--action=undo=" + tr("Hoàn tác"), tr("Đã dựng lại thanh tác vụ"),
-                        tr("Thanh tác vụ bị hỏng nên CaramOS đã dựng lại theo kiểu bạn chọn.")],
-                       capture_output=True, text=True, check=False)
+    try:
+        r = subprocess.run(["notify-send", "--app-name=" + tr("CaramOS Looks"), "--icon=preferences-desktop-theme",
+                            *longer, "--action=undo=" + tr("Hoàn tác"), tr("Đã dựng lại thanh tác vụ"),
+                            tr("Thanh tác vụ bị hỏng nên CaramOS đã dựng lại theo kiểu bạn chọn.")],
+                           capture_output=True, text=True, check=False, timeout=NOTICE_WAIT)
+    except (OSError, subprocess.TimeoutExpired):  # nobody answered (motion.NOTICE_WAIT): the bars stay repaired
+        return
     if r.stdout.strip() == "undo":
         locked(repair_undo)()
 
@@ -1577,7 +1581,7 @@ def remember(new):
 
 
 def locked(fn):
-    """One look change at a time: Tùy biến, a command and the extension's undo after a login may overlap."""
+    """One look change at a time: CaramOS Looks, a command and the extension's undo after a login may overlap."""
     def inner(*args, **kw):
         import fcntl
         CONF.mkdir(parents=True, exist_ok=True)
@@ -1590,13 +1594,13 @@ def locked(fn):
 def notify(title, body):
     import shutil
     if shutil.which("notify-send"):
-        subprocess.run(["notify-send", "--app-name=" + tr("Tùy biến"), "--icon=preferences-desktop-theme", title, body],
+        subprocess.run(["notify-send", "--app-name=" + tr("CaramOS Looks"), "--icon=preferences-desktop-theme", title, body],
                        check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 def undo(pending=False, quiet=False):
     """Back to the look in use before the last one. pending: only if a big change still waits for "Giữ", once the
-    question has had its time (Tùy biến may still be asking)."""
+    question has had its time (CaramOS Looks may still be asking)."""
     import time
     if pending:
         try:
@@ -1610,7 +1614,7 @@ def undo(pending=False, quiet=False):
 
 
 def back(pending, quiet=False):
-    if pending and not PENDING.exists():  # Tùy biến answered while this waited for the lock
+    if pending and not PENDING.exists():  # CaramOS Looks answered while this waited for the lock
         return
     entries = history()
     if not entries:
@@ -1623,14 +1627,14 @@ def back(pending, quiet=False):
     finally:  # failed or not, once: else every login would try again
         PENDING.unlink(missing_ok=True)
     entries[-1].unlink()
-    if pending and not quiet:  # quiet: Tùy biến says it in its own window
+    if pending and not quiet:  # quiet: CaramOS Looks says it in its own window
         notify(tr("Giao diện đã quay lại như trước"), tr("Lần đổi giao diện trước chưa được bấm Giữ."))
 
 
 # ---------------------------------------------------------------- parts changed by hand (design 7.16)
 
-# Parts people change outside Tùy biến (Cài đặt, the desktop's menu). A look keeps what they set there while other
-# parts change (Control Center's dark mode, another taskbar), until they pick that part again in Tùy biến.
+# Parts people change outside CaramOS Looks (Cài đặt, the desktop's menu). A look keeps what they set there while other
+# parts change (Control Center's dark mode, another taskbar), until they pick that part again in CaramOS Looks.
 HAND = ("icons", "cursor", "wallpaper")
 
 
@@ -1675,8 +1679,8 @@ def applying():
 
 
 def by_hand(a=None):
-    """{part: its value now} of the HAND parts changed outside Tùy biến since the look in use set them (a: the look
-    in use, active.json). Nothing for CaramOS's own look, or a look applied before Tùy biến kept track."""
+    """{part: its value now} of the HAND parts changed outside CaramOS Looks since the look in use set them (a: the look
+    in use, active.json). Nothing for CaramOS's own look, or a look applied before CaramOS Looks kept track."""
     if a is None:
         try:
             a = json.loads(ACTIVE.read_text(encoding="utf-8"))
@@ -1725,7 +1729,7 @@ def without_missing_sets(mods, sel, variant):
     return resolve(mods, out, variant), [s for s in SLOTS if s in parts]
 
 
-# The parts a look picked with no network waits for (missing_parts()), as Tùy biến and the chooser name them.
+# The parts a look picked with no network waits for (missing_parts()), as CaramOS Looks and the chooser name them.
 MISSING_NAMES = {"windows": tr("theme cửa sổ"), "icons": tr("bộ icon"), "cursor": tr("con trỏ chuột"),
                  "wallpaper": tr("hình nền")}
 
@@ -1744,15 +1748,15 @@ def missing_parts():
 
 def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, keep=True, hand=HAND, partial=False):
     """Apply a look. keep: remember the look it replaces, for Hoàn tác (not when going back to one). hand: the parts
-    that stay as they are when they were changed outside Tùy biến (by_hand()); () when the look sets every part.
+    that stay as they are when they were changed outside CaramOS Looks (by_hand()); () when the look sets every part.
     partial: when its sets cannot be downloaded, apply the rest (without_missing_sets()); active.json then names the
-    parts still "missing", and Tùy biến offers to finish (the first login, Control Center, a repair, Hoàn tác)."""
+    parts still "missing", and CaramOS Looks offers to finish (the first login, Control Center, a repair, Hoàn tác)."""
     import apply
     import download
     mods = load_modules()
     if restore:
         # CaramOS's own look, whatever came back to it: Hoàn tác to the desktop before any look (OWN) has no parts,
-        # and resolve() would fill each with its first module (Dải liền, Thanh trên, Sóng sáng) for Tùy biến to show.
+        # and resolve() would fill each with its first module (Dải liền, Thanh trên, Sóng sáng) for CaramOS Looks to show.
         chosen = load_preset("caramos")["modules"]
     sel = resolve(mods, chosen, variant)
     shown, missing = sel, []
@@ -1934,7 +1938,7 @@ def commands(argv):
                     partial=True)
     elif cmd == "apply":
         a = json.loads(sys.stdin.read())
-        follow = a.get("follow", HAND)  # the parts picked in Tùy biến: the look sets them even if changed by hand
+        follow = a.get("follow", HAND)  # the parts picked in CaramOS Looks: the look sets them even if changed by hand
         locked(run)(a.get("modules", {}), a.get("variant", "light"), a.get("pins"), a.get("restore", False),
                     preset_id=a.get("preset"), hand=tuple(p for p in HAND if p not in follow))
     elif cmd == "undo":

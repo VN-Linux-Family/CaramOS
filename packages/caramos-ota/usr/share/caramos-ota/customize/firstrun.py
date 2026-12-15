@@ -2,8 +2,8 @@
 """"Bạn quen dùng máy nào?": the chooser at the first login of a new account (design 7.5).
 
 `caramos-customize --first-run` (an autostart entry of CaramOS) shows it when ~/.config/caramos/look/first-run is
-there, no look of Tùy biến is in use and the computer has no look for every account (/etc/caramos/look/system.json;
-then the mark goes). CaramOS puts the mark in /etc/skel, so accounts made before Tùy biến came never see it. A card changes the desktop at
+there, no look of CaramOS Looks is in use and the computer has no look for every account (/etc/caramos/look/system.json;
+then the mark goes). CaramOS puts the mark in /etc/skel, so accounts made before CaramOS Looks came never see it. A card changes the desktop at
 once, Sáng and Tối pick its half; Xong, Để sau or closing the window take the mark away, so it shows once.
 
 While it is open, $XDG_RUNTIME_DIR/caramos-look-first-run holds its process id: the first-login windows of the App
@@ -58,7 +58,7 @@ def chooser_size(screens):
 
 
 def screens():
-    """The monitors' (width, height), for the first size of this window and of Tùy biến's (customize.window_size)."""
+    """The monitors' (width, height), for the first size of this window and of CaramOS Looks's (customize.window_size)."""
     try:
         monitors = Gdk.Display.get_default().get_monitors()
         geometry = [monitors.get_item(i).get_geometry() for i in range(monitors.get_n_items())]
@@ -79,7 +79,7 @@ def is_dark():
 class Chooser(Adw.ApplicationWindow):
     def __init__(self, app):
         width, height, pic_width, pic_height = chooser_size(screens())
-        super().__init__(application=app, title=tr("Tùy biến"), default_width=width, default_height=height)
+        super().__init__(application=app, title=tr("CaramOS Looks"), default_width=width, default_height=height)
         OPEN_MARK.write_text(str(os.getpid()), encoding="utf-8")
         self.on_screen = ("caramos", "dark" if is_dark() else "light")
         self.want = self.on_screen
@@ -90,7 +90,7 @@ class Chooser(Adw.ApplicationWindow):
                        margin_start=32, margin_end=32, margin_bottom=24)
         page.append(Gtk.Image(file=str(HERE / "start" / "khe-color.svg"), pixel_size=56))
         page.append(Gtk.Label(label=tr("Bạn quen dùng máy nào?"), css_classes=["title-1"], margin_top=8))
-        page.append(Gtk.Label(label=tr("Chọn một kiểu, máy đổi ngay. Lúc nào cũng đổi lại được trong Tùy biến."),
+        page.append(Gtk.Label(label=tr("Chọn một kiểu, máy đổi ngay. Lúc nào cũng đổi lại được trong CaramOS Looks."),
                               css_classes=["dim-label"], wrap=True, justify=Gtk.Justification.CENTER))
         row = Gtk.Box(spacing=16, homogeneous=True, halign=Gtk.Align.CENTER, margin_top=20)
         self.cards = {}
@@ -226,12 +226,12 @@ class Chooser(Adw.ApplicationWindow):
         if code == 0:
             self.on_screen = want
             # No network (design 7.5): the bars, the Start menu and the window buttons changed; the icons, theme and
-            # wallpaper come when Tùy biến applies the look again. The window waits for Xong to say so.
+            # wallpaper come when CaramOS Looks applies the look again. The window waits for Xong to say so.
             missing = engine.missing_names(engine.missing_parts()) if want[0] != "caramos" else []
             partial = bool(missing)
             if partial:
                 text, listed = tr("Đã đổi thanh tác vụ, menu Start và nút cửa sổ. {listed} của kiểu này cần mạng để "
-                                  "tải: lúc có mạng, mở Tùy biến rồi bấm Áp dụng."), listing(missing)
+                                  "tải: lúc có mạng, mở CaramOS Looks rồi bấm Áp dụng."), listing(missing)
                 if ". {listed}" in text:  # at the start of a sentence
                     listed = listed[:1].upper() + listed[1:]
                 self.status.set_label(text.format(listed=listed))
@@ -246,10 +246,10 @@ class Chooser(Adw.ApplicationWindow):
                 self._lock(False)
             if code == engine.DOWNLOAD_FAILED:
                 self.status.set_label(tr("Kiểu này cần tải bộ biểu tượng và theme, mà máy chưa vào được mạng. Lúc có "
-                                         "mạng, mở Tùy biến để chọn lại."))
+                                         "mạng, mở CaramOS Looks để chọn lại."))
             else:
                 print(err, file=sys.stderr)
-                self.status.set_label(tr("Không đổi được kiểu này. Lúc khác mở Tùy biến để chọn lại."))
+                self.status.set_label(tr("Không đổi được kiểu này. Lúc khác mở CaramOS Looks để chọn lại."))
             self.want = self.on_screen  # the cards show what is on screen again
             (self.dark if self.want[1] == "dark" else self.light).set_active(True)
         self._show()

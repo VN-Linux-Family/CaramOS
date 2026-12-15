@@ -45,7 +45,7 @@ FOLDERS = {"icons": HOME / ".local/share/icons", "themes": HOME / ".local/share/
 # ~/.local/share/icons and /usr/share/icons only (libXcursor). apply.SYSTEM_WALLPAPERS is the set in the last one.
 SYSTEM_FOLDERS = {"icons": pathlib.Path("/usr/share/icons"), "themes": pathlib.Path("/usr/share/themes"),
                   "wallpapers": pathlib.Path("/usr/share/caramos/look")}
-CACHE = HOME / ".cache/caramos/look"  # the last manifest that checked out, for the sizes Tùy biến shows offline
+CACHE = HOME / ".cache/caramos/look"  # the last manifest that checked out, for the sizes CaramOS Looks shows offline
 PREFIX = "caramos-"
 SET = re.compile(r"^(icons|themes|wallpapers)/(caramos-[a-z0-9-]+)$")
 WALLS = "Hình nền giao diện"  # as apply.WALLS: the look holds a small copy of each wallpaper there

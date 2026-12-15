@@ -1,4 +1,4 @@
-"""Tùy biến's words in the session's language. The code and the look files are written in Vietnamese first; a
+"""CaramOS Looks's words in the session's language. The code and the look files are written in Vietnamese first; a
 session in any other language gets English: from en.json for the code's words (tr), from the "en" half of a look
 file's {"vi": ..., "en": ...} (pick). CaramOS Xfce installs in English, CaramOS Cinnamon in Vietnamese."""
 

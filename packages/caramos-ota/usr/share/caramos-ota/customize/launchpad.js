@@ -15,7 +15,7 @@ const Pango = imports.gi.Pango;
 const St = imports.gi.St;
 const Main = imports.ui.main;
 
-// Vietnamese as written, English for a session in any other language (as Tùy biến's words.py).
+// Vietnamese as written, English for a session in any other language (as CaramOS Looks's words.py).
 const VI = GLib.get_language_names()[0].startsWith('vi');
 const tr = (vi, en) => (VI ? vi : en);
 

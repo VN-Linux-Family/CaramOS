@@ -100,4 +100,12 @@ void cc_style_load (const char *accent, const char *trough);
 /* The provider that holds style.css, NULL before the first cc_style_load. */
 GtkCssProvider *cc_style_provider (void);
 
+/* For a button on the taskbar: right-click does what left-click does (students in a lab must not find "Remove" one
+ * right-click away), and Ctrl+right-click gives Xfce's plugin menu. Connect cc_button_press_filter to
+ * "button-press-event": it stops the press, or lets it through to the panel menu and remembers that. The release of
+ * the same click asks cc_button_release_is_menu, and must open nothing when it is TRUE (Ctrl is read on the press
+ * only: it may change before the release). */
+gboolean cc_button_press_filter (GtkWidget *widget, GdkEventButton *event, gpointer user_data);
+gboolean cc_button_release_is_menu (GtkWidget *widget);
+
 #endif

@@ -115,21 +115,13 @@ on_system_bus (GObject *source, GAsyncResult *result, gpointer user_data)
                                                         G_DBUS_SIGNAL_FLAGS_NONE, on_sleep, clock, NULL);
 }
 
-/* Right-click does what left-click does, as in the Python Control Center: students in a lab must not find "Remove" one
- * right-click away. Ctrl+right-click still gives Xfce's plugin menu (Move, Remove). */
-static gboolean
-on_button_press (GtkWidget *widget, GdkEventButton *event, gpointer user_data)
-{
-  return event->button == 3 && (event->state & GDK_CONTROL_MASK) == 0;
-}
-
 static gboolean
 on_button_release (GtkWidget *widget, GdkEventButton *event, gpointer user_data)
 {
   CcClock *clock = CC_CLOCK (widget);
 
-  if (event->button == 3 && (event->state & GDK_CONTROL_MASK) != 0)
-    return FALSE; /* the Xfce menu was shown on the press */
+  if (cc_button_release_is_menu (widget))
+    return FALSE; /* the click was for Xfce's plugin menu */
   if (clock->on_click != NULL)
     clock->on_click (clock, event->time, clock->user_data);
   return FALSE;
@@ -219,7 +211,7 @@ cc_clock_init (CcClock *clock)
   gtk_container_add (GTK_CONTAINER (clock), clock->label);
   gtk_widget_show (clock->label);
   gtk_widget_set_no_show_all (GTK_WIDGET (clock), TRUE); /* shown or hidden by show_or_hide only */
-  g_signal_connect (clock, "button-press-event", G_CALLBACK (on_button_press), NULL);
+  g_signal_connect (clock, "button-press-event", G_CALLBACK (cc_button_press_filter), NULL);
   g_signal_connect (clock, "button-release-event", G_CALLBACK (on_button_release), NULL);
 }
 

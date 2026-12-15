@@ -681,3 +681,21 @@ cc_style_load (const char *accent, const char *trough)
   g_free (hover);
   g_free (css);
 }
+
+gboolean
+cc_button_press_filter (GtkWidget *widget, GdkEventButton *event, gpointer user_data)
+{
+  gboolean menu = event->button == 3 && (event->state & GDK_CONTROL_MASK) != 0;
+
+  g_object_set_data (G_OBJECT (widget), "caramos-cc-menu-press", GINT_TO_POINTER (menu));
+  return event->button == 3 && !menu;
+}
+
+gboolean
+cc_button_release_is_menu (GtkWidget *widget)
+{
+  gboolean menu = GPOINTER_TO_INT (g_object_get_data (G_OBJECT (widget), "caramos-cc-menu-press"));
+
+  g_object_set_data (G_OBJECT (widget), "caramos-cc-menu-press", NULL);
+  return menu;
+}

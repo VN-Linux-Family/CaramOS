@@ -1,0 +1,118 @@
+name: PR checks
+
+# The fast checks every pull request needs (a few minutes): the caramos-ota tests and migrations, its .deb built as
+# root the way the ISO build makes it, the same package built the way Launchpad's PPA builder does, the App Center
+# tests as root, the caramos-business and caramos-ky-so .debs, and a syntax check of the build scripts.
+# The two ISO builds (build.yml, about 10 minutes each) run after the merge, on main, and on every release tag. Before
+# a release tag, the latest ISO builds of main must be green (AGENTS.md, CI/CD).
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new push to the same pull request cancels the checks of the previous one.
+concurrency:
+  group: pr-checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  ota:
+    name: caramos-ota tests + .deb (as root, like the ISO build)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Some caramos-ota tests read config/ and the App Center submodule, as in the ISO build.
+          submodules: true
+      - name: Install build tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends build-essential debhelper dpkg-dev gettext python3
+      - name: Migrations (make validate)
+        run: make -C packages/caramos-ota validate
+      - name: Tests and .deb, as root
+        # build.yml runs `sudo -E ./build.sh`, which builds this .deb as root (scripts/ota_bootstrap.sh); its
+        # dh_auto_test runs the whole suite. The runner has python3-gi without GTK typelibs, like the ISO build.
+        working-directory: packages/caramos-ota
+        run: sudo -E ./tools/caramos-ota-testkit.sh build-deb
+      - uses: actions/upload-artifact@v5
+        with:
+          name: caramos-ota-deb
+          path: packages/caramos-ota/dist-testkit/caramos-ota_*.deb
+          retention-days: 7
+
+  ota-launchpad:
+    name: caramos-ota source package, built like Launchpad
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build from the source package (no gi, HOME=/sbuild-nonexistent, LC_ALL=C.UTF-8)
+        run: |
+          tree="${RUNNER_TEMP}/lp"
+          mkdir -p "${tree}"
+          git archive HEAD packages/caramos-ota | tar -x -C "${tree}"
+          .github/scripts/launchpad-like-build.sh "${tree}"
+
+  app-center:
+    name: App Center tests as root (like the ISO build)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      - name: Install build tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends gettext python3
+      - name: Tests, as root
+        # The App Center's own CI runs them as a normal user; the ISO build runs them as root (`make build` in
+        # scripts/ota_bootstrap.sh), where tests about file owners have failed before.
+        run: sudo -E make -C packages/caramos-app-center test
+
+  package:
+    name: ${{ matrix.package }} .deb
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [caramos-business, caramos-ky-so]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install build dependencies
+        working-directory: packages/${{ matrix.package }}
+        run: |
+          make tree
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends build-essential dpkg-dev fakeroot
+          sudo apt-get build-dep -y -qq --no-install-recommends ./build/${{ matrix.package }}-*/
+      - name: Build the .deb (runs its tests)
+        working-directory: packages/${{ matrix.package }}
+        run: |
+          cd build/${{ matrix.package }}-*/
+          dpkg-buildpackage -us -uc -b
+      - uses: actions/upload-artifact@v5
+        with:
+          name: ${{ matrix.package }}-deb
+          path: packages/${{ matrix.package }}/build/${{ matrix.package }}_*.deb
+          retention-days: 7
+
+  scripts:
+    name: Build scripts syntax
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: bash -n
+        run: |
+          status=0
+          for f in build.sh install-caramos-ota.sh scripts/*.sh config/hooks/live/*.hook.chroot .github/scripts/*.sh; do
+            [ -f "$f" ] || continue
+            bash -n "$f" || { echo "::error file=$f::bash syntax error"; status=1; }
+          done
+          exit "$status"

@@ -10,7 +10,7 @@ fi
 # ========== THEME ==========
 gsettings set org.cinnamon.desktop.interface gtk-theme 'Cinnamon-Delight' 2>/dev/null || true
 gsettings set org.cinnamon.desktop.interface icon-theme 'Tela-circle-light' 2>/dev/null || true
-gsettings set org.cinnamon.desktop.interface cursor-theme 'Bibata-Modern-Classic' 2>/dev/null || true
+gsettings set org.cinnamon.desktop.interface cursor-theme 'Bibata-Modern-Classic-CaramOS' 2>/dev/null || true
 gsettings set org.cinnamon.desktop.interface font-name 'Be Vietnam Pro 10' 2>/dev/null || true
 gsettings set org.cinnamon.desktop.wm.preferences titlebar-font 'Be Vietnam Pro Bold 10' 2>/dev/null || true
 gsettings set org.cinnamon.theme name 'Cinnamon-Delight' 2>/dev/null || true

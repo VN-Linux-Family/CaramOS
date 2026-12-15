@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-TOOL_VERSION = "1.5.4.6-0caramos1"
+TOOL_VERSION = "1.5.4.11-0caramos1"
 TOOL_NAME = "caramos-ota"
 
 STATE_DIR = Path("/var/lib/caramos-ota")
@@ -43,3 +43,7 @@ EXIT_CANCEL = 8
 # The update at start-up reached its time limit (caramos_ota_update.runner.DEADLINE_ENV): what ran stays done, the
 # rest runs at the next start.
 EXIT_LATER = 9
+# Another program holds APT's or dpkg's lock and kept it while this run waited: Linux Mint's Update Manager (it installs
+# through AptKit), the App Center, Driver Check, CaramOS's own system updates, apt in a terminal. Nothing went wrong:
+# the Update Center says so and offers Try again; automatic updates try again later (ticket H-1272).
+EXIT_APT_BUSY = 10

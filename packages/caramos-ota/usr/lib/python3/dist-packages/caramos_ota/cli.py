@@ -9,6 +9,7 @@ import sys
 from typing import Any
 
 from .apt import (
+    apt_busy_exit,
     apt_update,
     broken_packages,
     candidate_version,
@@ -27,7 +28,7 @@ from .apt import (
 )
 from caramos_ota_update import zalo_update
 
-from . import auto_update, stats
+from . import auto_update, stats, system_update
 from .app_center import update_installed_app_center
 from .look_sets import update_look_sets
 from .own_apps import update_installed_own_apps
@@ -97,6 +98,9 @@ def self_update_ota_if_needed(*, skip_self_update: bool, reexec_args: list[str])
             # module does not build) fails each install, though caramos-ota itself was installed.
             candidate = candidate_version("caramos-ota")
             if candidate in ("", "(none)") or not is_installed("caramos-ota", candidate):
+                if auto_update.apt_busy():
+                    # Another program kept dpkg's lock longer than apt waited for it (ticket H-1272).
+                    apt_busy_exit()
                 log_error("OTA self-update failed")
                 print("Error: Failed to update caramos-ota before checking/running migrations.")
                 print(f"Log: {current_log_file()}")
@@ -353,6 +357,12 @@ Exit codes:
         help="Turn automatic updates on or off (on: new CaramOS versions install by themselves; the default)",
     )
     parser.add_argument(
+        "--system-updates",
+        choices=("on", "off"),
+        help="Turn background system updates on or off (on: security and bug fixes install in the background while "
+             "plugged in; the default)",
+    )
+    parser.add_argument(
         "--stats",
         choices=("on", "off"),
         help="Turn the daily count of CaramOS computers in use on or off (on, the default: the daily check sends a "
@@ -370,6 +380,12 @@ Exit codes:
         help="Install, at a start before anyone can log in, the update that waited because someone was logged in "
              "(caramos-ota-boot-update.service runs it)",
     )
+    parser.add_argument(
+        "--system-update",
+        action="store_true",
+        help="Install waiting background system updates when system updates are on and nothing stops it "
+             "(caramos-ota-system-update.service runs it daily)",
+    )
     # The update an automatic update runs: no questions, open desktops change from their next login.
     parser.add_argument("--unattended", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument(
@@ -386,8 +402,8 @@ def selected_action(args: argparse.Namespace) -> str:
 
     actions = [
         name
-        for name in ("check", "upgrade", "status", "repair", "rollback", "auto_update", "stats", "auto_upgrade",
-                     "boot_update")
+        for name in ("check", "upgrade", "status", "repair", "rollback", "auto_update", "system_updates", "stats",
+                     "auto_upgrade", "boot_update", "system_update")
         if getattr(args, name)
     ]
     if len(actions) > 1:
@@ -410,6 +426,14 @@ def main(argv: list[str] | None = None) -> int:
         auto_update.change_setting(args.auto_update == "on", f"{auto_update.caller()} (caramos-ota --auto-update)")
         print(f"Automatic updates are {args.auto_update}.")
         return EXIT_OK
+    if action == "system_updates":
+        # Only the setting file, like --auto-update.
+        init_log()
+        system_update.change_setting(
+            args.system_updates == "on", f"{auto_update.caller()} (caramos-ota --system-updates)"
+        )
+        print(f"Background system updates are {args.system_updates}.")
+        return EXIT_OK
     if action == "stats":
         # Only the setting file, like --auto-update.
         init_log()
@@ -426,6 +450,10 @@ def main(argv: list[str] | None = None) -> int:
             print(str(exc))
             log_error(f"Automatic update: {exc}")
             return exc.exit_code
+    if action == "system_update":
+        init_log()
+        log_info(f"Starting {TOOL_NAME} {TOOL_VERSION} action={action}")
+        return system_update.run()
     if not args.dry_run:
         init_log()
         acquire_lock()

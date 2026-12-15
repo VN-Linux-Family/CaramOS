@@ -90,6 +90,15 @@ step_customize() {
         # install it only logs that and is recorded as done, so without this check an ISO built before fastfetch is
         # on the PPA would ship without it, and its installs would never get it.
         command -v fastfetch
+        # "Uninstall" in the Start menu keeps the input method, fcitx5 stays when Lotus goes, and three fcitx5 entries
+        # are out of the menu (ticket H-1273, migration 20261215120000_start_menu_keeps_typing).
+        dpkg-divert --list /usr/bin/mint-remove-application | grep -q "/usr/bin/mint-remove-application.distrib"
+        grep -q caramos-remove-application /usr/bin/mint-remove-application
+        test -z "$(apt-mark showauto fcitx5)"
+        grep -q "^NoDisplay=true" /usr/local/share/applications/org.fcitx.Fcitx5.desktop
+        # Software Manager is out of the menu: the App Center is the one place to get apps (migration
+        # 20261215140000_hide_software_manager).
+        grep -q "^NoDisplay=true" /usr/local/share/applications/mintinstall.desktop
         if [ "$MINT_EDITION" = xfce ]; then
             # Bản Xfce: panel CaramOS (Whisker menu, Góp ý & hỗ trợ) và Nemo làm trình quản lý tệp.
             test -f /etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml

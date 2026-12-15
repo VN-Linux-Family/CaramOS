@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+<!-- CaramOS Update Center: a white circular arrow on the green plate shared by the CaramOS apps. -->
+  <defs>
+    <linearGradient id="plate" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4f9f70"/><stop offset="1" stop-color="#2b6a44"/>
+    </linearGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="lift" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="1.5" stdDeviation="1.6" flood-color="#000" flood-opacity=".22"/>
+    </filter>
+  </defs>
+  <rect x="8" y="12" width="112" height="108" rx="26" fill="#1f4f33"/>
+  <rect x="8" y="8" width="112" height="108" rx="26" fill="url(#plate)"/>
+  <rect x="8.5" y="8.5" width="111" height="107" rx="25.5" fill="url(#shine)"/>
+  <g filter="url(#lift)"><g fill="none" stroke="#fff" stroke-width="8.5" stroke-linecap="round"><path d="M34.87,51.40 A31,31 0 0 1 90.85,46.50"/><path d="M93.13,72.60 A31,31 0 0 1 37.15,77.50"/><path d="M64,77 V48"/><path d="M52,59 L64,47 L76,59" stroke-linejoin="round"/></g><g fill="#fff" stroke="#fff"><path d="M95.60,54.73 L98.66,41.99 L83.03,51.01Z" stroke-linejoin="round" stroke-width="2.5"/><path d="M32.40,69.27 L29.34,82.01 L44.97,72.99Z" stroke-linejoin="round" stroke-width="2.5"/></g></g>
+</svg>

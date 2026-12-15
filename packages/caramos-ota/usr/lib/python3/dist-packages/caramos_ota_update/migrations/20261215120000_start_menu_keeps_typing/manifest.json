@@ -1,0 +1,23 @@
+{
+  "schema": 2,
+  "unattended": "anytime",
+  "codename": "noble",
+  "channel": "stable",
+  "severity": "normal",
+  "size": "Menu Start (dưới 1 MB)",
+  "size_en": "Start menu (under 1 MB)",
+  "title": "Gỡ cài đặt trong menu Start không còn xoá mất bộ gõ tiếng Việt",
+  "summary": "Bấm chuột phải vào bộ gõ trong menu Start rồi chọn Gỡ cài đặt từng xoá luôn cả bộ gõ, sau đó máy không gõ được tiếng Việt. Giờ máy từ chối và nói rõ lý do. Ba mục Fcitx dễ gây nhầm cũng được cất khỏi menu.",
+  "title_en": "Uninstall in the Start menu no longer removes the Vietnamese input method",
+  "summary_en": "Right-clicking the input method in the Start menu and choosing Uninstall used to remove it, and then nobody could type Vietnamese. The computer now refuses and says why. Three confusing Fcitx entries also leave the menu.",
+  "release_notes_vi": [
+    "Trước đây, bấm chuột phải vào mục \"Fcitx 5\" trong menu Start rồi chọn Gỡ cài đặt sẽ xoá luôn bộ gõ Lotus, sau đó máy không gõ được tiếng Việt. Giờ những gì CaramOS cần để chạy, trong đó có bộ gõ, không gỡ được từ menu nữa. Máy hiện một dòng giải thích lý do.",
+    "Các ứng dụng khác vẫn gỡ từ menu như cũ.",
+    "Ba mục \"Fcitx 5\", \"Fcitx 5 Migration Wizard\" và \"Keyboard layout viewer\" không còn trong menu. Bộ gõ vẫn tự bật khi đăng nhập. \"Cấu hình Fcitx 5\" và phần cài đặt Lotus vẫn ở chỗ cũ."
+  ],
+  "release_notes_en": [
+    "Before, right-clicking \"Fcitx 5\" in the Start menu and choosing Uninstall removed the Lotus input method too, and then nobody could type Vietnamese. What CaramOS needs to run, the input method included, can no longer be removed from the menu. A one-line message says why.",
+    "Other apps still uninstall from the menu as before.",
+    "The \"Fcitx 5\", \"Fcitx 5 Migration Wizard\" and \"Keyboard layout viewer\" entries are no longer in the menu. The input method still starts at login. \"Fcitx 5 Configuration\" and Lotus's settings stay where they were."
+  ]
+}

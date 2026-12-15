@@ -123,9 +123,20 @@ class MigrationRunnerTests(unittest.TestCase):
                 "20261210200000_whisker_favourites_fallback",
                 "20261211140000_xfce_file_dialogs_fit",
                 "20261211160000_look_extension_for_everyone",
+                "20261212120000_computer_lab_veyon_4_11_7",
+                "20261212160000_theme_setup_first_login_only",
+                "20261213170000_hide_mint_update",
+                "20261213200000_xfce_windows_open_centred",
+                "20261213200100_login_list_readable",
+                "20261214100000_xfce_plugins_in_panel",
+                "20261215100000_taskbar_apps_keep_their_room",
+                "20261215100100_login_back_button_visible",
+                "20261215120000_start_menu_keeps_typing",
+                "20261215130000_smooth_busy_cursor",
+                "20261215140000_hide_software_manager",
             ],
         )
-        self.assertEqual(77, run_one.call_count)
+        self.assertEqual(88, run_one.call_count)
         self.assertEqual(
             [
                 "20260805111120_update_taskbar_pins_cleanup_desktop",
@@ -205,6 +216,17 @@ class MigrationRunnerTests(unittest.TestCase):
                 "20261210200000_whisker_favourites_fallback",
                 "20261211140000_xfce_file_dialogs_fit",
                 "20261211160000_look_extension_for_everyone",
+                "20261212120000_computer_lab_veyon_4_11_7",
+                "20261212160000_theme_setup_first_login_only",
+                "20261213170000_hide_mint_update",
+                "20261213200000_xfce_windows_open_centred",
+                "20261213200100_login_list_readable",
+                "20261214100000_xfce_plugins_in_panel",
+                "20261215100000_taskbar_apps_keep_their_room",
+                "20261215100100_login_back_button_visible",
+                "20261215120000_start_menu_keeps_typing",
+                "20261215130000_smooth_busy_cursor",
+                "20261215140000_hide_software_manager",
             ],
             [entry.args[0].migration_id for entry in run_one.call_args_list],
         )

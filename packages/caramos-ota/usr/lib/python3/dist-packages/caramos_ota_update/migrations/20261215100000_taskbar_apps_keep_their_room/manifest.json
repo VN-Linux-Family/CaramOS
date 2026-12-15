@@ -1,0 +1,24 @@
+{
+  "schema": 2,
+  "unattended": "anytime",
+  "desktops": ["cinnamon"],
+  "codename": "noble",
+  "channel": "stable",
+  "severity": "normal",
+  "size": "Thanh tác vụ (dưới 1 MB)",
+  "size_en": "Taskbar (under 1 MB)",
+  "title": "Mở nhiều ứng dụng, đảo giữa của thanh tác vụ không còn bị ép",
+  "summary": "Khi mở nhiều ứng dụng, các biểu tượng ở đảo giữa từng bị ép sát vào nhau và dính vào đảo bên phải, dù bên trái còn trống. Giờ đảo giữa giữ đủ chỗ cho các biểu tượng và lùi dần sang trái, cách đảo bên phải một khoảng.",
+  "title_en": "With many apps open, the taskbar's middle island is no longer squeezed",
+  "summary_en": "With many apps open, the icons in the middle island were squeezed together and stuck to the right island, while the left side stayed empty. The middle island now keeps room for its icons and grows towards the left, a small gap away from the right island.",
+  "release_notes_vi": [
+    "Thanh tác vụ luôn giữ đảo giữa (các ứng dụng) ở chính giữa màn hình. Khi mở nhiều ứng dụng mà đảo giữa không còn đủ chỗ ở chính giữa, các biểu tượng bị ép hẹp lại, đè lên nhau và đảo giữa dính sát đảo bên phải, trong khi bên trái còn trống một khoảng lớn.",
+    "Giờ đảo giữa giữ đủ chỗ cho mọi biểu tượng và lùi dần sang trái, luôn cách đảo bên phải một khoảng nhỏ, giống thanh tác vụ của Windows 11. Ít ứng dụng thì đảo giữa vẫn nằm chính giữa như cũ.",
+    "Có hiệu lực từ lần đăng nhập sau."
+  ],
+  "release_notes_en": [
+    "The taskbar always kept its middle island (your apps) exactly in the middle of the screen. With many apps open, when the island no longer fitted in the middle, its icons were squeezed until they overlapped and the island stuck to the right island, while a wide stretch on the left stayed empty.",
+    "The middle island now keeps room for every icon and grows towards the left, always a small gap away from the right island, as the Windows 11 taskbar does. With few apps open it stays in the middle as before.",
+    "Works from the next login."
+  ]
+}

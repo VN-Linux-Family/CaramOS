@@ -1,0 +1,24 @@
+{
+  "schema": 2,
+  "unattended": "anytime",
+  "desktops": ["xfce"],
+  "codename": "noble",
+  "channel": "stable",
+  "severity": "normal",
+  "size": "Bộ nhớ lúc đăng nhập (dưới 1 MB)",
+  "size_en": "Memory at login (under 1 MB)",
+  "title": "Thanh tác vụ Xfce nhẹ hơn khoảng 25 MB",
+  "summary": "Trên bản Xfce, menu Start, thanh ứng dụng, khay hệ thống và Trung tâm điều khiển chạy ngay trong thanh tác vụ thay vì mỗi thứ một tiến trình riêng. Máy bớt khoảng 25 MB RAM, mọi thứ dùng như cũ.",
+  "title_en": "The Xfce panel uses about 25 MB less memory",
+  "summary_en": "On the Xfce edition, the Start menu, the dock, the tray and the Control Center run inside the panel instead of a process each. About 25 MB less memory; everything works as before.",
+  "release_notes_vi": [
+    "Menu Start, thanh ứng dụng, khay hệ thống và Trung tâm điều khiển giờ chạy ngay trong thanh tác vụ, không còn mỗi thứ một tiến trình riêng. Trên máy 2 GB, máy bớt khoảng 25 MB RAM lúc đăng nhập.",
+    "Nếu thanh tác vụ gặp lỗi và tắt, máy tự mở lại nó cùng các mục trên đó trong vài giây.",
+    "Có hiệu lực từ lần đăng nhập sau."
+  ],
+  "release_notes_en": [
+    "The Start menu, the dock, the tray and the Control Center now run inside the panel, no longer in a process each. On a 2 GB computer that is about 25 MB less memory at login.",
+    "If the panel hits an error and closes, it comes back by itself within seconds, with everything on it.",
+    "Takes effect from the next login."
+  ]
+}

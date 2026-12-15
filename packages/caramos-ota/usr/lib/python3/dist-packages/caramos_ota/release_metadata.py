@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-PRODUCT_VERSION = "1.5.4.6"
+PRODUCT_VERSION = "1.5.4.11"
 
 # What each recent version changes besides its migrations: a version that changes CaramOS's own programs, such as a
 # hotfix (docs/release-version-tracking.md). Newest first: (version, title_vi, title_en, notes_vi, notes_en).
@@ -12,6 +12,137 @@ PRODUCT_VERSION = "1.5.4.6"
 # shows these rows instead of "Thông tin phiên bản". Add an entry with each such version, keep the ones computers
 # still update from, and drop older ones. tools/prepare-release.py changes only PRODUCT_VERSION.
 RELEASE_HISTORY: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], ...] = (
+    (
+        "1.5.4.11",
+        "Âm lịch trở lại trên bản Cinnamon, Trung tâm cập nhật hết báo lỗi oan",
+        "The lunar calendar is back on Cinnamon, no more false errors in the Update Center",
+        (
+            "Trên bản Cinnamon, máy nào cập nhật Cinnamon cùng một lượt với CaramOS (ví dụ bằng Trình quản lý cập "
+            "nhật của Mint) thì lịch ở thanh tác vụ mất ngày âm lịch, cùng vài chỉnh sửa khác của CaramOS như dấu "
+            "chấm dưới ứng dụng đang mở. Bản này đưa chúng trở lại sau khi bạn đăng nhập lại.",
+            "Lúc có chương trình khác đang cài phần mềm, Trung tâm cập nhật chờ chương trình đó xong rồi kiểm tra "
+            "tiếp, không báo lỗi và mời nhờ giúp đỡ như trước. Chờ quá 2 phút thì Trung tâm cập nhật nói rõ lý do "
+            "và có nút Thử lại.",
+            "Bản Cinnamon: mở nhiều ứng dụng thì nhóm ứng dụng ở giữa thanh tác vụ không bị ép nhỏ, các nút không "
+            "chồng lên nhau nữa, từ lần đăng nhập sau.",
+            "Ở màn hình đăng nhập, nút quay lại cạnh danh sách môi trường làm việc có nền tối, dễ thấy hơn.",
+            "Khung nhập của Góp ý & hỗ trợ giữ góc bo tròn. Báo cáo gửi kèm có thêm thông tin về bộ gõ tiếng Việt, "
+            "để VNLF tìm ra lỗi gõ nhanh hơn.",
+        ),
+        (
+            "On the Cinnamon edition, a computer that updated Cinnamon in the same run as CaramOS (for example with "
+            "Linux Mint's Update Manager) lost the lunar dates in the taskbar calendar, along with a few other "
+            "CaramOS changes such as the dot under open apps. This version brings them back after you log in again.",
+            "While another program is installing software, the Update Center waits for it to finish and then goes on "
+            "checking, instead of reporting an error and offering to ask for help. After 2 minutes it says why and "
+            "shows a Try again button.",
+            "Cinnamon edition: with many apps open, the app group in the middle of the taskbar is no longer squeezed "
+            "and its buttons no longer overlap, from the next login.",
+            "On the login screen, the back button beside the session list has a dark background and is easier to "
+            "see.",
+            "The Feedback & Help message box keeps its rounded corners. Its report adds how Vietnamese typing is set "
+            "up, so VNLF can find typing problems faster.",
+        ),
+    ),
+    (
+        "1.5.4.10",
+        "Bản Xfce nhẹ hơn khoảng 25 MB RAM",
+        "The Xfce edition uses about 25 MB less memory",
+        (
+            "Trên bản Xfce, menu Start, thanh ứng dụng, khay hệ thống và Trung tâm điều khiển giờ chạy chung trong "
+            "thanh tác vụ, không còn mỗi thứ một tiến trình riêng. Máy 2 GB đỡ được khoảng 25 MB RAM lúc đăng nhập, "
+            "mọi thứ dùng như cũ.",
+            "Nếu thanh tác vụ gặp lỗi và tắt, máy tự mở lại nó cùng các mục trên đó trong vài giây.",
+            "Thay đổi có hiệu lực từ lần đăng nhập sau. Bản Cinnamon không đổi gì.",
+        ),
+        (
+            "On the Xfce edition, the Start menu, the dock, the tray and the Control Center now run inside the panel "
+            "instead of a process each. A 2 GB computer uses about 25 MB less memory at login, and everything works "
+            "as before.",
+            "If the panel hits an error and closes, it comes back by itself within seconds, with everything on it.",
+            "Takes effect from the next login. The Cinnamon edition does not change.",
+        ),
+    ),
+    (
+        "1.5.4.9",
+        "Máy tự cài bản vá của Ubuntu, Firefox và kernel",
+        "The computer installs Ubuntu, Firefox and kernel fixes by itself",
+        (
+            "Trước đây Trình quản lý cập nhật của Linux Mint giữ lại các bản vá của Ubuntu, nên nhiều máy chưa nhận "
+            "được bản vá bảo mật, Firefox mới hay kernel mới. Từ bản này, mỗi ngày một lần CaramOS tự cài các bản "
+            "vá đó khi máy đang cắm sạc. Lần đầu máy chỉ cài bản vá bảo mật trước, phần còn lại cài dần trong vài "
+            "ngày sau.",
+            "Trung tâm cập nhật có thêm công tắc Tự cài bản vá hệ thống, bật sẵn. Tắt đi thì máy không tự cài nữa.",
+            "Cài kernel mới xong, máy báo khởi động lại khi tiện và có nút Khởi động lại. Máy không bao giờ tự khởi "
+            "động lại.",
+            "Trình quản lý cập nhật của Linux Mint không còn chạy nền và không còn trong menu, máy đỡ được khoảng "
+            "50 MB RAM.",
+        ),
+        (
+            "Linux Mint's Update Manager used to hold back Ubuntu's fixes, so many computers had not received "
+            "security fixes, a new Firefox or a new kernel. From this version CaramOS installs them once a day, while "
+            "the computer is plugged in. The first time it installs the security fixes first, the rest over the next "
+            "few days.",
+            "The Update Center gets an \"Install system fixes automatically\" switch, on by default. Turned off, the "
+            "computer stops installing them by itself.",
+            "After a new kernel, the computer says to restart when convenient and shows a Restart button. It never "
+            "restarts by itself.",
+            "Linux Mint's Update Manager no longer runs in the background or shows in the menu, which saves about 50 "
+            "MB of memory.",
+        ),
+    ),
+    (
+        "1.5.4.8",
+        "Thư mục CaramOS trong menu Start, máy chưa có driver card đồ họa chạy nhẹ hơn",
+        "A CaramOS folder in the Start menu, lighter without a graphics driver",
+        (
+            "Menu Start có thêm thư mục CaramOS, gom mọi ứng dụng của CaramOS: Trung tâm cập nhật, App Center, Kiểm "
+            "tra driver, Phòng máy, Góp ý & hỗ trợ… Các ứng dụng vẫn nằm ở nhóm cũ như trước.",
+            "Trung tâm cập nhật có giao diện mới. Trung tâm cập nhật, Kiểm tra driver và App Center có biểu tượng "
+            "riêng. Trên màn hình lớn, cửa sổ phóng to dùng gần hết bề ngang thay vì một cột hẹp ở giữa.",
+            "Tự cập nhật xong mà cần khởi động lại thì trang báo xong có nút Khởi động lại. Nút Khởi động lại của Kiểm "
+            "tra driver giờ chạy được cả trên bản Xfce.",
+            "Máy chưa có driver card đồ họa (CPU phải tự vẽ màn hình, như máy ảo) chạy nhẹ hơn từ lần đăng nhập sau: "
+            "bản Cinnamon tắt hiệu ứng động một lần cho mỗi tài khoản, bật lại được trong Cài đặt; ứng dụng GTK 4 "
+            "vẽ theo cách nhẹ hơn.",
+            "Ứng dụng của CaramOS nhẹ đi khoảng 50 MB mỗi cửa sổ trên máy từ 8 GB RAM trở xuống. Biểu đồ của System "
+            "Monitor chỉ còn tốn khoảng một nửa CPU.",
+            "App Center lên bản 1.4.0: thêm 64 ứng dụng, phần lớn cài thẳng từ hãng (trợ lý AI, lập trình, nhắn tin "
+            "công việc), Nhờ tìm app, sao lưu ứng dụng vào tài khoản VNLF, các trang Lịch sử, Dọn dẹp, Khởi động "
+            "cùng máy, và dùng chưa tới một nửa RAM so với trước.",
+        ),
+        (
+            "The Start menu gets a CaramOS folder with every app CaramOS makes: Update Center, App Center, Driver "
+            "Check, Computer Lab, Feedback & Help… The apps stay in their old groups too.",
+            "The Update Center has a new look. The Update Center, Driver Check and the App Center have icons of their "
+            "own. On a large screen a maximized window uses most of the width instead of a narrow middle column.",
+            "When an automatic update needs a restart, its done page has a Restart button. Driver Check's Restart "
+            "button now works on the Xfce edition too.",
+            "Computers without a graphics driver (the CPU draws the screen, as in a virtual machine) run lighter from "
+            "the next login: the Cinnamon edition turns animations off once for each account, and they can be turned "
+            "back on in Settings; GTK 4 apps draw the lighter way.",
+            "CaramOS's own apps use about 50 MB less per window on computers with 8 GB of memory or less. System "
+            "Monitor's graphs take about half the CPU they took.",
+            "App Center 1.4.0: 64 new apps, most installed straight from their developers (AI assistants, "
+            "programming, work chat), Ask for an app, app backups in the VNLF account, the History, Cleanup and "
+            "Startup apps pages, and less than half the memory it used.",
+        ),
+    ),
+    (
+        "1.5.4.7",
+        "Một sửa nhỏ cho bản Xfce",
+        "A small fix for the Xfce edition",
+        (
+            "Hộp thoại Mở tệp, Lưu tệp mở vừa màn hình cao 768 hay 800 điểm ảnh, từ lần đăng nhập sau. Ai đã tự kéo "
+            "hộp thoại về cỡ vừa thì giữ nguyên.",
+            "Bản Cinnamon không có gì đổi.",
+        ),
+        (
+            "The Open and Save dialogs fit screens 768 or 800 pixels tall, from the next login. Anyone who resized a "
+            "dialog to a size that fits keeps it.",
+            "The Cinnamon edition is unchanged.",
+        ),
+    ),
     (
         "1.5.4.6",
         "Firefox cuộn bằng ngón tay, hộp thoại Mở và Lưu tệp nói tiếng Việt",

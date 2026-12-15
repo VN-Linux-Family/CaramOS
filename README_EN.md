@@ -480,8 +480,10 @@ Common `make` targets:
 
 ### Releasing
 
-[.github/workflows/build.yml](.github/workflows/build.yml) builds a dev ISO for pushes and pull requests
-to `main` and `develop`. A `v*` tag checks that it matches `CARAMOS_VERSION`, builds the release ISO,
+Pull requests run the fast checks in [.github/workflows/pr-checks.yml](.github/workflows/pr-checks.yml)
+(tests, migrations and package builds, a few minutes).
+[.github/workflows/build.yml](.github/workflows/build.yml) builds a dev ISO for pushes to `main` and
+`develop`; before a release tag, the latest ISO builds of `main` must be green. A `v*` tag checks that it matches `CARAMOS_VERSION`, builds the release ISO,
 writes `SHA256SUMS`, uploads the ISO to SourceForge and creates the GitHub Release with its download
 link.
 

@@ -380,11 +380,11 @@ def enroll_with_file(data: dict[str, Any], machine: dict[str, Any], box_key: str
                           {"token_id": data["token_id"], "time": when, "machine": machine, "box_key": box_key,
                            "proof": protocol.hmac_b64(proof_key, transcript)})
     if status == 403 and _error_of(answer) == "token":
-        raise TokenRefused(_("This enrolment file has expired, has been used up, or was withdrawn: pair this machine "
+        raise TokenRefused(_("This enrolment file has expired, has been used up, or was withdrawn: pair your machine "
                              "with a code."))
     if status == 403:
-        raise PairingError(_("The admin machine did not accept this enrolment file. Check the date and time of this "
-                             "machine."))
+        raise PairingError(_("The admin machine did not accept this enrolment file. Check your machine's date and "
+                             "time."))
     if status != 200 or not isinstance(answer, dict):
         raise PairingError(_("The admin machine did not answer as expected."))
     machine_id, state = answer.get("machine_id"), answer.get("state")

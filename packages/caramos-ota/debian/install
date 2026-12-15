@@ -21,6 +21,7 @@ usr/share/applications/caramos-update-center.desktop usr/share/applications/
 usr/share/applications/caramos-audit.desktop usr/share/applications/
 usr/share/applications/caramos-driver-check.desktop usr/share/applications/
 usr/share/icons/hicolor/scalable/apps/caramos-driver-check.svg usr/share/icons/hicolor/scalable/apps/
+usr/share/icons/hicolor/scalable/apps/caramos-update-center.svg usr/share/icons/hicolor/scalable/apps/
 usr/share/applications/caramos-help.desktop usr/share/applications/
 usr/share/pixmaps/caramos-logo.png usr/share/pixmaps/
 usr/share/pixmaps/caramos-logo.png usr/share/icons/hicolor/512x512/apps/
@@ -34,8 +35,12 @@ lib/systemd/system/caramos-ota-check.service lib/systemd/system/
 lib/systemd/system/caramos-ota-check.timer lib/systemd/system/
 lib/systemd/system/caramos-ota-auto-update.service lib/systemd/system/
 lib/systemd/system/caramos-ota-boot-update.service lib/systemd/system/
+lib/systemd/system/caramos-ota-system-update.service lib/systemd/system/
+lib/systemd/system/caramos-ota-system-update.timer lib/systemd/system/
 usr/lib/systemd/user/caramos-ota-auto-update-notify.path usr/lib/systemd/user/
 usr/lib/systemd/user/caramos-ota-auto-update-notify.service usr/lib/systemd/user/
+usr/lib/systemd/user/caramos-ota-reboot-notice.path usr/lib/systemd/user/
+usr/lib/systemd/user/caramos-ota-reboot-notice.service usr/lib/systemd/user/
 usr/lib/systemd/user/caramos-ota-notices.service usr/lib/systemd/user/
 usr/lib/systemd/user/caramos-ota-notices.timer usr/lib/systemd/user/
 usr/share/caramos-ota/auto-update usr/share/caramos-ota/
@@ -47,6 +52,7 @@ etc/xdg/autostart/caramos-xfce-super-key.desktop etc/xdg/autostart/
 etc/logrotate.d/caramos-ota etc/logrotate.d/
 etc/xdg/flameshot/flameshot.ini etc/xdg/flameshot/
 usr/share/themes/Cinnamon-Delight-Dark usr/share/themes/
+usr/share/icons/Bibata-Modern-Classic-CaramOS usr/share/icons/
 usr/share/cinnamon/styles.d/30_caramos.styles usr/share/cinnamon/styles.d/
 usr/share/glib-2.0/schemas/60_caramos-ota.gschema.override usr/share/glib-2.0/schemas/
 usr/share/glib-2.0/schemas/zz_caramos-ota.gschema.override usr/share/glib-2.0/schemas/
@@ -72,6 +78,8 @@ usr/lib/systemd/user/caramos-templates.timer usr/lib/systemd/user/
 etc/X11/Xsession.d/85caramos-nemo-menu etc/X11/Xsession.d/
 etc/X11/Xsession.d/85caramos-firefox-touch etc/X11/Xsession.d/
 etc/X11/Xsession.d/85caramos-nemo-desktop-labels etc/X11/Xsession.d/
+etc/X11/Xsession.d/90caramos-gtk4-renderer etc/X11/Xsession.d/
+etc/X11/Xsession.d/96caramos-cinnamon-effects etc/X11/Xsession.d/
 etc/X11/Xsession.d/96caramos-login-actions etc/X11/Xsession.d/
 usr/share/caramos-ota/login usr/share/caramos-ota/
 usr/lib/systemd/system/caramos-ota-dconf-update.service usr/lib/systemd/system/
@@ -84,6 +92,7 @@ usr/lib/systemd/system/caramos-lab-veyon-check.timer usr/lib/systemd/system/
 usr/share/caramos-ota/xfce usr/share/caramos-ota/
 usr/share/caramos-ota/gtk usr/share/caramos-ota/
 usr/share/caramos-ota/open-document usr/share/caramos-ota/
+usr/share/caramos-ota/remove-application usr/share/caramos-ota/
 usr/share/applications/caramos-open-document.desktop usr/share/applications/
 usr/bin/caramos-clipboard usr/bin/
 usr/bin/caramos-print-screen usr/bin/
@@ -115,3 +124,5 @@ etc/skel/.config/caramos/look/first-run etc/skel/.config/caramos/look/
 usr/share/nemo/actions/caramos-customize.nemo_action usr/share/nemo/actions/
 usr/share/caramos-ota/customize/extension/caramos-look@caramos usr/share/cinnamon/extensions/
 etc/X11/Xsession.d/97caramos-look-refresh etc/X11/Xsession.d/
+etc/xdg/menus/applications-merged/caramos.menu etc/xdg/menus/applications-merged/
+usr/share/desktop-directories/caramos.directory usr/share/desktop-directories/

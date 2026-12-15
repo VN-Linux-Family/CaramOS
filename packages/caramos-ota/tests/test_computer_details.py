@@ -47,6 +47,24 @@ JOURNAL_THIS = """2026-11-25T08:01:02+0700 office-pc-07 systemd-logind[612]: New
 2026-11-25T11:41:09+0700 office-pc-07 systemd-logind[612]: Removed session 7.
 2026-11-25T11:40:03+0700 office-pc-07 systemd-logind[612]: Watching system buttons on /dev/input/event3 (Power Button)
 """
+PACKAGES = "fcitx5 ii 5.1.7-1build3+caramos2\nfcitx5-modules:amd64 ii 5.1.7-1build3+caramos2\n" \
+           "fcitx5-lotus ii 7.1.0-1\nfcitx5-frontend-gtk3:amd64 ii 5.1.1-1build2\n"
+PROFILE = """[Groups/0]
+Name=Default
+Default Layout=us
+DefaultIM=lotus
+
+[Groups/0/Items/0]
+Name=keyboard-us
+Layout=
+
+[Groups/0/Items/1]
+Name=lotus
+Layout=
+
+[GroupOrder]
+0=Default
+"""
 CINNAMON_SETTINGS = {
     "org.cinnamon.desktop.session": "org.cinnamon.desktop.session idle-delay uint32 900\n"
                                     "org.cinnamon.desktop.session session-name 'cinnamon'\n",
@@ -68,6 +86,9 @@ class FakeSystem:
         self.keyring = keyring
         self.journal = journal
         self.queues = queues
+        self.packages = PACKAGES
+        self.fcitx = True
+        self.current = "lotus"
         self.commands: list[list[str]] = []
         files = {
             "etc/caramos-release": 'NAME="CaramOS"\nVERSION="1.5.1"\n',
@@ -83,6 +104,12 @@ class FakeSystem:
             "sys/class/dmi/id/bios_date": "09/14/2012\n",
             "sys/class/dmi/id/chassis_type": "3\n",
             "etc/lightdm/lightdm.conf": "[Seat:*]\nautologin-guest=false\nautologin-user=minhanh\nautologin-user-timeout=0\n",
+            "home/minhanh/.config/fcitx5/profile": PROFILE,
+            "home/minhanh/.config/fcitx5/config": "[Hotkey]\nEnumerateWithTriggerKeys=True\n\n"
+                                                  "[Hotkey/TriggerKeys]\n0=Control+Shift_L\n1=Control+Shift_R\n",
+            "home/minhanh/.config/fcitx5/conf/lotus.conf": '# CaramOS defaults for Lotus.\nInputMethod="Telex"\n'
+                                                           'Mode="Preedit"\n',
+
         }
         for name, text in files.items():
             (root / name).parent.mkdir(parents=True, exist_ok=True)
@@ -125,6 +152,17 @@ class FakeSystem:
             if "ReadAlias" in args:
                 return ok('o "/org/freedesktop/secrets/collection/login"\n')
             return ok(f"{self.keyring}\n" if args[-1] == "Locked" else 's "Login"\n')
+        if args[0] == "dpkg-query":
+            return ok(self.packages)
+        if args[0] == "pgrep":
+            return ok("1558\n") if self.fcitx else subprocess.CompletedProcess(args, 1, "", "")
+        if args[:2] == ["systemctl", "is-active"]:
+            state = "active" if self.fcitx else "inactive"
+            return subprocess.CompletedProcess(args, 0 if self.fcitx else 3, f"{state}\n", "")
+        if args == ["fcitx5-remote", "-n"]:
+            return ok(f"{self.current}\n")
+        if args == ["fcitx5-remote"]:
+            return ok("2\n")
         if args[0] == "journalctl":
             if args[2] == "-1":
                 return subprocess.CompletedProcess(args, 1, "", "Data from the specified boot (-1) is not available")
@@ -133,7 +171,8 @@ class FakeSystem:
 
     def log(self, **environ: str) -> str:
         env = {"XDG_CURRENT_DESKTOP": "X-Cinnamon" if self.desktop == "cinnamon" else "XFCE",
-               "XDG_SESSION_TYPE": "x11", **environ}
+               "XDG_SESSION_TYPE": "x11", "HOME": str(self.root / "home/minhanh"), "GTK_IM_MODULE": "fcitx",
+               "XMODIFIERS": "@im=fcitx", **environ}
         with mock.patch.object(computer.getpass, "getuser", return_value="minhanh"), \
                 mock.patch.object(logs.getpass, "getuser", return_value="minhanh"):
             return computer.computer_log(self.root, self.run, env)
@@ -251,6 +290,57 @@ class ComputerLogTests(unittest.TestCase):
         (self.root / "etc/lightdm/lightdm.conf").write_text("[Seat:*]\n#autologin-user=x\nautologin-user=\n",
                                                             encoding="utf-8")
         self.assertEqual("off", computer.autologin(self.root), "lightdm.conf comes last")
+
+    def test_vietnamese_typing(self) -> None:
+        text = FakeSystem(self.root).log()
+        typing = text[text.index("== Vietnamese typing (this user) =="):text.index("== Screen lock")]
+        self.assertIn("Packages: fcitx5 5.1.7-1build3+caramos2 · fcitx5-modules 5.1.7-1build3+caramos2 · "
+                      "fcitx5-lotus 7.1.0-1 · fcitx5-frontend-gtk3 5.1.1-1build2 · fcitx5-frontend-gtk4 not installed",
+                      typing)
+        self.assertIn("Running: fcitx5 yes · Lotus server active\n", typing)
+        self.assertIn("Input method variables: GTK_IM_MODULE=fcitx, XMODIFIERS=@im=fcitx\n", typing)
+        self.assertIn("Input methods, group 1: keyboard-us, lotus · keyboard layout us\n", typing)
+        self.assertIn("In use: lotus, on\n", typing)
+        self.assertIn("Lotus: InputMethod Telex, Mode Preedit (conf/lotus.conf)\n", typing)
+        self.assertIn("On/off keys: Control+Shift_L, Control+Shift_R\n", typing)
+        self.assertNotIn("Autostart", typing)
+
+    def test_typing_a_vietnamese_keyboard_next_to_lotus(self) -> None:
+        """H-1275: w came out as đ and j as ơ, the Vietnamese (QĐERTY) keyboard was in use instead of Lotus."""
+
+        system = FakeSystem(self.root)
+        (self.root / "home/minhanh/.config/fcitx5/profile").write_text(
+            PROFILE.replace("[GroupOrder]", "[Groups/0/Items/2]\nName=keyboard-vn-qderty\nLayout=\n\n[GroupOrder]"),
+            encoding="utf-8")
+        system.current = "keyboard-vn-qderty"
+        typing = system.log()
+        self.assertIn("Input methods, group 1: keyboard-us, lotus, keyboard-vn-qderty · keyboard layout us", typing)
+        self.assertIn("In use: keyboard-vn-qderty, on", typing)
+
+    def test_typing_without_fcitx5(self) -> None:
+        """H-1273: fcitx5 was removed with its menu entry; its autostart file stayed."""
+
+        system = FakeSystem(self.root)
+        system.packages = "fcitx5 rc 5.1.7-1build3+caramos2\nfcitx5-modules un \nfcitx5-lotus rc 7.1.0-1\n"
+        system.fcitx = False
+        autostart = self.root / "home/minhanh/.config/autostart/org.fcitx.Fcitx5.desktop"
+        autostart.parent.mkdir(parents=True)
+        autostart.write_text("[Desktop Entry]\nHidden=true\n", encoding="utf-8")
+        typing = system.log()
+        self.assertIn("Packages: fcitx5 removed (its settings are left) · fcitx5-modules not installed · "
+                      "fcitx5-lotus removed (its settings are left)", typing)
+        self.assertIn("Running: fcitx5 no · Lotus server inactive", typing)
+        self.assertNotIn("In use:", typing)
+        self.assertIn("Autostart: this user switched fcitx5's own autostart entry off", typing)
+
+    def test_typing_without_a_profile(self) -> None:
+        system = FakeSystem(self.root)
+        for name in ("profile", "config", "conf/lotus.conf"):
+            (self.root / "home/minhanh/.config/fcitx5" / name).unlink()
+        typing = system.log()
+        self.assertIn("Input methods: no fcitx5 profile (fcitx5 makes one when it starts)", typing)
+        self.assertIn("Lotus: Lotus's own defaults (conf/lotus.conf)", typing)
+        self.assertIn("On/off keys: fcitx5's own (Control+space)", typing)
 
     def test_a_part_that_fails_costs_only_itself(self) -> None:
         system = FakeSystem(self.root)

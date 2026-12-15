@@ -16,6 +16,17 @@ Ubuntu 24.04 không có gói này; nó chỉ có từ Ubuntu 25.04 và Debian 13
   gitlab.xfce.org. Archive của tag đó có SHA-256 mà FreeBSD ports đã ghi (`94229e9a…`, commit `2f999a13`).
 - **Đóng gói:** lấy từ gói Debian 0.4.3-1 của Kirill Rekhov, bỏ libxfce4windowing. Giấy phép: GPL-3.
 
+## Bản vá
+
+- `debian/patches/caramos-new-app-icon.patch`: cài một ứng dụng khi thanh tác vụ đang chạy (từ App Center chẳng hạn)
+  rồi mở nó, thì nút của nó trên đảo giữa hiện hình xám chứ không phải biểu tượng của ứng dụng, phải khởi động lại
+  thanh tác vụ mới đúng. Có hai lý do. Plugin chỉ lập danh sách thư mục ứng dụng một lần lúc khởi động, nên không
+  đọc thư mục tạo sau đó, ví dụ thư mục của ứng dụng Flatpak cài riêng cho một người dùng. GTK thì chỉ thấy biểu
+  tượng mới khi chính thư mục của bộ biểu tượng thay đổi, nên biểu tượng chép vào một thư mục đã có, ví dụ
+  `~/.local/share/icons/hicolor/48x48/apps`, bị coi là không có. Bản vá cho plugin lập lại danh sách thư mục mỗi
+  khi ứng dụng thay đổi, và đọc lại bộ biểu tượng khi không thấy biểu tượng của một nút. Upstream (đến tháng
+  12/2026) chưa sửa chỗ này.
+
 ## Dùng
 
 ```bash

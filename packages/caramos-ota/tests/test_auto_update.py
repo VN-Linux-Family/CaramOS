@@ -435,6 +435,14 @@ class RunTests(unittest.TestCase):
         self.assertFalse((self.tmp / "auto-update.json").exists())
         self.assertEqual(auto_update.OTA_BUSY, self.last_try()["reason"])
 
+    def test_another_program_installing_means_try_again(self) -> None:
+        # Mint's Update Manager kept APT's lock while the update waited (ticket H-1272): not a failed update.
+        with mock.patch.object(auto_update, "run_upgrade", return_value=(auto_update.EXIT_APT_BUSY, "Another program")):
+            self.assertEqual(auto_update.EXIT_RETRY, auto_update.run())
+        self.assertFalse((self.tmp / "auto-update.json").exists())
+        self.assertEqual(auto_update.SKIPPED, self.last_try()["outcome"])
+        self.assertEqual(auto_update.APT_BUSY, self.last_try()["reason"])
+
     def test_nothing_left_to_install(self) -> None:
         with mock.patch("caramos_ota.manifest.resolve_update_plan", return_value=SimpleNamespace(migrations=[],
                                                                                                  target_version="1.4.0")), \

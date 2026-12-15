@@ -13,6 +13,11 @@
 # as default: ~/.config/mimeapps.list), or an administrator's in /etc/xdg/mimeapps.list. CaramOS 1.4.0 and 1.5.0
 # had this list in /etc/xdg/mimeapps.list, a configuration file of the package: on a computer that already had that
 # file, dpkg asked which one to keep, nobody could answer, and the update stopped (ticket H-1207).
+#
+# Installer files: a downloaded .deb or AppImage opens in the App Center (caramos-app-center-file.desktop, App Center
+# 1.4.2 and later), which shows what the file is and installs it, offering its own self-updating version of the app
+# first. Linux Mint 22 gave .deb files to Captain (its /usr/share/applications/mimeapps.list names gdebi, which is not
+# installed) and AppImages to the disk image mounter. Captain stays second, for an App Center older than 1.4.2.
 [Default Applications]
 application/vnd.openxmlformats-officedocument.wordprocessingml.document=org.onlyoffice.desktopeditors.desktop;onlyoffice-desktopeditors.desktop;wps-office-wps.desktop;org.libreoffice.LibreOffice.writer.desktop;libreoffice-writer.desktop;caramos-open-document.desktop;
 application/vnd.openxmlformats-officedocument.wordprocessingml.template=org.onlyoffice.desktopeditors.desktop;onlyoffice-desktopeditors.desktop;wps-office-wps.desktop;org.libreoffice.LibreOffice.writer.desktop;libreoffice-writer.desktop;caramos-open-document.desktop;
@@ -38,3 +43,8 @@ application/vnd.ms-powerpoint.slideshow.macroEnabled.12=org.onlyoffice.desktoped
 application/vnd.ms-powerpoint=org.onlyoffice.desktopeditors.desktop;onlyoffice-desktopeditors.desktop;wps-office-wpp.desktop;org.libreoffice.LibreOffice.impress.desktop;libreoffice-impress.desktop;caramos-open-document.desktop;
 application/vnd.oasis.opendocument.presentation=org.onlyoffice.desktopeditors.desktop;onlyoffice-desktopeditors.desktop;wps-office-wpp.desktop;org.libreoffice.LibreOffice.impress.desktop;libreoffice-impress.desktop;caramos-open-document.desktop;
 application/vnd.oasis.opendocument.presentation-template=org.onlyoffice.desktopeditors.desktop;onlyoffice-desktopeditors.desktop;wps-office-wpp.desktop;org.libreoffice.LibreOffice.impress.desktop;libreoffice-impress.desktop;caramos-open-document.desktop;
+application/vnd.debian.binary-package=caramos-app-center-file.desktop;captain.desktop;
+application/x-deb=caramos-app-center-file.desktop;captain.desktop;
+application/x-debian-package=caramos-app-center-file.desktop;captain.desktop;
+application/vnd.appimage=caramos-app-center-file.desktop;
+application/x-iso9660-appimage=caramos-app-center-file.desktop;

@@ -11,10 +11,13 @@ from typing import Any
 from caramos_ota.i18n import _
 
 from caramos_ota import auto_update as system_auto_update
+from caramos_ota import session_restart
 
 from . import auto_update as auto_update_ui
-from . import problem
+from . import problem, reboot_notice
 from .constants import (
+    APT_BUSY,
+    APT_LOCKED,
     BUSY,
     CANCELLED,
     CHECK_HELPER,
@@ -69,6 +72,9 @@ def stage_for_line(line: str) -> str:
     """Map updater output to a progress stage in plain words."""
 
     text = line.lower()
+    if "waiting for another program" in text:
+        # caramos_ota.apt waits up to 2 minutes for APT's lock (ticket H-1272).
+        return _("Waiting for another program that is installing software…")
     if "updating package index" in text or "apt-get update" in text:
         return _("Downloading the list of software…")
     if "repository:" in text:
@@ -87,7 +93,8 @@ def stage_for_line(line: str) -> str:
 
 
 def upgrade_outcome(return_code: int) -> str:
-    """DONE, CANCELLED (no password given), BUSY (another update holds the OTA lock) or FAILED.
+    """DONE, CANCELLED (no password given), BUSY (another update holds the OTA lock), APT_BUSY (another program
+    holds APT's lock) or FAILED.
 
     Up to 1.3.9 a closed password window and an update already running elsewhere showed "Update failed" and
     offered to send the log to VNLF, though nothing went wrong.
@@ -99,6 +106,8 @@ def upgrade_outcome(return_code: int) -> str:
         return CANCELLED
     if return_code == OTA_BUSY:
         return BUSY
+    if return_code == APT_LOCKED:
+        return APT_BUSY
     return FAILED
 
 
@@ -146,8 +155,9 @@ def run_upgrade_stream(on_line) -> tuple[str, str]:
 
 
 def check_outcome(return_code: int, output: str) -> str:
-    """CHECKED, CANCELLED (pkexec refused), BUSY (another update holds the OTA lock), OFFLINE (the CaramOS update
-    server could not be reached) or FAILED."""
+    """CHECKED, CANCELLED (pkexec refused), BUSY (another update holds the OTA lock), APT_BUSY (another program
+    holds APT's lock: up to 1.5.4.10 that was an error, ticket H-1272), OFFLINE (the CaramOS update server could not
+    be reached) or FAILED."""
 
     if return_code == 0:
         return CHECKED
@@ -155,6 +165,8 @@ def check_outcome(return_code: int, output: str) -> str:
         return CANCELLED
     if return_code == OTA_BUSY:
         return BUSY
+    if return_code == APT_LOCKED:
+        return APT_BUSY
     text = output.lower()
     if any(marker in text for marker in UNREACHABLE):
         return OFFLINE
@@ -192,6 +204,18 @@ def check_first() -> bool:
         return True
 
 
+# How the Update Center restarts the computer: caramos_ota/session_restart.py (Driver Check restarts the same way).
+from caramos_ota.session_restart import (  # noqa: E402
+    RESTART_COMMANDS, SESSION_MANAGER, ask_session_manager, restart_command,
+)
+
+
+def restart_computer(popen=subprocess.Popen, ask=ask_session_manager) -> bool:
+    """Start restarting the computer without waiting; False when that could not start."""
+
+    return session_restart.restart_computer(popen, ask, find=lambda: restart_command())
+
+
 def engine_version() -> str:
     """The installed caramos-ota, which a check may have just updated."""
 
@@ -216,6 +240,7 @@ class UpdateWindowController:
         self.GLib = GLib
         self.update_info = update_info
         self.window, self.stack = build_update_window()
+        self.loop = GLib.MainLoop()
         self.upgrade_running = False
         self.checking = False
         self.progress_bar = None
@@ -229,7 +254,7 @@ class UpdateWindowController:
         self._log_flush_queued = False
         self._log_end_queued = False
 
-        self.window.connect("delete-event", self._on_delete_event)
+        self.window.connect("close-request", self._on_close_request)
 
         if auto_result is not None:
             self._show_auto_result(auto_result)
@@ -244,17 +269,15 @@ class UpdateWindowController:
     def _show_page(self, name: str, page) -> None:
         """Show a page, in place of an older one of the same name (after Try again).
 
-        The page is shown before the stack is told to show it, also when the window is not shown yet: GtkStack
-        ignores set_visible_child_name() for a page that is not visible, and the window's show_all then shows the
-        first page added. In 1.5.1 the Update Center that opens at login with an update waiting showed its progress
-        page ("Updating to CaramOS …", "Getting ready…") with no button, and the update never started.
+        In 1.5.1 (GTK 3) the Update Center that opened at login with an update waiting showed its progress page
+        ("Updating to CaramOS …", "Getting ready…") with no button, and the update never started: GTK 3's stack ignored
+        showing a page not shown yet. GTK 4's shows the page it is told, shown or not.
         """
 
         old = self.stack.get_child_by_name(name)
         if old is not None:
             self.stack.remove(old)
         self.stack.add_named(page, name)
-        page.show_all()
         self.stack.set_visible_child_name(name)
 
     def _show_no_update(self, status: dict[str, str] | None) -> None:
@@ -273,7 +296,6 @@ class UpdateWindowController:
         if old is not None:
             self.stack.remove(old)
         self.stack.add_named(progress_page, "progress")
-        progress_page.show_all()
 
     def start_check(self) -> None:
         """Check for new versions (again after Try again): the daily check, now, through pkexec without a password.
@@ -326,7 +348,13 @@ class UpdateWindowController:
             pass
 
     def auto_update_switch(self, note: str = "") -> AutoUpdateSwitch:
-        return AutoUpdateSwitch(enabled=auto_update_ui.enabled(), on_toggle=self.toggle_auto_update, note=note)
+        return AutoUpdateSwitch(
+            enabled=auto_update_ui.enabled(),
+            on_toggle=self.toggle_auto_update,
+            note=note,
+            system_enabled=auto_update_ui.system_enabled(),
+            on_system_toggle=self.toggle_system_update,
+        )
 
     def toggle_auto_update(self, wanted: bool, finish) -> None:
         """The person flipped Automatic updates: pkexec asks for an administrator's password in a thread of its own,
@@ -334,6 +362,14 @@ class UpdateWindowController:
 
         def work() -> None:
             self.GLib.idle_add(finish, auto_update_ui.change(wanted))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def toggle_system_update(self, wanted: bool, finish) -> None:
+        """The person flipped Install system fixes automatically: pkexec asks in a thread of its own, as above."""
+
+        def work() -> None:
+            self.GLib.idle_add(finish, auto_update_ui.change_system(wanted))
 
         threading.Thread(target=work, daemon=True).start()
 
@@ -346,17 +382,23 @@ class UpdateWindowController:
             if problem.help_available():
                 on_help = lambda: problem.ask_for_help(detail, self.update_info)   # noqa: E731
             page = build_result_page(FAILED, detail, self.close, on_help, None, update_info=self.update_info)
-            self.stack.add_named(page, "result")
-            self.stack.set_visible_child_name("result")
+            self._show_page("result", page)
             return
-        page = build_auto_updated_page(result, self.close, auto_update=self.auto_update_switch())
-        self.stack.add_named(page, "auto-updated")
-        self.stack.set_visible_child_name("auto-updated")
+        # Every CaramOS has systemctl at least; the check keeps the page honest elsewhere.
+        on_restart = restart_computer if restart_command() is not None else None
+        self._show_page("auto-updated", build_auto_updated_page(result, self.close,
+                                                                auto_update=self.auto_update_switch(),
+                                                                on_restart=on_restart))
 
     def show(self) -> None:
-        """Show the update center and start its single GTK loop."""
+        """Show the Update Center."""
 
-        self.window.show_all()
+        self.window.present()
+
+    def run(self) -> None:
+        """Run the window's GLib loop until it closes."""
+
+        self.loop.run()
 
     def close(self) -> bool:
         """Close the window unless an upgrade is active."""
@@ -364,13 +406,15 @@ class UpdateWindowController:
         if self.upgrade_running:
             return True
         self.window.destroy()
-        self.Gtk.main_quit()
+        self.loop.quit()
         return False
 
-    def _on_delete_event(self, _window, _event) -> bool:
+    def _on_close_request(self, _window) -> bool:
+        """The window's close button: stays open while updating, else ends the loop."""
+
         if self.upgrade_running:
             return True
-        self.Gtk.main_quit()
+        self.loop.quit()
         return False
 
     def start_upgrade(self) -> None:
@@ -423,7 +467,8 @@ class UpdateWindowController:
         buffer.insert(buffer.get_end_iter(), "\n".join(lines) + "\n")
         extra = buffer.get_line_count() - 1 - LOG_VIEW_LINES   # the text ends with "\n": one empty line
         if extra > 0:
-            buffer.delete(buffer.get_start_iter(), buffer.get_iter_at_line(extra))
+            found = buffer.get_iter_at_line(extra)   # GTK 4: (found, iter)
+            buffer.delete(buffer.get_start_iter(), found[1] if isinstance(found, tuple) else found)
         self.stage_label.set_text(stage_for_line(lines[-1]))
         self._queue_log_end()
         return False
@@ -471,21 +516,17 @@ class UpdateWindowController:
         if self.progress_bar is not None:
             self.progress_bar.set_fraction(1.0)
         if self.stage_label is not None:
-            stages = {DONE: _("Updated."), CANCELLED: _("Not updated."), BUSY: _("Another update is running.")}
+            stages = {DONE: _("Updated."), CANCELLED: _("Not updated."), BUSY: _("Another update is running."),
+                      APT_BUSY: _("Another program is installing software.")}
             self.stage_label.set_text(stages.get(outcome, _("Could not update.")))
 
         # Only a real failure goes to VNLF; no password or a busy updater only needs another try.
         on_help = None
         if outcome == FAILED and problem.help_available():
             on_help = lambda: problem.ask_for_help(detail, self.update_info)   # noqa: E731
-        on_retry = self.start_upgrade if outcome in (CANCELLED, BUSY) else None
-        result_page = build_result_page(outcome, detail, self.close, on_help, on_retry, update_info=self.update_info)
-        old_result = self.stack.get_child_by_name("result")
-        if old_result is not None:
-            self.stack.remove(old_result)
-        self.stack.add_named(result_page, "result")
-        result_page.show_all()
-        self.stack.set_visible_child_name("result")
+        on_retry = self.start_upgrade if outcome in (CANCELLED, BUSY, APT_BUSY) else None
+        self._show_page("result", build_result_page(outcome, detail, self.close, on_help, on_retry,
+                                                    update_info=self.update_info))
         # The title stays the app's name, "Update Center": the page says how the update went.
         self.window.set_deletable(True)
         return False
@@ -508,6 +549,11 @@ def main(argv: list[str] | None = None) -> int:
         help="Tell this user how the last automatic update went, once (caramos-ota-auto-update-notify.service).",
     )
     parser.add_argument(
+        "--reboot-notice",
+        action="store_true",
+        help="Tell this user a background system update installed a new kernel, once (caramos-ota-reboot-notice.service).",
+    )
+    parser.add_argument(
         "--show-auto-update",
         action="store_true",
         help="Show what the last automatic update installed, or why it failed.",
@@ -522,12 +568,15 @@ def main(argv: list[str] | None = None) -> int:
     if args.auto_update_result:
         # A notification only: GTK starts if the person clicks its button (--show-auto-update).
         return auto_update_ui.notify_result()
+    if args.reboot_notice:
+        return reboot_notice.notify()
 
     if not has_display():
         return 0
 
     try:
-        Gtk, _gdk, GLib = import_gtk()
+        Gtk, _adw, GLib = import_gtk()
+        GLib.set_application_name(_("Update Center"))
     except Exception:
         return 0
 
@@ -540,6 +589,7 @@ def main(argv: list[str] | None = None) -> int:
         # A failed automatic update the user has not seen opens its failure page; a finished one has its
         # notification, started on its own.
         auto_result = auto_update_ui.at_login()
+        reboot_notice.at_login()
 
     update_info = read_available_update() if args.autostart else None
     no_update_status = read_no_update_status()
@@ -559,7 +609,7 @@ def main(argv: list[str] | None = None) -> int:
     check = not args.autostart and auto_result is None and not args.after_check and check_first()
     controller = UpdateWindowController(Gtk, GLib, update_info, no_update_status, auto_result=auto_result, check=check)
     controller.show()
-    Gtk.main()
+    controller.run()
     return 0
 
 

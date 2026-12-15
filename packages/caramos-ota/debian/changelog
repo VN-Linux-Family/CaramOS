@@ -1,3 +1,127 @@
+caramos-ota (1.5.4.11-0caramos1) noble; urgency=medium
+
+  * CaramOS 1.5.4.11: ticket fixes H-1268, H-1269, H-1272.
+    - postinst configure also runs caramos_ota_update.cinnamon_patches:
+      when Cinnamon and caramos-ota upgrade in the same dpkg run, dpkg
+      skips caramos-ota's trigger, so the lunar calendar, the taskbar dot,
+      the tray changes and the other Cinnamon patches were lost. Computers
+      that lost them get them back with this upgrade, after the next login
+      (H-1268, #186).
+    - Update Center: another program holding APT's lists lock is not an
+      error. caramos-ota waits up to 2 minutes, then exits 10 (apt busy);
+      the Update Center shows "Một chương trình khác đang cài phần mềm"
+      with Try again, and the automatic update records apt-busy and
+      retries (H-1272, #183).
+    - Migration 20261215100000 (Cinnamon): the taskbar's middle box keeps
+      its width and moves toward the narrower side instead of shrinking
+      when the tray is wider; re-applied after Cinnamon upgrades (H-1269,
+      #184).
+    - Migration 20261215100100: the login screen's back button beside the
+      session list gets a dark rounded background (H-1269, #184).
+    - Feedback & Help: the message boxes keep their rounded corners
+      (H-1269, #184); computer.log gets a "Vietnamese typing" section
+      (fcitx5/Lotus packages, running state, IM variables, profile input
+      methods, Lotus typing mode) (#185).
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Tue, 15 Dec 2026 10:28:01 +0700
+
+caramos-ota (1.5.4.10-0caramos1) noble; urgency=medium
+
+  * CaramOS 1.5.4.10: a lighter Xfce panel.
+    - Migration 20261214100000 (Xfce only) runs the Whisker menu, the dock
+      and the tray inside xfce4-panel instead of a wrapper-2.0 process each:
+      a local dpkg diversion of their plugin .desktop files to *.distrib
+      and X-XFCE-Internal=true, kept across package upgrades (#181).
+    - xfce4-caramos-plugin 1.1.1 (PPA) runs the Control Center plugin
+      inside the panel too; installed computers get it through the own-apps
+      upgrade.
+    - About 25 MB less memory at login on a 2 GB computer (606-619 to
+      581-594 MiB used on caramxfce1.5.4b); takes effect from the next login.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Tue, 15 Dec 2026 08:47:50 +0700
+
+caramos-ota (1.5.4.9-0caramos1) noble; urgency=medium
+
+  * CaramOS 1.5.4.9: background system updates; Mint Update no longer runs
+    in the background.
+    - caramos-ota-system-update.timer runs caramos-ota --system-update once
+      a day on mains power and an unmetered connection: noble-security and
+      the other updates take turns, at most 150 packages a run, with
+      apt-get install --no-remove --force-confold; never held packages,
+      caramos-ota, caramos-app-center or the NVIDIA driver; the kernel goes
+      with prebuilt NVIDIA modules, and nvidia-dkms without modules for the
+      new kernel keeps the old one; weekly autoremove and unused Flatpaks.
+    - Update Center: a "Tự cài bản vá hệ thống" switch (SYSTEM_UPDATES in
+      /etc/caramos-ota/auto-update.conf, on by default);
+      caramos-ota --system-updates on|off.
+    - caramos-ota-reboot-notice.path/.service: after a new kernel, a
+      notification with a Restart button; never an automatic restart.
+    - Migration 20261213170000 hides Mint Update's tray (autostart Hidden for
+      Xfce and Cinnamon) and its menu entry; the package stays (#176).
+    - Brings the waiting Ubuntu fixes (kernel 7.0, Firefox, ...) and
+      xfce4-docklike-plugin 0.4.2-0caramos2 to installed computers.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 13 Dec 2026 23:21:08 +0700
+
+caramos-ota (1.5.4.8-0caramos1) noble; urgency=medium
+
+  * CaramOS 1.5.4.8: a CaramOS folder in the Start menu, the CaramOS apps in
+    the look of the system, lighter computers without a graphics driver, and
+    App Center 1.4.0.
+    - Computer Lab: migration 20261212120000 upgrades installed Veyon
+      packages to 4.11.7 (three security fixes; Collect writes into its own
+      folder), like the 4.11.6 one (#155, #156). Manifests may now name
+      if_installed packages: the Veyon migrations show and count only where
+      libveyon-core is installed (#162).
+    - Cinnamon: migration 20261212160000 fixes caramos-theme.desktop's
+      unless-exists path, so the look setup starts at an account's first
+      login only (#157).
+    - A merged XDG menu (/etc/xdg/menus/applications-merged/caramos.menu) and
+      caramos.directory give Cinnamenu and Whisker a CaramOS folder with
+      every CaramOS app; CaramOS Audit is NoDisplay (#165).
+    - Update Center and CaramOS Audit in GTK 4 and libadwaita; Driver Check,
+      Feedback & Help, Computer Lab, Unicode and Windows Data Transfer on the
+      system accent and libadwaita's buttons and levels (#150, #151, #158).
+      New icons for the Update Center and Driver Check (#154).
+    - Update Center, Driver Check and the Ký PDF form use up to about
+      1100 px on large screens, in two columns (#166).
+    - Update Center: a Restart button on the done page of an automatic update
+      that needs one, "Để sau" by default (#163). Driver Check's Restart
+      goes through session_restart.py and works on Xfce (#171).
+    - "máy này" replaced in the Vietnamese texts of Driver Check, the Update
+      Center, Computer Lab and Windows Data Transfer; the Update Center's
+      menu comment drops "OTA" (#159, #164).
+    - Xsession.d/96caramos-cinnamon-effects: Cinnamon animations off once per
+      account when no Intel, AMD or NVIDIA driver is in use; Muffin 6.6 takes
+      llvmpipe for a GPU (#167).
+    - Xsession.d/90caramos-gtk4-renderer: GSK_RENDERER=cairo for the session
+      without a graphics driver; Flatpak video players keep GTK's choice
+      (#170). CaramOS's GTK 4 programs use cairo and keep OpenGL out of
+      memory without a graphics driver or with at most 8.5 GiB, and give the
+      session's renderer back to what they start (gl_off.py, session_env.py,
+      #172).
+    - System Monitor: graphs at 5 frames a second over 30 points, still one
+      minute (gschema override, #168).
+    - App Center 1.4.0 in the ISO submodule.
+    - Update Center notes for 1.5.4.8 (RELEASE_HISTORY).
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 13 Dec 2026 19:58:15 +0700
+
+caramos-ota (1.5.4.7-0caramos1) noble; urgency=medium
+
+  * CaramOS 1.5.4.7: Open and Save dialogs fit the screen on the Xfce
+    edition.
+    - Xfce: GTK's file chooser opened 1096x822 for accounts that never
+      resized it, so on 768 and 800 pixel screens Save, Cancel and Open sat
+      under the screen's edge; Xfce does not shrink dialogs the way Muffin
+      does. The gschema override sets 880x560 for XFCE sessions, and
+      migration 20261211140000 resets an own height above 680 (logged-in
+      users at their next login); smaller own sizes stay. Cinnamon is
+      unchanged (#148).
+    - Update Center notes for 1.5.4.7 (RELEASE_HISTORY).
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Fri, 11 Dec 2026 16:25:40 +0700
+
 caramos-ota (1.5.4.6-0caramos1) noble; urgency=medium
 
   * CaramOS 1.5.4.6: a theme change no longer freezes Cinnamon, dates read

@@ -1,8 +1,9 @@
-"""Automatic updates, the Update Center's side: the switch, why an update waited, and telling each user how an automatic
+"""Automatic updates, the Update Center's side: the switches, why an update waited, and telling each user how an automatic
 update went (caramos_ota_notifier.auto_update, ui, app)."""
 
 from __future__ import annotations
 
+import inspect
 import json
 import os
 import subprocess
@@ -60,6 +61,15 @@ class SwitchTests(unittest.TestCase):
                 mock.patch.object(notifier.auto_update, "is_enabled", return_value=True):
             self.assertTrue(notifier.change(False))   # the window was left open: nothing changed
 
+    def test_flipping_the_system_switch_asks_pkexec_and_reads_the_setting_back(self) -> None:
+        with mock.patch.object(notifier.subprocess, "run") as run, \
+                mock.patch.object(notifier.system_update, "is_enabled", return_value=False):
+            self.assertFalse(notifier.change_system(False))
+        self.assertEqual(["pkexec", system.HELPER, "system", "off"], run.call_args.args[0])
+        with mock.patch.object(notifier.subprocess, "run", side_effect=subprocess.TimeoutExpired("pkexec", 300)), \
+                mock.patch.object(notifier.system_update, "is_enabled", return_value=True):
+            self.assertTrue(notifier.change_system(False))
+
     def test_why_the_update_waited(self) -> None:
         last = {"outcome": system.SKIPPED, "reason": system.METERED, "update": system.update_key(UPDATE)}
         with mock.patch.object(notifier, "enabled", return_value=True):
@@ -82,6 +92,12 @@ class SwitchTests(unittest.TestCase):
         self.assertEqual(("Automatic updates",
                           "New versions of CaramOS install by themselves, and you are told when they are done."),
                          ui.auto_update_texts())
+        self.assertEqual(
+            ("Install system fixes automatically",
+             "Security and bug fixes for Ubuntu, Firefox and the kernel, installed in the background while the "
+             "computer is plugged in."),
+            ui.system_update_texts(),
+        )
 
     def test_a_running_update_is_not_a_retry_waiting(self) -> None:
         def answer(text):
@@ -244,16 +260,27 @@ class NotificationTests(unittest.TestCase):
         self.assertIsNone(note.icon)   # xfce4-notifyd drew the 512 px themed icon as it is
         self.assertEqual(notifier.POPUP_MS, note.timeout)
         self.assertEqual(("s", "caramos-update-center"), note.hints["desktop-entry"])
-        self.assertEqual("caramos-logo", self.show_with("cinnamon", image=None).icon)
+        self.assertEqual("caramos-update-center", self.show_with("cinnamon", image=None).icon)
 
     def test_the_logo_picture(self) -> None:
-        with mock.patch.object(notifier, "LOGO_FILE", ROOT / "usr/share/pixmaps/caramos-logo.png"):
+        with mock.patch.object(notifier, "ICON_FILE", ROOT / "missing.svg"), \
+                mock.patch.object(notifier, "LOGO_FILE", ROOT / "usr/share/pixmaps/caramos-logo.png"):
             image = notifier.logo_image()
         if image is None:
             self.skipTest("GdkPixbuf is not available")
         self.assertEqual((notifier.IMAGE_SIZE, notifier.IMAGE_SIZE), (image.get_width(), image.get_height()))
-        with mock.patch.object(notifier, "LOGO_FILE", ROOT / "missing.png"):
+        with mock.patch.object(notifier, "ICON_FILE", ROOT / "missing.svg"), \
+                mock.patch.object(notifier, "LOGO_FILE", ROOT / "missing.png"):
             self.assertIsNone(notifier.logo_image())
+
+    def test_the_picture_is_the_update_center_icon_when_it_can_be_read(self) -> None:
+        svg = ROOT / "usr/share/icons/hicolor/scalable/apps/caramos-update-center.svg"
+        with mock.patch.object(notifier, "ICON_FILE", svg), \
+                mock.patch.object(notifier, "LOGO_FILE", ROOT / "missing.png"):
+            image = notifier.logo_image()
+        if image is None:
+            self.skipTest("GdkPixbuf cannot read SVG here")
+        self.assertEqual((notifier.IMAGE_SIZE, notifier.IMAGE_SIZE), (image.get_width(), image.get_height()))
 
     def test_the_button_gets_a_scope_of_its_own_under_systemd(self) -> None:
         with mock.patch.dict(os.environ, {"INVOCATION_ID": "x"}), mock.patch.object(notifier.subprocess, "Popen") as popen:
@@ -286,35 +313,75 @@ class NotificationTests(unittest.TestCase):
 
 class PageTests(unittest.TestCase):
     def test_the_pages_have_the_switch(self) -> None:
-        self.assertIn("children.append(_auto_update_list(Gtk, auto_update))", builder_source("build_update_page"))
-        self.assertIn("_auto_update_list(Gtk, auto_update)", builder_source("build_no_update_page"))
+        # Under the changes, beside Details on a large screen (_changes).
+        self.assertIn("extras = [_auto_update_list(Gtk, Adw, auto_update)] if auto_update is not None else []",
+                      builder_source("build_update_page"))
+        self.assertIn("_auto_update_list(Gtk, Adw, auto_update)", builder_source("build_no_update_page"))
         self.assertIn("extra=extra", builder_source("build_no_update_page"))
         page = builder_source("build_auto_updated_page")
-        self.assertIn("children.append(_auto_update_list(Gtk, auto_update))", page)
-        self.assertIn("return _page(Gtk, children, [close], hint=hint)", page)
-        # The switch is a row of a boxed list: title, description, the control at the right.
+        self.assertIn("extras = [_auto_update_list(Gtk, Adw, auto_update)] if auto_update is not None else []", page)
+        self.assertIn("return _page(Gtk, Adw, children, buttons, hint=hint, wide=wide)", page)
+        # Both switches are rows of a libadwaita boxed list: title, description, the control at the right.
         switch = builder_source("_auto_update_list")
-        self.assertIn("Gtk.Switch()", switch)
+        self.assertIn("Gtk.Switch(", switch)
         self.assertIn('switch.connect("state-set", state_set)', switch)
-        self.assertIn('"uc-list"', switch)
-        self.assertIn('"uc-row"', switch)
+        self.assertIn("Adw.ActionRow(", switch)
+        self.assertIn("row.add_suffix(switch)", switch)
+        self.assertIn("Adw.PreferencesGroup()", switch)
+        self.assertIn("auto_update_texts()", switch)
+        self.assertIn("system_update_texts()", switch)
 
     def test_the_page_of_an_automatic_update(self) -> None:
         self.assertEqual(("Updated to CaramOS 1.4.1", "CaramOS installed this update by itself.",
                           "Some changes show after you log in again."), ui.auto_updated_texts(result()))
         self.assertEqual("Restart to finish.", ui.auto_updated_texts(result(restart=True))[2])
+        # With Restart on the page, as Driver Check's after a driver.
+        self.assertEqual("Restart to finish. Save your work first.",
+                         ui.auto_updated_texts(result(restart=True), can_restart=True)[2])
+        self.assertEqual("Some changes show after you log in again.",
+                         ui.auto_updated_texts(result(), can_restart=True)[2])
 
-    def test_the_switch_is_styled_with_the_accent(self) -> None:
-        light, dark = ui.stylesheet(False), ui.stylesheet(True)
-        self.assertIn("window.caramos-ota switch:checked { background-color: #2b6a44; }", light)
-        self.assertIn("window.caramos-ota switch:checked { background-color: #3a855a; }", dark)
+    def test_restart_only_when_a_restart_finishes_it(self) -> None:
+        page = builder_source("build_auto_updated_page")
+        self.assertIn('restart = bool(result.get("restart")) and on_restart is not None', page)
+        self.assertIn('buttons = [close, _button(Gtk, _("Restart"), on_restart, suggested=True)]', page)
+        self.assertIn('close = _button(Gtk, _("Later"), on_close)', page)
+        self.assertIn('close.connect("map", lambda button: button.grab_focus())', page)
+
+
+class RestartTests(unittest.TestCase):
+    def test_the_desktop_restarts_the_computer(self) -> None:
+        installed = lambda *names: (lambda name: f"/usr/bin/{name}" if name in names else None)   # noqa: E731
+        self.assertEqual(("xfce4-session-logout", "--reboot"),
+                         app.restart_command(installed("xfce4-session-logout", "systemctl")))
+        self.assertEqual(("systemctl", "reboot"), app.restart_command(installed("systemctl")))
+        self.assertIsNone(app.restart_command(installed()))
+        # cinnamon-session-quit --reboot shows Cinnamon's Restart dialog, even with --no-prompt.
+        self.assertNotIn("cinnamon-session-quit", [command[0] for command in app.RESTART_COMMANDS])
+
+    def test_cinnamon_s_session_manager_first(self) -> None:
+        popen = mock.Mock()
+        self.assertTrue(app.restart_computer(popen, ask=lambda: True))
+        popen.assert_not_called()
+        with mock.patch.object(app, "restart_command", return_value=("xfce4-session-logout", "--reboot")):
+            self.assertTrue(app.restart_computer(popen, ask=lambda: False))
+        self.assertEqual(["xfce4-session-logout", "--reboot"], popen.call_args.args[0])
+        self.assertTrue(popen.call_args.kwargs["start_new_session"])
+        with mock.patch.object(app, "restart_command", return_value=None):
+            self.assertFalse(app.restart_computer(popen, ask=lambda: False))
+        with mock.patch.object(app, "restart_command", return_value=("systemctl", "reboot")):
+            self.assertFalse(app.restart_computer(mock.Mock(side_effect=OSError("gone")), ask=lambda: False))
+
+    def test_the_session_manager_is_asked_without_its_dialog(self) -> None:
+        self.assertEqual(("org.gnome.SessionManager", "/org/gnome/SessionManager", "org.gnome.SessionManager"),
+                         app.SESSION_MANAGER)
+        source = inspect.getsource(app.ask_session_manager)
+        self.assertIn('"RequestReboot"', source)   # Reboot shows the dialog
+        self.assertIn("NO_AUTO_START", source)
 
 
 class Page(str):
-    """A page, named by its stack name: the controller shows a page (show_all) before the stack shows it."""
-
-    def show_all(self) -> None:
-        pass
+    """A page, named by its stack name."""
 
 
 class FakeSwitchStack:
@@ -347,6 +414,7 @@ class ControllerTests(unittest.TestCase):
             mock.patch.object(app, "build_auto_updated_page", return_value="auto-updated"),
             mock.patch.object(app, "build_result_page", return_value="result"),
             mock.patch.object(app.auto_update_ui, "enabled", return_value=True),
+            mock.patch.object(app.auto_update_ui, "system_enabled", return_value=True),
         ]
         for patcher in self.patches:
             patcher.start()
@@ -360,12 +428,15 @@ class ControllerTests(unittest.TestCase):
         with mock.patch.object(app.auto_update_ui, "waiting_reason", return_value=system.METERED):
             controller = self.controller(UPDATE)
         switch = app.build_update_page.call_args.kwargs["auto_update"]
-        self.assertEqual((True, system.METERED), (switch.enabled, switch.note))
+        self.assertEqual((True, True, system.METERED), (switch.enabled, switch.system_enabled, switch.note))
         self.assertEqual(controller.toggle_auto_update, switch.on_toggle)
+        self.assertEqual(controller.toggle_system_update, switch.on_system_toggle)
 
     def test_the_no_update_page_has_the_switch(self) -> None:
         self.controller()
-        self.assertTrue(app.build_no_update_page.call_args.kwargs["auto_update"].enabled)
+        switch = app.build_no_update_page.call_args.kwargs["auto_update"]
+        self.assertTrue(switch.enabled)
+        self.assertTrue(switch.system_enabled)
         self.assertEqual("no-update", self.stack.visible)
 
     def test_what_an_automatic_update_installed(self) -> None:
@@ -373,7 +444,15 @@ class ControllerTests(unittest.TestCase):
         self.controller(auto_result=done)
         self.assertEqual("auto-updated", self.stack.visible)
         self.assertIs(done, app.build_auto_updated_page.call_args.args[0])
-        self.assertTrue(app.build_auto_updated_page.call_args.kwargs["auto_update"].enabled)
+        switch = app.build_auto_updated_page.call_args.kwargs["auto_update"]
+        self.assertTrue(switch.enabled)
+        self.assertTrue(switch.system_enabled)
+
+    def test_the_page_can_restart_the_computer(self) -> None:
+        for command, expected in ((("systemctl", "reboot"), app.restart_computer), (None, None)):
+            with self.subTest(command=command), mock.patch.object(app, "restart_command", return_value=command):
+                self.controller(auto_result=result(restart=True))
+                self.assertIs(expected, app.build_auto_updated_page.call_args.kwargs["on_restart"])
 
     def test_a_failed_automatic_update_shows_the_failure_page_with_ask_for_help(self) -> None:
         failed = result(system.FAILED)
@@ -396,6 +475,16 @@ class ControllerTests(unittest.TestCase):
             controller.toggle_auto_update(False, finished.append)
             thread.call_args.kwargs["target"]()
         change.assert_called_once_with(False)
+        controller.GLib.idle_add.assert_called_once_with(finished.append, False)
+
+    def test_flipping_the_system_switch_changes_the_setting_in_a_thread(self) -> None:
+        controller = self.controller()
+        finished = []
+        with mock.patch.object(app.threading, "Thread") as thread, \
+                mock.patch.object(app.auto_update_ui, "change_system", return_value=False) as change_system:
+            controller.toggle_system_update(False, finished.append)
+            thread.call_args.kwargs["target"]()
+        change_system.assert_called_once_with(False)
         controller.GLib.idle_add.assert_called_once_with(finished.append, False)
 
 
@@ -490,6 +579,7 @@ class MainTests(unittest.TestCase):
         # The test machine may itself run on an overlay (a container build).
         stack += [mock.patch.object(app.auto_update_ui.auto_update, name, return_value=False)
                   for name in ("live_session", "overlay_root")]
+        stack.append(mock.patch.object(app.reboot_notice, "at_login"))
         stack.append(mock.patch.object(app, "import_gtk", return_value=(mock.Mock(), object(), mock.Mock())))
         controller = mock.patch.object(app, "UpdateWindowController")
         for patcher in stack:
@@ -503,6 +593,13 @@ class MainTests(unittest.TestCase):
         with mock.patch.object(app.auto_update_ui, "notify_result", return_value=0) as notify, \
                 mock.patch.object(app, "import_gtk") as gtk:
             self.assertEqual(0, app.main(["--auto-update-result"]))
+        notify.assert_called_once_with()
+        gtk.assert_not_called()
+
+    def test_the_reboot_notice_unit_only_notifies(self) -> None:
+        with mock.patch.object(app.reboot_notice, "notify", return_value=0) as notify, \
+                mock.patch.object(app, "import_gtk") as gtk:
+            self.assertEqual(0, app.main(["--reboot-notice"]))
         notify.assert_called_once_with()
         gtk.assert_not_called()
 

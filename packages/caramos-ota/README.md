@@ -93,7 +93,7 @@ sudo caramos-ota --upgrade
 sudo caramos-ota --upgrade --yes
 sudo caramos-ota --repair
 sudo caramos-ota --auto-update off   # hoặc on (mặc định)
-sudo caramos-ota --stats off         # không đếm máy này trong số máy CaramOS đang dùng mỗi ngày (on: mặc định)
+sudo caramos-ota --stats off         # không đếm máy bạn trong số máy CaramOS đang dùng mỗi ngày (on: mặc định)
 sudo caramos-ota --auto-upgrade
 sudo caramos-ota-update --dry-run
 sudo caramos-ota-update
@@ -312,6 +312,7 @@ Nếu cần rollback thật, mỗi migration phải có `rollback(context)` riê
 - Không tải `.deb` thủ công từ Internet.
 - Không tự thêm PPA.
 - Timer chỉ check; chỉ `caramos-ota-auto-update.service` tự cài, khi Tự động cập nhật đang bật.
+- Cập nhật hệ thống nền (`caramos_ota/system_update.py`, `caramos-ota-system-update.timer`, mỗi ngày một lần): khi công tắc "Tự cài bản vá hệ thống" bật (`SYSTEM_UPDATES` trong `/etc/caramos-ota/auto-update.conf`, mặc định bật), máy cắm sạc và mạng không tính dung lượng. Lượt bản vá bảo mật và lượt còn lại chạy xen kẽ, mỗi lượt tối đa 150 gói. Không bao giờ: gỡ gói (`--no-remove`), đè cấu hình (`--force-confold`), đụng caramos-ota, caramos-app-center, driver NVIDIA, gói đang hold. Kernel đi cùng module NVIDIA dựng sẵn; máy dùng `nvidia-dkms` không có module cho kernel mới thì giữ kernel cũ. Cài kernel xong chỉ báo cần khởi động lại, không tự khởi động lại.
 - Migration phải log rõ từng action.
 - Migration phải tránh duplicate config khi chạy lại.
 - Package install phải đi qua APT/PPA.

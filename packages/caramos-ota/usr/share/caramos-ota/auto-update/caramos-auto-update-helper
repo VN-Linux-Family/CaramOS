@@ -1,7 +1,8 @@
 #!/usr/bin/python3 -I
-"""Root side of the Update Center's "Automatic updates" switch, run through pkexec (polkit action
-net.vietnamlinuxfamily.caramos-ota.auto-update, administrators only): caramos-auto-update-helper on|off.
-It writes /etc/caramos-ota/auto-update.conf; see caramos_ota/auto_update.py."""
+"""Root side of the Update Center's "Automatic updates" and "Install system fixes automatically" switches, run
+through pkexec (polkit action net.vietnamlinuxfamily.caramos-ota.auto-update, administrators only):
+caramos-auto-update-helper [system] on|off. It writes /etc/caramos-ota/auto-update.conf; see
+caramos_ota/auto_update.py."""
 
 import sys
 

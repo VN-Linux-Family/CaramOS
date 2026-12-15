@@ -301,6 +301,7 @@ If true rollback is required, each migration needs its own tested `rollback(cont
 - Do not download `.deb` files manually from the Internet.
 - Do not auto-add PPAs.
 - The timer only checks; only `caramos-ota-auto-update.service` installs by itself, when automatic updates are on.
+- Background system updates (`caramos_ota/system_update.py`, `caramos-ota-system-update.timer`, once a day): only with the "Install system fixes automatically" switch on (`SYSTEM_UPDATES` in `/etc/caramos-ota/auto-update.conf`, on by default), on mains power and on a connection that is not metered. Security runs and the rest take turns, at most 150 packages a run. Never: removing packages (`--no-remove`), replacing configuration (`--force-confold`), touching caramos-ota, caramos-app-center, the NVIDIA driver or held packages. The kernel goes with the prebuilt NVIDIA modules; with `nvidia-dkms` and no modules for the new kernel, the old kernel stays. After a kernel, only a restart notice; never an automatic restart.
 - Log every migration step.
 - Keep migrations rerunnable as much as possible.
 - Package installation must go through APT/PPA.

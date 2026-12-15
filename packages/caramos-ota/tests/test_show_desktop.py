@@ -262,8 +262,8 @@ class StripPluginTests(unittest.TestCase):
         self.assertIn("PLUGINS := caramos-control-center caramos-show-desktop", makefile)
         control = (PLUGIN / "debian/control").read_text(encoding="utf-8")
         self.assertIn("libx11-dev", control)
-        self.assertTrue((PLUGIN / "debian/changelog").read_text(encoding="utf-8").startswith(
-            "xfce4-caramos-plugin (1.1.0)"))
+        # caramos-show-desktop came with 1.1.0; the ISO checks for it (scripts/ota_bootstrap.sh).
+        self.assertIn("\nxfce4-caramos-plugin (1.1.0)", "\n" + (PLUGIN / "debian/changelog").read_text(encoding="utf-8"))
 
     def test_the_island_keeps_its_place(self) -> None:
         css = ISLANDS.read_text(encoding="utf-8")

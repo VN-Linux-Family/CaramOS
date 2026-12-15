@@ -1,0 +1,211 @@
+"""GTK 4 draws with cairo in the whole session on a computer without a graphics card driver.
+
+/etc/X11/Xsession.d/90caramos-gtk4-renderer sets GSK_RENDERER=cairo there (the rule of caramos_ota/gtk_renderer.py);
+caramos_ota/opengl_apps.py gives Flathub's video players GTK's own renderer back; caramos_ota/gl_off.py keeps OpenGL
+out of the memory of CaramOS's own GTK 4 windows while GTK opens the display.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from caramos_ota import gl_off, gtk_renderer, opengl_apps
+
+ROOT = Path(__file__).resolve().parents[1]
+SNIPPET = ROOT / "etc/X11/Xsession.d/90caramos-gtk4-renderer"
+SHARE = ROOT / "usr/share/caramos-ota"
+LIB = ROOT / "usr/lib/python3/dist-packages"
+
+
+def sourced(drm: Path, **environ: str) -> str:
+    """GSK_RENDERER and CARAMOS_GSK_RENDERER as a program of the session sees them, after Xsession(5) sources the
+    snippet with `set -e` and a fake /sys/class/drm; also the snippet's own variables that leaked."""
+
+    text = SNIPPET.read_text(encoding="utf-8").replace("/sys/class/drm", str(drm))
+    script = (f"{text}\n"
+              'sh -c \'printf "%s|%s" "${GSK_RENDERER-unset}" "${CARAMOS_GSK_RENDERER-unset}"\'; '
+              'printf "|%s" "${_caramos_gpu-}${_caramos_card-}${_caramos_driver-}"')
+    return subprocess.run(["sh", "-ec", script], env={"PATH": "/usr/bin:/bin", **environ},
+                          capture_output=True, text=True, check=True).stdout
+
+
+def card(drm: Path, name: str, driver: str | None) -> None:
+    """A card of sysfs: cardN/device/driver points to the driver's folder."""
+
+    device = drm.parent / "devices" / name
+    device.mkdir(parents=True)
+    (drm / name).mkdir(parents=True, exist_ok=True)
+    (drm / name / "device").symlink_to(device)
+    if driver:
+        target = drm.parent / "drivers" / driver
+        target.mkdir(parents=True, exist_ok=True)
+        (device / "driver").symlink_to(target)
+
+
+class SessionTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.drm = Path(self.tmp.name) / "class/drm"
+        self.drm.mkdir(parents=True)
+
+    def test_no_graphics_card_driver_means_cairo_for_every_program(self) -> None:
+        self.assertEqual("cairo|cairo|", sourced(self.drm))   # no card at all
+        card(self.drm, "card0", "virtio-pci")                  # a VM's card, llvmpipe
+        card(self.drm, "card1", None)
+        self.assertEqual("cairo|cairo|", sourced(self.drm))
+
+    def test_a_graphics_card_driver_keeps_gtk_s_choice(self) -> None:
+        for driver in sorted(gtk_renderer.GPU_DRIVERS):
+            with self.subTest(driver), tempfile.TemporaryDirectory() as tmp:
+                drm = Path(tmp) / "class/drm"
+                drm.mkdir(parents=True)
+                card(drm, "card0", "simple-framebuffer")
+                card(drm, "card1", driver)
+                self.assertEqual("unset|unset|", sourced(drm))
+
+    def test_outputs_of_a_card_are_not_cards(self) -> None:
+        card(self.drm, "card0-HDMI-A-1", "i915")
+        self.assertEqual("cairo|cairo|", sourced(self.drm))
+
+    def test_the_drivers_are_gtk_renderer_s(self) -> None:
+        line = re.search(r"\n\s*(i915[^)]*)\)", SNIPPET.read_text(encoding="utf-8")).group(1)
+        self.assertEqual(gtk_renderer.GPU_DRIVERS, {name.strip() for name in line.split("|")})
+
+    def test_a_value_set_before_stays(self) -> None:
+        self.assertEqual("ngl|unset|", sourced(self.drm, GSK_RENDERER="ngl"))
+        self.assertEqual("|unset|", sourced(self.drm, GSK_RENDERER=""))
+
+    def test_it_runs_before_the_session_variables_go_to_dbus(self) -> None:
+        self.assertLess(SNIPPET.name, "95dbus_update-activation-env")
+
+    def test_the_package_ships_it(self) -> None:
+        self.assertIn("etc/X11/Xsession.d/90caramos-gtk4-renderer etc/X11/Xsession.d/\n",
+                      (ROOT / "debian/install").read_text(encoding="utf-8"))
+
+
+class OpenGLAppsTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.overrides = Path(self.tmp.name)
+
+    def test_what_flatpak_writes_counts_as_set(self) -> None:
+        path = self.overrides / "app"
+        self.assertFalse(opengl_apps.has_own_setting(path))
+        # What `flatpak override --system --unset-env=GSK_RENDERER` wrote on the VM (Flatpak 1.14.6).
+        path.write_text("[Environment]\nGSK_RENDERER=\n\n[Context]\nunset-environment=GSK_RENDERER;\n")
+        self.assertTrue(opengl_apps.has_own_setting(path))
+        path.write_text("[Environment]\nGSK_RENDERER=ngl\n")
+        self.assertTrue(opengl_apps.has_own_setting(path))
+        path.write_text("[Context]\nunset-environment=FOO;GSK_RENDERER;\n")
+        self.assertTrue(opengl_apps.has_own_setting(path))
+        path.write_text("[Context]\nshared=network;\n\n[Environment]\nFOO=1\n")
+        self.assertFalse(opengl_apps.has_own_setting(path))
+        path.write_bytes(b"\xff\xfe broken")
+        self.assertTrue(opengl_apps.has_own_setting(path))   # not ours to rewrite
+
+    def test_apply_writes_only_the_missing_ones(self) -> None:
+        first = opengl_apps.FLATPAK_IDS[0]
+        (self.overrides / first).write_text("[Environment]\nGSK_RENDERER=vulkan\n")
+        run = mock.Mock(return_value=subprocess.CompletedProcess([], 0, "", ""))
+        done = opengl_apps.apply(self.overrides, which=lambda name: "/usr/bin/flatpak", run=run)
+        self.assertEqual(list(opengl_apps.FLATPAK_IDS[1:]), done)
+        self.assertEqual(["flatpak", "override", "--system", "--unset-env=GSK_RENDERER", opengl_apps.FLATPAK_IDS[1]],
+                         run.call_args_list[0].args[0])
+        self.assertNotIn(first, [call.args[0][-1] for call in run.call_args_list])
+
+    def test_without_flatpak_or_when_it_fails_nothing_breaks(self) -> None:
+        run = mock.Mock()
+        self.assertEqual([], opengl_apps.apply(self.overrides, which=lambda name: None, run=run))
+        run.assert_not_called()
+        failing = mock.Mock(side_effect=[OSError("gone")] + [subprocess.CompletedProcess([], 1, "", "no")] * 9)
+        with mock.patch("sys.stderr"):
+            self.assertEqual([], opengl_apps.apply(self.overrides, which=lambda name: "/usr/bin/flatpak", run=failing))
+
+    def test_the_video_players_are_listed(self) -> None:
+        self.assertIn("io.github.celluloid_player.Celluloid", opengl_apps.FLATPAK_IDS)
+        self.assertIn("com.github.rafostar.Clapper", opengl_apps.FLATPAK_IDS)
+        self.assertEqual(len(set(opengl_apps.FLATPAK_IDS)), len(opengl_apps.FLATPAK_IDS))
+
+    def test_postinst_runs_it(self) -> None:
+        postinst = (ROOT / "debian/postinst").read_text(encoding="utf-8")
+        configure = postinst[postinst.index("configure)"):postinst.index(";;")]
+        self.assertIn("python3 -I -m caramos_ota.opengl_apps || true", configure)
+
+
+class GLOffTests(unittest.TestCase):
+    def test_only_with_cairo_and_only_while_gtk_opens(self) -> None:
+        environ = {"GSK_RENDERER": "cairo"}
+        with gl_off.while_gtk_opens(environ):
+            self.assertEqual("gl-disable", environ["GDK_DEBUG"])
+        self.assertNotIn("GDK_DEBUG", environ)
+        environ = {}
+        with gl_off.while_gtk_opens(environ):
+            self.assertNotIn("GDK_DEBUG", environ)
+
+    def test_the_user_s_flags_stay(self) -> None:
+        environ = {"GSK_RENDERER": "cairo", "GDK_DEBUG": "events"}
+        with gl_off.while_gtk_opens(environ):
+            self.assertEqual("events,gl-disable", environ["GDK_DEBUG"])
+        self.assertEqual("events", environ["GDK_DEBUG"])
+        environ = {"GSK_RENDERER": "cairo", "GDK_DEBUG": "gl-disable"}
+        with gl_off.while_gtk_opens(environ):
+            self.assertEqual("gl-disable", environ["GDK_DEBUG"])
+        self.assertEqual("gl-disable", environ["GDK_DEBUG"])
+
+    def test_restored_after_an_error(self) -> None:
+        environ = {"GSK_RENDERER": "cairo"}
+        with self.assertRaises(ImportError), gl_off.while_gtk_opens(environ):
+            raise ImportError("no GTK")
+        self.assertNotIn("GDK_DEBUG", environ)
+
+    def test_os_environ_by_default(self) -> None:
+        with mock.patch.dict(os.environ, {"GSK_RENDERER": "cairo"}, clear=False):
+            os.environ.pop("GDK_DEBUG", None)
+            with gl_off.while_gtk_opens():
+                self.assertEqual("gl-disable", os.environ["GDK_DEBUG"])
+            self.assertNotIn("GDK_DEBUG", os.environ)
+
+    def test_every_window_opens_gtk_inside_it(self) -> None:
+        """The import that opens the display (Gtk, or Adw, which imports Gtk) is inside while_gtk_opens(), after the
+        renderer was chosen."""
+
+        programs = (
+            (SHARE / "driver-check/caramos_driver_check/app.py", "def open_window()"),
+            (SHARE / "driver-check/caramos_driver_check/help_app.py", "def main("),
+            (SHARE / "lab/caramos_lab/app.py", "def open_window()"),
+            (SHARE / "unicode/caramos_unicode/app.py", "def open_window("),
+            (SHARE / "windows-transfer/caramos_transfer/app.py", "def open_window("),
+            (LIB / "caramos_ota_notifier/ui.py", "def import_gtk("),
+            (LIB / "caramos_ota/notices_window.py", "def show("),
+        )
+        for path, function in programs:
+            with self.subTest(str(path.relative_to(ROOT))):
+                source = path.read_text(encoding="utf-8")
+                body = source[source.index(function):]
+                end = re.search(r"\n(def |class )", body[1:])
+                body = body[:end.start() + 1] if end else body
+                opening = re.search(r"\n( *)from gi\.repository import [^\n]*\b(Gtk|Adw)\b", body)
+                self.assertIsNotNone(opening)
+                guard = body.index("with gl_off.while_gtk_opens():")
+                self.assertLess(body.index("session_env.remember()"), body.index("gtk_renderer.apply()"))
+                self.assertLess(body.index("gtk_renderer.apply()"), guard)
+                self.assertLess(guard, opening.start())
+                guard_indent = guard - body.rindex("\n", 0, guard) - 1
+                self.assertGreater(len(opening.group(1)), guard_indent)
+
+    def test_the_package_s_copy_matches_the_app_center_s_rule(self) -> None:
+        source = (LIB / "caramos_ota/gl_off.py").read_text(encoding="utf-8")
+        self.assertIn('FLAG = "gl-disable"', source)
+        self.assertIn('environ.get("GSK_RENDERER") != "cairo"', source)
+
+
+if __name__ == "__main__":
+    unittest.main()

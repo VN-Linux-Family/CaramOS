@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from functools import cmp_to_key
 
-from caramos_ota_update.desktop import applies, current_desktop
+from caramos_ota_update.desktop import applies_here, current_desktop
 from caramos_ota_update.ledger import applied_ids, bootstrap_ledger
 from caramos_ota_update.registry import (
     MigrationDescriptor,
@@ -103,7 +103,7 @@ def _manifest_from_descriptors(
     # Notes of migrations for another desktop (Cinnamon's panel on the Xfce edition) are not shown: the runner
     # skips those migrations here.
     desktop = current_desktop()
-    shown = [item for item in descriptors if applies(item.desktops, desktop)]
+    shown = [item for item in descriptors if applies_here(item, desktop)]
     # This version's own notes (release_metadata: a hotfix of CaramOS's programs), when the update brings it.
     own = target_version == PRODUCT_VERSION and bool(RELEASE_NOTES_VI)
     if not shown:

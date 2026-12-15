@@ -10,7 +10,7 @@ from caramos_ota.constants import RELEASE_FILE
 from caramos_ota.i18n import _, localized, prefers_vietnamese
 from caramos_ota.manifest import manifest_for_plan, resolve_update_plan, version_entries, version_only_update
 from caramos_ota.models import ReleaseInfo
-from caramos_ota_update.desktop import applies
+from caramos_ota_update.desktop import applies_here
 from caramos_ota_update.registry import version_lt
 
 from .constants import STATE_FILE
@@ -218,7 +218,7 @@ def resolve_available_update_now() -> tuple[dict[str, Any] | None, dict[str, str
             "description_en": item.summary_en,
         }
         for item in plan.migrations
-        if applies(item.desktops)
+        if applies_here(item)
     ]
     if not packages:
         if not version_lt(release_info.version, plan.target_version):

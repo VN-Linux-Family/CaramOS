@@ -21,14 +21,14 @@ usr/share/locale (a copy made for a VM) uses those.
 
 Options:
     --size WxH            window size instead of the default one
-    --geometry-file PATH  write where the window is drawn (x, y, width, height on the screen), for screenshots
     --locale-dir DIR      compiled catalogs to use (DIR/vi/LC_MESSAGES/caramos-ota.mo)
+
+ADW_DEBUG_COLOR_SCHEME=prefer-dark in the environment shows the dark style.
 """
 
 from __future__ import annotations
 
 import argparse
-import json
 import os
 import shutil
 import subprocess
@@ -142,18 +142,6 @@ def log_text(update_info: dict, *, failed: bool = False) -> list[str]:
     return lines + (FAILURE_LINES if failed else [])
 
 
-def write_geometry(window, path: str) -> bool:
-    """The drawn part of the window (header bar and pages, no shadow), in screen pixels."""
-
-    header, child = window.get_titlebar(), window.get_child()
-    origin = window.get_window().get_origin()
-    x, y = header.translate_coordinates(window, 0, 0)
-    bottom = child.translate_coordinates(window, 0, child.get_allocated_height())[1]
-    geometry = {"x": origin.x + x, "y": origin.y + y, "width": header.get_allocated_width(), "height": bottom - y}
-    Path(path).write_text(json.dumps(geometry), encoding="utf-8")
-    return False
-
-
 def pretend_toggle(GLib):
     """A stand-in for the pkexec helper of the Automatic updates switch: the setting follows a second later."""
 
@@ -198,7 +186,6 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("page", nargs="?", default="update", choices=PAGES)
     parser.add_argument("outcome", nargs="?", default="done", choices=OUTCOMES, help="demo only")
     parser.add_argument("--size", help="window size, e.g. 380x360")
-    parser.add_argument("--geometry-file")
     parser.add_argument("--locale-dir")
     args = parser.parse_args(argv)
 
@@ -207,7 +194,7 @@ def main(argv: list[str] | None = None) -> int:
     from caramos_ota_notifier import app, ui
 
     Gtk, _gdk, GLib = ui.import_gtk()
-    quit_loop = lambda *_args: Gtk.main_quit()   # noqa: E731
+    loop = GLib.MainLoop()
     update = sample_update()
     switch = ui.AutoUpdateSwitch(enabled=True, on_toggle=pretend_toggle(GLib))
 
@@ -216,10 +203,10 @@ def main(argv: list[str] | None = None) -> int:
         app.problem.help_available = lambda: True
         app.problem.ask_for_help = lambda detail, info: print("Ask for help pressed; the log has", len(detail), "characters")
         controller = app.UpdateWindowController(Gtk, GLib, update, {"current_version": "1.3.11"})
-        window = controller.window
+        window, loop = controller.window, controller.loop
     else:
         window, stack = ui.build_update_window()
-        window.connect("destroy", quit_loop)
+        window.connect("destroy", lambda *_args: loop.quit())
         close = window.destroy
         if args.page in ("update", "security", "same-version", "version-only"):
             info = {
@@ -234,7 +221,7 @@ def main(argv: list[str] | None = None) -> int:
             page = ui.build_update_page(update, lambda: print("Update pressed"), close, auto_update=switch)
         elif args.page in ("auto-updated", "auto-restart"):
             page = ui.build_auto_updated_page(auto_result(update, "done", restart=args.page == "auto-restart"), close,
-                                              auto_update=switch)
+                                              auto_update=switch, on_restart=lambda: print("Restart pressed"))
         elif args.page == "auto-failed":
             result = auto_result(update, "failed")
             page = ui.build_result_page(app.FAILED, app.auto_update_ui.failure_detail(result), close,
@@ -264,11 +251,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.size:
         width, height = (int(value) for value in args.size.lower().split("x"))
-        window.resize(width, height)
-    window.show_all()
-    if args.geometry_file:
-        GLib.timeout_add(800, write_geometry, window, args.geometry_file)
-    Gtk.main()
+        window.set_default_size(width, height)
+    window.present()
+    loop.run()
     return 0
 
 

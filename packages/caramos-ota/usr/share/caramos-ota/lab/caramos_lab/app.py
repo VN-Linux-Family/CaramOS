@@ -262,7 +262,7 @@ def build_window(app):
             section(box, _("This computer"))
             leave = Adw.PreferencesGroup()
             leave.add(chevron_row(_("Stop being the teacher's computer"),
-                                  _("{software} stops on this computer. You can set it up again later.").format(
+                                  _("{software} stops on your computer. You can set it up again later.").format(
                                       software=software),
                                   lambda: self.confirm_leave(state)))
             box.append(leave)
@@ -279,7 +279,7 @@ def build_window(app):
             intro(box, _("This is a student's computer of “{room}”, paired with the teacher's computer {name} "
                          "({host}).").format(room=state.get("room", ""), name=teacher.get("name", ""),
                                              host=teacher.get("host", "")))
-            note = label(_("While it is in the lab, this computer does not lock, sleep or turn its screen off by "
+            note = label(_("While it is in the lab, your computer does not lock, sleep or turn its screen off by "
                            "itself, so that the teacher always sees it."), "dim-label")
             note.set_margin_top(8)
             box.append(note)
@@ -288,7 +288,7 @@ def build_window(app):
             group.add(chevron_row(_("Pair again"), _("When the teacher's computer changed or was set up again."),
                                   self.student_find))
             group.add(chevron_row(_("Leave the computer lab"),
-                                  _("{software} stops on this computer, and it locks and sleeps by itself as "
+                                  _("{software} stops on your computer, and it locks and sleeps by itself as "
                                     "before.").format(software=software),
                                   lambda: self.confirm_leave(state)))
             box.append(group)
@@ -301,14 +301,14 @@ def build_window(app):
             software = backend_name(backend)
             if state.get("role") == TEACHER:
                 heading = _("Stop being the teacher's computer?")
-                body = (_("{software} stops on this computer and its key is deleted: if you set it up again, the "
+                body = (_("{software} stops on your computer and its key is deleted: if you set it up again, the "
                           "students' computers have to pair again.") if backend == VEYON else
-                        _("{software} stops on this computer. You can set it up again later.")).format(
+                        _("{software} stops on your computer. You can set it up again later.")).format(
                     software=software)
                 action = _("Stop being the teacher's computer")
             else:
                 heading = _("Leave the computer lab?")
-                body = _("{software} stops on this computer and it leaves “{room}”. You can pair it again "
+                body = _("{software} stops on your computer and it leaves “{room}”. You can pair it again "
                          "later.").format(software=software, room=state.get("room", ""))
                 action = _("Leave the computer lab")
             dialog = Adw.MessageDialog(transient_for=self, heading=heading, body=body)
@@ -327,12 +327,12 @@ def build_window(app):
             threading.Thread(target=awake.restore, daemon=True).start()
             software = backend_name(state.get("backend", VEYON))
             if state.get("role") == STUDENT:
-                description = _("{software} no longer runs on this computer, and it locks and sleeps by itself as "
+                description = _("{software} no longer runs on your computer, and it locks and sleeps by itself as "
                                 "before.").format(software=software)
             else:
-                description = _("{software} no longer runs on this computer. You can set it up again at any "
+                description = _("{software} no longer runs on your computer. You can set it up again at any "
                                 "time.").format(software=software)
-            status = status_page("emblem-ok-symbolic", _("This computer left the computer lab"), description,
+            status = status_page("emblem-ok-symbolic", _("Your computer left the computer lab"), description,
                                  [button(_("Done"), self.show_home, primary=True)])
             self.nav.replace([self.page(_("Computer Lab"), status, "left", can_pop=False)])
 
@@ -417,7 +417,7 @@ def build_window(app):
         def teacher_setup(self) -> None:
             box = content_box()
             box.append(label(_("Teacher's computer"), "page-title"))
-            box.append(label(_("The students' computers find this computer by the room's name.")))
+            box.append(label(_("The students' computers find the teacher's computer by the room's name.")))
             name = Adw.PreferencesGroup(margin_top=16)
             room = Adw.EntryRow(title=_("Room name"), text=default_room())
             name.add(room)
@@ -457,7 +457,7 @@ def build_window(app):
                                 lambda _event: self.teacher_ready())
 
             room.connect("entry-activated", start)
-            go = button(_("Set up this computer"), start, primary=True)
+            go = button(_("Set up as the teacher's computer"), start, primary=True)
             self.push(self.page(_("Teacher's computer"), scrolled(box), "teacher-setup", bar=self.bar(hint, [go])))
 
         def teacher_ready(self) -> None:
@@ -469,7 +469,7 @@ def build_window(app):
             backend, room = state.get("backend", VEYON), state.get("room", default_room())
             key = system.teacher_key(backend)
             if key is None:
-                self.toast(_("The teacher's key is missing: set this computer up again."))
+                self.toast(_("The teacher's key is missing: set it up again."))
                 return
             box = content_box()
             box.append(label(_("Pair students' computers"), "page-title"))
@@ -478,7 +478,7 @@ def build_window(app):
             code = label(pairing.spaced(pairing.pairing_code(key)), "caramos-lab-code")
             code.set_margin_top(8)
             box.append(code)
-            box.append(label(_("This computer is {name}, at {address}.").format(
+            box.append(label(_("Your computer is {name}, at {address}.").format(
                 name=system.hostname(), address=system.local_ip() or "?"), "dim-label"))
             section(box, _("Paired computers"))
             group = Adw.PreferencesGroup()
@@ -717,7 +717,7 @@ def build_window(app):
             def done(ok: bool) -> bool:
                 software = backend_name(teacher.backend)
                 if ok or teacher.backend == EPOPTES:
-                    status = status_page("emblem-ok-symbolic", _("This computer is in “{room}”").format(
+                    status = status_page("emblem-ok-symbolic", _("Your computer is in “{room}”").format(
                         room=teacher.room),
                         _("The teacher can see it now in {software}. While it is in the lab, it does not lock, sleep "
                           "or turn its screen off by itself.").format(software=software),
@@ -738,14 +738,16 @@ def build_window(app):
 
 
 def open_window() -> int:
-    from caramos_ota import adw_style, gtk_renderer
+    from caramos_ota import adw_style, gl_off, gtk_renderer, session_env
 
-    gtk_renderer.apply()  # cairo where OpenGL would run on the CPU
-    import gi
+    session_env.remember()  # for the programs these windows start
+    gtk_renderer.apply()  # cairo without a graphics card driver or with 8 GB of memory or less
+    with gl_off.while_gtk_opens():   # and then no OpenGL in memory either
+        import gi
 
-    gi.require_version("Gtk", "4.0")
-    gi.require_version("Adw", "1")
-    from gi.repository import Adw, Gdk, GLib, Gtk
+        gi.require_version("Gtk", "4.0")
+        gi.require_version("Adw", "1")
+        from gi.repository import Adw, Gdk, GLib, Gtk
 
     GLib.set_prgname("caramos-lab")
     GLib.set_application_name(_("Computer Lab"))

@@ -1,0 +1,29 @@
+Description: PortalSessionTest: skip onlyRegistrationStartsPortal without D-Bus activation
+ PortalSessionTestWithoutActivation runs PortalSessionTest on a bus that cannot
+ start the portal. onlyRegistrationStartsPortal() needs that and calls
+ skipWithoutActivation(), whose QSKIP returns only from that helper with Qt 6.4
+ (Ubuntu 24.04): the test went on, stopped the portal, could not start it again
+ and left goneInstanceFailsPendingStart() and
+ goneInstanceFailsUnansweredCallOnce() without a portal, so three tests failed
+ and the build stopped (Veyon 4.11.7, whose tests added this variant). Skip in
+ the test function itself.
+Author: Vietnam Linux Family <developer@vietnamlinuxfamily.net>
+Forwarded: no
+Last-Update: 2026-12-12
+
+--- a/tests/unit/PortalSessionTest.cpp
++++ b/tests/unit/PortalSessionTest.cpp
+@@ -1007,7 +1007,12 @@
+ 	// Register() as its first call
+ 	void onlyRegistrationStartsPortal()
+ 	{
+-		skipWithoutActivation();
++		// QSKIP in the test function itself: with Qt 6.4 a QSKIP in skipWithoutActivation() only returns from
++		// that helper, and this test went on, stopped the portal and left the next tests without one
++		if (qEnvironmentVariableIsSet("VEYON_TEST_WITHOUT_PORTAL_ACTIVATION"))
++		{
++			QSKIP("the bus can't start the portal");
++		}
+ 
+ 		failOnAppIdWarning();
+ 

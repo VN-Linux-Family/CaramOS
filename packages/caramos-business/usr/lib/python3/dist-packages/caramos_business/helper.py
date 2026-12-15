@@ -117,8 +117,8 @@ def set_role(value: str) -> dict[str, Any]:
         raise HelperError(_("Unknown role."))
     current = role()
     if current and current != value:
-        raise HelperError(_("This machine is the admin machine already.") if current == ADMIN else
-                          _("This machine is an employee machine already: leave the admin machine first."))
+        raise HelperError(_("Your machine is the admin machine already.") if current == ADMIN else
+                          _("Your machine is an employee machine already: leave the admin machine first."))
     if value == ADMIN:
         HANDED_OVER.unlink(missing_ok=True)  # an old handover must not stop the new server (PROTOCOL.md part 4)
         ensure_admin()
@@ -126,7 +126,7 @@ def set_role(value: str) -> dict[str, Any]:
         write_atomic(ROLE_FILE, b"admin\n")
         systemctl("enable", SERVER_UNIT)
         systemctl("restart", SERVER_UNIT)
-        audit("role", _("This machine became the admin machine."))
+        audit("role", _("Became the admin machine."))
     else:
         HANDED_OVER.unlink(missing_ok=True)
         open_firewall(EMPLOYEE)
@@ -136,8 +136,8 @@ def set_role(value: str) -> dict[str, Any]:
 
 def need(value: str) -> None:
     if role() != value:
-        raise HelperError(_("This machine is not the admin machine.") if value == ADMIN else
-                          _("This machine is not an employee machine."))
+        raise HelperError(_("Your machine is not the admin machine.") if value == ADMIN else
+                          _("Your machine is not an employee machine."))
     if value == ADMIN:  # an admin from 0.1 gets the box key and the folder's group here
         ensure_admin()
 
@@ -214,7 +214,7 @@ def take_over(ip: str, code: str) -> dict[str, Any]:
     write_atomic(ROLE_FILE, b"admin\n")
     systemctl("enable", SERVER_UNIT)
     systemctl("restart", SERVER_UNIT)
-    audit("handover", _("This machine took over as the admin machine from %s.") % result["admin_name"],
+    audit("handover", _("Took over as the admin machine from %s.") % result["admin_name"],
           handover="took over", old=result["admin_name"])
     return {"role": ADMIN, "admin_name": result["admin_name"]}
 
@@ -234,7 +234,7 @@ def approve(machine_id: str) -> dict[str, Any]:
     with locked(ADMIN_STATE):
         entry = admin.approve_machine(machine_id, ADMIN_STATE)
         if entry is None:
-            raise HelperError(_("This machine is not waiting for approval."))
+            raise HelperError(_("The machine you chose is not waiting for approval any more."))
         name = admin.machine_name({machine_id: entry}, machine_id)
         department = entry.get("department")
         current = admin.read_policy(ADMIN_STATE)
@@ -253,7 +253,7 @@ def reject(machine_id: str) -> dict[str, Any]:
     with locked(ADMIN_STATE):
         entry = admin.reject_machine(machine_id, ADMIN_STATE)
         if entry is None:
-            raise HelperError(_("This machine is not waiting for approval."))
+            raise HelperError(_("The machine you chose is not waiting for approval any more."))
         name = admin.machine_name({machine_id: entry}, machine_id)
         audit("reject", _("%s was turned away.") % name, machine_id=machine_id, name=name)
     return {}
@@ -267,7 +267,7 @@ def admin_address() -> str:
     except OSError:
         ip = ""
     if not ip or ip.startswith("127."):
-        raise HelperError(_("This machine has no network address: connect it to the company's network first."))
+        raise HelperError(_("Your machine has no network address: connect it to the company's network first."))
     return ip
 
 
@@ -695,7 +695,7 @@ def restore(source: str, stdin: str) -> dict[str, Any]:
     write_atomic(ROLE_FILE, b"admin\n")
     systemctl("enable", SERVER_UNIT)
     systemctl("restart", SERVER_UNIT)
-    audit("restore", _("This machine took over as the admin machine from a backup."))
+    audit("restore", _("Took over as the admin machine from a backup."))
     return {"role": ADMIN}
 
 
@@ -731,7 +731,7 @@ def write_pairing(config: dict[str, str], box_private: bytes, state: str, start:
 
 def pair(ip: str, code: str) -> dict[str, Any]:
     if role() not in (None, EMPLOYEE):
-        raise HelperError(_("This machine is the admin machine already."))
+        raise HelperError(_("Your machine is the admin machine already."))
     try:
         socket.inet_aton(ip)
     except OSError as exc:
@@ -771,7 +771,7 @@ def pair_with_file(data: dict[str, Any]) -> dict[str, Any]:
 
 def pair_file(source: str) -> dict[str, Any]:
     if role() not in (None, EMPLOYEE):
-        raise HelperError(_("This machine is the admin machine already."))
+        raise HelperError(_("Your machine is the admin machine already."))
     return pair_with_file(read_enroll_file(file_arg(source)))
 
 
@@ -790,7 +790,7 @@ def prepare_image(stdin: str) -> dict[str, Any]:
     (pairing, machine id, SSH host keys) and, with an enrolment file, enrols each copy at its first boot."""
 
     if role() not in (None, EMPLOYEE):
-        raise HelperError(_("This machine is the admin machine already."))
+        raise HelperError(_("Your machine is the admin machine already."))
     if frozen():
         raise HelperError(_("Turn off freezing first."))
     request = read_object(stdin) if stdin.strip() else {}

@@ -73,13 +73,14 @@ class DriverCheckPackagingTests(unittest.TestCase):
         self.assertIn("HardwareSettings", entry["Categories"])
 
     def test_own_icon_everywhere(self) -> None:
-        """The icon with the CaramOS starfruit, for the menu, the login check, its notifications and the window."""
+        """Its own icon, on the plate the CaramOS apps share, for the menu, the login check, its notifications and the
+        window."""
 
         icon = "usr/share/icons/hicolor/scalable/apps/caramos-driver-check.svg"
         self.assertIn(f"{icon} usr/share/icons/hicolor/scalable/apps/\n",
                       (ROOT / "debian/install").read_text(encoding="utf-8"))
         ElementTree.parse(ROOT / icon)   # well-formed, so the icon theme can draw it
-        self.assertIn('fill="#f9a825"', (ROOT / icon).read_text(encoding="utf-8"))   # the logo's orange
+        self.assertIn('stop-color="#3f95a6"', (ROOT / icon).read_text(encoding="utf-8"))   # the teal plate
         for path in ("usr/share/applications/caramos-driver-check.desktop",
                      "etc/xdg/autostart/caramos-driver-check.desktop"):
             self.assertEqual("caramos-driver-check", desktop_entry(ROOT / path)["Icon"], path)
@@ -123,6 +124,20 @@ class DriverCheckPackagingTests(unittest.TestCase):
         self.assertIn("find usr/lib/python3/dist-packages usr/share/caramos-ota/driver-check -name '*.py'", testkit)
         # No bytecode may end up in the .deb.
         self.assertIn("find usr/share/caramos-ota/driver-check -name __pycache__", testkit)
+
+    def test_text_boxes_keep_their_round_corners(self) -> None:
+        """The frame paints the message box and the log preview: a text view's own square background covered the
+        corners of the frame's rounded outline (ticket H-1269)."""
+
+        css = (APP / "style.css").read_text(encoding="utf-8")
+        for frame in ("help-message-frame", "log-scroll"):
+            rule = re.search(r"\." + frame + r" \{([^}]*)\}", css)
+            self.assertIsNotNone(rule, frame)
+            self.assertIn("border-radius:", rule.group(1))
+            self.assertIn("background-color: @view_bg_color;", rule.group(1))
+            for view in (f".{frame} > textview", f".{frame} > textview > text"):
+                transparent = re.search(re.escape(view) + r"[^{]*\{\s*background-color: transparent;\s*\}", css)
+                self.assertIsNotNone(transparent, view)
 
 
 if __name__ == "__main__":

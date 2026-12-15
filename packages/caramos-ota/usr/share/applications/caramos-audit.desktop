@@ -1,4 +1,6 @@
 [Desktop Entry]
+# A support tool: someone helping a user asks them to run caramos-ota-audit. Users report problems through
+# Góp ý & hỗ trợ (caramos-help), so this entry stays out of the Start Menu and its search.
 Type=Application
 Name=CaramOS Audit
 Name[vi]=CaramOS Audit — Thu thập báo cáo lỗi
@@ -10,3 +12,4 @@ Terminal=false
 Categories=System;Utility;
 Keywords=CaramOS;Audit;Bug;Hardware;Báo lỗi;Phần cứng;
 StartupNotify=true
+NoDisplay=true

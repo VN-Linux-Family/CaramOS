@@ -5,11 +5,11 @@ Description: Build LinuxKeyboardMappingTest with the system's libfakekey
  as the fallback when there is no system libfakekey.
 Author: Vietnam Linux Family <developer@vietnamlinuxfamily.net>
 Forwarded: no
-Last-Update: 2026-11-26
+Last-Update: 2026-12-12
 
 --- a/tests/unit/CMakeLists.txt
 +++ b/tests/unit/CMakeLists.txt
-@@ -6,15 +6,28 @@
+@@ -41,15 +41,28 @@
  	# LinuxKeyboardMappingTest: tests keysym → linux keycode mapping tables
  	# and UTF-8 → linux keycode conversion.
  	#

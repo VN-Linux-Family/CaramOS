@@ -535,9 +535,9 @@ class MachineDetail(Page):
         combo.connect("notify::selected", department_chosen)
         department.add(combo)
         self.body.append(department)
-        self.settings_group = common.group(_("Settings in effect"), _("What this machine has from the last save, and "
-                                                                      "where it comes from. Open one to give this "
-                                                                      "machine its own."))
+        self.settings_group = common.group(_("Settings in effect"), _(
+            "What %s has from the last save, and where it comes from. Open one to give it its own.")
+            % ctx.machine_name(machine_id))
         self.settings_rows = common.Rows(self.settings_group)
         self.body.append(self.settings_group)
         # Its own box, built again after each save: the history and the leaver steps show what was just saved.
@@ -575,7 +575,7 @@ class MachineDetail(Page):
     def refresh(self, force: bool = False) -> None:
         if self.machine_id not in self.ctx.machines:
             self.clear()
-            self.body.append(common.status_page("computer-symbolic", _("This machine is no longer in the company")))
+            self.body.append(common.status_page("computer-symbolic", _("The machine is no longer in the company")))
             self.built = False
             return
         if not self.built or force:
@@ -647,7 +647,7 @@ class MachineDetail(Page):
                 subtitle = _("Not on.")
             else:
                 source = sources.get(section, COMPANY)
-                origin = _("From the company.") if source == COMPANY else _("This machine's own.") \
+                origin = _("From the company.") if source == COMPANY else _("Its own setting.") \
                     if source.startswith("machine:") else _("From department %s.") % self.ctx.scope_title(source)
                 subtitle = f"{summaries.summary(section, effective[section])} {origin}"
             row = common.row(title, subtitle, activatable=True)
@@ -681,7 +681,7 @@ class MachineDetail(Page):
                 target.add(common.row(_("The machine has not sent its inventory yet"),
                                       _("It sends it when it starts. Press Take inventory again to ask now.")))
             else:
-                row = common.row(_("No inventory: the automatic inventory is not on for this machine"),
+                row = common.row(_("No inventory: the automatic inventory is off for the machine"),
                                  _("Turn it on to see its hardware, serial number, disks and apps here and in the "
                                    "asset list."))
                 target.add(row)
@@ -696,7 +696,7 @@ class MachineDetail(Page):
 
     def take_inventory(self) -> None:
         if not self.ctx.effective(self.machine_id).get("inventory"):
-            self.ctx.toast(_("The automatic inventory is not on for this machine: turn it on first."), 6)
+            self.ctx.toast(_("The automatic inventory is off for the machine: turn it on first."), 6)
             return
         self.actions.run("inventory")
 

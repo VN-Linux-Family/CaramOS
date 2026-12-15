@@ -33,8 +33,9 @@
     </defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/usr/share/caramos-ota/check/caramos-ota-check-helper</annotate>
   </action>
-  <!-- The Update Center's "Automatic updates" switch (caramos_ota.auto_update): only an administrator turns it on or off.
-       _keep so turning it back at once does not ask again. -->
+  <!-- The Update Center's "Automatic updates" and "Install system fixes automatically" switches
+       (caramos_ota.auto_update, caramos_ota.system_update): only an administrator turns them on or off. _keep so
+       flipping both switches or turning one back at once does not ask again. -->
   <action id="net.vietnamlinuxfamily.caramos-ota.auto-update">
     <description>Turn automatic CaramOS updates on or off</description>
     <description xml:lang="vi">Bật hoặc tắt tự động cập nhật CaramOS</description>
@@ -83,8 +84,8 @@
   <action id="net.vietnamlinuxfamily.caramos-ota.lab">
     <description>Set up the computer lab (Veyon, Epoptes)</description>
     <description xml:lang="vi">Thiết lập phòng máy (Veyon, Epoptes)</description>
-    <message>Authentication is required to set up this computer for the computer lab</message>
-    <message xml:lang="vi">Cần xác thực để thiết lập máy này cho phòng máy</message>
+    <message>Authentication is required to set up the computer lab</message>
+    <message xml:lang="vi">Cần xác thực để thiết lập phòng máy</message>
     <icon_name>applications-education</icon_name>
     <defaults>
       <allow_any>no</allow_any>

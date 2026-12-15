@@ -66,7 +66,7 @@ def make_payload(etc: Path, state: Path, k_data: bytes, transcript: bytes, targe
     AES-256-GCM under k_data, with the transcript as associated data; the file is the nonce, then the ciphertext."""
 
     if not (etc / "admin-key.pem").is_file():
-        raise TransferError(_("This machine has no admin key to hand over."))
+        raise TransferError(_("Your machine has no admin key to hand over."))
     nonce = os.urandom(NONCE_SIZE)
     blob = nonce + AESGCM(k_data).encrypt(nonce, backup.make_tar(etc, state), transcript)
     staging = target.with_name(f".{target.name}.new")

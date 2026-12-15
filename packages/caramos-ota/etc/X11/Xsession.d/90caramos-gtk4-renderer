@@ -1,0 +1,28 @@
+# This file is sourced by Xsession(5), not executed.
+# CaramOS: GTK 4 programs draw with OpenGL. On a computer without a graphics card driver the CPU runs OpenGL itself
+# (llvmpipe) and that drawing is the heavy part. With System Monitor's graphs open the computer was busy 1.14-1.25 CPUs
+# with OpenGL and 0.97 with cairo, GTK's own software renderer (System Monitor itself 11-16% of a CPU, 5% with cairo),
+# and a GTK 4 window took 38-50 MB less memory with cairo (4 GB VM, 2026-12-13). So cairo for every GTK 4 program
+# of the session where no graphics card has an Intel, AMD or NVIDIA driver (the rule of caramos_ota/gtk_renderer.py),
+# before 95dbus_update-activation-env hands the variables to D-Bus and systemd. A GSK_RENDERER set before (in
+# /etc/environment or ~/.profile) stays. CARAMOS_GSK_RENDERER says it was CaramOS's choice. Flatpak programs that show
+# OpenGL content (video players) get GTK's own renderer back (caramos_ota/opengl_apps.py).
+if [ -z "${GSK_RENDERER+set}" ]; then
+  _caramos_gpu=
+  for _caramos_card in /sys/class/drm/card*; do
+    case "${_caramos_card##*/}" in
+      card | card*[!0-9]*) continue ;;
+    esac
+    [ -e "$_caramos_card/device/driver" ] || continue
+    _caramos_driver=$(readlink -f "$_caramos_card/device/driver") || continue
+    case "${_caramos_driver##*/}" in
+      i915 | xe | amdgpu | radeon | nouveau | nvidia) _caramos_gpu=1 ;;
+    esac
+  done
+  if [ -z "$_caramos_gpu" ]; then
+    GSK_RENDERER=cairo
+    CARAMOS_GSK_RENDERER=cairo
+    export GSK_RENDERER CARAMOS_GSK_RENDERER
+  fi
+  unset _caramos_gpu _caramos_card _caramos_driver
+fi

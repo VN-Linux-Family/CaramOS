@@ -31,6 +31,8 @@ CINNAMON_ONLY = {
     "20261203100000_start_menu_search",
     "20261210120000_nemo_menu_spaces",
     "20261211160000_look_extension_for_everyone",
+    "20261212160000_theme_setup_first_login_only",
+    "20261215100000_taskbar_apps_keep_their_room",
     "v1_0_7", "v1_0_8", "v1_0_10",
 }
 XFCE_ONLY = {"20261118090100_xfce_wallpapers", "20261119100200_lighten_xfce_session",
@@ -38,9 +40,11 @@ XFCE_ONLY = {"20261118090100_xfce_wallpapers", "20261119100200_lighten_xfce_sess
              "20261120100500_xfce_round_menus", "20261124100100_xfce_super_d_super_e",
              "20261124100300_xfce_event_sounds", "20261126200100_xfce_notifications_bottom_right",
              "20261203110000_xfce_panel_first_start", "20261205100200_xfce_timed_screenshot",
-             "20261210200000_whisker_favourites_fallback", "20261211140000_xfce_file_dialogs_fit"}
+             "20261210200000_whisker_favourites_fallback", "20261211140000_xfce_file_dialogs_fit",
+             "20261213200000_xfce_windows_open_centred", "20261214100000_xfce_plugins_in_panel"}
 # Migrations that run on both editions although their code talks about Cinnamon, and why that is right on Xfce.
 SHARED_ON_PURPOSE = {
+    "20261213170000_hide_mint_update": "Update Manager starts on both; one autostart override per desktop's xdg folder",
     "20260808090000_restore_power_profiles_daemon": "power-profiles-daemon is a system service, not part of Cinnamon",
     "20261010120100_lighten_desktop_session": "its Cinnamon overrides go to /etc/xdg/xdg-cinnamon, which Xfce never reads",
     "20261022120000_start_fcitx_at_login": "Fcitx starts at login on both; it only looks for a running Cinnamon session",
@@ -63,6 +67,16 @@ SHARED_ON_PURPOSE = {
                                                        "editions; the Cinnamon dates come with the package",
     "20261210190000_login_names_readable": "slick-greeter is the login screen of both editions (and of a locked Xfce "
                                            "session)",
+    "20261213200100_login_list_readable": "slick-greeter is the login screen of both editions (and of a locked Xfce "
+                                          "session)",
+    "20261215100100_login_back_button_visible": "slick-greeter is the login screen of both editions (and of a locked "
+                                                "Xfce session)",
+    "20261215120000_start_menu_keeps_typing": "the input method, its menu entries and Mint's remove program are the "
+                                              "same on both editions; only Cinnamon's menu has Uninstall",
+    "20261215130000_smooth_busy_cursor": "both editions use Bibata-Modern-Classic; the migration changes Cinnamon's or "
+                                         "Xfce's settings by the edition",
+    "20261215140000_hide_software_manager": "Software Manager is in the menu of both editions; the hidden copy works "
+                                            "for Cinnamon's menu and Whisker alike",
     "20261124140000_show_trash_on_desktop": "the Trash on the desktop of both: nemo-desktop's setting or xfdesktop's, "
                                             "by the desktop it runs on",
     "20261124170000_tray_icons_follow_theme": "Lotus and the Tela icon themes are the same on both editions; each "

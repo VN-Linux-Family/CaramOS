@@ -1,8 +1,7 @@
 """Widget helpers shared by the pages of CaramOS Doanh nghiệp.
 
-The look follows CaramOS's design rules (DESIGN.md in the CaramOS repository): libadwaita's header bars, surfaces and
-boxed lists, the forest green accent as the only colour, two font weights, sentences instead of chips. Rows show
-user data as plain text, never as markup."""
+The look is Customize's (caramos-looks): libadwaita's header bars, surfaces and boxed lists, the system's accent
+colour, sentences instead of chips. Rows show user data as plain text, never as markup."""
 
 from __future__ import annotations
 
@@ -20,7 +19,6 @@ from gi.repository import Adw, Gdk, Gio, GLib, GObject, Graphene, Gtk, Pango  # 
 from .. import DATA  # noqa: E402
 from ..i18n import _  # noqa: E402
 
-LOGO = Path("/usr/share/pixmaps/caramos-logo.png")
 APP_ID = "net.vietnamlinuxfamily.caramos.Business"
 # The app's icon (usr/share/icons/hicolor/scalable/apps): a briefcase with the CaramOS starfruit, as Driver Check has.
 ICON = "caramos-business"
@@ -180,7 +178,9 @@ def status_page(icon: str, title: str, description: str = "", *buttons: Gtk.Widg
 
 
 def logo(size: int) -> Gtk.Image:
-    image = Gtk.Image.new_from_file(str(LOGO)) if LOGO.is_file() else Gtk.Image.new_from_icon_name(ICON)
+    """The app's own icon for the intro of a first page (DESIGN.md), the one the menu and the taskbar show."""
+
+    image = Gtk.Image.new_from_icon_name(ICON)
     image.set_pixel_size(size)
     image.set_valign(Gtk.Align.START)
     return image
@@ -339,8 +339,11 @@ def scrolled(child: Gtk.Widget) -> Gtk.ScrolledWindow:
     return window
 
 
-def clamp(child: Gtk.Widget, width: int = 760) -> Adw.Clamp:
-    widget = Adw.Clamp(maximum_size=width, tightening_threshold=width - 120)
+def clamp(child: Gtk.Widget, width: int = 1000) -> Adw.Clamp:
+    """The column of a page. Up to 640 px it fills the window; then it grows more slowly, up to 1000 px in a maximized
+    window on a large screen, where 760 px was a strip down the middle (owner, 7/12)."""
+
+    widget = Adw.Clamp(maximum_size=width, tightening_threshold=640)
     widget.set_child(child)
     return widget
 

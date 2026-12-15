@@ -1,8 +1,9 @@
 """The Update Center's side of automatic updates; caramos_ota.auto_update is the system's side.
 
-The switch
-    enabled() reads the setting (no file: on). change() runs caramos-auto-update-helper through pkexec, which asks for
-    an administrator's password, and returns the setting as it is afterwards: unchanged when the window was closed.
+The switches
+    enabled() and system_enabled() read the settings in /etc/caramos-ota/auto-update.conf (absent: on). change() and
+    change_system() run caramos-auto-update-helper through pkexec, which asks for an administrator's password, and
+    return the setting as it is afterwards: unchanged when the window was closed.
 
 The end of an automatic update, for the user of this session
     caramos-ota-auto-update-notify.path, a systemd user unit, runs `caramos-ota-notifier --auto-update-result` when the
@@ -30,13 +31,15 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from caramos_ota import auto_update
+from caramos_ota import auto_update, system_update
 from caramos_ota.i18n import _
 
 from .constants import PKEXEC_COMMAND, STATE_FILE
 
 NOTIFIER = "/usr/bin/caramos-ota-notifier"
-ICON = "caramos-logo"
+ICON = "caramos-update-center"
+# The Update Center's icon as a picture for Xfce's notifications; the CaramOS flower when the SVG cannot be read.
+ICON_FILE = Path("/usr/share/icons/hicolor/scalable/apps/caramos-update-center.svg")
 LOGO_FILE = Path("/usr/share/pixmaps/caramos-logo.png")
 IMAGE_SIZE = 64
 DESKTOP_ENTRY = "caramos-update-center"
@@ -53,7 +56,7 @@ FAILED_NOTIFICATION = "notify-failed"
 FAILED_PAGE = "page-failed"
 
 
-# The switch --------------------------------------------------------------------------------------
+# The switches ------------------------------------------------------------------------------------
 
 
 def enabled() -> bool:
@@ -69,6 +72,22 @@ def change(wanted: bool) -> bool:
     except (OSError, subprocess.SubprocessError):
         pass
     return auto_update.is_enabled()
+
+
+def system_enabled() -> bool:
+    return system_update.is_enabled()
+
+
+def change_system(wanted: bool) -> bool:
+    """Turn background system updates on or off through pkexec; the setting afterwards."""
+
+    try:
+        subprocess.run([PKEXEC_COMMAND, auto_update.HELPER, "system", "on" if wanted else "off"],
+                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                       timeout=HELPER_TIMEOUT, check=False)
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return system_update.is_enabled()
 
 
 def read_state(path: Path = STATE_FILE) -> dict[str, Any]:
@@ -218,8 +237,9 @@ def open_update_center() -> None:
 
 
 def logo_image(size: int = IMAGE_SIZE):
-    """The CaramOS flower as a picture of the size notifications show: the icon theme has it at 512 px only, which
-    xfce4-notifyd draws as it is, over half the screen. None when it cannot be read."""
+    """The Update Center's icon as a picture of the size notifications show (ICON_FILE, else the CaramOS flower of
+    LOGO_FILE): xfce4-notifyd draws a themed icon at the largest size the theme has, over half the screen. None when
+    neither can be read."""
 
     try:
         import gi
@@ -228,10 +248,12 @@ def logo_image(size: int = IMAGE_SIZE):
         from gi.repository import GdkPixbuf, GLib
     except (ImportError, ValueError):
         return None
-    try:
-        return GdkPixbuf.Pixbuf.new_from_file_at_size(str(LOGO_FILE), size, size)
-    except GLib.Error:
-        return None
+    for path in (ICON_FILE, LOGO_FILE):
+        try:
+            return GdkPixbuf.Pixbuf.new_from_file_at_size(str(path), size, size)
+        except GLib.Error:
+            continue
+    return None
 
 
 def show_notification(title: str, body: str, button: str, on_open: Callable[[], Any],

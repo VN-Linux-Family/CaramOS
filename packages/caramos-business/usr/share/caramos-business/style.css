@@ -1,30 +1,10 @@
-/* CaramOS Doanh nghiệp, after CaramOS's design rules (DESIGN.md in the CaramOS repository): libadwaita's own header
- * bars, surfaces and lists, and the forest green accent as the only colour of CaramOS's own. The font is the
- * system's (Be Vietnam Pro): this file only sets sizes and the two weights, 400 and 600.
- * style-dark.css has the dark values and is loaded on top when the system uses a dark style. */
+/* CaramOS Doanh nghiệp, in the look of Customize (caramos-looks), the owner's model for every CaramOS app since
+ * 2026-12-11: libadwaita's own header bars, surfaces, lists, weights and buttons, with the accent colour the person
+ * chose in the system settings; no colour of CaramOS's own. The font is the system's (Be Vietnam Pro): this file
+ * only sets a few sizes and the thin line of the lists.
+ * style-dark.css has the dark line and is loaded on top when the system uses a dark style. */
 
-@define-color accent_bg_color #2b6a44;
-@define-color accent_fg_color #ffffff;
-@define-color accent_color #276140;
 @define-color caramos_line_color rgba(0, 0, 0, 0.09);
-@define-color caramos_security_color #9c6e03;
-
-/* Two weights. libadwaita's titles are 700 to 800 and its buttons bold. */
-.title-1,
-.title-2,
-.title-3,
-.title-4,
-.heading,
-headerbar .title,
-windowtitle .title,
-button {
-  font-weight: 600;
-}
-button.link,
-button.card,
-row button.plain-text {
-  font-weight: inherit;
-}
 
 /* Type scale */
 .page-title {
@@ -87,13 +67,12 @@ statuspage > scrolledwindow > viewport > box > clamp > box > .title {
   font-feature-settings: "tnum";
 }
 
-/* Problems and errors use libadwaita's error colour (DESIGN.md's #c01c28 / #ff7b63); the warning colour is only for
- * security updates. */
+/* Problems and errors use libadwaita's error colour; its warning colour is only for security updates. */
 .problem {
   color: @error_color;
 }
 .security-warning {
-  color: @caramos_security_color;
+  color: @warning_color;
 }
 
 /* Pictures of the wallpaper page. */

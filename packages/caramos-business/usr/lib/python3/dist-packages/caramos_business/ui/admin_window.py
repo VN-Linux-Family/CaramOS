@@ -250,8 +250,8 @@ class AdminView(Adw.Bin):
         self.window = window
         if not self.readable():
             self.set_child(common.toolbar(common.status_page(
-                "dialog-password-symbolic", _("Only this machine's administrators can open this"),
-                _("The company's settings on this machine are kept for the users who can install software on it. "
+                "dialog-password-symbolic", _("Only an administrator account can open this"),
+                _("The company's settings are kept for the accounts that can install software on the computer. "
                   "Log in with such an account."))))
             return
         self.ctx = Context(self)

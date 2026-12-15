@@ -20,10 +20,28 @@ case "$1" in
             # Without waiting: the daily check runs this upgrade itself, and a start that waited for a stop of the
             # check (a shutdown) waited for ever (debian/rules).
             systemctl --no-block start caramos-ota-check.timer || true
+            # Background system updates (caramos_ota/system_update.py): the same, once a day.
+            systemctl enable caramos-ota-system-update.timer || true
+            systemctl --no-block start caramos-ota-system-update.timer || true
         fi
 
         # Files (Nemo): right-click > "Mới" > "Thư mục" from the next login (see the script).
         /usr/share/caramos-ota/nemo-menu/caramos-nemo-menu || true
+
+        # The CaramOS changes to Cinnamon's files (caramos_ota_update/cinnamon_patches.py), here too and not only in
+        # "triggered": when Cinnamon and this package are upgraded in one run, as Linux Mint's Update Manager does,
+        # dpkg drops the trigger that Cinnamon's new files set off and only runs this configure. Cinnamon 6.6.9 then
+        # came without the lunar calendar and the other changes (ticket H-1268). Only the changes of migrations in
+        # the ledger are made, and those already there are left as they are.
+        if [ "${DPKG_ROOT:-/}" = / ]; then
+            python3 -I -m caramos_ota_update.cinnamon_patches || true
+        fi
+
+        # Flathub's video players keep GTK's OpenGL renderer where the session draws GTK 4 with cairo
+        # (/etc/X11/Xsession.d/90caramos-gtk4-renderer, caramos_ota/opengl_apps.py).
+        if [ "${DPKG_ROOT:-/}" = / ]; then
+            python3 -I -m caramos_ota.opengl_apps || true
+        fi
 
         # The office defaults of 1.4.0 and 1.5.0 (see preinst): delete the unchanged /etc/xdg/mimeapps.list that
         # preinst moved aside, and the copy of that list a failed configure left (the .dpkg-new file of ticket H-1207).

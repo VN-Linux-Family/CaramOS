@@ -1,3 +1,14 @@
+xfce4-caramos-plugin (1.1.1) noble; urgency=medium
+
+  * Control Center (caramos-control-center): runs inside the panel
+    (X-XFCE-Internal=true) instead of a wrapper-2.0 process of its own,
+    about 10 MiB less on 2 GB computers. The plugin only holds the place of
+    the Control Center, which stays a process of its own and is started
+    again 3 seconds after it exits; xfce4-session restarts the panel if the
+    panel itself crashes (tested with SIGSEGV on caramxfce1.5.4b).
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Mon, 14 Dec 2026 23:59:00 +0700
+
 xfce4-caramos-plugin (1.1.0) noble; urgency=medium
 
   * Show desktop (caramos-show-desktop): a strip 4 pixels wide, the height of

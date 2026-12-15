@@ -277,14 +277,16 @@ def build_window(app, paths: list[Path]):
 
 
 def open_window(paths: list[Path]) -> int:
-    from caramos_ota import adw_style, gtk_renderer
+    from caramos_ota import adw_style, gl_off, gtk_renderer, session_env
 
-    gtk_renderer.apply()  # cairo where OpenGL would run on the CPU
-    import gi
+    session_env.remember()  # for the programs these windows start
+    gtk_renderer.apply()  # cairo without a graphics card driver or with 8 GB of memory or less
+    with gl_off.while_gtk_opens():   # and then no OpenGL in memory either
+        import gi
 
-    gi.require_version("Gtk", "4.0")
-    gi.require_version("Adw", "1")
-    from gi.repository import Adw, Gio, GLib
+        gi.require_version("Gtk", "4.0")
+        gi.require_version("Adw", "1")
+        from gi.repository import Adw, Gio, GLib
 
     GLib.set_prgname("caramos-unicode")
     GLib.set_application_name(_("Convert to Unicode"))

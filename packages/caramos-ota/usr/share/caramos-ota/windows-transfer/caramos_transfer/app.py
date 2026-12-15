@@ -193,19 +193,19 @@ def build_window(app, folder: Path | None = None):
             texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, hexpand=True)
             texts.append(label(_("Windows Data Transfer"), "page-title"))
             texts.append(label(_("Copy documents, pictures, browser bookmarks, Outlook mail and fonts from your old "
-                                 "Windows computer to this one. Nothing on the Windows side is changed.")))
+                                 "Windows computer to CaramOS. Nothing on the Windows side is changed.")))
             intro.append(texts)
             box.append(intro)
             section(box, _("Where is the data?"))
             group = Adw.PreferencesGroup()
             for partition in sources.windows_partitions():
                 if partition.locked:
-                    subtitle = _("On this computer, {size}. Locked with BitLocker: Windows has to unlock it "
+                    subtitle = _("Inside the computer, {size}. Locked with BitLocker: Windows has to unlock it "
                                  "first.").format(size=human_size(partition.size))
                     group.add(chevron_row(partition.title(), subtitle,
                                           lambda p=partition: self.push(self.locked_page(p))))
                     continue
-                subtitle = _("On this computer, {size}. Read only: nothing is written to it.").format(
+                subtitle = _("Inside the computer, {size}. Read only: nothing is written to it.").format(
                     size=human_size(partition.size))
                 group.add(chevron_row(partition.title(), subtitle, lambda p=partition: self.open_partition(p)))
             group.add(chevron_row(_("A folder"), _("The old computer's disk on a USB adapter, or a folder copied "
@@ -475,7 +475,7 @@ def build_window(app, folder: Path | None = None):
         def typing_page(self) -> Adw.NavigationPage:
             box = content_box()
             box.append(label(_("How do you type Vietnamese?"), "page-title"))
-            box.append(label(_("This computer will type the way you did on Windows with Unikey or EVKey.")))
+            box.append(label(_("You will type the way you did on Windows with Unikey or EVKey.")))
             group = Adw.PreferencesGroup(margin_top=16)
             first = None
             choices = ((input_method.TELEX, "Telex", _("aa gives â, dd gives đ, s adds the acute accent: "
@@ -664,14 +664,16 @@ def build_window(app, folder: Path | None = None):
 
 
 def open_window(folder: Path | None = None) -> int:
-    from caramos_ota import adw_style, gtk_renderer
+    from caramos_ota import adw_style, gl_off, gtk_renderer, session_env
 
-    gtk_renderer.apply()  # cairo where OpenGL would run on the CPU
-    import gi
+    session_env.remember()  # for the programs these windows start
+    gtk_renderer.apply()  # cairo without a graphics card driver or with 8 GB of memory or less
+    with gl_off.while_gtk_opens():   # and then no OpenGL in memory either
+        import gi
 
-    gi.require_version("Gtk", "4.0")
-    gi.require_version("Adw", "1")
-    from gi.repository import Adw, GLib
+        gi.require_version("Gtk", "4.0")
+        gi.require_version("Adw", "1")
+        from gi.repository import Adw, GLib
 
     GLib.set_prgname("caramos-windows-transfer")
     GLib.set_application_name(_("Windows Data Transfer"))

@@ -14,12 +14,27 @@ APP_ID = "net.vietnamlinuxfamily.caramos.Business"
 
 
 def use_renderer() -> None:
-    try:  # cairo where OpenGL would run on the CPU, as CaramOS's other GTK 4 programs (caramos-ota)
-        from caramos_ota import gtk_renderer
+    """cairo and no OpenGL in memory where memory counts, as CaramOS's other GTK 4 programs (caramos-ota's
+    gtk_renderer.py, gl_off.py and session_env.py).
+    GTK opens the display here, inside gl_off's guard: call this before anything imports Gtk."""
 
-        gtk_renderer.apply()
+    try:
+        from caramos_ota import gtk_renderer
     except ImportError:
-        pass
+        return
+    try:
+        from caramos_ota import gl_off, session_env
+    except ImportError:  # a caramos-ota older than gl_off.py and session_env.py
+        gtk_renderer.apply()
+        return
+    session_env.remember()  # the programs these windows start get the session's renderer back
+    gtk_renderer.apply()
+    with gl_off.while_gtk_opens():
+        import gi
+
+        gi.require_version("Gtk", "4.0")
+        gi.require_version("Adw", "1")
+        from gi.repository import Adw, Gtk  # noqa: F401  (GTK opens the display)
 
 
 def main(argv: list[str] | None = None) -> int:

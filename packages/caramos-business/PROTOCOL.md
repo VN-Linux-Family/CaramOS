@@ -187,7 +187,7 @@ Pairing is open for 10 minutes after the admin opens it in the window, or until 
      desktop-icons program: `nemo-desktop` on Cinnamon, `xfdesktop` on Xfce.
 4. When the share cannot be reached:
    - put the local folders back into user-dirs.dirs (the links may stay, dangling);
-   - notify the user (notify-send): "Không kết nối được thư mục trên máy chủ: tạm lưu trên máy này.";
+   - notify the user (notify-send): "Không kết nối được thư mục trên máy chủ: tạm lưu trên máy bạn.";
    - report `folders: "local"`.
 5. `tidy`: move files from the local Desktop and Documents into `Chưa sắp xếp/YYYY-MM-DD` on the share.
    - Launchers (`*.desktop`) are not moved, they are copied, so the desktop icons stay on both sides.
@@ -266,7 +266,7 @@ No 0.1 was released, so part 1 changes where part 2 says so:
   A 0.2 agent refuses format 1, and a 0.2 admin writes only format 2. An admin's 0.1 `policy.json` is read as format 2
   (its wallpaper and folders become company settings); `machines.json` entries from 0.1 have no `box_key`, cannot
   authenticate and show "Cần ghép lại". On the employee, a 0.1 pairing has no `agent-box.key`: the window says
-  "Máy này cần ghép lại" with a "Ghép lại" button (the helper's `leave`, then the pairing page).
+  "Máy bạn cần ghép lại" with a "Ghép lại" button (the helper's `leave`, then the pairing page).
 - The check-in token is gone. Every request a paired employee makes is authenticated with an HMAC (see "Machine keys").
   `/register` takes the machine's box key and answers only `{"machine_id"}`. agent.json loses `token`.
 - New endpoints: `/wait`, `/inventory`, `/result` and `/help`. New in the policy: departments, more settings sections,
@@ -340,7 +340,7 @@ No 0.1 was released, so part 1 changes where part 2 says so:
   - A section absent from every layer is not managed: the machine keeps its own state, and whatever the agent changed
     for that section before is put back.
   - The window writes "off for the whole company" as the section absent, never `null`; `null` appears only in a
-    department's or a machine's layer ("Tắt cho phòng này", "Tắt cho máy này"). A machine's own layer is edited on the
+    department's or a machine's layer ("Tắt cho phòng này", "Tắt cho máy {tên máy}"). A machine's own layer is edited on the
     settings pages through "Áp dụng cho" → "Một máy…".
 - **`machines[id].sealed`:** the machine's secrets, sealed for it: `{"wifi": {"<ssid>": "<passphrase>"}}`, only for
   the networks in its effective settings. Later versions may add keys; unknown keys are ignored.
@@ -707,7 +707,7 @@ The session part runs `caramos-business --prompt KIND [options]` as the user. Th
   Wayland). A countdown cannot be closed. Options that break the contract print an error on stderr and the kind's
   default answer (`closed`, `timeout`, `refuse`, `stop`, `ok`), exit 0. Ended by SIGTERM a prompt prints nothing.
 - The notice is shown once per user and machine id (`notice_for` in `~/.config/caramos-business/state.json`). It and
-  the window's page "Máy này do công ty quản lý" list "Trạng thái máy" and "Thao tác từ bộ phận IT" always, then only
+  the window's page "Máy bạn do công ty quản lý" list "Trạng thái máy" and "Thao tác từ bộ phận IT" always, then only
   the sections in effect for this machine (from `effective.json`), then the fixed list of what the company cannot see.
 - **"Nhờ IT hỗ trợ":** `caramos-business --help-request` asks for a short note, then writes
   `/run/user/<uid>/caramos-business/outbox/help-<unix>.json` (or `help-<unix>-N.json`) `{"note"}`, through a
@@ -767,14 +767,14 @@ two machines would act as one: the same box key, the same commands, one entry at
   này là bản sao của máy đã ghép; hãy ghép lại" once, and writes `clone.json` (0644) `{"paired_on", "this_machine"}`
   (the two machine ids) in its state folder. Each round checks again: back on the paired machine, the mark goes.
 - **Session parts** apply nothing and put nothing back while `clone.json` exists, and stop any prompt or remote help.
-- **Employee window:** when `clone.json` exists, or `machine_id_os` differs from `/etc/machine-id`, it shows "Máy này là
+- **Employee window:** when `clone.json` exists, or `machine_id_os` differs from `/etc/machine-id`, it shows "Máy bạn là
   bản sao của một máy đã ghép" with a "Ghép lại" button. The button runs the helper's `leave` (which puts back what
   the disk holds and removes the mark), then shows the pairing page, so that the machine pairs as one of its own.
 - **Admin:** a byte-for-byte copy keeps `/etc/machine-id` too, so the agent cannot see it; but the two machines check
   in by turns, from different network cards. The admin keeps, per machine, the cards it reported from (`macs`, the
   last 8, with when each was last seen) and the times it changed card (`mac_switches`, the last 8). Three changes or
   more within 30 minutes show the health problem `clone`, first in the list: "Có thể là máy nhân bản: các máy có card
-  mạng … cùng báo về bằng mã của máy này. Hãy gỡ máy, rồi ghép lại từng máy." A laptop moving from its cable to Wi-Fi
+  mạng … cùng báo về như một máy. Hãy gỡ máy, rồi ghép lại từng máy." A laptop moving from its cable to Wi-Fi
   and back changes card twice.
 
 ## Admin side
@@ -831,7 +831,7 @@ machines.
 - **Employee:**
   - After pairing, each user sees `--prompt notice`, and sees it again whenever the company turns on a section that
     the notice did not list (the session part keeps the listed sections in `state.json`, `notice_sections`).
-  - The window's page "Máy này do công ty quản lý" lists the managed sections in effect, and always says what the
+  - The window's page "Máy bạn do công ty quản lý" lists the managed sections in effect, and always says what the
     company cannot see: the screen (unless you accept remote help), what you type, the websites you visit, your
     messages, and files outside the company's folders.
 - **Admin:** the guide and a line under the machine list remind the admin to tell staff in writing, for example in
@@ -1078,7 +1078,7 @@ a disk image).
   - Both are audited.
 - **Agent:** it writes `/var/lib/caramos-business/agent/approval.json` (0644) `{"state": "pending" or "approved",
   "since": "<ISO>"}` when it gets 403 pending, or its first policy. While pending it asks for the policy every minute
-  and does nothing else. The employee window shows "Đang chờ máy quản lý duyệt máy này" while the state is
+  and does nothing else. The employee window shows "Đang chờ máy quản lý duyệt máy bạn" while the state is
   `pending`.
 
 ## Enrolment at first boot, and prepare-image
@@ -1133,7 +1133,7 @@ Both belong to the Python helper; the Rust agent has no part in them.
   - Success: it removes `enroll-on-boot.json`, disables the unit and starts the agent.
   - 403 token (expired, used up, revoked): it gives up, writes `/var/lib/caramos-business/agent/enroll-failed.json`
     `{"time", "error"}` (0644) and disables the unit. The window shows "Tệp ghép máy đã hết hạn hoặc hết lượt: hãy ghép
-    máy này bằng mã."
+    máy bạn bằng mã."
   - No answer: it exits 1 and systemd tries again a minute later. The window shows "Đang chờ máy quản lý để tự ghép".
 - **Later, not in 0.3:** an unattended install USB (Ubiquity `automatic-ubiquity` with a preseed), which needs an ISO
   remaster on the admin machine.
@@ -1164,7 +1164,7 @@ Both belong to the Python helper; the Rust agent has no part in them.
     `/var/lib/caramos-business/agent/removed.json` (0644) `{"admin_name", "time"}`.
   - Then it runs `systemctl disable caramos-business-agent.service` and exits 0.
 - **Employee window:** with role `employee`, no agent.json and `removed.json` present, it shows the pairing page with
-  this at the top: "Công ty đã gỡ máy này khỏi máy quản lý {admin_name} lúc {HH:MM} ngày {D/M}. Các thiết lập của
+  this at the top: "Công ty đã gỡ máy bạn khỏi máy quản lý {admin_name} lúc {HH:MM} ngày {D/M}. Các thiết lập của
   công ty đã được gỡ khỏi máy." It no longer says "Đã kết nối với …". The helper's `pair` and `pair-file` remove
   `removed.json` and `enroll-failed.json`.
 - **Leaving from the employee side** stays part 2's `leave`, with ufw put back as before.
@@ -1306,7 +1306,7 @@ boot still hold.
   - the daemon's own state (`commands.json`, `managed.json`, `effective.json`) is the disk's copy again. Part 2's
     rule against commands from before the boot, the rule against a second delivery, and a fresh policy fetch cover
     that;
-  - each user, at each login, gets `caramos-business --prompt frozen`: "Máy này tự xóa mọi thay đổi khi khởi động lại.
+  - each user, at each login, gets `caramos-business --prompt frozen`: "Máy bạn tự xóa mọi thay đổi khi khởi động lại.
     Hãy lưu tệp vào ổ dùng chung hoặc USB."
 - **Off** (the section goes away, or `freeze` becomes false):
   - On a frozen machine the daemon runs `overlayroot-chroot rm -f /etc/overlayroot.local.conf`, which removes the file
@@ -1755,7 +1755,7 @@ The joint end-to-end pass with the 0.3.0 .deb, 2026-11-23. Bugs found on the VMs
   agent fetches its tickets when it starts). A public note took 46 s to reach the employee (the end of the long poll);
   now 0.22 s from the admin's write to the employee's `tickets/<uid>.json`.
 - **The session part starts again with an upgraded program only while no notice is open** (as for prompts and remote
-  help): the new program knows nothing of the open notice and opened a second one beside it (two "Máy này do công ty
+  help): the new program knows nothing of the open notice and opened a second one beside it (two "Máy bạn do công ty
   quản lý" windows after two agent updates; the old one could no longer answer and stayed a zombie).
 - **Report PDFs:** every sheet prints one A4 page wide (`fitToWidth`); the "Nội quy" sheet of the security report,
   portrait and 120 characters wide, lost its right edge in the PDF. Its column is now 90 wide.
@@ -1776,9 +1776,9 @@ The joint end-to-end pass with the 0.3.0 .deb, 2026-11-23. Bugs found on the VMs
   refused save's toast covered "Hoàn tác" and "Lưu và gửi").
 - **Leaving or removal of a frozen machine, the login after the restart:** the session part treats a machine with
   `leave-pending.json` as unmanaged (no effective settings, no notice), and closes an open notice, unanswered, as
-  soon as the machine is no longer managed (removed, left, or a clone). 0.3.0 opened "Máy này do công ty quản lý …
+  soon as the machine is no longer managed (removed, left, or a clone). 0.3.0 opened "Máy bạn do công ty quản lý …
   từ máy ?" at the first login after a frozen machine left, before the daemon had finished leaving.
-- **The window's "Công ty đã gỡ máy này" on a frozen machine** (with `leave-pending.json`) says to restart and has a
+- **The window's "Công ty đã gỡ máy bạn" on a frozen machine** (with `leave-pending.json`) says to restart and has a
   "Khởi động lại" button; it said the settings had been taken off while the disk still held them.
 - **An admin restored from an older backup catches up with its machines** (part 2, "Admin backup and restore"; the
   server alone). Machines refuse a policy whose serial is not above the one they stored, and a backup made before the

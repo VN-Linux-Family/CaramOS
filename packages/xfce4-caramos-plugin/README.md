@@ -20,7 +20,9 @@ vậy, sửa Control Center chỉ cần cập nhật `caramos-ota` qua OTA như 
 
 - Control Center thoát hoặc bị tắt thì plugin chạy lại sau 3 giây.
 - Thanh tác vụ khởi động lại thì Control Center cũ tự thoát, và plugin mới chạy một Control Center mới.
-- Plugin là plugin ngoài (`X-XFCE-Internal=false`): nếu nó lỗi, thanh tác vụ vẫn chạy.
+- Plugin chạy ngay trong thanh tác vụ (`X-XFCE-Internal=true`), không có tiến trình `wrapper-2.0` riêng (bớt khoảng
+  10 MiB). Phần plugin chỉ giữ chỗ cho Control Center; Control Center vẫn là tiến trình riêng, nên nó lỗi thì thanh
+  tác vụ không sao. Thanh tác vụ có lỗi và tắt thì xfce4-session tự mở lại nó.
 
 Control Center bản Xfce tách hẳn khỏi applet Cinnamon: hai bên không dùng chung mã. Chỉ có hai thứ chung, để hai bản
 nói cùng một câu và nhớ cùng một lựa chọn:

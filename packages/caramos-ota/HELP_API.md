@@ -6,7 +6,7 @@ CaramOS sends help requests, bug reports and feedback to Vietnam Linux Family:
   hardware profile on linux-hardware.org (an `hw-probe` upload) and the Driver Check results.
 - **Feedback & Help** (`caramos-help`, "Góp ý & hỗ trợ"), opened from the question mark in the panel
   (applet `caramos-help@caramos`) and from the menu: help (`os`), a bug report (`bug`) or feedback
-  (`feedback`). Every kind carries this computer's details unless the user unticks "Gửi kèm thông tin máy này"
+  (`feedback`). Every kind carries this computer's details unless the user unticks "Gửi kèm thông tin máy bạn"
   (since the version after 1.5.1; before, feedback carried none): see [Logs](#logs).
 
 Both can attach up to five pictures or videos (screenshots, screen recordings, files): see
@@ -62,7 +62,7 @@ User-Agent: <client.app>/<CaramOS version>
 | `"contact"` | no | Free text, at most 200 characters: email, phone/Zalo number or Facebook link. Can be empty. **Personal data: only moderators see it, never published.** |
 | `"public"` | no | `true` when "Cho cộng đồng VNLF xem để cùng giúp" is ticked (it is by default), `false` when the user unticked it. CaramOS always sends it; missing or `null` means `false` (versions that never asked). Anything else is 422. See [Sharing with the community](#sharing-with-the-community). |
 | `"probe_url"` | no | Link to the user's `hw-probe -all -upload`: only `https://linux-hardware.org/…` (or `www.`). Missing when the user unticked it, or hw-probe failed and the user chose to send without it. |
-| `"report"` | no | The Driver Check report, the same JSON as `caramos-driver-check --json`, at most 64 KB, with `"logs"` (see [Logs](#logs)). Missing when the user unticked "Gửi kèm thông tin máy này" and no app log goes with the request; the app leaves out a bigger one. Up to 1.5.1 feedback never had one. |
+| `"report"` | no | The Driver Check report, the same JSON as `caramos-driver-check --json`, at most 64 KB, with `"logs"` (see [Logs](#logs)). Missing when the user unticked "Gửi kèm thông tin máy bạn" and no app log goes with the request; the app leaves out a bigger one. Up to 1.5.1 feedback never had one. |
 | `"system"` | yes | CaramOS version, kernel release, live USB session, virtual machine, UI language. |
 | `"client"` | yes | `"app"`: `caramos-driver-check` or `caramos-help`; `"version"`: the CaramOS version. |
 | `"upload_id"` | with `attachments` | The UUID the files were uploaded with (below). |
@@ -103,7 +103,7 @@ chưa cài được <package>." (for example `printer-driver-captdriver`) and ca
 package, the error code and what the helper printed.
 
 Every request from Driver Check and Feedback & Help, of every kind, also carries this computer's details unless the
-user unticks "Gửi kèm thông tin máy này" (ticked): the Driver Check results, `computer.log`, `system.log` and, when
+user unticks "Gửi kèm thông tin máy bạn" (ticked): the Driver Check results, `computer.log`, `system.log` and, when
 Driver Check ran, `driver-check.log`. When the computer has a USB printer or a print queue, it carries `printer.log`
 too (`caramos_driver_check/printers.py`). An app's own log (the three above) has a box of its own,
 "Kèm nhật ký của ứng dụng (…)", also ticked.

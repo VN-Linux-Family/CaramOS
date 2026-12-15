@@ -1,0 +1,15 @@
+[Unit]
+Description=CaramOS system updates, daily
+
+# About 20 minutes after each start and then once a day: a computer that is never on at night, as in an office or a
+# school, updates on the day it is used, a little after the daily check (10 minutes) and the desktop have come up. The
+# random delay spreads the computers of a lab that start together. The service takes turns between security updates
+# and the rest, so each run is small.
+[Timer]
+OnBootSec=20min
+OnUnitActiveSec=1d
+RandomizedDelaySec=2h
+Persistent=true
+
+[Install]
+WantedBy=timers.target

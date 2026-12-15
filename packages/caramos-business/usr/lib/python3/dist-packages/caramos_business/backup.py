@@ -84,7 +84,7 @@ def decrypt(blob: bytes, passphrase: str) -> bytes:
 
 def make_backup(passphrase: str, etc: Path, state: Path) -> bytes:
     if not (etc / "admin-key.pem").is_file():
-        raise BackupError(_("This machine has no admin key to back up."))
+        raise BackupError(_("Your machine has no admin key to back up."))
     return encrypt(make_tar(etc, state), passphrase)
 
 

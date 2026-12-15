@@ -1,0 +1,483 @@
+"""Background system updates, one run (`caramos-ota --system-update`, caramos-ota-system-update.service).
+
+The rules of what installs are in system_update_plan, the APT side in system_update_apt; this module is the run:
+when it may start, which phase, the commands, and what it leaves behind.
+
+The setting
+    SYSTEM_UPDATES=yes|no in /etc/caramos-ota/auto-update.conf (auto_update.SETTINGS_FILE): on when absent or yes,
+    off when no. On by default, as automatic updates of CaramOS themselves.
+
+When it waits (skip_reason, exit code 0)
+    The switch is off; the computer is on battery (no Mains power supply online, while there is one: a desktop has
+    none and counts as plugged in); the connection of the default route is metered (NetworkManager). Nothing else
+    happens then, and the timer tries again the next day.
+
+Phases
+    STATE_FILE keeps {"last_phase", "last_run", "failures", "last_cleanup"}. A run does "security" when the last one
+    did "rest" or there was none, else "rest": a computer with 500 packages waiting gets the security ones first and
+    the rest a part at a time. When the phase of this run has nothing to install, the other one is tried.
+
+The run
+    apt-get update; dpkg --configure -a when dpkg --audit reports a package half configured; the plan; apt-get install
+    of the plan (the only step behind systemd-inhibit: shutdown and sleep wait, nothing else does). apt-get install
+    marks the packages it is given as manually installed, and an upgrade must not change that: the auto marks that
+    the packages had are put back afterwards (apt-mark auto), or autoremove would never again find what they pulled
+    in. When the install ends with exit code 100 (a conflict in the set, a package that does not unpack), the list is
+    split and each part tried once, so one bad package does not hold back the others; the part that fails is logged.
+
+Once a week (CLEANUP_DAYS)
+    apt-get autoremove -y and flatpak uninstall --unused: what Mint Update's launcher did. Not after a failed install.
+
+The kernel
+    When the kernel group was installed, NOTICE_FILE gets one line, the release of the new kernel, for the session's
+    notifier. Nothing here restarts the computer.
+
+Busy
+    APT or dpkg kept its lock longer than the lock timeout: exit code 75 (EXIT_RETRY), and the unit tries again 15
+    minutes later, as it does for automatic updates.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import signal
+import subprocess
+import tempfile
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any
+
+from . import auto_update
+from .constants import EXIT_APT, EXIT_ERROR, EXIT_OK, STATE_DIR
+from .logging_utils import log_error, log_info, log_warn
+from .system_update_apt import (APT_GET, auto_installed, build_packages, candidate_kernel_release, command,
+                                restore_auto_command)
+from .system_update_plan import PHASE_REST, PHASE_SECURITY, Pkg, Plan, is_kernel_package, plan as make_plan
+
+STATE_FILE = STATE_DIR / "system-update.json"
+NOTICE_FILE = STATE_DIR / "reboot-required-notice"
+POWER_SUPPLY = Path("/sys/class/power_supply")
+
+# The unit's RestartForceExitStatus (as in auto_update): APT or dpkg was busy, try again a little later.
+EXIT_RETRY = 75
+APT_FAILED = 100   # apt-get's exit code for any error: a conflict, a broken package, a lock it could not take
+CLEANUP_DAYS = 7
+OUTPUT_LINES = 12   # lines of a failed command's output that go to the log
+
+# What apt and dpkg say when the lock timeout ran out.
+LOCK_MESSAGES = ("Could not get lock", "Unable to acquire the dpkg frontend lock", "Unable to lock directory",
+                 "frontend lock was locked by another process", "status database area is locked by another process")
+
+# Shutting down or sleeping waits while the packages install; nothing else is held.
+INHIBIT = ("systemd-inhibit", "--what=shutdown:sleep", "--who=CaramOS", "--why=Đang cài bản cập nhật hệ thống",
+           "--mode=block")
+DPKG_CONFIGURE = ("dpkg", "--configure", "-a", "--force-confdef", "--force-confold")
+FLATPAK_UNUSED = ("flatpak", "uninstall", "--unused", "-y", "--noninteractive")
+
+# The run without anyone to answer (as auto_update's UNATTENDED_ENV, without its APT_CONFIG: APT_GET has the options),
+# and LC_ALL=C so that nmcli and apt speak the words that this module looks for.
+COMMAND_ENV = {
+    "DEBIAN_FRONTEND": "noninteractive",
+    "DEBCONF_NONINTERACTIVE_SEEN": "true",
+    "APT_LISTCHANGES_FRONTEND": "none",
+    "UCF_FORCE_CONFFOLD": "1",
+    "NEEDRESTART_SUSPEND": "1",
+    "LC_ALL": "C",
+}
+
+
+class AptBusy(Exception):
+    """APT or dpkg kept its lock for the whole lock timeout."""
+
+
+@dataclass
+class Snapshot:
+    """What APT's cache says after apt-get update: the packages for the plan, the auto marks, the new kernel."""
+
+    packages: list[Pkg]
+    auto: set[str]
+    kernel_release: str | None
+
+
+# The setting -------------------------------------------------------------------------------------
+
+
+def is_enabled(path: Path | None = None) -> bool:
+    """System updates are on unless SYSTEM_UPDATES=no in /etc/caramos-ota/auto-update.conf."""
+
+    return auto_update.setting_enabled(auto_update.SYSTEM_UPDATES_KEY, path)
+
+
+def set_enabled(enabled: bool, path: Path | None = None) -> None:
+    """Turn the updates on or off (root) in /etc/caramos-ota/auto-update.conf."""
+
+    auto_update.write_setting(auto_update.SYSTEM_UPDATES_KEY, enabled, path)
+
+
+def change_setting(enabled: bool, who: str = "", path: Path | None = None) -> None:
+    """Turn background system updates on or off (root) and record who did it in the OTA log."""
+
+    set_enabled(enabled, path)
+    by = f" by {who}" if who else ""
+    log_info(f"Background system updates turned {'on' if enabled else 'off'}{by} ({path or auto_update.SETTINGS_FILE})")
+
+
+# Files -------------------------------------------------------------------------------------------
+
+
+def _write_text(path: Path, text: str) -> None:
+    """A new file renamed over the old one, readable by everyone."""
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, staging = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(text)
+        os.chmod(staging, 0o644)
+        os.replace(staging, path)
+    except BaseException:
+        Path(staging).unlink(missing_ok=True)
+        raise
+
+
+def load_state(path: Path | None = None) -> dict[str, Any]:
+    try:
+        data = json.loads((path or STATE_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError, UnicodeDecodeError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def save_state(state: dict[str, Any], path: Path | None = None) -> None:
+    _write_text(path or STATE_FILE, json.dumps(state, indent=2) + "\n")
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _stamp() -> str:
+    return _now().isoformat(timespec="seconds")
+
+
+def _age(stamp: Any) -> timedelta | None:
+    """How long ago a stamp of this module was; None when it is missing or unreadable."""
+
+    try:
+        return _now() - datetime.fromisoformat(str(stamp))
+    except ValueError:
+        return None
+
+
+# The commands ------------------------------------------------------------------------------------
+
+
+def run_command(command_line: list[str], *, timeout: int | None = None) -> tuple[int, str]:
+    """(exit code, output with stderr) of a command: the one place where this module starts a process."""
+
+    try:
+        result = subprocess.run(command_line, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, text=True, errors="replace", timeout=timeout,
+                                env={**os.environ, **COMMAND_ENV}, check=False)
+    except (OSError, subprocess.SubprocessError) as exc:
+        return EXIT_ERROR, str(exc)
+    return result.returncode, result.stdout or ""
+
+
+def _tail(output: str) -> str:
+    return " | ".join(output.strip().splitlines()[-OUTPUT_LINES:])
+
+
+def _step(command_line: list[str], what: str) -> tuple[int, str]:
+    """run_command for the steps that need dpkg's lock: AptBusy when the lock timeout ran out."""
+
+    code, output = run_command(command_line)
+    if code != 0 and any(message in output for message in LOCK_MESSAGES):
+        raise AptBusy(what)
+    return code, output
+
+
+# What stops a run now ----------------------------------------------------------------------------
+
+
+def on_ac_power(root: Path | None = None) -> bool:
+    """Plugged in: any Mains supply is online, or there is no Mains supply at all (a desktop computer)."""
+
+    try:
+        supplies = sorted((root or POWER_SUPPLY).iterdir())
+    except OSError:
+        return True
+    mains = []
+    for supply in supplies:
+        try:
+            if (supply / "type").read_text(encoding="utf-8").strip() == "Mains":
+                mains.append((supply / "online").read_text(encoding="utf-8").strip() == "1")
+        except (OSError, UnicodeDecodeError):
+            continue
+    return not mains or any(mains)
+
+
+def _default_devices(output: str) -> set[str]:
+    """The devices of the default routes (`ip -o route show default`: "default via 10.0.0.1 dev wlan0 ...")."""
+
+    devices = set()
+    for line in output.splitlines():
+        fields = line.split()
+        if "dev" in fields and fields.index("dev") + 1 < len(fields):
+            devices.add(fields[fields.index("dev") + 1])
+    return devices
+
+
+def metered() -> bool:
+    """NetworkManager says the connection of the default route is metered ("yes", also the guessed one).
+
+    False when nmcli fails (no NetworkManager) or there is no default route.
+    """
+
+    code, output = run_command(["nmcli", "-t", "-f", "GENERAL.DEVICE,GENERAL.METERED", "dev", "show"], timeout=10)
+    if code != 0:
+        return False
+    states: dict[str, str] = {}
+    device = ""
+    for line in output.splitlines():
+        key, _, value = line.partition(":")
+        if key == "GENERAL.DEVICE":
+            device = value.strip()
+        elif key == "GENERAL.METERED" and device:
+            states[device] = value.strip().lower()
+    if not any("yes" in state for state in states.values()):
+        return False
+    code, routes = run_command(["ip", "-o", "route", "show", "default"], timeout=10)
+    if code != 0:
+        return False
+    return any("yes" in states.get(device, "") for device in _default_devices(routes))
+
+
+def skip_reason() -> str | None:
+    """Why this run does nothing (for the log); None when it can go on."""
+
+    if not is_enabled():
+        return f"system updates are off ({auto_update.SETTINGS_FILE})"
+    if not on_ac_power():
+        return "the computer is on battery"
+    if metered():
+        return "the connection is metered"
+    return None
+
+
+# The plan ----------------------------------------------------------------------------------------
+
+
+def read_cache() -> Snapshot:
+    """Open APT's cache (after apt-get update) and read what the plan and the run need."""
+
+    import apt
+
+    cache = apt.Cache()
+    return Snapshot(build_packages(cache), auto_installed(cache), candidate_kernel_release(cache))
+
+
+def _log_plan(phase: str, result: Plan) -> None:
+    log_info(f"System update ({phase}): {len(result.install)} to install, {len(result.deferred)} for a later run, "
+             f"{len(result.skipped)} skipped")
+    if result.skipped:
+        log_info("System update skipped: " + ", ".join(f"{name} ({why})" for name, why in sorted(result.skipped.items())))
+
+
+def choose(snapshot: Snapshot, last_phase: Any) -> tuple[str, Plan] | None:
+    """(phase, plan) of this run: "security" after "rest" or a first run, else "rest"; the other phase when the
+    first has nothing to install; None when neither has."""
+
+    first = PHASE_REST if last_phase == PHASE_SECURITY else PHASE_SECURITY
+    other = PHASE_SECURITY if first == PHASE_REST else PHASE_REST
+    running = os.uname().release
+    for phase in (first, other):
+        result = make_plan(snapshot.packages, phase=phase, running_kernel=running)
+        _log_plan(phase, result)
+        if result.install:
+            return phase, result
+    return None
+
+
+# The install -------------------------------------------------------------------------------------
+
+
+def split_for_retry(names: list[str]) -> list[list[str]]:
+    """The parts of an install that failed with exit code 100: the other packages in two halves, and the kernel group,
+    which is never split (a kernel without its modules left dpkg broken), as a part of its own."""
+
+    kernel = [name for name in names if is_kernel_package(name)]
+    others = [name for name in names if not is_kernel_package(name)]
+    middle = (len(others) + 1) // 2
+    return [part for part in (others[:middle], others[middle:], kernel) if part]
+
+
+def _install(names: list[str]) -> int:
+    code, output = _step([*INHIBIT, *command(Plan(install=list(names)))], "apt-get install")
+    if code != 0:
+        log_warn(f"System update: apt-get install of {len(names)} package(s) failed (exit code {code}): {_tail(output)}")
+    return code
+
+
+def install_all(names: list[str], installed: list[str]) -> list[str]:
+    """Install the plan; the names that did were added to `installed`, the names that failed are returned."""
+
+    code = _install(names)
+    if code == 0:
+        installed.extend(names)
+        return []
+    if code != APT_FAILED:
+        log_error(f"System update: the install failed (exit code {code}); no retry")
+        return list(names)
+    parts = split_for_retry(names)
+    if len(parts) < 2:
+        log_error(f"System update: the install failed (exit code {code}) and cannot be split: {', '.join(names)}")
+        return list(names)
+    log_warn(f"System update: the install failed (exit code {code}); trying {len(parts)} parts, once each")
+    failed: list[str] = []
+    for part in parts:
+        part_code = _install(part)
+        if part_code == 0:
+            installed.extend(part)
+        else:
+            log_error(f"System update: this part failed (exit code {part_code}): {', '.join(part)}")
+            failed.extend(part)
+    return failed
+
+
+def restore_auto_marks(installed: list[str], auto: set[str]) -> None:
+    """apt-get install marked what it was given as manual: the packages that were auto before are auto again."""
+
+    names = sorted(set(installed) & auto)
+    if not names:
+        return
+    code, output = run_command(restore_auto_command(names))
+    if code != 0:
+        log_warn(f"System update: could not restore the auto marks of {len(names)} package(s) "
+                 f"(exit code {code}): {_tail(output)}")
+
+
+def write_reboot_notice(plan: Plan, installed: list[str], release: str | None, path: Path | None = None) -> None:
+    """When the whole kernel group is in, one line with the new release for the session's notifier."""
+
+    group = [name for name in plan.install if is_kernel_package(name)]
+    if not (plan.reboot_needed_if_installed and group and set(group) <= set(installed)):
+        return
+    if not release:
+        log_warn("System update: the kernel group was installed but the release of the new kernel is not known; "
+                 "no restart notice")
+        return
+    _write_text(path or NOTICE_FILE, release + "\n")
+    log_info(f"System update: kernel {release} installed; a restart finishes it")
+
+
+# Before the plan and after it --------------------------------------------------------------------
+
+
+def prepare() -> int | None:
+    """apt-get update, and dpkg --configure -a when dpkg is left half configured: None when both are fine, else
+    the exit code of the run."""
+
+    code, output = _step([*APT_GET, "update"], "apt-get update")
+    if code != 0:
+        # apt-get update exits 100 when any one source fails (a third-party repository that is down, a Release file
+        # "not valid yet" just after it was published): the lists of the other sources are fresh and the failed one
+        # keeps its old list, so the run goes on, as unattended-upgrades does.
+        log_warn(f"System update: apt-get update reported errors (exit code {code}); going on with the lists there "
+                 f"are: {_tail(output)}")
+    code, output = run_command(["dpkg", "--audit"])
+    if output.strip():
+        log_warn("System update: dpkg is left half configured; running dpkg --configure -a first")
+        code, output = _step(list(DPKG_CONFIGURE), "dpkg --configure -a")
+        if code != 0:
+            log_error(f"System update: dpkg --configure -a failed (exit code {code}): {_tail(output)}")
+            return EXIT_ERROR
+    return None
+
+
+def cleanup_due(state: dict[str, Any]) -> bool:
+    age = _age(state.get("last_cleanup"))
+    return age is None or age > timedelta(days=CLEANUP_DAYS)
+
+
+def cleanup(state: dict[str, Any]) -> None:
+    """The weekly cleanup; last_cleanup is set when autoremove worked, else the next run tries again."""
+
+    code, output = _step([*APT_GET, "autoremove", "-y"], "apt-get autoremove")
+    if code != 0:
+        log_warn(f"System update: apt-get autoremove failed (exit code {code}): {_tail(output)}")
+        return
+    log_info("System update: apt-get autoremove done")
+    if shutil.which("flatpak"):
+        code, output = run_command(list(FLATPAK_UNUSED))
+        if code != 0:
+            log_warn(f"System update: flatpak uninstall --unused failed (exit code {code}): {_tail(output)}")
+        else:
+            log_info("System update: unused Flatpak runtimes removed")
+    state["last_cleanup"] = _stamp()
+
+
+# The run -----------------------------------------------------------------------------------------
+
+
+def _finish(state: dict[str, Any], failed: bool) -> int:
+    state["last_run"] = _stamp()
+    state["failures"] = int(state.get("failures") or 0) + 1 if failed else 0
+    try:
+        save_state(state)
+    except OSError as exc:
+        log_warn(f"System update: cannot write {STATE_FILE} ({exc})")
+    return EXIT_ERROR if failed else EXIT_OK
+
+
+def _update() -> int:
+    state = load_state()
+    stopped = prepare()
+    if stopped is not None:
+        _finish(state, True)
+        return stopped
+    snapshot = read_cache()
+    failed = False
+    chosen = choose(snapshot, state.get("last_phase"))
+    if chosen is None:
+        log_info("System update: nothing to install")
+    else:
+        phase, result = chosen
+        installed: list[str] = []
+        try:
+            failed = bool(install_all(result.install, installed))
+        finally:
+            restore_auto_marks(installed, snapshot.auto)
+        state["last_phase"] = phase
+        write_reboot_notice(result, installed, snapshot.kernel_release)
+        log_info(f"System update ({phase}): {len(installed)} package(s) installed"
+                 + (", some failed" if failed else ""))
+    if not failed and cleanup_due(state):
+        try:
+            cleanup(state)
+        except AptBusy:
+            log_info("System update: APT is busy, the cleanup waits for the next run")
+    return _finish(state, failed)
+
+
+def run() -> int:
+    """`caramos-ota --system-update` (caramos-ota-system-update.service, root, init_log done)."""
+
+    why = skip_reason()
+    if why is not None:
+        log_info(f"System update skipped: {why}")
+        print(f"System update skipped: {why}")
+        return EXIT_OK
+    # Shutting down now (systemctl sends SIGTERM to this process only, KillMode=mixed): the install finishes first,
+    # within the unit's TimeoutStopSec, as an interrupted dpkg would break later updates.
+    previous = signal.signal(signal.SIGTERM, lambda *_args: log_warn("System update: asked to stop; finishing first"))
+    try:
+        return _update()
+    except AptBusy as exc:
+        log_info(f"System update waits: APT or dpkg is busy ({exc}); trying again in 15 minutes")
+        return EXIT_RETRY
+    finally:
+        signal.signal(signal.SIGTERM, previous)

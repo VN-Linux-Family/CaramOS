@@ -71,8 +71,8 @@ class RolePage(Adw.Bin):
         handed = role_transfer.read_handed_over(HANDED_OVER)
         if handed:
             notice = common.group()
-            notice.add(common.row(_("This machine handed the admin role over"),
-                                  _("To %(machine)s, %(when)s. The employee machines follow that machine now; this one "
+            notice.add(common.row(_("Your machine handed the admin role over"),
+                                  _("To %(machine)s, %(when)s. The employee machines follow that machine now; yours "
                                     "can become an employee machine.") % {"machine": handed["to"],
                                                                           "when": text.clock(handed.get("time", ""))},
                                   icon="emblem-ok-symbolic"))
@@ -100,7 +100,7 @@ class RolePage(Adw.Bin):
             if ok:
                 self.window.show_page()
             else:
-                self.window.toast(answer.get("error", _("Could not make this the admin machine.")))
+                self.window.toast(answer.get("error", _("Could not make your machine the admin machine.")))
 
         run_helper(["role", "admin"], done)
 
@@ -133,7 +133,7 @@ class RolePage(Adw.Bin):
                 def done(ok: bool, answer: dict[str, Any]) -> None:
                     if ok:
                         self.window.show_page()
-                        self.window.toast(_("This machine is the admin machine now."))
+                        self.window.toast(_("Your machine is the admin machine now."))
                     else:
                         self.window.toast(answer.get("error", _("Could not restore.")))
 
@@ -227,7 +227,7 @@ class TakeOverDialog(Adw.AlertDialog):
         def done(ok: bool, result: dict[str, Any]) -> None:
             if ok:
                 window.show_page()
-                window.toast(_("This machine is the admin machine now, in place of %s.") % name)
+                window.toast(_("Your machine is the admin machine now, in place of %s.") % name)
             else:
                 window.toast(result.get("error", _("Could not take over.")))
 

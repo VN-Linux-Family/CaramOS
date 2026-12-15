@@ -1,0 +1,12 @@
+#!/usr/bin/python3
+"""The Start menu's "Uninstall" (see caramos_remove_application.py)."""
+
+import sys
+
+sys.path.insert(0, "/usr/share/caramos-ota/remove-application")
+
+from caramos_remove_application import main  # noqa: E402
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

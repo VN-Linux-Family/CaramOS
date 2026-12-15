@@ -1,8 +1,9 @@
 /* The CaramOS launcher on Xfce (ln-window.c): the look of the CaramOS look's launcher on Cinnamon (caramos-looks
    look/modules/start-menu/launcher/style.css), in GTK 3 CSS. A bubble 624 x 656, radius 24, 8 px from the screen's
    edge and from the shelf; search 60 px high over a hairline; "Mở gần đây" and the folders in five columns, 48 px
-   icons in 117 x 112 cells. Translucent (0.94) when xfwm4's compositor runs, opaque without it (.opaque); no blur and
-   no shadow. Colours: the CaramOS look's palette, light, and dark under .dark (the GTK theme's background is dark).
+   icons in 117 x 112 cells. Nearly opaque (0.98) when xfwm4's compositor runs, opaque without it (.opaque): below
+   0.98 the desktop's words read through, so not Cinnamon's 0.94. No blur and no shadow. Colours: the CaramOS look's
+   palette, light, and dark under .dark (the GTK theme's background is dark).
    Loaded once for the panel's screen, above the account's gtk.css: every rule is under .caramos-ln-window. */
 
 window.caramos-ln-window {
@@ -10,14 +11,14 @@ window.caramos-ln-window {
 }
 
 .caramos-ln-window .caramos-ln {
-  background-color: rgba(247, 249, 247, 0.94);
+  background-color: rgba(247, 249, 247, 0.98);
   border: 1px solid rgba(0, 0, 0, 0.08);
   border-radius: 24px;
   color: #1a1f1b;
 }
 
 .caramos-ln-window.dark .caramos-ln {
-  background-color: rgba(30, 35, 32, 0.94);
+  background-color: rgba(30, 35, 32, 0.98);
   border-color: rgba(255, 255, 255, 0.08);
   color: #e9eee9;
 }

@@ -15,6 +15,7 @@
 #include <string.h>
 
 #include "ln-model.h"
+#include "ln-names.h"
 
 /* ---- text ---- */
 
@@ -56,6 +57,7 @@ app_free (gpointer data)
   g_free (app->path);
   g_free (app->hay);
   g_free (app->folded);
+  g_free (app->folded_own);
   g_free (app->sort_key);
   g_free (app);
 }
@@ -112,6 +114,8 @@ intern (LnModel *model, GarconMenuItem *item)
 {
   const char *id = garcon_menu_item_get_desktop_id (item);
   GFile *file = garcon_menu_item_get_file (item);
+  const LnName *vi;
+  const char *own;
   GString *hay;
   LnApp *app;
 
@@ -123,11 +127,21 @@ intern (LnModel *model, GarconMenuItem *item)
 
   app = g_new0 (LnApp, 1);
   app->id = g_strdup (id);
-  app->name = g_strdup (garcon_menu_item_get_name (item) != NULL ? garcon_menu_item_get_name (item) : id);
-  app->icon = g_strdup (garcon_menu_item_get_icon_name (item));
   app->path = g_file_get_path (file);
+  own = garcon_menu_item_get_name (item) != NULL ? garcon_menu_item_get_name (item) : id;
+  /* No Vietnamese name of its own in a Vietnamese session: CaramOS's (ln-names.c); the search finds both. */
+  vi = ln_names_for (id, app->path);
+  app->name = g_strdup (vi != NULL && vi->name != NULL ? vi->name : own);
+  app->icon = g_strdup (garcon_menu_item_get_icon_name (item));
   app->settings = is_settings (item);
   hay = g_string_new (app->name);
+  if (vi != NULL && vi->name != NULL)
+    {
+      g_string_append_printf (hay, " %s", own);
+      app->folded_own = ln_fold (own);
+    }
+  if (vi != NULL && vi->keywords != NULL)
+    g_string_append_printf (hay, " %s", vi->keywords);
   if (garcon_menu_item_get_generic_name (item) != NULL)
     g_string_append_printf (hay, " %s", garcon_menu_item_get_generic_name (item));
   for (GList *k = garcon_menu_item_get_keywords (item); k != NULL; k = k->next)
@@ -195,6 +209,20 @@ folder_id (GarconMenu *menu)
   return base;
 }
 
+/* The folder's name: CaramOS's in a Vietnamese session when its .directory file has none (ln-names.c). */
+static char *
+folder_name (GarconMenu *menu, const char *id)
+{
+  GarconMenuDirectory *directory = garcon_menu_get_directory (menu);
+  GFile *file = directory != NULL ? garcon_menu_directory_get_file (directory) : NULL;
+  g_autofree char *path = file != NULL ? g_file_get_path (file) : NULL;
+  const LnName *vi = path != NULL ? ln_names_for (id, path) : NULL;
+
+  if (vi != NULL && vi->name != NULL)
+    return g_strdup (vi->name);
+  return g_strdup (garcon_menu_element_get_name (GARCON_MENU_ELEMENT (menu)));
+}
+
 LnModel *
 ln_model_load (const char *menu_file, GError **error)
 {
@@ -233,7 +261,7 @@ ln_model_load (const char *menu_file, GError **error)
         continue;
       folder = g_new0 (LnFolder, 1);
       folder->id = folder_id (l->data);
-      folder->name = g_strdup (garcon_menu_element_get_name (l->data));
+      folder->name = folder_name (l->data, folder->id);
       folder->apps = g_ptr_array_new ();
       seen = g_hash_table_new (g_str_hash, g_str_equal);
       collect (model, l->data, folder->apps, seen);
@@ -316,8 +344,12 @@ ln_model_search (LnModel *model, const char *query)
       for (guint w = 0; w < words->len && all; w++)
         all = strstr (app->hay, words->pdata[w]) != NULL;
       if (all)
-        g_ptr_array_add (rank[(g_str_has_prefix (app->folded, words->pdata[0]) ? 0 : 2) + (app->settings ? 1 : 0)],
-                         app);
+        {
+          gboolean named = g_str_has_prefix (app->folded, words->pdata[0])
+                           || (app->folded_own != NULL && g_str_has_prefix (app->folded_own, words->pdata[0]));
+
+          g_ptr_array_add (rank[(named ? 0 : 2) + (app->settings ? 1 : 0)], app);
+        }
     }
   for (guint r = 0; r < 4; r++)
     {

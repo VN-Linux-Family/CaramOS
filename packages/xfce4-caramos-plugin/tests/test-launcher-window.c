@@ -428,6 +428,8 @@ main (int argc, char **argv)
   /* The icons, pixbuf loaders and MIME data of the system; the menu has its apps from its own folder. */
   g_setenv ("XDG_CONFIG_DIRS", FIXTURES_DIR "/launcher", TRUE);
   g_setenv ("CARAMOS_LN_DATADIR", DATA_DIR, TRUE);
+  /* Not Vietnamese, whatever the machine's: the menu's names are already (ln-names.c stays out of the way). */
+  g_setenv ("LANGUAGE", "C", TRUE);
   if (g_getenv ("DISPLAY") == NULL || !gtk_init_check (&argc, &argv))
     {
       g_print ("no display: skipped\n");

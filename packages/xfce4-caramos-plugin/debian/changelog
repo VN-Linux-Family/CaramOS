@@ -7,8 +7,15 @@ xfce4-caramos-plugin (2.1.1) UNRELEASED; urgency=medium
   * "Recently opened" puts the apps opened most often first (the most
     recent first among equals), as Cinnamon's launcher; the state file
     keeps a count per app.
+  * The launcher's background is 0.98 opaque with the compositor (was
+    0.94): below that the desktop's words read through.
+  * In a Vietnamese session, Xfce apps and menu folders that ship no
+    Vietnamese name get one from a small table in the launcher ("Display"
+    is "Màn hình", the "Settings" folder "Cài đặt"), with Vietnamese words
+    for the search; the English name still finds them. A Name[vi] of the
+    app's own wins, unless it only repeats the English one.
 
- -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Tue, 15 Dec 2026 23:30:00 +0700
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Wed, 16 Dec 2026 01:00:00 +0700
 
 xfce4-caramos-plugin (2.1.0) UNRELEASED; urgency=medium
 

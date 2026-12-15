@@ -22,14 +22,19 @@ Center. Bảng nổi ở góc dưới bên trái, cách mép màn hình và than
   trình duyệt mặc định (không có thì Firefox) và Cài đặt, ứng dụng nào chưa cài thì bỏ qua, không lặp lại;
 - mỗi nhóm trong menu (đọc bằng garcon, có cả `~/.config/menus/applications-merged`) là một thư mục, kể cả nhóm chỉ
   có một ứng dụng. Thư mục CaramOS đứng đầu, các thư mục khác theo thứ tự `<Layout>` của menu. Bấm vào thì thư mục
-  mở ngay trong bảng, có mũi tên quay lại.
+  mở ngay trong bảng, có mũi tên quay lại;
+- tên tiếng Việt: khoảng 40 ứng dụng và thư mục của Xfce không có tên tiếng Việt (không có `Name[vi]`), như "Display"
+  hay thư mục "Settings". Khi phiên dùng tiếng Việt, bảng lấy tên trong `src/launcher/ln-names.c` ("Màn hình", "Cài
+  đặt") kèm vài từ khóa tiếng Việt; gõ tên tiếng Anh vẫn tìm ra. Ứng dụng có `Name[vi]` riêng thì giữ tên của nó, trừ
+  khi `Name[vi]` chỉ chép lại tên tiếng Anh.
 
 Phím: mũi tên để chọn, Enter để mở, Tab qua lại giữa ô tìm và lưới, Esc xóa chữ đang tìm, rồi lùi một cấp, rồi đóng.
 Super (Alt+F1) mở và đóng bảng.
 
-Màu theo giao diện sáng/tối của GTK (`data/launcher.css`). Bảng trong mờ khi xfwm4 bật compositor, không có
-compositor thì đặc. Có compositor thì bảng trồi lên và hiện dần khi mở (200 ms), chìm xuống và mờ dần khi đóng
-(120 ms), như bản Cinnamon; tắt hiệu ứng của GTK (`gtk-enable-animations`) thì bảng hiện và tắt ngay.
+Màu theo giao diện sáng/tối của GTK (`data/launcher.css`). Khi xfwm4 bật compositor, nền bảng có độ đặc 0,98, đủ để
+chữ trên màn hình nền không lộ qua; không có compositor thì đặc hẳn. Có compositor thì bảng trồi lên và hiện dần khi mở
+(200 ms), chìm xuống và mờ dần khi đóng (120 ms), như bản Cinnamon; tắt hiệu ứng của GTK (`gtk-enable-animations`)
+thì bảng hiện và tắt ngay.
 
 Menu được đọc trong một luồng riêng lúc thanh tác vụ khởi động và đọc lại khi có ứng dụng cài thêm hoặc gỡ đi. Cửa sổ
 dựng sẵn và giữ lại giữa các lần mở; biểu tượng nạp sẵn sau khi đọc menu vài giây.

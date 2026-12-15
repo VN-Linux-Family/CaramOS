@@ -914,9 +914,12 @@ waits_for_old_owner (gboolean with_pulse)
     }
   else
     {
-      /* Without a sound server the action still answers and nothing crashes. */
+      /* Without a sound server the action still answers, the name stays with the C side and no bar shows. */
       activate (bus, "osd", g_variant_new_string ("output"));
-      pump (300);
+      pump (CC_OSD_FOLLOW_US / 1000 + 300);
+      g_assert_true (name_has_owner (bus));
+      g_assert_true (owned_by_other (bus));
+      g_assert_null (cc_control_center_osd (box));
     }
 
   gtk_widget_destroy (window);

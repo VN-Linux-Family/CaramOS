@@ -4,7 +4,7 @@ xfce4-caramos-plugin (2.0.0) UNRELEASED; urgency=medium
     plugin. It no longer starts the Python Control Center of caramos-ota, so
     the panel has no second process for it and no XEmbed socket; the clock
     and calendar, the button, the popup and the volume bar all draw inside
-    the panel. It uses less memory than the Python version.
+    the panel.
   * Same settings, same translations (caramos-control-center) and same
     D-Bus name, osd and toggle actions as before.
   * The unit tests of the Control Center run when the package is built.

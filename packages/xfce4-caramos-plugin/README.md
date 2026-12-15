@@ -23,8 +23,8 @@ mẫu đối chiếu, nhưng plugin 2.0.0 không chạy nó. Gói này vẫn ph�
 - thiết lập màu nhấn (schema `net.vietnamlinuxfamily.caramos.control-center`);
 - chương trình phụ nó chạy (`caramos-volume`, bộ chọn màu nhấn).
 
-Cùng tên D-Bus `net.vietnamlinuxfamily.caramos.ControlCenter` với `org.gtk.Actions`: `osd` (`output` hoặc `input`) và
-`toggle`.
+Giữ nguyên tên D-Bus `net.vietnamlinuxfamily.caramos.ControlCenter`, giao diện `org.gtk.Actions` với hai action `osd`
+(tham số `output` hoặc `input`) và `toggle`.
 
 ## Dùng
 

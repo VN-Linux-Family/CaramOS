@@ -92,6 +92,9 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends build-essential dpkg-dev fakeroot
           sudo apt-get build-dep -y -qq --no-install-recommends ./build/${{ matrix.package }}-*/
+      - name: Install pulseaudio for the plugin's sound tests (not a build dependency)
+        if: matrix.package == 'xfce4-caramos-plugin'
+        run: sudo apt-get install -y -qq --no-install-recommends pulseaudio pulseaudio-utils
       - name: Build the .deb (runs its tests)
         working-directory: packages/${{ matrix.package }}
         run: |

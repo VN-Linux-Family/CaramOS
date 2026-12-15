@@ -16,25 +16,7 @@
 
 #include "cc-lunar.h"
 #include "cc-month.h"
-
-#ifndef FIXTURES_DIR
-#error "the tests Makefile passes -DFIXTURES_DIR"
-#endif
-
-static JsonParser *
-load_json (const char *name)
-{
-  char *path = g_build_filename (FIXTURES_DIR, name, NULL);
-  GError *error = NULL;
-  JsonParser *parser = json_parser_new ();
-
-  if (!json_parser_load_from_file (parser, path, &error))
-    g_error ("%s: %s", path, error->message);
-  g_free (path);
-  return parser;
-}
-
-#define ROOT(parser) json_node_get_object (json_parser_get_root (parser))
+#include "test-helpers.h"
 
 static GDate *
 date_from_iso (const char *iso)

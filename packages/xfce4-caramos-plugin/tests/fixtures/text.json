@@ -1,0 +1,4122 @@
+{
+  "accent_for_theme": [
+    {
+      "result": "#f59f22",
+      "theme": "Cinnamon-Delight"
+    },
+    {
+      "result": "#f59f22",
+      "theme": "cinnamon-delight-dark"
+    },
+    {
+      "result": "#f59f22",
+      "theme": "CINNAMON-DELIGHT-DARKER"
+    },
+    {
+      "result": "#2e9e57",
+      "theme": "Mint-Y"
+    },
+    {
+      "result": "#2e9e57",
+      "theme": "Mint-Y-Dark"
+    },
+    {
+      "result": "#3584e4",
+      "theme": "Mint-Y-Dark-Aqua"
+    },
+    {
+      "result": "#2e9e57",
+      "theme": "Mint-X"
+    },
+    {
+      "result": "#2e9e57",
+      "theme": "Mint-L-Dark"
+    },
+    {
+      "result": "#2e9e57",
+      "theme": "mint-y-darker"
+    },
+    {
+      "result": "#3584e4",
+      "theme": "Adwaita"
+    },
+    {
+      "result": "#3584e4",
+      "theme": "Adwaita-dark"
+    },
+    {
+      "result": "#f59f22",
+      "theme": "MacTahoe-Dark"
+    },
+    {
+      "result": "#e0353b",
+      "theme": "Fluent-Red"
+    },
+    {
+      "result": "#d9488b",
+      "theme": "Fluent-pink-Dark"
+    },
+    {
+      "result": "#f59f22",
+      "theme": "Ambiance"
+    },
+    {
+      "result": "#8c5dd8",
+      "theme": "Yaru-purple"
+    },
+    {
+      "result": "#8c5dd8",
+      "theme": "Yaru-Magenta"
+    },
+    {
+      "result": "#f59f22",
+      "theme": "Orange"
+    },
+    {
+      "result": "#66707c",
+      "theme": "grey-theme"
+    },
+    {
+      "result": "#66707c",
+      "theme": "Gray"
+    },
+    {
+      "result": "#f59f22",
+      "theme": "sand"
+    },
+    {
+      "result": "#f59f22",
+      "theme": "brown"
+    },
+    {
+      "result": "#f59f22",
+      "theme": "yellow"
+    },
+    {
+      "result": "#1a9aa0",
+      "theme": "Teal"
+    },
+    {
+      "result": "#2e9e57",
+      "theme": "mint-y-green"
+    },
+    {
+      "result": "#f59f22",
+      "theme": "mint-q"
+    },
+    {
+      "result": "#f59f22",
+      "theme": ""
+    }
+  ],
+  "battery_text": [
+    {
+      "percentage": 0,
+      "result": "0%",
+      "seconds": 0
+    },
+    {
+      "percentage": 0,
+      "result": "0%",
+      "seconds": 59
+    },
+    {
+      "percentage": 0,
+      "result": "0% · 2m",
+      "seconds": 150
+    },
+    {
+      "percentage": 0,
+      "result": "0% · 1h 0m",
+      "seconds": 3600
+    },
+    {
+      "percentage": 0,
+      "result": "0% · 2h 1m",
+      "seconds": 7260
+    },
+    {
+      "percentage": 0.5,
+      "result": "0%",
+      "seconds": 0
+    },
+    {
+      "percentage": 0.5,
+      "result": "0%",
+      "seconds": 59
+    },
+    {
+      "percentage": 0.5,
+      "result": "0% · 2m",
+      "seconds": 150
+    },
+    {
+      "percentage": 0.5,
+      "result": "0% · 1h 0m",
+      "seconds": 3600
+    },
+    {
+      "percentage": 0.5,
+      "result": "0% · 2h 1m",
+      "seconds": 7260
+    },
+    {
+      "percentage": 1.5,
+      "result": "2%",
+      "seconds": 0
+    },
+    {
+      "percentage": 1.5,
+      "result": "2%",
+      "seconds": 59
+    },
+    {
+      "percentage": 1.5,
+      "result": "2% · 2m",
+      "seconds": 150
+    },
+    {
+      "percentage": 1.5,
+      "result": "2% · 1h 0m",
+      "seconds": 3600
+    },
+    {
+      "percentage": 1.5,
+      "result": "2% · 2h 1m",
+      "seconds": 7260
+    },
+    {
+      "percentage": 49.5,
+      "result": "50%",
+      "seconds": 0
+    },
+    {
+      "percentage": 49.5,
+      "result": "50%",
+      "seconds": 59
+    },
+    {
+      "percentage": 49.5,
+      "result": "50% · 2m",
+      "seconds": 150
+    },
+    {
+      "percentage": 49.5,
+      "result": "50% · 1h 0m",
+      "seconds": 3600
+    },
+    {
+      "percentage": 49.5,
+      "result": "50% · 2h 1m",
+      "seconds": 7260
+    },
+    {
+      "percentage": 50.5,
+      "result": "50%",
+      "seconds": 0
+    },
+    {
+      "percentage": 50.5,
+      "result": "50%",
+      "seconds": 59
+    },
+    {
+      "percentage": 50.5,
+      "result": "50% · 2m",
+      "seconds": 150
+    },
+    {
+      "percentage": 50.5,
+      "result": "50% · 1h 0m",
+      "seconds": 3600
+    },
+    {
+      "percentage": 50.5,
+      "result": "50% · 2h 1m",
+      "seconds": 7260
+    },
+    {
+      "percentage": 87.3,
+      "result": "87%",
+      "seconds": 0
+    },
+    {
+      "percentage": 87.3,
+      "result": "87%",
+      "seconds": 59
+    },
+    {
+      "percentage": 87.3,
+      "result": "87% · 2m",
+      "seconds": 150
+    },
+    {
+      "percentage": 87.3,
+      "result": "87% · 1h 0m",
+      "seconds": 3600
+    },
+    {
+      "percentage": 87.3,
+      "result": "87% · 2h 1m",
+      "seconds": 7260
+    },
+    {
+      "percentage": 100,
+      "result": "100%",
+      "seconds": 0
+    },
+    {
+      "percentage": 100,
+      "result": "100%",
+      "seconds": 59
+    },
+    {
+      "percentage": 100,
+      "result": "100% · 2m",
+      "seconds": 150
+    },
+    {
+      "percentage": 100,
+      "result": "100% · 1h 0m",
+      "seconds": 3600
+    },
+    {
+      "percentage": 100,
+      "result": "100% · 2h 1m",
+      "seconds": 7260
+    }
+  ],
+  "bluetooth_visible": [
+    {
+      "devices": [],
+      "discovering": false,
+      "result": []
+    },
+    {
+      "devices": [],
+      "discovering": true,
+      "result": []
+    },
+    {
+      "devices": [
+        {
+          "battery": 80,
+          "connected": true,
+          "name": "keyboard",
+          "paired": true,
+          "path": "/org/bluez/hci0/dev_A"
+        }
+      ],
+      "discovering": false,
+      "result": [
+        "/org/bluez/hci0/dev_A"
+      ]
+    },
+    {
+      "devices": [
+        {
+          "battery": 80,
+          "connected": true,
+          "name": "keyboard",
+          "paired": true,
+          "path": "/org/bluez/hci0/dev_A"
+        }
+      ],
+      "discovering": true,
+      "result": [
+        "/org/bluez/hci0/dev_A"
+      ]
+    },
+    {
+      "devices": [
+        {
+          "battery": 5,
+          "connected": false,
+          "name": "Speaker",
+          "paired": false,
+          "path": "/org/bluez/hci0/dev_D"
+        },
+        {
+          "battery": null,
+          "connected": false,
+          "name": "alpha",
+          "paired": false,
+          "path": "/org/bluez/hci0/dev_E"
+        }
+      ],
+      "discovering": false,
+      "result": []
+    },
+    {
+      "devices": [
+        {
+          "battery": 5,
+          "connected": false,
+          "name": "Speaker",
+          "paired": false,
+          "path": "/org/bluez/hci0/dev_D"
+        },
+        {
+          "battery": null,
+          "connected": false,
+          "name": "alpha",
+          "paired": false,
+          "path": "/org/bluez/hci0/dev_E"
+        }
+      ],
+      "discovering": true,
+      "result": [
+        "/org/bluez/hci0/dev_E",
+        "/org/bluez/hci0/dev_D"
+      ]
+    },
+    {
+      "devices": [
+        {
+          "battery": 80,
+          "connected": true,
+          "name": "keyboard",
+          "paired": true,
+          "path": "/org/bluez/hci0/dev_A"
+        },
+        {
+          "battery": null,
+          "connected": false,
+          "name": "Mouse",
+          "paired": true,
+          "path": "/org/bluez/hci0/dev_B"
+        },
+        {
+          "battery": null,
+          "connected": true,
+          "name": "headset",
+          "paired": true,
+          "path": "/org/bluez/hci0/dev_C"
+        },
+        {
+          "battery": 5,
+          "connected": false,
+          "name": "Speaker",
+          "paired": false,
+          "path": "/org/bluez/hci0/dev_D"
+        },
+        {
+          "battery": null,
+          "connected": false,
+          "name": "alpha",
+          "paired": false,
+          "path": "/org/bluez/hci0/dev_E"
+        }
+      ],
+      "discovering": false,
+      "result": [
+        "/org/bluez/hci0/dev_C",
+        "/org/bluez/hci0/dev_A",
+        "/org/bluez/hci0/dev_B"
+      ]
+    },
+    {
+      "devices": [
+        {
+          "battery": 80,
+          "connected": true,
+          "name": "keyboard",
+          "paired": true,
+          "path": "/org/bluez/hci0/dev_A"
+        },
+        {
+          "battery": null,
+          "connected": false,
+          "name": "Mouse",
+          "paired": true,
+          "path": "/org/bluez/hci0/dev_B"
+        },
+        {
+          "battery": null,
+          "connected": true,
+          "name": "headset",
+          "paired": true,
+          "path": "/org/bluez/hci0/dev_C"
+        },
+        {
+          "battery": 5,
+          "connected": false,
+          "name": "Speaker",
+          "paired": false,
+          "path": "/org/bluez/hci0/dev_D"
+        },
+        {
+          "battery": null,
+          "connected": false,
+          "name": "alpha",
+          "paired": false,
+          "path": "/org/bluez/hci0/dev_E"
+        }
+      ],
+      "discovering": true,
+      "result": [
+        "/org/bluez/hci0/dev_C",
+        "/org/bluez/hci0/dev_A",
+        "/org/bluez/hci0/dev_B",
+        "/org/bluez/hci0/dev_E",
+        "/org/bluez/hci0/dev_D"
+      ]
+    },
+    {
+      "devices": [
+        {
+          "battery": 80,
+          "connected": true,
+          "name": "keyboard",
+          "paired": true,
+          "path": "/org/bluez/hci0/dev_A"
+        },
+        {
+          "battery": null,
+          "connected": false,
+          "name": "Mouse",
+          "paired": true,
+          "path": "/org/bluez/hci0/dev_B"
+        },
+        {
+          "battery": null,
+          "connected": true,
+          "name": "headset",
+          "paired": true,
+          "path": "/org/bluez/hci0/dev_C"
+        },
+        {
+          "battery": 5,
+          "connected": false,
+          "name": "Speaker",
+          "paired": false,
+          "path": "/org/bluez/hci0/dev_D"
+        },
+        {
+          "battery": null,
+          "connected": false,
+          "name": "alpha",
+          "paired": false,
+          "path": "/org/bluez/hci0/dev_E"
+        },
+        {
+          "battery": 100,
+          "connected": false,
+          "name": "Zeta",
+          "paired": true,
+          "path": "/org/bluez/hci0/dev_F"
+        }
+      ],
+      "discovering": false,
+      "result": [
+        "/org/bluez/hci0/dev_C",
+        "/org/bluez/hci0/dev_A",
+        "/org/bluez/hci0/dev_B",
+        "/org/bluez/hci0/dev_F"
+      ]
+    },
+    {
+      "devices": [
+        {
+          "battery": 80,
+          "connected": true,
+          "name": "keyboard",
+          "paired": true,
+          "path": "/org/bluez/hci0/dev_A"
+        },
+        {
+          "battery": null,
+          "connected": false,
+          "name": "Mouse",
+          "paired": true,
+          "path": "/org/bluez/hci0/dev_B"
+        },
+        {
+          "battery": null,
+          "connected": true,
+          "name": "headset",
+          "paired": true,
+          "path": "/org/bluez/hci0/dev_C"
+        },
+        {
+          "battery": 5,
+          "connected": false,
+          "name": "Speaker",
+          "paired": false,
+          "path": "/org/bluez/hci0/dev_D"
+        },
+        {
+          "battery": null,
+          "connected": false,
+          "name": "alpha",
+          "paired": false,
+          "path": "/org/bluez/hci0/dev_E"
+        },
+        {
+          "battery": 100,
+          "connected": false,
+          "name": "Zeta",
+          "paired": true,
+          "path": "/org/bluez/hci0/dev_F"
+        }
+      ],
+      "discovering": true,
+      "result": [
+        "/org/bluez/hci0/dev_C",
+        "/org/bluez/hci0/dev_A",
+        "/org/bluez/hci0/dev_B",
+        "/org/bluez/hci0/dev_F",
+        "/org/bluez/hci0/dev_E"
+      ]
+    },
+    {
+      "devices": [
+        {
+          "battery": 80,
+          "connected": true,
+          "name": "keyboard",
+          "paired": true,
+          "path": "/org/bluez/hci0/dev_A"
+        },
+        {
+          "battery": null,
+          "connected": false,
+          "name": "Mouse",
+          "paired": true,
+          "path": "/org/bluez/hci0/dev_B"
+        },
+        {
+          "battery": null,
+          "connected": true,
+          "name": "headset",
+          "paired": true,
+          "path": "/org/bluez/hci0/dev_C"
+        },
+        {
+          "battery": 5,
+          "connected": false,
+          "name": "Speaker",
+          "paired": false,
+          "path": "/org/bluez/hci0/dev_D"
+        },
+        {
+          "battery": null,
+          "connected": false,
+          "name": "alpha",
+          "paired": false,
+          "path": "/org/bluez/hci0/dev_E"
+        },
+        {
+          "battery": 100,
+          "connected": false,
+          "name": "Zeta",
+          "paired": true,
+          "path": "/org/bluez/hci0/dev_F"
+        },
+        {
+          "battery": null,
+          "connected": true,
+          "name": "ÉCOUTEUR",
+          "paired": false,
+          "path": "/org/bluez/hci0/dev_G"
+        },
+        {
+          "battery": null,
+          "connected": false,
+          "name": "écouteur",
+          "paired": true,
+          "path": "/org/bluez/hci0/dev_H"
+        },
+        {
+          "battery": null,
+          "connected": false,
+          "name": "same",
+          "paired": true,
+          "path": "/org/bluez/hci0/dev_I"
+        },
+        {
+          "battery": null,
+          "connected": false,
+          "name": "SAME",
+          "paired": true,
+          "path": "/org/bluez/hci0/dev_J"
+        }
+      ],
+      "discovering": false,
+      "result": [
+        "/org/bluez/hci0/dev_C",
+        "/org/bluez/hci0/dev_A",
+        "/org/bluez/hci0/dev_G",
+        "/org/bluez/hci0/dev_B",
+        "/org/bluez/hci0/dev_I"
+      ]
+    },
+    {
+      "devices": [
+        {
+          "battery": 80,
+          "connected": true,
+          "name": "keyboard",
+          "paired": true,
+          "path": "/org/bluez/hci0/dev_A"
+        },
+        {
+          "battery": null,
+          "connected": false,
+          "name": "Mouse",
+          "paired": true,
+          "path": "/org/bluez/hci0/dev_B"
+        },
+        {
+          "battery": null,
+          "connected": true,
+          "name": "headset",
+          "paired": true,
+          "path": "/org/bluez/hci0/dev_C"
+        },
+        {
+          "battery": 5,
+          "connected": false,
+          "name": "Speaker",
+          "paired": false,
+          "path": "/org/bluez/hci0/dev_D"
+        },
+        {
+          "battery": null,
+          "connected": false,
+          "name": "alpha",
+          "paired": false,
+          "path": "/org/bluez/hci0/dev_E"
+        },
+        {
+          "battery": 100,
+          "connected": false,
+          "name": "Zeta",
+          "paired": true,
+          "path": "/org/bluez/hci0/dev_F"
+        },
+        {
+          "battery": null,
+          "connected": true,
+          "name": "ÉCOUTEUR",
+          "paired": false,
+          "path": "/org/bluez/hci0/dev_G"
+        },
+        {
+          "battery": null,
+          "connected": false,
+          "name": "écouteur",
+          "paired": true,
+          "path": "/org/bluez/hci0/dev_H"
+        },
+        {
+          "battery": null,
+          "connected": false,
+          "name": "same",
+          "paired": true,
+          "path": "/org/bluez/hci0/dev_I"
+        },
+        {
+          "battery": null,
+          "connected": false,
+          "name": "SAME",
+          "paired": true,
+          "path": "/org/bluez/hci0/dev_J"
+        }
+      ],
+      "discovering": true,
+      "result": [
+        "/org/bluez/hci0/dev_C",
+        "/org/bluez/hci0/dev_A",
+        "/org/bluez/hci0/dev_G",
+        "/org/bluez/hci0/dev_B",
+        "/org/bluez/hci0/dev_I"
+      ]
+    },
+    {
+      "devices": [
+        {
+          "battery": null,
+          "connected": false,
+          "name": "SAME",
+          "paired": true,
+          "path": "/org/bluez/hci0/dev_J"
+        },
+        {
+          "battery": null,
+          "connected": false,
+          "name": "same",
+          "paired": true,
+          "path": "/org/bluez/hci0/dev_I"
+        },
+        {
+          "battery": null,
+          "connected": false,
+          "name": "écouteur",
+          "paired": true,
+          "path": "/org/bluez/hci0/dev_H"
+        },
+        {
+          "battery": null,
+          "connected": true,
+          "name": "ÉCOUTEUR",
+          "paired": false,
+          "path": "/org/bluez/hci0/dev_G"
+        },
+        {
+          "battery": 100,
+          "connected": false,
+          "name": "Zeta",
+          "paired": true,
+          "path": "/org/bluez/hci0/dev_F"
+        },
+        {
+          "battery": null,
+          "connected": false,
+          "name": "alpha",
+          "paired": false,
+          "path": "/org/bluez/hci0/dev_E"
+        },
+        {
+          "battery": 5,
+          "connected": false,
+          "name": "Speaker",
+          "paired": false,
+          "path": "/org/bluez/hci0/dev_D"
+        },
+        {
+          "battery": null,
+          "connected": true,
+          "name": "headset",
+          "paired": true,
+          "path": "/org/bluez/hci0/dev_C"
+        },
+        {
+          "battery": null,
+          "connected": false,
+          "name": "Mouse",
+          "paired": true,
+          "path": "/org/bluez/hci0/dev_B"
+        },
+        {
+          "battery": 80,
+          "connected": true,
+          "name": "keyboard",
+          "paired": true,
+          "path": "/org/bluez/hci0/dev_A"
+        }
+      ],
+      "discovering": false,
+      "result": [
+        "/org/bluez/hci0/dev_C",
+        "/org/bluez/hci0/dev_A",
+        "/org/bluez/hci0/dev_G",
+        "/org/bluez/hci0/dev_B",
+        "/org/bluez/hci0/dev_J"
+      ]
+    },
+    {
+      "devices": [
+        {
+          "battery": null,
+          "connected": false,
+          "name": "SAME",
+          "paired": true,
+          "path": "/org/bluez/hci0/dev_J"
+        },
+        {
+          "battery": null,
+          "connected": false,
+          "name": "same",
+          "paired": true,
+          "path": "/org/bluez/hci0/dev_I"
+        },
+        {
+          "battery": null,
+          "connected": false,
+          "name": "écouteur",
+          "paired": true,
+          "path": "/org/bluez/hci0/dev_H"
+        },
+        {
+          "battery": null,
+          "connected": true,
+          "name": "ÉCOUTEUR",
+          "paired": false,
+          "path": "/org/bluez/hci0/dev_G"
+        },
+        {
+          "battery": 100,
+          "connected": false,
+          "name": "Zeta",
+          "paired": true,
+          "path": "/org/bluez/hci0/dev_F"
+        },
+        {
+          "battery": null,
+          "connected": false,
+          "name": "alpha",
+          "paired": false,
+          "path": "/org/bluez/hci0/dev_E"
+        },
+        {
+          "battery": 5,
+          "connected": false,
+          "name": "Speaker",
+          "paired": false,
+          "path": "/org/bluez/hci0/dev_D"
+        },
+        {
+          "battery": null,
+          "connected": true,
+          "name": "headset",
+          "paired": true,
+          "path": "/org/bluez/hci0/dev_C"
+        },
+        {
+          "battery": null,
+          "connected": false,
+          "name": "Mouse",
+          "paired": true,
+          "path": "/org/bluez/hci0/dev_B"
+        },
+        {
+          "battery": 80,
+          "connected": true,
+          "name": "keyboard",
+          "paired": true,
+          "path": "/org/bluez/hci0/dev_A"
+        }
+      ],
+      "discovering": true,
+      "result": [
+        "/org/bluez/hci0/dev_C",
+        "/org/bluez/hci0/dev_A",
+        "/org/bluez/hci0/dev_G",
+        "/org/bluez/hci0/dev_B",
+        "/org/bluez/hci0/dev_J"
+      ]
+    },
+    {
+      "devices": [
+        {
+          "battery": null,
+          "connected": false,
+          "name": "same",
+          "paired": true,
+          "path": "/org/bluez/hci0/dev_I"
+        },
+        {
+          "battery": null,
+          "connected": false,
+          "name": "SAME",
+          "paired": true,
+          "path": "/org/bluez/hci0/dev_J"
+        },
+        {
+          "battery": null,
+          "connected": false,
+          "name": "Mouse",
+          "paired": true,
+          "path": "/org/bluez/hci0/dev_B"
+        }
+      ],
+      "discovering": false,
+      "result": [
+        "/org/bluez/hci0/dev_B",
+        "/org/bluez/hci0/dev_I",
+        "/org/bluez/hci0/dev_J"
+      ]
+    },
+    {
+      "devices": [
+        {
+          "battery": null,
+          "connected": false,
+          "name": "same",
+          "paired": true,
+          "path": "/org/bluez/hci0/dev_I"
+        },
+        {
+          "battery": null,
+          "connected": false,
+          "name": "SAME",
+          "paired": true,
+          "path": "/org/bluez/hci0/dev_J"
+        },
+        {
+          "battery": null,
+          "connected": false,
+          "name": "Mouse",
+          "paired": true,
+          "path": "/org/bluez/hci0/dev_B"
+        }
+      ],
+      "discovering": true,
+      "result": [
+        "/org/bluez/hci0/dev_B",
+        "/org/bluez/hci0/dev_I",
+        "/org/bluez/hci0/dev_J"
+      ]
+    }
+  ],
+  "clock": [
+    {
+      "instant": [
+        2026,
+        12,
+        10,
+        17,
+        33,
+        0
+      ],
+      "language": "en_US.UTF-8",
+      "long_date": "Thursday 10 December 2026",
+      "time_label": "Thursday 17:33, 10 December"
+    },
+    {
+      "instant": [
+        2026,
+        12,
+        10,
+        17,
+        33,
+        0
+      ],
+      "language": "vi_VN.UTF-8",
+      "long_date": "Thursday, 10 tháng 12 năm 2026",
+      "time_label": "Thursday 17:33, 10 tháng 12"
+    },
+    {
+      "instant": [
+        2026,
+        12,
+        10,
+        17,
+        33,
+        0
+      ],
+      "language": "vi",
+      "long_date": "Thursday, 10 tháng 12 năm 2026",
+      "time_label": "Thursday 17:33, 10 tháng 12"
+    },
+    {
+      "instant": [
+        2026,
+        12,
+        10,
+        17,
+        33,
+        0
+      ],
+      "language": "C",
+      "long_date": "Thursday 10 December 2026",
+      "time_label": "Thursday 17:33, 10 December"
+    },
+    {
+      "instant": [
+        2026,
+        12,
+        10,
+        17,
+        33,
+        0
+      ],
+      "language": "",
+      "long_date": "Thursday 10 December 2026",
+      "time_label": "Thursday 17:33, 10 December"
+    },
+    {
+      "instant": [
+        2026,
+        12,
+        1,
+        0,
+        0,
+        0
+      ],
+      "language": "en_US.UTF-8",
+      "long_date": "Tuesday 1 December 2026",
+      "time_label": "Tuesday 00:00, 1 December"
+    },
+    {
+      "instant": [
+        2026,
+        12,
+        1,
+        0,
+        0,
+        0
+      ],
+      "language": "vi_VN.UTF-8",
+      "long_date": "Tuesday, 1 tháng 12 năm 2026",
+      "time_label": "Tuesday 00:00, 1 tháng 12"
+    },
+    {
+      "instant": [
+        2026,
+        12,
+        1,
+        0,
+        0,
+        0
+      ],
+      "language": "vi",
+      "long_date": "Tuesday, 1 tháng 12 năm 2026",
+      "time_label": "Tuesday 00:00, 1 tháng 12"
+    },
+    {
+      "instant": [
+        2026,
+        12,
+        1,
+        0,
+        0,
+        0
+      ],
+      "language": "C",
+      "long_date": "Tuesday 1 December 2026",
+      "time_label": "Tuesday 00:00, 1 December"
+    },
+    {
+      "instant": [
+        2026,
+        12,
+        1,
+        0,
+        0,
+        0
+      ],
+      "language": "",
+      "long_date": "Tuesday 1 December 2026",
+      "time_label": "Tuesday 00:00, 1 December"
+    },
+    {
+      "instant": [
+        2027,
+        1,
+        1,
+        9,
+        5,
+        7
+      ],
+      "language": "en_US.UTF-8",
+      "long_date": "Friday 1 January 2027",
+      "time_label": "Friday 09:05, 1 January"
+    },
+    {
+      "instant": [
+        2027,
+        1,
+        1,
+        9,
+        5,
+        7
+      ],
+      "language": "vi_VN.UTF-8",
+      "long_date": "Friday, 1 tháng 1 năm 2027",
+      "time_label": "Friday 09:05, 1 tháng 1"
+    },
+    {
+      "instant": [
+        2027,
+        1,
+        1,
+        9,
+        5,
+        7
+      ],
+      "language": "vi",
+      "long_date": "Friday, 1 tháng 1 năm 2027",
+      "time_label": "Friday 09:05, 1 tháng 1"
+    },
+    {
+      "instant": [
+        2027,
+        1,
+        1,
+        9,
+        5,
+        7
+      ],
+      "language": "C",
+      "long_date": "Friday 1 January 2027",
+      "time_label": "Friday 09:05, 1 January"
+    },
+    {
+      "instant": [
+        2027,
+        1,
+        1,
+        9,
+        5,
+        7
+      ],
+      "language": "",
+      "long_date": "Friday 1 January 2027",
+      "time_label": "Friday 09:05, 1 January"
+    },
+    {
+      "instant": [
+        2026,
+        2,
+        28,
+        23,
+        59,
+        59
+      ],
+      "language": "en_US.UTF-8",
+      "long_date": "Saturday 28 February 2026",
+      "time_label": "Saturday 23:59, 28 February"
+    },
+    {
+      "instant": [
+        2026,
+        2,
+        28,
+        23,
+        59,
+        59
+      ],
+      "language": "vi_VN.UTF-8",
+      "long_date": "Saturday, 28 tháng 2 năm 2026",
+      "time_label": "Saturday 23:59, 28 tháng 2"
+    },
+    {
+      "instant": [
+        2026,
+        2,
+        28,
+        23,
+        59,
+        59
+      ],
+      "language": "vi",
+      "long_date": "Saturday, 28 tháng 2 năm 2026",
+      "time_label": "Saturday 23:59, 28 tháng 2"
+    },
+    {
+      "instant": [
+        2026,
+        2,
+        28,
+        23,
+        59,
+        59
+      ],
+      "language": "C",
+      "long_date": "Saturday 28 February 2026",
+      "time_label": "Saturday 23:59, 28 February"
+    },
+    {
+      "instant": [
+        2026,
+        2,
+        28,
+        23,
+        59,
+        59
+      ],
+      "language": "",
+      "long_date": "Saturday 28 February 2026",
+      "time_label": "Saturday 23:59, 28 February"
+    },
+    {
+      "instant": [
+        2024,
+        2,
+        29,
+        12,
+        0,
+        0
+      ],
+      "language": "en_US.UTF-8",
+      "long_date": "Thursday 29 February 2024",
+      "time_label": "Thursday 12:00, 29 February"
+    },
+    {
+      "instant": [
+        2024,
+        2,
+        29,
+        12,
+        0,
+        0
+      ],
+      "language": "vi_VN.UTF-8",
+      "long_date": "Thursday, 29 tháng 2 năm 2024",
+      "time_label": "Thursday 12:00, 29 tháng 2"
+    },
+    {
+      "instant": [
+        2024,
+        2,
+        29,
+        12,
+        0,
+        0
+      ],
+      "language": "vi",
+      "long_date": "Thursday, 29 tháng 2 năm 2024",
+      "time_label": "Thursday 12:00, 29 tháng 2"
+    },
+    {
+      "instant": [
+        2024,
+        2,
+        29,
+        12,
+        0,
+        0
+      ],
+      "language": "C",
+      "long_date": "Thursday 29 February 2024",
+      "time_label": "Thursday 12:00, 29 February"
+    },
+    {
+      "instant": [
+        2024,
+        2,
+        29,
+        12,
+        0,
+        0
+      ],
+      "language": "",
+      "long_date": "Thursday 29 February 2024",
+      "time_label": "Thursday 12:00, 29 February"
+    },
+    {
+      "instant": [
+        2026,
+        11,
+        20,
+        8,
+        7,
+        6
+      ],
+      "language": "en_US.UTF-8",
+      "long_date": "Friday 20 November 2026",
+      "time_label": "Friday 08:07, 20 November"
+    },
+    {
+      "instant": [
+        2026,
+        11,
+        20,
+        8,
+        7,
+        6
+      ],
+      "language": "vi_VN.UTF-8",
+      "long_date": "Friday, 20 tháng 11 năm 2026",
+      "time_label": "Friday 08:07, 20 tháng 11"
+    },
+    {
+      "instant": [
+        2026,
+        11,
+        20,
+        8,
+        7,
+        6
+      ],
+      "language": "vi",
+      "long_date": "Friday, 20 tháng 11 năm 2026",
+      "time_label": "Friday 08:07, 20 tháng 11"
+    },
+    {
+      "instant": [
+        2026,
+        11,
+        20,
+        8,
+        7,
+        6
+      ],
+      "language": "C",
+      "long_date": "Friday 20 November 2026",
+      "time_label": "Friday 08:07, 20 November"
+    },
+    {
+      "instant": [
+        2026,
+        11,
+        20,
+        8,
+        7,
+        6
+      ],
+      "language": "",
+      "long_date": "Friday 20 November 2026",
+      "time_label": "Friday 08:07, 20 November"
+    },
+    {
+      "instant": [
+        2026,
+        7,
+        4,
+        13,
+        14,
+        15
+      ],
+      "language": "en_US.UTF-8",
+      "long_date": "Saturday 4 July 2026",
+      "time_label": "Saturday 13:14, 4 July"
+    },
+    {
+      "instant": [
+        2026,
+        7,
+        4,
+        13,
+        14,
+        15
+      ],
+      "language": "vi_VN.UTF-8",
+      "long_date": "Saturday, 4 tháng 7 năm 2026",
+      "time_label": "Saturday 13:14, 4 tháng 7"
+    },
+    {
+      "instant": [
+        2026,
+        7,
+        4,
+        13,
+        14,
+        15
+      ],
+      "language": "vi",
+      "long_date": "Saturday, 4 tháng 7 năm 2026",
+      "time_label": "Saturday 13:14, 4 tháng 7"
+    },
+    {
+      "instant": [
+        2026,
+        7,
+        4,
+        13,
+        14,
+        15
+      ],
+      "language": "C",
+      "long_date": "Saturday 4 July 2026",
+      "time_label": "Saturday 13:14, 4 July"
+    },
+    {
+      "instant": [
+        2026,
+        7,
+        4,
+        13,
+        14,
+        15
+      ],
+      "language": "",
+      "long_date": "Saturday 4 July 2026",
+      "time_label": "Saturday 13:14, 4 July"
+    },
+    {
+      "instant": [
+        2030,
+        10,
+        9,
+        10,
+        11,
+        12
+      ],
+      "language": "en_US.UTF-8",
+      "long_date": "Wednesday 9 October 2030",
+      "time_label": "Wednesday 10:11, 9 October"
+    },
+    {
+      "instant": [
+        2030,
+        10,
+        9,
+        10,
+        11,
+        12
+      ],
+      "language": "vi_VN.UTF-8",
+      "long_date": "Wednesday, 9 tháng 10 năm 2030",
+      "time_label": "Wednesday 10:11, 9 tháng 10"
+    },
+    {
+      "instant": [
+        2030,
+        10,
+        9,
+        10,
+        11,
+        12
+      ],
+      "language": "vi",
+      "long_date": "Wednesday, 9 tháng 10 năm 2030",
+      "time_label": "Wednesday 10:11, 9 tháng 10"
+    },
+    {
+      "instant": [
+        2030,
+        10,
+        9,
+        10,
+        11,
+        12
+      ],
+      "language": "C",
+      "long_date": "Wednesday 9 October 2030",
+      "time_label": "Wednesday 10:11, 9 October"
+    },
+    {
+      "instant": [
+        2030,
+        10,
+        9,
+        10,
+        11,
+        12
+      ],
+      "language": "",
+      "long_date": "Wednesday 9 October 2030",
+      "time_label": "Wednesday 10:11, 9 October"
+    }
+  ],
+  "connectivity_text": [
+    {
+      "connectivity": 0,
+      "result": "Unknown"
+    },
+    {
+      "connectivity": 1,
+      "result": "No network"
+    },
+    {
+      "connectivity": 2,
+      "result": "Local network only"
+    },
+    {
+      "connectivity": 3,
+      "result": "Network sign-in required"
+    },
+    {
+      "connectivity": 4,
+      "result": "Internet access"
+    },
+    {
+      "connectivity": 5,
+      "result": "Unknown"
+    },
+    {
+      "connectivity": 6,
+      "result": "Unknown"
+    }
+  ],
+  "ddc_displays": [
+    {
+      "output": "[{\"bus\": 4, \"name\": \"DELL U2419H\", \"brightness\": 35, \"max\": 70}, {\"bus\": true, \"name\": \"\", \"brightness\": 1, \"max\": 2}, {\"bus\": 5, \"brightness\": 3, \"max\": 2}]",
+      "result": [
+        {
+          "bus": 4,
+          "fraction": 0.5,
+          "max": 70,
+          "name": "DELL U2419H"
+        }
+      ]
+    },
+    {
+      "output": "[{\"bus\": 4, \"name\": \"DELL U2419H\", \"brightness\": 60, \"max\": 100}, {\"bus\": 7, \"name\": \"GSM\", \"brightness\": 0, \"max\": 100}, {\"bus\": 8, \"name\": 5, \"brightness\": 100, \"max\": 100}]",
+      "result": [
+        {
+          "bus": 4,
+          "fraction": 0.6,
+          "max": 100,
+          "name": "DELL U2419H"
+        },
+        {
+          "bus": 7,
+          "fraction": 0.0,
+          "max": 100,
+          "name": "GSM"
+        },
+        {
+          "bus": 8,
+          "fraction": 1.0,
+          "max": 100,
+          "name": ""
+        }
+      ]
+    },
+    {
+      "output": "[{\"bus\": 4, \"name\": \"x\", \"brightness\": 35, \"max\": 70}, {\"bus\": 5, \"name\": \"bad\", \"brightness\": 90, \"max\": 70}, {\"bus\": \"6\", \"name\": \"bad\", \"brightness\": 1, \"max\": 2}, {\"bus\": -1, \"name\": \"n\", \"brightness\": 1, \"max\": 2}, {\"bus\": 2, \"name\": \"z\", \"brightness\": 1, \"max\": 0}, {\"bus\": 3, \"name\": \"f\", \"brightness\": 1.5, \"max\": 2}, {\"bus\": 9, \"name\": \"\\u00dcn\\u00ef\", \"brightness\": 1, \"max\": 3}, \"text\", 5, null, [1]]",
+      "result": [
+        {
+          "bus": 4,
+          "fraction": 0.5,
+          "max": 70,
+          "name": "x"
+        },
+        {
+          "bus": 9,
+          "fraction": 0.3333333333333333,
+          "max": 3,
+          "name": "Ünï"
+        }
+      ]
+    },
+    {
+      "output": "not json",
+      "result": []
+    },
+    {
+      "output": "{}",
+      "result": []
+    },
+    {
+      "output": "[]",
+      "result": []
+    },
+    {
+      "output": "",
+      "result": []
+    },
+    {
+      "output": "null",
+      "result": []
+    },
+    {
+      "output": "[1, 2]",
+      "result": []
+    },
+    {
+      "output": "[{\"bus\": 1, \"name\": \"a\", \"brightness\": -1, \"max\": 5}]",
+      "result": []
+    }
+  ],
+  "device_state_text": [
+    {
+      "result": "Unknown",
+      "state": 0
+    },
+    {
+      "result": "Unknown",
+      "state": 1
+    },
+    {
+      "result": "Unknown",
+      "state": 2
+    },
+    {
+      "result": "Unknown",
+      "state": 3
+    },
+    {
+      "result": "Unknown",
+      "state": 4
+    },
+    {
+      "result": "Unknown",
+      "state": 5
+    },
+    {
+      "result": "Unknown",
+      "state": 6
+    },
+    {
+      "result": "Unknown",
+      "state": 7
+    },
+    {
+      "result": "Unknown",
+      "state": 8
+    },
+    {
+      "result": "Unknown",
+      "state": 9
+    },
+    {
+      "result": "Unmanaged",
+      "state": 10
+    },
+    {
+      "result": "Unknown",
+      "state": 11
+    },
+    {
+      "result": "Unknown",
+      "state": 12
+    },
+    {
+      "result": "Unknown",
+      "state": 13
+    },
+    {
+      "result": "Unknown",
+      "state": 14
+    },
+    {
+      "result": "Unknown",
+      "state": 15
+    },
+    {
+      "result": "Unknown",
+      "state": 16
+    },
+    {
+      "result": "Unknown",
+      "state": 17
+    },
+    {
+      "result": "Unknown",
+      "state": 18
+    },
+    {
+      "result": "Unknown",
+      "state": 19
+    },
+    {
+      "result": "Unavailable",
+      "state": 20
+    },
+    {
+      "result": "Unknown",
+      "state": 21
+    },
+    {
+      "result": "Unknown",
+      "state": 22
+    },
+    {
+      "result": "Unknown",
+      "state": 23
+    },
+    {
+      "result": "Unknown",
+      "state": 24
+    },
+    {
+      "result": "Unknown",
+      "state": 25
+    },
+    {
+      "result": "Unknown",
+      "state": 26
+    },
+    {
+      "result": "Unknown",
+      "state": 27
+    },
+    {
+      "result": "Unknown",
+      "state": 28
+    },
+    {
+      "result": "Unknown",
+      "state": 29
+    },
+    {
+      "result": "Disconnected",
+      "state": 30
+    },
+    {
+      "result": "Unknown",
+      "state": 31
+    },
+    {
+      "result": "Unknown",
+      "state": 32
+    },
+    {
+      "result": "Unknown",
+      "state": 33
+    },
+    {
+      "result": "Unknown",
+      "state": 34
+    },
+    {
+      "result": "Unknown",
+      "state": 35
+    },
+    {
+      "result": "Unknown",
+      "state": 36
+    },
+    {
+      "result": "Unknown",
+      "state": 37
+    },
+    {
+      "result": "Unknown",
+      "state": 38
+    },
+    {
+      "result": "Unknown",
+      "state": 39
+    },
+    {
+      "result": "Preparing",
+      "state": 40
+    },
+    {
+      "result": "Unknown",
+      "state": 41
+    },
+    {
+      "result": "Unknown",
+      "state": 42
+    },
+    {
+      "result": "Unknown",
+      "state": 43
+    },
+    {
+      "result": "Unknown",
+      "state": 44
+    },
+    {
+      "result": "Unknown",
+      "state": 45
+    },
+    {
+      "result": "Unknown",
+      "state": 46
+    },
+    {
+      "result": "Unknown",
+      "state": 47
+    },
+    {
+      "result": "Unknown",
+      "state": 48
+    },
+    {
+      "result": "Unknown",
+      "state": 49
+    },
+    {
+      "result": "Configuring",
+      "state": 50
+    },
+    {
+      "result": "Unknown",
+      "state": 51
+    },
+    {
+      "result": "Unknown",
+      "state": 52
+    },
+    {
+      "result": "Unknown",
+      "state": 53
+    },
+    {
+      "result": "Unknown",
+      "state": 54
+    },
+    {
+      "result": "Unknown",
+      "state": 55
+    },
+    {
+      "result": "Unknown",
+      "state": 56
+    },
+    {
+      "result": "Unknown",
+      "state": 57
+    },
+    {
+      "result": "Unknown",
+      "state": 58
+    },
+    {
+      "result": "Unknown",
+      "state": 59
+    },
+    {
+      "result": "Authentication required",
+      "state": 60
+    },
+    {
+      "result": "Unknown",
+      "state": 61
+    },
+    {
+      "result": "Unknown",
+      "state": 62
+    },
+    {
+      "result": "Unknown",
+      "state": 63
+    },
+    {
+      "result": "Unknown",
+      "state": 64
+    },
+    {
+      "result": "Unknown",
+      "state": 65
+    },
+    {
+      "result": "Unknown",
+      "state": 66
+    },
+    {
+      "result": "Unknown",
+      "state": 67
+    },
+    {
+      "result": "Unknown",
+      "state": 68
+    },
+    {
+      "result": "Unknown",
+      "state": 69
+    },
+    {
+      "result": "Getting network address",
+      "state": 70
+    },
+    {
+      "result": "Unknown",
+      "state": 71
+    },
+    {
+      "result": "Unknown",
+      "state": 72
+    },
+    {
+      "result": "Unknown",
+      "state": 73
+    },
+    {
+      "result": "Unknown",
+      "state": 74
+    },
+    {
+      "result": "Unknown",
+      "state": 75
+    },
+    {
+      "result": "Unknown",
+      "state": 76
+    },
+    {
+      "result": "Unknown",
+      "state": 77
+    },
+    {
+      "result": "Unknown",
+      "state": 78
+    },
+    {
+      "result": "Unknown",
+      "state": 79
+    },
+    {
+      "result": "Checking connection",
+      "state": 80
+    },
+    {
+      "result": "Unknown",
+      "state": 81
+    },
+    {
+      "result": "Unknown",
+      "state": 82
+    },
+    {
+      "result": "Unknown",
+      "state": 83
+    },
+    {
+      "result": "Unknown",
+      "state": 84
+    },
+    {
+      "result": "Unknown",
+      "state": 85
+    },
+    {
+      "result": "Unknown",
+      "state": 86
+    },
+    {
+      "result": "Unknown",
+      "state": 87
+    },
+    {
+      "result": "Unknown",
+      "state": 88
+    },
+    {
+      "result": "Unknown",
+      "state": 89
+    },
+    {
+      "result": "Finishing",
+      "state": 90
+    },
+    {
+      "result": "Unknown",
+      "state": 91
+    },
+    {
+      "result": "Unknown",
+      "state": 92
+    },
+    {
+      "result": "Unknown",
+      "state": 93
+    },
+    {
+      "result": "Unknown",
+      "state": 94
+    },
+    {
+      "result": "Unknown",
+      "state": 95
+    },
+    {
+      "result": "Unknown",
+      "state": 96
+    },
+    {
+      "result": "Unknown",
+      "state": 97
+    },
+    {
+      "result": "Unknown",
+      "state": 98
+    },
+    {
+      "result": "Unknown",
+      "state": 99
+    },
+    {
+      "result": "Connected",
+      "state": 100
+    },
+    {
+      "result": "Unknown",
+      "state": 101
+    },
+    {
+      "result": "Unknown",
+      "state": 102
+    },
+    {
+      "result": "Unknown",
+      "state": 103
+    },
+    {
+      "result": "Unknown",
+      "state": 104
+    },
+    {
+      "result": "Unknown",
+      "state": 105
+    },
+    {
+      "result": "Unknown",
+      "state": 106
+    },
+    {
+      "result": "Unknown",
+      "state": 107
+    },
+    {
+      "result": "Unknown",
+      "state": 108
+    },
+    {
+      "result": "Unknown",
+      "state": 109
+    },
+    {
+      "result": "Disconnecting",
+      "state": 110
+    },
+    {
+      "result": "Unknown",
+      "state": 111
+    },
+    {
+      "result": "Unknown",
+      "state": 112
+    },
+    {
+      "result": "Unknown",
+      "state": 113
+    },
+    {
+      "result": "Unknown",
+      "state": 114
+    },
+    {
+      "result": "Unknown",
+      "state": 115
+    },
+    {
+      "result": "Unknown",
+      "state": 116
+    },
+    {
+      "result": "Unknown",
+      "state": 117
+    },
+    {
+      "result": "Unknown",
+      "state": 118
+    },
+    {
+      "result": "Unknown",
+      "state": 119
+    },
+    {
+      "result": "Connection failed",
+      "state": 120
+    },
+    {
+      "result": "Unknown",
+      "state": 125
+    },
+    {
+      "result": "Unknown",
+      "state": 999
+    }
+  ],
+  "drive_name": [
+    {
+      "label": "Kingston DataTraveler 3.0",
+      "result": "KINGSTON",
+      "volumes": [
+        "KINGSTON"
+      ]
+    },
+    {
+      "label": "SanDisk Cruzer",
+      "result": "16 GB Volume",
+      "volumes": [
+        "16 GB Volume"
+      ]
+    },
+    {
+      "label": "WD Elements",
+      "result": "WD Elements",
+      "volumes": [
+        "Data",
+        "Backup"
+      ]
+    },
+    {
+      "label": "",
+      "result": "",
+      "volumes": []
+    },
+    {
+      "label": "",
+      "result": "A",
+      "volumes": [
+        "A",
+        "B"
+      ]
+    },
+    {
+      "label": "Drive",
+      "result": "Drive",
+      "volumes": []
+    },
+    {
+      "label": "Drive",
+      "result": "Drive",
+      "volumes": [
+        "",
+        ""
+      ]
+    },
+    {
+      "label": "Drive",
+      "result": "X",
+      "volumes": [
+        "",
+        "X"
+      ]
+    },
+    {
+      "label": "",
+      "result": "",
+      "volumes": [
+        ""
+      ]
+    },
+    {
+      "label": "Ổ đĩa",
+      "result": "Dữ liệu",
+      "volumes": [
+        "Dữ liệu"
+      ]
+    }
+  ],
+  "estimate_text": [
+    {
+      "result": "",
+      "seconds": -5
+    },
+    {
+      "result": "",
+      "seconds": 0
+    },
+    {
+      "result": "",
+      "seconds": 1
+    },
+    {
+      "result": "",
+      "seconds": 59
+    },
+    {
+      "result": "1m",
+      "seconds": 60
+    },
+    {
+      "result": "1m",
+      "seconds": 89
+    },
+    {
+      "result": "2m",
+      "seconds": 90
+    },
+    {
+      "result": "2m",
+      "seconds": 150
+    },
+    {
+      "result": "59m",
+      "seconds": 3569
+    },
+    {
+      "result": "1h 0m",
+      "seconds": 3570
+    },
+    {
+      "result": "1h 0m",
+      "seconds": 3599
+    },
+    {
+      "result": "1h 0m",
+      "seconds": 3600
+    },
+    {
+      "result": "1h 1m",
+      "seconds": 3660
+    },
+    {
+      "result": "2h 1m",
+      "seconds": 7260
+    },
+    {
+      "result": "24h 0m",
+      "seconds": 86400
+    }
+  ],
+  "logind_can": [
+    {
+      "answer": "yes",
+      "result": true
+    },
+    {
+      "answer": "challenge",
+      "result": true
+    },
+    {
+      "answer": "no",
+      "result": false
+    },
+    {
+      "answer": "na",
+      "result": false
+    },
+    {
+      "answer": "",
+      "result": false
+    },
+    {
+      "answer": "Yes",
+      "result": false
+    },
+    {
+      "answer": "yes ",
+      "result": false
+    }
+  ],
+  "mix": [
+    {
+      "amount": 0,
+      "color": "#000000",
+      "other": "#ffffff",
+      "result": "#000000"
+    },
+    {
+      "amount": 0.1,
+      "color": "#000000",
+      "other": "#ffffff",
+      "result": "#1a1a1a"
+    },
+    {
+      "amount": 0.25,
+      "color": "#000000",
+      "other": "#ffffff",
+      "result": "#404040"
+    },
+    {
+      "amount": 0.5,
+      "color": "#000000",
+      "other": "#ffffff",
+      "result": "#808080"
+    },
+    {
+      "amount": 0.75,
+      "color": "#000000",
+      "other": "#ffffff",
+      "result": "#bfbfbf"
+    },
+    {
+      "amount": 0.9,
+      "color": "#000000",
+      "other": "#ffffff",
+      "result": "#e6e6e6"
+    },
+    {
+      "amount": 1,
+      "color": "#000000",
+      "other": "#ffffff",
+      "result": "#ffffff"
+    },
+    {
+      "amount": 0,
+      "color": "#ffffff",
+      "other": "#000000",
+      "result": "#ffffff"
+    },
+    {
+      "amount": 0.1,
+      "color": "#ffffff",
+      "other": "#000000",
+      "result": "#e6e6e6"
+    },
+    {
+      "amount": 0.25,
+      "color": "#ffffff",
+      "other": "#000000",
+      "result": "#bfbfbf"
+    },
+    {
+      "amount": 0.5,
+      "color": "#ffffff",
+      "other": "#000000",
+      "result": "#808080"
+    },
+    {
+      "amount": 0.75,
+      "color": "#ffffff",
+      "other": "#000000",
+      "result": "#404040"
+    },
+    {
+      "amount": 0.9,
+      "color": "#ffffff",
+      "other": "#000000",
+      "result": "#1a1a1a"
+    },
+    {
+      "amount": 1,
+      "color": "#ffffff",
+      "other": "#000000",
+      "result": "#000000"
+    },
+    {
+      "amount": 0,
+      "color": "#f59f22",
+      "other": "#3584e4",
+      "result": "#f59f22"
+    },
+    {
+      "amount": 0.1,
+      "color": "#f59f22",
+      "other": "#3584e4",
+      "result": "#e29c35"
+    },
+    {
+      "amount": 0.25,
+      "color": "#f59f22",
+      "other": "#3584e4",
+      "result": "#c59852"
+    },
+    {
+      "amount": 0.5,
+      "color": "#f59f22",
+      "other": "#3584e4",
+      "result": "#959283"
+    },
+    {
+      "amount": 0.75,
+      "color": "#f59f22",
+      "other": "#3584e4",
+      "result": "#658bb4"
+    },
+    {
+      "amount": 0.9,
+      "color": "#f59f22",
+      "other": "#3584e4",
+      "result": "#4887d1"
+    },
+    {
+      "amount": 1,
+      "color": "#f59f22",
+      "other": "#3584e4",
+      "result": "#3584e4"
+    },
+    {
+      "amount": 0,
+      "color": "#123456",
+      "other": "#fedcba",
+      "result": "#123456"
+    },
+    {
+      "amount": 0.1,
+      "color": "#123456",
+      "other": "#fedcba",
+      "result": "#2a4560"
+    },
+    {
+      "amount": 0.25,
+      "color": "#123456",
+      "other": "#fedcba",
+      "result": "#4d5e6f"
+    },
+    {
+      "amount": 0.5,
+      "color": "#123456",
+      "other": "#fedcba",
+      "result": "#888888"
+    },
+    {
+      "amount": 0.75,
+      "color": "#123456",
+      "other": "#fedcba",
+      "result": "#c3b2a1"
+    },
+    {
+      "amount": 0.9,
+      "color": "#123456",
+      "other": "#fedcba",
+      "result": "#e6cbb0"
+    },
+    {
+      "amount": 1,
+      "color": "#123456",
+      "other": "#fedcba",
+      "result": "#fedcba"
+    },
+    {
+      "amount": 0,
+      "color": "#ff0000",
+      "other": "#00ff00",
+      "result": "#ff0000"
+    },
+    {
+      "amount": 0.1,
+      "color": "#ff0000",
+      "other": "#00ff00",
+      "result": "#e61a00"
+    },
+    {
+      "amount": 0.25,
+      "color": "#ff0000",
+      "other": "#00ff00",
+      "result": "#bf4000"
+    },
+    {
+      "amount": 0.5,
+      "color": "#ff0000",
+      "other": "#00ff00",
+      "result": "#808000"
+    },
+    {
+      "amount": 0.75,
+      "color": "#ff0000",
+      "other": "#00ff00",
+      "result": "#40bf00"
+    },
+    {
+      "amount": 0.9,
+      "color": "#ff0000",
+      "other": "#00ff00",
+      "result": "#1ae600"
+    },
+    {
+      "amount": 1,
+      "color": "#ff0000",
+      "other": "#00ff00",
+      "result": "#00ff00"
+    }
+  ],
+  "modules_for": [
+    {
+      "modules": "",
+      "result": "",
+      "sounds": false
+    },
+    {
+      "modules": "",
+      "result": "canberra-gtk-module",
+      "sounds": true
+    },
+    {
+      "modules": "a",
+      "result": "a",
+      "sounds": false
+    },
+    {
+      "modules": "a",
+      "result": "a:canberra-gtk-module",
+      "sounds": true
+    },
+    {
+      "modules": "a:b",
+      "result": "a:b",
+      "sounds": false
+    },
+    {
+      "modules": "a:b",
+      "result": "a:b:canberra-gtk-module",
+      "sounds": true
+    },
+    {
+      "modules": "canberra-gtk-module",
+      "result": "",
+      "sounds": false
+    },
+    {
+      "modules": "canberra-gtk-module",
+      "result": "canberra-gtk-module",
+      "sounds": true
+    },
+    {
+      "modules": "a:canberra-gtk-module:b",
+      "result": "a:b",
+      "sounds": false
+    },
+    {
+      "modules": "a:canberra-gtk-module:b",
+      "result": "a:b:canberra-gtk-module",
+      "sounds": true
+    },
+    {
+      "modules": ":a::b:",
+      "result": "a:b",
+      "sounds": false
+    },
+    {
+      "modules": ":a::b:",
+      "result": "a:b:canberra-gtk-module",
+      "sounds": true
+    },
+    {
+      "modules": "::",
+      "result": "",
+      "sounds": false
+    },
+    {
+      "modules": "::",
+      "result": "canberra-gtk-module",
+      "sounds": true
+    },
+    {
+      "modules": "canberra-gtk-module:canberra-gtk-module",
+      "result": "",
+      "sounds": false
+    },
+    {
+      "modules": "canberra-gtk-module:canberra-gtk-module",
+      "result": "canberra-gtk-module",
+      "sounds": true
+    }
+  ],
+  "network_text": [
+    {
+      "connectivity": 0,
+      "name": "offline",
+      "primary_type": "",
+      "result": "No network",
+      "wifi": []
+    },
+    {
+      "connectivity": 4,
+      "name": "wifi active",
+      "primary_type": "wifi",
+      "result": "Wi‑Fi: Office",
+      "wifi": [
+        {
+          "active": false,
+          "ssid": "Home"
+        },
+        {
+          "active": true,
+          "ssid": "Office"
+        }
+      ]
+    },
+    {
+      "connectivity": 2,
+      "name": "wifi none active",
+      "primary_type": "wifi",
+      "result": "Wi‑Fi: Local network only",
+      "wifi": [
+        {
+          "active": false,
+          "ssid": "Home"
+        }
+      ]
+    },
+    {
+      "connectivity": 3,
+      "name": "wifi no networks",
+      "primary_type": "wifi",
+      "result": "Wi‑Fi: Network sign-in required",
+      "wifi": []
+    },
+    {
+      "connectivity": 4,
+      "name": "ethernet",
+      "primary_type": "ethernet",
+      "result": "Wired network: Internet access",
+      "wifi": []
+    },
+    {
+      "connectivity": 1,
+      "name": "ethernet limited",
+      "primary_type": "ethernet",
+      "result": "Wired network: No network",
+      "wifi": []
+    },
+    {
+      "connectivity": 4,
+      "name": "bluetooth",
+      "primary_type": "bluetooth",
+      "result": "Internet access",
+      "wifi": []
+    },
+    {
+      "connectivity": 0,
+      "name": "bluetooth unknown",
+      "primary_type": "bluetooth",
+      "result": "Unknown",
+      "wifi": []
+    }
+  ],
+  "panel_layouts": [
+    {
+      "alignment": "center",
+      "name": "caramos centre",
+      "names": {
+        "1": "whiskermenu",
+        "2": "docklike"
+      },
+      "panels": [
+        1,
+        2,
+        3
+      ],
+      "plans": {
+        "": null,
+        "center": [],
+        "left": [
+          [
+            "/panels",
+            [
+              1,
+              3
+            ]
+          ],
+          [
+            "/panels/panel-1/plugin-ids",
+            [
+              1,
+              2
+            ]
+          ]
+        ],
+        "right": null
+      },
+      "plugin_ids": {
+        "1": [
+          1
+        ],
+        "2": [
+          2
+        ]
+      },
+      "xfce_clock_shown": false
+    },
+    {
+      "alignment": "left",
+      "name": "caramos left",
+      "names": {
+        "1": "whiskermenu",
+        "2": "docklike"
+      },
+      "panels": [
+        1,
+        3
+      ],
+      "plans": {
+        "": null,
+        "center": [
+          [
+            "/panels",
+            [
+              1,
+              2,
+              3
+            ]
+          ],
+          [
+            "/panels/panel-1/plugin-ids",
+            [
+              1
+            ]
+          ],
+          [
+            "/panels/panel-2/plugin-ids",
+            [
+              2
+            ]
+          ]
+        ],
+        "left": [],
+        "right": null
+      },
+      "plugin_ids": {
+        "1": [
+          1,
+          2
+        ],
+        "2": [
+          2
+        ]
+      },
+      "xfce_clock_shown": false
+    },
+    {
+      "alignment": "left",
+      "name": "left, panel-2 settings gone",
+      "names": {
+        "1": "whiskermenu",
+        "2": "docklike"
+      },
+      "panels": [
+        1,
+        3
+      ],
+      "plans": {
+        "": null,
+        "center": [
+          [
+            "/panels",
+            [
+              1,
+              2,
+              3
+            ]
+          ],
+          [
+            "/panels/panel-1/plugin-ids",
+            [
+              1
+            ]
+          ],
+          [
+            "/panels/panel-2/plugin-ids",
+            [
+              2
+            ]
+          ]
+        ],
+        "left": [],
+        "right": null
+      },
+      "plugin_ids": {
+        "1": [
+          1,
+          2
+        ],
+        "2": []
+      },
+      "xfce_clock_shown": false
+    },
+    {
+      "alignment": "left",
+      "name": "left, panel-2 absent",
+      "names": {
+        "1": "whiskermenu",
+        "2": "docklike"
+      },
+      "panels": [
+        1,
+        3
+      ],
+      "plans": {
+        "": null,
+        "center": [
+          [
+            "/panels",
+            [
+              1,
+              2,
+              3
+            ]
+          ],
+          [
+            "/panels/panel-1/plugin-ids",
+            [
+              1
+            ]
+          ],
+          [
+            "/panels/panel-2/plugin-ids",
+            [
+              2
+            ]
+          ]
+        ],
+        "left": [],
+        "right": null
+      },
+      "plugin_ids": {
+        "1": [
+          1,
+          2
+        ]
+      },
+      "xfce_clock_shown": false
+    },
+    {
+      "alignment": null,
+      "name": "no menu in panel-1",
+      "names": {
+        "2": "docklike",
+        "4": "clock"
+      },
+      "panels": [
+        1,
+        2,
+        3
+      ],
+      "plans": {
+        "": null,
+        "center": null,
+        "left": null,
+        "right": null
+      },
+      "plugin_ids": {
+        "1": [
+          4
+        ],
+        "2": [
+          2
+        ]
+      },
+      "xfce_clock_shown": true
+    },
+    {
+      "alignment": null,
+      "name": "no dock",
+      "names": {
+        "1": "whiskermenu",
+        "3": "systray"
+      },
+      "panels": [
+        1,
+        2,
+        3
+      ],
+      "plans": {
+        "": null,
+        "center": null,
+        "left": null,
+        "right": null
+      },
+      "plugin_ids": {
+        "1": [
+          1
+        ],
+        "2": [
+          3
+        ]
+      },
+      "xfce_clock_shown": false
+    },
+    {
+      "alignment": null,
+      "name": "dock twice",
+      "names": {
+        "1": "whiskermenu",
+        "2": "docklike"
+      },
+      "panels": [
+        1,
+        2,
+        3
+      ],
+      "plans": {
+        "": null,
+        "center": null,
+        "left": null,
+        "right": null
+      },
+      "plugin_ids": {
+        "1": [
+          1,
+          2
+        ],
+        "2": [
+          2
+        ]
+      },
+      "xfce_clock_shown": false
+    },
+    {
+      "alignment": null,
+      "name": "no panel-1",
+      "names": {
+        "1": "whiskermenu",
+        "2": "docklike"
+      },
+      "panels": [
+        2,
+        3
+      ],
+      "plans": {
+        "": null,
+        "center": null,
+        "left": null,
+        "right": null
+      },
+      "plugin_ids": {
+        "1": [
+          1
+        ],
+        "2": [
+          2
+        ]
+      },
+      "xfce_clock_shown": false
+    },
+    {
+      "alignment": "center",
+      "name": "clock in the right island",
+      "names": {
+        "1": "whiskermenu",
+        "2": "docklike",
+        "3": "systray",
+        "4": "clock",
+        "7": "caramos-control-center"
+      },
+      "panels": [
+        1,
+        2,
+        3
+      ],
+      "plans": {
+        "": null,
+        "center": [],
+        "left": [
+          [
+            "/panels",
+            [
+              1,
+              3
+            ]
+          ],
+          [
+            "/panels/panel-1/plugin-ids",
+            [
+              1,
+              2
+            ]
+          ]
+        ],
+        "right": null
+      },
+      "plugin_ids": {
+        "1": [
+          1
+        ],
+        "2": [
+          2
+        ],
+        "3": [
+          3,
+          4,
+          7
+        ]
+      },
+      "xfce_clock_shown": true
+    },
+    {
+      "alignment": "left",
+      "name": "clock in a panel not in use",
+      "names": {
+        "1": "whiskermenu",
+        "2": "docklike",
+        "3": "systray",
+        "4": "clock"
+      },
+      "panels": [
+        1,
+        3
+      ],
+      "plans": {
+        "": null,
+        "center": [
+          [
+            "/panels",
+            [
+              1,
+              2,
+              3
+            ]
+          ],
+          [
+            "/panels/panel-1/plugin-ids",
+            [
+              1
+            ]
+          ],
+          [
+            "/panels/panel-2/plugin-ids",
+            [
+              2
+            ]
+          ]
+        ],
+        "left": [],
+        "right": null
+      },
+      "plugin_ids": {
+        "1": [
+          1,
+          2
+        ],
+        "2": [
+          2,
+          4
+        ],
+        "3": [
+          3
+        ]
+      },
+      "xfce_clock_shown": false
+    },
+    {
+      "alignment": "left",
+      "name": "clock left of dock",
+      "names": {
+        "1": "whiskermenu",
+        "2": "docklike",
+        "3": "systray",
+        "4": "clock"
+      },
+      "panels": [
+        1,
+        3
+      ],
+      "plans": {
+        "": null,
+        "center": [
+          [
+            "/panels",
+            [
+              1,
+              2,
+              3
+            ]
+          ],
+          [
+            "/panels/panel-1/plugin-ids",
+            [
+              4,
+              1
+            ]
+          ],
+          [
+            "/panels/panel-2/plugin-ids",
+            [
+              2
+            ]
+          ]
+        ],
+        "left": [],
+        "right": null
+      },
+      "plugin_ids": {
+        "1": [
+          4,
+          1,
+          2
+        ],
+        "3": [
+          3
+        ]
+      },
+      "xfce_clock_shown": true
+    },
+    {
+      "alignment": null,
+      "name": "empty",
+      "names": {},
+      "panels": [],
+      "plans": {
+        "": null,
+        "center": null,
+        "left": null,
+        "right": null
+      },
+      "plugin_ids": {},
+      "xfce_clock_shown": false
+    },
+    {
+      "alignment": "center",
+      "name": "centre, panels out of order",
+      "names": {
+        "1": "whiskermenu",
+        "2": "docklike"
+      },
+      "panels": [
+        3,
+        1,
+        2
+      ],
+      "plans": {
+        "": null,
+        "center": [],
+        "left": [
+          [
+            "/panels",
+            [
+              3,
+              1
+            ]
+          ],
+          [
+            "/panels/panel-1/plugin-ids",
+            [
+              1,
+              2
+            ]
+          ]
+        ],
+        "right": null
+      },
+      "plugin_ids": {
+        "1": [
+          1
+        ],
+        "2": [
+          2
+        ]
+      },
+      "xfce_clock_shown": false
+    },
+    {
+      "alignment": "center",
+      "name": "centre, menu panel has more",
+      "names": {
+        "1": "whiskermenu",
+        "2": "docklike",
+        "7": "caramos-control-center"
+      },
+      "panels": [
+        1,
+        2,
+        3
+      ],
+      "plans": {
+        "": null,
+        "center": [],
+        "left": [
+          [
+            "/panels",
+            [
+              1,
+              3
+            ]
+          ],
+          [
+            "/panels/panel-1/plugin-ids",
+            [
+              7,
+              1,
+              2
+            ]
+          ]
+        ],
+        "right": null
+      },
+      "plugin_ids": {
+        "1": [
+          7,
+          1
+        ],
+        "2": [
+          7,
+          2
+        ]
+      },
+      "xfce_clock_shown": false
+    },
+    {
+      "alignment": "left",
+      "name": "left, menu panel has more",
+      "names": {
+        "1": "whiskermenu",
+        "2": "docklike",
+        "7": "caramos-control-center"
+      },
+      "panels": [
+        1,
+        3
+      ],
+      "plans": {
+        "": null,
+        "center": [
+          [
+            "/panels",
+            [
+              1,
+              2,
+              3
+            ]
+          ],
+          [
+            "/panels/panel-1/plugin-ids",
+            [
+              7,
+              1,
+              7
+            ]
+          ],
+          [
+            "/panels/panel-2/plugin-ids",
+            [
+              2
+            ]
+          ]
+        ],
+        "left": [],
+        "right": null
+      },
+      "plugin_ids": {
+        "1": [
+          7,
+          1,
+          7,
+          2
+        ]
+      },
+      "xfce_clock_shown": false
+    }
+  ],
+  "parse_vpn_profiles": [
+    {
+      "active": "22:Home\\: WireGuard:wireguard\n33:Wired connection 1:802-3-ethernet\n55:Upper:vpn\n99:Gone:vpn\n77:short",
+      "result": [
+        [
+          "11",
+          "Office",
+          "vpn",
+          false
+        ],
+        [
+          "22",
+          "Home: WireGuard",
+          "wireguard",
+          true
+        ],
+        [
+          "44",
+          "VPN",
+          "vpn",
+          false
+        ],
+        [
+          "55",
+          "Upper",
+          "wireguard",
+          true
+        ]
+      ],
+      "saved": "11:Office:vpn\n22:Home\\: WireGuard:wireguard\n33:Wired connection 1:802-3-ethernet\n:No uuid:vpn\n44::VPN\n55:Upper:WireGuard\n66:short"
+    },
+    {
+      "active": "",
+      "result": [
+        [
+          "11",
+          "Office",
+          "vpn",
+          false
+        ],
+        [
+          "22",
+          "Home: WireGuard",
+          "wireguard",
+          false
+        ],
+        [
+          "44",
+          "VPN",
+          "vpn",
+          false
+        ],
+        [
+          "55",
+          "Upper",
+          "wireguard",
+          false
+        ]
+      ],
+      "saved": "11:Office:vpn\n22:Home\\: WireGuard:wireguard\n33:Wired connection 1:802-3-ethernet\n:No uuid:vpn\n44::VPN\n55:Upper:WireGuard\n66:short"
+    },
+    {
+      "active": "22:Home\\: WireGuard:wireguard\n33:Wired connection 1:802-3-ethernet\n55:Upper:vpn\n99:Gone:vpn\n77:short",
+      "result": [],
+      "saved": ""
+    },
+    {
+      "active": "",
+      "result": [],
+      "saved": ""
+    },
+    {
+      "active": "11:Office:vpn\n",
+      "result": [
+        [
+          "11",
+          "Office",
+          "vpn",
+          true
+        ]
+      ],
+      "saved": "11:Office:vpn\n"
+    }
+  ],
+  "percent_text": [
+    {
+      "fraction": -1,
+      "result": "0%"
+    },
+    {
+      "fraction": 0,
+      "result": "0%"
+    },
+    {
+      "fraction": 0.004,
+      "result": "0%"
+    },
+    {
+      "fraction": 0.005,
+      "result": "0%"
+    },
+    {
+      "fraction": 0.0051,
+      "result": "1%"
+    },
+    {
+      "fraction": 0.125,
+      "result": "12%"
+    },
+    {
+      "fraction": 0.455,
+      "result": "46%"
+    },
+    {
+      "fraction": 0.5,
+      "result": "50%"
+    },
+    {
+      "fraction": 0.505,
+      "result": "50%"
+    },
+    {
+      "fraction": 0.995,
+      "result": "100%"
+    },
+    {
+      "fraction": 1,
+      "result": "100%"
+    },
+    {
+      "fraction": 1.7,
+      "result": "100%"
+    }
+  ],
+  "profile_label": [
+    {
+      "profile": "performance",
+      "result": "Performance"
+    },
+    {
+      "profile": "balanced",
+      "result": "Balanced"
+    },
+    {
+      "profile": "power-saver",
+      "result": "Power saver"
+    },
+    {
+      "profile": "turbo",
+      "result": "turbo"
+    },
+    {
+      "profile": "",
+      "result": ""
+    }
+  ],
+  "split_nmcli": [
+    {
+      "line": "a\\:b:c\\\\d:",
+      "result": [
+        "a:b",
+        "c\\d",
+        ""
+      ]
+    },
+    {
+      "line": "",
+      "result": [
+        ""
+      ]
+    },
+    {
+      "line": ":",
+      "result": [
+        "",
+        ""
+      ]
+    },
+    {
+      "line": "a:b:c",
+      "result": [
+        "a",
+        "b",
+        "c"
+      ]
+    },
+    {
+      "line": "a::b",
+      "result": [
+        "a",
+        "",
+        "b"
+      ]
+    },
+    {
+      "line": "trailing\\",
+      "result": [
+        "trailing"
+      ]
+    },
+    {
+      "line": "\\:\\:",
+      "result": [
+        "::"
+      ]
+    },
+    {
+      "line": "x\\y:z",
+      "result": [
+        "xy",
+        "z"
+      ]
+    },
+    {
+      "line": "11:Office:vpn",
+      "result": [
+        "11",
+        "Office",
+        "vpn"
+      ]
+    },
+    {
+      "line": "22:Home\\: WireGuard:wireguard",
+      "result": [
+        "22",
+        "Home: WireGuard",
+        "wireguard"
+      ]
+    },
+    {
+      "line": "ünï:cödé",
+      "result": [
+        "ünï",
+        "cödé"
+      ]
+    }
+  ],
+  "trough_for_theme": [
+    {
+      "result": "#a39394",
+      "theme": "Cinnamon-Delight"
+    },
+    {
+      "result": "#a39394",
+      "theme": "cinnamon-delight-dark"
+    },
+    {
+      "result": "#a39394",
+      "theme": "CINNAMON-DELIGHT-DARKER"
+    },
+    {
+      "result": "rgba(0, 0, 0, 0.16)",
+      "theme": "Mint-Y"
+    },
+    {
+      "result": "rgba(0, 0, 0, 0.16)",
+      "theme": "Mint-Y-Dark"
+    },
+    {
+      "result": "rgba(0, 0, 0, 0.16)",
+      "theme": "Mint-Y-Dark-Aqua"
+    },
+    {
+      "result": "rgba(0, 0, 0, 0.16)",
+      "theme": "Mint-X"
+    },
+    {
+      "result": "rgba(0, 0, 0, 0.16)",
+      "theme": "Mint-L-Dark"
+    },
+    {
+      "result": "rgba(0, 0, 0, 0.16)",
+      "theme": "mint-y-darker"
+    },
+    {
+      "result": "rgba(0, 0, 0, 0.16)",
+      "theme": "Adwaita"
+    },
+    {
+      "result": "rgba(0, 0, 0, 0.16)",
+      "theme": "Adwaita-dark"
+    },
+    {
+      "result": "rgba(0, 0, 0, 0.16)",
+      "theme": "MacTahoe-Dark"
+    },
+    {
+      "result": "rgba(0, 0, 0, 0.16)",
+      "theme": "Fluent-Red"
+    },
+    {
+      "result": "rgba(0, 0, 0, 0.16)",
+      "theme": "Fluent-pink-Dark"
+    },
+    {
+      "result": "rgba(0, 0, 0, 0.16)",
+      "theme": "Ambiance"
+    },
+    {
+      "result": "rgba(0, 0, 0, 0.16)",
+      "theme": "Yaru-purple"
+    },
+    {
+      "result": "rgba(0, 0, 0, 0.16)",
+      "theme": "Yaru-Magenta"
+    },
+    {
+      "result": "rgba(0, 0, 0, 0.16)",
+      "theme": "Orange"
+    },
+    {
+      "result": "rgba(0, 0, 0, 0.16)",
+      "theme": "grey-theme"
+    },
+    {
+      "result": "rgba(0, 0, 0, 0.16)",
+      "theme": "Gray"
+    },
+    {
+      "result": "rgba(0, 0, 0, 0.16)",
+      "theme": "sand"
+    },
+    {
+      "result": "rgba(0, 0, 0, 0.16)",
+      "theme": "brown"
+    },
+    {
+      "result": "rgba(0, 0, 0, 0.16)",
+      "theme": "yellow"
+    },
+    {
+      "result": "rgba(0, 0, 0, 0.16)",
+      "theme": "Teal"
+    },
+    {
+      "result": "rgba(0, 0, 0, 0.16)",
+      "theme": "mint-y-green"
+    },
+    {
+      "result": "rgba(0, 0, 0, 0.16)",
+      "theme": "mint-q"
+    },
+    {
+      "result": "rgba(0, 0, 0, 0.16)",
+      "theme": ""
+    }
+  ],
+  "volume_icon": [
+    {
+      "microphone": false,
+      "muted": false,
+      "result": "audio-volume-muted-symbolic",
+      "volume": -0.5
+    },
+    {
+      "microphone": false,
+      "muted": false,
+      "result": "audio-volume-muted-symbolic",
+      "volume": 0
+    },
+    {
+      "microphone": false,
+      "muted": false,
+      "result": "audio-volume-low-symbolic",
+      "volume": 0.01
+    },
+    {
+      "microphone": false,
+      "muted": false,
+      "result": "audio-volume-low-symbolic",
+      "volume": 0.33
+    },
+    {
+      "microphone": false,
+      "muted": false,
+      "result": "audio-volume-low-symbolic",
+      "volume": 0.339
+    },
+    {
+      "microphone": false,
+      "muted": false,
+      "result": "audio-volume-medium-symbolic",
+      "volume": 0.34
+    },
+    {
+      "microphone": false,
+      "muted": false,
+      "result": "audio-volume-medium-symbolic",
+      "volume": 0.5
+    },
+    {
+      "microphone": false,
+      "muted": false,
+      "result": "audio-volume-medium-symbolic",
+      "volume": 0.66
+    },
+    {
+      "microphone": false,
+      "muted": false,
+      "result": "audio-volume-medium-symbolic",
+      "volume": 0.669
+    },
+    {
+      "microphone": false,
+      "muted": false,
+      "result": "audio-volume-high-symbolic",
+      "volume": 0.67
+    },
+    {
+      "microphone": false,
+      "muted": false,
+      "result": "audio-volume-high-symbolic",
+      "volume": 1
+    },
+    {
+      "microphone": false,
+      "muted": false,
+      "result": "audio-volume-high-symbolic",
+      "volume": 1.5
+    },
+    {
+      "microphone": false,
+      "muted": true,
+      "result": "audio-volume-muted-symbolic",
+      "volume": -0.5
+    },
+    {
+      "microphone": false,
+      "muted": true,
+      "result": "audio-volume-muted-symbolic",
+      "volume": 0
+    },
+    {
+      "microphone": false,
+      "muted": true,
+      "result": "audio-volume-muted-symbolic",
+      "volume": 0.01
+    },
+    {
+      "microphone": false,
+      "muted": true,
+      "result": "audio-volume-muted-symbolic",
+      "volume": 0.33
+    },
+    {
+      "microphone": false,
+      "muted": true,
+      "result": "audio-volume-muted-symbolic",
+      "volume": 0.339
+    },
+    {
+      "microphone": false,
+      "muted": true,
+      "result": "audio-volume-muted-symbolic",
+      "volume": 0.34
+    },
+    {
+      "microphone": false,
+      "muted": true,
+      "result": "audio-volume-muted-symbolic",
+      "volume": 0.5
+    },
+    {
+      "microphone": false,
+      "muted": true,
+      "result": "audio-volume-muted-symbolic",
+      "volume": 0.66
+    },
+    {
+      "microphone": false,
+      "muted": true,
+      "result": "audio-volume-muted-symbolic",
+      "volume": 0.669
+    },
+    {
+      "microphone": false,
+      "muted": true,
+      "result": "audio-volume-muted-symbolic",
+      "volume": 0.67
+    },
+    {
+      "microphone": false,
+      "muted": true,
+      "result": "audio-volume-muted-symbolic",
+      "volume": 1
+    },
+    {
+      "microphone": false,
+      "muted": true,
+      "result": "audio-volume-muted-symbolic",
+      "volume": 1.5
+    },
+    {
+      "microphone": true,
+      "muted": false,
+      "result": "microphone-sensitivity-muted-symbolic",
+      "volume": -0.5
+    },
+    {
+      "microphone": true,
+      "muted": false,
+      "result": "microphone-sensitivity-muted-symbolic",
+      "volume": 0
+    },
+    {
+      "microphone": true,
+      "muted": false,
+      "result": "microphone-sensitivity-low-symbolic",
+      "volume": 0.01
+    },
+    {
+      "microphone": true,
+      "muted": false,
+      "result": "microphone-sensitivity-low-symbolic",
+      "volume": 0.33
+    },
+    {
+      "microphone": true,
+      "muted": false,
+      "result": "microphone-sensitivity-low-symbolic",
+      "volume": 0.339
+    },
+    {
+      "microphone": true,
+      "muted": false,
+      "result": "microphone-sensitivity-medium-symbolic",
+      "volume": 0.34
+    },
+    {
+      "microphone": true,
+      "muted": false,
+      "result": "microphone-sensitivity-medium-symbolic",
+      "volume": 0.5
+    },
+    {
+      "microphone": true,
+      "muted": false,
+      "result": "microphone-sensitivity-medium-symbolic",
+      "volume": 0.66
+    },
+    {
+      "microphone": true,
+      "muted": false,
+      "result": "microphone-sensitivity-medium-symbolic",
+      "volume": 0.669
+    },
+    {
+      "microphone": true,
+      "muted": false,
+      "result": "microphone-sensitivity-high-symbolic",
+      "volume": 0.67
+    },
+    {
+      "microphone": true,
+      "muted": false,
+      "result": "microphone-sensitivity-high-symbolic",
+      "volume": 1
+    },
+    {
+      "microphone": true,
+      "muted": false,
+      "result": "microphone-sensitivity-high-symbolic",
+      "volume": 1.5
+    },
+    {
+      "microphone": true,
+      "muted": true,
+      "result": "microphone-sensitivity-muted-symbolic",
+      "volume": -0.5
+    },
+    {
+      "microphone": true,
+      "muted": true,
+      "result": "microphone-sensitivity-muted-symbolic",
+      "volume": 0
+    },
+    {
+      "microphone": true,
+      "muted": true,
+      "result": "microphone-sensitivity-muted-symbolic",
+      "volume": 0.01
+    },
+    {
+      "microphone": true,
+      "muted": true,
+      "result": "microphone-sensitivity-muted-symbolic",
+      "volume": 0.33
+    },
+    {
+      "microphone": true,
+      "muted": true,
+      "result": "microphone-sensitivity-muted-symbolic",
+      "volume": 0.339
+    },
+    {
+      "microphone": true,
+      "muted": true,
+      "result": "microphone-sensitivity-muted-symbolic",
+      "volume": 0.34
+    },
+    {
+      "microphone": true,
+      "muted": true,
+      "result": "microphone-sensitivity-muted-symbolic",
+      "volume": 0.5
+    },
+    {
+      "microphone": true,
+      "muted": true,
+      "result": "microphone-sensitivity-muted-symbolic",
+      "volume": 0.66
+    },
+    {
+      "microphone": true,
+      "muted": true,
+      "result": "microphone-sensitivity-muted-symbolic",
+      "volume": 0.669
+    },
+    {
+      "microphone": true,
+      "muted": true,
+      "result": "microphone-sensitivity-muted-symbolic",
+      "volume": 0.67
+    },
+    {
+      "microphone": true,
+      "muted": true,
+      "result": "microphone-sensitivity-muted-symbolic",
+      "volume": 1
+    },
+    {
+      "microphone": true,
+      "muted": true,
+      "result": "microphone-sensitivity-muted-symbolic",
+      "volume": 1.5
+    }
+  ],
+  "white_point": [
+    {
+      "kelvin": 1000,
+      "result": [
+        1.0,
+        0.26728738199170887,
+        0.0
+      ]
+    },
+    {
+      "kelvin": 1500,
+      "result": [
+        1.0,
+        0.42600575754393866,
+        0.0
+      ]
+    },
+    {
+      "kelvin": 1900,
+      "result": [
+        1.0,
+        0.5185395960983582,
+        0.0
+      ]
+    },
+    {
+      "kelvin": 2000,
+      "result": [
+        1.0,
+        0.5386182371432063,
+        0.05560695961377459
+      ]
+    },
+    {
+      "kelvin": 2700,
+      "result": [
+        1.0,
+        0.6560934833653178,
+        0.34956336855008185
+      ]
+    },
+    {
+      "kelvin": 3000,
+      "result": [
+        1.0,
+        0.6973366126954361,
+        0.4395952897749876
+      ]
+    },
+    {
+      "kelvin": 4000,
+      "result": [
+        1.0,
+        0.8099490922947038,
+        0.664214063633832
+      ]
+    },
+    {
+      "kelvin": 4500,
+      "result": [
+        1.0,
+        0.8560549882476657,
+        0.7496101581433231
+      ]
+    },
+    {
+      "kelvin": 5000,
+      "result": [
+        1.0,
+        0.8972981175777841,
+        0.8235836199362007
+      ]
+    },
+    {
+      "kelvin": 6000,
+      "result": [
+        1.0,
+        0.9686674678469334,
+        0.9472002515239796
+      ]
+    },
+    {
+      "kelvin": 6500,
+      "result": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "kelvin": 6600,
+      "result": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "kelvin": 6700,
+      "result": [
+        0.9977138695348023,
+        0.9788977397022237,
+        1.0
+      ]
+    },
+    {
+      "kelvin": 8000,
+      "result": [
+        0.8675084288560855,
+        0.9042899262281601,
+        1.0
+      ]
+    },
+    {
+      "kelvin": 10000,
+      "result": [
+        0.7909974347833513,
+        0.858174208437398,
+        1.0
+      ]
+    },
+    {
+      "kelvin": 40000,
+      "result": [
+        0.5948014942531991,
+        0.7301137510799963,
+        1.0
+      ]
+    }
+  ],
+  "wifi_signal_icon": [
+    {
+      "result": "network-wireless-signal-weak-symbolic",
+      "secure": false,
+      "strength": 0
+    },
+    {
+      "result": "network-wireless-signal-weak-symbolic",
+      "secure": false,
+      "strength": 24
+    },
+    {
+      "result": "network-wireless-signal-weak-symbolic",
+      "secure": false,
+      "strength": 25
+    },
+    {
+      "result": "network-wireless-signal-weak-symbolic",
+      "secure": false,
+      "strength": 34
+    },
+    {
+      "result": "network-wireless-signal-ok-symbolic",
+      "secure": false,
+      "strength": 35
+    },
+    {
+      "result": "network-wireless-signal-ok-symbolic",
+      "secure": false,
+      "strength": 49
+    },
+    {
+      "result": "network-wireless-signal-ok-symbolic",
+      "secure": false,
+      "strength": 50
+    },
+    {
+      "result": "network-wireless-signal-ok-symbolic",
+      "secure": false,
+      "strength": 54
+    },
+    {
+      "result": "network-wireless-signal-good-symbolic",
+      "secure": false,
+      "strength": 55
+    },
+    {
+      "result": "network-wireless-signal-good-symbolic",
+      "secure": false,
+      "strength": 74
+    },
+    {
+      "result": "network-wireless-signal-excellent-symbolic",
+      "secure": false,
+      "strength": 75
+    },
+    {
+      "result": "network-wireless-signal-excellent-symbolic",
+      "secure": false,
+      "strength": 100
+    },
+    {
+      "result": "network-wireless-signal-weak-secure-symbolic",
+      "secure": true,
+      "strength": 0
+    },
+    {
+      "result": "network-wireless-signal-weak-secure-symbolic",
+      "secure": true,
+      "strength": 24
+    },
+    {
+      "result": "network-wireless-signal-weak-secure-symbolic",
+      "secure": true,
+      "strength": 25
+    },
+    {
+      "result": "network-wireless-signal-weak-secure-symbolic",
+      "secure": true,
+      "strength": 34
+    },
+    {
+      "result": "network-wireless-signal-ok-secure-symbolic",
+      "secure": true,
+      "strength": 35
+    },
+    {
+      "result": "network-wireless-signal-ok-secure-symbolic",
+      "secure": true,
+      "strength": 49
+    },
+    {
+      "result": "network-wireless-signal-ok-secure-symbolic",
+      "secure": true,
+      "strength": 50
+    },
+    {
+      "result": "network-wireless-signal-ok-secure-symbolic",
+      "secure": true,
+      "strength": 54
+    },
+    {
+      "result": "network-wireless-signal-good-secure-symbolic",
+      "secure": true,
+      "strength": 55
+    },
+    {
+      "result": "network-wireless-signal-good-secure-symbolic",
+      "secure": true,
+      "strength": 74
+    },
+    {
+      "result": "network-wireless-signal-excellent-secure-symbolic",
+      "secure": true,
+      "strength": 75
+    },
+    {
+      "result": "network-wireless-signal-excellent-secure-symbolic",
+      "secure": true,
+      "strength": 100
+    }
+  ]
+}

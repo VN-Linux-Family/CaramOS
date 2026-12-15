@@ -3,7 +3,7 @@
 #
 # To add a C test program: write tests/test-NAME.c and add NAME to C_TESTS. It is linked with every file of
 # src/control-center/ except cc-plugin.c, which only holds the panel plugin entry point.
-C_TESTS := lunar
+C_TESTS := lunar text
 # Python tests (they need nothing built).
 PY_TESTS := test-css-scope.py
 
@@ -31,7 +31,7 @@ check: $(C_TESTS:%=$(OUT)/test-%)
 check-asan:
 	$(MAKE) check OUT=out-asan SAN='-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined'
 
-$(OUT)/test-%: test-%.c $(LIB_SOURCES) $(wildcard $(SRCDIR)/*.h)
+$(OUT)/test-%: test-%.c test-helpers.h $(LIB_SOURCES) $(wildcard $(SRCDIR)/*.h)
 	@mkdir -p $(OUT)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -o $@ test-$*.c $(LIB_SOURCES) $(LDFLAGS) $(LDLIBS)
 

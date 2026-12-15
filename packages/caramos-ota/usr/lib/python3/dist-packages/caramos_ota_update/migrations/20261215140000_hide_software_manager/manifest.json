@@ -1,0 +1,25 @@
+{
+  "schema": 2,
+  "unattended": "anytime",
+  "codename": "noble",
+  "channel": "stable",
+  "severity": "normal",
+  "size": "Menu Start (dưới 1 MB)",
+  "size_en": "Start menu (under 1 MB)",
+  "title": "Menu Start chỉ còn App Center để cài ứng dụng",
+  "summary": "Trình Quản lý Phần mềm của Linux Mint không còn trong menu Start. Muốn cài hay gỡ ứng dụng thì mở App Center, nơi giữ lại những gì máy cần như bộ gõ tiếng Việt.",
+  "title_en": "App Center is the one place in the Start menu to get apps",
+  "summary_en": "Linux Mint's Software Manager is no longer in the Start menu. To install or remove apps, open the App Center, which keeps what the computer needs, such as the Vietnamese input method.",
+  "release_notes_vi": [
+    "Trước đây menu Start có hai chỗ cài ứng dụng: App Center và Trình Quản lý Phần mềm của Linux Mint. Tìm \"phần mềm\" là ra cả hai, dễ chọn nhầm.",
+    "Trình Quản lý Phần mềm còn cho gỡ cả những gói máy cần, như bộ gõ tiếng Việt. App Center thì không cho gỡ những gói đó.",
+    "Giờ trong menu chỉ còn App Center. Trình Quản lý Phần mềm vẫn còn trên máy, ai cần vẫn mở được bằng lệnh mintinstall.",
+    "Trên bản Cinnamon, menu đổi từ lần đăng nhập sau."
+  ],
+  "release_notes_en": [
+    "The Start menu used to have two places to get apps: the App Center and Linux Mint's Software Manager. Searching \"software\" showed both, which was easy to mix up.",
+    "The Software Manager could also remove packages the computer needs, such as the Vietnamese input method. The App Center does not let you remove those.",
+    "The menu now has only the App Center. The Software Manager is still installed: anyone who needs it can open it with the mintinstall command.",
+    "On the Cinnamon edition, the menu changes from the next login."
+  ]
+}

@@ -1,3 +1,30 @@
+caramos-ota (1.5.4.11-0caramos1) noble; urgency=medium
+
+  * CaramOS 1.5.4.11: ticket fixes H-1268, H-1269, H-1272.
+    - postinst configure also runs caramos_ota_update.cinnamon_patches:
+      when Cinnamon and caramos-ota upgrade in the same dpkg run, dpkg
+      skips caramos-ota's trigger, so the lunar calendar, the taskbar dot,
+      the tray changes and the other Cinnamon patches were lost. Computers
+      that lost them get them back with this upgrade, after the next login
+      (H-1268, #186).
+    - Update Center: another program holding APT's lists lock is not an
+      error. caramos-ota waits up to 2 minutes, then exits 10 (apt busy);
+      the Update Center shows "Một chương trình khác đang cài phần mềm"
+      with Try again, and the automatic update records apt-busy and
+      retries (H-1272, #183).
+    - Migration 20261215100000 (Cinnamon): the taskbar's middle box keeps
+      its width and moves toward the narrower side instead of shrinking
+      when the tray is wider; re-applied after Cinnamon upgrades (H-1269,
+      #184).
+    - Migration 20261215100100: the login screen's back button beside the
+      session list gets a dark rounded background (H-1269, #184).
+    - Feedback & Help: the message boxes keep their rounded corners
+      (H-1269, #184); computer.log gets a "Vietnamese typing" section
+      (fcitx5/Lotus packages, running state, IM variables, profile input
+      methods, Lotus typing mode) (#185).
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Tue, 15 Dec 2026 10:28:01 +0700
+
 caramos-ota (1.5.4.10-0caramos1) noble; urgency=medium
 
   * CaramOS 1.5.4.10: a lighter Xfce panel.

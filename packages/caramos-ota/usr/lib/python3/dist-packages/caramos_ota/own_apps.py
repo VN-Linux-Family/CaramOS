@@ -7,6 +7,12 @@ newer version, in the same step.
 
 It never installs an app that is not there. It leaves alone an app someone held with `apt-mark hold`, or one dpkg has
 not finished installing. A failure is logged and never fails the check.
+
+xfdesktop4 and xfdesktop4-data are not written by CaramOS: they are Ubuntu's Xfce desktop rebuilt with a CaramOS patch
+("New > Folder" in its right-click menu, packages/xfdesktop4), versioned 4.18.1-1build3+caramosN. They are here so
+that the Xfce edition follows the PPA's rebuild even with background system updates (system_update.py) turned off.
+Cinnamon has no xfdesktop4, so nothing happens there. xfdesktop4 depends on xfdesktop4-data of the same version; both
+are upgradable at the same time and go to apt-get in one command.
 """
 
 from __future__ import annotations
@@ -18,9 +24,9 @@ from .apt import candidate_version, install_packages, package_status, run_comman
 from .logging_utils import log_error, log_info
 
 # Packages CaramOS writes and publishes on its PPA, apart from caramos-ota (the self-update) and the App Center (from
-# its GitHub Release). Third-party packages rebuilt for CaramOS (Veyon, Lotus, fastfetch...) stay with the migrations
-# that need them.
-OWN_APPS = ("caramos-business", "caramos-ky-so", "xfce4-caramos-plugin")
+# its GitHub Release), plus the CaramOS-patched rebuild of xfdesktop4 that must follow the PPA (see above). Other
+# third-party packages rebuilt for CaramOS (Veyon, Lotus, fastfetch...) stay with the migrations that need them.
+OWN_APPS = ("caramos-business", "caramos-ky-so", "xfce4-caramos-plugin", "xfdesktop4", "xfdesktop4-data")
 
 
 def version_gt(left: str, right: str) -> bool:

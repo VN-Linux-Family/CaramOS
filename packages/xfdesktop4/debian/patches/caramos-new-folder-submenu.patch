@@ -1,0 +1,124 @@
+Description: Desktop menu: "New" > "Folder" and the documents, as in Nemo
+ The Tin học textbooks that Vietnamese schools teach with say: right-click
+ the desktop, New, Folder. Files (Nemo) already has a "New" submenu with
+ "Folder" first, but the Xfce desktop has "Create Folder..." on the menu
+ itself and the documents in a "Create Document" submenu. This puts one
+ "New" submenu where "Create Folder..." was: "Folder" (the same name dialog
+ as before), a separator, then what "Create Document" had (the templates,
+ then "Empty File"). "Create Launcher..." and "Create URL Link..." stay.
+ The menus of icons have no Create Folder item, so they do not change.
+ .
+ The labels are new messages, "_New" and "_Folder", with a Vietnamese
+ translation in po/vi.po ("_Mới", "_Thư mục", as in Nemo). The patch also
+ frees the child lists it asks GTK for, which the old empty check leaked.
+Author: Vietnam Linux Family <developer@vietnamlinuxfamily.net>
+Forwarded: not-needed
+Last-Update: 2026-12-15
+---
+--- a/src/xfdesktop-file-icon-manager.c
++++ b/src/xfdesktop-file-icon-manager.c
+@@ -1427,7 +1427,9 @@
+     XfdesktopFileIcon *file_icon = NULL;
+     GFileInfo *info = NULL;
+     GList *selected;
+-    GtkWidget *mi, *img, *tmpl_menu;
++    GtkWidget *mi, *img, *tmpl_menu, *new_menu;
++    GList *children;
++    guint n_children;
+     gboolean multi_sel, multi_sel_special = FALSE, got_custom_menu = FALSE;
+     GFile *templates_dir = NULL, *home_dir;
+     const gchar *templates_dir_path = NULL;
+@@ -1567,12 +1569,24 @@
+                                      fmanager);
+ 
+ 
++                    /* "New" submenu, as in Nemo and the textbooks: "Folder", then the
++                     * documents (templates, "Empty File") */
++
++                    img = gtk_image_new_from_icon_name("document-new", GTK_ICON_SIZE_MENU);
++                    mi = xfdesktop_menu_create_menu_item_with_mnemonic(_("_New"), img);
++                    gtk_widget_show(mi);
++                    gtk_menu_shell_append(GTK_MENU_SHELL(menu), mi);
++
++                    new_menu = gtk_menu_new();
++                    gtk_menu_set_reserve_toggle_size(GTK_MENU(new_menu), FALSE);
++                    gtk_menu_item_set_submenu(GTK_MENU_ITEM(mi), new_menu);
++
+                     /* create folder item */
+ 
+                     icon = g_themed_icon_new("folder-new");
+                     img = gtk_image_new_from_gicon(icon, GTK_ICON_SIZE_MENU);
+-                    mi = xfdesktop_menu_create_menu_item_with_mnemonic(_("Create _Folder..."), img);
+-                    gtk_menu_shell_append(GTK_MENU_SHELL(menu), mi);
++                    mi = xfdesktop_menu_create_menu_item_with_mnemonic(_("_Folder"), img);
++                    gtk_menu_shell_append(GTK_MENU_SHELL(new_menu), mi);
+                     gtk_widget_show(mi);
+ 
+                     g_signal_connect(G_OBJECT(mi), "activate",
+@@ -1580,16 +1594,16 @@
+                                      fmanager);
+ 
+ 
+-                    /* create document submenu, 0 disables the sub-menu */
++                    /* the documents, 0 disables them */
+                     if(fmanager->priv->max_templates > 0) {
+-                        img = gtk_image_new_from_icon_name("document-new", GTK_ICON_SIZE_MENU);
+-                        mi = xfdesktop_menu_create_menu_item_with_mnemonic(_("Create _Document"), img);
++                        mi = gtk_separator_menu_item_new();
+                         gtk_widget_show(mi);
+-                        gtk_menu_shell_append(GTK_MENU_SHELL(menu), mi);
++                        gtk_menu_shell_append(GTK_MENU_SHELL(new_menu), mi);
+ 
+-                        tmpl_menu = gtk_menu_new();
+-                        gtk_menu_set_reserve_toggle_size(GTK_MENU(tmpl_menu), FALSE);
+-                        gtk_menu_item_set_submenu(GTK_MENU_ITEM(mi), tmpl_menu);
++                        tmpl_menu = new_menu;
++                        children = gtk_container_get_children(GTK_CONTAINER(tmpl_menu));
++                        n_children = g_list_length(children);
++                        g_list_free(children);
+ 
+                         /* check if XDG_TEMPLATES_DIR="$HOME" and don't show
+                          * templates if so. */
+@@ -1606,13 +1620,15 @@
+                                                                         FALSE);
+                         }
+ 
+-                        if(!gtk_container_get_children((GtkContainer*) tmpl_menu)) {
++                        children = gtk_container_get_children(GTK_CONTAINER(tmpl_menu));
++                        if(g_list_length(children) == n_children) {
+                             img = gtk_image_new_from_icon_name("", GTK_ICON_SIZE_MENU);
+                             mi = xfdesktop_menu_create_menu_item_with_mnemonic(_("No templates installed"), img);
+                             gtk_widget_set_sensitive(mi, FALSE);
+                             gtk_widget_show(mi);
+                             gtk_menu_shell_append(GTK_MENU_SHELL(tmpl_menu), mi);
+                         }
++                        g_list_free(children);
+ 
+                         if(templates_dir)
+                             g_object_unref(templates_dir);
+--- a/po/vi.po
++++ b/po/vi.po
+@@ -725,6 +725,13 @@
+ msgid "Create _Folder..."
+ msgstr "Tạo thư _mục..."
+ 
++#. CaramOS: the "New" submenu of the desktop menu, as in Nemo
++msgid "_New"
++msgstr "_Mới"
++
++msgid "_Folder"
++msgstr "_Thư mục"
++
+ #. create from template submenu
+ #: ../src/xfdesktop-file-icon-manager.c:1438
+ #, fuzzy
+@@ -1519,9 +1526,6 @@
+ #~ msgid "_File"
+ #~ msgstr "_Tập tin"
+ 
+-#~ msgid "_New"
+-#~ msgstr "_Mới"
+-
+ #~ msgid "Create a new empty menu"
+ #~ msgstr "Tạo trình đơn rỗng mới"
+ 

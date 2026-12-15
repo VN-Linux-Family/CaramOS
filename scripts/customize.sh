@@ -104,6 +104,10 @@ step_customize() {
             test -f /etc/X11/Xsession.d/61caramos-xfce
             command -v nemo
             test -f /usr/share/applications/caramos-help.desktop
+            # Màn hình nền có "New ▸ Folder" như sách Tin học: xfdesktop4 của PPA CaramOS (packages/xfdesktop4), cài ở
+            # install_xfce_panel_plugins. Khi PPA chưa có gói này, apt-get giữ bản của Ubuntu mà không báo lỗi.
+            dpkg --compare-versions "$(dpkg-query -W -f="\${Version}" xfdesktop4)" ge 4.18.1-1build3+caramos1
+            dpkg --compare-versions "$(dpkg-query -W -f="\${Version}" xfdesktop4-data)" ge 4.18.1-1build3+caramos1
         else
             test -d /usr/share/cinnamon/applets/Cinnamenu@json
             find /usr/share/cinnamon/applets/Cinnamenu@json -name settings-schema.json -print -quit | grep -q .

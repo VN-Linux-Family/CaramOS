@@ -6,6 +6,12 @@ writes in it, so an app added later cannot be forgotten."""
 from __future__ import annotations
 
 import configparser
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import textwrap
 import unittest
 from pathlib import Path
 from xml.etree import ElementTree
@@ -24,8 +30,8 @@ LAUNCHER_DIRS = (
     REPO / "packages/caramos-app-center/usr/share/applications",
     REPO / "config/includes.chroot/usr/share/applications",   # ubiquity.desktop: "Cài đặt CaramOS" on the live ISO
 )
-# Tùy biến (caramos-looks) ships later, in caramos-ota; its launcher joins the folder when it appears.
-NOT_YET_SHIPPED = {"caramos-customize.desktop"}
+# Launchers named in the folder that come with a later version (none: CaramOS Looks ships in caramos-ota since 1.6.0).
+NOT_YET_SHIPPED: set[str] = set()
 # caramos-ota's source package alone (Launchpad builds it from its tarball) has none of the other folders above.
 WHOLE_REPOSITORY = (REPO / "config/includes.chroot").is_dir()
 
@@ -103,6 +109,73 @@ class CaramOSFolderTests(unittest.TestCase):
         _names, categories = included()
         self.assertEqual({"X-CaramOS"}, categories)
         self.assertIn("caramos-customize.desktop", included()[0])
+
+    def test_caramos_looks_is_in_the_folder_on_both_editions(self) -> None:
+        """CaramOS Looks (caramos-customize.desktop, from caramos-looks): in the folder by its file name, shown in the
+        menu, and on Cinnamon (Cinnamenu) and Xfce (Whisker)."""
+
+        self.assertIn("caramos-customize.desktop", included()[0])
+        entry = desktop_entry(ROOT / "usr/share/applications/caramos-customize.desktop")
+        self.assertEqual("Application", entry["Type"])
+        self.assertTrue(visible(entry))
+        self.assertEqual("CaramOS Looks", entry["Name"])
+        desktops = entry["OnlyShowIn"].split(";")
+        self.assertIn("X-Cinnamon", desktops)
+        self.assertIn("XFCE", desktops)
+
+    def test_a_menu_library_puts_caramos_looks_in_the_folder(self) -> None:
+        """GNOME's menu library (Cinnamenu's) reads the folder through <DefaultMergeDirs/> of each edition's menu, with
+        the session's XDG_MENU_PREFIX (cinnamon-, xfce-) and XDG_CURRENT_DESKTOP, as both editions' menus do (Whisker
+        reads the same files through garcon). The menu file here is a minimal stand-in for theirs."""
+
+        probe = subprocess.run([sys.executable, "-c", "import gi; gi.require_version('GMenu', '3.0')"],
+                               capture_output=True)
+        if probe.returncode != 0:
+            self.skipTest("GMenu 3.0 (gir1.2-gmenu-3.0) is not installed")
+        script = textwrap.dedent("""\
+            import gi
+            gi.require_version("GMenu", "3.0")
+            from gi.repository import GMenu
+            tree = GMenu.Tree.new("applications.menu", GMenu.TreeFlags.NONE)
+            tree.load_sync()
+            found = []
+            items = tree.get_root_directory().iter()
+            while (kind := items.next()) != GMenu.TreeItemType.INVALID:
+                if kind == GMenu.TreeItemType.DIRECTORY:
+                    folder = items.get_directory()
+                    entries = folder.iter()
+                    while (inner := entries.next()) != GMenu.TreeItemType.INVALID:
+                        if inner == GMenu.TreeItemType.ENTRY:
+                            found.append(folder.get_menu_id() + "/" + entries.get_entry().get_desktop_file_id())
+            print(" ".join(found))
+            """)
+        for desktop, prefix in (("X-Cinnamon", "cinnamon-"), ("XFCE", "xfce-")):
+            with self.subTest(desktop=desktop), tempfile.TemporaryDirectory() as tmp:
+                config, data, bin_dir = Path(tmp) / "config", Path(tmp) / "data", Path(tmp) / "bin"
+                (config / "menus/applications-merged").mkdir(parents=True)
+                shutil.copy(MENU, config / "menus/applications-merged")
+                (config / f"menus/{prefix}applications.menu").write_text(
+                    '<!DOCTYPE Menu PUBLIC "-//freedesktop//DTD Menu 1.0//EN"\n'
+                    ' "http://www.freedesktop.org/standards/menu-spec/1.0/menu.dtd">\n'
+                    "<Menu><Name>Applications</Name>"
+                    "<DefaultAppDirs/><DefaultDirectoryDirs/><DefaultMergeDirs/></Menu>\n",
+                    encoding="utf-8")
+                (data / "applications").mkdir(parents=True)
+                (data / "desktop-directories").mkdir()
+                shutil.copy(ROOT / "usr/share/applications/caramos-customize.desktop", data / "applications")
+                shutil.copy(DIRECTORY, data / "desktop-directories")
+                bin_dir.mkdir()  # GLib leaves out a launcher whose command is not installed
+                (bin_dir / "caramos-customize").write_text("#!/bin/sh\n", encoding="utf-8")
+                (bin_dir / "caramos-customize").chmod(0o755)
+                environ = dict(os.environ, XDG_CONFIG_DIRS=str(config), XDG_DATA_DIRS=str(data),
+                               XDG_CONFIG_HOME=str(Path(tmp) / "home-config"),
+                               XDG_DATA_HOME=str(Path(tmp) / "home-data"),
+                               XDG_CURRENT_DESKTOP=desktop, XDG_MENU_PREFIX=prefix,
+                               PATH=f"{bin_dir}:{os.environ.get('PATH', '/usr/bin:/bin')}")
+                result = subprocess.run([sys.executable, "-c", script], env=environ, capture_output=True, text=True,
+                                        timeout=60)
+                self.assertEqual(0, result.returncode, result.stderr)
+                self.assertIn("CaramOS/caramos-customize.desktop", result.stdout.split())
 
     def test_folder_name_and_icon(self) -> None:
         entry = desktop_entry(DIRECTORY)

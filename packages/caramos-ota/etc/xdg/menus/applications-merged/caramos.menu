@@ -7,7 +7,7 @@
 
   It holds the apps CaramOS writes. They stay in their usual categories too, like any app with several categories:
   "All applications" and search list each app once. An app CaramOS adds later joins with Categories=...;X-CaramOS;
-  or by its file name below (caramos-customize.desktop is Tùy biến, which ships later). Hidden entries (NoDisplay)
+  or by its file name below (caramos-customize.desktop is CaramOS Looks, from 1.6.0). Hidden entries (NoDisplay)
   never show, and caramos-restore-look.desktop only on Xfce (OnlyShowIn).
 -->
 <Menu>

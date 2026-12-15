@@ -1,4 +1,4 @@
-xfce4-caramos-plugin (2.0.0) UNRELEASED; urgency=medium
+xfce4-caramos-plugin (2.0.0) noble; urgency=medium
 
   * Control Center (caramos-control-center): rewritten in C and part of this
     plugin. It no longer starts the Python Control Center of caramos-ota, so
@@ -11,7 +11,7 @@ xfce4-caramos-plugin (2.0.0) UNRELEASED; urgency=medium
   * On a 2 GB Xfce test machine (3 fresh boots each), used memory went from
     594.6 MiB with the Python Control Center to 563.6 MiB (31 MiB less).
 
- -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Tue, 15 Dec 2026 12:00:00 +0700
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Tue, 15 Dec 2026 21:50:48 +0700
 
 xfce4-caramos-plugin (1.1.1) noble; urgency=medium
 

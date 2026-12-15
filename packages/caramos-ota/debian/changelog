@@ -1,3 +1,27 @@
+caramos-ota (1.5.4.12-0caramos1) noble; urgency=medium
+
+  * CaramOS 1.5.4.12: a lighter Xfce Control Center, New > Folder on the
+    Xfce desktop, the Vietnamese input method protected (H-1273), a smooth
+    busy cursor (H-1269).
+    - Xfce: xfce4-caramos-plugin 2.0.0 draws the Control Center in C inside
+      the panel instead of starting the Python one (about 31 MiB less used
+      memory on a 2 GB computer, #192). caramos-ota's own-apps step upgrades
+      it, and now also the patched xfdesktop4/xfdesktop4-data
+      (4.18.1-1build3+caramos1): the desktop's right-click menu has
+      "New > Folder", then the templates, as the textbooks teach (#195).
+      po/xfdesktop/en.po renames "Create Folder..." for machines that have
+      not upgraded xfdesktop4 yet (#193).
+    - Migration 20261215120000: removing "Fcitx 5" from the Start menu no
+      longer uninstalls the Vietnamese input method (H-1273, #188).
+    - Migration 20261215140000: Linux Mint's Software Manager is hidden from
+      the menu; the App Center is the one place to install apps (#191).
+    - Migration 20261215130000: cursor theme Bibata-Modern-Classic-CaramOS,
+      whose busy cursors turn at an even speed (H-1269, #189).
+    - Cinnamon Control Center applet: the popup opens at once; nmcli, DDC
+      and the first refresh run after the open animation (#194).
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Tue, 15 Dec 2026 21:52:58 +0700
+
 caramos-ota (1.5.4.11-0caramos1) noble; urgency=medium
 
   * CaramOS 1.5.4.11: ticket fixes H-1268, H-1269, H-1272.

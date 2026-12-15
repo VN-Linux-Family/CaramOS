@@ -11,6 +11,12 @@ export DEB_LDFLAGS_MAINT_APPEND = -Wl,-z,defs -Wl,--as-needed
 override_dh_auto_build:
 	$(MAKE) -C src
 
+# The unit tests need no display and no network (Launchpad); a test that needs a display skips itself.
+override_dh_auto_test:
+ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
+	$(MAKE) -C src check
+endif
+
 override_dh_auto_install:
 	$(MAKE) -C src install DESTDIR=$(CURDIR)/debian/xfce4-caramos-plugin
 

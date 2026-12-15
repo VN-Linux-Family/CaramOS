@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The part of Linux Mint's org.x.apps.portal that the Control Center writes, for the tests. -->
+<schemalist>
+  <schema id="org.x.apps.portal" path="/org/x/apps/portal/">
+    <key name="color-scheme" type="s">
+      <default>'default'</default>
+      <summary>Colour scheme</summary>
+    </key>
+  </schema>
+</schemalist>

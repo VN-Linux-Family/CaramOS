@@ -1,0 +1,2 @@
+# Text drawing (GTK, Pango) loads fontconfig, which keeps its font cache until the process ends: not ours.
+leak:libfontconfig

@@ -1,3 +1,18 @@
+xfce4-caramos-plugin (2.0.0) UNRELEASED; urgency=medium
+
+  * Control Center (caramos-control-center): rewritten in C and part of this
+    plugin. It no longer starts the Python Control Center of caramos-ota, so
+    the panel has no second process for it and no XEmbed socket; the clock
+    and calendar, the button, the popup and the volume bar all draw inside
+    the panel.
+  * Same settings, same translations (caramos-control-center) and same
+    D-Bus name, osd and toggle actions as before.
+  * The unit tests of the Control Center run when the package is built.
+  * On a 2 GB Xfce test machine (3 fresh boots each), used memory went from
+    594.6 MiB with the Python Control Center to 563.6 MiB (31 MiB less).
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Tue, 15 Dec 2026 12:00:00 +0700
+
 xfce4-caramos-plugin (1.1.1) noble; urgency=medium
 
   * Control Center (caramos-control-center): runs inside the panel

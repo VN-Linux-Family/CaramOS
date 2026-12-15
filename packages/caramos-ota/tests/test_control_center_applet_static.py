@@ -51,7 +51,28 @@ class ControlCenterAppletStaticTests(unittest.TestCase):
         periodic = self.source.split("this._vpnPeriodicRefreshId = Mainloop.timeout_add_seconds", 1)[1].split("});", 1)[0]
         self.assertIn("if (this.menu.isOpen) this._refreshVpnState();", periodic)
         opened = self.source.split("this.menu.connect('open-state-changed'", 1)[1].split("} else {", 1)[0]
-        self.assertIn("this._refreshVpnState();", opened)
+        self.assertIn("this._afterOpenAnimation();", opened)
+        self.assertIn("this._refreshVpnState();", self._method_body("_afterOpenAnimation"))
+
+    def test_nothing_slow_before_the_popup_shows(self) -> None:
+        # Measured on a 2016 laptop (HD 520): each nmcli/ddcutil start cost Cinnamon ~11 ms, and each move of the
+        # key focus onto or off the whole popup ~20 ms (St restyles every actor for :focus), all before the first
+        # frame. The open handler and the click now only position the popup and focus its first control.
+        opened = self.source.split("this.menu.connect('open-state-changed'", 1)[1].split("} else {", 1)[0]
+        clicked = self._method_body("on_applet_clicked")
+        for slow in ("_refreshVpnState(", "_refreshDdc(", "this._refresh()"):
+            self.assertNotIn(slow, opened)
+            self.assertNotIn(slow, clicked)
+        later = self._method_body("_afterOpenAnimation")
+        for refresh in ("this._refresh();", "this._refreshVpnState();", "this._refreshDdc();"):
+            self.assertIn(refresh, later)
+        self.assertIn("MENU_ANIMATION_TIME", later)
+        self.assertIn("this._focusFirstOnOpen = true;", opened)
+        focus = self.source.split("this.menu.actor.grab_key_focus = () => {", 1)[1].split("};", 1)[0]
+        self.assertIn("this._focusableControls(this._container)[0]", focus)
+        self.assertIn("Clutter.Actor.prototype.grab_key_focus.call(this.menu.actor);", focus)
+        self.assertIn("if (this._afterOpenId) Mainloop.source_remove(this._afterOpenId);",
+                      self._method_body("on_applet_removed_from_panel"))
 
     def test_wifi_actions_do_not_pass_secrets(self) -> None:
         self.assertNotRegex(self.source, r"nmcli[^\n]*(?:password|psk)")

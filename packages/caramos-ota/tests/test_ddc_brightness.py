@@ -152,7 +152,7 @@ class CinnamonSliderTests(unittest.TestCase):
 
     def test_wiring(self) -> None:
         source = APPLET_JS.read_text(encoding="utf-8")
-        self.assertIn("this._refreshVpnState();\n                this._refreshDdc();", source)
+        self.assertIn("this._refreshVpnState();\n            this._refreshDdc();", source)
         self.assertIn("[DDC_HELPER, 'set', String(display.bus), String(value), String(display.max)]", source)
 
 

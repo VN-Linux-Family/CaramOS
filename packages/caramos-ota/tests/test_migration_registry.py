@@ -80,7 +80,7 @@ class MigrationRegistryTests(unittest.TestCase):
         catalog = discover_migrations()
         descriptors = {item.migration_id: item for item in catalog}
 
-        self.assertEqual(97, len(catalog))
+        self.assertEqual(98, len(catalog))
         self.assertNotIn("v1_0_13", descriptors)
         self.assertNotIn("v1_0_14", descriptors)
         self.assertEqual("1.0.12", latest_legacy_release(catalog))
@@ -174,6 +174,7 @@ class MigrationRegistryTests(unittest.TestCase):
                 "20261214100000_xfce_plugins_in_panel",
                 "20261215100000_taskbar_apps_keep_their_room",
                 "20261215100100_login_back_button_visible",
+                "20261215120000_start_menu_keeps_typing",
             ],
             timestamp_ids,
         )
@@ -283,6 +284,7 @@ class MigrationRegistryTests(unittest.TestCase):
                 "20261214100000_xfce_plugins_in_panel",
                 "20261215100000_taskbar_apps_keep_their_room",
                 "20261215100100_login_back_button_visible",
+                "20261215120000_start_menu_keeps_typing",
             ],
             [item.migration_id for item in plan.migrations],
         )
@@ -388,6 +390,7 @@ class MigrationRegistryTests(unittest.TestCase):
                 "20261214100000_xfce_plugins_in_panel",
                 "20261215100000_taskbar_apps_keep_their_room",
                 "20261215100100_login_back_button_visible",
+                "20261215120000_start_menu_keeps_typing",
             ],
             [item.migration_id for item in plan.migrations],
         )

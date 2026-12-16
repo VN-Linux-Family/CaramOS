@@ -379,14 +379,51 @@ def set_mono_font(family):
     def write(name):
         if name:
             put("xsettings", "/Gtk/MonospaceFontName", "string", name)
-            gset("org.gnome.desktop.interface", "monospace-font-name", name)
         else:
             reset("xsettings", "/Gtk/MonospaceFontName")
-            subprocess.run(["gsettings", "reset", "org.gnome.desktop.interface", "monospace-font-name"],
-                           capture_output=True)
     cinnamon.follow_font({"family": family} if family else None, get("xsettings", "/Gtk/MonospaceFontName"), write,
                          cinnamon.MONO_MARK)
+    # GNOME's key has its own value on Xfce (DejaVu Sans Mono 10, not xsettings' Monospace 10): the same font while one
+    # is picked, then exactly the one it had before.
+    gnome = "org.gnome.desktop.interface"
+    cinnamon.follow_setting("xfce-gnome-mono", get("xsettings", "/Gtk/MonospaceFontName") if family else None,
+                            lambda: (gget(gnome, "monospace-font-name") or "").strip("'"),
+                            lambda name: gset(gnome, "monospace-font-name", name))
     terminal_follows(bool(family))
+
+
+def set_desktop(look):
+    """"Cách đặt ảnh": xfdesktop's image-style of every screen and workspace; "Biểu tượng trên màn hình nền":
+    /desktop-icons/style (0: none). Both the account's own unless picked (apply.follow_setting)."""
+    import apply as cinnamon
+    import engine
+    found = []
+
+    def styles():
+        """The image-style next to each picture xfdesktop shows, read once and only when needed."""
+        if not found:
+            have = props("xfce4-desktop", "/backdrop")
+            found.extend(p.rsplit("/", 1)[0] + "/image-style" for p in have if p.endswith("/last-image"))
+            found.extend(p for p in have if p.endswith("/image-style") and p not in found)
+        return found
+
+    def fit(values):  # {property: value, None to unset}: each screen and workspace gets back its own
+        for p, v in values.items():
+            if v is None:
+                reset("xfce4-desktop", p)
+            else:
+                put("xfce4-desktop", p, "int", int(v))
+    style = str(engine.FIT[look["fit"]][1]) if look.get("fit") else None
+    cinnamon.follow_setting("xfce-fit", {p: style for p in styles()} if style else None,
+                            lambda: {p: get("xfce4-desktop", p) for p in styles()}, fit)
+
+    def icons(value):
+        if value is None:
+            reset("xfce4-desktop", "/desktop-icons/style")
+        else:
+            put("xfce4-desktop", "/desktop-icons/style", "int", int(value))
+    cinnamon.follow_setting("xfce-desktop-icons", "0" if look.get("desktop-icons") is False else None,
+                            lambda: get("xfce4-desktop", "/desktop-icons/style"), icons)
 
 
 def terminal_follows(on):
@@ -462,6 +499,7 @@ def apply(look, orig):
         reset("xfwm4", "/general/title_font")
     set_font(look.get("font"))
     set_mono_font(look.get("mono-font"))
+    set_desktop(look)
     if look.get("shadow") in SHADOW_OPACITY:
         put("xfwm4", "/general/shadow_opacity", "int", SHADOW_OPACITY[look["shadow"]])
     else:
@@ -740,13 +778,15 @@ def write_panels(panels, dock, start=None):
     finally:
         if restart and running:
             start_panel()
-    edges = {side for side, pos in EDGES.items() for p in panels if p["position"] == pos and not p["autohide"]}
+    edges = {side for side, pos in EDGES.items() for p in panels if p["position"] in pos and not p["autohide"]}
     if edges and running:
         clear_of_bars(edges)
     return restart
 
 
-EDGES = {"top": 11, "left": 5}  # snap positions of a whole top or left edge (engine.XFCE_EDGES)
+# Snap positions along the top or the left edge: the whole edge (engine.XFCE_EDGES), and along the top its left
+# corner, middle and right corner (engine.XFCE_ISLANDS_TOP: the Thanh trên's two islands, a taskbar on top).
+EDGES = {"top": (11, 6, 9, 2), "left": (5,)}
 BARS_WAIT = 4.0  # seconds for the bars to hold their room once the panel is back
 
 

@@ -85,10 +85,10 @@
           "label": {
             "vi": "Một dải nổi",
             "en": "One floating strip"
-          }
+          },
+          "xfce": false
         }
-      ],
-      "xfce": false
+      ]
     },
     {
       "key": "float",
@@ -100,8 +100,7 @@
       "default": 4,
       "min": 0,
       "max": 12,
-      "unit": "px",
-      "xfce": false
+      "unit": "px"
     },
     {
       "key": "radius",
@@ -202,7 +201,18 @@
   },
   "css": "style.css",
   "xfce": {
-    "background": "color",
+    "background": {
+      "by": "style",
+      "strip": "color",
+      "islands": "clear",
+      "floating": "color"
+    },
+    "panel": {
+      "by": "style",
+      "strip": "bar",
+      "islands": "islands",
+      "floating": "bar"
+    },
     "css": "xfce.css"
   }
 }

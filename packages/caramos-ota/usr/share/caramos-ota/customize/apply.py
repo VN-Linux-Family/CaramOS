@@ -216,6 +216,7 @@ def run(*args, **kw):
 WM = "org.cinnamon.desktop.wm.preferences"
 FONT_MARK = STATE / "font.json"  # the font a look's pick replaced, and the one it wrote (follow_font)
 MONO_MARK = STATE / "mono-font.json"  # the same for the monospace font (set_mono_font)
+LOOK_SET = STATE / "look-set.json"  # other settings a look's pick changed: {name: {"before", "wrote"}} (follow_setting)
 # The words of a Pango font name after its family: "Be Vietnam Pro Bold 10" is Be Vietnam Pro, bold, 10 pt.
 FONT_STYLES = {"Thin", "Hairline", "ExtraLight", "UltraLight", "Light", "SemiLight", "Book", "Regular", "Normal",
                "Medium", "SemiBold", "DemiBold", "Bold", "ExtraBold", "UltraBold", "Black", "Heavy", "ExtraBlack",
@@ -289,6 +290,52 @@ def set_font(pick):
     follow_font(pick, run("gsettings", "get", i, "font-name").strip("'") or None, write)
     if pick:
         gset(WM, "titlebar-font", title_font(pick, run("gsettings", "get", WM, "titlebar-font").strip("'")))
+
+
+def follow_setting(name, want, now, write):
+    """A setting only a look's pick changes ("Cách đặt ảnh", "Biểu tượng trên màn hình nền"), as follow_font: want
+    (None: the account's own) is written over the value from before the first pick, which comes back once nothing is
+    picked, unless it was changed by hand since. now(): the value now, read only when needed (nothing picked and
+    nothing to give back reads nothing); write(value)."""
+    try:
+        marks = json.loads(LOOK_SET.read_text(encoding="utf-8"))
+        if not isinstance(marks, dict):
+            marks = {}
+    except (OSError, ValueError):
+        marks = {}
+    if want is None and name not in marks:
+        return
+    now = now()
+    mark = marks.get(name)
+    if mark and mark.get("wrote") != now:
+        mark = None  # changed by hand since the last pick
+    if want is not None:
+        if want != now:
+            write(want)
+        marks[name] = {"before": mark["before"] if mark else now, "wrote": want}
+    else:
+        if mark and mark["before"] != now:
+            write(mark["before"])
+        marks.pop(name, None)
+    if marks:
+        LOOK_SET.parent.mkdir(parents=True, exist_ok=True)
+        LOOK_SET.write_text(json.dumps(marks, ensure_ascii=False), encoding="utf-8")
+    else:
+        LOOK_SET.unlink(missing_ok=True)
+
+
+def set_desktop(look):
+    """Cinnamon: "Cách đặt ảnh" (picture-options) and "Biểu tượng trên màn hình nền" (Nemo's desktop-layout)."""
+    import engine
+    bg, nemo = "org.cinnamon.desktop.background", "org.nemo.desktop"
+    follow_setting("fit", engine.FIT[look["fit"]][0] if look.get("fit") else None,
+                   lambda: run("gsettings", "get", bg, "picture-options").strip("'"),
+                   lambda v: gset(bg, "picture-options", v))
+    # Nemo 6 draws the desktop's icons by desktop-layout ("on the main screen::on the others"); show-desktop-icons is
+    # no longer read (VM 1.5.4, 16/12).
+    follow_setting("desktop-icons", "false::false" if look.get("desktop-icons") is False else None,
+                   lambda: run("gsettings", "get", nemo, "desktop-layout").strip("'"),
+                   lambda v: gset(nemo, "desktop-layout", v))
 
 
 MONO = "org.gnome.desktop.interface monospace-font-name"  # Cài đặt > Phông chữ "Phông chữ đều" writes this one too
@@ -1435,6 +1482,7 @@ def apply(look):
                 subprocess.run(["gsettings", "set", sch, key, orig_v], check=False)
     set_font(look.get("font"))
     set_mono_font(look.get("mono-font"))
+    set_desktop(look)
     if "shadows" in look and LIVE:
         set_shadows({k: list(v) for k, v in look["shadows"].items()})
     settle(2)

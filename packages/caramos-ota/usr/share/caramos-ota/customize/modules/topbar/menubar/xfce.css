@@ -85,3 +85,74 @@
   font-weight: normal;
 }
 /*@end@*/
+/*@if style == 'islands'@*/
+
+/* "Hai đảo": two panels, one in each top corner (engine.xfce_layout, "islands"), see-through, @{ height + 2 * float }@ px
+   high; each draws its plugins as one round island @float@ px off the screen's edge, as CaramOS's panel-islands.css
+   draws its own (xfce4-panel paints no box round its plugins). The Start button is the left island; the tray, the
+   Control Center and Feedback & Help together the right one, round at its two ends. An island all see-through ("Độ
+   trong suốt" 100, the strip's macOS default) would not be seen: it is then 85 % opaque, as on Cinnamon. */
+#whiskermenu-1 button,
+#caramos-launcher-1 button {
+  margin: @float@px;  /* off the screen's side as well */
+  padding: 0 @{ height // 2 - 2 }@px;
+  border-radius: @{ height // 2 }@px;
+  background-color: @{ rgba(color, 0.85 if transparency == 100 else 1 - transparency / 100) }@;
+  background-image: none;
+  box-shadow: inset 0 0 0 1px @LINE@;
+}
+
+/* The tray places its icons from the panel's height, and margins would move them: its box keeps the panel's height
+   and its piece is painted, a half circle and a band, with the outline on top (as panel-islands.css). */
+#systray-3 > box {
+  background-color: transparent;
+  background-image:
+    radial-gradient(circle @{ height // 2 }@px at @{ height // 2 }@px @{ float + height // 2 }@px, transparent @{ height // 2 - 1.4 }@px,
+                    @LINE@ @{ height // 2 - 0.9 }@px, @LINE@ @{ height // 2 - 0.3 }@px, transparent @{ height // 2 + 0.2 }@px),
+    radial-gradient(circle @{ height // 2 }@px at @{ height // 2 }@px @{ float + height // 2 }@px, @{ rgba(color, 0.85 if transparency == 100 else 1 - transparency / 100) }@ @{ height // 2 - 0.4 }@px,
+                    transparent @{ height // 2 + 0.2 }@px),
+    linear-gradient(to bottom, transparent @float@px, @LINE@ @float@px, @LINE@ @{ float + 1 }@px, transparent @{ float + 1 }@px,
+                    transparent @{ float + height - 1 }@px, @LINE@ @{ float + height - 1 }@px, @LINE@ @{ float + height }@px,
+                    transparent @{ float + height }@px),
+    linear-gradient(to bottom, transparent @float@px, @{ rgba(color, 0.85 if transparency == 100 else 1 - transparency / 100) }@ @float@px, @{ rgba(color, 0.85 if transparency == 100 else 1 - transparency / 100) }@ @{ float + height }@px,
+                    transparent @{ float + height }@px);
+  background-size: @{ height // 2 }@px @{ height + 2 * float }@px, @{ height // 2 }@px @{ height + 2 * float }@px,
+                   100% @{ height + 2 * float }@px, 100% @{ height + 2 * float }@px;
+  background-position: 0 0, 0 0, @{ height // 2 }@px 0, @{ height // 2 }@px 0;
+  background-repeat: no-repeat;
+}
+
+/* Room between the round end and the first icon. */
+#systray-3 > box > :first-child {
+  padding-left: @{ height // 4 + 2 }@px;
+}
+
+#caramos-cc-indicator,
+#clock-button,
+#launcher-6 button {
+  margin: @float@px 0;
+  min-height: 0;
+  border-radius: 0;
+  background-color: @{ rgba(color, 0.85 if transparency == 100 else 1 - transparency / 100) }@;
+  background-image: none;
+  box-shadow: inset 0 1px 0 0 @LINE@, inset 0 -1px 0 0 @LINE@;
+}
+
+/* Feedback & Help ends the island, round. */
+#launcher-6 button {
+  margin-right: @float@px;
+  padding: 0 @{ height // 4 }@px 0 4px;
+  border-radius: 0 @{ height // 2 }@px @{ height // 2 }@px 0;
+  box-shadow: inset 0 1px 0 0 @LINE@, inset 0 -1px 0 0 @LINE@, inset -1px 0 0 0 @LINE@;
+}
+
+/* Pointed at or open: a patch over the island's colour, not in place of it. */
+#whiskermenu-1 button:hover,
+#caramos-launcher-1 button:hover,
+#whiskermenu-1 button:checked,
+#caramos-launcher-1 button:checked,
+#launcher-6 button:hover {
+  background-color: @{ rgba(color, 0.85 if transparency == 100 else 1 - transparency / 100) }@;
+  background-image: linear-gradient(@{ rgba(fg, 0.1) }@, @{ rgba(fg, 0.1) }@);
+}
+/*@end@*/

@@ -16,6 +16,68 @@
       },
       "default": "Sóng sáng.jpg",
       "folder": "Hình nền giao diện"
+    },
+    {
+      "key": "fit",
+      "type": "choice",
+      "label": {
+        "vi": "Cách đặt ảnh",
+        "en": "Picture position"
+      },
+      "default": "system",
+      "choices": [
+        {
+          "value": "system",
+          "label": {
+            "vi": "Như trong cài đặt",
+            "en": "As in the settings"
+          }
+        },
+        {
+          "value": "zoom",
+          "label": {
+            "vi": "Phủ kín màn hình",
+            "en": "Fill the screen"
+          }
+        },
+        {
+          "value": "scaled",
+          "label": {
+            "vi": "Vừa khung, không cắt",
+            "en": "Fit, no cropping"
+          }
+        },
+        {
+          "value": "centered",
+          "label": {
+            "vi": "Ở giữa, cỡ thật",
+            "en": "Centred, real size"
+          }
+        },
+        {
+          "value": "stretched",
+          "label": {
+            "vi": "Kéo giãn",
+            "en": "Stretch"
+          }
+        },
+        {
+          "value": "spanned",
+          "label": {
+            "vi": "Trải qua mọi màn hình",
+            "en": "Span all screens"
+          }
+        }
+      ]
+    },
+    {
+      "key": "icons",
+      "type": "switch",
+      "label": {
+        "vi": "Biểu tượng trên màn hình nền (cả Thùng rác)",
+        "en": "Desktop icons (the Trash too)"
+      },
+      "default": true
     }
   ]
 }

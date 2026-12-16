@@ -554,6 +554,15 @@ test_sidebar (Fixture *f, gconstpointer data)
   g_assert_cmpuint (ln_window_get_tiles (f->window)->len, ==, accessories->apps->len);
   g_assert_cmpstr (tile_id (f, 0), ==, ((LnApp *) accessories->apps->pdata[0])->id);
 
+  /* Another group, then this one again: its tiles whole (they were in the grid that went). */
+  gtk_button_clicked (GTK_BUTTON (g_list_nth_data (buttons, 2)));
+  flush ();
+  gtk_button_clicked (GTK_BUTTON (g_list_nth_data (buttons, 3)));
+  flush ();
+  g_assert_cmpuint (ln_window_get_tiles (f->window)->len, ==, accessories->apps->len);
+  for (guint i = 0; i < accessories->apps->len; i++)
+    g_assert_nonnull (gtk_bin_get_child (GTK_BIN (tile (f, i))));
+
   /* A search: every app that matches on the right, no group chosen; then the group again. */
   type (f, "tep");
   g_assert_cmpuint (ln_window_get_tiles (f->window)->len, ==, 3);
@@ -585,6 +594,41 @@ test_sidebar (Fixture *f, gconstpointer data)
   g_assert_cmpuint (g_list_length (buttons), ==, f->model->folders->len);
   g_assert_true (has_class (buttons->data, "selected"));
   g_assert_cmpstr (tile_id (f, 0), ==, ((LnApp *) ((LnFolder *) f->model->folders->pdata[0])->apps->pdata[0])->id);
+}
+
+/* groups = sidebar with show-recent = false from the start (CaramOS Looks writes both before the first opening): the
+ * first group shows its apps, and again when chosen after another group. */
+static void
+test_sidebar_without_recent (Fixture *f, gconstpointer data)
+{
+  LnFolder *first = f->model->folders->pdata[0];
+  g_autoptr (GList) buttons = NULL;
+  LnSettings s = *ln_window_get_settings (f->window);
+
+  s.groups = LN_GROUPS_SIDEBAR;
+  s.show_recent = FALSE;
+  ln_window_set_settings (f->window, &s);
+  open_it (f);
+  buttons = gtk_container_get_children (GTK_CONTAINER (ln_window_get_sidebar (f->window)));
+  g_assert_cmpstr (gtk_button_get_label (GTK_BUTTON (buttons->data)), ==, first->name);
+  g_assert_true (has_class (buttons->data, "selected"));
+  for (int round = 0; round < 2; round++)
+    {
+      g_assert_cmpuint (ln_window_get_tiles (f->window)->len, ==, first->apps->len);
+      for (guint i = 0; i < first->apps->len; i++)
+        {
+          g_assert_cmpstr (tile_id (f, i), ==, ((LnApp *) first->apps->pdata[i])->id);
+          /* A tile destroyed with the grid it was in is an empty button: still listed, nothing drawn. */
+          g_assert_true (gtk_widget_is_drawable (tile (f, i)));
+          g_assert_nonnull (gtk_bin_get_child (GTK_BIN (tile (f, i))));
+        }
+      gtk_button_clicked (GTK_BUTTON (g_list_nth_data (buttons, 1)));
+      flush ();
+      g_assert_cmpuint (ln_window_get_tiles (f->window)->len, ==,
+                        ((LnFolder *) f->model->folders->pdata[1])->apps->len);
+      gtk_button_clicked (GTK_BUTTON (buttons->data));
+      flush ();
+    }
 }
 
 /* groups = flat: every app by name after "Mở gần đây", no folders; show-recent = false: the apps alone. */
@@ -703,6 +747,7 @@ main (int argc, char **argv)
   ADD ("new-model", test_new_model);
   ADD ("list", test_list);
   ADD ("sidebar", test_sidebar);
+  ADD ("sidebar-without-recent", test_sidebar_without_recent);
   ADD ("flat", test_flat);
   ADD ("change-while-open", test_change_while_open);
   ADD ("opacity", test_opacity);

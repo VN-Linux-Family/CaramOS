@@ -1,3 +1,14 @@
+xfce4-caramos-plugin (2.14.0) UNRELEASED; urgency=medium
+
+  * New panel plugin caramos-workspaces (workspaces-1): a button a
+    workspace, followed with libwnck. style (dots | numbers | names,
+    default dots) under its plugin id; the dot in use is longer, as on
+    Cinnamon (Xfce's pager makes its buttons all as wide). Classes for
+    CaramOS Looks: caramos-ws, caramos-ws-active, caramos-ws-empty,
+    caramos-ws-mark. A click switches, the wheel goes to the next one.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Wed, 16 Dec 2026 19:00:00 +0700
+
 xfce4-caramos-plugin (2.13.0) UNRELEASED; urgency=medium
 
   * "Hôm nay": moon (bool, true) under the plugin's id hides the moon

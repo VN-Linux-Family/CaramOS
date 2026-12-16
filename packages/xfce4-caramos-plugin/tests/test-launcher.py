@@ -3,7 +3,7 @@
 
 - Every selector of launcher.css starts with .caramos-ln-window (or window.caramos-ln-window): GTK applies the sheet to the whole panel process
   (the Whisker menu and every other plugin too).
-- Every _() string of src/launcher/ and src/appname/ (the app name of the top bar), and every P_() string of src/control-center/ (the Control Center's own words, cc-i18n.h), is in po/caramos-launcher.pot and translated in po/vi.po; nothing says "máy này" (nor the Vietnamese names of ln-names.c).
+- Every _() string of src/launcher/, src/appname/ (the app name of the top bar) and src/workspaces/, and every P_() string of src/control-center/ (the Control Center's own words, cc-i18n.h), is in po/caramos-launcher.pot and translated in po/vi.po; nothing says "máy này" (nor the Vietnamese names of ln-names.c).
 - caramos-launcher is valid sh and answers --help without a session.
 """
 
@@ -43,7 +43,8 @@ def po_entries(text):
 
 def source_strings():
     found = set()
-    for path in sorted((ROOT / "src" / "launcher").glob("*.c")) + sorted((ROOT / "src" / "appname").glob("*.c")):
+    for path in sorted((ROOT / "src" / "launcher").glob("*.c")) + sorted((ROOT / "src" / "appname").glob("*.c")) + \
+            sorted((ROOT / "src" / "workspaces").glob("*.c")):
         text = path.read_text(encoding="utf-8")
         found.update(re.findall(r'\b_\s*\(\s*"((?:[^"\\]|\\.)*)"\s*\)', text))
     for path in sorted((ROOT / "src" / "control-center").glob("*.c")):
@@ -76,6 +77,26 @@ class LauncherButtonCssTests(unittest.TestCase):
             self.assertRegex(selector, r"^#caramos-launcher-button(:[a-z]+| \.caramos-launcher-label)?$", selector)
         self.assertIn("border-radius: 999px", css)
         self.assertIn("background-image: none", css)
+
+
+class WorkspacesCssTests(unittest.TestCase):
+    """The workspaces' CSS (caramos-workspaces.c) applies to the whole panel at the application's priority: it may only
+    touch the workspaces item."""
+
+    def test_only_the_workspaces(self):
+        source = (ROOT / "src" / "caramos-workspaces.c").read_text(encoding="utf-8")
+        block = re.search(r"WS_CSS\[\] =\s*((?:\s*\"[^\n]*\"\n?)+);", source)
+        self.assertIsNotNone(block)
+        css = "".join(re.findall(r'"((?:[^"\\]|\\.)*)"', block.group(1)))
+        found = selectors(css)
+        self.assertTrue(found)
+        for selector in found:
+            self.assertRegex(selector, r"^#caramos-workspaces(\.caramos-ws-[a-z]+)?( |$)", selector)
+
+    def test_desktop_file(self):
+        text = (ROOT / "src" / "caramos-workspaces.desktop").read_text(encoding="utf-8")
+        self.assertIn("X-XFCE-Module=caramos-workspaces\n", text)
+        self.assertIn("X-XFCE-Internal=true\n", text)
 
 
 class LauncherWordsTests(unittest.TestCase):

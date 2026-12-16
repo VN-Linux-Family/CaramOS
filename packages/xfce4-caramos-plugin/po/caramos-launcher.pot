@@ -45,3 +45,9 @@ msgstr ""
 #: src/appname/an-name.c:163
 msgid "Desktop"
 msgstr ""
+
+#. Translators: the tooltip of a workspace's dot on the panel; %d is its number from 1.
+#: src/workspaces/ws-model.c:78
+#, c-format
+msgid "Workspace %d"
+msgstr ""

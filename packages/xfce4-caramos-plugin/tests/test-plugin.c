@@ -916,6 +916,273 @@ body_clock_hidden_when_xfce_clock (void)
   stop_bus ();
 }
 
+/* ---- the status settings of CaramOS Looks (cc-status.h) ---- */
+
+#define STATUS_BASE "/plugins/plugin-5"
+
+/* The first widget under WIDGET (itself included) with CSS_CLASS, or whose image shows ICON_PREFIX... */
+static GtkWidget *
+find_widget (GtkWidget *widget, const char *css_class, const char *icon_prefix)
+{
+  GtkWidget *found = NULL;
+
+  if (css_class != NULL && gtk_style_context_has_class (gtk_widget_get_style_context (widget), css_class))
+    return widget;
+  if (icon_prefix != NULL && GTK_IS_IMAGE (widget) && gtk_image_get_storage_type (GTK_IMAGE (widget)) == GTK_IMAGE_ICON_NAME)
+    {
+      const char *name = NULL;
+
+      gtk_image_get_icon_name (GTK_IMAGE (widget), &name, NULL);
+      if (name != NULL && g_str_has_prefix (name, icon_prefix))
+        return widget;
+    }
+  if (GTK_IS_CONTAINER (widget))
+    {
+      GList *children = gtk_container_get_children (GTK_CONTAINER (widget));
+
+      for (GList *l = children; l != NULL && found == NULL; l = l->next)
+        found = find_widget (l->data, css_class, icon_prefix);
+      g_list_free (children);
+    }
+  return found;
+}
+
+static void
+status_set (const char *name, const char *type, const char *value)
+{
+  char *property = g_strdup_printf ("%s/%s", STATUS_BASE, name);
+
+  xq ("-c", "xfce4-panel", "-p", property, "-n", "-t", type, "-s", value, NULL);
+  g_free (property);
+}
+
+static void
+status_remove (const char *name)
+{
+  char *property = g_strdup_printf ("%s/%s", STATUS_BASE, name);
+
+  xq ("-c", "xfce4-panel", "-p", property, "-r", NULL);
+  g_free (property);
+}
+
+/* What xfconfd holds for NAME (xfconf-query's output, without the newline). */
+static char *
+status_get (const char *name)
+{
+  char *property = g_strdup_printf ("%s/%s", STATUS_BASE, name);
+  char *argv[] = { (char *) "xfconf-query", (char *) "-c", (char *) "xfce4-panel", (char *) "-p", property, NULL };
+  char *out = NULL;
+  GError *error = NULL;
+
+  g_spawn_sync (NULL, argv, NULL, G_SPAWN_SEARCH_PATH | G_SPAWN_STDERR_TO_DEV_NULL, NULL, NULL, &out, NULL, NULL,
+                &error);
+  g_assert_no_error (error);
+  g_free (property);
+  return g_strstrip (out);
+}
+
+static gboolean
+has_class (GtkWidget *widget, const char *css_class)
+{
+  return gtk_style_context_has_class (gtk_widget_get_style_context (widget), css_class);
+}
+
+/* UPower's display device on the private bus (it is the system bus too): a battery at 15 %, discharging. */
+static GVariant *
+upower_property (GDBusConnection *conn, const char *sender, const char *path, const char *iface, const char *name,
+                 GError **error, gpointer data)
+{
+  if (g_strcmp0 (name, "Type") == 0)
+    return g_variant_new_uint32 (2);
+  if (g_strcmp0 (name, "State") == 0)
+    return g_variant_new_uint32 (2);
+  if (g_strcmp0 (name, "IsPresent") == 0)
+    return g_variant_new_boolean (TRUE);
+  if (g_strcmp0 (name, "Percentage") == 0)
+    return g_variant_new_double (15.0);
+  if (g_strcmp0 (name, "TimeToFull") == 0 || g_strcmp0 (name, "TimeToEmpty") == 0)
+    return g_variant_new_int64 (0);
+  if (g_strcmp0 (name, "IconName") == 0)
+    return g_variant_new_string ("battery-low-symbolic");
+  g_set_error (error, G_IO_ERROR, G_IO_ERROR_FAILED, "no property %s", name);
+  return NULL;
+}
+
+/* xfce4-notifyd's log with LOG_UNREAD unread entries; MarkAllRead reads them and says so. */
+static guint log_unread, log_mark_calls;
+
+static void
+notifyd_call (GDBusConnection *conn, const char *sender, const char *path, const char *iface, const char *method,
+              GVariant *parameters, GDBusMethodInvocation *invocation, gpointer data)
+{
+  if (g_strcmp0 (method, "List") == 0)
+    {
+      GVariantBuilder builder;
+
+      g_variant_builder_init (&builder, G_VARIANT_TYPE ("a(sxssssssa(ss)ib)"));
+      for (guint i = 0; i < log_unread; i++)
+        g_variant_builder_add (&builder, "(sxssssss@a(ss)ib)", "id", (gint64) i, "UTC", "app", "App", "", "Hello",
+                               "", g_variant_new_array (G_VARIANT_TYPE ("(ss)"), NULL, 0), -1, FALSE);
+      g_dbus_method_invocation_return_value (invocation, g_variant_new ("(a(sxssssssa(ss)ib))", &builder));
+      return;
+    }
+  log_unread = 0;
+  log_mark_calls++;
+  g_dbus_method_invocation_return_value (invocation, NULL);
+  g_dbus_connection_emit_signal (conn, NULL, path, iface, "RowChanged", g_variant_new ("(s)", "id"), NULL);
+}
+
+static GDBusConnection *
+serve (const char *name, const char *path, const char *xml, const GDBusInterfaceVTable *vtable)
+{
+  GError *error = NULL;
+  GDBusConnection *conn = other_process ();
+  GDBusNodeInfo *node = g_dbus_node_info_new_for_xml (xml, &error);
+  GVariant *reply;
+
+  g_assert_no_error (error);
+  g_dbus_connection_register_object (conn, path, node->interfaces[0], vtable, NULL, NULL, &error);
+  g_assert_no_error (error);
+  g_dbus_node_info_unref (node);
+  reply = g_dbus_connection_call_sync (conn, "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus",
+                                       "RequestName", g_variant_new ("(su)", name, 0), G_VARIANT_TYPE ("(u)"),
+                                       G_DBUS_CALL_FLAGS_NONE, -1, NULL, &error);
+  g_assert_no_error (error);
+  g_variant_unref (reply);
+  return conn;
+}
+
+static void
+body_status_settings (void)
+{
+  static const GDBusInterfaceVTable upower_vtable = { NULL, upower_property, NULL, { 0 } };
+  static const GDBusInterfaceVTable notifyd_vtable = { notifyd_call, NULL, NULL, { 0 } };
+  GDBusConnection *upower, *notifyd;
+  GtkWidget *box, *window, *indicator, *battery_box, *battery_label, *battery_icon, *network, *volume_label;
+  GtkWidget *count, *pill;
+  char *value;
+
+  start_bus (TRUE);
+  g_assert_true (xfconf_init (NULL));
+  seed_panels (FALSE);
+  upower = serve ("org.freedesktop.UPower", "/org/freedesktop/UPower/devices/DisplayDevice",
+                  "<node><interface name='org.freedesktop.UPower.Device'>"
+                  "<property name='Type' type='u' access='read'/><property name='State' type='u' access='read'/>"
+                  "<property name='IsPresent' type='b' access='read'/>"
+                  "<property name='Percentage' type='d' access='read'/>"
+                  "<property name='TimeToFull' type='x' access='read'/>"
+                  "<property name='TimeToEmpty' type='x' access='read'/>"
+                  "<property name='IconName' type='s' access='read'/></interface></node>",
+                  &upower_vtable);
+  log_unread = 3;
+  notifyd = serve ("org.xfce.Notifyd", "/org/xfce/Notifyd",
+                   "<node><interface name='org.xfce.Notifyd.Log'>"
+                   "<method name='List'><arg type='s' direction='in'/><arg type='u' direction='in'/>"
+                   "<arg type='b' direction='in'/><arg type='a(sxssssssa(ss)ib)' direction='out'/></method>"
+                   "<method name='MarkAllRead'/><signal name='RowChanged'><arg type='s'/></signal>"
+                   "</interface></node>",
+                   &notifyd_vtable);
+  /* A look already set one property before the panel started. */
+  status_set ("volume-percent", "bool", "true");
+  window = make_control_center (&box);
+  cc_control_center_follow_settings (box, STATUS_BASE);
+  indicator = cc_control_center_indicator (box);
+  battery_box = find_widget (indicator, "caramos-cc-panel-battery", NULL);
+  g_assert_nonnull (battery_box);
+  battery_label = battery_box;
+  battery_box = gtk_widget_get_parent (battery_label);
+  battery_icon = find_widget (battery_box, NULL, "battery-");
+  network = find_widget (indicator, NULL, "network-offline");
+  volume_label = find_widget (indicator, "caramos-cc-panel-volume", NULL);
+  count = find_widget (indicator, "caramos-cc-notify-count", NULL);
+  pill = find_widget (indicator, "caramos-cc-notify-pill", NULL);
+  g_assert_nonnull (battery_icon);
+  g_assert_nonnull (network);
+  g_assert_nonnull (volume_label);
+  g_assert_true (WAIT (gtk_widget_get_visible (battery_box)));
+  g_assert_true (gtk_widget_get_visible (battery_label));
+  g_assert_true (gtk_widget_get_visible (network));
+  /* The property written before: the volume's percentage (no sound server: 0 %). */
+  g_assert_true (gtk_widget_get_visible (volume_label));
+  g_assert_cmpstr (gtk_label_get_text (GTK_LABEL (volume_label)), ==, "0%");
+
+  /* battery-percent = never hides the number at once, in the same button. */
+  status_set ("battery-percent", "string", "never");
+  g_assert_true (WAIT (!gtk_widget_get_visible (battery_label)));
+  g_assert_true (cc_control_center_indicator (box) == indicator);
+  g_assert_true (find_widget (indicator, "caramos-cc-panel-battery", NULL) == battery_label);
+  g_assert_true (gtk_widget_get_visible (battery_icon));
+  {
+    char *percent = NULL;
+
+    g_object_get (indicator, "battery-percent", &percent, NULL);
+    g_assert_cmpstr (percent, ==, "never");
+    g_free (percent);
+  }
+
+  /* An unknown word is the default, and stays as written (the indicator never writes back). */
+  status_set ("battery-percent", "string", "sometimes");
+  g_assert_true (WAIT (gtk_widget_get_visible (battery_label)));
+  pump (200);
+  value = status_get ("battery-percent");
+  g_assert_cmpstr (value, ==, "sometimes");
+  g_free (value);
+
+  /* Low at 15 %: orange under 20, not under 10; an int is read as well as a uint. */
+  status_set ("battery-low", "string", "orange");
+  g_assert_true (WAIT (has_class (battery_box, "caramos-cc-battery-low")));
+  status_set ("battery-low-at", "int", "10");
+  g_assert_true (WAIT (!has_class (battery_box, "caramos-cc-battery-low")));
+  status_set ("battery-low-at", "uint", "40");
+  g_assert_true (WAIT (has_class (battery_box, "caramos-cc-battery-low")));
+  status_set ("battery-low", "string", "red");
+  g_assert_true (WAIT (has_class (battery_box, "caramos-cc-battery-critical")));
+  g_assert_false (has_class (battery_box, "caramos-cc-battery-low"));
+  status_set ("battery-low-at", "uint", "99"); /* out of range: 20 */
+  g_assert_true (WAIT (has_class (battery_box, "caramos-cc-battery-low")));
+
+  /* show-network = false; taken away, the default again. */
+  status_set ("show-network", "bool", "false");
+  g_assert_true (WAIT (!gtk_widget_get_visible (network)));
+  status_remove ("show-network");
+  g_assert_true (WAIT (gtk_widget_get_visible (network)));
+  value = status_get ("show-network");
+  g_assert_cmpstr (value, ==, "");
+  g_free (value);
+
+  /* Unread notifications: the bell and the count, then the words; opening the card reads them. */
+  g_assert_false (gtk_widget_get_visible (gtk_widget_get_parent (count)));
+  status_set ("notify-count", "string", "number");
+  g_assert_true (WAIT (gtk_widget_get_visible (gtk_widget_get_parent (count))));
+  g_assert_cmpstr (gtk_label_get_text (GTK_LABEL (count)), ==, "3");
+  status_set ("notify-count", "string", "pill");
+  g_assert_true (WAIT (gtk_widget_get_visible (pill)));
+  g_assert_false (gtk_widget_get_visible (gtk_widget_get_parent (count)));
+  g_assert_cmpstr (gtk_label_get_text (GTK_LABEL (pill)), ==, "3 new notifications");
+  g_assert_false (click_on (indicator, 1, 0, 0));
+  g_assert_true (WAIT (log_mark_calls == 1 && !gtk_widget_get_visible (pill)));
+  cc_card_popup_hide (CC_CARD_POPUP (cc_control_center_popup (box)));
+
+  /* Every property taken away: the button as before. */
+  status_remove ("volume-percent");
+  status_remove ("battery-percent");
+  status_remove ("battery-low");
+  status_remove ("battery-low-at");
+  status_remove ("notify-count");
+  g_assert_true (WAIT (!gtk_widget_get_visible (volume_label) && !has_class (battery_box, "caramos-cc-battery-low")));
+  g_assert_true (gtk_widget_get_visible (battery_label));
+  g_assert_false (has_class (battery_box, "caramos-cc-battery-critical"));
+
+  gtk_widget_destroy (window);
+  pump (300);
+  g_dbus_connection_close_sync (upower, NULL, NULL);
+  g_dbus_connection_close_sync (notifyd, NULL, NULL);
+  g_object_unref (upower);
+  g_object_unref (notifyd);
+  xfconf_shutdown ();
+  stop_bus ();
+}
+
 
 /* Whether the calendar (CLOCK) or the Control Center's popup is shown. */
 static gboolean
@@ -1230,6 +1497,7 @@ main (int argc, char **argv)
 #if defined(CC_TEST_PLUGIN_XFCONF)
   g_test_add_data_func ("/plugin/clock-hidden-when-xfce-clock", body_clock_hidden_when_xfce_clock,
                         in_subprocess_with_xfconfd);
+  g_test_add_data_func ("/plugin/status-settings", body_status_settings, in_subprocess_with_xfconfd);
 #else
   g_test_add_data_func ("/plugin/construct-twice-frees-all", body_construct_twice_frees_all, in_subprocess);
   g_test_add_data_func ("/plugin/waits-for-old-owner", body_waits_for_old_owner, in_subprocess);

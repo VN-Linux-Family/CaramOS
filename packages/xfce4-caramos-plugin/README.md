@@ -94,6 +94,37 @@ Không có trình quản lý cửa sổ ghép hình (compositor) thì cửa sổ
 style của giao diện tô nền đặc cho bảng. Hình cửa sổ cũng được cắt theo góc bo của bảng, nên không còn góc vuông màu
 đen.
 
+### Nút trạng thái theo CaramOS Looks (`status-1`)
+
+Từ bản 2.3.0, nút trạng thái nhận các thiết lập CaramOS Looks ghi vào xfconf, kênh `xfce4-panel`,
+`/plugins/plugin-<id>/<tên>` (đặc tả: `docs/xfce-plugin-spec-status.md` của caramos-looks). Mỗi thiết lập là một thuộc
+tính GObject của `CcIndicator`, nối bằng `xfconf_g_property_bind` (`src/control-center/cc-status.c`,
+`cc-indicator.c`). Nút đổi ngay khi giá trị đổi, không phải chạy lại thanh tác vụ.
+
+- Thiếu thuộc tính, hay giá trị lạ (chữ sai, số ngoài 10–40): dùng mặc định, là nút như bản 2.2.0. Plugin không ghi
+  ngược vào xfconf, nên giá trị lạ vẫn nằm nguyên đó.
+- Gỡ một thuộc tính (`xfconf-query -r`) thì thiết lập đó về mặc định ngay.
+- `show-network`, `show-volume` (bool); `show-bluetooth` (`never`, `on`, `connected`); `show-vpn`, `show-mic`
+  (`active`, `never`); `volume-percent` (bool); `battery-percent` (`always`, `low`, `never`, `only`);
+  `battery-charging` (`icon`, `green`, `bolt`, `green_bolt`); `battery-low` (`none`, `orange`, `red`);
+  `battery-low-at` (uint, ghi `int` cũng được); `notify-count` (`none`, `number`, `pill`, `bell`); `notify-summary`
+  (bool).
+- `notify-count` mặc định là `none` (không đếm), khác đặc tả (`number`), để máy chưa từng mở CaramOS Looks thấy nút
+  y như cũ. CaramOS Looks ghi `number` khi muốn hiện số.
+- Plugin chỉ gắn class (`caramos-cc-panel-volume`, `caramos-cc-battery-charging/low/critical`,
+  `caramos-cc-notify-count`, `caramos-cc-notify-pill`, `caramos-cc-notify-summary`), không tô màu.
+- Số thông báo chưa đọc hỏi `xfce4-notifyd` qua D-Bus (`org.xfce.Notifyd.Log`: `List`, `MarkAllRead` và các tín hiệu
+  `RowAdded`...), không đọc thẳng `log.sqlite`. Chỉ hỏi khi `notify-count` khác `none` hoặc `notify-summary` bật.
+  `xfce4-notifyd` chỉ ghi nhật ký khi `/notification-log` của kênh `xfce4-notifyd` bật (`/log-level` là `always`).
+- Chuông của số thông báo là `notifications-symbolic`, cặp với chuông gạch chéo của "Không làm phiền"
+  (`notifications-disabled-symbolic`); theme không có thì dùng tên trong đặc tả,
+  `preferences-system-notifications-symbolic`. Khi "Không làm phiền" bật, chuông gạch chéo đứng thay chuông, số vẫn
+  hiện sau nó.
+- Mở bảng Control Center là đã đọc hết thông báo (`MarkAllRead`), khi nút đang đếm: bảng chưa có danh sách thông báo.
+  Cửa sổ nổi (`notify-summary`) là một thẻ nhỏ như bảng, không giữ chuột và bàn phím; bấm vào thì mở bảng.
+- Tệp `/usr/share/xfce4-caramos-plugin/features` liệt kê các tính năng (`status-1`), để CaramOS Looks biết bản này
+  nhận được gì.
+
 ## Dùng
 
 ```bash

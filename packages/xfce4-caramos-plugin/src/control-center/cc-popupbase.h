@@ -66,6 +66,10 @@ gboolean cc_card_popup_get_anchor (CcCardPopup *popup, GdkRectangle *rect);
 /* Moves the card above its anchor again (after its content changed size while open). */
 void cc_card_popup_place (CcCardPopup *popup);
 
+/* TRUE by default: the shown card takes the pointer and keyboard, and a click outside or Esc closes it. FALSE for a
+ * card that only shows something (the notification summary, cc-indicator.h): the rest of the screen keeps working. */
+void cc_card_popup_set_grabs (CcCardPopup *popup, gboolean grabs);
+
 /* The window has the class caramos-cc-solid while the screen has no compositor (and follows "composited-changed").
  * Marks the dark look on this window only (the CSS has `.dark .caramos-cc-...` rules); never on the screen. */
 void cc_card_popup_set_dark (CcCardPopup *popup, gboolean dark);

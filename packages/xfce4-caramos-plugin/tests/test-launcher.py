@@ -3,7 +3,7 @@
 
 - Every selector of launcher.css starts with .caramos-ln-window (or window.caramos-ln-window): GTK applies the sheet to the whole panel process
   (the Whisker menu and every other plugin too).
-- Every _() string of src/launcher/ is in po/caramos-launcher.pot and translated in po/vi.po; nothing says "máy này" (nor the Vietnamese names of ln-names.c).
+- Every _() string of src/launcher/, and every P_() string of src/control-center/ (the Control Center's own words, cc-i18n.h), is in po/caramos-launcher.pot and translated in po/vi.po; nothing says "máy này" (nor the Vietnamese names of ln-names.c).
 - caramos-launcher is valid sh and answers --help without a session.
 """
 
@@ -46,6 +46,9 @@ def source_strings():
     for path in sorted((ROOT / "src" / "launcher").glob("*.c")):
         text = path.read_text(encoding="utf-8")
         found.update(re.findall(r'\b_\s*\(\s*"((?:[^"\\]|\\.)*)"\s*\)', text))
+    for path in sorted((ROOT / "src" / "control-center").glob("*.c")):
+        text = path.read_text(encoding="utf-8")
+        found.update(re.findall(r'\bP_\s*\(\s*"((?:[^"\\]|\\.)*)"\s*\)', text))
     return found
 
 

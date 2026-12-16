@@ -17,7 +17,8 @@
 #include "ln-window.h"
 
 const char *const ln_settings_names[] = { "view", "columns", "icon-size", "place", "size", "show-recent", "groups",
-                                          "opacity", "select", "border", "select-color", "font", NULL };
+                                          "opacity", "select", "border", "select-color", "font", "layout",
+                                          "pad-columns", "pad-rows", "pad-background", NULL };
 
 void
 ln_settings_init (LnSettings *s)
@@ -34,6 +35,10 @@ ln_settings_init (LnSettings *s)
   s->border = LN_BORDER_HAIRLINE;
   s->select_color[0] = '\0';
   s->font[0] = '\0';
+  s->mode = LN_MODE_PANEL;
+  s->pad_columns = LN_SETTINGS_PAD_COLUMNS_DEFAULT;
+  s->pad_rows = LN_SETTINGS_PAD_ROWS_DEFAULT;
+  s->pad_background[0] = '\0';
 }
 
 /* "#rrggbb" (either case), as CaramOS Looks writes it. */
@@ -56,6 +61,18 @@ is_font (const char *text)
     return FALSE;
   for (const char *c = text; *c != '\0'; c++)
     if ((guchar) *c < 0x20 || *c == 0x7f || strchr ("\"\\{};", *c) != NULL)
+      return FALSE;
+  return TRUE;
+}
+
+/* An absolute path, short enough, with no control character. */
+static gboolean
+is_path (const char *text)
+{
+  if (text == NULL || text[0] != '/' || strlen (text) >= LN_SETTINGS_PATH_MAX || !g_utf8_validate (text, -1, NULL))
+    return FALSE;
+  for (const char *c = text; *c != '\0'; c++)
+    if ((guchar) *c < 0x20 || *c == 0x7f)
       return FALSE;
   return TRUE;
 }
@@ -98,6 +115,7 @@ ln_settings_set (LnSettings *s, const char *name, const GValue *value)
   static const char *const groups[] = { "folders", "sidebar", "flat", NULL };
   static const char *const selects[] = { "fill", "outline", NULL };
   static const char *const borders[] = { "hairline", "none", "accent", NULL };
+  static const char *const modes[] = { "panel", "launchpad", NULL };
   LnSettings before = *s;
 
   if (g_strcmp0 (name, "view") == 0)
@@ -144,6 +162,26 @@ ln_settings_set (LnSettings *s, const char *name, const GValue *value)
 
       g_strlcpy (s->font, is_font (text) ? text : "", sizeof s->font);
     }
+  else if (g_strcmp0 (name, "layout") == 0)
+    s->mode = word (value, modes);
+  else if (g_strcmp0 (name, "pad-columns") == 0)
+    {
+      gint64 n = number (value, LN_SETTINGS_PAD_COLUMNS_DEFAULT);
+
+      s->pad_columns = n >= 5 && n <= 9 ? (guint) n : LN_SETTINGS_PAD_COLUMNS_DEFAULT;
+    }
+  else if (g_strcmp0 (name, "pad-rows") == 0)
+    {
+      gint64 n = number (value, LN_SETTINGS_PAD_ROWS_DEFAULT);
+
+      s->pad_rows = n >= 3 && n <= 6 ? (guint) n : LN_SETTINGS_PAD_ROWS_DEFAULT;
+    }
+  else if (g_strcmp0 (name, "pad-background") == 0)
+    {
+      const char *text = value != NULL && G_VALUE_HOLDS_STRING (value) ? g_value_get_string (value) : NULL;
+
+      g_strlcpy (s->pad_background, is_path (text) ? text : "", sizeof s->pad_background);
+    }
   else
     return FALSE;
   return !ln_settings_equal (&before, s);
@@ -163,7 +201,9 @@ ln_settings_equal (const LnSettings *a, const LnSettings *b)
   return a->style == b->style && a->columns == b->columns && a->icon_size == b->icon_size && a->place == b->place
          && a->size == b->size && !a->show_recent == !b->show_recent && a->groups == b->groups
          && a->opacity == b->opacity && a->select == b->select && a->border == b->border
-         && strcmp (a->select_color, b->select_color) == 0 && strcmp (a->font, b->font) == 0;
+         && strcmp (a->select_color, b->select_color) == 0 && strcmp (a->font, b->font) == 0 && a->mode == b->mode
+         && a->pad_columns == b->pad_columns && a->pad_rows == b->pad_rows
+         && strcmp (a->pad_background, b->pad_background) == 0;
 }
 
 char *

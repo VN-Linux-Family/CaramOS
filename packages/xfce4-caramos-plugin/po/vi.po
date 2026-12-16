@@ -50,3 +50,13 @@ msgstr "Màn hình nền"
 #, c-format
 msgid "Workspace %d"
 msgstr "Không gian làm việc %d"
+
+#: src/launcher/ln-pad.c:1301
+msgid "Search"
+msgstr "Tìm kiếm"
+
+#. Translators: what a screen reader says for a page dot of Launchpad; %d is its number from 1.
+#: src/launcher/ln-pad.c:357
+#, c-format
+msgid "Page %d"
+msgstr "Trang %d"

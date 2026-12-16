@@ -425,6 +425,23 @@ def set_desktop(look):
     cinnamon.follow_setting("xfce-desktop-icons", "0" if look.get("desktop-icons") is False else None,
                             lambda: get("xfce4-desktop", "/desktop-icons/style"), icons)
 
+    # "Đổi ảnh trong cùng thư mục": xfdesktop goes through the folder of each screen's picture (last-image), every
+    # backdrop-cycle-timer minutes (backdrop-cycle-period 1). One mark for each of the three: a timer changed by hand
+    # stays, and the slideshow still goes off.
+    every = look.get("slideshow")
+    for kind, typ, want in (("enable", "bool", "true"), ("period", "int", "1"), ("timer", "uint", str(every))):
+        def cycles(kind=kind):
+            return [p.rsplit("/", 1)[0] + "/backdrop-cycle-" + kind for p in styles()]
+
+        def cycle(values, typ=typ):
+            for p, v in values.items():
+                if v is None:
+                    reset("xfce4-desktop", p)
+                else:
+                    put("xfce4-desktop", p, typ, v == "true" if typ == "bool" else int(v))
+        cinnamon.follow_setting(f"xfce-slideshow-{kind}", {p: want for p in cycles()} if every else None,
+                                lambda cycles=cycles: {p: get("xfce4-desktop", p) for p in cycles()}, cycle)
+
 
 def terminal_follows(on):
     """Xfce's Terminal keeps its own font (Monospace 10) unless "Dùng phông chữ hệ thống" is on: on while the look
@@ -721,6 +738,53 @@ def docklike_values(dock):
     return new
 
 
+DOCK_OPEN = 6  # apps open beside the pinned ones that the dock keeps room for (no re-fit as apps open: a
+# new icon size needs a panel restart, too much for every window)
+DOCK_MIN_ICON = 24
+
+
+def dock_fit(icon, width, apps, side, gap):
+    """The dock's icon size on a screen width px wide (None: unknown, icon as it is), when the corners take side px each
+    (engine.XFCE_DOCK_SIDE) and the dock holds apps buttons: the biggest that keeps the dock clear of the corners, never
+    over icon nor under DOCK_MIN_ICON (what 1366 px with the long clock needs). A button is its icon and
+    gap + 3 px (dock/xfce.css: padding and border); the panel adds 2 × 8 px of padding and 2 px of border, and 8 px
+    stay free each side."""
+    if not width or apps <= 0:
+        return icon
+    room = width - 2 * side - 2 * 8 - 18
+    return max(DOCK_MIN_ICON, min(icon, room // apps - gap - 3))
+
+
+def fitted(panels, dock):
+    """(panels, dock) with the dock's icons sized to the screen (dock_fit) when the dock has a panel in each corner
+    (engine.xfce_layout, "fit"): the three panels as much lower as the icons are smaller, so that they still line up."""
+    panel = next((p for p in panels if p.get("fit")), None)
+    if dock is None or panel is None:
+        return panels, dock
+    apps = len([p for p in (dock.get("pins") or read_rc(DOCKLIKE).get("pinned", "").split(";")) if p])
+    icon = dock_fit(dock["icon"], screen_width(), apps + DOCK_OPEN, panel["fit"], dock.get("gap", 16))
+    less = dock["icon"] - icon
+    if not less:
+        return panels, dock
+    return ([{**p, "size": p["size"] - less} if p["slot"] == panel["slot"] else p for p in panels],
+            {**dock, "icon": icon})
+
+
+def screen_width():
+    """The primary monitor's width in px, None without a display (before the desktop starts, in tests)."""
+    try:
+        import gi
+        gi.require_version("Gdk", "3.0")
+        from gi.repository import Gdk
+        if not Gdk.init_check([])[0]:
+            return None
+        display = Gdk.Display.get_default()
+        monitor = display and (display.get_primary_monitor() or display.get_monitor(0))
+        return monitor.get_geometry().width if monitor else None
+    except (ImportError, ValueError, TypeError, AttributeError):
+        return None
+
+
 def live():
     """False while a look is set before the desktop starts (apply.LIVE, engine.first_login): xfce4-panel is not up
     yet and reads its settings when the session starts it."""
@@ -733,6 +797,7 @@ def write_panels(panels, dock, start=None):
     written with xfce4-panel stopped and started again (it reads which plugins a panel holds only when it starts),
     once per look; a look that keeps every panel's plugins is written into the running panel. start: the Start
     plugin's type (start_button), written while the panel is stopped so the switch costs no second restart."""
+    panels, dock = fitted(panels, dock)
     want = {n: p["plugins"] for n, p in enumerate(panels, start=1)}
     rc = docklike_values(dock)
     restart = want != panels_now() or rc != read_rc(DOCKLIKE)

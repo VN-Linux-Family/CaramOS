@@ -45,10 +45,16 @@
 }
 /*@if HAS_HELP@*/
 
-/* With no top bar Feedback & Help comes down to the dock's panel (engine.xfce_layout): its icon in the text colour, as
-   the clock beside it. The theme gave it white on the top edge, not seen on a light wallpaper. */
+/* With no top bar the tray, the Control Center with its clock and Feedback & Help come down to a corner of the dock's
+   edge (engine.xfce_layout): in the text colour, as on Cinnamon. The theme gave them white on the top edge, not seen
+   on a light wallpaper. */
 #launcher-6,
-#launcher-6 button {
+#launcher-6 button,
+#systray-3,
+#caramos-cc-indicator,
+#caramos-cc-indicator label,
+#caramos-cc-indicator image,
+#clock-button label {
   color: @TEXT@;
 }
 /*@end@*/

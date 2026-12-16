@@ -1,0 +1,8 @@
+/* Start button "Khế" on Xfce: "Cỡ" as on Cinnamon. Whisker (and the C launcher) draw the picture at the icon size of
+   the panel that holds them (START_ICON); drawn bigger or smaller to the size picked. */
+/*@if START_ICON@*/
+#whiskermenu-1 button image,
+#caramos-launcher-1 button image {
+  -gtk-icon-transform: scale(@{ size / START_ICON }@);
+}
+/*@end@*/

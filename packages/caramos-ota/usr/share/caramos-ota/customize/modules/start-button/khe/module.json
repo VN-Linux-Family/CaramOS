@@ -169,8 +169,10 @@
       "min": 14,
       "max": 40,
       "step": 2,
-      "unit": "px",
-      "xfce": false
+      "unit": "px"
     }
-  ]
+  ],
+  "xfce": {
+    "css": "xfce.css"
+  }
 }

@@ -83,8 +83,9 @@ def wanted_by_part(mods, sel):
     "fonts": the fonts picked in Cửa sổ that are downloaded (font_sets)."""
     out = {slot: module_sets(slot, mods[slot][sel[slot]["use"]]) for slot in ("icons", "cursor", "windows")}
     out["fonts"] = sorted(font_sets(mods, sel).values())
-    wp = sel.get("wallpaper", {}).get("file")
-    if isinstance(wp, str) and "/" not in wp and (HERE / WALLS / wp).is_file():  # not the user's own picture
+    pics = [sel.get("wallpaper", {}).get(k) for k in ("file", "dark_file")]
+    if any(isinstance(wp, str) and wp and "/" not in wp and (HERE / WALLS / wp).is_file() for wp in pics):
+        # not the user's own picture
         out["wallpaper"] = ["wallpapers/caramos-wallpapers"]
     return {slot: keys for slot, keys in out.items() if keys}
 

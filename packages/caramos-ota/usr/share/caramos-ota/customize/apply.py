@@ -336,6 +336,17 @@ def set_desktop(look):
     follow_setting("desktop-icons", "false::false" if look.get("desktop-icons") is False else None,
                    lambda: run("gsettings", "get", nemo, "desktop-layout").strip("'"),
                    lambda v: gset(nemo, "desktop-layout", v))
+    # "Đổi ảnh trong cùng thư mục": Cinnamon's slideshow over the folder of the picture just set (picture-uri).
+    show = "org.cinnamon.desktop.background.slideshow"
+    every = look.get("slideshow")
+    folder = None
+    if every:
+        uri = run("gsettings", "get", bg, "picture-uri").strip("'")
+        folder = "directory://" + uri[len("file://"):].rsplit("/", 1)[0] if uri.startswith("file://") else None
+    for key, want in (("image-source", folder), ("delay", str(every) if folder else None),
+                      ("slideshow-enabled", "true" if folder else None)):
+        follow_setting(f"slideshow-{key}", want, lambda key=key: run("gsettings", "get", show, key).strip("'"),
+                       lambda v, key=key: gset(show, key, v))
 
 
 MONO = "org.gnome.desktop.interface monospace-font-name"  # Cài đặt > Phông chữ "Phông chữ đều" writes this one too

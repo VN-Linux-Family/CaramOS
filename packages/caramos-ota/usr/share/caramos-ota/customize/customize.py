@@ -1170,6 +1170,13 @@ class Window(Adw.ApplicationWindow):
                            column_spacing=6, row_spacing=6, homogeneous=True)
         folder = engine.HERE / o["folder"]
         frames = []
+        if o.get("same"):  # "Như ảnh trên": the picture of the option before it (wallpaper.dark_file)
+            same = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, css_classes=["thumb-frame"])
+            tile = Gtk.Box(css_classes=["other-picture"], width_request=200, height_request=113, halign=Gtk.Align.CENTER)
+            tile.append(Gtk.Image(icon_name="go-up-symbolic", pixel_size=32, hexpand=True))
+            same.append(tile)
+            same.append(Gtk.Label(label=pick(o["same"]), css_classes=["caption"]))
+            frames.append((same, "", pick(o["same"]), value == ""))
         for f in sorted(folder.glob("*.jpg")):
             shown = tr(f.stem)  # the wallpapers' names are in en.json
             frames.append(self._picture_tile(f, shown, f.name, f.name == value))

@@ -244,6 +244,16 @@ def own_wallpaper_in(path, dark):
     return other if other and other.exists() else path
 
 
+def for_mode(sel, variant):
+    """sel with "Ảnh khi dùng chế độ tối" (Hình nền) in place of the picture in dark mode: the rest of the look reads
+    sel["wallpaper"]["file"] only. A picture of the user's own that is gone counts as none."""
+    wp = sel.get("wallpaper") or {}
+    dark = str(wp.get("dark_file") or "")
+    if variant != "dark" or not dark or (dark.startswith("/") and not own_picture(dark)):
+        return sel
+    return {**sel, "wallpaper": {**wp, "file": dark}}
+
+
 def wallpaper_path(sel, orig, variant=None):
     """The picture the look puts on the desktop: one of the looks' wallpapers, or the user's own (the one from
     before the first look, "caramos", or one picked with "Ảnh khác…"). With a variant, CaramOS's own wallpaper is
@@ -354,6 +364,8 @@ def clean(o, value, variant):
             return value if re.fullmatch(r"#[0-9a-fA-F]{6}", str(value)) else default
         if t == "file":
             v = str(value)
+            if v == "":  # "Như ảnh trên": the picture of the option before it
+                return v if o.get("same") else default
             if "/" not in v:
                 return v
             return v if own_picture(v) else default
@@ -592,6 +604,8 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
         # HAS_START, HAS_TRAY...: whether the module's own bar holds that plugin (a top bar may take some).
         held = {i for p in panels if p["slot"] == slot for i in p["plugins"]}
         has = {f"HAS_{name.upper().replace('-', '_')}": pid in held for name, pid in XFCE_ITEMS.items()}
+        # START_ICON: the icon size of the panel that holds the Start button (the Start button's "Cỡ" scales from it).
+        has["START_ICON"] = next((p["icon"] for p in panels if XFCE_ITEMS["start"] in p["plugins"]), 0)
         # The window list of "Hiện tên cửa sổ" and its pins: GTK 3 matches the panel's plugins by their names only
         # (launcher-201), never by their kind. QUICK: the pins' selectors, each with a comma after it: every number a pin
         # can have, as refresh_layer() writes the CSS again from the apps installed then, the panel keeps its plugins.
@@ -839,6 +853,10 @@ TASKLIST_SETTINGS = {"show-labels": ("bool", True), "grouping": ("uint", 0), "fl
 XFCE_EDGES = {"bottom": 12, "top": 11, "left": 5}  # xfce4-panel's snap positions along a whole edge
 XFCE_ISLANDS = (("left", 8), ("center", 10), ("right", 4))  # bottom left, middle, right: CaramOS's three panels
 XFCE_ISLANDS_TOP = (("left", 6), ("center", 9), ("right", 2))  # the same along the top edge
+# The room the tray, the status, the Control Center's clock ("Wednesday 10:06, 16 December") and Feedback & Help take
+# in a corner, measured on the VM (xfce4-caramos-plugin 2.3.0): the dock with no top bar keeps clear of it
+# (xfce.dock_fit).
+XFCE_DOCK_SIDE = 420
 XFCE_HIDE = {"false": 0, "intel": 1, "true": 2}  # autohide-behavior: never, when a window covers it, always
 
 
@@ -916,16 +934,15 @@ def xfce_layout(mods, sel, pins=None):
             panels += [{**base, "position": pos, "length": 1, "plugins": ids[z], **({"icon": 16} if z == "right" else {})}
                        for z, pos in (XFCE_ISLANDS_TOP if side == "top" else XFCE_ISLANDS) if ids[z]]
         elif kind == "dock" and side in ("bottom", "top") and (ids["left"] or ids["right"]):
-            # With no top bar the Start button, the tray and the clock come down to the dock. On Cinnamon they sit at
-            # the two ends of its see-through panel, the shelf in the middle; here they hung beside the shelf in its
-            # one panel (owner 16/12). Now as on Cinnamon: a see-through panel along the whole edge, its zones apart
-            # as a bar's. Three panels, one in each corner, ran into each other at 1366 px (the shelf and the clock
-            # are wide). The panel's icons are the top bar's size (16 px): docklike sizes the shelf's itself.
-            plugins = list(ids["left"])
-            for z in ("center", "right"):
+            # With no top bar the Start button, the tray and the clock come down to the dock: on Cinnamon they sit at
+            # the two ends of its see-through panel, the shelf in the middle. Here as CaramOS's islands: a see-through
+            # panel in each corner, at the top bar's icon size (16 px), and the shelf alone in the middle, centred
+            # (owner 16/12). "fit": the room the corners take at each side, so that xfce.py sizes the shelf's icons
+            # down to the screen's width when they would run into the corners (docklike does not shrink).
+            for z, pos in (XFCE_ISLANDS_TOP if side == "top" else XFCE_ISLANDS):
                 if ids[z]:
-                    plugins += [next(seps)] + ids[z]
-            panels.append({**base, "position": XFCE_EDGES[side], "length": 100, "icon": 16, "plugins": plugins})
+                    panels.append({**base, "position": pos, "length": 1, "plugins": ids[z],
+                                   **({"fit": XFCE_DOCK_SIDE} if z == "center" else {"icon": 16})})
         elif kind == "dock":
             panels.append({**base, "position": {"bottom": 10, "top": 9}.get(side, XFCE_EDGES[side]), "length": 1,
                            "plugins": ids["left"] + ids["center"] + ids["right"]})
@@ -949,6 +966,24 @@ def font_pick(sel):
     return pick or None
 
 
+# "Làm mờ ảnh": the blur's radius in px, on the picture made 1080 px high (wallimg.processed).
+BLUR = {"soft": 10, "strong": 28}
+BLURRED_HEIGHT = 1080
+
+
+def wallpaper_with_effects(sel, pic):
+    """The picture the desktop shows for "Làm mờ ảnh" and "Làm tối ảnh" (Hình nền): made from pic once
+    (wallimg.processed, kept in build/wall), pic itself with neither, or when it cannot be made."""
+    wp = sel["wallpaper"]
+    blur, dim = BLUR.get(wp.get("blur", "none"), 0), int(wp.get("dim", 0) or 0)
+    if not pic or not (blur or dim) or slideshow(sel):
+        return pic
+    import wallimg
+    wallimg.CACHE = BUILD / "wall"  # with the look's other made files
+    made = wallimg.processed(pic, blur=blur, dim=dim, height=BLURRED_HEIGHT if blur else None)
+    return made or pic
+
+
 # "Cách đặt ảnh" (Hình nền): Cinnamon's picture-options, xfdesktop's image-style for each.
 FIT = {"zoom": ("zoom", 5), "scaled": ("scaled", 4), "centered": ("centered", 1), "stretched": ("stretched", 3),
        "spanned": ("spanned", 6)}
@@ -959,7 +994,16 @@ def desktop_look(sel):
     account's own stays otherwise (apply.follow_setting)."""
     wp = sel["wallpaper"]
     return {**({"fit": wp["fit"]} if wp.get("fit", "system") != "system" else {}),
-            **({"desktop-icons": False} if wp.get("icons", True) is False else {})}
+            **({"desktop-icons": False} if wp.get("icons", True) is False else {}),
+            **({"slideshow": int(wp["slideshow"])} if slideshow(sel) else {})}
+
+
+def slideshow(sel):
+    """"Đổi ảnh trong cùng thư mục" (Hình nền): every how many minutes the desktop shows the next picture of the
+    folder of the picture picked; None when off. The desktop shows the pictures themselves then, so "Làm mờ ảnh" and
+    "Làm tối ảnh" wait until it is off (wallpaper_with_effects)."""
+    v = str(sel["wallpaper"].get("slideshow", "off"))
+    return int(v) if v.isdigit() else None
 
 
 # "Nút trên thanh tiêu đề": the buttons a window's title bar shows, in Cinnamon's order at the right.
@@ -1421,6 +1465,8 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
                      "vertical": tb["layout"].get("panel") == "left",
                      "top": sel["taskbar"].get("position") == "top",
                      "pins": xfce_pins(pins),
+                     "gap": int(sel["taskbar"].get("gap", 16)),
+                     "fit": next((p["fit"] for p in panels if p.get("fit")), None),
                      # A taskbar's own marks (the shelf: an orange bar under the focused app, a dot under the others).
                      **xfce_marks(tb, sel["taskbar"])}}
 
@@ -1552,8 +1598,8 @@ def read_look_json(raw, mods):
     for slot, chosen in sel.items():  # a picture not among the looks' (one of the sender's own) is not in the file
         for o in mods[slot][chosen["use"]].get("options", []):
             v = chosen[o["key"]]
-            if o["type"] == "file" and v != "caramos" and (not isinstance(v, str) or "/" in v or v.startswith(".") or
-                                                            not (HERE / o["folder"] / v).is_file()):
+            if o["type"] == "file" and v != "caramos" and not (v == "" and o.get("same")) and (
+                    not isinstance(v, str) or "/" in v or v.startswith(".") or not (HERE / o["folder"] / v).is_file()):
                 sel[slot] = own[slot]
                 dropped.append(slot)
                 break
@@ -1992,8 +2038,22 @@ def by_hand(a=None):
         return {}
     import apply
     now = live_parts()
+    shows = slideshow({"wallpaper": (a.get("modules") or {}).get("wallpaper") or {}})
     return {p: now[p] for p, v in want.items()
-            if now.get(p) and now[p] != v and not (p == "cursor" and apply.same_cursor(now[p], v))}
+            if now.get(p) and now[p] != v and not (p == "cursor" and apply.same_cursor(now[p], v))
+            and not (p == "wallpaper" and shows and same_folder(now[p], v))}
+
+
+def same_folder(now, was):
+    """Whether the wallpaper now (live_parts(): a URI, a path, or Xfce's JSON list of paths) is in the folder of the
+    one the look set: "Đổi ảnh trong cùng thư mục" moved on, nobody changed it by hand."""
+    def folders(v):
+        try:
+            pics = json.loads(v) if v.startswith("[") else [v]
+        except ValueError:
+            pics = [v]
+        return {str(p).removeprefix("file://").rsplit("/", 1)[0] for p in pics}
+    return folders(now) <= folders(was)
 
 
 def hand_picture(value):
@@ -2025,7 +2085,7 @@ def without_missing_sets(mods, sel, variant):
              if not all(download.here(k) for k in keys)]
     for slot in parts:
         if slot == "wallpaper":
-            out["wallpaper"] = {**out["wallpaper"], "file": "caramos"}
+            out["wallpaper"] = {**out["wallpaper"], "file": "caramos", "dark_file": ""}
         elif slot == "fonts":  # the window style stays; a font not downloaded yet is the account's own meanwhile
             for key, k in download.font_sets(mods, sel).items():
                 if not download.here(k):
@@ -2081,7 +2141,7 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
         # and resolve() would fill each with its first module (Dải liền, Thanh trên, Sóng sáng) for CaramOS Looks to show.
         chosen = load_preset(CLASSIC)["modules"]
     sel = resolve(mods, chosen, variant)
-    shown, missing = sel, []
+    shown, missing = for_mode(sel, variant), []
     if not dry and not restore:
         # Before anything changes: without its sets a look would come out half applied.
         try:
@@ -2090,6 +2150,7 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
             if not partial:
                 raise
             shown, missing = without_missing_sets(mods, sel, variant)
+            shown = for_mode(shown, variant)
             if not missing:
                 raise
             print(f"download-error {e}", file=sys.stderr)
@@ -2119,6 +2180,11 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
         if own_bg:
             look["own-bg"] = own_bg
         look["user-gtk-text"] = apply.MARK + "\n" + gtk
+    if not restore and "wallpaper" not in kept:
+        shown_pic = wallpaper_with_effects(shown, pic)
+        if shown_pic != pic:  # the blurred or darkened copy, in place of the picture (or CaramOS's own half)
+            look["bg"] = str(shown_pic)
+            look.pop("own-bg", None)
     new = {"schema": 1, "preset": preset_id, "restore": restore, "variant": variant, "modules": sel, "labels": labels,
            **({"pins": pins} if pins else {}), **({} if restore else {"set": look_parts(look)}),
            **({"missing": missing} if missing else {})}

@@ -1,3 +1,12 @@
+xfce4-caramos-plugin (2.20.0) UNRELEASED; urgency=medium
+
+  * Clock (cc-date-css): the date pill of the new CaramOS look has its
+    own class, caramos-cc-date, and is bold only at the fallback priority,
+    so the theme and CaramOS Looks' CSS decide its weight (Cinnamon's
+    pill is not bold). The classic clock is unchanged.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Wed, 16 Dec 2026 23:10:00 +0700
+
 xfce4-caramos-plugin (2.19.0) UNRELEASED; urgency=medium
 
   * Footprint: the panel's items set a label, or an icon, only when it

@@ -862,6 +862,19 @@ write_look (const char *fixture)
   g_free (from);
 }
 
+/* The weight of LABEL's font now. */
+static int
+label_weight (GtkWidget *label)
+{
+  PangoFontDescription *font = NULL;
+  int weight;
+
+  gtk_style_context_get (gtk_widget_get_style_context (label), GTK_STATE_FLAG_NORMAL, "font", &font, NULL);
+  weight = pango_font_description_get_weight (font);
+  pango_font_description_free (font);
+  return weight;
+}
+
 /* Under the new CaramOS look (quick settings, the date pill) the popup has the tiles first and today at the end, 8 px
  * from the edges; the clock shows the date and the indicator the time. When CaramOS Looks puts the classic look back,
  * everything is as before, without a restart. */
@@ -906,6 +919,19 @@ body_look_quick_settings (void)
   g_assert_nonnull (strchr (gtk_label_get_text (GTK_LABEL (time)), ':'));
   /* Dark mode is the look's. */
   g_assert_true (cc_appearance_is_dark (cc_control_center_backends (box)->appearance));
+  /* cc-date-css: the date pill has its own class and is bold only at the fallback priority, so a rule at the theme's
+   * priority (CaramOS Looks', as Cinnamon's pill: not bold) decides its weight. */
+  g_assert_true (gtk_style_context_has_class (gtk_widget_get_style_context (clock_label), "caramos-cc-date"));
+  g_assert_cmpint (label_weight (clock_label), ==, PANGO_WEIGHT_BOLD);
+  {
+    GtkCssProvider *theme = gtk_css_provider_new ();
+
+    gtk_css_provider_load_from_data (theme, "#clock-button label { font-weight: normal; }", -1, NULL);
+    gtk_style_context_add_provider_for_screen (gdk_screen_get_default (), GTK_STYLE_PROVIDER (theme),
+                                               GTK_STYLE_PROVIDER_PRIORITY_THEME);
+    g_assert_cmpint (label_weight (clock_label), ==, PANGO_WEIGHT_NORMAL);
+    g_object_set_data_full (G_OBJECT (window), "theme", theme, g_object_unref);
+  }
 
   write_look ("restore.json");
   g_assert_true (WAIT (!cc_look_active (cc_control_center_backends (box)->look)));
@@ -918,6 +944,11 @@ body_look_quick_settings (void)
   g_assert_cmpint (cc_card_popup_edge (CC_CARD_POPUP (popup)), ==, CC_POPUP_EDGE);
   g_assert_nonnull (strchr (gtk_label_get_text (GTK_LABEL (clock_label)), ':'));
   g_assert_false (gtk_widget_get_visible (time));
+  /* The classic clock: no date class, bold above that theme rule, as before. */
+  g_assert_false (gtk_style_context_has_class (gtk_widget_get_style_context (clock_label), "caramos-cc-date"));
+  g_assert_cmpint (label_weight (clock_label), ==, PANGO_WEIGHT_BOLD);
+  gtk_style_context_remove_provider_for_screen (gdk_screen_get_default (),
+                                                GTK_STYLE_PROVIDER (g_object_get_data (G_OBJECT (window), "theme")));
 
   gtk_widget_destroy (window);
   pump (200);

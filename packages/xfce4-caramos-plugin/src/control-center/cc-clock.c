@@ -114,6 +114,9 @@ cc_clock_update (CcClock *clock)
   else
     cc_label_set_text (clock->label, label);
   cc_set_class (GTK_WIDGET (clock), "caramos-cc-clock-date", pill);
+  /* cc-date-css: the date pill's own class, which style.css's bold leaves out: its weight is panel.css's (fallback),
+   * so the theme and CaramOS Looks' CSS decide it. */
+  cc_set_class (clock->label, "caramos-cc-date", pill);
   /* clock-bold (cc-clock-bold): the class that style.css makes bold, above the theme. */
   cc_set_class (GTK_WIDGET (clock), "caramos-cc-clock-bold", g_value_get_boolean (&clock->settings[PROP_BOLD]));
   gtk_widget_set_visible (clock->lunar, has_lunar);

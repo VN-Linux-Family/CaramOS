@@ -7,7 +7,8 @@
 /* The font of Xfce's clock in CaramOS 1.4.0 (its digital-time-font), for the standalone clock (caramos-clock,
    clock-2), which only CaramOS Looks puts on the panel: Looks may change it. Under a theme made from Mint-Y
    (`.xfce4-panel.panel label { font-weight: normal; }`) the time is not bold unless Looks makes it so. The Control
-   Center's own clock (classic CaramOS) keeps this font above the theme: style.css. */
+   Center's own clock (classic CaramOS) keeps this font above the theme: style.css. Its date pill under the new CaramOS
+   look (caramos-cc-date, cc-date-css) has this weight only: bold unless the theme or Looks says otherwise. */
 .caramos-cc-clock-label {
   font-family: "Be Vietnam Pro";
   font-weight: bold;

@@ -23,6 +23,7 @@
 #include <sys/wait.h>
 
 #include "cc-bluetooth.h"
+#include "cc-notifylog.h"
 #include "cc-power.h"
 #include "cc-session.h"
 #include "cc-text.h"
@@ -436,6 +437,114 @@ body_battery (void)
   g_assert_false (cc_battery_backend_available (backend));
 
   g_object_unref (backend);
+  g_object_unref (conn);
+  stop_bus ();
+}
+
+/* ---- fake xfce4-notifyd log ---- */
+
+static guint log_unread;
+
+static void
+log_signal (Fake *fake, const char *signal)
+{
+  g_dbus_connection_emit_signal (fake->conn, NULL, fake->path, fake->iface, signal,
+                                 g_variant_new ("(s)", "id"), NULL);
+}
+
+/* xfce4-notifyd 0.9's answers: List gives LOG_UNREAD entries (only_unread), MarkAllRead reads them all. */
+static GVariant *
+log_call (Fake *fake, const char *method, GError **error)
+{
+  if (g_strcmp0 (method, "List") == 0)
+    {
+      GVariantBuilder builder;
+
+      g_variant_builder_init (&builder, G_VARIANT_TYPE ("a(sxssssssa(ss)ib)"));
+      for (guint i = 0; i < log_unread; i++)
+        {
+          char *id = g_strdup_printf ("id-%u", i);
+
+          g_variant_builder_add (&builder, "(sxssssss@a(ss)ib)", id, (gint64) i, "Asia/Ho_Chi_Minh", "app", "App",
+                                 "", "Summary", "Body", g_variant_new_array (G_VARIANT_TYPE ("(ss)"), NULL, 0), -1,
+                                 FALSE);
+          g_free (id);
+        }
+      return g_variant_new ("(a(sxssssssa(ss)ib))", &builder);
+    }
+  if (g_strcmp0 (method, "MarkAllRead") == 0)
+    {
+      log_unread = 0;
+      log_signal (fake, "RowChanged");
+    }
+  return NULL;
+}
+
+static void
+body_notify_log (void)
+{
+  GDBusConnection *conn;
+  Fake *daemon;
+  CcNotifyLog *log;
+  int changes = 0;
+
+  start_bus ();
+  /* xfce4-notifyd is on the session bus: here the same private bus. */
+  g_setenv ("DBUS_SESSION_BUS_ADDRESS", bus_address, TRUE);
+  log = cc_notify_log_new ();
+  g_signal_connect (log, "changed", G_CALLBACK (count_changes), &changes);
+
+  /* The daemon has three unread; idle, the object does not ask. */
+  log_unread = 3;
+  conn = fake_connection (NULL);
+  daemon = fake_new (conn, CC_NOTIFY_LOG_PATH, CC_NOTIFY_LOG_INTERFACE,
+                     "<node><interface name='org.xfce.Notifyd.Log'>"
+                     "<method name='List'><arg name='start_after_id' type='s' direction='in'/>"
+                     "<arg name='count' type='u' direction='in'/><arg name='only_unread' type='b' direction='in'/>"
+                     "<arg name='entries' type='a(sxssssssa(ss)ib)' direction='out'/></method>"
+                     "<method name='MarkAllRead'/><signal name='RowAdded'><arg type='s'/></signal>"
+                     "<signal name='RowChanged'><arg type='s'/></signal></interface></node>");
+  daemon->on_call = log_call;
+  own_name (conn, CC_NOTIFY_LOG_NAME);
+  g_assert_false (cc_notify_log_active (log));
+  pump (200);
+  g_assert_cmpuint (cc_notify_log_unread (log), ==, 0);
+  g_assert_cmpuint (daemon->calls->len, ==, 0);
+
+  /* Active: it counts, and follows each new entry. */
+  cc_notify_log_set_active (log, TRUE);
+  g_assert_true (WAIT (cc_notify_log_unread (log) == 3));
+  g_assert_cmpint (changes, ==, 1);
+  log_unread = 4;
+  log_signal (daemon, "RowAdded");
+  g_assert_true (WAIT (cc_notify_log_unread (log) == 4));
+
+  /* Read all: the daemon says so, the count follows. */
+  cc_notify_log_mark_all_read (log);
+  g_assert_true (WAIT (cc_notify_log_unread (log) == 0));
+  g_assert_cmpuint (calls_named (daemon, "MarkAllRead"), ==, 1);
+
+  /* Stopped: 0 and no more calls. */
+  log_unread = 2;
+  log_signal (daemon, "RowAdded");
+  g_assert_true (WAIT (cc_notify_log_unread (log) == 2));
+  cc_notify_log_set_active (log, FALSE);
+  g_assert_cmpuint (cc_notify_log_unread (log), ==, 0);
+  {
+    guint lists = calls_named (daemon, "List");
+
+    log_signal (daemon, "RowAdded");
+    pump (200);
+    g_assert_cmpuint (calls_named (daemon, "List"), ==, lists);
+  }
+
+  /* The daemon leaves: nothing unread. */
+  cc_notify_log_set_active (log, TRUE);
+  g_assert_true (WAIT (cc_notify_log_unread (log) == 2));
+  g_dbus_connection_close_sync (conn, NULL, NULL);
+  g_assert_true (WAIT (cc_notify_log_unread (log) == 0));
+
+  g_object_unref (log);
   g_object_unref (conn);
   stop_bus ();
 }
@@ -1201,6 +1310,7 @@ main (int argc, char **argv)
   g_test_add_data_func ("/system/no-services", body_no_services, in_subprocess);
   g_test_add_data_func ("/system/battery", body_battery, in_subprocess);
   g_test_add_data_func ("/system/battery-wrong-types", body_battery_wrong_types, in_subprocess);
+  g_test_add_data_func ("/system/notify-log", body_notify_log, in_subprocess);
   g_test_add_data_func ("/system/profiles-freedesktop", body_profiles_freedesktop, in_subprocess);
   g_test_add_data_func ("/system/profiles-hadess", body_profiles_hadess, in_subprocess);
   g_test_add_data_func ("/system/bluetooth", body_bluetooth, in_subprocess);

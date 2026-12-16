@@ -61,6 +61,7 @@ construct (XfcePanelPlugin *plugin)
 
   stay_loaded ();
   box = cc_control_center_new ();
+  cc_control_center_follow_settings (box, xfce_panel_plugin_get_property_base (plugin));
 
   gtk_container_add (GTK_CONTAINER (plugin), box);
   g_signal_connect (plugin, "free-data", G_CALLBACK (free_data), box);

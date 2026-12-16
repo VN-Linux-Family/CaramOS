@@ -25,6 +25,7 @@ typedef struct
   GdkRectangle anchor;
   gboolean has_anchor;
   gboolean grabbed;
+  gboolean no_grab; /* cc_card_popup_set_grabs (FALSE): a card that only shows something */
   guint retry_id;
   gint64 hidden_at; /* monotonic microseconds */
   int edge, gap;    /* CC_POPUP_EDGE and CC_POPUP_GAP unless cc_card_popup_set_margins */
@@ -276,6 +277,14 @@ cc_card_popup_card (CcCardPopup *popup)
 }
 
 void
+cc_card_popup_set_grabs (CcCardPopup *popup, gboolean grabs)
+{
+  CcCardPopupPrivate *priv = cc_card_popup_get_instance_private (popup);
+
+  priv->no_grab = !grabs;
+}
+
+void
 cc_card_popup_set_dark (CcCardPopup *popup, gboolean dark)
 {
   cc_set_class (GTK_WIDGET (popup), "dark", dark);
@@ -343,7 +352,10 @@ on_key_press (GtkWidget *widget, GdkEventKey *event, gpointer user_data)
 static gboolean
 on_map_event (GtkWidget *widget, GdkEvent *event, gpointer user_data)
 {
-  grab_seat (CC_CARD_POPUP (widget));
+  CcCardPopupPrivate *priv = cc_card_popup_get_instance_private (CC_CARD_POPUP (widget));
+
+  if (!priv->no_grab)
+    grab_seat (CC_CARD_POPUP (widget));
   return FALSE;
 }
 

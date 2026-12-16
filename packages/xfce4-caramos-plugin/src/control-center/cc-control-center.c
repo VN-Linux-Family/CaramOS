@@ -74,6 +74,17 @@ load_style (CcControlCenter *cc)
   g_free (accent);
 }
 
+/* The indicator hides the notification summary while a card is open, and reads the notifications when the Control
+ * Center's opens. */
+static void
+cards_changed (CcControlCenter *cc)
+{
+  if (cc->indicator != NULL)
+    cc_indicator_set_open_cards (CC_INDICATOR (cc->indicator),
+                                 cc->popup != NULL && gtk_widget_get_visible (GTK_WIDGET (cc->popup)),
+                                 cc->calendar != NULL && gtk_widget_get_visible (GTK_WIDGET (cc->calendar)));
+}
+
 static void
 hide_calendar (CcControlCenter *cc)
 {
@@ -133,6 +144,8 @@ on_clock (CcClock *clock, guint32 time, gpointer user_data)
       cc->calendar = cc_calendar_new (cc->b->appearance);
       g_signal_connect (cc->calendar, "show", G_CALLBACK (on_calendar_shown), clock);
       g_signal_connect (cc->calendar, "hide", G_CALLBACK (on_calendar_hidden), clock);
+      g_signal_connect_swapped (cc->calendar, "show", G_CALLBACK (cards_changed), cc);
+      g_signal_connect_swapped (cc->calendar, "hide", G_CALLBACK (cards_changed), cc);
     }
   /* Under the new CaramOS look the month marks mùng 1 and rằm orange, as its date pill does. */
   cc_set_class (GTK_WIDGET (cc->calendar), "caramos-cc-look-lunar", cc_look_date_lunar (cc->b->look));
@@ -218,6 +231,9 @@ on_box_destroyed (GtkWidget *box, gpointer user_data)
   g_clear_object (&cc->copied_files);
   g_signal_handlers_disconnect_by_data (cc->b->appearance, cc);
   g_signal_handlers_disconnect_by_data (cc->b->audio, cc);
+  if (cc->calendar != NULL)
+    g_signal_handlers_disconnect_by_data (cc->calendar, cc);
+  g_signal_handlers_disconnect_by_data (cc->popup, cc);
   destroy_window (cc->calendar);
   destroy_window (cc->popup);
   destroy_window (cc->osd);
@@ -247,6 +263,8 @@ cc_control_center_new (void)
   g_signal_connect_swapped (cc->b->appearance, "changed", G_CALLBACK (load_style), cc);
   load_style (cc);
   cc->popup = cc_popup_new (cc->b);
+  g_signal_connect_swapped (cc->popup, "show", G_CALLBACK (cards_changed), cc);
+  g_signal_connect_swapped (cc->popup, "hide", G_CALLBACK (cards_changed), cc);
 
   cc->actions = g_simple_action_group_new ();
   osd = g_simple_action_new ("osd", G_VARIANT_TYPE_STRING);
@@ -282,6 +300,12 @@ cc_control_center_new (void)
   g_object_set_data (G_OBJECT (cc->box), DATA_KEY, cc);
   g_signal_connect (cc->box, "destroy", G_CALLBACK (on_box_destroyed), cc);
   return cc->box;
+}
+
+void
+cc_control_center_follow_settings (GtkWidget *box, const char *property_base)
+{
+  cc_indicator_follow_settings (CC_INDICATOR (control_center (box)->indicator), property_base);
 }
 
 CcBackends *

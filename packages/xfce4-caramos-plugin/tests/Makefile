@@ -4,7 +4,7 @@
 # To add a C test program: write tests/test-NAME.c and add NAME to C_TESTS. It is linked with every file of
 # src/control-center/ except cc-plugin.c, which only holds the panel plugin entry point. A launcher test is
 # tests/test-launcher-NAME.c, NAME in LN_TESTS, linked with src/launcher/ except ln-plugin.c.
-C_TESTS := lunar text look copied-files widgets backends-dbus backends-system backends-media backends-hardware plugin \
+C_TESTS := lunar text look status copied-files widgets backends-dbus backends-system backends-media backends-hardware plugin \
   plugin-xfconf
 LN_TESTS := model window
 # Python tests (they need nothing built).

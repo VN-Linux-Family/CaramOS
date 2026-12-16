@@ -26,6 +26,7 @@
 #include "cc-network.h"
 #include "cc-nightlight.h"
 #include "cc-notifications.h"
+#include "cc-notifylog.h"
 #include "cc-panelclock.h"
 #include "cc-power.h"
 #include "cc-session.h"
@@ -43,6 +44,7 @@ typedef struct
   CcLook *look; /* the look of CaramOS Looks in use; the appearance holds it too */
   CcNightLight *night_light;
   CcNotifications *notifications;
+  CcNotifyLog *notify_log; /* idle until a look shows the unread count (cc-indicator.h) */
   CcTaskbar *taskbar;
   CcPanelClock *panel_clock;
   CcBrightness *brightness;

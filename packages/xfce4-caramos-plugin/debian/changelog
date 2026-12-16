@@ -1,3 +1,23 @@
+xfce4-caramos-plugin (2.3.0) UNRELEASED; urgency=medium
+
+  * Status button settings of CaramOS Looks (status-1): xfconf properties
+    /plugins/plugin-<id>/<name> of xfce4-panel, bound to the indicator with
+    xfconf_g_property_bind and followed at once; missing or unknown values
+    give the button of 2.2.0, a removed property goes back to its default:
+    - show-network, show-volume, show-bluetooth (never/on/connected),
+      show-vpn and show-mic (active/never);
+    - volume-percent: the output level after the volume icon;
+    - battery-percent (always/low/never/only), battery-charging
+      (icon/green/bolt/green_bolt, with a 10 px bolt icon), battery-low
+      (none/orange/red) and battery-low-at (10-40);
+    - notify-count (none/number/pill/bell) and notify-summary: the unread
+      count of xfce4-notifyd's log (org.xfce.Notifyd.Log on the session
+      bus, asked only while shown); opening the Control Center reads them.
+    The plugin only adds CSS classes; the colours are the look's.
+  * /usr/share/xfce4-caramos-plugin/features lists "status-1".
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Wed, 16 Dec 2026 08:50:00 +0700
+
 xfce4-caramos-plugin (2.2.0) UNRELEASED; urgency=medium
 
   * Control Center under a look of CaramOS Looks (~/.config/caramos/look/

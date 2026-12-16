@@ -31,6 +31,10 @@ G_BEGIN_DECLS
 /* The box (clock, then indicator). Destroying it frees the whole Control Center. */
 GtkWidget *cc_control_center_new (void);
 
+/* The settings CaramOS Looks writes for this plugin (cc_indicator_follow_settings): the panel passes its
+ * xfce_panel_plugin_get_property_base. */
+void cc_control_center_follow_settings (GtkWidget *box, const char *property_base);
+
 /* For tests: the parts of the Control Center of BOX. The OSD and the calendar are NULL until first shown. */
 CcBackends *cc_control_center_backends (GtkWidget *box);
 CcPopup *cc_control_center_popup (GtkWidget *box);

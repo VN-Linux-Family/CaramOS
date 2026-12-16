@@ -39,6 +39,33 @@ thì bảng hiện và tắt ngay.
 Menu được đọc trong một luồng riêng lúc thanh tác vụ khởi động và đọc lại khi có ứng dụng cài thêm hoặc gỡ đi. Cửa sổ
 dựng sẵn và giữ lại giữa các lần mở; biểu tượng nạp sẵn sau khi đọc menu vài giây.
 
+### Thiết lập theo CaramOS Looks (`launcher-1`)
+
+Từ bản 2.5.0, bảng nhận các thiết lập của CaramOS Looks dưới `/plugins/plugin-<id>/` trong kênh `xfce4-panel`, cùng chỗ
+với `button-icon` (đặc tả: `docs/xfce-plugin-spec-launcher.md` của caramos-looks). Thiếu thuộc tính hay giá trị lạ thì
+dùng mặc định, tức bảng như bản 2.4.0:
+
+| Thuộc tính | Giá trị | Mặc định |
+|---|---|---|
+| `view` | `grid` (lưới biểu tượng), `list` (mỗi ứng dụng một dòng, biểu tượng trước tên) | `grid` |
+| `columns` | 1–8 | 5 |
+| `icon-size` | 16, 24, 32, 48, 64; 0 (chỉ chữ) khi `list` | 48 ở `grid`, 24 ở `list` |
+| `place` | `corner` (mép trái bảng thẳng mép trái nút Start, cách mép màn hình ít nhất 8 px), `center` (giữa phần màn hình ngoài thanh) | `corner` |
+| `size` | `small` (0,85 lần), `normal` (624 x 656), `large` (1,2 lần); không bao giờ vượt màn hình trừ thanh và 8 px | `normal` |
+| `show-recent` | hàng "Mở gần đây" | `true` |
+| `groups` | `folders`, `sidebar` (cột nhóm bên trái), `flat` (mọi ứng dụng theo tên) | `folders` |
+| `opacity` | 60–100 (%), nhân vào độ đặc 0,98 của nền khi có compositor | 100 |
+
+- `grid` + `folders`: như cũ, mỗi nhóm là một thư mục. `list` + `folders`: mỗi nhóm là một dòng tiêu đề
+  (`caramos-ln-title`), ứng dụng của nhóm chảy theo cột bên dưới. Ô rộng (chiều rộng bảng − 36) / `columns`.
+- `sidebar`: cột nhóm (`caramos-ln-sidebar`, mỗi nút `caramos-ln-group`, nút đang chọn có `selected`), "Mở gần đây"
+  đứng đầu. Khi tìm, kết quả là một danh sách phẳng như cũ ở bên phải, không nhóm nào được chọn; bấm một nhóm thì thôi
+  tìm.
+- Bảng ở kiểu `list` có lớp `caramos-ln-list`. Màu, viền, kiểu chọn do CSS của CaramOS Looks quyết định, trên các lớp
+  đã có.
+- Đổi thuộc tính thì bảng đang mở đóng ngay và dựng lại; bảng đang đóng thì dựng lại ngay (`src/launcher/ln-follow.c`).
+  Đổi `place` hay `opacity` thì không cần dựng lại.
+
 ### Bật, tắt
 
 Lệnh `caramos-launcher` (cài vào `/usr/bin`):
@@ -122,7 +149,7 @@ tính GObject của `CcIndicator`, nối bằng `xfconf_g_property_bind` (`src/c
   hiện sau nó.
 - Mở bảng Control Center là đã đọc hết thông báo (`MarkAllRead`), khi nút đang đếm: bảng chưa có danh sách thông báo.
   Cửa sổ nổi (`notify-summary`) là một thẻ nhỏ như bảng, không giữ chuột và bàn phím; bấm vào thì mở bảng.
-- Tệp `/usr/share/xfce4-caramos-plugin/features` liệt kê các tính năng (`status-1`, `clock-1`...), để CaramOS Looks biết bản này
+- Tệp `/usr/share/xfce4-caramos-plugin/features` liệt kê các tính năng (`status-1`, `clock-1`, `launcher-1`...), để CaramOS Looks biết bản này
   nhận được gì.
 
 ### Đồng hồ theo CaramOS Looks (`clock-1`)

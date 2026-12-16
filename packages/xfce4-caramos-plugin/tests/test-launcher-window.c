@@ -417,6 +417,261 @@ test_new_model (Fixture *f, gconstpointer data)
   g_assert_cmpuint (ln_window_get_tiles (f->window)->len, ==, LN_RECENT + 4);
 }
 
+/* ---- CaramOS Looks' settings (launcher-1) ---- */
+
+static void
+apply (Fixture *f, const char *name, const char *text, int number)
+{
+  LnSettings s = *ln_window_get_settings (f->window);
+  GValue value = G_VALUE_INIT;
+
+  if (text != NULL)
+    {
+      g_value_init (&value, G_TYPE_STRING);
+      g_value_set_string (&value, text);
+    }
+  else
+    {
+      g_value_init (&value, G_TYPE_UINT);
+      g_value_set_uint (&value, (guint) number);
+    }
+  ln_settings_set (&s, name, &value);
+  g_value_unset (&value);
+  ln_window_set_settings (f->window, &s);
+  flush ();
+}
+
+static gboolean
+has_class (GtkWidget *widget, const char *name)
+{
+  return gtk_style_context_has_class (gtk_widget_get_style_context (widget), name);
+}
+
+/* The view's columns: the highest column of its tiles, plus one. */
+static int
+columns_shown (Fixture *f)
+{
+  GPtrArray *tiles = ln_window_get_tiles (f->window);
+  int most = 0;
+
+  for (guint i = 0; i < tiles->len; i++)
+    most = MAX (most, (GPOINTER_TO_INT (g_object_get_data (G_OBJECT (tiles->pdata[i]), "ln-pos")) & 0xff) + 1);
+  return most;
+}
+
+static guint
+apps_in_folders (Fixture *f)
+{
+  guint n = 0;
+
+  for (guint i = 0; i < f->model->folders->len; i++)
+    n += ((LnFolder *) f->model->folders->pdata[i])->apps->len;
+  return n;
+}
+
+/* view = list, groups = folders: a line an app (the icon before the name, 24 px), every group's apps under its
+ * title, in as many columns as asked; the keys walk through all of them. */
+static void
+test_list (Fixture *f, gconstpointer data)
+{
+  int width, height;
+
+  apply (f, "view", "list", 0);
+  apply (f, "columns", NULL, 2);
+  g_assert_true (has_class (ln_window_get_card (f->window), "caramos-ln-list"));
+  open_it (f);
+  g_assert_cmpuint (ln_window_get_tiles (f->window)->len, ==, LN_RECENT + apps_in_folders (f));
+  g_assert_cmpint (columns_shown (f), ==, 2);
+  g_assert_cmpstr (tile_id (f, 0), ==, "calc.desktop");
+  /* After "Mở gần đây", CaramOS's group: its two apps by name. */
+  g_assert_cmpstr (tile_id (f, LN_RECENT), ==, ((LnApp *) ((LnFolder *) f->model->folders->pdata[0])->apps->pdata[0])->id);
+  gtk_widget_get_size_request (tile (f, 0), &width, &height);
+  g_assert_cmpint (width, ==, (LN_WIDTH - LN_GRID_INSET) / 2);
+  g_assert_cmpint (height, ==, 24 + 12);
+  {
+    g_autoptr (GList) children = gtk_container_get_children (GTK_CONTAINER (gtk_bin_get_child (GTK_BIN (tile (f, 0)))));
+
+    g_assert_cmpuint (g_list_length (children), ==, 2);
+    g_assert_true (GTK_IS_IMAGE (children->data));
+    g_assert_cmpint (gtk_image_get_pixel_size (GTK_IMAGE (children->data)), ==, 24);
+  }
+  /* Down from the last line of "Mở gần đây" goes into the groups. */
+  key (f, GDK_KEY_Down, 0);
+  key (f, GDK_KEY_Down, 0);
+  key (f, GDK_KEY_Down, 0);
+  key (f, GDK_KEY_Down, 0);
+  g_assert_cmpint (ln_window_get_selected (f->window), ==, LN_RECENT);
+  key (f, GDK_KEY_Return, 0);
+  g_assert_nonnull (f->launched);
+  wait_recent (f->launched);
+
+  /* No icons: the names alone. */
+  apply (f, "icon-size", NULL, 0);
+  open_it (f);
+  {
+    g_autoptr (GList) children = gtk_container_get_children (GTK_CONTAINER (gtk_bin_get_child (GTK_BIN (tile (f, 0)))));
+
+    g_assert_cmpuint (g_list_length (children), ==, 1);
+    g_assert_true (GTK_IS_LABEL (children->data));
+  }
+  ln_window_hide (f->window);
+
+  /* Back to the grid: the launcher of 2.4.0. */
+  apply (f, "view", "grid", 0);
+  apply (f, "columns", NULL, 5);
+  apply (f, "icon-size", NULL, 48);
+  g_assert_false (has_class (ln_window_get_card (f->window), "caramos-ln-list"));
+  open_it (f);
+  g_assert_cmpuint (ln_window_get_tiles (f->window)->len, ==, LN_RECENT + 4);
+}
+
+/* groups = sidebar: the groups in a column, "Mở gần đây" first and chosen; a click shows one group's apps; a search
+ * hides the column; show-recent = false leaves "Mở gần đây" out. */
+static void
+test_sidebar (Fixture *f, gconstpointer data)
+{
+  GtkWidget *sidebar;
+  g_autoptr (GList) buttons = NULL;
+  LnFolder *accessories = f->model->folders->pdata[2];
+
+  g_assert_null (ln_window_get_sidebar (f->window));
+  apply (f, "groups", "sidebar", 0);
+  open_it (f);
+  sidebar = ln_window_get_sidebar (f->window);
+  g_assert_nonnull (sidebar);
+  g_assert_true (has_class (sidebar, "caramos-ln-sidebar"));
+  buttons = gtk_container_get_children (GTK_CONTAINER (sidebar));
+  g_assert_cmpuint (g_list_length (buttons), ==, 1 + f->model->folders->len);
+  g_assert_cmpstr (gtk_button_get_label (GTK_BUTTON (buttons->data)), ==, "Recently opened");
+  g_assert_true (has_class (buttons->data, "selected"));
+  g_assert_cmpuint (ln_window_get_tiles (f->window)->len, ==, LN_RECENT);
+
+  gtk_button_clicked (GTK_BUTTON (g_list_nth_data (buttons, 3)));
+  flush ();
+  g_assert_cmpstr (gtk_button_get_label (GTK_BUTTON (g_list_nth_data (buttons, 3))), ==, accessories->name);
+  g_assert_true (has_class (g_list_nth_data (buttons, 3), "selected"));
+  g_assert_false (has_class (buttons->data, "selected"));
+  g_assert_cmpuint (ln_window_get_tiles (f->window)->len, ==, accessories->apps->len);
+  g_assert_cmpstr (tile_id (f, 0), ==, ((LnApp *) accessories->apps->pdata[0])->id);
+
+  /* A search: every app that matches on the right, no group chosen; then the group again. */
+  type (f, "tep");
+  g_assert_cmpuint (ln_window_get_tiles (f->window)->len, ==, 3);
+  for (GList *l = buttons; l != NULL; l = l->next)
+    g_assert_false (has_class (l->data, "selected"));
+  type (f, "");
+  g_assert_true (has_class (g_list_nth_data (buttons, 3), "selected"));
+  g_assert_cmpuint (ln_window_get_tiles (f->window)->len, ==, accessories->apps->len);
+  /* A group clicked while searching ends the search. */
+  type (f, "tep");
+  gtk_button_clicked (GTK_BUTTON (g_list_nth_data (buttons, 1)));
+  flush ();
+  g_assert_cmpint (ln_window_get_view (f->window), ==, LN_VIEW_HOME);
+  g_assert_cmpstr (gtk_entry_get_text (GTK_ENTRY (ln_window_get_entry (f->window))), ==, "");
+  g_assert_true (has_class (g_list_nth_data (buttons, 1), "selected"));
+  ln_window_hide (f->window);
+
+  apply (f, "show-recent", NULL, 0); /* not a bool: the default (shown) */
+  g_assert_true (ln_window_get_settings (f->window)->show_recent);
+  {
+    LnSettings s = *ln_window_get_settings (f->window);
+
+    s.show_recent = FALSE;
+    ln_window_set_settings (f->window, &s);
+  }
+  open_it (f);
+  g_list_free (g_steal_pointer (&buttons));
+  buttons = gtk_container_get_children (GTK_CONTAINER (ln_window_get_sidebar (f->window)));
+  g_assert_cmpuint (g_list_length (buttons), ==, f->model->folders->len);
+  g_assert_true (has_class (buttons->data, "selected"));
+  g_assert_cmpstr (tile_id (f, 0), ==, ((LnApp *) ((LnFolder *) f->model->folders->pdata[0])->apps->pdata[0])->id);
+}
+
+/* groups = flat: every app by name after "Mở gần đây", no folders; show-recent = false: the apps alone. */
+static void
+test_flat (Fixture *f, gconstpointer data)
+{
+  apply (f, "groups", "flat", 0);
+  open_it (f);
+  g_assert_cmpuint (ln_window_get_tiles (f->window)->len, ==, LN_RECENT + f->model->apps->len);
+  for (guint i = LN_RECENT; i < ln_window_get_tiles (f->window)->len; i++)
+    g_assert_nonnull (g_object_get_data (G_OBJECT (tile (f, i)), "ln-app"));
+  g_assert_cmpstr (tile_id (f, LN_RECENT), ==, ((LnApp *) f->model->apps->pdata[0])->id);
+  ln_window_hide (f->window);
+  {
+    LnSettings s = *ln_window_get_settings (f->window);
+
+    s.show_recent = FALSE;
+    ln_window_set_settings (f->window, &s);
+  }
+  open_it (f);
+  g_assert_cmpuint (ln_window_get_tiles (f->window)->len, ==, f->model->apps->len);
+}
+
+/* A change while it is open closes it at once and builds it again: the next opening has the new columns. The place
+ * and the opacity change nothing inside. */
+static void
+test_change_while_open (Fixture *f, gconstpointer data)
+{
+  GPtrArray *before;
+
+  open_it (f);
+  apply (f, "columns", NULL, 3);
+  g_assert_false (ln_window_is_open (f->window));
+  g_assert_false (gtk_widget_get_visible (ln_window_get_widget (f->window)));
+  open_it (f);
+  g_assert_cmpint (ln_window_get_columns (f->window), ==, 3);
+  g_assert_cmpint (columns_shown (f), ==, 3);
+  before = ln_window_get_tiles (f->window);
+  {
+    GtkWidget *first = tile (f, 0);
+
+    g_object_ref (first);
+    apply (f, "place", "center", 0);
+    open_it (f);
+    g_assert_true (ln_window_get_tiles (f->window) == before);
+    g_assert_true (tile (f, 0) == first); /* not built again */
+    g_object_unref (first);
+  }
+}
+
+/* opacity 80: the bubble's background keeps 80 % of its alpha (0.98 x 0.8) with a compositor; 100 is the launcher of
+ * 2.4.0; without a compositor (.opaque) it stays opaque. */
+static void
+test_opacity (Fixture *f, gconstpointer data)
+{
+  GtkStyleContext *context = gtk_widget_get_style_context (ln_window_get_card (f->window));
+  GdkRGBA *rgba = NULL;
+
+  ln_window_set_look (f->window, FALSE, FALSE);
+  gtk_style_context_get (context, gtk_style_context_get_state (context), "background-color", &rgba, NULL);
+  g_assert_cmpfloat_with_epsilon (rgba->alpha, 0.98, 0.002);
+  gdk_rgba_free (rgba);
+
+  apply (f, "opacity", NULL, 80);
+  gtk_style_context_get (context, gtk_style_context_get_state (context), "background-color", &rgba, NULL);
+  g_assert_cmpfloat_with_epsilon (rgba->alpha, 0.784, 0.002);
+  g_assert_cmpfloat_with_epsilon (rgba->red, 247.0 / 255.0, 0.002);
+  gdk_rgba_free (rgba);
+
+  ln_window_set_look (f->window, TRUE, FALSE);
+  gtk_style_context_get (context, gtk_style_context_get_state (context), "background-color", &rgba, NULL);
+  g_assert_cmpfloat_with_epsilon (rgba->alpha, 0.784, 0.002);
+  g_assert_cmpfloat_with_epsilon (rgba->red, 30.0 / 255.0, 0.002);
+  gdk_rgba_free (rgba);
+
+  ln_window_set_look (f->window, TRUE, TRUE);
+  gtk_style_context_get (context, gtk_style_context_get_state (context), "background-color", &rgba, NULL);
+  g_assert_cmpfloat_with_epsilon (rgba->alpha, 1.0, 0.002);
+  gdk_rgba_free (rgba);
+
+  ln_window_set_look (f->window, FALSE, FALSE);
+  apply (f, "opacity", NULL, 100);
+  gtk_style_context_get (context, gtk_style_context_get_state (context), "background-color", &rgba, NULL);
+  g_assert_cmpfloat_with_epsilon (rgba->alpha, 0.98, 0.002);
+  gdk_rgba_free (rgba);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -446,5 +701,10 @@ main (int argc, char **argv)
   ADD ("look", test_look);
   ADD ("animation", test_animation);
   ADD ("new-model", test_new_model);
+  ADD ("list", test_list);
+  ADD ("sidebar", test_sidebar);
+  ADD ("flat", test_flat);
+  ADD ("change-while-open", test_change_while_open);
+  ADD ("opacity", test_opacity);
   return g_test_run ();
 }

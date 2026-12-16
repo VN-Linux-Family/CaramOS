@@ -6,7 +6,7 @@
 # tests/test-launcher-NAME.c, NAME in LN_TESTS, linked with src/launcher/ except ln-plugin.c.
 C_TESTS := lunar text look status copied-files widgets backends-dbus backends-system backends-media backends-hardware plugin \
   plugin-xfconf
-LN_TESTS := model window
+LN_TESTS := model settings window follow
 # Python tests (they need nothing built).
 PY_TESTS := test-css-scope.py test-launcher.py
 
@@ -19,7 +19,7 @@ CFLAGS ?= -O2 -g
 override CFLAGS += -Wall -Wextra -Wno-unused-parameter -ffp-contract=off -DFIXTURES_DIR='"$(CURDIR)/fixtures"' -DDATA_DIR='"$(abspath ../data)"' -DMULTIARCH='"$(shell $(CC) -print-multiarch)"' -I$(SRCDIR) $(SAN) $(shell $(PKG_CONFIG) --cflags $(PACKAGES))
 override LDLIBS += $(shell $(PKG_CONFIG) --libs $(PACKAGES)) -lm
 
-LN_PACKAGES := gtk+-3.0 garcon-1
+LN_PACKAGES := gtk+-3.0 garcon-1 libxfconf-0
 LN_SRCDIR := ../src/launcher
 LN_SOURCES := $(filter-out $(LN_SRCDIR)/ln-plugin.c,$(sort $(wildcard $(LN_SRCDIR)/*.c)))
 
@@ -51,7 +51,7 @@ $(OUT)/test-%: test-%.c test-helpers.h $(LIB_SOURCES) $(wildcard $(SRCDIR)/*.h)
 $(OUT)/test-launcher-%: test-launcher-%.c $(LN_SOURCES) $(wildcard $(LN_SRCDIR)/*.h)
 	@mkdir -p $(OUT)
 	$(CC) $(CPPFLAGS) -O2 -g -Wall -Wextra -Wno-unused-parameter -DFIXTURES_DIR='"$(CURDIR)/fixtures"' \
-	  -DDATA_DIR='"$(abspath ../data)"' -I$(LN_SRCDIR) $(SAN) $(shell $(PKG_CONFIG) --cflags $(LN_PACKAGES)) \
+	  -DDATA_DIR='"$(abspath ../data)"' -DMULTIARCH='"$(shell $(CC) -print-multiarch)"' -I$(LN_SRCDIR) $(SAN) $(shell $(PKG_CONFIG) --cflags $(LN_PACKAGES)) \
 	  -o $@ test-launcher-$*.c $(LN_SOURCES) $(LDFLAGS) $(shell $(PKG_CONFIG) --libs $(LN_PACKAGES)) -lm
 
 # test-plugin-xfconf is test-plugin.c built with CC_TEST_PLUGIN_XFCONF.

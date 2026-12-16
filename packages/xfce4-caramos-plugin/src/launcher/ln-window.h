@@ -19,6 +19,7 @@
 #include <gtk/gtk.h>
 
 #include "ln-model.h"
+#include "ln-settings.h"
 
 G_BEGIN_DECLS
 
@@ -59,6 +60,9 @@ void ln_window_set_recent_seed (LnWindow *window, const char *const *ids);
 /* SHELF: the panel's rectangle on the screen; the bubble goes above it, or below it when the panel is at the top of
  * its monitor. TIME: the event's time. */
 void ln_window_show (LnWindow *window, const GdkRectangle *shelf, guint32 time);
+/* The same, the Start button's left edge at BUTTON_X on the screen (-1: unknown): in the corner the bubble starts
+ * there (ln_layout_compute). */
+void ln_window_show_at (LnWindow *window, const GdkRectangle *shelf, int button_x, guint32 time);
 void ln_window_hide (LnWindow *window);
 gboolean ln_window_is_open (LnWindow *window);
 /* TRUE in the 300 ms after it closed: the click that closed it (a click outside, on its own button) must not open it
@@ -68,11 +72,21 @@ gboolean ln_window_closed_just_now (LnWindow *window);
 /* Called with TRUE when the launcher opens and FALSE when it closes (the panel button's state). */
 void ln_window_on_open_changed (LnWindow *window, void (*func) (gboolean open, gpointer data), gpointer data);
 
+/* CaramOS Looks' settings (ln-settings.h). A change closes an open launcher and builds its views again. */
+void ln_window_set_settings (LnWindow *window, const LnSettings *settings);
+const LnSettings *ln_window_get_settings (LnWindow *window);
+
 /* The look: DARK or light colours; OPAQUE when no compositor can show the translucent background. */
 void ln_window_set_look (LnWindow *window, gboolean dark, gboolean opaque);
 
 /* The stylesheet of every launcher in this process, loaded once (DATADIR/launcher.css). */
 void ln_style_load (void);
+
+/* For the tests: the columns of the view's grids, the groups' column (groups = sidebar; NULL otherwise) and its
+ * buttons, the card (.caramos-ln). */
+int ln_window_get_columns (LnWindow *window);
+GtkWidget *ln_window_get_sidebar (LnWindow *window);
+GtkWidget *ln_window_get_card (LnWindow *window);
 
 /* For the tests: the window, what it shows, its tiles (GtkButton) in keyboard order, the chosen one (-1: none), the
  * search box, and a stand-in for starting apps (NULL: the real one). */

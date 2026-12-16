@@ -1,3 +1,19 @@
+xfce4-caramos-plugin (2.5.0) UNRELEASED; urgency=medium
+
+  * Launcher settings of CaramOS Looks (launcher-1), under the launcher
+    plugin's /plugins/plugin-<id>/ in xfce4-panel and followed at once
+    (ln-follow.c): view (grid/list), columns (1-8), icon-size (16-64, 0 in
+    a list), place (corner/center), size (small/normal/large, never past
+    the screen), show-recent, groups (folders/sidebar/flat) and opacity
+    (60-100 %). Missing or unknown values give the launcher of 2.4.0.
+  * New classes for CaramOS Looks' CSS: caramos-ln-list (the bubble in a
+    list), caramos-ln-sidebar and caramos-ln-group (the groups' column).
+  * In the corner, the bubble starts at the Start button's left edge, kept
+    8 px inside the screen (8 px from the edge for a button at the left).
+  * /usr/share/xfce4-caramos-plugin/features lists "launcher-1".
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Wed, 16 Dec 2026 11:40:00 +0700
+
 xfce4-caramos-plugin (2.4.0) UNRELEASED; urgency=medium
 
   * Clock settings of CaramOS Looks (clock-1): clock-format (a

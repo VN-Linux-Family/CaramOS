@@ -187,7 +187,7 @@ window.caramos-ln-window {
   font-size: 9.5pt;
 }
 
-/* Folders: the first four icons on a 48 px round plate. */
+/* Folders: the first four icons on a 48 px round plate (another icon-size: ln-window.c sets the plate's size). */
 .caramos-ln-window .caramos-ln-folder {
   min-width: 42px;
   min-height: 42px;
@@ -198,6 +198,53 @@ window.caramos-ln-window {
 
 .caramos-ln-window.dark .caramos-ln-folder {
   background-color: #2c332e;
+}
+
+/* view = list (.caramos-ln-list): a line an app, the icon before the name. */
+.caramos-ln-window .caramos-ln-list button.caramos-ln-tile {
+  border-radius: 12px;
+}
+
+.caramos-ln-window .caramos-ln-line-box {
+  padding: 0 10px;
+}
+
+.caramos-ln-window .caramos-ln-list .caramos-ln-label {
+  font-size: 10pt;
+}
+
+.caramos-ln-window .caramos-ln-groups .caramos-ln-title {
+  padding-top: 8px;
+}
+
+/* groups = sidebar: the groups in a column on the left, the chosen one tinted as a chosen tile. */
+.caramos-ln-window .caramos-ln-sidebar {
+  padding: 12px 0 16px 12px;
+}
+
+.caramos-ln-window button.caramos-ln-group {
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 12px;
+  font-size: 10pt;
+}
+
+.caramos-ln-window button.caramos-ln-group:hover {
+  background-color: rgba(0, 0, 0, 0.05);
+}
+
+.caramos-ln-window.dark button.caramos-ln-group:hover {
+  background-color: rgba(255, 255, 255, 0.06);
+}
+
+.caramos-ln-window button.caramos-ln-group.selected,
+.caramos-ln-window button.caramos-ln-group.selected:hover {
+  background-color: #d6eadc;
+}
+
+.caramos-ln-window.dark button.caramos-ln-group.selected,
+.caramos-ln-window.dark button.caramos-ln-group.selected:hover {
+  background-color: #244331;
 }
 
 /* An opened folder: a round back button and its name. */

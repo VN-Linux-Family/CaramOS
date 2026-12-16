@@ -1161,6 +1161,40 @@ body_panel_clock_only_panels_in_use (void)
   stop_bus ();
 }
 
+/* The CaramOS clock (clock-2): it hides the Control Center's clock as Xfce's does, and "caramos" tells it apart;
+ * an Xfce clock beside it leaves "caramos" alone. */
+static void
+body_panel_clock_caramos (void)
+{
+  Record record = { 0 };
+  CcPanelClock *clock;
+
+  start_bus (TRUE);
+  clock = watch (FALSE, &record);
+  g_assert_false (cc_panel_clock_shown (clock));
+  g_assert_false (cc_panel_clock_caramos (clock));
+  put ("xfce4-panel", "/plugins/plugin-9", "string", "caramos-clock");
+  put_ints ("xfce4-panel", "/panels/panel-1/plugin-ids", 1, 9, -1);
+  g_assert_true (pump_until (&record.count, 1));
+  g_assert_true (cc_panel_clock_shown (clock));
+  g_assert_true (cc_panel_clock_caramos (clock));
+  put ("xfce4-panel", "/plugins/plugin-10", "string", "clock");
+  put_ints ("xfce4-panel", "/panels/panel-3/plugin-ids", 3, 5, 6, 10, -1);
+  sync_events ("xfce4-panel");
+  g_assert_cmpint (record.count, ==, 1);
+  drop ("xfce4-panel", "/plugins/plugin-9");
+  put_ints ("xfce4-panel", "/panels/panel-1/plugin-ids", 1, -1);
+  g_assert_true (pump_until (&record.count, 2));
+  g_assert_true (cc_panel_clock_shown (clock)); /* Xfce's is still there */
+  g_assert_false (cc_panel_clock_caramos (clock));
+  drop ("xfce4-panel", "/plugins/plugin-10");
+  put_ints ("xfce4-panel", "/panels/panel-3/plugin-ids", 3, 5, 6, -1);
+  g_assert_true (pump_until (&record.count, 3));
+  g_assert_false (cc_panel_clock_shown (clock));
+  g_object_unref (clock);
+  stop_bus ();
+}
+
 /* ---- event sounds ---- */
 
 static void
@@ -1313,6 +1347,7 @@ main (int argc, char **argv)
                         in_subprocess_with_xfconfd);
   g_test_add_data_func ("/backends/clock-panels-in-use", body_panel_clock_only_panels_in_use,
                         in_subprocess_with_xfconfd);
+  g_test_add_data_func ("/backends/clock-caramos", body_panel_clock_caramos, in_subprocess_with_xfconfd);
   g_test_add_data_func ("/backends/sounds-follow-the-switches", body_event_sounds,
                         in_subprocess_with_xfconfd);
   g_test_add_data_func ("/backends/sounds-on-start", body_event_sounds_on_start,

@@ -47,13 +47,16 @@ CcCardPopup *cc_card_popup_new (const char *title);
 /* The vertical box that fills the window, with the CSS class caramos-cc-card; the caller packs its content. */
 GtkWidget *cc_card_popup_card (CcCardPopup *popup);
 
-/* ANCHOR is the panel button's rectangle on the screen (its top is where the card's bottom goes); NULL puts the card
- * above the bottom of the primary monitor. TIME is the event time (unused: GDK grabs with the current time). */
+/* ANCHOR is the panel button's rectangle on the screen (its top is where the card's bottom goes; for a button in the
+ * top half of the screen, its bottom is where the card's top goes); NULL puts the card above the bottom of the primary
+ * monitor. TIME is the event time (unused: GDK grabs with the current time). */
 void cc_card_popup_toggle (CcCardPopup *popup, const GdkRectangle *anchor, guint32 time);
 void cc_card_popup_show (CcCardPopup *popup, const GdkRectangle *anchor, guint32 time);
 void cc_card_popup_hide (CcCardPopup *popup);
 
 int cc_card_popup_left (CcCardPopup *popup, const GdkRectangle *area, int width);
+/* The card's top on the monitor AREA for a card HEIGHT high: above its anchor, or under it at the top of the screen. */
+int cc_card_popup_top (CcCardPopup *popup, const GdkRectangle *area, int height);
 
 /* The card's distance from the screen's edge (EDGE) and from the panel (GAP): CC_POPUP_EDGE and CC_POPUP_GAP until
  * set (a look's quick settings leave 8 and 8). An open card moves at once. */
@@ -63,7 +66,7 @@ int cc_card_popup_edge (CcCardPopup *popup);
 /* The anchor the popup was last shown at; FALSE (RECT untouched) when it was shown without one. */
 gboolean cc_card_popup_get_anchor (CcCardPopup *popup, GdkRectangle *rect);
 
-/* Moves the card above its anchor again (after its content changed size while open). */
+/* Moves the card to its anchor again (after its content changed size while open). */
 void cc_card_popup_place (CcCardPopup *popup);
 
 /* TRUE by default: the shown card takes the pointer and keyboard, and a click outside or Esc closes it. FALSE for a

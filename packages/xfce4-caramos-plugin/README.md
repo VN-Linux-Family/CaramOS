@@ -1,6 +1,6 @@
 # xfce4-caramos-plugin
 
-Plugin thanh tác vụ Xfce của CaramOS, đóng gói cho PPA. Trên CaramOS Xfce nó gồm bốn plugin trong thanh tác vụ:
+Plugin thanh tác vụ Xfce của CaramOS, đóng gói cho PPA. Trên CaramOS Xfce nó gồm năm plugin trong thanh tác vụ:
 
 - `caramos-control-center`: Control Center trong đảo phải (giữa khay hệ thống và nút Góp ý & hỗ trợ), như applet
   Control Center của bản Cinnamon. Đồng hồ và lịch âm, nút mạng/âm lượng/pin, bảng điều khiển và ô hiện mức âm lượng
@@ -8,7 +8,9 @@ Plugin thanh tác vụ Xfce của CaramOS, đóng gói cho PPA. Trên CaramOS Xf
 - `caramos-show-desktop`: dải hẹp ở cuối thanh tác vụ để hiện màn hình nền;
 - `caramos-launcher`: nút Start của giao diện CaramOS mới, mở bảng ứng dụng nổi giống launcher của bản Cinnamon.
   Các giao diện khác vẫn dùng Whisker;
-- `caramos-appname`: tên ứng dụng đang dùng, cho thanh trên của kiểu macOS trong CaramOS Looks.
+- `caramos-appname`: tên ứng dụng đang dùng, cho thanh trên của kiểu macOS trong CaramOS Looks;
+- `caramos-clock`: đồng hồ của Control Center đứng riêng, đặt ở đâu trên thanh cũng được (đồng hồ giữa thanh của
+  CaramOS Looks).
 
 ## Bảng ứng dụng (caramos-launcher)
 
@@ -150,7 +152,7 @@ tính GObject của `CcIndicator`, nối bằng `xfconf_g_property_bind` (`src/c
   hiện sau nó.
 - Mở bảng Control Center là đã đọc hết thông báo (`MarkAllRead`), khi nút đang đếm: bảng chưa có danh sách thông báo.
   Cửa sổ nổi (`notify-summary`) là một thẻ nhỏ như bảng, không giữ chuột và bàn phím; bấm vào thì mở bảng.
-- Tệp `/usr/share/xfce4-caramos-plugin/features` liệt kê các tính năng (`status-1`, `clock-1`, `launcher-1`, `appname-1`...), để CaramOS Looks biết bản này
+- Tệp `/usr/share/xfce4-caramos-plugin/features` liệt kê các tính năng (`status-1`, `clock-1`, `launcher-1`, `appname-1`, `clock-2`...), để CaramOS Looks biết bản này
   nhận được gì.
 
 ### Đồng hồ theo CaramOS Looks (`clock-1`)
@@ -171,6 +173,25 @@ Từ bản 2.4.0, đồng hồ của plugin nhận ba thiết lập, cùng chỗ
 - Đổi `clock-format` thì nút đổi rộng ngay, không giữ bề rộng cũ (máy ảo 1366x768: chữ mặc định của giao diện cũ
   187 px, `%a %-d thg %-m %H:%M` 138–141 px).
 - Plugin không tô màu hay đổi phông: CaramOS Looks dùng CSS trên `#clock-button label`.
+
+### Đồng hồ đứng riêng (`caramos-clock`, `clock-2`)
+
+Từ bản 2.7.0. Đây là đồng hồ của Control Center tách thành một plugin riêng (`src/control-center/cc-clockitem.c`),
+để CaramOS Looks đặt nó ở giữa thanh thay cho đồng hồ của Xfce (không có ngày âm). Plugin nằm trong thư viện của
+Control Center: `caramos-clock.desktop` trỏ tới module `caramos-control-center`, và `cc-plugin.c` dựng đồng hồ khi
+tên plugin là `caramos-clock`.
+
+- Nút giống hệt đồng hồ của Control Center: tên `clock-button` trong hộp tên `caramos-clock`, nhãn giờ
+  `caramos-cc-clock-label`, nhãn ngày âm `caramos-cc-clock-lunar` (thêm `caramos-cc-clock-lunar-mark` vào mùng 1 và
+  rằm), lớp `caramos-cc-clock-has-lunar` khi có ngày âm. Bấm vào mở lịch có ngày âm, nút giữ trạng thái `:checked` khi
+  lịch mở. Chuột phải làm như chuột trái, Ctrl+chuột phải mở menu của plugin.
+- Thiết lập dưới `/plugins/plugin-<id>/` của chính plugin này: `clock-format`, `clock-lunar`, `clock-seconds`, như
+  `clock-1`. Không có thiết lập thì là giờ như đồng hồ mặc định, không phải ô ngày của giao diện CaramOS.
+- Khi thanh có một `caramos-clock`, Control Center ẩn đồng hồ của nó và giờ trong nút trạng thái
+  (`cc-panelclock.c`); gỡ plugin thì hai thứ đó hiện lại ngay.
+- Không đặt `caramos-clock` thì không có gì đổi.
+- Nút ở nửa trên màn hình (thanh trên) thì lịch và bảng của Control Center mở xuống dưới nút
+  (`cc_card_popup_top`); lịch đang mở thì đồng hồ không có tooltip.
 
 ## Tên ứng dụng trên thanh trên (`caramos-appname`, `appname-1`)
 

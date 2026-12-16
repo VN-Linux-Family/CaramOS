@@ -1,0 +1,10 @@
+[Xfce Panel]
+Type=X-XFCE-PanelPlugin
+Name=Clock (CaramOS)
+Name[vi]=Đồng hồ (CaramOS)
+Comment=The time with the lunar date and the calendar of CaramOS, anywhere on the taskbar
+Comment[vi]=Giờ, ngày âm và lịch của CaramOS, đặt ở chỗ nào trên thanh tác vụ cũng được
+Icon=org.xfce.panel.clock
+X-XFCE-Module=caramos-control-center
+X-XFCE-Internal=true
+X-XFCE-API=2.0

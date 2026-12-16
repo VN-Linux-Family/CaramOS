@@ -64,6 +64,7 @@ struct _CcIndicator
   CcNotifications *notifications;
   CcDrivesBackend *drives;
   CcLook *look;
+  CcPanelClock *panel_clock; /* the CaramOS clock on the taskbar takes the time out of the status pill */
   CcBluetoothBackend *bluetooth;
   CcNotifyLog *notify_log;
   CcAppearance *appearance;
@@ -229,10 +230,11 @@ cc_indicator_update (CcIndicator *indicator)
   const CcBluetoothState *bluetooth = cc_bluetooth_backend_state (indicator->bluetooth);
   gboolean quiet = cc_notifications_quiet (indicator->notifications);
   GString *lines = g_string_new (_("CaramOS Control Center"));
-  gboolean time_shown = cc_look_date_lunar (indicator->look);
+  gboolean time_shown = cc_look_date_lunar (indicator->look) && !cc_panel_clock_caramos (indicator->panel_clock);
   char *text;
 
-  /* The new CaramOS look's clock is the date pill: the time starts the status pill (the clock's minute updates it). */
+  /* The new CaramOS look's clock is the date pill: the time starts the status pill (the clock's minute updates it).
+   * A CaramOS clock elsewhere on the taskbar (clock-2) shows the time instead. */
   gtk_widget_set_visible (indicator->time, time_shown);
   if (time_shown)
     {
@@ -425,6 +427,7 @@ cc_indicator_dispose (GObject *object)
   drop (indicator, (gpointer *) &indicator->notifications);
   drop (indicator, (gpointer *) &indicator->drives);
   drop (indicator, (gpointer *) &indicator->look);
+  drop (indicator, (gpointer *) &indicator->panel_clock);
   drop (indicator, (gpointer *) &indicator->bluetooth);
   drop (indicator, (gpointer *) &indicator->notify_log);
   drop (indicator, (gpointer *) &indicator->appearance);
@@ -561,7 +564,7 @@ cc_indicator_new (CcBackends *backends, CcIndicatorClicked on_click, gpointer us
   CcIndicator *indicator = g_object_new (CC_TYPE_INDICATOR, NULL);
   gpointer sources[] = { backends->audio,         backends->network, backends->vpn,        backends->battery,
                          backends->notifications, backends->drives,  backends->look,       backends->bluetooth,
-                         backends->notify_log,    backends->appearance };
+                         backends->notify_log,    backends->appearance, backends->panel_clock };
 
   indicator->audio = g_object_ref (backends->audio);
   indicator->network = g_object_ref (backends->network);
@@ -570,6 +573,7 @@ cc_indicator_new (CcBackends *backends, CcIndicatorClicked on_click, gpointer us
   indicator->notifications = g_object_ref (backends->notifications);
   indicator->drives = g_object_ref (backends->drives);
   indicator->look = g_object_ref (backends->look);
+  indicator->panel_clock = g_object_ref (backends->panel_clock);
   indicator->bluetooth = g_object_ref (backends->bluetooth);
   indicator->notify_log = g_object_ref (backends->notify_log);
   indicator->appearance = g_object_ref (backends->appearance);

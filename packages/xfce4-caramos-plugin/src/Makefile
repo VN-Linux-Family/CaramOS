@@ -76,6 +76,8 @@ install: all
 	  install -D -m644 lib$$plugin.so $(DESTDIR)$(PLUGINDIR)/lib$$plugin.so && \
 	  install -D -m644 $$plugin.desktop $(DESTDIR)$(DESKTOPDIR)/$$plugin.desktop || exit 1; \
 	done
+	# The CaramOS clock (clock-2) is a plugin of the Control Center's library: only its .desktop file.
+	install -D -m644 caramos-clock.desktop $(DESTDIR)$(DESKTOPDIR)/caramos-clock.desktop
 	install -D -m644 ../data/style.css $(DESTDIR)$(DATADIR)/style.css
 	install -D -m644 ../data/reset.css $(DESTDIR)$(DATADIR)/reset.css
 	install -D -m644 ../data/launcher.css $(DESTDIR)$(DATADIR)/launcher.css

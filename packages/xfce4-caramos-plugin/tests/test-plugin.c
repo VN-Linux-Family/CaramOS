@@ -29,6 +29,7 @@
 #include <sys/wait.h>
 #include <xfconf/xfconf.h>
 
+#include "cc-clockitem.h"
 #include "cc-control-center.h"
 #include "cc-dbus.h"
 #include "cc-drives.h"
@@ -1242,6 +1243,75 @@ body_clock_settings (void)
   stop_bus ();
 }
 
+/* clock-2: the CaramOS clock, a plugin of its own. Once it is on the taskbar, the Control Center's clock and the time of
+ * its status button hide; it shows the time (not the new look's date pill), follows its own clock-1 settings and opens
+ * the calendar. Taken away, the Control Center's come back. */
+static void
+body_clock_item (void)
+{
+  GtkWidget *box, *window, *item, *item_window, *clock, *label, *lunar, *time;
+
+  start_bus (TRUE);
+  g_assert_true (xfconf_init (NULL));
+  g_setenv ("CARAMOS_CC_LOOKS_DIR", FIXTURES_DIR "/look/customize", TRUE);
+  write_look ("quick-dark.json");
+  seed_panels (FALSE);
+  window = make_control_center (&box);
+  item_window = gtk_window_new (GTK_WINDOW_TOPLEVEL);
+  item = cc_clock_item_new ();
+  cc_clock_item_follow_settings (item, "/plugins/plugin-9");
+  gtk_container_add (GTK_CONTAINER (item_window), item);
+  gtk_widget_show (item_window);
+  pump (300);
+  g_assert_cmpstr (gtk_widget_get_name (item), ==, "caramos-clock");
+  clock = cc_clock_item_clock (item);
+  g_assert_cmpstr (gtk_widget_get_name (clock), ==, "clock-button");
+  label = find_widget (clock, "caramos-cc-clock-label", NULL);
+  lunar = find_widget (clock, "caramos-cc-clock-lunar", NULL);
+  time = find_class (GTK_WIDGET (cc_control_center_indicator (box)), "caramos-cc-panel-time");
+  g_assert_true (gtk_widget_get_visible (clock));
+  g_assert_nonnull (strchr (gtk_label_get_text (GTK_LABEL (label)), ':'));
+  /* Not on the taskbar yet (a plugin is, once the panel lists it): the Control Center keeps its clock and time. */
+  g_assert_true (gtk_widget_get_visible (cc_control_center_clock (box)));
+  g_assert_true (gtk_widget_get_visible (time));
+
+  xq ("-c", "xfce4-panel", "-p", "/plugins/plugin-9", "-n", "-t", "string", "-s", "caramos-clock", NULL);
+  xq ("-c", "xfce4-panel", "-p", "/panels/panel-2/plugin-ids", "-n", "-a", "-t", "int", "-s", "2", "-t", "int", "-s",
+      "9", NULL);
+  g_assert_true (WAIT (!gtk_widget_get_visible (cc_control_center_clock (box)) && !gtk_widget_get_visible (time)));
+  g_assert_true (gtk_widget_get_visible (clock));
+
+  /* Its own settings, not the Control Center's. */
+  xq ("-c", "xfce4-panel", "-p", "/plugins/plugin-9/clock-lunar", "-n", "-t", "string", "-s", "short", NULL);
+  g_assert_true (WAIT (gtk_widget_get_visible (lunar)));
+  g_assert_false (gtk_widget_get_visible (find_widget (cc_control_center_clock (box), "caramos-cc-clock-lunar", NULL)));
+  xq ("-c", "xfce4-panel", "-p", "/plugins/plugin-9/clock-format", "-n", "-t", "string", "-s", "%H.%M", NULL);
+  g_assert_true (WAIT (strchr (gtk_label_get_text (GTK_LABEL (label)), '.') != NULL));
+
+  /* A click opens the calendar under it; a second closes it. */
+  g_assert_null (cc_clock_item_calendar (item));
+  release_on (clock);
+  g_assert_nonnull (cc_clock_item_calendar (item));
+  g_assert_true (gtk_widget_get_visible (cc_clock_item_calendar (item)));
+  g_assert_true (gtk_widget_get_state_flags (clock) & GTK_STATE_FLAG_CHECKED);
+  g_assert_false (gtk_widget_get_has_tooltip (clock)); /* it would cover the calendar */
+  pump (350);
+  release_on (clock);
+  g_assert_false (gtk_widget_get_visible (cc_clock_item_calendar (item)));
+  g_assert_true (gtk_widget_get_has_tooltip (clock));
+
+  /* Removed by the panel: the Control Center's clock and time come back. */
+  xq ("-c", "xfce4-panel", "-p", "/plugins/plugin-9", "-r", "-R", NULL);
+  xq ("-c", "xfce4-panel", "-p", "/panels/panel-2/plugin-ids", "-n", "-a", "-t", "int", "-s", "2", NULL);
+  g_assert_true (WAIT (gtk_widget_get_visible (cc_control_center_clock (box)) && gtk_widget_get_visible (time)));
+
+  gtk_widget_destroy (item_window);
+  gtk_widget_destroy (window);
+  pump (300);
+  g_unsetenv ("CARAMOS_CC_LOOKS_DIR");
+  xfconf_shutdown ();
+  stop_bus ();
+}
 
 /* Whether the calendar (CLOCK) or the Control Center's popup is shown. */
 static gboolean
@@ -1558,6 +1628,7 @@ main (int argc, char **argv)
                         in_subprocess_with_xfconfd);
   g_test_add_data_func ("/plugin/status-settings", body_status_settings, in_subprocess_with_xfconfd);
   g_test_add_data_func ("/plugin/clock-settings", body_clock_settings, in_subprocess_with_xfconfd);
+  g_test_add_data_func ("/plugin/clock-item", body_clock_item, in_subprocess_with_xfconfd);
 #else
   g_test_add_data_func ("/plugin/construct-twice-frees-all", body_construct_twice_frees_all, in_subprocess);
   g_test_add_data_func ("/plugin/waits-for-old-owner", body_waits_for_old_owner, in_subprocess);

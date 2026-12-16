@@ -1,13 +1,14 @@
 # xfce4-caramos-plugin
 
-Plugin thanh tác vụ Xfce của CaramOS, đóng gói cho PPA. Trên CaramOS Xfce nó gồm ba plugin trong thanh tác vụ:
+Plugin thanh tác vụ Xfce của CaramOS, đóng gói cho PPA. Trên CaramOS Xfce nó gồm bốn plugin trong thanh tác vụ:
 
 - `caramos-control-center`: Control Center trong đảo phải (giữa khay hệ thống và nút Góp ý & hỗ trợ), như applet
   Control Center của bản Cinnamon. Đồng hồ và lịch âm, nút mạng/âm lượng/pin, bảng điều khiển và ô hiện mức âm lượng
   đều nằm ở đây;
 - `caramos-show-desktop`: dải hẹp ở cuối thanh tác vụ để hiện màn hình nền;
 - `caramos-launcher`: nút Start của giao diện CaramOS mới, mở bảng ứng dụng nổi giống launcher của bản Cinnamon.
-  Các giao diện khác vẫn dùng Whisker.
+  Các giao diện khác vẫn dùng Whisker;
+- `caramos-appname`: tên ứng dụng đang dùng, cho thanh trên của kiểu macOS trong CaramOS Looks.
 
 ## Bảng ứng dụng (caramos-launcher)
 
@@ -149,7 +150,7 @@ tính GObject của `CcIndicator`, nối bằng `xfconf_g_property_bind` (`src/c
   hiện sau nó.
 - Mở bảng Control Center là đã đọc hết thông báo (`MarkAllRead`), khi nút đang đếm: bảng chưa có danh sách thông báo.
   Cửa sổ nổi (`notify-summary`) là một thẻ nhỏ như bảng, không giữ chuột và bàn phím; bấm vào thì mở bảng.
-- Tệp `/usr/share/xfce4-caramos-plugin/features` liệt kê các tính năng (`status-1`, `clock-1`, `launcher-1`...), để CaramOS Looks biết bản này
+- Tệp `/usr/share/xfce4-caramos-plugin/features` liệt kê các tính năng (`status-1`, `clock-1`, `launcher-1`, `appname-1`...), để CaramOS Looks biết bản này
   nhận được gì.
 
 ### Đồng hồ theo CaramOS Looks (`clock-1`)
@@ -171,6 +172,25 @@ Từ bản 2.4.0, đồng hồ của plugin nhận ba thiết lập, cùng chỗ
   187 px, `%a %-d thg %-m %H:%M` 138–141 px).
 - Plugin không tô màu hay đổi phông: CaramOS Looks dùng CSS trên `#clock-button label`.
 
+## Tên ứng dụng trên thanh trên (`caramos-appname`, `appname-1`)
+
+Từ bản 2.6.0 (đặc tả: `docs/xfce-plugin-spec-appname.md` của caramos-looks). Plugin chạy trong thanh tác vụ, theo dõi
+cửa sổ đang dùng bằng `libwnck-3` (`src/appname/an-watch.c`), không hỏi định kỳ:
+
+- Tên lấy từ tệp `.desktop` (`src/appname/an-name.c`): `WM_CLASS` trùng `StartupWMClass`, rồi trùng tên tệp
+  (Thunar: `thunar.desktop`) hay phần cuối tên kiểu `org.xfce.mousepad`. Ứng dụng hiện trong menu được ưu tiên hơn
+  ứng dụng ẩn (`NoDisplay`). Không tìm được thì dùng tên của wnck, rồi đến `WM_CLASS`. Không dùng tiêu đề cửa sổ.
+- Màn hình nền, hay không có cửa sổ nào: "Màn hình nền". Thanh tác vụ, menu của nó (cửa sổ kiểu dock, menu) không đổi
+  chữ.
+- Cài hay gỡ ứng dụng thì đọc lại các tệp `.desktop` (`GAppInfoMonitor`).
+- Tên dài quá 32 ký tự thì cắt bằng "…". Không có chữ khi trỏ chuột.
+- Bấm chuột trái mở menu của plugin, như chuột phải.
+- Thuộc tính `bold` (bool, mặc định `true`) dưới `/plugins/plugin-<id>/`: chữ đậm, lớp `caramos-appname-bold`. Đổi là
+  có tác dụng ngay; xóa thuộc tính thì về chữ đậm.
+- Tên widget `caramos-appname`, nhãn bên trong là `label`. Plugin chỉ đặt độ đậm (ưu tiên ứng dụng, dưới CSS người
+  dùng); màu và phông do CSS của CaramOS Looks quyết định, `data/style.css` không có gì cho plugin này.
+- Chữ "Màn hình nền" nằm trong `po/vi.po` của gói này (domain `caramos-launcher`), như chữ của launcher.
+
 ## Dùng
 
 ```bash
@@ -180,7 +200,7 @@ make upload   # ký và đưa lên ppa:vietnamlinuxfamily/caram-os
 ```
 
 Thư viện cần để dựng (đã ghi trong `debian/control`): `libgtk-3-dev libxfce4panel-2.0-dev libxfconf-0-dev libnm-dev
-libpulse-dev libxrandr-dev libjson-glib-dev libx11-dev libgarcon-1-dev gettext`. Test cần thêm `xvfb xauth dbus dbus-x11 xfconf
+libpulse-dev libxrandr-dev libjson-glib-dev libx11-dev libgarcon-1-dev libwnck-3-dev gettext`. Test cần thêm `xvfb xauth dbus dbus-x11 xfconf
 python3`.
 
 Chạy test (cần một màn hình; không có `DISPLAY` thì test màn hình tự bỏ qua; test cần pulseaudio cũng bỏ qua nếu

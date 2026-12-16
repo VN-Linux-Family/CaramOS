@@ -1,3 +1,17 @@
+xfce4-caramos-plugin (2.6.0) UNRELEASED; urgency=medium
+
+  * New panel plugin caramos-appname (appname-1): the name of the app in
+    use, for the top bar of the macOS look of CaramOS Looks. It follows the
+    active window with libwnck and takes the name from the app's .desktop
+    file (StartupWMClass, then the file name), else libwnck's name; never
+    the window title. "Màn hình nền" on the desktop. Cut at 32 characters,
+    no tooltip; a left click opens the plugin's menu.
+  * Setting bold (default true) under /plugins/plugin-<id>/: the class
+    caramos-appname-bold, followed at once.
+  * Build-Depends: libwnck-3-dev.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Wed, 16 Dec 2026 11:45:00 +0700
+
 xfce4-caramos-plugin (2.5.0) UNRELEASED; urgency=medium
 
   * Launcher settings of CaramOS Looks (launcher-1), under the launcher

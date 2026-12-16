@@ -5,7 +5,9 @@ PACKAGES := libxfce4panel-2.0 gtk+-3.0 x11
 CC_PACKAGES := libxfce4panel-2.0 gtk+-3.0 libxfconf-0 libnm libpulse libpulse-mainloop-glib xrandr x11 json-glib-1.0
 # The launcher (the CaramOS look's Start button) reads the system menu with garcon.
 LN_PACKAGES := libxfce4panel-2.0 gtk+-3.0 libxfconf-0 garcon-1
-PLUGINS := caramos-control-center caramos-show-desktop caramos-launcher
+# The app name of the top bar (the macOS look) follows the active window with libwnck.
+AN_PACKAGES := libxfce4panel-2.0 gtk+-3.0 libxfconf-0 libwnck-3.0
+PLUGINS := caramos-control-center caramos-show-desktop caramos-launcher caramos-appname
 MULTIARCH ?= $(shell dpkg-architecture -qDEB_HOST_MULTIARCH 2>/dev/null || $(CC) -print-multiarch)
 PLUGINDIR := /usr/lib/$(MULTIARCH)/xfce4/panel/plugins
 DESKTOPDIR := /usr/share/xfce4/panel/plugins
@@ -15,6 +17,9 @@ CC_SOURCES := $(sort $(wildcard control-center/*.c))
 CC_OBJECTS := $(CC_SOURCES:.c=.o)
 LN_SOURCES := $(sort $(wildcard launcher/*.c))
 LN_OBJECTS := $(LN_SOURCES:.c=.o)
+# The Vietnamese names of the launcher (ln-names.c), so the top bar says what the Start menu says.
+AN_SOURCES := caramos-appname.c $(sort $(wildcard appname/*.c)) launcher/ln-names.c
+AN_OBJECTS := $(AN_SOURCES:.c=.o)
 # The launcher's words in Vietnamese (domain caramos-launcher, ../po).
 LOCALES := vi
 
@@ -42,11 +47,21 @@ launcher/%.o: override CFLAGS += $(shell $(PKG_CONFIG) --cflags $(LN_PACKAGES))
 launcher/%.o: launcher/%.c
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(DEPFLAGS) -c -o $@ $<
 
+libcaramos-appname.so: override CFLAGS += $(shell $(PKG_CONFIG) --cflags $(AN_PACKAGES))
+libcaramos-appname.so: $(AN_OBJECTS)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -shared -o $@ $^ $(LDFLAGS) $(shell $(PKG_CONFIG) --libs $(AN_PACKAGES))
+
+caramos-appname.o appname/%.o: override CFLAGS += $(shell $(PKG_CONFIG) --cflags $(AN_PACKAGES)) -Ilauncher
+caramos-appname.o: caramos-appname.c
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(DEPFLAGS) -c -o $@ $<
+appname/%.o: appname/%.c
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(DEPFLAGS) -c -o $@ $<
+
 libcaramos-show-desktop.so: caramos-show-desktop.c
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(shell $(PKG_CONFIG) --cflags $(PACKAGES)) -shared -o $@ $< $(LDFLAGS) \
 	  $(shell $(PKG_CONFIG) --libs $(PACKAGES))
 
--include $(CC_OBJECTS:.o=.d) $(LN_OBJECTS:.o=.d)
+-include $(CC_OBJECTS:.o=.d) $(LN_OBJECTS:.o=.d) $(AN_OBJECTS:.o=.d)
 
 # The unit tests live in ../tests (see the variables at the top of ../tests/Makefile).
 check:
@@ -74,7 +89,8 @@ install: all
 	done
 
 clean:
-	rm -f $(PLUGINS:%=lib%.so) $(CC_OBJECTS) $(CC_OBJECTS:.o=.d) $(LN_OBJECTS) $(LN_OBJECTS:.o=.d)
+	rm -f $(PLUGINS:%=lib%.so) $(CC_OBJECTS) $(CC_OBJECTS:.o=.d) $(LN_OBJECTS) $(LN_OBJECTS:.o=.d) \
+	  $(AN_OBJECTS) $(AN_OBJECTS:.o=.d)
 	$(MAKE) -C ../tests clean
 
 .PHONY: all check check-asan install clean

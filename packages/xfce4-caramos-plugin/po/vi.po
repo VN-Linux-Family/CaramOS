@@ -40,3 +40,7 @@ msgstr "Không tìm thấy ứng dụng nào."
 #, c-format
 msgid "%d new notifications"
 msgstr "%d thông báo mới"
+
+#: src/appname/an-name.c:163
+msgid "Desktop"
+msgstr "Màn hình nền"

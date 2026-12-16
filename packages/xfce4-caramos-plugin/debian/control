@@ -11,6 +11,7 @@ Build-Depends: debhelper-compat (= 13),
                libjson-glib-dev,
                libnm-dev,
                libpulse-dev,
+               libwnck-3-dev,
                libx11-dev,
                libxfce4panel-2.0-dev,
                libxfconf-0-dev,
@@ -28,7 +29,7 @@ Package: xfce4-caramos-plugin
 Architecture: any
 Multi-Arch: same
 Depends: ${misc:Depends}, ${shlibs:Depends}, caramos-ota, xfce4-panel
-Description: CaramOS Control Center, launcher and Show desktop strip for the Xfce panel
+Description: CaramOS Control Center, launcher, app name and Show desktop strip for the Xfce panel
  The CaramOS Xfce taskbar shows the Control Center in its right island, as
  CaramOS Cinnamon does: the clock and calendar, the network, the volume and
  the battery, and a popup with sound, Wi-Fi, Bluetooth, VPN, power mode, dark
@@ -44,3 +45,6 @@ Description: CaramOS Control Center, launcher and Show desktop strip for the Xfc
  a search box, recently opened apps and one folder per menu category, as on
  CaramOS Cinnamon. The caramos-launcher command opens it and swaps the
  panel's Start button between the launcher and the Whisker menu.
+ .
+ The app name is the name of the app in use, for the top bar of the macOS
+ look of CaramOS Looks.

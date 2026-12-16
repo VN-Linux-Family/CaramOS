@@ -15,9 +15,11 @@
 #include <garcon/garcon.h>
 #include <gdk/gdkkeysyms.h>
 #include <glib/gstdio.h>
+#include <math.h>
 #include <gtk/gtk.h>
 #include <string.h>
 
+#include "ln-button.h"
 #include "ln-window.h"
 
 #ifndef FIXTURES_DIR
@@ -716,6 +718,142 @@ test_opacity (Fixture *f, gconstpointer data)
   gdk_rgba_free (rgba);
 }
 
+static GdkRGBA
+colour_of (GtkWidget *widget, const char *property)
+{
+  GtkStyleContext *context = gtk_widget_get_style_context (widget);
+  GdkRGBA *rgba = NULL, copy;
+
+  gtk_style_context_get (context, gtk_style_context_get_state (context), property, &rgba, NULL);
+  copy = *rgba;
+  gdk_rgba_free (rgba);
+  return copy;
+}
+
+static char *
+family_of (GtkWidget *widget)
+{
+  GtkStyleContext *context = gtk_widget_get_style_context (widget);
+  PangoFontDescription *font = NULL;
+  char *family;
+
+  gtk_style_context_get (context, gtk_style_context_get_state (context), "font", &font, NULL);
+  family = g_strdup (pango_font_description_get_family (font));
+  pango_font_description_free (font);
+  return family;
+}
+
+/* launcher-2: the chosen tile outlined, the bubble's line, the font; all back as before when taken away. */
+static void
+test_looks (Fixture *f, gconstpointer data)
+{
+  GtkWidget *card = ln_window_get_card (f->window);
+  GdkRGBA rgba;
+  g_autofree char *family = NULL, *mono = NULL;
+
+  open_it (f);
+  key (f, GDK_KEY_Down, 0);
+  g_assert_cmpint (ln_window_get_selected (f->window), ==, 0);
+  rgba = colour_of (tile (f, 0), "background-color");
+  g_assert_cmpfloat_with_epsilon (rgba.red, 214.0 / 255.0, 0.002); /* #d6eadc */
+  g_assert_cmpfloat_with_epsilon (rgba.alpha, 1, 0.002);
+  rgba = colour_of (card, "border-top-color");
+  g_assert_cmpfloat_with_epsilon (rgba.alpha, 0.08, 0.002);
+  family = family_of (tile (f, 0));
+
+  apply (f, "select-color", "#2b6a44", 0);
+  apply (f, "select", "outline", 0);
+  g_assert_false (ln_window_is_open (f->window)); /* a change closes it */
+  open_it (f);
+  key (f, GDK_KEY_Down, 0);
+  rgba = colour_of (tile (f, 0), "background-color");
+  g_assert_cmpfloat_with_epsilon (rgba.alpha, 0, 0.002);
+  rgba = colour_of (card, "border-top-color");
+  g_assert_cmpfloat_with_epsilon (rgba.alpha, 0.08, 0.002); /* the border keeps its line */
+
+  apply (f, "border", "accent", 0);
+  rgba = colour_of (card, "border-top-color");
+  g_assert_cmpfloat_with_epsilon (rgba.red, 0x2b / 255.0, 0.002);
+  g_assert_cmpfloat_with_epsilon (rgba.green, 0x6a / 255.0, 0.002);
+  g_assert_cmpfloat_with_epsilon (rgba.alpha, 1, 0.002);
+  apply (f, "select-color", "", 0); /* the theme's accent */
+  rgba = colour_of (card, "border-top-color");
+  g_assert_cmpfloat_with_epsilon (rgba.alpha, 1, 0.002);
+  g_assert_false (fabs (rgba.red - 0x2b / 255.0) < 0.002 && fabs (rgba.green - 0x6a / 255.0) < 0.002);
+  apply (f, "border", "none", 0);
+  rgba = colour_of (card, "border-top-color");
+  g_assert_cmpfloat_with_epsilon (rgba.alpha, 0, 0.002);
+  {
+    GtkStyleContext *context = gtk_widget_get_style_context (card);
+    GtkBorder border;
+
+    gtk_style_context_get_border (context, gtk_style_context_get_state (context), &border);
+    g_assert_cmpint (border.top, ==, 1); /* still 1 px, see-through: the same size */
+  }
+
+  apply (f, "font", "Noto Sans Mono", 0);
+  mono = family_of (tile (f, 0));
+  g_assert_cmpstr (mono, ==, "Noto Sans Mono");
+
+  /* Every launcher-2 setting taken away: the launcher of before. */
+  for (const char *const *name = (const char *const[]) { "select", "border", "select-color", "font", NULL }; *name; name++)
+    {
+      LnSettings s = *ln_window_get_settings (f->window);
+
+      ln_settings_set (&s, *name, NULL);
+      ln_window_set_settings (f->window, &s);
+      flush ();
+    }
+  open_it (f);
+  key (f, GDK_KEY_Down, 0);
+  rgba = colour_of (tile (f, 0), "background-color");
+  g_assert_cmpfloat_with_epsilon (rgba.red, 214.0 / 255.0, 0.002);
+  rgba = colour_of (card, "border-top-color");
+  g_assert_cmpfloat_with_epsilon (rgba.alpha, 0.08, 0.002);
+  g_clear_pointer (&mono, g_free);
+  mono = family_of (tile (f, 0));
+  g_assert_cmpstr (mono, ==, family);
+}
+
+/* launcher-2: what the Start button shows. */
+static void
+test_button (void)
+{
+  GtkWidget *image, *label;
+  GtkWidget *box = g_object_ref_sink (ln_button_box_new (&image, &label));
+
+  g_assert_cmpint (ln_button_style_parse (NULL), ==, LN_BUTTON_ICON);
+  g_assert_cmpint (ln_button_style_parse ("icon"), ==, LN_BUTTON_ICON);
+  g_assert_cmpint (ln_button_style_parse ("text"), ==, LN_BUTTON_TEXT);
+  g_assert_cmpint (ln_button_style_parse ("icon-text"), ==, LN_BUTTON_ICON_TEXT);
+  g_assert_cmpint (ln_button_style_parse ("Text"), ==, LN_BUTTON_ICON);
+  g_assert_cmpstr (gtk_widget_get_name (label), ==, "caramos-launcher-label");
+  g_assert_true (has_class (label, "caramos-launcher-label"));
+  /* As it is built: the icon alone. */
+  g_assert_true (gtk_widget_get_visible (image));
+  g_assert_false (gtk_widget_get_visible (label));
+
+  g_assert_false (ln_button_show (image, label, LN_BUTTON_ICON, "Bắt đầu")); /* icon: the title is not shown */
+  g_assert_true (gtk_widget_get_visible (image));
+  g_assert_false (gtk_widget_get_visible (label));
+  g_assert_true (ln_button_show (image, label, LN_BUTTON_TEXT, "Bắt đầu"));
+  g_assert_false (gtk_widget_get_visible (image));
+  g_assert_true (gtk_widget_get_visible (label));
+  g_assert_cmpstr (gtk_label_get_text (GTK_LABEL (label)), ==, "Bắt đầu");
+  g_assert_true (ln_button_show (image, label, LN_BUTTON_ICON_TEXT, "Ứng dụng"));
+  g_assert_true (gtk_widget_get_visible (image));
+  g_assert_true (gtk_widget_get_visible (label));
+  g_assert_cmpstr (gtk_label_get_text (GTK_LABEL (label)), ==, "Ứng dụng");
+  /* No words: the icon alone, whatever the style. */
+  g_assert_false (ln_button_show (image, label, LN_BUTTON_TEXT, ""));
+  g_assert_true (gtk_widget_get_visible (image));
+  g_assert_false (gtk_widget_get_visible (label));
+  g_assert_false (ln_button_show (image, label, LN_BUTTON_ICON_TEXT, NULL));
+  g_assert_true (gtk_widget_get_visible (image));
+  g_assert_false (gtk_widget_get_visible (label));
+  g_object_unref (box);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -751,5 +889,7 @@ main (int argc, char **argv)
   ADD ("flat", test_flat);
   ADD ("change-while-open", test_change_while_open);
   ADD ("opacity", test_opacity);
+  ADD ("looks", test_looks);
+  g_test_add_func ("/launcher-window/button", test_button);
   return g_test_run ();
 }

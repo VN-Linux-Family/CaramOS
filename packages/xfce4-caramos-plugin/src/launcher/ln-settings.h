@@ -18,8 +18,8 @@
 G_BEGIN_DECLS
 
 /* xfconf properties under the plugin's base (/plugins/plugin-N of xfce4-panel), caramos-looks
- * docs/xfce-plugin-spec-launcher.md. A missing property, or a value out of its range, is the default: the launcher
- * of 2.4.0. */
+ * docs/xfce-plugin-spec-launcher.md (launcher-1) and docs/building-blocks-gap.md section 7 (launcher-2). A missing
+ * property, or a value out of its range, is the default: the launcher of 2.4.0. */
 typedef enum
 {
   LN_STYLE_GRID, /* view = grid: icons above their names */
@@ -46,6 +46,21 @@ typedef enum
   LN_GROUPS_FLAT,    /* groups = flat: every app by name, no folders */
 } LnGroups;
 
+typedef enum
+{
+  LN_SELECT_FILL,    /* select = fill: the chosen tile, line or group on a tinted background (launcher.css) */
+  LN_SELECT_OUTLINE, /* select = outline: no background, a 1 px line in the select colour (launcher-2) */
+} LnSelect;
+
+typedef enum
+{
+  LN_BORDER_HAIRLINE, /* border = hairline: the bubble's faint 1 px line of launcher.css */
+  LN_BORDER_NONE,     /* border = none: no line (the 1 px stays, see-through: the same size) */
+  LN_BORDER_ACCENT,   /* border = accent: the line in the select colour */
+} LnBorder;
+
+#define LN_SETTINGS_FONT_MAX 64
+
 typedef struct
 {
   LnStyle style;
@@ -56,6 +71,11 @@ typedef struct
   gboolean show_recent;
   LnGroups groups;
   guint opacity;   /* 60-100 (%): how much of the bubble's background colour shows; 100 */
+  /* launcher-2 */
+  LnSelect select;
+  LnBorder border;
+  char select_color[8];              /* "#rrggbb", or "": the GTK theme's selection colour (its accent) */
+  char font[LN_SETTINGS_FONT_MAX];   /* a font family, or "": the system's */
 } LnSettings;
 
 #define LN_SETTINGS_COLUMNS_DEFAULT 5
@@ -75,6 +95,10 @@ gboolean ln_settings_set (LnSettings *settings, const char *name, const GValue *
 int ln_settings_icon_size (const LnSettings *settings);
 
 gboolean ln_settings_equal (const LnSettings *a, const LnSettings *b);
+
+/* The style sheet of the launcher-2 settings (select, border, select-color, font), loaded above launcher.css: rules
+ * for what differs from launcher.css only, so "" (a new string) when every one is at its default. Free with g_free. */
+char *ln_settings_css (const LnSettings *settings);
 
 /* ---- sizes ---- */
 

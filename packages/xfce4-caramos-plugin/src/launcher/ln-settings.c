@@ -17,7 +17,7 @@
 #include "ln-window.h"
 
 const char *const ln_settings_names[] = { "view", "columns", "icon-size", "place", "size", "show-recent", "groups",
-                                          "opacity", NULL };
+                                          "opacity", "select", "border", "select-color", "font", NULL };
 
 void
 ln_settings_init (LnSettings *s)
@@ -30,6 +30,34 @@ ln_settings_init (LnSettings *s)
   s->show_recent = TRUE;
   s->groups = LN_GROUPS_FOLDERS;
   s->opacity = LN_SETTINGS_OPACITY_DEFAULT;
+  s->select = LN_SELECT_FILL;
+  s->border = LN_BORDER_HAIRLINE;
+  s->select_color[0] = '\0';
+  s->font[0] = '\0';
+}
+
+/* "#rrggbb" (either case), as CaramOS Looks writes it. */
+static gboolean
+is_colour (const char *text)
+{
+  if (text == NULL || strlen (text) != 7 || text[0] != '#')
+    return FALSE;
+  for (int i = 1; i < 7; i++)
+    if (!g_ascii_isxdigit (text[i]))
+      return FALSE;
+  return TRUE;
+}
+
+/* A family name that goes into a CSS string as it is: printable, no quote, backslash or braces, and short. */
+static gboolean
+is_font (const char *text)
+{
+  if (text == NULL || text[0] == '\0' || strlen (text) >= LN_SETTINGS_FONT_MAX || !g_utf8_validate (text, -1, NULL))
+    return FALSE;
+  for (const char *c = text; *c != '\0'; c++)
+    if ((guchar) *c < 0x20 || *c == 0x7f || strchr ("\"\\{};", *c) != NULL)
+      return FALSE;
+  return TRUE;
 }
 
 /* VALUE's word: its index in WORDS, or 0 (the default) for another word, another type or none. */
@@ -68,6 +96,8 @@ ln_settings_set (LnSettings *s, const char *name, const GValue *value)
   static const char *const places[] = { "corner", "center", NULL };
   static const char *const sizes[] = { "normal", "small", "large", NULL };
   static const char *const groups[] = { "folders", "sidebar", "flat", NULL };
+  static const char *const selects[] = { "fill", "outline", NULL };
+  static const char *const borders[] = { "hairline", "none", "accent", NULL };
   LnSettings before = *s;
 
   if (g_strcmp0 (name, "view") == 0)
@@ -98,6 +128,22 @@ ln_settings_set (LnSettings *s, const char *name, const GValue *value)
 
       s->opacity = n >= 60 && n <= 100 ? (guint) n : LN_SETTINGS_OPACITY_DEFAULT;
     }
+  else if (g_strcmp0 (name, "select") == 0)
+    s->select = word (value, selects);
+  else if (g_strcmp0 (name, "border") == 0)
+    s->border = word (value, borders);
+  else if (g_strcmp0 (name, "select-color") == 0)
+    {
+      const char *text = value != NULL && G_VALUE_HOLDS_STRING (value) ? g_value_get_string (value) : NULL;
+
+      g_strlcpy (s->select_color, is_colour (text) ? text : "", sizeof s->select_color);
+    }
+  else if (g_strcmp0 (name, "font") == 0)
+    {
+      const char *text = value != NULL && G_VALUE_HOLDS_STRING (value) ? g_value_get_string (value) : NULL;
+
+      g_strlcpy (s->font, is_font (text) ? text : "", sizeof s->font);
+    }
   else
     return FALSE;
   return !ln_settings_equal (&before, s);
@@ -116,7 +162,36 @@ ln_settings_equal (const LnSettings *a, const LnSettings *b)
 {
   return a->style == b->style && a->columns == b->columns && a->icon_size == b->icon_size && a->place == b->place
          && a->size == b->size && !a->show_recent == !b->show_recent && a->groups == b->groups
-         && a->opacity == b->opacity;
+         && a->opacity == b->opacity && a->select == b->select && a->border == b->border
+         && strcmp (a->select_color, b->select_color) == 0 && strcmp (a->font, b->font) == 0;
+}
+
+char *
+ln_settings_css (const LnSettings *s)
+{
+  GString *css = g_string_new ("");
+  /* The theme's selection colour is its accent: Mint-Y and Cinnamon-Delight define it, and so does GTK's own. */
+  const char *colour = s->select_color[0] != '\0' ? s->select_color : "@theme_selected_bg_color";
+
+  /* The tiles (a grid's or a list's lines) and the sidebar's groups: launcher.css tints the chosen one. A line drawn
+   * inside (an inset shadow), not a border: the tile keeps its size. */
+  if (s->select == LN_SELECT_OUTLINE)
+    g_string_append_printf (css,
+                            ".caramos-ln-window button.caramos-ln-tile.selected,\n"
+                            ".caramos-ln-window button.caramos-ln-tile.selected:hover,\n"
+                            ".caramos-ln-window button.caramos-ln-group.selected,\n"
+                            ".caramos-ln-window button.caramos-ln-group.selected:hover {\n"
+                            "  background-color: transparent;\n"
+                            "  box-shadow: inset 0 0 0 1px %s;\n"
+                            "}\n",
+                            colour);
+  /* The bubble's line: launcher.css draws it 1 px, faint. */
+  if (s->border != LN_BORDER_HAIRLINE)
+    g_string_append_printf (css, ".caramos-ln-window .caramos-ln {\n  border-color: %s;\n}\n",
+                            s->border == LN_BORDER_NONE ? "transparent" : colour);
+  if (s->font[0] != '\0')
+    g_string_append_printf (css, ".caramos-ln-window,\n.caramos-ln-window * {\n  font-family: \"%s\";\n}\n", s->font);
+  return g_string_free (css, FALSE);
 }
 
 /* ---- sizes ---- */

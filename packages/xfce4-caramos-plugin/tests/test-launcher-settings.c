@@ -132,9 +132,85 @@ test_values (void)
   g_assert_cmpuint (s.opacity, ==, 100);
   g_assert_false (set_string (&s, "button-icon", "x")); /* not one of these */
 
+  /* launcher-2. */
+  g_assert_cmpint (s.select, ==, LN_SELECT_FILL);
+  g_assert_cmpint (s.border, ==, LN_BORDER_HAIRLINE);
+  g_assert_cmpstr (s.select_color, ==, "");
+  g_assert_cmpstr (s.font, ==, "");
+  g_assert_true (set_string (&s, "select", "outline"));
+  g_assert_cmpint (s.select, ==, LN_SELECT_OUTLINE);
+  g_assert_true (set_string (&s, "select", "dotted"));
+  g_assert_cmpint (s.select, ==, LN_SELECT_FILL);
+  g_assert_true (set_string (&s, "border", "none"));
+  g_assert_cmpint (s.border, ==, LN_BORDER_NONE);
+  g_assert_true (set_string (&s, "border", "accent"));
+  g_assert_cmpint (s.border, ==, LN_BORDER_ACCENT);
+  g_assert_true (set_string (&s, "border", "thick"));
+  g_assert_cmpint (s.border, ==, LN_BORDER_HAIRLINE);
+  g_assert_true (set_string (&s, "select-color", "#2b6a44"));
+  g_assert_cmpstr (s.select_color, ==, "#2b6a44");
+  g_assert_true (set_string (&s, "select-color", "#4F9A6C"));
+  g_assert_cmpstr (s.select_color, ==, "#4F9A6C");
+  g_assert_true (set_string (&s, "select-color", "green"));
+  g_assert_cmpstr (s.select_color, ==, "");
+  g_assert_true (set_string (&s, "select-color", "#2b6a44"));
+  g_assert_true (set_string (&s, "select-color", "#2b6a4")); /* too short: back to "" */
+  g_assert_cmpstr (s.select_color, ==, "");
+  g_assert_false (set_string (&s, "select-color", "#2b6a4g"));
+  g_assert_false (set_uint (&s, "select-color", 3));
+  g_assert_true (set_string (&s, "font", "Noto Sans Mono"));
+  g_assert_cmpstr (s.font, ==, "Noto Sans Mono");
+  g_assert_true (set_string (&s, "font", "Bad\"; } * { color: red"));
+  g_assert_cmpstr (s.font, ==, "");
+  g_assert_false (set_string (&s, "font", "A{b}"));
+  g_assert_false (set_string (&s, "font", "0123456789012345678901234567890123456789012345678901234567890123"));
+  g_assert_true (set_string (&s, "font", "JetBrains Mono"));
+  g_assert_true (set_string (&s, "font", ""));
+  g_assert_cmpstr (s.font, ==, "");
+
   for (int i = 0; ln_settings_names[i] != NULL; i++)
     ln_settings_set (&s, ln_settings_names[i], NULL);
   g_assert_true (ln_settings_equal (&s, &defaults));
+}
+
+/* launcher-2's style sheet: nothing at the defaults, a rule for each setting that is not. */
+static void
+test_css (void)
+{
+  LnSettings s;
+  g_autofree char *none = NULL, *outline = NULL, *accent = NULL, *coloured = NULL, *font = NULL, *border = NULL;
+
+  ln_settings_init (&s);
+  none = ln_settings_css (&s);
+  g_assert_cmpstr (none, ==, "");
+  set_string (&s, "select-color", "#2b6a44"); /* a colour alone changes nothing */
+  g_clear_pointer (&none, g_free);
+  none = ln_settings_css (&s);
+  g_assert_cmpstr (none, ==, "");
+
+  set_string (&s, "select", "outline");
+  outline = ln_settings_css (&s);
+  g_assert_nonnull (strstr (outline, "button.caramos-ln-tile.selected,"));
+  g_assert_nonnull (strstr (outline, "button.caramos-ln-group.selected:hover {"));
+  g_assert_nonnull (strstr (outline, "background-color: transparent;"));
+  g_assert_nonnull (strstr (outline, "box-shadow: inset 0 0 0 1px #2b6a44;"));
+  g_assert_null (strstr (outline, ".caramos-ln {"));
+
+  set_string (&s, "select", "fill");
+  set_string (&s, "border", "accent");
+  coloured = ln_settings_css (&s);
+  g_assert_cmpstr (coloured, ==, ".caramos-ln-window .caramos-ln {\n  border-color: #2b6a44;\n}\n");
+  ln_settings_set (&s, "select-color", NULL);
+  accent = ln_settings_css (&s);
+  g_assert_cmpstr (accent, ==, ".caramos-ln-window .caramos-ln {\n  border-color: @theme_selected_bg_color;\n}\n");
+  set_string (&s, "border", "none");
+  border = ln_settings_css (&s);
+  g_assert_cmpstr (border, ==, ".caramos-ln-window .caramos-ln {\n  border-color: transparent;\n}\n");
+
+  ln_settings_init (&s);
+  set_string (&s, "font", "Noto Sans Mono");
+  font = ln_settings_css (&s);
+  g_assert_cmpstr (font, ==, ".caramos-ln-window,\n.caramos-ln-window * {\n  font-family: \"Noto Sans Mono\";\n}\n");
 }
 
 static void
@@ -298,6 +374,7 @@ main (int argc, char **argv)
   garcon_set_environment ("XFCE");
   g_test_init (&argc, &argv, NULL);
   g_test_add_func ("/launcher-settings/values", test_values);
+  g_test_add_func ("/launcher-settings/css", test_css);
   g_test_add_func ("/launcher-settings/sizes", test_sizes);
   g_test_add_func ("/launcher-settings/place", test_place);
   g_test_add_func ("/launcher-settings/groups", test_groups);

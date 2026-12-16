@@ -59,7 +59,14 @@ typedef enum
   LN_BORDER_ACCENT,   /* border = accent: the line in the select colour */
 } LnBorder;
 
+typedef enum
+{
+  LN_MODE_PANEL,     /* layout = panel: the bubble by the Start button (or in the middle) */
+  LN_MODE_LAUNCHPAD, /* layout = launchpad: the full-screen grid of Cinnamon's Launchpad (launchpad-1, ln-pad.c) */
+} LnMode;
+
 #define LN_SETTINGS_FONT_MAX 64
+#define LN_SETTINGS_PATH_MAX 1024
 
 typedef struct
 {
@@ -76,10 +83,18 @@ typedef struct
   LnBorder border;
   char select_color[8];              /* "#rrggbb", or "": the GTK theme's selection colour (its accent) */
   char font[LN_SETTINGS_FONT_MAX];   /* a font family, or "": the system's */
+  /* launchpad-1 */
+  LnMode mode;
+  guint pad_columns; /* 5-9; 7, as Cinnamon's Launchpad */
+  guint pad_rows;    /* 3-6; 5 */
+  char pad_background[LN_SETTINGS_PATH_MAX]; /* an absolute path: CaramOS Looks' blurred and dimmed wallpaper; "": the
+                                              * launchpad finds one (ln-pad.c) */
 } LnSettings;
 
 #define LN_SETTINGS_COLUMNS_DEFAULT 5
 #define LN_SETTINGS_OPACITY_DEFAULT 100
+#define LN_SETTINGS_PAD_COLUMNS_DEFAULT 7
+#define LN_SETTINGS_PAD_ROWS_DEFAULT 5
 
 /* The property names, without the base: "view", "columns", ... NULL-terminated. */
 extern const char *const ln_settings_names[];

@@ -87,6 +87,9 @@ void ln_style_load (void);
 int ln_window_get_columns (LnWindow *window);
 GtkWidget *ln_window_get_sidebar (LnWindow *window);
 GtkWidget *ln_window_get_card (LnWindow *window);
+/* Launchpad (layout = launchpad), which the window opens instead of the bubble. */
+typedef struct _LnPad LnPad;
+LnPad *ln_window_get_pad (LnWindow *window);
 
 /* For the tests: the window, what it shows, its tiles (GtkButton) in keyboard order, the chosen one (-1: none), the
  * search box, and a stand-in for starting apps (NULL: the real one). */

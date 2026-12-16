@@ -18,6 +18,7 @@
 #include <string.h>
 
 #include "ln-i18n.h"
+#include "ln-pad.h"
 #include "ln-window.h"
 
 #define DEFAULT_DATADIR "/usr/share/xfce4-caramos-plugin"
@@ -99,6 +100,8 @@ struct _LnWindow
   gpointer open_changed_data;
   gboolean (*launch_hook) (const LnApp *app, gpointer data);
   gpointer launch_hook_data;
+
+  LnPad *pad; /* layout = launchpad (launchpad-1): opened instead of the bubble */
 };
 
 static void set_view_home (LnWindow *w);
@@ -839,11 +842,10 @@ remember (LnWindow *w, const LnApp *app)
 }
 
 static void
-launch (LnWindow *w, const LnApp *app)
+start (LnWindow *w, const LnApp *app)
 {
   g_autoptr (GError) error = NULL;
 
-  ln_window_hide (w);
   remember (w, app);
   if (w->launch_hook != NULL)
     {
@@ -864,6 +866,29 @@ launch (LnWindow *w, const LnApp *app)
     if (!g_app_info_launch (G_APP_INFO (info), NULL, G_APP_LAUNCH_CONTEXT (context), &error))
       g_warning ("launcher: %s: %s", app->id, error->message);
   }
+}
+
+static void
+launch (LnWindow *w, const LnApp *app)
+{
+  ln_window_hide (w);
+  start (w, app);
+}
+
+/* Launchpad started an app (it closed itself already): remembered for "Mở gần đây" as the bubble's are. */
+static void
+pad_launch (const LnApp *app, gpointer data)
+{
+  start (data, app);
+}
+
+static void
+pad_open_changed (gboolean open, gpointer data)
+{
+  LnWindow *w = data;
+
+  if (w->open_changed != NULL)
+    w->open_changed (open, w->open_changed_data);
 }
 
 static void
@@ -1233,7 +1258,7 @@ ln_window_show_at (LnWindow *w, const GdkRectangle *shelf, int button_x, guint32
   int width, height, x, y;
   gboolean at_top;
 
-  if (w->open)
+  if (w->open || ln_pad_is_open (w->pad))
     return;
   if (shelf != NULL)
     monitor = gdk_display_get_monitor_at_point (display, shelf->x + shelf->width / 2, shelf->y + shelf->height / 2);
@@ -1244,6 +1269,11 @@ ln_window_show_at (LnWindow *w, const GdkRectangle *shelf, int button_x, guint32
   if (monitor == NULL)
     return;
   gdk_monitor_get_geometry (monitor, &geometry);
+  if (w->settings.mode == LN_MODE_LAUNCHPAD)
+    {
+      ln_pad_show (w->pad, &geometry, time);
+      return;
+    }
   at_top = shelf != NULL && shelf->y + shelf->height / 2 < geometry.y + geometry.height / 2;
 
   w->open = TRUE;
@@ -1322,6 +1352,7 @@ gone (LnWindow *w)
 void
 ln_window_hide (LnWindow *w)
 {
+  ln_pad_hide (w->pad);
   if (!w->open)
     return;
   w->open = FALSE;
@@ -1342,13 +1373,13 @@ ln_window_hide (LnWindow *w)
 gboolean
 ln_window_is_open (LnWindow *w)
 {
-  return w->open;
+  return w->open || ln_pad_is_open (w->pad);
 }
 
 gboolean
 ln_window_closed_just_now (LnWindow *w)
 {
-  return w->hidden_at != 0 && g_get_monotonic_time () - w->hidden_at < 300 * 1000;
+  return (w->hidden_at != 0 && g_get_monotonic_time () - w->hidden_at < 300 * 1000) || ln_pad_closed_just_now (w->pad);
 }
 
 /* ---- the window ---- */
@@ -1507,6 +1538,7 @@ ln_window_new (void)
   w->sidebar_buttons = g_ptr_array_new ();
   w->selected = -1;
   w->recent = ln_recent_read ();
+  w->pad = ln_pad_new (pad_launch, pad_open_changed, w);
   ln_window_set_look (w, FALSE, !gdk_screen_is_composited (gtk_widget_get_screen (w->window)));
   return w;
 }
@@ -1518,6 +1550,7 @@ ln_window_free (LnWindow *w)
     return;
   ln_window_hide (w);
   stop_anim (w);
+  ln_pad_free (w->pad);
   g_clear_handle_id (&w->search_id, g_source_remove);
   g_clear_handle_id (&w->grab_retry, g_source_remove);
   g_clear_handle_id (&w->warm_id, g_source_remove);
@@ -1652,6 +1685,7 @@ ln_window_set_model (LnWindow *w, LnModel *model)
   w->model = model != NULL ? ln_model_ref (model) : NULL;
   update_defaults (w);
   rebuild (w);
+  ln_pad_set_model (w->pad, w->model);
 }
 
 /* opacity below 100: the bubble's background colour of launcher.css, light and dark, with that much of its alpha
@@ -1710,6 +1744,7 @@ ln_window_set_settings (LnWindow *w, const LnSettings *settings)
     return;
   close_now (w);
   w->settings = *settings;
+  ln_pad_set_settings (w->pad, settings);
   update_alpha (w);
   update_looks (w);
   /* The place, the opacity and the launcher-2 colours and font change nothing inside: the next opening takes the
@@ -1720,6 +1755,11 @@ ln_window_set_settings (LnWindow *w, const LnSettings *settings)
   before.border = settings->border;
   memcpy (before.select_color, settings->select_color, sizeof before.select_color);
   memcpy (before.font, settings->font, sizeof before.font);
+  /* Launchpad's own (launchpad-1): the bubble does not use them. */
+  before.mode = settings->mode;
+  before.pad_columns = settings->pad_columns;
+  before.pad_rows = settings->pad_rows;
+  memcpy (before.pad_background, settings->pad_background, sizeof before.pad_background);
   same_views = ln_settings_equal (&before, settings);
   if (!same_views)
     rebuild (w);
@@ -1750,6 +1790,7 @@ ln_window_set_look (LnWindow *w, gboolean dark, gboolean opaque)
 {
   w->dark = dark;
   w->opaque = opaque;
+  ln_pad_set_opaque (w->pad, opaque);
   set_class (w->window, "dark", dark);
   set_class (w->window, "opaque", opaque);
   update_shape (w);
@@ -1844,4 +1885,10 @@ GtkWidget *
 ln_window_get_card (LnWindow *w)
 {
   return w->card;
+}
+
+LnPad *
+ln_window_get_pad (LnWindow *w)
+{
+  return w->pad;
 }

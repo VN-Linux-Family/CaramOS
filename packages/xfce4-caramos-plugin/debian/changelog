@@ -1,3 +1,15 @@
+xfce4-caramos-plugin (2.15.0) UNRELEASED; urgency=medium
+
+  * Launchpad (launchpad-1): layout = launchpad under the Start button's
+    plugin id opens a full-screen grid of apps instead of the bubble, as
+    Cinnamon's Launchpad: pad-columns (5-9, 7) x pad-rows (3-6, 5) a
+    page, dots and the wheel for the pages, the menu's groups as folders
+    or every app (groups = flat), a search box. The background is
+    pad-background (CaramOS Looks' blurred and dimmed wallpaper), else
+    the wallpaper's -blur.jpg under a dim, scaled once a monitor size; a
+    150 ms fade only.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Wed, 16 Dec 2026 20:30:00 +0700
 xfce4-caramos-plugin (2.14.0) UNRELEASED; urgency=medium
 
   * New panel plugin caramos-workspaces (workspaces-1): a button a

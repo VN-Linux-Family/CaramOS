@@ -95,6 +95,40 @@ tính, cùng chỗ với `launcher-1` (mục 7 của `docs/building-blocks-gap.m
   `caramos-launcher-label`, cách hai bên 6 px trong mảng tròn của nút. CaramOS Looks chọn phông và màu cho nó bằng CSS
   (`#caramos-launcher-button .caramos-launcher-label`). Nút có chữ thì rộng theo chữ, cao như cũ.
 
+### Launchpad (`launchpad-1`)
+
+Từ bản 2.15.0. Kiểu Launchpad của CaramOS Looks trên Cinnamon (`look/launchpad.js`) nay có trên Xfce: bấm nút Start thì
+một lưới ứng dụng phủ cả màn hình hiện ra, thay cho bảng nổi (`src/launcher/ln-pad.c`). Thuộc tính cũng nằm dưới plugin
+của nút Start:
+
+| Thuộc tính | Giá trị | Mặc định |
+|---|---|---|
+| `layout` | `panel` (bảng nổi, như cũ), `launchpad` | `panel` |
+| `pad-columns` | 5–9 | 7 |
+| `pad-rows` | 3–6 | 5 |
+| `pad-background` | đường dẫn tuyệt đối tới ảnh nền đã làm mờ và làm tối sẵn (CaramOS Looks ghi, và ghi lại khi đổi hình nền) | rỗng |
+
+`groups` = `flat` thì Launchpad xếp mọi ứng dụng theo tên, trừ các hộp cài đặt: chúng nằm trong Cài đặt hệ thống và
+vẫn tìm được, như Launchpad của Cinnamon để các trang cài đặt trong System Settings. Giá trị khác thì các nhóm của menu
+là thư mục, nhóm CaramOS đứng đầu, như Cinnamon.
+
+- Nền: ảnh `pad-background`, vẽ đúng như ảnh, phủ kín màn hình. Không có ảnh này thì dùng bản mờ của hình nền xfdesktop
+  (`blur/<tên>` trong bộ `caramos-wallpapers`, hay `<tên>-blur.jpg` cạnh ảnh), phủ thêm lớp tối 30–55 % tùy độ sáng như
+  `launchpad.js`. Không có cả hai thì nền là màu tối trơn. Plugin không tự làm mờ ảnh.
+- Nhẹ cho máy không có card đồ họa: ảnh thu một lần theo cỡ màn hình vào một surface của X server, giữ cho các lần mở
+  sau. Khi mở có hiệu ứng hiện dần 150 ms, khi đóng mờ dần 100 ms, bằng độ trong suốt cửa sổ của compositor, không phóng
+  to thu nhỏ khung hình nào. Không có compositor hay tắt hiệu ứng thì không có hiệu ứng. Lưới các nhóm dựng sẵn và giữ
+  giữa các lần mở. `CARAMOS_LN_TIMING=1` in ra số ms từ lúc bấm tới khung hình đầu.
+- Ô tìm kiếm ở giữa phía trên, tìm trong mọi ứng dụng, chọn sẵn kết quả đầu (Enter để mở). Gõ tiếng Việt bằng Lotus
+  tìm ngay khi đang gõ.
+- Thư mục mở ngay trong lưới, tên thư mục ở trên.
+- Trang: chấm ở dưới (bấm được), lăn chuột (mỗi 350 ms một trang), Page Up/Page Down. Mũi tên chọn ứng dụng, sang
+  trang khi cần.
+- Esc xóa ô tìm, rồi ra khỏi thư mục, rồi đóng. Bấm vào chỗ trống: trong thư mục thì quay ra, ngoài thì đóng.
+- Ứng dụng mở từ Launchpad cũng vào "Mở gần đây" của bảng nổi.
+- CSS ở `data/launcher.css`, dưới `.caramos-ln-window.caramos-lp`, màu như `style.css` của module launchpad: chữ trắng
+  trên nền tối, sáng hay tối đều vậy.
+
 ### Bật, tắt
 
 Lệnh `caramos-launcher` (cài vào `/usr/bin`):
@@ -178,7 +212,7 @@ tính GObject của `CcIndicator`, nối bằng `xfconf_g_property_bind` (`src/c
   hiện sau nó.
 - Mở bảng Control Center là đã đọc hết thông báo (`MarkAllRead`), khi nút đang đếm: bảng chưa có danh sách thông báo.
   Cửa sổ nổi (`notify-summary`) là một thẻ nhỏ như bảng, không giữ chuột và bàn phím; bấm vào thì mở bảng.
-- Tệp `/usr/share/xfce4-caramos-plugin/features` liệt kê các tính năng (`status-1`, `clock-1`, `launcher-1`, `appname-1`, `clock-2`, `status-2`, `launcher-sidebar-fix`, `cc-tiles`, `today-1`, `launcher-2`, `today-2`, `workspaces-1`...), để CaramOS Looks biết bản này
+- Tệp `/usr/share/xfce4-caramos-plugin/features` liệt kê các tính năng (`status-1`, `clock-1`, `launcher-1`, `appname-1`, `clock-2`, `status-2`, `launcher-sidebar-fix`, `cc-tiles`, `today-1`, `launcher-2`, `today-2`, `workspaces-1`, `launchpad-1`...), để CaramOS Looks biết bản này
   nhận được gì.
 
 ### Nút trạng thái thành nhiều viên (`status-2`)

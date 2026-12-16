@@ -7,7 +7,9 @@ CC_PACKAGES := libxfce4panel-2.0 gtk+-3.0 libxfconf-0 libnm libpulse libpulse-ma
 LN_PACKAGES := libxfce4panel-2.0 gtk+-3.0 libxfconf-0 garcon-1
 # The app name of the top bar (the macOS look) follows the active window with libwnck.
 AN_PACKAGES := libxfce4panel-2.0 gtk+-3.0 libxfconf-0 libwnck-3.0
-PLUGINS := caramos-control-center caramos-show-desktop caramos-launcher caramos-appname
+# The workspaces as dots (workspaces-1) follow them with libwnck too.
+WS_PACKAGES := libxfce4panel-2.0 gtk+-3.0 libxfconf-0 libwnck-3.0
+PLUGINS := caramos-control-center caramos-show-desktop caramos-launcher caramos-appname caramos-workspaces
 MULTIARCH ?= $(shell dpkg-architecture -qDEB_HOST_MULTIARCH 2>/dev/null || $(CC) -print-multiarch)
 PLUGINDIR := /usr/lib/$(MULTIARCH)/xfce4/panel/plugins
 DESKTOPDIR := /usr/share/xfce4/panel/plugins
@@ -20,6 +22,8 @@ LN_OBJECTS := $(LN_SOURCES:.c=.o)
 # The Vietnamese names of the launcher (ln-names.c), so the top bar says what the Start menu says.
 AN_SOURCES := caramos-appname.c $(sort $(wildcard appname/*.c)) launcher/ln-names.c
 AN_OBJECTS := $(AN_SOURCES:.c=.o)
+WS_SOURCES := caramos-workspaces.c $(sort $(wildcard workspaces/*.c))
+WS_OBJECTS := $(WS_SOURCES:.c=.o)
 # The launcher's words in Vietnamese (domain caramos-launcher, ../po).
 LOCALES := vi
 
@@ -57,11 +61,21 @@ caramos-appname.o: caramos-appname.c
 appname/%.o: appname/%.c
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(DEPFLAGS) -c -o $@ $<
 
+libcaramos-workspaces.so: override CFLAGS += $(shell $(PKG_CONFIG) --cflags $(WS_PACKAGES))
+libcaramos-workspaces.so: $(WS_OBJECTS)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -shared -o $@ $^ $(LDFLAGS) $(shell $(PKG_CONFIG) --libs $(WS_PACKAGES))
+
+caramos-workspaces.o workspaces/%.o: override CFLAGS += $(shell $(PKG_CONFIG) --cflags $(WS_PACKAGES))
+caramos-workspaces.o: caramos-workspaces.c
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(DEPFLAGS) -c -o $@ $<
+workspaces/%.o: workspaces/%.c
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(DEPFLAGS) -c -o $@ $<
+
 libcaramos-show-desktop.so: caramos-show-desktop.c
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(shell $(PKG_CONFIG) --cflags $(PACKAGES)) -shared -o $@ $< $(LDFLAGS) \
 	  $(shell $(PKG_CONFIG) --libs $(PACKAGES))
 
--include $(CC_OBJECTS:.o=.d) $(LN_OBJECTS:.o=.d) $(AN_OBJECTS:.o=.d)
+-include $(CC_OBJECTS:.o=.d) $(LN_OBJECTS:.o=.d) $(AN_OBJECTS:.o=.d) $(WS_OBJECTS:.o=.d)
 
 # The unit tests live in ../tests (see the variables at the top of ../tests/Makefile).
 check:
@@ -94,7 +108,7 @@ install: all
 
 clean:
 	rm -f $(PLUGINS:%=lib%.so) $(CC_OBJECTS) $(CC_OBJECTS:.o=.d) $(LN_OBJECTS) $(LN_OBJECTS:.o=.d) \
-	  $(AN_OBJECTS) $(AN_OBJECTS:.o=.d)
+	  $(AN_OBJECTS) $(AN_OBJECTS:.o=.d) $(WS_OBJECTS) $(WS_OBJECTS:.o=.d)
 	$(MAKE) -C ../tests clean
 
 .PHONY: all check check-asan install clean

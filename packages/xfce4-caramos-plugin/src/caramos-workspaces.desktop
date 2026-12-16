@@ -1,0 +1,10 @@
+[Xfce Panel]
+Type=X-XFCE-PanelPlugin
+Name=Workspaces (CaramOS)
+Name[vi]=Không gian làm việc (CaramOS)
+Comment=The workspaces as dots, numbers or names, as on Cinnamon
+Comment[vi]=Các không gian làm việc dạng chấm, số hay tên, như trên Cinnamon
+Icon=preferences-desktop-workspaces
+X-XFCE-Module=caramos-workspaces
+X-XFCE-Internal=true
+X-XFCE-API=2.0

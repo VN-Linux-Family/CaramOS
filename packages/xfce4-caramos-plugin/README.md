@@ -1,6 +1,6 @@
 # xfce4-caramos-plugin
 
-Plugin thanh tác vụ Xfce của CaramOS, đóng gói cho PPA. Trên CaramOS Xfce nó gồm năm plugin trong thanh tác vụ:
+Plugin thanh tác vụ Xfce của CaramOS, đóng gói cho PPA. Trên CaramOS Xfce nó gồm các plugin trong thanh tác vụ:
 
 - `caramos-control-center`: Control Center trong đảo phải (giữa khay hệ thống và nút Góp ý & hỗ trợ), như applet
   Control Center của bản Cinnamon. Đồng hồ và lịch âm, nút mạng/âm lượng/pin, bảng điều khiển và ô hiện mức âm lượng
@@ -10,7 +10,8 @@ Plugin thanh tác vụ Xfce của CaramOS, đóng gói cho PPA. Trên CaramOS Xf
   Các giao diện khác vẫn dùng Whisker;
 - `caramos-appname`: tên ứng dụng đang dùng, cho thanh trên của kiểu macOS trong CaramOS Looks;
 - `caramos-clock`: đồng hồ của Control Center đứng riêng, đặt ở đâu trên thanh cũng được (đồng hồ giữa thanh của
-  CaramOS Looks).
+  CaramOS Looks);
+- `caramos-workspaces`: các không gian làm việc dạng chấm, số hay tên, như trên Cinnamon.
 
 ## Bảng ứng dụng (caramos-launcher)
 
@@ -177,7 +178,7 @@ tính GObject của `CcIndicator`, nối bằng `xfconf_g_property_bind` (`src/c
   hiện sau nó.
 - Mở bảng Control Center là đã đọc hết thông báo (`MarkAllRead`), khi nút đang đếm: bảng chưa có danh sách thông báo.
   Cửa sổ nổi (`notify-summary`) là một thẻ nhỏ như bảng, không giữ chuột và bàn phím; bấm vào thì mở bảng.
-- Tệp `/usr/share/xfce4-caramos-plugin/features` liệt kê các tính năng (`status-1`, `clock-1`, `launcher-1`, `appname-1`, `clock-2`, `status-2`, `launcher-sidebar-fix`, `cc-tiles`, `today-1`, `launcher-2`, `today-2`...), để CaramOS Looks biết bản này
+- Tệp `/usr/share/xfce4-caramos-plugin/features` liệt kê các tính năng (`status-1`, `clock-1`, `launcher-1`, `appname-1`, `clock-2`, `status-2`, `launcher-sidebar-fix`, `cc-tiles`, `today-1`, `launcher-2`, `today-2`, `workspaces-1`...), để CaramOS Looks biết bản này
   nhận được gì.
 
 ### Nút trạng thái thành nhiều viên (`status-2`)
@@ -305,6 +306,31 @@ cửa sổ đang dùng bằng `libwnck-3` (`src/appname/an-watch.c`), không h�
 - Tên widget `caramos-appname`, nhãn bên trong là `label`. Plugin chỉ đặt độ đậm (ưu tiên ứng dụng, dưới CSS người
   dùng); màu và phông do CSS của CaramOS Looks quyết định, `data/style.css` không có gì cho plugin này.
 - Chữ "Màn hình nền" nằm trong `po/vi.po` của gói này (domain `caramos-launcher`), như chữ của launcher.
+
+## Không gian làm việc (`caramos-workspaces`, `workspaces-1`)
+
+Từ bản 2.14.0. Pager của Xfce xếp các nút rộng bằng nhau, nên chấm đang dùng không dài hơn được (mục 3.3 của
+`docs/building-blocks-gap.md` trong caramos-looks). Mục này vẽ mỗi không gian một nút (`src/workspaces/ws-bar.c`) và
+theo dõi các không gian bằng `libwnck-3` (`src/workspaces/ws-watch.c`), không hỏi định kỳ:
+
+- Thuộc tính `style` (string) dưới `/plugins/plugin-<id>/`: `dots` (mặc định: chấm 8 px, chấm đang dùng dài 20 px),
+  `numbers` (1, 2, 3... trong viên nhỏ), `names` (tên không gian của xfwm4, dài quá 16 ký tự thì cắt bằng "…"; tên
+  trống thì là số). Giá trị lạ là `dots`. Đổi là có tác dụng ngay.
+- Bấm một nút thì sang không gian đó; lăn chuột thì sang không gian trước hay sau, không quay vòng. Chuột phải mở menu
+  của plugin.
+- Chữ khi trỏ chuột là tên không gian; tên trống hay chỉ là số (CaramOS Looks từng đặt "1", "2"... cho pager) thì là
+  "Không gian làm việc N".
+- Widget cho CSS của CaramOS Looks:
+  - `#caramos-workspaces`: cả mục, có lớp `caramos-ws-dots`, `caramos-ws-numbers` hay `caramos-ws-names`;
+  - `button.caramos-ws`: mỗi không gian một nút, cao bằng thanh; nút đang dùng có `:checked` và lớp
+    `caramos-ws-active`; không gian chưa có cửa sổ có lớp `caramos-ws-empty` (cửa sổ ở mọi không gian, màn hình
+    nền và thanh tác vụ không tính), để làm mờ (`workspace_empty`);
+  - `label.caramos-ws-mark` trong nút: chấm (nhãn trống), hay viên số, viên tên.
+- CSS của plugin nằm trong `src/caramos-workspaces.c`, ưu tiên ứng dụng, chỉ có selector bắt đầu bằng
+  `#caramos-workspaces`; `gtk.css` của CaramOS Looks (ưu tiên người dùng) đè lên được. Chấm theo màu chữ của thanh
+  (`currentColor`, 35 %, chấm đang dùng đậm); viên đang dùng của số và tên theo màu chọn của theme.
+- Thanh dọc thì các nút xếp dọc.
+- Chữ "Không gian làm việc N" nằm trong `po/vi.po` (domain `caramos-launcher`).
 
 ## Dùng
 

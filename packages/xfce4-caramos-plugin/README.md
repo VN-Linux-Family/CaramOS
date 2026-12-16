@@ -91,7 +91,8 @@ này. Chỉ tính là đang dùng giao diện khi có `/usr/share/caramos-ota/cu
   lịch tháng). Giờ chuyển sang đầu nút trạng thái.
 
 Không có trình quản lý cửa sổ ghép hình (compositor) thì cửa sổ của Control Center có class `caramos-cc-solid`, để
-style của giao diện tô nền đặc cho bảng.
+style của giao diện tô nền đặc cho bảng. Hình cửa sổ cũng được cắt theo góc bo của bảng, nên không còn góc vuông màu
+đen.
 
 ## Dùng
 

@@ -16,8 +16,9 @@ xfce4-caramos-plugin (2.2.0) UNRELEASED; urgency=medium
     - The date pill (clock "date-lunar"): the clock shows "16/12  8/11 âm",
       the lunar part lighter, mùng 1 and rằm in orange (also in the
       calendar's month); the time moves to the start of the status button.
-  * The Control Center's windows get the class caramos-cc-solid while the
-    screen has no compositor, for a look's style to fill the card.
+  * Without a compositor the Control Center's windows get the class
+    caramos-cc-solid, for a look's style to fill the card, and their shape
+    is cut to the card's round corners (no black corners).
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Wed, 16 Dec 2026 02:40:00 +0700
 

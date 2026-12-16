@@ -272,6 +272,24 @@ test_dark_is_per_window (void)
   gtk_widget_destroy (window);
 }
 
+/* Xvfb has no compositor: the window is marked solid (a look fills the card) and its shape cut to the card. The
+ * margins start as CaramOS's and follow cc_card_popup_set_margins. */
+static void
+test_solid_without_compositor (void)
+{
+  CcCardPopup *popup = cc_card_popup_new ("Test");
+  GtkWidget *window = GTK_WIDGET (popup);
+
+  g_assert_cmpint (has_class (window, "caramos-cc-solid"), ==, !gdk_screen_is_composited (gdk_screen_get_default ()));
+  g_assert_cmpint (cc_card_popup_edge (popup), ==, CC_POPUP_EDGE);
+  cc_card_popup_set_margins (popup, 8, 8);
+  g_assert_cmpint (cc_card_popup_edge (popup), ==, 8);
+  gtk_widget_set_size_request (cc_card_popup_card (popup), 200, 100);
+  cc_card_popup_show (popup, NULL, GDK_CURRENT_TIME);
+  iterate_for (100);
+  gtk_widget_destroy (window);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -291,5 +309,6 @@ main (int argc, char **argv)
   g_test_add_func ("/widgets/sound-keys-forwarded", test_sound_keys_forwarded);
   g_test_add_func ("/widgets/style-load-reloads-one-provider", test_style_load_reloads_one_provider);
   g_test_add_func ("/widgets/dark-is-per-window", test_dark_is_per_window);
+  g_test_add_func ("/widgets/solid-without-compositor", test_solid_without_compositor);
   return g_test_run ();
 }

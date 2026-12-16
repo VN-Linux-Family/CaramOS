@@ -267,6 +267,136 @@
       ]
     },
     {
+      "key": "scrollbars",
+      "type": "choice",
+      "label": {
+        "vi": "Thanh cuộn",
+        "en": "Scroll bars"
+      },
+      "default": "system",
+      "choices": [
+        {
+          "value": "system",
+          "label": {
+            "vi": "Như trong cài đặt",
+            "en": "As in the settings"
+          }
+        },
+        {
+          "value": "overlay",
+          "label": {
+            "vi": "Chỉ hiện khi cuộn",
+            "en": "Only while scrolling"
+          }
+        },
+        {
+          "value": "always",
+          "label": {
+            "vi": "Luôn hiện",
+            "en": "Always"
+          }
+        }
+      ]
+    },
+    {
+      "key": "hot_corner",
+      "type": "choice",
+      "label": {
+        "vi": "Góc nóng",
+        "en": "Hot corner"
+      },
+      "description": {
+        "vi": "Đưa chuột vào góc màn hình để mở nhanh",
+        "en": "Move the pointer into a corner of the screen"
+      },
+      "default": "system",
+      "xfce": false,
+      "choices": [
+        {
+          "value": "system",
+          "label": {
+            "vi": "Như trong cài đặt",
+            "en": "As in the settings"
+          }
+        },
+        {
+          "value": "none",
+          "label": {
+            "vi": "Tắt",
+            "en": "Off"
+          }
+        },
+        {
+          "value": "scale",
+          "label": {
+            "vi": "Xem mọi cửa sổ",
+            "en": "All windows"
+          }
+        },
+        {
+          "value": "expo",
+          "label": {
+            "vi": "Xem mọi không gian làm việc",
+            "en": "All workspaces"
+          }
+        },
+        {
+          "value": "desktop",
+          "label": {
+            "vi": "Hiện màn hình nền",
+            "en": "Show the desktop"
+          }
+        }
+      ]
+    },
+    {
+      "key": "hot_corner_place",
+      "type": "choice",
+      "label": {
+        "vi": "Ở góc",
+        "en": "In the corner"
+      },
+      "default": "top-left",
+      "xfce": false,
+      "applies": {
+        "hot_corner": [
+          "scale",
+          "expo",
+          "desktop"
+        ]
+      },
+      "choices": [
+        {
+          "value": "top-left",
+          "label": {
+            "vi": "Trên bên trái",
+            "en": "Top left"
+          }
+        },
+        {
+          "value": "top-right",
+          "label": {
+            "vi": "Trên bên phải",
+            "en": "Top right"
+          }
+        },
+        {
+          "value": "bottom-left",
+          "label": {
+            "vi": "Dưới bên trái",
+            "en": "Bottom left"
+          }
+        },
+        {
+          "value": "bottom-right",
+          "label": {
+            "vi": "Dưới bên phải",
+            "en": "Bottom right"
+          }
+        }
+      ]
+    },
+    {
       "key": "font",
       "type": "choice",
       "label": {

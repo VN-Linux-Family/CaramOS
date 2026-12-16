@@ -7,6 +7,17 @@
 @define-color caramos_island_hover @HOVER@;
 @define-color caramos_island_fg @{ auto(fg, TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff')) }@;
 /*@else@*/
+/*@if STRIP@*/
+/* "Kệ liền" off the screen's edges (STRIP): xfce4-panel paints strip.svg stretched to the screen's
+   width under the panel (engine.xfce_strips), and the plugins in a window of their own get it from
+   engine.xfce_strip_css; the buttons stay inside the strip (their margins: + float). */
+#XfcePanelWindow {
+  background-color: transparent;
+  background-image: none;
+  border: none;
+  box-shadow: none;
+}
+/*@else@*/
 #XfcePanelWindow,
 #XfcePanelWindowWrapper {
   background-color: @{ rgba(color, 1 - transparency / 100) }@;
@@ -23,11 +34,16 @@
 /*@end@*/
 }
 /*@end@*/
+/*@end@*/
 
 /* The round khế: its picture is the button (khe-circle). */
 #whiskermenu-1 button,
 #caramos-launcher-1 button {
+/*@if style == 'shelf' and float@*/
+  margin: @float@px 0 @float@px 8px;
+/*@else@*/
   margin: 0 0 0 @{ 8 if style == 'shelf' else 4 }@px;
+/*@end@*/
   padding: 0;
   min-width: 0;
   min-height: 0;
@@ -65,6 +81,15 @@
 #caramos-launcher-1 button {
   color: transparent;
 }
+/*@if START_LABEL@*/
+
+/* "Chữ trên nút" (start-button): the words beside the khế in the bar's text colour; the button's own colour above is
+   see-through, for the patch, and the plugin's label would take it. */
+#whiskermenu-1 button label,
+#caramos-launcher-1 button label {
+  color: @{ auto(fg, TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff')) }@;
+}
+/*@end@*/
 
 #caramos-launcher-1 button image {
   margin: 7px 8px;
@@ -84,10 +109,10 @@
   padding: 0 @{ gap // 2 - 4 }@px;
   min-width: 0;
   min-height: 0;
-  border: 4px solid transparent;
+  border: @{ 4 + (float if style == 'shelf' else 0) }@px solid transparent;
   border-left-width: 4px;
   border-right-width: 4px;
-  border-radius: 16px;
+  border-radius: @{ 16 + (float if style == 'shelf' else 0) }@px;
   background-color: transparent;
   background-clip: padding-box;
   background-image: none;
@@ -114,7 +139,7 @@
 #launcher-6 button,
 #systray-3 button {
   color: @{ auto(fg, TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff')) }@;
-  margin: @{ (icon + 16 - 32) // 2 }@px 1px;
+  margin: @{ (icon + 16 - 32) // 2 + (float if style == 'shelf' else 0) }@px 1px;
   min-width: 0;
   min-height: 0;
   border: none;
@@ -159,7 +184,7 @@
 
 #caramos-cc-indicator > box,
 #clock-button label {
-  margin: @{ (icon + 16 - 32) // 2 }@px 0;
+  margin: @{ (icon + 16 - 32) // 2 + (float if style == 'shelf' else 0) }@px 0;
   padding: 0 12px;
   border-radius: 16px;
   background-color: @{ rgba(auto(pill_color, PILL_PALE if light(color) else PILL_DEEP), PILL_PALE_ALPHA if light(color) else PILL_DEEP_ALPHA) }@;
@@ -186,7 +211,7 @@
 /* "Đồng hồ ở giữa thanh": caramos-clock in a see-through panel over the shelf's middle (engine.XFCE_CLOCK), a pill
    round its time and lunar date, as the clock at the right. */
 @MC_BUTTON@ {
-  margin: @{ (icon + 16 - 32) // 2 }@px 0;
+  margin: @{ (icon + 16 - 32) // 2 + (float if style == 'shelf' else 0) }@px 0;
   padding: 0 12px;
   min-width: 0;
   min-height: 0;
@@ -225,7 +250,7 @@
 }
 
 @MC_LABEL@ {
-  margin: @{ (icon + 16 - 32) // 2 }@px 0;
+  margin: @{ (icon + 16 - 32) // 2 + (float if style == 'shelf' else 0) }@px 0;
   padding: 0 12px;
   border-radius: 16px;
   background-color: @{ rgba(auto(pill_color, PILL_PALE if light(color) else PILL_DEEP), PILL_PALE_ALPHA if light(color) else PILL_DEEP_ALPHA) }@;
@@ -239,6 +264,12 @@
 }
 /*@end@*/
 /*@if MC_KIND == 'caramos-clock'@*/
+
+/* caramos-clock's time as heavy as Cinnamon's clock on this bar (500), the date of "Ngày và âm lịch" bold as there:
+   the plugin's font for it is below the theme since css-fallback (its own bold before). */
+#caramos-clock-240 .caramos-cc-clock-label {
+  font-weight: @{ 'bold' if MC_LUNAR else '500' }@;
+}
 
 /* caramos-clock's lunar date ("Ngày và âm lịch"): lighter than the time, as on Cinnamon; mùng 1 and rằm orange. */
 #caramos-clock-240 .caramos-cc-clock-lunar {
@@ -254,6 +285,31 @@
 /*@end@*/
 /*@end@*/
 /*@if workspaces_place != 'none'@*/
+/*@if WS_ITEM@*/
+
+/* "Không gian làm việc" with xfce4-caramos-plugin's caramos-workspaces (workspaces-1, in the pager's place,
+   engine.XFCE_PAGER): the plugin draws Cinnamon's switcher itself (at the application's priority before the plugin 2.17.0, below the
+   theme since, css-fallback):
+   dots of its text colour (currentColor), the one in use longer and filled, or numbers in small pills. The look gives
+   it the bar's text colour, and a workspace with no window is dimmer (caramos-ws-empty, on the button: a button node
+   before the plugin 2.17.0, a caramos-ws-button one since). */
+#caramos-workspaces .caramos-ws-mark {
+  color: @{ auto(fg, TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff')) }@;
+}
+
+#caramos-workspaces .caramos-ws-empty:not(:checked) .caramos-ws-mark {
+  opacity: 0.5;
+}
+/*@if CSS_FALLBACK and workspaces != 'dots'@*/
+
+/* The plugin's look below the theme (css-fallback): the number in use filled with the bar's text colour, as on
+   Cinnamon, not the theme's selection colours. Its buttons are caramos-ws-button nodes (class caramos-ws). */
+#caramos-workspaces .caramos-ws:checked .caramos-ws-mark {
+  background-color: @{ auto(fg, TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff')) }@;
+  color: @{ '#1b1b1b' if light(auto(fg, TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff'))) else '#ffffff' }@;
+}
+/*@end@*/
+/*@else@*/
 
 /* "Không gian làm việc": Xfce's pager (engine.XFCE_PAGER) as Cinnamon draws its switcher: dots, the one in use filled
    (not longer: the pager lays its buttons out all as wide as the widest), or numbers in small pills (the look names
@@ -266,13 +322,13 @@
 /*@if workspaces == 'dots'@*/
   min-width: 8px;
   min-height: 8px;
-  margin: @{ max(0, (icon + 16 - 8) // 2 - 2) }@px 3px;
+  margin: @{ max(0, (icon + 16 - 8) // 2 - 2) + (float if style == 'shelf' else 0) }@px 3px;
   border-radius: 4px;
   background-color: @{ rgba(auto(fg, TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff')), 0.35) }@;
 /*@else@*/
   min-width: 22px;
   min-height: 18px;
-  margin: @{ max(0, (icon + 16 - 18) // 2 - 2) }@px 2px;
+  margin: @{ max(0, (icon + 16 - 18) // 2 - 2) + (float if style == 'shelf' else 0) }@px 2px;
   border-radius: 9px;
   background-color: @{ rgba(auto(fg, TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff')), 0.08) }@;
 /*@end@*/
@@ -302,5 +358,6 @@
 #pager-250 button:checked label {
   color: @{ '#1b1b1b' if light(auto(fg, TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff'))) else '#ffffff' }@;
 }
+/*@end@*/
 /*@end@*/
 /*@end@*/

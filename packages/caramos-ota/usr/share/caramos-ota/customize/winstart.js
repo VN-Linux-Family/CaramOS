@@ -18,7 +18,21 @@ const Util = imports.misc.util;
 const {menuGroups} = require('./menugroups');
 
 const COLS = 6;
-const ROWS = 3;
+// Rows of pinned apps and recent files under "Đề xuất" (0: no such part): CaramOS Looks' options for this Start
+// (Menu Start), written by the engine (apply.WS_OPTIONS) with those not at their default only, read at each opening.
+const OPTIONS = GLib.build_filenamev([GLib.get_home_dir(), '.config', 'caramos', 'look', 'winstart.json']);
+let ROWS = 3;
+let RECS = 6;
+
+function readOptions() {
+    let o = {};
+    try {
+        const [ok, bytes] = GLib.file_get_contents(OPTIONS);
+        if (ok) o = JSON.parse(imports.byteArray.toString(bytes)) || {};
+    } catch (e) { /* none: the Start as it was */ }
+    ROWS = o['pin-rows'] >= 1 && o['pin-rows'] <= 3 ? o['pin-rows'] : 3;
+    RECS = [0, 2, 4, 6].includes(o.recommended) ? o.recommended : 6;
+}
 const WIDTH = 640;
 const PAD = 32;                                // content inset from the panel's sides
 const CELL_W = (WIDTH - 2 * PAD) / COLS;       // 96, as in Windows 11
@@ -140,6 +154,7 @@ var WinStart = class WinStart {
 
     open() {
         if (this.isOpen) return;
+        readOptions();
         const mon = Main.layoutManager.primaryMonitor;
         this.mon = mon;
         this.pool = this._pool();
@@ -198,6 +213,7 @@ var WinStart = class WinStart {
 
         Main.uiGroup.add_child(this.actor);
         this._home();
+        this._fitHeight(barH, height);
         if (!Main.pushModal(this.actor)) {
             this.actor.destroy();
             this.actor = null;
@@ -210,6 +226,17 @@ var WinStart = class WinStart {
             this.panel.translation_y = this._atTop() ? -48 : 48;
             this.panel.ease({opacity: 255, translation_y: 0, duration: 240, mode: Clutter.AnimationMode.EASE_OUT_CUBIC});
         }
+    }
+
+    // Fewer pinned rows or recent files than Windows' 3 + 3 (the look's options): the Start as tall as its first view
+    // needs, not empty below it; "Tất cả" and search scroll in that height.
+    _fitHeight(barH, full) {
+        if (ROWS === 3 && RECS === 6) return;
+        this.panel.height = -1;
+        const [, natural] = this.panel.get_preferred_height(WIDTH);
+        const height = Math.min(full, Math.ceil(natural) + 24);  // the space under the last row, as above the first
+        this.panel.height = height;
+        this.panel.y = this._atTop() ? barH + 12 : this.mon.height - barH - 12 - height;
     }
 
     close() {
@@ -257,8 +284,12 @@ var WinStart = class WinStart {
         }
         this.body.add(grid);
 
+        if (RECS === 0) {
+            this._fitLabels();
+            return;
+        }
         this.body.add(this._header(tr('Đề xuất', 'Recommended'), tr('Thêm', 'More'), () => this._more()), {x_fill: true});
-        const recent = recentFiles(COLS);
+        const recent = recentFiles(RECS);
         if (recent.length) {
             const rec = new St.BoxLayout({style_class: 'caramos-ws-recs', vertical: true});
             for (let r = 0; r * 2 < recent.length; r++) {

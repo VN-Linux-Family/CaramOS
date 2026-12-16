@@ -185,6 +185,47 @@
       "default": true
     },
     {
+      "key": "desktop_items",
+      "type": "set",
+      "label": {
+        "vi": "Mục trên màn hình nền",
+        "en": "On the desktop"
+      },
+      "default": [
+        "trash"
+      ],
+      "choices": [
+        {
+          "value": "home",
+          "label": {
+            "vi": "Thư mục cá nhân",
+            "en": "Home folder"
+          }
+        },
+        {
+          "value": "trash",
+          "label": {
+            "vi": "Thùng rác",
+            "en": "Trash"
+          }
+        },
+        {
+          "value": "computer",
+          "label": {
+            "vi": "Máy tính",
+            "en": "Computer"
+          }
+        },
+        {
+          "value": "drives",
+          "label": {
+            "vi": "Ổ đĩa và USB đang gắn",
+            "en": "Mounted drives and USB sticks"
+          }
+        }
+      ]
+    },
+    {
       "key": "icon_size",
       "type": "choice",
       "label": {

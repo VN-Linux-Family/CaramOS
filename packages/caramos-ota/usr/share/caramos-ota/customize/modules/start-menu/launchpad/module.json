@@ -10,8 +10,50 @@
     "vi": "Lưới ứng dụng toàn màn hình trên nền mờ, như macOS",
     "en": "A full-screen grid of apps over a blurred background, as in macOS"
   },
+  "description_xfce": {
+    "vi": "Menu Whisker xếp lưới biểu tượng, không phủ toàn màn hình",
+    "en": "The Whisker menu as a grid of icons, not full screen",
+    "until": "launchpad-1"
+  },
   "hooks": [
     "launchpad"
   ],
-  "css": "style.css"
+  "css": "style.css",
+  "options": [
+    {
+      "key": "columns",
+      "type": "int",
+      "label": {
+        "vi": "Số cột",
+        "en": "Columns"
+      },
+      "default": 7,
+      "min": 5,
+      "max": 9,
+      "xfce": "launchpad-1"
+    },
+    {
+      "key": "rows",
+      "type": "int",
+      "label": {
+        "vi": "Số hàng",
+        "en": "Rows"
+      },
+      "default": 5,
+      "min": 3,
+      "max": 6,
+      "xfce": "launchpad-1"
+    },
+    {
+      "key": "flat",
+      "type": "switch",
+      "label": {
+        "vi": "Bỏ nhóm, mọi ứng dụng xếp theo tên",
+        "en": "No groups, every app by name"
+      },
+      "default": false,
+      "advanced": true,
+      "xfce": "launchpad-1"
+    }
+  ]
 }

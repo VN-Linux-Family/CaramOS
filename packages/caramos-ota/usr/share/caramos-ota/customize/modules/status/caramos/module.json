@@ -190,6 +190,86 @@
       "step": 5,
       "unit": "%",
       "advanced": true
+    },
+    {
+      "key": "notify_count",
+      "type": "choice",
+      "label": {
+        "vi": "Thông báo mới trên thanh",
+        "en": "New notifications on the bar"
+      },
+      "default": "system",
+      "choices": [
+        {
+          "value": "system",
+          "label": {
+            "vi": "Như CaramOS",
+            "en": "As in CaramOS"
+          }
+        },
+        {
+          "value": "number",
+          "label": {
+            "vi": "Chuông có số",
+            "en": "A bell with the count"
+          }
+        },
+        {
+          "value": "pill",
+          "label": {
+            "vi": "Chữ \"3 thông báo mới\"",
+            "en": "The words \"3 new notifications\""
+          }
+        },
+        {
+          "value": "bell",
+          "label": {
+            "vi": "Chỉ chuông",
+            "en": "The bell alone"
+          }
+        }
+      ]
+    },
+    {
+      "key": "notify_summary",
+      "type": "switch",
+      "label": {
+        "vi": "Thẻ nhỏ báo thông báo mới, ngay trên thanh",
+        "en": "A small card above the bar for new notifications"
+      },
+      "default": false
+    },
+    {
+      "key": "notify_place",
+      "type": "choice",
+      "label": {
+        "vi": "Thông báo hiện ở",
+        "en": "Notifications appear"
+      },
+      "default": "system",
+      "choices": [
+        {
+          "value": "system",
+          "label": {
+            "vi": "Như trong cài đặt",
+            "en": "As in the settings"
+          }
+        },
+        {
+          "value": "top",
+          "label": {
+            "vi": "Góc trên bên phải",
+            "en": "Top right"
+          }
+        },
+        {
+          "value": "bottom",
+          "label": {
+            "vi": "Góc dưới bên phải",
+            "en": "Bottom right"
+          }
+        }
+      ]
     }
   ]
 }

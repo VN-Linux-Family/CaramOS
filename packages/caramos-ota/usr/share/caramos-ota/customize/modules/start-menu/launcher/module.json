@@ -68,6 +68,11 @@
         "en": "Columns"
       },
       "default": 5,
+      "default_by": {
+        "view": {
+          "list": 1
+        }
+      },
       "min": 1,
       "max": 8,
       "xfce": "launcher-1"
@@ -249,7 +254,7 @@
         "en": "Selected item"
       },
       "default": "fill",
-      "xfce": false,
+      "xfce": "launcher-2",
       "choices": [
         {
           "value": "fill",
@@ -275,7 +280,7 @@
         "en": "Border"
       },
       "default": "hairline",
-      "xfce": false,
+      "xfce": "launcher-2",
       "choices": [
         {
           "value": "none",
@@ -320,7 +325,7 @@
       },
       "default": "system",
       "advanced": true,
-      "xfce": false,
+      "xfce": "launcher-2",
       "choices": [
         {
           "value": "system",

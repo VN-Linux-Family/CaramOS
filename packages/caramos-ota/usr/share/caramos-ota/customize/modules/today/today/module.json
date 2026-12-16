@@ -25,6 +25,20 @@
       "default": true
     },
     {
+      "key": "moon",
+      "type": "switch",
+      "label": {
+        "vi": "Hình trăng",
+        "en": "Moon"
+      },
+      "description": {
+        "vi": "Trăng đêm nay, vẽ theo ngày âm lịch",
+        "en": "Tonight's moon, drawn from the lunar day"
+      },
+      "default": true,
+      "xfce": "today-2"
+    },
+    {
       "key": "weekday",
       "type": "choice",
       "label": {
@@ -49,5 +63,8 @@
         }
       ]
     }
-  ]
+  ],
+  "xfce": {
+    "css": "xfce.css"
+  }
 }

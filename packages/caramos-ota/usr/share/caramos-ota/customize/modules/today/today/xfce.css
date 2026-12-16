@@ -1,0 +1,4 @@
+/* "Hôm nay" on Xfce: xfce4-caramos-plugin's caramos-today (today-1) sets no colour of its own; its two lines take the
+   look's text colours, as the applet on Cinnamon (style.css). */
+#caramos-today-day { font-size: 9pt; font-weight: normal; color: @TEXT@; }
+#caramos-today-lunar { font-size: 8.5pt; font-weight: normal; color: @SUBTEXT@; }

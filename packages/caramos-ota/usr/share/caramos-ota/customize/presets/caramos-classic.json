@@ -30,7 +30,8 @@
       "use": "caramos"
     },
     "start-menu": {
-      "use": "cinnamenu"
+      "use": "cinnamenu",
+      "xfce_menu": "whisker"
     },
     "control-center": {
       "use": "caramos"

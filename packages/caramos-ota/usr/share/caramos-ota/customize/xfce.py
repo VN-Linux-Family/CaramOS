@@ -58,7 +58,125 @@ MENU_OPACITY = 99  # the CaramOS look's launcher: round corners need < 100, and 
 
 
 def query(*args):
+    """xfconf-query with args. On engine.py's runs (apply.SKIP_SAME) the forms this file uses go over Xfconf's D-Bus
+    API in-process instead: a light/dark switch made 74 of them, 62 ms each on a slow machine."""
+    import apply as cinnamon
+    if cinnamon.SKIP_SAME:
+        done = query_dbus(args)
+        if done is not None:
+            return done
     return subprocess.run(["xfconf-query", *args], capture_output=True, text=True)
+
+
+# xfconf-query's -t types, as GVariant types.
+XFCONF_TYPES = {"int": "i", "uint": "u", "bool": "b", "string": "s", "double": "d", "int64": "x", "uint64": "t"}
+
+
+def xfconf_call(method, signature, args, raw=False):
+    """A call to xfconfd (org.xfce.Xfconf), which D-Bus starts if needed, as for xfconf-query. raw: its answer as a
+    GLib.Variant, types kept."""
+    from gi.repository import Gio, GLib
+    bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+    answer = bus.call_sync("org.xfce.Xfconf", "/org/xfce/Xfconf", "org.xfce.Xfconf", method,
+                           GLib.Variant(signature, args), None, Gio.DBusCallFlags.NONE, 5000, None)
+    return answer if raw else answer.unpack()
+
+
+def xfconf_text(value):
+    """A value from Xfconf as xfconf-query prints it; None for one it may print otherwise (a double)."""
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, (int, str)):
+        return str(value)
+    return None
+
+
+# engine.py's runs: each channel's values, read once (GetAllProperties), so a value already so is not written again and
+# a read costs no round trip. Not xfce4-panel's: the panel writes its own when it starts again.
+XFCONF_KNOWN = {}
+XFCONF_UNCACHED = {"xfce4-panel"}
+
+
+def xfconf_known(channel):
+    if channel in XFCONF_UNCACHED:
+        return None
+    if channel not in XFCONF_KNOWN:  # {property: its GLib.Variant, types kept (an int is not a uint)}
+        values = xfconf_call("GetAllProperties", "(ss)", (channel, "/"), raw=True).get_child_value(0)
+        XFCONF_KNOWN[channel] = {values.get_child_value(i).get_child_value(0).get_string():
+                                 values.get_child_value(i).get_child_value(1).get_variant()
+                                 for i in range(values.n_children())}
+    return XFCONF_KNOWN[channel]
+
+
+def query_dbus(args):
+    """query(*args) in-process, as subprocess.run would give it back (returncode, stdout, stderr); None for any other
+    form, or when it cannot (no bus): xfconf-query then."""
+    from types import SimpleNamespace
+    from gi.repository import GLib
+    a = list(args)
+    done = lambda code=0, out="": SimpleNamespace(returncode=code, stdout=out, stderr="")  # noqa: E731
+    try:
+        if len(a) == 5 and a[0] == "-c" and a[2:4] == ["-l", "-p"]:
+            names = sorted(xfconf_call("GetAllProperties", "(ss)", (a[1], a[4]))[0])
+            return done(out="".join(f"{n}\n" for n in names))
+        if len(a) < 4 or a[0] != "-c" or a[2] != "-p":
+            return None
+        channel, prop, rest = a[1], a[3], a[4:]
+        known = xfconf_known(channel)
+        if not rest:
+            if known is not None:
+                if prop not in known:
+                    return done(1)
+                value = known[prop].unpack()
+            else:
+                try:
+                    value = xfconf_call("GetProperty", "(ss)", (channel, prop))[0]
+                except GLib.Error:
+                    return done(1)  # no such property
+            items = value if isinstance(value, list) else None
+            texts = [xfconf_text(v) for v in (items if items is not None else [value])]
+            if None in texts:
+                return None
+            if items is not None:
+                return done(out=f"Value is an array with {len(texts)} items:\n\n" + "".join(f"{t}\n" for t in texts))
+            return done(out=texts[0] + "\n")
+        if rest in (["-r"], ["-r", "-R"]):
+            if known is not None:
+                under = prop.rstrip("/") + "/"
+                gone = [k for k in known if k == prop or (rest == ["-r", "-R"] and k.startswith(under))]
+                if not gone:
+                    return done()  # nothing to drop
+                for k in gone:
+                    del known[k]
+            try:
+                xfconf_call("ResetProperty", "(ssb)", (channel, prop, rest == ["-r", "-R"]))
+            except GLib.Error:
+                pass  # nothing to drop, as xfconf-query
+            return done()
+        if rest[:1] != ["-n"]:
+            return None
+        rest = rest[1:]
+        array = rest[:1] == ["-a"]
+        rest = rest[1:] if array else rest
+        if not rest or len(rest) % 4 or (len(rest) > 4 and not array):
+            return None
+        values = []
+        for i in range(0, len(rest), 4):
+            t, typ, s_, text = rest[i:i + 4]
+            if t != "-t" or s_ != "-s" or typ not in XFCONF_TYPES:
+                return None
+            code = XFCONF_TYPES[typ]
+            v = text == "true" if code == "b" else float(text) if code == "d" else text if code == "s" else int(text)
+            values.append(GLib.Variant(code, v))
+        value = GLib.Variant("av", values) if array else values[0]
+        if known is not None and prop in known and known[prop].equal(value):
+            return done()  # already so, type included
+        xfconf_call("SetProperty", "(ssv)", (channel, prop, value))
+        if known is not None:
+            known[prop] = value
+        return done()
+    except Exception:
+        return None
 
 
 def get(channel, prop):
@@ -361,6 +479,9 @@ def first_backdrops():
 # ---------------------------------------------------------------- apply
 
 def gset(schema, key, value):
+    import apply as cinnamon
+    if cinnamon.SKIP_SAME and (cinnamon.gs_same(schema, key, value) or cinnamon.gs_write(schema, key, value)):
+        return  # engine.py's runs: in-process, and not at all when already so (apply.gset)
     subprocess.run(["gsettings", "set", schema, key, value], capture_output=True)
 
 
@@ -382,6 +503,33 @@ def set_font(pick):
         put("xfwm4", "/general/title_font", "string", cinnamon.title_font(pick, title))
 
 
+def set_titleless(on):
+    """"Ẩn thanh tiêu đề khi phóng to": xfwm4's /general/titleless_maximize, only while picked (follow_setting)."""
+    import apply as cinnamon
+
+    def write(value):
+        if value is None:
+            reset("xfwm4", "/general/titleless_maximize")
+        else:
+            put("xfwm4", "/general/titleless_maximize", "bool", value == "true")
+    cinnamon.follow_setting("xfce-titleless", "true" if on else None,
+                            lambda: get("xfwm4", "/general/titleless_maximize"), write)
+
+
+def set_scrollbars(overlay):
+    """"Thanh cuộn" (Cửa sổ): xsettings' /Gtk/OverlayScrolling (GTK's gtk-overlay-scrolling), only while picked
+    (follow_setting; unset again when the account had none)."""
+    import apply as cinnamon
+
+    def write(value):
+        if value is None:
+            reset("xsettings", "/Gtk/OverlayScrolling")
+        else:
+            put("xsettings", "/Gtk/OverlayScrolling", "bool", value == "true")
+    cinnamon.follow_setting("xfce-overlay-scrolling", None if overlay is None else ("true" if overlay else "false"),
+                            lambda: get("xsettings", "/Gtk/OverlayScrolling"), write)
+
+
 def set_mono_font(family):
     """"Phông chữ đều" (apply.set_mono_font): xsettings' monospace font, and GNOME's for GTK 4 apps and Terminal."""
     import apply as cinnamon
@@ -400,6 +548,21 @@ def set_mono_font(family):
                             lambda: (gget(gnome, "monospace-font-name") or "").strip("'"),
                             lambda name: gset(gnome, "monospace-font-name", name))
     terminal_follows(bool(family))
+
+
+def set_notify_place(place):
+    """"Thông báo hiện ở" (Khay và trạng thái): xfce4-notifyd's /notify-location, only while picked (follow_setting;
+    unset when there was none before)."""
+    import engine
+    import apply as cinnamon
+
+    def write(value):
+        if value is None:
+            reset("xfce4-notifyd", "/notify-location")
+        else:
+            put("xfce4-notifyd", "/notify-location", "string", value)
+    want = engine.NOTIFY_PLACE[place][1] if place in engine.NOTIFY_PLACE else None
+    cinnamon.follow_setting("xfce-notify-place", want, lambda: get("xfce4-notifyd", "/notify-location"), write)
 
 
 def set_desktop(look):
@@ -435,6 +598,18 @@ def set_desktop(look):
             put("xfce4-desktop", "/desktop-icons/style", "int", int(value))
     cinnamon.follow_setting("xfce-desktop-icons", "0" if look.get("desktop-icons") is False else None,
                             lambda: get("xfce4-desktop", "/desktop-icons/style"), icons)
+
+    items = look.get("desktop-items") or {}
+    for item, (_nemo, name) in engine.DESKTOP_ITEMS.items():  # "Mục trên màn hình nền"
+        at = f"/desktop-icons/file-icons/{name}"
+
+        def shown(value, at=at):
+            if value is None:
+                reset("xfce4-desktop", at)
+            else:
+                put("xfce4-desktop", at, "bool", value == "true")
+        cinnamon.follow_setting(f"xfce-desktop-{item}", None if item not in items else
+                                "true" if items[item] else "false", lambda at=at: get("xfce4-desktop", at), shown)
 
     def icon_size(value):  # "Cỡ biểu tượng trên màn hình nền": px
         if value is None:
@@ -599,6 +774,9 @@ def apply(look, orig):
     set_font(look.get("font"))
     set_mono_font(look.get("mono-font"))
     set_desktop(look)
+    set_scrollbars(look.get("overlay-scrolling"))
+    set_titleless(look.get("titleless"))
+    set_notify_place(look.get("notify-place"))
     set_files(look.get("files"))
     if look.get("shadow") in SHADOW_OPACITY:
         put("xfwm4", "/general/shadow_opacity", "int", SHADOW_OPACITY[look["shadow"]])
@@ -646,9 +824,13 @@ def apply(look, orig):
     write_clock(look.get("clock"))
     write_status_time(look.get("status-time"))
     write_launcher(look.get("launcher-options"), start)
-    write_start_label(look.get("start-label"), start)
+    if write_start_label(look.get("start-label"), start) and live() and panel_running():
+        stop_panel()
+        start_panel()
     write_cc_tiles(look.get("cc-tiles"))
+    write_today(look.get("today-options"))
     write_status(look.get("cc-status"))
+    write_notify(look.get("cc-status"))
     write_workspace_names(look.get("workspace-numbers"))
     use_start_button(start)
     gset("org.x.apps.portal", "color-scheme", "prefer-dark" if look.get("dark") else "default")
@@ -802,12 +984,20 @@ def write_status_time(value):
 
 LAUNCHER_PROPS = {"view": "string", "columns": "uint", "icon-size": "uint", "place": "string", "size": "string",
                   "show-recent": "bool", "groups": "string", "opacity": "uint"}
+# launcher-2's (engine.launcher2_options): written only when the plugin has launcher-2.
+LAUNCHER2_PROPS = {"select": "string", "border": "string", "select-color": "string", "font": "string"}
+# launchpad-1's (engine.launchpad_xfce): Launchpad, written only when the plugin has launchpad-1.
+LAUNCHPAD_PROPS = {"layout": "string", "pad-columns": "uint", "pad-rows": "uint", "pad-background": "string"}
+# launcher-3's (engine.cinnamenu_xfce): "Menu CaramOS", written only when the plugin has launcher-3.
+LAUNCHER3_PROPS = {"group-icons": "bool", "start-group": "string", "power-buttons": "bool"}
 
 
 def write_start_label(label, start):
     """"Chữ trên nút" (engine.start_label, with launcher-2): the words beside the Start button's icon, on
     caramos-launcher (button-title, button-style) or Whisker (button-title, show-button-title). None: the plugin's
-    own again (unset)."""
+    own again (unset). -> whether Whisker's words changed: Whisker reads its button-title only when it loads (VM,
+    16/12: show-button-title it follows at once, a new title never), so the panel has to start again."""
+    before = (get(PANEL, f"{WHISKER}/button-title"), get(PANEL, f"{WHISKER}/show-button-title"))
     keys = {"button-title": "string", "button-style": "string"} if start == LAUNCHER else \
         {"button-title": "string", "show-button-title": "bool"}
     have = set(props(PANEL, WHISKER))
@@ -819,6 +1009,8 @@ def write_start_label(label, start):
                 reset(PANEL, f"{WHISKER}/{key}")
         else:
             put(PANEL, f"{WHISKER}/{key}", typ, value)
+    after = (get(PANEL, f"{WHISKER}/button-title"), get(PANEL, f"{WHISKER}/show-button-title"))
+    return start != LAUNCHER and label is not None and after[0] != before[0]
 
 
 def write_launcher(options, start):
@@ -826,9 +1018,13 @@ def write_launcher(options, start):
     launcher-1: the plugin follows them while it runs. The others back to its defaults (unset)."""
     import engine
     on = start == LAUNCHER and "launcher-1" in engine.plugin_features()
+    on2 = start == LAUNCHER and "launcher-2" in engine.plugin_features()
+    pad = start == LAUNCHER and "launchpad-1" in engine.plugin_features()
+    on3 = start == LAUNCHER and "launcher-3" in engine.plugin_features()
     have = set(props(PANEL, WHISKER))
-    for key, typ in LAUNCHER_PROPS.items():
-        value = (options or {}).get(key) if on else None
+    for key, typ in {**LAUNCHER_PROPS, **LAUNCHER2_PROPS, **LAUNCHPAD_PROPS, **LAUNCHER3_PROPS}.items():
+        value = (options or {}).get(key) if (pad if key in LAUNCHPAD_PROPS else on2 if key in LAUNCHER2_PROPS
+                                             else on3 if key in LAUNCHER3_PROPS else on) else None
         if value is None:
             if f"{WHISKER}/{key}" in have:
                 reset(PANEL, f"{WHISKER}/{key}")
@@ -849,6 +1045,18 @@ def write_status(status):
             reset(PANEL, f"{at}/{prop}")
 
 
+NOTIFYD = "xfce4-notifyd"
+
+
+def write_notify(status):
+    """"Thông báo mới trên thanh" and "Thẻ nhỏ báo thông báo mới": a count on the bar (status's "notify-count") or the
+    card ("notify-summary") reads xfce4-notifyd's log, so the log is turned on; it stays (the person's history of
+    notifications, xfce4-notifyd's own setting)."""
+    if status and ("notify-count" in status or "notify-summary" in status):
+        put(NOTIFYD, "/notification-log", "bool", True)
+        put(NOTIFYD, "/log-level", "string", "always")
+
+
 def write_cc_tiles(tiles):
     """"Ô trong bảng" on the Control Center of xfce4-caramos-plugin with cc-tiles: the tiles it shows (engine.xfce_look's
     "cc-tiles", in the plugin's order; [] hides them all, the sliders stay). None, or a plugin without cc-tiles: every
@@ -861,6 +1069,25 @@ def write_cc_tiles(tiles):
         put(PANEL, at, "string", list(tiles))
     else:
         put_empty(PANEL, at)
+
+
+# caramos-today's properties: (type, the plugin feature that brought it).
+TODAY_PROPS = {"lunar": ("bool", "today-1"), "weekday": ("string", "today-1"), "moon": ("bool", "today-2")}
+
+
+def write_today(options):
+    """"Hôm nay" on xfce4-caramos-plugin's caramos-today (today-1; "Hình trăng" today-2): its options not at their
+    default (engine.xfce_look's "today-options"); the others, every one the plugin does not have or without the part,
+    unset (its own)."""
+    import engine
+    have = engine.plugin_features()
+    options = options or {}
+    for key, (typ, feature) in TODAY_PROPS.items():
+        at = f"/plugins/plugin-{engine.XFCE_TODAY}/{key}"
+        if feature in have and key in options:
+            put(PANEL, at, typ, options[key])
+        else:
+            reset(PANEL, at)
 
 
 def write_own(panels):
@@ -1024,7 +1251,11 @@ def write_panels(panels, dock, start=None):
     panels, dock = fitted(panels, dock)
     want = {n: p["plugins"] for n, p in enumerate(panels, start=1)}
     rc = docklike_values(dock)
-    restart = want != panels_now() or rc != read_rc(DOCKLIKE)
+    # A plugin of the look's own that changes kind under its id (the pager and caramos-workspaces at 250): xfce4-panel
+    # makes its plugins only when it starts.
+    kinds = {i: kind for p in panels for i, kind, _s in p.get("own", [])}
+    restart = want != panels_now() or rc != read_rc(DOCKLIKE) or any(
+        get(PANEL, f"/plugins/plugin-{i}") not in (None, kind) for i, kind in kinds.items())
     running = live()  # before the desktop starts: written as for a restart, no panel to stop or start
     speeds = motion.bars_written(list(want))  # Hiệu ứng chuyển động Nhẹ or Tắt: autohidden bars show at once
     if restart and running:
@@ -1048,6 +1279,9 @@ def write_panels(panels, dock, start=None):
                 put(PANEL, f"{at}/popdown-speed", "uint", int(speeds[n]))
             if p["background"] == "theme":  # the look's CSS paints the panel window
                 put(PANEL, f"{at}/background-style", "uint", 0)
+            elif isinstance(p["background"], dict):  # a picture: a bar's strip (engine.xfce_strips)
+                put(PANEL, f"{at}/background-image", "string", p["background"]["image"])
+                put(PANEL, f"{at}/background-style", "uint", 2)
             else:
                 put(PANEL, f"{at}/background-style", "uint", 1)
                 put(PANEL, f"{at}/background-rgba", "double", [round(float(v), 4) for v in p["background"]])
@@ -1208,6 +1442,11 @@ def plugin_types(values=None):
         if m:
             out[int(m.group(1))] = m.group(2)
     return out
+
+
+def compositing():
+    """Whether xfwm4 composites, as its setting says in xfconf's files (CaramOS: on): a see-through panel needs it."""
+    return xml_channel("xfwm4").get("/general/use_compositing", "true") != "false"
 
 
 def xml_channel(channel):

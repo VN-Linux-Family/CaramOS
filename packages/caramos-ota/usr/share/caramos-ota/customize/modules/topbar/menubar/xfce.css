@@ -4,7 +4,7 @@
 /*@if HAS_START@*/
 #whiskermenu-1 button,
 #caramos-launcher-1 button {
-  margin: @{ max(1, (height - 22) // 2) }@px 4px;
+  margin: @{ max(1, (height - 22) // 2) + (float if style == 'floating' else 0) }@px 4px;
   padding: 0 8px;
   min-width: 0;
   min-height: 0;
@@ -33,6 +33,25 @@
   color: @fg@;
   font-weight: @{ 'bold' if bold else 'normal' }@;
 }
+/*@if max_titleless@*/
+
+/* "Ẩn thanh tiêu đề khi phóng to": the maximised window's buttons before the name (appname-2, caramos-appname-button
+   nodes, their look below the theme), as on Cinnamon: the bar's text colour, a patch of it when pointed at, closing
+   red. */
+#caramos-appname .caramos-appname-btn {
+  color: @fg@;
+  border-radius: 999px;
+}
+
+#caramos-appname .caramos-appname-btn:hover {
+  background-color: @{ rgba(fg, 0.12) }@;
+}
+
+#caramos-appname .caramos-appname-close:hover {
+  background-color: #e5484d;
+  color: #ffffff;
+}
+/*@end@*/
 
 /*@end@*/
 /*@if HAS_TRAY or HAS_HELP@*/
@@ -43,7 +62,7 @@
 
 #systray-3 button,
 #launcher-6 button {
-  margin: @{ max(1, (height - 22) // 2) }@px 1px;
+  margin: @{ max(1, (height - 22) // 2) + (float if style == 'floating' else 0) }@px 1px;
   padding: 0 4px;
   min-width: 0;
   min-height: 0;
@@ -77,7 +96,7 @@
 
 #caramos-cc-indicator > box,
 #clock-button label {
-  margin: @{ max(1, (height - 22) // 2) }@px 0;
+  margin: @{ max(1, (height - 22) // 2) + (float if style == 'floating' else 0) }@px 0;
   padding: 0 8px;
   border-radius: 6px;
 }
@@ -172,7 +191,7 @@
 /* "Đồng hồ ở giữa thanh": the clock (engine.xfce_center_clock) alone in the middle (engine.XFCE_CLOCK): over the strip, or an island of its
    own as the two others. */
 @MC_BUTTON@ {
-  margin: @{ float if style == 'islands' else 0 }@px 0;
+  margin: @{ float if style != 'strip' else 0 }@px 0;
   padding: 0 @{ height // 4 if style == 'islands' else 8 }@px;
   border-radius: @{ height // 2 if style == 'islands' else 6 }@px;
 /*@if style == 'islands'@*/
@@ -195,6 +214,12 @@
 }
 /*@if MC_KIND == 'caramos-clock'@*/
 
+/* caramos-clock's time as heavy as Cinnamon's clock on this bar (normal), the date of "Ngày và âm lịch" bold as there:
+   the plugin's font for it is below the theme since css-fallback (its own bold before). */
+#caramos-clock-240 .caramos-cc-clock-label {
+  font-weight: @{ 'bold' if MC_LUNAR else 'normal' }@;
+}
+
 /* caramos-clock's lunar date ("Ngày và âm lịch"): lighter than the time, as on Cinnamon; mùng 1 and rằm orange. */
 #caramos-clock-240 .caramos-cc-clock-lunar {
   margin-left: 0;
@@ -209,6 +234,31 @@
 /*@end@*/
 /*@end@*/
 /*@if workspaces_place != 'none'@*/
+/*@if WS_ITEM@*/
+
+/* "Không gian làm việc" with xfce4-caramos-plugin's caramos-workspaces (workspaces-1, in the pager's place,
+   engine.XFCE_PAGER): the plugin draws Cinnamon's switcher itself (at the application's priority before the plugin 2.17.0, below the
+   theme since, css-fallback):
+   dots of its text colour (currentColor), the one in use longer and filled, or numbers in small pills. The look gives
+   it the bar's text colour, and a workspace with no window is dimmer (caramos-ws-empty, on the button: a button node
+   before the plugin 2.17.0, a caramos-ws-button one since). */
+#caramos-workspaces .caramos-ws-mark {
+  color: @{ fg }@;
+}
+
+#caramos-workspaces .caramos-ws-empty:not(:checked) .caramos-ws-mark {
+  opacity: 0.5;
+}
+/*@if CSS_FALLBACK and workspaces != 'dots'@*/
+
+/* The plugin's look below the theme (css-fallback): the number in use filled with the bar's text colour, as on
+   Cinnamon, not the theme's selection colours. Its buttons are caramos-ws-button nodes (class caramos-ws). */
+#caramos-workspaces .caramos-ws:checked .caramos-ws-mark {
+  background-color: @{ fg }@;
+  color: @{ '#1b1b1b' if light(fg) else '#ffffff' }@;
+}
+/*@end@*/
+/*@else@*/
 
 /* "Không gian làm việc": Xfce's pager (engine.XFCE_PAGER) as Cinnamon draws its switcher: dots, the one in use filled
    (not longer: the pager lays its buttons out all as wide as the widest), or numbers in small pills (the look names
@@ -221,13 +271,13 @@
 /*@if workspaces == 'dots'@*/
   min-width: 8px;
   min-height: 8px;
-  margin: @{ max(0, (height - 8) // 2 - 2) }@px 3px;
+  margin: @{ max(0, (height - 8) // 2 - 2) + (float if style == 'floating' else 0) }@px 3px;
   border-radius: 4px;
   background-color: @{ rgba(fg, 0.35) }@;
 /*@else@*/
   min-width: 22px;
   min-height: 18px;
-  margin: @{ max(0, (height - 18) // 2 - 2) }@px 2px;
+  margin: @{ max(0, (height - 18) // 2 - 2) + (float if style == 'floating' else 0) }@px 2px;
   border-radius: 9px;
   background-color: @{ rgba(fg, 0.08) }@;
 /*@end@*/
@@ -257,5 +307,6 @@
 #pager-250 button:checked label {
   color: @{ '#1b1b1b' if light(fg) else '#ffffff' }@;
 }
+/*@end@*/
 /*@end@*/
 /*@end@*/

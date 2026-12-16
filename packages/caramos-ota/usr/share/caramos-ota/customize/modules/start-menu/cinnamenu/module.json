@@ -152,7 +152,12 @@
           }
         }
       ],
-      "xfce": false
+      "xfce": "launcher-3",
+      "xfce_applies": {
+        "xfce_menu": [
+          "launcher"
+        ]
+      }
     },
     {
       "key": "flat",
@@ -163,7 +168,38 @@
       },
       "default": false,
       "advanced": true,
-      "xfce": false
+      "xfce": "launcher-3",
+      "xfce_applies": {
+        "xfce_menu": [
+          "launcher"
+        ]
+      }
+    },
+    {
+      "key": "xfce_menu",
+      "type": "choice",
+      "label": {
+        "vi": "Menu trên Xfce",
+        "en": "Menu on Xfce"
+      },
+      "default": "launcher",
+      "hidden": true,
+      "choices": [
+        {
+          "value": "launcher",
+          "label": {
+            "vi": "Bảng ứng dụng CaramOS (launcher-3)",
+            "en": "CaramOS launcher (launcher-3)"
+          }
+        },
+        {
+          "value": "whisker",
+          "label": {
+            "vi": "Menu Whisker",
+            "en": "Whisker menu"
+          }
+        }
+      ]
     }
   ]
 }

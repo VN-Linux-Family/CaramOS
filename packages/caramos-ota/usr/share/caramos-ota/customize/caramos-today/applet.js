@@ -1,7 +1,7 @@
 // CaramOS looks: "Hôm nay" at the left end of the Windows 11 taskbar, where Windows puts its weather widget.
 // Today's weekday and date, and the lunar date under it (mùng 1 and rằm by name); a click opens the clock's calendar,
 // which shows the lunar month. lunar.js is the lunar block of CaramOS's calendar applet, copied in at apply time.
-// The look's options ("Ngày âm lịch", "Thứ") are in ~/.config/caramos/look/today.json, read when the applet starts.
+// The look's options ("Ngày âm lịch", "Thứ", "Hình trăng") are in ~/.config/caramos/look/today.json, read when the applet starts.
 
 const Applet = imports.ui.applet;
 const AppletManager = imports.ui.appletManager;
@@ -15,7 +15,8 @@ const Lunar = require('./lunar');
 const VI = GLib.get_language_names()[0].startsWith('vi');
 const tr = (vi, en) => (VI ? vi : en);
 
-// {lunar: false, weekday: "short"} from CaramOS Looks; none: the defaults (lunar date shown, weekday in full).
+// {lunar: false, weekday: "short", moon: false} from CaramOS Looks; none: the defaults (lunar date and moon shown,
+// weekday in full).
 function readOptions() {
     try {
         const path = GLib.build_filenamev([GLib.get_user_config_dir(), 'caramos', 'look', 'today.json']);
@@ -42,13 +43,14 @@ class TodayApplet extends Applet.Applet {
     constructor(metadata, orientation, panelHeight, instanceId) {
         super(orientation, panelHeight, instanceId);
         this.actor.add_style_class_name('caramos-today');
-        this._options = Object.assign({ lunar: true, weekday: 'full' }, readOptions());
+        this._options = Object.assign({ lunar: true, weekday: 'full', moon: true }, readOptions());
         this._days = this._options.weekday === 'short' ? SHORT_DAYS : DAYS;
         const box = new St.BoxLayout({ style_class: 'caramos-today-box' });
         // The moon as it is tonight, drawn from the lunar day, where Windows shows the weather.
         const icon = new St.DrawingArea({ style_class: 'caramos-today-moon', width: 22, height: 22 });
         icon.connect('repaint', area => this._drawMoon(area));
         this._moon = icon;
+        icon.visible = this._options.moon !== false;  // "Hình trăng" off: the date alone
         const lines = new St.BoxLayout({ vertical: true });
         this._day = new St.Label({ style_class: 'caramos-today-day' });
         this._lunar = new St.Label({ style_class: 'caramos-today-lunar' });

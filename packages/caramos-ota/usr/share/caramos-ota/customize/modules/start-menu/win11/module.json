@@ -10,6 +10,10 @@
     "vi": "Ô tìm trên cùng, ứng dụng ghim, đề xuất, nút nguồn ở đáy",
     "en": "Search at the top, pinned apps, recommendations, power at the bottom"
   },
+  "description_xfce": {
+    "vi": "Menu Whisker xếp lưới biểu tượng, không có ghim hay đề xuất",
+    "en": "The Whisker menu as a grid of icons, with no pins or recommendations"
+  },
   "hooks": [
     "winstart"
   ],
@@ -37,5 +41,59 @@
       "AVATAR": "#c3c7cc"
     }
   },
-  "css": "style.css"
+  "css": "style.css",
+  "options": [
+    {
+      "key": "pin_rows",
+      "type": "int",
+      "label": {
+        "vi": "Số hàng ứng dụng ghim",
+        "en": "Rows of pinned apps"
+      },
+      "default": 3,
+      "min": 1,
+      "max": 3,
+      "xfce": false
+    },
+    {
+      "key": "recommended",
+      "type": "choice",
+      "label": {
+        "vi": "Mục \"Đề xuất\"",
+        "en": "\"Recommended\""
+      },
+      "default": "6",
+      "xfce": false,
+      "choices": [
+        {
+          "value": "6",
+          "label": {
+            "vi": "6 tệp mở gần đây",
+            "en": "6 recent files"
+          }
+        },
+        {
+          "value": "4",
+          "label": {
+            "vi": "4 tệp",
+            "en": "4 files"
+          }
+        },
+        {
+          "value": "2",
+          "label": {
+            "vi": "2 tệp",
+            "en": "2 files"
+          }
+        },
+        {
+          "value": "0",
+          "label": {
+            "vi": "Ẩn",
+            "en": "Hidden"
+          }
+        }
+      ]
+    }
+  ]
 }

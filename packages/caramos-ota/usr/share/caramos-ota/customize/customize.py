@@ -22,6 +22,7 @@ from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango  # noqa: E4
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import autodark  # noqa: E402
 import download  # noqa: E402
 import engine  # noqa: E402
 import motion  # noqa: E402
@@ -75,6 +76,7 @@ def window_size(screens):
     return min(WINDOW_SIZE[0], width - 48), min(WINDOW_SIZE[1], height - 64)
 LOOK_FILE = ".caramos-look"
 OTHER_PICTURE = "\x00other"  # the value of the "Ảnh khác…" tile on the Hình nền page: never a file's name
+OTHER_SOLID = "\x00solid"  # the value of its "Màu khác…" tile ("Màu trơn")
 KINDS = {"themes": tr("cửa sổ"), "icons": tr("icon và con trỏ chuột")}
 # CaramOS's root helper for "Mọi tài khoản": engine.py system set|clear, with its own polkit message. From a checkout, the
 # engine itself through pkexec.
@@ -362,11 +364,12 @@ class Window(Adw.ApplicationWindow):
             edited = bool(p) and not p.get("restore") and \
                 engine.resolve(self.mods, p["modules"], variant) != engine.resolve(self.mods, a["modules"], variant)
             return {"preset": a.get("preset"), "variant": variant,
-                    "modules": a["modules"], "pins": a.get("pins"), "edited": edited}
+                    "modules": a["modules"], "pins": a.get("pins"), "edited": edited,
+                    "auto": None if a.get("restore") else autodark.settings(engine.CONF)}
         except (OSError, ValueError, KeyError):
             p = self.presets[engine.CLASSIC]
             return {"preset": engine.CLASSIC, "variant": p["variant"], "modules": engine.own_modules(p["modules"]),
-                    "pins": p.get("pins"), "edited": False}
+                    "pins": p.get("pins"), "edited": False, "auto": None}
 
     def _sel(self):
         return engine.resolve(self.mods, self.state["modules"], self.state["variant"])
@@ -484,6 +487,7 @@ class Window(Adw.ApplicationWindow):
         restore = bool(p.get("restore")) and not self.state["edited"]
         return {"schema": 1, "preset": self.state["preset"], "restore": restore, "variant": self.state["variant"],
                 "modules": self._sel(), **({"pins": self.state["pins"]} if self.state.get("pins") else {}),
+                "auto": None if restore else self.state.get("auto"),
                 "follow": [s for s in engine.HAND if s not in self._kept()]}
 
     def _kept(self):
@@ -542,7 +546,8 @@ class Window(Adw.ApplicationWindow):
         picked with no network, engine.missing_parts) come with Áp dụng."""
         active = self._active_record()
         return bool(self.hand) or engine.picture_gone(active) is not None or bool(active.get("missing")) or \
-            not engine.same_on_screen(self.mods, self._data(), active)
+            not engine.same_on_screen(self.mods, self._data(), active) or \
+            self._data()["auto"] != autodark.settings(engine.CONF)
 
     def _sync_buttons(self):
         self.apply_btn.set_sensitive(self.dirty and not self.applying and not self.locked)
@@ -609,8 +614,24 @@ class Window(Adw.ApplicationWindow):
         m = self.mods[slot][chosen["use"]]
         name = pick(m["name"])
         if slot == "wallpaper":
+            if engine.solid_colour(chosen.get("file")):
+                return tr("Màu trơn")
             return "CaramOS" if chosen.get("file") == "caramos" else tr(pathlib.Path(chosen.get("file", "")).stem)
         opts = m.get("options", [])
+        if XFCE and slot in engine.XFCE_NO_STYLES:  # no style to name there: how many tiles of the set are on
+            o = next((o for o in opts if o["type"] == "set"), None)
+            if o:
+                on = [c for c in o["choices"] if c["value"] in (chosen.get(o["key"]) or [])]
+                return tr("Như CaramOS") if len(on) == len(o["choices"]) else \
+                    tr("{on}/{all} ô").format(on=len(on), all=len(o["choices"]))
+        if slot == "today" and chosen["use"] != "none":  # its only words are samples ("Thứ Tư"): on, and how
+            return tr("Có") if chosen.get("lunar", True) else tr("Không âm lịch")
+        if slot == "status" and any(chosen.get(o["key"], o.get("default")) != o.get("default") for o in opts):
+            return tr("Đã chỉnh")  # "Như CaramOS" no more once an option is changed
+        if m.get("summary"):  # the option that names the part (the top bar's style, not where its clock sits)
+            o = next(o for o in opts if o["key"] == m["summary"])
+            value = chosen.get(o["key"], o.get("default"))
+            return next((pick(c["label"]) for c in o["choices"] if c["value"] == value), name)
         if name.lower() != SLOT_INFO[slot][0].lower() and not any(o["type"] == "image" for o in opts):
             return name
         for o in sorted(opts, key=lambda o: o["type"] != "image"):
@@ -722,13 +743,28 @@ class Window(Adw.ApplicationWindow):
         page.add(g)
         g2 = Adw.PreferencesGroup(title=tr("Sáng hay tối"))
         first = None
-        for v, name in (("light", tr("Sáng")), ("dark", tr("Tối"))):
-            check = Gtk.CheckButton(group=first, valign=Gtk.Align.CENTER, active=self.state["variant"] == v)
+        auto = self.state.get("auto")
+        restore = bool(self.presets.get(self.state["preset"] or "", {}).get("restore")) and not self.state["edited"]
+        for v, name in (("light", tr("Sáng")), ("dark", tr("Tối")), ("auto", tr("Tự động"))):
+            on = bool(auto) if v == "auto" else not auto and self.state["variant"] == v
+            check = Gtk.CheckButton(group=first, valign=Gtk.Align.CENTER, active=on)
             first = first or check
             row = Adw.ActionRow(title=name, activatable_widget=check)
             row.add_prefix(check)
+            if v == "auto":
+                # CaramOS cổ điển keeps CaramOS's own light and dark (Control Center), with no hours of its own.
+                row.set_sensitive(not restore)
+                row.set_subtitle(tr("Không dùng với CaramOS cổ điển") if restore else self._auto_line(auto))
             check.connect("toggled", self._pick_variant, v)
             g2.add(row)
+        if auto:
+            for key, title, hours, sun in (("dark", tr("Tối từ"), autodark.DARK_HOURS, tr("Khi mặt trời lặn")),
+                                           ("light", tr("Sáng từ"), autodark.LIGHT_HOURS, tr("Khi mặt trời mọc"))):
+                row = Adw.ComboRow(title=title, model=Gtk.StringList.new([sun if h == autodark.SUN else h
+                                                                           for h in hours]))
+                row.set_selected(hours.index(auto[key]))
+                row.connect("notify::selected", lambda r, _p, k=key, hs=hours: self._pick_hour(k, hs[r.get_selected()]))
+                g2.add(row)
         page.add(g2)
         sel = self._sel()
         g3 = Adw.PreferencesGroup(title=tr("Từng phần đang chọn"),
@@ -751,15 +787,44 @@ class Window(Adw.ApplicationWindow):
         pid = engine.preset_for(stem, self.state["variant"]) or stem
         p = self.presets[pid]
         self.state.update(preset=pid, variant=p["variant"], modules=json.loads(json.dumps(p["modules"])), pins=p.get("pins"))
+        if p.get("restore"):
+            self.state["auto"] = None  # CaramOS cổ điển: CaramOS's own light and dark
+        elif self.state.get("auto"):
+            v = autodark.now_and_next(self.state["auto"])[0]
+            if v != self.state["variant"] and engine.preset_for(stem, v):
+                p = self.presets[engine.preset_for(stem, v)]
+                self.state.update(preset=p["id"], variant=v, modules=json.loads(json.dumps(p["modules"])),
+                                  pins=p.get("pins"))
         self._changed()
         self.state["edited"] = False
         self._refresh_sidebar()
         GLib.idle_add(self._rerender)
 
-    def _pick_variant(self, check, v):
-        if not check.get_active() or self.state["variant"] == v:
+    @staticmethod
+    def _auto_line(auto):
+        """"Hôm nay sáng từ 06:12, tối từ 17:41" (autodark.today)."""
+        light, dark = autodark.today(auto or autodark.DEFAULT)
+        return tr("Hôm nay sáng từ {light}, tối từ {dark}").format(light=light, dark=dark)
+
+    def _pick_hour(self, key, hour):
+        if self.state["auto"].get(key) == hour:
             return
-        self.state.update(engine.with_variant(self.mods, self.state, v))
+        self.state["auto"] = {**self.state["auto"], key: hour}
+        self._pick_variant(None, "auto")
+
+    def _pick_variant(self, check, v):
+        """Sáng, Tối, or "Tự động" (autodark.py): the variant the hour wants now, the other one when it turns."""
+        if check is not None and not check.get_active():
+            return
+        auto = (self.state.get("auto") or dict(autodark.DEFAULT)) if v == "auto" else None
+        was = self.state.get("auto")
+        self.state["auto"] = auto
+        if auto:
+            v = autodark.now_and_next(auto)[0]
+        if self.state["variant"] == v and bool(auto) == bool(was) and check is not None:
+            return
+        if self.state["variant"] != v:
+            self.state.update(engine.with_variant(self.mods, self.state, v))
         edited = self.state["edited"]
         self._changed()
         self.state["edited"] = edited
@@ -771,7 +836,7 @@ class Window(Adw.ApplicationWindow):
         mods = self.mods[slot]
         if any("preview_icons" in m or "preview_cursor" in m for m in mods.values()):
             page.add(self._preview_group(slot, mods, sel["use"]))
-        elif len(mods) > 1:
+        elif len(mods) > 1 and not (XFCE and slot in engine.XFCE_NO_STYLES):
             g = Adw.PreferencesGroup(title=tr("Kiểu"))
             if slot == "topbar" and self._sel()["taskbar"].get("position") == "top":
                 g.set_description(tr("Thanh tác vụ đang ở cạnh trên nên không có Thanh trên. Chọn một Thanh trên thì "
@@ -780,7 +845,9 @@ class Window(Adw.ApplicationWindow):
             for mid, m in mods.items():
                 check = Gtk.CheckButton(group=first, valign=Gtk.Align.CENTER, active=mid == sel["use"])
                 first = first or check
-                row = Adw.ActionRow(title=pick(m["name"]), subtitle=pick(m.get("description", "")),
+                # "description_xfce": what the style is on Xfce, where it is not what its name says (Whisker's grid)
+                about = (XFCE and engine.xfce_description(m)) or m.get("description", "")
+                row = Adw.ActionRow(title=pick(m["name"]), subtitle=pick(about),
                                     activatable_widget=check)
                 row.add_prefix(check)
                 if slot in ("icons", "cursor", "windows"):
@@ -791,13 +858,15 @@ class Window(Adw.ApplicationWindow):
             page.add(g)
         m = mods[sel["use"]]
         # On Xfce neither the options nor the choices marked "xfce": false (engine.xfce_options keeps them at their defaults).
-        opts = [engine.xfce_option(o) if XFCE else o for o in m.get("options", []) if not (XFCE and engine.xfce_off(o))]
+        opts = [engine.xfce_option(o) if XFCE else o for o in m.get("options", [])
+                if not (XFCE and engine.xfce_off(o)) and not o.get("hidden")]  # "hidden": a preset's alone
         basic = [o for o in opts if not o.get("advanced")]
         adv = [o for o in opts if o.get("advanced")]
         if basic:
-            g = Adw.PreferencesGroup(title=tr("Tùy chỉnh") if len(mods) > 1 else "")
+            styles = len(mods) > 1 and not (XFCE and slot in engine.XFCE_NO_STYLES)
+            g = Adw.PreferencesGroup(title=tr("Tùy chỉnh") if styles else "")
             for o in basic:
-                g.add(self._option_row(slot, o, sel[o["key"]]))
+                g.add(self._applying(self._option_row(slot, o, sel[o["key"]]), o, opts, sel))
             page.add(g)
         if slot == "windows":
             page.add(self._motion_group())
@@ -806,7 +875,7 @@ class Window(Adw.ApplicationWindow):
             g = Adw.PreferencesGroup()
             exp = Adw.ExpanderRow(title=tr("Nâng cao"))
             for o in adv:
-                exp.add_row(self._option_row(slot, o, sel[o["key"]]))
+                exp.add_row(self._applying(self._option_row(slot, o, sel[o["key"]]), o, opts, sel))
             if own_logo:
                 exp.add_row(self._own_logo_row())
             g.add(exp)
@@ -943,8 +1012,51 @@ class Window(Adw.ApplicationWindow):
         GLib.idle_add(self._rerender)
 
     def _set(self, slot, key, value):
-        self.state["modules"].setdefault(slot, {"use": self._sel()[slot]["use"]})[key] = value
+        before = self._sel()[slot]
+        chosen = self.state["modules"].setdefault(slot, {"use": before["use"]})
+        chosen[key] = value
+        # An option whose default follows this one ("default_by": Số cột, 5 for a grid, 1 for a list): still at the
+        # default it had, it takes the new one; one picked by hand stays.
+        follow = False
+        for o in self.mods[slot][before["use"]].get("options", []):
+            by = o.get("default_by", {}).get(key)
+            if by is None:
+                continue
+            was, now = by.get(before.get(key), o["default"]), by.get(value, o["default"])
+            if before.get(o["key"]) == was and was != now:
+                chosen[o["key"]] = now
+                follow = True
         self._changed()
+        # an option whose default follows this one, or one that applies only with some of its values
+        if follow or any(key in o.get("applies", {}) for o in self.mods[slot][before["use"]].get("options", [])):
+            GLib.idle_add(lambda: self._rerender() and False)
+
+    @staticmethod
+    def _applying(row, o, opts, sel):
+        """row, greyed out with what it needs when the option does not apply to the part as it is now
+        (engine.not_applying: "Bo góc" of the top bar only for "Một dải nổi"); the page is drawn again when that
+        changes (_set)."""
+        if XFCE and engine.not_applying({"applies": o.get("xfce_applies", {})}, sel):
+            row.set_visible(False)  # "xfce_applies": not on Xfce with this (Whisker for CaramOS cổ điển's menu)
+            return row
+        unmet = engine.not_applying(o, sel)
+        if not unmet:
+            return row
+        by = {x["key"]: x for x in opts}
+        needs = []
+        for key, values in unmet.items():
+            x = by.get(key)
+            if x is None:
+                continue
+            names = [pick(c["label"]) for c in x.get("choices", []) if c["value"] in values]
+            needs.append(f'{pick(x["label"])}: {", ".join(names)}')
+        row.set_sensitive(False)
+        text = tr("Chỉ dùng khi chọn {needs}").format(needs="; ".join(needs)) if needs else ""
+        if text and hasattr(row, "set_subtitle"):
+            row.set_subtitle(text)
+        elif text:
+            row.set_tooltip_text(text)
+        return row
 
     def _option_row(self, slot, o, value):
         t = o["type"]
@@ -1004,7 +1116,43 @@ class Window(Adw.ApplicationWindow):
             return self._image_row(slot, o, value)
         if t == "set":
             return self._set_row(slot, o, value)
+        if t == "text":
+            return self._text_row(slot, o, value)
         return Adw.ActionRow(title=title, subtitle=str(value))
+
+    def _text_row(self, slot, o, value):
+        """An option of kind "text": one line, taken with Enter or the row's tick. "check": "strftime" (a clock
+        format): the time it gives shows after it, and one GLib cannot read is refused (the row turns red), so the
+        clock is never blank."""
+        row = Adw.EntryRow(title=pick(o["label"]), text=str(value), show_apply_button=True)
+        if o.get("description"):
+            row.set_tooltip_text(pick(o["description"]))
+        shown = Gtk.Label(css_classes=["dim-label"], valign=Gtk.Align.CENTER)
+        clock = o.get("check") == "strftime"
+        if clock:
+            row.add_suffix(shown)
+
+        def good(text):
+            text = text.strip()
+            if not text and o.get("empty"):  # "empty": an empty row is a value of its own (Lời nhắn: none)
+                return True
+            return bool(text) and len(text) <= o.get("max", 80) and (not clock or engine.strftime_ok(text))
+
+        def changed(r):
+            text = r.get_text()
+            ok = good(text)
+            (r.remove_css_class if ok else r.add_css_class)("error")
+            r.set_show_apply_button(ok)  # nothing to take
+            if clock:
+                shown.set_label(GLib.DateTime.new_now_local().format(text.strip()) or "" if ok else tr("Không đọc được"))
+
+        def applied(r):
+            if good(r.get_text()):
+                self._set(slot, o["key"], r.get_text().strip())
+        row.connect("changed", changed)
+        row.connect("apply", applied)
+        changed(row)
+        return row
 
     def _set_row(self, slot, o, value):
         """An option of kind "set": a list of things, each with its switch (the Control Center's tiles); the value is
@@ -1213,26 +1361,77 @@ class Window(Adw.ApplicationWindow):
             frames.append(self._picture_tile(f, shown, f.name, f.name == value))
         if isinstance(value, str) and value.startswith("/"):  # a picture of the user's own, picked with "Ảnh khác…"
             frames.append(self._picture_tile(pathlib.Path(value), pathlib.Path(value).stem, value, True))
-        frames = [f for f in frames if f]
         other = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, css_classes=["thumb-frame"])
         tile = Gtk.Box(css_classes=["other-picture"], width_request=200, height_request=113, halign=Gtk.Align.CENTER)
         tile.append(Gtk.Image(icon_name="folder-pictures-symbolic", pixel_size=32, hexpand=True))
         other.append(tile)
         other.append(Gtk.Label(label=tr("Ảnh khác…"), css_classes=["caption"]))
         frames.append((other, OTHER_PICTURE, tr("Ảnh khác…"), False))
+        # "Màu trơn": a few colours, the one picked with "Màu khác…" after them
+        names = {"solid:#2f4a3a": tr("Xanh rêu"), "solid:#1f2a38": tr("Xanh đêm"), "solid:#2b2b2b": tr("Xám than"),
+                 "solid:#d9dee2": tr("Xám sương"), "solid:#e9e4d8": tr("Kem")}
+        for v in engine.SOLIDS:
+            frames.append(self._colour_tile(v, names.get(v, engine.solid_colour(v)), v == value))
+        if engine.solid_colour(value) and value not in engine.SOLIDS:
+            frames.append(self._colour_tile(value, engine.solid_colour(value), True))
+        more = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, css_classes=["thumb-frame"])
+        tile = Gtk.Box(css_classes=["other-picture"], width_request=200, height_request=113, halign=Gtk.Align.CENTER)
+        tile.append(Gtk.Image(icon_name="color-select-symbolic", pixel_size=32, hexpand=True))
+        more.append(tile)
+        more.append(Gtk.Label(label=tr("Màu khác…"), css_classes=["caption"]))
+        frames.append((more, OTHER_SOLID, tr("Màu khác…"), False))
+        frames = [f for f in frames if f]
 
         def picked(v):
-            if v == OTHER_PICTURE:
+            if v in (OTHER_PICTURE, OTHER_SOLID):
                 at = 0
-                while flow.get_child_at_index(at).pick_value != OTHER_PICTURE:
+                while flow.get_child_at_index(at).pick_value != v:
                     at += 1
-                self._choose_picture(slot, o["key"], tiles, at)  # before "Ảnh khác…", which stays last
+                if v == OTHER_SOLID:
+                    self._choose_colour(slot, o["key"], tiles, at)  # before "Màu khác…"
+                else:
+                    self._choose_picture(slot, o["key"], tiles, at)  # before "Ảnh khác…", which stays last
             else:
                 self._set(slot, o["key"], v)
         tiles = pick_flow(flow, frames, picked)
         box.append(flow)
         row.set_child(box)
         return row
+
+    @staticmethod
+    def _colour_tile(value, shown, picked):
+        """A "Màu trơn" tile for pick_flow: the colour, as big as a picture's tile, with its name under it."""
+        rgba = Gdk.RGBA()
+        if not rgba.parse(engine.solid_colour(value) or ""):
+            return None
+        pb = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, False, 8, 200, 113)
+        pb.fill((round(rgba.red * 255) << 24) | (round(rgba.green * 255) << 16) | (round(rgba.blue * 255) << 8) | 255)
+        pic = Gtk.Picture.new_for_paintable(Gdk.Texture.new_for_pixbuf(pb))
+        pic.add_css_class("thumb")
+        pic.set_size_request(200, 113)
+        frame = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, css_classes=["thumb-frame"])
+        frame.append(pic)
+        frame.append(Gtk.Label(label=shown, css_classes=["caption"]))
+        return frame, value, shown, picked
+
+    def _choose_colour(self, slot, key, tiles, at):
+        """"Màu khác…": any colour for "Màu trơn"; its tile goes at `at`, before "Màu khác…"."""
+        add, show = tiles
+        dialog = Gtk.ColorDialog(title=tr("Chọn màu làm hình nền"), modal=True, with_alpha=False)
+
+        def chosen(d, result):
+            try:
+                rgba = d.choose_rgba_finish(result)
+            except GLib.Error:
+                show(self._sel()[slot][key])  # closed without a colour: the tile picked before
+                return
+            hexa = "#{:02x}{:02x}{:02x}".format(*(round(c * 255) for c in (rgba.red, rgba.green, rgba.blue)))
+            value = "solid:" + hexa
+            tile = self._colour_tile(value, hexa, True)
+            add(*tile[:3], position=at)
+            show(value)
+            self._set(slot, key, value)
+        dialog.choose_rgba(self, None, None, chosen)
 
     @staticmethod
     def _picture_tile(path, shown, value, picked):

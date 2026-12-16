@@ -8,6 +8,9 @@ Pillow. Make them when a look is applied, never at login: a warm cache costs one
 
     processed(path, blur=0, dim=0, size=None) -> the picture to show (path itself when nothing changes it)
     region(path, screen_size, rect, blur=0, tint=None, fit="zoom") -> the piece of the screen's wallpaper under rect
+    solid(colour) -> a plain picture of that colour ("Màu trơn")
+    strip(svg, width, edge) -> a bar's strip as xfce4-panel paints it under the bar, its middle column and ends
+
 
 Both return None when the source cannot be read or Pillow is missing: the caller keeps the plain picture then.
 """
@@ -92,10 +95,47 @@ def _effects(img, blur, dim, tint=None):
     return img
 
 
-def processed(path, blur=0, dim=0, size=None, height=None):
+def solid(colour):
+    """A plain picture of one colour ("#rrggbb", Hình nền's "Màu trơn"): a small PNG in CACHE, which every way of
+    placing a wallpaper fills the screen with. -> its path, None when it cannot be made (no Pillow)."""
+    out = CACHE / f"solid-{colour.lstrip('#').lower()}.png"
+    if out.is_file():
+        return out
+    try:
+        from PIL import Image
+        _save(Image.new("RGB", (64, 36), colour), out, "PNG")
+    except (ImportError, OSError, ValueError):
+        return None
+    return out
+
+
+def pad_dim(lightness):
+    """How dark Launchpad's layer over the blurred wallpaper is (%), by the picture's mean lightness (0-1): 30 on a dark
+    or middling picture, up to 55 on a light one, as launchpad.js's dimForLightness."""
+    light = max(0.0, min(1.0, (lightness - 0.45) / 0.45))
+    return round((0.30 + 0.25 * light) * 100)
+
+
+def launchpad(path):
+    """Launchpad's backdrop on Xfce (xfce4-caramos-plugin's pad-background): the wallpaper path blurred as the release
+    set's blur/ copies are (36 px at 720 high) and dimmed as launchpad.js dims them. -> a JPEG in CACHE, None when it
+    cannot be made."""
+    try:
+        from PIL import Image
+        with Image.open(path) as im:
+            small = im.convert("RGB").resize((16, 16))
+        px = list(small.getdata())
+    except (ImportError, OSError, ValueError):
+        return None
+    lightness = sum(0.2126 * r + 0.7152 * g + 0.0722 * b for r, g, b in px) / len(px) / 255
+    return processed(path, blur=36, dim=pad_dim(lightness), height=720, kind="pad")
+
+
+def processed(path, blur=0, dim=0, size=None, height=None, kind="wall"):
     """The wallpaper path with a Gaussian blur of radius blur (px, at the size made) and dim (0-100 %, towards black);
     size (w, h): made at that size first ("zoom"); height: made that high first, its shape kept (a blurred picture
-    needs no 4K, and blurring it is quicker). -> a JPEG in CACHE, path itself when nothing changes it, None when it
+    needs no 4K, and blurring it is quicker). kind: the name's first word; only the newest picture of a kind is kept
+    for a source, so the desktop's ("wall") and Launchpad's ("pad") do not take each other's place. -> a JPEG in CACHE, path itself when nothing changes it, None when it
     cannot be made."""
     if not blur and not dim and not size and not height:
         return pathlib.Path(path)
@@ -103,7 +143,7 @@ def processed(path, blur=0, dim=0, size=None, height=None):
         source = _source_key(path)
     except OSError:
         return None
-    name, prefix = _name("wall", source, blur, dim, tuple(size) if size else None, *([height] if height else []),
+    name, prefix = _name(kind, source, blur, dim, tuple(size) if size else None, *([height] if height else []),
                          ext="jpg")
     out = CACHE / name
     if out.is_file():
@@ -151,6 +191,78 @@ def region(path, screen_size, rect, blur=0, tint=None, fit="zoom"):
     except (ImportError, OSError, ValueError):
         return None
     return out
+
+
+def _svg_image(svg):
+    """The SVG text svg drawn at its own size, as a Pillow RGBA image (GdkPixbuf's SVG loader, librsvg: the drawings
+    Cinnamon shows are drawn by the same library). None when it cannot be drawn."""
+    try:
+        import gi
+        gi.require_version("GdkPixbuf", "2.0")
+        from gi.repository import GdkPixbuf, GLib
+        from PIL import Image
+    except (ImportError, ValueError):
+        return None
+    try:
+        loader = GdkPixbuf.PixbufLoader.new_with_type("svg")
+        loader.write(svg.encode())
+        loader.close()
+        pb = loader.get_pixbuf()
+        if pb is None or not pb.get_has_alpha():
+            return None
+        return Image.frombuffer("RGBA", (pb.get_width(), pb.get_height()), pb.read_pixel_bytes().get_data(), "raw",
+                                "RGBA", pb.get_rowstride(), 1).copy()
+    except (GLib.Error, ValueError, TypeError):
+        return None
+
+
+STRIP_END = 480  # px of a strip's end pictures: wider than a plugin at an end of a bar
+
+
+def strip(svg, width, edge):
+    """A bar's strip as xfce4-panel paints it under the whole bar (its background image): the drawing svg (a strip
+    cut in nine, as Cinnamon's border-image shows it: as high as the bar, edge px at each end that keep their width)
+    stretched to width px, the middle repeated. -> {"full": that picture (without width: the one made last, None
+    if none), "column":
+    the middle column 1 px wide, "left", "right": its ends, STRIP_END px wide}, PNGs in CACHE, for the plugins in a
+    window of their own, which paint the strip under them themselves (engine.xfce_strips); None when the drawing
+    cannot be made."""
+    name, _prefix = _name("strip", ("strip", svg), edge, ext="png")
+    out = {k: CACHE / f"{k}-{name}" for k in ("column", "left", "right")}
+    if width:
+        out["full"] = CACHE / f"full{int(width)}-{name}"
+    if all(f.is_file() for f in out.values()):
+        return {"full": out.pop("full", None) or _last_full(name), **out}
+    img = _svg_image(svg)
+    if img is None:
+        return None
+    try:
+        from PIL import Image
+        w, h = img.size
+        edge = max(0, min(int(edge), (w - 1) // 2))
+        mid = img.crop((w // 2, 0, w // 2 + 1, h))
+
+        def stretched(width):
+            pic = Image.new("RGBA", (width, h), (0, 0, 0, 0))
+            pic.paste(mid.resize((max(1, width - 2 * edge), h), Image.NEAREST), (edge, 0))
+            pic.paste(img.crop((0, 0, edge, h)), (0, 0))
+            pic.paste(img.crop((w - edge, 0, w, h)), (width - edge, 0))
+            return pic
+        _save(mid, out["column"], "PNG")
+        end = stretched(2 * STRIP_END)
+        _save(end.crop((0, 0, STRIP_END, h)), out["left"], "PNG")
+        _save(end.crop((STRIP_END, 0, 2 * STRIP_END, h)), out["right"], "PNG")
+        if width:
+            _save(stretched(int(width)), out["full"], "PNG")
+    except (ImportError, OSError, ValueError):
+        return None
+    return {"full": out.pop("full", None) or _last_full(name), **out}
+
+
+def _last_full(name):
+    """The whole strip made last for name, at the width of the screen then (no display now: before the desktop)."""
+    made = sorted(CACHE.glob(f"full*-{name}"), key=lambda f: f.stat().st_mtime)
+    return made[-1] if made else None
 
 
 def prune(keep=()):

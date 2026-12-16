@@ -36,7 +36,7 @@ const CHUNK = 4;
 // written by the engine (apply.LN_OPTIONS) with those not at their default only, read when the launcher is made
 // (applying a look reloads the menu). The transparency is in the stylesheet.
 const OPTIONS = GLib.build_filenamev([GLib.get_home_dir(), '.config', 'caramos', 'look', 'launcher.json']);
-const DEFAULTS = {view: 'grid', columns: 5, 'icon-size': null, place: 'corner', size: 'normal', 'show-recent': true,
+const DEFAULTS = {view: 'grid', 'icon-size': null, place: 'corner', size: 'normal', 'show-recent': true,
                   groups: 'folders'};
 
 function readOptions() {
@@ -46,7 +46,7 @@ function readOptions() {
         if (ok) Object.assign(o, JSON.parse(imports.byteArray.toString(bytes)));
     } catch (e) { /* none: the launcher as it was */ }
     if (!['grid', 'list'].includes(o.view)) o.view = 'grid';
-    if (!(o.columns >= 1 && o.columns <= 8)) o.columns = 5;
+    if (!(o.columns >= 1 && o.columns <= 8)) o.columns = o.view === 'list' ? 1 : 5;  // a list: one column
     if (![0, 16, 24, 32, 48, 64].includes(o['icon-size'])) o['icon-size'] = null;
     if (o['icon-size'] === 0 && o.view !== 'list') o['icon-size'] = null;  // no icon only in a list
     if (!['folders', 'sidebar', 'flat'].includes(o.groups)) o.groups = 'folders';

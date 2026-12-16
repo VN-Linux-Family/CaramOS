@@ -46,6 +46,13 @@
             "vi": "Rất lớn (48)",
             "en": "Extra large (48)"
           }
+        },
+        {
+          "value": "64",
+          "label": {
+            "vi": "Cực lớn (64)",
+            "en": "Huge (64)"
+          }
         }
       ]
     }

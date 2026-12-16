@@ -122,6 +122,12 @@ SPIN = CONF / "start-spin"  # the Start logo turns on hover (the extension reads
 # "Ứng dụng trên thanh" off (gap doc 13.1): the look has no window list, so a bar without one is not broken (broken(),
 # xfce.bars_broken() and the extension read it).
 NO_TASKS = CONF / "no-tasks"
+# "Thẻ nhỏ báo thông báo mới" (status notify_summary) on Cinnamon: the extension shows its card while this is there, with
+# the words and whether the look is dark (notify_summary()).
+NOTIFY_SUMMARY = CONF / "notify-summary"
+# "Ẩn thanh tiêu đề khi phóng to" (topbar max_titleless) on Cinnamon: while this is there, the extension takes the title
+# bar from maximised windows and the top bar's app name shows their buttons (max_titleless()).
+TITLELESS = CONF / "titleless"
 CARAMOS_LOGO = "/usr/share/pixmaps/caramos-logo.png"  # CaramOS's own Start logo: a khế too, it turns as well
 OWN_LOGO = HOME / ".local/share/caramos/look"  # logo-custom-<hash>.png: the person's own Start logo (Ảnh của bạn)
 OWN_LOGO_MAX = 1 << 20  # bytes of the picture they pick (design 7.9)
@@ -250,14 +256,31 @@ def own_wallpaper_in(path, dark):
     return other if other and other.exists() else path
 
 
+# "Màu trơn" (Hình nền): a wallpaper of one colour, kept as "solid:#rrggbb" in the look (a .caramos-look carries it).
+SOLID = re.compile(r"solid:#[0-9a-f]{6}")
+# The colours offered (the chooser's tiles, named there); "Màu khác…" picks any other.
+SOLIDS = ["solid:#2f4a3a", "solid:#1f2a38", "solid:#2b2b2b", "solid:#d9dee2", "solid:#e9e4d8"]
+
+
+def solid_colour(value):
+    """"#rrggbb" of a "Màu trơn" value, None for a picture."""
+    return value[len("solid:"):] if isinstance(value, str) and SOLID.fullmatch(value) else None
+
+
 def for_mode(sel, variant):
     """sel with "Ảnh khi dùng chế độ tối" (Hình nền) in place of the picture in dark mode: the rest of the look reads
-    sel["wallpaper"]["file"] only. A picture of the user's own that is gone counts as none."""
+    sel["wallpaper"]["file"] only. A picture of the user's own that is gone counts as none. "Màu trơn": the plain
+    picture of that colour (wallimg.solid), as a picture of the user's own; CaramOS's own when it cannot be made."""
     wp = sel.get("wallpaper") or {}
     dark = str(wp.get("dark_file") or "")
-    if variant != "dark" or not dark or (dark.startswith("/") and not own_picture(dark)):
-        return sel
-    return {**sel, "wallpaper": {**wp, "file": dark}}
+    if not (variant != "dark" or not dark or (dark.startswith("/") and not own_picture(dark))):
+        sel = {**sel, "wallpaper": {**wp, "file": dark}}
+    colour = solid_colour(sel.get("wallpaper", {}).get("file"))
+    if colour:
+        import wallimg
+        made = wallimg.solid(colour)
+        sel = {**sel, "wallpaper": {**sel["wallpaper"], "file": str(made) if made else "caramos"}}
+    return sel
 
 
 def wallpaper_path(sel, orig, variant=None):
@@ -346,6 +369,21 @@ def swatches(o, variant):
     return {name: pair[tone] for name, pair in SWATCHES.items()}
 
 
+# What GLib.DateTime.format (Cinnamon's clock, xfce4-caramos-plugin's) takes: a conversion it does not know, or a "%" at
+# the end, makes it give nothing, and the clock would be blank. "Cách hiện tự gõ" (Đồng hồ) is checked against this.
+STRFTIME = re.compile(r"(?:[^%\x00-\x1f\x7f]|%[-_0^#]?[OE]?[aAbBcCdeFgGhHIjklmMnpPrRsStTuVwxXyYzZ%]|%:{1,3}z)*")
+
+
+def strftime_ok(text):
+    """True for a clock format GLib takes: known conversions only, no control character."""
+    return isinstance(text, str) and STRFTIME.fullmatch(text) is not None
+
+
+def clock_format(c):
+    """The format of the look's "Cách hiện" (Đồng hồ): "Tự gõ" is its "Cách hiện tự gõ"."""
+    return c.get("custom") or "%H:%M" if c["format"] == "custom" else c["format"]
+
+
 def clean(o, value, variant):
     """The option's value, or its default when the value is missing or out of place."""
     default = by_variant(o["default"], variant)
@@ -372,12 +410,21 @@ def clean(o, value, variant):
             v = str(value)
             if v == "":  # "Như ảnh trên": the picture of the option before it
                 return v if o.get("same") else default
+            if v.startswith("solid:"):  # "Màu trơn"
+                return v.lower() if SOLID.fullmatch(v.lower()) else default
             if "/" not in v:
                 return v
             return v if own_picture(v) else default
         if t == "image":
             value = next((c["value"] for c in o["choices"] if value in c.get("was", ())), value)
             return value if value in [c["value"] for c in o["choices"]] else default
+        if t == "text":  # one line, at most "max" long; "check": "strftime" a clock format GLib takes
+            v = str(value).strip()
+            if not v and o.get("empty"):  # "empty": nothing is a value of its own (Lời nhắn: none)
+                return ""
+            if not v or len(v) > o.get("max", 80) or any(ord(ch) < 0x20 or ord(ch) == 0x7f for ch in v):
+                return default
+            return v if o.get("check") != "strftime" or strftime_ok(v) else default
         if t == "set":  # the choices switched on, in their order; a list only
             if not isinstance(value, list):
                 return default
@@ -397,6 +444,11 @@ def resolve(mods, chosen, variant):
             mid = next(iter(mods[slot]))
         m = mods[slot][mid]
         out[slot] = {"use": mid, **{o["key"]: clean(o, want.get(o["key"]), variant) for o in m.get("options", [])}}
+        for o in m.get("options", []):  # "default_by": {option: {value: default}}, a default that follows another
+            if o.get("default_by") and o["key"] not in want:
+                by = {k: v[out[slot][k]] for k, v in o["default_by"].items() if out[slot].get(k) in v}
+                if by:
+                    out[slot][o["key"]] = clean({**o, "default": next(iter(by.values()))}, None, variant)
     # Cinnamon has one panel an edge: a taskbar on top ("Vị trí") takes the top bar's place. The top bar it took waits
     # in the top bar's "under" (active.json keeps it), back with the taskbar at the bottom.
     under = (chosen.get("topbar") or {}).get("under")
@@ -596,7 +648,194 @@ def compose(mods, sel, variant, build=True, labels=None):
             css_parts.append(f"/* ===== {slot}: {m['id']} ===== */\n{css}")
         if "gtk" in m:
             gtk_parts.append(render((m["dir"] / m["gtk"]).read_text(encoding="utf-8"), env, f"{slot}/{m['id']}/gtk"))
+    if right_split_css(mods, sel, variant):  # after the bars' own, so it paints over their islands and pills
+        css_parts.append(over_theme(right_split_css(mods, sel, variant)))
     return "\n".join(css_parts), "\n".join(gtk_parts)
+
+
+# A bar's strip on Xfce (a module's "xfce": {"strip"}: "Cách mép màn hình", "Nhấn góc", "Một dải nổi"): Cinnamon draws
+# it with the module's drawing cut in nine (border-image), which xfce4-panel does not draw. xfce4-panel paints a picture
+# under the whole panel (background-style 2) instead, here that drawing stretched to the screen's width
+# (wallimg.strip). The plugins that run in a window of their own (wrapper-2.0) get that picture too, but from their own
+# left edge: XFCE_WRAPPER_PLAIN, in the look's ~/.config/gtk-3.0/gtk.css (the wrapper's CSS is above the theme's), takes
+# it away, and the theme layer paints the strip under them (XFCE_STRIP_UNDER; their window is see-through, the panel
+# paints nothing under it): its middle column repeated, or at an end of the bar that end, from the bar's edge.
+XFCE_WRAPPER_PLAIN = "\n/* The plugins in a window of their own: no strip from their own left edge (engine.xfce_strips) */\n" \
+    "#XfcePanelWindowWrapper { background-image: none; }\n"
+XFCE_STRIP_UNDER = """#{name} > * {{
+  background-color: transparent;
+  background-image: url("file://{picture}");
+  background-repeat: {repeat};
+  background-position: {where} top;
+}}
+"""
+# The button of a plugin that may sit at an end of a bar, which the strip's inset moves in (xfce_strip_css).
+XFCE_STRIP_ENDS = {1: "#whiskermenu-1 button,\n#caramos-launcher-1 button", 6: "#launcher-6 button",
+                   15: "#caramos-show-desktop", 5: "#caramos-cc-indicator > box",
+                   270: "#caramos-today-270 button,\n#caramos-today-270 caramos-today-button"}  # XFCE_TODAY
+# The plugins that run in a window of their own (X-XFCE-Internal=false), by the ids the looks give them; the Start
+# button is one when it is Whisker's (xfce_look's "launcher": caramos-launcher otherwise).
+XFCE_EXTERNAL = {2: "docklike", 3: "systray"}
+
+
+def xfce_strip_spec(mods, sel, variant, slot):
+    """(the module's strip drawing, its ends' width in px, how far in from the screen's edge it starts: "inset", its
+    Start button's margins and colour when pointed at: "start" {"v", "h", "left", "hover"}) when its "xfce": {"strip"}
+    is on for the options picked ("when"; "set" gives options their value for this drawing only), else None."""
+    m = mods[slot][sel[slot]["use"]]
+    spec = m.get("xfce", {}).get("strip")
+    if not spec:
+        return None
+    theme = mods["windows"][sel["windows"]["use"]]
+    env = {"VARIANT": variant, "THEMEDIR": str(theme_dir(theme["set"][variant]["theme"])), **theme["palette"][variant],
+           **by_variant(m.get("vars", {}), variant), **xfce_options(m, sel[slot], variant)}
+    env.pop("use", None)
+    if not Expr(env).eval(spec["when"]):
+        return None
+    env.update({k: Expr(env).eval(v) for k, v in spec.get("set", {}).items()})
+    svg = render((m["dir"] / spec["svg"]).read_text(encoding="utf-8"), env, f"{slot}/{m['id']}/strip")
+    start = {k: Expr(env).eval(v) for k, v in spec.get("start", {}).items()}
+    return svg, int(Expr(env).eval(spec["edge"])), int(Expr(env).eval(spec.get("inset", "0"))), start
+
+
+def xfce_external(sel):
+    """{plugin id: its widget's name} of the look's plugins that run in a window of their own."""
+    whisker = not (sel["start-menu"]["use"] == "launcher" or launchpad_xfce(sel, None) or cinnamenu_xfce(sel))
+    return {**{i: f"{kind}-{i}" for i, kind in XFCE_EXTERNAL.items()},
+            **({XFCE_ITEMS["start"]: f"whiskermenu-{XFCE_ITEMS['start']}"} if whisker else {})}
+
+
+def xfce_strips(mods, sel, variant, panels, width=None):
+    """{index in panels: wallimg.strip()'s pictures} for each bar that shows a strip on Xfce (xfce_strip_spec), the
+    whole one width px wide (None: without it). None without xfwm4's compositor: the panel's see-through edges would
+    be black, the bars stay as they are without the options."""
+    import wallimg
+    import xfce
+    out = {}
+    if not xfce.compositing():
+        return out
+    for n, p in enumerate(panels):
+        if p["length"] != 100 or p.get("struts") is False:
+            continue
+        spec = xfce_strip_spec(mods, sel, variant, p["slot"])
+        made = spec and wallimg.strip(spec[0], width, spec[1])
+        if made:
+            out[n] = {**made, "inset": spec[2], "start": spec[3]}
+    return out
+
+
+def xfce_user_gtk(gtk, look):
+    """The look's ~/.config/gtk-3.0/gtk.css on Xfce (apply.user_gtk): its GTK CSS, and XFCE_WRAPPER_PLAIN while a bar
+    shows a strip. One line that never changes with the colours: open apps read the file again only when a strip
+    comes or goes."""
+    import apply
+    return apply.MARK + "\n" + gtk + (XFCE_WRAPPER_PLAIN if look.get("strips") else "")
+
+
+def xfce_strip_panels(mods, sel, variant, panels):
+    """panels with the strip as the background of those that show one (xfce_strips): {"image": the picture as wide
+    as the screen}."""
+    import xfce
+    made = xfce_strips(mods, sel, variant, panels, xfce.screen_width())
+    return [{**p, "background": {"image": str(made[n]["full"])}} if made.get(n, {}).get("full") else p
+            for n, p in enumerate(panels)]
+
+
+# docklike draws its marks at the panel's edge, below a strip off the screen's edge: there the look draws them in CSS
+# instead (xfce_strip_css), inside the button's tile; docklike's are off (xfce_look's "dock").
+XFCE_MARK = '<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="3"><rect width="{w}" height="3" rx="1.5" ' \
+    'fill="{colour}"/></svg>'
+XFCE_MARK_WIDTH = {"pill": 14, "dot": 4, "arrow": 4}
+
+
+def xfce_dock_marks(mods, sel, variant, panels):
+    """{"active", "open": (the drawing of docklike's mark, its width)} when the look draws them (a strip off the screen's edge
+    holds the dock), else None."""
+    made = xfce_strips(mods, sel, variant, panels)
+    if not any(made[n]["inset"] and XFCE_ITEMS["tasks"] in panels[n]["plugins"] for n in made):
+        return None
+    import wallimg
+    palette = mods["windows"][sel["windows"]["use"]]["palette"][variant]
+    marks = {"indicator": sel["taskbar"].get("indicator", "dot"), "color": palette["ACCENT"],
+             "inactive": palette["SUBTEXT"], **xfce_marks(mods["taskbar"][sel["taskbar"]["use"]], sel["taskbar"])}
+    out = {}
+    for key, style, colour in (("active", marks["indicator"], marks["color"]),
+                               ("open", marks.get("inactive_indicator", marks["indicator"]), marks["inactive"])):
+        if style not in XFCE_MARK_WIDTH:
+            continue
+        svg = XFCE_MARK.format(w=XFCE_MARK_WIDTH[style], colour=colour)
+        import hashlib
+        f = wallimg.CACHE / f"mark-{hashlib.sha256(svg.encode()).hexdigest()[:12]}.svg"
+        if not f.is_file():
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(svg, encoding="utf-8")
+        out[key] = f, XFCE_MARK_WIDTH[style]
+    return out
+
+
+def xfce_strip_start(made, where, picture, repeat):
+    """Whisker's button on a strip (made: xfce_strips()'s): Whisker has no box of its own round its button, so the
+    button paints the strip under the whole plugin. Its margins become a see-through border the strip is painted
+    under; its patch when pointed at is a layer over the strip, inside that border."""
+    s = made["start"]
+    v, h = int(s.get("v", 0)), int(s.get("h", 0))
+    left = made["inset"] + 4 if where == "left" and made["inset"] else int(s.get("left", h))
+    right = made["inset"] + 4 if where == "right" and made["inset"] else h
+    under = f'url("file://{picture}")'
+    return f"""#whiskermenu-1 button {{
+  margin: 0;
+  border: {v}px solid transparent;
+  border-left-width: {left}px;
+  border-right-width: {right}px;
+  border-radius: 0;
+  background-color: transparent;
+  background-image: {under};
+  background-clip: border-box;
+  background-origin: border-box;
+  background-repeat: {repeat};
+  background-position: {where or "left"} top;
+}}
+
+#whiskermenu-1 button:hover,
+#whiskermenu-1 button:checked {{
+  background-color: transparent;
+  background-image: linear-gradient({s.get("hover", "transparent")}, {s.get("hover", "transparent")}), {under};
+  background-clip: padding-box, border-box;
+  background-origin: padding-box, border-box;
+  background-repeat: no-repeat, {repeat};
+  background-position: center, {where or "left"} top;
+}}
+"""
+
+
+def xfce_strip_css(mods, sel, variant, panels):
+    """The theme layer's CSS that paints the strip under the plugins in a window of their own (XFCE_STRIP_UNDER), ""
+    without a strip."""
+    external = xfce_external(sel)
+    parts = []
+    for n, made in xfce_strips(mods, sel, variant, panels).items():
+        ids = [i for i in panels[n]["plugins"] if not XFCE_SEPARATORS <= i < XFCE_SEPARATORS + 100]
+        # The first and the last plugin's button inside the strip, as Cinnamon's see-through border keeps them.
+        for i, side in ((ids[0], "left"), (ids[-1], "right")) if ids and made["inset"] else ():
+            if i in XFCE_STRIP_ENDS and i not in external:
+                parts.append(f"{XFCE_STRIP_ENDS[i]} {{\n  margin-{side}: {made['inset'] + 4}px;\n}}\n")
+        for i in ids:
+            if i not in external:
+                continue
+            where = "left" if i == ids[0] else "right" if i == ids[-1] else None
+            picture, repeat = made[where or "column"], "no-repeat" if where else "repeat-x"
+            if i == XFCE_ITEMS["start"]:
+                parts.append(xfce_strip_start(made, where, picture, repeat))
+                continue
+            parts.append(XFCE_STRIP_UNDER.format(name=external[i], picture=picture, repeat=repeat,
+                                                 where=where or "left"))
+    marks = xfce_dock_marks(mods, sel, variant, panels)
+    for key, cls in (("open", "open_group"), ("active", "active_group")):
+        if marks and key in marks:
+            parts.append(f"#docklike-plugin button.{cls} {{\n  background-image: url(\"file://{marks[key][0]}\");\n"
+                         f"  background-size: {marks[key][1]}px 3px;\n"
+                         "  background-repeat: no-repeat;\n  background-position: center bottom;\n}\n")
+    return "/* ===== The strip under the plugins in a window of their own ===== */\n" + "\n".join(parts) if parts else ""
 
 
 def compose_xfce(mods, sel, variant, labels=None, pins=None):
@@ -606,6 +845,7 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
     theme = mods["windows"][sel["windows"]["use"]]
     palette, tset = theme["palette"][variant], theme["set"][variant]
     panels = xfce_layout(mods, sel, pins)
+    strips = xfce_strips(mods, sel, variant, panels)
     parts = [XFCE_DESKTOP_LABELS.format(**XFCE_LABEL_COLOURS[labels or variant])]
     for slot in SLOTS:
         m = mods[slot][sel[slot]["use"]]
@@ -621,10 +861,12 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
         # can have, as refresh_layer() writes the CSS again from the apps installed then, the panel keeps its plugins.
         quick = range(XFCE_QUICK, XFCE_QUICK + XFCE_QUICK_MAX) if XFCE_TASKLIST in held else ()
         has.update(HAS_TASKLIST=XFCE_TASKLIST in held, HAS_MIDDLE_CLOCK=XFCE_CLOCK in held,
-                   MC_KIND=xfce_center_clock(sel)[0], MC_BUTTON=XFCE_CLOCK_CSS[xfce_center_clock(sel)[0]][0],
+                   MC_KIND=xfce_center_clock(sel)[0], MC_LUNAR=sel["clock"]["format"] == "date-lunar", MC_BUTTON=XFCE_CLOCK_CSS[xfce_center_clock(sel)[0]][0],
                    MC_LABEL=XFCE_CLOCK_CSS[xfce_center_clock(sel)[0]][1], HAS_TRASH=XFCE_TRASH in held,
-                   HAS_APPNAME=XFCE_APPNAME in held, QUICK="".join(f"#launcher-{i} button,\n" for i in quick),
-                   QUICK_HOVER="".join(f"#launcher-{i} button:hover,\n" for i in quick))
+                   HAS_APPNAME=XFCE_APPNAME in held, HAS_TODAY=XFCE_TODAY in held,
+                   WS_ITEM="workspaces-1" in plugin_features(), CSS_FALLBACK="css-fallback" in plugin_features(), START_LABEL=start_label(sel) is not None and "launcher-2" in plugin_features(), QUICK="".join(f"#launcher-{i} button,\n" for i in quick),
+                   QUICK_HOVER="".join(f"#launcher-{i} button:hover,\n" for i in quick),
+                   STRIP=any(panels[n]["slot"] == slot for n in strips))
         # The drawings compose() made; at login (refresh_layer) the folder it made when the look was applied.
         drawn = ASSETS_NOW.get((slot, m["id"])) or build_assets(slot, m, {
             "VARIANT": variant, "THEMEDIR": str(theme_dir(tset["theme"])), **palette,
@@ -644,7 +886,9 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
     # Only under a bar xfce4-panel paints itself (a colour in its settings): a bar the layer's CSS paints (background
     # "theme": the shelf, the Windows bar) shows through the Control Center as through every other plugin, and a fill
     # there painted the bar's colour twice, a square box behind the clock and the status (owner, 15/12).
-    if holder and holder["background"] != "theme" and holder["background"][3] > 0:
+    if holder and any(panels[n] is holder for n in strips):
+        pass  # on a strip (xfce_strips): the panel's picture shows through, as under the theme's bars
+    elif holder and holder["background"] != "theme" and holder["background"][3] > 0:
         r, g, b, a = holder["background"]
         parts.append(XFCE_CC_FILL.format(round(r * 255), round(g * 255), round(b * 255), f"{round(a, 3):g}"))
     elif holder and holder["background"] == "theme" and holder["fill"][3] > 0:
@@ -653,6 +897,10 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
         # bar's colour, as see-through as the bar; the C Control Center (2.0) has no such window and gets nothing.
         r, g, b, a = holder["fill"]
         parts.append(XFCE_CC_PLUG_FILL.format(round(r * 255), round(g * 255), round(b * 255), f"{round(a, 3):g}"))
+    if right_split_xfce_css(mods, sel, variant):
+        parts.append(right_split_xfce_css(mods, sel, variant))
+    if xfce_strip_css(mods, sel, variant, panels):
+        parts.append(xfce_strip_css(mods, sel, variant, panels))
     return "\n".join(parts)
 
 
@@ -906,6 +1154,9 @@ XFCE_TRASH_FILE = pathlib.Path.home() / ".local/share/applications/caramos-trash
 # "Tên ứng dụng đang dùng" of the top bar on Xfce: xfce4-caramos-plugin's caramos-appname (appname-1), its "bold"
 # the option "Tên ứng dụng chữ đậm".
 XFCE_APPNAME = 260
+# "Hôm nay" on Xfce: xfce4-caramos-plugin's caramos-today (today-1), at the start of the Windows bar. Its "lunar" and
+# "weekday" are written under this id (xfce.write_today) only when they differ from the plugin's defaults.
+XFCE_TODAY = 270
 # "Đồng hồ ở giữa thanh" on Xfce: xfce4-caramos-plugin's caramos-clock (clock-2: the Control Center's clock, its lunar
 # date and calendar, as a panel item), or Xfce's own clock plugin with an older plugin (no lunar date), alone in the
 # middle. The Control Center hides its own clock while a panel holds either (cc-panelclock.c).
@@ -937,9 +1188,13 @@ XFCE_SLOTS_OFF = ("control-center", "today", "clock", "status")
 # What the installed xfce4-caramos-plugin can do, a word a line (docs/xfce-plugin-spec-status.md, section 1): a part
 # above comes to Xfce once the plugin has it.
 PLUGIN_FEATURES = pathlib.Path("/usr/share/xfce4-caramos-plugin/features")
-XFCE_SLOT_FEATURES = {"clock": "clock-1", "status": "status-1"}
+XFCE_SLOT_FEATURES = {"clock": "clock-1", "status": "status-1", "control-center": "cc-tiles", "today": "today-1"}
+# Parts whose styles are Cinnamon's alone: on Xfce their page has no "Kiểu", only the options Xfce has. The Control
+# Center there is the plugin's own (its tiles: cc-tiles), not one of the restyled Cinnamon applets.
+XFCE_NO_STYLES = ("control-center",)
 # An option or a choice marked "xfce": "<feature>" instead of false comes to Xfce with that feature (xfce_off), one of:
-XFCE_FEATURES = ("clock-1", "appname-1", "launcher-1", "cc-tiles", "launcher-2")
+XFCE_FEATURES = ("clock-1", "appname-1", "launcher-1", "cc-tiles", "launcher-2", "status-2", "today-2",
+                 "launchpad-1", "launcher-3", "appname-2")
 
 
 def plugin_features():
@@ -964,7 +1219,7 @@ def xfce_clock(sel):
     c = sel["clock"]
     if c["format"] in ("caramos", "date-lunar") or "clock-1" not in plugin_features():
         return None
-    fmt_ = clock_time(c["format"], c.get("hours", "24"), c.get("seconds", False))
+    fmt_ = clock_time(clock_format(c), c.get("hours", "24"), c.get("seconds", False))
     return {"clock-format": ("string", fmt_ if words.TIME_LANG == "vi" else fmt_.replace(" thg %m", " %b")),
             "clock-seconds": ("bool", bool(c.get("seconds", False))), "clock-lunar": ("string", "none")}
 
@@ -973,6 +1228,12 @@ def xfce_off(x, have=None):
     """An option's or a choice's "xfce": false, or a plugin feature (XFCE_SLOT_FEATURES) the installed plugin lacks."""
     v = x.get("xfce")
     return v is False or (isinstance(v, str) and v not in (plugin_features() if have is None else have))
+
+
+def not_applying(o, chosen):
+    """An option's "applies" ({option: [values]}: "Bo góc" only for "Một dải nổi") that the part's chosen options do
+    not meet: {option: [values]}, {} when it applies. CaramOS Looks greys such an option out (it changes nothing)."""
+    return {k: v for k, v in o.get("applies", {}).items() if chosen.get(k) not in v}
 
 
 def xfce_options(m, o, variant="light"):
@@ -984,6 +1245,13 @@ def xfce_options(m, o, variant="light"):
         return xfce_off(x, have) or o.get(x["key"]) in [c["value"] for c in x.get("choices", []) if xfce_off(c, have)]
     off = {x["key"]: clean(x, None, variant) for x in m.get("options", []) if hidden(x)}
     return {**o, **off}
+
+
+def xfce_description(m):
+    """A style's "description_xfce" (what it is on Xfce where that is not what its name says: Whisker's grid), None
+    once the plugin has its "until" feature (Launchpad with launchpad-1 is Launchpad)."""
+    d = m.get("description_xfce")
+    return None if not d or d.get("until") in plugin_features() else d
 
 
 def xfce_option(o):
@@ -1032,22 +1300,36 @@ def xfce_layout(mods, sel, pins=None):
             own.append([XFCE_CLOCK, *xfce_center_clock(sel)])
 
         if any("workspaces" in items for items in lay.values()):
-            own.append([XFCE_PAGER, "pager", {k: list(v) for k, v in XFCE_PAGER_SETTINGS.items()}])
+            if "workspaces-1" in plugin_features():  # caramos-workspaces: the dot in use longer, as on Cinnamon
+                own.append([XFCE_PAGER, "caramos-workspaces", {"style": ["string", o.get("workspaces", "dots")]}])
+            else:
+                own.append([XFCE_PAGER, "pager", {k: list(v) for k, v in XFCE_PAGER_SETTINGS.items()}])
 
         if any("appname" in items for items in lay.values()) and "appname-1" in plugin_features():
-            own.append([XFCE_APPNAME, "caramos-appname", {"bold": ["bool", bool(o.get("bold", True))]}])
+            appname = {"bold": ["bool", bool(o.get("bold", True))]}
+            if "appname-2" in plugin_features():  # "Ẩn thanh tiêu đề khi phóng to": the window's buttons, left
+                bare = max_titleless(mods, sel)
+                appname.update({"buttons": ["string", "all" if bare else "none"],
+                                "buttons-when": ["string", "maximised"], "buttons-side": ["string", "left"]})
+            own.append([XFCE_APPNAME, "caramos-appname", appname])
+
+        if any("today" in items for items in lay.values()) and "today-1" in plugin_features():
+            # "Hôm nay": its options are xfce.write_today's (look["today-options"]), none here
+            own.append([XFCE_TODAY, "caramos-today", {}])
 
         def plugins_of(item):
             if item == "workspaces":
                 return [XFCE_PAGER]
             if item == "tasks" and own and o.get("labels") and side != "left":
-                return [i for i, _, _ in own if i not in (XFCE_TRASH, XFCE_CLOCK, XFCE_PAGER, XFCE_APPNAME)]
+                return [i for i, _, _ in own if i not in (XFCE_TRASH, XFCE_CLOCK, XFCE_PAGER, XFCE_APPNAME, XFCE_TODAY)]
             if item == "launchers":
                 return [i for i, _, _ in own if i == XFCE_TRASH]
             if item == "clock" and "clock" in lay["center"]:
                 return [XFCE_CLOCK]
             if item == "appname":
                 return [i for i, _, _ in own if i == XFCE_APPNAME]
+            if item == "today":
+                return [i for i, _, _ in own if i == XFCE_TODAY]
             return [XFCE_ITEMS[item]] if item in XFCE_ITEMS else []
         ids = {z: list(dict.fromkeys(i for item in items for i in plugins_of(item))) for z, items in lay.items()}
         base = {"slot": m["slot"], "module": m["id"], "size": panel_expr([m["panel"]["height"]], env)[0],
@@ -1109,7 +1391,7 @@ def xfce_center_clock(sel):
     a panel. Xfce's clock otherwise: the time only, "Ngày và âm lịch" the date without the lunar one, which it
     has not (the time is in the status pill then)."""
     c = sel["clock"]
-    fmt_ = {"caramos": CLOCK_CARAMOS[words.TIME_LANG], "date-lunar": "%-d/%-m"}.get(c["format"], c["format"])
+    fmt_ = {"caramos": CLOCK_CARAMOS[words.TIME_LANG], "date-lunar": "%-d/%-m"}.get(c["format"], clock_format(c))
     fmt_ = clock_time(fmt_, c.get("hours", "24"), c.get("seconds", False))
     if words.TIME_LANG != "vi":
         fmt_ = fmt_.replace(" thg %m", " %b")
@@ -1201,7 +1483,82 @@ def launcher_options(sel):
            "show-recent": bool(sm.get("recent", True)),
            "groups": "flat" if sm.get("flat") else sm.get("groups", "folders"),
            "opacity": 100 - int(sm.get("transparency", 0))}
-    return {k: v for k, v in out.items() if v != LN_DEFAULTS[k]}
+    # A list: its columns always, as many as picked (1 unless picked, module.json's default_by): launcher-1's plugin
+    # takes 5 when none is written, as a grid has.
+    return {k: v for k, v in out.items() if v != LN_DEFAULTS[k] or (k == "columns" and out["view"] == "list")}
+
+
+def launcher2_options(mods, sel, variant):
+    """The launcher's "Mục đang chọn", "Viền bảng" and "Phông chữ" for caramos-launcher with launcher-2 on Xfce:
+    {property: value} of those not at the plugin's defaults (select fill, border hairline, the theme's selection
+    colour, the system font); "select-color" CaramOS green (LNMARK) when the outline or the border is green, as on
+    Cinnamon (style.css)."""
+    sm = sel["start-menu"]
+    if sm["use"] != "launcher" or "launcher-2" not in plugin_features():
+        return {}
+    out = {}
+    if sm.get("select", "fill") != "fill":
+        out["select"] = sm["select"]
+    if sm.get("border", "hairline") != "hairline":
+        out["border"] = sm["border"]
+    if out.get("select") == "outline" or out.get("border") == "accent":
+        out["select-color"] = by_variant(mods["start-menu"]["launcher"]["vars"], variant)["LNMARK"]
+    if sm.get("font", "system") != "system":
+        out["font"] = sm["font"]
+    return out
+
+
+# Launchpad's and the Windows 11 Start's options, for launchpad.js and winstart.js (apply.LP_OPTIONS, WS_OPTIONS): only
+# those not at their default, so that a look without them leaves no file.
+LP_DEFAULTS = {"columns": 7, "rows": 5, "groups": "folders"}
+WS_DEFAULTS = {"pin-rows": 3, "recommended": 6}
+
+
+def launchpad_options(sel):
+    """{launchpad.js option: value} of Launchpad's options not at their default; {} for another menu."""
+    sm = sel["start-menu"]
+    if sm["use"] != "launchpad":
+        return {}
+    out = {"columns": int(sm.get("columns", 7)), "rows": int(sm.get("rows", 5)),
+           "groups": "flat" if sm.get("flat") else "folders"}
+    return {k: v for k, v in out.items() if v != LP_DEFAULTS[k]}
+
+
+# Launchpad on Xfce: xfce4-caramos-plugin's caramos-launcher with launchpad-1 (layout=launchpad), Whisker's grid before.
+XFCE_PAD_COLUMNS, XFCE_PAD_ROWS = (5, 9), (3, 6)  # what the plugin takes; launchpad.js takes more
+
+
+def launchpad_xfce(sel, pic):
+    """{caramos-launcher property: value} for Launchpad on Xfce with launchpad-1; {} for another menu or an older plugin
+    (Whisker then). Columns and rows only when not 7 x 5, inside the plugin's ranges; "Bỏ nhóm" groups=flat;
+    pad-background the picture on the desktop blurred and dimmed (wallimg.launchpad), made again for another one
+    (none: CaramOS's own, whose blurred copy the plugin finds itself)."""
+    if sel["start-menu"]["use"] != "launchpad" or "launchpad-1" not in plugin_features():
+        return {}
+    lp = launchpad_options(sel)
+    out = {"layout": "launchpad"}
+    if "columns" in lp:
+        out["pad-columns"] = max(XFCE_PAD_COLUMNS[0], min(XFCE_PAD_COLUMNS[1], lp["columns"]))
+    if "rows" in lp:
+        out["pad-rows"] = max(XFCE_PAD_ROWS[0], min(XFCE_PAD_ROWS[1], lp["rows"]))
+    if lp.get("groups") == "flat":
+        out["groups"] = "flat"
+    if pic:
+        import wallimg
+        wallimg.CACHE = BUILD / "wall"  # with the look's other made files
+        made = wallimg.launchpad(pic)
+        if made:
+            out["pad-background"] = str(made)
+    return {k: v for k, v in out.items() if not (k == "pad-columns" and v == 7 or k == "pad-rows" and v == 5)}
+
+
+def winstart_options(sel):
+    """{winstart.js option: value} of the Windows 11 Start's options not at their default; {} for another menu."""
+    sm = sel["start-menu"]
+    if sm["use"] != "win11":
+        return {}
+    out = {"pin-rows": int(sm.get("pin_rows", 3)), "recommended": int(sm.get("recommended", "6"))}
+    return {k: v for k, v in out.items() if v != WS_DEFAULTS[k]}
 
 
 def cc_hidden_tiles(m, o):
@@ -1212,11 +1569,196 @@ def cc_hidden_tiles(m, o):
     return [c["value"] for c in opt["choices"] if c["value"] not in o.get("tiles", opt["default"])]
 
 
+def right_split(mods, sel):
+    """"Viên ở góc phải" (option right_split) of the bar that holds the Control Center: (its side, its options, "one",
+    "groups" or "each", its module); None when no bar holds it."""
+    for side, m, o, lay in bars(mods, sel):
+        if any("control-center" in z for z in lay.values()):
+            return side, o, o.get("right_split", "one"), m
+    return None
+
+
+def pill_tones(m, o, variant):
+    """The pills of "Viên ở góc phải" on a bar (module m, options o): (colour, colour pointed at, margin above and
+    below in px). The islands' colour (islands: the pills sit on the wallpaper), the bar's own pill colour (shelf),
+    else a shade of its text over the bar; as tall as the shelf's pills."""
+    colour = o.get("color", AUTO)
+    light = light_colour(colour) if str(colour).startswith("#") else variant == "light"
+    own = o.get("pill_color", AUTO)
+    island = by_variant(m.get("vars", {}), variant).get("ISLAND")
+    if island:
+        base = colour if str(colour).startswith("#") else island
+        r, g, b = (int(base[i:i + 2], 16) for i in (1, 3, 5))
+        alpha = 1 - int(o.get("transparency", 0)) / 100
+        pill = f"rgba({r}, {g}, {b}, {alpha:g})"
+        hover = f"rgba({r}, {g}, {b}, {min(1, alpha + 0.12):g})"
+    elif str(own).startswith("#"):
+        pill, hover = own, own
+    elif light:
+        pill, hover = "rgba(0, 0, 0, 0.07)", "rgba(0, 0, 0, 0.13)"
+    else:
+        pill, hover = "rgba(255, 255, 255, 0.12)", "rgba(255, 255, 255, 0.2)"
+    height = int(o["height"]) if "height" in o else int(o.get("icon", 32)) + 16
+    return pill, hover, max(2, (height - min(32, height - 8)) // 2)
+
+
+def right_split_css(mods, sel, variant):
+    """Cinnamon's CSS of "Viên ở góc phải" other than "one" (the bars as CaramOS has them): every applet at the right a
+    pill, the Control Center's chunks too (its copy, apply._caramosChunks), no island round them. "" for "one"."""
+    split = right_split(mods, sel)
+    if not split or split[2] == "one":
+        return ""
+    side, o, _, m = split
+    pill, hover, margin = pill_tones(m, o, variant)
+    p = f".panel-{side}"
+    return f"""/* ===== right_split: {split[2]} ===== */
+{p} .panelRight {{
+  background-color: transparent;
+  box-shadow: none;
+  spacing: 4px;
+}}
+{p} .panelRight .applet-box,
+{p} .panelRight .applet-box.caramos-pill {{
+  margin: {margin}px 0;
+  padding: 0 10px;
+  border-radius: 999px;
+  background-color: {pill};
+}}
+{p} .panelRight .applet-box:hover,
+{p} .panelRight .applet-box:checked,
+{p} .panelRight .applet-box.caramos-pill:hover,
+{p} .panelRight .applet-box.caramos-pill:checked {{
+  background-color: {hover};
+}}
+{p} .panelRight .applet-box.caramos-cc-panel-button,
+{p} .panelRight .applet-box.caramos-cc-panel-button:hover,
+{p} .panelRight .applet-box.caramos-cc-panel-button:checked {{
+  padding: 0;
+  background-color: transparent;
+}}
+{p} .caramos-cc-indicator {{
+  spacing: 4px;
+}}
+{p} .caramos-cc-chunk {{
+  padding: 0 10px;
+  border-radius: 999px;
+  background-color: {pill};
+}}
+{p} .caramos-cc-chunk-box {{
+  spacing: 8px;
+}}
+{p} .caramos-cc-chunk:hover,
+{p} .applet-box.caramos-cc-panel-button:checked .caramos-cc-chunk {{
+  background-color: {hover};
+}}
+"""
+
+
+def right_split_xfce_css(mods, sel, variant):
+    """Xfce's CSS of "Viên ở góc phải" other than "one", with the plugin's status-2 (chunks): its pills
+    (.caramos-cc-chunk), the clock's and Feedback & Help's as pills, and each icon of the tray that is a button
+    (StatusNotifier: Lotus, most apps today), as Cinnamon makes every tray icon a pill in both modes. Not the old
+    XEmbed icons (sockets: no CSS reaches them), nor one pill round the whole tray: it squeezed the icons (seen on the
+    VM). The buttons are as wide as the chunks, their icon at Cinnamon's tray size (16 px of the tray's 20)."""
+    split = right_split(mods, sel)
+    if not split or split[2] == "one" or "status-2" not in plugin_features():
+        return ""
+    _side, o, mode, m = split
+    pill, hover, margin = pill_tones(m, o, variant)
+    return f"""/* ===== right_split: {mode} ===== */
+#caramos-cc-indicator.caramos-cc-chunks-{mode},
+#caramos-cc-indicator.caramos-cc-chunks-{mode}:hover,
+#caramos-cc-indicator.caramos-cc-chunks-{mode}:checked {{
+  background: none;
+  box-shadow: none;
+  border: none;
+  padding: 0;
+}}
+#caramos-cc-indicator.caramos-cc-chunks-{mode} > box,
+#caramos-cc-indicator.caramos-cc-chunks-{mode}:hover > box,
+#caramos-cc-indicator.caramos-cc-chunks-{mode}:checked > box {{
+  background: none;
+  box-shadow: none;
+  padding: 0;
+  margin: 0;
+  border-spacing: 4px;
+}}
+#caramos-cc-indicator .caramos-cc-chunk,
+#clock-button label,
+#launcher-6 button,
+#systray-3 button {{
+  margin: {margin}px 2px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 999px;
+  background-color: {pill};
+  background-image: none;
+  box-shadow: none;
+}}
+#systray-3 button {{
+  min-width: 36px;
+  min-height: 0;
+}}
+#systray-3 button image {{
+  -gtk-icon-transform: scale(0.8);
+}}
+#clock-button,
+#clock-button:hover,
+#clock-button:checked {{
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}}
+#caramos-cc-indicator .caramos-cc-chunk-hover,
+#clock-button:hover label,
+#clock-button:checked label,
+#launcher-6 button:hover,
+#systray-3 button:hover {{
+  background-color: {hover};
+}}
+"""
+
+
+# Options of "Khay và trạng thái" that are not the Control Center's: the desktop's settings (status_look) and the
+# notifications applet's (notify_choice; on Xfce the plugin's "notify-count", status_xfce).
+STATUS_DESKTOP = ("notify_place", "notify_count", "notify_summary")
+# "Thông báo hiện ở": Cinnamon's bottom-notifications (gsettings), xfce4-notifyd's /notify-location.
+NOTIFY_PLACE = {"top": ("false", "top-right"), "bottom": ("true", "bottom-right")}
+
+
 def status_choices(mods, sel):
     """"Khay và trạng thái" (slot status): {key: value} of the options the look has otherwise than CaramOS, {} for none
     (the Control Center as it is: no copy on Cinnamon, the plugin's defaults on Xfce)."""
     m = mods["status"][sel["status"]["use"]]
-    return {o["key"]: sel["status"][o["key"]] for o in m.get("options", []) if sel["status"][o["key"]] != o["default"]}
+    return {o["key"]: sel["status"][o["key"]] for o in m.get("options", [])
+            if o["key"] not in STATUS_DESKTOP and sel["status"][o["key"]] != o["default"]}
+
+
+def status_look(sel):
+    """"Thông báo hiện ở" (NOTIFY_PLACE's key) when picked; the account's own stays otherwise (apply.follow_setting)."""
+    place = sel["status"].get("notify_place", "system")
+    return {"notify-place": place} if place in NOTIFY_PLACE else {}
+
+
+def notify_choice(sel):
+    """"Thông báo mới trên thanh" other than the bell with its count, for Cinnamon's notifications applet
+    (apply.notif_copy): {"mode": "pill" or "bell", "words": "%d thông báo mới" in the desktop's language}; None."""
+    mode = sel["status"].get("notify_count", "system")
+    return None if mode in ("system", "number") else {"mode": mode, "words": tr("%d thông báo mới")}
+
+
+def max_titleless(mods, sel):
+    """"Ẩn thanh tiêu đề khi phóng to": on, and a top bar with the app name to hold the window's buttons."""
+    return bool(sel["topbar"].get("max_titleless", False)) and any(
+        "appname" in items for _side, _m, _o, lay in bars(mods, sel) for items in lay.values())
+
+
+def notify_summary(sel, variant):
+    """"Thẻ nhỏ báo thông báo mới" on Cinnamon, for the extension (NOTIFY_SUMMARY): {"words": "%d thông báo mới" in the
+    desktop's language, "dark": bool}; None when it is off."""
+    if not sel["status"].get("notify_summary", False):
+        return None
+    return {"words": tr("%d thông báo mới"), "dark": variant == "dark"}
 
 
 # The plugin's status-1 properties (docs/xfce-plugin-spec-status.md) for status_choices' keys: {key: [(property,
@@ -1231,15 +1773,24 @@ XFCE_STATUS = {
     "battery_low": [("battery-low", "string", str)],
     "battery_low_at": [("battery-low-at", "uint", int)],
 }
-XFCE_STATUS_PROPS = [p for props in XFCE_STATUS.values() for p, _t, _f in props]
+XFCE_STATUS_PROPS = [p for props in XFCE_STATUS.values() for p, _t, _f in props] + ["chunks", "notify-count", "notify-summary"]
 
 
 def status_xfce(mods, sel):
-    """{"cc-status": {property: (type, value)}} for xfce_look: the plugin's status-1 properties of status_choices; {}
-    without status-1 or with nothing to change (xfce.write_status unsets them)."""
+    """{"cc-status": {property: (type, value)}} for xfce_look: the plugin's status-1 properties of status_choices and
+    "notify-count"; {} without status-1 or with nothing to change (xfce.write_status unsets them)."""
     if "status-1" not in plugin_features():
         return {}
     props = {p: (typ, f(v)) for k, v in status_choices(mods, sel).items() for p, typ, f in XFCE_STATUS.get(k, [])}
+    # "Thông báo mới trên thanh": "Như CaramOS" is the plugin's own (it counts nothing, CaramOS Xfce as it is); a
+    # count it reads from xfce4-notifyd's log, which xfce.write_notify turns on.
+    if sel["status"].get("notify_count", "system") != "system":
+        props["notify-count"] = ("string", sel["status"]["notify_count"])
+    if sel["status"].get("notify_summary", False):  # "Thẻ nhỏ báo thông báo mới": the plugin's card, from the same log
+        props["notify-summary"] = ("bool", True)
+    split = right_split(mods, sel)
+    if split and split[2] != "one" and "status-2" in plugin_features():  # "Viên ở góc phải"
+        props["chunks"] = ("string", split[2])
     return {"cc-status": props} if props else {}
 
 
@@ -1274,13 +1825,117 @@ def cinnamenu_options(sel):
     return {k: m[k] for k in CM_OPTIONS if m.get(k, "system") not in ("system", False)}
 
 
-TODAY_DEFAULTS = {"lunar": True, "weekday": "full"}
+# "Menu CaramOS" on Xfce with launcher-3 (2.16.0): caramos-launcher set out like Cinnamenu, a column of groups with
+# their icons, "Tất cả ứng dụng" first and open, 4 columns of icons, the power buttons at the bottom. CaramOS cổ điển
+# keeps Whisker (its hidden "xfce_menu": what Xfce has today). Its options as the launcher's; icon sizes as Cinnamenu's
+# for a list (apps-list-icon-size), the plugin's 32-64 for a grid.
+XFCE_CM_LAUNCHER = {"groups": "sidebar", "columns": 4, "group-icons": True, "start-group": "all", "power-buttons": True}
+XFCE_CM_ICON = {"grid": {"small": 32, "normal": 48, "large": 64}, "list": {"small": 16, "normal": 24, "large": 32}}
+
+
+def cinnamenu_xfce(sel):
+    """{caramos-launcher property: value} for "Menu CaramOS" on Xfce with launcher-3; {} for Whisker (another menu, an
+    older plugin, or CaramOS cổ điển)."""
+    m = sel["start-menu"]
+    if m["use"] != "cinnamenu" or m.get("xfce_menu") == "whisker" or "launcher-3" not in plugin_features():
+        return {}
+    out = dict(XFCE_CM_LAUNCHER)
+    view = "list" if m.get("view") == "list" else "grid"
+    if view == "list":
+        out["view"] = "list"
+        del out["columns"]  # a list: one column (launcher-3)
+    if m.get("icon_size", "system") != "system":
+        out["icon-size"] = XFCE_CM_ICON[view][m["icon_size"]]
+    if m.get("size", "system") != "system":
+        out["size"] = m["size"]
+    if m.get("recent", "system") != "system":
+        out["show-recent"] = m["recent"] == "show"
+    if m.get("flat"):
+        out["groups"] = "flat"
+    return out
+
+
+TODAY_DEFAULTS = {"lunar": True, "weekday": "full", "moon": True}
 
 
 def today_options(sel):
     """"Hôm nay": its options not at their default (apply.today_options), {} for none."""
     t = sel["today"]
     return {k: t[k] for k, v in TODAY_DEFAULTS.items() if k in t and t[k] != v}
+
+
+# "Thanh cuộn" (Cửa sổ): GTK's overlay scrolling, true while the bar shows only when scrolling (Cinnamon's
+# gtk-overlay-scrollbars, Xfce's xsettings /Gtk/OverlayScrolling).
+OVERLAY_SCROLLING = {"overlay": True, "always": False}
+
+
+# "Góc nóng" (Cửa sổ), Cinnamon only: org.cinnamon hotcorner-layout, one "action:hover:delay" for each corner (top
+# left, top right, bottom left, bottom right). The corner picked runs the action on hover; the others keep Cinnamon's
+# own actions, off. "none": all four off.
+HOT_CORNERS = ("top-left", "top-right", "bottom-left", "bottom-right")
+HOT_CORNER_OWN = ("expo", "scale", "scale", "desktop")  # Cinnamon's defaults
+
+
+def hot_corner_look(sel):
+    """{"hot-corners": the layout as gsettings prints it} when "Góc nóng" is picked; the account's own stays otherwise
+    (apply.follow_setting)."""
+    w = sel["windows"]
+    action = w.get("hot_corner", "system")
+    if action == "system":
+        return {}
+    place = HOT_CORNERS.index(w.get("hot_corner_place", "top-left")) if action != "none" else -1
+    corners = [f"{action}:true:0" if i == place else f"{own}:false:0" for i, own in enumerate(HOT_CORNER_OWN)]
+    return {"hot-corners": "[" + ", ".join(f"'{c}'" for c in corners) + "]"}
+
+
+# The lock screen's date, by LC_TIME: "Thứ Tư, 16 tháng 12" (Cinnamon's own, "%A %B %-e", reads "Thứ Tư Tháng 12 16")
+LOCK_DATE = {"vi": "%A, %-d tháng %-m", "en": "%A, %B %-e"}
+
+
+def lock_screen_look(sel):
+    """Cinnamon's lock screen (cinnamon-screensaver), from Đồng hồ: {"lock": {gsettings key: value as gsettings prints
+    it}} for what is picked; the account's own stays for the rest (apply.follow_setting). "bar": the bar clock's hours
+    and seconds, the date in Vietnamese; "hide": no clock."""
+    from gi.repository import GLib
+    c = sel["clock"]
+    keys = {}
+    pick = c.get("lock_clock", "system")
+    if pick == "hide":
+        keys["show-clock"] = "false"
+    elif pick == "bar":
+        time = "%-I:%M" if str(c.get("hours", "24")) == "12" else "%H:%M"
+        time += (":%S" if c.get("seconds") else "") + (" %p" if str(c.get("hours", "24")) == "12" else "")
+        keys.update({"show-clock": "true", "use-custom-format": "true",
+                     "time-format": GLib.Variant("s", time).print_(False),
+                     "date-format": GLib.Variant("s", LOCK_DATE[words.TIME_LANG]).print_(False)})
+    if pick != "hide" and c.get("lock_still"):
+        keys["floating-widgets"] = "false"
+    if c.get("lock_message"):
+        keys["default-message"] = GLib.Variant("s", c["lock_message"]).print_(False)  # cinnamon-screensaver escapes it
+    return {"lock": keys} if keys else {}
+
+
+def scrollbars_look(sel):
+    """"Thanh cuộn" when picked ({"overlay-scrolling": bool}); the account's own stays otherwise (follow_setting)."""
+    pick = sel["windows"].get("scrollbars", "system")
+    return {"overlay-scrolling": OVERLAY_SCROLLING[pick]} if pick in OVERLAY_SCROLLING else {}
+
+
+# "Mục trên màn hình nền" (Hình nền): each item's Nemo key (Cinnamon, org.nemo.desktop) and xfdesktop property (Xfce,
+# xfce4-desktop /desktop-icons/file-icons/). CaramOS shows only the Trash on both.
+DESKTOP_ITEMS = {"home": ("home-icon-visible", "show-home"), "trash": ("trash-icon-visible", "show-trash"),
+                 "computer": ("computer-icon-visible", "show-filesystem"),
+                 "drives": ("volumes-visible", "show-removable")}
+DESKTOP_ITEMS_DEFAULT = ["trash"]
+
+
+def desktop_items(sel):
+    """{item: shown} for every DESKTOP_ITEMS when "Mục trên màn hình nền" is not CaramOS's (the Trash alone), else None:
+    the account's own (apply.follow_setting). All four once any differs, so the desktop matches the ticks."""
+    items = sel["wallpaper"].get("desktop_items", DESKTOP_ITEMS_DEFAULT)
+    if sorted(items) == sorted(DESKTOP_ITEMS_DEFAULT):
+        return None
+    return {k: k in items for k in DESKTOP_ITEMS}
 
 
 def desktop_look(sel):
@@ -1290,7 +1945,8 @@ def desktop_look(sel):
     return {**({"fit": wp["fit"]} if wp.get("fit", "system") != "system" else {}),
             **({"desktop-icons": False} if wp.get("icons", True) is False else {}),
             **({"desktop-icon-size": wp["icon_size"]} if wp.get("icon_size", "system") != "system" else {}),
-            **({"slideshow": int(wp["slideshow"])} if slideshow(sel) else {})}
+            **({"slideshow": int(wp["slideshow"])} if slideshow(sel) else {}),
+            **({"desktop-items": desktop_items(sel)} if desktop_items(sel) else {})}
 
 
 def slideshow(sel):
@@ -1375,6 +2031,10 @@ def build_look(mods, sel, variant, orig, pins):
     look["menu"] = menu
     if launcher_options(sel):
         look["launcher-options"] = launcher_options(sel)
+    if launchpad_options(sel):
+        look["launchpad-options"] = launchpad_options(sel)
+    if winstart_options(sel):
+        look["winstart-options"] = winstart_options(sel)
     if today_options(sel):
         look["today-options"] = today_options(sel)
     if cinnamenu_options(sel):
@@ -1385,11 +2045,19 @@ def build_look(mods, sel, variant, orig, pins):
     hidden = cc_hidden_tiles(cc, sel["control-center"])
     if hidden:  # "Ô trong bảng": the tiles switched off, which the Control Center's copy leaves out
         look["cc-tiles"] = hidden
-    if status_choices(mods, sel):  # "Khay và trạng thái": the Control Center's copy draws the icons the look's way
-        look["cc-status"] = status_choices(mods, sel)
+    split = right_split(mods, sel)
+    chunks = {"chunks": split[2]} if split and split[2] != "one" else {}
+    if status_choices(mods, sel) or chunks:  # "Khay và trạng thái", "Viên ở góc phải": the Control Center's copy
+        look["cc-status"] = {**status_choices(mods, sel), **chunks}
+    if notify_choice(sel):  # "Thông báo mới trên thanh": the notifications applet's copy
+        look["notify"] = notify_choice(sel)
+    if max_titleless(mods, sel):  # "Ẩn thanh tiêu đề khi phóng to": the extension and the app name (TITLELESS)
+        look["titleless"] = True
+    if notify_summary(sel, variant):  # "Thẻ nhỏ báo thông báo mới": the extension's card (NOTIFY_SUMMARY)
+        look["notify-summary"] = notify_summary(sel, variant)
     # No accent: the person's own stays, also one picked while a look is in use. On "auto" (the default) Control
     # Center takes the look's (cc["accent"]) itself. CaramOS's own look gives back the one from before (apply.GS).
-    fmt_ = sel["clock"]["format"]
+    fmt_ = clock_format(sel["clock"])
     look["cal-lunar"] = fmt_ == "date-lunar"  # the date pill: the date here, the lunar day from apply.cal_copy
     if fmt_ == "date-lunar":
         fmt_ = "%d/%m"
@@ -1406,6 +2074,9 @@ def build_look(mods, sel, variant, orig, pins):
         look["clock-tip"] = CLOCK_TIP[words.TIME_LANG]
     w = sel["windows"]
     look["buttons"] = wm_buttons(w)
+    look.update(scrollbars_look(sel))
+    look.update(hot_corner_look(sel))
+    look.update(lock_screen_look(sel))
     if w.get("mono_font", "system") != "system":
         look["mono-font"] = w["mono_font"]
     if w["title"] != "caramos":
@@ -1422,6 +2093,7 @@ def build_look(mods, sel, variant, orig, pins):
     wp = sel["wallpaper"]["file"]
     look["bg"] = None if wp == "caramos" else wp if wp.startswith("/") else f"{apply.WALLS}/{wp}"
     look.update(desktop_look(sel))
+    look.update(status_look(sel))
     look.update(frame_look(mods, sel, variant))
     look["pins"] = pins or orig["pins"]
     look["gwl"] = dict(apply.GWL_NAMES) if sel["taskbar"].get("labels") else orig.get("gwl", {})
@@ -1577,8 +2249,53 @@ def switch_variant(variant):
         return False
     if a.get("variant") != variant:
         new = with_variant(load_modules(), a, variant)
-        run(new["modules"], variant, new.get("pins"), preset_id=new.get("preset"), partial=True)
+        run(new["modules"], variant, new.get("pins"), preset_id=new.get("preset"), partial=True, css_late=True)
     return True
+
+
+def apply_look(a, hand):
+    """engine.py apply: the look CaramOS Looks sends. Its "auto" (Sáng hay tối: Tự động, autodark.py) is turned on or
+    off with it, and then the look comes in the variant the hour wants; a record without "auto" leaves it as it is."""
+    import autodark
+    variant = a.get("variant", "light")
+    picked = autodark.clean(a.get("auto")) if not a.get("restore") else None
+    if picked and autodark.now_and_next(picked)[0] != variant:  # the hour turned while CaramOS Looks was open
+        a = {**a, **with_variant(load_modules(), a, autodark.now_and_next(picked)[0])}
+        variant = a["variant"]
+    run(a.get("modules", {}), variant, a.get("pins"), a.get("restore", False), preset_id=a.get("preset"), hand=hand)
+    if picked:
+        autodark.on(CONF, picked)
+    elif "auto" in a or a.get("restore"):
+        autodark.off(CONF)
+
+
+def auto_dark_now():
+    """engine.py auto-dark (auto-dark.sh, once a switch is due): the look in the variant the hour wants, then the time
+    of the next switch. Never while another look change runs: the next check, 5 minutes later, tries again."""
+    import autodark
+    import fcntl
+    import time
+    picked = autodark.settings(CONF)
+    if picked is None or not ACTIVE.exists():
+        autodark.off(CONF)
+        return
+    CONF.mkdir(parents=True, exist_ok=True)
+    with open(LOCK, "w") as f:
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return
+        if not autodark.due(CONF):  # done meanwhile (the login check and the timer at once)
+            return
+        want, when = autodark.now_and_next(picked)
+        try:
+            if not switch_variant(want):  # CaramOS's own look: it has its own light and dark
+                autodark.off(CONF)
+                return
+        except Exception:
+            autodark.write_next(CONF, time.time() + autodark.RETRY)
+            raise
+        autodark.write_next(CONF, when)
 
 
 def set_option(slot, key, value):
@@ -1800,37 +2517,51 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
             "buttons": w["buttons"], "title": None if w["title"] == "caramos" else w["title"],
             **({"title-buttons": w["title_buttons"]} if w.get("title_buttons", "all") != "all" else {}),
             **({"mono-font": w["mono_font"]} if w.get("mono_font", "system") != "system" else {}),
-            **desktop_look(sel), **frame_look(mods, sel, variant),
+            **desktop_look(sel), **scrollbars_look(sel), **status_look(sel), **frame_look(mods, sel, variant),
             "shadow": None if w["shadow"] == "caramos" else w["shadow"], "dark": variant == "dark",
             "own-theme": own_set(variant == "dark")["theme"],
             "css": css, "islands": variant if xfce_part(tb, sel["taskbar"], "panel", "bar") == "islands" else None,
             "bg": str(pic) if pic else None,
             "logo": str(start_logo(mods, sel, variant)[0]) if sb["use"] == "khe" else None,  # Whisker: never turns
             "view": XFCE_CM_VIEW.get(cinnamenu_options(sel).get("view"), XFCE_VIEW.get(sel["start-menu"]["use"])),
-            "launcher": sel["start-menu"]["use"] == "launcher",  # the Start button: caramos-launcher, else Whisker
-            **({"launcher-options": launcher_options(sel)} if launcher_options(sel) else {}),
+            # the Start button: caramos-launcher for the CaramOS launcher, and for Launchpad with launchpad-1; Whisker
+            "launcher": sel["start-menu"]["use"] == "launcher" or bool(launchpad_xfce(sel, None)
+                                                                     or cinnamenu_xfce(sel)),
+            **({"launcher-options": {**launcher_options(sel), **launcher2_options(mods, sel, variant),
+                                     **launchpad_xfce(sel, pic), **cinnamenu_xfce(sel)}}
+               if launcher_options(sel) or launcher2_options(mods, sel, variant) or launchpad_xfce(sel, None)
+               or cinnamenu_xfce(sel) else {}),
             **({"start-label": start_label(sel)} if start_label(sel) and "launcher-2" in plugin_features() else {}),
             **cc_tiles_xfce(mods, sel),
+            **({"today-options": today_options(sel)} if sel["today"]["use"] == "today" and today_options(sel) else {}),
             **status_xfce(mods, sel),
             "opacity": XFCE_OPACITY.get(sel["start-menu"]["use"]),
-            **({"menu-options": cinnamenu_options(sel)} if cinnamenu_options(sel) else {}),
+            **({"menu-options": cinnamenu_options(sel)} if cinnamenu_options(sel) and not cinnamenu_xfce(sel) else {}),
             "whisker": XFCE_WHISKER.get(sel["start-menu"]["use"]),
             "nemo": files.get("nemo", {}), **({"files": files_look(sel)} if files_look(sel) else {}),
-            "panels": panels, "lotus": xfce_lotus(panels, variant),
+            "panels": xfce_strip_panels(mods, sel, variant, panels), "lotus": xfce_lotus(panels, variant),
+            "strips": bool(xfce_strips(mods, sel, variant, panels)),
             "clock": xfce_clock(sel),
             "status-time": xfce_status_time(mods, sel),
-            "workspace-numbers": any("workspaces" in z and o.get("workspaces") == "numbers"
-                                     for _, _, o, lay in bars(mods, sel) for z in lay.values()),
+            # "Ẩn thanh tiêu đề khi phóng to": xfwm4's titleless_maximize, with caramos-appname's buttons (appname-2)
+            **({"titleless": True} if "appname-2" in plugin_features() and max_titleless(mods, sel) else {}),
+            # The pager shows the workspaces' names: "Số" names them; caramos-workspaces draws its numbers itself.
+            "workspace-numbers": "workspaces-1" not in plugin_features() and any(
+                "workspaces" in z and o.get("workspaces") == "numbers" for _, _, o, lay in bars(mods, sel)
+                for z in lay.values()),
             "dock": {"icon": int(sel["taskbar"].get("icon", 32)), "indicator": sel["taskbar"].get("indicator", "dot"),
-                     "color": mods["windows"][sel["windows"]["use"]]["palette"][variant]["ACCENT"],
-                     "inactive": mods["windows"][sel["windows"]["use"]]["palette"][variant]["SUBTEXT"],
+                     "color": dock_colour(mods["windows"][sel["windows"]["use"]]["palette"], variant, "ACCENT"),
+                     "inactive": dock_colour(mods["windows"][sel["windows"]["use"]]["palette"], variant, "SUBTEXT"),
                      "vertical": tb["layout"].get("panel") == "left",
                      "top": sel["taskbar"].get("position") == "top",
                      "pins": xfce_pins(pins),
                      "gap": int(sel["taskbar"].get("gap", 16)),
                      "fit": next((p["fit"] for p in panels if p.get("fit")), None),
                      # A taskbar's own marks (the shelf: an orange bar under the focused app, a dot under the others).
-                     **xfce_marks(tb, sel["taskbar"])}}
+                     **xfce_marks(tb, sel["taskbar"]),
+                     # on a strip off the screen's edge the look draws them (xfce_dock_marks)
+                     **({"indicator": "none", "inactive_indicator": "none"}
+                        if xfce_dock_marks(mods, sel, variant, panels) is not None else {})}}
 
 
 def xfce_marks(m, o):
@@ -1841,6 +2572,16 @@ def xfce_marks(m, o):
     if str(o.get("mark_color", AUTO)).startswith("#"):
         dock["color"] = o["mark_color"]
     return dock
+
+
+def dock_colour(palette, variant, key):
+    """A colour of docklike's marks, the same in light and dark (halfway between them): docklike reads its colours only
+    when it starts, so a colour of its own for each would restart xfce4-panel at every light/dark switch. A colour that
+    is not #rrggbb in both is the variant's own (docklike_values() writes only #rrggbb)."""
+    light, dark = (str((palette.get(v) or {}).get(key, "")) for v in ("light", "dark"))
+    if not all(re.fullmatch(r"#[0-9a-fA-F]{6}", c) for c in (light, dark)):
+        return palette[variant][key]
+    return "#" + "".join(f"{(int(light[i:i + 2], 16) + int(dark[i:i + 2], 16) + 1) // 2:02x}" for i in (1, 3, 5))
 
 
 def own_variant(dark):
@@ -1960,7 +2701,7 @@ def read_look_json(raw, mods):
     for slot, chosen in sel.items():  # a picture not among the looks' (one of the sender's own) is not in the file
         for o in mods[slot][chosen["use"]].get("options", []):
             v = chosen[o["key"]]
-            if o["type"] == "file" and v != "caramos" and not (v == "" and o.get("same")) and (
+            if o["type"] == "file" and v != "caramos" and not (v == "" and o.get("same")) and not solid_colour(v) and (
                     not isinstance(v, str) or "/" in v or v.startswith(".") or not (HERE / o["folder"] / v).is_file()):
                 sel[slot] = own[slot]
                 dropped.append(slot)
@@ -2502,11 +3243,14 @@ def apply_xfce(look, orig, gtk_text):
     xfce.apply(look, orig)
 
 
-def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, keep=True, hand=HAND, partial=False):
+def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, keep=True, hand=HAND, partial=False,
+        css_late=False):
     """Apply a look. keep: remember the look it replaces, for Hoàn tác (not when going back to one). hand: the parts
     that stay as they are when they were changed outside CaramOS Looks (by_hand()); () when the look sets every part.
     partial: when its sets cannot be downloaded, apply the rest (without_missing_sets()); active.json then names the
-    parts still "missing", and CaramOS Looks offers to finish (the first login, Control Center, a repair, Hoàn tác)."""
+    parts still "missing", and CaramOS Looks offers to finish (the first login, Control Center, a repair, Hoàn tác).
+    css_late (light/dark, the layout as it was): the look's stylesheet is written right after Cinnamon's theme is set,
+    so the extension loads it once, after Cinnamon's theme, not also once before (each load restyles the shell)."""
     import apply
     import download
     mods = load_modules()
@@ -2544,6 +3288,8 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
         return
     CONF.mkdir(parents=True, exist_ok=True)
     spin = False
+    summary = None
+    titleless = False
     if xf:
         look = (xfce.caramos_look(own_set(variant == "dark"), variant == "dark") if restore else
                 xfce_look(mods, shown, variant, orig,
@@ -2551,6 +3297,8 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
     elif not restore:
         look = build_look(mods, shown, variant, orig, pins)
         spin = look.pop("spin")  # the Start logo turns on hover: the extension reads SPIN
+        summary = look.pop("notify-summary", None)  # the extension reads NOTIFY_SUMMARY
+        titleless = look.pop("titleless", False)  # the extension and the app name read TITLELESS
         own_bg = own_half_uri(shown, orig, pic) if "wallpaper" not in kept else None
         if own_bg:
             look["own-bg"] = own_bg
@@ -2565,6 +3313,9 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
            **({"missing": missing} if missing else {})}
     if not restore:
         keep_by_hand(look, kept)
+    else:
+        import autodark
+        autodark.off(CONF)  # CaramOS's own look keeps its own light and dark: no "Tự động"
     if keep:
         remember(new)
     ACTIVE.write_text(json.dumps(new, ensure_ascii=False, indent=1))
@@ -2577,7 +3328,7 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
     APPLYING.write_text(str(os.getpid()), encoding="utf-8")
     try:
         if xf:
-            apply_xfce(look, orig, None if restore else apply.MARK + "\n" + gtk)
+            apply_xfce(look, orig, None if restore else xfce_user_gtk(gtk, look))
         elif restore:
             ensure_extension()
             write_css("")
@@ -2588,12 +3339,28 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
             apply.apply(apply.caramos(orig))
         else:
             ensure_extension()
-            write_css(css)
+            if css_late:
+                apply.BEFORE_THEMES = lambda: write_css(css)
+            else:
+                write_css(css)
             if spin:
                 SPIN.touch()
             else:
                 SPIN.unlink(missing_ok=True)
-            apply.apply(look)
+            try:
+                apply.apply(look)
+            finally:
+                if apply.BEFORE_THEMES:  # apply() stopped before the themes: the stylesheet all the same
+                    apply.BEFORE_THEMES = None
+                    write_css(css)
+        if summary and not xf:  # after the applets: the extension finds the notifications applet as it is now
+            NOTIFY_SUMMARY.write_text(json.dumps(summary, ensure_ascii=False), encoding="utf-8")
+        else:
+            NOTIFY_SUMMARY.unlink(missing_ok=True)
+        if titleless and not xf:
+            TITLELESS.touch()
+        else:  # the extension gives every window it took the title bar from its frame back
+            TITLELESS.unlink(missing_ok=True)
     finally:
         APPLYING.unlink(missing_ok=True)
     apply.STATE.mkdir(parents=True, exist_ok=True)
@@ -2624,7 +3391,9 @@ def refresh():
             else:
                 write_css(css)
                 if apply.USER_GTK.exists() and apply.USER_GTK.read_text().startswith(apply.MARK):
-                    apply.USER_GTK.write_text(apply.MARK + "\n" + gtk)
+                    # Xfce's line for a bar's strip stays while the look has one (xfce_user_gtk)
+                    plain = XFCE_WRAPPER_PLAIN if XFCE_WRAPPER_PLAIN in apply.USER_GTK.read_text() else ""
+                    apply.USER_GTK.write_text(apply.MARK + "\n" + gtk + plain)
                 if desktop() == "xfce":
                     refresh_layer(mods, sel, a)
         for name in lost:
@@ -2664,7 +3433,9 @@ def parse_changes(args, chosen):
 
 
 def main(argv):
+    import apply
     import download
+    apply.SKIP_SAME = True  # a setting already so is not written again, nor waited for (apply.gs_same)
     try:
         commands(argv)
     except download.DownloadError as e:
@@ -2710,8 +3481,9 @@ def commands(argv):
     elif cmd == "apply":
         a = json.loads(sys.stdin.read())
         follow = a.get("follow", HAND)  # the parts picked in CaramOS Looks: the look sets them even if changed by hand
-        locked(run)(a.get("modules", {}), a.get("variant", "light"), a.get("pins"), a.get("restore", False),
-                    preset_id=a.get("preset"), hand=tuple(p for p in HAND if p not in follow))
+        locked(apply_look)(a, hand=tuple(p for p in HAND if p not in follow))
+    elif cmd == "auto-dark":
+        auto_dark_now()
     elif cmd == "undo":
         undo(pending="--pending" in argv, quiet="--quiet" in argv)
     elif cmd == "variant":

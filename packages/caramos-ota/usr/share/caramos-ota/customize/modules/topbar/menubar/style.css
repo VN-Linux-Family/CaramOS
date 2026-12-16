@@ -86,6 +86,31 @@
 /*@if not bold@*/
 .panel-top .caramos-appname .applet-label { font-weight: normal; }
 /*@end@*/
+/*@if max_titleless@*/
+/* "Ẩn thanh tiêu đề khi phóng to": the maximised window's buttons before the app name (caramos-appname@caramos), round,
+   a patch in the bar's text colour when pointed at; closing red, as the window's own close button. */
+.panel-top .caramos-appname-buttons {
+  spacing: 2px;
+  padding-right: 6px;
+}
+.panel-top .caramos-appname-btn {
+  padding: 3px;
+  border-radius: 999px;
+}
+.panel-top .caramos-appname-btn .applet-icon {
+  icon-size: 14px;
+  color: @fg@;
+}
+.panel-top .caramos-appname-btn:hover {
+  background-color: @{ rgba(fg, 0.12) }@;
+}
+.panel-top .caramos-appname-btn-close:hover {
+  background-color: #e5484d;
+}
+.panel-top .caramos-appname-btn-close:hover .applet-icon {
+  color: #ffffff;
+}
+/*@end@*/
 /*@if workspaces_place != 'none'@*/
 /* "Không gian làm việc": Cinnamon's workspace switcher as buttons (apply.WS). The applet makes each button as tall as
    the panel, so the dot or the number's pill is the label inside it; the one in use is longer or filled. */

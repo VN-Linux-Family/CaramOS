@@ -10,6 +10,7 @@
     "vi": "Thanh mảnh trên cùng có Start, tên ứng dụng, khay và giờ, như macOS",
     "en": "A slim bar across the top with Start, the app's name, the tray and the clock, as in macOS"
   },
+  "summary": "style",
   "layout": {
     "panel": "top",
     "left": [
@@ -121,6 +122,12 @@
         "vi": "Kiểu không gian làm việc",
         "en": "Workspaces as"
       },
+      "applies": {
+        "workspaces_place": [
+          "left",
+          "right"
+        ]
+      },
       "default": "dots",
       "choices": [
         {
@@ -173,6 +180,39 @@
       "advanced": true
     },
     {
+      "key": "right_split",
+      "type": "choice",
+      "label": {
+        "vi": "Viên ở góc phải",
+        "en": "Pills at the right"
+      },
+      "default": "one",
+      "xfce": "status-2",
+      "choices": [
+        {
+          "value": "one",
+          "label": {
+            "vi": "Như kiểu thanh",
+            "en": "As the bar has it"
+          }
+        },
+        {
+          "value": "groups",
+          "label": {
+            "vi": "Mỗi nhóm một viên",
+            "en": "A pill for each group"
+          }
+        },
+        {
+          "value": "each",
+          "label": {
+            "vi": "Mỗi biểu tượng một viên",
+            "en": "A pill for each icon"
+          }
+        }
+      ]
+    },
+    {
       "key": "style",
       "type": "choice",
       "label": {
@@ -200,8 +240,7 @@
           "label": {
             "vi": "Một dải nổi",
             "en": "One floating strip"
-          },
-          "xfce": false
+          }
         }
       ]
     },
@@ -209,8 +248,14 @@
       "key": "float",
       "type": "int",
       "label": {
-        "vi": "Đảo, dải nổi: cách mép màn hình",
-        "en": "Islands, floating strip: gap from the screen edge"
+        "vi": "Cách mép màn hình",
+        "en": "Gap from the screen edge"
+      },
+      "applies": {
+        "style": [
+          "islands",
+          "floating"
+        ]
       },
       "default": 4,
       "min": 0,
@@ -221,14 +266,18 @@
       "key": "radius",
       "type": "int",
       "label": {
-        "vi": "Dải nổi: bo góc",
-        "en": "Floating strip: rounded corners"
+        "vi": "Bo góc",
+        "en": "Rounded corners"
+      },
+      "applies": {
+        "style": [
+          "floating"
+        ]
       },
       "default": 10,
       "min": 0,
       "max": 18,
-      "unit": "px",
-      "xfce": false
+      "unit": "px"
     },
     {
       "key": "height",
@@ -275,6 +324,16 @@
       "default": true,
       "advanced": true,
       "xfce": "appname-1"
+    },
+    {
+      "key": "max_titleless",
+      "type": "switch",
+      "label": {
+        "vi": "Ẩn thanh tiêu đề khi phóng to cửa sổ",
+        "en": "Hide the title bar of maximised windows"
+      },
+      "default": false,
+      "xfce": "appname-2"
     },
     {
       "key": "color",
@@ -328,6 +387,17 @@
       "islands": "islands",
       "floating": "bar"
     },
-    "css": "xfce.css"
+    "css": "xfce.css",
+    "strip": {
+      "when": "style == 'floating'",
+      "svg": "strip.svg.in",
+      "edge": "float + max(radius, 2)",
+      "inset": "float",
+      "start": {
+        "v": "max(1, (height - 22) // 2) + float",
+        "h": "4",
+        "hover": "rgba(fg, 0.1)"
+      }
+    }
   }
 }

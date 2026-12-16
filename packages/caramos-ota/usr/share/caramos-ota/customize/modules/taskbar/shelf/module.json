@@ -155,6 +155,12 @@
         "vi": "Kiểu không gian làm việc",
         "en": "Workspaces as"
       },
+      "applies": {
+        "workspaces_place": [
+          "left",
+          "right"
+        ]
+      },
       "default": "dots",
       "choices": [
         {
@@ -205,6 +211,39 @@
         }
       ],
       "advanced": true
+    },
+    {
+      "key": "right_split",
+      "type": "choice",
+      "label": {
+        "vi": "Viên ở góc phải",
+        "en": "Pills at the right"
+      },
+      "default": "one",
+      "xfce": "status-2",
+      "choices": [
+        {
+          "value": "one",
+          "label": {
+            "vi": "Như kiểu thanh",
+            "en": "As the bar has it"
+          }
+        },
+        {
+          "value": "groups",
+          "label": {
+            "vi": "Mỗi nhóm một viên",
+            "en": "A pill for each group"
+          }
+        },
+        {
+          "value": "each",
+          "label": {
+            "vi": "Mỗi biểu tượng một viên",
+            "en": "A pill for each icon"
+          }
+        }
+      ]
     },
     {
       "key": "position",
@@ -263,27 +302,35 @@
       "key": "radius",
       "type": "int",
       "label": {
-        "vi": "Bo góc kệ liền",
-        "en": "Rounded corners (one strip)"
+        "vi": "Bo góc",
+        "en": "Rounded corners"
+      },
+      "applies": {
+        "style": [
+          "shelf"
+        ]
       },
       "default": 0,
       "min": 0,
       "max": 24,
-      "unit": "px",
-      "xfce": false
+      "unit": "px"
     },
     {
       "key": "float",
       "type": "int",
       "label": {
-        "vi": "Kệ liền cách mép màn hình",
-        "en": "Gap from the screen edge (one strip)"
+        "vi": "Cách mép màn hình",
+        "en": "Gap from the screen edge"
+      },
+      "applies": {
+        "style": [
+          "shelf"
+        ]
       },
       "default": 0,
       "min": 0,
       "max": 16,
-      "unit": "px",
-      "xfce": false
+      "unit": "px"
     },
     {
       "key": "pill_color",
@@ -412,6 +459,11 @@
       "label": {
         "vi": "Màu viền riêng",
         "en": "Own outline colour"
+      },
+      "applies": {
+        "border": [
+          "custom"
+        ]
       },
       "default": {
         "light": "#2b6a44",
@@ -557,6 +609,18 @@
       },
       "color": "#f9a825"
     },
-    "css": "xfce.css"
+    "css": "xfce.css",
+    "strip": {
+      "when": "style == 'shelf' and float",
+      "svg": "strip.svg.in",
+      "edge": "float + max(radius, 2)",
+      "inset": "float",
+      "start": {
+        "v": "float",
+        "h": "0",
+        "left": "8",
+        "hover": "'transparent'"
+      }
+    }
   }
 }

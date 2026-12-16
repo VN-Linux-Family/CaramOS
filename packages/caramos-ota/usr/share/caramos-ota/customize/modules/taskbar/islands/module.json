@@ -131,6 +131,12 @@
         "vi": "Kiểu không gian làm việc",
         "en": "Workspaces as"
       },
+      "applies": {
+        "workspaces_place": [
+          "left",
+          "right"
+        ]
+      },
       "default": "dots",
       "choices": [
         {
@@ -181,6 +187,39 @@
         }
       ],
       "advanced": true
+    },
+    {
+      "key": "right_split",
+      "type": "choice",
+      "label": {
+        "vi": "Viên ở góc phải",
+        "en": "Pills at the right"
+      },
+      "default": "one",
+      "xfce": "status-2",
+      "choices": [
+        {
+          "value": "one",
+          "label": {
+            "vi": "Như kiểu thanh",
+            "en": "As the bar has it"
+          }
+        },
+        {
+          "value": "groups",
+          "label": {
+            "vi": "Mỗi nhóm một viên",
+            "en": "A pill for each group"
+          }
+        },
+        {
+          "value": "each",
+          "label": {
+            "vi": "Mỗi biểu tượng một viên",
+            "en": "A pill for each icon"
+          }
+        }
+      ]
     },
     {
       "key": "position",
@@ -326,6 +365,11 @@
       "label": {
         "vi": "Màu viền riêng",
         "en": "Own outline colour"
+      },
+      "applies": {
+        "border": [
+          "custom"
+        ]
       },
       "default": {
         "light": "#2b6a44",

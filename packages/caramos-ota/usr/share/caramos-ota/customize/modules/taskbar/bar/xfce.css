@@ -5,10 +5,12 @@
   background-color: @{ rgba(color, 1 - transparency / 100) }@;
   background-image: none;
   box-shadow: none;
-/*@if float or glass != 'none'@*/
+/*@if STRIP@*/
+  /* Floating or with "Nhấn góc": xfce4-panel paints bar.svg stretched to the screen's width under the panel
+     (engine.xfce_strips; the plugins in a window of their own: engine.xfce_strip_css), and the buttons stay inside
+     the strip (their margins: + float). */
   background-color: transparent;
-  border: @float@px solid transparent;
-  border-image: url("file://@ASSETS@/bar.svg") @{ float + max(radius, 2) }@ @{ float + max(radius, 2) }@ @{ float + max(radius, 2) }@ @{ float + max(radius, 2) }@;
+  border: none;
 /*@else@*/
   border: none;
 /*@if position == 'top'@*/
@@ -23,16 +25,18 @@
 
 /* Plugins that run in a process of their own (the dock, the tray, the Control Center) sit in a window of their own,
    which the panel does not paint under: it gets the strip's colour. */
+/*@if not STRIP@*/
 #XfcePanelWindowWrapper {
   background-color: @{ rgba(color, 1 - transparency / 100) }@;
   background-image: none;
 }
+/*@end@*/
 
 /* The strip's buttons: rounded tiles, lit when pointed at. A plugin may sit on another bar (HAS_*: on this one). */
 /*@if HAS_START@*/
 #whiskermenu-1 button,
 #caramos-launcher-1 button {
-  margin: 4px 1px;
+  margin: @{ 4 + float }@px 1px;
   padding: 0 8px;
   min-width: 0;
   min-height: 0;
@@ -58,10 +62,10 @@
   padding: 0 @{ gap // 2 - 1 }@px;  /* and the 1 px sides: icon + gap, as on Cinnamon */
   min-width: 0;
   min-height: 0;
-  border: 4px solid transparent;
+  border: @{ 4 + float }@px solid transparent;
   border-left-width: 1px;
   border-right-width: 1px;
-  border-radius: 10px;
+  border-radius: @{ 10 + float }@px;
   background-color: transparent;
   background-clip: padding-box;
   background-image: none;
@@ -85,7 +89,7 @@
    pinned apps before it, a launcher each (engine.XFCE_QUICK): the same tiles. The focused window's button is
    checked; the list cuts a long name. */
 @QUICK@#tasklist-200 button {
-  margin: 4px 1px;
+  margin: @{ 4 + float }@px 1px;
   padding: 0 @{ gap // 2 }@px;
   min-width: 0;
   min-height: 0;
@@ -146,7 +150,7 @@
 #launcher-6 button,
 #systray-3 button {
   color: @{ TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff') }@;
-  margin: 4px 1px;
+  margin: @{ 4 + float }@px 1px;
   min-width: 0;
   min-height: 0;
   border: none;
@@ -178,7 +182,7 @@
 
 #caramos-cc-indicator > box,
 #clock-button label {
-  margin: 4px 0;
+  margin: @{ 4 + float }@px 0;
   padding: 0 8px;
   border-radius: 6px;
 }
@@ -206,7 +210,11 @@
 
 /* Show desktop: the corner, a thin line when pointed at, as on Windows. */
 #caramos-show-desktop {
+/*@if float@*/
+  margin: @float@px 0;
+/*@else@*/
   margin: 0;
+/*@end@*/
   padding: 0;
   min-width: 10px;
   min-height: 0;
@@ -226,7 +234,7 @@
 /* "Đồng hồ ở giữa thanh": the clock (engine.xfce_center_clock) in a see-through panel over the bar's middle (engine.XFCE_CLOCK), as the
    clock at the right. */
 @MC_BUTTON@ {
-  margin: 4px 0;
+  margin: @{ 4 + float }@px 0;
   padding: 0 8px;
   border-radius: 6px;
   background-color: transparent;
@@ -244,6 +252,12 @@
 }
 /*@if MC_KIND == 'caramos-clock'@*/
 
+/* caramos-clock's time as heavy as Cinnamon's clock on this bar (normal), the date of "Ngày và âm lịch" bold as there:
+   the plugin's font for it is below the theme since css-fallback (its own bold before). */
+#caramos-clock-240 .caramos-cc-clock-label {
+  font-weight: @{ 'bold' if MC_LUNAR else 'normal' }@;
+}
+
 /* caramos-clock's lunar date ("Ngày và âm lịch"): lighter than the time, as on Cinnamon; mùng 1 and rằm orange. */
 #caramos-clock-240 .caramos-cc-clock-lunar {
   margin-left: 0;
@@ -258,6 +272,31 @@
 /*@end@*/
 /*@end@*/
 /*@if workspaces_place != 'none'@*/
+/*@if WS_ITEM@*/
+
+/* "Không gian làm việc" with xfce4-caramos-plugin's caramos-workspaces (workspaces-1, in the pager's place,
+   engine.XFCE_PAGER): the plugin draws Cinnamon's switcher itself (at the application's priority before the plugin 2.17.0, below the
+   theme since, css-fallback):
+   dots of its text colour (currentColor), the one in use longer and filled, or numbers in small pills. The look gives
+   it the bar's text colour, and a workspace with no window is dimmer (caramos-ws-empty, on the button: a button node
+   before the plugin 2.17.0, a caramos-ws-button one since). */
+#caramos-workspaces .caramos-ws-mark {
+  color: @{ TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff') }@;
+}
+
+#caramos-workspaces .caramos-ws-empty:not(:checked) .caramos-ws-mark {
+  opacity: 0.5;
+}
+/*@if CSS_FALLBACK and workspaces != 'dots'@*/
+
+/* The plugin's look below the theme (css-fallback): the number in use filled with the bar's text colour, as on
+   Cinnamon, not the theme's selection colours. Its buttons are caramos-ws-button nodes (class caramos-ws). */
+#caramos-workspaces .caramos-ws:checked .caramos-ws-mark {
+  background-color: @{ TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff') }@;
+  color: @{ '#1b1b1b' if light(TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff')) else '#ffffff' }@;
+}
+/*@end@*/
+/*@else@*/
 
 /* "Không gian làm việc": Xfce's pager (engine.XFCE_PAGER) as Cinnamon draws its switcher: dots, the one in use filled
    (not longer: the pager lays its buttons out all as wide as the widest), or numbers in small pills (the look names
@@ -270,13 +309,13 @@
 /*@if workspaces == 'dots'@*/
   min-width: 8px;
   min-height: 8px;
-  margin: @{ max(0, (height - 8) // 2 - 2) }@px 3px;
+  margin: @{ max(0, (height - 8) // 2 - 2) + float }@px 3px;
   border-radius: 4px;
   background-color: @{ rgba(TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff'), 0.35) }@;
 /*@else@*/
   min-width: 22px;
   min-height: 18px;
-  margin: @{ max(0, (height - 18) // 2 - 2) }@px 2px;
+  margin: @{ max(0, (height - 18) // 2 - 2) + float }@px 2px;
   border-radius: 9px;
   background-color: @{ rgba(TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff'), 0.08) }@;
 /*@end@*/
@@ -306,5 +345,6 @@
 #pager-250 button:checked label {
   color: @{ '#1b1b1b' if light(TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff')) else '#ffffff' }@;
 }
+/*@end@*/
 /*@end@*/
 /*@end@*/

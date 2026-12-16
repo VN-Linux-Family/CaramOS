@@ -20,6 +20,16 @@ def needed():
     return xfce.bars_broken(xfce.xml_channel(xfce.PANEL))[0] is not None
 
 
+def auto_dark():
+    """Sáng hay tối: "Tự động" (autodark.py): the right one at login, when a sunset or sunrise passed while logged out.
+    auto-dark.sh only reads a number; it starts the engine only then, and waits for this run (engine.locked)."""
+    if (CONF / "auto-dark.next").exists():
+        import subprocess
+        subprocess.Popen(["/bin/sh", str(HERE / "auto-dark.sh")], start_new_session=True,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
 if __name__ == "__main__":
+    auto_dark()
     if needed():
         os.execv(sys.executable, [sys.executable, "-I", str(HERE / "engine.py"), "session"])

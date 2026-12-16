@@ -9,6 +9,19 @@
 /*@if fg != 'auto'@*/
 @define-color caramos_island_fg @fg@;
 /*@end@*/
+/*@if START_LABEL@*/
+/* "Chữ trên nút" (start-button): the menu's circle grows into an island with the words in the islands' text colour;
+   the theme's panel colour, white on CaramOS's dark panel theme, would not show on the light island. */
+#whiskermenu-1 button,
+#caramos-launcher-1 button {
+  padding: 0 14px 0 0;
+}
+
+#whiskermenu-1 button label,
+#caramos-launcher-1 button label {
+  color: @caramos_island_fg;
+}
+/*@end@*/
 /*@if active_color != 'auto'@*/
 #docklike-plugin button.active_group {
   background-color: @active_color@;
@@ -42,6 +55,12 @@
 }
 /*@if MC_KIND == 'caramos-clock'@*/
 
+/* caramos-clock's time as heavy as Cinnamon's clock on this bar (normal), the date of "Ngày và âm lịch" bold as there:
+   the plugin's font for it is below the theme since css-fallback (its own bold before). */
+#caramos-clock-240 .caramos-cc-clock-label {
+  font-weight: @{ 'bold' if MC_LUNAR else 'normal' }@;
+}
+
 /* caramos-clock's lunar date ("Ngày và âm lịch"): lighter than the time, as on Cinnamon; mùng 1 and rằm orange. */
 #caramos-clock-240 .caramos-cc-clock-lunar {
   margin-left: 0;
@@ -56,6 +75,31 @@
 /*@end@*/
 /*@end@*/
 /*@if workspaces_place != 'none'@*/
+/*@if WS_ITEM@*/
+
+/* "Không gian làm việc" with xfce4-caramos-plugin's caramos-workspaces (workspaces-1, in the pager's place,
+   engine.XFCE_PAGER): the plugin draws Cinnamon's switcher itself (at the application's priority before the plugin 2.17.0, below the
+   theme since, css-fallback):
+   dots of its text colour (currentColor), the one in use longer and filled, or numbers in small pills. The look gives
+   it the bar's text colour, and a workspace with no window is dimmer (caramos-ws-empty, on the button: a button node
+   before the plugin 2.17.0, a caramos-ws-button one since). */
+#caramos-workspaces .caramos-ws-mark {
+  color: @{ auto(fg, TEXT) }@;
+}
+
+#caramos-workspaces .caramos-ws-empty:not(:checked) .caramos-ws-mark {
+  opacity: 0.5;
+}
+/*@if CSS_FALLBACK and workspaces != 'dots'@*/
+
+/* The plugin's look below the theme (css-fallback): the number in use filled with the bar's text colour, as on
+   Cinnamon, not the theme's selection colours. Its buttons are caramos-ws-button nodes (class caramos-ws). */
+#caramos-workspaces .caramos-ws:checked .caramos-ws-mark {
+  background-color: @{ auto(fg, TEXT) }@;
+  color: @{ '#1b1b1b' if light(auto(fg, TEXT)) else '#ffffff' }@;
+}
+/*@end@*/
+/*@else@*/
 
 /* "Không gian làm việc": Xfce's pager (engine.XFCE_PAGER) as Cinnamon draws its switcher: dots, the one in use filled
    (not longer: the pager lays its buttons out all as wide as the widest), or numbers in small pills (the look names
@@ -104,5 +148,6 @@
 #pager-250 button:checked label {
   color: @{ '#1b1b1b' if light(auto(fg, TEXT)) else '#ffffff' }@;
 }
+/*@end@*/
 /*@end@*/
 /*@end@*/

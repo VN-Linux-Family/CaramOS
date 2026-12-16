@@ -5,7 +5,7 @@
    stretched under it: St blurs a box-shadow on the CPU each time the launcher opens, and a 48 px one held the first
    frame back 1.2 s on a computer without a graphics driver (perfbench). */
 .caramos-ln {
-  background-color: @LNBG@;
+  background-color: @{ rgba(LNBG_HEX, 0.94 * (100 - transparency) / 100) }@;
   border: 1px solid @LINE@;
   border-radius: 24px;
   color: @TEXT@;
@@ -79,3 +79,27 @@ StEntry.caramos-ln-search StLabel.hint-text { color: @SUBTEXT@; }
 .caramos-ln-back:hover,
 .caramos-ln-back:focus { background-color: @HOVER@; }
 .caramos-ln-folder-title { font-size: 11pt; color: @TEXT@; padding: 0; }
+/*@if view == 'list'@*/
+/* "Kiểu bảng: Danh sách": a line each, the icon then the name, 6 px above and below (xfce4-caramos-plugin's list). */
+.caramos-ln-item { border-radius: 12px; }
+.caramos-ln-item-box { padding: 0 10px; spacing: 10px; }
+.caramos-ln-list .caramos-ln-label { font-size: 10pt; }
+/* Lines 36 px apart all the way down: the rows built later (FIRST, CHUNK) come in grids of their own. */
+.caramos-ln-list .caramos-ln-body { spacing: 0; }
+.caramos-ln-list .caramos-ln-title { padding-top: 8px; }
+/*@end@*/
+/*@if groups == 'sidebar' and not flat@*/
+/* "Cột nhóm bên trái": the groups in a column, the chosen one marked as a chosen tile. */
+.caramos-ln-side-scroll { padding: 0 0 12px 12px; }
+.caramos-ln-sidebar { spacing: 2px; }
+.caramos-ln-group {
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 12px;
+  color: @TEXT@;
+  font-size: 10pt;
+  text-align: left;
+}
+.caramos-ln-group:hover { background-color: @HOVER@; }
+.caramos-ln-group:checked { background-color: @SEL@; }
+/*@end@*/

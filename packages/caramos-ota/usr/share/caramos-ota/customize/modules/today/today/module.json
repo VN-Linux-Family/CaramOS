@@ -13,5 +13,41 @@
   "hooks": [
     "today"
   ],
-  "css": "style.css"
+  "css": "style.css",
+  "options": [
+    {
+      "key": "lunar",
+      "type": "switch",
+      "label": {
+        "vi": "Ngày âm lịch",
+        "en": "Lunar date"
+      },
+      "default": true
+    },
+    {
+      "key": "weekday",
+      "type": "choice",
+      "label": {
+        "vi": "Thứ",
+        "en": "Weekday"
+      },
+      "default": "full",
+      "choices": [
+        {
+          "value": "full",
+          "label": {
+            "vi": "Thứ Tư",
+            "en": "Wednesday"
+          }
+        },
+        {
+          "value": "short",
+          "label": {
+            "vi": "T4",
+            "en": "Wed"
+          }
+        }
+      ]
+    }
+  ]
 }

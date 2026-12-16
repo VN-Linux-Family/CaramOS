@@ -214,6 +214,20 @@
       "auto": true,
       "swatches": "marks",
       "advanced": true
+    },
+    {
+      "key": "tasks",
+      "type": "switch",
+      "label": {
+        "vi": "Ứng dụng trên thanh",
+        "en": "Apps on the bar"
+      },
+      "default": true,
+      "advanced": true,
+      "off_hint": {
+        "vi": "Bấm phím Super để mở ứng dụng, Alt + Tab để đổi cửa sổ.",
+        "en": "Press the Super key to open apps, Alt + Tab to switch windows."
+      }
     }
   ],
   "panel": {

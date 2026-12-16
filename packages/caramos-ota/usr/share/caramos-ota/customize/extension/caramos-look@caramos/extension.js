@@ -30,6 +30,7 @@ const ESSENTIAL = ['Cinnamenu@json', 'grouped-window-list@cinnamon.org'];  // en
 const SCOPE = 'caramos-look';  // engine.SCOPE: every selector of the look's stylesheet starts with it, to outweigh the theme
 const CHECK_AFTER = 4;  // seconds after enable: Cinnamon has settled, and a look being applied has written its mark
 const SPIN = GLib.build_filenamev([DIR, 'start-spin']);
+const NO_TASKS = GLib.build_filenamev([DIR, 'no-tasks']);  // engine.NO_TASKS: the look has no window list
 const ACTIVE = GLib.build_filenamev([DIR, 'active.json']);
 const CARAMOS_LOGO = '/usr/share/pixmaps/caramos-logo.png';  // engine.CARAMOS_LOGO
 const START = 'Cinnamenu@json';
@@ -132,7 +133,8 @@ function barsBroken() {
     const on = new Set(global.settings.get_strv('panels-enabled').map(p => p.split(':')[0]));
     if (on.size === 0) return true;
     const applets = global.settings.get_strv('enabled-applets').map(a => a.split(':'));
-    return ESSENTIAL.some(uuid => !appletOnDisk(uuid) ||
+    const noTasks = GLib.file_test(NO_TASKS, GLib.FileTest.EXISTS);
+    return ESSENTIAL.filter((uuid, i) => !(i === 1 && noTasks)).some(uuid => !appletOnDisk(uuid) ||
         !applets.some(f => f.length >= 4 && f[3] === uuid && on.has(f[0].replace(/^panel/, ''))));
 }
 

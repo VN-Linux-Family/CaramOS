@@ -181,13 +181,38 @@
 }
 /*@end@*/
 /*@if HAS_MIDDLE_CLOCK@*/
+/*@if MC_KIND == 'caramos-clock'@*/
 
-/* "Đồng hồ ở giữa thanh": Xfce's clock in a see-through panel over the shelf's middle (engine.XFCE_CLOCK), a pill as
+/* "Đồng hồ ở giữa thanh": caramos-clock in a see-through panel over the shelf's middle (engine.XFCE_CLOCK), a pill
+   round its time and lunar date, as the clock at the right. */
+@MC_BUTTON@ {
+  margin: @{ (icon + 16 - 32) // 2 }@px 0;
+  padding: 0 12px;
+  min-width: 0;
+  min-height: 0;
+  border: none;
+  border-radius: 16px;
+  background-color: @{ rgba(auto(pill_color, PILL_PALE if light(color) else PILL_DEEP), PILL_PALE_ALPHA if light(color) else PILL_DEEP_ALPHA) }@;
+  background-image: none;
+  box-shadow: none;
+}
+
+@MC_BUTTON@:hover,
+@MC_BUTTON@:checked {
+  background-color: @{ auto(pill_color, PILL_PALE_HOVER if light(color) else PILL_DEEP_HOVER) }@;
+}
+
+@MC_LABEL@ {
+  color: @{ auto(fg, (TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff')) if pill_color == 'auto' else ('#1b1b1b' if light(pill_color) else '#ffffff')) }@;
+}
+/*@else@*/
+
+/* "Đồng hồ ở giữa thanh": the clock (engine.xfce_center_clock) in a see-through panel over the shelf's middle (engine.XFCE_CLOCK), a pill as
    the clock at the right. */
-#clock-240 button,
-#clock-240 button:hover,
-#clock-240 button:active,
-#clock-240 button:checked {
+@MC_BUTTON@,
+@MC_BUTTON@:hover,
+@MC_BUTTON@:active,
+@MC_BUTTON@:checked {
   margin: 0;
   padding: 0 2px;
   min-width: 0;
@@ -199,7 +224,7 @@
   box-shadow: none;
 }
 
-#clock-240 label {
+@MC_LABEL@ {
   margin: @{ (icon + 16 - 32) // 2 }@px 0;
   padding: 0 12px;
   border-radius: 16px;
@@ -208,10 +233,25 @@
   font-weight: 500;
 }
 
-#clock-240 button:hover label,
-#clock-240 button:checked label {
+@MC_BUTTON@:hover label,
+@MC_BUTTON@:checked label {
   background-color: @{ auto(pill_color, PILL_PALE_HOVER if light(color) else PILL_DEEP_HOVER) }@;
 }
+/*@end@*/
+/*@if MC_KIND == 'caramos-clock'@*/
+
+/* caramos-clock's lunar date ("Ngày và âm lịch"): lighter than the time, as on Cinnamon; mùng 1 and rằm orange. */
+#caramos-clock-240 .caramos-cc-clock-lunar {
+  margin-left: 0;
+  font-weight: normal;
+  opacity: 0.7;
+}
+
+#caramos-clock-240 #clock-button label.caramos-cc-clock-lunar-mark {
+  color: #e8930c;
+  opacity: 1;
+}
+/*@end@*/
 /*@end@*/
 /*@if workspaces_place != 'none'@*/
 

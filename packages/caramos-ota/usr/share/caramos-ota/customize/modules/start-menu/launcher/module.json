@@ -17,16 +17,238 @@
     "light": {
       "LNBG": "rgba(247, 249, 247, 0.94)",
       "LNBG_XFCE": "rgba(247, 249, 247, 0.98)",
-      "LNSEARCH": "#e7eee9"
+      "LNSEARCH": "#e7eee9",
+      "LNBG_HEX": "#f7f9f7"
     },
     "dark": {
       "LNBG": "rgba(30, 35, 32, 0.94)",
       "LNBG_XFCE": "rgba(30, 35, 32, 0.98)",
-      "LNSEARCH": "#2c332e"
+      "LNSEARCH": "#2c332e",
+      "LNBG_HEX": "#1e2320"
     }
   },
   "css": "style.css",
   "xfce": {
     "css": "xfce.css"
-  }
+  },
+  "options": [
+    {
+      "key": "view",
+      "type": "choice",
+      "label": {
+        "vi": "Kiểu bảng",
+        "en": "Layout"
+      },
+      "default": "grid",
+      "xfce": "launcher-1",
+      "choices": [
+        {
+          "value": "grid",
+          "label": {
+            "vi": "Lưới biểu tượng",
+            "en": "Icon grid"
+          }
+        },
+        {
+          "value": "list",
+          "label": {
+            "vi": "Danh sách",
+            "en": "List"
+          }
+        }
+      ]
+    },
+    {
+      "key": "columns",
+      "type": "int",
+      "label": {
+        "vi": "Số cột",
+        "en": "Columns"
+      },
+      "default": 5,
+      "min": 1,
+      "max": 8,
+      "xfce": "launcher-1"
+    },
+    {
+      "key": "icon_size",
+      "type": "choice",
+      "label": {
+        "vi": "Cỡ biểu tượng",
+        "en": "Icon size"
+      },
+      "default": "auto",
+      "xfce": "launcher-1",
+      "choices": [
+        {
+          "value": "auto",
+          "label": {
+            "vi": "Theo kiểu bảng",
+            "en": "As the layout has it"
+          }
+        },
+        {
+          "value": "none",
+          "label": {
+            "vi": "Không có (chỉ ở Danh sách)",
+            "en": "None (List only)"
+          }
+        },
+        {
+          "value": "16",
+          "label": {
+            "vi": "16 px",
+            "en": "16 px"
+          }
+        },
+        {
+          "value": "24",
+          "label": {
+            "vi": "24 px",
+            "en": "24 px"
+          }
+        },
+        {
+          "value": "32",
+          "label": {
+            "vi": "32 px",
+            "en": "32 px"
+          }
+        },
+        {
+          "value": "48",
+          "label": {
+            "vi": "48 px",
+            "en": "48 px"
+          }
+        },
+        {
+          "value": "64",
+          "label": {
+            "vi": "64 px",
+            "en": "64 px"
+          }
+        }
+      ]
+    },
+    {
+      "key": "place",
+      "type": "choice",
+      "label": {
+        "vi": "Chỗ mở",
+        "en": "Where it opens"
+      },
+      "default": "corner",
+      "xfce": "launcher-1",
+      "choices": [
+        {
+          "value": "corner",
+          "label": {
+            "vi": "Cạnh nút Start",
+            "en": "By the Start button"
+          }
+        },
+        {
+          "value": "center",
+          "label": {
+            "vi": "Giữa màn hình",
+            "en": "In the middle of the screen"
+          }
+        }
+      ]
+    },
+    {
+      "key": "size",
+      "type": "choice",
+      "label": {
+        "vi": "Cỡ bảng",
+        "en": "Size"
+      },
+      "default": "normal",
+      "xfce": "launcher-1",
+      "choices": [
+        {
+          "value": "small",
+          "label": {
+            "vi": "Nhỏ",
+            "en": "Small"
+          }
+        },
+        {
+          "value": "normal",
+          "label": {
+            "vi": "Vừa",
+            "en": "Normal"
+          }
+        },
+        {
+          "value": "large",
+          "label": {
+            "vi": "Lớn",
+            "en": "Large"
+          }
+        }
+      ]
+    },
+    {
+      "key": "recent",
+      "type": "switch",
+      "label": {
+        "vi": "Hàng \"Mở gần đây\"",
+        "en": "\"Recently opened\" row"
+      },
+      "default": true,
+      "xfce": "launcher-1"
+    },
+    {
+      "key": "groups",
+      "type": "choice",
+      "label": {
+        "vi": "Nhóm ứng dụng",
+        "en": "App groups"
+      },
+      "default": "folders",
+      "xfce": "launcher-1",
+      "choices": [
+        {
+          "value": "folders",
+          "label": {
+            "vi": "Thư mục",
+            "en": "Folders"
+          }
+        },
+        {
+          "value": "sidebar",
+          "label": {
+            "vi": "Cột nhóm bên trái",
+            "en": "Groups in a column on the left"
+          }
+        }
+      ]
+    },
+    {
+      "key": "transparency",
+      "type": "int",
+      "label": {
+        "vi": "Độ trong suốt",
+        "en": "Transparency"
+      },
+      "default": 0,
+      "min": 0,
+      "max": 40,
+      "unit": "%",
+      "xfce": "launcher-1"
+    },
+    {
+      "key": "flat",
+      "type": "switch",
+      "label": {
+        "vi": "Bỏ nhóm, mọi ứng dụng xếp theo tên",
+        "en": "No groups, every app by name"
+      },
+      "default": false,
+      "advanced": true,
+      "xfce": "launcher-1"
+    }
+  ]
 }

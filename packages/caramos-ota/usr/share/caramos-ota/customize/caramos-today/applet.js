@@ -1,6 +1,7 @@
 // CaramOS looks: "Hôm nay" at the left end of the Windows 11 taskbar, where Windows puts its weather widget.
 // Today's weekday and date, and the lunar date under it (mùng 1 and rằm by name); a click opens the clock's calendar,
 // which shows the lunar month. lunar.js is the lunar block of CaramOS's calendar applet, copied in at apply time.
+// The look's options ("Ngày âm lịch", "Thứ") are in ~/.config/caramos/look/today.json, read when the applet starts.
 
 const Applet = imports.ui.applet;
 const AppletManager = imports.ui.appletManager;
@@ -14,8 +15,21 @@ const Lunar = require('./lunar');
 const VI = GLib.get_language_names()[0].startsWith('vi');
 const tr = (vi, en) => (VI ? vi : en);
 
+// {lunar: false, weekday: "short"} from CaramOS Looks; none: the defaults (lunar date shown, weekday in full).
+function readOptions() {
+    try {
+        const path = GLib.build_filenamev([GLib.get_user_config_dir(), 'caramos', 'look', 'today.json']);
+        const [ok, bytes] = GLib.file_get_contents(path);
+        if (ok) return JSON.parse(imports.byteArray.toString(bytes));
+    } catch (e) {
+        // no file (every option at its default), or one being written
+    }
+    return {};
+}
+
 const DAYS = VI ? ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy']
     : ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const SHORT_DAYS = VI ? ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'] : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 // English names the month: "10/12" reads as October 12 to an American.
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -28,6 +42,8 @@ class TodayApplet extends Applet.Applet {
     constructor(metadata, orientation, panelHeight, instanceId) {
         super(orientation, panelHeight, instanceId);
         this.actor.add_style_class_name('caramos-today');
+        this._options = Object.assign({ lunar: true, weekday: 'full' }, readOptions());
+        this._days = this._options.weekday === 'short' ? SHORT_DAYS : DAYS;
         const box = new St.BoxLayout({ style_class: 'caramos-today-box' });
         // The moon as it is tonight, drawn from the lunar day, where Windows shows the weather.
         const icon = new St.DrawingArea({ style_class: 'caramos-today-moon', width: 22, height: 22 });
@@ -38,6 +54,7 @@ class TodayApplet extends Applet.Applet {
         this._lunar = new St.Label({ style_class: 'caramos-today-lunar' });
         lines.add(this._day, { x_fill: false, x_align: St.Align.START });
         lines.add(this._lunar, { x_fill: false, x_align: St.Align.START });
+        this._lunar.visible = this._options.lunar !== false;  // "Ngày âm lịch" off: the date alone, the moon stays
         box.add(icon, { y_fill: false, y_align: St.Align.MIDDLE });
         box.add(lines, { y_fill: false, y_align: St.Align.MIDDLE });
         this.actor.add_child(box);
@@ -54,8 +71,8 @@ class TodayApplet extends Applet.Applet {
         const key = now.toDateString();
         if (key === this._shown) return;
         this._shown = key;
-        this._day.text = tr(`${DAYS[now.getDay()]}, ${now.getDate()}/${now.getMonth() + 1}`,
-            `${DAYS[now.getDay()]}, ${now.getDate()} ${MONTHS[now.getMonth()]}`);
+        const day = this._days[now.getDay()];
+        this._day.text = tr(`${day}, ${now.getDate()}/${now.getMonth() + 1}`, `${day}, ${now.getDate()} ${MONTHS[now.getMonth()]}`);
         const lunar = Lunar.caramosLunar(now.getDate(), now.getMonth() + 1, now.getFullYear());
         const leap = lunar.leap ? tr(' nhuận', ' (leap)') : '';
         const month = lunarMonthName(lunar.month) + leap;

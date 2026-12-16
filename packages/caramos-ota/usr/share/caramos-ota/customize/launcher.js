@@ -21,21 +21,37 @@ const {everyday, recentRow} = require('./recent');
 const WIDTH = 624;
 const HEIGHT = 656;
 const GAP = 8;                                  // from the screen edge and from the shelf
-const COLS = 5;
 const RECENT = 5;
 const PAD = 12;                                 // the grid's inset from the bubble's sides
 const BAR = 12;                                 // room for the scroll bar on the right
-const CELL_W = Math.floor((WIDTH - 2 * PAD - BAR) / COLS);
-const CELL_H = 112;
-const ICON = 48;
-const FOLDER_ICON = 20;                         // the four icons on a folder's 48 px plate
+const SIDE = 176;                               // the groups' column ("Cột nhóm bên trái")
 const WARM_STEP = 24;                           // widgets styled per idle turn before the first opening
 const SHADE = 56;                               // the shadow picture's room around the bubble (shadow.svg)
 // Opening shows the first rows at once and adds the others once it has risen, a few rows at a time while Cinnamon is
 // idle: building every tile before the first frame took 1.7 s on a computer without a graphics driver (perfbench,
-// menu-open), and rows built during the rise slowed it to 6 frames a second.
-const FIRST = COLS * 4;
-const CHUNK = COLS * 4;
+// menu-open), and rows built during the rise slowed it to 6 frames a second. FIRST and CHUNK are rows.
+const FIRST = 4;
+const CHUNK = 4;
+// The launcher's options in CaramOS Looks (Menu Start), as xfce4-caramos-plugin's launcher has them (launcher-1):
+// written by the engine (apply.LN_OPTIONS) with those not at their default only, read when the launcher is made
+// (applying a look reloads the menu). The transparency is in the stylesheet.
+const OPTIONS = GLib.build_filenamev([GLib.get_home_dir(), '.config', 'caramos', 'look', 'launcher.json']);
+const DEFAULTS = {view: 'grid', columns: 5, 'icon-size': null, place: 'corner', size: 'normal', 'show-recent': true,
+                  groups: 'folders'};
+
+function readOptions() {
+    const o = Object.assign({}, DEFAULTS);
+    try {
+        const [ok, bytes] = GLib.file_get_contents(OPTIONS);
+        if (ok) Object.assign(o, JSON.parse(imports.byteArray.toString(bytes)));
+    } catch (e) { /* none: the launcher as it was */ }
+    if (!['grid', 'list'].includes(o.view)) o.view = 'grid';
+    if (!(o.columns >= 1 && o.columns <= 8)) o.columns = 5;
+    if (![0, 16, 24, 32, 48, 64].includes(o['icon-size'])) o['icon-size'] = null;
+    if (o['icon-size'] === 0 && o.view !== 'list') o['icon-size'] = null;  // no icon only in a list
+    if (!['folders', 'sidebar', 'flat'].includes(o.groups)) o.groups = 'folders';
+    return o;
+}
 // How a name breaks over two lines, measured once per name for the session: [first line, second line, too wide].
 const FITS = new Map();
 // Vietnamese as written, English for a session in any other language (as CaramOS Looks's words.py).
@@ -62,6 +78,8 @@ var Launcher = class Launcher {
         this.pool = null;
         this.rows = [];
         this.selected = -1;
+        this.o = readOptions();
+        this.list = this.o.view === 'list';
         // Apps installed or removed: the list is built again at the next opening.
         this._appsId = Cinnamon.AppSystem.get_default().connect('installed-changed', () => {
             this.pool = null;
@@ -181,6 +199,7 @@ var Launcher = class Launcher {
             browser = null;
         }
         const fill = everyday(browser).map(id => sys.lookup_app(id));
+        if (!this.o['show-recent']) return [];
         return recentRow(used, fill, RECENT, app => (shown(app) ? app.get_id() : null));
     }
 
@@ -193,17 +212,31 @@ var Launcher = class Launcher {
         this.view = null;
         this._recentKey = null;
 
-        const height = Math.min(HEIGHT, mon.height - barH - 2 * GAP);
-        const width = Math.min(WIDTH, mon.width - 2 * GAP);
+        // "Cỡ bảng": 0.85 or 1.2 times, never more than the screen less the shelf and 8 px around.
+        const scale = {small: 0.85, large: 1.2}[this.o.size] || 1;
+        const height = Math.min(Math.round(HEIGHT * scale), mon.height - barH - 2 * GAP);
+        const width = Math.min(Math.round(WIDTH * scale), mon.width - 2 * GAP);
+        this._cells(Math.round(WIDTH * scale));
+        // "Chỗ mở": by the Start button (its left edge, kept 8 px inside the screen), or the middle of the screen less
+        // the shelf.
+        const area = mon.y + (this._atTop() ? barH : 0), free = mon.height - barH;
+        let x = mon.x + GAP, y = this._atTop() ? area + GAP : area + free - GAP - height;
+        if (this.o.place === 'center') {
+            x = mon.x + Math.round((mon.width - width) / 2);
+            y = area + Math.round((free - height) / 2);
+        } else if (this.applet.actor) {
+            const [bx] = this.applet.actor.get_transformed_position();
+            x = Math.max(mon.x + GAP, Math.min(Math.round(bx), mon.x + mon.width - GAP - width));
+        }
         // The bubble over its shadow, which is a picture (the theme's .caramos-ln-shade): neither the shadow nor the
         // holder takes clicks, so a click in the shadow is a click outside (_onCaptured). No layer over the whole
         // screen: showing one made every opening repaint all of it.
         this.bubble = new St.Widget({width: width + 2 * SHADE, height: height + 2 * SHADE});
-        this.bubble.set_position(mon.x + GAP - SHADE,
-                                 mon.y + (this._atTop() ? barH + GAP : mon.height - barH - GAP - height) - SHADE);
+        this.bubble.set_position(x - SHADE, y - SHADE);
         this.bubble.add_child(new St.Widget({style_class: 'caramos-ln-shade', width: width + 2 * SHADE,
                                              height: height + 2 * SHADE}));
-        this.panel = new St.BoxLayout({style_class: 'caramos-ln', vertical: true, reactive: true, width, height});
+        this.panel = new St.BoxLayout({style_class: 'caramos-ln' + (this.list ? ' caramos-ln-list' : ''), vertical: true,
+                                       reactive: true, width, height});
         this.panel.set_position(SHADE, SHADE);
         this.bubble.add_child(this.panel);
         this.actor = this.bubble;
@@ -221,7 +254,21 @@ var Launcher = class Launcher {
         this.body = new St.BoxLayout({style_class: 'caramos-ln-body', vertical: true});
         scroll.add_actor(this.body);
         this.scroll = scroll;
-        this.panel.add(scroll, {expand: true, x_fill: true, y_fill: true});
+        this.side = null;
+        if (this.o.groups === 'sidebar') {
+            // "Cột nhóm bên trái": the groups in a column, the chosen one's apps beside it.
+            const mid = new St.BoxLayout({style_class: 'caramos-ln-mid'});
+            const sideScroll = new St.ScrollView({style_class: 'caramos-ln-side-scroll vfade', width: SIDE});
+            sideScroll.set_policy(St.PolicyType.NEVER, St.PolicyType.AUTOMATIC);
+            sideScroll.overlay_scrollbars = true;  // the names get the column's whole width
+            this.side = new St.BoxLayout({style_class: 'caramos-ln-sidebar', vertical: true});
+            sideScroll.add_actor(this.side);
+            mid.add(sideScroll, {y_fill: true});
+            mid.add(scroll, {expand: true, x_fill: true, y_fill: true});
+            this.panel.add(mid, {expand: true, x_fill: true, y_fill: true});
+        } else {
+            this.panel.add(scroll, {expand: true, x_fill: true, y_fill: true});
+        }
 
         this.search.clutter_text.connect('text-changed', () => this._queueSearch());
         this.search.clutter_text.connect('key-press-event', (a, e) => this._onKey(e));
@@ -232,6 +279,23 @@ var Launcher = class Launcher {
 
         this.actor.hide();
         Main.uiGroup.add_child(this.actor);
+    }
+
+    // Columns, cells and icons for a bubble this wide ("Cỡ bảng", not cut down to a small screen: it scrolls), as
+    // xfce4-caramos-plugin's ln_layout_compute(): "Số cột", "Cỡ biểu tượng", and the groups' column.
+    _cells(width) {
+        const o = this.o;
+        this.cols = o.columns;
+        this.icon = o['icon-size'] !== null ? o['icon-size'] : this.list ? 24 : 48;
+        const content = width - (o.groups === 'sidebar' ? SIDE : 0);
+        this.cellW = Math.floor((content - 2 * PAD - BAR) / this.cols);
+        // A tile: the icon, then two lines of name (112 px for 48 px icons); a line of a list: one line of name.
+        this.cellH = this.list ? Math.max(this.icon, 20) + 12 : this.icon + 64;
+        // A folder's plate is as big as an icon: its inset, gaps and corners scale with it, and its four icons fit.
+        const k = this.icon / 48;
+        this.plate = {pad: Math.round(3 * k), gap: Math.max(Math.round(2 * k), 1), radius: Math.round(16 * k)};
+        this.folderIcon = Math.max(Math.min(Math.round(20 * k),
+                                            Math.floor((this.icon - 2 * this.plate.pad - this.plate.gap) / 2)), 4);
     }
 
     open() {
@@ -320,6 +384,7 @@ var Launcher = class Launcher {
     _fold(folded) {
         if (!this.body) return;
         const grids = this.body.get_children().filter(c => c !== this.top);
+        if (this.list && this.o.groups !== 'flat' && !this.side && this.view === 'home') return;  // titles and lines
         grids.slice(1).forEach(c => (folded ? c.hide() : c.show()));
     }
 
@@ -385,14 +450,80 @@ var Launcher = class Launcher {
 
     _home() {
         this.view = 'home';
+        if (this.side) {
+            this._sidebar();
+            return;
+        }
         this._clear();
         this.top = new St.BoxLayout({vertical: true});
         this.body.add(this.top, {x_fill: true});
         this._nRecent = 0;
         this._fillRecent(this._recent());
-        // The classic menu's groups as folders, CaramOS's first, a group of one app too (owner, 15/12: everything
-        // in groups; only "Mở gần đây" holds apps at the top).
-        this._gridSoon(this.groups || []);
+        if (this.o.groups === 'flat') {
+            // "Bỏ nhóm": every app by name, no folders.
+            this._gridSoon(this.pool.filter(e => !e.settings).map(e => e.app));
+        } else if (this.list) {
+            // A list keeps the groups too: each a title, its apps under it.
+            this._titledSoon(this.groups || []);
+        } else {
+            // The classic menu's groups as folders, CaramOS's first, a group of one app too (owner, 15/12: everything
+            // in groups; only "Mở gần đây" holds apps at the top).
+            this._gridSoon(this.groups || []);
+        }
+    }
+
+    // "Cột nhóm bên trái": "Mở gần đây" and the groups in the column, the chosen one's apps beside it.
+    _sidebar() {
+        const recent = this._recent();
+        this._recentKey = recent.map(a => a.get_id()).join(' ');
+        const entries = (recent.length ? [{name: tr('Mở gần đây', 'Recently opened'), apps: recent, recent: true}] : [])
+            .concat(this.groups || []);
+        this.side.destroy_all_children();
+        this._sideButtons = entries.map((entry, i) => {
+            const button = new St.Button({style_class: 'caramos-ln-group', reactive: true, track_hover: true,
+                                          x_fill: true, label: entry.name});
+            button.connect('clicked', () => this._showGroup(i));
+            this.side.add(button, {x_fill: true});
+            return button;
+        });
+        this._entries = entries;
+        this._showGroup(0);
+    }
+
+    _showGroup(i) {
+        const entry = this._entries && this._entries[i];
+        this._chosen = i;
+        (this._sideButtons || []).forEach((b, n) => (n === i ? b.add_style_pseudo_class('checked')
+            : b.remove_style_pseudo_class('checked')));
+        this._clear();
+        this.top = null;
+        if (entry) this._gridSoon(entry.apps);
+    }
+
+    // The groups as titles with their apps under them (a list), the first rows now and the rest when idle.
+    _titledSoon(groups) {
+        const body = this.body;
+        let g = 0;
+        const add = () => {
+            const group = groups[g++];
+            this.body.add(new St.Label({style_class: 'caramos-ln-title', text: group.name}),
+                          {x_fill: false, x_align: St.Align.START});
+            this._grid(group.apps);
+            this._fitLabels();
+        };
+        while (g < groups.length && g < 2) add();
+        if (g >= groups.length) return;
+        this._rest = () => {
+            if (this.body !== body) {
+                this._restId = 0;
+                return GLib.SOURCE_REMOVE;
+            }
+            add();
+            if (g < groups.length) return GLib.SOURCE_CONTINUE;
+            this._restId = 0;
+            return GLib.SOURCE_REMOVE;
+        };
+        if (!this._rising) this._startRest();
     }
 
     // A folder opened in the launcher: its name with a way back, and its apps (built when it opens).
@@ -433,7 +564,10 @@ var Launcher = class Launcher {
     _freshen() {
         this._select(-1);
         const recent = this._recent();
-        if (recent.map(a => a.get_id()).join(' ') !== this._recentKey) this._fillRecent(recent);
+        if (recent.map(a => a.get_id()).join(' ') !== this._recentKey) {
+            if (this.side) this._sidebar();
+            else this._fillRecent(recent);
+        }
         const bar = this.scroll.get_vscroll_bar();
         const adj = bar && bar.get_adjustment();
         if (adj) adj.value = 0;
@@ -441,9 +575,10 @@ var Launcher = class Launcher {
 
     // The first rows now, the rest when Cinnamon is idle (FIRST, CHUNK).
     _gridSoon(apps) {
-        this._grid(apps.slice(0, FIRST));
+        const first = FIRST * this.cols, chunk = CHUNK * this.cols;
+        this._grid(apps.slice(0, first));
         this._fitLabels();
-        let at = FIRST;
+        let at = first;
         if (at >= apps.length) return;
         const body = this.body;
         const more = () => {
@@ -451,9 +586,9 @@ var Launcher = class Launcher {
                 this._restId = 0;
                 return GLib.SOURCE_REMOVE;
             }
-            this._grid(apps.slice(at, at + CHUNK));
+            this._grid(apps.slice(at, at + chunk));
             this._fitLabels();
-            at += CHUNK;
+            at += chunk;
             if (at < apps.length) return GLib.SOURCE_CONTINUE;
             this._restId = 0;
             return GLib.SOURCE_REMOVE;
@@ -488,9 +623,11 @@ var Launcher = class Launcher {
 
     _grid(apps, parent = this.body) {
         const grid = new St.BoxLayout({style_class: 'caramos-ln-grid', vertical: true});
-        for (let r = 0; r * COLS < apps.length; r++) {
+        const cols = this.cols;
+        const make = app => (app.apps ? this._folderTile(app) : this.list ? this._line(app) : this._tile(app));
+        for (let r = 0; r * cols < apps.length; r++) {
             const row = new St.BoxLayout({style_class: 'caramos-ln-row'});
-            apps.slice(r * COLS, (r + 1) * COLS).forEach(app => row.add(app.apps ? this._folderTile(app) : this._tile(app)));
+            apps.slice(r * cols, (r + 1) * cols).forEach(app => row.add(make(app)));
             grid.add(row);
         }
         parent.add(grid, {x_fill: false, x_align: St.Align.START});
@@ -499,9 +636,9 @@ var Launcher = class Launcher {
     _tile(app) {
         // The box fills the tile from the top: icons stay on one line whether a name takes one line or two.
         const button = new St.Button({style_class: 'caramos-ln-tile', reactive: true, track_hover: true,
-                                      width: CELL_W, height: CELL_H, x_fill: true, y_fill: true});
+                                      width: this.cellW, height: this.cellH, x_fill: true, y_fill: true});
         const box = new St.BoxLayout({vertical: true, style_class: 'caramos-ln-tile-box'});
-        box.add(app.create_icon_texture(ICON), {x_fill: false, x_align: St.Align.MIDDLE, y_fill: false});
+        box.add(app.create_icon_texture(this.icon), {x_fill: false, x_align: St.Align.MIDDLE, y_fill: false});
         // A name takes two lines at most: a wrapped label would ellipsize its one line, so two labels.
         const lines = [0, 1].map(() => {
             const label = new St.Label({style_class: 'caramos-ln-label', text: ''});
@@ -517,15 +654,37 @@ var Launcher = class Launcher {
         return button;
     }
 
+    // A line of a list ("Danh sách"): the icon ("Cỡ biểu tượng", none at 0), then the name on one line.
+    _line(app) {
+        const button = new St.Button({style_class: 'caramos-ln-tile caramos-ln-item', reactive: true, track_hover: true,
+                                      width: this.cellW, height: this.cellH, x_fill: true, y_fill: true});
+        const box = new St.BoxLayout({style_class: 'caramos-ln-item-box'});
+        if (this.icon) box.add(app.create_icon_texture(this.icon), {y_fill: false, y_align: St.Align.MIDDLE});
+        const label = new St.Label({style_class: 'caramos-ln-label', text: app.get_name()});
+        label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+        box.add(label, {expand: true, x_fill: true, y_fill: false, y_align: St.Align.MIDDLE});
+        button.set_child(box);
+        button.connect('clicked', () => this._launch(app));
+        button._activate = () => this._launch(app);
+        this.rows.push(button);
+        return button;
+    }
+
     // A folder: the first four icons of its apps on a round plate, two by two, and its name.
     _folderTile(group) {
         const button = new St.Button({style_class: 'caramos-ln-tile caramos-ln-folder-tile', reactive: true,
-                                      track_hover: true, width: CELL_W, height: CELL_H, x_fill: true, y_fill: true});
+                                      track_hover: true, width: this.cellW, height: this.cellH, x_fill: true, y_fill: true});
         const box = new St.BoxLayout({vertical: true, style_class: 'caramos-ln-tile-box'});
         const plate = new St.BoxLayout({vertical: true, style_class: 'caramos-ln-folder'});
+        const {pad, gap, radius} = this.plate;
+        if (this.icon !== 48) {
+            plate.set_style(`width: ${this.icon}px; height: ${this.icon}px; padding: ${pad}px; spacing: ${gap}px; ` +
+                            `border-radius: ${radius}px;`);
+        }
         for (let r = 0; r < 2; r++) {
             const row = new St.BoxLayout({style_class: 'caramos-ln-folder-row'});
-            group.apps.slice(r * 2, r * 2 + 2).forEach(app => row.add(app.create_icon_texture(FOLDER_ICON)));
+            if (this.icon !== 48) row.set_style(`spacing: ${gap}px;`);
+            group.apps.slice(r * 2, r * 2 + 2).forEach(app => row.add(app.create_icon_texture(this.folderIcon)));
             plate.add(row);
         }
         box.add(plate, {x_fill: false, x_align: St.Align.MIDDLE, y_fill: false});
@@ -547,7 +706,7 @@ var Launcher = class Launcher {
     // syllables: "Trung tâm / cập nhật"); the rest ellipsized on the second. Measured once the labels have their
     // style, where the theme's font applies (as winstart.js).
     _fitLabels() {
-        const max = CELL_W - 12;
+        const max = this.cellW - 12;
         for (const {lines, text} of this._fit) {
             const [first, second] = lines;
             const known = FITS.get(text);
@@ -684,7 +843,8 @@ var Launcher = class Launcher {
         }
         if (sym === Clutter.KEY_Super_L || sym === Clutter.KEY_Super_R) return Clutter.EVENT_STOP;
         const n = this.rows.length;
-        const move = {[Clutter.KEY_Right]: 1, [Clutter.KEY_Left]: -1, [Clutter.KEY_Down]: COLS, [Clutter.KEY_Up]: -COLS}[sym];
+        const cols = this.cols;
+        const move = {[Clutter.KEY_Right]: 1, [Clutter.KEY_Left]: -1, [Clutter.KEY_Down]: cols, [Clutter.KEY_Up]: -cols}[sym];
         // Left and right move the caret while there is text to search; the grid takes them once a tile is chosen.
         const typing = (sym === Clutter.KEY_Left || sym === Clutter.KEY_Right) && this.selected < 0 &&
             this.search.get_text() !== '';

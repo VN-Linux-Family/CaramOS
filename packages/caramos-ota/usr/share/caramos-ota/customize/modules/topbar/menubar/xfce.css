@@ -169,9 +169,9 @@
 /*@end@*/
 /*@if HAS_MIDDLE_CLOCK@*/
 
-/* "Đồng hồ ở giữa thanh": Xfce's clock alone in the middle (engine.XFCE_CLOCK): over the strip, or an island of its
+/* "Đồng hồ ở giữa thanh": the clock (engine.xfce_center_clock) alone in the middle (engine.XFCE_CLOCK): over the strip, or an island of its
    own as the two others. */
-#clock-240 button {
+@MC_BUTTON@ {
   margin: @{ float if style == 'islands' else 0 }@px 0;
   padding: 0 @{ height // 4 if style == 'islands' else 8 }@px;
   border-radius: @{ height // 2 if style == 'islands' else 6 }@px;
@@ -185,14 +185,28 @@
   background-image: none;
 }
 
-#clock-240 button:hover,
-#clock-240 button:checked {
+@MC_BUTTON@:hover,
+@MC_BUTTON@:checked {
   background-color: @{ rgba(fg, 0.1) }@;
 }
 
-#clock-240 label {
+@MC_LABEL@ {
   color: @fg@;
 }
+/*@if MC_KIND == 'caramos-clock'@*/
+
+/* caramos-clock's lunar date ("Ngày và âm lịch"): lighter than the time, as on Cinnamon; mùng 1 and rằm orange. */
+#caramos-clock-240 .caramos-cc-clock-lunar {
+  margin-left: 0;
+  font-weight: normal;
+  opacity: 0.7;
+}
+
+#caramos-clock-240 #clock-button label.caramos-cc-clock-lunar-mark {
+  color: #e8930c;
+  opacity: 1;
+}
+/*@end@*/
 /*@end@*/
 /*@if workspaces_place != 'none'@*/
 

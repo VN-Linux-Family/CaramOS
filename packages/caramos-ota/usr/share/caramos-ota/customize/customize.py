@@ -950,7 +950,13 @@ class Window(Adw.ApplicationWindow):
         title = pick(o["label"])
         if t == "switch":
             row = Adw.SwitchRow(title=title, active=bool(value))
-            row.connect("notify::active", lambda r, _p: self._set(slot, o["key"], r.get_active()))
+            hint = pick(o["off_hint"]) if o.get("off_hint") else ""  # what to do without it ("Ứng dụng trên thanh")
+
+            def toggled(r, _p):
+                r.set_subtitle("" if r.get_active() else hint)
+                self._set(slot, o["key"], r.get_active())
+            row.set_subtitle("" if value else hint)
+            row.connect("notify::active", toggled)
             return row
         if t == "choice":
             labels = [pick(c["label"]) for c in o["choices"]]
@@ -995,7 +1001,30 @@ class Window(Adw.ApplicationWindow):
             return self._file_row(slot, o, value)
         if t == "image":
             return self._image_row(slot, o, value)
+        if t == "set":
+            return self._set_row(slot, o, value)
         return Adw.ActionRow(title=title, subtitle=str(value))
+
+    def _set_row(self, slot, o, value):
+        """An option of kind "set": a list of things, each with its switch (the Control Center's tiles); the value is
+        the list of those switched on, in the choices' order. Folded, the row says how many are on."""
+        values = [c["value"] for c in o["choices"]]
+        on = {v for v in value if v in values} if isinstance(value, list) else set()
+        row = Adw.ExpanderRow(title=pick(o["label"]))
+
+        def count():
+            row.set_subtitle(tr("{on}/{all} đang bật").format(on=len(on), all=len(values)))
+        count()
+        for c in o["choices"]:
+            switch = Adw.SwitchRow(title=pick(c["label"]), active=c["value"] in on)
+
+            def toggled(r, _p, v=c["value"]):
+                (on.add if r.get_active() else on.discard)(v)
+                count()
+                self._set(slot, o["key"], [v for v in values if v in on])
+            switch.connect("notify::active", toggled)
+            row.add_row(switch)
+        return row
 
     def _swatch_row(self, slot, o, value):
         """A bar's colour (design 7.6): the look's own, five colours in the bar's tone (engine.swatches: pale where

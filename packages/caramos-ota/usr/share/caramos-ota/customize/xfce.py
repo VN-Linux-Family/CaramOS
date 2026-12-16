@@ -29,6 +29,7 @@ import motion
 HOME = pathlib.Path.home()
 STATE = HOME / ".local/share/caramos/look"
 ORIG = STATE / "orig-xfce.json"
+NO_TASKS = HOME / ".config/caramos/look/no-tasks"  # engine.NO_TASKS: the look has no dock nor window list
 THEMES = HOME / ".local/share/themes"
 THEME_DIRS = (THEMES, HOME / ".themes", pathlib.Path("/usr/share/themes"))
 LAYERS = ("caramos-look-a", "caramos-look-b")
@@ -180,6 +181,15 @@ def put(channel, prop, typ, value):
     r = query(*args)
     if r.returncode != 0:
         raise OSError(f"xfconf-query {channel} {prop}: {r.stderr.strip()}")
+
+
+def put_empty(channel, prop):
+    """An empty array: xfconf-query makes none (an array needs a value), Xfconf's own call does."""
+    r = subprocess.run(["gdbus", "call", "--session", "--dest", "org.xfce.Xfconf", "--object-path", "/org/xfce/Xfconf",
+                        "--method", "org.xfce.Xfconf.SetProperty", channel, prop, "<@av []>"],
+                       capture_output=True, text=True)
+    if r.returncode != 0:
+        raise OSError(f"Xfconf {channel} {prop}: {r.stderr.strip()}")
 
 
 def fmt(v):
@@ -478,6 +488,37 @@ def terminal_follows(on):
     mark.unlink()
 
 
+# "Tệp" on Thunar (installed beside Nemo on Xfce, the panel's file manager): its last-* settings for each pick,
+# as apply.FILES_NEMO for Nemo. Thunar's zoom levels by view.
+FILES_THUNAR = (
+    ("view", "/last-view", {"icon": "ThunarIconView", "list": "ThunarDetailsView", "compact": "ThunarCompactView"}),
+    ("icon_size", "/last-icon-view-zoom-level", {"small": "THUNAR_ZOOM_LEVEL_75_PERCENT",
+                                                 "normal": "THUNAR_ZOOM_LEVEL_100_PERCENT",
+                                                 "large": "THUNAR_ZOOM_LEVEL_150_PERCENT"}),
+    ("icon_size", "/last-details-view-zoom-level", {"small": "THUNAR_ZOOM_LEVEL_25_PERCENT",
+                                                    "normal": "THUNAR_ZOOM_LEVEL_38_PERCENT",
+                                                    "large": "THUNAR_ZOOM_LEVEL_50_PERCENT"}),
+    ("icon_size", "/last-compact-view-zoom-level", {"small": "THUNAR_ZOOM_LEVEL_25_PERCENT",
+                                                    "normal": "THUNAR_ZOOM_LEVEL_25_PERCENT",
+                                                    "large": "THUNAR_ZOOM_LEVEL_38_PERCENT"}),
+    ("sidebar", "/last-side-pane", {"show": "ThunarShortcutsPane", "hide": "void"}),  # void: none (VM 1.5.4)
+    ("path", "/last-location-bar", {"buttons": "ThunarLocationButtons", "entry": "ThunarLocationEntry"}),
+)
+
+
+def set_files(files):
+    """"Tệp" on Xfce: Nemo's settings (apply.set_files; it opens folders) and Thunar's, each only while picked."""
+    import apply as cinnamon
+    cinnamon.set_files(files)
+    files = files or {}
+
+    def write(prop):
+        return lambda v: reset("thunar", prop) if v is None else put("thunar", prop, "string", v)
+    for opt, prop, values in FILES_THUNAR:
+        cinnamon.follow_setting(f"files thunar {prop}", values.get(files.get(opt)),
+                                lambda prop=prop: get("thunar", prop), write(prop))
+
+
 def gget(schema, key):
     r = subprocess.run(["gsettings", "get", schema, key], capture_output=True, text=True)
     return r.stdout.strip() if r.returncode == 0 else None
@@ -533,6 +574,7 @@ def apply(look, orig):
     set_font(look.get("font"))
     set_mono_font(look.get("mono-font"))
     set_desktop(look)
+    set_files(look.get("files"))
     if look.get("shadow") in SHADOW_OPACITY:
         put("xfwm4", "/general/shadow_opacity", "int", SHADOW_OPACITY[look["shadow"]])
     else:
@@ -576,6 +618,8 @@ def apply(look, orig):
     else:
         caramos_panels(orig.get("pins"), start)
     write_clock(look.get("clock"))
+    write_launcher(look.get("launcher-options"), start)
+    write_cc_tiles(look.get("cc-tiles"))
     write_workspace_names(look.get("workspace-numbers"))
     use_start_button(start)
     gset("org.x.apps.portal", "color-scheme", "prefer-dark" if look.get("dark") else "default")
@@ -715,6 +759,39 @@ def write_clock(clock):
             put(PANEL, f"{at}/{key}", *clock[key])
         else:
             reset(PANEL, f"{at}/{key}")
+
+
+LAUNCHER_PROPS = {"view": "string", "columns": "uint", "icon-size": "uint", "place": "string", "size": "string",
+                  "show-recent": "bool", "groups": "string", "opacity": "uint"}
+
+
+def write_launcher(options, start):
+    """The launcher's options (engine.launcher_options) on the Start plugin, while it is caramos-launcher with
+    launcher-1: the plugin follows them while it runs. The others back to its defaults (unset)."""
+    import engine
+    on = start == LAUNCHER and "launcher-1" in engine.plugin_features()
+    have = set(props(PANEL, WHISKER))
+    for key, typ in LAUNCHER_PROPS.items():
+        value = (options or {}).get(key) if on else None
+        if value is None:
+            if f"{WHISKER}/{key}" in have:
+                reset(PANEL, f"{WHISKER}/{key}")
+        else:
+            put(PANEL, f"{WHISKER}/{key}", typ, value)
+
+
+def write_cc_tiles(tiles):
+    """"Ô trong bảng" on the Control Center of xfce4-caramos-plugin with cc-tiles: the tiles it shows (engine.xfce_look's
+    "cc-tiles", in the plugin's order; [] hides them all, the sliders stay). None, or a plugin without cc-tiles: every
+    tile, as the plugin has them by default (unset)."""
+    import engine
+    at = f"/plugins/plugin-{engine.XFCE_ITEMS['control-center']}/tiles"
+    if tiles is None or "cc-tiles" not in engine.plugin_features():
+        reset(PANEL, at)
+    elif tiles:
+        put(PANEL, at, "string", list(tiles))
+    else:
+        put_empty(PANEL, at)
 
 
 def write_own(panels):
@@ -1104,7 +1181,7 @@ def bars_broken(values=None):
         return "a plugin that is not installed", before
     if not STARTS & set(held):
         return "no Start", before
-    if not TASKS & set(held):
+    if not TASKS & set(held) and not NO_TASKS.exists():
         return "no dock", before
     return None, before
 

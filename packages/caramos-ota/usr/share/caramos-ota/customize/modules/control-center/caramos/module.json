@@ -9,5 +9,100 @@
   "description": {
     "vi": "Control Center của CaramOS",
     "en": "CaramOS Control Center"
-  }
+  },
+  "options": [
+    {
+      "key": "tiles",
+      "type": "set",
+      "label": {
+        "vi": "Ô trong bảng",
+        "en": "Tiles"
+      },
+      "default": [
+        "wired",
+        "wifi",
+        "vpn",
+        "bluetooth",
+        "dark",
+        "night-light",
+        "power-mode",
+        "accent",
+        "dnd",
+        "taskbar"
+      ],
+      "xfce": "cc-tiles",
+      "choices": [
+        {
+          "value": "wired",
+          "label": {
+            "vi": "Mạng dây",
+            "en": "Wired network"
+          }
+        },
+        {
+          "value": "wifi",
+          "label": {
+            "vi": "Wi‑Fi",
+            "en": "Wi‑Fi"
+          }
+        },
+        {
+          "value": "vpn",
+          "label": {
+            "vi": "VPN",
+            "en": "VPN"
+          }
+        },
+        {
+          "value": "bluetooth",
+          "label": {
+            "vi": "Bluetooth",
+            "en": "Bluetooth"
+          }
+        },
+        {
+          "value": "dark",
+          "label": {
+            "vi": "Chế độ tối",
+            "en": "Dark mode"
+          }
+        },
+        {
+          "value": "night-light",
+          "label": {
+            "vi": "Ánh sáng đêm",
+            "en": "Night Light"
+          }
+        },
+        {
+          "value": "power-mode",
+          "label": {
+            "vi": "Chế độ nguồn",
+            "en": "Power mode"
+          }
+        },
+        {
+          "value": "accent",
+          "label": {
+            "vi": "Màu nhấn",
+            "en": "Accent colour"
+          }
+        },
+        {
+          "value": "dnd",
+          "label": {
+            "vi": "Không làm phiền",
+            "en": "Do not disturb"
+          }
+        },
+        {
+          "value": "taskbar",
+          "label": {
+            "vi": "Thanh tác vụ / CaramOS Looks",
+            "en": "Taskbar / CaramOS Looks"
+          }
+        }
+      ]
+    }
+  ]
 }

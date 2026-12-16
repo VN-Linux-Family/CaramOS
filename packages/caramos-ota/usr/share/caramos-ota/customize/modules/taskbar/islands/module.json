@@ -150,6 +150,39 @@
       ]
     },
     {
+      "key": "right_order",
+      "type": "choice",
+      "label": {
+        "vi": "Thứ tự góc phải",
+        "en": "Order on the right"
+      },
+      "default": "caramos",
+      "choices": [
+        {
+          "value": "caramos",
+          "label": {
+            "vi": "Như CaramOS",
+            "en": "As CaramOS"
+          }
+        },
+        {
+          "value": "status_first",
+          "label": {
+            "vi": "Trạng thái lên đầu",
+            "en": "Status first"
+          }
+        },
+        {
+          "value": "clock_last",
+          "label": {
+            "vi": "Đồng hồ ở cuối",
+            "en": "Clock last"
+          }
+        }
+      ],
+      "advanced": true
+    },
+    {
       "key": "position",
       "type": "choice",
       "label": {
@@ -346,6 +379,20 @@
           }
         }
       ]
+    },
+    {
+      "key": "tasks",
+      "type": "switch",
+      "label": {
+        "vi": "Ứng dụng trên thanh",
+        "en": "Apps on the bar"
+      },
+      "default": true,
+      "advanced": true,
+      "off_hint": {
+        "vi": "Bấm phím Super để mở ứng dụng, Alt + Tab để đổi cửa sổ.",
+        "en": "Press the Super key to open apps, Alt + Tab to switch windows."
+      }
     }
   ],
   "vars": {

@@ -421,6 +421,30 @@ def set_desktop(look):
                        lambda v, key=key: gset(show, key, v))
 
 
+# "Tệp" (Cách xem, Cỡ biểu tượng, Thanh bên, Đường dẫn): Nemo's setting for each pick, on both desktops; "system"
+# (Như trong cài đặt) leaves the account's own. Nemo's zoom levels by view: list rows are smaller than icons.
+FILES_NEMO = (
+    ("view", "org.nemo.preferences", "default-folder-viewer",
+     {"icon": "icon-view", "list": "list-view", "compact": "compact-view"}),
+    ("icon_size", "org.nemo.icon-view", "default-zoom-level", {"small": "small", "normal": "standard", "large": "large"}),
+    ("icon_size", "org.nemo.list-view", "default-zoom-level", {"small": "smallest", "normal": "smaller", "large": "small"}),
+    ("icon_size", "org.nemo.compact-view", "default-zoom-level",
+     {"small": "small", "normal": "standard", "large": "large"}),
+    ("sidebar", "org.nemo.window-state", "start-with-sidebar", {"show": "true", "hide": "false"}),
+    ("path", "org.nemo.preferences", "show-location-entry", {"buttons": "false", "entry": "true"}),
+)
+
+
+def set_files(files):
+    """"Tệp" ({option: pick}, engine.files_look) on Nemo: each setting only while picked, the account's own again
+    after, unless changed by hand since (follow_setting). Xfce also has Thunar's (xfce.set_files)."""
+    files = files or {}
+    for opt, schema, key, values in FILES_NEMO:
+        follow_setting(f"files {schema} {key}", values.get(files.get(opt)),
+                       lambda schema=schema, key=key: run("gsettings", "get", schema, key).strip("'"),
+                       lambda v, schema=schema, key=key: gset(schema, key, v))
+
+
 MONO = "org.gnome.desktop.interface monospace-font-name"  # Cài đặt > Phông chữ "Phông chữ đều" writes this one too
 
 
@@ -660,11 +684,22 @@ WS_APPLET = [(a, b.replace("{Launchpad} = require('./launchpad')", "{WinStart} =
 
 
 LN_KEY = "caramos-launcher"
+# The launcher's options (engine.launcher_options), for launcher.js: none for the launcher as it was.
+LN_OPTIONS = HOME / ".config/caramos/look/launcher.json"
 LN_APPLET = [(a, b.replace("{Launchpad} = require('./launchpad')", "{Launcher} = require('./launcher')")
                   .replace("this.launchpad = new Launchpad(this)", "this.launcher = new Launcher(this)")
                   .replace("this.launchpad", "this.launcher").replace("caramosLaunchpad", "caramosLauncher")
                   .replace("caramos-launchpad", "caramos-launcher"))
              for a, b in LP_APPLET]
+
+
+def launcher_options(options):
+    """LN_OPTIONS for launcher.js: the launcher's options not at their default, no file when there are none."""
+    if options:
+        LN_OPTIONS.parent.mkdir(parents=True, exist_ok=True)
+        LN_OPTIONS.write_text(json.dumps(options, sort_keys=True), encoding="utf-8")
+    else:
+        LN_OPTIONS.unlink(missing_ok=True)
 
 
 def start_copy(start, launchpad, winstart=False, launcher=False):
@@ -898,30 +933,77 @@ CC_QUICK = [
 ]
 
 
+# "Ô trong bảng" (control-center option tiles): the tiles a look switches off stay out of the popup, whatever the
+# Control Center does with them later (the wired network shows itself when a cable comes); a row with no tile left
+# goes too. The others keep their rows, so the details still open under the row of their tile.
+CC_TILES_MARK = "        this._caramosTiles("
+CC_TILES_METHOD = r"""    // CaramOS Looks: the tiles of the Control Center the look leaves out ("Ô trong bảng").
+    _caramosTiles(hidden) {
+        // The ids of the plugin's Control Center on Xfce (its "tiles"); the last tile is CaramOS Looks' in this
+        // applet, where the taskbar's was.
+        const tiles = { 'wired': this._ethernetTile, 'wifi': this._wifiTile, 'vpn': this._vpnTile,
+                        'bluetooth': this._bluetoothTile, 'dark': this._darkModeTile, 'night-light': this._nightLightTile,
+                        'power-mode': this._powerModeTile, 'accent': this._accentTile, 'dnd': this._dndTile,
+                        'taskbar': this._lookTile || this._taskbarTile };
+        const rows = [this._networkRow, this._connectionsRow, this._displayRow, this._powerRow, this._notificationsRow];
+        const fit = row => { row.visible = row.get_children().some(a => a.visible); };
+        for (const id of hidden) {
+            const tile = tiles[id];
+            if (!tile || !tile.actor) continue;
+            tile.actor.hide();
+            tile.actor.connect('notify::visible', a => { if (a.visible) a.hide(); });
+        }
+        for (const row of rows) {
+            if (!row) continue;
+            row.get_children().forEach(a => a.connect('notify::visible', () => fit(row)));
+            fit(row);
+        }
+    }
+
+    _buildOverlay() {"""
+
+
 def cc_kind(path):
-    """The kind of Control Center copy at `path` ("tahoe" or "quick"), from what its patch wrote."""
+    """The kind of Control Center copy at `path` ("tahoe", "quick", or None for a copy that only leaves tiles out),
+    from what its patch wrote."""
     t = (path / "applet.js").read_text()
-    return "quick" if "this._caramosQuick();" in t else "tahoe"
+    return "quick" if "this._caramosQuick();" in t else "tahoe" if "this._caramosTahoe();" in t else None
 
 
-def cc_copy(kind):
+def cc_tiles(path):
+    """The tiles the Control Center's copy at `path` leaves out (cc_copy's `hidden`)."""
+    t = (path / "applet.js").read_text()
+    if CC_TILES_MARK not in t:
+        return []
+    start = t.index(CC_TILES_MARK) + len(CC_TILES_MARK)
+    return json.loads(t[start:t.index(");\n", start)])
+
+
+def cc_copy(kind, hidden=()):
     """A patched copy of CaramOS's Control Center in the user's applet folder (it shadows the system one): "tahoe"
     (macOS Tahoe; True, from older callers, means it too), its stylesheet followed by the Tahoe rules, or "quick"
-    (the CaramOS look's quick settings, its rules in the look's CSS); None: no copy. Returns True when the applet
-    changed and needs a reload."""
+    (the CaramOS look's quick settings, its rules in the look's CSS); None: no copy, unless `hidden` names tiles
+    to leave out ("Ô trong bảng"). Returns True when the applet changed and needs a reload."""
     existed = CC_USER.exists()
     if existed:
         remove_tree(CC_USER)
-    if not kind:
+    if not kind and not hidden:
         return existed
     kind = "tahoe" if kind is True else kind
     copy_in(CC_SYS, CC_USER)
     f = CC_USER / "applet.js"
     t = f.read_text()
-    for a, b in (CC_QUICK if kind == "quick" else CC_APPLET):
+    patches = CC_QUICK if kind == "quick" else CC_APPLET if kind == "tahoe" else []
+    if hidden:
+        call = CC_TILES_MARK + json.dumps(list(hidden)) + ");\n"
+        patches = patches + [("        this._container = container;\n", "        this._container = container;\n" + call),
+                             ("    _buildOverlay() {", CC_TILES_METHOD)]
+    for a, b in patches:
         assert t.count(a) == 1, ("cc", a[:60])
         t = t.replace(a, b)
     f.write_text(t)
+    if kind not in ("quick", "tahoe"):
+        return True
     if kind == "quick":
         lunar = CAL_JS.read_text()
         start = lunar.index("// CARAMOS_LUNAR_START")
@@ -987,6 +1069,19 @@ def cal_copy(on):
             t = t.replace(a, b)
         (CAL_USER / name).write_text(t)
     return existed
+
+
+TODAY_OPTIONS = HOME / ".config/caramos/look/today.json"
+
+
+def today_options(options):
+    """TODAY_OPTIONS for the "Hôm nay" applet ("Ngày âm lịch", "Thứ"): those not at their default, no file when there
+    are none. The applet reads it when it starts (apply() reloads it)."""
+    if options:
+        TODAY_OPTIONS.parent.mkdir(parents=True, exist_ok=True)
+        TODAY_OPTIONS.write_text(json.dumps(options, sort_keys=True), encoding="utf-8")
+    else:
+        TODAY_OPTIONS.unlink(missing_ok=True)
 
 
 def today_copy(on):
@@ -1396,8 +1491,8 @@ def refresh_copies():
             start_copy(START_KEY in keys, LP_KEY in keys, WS_KEY in keys, LN_KEY in keys)
         again(CMENU_USER, menu)
     if CC_USER.exists():
-        kind = cc_kind(CC_USER)
-        again(CC_USER, lambda: cc_copy(kind))
+        kind, hidden = cc_kind(CC_USER), cc_tiles(CC_USER)
+        again(CC_USER, lambda: cc_copy(kind, hidden))
     if TODAY_USER.exists():
         again(TODAY_USER, lambda: today_copy(True))
     if CAL_USER.exists():
@@ -1481,6 +1576,7 @@ def apply(look):
         TRASH.write_text(TRASH_TEXT)
     elif TRASH.exists():
         TRASH.unlink()
+    launcher_options(look.get("launcher-options"))  # read when the launcher is made: before the menu reloads
     # Swap the Start menu code before the panel changes: reloading it while applets are being added races them
     # (the Dock came back with 24 px icons and no Trash).
     if start_copy(look["menu"].get(START_KEY, False), look["menu"].get(LP_KEY, False),
@@ -1488,11 +1584,15 @@ def apply(look):
         dbus("ReloadXlet", "(ss)", (MENU[0], "APPLET"))
         settle(2.5)
     xlet_names()  # before the applets load: Cinnamon reads an applet's catalog once
-    if today_copy(any(":caramos-today@caramos:" in a for a in look["enabled-applets"])):
+    old = TODAY_OPTIONS.read_text(encoding="utf-8") if TODAY_OPTIONS.exists() else None
+    today_options(look.get("today-options"))
+    new = TODAY_OPTIONS.read_text(encoding="utf-8") if TODAY_OPTIONS.exists() else None
+    today_on = any(":caramos-today@caramos:" in a for a in look["enabled-applets"])
+    if today_copy(today_on) or (today_on and old != new):
         dbus("ReloadXlet", "(ss)", ("caramos-today@caramos", "APPLET"))
     if cal_copy(look.get("cal-lunar", False)) or look.get("cal-lunar"):
         dbus("ReloadXlet", "(ss)", (CAL[0], "APPLET"))
-    if cc_copy(look.get("cc-copy")):
+    if cc_copy(look.get("cc-copy"), look.get("cc-tiles", ())):
         dbus("ReloadXlet", "(ss)", ("caramos-control-center@caramos", "APPLET"))
         settle(2)
     gset("org.cinnamon", "enabled-applets", look["enabled-applets"])
@@ -1512,14 +1612,16 @@ def apply(look):
             write_setting(CAL, "custom-tooltip-format", look["clock-tip"])
     if any(f":{WS[0]}:{WS[1]}" in a for a in look["enabled-applets"]):
         write_setting(WS, "display-type", "buttons")  # buttons, the look's CSS draws them as dots or numbers
-    # The taskbar ignores pinned-apps changes until it is reloaded (which keeps its settings file).
+    # The taskbar ignores pinned-apps changes until it is reloaded (which keeps its settings file). None on any bar
+    # ("Ứng dụng trên thanh" off): Cinnamon has no instance to write to, its settings wait for a look that has one.
     gwl_copy("gs" not in look)
-    write_setting(GWL, "pinned-apps", look["pins"])
-    for k, v in look.get("gwl", {}).items():
-        if v is not None:  # a key the applet's settings file did not have
-            write_setting(GWL, k, v)
-    dbus("ReloadXlet", "(ss)", (GWL[0], "APPLET"))
-    settle(2)
+    if any(f":{GWL[0]}:{GWL[1]}" in a for a in look["enabled-applets"]):
+        write_setting(GWL, "pinned-apps", look["pins"])
+        for k, v in look.get("gwl", {}).items():
+            if v is not None:  # a key the applet's settings file did not have
+                write_setting(GWL, k, v)
+        dbus("ReloadXlet", "(ss)", (GWL[0], "APPLET"))
+        settle(2)
     i = "org.cinnamon.desktop.interface"
     # "Viền cửa sổ", "Góc cửa sổ", "Thanh tiêu đề": Muffin draws the frames with the GTK theme, so a copy of it
     # with the frame's CSS is the GTK and the window theme (frames.gtk); the theme itself when it cannot be made.
@@ -1580,6 +1682,7 @@ def apply(look):
     set_font(look.get("font"))
     set_mono_font(look.get("mono-font"))
     set_desktop(look)
+    set_files(look.get("files"))
     if "shadows" in look and LIVE:
         set_shadows({k: list(v) for k, v in look["shadows"].items()})
     settle(2)

@@ -119,6 +119,9 @@ REPAIRED = CONF / "repaired.json"  # the bars before the last repair, for its Ho
 REPAIR_OFF = CONF / "repair-off"  # no repair until the next look: Hoàn tác of one, or a repair that did not help
 NOTICE_WAIT = 600  # seconds the repair notice waits for Hoàn tác (motion.NOTICE_WAIT: a notice kept for good)
 SPIN = CONF / "start-spin"  # the Start logo turns on hover (the extension reads it)
+# "Ứng dụng trên thanh" off (gap doc 13.1): the look has no window list, so a bar without one is not broken (broken(),
+# xfce.bars_broken() and the extension read it).
+NO_TASKS = CONF / "no-tasks"
 CARAMOS_LOGO = "/usr/share/pixmaps/caramos-logo.png"  # CaramOS's own Start logo: a khế too, it turns as well
 OWN_LOGO = HOME / ".local/share/caramos/look"  # logo-custom-<hash>.png: the person's own Start logo (Ảnh của bạn)
 OWN_LOGO_MAX = 1 << 20  # bytes of the picture they pick (design 7.9)
@@ -375,6 +378,10 @@ def clean(o, value, variant):
         if t == "image":
             value = next((c["value"] for c in o["choices"] if value in c.get("was", ())), value)
             return value if value in [c["value"] for c in o["choices"]] else default
+        if t == "set":  # the choices switched on, in their order; a list only
+            if not isinstance(value, list):
+                return default
+            return [c["value"] for c in o["choices"] if c["value"] in value]
     except (TypeError, ValueError):
         pass
     return default
@@ -613,7 +620,9 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
         # (launcher-201), never by their kind. QUICK: the pins' selectors, each with a comma after it: every number a pin
         # can have, as refresh_layer() writes the CSS again from the apps installed then, the panel keeps its plugins.
         quick = range(XFCE_QUICK, XFCE_QUICK + XFCE_QUICK_MAX) if XFCE_TASKLIST in held else ()
-        has.update(HAS_TASKLIST=XFCE_TASKLIST in held, HAS_MIDDLE_CLOCK=XFCE_CLOCK in held, HAS_TRASH=XFCE_TRASH in held,
+        has.update(HAS_TASKLIST=XFCE_TASKLIST in held, HAS_MIDDLE_CLOCK=XFCE_CLOCK in held,
+                   MC_KIND=xfce_center_clock(sel)[0], MC_BUTTON=XFCE_CLOCK_CSS[xfce_center_clock(sel)[0]][0],
+                   MC_LABEL=XFCE_CLOCK_CSS[xfce_center_clock(sel)[0]][1], HAS_TRASH=XFCE_TRASH in held,
                    HAS_APPNAME=XFCE_APPNAME in held, QUICK="".join(f"#launcher-{i} button,\n" for i in quick),
                    QUICK_HOVER="".join(f"#launcher-{i} button:hover,\n" for i in quick))
         # The drawings compose() made; at login (refresh_layer) the folder it made when the look was applied.
@@ -721,6 +730,12 @@ def panel_expr(spec, env):
     return [int(ex.eval(v)) if isinstance(v, str) else int(v) for v in spec]
 
 
+# "Thứ tự góc phải" (gap doc 3.1): the status pill (the Control Center) first, or the clock last as on Windows; "caramos"
+# keeps each bar's own order (its module.json). Xfce: the clock sits inside the Control Center's plugin.
+RIGHT_ORDERS = {"status_first": ["control-center", "tray", "printers", "notifications", "clock", "help", "show-desktop"],
+                "clock_last": ["tray", "printers", "notifications", "control-center", "help", "clock", "show-desktop"]}
+
+
 def bars(mods, sel):
     """The look's bars: [(side, module, its options, {zone: items})], the taskbar first."""
     tb = mods["taskbar"][sel["taskbar"]["use"]]
@@ -729,8 +744,9 @@ def bars(mods, sel):
     topo = sel["topbar"]
     have = {"today": sel["today"]["use"] == "today",
             "show-desktop": tbo.get("show_desktop", False),
-            "separator": tbo.get("trash", False), "launchers": tbo.get("trash", False),
-            "appname": topo.get("appname", False)}
+            # the line between the apps and the trash; no apps ("Ứng dụng trên thanh" off), no line
+            "separator": tbo.get("trash", False) and tbo.get("tasks", True), "launchers": tbo.get("trash", False),
+            "appname": topo.get("appname", False), "tasks": tbo.get("tasks", True)}
 
     def wanted(item):
         return have.get(item, True)
@@ -765,6 +781,16 @@ def bars(mods, sel):
             # "Bên phải": before the tray, in the zone that holds it.
             z = next((z for z in lay.values() if "tray" in z), lay["right"])
             z.insert(z.index("tray") if "tray" in z else 0, "workspaces")
+        order = RIGHT_ORDERS.get(o.get("right_order", "caramos"))
+        if order:
+            # "Thứ tự góc phải": the zone that holds the clock or the Control Center, its known items in that order;
+            # what is not in the order (workspaces before the tray) keeps its place before them, or after.
+            z = next((z for z in lay.values() if "control-center" in z or "clock" in z and z != ["clock"]), None)
+            if z:
+                known = [i for i in z if i in order]
+                first = z.index(known[0])
+                z[:] = ([i for i in z[:first] if i not in order] + sorted(known, key=order.index)
+                        + [i for i in z[first:] if i not in order])
         for z in lay.values():
             claimed.update(z)
         zones_of[m["slot"]] = lay
@@ -880,9 +906,13 @@ XFCE_TRASH_FILE = pathlib.Path.home() / ".local/share/applications/caramos-trash
 # "Tên ứng dụng đang dùng" of the top bar on Xfce: xfce4-caramos-plugin's caramos-appname (appname-1), its "bold"
 # the option "Tên ứng dụng chữ đậm".
 XFCE_APPNAME = 260
-# "Đồng hồ ở giữa thanh" on Xfce: Xfce's own clock plugin, alone in the middle (the Control Center's clock sits beside
-# its button: it hides itself while a panel holds Xfce's clock, cc-panelclock.c). Xfce's clock has no lunar date.
+# "Đồng hồ ở giữa thanh" on Xfce: xfce4-caramos-plugin's caramos-clock (clock-2: the Control Center's clock, its lunar
+# date and calendar, as a panel item), or Xfce's own clock plugin with an older plugin (no lunar date), alone in the
+# middle. The Control Center hides its own clock while a panel holds either (cc-panelclock.c).
 XFCE_CLOCK = 240
+# The CSS's names for the middle clock's button and its time (xfce_center_clock): Xfce's clock, caramos-clock.
+XFCE_CLOCK_CSS = {"clock": ("#clock-240 button", "#clock-240 label"),
+                  "caramos-clock": ("#caramos-clock-240 #clock-button", "#caramos-clock-240 #clock-button label")}
 # "Không gian làm việc" on Xfce: Xfce's pager, one row of buttons (the look's CSS draws them as dots).
 XFCE_PAGER = 250
 XFCE_PAGER_SETTINGS = {"rows": ["uint", 1], "miniature-view": ["bool", False]}
@@ -909,7 +939,7 @@ XFCE_SLOTS_OFF = ("control-center", "today", "clock")
 PLUGIN_FEATURES = pathlib.Path("/usr/share/xfce4-caramos-plugin/features")
 XFCE_SLOT_FEATURES = {"clock": "clock-1"}
 # An option or a choice marked "xfce": "<feature>" instead of false comes to Xfce with that feature (xfce_off), one of:
-XFCE_FEATURES = ("clock-1", "appname-1")
+XFCE_FEATURES = ("clock-1", "appname-1", "launcher-1", "cc-tiles")
 
 
 def plugin_features():
@@ -990,7 +1020,7 @@ def xfce_layout(mods, sel, pins=None):
         o = xfce_options(m, o)
         env = {k: v for k, v in o.items() if k != "use"}
         own = []
-        if o.get("labels") and side != "left":
+        if o.get("labels") and side != "left" and any("tasks" in items for items in lay.values()):
             quick = xfce_quick(pins)
             own = [[XFCE_QUICK + n, "launcher", {"items": ["string", [f]]}] for n, f in enumerate(quick)]
             own.append([XFCE_TASKLIST, "tasklist", {k: list(v) for k, v in TASKLIST_SETTINGS.items()}])
@@ -999,7 +1029,7 @@ def xfce_layout(mods, sel, pins=None):
             own.append([XFCE_TRASH, "launcher", {"items": ["string", [str(XFCE_TRASH_FILE)]]}])
 
         if "clock" in lay["center"]:
-            own.append([XFCE_CLOCK, "clock", xfce_center_clock(sel)])
+            own.append([XFCE_CLOCK, *xfce_center_clock(sel)])
 
         if any("workspaces" in items for items in lay.values()):
             own.append([XFCE_PAGER, "pager", {k: list(v) for k, v in XFCE_PAGER_SETTINGS.items()}])
@@ -1072,16 +1102,25 @@ def xfce_layout(mods, sel, pins=None):
 
 
 def xfce_center_clock(sel):
-    """The settings of Xfce's clock plugin for "Đồng hồ ở giữa thanh" (XFCE_CLOCK): the time only, in the look's format
-    ("Như CaramOS" as the Control Center writes it, "Ngày và âm lịch" the date without the lunar one, which it has not; the time is in the status pill then)."""
+    """The plugin of "Đồng hồ ở giữa thanh" (XFCE_CLOCK) and its settings: (type, {property: [type, value]}).
+    caramos-clock with clock-2: the look's format as the Control Center's clock takes it (clock-1's properties), "Như
+    CaramOS" the Control Center's own words and "Ngày và âm lịch" the date with the short lunar one ("16/12 8/11 âm"),
+    as on Cinnamon, the time before them: the Control Center takes it out of its status pill while caramos-clock is on
+    a panel. Xfce's clock otherwise: the time only, "Ngày và âm lịch" the date without the lunar one, which it
+    has not (the time is in the status pill then)."""
     c = sel["clock"]
     fmt_ = {"caramos": CLOCK_CARAMOS[words.TIME_LANG], "date-lunar": "%-d/%-m"}.get(c["format"], c["format"])
     fmt_ = clock_time(fmt_, c.get("hours", "24"), c.get("seconds", False))
     if words.TIME_LANG != "vi":
         fmt_ = fmt_.replace(" thg %m", " %b")
-    return {"mode": ["uint", 2], "digital-layout": ["uint", 3], "digital-time-format": ["string", fmt_],
-            "digital-time-font": ["string", "Be Vietnam Pro Bold 10"],  # the Control Center's clock (its style.css)
-            "tooltip-format": ["string", CLOCK_TIP[words.TIME_LANG]]}
+    if "clock-2" in plugin_features():
+        if c["format"] == "date-lunar":  # caramos-clock takes the time out of the status pill: it comes here
+            fmt_ = clock_time("%H:%M  %-d/%-m", c.get("hours", "24"), c.get("seconds", False))
+        return "caramos-clock", {"clock-format": ["string", fmt_], "clock-seconds": ["bool", bool(c.get("seconds", False))],
+                                 "clock-lunar": ["string", "short" if c["format"] == "date-lunar" else "none"]}
+    return "clock", {"mode": ["uint", 2], "digital-layout": ["uint", 3], "digital-time-format": ["string", fmt_],
+                     "digital-time-font": ["string", "Be Vietnam Pro Bold 10"],  # the Control Center's clock (its style.css)
+                     "tooltip-format": ["string", CLOCK_TIP[words.TIME_LANG]]}
 
 
 # The Control Center's own clock on Xfce (cc_time_label): "Thứ tư 10:09, 23 tháng 12".
@@ -1123,6 +1162,63 @@ FIT = {"zoom": ("zoom", 5), "scaled": ("scaled", 4), "centered": ("centered", 1)
 # "Cỡ biểu tượng trên màn hình nền" (Hình nền): Nemo's zoom level of the desktop (its menu "Kích thước biểu tượng":
 # Nhỏ, Bình thường, Lớn: 32, 48, 64 px), and xfdesktop's /desktop-icons/icon-size in px.
 DESKTOP_ICON_SIZE = {"small": (2, 32), "normal": (3, 48), "large": (4, 64)}
+
+
+# The CaramOS look's launcher (Menu Start "Bảng ứng dụng CaramOS"): its options as xfce4-caramos-plugin's launcher
+# reads them (launcher-1, docs/xfce-plugin-spec-launcher.md), and launcher.js on Cinnamon (apply.LN_OPTIONS). Only
+# those not at their default: none at all for the launcher as it was.
+LN_DEFAULTS = {"view": "grid", "columns": 5, "icon-size": None, "place": "corner", "size": "normal",
+               "show-recent": True, "groups": "folders", "opacity": 100}
+
+
+def launcher_options(sel):
+    """{launcher-1 property: value} of the launcher's options that are not at their default; {} for another menu."""
+    sm = sel["start-menu"]
+    if sm["use"] != "launcher":
+        return {}
+    icon = sm.get("icon_size", "auto")
+    out = {"view": sm.get("view", "grid"), "columns": int(sm.get("columns", 5)),
+           "icon-size": None if icon == "auto" else 0 if icon == "none" else int(icon),
+           "place": sm.get("place", "corner"), "size": sm.get("size", "normal"),
+           "show-recent": bool(sm.get("recent", True)),
+           "groups": "flat" if sm.get("flat") else sm.get("groups", "folders"),
+           "opacity": 100 - int(sm.get("transparency", 0))}
+    return {k: v for k, v in out.items() if v != LN_DEFAULTS[k]}
+
+
+def cc_hidden_tiles(m, o):
+    """The Control Center's tiles a look switches off ("Ô trong bảng", option tiles): [] when every one is on."""
+    opt = next((x for x in m.get("options", []) if x["key"] == "tiles"), None)
+    if opt is None:
+        return []
+    return [c["value"] for c in opt["choices"] if c["value"] not in o.get("tiles", opt["default"])]
+
+
+def cc_tiles_xfce(mods, sel):
+    """{"cc-tiles": the tiles shown} for xfce_look when the look switches some off, else {} (the plugin's own: all)."""
+    cc = mods["control-center"][sel["control-center"]["use"]]
+    hidden = cc_hidden_tiles(cc, sel["control-center"])
+    if not hidden:
+        return {}
+    return {"cc-tiles": [c for c in sel["control-center"].get("tiles", []) if c not in hidden]}
+
+
+FILES_OPTIONS = ("view", "icon_size", "sidebar", "path")
+
+
+def files_look(sel):
+    """"Tệp": {option: pick} of those picked (not "system", Như trong cài đặt); apply.set_files, xfce.set_files."""
+    f = sel["files"]
+    return {k: f[k] for k in FILES_OPTIONS if f.get(k, "system") != "system"}
+
+
+TODAY_DEFAULTS = {"lunar": True, "weekday": "full"}
+
+
+def today_options(sel):
+    """"Hôm nay": its options not at their default (apply.today_options), {} for none."""
+    t = sel["today"]
+    return {k: t[k] for k, v in TODAY_DEFAULTS.items() if k in t and t[k] != v}
 
 
 def desktop_look(sel):
@@ -1208,9 +1304,16 @@ def build_look(mods, sel, variant, orig, pins):
     menu.update({apply.START_KEY: False, apply.LP_KEY: sm == "launchpad", apply.WS_KEY: sm == "win11",
                  apply.LN_KEY: sm == "launcher"})
     look["menu"] = menu
+    if launcher_options(sel):
+        look["launcher-options"] = launcher_options(sel)
+    if today_options(sel):
+        look["today-options"] = today_options(sel)
     cc = mods["control-center"][sel["control-center"]["use"]]
     hooks = cc.get("hooks", [])
     look["cc-copy"] = "tahoe" if "cc-tahoe" in hooks else "quick" if "cc-quick" in hooks else None
+    hidden = cc_hidden_tiles(cc, sel["control-center"])
+    if hidden:  # "Ô trong bảng": the tiles switched off, which the Control Center's copy leaves out
+        look["cc-tiles"] = hidden
     # No accent: the person's own stays, also one picked while a look is in use. On "auto" (the default) Control
     # Center takes the look's (cc["accent"]) itself. CaramOS's own look gives back the one from before (apply.GS).
     fmt_ = sel["clock"]["format"]
@@ -1241,6 +1344,8 @@ def build_look(mods, sel, variant, orig, pins):
     files = mods["files"][sel["files"]["use"]]
     if "nemo" in files:
         look["nemo"] = {tuple(k.split(" ")): v for k, v in files["nemo"].items()}
+    if files_look(sel):
+        look["files"] = files_look(sel)
     wp = sel["wallpaper"]["file"]
     look["bg"] = None if wp == "caramos" else wp if wp.startswith("/") else f"{apply.WALLS}/{wp}"
     look.update(desktop_look(sel))
@@ -1565,6 +1670,15 @@ def xfce_pins(pins):
     return out or None
 
 
+def xfce_own_pins(orig):
+    """The account's dock pins from before the first look (xfce.save_orig(): docklike's "pinned"), as a look's pins:
+    a look without pins of its own (CaramOS cổ điển) has these, never those the look before it left (as
+    build_look() does on Cinnamon). None without any."""
+    names = [p if p.endswith(".desktop") else f"{p}.desktop"
+             for p in str((orig or {}).get("pins") or "").split(";") if p.strip()]
+    return names or None
+
+
 def xfce_quick(pins):
     """The files of the apps pinned before the window list of "Hiện tên cửa sổ" (xfce_layout()): the look's pins, or
     the account's dock pins (docklike's, kept while the window list is in its place); those installed, at most
@@ -1597,6 +1711,7 @@ def xfce_lotus(panels, variant):
 def xfce_look(mods, sel, variant, orig, css, pins=None):
     """The look for xfce.apply(): what build_look() is for Cinnamon."""
     import apply
+    pins = pins or xfce_own_pins(orig)
     theme = mods["windows"][sel["windows"]["use"]]["set"][variant]
     tb = mods["taskbar"][sel["taskbar"]["use"]]
     panels = xfce_layout(mods, sel, pins)
@@ -1618,9 +1733,12 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
             "logo": str(start_logo(mods, sel, variant)[0]) if sb["use"] == "khe" else None,  # Whisker: never turns
             "view": XFCE_VIEW.get(sel["start-menu"]["use"]),
             "launcher": sel["start-menu"]["use"] == "launcher",  # the Start button: caramos-launcher, else Whisker
+            **({"launcher-options": launcher_options(sel)} if launcher_options(sel) else {}),
+            **cc_tiles_xfce(mods, sel),
             "opacity": XFCE_OPACITY.get(sel["start-menu"]["use"]),
             "whisker": XFCE_WHISKER.get(sel["start-menu"]["use"]),
-            "nemo": files.get("nemo", {}), "panels": panels, "lotus": xfce_lotus(panels, variant),
+            "nemo": files.get("nemo", {}), **({"files": files_look(sel)} if files_look(sel) else {}),
+            "panels": panels, "lotus": xfce_lotus(panels, variant),
             "clock": xfce_clock(sel),
             "workspace-numbers": any("workspaces" in z and o.get("workspaces") == "numbers"
                                      for _, _, o, lay in bars(mods, sel) for z in lay.values()),
@@ -1958,6 +2076,8 @@ def broken(panels, applets, dirs=None):
         return "no-panel"
     dirs = applet_dirs() if dirs is None else dirs
     for uuid, what in zip(ESSENTIAL, ("no-start", "no-tasks")):
+        if what == "no-tasks" and NO_TASKS.exists():
+            continue
         if not any(len(f := a.split(":")) >= 4 and f[3] == uuid and f[0].removeprefix("panel") in on for a in applets):
             return what
         if not any((d / uuid).is_dir() for d in dirs):
@@ -2347,7 +2467,8 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
     spin = False
     if xf:
         look = (xfce.caramos_look(own_set(variant == "dark"), variant == "dark") if restore else
-                xfce_look(mods, shown, variant, orig, compose_xfce(mods, shown, variant, labels, pins), pins))
+                xfce_look(mods, shown, variant, orig,
+                          compose_xfce(mods, shown, variant, labels, pins or xfce_own_pins(orig)), pins))
     elif not restore:
         look = build_look(mods, shown, variant, orig, pins)
         spin = look.pop("spin")  # the Start logo turns on hover: the extension reads SPIN
@@ -2370,6 +2491,10 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
     ACTIVE.write_text(json.dumps(new, ensure_ascii=False, indent=1))
     ENGINE_MARK.write_text(str(HERE / "engine.py"), encoding="utf-8")
     REPAIR_OFF.unlink(missing_ok=True)  # a new look: its bars may be repaired again
+    if not restore and sel["taskbar"].get("tasks", True) is False:
+        NO_TASKS.touch()
+    else:
+        NO_TASKS.unlink(missing_ok=True)
     APPLYING.write_text(str(os.getpid()), encoding="utf-8")
     try:
         if xf:

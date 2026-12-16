@@ -29,6 +29,7 @@
 #include <sys/wait.h>
 #include <xfconf/xfconf.h>
 
+#include "cc-clockitem.h"
 #include "cc-control-center.h"
 #include "cc-dbus.h"
 #include "cc-drives.h"
@@ -616,6 +617,29 @@ click_on (GtkWidget *widget, guint button, GdkModifierType press_state, GdkModif
   return handled;
 }
 
+/* The pointer moves over WIDGET at X (WIDGET's own coordinates). */
+static void
+move_over (GtkWidget *widget, int x)
+{
+  gboolean ignored = FALSE;
+  GdkEvent *event = gdk_event_new (GDK_MOTION_NOTIFY);
+
+  event->motion.x = x;
+  event->motion.y = gtk_widget_get_allocated_height (widget) / 2;
+  g_signal_emit_by_name (widget, "motion-notify-event", event, &ignored);
+  gdk_event_free (event);
+}
+
+/* The middle of PART, in the coordinates of WIDGET it is in. */
+static int
+middle_of (GtkWidget *part, GtkWidget *widget)
+{
+  int x = -1, y = -1;
+
+  g_assert_true (gtk_widget_translate_coordinates (part, widget, gtk_widget_get_allocated_width (part) / 2, 0, &x, &y));
+  return x;
+}
+
 /* ---- the tests ---- */
 
 static void
@@ -634,7 +658,7 @@ body_construct_twice_frees_all (void)
       CcBackends *b = cc_control_center_backends (box);
       gpointer objects[] = { b->audio,        b->network,       b->vpn,     b->bluetooth,   b->battery,
                              b->profiles,     b->appearance,    b->night_light, b->notifications, b->taskbar,
-                             b->panel_clock,  b->brightness,    b->ddc,     b->drives,
+                             b->panel_clock,  b->brightness,    b->ddc,     b->drives,      b->look,
                              cc_control_center_popup (box), cc_control_center_clock (box),
                              cc_control_center_indicator (box), cc_control_center_actions (box) };
 
@@ -784,6 +808,122 @@ body_toggle_action_opens_popup (void)
   stop_bus ();
 }
 
+/* The first widget under WIDGET (itself included) with the style class CSS_CLASS, or NULL. */
+static GtkWidget *
+find_class (GtkWidget *widget, const char *css_class)
+{
+  GtkWidget *found = NULL;
+
+  if (gtk_style_context_has_class (gtk_widget_get_style_context (widget), css_class))
+    return widget;
+  if (GTK_IS_CONTAINER (widget))
+    {
+      GList *children = gtk_container_get_children (GTK_CONTAINER (widget));
+
+      for (GList *l = children; l != NULL && found == NULL; l = l->next)
+        found = find_class (l->data, css_class);
+      g_list_free (children);
+    }
+  return found;
+}
+
+/* The place of the card's child that is or holds a widget of CSS_CLASS, -1 when none. */
+static int
+card_index (GtkWidget *card, const char *css_class)
+{
+  GList *children = gtk_container_get_children (GTK_CONTAINER (card));
+  int index = -1, i = 0;
+
+  for (GList *l = children; l != NULL; l = l->next, i++)
+    if (find_class (l->data, css_class) != NULL)
+      {
+        index = i;
+        break;
+      }
+  g_list_free (children);
+  return index;
+}
+
+static void
+write_look (const char *fixture)
+{
+  char *from = g_build_filename (FIXTURES_DIR, "look", fixture, NULL);
+  char *dir = under_root ("caramos/look");
+  char *to = g_build_filename (dir, "active.json", NULL);
+  char *text = NULL;
+
+  g_assert_cmpint (g_mkdir_with_parents (dir, 0700), ==, 0);
+  g_assert_true (g_file_get_contents (from, &text, NULL, NULL));
+  g_assert_true (g_file_set_contents (to, text, -1, NULL));
+  g_free (text);
+  g_free (to);
+  g_free (dir);
+  g_free (from);
+}
+
+/* Under the new CaramOS look (quick settings, the date pill) the popup has the tiles first and today at the end, 8 px
+ * from the edges; the clock shows the date and the indicator the time. When CaramOS Looks puts the classic look back,
+ * everything is as before, without a restart. */
+static void
+body_look_quick_settings (void)
+{
+  GtkWidget *box, *window, *card, *clock_label, *time;
+  CcPopup *popup;
+  const char *text;
+
+  start_bus (FALSE);
+  g_setenv ("CARAMOS_CC_LOOKS_DIR", FIXTURES_DIR "/look/customize", TRUE);
+  write_look ("quick-dark.json");
+  window = make_control_center (&box);
+  popup = cc_control_center_popup (box);
+  card = cc_card_popup_card (CC_CARD_POPUP (popup));
+  {
+    /* The time's label, the first of the clock's box (then the lunar date of clock-1). */
+    GtkWidget *inner = gtk_bin_get_child (GTK_BIN (cc_control_center_clock (box)));
+    GList *children = gtk_container_get_children (GTK_CONTAINER (inner));
+
+    clock_label = children->data;
+    g_list_free (children);
+  }
+  time = find_class (GTK_WIDGET (cc_control_center_indicator (box)), "caramos-cc-panel-time");
+  g_assert_nonnull (time);
+
+  g_assert_true (gtk_style_context_has_class (gtk_widget_get_style_context (GTK_WIDGET (popup)), "caramos-cc-quick"));
+  g_assert_cmpint (card_index (card, "caramos-cc-header"), ==, 0);
+  g_assert_cmpint (card_index (card, "caramos-cc-tile-title"), ==, 1);
+  g_assert_cmpint (card_index (card, "caramos-cc-slider-row"), ==, 6);
+  g_assert_cmpint (card_index (card, "caramos-cc-drives"), ==, 10);
+  g_assert_cmpint (card_index (card, "caramos-cc-quick-date"), ==, 11);
+  g_assert_cmpint (card_index (card, "caramos-cc-quick-lunar"), ==, 12);
+  g_assert_true (gtk_widget_get_visible (find_class (card, "caramos-cc-quick-date")));
+  g_assert_cmpint (cc_card_popup_edge (CC_CARD_POPUP (popup)), ==, 8);
+  /* The C locale: "16/12  7/11", no "âm", no time. */
+  text = gtk_label_get_text (GTK_LABEL (clock_label));
+  g_assert_nonnull (strchr (text, '/'));
+  g_assert_null (strchr (text, ':'));
+  g_assert_true (gtk_widget_get_visible (time));
+  g_assert_nonnull (strchr (gtk_label_get_text (GTK_LABEL (time)), ':'));
+  /* Dark mode is the look's. */
+  g_assert_true (cc_appearance_is_dark (cc_control_center_backends (box)->appearance));
+
+  write_look ("restore.json");
+  g_assert_true (WAIT (!cc_look_active (cc_control_center_backends (box)->look)));
+  g_assert_false (gtk_style_context_has_class (gtk_widget_get_style_context (GTK_WIDGET (popup)), "caramos-cc-quick"));
+  g_assert_cmpint (card_index (card, "caramos-cc-header"), ==, 0);
+  g_assert_cmpint (card_index (card, "caramos-cc-drives"), ==, 1);
+  g_assert_cmpint (card_index (card, "caramos-cc-slider-row"), ==, 2);
+  g_assert_cmpint (card_index (card, "caramos-cc-tile-title"), ==, 6);
+  g_assert_false (gtk_widget_get_visible (find_class (card, "caramos-cc-quick-date")));
+  g_assert_cmpint (cc_card_popup_edge (CC_CARD_POPUP (popup)), ==, CC_POPUP_EDGE);
+  g_assert_nonnull (strchr (gtk_label_get_text (GTK_LABEL (clock_label)), ':'));
+  g_assert_false (gtk_widget_get_visible (time));
+
+  gtk_widget_destroy (window);
+  pump (200);
+  g_unsetenv ("CARAMOS_CC_LOOKS_DIR");
+  stop_bus ();
+}
+
 static void
 body_clock_hidden_when_xfce_clock (void)
 {
@@ -807,6 +947,610 @@ body_clock_hidden_when_xfce_clock (void)
   stop_bus ();
 }
 
+/* ---- the status settings of CaramOS Looks (cc-status.h) ---- */
+
+#define STATUS_BASE "/plugins/plugin-5"
+
+/* The first widget under WIDGET (itself included) with CSS_CLASS, or whose image shows ICON_PREFIX... */
+static GtkWidget *
+find_widget (GtkWidget *widget, const char *css_class, const char *icon_prefix)
+{
+  GtkWidget *found = NULL;
+
+  if (css_class != NULL && gtk_style_context_has_class (gtk_widget_get_style_context (widget), css_class))
+    return widget;
+  if (icon_prefix != NULL && GTK_IS_IMAGE (widget) && gtk_image_get_storage_type (GTK_IMAGE (widget)) == GTK_IMAGE_ICON_NAME)
+    {
+      const char *name = NULL;
+
+      gtk_image_get_icon_name (GTK_IMAGE (widget), &name, NULL);
+      if (name != NULL && g_str_has_prefix (name, icon_prefix))
+        return widget;
+    }
+  if (GTK_IS_CONTAINER (widget))
+    {
+      GList *children = gtk_container_get_children (GTK_CONTAINER (widget));
+
+      for (GList *l = children; l != NULL && found == NULL; l = l->next)
+        found = find_widget (l->data, css_class, icon_prefix);
+      g_list_free (children);
+    }
+  return found;
+}
+
+static void
+status_set (const char *name, const char *type, const char *value)
+{
+  char *property = g_strdup_printf ("%s/%s", STATUS_BASE, name);
+
+  xq ("-c", "xfce4-panel", "-p", property, "-n", "-t", type, "-s", value, NULL);
+  g_free (property);
+}
+
+static void
+status_remove (const char *name)
+{
+  char *property = g_strdup_printf ("%s/%s", STATUS_BASE, name);
+
+  xq ("-c", "xfce4-panel", "-p", property, "-r", NULL);
+  g_free (property);
+}
+
+/* What xfconfd holds for NAME (xfconf-query's output, without the newline). */
+static char *
+status_get (const char *name)
+{
+  char *property = g_strdup_printf ("%s/%s", STATUS_BASE, name);
+  char *argv[] = { (char *) "xfconf-query", (char *) "-c", (char *) "xfce4-panel", (char *) "-p", property, NULL };
+  char *out = NULL;
+  GError *error = NULL;
+
+  g_spawn_sync (NULL, argv, NULL, G_SPAWN_SEARCH_PATH | G_SPAWN_STDERR_TO_DEV_NULL, NULL, NULL, &out, NULL, NULL,
+                &error);
+  g_assert_no_error (error);
+  g_free (property);
+  return g_strstrip (out);
+}
+
+static gboolean
+has_class (GtkWidget *widget, const char *css_class)
+{
+  return gtk_style_context_has_class (gtk_widget_get_style_context (widget), css_class);
+}
+
+/* UPower's display device on the private bus (it is the system bus too): a battery at 15 %, discharging. */
+static GVariant *
+upower_property (GDBusConnection *conn, const char *sender, const char *path, const char *iface, const char *name,
+                 GError **error, gpointer data)
+{
+  if (g_strcmp0 (name, "Type") == 0)
+    return g_variant_new_uint32 (2);
+  if (g_strcmp0 (name, "State") == 0)
+    return g_variant_new_uint32 (2);
+  if (g_strcmp0 (name, "IsPresent") == 0)
+    return g_variant_new_boolean (TRUE);
+  if (g_strcmp0 (name, "Percentage") == 0)
+    return g_variant_new_double (15.0);
+  if (g_strcmp0 (name, "TimeToFull") == 0 || g_strcmp0 (name, "TimeToEmpty") == 0)
+    return g_variant_new_int64 (0);
+  if (g_strcmp0 (name, "IconName") == 0)
+    return g_variant_new_string ("battery-low-symbolic");
+  g_set_error (error, G_IO_ERROR, G_IO_ERROR_FAILED, "no property %s", name);
+  return NULL;
+}
+
+/* xfce4-notifyd's log with LOG_UNREAD unread entries; MarkAllRead reads them and says so. */
+static guint log_unread, log_mark_calls;
+
+static void
+notifyd_call (GDBusConnection *conn, const char *sender, const char *path, const char *iface, const char *method,
+              GVariant *parameters, GDBusMethodInvocation *invocation, gpointer data)
+{
+  if (g_strcmp0 (method, "List") == 0)
+    {
+      GVariantBuilder builder;
+
+      g_variant_builder_init (&builder, G_VARIANT_TYPE ("a(sxssssssa(ss)ib)"));
+      for (guint i = 0; i < log_unread; i++)
+        g_variant_builder_add (&builder, "(sxssssss@a(ss)ib)", "id", (gint64) i, "UTC", "app", "App", "", "Hello",
+                               "", g_variant_new_array (G_VARIANT_TYPE ("(ss)"), NULL, 0), -1, FALSE);
+      g_dbus_method_invocation_return_value (invocation, g_variant_new ("(a(sxssssssa(ss)ib))", &builder));
+      return;
+    }
+  log_unread = 0;
+  log_mark_calls++;
+  g_dbus_method_invocation_return_value (invocation, NULL);
+  g_dbus_connection_emit_signal (conn, NULL, path, iface, "RowChanged", g_variant_new ("(s)", "id"), NULL);
+}
+
+static GDBusConnection *
+serve (const char *name, const char *path, const char *xml, const GDBusInterfaceVTable *vtable)
+{
+  GError *error = NULL;
+  GDBusConnection *conn = other_process ();
+  GDBusNodeInfo *node = g_dbus_node_info_new_for_xml (xml, &error);
+  GVariant *reply;
+
+  g_assert_no_error (error);
+  g_dbus_connection_register_object (conn, path, node->interfaces[0], vtable, NULL, NULL, &error);
+  g_assert_no_error (error);
+  g_dbus_node_info_unref (node);
+  reply = g_dbus_connection_call_sync (conn, "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus",
+                                       "RequestName", g_variant_new ("(su)", name, 0), G_VARIANT_TYPE ("(u)"),
+                                       G_DBUS_CALL_FLAGS_NONE, -1, NULL, &error);
+  g_assert_no_error (error);
+  g_variant_unref (reply);
+  return conn;
+}
+
+static void
+body_status_settings (void)
+{
+  static const GDBusInterfaceVTable upower_vtable = { NULL, upower_property, NULL, { 0 } };
+  static const GDBusInterfaceVTable notifyd_vtable = { notifyd_call, NULL, NULL, { 0 } };
+  GDBusConnection *upower, *notifyd;
+  GtkWidget *box, *window, *indicator, *battery_box, *battery_label, *battery_icon, *network, *volume_label;
+  GtkWidget *count, *pill;
+  char *value;
+
+  start_bus (TRUE);
+  g_assert_true (xfconf_init (NULL));
+  seed_panels (FALSE);
+  upower = serve ("org.freedesktop.UPower", "/org/freedesktop/UPower/devices/DisplayDevice",
+                  "<node><interface name='org.freedesktop.UPower.Device'>"
+                  "<property name='Type' type='u' access='read'/><property name='State' type='u' access='read'/>"
+                  "<property name='IsPresent' type='b' access='read'/>"
+                  "<property name='Percentage' type='d' access='read'/>"
+                  "<property name='TimeToFull' type='x' access='read'/>"
+                  "<property name='TimeToEmpty' type='x' access='read'/>"
+                  "<property name='IconName' type='s' access='read'/></interface></node>",
+                  &upower_vtable);
+  log_unread = 3;
+  notifyd = serve ("org.xfce.Notifyd", "/org/xfce/Notifyd",
+                   "<node><interface name='org.xfce.Notifyd.Log'>"
+                   "<method name='List'><arg type='s' direction='in'/><arg type='u' direction='in'/>"
+                   "<arg type='b' direction='in'/><arg type='a(sxssssssa(ss)ib)' direction='out'/></method>"
+                   "<method name='MarkAllRead'/><signal name='RowChanged'><arg type='s'/></signal>"
+                   "</interface></node>",
+                   &notifyd_vtable);
+  /* A look already set one property before the panel started. */
+  status_set ("volume-percent", "bool", "true");
+  window = make_control_center (&box);
+  cc_control_center_follow_settings (box, STATUS_BASE);
+  indicator = cc_control_center_indicator (box);
+  battery_box = find_widget (indicator, "caramos-cc-panel-battery", NULL);
+  g_assert_nonnull (battery_box);
+  battery_label = battery_box;
+  battery_box = gtk_widget_get_parent (battery_label);
+  battery_icon = find_widget (battery_box, NULL, "battery-");
+  network = find_widget (indicator, NULL, "network-offline");
+  volume_label = find_widget (indicator, "caramos-cc-panel-volume", NULL);
+  count = find_widget (indicator, "caramos-cc-notify-count", NULL);
+  pill = find_widget (indicator, "caramos-cc-notify-pill", NULL);
+  g_assert_nonnull (battery_icon);
+  g_assert_nonnull (network);
+  g_assert_nonnull (volume_label);
+  g_assert_true (WAIT (gtk_widget_get_visible (battery_box)));
+  g_assert_true (gtk_widget_get_visible (battery_label));
+  g_assert_true (gtk_widget_get_visible (network));
+  /* The property written before: the volume's percentage (no sound server: 0 %). */
+  g_assert_true (gtk_widget_get_visible (volume_label));
+  g_assert_cmpstr (gtk_label_get_text (GTK_LABEL (volume_label)), ==, "0%");
+
+  /* battery-percent = never hides the number at once, in the same button. */
+  status_set ("battery-percent", "string", "never");
+  g_assert_true (WAIT (!gtk_widget_get_visible (battery_label)));
+  g_assert_true (cc_control_center_indicator (box) == indicator);
+  g_assert_true (find_widget (indicator, "caramos-cc-panel-battery", NULL) == battery_label);
+  g_assert_true (gtk_widget_get_visible (battery_icon));
+  {
+    char *percent = NULL;
+
+    g_object_get (indicator, "battery-percent", &percent, NULL);
+    g_assert_cmpstr (percent, ==, "never");
+    g_free (percent);
+  }
+
+  /* An unknown word is the default, and stays as written (the indicator never writes back). */
+  status_set ("battery-percent", "string", "sometimes");
+  g_assert_true (WAIT (gtk_widget_get_visible (battery_label)));
+  pump (200);
+  value = status_get ("battery-percent");
+  g_assert_cmpstr (value, ==, "sometimes");
+  g_free (value);
+
+  /* Low at 15 %: orange under 20, not under 10; an int is read as well as a uint. */
+  status_set ("battery-low", "string", "orange");
+  g_assert_true (WAIT (has_class (battery_box, "caramos-cc-battery-low")));
+  status_set ("battery-low-at", "int", "10");
+  g_assert_true (WAIT (!has_class (battery_box, "caramos-cc-battery-low")));
+  status_set ("battery-low-at", "uint", "40");
+  g_assert_true (WAIT (has_class (battery_box, "caramos-cc-battery-low")));
+  status_set ("battery-low", "string", "red");
+  g_assert_true (WAIT (has_class (battery_box, "caramos-cc-battery-critical")));
+  g_assert_false (has_class (battery_box, "caramos-cc-battery-low"));
+  status_set ("battery-low-at", "uint", "99"); /* out of range: 20 */
+  g_assert_true (WAIT (has_class (battery_box, "caramos-cc-battery-low")));
+
+  /* show-network = false; taken away, the default again. */
+  status_set ("show-network", "bool", "false");
+  g_assert_true (WAIT (!gtk_widget_get_visible (network)));
+  status_remove ("show-network");
+  g_assert_true (WAIT (gtk_widget_get_visible (network)));
+  value = status_get ("show-network");
+  g_assert_cmpstr (value, ==, "");
+  g_free (value);
+
+  /* Unread notifications: the bell and the count, then the words; opening the card reads them. */
+  g_assert_false (gtk_widget_get_visible (gtk_widget_get_parent (count)));
+  status_set ("notify-count", "string", "number");
+  g_assert_true (WAIT (gtk_widget_get_visible (gtk_widget_get_parent (count))));
+  g_assert_cmpstr (gtk_label_get_text (GTK_LABEL (count)), ==, "3");
+  status_set ("notify-count", "string", "pill");
+  g_assert_true (WAIT (gtk_widget_get_visible (pill)));
+  g_assert_false (gtk_widget_get_visible (gtk_widget_get_parent (count)));
+  g_assert_cmpstr (gtk_label_get_text (GTK_LABEL (pill)), ==, "3 new notifications");
+  g_assert_false (click_on (indicator, 1, 0, 0));
+  g_assert_true (WAIT (log_mark_calls == 1 && !gtk_widget_get_visible (pill)));
+  cc_card_popup_hide (CC_CARD_POPUP (cc_control_center_popup (box)));
+
+  /* status-2, chunks: the same parts in a pill per group, then each a pill. */
+  {
+    GtkWidget *top = gtk_bin_get_child (GTK_BIN (indicator));
+    GtkWidget *battery_pill;
+
+    g_assert_true (gtk_widget_get_parent (battery_box) == top);
+    g_assert_false (has_class (battery_box, "caramos-cc-chunk"));
+    status_set ("chunks", "string", "groups");
+    g_assert_true (WAIT (has_class (indicator, "caramos-cc-chunks-groups")));
+    battery_pill = gtk_widget_get_parent (battery_box);
+    g_assert_true (gtk_widget_get_parent (battery_pill) == top);
+    g_assert_true (has_class (battery_pill, "caramos-cc-chunk"));
+    g_assert_true (has_class (battery_pill, "caramos-cc-chunk-battery"));
+    g_assert_true (has_class (gtk_widget_get_parent (network), "caramos-cc-chunk-status"));
+    g_assert_true (has_class (gtk_widget_get_parent (volume_label), "caramos-cc-chunk-status") == FALSE);
+    g_assert_true (has_class (gtk_widget_get_parent (gtk_widget_get_parent (volume_label)), "caramos-cc-chunk-status"));
+    g_assert_true (find_widget (indicator, "caramos-cc-panel-battery", NULL) == battery_label);
+    g_assert_true (gtk_widget_get_visible (battery_label));
+    /* The time's pill has nothing shown (no date pill in the tests): it is hidden, not an empty pill. */
+    g_assert_false (gtk_widget_get_visible (gtk_widget_get_parent (find_widget (indicator, "caramos-cc-panel-time",
+                                                                                NULL))));
+    /* Only the pill under the pointer lights up. */
+    g_assert_true (WAIT (gtk_widget_get_allocated_width (battery_pill) > 1));
+    move_over (indicator, middle_of (battery_pill, indicator));
+    g_assert_true (has_class (battery_pill, "caramos-cc-chunk-hover"));
+    g_assert_false (has_class (gtk_widget_get_parent (network), "caramos-cc-chunk-hover"));
+    move_over (indicator, middle_of (gtk_widget_get_parent (network), indicator));
+    g_assert_false (has_class (battery_pill, "caramos-cc-chunk-hover"));
+    g_assert_true (has_class (gtk_widget_get_parent (network), "caramos-cc-chunk-hover"));
+    /* Any pill opens the card (after the card's 300 ms guard against the click that closed it). */
+    pump (400);
+    g_assert_false (click_on (indicator, 1, 0, 0));
+    g_assert_true (WAIT (gtk_widget_get_visible (GTK_WIDGET (cc_control_center_popup (box)))));
+    cc_card_popup_hide (CC_CARD_POPUP (cc_control_center_popup (box)));
+
+    status_set ("chunks", "string", "each");
+    g_assert_true (WAIT (has_class (indicator, "caramos-cc-chunks-each")));
+    g_assert_false (has_class (indicator, "caramos-cc-chunks-groups"));
+    g_assert_true (gtk_widget_get_parent (battery_box) == top);
+    g_assert_true (has_class (battery_box, "caramos-cc-chunk"));
+    g_assert_true (has_class (battery_box, "caramos-cc-chunk-battery"));
+    g_assert_true (has_class (network, "caramos-cc-chunk-network"));
+    g_assert_true (has_class (gtk_widget_get_parent (volume_label), "caramos-cc-chunk-volume"));
+    g_assert_true (has_class (gtk_widget_get_parent (count), "caramos-cc-chunk-notify"));
+    g_assert_true (WAIT (gtk_widget_get_allocated_width (battery_box) > 1));
+    move_over (indicator, middle_of (battery_box, indicator));
+    g_assert_true (has_class (battery_box, "caramos-cc-chunk-hover"));
+
+    /* An unknown word, then taken away: one button again, without a chunk class left behind. */
+    status_set ("chunks", "string", "many");
+    g_assert_true (WAIT (!has_class (indicator, "caramos-cc-chunks-each")));
+    g_assert_true (gtk_widget_get_parent (battery_box) == top);
+    g_assert_false (has_class (battery_box, "caramos-cc-chunk"));
+    g_assert_false (has_class (battery_box, "caramos-cc-chunk-hover"));
+    status_set ("chunks", "string", "groups");
+    g_assert_true (WAIT (has_class (indicator, "caramos-cc-chunks-groups")));
+    status_remove ("chunks");
+    g_assert_true (WAIT (!has_class (indicator, "caramos-cc-chunks-groups")));
+    g_assert_true (gtk_widget_get_parent (battery_box) == top);
+    g_assert_true (gtk_widget_get_parent (network) == top);
+  }
+
+  /* status-2, status-time: keep shows the time in the button under any look (none in the tests), hide and auto
+   * (taken away) do not here. */
+  {
+    GtkWidget *time = find_widget (indicator, "caramos-cc-panel-time", NULL);
+
+    g_assert_false (gtk_widget_get_visible (time));
+    status_set ("status-time", "string", "keep");
+    g_assert_true (WAIT (gtk_widget_get_visible (time)));
+    g_assert_cmpuint (strlen (gtk_label_get_text (GTK_LABEL (time))), ==, 5); /* "%H:%M" */
+    status_set ("chunks", "string", "groups");
+    g_assert_true (WAIT (has_class (gtk_widget_get_parent (time), "caramos-cc-chunk-time")));
+    g_assert_true (gtk_widget_get_visible (gtk_widget_get_parent (time)));
+    status_remove ("chunks");
+    g_assert_true (WAIT (!has_class (indicator, "caramos-cc-chunks-groups")));
+    status_set ("status-time", "string", "hide");
+    g_assert_true (WAIT (!gtk_widget_get_visible (time)));
+    status_set ("status-time", "string", "keep");
+    g_assert_true (WAIT (gtk_widget_get_visible (time)));
+    status_remove ("status-time");
+    g_assert_true (WAIT (!gtk_widget_get_visible (time)));
+  }
+
+  /* Every property taken away: the button as before. */
+  status_remove ("volume-percent");
+  status_remove ("battery-percent");
+  status_remove ("battery-low");
+  status_remove ("battery-low-at");
+  status_remove ("notify-count");
+  g_assert_true (WAIT (!gtk_widget_get_visible (volume_label) && !has_class (battery_box, "caramos-cc-battery-low")));
+  g_assert_true (gtk_widget_get_visible (battery_label));
+  g_assert_false (has_class (battery_box, "caramos-cc-battery-critical"));
+
+  gtk_widget_destroy (window);
+  pump (300);
+  g_dbus_connection_close_sync (upower, NULL, NULL);
+  g_dbus_connection_close_sync (notifyd, NULL, NULL);
+  g_object_unref (upower);
+  g_object_unref (notifyd);
+  xfconf_shutdown ();
+  stop_bus ();
+}
+
+/* clock-1: clock-seconds changes the beat in the same button; clock-lunar adds the lunar label. */
+static void
+body_clock_settings (void)
+{
+  GtkWidget *box, *window, *clock, *label, *lunar;
+  char *before, *mid;
+
+  start_bus (TRUE);
+  g_assert_true (xfconf_init (NULL));
+  seed_panels (FALSE);
+  window = make_control_center (&box);
+  cc_control_center_follow_settings (box, STATUS_BASE);
+  clock = cc_control_center_clock (box);
+  label = find_widget (clock, "caramos-cc-clock-label", NULL);
+  lunar = find_widget (clock, "caramos-cc-clock-lunar", NULL);
+  g_assert_nonnull (label);
+  g_assert_nonnull (lunar);
+  g_assert_true (WAIT (gtk_widget_get_visible (clock)));
+  g_assert_false (gtk_widget_get_visible (lunar));
+
+  /* Seconds: the text changes every second. */
+  status_set ("clock-format", "string", "%H:%M:%S");
+  status_set ("clock-seconds", "bool", "true");
+  g_assert_true (WAIT (strlen (gtk_label_get_text (GTK_LABEL (label))) == 8));
+  before = g_strdup (gtk_label_get_text (GTK_LABEL (label)));
+  g_assert_true (WAIT (g_strcmp0 (gtk_label_get_text (GTK_LABEL (label)), before) != 0));
+  mid = g_strdup (gtk_label_get_text (GTK_LABEL (label)));
+  g_assert_true (WAIT (g_strcmp0 (gtk_label_get_text (GTK_LABEL (label)), mid) != 0));
+  g_assert_true (cc_control_center_clock (box) == clock);
+  g_assert_true (find_widget (clock, "caramos-cc-clock-label", NULL) == label);
+  g_free (before);
+  g_free (mid);
+
+  /* The lunar date after the time (the tests run in C: "8/11", without "âm"). */
+  status_set ("clock-lunar", "string", "short");
+  g_assert_true (WAIT (gtk_widget_get_visible (lunar)));
+  g_assert_nonnull (strchr (gtk_label_get_text (GTK_LABEL (lunar)), '/'));
+  status_set ("clock-lunar", "string", "long");
+  g_assert_true (WAIT (g_str_has_prefix (gtk_label_get_text (GTK_LABEL (lunar)), "day ")));
+
+  /* Taken away: the text of before. */
+  status_remove ("clock-format");
+  status_remove ("clock-lunar");
+  status_remove ("clock-seconds");
+  g_assert_true (WAIT (!gtk_widget_get_visible (lunar) && strlen (gtk_label_get_text (GTK_LABEL (label))) > 8));
+
+  gtk_widget_destroy (window);
+  pump (300);
+  xfconf_shutdown ();
+  stop_bus ();
+}
+
+/* clock-2: the CaramOS clock, a plugin of its own. Once it is on the taskbar, the Control Center's clock and the time of
+ * its status button hide; it shows the time (not the new look's date pill), follows its own clock-1 settings and opens
+ * the calendar. Taken away, the Control Center's come back. */
+static void
+body_clock_item (void)
+{
+  GtkWidget *box, *window, *item, *item_window, *clock, *label, *lunar, *time;
+
+  start_bus (TRUE);
+  g_assert_true (xfconf_init (NULL));
+  g_setenv ("CARAMOS_CC_LOOKS_DIR", FIXTURES_DIR "/look/customize", TRUE);
+  write_look ("quick-dark.json");
+  seed_panels (FALSE);
+  window = make_control_center (&box);
+  cc_control_center_follow_settings (box, STATUS_BASE);
+  item_window = gtk_window_new (GTK_WINDOW_TOPLEVEL);
+  item = cc_clock_item_new ();
+  cc_clock_item_follow_settings (item, "/plugins/plugin-9");
+  gtk_container_add (GTK_CONTAINER (item_window), item);
+  gtk_widget_show (item_window);
+  pump (300);
+  g_assert_cmpstr (gtk_widget_get_name (item), ==, "caramos-clock");
+  clock = cc_clock_item_clock (item);
+  g_assert_cmpstr (gtk_widget_get_name (clock), ==, "clock-button");
+  label = find_widget (clock, "caramos-cc-clock-label", NULL);
+  lunar = find_widget (clock, "caramos-cc-clock-lunar", NULL);
+  time = find_class (GTK_WIDGET (cc_control_center_indicator (box)), "caramos-cc-panel-time");
+  g_assert_true (gtk_widget_get_visible (clock));
+  g_assert_nonnull (strchr (gtk_label_get_text (GTK_LABEL (label)), ':'));
+  /* Not on the taskbar yet (a plugin is, once the panel lists it): the Control Center keeps its clock and time. */
+  g_assert_true (gtk_widget_get_visible (cc_control_center_clock (box)));
+  g_assert_true (gtk_widget_get_visible (time));
+
+  xq ("-c", "xfce4-panel", "-p", "/plugins/plugin-9", "-n", "-t", "string", "-s", "caramos-clock", NULL);
+  xq ("-c", "xfce4-panel", "-p", "/panels/panel-2/plugin-ids", "-n", "-a", "-t", "int", "-s", "2", "-t", "int", "-s",
+      "9", NULL);
+  g_assert_true (WAIT (!gtk_widget_get_visible (cc_control_center_clock (box)) && !gtk_widget_get_visible (time)));
+  g_assert_true (gtk_widget_get_visible (clock));
+  /* status-time = keep (status-2): the time stays in the status button, as Cinnamon's centre clock; taken away, it
+   * goes again. */
+  status_set ("status-time", "string", "keep");
+  g_assert_true (WAIT (gtk_widget_get_visible (time)));
+  g_assert_false (gtk_widget_get_visible (cc_control_center_clock (box)));
+  status_remove ("status-time");
+  g_assert_true (WAIT (!gtk_widget_get_visible (time)));
+
+  /* Its own settings, not the Control Center's. */
+  xq ("-c", "xfce4-panel", "-p", "/plugins/plugin-9/clock-lunar", "-n", "-t", "string", "-s", "short", NULL);
+  g_assert_true (WAIT (gtk_widget_get_visible (lunar)));
+  g_assert_false (gtk_widget_get_visible (find_widget (cc_control_center_clock (box), "caramos-cc-clock-lunar", NULL)));
+  xq ("-c", "xfce4-panel", "-p", "/plugins/plugin-9/clock-format", "-n", "-t", "string", "-s", "%H.%M", NULL);
+  g_assert_true (WAIT (strchr (gtk_label_get_text (GTK_LABEL (label)), '.') != NULL));
+
+  /* A click opens the calendar under it; a second closes it. */
+  g_assert_null (cc_clock_item_calendar (item));
+  release_on (clock);
+  g_assert_nonnull (cc_clock_item_calendar (item));
+  g_assert_true (gtk_widget_get_visible (cc_clock_item_calendar (item)));
+  g_assert_true (gtk_widget_get_state_flags (clock) & GTK_STATE_FLAG_CHECKED);
+  g_assert_false (gtk_widget_get_has_tooltip (clock)); /* it would cover the calendar */
+  pump (350);
+  release_on (clock);
+  g_assert_false (gtk_widget_get_visible (cc_clock_item_calendar (item)));
+  g_assert_true (gtk_widget_get_has_tooltip (clock));
+
+  /* Removed by the panel: the Control Center's clock and time come back. */
+  xq ("-c", "xfce4-panel", "-p", "/plugins/plugin-9", "-r", "-R", NULL);
+  xq ("-c", "xfce4-panel", "-p", "/panels/panel-2/plugin-ids", "-n", "-a", "-t", "int", "-s", "2", NULL);
+  g_assert_true (WAIT (gtk_widget_get_visible (cc_control_center_clock (box)) && gtk_widget_get_visible (time)));
+
+  gtk_widget_destroy (item_window);
+  gtk_widget_destroy (window);
+  pump (300);
+  g_unsetenv ("CARAMOS_CC_LOOKS_DIR");
+  xfconf_shutdown ();
+  stop_bus ();
+}
+
+/* The tiles of the popup in rows, as "wired wifi|vpn bluetooth|..." ("-" for the gap after a lone tile), and the
+ * number of rows shown. */
+static char *
+tile_layout (CcPopup *popup, guint *rows_shown)
+{
+  GString *text = g_string_new ("");
+  GList *rows = NULL;
+
+  *rows_shown = 0;
+  for (guint i = 0; CC_POPUP_TILE_IDS[i] != NULL; i++)
+    {
+      GtkWidget *row = gtk_widget_get_parent (cc_popup_tile (popup, CC_POPUP_TILE_IDS[i]));
+
+      if (row != NULL && g_list_find (rows, row) == NULL)
+        rows = g_list_append (rows, row);
+    }
+  for (GList *l = rows; l != NULL; l = l->next)
+    {
+      GList *children = gtk_container_get_children (GTK_CONTAINER (l->data));
+
+      if (text->len > 0)
+        g_string_append_c (text, '|');
+      for (GList *c = children; c != NULL; c = c->next)
+        {
+          const char *id = "-";
+
+          for (guint i = 0; CC_POPUP_TILE_IDS[i] != NULL; i++)
+            if (cc_popup_tile (popup, CC_POPUP_TILE_IDS[i]) == c->data)
+              id = CC_POPUP_TILE_IDS[i];
+          g_string_append_printf (text, "%s%s", c == children ? "" : " ", id);
+        }
+      g_list_free (children);
+      if (gtk_widget_get_visible (l->data))
+        (*rows_shown)++;
+    }
+  g_list_free (rows);
+  return g_string_free (text, FALSE);
+}
+
+static gboolean
+layout_is (CcPopup *popup, const char *expected, guint rows)
+{
+  guint shown;
+  char *text = tile_layout (popup, &shown);
+  gboolean same = g_strcmp0 (text, expected) == 0 && shown == rows;
+
+  if (!same)
+    g_test_message ("tiles: %s (%u rows shown)", text, shown);
+  g_free (text);
+  return same;
+}
+
+/* cc-tiles: /plugins/plugin-<id>/tiles is a filter of the fixed order; the tiles pack two to a row without a gap. */
+static void
+body_tiles_settings (void)
+{
+  GtkWidget *box, *window;
+  CcPopup *popup;
+  const char *all = "wired wifi|vpn bluetooth|dark night-light|power-mode accent|dnd taskbar";
+
+  start_bus (TRUE);
+  g_assert_true (xfconf_init (NULL));
+  seed_panels (FALSE);
+  window = make_control_center (&box);
+  cc_control_center_follow_settings (box, STATUS_BASE);
+  popup = cc_control_center_popup (box);
+  g_assert_true (layout_is (popup, all, 5));
+
+  /* Some ids, out of order and with one unknown: the fixed order, packed. */
+  xq ("-c", "xfce4-panel", "-p", STATUS_BASE "/tiles", "-n", "-a", "-t", "string", "-s", "dnd", "-t", "string", "-s",
+      "wifi", "-t", "string", "-s", "screenshot", "-t", "string", "-s", "night-light", NULL);
+  g_assert_true (WAIT (layout_is (popup, "wifi night-light|dnd -", 2)));
+  g_assert_null (gtk_widget_get_parent (cc_popup_tile (popup, "wired")));
+  /* The inline card of a tile opens under the tile's row now. */
+  {
+    GtkWidget *card = cc_card_popup_card (CC_CARD_POPUP (popup));
+    GList *children;
+    GtkWidget *below;
+    int row;
+
+    cc_card_popup_show (CC_CARD_POPUP (popup), NULL, GDK_CURRENT_TIME);
+    pump (100);
+    xq ("-c", "xfce4-panel", "-p", STATUS_BASE "/tiles", "-r", NULL);
+    g_assert_true (WAIT (layout_is (popup, all, 5)));
+    xq ("-c", "xfce4-panel", "-p", STATUS_BASE "/tiles", "-n", "-a", "-t", "string", "-s", "taskbar", "-t", "string",
+        "-s", "dark", NULL);
+    g_assert_true (WAIT (layout_is (popup, "dark taskbar", 1)));
+    gtk_button_clicked (GTK_BUTTON (find_class (cc_popup_tile (popup, "taskbar"), "caramos-cc-simple-tile")));
+    g_assert_cmpstr (cc_popup_inline_kind (popup), ==, "taskbar");
+    children = gtk_container_get_children (GTK_CONTAINER (card));
+    row = g_list_index (children, gtk_widget_get_parent (cc_popup_tile (popup, "taskbar")));
+    below = g_list_nth_data (children, (guint) row + 1);
+    g_list_free (children);
+    g_assert_true (row >= 0 && below != NULL);
+    g_assert_true (gtk_style_context_has_class (gtk_widget_get_style_context (below), "caramos-cc-inline-card"));
+    g_assert_false (gtk_style_context_has_class (gtk_widget_get_style_context (below), "caramos-cc-drives"));
+    /* A new list closes it: its row may move. */
+    xq ("-c", "xfce4-panel", "-p", STATUS_BASE "/tiles", "-r", NULL);
+    g_assert_true (WAIT (layout_is (popup, all, 5)));
+    g_assert_cmpstr (cc_popup_inline_kind (popup), ==, "");
+    cc_card_popup_hide (CC_CARD_POPUP (popup));
+  }
+
+  /* One string: a list of one. An empty one (xfconf-query cannot write an empty array): no tiles, the sliders stay. */
+  status_set ("tiles", "string", "bluetooth");
+  g_assert_true (WAIT (layout_is (popup, "bluetooth -", 1)));
+  status_remove ("tiles");
+  status_set ("tiles", "string", "");
+  g_assert_true (WAIT (layout_is (popup, "", 0)));
+  g_assert_nonnull (find_class (cc_card_popup_card (CC_CARD_POPUP (popup)), "caramos-cc-slider-row"));
+  /* Another type: every tile. */
+  status_remove ("tiles");
+  status_set ("tiles", "int", "3");
+  g_assert_true (WAIT (layout_is (popup, all, 5)));
+  status_remove ("tiles");
+  pump (200);
+  g_assert_true (layout_is (popup, all, 5));
+
+  gtk_widget_destroy (window);
+  pump (300);
+  xfconf_shutdown ();
+  stop_bus ();
+}
 
 /* Whether the calendar (CLOCK) or the Control Center's popup is shown. */
 static gboolean
@@ -1121,6 +1865,10 @@ main (int argc, char **argv)
 #if defined(CC_TEST_PLUGIN_XFCONF)
   g_test_add_data_func ("/plugin/clock-hidden-when-xfce-clock", body_clock_hidden_when_xfce_clock,
                         in_subprocess_with_xfconfd);
+  g_test_add_data_func ("/plugin/status-settings", body_status_settings, in_subprocess_with_xfconfd);
+  g_test_add_data_func ("/plugin/clock-settings", body_clock_settings, in_subprocess_with_xfconfd);
+  g_test_add_data_func ("/plugin/clock-item", body_clock_item, in_subprocess_with_xfconfd);
+  g_test_add_data_func ("/plugin/tiles-settings", body_tiles_settings, in_subprocess_with_xfconfd);
 #else
   g_test_add_data_func ("/plugin/construct-twice-frees-all", body_construct_twice_frees_all, in_subprocess);
   g_test_add_data_func ("/plugin/waits-for-old-owner", body_waits_for_old_owner, in_subprocess);
@@ -1131,6 +1879,7 @@ main (int argc, char **argv)
   g_test_add_data_func ("/plugin/osd-action-shows-osd", body_osd_action_shows_osd, in_subprocess_with_pulse);
   g_test_add_data_func ("/plugin/osd-without-sound-server", body_osd_without_sound_server, in_subprocess);
   g_test_add_data_func ("/plugin/toggle-action-opens-popup", body_toggle_action_opens_popup, in_subprocess);
+  g_test_add_data_func ("/plugin/look-quick-settings", body_look_quick_settings, in_subprocess);
   g_test_add_data_func ("/plugin/right-click-like-left-click", body_right_click_like_left_click, in_subprocess);
   g_test_add_data_func ("/plugin/clock-opens-calendar", body_clock_opens_calendar, in_subprocess);
   g_test_add_data_func ("/plugin/power-menu-asks-before-restart", body_power_menu_asks_before_restart,

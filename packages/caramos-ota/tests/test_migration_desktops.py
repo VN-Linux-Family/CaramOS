@@ -33,7 +33,9 @@ CINNAMON_ONLY = {
     "20261211160000_look_extension_for_everyone",
     "20261216100100_start_menu_caramos_first",
     "20261212160000_theme_setup_first_login_only",
+    "20261215150000_cinnamon_no_firmware_refresh",
     "20261215100000_taskbar_apps_keep_their_room",
+    "20261215210000_lighten_cinnamon_session",
     "v1_0_7", "v1_0_8", "v1_0_10",
 }
 XFCE_ONLY = {"20261118090100_xfce_wallpapers", "20261119100200_lighten_xfce_session",
@@ -79,6 +81,8 @@ SHARED_ON_PURPOSE = {
                                               "same on both editions; only Cinnamon's menu has Uninstall",
     "20261215130000_smooth_busy_cursor": "both editions use Bibata-Modern-Classic; the migration changes Cinnamon's or "
                                          "Xfce's settings by the edition",
+    "20261215220000_bluetooth_waits_flameshot_dbus": "the Bluetooth wrapper and Flameshot's D-Bus service are the same "
+                                                     "on both editions; only the wrapper's history differs",
     "20261215140000_hide_software_manager": "Software Manager is in the menu of both editions; the hidden copy works "
                                             "for Cinnamon's menu and Whisker alike",
     "20261124140000_show_trash_on_desktop": "the Trash on the desktop of both: nemo-desktop's setting or xfdesktop's, "

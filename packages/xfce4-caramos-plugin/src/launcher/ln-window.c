@@ -1,0 +1,1816 @@
+/*
+ * CaramOS launcher for the Xfce panel: the launcher itself.
+ *
+ * Copyright (C) 2026 Vietnam Linux Family <developer@vietnamlinuxfamily.net>
+ *
+ * This program is free software; you can redistribute it and/or modify it under the terms of the GNU General
+ * Public License as published by the Free Software Foundation; either version 2 of the License, or (at your
+ * option) any later version.
+ *
+ * See ln-window.h. Speed: the home view is built as soon as the apps are read, while the launcher is closed, and the
+ * window is kept, so opening only places and shows it. Icons load when they are first drawn (GtkImage), app tiles
+ * are made the first time a folder or a search shows them and kept for the next time.
+ */
+
+#include <gdk/gdkkeysyms.h>
+#include <gio/gdesktopappinfo.h>
+#include <math.h>
+#include <string.h>
+
+#include "ln-i18n.h"
+#include "ln-window.h"
+
+#define DEFAULT_DATADIR "/usr/share/xfce4-caramos-plugin"
+#define RADIUS 24
+
+#define RECENT_KEEP 20
+
+struct _LnWindow
+{
+  GtkWidget *window;
+  GtkWidget *card;
+  GtkWidget *entry;
+  GtkWidget *hint; /* the search box's placeholder: GTK 3 hides its own while the entry has the focus */
+  GtkWidget *scroll;
+  GtkWidget *body;
+
+  GtkWidget *home;
+  GtkWidget *recent_box; /* title, grid, line: hidden while there is no app to show */
+  GtkWidget *recent_grid;
+  GtkWidget *folder_grid;
+
+  GtkWidget *folder;
+  GtkWidget *folder_title;
+  GtkWidget *folder_apps;
+
+  GtkWidget *search;
+  GtkWidget *search_grid;
+  GtkWidget *empty;
+
+  /* CaramOS Looks' settings (ln-settings.h) and the cells they give. */
+  LnSettings settings;
+  LnLayout layout;
+  GtkCssProvider *alpha; /* opacity below 100: the bubble's background, on the card alone */
+  GtkCssProvider *plate; /* icon-size other than 48: the folders' plates, on each plate */
+  GtkWidget *sidebar_scroll; /* groups = sidebar: the groups' column, left of the list */
+  GtkWidget *sidebar;
+  GtkWidget *groups_box; /* the groups of a list, of flat and of the sidebar's chosen one: a title and a grid each */
+  GPtrArray *groups;     /* ln_groups_arrange: what the home view shows */
+  GPtrArray *group_tiles; /* tiles of a list's groups and of flat, a reference each: an app can be in two groups */
+  GPtrArray *group_grids; /* the grids of groups_box, in order (borrowed) */
+  GPtrArray *sidebar_buttons; /* "Mở gần đây" (when shown) and the groups, in order (borrowed) */
+  int chosen;                 /* the sidebar's chosen button */
+
+  LnModel *model;
+  LnView view;
+  gboolean home_built;
+  GHashTable *app_tiles;    /* LnApp -> tile, a reference each: shared by the folders and the search */
+  GHashTable *recent_tiles; /* the same for "Mở gần đây", which stays in the home view while a folder is open */
+  GPtrArray *folder_tiles;  /* one per folder of the model */
+  char *recent_key;         /* the ids shown in "Mở gần đây" */
+  GPtrArray *recent;        /* LnUse: the apps the launcher opened, the last first; NULL: none yet */
+  GPtrArray *seed;          /* LnUse: Whisker's recent apps, while the launcher has none of its own */
+
+  GPtrArray *rows; /* the tiles of the view, in keyboard order (borrowed) */
+  int selected;
+  char *preedit;
+  guint search_id;
+  guint warm_id;
+  char **defaults; /* ln_default_apps: what fills "Mở gần đây" while fewer apps were opened than it shows */
+
+  gboolean open;
+  gboolean grabbed;
+  guint grab_retry;
+  gint64 hidden_at;
+  gboolean dark;
+  gboolean opaque;
+
+  /* The rise and the fall (see "opening and closing"): a tick callback of the window while one runs. */
+  guint anim_id;
+  gint64 anim_start; /* frame time of its first frame; 0 before it */
+  gboolean anim_closing;
+  int anim_dy;       /* +16 below the shelf at the bottom, -16 under a top bar */
+  int x, y;          /* where the bubble rests */
+  double shown_alpha; /* what the window shows now: opacity and offset, set on the GdkWindow only when they change */
+  int shown_dy;
+
+  void (*open_changed) (gboolean open, gpointer data);
+  gpointer open_changed_data;
+  gboolean (*launch_hook) (const LnApp *app, gpointer data);
+  gpointer launch_hook_data;
+};
+
+static void set_view_home (LnWindow *w);
+static GtkWidget *grid_new (void);
+static void reset_content (LnWindow *w);
+static void gone (LnWindow *w);
+
+/* ---- small helpers ---- */
+
+static GtkWidget *
+styled (GtkWidget *widget, const char *css_class)
+{
+  gtk_style_context_add_class (gtk_widget_get_style_context (widget), css_class);
+  return widget;
+}
+
+static void
+set_class (GtkWidget *widget, const char *css_class, gboolean on)
+{
+  GtkStyleContext *context = gtk_widget_get_style_context (widget);
+
+  if (on)
+    gtk_style_context_add_class (context, css_class);
+  else
+    gtk_style_context_remove_class (context, css_class);
+}
+
+/* An app's icon: a theme name, a name with a picture's extension, or a file; the generic one when the theme has
+ * none. Loaded when it is drawn. Not a GThemedIcon with a fallback name: GTK looks for every name in the icon theme
+ * before its parents, so Tela's generic icon would win over an app's own icon in hicolor. */
+static GtkWidget *
+icon_new (const char *icon, int size)
+{
+  GtkWidget *image;
+
+  if (icon != NULL && g_path_is_absolute (icon))
+    {
+      g_autoptr (GFile) file = g_file_new_for_path (icon);
+      g_autoptr (GIcon) gicon = g_file_icon_new (file);
+
+      image = gtk_image_new_from_gicon (gicon, GTK_ICON_SIZE_DIALOG);
+    }
+  else
+    {
+      g_autofree char *name = g_strdup (icon != NULL ? icon : "");
+      char *dot = strrchr (name, '.');
+
+      if (dot != NULL && (g_str_equal (dot, ".png") || g_str_equal (dot, ".svg") || g_str_equal (dot, ".xpm")))
+        *dot = '\0';
+      if (name[0] == '\0' || !gtk_icon_theme_has_icon (gtk_icon_theme_get_default (), name))
+        {
+          g_free (name);
+          name = g_strdup ("application-x-executable");
+        }
+      image = gtk_image_new_from_icon_name (name, GTK_ICON_SIZE_DIALOG);
+    }
+  gtk_image_set_pixel_size (GTK_IMAGE (image), size);
+  return image;
+}
+
+static void
+clear_container (GtkWidget *container)
+{
+  GList *children = gtk_container_get_children (GTK_CONTAINER (container));
+
+  for (GList *l = children; l != NULL; l = l->next)
+    gtk_container_remove (GTK_CONTAINER (container), l->data);
+  g_list_free (children);
+}
+
+/* ---- tiles ---- */
+
+/* The cells of the settings (they do not follow the screen): a big screen stands in for it. */
+static void
+update_cells (LnWindow *w)
+{
+  GdkRectangle screen = { 0, 0, 8192, 8192 };
+
+  ln_layout_compute (&w->settings, &screen, NULL, FALSE, -1, &w->layout);
+}
+
+static void on_tile_clicked (GtkButton *button, gpointer user_data);
+
+/* A tile: in a grid, a button of the cell's size (117 x 112) with the icon above a name of two lines at most,
+ * ellipsized on the second; in a list (view = list), the icon (TOP, may be NULL) before a name of one line. */
+static GtkWidget *
+tile_new (LnWindow *w, GtkWidget *top, const char *name)
+{
+  gboolean list = w->settings.style == LN_STYLE_LIST;
+  GtkWidget *button = styled (gtk_button_new (), "caramos-ln-tile");
+  GtkWidget *box = styled (gtk_box_new (list ? GTK_ORIENTATION_HORIZONTAL : GTK_ORIENTATION_VERTICAL, list ? 10 : 0),
+                           list ? "caramos-ln-line-box" : "caramos-ln-tile-box");
+  GtkWidget *label = styled (gtk_label_new (name), "caramos-ln-label");
+
+  gtk_widget_set_can_focus (button, FALSE);
+  gtk_button_set_relief (GTK_BUTTON (button), GTK_RELIEF_NONE);
+  gtk_widget_set_size_request (button, w->layout.cell_width, w->layout.cell_height);
+  if (list)
+    {
+      if (top != NULL)
+        {
+          gtk_widget_set_valign (top, GTK_ALIGN_CENTER);
+          gtk_box_pack_start (GTK_BOX (box), top, FALSE, FALSE, 0);
+        }
+      gtk_label_set_ellipsize (GTK_LABEL (label), PANGO_ELLIPSIZE_END);
+      gtk_label_set_xalign (GTK_LABEL (label), 0);
+      gtk_label_set_max_width_chars (GTK_LABEL (label), 1);
+      gtk_box_pack_start (GTK_BOX (box), label, TRUE, TRUE, 0);
+      gtk_widget_set_valign (box, GTK_ALIGN_CENTER);
+    }
+  else
+    {
+      gtk_widget_set_halign (top, GTK_ALIGN_CENTER);
+      gtk_box_pack_start (GTK_BOX (box), top, FALSE, FALSE, 0);
+      gtk_label_set_line_wrap (GTK_LABEL (label), TRUE);
+      gtk_label_set_line_wrap_mode (GTK_LABEL (label), PANGO_WRAP_WORD_CHAR);
+      gtk_label_set_lines (GTK_LABEL (label), 2);
+      gtk_label_set_ellipsize (GTK_LABEL (label), PANGO_ELLIPSIZE_END);
+      gtk_label_set_justify (GTK_LABEL (label), GTK_JUSTIFY_CENTER);
+      gtk_label_set_max_width_chars (GTK_LABEL (label), 1);
+      gtk_widget_set_size_request (label, MAX (w->layout.cell_width - 12, 1), -1);
+      gtk_widget_set_halign (label, GTK_ALIGN_CENTER);
+      gtk_box_pack_start (GTK_BOX (box), label, FALSE, FALSE, 0);
+      gtk_widget_set_valign (box, GTK_ALIGN_START);
+    }
+  gtk_container_add (GTK_CONTAINER (button), box);
+  gtk_widget_set_tooltip_text (button, NULL);
+  gtk_widget_show_all (button);
+  g_signal_connect (button, "clicked", G_CALLBACK (on_tile_clicked), w);
+  return g_object_ref_sink (button);
+}
+
+static GtkWidget *
+app_tile_new (LnWindow *w, LnApp *app)
+{
+  GtkWidget *icon = w->layout.icon > 0 ? styled (icon_new (app->icon, w->layout.icon), "caramos-ln-icon") : NULL;
+  GtkWidget *tile = tile_new (w, icon, app->name);
+
+  g_object_set_data (G_OBJECT (tile), "ln-app", app);
+  return tile;
+}
+
+/* A folder: the first four icons of its apps on a round plate as big as an app's icon (48 px), two by two, and its
+ * name. */
+static GtkWidget *
+folder_tile_new (LnWindow *w, LnFolder *folder)
+{
+  GtkWidget *plate = styled (gtk_grid_new (), "caramos-ln-folder");
+  GtkWidget *tile;
+  int size = MAX (w->layout.icon, 16);
+
+  gtk_grid_set_row_spacing (GTK_GRID (plate), 2);
+  gtk_grid_set_column_spacing (GTK_GRID (plate), 2);
+  gtk_widget_set_size_request (plate, size, size);
+  /* launcher.css keeps the plate 48 px (42 and 3 around); another icon size has a plate of its own size. */
+  if (size != LN_ICON)
+    {
+      if (w->plate == NULL)
+        {
+          g_autofree char *css = g_strdup_printf (".caramos-ln-folder { min-width: %dpx; min-height: %dpx; }",
+                                                  MAX (size - 6, 0), MAX (size - 6, 0));
+
+          w->plate = gtk_css_provider_new ();
+          gtk_css_provider_load_from_data (w->plate, css, -1, NULL);
+        }
+      gtk_style_context_add_provider (gtk_widget_get_style_context (plate), GTK_STYLE_PROVIDER (w->plate),
+                                      GTK_STYLE_PROVIDER_PRIORITY_USER + 2);
+    }
+  for (guint i = 0; i < folder->apps->len && i < 4; i++)
+    {
+      LnApp *app = folder->apps->pdata[i];
+
+      gtk_grid_attach (GTK_GRID (plate), icon_new (app->icon, w->layout.folder_icon), i % 2, i / 2, 1, 1);
+    }
+  tile = tile_new (w, plate, folder->name);
+  set_class (tile, "caramos-ln-folder-tile", TRUE);
+  g_object_set_data (G_OBJECT (tile), "ln-folder", folder);
+  return tile;
+}
+
+static GtkWidget *
+cached_tile (LnWindow *w, GHashTable *cache, LnApp *app)
+{
+  GtkWidget *tile = g_hash_table_lookup (cache, app);
+
+  if (tile == NULL)
+    {
+      tile = app_tile_new (w, app);
+      g_hash_table_insert (cache, app, tile);
+    }
+  return tile;
+}
+
+/* Puts TILES (GtkWidget) in GRID, as many to a row as the columns setting (5), taking each from the grid it was in. */
+static void
+fill_grid (LnWindow *w, GtkWidget *grid, GPtrArray *tiles)
+{
+  int columns = w->layout.columns;
+
+  clear_container (grid);
+  for (guint i = 0; i < tiles->len; i++)
+    {
+      GtkWidget *tile = tiles->pdata[i];
+      GtkWidget *parent = gtk_widget_get_parent (tile);
+
+      if (parent != NULL)
+        gtk_container_remove (GTK_CONTAINER (parent), tile);
+      gtk_grid_attach (GTK_GRID (grid), tile, i % columns, i / columns, 1, 1);
+    }
+}
+
+/* ---- keyboard choice ---- */
+
+static void
+scroll_to (LnWindow *w, GtkWidget *tile)
+{
+  GtkAdjustment *adj = gtk_scrolled_window_get_vadjustment (GTK_SCROLLED_WINDOW (w->scroll));
+  GtkAllocation a;
+  int y;
+  double value = gtk_adjustment_get_value (adj), page = gtk_adjustment_get_page_size (adj);
+
+  gtk_widget_get_allocation (tile, &a);
+  if (!gtk_widget_translate_coordinates (tile, w->body, 0, 0, NULL, &y))
+    return;
+  if (y < value)
+    gtk_adjustment_set_value (adj, y);
+  else if (y + a.height > value + page)
+    gtk_adjustment_set_value (adj, y + a.height - page);
+}
+
+static void
+select_tile (LnWindow *w, int index)
+{
+  if (w->selected >= 0 && (guint) w->selected < w->rows->len)
+    set_class (w->rows->pdata[w->selected], "selected", FALSE);
+  w->selected = index;
+  if (index < 0 || (guint) index >= w->rows->len)
+    {
+      w->selected = -1;
+      return;
+    }
+  set_class (w->rows->pdata[index], "selected", TRUE);
+  scroll_to (w, w->rows->pdata[index]);
+}
+
+static void
+scroll_top (LnWindow *w)
+{
+  gtk_adjustment_set_value (gtk_scrolled_window_get_vadjustment (GTK_SCROLLED_WINDOW (w->scroll)), 0);
+}
+
+/* ---- views ---- */
+
+static void
+show_only (LnWindow *w, GtkWidget *view)
+{
+  gtk_widget_set_visible (w->home, view == w->home);
+  gtk_widget_set_visible (w->folder, view == w->folder);
+  gtk_widget_set_visible (w->search, view == w->search);
+}
+
+/* Where a tile is, for the arrow keys: which grid of the view (GRID), its row and column. */
+#define POS(grid, row, col) GINT_TO_POINTER (((grid) << 20) | ((row) << 8) | (col))
+#define POS_GRID(p) (GPOINTER_TO_INT (p) >> 20)
+#define POS_ROW(p) ((GPOINTER_TO_INT (p) >> 8) & 0xfff)
+#define POS_COL(p) (GPOINTER_TO_INT (p) & 0xff)
+
+/* Adds GRID's tiles to the view's keyboard order, row by row. */
+static void
+rows_from (LnWindow *w, GtkWidget *grid, int index)
+{
+  GList *children = gtk_container_get_children (GTK_CONTAINER (grid));
+  guint n = g_list_length (children);
+
+  g_list_free (children);
+  /* In the grid's order, which gtk_container_get_children does not keep. */
+  for (guint i = 0; i < n; i++)
+    {
+      int columns = w->layout.columns;
+      GtkWidget *tile = gtk_grid_get_child_at (GTK_GRID (grid), i % columns, i / columns);
+
+      if (tile == NULL)
+        continue;
+      g_object_set_data (G_OBJECT (tile), "ln-pos", POS (index, i / columns, i % columns));
+      g_ptr_array_add (w->rows, tile);
+    }
+}
+
+/* The tile one row down (DOWN) or up from the chosen one, in the same column or the last of a shorter row; across
+ * grids too ("Mở gần đây" to the folders). -1 when there is none. */
+static int
+row_step (LnWindow *w, gboolean down)
+{
+  gpointer here = g_object_get_data (G_OBJECT (w->rows->pdata[w->selected]), "ln-pos");
+  int grid = POS_GRID (here), row = POS_ROW (here), col = POS_COL (here);
+  int best = -1, best_grid = -1, best_row = -1;
+
+  /* The nearest row after (or before) this one, counting grids first. */
+  for (guint i = 0; i < w->rows->len; i++)
+    {
+      gpointer p = g_object_get_data (G_OBJECT (w->rows->pdata[i]), "ln-pos");
+      int g = POS_GRID (p), r = POS_ROW (p);
+      gboolean beyond = down ? (g > grid || (g == grid && r > row)) : (g < grid || (g == grid && r < row));
+      gboolean nearer;
+
+      if (!beyond)
+        continue;
+      if (best_grid < 0)
+        nearer = TRUE;
+      else if (down)
+        nearer = g < best_grid || (g == best_grid && r < best_row);
+      else
+        nearer = g > best_grid || (g == best_grid && r > best_row);
+      if (nearer)
+        {
+          best_grid = g;
+          best_row = r;
+        }
+    }
+  if (best_grid < 0)
+    return -1;
+  for (guint i = 0; i < w->rows->len; i++)
+    {
+      gpointer p = g_object_get_data (G_OBJECT (w->rows->pdata[i]), "ln-pos");
+
+      if (POS_GRID (p) == best_grid && POS_ROW (p) == best_row && POS_COL (p) <= col)
+        best = i;
+    }
+  return best;
+}
+
+/* "Mở gần đây" is never empty: the file manager, App Center, the web browser and the settings fill what the apps
+ * opened leave (as the Cinnamon launcher). */
+static void
+update_defaults (LnWindow *w)
+{
+  g_autoptr (GAppInfo) files = NULL;
+  g_autoptr (GAppInfo) browser = NULL;
+
+  g_clear_pointer (&w->defaults, g_strfreev);
+  if (w->model == NULL)
+    return;
+  files = g_app_info_get_default_for_type ("inode/directory", FALSE);
+  browser = g_app_info_get_default_for_uri_scheme ("http");
+  w->defaults = ln_default_apps (w->model, files != NULL ? g_app_info_get_id (files) : NULL,
+                                 browser != NULL ? g_app_info_get_id (browser) : NULL);
+}
+
+static gboolean
+recent_changed (LnWindow *w, GPtrArray *apps)
+{
+  GString *key = g_string_new (NULL);
+  gboolean changed;
+
+  for (guint i = 0; i < apps->len; i++)
+    g_string_append_printf (key, "%s\n", ((LnApp *) apps->pdata[i])->id);
+  changed = g_strcmp0 (key->str, w->recent_key) != 0;
+  g_free (w->recent_key);
+  w->recent_key = g_string_free (key, FALSE);
+  return changed;
+}
+
+/* The home view's folders are tiles that open (view = grid, groups = folders: the launcher of 2.1.0). Otherwise
+ * groups_box shows the groups: a list's titles with their apps, flat's every app, or the sidebar's chosen group. */
+static gboolean
+folder_tiles_mode (LnWindow *w)
+{
+  return w->settings.style == LN_STYLE_GRID && w->settings.groups == LN_GROUPS_FOLDERS;
+}
+
+static gboolean
+sidebar_mode (LnWindow *w)
+{
+  return w->settings.groups == LN_GROUPS_SIDEBAR;
+}
+
+/* The sidebar's chosen group: -1 for "Mở gần đây". */
+static int
+chosen_group (LnWindow *w)
+{
+  if (w->chosen < 0 || (guint) w->chosen >= w->sidebar_buttons->len)
+    return w->settings.show_recent ? -1 : 0;
+  return GPOINTER_TO_INT (g_object_get_data (G_OBJECT (w->sidebar_buttons->pdata[w->chosen]), "ln-group")) - 1;
+}
+
+/* "Mở gần đây" shows when it is on (show-recent), has apps, and, with the sidebar, is the chosen group. */
+static void
+update_recent_visible (LnWindow *w)
+{
+  gboolean shown = w->settings.show_recent && w->recent_key != NULL && w->recent_key[0] != '\0'
+                   && (!sidebar_mode (w) || chosen_group (w) < 0);
+
+  gtk_widget_set_visible (w->recent_box, shown);
+}
+
+/* "Mở gần đây" as it is now: rebuilt only when it changed. */
+static void
+fill_recent (LnWindow *w)
+{
+  g_auto (GStrv) ranked = NULL;
+  g_autoptr (GPtrArray) apps = NULL;
+  g_autoptr (GPtrArray) tiles = g_ptr_array_new ();
+
+  if (w->model == NULL || !w->settings.show_recent)
+    return;
+  ranked = ln_recent_ranked (w->recent != NULL ? w->recent : w->seed);
+  apps = ln_recent_apps (w->model, (const char *const *) ranked, (const char *const *) w->defaults, LN_RECENT);
+  if (!recent_changed (w, apps))
+    return;
+  for (guint i = 0; i < apps->len; i++)
+    g_ptr_array_add (tiles, cached_tile (w, w->recent_tiles, apps->pdata[i]));
+  fill_grid (w, w->recent_grid, tiles);
+  update_recent_visible (w);
+}
+
+/* Empties groups_box. Its grids lend the cached tiles (app_tiles): they are taken out of them first, as a grid that
+ * goes destroys what is still in it, which left the tiles empty buttons the next time they were shown (the sidebar's
+ * group chosen again, or its first group with show-recent = false). */
+static void
+clear_groups (LnWindow *w)
+{
+  for (guint i = 0; i < w->group_grids->len; i++)
+    clear_container (w->group_grids->pdata[i]);
+  g_ptr_array_set_size (w->group_grids, 0);
+  clear_container (w->groups_box);
+}
+
+/* groups_box: a title (none for flat's one group) and a grid for each of GROUPS. OWN: tiles of their own (kept in
+ * group_tiles: an app can be in two groups shown at once); otherwise the tiles the search uses too. */
+static void
+fill_groups (LnWindow *w, GPtrArray *groups, gboolean own)
+{
+  clear_groups (w);
+  for (guint i = 0; i < groups->len; i++)
+    {
+      LnFolder *group = groups->pdata[i];
+      g_autoptr (GPtrArray) tiles = g_ptr_array_new ();
+      GtkWidget *grid = grid_new ();
+
+      for (guint j = 0; j < group->apps->len; j++)
+        {
+          GtkWidget *tile;
+
+          if (own)
+            {
+              tile = app_tile_new (w, group->apps->pdata[j]);
+              g_ptr_array_add (w->group_tiles, tile);
+            }
+          else
+            tile = cached_tile (w, w->app_tiles, group->apps->pdata[j]);
+          g_ptr_array_add (tiles, tile);
+        }
+      if (group->name != NULL && group->name[0] != '\0')
+        {
+          GtkWidget *title = styled (gtk_label_new (group->name), "caramos-ln-title");
+
+          gtk_label_set_xalign (GTK_LABEL (title), 0);
+          gtk_label_set_ellipsize (GTK_LABEL (title), PANGO_ELLIPSIZE_END);
+          gtk_box_pack_start (GTK_BOX (w->groups_box), title, FALSE, FALSE, 0);
+        }
+      fill_grid (w, grid, tiles);
+      gtk_box_pack_start (GTK_BOX (w->groups_box), grid, FALSE, FALSE, 0);
+      g_ptr_array_add (w->group_grids, grid);
+    }
+  gtk_widget_show_all (w->groups_box);
+}
+
+/* The home view's tiles in keyboard order: "Mở gần đây", then the folders or the groups' grids. */
+static void
+home_rows (LnWindow *w)
+{
+  g_ptr_array_set_size (w->rows, 0);
+  w->selected = -1;
+  if (gtk_widget_get_visible (w->recent_box))
+    rows_from (w, w->recent_grid, 0);
+  if (folder_tiles_mode (w))
+    rows_from (w, w->folder_grid, 1);
+  else
+    for (guint i = 0; i < w->group_grids->len; i++)
+      rows_from (w, w->group_grids->pdata[i], 1 + (int) i);
+  for (guint i = 0; i < w->rows->len; i++)
+    set_class (w->rows->pdata[i], "selected", FALSE);
+}
+
+/* The sidebar's group at INDEX of its buttons: "Mở gần đây", or a group's title and apps. */
+static void
+choose (LnWindow *w, int index)
+{
+  int group;
+
+  w->chosen = index;
+  group = chosen_group (w);
+  for (guint i = 0; i < w->sidebar_buttons->len; i++)
+    set_class (w->sidebar_buttons->pdata[i], "selected", (int) i == w->chosen);
+  if (group >= 0 && w->groups != NULL && (guint) group < w->groups->len)
+    {
+      g_autoptr (GPtrArray) one = g_ptr_array_new ();
+
+      g_ptr_array_add (one, w->groups->pdata[group]);
+      fill_groups (w, one, FALSE);
+    }
+  else
+    clear_groups (w);
+  update_recent_visible (w);
+}
+
+static void clear_search (LnWindow *w);
+
+static void
+on_group_clicked (GtkButton *button, gpointer user_data)
+{
+  LnWindow *w = user_data;
+
+  /* A group chosen while searching: the search is over. */
+  if (w->view == LN_VIEW_SEARCH)
+    clear_search (w);
+  for (guint i = 0; i < w->sidebar_buttons->len; i++)
+    if (w->sidebar_buttons->pdata[i] == (gpointer) button)
+      {
+        choose (w, (int) i);
+        home_rows (w);
+        scroll_top (w);
+        return;
+      }
+}
+
+static void
+sidebar_add (LnWindow *w, const char *name, int group)
+{
+  GtkWidget *button = styled (gtk_button_new_with_label (name), "caramos-ln-group");
+  GtkWidget *label = gtk_bin_get_child (GTK_BIN (button));
+
+  gtk_widget_set_can_focus (button, FALSE);
+  gtk_button_set_relief (GTK_BUTTON (button), GTK_RELIEF_NONE);
+  if (GTK_IS_LABEL (label))
+    {
+      gtk_label_set_xalign (GTK_LABEL (label), 0);
+      gtk_label_set_ellipsize (GTK_LABEL (label), PANGO_ELLIPSIZE_END);
+    }
+  g_object_set_data (G_OBJECT (button), "ln-group", GINT_TO_POINTER (group + 1));
+  g_signal_connect (button, "clicked", G_CALLBACK (on_group_clicked), w);
+  gtk_box_pack_start (GTK_BOX (w->sidebar), button, FALSE, FALSE, 0);
+  g_ptr_array_add (w->sidebar_buttons, button);
+}
+
+static void
+build_home (LnWindow *w)
+{
+  if (w->model == NULL)
+    return;
+  if (w->groups == NULL)
+    w->groups = ln_groups_arrange (w->model, w->settings.groups);
+  if (folder_tiles_mode (w))
+    {
+      g_autoptr (GPtrArray) tiles = g_ptr_array_new ();
+
+      if (w->folder_tiles == NULL)
+        {
+          w->folder_tiles = g_ptr_array_new_with_free_func (g_object_unref);
+          for (guint i = 0; i < w->model->folders->len; i++)
+            g_ptr_array_add (w->folder_tiles, folder_tile_new (w, w->model->folders->pdata[i]));
+        }
+      g_ptr_array_extend (tiles, w->folder_tiles, NULL, NULL);
+      fill_grid (w, w->folder_grid, tiles);
+    }
+  else if (sidebar_mode (w))
+    {
+      clear_container (w->sidebar);
+      g_ptr_array_set_size (w->sidebar_buttons, 0);
+      if (w->settings.show_recent)
+        sidebar_add (w, _("Recently opened"), -1);
+      for (guint i = 0; i < w->groups->len; i++)
+        sidebar_add (w, ((LnFolder *) w->groups->pdata[i])->name, (int) i);
+      gtk_widget_show_all (w->sidebar);
+    }
+  else
+    fill_groups (w, w->groups, TRUE);
+  g_clear_pointer (&w->recent_key, g_free);
+  fill_recent (w);
+  update_recent_visible (w);
+  w->home_built = TRUE;
+}
+
+static void
+set_view_home (LnWindow *w)
+{
+  if (!w->home_built)
+    build_home (w);
+  else
+    fill_recent (w);
+  w->view = LN_VIEW_HOME;
+  if (sidebar_mode (w))
+    {
+      /* The chosen group again: the search took its tiles. */
+      choose (w, w->chosen);
+      gtk_widget_show (w->sidebar_scroll);
+    }
+  home_rows (w);
+  show_only (w, w->home);
+  scroll_top (w);
+}
+
+static void
+set_view_folder (LnWindow *w, LnFolder *folder)
+{
+  g_autoptr (GPtrArray) tiles = g_ptr_array_new ();
+
+  for (guint i = 0; i < folder->apps->len; i++)
+    g_ptr_array_add (tiles, cached_tile (w, w->app_tiles, folder->apps->pdata[i]));
+  fill_grid (w, w->folder_apps, tiles);
+  gtk_label_set_text (GTK_LABEL (w->folder_title), folder->name);
+  w->view = LN_VIEW_FOLDER;
+  g_ptr_array_set_size (w->rows, 0);
+  w->selected = -1;
+  rows_from (w, w->folder_apps, 0);
+  for (guint i = 0; i < w->rows->len; i++)
+    set_class (w->rows->pdata[i], "selected", FALSE);
+  show_only (w, w->folder);
+  scroll_top (w);
+}
+
+static void
+set_view_search (LnWindow *w, const char *query)
+{
+  g_autoptr (GPtrArray) found = ln_model_search (w->model, query);
+  g_autoptr (GPtrArray) tiles = g_ptr_array_new ();
+
+  for (guint i = 0; i < found->len; i++)
+    g_ptr_array_add (tiles, cached_tile (w, w->app_tiles, found->pdata[i]));
+  fill_grid (w, w->search_grid, tiles);
+  gtk_widget_set_visible (w->empty, found->len == 0);
+  gtk_widget_set_visible (w->search_grid, found->len > 0);
+  w->view = LN_VIEW_SEARCH;
+  /* A search is one list of every app that matches, whatever the groups: no group of the sidebar is chosen. */
+  for (guint i = 0; i < w->sidebar_buttons->len; i++)
+    set_class (w->sidebar_buttons->pdata[i], "selected", FALSE);
+  g_ptr_array_set_size (w->rows, 0);
+  w->selected = -1;
+  rows_from (w, w->search_grid, 0);
+  for (guint i = 0; i < w->rows->len; i++)
+    set_class (w->rows->pdata[i], "selected", FALSE);
+  show_only (w, w->search);
+  scroll_top (w);
+  select_tile (w, 0);
+}
+
+/* ---- search, with Vietnamese typing ---- */
+
+/* Lotus holds the word being typed as preedit: drawn in the box but not its text until a space or Enter. The search
+ * reads both, so it finds as the word is typed. */
+static char *
+query_now (LnWindow *w)
+{
+  char *query = g_strconcat (gtk_entry_get_text (GTK_ENTRY (w->entry)), w->preedit != NULL ? w->preedit : "", NULL);
+
+  return g_strstrip (query);
+}
+
+void
+ln_window_flush_search (LnWindow *w)
+{
+  g_autofree char *query = NULL;
+
+  g_clear_handle_id (&w->search_id, g_source_remove);
+  if (w->model == NULL)
+    return;
+  query = query_now (w);
+  if (query[0] != '\0')
+    set_view_search (w, query);
+  else if (w->view == LN_VIEW_SEARCH)
+    set_view_home (w);
+}
+
+static gboolean
+search_idle (gpointer data)
+{
+  LnWindow *w = data;
+
+  w->search_id = 0;
+  ln_window_flush_search (w);
+  return G_SOURCE_REMOVE;
+}
+
+static void
+queue_search (LnWindow *w)
+{
+  if (w->search_id == 0)
+    w->search_id = g_idle_add (search_idle, w);
+}
+
+static void
+update_hint (LnWindow *w)
+{
+  gtk_widget_set_visible (w->hint, gtk_entry_get_text (GTK_ENTRY (w->entry))[0] == '\0'
+                                       && (w->preedit == NULL || w->preedit[0] == '\0'));
+}
+
+static void
+on_changed (GtkEditable *editable, gpointer user_data)
+{
+  update_hint (user_data);
+  queue_search (user_data);
+}
+
+static void
+on_preedit (GtkEntry *entry, const char *preedit, gpointer user_data)
+{
+  LnWindow *w = user_data;
+
+  if (g_strcmp0 (preedit, w->preedit) == 0)
+    return;
+  g_free (w->preedit);
+  w->preedit = g_strdup (preedit);
+  update_hint (w);
+  queue_search (w);
+}
+
+static void
+clear_search (LnWindow *w)
+{
+  gtk_entry_reset_im_context (GTK_ENTRY (w->entry));
+  g_clear_pointer (&w->preedit, g_free);
+  gtk_entry_set_text (GTK_ENTRY (w->entry), "");
+  update_hint (w);
+  ln_window_flush_search (w);
+}
+
+/* ---- opening apps ---- */
+
+static void
+remember (LnWindow *w, const LnApp *app)
+{
+  GPtrArray *next = ln_recent_push (w->recent != NULL ? w->recent : w->seed, app->id, RECENT_KEEP);
+
+  g_clear_pointer (&w->recent, g_ptr_array_unref);
+  w->recent = next;
+  ln_recent_write_async (w->recent);
+}
+
+static void
+launch (LnWindow *w, const LnApp *app)
+{
+  g_autoptr (GError) error = NULL;
+
+  ln_window_hide (w);
+  remember (w, app);
+  if (w->launch_hook != NULL)
+    {
+      w->launch_hook (app, w->launch_hook_data);
+      return;
+    }
+  {
+    g_autoptr (GDesktopAppInfo) info = g_desktop_app_info_new_from_filename (app->path);
+    g_autoptr (GdkAppLaunchContext) context = NULL;
+
+    if (info == NULL)
+      {
+        g_warning ("launcher: %s cannot be started", app->path);
+        return;
+      }
+    context = gdk_display_get_app_launch_context (gtk_widget_get_display (w->window));
+    gdk_app_launch_context_set_timestamp (context, gtk_get_current_event_time ());
+    if (!g_app_info_launch (G_APP_INFO (info), NULL, G_APP_LAUNCH_CONTEXT (context), &error))
+      g_warning ("launcher: %s: %s", app->id, error->message);
+  }
+}
+
+static void
+activate (LnWindow *w, GtkWidget *tile)
+{
+  LnApp *app = g_object_get_data (G_OBJECT (tile), "ln-app");
+  LnFolder *folder = g_object_get_data (G_OBJECT (tile), "ln-folder");
+
+  if (folder != NULL)
+    set_view_folder (w, folder);
+  else if (app != NULL)
+    launch (w, app);
+}
+
+static void
+on_tile_clicked (GtkButton *button, gpointer user_data)
+{
+  activate (user_data, GTK_WIDGET (button));
+}
+
+static void
+on_back (GtkButton *button, gpointer user_data)
+{
+  set_view_home (user_data);
+}
+
+/* ---- keyboard ---- */
+
+static gboolean
+on_key_press (GtkWidget *widget, GdkEventKey *event, gpointer user_data)
+{
+  LnWindow *w = user_data;
+  guint mods = event->state & gtk_accelerator_get_default_mod_mask ();
+  int n = w->rows->len, move = 0;
+  gboolean typing;
+
+  switch (event->keyval)
+    {
+    case GDK_KEY_Escape:
+      if (gtk_entry_get_text (GTK_ENTRY (w->entry))[0] != '\0' || (w->preedit != NULL && w->preedit[0] != '\0'))
+        clear_search (w);
+      else if (w->view == LN_VIEW_FOLDER)
+        set_view_home (w);
+      else
+        ln_window_hide (w);
+      return TRUE;
+    case GDK_KEY_F1:
+      /* The Start menu's shortcut (Super alone sends Alt+F1, caramos-super-key): while the launcher holds the
+       * keyboard the session does not see it, so the launcher closes itself. */
+      if (mods == GDK_MOD1_MASK)
+        {
+          ln_window_hide (w);
+          return TRUE;
+        }
+      return FALSE;
+    case GDK_KEY_Super_L:
+    case GDK_KEY_Super_R:
+      return TRUE;
+    case GDK_KEY_Tab:
+    case GDK_KEY_ISO_Left_Tab:
+    case GDK_KEY_KP_Tab:
+      /* Between the search box and the grid: the first tile, or back to typing. */
+      select_tile (w, w->selected < 0 ? 0 : -1);
+      return TRUE;
+    case GDK_KEY_Right:
+    case GDK_KEY_KP_Right:
+      move = 1;
+      break;
+    case GDK_KEY_Left:
+    case GDK_KEY_KP_Left:
+      move = -1;
+      break;
+    case GDK_KEY_Down:
+    case GDK_KEY_KP_Down:
+      move = LN_COLS;
+      break;
+    case GDK_KEY_Up:
+    case GDK_KEY_KP_Up:
+      move = -LN_COLS;
+      break;
+    case GDK_KEY_Return:
+    case GDK_KEY_KP_Enter:
+    case GDK_KEY_ISO_Enter:
+      {
+        int pick = w->selected >= 0 ? w->selected : w->view == LN_VIEW_SEARCH ? 0 : -1;
+
+        if (pick >= 0 && pick < n)
+          {
+            activate (w, w->rows->pdata[pick]);
+            return TRUE;
+          }
+        return FALSE;
+      }
+    case GDK_KEY_BackSpace:
+      /* Back out of a folder when there is nothing to delete. */
+      if (w->view == LN_VIEW_FOLDER && gtk_entry_get_text (GTK_ENTRY (w->entry))[0] == '\0'
+          && (w->preedit == NULL || w->preedit[0] == '\0'))
+        {
+          set_view_home (w);
+          return TRUE;
+        }
+      return FALSE;
+    default:
+      return FALSE;
+    }
+  /* Left and right move the caret while there is text to search; the grid takes them once a tile is chosen. */
+  typing = (move == 1 || move == -1) && w->selected < 0 && gtk_entry_get_text (GTK_ENTRY (w->entry))[0] != '\0';
+  if (n == 0 || typing)
+    return FALSE;
+  /* The first key only chooses the first tile; then the keys move through the grids. */
+  if (w->selected < 0)
+    select_tile (w, 0);
+  else if (move == 1 || move == -1)
+    select_tile (w, CLAMP (w->selected + move, 0, n - 1));
+  else
+    {
+      int next = row_step (w, move > 0);
+
+      if (next >= 0)
+        select_tile (w, next);
+    }
+  return TRUE;
+}
+
+/* ---- opening and closing ---- */
+
+static void grab (LnWindow *w);
+
+static gboolean
+retry_grab (gpointer data)
+{
+  LnWindow *w = data;
+
+  w->grab_retry = 0;
+  if (w->open && !w->grabbed)
+    grab (w);
+  return G_SOURCE_REMOVE;
+}
+
+/* The pointer and the keyboard, as a menu takes them: a click outside or Esc closes it. */
+static void
+grab (LnWindow *w)
+{
+  GdkWindow *window = gtk_widget_get_window (w->window);
+  GdkSeat *seat = gdk_display_get_default_seat (gtk_widget_get_display (w->window));
+
+  /* A map event can come after the launcher was closed again (two quick presses of Super). */
+  if (!w->open || window == NULL || seat == NULL || !gdk_window_is_visible (window))
+    return;
+  w->grabbed = gdk_seat_grab (seat, window, GDK_SEAT_CAPABILITY_ALL, TRUE, NULL, NULL, NULL, NULL)
+               == GDK_GRAB_SUCCESS;
+  /* Someone else holds the pointer (the button's own click, a menu): once more in a moment. */
+  if (!w->grabbed && w->grab_retry == 0)
+    w->grab_retry = g_timeout_add (50, retry_grab, w);
+}
+
+static void
+ungrab (LnWindow *w)
+{
+  g_clear_handle_id (&w->grab_retry, g_source_remove);
+  if (w->grabbed)
+    {
+      GdkSeat *seat = gdk_display_get_default_seat (gtk_widget_get_display (w->window));
+
+      if (seat != NULL)
+        gdk_seat_ungrab (seat);
+      w->grabbed = FALSE;
+    }
+}
+
+/* A popup window never gets the focus from the window manager: it is given to it, as GTK does for its tree views'
+ * search popups, so the search box draws its caret and the input method (Lotus) serves it. */
+static void
+send_focus (LnWindow *w, gboolean in)
+{
+  GdkWindow *window = gtk_widget_get_window (w->window);
+  GdkEvent *event;
+
+  if (window == NULL)
+    return;
+  event = gdk_event_new (GDK_FOCUS_CHANGE);
+  event->focus_change.type = GDK_FOCUS_CHANGE;
+  event->focus_change.window = g_object_ref (window);
+  event->focus_change.in = in;
+  gdk_event_set_device (event, gdk_seat_get_keyboard (gdk_display_get_default_seat (gdk_window_get_display (window))));
+  gtk_widget_send_focus_change (w->window, event);
+  gdk_event_free (event);
+}
+
+static gboolean
+on_map (GtkWidget *widget, GdkEvent *event, gpointer user_data)
+{
+  LnWindow *w = user_data;
+
+  grab (w);
+  gtk_window_set_focus (GTK_WINDOW (w->window), w->entry);
+  send_focus (w, TRUE);
+  return FALSE;
+}
+
+static gboolean
+on_button_press (GtkWidget *widget, GdkEventButton *event, gpointer user_data)
+{
+  LnWindow *w = user_data;
+  GdkWindow *window = gtk_widget_get_window (w->window);
+  int x, y, width, height;
+
+  if (window == NULL)
+    return FALSE;
+  gdk_window_get_origin (window, &x, &y);
+  width = gdk_window_get_width (window);
+  height = gdk_window_get_height (window);
+  if (event->x_root >= x && event->x_root < x + width && event->y_root >= y && event->y_root < y + height)
+    return FALSE;
+  ln_window_hide (w);
+  return TRUE;
+}
+
+static gboolean
+on_grab_broken (GtkWidget *widget, GdkEvent *event, gpointer user_data)
+{
+  LnWindow *w = user_data;
+
+  /* Our own windows (the scroll bar's) taking it back are no reason to close. */
+  if (((GdkEventGrabBroken *) event)->grab_window != NULL
+      && gdk_window_get_toplevel (((GdkEventGrabBroken *) event)->grab_window) == gtk_widget_get_window (w->window))
+    return FALSE;
+  w->grabbed = FALSE;
+  ln_window_hide (w);
+  return FALSE;
+}
+
+/* Without a compositor the window cannot be see-through: its shape is cut to the bubble's round corners. */
+static void
+update_shape (LnWindow *w)
+{
+  int width = gtk_widget_get_allocated_width (w->window), height = gtk_widget_get_allocated_height (w->window);
+  cairo_surface_t *surface;
+  cairo_region_t *region;
+  cairo_t *cr;
+  double r = RADIUS;
+
+  if (!w->opaque || width <= 1 || height <= 1)
+    {
+      gtk_widget_shape_combine_region (w->window, NULL);
+      return;
+    }
+  surface = cairo_image_surface_create (CAIRO_FORMAT_A1, width, height);
+  cr = cairo_create (surface);
+  cairo_new_sub_path (cr);
+  cairo_arc (cr, width - r, r, r, -G_PI / 2, 0);
+  cairo_arc (cr, width - r, height - r, r, 0, G_PI / 2);
+  cairo_arc (cr, r, height - r, r, G_PI / 2, G_PI);
+  cairo_arc (cr, r, r, r, G_PI, 3 * G_PI / 2);
+  cairo_close_path (cr);
+  cairo_fill (cr);
+  cairo_destroy (cr);
+  region = gdk_cairo_region_create_from_surface (surface);
+  gtk_widget_shape_combine_region (w->window, region);
+  cairo_region_destroy (region);
+  cairo_surface_destroy (surface);
+}
+
+static void
+on_size_allocate (GtkWidget *widget, GdkRectangle *allocation, gpointer user_data)
+{
+  update_shape (user_data);
+}
+
+/* The rise and the fall of launcher.js: opening, from 96/255 seen and 16 px lower to all seen in place in 200 ms
+ * (ease-out cubic); closing, to nothing and 16 px lower in 120 ms (ease-in quad). Only with a compositor, which
+ * draws the window's opacity and moves its picture: each frame sets the opacity (_NET_WM_WINDOW_OPACITY) and moves
+ * the window, and GTK neither lays it out nor draws it again. */
+static gboolean
+animates (LnWindow *w)
+{
+  gboolean enabled = TRUE;
+
+  if (w->opaque)
+    return FALSE;
+  g_object_get (gtk_widget_get_settings (w->window), "gtk-enable-animations", &enabled, NULL);
+  return enabled;
+}
+
+static void
+stop_anim (LnWindow *w)
+{
+  if (w->anim_id != 0)
+    gtk_widget_remove_tick_callback (w->window, w->anim_id);
+  w->anim_id = 0;
+}
+
+/* One frame of it: the compositor's opacity and the window's place, straight on the X window. gtk_widget_set_opacity
+ * would draw the whole bubble again at each frame, and gtk_window_move would go through GTK's sizing. A frame that
+ * changes neither (the first one, the rounding) sends nothing. */
+static void
+anim_apply (LnWindow *w, double alpha, int dy)
+{
+  GdkWindow *window = gtk_widget_get_window (w->window);
+
+  if (window == NULL)
+    return;
+  /* The ends exactly (all seen, nothing seen), steps of less than a level of 255 skipped. */
+  if (alpha != w->shown_alpha && (fabs (alpha - w->shown_alpha) >= 0.5 / 255.0 || alpha == 1.0 || alpha == 0.0))
+    {
+      gdk_window_set_opacity (window, alpha);
+      w->shown_alpha = alpha;
+    }
+  if (dy != w->shown_dy)
+    {
+      gdk_window_move (window, w->x, w->y + dy);
+      w->shown_dy = dy;
+    }
+}
+
+static gboolean
+anim_tick (GtkWidget *widget, GdkFrameClock *clock, gpointer data)
+{
+  LnWindow *w = data;
+  gint64 now = gdk_frame_clock_get_frame_time (clock);
+  double t, e;
+
+  if (w->anim_start == 0)
+    w->anim_start = now;
+  t = (now - w->anim_start) / (1000.0 * (w->anim_closing ? LN_CLOSE_MS : LN_OPEN_MS));
+  t = CLAMP (t, 0.0, 1.0);
+  if (w->anim_closing)
+    {
+      e = t * t;
+      anim_apply (w, 1.0 - e, (int) lround (w->anim_dy * e));
+    }
+  else
+    {
+      e = 1.0 - (1.0 - t) * (1.0 - t) * (1.0 - t);
+      anim_apply (w, t >= 1.0 ? 1.0 : LN_OPEN_FROM + (1.0 - LN_OPEN_FROM) * e, (int) lround (w->anim_dy * (1.0 - e)));
+    }
+  if (t < 1.0)
+    return G_SOURCE_CONTINUE;
+  w->anim_id = 0;
+  if (w->anim_closing)
+    gone (w);
+  return G_SOURCE_REMOVE;
+}
+
+static void
+start_anim (LnWindow *w, gboolean closing)
+{
+  stop_anim (w);
+  w->anim_closing = closing;
+  w->anim_start = 0;
+  w->anim_id = gtk_widget_add_tick_callback (w->window, anim_tick, w, NULL);
+}
+
+void
+ln_window_show (LnWindow *w, const GdkRectangle *shelf, guint32 time)
+{
+  ln_window_show_at (w, shelf, -1, time);
+}
+
+void
+ln_window_show_at (LnWindow *w, const GdkRectangle *shelf, int button_x, guint32 time)
+{
+  GdkDisplay *display = gtk_widget_get_display (w->window);
+  GdkMonitor *monitor = NULL;
+  GdkRectangle geometry;
+  LnLayout place;
+  int width, height, x, y;
+  gboolean at_top;
+
+  if (w->open)
+    return;
+  if (shelf != NULL)
+    monitor = gdk_display_get_monitor_at_point (display, shelf->x + shelf->width / 2, shelf->y + shelf->height / 2);
+  if (monitor == NULL)
+    monitor = gdk_display_get_primary_monitor (display);
+  if (monitor == NULL)
+    monitor = gdk_display_get_monitor (display, 0);
+  if (monitor == NULL)
+    return;
+  gdk_monitor_get_geometry (monitor, &geometry);
+  at_top = shelf != NULL && shelf->y + shelf->height / 2 < geometry.y + geometry.height / 2;
+
+  w->open = TRUE;
+  /* Opened again while it was fading out: what the end of the fall would have done, the window left on screen. */
+  if (w->anim_id != 0)
+    {
+      stop_anim (w);
+      reset_content (w);
+    }
+  /* At the top of the list, nothing chosen, "Mở gần đây" as it is now. */
+  if (w->model != NULL)
+    set_view_home (w);
+
+  /* The bubble's size for this screen and bar, as launcher.js: 624 x 656 at most (size), 8 px from everything; by
+   * the Start button or in the middle (place). */
+  ln_layout_compute (&w->settings, &geometry, shelf, at_top, button_x, &place);
+  width = place.width;
+  height = place.height;
+  x = place.x;
+  y = place.y;
+  gtk_widget_set_size_request (w->card, width, height);
+  gtk_window_resize (GTK_WINDOW (w->window), width, height);
+  w->x = x;
+  w->y = y;
+  w->anim_dy = at_top ? -LN_RISE : LN_RISE;
+  /* GTK keeps the place where it rests, for the end of the fall and for the next opening; a window still on the
+   * screen (opened again while it fades out) moves there now, another one when it is mapped. */
+  gtk_window_move (GTK_WINDOW (w->window), x, y);
+  w->shown_dy = 0;
+  if (gtk_widget_get_mapped (w->window))
+    /* Opened again while it was fading out: it never left the screen, so no map event comes to take the keyboard. */
+    on_map (w->window, NULL, w);
+  else
+    gtk_widget_show (w->window);
+  /* After the show, which places the window where GTK keeps it; before its first frame. */
+  if (animates (w))
+    {
+      /* The first frame half seen and 16 px lower, as launcher.js: a rise from nothing showed nothing for a frame. */
+      anim_apply (w, LN_OPEN_FROM, w->anim_dy);
+      start_anim (w, FALSE);
+    }
+  else
+    anim_apply (w, 1.0, 0);
+  if (w->open_changed != NULL)
+    w->open_changed (TRUE, w->open_changed_data);
+}
+
+/* What the launcher shows when it opens again: the list, an empty box. Done once it is off the screen. */
+static void
+reset_content (LnWindow *w)
+{
+  if (gtk_entry_get_text (GTK_ENTRY (w->entry))[0] != '\0' || w->preedit != NULL)
+    {
+      gtk_entry_reset_im_context (GTK_ENTRY (w->entry));
+      g_clear_pointer (&w->preedit, g_free);
+      g_signal_handlers_block_by_func (w->entry, on_changed, w);
+      gtk_entry_set_text (GTK_ENTRY (w->entry), "");
+      g_signal_handlers_unblock_by_func (w->entry, on_changed, w);
+      update_hint (w);
+    }
+  /* The default browser may have changed while it was open (it is read here, not when it opens). */
+  update_defaults (w);
+  if (w->view != LN_VIEW_HOME && w->model != NULL)
+    set_view_home (w);
+}
+
+/* Off the screen: hidden, and fully opaque again for the next opening. */
+static void
+gone (LnWindow *w)
+{
+  gtk_widget_hide (w->window);
+  anim_apply (w, 1.0, 0);
+  reset_content (w);
+}
+
+void
+ln_window_hide (LnWindow *w)
+{
+  if (!w->open)
+    return;
+  w->open = FALSE;
+  ungrab (w);
+  send_focus (w, FALSE);
+  w->hidden_at = g_get_monotonic_time ();
+  g_clear_handle_id (&w->search_id, g_source_remove);
+  stop_anim (w);
+  /* Closed at once for the keyboard and the mouse; on screen it fades out and sinks, then goes. */
+  if (animates (w) && gtk_widget_get_mapped (w->window))
+    start_anim (w, TRUE);
+  else
+    gone (w);
+  if (w->open_changed != NULL)
+    w->open_changed (FALSE, w->open_changed_data);
+}
+
+gboolean
+ln_window_is_open (LnWindow *w)
+{
+  return w->open;
+}
+
+gboolean
+ln_window_closed_just_now (LnWindow *w)
+{
+  return w->hidden_at != 0 && g_get_monotonic_time () - w->hidden_at < 300 * 1000;
+}
+
+/* ---- the window ---- */
+
+static GtkWidget *
+line_new (const char *extra)
+{
+  GtkWidget *line = styled (gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0), "caramos-ln-line");
+
+  if (extra != NULL)
+    set_class (line, extra, TRUE);
+  return line;
+}
+
+static GtkWidget *
+grid_new (void)
+{
+  GtkWidget *grid = styled (gtk_grid_new (), "caramos-ln-grid");
+
+  gtk_widget_set_halign (grid, GTK_ALIGN_START);
+  return grid;
+}
+
+LnWindow *
+ln_window_new (void)
+{
+  LnWindow *w = g_new0 (LnWindow, 1);
+  GtkWidget *top, *field, *icon, *overlay, *title, *head, *back;
+  GdkVisual *visual;
+
+  w->shown_alpha = 1.0;
+  ln_settings_init (&w->settings);
+  update_cells (w);
+
+  w->window = gtk_window_new (GTK_WINDOW_POPUP);
+  gtk_window_set_title (GTK_WINDOW (w->window), "CaramOS launcher");
+  styled (w->window, "caramos-ln-window");
+  visual = gdk_screen_get_rgba_visual (gtk_widget_get_screen (w->window));
+  if (visual != NULL)
+    gtk_widget_set_visual (w->window, visual);
+  gtk_widget_set_app_paintable (w->window, TRUE);
+  gtk_window_set_type_hint (GTK_WINDOW (w->window), GDK_WINDOW_TYPE_HINT_POPUP_MENU);
+  gtk_window_set_resizable (GTK_WINDOW (w->window), FALSE);
+  gtk_widget_add_events (w->window, GDK_BUTTON_PRESS_MASK | GDK_KEY_PRESS_MASK);
+  g_signal_connect (w->window, "map-event", G_CALLBACK (on_map), w);
+  g_signal_connect (w->window, "button-press-event", G_CALLBACK (on_button_press), w);
+  g_signal_connect (w->window, "key-press-event", G_CALLBACK (on_key_press), w);
+  g_signal_connect (w->window, "grab-broken-event", G_CALLBACK (on_grab_broken), w);
+  g_signal_connect (w->window, "size-allocate", G_CALLBACK (on_size_allocate), w);
+
+  w->card = styled (gtk_box_new (GTK_ORIENTATION_VERTICAL, 0), "caramos-ln");
+  gtk_widget_set_size_request (w->card, w->layout.width, w->layout.height);
+  gtk_container_add (GTK_CONTAINER (w->window), w->card);
+
+  /* The search box: the field's colour is on a box around the icon and the entry, as St draws it. */
+  top = styled (gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0), "caramos-ln-top");
+  field = styled (gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0), "caramos-ln-search");
+  gtk_widget_set_valign (field, GTK_ALIGN_CENTER);
+  icon = styled (gtk_image_new_from_icon_name ("edit-find-symbolic", GTK_ICON_SIZE_BUTTON), "caramos-ln-search-icon");
+  gtk_image_set_pixel_size (GTK_IMAGE (icon), 20);
+  w->entry = styled (gtk_entry_new (), "caramos-ln-entry");
+  gtk_entry_set_has_frame (GTK_ENTRY (w->entry), FALSE);
+  gtk_entry_set_width_chars (GTK_ENTRY (w->entry), 1);
+  w->hint = styled (gtk_label_new (_("Search for apps and settings…")), "caramos-ln-hint");
+  gtk_label_set_xalign (GTK_LABEL (w->hint), 0);
+  gtk_label_set_ellipsize (GTK_LABEL (w->hint), PANGO_ELLIPSIZE_END);
+  overlay = gtk_overlay_new ();
+  gtk_container_add (GTK_CONTAINER (overlay), w->entry);
+  gtk_overlay_add_overlay (GTK_OVERLAY (overlay), w->hint);
+  gtk_overlay_set_overlay_pass_through (GTK_OVERLAY (overlay), w->hint, TRUE);
+  gtk_box_pack_start (GTK_BOX (field), icon, FALSE, FALSE, 0);
+  gtk_box_pack_start (GTK_BOX (field), overlay, TRUE, TRUE, 0);
+  gtk_box_pack_start (GTK_BOX (top), field, TRUE, TRUE, 0);
+  gtk_box_pack_start (GTK_BOX (w->card), top, FALSE, FALSE, 0);
+  gtk_box_pack_start (GTK_BOX (w->card), line_new ("caramos-ln-top-line"), FALSE, FALSE, 0);
+  g_signal_connect (w->entry, "changed", G_CALLBACK (on_changed), w);
+  g_signal_connect (w->entry, "preedit-changed", G_CALLBACK (on_preedit), w);
+
+  w->scroll = styled (gtk_scrolled_window_new (NULL, NULL), "caramos-ln-scroll");
+  gtk_scrolled_window_set_policy (GTK_SCROLLED_WINDOW (w->scroll), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
+  gtk_scrolled_window_set_propagate_natural_height (GTK_SCROLLED_WINDOW (w->scroll), FALSE);
+  w->body = styled (gtk_box_new (GTK_ORIENTATION_VERTICAL, 4), "caramos-ln-body");
+  gtk_container_add (GTK_CONTAINER (w->scroll), w->body);
+  /* groups = sidebar: the groups' column left of the list. */
+  {
+    GtkWidget *middle = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
+
+    w->sidebar_scroll = styled (gtk_scrolled_window_new (NULL, NULL), "caramos-ln-sidebar-scroll");
+    gtk_scrolled_window_set_policy (GTK_SCROLLED_WINDOW (w->sidebar_scroll), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
+    gtk_widget_set_size_request (w->sidebar_scroll, LN_SIDEBAR_WIDTH, -1);
+    w->sidebar = styled (gtk_box_new (GTK_ORIENTATION_VERTICAL, 2), "caramos-ln-sidebar");
+    gtk_container_add (GTK_CONTAINER (w->sidebar_scroll), w->sidebar);
+    gtk_box_pack_start (GTK_BOX (middle), w->sidebar_scroll, FALSE, FALSE, 0);
+    gtk_box_pack_start (GTK_BOX (middle), w->scroll, TRUE, TRUE, 0);
+    gtk_box_pack_start (GTK_BOX (w->card), middle, TRUE, TRUE, 0);
+  }
+
+  /* Home: "Mở gần đây", a line, the folders. */
+  w->home = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
+  w->recent_box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
+  title = styled (gtk_label_new (_("Recently opened")), "caramos-ln-title");
+  gtk_label_set_xalign (GTK_LABEL (title), 0);
+  gtk_widget_set_halign (title, GTK_ALIGN_START);
+  w->recent_grid = grid_new ();
+  gtk_box_pack_start (GTK_BOX (w->recent_box), title, FALSE, FALSE, 0);
+  gtk_box_pack_start (GTK_BOX (w->recent_box), w->recent_grid, FALSE, FALSE, 0);
+  gtk_box_pack_start (GTK_BOX (w->recent_box), line_new (NULL), FALSE, FALSE, 0);
+  w->folder_grid = grid_new ();
+  w->groups_box = styled (gtk_box_new (GTK_ORIENTATION_VERTICAL, 0), "caramos-ln-groups");
+  gtk_box_pack_start (GTK_BOX (w->home), w->recent_box, FALSE, FALSE, 0);
+  gtk_box_pack_start (GTK_BOX (w->home), w->folder_grid, FALSE, FALSE, 0);
+  gtk_box_pack_start (GTK_BOX (w->home), w->groups_box, FALSE, FALSE, 0);
+
+  /* A folder: a way back and its name, then its apps. */
+  w->folder = gtk_box_new (GTK_ORIENTATION_VERTICAL, 4);
+  head = styled (gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 6), "caramos-ln-head");
+  back = styled (gtk_button_new_from_icon_name ("go-previous-symbolic", GTK_ICON_SIZE_MENU), "caramos-ln-back");
+  gtk_widget_set_can_focus (back, FALSE);
+  gtk_button_set_relief (GTK_BUTTON (back), GTK_RELIEF_NONE);
+  gtk_widget_set_size_request (back, 32, 32);
+  gtk_widget_set_valign (back, GTK_ALIGN_CENTER);
+  gtk_widget_set_tooltip_text (back, _("Back"));
+  atk_object_set_name (gtk_widget_get_accessible (back), _("Back"));
+  g_signal_connect (back, "clicked", G_CALLBACK (on_back), w);
+  w->folder_title = styled (styled (gtk_label_new (NULL), "caramos-ln-title"), "caramos-ln-folder-title");
+  gtk_label_set_xalign (GTK_LABEL (w->folder_title), 0);
+  gtk_label_set_ellipsize (GTK_LABEL (w->folder_title), PANGO_ELLIPSIZE_END);
+  gtk_widget_set_valign (w->folder_title, GTK_ALIGN_CENTER);
+  gtk_box_pack_start (GTK_BOX (head), back, FALSE, FALSE, 0);
+  gtk_box_pack_start (GTK_BOX (head), w->folder_title, TRUE, TRUE, 0);
+  w->folder_apps = grid_new ();
+  gtk_box_pack_start (GTK_BOX (w->folder), head, FALSE, FALSE, 0);
+  gtk_box_pack_start (GTK_BOX (w->folder), w->folder_apps, FALSE, FALSE, 0);
+
+  /* A search: every app that matches, or a line saying there is none. */
+  w->search = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
+  w->search_grid = grid_new ();
+  w->empty = styled (gtk_label_new (_("No apps found.")), "caramos-ln-empty");
+  gtk_box_pack_start (GTK_BOX (w->search), w->search_grid, FALSE, FALSE, 0);
+  gtk_box_pack_start (GTK_BOX (w->search), w->empty, FALSE, FALSE, 0);
+
+  gtk_box_pack_start (GTK_BOX (w->body), w->home, FALSE, FALSE, 0);
+  gtk_box_pack_start (GTK_BOX (w->body), w->folder, FALSE, FALSE, 0);
+  gtk_box_pack_start (GTK_BOX (w->body), w->search, FALSE, FALSE, 0);
+  gtk_widget_show_all (w->card);
+  gtk_widget_hide (w->folder);
+  gtk_widget_hide (w->search);
+  gtk_widget_hide (w->recent_box);
+  gtk_widget_hide (w->sidebar_scroll);
+
+  w->app_tiles = g_hash_table_new_full (NULL, NULL, NULL, g_object_unref);
+  w->recent_tiles = g_hash_table_new_full (NULL, NULL, NULL, g_object_unref);
+  w->rows = g_ptr_array_new ();
+  w->group_tiles = g_ptr_array_new_with_free_func (g_object_unref);
+  w->group_grids = g_ptr_array_new ();
+  w->sidebar_buttons = g_ptr_array_new ();
+  w->selected = -1;
+  w->recent = ln_recent_read ();
+  ln_window_set_look (w, FALSE, !gdk_screen_is_composited (gtk_widget_get_screen (w->window)));
+  return w;
+}
+
+void
+ln_window_free (LnWindow *w)
+{
+  if (w == NULL)
+    return;
+  ln_window_hide (w);
+  stop_anim (w);
+  g_clear_handle_id (&w->search_id, g_source_remove);
+  g_clear_handle_id (&w->grab_retry, g_source_remove);
+  g_clear_handle_id (&w->warm_id, g_source_remove);
+  gtk_widget_destroy (w->window);
+  g_hash_table_unref (w->app_tiles);
+  g_hash_table_unref (w->recent_tiles);
+  if (w->folder_tiles != NULL)
+    g_ptr_array_unref (w->folder_tiles);
+  g_ptr_array_unref (w->rows);
+  g_ptr_array_unref (w->group_tiles);
+  g_ptr_array_unref (w->group_grids);
+  g_ptr_array_unref (w->sidebar_buttons);
+  g_clear_pointer (&w->groups, g_ptr_array_unref);
+  g_clear_object (&w->alpha);
+  g_clear_object (&w->plate);
+  ln_model_unref (w->model);
+  g_free (w->recent_key);
+  g_free (w->preedit);
+  g_clear_pointer (&w->recent, g_ptr_array_unref);
+  g_clear_pointer (&w->seed, g_ptr_array_unref);
+  g_strfreev (w->defaults);
+  g_free (w);
+}
+
+/* What the first opening would do besides drawing, done a few seconds after the apps are read, while the launcher is
+ * closed: the styles and sizes of every widget of the home view, and its icons in the icon theme's cache. It took the
+ * first opening from about 280 ms to the 130 ms of the later ones on a 2-CPU VM without a graphics driver. */
+static void
+warm_icon (GtkWidget *image)
+{
+  const char *name = NULL;
+  int size = gtk_image_get_pixel_size (GTK_IMAGE (image));
+  GtkIconInfo *info;
+
+  if (gtk_image_get_storage_type (GTK_IMAGE (image)) != GTK_IMAGE_ICON_NAME)
+    return;
+  gtk_image_get_icon_name (GTK_IMAGE (image), &name, NULL);
+  info = name != NULL ? gtk_icon_theme_lookup_icon_for_scale (gtk_icon_theme_get_default (), name, size,
+                                                               gtk_widget_get_scale_factor (image), 0)
+                      : NULL;
+  if (info != NULL)
+    {
+      g_autoptr (GdkPixbuf) pixbuf = gtk_icon_info_load_icon (info, NULL);
+
+      g_object_unref (info);
+    }
+}
+
+static void
+warm_icons (GtkWidget *widget, gpointer data)
+{
+  if (GTK_IS_IMAGE (widget))
+    warm_icon (widget);
+  else if (GTK_IS_CONTAINER (widget))
+    gtk_container_forall (GTK_CONTAINER (widget), warm_icons, data);
+}
+
+static gboolean
+warm_up (gpointer data)
+{
+  LnWindow *w = data;
+
+  w->warm_id = 0;
+  if (w->open || w->model == NULL)
+    return G_SOURCE_REMOVE;
+  gtk_widget_get_preferred_size (w->card, NULL, NULL);
+  warm_icons (w->home, w);
+  return G_SOURCE_REMOVE;
+}
+
+/* Every view built again: for new apps, or new settings. The window is closed. */
+static void
+rebuild (LnWindow *w)
+{
+  /* The tiles belong to the old apps and settings. */
+  clear_container (w->recent_grid);
+  clear_container (w->folder_grid);
+  clear_container (w->folder_apps);
+  clear_container (w->search_grid);
+  clear_groups (w);
+  clear_container (w->sidebar);
+  g_hash_table_remove_all (w->app_tiles);
+  g_hash_table_remove_all (w->recent_tiles);
+  g_clear_pointer (&w->folder_tiles, g_ptr_array_unref);
+  g_ptr_array_set_size (w->group_tiles, 0);
+  g_ptr_array_set_size (w->sidebar_buttons, 0);
+  g_clear_pointer (&w->groups, g_ptr_array_unref);
+  g_clear_pointer (&w->recent_key, g_free);
+  g_ptr_array_set_size (w->rows, 0);
+  w->selected = -1;
+  w->chosen = 0;
+  g_clear_object (&w->plate);
+  update_cells (w);
+  set_class (w->card, "caramos-ln-list", w->settings.style == LN_STYLE_LIST);
+  gtk_widget_set_visible (w->sidebar_scroll, w->settings.groups == LN_GROUPS_SIDEBAR);
+  gtk_widget_set_visible (w->folder_grid, folder_tiles_mode (w));
+  gtk_widget_set_visible (w->groups_box, !folder_tiles_mode (w));
+  gtk_widget_hide (w->recent_box);
+  w->home_built = FALSE;
+  w->view = LN_VIEW_NONE;
+  if (w->model != NULL)
+    {
+      set_view_home (w);
+      /* The window's own resources now, not at the first opening. */
+      gtk_widget_realize (w->window);
+      if (w->warm_id == 0)
+        w->warm_id = g_timeout_add_seconds_full (G_PRIORITY_LOW, 3, warm_up, w, NULL);
+    }
+}
+
+/* Closed at once: no fall, so that nothing is built again while it is on the screen. */
+static void
+close_now (LnWindow *w)
+{
+  ln_window_hide (w);
+  if (w->anim_id != 0)
+    {
+      stop_anim (w);
+      gone (w);
+    }
+}
+
+void
+ln_window_set_model (LnWindow *w, LnModel *model)
+{
+  if (w->open)
+    ln_window_hide (w);
+  ln_model_unref (w->model);
+  w->model = model != NULL ? ln_model_ref (model) : NULL;
+  update_defaults (w);
+  rebuild (w);
+}
+
+/* opacity below 100: the bubble's background colour of launcher.css, light and dark, with that much of its alpha
+ * (0.98 x 80 % for 80), on the card alone. Not without a compositor (.opaque): the window cannot be see-through. */
+static void
+update_alpha (LnWindow *w)
+{
+  GtkStyleContext *context = gtk_widget_get_style_context (w->card);
+  char alpha[G_ASCII_DTOSTR_BUF_SIZE];
+  g_autofree char *css = NULL;
+
+  if (w->alpha != NULL)
+    {
+      gtk_style_context_remove_provider (context, GTK_STYLE_PROVIDER (w->alpha));
+      g_clear_object (&w->alpha);
+    }
+  if (w->settings.opacity >= 100)
+    return;
+  g_ascii_formatd (alpha, sizeof alpha, "%.3f", 0.98 * w->settings.opacity / 100.0);
+  css = g_strdup_printf (".caramos-ln-window:not(.opaque) .caramos-ln { background-color: rgba(247, 249, 247, %s); }\n"
+                         ".caramos-ln-window.dark:not(.opaque) .caramos-ln { background-color: rgba(30, 35, 32, %s); }\n",
+                         alpha, alpha);
+  w->alpha = gtk_css_provider_new ();
+  gtk_css_provider_load_from_data (w->alpha, css, -1, NULL);
+  gtk_style_context_add_provider (context, GTK_STYLE_PROVIDER (w->alpha), GTK_STYLE_PROVIDER_PRIORITY_USER + 2);
+}
+
+void
+ln_window_set_settings (LnWindow *w, const LnSettings *settings)
+{
+  LnSettings before = w->settings;
+  gboolean same_views;
+
+  if (ln_settings_equal (&before, settings))
+    return;
+  close_now (w);
+  w->settings = *settings;
+  update_alpha (w);
+  /* The place and the opacity change nothing inside: the next opening takes them. */
+  before.place = settings->place;
+  before.opacity = settings->opacity;
+  same_views = ln_settings_equal (&before, settings);
+  if (!same_views)
+    rebuild (w);
+}
+
+const LnSettings *
+ln_window_get_settings (LnWindow *w)
+{
+  return &w->settings;
+}
+
+void
+ln_window_set_recent_seed (LnWindow *w, const char *const *ids)
+{
+  g_clear_pointer (&w->seed, g_ptr_array_unref);
+  w->seed = ln_recent_from_ids (ids);
+}
+
+void
+ln_window_on_open_changed (LnWindow *w, void (*func) (gboolean open, gpointer data), gpointer data)
+{
+  w->open_changed = func;
+  w->open_changed_data = data;
+}
+
+void
+ln_window_set_look (LnWindow *w, gboolean dark, gboolean opaque)
+{
+  w->dark = dark;
+  w->opaque = opaque;
+  set_class (w->window, "dark", dark);
+  set_class (w->window, "opaque", opaque);
+  update_shape (w);
+}
+
+/* ---- the stylesheet ---- */
+
+void
+ln_style_load (void)
+{
+  static GtkCssProvider *provider;
+  const char *dir = g_getenv ("CARAMOS_LN_DATADIR");
+  g_autofree char *path = NULL;
+  g_autoptr (GError) error = NULL;
+  GdkScreen *screen = gdk_screen_get_default ();
+
+  if (provider != NULL || screen == NULL)
+    return;
+  provider = gtk_css_provider_new ();
+  path = g_build_filename (dir != NULL && dir[0] != '\0' ? dir : DEFAULT_DATADIR, "launcher.css", NULL);
+  if (!gtk_css_provider_load_from_path (provider, path, &error))
+    g_warning ("launcher: %s", error->message);
+  /* Above the account's own gtk.css, which CaramOS Looks writes for the panel: every rule is under .caramos-ln. */
+  gtk_style_context_add_provider_for_screen (screen, GTK_STYLE_PROVIDER (provider),
+                                             GTK_STYLE_PROVIDER_PRIORITY_USER + 1);
+}
+
+/* ---- for the tests ---- */
+
+double
+ln_window_get_shown_opacity (LnWindow *w)
+{
+  return w->shown_alpha;
+}
+
+GtkWidget *
+ln_window_get_widget (LnWindow *w)
+{
+  return w->window;
+}
+
+LnView
+ln_window_get_view (LnWindow *w)
+{
+  return w->view;
+}
+
+GPtrArray *
+ln_window_get_tiles (LnWindow *w)
+{
+  return w->rows;
+}
+
+int
+ln_window_get_selected (LnWindow *w)
+{
+  return w->selected;
+}
+
+GtkWidget *
+ln_window_get_entry (LnWindow *w)
+{
+  return w->entry;
+}
+
+const char *
+ln_window_get_title (LnWindow *w)
+{
+  return gtk_label_get_text (GTK_LABEL (w->folder_title));
+}
+
+void
+ln_window_set_launch_hook (LnWindow *w, gboolean (*hook) (const LnApp *app, gpointer data), gpointer data)
+{
+  w->launch_hook = hook;
+  w->launch_hook_data = data;
+}
+
+int
+ln_window_get_columns (LnWindow *w)
+{
+  return w->layout.columns;
+}
+
+GtkWidget *
+ln_window_get_sidebar (LnWindow *w)
+{
+  return gtk_widget_get_visible (w->sidebar_scroll) ? w->sidebar : NULL;
+}
+
+GtkWidget *
+ln_window_get_card (LnWindow *w)
+{
+  return w->card;
+}

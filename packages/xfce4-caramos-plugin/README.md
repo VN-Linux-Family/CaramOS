@@ -1,11 +1,93 @@
 # xfce4-caramos-plugin
 
-Plugin thanh tác vụ Xfce của CaramOS, đóng gói cho PPA. Trên CaramOS Xfce nó gồm hai plugin trong thanh tác vụ:
+Plugin thanh tác vụ Xfce của CaramOS, đóng gói cho PPA. Trên CaramOS Xfce nó gồm năm plugin trong thanh tác vụ:
 
 - `caramos-control-center`: Control Center trong đảo phải (giữa khay hệ thống và nút Góp ý & hỗ trợ), như applet
   Control Center của bản Cinnamon. Đồng hồ và lịch âm, nút mạng/âm lượng/pin, bảng điều khiển và ô hiện mức âm lượng
   đều nằm ở đây;
-- `caramos-show-desktop`: dải hẹp ở cuối thanh tác vụ để hiện màn hình nền.
+- `caramos-show-desktop`: dải hẹp ở cuối thanh tác vụ để hiện màn hình nền;
+- `caramos-launcher`: nút Start của giao diện CaramOS mới, mở bảng ứng dụng nổi giống launcher của bản Cinnamon.
+  Các giao diện khác vẫn dùng Whisker;
+- `caramos-appname`: tên ứng dụng đang dùng, cho thanh trên của kiểu macOS trong CaramOS Looks;
+- `caramos-clock`: đồng hồ của Control Center đứng riêng, đặt ở đâu trên thanh cũng được (đồng hồ giữa thanh của
+  CaramOS Looks).
+
+## Bảng ứng dụng (caramos-launcher)
+
+Viết bằng C và GTK 3 (`src/launcher/`, dựng thành `libcaramos-launcher.so`), chạy trong thanh tác vụ như Control
+Center. Bảng nổi ở góc dưới bên trái, cách mép màn hình và thanh tác vụ 8 px, rộng 624, cao 656, bo góc 24:
+
+- ô tìm ở trên ("Tìm ứng dụng, cài đặt…"): tìm trên mọi ứng dụng, gõ không dấu vẫn ra ("tep" ra "Tệp"), tìm ngay
+  cả khi Lotus còn đang giữ chữ (preedit);
+- "Mở gần đây": năm ứng dụng mở nhiều nhất từ bảng này, bằng nhau thì cái mở gần hơn đứng trước
+  (`~/.local/state/caramos-launcher/recent`, mỗi dòng là số lần mở rồi tên tệp .desktop). Lần đầu lấy danh sách gần
+  đây của Whisker (`recent` của plugin). Hàng này không bao giờ trống: còn chỗ thì thêm Tệp tin, App Center,
+  trình duyệt mặc định (không có thì Firefox) và Cài đặt, ứng dụng nào chưa cài thì bỏ qua, không lặp lại;
+- mỗi nhóm trong menu (đọc bằng garcon, có cả `~/.config/menus/applications-merged`) là một thư mục, kể cả nhóm chỉ
+  có một ứng dụng. Thư mục CaramOS đứng đầu, các thư mục khác theo thứ tự `<Layout>` của menu. Bấm vào thì thư mục
+  mở ngay trong bảng, có mũi tên quay lại;
+- tên tiếng Việt: khoảng 40 ứng dụng và thư mục của Xfce không có tên tiếng Việt (không có `Name[vi]`), như "Display"
+  hay thư mục "Settings". Khi phiên dùng tiếng Việt, bảng lấy tên trong `src/launcher/ln-names.c` ("Màn hình", "Cài
+  đặt") kèm vài từ khóa tiếng Việt; gõ tên tiếng Anh vẫn tìm ra. Ứng dụng có `Name[vi]` riêng thì giữ tên của nó, trừ
+  khi `Name[vi]` chỉ chép lại tên tiếng Anh.
+
+Phím: mũi tên để chọn, Enter để mở, Tab qua lại giữa ô tìm và lưới, Esc xóa chữ đang tìm, rồi lùi một cấp, rồi đóng.
+Super (Alt+F1) mở và đóng bảng.
+
+Màu theo giao diện sáng/tối của GTK (`data/launcher.css`). Khi xfwm4 bật compositor, nền bảng có độ đặc 0,98, đủ để
+chữ trên màn hình nền không lộ qua; không có compositor thì đặc hẳn. Có compositor thì bảng trồi lên và hiện dần khi mở
+(200 ms), chìm xuống và mờ dần khi đóng (120 ms), như bản Cinnamon; tắt hiệu ứng của GTK (`gtk-enable-animations`)
+thì bảng hiện và tắt ngay.
+
+Menu được đọc trong một luồng riêng lúc thanh tác vụ khởi động và đọc lại khi có ứng dụng cài thêm hoặc gỡ đi. Cửa sổ
+dựng sẵn và giữ lại giữa các lần mở; biểu tượng nạp sẵn sau khi đọc menu vài giây.
+
+### Thiết lập theo CaramOS Looks (`launcher-1`)
+
+Từ bản 2.5.0, bảng nhận các thiết lập của CaramOS Looks dưới `/plugins/plugin-<id>/` trong kênh `xfce4-panel`, cùng chỗ
+với `button-icon` (đặc tả: `docs/xfce-plugin-spec-launcher.md` của caramos-looks). Thiếu thuộc tính hay giá trị lạ thì
+dùng mặc định, tức bảng như bản 2.4.0:
+
+| Thuộc tính | Giá trị | Mặc định |
+|---|---|---|
+| `view` | `grid` (lưới biểu tượng), `list` (mỗi ứng dụng một dòng, biểu tượng trước tên) | `grid` |
+| `columns` | 1–8 | 5 |
+| `icon-size` | 16, 24, 32, 48, 64; 0 (chỉ chữ) khi `list` | 48 ở `grid`, 24 ở `list` |
+| `place` | `corner` (mép trái bảng thẳng mép trái nút Start, cách mép màn hình ít nhất 8 px), `center` (giữa phần màn hình ngoài thanh) | `corner` |
+| `size` | `small` (0,85 lần), `normal` (624 x 656), `large` (1,2 lần); không bao giờ vượt màn hình trừ thanh và 8 px | `normal` |
+| `show-recent` | hàng "Mở gần đây" | `true` |
+| `groups` | `folders`, `sidebar` (cột nhóm bên trái), `flat` (mọi ứng dụng theo tên) | `folders` |
+| `opacity` | 60–100 (%), nhân vào độ đặc 0,98 của nền khi có compositor | 100 |
+
+- `grid` + `folders`: như cũ, mỗi nhóm là một thư mục. `list` + `folders`: mỗi nhóm là một dòng tiêu đề
+  (`caramos-ln-title`), ứng dụng của nhóm chảy theo cột bên dưới. Ô rộng (chiều rộng bảng − 36) / `columns`.
+- `sidebar`: cột nhóm (`caramos-ln-sidebar`, mỗi nút `caramos-ln-group`, nút đang chọn có `selected`), "Mở gần đây"
+  đứng đầu. Khi tìm, kết quả là một danh sách phẳng như cũ ở bên phải, không nhóm nào được chọn; bấm một nhóm thì thôi
+  tìm.
+- Bản 2.9.0 sửa lỗi của `sidebar` (`launcher-sidebar-fix`). Trước đó nhóm đã xem rồi mà chọn lại thì trống: một nhóm
+  khác, rồi nhóm cũ; và nhóm đầu khi tắt `show-recent`. CaramOS Looks thấy `launcher-sidebar-fix` trong `features` thì
+  biết `sidebar` không có lỗi này.
+- Bảng ở kiểu `list` có lớp `caramos-ln-list`. Màu, viền, kiểu chọn do CSS của CaramOS Looks quyết định, trên các lớp
+  đã có.
+- Đổi thuộc tính thì bảng đang mở đóng ngay và dựng lại; bảng đang đóng thì dựng lại ngay (`src/launcher/ln-follow.c`).
+  Đổi `place` hay `opacity` thì không cần dựng lại.
+
+### Bật, tắt
+
+Lệnh `caramos-launcher` (cài vào `/usr/bin`):
+
+```bash
+caramos-launcher                 # mở/đóng bảng; không có bảng trên thanh tác vụ thì mở Whisker
+caramos-launcher --use launcher  # nút Start thành bảng ứng dụng (giao diện CaramOS)
+caramos-launcher --use whisker   # nút Start thành Whisker như cũ
+caramos-launcher --status        # in "launcher" hoặc "whisker"
+```
+
+`--use` đổi kiểu plugin của nút Start (`/plugins/plugin-N` trong kênh `xfce4-panel`, giữ nguyên số và các thiết lập
+như `button-icon`) lúc thanh tác vụ đang tắt, rồi mở lại thanh tác vụ. Phím `<Alt>F1` (`xfce4-keyboard-shortcuts`)
+được trỏ sang lệnh tương ứng nếu nó đang chạy một trong hai lệnh. Whisker vẫn cài sẵn.
+
+Bản dịch của bảng nằm trong gói này (`po/`, domain `caramos-launcher`), xem `po/README.md`.
 
 ## Control Center viết bằng C
 
@@ -26,6 +108,155 @@ mẫu đối chiếu, nhưng plugin 2.0.0 không chạy nó. Gói này vẫn ph�
 Giữ nguyên tên D-Bus `net.vietnamlinuxfamily.caramos.ControlCenter`, giao diện `org.gtk.Actions` với hai action `osd`
 (tham số `output` hoặc `input`) và `toggle`.
 
+### Khi dùng một giao diện của CaramOS Looks
+
+Từ bản 2.2.0, Control Center đọc `~/.config/caramos/look/active.json` (`src/control-center/cc-look.c`) và theo dõi tệp
+này. Chỉ tính là đang dùng giao diện khi có `/usr/share/caramos-ota/customize/engine.py` và `restore` không phải
+`true`. Giao diện CaramOS cổ điển có `restore: true`, nên khi đó mọi thứ giữ như cũ.
+
+- Ô Chế độ tối lấy `variant` của giao diện. Bấm vào thì chạy
+  `python3 -I /usr/share/caramos-ota/customize/engine.py variant dark|light` trong phiên riêng, và ô chờ tới khi lệnh
+  xong. Control Center không tự ghi theme, icon, theme cửa sổ hay hình nền.
+- "Theo chủ đề" của màu nhấn lấy `accent` trong `modules/control-center/<use>/module.json` của giao diện.
+- `control-center.use = "quick"` (Cài đặt nhanh của giao diện CaramOS mới): ô bật tắt lên đầu, rồi các thanh trượt, ổ
+  USB, ngày và ngày âm ở cuối; bảng cách mép màn hình và thanh tác vụ 8 px.
+- `clock.format = "date-lunar"`: đồng hồ hiện "16/12  8/11 âm", ngày âm nhạt hơn; mùng 1 và rằm màu cam (cả trong
+  lịch tháng). Giờ chuyển sang đầu nút trạng thái.
+
+Không có trình quản lý cửa sổ ghép hình (compositor) thì cửa sổ của Control Center có class `caramos-cc-solid`, để
+style của giao diện tô nền đặc cho bảng. Hình cửa sổ cũng được cắt theo góc bo của bảng, nên không còn góc vuông màu
+đen.
+
+### Nút trạng thái theo CaramOS Looks (`status-1`)
+
+Từ bản 2.3.0, nút trạng thái nhận các thiết lập CaramOS Looks ghi vào xfconf, kênh `xfce4-panel`,
+`/plugins/plugin-<id>/<tên>` (đặc tả: `docs/xfce-plugin-spec-status.md` của caramos-looks). Mỗi thiết lập là một thuộc
+tính GObject của `CcIndicator`, nối bằng `xfconf_g_property_bind` (`src/control-center/cc-status.c`,
+`cc-indicator.c`). Nút đổi ngay khi giá trị đổi, không phải chạy lại thanh tác vụ.
+
+- Thiếu thuộc tính, hay giá trị lạ (chữ sai, số ngoài 10–40): dùng mặc định, là nút như bản 2.2.0. Plugin không ghi
+  ngược vào xfconf, nên giá trị lạ vẫn nằm nguyên đó.
+- Gỡ một thuộc tính (`xfconf-query -r`) thì thiết lập đó về mặc định ngay.
+- `show-network`, `show-volume` (bool); `show-bluetooth` (`never`, `on`, `connected`); `show-vpn`, `show-mic`
+  (`active`, `never`); `volume-percent` (bool); `battery-percent` (`always`, `low`, `never`, `only`);
+  `battery-charging` (`icon`, `green`, `bolt`, `green_bolt`); `battery-low` (`none`, `orange`, `red`);
+  `battery-low-at` (uint, ghi `int` cũng được); `notify-count` (`none`, `number`, `pill`, `bell`); `notify-summary`
+  (bool).
+- `notify-count` mặc định là `none` (không đếm), khác đặc tả (`number`), để máy chưa từng mở CaramOS Looks thấy nút
+  y như cũ. CaramOS Looks ghi `number` khi muốn hiện số.
+- Plugin chỉ gắn class (`caramos-cc-panel-volume`, `caramos-cc-battery-charging/low/critical`,
+  `caramos-cc-notify-count`, `caramos-cc-notify-pill`, `caramos-cc-notify-summary`), không tô màu.
+- Số thông báo chưa đọc hỏi `xfce4-notifyd` qua D-Bus (`org.xfce.Notifyd.Log`: `List`, `MarkAllRead` và các tín hiệu
+  `RowAdded`...), không đọc thẳng `log.sqlite`. Chỉ hỏi khi `notify-count` khác `none` hoặc `notify-summary` bật.
+  `xfce4-notifyd` chỉ ghi nhật ký khi `/notification-log` của kênh `xfce4-notifyd` bật (`/log-level` là `always`).
+- Chuông của số thông báo là `notifications-symbolic`, cặp với chuông gạch chéo của "Không làm phiền"
+  (`notifications-disabled-symbolic`); theme không có thì dùng tên trong đặc tả,
+  `preferences-system-notifications-symbolic`. Khi "Không làm phiền" bật, chuông gạch chéo đứng thay chuông, số vẫn
+  hiện sau nó.
+- Mở bảng Control Center là đã đọc hết thông báo (`MarkAllRead`), khi nút đang đếm: bảng chưa có danh sách thông báo.
+  Cửa sổ nổi (`notify-summary`) là một thẻ nhỏ như bảng, không giữ chuột và bàn phím; bấm vào thì mở bảng.
+- Tệp `/usr/share/xfce4-caramos-plugin/features` liệt kê các tính năng (`status-1`, `clock-1`, `launcher-1`, `appname-1`, `clock-2`, `status-2`, `launcher-sidebar-fix`, `cc-tiles`...), để CaramOS Looks biết bản này
+  nhận được gì.
+
+### Nút trạng thái thành nhiều viên (`status-2`)
+
+Từ bản 2.8.0 có thêm thiết lập `chunks` (chữ), cùng chỗ với các thiết lập `status-1`
+(`/plugins/plugin-<id>/chunks`). Nó là `right_split` của CaramOS Looks (`docs/building-blocks-gap.md`, mục 3.2).
+
+- `one` (mặc định, thiếu hay chữ lạ cũng vậy): một nút như trước, không thêm class nào.
+- `groups`: bốn viên, theo thứ tự `caramos-cc-chunk-time` (giờ, khi nút có giờ), `caramos-cc-chunk-notify` (chuông
+  "Không làm phiền", số thông báo, "N thông báo mới"), `caramos-cc-chunk-status` (USB, mạng, VPN, Bluetooth, micro,
+  âm lượng), `caramos-cc-chunk-battery` (pin). Viên không có gì để hiện thì ẩn hẳn.
+- `each`: mỗi phần một viên: `caramos-cc-chunk-time`, `-quiet`, `-notify`, `-notify-pill`, `-usb`, `-network`, `-vpn`,
+  `-bluetooth`, `-mic`, `-volume`, `-battery`.
+- Viên nào cũng có class `caramos-cc-chunk`. Viên đang có chuột trỏ vào có thêm `caramos-cc-chunk-hover`: GTK chỉ biết
+  chuột ở trên cả nút, nên plugin tự gắn class này.
+- Nút có class `caramos-cc-chunks-groups` hay `caramos-cc-chunks-each`, và `data/style.css` bỏ nền, viền, bóng của
+  nút (và của hộp trong nút): CaramOS Looks tô từng viên. Plugin không tô viên nào.
+- Vẫn là một nút: bấm viên nào cũng mở cùng bảng Control Center, lăn chuột trên viên nào cũng đổi âm lượng. Các
+  phần bên trong giữ nguyên widget và class của `status-1` (`caramos-cc-battery-charging`...), nên CSS cũ vẫn đúng.
+
+Cũng từ 2.8.0, `status-time` (chữ, cùng chỗ) quyết định giờ trong nút trạng thái (nhãn `caramos-cc-panel-time`):
+
+- `auto` (mặc định, thiếu hay chữ lạ cũng vậy): như trước. Giờ hiện khi giao diện là kiểu viên ngày (`date-lunar`) và
+  trên thanh không có `caramos-clock`.
+- `keep`: luôn hiện, kể cả khi có `caramos-clock` và dù giao diện là gì. Đây là cách đồng hồ giữa thanh của Cinnamon:
+  giữa thanh là ngày và ngày âm, giờ nằm ở viên trạng thái.
+- `hide`: không bao giờ hiện.
+
+### Chọn ô của Control Center (`cc-tiles`)
+
+Từ bản 2.10.0, `/plugins/plugin-<id>/tiles` (mảng chữ, cùng chỗ với các thiết lập `status-1`) quyết định ô nào hiện
+trong bảng Control Center. Đây là khối "chọn ô" của CaramOS Looks (`tiles`, `docs/building-blocks-gap.md` mục 8).
+Các tên ô dùng chung với bản chép Control Center của Cinnamon.
+
+- Tên ô, theo thứ tự cố định: `wired`, `wifi`, `vpn`, `bluetooth`, `dark`, `night-light`, `power-mode`, `accent`,
+  `dnd`, `taskbar`.
+- Mảng chỉ lọc ô, không đổi thứ tự. Các ô được chọn xếp hai ô một hàng, từ hàng đầu, không để chỗ trống. Ô lẻ cuối cùng
+  vẫn rộng nửa hàng.
+- Tên lạ bị bỏ qua.
+- Thiếu thuộc tính, hay thuộc tính không phải chữ hay mảng chữ: hiện cả mười ô, như trước.
+- Một chữ đứng riêng tính như mảng một phần tử. `xfconf-query` không ghi được mảng rỗng, nên muốn ẩn hết ô thì ghi
+  một chữ rỗng (`-t string -s ""`): bảng không còn ô nào, các thanh trượt vẫn ở đó.
+- Đổi danh sách thì bảng đổi ngay. Thẻ nhỏ đang mở dưới một hàng ô thì đóng lại, vì hàng có thể đã dời chỗ.
+
+### Đồng hồ theo CaramOS Looks (`clock-1`)
+
+Từ bản 2.4.0, đồng hồ của plugin nhận ba thiết lập, cùng chỗ và cùng cách như nút trạng thái
+(`src/control-center/cc-settings.c`; đặc tả: `docs/xfce-plugin-spec-clock.md` của caramos-looks):
+
+- `clock-format` (string): chuỗi của `g_date_time_format`, tối đa 40 ký tự; bỏ ký tự xuống dòng. Rỗng, dài quá hay
+  sai: chữ như hôm nay (`cc_time_label`).
+- `clock-lunar` (`none`, `short`, `long`): ngày âm ở nhãn riêng sau giờ, lớp `caramos-cc-clock-lunar`, thêm
+  `caramos-cc-clock-lunar-mark` vào mùng 1 và rằm. `short` là "8/11 âm", `long` là "mùng 8 tháng 11"; ngôn ngữ khác
+  là "8/11" và "day 8 of month 11".
+- `clock-seconds` (bool): đồng hồ chạy theo giây, tính theo đầu giây. Nút trạng thái vẫn chỉ đổi mỗi phút.
+- Có `clock-format` hoặc `clock-lunar` thì hai thiết lập này làm chữ của đồng hồ, kể cả khi giao diện đang dùng ô ngày
+  (`clock.format = "date-lunar"` của bản 2.2.0). Giờ trong nút trạng thái vẫn theo giao diện như cũ.
+- Giờ (`caramos-cc-clock-label`) và ngày âm nằm sát nhau. Khi có ngày âm, nút đồng hồ thêm lớp
+  `caramos-cc-clock-has-lunar`, để CSS nối hai ô thành một ô (bỏ bo góc ở chỗ nối).
+- Đổi `clock-format` thì nút đổi rộng ngay, không giữ bề rộng cũ (máy ảo 1366x768: chữ mặc định của giao diện cũ
+  187 px, `%a %-d thg %-m %H:%M` 138–141 px).
+- Plugin không tô màu hay đổi phông: CaramOS Looks dùng CSS trên `#clock-button label`.
+
+### Đồng hồ đứng riêng (`caramos-clock`, `clock-2`)
+
+Từ bản 2.7.0. Đây là đồng hồ của Control Center tách thành một plugin riêng (`src/control-center/cc-clockitem.c`),
+để CaramOS Looks đặt nó ở giữa thanh thay cho đồng hồ của Xfce (không có ngày âm). Plugin nằm trong thư viện của
+Control Center: `caramos-clock.desktop` trỏ tới module `caramos-control-center`, và `cc-plugin.c` dựng đồng hồ khi
+tên plugin là `caramos-clock`.
+
+- Nút giống hệt đồng hồ của Control Center: tên `clock-button` trong hộp tên `caramos-clock`, nhãn giờ
+  `caramos-cc-clock-label`, nhãn ngày âm `caramos-cc-clock-lunar` (thêm `caramos-cc-clock-lunar-mark` vào mùng 1 và
+  rằm), lớp `caramos-cc-clock-has-lunar` khi có ngày âm. Bấm vào mở lịch có ngày âm, nút giữ trạng thái `:checked` khi
+  lịch mở. Chuột phải làm như chuột trái, Ctrl+chuột phải mở menu của plugin.
+- Thiết lập dưới `/plugins/plugin-<id>/` của chính plugin này: `clock-format`, `clock-lunar`, `clock-seconds`, như
+  `clock-1`. Không có thiết lập thì là giờ như đồng hồ mặc định, không phải ô ngày của giao diện CaramOS.
+- Khi thanh có một `caramos-clock`, Control Center ẩn đồng hồ của nó và giờ trong nút trạng thái
+  (`cc-panelclock.c`); gỡ plugin thì hai thứ đó hiện lại ngay.
+- Không đặt `caramos-clock` thì không có gì đổi.
+- Nút ở nửa trên màn hình (thanh trên) thì lịch và bảng của Control Center mở xuống dưới nút
+  (`cc_card_popup_top`); lịch đang mở thì đồng hồ không có tooltip.
+
+## Tên ứng dụng trên thanh trên (`caramos-appname`, `appname-1`)
+
+Từ bản 2.6.0 (đặc tả: `docs/xfce-plugin-spec-appname.md` của caramos-looks). Plugin chạy trong thanh tác vụ, theo dõi
+cửa sổ đang dùng bằng `libwnck-3` (`src/appname/an-watch.c`), không hỏi định kỳ:
+
+- Tên lấy từ tệp `.desktop` (`src/appname/an-name.c`): `WM_CLASS` trùng `StartupWMClass`, rồi trùng tên tệp
+  (Thunar: `thunar.desktop`) hay phần cuối tên kiểu `org.xfce.mousepad`. Ứng dụng hiện trong menu được ưu tiên hơn
+  ứng dụng ẩn (`NoDisplay`). Không tìm được thì dùng tên của wnck, rồi đến `WM_CLASS`. Không dùng tiêu đề cửa sổ.
+- Màn hình nền, hay không có cửa sổ nào: "Màn hình nền". Thanh tác vụ, menu của nó (cửa sổ kiểu dock, menu) không đổi
+  chữ.
+- Cài hay gỡ ứng dụng thì đọc lại các tệp `.desktop` (`GAppInfoMonitor`).
+- Tên dài quá 32 ký tự thì cắt bằng "…". Không có chữ khi trỏ chuột.
+- Bấm chuột trái mở menu của plugin, như chuột phải.
+- Thuộc tính `bold` (bool, mặc định `true`) dưới `/plugins/plugin-<id>/`: chữ đậm, lớp `caramos-appname-bold`. Đổi là
+  có tác dụng ngay; xóa thuộc tính thì về chữ đậm.
+- Tên widget `caramos-appname`, nhãn bên trong là `label`. Plugin chỉ đặt độ đậm (ưu tiên ứng dụng, dưới CSS người
+  dùng); màu và phông do CSS của CaramOS Looks quyết định, `data/style.css` không có gì cho plugin này.
+- Chữ "Màn hình nền" nằm trong `po/vi.po` của gói này (domain `caramos-launcher`), như chữ của launcher.
+
 ## Dùng
 
 ```bash
@@ -35,7 +266,7 @@ make upload   # ký và đưa lên ppa:vietnamlinuxfamily/caram-os
 ```
 
 Thư viện cần để dựng (đã ghi trong `debian/control`): `libgtk-3-dev libxfce4panel-2.0-dev libxfconf-0-dev libnm-dev
-libpulse-dev libxrandr-dev libjson-glib-dev libx11-dev gettext`. Test cần thêm `xvfb xauth dbus dbus-x11 xfconf
+libpulse-dev libxrandr-dev libjson-glib-dev libx11-dev libgarcon-1-dev libwnck-3-dev gettext`. Test cần thêm `xvfb xauth dbus dbus-x11 xfconf
 python3`.
 
 Chạy test (cần một màn hình; không có `DISPLAY` thì test màn hình tự bỏ qua; test cần pulseaudio cũng bỏ qua nếu

@@ -34,6 +34,24 @@ CcPopup *cc_popup_new (CcBackends *backends);
 /* The kind of the inline card open now ("" when none): "output", "wifi", "power"... For tests. */
 const char *cc_popup_inline_kind (CcPopup *popup);
 
+/* The tiles' ids (cc-tiles), in their fixed order: wired, wifi, vpn, bluetooth, dark, night-light, power-mode, accent,
+ * dnd, taskbar. NULL-terminated. */
+extern const char *const CC_POPUP_TILE_IDS[];
+
+/* The xfconf property of cc-tiles under the plugin's property base: a string array of tile ids. */
+#define CC_POPUP_TILES "tiles"
+
+/* Shows only the tiles of IDS (unknown ids left out), in the fixed order, two to a row with no gap; NULL shows them
+ * all, as before cc-tiles; an empty list hides the tiles, not the sliders. */
+void cc_popup_set_tiles (CcPopup *popup, const char *const *ids);
+
+/* Follows PROPERTY_BASE/tiles of xfce4-panel's channel (a string array; a single string counts as a list of one; missing
+ * or of another type: every tile). Once only; nothing happens without xfconfd. */
+void cc_popup_follow_settings (CcPopup *popup, const char *property_base);
+
+/* The tile of ID (CC_POPUP_TILE_IDS), NULL for another id. For tests. */
+GtkWidget *cc_popup_tile (CcPopup *popup, const char *id);
+
 G_END_DECLS
 
 #endif

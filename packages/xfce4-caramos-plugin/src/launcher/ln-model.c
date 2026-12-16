@@ -1,0 +1,554 @@
+/*
+ * CaramOS launcher for the Xfce panel: the apps and their folders.
+ *
+ * Copyright (C) 2026 Vietnam Linux Family <developer@vietnamlinuxfamily.net>
+ *
+ * This program is free software; you can redistribute it and/or modify it under the terms of the GNU General
+ * Public License as published by the Free Software Foundation; either version 2 of the License, or (at your
+ * option) any later version.
+ *
+ * See ln-model.h.
+ */
+
+#include <garcon/garcon.h>
+#include <glib/gstdio.h>
+#include <string.h>
+
+#include "ln-model.h"
+#include "ln-names.h"
+
+/* ---- text ---- */
+
+char *
+ln_fold (const char *text)
+{
+  char *nfd = g_utf8_normalize (text != NULL ? text : "", -1, G_NORMALIZE_NFD);
+  GString *out = g_string_new (NULL);
+  char *folded;
+
+  if (nfd == NULL) /* not UTF-8: as it is */
+    nfd = g_strdup (text);
+  for (const char *p = nfd; p != NULL && *p != '\0'; p = g_utf8_next_char (p))
+    {
+      gunichar c = g_utf8_get_char (p);
+
+      if (g_unichar_type (c) == G_UNICODE_NON_SPACING_MARK)
+        continue;
+      if (c == 0x0111 || c == 0x0110) /* đ Đ: a letter of its own, not d with a mark */
+        c = 'd';
+      g_string_append_unichar (out, c);
+    }
+  folded = g_utf8_strdown (out->str, -1);
+  g_string_free (out, TRUE);
+  g_free (nfd);
+  return folded;
+}
+
+/* ---- the model ---- */
+
+static void
+app_free (gpointer data)
+{
+  LnApp *app = data;
+
+  g_free (app->id);
+  g_free (app->name);
+  g_free (app->icon);
+  g_free (app->path);
+  g_free (app->hay);
+  g_free (app->folded);
+  g_free (app->folded_own);
+  g_free (app->sort_key);
+  g_free (app);
+}
+
+static void
+folder_free (gpointer data)
+{
+  LnFolder *folder = data;
+
+  g_free (folder->id);
+  g_free (folder->name);
+  g_ptr_array_unref (folder->apps);
+  g_free (folder);
+}
+
+LnModel *
+ln_model_ref (LnModel *model)
+{
+  g_atomic_ref_count_inc (&model->ref);
+  return model;
+}
+
+void
+ln_model_unref (LnModel *model)
+{
+  if (model == NULL || !g_atomic_ref_count_dec (&model->ref))
+    return;
+  g_ptr_array_unref (model->folders);
+  g_hash_table_unref (model->by_id);
+  g_ptr_array_unref (model->apps);
+  g_clear_object (&model->menu);
+  g_free (model);
+}
+
+LnApp *
+ln_model_lookup (LnModel *model, const char *id)
+{
+  return id != NULL ? g_hash_table_lookup (model->by_id, id) : NULL;
+}
+
+static gboolean
+is_settings (GarconMenuItem *item)
+{
+  return garcon_menu_item_has_category (item, "X-XFCE-SettingsDialog")
+         || garcon_menu_item_has_category (item, "X-XFCE-HardwareSettings")
+         || garcon_menu_item_has_category (item, "X-XFCE-PersonalSettings")
+         || garcon_menu_item_has_category (item, "X-XFCE-SystemSettings")
+         || garcon_menu_item_has_category (item, "DesktopSettings");
+}
+
+/* The app of ITEM, made once per desktop id. */
+static LnApp *
+intern (LnModel *model, GarconMenuItem *item)
+{
+  const char *id = garcon_menu_item_get_desktop_id (item);
+  GFile *file = garcon_menu_item_get_file (item);
+  const LnName *vi;
+  const char *own;
+  GString *hay;
+  LnApp *app;
+
+  if (id == NULL || file == NULL)
+    return NULL;
+  app = g_hash_table_lookup (model->by_id, id);
+  if (app != NULL)
+    return app;
+
+  app = g_new0 (LnApp, 1);
+  app->id = g_strdup (id);
+  app->path = g_file_get_path (file);
+  own = garcon_menu_item_get_name (item) != NULL ? garcon_menu_item_get_name (item) : id;
+  /* No Vietnamese name of its own in a Vietnamese session: CaramOS's (ln-names.c); the search finds both. */
+  vi = ln_names_for (id, app->path);
+  app->name = g_strdup (vi != NULL && vi->name != NULL ? vi->name : own);
+  app->icon = g_strdup (garcon_menu_item_get_icon_name (item));
+  app->settings = is_settings (item);
+  hay = g_string_new (app->name);
+  if (vi != NULL && vi->name != NULL)
+    {
+      g_string_append_printf (hay, " %s", own);
+      app->folded_own = ln_fold (own);
+    }
+  if (vi != NULL && vi->keywords != NULL)
+    g_string_append_printf (hay, " %s", vi->keywords);
+  if (garcon_menu_item_get_generic_name (item) != NULL)
+    g_string_append_printf (hay, " %s", garcon_menu_item_get_generic_name (item));
+  for (GList *k = garcon_menu_item_get_keywords (item); k != NULL; k = k->next)
+    g_string_append_printf (hay, " %s", (const char *) k->data);
+  g_string_append_printf (hay, " %s", id);
+  app->hay = ln_fold (hay->str);
+  g_string_free (hay, TRUE);
+  app->folded = ln_fold (app->name);
+  app->sort_key = g_utf8_collate_key (app->name, -1);
+
+  g_hash_table_insert (model->by_id, app->id, app);
+  g_ptr_array_add (model->apps, app);
+  return app;
+}
+
+static int
+by_name (gconstpointer a, gconstpointer b)
+{
+  const LnApp *x = *(LnApp *const *) a, *y = *(LnApp *const *) b;
+  int c = strcmp (x->sort_key, y->sort_key);
+
+  return c != 0 ? c : strcmp (x->id, y->id);
+}
+
+/* Every visible app of MENU and of the menus in it, once (SEEN: ids already in the folder). */
+static void
+collect (LnModel *model, GarconMenu *menu, GPtrArray *into, GHashTable *seen)
+{
+  GList *elements = garcon_menu_get_elements (menu);
+
+  for (GList *l = elements; l != NULL; l = l->next)
+    {
+      if (GARCON_IS_MENU_ITEM (l->data))
+        {
+          LnApp *app;
+
+          if (!garcon_menu_element_get_visible (l->data))
+            continue;
+          app = intern (model, l->data);
+          if (app != NULL && into != NULL && g_hash_table_add (seen, app->id))
+            g_ptr_array_add (into, app);
+        }
+      else if (GARCON_IS_MENU (l->data))
+        {
+          if (garcon_menu_element_get_visible (l->data))
+            collect (model, l->data, into, seen);
+        }
+    }
+  g_list_free (elements);
+}
+
+static char *
+folder_id (GarconMenu *menu)
+{
+  GarconMenuDirectory *directory = garcon_menu_get_directory (menu);
+  GFile *file = directory != NULL ? garcon_menu_directory_get_file (directory) : NULL;
+  char *base, *dot;
+
+  if (file == NULL)
+    return g_strdup (garcon_menu_element_get_name (GARCON_MENU_ELEMENT (menu)));
+  base = g_file_get_basename (file);
+  dot = g_str_has_suffix (base, ".directory") ? strrchr (base, '.') : NULL;
+  if (dot != NULL)
+    *dot = '\0';
+  return base;
+}
+
+/* The folder's name: CaramOS's in a Vietnamese session when its .directory file has none (ln-names.c). */
+static char *
+folder_name (GarconMenu *menu, const char *id)
+{
+  GarconMenuDirectory *directory = garcon_menu_get_directory (menu);
+  GFile *file = directory != NULL ? garcon_menu_directory_get_file (directory) : NULL;
+  g_autofree char *path = file != NULL ? g_file_get_path (file) : NULL;
+  const LnName *vi = path != NULL ? ln_names_for (id, path) : NULL;
+
+  if (vi != NULL && vi->name != NULL)
+    return g_strdup (vi->name);
+  return g_strdup (garcon_menu_element_get_name (GARCON_MENU_ELEMENT (menu)));
+}
+
+LnModel *
+ln_model_load (const char *menu_file, GError **error)
+{
+  GarconMenu *menu;
+  LnModel *model;
+  GList *elements;
+  LnFolder *caramos = NULL;
+
+  menu = menu_file != NULL ? garcon_menu_new_for_path (menu_file) : garcon_menu_new_applications ();
+  if (!garcon_menu_load (menu, NULL, error))
+    {
+      g_object_unref (menu);
+      return NULL;
+    }
+
+  model = g_new0 (LnModel, 1);
+  g_atomic_ref_count_init (&model->ref);
+  model->apps = g_ptr_array_new_with_free_func (app_free);
+  model->folders = g_ptr_array_new_with_free_func (folder_free);
+  model->by_id = g_hash_table_new (g_str_hash, g_str_equal);
+
+  /* The root's own items (Run Program, Log Out...) are searched, never shown as a folder. */
+  elements = garcon_menu_get_elements (menu);
+  for (GList *l = elements; l != NULL; l = l->next)
+    {
+      g_autoptr (GHashTable) seen = NULL;
+      LnFolder *folder;
+
+      if (GARCON_IS_MENU_ITEM (l->data))
+        {
+          if (garcon_menu_element_get_visible (l->data))
+            intern (model, l->data);
+          continue;
+        }
+      if (!GARCON_IS_MENU (l->data) || !garcon_menu_element_get_visible (l->data))
+        continue;
+      folder = g_new0 (LnFolder, 1);
+      folder->id = folder_id (l->data);
+      folder->name = folder_name (l->data, folder->id);
+      folder->apps = g_ptr_array_new ();
+      seen = g_hash_table_new (g_str_hash, g_str_equal);
+      collect (model, l->data, folder->apps, seen);
+      if (folder->apps->len == 0 || folder->name == NULL)
+        {
+          folder_free (folder);
+          continue;
+        }
+      g_ptr_array_sort (folder->apps, by_name);
+      /* CaramOS's own folder first; the others as the menu's <Layout> puts them. */
+      if (caramos == NULL && g_strcmp0 (folder->id, LN_CARAMOS_FOLDER) == 0)
+        {
+          caramos = folder;
+          g_ptr_array_insert (model->folders, 0, folder);
+        }
+      else
+        g_ptr_array_add (model->folders, folder);
+    }
+  g_list_free (elements);
+  g_ptr_array_sort (model->apps, by_name);
+  model->menu = G_OBJECT (menu);
+  return model;
+}
+
+static void
+load_thread (GTask *task, gpointer source, gpointer task_data, GCancellable *cancellable)
+{
+  GError *error = NULL;
+  LnModel *model = ln_model_load (task_data, &error);
+
+  if (model != NULL)
+    g_task_return_pointer (task, model, (GDestroyNotify) ln_model_unref);
+  else
+    g_task_return_error (task, error);
+}
+
+void
+ln_model_load_async (const char *menu_file, GCancellable *cancellable, GAsyncReadyCallback callback,
+                     gpointer user_data)
+{
+  GTask *task = g_task_new (NULL, cancellable, callback, user_data);
+
+  /* Which desktop's entries show (OnlyShowIn, NotShowIn): set here, in the main thread, before any thread reads it. */
+  if (garcon_get_environment () == NULL)
+    garcon_set_environment_xdg (GARCON_ENVIRONMENT_XFCE);
+  g_task_set_task_data (task, g_strdup (menu_file), g_free);
+  g_task_run_in_thread (task, load_thread);
+  g_object_unref (task);
+}
+
+LnModel *
+ln_model_load_finish (GAsyncResult *result, GError **error)
+{
+  return g_task_propagate_pointer (G_TASK (result), error);
+}
+
+/* ---- search ---- */
+
+GPtrArray *
+ln_model_search (LnModel *model, const char *query)
+{
+  g_autofree char *folded = ln_fold (query);
+  g_auto (GStrv) parts = g_strsplit_set (folded, " \t\n", -1);
+  g_autoptr (GPtrArray) words = g_ptr_array_new ();
+  GPtrArray *rank[4];
+  GPtrArray *found = g_ptr_array_new ();
+
+  for (guint i = 0; parts[i] != NULL; i++)
+    if (parts[i][0] != '\0')
+      g_ptr_array_add (words, parts[i]);
+  if (words->len == 0)
+    return found;
+  for (guint r = 0; r < 4; r++)
+    rank[r] = g_ptr_array_new ();
+  for (guint i = 0; i < model->apps->len; i++)
+    {
+      LnApp *app = model->apps->pdata[i];
+      gboolean all = TRUE;
+
+      for (guint w = 0; w < words->len && all; w++)
+        all = strstr (app->hay, words->pdata[w]) != NULL;
+      if (all)
+        {
+          gboolean named = g_str_has_prefix (app->folded, words->pdata[0])
+                           || (app->folded_own != NULL && g_str_has_prefix (app->folded_own, words->pdata[0]));
+
+          g_ptr_array_add (rank[(named ? 0 : 2) + (app->settings ? 1 : 0)], app);
+        }
+    }
+  for (guint r = 0; r < 4; r++)
+    {
+      g_ptr_array_extend (found, rank[r], NULL, NULL);
+      g_ptr_array_unref (rank[r]);
+    }
+  return found;
+}
+
+/* ---- "Mở gần đây" ---- */
+
+static char *
+recent_path (void)
+{
+  return g_build_filename (g_get_user_state_dir (), "caramos-launcher", "recent", NULL);
+}
+
+static void
+use_free (gpointer data)
+{
+  LnUse *use = data;
+
+  g_free (use->id);
+  g_free (use);
+}
+
+static LnUse *
+use_new (const char *id, guint uses)
+{
+  LnUse *use = g_new (LnUse, 1);
+
+  use->id = g_strdup (id);
+  use->uses = uses;
+  return use;
+}
+
+GPtrArray *
+ln_recent_read (void)
+{
+  g_autofree char *path = recent_path ();
+  g_autofree char *text = NULL;
+  g_auto (GStrv) lines = NULL;
+  GPtrArray *list;
+
+  if (!g_file_get_contents (path, &text, NULL, NULL))
+    return NULL;
+  lines = g_strsplit (text, "\n", -1);
+  list = g_ptr_array_new_with_free_func (use_free);
+  for (guint i = 0; lines[i] != NULL; i++)
+    {
+      char *line = g_strstrip (lines[i]);
+      char *space = strchr (line, ' ');
+      guint64 uses = 1;
+
+      if (line[0] == '\0')
+        continue;
+      /* "3 firefox.desktop"; a desktop id has no space. */
+      if (space != NULL)
+        {
+          *space = '\0';
+          if (g_ascii_string_to_unsigned (line, 10, 1, G_MAXUINT, &uses, NULL))
+            line = g_strchug (space + 1);
+          else
+            *space = ' ';
+        }
+      /* Anything else (a count of 0, words) is not a line of ours. */
+      if (line[0] != '\0' && strchr (line, ' ') == NULL)
+        g_ptr_array_add (list, use_new (line, (guint) uses));
+    }
+  return list;
+}
+
+GPtrArray *
+ln_recent_from_ids (const char *const *ids)
+{
+  GPtrArray *list = g_ptr_array_new_with_free_func (use_free);
+
+  for (guint i = 0; ids != NULL && ids[i] != NULL; i++)
+    g_ptr_array_add (list, use_new (ids[i], 1));
+  return list;
+}
+
+GPtrArray *
+ln_recent_push (GPtrArray *list, const char *id, guint max)
+{
+  GPtrArray *next = g_ptr_array_new_with_free_func (use_free);
+  guint uses = 0;
+
+  for (guint i = 0; list != NULL && i < list->len; i++)
+    if (g_str_equal (((LnUse *) list->pdata[i])->id, id))
+      uses = ((LnUse *) list->pdata[i])->uses;
+  g_ptr_array_add (next, use_new (id, uses < G_MAXUINT ? uses + 1 : uses));
+  for (guint i = 0; list != NULL && i < list->len && next->len < max; i++)
+    {
+      LnUse *use = list->pdata[i];
+
+      if (!g_str_equal (use->id, id))
+        g_ptr_array_add (next, use_new (use->id, use->uses));
+    }
+  return next;
+}
+
+static int
+by_uses (gconstpointer a, gconstpointer b)
+{
+  const LnUse *x = *(LnUse *const *) a, *y = *(LnUse *const *) b;
+
+  return x->uses == y->uses ? 0 : x->uses > y->uses ? -1 : 1;
+}
+
+char **
+ln_recent_ranked (GPtrArray *list)
+{
+  g_autoptr (GPtrArray) order = g_ptr_array_new ();
+  GPtrArray *ids = g_ptr_array_new ();
+
+  for (guint i = 0; list != NULL && i < list->len; i++)
+    g_ptr_array_add (order, list->pdata[i]);
+  /* A stable sort (GLib 2.32 and later): among equal uses, the order of the list, the last opened first. */
+  g_ptr_array_sort (order, by_uses);
+  for (guint i = 0; i < order->len; i++)
+    g_ptr_array_add (ids, g_strdup (((LnUse *) order->pdata[i])->id));
+  g_ptr_array_add (ids, NULL);
+  return (char **) g_ptr_array_free (ids, FALSE);
+}
+
+static void
+written (GObject *source, GAsyncResult *result, gpointer user_data)
+{
+  g_autoptr (GError) error = NULL;
+
+  if (!g_file_replace_contents_finish (G_FILE (source), result, NULL, &error))
+    g_warning ("launcher: the recent apps were not saved: %s", error->message);
+}
+
+void
+ln_recent_write_async (GPtrArray *list)
+{
+  g_autofree char *path = recent_path ();
+  g_autofree char *dir = g_path_get_dirname (path);
+  g_autoptr (GFile) file = g_file_new_for_path (path);
+  GString *text = g_string_new (NULL);
+  GBytes *bytes;
+
+  for (guint i = 0; list != NULL && i < list->len; i++)
+    g_string_append_printf (text, "%u %s\n", ((LnUse *) list->pdata[i])->uses, ((LnUse *) list->pdata[i])->id);
+  g_mkdir_with_parents (dir, 0700);
+  bytes = g_string_free_to_bytes (text);
+  g_file_replace_contents_bytes_async (file, bytes, NULL, FALSE, G_FILE_CREATE_REPLACE_DESTINATION, NULL, written,
+                                       NULL);
+  g_bytes_unref (bytes);
+}
+
+char **
+ln_default_apps (LnModel *model, const char *files, const char *browser)
+{
+  /* Each slot: the first of its ids that the model shows and that is not in an earlier slot. NULL ids (no default
+   * app) are passed over. The Xfce edition's settings first, then Cinnamon's and GNOME's. */
+  const char *const slots[][4] = {
+    { files, "nemo.desktop", "thunar.desktop", "org.gnome.Nautilus.desktop" },
+    { "caramos-app-center.desktop" },
+    { browser, "firefox.desktop" },
+    { "xfce-settings-manager.desktop", "cinnamon-settings.desktop", "org.gnome.Settings.desktop" },
+  };
+  GPtrArray *ids = g_ptr_array_new ();
+
+  for (guint i = 0; i < G_N_ELEMENTS (slots); i++)
+    for (guint k = 0; k < G_N_ELEMENTS (slots[i]); k++)
+      {
+        const char *id = slots[i][k];
+        gboolean seen = FALSE;
+
+        if (id == NULL)
+          continue;
+        for (guint j = 0; j < ids->len && !seen; j++)
+          seen = g_str_equal (ids->pdata[j], id);
+        if (!seen && ln_model_lookup (model, id) != NULL)
+          {
+            g_ptr_array_add (ids, g_strdup (id));
+            break;
+          }
+      }
+  g_ptr_array_add (ids, NULL);
+  return (char **) g_ptr_array_free (ids, FALSE);
+}
+
+GPtrArray *
+ln_recent_apps (LnModel *model, const char *const *recent, const char *const *starters, guint max)
+{
+  GPtrArray *apps = g_ptr_array_new ();
+  const char *const *lists[] = { recent, starters };
+
+  for (guint l = 0; l < G_N_ELEMENTS (lists); l++)
+    for (guint i = 0; lists[l] != NULL && lists[l][i] != NULL && apps->len < max; i++)
+      {
+        LnApp *app = ln_model_lookup (model, lists[l][i]);
+
+        if (app != NULL && !g_ptr_array_find (apps, app, NULL))
+          g_ptr_array_add (apps, app);
+      }
+  return apps;
+}

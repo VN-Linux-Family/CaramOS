@@ -16,11 +16,13 @@
 #include <string.h>
 
 #include "cc-i18n.h"
+#include "cc-lunar.h"
 #include "cc-popup.h"
 #include "cc-text.h"
 #include "cc-util.h"
 #include "cc-weak.h"
 #include "cc-widgets.h"
+#include "cc-xfconf.h"
 
 #define ACCENT_PICKER "/usr/share/caramos-ota/control-center/caramos-accent-picker"
 #define ITEM "cc-item" /* the object data of a list row: what it stands for */
@@ -73,6 +75,12 @@ struct _CcPopup
   GPtrArray *ddc_rows; /* of GtkWidget (not owned) */
   GtkWidget *wired, *wifi, *vpn, *bluetooth, *dark, *night, *power_mode, *accent, *dnd, *taskbar;
   GtkWidget *network_row, *connections_row, *display_row, *power_row, *notifications_row;
+  GtkWidget *tile_gap;   /* the empty half after a row's lone tile (a reference of ours, as each tile's) */
+  char **tiles;          /* cc-tiles: the ids shown, NULL for all */
+  XfconfChannel *channel; /* following PROPERTY_BASE/tiles, NULL otherwise */
+  char *tiles_property;
+  GtkWidget *quick_date, *quick_lunar; /* the last lines of the new CaramOS look's quick settings */
+  int quick;                           /* the layout in the card: -1 none yet, 0 CaramOS's, 1 the quick settings */
 
   guint screenshot_id;
   guint bluetooth_loading_id;
@@ -82,9 +90,18 @@ struct _CcPopup
 
 G_DEFINE_FINAL_TYPE (CcPopup, cc_popup, CC_TYPE_CARD_POPUP)
 
+const char *const CC_POPUP_TILE_IDS[] = { "wired", "wifi", "vpn", "bluetooth", "dark", "night-light", "power-mode",
+                                          "accent", "dnd", "taskbar", NULL };
+#define N_TILES 10
+#define N_TILE_ROWS 5
+
 static void refresh (CcPopup *popup);
 static void close_inline (CcPopup *popup);
+static void apply_look (CcPopup *popup);
 static void fill_power (CcPopup *popup);
+static void tile_widgets (CcPopup *popup, GtkWidget **tiles);
+static void stop_following (CcPopup *popup);
+static void on_xfconf_gone (gpointer data);
 
 /* ---- small helpers ---- */
 
@@ -602,9 +619,13 @@ refresh_appearance (CcPopup *popup)
   gboolean left = g_strcmp0 (place, CC_TASKBAR_LEFT) == 0;
   char *accent;
 
-  cc_tile_set_enabled (popup->dark, available);
+  gboolean pending = cc_appearance_dark_pending (appearance);
+
+  /* A look's engine switches the other half in a few seconds: the tile waits for it. */
+  cc_tile_set_enabled (popup->dark, available && !pending);
   cc_tile_set_subtitle (popup->dark, dark ? _("Enabled") : available ? _("Disabled") : _("Unavailable"));
   cc_tile_set_active (popup->dark, dark);
+  cc_tile_set_loading (popup->dark, pending || popup->appearance_id != 0);
   cc_card_popup_set_dark (CC_CARD_POPUP (popup), dark);
   cc_tile_set_subtitle (popup->night, night ? _("Enabled") : _("Disabled"));
   cc_tile_set_active (popup->night, night);
@@ -785,7 +806,8 @@ on_wired_more (GtkWidget *widget, gpointer data)
 {
   CcPopup *popup = data;
 
-  toggle_inline (popup, "wired", "network-wired-symbolic", _("Wired network"), fill_wired, popup->network_row, NULL);
+  toggle_inline (popup, "wired", "network-wired-symbolic", _("Wired network"), fill_wired,
+                 gtk_widget_get_parent (popup->wired), NULL);
 }
 
 static void
@@ -793,13 +815,14 @@ on_wifi_more (GtkWidget *widget, gpointer data)
 {
   CcPopup *popup = data;
 
-  toggle_inline (popup, "wifi", "network-wireless-symbolic", _("Wi‑Fi"), fill_wifi, popup->network_row, request_scan);
+  toggle_inline (popup, "wifi", "network-wireless-symbolic", _("Wi‑Fi"), fill_wifi, gtk_widget_get_parent (popup->wifi),
+                 request_scan);
 }
 
 static void
 open_vpn (CcPopup *popup)
 {
-  toggle_inline (popup, "vpn", "network-vpn-symbolic", _("VPN"), fill_vpn, popup->connections_row,
+  toggle_inline (popup, "vpn", "network-vpn-symbolic", _("VPN"), fill_vpn, gtk_widget_get_parent (popup->vpn),
                  refresh_vpn_profiles);
 }
 
@@ -814,8 +837,8 @@ on_bluetooth_more (GtkWidget *widget, gpointer data)
 {
   CcPopup *popup = data;
 
-  toggle_inline (popup, "bluetooth", "bluetooth-symbolic", _("Bluetooth"), fill_bluetooth, popup->connections_row,
-                 NULL);
+  toggle_inline (popup, "bluetooth", "bluetooth-symbolic", _("Bluetooth"), fill_bluetooth,
+                 gtk_widget_get_parent (popup->bluetooth), NULL);
 }
 
 static void
@@ -941,7 +964,7 @@ on_taskbar (GtkWidget *widget, gpointer data)
   CcPopup *popup = data;
 
   toggle_inline (popup, "taskbar", "format-justify-center-symbolic", _("Taskbar"), fill_taskbar,
-                 popup->notifications_row, NULL);
+                 gtk_widget_get_parent (popup->taskbar), NULL);
 }
 
 static void
@@ -965,7 +988,7 @@ on_power_mode (GtkWidget *widget, gpointer data)
   CcPopup *popup = data;
 
   toggle_inline (popup, "power-mode", "preferences-system-power-symbolic", _("Power mode"), fill_power_mode,
-                 popup->power_row, NULL);
+                 gtk_widget_get_parent (popup->power_mode), NULL);
 }
 
 static void
@@ -973,7 +996,8 @@ on_accent (GtkWidget *widget, gpointer data)
 {
   CcPopup *popup = data;
 
-  toggle_inline (popup, "accent", "applications-graphics-symbolic", _("Accent colour"), fill_accent, popup->power_row,
+  toggle_inline (popup, "accent", "applications-graphics-symbolic", _("Accent colour"), fill_accent,
+                 gtk_widget_get_parent (popup->accent),
                  NULL);
 }
 
@@ -1656,6 +1680,7 @@ popup_show_popup (CcCardPopup *card_popup, const GdkRectangle *anchor, guint32 t
   CcPopup *popup = CC_POPUP (card_popup);
 
   close_inline (popup);
+  apply_look (popup);
   cc_vpn_backend_refresh (popup->b->vpn);
   cc_brightness_read_async (popup->b->brightness, got_brightness, cc_weak_new (popup), free_weak);
   cc_ddc_read_async (popup->b->ddc, show_ddc, cc_weak_new (popup), free_weak);
@@ -1701,6 +1726,11 @@ cc_popup_dispose (GObject *object)
   guint *sources[] = { &popup->screenshot_id, &popup->bluetooth_loading_id, &popup->appearance_id,
                        &popup->confirm_focus_id };
 
+  if (popup->tiles_property != NULL)
+    {
+      cc_xfconf_unwatch (on_xfconf_gone, popup);
+      stop_following (popup);
+    }
   for (guint i = 0; i < G_N_ELEMENTS (sources); i++)
     if (*sources[i] != 0)
       {
@@ -1709,6 +1739,7 @@ cc_popup_dispose (GObject *object)
       }
   if (popup->b != NULL)
     {
+      g_signal_handlers_disconnect_by_data (popup->b->look, popup);
       gpointer backends[] = { popup->b->audio,      popup->b->network,       popup->b->vpn,
                               popup->b->bluetooth,  popup->b->battery,       popup->b->profiles,
                               popup->b->appearance, popup->b->notifications, popup->b->taskbar,
@@ -1721,6 +1752,19 @@ cc_popup_dispose (GObject *object)
   /* After the window's own dispose: hiding it (GTK does on destroy) still asks the backends. */
   popup->b = NULL;
   g_clear_object (&popup->inline_card);
+  if (popup->tile_gap != NULL)
+    {
+      GtkWidget *tiles[N_TILES];
+
+      tile_widgets (popup, tiles);
+      for (guint i = 0; i < N_TILES; i++)
+        {
+          gtk_widget_destroy (tiles[i]); /* the ones not in a row now */
+          g_object_unref (tiles[i]);
+        }
+      gtk_widget_destroy (popup->tile_gap);
+      g_clear_object (&popup->tile_gap);
+    }
 }
 
 static void
@@ -1730,6 +1774,8 @@ cc_popup_finalize (GObject *object)
 
   g_free (popup->inline_kind);
   g_free (popup->drive_keys);
+  g_strfreev (popup->tiles);
+  g_free (popup->tiles_property);
   g_array_unref (popup->ddc_buses);
   g_ptr_array_unref (popup->ddc_rows);
   G_OBJECT_CLASS (cc_popup_parent_class)->finalize (object);
@@ -1757,16 +1803,254 @@ cc_popup_init (CcPopup *popup)
   popup->ddc_rows = g_ptr_array_new ();
 }
 
+/* A row of two tiles, as many as there are rows today; place_tiles fills them. */
 static GtkWidget *
-tile_row (CcPopup *popup, GtkWidget *left, GtkWidget *right)
+tile_row (CcPopup *popup)
 {
   GtkWidget *row = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 10);
 
   gtk_box_set_homogeneous (GTK_BOX (row), TRUE);
-  gtk_box_pack_start (GTK_BOX (row), left, TRUE, TRUE, 0);
-  gtk_box_pack_start (GTK_BOX (row), right, TRUE, TRUE, 0);
+  gtk_widget_set_no_show_all (row, TRUE); /* shown by place_tiles only */
   gtk_box_pack_start (GTK_BOX (popup->card), row, FALSE, FALSE, 0);
   return row;
+}
+
+/* ---- which tiles (cc-tiles) ---- */
+
+static void
+tile_widgets (CcPopup *popup, GtkWidget **tiles)
+{
+  GtkWidget *all[N_TILES] = { popup->wired, popup->wifi,       popup->vpn,    popup->bluetooth, popup->dark,
+                              popup->night, popup->power_mode, popup->accent, popup->dnd,       popup->taskbar };
+
+  memcpy (tiles, all, sizeof all);
+}
+
+static void
+tile_rows (CcPopup *popup, GtkWidget **rows)
+{
+  GtkWidget *all[N_TILE_ROWS] = { popup->network_row, popup->connections_row, popup->display_row, popup->power_row,
+                                  popup->notifications_row };
+
+  memcpy (rows, all, sizeof all);
+}
+
+GtkWidget *
+cc_popup_tile (CcPopup *popup, const char *id)
+{
+  GtkWidget *tiles[N_TILES];
+
+  tile_widgets (popup, tiles);
+  for (guint i = 0; i < N_TILES; i++)
+    if (g_strcmp0 (CC_POPUP_TILE_IDS[i], id) == 0)
+      return tiles[i];
+  return NULL;
+}
+
+/* The tiles of popup->tiles in their fixed order, two to a row from the first row, with no gap; a lone last tile
+ * keeps its half of the row (tile_gap fills the other). The rows left over hide. */
+static void
+place_tiles (CcPopup *popup)
+{
+  GtkWidget *tiles[N_TILES], *rows[N_TILE_ROWS];
+  guint shown = 0;
+
+  tile_widgets (popup, tiles);
+  tile_rows (popup, rows);
+  for (guint i = 0; i < N_TILE_ROWS; i++)
+    {
+      GList *children = gtk_container_get_children (GTK_CONTAINER (rows[i]));
+
+      for (GList *l = children; l != NULL; l = l->next)
+        gtk_container_remove (GTK_CONTAINER (rows[i]), l->data); /* each has a reference of ours */
+      g_list_free (children);
+    }
+  for (guint i = 0; i < N_TILES; i++)
+    if (popup->tiles == NULL || g_strv_contains ((const char *const *) popup->tiles, CC_POPUP_TILE_IDS[i]))
+      {
+        gtk_box_pack_start (GTK_BOX (rows[shown / 2]), tiles[i], TRUE, TRUE, 0);
+        gtk_widget_show_all (tiles[i]);
+        shown++;
+      }
+  if (shown % 2 == 1)
+    {
+      gtk_box_pack_start (GTK_BOX (rows[shown / 2]), popup->tile_gap, TRUE, TRUE, 0);
+      gtk_widget_show (popup->tile_gap);
+    }
+  for (guint i = 0; i < N_TILE_ROWS; i++)
+    gtk_widget_set_visible (rows[i], i < (shown + 1) / 2);
+}
+
+void
+cc_popup_set_tiles (CcPopup *popup, const char *const *ids)
+{
+  if (ids == NULL && popup->tiles == NULL)
+    return;
+  if (ids != NULL && popup->tiles != NULL && g_strv_equal (ids, (const char *const *) popup->tiles))
+    return;
+  close_inline (popup); /* it sits under a row whose tiles move */
+  g_strfreev (popup->tiles);
+  popup->tiles = g_strdupv ((char **) ids);
+  place_tiles (popup);
+  gtk_window_resize (GTK_WINDOW (popup), 1, 1);
+}
+
+/* PROPERTY's value as a list of ids: an array's strings, a string alone, NULL for no value or another type. */
+static char **
+tile_ids_of (const GValue *value)
+{
+  GPtrArray *ids;
+
+  if (value == NULL || G_VALUE_TYPE (value) == G_TYPE_INVALID)
+    return NULL;
+  if (G_VALUE_HOLDS_STRING (value))
+    {
+      char **one = g_new0 (char *, 2);
+
+      one[0] = g_strdup (g_value_get_string (value) != NULL ? g_value_get_string (value) : "");
+      return one;
+    }
+  if (G_VALUE_TYPE (value) != G_TYPE_PTR_ARRAY)
+    return NULL;
+  ids = g_ptr_array_new ();
+  {
+    GPtrArray *array = g_value_get_boxed (value);
+
+    for (guint i = 0; array != NULL && i < array->len; i++)
+      {
+        const GValue *item = g_ptr_array_index (array, i);
+
+        if (item != NULL && G_VALUE_HOLDS_STRING (item) && g_value_get_string (item) != NULL)
+          g_ptr_array_add (ids, g_value_dup_string (item));
+      }
+  }
+  g_ptr_array_add (ids, NULL);
+  return (char **) g_ptr_array_free (ids, FALSE);
+}
+
+static void
+read_tiles (CcPopup *popup)
+{
+  GValue value = G_VALUE_INIT;
+  char **ids = NULL;
+
+  if (xfconf_channel_get_property (popup->channel, popup->tiles_property, &value))
+    {
+      ids = tile_ids_of (&value);
+      g_value_unset (&value);
+    }
+  cc_popup_set_tiles (popup, (const char *const *) ids);
+  g_strfreev (ids);
+}
+
+static void
+on_tiles_changed (XfconfChannel *channel, const char *property, const GValue *value, gpointer user_data)
+{
+  CcPopup *popup = user_data;
+
+  if (g_strcmp0 (property, popup->tiles_property) == 0)
+    read_tiles (popup);
+}
+
+static void
+stop_following (CcPopup *popup)
+{
+  if (popup->channel == NULL)
+    return;
+  g_signal_handlers_disconnect_by_data (popup->channel, popup);
+  popup->channel = NULL;
+  cc_xfconf_stop ();
+}
+
+static void
+on_xfconf_gone (gpointer data)
+{
+  stop_following (data);
+}
+
+void
+cc_popup_follow_settings (CcPopup *popup, const char *property_base)
+{
+  if (popup->tiles_property != NULL || property_base == NULL || *property_base != '/'
+      || !cc_xfconf_start ("xfce4-panel"))
+    return;
+  popup->channel = xfconf_channel_get ("xfce4-panel");
+  popup->tiles_property = g_strdup_printf ("%s/%s", property_base, CC_POPUP_TILES);
+  g_signal_connect (popup->channel, "property-changed", G_CALLBACK (on_tiles_changed), popup);
+  cc_xfconf_watch (on_xfconf_gone, popup);
+  read_tiles (popup);
+}
+
+/* "Thứ ba, 15 tháng 12" (or "Tuesday, December 15") and "Âm lịch: mùng 7 tháng 11 năm Bính Ngọ" for today. */
+static void
+set_quick_dates (CcPopup *popup)
+{
+  GDateTime *now = g_date_time_new_now_local ();
+  GDate *today = g_date_new_dmy (g_date_time_get_day_of_month (now), g_date_time_get_month (now),
+                                 g_date_time_get_year (now));
+  char *time_language = cc_lunar_time_language ();
+  char *text, *weekday, *day;
+
+  if (cc_lunar_is_vietnamese (time_language))
+    {
+      weekday = g_date_time_format (now, "%A");
+      day = cc_vietnamese_day_and_month (today);
+      text = g_strdup_printf ("%s, %s", weekday != NULL ? weekday : "", day);
+      g_free (weekday);
+      g_free (day);
+    }
+  else
+    text = g_date_time_format (now, "%A, %B %-d");
+  gtk_label_set_text (GTK_LABEL (popup->quick_date), text != NULL ? text : "");
+  g_free (text);
+  text = cc_lunar_text (today, g_get_language_names ()[0]);
+  gtk_label_set_text (GTK_LABEL (popup->quick_lunar), text);
+  g_free (text);
+  g_free (time_language);
+  g_date_free (today);
+  g_date_time_unref (now);
+}
+
+/* Under the new CaramOS look's quick settings (cc_look_quick) the card is laid out as its mockups: the header, the
+ * tiles, the sliders, the USB drives, then today and its lunar date; the card stands 8 px from the screen's edge and
+ * from the panel. Otherwise CaramOS's own order: the header, the USB drives, the sliders, the tiles. */
+static void
+apply_look (CcPopup *popup)
+{
+  gboolean quick = cc_look_quick (popup->b->look);
+  GtkWidget *rows[] = { popup->network_row, popup->connections_row, popup->display_row, popup->power_row,
+                        popup->notifications_row };
+  GtkWidget *sliders[] = { popup->volume, popup->mic, popup->brightness, popup->ddc_box };
+  GPtrArray *order;
+
+  cc_card_popup_set_margins (CC_CARD_POPUP (popup), cc_look_popup_edge (popup->b->look),
+                             cc_look_popup_gap (popup->b->look));
+  cc_set_class (GTK_WIDGET (popup), "caramos-cc-quick", quick);
+  if (quick)
+    set_quick_dates (popup);
+  gtk_widget_set_visible (popup->quick_date, quick);
+  gtk_widget_set_visible (popup->quick_lunar, quick);
+  if (popup->quick == (int) quick)
+    return;
+  popup->quick = quick;
+  close_inline (popup); /* it sits under a row that moves */
+  order = g_ptr_array_new ();
+  g_ptr_array_add (order, popup->header);
+  if (!quick)
+    g_ptr_array_add (order, popup->drives);
+  for (guint i = 0; i < G_N_ELEMENTS (sliders) && !quick; i++)
+    g_ptr_array_add (order, sliders[i]);
+  for (guint i = 0; i < G_N_ELEMENTS (rows); i++)
+    g_ptr_array_add (order, rows[i]);
+  for (guint i = 0; i < G_N_ELEMENTS (sliders) && quick; i++)
+    g_ptr_array_add (order, sliders[i]);
+  if (quick)
+    g_ptr_array_add (order, popup->drives);
+  g_ptr_array_add (order, popup->quick_date);
+  g_ptr_array_add (order, popup->quick_lunar);
+  for (guint i = 0; i < order->len; i++)
+    gtk_box_reorder_child (GTK_BOX (popup->card), g_ptr_array_index (order, i), (int) i);
+  g_ptr_array_free (order, TRUE);
 }
 
 static void
@@ -1861,11 +2145,34 @@ build (CcPopup *popup)
   /* The taskbar's middle island in the middle or next to the menu (ticket H-1181). */
   popup->taskbar = cc_tile_new (CC_ICON ("format-justify-center-symbolic"), _("Taskbar"), "", G_CALLBACK (on_taskbar),
                                 NULL, popup);
-  popup->network_row = tile_row (popup, popup->wired, popup->wifi);
-  popup->connections_row = tile_row (popup, popup->vpn, popup->bluetooth);
-  popup->display_row = tile_row (popup, popup->dark, popup->night);
-  popup->power_row = tile_row (popup, popup->power_mode, popup->accent);
-  popup->notifications_row = tile_row (popup, popup->dnd, popup->taskbar);
+  popup->network_row = tile_row (popup);
+  popup->connections_row = tile_row (popup);
+  popup->display_row = tile_row (popup);
+  popup->power_row = tile_row (popup);
+  popup->notifications_row = tile_row (popup);
+  /* The tiles move between the rows (cc-tiles): each has a reference of ours. */
+  popup->tile_gap = g_object_ref_sink (gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0));
+  {
+    GtkWidget *tiles[N_TILES];
+
+    tile_widgets (popup, tiles);
+    for (guint i = 0; i < N_TILES; i++)
+      g_object_ref_sink (tiles[i]);
+  }
+  place_tiles (popup);
+
+  /* The new CaramOS look's quick settings end with today and its lunar date (apply_look shows them). */
+  popup->quick_date = cc_label_new ("", "caramos-cc-quick-date", FALSE);
+  popup->quick_lunar = cc_label_new ("", "caramos-cc-quick-lunar", FALSE);
+  gtk_label_set_line_wrap (GTK_LABEL (popup->quick_lunar), TRUE);
+  gtk_label_set_max_width_chars (GTK_LABEL (popup->quick_lunar), 1);
+  gtk_widget_set_no_show_all (popup->quick_date, TRUE);
+  gtk_widget_set_no_show_all (popup->quick_lunar, TRUE);
+  gtk_box_pack_start (GTK_BOX (popup->card), popup->quick_date, FALSE, FALSE, 0);
+  gtk_box_pack_start (GTK_BOX (popup->card), popup->quick_lunar, FALSE, FALSE, 0);
+  popup->quick = -1;
+  apply_look (popup);
+  g_signal_connect_swapped (popup->b->look, "changed", G_CALLBACK (apply_look), popup);
 
   gtk_widget_show_all (popup->card);
   gtk_widget_hide (popup->brightness);

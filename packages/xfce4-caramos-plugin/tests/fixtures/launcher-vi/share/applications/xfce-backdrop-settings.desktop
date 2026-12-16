@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Desktop
+Name[vi]=Desktop
+Exec=true
+Icon=org.xfce.xfdesktop
+Categories=Settings;X-XFCE-SettingsDialog;

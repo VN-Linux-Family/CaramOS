@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Keyboard
+Name[vi]=Phím và phím tắt
+Exec=true
+Icon=org.xfce.settings.keyboard
+Categories=Settings;X-XFCE-SettingsDialog;

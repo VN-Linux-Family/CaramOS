@@ -1,0 +1,10 @@
+[Xfce Panel]
+Type=X-XFCE-PanelPlugin
+Name=App name (CaramOS)
+Name[vi]=Tên ứng dụng (CaramOS)
+Comment=The name of the app in use, for a top bar as on macOS
+Comment[vi]=Tên ứng dụng đang dùng, cho thanh trên kiểu macOS
+Icon=preferences-system-windows
+X-XFCE-Module=caramos-appname
+X-XFCE-Internal=true
+X-XFCE-API=2.0

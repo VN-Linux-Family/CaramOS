@@ -74,6 +74,17 @@ load_style (CcControlCenter *cc)
   g_free (accent);
 }
 
+/* The indicator hides the notification summary while a card is open, and reads the notifications when the Control
+ * Center's opens. */
+static void
+cards_changed (CcControlCenter *cc)
+{
+  if (cc->indicator != NULL)
+    cc_indicator_set_open_cards (CC_INDICATOR (cc->indicator),
+                                 cc->popup != NULL && gtk_widget_get_visible (GTK_WIDGET (cc->popup)),
+                                 cc->calendar != NULL && gtk_widget_get_visible (GTK_WIDGET (cc->calendar)));
+}
+
 static void
 hide_calendar (CcControlCenter *cc)
 {
@@ -109,6 +120,16 @@ on_calendar_hidden (GtkWidget *calendar, gpointer user_data)
   cc_clock_set_open (CC_CLOCK (user_data), FALSE);
 }
 
+/* The time in the status pill under the new CaramOS look follows the clock's minute. */
+static void
+on_clock_tick (CcClock *clock, gpointer user_data)
+{
+  CcControlCenter *cc = user_data;
+
+  if (cc->indicator != NULL)
+    cc_indicator_update (CC_INDICATOR (cc->indicator));
+}
+
 /* The calendar, never together with the Control Center's popup. */
 static void
 on_clock (CcClock *clock, guint32 time, gpointer user_data)
@@ -123,7 +144,13 @@ on_clock (CcClock *clock, guint32 time, gpointer user_data)
       cc->calendar = cc_calendar_new (cc->b->appearance);
       g_signal_connect (cc->calendar, "show", G_CALLBACK (on_calendar_shown), clock);
       g_signal_connect (cc->calendar, "hide", G_CALLBACK (on_calendar_hidden), clock);
+      g_signal_connect_swapped (cc->calendar, "show", G_CALLBACK (cards_changed), cc);
+      g_signal_connect_swapped (cc->calendar, "hide", G_CALLBACK (cards_changed), cc);
     }
+  /* Under the new CaramOS look the month marks mùng 1 and rằm orange, as its date pill does. */
+  cc_set_class (GTK_WIDGET (cc->calendar), "caramos-cc-look-lunar", cc_look_date_lunar (cc->b->look));
+  cc_card_popup_set_margins (CC_CARD_POPUP (cc->calendar), cc_look_popup_edge (cc->b->look),
+                             cc_look_popup_gap (cc->b->look));
   anchored = cc_clock_anchor (clock, &anchor);
   cc_card_popup_toggle (CC_CARD_POPUP (cc->calendar), anchored ? &anchor : NULL, time);
 }
@@ -204,6 +231,9 @@ on_box_destroyed (GtkWidget *box, gpointer user_data)
   g_clear_object (&cc->copied_files);
   g_signal_handlers_disconnect_by_data (cc->b->appearance, cc);
   g_signal_handlers_disconnect_by_data (cc->b->audio, cc);
+  if (cc->calendar != NULL)
+    g_signal_handlers_disconnect_by_data (cc->calendar, cc);
+  g_signal_handlers_disconnect_by_data (cc->popup, cc);
   destroy_window (cc->calendar);
   destroy_window (cc->popup);
   destroy_window (cc->osd);
@@ -233,6 +263,8 @@ cc_control_center_new (void)
   g_signal_connect_swapped (cc->b->appearance, "changed", G_CALLBACK (load_style), cc);
   load_style (cc);
   cc->popup = cc_popup_new (cc->b);
+  g_signal_connect_swapped (cc->popup, "show", G_CALLBACK (cards_changed), cc);
+  g_signal_connect_swapped (cc->popup, "hide", G_CALLBACK (cards_changed), cc);
 
   cc->actions = g_simple_action_group_new ();
   osd = g_simple_action_new ("osd", G_VARIANT_TYPE_STRING);
@@ -255,8 +287,9 @@ cc_control_center_new (void)
   /* What the taskbar shows in the right island, between the tray and Feedback & Help. */
   cc->box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
   gtk_widget_set_name (cc->box, "caramos-control-center");
-  cc->clock = cc_clock_new (cc->b->panel_clock, on_clock, cc);
+  cc->clock = cc_clock_new (cc->b->panel_clock, cc->b->look, on_clock, cc);
   cc->indicator = cc_indicator_new (cc->b, on_indicator, cc);
+  cc_clock_set_tick_handler (CC_CLOCK (cc->clock), on_clock_tick, cc);
   gtk_box_pack_start (GTK_BOX (cc->box), cc->clock, FALSE, FALSE, 0);
   gtk_box_pack_start (GTK_BOX (cc->box), cc->indicator, FALSE, FALSE, 0);
   gtk_widget_show (cc->box);
@@ -267,6 +300,14 @@ cc_control_center_new (void)
   g_object_set_data (G_OBJECT (cc->box), DATA_KEY, cc);
   g_signal_connect (cc->box, "destroy", G_CALLBACK (on_box_destroyed), cc);
   return cc->box;
+}
+
+void
+cc_control_center_follow_settings (GtkWidget *box, const char *property_base)
+{
+  cc_indicator_follow_settings (CC_INDICATOR (control_center (box)->indicator), property_base);
+  cc_clock_follow_settings (CC_CLOCK (control_center (box)->clock), property_base);
+  cc_popup_follow_settings (control_center (box)->popup, property_base);
 }
 
 CcBackends *

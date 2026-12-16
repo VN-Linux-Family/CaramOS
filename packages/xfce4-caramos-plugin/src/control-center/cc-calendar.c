@@ -259,12 +259,13 @@ calendar_left (CcCardPopup *popup, const GdkRectangle *area, int width)
 {
   GdkRectangle anchor;
   int middle;
+  int edge = cc_card_popup_edge (popup);
 
   if (cc_card_popup_get_anchor (popup, &anchor))
     middle = anchor.x + anchor.width / 2;
   else
-    middle = area->x + area->width - CC_POPUP_EDGE - width / 2;
-  return MAX (area->x + CC_POPUP_EDGE, MIN (middle - width / 2, area->x + area->width - CC_POPUP_EDGE - width));
+    middle = area->x + area->width - edge - width / 2;
+  return MAX (area->x + edge, MIN (middle - width / 2, area->x + area->width - edge - width));
 }
 
 static void

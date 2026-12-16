@@ -35,8 +35,20 @@ typedef void (*CcIndicatorClicked) (CcIndicator *indicator, guint32 time, gpoint
  * it follows. */
 GtkWidget *cc_indicator_new (CcBackends *backends, CcIndicatorClicked on_click, gpointer user_data);
 
-/* Shows the state of the backends now (done by itself on each of their changes). */
+/* Shows the state of the backends now (done by itself on each of their changes). Under the new CaramOS look's date
+ * pill (cc_look_date_lunar) the time comes first: the clock calls this every minute. */
 void cc_indicator_update (CcIndicator *indicator);
+
+/* Follows the settings CaramOS Looks writes for the plugin (cc-status.h): the xfconf properties PROPERTY_BASE/<name>
+ * of xfce4-panel's channel (PROPERTY_BASE is xfce_panel_plugin_get_property_base's "/plugins/plugin-<id>"). Each is a
+ * property of the indicator too; a property taken away goes back to its default, the button as it was before
+ * status-1. Once only; nothing happens without xfconfd. */
+void cc_indicator_follow_settings (CcIndicator *indicator, const char *property_base);
+
+/* Which of the plugin's cards are open: the Control Center's (POPUP) and the calendar. The notification summary
+ * stays hidden while one is open, and opening the Control Center marks the notifications read when the button
+ * counts them. */
+void cc_indicator_set_open_cards (CcIndicator *indicator, gboolean popup, gboolean calendar);
 
 /* The button's rectangle on the screen; FALSE while it has no window. */
 gboolean cc_indicator_anchor (CcIndicator *indicator, GdkRectangle *rect);

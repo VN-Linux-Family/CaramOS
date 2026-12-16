@@ -107,6 +107,10 @@ step_customize() {
             test -f /etc/X11/Xsession.d/61caramos-xfce
             command -v nemo
             test -f /usr/share/applications/caramos-help.desktop
+            # Màn hình nền có "New ▸ Folder" như sách Tin học: xfdesktop4 của PPA CaramOS (packages/xfdesktop4), cài ở
+            # install_xfce_panel_plugins. Khi PPA chưa có gói này, apt-get giữ bản của Ubuntu mà không báo lỗi.
+            dpkg --compare-versions "$(dpkg-query -W -f="\${Version}" xfdesktop4)" ge 4.18.1-1build3+caramos1
+            dpkg --compare-versions "$(dpkg-query -W -f="\${Version}" xfdesktop4-data)" ge 4.18.1-1build3+caramos1
         else
             test -d /usr/share/cinnamon/applets/Cinnamenu@json
             find /usr/share/cinnamon/applets/Cinnamenu@json -name settings-schema.json -print -quit | grep -q .
@@ -120,6 +124,9 @@ step_customize() {
             # the desktop at a theme change (migrations 20261125090000_fcitx5_tray_shows_input_method and
             # 20261209200000_fcitx5_no_freeze_at_theme_change); like fastfetch, a migration that cannot get it only logs.
             dpkg --compare-versions "$(dpkg-query -W -f="\${Version}" fcitx5-modules)" ge 5.1.7-1build3+caramos2
+            # No firmware list download in the background, as on the Xfce edition (migration
+            # 20261215150000_cinnamon_no_firmware_refresh).
+            if systemctl is-enabled --quiet fwupd-refresh.timer; then echo "fwupd-refresh.timer is enabled" >&2; exit 1; fi
         fi
         date -u +"%Y-%m-%dT%H:%M:%SZ" > /etc/caramos-customized
     '

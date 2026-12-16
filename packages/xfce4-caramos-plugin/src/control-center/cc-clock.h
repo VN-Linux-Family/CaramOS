@@ -18,6 +18,7 @@
 
 #include <gtk/gtk.h>
 
+#include "cc-look.h"
 #include "cc-panelclock.h"
 
 G_BEGIN_DECLS
@@ -26,14 +27,27 @@ G_BEGIN_DECLS
 G_DECLARE_FINAL_TYPE (CcClock, cc_clock, CC, CLOCK, GtkButton)
 
 typedef void (*CcClockClicked) (CcClock *clock, guint32 time, gpointer user_data);
+typedef void (*CcClockTicked) (CcClock *clock, gpointer user_data);
 
-/* ON_CLICK is called on each button release (TIME is the event's). The clock keeps a reference to PANEL_CLOCK. */
-GtkWidget *cc_clock_new (CcPanelClock *panel_clock, CcClockClicked on_click, gpointer user_data);
+/* ON_CLICK is called on each button release (TIME is the event's). The clock keeps a reference to PANEL_CLOCK and
+ * LOOK (NULL: none; without PANEL_CLOCK it always shows, as the CaramOS clock of cc-clockitem.h does): under a look whose clock is "date-lunar" it shows the date pill (cc_look_date_pill_markup) in
+ * place of the time; its tooltip stays the same. */
+GtkWidget *cc_clock_new (CcPanelClock *panel_clock, CcLook *look, CcClockClicked on_click, gpointer user_data);
+
+/* Follows the clock settings CaramOS Looks writes for the plugin (clock-format, clock-lunar, clock-seconds;
+ * cc-status.h, cc-settings.h): PROPERTY_BASE is "/plugins/plugin-<id>". clock-format or clock-lunar make the text
+ * (also in place of the look's date pill: the time in the status button still follows the look); a property taken
+ * away goes back to its default. Once only. */
+void cc_clock_follow_settings (CcClock *clock, const char *property_base);
+
+/* ON_TICK is called after each update (every minute, after waking up, when the look changes). */
+void cc_clock_set_tick_handler (CcClock *clock, CcClockTicked on_tick, gpointer user_data);
 
 /* Sets the text and tooltip for now (done by itself every minute and after the computer wakes up). */
 void cc_clock_update (CcClock *clock);
 
-/* While the calendar is open the clock keeps its round patch (#clock-button:checked in panel-islands.css). */
+/* While the calendar is open the clock keeps its round patch (#clock-button:checked in panel-islands.css) and has no
+ * tooltip. */
 void cc_clock_set_open (CcClock *clock, gboolean open);
 
 /* The button's rectangle on the screen; FALSE while it has no window. */

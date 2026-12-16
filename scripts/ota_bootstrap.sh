@@ -149,13 +149,18 @@ PY
 
 # Bản Xfce: hai plugin thanh tác vụ do CaramOS dựng và đưa lên PPA. Docklike (xfce4-docklike-plugin) là đảo giữa:
 # Ubuntu 24.04 không có gói này. xfce4-caramos-plugin là chỗ của Control Center (của caramos-ota) ở đảo phải.
+# xfdesktop4 và xfdesktop4-data: màn hình nền của Ubuntu dựng lại với bản vá "New ▸ Folder" (packages/xfdesktop4);
+# bản +caramos cao hơn bản của Ubuntu có sẵn trong ISO Mint, nên apt-get install nâng nó lên bản của PPA.
 # Nguồn PPA vào ISO cùng caramos-ota, nên bước này chạy sau.
-# Có .deb dựng sẵn (make -C packages/<gói> deb) thì cài bản đó, để dựng thử trước khi gói lên PPA.
+# Có .deb dựng sẵn (make -C packages/<thư mục> deb) thì cài bản đó, để dựng thử trước khi gói lên PPA.
 install_xfce_panel_plugins() {
-    local name deb
+    local entry dir name arch deb
     local -a local_debs=() from_ppa=()
-    for name in xfce4-docklike-plugin xfce4-caramos-plugin; do
-        deb="$(find "$SCRIPT_DIR/packages/$name/build" -maxdepth 1 -type f -name "${name}_*_amd64.deb" \
+    # <thư mục trong packages/>:<gói>:<kiến trúc trong tên .deb>
+    for entry in xfce4-docklike-plugin:xfce4-docklike-plugin:amd64 xfce4-caramos-plugin:xfce4-caramos-plugin:amd64 \
+        xfdesktop4:xfdesktop4:amd64 xfdesktop4:xfdesktop4-data:all; do
+        IFS=: read -r dir name arch <<<"$entry"
+        deb="$(find "$SCRIPT_DIR/packages/$dir/build" -maxdepth 1 -type f -name "${name}_*_${arch}.deb" \
             2>/dev/null | sort | tail -n 1)"
         if [ -n "$deb" ]; then
             info "  → Cài $name từ $deb..."
@@ -184,7 +189,12 @@ CHROOT
     # xfce4-panel.xml của ISO có plugin Hiện màn hình nền (caramos-show-desktop, xfce4-caramos-plugin từ 1.1.0).
     chroot "$WORK_DIR/squashfs" test -f /usr/share/xfce4/panel/plugins/caramos-show-desktop.desktop \
         || error "xfce4-caramos-plugin cũ hơn 1.1.0: thanh tác vụ bản Xfce sẽ báo thiếu plugin Hiện màn hình nền."
-    ok "Đã cài Docklike và Control Center của CaramOS cho thanh tác vụ."
+    # Khi PPA chưa có xfdesktop4 của CaramOS, apt-get giữ bản của Ubuntu mà không báo lỗi: kiểm tra phiên bản.
+    chroot "$WORK_DIR/squashfs" /bin/bash -c 'for p in xfdesktop4 xfdesktop4-data; do
+            dpkg --compare-versions "$(dpkg-query -W -f="\${Version}" "$p")" ge 4.18.1-1build3+caramos1 || exit 1
+        done' \
+        || error "xfdesktop4 vẫn là bản của Ubuntu: màn hình nền bản Xfce sẽ không có New ▸ Folder. Đưa packages/xfdesktop4 lên PPA (make -C packages/xfdesktop4 source upload) hoặc dựng .deb (make -C packages/xfdesktop4 deb)."
+    ok "Đã cài Docklike, Control Center của CaramOS cho thanh tác vụ và màn hình nền có New ▸ Folder."
 }
 
 step_ota_bootstrap() {

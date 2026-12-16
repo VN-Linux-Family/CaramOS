@@ -1,2 +1,6 @@
 # Text drawing (GTK, Pango) loads fontconfig, which keeps its font cache until the process ends: not ours.
 leak:libfontconfig
+# garcon 4.18 loses some GFile objects of the menu items it reads (launcher tests): inside garcon_menu_load, not ours.
+leak:garcon_menu_load
+# GTK's accessibility bridge keeps its D-Bus connection to the end.
+leak:atk_bridge_adaptor_init

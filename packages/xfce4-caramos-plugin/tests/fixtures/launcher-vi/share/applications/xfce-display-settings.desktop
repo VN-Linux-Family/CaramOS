@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Display
+Comment=Configure screen settings and layout
+Exec=true
+Icon=org.xfce.settings.display
+Categories=Settings;X-XFCE-SettingsDialog;
+Keywords=screen;monitor;

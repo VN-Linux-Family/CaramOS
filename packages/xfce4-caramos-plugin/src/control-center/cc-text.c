@@ -478,6 +478,9 @@ cc_accent_for_theme (const char *gtk_theme)
 
   if (g_str_has_prefix (name, "cinnamon-delight"))
     key = "orange";
+  /* The new CaramOS look's themes: its quick settings are green. */
+  else if (g_str_has_prefix (name, "caramos-light") || g_str_has_prefix (name, "caramos-dark"))
+    key = "green";
   else
     {
       for (guint i = 0; i < G_N_ELEMENTS (ACCENT_WORDS) && key == NULL; i++)

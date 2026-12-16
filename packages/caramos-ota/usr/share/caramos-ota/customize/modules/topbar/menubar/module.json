@@ -388,6 +388,7 @@
       "floating": "bar"
     },
     "css": "xfce.css",
+    "clock_bold": false,
     "strip": {
       "when": "style == 'floating'",
       "svg": "strip.svg.in",

@@ -610,6 +610,7 @@
       "color": "#f9a825"
     },
     "css": "xfce.css",
+    "clock_bold": false,
     "strip": {
       "when": "style == 'shelf' and float",
       "svg": "strip.svg.in",

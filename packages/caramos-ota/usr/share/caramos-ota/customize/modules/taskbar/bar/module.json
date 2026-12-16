@@ -496,6 +496,7 @@
     "panel": "bar",
     "background": "theme",
     "css": "xfce.css",
+    "clock_bold": false,
     "strip": {
       "when": "float or glass != 'none'",
       "svg": "bar.svg.in",

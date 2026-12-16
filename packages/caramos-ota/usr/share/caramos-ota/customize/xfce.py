@@ -823,6 +823,7 @@ def apply(look, orig):
         caramos_panels(orig.get("pins"), start)
     write_clock(look.get("clock"))
     write_status_time(look.get("status-time"))
+    write_clock_bold(look.get("clock-bold"))
     write_launcher(look.get("launcher-options"), start)
     if write_start_label(look.get("start-label"), start) and live() and panel_running():
         stop_panel()
@@ -978,6 +979,16 @@ def write_status_time(value):
     at = f"/plugins/plugin-{engine.XFCE_ITEMS['control-center']}/status-time"
     if value:
         put(PANEL, at, "string", value)
+    elif at in props(PANEL, at.rsplit("/", 1)[0]):
+        reset(PANEL, at)
+
+
+def write_clock_bold(value):
+    """The Control Center's "clock-bold" (engine.xfce_clock_bold): False, or None for the plugin's own (unset: bold)."""
+    import engine
+    at = f"/plugins/plugin-{engine.XFCE_ITEMS['control-center']}/clock-bold"
+    if value is False:
+        put(PANEL, at, "bool", False)
     elif at in props(PANEL, at.rsplit("/", 1)[0]):
         reset(PANEL, at)
 
@@ -1222,18 +1233,18 @@ def fitted(panels, dock):
 
 
 def screen_width():
-    """The primary monitor's width in px, None without a display (before the desktop starts, in tests)."""
-    try:
-        import gi
-        gi.require_version("Gdk", "3.0")
-        from gi.repository import Gdk
-        if not Gdk.init_check([])[0]:
-            return None
-        display = Gdk.Display.get_default()
-        monitor = display and (display.get_primary_monitor() or display.get_monitor(0))
-        return monitor.get_geometry().width if monitor else None
-    except (ImportError, ValueError, TypeError, AttributeError):
+    """The primary monitor's width in px (xrandr: the first monitor when none is primary), None without a display
+    (before the desktop starts, in tests). Asked of xrandr, never of GDK in this process: GDK 3 there would keep GTK 4
+    (CaramOS Looks' window, the tests) from loading after it."""
+    if not os.environ.get("DISPLAY"):
         return None
+    try:
+        out = subprocess.run(["xrandr", "--query"], capture_output=True, text=True, timeout=5).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    found = re.findall(r"^\S+ connected( primary)? (\d+)x\d+\+\d+\+\d+", out, re.M)
+    pick = next((w for primary, w in found if primary), found[0][1] if found else None)
+    return int(pick) if pick else None
 
 
 def live():

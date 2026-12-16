@@ -198,6 +198,7 @@
 #caramos-cc-indicator label,
 #clock-button label {
   color: @{ TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff') }@;
+  font-weight: normal;  /* as on Cinnamon; the plugin's bold goes with "clock-bold" false (engine.xfce_clock_bold) */
 }
 /*@end@*/
 

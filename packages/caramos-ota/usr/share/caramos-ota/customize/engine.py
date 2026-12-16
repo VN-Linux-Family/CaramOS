@@ -1417,6 +1417,16 @@ def xfce_status_time(mods, sel):
     return "keep" if centred else None
 
 
+def xfce_clock_bold(mods, sel):
+    """The Control Center's "clock-bold" (cc-clock-bold): False when the bar holding the clock has "clock_bold": false
+    in its module's "xfce" (its time is not bold on Cinnamon, the module's xfce.css gives the weight). None otherwise:
+    the plugin's bold time (CaramOS cổ điển), as with a plugin without cc-clock-bold."""
+    if "cc-clock-bold" not in plugin_features():
+        return None
+    m = next((m for _, m, _, lay in bars(mods, sel) if any("clock" in z for z in lay.values())), None)
+    return False if m and m.get("xfce", {}).get("clock_bold") is False else None
+
+
 # The Control Center's own clock on Xfce (cc_time_label): "Thứ tư 10:09, 23 tháng 12".
 CLOCK_CARAMOS = {"vi": "%A %H:%M, %-d tháng %-m", "en": "%A %H:%M, %-d %B"}
 
@@ -2543,6 +2553,7 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
             "strips": bool(xfce_strips(mods, sel, variant, panels)),
             "clock": xfce_clock(sel),
             "status-time": xfce_status_time(mods, sel),
+            "clock-bold": xfce_clock_bold(mods, sel),
             # "Ẩn thanh tiêu đề khi phóng to": xfwm4's titleless_maximize, with caramos-appname's buttons (appname-2)
             **({"titleless": True} if "appname-2" in plugin_features() and max_titleless(mods, sel) else {}),
             # The pager shows the workspaces' names: "Số" names them; caramos-workspaces draws its numbers itself.

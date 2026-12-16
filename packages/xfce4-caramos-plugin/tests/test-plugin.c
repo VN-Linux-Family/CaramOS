@@ -30,6 +30,7 @@
 #include <xfconf/xfconf.h>
 
 #include "cc-clockitem.h"
+#include "cc-today.h"
 #include "cc-control-center.h"
 #include "cc-dbus.h"
 #include "cc-drives.h"
@@ -1552,6 +1553,113 @@ body_tiles_settings (void)
   stop_bus ();
 }
 
+/* today-1: "Hôm nay" follows its lunar and weekday settings under its own plugin id, on the same widgets; a click
+ * opens the calendar on it and a second closes it. */
+static void
+body_today_item (void)
+{
+  GtkWidget *window, *today, *day, *lunar, *moon;
+  char *full;
+
+  start_bus (TRUE);
+  g_assert_true (xfconf_init (NULL));
+  window = gtk_window_new (GTK_WINDOW_TOPLEVEL);
+  today = cc_today_new ();
+  cc_today_follow_settings (CC_TODAY (today), "/plugins/plugin-31");
+  gtk_container_add (GTK_CONTAINER (window), today);
+  gtk_widget_show (window);
+  pump (300);
+  g_assert_cmpstr (gtk_widget_get_name (today), ==, "caramos-today");
+  day = cc_today_day_label (CC_TODAY (today));
+  lunar = cc_today_lunar_label (CC_TODAY (today));
+  moon = cc_today_moon (CC_TODAY (today));
+  g_assert_cmpstr (gtk_widget_get_name (day), ==, "caramos-today-day");
+  g_assert_cmpstr (gtk_widget_get_name (lunar), ==, "caramos-today-lunar");
+  g_assert_cmpstr (gtk_widget_get_name (moon), ==, "caramos-today-moon");
+  g_assert_true (gtk_widget_get_mapped (moon));
+  g_assert_cmpint (gtk_widget_get_allocated_width (moon), ==, 22);
+  /* Defaults: the weekday in full, the lunar line shown; the full lunar date as the tooltip. */
+  g_assert_true (gtk_widget_get_visible (lunar));
+  g_assert_cmpint (strlen (gtk_label_get_text (GTK_LABEL (lunar))), >, 3);
+  full = g_strdup (gtk_label_get_text (GTK_LABEL (day)));
+  g_assert_nonnull (strchr (full, ','));
+  {
+    char *tip = gtk_widget_get_tooltip_text (today);
+
+    g_assert_nonnull (strstr (tip, ":")); /* "Âm lịch: ..." / "Lunar calendar: ..." */
+    g_free (tip);
+  }
+
+  /* lunar = false: the line hides, the moon and the same widgets stay. */
+  xq ("-c", "xfce4-panel", "-p", "/plugins/plugin-31/lunar", "-n", "-t", "bool", "-s", "false", NULL);
+  g_assert_true (WAIT (!gtk_widget_get_visible (lunar)));
+  g_assert_true (cc_today_lunar_label (CC_TODAY (today)) == lunar);
+  g_assert_true (gtk_widget_get_mapped (moon));
+  /* weekday = short: a shorter weekday, the same date after the comma. */
+  xq ("-c", "xfce4-panel", "-p", "/plugins/plugin-31/weekday", "-n", "-t", "string", "-s", "short", NULL);
+  g_assert_true (WAIT (strlen (gtk_label_get_text (GTK_LABEL (day))) < strlen (full)));
+  g_assert_cmpstr (strchr (gtk_label_get_text (GTK_LABEL (day)), ','), ==, strchr (full, ','));
+  /* An unknown word: full. */
+  xq ("-c", "xfce4-panel", "-p", "/plugins/plugin-31/weekday", "-n", "-t", "string", "-s", "abc", NULL);
+  g_assert_true (WAIT (g_strcmp0 (gtk_label_get_text (GTK_LABEL (day)), full) == 0));
+  /* Taken away: back to the defaults. */
+  xq ("-c", "xfce4-panel", "-p", "/plugins/plugin-31/lunar", "-r", NULL);
+  xq ("-c", "xfce4-panel", "-p", "/plugins/plugin-31/weekday", "-r", NULL);
+  g_assert_true (WAIT (gtk_widget_get_visible (lunar)));
+  g_assert_cmpstr (gtk_label_get_text (GTK_LABEL (day)), ==, full);
+  g_assert_true (cc_today_day_label (CC_TODAY (today)) == day);
+
+  /* Waking up (logind's PrepareForSleep false, here on the test bus, which is the system bus too): the date again at
+   * once, not at the next minute. */
+  {
+    GDBusConnection *bus = g_bus_get_sync (G_BUS_TYPE_SYSTEM, NULL, NULL);
+    guint owner = g_bus_own_name_on_connection (bus, "org.freedesktop.login1", G_BUS_NAME_OWNER_FLAGS_NONE, NULL,
+                                                NULL, NULL, NULL);
+    gboolean redone = FALSE;
+
+    pump (200);
+    gtk_label_set_text (GTK_LABEL (day), "x");
+    for (int i = 0; i < 50 && !redone; i++)
+      {
+        g_dbus_connection_emit_signal (bus, NULL, "/org/freedesktop/login1", "org.freedesktop.login1.Manager",
+                                       "PrepareForSleep", g_variant_new ("(b)", FALSE), NULL);
+        pump (100);
+        redone = g_strcmp0 (gtk_label_get_text (GTK_LABEL (day)), full) == 0;
+      }
+    g_assert_true (redone);
+    /* Going to sleep changes nothing. */
+    gtk_label_set_text (GTK_LABEL (day), "x");
+    g_dbus_connection_emit_signal (bus, NULL, "/org/freedesktop/login1", "org.freedesktop.login1.Manager",
+                                   "PrepareForSleep", g_variant_new ("(b)", TRUE), NULL);
+    pump (300);
+    g_assert_cmpstr (gtk_label_get_text (GTK_LABEL (day)), ==, "x");
+    g_bus_unown_name (owner);
+    g_object_unref (bus);
+  }
+  xq ("-c", "xfce4-panel", "-p", "/plugins/plugin-31/lunar", "-n", "-t", "bool", "-s", "true", NULL);
+  g_assert_true (WAIT (g_strcmp0 (gtk_label_get_text (GTK_LABEL (day)), full) == 0));
+  xq ("-c", "xfce4-panel", "-p", "/plugins/plugin-31/lunar", "-r", NULL);
+
+  /* A click opens the calendar on it; a second closes it. */
+  g_assert_null (cc_today_calendar (CC_TODAY (today)));
+  release_on (today);
+  g_assert_nonnull (cc_today_calendar (CC_TODAY (today)));
+  g_assert_true (gtk_widget_get_visible (cc_today_calendar (CC_TODAY (today))));
+  g_assert_true (gtk_widget_get_state_flags (today) & GTK_STATE_FLAG_CHECKED);
+  g_assert_false (gtk_widget_get_has_tooltip (today));
+  pump (350);
+  release_on (today);
+  g_assert_false (gtk_widget_get_visible (cc_today_calendar (CC_TODAY (today))));
+  g_assert_false (gtk_widget_get_state_flags (today) & GTK_STATE_FLAG_CHECKED);
+  g_assert_true (gtk_widget_get_has_tooltip (today));
+
+  g_free (full);
+  gtk_widget_destroy (window);
+  pump (300);
+  xfconf_shutdown ();
+  stop_bus ();
+}
+
 /* Whether the calendar (CLOCK) or the Control Center's popup is shown. */
 static gboolean
 card_shown (GtkWidget *box, gboolean clock)
@@ -1869,6 +1977,7 @@ main (int argc, char **argv)
   g_test_add_data_func ("/plugin/clock-settings", body_clock_settings, in_subprocess_with_xfconfd);
   g_test_add_data_func ("/plugin/clock-item", body_clock_item, in_subprocess_with_xfconfd);
   g_test_add_data_func ("/plugin/tiles-settings", body_tiles_settings, in_subprocess_with_xfconfd);
+  g_test_add_data_func ("/plugin/today-item", body_today_item, in_subprocess_with_xfconfd);
 #else
   g_test_add_data_func ("/plugin/construct-twice-frees-all", body_construct_twice_frees_all, in_subprocess);
   g_test_add_data_func ("/plugin/waits-for-old-owner", body_waits_for_old_owner, in_subprocess);

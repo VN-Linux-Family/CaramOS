@@ -155,7 +155,7 @@ tính GObject của `CcIndicator`, nối bằng `xfconf_g_property_bind` (`src/c
   hiện sau nó.
 - Mở bảng Control Center là đã đọc hết thông báo (`MarkAllRead`), khi nút đang đếm: bảng chưa có danh sách thông báo.
   Cửa sổ nổi (`notify-summary`) là một thẻ nhỏ như bảng, không giữ chuột và bàn phím; bấm vào thì mở bảng.
-- Tệp `/usr/share/xfce4-caramos-plugin/features` liệt kê các tính năng (`status-1`, `clock-1`, `launcher-1`, `appname-1`, `clock-2`, `status-2`, `launcher-sidebar-fix`, `cc-tiles`...), để CaramOS Looks biết bản này
+- Tệp `/usr/share/xfce4-caramos-plugin/features` liệt kê các tính năng (`status-1`, `clock-1`, `launcher-1`, `appname-1`, `clock-2`, `status-2`, `launcher-sidebar-fix`, `cc-tiles`, `today-1`...), để CaramOS Looks biết bản này
   nhận được gì.
 
 ### Nút trạng thái thành nhiều viên (`status-2`)
@@ -237,6 +237,32 @@ tên plugin là `caramos-clock`.
 - Không đặt `caramos-clock` thì không có gì đổi.
 - Nút ở nửa trên màn hình (thanh trên) thì lịch và bảng của Control Center mở xuống dưới nút
   (`cc_card_popup_top`); lịch đang mở thì đồng hồ không có tooltip.
+
+### Hôm nay (`caramos-today`, `today-1`)
+
+Từ bản 2.11.0. Đây là ô "Hôm nay" ở đầu thanh kiểu Windows, theo đặc tả `docs/xfce-plugin-spec-today.md` của
+caramos-looks và giống applet `caramos-today@caramos` trên Cinnamon. Như `caramos-clock`, plugin nằm trong thư viện
+của Control Center (`caramos-today.desktop`, `src/control-center/cc-today.c`). Plugin không cố định id: CaramOS Looks
+tự chọn id khi thêm nó vào thanh.
+
+- Nút `#caramos-today` (lớp `caramos-cc-today`) có:
+  - hình trăng `#caramos-today-moon`, 22 px, vẽ bằng cairo theo ngày âm;
+  - cách 9 px là hai dòng: `#caramos-today-day` ("Thứ Tư, 16/12", 9pt) và `#caramos-today-lunar` ("8/11 âm lịch",
+    "Mùng 1 tháng Giêng", "Rằm tháng Chạp", 8.5pt).
+  - Phiên tiếng Việt viết tiếng Việt, ngôn ngữ khác viết tiếng Anh ("Wednesday, 16 Dec", "Lunar month 11, day 8").
+  - Plugin không tô màu chữ: CaramOS Looks đặt màu bằng CSS.
+- Trỏ chuột vào thì hiện ngày âm đầy đủ. Bấm vào thì mở lịch có ngày âm neo vào nút, bấm lần nữa thì đóng. Lịch đang mở
+  thì nút ở trạng thái `:checked`. Khi trỏ chuột và khi lịch mở, nút có một mảng tròn nhạt như nút Start
+  (`style.css`); CaramOS Looks đổi được bằng CSS.
+- Thiết lập dưới `/plugins/plugin-<id>/` của chính plugin này:
+
+  | Thuộc tính | Kiểu | Giá trị | Mặc định |
+  |---|---|---|---|
+  | `lunar` | bool | hiện dòng ngày âm (hình trăng luôn còn) | `true` |
+  | `weekday` | string | `full` ("Thứ Tư"), `short` ("T4"); giá trị lạ là `full` | `full` |
+
+  Đổi thì ô đổi ngay, vẫn là các widget cũ. Gỡ thuộc tính thì về mặc định.
+- Ô kiểm ngày mỗi phút và ngay khi máy thức dậy (`PrepareForSleep`), chỉ vẽ lại khi ngày đổi.
 
 ## Tên ứng dụng trên thanh trên (`caramos-appname`, `appname-1`)
 

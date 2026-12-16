@@ -16,6 +16,7 @@
 
 #include "cc-lunar.h"
 #include "cc-month.h"
+#include "cc-today.h"
 #include "test-helpers.h"
 
 static GDate *
@@ -249,6 +250,126 @@ test_week_start (void)
   g_object_unref (parser);
 }
 
+/* today-1 (docs/xfce-plugin-spec-today.md, section 4): the two lines of "Hôm nay", as the Cinnamon applet writes them. */
+static void
+expect_today (const char *iso, const char *weekday, const char *language, const char *want_day, const char *want_lunar)
+{
+  int y, m, d;
+  GDateTime *now;
+  char *day, *lunar;
+
+  g_assert_cmpint (sscanf (iso, "%d-%d-%d", &y, &m, &d), ==, 3);
+  now = g_date_time_new_local (y, m, d, 10, 0, 0);
+  cc_today_texts (now, weekday, language, &day, &lunar, NULL);
+  g_assert_cmpstr (day, ==, want_day);
+  g_assert_cmpstr (lunar, ==, want_lunar);
+  g_free (day);
+  g_free (lunar);
+  g_date_time_unref (now);
+}
+
+static void
+test_today_texts (void)
+{
+  int lunar_day = 0;
+  GDateTime *now = g_date_time_new_local (2026, 12, 16, 0, 1, 0);
+  char *day, *lunar;
+
+  expect_today ("2026-12-16", NULL, "vi_VN", "Thứ Tư, 16/12", "8/11 âm lịch");
+  expect_today ("2026-12-16", "full", "vi", "Thứ Tư, 16/12", "8/11 âm lịch");
+  expect_today ("2026-12-16", "short", "vi_VN.UTF-8", "T4, 16/12", "8/11 âm lịch");
+  expect_today ("2026-12-16", "abc", "vi_VN", "Thứ Tư, 16/12", "8/11 âm lịch"); /* unknown: full */
+  expect_today ("2026-12-13", "full", "vi_VN", "Chủ nhật, 13/12", "5/11 âm lịch");
+  expect_today ("2026-12-13", "short", "vi_VN", "CN, 13/12", "5/11 âm lịch");
+  /* Mùng 1 and rằm by name; tháng Giêng and tháng Chạp. */
+  expect_today ("2027-02-06", "full", "vi_VN", "Thứ Bảy, 6/2", "Mùng 1 tháng Giêng");
+  expect_today ("2027-02-20", "full", "vi_VN", "Thứ Bảy, 20/2", "Rằm tháng Giêng");
+  expect_today ("2027-01-08", "full", "vi_VN", "Thứ Sáu, 8/1", "Mùng 1 tháng Chạp");
+  expect_today ("2027-01-22", "short", "vi_VN", "T6, 22/1", "Rằm tháng Chạp");
+  /* The leap sixth month of 2025. */
+  expect_today ("2025-07-25", "full", "vi_VN", "Thứ Sáu, 25/7", "Mùng 1 tháng 6 nhuận");
+  expect_today ("2025-07-29", "full", "vi_VN", "Thứ Ba, 29/7", "5/6 nhuận âm lịch");
+  /* Any other language: English, the month by name. */
+  expect_today ("2026-12-16", "full", "en_US", "Wednesday, 16 Dec", "Lunar month 11, day 8");
+  expect_today ("2026-12-16", "short", "C", "Wed, 16 Dec", "Lunar month 11, day 8");
+  expect_today ("2026-12-13", "short", NULL, "Sun, 13 Dec", "Lunar month 11, day 5");
+  expect_today ("2027-02-06", "full", "en_GB", "Saturday, 6 Feb", "Lunar month 1 begins");
+  expect_today ("2027-01-22", "full", "en_GB", "Friday, 22 Jan", "Full moon, lunar month 12");
+  expect_today ("2025-07-25", "full", "de_DE", "Friday, 25 Jul", "Lunar month 6 (leap) begins");
+  expect_today ("2025-07-29", "full", "en_US", "Tuesday, 29 Jul", "Lunar month 6 (leap), day 5");
+
+  cc_today_texts (now, "full", "vi_VN", &day, &lunar, &lunar_day);
+  g_assert_cmpint (lunar_day, ==, 8);
+  g_free (day);
+  g_free (lunar);
+  g_date_time_unref (now);
+}
+
+static void
+test_today_moon_phase (void)
+{
+  g_assert_cmpfloat (cc_today_moon_phase (1), ==, 0);
+  g_assert_cmpfloat_with_epsilon (cc_today_moon_phase (15), 0.474, 0.001);
+  g_assert_cmpfloat_with_epsilon (cc_today_moon_phase (30), 0.982, 0.001);
+  g_assert_cmpfloat (cc_today_moon_phase (0), ==, 0); /* no day yet: the new moon */
+}
+
+/* The pixel at X, Y of a 22 x 22 moon drawn on white: 'L' lit (warm yellow), 'D' dark (night blue), 'W' the white
+ * left as it was. */
+static char
+moon_pixel (int lunar_day, int x, int y)
+{
+  cairo_surface_t *surface = cairo_image_surface_create (CAIRO_FORMAT_RGB24, 22, 22);
+  cairo_t *cr = cairo_create (surface);
+  guint32 pixel;
+  int r, g, b;
+
+  cairo_set_source_rgb (cr, 1, 1, 1);
+  cairo_paint (cr);
+  cc_today_draw_moon (cr, 22, 22, lunar_day);
+  cairo_destroy (cr);
+  cairo_surface_flush (surface);
+  pixel = ((guint32 *) (gpointer) cairo_image_surface_get_data (surface))[y * cairo_image_surface_get_stride (surface) / 4 + x];
+  cairo_surface_destroy (surface);
+  r = (pixel >> 16) & 0xff;
+  g = (pixel >> 8) & 0xff;
+  b = pixel & 0xff;
+  if (r > 240 && g > 240 && b > 240)
+    return 'W';
+  if (r > 200 && g > 160 && b < 140)
+    return 'L';
+  if (r < 100 && g < 110 && b < 140)
+    return 'D';
+  return '?';
+}
+
+static void
+test_today_moon_drawing (void)
+{
+  /* Mùng 1: all dark; rằm: all lit. */
+  g_assert_cmpint (moon_pixel (1, 11, 11), ==, 'D');
+  g_assert_cmpint (moon_pixel (1, 6, 11), ==, 'D');
+  g_assert_cmpint (moon_pixel (1, 16, 11), ==, 'D');
+  g_assert_cmpint (moon_pixel (15, 11, 11), ==, 'L');
+  g_assert_cmpint (moon_pixel (15, 6, 11), ==, 'L');
+  g_assert_cmpint (moon_pixel (15, 16, 11), ==, 'L');
+  /* Waxing (day 5, a crescent): lit on the right only; waning (day 25): on the left only. */
+  g_assert_cmpint (moon_pixel (5, 18, 11), ==, 'L');
+  g_assert_cmpint (moon_pixel (5, 11, 11), ==, 'D');
+  g_assert_cmpint (moon_pixel (5, 4, 11), ==, 'D');
+  g_assert_cmpint (moon_pixel (25, 4, 11), ==, 'L');
+  g_assert_cmpint (moon_pixel (25, 18, 11), ==, 'D');
+  /* Past the first quarter (day 11, gibbous): the middle lit, the left edge dark. */
+  g_assert_cmpint (moon_pixel (11, 11, 11), ==, 'L');
+  g_assert_cmpint (moon_pixel (11, 4, 11), ==, 'D');
+  /* The crescent's SOURCE stays inside the moon: the corners keep what was under it. */
+  for (int day = 1; day <= 30; day++)
+    {
+      g_assert_cmpint (moon_pixel (day, 0, 0), ==, 'W');
+      g_assert_cmpint (moon_pixel (day, 21, 21), ==, 'W');
+    }
+}
+
 int
 main (int argc, char **argv)
 {
@@ -257,6 +378,9 @@ main (int argc, char **argv)
   g_test_add_func ("/lunar/year-names", test_year_names);
   g_test_add_func ("/lunar/texts-vi-en", test_texts_vi_en);
   g_test_add_func ("/lunar/language", test_language);
+  g_test_add_func ("/today/texts", test_today_texts);
+  g_test_add_func ("/today/moon-phase", test_today_moon_phase);
+  g_test_add_func ("/today/moon-drawing", test_today_moon_drawing);
   g_test_add_func ("/month/days", test_month_days);
   g_test_add_func ("/month/shifted-wraps", test_shifted_wraps);
   g_test_add_func ("/month/week-start", test_week_start);

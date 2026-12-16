@@ -1,0 +1,1 @@
+{"preset": "win11", "variant": "light", "modules": {"control-center": {"use": "win11"}, "clock": {"format": "time-date"}}}

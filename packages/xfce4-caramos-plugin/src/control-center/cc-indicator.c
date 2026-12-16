@@ -28,9 +28,10 @@ struct _CcIndicator
   CcBatteryBackend *battery;
   CcNotifications *notifications;
   CcDrivesBackend *drives;
+  CcLook *look;
   CcIndicatorClicked on_click;
   gpointer user_data;
-  GtkWidget *network_icon, *vpn_icon, *mic, *volume, *quiet, *usb;
+  GtkWidget *time, *network_icon, *vpn_icon, *mic, *volume, *quiet, *usb;
   GtkWidget *battery_box, *battery_icon, *battery_label;
 };
 
@@ -56,7 +57,20 @@ cc_indicator_update (CcIndicator *indicator)
   const CcBattery *battery = cc_battery_backend_battery (indicator->battery);
   GPtrArray *drives = cc_drives_backend_drives (indicator->drives);
   GString *lines = g_string_new (_("CaramOS Control Center"));
+  gboolean time_shown = cc_look_date_lunar (indicator->look);
   char *text;
+
+  /* The new CaramOS look's clock is the date pill: the time starts the status pill (the clock's minute updates it). */
+  gtk_widget_set_visible (indicator->time, time_shown);
+  if (time_shown)
+    {
+      GDateTime *now = g_date_time_new_now_local ();
+
+      text = g_date_time_format (now, "%H:%M");
+      gtk_label_set_text (GTK_LABEL (indicator->time), text != NULL ? text : "");
+      g_free (text);
+      g_date_time_unref (now);
+    }
 
   cc_icon_set (indicator->network_icon,
                CC_ICON (*kind == '\0'                       ? "network-offline-symbolic"
@@ -160,6 +174,7 @@ cc_indicator_dispose (GObject *object)
   drop (indicator, (gpointer *) &indicator->battery);
   drop (indicator, (gpointer *) &indicator->notifications);
   drop (indicator, (gpointer *) &indicator->drives);
+  drop (indicator, (gpointer *) &indicator->look);
   G_OBJECT_CLASS (cc_indicator_parent_class)->dispose (object);
 }
 
@@ -173,7 +188,7 @@ static void
 cc_indicator_init (CcIndicator *indicator)
 {
   GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 8);
-  GtkWidget *children[7];
+  GtkWidget *children[8];
   AtkObject *accessible;
 
   gtk_widget_set_name (GTK_WIDGET (indicator), "caramos-cc-indicator");
@@ -182,6 +197,8 @@ cc_indicator_init (CcIndicator *indicator)
   accessible = gtk_widget_get_accessible (GTK_WIDGET (indicator));
   if (accessible != NULL)
     atk_object_set_name (accessible, _("CaramOS Control Center"));
+  indicator->time = cc_label_new ("", "caramos-cc-panel-time", FALSE);
+  gtk_widget_set_no_show_all (indicator->time, TRUE); /* shown by cc_indicator_update only */
   indicator->network_icon = cc_icon_new (CC_ICON ("network-offline-symbolic"), 16, "caramos-cc-panel-icon");
   indicator->vpn_icon = cc_icon_new (CC_ICON ("network-vpn-symbolic"), 16, "caramos-cc-panel-icon");
   indicator->mic = cc_icon_new (CC_ICON ("microphone-sensitivity-high-symbolic"), 16, "caramos-cc-panel-icon");
@@ -195,13 +212,14 @@ cc_indicator_init (CcIndicator *indicator)
   indicator->battery_label = cc_label_new ("", "caramos-cc-panel-battery", FALSE);
   gtk_box_pack_start (GTK_BOX (indicator->battery_box), indicator->battery_icon, FALSE, FALSE, 0);
   gtk_box_pack_start (GTK_BOX (indicator->battery_box), indicator->battery_label, FALSE, FALSE, 0);
-  children[0] = indicator->quiet;
-  children[1] = indicator->usb;
-  children[2] = indicator->network_icon;
-  children[3] = indicator->vpn_icon;
-  children[4] = indicator->mic;
-  children[5] = indicator->volume;
-  children[6] = indicator->battery_box;
+  children[0] = indicator->time;
+  children[1] = indicator->quiet;
+  children[2] = indicator->usb;
+  children[3] = indicator->network_icon;
+  children[4] = indicator->vpn_icon;
+  children[5] = indicator->mic;
+  children[6] = indicator->volume;
+  children[7] = indicator->battery_box;
   for (guint i = 0; i < G_N_ELEMENTS (children); i++)
     gtk_box_pack_start (GTK_BOX (box), children[i], FALSE, FALSE, 0);
   gtk_container_add (GTK_CONTAINER (indicator), box);
@@ -218,8 +236,8 @@ GtkWidget *
 cc_indicator_new (CcBackends *backends, CcIndicatorClicked on_click, gpointer user_data)
 {
   CcIndicator *indicator = g_object_new (CC_TYPE_INDICATOR, NULL);
-  gpointer sources[] = { backends->audio, backends->network, backends->vpn, backends->battery,
-                         backends->notifications, backends->drives };
+  gpointer sources[] = { backends->audio,         backends->network, backends->vpn, backends->battery,
+                         backends->notifications, backends->drives,  backends->look };
 
   indicator->audio = g_object_ref (backends->audio);
   indicator->network = g_object_ref (backends->network);
@@ -227,6 +245,7 @@ cc_indicator_new (CcBackends *backends, CcIndicatorClicked on_click, gpointer us
   indicator->battery = g_object_ref (backends->battery);
   indicator->notifications = g_object_ref (backends->notifications);
   indicator->drives = g_object_ref (backends->drives);
+  indicator->look = g_object_ref (backends->look);
   indicator->on_click = on_click;
   indicator->user_data = user_data;
   for (guint i = 0; i < G_N_ELEMENTS (sources); i++)

@@ -27,6 +27,8 @@ typedef struct
   gboolean grabbed;
   guint retry_id;
   gint64 hidden_at; /* monotonic microseconds */
+  int edge, gap;    /* CC_POPUP_EDGE and CC_POPUP_GAP unless cc_card_popup_set_margins */
+  GdkScreen *screen; /* whose "composited-changed" marks the window .caramos-cc-solid */
 } CcCardPopupPrivate;
 
 G_DEFINE_TYPE_WITH_PRIVATE (CcCardPopup, cc_card_popup, GTK_TYPE_WINDOW)
@@ -34,7 +36,28 @@ G_DEFINE_TYPE_WITH_PRIVATE (CcCardPopup, cc_card_popup, GTK_TYPE_WINDOW)
 static int
 default_left (CcCardPopup *popup, const GdkRectangle *area, int width)
 {
-  return area->x + area->width - CC_POPUP_EDGE - width;
+  return area->x + area->width - cc_card_popup_edge (popup) - width;
+}
+
+int
+cc_card_popup_edge (CcCardPopup *popup)
+{
+  CcCardPopupPrivate *priv = cc_card_popup_get_instance_private (popup);
+
+  return priv->edge;
+}
+
+void
+cc_card_popup_set_margins (CcCardPopup *popup, int edge, int gap)
+{
+  CcCardPopupPrivate *priv = cc_card_popup_get_instance_private (popup);
+
+  if (priv->edge == edge && priv->gap == gap)
+    return;
+  priv->edge = edge;
+  priv->gap = gap;
+  if (gtk_widget_get_visible (GTK_WIDGET (popup)))
+    cc_card_popup_place (popup);
 }
 
 int
@@ -64,15 +87,71 @@ cc_card_popup_place (CcCardPopup *popup)
   /* The monitor's geometry, not its work area, as popupbase.py: the card lines up with the screen's edge, where the
    * right island ends, also when a panel at the side reserves room. */
   gdk_monitor_get_geometry (monitor, &geometry);
-  top = priv->has_anchor ? priv->anchor.y : geometry.y + geometry.height - 48 + CC_POPUP_EDGE;
+  top = priv->has_anchor ? priv->anchor.y : geometry.y + geometry.height - 48 + priv->edge;
   gtk_window_get_size (GTK_WINDOW (popup), &width, &height);
-  gtk_window_move (GTK_WINDOW (popup), cc_card_popup_left (popup, &geometry, width), top - CC_POPUP_GAP - height);
+  gtk_window_move (GTK_WINDOW (popup), cc_card_popup_left (popup, &geometry, width), top - priv->gap - height);
+}
+
+/* Without a compositor the window cannot be see-through, and the corners outside the card's round ones would be
+ * black: the window's shape is cut to the card, with the radius its style gives it (CaramOS's or a look's). The cut
+ * runs inside the card's border and one pixel more: a see-through border, and the smoothed edge of the round corners,
+ * would come out over black as a dark ring. */
+static void
+update_shape (CcCardPopup *popup)
+{
+  CcCardPopupPrivate *priv = cc_card_popup_get_instance_private (popup);
+  GtkWidget *widget = GTK_WIDGET (popup);
+  int width = gtk_widget_get_allocated_width (widget), height = gtk_widget_get_allocated_height (widget);
+  GtkStyleContext *context = gtk_widget_get_style_context (priv->card);
+  GtkAllocation card;
+  GtkBorder border;
+  cairo_surface_t *surface;
+  cairo_region_t *region;
+  cairo_t *cr;
+  int radius = 0, inset;
+  double r, x, y, w, h;
+
+  if (priv->screen == NULL || gdk_screen_is_composited (priv->screen) || width <= 1 || height <= 1)
+    {
+      gtk_widget_shape_combine_region (widget, NULL);
+      return;
+    }
+  gtk_widget_get_allocation (priv->card, &card);
+  gtk_style_context_get (context, gtk_style_context_get_state (context), GTK_STYLE_PROPERTY_BORDER_RADIUS, &radius,
+                         NULL);
+  gtk_style_context_get_border (context, gtk_style_context_get_state (context), &border);
+  inset = MAX (MAX (border.left, border.right), MAX (border.top, border.bottom)) + (radius > 0 ? 1 : 0);
+  x = card.x + inset;
+  y = card.y + inset;
+  w = card.width - 2 * inset;
+  h = card.height - 2 * inset;
+  if (w <= 0 || h <= 0)
+    {
+      gtk_widget_shape_combine_region (widget, NULL);
+      return;
+    }
+  r = CLAMP (radius - inset, 0, MIN (w, h) / 2);
+  surface = cairo_image_surface_create (CAIRO_FORMAT_A1, width, height);
+  cr = cairo_create (surface);
+  cairo_new_sub_path (cr);
+  cairo_arc (cr, x + w - r, y + r, r, -G_PI / 2, 0);
+  cairo_arc (cr, x + w - r, y + h - r, r, 0, G_PI / 2);
+  cairo_arc (cr, x + r, y + h - r, r, G_PI / 2, G_PI);
+  cairo_arc (cr, x + r, y + r, r, G_PI, 3 * G_PI / 2);
+  cairo_close_path (cr);
+  cairo_fill (cr);
+  cairo_destroy (cr);
+  region = gdk_cairo_region_create_from_surface (surface);
+  gtk_widget_shape_combine_region (widget, region);
+  cairo_region_destroy (region);
+  cairo_surface_destroy (surface);
 }
 
 static void
 on_size_allocate (GtkWidget *widget, GdkRectangle *allocation, gpointer user_data)
 {
   cc_card_popup_place (CC_CARD_POPUP (widget));
+  update_shape (CC_CARD_POPUP (widget));
 }
 
 static void grab_seat (CcCardPopup *popup);
@@ -275,9 +354,26 @@ on_grab_broken (GtkWidget *widget, GdkEvent *event, gpointer user_data)
   return FALSE;
 }
 
+/* Without xfwm4's compositor a see-through card comes out over black: a look's style (CaramOS Looks' quick settings)
+ * fills it with a solid colour on .caramos-cc-solid (CaramOS's own style has no such rule), and the window's shape
+ * leaves out the corners. */
+static void
+update_solid (GdkScreen *screen, gpointer user_data)
+{
+  cc_set_class (GTK_WIDGET (user_data), "caramos-cc-solid", !gdk_screen_is_composited (screen));
+  update_shape (user_data);
+}
+
 static void
 cc_card_popup_dispose (GObject *object)
 {
+  CcCardPopupPrivate *priv = cc_card_popup_get_instance_private (CC_CARD_POPUP (object));
+
+  if (priv->screen != NULL)
+    {
+      g_signal_handlers_disconnect_by_data (priv->screen, object);
+      priv->screen = NULL;
+    }
   release_grab (CC_CARD_POPUP (object));
   G_OBJECT_CLASS (cc_card_popup_parent_class)->dispose (object);
 }
@@ -317,6 +413,11 @@ cc_card_popup_init (CcCardPopup *popup)
   /* The card fills the window, which is transparent outside the card's round corners. */
   priv->card = cc_styled (gtk_box_new (GTK_ORIENTATION_VERTICAL, 8), "caramos-cc-card", NULL);
   gtk_container_add (GTK_CONTAINER (popup), priv->card);
+  priv->edge = CC_POPUP_EDGE;
+  priv->gap = CC_POPUP_GAP;
+  priv->screen = gtk_widget_get_screen (widget);
+  g_signal_connect (priv->screen, "composited-changed", G_CALLBACK (update_solid), popup);
+  update_solid (priv->screen, popup);
 }
 
 CcCardPopup *

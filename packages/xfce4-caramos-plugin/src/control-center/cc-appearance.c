@@ -44,6 +44,7 @@ struct _CcAppearance
   GSettings *portal, *accent_settings;
   char *wallpapers_dir;
   char **themes_dirs;
+  CcLook *look; /* NULL when none was given */
 };
 
 G_DEFINE_FINAL_TYPE (CcAppearance, cc_appearance, G_TYPE_OBJECT)
@@ -309,10 +310,21 @@ on_xfconf_gone (gpointer data)
 }
 
 static void
+on_look_changed (CcLook *look, gpointer user_data)
+{
+  g_signal_emit (user_data, signals[SIGNAL_CHANGED], 0);
+}
+
+static void
 cc_appearance_dispose (GObject *object)
 {
   CcAppearance *self = CC_APPEARANCE (object);
 
+  if (self->look != NULL)
+    {
+      g_signal_handlers_disconnect_by_data (self->look, self);
+      g_clear_object (&self->look);
+    }
   cc_xfconf_unwatch (on_xfconf_gone, self);
   if (self->xsettings != NULL)
     g_signal_handlers_disconnect_by_data (self->xsettings, self);
@@ -395,10 +407,38 @@ cc_appearance_new (void)
   return self;
 }
 
+void
+cc_appearance_set_look (CcAppearance *self, CcLook *look)
+{
+  if (self->look != NULL)
+    {
+      g_signal_handlers_disconnect_by_data (self->look, self);
+      g_clear_object (&self->look);
+    }
+  if (look != NULL)
+    {
+      self->look = g_object_ref (look);
+      g_signal_connect (look, "changed", G_CALLBACK (on_look_changed), self);
+    }
+  g_signal_emit (self, signals[SIGNAL_CHANGED], 0);
+}
+
+static gboolean
+look_active (CcAppearance *self)
+{
+  return self->look != NULL && cc_look_active (self->look);
+}
+
 gboolean
 cc_appearance_available (CcAppearance *self)
 {
-  return self->xsettings != NULL && self->light != NULL && self->dark != NULL;
+  return look_active (self) || (self->xsettings != NULL && self->light != NULL && self->dark != NULL);
+}
+
+gboolean
+cc_appearance_dark_pending (CcAppearance *self)
+{
+  return self->look != NULL && cc_look_pending (self->look);
 }
 
 char *
@@ -410,8 +450,14 @@ cc_appearance_gtk_theme (CcAppearance *self)
 gboolean
 cc_appearance_is_dark (CcAppearance *self)
 {
-  char *theme = cc_appearance_gtk_theme (self);
-  gboolean dark = theme_is_dark (theme, self->dark);
+  char *theme;
+  gboolean dark;
+
+  /* A look's theme layer (caramos-look-a, -b) says nothing of its half: the look's record does. */
+  if (look_active (self) || cc_appearance_dark_pending (self))
+    return cc_look_dark (self->look);
+  theme = cc_appearance_gtk_theme (self);
+  dark = theme_is_dark (theme, self->dark);
 
   g_free (theme);
   return dark;
@@ -436,6 +482,13 @@ cc_appearance_set_dark (CcAppearance *self, gboolean dark)
 {
   const Variant *variant = dark ? self->dark : self->light;
 
+  /* A look has its own halves (theme, icons, wallpaper, its bars): its engine switches them, and CaramOS Looks' Undo
+   * can take it back. Nothing of CaramOS's own style is written. */
+  if (look_active (self))
+    {
+      cc_look_set_dark (self->look, dark);
+      return;
+    }
   if (!cc_appearance_available (self) || variant == NULL)
     return;
   if (self->portal != NULL)
@@ -498,8 +551,17 @@ cc_appearance_accent_choice (CcAppearance *self)
 const char *
 cc_appearance_accent_for_mode (CcAppearance *self)
 {
-  char *theme = cc_appearance_gtk_theme (self);
-  const char *accent = cc_accent_for_theme (theme);
+  const char *look_accent = self->look != NULL ? cc_look_accent (self->look) : NULL;
+  char *theme;
+  const char *accent;
+
+  /* "Follow the theme" under a look: its Control Center's accent (green for the quick settings, blue for the Windows
+   * and macOS ones); a look's theme layer name (caramos-look-a) would give orange. */
+  for (guint i = 0; look_accent != NULL && i < G_N_ELEMENTS (CC_ACCENTS); i++)
+    if (strcmp (look_accent, CC_ACCENTS[i].name) == 0)
+      return CC_ACCENTS[i].color;
+  theme = cc_appearance_gtk_theme (self);
+  accent = cc_accent_for_theme (theme);
 
   g_free (theme);
   return accent;

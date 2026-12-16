@@ -16,6 +16,7 @@
 #include <string.h>
 
 #include "cc-i18n.h"
+#include "cc-lunar.h"
 #include "cc-popup.h"
 #include "cc-text.h"
 #include "cc-util.h"
@@ -73,6 +74,8 @@ struct _CcPopup
   GPtrArray *ddc_rows; /* of GtkWidget (not owned) */
   GtkWidget *wired, *wifi, *vpn, *bluetooth, *dark, *night, *power_mode, *accent, *dnd, *taskbar;
   GtkWidget *network_row, *connections_row, *display_row, *power_row, *notifications_row;
+  GtkWidget *quick_date, *quick_lunar; /* the last lines of the new CaramOS look's quick settings */
+  int quick;                           /* the layout in the card: -1 none yet, 0 CaramOS's, 1 the quick settings */
 
   guint screenshot_id;
   guint bluetooth_loading_id;
@@ -84,6 +87,7 @@ G_DEFINE_FINAL_TYPE (CcPopup, cc_popup, CC_TYPE_CARD_POPUP)
 
 static void refresh (CcPopup *popup);
 static void close_inline (CcPopup *popup);
+static void apply_look (CcPopup *popup);
 static void fill_power (CcPopup *popup);
 
 /* ---- small helpers ---- */
@@ -602,9 +606,13 @@ refresh_appearance (CcPopup *popup)
   gboolean left = g_strcmp0 (place, CC_TASKBAR_LEFT) == 0;
   char *accent;
 
-  cc_tile_set_enabled (popup->dark, available);
+  gboolean pending = cc_appearance_dark_pending (appearance);
+
+  /* A look's engine switches the other half in a few seconds: the tile waits for it. */
+  cc_tile_set_enabled (popup->dark, available && !pending);
   cc_tile_set_subtitle (popup->dark, dark ? _("Enabled") : available ? _("Disabled") : _("Unavailable"));
   cc_tile_set_active (popup->dark, dark);
+  cc_tile_set_loading (popup->dark, pending || popup->appearance_id != 0);
   cc_card_popup_set_dark (CC_CARD_POPUP (popup), dark);
   cc_tile_set_subtitle (popup->night, night ? _("Enabled") : _("Disabled"));
   cc_tile_set_active (popup->night, night);
@@ -1656,6 +1664,7 @@ popup_show_popup (CcCardPopup *card_popup, const GdkRectangle *anchor, guint32 t
   CcPopup *popup = CC_POPUP (card_popup);
 
   close_inline (popup);
+  apply_look (popup);
   cc_vpn_backend_refresh (popup->b->vpn);
   cc_brightness_read_async (popup->b->brightness, got_brightness, cc_weak_new (popup), free_weak);
   cc_ddc_read_async (popup->b->ddc, show_ddc, cc_weak_new (popup), free_weak);
@@ -1709,6 +1718,7 @@ cc_popup_dispose (GObject *object)
       }
   if (popup->b != NULL)
     {
+      g_signal_handlers_disconnect_by_data (popup->b->look, popup);
       gpointer backends[] = { popup->b->audio,      popup->b->network,       popup->b->vpn,
                               popup->b->bluetooth,  popup->b->battery,       popup->b->profiles,
                               popup->b->appearance, popup->b->notifications, popup->b->taskbar,
@@ -1767,6 +1777,78 @@ tile_row (CcPopup *popup, GtkWidget *left, GtkWidget *right)
   gtk_box_pack_start (GTK_BOX (row), right, TRUE, TRUE, 0);
   gtk_box_pack_start (GTK_BOX (popup->card), row, FALSE, FALSE, 0);
   return row;
+}
+
+/* "Thứ ba, 15 tháng 12" (or "Tuesday, December 15") and "Âm lịch: mùng 7 tháng 11 năm Bính Ngọ" for today. */
+static void
+set_quick_dates (CcPopup *popup)
+{
+  GDateTime *now = g_date_time_new_now_local ();
+  GDate *today = g_date_new_dmy (g_date_time_get_day_of_month (now), g_date_time_get_month (now),
+                                 g_date_time_get_year (now));
+  char *time_language = cc_lunar_time_language ();
+  char *text, *weekday, *day;
+
+  if (cc_lunar_is_vietnamese (time_language))
+    {
+      weekday = g_date_time_format (now, "%A");
+      day = cc_vietnamese_day_and_month (today);
+      text = g_strdup_printf ("%s, %s", weekday != NULL ? weekday : "", day);
+      g_free (weekday);
+      g_free (day);
+    }
+  else
+    text = g_date_time_format (now, "%A, %B %-d");
+  gtk_label_set_text (GTK_LABEL (popup->quick_date), text != NULL ? text : "");
+  g_free (text);
+  text = cc_lunar_text (today, g_get_language_names ()[0]);
+  gtk_label_set_text (GTK_LABEL (popup->quick_lunar), text);
+  g_free (text);
+  g_free (time_language);
+  g_date_free (today);
+  g_date_time_unref (now);
+}
+
+/* Under the new CaramOS look's quick settings (cc_look_quick) the card is laid out as its mockups: the header, the
+ * tiles, the sliders, the USB drives, then today and its lunar date; the card stands 8 px from the screen's edge and
+ * from the panel. Otherwise CaramOS's own order: the header, the USB drives, the sliders, the tiles. */
+static void
+apply_look (CcPopup *popup)
+{
+  gboolean quick = cc_look_quick (popup->b->look);
+  GtkWidget *rows[] = { popup->network_row, popup->connections_row, popup->display_row, popup->power_row,
+                        popup->notifications_row };
+  GtkWidget *sliders[] = { popup->volume, popup->mic, popup->brightness, popup->ddc_box };
+  GPtrArray *order;
+
+  cc_card_popup_set_margins (CC_CARD_POPUP (popup), cc_look_popup_edge (popup->b->look),
+                             cc_look_popup_gap (popup->b->look));
+  cc_set_class (GTK_WIDGET (popup), "caramos-cc-quick", quick);
+  if (quick)
+    set_quick_dates (popup);
+  gtk_widget_set_visible (popup->quick_date, quick);
+  gtk_widget_set_visible (popup->quick_lunar, quick);
+  if (popup->quick == (int) quick)
+    return;
+  popup->quick = quick;
+  close_inline (popup); /* it sits under a row that moves */
+  order = g_ptr_array_new ();
+  g_ptr_array_add (order, popup->header);
+  if (!quick)
+    g_ptr_array_add (order, popup->drives);
+  for (guint i = 0; i < G_N_ELEMENTS (sliders) && !quick; i++)
+    g_ptr_array_add (order, sliders[i]);
+  for (guint i = 0; i < G_N_ELEMENTS (rows); i++)
+    g_ptr_array_add (order, rows[i]);
+  for (guint i = 0; i < G_N_ELEMENTS (sliders) && quick; i++)
+    g_ptr_array_add (order, sliders[i]);
+  if (quick)
+    g_ptr_array_add (order, popup->drives);
+  g_ptr_array_add (order, popup->quick_date);
+  g_ptr_array_add (order, popup->quick_lunar);
+  for (guint i = 0; i < order->len; i++)
+    gtk_box_reorder_child (GTK_BOX (popup->card), g_ptr_array_index (order, i), (int) i);
+  g_ptr_array_free (order, TRUE);
 }
 
 static void
@@ -1866,6 +1948,19 @@ build (CcPopup *popup)
   popup->display_row = tile_row (popup, popup->dark, popup->night);
   popup->power_row = tile_row (popup, popup->power_mode, popup->accent);
   popup->notifications_row = tile_row (popup, popup->dnd, popup->taskbar);
+
+  /* The new CaramOS look's quick settings end with today and its lunar date (apply_look shows them). */
+  popup->quick_date = cc_label_new ("", "caramos-cc-quick-date", FALSE);
+  popup->quick_lunar = cc_label_new ("", "caramos-cc-quick-lunar", FALSE);
+  gtk_label_set_line_wrap (GTK_LABEL (popup->quick_lunar), TRUE);
+  gtk_label_set_max_width_chars (GTK_LABEL (popup->quick_lunar), 1);
+  gtk_widget_set_no_show_all (popup->quick_date, TRUE);
+  gtk_widget_set_no_show_all (popup->quick_lunar, TRUE);
+  gtk_box_pack_start (GTK_BOX (popup->card), popup->quick_date, FALSE, FALSE, 0);
+  gtk_box_pack_start (GTK_BOX (popup->card), popup->quick_lunar, FALSE, FALSE, 0);
+  popup->quick = -1;
+  apply_look (popup);
+  g_signal_connect_swapped (popup->b->look, "changed", G_CALLBACK (apply_look), popup);
 
   gtk_widget_show_all (popup->card);
   gtk_widget_hide (popup->brightness);

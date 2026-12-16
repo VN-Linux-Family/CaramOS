@@ -22,6 +22,7 @@
 #include "cc-brightness.h"
 #include "cc-ddc.h"
 #include "cc-drives.h"
+#include "cc-look.h"
 #include "cc-network.h"
 #include "cc-nightlight.h"
 #include "cc-notifications.h"
@@ -39,6 +40,7 @@ typedef struct
   CcBatteryBackend *battery;
   CcProfilesBackend *profiles;
   CcAppearance *appearance;
+  CcLook *look; /* the look of CaramOS Looks in use; the appearance holds it too */
   CcNightLight *night_light;
   CcNotifications *notifications;
   CcTaskbar *taskbar;

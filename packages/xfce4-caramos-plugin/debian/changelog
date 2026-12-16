@@ -1,3 +1,27 @@
+xfce4-caramos-plugin (2.2.0) UNRELEASED; urgency=medium
+
+  * Control Center under a look of CaramOS Looks (~/.config/caramos/look/
+    active.json, followed while it changes); with CaramOS's classic look
+    (restore) or without CaramOS Looks nothing changes:
+    - Dark mode shows the look's half and switches it with the look's
+      engine (python3 -I .../customize/engine.py variant dark|light); the
+      tile waits until the engine ends. It writes no theme, icons, window
+      theme or wallpaper of its own.
+    - "Follow the theme" takes the accent of the look's Control Center
+      (green for the quick settings, blue for the Windows-like one); the
+      caramos-light and caramos-dark themes are green too.
+    - The quick settings (control-center "quick"): the tiles first, then the
+      sliders, the USB drives, today and its lunar date; the card stands
+      8 px from the screen's edge and from the panel.
+    - The date pill (clock "date-lunar"): the clock shows "16/12  8/11 âm",
+      the lunar part lighter, mùng 1 and rằm in orange (also in the
+      calendar's month); the time moves to the start of the status button.
+  * Without a compositor the Control Center's windows get the class
+    caramos-cc-solid, for a look's style to fill the card, and their shape
+    is cut to the card's round corners (no black corners).
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Wed, 16 Dec 2026 02:40:00 +0700
+
 xfce4-caramos-plugin (2.1.1) UNRELEASED; urgency=medium
 
   * Launcher: it rises and fades in when it opens (200 ms) and sinks and

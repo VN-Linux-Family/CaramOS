@@ -109,6 +109,16 @@ on_calendar_hidden (GtkWidget *calendar, gpointer user_data)
   cc_clock_set_open (CC_CLOCK (user_data), FALSE);
 }
 
+/* The time in the status pill under the new CaramOS look follows the clock's minute. */
+static void
+on_clock_tick (CcClock *clock, gpointer user_data)
+{
+  CcControlCenter *cc = user_data;
+
+  if (cc->indicator != NULL)
+    cc_indicator_update (CC_INDICATOR (cc->indicator));
+}
+
 /* The calendar, never together with the Control Center's popup. */
 static void
 on_clock (CcClock *clock, guint32 time, gpointer user_data)
@@ -124,6 +134,10 @@ on_clock (CcClock *clock, guint32 time, gpointer user_data)
       g_signal_connect (cc->calendar, "show", G_CALLBACK (on_calendar_shown), clock);
       g_signal_connect (cc->calendar, "hide", G_CALLBACK (on_calendar_hidden), clock);
     }
+  /* Under the new CaramOS look the month marks mùng 1 and rằm orange, as its date pill does. */
+  cc_set_class (GTK_WIDGET (cc->calendar), "caramos-cc-look-lunar", cc_look_date_lunar (cc->b->look));
+  cc_card_popup_set_margins (CC_CARD_POPUP (cc->calendar), cc_look_popup_edge (cc->b->look),
+                             cc_look_popup_gap (cc->b->look));
   anchored = cc_clock_anchor (clock, &anchor);
   cc_card_popup_toggle (CC_CARD_POPUP (cc->calendar), anchored ? &anchor : NULL, time);
 }
@@ -255,8 +269,9 @@ cc_control_center_new (void)
   /* What the taskbar shows in the right island, between the tray and Feedback & Help. */
   cc->box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
   gtk_widget_set_name (cc->box, "caramos-control-center");
-  cc->clock = cc_clock_new (cc->b->panel_clock, on_clock, cc);
+  cc->clock = cc_clock_new (cc->b->panel_clock, cc->b->look, on_clock, cc);
   cc->indicator = cc_indicator_new (cc->b, on_indicator, cc);
+  cc_clock_set_tick_handler (CC_CLOCK (cc->clock), on_clock_tick, cc);
   gtk_box_pack_start (GTK_BOX (cc->box), cc->clock, FALSE, FALSE, 0);
   gtk_box_pack_start (GTK_BOX (cc->box), cc->indicator, FALSE, FALSE, 0);
   gtk_widget_show (cc->box);

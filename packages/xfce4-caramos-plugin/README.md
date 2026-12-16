@@ -30,12 +30,36 @@ CSS của CaramOS Looks trên Xfce nằm trong `gtk.css` của theme nó sinh ra
 - Chỉ giữ ở mức cao hơn theme (ứng dụng, 600) những gì theme không được đổi, hay không thể nằm dưới theme:
   - `padding` (và `outline-style`): theme GTK đặt lại nó cho mọi nút (`* { padding: 0; ... }` của Adwaita và các theme
     làm từ nó), luật FALLBACK không thắng được. Muốn to hơn, Looks dùng `min-width`, `min-height` hay `margin`;
-  - phông giờ của đồng hồ trong Control Center (CaramOS cổ điển, phải giữ y như cũ);
+  - phông giờ của đồng hồ trong Control Center (CaramOS cổ điển, phải giữ y như cũ). Riêng độ đậm thì theo thuộc tính
+    `clock-bold` (từ bản 2.19.0, cờ `cc-clock-bold`): Looks ghi `false` thì không còn luật đậm nào, CSS của Looks quyết
+    định;
   - độ đậm của `caramos-appname`, vì là thuộc tính `bold`: Looks ghi `bold` = `false` thì không còn luật nào và CSS
     của Looks đặt độ đậm nào cũng được;
   - `style.css` và `reset.css` của bảng Control Center (cửa sổ riêng), luật bỏ nền của nút trạng thái khi chia viên
     (`status-2`, để nền của theme không lộ quanh các viên), nút Start (`caramos-launcher`, nền và bo tròn), và bảng
     ứng dụng (`launcher.css`, USER + 1, đổi bằng thuộc tính của `launcher-2`).
+
+### Nhẹ cho máy 4 GB không có card đồ họa (đo ở bản 2.19.0)
+
+Máy ảo Xfce 1280x800, 2 GB RAM, không GPU, để yên 5 phút sau khi đăng nhập 1 phút. RSS và PSS tính bằng MB;
+"đánh thức" là số lần luồng chính của `xfce4-panel` được đánh thức trong 5 phút (`/proc/<pid>/task/<pid>/status`).
+
+| | CaramOS cổ điển | Giao diện có mọi thứ mới (Launchpad / Cinnamenu) |
+| --- | --- | --- |
+| `xfce4-panel` RSS / PSS | 48,5 / 14,5 | 55,4 / 20,8 · 57,3 / 22,4 |
+| Plugin chạy riêng (wrapper), PSS | Whisker 11,9 · docklike 10,4 · khay 10,4 | docklike 10,6 · khay 10,6 |
+| Tổng PSS các tiến trình của thanh | 47,2 | 42,0 · 43,6 |
+| CPU trong 5 phút | 60–130 ms | 50–60 ms |
+| Đánh thức trong 5 phút | 113–158, như bản 2.18.0 | 62–76 (bản 2.18.0: 133) |
+
+- Không có bộ đếm theo giây nào khi không hiện giây: mọi đồng hồ, Hôm nay và nút trạng thái hẹn giờ theo đầu phút;
+  `caramos-workspaces` gom các tín hiệu của libwnck vào một lần cập nhật lúc rảnh.
+- Mỗi đầu phút mọi mục cùng dậy một lần. Từ bản 2.19.0 các mục chỉ đặt chữ hay biểu tượng khi nó đổi
+  (`cc_label_set_text`, `cc_icon_set`): GTK dàn trang và vẽ lại cả khi chữ y như cũ.
+- Bảng ứng dụng giữ lưới của nhóm đang chọn giữa các lần mở. Mở bảng có mọi ứng dụng (Cinnamenu) tốn 79–109 ms tới khung
+  hình đầu (bản 2.18.0 dựng lại lưới: 110–218 ms); Launchpad 121 ms lần đầu, 26–52 ms các lần sau.
+- Launchpad giữ ảnh nền đã thu theo cỡ màn hình trong một surface của X server để mở lại nhanh: khoảng 4 MB của Xorg ở
+  1280x800 (8 MB ở 1920x1080), không tính vào RSS của thanh.
 
 ## Bảng ứng dụng (caramos-launcher)
 
@@ -259,7 +283,7 @@ tính GObject của `CcIndicator`, nối bằng `xfconf_g_property_bind` (`src/c
   hiện sau nó.
 - Mở bảng Control Center là đã đọc hết thông báo (`MarkAllRead`), khi nút đang đếm: bảng chưa có danh sách thông báo.
   Cửa sổ nổi (`notify-summary`) là một thẻ nhỏ như bảng, không giữ chuột và bàn phím; bấm vào thì mở bảng.
-- Tệp `/usr/share/xfce4-caramos-plugin/features` liệt kê các tính năng (`status-1`, `clock-1`, `launcher-1`, `appname-1`, `clock-2`, `status-2`, `launcher-sidebar-fix`, `cc-tiles`, `today-1`, `launcher-2`, `today-2`, `workspaces-1`, `launchpad-1`, `launcher-3`, `css-fallback`, `appname-2`...), để CaramOS Looks biết bản này
+- Tệp `/usr/share/xfce4-caramos-plugin/features` liệt kê các tính năng (`status-1`, `clock-1`, `launcher-1`, `appname-1`, `clock-2`, `status-2`, `launcher-sidebar-fix`, `cc-tiles`, `today-1`, `launcher-2`, `today-2`, `workspaces-1`, `launchpad-1`, `launcher-3`, `css-fallback`, `appname-2`, `cc-clock-bold`...), để CaramOS Looks biết bản này
   nhận được gì.
 
 ### Nút trạng thái thành nhiều viên (`status-2`)
@@ -321,6 +345,10 @@ Từ bản 2.4.0, đồng hồ của plugin nhận ba thiết lập, cùng chỗ
   `caramos-cc-clock-has-lunar`, để CSS nối hai ô thành một ô (bỏ bo góc ở chỗ nối).
 - Đổi `clock-format` thì nút đổi rộng ngay, không giữ bề rộng cũ (máy ảo 1366x768: chữ mặc định của giao diện cũ
   187 px, `%a %-d thg %-m %H:%M` 138–141 px).
+- `clock-bold` (bool, mặc định `true`, từ bản 2.19.0, cờ `cc-clock-bold`): giờ đậm như hôm nay, bằng lớp
+  `caramos-cc-clock-bold` trên nút đồng hồ và một luật ở mức ứng dụng (`style.css`). `false` thì bỏ lớp đó, độ đậm do
+  theme và CSS của CaramOS Looks quyết định (như Cinnamon: giờ không đậm). Xóa thuộc tính thì về đậm. Chỉ đồng hồ
+  của Control Center cần thuộc tính này: `caramos-clock` đứng riêng đậm ở FALLBACK, CSS của Looks đổi được.
 - Plugin không tô màu: CaramOS Looks dùng CSS trên `#clock-button label`. Phông của giờ (Be Vietnam Pro, đậm, 10pt)
   của đồng hồ trong Control Center ở mức ứng dụng (`style.css`, CaramOS cổ điển); của `caramos-clock` đứng riêng thì ở
   FALLBACK (`data/panel.css`), Looks đổi được, và Looks phải tự đặt `font-weight: bold` nếu muốn giờ đậm dưới theme

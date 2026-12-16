@@ -200,7 +200,9 @@ update (WsBar *bar)
       g_autofree char *text = ws_label (bar->style, i, bar->items[i].name);
       g_autofree char *tooltip = ws_tooltip (i, bar->items[i].name);
 
-      gtk_label_set_text (GTK_LABEL (label), text);
+      /* Every change of a window comes here: the same text is not set again (GTK would lay it out and draw it). */
+      if (g_strcmp0 (gtk_label_get_text (GTK_LABEL (label)), text) != 0)
+        gtk_label_set_text (GTK_LABEL (label), text);
       gtk_widget_set_tooltip_text (button, tooltip);
       atk_object_set_name (gtk_widget_get_accessible (button), tooltip);
       if (bar->items[i].active)

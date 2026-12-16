@@ -165,9 +165,22 @@ test_home (Fixture *f, gconstpointer data)
   GtkWidget *widget = ln_window_get_widget (f->window);
   int width, height;
 
+  g_assert_cmpint (ln_window_get_open_ms (f->window), ==, -1);
   open_it (f);
   g_assert_cmpint (f->opened, ==, 1);
   g_assert_cmpint (ln_window_get_view (f->window), ==, LN_VIEW_HOME);
+  /* Its first frame is timed (CARAMOS_LN_TIMING prints it). */
+  {
+    gint64 end = g_get_monotonic_time () + 5 * G_USEC_PER_SEC;
+
+    while (ln_window_get_open_ms (f->window) < 0 && g_get_monotonic_time () < end)
+      {
+        flush ();
+        g_usleep (5000);
+      }
+    g_assert_cmpint (ln_window_get_open_ms (f->window), >=, 0);
+    g_assert_cmpint (ln_window_get_open_ms (f->window), <, 5000);
+  }
   g_assert_cmpuint (ln_window_get_tiles (f->window)->len, ==, LN_RECENT + 4);
   g_assert_cmpstr (tile_id (f, 0), ==, "calc.desktop");
   g_assert_cmpstr (tile_id (f, 1), ==, "nemo.desktop");
@@ -768,6 +781,29 @@ test_cinnamenu (Fixture *f, gconstpointer data)
   open_it (f);
   g_assert_true (has_class (buttons->data, "selected"));
   g_assert_cmpuint (ln_window_get_tiles (f->window)->len, ==, f->model->apps->len);
+  /* Opened again on the same group: its grid is not built again (an opening took 100-200 ms without a GPU); after a
+   * search, which borrows the tiles, every tile is back in it. */
+  {
+    GtkWidget *grid = gtk_widget_get_parent (ln_window_get_tiles (f->window)->pdata[0]);
+
+    ln_window_hide (f->window);
+    open_it (f);
+    g_assert_true (gtk_widget_get_parent (ln_window_get_tiles (f->window)->pdata[0]) == grid);
+    g_assert_cmpuint (ln_window_get_tiles (f->window)->len, ==, f->model->apps->len);
+    type (f, "a");
+    g_assert_cmpint (ln_window_get_view (f->window), ==, LN_VIEW_SEARCH);
+    type (f, "");
+    g_assert_cmpint (ln_window_get_view (f->window), ==, LN_VIEW_HOME);
+    g_assert_cmpuint (ln_window_get_tiles (f->window)->len, ==, f->model->apps->len);
+    for (guint i = 0; i < f->model->apps->len; i++)
+      {
+        GtkWidget *parent = gtk_widget_get_parent (ln_window_get_tiles (f->window)->pdata[i]);
+
+        g_assert_nonnull (parent);
+        g_assert_true (gtk_widget_is_ancestor (parent, ln_window_get_widget (f->window)));
+        g_assert_cmpstr (tile_id (f, i), ==, ((LnApp *) f->model->apps->pdata[i])->id);
+      }
+  }
 
   /* Khóa: at once. */
   g_assert_cmpstr (power_page (f), ==, "buttons");

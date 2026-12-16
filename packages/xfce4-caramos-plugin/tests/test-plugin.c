@@ -1345,6 +1345,34 @@ body_clock_settings (void)
   status_remove ("clock-seconds");
   g_assert_true (WAIT (!gtk_widget_get_visible (lunar) && strlen (gtk_label_get_text (GTK_LABEL (label))) > 8));
 
+  /* clock-bold (cc-clock-bold): bold by default, whatever the theme says; false drops the class style.css makes bold
+   * and a rule at the theme's priority (as CaramOS Looks') sets the weight; back when removed. */
+  {
+    PangoFontDescription *font = NULL;
+    GtkCssProvider *theme = gtk_css_provider_new ();
+
+    gtk_css_provider_load_from_data (theme, "#clock-button label { font-weight: 300; }", -1, NULL);
+    gtk_style_context_add_provider_for_screen (gdk_screen_get_default (), GTK_STYLE_PROVIDER (theme),
+                                               GTK_STYLE_PROVIDER_PRIORITY_THEME);
+
+    g_assert_true (gtk_style_context_has_class (gtk_widget_get_style_context (clock), "caramos-cc-clock-bold"));
+    gtk_style_context_get (gtk_widget_get_style_context (label), GTK_STATE_FLAG_NORMAL, "font", &font, NULL);
+    g_assert_cmpint (pango_font_description_get_weight (font), ==, PANGO_WEIGHT_BOLD);
+    pango_font_description_free (font);
+    status_set ("clock-bold", "bool", "false");
+    g_assert_true (WAIT (!gtk_style_context_has_class (gtk_widget_get_style_context (clock), "caramos-cc-clock-bold")));
+    gtk_style_context_get (gtk_widget_get_style_context (label), GTK_STATE_FLAG_NORMAL, "font", &font, NULL);
+    g_assert_cmpint (pango_font_description_get_weight (font), ==, PANGO_WEIGHT_LIGHT);
+    pango_font_description_free (font);
+    status_remove ("clock-bold");
+    g_assert_true (WAIT (gtk_style_context_has_class (gtk_widget_get_style_context (clock), "caramos-cc-clock-bold")));
+    gtk_style_context_get (gtk_widget_get_style_context (label), GTK_STATE_FLAG_NORMAL, "font", &font, NULL);
+    g_assert_cmpint (pango_font_description_get_weight (font), ==, PANGO_WEIGHT_BOLD);
+    pango_font_description_free (font);
+    gtk_style_context_remove_provider_for_screen (gdk_screen_get_default (), GTK_STYLE_PROVIDER (theme));
+    g_object_unref (theme);
+  }
+
   gtk_widget_destroy (window);
   pump (300);
   xfconf_shutdown ();

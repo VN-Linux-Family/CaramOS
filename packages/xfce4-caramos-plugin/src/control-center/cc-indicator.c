@@ -191,7 +191,7 @@ update_summary (CcIndicator *indicator, const char *text, gboolean wanted)
       gtk_widget_add_events (GTK_WIDGET (indicator->summary), GDK_BUTTON_RELEASE_MASK);
       g_signal_connect (indicator->summary, "button-release-event", G_CALLBACK (on_summary_release), indicator);
     }
-  gtk_label_set_text (GTK_LABEL (indicator->summary_label), text);
+  cc_label_set_text (indicator->summary_label, text);
   cc_card_popup_set_dark (indicator->summary, cc_appearance_is_dark (indicator->appearance));
   cc_card_popup_set_margins (indicator->summary, cc_look_popup_edge (indicator->look),
                              cc_look_popup_gap (indicator->look));
@@ -216,9 +216,9 @@ update_notifications (CcIndicator *indicator, gboolean quiet)
   /* While Do not disturb is on its crossed bell stands for the bell: the count follows it. */
   gtk_widget_set_visible (indicator->notify_bell, !quiet);
   gtk_widget_set_visible (indicator->notify_label, mode == CC_STATUS_NOTIFY_NUMBER);
-  gtk_label_set_text (GTK_LABEL (indicator->notify_label), count);
+  cc_label_set_text (indicator->notify_label, count);
   gtk_widget_set_visible (indicator->notify_pill, unread > 0 && mode == CC_STATUS_NOTIFY_PILL);
-  gtk_label_set_text (GTK_LABEL (indicator->notify_pill), words);
+  cc_label_set_text (indicator->notify_pill, words);
   update_summary (indicator, words, setting_on (indicator, PROP_NOTIFY_SUMMARY) && unread > 0 && !quiet);
   g_free (count);
   g_free (words);
@@ -244,7 +244,7 @@ update_battery (CcIndicator *indicator, const CcBattery *battery)
   if (battery->present)
     {
       cc_icon_set (indicator->battery_icon, CC_ICON (view.icon_name));
-      gtk_label_set_text (GTK_LABEL (indicator->battery_label), percent);
+      cc_label_set_text (indicator->battery_label, percent);
     }
   cc_battery_view_clear (&view);
   g_free (percent);
@@ -392,7 +392,7 @@ cc_indicator_update (CcIndicator *indicator)
       GDateTime *now = g_date_time_new_now_local ();
 
       text = g_date_time_format (now, "%H:%M");
-      gtk_label_set_text (GTK_LABEL (indicator->time), text != NULL ? text : "");
+      cc_label_set_text (indicator->time, text != NULL ? text : "");
       g_free (text);
       g_date_time_unref (now);
     }
@@ -417,7 +417,7 @@ cc_indicator_update (CcIndicator *indicator)
   gtk_widget_set_visible (indicator->volume_label, setting_on (indicator, PROP_VOLUME_PERCENT));
   text = g_strdup_printf ("%d%%", output != NULL && !output->muted ? (int) nearbyint (MAX (output->volume, 0.0) * 100)
                                                                    : 0);
-  gtk_label_set_text (GTK_LABEL (indicator->volume_label), text);
+  cc_label_set_text (indicator->volume_label, text);
   g_free (text);
   gtk_widget_set_visible (indicator->quiet, quiet);
   update_notifications (indicator, quiet);

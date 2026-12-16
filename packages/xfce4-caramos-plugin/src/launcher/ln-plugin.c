@@ -15,6 +15,8 @@
  * that the button keeps its picture when one takes the other's place:
  *   button-icon  string  an icon name or a picture's path (default: CaramOS's logo);
  *   recent       strings Whisker's recent apps, read once as "Mở gần đây" until the launcher has opened one.
+ * And CaramOS Looks' (launcher-1, ln-settings.h, followed by ln-follow.c): view, columns, icon-size, place, size,
+ * show-recent, groups, opacity.
  * `caramos-launcher` (the command) opens it, as xfce4-popup-whiskermenu opens Whisker: the panel's plugin event
  * caramos-launcher:popup.
  */
@@ -27,6 +29,7 @@
 #include <libxfce4panel/libxfce4panel.h>
 #include <xfconf/xfconf.h>
 
+#include "ln-follow.h"
 #include "ln-i18n.h"
 #include "ln-model.h"
 #include "ln-window.h"
@@ -40,6 +43,7 @@ typedef struct
   GtkWidget *button;
   GtkWidget *image;
   LnWindow *window;
+  LnFollow *follow; /* CaramOS Looks' settings (launcher-1) */
   XfconfChannel *channel;
   char *icon_property;
   char *icon;
@@ -136,6 +140,24 @@ shelf_rect (Launcher *l, GdkRectangle *rect)
   return TRUE;
 }
 
+/* The Start button's left edge on the screen: in the corner, the launcher starts there (-1: not known). */
+static int
+button_x (Launcher *l)
+{
+  GdkWindow *window = gtk_widget_get_window (l->button);
+  GtkAllocation allocation;
+  int x, y;
+
+  if (window == NULL || !gtk_widget_get_realized (l->button))
+    return -1;
+  gdk_window_get_origin (window, &x, &y);
+  gtk_widget_get_allocation (l->button, &allocation);
+  /* A button without a window of its own: its allocation is in its parent window. */
+  if (!gtk_widget_get_has_window (l->button))
+    x += allocation.x;
+  return x;
+}
+
 static void
 open_launcher (Launcher *l)
 {
@@ -144,7 +166,7 @@ open_launcher (Launcher *l)
   if (ln_window_is_open (l->window))
     return;
   xfce_panel_plugin_block_autohide (l->plugin, TRUE);
-  ln_window_show (l->window, shelf_rect (l, &shelf) ? &shelf : NULL, gtk_get_current_event_time ());
+  ln_window_show_at (l->window, shelf_rect (l, &shelf) ? &shelf : NULL, button_x (l), gtk_get_current_event_time ());
 }
 
 static void
@@ -304,6 +326,7 @@ free_data (XfcePanelPlugin *plugin, Launcher *l)
   g_signal_handlers_disconnect_by_data (gtk_widget_get_screen (GTK_WIDGET (plugin)), l);
   if (l->channel != NULL)
     g_signal_handlers_disconnect_by_data (l->channel, l);
+  g_clear_pointer (&l->follow, ln_follow_free);
   ln_window_free (l->window);
   g_free (l->icon_property);
   g_free (l->icon);
@@ -378,6 +401,7 @@ construct (XfcePanelPlugin *plugin)
       recent = xfconf_channel_get_string_list (l->channel, recent_property);
       ln_window_set_recent_seed (l->window, (const char *const *) recent);
       g_signal_connect (l->channel, "property-changed", G_CALLBACK (on_property_changed), l);
+      l->follow = ln_follow_new (l->channel, base, l->window);
     }
   else
     g_warning ("launcher: xfconf: %s", error->message);

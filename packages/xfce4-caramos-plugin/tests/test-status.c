@@ -171,6 +171,26 @@ test_bluetooth (void)
   g_assert_false (cc_status_bluetooth_shown (CC_STATUS_BLUETOOTH_CONNECTED, FALSE, TRUE));
 }
 
+/* status-2: status-time. */
+static void
+test_status_time (void)
+{
+  guint auto_word = cc_status_word (CC_STATUS_TIME_WORDS, "auto");
+
+  g_assert_cmpuint (cc_status_word (CC_STATUS_TIME_WORDS, NULL), ==, CC_STATUS_TIME_AUTO);
+  g_assert_cmpuint (cc_status_word (CC_STATUS_TIME_WORDS, "always"), ==, CC_STATUS_TIME_AUTO);
+  g_assert_cmpuint (cc_status_word (CC_STATUS_TIME_WORDS, "keep"), ==, CC_STATUS_TIME_KEEP);
+  g_assert_cmpuint (cc_status_word (CC_STATUS_TIME_WORDS, "hide"), ==, CC_STATUS_TIME_HIDE);
+  /* auto: as before status-2. */
+  g_assert_true (cc_status_time_shown (auto_word, TRUE, FALSE));
+  g_assert_false (cc_status_time_shown (auto_word, TRUE, TRUE));
+  g_assert_false (cc_status_time_shown (auto_word, FALSE, FALSE));
+  /* keep: with a CaramOS clock too, and under any look. */
+  g_assert_true (cc_status_time_shown (CC_STATUS_TIME_KEEP, TRUE, TRUE));
+  g_assert_true (cc_status_time_shown (CC_STATUS_TIME_KEEP, FALSE, FALSE));
+  g_assert_false (cc_status_time_shown (CC_STATUS_TIME_HIDE, TRUE, FALSE));
+}
+
 /* ---- the clock (clock-1) ---- */
 
 static void
@@ -264,6 +284,7 @@ main (int argc, char **argv)
   g_test_add_func ("/status/each-setting", test_each_setting);
   g_test_add_func ("/status/unknown-values", test_unknown_values);
   g_test_add_func ("/status/bluetooth", test_bluetooth);
+  g_test_add_func ("/status/status-time", test_status_time);
   g_test_add_func ("/clock/format", test_clock_format);
   g_test_add_func ("/clock/lunar", test_clock_lunar);
   return g_test_run ();

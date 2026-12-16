@@ -152,8 +152,34 @@ tính GObject của `CcIndicator`, nối bằng `xfconf_g_property_bind` (`src/c
   hiện sau nó.
 - Mở bảng Control Center là đã đọc hết thông báo (`MarkAllRead`), khi nút đang đếm: bảng chưa có danh sách thông báo.
   Cửa sổ nổi (`notify-summary`) là một thẻ nhỏ như bảng, không giữ chuột và bàn phím; bấm vào thì mở bảng.
-- Tệp `/usr/share/xfce4-caramos-plugin/features` liệt kê các tính năng (`status-1`, `clock-1`, `launcher-1`, `appname-1`, `clock-2`...), để CaramOS Looks biết bản này
+- Tệp `/usr/share/xfce4-caramos-plugin/features` liệt kê các tính năng (`status-1`, `clock-1`, `launcher-1`, `appname-1`, `clock-2`, `status-2`...), để CaramOS Looks biết bản này
   nhận được gì.
+
+### Nút trạng thái thành nhiều viên (`status-2`)
+
+Từ bản 2.8.0 có thêm thiết lập `chunks` (chữ), cùng chỗ với các thiết lập `status-1`
+(`/plugins/plugin-<id>/chunks`). Nó là `right_split` của CaramOS Looks (`docs/building-blocks-gap.md`, mục 3.2).
+
+- `one` (mặc định, thiếu hay chữ lạ cũng vậy): một nút như trước, không thêm class nào.
+- `groups`: bốn viên, theo thứ tự `caramos-cc-chunk-time` (giờ, khi nút có giờ), `caramos-cc-chunk-notify` (chuông
+  "Không làm phiền", số thông báo, "N thông báo mới"), `caramos-cc-chunk-status` (USB, mạng, VPN, Bluetooth, micro,
+  âm lượng), `caramos-cc-chunk-battery` (pin). Viên không có gì để hiện thì ẩn hẳn.
+- `each`: mỗi phần một viên: `caramos-cc-chunk-time`, `-quiet`, `-notify`, `-notify-pill`, `-usb`, `-network`, `-vpn`,
+  `-bluetooth`, `-mic`, `-volume`, `-battery`.
+- Viên nào cũng có class `caramos-cc-chunk`. Viên đang có chuột trỏ vào có thêm `caramos-cc-chunk-hover`: GTK chỉ biết
+  chuột ở trên cả nút, nên plugin tự gắn class này.
+- Nút có class `caramos-cc-chunks-groups` hay `caramos-cc-chunks-each`, và `data/style.css` bỏ nền, viền, bóng của
+  nút (và của hộp trong nút): CaramOS Looks tô từng viên. Plugin không tô viên nào.
+- Vẫn là một nút: bấm viên nào cũng mở cùng bảng Control Center, lăn chuột trên viên nào cũng đổi âm lượng. Các
+  phần bên trong giữ nguyên widget và class của `status-1` (`caramos-cc-battery-charging`...), nên CSS cũ vẫn đúng.
+
+Cũng từ 2.8.0, `status-time` (chữ, cùng chỗ) quyết định giờ trong nút trạng thái (nhãn `caramos-cc-panel-time`):
+
+- `auto` (mặc định, thiếu hay chữ lạ cũng vậy): như trước. Giờ hiện khi giao diện là kiểu viên ngày (`date-lunar`) và
+  trên thanh không có `caramos-clock`.
+- `keep`: luôn hiện, kể cả khi có `caramos-clock` và dù giao diện là gì. Đây là cách đồng hồ giữa thanh của Cinnamon:
+  giữa thanh là ngày và ngày âm, giờ nằm ở viên trạng thái.
+- `hide`: không bao giờ hiện.
 
 ### Đồng hồ theo CaramOS Looks (`clock-1`)
 

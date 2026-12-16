@@ -24,6 +24,17 @@
 }
 /*@end@*/
 
+/*@if HAS_APPNAME@*/
+/* "Tên ứng dụng đang dùng" all the same, once xfce4-caramos-plugin has appname-1: its caramos-appname
+   (engine.XFCE_APPNAME), the colour the bar's. The plugin bolds the name itself ("bold"), but the theme's panel labels
+   may be bold already: the weight is written here too. */
+#caramos-appname label {
+  margin: 0 6px;
+  color: @fg@;
+  font-weight: @{ 'bold' if bold else 'normal' }@;
+}
+
+/*@end@*/
 /*@if HAS_TRAY or HAS_HELP@*/
 #systray-3,
 #launcher-6 {
@@ -155,4 +166,82 @@
   background-color: @{ rgba(color, 0.85 if transparency == 100 else 1 - transparency / 100) }@;
   background-image: linear-gradient(@{ rgba(fg, 0.1) }@, @{ rgba(fg, 0.1) }@);
 }
+/*@end@*/
+/*@if HAS_MIDDLE_CLOCK@*/
+
+/* "Đồng hồ ở giữa thanh": Xfce's clock alone in the middle (engine.XFCE_CLOCK): over the strip, or an island of its
+   own as the two others. */
+#clock-240 button {
+  margin: @{ float if style == 'islands' else 0 }@px 0;
+  padding: 0 @{ height // 4 if style == 'islands' else 8 }@px;
+  border-radius: @{ height // 2 if style == 'islands' else 6 }@px;
+/*@if style == 'islands'@*/
+  background-color: @{ rgba(color, 0.85 if transparency == 100 else 1 - transparency / 100) }@;
+  box-shadow: inset 0 0 0 1px @LINE@;
+/*@else@*/
+  background-color: transparent;
+  box-shadow: none;
+/*@end@*/
+  background-image: none;
+}
+
+#clock-240 button:hover,
+#clock-240 button:checked {
+  background-color: @{ rgba(fg, 0.1) }@;
+}
+
+#clock-240 label {
+  color: @fg@;
+}
+/*@end@*/
+/*@if workspaces_place != 'none'@*/
+
+/* "Không gian làm việc": Xfce's pager (engine.XFCE_PAGER) as Cinnamon draws its switcher: dots, the one in use filled
+   (not longer: the pager lays its buttons out all as wide as the widest), or numbers in small pills (the look names
+   the workspaces "1", "2"..., xfce.write_workspace_names). */
+#pager-250 button {
+  border: none;
+  box-shadow: none;
+  background-image: none;
+  padding: 0;
+/*@if workspaces == 'dots'@*/
+  min-width: 8px;
+  min-height: 8px;
+  margin: @{ max(0, (height - 8) // 2 - 2) }@px 3px;
+  border-radius: 4px;
+  background-color: @{ rgba(fg, 0.35) }@;
+/*@else@*/
+  min-width: 22px;
+  min-height: 18px;
+  margin: @{ max(0, (height - 18) // 2 - 2) }@px 2px;
+  border-radius: 9px;
+  background-color: @{ rgba(fg, 0.08) }@;
+/*@end@*/
+}
+
+#pager-250 button label {
+/*@if workspaces == 'dots'@*/
+  font-size: 1px;
+  color: transparent;
+/*@else@*/
+  color: @{ fg }@;
+/*@end@*/
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+#pager-250 button:hover {
+  background-color: @{ rgba(fg, 0.55 if workspaces == 'dots' else 0.16) }@;
+}
+
+#pager-250 button:checked {
+  background-color: @{ fg }@;
+}
+/*@if workspaces == 'numbers'@*/
+
+#pager-250 button:checked label {
+  color: @{ '#1b1b1b' if light(fg) else '#ffffff' }@;
+}
+/*@end@*/
 /*@end@*/

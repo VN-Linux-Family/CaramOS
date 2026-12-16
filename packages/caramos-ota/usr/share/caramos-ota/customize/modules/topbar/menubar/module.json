@@ -58,6 +58,88 @@
       "default": true
     },
     {
+      "key": "clock_place",
+      "type": "choice",
+      "label": {
+        "vi": "Đồng hồ",
+        "en": "Clock"
+      },
+      "default": "right",
+      "choices": [
+        {
+          "value": "right",
+          "label": {
+            "vi": "Bên phải",
+            "en": "On the right"
+          }
+        },
+        {
+          "value": "center",
+          "label": {
+            "vi": "Ở giữa thanh",
+            "en": "In the middle of the bar"
+          }
+        }
+      ]
+    },
+    {
+      "key": "workspaces_place",
+      "type": "choice",
+      "label": {
+        "vi": "Không gian làm việc",
+        "en": "Workspaces"
+      },
+      "default": "none",
+      "choices": [
+        {
+          "value": "none",
+          "label": {
+            "vi": "Không hiện",
+            "en": "Hidden"
+          }
+        },
+        {
+          "value": "left",
+          "label": {
+            "vi": "Cạnh nút Start",
+            "en": "Next to the Start button"
+          }
+        },
+        {
+          "value": "right",
+          "label": {
+            "vi": "Bên phải",
+            "en": "On the right"
+          }
+        }
+      ]
+    },
+    {
+      "key": "workspaces",
+      "type": "choice",
+      "label": {
+        "vi": "Kiểu không gian làm việc",
+        "en": "Workspaces as"
+      },
+      "default": "dots",
+      "choices": [
+        {
+          "value": "dots",
+          "label": {
+            "vi": "Chấm",
+            "en": "Dots"
+          }
+        },
+        {
+          "value": "numbers",
+          "label": {
+            "vi": "Số",
+            "en": "Numbers"
+          }
+        }
+      ]
+    },
+    {
       "key": "style",
       "type": "choice",
       "label": {
@@ -148,7 +230,7 @@
         "en": "Name of the app in use"
       },
       "default": true,
-      "xfce": false
+      "xfce": "appname-1"
     },
     {
       "key": "bold",
@@ -159,7 +241,7 @@
       },
       "default": true,
       "advanced": true,
-      "xfce": false
+      "xfce": "appname-1"
     },
     {
       "key": "color",

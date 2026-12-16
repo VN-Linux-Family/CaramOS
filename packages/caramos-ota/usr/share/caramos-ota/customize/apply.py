@@ -4,6 +4,7 @@
 The first run saves the user's own values to ~/.local/share/caramos/look/orig.json; caramos() puts them back.
 """
 import json
+import os
 import pathlib
 import re
 import subprocess
@@ -153,6 +154,7 @@ RIGHT = [
 MENU = ("Cinnamenu@json", "0")
 GWL = ("grouped-window-list@cinnamon.org", "1")
 CAL = ("calendar@cinnamon.org", "7")
+WS = ("workspace-switcher@cinnamon.org", "25")  # "Không gian làm việc" (engine.ITEMS["workspaces"])
 # The taskbar's button labels: "Hiện tên cửa sổ" (taskbar "Dải liền") sets them, other looks give back the user's.
 GWL_KEYS = ("title-display", "group-apps")
 GWL_NAMES = {"title-display": 3, "group-apps": False}  # the window's title, one button per window
@@ -322,6 +324,76 @@ def follow_setting(name, want, now, write):
         LOOK_SET.write_text(json.dumps(marks, ensure_ascii=False), encoding="utf-8")
     else:
         LOOK_SET.unlink(missing_ok=True)
+
+
+NEMO_DESKTOP = HOME / ".config/nemo/desktop-metadata"  # GKeyFile: [desktop-monitor-N] for each screen, then the icons
+ZOOM = "nemo-icon-view-zoom-level"  # in [desktop-monitor-N]; none: Bình thường (3)
+
+
+def desktop_zooms(known=False):
+    """{[desktop-monitor-N]: Nemo's zoom level of that screen's desktop, None for its default}; the first screen's
+    default when nemo-desktop has not written any yet, unless known (only the screens in the file)."""
+    try:
+        lines = NEMO_DESKTOP.read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeDecodeError):
+        lines = []
+    out, group = {}, None
+    for line in lines:
+        t = line.strip()
+        if t.startswith("[") and t.endswith("]"):
+            group = t[1:-1] if t[1:-1].startswith("desktop-monitor-") else None
+            if group:
+                out[group] = None
+        elif group and t.startswith(ZOOM + "="):
+            out[group] = t[len(ZOOM) + 1:]
+    return out or ({} if known else {"desktop-monitor-0": None})
+
+
+def set_desktop_zooms(values):
+    """Nemo's zoom levels as values says ({group: level, None to unset}), the rest of the file as it is; a group not
+    there yet goes at the start. nemo-desktop reads it when it starts (apply() starts it again)."""
+    try:
+        lines = NEMO_DESKTOP.read_text(encoding="utf-8").splitlines()
+    except FileNotFoundError:
+        lines = []
+    out, group, seen = [], None, set()
+
+    def end_group():
+        if group in values and values[group] is not None and group not in seen:
+            out.append(f"{ZOOM}={values[group]}")
+    for line in lines:
+        t = line.strip()
+        if t.startswith("[") and t.endswith("]"):
+            end_group()
+            group = t[1:-1]
+            out.append(line)
+            continue
+        if group in values and t.startswith(ZOOM + "="):
+            seen.add(group)
+            if values[group] is not None:
+                out.append(f"{ZOOM}={values[group]}")
+            continue
+        out.append(line)
+    end_group()
+    have = set(desktop_zooms(known=True))
+    new = [f"[{g}]\n{ZOOM}={v}\n" for g, v in values.items() if v is not None and g not in have]
+    NEMO_DESKTOP.parent.mkdir(parents=True, exist_ok=True)
+    text = "".join(new) + "\n".join(out) + ("\n" if out else "")
+    tmp = NEMO_DESKTOP.with_name(NEMO_DESKTOP.name + ".caramos")
+    tmp.write_text(text, encoding="utf-8")
+    os.replace(tmp, NEMO_DESKTOP)
+
+
+def set_desktop_icon_size(look):
+    """"Cỡ biểu tượng trên màn hình nền": Nemo's zoom level on every screen, only while picked (follow_setting);
+    before nemo-desktop starts again."""
+    import engine
+    size = look.get("desktop-icon-size")
+    want = None
+    if size in engine.DESKTOP_ICON_SIZE:
+        level = str(engine.DESKTOP_ICON_SIZE[size][0])
+        want = {g: level for g in desktop_zooms()}
+    follow_setting("desktop-icon-size", want, desktop_zooms, set_desktop_zooms)
 
 
 def set_desktop(look):
@@ -1394,7 +1466,8 @@ def apply(look):
          json.dumps([{"panelId": z[0], "left": 0.0, "center": 0.0, "right": 0.0} for z in zones]))
     settle(1.5)
     user_gtk(look.get("user-gtk-text"))
-    # The desktop (nemo-desktop) reads that file only when it starts.
+    set_desktop_icon_size(look)
+    # The desktop (nemo-desktop) reads those files only when it starts.
     if LIVE:
         subprocess.run(["nemo-desktop", "--quit"], check=False)
         # A second nemo-desktop exits at once while the old one is still closing, and the old labels stay.
@@ -1437,6 +1510,8 @@ def apply(look):
         write_setting(CAL, "custom-format", look["clock"])
         if look.get("clock-tip"):
             write_setting(CAL, "custom-tooltip-format", look["clock-tip"])
+    if any(f":{WS[0]}:{WS[1]}" in a for a in look["enabled-applets"]):
+        write_setting(WS, "display-type", "buttons")  # buttons, the look's CSS draws them as dots or numbers
     # The taskbar ignores pinned-apps changes until it is reloaded (which keeps its settings file).
     gwl_copy("gs" not in look)
     write_setting(GWL, "pinned-apps", look["pins"])
@@ -1449,9 +1524,14 @@ def apply(look):
     # "Viền cửa sổ", "Góc cửa sổ", "Thanh tiêu đề": Muffin draws the frames with the GTK theme, so a copy of it
     # with the frame's CSS is the GTK and the window theme (frames.gtk); the theme itself when it cannot be made.
     import frames
-    theme = (frames.gtk(look["theme"], look["frame"]) if look.get("frame") else None) or look["theme"]
-    if theme == look["theme"]:
-        frames.prune()
+    now = run("gsettings", "get", i, "gtk-theme").strip("'") if look.get("frame") else None
+    if look.get("keep-theme"):  # picked in Cài đặt > Giao diện (engine.by_hand): it stays, without the frame
+        theme = look["keep-theme"]
+        frames.unused(theme)
+    else:
+        theme = (frames.gtk(look["theme"], look["frame"], now) if look.get("frame") else None) or look["theme"]
+        if theme == look["theme"]:
+            frames.prune()
     gset(i, "gtk-theme", theme)
     gset(i, "icon-theme", look["icons"])
     gset(i, "cursor-theme", look["cursor"])

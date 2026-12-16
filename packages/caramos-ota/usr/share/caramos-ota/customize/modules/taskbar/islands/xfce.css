@@ -20,3 +20,75 @@
   padding: 0 @{ max(0, gap // 2 - 2) }@px;
 }
 /*@end@*/
+/*@if HAS_MIDDLE_CLOCK@*/
+
+/* "Đồng hồ ở giữa thanh": Xfce's clock alone in the middle island (engine.XFCE_CLOCK), drawn as CaramOS's islands. */
+#clock-240 button {
+  margin: 4px 0;
+  padding: 0 12px;
+  border-radius: 999px;
+  background-color: @caramos_island;
+  background-image: none;
+  box-shadow: inset 0 0 0 1px @caramos_island_ring;
+}
+
+#clock-240 button:hover,
+#clock-240 button:checked {
+  background-color: @caramos_island_hover;
+}
+
+#clock-240 label {
+  color: @caramos_island_fg;
+}
+/*@end@*/
+/*@if workspaces_place != 'none'@*/
+
+/* "Không gian làm việc": Xfce's pager (engine.XFCE_PAGER) as Cinnamon draws its switcher: dots, the one in use filled
+   (not longer: the pager lays its buttons out all as wide as the widest), or numbers in small pills (the look names
+   the workspaces "1", "2"..., xfce.write_workspace_names). */
+#pager-250 button {
+  border: none;
+  box-shadow: none;
+  background-image: none;
+  padding: 0;
+/*@if workspaces == 'dots'@*/
+  min-width: 8px;
+  min-height: 8px;
+  margin: @{ max(0, (icon + 16 - 8) // 2 - 2) }@px 3px;
+  border-radius: 4px;
+  background-color: @{ rgba(auto(fg, TEXT), 0.35) }@;
+/*@else@*/
+  min-width: 22px;
+  min-height: 18px;
+  margin: @{ max(0, (icon + 16 - 18) // 2 - 2) }@px 2px;
+  border-radius: 9px;
+  background-color: @{ rgba(auto(fg, TEXT), 0.08) }@;
+/*@end@*/
+}
+
+#pager-250 button label {
+/*@if workspaces == 'dots'@*/
+  font-size: 1px;
+  color: transparent;
+/*@else@*/
+  color: @{ auto(fg, TEXT) }@;
+/*@end@*/
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+#pager-250 button:hover {
+  background-color: @{ rgba(auto(fg, TEXT), 0.55 if workspaces == 'dots' else 0.16) }@;
+}
+
+#pager-250 button:checked {
+  background-color: @{ auto(fg, TEXT) }@;
+}
+/*@if workspaces == 'numbers'@*/
+
+#pager-250 button:checked label {
+  color: @{ '#1b1b1b' if light(auto(fg, TEXT)) else '#ffffff' }@;
+}
+/*@end@*/
+/*@end@*/

@@ -48,3 +48,65 @@
   -caramos-gap: @gap@px;
 }
 /*@end@*/
+/*@if clock_place == 'center'@*/
+/* "Đồng hồ ở giữa thanh": the clock alone in the middle, an island as the theme draws the right one. */
+.panel-@{ position }@ .panelCenter {
+  background-color: @{ rgba(auto(color, ISLAND), 1 - transparency / 100) }@;
+  border-radius: 999px;
+/*@if border == 'none'@*/
+  box-shadow: none;
+/*@else@*/
+  box-shadow: inset 0 0 0 1px @{ LINE if border == 'auto' or border == 'hairline' else ACCENT if border == 'accent' else border_color }@;
+/*@end@*/
+  margin-top: 4px;
+  margin-bottom: 4px;
+  padding: 0 4px;
+}
+/*@end@*/
+/*@if workspaces_place != 'none'@*/
+/* "Không gian làm việc": Cinnamon's workspace switcher as buttons (apply.WS). The applet makes each button as tall as
+   the panel, so the dot or the number's pill is the label inside it; the one in use is longer or filled. */
+.panel-@{ position }@ .workspace-switcher {
+  padding: 0 4px;
+}
+.panel-@{ position }@ .workspace-button {
+  background-color: transparent;
+  background-gradient-direction: none;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+  width: @{ 14 if workspaces == 'dots' else 28 }@px;
+}
+/*@if workspaces == 'dots'@*/
+.panel-@{ position }@ .workspace-button:outlined {
+  width: 26px;
+}
+/*@end@*/
+.panel-@{ position }@ .workspace-button StLabel {
+/*@if workspaces == 'dots'@*/
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+  background-color: @{ rgba(auto(fg, TEXT), 0.35) }@;
+  color: transparent;
+  font-size: 1px;
+/*@else@*/
+  padding: 2px 8px;
+  border-radius: 999px;
+  background-color: @{ rgba(auto(fg, TEXT), 0.08) }@;
+  color: @{ auto(fg, TEXT) }@;
+  font-size: 0.85em;
+  font-weight: normal;
+/*@end@*/
+}
+.panel-@{ position }@ .workspace-button:hover StLabel {
+  background-color: @{ rgba(auto(fg, TEXT), 0.55 if workspaces == 'dots' else 0.16) }@;
+}
+.panel-@{ position }@ .workspace-button:outlined StLabel {
+/*@if workspaces == 'dots'@*/
+  width: 20px;
+/*@end@*/
+  background-color: @{ auto(fg, TEXT) }@;
+  color: @{ 'transparent' if workspaces == 'dots' else ('#1b1b1b' if light(auto(fg, TEXT)) else '#ffffff') }@;
+}
+/*@end@*/

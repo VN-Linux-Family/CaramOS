@@ -119,3 +119,50 @@
   background-position: @{ icon // 2 + gap // 2 - 2 }@px @{ (height - 8) // 2 + icon // 2 if position == 'bottom' else (height - 8) // 2 - icon // 2 - 5 }@px;
 /*@end@*/
 }
+/*@if workspaces_place != 'none'@*/
+/* "Không gian làm việc": Cinnamon's workspace switcher as buttons (apply.WS). The applet makes each button as tall as
+   the panel, so the dot or the number's pill is the label inside it; the one in use is longer or filled. */
+.panel-@{ position }@ .workspace-switcher {
+  padding: 0 4px;
+}
+.panel-@{ position }@ .workspace-button {
+  background-color: transparent;
+  background-gradient-direction: none;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+  width: @{ 14 if workspaces == 'dots' else 28 }@px;
+}
+/*@if workspaces == 'dots'@*/
+.panel-@{ position }@ .workspace-button:outlined {
+  width: 26px;
+}
+/*@end@*/
+.panel-@{ position }@ .workspace-button StLabel {
+/*@if workspaces == 'dots'@*/
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+  background-color: @{ rgba(TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff'), 0.35) }@;
+  color: transparent;
+  font-size: 1px;
+/*@else@*/
+  padding: 2px 8px;
+  border-radius: 999px;
+  background-color: @{ rgba(TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff'), 0.08) }@;
+  color: @{ TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff') }@;
+  font-size: 0.85em;
+  font-weight: normal;
+/*@end@*/
+}
+.panel-@{ position }@ .workspace-button:hover StLabel {
+  background-color: @{ rgba(TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff'), 0.55 if workspaces == 'dots' else 0.16) }@;
+}
+.panel-@{ position }@ .workspace-button:outlined StLabel {
+/*@if workspaces == 'dots'@*/
+  width: 20px;
+/*@end@*/
+  background-color: @{ TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff') }@;
+  color: @{ 'transparent' if workspaces == 'dots' else ('#1b1b1b' if light(TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff')) else '#ffffff') }@;
+}
+/*@end@*/

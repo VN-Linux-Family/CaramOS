@@ -183,6 +183,45 @@
         "en": "Desktop icons (the Trash too)"
       },
       "default": true
+    },
+    {
+      "key": "icon_size",
+      "type": "choice",
+      "label": {
+        "vi": "Cỡ biểu tượng trên màn hình nền",
+        "en": "Desktop icon size"
+      },
+      "default": "system",
+      "choices": [
+        {
+          "value": "system",
+          "label": {
+            "vi": "Như trong cài đặt",
+            "en": "As in the settings"
+          }
+        },
+        {
+          "value": "small",
+          "label": {
+            "vi": "Nhỏ",
+            "en": "Small"
+          }
+        },
+        {
+          "value": "normal",
+          "label": {
+            "vi": "Vừa",
+            "en": "Normal"
+          }
+        },
+        {
+          "value": "large",
+          "label": {
+            "vi": "Lớn",
+            "en": "Large"
+          }
+        }
+      ]
     }
   ]
 }

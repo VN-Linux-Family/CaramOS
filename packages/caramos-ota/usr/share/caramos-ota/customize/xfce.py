@@ -394,7 +394,8 @@ def set_mono_font(family):
 
 def set_desktop(look):
     """"Cách đặt ảnh": xfdesktop's image-style of every screen and workspace; "Biểu tượng trên màn hình nền":
-    /desktop-icons/style (0: none). Both the account's own unless picked (apply.follow_setting)."""
+    /desktop-icons/style (0: none); "Cỡ biểu tượng trên màn hình nền": /desktop-icons/icon-size. Each the account's own
+    unless picked (apply.follow_setting)."""
     import apply as cinnamon
     import engine
     found = []
@@ -424,6 +425,15 @@ def set_desktop(look):
             put("xfce4-desktop", "/desktop-icons/style", "int", int(value))
     cinnamon.follow_setting("xfce-desktop-icons", "0" if look.get("desktop-icons") is False else None,
                             lambda: get("xfce4-desktop", "/desktop-icons/style"), icons)
+
+    def icon_size(value):  # "Cỡ biểu tượng trên màn hình nền": px
+        if value is None:
+            reset("xfce4-desktop", "/desktop-icons/icon-size")
+        else:
+            put("xfce4-desktop", "/desktop-icons/icon-size", "uint", int(value))
+    size = engine.DESKTOP_ICON_SIZE.get(look.get("desktop-icon-size"))
+    cinnamon.follow_setting("xfce-desktop-icon-size", str(size[1]) if size else None,
+                            lambda: get("xfce4-desktop", "/desktop-icons/icon-size"), icon_size)
 
     # "Đổi ảnh trong cùng thư mục": xfdesktop goes through the folder of each screen's picture (last-image), every
     # backdrop-cycle-timer minutes (backdrop-cycle-period 1). One mark for each of the three: a timer changed by hand
@@ -500,8 +510,9 @@ def apply(look, orig):
     # on the Windows look), nor light ones on a dark look.
     frames = next((t for t in (look["theme"], look.get("own-theme")) if t and has_frames(t)), None)
     import frames as frame_themes
-    # "Viền cửa sổ": a copy of the frames with the border painted in (frames.xfwm4); the frames as they are otherwise.
-    drawn = frame_themes.xfwm4(frames, look["frame"]) if frames and (look.get("frame") or {}).get("width") else None
+    # "Viền cửa sổ", "Góc cửa sổ", "Thanh tiêu đề": a copy of the frames redrawn (frames.xfwm4); as they are otherwise.
+    drawn = frame_themes.xfwm4(frames, look["frame"], get("xfwm4", "/general/theme")) \
+        if frames and look.get("frame") else None
     if not drawn:
         frame_themes.prune()
     if frames:
@@ -565,6 +576,7 @@ def apply(look, orig):
     else:
         caramos_panels(orig.get("pins"), start)
     write_clock(look.get("clock"))
+    write_workspace_names(look.get("workspace-numbers"))
     use_start_button(start)
     gset("org.x.apps.portal", "color-scheme", "prefer-dark" if look.get("dark") else "default")
     lotus = look.get("lotus") or orig.get("lotus-icons")  # CaramOS's own look: the account's own colour again
@@ -665,6 +677,32 @@ NoDisplay=true
 
 
 CLOCK_KEYS = ("clock-format", "clock-seconds", "clock-lunar")
+
+
+# "Không gian làm việc: Số" on Xfce: the pager shows the workspaces' names, so the look names them "1", "2"...; the
+# account's own names (None: xfwm4's "Workspace 1"...) are kept here meanwhile and come back with any other choice.
+WS_NAMES = STATE / "workspace-names.json"
+
+
+def write_workspace_names(numbers):
+    if numbers:
+        if not WS_NAMES.exists():
+            WS_NAMES.parent.mkdir(parents=True, exist_ok=True)
+            WS_NAMES.write_text(json.dumps({"names": get("xfwm4", "/general/workspace_names")}, ensure_ascii=False),
+                                encoding="utf-8")
+        count = get("xfwm4", "/general/workspace_count")
+        put("xfwm4", "/general/workspace_names", "string",
+            [str(n) for n in range(1, (int(count) if count and count.isdigit() else 4) + 1)])
+    elif WS_NAMES.exists():
+        try:
+            names = json.loads(WS_NAMES.read_text(encoding="utf-8")).get("names")
+        except ValueError:
+            names = None
+        if isinstance(names, list) and names:
+            put("xfwm4", "/general/workspace_names", "string", names)
+        else:
+            reset("xfwm4", "/general/workspace_names")
+        WS_NAMES.unlink()
 
 
 def write_clock(clock):
@@ -858,6 +896,8 @@ def write_panels(panels, dock, start=None):
             put(PANEL, f"{at}/size", "uint", p["size"])
             put(PANEL, f"{at}/icon-size", "uint", p["icon"])
             put(PANEL, f"{at}/autohide-behavior", "uint", p["autohide"])
+            if p.get("struts") is False:  # over another bar (the clock in the middle): it takes no room of its own
+                put(PANEL, f"{at}/disable-struts", "bool", True)
             if n in speeds:
                 put(PANEL, f"{at}/popdown-speed", "uint", int(speeds[n]))
             if p["background"] == "theme":  # the look's CSS paints the panel window

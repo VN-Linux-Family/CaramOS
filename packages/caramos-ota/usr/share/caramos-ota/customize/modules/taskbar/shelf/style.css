@@ -67,6 +67,9 @@
   border-image: url("file://@ASSETS@/island.svg") @{ (icon + 16) // 2 }@ @{ (icon + 16) // 2 }@ @{ (icon + 16) // 2 }@ @{ (icon + 16) // 2 }@;
   padding: 0 4px;
 }
+/*@if clock_place == 'center'@*/
+.panel-@{ position }@ .panelCenter,
+/*@end@*/
 .panel-@{ position }@ .panelRight {
   background-color: @{ rgba(color, 1 - transparency / 100) }@;
   border-radius: @{ (icon + 12) // 2 }@px;
@@ -118,6 +121,26 @@
 .panel-@{ position }@ .panelRight .applet-box.caramos-pill:checked {
   background-color: @{ auto(pill_color, PILL_PALE_HOVER if light(color) else PILL_DEEP_HOVER) }@;
 }
+/*@if clock_place == 'center'@*/
+/* "Đồng hồ ở giữa thanh" (its island in "3 đảo", above): the date and its pill as at the right. */
+.panel-@{ position }@ .panelCenter .applet-box {
+  margin: @{ (icon + (16 if style == 'shelf' else 12) - 32) // 2 }@px 0;
+  padding: 0 8px;
+  border-radius: 16px;
+}
+.panel-@{ position }@ .panelCenter .applet-box.caramos-pill {
+  background-color: @{ rgba(auto(pill_color, PILL_PALE if light(color) else PILL_DEEP), PILL_PALE_ALPHA if light(color) else PILL_DEEP_ALPHA) }@;
+  padding: 0 12px;
+}
+.panel-@{ position }@ .panelCenter .applet-box:hover,
+.panel-@{ position }@ .panelCenter .applet-box:checked {
+  background-color: @HOVER@;
+}
+.panel-@{ position }@ .panelCenter .applet-box.caramos-pill:hover,
+.panel-@{ position }@ .panelCenter .applet-box.caramos-pill:checked {
+  background-color: @{ auto(pill_color, PILL_PALE_HOVER if light(color) else PILL_DEEP_HOVER) }@;
+}
+/*@end@*/
 .panel-@{ position }@ .applet-label {
   font-weight: 500;
 }
@@ -172,3 +195,50 @@
   background-color: transparent;
   background-image: url("file://@ASSETS@/focus.svg");
 }
+/*@if workspaces_place != 'none'@*/
+/* "Không gian làm việc": Cinnamon's workspace switcher as buttons (apply.WS). The applet makes each button as tall as
+   the panel, so the dot or the number's pill is the label inside it; the one in use is longer or filled. */
+.panel-@{ position }@ .workspace-switcher {
+  padding: 0 4px;
+}
+.panel-@{ position }@ .workspace-button {
+  background-color: transparent;
+  background-gradient-direction: none;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+  width: @{ 14 if workspaces == 'dots' else 28 }@px;
+}
+/*@if workspaces == 'dots'@*/
+.panel-@{ position }@ .workspace-button:outlined {
+  width: 26px;
+}
+/*@end@*/
+.panel-@{ position }@ .workspace-button StLabel {
+/*@if workspaces == 'dots'@*/
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+  background-color: @{ rgba(auto(fg, TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff')), 0.35) }@;
+  color: transparent;
+  font-size: 1px;
+/*@else@*/
+  padding: 2px 8px;
+  border-radius: 999px;
+  background-color: @{ rgba(auto(fg, TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff')), 0.08) }@;
+  color: @{ auto(fg, TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff')) }@;
+  font-size: 0.85em;
+  font-weight: normal;
+/*@end@*/
+}
+.panel-@{ position }@ .workspace-button:hover StLabel {
+  background-color: @{ rgba(auto(fg, TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff')), 0.55 if workspaces == 'dots' else 0.16) }@;
+}
+.panel-@{ position }@ .workspace-button:outlined StLabel {
+/*@if workspaces == 'dots'@*/
+  width: 20px;
+/*@end@*/
+  background-color: @{ auto(fg, TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff')) }@;
+  color: @{ 'transparent' if workspaces == 'dots' else ('#1b1b1b' if light(auto(fg, TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff'))) else '#ffffff') }@;
+}
+/*@end@*/

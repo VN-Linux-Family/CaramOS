@@ -180,3 +180,87 @@
   font-weight: 500;
 }
 /*@end@*/
+/*@if HAS_MIDDLE_CLOCK@*/
+
+/* "Đồng hồ ở giữa thanh": Xfce's clock in a see-through panel over the shelf's middle (engine.XFCE_CLOCK), a pill as
+   the clock at the right. */
+#clock-240 button,
+#clock-240 button:hover,
+#clock-240 button:active,
+#clock-240 button:checked {
+  margin: 0;
+  padding: 0 2px;
+  min-width: 0;
+  min-height: 0;
+  border: none;
+  border-radius: 0;
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+}
+
+#clock-240 label {
+  margin: @{ (icon + 16 - 32) // 2 }@px 0;
+  padding: 0 12px;
+  border-radius: 16px;
+  background-color: @{ rgba(auto(pill_color, PILL_PALE if light(color) else PILL_DEEP), PILL_PALE_ALPHA if light(color) else PILL_DEEP_ALPHA) }@;
+  color: @{ auto(fg, (TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff')) if pill_color == 'auto' else ('#1b1b1b' if light(pill_color) else '#ffffff')) }@;
+  font-weight: 500;
+}
+
+#clock-240 button:hover label,
+#clock-240 button:checked label {
+  background-color: @{ auto(pill_color, PILL_PALE_HOVER if light(color) else PILL_DEEP_HOVER) }@;
+}
+/*@end@*/
+/*@if workspaces_place != 'none'@*/
+
+/* "Không gian làm việc": Xfce's pager (engine.XFCE_PAGER) as Cinnamon draws its switcher: dots, the one in use filled
+   (not longer: the pager lays its buttons out all as wide as the widest), or numbers in small pills (the look names
+   the workspaces "1", "2"..., xfce.write_workspace_names). */
+#pager-250 button {
+  border: none;
+  box-shadow: none;
+  background-image: none;
+  padding: 0;
+/*@if workspaces == 'dots'@*/
+  min-width: 8px;
+  min-height: 8px;
+  margin: @{ max(0, (icon + 16 - 8) // 2 - 2) }@px 3px;
+  border-radius: 4px;
+  background-color: @{ rgba(auto(fg, TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff')), 0.35) }@;
+/*@else@*/
+  min-width: 22px;
+  min-height: 18px;
+  margin: @{ max(0, (icon + 16 - 18) // 2 - 2) }@px 2px;
+  border-radius: 9px;
+  background-color: @{ rgba(auto(fg, TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff')), 0.08) }@;
+/*@end@*/
+}
+
+#pager-250 button label {
+/*@if workspaces == 'dots'@*/
+  font-size: 1px;
+  color: transparent;
+/*@else@*/
+  color: @{ auto(fg, TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff')) }@;
+/*@end@*/
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+#pager-250 button:hover {
+  background-color: @{ rgba(auto(fg, TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff')), 0.55 if workspaces == 'dots' else 0.16) }@;
+}
+
+#pager-250 button:checked {
+  background-color: @{ auto(fg, TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff')) }@;
+}
+/*@if workspaces == 'numbers'@*/
+
+#pager-250 button:checked label {
+  color: @{ '#1b1b1b' if light(auto(fg, TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff'))) else '#ffffff' }@;
+}
+/*@end@*/
+/*@end@*/

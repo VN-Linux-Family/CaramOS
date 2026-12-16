@@ -4,11 +4,11 @@ is applied, in ~/.local/share/themes (the window managers look for themes there)
 
 - Cinnamon: Muffin draws the frames with the GTK theme's CSS (.ssd decoration, .titlebar.default-decoration), not
   metacity-1 (VM 1.5.4, 16/12: Cinnamon-Delight has no metacity XML; org.cinnamon.desktop.wm.preferences theme changes
-  nothing). gtk() makes "<theme>-caramos-frame-<code>": its gtk-3.0 CSS imports the theme's and adds the frame's; the
-  rest are links to the theme's folders. Only server-side frames (.ssd) change: an app drawing its own title bar (GTK
-  header bars, libadwaita) stays as it is.
-- Xfce: xfwm4 draws pictures. xfwm4() makes "<theme>-caramos-frame-<code>" with the theme's xfwm4 pictures, the side
-  and bottom ones in the border's colour.
+  nothing; ~/.config/gtk-3.0/gtk.css is not read for the frames). gtk() makes "<theme>-CaramOS-Looks-<1 or 2>": its
+  gtk-3.0 CSS imports the theme's and adds the frame's; the rest are links to the theme's folders. Only server-side
+  frames (.ssd) change: an app drawing its own title bar (GTK header bars, libadwaita) stays as it is.
+- Xfce: xfwm4 draws pictures. xfwm4() makes "<theme>-CaramOS-Looks-<1 or 2>" with the theme's xfwm4 pictures redrawn
+  (paint_xfwm4).
 
 spec: {"width": px (0: the theme's border), "active": "#rrggbb", "inactive": "#rrggbb", "corner": None (the theme's),
 0 (square) or px, "titlebar": "on" | "thin", "close": whether the close button fills the title bar's corner (Windows
@@ -22,11 +22,13 @@ import shutil
 import tempfile
 
 THEMES = pathlib.Path.home() / ".local/share/themes"
-MARK = "-caramos-frame-"
+MARK = "-CaramOS-Looks-"  # <theme>-CaramOS-Looks-1 and -2
+STAMP = ".caramos-frame"  # in a frame theme: what it was made from (_stamp)
 BASES = (THEMES, pathlib.Path.home() / ".themes", pathlib.Path("/usr/share/themes"))
 # A maximized or tiled window has no border nor round corners.
 EDGE = (".maximized", ".tiled", ".tiled-left", ".tiled-right", ".tiled-top", ".tiled-bottom")
-THIN = 20  # px: the title bar's height, "Thấp"
+THIN = 20  # px: the title bar's height, "Thấp" (Cinnamon)
+THIN_XFWM4 = 22  # px: the title bar's pictures, "Thấp" (Xfce)
 
 
 def find(name, part):
@@ -66,36 +68,46 @@ def css(spec):
     return "\n".join(out) + "\n"
 
 
-def _name(theme, src, spec, kind):
-    """<theme>-caramos-frame-<code>: the theme's name first, so "dark" in it still says the mode (Control Center)."""
-    code = hashlib.sha256(json.dumps([str(src), spec, kind], sort_keys=True).encode()).hexdigest()[:10]
-    return theme + MARK + code
+def _stamp(src, spec, kind):
+    return hashlib.sha256(json.dumps([str(src), spec, kind], sort_keys=True).encode()).hexdigest()[:16]
 
 
-def _make(name, fill):
-    """THEMES/name made by fill(folder), in one rename; one already there is used again."""
-    out = THEMES / name
-    if out.is_dir():
-        return name
+def _make(theme, stamp, fill, now):
+    """THEMES/<theme>-CaramOS-Looks-<1 or 2> made by fill(folder), in one rename -> its name. One with the same stamp
+    is used again; else the slot that is not now (the theme in use): the window manager reads a theme again only when
+    its name changes. The name says what it is in Cài đặt > Giao diện, and keeps the theme's (Control Center reads
+    "dark" and "Cinnamon-Delight" there)."""
+    names = [theme + MARK + n for n in ("1", "2")]
+    for name in names:
+        try:
+            if (THEMES / name / STAMP).read_text(encoding="utf-8") == stamp:
+                return name
+        except OSError:
+            pass
+    name = names[1] if now == names[0] else names[0]
     THEMES.mkdir(parents=True, exist_ok=True)
     tmp = pathlib.Path(tempfile.mkdtemp(prefix=".frame-", dir=THEMES))
     try:
         (tmp / "index.theme").write_text(f"[Desktop Entry]\nType=X-GNOME-Metatheme\nName={name}\n"
                                          "Comment=CaramOS Looks\n", encoding="utf-8")
         fill(tmp)
-        os.replace(tmp, out)
+        (tmp / STAMP).write_text(stamp, encoding="utf-8")
+        old = THEMES / name
+        if old.is_dir() and not old.is_symlink():
+            shutil.rmtree(old)
+        os.replace(tmp, old)
     finally:
         if tmp.exists():
             shutil.rmtree(tmp, ignore_errors=True)
     return name
 
 
-def gtk(theme, spec):
-    """The GTK theme with spec's frames (Cinnamon) -> its name; the other frame themes go."""
+def gtk(theme, spec, now=None):
+    """The GTK theme with spec's frames (Cinnamon) -> its name; the other frame themes go. now: the GTK theme in
+    use."""
     src = find(theme, "gtk-3.0")
     if src is None:
         return None
-    name = _name(theme, src, spec, "gtk")
 
     def fill(d):
         (d / "gtk-3.0").mkdir()
@@ -103,11 +115,15 @@ def gtk(theme, spec):
             if (src / "gtk-3.0" / f).is_file():
                 (d / "gtk-3.0" / f).write_text(f'@import url("{(src / "gtk-3.0" / f).as_uri()}");\n' + css(spec),
                                                encoding="utf-8")
-        for part in src.iterdir():  # gtk-4.0, gtk-2.0, cinnamon...: the theme's own
-            if part.name not in ("gtk-3.0", "index.theme") and part.is_dir() and not part.name.startswith("."):
+        if (src / "gtk-3.0" / "thumbnail.png").is_file():  # its picture in Cài đặt > Giao diện: the theme's
+            (d / "gtk-3.0" / "thumbnail.png").symlink_to(src / "gtk-3.0" / "thumbnail.png")
+        # gtk-4.0, gtk-2.0, assets...: the theme's own. Not "cinnamon": the desktop's theme keeps its name, and Cài đặt >
+        # Giao diện would list the copy among the desktop themes too.
+        for part in src.iterdir():
+            if part.name not in ("gtk-3.0", "cinnamon", "index.theme") and part.is_dir() and not part.name.startswith("."):
                 (d / part.name).symlink_to(part)
     try:
-        made = _make(name, fill)
+        made = _make(theme, _stamp(src, spec, "gtk"), fill, now)
     except OSError:
         return None
     prune(keep=made)
@@ -119,78 +135,143 @@ def _rgb(color):
     return tuple(int(c[i:i + 2], 16) for i in (0, 2, 4))
 
 
-def paint_xfwm4(d, spec):
-    """xfwm4's pictures in d: the side and bottom ones spec["width"] px in the border's colour; the title bar's top
-    rows and its corners' outer columns too."""
+def _lower(im, height, middle):
+    """im height px high: without a band of its middle rows (middle: a title bar's picture, its top and bottom edges
+    stay) or as much off its top as off its bottom (a button: its sign stays in the middle)."""
     from PIL import Image
-    width = int(spec.get("width") or 0)
-    if not width:
-        return
-    sizes = {"left": lambda w, h: (width, h), "right": lambda w, h: (width, h), "bottom": lambda w, h: (w, width),
+    if im.height <= height:
+        return im
+    if middle:
+        top = height // 2
+        out = Image.new("RGBA", (im.width, height))
+        out.paste(im.crop((0, 0, im.width, top)), (0, 0))
+        out.paste(im.crop((0, im.height - (height - top), im.width, im.height)), (0, top))
+        return out
+    cut = (im.height - height) // 2
+    return im.crop((0, cut, im.width, cut + height))
+
+
+def _corner(im, radius, width, rgb, left):
+    """A title bar's top corner picture with its outer corner square (radius 0) or round (radius px, anti-aliased;
+    the picture widened to radius with its inner column) and, width > 0, the border along its outer edges."""
+    from PIL import Image
+    if radius is not None and im.width < radius:  # wide enough for the round
+        wide = Image.new("RGBA", (radius, im.height))
+        col = im.crop((im.width - 1, 0, im.width, im.height) if left else (0, 0, 1, im.height))
+        for x in range(radius - im.width):
+            wide.paste(col, (im.width + x, 0) if left else (x, 0))
+        wide.paste(im, (0, 0) if left else (radius - im.width, 0))
+        im = wide
+    px = im.load()
+    w, h = im.size
+    inner = (0, 0, 0)
+    for y in range(h - 1, -1, -1):
+        # The colour a square corner gets where the theme's was see-through: the row's, from the inner side (the
+        # row below's for a row see-through all along).
+        row = [px[x, y] for x in (range(w - 1, -1, -1) if left else range(w))]
+        inner = next((c[:3] for c in row if c[3]), inner)
+        for x in range(w):
+            ox = x if left else w - 1 - x  # columns from the outer edge
+            if radius is None:
+                d = min(ox, y) + 0.5
+                alpha = px[x, y][3] / 255
+            else:
+                if ox < radius and y < radius:
+                    d = radius - ((radius - ox - 0.5) ** 2 + (radius - y - 0.5) ** 2) ** 0.5
+                else:
+                    d = min(ox, y) + 0.5
+                alpha = max(0.0, min(1.0, d + 0.5)) if radius else 1.0
+            colour = px[x, y][:3] if px[x, y][3] else inner
+            if width and d < width + 0.5:
+                colour = rgb
+            px[x, y] = colour + (round(255 * alpha),)
+    return im
+
+
+def paint_xfwm4(d, spec):
+    """xfwm4's pictures in d as spec says:
+    - "thin": the title bar's pictures and the buttons THIN_XFWM4 px high;
+    - "corner": the title bar's top corners square or round (see-through pixels: xfwm4 shapes the frame with them);
+      the bottom corners stay square;
+    - "width": the side and bottom pictures that wide in the border's colour, the top rows of the title bar and the
+      buttons, the outer edge of the top corners too."""
+    from PIL import Image
+    width, corner = int(spec.get("width") or 0), spec.get("corner")
+    thin = spec.get("titlebar") == "thin"
+    for xpm in d.glob("*.xpm"):  # the pictures as PNG: xfwm4 reads both
+        if not xpm.with_suffix(".png").exists():
+            with Image.open(xpm) as im:
+                im.convert("RGBA").save(xpm.with_suffix(".png"))
+        xpm.unlink()
+    title = ["top-left", "top-right"] + [f"title-{n}" for n in range(1, 6)]
+    edges = {"left": lambda w, h: (width, h), "right": lambda w, h: (width, h), "bottom": lambda w, h: (w, width),
              "bottom-left": lambda w, h: (width, width), "bottom-right": lambda w, h: (width, width)}
-    sides = {f"{p}-{f}.png" for p in list(sizes) + ["top-left", "top-right"] + [f"title-{n}" for n in range(1, 6)]
-             for f in ("active", "inactive")}
-    for f in sorted(d.glob("*.png")):  # the buttons: their top rows are the window's top edge too
-        state = f.stem.rsplit("-", 1)[-1]
-        if f.name in sides or state not in ("active", "inactive", "prelight", "pressed"):
+    for f in sorted(d.glob("*.png")):
+        part, _, state = f.stem.rpartition("-")
+        if state not in ("active", "inactive", "prelight", "pressed") or part in edges:
             continue
         rgb = _rgb(spec["inactive" if state == "inactive" else "active"])
         with Image.open(f) as im:
             im = im.convert("RGBA")
-        px = im.load()
-        for x in range(im.width):
-            for y in range(min(width, im.height)):
-                if px[x, y][3]:
-                    px[x, y] = rgb + (px[x, y][3],)
-        im.save(f)
-    for focus in ("active", "inactive"):
-        rgb = _rgb(spec[focus])
-        for part, size in sizes.items():
-            f = d / f"{part}-{focus}.png"
-            if f.is_file():
-                with Image.open(f) as im:
-                    w, h = im.size
-                Image.new("RGBA", size(w, h), rgb + (255,)).save(f)
-        # The title bar's top rows, and the outer columns of its corners: the border goes all around the window.
-        tops = [("top-left", lambda w: range(0, min(width, w))), ("top-right", lambda w: range(max(0, w - width), w))]
-        tops += [(f"title-{n}", lambda w: range(0)) for n in range(1, 6)]
-        for part, cols in tops:
-            f = d / f"{part}-{focus}.png"
-            if not f.is_file():
-                continue
-            with Image.open(f) as im:
-                im = im.convert("RGBA")
+        if thin:
+            im = _lower(im, THIN_XFWM4, middle=part in title)
+        if part in ("top-left", "top-right"):
+            im = _corner(im, corner, width, rgb, part == "top-left")
+        elif width:
             px = im.load()
-            edge = {(x, y) for x in cols(im.width) for y in range(im.height)}
-            edge |= {(x, y) for x in range(im.width) for y in range(min(width, im.height))}
-            for x, y in edge:
-                if px[x, y][3]:  # a round corner's see-through pixels stay see-through
-                    px[x, y] = rgb + (px[x, y][3],)
-            im.save(f)
+            for x in range(im.width):
+                for y in range(min(width, im.height)):
+                    if px[x, y][3]:
+                        px[x, y] = rgb + (px[x, y][3],)
+        im.save(f)
+    if width:
+        for focus in ("active", "inactive"):
+            for part, size in edges.items():
+                f = d / f"{part}-{focus}.png"
+                if f.is_file():
+                    with Image.open(f) as im:
+                        w, h = im.size
+                    Image.new("RGBA", size(w, h), _rgb(spec[focus]) + (255,)).save(f)
 
 
-def xfwm4(theme, spec):
-    """The xfwm4 theme with spec's border (Xfce) -> its name; the other frame themes go."""
+def xfwm4(theme, spec, now=None):
+    """The xfwm4 theme with spec's frame (Xfce) -> its name; the other frame themes go. now: the xfwm4 theme in
+    use."""
     src = find(theme, "xfwm4")
     if src is None:
         return None
-    name = _name(theme, src, spec, "xfwm4")
 
     def fill(d):
         shutil.copytree(src / "xfwm4", d / "xfwm4", symlinks=True)
         paint_xfwm4(d / "xfwm4", spec)
     try:
-        made = _make(name, fill)
+        made = _make(theme, _stamp(src, spec, "xfwm4"), fill, now)
     except (OSError, ImportError, ValueError):
         return None
     prune(keep=made)
     return made
 
 
+def is_copy_of(name, want):
+    """Whether the GTK theme name is what engine.look_parts() wants: the theme, or with a frame ("<theme>" MARK "*")
+    one of its two copies; the theme itself too when no copy can be made of it (no gtk-3.0)."""
+    if not want.endswith(MARK + "*"):
+        return name == want
+    theme = want[:-len(MARK + "*")]
+    return name in (theme + MARK + "1", theme + MARK + "2") or (name == theme and find(theme, "gtk-3.0") is None)
+
+
+def unused(now):
+    """Delete the frame themes but the GTK theme in use (now): one picked in Cài đặt > Giao diện over a look's frame
+    leaves its copy unused (the look's extension calls this, engine.py frames-unused)."""
+    prune(keep=now if now and (THEMES / now / STAMP).is_file() else None)
+
+
 def prune(keep=None):
     """Delete the frame themes but keep (None: all of them, when the look picks no frame)."""
     if not THEMES.is_dir():
         return
-    for d in THEMES.glob("*" + MARK + "*"):
+    old = list(THEMES.glob("*-caramos-frame-*"))  # the first names (16/12, before 1.6.0)
+    for d in list(THEMES.glob("*" + MARK + "1")) + list(THEMES.glob("*" + MARK + "2")) + old:
         if d.name != keep and d.is_dir() and not d.is_symlink():
             shutil.rmtree(d, ignore_errors=True)

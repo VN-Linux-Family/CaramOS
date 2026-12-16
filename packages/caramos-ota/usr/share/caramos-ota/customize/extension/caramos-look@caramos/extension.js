@@ -46,6 +46,9 @@ let hooks = [];         // [actor, [signal ids]] on the Start buttons
 let hookTimer = 0;
 let hookTries = 0;
 let appletsId = 0;
+let iface = null;       // org.cinnamon.desktop.interface: its gtk-theme
+let gtkThemeId = 0;
+let framesTimer = 0;
 
 function restyle() {
     // St keeps finished style nodes in a cache keyed by the actor's classes, so a new stylesheet reaches actors that
@@ -204,6 +207,33 @@ function hookLater() {
     if (!hookTimer) hookTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1000, hookStart);
 }
 
+// The GTK theme picked in Cài đặt > Giao diện over a look's window frame: the frame's copy of the theme
+// (<theme>-CaramOS-Looks-1 or -2, engine frames.py) is no longer used, the engine deletes it. Not while a look is being
+// applied: the engine sets the theme itself then.
+function framesUnused() {
+    framesTimer = 0;
+    const engine = readText(ENGINE);
+    if (!engine || !engine.endsWith('/engine.py') || !GLib.file_test(engine, GLib.FileTest.EXISTS)) return GLib.SOURCE_REMOVE;
+    const pid = readText(APPLYING);
+    if (pid && /^[0-9]+$/.test(pid) && GLib.file_test(`/proc/${pid}`, GLib.FileTest.EXISTS)) return GLib.SOURCE_REMOVE;
+    const themes = GLib.build_filenamev([GLib.get_user_data_dir(), 'themes']);
+    let any = false;
+    try {
+        const e = Gio.File.new_for_path(themes).enumerate_children('standard::name', Gio.FileQueryInfoFlags.NONE, null);
+        let info;
+        while ((info = e.next_file(null)) !== null)
+            if (/-CaramOS-Looks-[12]$|-caramos-frame-/.test(info.get_name())) any = true;
+        e.close(null);
+    } catch (err) { /* no themes of the account's own */ }
+    if (!any) return GLib.SOURCE_REMOVE;  // nothing to delete: no Python started
+    try {
+        GLib.spawn_async(null, ['python3', '-I', engine, 'frames-unused'], null, GLib.SpawnFlags.SEARCH_PATH, null);
+    } catch (err) {
+        global.logError('caramos-look: ' + err);
+    }
+    return GLib.SOURCE_REMOVE;
+}
+
 function init(meta) {}
 
 function enable() {
@@ -220,6 +250,11 @@ function enable() {
     checkTimer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, CHECK_AFTER, repairIfBroken);
     appletsId = global.settings.connect('changed::enabled-applets', () => { hookTries = 0; hookLater(); });
     hookStart();
+    iface = new Gio.Settings({schema_id: 'org.cinnamon.desktop.interface'});
+    gtkThemeId = iface.connect('changed::gtk-theme', () => {
+        if (framesTimer) GLib.source_remove(framesTimer);
+        framesTimer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 2, framesUnused);
+    });
 }
 
 function disable() {
@@ -231,6 +266,11 @@ function disable() {
     hookTimer = 0;
     if (appletsId) global.settings.disconnect(appletsId);
     appletsId = 0;
+    if (framesTimer) GLib.source_remove(framesTimer);
+    framesTimer = 0;
+    if (gtkThemeId) iface.disconnect(gtkThemeId);
+    gtkThemeId = 0;
+    iface = null;
     unhookStart();
     if (monitor) {
         monitor.disconnect(monitorId);

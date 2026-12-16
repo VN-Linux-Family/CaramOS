@@ -40,6 +40,8 @@ Usage:
                                          button or no window list), with a notice that can undo it (the extension
                                          runs it when Cinnamon starts and sees one of these)
   engine.py repair-undo                  back to the bars from before the last repair; no repair until the next look
+  engine.py frames-unused                deletes the window frame themes but the GTK theme in use (the extension
+                                         runs it when the GTK theme changes: picked in Cài đặt > Giao diện)
   engine.py session                      Xfce, at the start of a session: undo --pending, else repair (what the
                                          extension does on Cinnamon)
 
@@ -157,6 +159,7 @@ ITEMS = {
     "separator": ("separator@cinnamon.org", 21),
     "launchers": ("panel-launchers@cinnamon.org", 22),
     "today": ("caramos-today@caramos", 23),
+    "workspaces": ("workspace-switcher@cinnamon.org", 25),
 }
 # What every look has (the tests check every combination of parts): a bar with the Start button and the window list.
 # Without one of them the desktop is broken, not changed by hand.
@@ -610,7 +613,8 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
         # (launcher-201), never by their kind. QUICK: the pins' selectors, each with a comma after it: every number a pin
         # can have, as refresh_layer() writes the CSS again from the apps installed then, the panel keeps its plugins.
         quick = range(XFCE_QUICK, XFCE_QUICK + XFCE_QUICK_MAX) if XFCE_TASKLIST in held else ()
-        has.update(HAS_TASKLIST=XFCE_TASKLIST in held, HAS_TRASH=XFCE_TRASH in held, QUICK="".join(f"#launcher-{i} button,\n" for i in quick),
+        has.update(HAS_TASKLIST=XFCE_TASKLIST in held, HAS_MIDDLE_CLOCK=XFCE_CLOCK in held, HAS_TRASH=XFCE_TRASH in held,
+                   HAS_APPNAME=XFCE_APPNAME in held, QUICK="".join(f"#launcher-{i} button,\n" for i in quick),
                    QUICK_HOVER="".join(f"#launcher-{i} button:hover,\n" for i in quick))
         # The drawings compose() made; at login (refresh_layer) the folder it made when the look was applied.
         drawn = ASSETS_NOW.get((slot, m["id"])) or build_assets(slot, m, {
@@ -744,6 +748,23 @@ def bars(mods, sel):
             lay["right"] = [i for i in lay["left"] if i == "today"] + lay["right"]
             lay["left"] = [i for i in lay["left"] if i != "today"] + lay["center"]
             lay["center"] = []
+        if o.get("clock_place") == "center" and any("clock" in z for z in lay.values()):
+            # "Đồng hồ ở giữa thanh": the clock alone in the middle; what was there (Start and the apps of a Windows
+            # bar) goes to the left, after what is there.
+            lay = {z: [i for i in items if i != "clock"] for z, items in lay.items()}
+            lay["left"] += lay["center"]
+            lay["center"] = ["clock"]
+        ws = o.get("workspaces_place", "none") if "workspaces" not in claimed else "none"  # one switcher, the top bar's
+        if ws == "left" and any("start" in z for z in lay.values()):
+            # "Không gian làm việc: Cạnh nút Start": right after it.
+            z = next(z for z in lay.values() if "start" in z)
+            z.insert(z.index("start") + 1, "workspaces")
+        elif ws == "left":
+            lay["left"].insert(0, "workspaces")
+        elif ws == "right":
+            # "Bên phải": before the tray, in the zone that holds it.
+            z = next((z for z in lay.values() if "tray" in z), lay["right"])
+            z.insert(z.index("tray") if "tray" in z else 0, "workspaces")
         for z in lay.values():
             claimed.update(z)
         zones_of[m["slot"]] = lay
@@ -758,7 +779,10 @@ def layout(mods, sel):
         h = panel_expr([m["panel"]["height"]], env)[0]
         heights.append(f"{n}:{h}")
         hide.append(f"{n}:{o.get('autohide', 'false')}")
-        zones.append((n, *panel_expr(m["panel"]["zones"], env)))
+        z = panel_expr(m["panel"]["zones"], env)
+        if o.get("clock_place") == "center" and lay["center"] == ["clock"] and len(z) == 6:
+            z[0], z[3] = z[1], z[4]  # the apps came to the left (bars()): their icon size with them
+        zones.append((n, *z))
         for z, items in lay.items():
             for order, item in enumerate(items):
                 uuid, inst = ITEMS[item]
@@ -853,6 +877,15 @@ XFCE_QUICK_MAX = 20
 # in the place of Cinnamon's panel launchers ("launchers" in the layout).
 XFCE_TRASH = 230
 XFCE_TRASH_FILE = pathlib.Path.home() / ".local/share/applications/caramos-trash-xfce.desktop"
+# "Tên ứng dụng đang dùng" of the top bar on Xfce: xfce4-caramos-plugin's caramos-appname (appname-1), its "bold"
+# the option "Tên ứng dụng chữ đậm".
+XFCE_APPNAME = 260
+# "Đồng hồ ở giữa thanh" on Xfce: Xfce's own clock plugin, alone in the middle (the Control Center's clock sits beside
+# its button: it hides itself while a panel holds Xfce's clock, cc-panelclock.c). Xfce's clock has no lunar date.
+XFCE_CLOCK = 240
+# "Không gian làm việc" on Xfce: Xfce's pager, one row of buttons (the look's CSS draws them as dots).
+XFCE_PAGER = 250
+XFCE_PAGER_SETTINGS = {"rows": ["uint", 1], "miniature-view": ["bool", False]}
 TASKLIST_SETTINGS = {"show-labels": ("bool", True), "grouping": ("uint", 0), "flat-buttons": ("bool", True),
                      "show-handle": ("bool", False), "sort-order": ("uint", 1), "include-all-workspaces": ("bool", False)}
 XFCE_EDGES = {"bottom": 12, "top": 11, "left": 5}  # xfce4-panel's snap positions along a whole edge
@@ -875,6 +908,8 @@ XFCE_SLOTS_OFF = ("control-center", "today", "clock")
 # above comes to Xfce once the plugin has it.
 PLUGIN_FEATURES = pathlib.Path("/usr/share/xfce4-caramos-plugin/features")
 XFCE_SLOT_FEATURES = {"clock": "clock-1"}
+# An option or a choice marked "xfce": "<feature>" instead of false comes to Xfce with that feature (xfce_off), one of:
+XFCE_FEATURES = ("clock-1", "appname-1")
 
 
 def plugin_features():
@@ -904,11 +939,19 @@ def xfce_clock(sel):
             "clock-seconds": ("bool", bool(c.get("seconds", False))), "clock-lunar": ("string", "none")}
 
 
+def xfce_off(x, have=None):
+    """An option's or a choice's "xfce": false, or a plugin feature (XFCE_SLOT_FEATURES) the installed plugin lacks."""
+    v = x.get("xfce")
+    return v is False or (isinstance(v, str) and v not in (plugin_features() if have is None else have))
+
+
 def xfce_options(m, o, variant="light"):
     """A module's selected options as Xfce has them: those marked "xfce": false at their defaults, and so a choice
     picked among those marked "xfce": false (xfce_option: Xfce does not show them; a default is never one)."""
+    have = plugin_features()
+
     def hidden(x):
-        return x.get("xfce") is False or o.get(x["key"]) in [c["value"] for c in x.get("choices", []) if c.get("xfce") is False]
+        return xfce_off(x, have) or o.get(x["key"]) in [c["value"] for c in x.get("choices", []) if xfce_off(c, have)]
     off = {x["key"]: clean(x, None, variant) for x in m.get("options", []) if hidden(x)}
     return {**o, **off}
 
@@ -916,9 +959,10 @@ def xfce_options(m, o, variant="light"):
 def xfce_option(o):
     """An option as Xfce shows it: without its choices marked "xfce": false (a Thanh trên in "Một dải nổi" is only
     Cinnamon's). The same option when it has none."""
-    if not any(c.get("xfce") is False for c in o.get("choices", [])):
+    have = plugin_features()
+    if not any(xfce_off(c, have) for c in o.get("choices", [])):
         return o
-    return {**o, "choices": [c for c in o["choices"] if c.get("xfce") is not False]}
+    return {**o, "choices": [c for c in o["choices"] if not xfce_off(c, have)]}
 
 
 def xfce_part(m, o, key, default):
@@ -954,11 +998,26 @@ def xfce_layout(mods, sel, pins=None):
         if o.get("trash") and any("launchers" in items for items in lay.values()):
             own.append([XFCE_TRASH, "launcher", {"items": ["string", [str(XFCE_TRASH_FILE)]]}])
 
+        if "clock" in lay["center"]:
+            own.append([XFCE_CLOCK, "clock", xfce_center_clock(sel)])
+
+        if any("workspaces" in items for items in lay.values()):
+            own.append([XFCE_PAGER, "pager", {k: list(v) for k, v in XFCE_PAGER_SETTINGS.items()}])
+
+        if any("appname" in items for items in lay.values()) and "appname-1" in plugin_features():
+            own.append([XFCE_APPNAME, "caramos-appname", {"bold": ["bool", bool(o.get("bold", True))]}])
+
         def plugins_of(item):
+            if item == "workspaces":
+                return [XFCE_PAGER]
             if item == "tasks" and own and o.get("labels") and side != "left":
-                return [i for i, _, _ in own if i != XFCE_TRASH]
+                return [i for i, _, _ in own if i not in (XFCE_TRASH, XFCE_CLOCK, XFCE_PAGER, XFCE_APPNAME)]
             if item == "launchers":
                 return [i for i, _, _ in own if i == XFCE_TRASH]
+            if item == "clock" and "clock" in lay["center"]:
+                return [XFCE_CLOCK]
+            if item == "appname":
+                return [i for i, _, _ in own if i == XFCE_APPNAME]
             return [XFCE_ITEMS[item]] if item in XFCE_ITEMS else []
         ids = {z: list(dict.fromkeys(i for item in items for i in plugins_of(item))) for z, items in lay.items()}
         base = {"slot": m["slot"], "module": m["id"], "size": panel_expr([m["panel"]["height"]], env)[0],
@@ -994,12 +1053,39 @@ def xfce_layout(mods, sel, pins=None):
         else:
             # Expanding separators push the zones apart; with one on each side the middle zone sits near the middle
             # (xfce4-panel has no centred zone: it is off by half the difference of the two sides' widths).
+            # The clock in the middle (clock_place) is a see-through panel of its own over the bar, in the middle of
+            # its edge: in the bar it would sit off the middle as the zones do.
+            middle = ids["center"] == [XFCE_CLOCK] and side in ("bottom", "top")
             plugins = list(ids["left"])
-            for z in ("center", "right"):
+            for z in ("center", "right") if not middle else ("right",):
                 if ids[z]:
                     plugins += [next(seps)] + ids[z]
             panels.append({**base, "position": XFCE_EDGES[side], "length": 100, "plugins": plugins})
+            if middle:
+                panels.append({**base, "position": {"bottom": 10, "top": 9}[side], "length": 1, "plugins": [XFCE_CLOCK],
+                               "background": [0.0, 0.0, 0.0, 0.0], "fill": [0.0, 0.0, 0.0, 0.0], "struts": False,
+                               "own": [x for x in own if x[0] == XFCE_CLOCK]})
+                panels[-2]["own"] = [x for x in own if x[0] != XFCE_CLOCK]
+                if not panels[-2]["own"]:
+                    del panels[-2]["own"]
     return panels
+
+
+def xfce_center_clock(sel):
+    """The settings of Xfce's clock plugin for "Đồng hồ ở giữa thanh" (XFCE_CLOCK): the time only, in the look's format
+    ("Như CaramOS" as the Control Center writes it, "Ngày và âm lịch" the date without the lunar one, which it has not; the time is in the status pill then)."""
+    c = sel["clock"]
+    fmt_ = {"caramos": CLOCK_CARAMOS[words.TIME_LANG], "date-lunar": "%-d/%-m"}.get(c["format"], c["format"])
+    fmt_ = clock_time(fmt_, c.get("hours", "24"), c.get("seconds", False))
+    if words.TIME_LANG != "vi":
+        fmt_ = fmt_.replace(" thg %m", " %b")
+    return {"mode": ["uint", 2], "digital-layout": ["uint", 3], "digital-time-format": ["string", fmt_],
+            "digital-time-font": ["string", "Be Vietnam Pro Bold 10"],  # the Control Center's clock (its style.css)
+            "tooltip-format": ["string", CLOCK_TIP[words.TIME_LANG]]}
+
+
+# The Control Center's own clock on Xfce (cc_time_label): "Thứ tư 10:09, 23 tháng 12".
+CLOCK_CARAMOS = {"vi": "%A %H:%M, %-d tháng %-m", "en": "%A %H:%M, %-d %B"}
 
 
 def font_pick(sel):
@@ -1034,12 +1120,18 @@ FIT = {"zoom": ("zoom", 5), "scaled": ("scaled", 4), "centered": ("centered", 1)
        "spanned": ("spanned", 6)}
 
 
+# "Cỡ biểu tượng trên màn hình nền" (Hình nền): Nemo's zoom level of the desktop (its menu "Kích thước biểu tượng":
+# Nhỏ, Bình thường, Lớn: 32, 48, 64 px), and xfdesktop's /desktop-icons/icon-size in px.
+DESKTOP_ICON_SIZE = {"small": (2, 32), "normal": (3, 48), "large": (4, 64)}
+
+
 def desktop_look(sel):
-    """What Hình nền picks besides the picture: "fit" (FIT's key) and "desktop-icons" False, only when picked; the
-    account's own stays otherwise (apply.follow_setting)."""
+    """What Hình nền picks besides the picture: "fit" (FIT's key), "desktop-icons" False and "desktop-icon-size"
+    (DESKTOP_ICON_SIZE's key), only when picked; the account's own stays otherwise (apply.follow_setting)."""
     wp = sel["wallpaper"]
     return {**({"fit": wp["fit"]} if wp.get("fit", "system") != "system" else {}),
             **({"desktop-icons": False} if wp.get("icons", True) is False else {}),
+            **({"desktop-icon-size": wp["icon_size"]} if wp.get("icon_size", "system") != "system" else {}),
             **({"slideshow": int(wp["slideshow"])} if slideshow(sel) else {})}
 
 
@@ -1530,6 +1622,8 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
             "whisker": XFCE_WHISKER.get(sel["start-menu"]["use"]),
             "nemo": files.get("nemo", {}), "panels": panels, "lotus": xfce_lotus(panels, variant),
             "clock": xfce_clock(sel),
+            "workspace-numbers": any("workspaces" in z and o.get("workspaces") == "numbers"
+                                     for _, _, o, lay in bars(mods, sel) for z in lay.values()),
             "dock": {"icon": int(sel["taskbar"].get("icon", 32)), "indicator": sel["taskbar"].get("indicator", "dot"),
                      "color": mods["windows"][sel["windows"]["use"]]["palette"][variant]["ACCENT"],
                      "inactive": mods["windows"][sel["windows"]["use"]]["palette"][variant]["SUBTEXT"],
@@ -2052,17 +2146,23 @@ def back(pending, quiet=False):
 
 # Parts people change outside CaramOS Looks (Cài đặt, the desktop's menu). A look keeps what they set there while other
 # parts change (Control Center's dark mode, another taskbar), until they pick that part again in CaramOS Looks.
-HAND = ("icons", "cursor", "wallpaper")
+HAND = ("icons", "cursor", "wallpaper", "windows")  # "windows": the GTK theme, on Cinnamon (Cài đặt > Giao diện)
 
 
 def look_parts(look):
     """{part: value} of HAND as the look (build_look(), xfce_look()) sets it, as live_parts() reads it; None: the
     look leaves that part as it is."""
     import apply
+    import frames
     bg = look.get("bg")
     if bg and desktop() != "xfce":
         bg = (apply.wallpapers() / bg).as_uri()
-    return {"icons": look.get("icons"), "cursor": look.get("cursor"), "wallpaper": bg or None}
+    # The GTK theme, Cinnamon's only: Xfce's is a layer of the look's own (xfce.LAYERS). With a frame, one of the
+    # frame's copies (frames.gtk): <theme>-CaramOS-Looks-*.
+    theme = look.get("theme") if desktop() != "xfce" else None
+    if theme and look.get("frame"):
+        theme += frames.MARK + "*"
+    return {"icons": look.get("icons"), "cursor": look.get("cursor"), "wallpaper": bg or None, "windows": theme}
 
 
 def live_parts():
@@ -2079,7 +2179,7 @@ def live_parts():
         return r.stdout.strip().strip("'") if r.returncode == 0 else None
     i = "org.cinnamon.desktop.interface"
     return {"icons": get(i, "icon-theme"), "cursor": get(i, "cursor-theme"),
-            "wallpaper": get("org.cinnamon.desktop.background", "picture-uri")}
+            "wallpaper": get("org.cinnamon.desktop.background", "picture-uri"), "windows": get(i, "gtk-theme")}
 
 
 def applying():
@@ -2108,11 +2208,13 @@ def by_hand(a=None):
     if not want:
         return {}
     import apply
+    import frames
     now = live_parts()
     shows = slideshow({"wallpaper": (a.get("modules") or {}).get("wallpaper") or {}})
     return {p: now[p] for p, v in want.items()
             if now.get(p) and now[p] != v and not (p == "cursor" and apply.same_cursor(now[p], v))
-            and not (p == "wallpaper" and shows and same_folder(now[p], v))}
+            and not (p == "wallpaper" and shows and same_folder(now[p], v))
+            and not (p == "windows" and frames.is_copy_of(now[p], v))}
 
 
 def same_folder(now, was):
@@ -2143,6 +2245,8 @@ def keep_by_hand(look, kept):
     if "wallpaper" in kept:
         look["bg"] = None
         look["keep-bg"] = True
+    if "windows" in kept:  # the GTK theme picked in Cài đặt > Giao diện, without the look's frame
+        look["keep-theme"] = kept["windows"]
     return look
 
 
@@ -2413,6 +2517,22 @@ def commands(argv):
             sys.exit(NOT_A_LOOK)
     elif cmd == "system":
         system_command(argv[1:])
+    elif cmd == "frames-unused":
+        import frames
+
+        def unused():
+            import apply
+            now = apply.run("gsettings", "get", "org.cinnamon.desktop.interface", "gtk-theme").strip("'")
+            if not now:
+                return
+            frames.unused(now)
+            # The window theme named the copy (Cài đặt changes only gtk-theme): the GTK theme's name again, as a look
+            # sets it.
+            wm = "org.cinnamon.desktop.wm.preferences"
+            was = apply.run("gsettings", "get", wm, "theme").strip("'")
+            if was != now and frames.MARK in was and not (frames.THEMES / was).is_dir():
+                apply.gset(wm, "theme", now)
+        locked(unused)()
     elif cmd == "repair":
         locked(repair)()
     elif cmd == "session":

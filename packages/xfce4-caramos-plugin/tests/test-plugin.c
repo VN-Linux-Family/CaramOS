@@ -853,7 +853,14 @@ body_look_quick_settings (void)
   window = make_control_center (&box);
   popup = cc_control_center_popup (box);
   card = cc_card_popup_card (CC_CARD_POPUP (popup));
-  clock_label = gtk_bin_get_child (GTK_BIN (cc_control_center_clock (box)));
+  {
+    /* The time's label, the first of the clock's box (then the lunar date of clock-1). */
+    GtkWidget *inner = gtk_bin_get_child (GTK_BIN (cc_control_center_clock (box)));
+    GList *children = gtk_container_get_children (GTK_CONTAINER (inner));
+
+    clock_label = children->data;
+    g_list_free (children);
+  }
   time = find_class (GTK_WIDGET (cc_control_center_indicator (box)), "caramos-cc-panel-time");
   g_assert_nonnull (time);
 
@@ -1183,6 +1190,58 @@ body_status_settings (void)
   stop_bus ();
 }
 
+/* clock-1: clock-seconds changes the beat in the same button; clock-lunar adds the lunar label. */
+static void
+body_clock_settings (void)
+{
+  GtkWidget *box, *window, *clock, *label, *lunar;
+  char *before, *mid;
+
+  start_bus (TRUE);
+  g_assert_true (xfconf_init (NULL));
+  seed_panels (FALSE);
+  window = make_control_center (&box);
+  cc_control_center_follow_settings (box, STATUS_BASE);
+  clock = cc_control_center_clock (box);
+  label = find_widget (clock, "caramos-cc-clock-label", NULL);
+  lunar = find_widget (clock, "caramos-cc-clock-lunar", NULL);
+  g_assert_nonnull (label);
+  g_assert_nonnull (lunar);
+  g_assert_true (WAIT (gtk_widget_get_visible (clock)));
+  g_assert_false (gtk_widget_get_visible (lunar));
+
+  /* Seconds: the text changes every second. */
+  status_set ("clock-format", "string", "%H:%M:%S");
+  status_set ("clock-seconds", "bool", "true");
+  g_assert_true (WAIT (strlen (gtk_label_get_text (GTK_LABEL (label))) == 8));
+  before = g_strdup (gtk_label_get_text (GTK_LABEL (label)));
+  g_assert_true (WAIT (g_strcmp0 (gtk_label_get_text (GTK_LABEL (label)), before) != 0));
+  mid = g_strdup (gtk_label_get_text (GTK_LABEL (label)));
+  g_assert_true (WAIT (g_strcmp0 (gtk_label_get_text (GTK_LABEL (label)), mid) != 0));
+  g_assert_true (cc_control_center_clock (box) == clock);
+  g_assert_true (find_widget (clock, "caramos-cc-clock-label", NULL) == label);
+  g_free (before);
+  g_free (mid);
+
+  /* The lunar date after the time (the tests run in C: "8/11", without "âm"). */
+  status_set ("clock-lunar", "string", "short");
+  g_assert_true (WAIT (gtk_widget_get_visible (lunar)));
+  g_assert_nonnull (strchr (gtk_label_get_text (GTK_LABEL (lunar)), '/'));
+  status_set ("clock-lunar", "string", "long");
+  g_assert_true (WAIT (g_str_has_prefix (gtk_label_get_text (GTK_LABEL (lunar)), "day ")));
+
+  /* Taken away: the text of before. */
+  status_remove ("clock-format");
+  status_remove ("clock-lunar");
+  status_remove ("clock-seconds");
+  g_assert_true (WAIT (!gtk_widget_get_visible (lunar) && strlen (gtk_label_get_text (GTK_LABEL (label))) > 8));
+
+  gtk_widget_destroy (window);
+  pump (300);
+  xfconf_shutdown ();
+  stop_bus ();
+}
+
 
 /* Whether the calendar (CLOCK) or the Control Center's popup is shown. */
 static gboolean
@@ -1498,6 +1557,7 @@ main (int argc, char **argv)
   g_test_add_data_func ("/plugin/clock-hidden-when-xfce-clock", body_clock_hidden_when_xfce_clock,
                         in_subprocess_with_xfconfd);
   g_test_add_data_func ("/plugin/status-settings", body_status_settings, in_subprocess_with_xfconfd);
+  g_test_add_data_func ("/plugin/clock-settings", body_clock_settings, in_subprocess_with_xfconfd);
 #else
   g_test_add_data_func ("/plugin/construct-twice-frees-all", body_construct_twice_frees_all, in_subprocess);
   g_test_add_data_func ("/plugin/waits-for-old-owner", body_waits_for_old_owner, in_subprocess);

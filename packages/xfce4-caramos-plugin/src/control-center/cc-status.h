@@ -32,6 +32,12 @@
 #define CC_STATUS_NOTIFY_COUNT "notify-count"
 #define CC_STATUS_NOTIFY_SUMMARY "notify-summary"
 
+/* The clock's (caramos-looks' docs/xfce-plugin-spec-clock.md, clock-1; cc-clock.h). */
+#define CC_CLOCK_FORMAT "clock-format"
+#define CC_CLOCK_LUNAR "clock-lunar"
+#define CC_CLOCK_SECONDS "clock-seconds"
+#define CC_CLOCK_FORMAT_MAX 40 /* characters */
+
 /* The string settings: their words, the first one the default. NULL-terminated. */
 extern const char *const CC_STATUS_BLUETOOTH_WORDS[];        /* never, on, connected */
 extern const char *const CC_STATUS_ACTIVE_WORDS[];           /* active, never (show-vpn, show-mic) */
@@ -39,6 +45,7 @@ extern const char *const CC_STATUS_BATTERY_PERCENT_WORDS[];  /* always, low, nev
 extern const char *const CC_STATUS_BATTERY_CHARGING_WORDS[]; /* icon, green, bolt, green_bolt */
 extern const char *const CC_STATUS_BATTERY_LOW_WORDS[];      /* none, orange, red */
 extern const char *const CC_STATUS_NOTIFY_COUNT_WORDS[];     /* none, number, pill, bell */
+extern const char *const CC_CLOCK_LUNAR_WORDS[];             /* none, short, long */
 
 #define CC_STATUS_LOW_AT_MIN 10
 #define CC_STATUS_LOW_AT_MAX 40
@@ -87,6 +94,21 @@ typedef enum
   CC_STATUS_NOTIFY_PILL,
   CC_STATUS_NOTIFY_BELL,
 } CcStatusNotifyCount;
+
+typedef enum
+{
+  CC_CLOCK_LUNAR_NONE,
+  CC_CLOCK_LUNAR_SHORT,
+  CC_CLOCK_LUNAR_LONG,
+} CcClockLunar;
+
+/* What the clock button says under clock-format and clock-lunar, NOW in the language of TIME_LANGUAGE (the dates)
+ * and LANGUAGE (the words). *TIME: FORMAT's text, or cc_time_label's when FORMAT is NULL, empty, longer than 40
+ * characters or not a format g_date_time_format takes (line breaks are left out of it). *LUNAR: NULL for
+ * CC_CLOCK_LUNAR_NONE, else "8/11 âm" (short) or "mùng 8 tháng 11" (long; "8/11", "day 8 of month 11" in other
+ * languages). *MARK: the lunar day is mùng 1 or rằm. Free *TIME and *LUNAR with g_free. */
+void cc_clock_texts (GDateTime *now, const char *format, CcClockLunar lunar, const char *language,
+                     const char *time_language, char **time, char **lunar_text, gboolean *mark);
 
 /* What the battery part of the button shows. */
 typedef struct

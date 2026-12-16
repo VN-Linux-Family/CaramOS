@@ -12,21 +12,17 @@
 
 #include <math.h>
 
-#include <string.h>
-#include <xfconf/xfconf.h>
-
 #include "cc-i18n.h"
 #include "cc-indicator.h"
 #include "cc-popupbase.h"
+#include "cc-settings.h"
 #include "cc-status.h"
 #include "cc-text.h"
 #include "cc-util.h"
 #include "cc-widgets.h"
-#include "cc-xfconf.h"
 
 /* The settings of CaramOS Looks (cc-status.h), GObject properties of the indicator bound to the plugin's xfconf
- * properties. Each is only read: no notify is ever emitted (G_PARAM_EXPLICIT_NOTIFY), so the binding never writes a
- * value back, and a value the indicator does not know stays as CaramOS Looks wrote it. */
+ * properties (cc-settings.h). */
 enum
 {
   PROP_0,
@@ -82,9 +78,8 @@ struct _CcIndicator
   gboolean popup_open, calendar_open;
 
   GValue settings[N_PROPS];
-  XfconfChannel *channel; /* xfce4-panel's, while the settings follow it */
-  char *property_base;
-  gboolean xfconf_started;
+  CcSettings *following;
+  gboolean followed;
 };
 
 G_DEFINE_FINAL_TYPE (CcIndicator, cc_indicator, GTK_TYPE_BUTTON)
@@ -352,10 +347,13 @@ drop (CcIndicator *indicator, gpointer *backend)
 /* ---- the settings ---- */
 
 static void
-reset_setting (CcIndicator *indicator, guint prop)
+reset_setting (GObject *object, guint prop)
 {
+  CcIndicator *indicator = CC_INDICATOR (object);
+
   g_value_reset (&indicator->settings[prop]);
   g_param_value_set_default (props[prop], &indicator->settings[prop]);
+  cc_indicator_update (indicator);
 }
 
 static void
@@ -386,69 +384,13 @@ cc_indicator_get_property (GObject *object, guint prop, GValue *value, GParamSpe
   g_value_copy (&indicator->settings[prop], value);
 }
 
-/* xfconf's binding does nothing when CaramOS Looks takes a property away (its look without the setting, or
- * "CaramOS cổ điển"): the setting goes back to its default here. */
-static void
-on_panel_property_changed (XfconfChannel *channel, const char *property, const GValue *value, gpointer user_data)
-{
-  CcIndicator *indicator = user_data;
-  size_t length = strlen (indicator->property_base);
-
-  if (G_VALUE_TYPE (value) != G_TYPE_INVALID || strncmp (property, indicator->property_base, length) != 0
-      || property[length] != '/')
-    return;
-  for (guint prop = 1; prop < N_PROPS; prop++)
-    if (strcmp (property + length + 1, g_param_spec_get_name (props[prop])) == 0)
-      {
-        reset_setting (indicator, prop);
-        cc_indicator_update (indicator);
-        return;
-      }
-}
-
-static void
-stop_following (CcIndicator *indicator)
-{
-  if (indicator->channel != NULL)
-    {
-      xfconf_g_property_unbind_all (indicator);
-      g_signal_handlers_disconnect_by_data (indicator->channel, indicator);
-      indicator->channel = NULL;
-    }
-  if (indicator->xfconf_started)
-    {
-      indicator->xfconf_started = FALSE;
-      cc_xfconf_stop ();
-    }
-}
-
-/* The probe found no xfconfd: the settings keep the values they have. */
-static void
-on_xfconf_gone (gpointer data)
-{
-  stop_following (data);
-}
-
 void
 cc_indicator_follow_settings (CcIndicator *indicator, const char *property_base)
 {
-  if (indicator->property_base != NULL || property_base == NULL || *property_base != '/')
+  if (indicator->followed)
     return;
-  indicator->property_base = g_strdup (property_base);
-  if (!cc_xfconf_start ("xfce4-panel"))
-    return;
-  indicator->xfconf_started = TRUE;
-  indicator->channel = xfconf_channel_get ("xfce4-panel");
-  for (guint prop = 1; prop < N_PROPS; prop++)
-    {
-      const char *name = g_param_spec_get_name (props[prop]);
-      char *path = g_strdup_printf ("%s/%s", property_base, name);
-
-      xfconf_g_property_bind (indicator->channel, path, G_PARAM_SPEC_VALUE_TYPE (props[prop]), indicator, name);
-      g_free (path);
-    }
-  g_signal_connect (indicator->channel, "property-changed", G_CALLBACK (on_panel_property_changed), indicator);
-  cc_xfconf_watch (on_xfconf_gone, indicator);
+  indicator->followed = TRUE;
+  indicator->following = cc_settings_follow (G_OBJECT (indicator), property_base, props, N_PROPS, reset_setting);
 }
 
 void
@@ -469,8 +411,7 @@ cc_indicator_dispose (GObject *object)
 {
   CcIndicator *indicator = CC_INDICATOR (object);
 
-  cc_xfconf_unwatch (on_xfconf_gone, indicator);
-  stop_following (indicator);
+  g_clear_pointer (&indicator->following, cc_settings_free);
   if (indicator->summary != NULL)
     {
       gtk_widget_destroy (GTK_WIDGET (indicator->summary));
@@ -497,7 +438,6 @@ cc_indicator_finalize (GObject *object)
 
   for (guint prop = 1; prop < N_PROPS; prop++)
     g_value_unset (&indicator->settings[prop]);
-  g_free (indicator->property_base);
   G_OBJECT_CLASS (cc_indicator_parent_class)->finalize (object);
 }
 
@@ -549,11 +489,7 @@ cc_indicator_init (CcIndicator *indicator)
   GtkWidget *children[11];
   AtkObject *accessible;
 
-  for (guint prop = 1; prop < N_PROPS; prop++)
-    {
-      g_value_init (&indicator->settings[prop], G_PARAM_SPEC_VALUE_TYPE (props[prop]));
-      g_param_value_set_default (props[prop], &indicator->settings[prop]);
-    }
+  cc_settings_init_values (indicator->settings, props, N_PROPS);
 
   gtk_widget_set_name (GTK_WIDGET (indicator), "caramos-cc-indicator");
   gtk_button_set_relief (GTK_BUTTON (indicator), GTK_RELIEF_NONE);

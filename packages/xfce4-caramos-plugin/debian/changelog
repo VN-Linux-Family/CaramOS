@@ -1,3 +1,18 @@
+xfce4-caramos-plugin (2.4.0) UNRELEASED; urgency=medium
+
+  * Clock settings of CaramOS Looks (clock-1): clock-format (a
+    g_date_time_format string, at most 40 characters), clock-lunar
+    (none/short/long: "8/11 âm" or "mùng 8 tháng 11" in a label of its own,
+    caramos-cc-clock-lunar, -mark on mùng 1 and rằm) and clock-seconds (the
+    clock beats every second). They replace the look's date pill in the
+    clock; missing or unknown values give the clock of 2.3.0. The time and
+    the lunar date sit side by side; the button gets
+    caramos-cc-clock-has-lunar while the lunar date shows.
+  * The status button and the clock share the xfconf binding (cc-settings).
+  * /usr/share/xfce4-caramos-plugin/features lists "clock-1".
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Wed, 16 Dec 2026 09:50:00 +0700
+
 xfce4-caramos-plugin (2.3.0) UNRELEASED; urgency=medium
 
   * Status button settings of CaramOS Looks (status-1): xfconf properties

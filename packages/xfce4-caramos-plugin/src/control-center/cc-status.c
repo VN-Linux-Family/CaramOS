@@ -12,6 +12,7 @@
 
 #include <string.h>
 
+#include "cc-lunar.h"
 #include "cc-status.h"
 
 const char *const CC_STATUS_BLUETOOTH_WORDS[] = { "never", "on", "connected", NULL };
@@ -20,6 +21,7 @@ const char *const CC_STATUS_BATTERY_PERCENT_WORDS[] = { "always", "low", "never"
 const char *const CC_STATUS_BATTERY_CHARGING_WORDS[] = { "icon", "green", "bolt", "green_bolt", NULL };
 const char *const CC_STATUS_BATTERY_LOW_WORDS[] = { "none", "orange", "red", NULL };
 const char *const CC_STATUS_NOTIFY_COUNT_WORDS[] = { "none", "number", "pill", "bell", NULL };
+const char *const CC_CLOCK_LUNAR_WORDS[] = { "none", "short", "long", NULL };
 
 guint
 cc_status_word (const char *const *words, const char *value)
@@ -81,6 +83,65 @@ cc_battery_view (const CcBattery *battery, CcStatusBatteryPercent percent, CcSta
     view->critical = TRUE;
   else if (low != CC_STATUS_LOW_NONE && weak)
     view->low = TRUE;
+}
+
+/* FORMAT without line breaks; NULL when it is no clock-format (empty, too long). */
+static char *
+clean_format (const char *format)
+{
+  GString *clean;
+
+  if (format == NULL || !g_utf8_validate (format, -1, NULL) || g_utf8_strlen (format, -1) > CC_CLOCK_FORMAT_MAX)
+    return NULL;
+  clean = g_string_new (NULL);
+  for (const char *c = format; *c != '\0'; c++)
+    if (*c != '\n' && *c != '\r')
+      g_string_append_c (clean, *c);
+  if (clean->len == 0)
+    {
+      g_string_free (clean, TRUE);
+      return NULL;
+    }
+  return g_string_free (clean, FALSE);
+}
+
+static char *
+lunar_words (CcLunarDate date, CcClockLunar lunar, const char *language)
+{
+  gboolean vietnamese = cc_lunar_is_vietnamese (language);
+  char *day, *month, *text;
+
+  if (lunar == CC_CLOCK_LUNAR_SHORT)
+    return vietnamese ? g_strdup_printf ("%d/%d âm", date.day, date.month)
+                      : g_strdup_printf ("%d/%d", date.day, date.month);
+  if (!vietnamese)
+    return g_strdup_printf ("day %d of month %d%s", date.day, date.month, date.leap ? " (leap)" : "");
+  /* The lunar line of the tooltip without its year (cc_lunar_text). */
+  day = date.day <= 10 ? g_strdup_printf ("mùng %d", date.day) : g_strdup_printf ("%d", date.day);
+  month = date.month == 1 ? g_strdup ("Giêng") : date.month == 12 ? g_strdup ("Chạp") : g_strdup_printf ("%d", date.month);
+  text = g_strdup_printf ("%s tháng %s%s", day, month, date.leap ? " nhuận" : "");
+  g_free (day);
+  g_free (month);
+  return text;
+}
+
+void
+cc_clock_texts (GDateTime *now, const char *format, CcClockLunar lunar, const char *language,
+                const char *time_language, char **time, char **lunar_text, gboolean *mark)
+{
+  char *clean = clean_format (format);
+  CcLunarDate date = cc_lunar_date (g_date_time_get_day_of_month (now), g_date_time_get_month (now),
+                                    g_date_time_get_year (now));
+
+  *time = clean != NULL ? g_date_time_format (now, clean) : NULL;
+  if (*time == NULL || **time == '\0')
+    {
+      g_free (*time);
+      *time = cc_time_label (now, time_language);
+    }
+  g_free (clean);
+  *lunar_text = lunar == CC_CLOCK_LUNAR_NONE ? NULL : lunar_words (date, lunar, language);
+  *mark = lunar != CC_CLOCK_LUNAR_NONE && cc_lunar_marked (date);
 }
 
 void

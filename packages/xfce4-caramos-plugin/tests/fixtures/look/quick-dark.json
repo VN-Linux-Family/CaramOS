@@ -1,0 +1,1 @@
+{"preset": "caramos", "variant": "dark", "modules": {"control-center": {"use": "quick"}, "clock": {"format": "date-lunar"}, "panel": {"use": "shelf"}}}

@@ -176,6 +176,27 @@ test_popup_left_clamps_to_edge (void)
   gtk_widget_destroy (GTK_WIDGET (popup));
 }
 
+/* Above a button at the bottom (the right island); under one at the top of the screen (clock-2's clock on a top bar);
+ * without an anchor, above the bottom of the monitor. */
+static void
+test_popup_top_follows_the_panel (void)
+{
+  CcCardPopup *popup = cc_card_popup_new ("Test");
+  GdkRectangle screen = { 0, 0, 1366, 768 };
+  GdkRectangle bottom = { 1200, 728, 60, 40 };
+  GdkRectangle top = { 640, 0, 90, 28 };
+
+  cc_card_popup_set_margins (popup, 4, 6);
+  g_assert_cmpint (cc_card_popup_top (popup, &screen, 300), ==, 768 - 48 + 4 - 6 - 300);
+  cc_card_popup_show (popup, &bottom, GDK_CURRENT_TIME);
+  cc_card_popup_hide (popup);
+  g_assert_cmpint (cc_card_popup_top (popup, &screen, 300), ==, 728 - 6 - 300);
+  cc_card_popup_show (popup, &top, GDK_CURRENT_TIME);
+  cc_card_popup_hide (popup);
+  g_assert_cmpint (cc_card_popup_top (popup, &screen, 300), ==, 28 + 6);
+  gtk_widget_destroy (GTK_WIDGET (popup));
+}
+
 static GPtrArray *spawned;
 
 static gboolean
@@ -272,6 +293,24 @@ test_dark_is_per_window (void)
   gtk_widget_destroy (window);
 }
 
+/* Xvfb has no compositor: the window is marked solid (a look fills the card) and its shape cut to the card. The
+ * margins start as CaramOS's and follow cc_card_popup_set_margins. */
+static void
+test_solid_without_compositor (void)
+{
+  CcCardPopup *popup = cc_card_popup_new ("Test");
+  GtkWidget *window = GTK_WIDGET (popup);
+
+  g_assert_cmpint (has_class (window, "caramos-cc-solid"), ==, !gdk_screen_is_composited (gdk_screen_get_default ()));
+  g_assert_cmpint (cc_card_popup_edge (popup), ==, CC_POPUP_EDGE);
+  cc_card_popup_set_margins (popup, 8, 8);
+  g_assert_cmpint (cc_card_popup_edge (popup), ==, 8);
+  gtk_widget_set_size_request (cc_card_popup_card (popup), 200, 100);
+  cc_card_popup_show (popup, NULL, GDK_CURRENT_TIME);
+  iterate_for (100);
+  gtk_widget_destroy (window);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -288,8 +327,10 @@ main (int argc, char **argv)
   g_test_add_func ("/widgets/slider-ignores-set-while-dragging", test_slider_ignores_set_while_dragging);
   g_test_add_func ("/widgets/tile-long-subtitle-keeps-width", test_tile_long_subtitle_keeps_width);
   g_test_add_func ("/widgets/popup-left-clamps-to-edge", test_popup_left_clamps_to_edge);
+  g_test_add_func ("/widgets/popup-top-follows-the-panel", test_popup_top_follows_the_panel);
   g_test_add_func ("/widgets/sound-keys-forwarded", test_sound_keys_forwarded);
   g_test_add_func ("/widgets/style-load-reloads-one-provider", test_style_load_reloads_one_provider);
   g_test_add_func ("/widgets/dark-is-per-window", test_dark_is_per_window);
+  g_test_add_func ("/widgets/solid-without-compositor", test_solid_without_compositor);
   return g_test_run ();
 }

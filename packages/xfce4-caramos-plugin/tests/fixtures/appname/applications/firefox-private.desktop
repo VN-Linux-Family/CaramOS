@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Firefox Private Window
+Exec=true
+NoDisplay=true
+StartupWMClass=firefox

@@ -1,0 +1,22 @@
+{
+  "schema": 2,
+  "unattended": "anytime",
+  "desktops": ["cinnamon"],
+  "codename": "noble",
+  "channel": "stable",
+  "severity": "normal",
+  "size": "Dịch vụ hệ thống (dưới 1 MB)",
+  "size_en": "System services (under 1 MB)",
+  "title": "Máy không tự tải danh sách firmware nữa",
+  "summary": "Máy không tự tải danh sách firmware mới hai lần mỗi ngày nữa, như bản Xfce. Việc đó làm fwupd chạy nền và chiếm khoảng 50 MB RAM.",
+  "title_en": "No more background firmware list downloads",
+  "summary_en": "The computer no longer downloads the list of new firmware twice a day, as on the Xfce edition. That ran fwupd in the background, about 50 MB of memory.",
+  "release_notes_vi": [
+    "Máy không tự tải danh sách firmware mới hai lần mỗi ngày nữa. Việc đó làm fwupd chạy nền (khoảng 50 MB). Khi cần cập nhật firmware, lệnh fwupdmgr vẫn dùng được.",
+    "Muốn bật lại: sudo systemctl enable --now fwupd-refresh.timer"
+  ],
+  "release_notes_en": [
+    "The computer no longer downloads the list of new firmware twice a day. That ran fwupd in the background (about 50 MB). fwupdmgr still works when a firmware update is needed.",
+    "To turn it on again: sudo systemctl enable --now fwupd-refresh.timer"
+  ]
+}

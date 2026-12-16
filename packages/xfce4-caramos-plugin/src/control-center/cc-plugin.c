@@ -9,6 +9,9 @@
  *
  * The Control Center is drawn by this plugin inside the panel's process: no child process, no XEmbed. All of it is in
  * cc-control-center.h; this file only puts its box into the plugin and destroys it when the plugin goes.
+ *
+ * The same library is the CaramOS clock (caramos-clock.desktop names this module, clock-2): the panel gives the
+ * plugin the name of its .desktop file, and that plugin gets the clock alone (cc-clockitem.h).
  */
 
 #define _GNU_SOURCE /* dladdr */
@@ -18,7 +21,10 @@
 #include <gtk/gtk.h>
 #include <libxfce4panel/libxfce4panel.h>
 
+#include "cc-clockitem.h"
 #include "cc-control-center.h"
+
+#define CLOCK_PLUGIN "caramos-clock"
 
 static void construct (XfcePanelPlugin *plugin);
 
@@ -60,7 +66,16 @@ construct (XfcePanelPlugin *plugin)
   GtkWidget *box;
 
   stay_loaded ();
-  box = cc_control_center_new ();
+  if (g_strcmp0 (xfce_panel_plugin_get_name (plugin), CLOCK_PLUGIN) == 0)
+    {
+      box = cc_clock_item_new ();
+      cc_clock_item_follow_settings (box, xfce_panel_plugin_get_property_base (plugin));
+    }
+  else
+    {
+      box = cc_control_center_new ();
+      cc_control_center_follow_settings (box, xfce_panel_plugin_get_property_base (plugin));
+    }
 
   gtk_container_add (GTK_CONTAINER (plugin), box);
   g_signal_connect (plugin, "free-data", G_CALLBACK (free_data), box);

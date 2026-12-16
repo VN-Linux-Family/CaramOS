@@ -1,0 +1,62 @@
+<!DOCTYPE Menu PUBLIC "-//freedesktop//DTD Menu 1.0//EN"
+ "http://www.freedesktop.org/standards/menu-spec/1.0/menu.dtd">
+<!-- The launcher tests' menu (test-launcher-*.c): xfce-applications.menu in small, with CaramOS's folder merged at the
+     end as caramos-ota's caramos.menu is. Only the apps and folders of share/ beside it are read: the tests also
+     point XDG_DATA_DIRS there, so no system file comes in. -->
+<Menu>
+  <Name>Xfce</Name>
+  <AppDir>share/applications</AppDir>
+  <DirectoryDir>share/desktop-directories</DirectoryDir>
+  <Include>
+    <Category>X-Xfce-Toplevel</Category>
+  </Include>
+  <Layout>
+    <Filename>run.desktop</Filename>
+    <Separator/>
+    <Menuname>Settings</Menuname>
+    <Separator/>
+    <Merge type="all"/>
+  </Layout>
+  <Menu>
+    <Name>Settings</Name>
+    <Directory>xfce-settings.directory</Directory>
+    <Include>
+      <Category>Settings</Category>
+    </Include>
+  </Menu>
+  <Menu>
+    <Name>Office</Name>
+    <Directory>xfce-office.directory</Directory>
+    <Include>
+      <Category>Office</Category>
+    </Include>
+  </Menu>
+  <Menu>
+    <Name>Accessories</Name>
+    <Directory>xfce-accessories.directory</Directory>
+    <Include>
+      <Category>Utility</Category>
+    </Include>
+    <Menu>
+      <Name>Deeper</Name>
+      <Directory>deeper.directory</Directory>
+      <Include>
+        <Category>X-Deeper</Category>
+      </Include>
+    </Menu>
+  </Menu>
+  <Menu>
+    <Name>Nothing</Name>
+    <Directory>nothing.directory</Directory>
+    <Include>
+      <Category>X-Nothing</Category>
+    </Include>
+  </Menu>
+  <Menu>
+    <Name>CaramOS</Name>
+    <Directory>caramos.directory</Directory>
+    <Include>
+      <Category>X-CaramOS</Category>
+    </Include>
+  </Menu>
+</Menu>

@@ -1,0 +1,101 @@
+#!/bin/sh
+# caramos-launcher (xfce4-caramos-plugin): the CaramOS launcher of the Xfce panel, from a command.
+#
+#   caramos-launcher                  Open the launcher, or close it when it is open: what the Super key and Alt+F1
+#                                     run. With no launcher on the panel it opens Whisker (xfce4-popup-whiskermenu),
+#                                     so the shortcut works whichever Start button the panel has.
+#   caramos-launcher --use launcher   Make the panel's Start button the launcher (CaramOS look), in place of Whisker.
+#   caramos-launcher --use whisker    Make it Whisker again.
+#   caramos-launcher --status         Print "launcher" or "whisker": what the Start button is now.
+#
+# --use changes the type of the panel's Start plugin (/plugins/plugin-N of xfce4-panel, whiskermenu or
+# caramos-launcher; the plugin keeps its number and its settings, button-icon included) while the panel is stopped,
+# starts the panel again, and points Alt+F1 at the right command when it runs one of the two. It changes nothing
+# when the Start button already is what is asked.
+set -u
+
+PANEL_PLUGINS=/usr/share/xfce4/panel/plugins
+SHORTCUT='/commands/custom/<Alt>F1'
+
+# "N TYPE" for every Start plugin of the panel (Whisker's or the launcher).
+starts() {
+  xfconf-query -c xfce4-panel -l -v 2>/dev/null |
+    awk '$1 ~ /^\/plugins\/plugin-[0-9]+$/ && ($2 == "whiskermenu" || $2 == "caramos-launcher") {
+      sub(/^\/plugins\/plugin-/, "", $1); print $1, $2 }'
+}
+
+status() {
+  if starts | grep -q ' caramos-launcher$'; then echo launcher; else echo whisker; fi
+}
+
+panel_running() {
+  pgrep -u "$(id -u)" -x xfce4-panel >/dev/null 2>&1
+}
+
+start_panel() {
+  # As CaramOS Looks starts it: with CaramOS's Xfce defaults first in XDG_CONFIG_DIRS, which a terminal may lack.
+  dirs=${XDG_CONFIG_DIRS:-/etc/xdg}
+  case ":$dirs:" in
+    *:/etc/xdg/caramos-xfce:*) ;;
+    *) [ -d /etc/xdg/caramos-xfce ] && dirs=/etc/xdg/caramos-xfce:$dirs ;;
+  esac
+  XDG_CONFIG_DIRS=$dirs setsid xfce4-panel </dev/null >/dev/null 2>&1 &
+}
+
+use() {
+  case ${1:-} in
+    launcher) type=caramos-launcher command=caramos-launcher ;;
+    whisker) type=whiskermenu command=xfce4-popup-whiskermenu ;;
+    *) echo "caramos-launcher: --use launcher or --use whisker" >&2; exit 2 ;;
+  esac
+  if [ ! -f "$PANEL_PLUGINS/$type.desktop" ]; then
+    echo "caramos-launcher: the $type plugin is not installed" >&2
+    exit 1
+  fi
+  all=$(starts)
+  if [ -z "$all" ]; then
+    echo "caramos-launcher: the panel has no Start button" >&2
+    exit 1
+  fi
+  ids=$(echo "$all" | awk -v t="$type" '$2 != t { print $1 }')
+  if [ -n "$ids" ]; then
+    # The panel saves its plugins when it quits: change them only once it is gone.
+    xfce4-panel --quit >/dev/null 2>&1
+    waited=0
+    while panel_running && [ "$waited" -lt 50 ]; do
+      sleep 0.1
+      waited=$((waited + 1))
+    done
+    if panel_running; then
+      pkill -u "$(id -u)" -x xfce4-panel
+      sleep 0.5
+    fi
+    for id in $ids; do
+      xfconf-query -c xfce4-panel -p "/plugins/plugin-$id" -s "$type"
+    done
+    start_panel
+  fi
+  current=$(xfconf-query -c xfce4-keyboard-shortcuts -p "$SHORTCUT" 2>/dev/null)
+  case $current in
+    caramos-launcher | xfce4-popup-whiskermenu)
+      [ "$current" = "$command" ] ||
+        xfconf-query -c xfce4-keyboard-shortcuts -p "$SHORTCUT" -n -t string -s "$command"
+      ;;
+  esac
+}
+
+case ${1:-} in
+  "" | --toggle)
+    if starts | grep -q ' caramos-launcher$'; then
+      exec xfce4-panel --plugin-event=caramos-launcher:popup:bool:false
+    fi
+    exec xfce4-popup-whiskermenu
+    ;;
+  --use) use "${2:-}" ;;
+  --status) status ;;
+  -h | --help) sed -n '2,15s/^# \{0,1\}//p' "$0" ;;
+  *)
+    echo "caramos-launcher: unknown option $1 (see --help)" >&2
+    exit 2
+    ;;
+esac

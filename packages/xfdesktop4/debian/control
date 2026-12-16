@@ -1,0 +1,56 @@
+Source: xfdesktop4
+Section: xfce
+Priority: optional
+Maintainer: Ubuntu Developers <ubuntu-devel-discuss@lists.ubuntu.com>
+XSBC-Original-Maintainer: Debian Xfce Maintainers <debian-xfce@lists.debian.org>
+Uploaders: Yves-Alexis Perez <corsac@debian.org>
+Build-Depends: debhelper-compat (= 13),
+               intltool,
+               libcairo2-dev,
+               libexo-2-dev,
+               libgarcon-1-dev,
+               libgarcon-gtk3-1-dev,
+               libglib2.0-dev,
+               libgtk-3-dev,
+               libnotify-dev,
+               libthunarx-3-dev (>= 4.17.10~),
+               libwnck-3-dev,
+               libxfce4ui-2-dev,
+               libxfce4util-dev,
+               libxfconf-0-dev,
+               xfce4-dev-tools
+Rules-Requires-Root: no
+Standards-Version: 4.6.2
+Homepage: https://docs.xfce.org/xfce/xfdesktop/start
+Vcs-Git: https://salsa.debian.org/xfce-team/desktop/xfdesktop4.git
+Vcs-Browser: https://salsa.debian.org/xfce-team/desktop/xfdesktop4
+
+Package: xfdesktop4-data
+Architecture: all
+Depends: ${misc:Depends}
+Multi-Arch: foreign
+Description: Xfce desktop background, icons and root menu (common files)
+ xfdesktop4 sets the background image, provides a right-click menu to
+ launch applications and can optionally show files (including application
+ launchers) or iconified windows. It includes gradient support for
+ background color, saturation support for background image, real multiscreen
+ and xinerama support.
+ .
+ This package contains architecture-independent files for xfdesktop4.
+
+Package: xfdesktop4
+Architecture: any
+Depends: exo-utils,
+         xfdesktop4-data (= ${source:Version}),
+         ${misc:Depends},
+         ${shlibs:Depends}
+Recommends: default-dbus-session-bus | dbus-session-bus,
+            librsvg2-common,
+            tumbler,
+            xdg-user-dirs
+Description: Xfce desktop background, icons and root menu manager
+ xfdesktop4 sets the background image, provides a right-click menu to
+ launch applications and can optionally show files (including application
+ launchers) or iconified windows. It includes gradient support for
+ background color, saturation support for background image, real multiscreen
+ and xinerama support.

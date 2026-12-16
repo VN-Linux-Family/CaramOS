@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-PRODUCT_VERSION = "1.5.4.11"
+PRODUCT_VERSION = "1.5.4.12"
 
 # What each recent version changes besides its migrations: a version that changes CaramOS's own programs, such as a
 # hotfix (docs/release-version-tracking.md). Newest first: (version, title_vi, title_en, notes_vi, notes_en).
@@ -12,6 +12,33 @@ PRODUCT_VERSION = "1.5.4.11"
 # shows these rows instead of "Thông tin phiên bản". Add an entry with each such version, keep the ones computers
 # still update from, and drop older ones. tools/prepare-release.py changes only PRODUCT_VERSION.
 RELEASE_HISTORY: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], ...] = (
+    (
+        "1.5.4.12",
+        "Bản Xfce nhẹ thêm 31 MB, chuột phải có New ▸ Folder như sách",
+        "The Xfce edition uses 31 MB less memory, right-click has New ▸ Folder as in the textbooks",
+        (
+            "Bản Xfce: Trung tâm điều khiển (âm lượng, mạng, pin, lịch ở đồng hồ) được viết lại và chạy ngay trong "
+            "thanh tác vụ. Máy 2 GB bớt khoảng 31 MB RAM, giao diện và cách dùng giữ nguyên. Có hiệu lực từ lần "
+            "đăng nhập sau.",
+            "Bản Xfce: chuột phải ra màn hình nền có mục New, trong đó Folder đứng đầu, rồi đến các mẫu Word, Excel, "
+            "PowerPoint, đúng như sách Tin học. Máy dùng tiếng Việt thấy \"Mới ▸ Thư mục\".",
+            "Gỡ \"Fcitx 5\" trong menu Start không còn xoá luôn bộ gõ tiếng Việt.",
+            "Menu chỉ còn App Center để cài ứng dụng: Trình quản lý phần mềm của Linux Mint được ẩn khỏi menu.",
+            "Con trỏ chờ quay đều, không còn vừa quay vừa giật.",
+            "Bản Cinnamon: bấm Trung tâm điều khiển là bảng hiện ra ngay, không còn khựng.",
+        ),
+        (
+            "Xfce edition: the Control Center (volume, network, battery, the clock's calendar) was rewritten and now "
+            "runs inside the panel. A 2 GB computer uses about 31 MB less memory, and it looks and works as before. "
+            "Takes effect from the next login.",
+            "Xfce edition: right-clicking the desktop shows New, with Folder first and then the Word, Excel and "
+            "PowerPoint templates, as the Tin học textbooks teach. Vietnamese sessions read \"Mới ▸ Thư mục\".",
+            "Removing \"Fcitx 5\" from the Start menu no longer uninstalls the Vietnamese input method.",
+            "The menu has one place to install apps, the App Center: Linux Mint's Software Manager is hidden from it.",
+            "The busy cursor turns smoothly instead of stuttering.",
+            "Cinnamon edition: the Control Center opens at once, without a stutter.",
+        ),
+    ),
     (
         "1.5.4.11",
         "Âm lịch trở lại trên bản Cinnamon, Trung tâm cập nhật hết báo lỗi oan",

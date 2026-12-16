@@ -616,6 +616,7 @@ cc_inline_card_append (GtkWidget *widget, GtkWidget *child)
 
 static GtkCssProvider *style_provider;
 static GtkCssProvider *reset_provider;
+static char *loaded_accent, *loaded_trough; /* what style.css was last loaded with */
 
 GtkCssProvider *
 cc_style_provider (void)
@@ -640,6 +641,10 @@ cc_style_load (const char *accent, const char *trough)
 
   if (screen == NULL)
     return;
+  g_free (loaded_accent);
+  g_free (loaded_trough);
+  loaded_accent = g_strdup (accent);
+  loaded_trough = g_strdup (trough);
   if (style_provider == NULL)
     {
       style_provider = gtk_css_provider_new ();
@@ -680,6 +685,12 @@ cc_style_load (const char *accent, const char *trough)
   g_free (header);
   g_free (hover);
   g_free (css);
+}
+
+gboolean
+cc_style_loaded_with (const char *accent, const char *trough)
+{
+  return style_provider != NULL && g_strcmp0 (accent, loaded_accent) == 0 && g_strcmp0 (trough, loaded_trough) == 0;
 }
 
 gboolean

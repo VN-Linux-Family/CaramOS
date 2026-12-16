@@ -32,9 +32,12 @@ cc_backends_new (void)
   backends->bluetooth = cc_bluetooth_backend_new ();
   backends->battery = cc_battery_backend_new ();
   backends->profiles = cc_profiles_backend_new ();
+  backends->look = cc_look_new ();
   backends->appearance = cc_appearance_new ();
+  cc_appearance_set_look (backends->appearance, backends->look);
   backends->night_light = cc_night_light_new ();
   backends->notifications = cc_notifications_new ();
+  backends->notify_log = cc_notify_log_new ();
   backends->taskbar = cc_taskbar_new ();
   backends->panel_clock = cc_panel_clock_new ();
   backends->brightness = cc_brightness_new ();
@@ -66,8 +69,10 @@ cc_backends_free (CcBackends *backends)
   g_clear_object (&backends->battery);
   g_clear_object (&backends->profiles);
   g_clear_object (&backends->appearance);
+  g_clear_object (&backends->look);
   g_clear_object (&backends->night_light);
   g_clear_object (&backends->notifications);
+  g_clear_object (&backends->notify_log);
   g_clear_object (&backends->taskbar);
   g_clear_object (&backends->panel_clock);
   g_clear_object (&backends->brightness);

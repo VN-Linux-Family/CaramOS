@@ -64,6 +64,9 @@ dùng mặc định, tức bảng như bản 2.4.0:
 - `sidebar`: cột nhóm (`caramos-ln-sidebar`, mỗi nút `caramos-ln-group`, nút đang chọn có `selected`), "Mở gần đây"
   đứng đầu. Khi tìm, kết quả là một danh sách phẳng như cũ ở bên phải, không nhóm nào được chọn; bấm một nhóm thì thôi
   tìm.
+- Bản 2.9.0 sửa lỗi của `sidebar` (`launcher-sidebar-fix`). Trước đó nhóm đã xem rồi mà chọn lại thì trống: một nhóm
+  khác, rồi nhóm cũ; và nhóm đầu khi tắt `show-recent`. CaramOS Looks thấy `launcher-sidebar-fix` trong `features` thì
+  biết `sidebar` không có lỗi này.
 - Bảng ở kiểu `list` có lớp `caramos-ln-list`. Màu, viền, kiểu chọn do CSS của CaramOS Looks quyết định, trên các lớp
   đã có.
 - Đổi thuộc tính thì bảng đang mở đóng ngay và dựng lại; bảng đang đóng thì dựng lại ngay (`src/launcher/ln-follow.c`).
@@ -152,7 +155,7 @@ tính GObject của `CcIndicator`, nối bằng `xfconf_g_property_bind` (`src/c
   hiện sau nó.
 - Mở bảng Control Center là đã đọc hết thông báo (`MarkAllRead`), khi nút đang đếm: bảng chưa có danh sách thông báo.
   Cửa sổ nổi (`notify-summary`) là một thẻ nhỏ như bảng, không giữ chuột và bàn phím; bấm vào thì mở bảng.
-- Tệp `/usr/share/xfce4-caramos-plugin/features` liệt kê các tính năng (`status-1`, `clock-1`, `launcher-1`, `appname-1`, `clock-2`, `status-2`...), để CaramOS Looks biết bản này
+- Tệp `/usr/share/xfce4-caramos-plugin/features` liệt kê các tính năng (`status-1`, `clock-1`, `launcher-1`, `appname-1`, `clock-2`, `status-2`, `launcher-sidebar-fix`...), để CaramOS Looks biết bản này
   nhận được gì.
 
 ### Nút trạng thái thành nhiều viên (`status-2`)

@@ -513,13 +513,24 @@ fill_recent (LnWindow *w)
   update_recent_visible (w);
 }
 
+/* Empties groups_box. Its grids lend the cached tiles (app_tiles): they are taken out of them first, as a grid that
+ * goes destroys what is still in it, which left the tiles empty buttons the next time they were shown (the sidebar's
+ * group chosen again, or its first group with show-recent = false). */
+static void
+clear_groups (LnWindow *w)
+{
+  for (guint i = 0; i < w->group_grids->len; i++)
+    clear_container (w->group_grids->pdata[i]);
+  g_ptr_array_set_size (w->group_grids, 0);
+  clear_container (w->groups_box);
+}
+
 /* groups_box: a title (none for flat's one group) and a grid for each of GROUPS. OWN: tiles of their own (kept in
  * group_tiles: an app can be in two groups shown at once); otherwise the tiles the search uses too. */
 static void
 fill_groups (LnWindow *w, GPtrArray *groups, gboolean own)
 {
-  clear_container (w->groups_box);
-  g_ptr_array_set_size (w->group_grids, 0);
+  clear_groups (w);
   for (guint i = 0; i < groups->len; i++)
     {
       LnFolder *group = groups->pdata[i];
@@ -589,10 +600,7 @@ choose (LnWindow *w, int index)
       fill_groups (w, one, FALSE);
     }
   else
-    {
-      clear_container (w->groups_box);
-      g_ptr_array_set_size (w->group_grids, 0);
-    }
+    clear_groups (w);
   update_recent_visible (w);
 }
 
@@ -1588,13 +1596,12 @@ rebuild (LnWindow *w)
   clear_container (w->folder_grid);
   clear_container (w->folder_apps);
   clear_container (w->search_grid);
-  clear_container (w->groups_box);
+  clear_groups (w);
   clear_container (w->sidebar);
   g_hash_table_remove_all (w->app_tiles);
   g_hash_table_remove_all (w->recent_tiles);
   g_clear_pointer (&w->folder_tiles, g_ptr_array_unref);
   g_ptr_array_set_size (w->group_tiles, 0);
-  g_ptr_array_set_size (w->group_grids, 0);
   g_ptr_array_set_size (w->sidebar_buttons, 0);
   g_clear_pointer (&w->groups, g_ptr_array_unref);
   g_clear_pointer (&w->recent_key, g_free);

@@ -8,11 +8,13 @@
  * option) any later version.
  *
  * caramos-looks' docs/xfce-plugin-spec-status.md, section 5: the battery part for 100 %, 15 % (low), 8 % (under half
- * the low level), 50 % charging and no battery, under each setting; and unknown values give the defaults. No display.
+ * the low level), 50 % charging and no battery, under each setting; and unknown values give the defaults.
+ * docs/xfce-plugin-spec-clock.md, section 3: the clock's text (cc_clock_texts). No display.
  */
 
 #include <string.h>
 
+#include "cc-lunar.h"
 #include "cc-status.h"
 
 static CcBattery
@@ -169,6 +171,90 @@ test_bluetooth (void)
   g_assert_false (cc_status_bluetooth_shown (CC_STATUS_BLUETOOTH_CONNECTED, FALSE, TRUE));
 }
 
+/* ---- the clock (clock-1) ---- */
+
+static void
+check_clock (GDateTime *now, const char *format, const char *lunar, const char *language, const char *time,
+             const char *lunar_text, gboolean mark)
+{
+  char *got_time, *got_lunar;
+  gboolean got_mark;
+
+  cc_clock_texts (now, format, cc_status_word (CC_CLOCK_LUNAR_WORDS, lunar), language, language, &got_time,
+                  &got_lunar, &got_mark);
+  g_assert_cmpstr (got_time, ==, time);
+  g_assert_cmpstr (got_lunar, ==, lunar_text);
+  g_assert_cmpint (got_mark, ==, mark);
+  g_free (got_time);
+  g_free (got_lunar);
+}
+
+static void
+test_clock_format (void)
+{
+  /* 16/12/2026 09:05:07, lunar 8/11 (a plain day). */
+  GDateTime *now = g_date_time_new_local (2026, 12, 16, 9, 5, 7);
+  char *plain = cc_time_label (now, "vi_VN.UTF-8");
+  char *english = cc_time_label (now, "C");
+  char *long41 = g_strnfill (41, 'H');
+  char *long40 = g_strnfill (40, 'x');
+
+  /* No format: the text of today (cc_time_label). */
+  check_clock (now, "", NULL, "vi_VN.UTF-8", plain, NULL, FALSE);
+  check_clock (now, NULL, NULL, "vi_VN.UTF-8", plain, NULL, FALSE);
+  check_clock (now, "%H:%M:%S", NULL, "vi_VN.UTF-8", "09:05:07", NULL, FALSE);
+  check_clock (now, "%I:%M %p", NULL, "C", "09:05 AM", NULL, FALSE);
+  check_clock (now, "%d/%m  %H:%M", NULL, "C", "16/12  09:05", NULL, FALSE);
+  /* Line breaks are left out; too long, or a format g_date_time_format refuses, is the default. */
+  check_clock (now, "%H:%M\n%S", NULL, "C", "09:0507", NULL, FALSE);
+  check_clock (now, "\n", NULL, "C", english, NULL, FALSE);
+  check_clock (now, long41, NULL, "C", english, NULL, FALSE);
+  check_clock (now, long40, NULL, "C", long40, NULL, FALSE);
+  check_clock (now, "%Q", NULL, "C", english, NULL, FALSE);
+  /* An unknown clock-lunar is none. */
+  check_clock (now, "%H:%M", "full", "vi_VN.UTF-8", "09:05", NULL, FALSE);
+  g_free (long40);
+  g_free (long41);
+  g_free (english);
+  g_free (plain);
+  g_date_time_unref (now);
+}
+
+static void
+test_clock_lunar (void)
+{
+  GDateTime *plain = g_date_time_new_local (2026, 12, 16, 9, 5, 0); /* lunar 8/11 */
+  GDateTime *first = g_date_time_new_local (2026, 12, 9, 9, 5, 0);  /* lunar 1/11 */
+  GDateTime *full = g_date_time_new_local (2026, 12, 23, 9, 5, 0);  /* lunar 15/11 */
+  GDateTime *chap = g_date_time_new_local (2027, 1, 22, 9, 5, 0);   /* lunar 15/12 (tháng Chạp) */
+  CcLunarDate check;
+
+  check = cc_lunar_date (16, 12, 2026);
+  g_assert_cmpint (check.day, ==, 8);
+  check = cc_lunar_date (9, 12, 2026);
+  g_assert_cmpint (check.day, ==, 1);
+  check = cc_lunar_date (23, 12, 2026);
+  g_assert_cmpint (check.day, ==, 15);
+  check = cc_lunar_date (22, 1, 2027);
+  g_assert_cmpint (check.day, ==, 15);
+  g_assert_cmpint (check.month, ==, 12);
+
+  check_clock (plain, "%H:%M", "short", "vi_VN.UTF-8", "09:05", "8/11 âm", FALSE);
+  check_clock (plain, "%H:%M", "long", "vi_VN.UTF-8", "09:05", "mùng 8 tháng 11", FALSE);
+  check_clock (first, "%H:%M", "short", "vi_VN.UTF-8", "09:05", "1/11 âm", TRUE);
+  check_clock (first, "%H:%M", "long", "vi", "09:05", "mùng 1 tháng 11", TRUE);
+  check_clock (full, "%H:%M", "short", "vi_VN.UTF-8", "09:05", "15/11 âm", TRUE);
+  check_clock (chap, "%H:%M", "long", "vi_VN.UTF-8", "09:05", "15 tháng Chạp", TRUE);
+  /* Other languages. */
+  check_clock (plain, "%H:%M", "short", "en_US.UTF-8", "09:05", "8/11", FALSE);
+  check_clock (plain, "%H:%M", "long", "en_US.UTF-8", "09:05", "day 8 of month 11", FALSE);
+  check_clock (full, "%H:%M", "long", "C", "09:05", "day 15 of month 11", TRUE);
+  g_date_time_unref (plain);
+  g_date_time_unref (first);
+  g_date_time_unref (full);
+  g_date_time_unref (chap);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -178,5 +264,7 @@ main (int argc, char **argv)
   g_test_add_func ("/status/each-setting", test_each_setting);
   g_test_add_func ("/status/unknown-values", test_unknown_values);
   g_test_add_func ("/status/bluetooth", test_bluetooth);
+  g_test_add_func ("/clock/format", test_clock_format);
+  g_test_add_func ("/clock/lunar", test_clock_lunar);
   return g_test_run ();
 }

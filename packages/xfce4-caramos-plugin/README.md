@@ -122,8 +122,27 @@ tính GObject của `CcIndicator`, nối bằng `xfconf_g_property_bind` (`src/c
   hiện sau nó.
 - Mở bảng Control Center là đã đọc hết thông báo (`MarkAllRead`), khi nút đang đếm: bảng chưa có danh sách thông báo.
   Cửa sổ nổi (`notify-summary`) là một thẻ nhỏ như bảng, không giữ chuột và bàn phím; bấm vào thì mở bảng.
-- Tệp `/usr/share/xfce4-caramos-plugin/features` liệt kê các tính năng (`status-1`), để CaramOS Looks biết bản này
+- Tệp `/usr/share/xfce4-caramos-plugin/features` liệt kê các tính năng (`status-1`, `clock-1`...), để CaramOS Looks biết bản này
   nhận được gì.
+
+### Đồng hồ theo CaramOS Looks (`clock-1`)
+
+Từ bản 2.4.0, đồng hồ của plugin nhận ba thiết lập, cùng chỗ và cùng cách như nút trạng thái
+(`src/control-center/cc-settings.c`; đặc tả: `docs/xfce-plugin-spec-clock.md` của caramos-looks):
+
+- `clock-format` (string): chuỗi của `g_date_time_format`, tối đa 40 ký tự; bỏ ký tự xuống dòng. Rỗng, dài quá hay
+  sai: chữ như hôm nay (`cc_time_label`).
+- `clock-lunar` (`none`, `short`, `long`): ngày âm ở nhãn riêng sau giờ, lớp `caramos-cc-clock-lunar`, thêm
+  `caramos-cc-clock-lunar-mark` vào mùng 1 và rằm. `short` là "8/11 âm", `long` là "mùng 8 tháng 11"; ngôn ngữ khác
+  là "8/11" và "day 8 of month 11".
+- `clock-seconds` (bool): đồng hồ chạy theo giây, tính theo đầu giây. Nút trạng thái vẫn chỉ đổi mỗi phút.
+- Có `clock-format` hoặc `clock-lunar` thì hai thiết lập này làm chữ của đồng hồ, kể cả khi giao diện đang dùng ô ngày
+  (`clock.format = "date-lunar"` của bản 2.2.0). Giờ trong nút trạng thái vẫn theo giao diện như cũ.
+- Giờ (`caramos-cc-clock-label`) và ngày âm nằm sát nhau. Khi có ngày âm, nút đồng hồ thêm lớp
+  `caramos-cc-clock-has-lunar`, để CSS nối hai ô thành một ô (bỏ bo góc ở chỗ nối).
+- Đổi `clock-format` thì nút đổi rộng ngay, không giữ bề rộng cũ (máy ảo 1366x768: chữ mặc định của giao diện cũ
+  187 px, `%a %-d thg %-m %H:%M` 138–141 px).
+- Plugin không tô màu hay đổi phông: CaramOS Looks dùng CSS trên `#clock-button label`.
 
 ## Dùng
 

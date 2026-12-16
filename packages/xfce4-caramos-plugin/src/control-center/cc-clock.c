@@ -13,8 +13,21 @@
 
 #include "cc-clock.h"
 #include "cc-lunar.h"
+#include "cc-settings.h"
+#include "cc-status.h"
 #include "cc-text.h"
 #include "cc-widgets.h"
+
+/* The clock settings of CaramOS Looks (cc-status.h), bound to the plugin's xfconf properties (cc-settings.h). */
+enum
+{
+  PROP_0,
+  PROP_FORMAT,
+  PROP_LUNAR,
+  PROP_SECONDS,
+  N_PROPS
+};
+static GParamSpec *props[N_PROPS];
 
 struct _CcClock
 {
@@ -27,12 +40,17 @@ struct _CcClock
   CcClockClicked on_click;
   gpointer user_data;
   GtkWidget *label;
+  GtkWidget *lunar; /* the lunar date of clock-lunar */
   char *language;      /* the words, such as the lunar line */
   char *time_language; /* the dates */
   guint timer_id;
   GCancellable *cancellable;
   GDBusConnection *system_bus;
   guint sleep_id;
+  GValue settings[N_PROPS];
+  CcSettings *following;
+  gboolean followed;
+  gint64 ticked_minute; /* of the last ON_TICK: under clock-seconds the status button still changes once a minute */
 };
 
 G_DEFINE_FINAL_TYPE (CcClock, cc_clock, GTK_TYPE_BUTTON)
@@ -58,10 +76,32 @@ cc_clock_update (CcClock *clock)
   char *lunar = cc_lunar_text (today, clock->language);
   char *text = g_strdup_printf ("%s\n%s", date, lunar);
   AtkObject *accessible = gtk_widget_get_accessible (GTK_WIDGET (clock));
+  const char *format = g_value_get_string (&clock->settings[PROP_FORMAT]);
+  guint lunar_kind = cc_status_word (CC_CLOCK_LUNAR_WORDS, g_value_get_string (&clock->settings[PROP_LUNAR]));
+  gboolean seconds = g_value_get_boolean (&clock->settings[PROP_SECONDS]);
+  /* CaramOS Looks' clock-format or clock-lunar: they make the button's text, in place of the date pill too. */
+  gboolean set = (format != NULL && *format != '\0') || lunar_kind != CC_CLOCK_LUNAR_NONE;
+  gboolean pill = !set && clock->look != NULL && cc_look_date_lunar (clock->look);
+  gboolean has_lunar = FALSE;
+  gint64 minute;
   int delay;
 
+  if (set)
+    {
+      char *time, *lunar_text;
+      gboolean mark;
+
+      cc_clock_texts (now, format, lunar_kind, clock->language, clock->time_language, &time, &lunar_text, &mark);
+      gtk_label_set_text (GTK_LABEL (clock->label), time);
+      has_lunar = lunar_text != NULL;
+      if (has_lunar)
+        gtk_label_set_text (GTK_LABEL (clock->lunar), lunar_text);
+      cc_set_class (clock->lunar, "caramos-cc-clock-lunar-mark", mark);
+      g_free (time);
+      g_free (lunar_text);
+    }
   /* The new CaramOS look's clock: the date and the lunar date, the time going to the status pill. */
-  if (clock->look != NULL && cc_look_date_lunar (clock->look))
+  else if (pill)
     {
       char *markup = cc_look_date_pill_markup (now, clock->language);
 
@@ -70,23 +110,77 @@ cc_clock_update (CcClock *clock)
     }
   else
     gtk_label_set_text (GTK_LABEL (clock->label), label);
-  cc_set_class (GTK_WIDGET (clock), "caramos-cc-clock-date", clock->look != NULL && cc_look_date_lunar (clock->look));
+  cc_set_class (GTK_WIDGET (clock), "caramos-cc-clock-date", pill);
+  gtk_widget_set_visible (clock->lunar, has_lunar);
+  cc_set_class (GTK_WIDGET (clock), "caramos-cc-clock-has-lunar", has_lunar);
   gtk_widget_set_tooltip_text (GTK_WIDGET (clock), text);
   if (accessible != NULL)
     atk_object_set_name (accessible, text);
-  /* The next minute, a little after it starts. */
+  /* The next minute (or second, under clock-seconds), a little after it starts. */
   if (clock->timer_id != 0)
     g_source_remove (clock->timer_id);
-  delay = (60 - g_date_time_get_second (now)) * 1000 - g_date_time_get_microsecond (now) / 1000 + 50;
+  delay = (seconds ? 1 : 60 - g_date_time_get_second (now)) * 1000 - g_date_time_get_microsecond (now) / 1000
+          + (seconds ? 20 : 50);
   clock->timer_id = g_timeout_add (MAX (delay, 50), tick, clock);
   g_free (text);
   g_free (lunar);
   g_free (date);
   g_free (label);
   g_date_free (today);
+  minute = g_date_time_to_unix (now) / 60;
   g_date_time_unref (now);
-  if (clock->on_tick != NULL)
-    clock->on_tick (clock, clock->tick_data);
+  if (clock->on_tick != NULL && (!seconds || minute != clock->ticked_minute))
+    {
+      clock->ticked_minute = minute;
+      clock->on_tick (clock, clock->tick_data);
+    }
+}
+
+static void
+reset_setting (GObject *object, guint prop)
+{
+  CcClock *clock = CC_CLOCK (object);
+
+  g_value_reset (&clock->settings[prop]);
+  g_param_value_set_default (props[prop], &clock->settings[prop]);
+  cc_clock_update (clock);
+}
+
+static void
+cc_clock_set_property (GObject *object, guint prop, const GValue *value, GParamSpec *pspec)
+{
+  CcClock *clock = CC_CLOCK (object);
+
+  if (prop == PROP_0 || prop >= N_PROPS)
+    {
+      G_OBJECT_WARN_INVALID_PROPERTY_ID (object, prop, pspec);
+      return;
+    }
+  g_value_copy (value, g_value_reset (&clock->settings[prop]));
+  if (clock->panel_clock != NULL) /* not while g_object_new sets the defaults */
+    cc_clock_update (clock);
+}
+
+static void
+cc_clock_get_property (GObject *object, guint prop, GValue *value, GParamSpec *pspec)
+{
+  CcClock *clock = CC_CLOCK (object);
+
+  if (prop == PROP_0 || prop >= N_PROPS)
+    {
+      G_OBJECT_WARN_INVALID_PROPERTY_ID (object, prop, pspec);
+      return;
+    }
+  g_value_copy (&clock->settings[prop], value);
+}
+
+void
+cc_clock_follow_settings (CcClock *clock, const char *property_base)
+{
+  if (clock->followed)
+    return;
+  clock->followed = TRUE;
+  clock->following = cc_settings_follow (G_OBJECT (clock), property_base, props, N_PROPS, reset_setting);
 }
 
 void
@@ -181,6 +275,7 @@ cc_clock_dispose (GObject *object)
 {
   CcClock *clock = CC_CLOCK (object);
 
+  g_clear_pointer (&clock->following, cc_settings_free);
   if (clock->timer_id != 0)
     {
       g_source_remove (clock->timer_id);
@@ -218,25 +313,46 @@ cc_clock_finalize (GObject *object)
 
   g_free (clock->language);
   g_free (clock->time_language);
+  for (guint prop = 1; prop < N_PROPS; prop++)
+    g_value_unset (&clock->settings[prop]);
   G_OBJECT_CLASS (cc_clock_parent_class)->finalize (object);
 }
 
 static void
 cc_clock_class_init (CcClockClass *klass)
 {
-  G_OBJECT_CLASS (klass)->dispose = cc_clock_dispose;
-  G_OBJECT_CLASS (klass)->finalize = cc_clock_finalize;
+  GObjectClass *object_class = G_OBJECT_CLASS (klass);
+  GParamFlags flags = G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS;
+
+  object_class->dispose = cc_clock_dispose;
+  object_class->finalize = cc_clock_finalize;
+  object_class->set_property = cc_clock_set_property;
+  object_class->get_property = cc_clock_get_property;
+  props[PROP_FORMAT] = g_param_spec_string (CC_CLOCK_FORMAT, NULL, NULL, "", flags);
+  props[PROP_LUNAR] = g_param_spec_string (CC_CLOCK_LUNAR, NULL, NULL, CC_CLOCK_LUNAR_WORDS[0], flags);
+  props[PROP_SECONDS] = g_param_spec_boolean (CC_CLOCK_SECONDS, NULL, NULL, FALSE, flags);
+  g_object_class_install_properties (object_class, N_PROPS, props);
 }
 
 static void
 cc_clock_init (CcClock *clock)
 {
+  /* No space between them: CaramOS Looks draws its pill on each label (#clock-button label), and joins the two while
+   * the lunar date shows (caramos-cc-clock-has-lunar on the button). */
+  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
+
   clock->language = g_strdup (g_get_language_names ()[0]);
   clock->time_language = cc_lunar_time_language ();
   gtk_widget_set_name (GTK_WIDGET (clock), "clock-button");
   gtk_button_set_relief (GTK_BUTTON (clock), GTK_RELIEF_NONE);
+  cc_settings_init_values (clock->settings, props, N_PROPS);
   clock->label = cc_styled (gtk_label_new (NULL), "caramos-cc-clock-label", NULL);
-  gtk_container_add (GTK_CONTAINER (clock), clock->label);
+  /* Lighter than the time, as on Cinnamon, by CaramOS Looks' CSS; mùng 1 and rằm add caramos-cc-clock-lunar-mark. */
+  clock->lunar = cc_styled (gtk_label_new (NULL), "caramos-cc-clock-lunar", NULL);
+  gtk_box_pack_start (GTK_BOX (box), clock->label, FALSE, FALSE, 0);
+  gtk_box_pack_start (GTK_BOX (box), clock->lunar, FALSE, FALSE, 0);
+  gtk_container_add (GTK_CONTAINER (clock), box);
+  gtk_widget_show (box);
   gtk_widget_show (clock->label);
   gtk_widget_set_no_show_all (GTK_WIDGET (clock), TRUE); /* shown or hidden by show_or_hide only */
   g_signal_connect (clock, "button-press-event", G_CALLBACK (cc_button_press_filter), NULL);

@@ -51,8 +51,9 @@ POINTERS = ("left_ptr", "hand2", "xterm", "watch")  # what a cursor module's car
 PAGE_ORDER = ["presets", "taskbar", "start-button", "start-menu", "control-center", "topbar", "today", "clock",
               "icons", "windows", "wallpaper", "cursor", "files"]
 XFCE = engine.desktop() == "xfce"
-# The sidebar's pages: on Xfce without the parts it has no counterpart for (engine.XFCE_SLOTS_OFF).
-PAGES = [k for k in PAGE_ORDER if not (XFCE and k in engine.XFCE_SLOTS_OFF)]
+# The sidebar's pages: on Xfce without the parts it has no counterpart for (engine.XFCE_SLOTS_OFF), unless the
+# installed plugin has them now (engine.xfce_slots_off).
+PAGES = [k for k in PAGE_ORDER if not (XFCE and k in engine.xfce_slots_off())]
 KEEP_SECONDS = 15  # "Giữ giao diện này?" after a big change (engine.big_change)
 # The pages' column, as wide as the App Center's (its ui/common.py): a page grows with the window, so on a Full HD screen
 # it is not a thin strip in the middle, and it narrows below TIGHTENING_WIDTH.

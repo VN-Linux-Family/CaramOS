@@ -126,8 +126,7 @@
         "vi": "Thùng rác ở cuối thanh",
         "en": "Trash at the end of the bar"
       },
-      "default": true,
-      "xfce": false
+      "default": true
     },
     {
       "key": "color",

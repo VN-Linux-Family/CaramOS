@@ -6,6 +6,9 @@
     "vi": "Đồng hồ",
     "en": "Clock"
   },
+  "xfce": {
+    "css": "xfce.css"
+  },
   "options": [
     {
       "key": "format",

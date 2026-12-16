@@ -1446,7 +1446,13 @@ def apply(look):
     dbus("ReloadXlet", "(ss)", (GWL[0], "APPLET"))
     settle(2)
     i = "org.cinnamon.desktop.interface"
-    gset(i, "gtk-theme", look["theme"])
+    # "Viền cửa sổ", "Góc cửa sổ", "Thanh tiêu đề": Muffin draws the frames with the GTK theme, so a copy of it
+    # with the frame's CSS is the GTK and the window theme (frames.gtk); the theme itself when it cannot be made.
+    import frames
+    theme = (frames.gtk(look["theme"], look["frame"]) if look.get("frame") else None) or look["theme"]
+    if theme == look["theme"]:
+        frames.prune()
+    gset(i, "gtk-theme", theme)
     gset(i, "icon-theme", look["icons"])
     gset(i, "cursor-theme", look["cursor"])
     if look.get("cursor-size"):
@@ -1454,7 +1460,7 @@ def apply(look):
     # The font stays the user's own (Cài đặt > Phông chữ), someone who made the text bigger keeps it, unless the look
     # picks one (Cửa sổ, Nâng cao: "Phông chữ", "Cỡ chữ"; set_font(), after the window titles).
     gset("org.cinnamon.theme", "name", look["theme"])
-    gset("org.cinnamon.desktop.wm.preferences", "theme", look["theme"])
+    gset("org.cinnamon.desktop.wm.preferences", "theme", theme)
     gset("org.cinnamon.desktop.wm.preferences", "button-layout", look["buttons"])
     if "gs" in look:
         walls_folder(False)

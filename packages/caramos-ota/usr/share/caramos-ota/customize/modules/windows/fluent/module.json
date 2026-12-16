@@ -154,6 +154,121 @@
       ]
     },
     {
+      "key": "frame",
+      "type": "choice",
+      "label": {
+        "vi": "Viền cửa sổ",
+        "en": "Window border"
+      },
+      "default": "theme",
+      "choices": [
+        {
+          "value": "theme",
+          "label": {
+            "vi": "Như kiểu này",
+            "en": "As this style"
+          }
+        },
+        {
+          "value": "line",
+          "label": {
+            "vi": "Viền màu",
+            "en": "Coloured line"
+          }
+        }
+      ]
+    },
+    {
+      "key": "frame_width",
+      "type": "int",
+      "label": {
+        "vi": "Độ dày viền màu",
+        "en": "Coloured line width"
+      },
+      "default": 1,
+      "min": 1,
+      "max": 4,
+      "step": 1,
+      "unit": "px"
+    },
+    {
+      "key": "frame_color",
+      "type": "color",
+      "label": {
+        "vi": "Màu viền",
+        "en": "Line colour"
+      },
+      "default": "auto",
+      "auto": true,
+      "swatches": "marks"
+    },
+    {
+      "key": "corner",
+      "type": "choice",
+      "label": {
+        "vi": "Góc cửa sổ",
+        "en": "Window corners"
+      },
+      "default": "theme",
+      "choices": [
+        {
+          "value": "theme",
+          "label": {
+            "vi": "Như kiểu này",
+            "en": "As this style"
+          }
+        },
+        {
+          "value": "square",
+          "label": {
+            "vi": "Vuông",
+            "en": "Square"
+          }
+        },
+        {
+          "value": "round",
+          "label": {
+            "vi": "Bo vừa",
+            "en": "Round"
+          }
+        },
+        {
+          "value": "rounder",
+          "label": {
+            "vi": "Bo nhiều",
+            "en": "Rounder"
+          }
+        }
+      ],
+      "xfce": false
+    },
+    {
+      "key": "titlebar",
+      "type": "choice",
+      "label": {
+        "vi": "Thanh tiêu đề",
+        "en": "Title bar"
+      },
+      "default": "on",
+      "choices": [
+        {
+          "value": "on",
+          "label": {
+            "vi": "Như kiểu này",
+            "en": "As this style"
+          }
+        },
+        {
+          "value": "thin",
+          "label": {
+            "vi": "Thấp",
+            "en": "Low"
+          }
+        }
+      ],
+      "xfce": false
+    },
+    {
       "key": "font",
       "type": "choice",
       "label": {

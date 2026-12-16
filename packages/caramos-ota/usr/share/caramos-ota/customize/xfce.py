@@ -499,8 +499,13 @@ def apply(look, orig):
     # A theme without frames of its own gets CaramOS's of the same half: not those of the look before (macOS buttons
     # on the Windows look), nor light ones on a dark look.
     frames = next((t for t in (look["theme"], look.get("own-theme")) if t and has_frames(t)), None)
+    import frames as frame_themes
+    # "Viền cửa sổ": a copy of the frames with the border painted in (frames.xfwm4); the frames as they are otherwise.
+    drawn = frame_themes.xfwm4(frames, look["frame"]) if frames and (look.get("frame") or {}).get("width") else None
+    if not drawn:
+        frame_themes.prune()
     if frames:
-        put("xfwm4", "/general/theme", "string", frames)
+        put("xfwm4", "/general/theme", "string", drawn or frames)
     else:
         reset("xfwm4", "/general/theme")
     if look.get("buttons"):
@@ -559,6 +564,7 @@ def apply(look, orig):
         write_panels(look["panels"], look.get("dock"), start)
     else:
         caramos_panels(orig.get("pins"), start)
+    write_clock(look.get("clock"))
     use_start_button(start)
     gset("org.x.apps.portal", "color-scheme", "prefer-dark" if look.get("dark") else "default")
     lotus = look.get("lotus") or orig.get("lotus-icons")  # CaramOS's own look: the account's own colour again
@@ -648,11 +654,41 @@ def separators_of(panels):
     return sorted({i for p in panels for i in p["plugins"] if 100 <= i < 200})
 
 
+TRASH_TEXT = """[Desktop Entry]
+Type=Application
+Name=Trash
+Name[vi]=Thùng rác
+Exec=thunar trash:///
+Icon=user-trash
+NoDisplay=true
+"""
+
+
+CLOCK_KEYS = ("clock-format", "clock-seconds", "clock-lunar")
+
+
+def write_clock(clock):
+    """The look's clock in xfce4-caramos-plugin (engine.xfce_clock): the plugin follows its settings while it runs. None:
+    the plugin's own clock again."""
+    import engine
+    at = f"/plugins/plugin-{engine.XFCE_ITEMS['clock']}"
+    for key in CLOCK_KEYS:
+        if clock and key in clock:
+            put(PANEL, f"{at}/{key}", *clock[key])
+        else:
+            reset(PANEL, f"{at}/{key}")
+
+
 def write_own(panels):
-    """The plugins of the panels' "own" (engine.xfce_layout()): the window list of "Hiện tên cửa sổ" and its pins.
-    xfce4-panel takes a change of their settings while it runs."""
+    """The plugins of the panels' "own" (engine.xfce_layout()): the window list of "Hiện tên cửa sổ" and its pins, the
+    dock's Trash (and the file it opens: Thunar's trash, as apply.TRASH opens Nemo's on Cinnamon). xfce4-panel takes a
+    change of their settings while it runs."""
+    import engine
     for p in panels:
         for i, kind, settings in p.get("own", []):
+            if i == engine.XFCE_TRASH:
+                engine.XFCE_TRASH_FILE.parent.mkdir(parents=True, exist_ok=True)
+                engine.XFCE_TRASH_FILE.write_text(TRASH_TEXT, encoding="utf-8")
             put(PANEL, f"/plugins/plugin-{i}", "string", kind)
             for key, (typ, value) in settings.items():
                 put(PANEL, f"/plugins/plugin-{i}/{key}", typ, value)
@@ -762,11 +798,15 @@ def fitted(panels, dock):
     if dock is None or panel is None:
         return panels, dock
     apps = len([p for p in (dock.get("pins") or read_rc(DOCKLIKE).get("pinned", "").split(";")) if p])
+    import engine
+    apps += engine.XFCE_TRASH in panel["plugins"]  # "Thùng rác" after the apps
     icon = dock_fit(dock["icon"], screen_width(), apps + DOCK_OPEN, panel["fit"], dock.get("gap", 16))
     less = dock["icon"] - icon
     if not less:
         return panels, dock
-    return ([{**p, "size": p["size"] - less} if p["slot"] == panel["slot"] else p for p in panels],
+    # The Trash launcher takes the panel's icon size: the middle panel's as small as the dock's icons.
+    return ([{**p, "size": p["size"] - less, **({"icon": icon} if p is panel else {})} if p["slot"] == panel["slot"]
+             else p for p in panels],
             {**dock, "icon": icon})
 
 

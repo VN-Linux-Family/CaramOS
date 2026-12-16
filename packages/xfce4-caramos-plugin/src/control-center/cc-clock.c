@@ -25,6 +25,7 @@ enum
   PROP_FORMAT,
   PROP_LUNAR,
   PROP_SECONDS,
+  PROP_BOLD,
   N_PROPS
 };
 static GParamSpec *props[N_PROPS];
@@ -94,10 +95,10 @@ cc_clock_update (CcClock *clock)
       gboolean mark;
 
       cc_clock_texts (now, format, lunar_kind, clock->language, clock->time_language, &time, &lunar_text, &mark);
-      gtk_label_set_text (GTK_LABEL (clock->label), time);
+      cc_label_set_text (clock->label, time);
       has_lunar = lunar_text != NULL;
       if (has_lunar)
-        gtk_label_set_text (GTK_LABEL (clock->lunar), lunar_text);
+        cc_label_set_text (clock->lunar, lunar_text);
       cc_set_class (clock->lunar, "caramos-cc-clock-lunar-mark", mark);
       g_free (time);
       g_free (lunar_text);
@@ -107,12 +108,14 @@ cc_clock_update (CcClock *clock)
     {
       char *markup = cc_look_date_pill_markup (now, clock->language);
 
-      gtk_label_set_markup (GTK_LABEL (clock->label), markup);
+      cc_label_set_markup (clock->label, markup);
       g_free (markup);
     }
   else
-    gtk_label_set_text (GTK_LABEL (clock->label), label);
+    cc_label_set_text (clock->label, label);
   cc_set_class (GTK_WIDGET (clock), "caramos-cc-clock-date", pill);
+  /* clock-bold (cc-clock-bold): the class that style.css makes bold, above the theme. */
+  cc_set_class (GTK_WIDGET (clock), "caramos-cc-clock-bold", g_value_get_boolean (&clock->settings[PROP_BOLD]));
   gtk_widget_set_visible (clock->lunar, has_lunar);
   cc_set_class (GTK_WIDGET (clock), "caramos-cc-clock-has-lunar", has_lunar);
   gtk_widget_set_tooltip_text (GTK_WIDGET (clock), text);
@@ -338,6 +341,7 @@ cc_clock_class_init (CcClockClass *klass)
   props[PROP_FORMAT] = g_param_spec_string (CC_CLOCK_FORMAT, NULL, NULL, "", flags);
   props[PROP_LUNAR] = g_param_spec_string (CC_CLOCK_LUNAR, NULL, NULL, CC_CLOCK_LUNAR_WORDS[0], flags);
   props[PROP_SECONDS] = g_param_spec_boolean (CC_CLOCK_SECONDS, NULL, NULL, FALSE, flags);
+  props[PROP_BOLD] = g_param_spec_boolean (CC_CLOCK_BOLD, NULL, NULL, TRUE, flags);
   g_object_class_install_properties (object_class, N_PROPS, props);
 }
 

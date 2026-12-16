@@ -31,7 +31,32 @@ cc_icon_set (GtkWidget *image, const char *const *names)
         chosen = names[i];
         break;
       }
+  /* The same icon again: nothing (GTK would clear the image, then lay it out and draw it again). */
+  if (gtk_image_get_storage_type (GTK_IMAGE (image)) == GTK_IMAGE_ICON_NAME)
+    {
+      const char *shown = NULL;
+
+      gtk_image_get_icon_name (GTK_IMAGE (image), &shown, NULL);
+      if (g_strcmp0 (shown, chosen) == 0)
+        return;
+    }
   gtk_image_set_from_icon_name (GTK_IMAGE (image), chosen, GTK_ICON_SIZE_MENU);
+}
+
+void
+cc_label_set_text (GtkWidget *label, const char *text)
+{
+  if (g_strcmp0 (gtk_label_get_label (GTK_LABEL (label)), text != NULL ? text : "") != 0
+      || gtk_label_get_use_markup (GTK_LABEL (label)))
+    gtk_label_set_text (GTK_LABEL (label), text);
+}
+
+void
+cc_label_set_markup (GtkWidget *label, const char *markup)
+{
+  if (g_strcmp0 (gtk_label_get_label (GTK_LABEL (label)), markup != NULL ? markup : "") != 0
+      || !gtk_label_get_use_markup (GTK_LABEL (label)))
+    gtk_label_set_markup (GTK_LABEL (label), markup);
 }
 
 GtkWidget *

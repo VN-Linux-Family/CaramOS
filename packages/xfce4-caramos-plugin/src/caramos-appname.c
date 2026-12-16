@@ -199,7 +199,9 @@ on_text (const char *text, gpointer data)
 {
   AppName *a = data;
 
-  gtk_label_set_text (GTK_LABEL (a->label), text);
+  /* Another window of the same app: the same name, not set again (GTK would lay it out and draw it). */
+  if (g_strcmp0 (gtk_label_get_text (GTK_LABEL (a->label)), text) != 0)
+    gtk_label_set_text (GTK_LABEL (a->label), text);
 }
 
 /* A left click opens the plugin's menu too: Xfce has no menu of the app's own, as macOS has. The panel's own handler

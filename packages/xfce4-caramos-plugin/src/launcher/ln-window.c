@@ -30,6 +30,7 @@
 #define GROUP_RECENT -1 /* "Mở gần đây" */
 #define GROUP_ALL -2    /* "Tất cả ứng dụng" (start-group = all, launcher-3) */
 #define GROUP_ICON 20   /* group-icons: the groups' icons */
+#define GROUP_NONE -100 /* groups_box shows no group (groups_shown) */
 
 /* power-buttons (launcher-3): what the buttons of the bottom row run, as Whisker runs them. */
 typedef enum
@@ -75,6 +76,7 @@ struct _LnWindow
   GPtrArray *group_grids; /* the grids of groups_box, in order (borrowed) */
   GPtrArray *sidebar_buttons; /* "Tất cả ứng dụng" and "Mở gần đây" (when shown) and the groups, in order (borrowed) */
   int chosen;                 /* the sidebar's chosen button */
+  int groups_shown;           /* the group groups_box holds, all its tiles in it; GROUP_NONE when not sure */
   GPtrArray *all;             /* start-group = all: one group of every app (ln_groups_arrange flat), or NULL */
 
   /* power-buttons (launcher-3): the row under the apps, and the question before shutting down or logging out. */
@@ -107,6 +109,8 @@ struct _LnWindow
   gboolean grabbed;
   guint grab_retry;
   gint64 hidden_at;
+  gint64 show_time; /* when ln_window_show_at began, for open_ms */
+  int open_ms;      /* from it to the first frame drawn; -1 before that (CARAMOS_LN_TIMING prints it) */
   gboolean dark;
   gboolean opaque;
 
@@ -128,6 +132,21 @@ struct _LnWindow
 };
 
 static void set_view_home (LnWindow *w);
+
+/* The first frame after a show: how long the bubble took to appear, as Launchpad's (ln-pad.c). */
+static gboolean
+on_drawn (GtkWidget *widget, cairo_t *cr, gpointer user_data)
+{
+  LnWindow *w = user_data;
+
+  if (w->open && w->open_ms < 0 && w->show_time != 0)
+    {
+      w->open_ms = (int) ((g_get_monotonic_time () - w->show_time) / 1000);
+      if (g_getenv ("CARAMOS_LN_TIMING") != NULL)
+        g_printerr ("launcher: first frame %d ms after the click\n", w->open_ms);
+    }
+  return FALSE;
+}
 static void power_ask (LnWindow *w, int power);
 static gboolean power_asking (LnWindow *w);
 static GtkWidget *line_new (const char *extra);
@@ -553,6 +572,7 @@ clear_groups (LnWindow *w)
     clear_container (w->group_grids->pdata[i]);
   g_ptr_array_set_size (w->group_grids, 0);
   clear_container (w->groups_box);
+  w->groups_shown = GROUP_NONE;
 }
 
 /* groups_box: a title (none for flat's one group) and a grid for each of GROUPS. OWN: tiles of their own (kept in
@@ -622,6 +642,13 @@ choose (LnWindow *w, int index)
   group = chosen_group (w);
   for (guint i = 0; i < w->sidebar_buttons->len; i++)
     set_class (w->sidebar_buttons->pdata[i], "selected", (int) i == w->chosen);
+  /* The same group again with its tiles where they were (each opening comes here): nothing to build. Laying out every
+   * app's tile again took 100-200 ms an opening on a machine without a GPU (start-group = all). */
+  if (group == w->groups_shown && group != GROUP_NONE)
+    {
+      update_recent_visible (w);
+      return;
+    }
   if (group >= 0 && w->groups != NULL && (guint) group < w->groups->len)
     {
       g_autoptr (GPtrArray) one = g_ptr_array_new ();
@@ -633,6 +660,8 @@ choose (LnWindow *w, int index)
     fill_groups (w, w->all, FALSE);
   else
     clear_groups (w);
+  if (group >= 0 || (group == GROUP_ALL && w->all != NULL))
+    w->groups_shown = group;
   update_recent_visible (w);
 }
 
@@ -775,6 +804,7 @@ set_view_folder (LnWindow *w, LnFolder *folder)
   for (guint i = 0; i < folder->apps->len; i++)
     g_ptr_array_add (tiles, cached_tile (w, w->app_tiles, folder->apps->pdata[i]));
   fill_grid (w, w->folder_apps, tiles);
+  w->groups_shown = GROUP_NONE; /* it may have taken some of their tiles */
   gtk_label_set_text (GTK_LABEL (w->folder_title), folder->name);
   w->view = LN_VIEW_FOLDER;
   g_ptr_array_set_size (w->rows, 0);
@@ -795,6 +825,7 @@ set_view_search (LnWindow *w, const char *query)
   for (guint i = 0; i < found->len; i++)
     g_ptr_array_add (tiles, cached_tile (w, w->app_tiles, found->pdata[i]));
   fill_grid (w, w->search_grid, tiles);
+  w->groups_shown = GROUP_NONE; /* it may have taken some of their tiles */
   gtk_widget_set_visible (w->empty, found->len == 0);
   gtk_widget_set_visible (w->search_grid, found->len > 0);
   w->view = LN_VIEW_SEARCH;
@@ -1465,6 +1496,8 @@ ln_window_show_at (LnWindow *w, const GdkRectangle *shelf, int button_x, guint32
 
   if (w->open || ln_pad_is_open (w->pad))
     return;
+  w->show_time = g_get_monotonic_time ();
+  w->open_ms = -1;
   if (shelf != NULL)
     monitor = gdk_display_get_monitor_at_point (display, shelf->x + shelf->width / 2, shelf->y + shelf->height / 2);
   if (monitor == NULL)
@@ -1620,6 +1653,8 @@ ln_window_new (void)
   GdkVisual *visual;
 
   w->shown_alpha = 1.0;
+  w->open_ms = -1;
+  w->groups_shown = GROUP_NONE;
   ln_settings_init (&w->settings);
   update_cells (w);
 
@@ -1634,6 +1669,7 @@ ln_window_new (void)
   gtk_window_set_resizable (GTK_WINDOW (w->window), FALSE);
   gtk_widget_add_events (w->window, GDK_BUTTON_PRESS_MASK | GDK_KEY_PRESS_MASK);
   g_signal_connect (w->window, "map-event", G_CALLBACK (on_map), w);
+  g_signal_connect_after (w->window, "draw", G_CALLBACK (on_drawn), w);
   g_signal_connect (w->window, "button-press-event", G_CALLBACK (on_button_press), w);
   g_signal_connect (w->window, "key-press-event", G_CALLBACK (on_key_press), w);
   g_signal_connect (w->window, "grab-broken-event", G_CALLBACK (on_grab_broken), w);
@@ -2101,6 +2137,12 @@ GtkWidget *
 ln_window_get_card (LnWindow *w)
 {
   return w->card;
+}
+
+int
+ln_window_get_open_ms (LnWindow *w)
+{
+  return w->open_ms;
 }
 
 GtkWidget *

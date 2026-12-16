@@ -1,3 +1,19 @@
+xfce4-caramos-plugin (2.19.0) UNRELEASED; urgency=medium
+
+  * Footprint: the panel's items set a label, or an icon, only when it
+    changes (GTK lays out and draws them again for the same text): with
+    every new item on the bar, the panel's main thread wakes about half
+    as often in 5 idle minutes (133 to 62-76 on the Xfce VM); classic is
+    unchanged. The launcher's bubble keeps the chosen group's grid between
+    openings instead of building it again: an opening with every app
+    (Cinnamenu look) 110-218 ms to 79-109 ms. The bubble prints its
+    first-frame time under CARAMOS_LN_TIMING.
+  * Clock (cc-clock-bold): clock-bold = false drops the bold of the
+    Control Center's own clock (above the theme), so CaramOS Looks' CSS
+    sets the weight; true (the default) keeps it as today.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Wed, 16 Dec 2026 22:05:00 +0700
+
 xfce4-caramos-plugin (2.18.0) UNRELEASED; urgency=medium
 
   * App name (appname-2): the active window's buttons next to its name,

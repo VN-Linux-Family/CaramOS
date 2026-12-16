@@ -30,6 +30,10 @@
  * class CSS_CLASS. */
 GtkWidget *cc_icon_new (const char *const *names, int pixel_size, const char *css_class);
 void cc_icon_set (GtkWidget *image, const char *const *names);
+/* gtk_label_set_text and gtk_label_set_markup, but only when the text changes: GTK lays out and redraws the label
+ * even for the same text, and the panel's items are set again on every minute or backend change. */
+void cc_label_set_text (GtkWidget *label, const char *text);
+void cc_label_set_markup (GtkWidget *label, const char *markup);
 
 /* A label with CSS_CLASS, left aligned. An ellipsized one asks for no width of its own, so long text is cut and the
  * popup keeps its width (the label must be packed to expand). */

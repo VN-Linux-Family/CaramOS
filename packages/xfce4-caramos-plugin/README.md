@@ -177,7 +177,7 @@ tính GObject của `CcIndicator`, nối bằng `xfconf_g_property_bind` (`src/c
   hiện sau nó.
 - Mở bảng Control Center là đã đọc hết thông báo (`MarkAllRead`), khi nút đang đếm: bảng chưa có danh sách thông báo.
   Cửa sổ nổi (`notify-summary`) là một thẻ nhỏ như bảng, không giữ chuột và bàn phím; bấm vào thì mở bảng.
-- Tệp `/usr/share/xfce4-caramos-plugin/features` liệt kê các tính năng (`status-1`, `clock-1`, `launcher-1`, `appname-1`, `clock-2`, `status-2`, `launcher-sidebar-fix`, `cc-tiles`, `today-1`, `launcher-2`...), để CaramOS Looks biết bản này
+- Tệp `/usr/share/xfce4-caramos-plugin/features` liệt kê các tính năng (`status-1`, `clock-1`, `launcher-1`, `appname-1`, `clock-2`, `status-2`, `launcher-sidebar-fix`, `cc-tiles`, `today-1`, `launcher-2`, `today-2`...), để CaramOS Looks biết bản này
   nhận được gì.
 
 ### Nút trạng thái thành nhiều viên (`status-2`)
@@ -282,6 +282,7 @@ tự chọn id khi thêm nó vào thanh.
   |---|---|---|---|
   | `lunar` | bool | hiện dòng ngày âm (hình trăng luôn còn) | `true` |
   | `weekday` | string | `full` ("Thứ Tư"), `short` ("T4"); giá trị lạ là `full` | `full` |
+  | `moon` | bool | hiện hình trăng (`today-2`, từ bản 2.13.0); `false` thì chỉ còn chữ | `true` |
 
   Đổi thì ô đổi ngay, vẫn là các widget cũ. Gỡ thuộc tính thì về mặc định.
 - Ô kiểm ngày mỗi phút và ngay khi máy thức dậy (`PrepareForSleep`), chỉ vẽ lại khi ngày đổi.

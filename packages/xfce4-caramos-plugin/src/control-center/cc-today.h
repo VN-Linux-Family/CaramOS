@@ -28,6 +28,7 @@ G_BEGIN_DECLS
 /* The settings of CaramOS Looks, xfconf properties /plugins/plugin-<id>/<name> (cc-settings.h). */
 #define CC_TODAY_LUNAR "lunar"     /* bool: the lunar line shows (the moon always does); default TRUE */
 #define CC_TODAY_WEEKDAY "weekday" /* string: CC_TODAY_WEEKDAY_WORDS; anything else is the first, "full" */
+#define CC_TODAY_MOON "moon"       /* bool: the moon shows (today-2); default TRUE */
 
 typedef enum
 {
@@ -57,7 +58,7 @@ G_DECLARE_FINAL_TYPE (CcToday, cc_today, CC, TODAY, GtkButton)
  * only when the day changed. A click opens the calendar on it, a second click closes it. */
 GtkWidget *cc_today_new (void);
 
-/* Follows "lunar" and "weekday" under PROPERTY_BASE ("/plugins/plugin-<id>"); a property taken away goes back to
+/* Follows "lunar", "weekday" and "moon" under PROPERTY_BASE ("/plugins/plugin-<id>"); a property taken away goes back to
  * its default. Once only. */
 void cc_today_follow_settings (CcToday *today, const char *property_base);
 

@@ -1595,6 +1595,13 @@ body_today_item (void)
   g_assert_true (WAIT (!gtk_widget_get_visible (lunar)));
   g_assert_true (cc_today_lunar_label (CC_TODAY (today)) == lunar);
   g_assert_true (gtk_widget_get_mapped (moon));
+  /* moon = false (today-2): the moon hides, the lines stay; true again: it is back, the same widget. */
+  xq ("-c", "xfce4-panel", "-p", "/plugins/plugin-31/moon", "-n", "-t", "bool", "-s", "false", NULL);
+  g_assert_true (WAIT (!gtk_widget_get_visible (moon)));
+  g_assert_true (cc_today_moon (CC_TODAY (today)) == moon);
+  g_assert_true (gtk_widget_get_mapped (day));
+  xq ("-c", "xfce4-panel", "-p", "/plugins/plugin-31/moon", "-r", NULL);
+  g_assert_true (WAIT (gtk_widget_get_mapped (moon)));
   /* weekday = short: a shorter weekday, the same date after the comma. */
   xq ("-c", "xfce4-panel", "-p", "/plugins/plugin-31/weekday", "-n", "-t", "string", "-s", "short", NULL);
   g_assert_true (WAIT (strlen (gtk_label_get_text (GTK_LABEL (day))) < strlen (full)));

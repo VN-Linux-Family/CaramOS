@@ -4409,7 +4409,8 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
         const dark = pending ? this._appearancePending
             : look ? look.dark : appearanceIsDark(this._appearanceStyles, this._currentAppearance());
         const label = dark ? _('Enabled') : _('Disabled');
-        tile.subtitleLabel.set_text(label);
+        // A CaramOS Looks look switches by its engine, some seconds: "Đang đổi…" with the spinner until it is done.
+        tile.subtitleLabel.set_text(pending ? _('Changing…') : label);
         setAccessibleName(tile.button, _('%s: %s').format(_('Dark mode'), label));
         this._setSimpleTileState(tile, dark, pending);
     }

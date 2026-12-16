@@ -110,6 +110,7 @@ class Popup(CardPopup):
         self.bluetooth = w.Tile("bluetooth-symbolic", _("Bluetooth"), _("Checking…"), self.toggle_bluetooth,
                                 lambda: self.toggle_inline("bluetooth", "bluetooth-symbolic", _("Bluetooth"),
                                                            self.fill_bluetooth, self.connections_row))
+        self._dark_switching = False
         self.dark = w.Tile(["dark-mode-symbolic", "weather-clear-night-symbolic"], _("Dark mode"), _("Disabled"),
                            self.toggle_dark)
         self.night = w.Tile(["night-light-symbolic", "weather-clear-night-symbolic"], _("Night Light"),
@@ -392,7 +393,13 @@ class Popup(CardPopup):
         appearance = self.b.appearance
         self.dark.set_enabled(appearance.available)
         dark = appearance.is_dark()
-        self.dark.set_subtitle(_("Enabled") if dark else _("Disabled") if appearance.available else _("Unavailable"))
+        # A CaramOS Looks look switches by its engine, some seconds: "Đang đổi…" and the spinner until it is done.
+        switching = appearance.pending is not None
+        self.dark.set_subtitle(_("Changing…") if switching else _("Enabled") if dark else _("Disabled")
+                               if appearance.available else _("Unavailable"))
+        if switching or self._dark_switching:
+            self.dark.set_loading(switching)
+        self._dark_switching = switching
         self.dark.set_active(dark)
         w.set_class(self, "dark", dark)
         night = self.b.night_light.enabled
@@ -469,14 +476,15 @@ class Popup(CardPopup):
     def toggle_dark(self) -> None:
         appearance = self.b.appearance
         dark = not appearance.is_dark()
-        self.dark.set_subtitle(_("Enabled") if dark else _("Disabled"))
         self.dark.set_active(dark)
         self.dark.set_loading(True)
         appearance.set_dark(dark)
+        if appearance.pending is None:
+            self.dark.set_subtitle(_("Enabled") if dark else _("Disabled"))
         GLib.timeout_add(1500, self._appearance_settled)
 
     def _appearance_settled(self) -> bool:
-        self.dark.set_loading(False)
+        self.dark.set_loading(self.b.appearance.pending is not None)
         self.refresh()
         return False
 

@@ -17,14 +17,23 @@
 
 #define CHANNEL "xfce4-panel"
 #define CLOCK "clock"
+#define CARAMOS_CLOCK "caramos-clock"
+
+/* What a plugin number of the table is. */
+enum
+{
+  KIND_XFCE = 1,
+  KIND_CARAMOS
+};
 
 struct _CcPanelClock
 {
   GObject parent;
   gboolean xfconf_started;
   XfconfChannel *channel;
-  GHashTable *clocks; /* plugin numbers (GINT_TO_POINTER) of the Xfce clocks on the taskbar now, as far as known */
+  GHashTable *clocks; /* plugin numbers of the clocks on the taskbar now, as far as known -> KIND_ (GINT_TO_POINTER) */
   gboolean shown;
+  gboolean caramos;
 };
 
 G_DEFINE_FINAL_TYPE (CcPanelClock, cc_panel_clock, G_TYPE_OBJECT)
@@ -100,10 +109,29 @@ read_clocks (CcPanelClock *self, GHashTable *clocks)
           const char *name = g_hash_table_lookup (layout->names, GINT_TO_POINTER (plugin));
 
           if (g_strcmp0 (name, CLOCK) == 0)
-            g_hash_table_add (clocks, GINT_TO_POINTER (plugin));
+            g_hash_table_insert (clocks, GINT_TO_POINTER (plugin), GINT_TO_POINTER (KIND_XFCE));
+          else if (g_strcmp0 (name, CARAMOS_CLOCK) == 0)
+            g_hash_table_insert (clocks, GINT_TO_POINTER (plugin), GINT_TO_POINTER (KIND_CARAMOS));
         }
     }
   cc_panel_layout_free (layout);
+}
+
+/* Sets shown and caramos from the table; TRUE when either changed. */
+static gboolean
+count (CcPanelClock *self)
+{
+  gboolean shown = g_hash_table_size (self->clocks) > 0, caramos = FALSE, changed;
+  GHashTableIter iter;
+  gpointer kind;
+
+  g_hash_table_iter_init (&iter, self->clocks);
+  while (g_hash_table_iter_next (&iter, NULL, &kind))
+    caramos = caramos || GPOINTER_TO_INT (kind) == KIND_CARAMOS;
+  changed = shown != self->shown || caramos != self->caramos;
+  self->shown = shown;
+  self->caramos = caramos;
+  return changed;
 }
 
 static void
@@ -118,11 +146,11 @@ on_property_changed (XfconfChannel *channel, const char *property, const GValue 
   clocks = g_hash_table_new (g_direct_hash, g_direct_equal);
   {
     GHashTableIter iter;
-    gpointer key;
+    gpointer key, kind;
 
     g_hash_table_iter_init (&iter, self->clocks);
-    while (g_hash_table_iter_next (&iter, &key, NULL))
-      g_hash_table_add (clocks, key);
+    while (g_hash_table_iter_next (&iter, &key, &kind))
+      g_hash_table_insert (clocks, key, kind);
   }
   read_clocks (self, clocks);
   if (plugin >= 0)
@@ -130,17 +158,14 @@ on_property_changed (XfconfChannel *channel, const char *property, const GValue 
       char *type = xfconf_channel_get_string (channel, property, "");
 
       /* The panel removed this plugin: it deleted its settings. A clock only left out of plugin-ids stays. */
-      if (strcmp (type, CLOCK) != 0)
+      if (strcmp (type, CLOCK) != 0 && strcmp (type, CARAMOS_CLOCK) != 0)
         g_hash_table_remove (clocks, GINT_TO_POINTER (plugin));
       g_free (type);
     }
   g_hash_table_unref (self->clocks);
   self->clocks = clocks;
-  if (self->shown != (g_hash_table_size (clocks) > 0))
-    {
-      self->shown = g_hash_table_size (clocks) > 0;
-      g_signal_emit (self, signals[SIGNAL_CHANGED], 0);
-    }
+  if (count (self))
+    g_signal_emit (self, signals[SIGNAL_CHANGED], 0);
 }
 
 /* The probe found no xfconfd: no clock is known, and the object is not available after all. */
@@ -148,12 +173,13 @@ static void
 on_xfconf_gone (gpointer data)
 {
   CcPanelClock *self = data;
-  gboolean was_shown = self->shown;
+  gboolean was_shown = self->shown || self->caramos;
 
   g_signal_handlers_disconnect_by_data (self->channel, self);
   self->channel = NULL;
   g_hash_table_remove_all (self->clocks);
   self->shown = FALSE;
+  self->caramos = FALSE;
   if (self->xfconf_started)
     {
       self->xfconf_started = FALSE;
@@ -211,7 +237,7 @@ cc_panel_clock_init (CcPanelClock *self)
   /* The Xfce clocks on the taskbar now, as far as the settings tell: the panel shows those it held when it started
    * and those added since, until it removes them. */
   read_clocks (self, self->clocks);
-  self->shown = g_hash_table_size (self->clocks) > 0;
+  count (self);
 }
 
 CcPanelClock *
@@ -224,4 +250,10 @@ gboolean
 cc_panel_clock_shown (CcPanelClock *self)
 {
   return self->shown;
+}
+
+gboolean
+cc_panel_clock_caramos (CcPanelClock *self)
+{
+  return self->caramos;
 }

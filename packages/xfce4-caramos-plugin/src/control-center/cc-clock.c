@@ -51,6 +51,8 @@ struct _CcClock
   CcSettings *following;
   gboolean followed;
   gint64 ticked_minute; /* of the last ON_TICK: under clock-seconds the status button still changes once a minute */
+  gboolean constructed; /* cc_clock_new has run */
+  gboolean open;        /* its calendar is open: no tooltip over it */
 };
 
 G_DEFINE_FINAL_TYPE (CcClock, cc_clock, GTK_TYPE_BUTTON)
@@ -114,6 +116,8 @@ cc_clock_update (CcClock *clock)
   gtk_widget_set_visible (clock->lunar, has_lunar);
   cc_set_class (GTK_WIDGET (clock), "caramos-cc-clock-has-lunar", has_lunar);
   gtk_widget_set_tooltip_text (GTK_WIDGET (clock), text);
+  if (clock->open)
+    gtk_widget_set_has_tooltip (GTK_WIDGET (clock), FALSE);
   if (accessible != NULL)
     atk_object_set_name (accessible, text);
   /* The next minute (or second, under clock-seconds), a little after it starts. */
@@ -157,7 +161,7 @@ cc_clock_set_property (GObject *object, guint prop, const GValue *value, GParamS
       return;
     }
   g_value_copy (value, g_value_reset (&clock->settings[prop]));
-  if (clock->panel_clock != NULL) /* not while g_object_new sets the defaults */
+  if (clock->constructed) /* not while g_object_new sets the defaults */
     cc_clock_update (clock);
 }
 
@@ -193,7 +197,7 @@ cc_clock_set_tick_handler (CcClock *clock, CcClockTicked on_tick, gpointer user_
 static void
 show_or_hide (CcClock *clock)
 {
-  gtk_widget_set_visible (GTK_WIDGET (clock), !cc_panel_clock_shown (clock->panel_clock));
+  gtk_widget_set_visible (GTK_WIDGET (clock), clock->panel_clock == NULL || !cc_panel_clock_shown (clock->panel_clock));
 }
 
 /* A timer does not count the time the computer slept: after waking up, the clock is set again at once. */
@@ -246,6 +250,9 @@ on_button_release (GtkWidget *widget, GdkEventButton *event, gpointer user_data)
 void
 cc_clock_set_open (CcClock *clock, gboolean open)
 {
+  /* The tooltip (today, the lunar date) would cover the calendar, which says the same. */
+  clock->open = open;
+  gtk_widget_set_has_tooltip (GTK_WIDGET (clock), !open);
   if (open)
     gtk_widget_set_state_flags (GTK_WIDGET (clock), GTK_STATE_FLAG_CHECKED, FALSE);
   else
@@ -364,7 +371,9 @@ cc_clock_new (CcPanelClock *panel_clock, CcLook *look, CcClockClicked on_click, 
 {
   CcClock *clock = g_object_new (CC_TYPE_CLOCK, NULL);
 
-  clock->panel_clock = g_object_ref (panel_clock);
+  clock->constructed = TRUE;
+  if (panel_clock != NULL)
+    clock->panel_clock = g_object_ref (panel_clock);
   if (look != NULL)
     {
       clock->look = g_object_ref (look);
@@ -373,7 +382,8 @@ cc_clock_new (CcPanelClock *panel_clock, CcLook *look, CcClockClicked on_click, 
   clock->on_click = on_click;
   clock->user_data = user_data;
   cc_clock_update (clock);
-  g_signal_connect_swapped (panel_clock, "changed", G_CALLBACK (show_or_hide), clock);
+  if (panel_clock != NULL)
+    g_signal_connect_swapped (panel_clock, "changed", G_CALLBACK (show_or_hide), clock);
   show_or_hide (clock);
   clock->cancellable = g_cancellable_new ();
   g_bus_get (G_BUS_TYPE_SYSTEM, clock->cancellable, on_system_bus, clock);

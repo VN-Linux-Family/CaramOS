@@ -99,6 +99,9 @@ void cc_inline_card_append (GtkWidget *card, GtkWidget *widget);
 void cc_style_load (const char *accent, const char *trough);
 /* The provider that holds style.css, NULL before the first cc_style_load. */
 GtkCssProvider *cc_style_provider (void);
+/* TRUE when the last cc_style_load had ACCENT and TROUGH (the Control Center's and the CaramOS clock's, in the same
+ * panel, load it once between them). */
+gboolean cc_style_loaded_with (const char *accent, const char *trough);
 
 /* For a button on the taskbar: right-click does what left-click does (students in a lab must not find "Remove" one
  * right-click away), and Ctrl+right-click gives Xfce's plugin menu. Connect cc_button_press_filter to

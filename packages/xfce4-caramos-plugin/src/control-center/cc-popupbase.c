@@ -67,7 +67,20 @@ cc_card_popup_left (CcCardPopup *popup, const GdkRectangle *area, int width)
   return CC_CARD_POPUP_GET_CLASS (popup)->left (popup, area, width);
 }
 
-/* The card's bottom just above the right island. */
+int
+cc_card_popup_top (CcCardPopup *popup, const GdkRectangle *area, int height)
+{
+  CcCardPopupPrivate *priv = cc_card_popup_get_instance_private (popup);
+
+  if (!priv->has_anchor)
+    return area->y + area->height - 48 + priv->edge - priv->gap - height;
+  /* A button on a panel at the top (a look's top bar, the clock in its middle): the card opens below it. */
+  if (priv->anchor.y + priv->anchor.height / 2 < area->y + area->height / 2)
+    return priv->anchor.y + priv->anchor.height + priv->gap;
+  return priv->anchor.y - priv->gap - height;
+}
+
+/* The card's bottom just above the right island, or its top just under a button at the top of the screen. */
 void
 cc_card_popup_place (CcCardPopup *popup)
 {
@@ -75,7 +88,7 @@ cc_card_popup_place (CcCardPopup *popup)
   GdkDisplay *display = gdk_display_get_default ();
   GdkMonitor *monitor = NULL;
   GdkRectangle geometry;
-  int top, width, height;
+  int width, height;
 
   if (priv->has_anchor)
     monitor = gdk_display_get_monitor_at_point (display, priv->anchor.x + priv->anchor.width / 2, priv->anchor.y);
@@ -88,9 +101,9 @@ cc_card_popup_place (CcCardPopup *popup)
   /* The monitor's geometry, not its work area, as popupbase.py: the card lines up with the screen's edge, where the
    * right island ends, also when a panel at the side reserves room. */
   gdk_monitor_get_geometry (monitor, &geometry);
-  top = priv->has_anchor ? priv->anchor.y : geometry.y + geometry.height - 48 + priv->edge;
   gtk_window_get_size (GTK_WINDOW (popup), &width, &height);
-  gtk_window_move (GTK_WINDOW (popup), cc_card_popup_left (popup, &geometry, width), top - priv->gap - height);
+  gtk_window_move (GTK_WINDOW (popup), cc_card_popup_left (popup, &geometry, width),
+                   cc_card_popup_top (popup, &geometry, height));
 }
 
 /* Without a compositor the window cannot be see-through, and the corners outside the card's round ones would be

@@ -480,7 +480,8 @@ class LookFirstLoginTests(unittest.TestCase):
         self.assertGreater(int(self.HOOK.name[:2]), 95)
         self.assertLess(int(self.HOOK.name[:2]), 99)
         self.assertLess(self.HOOK.name, LookRefreshTests.HOOK.name)
-        self.assertTrue((ROOT.parent.parent / "config/includes.chroot/usr/bin/caramos-theme-apply").is_file())
+        if (ROOT.parent.parent / "config").is_dir():  # not in the package-only build (Launchpad)
+            self.assertTrue((ROOT.parent.parent / "config/includes.chroot/usr/bin/caramos-theme-apply").is_file())
 
     def login(self, home: Path, engine: Path, theme: Path, desktop: str, session: str = "") -> subprocess.CompletedProcess:
         hook = self.HOOK.read_text(encoding="utf-8")

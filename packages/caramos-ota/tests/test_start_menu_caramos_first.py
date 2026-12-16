@@ -107,7 +107,10 @@ class RunTests(unittest.TestCase):
             migration.run(MigrationContext(unattended=True))
 
     def test_the_iso_build_checks_the_downloaded_cinnamenu_takes_it(self) -> None:
-        script = (Path(__file__).resolve().parents[3] / "scripts/ota_bootstrap.sh").read_text(encoding="utf-8")
+        bootstrap = Path(__file__).resolve().parents[3] / "scripts/ota_bootstrap.sh"
+        if not bootstrap.is_file():  # the package-only build (Launchpad) has no repository around it
+            self.skipTest("the repository's scripts/ is not here (package-only build)")
+        script = bootstrap.read_text(encoding="utf-8")
         self.assertIn(f'"{MIGRATION_ID}": ("categoriesview.js",', script)
 
 

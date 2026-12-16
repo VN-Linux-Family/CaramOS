@@ -14,3 +14,9 @@
   background-color: @active_color@;
 }
 /*@end@*/
+/*@if gap != 16@*/
+/* "Khoảng cách giữa icon": panel-islands.css gives the dock's buttons 6 px on each side, 16 px in all as on Cinnamon. */
+#docklike-plugin button {
+  padding: 0 @{ max(0, gap // 2 - 2) }@px;
+}
+/*@end@*/

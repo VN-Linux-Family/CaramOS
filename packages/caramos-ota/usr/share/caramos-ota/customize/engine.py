@@ -346,7 +346,8 @@ def clean(o, value, variant):
         if t == "choice":
             if isinstance(value, (int, float)) and not isinstance(value, bool):
                 value = json.dumps(value)  # --set cursor.size=48: the choices are words ("48"), the command line a number
-            return value if value in [c["value"] for c in o["choices"]] else default
+            # "retired": values no longer offered that a look saved before still keeps (Ubuntu Sans, Phông chữ)
+            return value if value in [c["value"] for c in o["choices"]] + o.get("retired", []) else default
         if t == "color":
             if value == AUTO and o.get("auto"):
                 return AUTO
@@ -816,6 +817,14 @@ def start_logo(mods, sel, variant):
 # The Control Center's plugin holds the clock. Separators a look adds get ids from XFCE_SEPARATORS up.
 # The clock's tooltip once a look has its own clock format. Cinnamon then reads "custom-tooltip-format", whose default
 # "%A, %B %e, %H:%M" has no translation: "Thứ năm, Tháng 12 10, 17:30". The date as CaramOS writes it instead.
+def clock_time(fmt, hours, seconds):
+    """A clock format with "Kiểu giờ" and "Hiện giây": 12 hours is "9:41 AM" (%p; CaramOS's dates say AM and PM)."""
+    time = "%H:%M:%S" if seconds else "%H:%M"
+    if hours == "12":
+        time = time.replace("%H", "%-I") + " %p"
+    return fmt.replace("%H:%M", time)
+
+
 CLOCK_TIP = {"vi": "%A, ngày %-e tháng %-m năm %Y", "en": "%A, %B %-e, %Y"}
 XFCE_ITEMS = {"start": 1, "tasks": 2, "tray": 3, "control-center": 5, "clock": 5, "help": 6, "show-desktop": 15}
 XFCE_SEPARATORS = 100
@@ -829,6 +838,7 @@ TASKLIST_SETTINGS = {"show-labels": ("bool", True), "grouping": ("uint", 0), "fl
                      "show-handle": ("bool", False), "sort-order": ("uint", 1), "include-all-workspaces": ("bool", False)}
 XFCE_EDGES = {"bottom": 12, "top": 11, "left": 5}  # xfce4-panel's snap positions along a whole edge
 XFCE_ISLANDS = (("left", 8), ("center", 10), ("right", 4))  # bottom left, middle, right: CaramOS's three panels
+XFCE_ISLANDS_TOP = (("left", 6), ("center", 9), ("right", 2))  # the same along the top edge
 XFCE_HIDE = {"false": 0, "intel": 1, "true": 2}  # autohide-behavior: never, when a window covers it, always
 
 
@@ -892,9 +902,20 @@ def xfce_layout(mods, sel, pins=None):
         if kind == "islands":
             # The right island's icons are the tray's, 16 px (CaramOS's panel-3).
             panels += [{**base, "position": pos, "length": 1, "plugins": ids[z], **({"icon": 16} if z == "right" else {})}
-                       for z, pos in XFCE_ISLANDS if ids[z]]
+                       for z, pos in (XFCE_ISLANDS_TOP if side == "top" else XFCE_ISLANDS) if ids[z]]
+        elif kind == "dock" and side in ("bottom", "top") and (ids["left"] or ids["right"]):
+            # With no top bar the Start button, the tray and the clock come down to the dock. On Cinnamon they sit at
+            # the two ends of its see-through panel, the shelf in the middle; here they hung beside the shelf in its
+            # one panel (owner 16/12). Now as on Cinnamon: a see-through panel along the whole edge, its zones apart
+            # as a bar's. Three panels, one in each corner, ran into each other at 1366 px (the shelf and the clock
+            # are wide). The panel's icons are the top bar's size (16 px): docklike sizes the shelf's itself.
+            plugins = list(ids["left"])
+            for z in ("center", "right"):
+                if ids[z]:
+                    plugins += [next(seps)] + ids[z]
+            panels.append({**base, "position": XFCE_EDGES[side], "length": 100, "icon": 16, "plugins": plugins})
         elif kind == "dock":
-            panels.append({**base, "position": 10 if side == "bottom" else XFCE_EDGES[side], "length": 1,
+            panels.append({**base, "position": {"bottom": 10, "top": 9}.get(side, XFCE_EDGES[side]), "length": 1,
                            "plugins": ids["left"] + ids["center"] + ids["right"]})
         else:
             # Expanding separators push the zones apart; with one on each side the middle zone sits near the middle
@@ -914,6 +935,19 @@ def font_pick(sel):
     pick = {"family": w.get("font", "system"), "size": w.get("font_size", "system")}
     pick = {k: v for k, v in pick.items() if v != "system"}
     return pick or None
+
+
+# "Nút trên thanh tiêu đề": the buttons a window's title bar shows, in Cinnamon's order at the right.
+TITLE_BUTTONS = {"all": ("minimize", "maximize", "close"), "min_close": ("minimize", "close"), "close": ("close",)}
+
+
+def wm_buttons(w):
+    """Cinnamon's button layout for the look's "Nút đóng, thu nhỏ" (side) and "Nút trên thanh tiêu đề" (which ones):
+    at the left the close button comes first, as on macOS."""
+    keep = TITLE_BUTTONS[w.get("title_buttons", "all")]
+    if w["buttons"] == "left":
+        return ",".join(["close", *(b for b in keep if b != "close")]) + ":"
+    return ":" + ",".join(keep)
 
 
 def cursor_size(sel):
@@ -953,14 +987,21 @@ def build_look(mods, sel, variant, orig, pins):
     look["cal-lunar"] = fmt_ == "date-lunar"  # the date pill: the date here, the lunar day from apply.cal_copy
     if fmt_ == "date-lunar":
         fmt_ = "%d/%m"
+    hours, seconds = sel["clock"].get("hours", "24"), sel["clock"].get("seconds", False)
     if fmt_ == "caramos":
         look["calendar"] = orig["calendar"]
+        if hours != "24" or seconds:  # Cinnamon's own clock: the desktop's settings (apply.CLOCK_GS)
+            look["clock-use-24h"] = "true" if hours == "24" else "false"
+            look["clock-show-seconds"] = "true" if seconds else "false"
     else:
         # "thg" (tháng) is Vietnamese: English dates show the month's short name, "Thu 10 Dec  09:41".
+        fmt_ = clock_time(fmt_, hours, seconds)
         look["clock"] = fmt_ if words.TIME_LANG == "vi" else fmt_.replace(" thg %m", " %b")
         look["clock-tip"] = CLOCK_TIP[words.TIME_LANG]
     w = sel["windows"]
-    look["buttons"] = "close,minimize,maximize:" if w["buttons"] == "left" else ":minimize,maximize,close"
+    look["buttons"] = wm_buttons(w)
+    if w.get("mono_font", "system") != "system":
+        look["mono-font"] = w["mono_font"]
     if w["title"] != "caramos":
         look["wm-font"] = w["title"]
     if w["shadow"] != "caramos":
@@ -1335,6 +1376,8 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
             "cursor": apply.own_cursor(mods["cursor"][sel["cursor"]["use"]]["set"]), "cursor-size": cursor_size(sel),
             **({"font": font_pick(sel)} if font_pick(sel) else {}),
             "buttons": w["buttons"], "title": None if w["title"] == "caramos" else w["title"],
+            **({"title-buttons": w["title_buttons"]} if w.get("title_buttons", "all") != "all" else {}),
+            **({"mono-font": w["mono_font"]} if w.get("mono_font", "system") != "system" else {}),
             "shadow": None if w["shadow"] == "caramos" else w["shadow"], "dark": variant == "dark",
             "own-theme": own_set(variant == "dark")["theme"],
             "css": css, "islands": variant if xfce_part(tb, sel["taskbar"], "panel", "bar") == "islands" else None,
@@ -1956,8 +1999,13 @@ def without_missing_sets(mods, sel, variant):
     for slot in parts:
         if slot == "wallpaper":
             out["wallpaper"] = {**out["wallpaper"], "file": "caramos"}
+        elif slot == "fonts":  # the window style stays; a font not downloaded yet is the account's own meanwhile
+            for key, k in download.font_sets(mods, sel).items():
+                if not download.here(k):
+                    out["windows"][key] = "system"
         else:
             out[slot] = {**out[slot], "use": own[slot]["use"]}  # options of the same name stay (window buttons)
+    parts = [*parts, "windows"] if "fonts" in parts else parts
     return resolve(mods, out, variant), [s for s in SLOTS if s in parts]
 
 
@@ -1976,6 +2024,21 @@ def missing_parts():
         return list(json.loads(ACTIVE.read_text(encoding="utf-8")).get("missing") or [])
     except (OSError, ValueError, AttributeError):
         return []
+
+
+def apply_xfce(look, orig, gtk_text):
+    """The look into the Xfce session, ~/.config/gtk-3.0/gtk.css first: xfce.apply() starts the panel again, and the
+    new panel (the Control Center in it) reads gtk.css once. Written after, the Control Center's card kept the other
+    mode's colours until the panel started again. A gtk.css of the person's own stops the look as before, once the rest
+    of it is in place."""
+    import apply
+    import xfce
+    try:
+        apply.user_gtk(gtk_text)
+    except SystemExit:
+        xfce.apply(look, orig)
+        raise
+    xfce.apply(look, orig)
 
 
 def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, keep=True, hand=HAND, partial=False):
@@ -2042,8 +2105,7 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
     APPLYING.write_text(str(os.getpid()), encoding="utf-8")
     try:
         if xf:
-            xfce.apply(look, orig)
-            apply.user_gtk(None if restore else apply.MARK + "\n" + gtk)
+            apply_xfce(look, orig, None if restore else apply.MARK + "\n" + gtk)
         elif restore:
             ensure_extension()
             write_css("")

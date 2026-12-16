@@ -1,25 +1,25 @@
 /* No CaramOS islands on this panel. */
-#panel.panel-bottom {
+#panel.panel-@{ position }@ {
   background-color: transparent;
 }
-.panel-bottom .panelLeft,
-.panel-bottom .panelCenter,
-.panel-bottom .panelRight,
-.panel-bottom .grouped-window-list-box,
-.panel-bottom .panelLeft .applet-box,
-.panel-bottom .panelRight .applet-box {
+.panel-@{ position }@ .panelLeft,
+.panel-@{ position }@ .panelCenter,
+.panel-@{ position }@ .panelRight,
+.panel-@{ position }@ .grouped-window-list-box,
+.panel-@{ position }@ .panelLeft .applet-box,
+.panel-@{ position }@ .panelRight .applet-box {
   background-color: transparent;
   box-shadow: none;
   border-radius: 0;
 }
 /* Taskbar "Dock": see-through panel, the apps in a floating rounded glass shelf in the middle, like macOS. */
-#panel.panel-bottom {
+#panel.panel-@{ position }@ {
   background-color: transparent;
   background-image: none;
   box-shadow: none;
   border: none;
 }
-.panel-bottom #panelCenter {
+.panel-@{ position }@ #panelCenter {
 /*@if glass != 'none'@*/
   background-color: transparent;
   border-width: 0;
@@ -30,53 +30,67 @@
 /*@end@*/
   border-radius: @radius@px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, @{ 0.18 if VARIANT == 'light' else 0.35 }@);
-  margin-top: 4px;
-  margin-bottom: 6px;
+  margin-top: @{ 4 if position == 'bottom' else float }@px;
+  margin-bottom: @{ float if position == 'bottom' else 4 }@px;
   padding: 0 8px;
   spacing: 0;
 }
+/*@if position != 'bottom'@*/
+/* On top the bar's text stands on the wallpaper as at the bottom: the themes give their top bar its own text colour
+   (white in MacTahoe light, seen on the VM). Every panel box carries it: the tray takes its icons' colour from there. */
+#panel.panel-@{ position }@,
+#panel.panel-@{ position }@ #panelLeft,
+#panel.panel-@{ position }@ #panelCenter,
+#panel.panel-@{ position }@ #panelRight,
+.panel-@{ position }@ .applet-box,
+.panel-@{ position }@ .applet-label,
+.panel-@{ position }@ .applet-icon,
+.panel-@{ position }@ .system-status-icon {
+  color: @TEXT@;
+}
+/*@end@*/
 /* Trash after a thin line, like the Dock. */
-.panel-bottom .applet-separator {
+.panel-@{ position }@ .applet-separator {
   padding: @{ icon // 4 + 1 }@px 6px;
 }
-.panel-bottom .applet-separator-line {
+.panel-@{ position }@ .applet-separator-line {
   width: 1px;
   background: @{ rgba('#000000', 0.16) if VARIANT == 'light' else rgba('#ffffff', 0.22) }@;
 }
-.panel-bottom .launcher {
+.panel-@{ position }@ .launcher {
   padding: 0 @{ gap // 2 - 2 }@px;
   border-radius: @{ min(radius, 14) }@px;
 }
-.panel-bottom .launcher:hover {
+.panel-@{ position }@ .launcher:hover {
   background-color: @{ rgba('#ffffff', 0.45 if VARIANT == 'light' else 0.14) }@;
 }
 /* The taskbar sets its buttons' padding itself (none); its copy makes a button the icon and -caramos-gap wide
    ("Khoảng cách giữa icon", apply.GWL_GAP). */
-.panel-bottom .grouped-window-list-item-box {
+.panel-@{ position }@ .grouped-window-list-item-box {
   border: none;
   border-radius: @{ min(radius, 14) }@px;
   margin: 0;
   -caramos-gap: @gap@px;
   background-color: transparent;
 }
-.panel-bottom .grouped-window-list-item-box:hover {
+.panel-@{ position }@ .grouped-window-list-item-box:hover {
   background-color: @{ rgba('#ffffff', 0.45 if VARIANT == 'light' else 0.14) }@;
 }
-.panel-bottom .grouped-window-list-item-box:active,
-.panel-bottom .grouped-window-list-item-box:focus {
+.panel-@{ position }@ .grouped-window-list-item-box:active,
+.panel-@{ position }@ .grouped-window-list-item-box:focus {
   background-color: transparent;
 /*@if indicator == 'dot'@*/
   background-image: url("file://@ASSETS@/dot.svg");
-  background-position: @{ icon // 2 + gap // 2 - 3 }@px @{ icon + 4 }@px;
+  background-position: @{ icon // 2 + gap // 2 - 3 }@px @{ icon + 4 if position == 'bottom' else 3 }@px;
 /*@end@*/
 }
-.panel-bottom .grouped-window-list-item-box:active:hover,
-.panel-bottom .grouped-window-list-item-box:focus:hover {
+.panel-@{ position }@ .grouped-window-list-item-box:active:hover,
+.panel-@{ position }@ .grouped-window-list-item-box:focus:hover {
   background-color: @{ rgba('#ffffff', 0.45 if VARIANT == 'light' else 0.14) }@;
 }
 /*@if active_color != 'auto' or (mark_color != 'auto' and indicator == 'dot')@*/
 /* The app in use, in the colours the person picked: a tile behind it, its own dot. */
-.panel-bottom .grouped-window-list-item-box:focus {
+.panel-@{ position }@ .grouped-window-list-item-box:focus {
 /*@if active_color != 'auto'@*/
   background-color: @{ rgba(active_color, 0.7) }@;
 /*@end@*/

@@ -58,6 +58,65 @@
       "default": true
     },
     {
+      "key": "style",
+      "type": "choice",
+      "label": {
+        "vi": "Kiểu",
+        "en": "Style"
+      },
+      "default": "strip",
+      "choices": [
+        {
+          "value": "strip",
+          "label": {
+            "vi": "Một dải liền",
+            "en": "One strip"
+          }
+        },
+        {
+          "value": "islands",
+          "label": {
+            "vi": "Hai đảo (trái, phải)",
+            "en": "Two islands (left, right)"
+          }
+        },
+        {
+          "value": "floating",
+          "label": {
+            "vi": "Một dải nổi",
+            "en": "One floating strip"
+          }
+        }
+      ],
+      "xfce": false
+    },
+    {
+      "key": "float",
+      "type": "int",
+      "label": {
+        "vi": "Đảo, dải nổi: cách mép màn hình",
+        "en": "Islands, floating strip: gap from the screen edge"
+      },
+      "default": 4,
+      "min": 0,
+      "max": 12,
+      "unit": "px",
+      "xfce": false
+    },
+    {
+      "key": "radius",
+      "type": "int",
+      "label": {
+        "vi": "Dải nổi: bo góc",
+        "en": "Floating strip: rounded corners"
+      },
+      "default": 10,
+      "min": 0,
+      "max": 18,
+      "unit": "px",
+      "xfce": false
+    },
+    {
       "key": "height",
       "type": "int",
       "label": {
@@ -131,7 +190,7 @@
     }
   ],
   "panel": {
-    "height": "height",
+    "height": "height + (2 * float if style != 'strip' else 0)",
     "zones": [
       18,
       16,

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="@{ icon + gap }@" height="@{ icon + 14 }@">
-  <rect x="@{ gap // 2 - 4 }@" y="@{ 3 if style == 'shelf' else 2 }@" width="@{ icon + 8 }@" height="@{ icon + 6 }@" rx="12" fill="@HOVER@"/>
+  <rect x="@{ gap // 2 - 4 }@" y="@{ (3 if style == 'shelf' else 2) if position == 'bottom' else (5 if style == 'shelf' else 6) }@" width="@{ icon + 8 }@" height="@{ icon + 6 }@" rx="12" fill="@HOVER@"/>
 /*@if indicator != 'none'@*/
-  <rect x="@{ (icon + gap) // 2 - 2 }@" y="@{ icon + (10 if style == 'shelf' else 9) }@" width="4" height="@{ 4 if style == 'shelf' else 3 }@" rx="@{ 2 if style == 'shelf' else 1.5 }@" fill="@SUBTEXT@"/>
+  <rect x="@{ (icon + gap) // 2 - 2 }@" y="@{ icon + (10 if style == 'shelf' else 9) if position == 'bottom' else (0 if style == 'shelf' else 2) }@" width="4" height="@{ 4 if style == 'shelf' else 3 }@" rx="@{ 2 if style == 'shelf' else 1.5 }@" fill="@SUBTEXT@"/>
 /*@end@*/
 </svg>

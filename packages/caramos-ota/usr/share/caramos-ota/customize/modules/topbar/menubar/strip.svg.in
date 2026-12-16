@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="@{ 2 * (float + max(radius, 2)) + 4 }@" height="@{ height + 2 * float }@">
+  <defs><filter id="s" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="@{ max(1, float / 3) }@"/></filter></defs>
+  <rect x="@float@" y="@{ float + 1 }@" width="@{ 2 * max(radius, 2) + 4 }@" height="@height@" rx="@radius@"
+        fill="#000000" fill-opacity="@{ 0.10 if VARIANT == 'light' else 0.30 }@" filter="url(#s)"/>
+  <rect x="@{ float + 0.5 }@" y="@{ float + 0.5 }@" width="@{ 2 * max(radius, 2) + 3 }@" height="@{ height - 1 }@" rx="@radius@"
+        fill="@color@" fill-opacity="@{ 0.85 if transparency == 100 else 1 - transparency / 100 }@" stroke="@LINE@" stroke-width="1"/>
+</svg>

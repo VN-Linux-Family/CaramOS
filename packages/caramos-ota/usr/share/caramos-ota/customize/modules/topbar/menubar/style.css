@@ -23,11 +23,36 @@
 
 /* Top bar: see-through like macOS Tahoe, no line under it; the app name is the only bold text. */
 #panel.panel-top {
+/*@if style == 'strip'@*/
   background-color: @{ rgba(color, 1 - transparency / 100) }@;
+/*@else@*/
+  background-color: transparent;
+/*@end@*/
   color: @fg@;
   box-shadow: none;
   border: none;
 }
+/*@if style == 'islands'@*/
+/* "Hai đảo": the left zone (Start, the app name) and the right one (tray, Control Center, clock) each a pill @float@ px
+   off the screen's edge; the bar between them is see-through. An island all see-through ("Độ trong suốt" 100, the
+   strip's macOS default) would not be seen: it is then 85 % opaque. */
+.panel-top .panelLeft,
+.panel-top .panelRight {
+  background-color: @{ rgba(color, 0.85 if transparency == 100 else 1 - transparency / 100) }@;
+  border-radius: @{ height // 2 }@px;
+  box-shadow: inset 0 0 0 1px @LINE@;  /* a hairline round it: a light island on a light wallpaper (seen on the VM) */
+  margin: @float@px;
+  padding: 0 @{ height // 4 }@px;
+}
+/*@end@*/
+/*@if style == 'floating'@*/
+/* "Một dải nổi": the strip is a picture (strip.svg: fill, hairline, soft shadow), cut in nine, inside a see-through
+   border of @float@ px, as the Windows bar floats; 85 % opaque when the strip's own would be all see-through. */
+#panel.panel-top {
+  border: @float@px solid transparent;
+  border-image: url("file://@ASSETS@/strip.svg") @{ float + max(radius, 2) }@ @{ float + max(radius, 2) }@ @{ float + max(radius, 2) }@ @{ float + max(radius, 2) }@;
+}
+/*@end@*/
 .panel-top .applet-box,
 .panel-top .applet-label,
 .panel-top .applet-icon {

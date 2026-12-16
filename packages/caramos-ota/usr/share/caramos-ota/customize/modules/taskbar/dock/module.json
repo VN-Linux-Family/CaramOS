@@ -44,6 +44,31 @@
       "unit": "px"
     },
     {
+      "key": "position",
+      "type": "choice",
+      "label": {
+        "vi": "Vị trí",
+        "en": "Position"
+      },
+      "default": "bottom",
+      "choices": [
+        {
+          "value": "bottom",
+          "label": {
+            "vi": "Dưới",
+            "en": "Bottom"
+          }
+        },
+        {
+          "value": "top",
+          "label": {
+            "vi": "Trên (thay Thanh trên)",
+            "en": "Top (no top bar)"
+          }
+        }
+      ]
+    },
+    {
       "key": "radius",
       "type": "int",
       "label": {
@@ -53,6 +78,18 @@
       "default": 24,
       "min": 0,
       "max": 32,
+      "unit": "px"
+    },
+    {
+      "key": "float",
+      "type": "int",
+      "label": {
+        "vi": "Cách mép màn hình",
+        "en": "Gap from the screen edge"
+      },
+      "default": 6,
+      "min": 0,
+      "max": 24,
       "unit": "px"
     },
     {
@@ -227,7 +264,7 @@
     }
   ],
   "panel": {
-    "height": "icon + 24",
+    "height": "icon + 18 + float",
     "zones": [
       "icon",
       "icon",

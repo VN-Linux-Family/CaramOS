@@ -45,6 +45,40 @@
           }
         }
       ]
+    },
+    {
+      "key": "hours",
+      "type": "choice",
+      "label": {
+        "vi": "Kiểu giờ",
+        "en": "Hours"
+      },
+      "default": "24",
+      "choices": [
+        {
+          "value": "24",
+          "label": {
+            "vi": "24 giờ (14:30)",
+            "en": "24-hour (14:30)"
+          }
+        },
+        {
+          "value": "12",
+          "label": {
+            "vi": "12 giờ (2:30 PM)",
+            "en": "12-hour (2:30 PM)"
+          }
+        }
+      ]
+    },
+    {
+      "key": "seconds",
+      "type": "switch",
+      "label": {
+        "vi": "Hiện giây",
+        "en": "Show seconds"
+      },
+      "default": false
     }
   ]
 }

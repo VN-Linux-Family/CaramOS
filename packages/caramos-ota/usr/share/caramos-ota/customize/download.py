@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Icon sets, window themes, cursors and the looks' wallpapers from the caramos-looks releases.
+"""Icon sets, window themes, cursors, fonts and the looks' wallpapers from the caramos-looks releases.
 
 The modules name their sets (icons, cursor, windows). Those called caramos-* are built from the forks in catalog/
 and are not on the machine until a look needs them; the wallpapers (wallpapers/caramos-wallpapers) come the first
@@ -40,14 +40,15 @@ KEY = HERE / "caramos-looks-release.gpg"
 URL = os.environ.get("CARAMOS_LOOKS_RELEASE",
                      "https://github.com/VN-Linux-Family/caramos-looks/releases/latest/download/")
 FOLDERS = {"icons": HOME / ".local/share/icons", "themes": HOME / ".local/share/themes",
-           "wallpapers": HOME / ".local/share/caramos/look"}  # apply.WALLPAPERS is the set in there
+           "wallpapers": HOME / ".local/share/caramos/look",  # apply.WALLPAPERS is the set in there
+           "fonts": HOME / ".local/share/fonts"}  # no sudo: fontconfig reads it for the account
 # For every account (design 7.18). /usr/share and not /usr/local/share: cursors are looked for in ~/.icons,
 # ~/.local/share/icons and /usr/share/icons only (libXcursor). apply.SYSTEM_WALLPAPERS is the set in the last one.
 SYSTEM_FOLDERS = {"icons": pathlib.Path("/usr/share/icons"), "themes": pathlib.Path("/usr/share/themes"),
-                  "wallpapers": pathlib.Path("/usr/share/caramos/look")}
+                  "wallpapers": pathlib.Path("/usr/share/caramos/look"), "fonts": pathlib.Path("/usr/local/share/fonts")}
 CACHE = HOME / ".cache/caramos/look"  # the last manifest that checked out, for the sizes CaramOS Looks shows offline
 PREFIX = "caramos-"
-SET = re.compile(r"^(icons|themes|wallpapers)/(caramos-[a-z0-9-]+)$")
+SET = re.compile(r"^(icons|themes|wallpapers|fonts)/(caramos-[a-z0-9-]+)$")
 WALLS = "Hình nền giao diện"  # as apply.WALLS: the look holds a small copy of each wallpaper there
 FILE = re.compile(r"^[a-z]+-caramos-[a-z0-9-]+\.tar\.xz$")
 MARK = ".caramos-set"  # in each unpacked set: the SHA-256 of the archive it came from
@@ -78,12 +79,23 @@ def wanted(mods, sel):
 
 
 def wanted_by_part(mods, sel):
-    """{part: the sets of wanted() it needs}, for the parts that need some (icons, cursor, windows, wallpaper)."""
+    """{part: the sets of wanted() it needs}, for the parts that need some (icons, cursor, windows, wallpaper), and
+    "fonts": the fonts picked in Cửa sổ that are downloaded (font_sets)."""
     out = {slot: module_sets(slot, mods[slot][sel[slot]["use"]]) for slot in ("icons", "cursor", "windows")}
+    out["fonts"] = sorted(font_sets(mods, sel).values())
     wp = sel.get("wallpaper", {}).get("file")
     if isinstance(wp, str) and "/" not in wp and (HERE / WALLS / wp).is_file():  # not the user's own picture
         out["wallpaper"] = ["wallpapers/caramos-wallpapers"]
     return {slot: keys for slot, keys in out.items() if keys}
+
+
+def font_sets(mods, sel):
+    """{option key: its set} for the options of Cửa sổ whose pick is a font CaramOS Looks downloads (a choice with
+    "set", "fonts/caramos-…")."""
+    w = sel.get("windows", {})
+    m = mods["windows"].get(w.get("use"), {})
+    return {o["key"]: c["set"] for o in m.get("options", []) for c in o.get("choices", [])
+            if c.get("set") and w.get(o["key"]) == c["value"]}
 
 
 def module_sets(slot, m):
@@ -99,7 +111,7 @@ def module_sets(slot, m):
 def place(key, system=False):
     m = SET.match(key)
     if not m:
-        raise ValueError(f"{key!r}: not icons/caramos-…, themes/caramos-… or wallpapers/caramos-…")
+        raise ValueError(f"{key!r}: not icons/caramos-…, themes/caramos-…, wallpapers/caramos-… or fonts/caramos-…")
     return (SYSTEM_FOLDERS if system else FOLDERS)[m.group(1)], m.group(2)
 
 
@@ -263,6 +275,8 @@ def install(key, s, progress=None, system=False):
         shutil.rmtree(tmp, ignore_errors=True)
     if key.startswith("icons/") and shutil.which("gtk-update-icon-cache"):
         subprocess.run(["gtk-update-icon-cache", "-q", "-f", "-t", str(folder / name)], capture_output=True)
+    if key.startswith("fonts/") and shutil.which("fc-cache"):  # the apps started next find the font at once
+        subprocess.run(["fc-cache", "-f", str(folder / name)], capture_output=True)
 
 
 def installed(system=False):

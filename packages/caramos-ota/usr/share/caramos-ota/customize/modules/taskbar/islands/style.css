@@ -2,16 +2,16 @@
    migration 20260803120000 and its dark copy: the Start button's box, the window list's box and the right zone).
    This sheet only writes what the person changed, so the classic look stays as the theme draws it. */
 /*@if color != 'auto' or transparency != TDEF@*/
-.panel-bottom .panelLeft .applet-box,
-.panel-bottom .grouped-window-list-box,
-.panel-bottom .panelRight {
+.panel-@{ position }@ .panelLeft .applet-box,
+.panel-@{ position }@ .grouped-window-list-box,
+.panel-@{ position }@ .panelRight {
   background-color: @{ rgba(auto(color, ISLAND), 1 - transparency / 100) }@;
 }
 /*@end@*/
 /*@if border != 'auto'@*/
-.panel-bottom .panelLeft .applet-box,
-.panel-bottom .grouped-window-list-box,
-.panel-bottom .panelRight {
+.panel-@{ position }@ .panelLeft .applet-box,
+.panel-@{ position }@ .grouped-window-list-box,
+.panel-@{ position }@ .panelRight {
 /*@if border == 'none'@*/
   box-shadow: none;
 /*@else@*/
@@ -20,24 +20,31 @@
 }
 /*@end@*/
 /*@if fg != 'auto'@*/
-#panel.panel-bottom,
-.panel-bottom #panelLeft,
-.panel-bottom #panelCenter,
-.panel-bottom #panelRight,
-.panel-bottom .applet-box,
-.panel-bottom .applet-label,
-.panel-bottom .applet-icon,
-.panel-bottom .applet-box:hover,
-.panel-bottom .applet-box:checked,
-.panel-bottom .applet-box:hover .applet-label,
-.panel-bottom .applet-box:checked .applet-label,
-.panel-bottom .applet-box:hover .applet-icon,
-.panel-bottom .applet-box:checked .applet-icon {
+#panel.panel-@{ position }@,
+.panel-@{ position }@ #panelLeft,
+.panel-@{ position }@ #panelCenter,
+.panel-@{ position }@ #panelRight,
+.panel-@{ position }@ .applet-box,
+.panel-@{ position }@ .applet-label,
+.panel-@{ position }@ .applet-icon,
+.panel-@{ position }@ .applet-box:hover,
+.panel-@{ position }@ .applet-box:checked,
+.panel-@{ position }@ .applet-box:hover .applet-label,
+.panel-@{ position }@ .applet-box:checked .applet-label,
+.panel-@{ position }@ .applet-box:hover .applet-icon,
+.panel-@{ position }@ .applet-box:checked .applet-icon {
   color: @fg@;
 }
 /*@end@*/
 /*@if active_color != 'auto'@*/
-.panel-bottom .grouped-window-list-item-box:focus {
+.panel-@{ position }@ .grouped-window-list-item-box:focus {
   background-color: @active_color@;
+}
+/*@end@*/
+/*@if gap != 16@*/
+/* "Khoảng cách giữa icon": the taskbar's copy makes a button the icon and -caramos-gap wide (apply.GWL_GAP); 16 px,
+   as the theme has it, without it. */
+.panel-@{ position }@ .grouped-window-list-item-box {
+  -caramos-gap: @gap@px;
 }
 /*@end@*/

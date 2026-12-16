@@ -554,13 +554,14 @@ window.caramos-cc {
 /* The Control Center's own clock, the classic CaramOS one: the font of Xfce's clock in CaramOS 1.4.0 (its
    digital-time-font), above the theme, which makes panel labels normal (`.xfce4-panel.panel label`). panel-islands.css
    draws the rest, by the button's name (clock-button). The standalone clock (caramos-clock) has it in panel.css.
-   The weight only while clock-bold is true (cc-clock-bold, the default): false leaves it to CaramOS Looks' CSS. */
+   The weight only while clock-bold is true (cc-clock-bold, the default): false leaves it to CaramOS Looks' CSS. Never on
+   the date pill of the new CaramOS look (caramos-cc-date, cc-date-css): its weight is panel.css's, below the theme. */
 #caramos-control-center .caramos-cc-clock-label {
   font-family: "Be Vietnam Pro";
   font-size: 10pt;
 }
 
-#caramos-control-center .caramos-cc-clock-bold .caramos-cc-clock-label {
+#caramos-control-center .caramos-cc-clock-bold .caramos-cc-clock-label:not(.caramos-cc-date) {
   font-weight: bold;
 }
 

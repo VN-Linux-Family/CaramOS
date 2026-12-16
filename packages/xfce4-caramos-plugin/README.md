@@ -283,7 +283,7 @@ tính GObject của `CcIndicator`, nối bằng `xfconf_g_property_bind` (`src/c
   hiện sau nó.
 - Mở bảng Control Center là đã đọc hết thông báo (`MarkAllRead`), khi nút đang đếm: bảng chưa có danh sách thông báo.
   Cửa sổ nổi (`notify-summary`) là một thẻ nhỏ như bảng, không giữ chuột và bàn phím; bấm vào thì mở bảng.
-- Tệp `/usr/share/xfce4-caramos-plugin/features` liệt kê các tính năng (`status-1`, `clock-1`, `launcher-1`, `appname-1`, `clock-2`, `status-2`, `launcher-sidebar-fix`, `cc-tiles`, `today-1`, `launcher-2`, `today-2`, `workspaces-1`, `launchpad-1`, `launcher-3`, `css-fallback`, `appname-2`, `cc-clock-bold`...), để CaramOS Looks biết bản này
+- Tệp `/usr/share/xfce4-caramos-plugin/features` liệt kê các tính năng (`status-1`, `clock-1`, `launcher-1`, `appname-1`, `clock-2`, `status-2`, `launcher-sidebar-fix`, `cc-tiles`, `today-1`, `launcher-2`, `today-2`, `workspaces-1`, `launchpad-1`, `launcher-3`, `css-fallback`, `appname-2`, `cc-clock-bold`, `cc-date-css`...), để CaramOS Looks biết bản này
   nhận được gì.
 
 ### Nút trạng thái thành nhiều viên (`status-2`)
@@ -349,6 +349,11 @@ Từ bản 2.4.0, đồng hồ của plugin nhận ba thiết lập, cùng chỗ
   `caramos-cc-clock-bold` trên nút đồng hồ và một luật ở mức ứng dụng (`style.css`). `false` thì bỏ lớp đó, độ đậm do
   theme và CSS của CaramOS Looks quyết định (như Cinnamon: giờ không đậm). Xóa thuộc tính thì về đậm. Chỉ đồng hồ
   của Control Center cần thuộc tính này: `caramos-clock` đứng riêng đậm ở FALLBACK, CSS của Looks đổi được.
+- Ô ngày của giao diện CaramOS mới (`clock.format = "date-lunar"`, chữ "16/12  8/11 âm"): nhãn có thêm lớp
+  `caramos-cc-date` (từ bản 2.20.0, cờ `cc-date-css`). Luật đậm ở mức ứng dụng bỏ qua nhãn này, nên độ đậm của ngày
+  chỉ là mặc định ở FALLBACK (`panel.css`, đậm): theme và CSS của CaramOS Looks quyết định, ví dụ
+  `#clock-button .caramos-cc-date { font-weight: normal; }` để giống ô ngày của Cinnamon. Phần ngày âm vẫn không đậm
+  (markup). `clock-bold` không đổi gì ở ô ngày. Đồng hồ cổ điển không có lớp này, vẫn y như cũ.
 - Plugin không tô màu: CaramOS Looks dùng CSS trên `#clock-button label`. Phông của giờ (Be Vietnam Pro, đậm, 10pt)
   của đồng hồ trong Control Center ở mức ứng dụng (`style.css`, CaramOS cổ điển); của `caramos-clock` đứng riêng thì ở
   FALLBACK (`data/panel.css`), Looks đổi được, và Looks phải tự đặt `font-weight: bold` nếu muốn giờ đậm dưới theme

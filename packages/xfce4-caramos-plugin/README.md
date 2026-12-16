@@ -67,10 +67,32 @@ dùng mặc định, tức bảng như bản 2.4.0:
 - Bản 2.9.0 sửa lỗi của `sidebar` (`launcher-sidebar-fix`). Trước đó nhóm đã xem rồi mà chọn lại thì trống: một nhóm
   khác, rồi nhóm cũ; và nhóm đầu khi tắt `show-recent`. CaramOS Looks thấy `launcher-sidebar-fix` trong `features` thì
   biết `sidebar` không có lỗi này.
-- Bảng ở kiểu `list` có lớp `caramos-ln-list`. Màu, viền, kiểu chọn do CSS của CaramOS Looks quyết định, trên các lớp
-  đã có.
+- Bảng ở kiểu `list` có lớp `caramos-ln-list`.
 - Đổi thuộc tính thì bảng đang mở đóng ngay và dựng lại; bảng đang đóng thì dựng lại ngay (`src/launcher/ln-follow.c`).
   Đổi `place` hay `opacity` thì không cần dựng lại.
+
+### Kiểu chọn, viền, phông và chữ trên nút Start (`launcher-2`)
+
+Từ bản 2.12.0. `launcher.css` nạp ở mức USER + 1, trên `gtk.css` của tài khoản. Ở GTK 3, mức ưu tiên thắng độ cụ thể
+của selector, nên CSS của CaramOS Looks không đè được màu chọn, viền và phông của bảng. Vì vậy các lựa chọn này là thuộc
+tính, cùng chỗ với `launcher-1` (mục 7 của `docs/building-blocks-gap.md` trong caramos-looks):
+
+| Thuộc tính | Giá trị | Mặc định |
+|---|---|---|
+| `select` | `fill` (tô nền, như cũ); `outline`: ô, dòng hay nhóm đang chọn có nền trong suốt và đường 1 px màu `select-color` | `fill` |
+| `border` | `hairline` (đường mảnh 1 px của bảng, như cũ); `none` (không đường, vẫn giữ 1 px trong suốt nên bảng không đổi cỡ); `accent` (đường 1 px màu `select-color`) | `hairline` |
+| `select-color` | `#rrggbb`; rỗng hay sai dạng: màu chọn của theme GTK (`@theme_selected_bg_color`, màu nhấn) | rỗng |
+| `font` | tên họ phông, ví dụ `Noto Sans Mono`; rỗng: phông của hệ thống. Tên có `"`, `\`, `{`, `}`, `;` hay dài từ 64 byte thì bỏ qua | rỗng |
+| `button-style` | `icon` (chỉ biểu tượng, như cũ), `text` (chỉ chữ), `icon-text` (biểu tượng rồi chữ) | `icon` |
+| `button-title` | chữ trên nút Start, ví dụ "Bắt đầu", "Ứng dụng" | rỗng |
+
+- Bốn thuộc tính đầu làm thành một bảng CSS riêng (`ln_settings_css` trong `src/launcher/ln-settings.c`), nạp cho
+  màn hình ở USER + 2, trên `launcher.css`. Thuộc tính nào ở mặc định thì không có luật nào, nên khi không đặt gì bảng
+  giống hệt bản trước. Đường của `outline` vẽ bên trong ô (`box-shadow: inset`), nên ô không đổi cỡ.
+- Đổi bốn thuộc tính này thì bảng đang mở đóng lại, không dựng lại các ô.
+- `text` và `icon-text` cần `button-title`; tiêu đề rỗng thì nút chỉ có biểu tượng. Chữ là nhãn tên và lớp
+  `caramos-launcher-label`, cách hai bên 6 px trong mảng tròn của nút. CaramOS Looks chọn phông và màu cho nó bằng CSS
+  (`#caramos-launcher-button .caramos-launcher-label`). Nút có chữ thì rộng theo chữ, cao như cũ.
 
 ### Bật, tắt
 
@@ -155,7 +177,7 @@ tính GObject của `CcIndicator`, nối bằng `xfconf_g_property_bind` (`src/c
   hiện sau nó.
 - Mở bảng Control Center là đã đọc hết thông báo (`MarkAllRead`), khi nút đang đếm: bảng chưa có danh sách thông báo.
   Cửa sổ nổi (`notify-summary`) là một thẻ nhỏ như bảng, không giữ chuột và bàn phím; bấm vào thì mở bảng.
-- Tệp `/usr/share/xfce4-caramos-plugin/features` liệt kê các tính năng (`status-1`, `clock-1`, `launcher-1`, `appname-1`, `clock-2`, `status-2`, `launcher-sidebar-fix`, `cc-tiles`, `today-1`...), để CaramOS Looks biết bản này
+- Tệp `/usr/share/xfce4-caramos-plugin/features` liệt kê các tính năng (`status-1`, `clock-1`, `launcher-1`, `appname-1`, `clock-2`, `status-2`, `launcher-sidebar-fix`, `cc-tiles`, `today-1`, `launcher-2`...), để CaramOS Looks biết bản này
   nhận được gì.
 
 ### Nút trạng thái thành nhiều viên (`status-2`)

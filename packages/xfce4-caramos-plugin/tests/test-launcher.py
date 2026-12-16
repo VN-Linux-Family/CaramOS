@@ -63,7 +63,7 @@ class LauncherCssTests(unittest.TestCase):
 
 class LauncherButtonCssTests(unittest.TestCase):
     """The Start button's own CSS (ln-plugin.c) applies to the whole panel at the application's priority: it may only
-    touch the launcher's button, and it must keep it round."""
+    touch the launcher's button (and the words in it, launcher-2), and it must keep it round."""
 
     def test_only_the_launchers_button(self):
         source = (ROOT / "src" / "launcher" / "ln-plugin.c").read_text(encoding="utf-8")
@@ -73,7 +73,7 @@ class LauncherButtonCssTests(unittest.TestCase):
         found = selectors(css)
         self.assertTrue(found)
         for selector in found:
-            self.assertRegex(selector, r"^#caramos-launcher-button(:[a-z]+)?$", selector)
+            self.assertRegex(selector, r"^#caramos-launcher-button(:[a-z]+| \.caramos-launcher-label)?$", selector)
         self.assertIn("border-radius: 999px", css)
         self.assertIn("background-image: none", css)
 

@@ -1,3 +1,15 @@
+xfce4-caramos-plugin (2.12.0) UNRELEASED; urgency=medium
+
+  * Launcher look settings (launcher-2) under the Start button's plugin
+    id: select (fill | outline), border (hairline | none | accent),
+    select-color (#rrggbb; empty: the theme's selection colour) and font
+    (a family). A style sheet of the values that differ from launcher.css,
+    above it (USER + 2); none at the defaults. And the Start button's words:
+    button-style (icon | text | icon-text) and button-title, a label of
+    class caramos-launcher-label.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Wed, 16 Dec 2026 16:40:00 +0700
+
 xfce4-caramos-plugin (2.11.0) UNRELEASED; urgency=medium
 
   * "Hôm nay" (today-1): a new panel item, caramos-today, in the Control

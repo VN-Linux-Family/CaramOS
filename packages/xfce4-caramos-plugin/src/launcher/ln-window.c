@@ -52,6 +52,7 @@ struct _LnWindow
   LnLayout layout;
   GtkCssProvider *alpha; /* opacity below 100: the bubble's background, on the card alone */
   GtkCssProvider *plate; /* icon-size other than 48: the folders' plates, on each plate */
+  GtkCssProvider *looks; /* launcher-2 (select, border, select-color, font): for the screen, above launcher.css */
   GtkWidget *sidebar_scroll; /* groups = sidebar: the groups' column, left of the list */
   GtkWidget *sidebar;
   GtkWidget *groups_box; /* the groups of a list, of flat and of the sidebar's chosen one: a title and a grid each */
@@ -1520,6 +1521,9 @@ ln_window_free (LnWindow *w)
   g_clear_handle_id (&w->search_id, g_source_remove);
   g_clear_handle_id (&w->grab_retry, g_source_remove);
   g_clear_handle_id (&w->warm_id, g_source_remove);
+  if (w->looks != NULL)
+    gtk_style_context_remove_provider_for_screen (gtk_widget_get_screen (w->window), GTK_STYLE_PROVIDER (w->looks));
+  g_clear_object (&w->looks);
   gtk_widget_destroy (w->window);
   g_hash_table_unref (w->app_tiles);
   g_hash_table_unref (w->recent_tiles);
@@ -1675,6 +1679,27 @@ update_alpha (LnWindow *w)
   gtk_style_context_add_provider (context, GTK_STYLE_PROVIDER (w->alpha), GTK_STYLE_PROVIDER_PRIORITY_USER + 2);
 }
 
+/* launcher-2: the rules of ln_settings_css, for the screen (they reach the tiles inside the window) at USER + 2, above
+ * launcher.css (USER + 1), whose rules they replace whatever their selectors. None at all while every setting is at its
+ * default: the launcher of before, to the pixel. */
+static void
+update_looks (LnWindow *w)
+{
+  GdkScreen *screen = gtk_widget_get_screen (w->window);
+  g_autofree char *css = ln_settings_css (&w->settings);
+
+  if (w->looks != NULL)
+    {
+      gtk_style_context_remove_provider_for_screen (screen, GTK_STYLE_PROVIDER (w->looks));
+      g_clear_object (&w->looks);
+    }
+  if (css[0] == '\0')
+    return;
+  w->looks = gtk_css_provider_new ();
+  gtk_css_provider_load_from_data (w->looks, css, -1, NULL);
+  gtk_style_context_add_provider_for_screen (screen, GTK_STYLE_PROVIDER (w->looks), GTK_STYLE_PROVIDER_PRIORITY_USER + 2);
+}
+
 void
 ln_window_set_settings (LnWindow *w, const LnSettings *settings)
 {
@@ -1686,9 +1711,15 @@ ln_window_set_settings (LnWindow *w, const LnSettings *settings)
   close_now (w);
   w->settings = *settings;
   update_alpha (w);
-  /* The place and the opacity change nothing inside: the next opening takes them. */
+  update_looks (w);
+  /* The place, the opacity and the launcher-2 colours and font change nothing inside: the next opening takes the
+   * place, the style sheet does the rest. */
   before.place = settings->place;
   before.opacity = settings->opacity;
+  before.select = settings->select;
+  before.border = settings->border;
+  memcpy (before.select_color, settings->select_color, sizeof before.select_color);
+  memcpy (before.font, settings->font, sizeof before.font);
   same_views = ln_settings_equal (&before, settings);
   if (!same_views)
     rebuild (w);

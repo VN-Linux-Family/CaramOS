@@ -713,3 +713,15 @@ window.caramos-cc {
 .dark .caramos-cc-cal-today .caramos-cc-cal-day-lunar {
   color: #ffffff;
 }
+
+/* status-2: with chunks = groups or each, the Control Center's button is only the row of its pills. It draws no
+   background, border or lit patch of its own, in any state: CaramOS Looks draws each pill (.caramos-cc-chunk, and
+   .caramos-cc-chunk-hover for the one under the pointer). Classic CaramOS (chunks = one) never has these classes. */
+#caramos-cc-indicator.caramos-cc-chunks-groups,
+#caramos-cc-indicator.caramos-cc-chunks-each,
+#caramos-cc-indicator.caramos-cc-chunks-groups > box,
+#caramos-cc-indicator.caramos-cc-chunks-each > box {
+  background: none;
+  border-style: none;
+  box-shadow: none;
+}

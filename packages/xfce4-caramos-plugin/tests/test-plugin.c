@@ -617,6 +617,29 @@ click_on (GtkWidget *widget, guint button, GdkModifierType press_state, GdkModif
   return handled;
 }
 
+/* The pointer moves over WIDGET at X (WIDGET's own coordinates). */
+static void
+move_over (GtkWidget *widget, int x)
+{
+  gboolean ignored = FALSE;
+  GdkEvent *event = gdk_event_new (GDK_MOTION_NOTIFY);
+
+  event->motion.x = x;
+  event->motion.y = gtk_widget_get_allocated_height (widget) / 2;
+  g_signal_emit_by_name (widget, "motion-notify-event", event, &ignored);
+  gdk_event_free (event);
+}
+
+/* The middle of PART, in the coordinates of WIDGET it is in. */
+static int
+middle_of (GtkWidget *part, GtkWidget *widget)
+{
+  int x = -1, y = -1;
+
+  g_assert_true (gtk_widget_translate_coordinates (part, widget, gtk_widget_get_allocated_width (part) / 2, 0, &x, &y));
+  return x;
+}
+
 /* ---- the tests ---- */
 
 static void
@@ -1170,6 +1193,68 @@ body_status_settings (void)
   g_assert_false (click_on (indicator, 1, 0, 0));
   g_assert_true (WAIT (log_mark_calls == 1 && !gtk_widget_get_visible (pill)));
   cc_card_popup_hide (CC_CARD_POPUP (cc_control_center_popup (box)));
+
+  /* status-2, chunks: the same parts in a pill per group, then each a pill. */
+  {
+    GtkWidget *top = gtk_bin_get_child (GTK_BIN (indicator));
+    GtkWidget *battery_pill;
+
+    g_assert_true (gtk_widget_get_parent (battery_box) == top);
+    g_assert_false (has_class (battery_box, "caramos-cc-chunk"));
+    status_set ("chunks", "string", "groups");
+    g_assert_true (WAIT (has_class (indicator, "caramos-cc-chunks-groups")));
+    battery_pill = gtk_widget_get_parent (battery_box);
+    g_assert_true (gtk_widget_get_parent (battery_pill) == top);
+    g_assert_true (has_class (battery_pill, "caramos-cc-chunk"));
+    g_assert_true (has_class (battery_pill, "caramos-cc-chunk-battery"));
+    g_assert_true (has_class (gtk_widget_get_parent (network), "caramos-cc-chunk-status"));
+    g_assert_true (has_class (gtk_widget_get_parent (volume_label), "caramos-cc-chunk-status") == FALSE);
+    g_assert_true (has_class (gtk_widget_get_parent (gtk_widget_get_parent (volume_label)), "caramos-cc-chunk-status"));
+    g_assert_true (find_widget (indicator, "caramos-cc-panel-battery", NULL) == battery_label);
+    g_assert_true (gtk_widget_get_visible (battery_label));
+    /* The time's pill has nothing shown (no date pill in the tests): it is hidden, not an empty pill. */
+    g_assert_false (gtk_widget_get_visible (gtk_widget_get_parent (find_widget (indicator, "caramos-cc-panel-time",
+                                                                                NULL))));
+    /* Only the pill under the pointer lights up. */
+    g_assert_true (WAIT (gtk_widget_get_allocated_width (battery_pill) > 1));
+    move_over (indicator, middle_of (battery_pill, indicator));
+    g_assert_true (has_class (battery_pill, "caramos-cc-chunk-hover"));
+    g_assert_false (has_class (gtk_widget_get_parent (network), "caramos-cc-chunk-hover"));
+    move_over (indicator, middle_of (gtk_widget_get_parent (network), indicator));
+    g_assert_false (has_class (battery_pill, "caramos-cc-chunk-hover"));
+    g_assert_true (has_class (gtk_widget_get_parent (network), "caramos-cc-chunk-hover"));
+    /* Any pill opens the card (after the card's 300 ms guard against the click that closed it). */
+    pump (400);
+    g_assert_false (click_on (indicator, 1, 0, 0));
+    g_assert_true (WAIT (gtk_widget_get_visible (GTK_WIDGET (cc_control_center_popup (box)))));
+    cc_card_popup_hide (CC_CARD_POPUP (cc_control_center_popup (box)));
+
+    status_set ("chunks", "string", "each");
+    g_assert_true (WAIT (has_class (indicator, "caramos-cc-chunks-each")));
+    g_assert_false (has_class (indicator, "caramos-cc-chunks-groups"));
+    g_assert_true (gtk_widget_get_parent (battery_box) == top);
+    g_assert_true (has_class (battery_box, "caramos-cc-chunk"));
+    g_assert_true (has_class (battery_box, "caramos-cc-chunk-battery"));
+    g_assert_true (has_class (network, "caramos-cc-chunk-network"));
+    g_assert_true (has_class (gtk_widget_get_parent (volume_label), "caramos-cc-chunk-volume"));
+    g_assert_true (has_class (gtk_widget_get_parent (count), "caramos-cc-chunk-notify"));
+    g_assert_true (WAIT (gtk_widget_get_allocated_width (battery_box) > 1));
+    move_over (indicator, middle_of (battery_box, indicator));
+    g_assert_true (has_class (battery_box, "caramos-cc-chunk-hover"));
+
+    /* An unknown word, then taken away: one button again, without a chunk class left behind. */
+    status_set ("chunks", "string", "many");
+    g_assert_true (WAIT (!has_class (indicator, "caramos-cc-chunks-each")));
+    g_assert_true (gtk_widget_get_parent (battery_box) == top);
+    g_assert_false (has_class (battery_box, "caramos-cc-chunk"));
+    g_assert_false (has_class (battery_box, "caramos-cc-chunk-hover"));
+    status_set ("chunks", "string", "groups");
+    g_assert_true (WAIT (has_class (indicator, "caramos-cc-chunks-groups")));
+    status_remove ("chunks");
+    g_assert_true (WAIT (!has_class (indicator, "caramos-cc-chunks-groups")));
+    g_assert_true (gtk_widget_get_parent (battery_box) == top);
+    g_assert_true (gtk_widget_get_parent (network) == top);
+  }
 
   /* Every property taken away: the button as before. */
   status_remove ("volume-percent");

@@ -38,6 +38,7 @@ enum
   PROP_BATTERY_LOW_AT,
   PROP_NOTIFY_COUNT,
   PROP_NOTIFY_SUMMARY,
+  PROP_CHUNKS,
   N_PROPS
 };
 static GParamSpec *props[N_PROPS];
@@ -51,7 +52,30 @@ static const char *const *const WORDS[N_PROPS] = {
   [PROP_BATTERY_CHARGING] = CC_STATUS_BATTERY_CHARGING_WORDS,
   [PROP_BATTERY_LOW] = CC_STATUS_BATTERY_LOW_WORDS,
   [PROP_NOTIFY_COUNT] = CC_STATUS_NOTIFY_COUNT_WORDS,
+  [PROP_CHUNKS] = CC_STATUS_CHUNKS_WORDS,
 };
+
+/* The parts of the button, in their order, and how chunks (status-2) puts them in pills: by group, or each its own. */
+enum
+{
+  GROUP_TIME,
+  GROUP_NOTIFY,
+  GROUP_STATUS,
+  GROUP_BATTERY,
+  N_GROUPS
+};
+#define N_PARTS 11
+static const char *const GROUP_CLASSES[N_GROUPS] = { "caramos-cc-chunk-time", "caramos-cc-chunk-notify",
+                                                     "caramos-cc-chunk-status", "caramos-cc-chunk-battery" };
+/* Do not disturb's crossed bell goes with the notifications: while it is on it stands for their bell. */
+static const guint PART_GROUPS[N_PARTS] = { GROUP_TIME,   GROUP_NOTIFY, GROUP_NOTIFY, GROUP_NOTIFY,
+                                            GROUP_STATUS, GROUP_STATUS, GROUP_STATUS, GROUP_STATUS,
+                                            GROUP_STATUS, GROUP_STATUS, GROUP_BATTERY };
+static const char *const PART_CLASSES[N_PARTS]
+    = { "caramos-cc-chunk-time",    "caramos-cc-chunk-quiet",   "caramos-cc-chunk-notify",
+        "caramos-cc-chunk-notify-pill", "caramos-cc-chunk-usb", "caramos-cc-chunk-network",
+        "caramos-cc-chunk-vpn",     "caramos-cc-chunk-bluetooth", "caramos-cc-chunk-mic",
+        "caramos-cc-chunk-volume",  "caramos-cc-chunk-battery" };
 
 struct _CcIndicator
 {
@@ -74,6 +98,11 @@ struct _CcIndicator
   GtkWidget *volume_box, *volume_label;
   GtkWidget *battery_box, *battery_icon, *battery_label, *battery_bolt;
   GtkWidget *notify_box, *notify_bell, *notify_label, *notify_pill;
+  GtkWidget *box;              /* the button's box */
+  GtkWidget *parts[N_PARTS];   /* time, quiet, notify_box, notify_pill, usb ... volume_box, battery_box */
+  GtkWidget *groups[N_GROUPS]; /* the pills of chunks = groups, NULL otherwise */
+  guint arranged;              /* the chunks the parts are in now (CcStatusChunks) */
+  GtkWidget *hover;            /* the pill under the pointer */
   CcCardPopup *summary; /* made the first time it shows */
   GtkWidget *summary_label;
   gboolean popup_open, calendar_open;
@@ -219,6 +248,121 @@ update_battery (CcIndicator *indicator, const CcBattery *battery)
   g_free (percent);
 }
 
+static void
+set_hover (CcIndicator *indicator, GtkWidget *chunk)
+{
+  if (indicator->hover == chunk)
+    return;
+  if (indicator->hover != NULL)
+    cc_set_class (indicator->hover, "caramos-cc-chunk-hover", FALSE);
+  indicator->hover = chunk;
+  if (chunk != NULL)
+    cc_set_class (chunk, "caramos-cc-chunk-hover", TRUE);
+}
+
+/* Puts the parts in the pills of chunks (status-2): all in the button's box as before status-2 (one); in a box per
+ * group (groups); each a pill of its own (each). The button then has caramos-cc-chunks-groups or -each, and draws no
+ * background of its own (data/style.css): its pills are drawn by CaramOS Looks' CSS (.caramos-cc-chunk). */
+static void
+arrange (CcIndicator *indicator)
+{
+  guint mode = setting_word (indicator, PROP_CHUNKS);
+
+  if (mode == indicator->arranged)
+    return;
+  set_hover (indicator, NULL);
+  for (guint i = 0; i < N_PARTS; i++)
+    {
+      GtkWidget *part = indicator->parts[i];
+
+      g_object_ref (part);
+      gtk_container_remove (GTK_CONTAINER (gtk_widget_get_parent (part)), part);
+      cc_set_class (part, "caramos-cc-chunk", FALSE);
+      cc_set_class (part, PART_CLASSES[i], FALSE);
+    }
+  for (guint g = 0; g < N_GROUPS; g++)
+    if (indicator->groups[g] != NULL)
+      {
+        gtk_widget_destroy (indicator->groups[g]);
+        indicator->groups[g] = NULL;
+      }
+  for (guint g = 0; mode == CC_STATUS_CHUNKS_GROUPS && g < N_GROUPS; g++)
+    {
+      /* The same 8 px between the icons as in the button. */
+      indicator->groups[g] = cc_styled (gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 8), "caramos-cc-chunk",
+                                        GROUP_CLASSES[g], NULL);
+      gtk_box_pack_start (GTK_BOX (indicator->box), indicator->groups[g], FALSE, FALSE, 0);
+      gtk_widget_show (indicator->groups[g]);
+    }
+  for (guint i = 0; i < N_PARTS; i++)
+    {
+      GtkWidget *part = indicator->parts[i];
+      GtkWidget *parent = mode == CC_STATUS_CHUNKS_GROUPS ? indicator->groups[PART_GROUPS[i]] : indicator->box;
+
+      gtk_box_pack_start (GTK_BOX (parent), part, FALSE, FALSE, 0);
+      if (mode == CC_STATUS_CHUNKS_EACH)
+        {
+          cc_set_class (part, "caramos-cc-chunk", TRUE);
+          cc_set_class (part, PART_CLASSES[i], TRUE);
+        }
+      g_object_unref (part);
+    }
+  cc_set_class (GTK_WIDGET (indicator), "caramos-cc-chunks-groups", mode == CC_STATUS_CHUNKS_GROUPS);
+  cc_set_class (GTK_WIDGET (indicator), "caramos-cc-chunks-each", mode == CC_STATUS_CHUNKS_EACH);
+  indicator->arranged = mode;
+}
+
+/* A group's pill shows while one of its parts does: an empty one would still be a pill, and take the spacing. */
+static void
+show_groups (CcIndicator *indicator)
+{
+  gboolean shown[N_GROUPS] = { FALSE };
+
+  for (guint i = 0; i < N_PARTS; i++)
+    shown[PART_GROUPS[i]] = shown[PART_GROUPS[i]] || gtk_widget_get_visible (indicator->parts[i]);
+  for (guint g = 0; g < N_GROUPS; g++)
+    if (indicator->groups[g] != NULL)
+      gtk_widget_set_visible (indicator->groups[g], shown[g]);
+}
+
+/* The pill at X of the button (its own coordinates), NULL between pills or with chunks = one. */
+static GtkWidget *
+chunk_at (CcIndicator *indicator, int x)
+{
+  GtkWidget **chunks = indicator->arranged == CC_STATUS_CHUNKS_GROUPS ? indicator->groups : indicator->parts;
+  guint n = indicator->arranged == CC_STATUS_CHUNKS_GROUPS ? N_GROUPS : N_PARTS;
+
+  if (indicator->arranged == CC_STATUS_CHUNKS_ONE)
+    return NULL;
+  for (guint i = 0; i < n; i++)
+    {
+      int left, top;
+
+      if (chunks[i] == NULL || !gtk_widget_get_visible (chunks[i])
+          || !gtk_widget_translate_coordinates (chunks[i], GTK_WIDGET (indicator), 0, 0, &left, &top))
+        continue;
+      if (x >= left && x < left + gtk_widget_get_allocated_width (chunks[i]))
+        return chunks[i];
+    }
+  return NULL;
+}
+
+/* GTK lights the whole button under the pointer; with chunks, CaramOS Looks lights only the pill under it
+ * (caramos-cc-chunk-hover). A click on any pill opens the same card. */
+static gboolean
+on_motion (GtkWidget *widget, GdkEventMotion *event, gpointer user_data)
+{
+  set_hover (CC_INDICATOR (widget), chunk_at (CC_INDICATOR (widget), (int) event->x));
+  return FALSE;
+}
+
+static gboolean
+on_leave (GtkWidget *widget, GdkEventCrossing *event, gpointer user_data)
+{
+  set_hover (CC_INDICATOR (widget), NULL);
+  return FALSE;
+}
+
 void
 cc_indicator_update (CcIndicator *indicator)
 {
@@ -233,6 +377,7 @@ cc_indicator_update (CcIndicator *indicator)
   gboolean time_shown = cc_look_date_lunar (indicator->look) && !cc_panel_clock_caramos (indicator->panel_clock);
   char *text;
 
+  arrange (indicator);
   /* The new CaramOS look's clock is the date pill: the time starts the status pill (the clock's minute updates it).
    * A CaramOS clock elsewhere on the taskbar (clock-2) shows the time instead. */
   gtk_widget_set_visible (indicator->time, time_shown);
@@ -272,6 +417,7 @@ cc_indicator_update (CcIndicator *indicator)
   update_notifications (indicator, quiet);
   gtk_widget_set_visible (indicator->usb, drives->len > 0);
   update_battery (indicator, battery);
+  show_groups (indicator);
   /* Pointing at the button says what the icons show (ticket H-1205 asked for a network icon, not knowing the
    * screen-shaped one is the wired network). */
   text = cc_network_text (network);
@@ -482,6 +628,7 @@ cc_indicator_class_init (CcIndicatorClass *klass)
                            G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
   props[PROP_NOTIFY_COUNT] = word_spec (CC_STATUS_NOTIFY_COUNT, CC_STATUS_NOTIFY_COUNT_WORDS);
   props[PROP_NOTIFY_SUMMARY] = bool_spec (CC_STATUS_NOTIFY_SUMMARY, FALSE);
+  props[PROP_CHUNKS] = word_spec (CC_STATUS_CHUNKS, CC_STATUS_CHUNKS_WORDS);
   g_object_class_install_properties (object_class, N_PROPS, props);
 }
 
@@ -489,7 +636,7 @@ static void
 cc_indicator_init (CcIndicator *indicator)
 {
   GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 8);
-  GtkWidget *children[11];
+  GtkWidget **children = indicator->parts;
   AtkObject *accessible;
 
   cc_settings_init_values (indicator->settings, props, N_PROPS);
@@ -546,8 +693,10 @@ cc_indicator_init (CcIndicator *indicator)
   children[8] = indicator->mic;
   children[9] = indicator->volume_box;
   children[10] = indicator->battery_box;
-  for (guint i = 0; i < G_N_ELEMENTS (children); i++)
+  for (guint i = 0; i < N_PARTS; i++)
     gtk_box_pack_start (GTK_BOX (box), children[i], FALSE, FALSE, 0);
+  indicator->box = box;
+  indicator->arranged = CC_STATUS_CHUNKS_ONE;
   gtk_container_add (GTK_CONTAINER (indicator), box);
   gtk_widget_show_all (GTK_WIDGET (indicator));
   g_signal_connect (indicator, "button-press-event", G_CALLBACK (cc_button_press_filter), NULL);
@@ -556,6 +705,9 @@ cc_indicator_init (CcIndicator *indicator)
    * after the pointer enters the window, so the first clicks would do nothing. */
   gtk_widget_add_events (GTK_WIDGET (indicator), GDK_SCROLL_MASK);
   g_signal_connect (indicator, "scroll-event", G_CALLBACK (on_scroll), NULL);
+  gtk_widget_add_events (GTK_WIDGET (indicator), GDK_POINTER_MOTION_MASK | GDK_LEAVE_NOTIFY_MASK);
+  g_signal_connect (indicator, "motion-notify-event", G_CALLBACK (on_motion), NULL);
+  g_signal_connect (indicator, "leave-notify-event", G_CALLBACK (on_leave), NULL);
 }
 
 GtkWidget *

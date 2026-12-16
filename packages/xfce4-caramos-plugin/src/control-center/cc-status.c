@@ -21,6 +21,7 @@ const char *const CC_STATUS_BATTERY_PERCENT_WORDS[] = { "always", "low", "never"
 const char *const CC_STATUS_BATTERY_CHARGING_WORDS[] = { "icon", "green", "bolt", "green_bolt", NULL };
 const char *const CC_STATUS_BATTERY_LOW_WORDS[] = { "none", "orange", "red", NULL };
 const char *const CC_STATUS_NOTIFY_COUNT_WORDS[] = { "none", "number", "pill", "bell", NULL };
+const char *const CC_STATUS_CHUNKS_WORDS[] = { "one", "groups", "each", NULL };
 const char *const CC_CLOCK_LUNAR_WORDS[] = { "none", "short", "long", NULL };
 
 guint

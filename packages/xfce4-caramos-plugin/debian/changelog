@@ -1,3 +1,15 @@
+xfce4-caramos-plugin (2.8.0) UNRELEASED; urgency=medium
+
+  * The Control Center's status button in pills (status-2): the setting
+    chunks under /plugins/plugin-<id>/ is one (default, the button as
+    before), groups (time, notifications, status, battery) or each (every
+    part its own pill). The parts keep their widgets and classes; each pill
+    has caramos-cc-chunk and caramos-cc-chunk-<part>, the one under the
+    pointer caramos-cc-chunk-hover, and the button draws no background of
+    its own. Any pill opens the same card.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Wed, 16 Dec 2026 13:30:00 +0700
+
 xfce4-caramos-plugin (2.7.0) UNRELEASED; urgency=medium
 
   * New panel plugin caramos-clock (clock-2): the Control Center's clock on

@@ -1,3 +1,14 @@
+xfce4-caramos-plugin (2.11.0) UNRELEASED; urgency=medium
+
+  * "Hôm nay" (today-1): a new panel item, caramos-today, in the Control
+    Center's library like caramos-clock. Tonight's moon from the lunar
+    day, the weekday and date, the lunar date under it; a click opens the
+    calendar with lunar dates. Settings under its own plugin id: lunar
+    (bool, true) and weekday (full | short). Checked every minute and
+    after waking up; drawn again only when the day changes.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Wed, 16 Dec 2026 15:30:00 +0700
+
 xfce4-caramos-plugin (2.10.0) UNRELEASED; urgency=medium
 
   * Control Center tiles to show (cc-tiles): /plugins/plugin-<id>/tiles,

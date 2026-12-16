@@ -559,6 +559,38 @@ window.caramos-cc {
   font-size: 10pt;
 }
 
+/* "Hôm nay" (today-1, cc-today.h): the sizes of the Cinnamon applet's style.css (module today of CaramOS Looks). No
+   colour: CaramOS Looks colours #caramos-today-day and #caramos-today-lunar from its gtk.css, which comes after. */
+.caramos-cc-today {
+  padding: 0 12px 0 8px;
+  border: none;
+  border-radius: 999px;
+  background-image: none;
+  background-color: transparent;
+  box-shadow: none;
+  outline: none;
+}
+
+/* A faint round patch, as the Start button's (caramos-launcher), not the theme's panel button. */
+.caramos-cc-today:hover {
+  background-color: alpha(currentColor, 0.10);
+}
+
+.caramos-cc-today:active,
+.caramos-cc-today:checked {
+  background-color: alpha(currentColor, 0.16);
+}
+
+.caramos-cc-today-day {
+  font-size: 9pt;
+  font-weight: normal;
+}
+
+.caramos-cc-today-lunar {
+  font-size: 8.5pt;
+  font-weight: normal;
+}
+
 /* As the calendar of CaramOS Cinnamon: today at the top, then the month, the lunar day under each day. */
 .caramos-cc-calendar {
   padding: 12px 12px 8px 12px;

@@ -11,7 +11,8 @@
  * cc-control-center.h; this file only puts its box into the plugin and destroys it when the plugin goes.
  *
  * The same library is the CaramOS clock (caramos-clock.desktop names this module, clock-2): the panel gives the
- * plugin the name of its .desktop file, and that plugin gets the clock alone (cc-clockitem.h).
+ * plugin the name of its .desktop file, and that plugin gets the clock alone (cc-clockitem.h). So is "Hôm nay"
+ * (caramos-today.desktop, today-1): the date, the lunar date and the moon (cc-today.h).
  */
 
 #define _GNU_SOURCE /* dladdr */
@@ -23,8 +24,10 @@
 
 #include "cc-clockitem.h"
 #include "cc-control-center.h"
+#include "cc-today.h"
 
 #define CLOCK_PLUGIN "caramos-clock"
+#define TODAY_PLUGIN "caramos-today"
 
 static void construct (XfcePanelPlugin *plugin);
 
@@ -70,6 +73,11 @@ construct (XfcePanelPlugin *plugin)
     {
       box = cc_clock_item_new ();
       cc_clock_item_follow_settings (box, xfce_panel_plugin_get_property_base (plugin));
+    }
+  else if (g_strcmp0 (xfce_panel_plugin_get_name (plugin), TODAY_PLUGIN) == 0)
+    {
+      box = cc_today_new ();
+      cc_today_follow_settings (CC_TODAY (box), xfce_panel_plugin_get_property_base (plugin));
     }
   else
     {

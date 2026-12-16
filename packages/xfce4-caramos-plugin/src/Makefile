@@ -78,6 +78,8 @@ install: all
 	done
 	# The CaramOS clock (clock-2) is a plugin of the Control Center's library: only its .desktop file.
 	install -D -m644 caramos-clock.desktop $(DESTDIR)$(DESKTOPDIR)/caramos-clock.desktop
+	# "Hôm nay" (today-1) too.
+	install -D -m644 caramos-today.desktop $(DESTDIR)$(DESKTOPDIR)/caramos-today.desktop
 	install -D -m644 ../data/style.css $(DESTDIR)$(DATADIR)/style.css
 	install -D -m644 ../data/reset.css $(DESTDIR)$(DATADIR)/reset.css
 	install -D -m644 ../data/launcher.css $(DESTDIR)$(DATADIR)/launcher.css

@@ -9,5 +9,40 @@
   "description": {
     "vi": "Logo khế của CaramOS",
     "en": "CaramOS's star fruit logo"
-  }
+  },
+  "options": [
+    {
+      "key": "label",
+      "type": "choice",
+      "label": {
+        "vi": "Chữ trên nút",
+        "en": "Text on the button"
+      },
+      "default": "none",
+      "xfce": "launcher-2",
+      "choices": [
+        {
+          "value": "none",
+          "label": {
+            "vi": "Không có chữ",
+            "en": "None"
+          }
+        },
+        {
+          "value": "start",
+          "label": {
+            "vi": "Bắt đầu",
+            "en": "Start"
+          }
+        },
+        {
+          "value": "apps",
+          "label": {
+            "vi": "Ứng dụng",
+            "en": "Apps"
+          }
+        }
+      ]
+    }
+  ]
 }

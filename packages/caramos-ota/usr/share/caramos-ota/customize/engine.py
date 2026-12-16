@@ -145,7 +145,7 @@ EXT_SRC = HERE / "extension" / EXT_UUID
 EXT_DST = HOME / ".local/share/cinnamon/extensions" / EXT_UUID
 EXT_SYS = pathlib.Path("/usr/share/cinnamon/extensions") / EXT_UUID  # where caramos-ota installs it, for everyone
 SLOTS = ["windows", "icons", "cursor", "wallpaper", "taskbar", "topbar", "start-button", "start-menu",
-         "control-center", "today", "clock", "files"]
+         "control-center", "today", "clock", "files", "status"]
 
 # Panel items and the applet (uuid, instance) behind each. Layouts in module.json name items, never applets.
 ITEMS = {
@@ -933,13 +933,13 @@ XFCE_HIDE = {"false": 0, "intel": 1, "true": 2}  # autohide-behavior: never, whe
 
 # Parts of a look that CaramOS Xfce has no counterpart for: CaramOS Looks does not show them there. Options are marked
 # in module.json ("xfce": false); on Xfce they keep their defaults.
-XFCE_SLOTS_OFF = ("control-center", "today", "clock")
+XFCE_SLOTS_OFF = ("control-center", "today", "clock", "status")
 # What the installed xfce4-caramos-plugin can do, a word a line (docs/xfce-plugin-spec-status.md, section 1): a part
 # above comes to Xfce once the plugin has it.
 PLUGIN_FEATURES = pathlib.Path("/usr/share/xfce4-caramos-plugin/features")
-XFCE_SLOT_FEATURES = {"clock": "clock-1"}
+XFCE_SLOT_FEATURES = {"clock": "clock-1", "status": "status-1"}
 # An option or a choice marked "xfce": "<feature>" instead of false comes to Xfce with that feature (xfce_off), one of:
-XFCE_FEATURES = ("clock-1", "appname-1", "launcher-1", "cc-tiles")
+XFCE_FEATURES = ("clock-1", "appname-1", "launcher-1", "cc-tiles", "launcher-2")
 
 
 def plugin_features():
@@ -1114,13 +1114,25 @@ def xfce_center_clock(sel):
     if words.TIME_LANG != "vi":
         fmt_ = fmt_.replace(" thg %m", " %b")
     if "clock-2" in plugin_features():
-        if c["format"] == "date-lunar":  # caramos-clock takes the time out of the status pill: it comes here
+        if c["format"] == "date-lunar" and "status-2" not in plugin_features():
+            # caramos-clock takes the time out of the status pill: it comes here (with status-2 it stays there,
+            # xfce_status_time, and the date with the lunar one is here alone, as on Cinnamon)
             fmt_ = clock_time("%H:%M  %-d/%-m", c.get("hours", "24"), c.get("seconds", False))
         return "caramos-clock", {"clock-format": ["string", fmt_], "clock-seconds": ["bool", bool(c.get("seconds", False))],
                                  "clock-lunar": ["string", "short" if c["format"] == "date-lunar" else "none"]}
     return "clock", {"mode": ["uint", 2], "digital-layout": ["uint", 3], "digital-time-format": ["string", fmt_],
                      "digital-time-font": ["string", "Be Vietnam Pro Bold 10"],  # the Control Center's clock (its style.css)
                      "tooltip-format": ["string", CLOCK_TIP[words.TIME_LANG]]}
+
+
+def xfce_status_time(mods, sel):
+    """The Control Center's "status-time" (status-2) for the look: "keep" while caramos-clock in the middle of the bar is
+    "Ngày và âm lịch", so the time stays in the status pill and the middle clock has the date and the lunar one, as on
+    Cinnamon. None otherwise: the plugin's own (it takes the time out while caramos-clock is on a panel)."""
+    if sel["clock"]["format"] != "date-lunar" or not {"clock-2", "status-2"} <= set(plugin_features()):
+        return None
+    centred = any("clock" in lay["center"] for _, _, _, lay in bars(mods, sel))
+    return "keep" if centred else None
 
 
 # The Control Center's own clock on Xfce (cc_time_label): "Thứ tư 10:09, 23 tháng 12".
@@ -1171,6 +1183,12 @@ LN_DEFAULTS = {"view": "grid", "columns": 5, "icon-size": None, "place": "corner
                "show-recent": True, "groups": "folders", "opacity": 100}
 
 
+def start_label(sel):
+    """The words of "Chữ trên nút" on the Start button (start-button option label), in the language of the desktop;
+    None for none."""
+    return {"start": tr("Bắt đầu"), "apps": tr("Ứng dụng")}.get(sel["start-button"].get("label", "none"))
+
+
 def launcher_options(sel):
     """{launcher-1 property: value} of the launcher's options that are not at their default; {} for another menu."""
     sm = sel["start-menu"]
@@ -1194,6 +1212,37 @@ def cc_hidden_tiles(m, o):
     return [c["value"] for c in opt["choices"] if c["value"] not in o.get("tiles", opt["default"])]
 
 
+def status_choices(mods, sel):
+    """"Khay và trạng thái" (slot status): {key: value} of the options the look has otherwise than CaramOS, {} for none
+    (the Control Center as it is: no copy on Cinnamon, the plugin's defaults on Xfce)."""
+    m = mods["status"][sel["status"]["use"]]
+    return {o["key"]: sel["status"][o["key"]] for o in m.get("options", []) if sel["status"][o["key"]] != o["default"]}
+
+
+# The plugin's status-1 properties (docs/xfce-plugin-spec-status.md) for status_choices' keys: {key: [(property,
+# type, value of the option -> value of the property)]}.
+XFCE_STATUS = {
+    "icons": [("show-network", "bool", lambda v: "network" in v), ("show-volume", "bool", lambda v: "volume" in v),
+              ("show-vpn", "string", lambda v: "active" if "vpn" in v else "never"),
+              ("show-mic", "string", lambda v: "active" if "mic" in v else "never")],
+    "volume_percent": [("volume-percent", "bool", bool)],
+    "battery_percent": [("battery-percent", "string", str)],
+    "battery_charging": [("battery-charging", "string", str)],
+    "battery_low": [("battery-low", "string", str)],
+    "battery_low_at": [("battery-low-at", "uint", int)],
+}
+XFCE_STATUS_PROPS = [p for props in XFCE_STATUS.values() for p, _t, _f in props]
+
+
+def status_xfce(mods, sel):
+    """{"cc-status": {property: (type, value)}} for xfce_look: the plugin's status-1 properties of status_choices; {}
+    without status-1 or with nothing to change (xfce.write_status unsets them)."""
+    if "status-1" not in plugin_features():
+        return {}
+    props = {p: (typ, f(v)) for k, v in status_choices(mods, sel).items() for p, typ, f in XFCE_STATUS.get(k, [])}
+    return {"cc-status": props} if props else {}
+
+
 def cc_tiles_xfce(mods, sel):
     """{"cc-tiles": the tiles shown} for xfce_look when the look switches some off, else {} (the plugin's own: all)."""
     cc = mods["control-center"][sel["control-center"]["use"]]
@@ -1210,6 +1259,19 @@ def files_look(sel):
     """"Tệp": {option: pick} of those picked (not "system", Như trong cài đặt); apply.set_files, xfce.set_files."""
     f = sel["files"]
     return {k: f[k] for k in FILES_OPTIONS if f.get(k, "system") != "system"}
+
+
+# "Menu CaramOS" (Cinnamenu on Cinnamon, Whisker on Xfce): its options picked, "system" (Như trong cài đặt) and "flat"
+# off leave the account's own menu settings (apply.set_menu_options, xfce.set_menu_options).
+CM_OPTIONS = ("view", "icon_size", "size", "recent", "flat")
+
+
+def cinnamenu_options(sel):
+    """{option: pick} of Menu CaramOS's options picked; {} for none, or under another Start menu."""
+    m = sel["start-menu"]
+    if m["use"] != "cinnamenu":
+        return {}
+    return {k: m[k] for k in CM_OPTIONS if m.get(k, "system") not in ("system", False)}
 
 
 TODAY_DEFAULTS = {"lunar": True, "weekday": "full"}
@@ -1303,17 +1365,28 @@ def build_look(mods, sel, variant, orig, pins):
     sm = sel["start-menu"]["use"]
     menu.update({apply.START_KEY: False, apply.LP_KEY: sm == "launchpad", apply.WS_KEY: sm == "win11",
                  apply.LN_KEY: sm == "launcher"})
+    # "Chữ trên nút": Cinnamenu's menu-label; none gives the account's own back (MENU_KEYS keeps it, for a look file
+    # saved before it came: only when it is in orig).
+    if start_label(sel) is not None:
+        # a space between the icon and the words: Cinnamenu's label sits right against it (the themes give it none)
+        menu["menu-label"] = " " + start_label(sel)
+    elif "menu-label" not in orig["menu"]:
+        menu.pop("menu-label", None)
     look["menu"] = menu
     if launcher_options(sel):
         look["launcher-options"] = launcher_options(sel)
     if today_options(sel):
         look["today-options"] = today_options(sel)
+    if cinnamenu_options(sel):
+        look["menu-options"] = cinnamenu_options(sel)
     cc = mods["control-center"][sel["control-center"]["use"]]
     hooks = cc.get("hooks", [])
     look["cc-copy"] = "tahoe" if "cc-tahoe" in hooks else "quick" if "cc-quick" in hooks else None
     hidden = cc_hidden_tiles(cc, sel["control-center"])
     if hidden:  # "Ô trong bảng": the tiles switched off, which the Control Center's copy leaves out
         look["cc-tiles"] = hidden
+    if status_choices(mods, sel):  # "Khay và trạng thái": the Control Center's copy draws the icons the look's way
+        look["cc-status"] = status_choices(mods, sel)
     # No accent: the person's own stays, also one picked while a look is in use. On "auto" (the default) Control
     # Center takes the look's (cc["accent"]) itself. CaramOS's own look gives back the one from before (apply.GS).
     fmt_ = sel["clock"]["format"]
@@ -1644,6 +1717,8 @@ XFCE_VIEW = {"launchpad": 0, "win11": 0}
 # icons too, so the windows behind showed through the labels at 88 (VM, 15/12): the launcher keeps 99 and its card
 # is see-through in its own CSS (start-menu/launcher/xfce.css), so only the card's colour lets the wallpaper through.
 XFCE_OPACITY = {}
+# "Menu CaramOS" on Xfce is Whisker: its "Kiểu menu" is Whisker's /view-mode (xfce.set_menu_options for the rest).
+XFCE_CM_VIEW = {"grid": 0, "list": 1}
 # Whisker set out like the CaramOS look's launcher on Cinnamon (owner, 15/12: Whisker in its icon grid, with the
 # groups): search on top, no name or buttons above it (power is in quick settings), "Recently Used" first, 48 px icons
 # in a 624 x 656 window, and the groups in the menu's own order (CaramOS first: xfce.MENU_ORDER) instead of by name.
@@ -1731,15 +1806,19 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
             "css": css, "islands": variant if xfce_part(tb, sel["taskbar"], "panel", "bar") == "islands" else None,
             "bg": str(pic) if pic else None,
             "logo": str(start_logo(mods, sel, variant)[0]) if sb["use"] == "khe" else None,  # Whisker: never turns
-            "view": XFCE_VIEW.get(sel["start-menu"]["use"]),
+            "view": XFCE_CM_VIEW.get(cinnamenu_options(sel).get("view"), XFCE_VIEW.get(sel["start-menu"]["use"])),
             "launcher": sel["start-menu"]["use"] == "launcher",  # the Start button: caramos-launcher, else Whisker
             **({"launcher-options": launcher_options(sel)} if launcher_options(sel) else {}),
+            **({"start-label": start_label(sel)} if start_label(sel) and "launcher-2" in plugin_features() else {}),
             **cc_tiles_xfce(mods, sel),
+            **status_xfce(mods, sel),
             "opacity": XFCE_OPACITY.get(sel["start-menu"]["use"]),
+            **({"menu-options": cinnamenu_options(sel)} if cinnamenu_options(sel) else {}),
             "whisker": XFCE_WHISKER.get(sel["start-menu"]["use"]),
             "nemo": files.get("nemo", {}), **({"files": files_look(sel)} if files_look(sel) else {}),
             "panels": panels, "lotus": xfce_lotus(panels, variant),
             "clock": xfce_clock(sel),
+            "status-time": xfce_status_time(mods, sel),
             "workspace-numbers": any("workspaces" in z and o.get("workspaces") == "numbers"
                                      for _, _, o, lay in bars(mods, sel) for z in lay.values()),
             "dock": {"icon": int(sel["taskbar"].get("icon", 32)), "indicator": sel["taskbar"].get("indicator", "dot"),

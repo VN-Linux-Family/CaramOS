@@ -1,0 +1,21 @@
+/*@if battery_charging == 'green' or battery_charging == 'green_bolt' or battery_low != 'none'@*/
+/* "Khay và trạng thái" on Xfce: xfce4-caramos-plugin (status-1) only puts classes on the battery of its status button
+   (docs/xfce-plugin-spec-status.md); the colours are the look's, the same as on Cinnamon (apply.CC_STATUS_CSS). */
+/*@if battery_charging == 'green' or battery_charging == 'green_bolt'@*/
+#caramos-cc-indicator .caramos-cc-battery-charging label,
+#caramos-cc-indicator .caramos-cc-battery-charging image {
+  color: #3a9c5b;
+}
+/*@end@*/
+/*@if battery_low != 'none'@*/
+#caramos-cc-indicator .caramos-cc-battery-low label,
+#caramos-cc-indicator .caramos-cc-battery-low image {
+  color: #e8930c;
+}
+
+#caramos-cc-indicator .caramos-cc-battery-critical label,
+#caramos-cc-indicator .caramos-cc-battery-critical image {
+  color: @{ '#e5484d' if battery_low == 'red' else '#e8930c' }@;
+}
+/*@end@*/
+/*@end@*/

@@ -18,13 +18,15 @@
       "LNBG": "rgba(247, 249, 247, 0.94)",
       "LNBG_XFCE": "rgba(247, 249, 247, 0.98)",
       "LNSEARCH": "#e7eee9",
-      "LNBG_HEX": "#f7f9f7"
+      "LNBG_HEX": "#f7f9f7",
+      "LNMARK": "#2b6a44"
     },
     "dark": {
       "LNBG": "rgba(30, 35, 32, 0.94)",
       "LNBG_XFCE": "rgba(30, 35, 32, 0.98)",
       "LNSEARCH": "#2c332e",
-      "LNBG_HEX": "#1e2320"
+      "LNBG_HEX": "#1e2320",
+      "LNMARK": "#4f9a6c"
     }
   },
   "css": "style.css",
@@ -240,6 +242,65 @@
       "xfce": "launcher-1"
     },
     {
+      "key": "select",
+      "type": "choice",
+      "label": {
+        "vi": "Mục đang chọn",
+        "en": "Selected item"
+      },
+      "default": "fill",
+      "xfce": false,
+      "choices": [
+        {
+          "value": "fill",
+          "label": {
+            "vi": "Tô nền",
+            "en": "Filled"
+          }
+        },
+        {
+          "value": "outline",
+          "label": {
+            "vi": "Viền xanh",
+            "en": "Green outline"
+          }
+        }
+      ]
+    },
+    {
+      "key": "border",
+      "type": "choice",
+      "label": {
+        "vi": "Viền bảng",
+        "en": "Border"
+      },
+      "default": "hairline",
+      "xfce": false,
+      "choices": [
+        {
+          "value": "none",
+          "label": {
+            "vi": "Không có",
+            "en": "None"
+          }
+        },
+        {
+          "value": "hairline",
+          "label": {
+            "vi": "Mảnh",
+            "en": "Hairline"
+          }
+        },
+        {
+          "value": "accent",
+          "label": {
+            "vi": "Xanh",
+            "en": "Green"
+          }
+        }
+      ]
+    },
+    {
       "key": "flat",
       "type": "switch",
       "label": {
@@ -249,6 +310,54 @@
       "default": false,
       "advanced": true,
       "xfce": "launcher-1"
+    },
+    {
+      "key": "font",
+      "type": "choice",
+      "label": {
+        "vi": "Phông chữ",
+        "en": "Font"
+      },
+      "default": "system",
+      "advanced": true,
+      "xfce": false,
+      "choices": [
+        {
+          "value": "system",
+          "label": {
+            "vi": "Như trong cài đặt",
+            "en": "As in the settings"
+          }
+        },
+        {
+          "value": "Be Vietnam Pro",
+          "label": {
+            "vi": "Be Vietnam Pro (của CaramOS)",
+            "en": "Be Vietnam Pro (CaramOS's)"
+          }
+        },
+        {
+          "value": "Noto Sans",
+          "label": {
+            "vi": "Noto Sans",
+            "en": "Noto Sans"
+          }
+        },
+        {
+          "value": "DejaVu Sans",
+          "label": {
+            "vi": "DejaVu Sans",
+            "en": "DejaVu Sans"
+          }
+        },
+        {
+          "value": "Liberation Sans",
+          "label": {
+            "vi": "Liberation Sans (như Arial)",
+            "en": "Liberation Sans (like Arial)"
+          }
+        }
+      ]
     }
   ]
 }

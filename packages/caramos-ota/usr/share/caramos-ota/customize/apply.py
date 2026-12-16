@@ -161,7 +161,7 @@ GWL_NAMES = {"title-display": 3, "group-apps": False}  # the window's title, one
 CAL_KEYS = ("use-custom-format", "custom-format", "custom-tooltip-format")
 MENU_KEYS = ["show-categories", "apps-grid-icon-size", "custom-menu-width", "custom-menu-height",
              "menu-icon", "menu-icon-size-custom", "menu-icon-size", "description-placement",
-             "sidebar-placement", "all-apps-old-style", "sidebar-icon-size"]
+             "sidebar-placement", "all-apps-old-style", "sidebar-icon-size", "menu-label"]
 GS = [
     ("org.nemo.preferences", "disable-menu-warning"),
     ("org.nemo.window-state", "start-with-menu-bar"),
@@ -963,6 +963,111 @@ CC_TILES_METHOD = r"""    // CaramOS Looks: the tiles of the Control Center the 
     _buildOverlay() {"""
 
 
+# "Khay và trạng thái" (slot status, gap doc 4.1 and 4.2): the icons on the bar, the volume's percentage and how the
+# battery shows, a call with the look's choices (engine's "cc-status", only those not as CaramOS has them).
+CC_STATUS_MARK = "        this._caramosStatus("
+CC_STATUS_METHODS = r"""    // CaramOS Looks: the status icons on the bar ("Khay và trạng thái").
+    _caramosStatus(s) {
+        this._caramosStatusSet = s;
+        const off = actor => {
+            actor.hide();
+            actor.connect('notify::visible', a => { if (a.visible) a.hide(); });
+        };
+        const icons = s.icons || ['network', 'volume', 'vpn', 'mic'];
+        if (!icons.includes('network')) off(this._panelNetworkIcon);
+        if (!icons.includes('volume')) off(this._panelVolumeIcon);
+        if (!icons.includes('vpn')) off(this._panelVpnIcon);
+        if (!icons.includes('mic')) off(this._panelMicIcon);
+        if (s.volume_percent) {
+            // The percentage after the volume icon, as the battery's (the plugin's caramos-cc-panel-volume on Xfce).
+            this._caramosVolume = new St.Label({ text: '', style_class: 'caramos-cc-panel-volume',
+                                                 y_align: Clutter.ActorAlign.CENTER });
+            this._panelVolumeIcon.get_parent().insert_child_above(this._caramosVolume, this._panelVolumeIcon);
+        }
+        if (s.battery_charging === 'bolt' || s.battery_charging === 'green_bolt') {
+            // A small bolt after the number while charging, as on macOS; the battery icon then has none.
+            this._caramosBolt = new St.Icon({ icon_name: 'caramos-cc-bolt-symbolic', style_class: 'caramos-cc-panel-bolt',
+                                              y_align: Clutter.ActorAlign.CENTER });
+            this._caramosBolt.hide();
+            this._panelBattery.add_child(this._caramosBolt);
+        }
+    }
+
+    // CaramOS Looks: the battery as the look has it (number, colour, bolt), after the Control Center drew it.
+    _caramosBattery(battery) {
+        const s = this._caramosStatusSet;
+        const at = s.battery_low_at || 20;
+        const percent = battery.percent, charging = battery.charging;
+        const number = s.battery_percent || 'always';
+        this._panelBatteryLabel.visible = number === 'always' || number === 'only'
+            || (number === 'low' && (percent < at || charging));
+        this._panelBatteryIcon.visible = number !== 'only';
+        const how = s.battery_charging || 'icon';
+        const bolt = charging && (how === 'bolt' || how === 'green_bolt');
+        if (bolt) this._panelBatteryIcon.set_gicon(Gio.icon_new_for_string(battery.icon.replace('-charging', '')));
+        if (this._caramosBolt) this._caramosBolt.visible = bolt;
+        const box = this._panelBattery;
+        ['caramos-cc-battery-charging', 'caramos-cc-battery-bolt', 'caramos-cc-battery-low',
+         'caramos-cc-battery-critical'].forEach(c => box.remove_style_class_name(c));
+        if (charging && (how === 'green' || how === 'green_bolt')) box.add_style_class_name('caramos-cc-battery-charging');
+        if (bolt) box.add_style_class_name('caramos-cc-battery-bolt');
+        const low = s.battery_low || 'none';
+        if (low !== 'none' && !charging && percent < at)
+            box.add_style_class_name(low === 'red' && percent < at / 2 ? 'caramos-cc-battery-critical' : 'caramos-cc-battery-low');
+    }
+
+    _buildMenu() {"""
+CC_STATUS_PATCHES = [
+    ("                percentText: `${percent}%`,\n",
+     "                percent, charging,  // CaramOS Looks: for _caramosBattery\n"
+     "                percentText: `${percent}%`,\n"),
+    ("            this._panelBattery.show();\n",
+     "            this._panelBattery.show();\n"
+     "            if (this._caramosStatusSet) this._caramosBattery(battery);\n"),
+    ("        this._panelVolumeIcon.set_icon_name(this._volumeIconName(volume, output && output.is_muted));\n",
+     "        this._panelVolumeIcon.set_icon_name(this._volumeIconName(volume, output && output.is_muted));\n"
+     "        if (this._caramosVolume) this._caramosVolume.text = `${volume}%`;  // CaramOS Looks: 0 while muted\n"),
+    ("    _buildMenu() {", CC_STATUS_METHODS),
+]
+# The colours of the battery: green while charging, CaramOS orange when low, red when nearly empty (gap doc 4.2), on
+# the bar's light and dark alike. The Control Center's copy adds them to its stylesheet (the module's xfce.css on Xfce).
+CC_STATUS_CSS = """
+/* CaramOS Looks: "Khay và trạng thái" */
+.caramos-cc-panel-volume {
+  font-weight: bold;
+  font-size: 0.86em;
+  line-height: 22px;
+}
+.caramos-cc-panel-bolt {
+  icon-size: 10px;
+}
+.caramos-cc-panel-battery-box.caramos-cc-battery-charging .caramos-cc-panel-icon,
+.caramos-cc-panel-battery-box.caramos-cc-battery-charging .caramos-cc-panel-battery,
+.caramos-cc-panel-battery-box.caramos-cc-battery-charging .caramos-cc-panel-bolt {
+  color: #3a9c5b;
+}
+.caramos-cc-panel-battery-box.caramos-cc-battery-low .caramos-cc-panel-icon,
+.caramos-cc-panel-battery-box.caramos-cc-battery-low .caramos-cc-panel-battery {
+  color: #e8930c;
+}
+.caramos-cc-panel-battery-box.caramos-cc-battery-critical .caramos-cc-panel-icon,
+.caramos-cc-panel-battery-box.caramos-cc-battery-critical .caramos-cc-panel-battery {
+  color: #e5484d;
+}
+"""
+CC_BOLT = HERE / "cc-status" / "caramos-cc-bolt-symbolic.svg"  # the plugin's own on Xfce (xfce4-caramos-plugin)
+CC_BOLT_USER = HOME / ".local/share/icons/hicolor/scalable/status/caramos-cc-bolt-symbolic.svg"
+
+
+def cc_status(path):
+    """The look's status choices in the Control Center's copy at `path` (cc_copy's `status`), {} for none."""
+    t = (path / "applet.js").read_text()
+    if CC_STATUS_MARK not in t:
+        return {}
+    start = t.index(CC_STATUS_MARK) + len(CC_STATUS_MARK)
+    return json.loads(t[start:t.index(");\n", start)])
+
+
 def cc_kind(path):
     """The kind of Control Center copy at `path` ("tahoe", "quick", or None for a copy that only leaves tiles out),
     from what its patch wrote."""
@@ -979,15 +1084,16 @@ def cc_tiles(path):
     return json.loads(t[start:t.index(");\n", start)])
 
 
-def cc_copy(kind, hidden=()):
+def cc_copy(kind, hidden=(), status=None):
     """A patched copy of CaramOS's Control Center in the user's applet folder (it shadows the system one): "tahoe"
     (macOS Tahoe; True, from older callers, means it too), its stylesheet followed by the Tahoe rules, or "quick"
     (the CaramOS look's quick settings, its rules in the look's CSS); None: no copy, unless `hidden` names tiles
-    to leave out ("Ô trong bảng"). Returns True when the applet changed and needs a reload."""
+    to leave out ("Ô trong bảng") or `status` has choices for the status icons ("Khay và trạng thái"). Returns True
+    when the applet changed and needs a reload."""
     existed = CC_USER.exists()
     if existed:
         remove_tree(CC_USER)
-    if not kind and not hidden:
+    if not kind and not hidden and not status:
         return existed
     kind = "tahoe" if kind is True else kind
     copy_in(CC_SYS, CC_USER)
@@ -998,10 +1104,20 @@ def cc_copy(kind, hidden=()):
         call = CC_TILES_MARK + json.dumps(list(hidden)) + ");\n"
         patches = patches + [("        this._container = container;\n", "        this._container = container;\n" + call),
                              ("    _buildOverlay() {", CC_TILES_METHOD)]
+    if status:
+        call = CC_STATUS_MARK + json.dumps(status, ensure_ascii=False, sort_keys=True) + ");\n"
+        patches = patches + CC_STATUS_PATCHES + [("        this.actor.add_child(box);\n",
+                                                  "        this.actor.add_child(box);\n" + call)]
+        if status.get("battery_charging") in ("bolt", "green_bolt"):
+            CC_BOLT_USER.parent.mkdir(parents=True, exist_ok=True)
+            CC_BOLT_USER.write_bytes(CC_BOLT.read_bytes())
     for a, b in patches:
         assert t.count(a) == 1, ("cc", a[:60])
         t = t.replace(a, b)
     f.write_text(t)
+    if status:
+        css = CC_USER / "stylesheet.css"
+        css.write_text(css.read_text() + CC_STATUS_CSS)
     if kind not in ("quick", "tahoe"):
         return True
     if kind == "quick":
@@ -1396,6 +1512,35 @@ def shadow_table(focused, unfocused):
     return {f"{c}:{'true' if foc else 'false'}": (focused if foc else unfocused) for c in SHADOW_CLASSES for foc in (True, False)}
 
 
+# "Menu CaramOS" (engine.cinnamenu_options): Cinnamenu's setting for each pick. Sizes by view: list icons are smaller.
+MENU_OPTIONS = (
+    ("view", "applications-view-mode", {"grid": 1, "list": 0}),
+    ("icon_size", "apps-list-icon-size", {"small": 16, "normal": 24, "large": 32}),
+    ("icon_size", "apps-grid-icon-size", {"small": 48, "normal": 64, "large": 80}),
+    ("size", "custom-menu-width", {"small": 680, "normal": 800, "large": 960}),
+    ("size", "custom-menu-height", {"small": 450, "normal": 530, "large": 640}),
+    ("recent", "show-recents-category", {"show": True, "hide": False}),
+    ("flat", "show-categories", {True: False}),
+)
+
+
+def read_setting(applet, key):
+    """The value of an applet's setting in its settings file; None when it has none."""
+    try:
+        return json.loads(spice_file(*applet).read_text()).get(key, {}).get("value")
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
+def set_menu_options(options):
+    """"Menu CaramOS" ({option: pick}) on Cinnamenu: each setting only while picked, the account's own again after,
+    unless changed in the menu's settings since (follow_setting)."""
+    options = options or {}
+    for opt, key, values in MENU_OPTIONS:
+        follow_setting(f"menu {key}", values.get(options.get(opt)), lambda key=key: read_setting(MENU, key),
+                       lambda v, key=key: write_setting(MENU, key, v))
+
+
 def write_setting(applet, key, value):
     """Write the value into the applet's JSON file and ask Cinnamon to re-read it.
 
@@ -1491,8 +1636,8 @@ def refresh_copies():
             start_copy(START_KEY in keys, LP_KEY in keys, WS_KEY in keys, LN_KEY in keys)
         again(CMENU_USER, menu)
     if CC_USER.exists():
-        kind, hidden = cc_kind(CC_USER), cc_tiles(CC_USER)
-        again(CC_USER, lambda: cc_copy(kind, hidden))
+        kind, hidden, status = cc_kind(CC_USER), cc_tiles(CC_USER), cc_status(CC_USER)
+        again(CC_USER, lambda: cc_copy(kind, hidden, status))
     if TODAY_USER.exists():
         again(TODAY_USER, lambda: today_copy(True))
     if CAL_USER.exists():
@@ -1592,7 +1737,7 @@ def apply(look):
         dbus("ReloadXlet", "(ss)", ("caramos-today@caramos", "APPLET"))
     if cal_copy(look.get("cal-lunar", False)) or look.get("cal-lunar"):
         dbus("ReloadXlet", "(ss)", (CAL[0], "APPLET"))
-    if cc_copy(look.get("cc-copy"), look.get("cc-tiles", ())):
+    if cc_copy(look.get("cc-copy"), look.get("cc-tiles", ()), look.get("cc-status")):
         dbus("ReloadXlet", "(ss)", ("caramos-control-center@caramos", "APPLET"))
         settle(2)
     gset("org.cinnamon", "enabled-applets", look["enabled-applets"])
@@ -1602,6 +1747,7 @@ def apply(look):
         write_setting(LAUNCHERS, "launcherList", look["launchers"])
     for k, v in look["menu"].items():
         write_setting(MENU, k, v)
+    set_menu_options(look.get("menu-options"))
     if "calendar" in look:
         for k, v in look["calendar"].items():
             write_setting(CAL, k, v)

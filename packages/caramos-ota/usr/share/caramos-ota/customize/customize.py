@@ -36,6 +36,7 @@ SLOT_INFO = {
     "start-button": (tr("Nút Start"), "starred-symbolic"),
     "start-menu": (tr("Menu Start"), "view-grid-symbolic"),
     "control-center": ("Control Center", "emblem-system-symbolic"),
+    "status": (tr("Khay và trạng thái"), "battery-good-symbolic"),
     "today": (tr("Hôm nay"), "x-office-calendar-symbolic"),
     "clock": (tr("Đồng hồ"), "preferences-system-time-symbolic"),
     "windows": (tr("Cửa sổ"), "focus-windows-symbolic"),
@@ -48,7 +49,7 @@ SWATCH_NAMES = {OWN_COLOUR: tr("Theo kiểu"), "green": tr("Xanh lá"), "caramel
                 OTHER_COLOUR: tr("Màu khác…")}
 AUTO_NAME = tr("Tự động")  # a colour option's "auto" (engine.AUTO): the look picks it, light or dark
 POINTERS = ("left_ptr", "hand2", "xterm", "watch")  # what a cursor module's card shows; tools/previews.py draws the same
-PAGE_ORDER = ["presets", "taskbar", "start-button", "start-menu", "control-center", "topbar", "today", "clock",
+PAGE_ORDER = ["presets", "taskbar", "start-button", "start-menu", "control-center", "status", "topbar", "today", "clock",
               "icons", "windows", "wallpaper", "cursor", "files"]
 XFCE = engine.desktop() == "xfce"
 # The sidebar's pages: on Xfce without the parts it has no counterpart for (engine.XFCE_SLOTS_OFF), unless the

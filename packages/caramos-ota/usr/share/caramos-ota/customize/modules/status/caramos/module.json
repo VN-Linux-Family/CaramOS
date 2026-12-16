@@ -1,0 +1,195 @@
+{
+  "schema": 1,
+  "slot": "status",
+  "id": "caramos",
+  "name": {
+    "vi": "Như CaramOS",
+    "en": "As in CaramOS"
+  },
+  "description": {
+    "vi": "Biểu tượng mạng, âm lượng và pin ở góc phải thanh",
+    "en": "The network, volume and battery icons in the bar's corner"
+  },
+  "xfce": {
+    "css": "xfce.css"
+  },
+  "options": [
+    {
+      "key": "icons",
+      "type": "set",
+      "label": {
+        "vi": "Biểu tượng trên thanh",
+        "en": "Icons on the bar"
+      },
+      "default": [
+        "network",
+        "volume",
+        "vpn",
+        "mic"
+      ],
+      "choices": [
+        {
+          "value": "network",
+          "label": {
+            "vi": "Mạng",
+            "en": "Network"
+          }
+        },
+        {
+          "value": "volume",
+          "label": {
+            "vi": "Âm lượng",
+            "en": "Volume"
+          }
+        },
+        {
+          "value": "vpn",
+          "label": {
+            "vi": "VPN, khi đang nối",
+            "en": "VPN, while connected"
+          }
+        },
+        {
+          "value": "mic",
+          "label": {
+            "vi": "Micro, khi có ứng dụng đang thu âm",
+            "en": "Microphone, while an app records"
+          }
+        }
+      ]
+    },
+    {
+      "key": "volume_percent",
+      "type": "switch",
+      "label": {
+        "vi": "Số % âm lượng",
+        "en": "Volume percentage"
+      },
+      "default": false
+    },
+    {
+      "key": "battery_percent",
+      "type": "choice",
+      "label": {
+        "vi": "Số % pin",
+        "en": "Battery percentage"
+      },
+      "default": "always",
+      "choices": [
+        {
+          "value": "always",
+          "label": {
+            "vi": "Luôn hiện",
+            "en": "Always"
+          }
+        },
+        {
+          "value": "low",
+          "label": {
+            "vi": "Khi pin yếu hay đang sạc",
+            "en": "When low or charging"
+          }
+        },
+        {
+          "value": "never",
+          "label": {
+            "vi": "Không hiện, chỉ biểu tượng",
+            "en": "Never, the icon only"
+          }
+        },
+        {
+          "value": "only",
+          "label": {
+            "vi": "Chỉ số, không biểu tượng",
+            "en": "The number only"
+          }
+        }
+      ]
+    },
+    {
+      "key": "battery_charging",
+      "type": "choice",
+      "label": {
+        "vi": "Khi đang sạc",
+        "en": "While charging"
+      },
+      "default": "icon",
+      "choices": [
+        {
+          "value": "icon",
+          "label": {
+            "vi": "Biểu tượng có tia sét",
+            "en": "An icon with a bolt"
+          }
+        },
+        {
+          "value": "green",
+          "label": {
+            "vi": "Tô xanh",
+            "en": "Green"
+          }
+        },
+        {
+          "value": "bolt",
+          "label": {
+            "vi": "Tia sét nhỏ cạnh số",
+            "en": "A small bolt by the number"
+          }
+        },
+        {
+          "value": "green_bolt",
+          "label": {
+            "vi": "Tô xanh, có tia sét",
+            "en": "Green, with a bolt"
+          }
+        }
+      ]
+    },
+    {
+      "key": "battery_low",
+      "type": "choice",
+      "label": {
+        "vi": "Khi pin yếu",
+        "en": "When the battery is low"
+      },
+      "default": "none",
+      "choices": [
+        {
+          "value": "none",
+          "label": {
+            "vi": "Như thường",
+            "en": "As usual"
+          }
+        },
+        {
+          "value": "orange",
+          "label": {
+            "vi": "Tô cam",
+            "en": "Orange"
+          }
+        },
+        {
+          "value": "red",
+          "label": {
+            "vi": "Tô cam, gần hết thì đỏ",
+            "en": "Orange, red when nearly empty"
+          }
+        }
+      ]
+    },
+    {
+      "key": "battery_low_at",
+      "type": "int",
+      "label": {
+        "vi": "Pin yếu từ mức",
+        "en": "Low from"
+      },
+      "default": 20,
+      "min": 10,
+      "max": 40,
+      "step": 5,
+      "unit": "%",
+      "advanced": true
+    }
+  ]
+}

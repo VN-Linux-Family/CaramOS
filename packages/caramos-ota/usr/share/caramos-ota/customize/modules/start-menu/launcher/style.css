@@ -103,3 +103,24 @@ StEntry.caramos-ln-search StLabel.hint-text { color: @SUBTEXT@; }
 .caramos-ln-group:hover { background-color: @HOVER@; }
 .caramos-ln-group:checked { background-color: @SEL@; }
 /*@end@*/
+/*@if select == 'outline'@*/
+/* "Mục đang chọn: Viền xanh": the chosen tile, line and group outlined in CaramOS green, not filled; hover stays. */
+.caramos-ln-tile:selected,
+.caramos-ln-tile:selected:hover,
+.caramos-ln-group:checked {
+  background-color: transparent;
+  border: 1px solid @LNMARK@;
+}
+/*@end@*/
+/*@if border == 'none'@*/
+/* "Viền bảng: Không có": no line round the bubble; its shadow still sets it off. */
+.caramos-ln { border: none; }
+/*@end@*/
+/*@if border == 'accent'@*/
+/* "Viền bảng: Xanh": a CaramOS green line round the bubble (the khế's orange stays the khế's). */
+.caramos-ln { border: 1px solid @LNMARK@; }
+/*@end@*/
+/*@if font != 'system'@*/
+/* "Phông chữ" (Nâng cao): the launcher's words in that family; St hands it down to every label. */
+.caramos-ln { font-family: "@font@"; }
+/*@end@*/

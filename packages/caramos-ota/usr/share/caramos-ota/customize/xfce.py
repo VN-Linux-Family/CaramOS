@@ -519,6 +519,31 @@ def set_files(files):
                                 lambda prop=prop: get("thunar", prop), write(prop))
 
 
+# "Menu CaramOS" on Xfce (engine.cinnamenu_options): Whisker's setting for each pick ("Kiểu menu" is /view-mode, set
+# with the look's view). Icon sizes are Whisker's steps (1: 24 px, 2: 32 px, its own default, 3: 48 px); its own menu
+# is 450 x 500. "Nhóm Gần đây" and "Bỏ nhóm" are not here: Whisker hides "Recently Used" only with
+# /recent-items-max 0, which empties the list kept, and it has no setting that drops its groups. Values as
+# xfconf-query prints them, so that follow_setting sees its own write again.
+MENU_WHISKER = (
+    ("icon_size", "launcher-icon-size", {"small": "1", "normal": "2", "large": "3"}),
+    ("size", "menu-width", {"small": "400", "normal": "450", "large": "560"}),
+    ("size", "menu-height", {"small": "440", "normal": "500", "large": "620"}),
+)
+
+
+def set_menu_options(options):
+    """"Menu CaramOS" on Whisker: each setting only while picked, the account's own again after (follow_setting)."""
+    import apply as cinnamon
+    options = options or {}
+
+    def write(prop):
+        return lambda v: reset(PANEL, prop) if v is None else put(PANEL, prop, "int", int(v))
+    for opt, key, values in MENU_WHISKER:
+        prop = f"{WHISKER}/{key}"
+        cinnamon.follow_setting(f"menu whisker {key}", values.get(options.get(opt)),
+                                lambda prop=prop: get(PANEL, prop), write(prop))
+
+
 def gget(schema, key):
     r = subprocess.run(["gsettings", "get", schema, key], capture_output=True, text=True)
     return r.stdout.strip() if r.returncode == 0 else None
@@ -611,6 +636,7 @@ def apply(look, orig):
             put("xfce4-panel", f"{WHISKER}/view-mode", "int", look["view"])
         elif not back:  # put back as it was just now otherwise
             reset("xfce4-panel", f"{WHISKER}/view-mode")
+    set_menu_options(look.get("menu-options"))
     # CaramOS first and Settings last: Whisker standing in reads it (sort-categories off), caramos-launcher too.
     menu_order(start == LAUNCHER or whisker.get("sort-categories") is False)
     if look.get("panels"):
@@ -618,8 +644,11 @@ def apply(look, orig):
     else:
         caramos_panels(orig.get("pins"), start)
     write_clock(look.get("clock"))
+    write_status_time(look.get("status-time"))
     write_launcher(look.get("launcher-options"), start)
+    write_start_label(look.get("start-label"), start)
     write_cc_tiles(look.get("cc-tiles"))
+    write_status(look.get("cc-status"))
     write_workspace_names(look.get("workspace-numbers"))
     use_start_button(start)
     gset("org.x.apps.portal", "color-scheme", "prefer-dark" if look.get("dark") else "default")
@@ -761,8 +790,35 @@ def write_clock(clock):
             reset(PANEL, f"{at}/{key}")
 
 
+def write_status_time(value):
+    """The Control Center's "status-time" (engine.xfce_status_time): "keep", or None for the plugin's own (unset)."""
+    import engine
+    at = f"/plugins/plugin-{engine.XFCE_ITEMS['control-center']}/status-time"
+    if value:
+        put(PANEL, at, "string", value)
+    elif at in props(PANEL, at.rsplit("/", 1)[0]):
+        reset(PANEL, at)
+
+
 LAUNCHER_PROPS = {"view": "string", "columns": "uint", "icon-size": "uint", "place": "string", "size": "string",
                   "show-recent": "bool", "groups": "string", "opacity": "uint"}
+
+
+def write_start_label(label, start):
+    """"Chữ trên nút" (engine.start_label, with launcher-2): the words beside the Start button's icon, on
+    caramos-launcher (button-title, button-style) or Whisker (button-title, show-button-title). None: the plugin's
+    own again (unset)."""
+    keys = {"button-title": "string", "button-style": "string"} if start == LAUNCHER else \
+        {"button-title": "string", "show-button-title": "bool"}
+    have = set(props(PANEL, WHISKER))
+    for key, typ in {"button-title": "string", "button-style": "string", "show-button-title": "bool"}.items():
+        value = None if label is None or key not in keys else \
+            label if key == "button-title" else "icon-text" if key == "button-style" else True
+        if value is None:
+            if f"{WHISKER}/{key}" in have:
+                reset(PANEL, f"{WHISKER}/{key}")
+        else:
+            put(PANEL, f"{WHISKER}/{key}", typ, value)
 
 
 def write_launcher(options, start):
@@ -778,6 +834,19 @@ def write_launcher(options, start):
                 reset(PANEL, f"{WHISKER}/{key}")
         else:
             put(PANEL, f"{WHISKER}/{key}", typ, value)
+
+
+def write_status(status):
+    """"Khay và trạng thái" on the Control Center of xfce4-caramos-plugin with status-1 (engine.status_xfce): its
+    properties, the others unset (the plugin's defaults, the button as CaramOS has it)."""
+    import engine
+    at = f"/plugins/plugin-{engine.XFCE_ITEMS['control-center']}"
+    have = set(props(PANEL, at))
+    for prop in engine.XFCE_STATUS_PROPS:
+        if status and prop in status:
+            put(PANEL, f"{at}/{prop}", *status[prop])
+        elif f"{at}/{prop}" in have:
+            reset(PANEL, f"{at}/{prop}")
 
 
 def write_cc_tiles(tiles):

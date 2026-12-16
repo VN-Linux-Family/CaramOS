@@ -60,3 +60,33 @@ msgstr "Tìm kiếm"
 #, c-format
 msgid "Page %d"
 msgstr "Trang %d"
+
+#: src/launcher/ln-window.c:731
+msgid "All applications"
+msgstr "Tất cả ứng dụng"
+
+#: src/launcher/ln-window.c:1121 src/launcher/ln-window.c:1188 src/launcher/ln-window.c:1199
+msgid "Shut down"
+msgstr "Tắt máy"
+
+#: src/launcher/ln-window.c:1121 src/launcher/ln-window.c:1190
+msgid "Log out"
+msgstr "Đăng xuất"
+
+#: src/launcher/ln-window.c:1192
+msgid "Lock"
+msgstr "Khóa"
+
+#. Translators: the question before the launcher's Shut down button shuts the computer down.
+#: src/launcher/ln-window.c:1120
+msgid "Shut down now?"
+msgstr "Tắt máy bây giờ?"
+
+#. Translators: the question before the launcher's Log out button ends the session.
+#: src/launcher/ln-window.c:1120
+msgid "Log out now?"
+msgstr "Đăng xuất bây giờ?"
+
+#: src/launcher/ln-window.c:1198
+msgid "Cancel"
+msgstr "Hủy"

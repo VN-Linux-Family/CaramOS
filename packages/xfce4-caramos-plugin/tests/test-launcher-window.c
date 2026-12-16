@@ -633,6 +633,202 @@ test_sidebar_without_recent (Fixture *f, gconstpointer data)
     }
 }
 
+/* view = list without columns: one line an app across the bubble (launcher-3); columns still splits it (test_list). */
+static void
+test_list_one_column (Fixture *f, gconstpointer data)
+{
+  int width, height;
+
+  apply (f, "view", "list", 0);
+  open_it (f);
+  g_assert_cmpint (ln_window_get_columns (f->window), ==, 1);
+  g_assert_cmpint (columns_shown (f), ==, 1);
+  gtk_widget_get_size_request (tile (f, 0), &width, &height);
+  g_assert_cmpint (width, ==, LN_WIDTH - LN_GRID_INSET);
+  /* Down goes to the next line, not five lines on. */
+  key (f, GDK_KEY_Down, 0);
+  key (f, GDK_KEY_Down, 0);
+  g_assert_cmpint (ln_window_get_selected (f->window), ==, 1);
+  ln_window_hide (f->window);
+  /* A grid without columns: five, as before. */
+  apply (f, "view", "grid", 0);
+  g_assert_cmpint (ln_window_get_columns (f->window), ==, LN_SETTINGS_COLUMNS_DEFAULT);
+}
+
+/* A sidebar button's words: its label, or the label after the icon (group-icons). */
+static const char *
+group_text (GtkWidget *button, const char **icon)
+{
+  GtkWidget *child = gtk_bin_get_child (GTK_BIN (button));
+  g_autoptr (GList) parts = NULL;
+
+  if (icon != NULL)
+    *icon = NULL;
+  if (GTK_IS_LABEL (child))
+    return gtk_label_get_text (GTK_LABEL (child));
+  parts = gtk_container_get_children (GTK_CONTAINER (child));
+  g_assert_cmpuint (g_list_length (parts), ==, 2);
+  g_assert_true (GTK_IS_IMAGE (parts->data));
+  g_assert_cmpint (gtk_image_get_pixel_size (GTK_IMAGE (parts->data)), ==, 20);
+  if (icon != NULL)
+    gtk_image_get_icon_name (GTK_IMAGE (parts->data), icon, NULL);
+  return gtk_label_get_text (GTK_LABEL (parts->next->data));
+}
+
+static char *ran;
+
+/* NAME when the icon theme has it, else the folder the sidebar shows instead. */
+static const char *
+themed (const char *name)
+{
+  return gtk_icon_theme_has_icon (gtk_icon_theme_get_default (), name) ? name : "folder";
+}
+
+static gboolean
+on_command (const char *const *argv, gpointer data)
+{
+  g_free (ran);
+  ran = g_strjoinv (" ", (char **) argv);
+  return TRUE;
+}
+
+/* The power row's button of the class NAME, or its Nth button (stack "buttons"). */
+static GtkWidget *
+power_button (Fixture *f, const char *page, int n, const char *name)
+{
+  GtkWidget *child = gtk_stack_get_child_by_name (GTK_STACK (ln_window_get_power (f->window)), page);
+  g_autoptr (GList) buttons = gtk_container_get_children (GTK_CONTAINER (child));
+  int i = 0;
+
+  for (GList *l = buttons; l != NULL; l = l->next)
+    if (GTK_IS_BUTTON (l->data) && (name != NULL ? has_class (l->data, name) : i++ == n))
+      return l->data;
+  g_assert_not_reached ();
+}
+
+static const char *
+power_page (Fixture *f)
+{
+  return gtk_stack_get_visible_child_name (GTK_STACK (ln_window_get_power (f->window)));
+}
+
+/* Cinnamon's menu on Xfce (launcher-3): groups = sidebar, a grid of 4, the groups' icons, "Tất cả ứng dụng" first
+ * and chosen at every opening, and Tắt máy, Đăng xuất, Khóa under the apps; the first two ask first. */
+static void
+test_cinnamenu (Fixture *f, gconstpointer data)
+{
+  LnSettings s = *ln_window_get_settings (f->window);
+  g_autoptr (GList) buttons = NULL;
+  const char *icon;
+  LnFolder *office = NULL;
+  guint office_at = 0;
+
+  g_assert_false (s.group_icons);
+  g_assert_cmpint (s.start_group, ==, LN_START_RECENT);
+  g_assert_false (s.power_buttons);
+  open_it (f);
+  g_assert_null (ln_window_get_power (f->window));
+  ln_window_hide (f->window);
+
+  s.groups = LN_GROUPS_SIDEBAR;
+  s.columns = 4;
+  s.group_icons = TRUE;
+  s.start_group = LN_START_ALL;
+  s.power_buttons = TRUE;
+  ln_window_set_settings (f->window, &s);
+  ln_window_set_command_hook (f->window, on_command, f);
+  open_it (f);
+  buttons = gtk_container_get_children (GTK_CONTAINER (ln_window_get_sidebar (f->window)));
+  g_assert_cmpuint (g_list_length (buttons), ==, 2 + f->model->folders->len);
+  g_assert_cmpstr (group_text (buttons->data, &icon), ==, "All applications");
+  g_assert_cmpstr (icon, ==, themed ("applications-other"));
+  g_assert_true (has_class (buttons->data, "selected"));
+  g_assert_cmpstr (group_text (buttons->next->data, &icon), ==, "Recently opened");
+  g_assert_cmpstr (icon, ==, themed ("document-open-recent"));
+  for (guint i = 0; i < f->model->folders->len; i++)
+    if (g_strcmp0 (((LnFolder *) f->model->folders->pdata[i])->id, "xfce-office") == 0)
+      {
+        office = f->model->folders->pdata[i];
+        office_at = 2 + i;
+      }
+  g_assert_nonnull (office);
+  g_assert_cmpstr (group_text (g_list_nth_data (buttons, office_at), &icon), ==, office->name);
+  g_assert_cmpstr (icon, ==, themed ("applications-office"));
+  /* Every app by name, four to a row, no "Mở gần đây". */
+  g_assert_cmpuint (ln_window_get_tiles (f->window)->len, ==, f->model->apps->len);
+  g_assert_cmpint (columns_shown (f), ==, 4);
+  for (guint i = 0; i < f->model->apps->len; i++)
+    g_assert_cmpstr (tile_id (f, i), ==, ((LnApp *) f->model->apps->pdata[i])->id);
+
+  /* Another group; the next opening is on every app again. */
+  gtk_button_clicked (GTK_BUTTON (buttons->next->data));
+  flush ();
+  g_assert_cmpuint (ln_window_get_tiles (f->window)->len, ==, LN_RECENT);
+  ln_window_hide (f->window);
+  open_it (f);
+  g_assert_true (has_class (buttons->data, "selected"));
+  g_assert_cmpuint (ln_window_get_tiles (f->window)->len, ==, f->model->apps->len);
+
+  /* Khóa: at once. */
+  g_assert_cmpstr (power_page (f), ==, "buttons");
+  gtk_button_clicked (GTK_BUTTON (power_button (f, "buttons", 2, NULL)));
+  flush ();
+  g_assert_cmpstr (ran, ==, "xflock4");
+  g_assert_false (ln_window_is_open (f->window));
+
+  /* Tắt máy: a question first; Esc takes it back and the launcher stays. */
+  g_clear_pointer (&ran, g_free);
+  open_it (f);
+  gtk_button_clicked (GTK_BUTTON (power_button (f, "buttons", 0, NULL)));
+  flush ();
+  g_assert_cmpstr (power_page (f), ==, "question");
+  g_assert_null (ran);
+  key (f, GDK_KEY_Escape, 0);
+  g_assert_cmpstr (power_page (f), ==, "buttons");
+  g_assert_true (ln_window_is_open (f->window));
+  gtk_button_clicked (GTK_BUTTON (power_button (f, "buttons", 0, NULL)));
+  flush ();
+  gtk_button_clicked (GTK_BUTTON (power_button (f, "question", 0, "caramos-ln-power-yes")));
+  flush ();
+  g_assert_cmpstr (ran, ==, "xfce4-session-logout --halt");
+  g_assert_false (ln_window_is_open (f->window));
+
+  /* Đăng xuất, asked and then not wanted (Hủy); then wanted. A question left open is gone at the next opening. */
+  g_clear_pointer (&ran, g_free);
+  open_it (f);
+  g_assert_cmpstr (power_page (f), ==, "buttons");
+  gtk_button_clicked (GTK_BUTTON (power_button (f, "buttons", 1, NULL)));
+  flush ();
+  g_assert_cmpstr (power_page (f), ==, "question");
+  gtk_button_clicked (GTK_BUTTON (power_button (f, "question", 0, NULL)));
+  flush ();
+  g_assert_cmpstr (power_page (f), ==, "buttons");
+  gtk_button_clicked (GTK_BUTTON (power_button (f, "buttons", 1, NULL)));
+  flush ();
+  ln_window_hide (f->window);
+  flush ();
+  g_assert_null (ran);
+  open_it (f);
+  /* The fall may still run: the question goes when the window is gone, or at the latest when it opens again. */
+  gtk_button_clicked (GTK_BUTTON (power_button (f, "buttons", 1, NULL)));
+  flush ();
+  gtk_button_clicked (GTK_BUTTON (power_button (f, "question", 0, "caramos-ln-power-yes")));
+  flush ();
+  g_assert_cmpstr (ran, ==, "xfce4-session-logout --logout");
+  g_clear_pointer (&ran, g_free);
+
+  /* Back to the defaults: no row, no icons, "Mở gần đây" first. */
+  ln_settings_init (&s);
+  s.groups = LN_GROUPS_SIDEBAR;
+  ln_window_set_settings (f->window, &s);
+  open_it (f);
+  g_assert_null (ln_window_get_power (f->window));
+  g_list_free (g_steal_pointer (&buttons));
+  buttons = gtk_container_get_children (GTK_CONTAINER (ln_window_get_sidebar (f->window)));
+  g_assert_cmpuint (g_list_length (buttons), ==, 1 + f->model->folders->len);
+  g_assert_cmpstr (gtk_button_get_label (GTK_BUTTON (buttons->data)), ==, "Recently opened");
+}
+
 /* groups = flat: every app by name after "Mở gần đây", no folders; show-recent = false: the apps alone. */
 static void
 test_flat (Fixture *f, gconstpointer data)
@@ -886,6 +1082,8 @@ main (int argc, char **argv)
   ADD ("list", test_list);
   ADD ("sidebar", test_sidebar);
   ADD ("sidebar-without-recent", test_sidebar_without_recent);
+  ADD ("list-one-column", test_list_one_column);
+  ADD ("cinnamenu", test_cinnamenu);
   ADD ("flat", test_flat);
   ADD ("change-while-open", test_change_while_open);
   ADD ("opacity", test_opacity);

@@ -195,9 +195,10 @@ test_follow (void)
   g_assert_cmpint (columns_shown (window), ==, 3);
   g_assert_cmpint (ln_window_get_settings (window)->style, ==, LN_STYLE_LIST);
 
-  /* Out of range: the default. */
+  /* Out of range: the default, a list's one column (launcher-3). */
   g_assert_true (xfconf_channel_set_uint (channel, BASE "/columns", 12));
-  g_assert_true (WAIT (ln_window_get_columns (window) == LN_SETTINGS_COLUMNS_DEFAULT));
+  g_assert_true (WAIT (ln_window_get_columns (window) == LN_SETTINGS_LIST_COLUMNS_DEFAULT));
+  g_assert_cmpint (columns_shown (window), ==, 1);
 
   /* Removed: the launcher of 2.4.0 again. */
   xfconf_channel_reset_property (channel, BASE "/view", FALSE);

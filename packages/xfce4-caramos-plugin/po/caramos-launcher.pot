@@ -61,3 +61,33 @@ msgstr ""
 #, c-format
 msgid "Page %d"
 msgstr ""
+
+#: src/launcher/ln-window.c:731
+msgid "All applications"
+msgstr ""
+
+#: src/launcher/ln-window.c:1121 src/launcher/ln-window.c:1188 src/launcher/ln-window.c:1199
+msgid "Shut down"
+msgstr ""
+
+#: src/launcher/ln-window.c:1121 src/launcher/ln-window.c:1190
+msgid "Log out"
+msgstr ""
+
+#: src/launcher/ln-window.c:1192
+msgid "Lock"
+msgstr ""
+
+#. Translators: the question before the launcher's Shut down button shuts the computer down.
+#: src/launcher/ln-window.c:1120
+msgid "Shut down now?"
+msgstr ""
+
+#. Translators: the question before the launcher's Log out button ends the session.
+#: src/launcher/ln-window.c:1120
+msgid "Log out now?"
+msgstr ""
+
+#: src/launcher/ln-window.c:1198
+msgid "Cancel"
+msgstr ""

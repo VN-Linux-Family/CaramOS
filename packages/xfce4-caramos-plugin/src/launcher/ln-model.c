@@ -69,6 +69,7 @@ folder_free (gpointer data)
 
   g_free (folder->id);
   g_free (folder->name);
+  g_free (folder->icon);
   g_ptr_array_unref (folder->apps);
   g_free (folder);
 }
@@ -262,6 +263,7 @@ ln_model_load (const char *menu_file, GError **error)
       folder = g_new0 (LnFolder, 1);
       folder->id = folder_id (l->data);
       folder->name = folder_name (l->data, folder->id);
+      folder->icon = g_strdup (garcon_menu_element_get_icon_name (GARCON_MENU_ELEMENT (l->data)));
       folder->apps = g_ptr_array_new ();
       seen = g_hash_table_new (g_str_hash, g_str_equal);
       collect (model, l->data, folder->apps, seen);

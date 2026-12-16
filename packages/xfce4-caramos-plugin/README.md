@@ -155,7 +155,7 @@ tính GObject của `CcIndicator`, nối bằng `xfconf_g_property_bind` (`src/c
   hiện sau nó.
 - Mở bảng Control Center là đã đọc hết thông báo (`MarkAllRead`), khi nút đang đếm: bảng chưa có danh sách thông báo.
   Cửa sổ nổi (`notify-summary`) là một thẻ nhỏ như bảng, không giữ chuột và bàn phím; bấm vào thì mở bảng.
-- Tệp `/usr/share/xfce4-caramos-plugin/features` liệt kê các tính năng (`status-1`, `clock-1`, `launcher-1`, `appname-1`, `clock-2`, `status-2`, `launcher-sidebar-fix`...), để CaramOS Looks biết bản này
+- Tệp `/usr/share/xfce4-caramos-plugin/features` liệt kê các tính năng (`status-1`, `clock-1`, `launcher-1`, `appname-1`, `clock-2`, `status-2`, `launcher-sidebar-fix`, `cc-tiles`...), để CaramOS Looks biết bản này
   nhận được gì.
 
 ### Nút trạng thái thành nhiều viên (`status-2`)
@@ -183,6 +183,22 @@ Cũng từ 2.8.0, `status-time` (chữ, cùng chỗ) quyết định giờ trong
 - `keep`: luôn hiện, kể cả khi có `caramos-clock` và dù giao diện là gì. Đây là cách đồng hồ giữa thanh của Cinnamon:
   giữa thanh là ngày và ngày âm, giờ nằm ở viên trạng thái.
 - `hide`: không bao giờ hiện.
+
+### Chọn ô của Control Center (`cc-tiles`)
+
+Từ bản 2.10.0, `/plugins/plugin-<id>/tiles` (mảng chữ, cùng chỗ với các thiết lập `status-1`) quyết định ô nào hiện
+trong bảng Control Center. Đây là khối "chọn ô" của CaramOS Looks (`tiles`, `docs/building-blocks-gap.md` mục 8).
+Các tên ô dùng chung với bản chép Control Center của Cinnamon.
+
+- Tên ô, theo thứ tự cố định: `wired`, `wifi`, `vpn`, `bluetooth`, `dark`, `night-light`, `power-mode`, `accent`,
+  `dnd`, `taskbar`.
+- Mảng chỉ lọc ô, không đổi thứ tự. Các ô được chọn xếp hai ô một hàng, từ hàng đầu, không để chỗ trống. Ô lẻ cuối cùng
+  vẫn rộng nửa hàng.
+- Tên lạ bị bỏ qua.
+- Thiếu thuộc tính, hay thuộc tính không phải chữ hay mảng chữ: hiện cả mười ô, như trước.
+- Một chữ đứng riêng tính như mảng một phần tử. `xfconf-query` không ghi được mảng rỗng, nên muốn ẩn hết ô thì ghi
+  một chữ rỗng (`-t string -s ""`): bảng không còn ô nào, các thanh trượt vẫn ở đó.
+- Đổi danh sách thì bảng đổi ngay. Thẻ nhỏ đang mở dưới một hàng ô thì đóng lại, vì hàng có thể đã dời chỗ.
 
 ### Đồng hồ theo CaramOS Looks (`clock-1`)
 

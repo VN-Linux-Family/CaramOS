@@ -1428,6 +1428,130 @@ body_clock_item (void)
   stop_bus ();
 }
 
+/* The tiles of the popup in rows, as "wired wifi|vpn bluetooth|..." ("-" for the gap after a lone tile), and the
+ * number of rows shown. */
+static char *
+tile_layout (CcPopup *popup, guint *rows_shown)
+{
+  GString *text = g_string_new ("");
+  GList *rows = NULL;
+
+  *rows_shown = 0;
+  for (guint i = 0; CC_POPUP_TILE_IDS[i] != NULL; i++)
+    {
+      GtkWidget *row = gtk_widget_get_parent (cc_popup_tile (popup, CC_POPUP_TILE_IDS[i]));
+
+      if (row != NULL && g_list_find (rows, row) == NULL)
+        rows = g_list_append (rows, row);
+    }
+  for (GList *l = rows; l != NULL; l = l->next)
+    {
+      GList *children = gtk_container_get_children (GTK_CONTAINER (l->data));
+
+      if (text->len > 0)
+        g_string_append_c (text, '|');
+      for (GList *c = children; c != NULL; c = c->next)
+        {
+          const char *id = "-";
+
+          for (guint i = 0; CC_POPUP_TILE_IDS[i] != NULL; i++)
+            if (cc_popup_tile (popup, CC_POPUP_TILE_IDS[i]) == c->data)
+              id = CC_POPUP_TILE_IDS[i];
+          g_string_append_printf (text, "%s%s", c == children ? "" : " ", id);
+        }
+      g_list_free (children);
+      if (gtk_widget_get_visible (l->data))
+        (*rows_shown)++;
+    }
+  g_list_free (rows);
+  return g_string_free (text, FALSE);
+}
+
+static gboolean
+layout_is (CcPopup *popup, const char *expected, guint rows)
+{
+  guint shown;
+  char *text = tile_layout (popup, &shown);
+  gboolean same = g_strcmp0 (text, expected) == 0 && shown == rows;
+
+  if (!same)
+    g_test_message ("tiles: %s (%u rows shown)", text, shown);
+  g_free (text);
+  return same;
+}
+
+/* cc-tiles: /plugins/plugin-<id>/tiles is a filter of the fixed order; the tiles pack two to a row without a gap. */
+static void
+body_tiles_settings (void)
+{
+  GtkWidget *box, *window;
+  CcPopup *popup;
+  const char *all = "wired wifi|vpn bluetooth|dark night-light|power-mode accent|dnd taskbar";
+
+  start_bus (TRUE);
+  g_assert_true (xfconf_init (NULL));
+  seed_panels (FALSE);
+  window = make_control_center (&box);
+  cc_control_center_follow_settings (box, STATUS_BASE);
+  popup = cc_control_center_popup (box);
+  g_assert_true (layout_is (popup, all, 5));
+
+  /* Some ids, out of order and with one unknown: the fixed order, packed. */
+  xq ("-c", "xfce4-panel", "-p", STATUS_BASE "/tiles", "-n", "-a", "-t", "string", "-s", "dnd", "-t", "string", "-s",
+      "wifi", "-t", "string", "-s", "screenshot", "-t", "string", "-s", "night-light", NULL);
+  g_assert_true (WAIT (layout_is (popup, "wifi night-light|dnd -", 2)));
+  g_assert_null (gtk_widget_get_parent (cc_popup_tile (popup, "wired")));
+  /* The inline card of a tile opens under the tile's row now. */
+  {
+    GtkWidget *card = cc_card_popup_card (CC_CARD_POPUP (popup));
+    GList *children;
+    GtkWidget *below;
+    int row;
+
+    cc_card_popup_show (CC_CARD_POPUP (popup), NULL, GDK_CURRENT_TIME);
+    pump (100);
+    xq ("-c", "xfce4-panel", "-p", STATUS_BASE "/tiles", "-r", NULL);
+    g_assert_true (WAIT (layout_is (popup, all, 5)));
+    xq ("-c", "xfce4-panel", "-p", STATUS_BASE "/tiles", "-n", "-a", "-t", "string", "-s", "taskbar", "-t", "string",
+        "-s", "dark", NULL);
+    g_assert_true (WAIT (layout_is (popup, "dark taskbar", 1)));
+    gtk_button_clicked (GTK_BUTTON (find_class (cc_popup_tile (popup, "taskbar"), "caramos-cc-simple-tile")));
+    g_assert_cmpstr (cc_popup_inline_kind (popup), ==, "taskbar");
+    children = gtk_container_get_children (GTK_CONTAINER (card));
+    row = g_list_index (children, gtk_widget_get_parent (cc_popup_tile (popup, "taskbar")));
+    below = g_list_nth_data (children, (guint) row + 1);
+    g_list_free (children);
+    g_assert_true (row >= 0 && below != NULL);
+    g_assert_true (gtk_style_context_has_class (gtk_widget_get_style_context (below), "caramos-cc-inline-card"));
+    g_assert_false (gtk_style_context_has_class (gtk_widget_get_style_context (below), "caramos-cc-drives"));
+    /* A new list closes it: its row may move. */
+    xq ("-c", "xfce4-panel", "-p", STATUS_BASE "/tiles", "-r", NULL);
+    g_assert_true (WAIT (layout_is (popup, all, 5)));
+    g_assert_cmpstr (cc_popup_inline_kind (popup), ==, "");
+    cc_card_popup_hide (CC_CARD_POPUP (popup));
+  }
+
+  /* One string: a list of one. An empty one (xfconf-query cannot write an empty array): no tiles, the sliders stay. */
+  status_set ("tiles", "string", "bluetooth");
+  g_assert_true (WAIT (layout_is (popup, "bluetooth -", 1)));
+  status_remove ("tiles");
+  status_set ("tiles", "string", "");
+  g_assert_true (WAIT (layout_is (popup, "", 0)));
+  g_assert_nonnull (find_class (cc_card_popup_card (CC_CARD_POPUP (popup)), "caramos-cc-slider-row"));
+  /* Another type: every tile. */
+  status_remove ("tiles");
+  status_set ("tiles", "int", "3");
+  g_assert_true (WAIT (layout_is (popup, all, 5)));
+  status_remove ("tiles");
+  pump (200);
+  g_assert_true (layout_is (popup, all, 5));
+
+  gtk_widget_destroy (window);
+  pump (300);
+  xfconf_shutdown ();
+  stop_bus ();
+}
+
 /* Whether the calendar (CLOCK) or the Control Center's popup is shown. */
 static gboolean
 card_shown (GtkWidget *box, gboolean clock)
@@ -1744,6 +1868,7 @@ main (int argc, char **argv)
   g_test_add_data_func ("/plugin/status-settings", body_status_settings, in_subprocess_with_xfconfd);
   g_test_add_data_func ("/plugin/clock-settings", body_clock_settings, in_subprocess_with_xfconfd);
   g_test_add_data_func ("/plugin/clock-item", body_clock_item, in_subprocess_with_xfconfd);
+  g_test_add_data_func ("/plugin/tiles-settings", body_tiles_settings, in_subprocess_with_xfconfd);
 #else
   g_test_add_data_func ("/plugin/construct-twice-frees-all", body_construct_twice_frees_all, in_subprocess);
   g_test_add_data_func ("/plugin/waits-for-old-owner", body_waits_for_old_owner, in_subprocess);

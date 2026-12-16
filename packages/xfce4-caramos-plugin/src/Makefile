@@ -96,6 +96,7 @@ install: all
 	install -D -m644 caramos-today.desktop $(DESTDIR)$(DESKTOPDIR)/caramos-today.desktop
 	install -D -m644 ../data/style.css $(DESTDIR)$(DATADIR)/style.css
 	install -D -m644 ../data/reset.css $(DESTDIR)$(DATADIR)/reset.css
+	install -D -m644 ../data/panel.css $(DESTDIR)$(DATADIR)/panel.css
 	install -D -m644 ../data/launcher.css $(DESTDIR)$(DATADIR)/launcher.css
 	install -D -m644 ../data/features $(DESTDIR)$(DATADIR)/features
 	install -D -m644 ../data/icons/hicolor/scalable/status/caramos-cc-bolt-symbolic.svg \

@@ -1578,6 +1578,40 @@ body_today_item (void)
   g_assert_cmpstr (gtk_widget_get_name (moon), ==, "caramos-today-moon");
   g_assert_true (gtk_widget_get_mapped (moon));
   g_assert_cmpint (gtk_widget_get_allocated_width (moon), ==, 22);
+  /* Its look (panel.css) is below the theme: a rule at the theme's priority, as CaramOS Looks' gtk.css, wins over
+   * every part of it, and the theme's button rules never reach it. */
+  {
+    GtkCssProvider *theme = gtk_css_provider_new ();
+    PangoFontDescription *font = NULL;
+    GdkRGBA *background = NULL;
+
+    g_assert_cmpstr (gtk_widget_get_name (today), ==, "caramos-today");
+    g_assert_cmpstr (gtk_widget_path_iter_get_object_name (gtk_widget_get_path (today), -1), ==, "caramos-today-button");
+    gtk_css_provider_load_from_data (theme,
+                                     "button { background-color: #0000ff; padding: 30px; }"
+                                     "#caramos-today-moon { min-width: 16px; min-height: 16px; }"
+                                     "#caramos-today:hover { background-color: #ff0000; }"
+                                     "#caramos-today-day { font-weight: bold; font-size: 12pt; }",
+                                     -1, NULL);
+    gtk_style_context_add_provider_for_screen (gdk_screen_get_default (), GTK_STYLE_PROVIDER (theme),
+                                               GTK_STYLE_PROVIDER_PRIORITY_THEME);
+    g_assert_true (WAIT (gtk_widget_get_allocated_width (moon) == 16));
+    gtk_style_context_get (gtk_widget_get_style_context (day), GTK_STATE_FLAG_NORMAL, "font", &font, NULL);
+    g_assert_cmpint (pango_font_description_get_weight (font), ==, PANGO_WEIGHT_BOLD);
+    g_assert_cmpint (pango_font_description_get_size (font), ==, 12 * PANGO_SCALE);
+    pango_font_description_free (font);
+    gtk_style_context_get (gtk_widget_get_style_context (today), GTK_STATE_FLAG_NORMAL, "background-color",
+                           &background, NULL);
+    g_assert_cmpfloat (background->blue, ==, 0); /* not the theme's button colour */
+    gdk_rgba_free (background);
+    gtk_style_context_get (gtk_widget_get_style_context (today), GTK_STATE_FLAG_PRELIGHT, "background-color",
+                           &background, NULL);
+    g_assert_cmpfloat (background->red, ==, 1);
+    gdk_rgba_free (background);
+    gtk_style_context_remove_provider_for_screen (gdk_screen_get_default (), GTK_STYLE_PROVIDER (theme));
+    g_object_unref (theme);
+    g_assert_true (WAIT (gtk_widget_get_allocated_width (moon) == 22));
+  }
   /* Defaults: the weekday in full, the lunar line shown; the full lunar date as the tooltip. */
   g_assert_true (gtk_widget_get_visible (lunar));
   g_assert_cmpint (strlen (gtk_label_get_text (GTK_LABEL (lunar))), >, 3);

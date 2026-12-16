@@ -118,11 +118,12 @@ mark_text (WsBar *bar, guint index)
   return gtk_label_get_text (GTK_LABEL (gtk_bin_get_child (GTK_BIN (ws_bar_button (bar, index)))));
 }
 
-/* The CSS of caramos-workspaces.c in short: a dot in use is longer. */
-static const char TEST_CSS[] =
-  "#caramos-workspaces button { padding: 0 3px; border: none; min-width: 0; min-height: 0; }"
-  "#caramos-workspaces.caramos-ws-dots .caramos-ws-mark { min-width: 8px; min-height: 8px; font-size: 1px; }"
-  "#caramos-workspaces.caramos-ws-dots button:checked .caramos-ws-mark { min-width: 20px; }";
+/* A theme, as CaramOS Looks' gtk.css: its button rules must not reach the item, its rules for the item win over the
+ * item's own CSS (ws_bar_style_load, at the fallback priority). */
+static const char THEME_CSS[] =
+  "button { padding: 20px; background-color: #0000ff; min-width: 60px; }"
+  "#caramos-workspaces.caramos-ws-numbers .caramos-ws:checked .caramos-ws-mark { background-color: #ff0000; }"
+  "#caramos-workspaces.caramos-ws-dots .caramos-ws:checked .caramos-ws-mark { min-width: 30px; }";
 
 /* Four workspaces, the second in use, the third with windows: one button each, the one in use :checked and wider
  * (dots), the empty ones marked; numbers and names; fewer workspaces; a click and the wheel. */
@@ -140,10 +141,7 @@ test_bar (void)
       g_test_skip ("no display");
       return;
     }
-  provider = gtk_css_provider_new ();
-  gtk_css_provider_load_from_data (provider, TEST_CSS, -1, NULL);
-  gtk_style_context_add_provider_for_screen (gdk_screen_get_default (), GTK_STYLE_PROVIDER (provider),
-                                             GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+  ws_bar_style_load (gdk_screen_get_default ());
   window = gtk_window_new (GTK_WINDOW_TOPLEVEL);
   bar = ws_bar_new (on_activate, NULL);
   widget = ws_bar_widget (bar);
@@ -177,12 +175,33 @@ test_bar (void)
   gtk_widget_get_allocation (ws_bar_button (bar, 0), &other);
   g_assert_cmpint (other.width, ==, 14);
   g_assert_cmpint (used.width, ==, 26);
+  g_assert_cmpstr (gtk_widget_path_iter_get_object_name (gtk_widget_get_path (ws_bar_button (bar, 0)), -1), ==,
+                   "caramos-ws-button");
+
+  /* Under a theme: the theme's button rules change nothing, its rule for the dot in use wins. */
+  provider = gtk_css_provider_new ();
+  gtk_css_provider_load_from_data (provider, THEME_CSS, -1, NULL);
+  gtk_style_context_add_provider_for_screen (gdk_screen_get_default (), GTK_STYLE_PROVIDER (provider),
+                                             GTK_STYLE_PROVIDER_PRIORITY_THEME);
+  g_assert_true (WAIT (gtk_widget_get_allocated_width (ws_bar_button (bar, 1)) == 36));
+  g_assert_cmpint (gtk_widget_get_allocated_width (ws_bar_button (bar, 0)), ==, 14);
 
   ws_bar_set_style (bar, WS_STYLE_NUMBERS);
   g_assert_true (has_class (widget, "caramos-ws-numbers"));
   g_assert_false (has_class (widget, "caramos-ws-dots"));
   g_assert_cmpstr (mark_text (bar, 0), ==, "1");
   g_assert_cmpstr (mark_text (bar, 3), ==, "4");
+  {
+    GdkRGBA *pill = NULL;
+
+    GtkWidget *mark = gtk_bin_get_child (GTK_BIN (ws_bar_button (bar, 1)));
+
+    gtk_style_context_get (gtk_widget_get_style_context (mark), gtk_widget_get_state_flags (mark), "background-color",
+                           &pill, NULL);
+    g_assert_cmpfloat (pill->red, ==, 1);
+    g_assert_cmpfloat (pill->blue, ==, 0);
+    gdk_rgba_free (pill);
+  }
   ws_bar_set_style (bar, WS_STYLE_NAMES);
   g_assert_cmpstr (mark_text (bar, 2), ==, "Thư từ");
   g_assert_cmpstr (mark_text (bar, 3), ==, "4");

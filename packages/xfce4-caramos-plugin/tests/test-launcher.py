@@ -80,18 +80,25 @@ class LauncherButtonCssTests(unittest.TestCase):
 
 
 class WorkspacesCssTests(unittest.TestCase):
-    """The workspaces' CSS (caramos-workspaces.c) applies to the whole panel at the application's priority: it may only
-    touch the workspaces item."""
+    """The workspaces' CSS (workspaces/ws-bar.c) applies to the whole panel: it may only touch the workspaces item, and
+    sits at GTK's fallback priority, below the theme (CaramOS Looks overrides it)."""
 
     def test_only_the_workspaces(self):
-        source = (ROOT / "src" / "caramos-workspaces.c").read_text(encoding="utf-8")
-        block = re.search(r"WS_CSS\[\] =\s*((?:\s*\"[^\n]*\"\n?)+);", source)
-        self.assertIsNotNone(block)
-        css = "".join(re.findall(r'"((?:[^"\\]|\\.)*)"', block.group(1)))
-        found = selectors(css)
+        source = (ROOT / "src" / "workspaces" / "ws-bar.c").read_text(encoding="utf-8")
+        self.assertIn("GTK_STYLE_PROVIDER_PRIORITY_FALLBACK", source)
+        found = []
+        for name in ("WS_CSS", "WS_LAYOUT_CSS"):
+            block = re.search(name + r"\[\] =\s*((?:\s*\"[^\n]*\"\n?)+);", source)
+            self.assertIsNotNone(block, name)
+            css = "".join(re.findall(r'"((?:[^"\\]|\\.)*)"', block.group(1)))
+            found += selectors(css)
+            if name == "WS_LAYOUT_CSS":  # above the theme: the padding only, the rest is Looks'
+                for prop in re.findall(r"([\w-]+)\s*:", re.sub(r"[^{]*\{([^}]*)\}", r"\1;", css)):
+                    self.assertIn(prop, ("padding", "outline-style"), prop)
         self.assertTrue(found)
         for selector in found:
             self.assertRegex(selector, r"^#caramos-workspaces(\.caramos-ws-[a-z]+)?( |$)", selector)
+            self.assertNotRegex(selector, r"(^| )button", selector)  # the buttons are caramos-ws-button nodes
 
     def test_desktop_file(self):
         text = (ROOT / "src" / "caramos-workspaces.desktop").read_text(encoding="utf-8")

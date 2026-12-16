@@ -10,10 +10,12 @@
  * The widgets, for CaramOS Looks' CSS:
  *   #caramos-workspaces            the item (a GtkEventBox), with the class of the style (ws_style_class)
  *     box
- *       button.caramos-ws          one a workspace, as tall as the panel; :checked and .caramos-ws-active for the
+ *       caramos-ws-button.caramos-ws  one a workspace (a GtkButton, but no button node: the theme's button rules
+ *                                  do not reach it), as tall as the panel; :checked and .caramos-ws-active for the
  *                                  one in use, .caramos-ws-empty for one with no window
  *         label.caramos-ws-mark    the dot or the pill: empty for a dot, the number or the name otherwise
- * The buttons are not all as wide (unlike Xfce's pager): the dot in use can be longer.
+ * The buttons are not all as wide (unlike Xfce's pager): the dot in use can be longer. The item's own CSS is at
+ * GTK's fallback priority (ws_bar_style_load): CaramOS Looks' rules, in the theme, override any of it but the padding.
  */
 
 #ifndef WS_BAR_H
@@ -35,6 +37,10 @@ WsBar *ws_bar_new (WsBarActivate activate, gpointer data);
 void ws_bar_free (WsBar *bar);
 
 GtkWidget *ws_bar_widget (WsBar *bar);
+
+/* The item's default look for SCREEN, once: at GTK_STYLE_PROVIDER_PRIORITY_FALLBACK, but the padding at the application's
+ * priority (themes reset it on every node). */
+void ws_bar_style_load (GdkScreen *screen);
 
 void ws_bar_set_style (WsBar *bar, WsStyle style);
 void ws_bar_set_orientation (WsBar *bar, GtkOrientation orientation);

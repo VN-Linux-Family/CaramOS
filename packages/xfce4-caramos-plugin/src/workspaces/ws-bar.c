@@ -22,6 +22,84 @@ struct _WsBar
   gpointer data;
 };
 
+/* Every selector starts with #caramos-workspaces (tests/test-launcher.py): the sheets are the whole panel's.
+ *
+ * WS_CSS is the look, at GTK's fallback priority, below the theme: CaramOS Looks' gtk.css (in the theme) overrides any
+ * of it. The buttons are caramos-ws-button nodes (WsButton), not button ones, so the theme's button rules (a panel
+ * button's background, border, :checked colour) never reach them. Dots as Cinnamon's switcher in the CaramOS looks:
+ * 8 px, 6 px apart, the one in use 20 px long and filled; numbers and names in small pills, the one in use in the
+ * theme's selection colours.
+ *
+ * WS_LAYOUT_CSS is the padding only, at the application's priority: GTK themes reset it on every node
+ * (Adwaita's `* { padding: 0; outline... }`, and the themes made from it), which a fallback rule cannot beat. */
+static const char WS_CSS[] =
+  "#caramos-workspaces .caramos-ws { background-color: transparent; background-image: none; border: none; "
+  "box-shadow: none; margin: 0; min-width: 0; min-height: 0; }"
+  "#caramos-workspaces .caramos-ws-mark { margin: 0; border-radius: 999px; }"
+  "#caramos-workspaces.caramos-ws-dots .caramos-ws-mark { min-width: 8px; min-height: 8px; font-size: 1px; "
+  "background-color: alpha(currentColor, 0.35); }"
+  "#caramos-workspaces.caramos-ws-dots .caramos-ws:hover .caramos-ws-mark { background-color: alpha(currentColor, 0.55); }"
+  "#caramos-workspaces.caramos-ws-dots .caramos-ws:checked .caramos-ws-mark { min-width: 20px; "
+  "background-color: currentColor; }"
+  "#caramos-workspaces.caramos-ws-numbers .caramos-ws-mark, #caramos-workspaces.caramos-ws-names .caramos-ws-mark { "
+  "font-size: 0.85em; background-color: alpha(currentColor, 0.08); }"
+  "#caramos-workspaces.caramos-ws-numbers .caramos-ws:hover .caramos-ws-mark, "
+  "#caramos-workspaces.caramos-ws-names .caramos-ws:hover .caramos-ws-mark { background-color: alpha(currentColor, 0.16); }"
+  "#caramos-workspaces.caramos-ws-numbers .caramos-ws:checked .caramos-ws-mark, "
+  "#caramos-workspaces.caramos-ws-names .caramos-ws:checked .caramos-ws-mark { "
+  "background-color: @theme_selected_bg_color; color: @theme_selected_fg_color; }";
+
+static const char WS_LAYOUT_CSS[] =
+  "#caramos-workspaces .caramos-ws { padding: 0 3px; outline-style: none; }"
+  "#caramos-workspaces .caramos-ws-mark { padding: 0; }"
+  "#caramos-workspaces.caramos-ws-numbers .caramos-ws, #caramos-workspaces.caramos-ws-names .caramos-ws { padding: 0 2px; }"
+  "#caramos-workspaces.caramos-ws-numbers .caramos-ws-mark, #caramos-workspaces.caramos-ws-names .caramos-ws-mark { "
+  "padding: 2px 8px; }";
+
+/* A workspace's button: a GtkButton, caramos-ws-button for CSS (see WS_CSS). */
+typedef struct
+{
+  GtkButton parent_instance;
+} WsButton;
+
+typedef struct
+{
+  GtkButtonClass parent_class;
+} WsButtonClass;
+
+G_DEFINE_TYPE (WsButton, ws_button, GTK_TYPE_BUTTON)
+
+static void
+ws_button_class_init (WsButtonClass *klass)
+{
+  gtk_widget_class_set_css_name (GTK_WIDGET_CLASS (klass), "caramos-ws-button");
+}
+
+static void
+ws_button_init (WsButton *button)
+{
+}
+
+void
+ws_bar_style_load (GdkScreen *screen)
+{
+  static gboolean loaded;
+  g_autoptr (GtkCssProvider) provider = NULL;
+
+  if (loaded || screen == NULL)
+    return;
+  loaded = TRUE;
+  provider = gtk_css_provider_new ();
+  gtk_css_provider_load_from_data (provider, WS_CSS, -1, NULL);
+  gtk_style_context_add_provider_for_screen (screen, GTK_STYLE_PROVIDER (provider),
+                                             GTK_STYLE_PROVIDER_PRIORITY_FALLBACK);
+  g_clear_object (&provider);
+  provider = gtk_css_provider_new ();
+  gtk_css_provider_load_from_data (provider, WS_LAYOUT_CSS, -1, NULL);
+  gtk_style_context_add_provider_for_screen (screen, GTK_STYLE_PROVIDER (provider),
+                                             GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+}
+
 static void
 on_clicked (GtkButton *button, WsBar *bar)
 {
@@ -69,7 +147,7 @@ on_scroll (GtkWidget *widget, GdkEventScroll *event, WsBar *bar)
 static GtkWidget *
 button_new (WsBar *bar, guint index)
 {
-  GtkWidget *button = gtk_button_new ();
+  GtkWidget *button = g_object_new (ws_button_get_type (), NULL);
   GtkWidget *label = gtk_label_new (NULL);
 
   gtk_widget_set_can_focus (button, FALSE);

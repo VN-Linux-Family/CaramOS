@@ -13,6 +13,30 @@ Plugin thanh tác vụ Xfce của CaramOS, đóng gói cho PPA. Trên CaramOS Xf
   CaramOS Looks);
 - `caramos-workspaces`: các không gian làm việc dạng chấm, số hay tên, như trên Cinnamon.
 
+### CSS: mặc định ở FALLBACK, Looks đè ở THEME
+
+CSS của CaramOS Looks trên Xfce nằm trong `gtk.css` của theme nó sinh ra (`caramos-look-a`, `caramos-look-b`), nên chạy
+ở mức ưu tiên THEME (200). Ở GTK 3, mức ưu tiên thắng độ cụ thể của selector. Vì vậy, từ bản 2.17.0 (cờ
+`css-fallback`), quy tắc cho các mục mới trên thanh là:
+
+- **Vẻ mặc định (màu, nền, cỡ, độ đậm, bo góc) nạp ở FALLBACK (1)**, dưới theme. Mọi luật của Looks đè được, dù
+  selector của Looks đơn giản hơn. Gồm: CSS của `caramos-workspaces` (`src/workspaces/ws-bar.c`) và `data/panel.css`
+  (ô "Hôm nay", cỡ hình trăng, phông giờ của `caramos-clock` đứng riêng).
+- Luật `button` hay `label` của theme cũng thắng FALLBACK. Nên nút nào cần giữ vẻ riêng thì không phải nút `button`
+  trong CSS: nút của `caramos-workspaces` là `caramos-ws-button`, nút "Hôm nay" là `caramos-today-button`. Chúng vẫn
+  là `GtkButton`, có `:hover`, `:active`, `:checked` như cũ. Nhãn thì vẫn là `label`: theme làm từ Mint-Y (như
+  Cinnamon-Delight) có `.xfce4-panel.panel label { font-weight: normal; }`, nên nhãn trên thanh không đậm trừ khi Looks
+  đặt `font-weight`.
+- Chỉ giữ ở mức cao hơn theme (ứng dụng, 600) những gì theme không được đổi, hay không thể nằm dưới theme:
+  - `padding` (và `outline-style`): theme GTK đặt lại nó cho mọi nút (`* { padding: 0; ... }` của Adwaita và các theme
+    làm từ nó), luật FALLBACK không thắng được. Muốn to hơn, Looks dùng `min-width`, `min-height` hay `margin`;
+  - phông giờ của đồng hồ trong Control Center (CaramOS cổ điển, phải giữ y như cũ);
+  - độ đậm của `caramos-appname`, vì là thuộc tính `bold`: Looks ghi `bold` = `false` thì không còn luật nào và CSS
+    của Looks đặt độ đậm nào cũng được;
+  - `style.css` và `reset.css` của bảng Control Center (cửa sổ riêng), luật bỏ nền của nút trạng thái khi chia viên
+    (`status-2`, để nền của theme không lộ quanh các viên), nút Start (`caramos-launcher`, nền và bo tròn), và bảng
+    ứng dụng (`launcher.css`, USER + 1, đổi bằng thuộc tính của `launcher-2`).
+
 ## Bảng ứng dụng (caramos-launcher)
 
 Viết bằng C và GTK 3 (`src/launcher/`, dựng thành `libcaramos-launcher.so`), chạy trong thanh tác vụ như Control
@@ -235,7 +259,7 @@ tính GObject của `CcIndicator`, nối bằng `xfconf_g_property_bind` (`src/c
   hiện sau nó.
 - Mở bảng Control Center là đã đọc hết thông báo (`MarkAllRead`), khi nút đang đếm: bảng chưa có danh sách thông báo.
   Cửa sổ nổi (`notify-summary`) là một thẻ nhỏ như bảng, không giữ chuột và bàn phím; bấm vào thì mở bảng.
-- Tệp `/usr/share/xfce4-caramos-plugin/features` liệt kê các tính năng (`status-1`, `clock-1`, `launcher-1`, `appname-1`, `clock-2`, `status-2`, `launcher-sidebar-fix`, `cc-tiles`, `today-1`, `launcher-2`, `today-2`, `workspaces-1`, `launchpad-1`, `launcher-3`...), để CaramOS Looks biết bản này
+- Tệp `/usr/share/xfce4-caramos-plugin/features` liệt kê các tính năng (`status-1`, `clock-1`, `launcher-1`, `appname-1`, `clock-2`, `status-2`, `launcher-sidebar-fix`, `cc-tiles`, `today-1`, `launcher-2`, `today-2`, `workspaces-1`, `launchpad-1`, `launcher-3`, `css-fallback`...), để CaramOS Looks biết bản này
   nhận được gì.
 
 ### Nút trạng thái thành nhiều viên (`status-2`)
@@ -297,7 +321,10 @@ Từ bản 2.4.0, đồng hồ của plugin nhận ba thiết lập, cùng chỗ
   `caramos-cc-clock-has-lunar`, để CSS nối hai ô thành một ô (bỏ bo góc ở chỗ nối).
 - Đổi `clock-format` thì nút đổi rộng ngay, không giữ bề rộng cũ (máy ảo 1366x768: chữ mặc định của giao diện cũ
   187 px, `%a %-d thg %-m %H:%M` 138–141 px).
-- Plugin không tô màu hay đổi phông: CaramOS Looks dùng CSS trên `#clock-button label`.
+- Plugin không tô màu: CaramOS Looks dùng CSS trên `#clock-button label`. Phông của giờ (Be Vietnam Pro, đậm, 10pt)
+  của đồng hồ trong Control Center ở mức ứng dụng (`style.css`, CaramOS cổ điển); của `caramos-clock` đứng riêng thì ở
+  FALLBACK (`data/panel.css`), Looks đổi được, và Looks phải tự đặt `font-weight: bold` nếu muốn giờ đậm dưới theme
+  làm từ Mint-Y.
 
 ### Đồng hồ đứng riêng (`caramos-clock`, `clock-2`)
 
@@ -325,15 +352,17 @@ caramos-looks và giống applet `caramos-today@caramos` trên Cinnamon. Như `c
 của Control Center (`caramos-today.desktop`, `src/control-center/cc-today.c`). Plugin không cố định id: CaramOS Looks
 tự chọn id khi thêm nó vào thanh.
 
-- Nút `#caramos-today` (lớp `caramos-cc-today`) có:
-  - hình trăng `#caramos-today-moon`, 22 px, vẽ bằng cairo theo ngày âm;
+- Nút `#caramos-today` (lớp `caramos-cc-today`; từ bản 2.17.0 là nút `caramos-today-button` trong CSS, không phải
+  `button`) có:
+  - hình trăng `#caramos-today-moon`, 22 px (`min-width`, `min-height` trong `data/panel.css`, Looks đổi được), vẽ
+    bằng cairo theo ngày âm, màu cố định như applet Cinnamon;
   - cách 9 px là hai dòng: `#caramos-today-day` ("Thứ Tư, 16/12", 9pt) và `#caramos-today-lunar` ("8/11 âm lịch",
     "Mùng 1 tháng Giêng", "Rằm tháng Chạp", 8.5pt).
   - Phiên tiếng Việt viết tiếng Việt, ngôn ngữ khác viết tiếng Anh ("Wednesday, 16 Dec", "Lunar month 11, day 8").
   - Plugin không tô màu chữ: CaramOS Looks đặt màu bằng CSS.
 - Trỏ chuột vào thì hiện ngày âm đầy đủ. Bấm vào thì mở lịch có ngày âm neo vào nút, bấm lần nữa thì đóng. Lịch đang mở
   thì nút ở trạng thái `:checked`. Khi trỏ chuột và khi lịch mở, nút có một mảng tròn nhạt như nút Start
-  (`style.css`); CaramOS Looks đổi được bằng CSS.
+  (`data/panel.css`, ở FALLBACK); CaramOS Looks đổi được nền, cỡ chữ, độ đậm và cỡ hình trăng bằng CSS.
 - Thiết lập dưới `/plugins/plugin-<id>/` của chính plugin này:
 
   | Thuộc tính | Kiểu | Giá trị | Mặc định |
@@ -360,8 +389,9 @@ cửa sổ đang dùng bằng `libwnck-3` (`src/appname/an-watch.c`), không h�
 - Bấm chuột trái mở menu của plugin, như chuột phải.
 - Thuộc tính `bold` (bool, mặc định `true`) dưới `/plugins/plugin-<id>/`: chữ đậm, lớp `caramos-appname-bold`. Đổi là
   có tác dụng ngay; xóa thuộc tính thì về chữ đậm.
-- Tên widget `caramos-appname`, nhãn bên trong là `label`. Plugin chỉ đặt độ đậm (ưu tiên ứng dụng, dưới CSS người
-  dùng); màu và phông do CSS của CaramOS Looks quyết định, `data/style.css` không có gì cho plugin này.
+- Tên widget `caramos-appname`, nhãn bên trong là `label`. Plugin chỉ đặt độ đậm khi `bold` = `true` (mức ứng dụng,
+  vì theme làm từ Mint-Y làm mọi nhãn trên thanh thành chữ thường); với `bold` = `false`, màu, phông và độ đậm hoàn
+  toàn do CSS của CaramOS Looks quyết định. `data/style.css` không có gì cho plugin này.
 - Chữ "Màn hình nền" nằm trong `po/vi.po` của gói này (domain `caramos-launcher`), như chữ của launcher.
 
 ## Không gian làm việc (`caramos-workspaces`, `workspaces-1`)
@@ -379,12 +409,15 @@ theo dõi các không gian bằng `libwnck-3` (`src/workspaces/ws-watch.c`), kh�
   "Không gian làm việc N".
 - Widget cho CSS của CaramOS Looks:
   - `#caramos-workspaces`: cả mục, có lớp `caramos-ws-dots`, `caramos-ws-numbers` hay `caramos-ws-names`;
-  - `button.caramos-ws`: mỗi không gian một nút, cao bằng thanh; nút đang dùng có `:checked` và lớp
+  - `caramos-ws-button.caramos-ws` (từ bản 2.17.0; trước đó `button.caramos-ws`): mỗi không gian một nút, cao bằng
+    thanh; nút đang dùng có `:checked` và lớp
     `caramos-ws-active`; không gian chưa có cửa sổ có lớp `caramos-ws-empty` (cửa sổ ở mọi không gian, màn hình
     nền và thanh tác vụ không tính), để làm mờ (`workspace_empty`);
   - `label.caramos-ws-mark` trong nút: chấm (nhãn trống), hay viên số, viên tên.
-- CSS của plugin nằm trong `src/caramos-workspaces.c`, ưu tiên ứng dụng, chỉ có selector bắt đầu bằng
-  `#caramos-workspaces`; `gtk.css` của CaramOS Looks (ưu tiên người dùng) đè lên được. Chấm theo màu chữ của thanh
+- CSS của plugin nằm trong `src/workspaces/ws-bar.c`, chỉ có selector bắt đầu bằng `#caramos-workspaces`. Từ bản 2.17.0
+  nó ở FALLBACK (trước đó ở mức ứng dụng, nên `gtk.css` của CaramOS Looks không đè được, ví dụ viên đang dùng luôn màu
+  chọn của theme). Nay mọi luật của Looks đè được: màu, cỡ chấm, nền viên, bo góc, cỡ chữ. Riêng `padding` của nút và
+  của viên ở mức ứng dụng (xem "CSS: mặc định ở FALLBACK"). Luật `button` của theme không chạm tới nút. Chấm theo màu chữ của thanh
   (`currentColor`, 35 %, chấm đang dùng đậm); viên đang dùng của số và tên theo màu chọn của theme.
 - Thanh dọc thì các nút xếp dọc.
 - Chữ "Không gian làm việc N" nằm trong `po/vi.po` (domain `caramos-launcher`).

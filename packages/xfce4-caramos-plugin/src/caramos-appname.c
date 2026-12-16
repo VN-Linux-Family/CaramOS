@@ -61,7 +61,9 @@ stay_loaded (void)
     }
 }
 
-/* The weight only, under CaramOS Looks' CSS (application priority): bold is the default of the macOS look. */
+/* The weight only (bold is the default of the macOS look), at the application's priority: themes made from Mint-Y make
+ * every panel label normal (`.xfce4-panel.panel label`), which a rule below them could not undo. The weight is the
+ * `bold` setting's: with bold = false there is no rule, and CaramOS Looks' CSS (in the theme) sets any weight. */
 static void
 style_load (GtkWidget *widget)
 {

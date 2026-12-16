@@ -15,7 +15,8 @@
  *
  * Setting, under the plugin's xfconf base (/plugins/plugin-N in xfce4-panel):
  *   style  string  dots (default) | numbers | names; another value is dots. Followed at once.
- * The look is CSS (ws-bar.h has the widgets): this file's at the application's priority, CaramOS Looks' gtk.css above it.
+ * The look is CSS (ws-bar.h has the widgets): the item's own at GTK's fallback priority (ws_bar_style_load), so the
+ * theme, and CaramOS Looks' gtk.css in it, override any of it.
  */
 
 #define _GNU_SOURCE /* dladdr */
@@ -29,27 +30,6 @@
 #include "workspaces/ws-bar.h"
 #include "workspaces/ws-i18n.h"
 #include "workspaces/ws-watch.h"
-
-/* Every selector starts with #caramos-workspaces (tests/test-launcher.py): the sheet is the whole panel's. Dots as
- * Cinnamon's switcher in the CaramOS looks: 8 px, 6 px apart, the one in use 20 px long and filled; numbers and
- * names in small pills, the one in use in the theme's selection colours. */
-static const char WS_CSS[] =
-  "#caramos-workspaces button { background-color: transparent; background-image: none; border: none; "
-  "box-shadow: none; outline: none; margin: 0; padding: 0 3px; min-width: 0; min-height: 0; }"
-  "#caramos-workspaces .caramos-ws-mark { margin: 0; padding: 0; border-radius: 999px; }"
-  "#caramos-workspaces.caramos-ws-dots .caramos-ws-mark { min-width: 8px; min-height: 8px; font-size: 1px; "
-  "background-color: alpha(currentColor, 0.35); }"
-  "#caramos-workspaces.caramos-ws-dots button:hover .caramos-ws-mark { background-color: alpha(currentColor, 0.55); }"
-  "#caramos-workspaces.caramos-ws-dots button:checked .caramos-ws-mark { min-width: 20px; "
-  "background-color: currentColor; }"
-  "#caramos-workspaces.caramos-ws-numbers button, #caramos-workspaces.caramos-ws-names button { padding: 0 2px; }"
-  "#caramos-workspaces.caramos-ws-numbers .caramos-ws-mark, #caramos-workspaces.caramos-ws-names .caramos-ws-mark { "
-  "padding: 2px 8px; font-size: 0.85em; background-color: alpha(currentColor, 0.08); }"
-  "#caramos-workspaces.caramos-ws-numbers button:hover .caramos-ws-mark, "
-  "#caramos-workspaces.caramos-ws-names button:hover .caramos-ws-mark { background-color: alpha(currentColor, 0.16); }"
-  "#caramos-workspaces.caramos-ws-numbers button:checked .caramos-ws-mark, "
-  "#caramos-workspaces.caramos-ws-names button:checked .caramos-ws-mark { "
-  "background-color: @theme_selected_bg_color; color: @theme_selected_fg_color; }";
 
 typedef struct
 {
@@ -82,22 +62,6 @@ stay_loaded (void)
       if (module != NULL)
         g_module_make_resident (module);
     }
-}
-
-static void
-style_load (GtkWidget *widget)
-{
-  static gboolean loaded;
-  GtkCssProvider *provider;
-
-  if (loaded)
-    return;
-  loaded = TRUE;
-  provider = gtk_css_provider_new ();
-  gtk_css_provider_load_from_data (provider, WS_CSS, -1, NULL);
-  gtk_style_context_add_provider_for_screen (gtk_widget_get_screen (widget), GTK_STYLE_PROVIDER (provider),
-                                             GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
-  g_object_unref (provider);
 }
 
 static void
@@ -167,7 +131,7 @@ construct (XfcePanelPlugin *plugin)
   w->bar = ws_bar_new (on_activate, w);
   gtk_container_add (GTK_CONTAINER (plugin), ws_bar_widget (w->bar));
   xfce_panel_plugin_add_action_widget (plugin, ws_bar_widget (w->bar));
-  style_load (ws_bar_widget (w->bar));
+  ws_bar_style_load (gtk_widget_get_screen (ws_bar_widget (w->bar)));
   on_mode_changed (plugin, xfce_panel_plugin_get_mode (plugin), w);
 
   w->xfconf = xfconf_init (&error);

@@ -1,3 +1,15 @@
+xfce4-caramos-plugin (2.18.0) UNRELEASED; urgency=medium
+
+  * App name (appname-2): the active window's buttons next to its name,
+    done with libwnck: buttons (none | close | all), buttons-side (left |
+    right), buttons-when (maximised | always), for CaramOS Looks with
+    xfwm4's titleless_maximize. Classes caramos-appname-btn and
+    caramos-appname-close, -min, -max on caramos-appname-button nodes; the
+    theme's symbolic icons. Their look is at the fallback priority
+    (css-fallback), their padding above the theme.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Thu, 17 Dec 2026 00:15:00 +0700
+
 xfce4-caramos-plugin (2.17.0) UNRELEASED; urgency=medium
 
   * Default styling of the new panel items at GTK's fallback priority, so

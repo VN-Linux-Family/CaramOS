@@ -18,13 +18,14 @@
 
 const char *const ln_settings_names[] = { "view", "columns", "icon-size", "place", "size", "show-recent", "groups",
                                           "opacity", "select", "border", "select-color", "font", "layout",
-                                          "pad-columns", "pad-rows", "pad-background", NULL };
+                                          "pad-columns", "pad-rows", "pad-background", "group-icons",
+                                          "start-group", "power-buttons", NULL };
 
 void
 ln_settings_init (LnSettings *s)
 {
   s->style = LN_STYLE_GRID;
-  s->columns = LN_SETTINGS_COLUMNS_DEFAULT;
+  s->columns = 0;
   s->icon_size = -1;
   s->place = LN_PLACE_CORNER;
   s->size = LN_SIZE_NORMAL;
@@ -39,6 +40,9 @@ ln_settings_init (LnSettings *s)
   s->pad_columns = LN_SETTINGS_PAD_COLUMNS_DEFAULT;
   s->pad_rows = LN_SETTINGS_PAD_ROWS_DEFAULT;
   s->pad_background[0] = '\0';
+  s->group_icons = FALSE;
+  s->start_group = LN_START_RECENT;
+  s->power_buttons = FALSE;
 }
 
 /* "#rrggbb" (either case), as CaramOS Looks writes it. */
@@ -116,15 +120,16 @@ ln_settings_set (LnSettings *s, const char *name, const GValue *value)
   static const char *const selects[] = { "fill", "outline", NULL };
   static const char *const borders[] = { "hairline", "none", "accent", NULL };
   static const char *const modes[] = { "panel", "launchpad", NULL };
+  static const char *const starts[] = { "recent", "all", NULL };
   LnSettings before = *s;
 
   if (g_strcmp0 (name, "view") == 0)
     s->style = word (value, styles);
   else if (g_strcmp0 (name, "columns") == 0)
     {
-      gint64 n = number (value, LN_SETTINGS_COLUMNS_DEFAULT);
+      gint64 n = number (value, 0);
 
-      s->columns = n >= 1 && n <= 8 ? (guint) n : LN_SETTINGS_COLUMNS_DEFAULT;
+      s->columns = n >= 1 && n <= 8 ? (guint) n : 0;
     }
   else if (g_strcmp0 (name, "icon-size") == 0)
     {
@@ -182,9 +187,23 @@ ln_settings_set (LnSettings *s, const char *name, const GValue *value)
 
       g_strlcpy (s->pad_background, is_path (text) ? text : "", sizeof s->pad_background);
     }
+  else if (g_strcmp0 (name, "group-icons") == 0)
+    s->group_icons = value != NULL && G_VALUE_HOLDS_BOOLEAN (value) && g_value_get_boolean (value);
+  else if (g_strcmp0 (name, "start-group") == 0)
+    s->start_group = word (value, starts);
+  else if (g_strcmp0 (name, "power-buttons") == 0)
+    s->power_buttons = value != NULL && G_VALUE_HOLDS_BOOLEAN (value) && g_value_get_boolean (value);
   else
     return FALSE;
   return !ln_settings_equal (&before, s);
+}
+
+guint
+ln_settings_columns (const LnSettings *s)
+{
+  if (s->columns != 0)
+    return s->columns;
+  return s->style == LN_STYLE_LIST ? LN_SETTINGS_LIST_COLUMNS_DEFAULT : LN_SETTINGS_COLUMNS_DEFAULT;
 }
 
 int
@@ -203,7 +222,8 @@ ln_settings_equal (const LnSettings *a, const LnSettings *b)
          && a->opacity == b->opacity && a->select == b->select && a->border == b->border
          && strcmp (a->select_color, b->select_color) == 0 && strcmp (a->font, b->font) == 0 && a->mode == b->mode
          && a->pad_columns == b->pad_columns && a->pad_rows == b->pad_rows
-         && strcmp (a->pad_background, b->pad_background) == 0;
+         && strcmp (a->pad_background, b->pad_background) == 0 && !a->group_icons == !b->group_icons
+         && a->start_group == b->start_group && !a->power_buttons == !b->power_buttons;
 }
 
 char *
@@ -263,7 +283,7 @@ ln_layout_compute (const LnSettings *s, const GdkRectangle *geometry, const GdkR
       layout->y = at_top ? free_top + LN_GAP : free_bottom - LN_GAP - layout->height;
     }
 
-  layout->columns = (int) s->columns;
+  layout->columns = (int) ln_settings_columns (s);
   layout->icon = ln_settings_icon_size (s);
   /* The cells follow the setting, not the screen: a bubble cut down to a small screen scrolls, as in 2.1.0. */
   content = (int) lround (LN_WIDTH * scale) - (s->groups == LN_GROUPS_SIDEBAR ? LN_SIDEBAR_WIDTH : 0) - LN_GRID_INSET;
@@ -287,17 +307,19 @@ group_free (gpointer data)
 
   g_free (folder->id);
   g_free (folder->name);
+  g_free (folder->icon);
   g_ptr_array_unref (folder->apps);
   g_free (folder);
 }
 
 static LnFolder *
-group_new (const char *id, const char *name, GPtrArray *apps)
+group_new (const char *id, const char *name, const char *icon, GPtrArray *apps)
 {
   LnFolder *group = g_new0 (LnFolder, 1);
 
   group->id = g_strdup (id);
   group->name = g_strdup (name);
+  group->icon = g_strdup (icon);
   group->apps = g_ptr_array_new ();
   g_ptr_array_extend (group->apps, apps, NULL, NULL);
   return group;
@@ -313,14 +335,14 @@ ln_groups_arrange (LnModel *model, LnGroups groups)
   if (groups == LN_GROUPS_FLAT)
     {
       if (model->apps->len > 0)
-        g_ptr_array_add (result, group_new ("all", "", model->apps));
+        g_ptr_array_add (result, group_new ("all", "", NULL, model->apps));
       return result;
     }
   for (guint i = 0; i < model->folders->len; i++)
     {
       LnFolder *folder = model->folders->pdata[i];
 
-      g_ptr_array_add (result, group_new (folder->id, folder->name, folder->apps));
+      g_ptr_array_add (result, group_new (folder->id, folder->name, folder->icon, folder->apps));
     }
   return result;
 }

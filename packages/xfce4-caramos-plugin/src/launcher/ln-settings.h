@@ -65,13 +65,19 @@ typedef enum
   LN_MODE_LAUNCHPAD, /* layout = launchpad: the full-screen grid of Cinnamon's Launchpad (launchpad-1, ln-pad.c) */
 } LnMode;
 
+typedef enum
+{
+  LN_START_RECENT, /* start-group = recent: the sidebar opens on "Mở gần đây" (or its first group without it) */
+  LN_START_ALL,    /* start-group = all: an "All applications" group heads the sidebar and is the one it opens on */
+} LnStart;
+
 #define LN_SETTINGS_FONT_MAX 64
 #define LN_SETTINGS_PATH_MAX 1024
 
 typedef struct
 {
   LnStyle style;
-  guint columns;   /* 1-8; 5 */
+  guint columns;   /* 1-8; 0: not set, 5 in a grid and 1 in a list (ln_settings_columns) */
   int icon_size;   /* 16, 24, 32, 48, 64, or 0 (no icon, list only); -1: the style's own (48 grid, 24 list) */
   LnPlace place;
   LnSize size;
@@ -89,9 +95,14 @@ typedef struct
   guint pad_rows;    /* 3-6; 5 */
   char pad_background[LN_SETTINGS_PATH_MAX]; /* an absolute path: CaramOS Looks' blurred and dimmed wallpaper; "": the
                                               * launchpad finds one (ln-pad.c) */
+  /* launcher-3 (groups = sidebar, as Cinnamon's Cinnamenu) */
+  gboolean group_icons;   /* the groups' icons (their .directory files') before their names; FALSE */
+  LnStart start_group;
+  gboolean power_buttons; /* a row of Shut down, Log out and Lock under the apps; FALSE */
 } LnSettings;
 
-#define LN_SETTINGS_COLUMNS_DEFAULT 5
+#define LN_SETTINGS_COLUMNS_DEFAULT 5      /* a grid's */
+#define LN_SETTINGS_LIST_COLUMNS_DEFAULT 1 /* a list's: one line an app across the bubble (launcher-3) */
 #define LN_SETTINGS_OPACITY_DEFAULT 100
 #define LN_SETTINGS_PAD_COLUMNS_DEFAULT 7
 #define LN_SETTINGS_PAD_ROWS_DEFAULT 5
@@ -105,6 +116,9 @@ void ln_settings_init (LnSettings *settings);
 /* NAME (a name of ln_settings_names) set to VALUE, or back to its default when VALUE is NULL or out of range.
  * TRUE when the settings changed; FALSE for another name. */
 gboolean ln_settings_set (LnSettings *settings, const char *name, const GValue *value);
+
+/* The columns of the launcher's grids: the setting, or 5 in a grid and 1 in a list when it is not set. */
+guint ln_settings_columns (const LnSettings *settings);
 
 /* The icon size the launcher draws: the setting, or the style's own (48 grid, 24 list); 0 only in a list. */
 int ln_settings_icon_size (const LnSettings *settings);

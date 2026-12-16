@@ -247,6 +247,51 @@ window.caramos-ln-window {
   background-color: #244331;
 }
 
+/* group-icons (launcher-3): the group's icon before its name. */
+.caramos-ln-window .caramos-ln-group-box {
+  padding: 0;
+}
+
+/* power-buttons (launcher-3): Tắt máy, Đăng xuất, Khóa under the apps, under a line as the search box's. */
+.caramos-ln-window .caramos-ln-power-line {
+  margin: 0;
+}
+
+.caramos-ln-window .caramos-ln-power {
+  padding: 6px 12px 8px 12px;
+}
+
+.caramos-ln-window button.caramos-ln-power-button {
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 12px;
+  font-size: 9.5pt;
+}
+
+.caramos-ln-window button.caramos-ln-power-button:hover {
+  background-color: rgba(0, 0, 0, 0.05);
+}
+
+.caramos-ln-window.dark button.caramos-ln-power-button:hover {
+  background-color: rgba(255, 255, 255, 0.06);
+}
+
+.caramos-ln-window button.caramos-ln-power-yes,
+.caramos-ln-window button.caramos-ln-power-yes:hover {
+  background-color: #d6eadc;
+  font-weight: 600;
+}
+
+.caramos-ln-window.dark button.caramos-ln-power-yes,
+.caramos-ln-window.dark button.caramos-ln-power-yes:hover {
+  background-color: #244331;
+}
+
+.caramos-ln-window .caramos-ln-power-question {
+  padding-left: 12px;
+  font-size: 9.5pt;
+}
+
 /* An opened folder: a round back button and its name. */
 .caramos-ln-window .caramos-ln-head {
   padding: 0 4px 4px 4px;

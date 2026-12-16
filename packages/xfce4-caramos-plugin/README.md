@@ -52,7 +52,7 @@ dùng mặc định, tức bảng như bản 2.4.0:
 | Thuộc tính | Giá trị | Mặc định |
 |---|---|---|
 | `view` | `grid` (lưới biểu tượng), `list` (mỗi ứng dụng một dòng, biểu tượng trước tên) | `grid` |
-| `columns` | 1–8 | 5 |
+| `columns` | 1–8 | 5 ở `grid`, 1 ở `list` (từ 2.16.0) |
 | `icon-size` | 16, 24, 32, 48, 64; 0 (chỉ chữ) khi `list` | 48 ở `grid`, 24 ở `list` |
 | `place` | `corner` (mép trái bảng thẳng mép trái nút Start, cách mép màn hình ít nhất 8 px), `center` (giữa phần màn hình ngoài thanh) | `corner` |
 | `size` | `small` (0,85 lần), `normal` (624 x 656), `large` (1,2 lần); không bao giờ vượt màn hình trừ thanh và 8 px | `normal` |
@@ -61,7 +61,9 @@ dùng mặc định, tức bảng như bản 2.4.0:
 | `opacity` | 60–100 (%), nhân vào độ đặc 0,98 của nền khi có compositor | 100 |
 
 - `grid` + `folders`: như cũ, mỗi nhóm là một thư mục. `list` + `folders`: mỗi nhóm là một dòng tiêu đề
-  (`caramos-ln-title`), ứng dụng của nhóm chảy theo cột bên dưới. Ô rộng (chiều rộng bảng − 36) / `columns`.
+  (`caramos-ln-title`), ứng dụng của nhóm chảy theo cột bên dưới. Ô rộng (chiều rộng bảng − 36) / `columns`. Trước
+  2.16.0, `list` mà không đặt `columns` thì vẫn chia 5 cột, tên bị cắt; nay là một cột, mỗi dòng rộng hết bảng. Đặt
+  `columns` thì vẫn chia đúng số cột đó.
 - `sidebar`: cột nhóm (`caramos-ln-sidebar`, mỗi nút `caramos-ln-group`, nút đang chọn có `selected`), "Mở gần đây"
   đứng đầu. Khi tìm, kết quả là một danh sách phẳng như cũ ở bên phải, không nhóm nào được chọn; bấm một nhóm thì thôi
   tìm.
@@ -94,6 +96,27 @@ tính, cùng chỗ với `launcher-1` (mục 7 của `docs/building-blocks-gap.m
 - `text` và `icon-text` cần `button-title`; tiêu đề rỗng thì nút chỉ có biểu tượng. Chữ là nhãn tên và lớp
   `caramos-launcher-label`, cách hai bên 6 px trong mảng tròn của nút. CaramOS Looks chọn phông và màu cho nó bằng CSS
   (`#caramos-launcher-button .caramos-launcher-label`). Nút có chữ thì rộng theo chữ, cao như cũ.
+
+### Kiểu menu Cinnamon (`launcher-3`)
+
+Từ bản 2.16.0. Kiểu "Menu CaramOS" của CaramOS Looks trên Xfce dùng bảng này với `groups` = `sidebar`, `view` = `grid`,
+`columns` = 4, giống Cinnamenu của Cinnamon. Ba thuộc tính mới, cùng chỗ với `launcher-1`. Không đặt thì bảng như cũ:
+
+| Thuộc tính | Giá trị | Mặc định |
+|---|---|---|
+| `group-icons` | bool: biểu tượng của nhóm (lấy từ tệp `.directory` của nó) đứng trước tên nhóm trong cột nhóm | `false` |
+| `start-group` | `recent` (như cũ: cột mở ở "Mở gần đây", lần sau mở ở nhóm chọn lần trước); `all`: thêm "Tất cả ứng dụng" ở đầu cột, mỗi lần mở bảng đều mở ở nhóm này | `recent` |
+| `power-buttons` | bool: một hàng Tắt máy, Đăng xuất, Khóa ở dưới cùng bảng | `false` |
+
+- Chỉ có tác dụng với `groups` = `sidebar`, trừ `power-buttons` (có ở mọi kiểu).
+- Biểu tượng nhóm 20 px (`caramos-ln-group-icon`, trong `caramos-ln-group-box`). "Tất cả ứng dụng" dùng
+  `applications-other`, "Mở gần đây" dùng `document-open-recent`. Theme thiếu biểu tượng nào thì dùng `folder`.
+- "Tất cả ứng dụng" là mọi ứng dụng theo tên, kể cả các hộp cài đặt.
+- Các nút làm như Whisker: Khóa chạy `xflock4` ngay. Tắt máy (`xfce4-session-logout --halt`) và Đăng xuất
+  (`xfce4-session-logout --logout`) hỏi lại ngay trong hàng đó, như Cinnamon hỏi lại trước khi tắt máy: "Tắt máy bây
+  giờ?" kèm hai nút Hủy và Tắt máy. Esc hay Hủy thì thôi. Bảng đóng trước khi lệnh chạy.
+- CSS: `caramos-ln-power` (hàng, có đường kẻ `caramos-ln-power-line` ở trên), `caramos-ln-power-button`,
+  `caramos-ln-power-yes` (nút xác nhận, tô như ô đang chọn), `caramos-ln-power-question`.
 
 ### Launchpad (`launchpad-1`)
 
@@ -212,7 +235,7 @@ tính GObject của `CcIndicator`, nối bằng `xfconf_g_property_bind` (`src/c
   hiện sau nó.
 - Mở bảng Control Center là đã đọc hết thông báo (`MarkAllRead`), khi nút đang đếm: bảng chưa có danh sách thông báo.
   Cửa sổ nổi (`notify-summary`) là một thẻ nhỏ như bảng, không giữ chuột và bàn phím; bấm vào thì mở bảng.
-- Tệp `/usr/share/xfce4-caramos-plugin/features` liệt kê các tính năng (`status-1`, `clock-1`, `launcher-1`, `appname-1`, `clock-2`, `status-2`, `launcher-sidebar-fix`, `cc-tiles`, `today-1`, `launcher-2`, `today-2`, `workspaces-1`, `launchpad-1`...), để CaramOS Looks biết bản này
+- Tệp `/usr/share/xfce4-caramos-plugin/features` liệt kê các tính năng (`status-1`, `clock-1`, `launcher-1`, `appname-1`, `clock-2`, `status-2`, `launcher-sidebar-fix`, `cc-tiles`, `today-1`, `launcher-2`, `today-2`, `workspaces-1`, `launchpad-1`, `launcher-3`...), để CaramOS Looks biết bản này
   nhận được gì.
 
 ### Nút trạng thái thành nhiều viên (`status-2`)

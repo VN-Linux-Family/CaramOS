@@ -1,3 +1,14 @@
+xfce4-caramos-plugin (2.16.0) UNRELEASED; urgency=medium
+
+  * Launcher (launcher-3), for CaramOS Looks' Cinnamenu style on Xfce:
+    group-icons (the sidebar's groups after their .directory icons),
+    start-group = all ("All applications" heads the sidebar and is shown
+    at every opening), power-buttons (Shut down, Log out and Lock under
+    the apps, as Whisker runs them; the first two ask first).
+  * view = list without columns is one column; columns still splits it.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Wed, 16 Dec 2026 22:00:00 +0700
+
 xfce4-caramos-plugin (2.15.0) UNRELEASED; urgency=medium
 
   * Launchpad (launchpad-1): layout = launchpad under the Start button's

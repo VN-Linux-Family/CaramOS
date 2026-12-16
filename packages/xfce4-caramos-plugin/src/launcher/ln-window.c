@@ -26,6 +26,19 @@
 
 #define RECENT_KEEP 20
 
+/* The sidebar's buttons that are no group of the menu (groups = sidebar). */
+#define GROUP_RECENT -1 /* "Mở gần đây" */
+#define GROUP_ALL -2    /* "Tất cả ứng dụng" (start-group = all, launcher-3) */
+#define GROUP_ICON 20   /* group-icons: the groups' icons */
+
+/* power-buttons (launcher-3): what the buttons of the bottom row run, as Whisker runs them. */
+typedef enum
+{
+  POWER_SHUT_DOWN,
+  POWER_LOG_OUT,
+  POWER_LOCK,
+} Power;
+
 struct _LnWindow
 {
   GtkWidget *window;
@@ -60,8 +73,18 @@ struct _LnWindow
   GPtrArray *groups;     /* ln_groups_arrange: what the home view shows */
   GPtrArray *group_tiles; /* tiles of a list's groups and of flat, a reference each: an app can be in two groups */
   GPtrArray *group_grids; /* the grids of groups_box, in order (borrowed) */
-  GPtrArray *sidebar_buttons; /* "Mở gần đây" (when shown) and the groups, in order (borrowed) */
+  GPtrArray *sidebar_buttons; /* "Tất cả ứng dụng" and "Mở gần đây" (when shown) and the groups, in order (borrowed) */
   int chosen;                 /* the sidebar's chosen button */
+  GPtrArray *all;             /* start-group = all: one group of every app (ln_groups_arrange flat), or NULL */
+
+  /* power-buttons (launcher-3): the row under the apps, and the question before shutting down or logging out. */
+  GtkWidget *power;
+  GtkWidget *power_stack;
+  GtkWidget *power_question;
+  GtkWidget *power_yes;
+  Power power_asked;
+  gboolean (*command_hook) (const char *const *argv, gpointer data);
+  gpointer command_hook_data;
 
   LnModel *model;
   LnView view;
@@ -105,6 +128,9 @@ struct _LnWindow
 };
 
 static void set_view_home (LnWindow *w);
+static void power_ask (LnWindow *w, int power);
+static gboolean power_asking (LnWindow *w);
+static GtkWidget *line_new (const char *extra);
 static GtkWidget *grid_new (void);
 static void reset_content (LnWindow *w);
 static void gone (LnWindow *w);
@@ -478,12 +504,12 @@ sidebar_mode (LnWindow *w)
   return w->settings.groups == LN_GROUPS_SIDEBAR;
 }
 
-/* The sidebar's chosen group: -1 for "Mở gần đây". */
+/* The sidebar's chosen group: GROUP_RECENT for "Mở gần đây", GROUP_ALL for "Tất cả ứng dụng". */
 static int
 chosen_group (LnWindow *w)
 {
   if (w->chosen < 0 || (guint) w->chosen >= w->sidebar_buttons->len)
-    return w->settings.show_recent ? -1 : 0;
+    return w->settings.start_group == LN_START_ALL ? GROUP_ALL : w->settings.show_recent ? GROUP_RECENT : 0;
   return GPOINTER_TO_INT (g_object_get_data (G_OBJECT (w->sidebar_buttons->pdata[w->chosen]), "ln-group")) - 1;
 }
 
@@ -492,7 +518,7 @@ static void
 update_recent_visible (LnWindow *w)
 {
   gboolean shown = w->settings.show_recent && w->recent_key != NULL && w->recent_key[0] != '\0'
-                   && (!sidebar_mode (w) || chosen_group (w) < 0);
+                   && (!sidebar_mode (w) || chosen_group (w) == GROUP_RECENT);
 
   gtk_widget_set_visible (w->recent_box, shown);
 }
@@ -586,7 +612,7 @@ home_rows (LnWindow *w)
     set_class (w->rows->pdata[i], "selected", FALSE);
 }
 
-/* The sidebar's group at INDEX of its buttons: "Mở gần đây", or a group's title and apps. */
+/* The sidebar's group at INDEX of its buttons: "Mở gần đây", every app by name, or a group's title and apps. */
 static void
 choose (LnWindow *w, int index)
 {
@@ -603,6 +629,8 @@ choose (LnWindow *w, int index)
       g_ptr_array_add (one, w->groups->pdata[group]);
       fill_groups (w, one, FALSE);
     }
+  else if (group == GROUP_ALL && w->all != NULL)
+    fill_groups (w, w->all, FALSE);
   else
     clear_groups (w);
   update_recent_visible (w);
@@ -628,12 +656,36 @@ on_group_clicked (GtkButton *button, gpointer user_data)
       }
 }
 
-static void
-sidebar_add (LnWindow *w, const char *name, int group)
+/* A group's icon: ICON when the theme has it (or a file), else a folder. */
+static GtkWidget *
+group_icon_new (const char *icon)
 {
-  GtkWidget *button = styled (gtk_button_new_with_label (name), "caramos-ln-group");
-  GtkWidget *label = gtk_bin_get_child (GTK_BIN (button));
+  if (icon == NULL || (!g_path_is_absolute (icon) && !gtk_icon_theme_has_icon (gtk_icon_theme_get_default (), icon)))
+    icon = "folder";
+  return styled (icon_new (icon, GROUP_ICON), "caramos-ln-group-icon");
+}
 
+/* A button of the sidebar: NAME, after ICON with group-icons (launcher-3). */
+static void
+sidebar_add (LnWindow *w, const char *name, const char *icon, int group)
+{
+  GtkWidget *button, *label;
+
+  if (w->settings.group_icons)
+    {
+      GtkWidget *box = styled (gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 10), "caramos-ln-group-box");
+
+      button = styled (gtk_button_new (), "caramos-ln-group");
+      label = gtk_label_new (name);
+      gtk_box_pack_start (GTK_BOX (box), group_icon_new (icon), FALSE, FALSE, 0);
+      gtk_box_pack_start (GTK_BOX (box), label, TRUE, TRUE, 0);
+      gtk_container_add (GTK_CONTAINER (button), box);
+    }
+  else
+    {
+      button = styled (gtk_button_new_with_label (name), "caramos-ln-group");
+      label = gtk_bin_get_child (GTK_BIN (button));
+    }
   gtk_widget_set_can_focus (button, FALSE);
   gtk_button_set_relief (GTK_BUTTON (button), GTK_RELIEF_NONE);
   if (GTK_IS_LABEL (label))
@@ -671,10 +723,21 @@ build_home (LnWindow *w)
     {
       clear_container (w->sidebar);
       g_ptr_array_set_size (w->sidebar_buttons, 0);
+      /* start-group = all: every app heads the column, as Cinnamon's menu opens on it (launcher-3). */
+      if (w->settings.start_group == LN_START_ALL)
+        {
+          if (w->all == NULL)
+            w->all = ln_groups_arrange (w->model, LN_GROUPS_FLAT);
+          sidebar_add (w, _("All applications"), "applications-other", GROUP_ALL);
+        }
       if (w->settings.show_recent)
-        sidebar_add (w, _("Recently opened"), -1);
+        sidebar_add (w, _("Recently opened"), "document-open-recent", GROUP_RECENT);
       for (guint i = 0; i < w->groups->len; i++)
-        sidebar_add (w, ((LnFolder *) w->groups->pdata[i])->name, (int) i);
+        {
+          LnFolder *group = w->groups->pdata[i];
+
+          sidebar_add (w, group->name, group->icon, (int) i);
+        }
       gtk_widget_show_all (w->sidebar);
     }
   else
@@ -928,7 +991,9 @@ on_key_press (GtkWidget *widget, GdkEventKey *event, gpointer user_data)
   switch (event->keyval)
     {
     case GDK_KEY_Escape:
-      if (gtk_entry_get_text (GTK_ENTRY (w->entry))[0] != '\0' || (w->preedit != NULL && w->preedit[0] != '\0'))
+      if (power_asking (w))
+        power_ask (w, -1);
+      else if (gtk_entry_get_text (GTK_ENTRY (w->entry))[0] != '\0' || (w->preedit != NULL && w->preedit[0] != '\0'))
         clear_search (w);
       else if (w->view == LN_VIEW_FOLDER)
         set_view_home (w);
@@ -1011,6 +1076,146 @@ on_key_press (GtkWidget *widget, GdkEventKey *event, gpointer user_data)
         select_tile (w, next);
     }
   return TRUE;
+}
+
+/* ---- power-buttons (launcher-3) ---- */
+
+/* What POWER runs: Whisker's commands for them. Shutting down and logging out ask first (power_ask), as
+ * Cinnamon's menu does with its own dialog; locking does not. */
+static const char *const *
+power_argv (Power power)
+{
+  static const char *const shut_down[] = { "xfce4-session-logout", "--halt", NULL };
+  static const char *const log_out[] = { "xfce4-session-logout", "--logout", NULL };
+  static const char *const lock[] = { "xflock4", NULL };
+
+  return power == POWER_SHUT_DOWN ? shut_down : power == POWER_LOG_OUT ? log_out : lock;
+}
+
+/* The launcher closes, then POWER runs. */
+static void
+power_run (LnWindow *w, Power power)
+{
+  const char *const *argv = power_argv (power);
+  g_autoptr (GError) error = NULL;
+
+  ln_window_hide (w);
+  if (w->command_hook != NULL && w->command_hook (argv, w->command_hook_data))
+    return;
+  if (!g_spawn_async (NULL, (char **) argv, NULL, G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, &error))
+    g_warning ("launcher: %s: %s", argv[0], error->message);
+}
+
+/* The row asks "Tắt máy?" or "Đăng xuất?" for POWER (shut down or log out), or shows its buttons again (-1). */
+static void
+power_ask (LnWindow *w, int power)
+{
+  if (power != POWER_SHUT_DOWN && power != POWER_LOG_OUT)
+    {
+      gtk_stack_set_visible_child_name (GTK_STACK (w->power_stack), "buttons");
+      return;
+    }
+  w->power_asked = power;
+  gtk_label_set_text (GTK_LABEL (w->power_question),
+                      power == POWER_SHUT_DOWN ? _("Shut down now?") : _("Log out now?"));
+  gtk_button_set_label (GTK_BUTTON (w->power_yes), power == POWER_SHUT_DOWN ? _("Shut down") : _("Log out"));
+  gtk_stack_set_visible_child_name (GTK_STACK (w->power_stack), "question");
+}
+
+static gboolean
+power_asking (LnWindow *w)
+{
+  return w->power != NULL && gtk_widget_get_visible (w->power)
+         && g_strcmp0 (gtk_stack_get_visible_child_name (GTK_STACK (w->power_stack)), "question") == 0;
+}
+
+static void
+on_power_clicked (GtkButton *button, gpointer user_data)
+{
+  LnWindow *w = user_data;
+  Power power = GPOINTER_TO_INT (g_object_get_data (G_OBJECT (button), "ln-power"));
+
+  if (power == POWER_LOCK)
+    power_run (w, power);
+  else
+    power_ask (w, power);
+}
+
+static void
+on_power_yes (GtkButton *button, gpointer user_data)
+{
+  LnWindow *w = user_data;
+
+  power_ask (w, -1);
+  power_run (w, w->power_asked);
+}
+
+static void
+on_power_no (GtkButton *button, gpointer user_data)
+{
+  power_ask (user_data, -1);
+}
+
+/* A button of the row: an icon and its name. */
+static GtkWidget *
+power_button_new (LnWindow *w, const char *icon, const char *name, Power power)
+{
+  GtkWidget *button = styled (gtk_button_new (), "caramos-ln-power-button");
+  GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 8);
+  GtkWidget *image = gtk_image_new_from_icon_name (icon, GTK_ICON_SIZE_BUTTON);
+
+  gtk_image_set_pixel_size (GTK_IMAGE (image), 16);
+  gtk_box_pack_start (GTK_BOX (box), image, FALSE, FALSE, 0);
+  gtk_box_pack_start (GTK_BOX (box), gtk_label_new (name), FALSE, FALSE, 0);
+  gtk_container_add (GTK_CONTAINER (button), box);
+  gtk_widget_set_can_focus (button, FALSE);
+  gtk_button_set_relief (GTK_BUTTON (button), GTK_RELIEF_NONE);
+  g_object_set_data (G_OBJECT (button), "ln-power", GINT_TO_POINTER (power));
+  g_signal_connect (button, "clicked", G_CALLBACK (on_power_clicked), w);
+  return button;
+}
+
+/* The row under the apps: Tắt máy, Đăng xuất, Khóa; or the question and its two buttons. Hidden until
+ * power-buttons. */
+static GtkWidget *
+power_row_new (LnWindow *w)
+{
+  GtkWidget *row = styled (gtk_box_new (GTK_ORIENTATION_VERTICAL, 0), "caramos-ln-power");
+  GtkWidget *buttons = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 4);
+  GtkWidget *question = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 4);
+  GtkWidget *no;
+
+  gtk_box_pack_start (GTK_BOX (buttons), power_button_new (w, "system-shutdown-symbolic", _("Shut down"),
+                                                           POWER_SHUT_DOWN), FALSE, FALSE, 0);
+  gtk_box_pack_start (GTK_BOX (buttons), power_button_new (w, "system-log-out-symbolic", _("Log out"),
+                                                           POWER_LOG_OUT), FALSE, FALSE, 0);
+  gtk_box_pack_start (GTK_BOX (buttons), power_button_new (w, "system-lock-screen-symbolic", _("Lock"),
+                                                           POWER_LOCK), FALSE, FALSE, 0);
+
+  w->power_question = styled (gtk_label_new (NULL), "caramos-ln-power-question");
+  gtk_label_set_xalign (GTK_LABEL (w->power_question), 0);
+  gtk_label_set_ellipsize (GTK_LABEL (w->power_question), PANGO_ELLIPSIZE_END);
+  no = styled (gtk_button_new_with_label (_("Cancel")), "caramos-ln-power-button");
+  w->power_yes = styled (styled (gtk_button_new_with_label (_("Shut down")), "caramos-ln-power-button"),
+                         "caramos-ln-power-yes");
+  for (GtkWidget **b = (GtkWidget *[]) { no, w->power_yes, NULL }; *b != NULL; b++)
+    {
+      gtk_widget_set_can_focus (*b, FALSE);
+      gtk_button_set_relief (GTK_BUTTON (*b), GTK_RELIEF_NONE);
+    }
+  g_signal_connect (no, "clicked", G_CALLBACK (on_power_no), w);
+  g_signal_connect (w->power_yes, "clicked", G_CALLBACK (on_power_yes), w);
+  gtk_box_pack_start (GTK_BOX (question), w->power_question, TRUE, TRUE, 0);
+  gtk_box_pack_end (GTK_BOX (question), w->power_yes, FALSE, FALSE, 0);
+  gtk_box_pack_end (GTK_BOX (question), no, FALSE, FALSE, 0);
+
+  w->power_stack = gtk_stack_new ();
+  gtk_stack_set_homogeneous (GTK_STACK (w->power_stack), TRUE);
+  gtk_stack_add_named (GTK_STACK (w->power_stack), buttons, "buttons");
+  gtk_stack_add_named (GTK_STACK (w->power_stack), question, "question");
+  gtk_box_pack_start (GTK_BOX (row), line_new ("caramos-ln-power-line"), FALSE, FALSE, 0);
+  gtk_box_pack_start (GTK_BOX (row), w->power_stack, FALSE, FALSE, 0);
+  return row;
 }
 
 /* ---- opening and closing ---- */
@@ -1283,7 +1488,10 @@ ln_window_show_at (LnWindow *w, const GdkRectangle *shelf, int button_x, guint32
       stop_anim (w);
       reset_content (w);
     }
-  /* At the top of the list, nothing chosen, "Mở gần đây" as it is now. */
+  /* At the top of the list, nothing chosen, "Mở gần đây" as it is now; start-group = all: every app again, as
+   * Cinnamon's menu opens (launcher-3). Otherwise the sidebar's group chosen last. */
+  if (sidebar_mode (w) && w->settings.start_group == LN_START_ALL)
+    w->chosen = 0;
   if (w->model != NULL)
     set_view_home (w);
 
@@ -1334,6 +1542,7 @@ reset_content (LnWindow *w)
       g_signal_handlers_unblock_by_func (w->entry, on_changed, w);
       update_hint (w);
     }
+  power_ask (w, -1);
   /* The default browser may have changed while it was open (it is read here, not when it opens). */
   update_defaults (w);
   if (w->view != LN_VIEW_HOME && w->model != NULL)
@@ -1476,6 +1685,8 @@ ln_window_new (void)
     gtk_box_pack_start (GTK_BOX (middle), w->scroll, TRUE, TRUE, 0);
     gtk_box_pack_start (GTK_BOX (w->card), middle, TRUE, TRUE, 0);
   }
+  w->power = power_row_new (w);
+  gtk_box_pack_start (GTK_BOX (w->card), w->power, FALSE, FALSE, 0);
 
   /* Home: "Mở gần đây", a line, the folders. */
   w->home = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
@@ -1529,6 +1740,7 @@ ln_window_new (void)
   gtk_widget_hide (w->search);
   gtk_widget_hide (w->recent_box);
   gtk_widget_hide (w->sidebar_scroll);
+  gtk_widget_hide (w->power);
 
   w->app_tiles = g_hash_table_new_full (NULL, NULL, NULL, g_object_unref);
   w->recent_tiles = g_hash_table_new_full (NULL, NULL, NULL, g_object_unref);
@@ -1567,6 +1779,7 @@ ln_window_free (LnWindow *w)
   g_ptr_array_unref (w->group_grids);
   g_ptr_array_unref (w->sidebar_buttons);
   g_clear_pointer (&w->groups, g_ptr_array_unref);
+  g_clear_pointer (&w->all, g_ptr_array_unref);
   g_clear_object (&w->alpha);
   g_clear_object (&w->plate);
   ln_model_unref (w->model);
@@ -1641,6 +1854,7 @@ rebuild (LnWindow *w)
   g_ptr_array_set_size (w->group_tiles, 0);
   g_ptr_array_set_size (w->sidebar_buttons, 0);
   g_clear_pointer (&w->groups, g_ptr_array_unref);
+  g_clear_pointer (&w->all, g_ptr_array_unref);
   g_clear_pointer (&w->recent_key, g_free);
   g_ptr_array_set_size (w->rows, 0);
   w->selected = -1;
@@ -1649,6 +1863,8 @@ rebuild (LnWindow *w)
   update_cells (w);
   set_class (w->card, "caramos-ln-list", w->settings.style == LN_STYLE_LIST);
   gtk_widget_set_visible (w->sidebar_scroll, w->settings.groups == LN_GROUPS_SIDEBAR);
+  gtk_widget_set_visible (w->power, w->settings.power_buttons);
+  power_ask (w, -1);
   gtk_widget_set_visible (w->folder_grid, folder_tiles_mode (w));
   gtk_widget_set_visible (w->groups_box, !folder_tiles_mode (w));
   gtk_widget_hide (w->recent_box);
@@ -1885,6 +2101,19 @@ GtkWidget *
 ln_window_get_card (LnWindow *w)
 {
   return w->card;
+}
+
+GtkWidget *
+ln_window_get_power (LnWindow *w)
+{
+  return gtk_widget_get_visible (w->power) ? w->power_stack : NULL;
+}
+
+void
+ln_window_set_command_hook (LnWindow *w, gboolean (*hook) (const char *const *argv, gpointer data), gpointer data)
+{
+  w->command_hook = hook;
+  w->command_hook_data = data;
 }
 
 LnPad *

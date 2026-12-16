@@ -80,7 +80,8 @@ test_values (void)
   ln_settings_init (&s);
   ln_settings_init (&defaults);
   g_assert_cmpint (s.style, ==, LN_STYLE_GRID);
-  g_assert_cmpuint (s.columns, ==, 5);
+  g_assert_cmpuint (s.columns, ==, 0); /* not set */
+  g_assert_cmpuint (ln_settings_columns (&s), ==, 5);
   g_assert_cmpint (ln_settings_icon_size (&s), ==, 48);
   g_assert_cmpint (s.place, ==, LN_PLACE_CORNER);
   g_assert_cmpint (s.size, ==, LN_SIZE_NORMAL);
@@ -91,6 +92,7 @@ test_values (void)
   g_assert_true (set_string (&s, "view", "list"));
   g_assert_false (set_string (&s, "view", "list")); /* no change */
   g_assert_cmpint (s.style, ==, LN_STYLE_LIST);
+  g_assert_cmpuint (ln_settings_columns (&s), ==, 1); /* a list's own columns (launcher-3) */
   g_assert_cmpint (ln_settings_icon_size (&s), ==, 24); /* a list's own size */
   g_assert_true (set_uint (&s, "icon-size", 0));
   g_assert_cmpint (ln_settings_icon_size (&s), ==, 0); /* no icon, in a list */
@@ -102,13 +104,21 @@ test_values (void)
   g_assert_cmpint (ln_settings_icon_size (&s), ==, 48);
 
   g_assert_true (set_uint (&s, "columns", 8));
-  g_assert_cmpuint (s.columns, ==, 8);
+  g_assert_cmpuint (ln_settings_columns (&s), ==, 8);
   g_assert_true (set_uint (&s, "columns", 9));
-  g_assert_cmpuint (s.columns, ==, 5);
+  g_assert_cmpuint (ln_settings_columns (&s), ==, 5);
   g_assert_true (set_int (&s, "columns", 1));
   g_assert_false (set_int (&s, "columns", 1));
   g_assert_true (set_int (&s, "columns", -3));
-  g_assert_cmpuint (s.columns, ==, 5);
+  g_assert_cmpuint (ln_settings_columns (&s), ==, 5);
+  /* A list: one column when it is not set, as many as it says when it is (launcher-3). */
+  g_assert_true (set_string (&s, "view", "list"));
+  g_assert_cmpuint (ln_settings_columns (&s), ==, 1);
+  g_assert_true (set_uint (&s, "columns", 3));
+  g_assert_cmpuint (ln_settings_columns (&s), ==, 3);
+  g_assert_true (ln_settings_set (&s, "columns", NULL));
+  g_assert_cmpuint (ln_settings_columns (&s), ==, 1);
+  g_assert_true (set_string (&s, "view", "grid"));
   g_assert_false (set_string (&s, "columns", "7")); /* a string is not a number */
 
   g_assert_true (set_string (&s, "place", "center"));
@@ -167,6 +177,27 @@ test_values (void)
   g_assert_true (set_string (&s, "font", "JetBrains Mono"));
   g_assert_true (set_string (&s, "font", ""));
   g_assert_cmpstr (s.font, ==, "");
+
+  /* launcher-3. */
+  g_assert_false (s.group_icons);
+  g_assert_cmpint (s.start_group, ==, LN_START_RECENT);
+  g_assert_false (s.power_buttons);
+  g_assert_true (set_bool (&s, "group-icons", TRUE));
+  g_assert_true (s.group_icons);
+  g_assert_true (set_string (&s, "group-icons", "true")); /* not a bool: off */
+  g_assert_false (s.group_icons);
+  g_assert_true (set_string (&s, "start-group", "all"));
+  g_assert_cmpint (s.start_group, ==, LN_START_ALL);
+  g_assert_true (set_string (&s, "start-group", "favorites"));
+  g_assert_cmpint (s.start_group, ==, LN_START_RECENT);
+  g_assert_true (set_bool (&s, "power-buttons", TRUE));
+  g_assert_false (set_bool (&s, "power-buttons", TRUE));
+  g_assert_true (s.power_buttons);
+  g_assert_true (ln_settings_set (&s, "power-buttons", NULL));
+  g_assert_false (s.power_buttons);
+  set_bool (&s, "group-icons", TRUE);
+  set_string (&s, "start-group", "all");
+  set_bool (&s, "power-buttons", TRUE);
 
   for (int i = 0; ln_settings_names[i] != NULL; i++)
     ln_settings_set (&s, ln_settings_names[i], NULL);

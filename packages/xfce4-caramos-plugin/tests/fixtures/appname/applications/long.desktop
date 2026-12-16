@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=An app with a name of forty characters!!
+Exec=true
+StartupWMClass=LongApp

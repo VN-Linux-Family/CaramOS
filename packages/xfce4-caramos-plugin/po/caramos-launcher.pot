@@ -41,3 +41,7 @@ msgstr ""
 #, c-format
 msgid "%d new notifications"
 msgstr ""
+
+#: src/appname/an-name.c:163
+msgid "Desktop"
+msgstr ""

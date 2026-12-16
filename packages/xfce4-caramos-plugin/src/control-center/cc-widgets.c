@@ -616,6 +616,7 @@ cc_inline_card_append (GtkWidget *widget, GtkWidget *child)
 
 static GtkCssProvider *style_provider;
 static GtkCssProvider *reset_provider;
+static GtkCssProvider *panel_provider; /* panel.css, at the fallback priority */
 static char *loaded_accent, *loaded_trough; /* what style.css was last loaded with */
 
 GtkCssProvider *
@@ -656,6 +657,18 @@ cc_style_load (const char *accent, const char *trough)
       /* reset.css has no colours: it is read once. Every load restyles the whole panel. */
       path = data_path ("reset.css");
       if (!gtk_css_provider_load_from_path (reset_provider, path, &error))
+        {
+          g_warning ("style: %s", error->message);
+          g_clear_error (&error);
+        }
+      g_free (path);
+      /* panel.css, the default look of the items on the panel, under the theme: CaramOS Looks' rules (in the theme)
+       * override any of it. No colours either: read once. */
+      panel_provider = gtk_css_provider_new ();
+      gtk_style_context_add_provider_for_screen (screen, GTK_STYLE_PROVIDER (panel_provider),
+                                                 GTK_STYLE_PROVIDER_PRIORITY_FALLBACK);
+      path = data_path ("panel.css");
+      if (!gtk_css_provider_load_from_path (panel_provider, path, &error))
         {
           g_warning ("style: %s", error->message);
           g_clear_error (&error);

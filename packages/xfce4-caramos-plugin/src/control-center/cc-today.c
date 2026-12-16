@@ -24,8 +24,8 @@
 #include "cc-today.h"
 #include "cc-widgets.h"
 
-#define MOON_SIZE 22
 #define LINES_GAP 9 /* between the moon and the two lines */
+#define MOON_SIZE 22 /* without CSS */
 
 const char *const CC_TODAY_WEEKDAY_WORDS[] = { "full", "short", NULL };
 
@@ -234,6 +234,18 @@ cc_today_update (CcToday *today)
   delay = (60 - g_date_time_get_second (now)) * 1000 - g_date_time_get_microsecond (now) / 1000 + 50;
   today->timer_id = g_timeout_add (MAX (delay, 50), tick, today);
   g_date_time_unref (now);
+}
+
+/* A drawing area has no size of its own in CSS: its min-width and min-height (22 px in panel.css, CaramOS Looks may
+ * change them) become its size request. */
+static void
+on_moon_style_updated (GtkWidget *moon, gpointer user_data)
+{
+  int width = 0, height = 0;
+
+  gtk_style_context_get (gtk_widget_get_style_context (moon), gtk_widget_get_state_flags (moon), "min-width", &width,
+                         "min-height", &height, NULL);
+  gtk_widget_set_size_request (moon, width > 0 ? width : MOON_SIZE, height > 0 ? height : MOON_SIZE);
 }
 
 static gboolean
@@ -466,6 +478,9 @@ cc_today_class_init (CcTodayClass *klass)
   props[PROP_WEEKDAY] = g_param_spec_string (CC_TODAY_WEEKDAY, NULL, NULL, CC_TODAY_WEEKDAY_WORDS[0], flags);
   props[PROP_MOON] = g_param_spec_boolean (CC_TODAY_MOON, NULL, NULL, TRUE, flags);
   g_object_class_install_properties (object_class, N_PROPS, props);
+  /* Not a button node: the theme's rules for panel buttons would beat panel.css, which is below the theme so that
+   * CaramOS Looks can restyle it (see panel.css). */
+  gtk_widget_class_set_css_name (GTK_WIDGET_CLASS (klass), "caramos-today-button");
 }
 
 static void
@@ -482,9 +497,10 @@ cc_today_init (CcToday *today)
 
   today->moon = cc_styled (gtk_drawing_area_new (), "caramos-cc-today-moon", NULL);
   gtk_widget_set_name (today->moon, "caramos-today-moon");
-  gtk_widget_set_size_request (today->moon, MOON_SIZE, MOON_SIZE);
   gtk_widget_set_valign (today->moon, GTK_ALIGN_CENTER);
   g_signal_connect (today->moon, "draw", G_CALLBACK (on_moon_draw), today);
+  g_signal_connect (today->moon, "style-updated", G_CALLBACK (on_moon_style_updated), NULL);
+  on_moon_style_updated (today->moon, NULL);
 
   today->day = cc_styled (gtk_label_new (NULL), "caramos-cc-today-day", NULL);
   gtk_widget_set_name (today->day, "caramos-today-day");

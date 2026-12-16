@@ -1,3 +1,16 @@
+xfce4-caramos-plugin (2.17.0) UNRELEASED; urgency=medium
+
+  * Default styling of the new panel items at GTK's fallback priority, so
+    CaramOS Looks' theme CSS overrides it (css-fallback): the workspaces'
+    CSS and data/panel.css ("Hôm nay", the moon's size from CSS, the
+    standalone clock's font), out of style.css. The workspaces' and
+    "Hôm nay"'s buttons are caramos-ws-button and caramos-today-button
+    nodes, so the theme's button rules do not reach them. Padding stays
+    above the theme (themes reset it on every node), and so does the
+    Control Center's own clock font (classic CaramOS unchanged).
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Wed, 16 Dec 2026 23:45:00 +0700
+
 xfce4-caramos-plugin (2.16.0) UNRELEASED; urgency=medium
 
   * Launcher (launcher-3), for CaramOS Looks' Cinnamenu style on Xfce:

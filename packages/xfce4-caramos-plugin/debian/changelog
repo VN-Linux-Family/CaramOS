@@ -1,3 +1,14 @@
+xfce4-caramos-plugin (2.10.0) UNRELEASED; urgency=medium
+
+  * Control Center tiles to show (cc-tiles): /plugins/plugin-<id>/tiles,
+    a string array of the ids wired, wifi, vpn, bluetooth, dark,
+    night-light, power-mode, accent, dnd and taskbar. It filters the fixed
+    order; the tiles shown pack two to a row with no gap; unknown ids are
+    left out; missing means every tile, as before; an empty string, no
+    tile (the sliders stay).
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Wed, 16 Dec 2026 14:50:00 +0700
+
 xfce4-caramos-plugin (2.9.0) UNRELEASED; urgency=medium
 
   * Launcher, groups = sidebar: a group chosen again (another group, then

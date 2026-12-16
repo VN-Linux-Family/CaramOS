@@ -307,6 +307,7 @@ cc_control_center_follow_settings (GtkWidget *box, const char *property_base)
 {
   cc_indicator_follow_settings (CC_INDICATOR (control_center (box)->indicator), property_base);
   cc_clock_follow_settings (CC_CLOCK (control_center (box)->clock), property_base);
+  cc_popup_follow_settings (control_center (box)->popup, property_base);
 }
 
 CcBackends *

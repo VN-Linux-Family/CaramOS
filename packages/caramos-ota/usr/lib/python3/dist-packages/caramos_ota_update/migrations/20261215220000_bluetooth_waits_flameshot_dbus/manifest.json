@@ -1,0 +1,23 @@
+{
+  "schema": 2,
+  "unattended": "anytime",
+  "codename": "noble",
+  "channel": "stable",
+  "severity": "normal",
+  "size": "Biểu tượng Bluetooth, Flameshot (dưới 1 MB)",
+  "size_en": "Bluetooth icon, Flameshot (under 1 MB)",
+  "title": "Biểu tượng Bluetooth không còn mất trên máy khởi động nhanh",
+  "summary": "Trên máy có Bluetooth, biểu tượng Bluetooth chờ máy nhận Bluetooth tới 10 giây sau khi đăng nhập, nên không còn mất cả phiên khi máy khởi động nhanh.",
+  "title_en": "The Bluetooth icon no longer goes missing on fast computers",
+  "summary_en": "On computers with Bluetooth, the Bluetooth icon waits up to 10 seconds after login for Bluetooth to be ready, so it no longer goes missing for the whole session on a fast computer.",
+  "release_notes_vi": [
+    "Biểu tượng Bluetooth trên khay chờ máy nhận Bluetooth tới 10 giây sau khi đăng nhập. Trước đây, máy tự đăng nhập và khởi động nhanh có thể nhận Bluetooth chậm vài giây, và biểu tượng mất luôn tới lần đăng nhập sau.",
+    "Flameshot mở lại sau lần chụp đầu cũng không nạp OpenGL, giống lúc nó chạy từ đăng nhập trước đây.",
+    "Có hiệu lực từ lần đăng nhập sau."
+  ],
+  "release_notes_en": [
+    "The Bluetooth tray icon waits up to 10 seconds after login for Bluetooth to be ready. Before, a computer with automatic login and a fast disk could find Bluetooth a few seconds late, and the icon stayed missing until the next login.",
+    "Flameshot, when it stays after the first screenshot, also starts without OpenGL, as it used to at login.",
+    "It takes effect from the next login."
+  ]
+}

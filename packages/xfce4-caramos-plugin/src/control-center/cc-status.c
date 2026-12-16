@@ -22,6 +22,21 @@ const char *const CC_STATUS_BATTERY_CHARGING_WORDS[] = { "icon", "green", "bolt"
 const char *const CC_STATUS_BATTERY_LOW_WORDS[] = { "none", "orange", "red", NULL };
 const char *const CC_STATUS_NOTIFY_COUNT_WORDS[] = { "none", "number", "pill", "bell", NULL };
 const char *const CC_STATUS_CHUNKS_WORDS[] = { "one", "groups", "each", NULL };
+const char *const CC_STATUS_TIME_WORDS[] = { "auto", "keep", "hide", NULL };
+
+gboolean
+cc_status_time_shown (guint mode, gboolean date_pill, gboolean caramos_clock)
+{
+  switch (mode)
+    {
+    case CC_STATUS_TIME_KEEP:
+      return TRUE;
+    case CC_STATUS_TIME_HIDE:
+      return FALSE;
+    default:
+      return date_pill && !caramos_clock;
+    }
+}
 const char *const CC_CLOCK_LUNAR_WORDS[] = { "none", "short", "long", NULL };
 
 guint

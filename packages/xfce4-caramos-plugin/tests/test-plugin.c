@@ -1256,6 +1256,28 @@ body_status_settings (void)
     g_assert_true (gtk_widget_get_parent (network) == top);
   }
 
+  /* status-2, status-time: keep shows the time in the button under any look (none in the tests), hide and auto
+   * (taken away) do not here. */
+  {
+    GtkWidget *time = find_widget (indicator, "caramos-cc-panel-time", NULL);
+
+    g_assert_false (gtk_widget_get_visible (time));
+    status_set ("status-time", "string", "keep");
+    g_assert_true (WAIT (gtk_widget_get_visible (time)));
+    g_assert_cmpuint (strlen (gtk_label_get_text (GTK_LABEL (time))), ==, 5); /* "%H:%M" */
+    status_set ("chunks", "string", "groups");
+    g_assert_true (WAIT (has_class (gtk_widget_get_parent (time), "caramos-cc-chunk-time")));
+    g_assert_true (gtk_widget_get_visible (gtk_widget_get_parent (time)));
+    status_remove ("chunks");
+    g_assert_true (WAIT (!has_class (indicator, "caramos-cc-chunks-groups")));
+    status_set ("status-time", "string", "hide");
+    g_assert_true (WAIT (!gtk_widget_get_visible (time)));
+    status_set ("status-time", "string", "keep");
+    g_assert_true (WAIT (gtk_widget_get_visible (time)));
+    status_remove ("status-time");
+    g_assert_true (WAIT (!gtk_widget_get_visible (time)));
+  }
+
   /* Every property taken away: the button as before. */
   status_remove ("volume-percent");
   status_remove ("battery-percent");
@@ -1342,6 +1364,7 @@ body_clock_item (void)
   write_look ("quick-dark.json");
   seed_panels (FALSE);
   window = make_control_center (&box);
+  cc_control_center_follow_settings (box, STATUS_BASE);
   item_window = gtk_window_new (GTK_WINDOW_TOPLEVEL);
   item = cc_clock_item_new ();
   cc_clock_item_follow_settings (item, "/plugins/plugin-9");
@@ -1365,6 +1388,13 @@ body_clock_item (void)
       "9", NULL);
   g_assert_true (WAIT (!gtk_widget_get_visible (cc_control_center_clock (box)) && !gtk_widget_get_visible (time)));
   g_assert_true (gtk_widget_get_visible (clock));
+  /* status-time = keep (status-2): the time stays in the status button, as Cinnamon's centre clock; taken away, it
+   * goes again. */
+  status_set ("status-time", "string", "keep");
+  g_assert_true (WAIT (gtk_widget_get_visible (time)));
+  g_assert_false (gtk_widget_get_visible (cc_control_center_clock (box)));
+  status_remove ("status-time");
+  g_assert_true (WAIT (!gtk_widget_get_visible (time)));
 
   /* Its own settings, not the Control Center's. */
   xq ("-c", "xfce4-panel", "-p", "/plugins/plugin-9/clock-lunar", "-n", "-t", "string", "-s", "short", NULL);

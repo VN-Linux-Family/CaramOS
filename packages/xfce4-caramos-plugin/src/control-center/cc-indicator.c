@@ -39,6 +39,7 @@ enum
   PROP_NOTIFY_COUNT,
   PROP_NOTIFY_SUMMARY,
   PROP_CHUNKS,
+  PROP_STATUS_TIME,
   N_PROPS
 };
 static GParamSpec *props[N_PROPS];
@@ -53,6 +54,7 @@ static const char *const *const WORDS[N_PROPS] = {
   [PROP_BATTERY_LOW] = CC_STATUS_BATTERY_LOW_WORDS,
   [PROP_NOTIFY_COUNT] = CC_STATUS_NOTIFY_COUNT_WORDS,
   [PROP_CHUNKS] = CC_STATUS_CHUNKS_WORDS,
+  [PROP_STATUS_TIME] = CC_STATUS_TIME_WORDS,
 };
 
 /* The parts of the button, in their order, and how chunks (status-2) puts them in pills: by group, or each its own. */
@@ -374,12 +376,16 @@ cc_indicator_update (CcIndicator *indicator)
   const CcBluetoothState *bluetooth = cc_bluetooth_backend_state (indicator->bluetooth);
   gboolean quiet = cc_notifications_quiet (indicator->notifications);
   GString *lines = g_string_new (_("CaramOS Control Center"));
-  gboolean time_shown = cc_look_date_lunar (indicator->look) && !cc_panel_clock_caramos (indicator->panel_clock);
+  gboolean time_shown = cc_status_time_shown (setting_word (indicator, PROP_STATUS_TIME),
+                                              cc_look_date_lunar (indicator->look),
+                                              cc_panel_clock_caramos (indicator->panel_clock));
   char *text;
 
   arrange (indicator);
   /* The new CaramOS look's clock is the date pill: the time starts the status pill (the clock's minute updates it).
-   * A CaramOS clock elsewhere on the taskbar (clock-2) shows the time instead. */
+   * A CaramOS clock elsewhere on the taskbar (clock-2) shows the time instead. status-time (status-2) keeps the time
+   * here whatever the look or the clock (Cinnamon's centre clock: date and lunar date in the middle, the time in the
+   * status pill), or hides it. */
   gtk_widget_set_visible (indicator->time, time_shown);
   if (time_shown)
     {
@@ -629,6 +635,7 @@ cc_indicator_class_init (CcIndicatorClass *klass)
   props[PROP_NOTIFY_COUNT] = word_spec (CC_STATUS_NOTIFY_COUNT, CC_STATUS_NOTIFY_COUNT_WORDS);
   props[PROP_NOTIFY_SUMMARY] = bool_spec (CC_STATUS_NOTIFY_SUMMARY, FALSE);
   props[PROP_CHUNKS] = word_spec (CC_STATUS_CHUNKS, CC_STATUS_CHUNKS_WORDS);
+  props[PROP_STATUS_TIME] = word_spec (CC_STATUS_TIME, CC_STATUS_TIME_WORDS);
   g_object_class_install_properties (object_class, N_PROPS, props);
 }
 

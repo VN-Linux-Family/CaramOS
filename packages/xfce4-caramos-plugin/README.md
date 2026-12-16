@@ -173,6 +173,14 @@ Từ bản 2.8.0 có thêm thiết lập `chunks` (chữ), cùng chỗ với cá
 - Vẫn là một nút: bấm viên nào cũng mở cùng bảng Control Center, lăn chuột trên viên nào cũng đổi âm lượng. Các
   phần bên trong giữ nguyên widget và class của `status-1` (`caramos-cc-battery-charging`...), nên CSS cũ vẫn đúng.
 
+Cũng từ 2.8.0, `status-time` (chữ, cùng chỗ) quyết định giờ trong nút trạng thái (nhãn `caramos-cc-panel-time`):
+
+- `auto` (mặc định, thiếu hay chữ lạ cũng vậy): như trước. Giờ hiện khi giao diện là kiểu viên ngày (`date-lunar`) và
+  trên thanh không có `caramos-clock`.
+- `keep`: luôn hiện, kể cả khi có `caramos-clock` và dù giao diện là gì. Đây là cách đồng hồ giữa thanh của Cinnamon:
+  giữa thanh là ngày và ngày âm, giờ nằm ở viên trạng thái.
+- `hide`: không bao giờ hiện.
+
 ### Đồng hồ theo CaramOS Looks (`clock-1`)
 
 Từ bản 2.4.0, đồng hồ của plugin nhận ba thiết lập, cùng chỗ và cùng cách như nút trạng thái

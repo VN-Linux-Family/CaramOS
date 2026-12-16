@@ -33,6 +33,8 @@
 #define CC_STATUS_NOTIFY_SUMMARY "notify-summary"
 /* status-2: the button in pills (caramos-looks docs/building-blocks-gap.md 3.2, right_split). */
 #define CC_STATUS_CHUNKS "chunks"
+/* status-2: the time in the status button (auto: under the date-pill look without a caramos-clock, as before). */
+#define CC_STATUS_TIME "status-time"
 
 /* The clock's (caramos-looks' docs/xfce-plugin-spec-clock.md, clock-1; cc-clock.h). */
 #define CC_CLOCK_FORMAT "clock-format"
@@ -48,6 +50,7 @@ extern const char *const CC_STATUS_BATTERY_CHARGING_WORDS[]; /* icon, green, bol
 extern const char *const CC_STATUS_BATTERY_LOW_WORDS[];      /* none, orange, red */
 extern const char *const CC_STATUS_NOTIFY_COUNT_WORDS[];     /* none, number, pill, bell */
 extern const char *const CC_STATUS_CHUNKS_WORDS[];           /* one, groups, each */
+extern const char *const CC_STATUS_TIME_WORDS[];             /* auto, keep, hide */
 extern const char *const CC_CLOCK_LUNAR_WORDS[];             /* none, short, long */
 
 #define CC_STATUS_LOW_AT_MIN 10
@@ -97,6 +100,17 @@ typedef enum
   CC_STATUS_NOTIFY_PILL,
   CC_STATUS_NOTIFY_BELL,
 } CcStatusNotifyCount;
+
+typedef enum
+{
+  CC_STATUS_TIME_AUTO,
+  CC_STATUS_TIME_KEEP,
+  CC_STATUS_TIME_HIDE,
+} CcStatusTime;
+
+/* Whether the status button shows the time under status-time MODE: auto, under the date-pill look (DATE_PILL) when no
+ * CaramOS clock is on the taskbar (CARAMOS_CLOCK); keep, always; hide, never. */
+gboolean cc_status_time_shown (guint mode, gboolean date_pill, gboolean caramos_clock);
 
 typedef enum
 {

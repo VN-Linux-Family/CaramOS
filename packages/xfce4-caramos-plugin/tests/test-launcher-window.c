@@ -111,11 +111,11 @@ wait_recent (const char *id)
 {
   for (int i = 0; i < 300; i++)
     {
-      g_auto (GStrv) now = NULL;
+      g_autoptr (GPtrArray) now = NULL;
 
       flush ();
       now = ln_recent_read ();
-      if (now != NULL && now[0] != NULL && g_str_equal (now[0], id))
+      if (now != NULL && now->len > 0 && g_str_equal (((LnUse *) now->pdata[0])->id, id))
         return;
       g_usleep (10000);
     }
@@ -346,6 +346,61 @@ test_look (Fixture *f, gconstpointer data)
   ln_window_hide (f->window);
 }
 
+static void
+wait_ms (int ms)
+{
+  gint64 end = g_get_monotonic_time () + ms * G_GINT64_CONSTANT (1000);
+
+  while (g_get_monotonic_time () < end)
+    {
+      flush ();
+      g_usleep (5000);
+    }
+}
+
+/* With a compositor it rises and fades in (200 ms) and fades out and sinks (120 ms), as launcher.js; closed, it
+ * takes no key at once; opened again while it fades out, it is the list with an empty box. Without one: at once. */
+static void
+test_animation (Fixture *f, gconstpointer data)
+{
+  GtkWidget *widget = ln_window_get_widget (f->window);
+
+  ln_window_set_look (f->window, FALSE, FALSE);
+  /* Its first frame, before any tick of the frame clock: 96/255 seen. */
+  ln_window_show (f->window, NULL, GDK_CURRENT_TIME);
+  g_assert_cmpfloat_with_epsilon (ln_window_get_shown_opacity (f->window), LN_OPEN_FROM, 0.01);
+  flush ();
+  wait_ms (LN_OPEN_MS + 200);
+  g_assert_cmpfloat (ln_window_get_shown_opacity (f->window), ==, 1.0);
+
+  type (f, "tep");
+  ln_window_hide (f->window);
+  g_assert_false (ln_window_is_open (f->window));
+  g_assert_cmpint (f->closed, ==, 1);
+  g_assert_true (gtk_widget_get_visible (widget));
+  open_it (f);
+  g_assert_cmpint (ln_window_get_view (f->window), ==, LN_VIEW_HOME);
+  g_assert_cmpstr (gtk_entry_get_text (GTK_ENTRY (ln_window_get_entry (f->window))), ==, "");
+  wait_ms (LN_OPEN_MS + 200);
+  g_assert_cmpfloat (ln_window_get_shown_opacity (f->window), ==, 1.0);
+  g_assert_true (ln_window_is_open (f->window));
+
+  type (f, "tep");
+  ln_window_hide (f->window);
+  wait_ms (LN_CLOSE_MS + 200);
+  g_assert_false (gtk_widget_get_visible (widget));
+  g_assert_cmpfloat (ln_window_get_shown_opacity (f->window), ==, 1.0);
+  g_assert_cmpint (ln_window_get_view (f->window), ==, LN_VIEW_HOME);
+  g_assert_cmpstr (gtk_entry_get_text (GTK_ENTRY (ln_window_get_entry (f->window))), ==, "");
+
+  /* No compositor: drawn whole at once, gone at once. */
+  ln_window_set_look (f->window, FALSE, TRUE);
+  open_it (f);
+  g_assert_cmpfloat (ln_window_get_shown_opacity (f->window), ==, 1.0);
+  ln_window_hide (f->window);
+  g_assert_false (gtk_widget_get_visible (widget));
+}
+
 /* A menu read again (an app installed): the launcher shows the new apps, the old tiles are gone. */
 static void
 test_new_model (Fixture *f, gconstpointer data)
@@ -373,6 +428,8 @@ main (int argc, char **argv)
   /* The icons, pixbuf loaders and MIME data of the system; the menu has its apps from its own folder. */
   g_setenv ("XDG_CONFIG_DIRS", FIXTURES_DIR "/launcher", TRUE);
   g_setenv ("CARAMOS_LN_DATADIR", DATA_DIR, TRUE);
+  /* Not Vietnamese, whatever the machine's: the menu's names are already (ln-names.c stays out of the way). */
+  g_setenv ("LANGUAGE", "C", TRUE);
   if (g_getenv ("DISPLAY") == NULL || !gtk_init_check (&argc, &argv))
     {
       g_print ("no display: skipped\n");
@@ -387,6 +444,7 @@ main (int argc, char **argv)
   ADD ("search", test_search);
   ADD ("preedit", test_preedit);
   ADD ("look", test_look);
+  ADD ("animation", test_animation);
   ADD ("new-model", test_new_model);
   return g_test_run ();
 }

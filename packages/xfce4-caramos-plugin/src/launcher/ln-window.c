@@ -54,8 +54,8 @@ struct _LnWindow
   GHashTable *recent_tiles; /* the same for "Mở gần đây", which stays in the home view while a folder is open */
   GPtrArray *folder_tiles;  /* one per folder of the model */
   char *recent_key;         /* the ids shown in "Mở gần đây" */
-  char **recent;            /* the ids the launcher opened, the last first; NULL: none yet */
-  char **seed;              /* Whisker's recent apps, while the launcher has none of its own */
+  GPtrArray *recent;        /* LnUse: the apps the launcher opened, the last first; NULL: none yet */
+  GPtrArray *seed;          /* LnUse: Whisker's recent apps, while the launcher has none of its own */
 
   GPtrArray *rows; /* the tiles of the view, in keyboard order (borrowed) */
   int selected;
@@ -71,6 +71,15 @@ struct _LnWindow
   gboolean dark;
   gboolean opaque;
 
+  /* The rise and the fall (see "opening and closing"): a tick callback of the window while one runs. */
+  guint anim_id;
+  gint64 anim_start; /* frame time of its first frame; 0 before it */
+  gboolean anim_closing;
+  int anim_dy;       /* +16 below the shelf at the bottom, -16 under a top bar */
+  int x, y;          /* where the bubble rests */
+  double shown_alpha; /* what the window shows now: opacity and offset, set on the GdkWindow only when they change */
+  int shown_dy;
+
   void (*open_changed) (gboolean open, gpointer data);
   gpointer open_changed_data;
   gboolean (*launch_hook) (const LnApp *app, gpointer data);
@@ -78,6 +87,8 @@ struct _LnWindow
 };
 
 static void set_view_home (LnWindow *w);
+static void reset_content (LnWindow *w);
+static void gone (LnWindow *w);
 
 /* ---- small helpers ---- */
 
@@ -390,13 +401,14 @@ recent_changed (LnWindow *w, GPtrArray *apps)
 static void
 fill_recent (LnWindow *w)
 {
+  g_auto (GStrv) ranked = NULL;
   g_autoptr (GPtrArray) apps = NULL;
   g_autoptr (GPtrArray) tiles = g_ptr_array_new ();
 
   if (w->model == NULL)
     return;
-  apps = ln_recent_apps (w->model, (const char *const *) (w->recent != NULL ? w->recent : w->seed),
-                         (const char *const *) w->defaults, LN_RECENT);
+  ranked = ln_recent_ranked (w->recent != NULL ? w->recent : w->seed);
+  apps = ln_recent_apps (w->model, (const char *const *) ranked, (const char *const *) w->defaults, LN_RECENT);
   if (!recent_changed (w, apps))
     return;
   for (guint i = 0; i < apps->len; i++)
@@ -570,12 +582,11 @@ clear_search (LnWindow *w)
 static void
 remember (LnWindow *w, const LnApp *app)
 {
-  const char *const *now = (const char *const *) (w->recent != NULL ? w->recent : w->seed);
-  char **next = ln_recent_push (now, app->id, RECENT_KEEP);
+  GPtrArray *next = ln_recent_push (w->recent != NULL ? w->recent : w->seed, app->id, RECENT_KEEP);
 
-  g_strfreev (w->recent);
+  g_clear_pointer (&w->recent, g_ptr_array_unref);
   w->recent = next;
-  ln_recent_write_async ((const char *const *) w->recent);
+  ln_recent_write_async (w->recent);
 }
 
 static void
@@ -873,6 +884,90 @@ on_size_allocate (GtkWidget *widget, GdkRectangle *allocation, gpointer user_dat
   update_shape (user_data);
 }
 
+/* The rise and the fall of launcher.js: opening, from 96/255 seen and 16 px lower to all seen in place in 200 ms
+ * (ease-out cubic); closing, to nothing and 16 px lower in 120 ms (ease-in quad). Only with a compositor, which
+ * draws the window's opacity and moves its picture: each frame sets the opacity (_NET_WM_WINDOW_OPACITY) and moves
+ * the window, and GTK neither lays it out nor draws it again. */
+static gboolean
+animates (LnWindow *w)
+{
+  gboolean enabled = TRUE;
+
+  if (w->opaque)
+    return FALSE;
+  g_object_get (gtk_widget_get_settings (w->window), "gtk-enable-animations", &enabled, NULL);
+  return enabled;
+}
+
+static void
+stop_anim (LnWindow *w)
+{
+  if (w->anim_id != 0)
+    gtk_widget_remove_tick_callback (w->window, w->anim_id);
+  w->anim_id = 0;
+}
+
+/* One frame of it: the compositor's opacity and the window's place, straight on the X window. gtk_widget_set_opacity
+ * would draw the whole bubble again at each frame, and gtk_window_move would go through GTK's sizing. A frame that
+ * changes neither (the first one, the rounding) sends nothing. */
+static void
+anim_apply (LnWindow *w, double alpha, int dy)
+{
+  GdkWindow *window = gtk_widget_get_window (w->window);
+
+  if (window == NULL)
+    return;
+  /* The ends exactly (all seen, nothing seen), steps of less than a level of 255 skipped. */
+  if (alpha != w->shown_alpha && (fabs (alpha - w->shown_alpha) >= 0.5 / 255.0 || alpha == 1.0 || alpha == 0.0))
+    {
+      gdk_window_set_opacity (window, alpha);
+      w->shown_alpha = alpha;
+    }
+  if (dy != w->shown_dy)
+    {
+      gdk_window_move (window, w->x, w->y + dy);
+      w->shown_dy = dy;
+    }
+}
+
+static gboolean
+anim_tick (GtkWidget *widget, GdkFrameClock *clock, gpointer data)
+{
+  LnWindow *w = data;
+  gint64 now = gdk_frame_clock_get_frame_time (clock);
+  double t, e;
+
+  if (w->anim_start == 0)
+    w->anim_start = now;
+  t = (now - w->anim_start) / (1000.0 * (w->anim_closing ? LN_CLOSE_MS : LN_OPEN_MS));
+  t = CLAMP (t, 0.0, 1.0);
+  if (w->anim_closing)
+    {
+      e = t * t;
+      anim_apply (w, 1.0 - e, (int) lround (w->anim_dy * e));
+    }
+  else
+    {
+      e = 1.0 - (1.0 - t) * (1.0 - t) * (1.0 - t);
+      anim_apply (w, t >= 1.0 ? 1.0 : LN_OPEN_FROM + (1.0 - LN_OPEN_FROM) * e, (int) lround (w->anim_dy * (1.0 - e)));
+    }
+  if (t < 1.0)
+    return G_SOURCE_CONTINUE;
+  w->anim_id = 0;
+  if (w->anim_closing)
+    gone (w);
+  return G_SOURCE_REMOVE;
+}
+
+static void
+start_anim (LnWindow *w, gboolean closing)
+{
+  stop_anim (w);
+  w->anim_closing = closing;
+  w->anim_start = 0;
+  w->anim_id = gtk_widget_add_tick_callback (w->window, anim_tick, w, NULL);
+}
+
 void
 ln_window_show (LnWindow *w, const GdkRectangle *shelf, guint32 time)
 {
@@ -896,6 +991,12 @@ ln_window_show (LnWindow *w, const GdkRectangle *shelf, guint32 time)
   at_top = shelf != NULL && shelf->y + shelf->height / 2 < geometry.y + geometry.height / 2;
 
   w->open = TRUE;
+  /* Opened again while it was fading out: what the end of the fall would have done, the window left on screen. */
+  if (w->anim_id != 0)
+    {
+      stop_anim (w);
+      reset_content (w);
+    }
   /* At the top of the list, nothing chosen, "Mở gần đây" as it is now. */
   if (w->model != NULL)
     set_view_home (w);
@@ -914,24 +1015,35 @@ ln_window_show (LnWindow *w, const GdkRectangle *shelf, guint32 time)
   }
   gtk_widget_set_size_request (w->card, width, height);
   gtk_window_resize (GTK_WINDOW (w->window), width, height);
+  w->x = x;
+  w->y = y;
+  w->anim_dy = at_top ? -LN_RISE : LN_RISE;
+  /* GTK keeps the place where it rests, for the end of the fall and for the next opening; a window still on the
+   * screen (opened again while it fades out) moves there now, another one when it is mapped. */
   gtk_window_move (GTK_WINDOW (w->window), x, y);
-  gtk_widget_show (w->window);
+  w->shown_dy = 0;
+  if (gtk_widget_get_mapped (w->window))
+    /* Opened again while it was fading out: it never left the screen, so no map event comes to take the keyboard. */
+    on_map (w->window, NULL, w);
+  else
+    gtk_widget_show (w->window);
+  /* After the show, which places the window where GTK keeps it; before its first frame. */
+  if (animates (w))
+    {
+      /* The first frame half seen and 16 px lower, as launcher.js: a rise from nothing showed nothing for a frame. */
+      anim_apply (w, LN_OPEN_FROM, w->anim_dy);
+      start_anim (w, FALSE);
+    }
+  else
+    anim_apply (w, 1.0, 0);
   if (w->open_changed != NULL)
     w->open_changed (TRUE, w->open_changed_data);
 }
 
-void
-ln_window_hide (LnWindow *w)
+/* What the launcher shows when it opens again: the list, an empty box. Done once it is off the screen. */
+static void
+reset_content (LnWindow *w)
 {
-  if (!w->open)
-    return;
-  w->open = FALSE;
-  ungrab (w);
-  send_focus (w, FALSE);
-  gtk_widget_hide (w->window);
-  w->hidden_at = g_get_monotonic_time ();
-  g_clear_handle_id (&w->search_id, g_source_remove);
-  /* Hidden, it goes back to the list, so the next opening shows it at once. */
   if (gtk_entry_get_text (GTK_ENTRY (w->entry))[0] != '\0' || w->preedit != NULL)
     {
       gtk_entry_reset_im_context (GTK_ENTRY (w->entry));
@@ -945,6 +1057,33 @@ ln_window_hide (LnWindow *w)
   update_defaults (w);
   if (w->view != LN_VIEW_HOME && w->model != NULL)
     set_view_home (w);
+}
+
+/* Off the screen: hidden, and fully opaque again for the next opening. */
+static void
+gone (LnWindow *w)
+{
+  gtk_widget_hide (w->window);
+  anim_apply (w, 1.0, 0);
+  reset_content (w);
+}
+
+void
+ln_window_hide (LnWindow *w)
+{
+  if (!w->open)
+    return;
+  w->open = FALSE;
+  ungrab (w);
+  send_focus (w, FALSE);
+  w->hidden_at = g_get_monotonic_time ();
+  g_clear_handle_id (&w->search_id, g_source_remove);
+  stop_anim (w);
+  /* Closed at once for the keyboard and the mouse; on screen it fades out and sinks, then goes. */
+  if (animates (w) && gtk_widget_get_mapped (w->window))
+    start_anim (w, TRUE);
+  else
+    gone (w);
   if (w->open_changed != NULL)
     w->open_changed (FALSE, w->open_changed_data);
 }
@@ -988,6 +1127,8 @@ ln_window_new (void)
   LnWindow *w = g_new0 (LnWindow, 1);
   GtkWidget *top, *field, *icon, *overlay, *title, *head, *back;
   GdkVisual *visual;
+
+  w->shown_alpha = 1.0;
 
   w->window = gtk_window_new (GTK_WINDOW_POPUP);
   gtk_window_set_title (GTK_WINDOW (w->window), "CaramOS launcher");
@@ -1105,6 +1246,7 @@ ln_window_free (LnWindow *w)
   if (w == NULL)
     return;
   ln_window_hide (w);
+  stop_anim (w);
   g_clear_handle_id (&w->search_id, g_source_remove);
   g_clear_handle_id (&w->grab_retry, g_source_remove);
   g_clear_handle_id (&w->warm_id, g_source_remove);
@@ -1117,8 +1259,8 @@ ln_window_free (LnWindow *w)
   ln_model_unref (w->model);
   g_free (w->recent_key);
   g_free (w->preedit);
-  g_strfreev (w->recent);
-  g_strfreev (w->seed);
+  g_clear_pointer (&w->recent, g_ptr_array_unref);
+  g_clear_pointer (&w->seed, g_ptr_array_unref);
   g_strfreev (w->defaults);
   g_free (w);
 }
@@ -1204,8 +1346,8 @@ ln_window_set_model (LnWindow *w, LnModel *model)
 void
 ln_window_set_recent_seed (LnWindow *w, const char *const *ids)
 {
-  g_strfreev (w->seed);
-  w->seed = g_strdupv ((char **) ids);
+  g_clear_pointer (&w->seed, g_ptr_array_unref);
+  w->seed = ln_recent_from_ids (ids);
 }
 
 void
@@ -1248,6 +1390,12 @@ ln_style_load (void)
 }
 
 /* ---- for the tests ---- */
+
+double
+ln_window_get_shown_opacity (LnWindow *w)
+{
+  return w->shown_alpha;
+}
 
 GtkWidget *
 ln_window_get_widget (LnWindow *w)

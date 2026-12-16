@@ -31,6 +31,11 @@ G_BEGIN_DECLS
 #define LN_CELL_H 112
 #define LN_ICON 48
 #define LN_FOLDER_ICON 20
+/* The rise and the fall (launcher.js): only with a compositor. */
+#define LN_OPEN_MS 200
+#define LN_CLOSE_MS 120
+#define LN_OPEN_FROM (96.0 / 255.0)
+#define LN_RISE 16
 
 typedef struct _LnWindow LnWindow;
 
@@ -72,6 +77,8 @@ void ln_style_load (void);
 /* For the tests: the window, what it shows, its tiles (GtkButton) in keyboard order, the chosen one (-1: none), the
  * search box, and a stand-in for starting apps (NULL: the real one). */
 GtkWidget *ln_window_get_widget (LnWindow *window);
+/* The opacity the window is shown with now (the rise and the fall set it on the X window). */
+double ln_window_get_shown_opacity (LnWindow *window);
 LnView ln_window_get_view (LnWindow *window);
 GPtrArray *ln_window_get_tiles (LnWindow *window);
 int ln_window_get_selected (LnWindow *window);

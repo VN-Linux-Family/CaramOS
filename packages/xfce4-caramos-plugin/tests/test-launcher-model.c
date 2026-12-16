@@ -16,6 +16,7 @@
 #include <string.h>
 
 #include "ln-model.h"
+#include "ln-names.h"
 
 #ifndef FIXTURES_DIR
 #error "the tests Makefile passes -DFIXTURES_DIR"
@@ -169,27 +170,64 @@ test_search_settings_last (void)
   appearance->folded = name;
 }
 
+/* The ids of a list of uses, in its order, and their uses as "3,1,1". */
+static char *
+uses_text (GPtrArray *list)
+{
+  GString *text = g_string_new (NULL);
+
+  for (guint i = 0; list != NULL && i < list->len; i++)
+    g_string_append_printf (text, "%s%s=%u", i > 0 ? "," : "", ((LnUse *) list->pdata[i])->id,
+                            ((LnUse *) list->pdata[i])->uses);
+  return g_string_free (text, FALSE);
+}
+
 static void
 test_recent (void)
 {
   g_autoptr (LnModel) model = load ();
-  const char *seed[] = { "calc.desktop", "gone.desktop", "files.desktop", NULL };
+  const char *seed_ids[] = { "calc.desktop", "gone.desktop", "files.desktop", NULL };
   const char *starters[] = { "files.desktop", "center.desktop", "editor.desktop", NULL };
-  g_auto (GStrv) one = NULL;
-  g_auto (GStrv) two = NULL;
-  g_auto (GStrv) read = NULL;
+  g_autoptr (GPtrArray) seed = ln_recent_from_ids (seed_ids);
+  g_autoptr (GPtrArray) one = NULL;
+  g_autoptr (GPtrArray) two = NULL;
+  g_autoptr (GPtrArray) three = NULL;
+  g_autoptr (GPtrArray) four = NULL;
+  g_autoptr (GPtrArray) read = NULL;
+  g_auto (GStrv) ranked = NULL;
   g_autoptr (GPtrArray) apps = NULL;
   g_autoptr (GMainContext) context = g_main_context_ref_thread_default ();
   g_autofree char *file = NULL;
+  g_autofree char *text = NULL;
 
-  /* Pushing puts an id first, once, and keeps at most MAX. */
+  /* Pushing puts an id first with one use more, and keeps the last opened, MAX at most. */
   one = ln_recent_push (seed, "files.desktop", 3);
-  g_assert_cmpstrv (one, ((const char *const[]){ "files.desktop", "calc.desktop", "gone.desktop", NULL }));
-  two = ln_recent_push ((const char *const *) one, "new.desktop", 2);
-  g_assert_cmpstrv (two, ((const char *const[]){ "new.desktop", "files.desktop", NULL }));
+  text = uses_text (one);
+  g_assert_cmpstr (text, ==, "files.desktop=2,calc.desktop=1,gone.desktop=1");
+  g_free (g_steal_pointer (&text));
+  two = ln_recent_push (one, "new.desktop", 2);
+  text = uses_text (two);
+  g_assert_cmpstr (text, ==, "new.desktop=1,files.desktop=2");
+  g_free (g_steal_pointer (&text));
+  three = ln_recent_push (NULL, "calc.desktop", 5);
+  text = uses_text (three);
+  g_assert_cmpstr (text, ==, "calc.desktop=1");
+  g_free (g_steal_pointer (&text));
+
+  /* Shown most used first, as Cinnamon's AppUsage; among equal uses, the last opened first. */
+  four = ln_recent_push (one, "gone.desktop", 5); /* gone=2, files=2, calc=1 */
+  ranked = ln_recent_ranked (four);
+  g_assert_cmpstrv (ranked, ((const char *const[]){ "gone.desktop", "files.desktop", "calc.desktop", NULL }));
+  g_strfreev (g_steal_pointer (&ranked));
+  ranked = ln_recent_ranked (two);
+  g_assert_cmpstrv (ranked, ((const char *const[]){ "files.desktop", "new.desktop", NULL }));
+  g_strfreev (g_steal_pointer (&ranked));
+  ranked = ln_recent_ranked (NULL);
+  g_assert_cmpuint (g_strv_length (ranked), ==, 0);
+  g_strfreev (g_steal_pointer (&ranked));
 
   /* Shown: the recent apps the model has, then the starters, five at most, each once. */
-  apps = ln_recent_apps (model, seed, starters, 5);
+  apps = ln_recent_apps (model, seed_ids, starters, 5);
   g_assert_cmpuint (apps->len, ==, 4);
   g_assert_cmpstr (((LnApp *) apps->pdata[0])->id, ==, "calc.desktop");
   g_assert_cmpstr (((LnApp *) apps->pdata[1])->id, ==, "files.desktop");
@@ -198,24 +236,39 @@ test_recent (void)
   apps = ln_recent_apps (model, NULL, starters, 2);
   g_assert_cmpuint (apps->len, ==, 2);
 
-  /* The state file (XDG_STATE_HOME was set before anything read it: see main). */
+  /* The state file (XDG_STATE_HOME was set before anything read it: see main): "USES ID" a line. */
   g_assert_null (ln_recent_read ());
-  ln_recent_write_async ((const char *const *) one);
+  ln_recent_write_async (four);
   file = g_build_filename (g_get_user_state_dir (), "caramos-launcher", "recent", NULL);
   /* Written in the background: the file may exist and still be empty for a moment. */
   for (int i = 0; i < 300; i++)
     {
-      g_auto (GStrv) now = NULL;
+      g_autoptr (GPtrArray) now = NULL;
 
       while (g_main_context_iteration (context, FALSE))
         ;
       now = ln_recent_read ();
-      if (now != NULL && g_strv_length (now) == g_strv_length (one))
+      if (now != NULL && now->len == four->len)
         break;
       g_usleep (10000);
     }
+  {
+    g_autofree char *saved = NULL;
+
+    g_assert_true (g_file_get_contents (file, &saved, NULL, NULL));
+    g_assert_cmpstr (saved, ==, "2 gone.desktop\n2 files.desktop\n1 calc.desktop\n");
+  }
   read = ln_recent_read ();
-  g_assert_cmpstrv (read, one);
+  text = uses_text (read);
+  g_assert_cmpstr (text, ==, "gone.desktop=2,files.desktop=2,calc.desktop=1");
+  g_free (g_steal_pointer (&text));
+  g_ptr_array_unref (g_steal_pointer (&read));
+
+  /* The file of launcher 2.1.0 (ids alone) counts each once; a line that is not one is left out. */
+  g_assert_true (g_file_set_contents (file, "firefox.desktop\n\n 7 nemo.desktop \n0 zero.desktop\nx y\n", -1, NULL));
+  read = ln_recent_read ();
+  text = uses_text (read);
+  g_assert_cmpstr (text, ==, "firefox.desktop=1,nemo.desktop=7");
   g_remove (file);
 }
 
@@ -297,6 +350,121 @@ test_load_async (void)
   ln_model_unref (model);
 }
 
+static LnModel *
+load_vi (void)
+{
+  g_autofree char *path = g_build_filename (FIXTURES_DIR, "launcher-vi", "vi.menu", NULL);
+  g_autoptr (GError) error = NULL;
+  LnModel *model = ln_model_load (path, &error);
+
+  g_assert_no_error (error);
+  g_assert_nonnull (model);
+  return model;
+}
+
+static LnFolder *
+folder_of (LnModel *model, const char *id)
+{
+  for (guint i = 0; i < model->folders->len; i++)
+    if (g_str_equal (((LnFolder *) model->folders->pdata[i])->id, id))
+      return model->folders->pdata[i];
+  g_assert_not_reached ();
+}
+
+static gboolean
+finds (LnModel *model, const char *query, const char *id)
+{
+  g_autoptr (GPtrArray) found = ln_model_search (model, query);
+
+  return has_app (found, id);
+}
+
+static void
+test_names_table (void)
+{
+  guint n;
+  const LnName *names = ln_names_all (&n);
+
+  g_assert_cmpuint (n, >, 38);
+  for (guint i = 0; i < n; i++)
+    {
+      /* Sorted for bsearch, and each one found. */
+      if (i > 0)
+        g_assert_cmpint (strcmp (names[i - 1].id, names[i].id), <, 0);
+      g_assert_true (ln_names_lookup (names[i].id) == &names[i]);
+      g_assert_true (names[i].name != NULL || names[i].keywords != NULL);
+      g_assert_true (names[i].name == NULL || g_utf8_validate (names[i].name, -1, NULL));
+    }
+  g_assert_null (ln_names_lookup ("firefox.desktop"));
+  g_assert_cmpstr (ln_names_lookup ("xfce-display-settings.desktop")->name, ==, "Màn hình");
+  g_assert_cmpstr (ln_names_lookup ("xfce-settings")->name, ==, "Cài đặt");
+}
+
+static void
+test_names_wanted (void)
+{
+  const char *vi[] = { "vi", "vi_VN", "vi_VN.UTF-8", "vi_VN@x", "vi:en" };
+  const char *other[] = { "en", "en_US.UTF-8", "C", "vix", "fr_FR" };
+
+  for (guint i = 0; i < G_N_ELEMENTS (vi); i++)
+    {
+      g_setenv ("LANGUAGE", vi[i], TRUE);
+      g_assert_true (ln_names_wanted ());
+    }
+  for (guint i = 0; i < G_N_ELEMENTS (other); i++)
+    {
+      g_setenv ("LANGUAGE", other[i], TRUE);
+      g_assert_false (ln_names_wanted ());
+    }
+  g_setenv ("LANGUAGE", "C", TRUE);
+}
+
+/* In a Vietnamese session an app or a folder without a Name[vi] takes CaramOS's name, and the search finds it by
+ * either name; one with its own Name[vi] keeps it; outside Vietnamese nothing changes. */
+static void
+test_names_vietnamese (void)
+{
+  LnModel *model;
+
+  g_setenv ("LANGUAGE", "C", TRUE);
+  model = load_vi ();
+  g_assert_cmpstr (ln_model_lookup (model, "xfce-display-settings.desktop")->name, ==, "Display");
+  g_assert_cmpstr (folder_of (model, "xfce-settings")->name, ==, "Settings");
+  g_assert_false (finds (model, "man hinh", "xfce-display-settings.desktop"));
+  ln_model_unref (model);
+
+  g_setenv ("LANGUAGE", "vi_VN:en", TRUE);
+  model = load_vi ();
+  g_assert_cmpstr (ln_model_lookup (model, "xfce-display-settings.desktop")->name, ==, "Màn hình");
+  g_assert_cmpstr (folder_of (model, "xfce-settings")->name, ==, "Cài đặt");
+  /* Its own Name[vi] wins (garcon shows it in a Vietnamese locale; the tests have none, so the English). */
+  g_assert_cmpstr (ln_model_lookup (model, "xfce-keyboard-settings.desktop")->name, ==, "Keyboard");
+  g_assert_cmpstr (folder_of (model, "xfce-office")->name, ==, "Office");
+  /* A Name[vi] that only repeats the English one is none. */
+  g_assert_cmpstr (ln_model_lookup (model, "xfce-backdrop-settings.desktop")->name, ==, "Màn hình nền");
+  /* A brand keeps its name and gains Vietnamese words. */
+  g_assert_cmpstr (ln_model_lookup (model, "timeshift-gtk.desktop")->name, ==, "Timeshift");
+  g_assert_true (finds (model, "sao luu", "timeshift-gtk.desktop"));
+  g_assert_true (finds (model, "timeshift", "timeshift-gtk.desktop"));
+  /* Both names, with or without tone marks, and the app's own keywords. */
+  g_assert_true (finds (model, "màn hình", "xfce-display-settings.desktop"));
+  g_assert_true (finds (model, "man hinh", "xfce-display-settings.desktop"));
+  g_assert_true (finds (model, "display", "xfce-display-settings.desktop"));
+  /* The English name ranks as a name: the Display settings before Notes, an app (apps come before settings) that
+   * only has "display" in its keywords. */
+  {
+    g_autoptr (GPtrArray) found = ln_model_search (model, "displ");
+
+    g_assert_cmpuint (found->len, >=, 2);
+    g_assert_cmpstr (((LnApp *) found->pdata[0])->id, ==, "xfce-display-settings.desktop");
+  }
+  g_assert_true (finds (model, "monitor", "xfce-display-settings.desktop"));
+  g_assert_true (finds (model, "do phan giai", "xfce-display-settings.desktop"));
+  g_assert_cmpstr (ln_model_lookup (model, "notes.desktop")->name, ==, "Notes");
+  ln_model_unref (model);
+  g_setenv ("LANGUAGE", "C", TRUE);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -308,6 +476,8 @@ main (int argc, char **argv)
   g_setenv ("XDG_DATA_HOME", state, TRUE);
   g_setenv ("XDG_DATA_DIRS", FIXTURES_DIR "/launcher/share", TRUE);
   g_setenv ("XDG_CONFIG_DIRS", FIXTURES_DIR "/launcher", TRUE);
+  /* Not Vietnamese, whatever the machine's: the menu's names are already (ln-names.c stays out of the way). */
+  g_setenv ("LANGUAGE", "C", TRUE);
   garcon_set_environment ("XFCE");
   g_test_init (&argc, &argv, NULL);
   g_test_add_func ("/launcher/fold", test_fold);
@@ -318,5 +488,8 @@ main (int argc, char **argv)
   g_test_add_func ("/launcher/recent", test_recent);
   g_test_add_func ("/launcher/defaults", test_defaults);
   g_test_add_func ("/launcher/load-async", test_load_async);
+  g_test_add_func ("/launcher/names-table", test_names_table);
+  g_test_add_func ("/launcher/names-wanted", test_names_wanted);
+  g_test_add_func ("/launcher/names-vietnamese", test_names_vietnamese);
   return g_test_run ();
 }

@@ -15,6 +15,7 @@
 #include <string.h>
 
 #include "ln-model.h"
+#include "ln-names.h"
 
 /* ---- text ---- */
 
@@ -56,6 +57,7 @@ app_free (gpointer data)
   g_free (app->path);
   g_free (app->hay);
   g_free (app->folded);
+  g_free (app->folded_own);
   g_free (app->sort_key);
   g_free (app);
 }
@@ -112,6 +114,8 @@ intern (LnModel *model, GarconMenuItem *item)
 {
   const char *id = garcon_menu_item_get_desktop_id (item);
   GFile *file = garcon_menu_item_get_file (item);
+  const LnName *vi;
+  const char *own;
   GString *hay;
   LnApp *app;
 
@@ -123,11 +127,21 @@ intern (LnModel *model, GarconMenuItem *item)
 
   app = g_new0 (LnApp, 1);
   app->id = g_strdup (id);
-  app->name = g_strdup (garcon_menu_item_get_name (item) != NULL ? garcon_menu_item_get_name (item) : id);
-  app->icon = g_strdup (garcon_menu_item_get_icon_name (item));
   app->path = g_file_get_path (file);
+  own = garcon_menu_item_get_name (item) != NULL ? garcon_menu_item_get_name (item) : id;
+  /* No Vietnamese name of its own in a Vietnamese session: CaramOS's (ln-names.c); the search finds both. */
+  vi = ln_names_for (id, app->path);
+  app->name = g_strdup (vi != NULL && vi->name != NULL ? vi->name : own);
+  app->icon = g_strdup (garcon_menu_item_get_icon_name (item));
   app->settings = is_settings (item);
   hay = g_string_new (app->name);
+  if (vi != NULL && vi->name != NULL)
+    {
+      g_string_append_printf (hay, " %s", own);
+      app->folded_own = ln_fold (own);
+    }
+  if (vi != NULL && vi->keywords != NULL)
+    g_string_append_printf (hay, " %s", vi->keywords);
   if (garcon_menu_item_get_generic_name (item) != NULL)
     g_string_append_printf (hay, " %s", garcon_menu_item_get_generic_name (item));
   for (GList *k = garcon_menu_item_get_keywords (item); k != NULL; k = k->next)
@@ -195,6 +209,20 @@ folder_id (GarconMenu *menu)
   return base;
 }
 
+/* The folder's name: CaramOS's in a Vietnamese session when its .directory file has none (ln-names.c). */
+static char *
+folder_name (GarconMenu *menu, const char *id)
+{
+  GarconMenuDirectory *directory = garcon_menu_get_directory (menu);
+  GFile *file = directory != NULL ? garcon_menu_directory_get_file (directory) : NULL;
+  g_autofree char *path = file != NULL ? g_file_get_path (file) : NULL;
+  const LnName *vi = path != NULL ? ln_names_for (id, path) : NULL;
+
+  if (vi != NULL && vi->name != NULL)
+    return g_strdup (vi->name);
+  return g_strdup (garcon_menu_element_get_name (GARCON_MENU_ELEMENT (menu)));
+}
+
 LnModel *
 ln_model_load (const char *menu_file, GError **error)
 {
@@ -233,7 +261,7 @@ ln_model_load (const char *menu_file, GError **error)
         continue;
       folder = g_new0 (LnFolder, 1);
       folder->id = folder_id (l->data);
-      folder->name = g_strdup (garcon_menu_element_get_name (l->data));
+      folder->name = folder_name (l->data, folder->id);
       folder->apps = g_ptr_array_new ();
       seen = g_hash_table_new (g_str_hash, g_str_equal);
       collect (model, l->data, folder->apps, seen);
@@ -316,8 +344,12 @@ ln_model_search (LnModel *model, const char *query)
       for (guint w = 0; w < words->len && all; w++)
         all = strstr (app->hay, words->pdata[w]) != NULL;
       if (all)
-        g_ptr_array_add (rank[(g_str_has_prefix (app->folded, words->pdata[0]) ? 0 : 2) + (app->settings ? 1 : 0)],
-                         app);
+        {
+          gboolean named = g_str_has_prefix (app->folded, words->pdata[0])
+                           || (app->folded_own != NULL && g_str_has_prefix (app->folded_own, words->pdata[0]));
+
+          g_ptr_array_add (rank[(named ? 0 : 2) + (app->settings ? 1 : 0)], app);
+        }
     }
   for (guint r = 0; r < 4; r++)
     {
@@ -335,37 +367,111 @@ recent_path (void)
   return g_build_filename (g_get_user_state_dir (), "caramos-launcher", "recent", NULL);
 }
 
-char **
+static void
+use_free (gpointer data)
+{
+  LnUse *use = data;
+
+  g_free (use->id);
+  g_free (use);
+}
+
+static LnUse *
+use_new (const char *id, guint uses)
+{
+  LnUse *use = g_new (LnUse, 1);
+
+  use->id = g_strdup (id);
+  use->uses = uses;
+  return use;
+}
+
+GPtrArray *
 ln_recent_read (void)
 {
   g_autofree char *path = recent_path ();
   g_autofree char *text = NULL;
   g_auto (GStrv) lines = NULL;
-  GPtrArray *ids;
+  GPtrArray *list;
 
   if (!g_file_get_contents (path, &text, NULL, NULL))
     return NULL;
   lines = g_strsplit (text, "\n", -1);
-  ids = g_ptr_array_new ();
+  list = g_ptr_array_new_with_free_func (use_free);
   for (guint i = 0; lines[i] != NULL; i++)
     {
-      g_strstrip (lines[i]);
-      if (lines[i][0] != '\0')
-        g_ptr_array_add (ids, g_strdup (lines[i]));
+      char *line = g_strstrip (lines[i]);
+      char *space = strchr (line, ' ');
+      guint64 uses = 1;
+
+      if (line[0] == '\0')
+        continue;
+      /* "3 firefox.desktop"; a desktop id has no space. */
+      if (space != NULL)
+        {
+          *space = '\0';
+          if (g_ascii_string_to_unsigned (line, 10, 1, G_MAXUINT, &uses, NULL))
+            line = g_strchug (space + 1);
+          else
+            *space = ' ';
+        }
+      /* Anything else (a count of 0, words) is not a line of ours. */
+      if (line[0] != '\0' && strchr (line, ' ') == NULL)
+        g_ptr_array_add (list, use_new (line, (guint) uses));
     }
-  g_ptr_array_add (ids, NULL);
-  return (char **) g_ptr_array_free (ids, FALSE);
+  return list;
+}
+
+GPtrArray *
+ln_recent_from_ids (const char *const *ids)
+{
+  GPtrArray *list = g_ptr_array_new_with_free_func (use_free);
+
+  for (guint i = 0; ids != NULL && ids[i] != NULL; i++)
+    g_ptr_array_add (list, use_new (ids[i], 1));
+  return list;
+}
+
+GPtrArray *
+ln_recent_push (GPtrArray *list, const char *id, guint max)
+{
+  GPtrArray *next = g_ptr_array_new_with_free_func (use_free);
+  guint uses = 0;
+
+  for (guint i = 0; list != NULL && i < list->len; i++)
+    if (g_str_equal (((LnUse *) list->pdata[i])->id, id))
+      uses = ((LnUse *) list->pdata[i])->uses;
+  g_ptr_array_add (next, use_new (id, uses < G_MAXUINT ? uses + 1 : uses));
+  for (guint i = 0; list != NULL && i < list->len && next->len < max; i++)
+    {
+      LnUse *use = list->pdata[i];
+
+      if (!g_str_equal (use->id, id))
+        g_ptr_array_add (next, use_new (use->id, use->uses));
+    }
+  return next;
+}
+
+static int
+by_uses (gconstpointer a, gconstpointer b)
+{
+  const LnUse *x = *(LnUse *const *) a, *y = *(LnUse *const *) b;
+
+  return x->uses == y->uses ? 0 : x->uses > y->uses ? -1 : 1;
 }
 
 char **
-ln_recent_push (const char *const *list, const char *id, guint max)
+ln_recent_ranked (GPtrArray *list)
 {
+  g_autoptr (GPtrArray) order = g_ptr_array_new ();
   GPtrArray *ids = g_ptr_array_new ();
 
-  g_ptr_array_add (ids, g_strdup (id));
-  for (guint i = 0; list != NULL && list[i] != NULL && ids->len < max; i++)
-    if (g_strcmp0 (list[i], id) != 0)
-      g_ptr_array_add (ids, g_strdup (list[i]));
+  for (guint i = 0; list != NULL && i < list->len; i++)
+    g_ptr_array_add (order, list->pdata[i]);
+  /* A stable sort (GLib 2.32 and later): among equal uses, the order of the list, the last opened first. */
+  g_ptr_array_sort (order, by_uses);
+  for (guint i = 0; i < order->len; i++)
+    g_ptr_array_add (ids, g_strdup (((LnUse *) order->pdata[i])->id));
   g_ptr_array_add (ids, NULL);
   return (char **) g_ptr_array_free (ids, FALSE);
 }
@@ -380,7 +486,7 @@ written (GObject *source, GAsyncResult *result, gpointer user_data)
 }
 
 void
-ln_recent_write_async (const char *const *list)
+ln_recent_write_async (GPtrArray *list)
 {
   g_autofree char *path = recent_path ();
   g_autofree char *dir = g_path_get_dirname (path);
@@ -388,8 +494,8 @@ ln_recent_write_async (const char *const *list)
   GString *text = g_string_new (NULL);
   GBytes *bytes;
 
-  for (guint i = 0; list != NULL && list[i] != NULL; i++)
-    g_string_append_printf (text, "%s\n", list[i]);
+  for (guint i = 0; list != NULL && i < list->len; i++)
+    g_string_append_printf (text, "%u %s\n", ((LnUse *) list->pdata[i])->uses, ((LnUse *) list->pdata[i])->id);
   g_mkdir_with_parents (dir, 0700);
   bytes = g_string_free_to_bytes (text);
   g_file_replace_contents_bytes_async (file, bytes, NULL, FALSE, G_FILE_CREATE_REPLACE_DESTINATION, NULL, written,

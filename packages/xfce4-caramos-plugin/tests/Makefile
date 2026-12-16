@@ -52,7 +52,7 @@ $(OUT)/test-launcher-%: test-launcher-%.c $(LN_SOURCES) $(wildcard $(LN_SRCDIR)/
 	@mkdir -p $(OUT)
 	$(CC) $(CPPFLAGS) -O2 -g -Wall -Wextra -Wno-unused-parameter -DFIXTURES_DIR='"$(CURDIR)/fixtures"' \
 	  -DDATA_DIR='"$(abspath ../data)"' -I$(LN_SRCDIR) $(SAN) $(shell $(PKG_CONFIG) --cflags $(LN_PACKAGES)) \
-	  -o $@ test-launcher-$*.c $(LN_SOURCES) $(LDFLAGS) $(shell $(PKG_CONFIG) --libs $(LN_PACKAGES))
+	  -o $@ test-launcher-$*.c $(LN_SOURCES) $(LDFLAGS) $(shell $(PKG_CONFIG) --libs $(LN_PACKAGES)) -lm
 
 # test-plugin-xfconf is test-plugin.c built with CC_TEST_PLUGIN_XFCONF.
 $(OUT)/test-plugin-xfconf: test-plugin.c

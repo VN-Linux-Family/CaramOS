@@ -1,0 +1,23 @@
+<!DOCTYPE Menu PUBLIC "-//freedesktop//DTD Menu 1.0//EN"
+ "http://www.freedesktop.org/standards/menu-spec/1.0/menu.dtd">
+<!-- The launcher's Vietnamese names (ln-names.c, test-launcher-model.c): Xfce apps and folders in English, some with
+     a Name[vi] of their own. -->
+<Menu>
+  <Name>Xfce</Name>
+  <AppDir>share/applications</AppDir>
+  <DirectoryDir>share/desktop-directories</DirectoryDir>
+  <Menu>
+    <Name>Settings</Name>
+    <Directory>xfce-settings.directory</Directory>
+    <Include>
+      <Category>Settings</Category>
+    </Include>
+  </Menu>
+  <Menu>
+    <Name>Office</Name>
+    <Directory>xfce-office.directory</Directory>
+    <Include>
+      <Category>Office</Category>
+    </Include>
+  </Menu>
+</Menu>

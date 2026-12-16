@@ -3,7 +3,7 @@
 
 - Every selector of launcher.css starts with .caramos-ln-window (or window.caramos-ln-window): GTK applies the sheet to the whole panel process
   (the Whisker menu and every other plugin too).
-- Every _() string of src/launcher/ is in po/caramos-launcher.pot and translated in po/vi.po; nothing says "máy này".
+- Every _() string of src/launcher/ is in po/caramos-launcher.pot and translated in po/vi.po; nothing says "máy này" (nor the Vietnamese names of ln-names.c).
 - caramos-launcher is valid sh and answers --help without a session.
 """
 
@@ -87,7 +87,8 @@ class LauncherWordsTests(unittest.TestCase):
             self.assertTrue(vi[msgid], msgid)
 
     def test_no_may_nay(self):
-        for path in [ROOT / "po" / "vi.po", ROOT / "src" / "caramos-launcher.desktop", ROOT / "src" / "caramos-launcher"]:
+        for path in [ROOT / "po" / "vi.po", ROOT / "src" / "caramos-launcher.desktop", ROOT / "src" / "caramos-launcher",
+                     ROOT / "src" / "launcher" / "ln-names.c"]:
             self.assertNotIn("máy này", path.read_text(encoding="utf-8").lower(), path.name)
 
     @unittest.skipUnless(shutil.which("msgfmt"), "no msgfmt")

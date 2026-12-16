@@ -148,6 +148,7 @@ enum
   PROP_0,
   PROP_LUNAR,
   PROP_WEEKDAY,
+  PROP_MOON,
   N_PROPS
 };
 static GParamSpec *props[N_PROPS];
@@ -226,6 +227,7 @@ cc_today_update (CcToday *today)
       g_date_free (gdate);
     }
   gtk_widget_set_visible (today->lunar, g_value_get_boolean (&today->settings[PROP_LUNAR]));
+  gtk_widget_set_visible (today->moon, g_value_get_boolean (&today->settings[PROP_MOON]));
 
   if (today->timer_id != 0)
     g_source_remove (today->timer_id);
@@ -462,6 +464,7 @@ cc_today_class_init (CcTodayClass *klass)
   object_class->get_property = cc_today_get_property;
   props[PROP_LUNAR] = g_param_spec_boolean (CC_TODAY_LUNAR, NULL, NULL, TRUE, flags);
   props[PROP_WEEKDAY] = g_param_spec_string (CC_TODAY_WEEKDAY, NULL, NULL, CC_TODAY_WEEKDAY_WORDS[0], flags);
+  props[PROP_MOON] = g_param_spec_boolean (CC_TODAY_MOON, NULL, NULL, TRUE, flags);
   g_object_class_install_properties (object_class, N_PROPS, props);
 }
 
@@ -490,6 +493,7 @@ cc_today_init (CcToday *today)
   gtk_label_set_xalign (GTK_LABEL (today->day), 0);
   gtk_label_set_xalign (GTK_LABEL (today->lunar), 0);
   gtk_widget_set_no_show_all (today->lunar, TRUE); /* shown by the "lunar" setting only */
+  gtk_widget_set_no_show_all (today->moon, TRUE);  /* and the moon by "moon" (today-2) */
   gtk_box_pack_start (GTK_BOX (lines), today->day, FALSE, FALSE, 0);
   gtk_box_pack_start (GTK_BOX (lines), today->lunar, FALSE, FALSE, 0);
   gtk_widget_set_valign (lines, GTK_ALIGN_CENTER);

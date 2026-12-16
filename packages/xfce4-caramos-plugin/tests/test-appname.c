@@ -1,5 +1,5 @@
 /*
- * CaramOS app name for the Xfce panel: tests (appname-1, src/appname/).
+ * CaramOS app name for the Xfce panel: tests (appname-1 and appname-2, src/appname/).
  *
  * Copyright (C) 2026 Vietnam Linux Family <developer@vietnamlinuxfamily.net>
  *
@@ -19,6 +19,7 @@
 #include <X11/Xlib.h>
 #include <unistd.h>
 
+#include "an-buttons.h"
 #include "an-watch.h"
 
 #ifndef FIXTURES_DIR
@@ -153,7 +154,32 @@ typedef struct
 {
   int calls;
   char *text;
+  int window_calls;
+  WnckWindow *window;
+  gboolean maximised;
 } Seen;
+
+static void
+on_window (WnckWindow *window, gpointer data)
+{
+  Seen *seen = data;
+
+  seen->window_calls++;
+  seen->window = window;
+  seen->maximised = window != NULL && wnck_window_is_maximized (window);
+}
+
+/* The window manager maximises WINDOW (both ways), or no more. */
+static void
+set_maximised (Display *display, Window window, gboolean on)
+{
+  Atom state[] = { XInternAtom (display, "_NET_WM_STATE_MAXIMIZED_VERT", False),
+                   XInternAtom (display, "_NET_WM_STATE_MAXIMIZED_HORZ", False) };
+
+  XChangeProperty (display, window, XInternAtom (display, "_NET_WM_STATE", False), XA_ATOM, 32, PropModeReplace,
+                   (unsigned char *) state, on ? 2 : 0);
+  XSync (display, False);
+}
 
 static void
 on_text (const char *text, gpointer data)
@@ -189,7 +215,7 @@ test_follow_active (void)
   WnckHandle *wnck;
   WnckScreen *screen;
   AnWatch *watch;
-  Seen seen = { 0, NULL };
+  Seen seen = { 0 };
 
   if (!have_display)
     {
@@ -209,11 +235,22 @@ test_follow_active (void)
   screen = wnck_handle_get_default_screen (wnck);
   wnck_screen_force_update (screen);
   watch = an_watch_new (screen, on_text, &seen);
+  an_watch_on_window (watch, on_window, &seen);
   g_assert_true (WAIT (g_strcmp0 (an_watch_get_text (watch), "Firefox Web Browser") == 0));
+  g_assert_nonnull (an_watch_get_window (watch));
+  g_assert_cmpuint (wnck_window_get_xid (an_watch_get_window (watch)), ==, clients[0]);
 
   pretend_wm (display, clients, 2, clients[1]);
   g_assert_true (WAIT (g_strcmp0 (seen.text, "File Manager") == 0));
   g_assert_cmpstr (an_watch_get_text (watch), ==, "File Manager");
+  /* appname-2: the window, then its state, for the buttons. */
+  g_assert_nonnull (seen.window);
+  g_assert_cmpuint (wnck_window_get_xid (seen.window), ==, clients[1]);
+  g_assert_false (seen.maximised);
+  set_maximised (display, clients[1], TRUE);
+  g_assert_true (WAIT (seen.maximised));
+  set_maximised (display, clients[1], FALSE);
+  g_assert_true (WAIT (!seen.maximised));
 
   /* A new title (another folder) is not a new name. */
   {
@@ -228,12 +265,140 @@ test_follow_active (void)
   g_assert_true (WAIT (g_strcmp0 (seen.text, "Firefox Web Browser") == 0));
   pretend_wm (display, clients, 2, None);
   g_assert_true (WAIT (g_strcmp0 (seen.text, "Desktop") == 0));
+  g_assert_null (seen.window);
+  g_assert_null (an_watch_get_window (watch));
 
   an_watch_free (watch);
   g_object_unref (wnck);
   gtk_widget_destroy (firefox);
   gtk_widget_destroy (thunar);
   g_free (seen.text);
+}
+
+/* ---- appname-2: the window's buttons ---- */
+
+static gboolean
+has_class (GtkWidget *widget, const char *name)
+{
+  return gtk_style_context_has_class (gtk_widget_get_style_context (widget), name);
+}
+
+/* The buttons shown, left to right: c (close), n (minimise), x (maximise), r (restore). */
+static char *
+shown (AnButtons *buttons)
+{
+  g_autoptr (GList) children = gtk_container_get_children (GTK_CONTAINER (an_buttons_widget (buttons)));
+  GString *out = g_string_new (NULL);
+
+  if (!gtk_widget_get_visible (an_buttons_widget (buttons)))
+    return g_string_free (out, FALSE);
+  for (GList *l = children; l != NULL; l = l->next)
+    {
+      const char *icon = NULL;
+
+      if (!gtk_widget_get_visible (l->data))
+        continue;
+      g_assert_true (has_class (l->data, "caramos-appname-btn"));
+      /* A GtkButton, but not a button node: the theme's button rules must not reach it (css-fallback). */
+      g_assert_true (GTK_IS_BUTTON (l->data));
+      g_assert_cmpstr (gtk_widget_path_iter_get_object_name (gtk_widget_get_path (l->data), -1), ==,
+                       "caramos-appname-button");
+      gtk_image_get_icon_name (GTK_IMAGE (gtk_bin_get_child (GTK_BIN (l->data))), &icon, NULL);
+      if (has_class (l->data, "caramos-appname-close"))
+        {
+          g_assert_cmpstr (icon, ==, "window-close-symbolic");
+          g_string_append_c (out, 'c');
+        }
+      else if (has_class (l->data, "caramos-appname-min"))
+        {
+          g_assert_cmpstr (icon, ==, "window-minimize-symbolic");
+          g_string_append_c (out, 'n');
+        }
+      else
+        {
+          g_assert_true (has_class (l->data, "caramos-appname-max"));
+          g_string_append_c (out, g_str_equal (icon, "window-restore-symbolic") ? 'r' : 'x');
+        }
+    }
+  return g_string_free (out, FALSE);
+}
+
+static void
+on_action (AnAction action, gpointer data)
+{
+  *(int *) data = (int) action;
+}
+
+#define SHOWN(buttons, expect) \
+  G_STMT_START \
+  { \
+    g_autofree char *now_ = shown (buttons); \
+    g_assert_cmpstr (now_, ==, expect); \
+  } \
+  G_STMT_END
+
+/* buttons, buttons-side, buttons-when: none by default; all on a maximised window, close first on the left and last
+ * on the right; maximised only, or always; a click says what to do. */
+static void
+test_buttons (void)
+{
+  AnButtons *buttons;
+  int action = -1;
+
+  g_assert_cmpint (an_buttons_kind_parse (NULL), ==, AN_BUTTONS_NONE);
+  g_assert_cmpint (an_buttons_kind_parse ("all"), ==, AN_BUTTONS_ALL);
+  g_assert_cmpint (an_buttons_kind_parse ("close"), ==, AN_BUTTONS_CLOSE);
+  g_assert_cmpint (an_buttons_kind_parse ("All"), ==, AN_BUTTONS_NONE);
+  g_assert_cmpint (an_buttons_side_parse ("right"), ==, AN_SIDE_RIGHT);
+  g_assert_cmpint (an_buttons_side_parse ("top"), ==, AN_SIDE_LEFT);
+  g_assert_cmpint (an_buttons_when_parse ("always"), ==, AN_WHEN_ALWAYS);
+  g_assert_cmpint (an_buttons_when_parse ("maximized"), ==, AN_WHEN_MAXIMISED);
+  g_assert_cmpint (an_buttons_when_parse (""), ==, AN_WHEN_MAXIMISED);
+  if (!have_display)
+    {
+      g_test_skip ("no display");
+      return;
+    }
+
+  buttons = an_buttons_new (on_action, &action);
+  g_assert_true (has_class (an_buttons_widget (buttons), "caramos-appname-buttons"));
+  /* The default: nothing, whatever the window. */
+  an_buttons_set_window (buttons, TRUE, TRUE);
+  SHOWN (buttons, "");
+  g_assert_null (an_buttons_get_button (buttons, AN_ACTION_CLOSE));
+
+  an_buttons_set_settings (buttons, AN_BUTTONS_ALL, AN_SIDE_LEFT, AN_WHEN_MAXIMISED);
+  SHOWN (buttons, "cnr");
+  gtk_button_clicked (GTK_BUTTON (an_buttons_get_button (buttons, AN_ACTION_MAXIMISE)));
+  g_assert_cmpint (action, ==, AN_ACTION_UNMAXIMISE);
+  gtk_button_clicked (GTK_BUTTON (an_buttons_get_button (buttons, AN_ACTION_CLOSE)));
+  g_assert_cmpint (action, ==, AN_ACTION_CLOSE);
+  gtk_button_clicked (GTK_BUTTON (an_buttons_get_button (buttons, AN_ACTION_MINIMISE)));
+  g_assert_cmpint (action, ==, AN_ACTION_MINIMISE);
+  {
+    g_autofree char *tooltip = gtk_widget_get_tooltip_text (an_buttons_get_button (buttons, AN_ACTION_MAXIMISE));
+
+    g_assert_cmpstr (tooltip, ==, "Restore");
+  }
+
+  /* Not maximised: nothing (its own title bar has the buttons); always: there, and maximise maximises. */
+  an_buttons_set_window (buttons, TRUE, FALSE);
+  SHOWN (buttons, "");
+  an_buttons_set_settings (buttons, AN_BUTTONS_ALL, AN_SIDE_RIGHT, AN_WHEN_ALWAYS);
+  SHOWN (buttons, "nxc");
+  gtk_button_clicked (GTK_BUTTON (an_buttons_get_button (buttons, AN_ACTION_MAXIMISE)));
+  g_assert_cmpint (action, ==, AN_ACTION_MAXIMISE);
+  /* The desktop: nothing to act on. */
+  an_buttons_set_window (buttons, FALSE, TRUE);
+  SHOWN (buttons, "");
+
+  an_buttons_set_settings (buttons, AN_BUTTONS_CLOSE, AN_SIDE_LEFT, AN_WHEN_MAXIMISED);
+  an_buttons_set_window (buttons, TRUE, TRUE);
+  SHOWN (buttons, "c");
+  g_assert_null (an_buttons_get_button (buttons, AN_ACTION_MINIMISE));
+  an_buttons_set_settings (buttons, AN_BUTTONS_NONE, AN_SIDE_LEFT, AN_WHEN_MAXIMISED);
+  SHOWN (buttons, "");
+  an_buttons_free (buttons);
 }
 
 int
@@ -262,6 +427,7 @@ main (int argc, char **argv)
   g_test_add_func ("/appname/vietnamese-names", test_vietnamese_names);
   g_test_add_func ("/appname/long-name", test_long_name);
   g_test_add_func ("/appname/follow-active", test_follow_active);
+  g_test_add_func ("/appname/buttons", test_buttons);
   status = g_test_run ();
   g_unlink (program);
   g_rmdir (bin);

@@ -91,3 +91,21 @@ msgstr ""
 #: src/launcher/ln-window.c:1198
 msgid "Cancel"
 msgstr ""
+
+#: src/appname/an-buttons.c:155
+msgid "Close"
+msgstr ""
+
+#: src/appname/an-buttons.c:156
+msgid "Minimize"
+msgstr ""
+
+#. Translators: a button on the top bar that maximises the active window.
+#: src/appname/an-buttons.c:138
+msgid "Maximize"
+msgstr ""
+
+#. Translators: the same button while the window is maximised: it goes back to its size.
+#: src/appname/an-buttons.c:138
+msgid "Restore"
+msgstr ""

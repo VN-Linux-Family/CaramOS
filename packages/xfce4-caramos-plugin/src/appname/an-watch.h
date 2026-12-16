@@ -31,6 +31,14 @@ void an_watch_free (AnWatch *watch);
 /* The text shown now. */
 const char *an_watch_get_text (AnWatch *watch);
 
+/* The window the text is for: the active one, the one before a panel or a menu took the focus; NULL on the desktop
+ * (appname-2: its buttons act on it). */
+WnckWindow *an_watch_get_window (AnWatch *watch);
+
+/* FUNC is called with that window each time it is another one, or its state changed (maximised, minimised...). */
+typedef void (*AnWatchWindowChanged) (WnckWindow *window, gpointer data);
+void an_watch_on_window (AnWatch *watch, AnWatchWindowChanged func, gpointer data);
+
 G_END_DECLS
 
 #endif

@@ -18,13 +18,15 @@ struct _AnWatch
   WnckScreen *screen;
   WnckWindow *window;   /* the window followed (weak) */
   WnckApplication *app; /* its app (weak) */
-  gulong class_id, app_name_id, active_id;
+  gulong class_id, state_id, app_name_id, active_id;
   AnIndex *index;
   GAppInfoMonitor *monitor;
   gulong monitor_id;
   char *text;
   AnWatchChanged func;
   gpointer data;
+  AnWatchWindowChanged window_func;
+  gpointer window_data;
 };
 
 static void update (AnWatch *watch);
@@ -33,6 +35,19 @@ static void
 on_class_changed (WnckWindow *window, gpointer data)
 {
   update (data);
+}
+
+static void
+window_changed (AnWatch *watch)
+{
+  if (watch->window_func != NULL)
+    watch->window_func (watch->window, watch->window_data);
+}
+
+static void
+on_state_changed (WnckWindow *window, WnckWindowState changed, WnckWindowState now, gpointer data)
+{
+  window_changed (data);
 }
 
 static void
@@ -47,6 +62,7 @@ unfollow (AnWatch *watch)
   if (watch->window != NULL)
     {
       g_clear_signal_handler (&watch->class_id, watch->window);
+      g_clear_signal_handler (&watch->state_id, watch->window);
       g_clear_weak_pointer (&watch->window);
     }
   if (watch->app != NULL)
@@ -54,27 +70,30 @@ unfollow (AnWatch *watch)
       g_clear_signal_handler (&watch->app_name_id, watch->app);
       g_clear_weak_pointer (&watch->app);
     }
-  watch->class_id = watch->app_name_id = 0;
+  watch->class_id = watch->state_id = watch->app_name_id = 0;
 }
 
-static void
+/* TRUE when WINDOW is another one than the one followed. */
+static gboolean
 follow (AnWatch *watch, WnckWindow *window)
 {
   WnckApplication *app = window != NULL ? wnck_window_get_application (window) : NULL;
 
   if (window == watch->window)
-    return;
+    return FALSE;
   unfollow (watch);
   if (window != NULL)
     {
       g_set_weak_pointer (&watch->window, window);
       watch->class_id = g_signal_connect (window, "class-changed", G_CALLBACK (on_class_changed), watch);
+      watch->state_id = g_signal_connect (window, "state-changed", G_CALLBACK (on_state_changed), watch);
     }
   if (app != NULL)
     {
       g_set_weak_pointer (&watch->app, app);
       watch->app_name_id = g_signal_connect (app, "name-changed", G_CALLBACK (on_app_name_changed), watch);
     }
+  return TRUE;
 }
 
 static void
@@ -89,7 +108,8 @@ update (AnWatch *watch)
   if (window != NULL && (type == WNCK_WINDOW_DOCK || type == WNCK_WINDOW_MENU || type == WNCK_WINDOW_SPLASHSCREEN)
       && watch->text != NULL)
     return;
-  follow (watch, type == WNCK_WINDOW_DESKTOP ? NULL : window);
+  if (follow (watch, type == WNCK_WINDOW_DESKTOP ? NULL : window))
+    window_changed (watch);
   app = window != NULL ? wnck_window_get_application (window) : NULL;
   text = an_text (watch->index, type == WNCK_WINDOW_DESKTOP,
                   window != NULL ? wnck_window_get_class_group_name (window) : NULL,
@@ -157,4 +177,17 @@ const char *
 an_watch_get_text (AnWatch *watch)
 {
   return watch->text;
+}
+
+WnckWindow *
+an_watch_get_window (AnWatch *watch)
+{
+  return watch->window;
+}
+
+void
+an_watch_on_window (AnWatch *watch, AnWatchWindowChanged func, gpointer data)
+{
+  watch->window_func = func;
+  watch->window_data = data;
 }

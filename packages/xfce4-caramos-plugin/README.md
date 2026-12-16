@@ -259,7 +259,7 @@ tính GObject của `CcIndicator`, nối bằng `xfconf_g_property_bind` (`src/c
   hiện sau nó.
 - Mở bảng Control Center là đã đọc hết thông báo (`MarkAllRead`), khi nút đang đếm: bảng chưa có danh sách thông báo.
   Cửa sổ nổi (`notify-summary`) là một thẻ nhỏ như bảng, không giữ chuột và bàn phím; bấm vào thì mở bảng.
-- Tệp `/usr/share/xfce4-caramos-plugin/features` liệt kê các tính năng (`status-1`, `clock-1`, `launcher-1`, `appname-1`, `clock-2`, `status-2`, `launcher-sidebar-fix`, `cc-tiles`, `today-1`, `launcher-2`, `today-2`, `workspaces-1`, `launchpad-1`, `launcher-3`, `css-fallback`...), để CaramOS Looks biết bản này
+- Tệp `/usr/share/xfce4-caramos-plugin/features` liệt kê các tính năng (`status-1`, `clock-1`, `launcher-1`, `appname-1`, `clock-2`, `status-2`, `launcher-sidebar-fix`, `cc-tiles`, `today-1`, `launcher-2`, `today-2`, `workspaces-1`, `launchpad-1`, `launcher-3`, `css-fallback`, `appname-2`...), để CaramOS Looks biết bản này
   nhận được gì.
 
 ### Nút trạng thái thành nhiều viên (`status-2`)
@@ -393,6 +393,31 @@ cửa sổ đang dùng bằng `libwnck-3` (`src/appname/an-watch.c`), không h�
   vì theme làm từ Mint-Y làm mọi nhãn trên thanh thành chữ thường); với `bold` = `false`, màu, phông và độ đậm hoàn
   toàn do CSS của CaramOS Looks quyết định. `data/style.css` không có gì cho plugin này.
 - Chữ "Màn hình nền" nằm trong `po/vi.po` của gói này (domain `caramos-launcher`), như chữ của launcher.
+
+### Nút của cửa sổ (`appname-2`)
+
+Từ bản 2.18.0. Cạnh tên có thể có các nút đóng, thu nhỏ, phóng to (hay khôi phục) cho cửa sổ đang dùng
+(`src/appname/an-buttons.c`), làm bằng libwnck. CaramOS Looks dùng chúng với `titleless_maximize` của xfwm4 để bỏ thanh
+tiêu đề khi cửa sổ phóng to, như macOS và Unity. Thuộc tính cùng chỗ với `bold`:
+
+| Thuộc tính | Giá trị | Mặc định |
+|---|---|---|
+| `buttons` | `none` (chỉ có tên, như `appname-1`), `close` (nút đóng), `all` (đóng, thu nhỏ, phóng to hay khôi phục) | `none` |
+| `buttons-side` | `left`: trước tên, nút đóng đứng đầu, như macOS; `right`: sau tên, nút đóng đứng cuối, như Windows | `left` |
+| `buttons-when` | `maximised` (cũng nhận `maximized`): chỉ khi cửa sổ đang phóng to; `always`: với mọi cửa sổ | `maximised` |
+
+- Màn hình nền, không có cửa sổ nào: không có nút. Thanh tác vụ hay menu của nó lấy focus thì các nút vẫn thuộc cửa sổ
+  trước đó, như tên.
+- Đóng là `wnck_window_close` (ứng dụng vẫn hỏi lưu nếu cần), thu nhỏ `wnck_window_minimize`, phóng to và khôi phục
+  `wnck_window_maximize`/`unmaximize`. Nút phóng to đổi biểu tượng khi cửa sổ đã phóng to.
+- Biểu tượng của theme: `window-close-symbolic`, `window-minimize-symbolic`, `window-maximize-symbolic`,
+  `window-restore-symbolic`, 16 px. Trỏ chuột vào thì có chữ (Đóng, Thu nhỏ, Phóng to, Khôi phục).
+- CSS: hộp `caramos-appname-buttons`, mỗi nút `caramos-appname-button.caramos-appname-btn` (là `GtkButton` nhưng không
+  phải nút `button` trong CSS, để luật `button` của theme không chạm tới) và `caramos-appname-close`,
+  `caramos-appname-min` hay `caramos-appname-max`. Plugin vẽ nút tròn, phẳng, nền mờ khi trỏ chuột, màu chữ của thanh,
+  ở FALLBACK (`css-fallback`); riêng `padding` 2 px ở mức ứng dụng. CaramOS Looks tô màu được (đỏ, vàng, xanh của
+  macOS) bằng `#caramos-appname .caramos-appname-close` v.v. trong `gtk.css` của theme.
+- Không đặt `buttons` thì hộp nút bị ẩn, thanh giống hệt bản trước.
 
 ## Không gian làm việc (`caramos-workspaces`, `workspaces-1`)
 

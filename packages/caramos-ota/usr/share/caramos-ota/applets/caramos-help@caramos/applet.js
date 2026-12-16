@@ -10,6 +10,7 @@ const PopupMenu = imports.ui.popupMenu;
 const St = imports.gi.St;
 const Clutter = imports.gi.Clutter;
 const Gio = imports.gi.Gio;
+const Main = imports.ui.main;
 const GLib = imports.gi.GLib;
 const Util = imports.misc.util;
 
@@ -210,7 +211,28 @@ class CaramOSHelpApplet extends Applet.IconApplet {
         GLib.source_remove(this._refreshId);
         this._monitor.disconnect(this._monitorId);
         this._monitor.cancel();
-        this.menu.destroy();
+        this._destroyLeftovers();
+    }
+
+    // Cinnamon (6.6) takes a removed or reloaded applet off its bar and nothing more: its menus stay in Main.uiGroup,
+    // and its actor, whose tooltip has a handler on the stage, keeps the whole old applet. CaramOS Looks reloads applets
+    // on every change of look: about 2 MB each time. The menus go here; the actor once Cinnamon has taken it off the bar.
+    _destroyLeftovers() {
+        [this.menu, this._applet_context_menu].forEach(menu => {
+            try {
+                if (!menu || !menu.actor || menu.actor.get_parent() !== Main.uiGroup) return;  // gone already
+                if (menu.isOpen) menu.close(false);
+                menu.destroy();
+            } catch (e) {
+                global.logError(e);
+            }
+        });
+        let gone = false;
+        this.actor.connect('destroy', () => { gone = true; });
+        GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+            if (!gone && !this.actor.get_parent()) this.actor.destroy();
+            return GLib.SOURCE_REMOVE;
+        });
     }
 
     _refresh() {

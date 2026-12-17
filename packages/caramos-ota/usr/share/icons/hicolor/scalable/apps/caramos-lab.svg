@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+<!-- CaramOS Computer Lab: a teacher's screen above two pupils' screens on the blue plate -->
+  <defs>
+    <linearGradient id="plate" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5a9cf0"/><stop offset="1" stop-color="#2a64c0"/>
+    </linearGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="lift" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="1.5" stdDeviation="1.6" flood-color="#000" flood-opacity=".22"/>
+    </filter>
+  </defs>
+  <rect x="8" y="12" width="112" height="108" rx="26" fill="#1f4c96"/>
+  <rect x="8" y="8" width="112" height="108" rx="26" fill="url(#plate)"/>
+  <rect x="8.5" y="8.5" width="111" height="107" rx="25.5" fill="url(#shine)"/>
+  <g filter="url(#lift)"><rect x="40" y="27" width="48" height="32" rx="5" fill="#fff"/><rect x="58" y="59" width="12" height="5" fill="#fff"/><rect x="52" y="63" width="24" height="4" rx="2" fill="#fff"/><rect x="26" y="74" width="32" height="21" rx="4" fill="#fff"/><rect x="70" y="74" width="32" height="21" rx="4" fill="#fff"/><path d="M42 74 V68 H86 V74" fill="none" stroke="#fff" stroke-width="3.5" stroke-linejoin="round"/></g>
+</svg>

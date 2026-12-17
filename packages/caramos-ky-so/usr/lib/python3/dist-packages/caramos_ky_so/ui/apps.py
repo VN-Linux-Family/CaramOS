@@ -41,7 +41,7 @@ logging.getLogger("pyhanko_certvalidator").setLevel(logging.CRITICAL)
 
 APP_IDS = {"check": "net.vietnamlinuxfamily.caramos.KiemTraChuKy", "sign": "net.vietnamlinuxfamily.caramos.KyPdf"}
 # The Icon= of each app's .desktop file (usr/share/applications/<app id>.desktop).
-ICONS = {"check": "security-high", "sign": "application-certificate"}
+ICONS = {"check": "caramos-ky-so-check", "sign": "caramos-ky-so"}
 
 
 class App(Adw.Application):

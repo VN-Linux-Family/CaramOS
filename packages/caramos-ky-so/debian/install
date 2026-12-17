@@ -7,3 +7,5 @@ usr/share/applications/net.vietnamlinuxfamily.caramos.KiemTraChuKy.desktop usr/s
 usr/share/applications/net.vietnamlinuxfamily.caramos.KyPdf.desktop usr/share/applications/
 usr/share/nemo/actions/caramos-kiem-tra-chu-ky.nemo_action usr/share/nemo/actions/
 usr/share/nemo/actions/caramos-ky-pdf.nemo_action usr/share/nemo/actions/
+usr/share/icons/hicolor/scalable/apps/caramos-ky-so.svg usr/share/icons/hicolor/scalable/apps/
+usr/share/icons/hicolor/scalable/apps/caramos-ky-so-check.svg usr/share/icons/hicolor/scalable/apps/

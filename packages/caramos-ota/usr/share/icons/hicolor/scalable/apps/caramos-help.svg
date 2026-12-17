@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+<!-- CaramOS Feedback & Help: a white speech bubble with a question mark on the coral plate -->
+  <defs>
+    <linearGradient id="plate" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f27a68"/><stop offset="1" stop-color="#cc4a37"/>
+    </linearGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="lift" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="1.5" stdDeviation="1.6" flood-color="#000" flood-opacity=".22"/>
+    </filter>
+  </defs>
+  <rect x="8" y="12" width="112" height="108" rx="26" fill="#a3382a"/>
+  <rect x="8" y="8" width="112" height="108" rx="26" fill="url(#plate)"/>
+  <rect x="8.5" y="8.5" width="111" height="107" rx="25.5" fill="url(#shine)"/>
+  <g filter="url(#lift)"><path d="M38 30 H90 a12 12 0 0 1 12 12 V72 a12 12 0 0 1 -12 12 H62 L46 97 V84 H38 a12 12 0 0 1 -12 -12 V42 a12 12 0 0 1 12 -12 Z" fill="#fff" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><path d="M55 49 a9 9 0 1 1 13 8 c-3 1.6 -4 3.4 -4 6.5" fill="none" stroke="#cc4a37" stroke-width="6.5" stroke-linecap="round"/><circle cx="64" cy="73.5" r="4" fill="#cc4a37"/></g>
+</svg>

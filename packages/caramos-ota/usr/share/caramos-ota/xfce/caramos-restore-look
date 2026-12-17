@@ -173,7 +173,7 @@ def ask(with_look: bool = False) -> bool:
     dialog.add_button(text["cancel"], Gtk.ResponseType.CANCEL)
     dialog.add_button(text["restore"], Gtk.ResponseType.OK)
     dialog.set_default_response(Gtk.ResponseType.OK)
-    dialog.set_icon_name("edit-undo")
+    dialog.set_icon_name("caramos-restore-look")
     dialog.set_title(text["title"].rstrip("?"))
     dialog.set_position(Gtk.WindowPosition.CENTER)
     answer = dialog.run()

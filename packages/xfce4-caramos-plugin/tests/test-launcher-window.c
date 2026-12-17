@@ -316,6 +316,27 @@ test_search (Fixture *f, gconstpointer data)
   g_assert_cmpstr (tile_id (f, 1), ==, "calc.desktop");
 }
 
+/* An app the menu does not have: the App Center's, under "Cài thêm từ App Center" after the apps found (none
+ * here); Enter opens the App Center on it (its link), and "Mở gần đây" does not take it. */
+static void
+test_app_center (Fixture *f, gconstpointer data)
+{
+  open_it (f);
+  type (f, "zalo");
+  g_assert_cmpuint (ln_window_get_tiles (f->window)->len, ==, 1);
+  g_assert_cmpstr (tile_id (f, 0), ==, "caramos-app://install/zalo");
+  key (f, GDK_KEY_Return, 0);
+  g_assert_cmpstr (f->launched, ==, "caramos-app://install/zalo");
+  g_assert_false (ln_window_is_open (f->window));
+  open_it (f);
+  g_assert_cmpstr (tile_id (f, 0), !=, "caramos-app://install/zalo");
+
+  /* A name of one word typed in two. */
+  type (f, "any desk");
+  g_assert_cmpuint (ln_window_get_tiles (f->window)->len, ==, 1);
+  g_assert_cmpstr (tile_id (f, 0), ==, "caramos-app://install/anydesk");
+}
+
 /* Lotus keeps the word being typed as preedit, outside the entry's text: the search follows it. */
 static void
 test_preedit (Fixture *f, gconstpointer data)
@@ -1097,6 +1118,9 @@ main (int argc, char **argv)
   /* The icons, pixbuf loaders and MIME data of the system; the menu has its apps from its own folder. */
   g_setenv ("XDG_CONFIG_DIRS", FIXTURES_DIR "/launcher", TRUE);
   g_setenv ("CARAMOS_LN_DATADIR", DATA_DIR, TRUE);
+  /* The App Center's files of the tests, and no copy of its alternatives in the user's cache. */
+  g_setenv ("CARAMOS_LN_APP_CENTER", FIXTURES_DIR "/launcher/app-center", TRUE);
+  g_setenv ("XDG_CACHE_HOME", state, TRUE);
   /* Not Vietnamese, whatever the machine's: the menu's names are already (ln-names.c stays out of the way). */
   g_setenv ("LANGUAGE", "C", TRUE);
   if (g_getenv ("DISPLAY") == NULL || !gtk_init_check (&argc, &argv))
@@ -1111,6 +1135,7 @@ main (int argc, char **argv)
   ADD ("home", test_home);
   ADD ("keys-and-folders", test_keys_and_folders);
   ADD ("search", test_search);
+  ADD ("app-center", test_app_center);
   ADD ("preedit", test_preedit);
   ADD ("look", test_look);
   ADD ("animation", test_animation);

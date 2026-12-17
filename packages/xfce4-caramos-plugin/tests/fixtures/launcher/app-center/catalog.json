@@ -1,0 +1,15 @@
+{
+  "apps": [
+    {"id": "anydesk", "name": "AnyDesk", "icon": "anydesk.svg",
+     "summary": {"vi": "Điều khiển máy tính từ xa", "en": "Remote desktop"},
+     "install": {"recipe": "anydesk"}, "detect": {"deb": "caramos-test-not-installed"}},
+    {"id": "zalo", "name": "Zalo", "icon_name": "zalo",
+     "summary": {"vi": "Nhắn tin, gọi điện", "en": "Messages and calls"}, "install": {"recipe": "zalo"}},
+    {"id": "paint", "name": "Pinta", "summary": {"vi": "Vẽ và sửa ảnh", "en": "Drawing and photo editing"},
+     "install": {"flatpak": "com.github.PintaProject.Pinta"}},
+    {"id": "firefox", "name": "Firefox", "summary": {"vi": "Trình duyệt web", "en": "Web browser"},
+     "install": {"apt": ["caramos-test-not-installed"]}},
+    {"id": "files", "name": "Zalo Files", "summary": {"vi": "Có sẵn", "en": "Preinstalled"},
+     "install": {"preinstalled": true}}
+  ]
+}

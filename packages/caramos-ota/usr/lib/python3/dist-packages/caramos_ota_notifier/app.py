@@ -20,6 +20,8 @@ from .constants import (
     APT_LOCKED,
     BUSY,
     CANCELLED,
+    NO_AGENT,
+    NO_AGENT_MARKERS,
     CHECK_HELPER,
     CHECK_TIMEOUT_SECONDS,
     CHECKED,
@@ -92,7 +94,14 @@ def stage_for_line(line: str) -> str:
     return _("Updating…")
 
 
-def upgrade_outcome(return_code: int) -> str:
+def no_agent_or(outcome: str, output: str) -> str:
+    """NO_AGENT when pkexec says it had no way to ask for the password (no polkit agent in the session), else outcome."""
+
+    text = (output or "").lower()
+    return NO_AGENT if any(marker in text for marker in NO_AGENT_MARKERS) else outcome
+
+
+def upgrade_outcome(return_code: int, output: str = "") -> str:
     """DONE, CANCELLED (no password given), BUSY (another update holds the OTA lock), APT_BUSY (another program
     holds APT's lock) or FAILED.
 
@@ -103,7 +112,7 @@ def upgrade_outcome(return_code: int) -> str:
     if return_code == 0:
         return DONE
     if return_code in PKEXEC_REFUSED:
-        return CANCELLED
+        return no_agent_or(CANCELLED, output)
     if return_code == OTA_BUSY:
         return BUSY
     if return_code == APT_LOCKED:
@@ -143,7 +152,7 @@ def run_upgrade_stream(on_line) -> tuple[str, str]:
         detail = "\n".join(output).strip()
         if return_code < 0:
             return FAILED, _("The update timed out (10 minutes).")
-        return upgrade_outcome(return_code), detail
+        return upgrade_outcome(return_code, detail), detail
     except subprocess.TimeoutExpired:
         if process and process.poll() is None:
             process.kill()
@@ -162,7 +171,7 @@ def check_outcome(return_code: int, output: str) -> str:
     if return_code == 0:
         return CHECKED
     if return_code in PKEXEC_REFUSED:
-        return CANCELLED
+        return no_agent_or(CANCELLED, output)
     if return_code == OTA_BUSY:
         return BUSY
     if return_code == APT_LOCKED:
@@ -516,7 +525,7 @@ class UpdateWindowController:
         if self.progress_bar is not None:
             self.progress_bar.set_fraction(1.0)
         if self.stage_label is not None:
-            stages = {DONE: _("Updated."), CANCELLED: _("Not updated."), BUSY: _("Another update is running."),
+            stages = {DONE: _("Updated."), CANCELLED: _("Not updated."), NO_AGENT: _("Not updated."), BUSY: _("Another update is running."),
                       APT_BUSY: _("Another program is installing software.")}
             self.stage_label.set_text(stages.get(outcome, _("Could not update.")))
 
@@ -524,7 +533,7 @@ class UpdateWindowController:
         on_help = None
         if outcome == FAILED and problem.help_available():
             on_help = lambda: problem.ask_for_help(detail, self.update_info)   # noqa: E731
-        on_retry = self.start_upgrade if outcome in (CANCELLED, BUSY, APT_BUSY) else None
+        on_retry = self.start_upgrade if outcome in (CANCELLED, NO_AGENT, BUSY, APT_BUSY) else None
         self._show_page("result", build_result_page(outcome, detail, self.close, on_help, on_retry,
                                                     update_info=self.update_info))
         # The title stays the app's name, "Update Center": the page says how the update went.

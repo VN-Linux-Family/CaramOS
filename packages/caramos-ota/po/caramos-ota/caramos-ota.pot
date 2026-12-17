@@ -3950,3 +3950,12 @@ msgstr ""
 #: usr/share/caramos-ota/remove-application/caramos_remove_application.py
 msgid "Uninstall"
 msgstr ""
+
+msgid "The password window did not open"
+msgstr ""
+
+msgid "This session cannot ask for the administrator password right now."
+msgstr ""
+
+msgid "Log out and log in again, then click Try again."
+msgstr ""

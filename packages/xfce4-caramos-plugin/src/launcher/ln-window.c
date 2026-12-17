@@ -17,6 +17,7 @@
 #include <math.h>
 #include <string.h>
 
+#include "ln-appcenter.h"
 #include "ln-i18n.h"
 #include "ln-pad.h"
 #include "ln-window.h"
@@ -61,6 +62,8 @@ struct _LnWindow
   GtkWidget *search;
   GtkWidget *search_grid;
   GtkWidget *empty;
+  GtkWidget *suggest_title; /* "Cài thêm từ App Center" and the apps to get from it (ln-appcenter.h) */
+  GtkWidget *suggest_grid;
 
   /* CaramOS Looks' settings (ln-settings.h) and the cells they give. */
   LnSettings settings;
@@ -819,15 +822,26 @@ set_view_folder (LnWindow *w, LnFolder *folder)
 static void
 set_view_search (LnWindow *w, const char *query)
 {
+  gboolean strong = FALSE;
   g_autoptr (GPtrArray) found = ln_model_search (w->model, query);
+  g_autoptr (GPtrArray) suggested = ln_appcenter_suggest (w->model, query, &strong);
   g_autoptr (GPtrArray) tiles = g_ptr_array_new ();
+  g_autoptr (GPtrArray) suggest_tiles = g_ptr_array_new ();
 
+  if (strong)
+    ln_appcenter_drop_weak (found, query);
   for (guint i = 0; i < found->len; i++)
     g_ptr_array_add (tiles, cached_tile (w, w->app_tiles, found->pdata[i]));
   fill_grid (w, w->search_grid, tiles);
+  /* The suggestions last for the process: their tiles are cached as the apps' are. */
+  for (guint i = 0; i < suggested->len; i++)
+    g_ptr_array_add (suggest_tiles, cached_tile (w, w->app_tiles, suggested->pdata[i]));
+  fill_grid (w, w->suggest_grid, suggest_tiles);
   w->groups_shown = GROUP_NONE; /* it may have taken some of their tiles */
   gtk_widget_set_visible (w->empty, found->len == 0);
   gtk_widget_set_visible (w->search_grid, found->len > 0);
+  gtk_widget_set_visible (w->suggest_title, suggested->len > 0);
+  gtk_widget_set_visible (w->suggest_grid, suggested->len > 0);
   w->view = LN_VIEW_SEARCH;
   /* A search is one list of every app that matches, whatever the groups: no group of the sidebar is chosen. */
   for (guint i = 0; i < w->sidebar_buttons->len; i++)
@@ -835,6 +849,7 @@ set_view_search (LnWindow *w, const char *query)
   g_ptr_array_set_size (w->rows, 0);
   w->selected = -1;
   rows_from (w, w->search_grid, 0);
+  rows_from (w, w->suggest_grid, 1);
   for (guint i = 0; i < w->rows->len; i++)
     set_class (w->rows->pdata[i], "selected", FALSE);
   show_only (w, w->search);
@@ -928,7 +943,11 @@ clear_search (LnWindow *w)
 static void
 remember (LnWindow *w, const LnApp *app)
 {
-  GPtrArray *next = ln_recent_push (w->recent != NULL ? w->recent : w->seed, app->id, RECENT_KEEP);
+  GPtrArray *next;
+
+  if (ln_app_is_suggestion (app))
+    return; /* not on this computer yet */
+  next = ln_recent_push (w->recent != NULL ? w->recent : w->seed, app->id, RECENT_KEEP);
 
   g_clear_pointer (&w->recent, g_ptr_array_unref);
   w->recent = next;
@@ -944,6 +963,11 @@ start (LnWindow *w, const LnApp *app)
   if (w->launch_hook != NULL)
     {
       w->launch_hook (app, w->launch_hook_data);
+      return;
+    }
+  if (ln_app_is_suggestion (app))
+    {
+      ln_appcenter_open (app);
       return;
     }
   {
@@ -1761,12 +1785,20 @@ ln_window_new (void)
   gtk_box_pack_start (GTK_BOX (w->folder), head, FALSE, FALSE, 0);
   gtk_box_pack_start (GTK_BOX (w->folder), w->folder_apps, FALSE, FALSE, 0);
 
-  /* A search: every app that matches, or a line saying there is none. */
+  /* A search: every app that matches, or a line saying there is none; then apps to get from the App Center. */
   w->search = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
   w->search_grid = grid_new ();
   w->empty = styled (gtk_label_new (_("No apps found.")), "caramos-ln-empty");
+  w->suggest_title = styled (gtk_label_new (_("Get it from the App Center")), "caramos-ln-title");
+  gtk_label_set_xalign (GTK_LABEL (w->suggest_title), 0);
+  gtk_widget_set_halign (w->suggest_title, GTK_ALIGN_START);
+  gtk_widget_set_no_show_all (w->suggest_title, TRUE);
+  w->suggest_grid = grid_new ();
+  gtk_widget_set_no_show_all (w->suggest_grid, TRUE);
   gtk_box_pack_start (GTK_BOX (w->search), w->search_grid, FALSE, FALSE, 0);
   gtk_box_pack_start (GTK_BOX (w->search), w->empty, FALSE, FALSE, 0);
+  gtk_box_pack_start (GTK_BOX (w->search), w->suggest_title, FALSE, FALSE, 0);
+  gtk_box_pack_start (GTK_BOX (w->search), w->suggest_grid, FALSE, FALSE, 0);
 
   gtk_box_pack_start (GTK_BOX (w->body), w->home, FALSE, FALSE, 0);
   gtk_box_pack_start (GTK_BOX (w->body), w->folder, FALSE, FALSE, 0);
@@ -1882,6 +1914,7 @@ rebuild (LnWindow *w)
   clear_container (w->folder_grid);
   clear_container (w->folder_apps);
   clear_container (w->search_grid);
+  clear_container (w->suggest_grid);
   clear_groups (w);
   clear_container (w->sidebar);
   g_hash_table_remove_all (w->app_tiles);

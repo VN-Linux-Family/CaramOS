@@ -18,6 +18,7 @@
 #include <string.h>
 #include <xfconf/xfconf.h>
 
+#include "ln-appcenter.h"
 #include "ln-i18n.h"
 #include "ln-pad.h"
 
@@ -796,7 +797,14 @@ ln_pad_flush_search (LnPad *p)
       return;
     }
   {
+    gboolean strong = FALSE;
     g_autoptr (GPtrArray) found = ln_model_search (p->model, query);
+    g_autoptr (GPtrArray) suggested = ln_appcenter_suggest (p->model, query, &strong);
+
+    /* Then the apps to get from the App Center, as Launchpad does on Cinnamon (CaramOS Looks). */
+    if (strong)
+      ln_appcenter_drop_weak (found, query);
+    g_ptr_array_extend (found, suggested, NULL, NULL);
 
     /* The search looks through every app: an open folder closes. */
     p->folder = NULL;

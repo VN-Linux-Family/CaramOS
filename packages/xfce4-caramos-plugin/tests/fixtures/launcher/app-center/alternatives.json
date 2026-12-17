@@ -1,0 +1,11 @@
+{
+  "software": [
+    {"slug": "microsoft-word", "name": "Microsoft Word", "keys": ["word", "winword"],
+     "alternatives": [
+       {"flatpak_id": "org.libreoffice.LibreOffice", "name": "LibreOffice", "is_same": false, "score": 5},
+       {"flatpak_id": "org.onlyoffice.desktopeditors", "name": "ONLYOFFICE", "is_same": false, "score": 9}
+     ]},
+    {"slug": "unikey", "name": "UniKey", "keys": ["unikey"],
+     "alternatives": [{"flatpak_id": "org.example.Typing", "name": "Typing", "is_same": false, "score": 1}]}
+  ]
+}

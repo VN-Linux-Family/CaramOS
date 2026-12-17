@@ -36,6 +36,10 @@ msgstr "Quay lại"
 msgid "No apps found."
 msgstr "Không tìm thấy ứng dụng nào."
 
+#: src/launcher/ln-window.c
+msgid "Get it from the App Center"
+msgstr "Cài thêm từ App Center"
+
 #: src/control-center/cc-indicator.c:185
 #, c-format
 msgid "%d new notifications"

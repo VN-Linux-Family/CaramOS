@@ -37,6 +37,10 @@ msgstr ""
 msgid "No apps found."
 msgstr ""
 
+#: src/launcher/ln-window.c
+msgid "Get it from the App Center"
+msgstr ""
+
 #: src/control-center/cc-indicator.c:185
 #, c-format
 msgid "%d new notifications"

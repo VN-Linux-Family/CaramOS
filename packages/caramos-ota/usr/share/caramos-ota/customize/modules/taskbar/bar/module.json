@@ -40,7 +40,6 @@
       "default": 48,
       "min": 36,
       "max": 64,
-      "at_least": "icon + 12",
       "step": 2,
       "unit": "px"
     },
@@ -515,7 +514,7 @@
     }
   ],
   "panel": {
-    "height": "height + 2 * float",
+    "height": "max(height, icon + 12) + 2 * float",
     "zones": [
       24,
       "icon",

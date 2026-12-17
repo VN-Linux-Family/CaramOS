@@ -694,6 +694,12 @@ GWL_FIXED = "this.iconSize = this.state.isHorizontal ? 32 * global.ui_scale : ic
 # the copy takes the width from the look's CSS (-caramos-gap, "Khoảng cách giữa icon"), 16 px without it.
 GWL_WIDTH = "alloc.natural_size = iconNaturalSize + 16 * global.ui_scale;"
 GWL_GAP = "alloc.natural_size = iconNaturalSize + (this.actor.get_theme_node().get_length('-caramos-gap') || 16 * global.ui_scale);"
+# A button the icon and 14 px tall, as the stock taskbar's 40 px for its 26 px icons; owner (17/12): with 40 px icons on
+# the Windows look's 52 px bar it was 54 px and the 4 px above and below the bars' CSS gives it, taller than the bar,
+# so the whole middle row (the Start button too) sat 6 px low. No taller than the bar less those 8 px and its 1 px
+# line, never less than the icon.
+GWL_HEIGHT = ("this.actor.height = Math.max(this.iconSize, Math.min(this.iconSize + 14 * global.ui_scale, "
+              "panelHeight - 9 * global.ui_scale));")
 
 
 def gwl_copy(on):
@@ -709,7 +715,7 @@ def gwl_copy(on):
         assert GWL_FIXED in t and fixed_height in t
         # Without the width line (a later Cinnamon), only the gap stays as it is.
         t = t.replace(GWL_FIXED, "this.iconSize = iconSize;").replace(GWL_WIDTH, GWL_GAP)
-        f.write_text(t.replace(fixed_height, "this.actor.height = this.iconSize + 14 * global.ui_scale;"))
+        f.write_text(t.replace(fixed_height, GWL_HEIGHT))
 
 
 CMENU_SYS = pathlib.Path("/usr/share/cinnamon/applets/Cinnamenu@json")

@@ -310,13 +310,13 @@
 /*@if workspaces == 'dots'@*/
   min-width: 8px;
   min-height: 8px;
-  margin: @{ max(0, (height - 8) // 2 - 2) + float }@px 3px;
+  margin: @{ max(0, (max(height, icon + 12) - 8) // 2 - 2) + float }@px 3px;
   border-radius: 4px;
   background-color: @{ rgba(TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff'), 0.35) }@;
 /*@else@*/
   min-width: 22px;
   min-height: 18px;
-  margin: @{ max(0, (height - 18) // 2 - 2) + float }@px 2px;
+  margin: @{ max(0, (max(height, icon + 12) - 18) // 2 - 2) + float }@px 2px;
   border-radius: 9px;
   background-color: @{ rgba(TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff'), 0.08) }@;
 /*@end@*/

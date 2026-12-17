@@ -1,0 +1,21 @@
+{
+  "schema": 2,
+  "unattended": "anytime",
+  "codename": "noble",
+  "channel": "stable",
+  "severity": "normal",
+  "size": "Lối tắt App Center (dưới 1 MB)",
+  "size_en": "App Center shortcut (under 1 MB)",
+  "title": "Lối tắt App Center trên màn hình nền có icon mới",
+  "summary": "Lối tắt App Center trên màn hình nền của máy cài từ bản cũ vẫn mang logo CaramOS. Giờ nó có icon của App Center, giống trong menu và trên thanh tác vụ.",
+  "title_en": "The App Center shortcut on the Desktop gets its new icon",
+  "summary_en": "On computers installed from an older version, the App Center shortcut on the Desktop still showed the CaramOS logo. It now has the App Center's icon, as in the menu and on the taskbar.",
+  "release_notes_vi": [
+    "Lối tắt App Center trên màn hình nền của máy cài từ bản cũ vẫn mang logo CaramOS, trong khi menu và thanh tác vụ đã dùng icon mới của App Center. Giờ lối tắt cũng có icon mới, kể cả lối tắt cho tài khoản tạo sau này.",
+    "Lối tắt bạn đã đổi tên vẫn giữ tên của bạn; lối tắt bạn đã tự đặt icon khác thì giữ nguyên."
+  ],
+  "release_notes_en": [
+    "On computers installed from an older version, the App Center shortcut on the Desktop still showed the CaramOS logo, while the menu and the taskbar used the App Center's new icon. The shortcut now has the new icon too, also for accounts created later.",
+    "A shortcut you renamed keeps your name; one you gave another icon stays as it is."
+  ]
+}

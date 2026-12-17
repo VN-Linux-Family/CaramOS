@@ -344,7 +344,7 @@ class PrintQueueWindowTests(unittest.TestCase):
     def test_the_menu_entry(self) -> None:
         text = DESKTOP_FILE.read_text(encoding="utf-8")
         for line in ("Name=Print Queue", "Name[vi]=Hàng đợi in", "Exec=caramos-print-queue",
-                     "StartupWMClass=caramos-print-queue", "Icon=printer"):
+                     "StartupWMClass=caramos-print-queue", "Icon=caramos-print-queue"):
             self.assertIn(line + "\n", text)
         self.assertNotIn("OnlyShowIn", text, "both editions")
         self.assertIn("TryExec=system-config-printer\n", text, "the window is system-config-printer's job list")

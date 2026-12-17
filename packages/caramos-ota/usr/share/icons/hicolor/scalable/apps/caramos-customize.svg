@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+<!-- CaramOS Looks: a white shirt (the look you wear) on the indigo plate -->
+  <defs>
+    <linearGradient id="plate" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7c87f2"/><stop offset="1" stop-color="#4a52c9"/>
+    </linearGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="lift" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="1.5" stdDeviation="1.6" flood-color="#000" flood-opacity=".22"/>
+    </filter>
+  </defs>
+  <rect x="8" y="12" width="112" height="108" rx="26" fill="#363d9e"/>
+  <rect x="8" y="8" width="112" height="108" rx="26" fill="url(#plate)"/>
+  <rect x="8.5" y="8.5" width="111" height="107" rx="25.5" fill="url(#shine)"/>
+  <g filter="url(#lift)"><path d="M50 30 L35 36 L24 52 L36 60 L41 54 V94 a4 4 0 0 0 4 4 H83 a4 4 0 0 0 4 -4 V54 L92 60 L104 52 L93 36 L78 30 C76 38 71 42 64 42 C57 42 52 38 50 30 Z" fill="#fff" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><g transform="translate(64 72) scale(0.17)"><g fill="#5a63d8" stroke="#5a63d8" stroke-width="5" stroke-linejoin="round"><path transform="rotate(0)" d="M0,0 Q50,-35 0,-100 -50,-35 0,0"/><path transform="rotate(72)" d="M0,0 Q50,-35 0,-100 -50,-35 0,0"/><path transform="rotate(144)" d="M0,0 Q50,-35 0,-100 -50,-35 0,0"/><path transform="rotate(216)" d="M0,0 Q50,-35 0,-100 -50,-35 0,0"/><path transform="rotate(288)" d="M0,0 Q50,-35 0,-100 -50,-35 0,0"/></g><g fill="#fff"><path transform="rotate(0)" d="m0,-50 q10,20 0,40 -10,-20 0,-40"/><path transform="rotate(72)" d="m0,-50 q10,20 0,40 -10,-20 0,-40"/><path transform="rotate(144)" d="m0,-50 q10,20 0,40 -10,-20 0,-40"/><path transform="rotate(216)" d="m0,-50 q10,20 0,40 -10,-20 0,-40"/><path transform="rotate(288)" d="m0,-50 q10,20 0,40 -10,-20 0,-40"/></g></g></g>
+</svg>

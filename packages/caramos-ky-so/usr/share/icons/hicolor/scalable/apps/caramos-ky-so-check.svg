@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+<!-- CaramOS signature check: a seal with a check mark, on the gold plate -->
+  <defs>
+    <linearGradient id="plate" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f2b934"/><stop offset="1" stop-color="#c78400"/>
+    </linearGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="lift" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="1.5" stdDeviation="1.6" flood-color="#000" flood-opacity=".22"/>
+    </filter>
+  </defs>
+  <rect x="8" y="12" width="112" height="108" rx="26" fill="#9a6600"/>
+  <rect x="8" y="8" width="112" height="108" rx="26" fill="url(#plate)"/>
+  <rect x="8.5" y="8.5" width="111" height="107" rx="25.5" fill="url(#shine)"/>
+  <g filter="url(#lift)"><path d="M64 24 L73 31 L84 30 L88 41 L98 47 L95 58 L100 68 L91 75 L89 86 L78 87 L70 96 L64 91 L58 96 L50 87 L39 86 L37 75 L28 68 L33 58 L30 47 L40 41 L44 30 L55 31 Z" fill="#fff" stroke="#fff" stroke-width="4" stroke-linejoin="round" transform="translate(0 -2)"/><path d="M50 61 L60 71 L79 51" fill="none" stroke="#c78400" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></g>
+</svg>

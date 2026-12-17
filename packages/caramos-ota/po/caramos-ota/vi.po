@@ -4267,3 +4267,12 @@ msgstr "Không gỡ được ứng dụng này"
 #: usr/share/caramos-ota/remove-application/caramos_remove_application.py
 msgid "Uninstall"
 msgstr "Gỡ cài đặt"
+
+msgid "The password window did not open"
+msgstr "Không mở được ô nhập mật khẩu"
+
+msgid "This session cannot ask for the administrator password right now."
+msgstr "Phiên đăng nhập này đang không hỏi được mật khẩu quản trị."
+
+msgid "Log out and log in again, then click Try again."
+msgstr "Bạn đăng xuất rồi đăng nhập lại, sau đó bấm Thử lại."

@@ -21,5 +21,9 @@ APT_BUSY = "apt-busy"
 CHECKED = "checked"       # a check for new versions worked (app.run_check)
 OFFLINE = "offline"       # a check could not reach the CaramOS update server
 PKEXEC_REFUSED = (126, 127)
+# pkexec found no password window to ask with: no polkit agent in this session (a desktop restarted from outside
+# the session, a session whose agent died). Up to 1.5.4.12 the Update Center then said the account may not update.
+NO_AGENT = "no-agent"
+NO_AGENT_MARKERS = ("authentication agent",)
 OTA_BUSY = EXIT_LOCK
 APT_LOCKED = EXIT_APT_BUSY

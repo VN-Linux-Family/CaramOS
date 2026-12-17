@@ -23,7 +23,7 @@ from typing import Any
 from caramos_ota import auto_update as system_auto_update
 from caramos_ota.i18n import _, localized, ngettext
 
-from .constants import APT_BUSY, BUSY, CANCELLED, DONE, FAILED, OFFLINE
+from .constants import APT_BUSY, BUSY, CANCELLED, DONE, FAILED, NO_AGENT, OFFLINE
 from .state import RELEASE_METADATA_NAME, change_rows, format_value, size_parts, update_versions, version_text
 
 # The window's icon, the Update Center's own in the icon theme; the CaramOS flower where an older theme lacks it.
@@ -44,6 +44,7 @@ WIDE_WIDTH = 1100
 STATUS_ICONS = {
     DONE: "emblem-ok-symbolic",
     CANCELLED: "dialog-password-symbolic",
+    NO_AGENT: "dialog-password-symbolic",
     BUSY: "emblem-synchronizing-symbolic",
     APT_BUSY: "emblem-synchronizing-symbolic",
     FAILED: "dialog-warning-symbolic",
@@ -188,6 +189,11 @@ def result_texts(outcome: str, update_info: dict[str, Any] | None, *, can_ask_fo
 
     if outcome == DONE:
         return done_title(update_info), _("Some changes show after you log in again.")
+    if outcome == NO_AGENT:
+        return _("The password window did not open"), "\n".join((
+            _("This session cannot ask for the administrator password right now."),
+            _("Log out and log in again, then click Try again."),
+        ))
     if outcome == CANCELLED:
         return _("Not updated yet"), "\n".join((
             _("Updating needs the password of an administrator account."),
@@ -288,6 +294,11 @@ def check_failed_texts(outcome: str, *, can_ask_for_help: bool) -> tuple[str, st
             _("Check the internet connection, then click Try again."),
             _("On a company network, ask its administrator to allow the CaramOS update server: its address is "
               "under Details."),
+        ))
+    if outcome == NO_AGENT:
+        return _("The password window did not open"), "\n".join((
+            _("This session cannot ask for the administrator password right now."),
+            _("Log out and log in again, then click Try again."),
         ))
     if outcome == CANCELLED:
         return _("Could not check for updates"), "\n".join((

@@ -348,6 +348,39 @@ function nmApSecurity(accessPoint) {
     return { key: 'open', secure: false, enterprise: false };
 }
 
+// One NM.Client per Cinnamon process. CaramOS Looks reloads this applet on every look change: a client of its own per
+// instance left one more client to the garbage collector each time (about 2 MB of NetworkManager's objects that never
+// came back), and NetworkManager's signals on the old client's Wi-Fi devices then reached JavaScript while the
+// collector was sweeping (Gjs-CRITICAL "call back into JSAPI during the sweeping phase of GC", access-point-removed),
+// on a real computer just before Cinnamon hung. The client lives on imports.ui.main, which a reload keeps; the
+// version lets a new applet replace a client an older one made. Never disposed: an instance only drops its handlers.
+const SHARED_NM_VERSION = 1;
+
+function sharedNMClient(callback) {
+    const shared = Main._caramosNM;
+    if (shared && shared.version === SHARED_NM_VERSION) {
+        if (shared.client) callback(shared.client);
+        else if (shared.waiting) shared.waiting.push(callback);
+        else callback(null);
+        return;
+    }
+    const entry = { version: SHARED_NM_VERSION, client: null, waiting: [callback] };
+    Main._caramosNM = entry;
+    NM.Client.new_async(null, (_source, result) => {
+        const waiting = entry.waiting;
+        entry.waiting = null;
+        try {
+            entry.client = NM.Client.new_finish(result);
+        } catch (e) {
+            global.logError(e);
+            if (Main._caramosNM === entry) delete Main._caramosNM;  // the next instance tries again
+        }
+        waiting.forEach(cb => {
+            try { cb(entry.client); } catch (e) { global.logError(e); }
+        });
+    });
+}
+
 class NetworkManagerWifiBackend {
     constructor(onChanged) {
         this._onChanged = onChanged;
@@ -361,10 +394,14 @@ class NetworkManagerWifiBackend {
 
     _initialize() {
         if (!NM || !NM.Client) return;
-        NM.Client.new_async(null, (_source, result) => {
+        sharedNMClient(client => {
             if (this._disposed) return;
+            if (!client) {
+                this._emitUnavailable();
+                return;
+            }
             try {
-                this._client = NM.Client.new_finish(result);
+                this._client = client;
                 [
                     'notify::wireless-enabled',
                     'notify::wireless-hardware-enabled',
@@ -521,9 +558,9 @@ class NetworkManagerWifiBackend {
             this._client.deactivate_connection(activeConnection, null);
             return true;
         }
-        const onActivated = (_client, result) => {
+        const onActivated = (client, result) => {
             try {
-                this._client.activate_connection_finish(result);
+                client.activate_connection_finish(result);  // this._client is null once the applet is gone
             } catch (e) {
                 global.logError(e);
             }
@@ -550,9 +587,9 @@ class NetworkManagerWifiBackend {
             this._state.device,
             network.bestAp.path,
             null,
-            (_client, result) => {
+            (client, result) => {
                 try {
-                    this._client.add_and_activate_connection_finish(result);
+                    client.add_and_activate_connection_finish(result);  // this._client is null once the applet is gone
                 } catch (e) {
                     global.logError(e);
                 }
@@ -2827,6 +2864,28 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
         this._vpnRefreshId = 0;
         [this._wifiTile, this._bluetoothTile, this._powerModeTile, this._darkModeTile, this._nightLightTile].forEach(tile => {
             if (tile) this._setTileLoading(tile, false);
+        });
+        this._destroyLeftovers();
+    }
+
+    // Cinnamon (6.6) takes a removed or reloaded applet off its bar and nothing more: its menus stay in Main.uiGroup,
+    // and its actor, whose tooltip has a handler on the stage, keeps the whole old applet. CaramOS Looks reloads applets
+    // on every change of look: about 2 MB each time. The menus go here; the actor once Cinnamon has taken it off the bar.
+    _destroyLeftovers() {
+        [this.menu, this._applet_context_menu].forEach(menu => {
+            try {
+                if (!menu || !menu.actor || menu.actor.get_parent() !== Main.uiGroup) return;  // gone already
+                if (menu.isOpen) menu.close(false);
+                menu.destroy();
+            } catch (e) {
+                global.logError(e);
+            }
+        });
+        let gone = false;
+        this.actor.connect('destroy', () => { gone = true; });
+        GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+            if (!gone && !this.actor.get_parent()) this.actor.destroy();
+            return GLib.SOURCE_REMOVE;
         });
     }
 

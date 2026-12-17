@@ -1949,7 +1949,7 @@ class Window(Adw.ApplicationWindow):
             credits = []
         page = Adw.PreferencesPage()
         top = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_bottom=6)
-        top.append(Gtk.Image(icon_name="preferences-desktop-theme", pixel_size=96))
+        top.append(Gtk.Image(icon_name=ICON, pixel_size=96))
         top.append(Gtk.Label(label=tr("CaramOS Looks"), css_classes=["title-1"]))
         top.append(Gtk.Label(label=tr("Phiên bản {version}").format(
                              version=source.get('version', tr('đang phát triển')).removeprefix('v')),
@@ -2052,7 +2052,7 @@ class Window(Adw.ApplicationWindow):
         return True
 
 
-ICON = "preferences-desktop-theme"  # caramos-customize.desktop's: the window's icon in Xfce's window list too
+ICON = "caramos-customize"  # caramos-customize.desktop's (caramos-ota, on the CaramOS apps' plate): the window's icon in Xfce's window list too
 
 
 class App(Adw.Application):

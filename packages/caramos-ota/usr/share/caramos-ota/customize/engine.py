@@ -3088,7 +3088,7 @@ def repair_notice():
     # Xfce's notices go after 10 s, and the button with them: this one stays 30 s there.
     longer = ["--expire-time=30000"] if desktop() == "xfce" else []
     try:
-        r = subprocess.run(["notify-send", "--app-name=" + tr("CaramOS Looks"), "--icon=preferences-desktop-theme",
+        r = subprocess.run(["notify-send", "--app-name=" + tr("CaramOS Looks"), "--icon=caramos-customize",
                             *longer, "--action=undo=" + tr("Hoàn tác"), tr("Đã dựng lại thanh tác vụ"),
                             tr("Thanh tác vụ bị hỏng nên CaramOS đã dựng lại theo kiểu bạn chọn.")],
                            capture_output=True, text=True, check=False, timeout=NOTICE_WAIT)
@@ -3166,7 +3166,7 @@ def locked(fn):
 def notify(title, body):
     import shutil
     if shutil.which("notify-send"):
-        subprocess.run(["notify-send", "--app-name=" + tr("CaramOS Looks"), "--icon=preferences-desktop-theme", title, body],
+        subprocess.run(["notify-send", "--app-name=" + tr("CaramOS Looks"), "--icon=caramos-customize", title, body],
                        check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 

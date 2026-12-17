@@ -275,7 +275,7 @@ def notice(level):
         body = tr("Máy chưa chạy driver card đồ hoạ nên CaramOS đã tắt hiệu ứng chuyển động cho đỡ giật.")
         other = "driver=" + tr("Kiểm tra driver") if DRIVER_CHECK.exists() else "keep=" + tr("Để vậy")
     try:
-        r = run(["notify-send", "--app-name=" + tr("CaramOS Looks"), "--icon=preferences-desktop-theme",
+        r = run(["notify-send", "--app-name=" + tr("CaramOS Looks"), "--icon=caramos-customize",
                  "--action=full=" + tr("Bật lại hiệu ứng"), f"--action={other}", tr("Hiệu ứng chuyển động"), body],
                 timeout=NOTICE_WAIT)
     except (OSError, subprocess.TimeoutExpired):  # no notify-send, or nobody answered: the level stays

@@ -31,17 +31,17 @@
   },
   "options": [
     {
-      "key": "height",
+      "key": "pad",
       "type": "int",
       "label": {
-        "vi": "Chiều cao",
-        "en": "Height"
+        "vi": "Khoảng cách tới biểu tượng",
+        "en": "Space around the icons"
       },
-      "default": 48,
-      "min": 36,
-      "max": 64,
-      "step": 2,
-      "unit": "px"
+      "default": 12,
+      "min": 9,
+      "max": 16,
+      "unit": "px",
+      "was": "(height - icon) // 2"
     },
     {
       "key": "icon",
@@ -514,7 +514,7 @@
     }
   ],
   "panel": {
-    "height": "max(height, icon + 12) + 2 * float",
+    "height": "icon + 2 * pad + 2 * float",
     "zones": [24, "icon", 16, 16, 16, 16]
   },
   "css": "style.css",

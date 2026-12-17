@@ -76,6 +76,9 @@
    bar at the top: the screen's side, the icon's middle as far away). The taskbar
    sets their padding itself (none); its copy makes a button the icon and -caramos-gap wide ("Khoảng cách giữa
    icon", apply.GWL_GAP). */
+.panel-@{ position }@ .grouped-window-list-box {
+  -caramos-tile: @{ icon + 2 * pad - 9 }@px;
+}
 .panel-@{ position }@ .grouped-window-list-item-box {
   border: none;
   border-radius: 6px;
@@ -98,11 +101,11 @@
 /*@if indicator == 'pill'@*/
   background-image: url("file://@ASSETS@/pill-grey.svg");
   /* St takes no 'center' here: (icon + gap - 6 px pill) / 2. */
-  background-position: @{ icon // 2 + gap // 2 - 3 }@px @{ (max(height, icon + 12) - 8) // 2 + icon // 2 + 1 if position == 'bottom' else (max(height, icon + 12) - 8) // 2 - icon // 2 - 4 }@px;
+  background-position: @{ icon // 2 + gap // 2 - 3 }@px @{ (icon + 2 * pad - 9) // 2 + icon // 2 + 1 if position == 'bottom' else (icon + 2 * pad - 9) // 2 - icon // 2 - 4 }@px;
 /*@end@*/
 /*@if indicator == 'dot'@*/
   background-image: url("file://@ASSETS@/dot.svg");
-  background-position: @{ icon // 2 + gap // 2 - 2 }@px @{ (max(height, icon + 12) - 8) // 2 + icon // 2 if position == 'bottom' else (max(height, icon + 12) - 8) // 2 - icon // 2 - 5 }@px;
+  background-position: @{ icon // 2 + gap // 2 - 2 }@px @{ (icon + 2 * pad - 9) // 2 + icon // 2 if position == 'bottom' else (icon + 2 * pad - 9) // 2 - icon // 2 - 5 }@px;
 /*@end@*/
 }
 .panel-@{ position }@ .grouped-window-list-item-box:active:hover {
@@ -112,11 +115,11 @@
   background-color: @{ auto(active_color, FOCUS) }@;
 /*@if indicator == 'pill'@*/
   background-image: url("file://@ASSETS@/pill-accent.svg");
-  background-position: @{ icon // 2 + gap // 2 - 8 }@px @{ (max(height, icon + 12) - 8) // 2 + icon // 2 + 1 if position == 'bottom' else (max(height, icon + 12) - 8) // 2 - icon // 2 - 4 }@px;
+  background-position: @{ icon // 2 + gap // 2 - 8 }@px @{ (icon + 2 * pad - 9) // 2 + icon // 2 + 1 if position == 'bottom' else (icon + 2 * pad - 9) // 2 - icon // 2 - 4 }@px;
 /*@end@*/
 /*@if indicator == 'dot'@*/
   background-image: url("file://@ASSETS@/@{ 'dot' if mark_color == 'auto' else 'dot-focus' }@.svg");
-  background-position: @{ icon // 2 + gap // 2 - 2 }@px @{ (max(height, icon + 12) - 8) // 2 + icon // 2 if position == 'bottom' else (max(height, icon + 12) - 8) // 2 - icon // 2 - 5 }@px;
+  background-position: @{ icon // 2 + gap // 2 - 2 }@px @{ (icon + 2 * pad - 9) // 2 + icon // 2 if position == 'bottom' else (icon + 2 * pad - 9) // 2 - icon // 2 - 5 }@px;
 /*@end@*/
 }
 /*@if workspaces_place != 'none'@*/

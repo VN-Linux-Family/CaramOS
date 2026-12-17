@@ -446,6 +446,15 @@ def resolve(mods, chosen, variant):
         if mid not in mods.get(slot, {}):
             mid = next(iter(mods[slot]))
         m = mods[slot][mid]
+        # "was": an option that took the place of others, from their values in a look saved before it (the Windows
+        # bar's "Khoảng cách tới biểu tượng" from its old "Chiều cao" and icons).
+        for o in m.get("options", []):
+            if o.get("was") and o["key"] not in want:
+                env = {p["key"]: p.get("default") for p in m.get("options", [])} | want
+                try:
+                    want[o["key"]] = int(Expr(env).eval(o["was"]))
+                except Exception:
+                    pass
         out[slot] = {"use": mid, **{o["key"]: clean(o, want.get(o["key"]), variant) for o in m.get("options", [])}}
         for o in m.get("options", []):  # "default_by": {option: {value: default}}, a default that follows another
             if o.get("default_by") and o["key"] not in want:
@@ -1691,8 +1700,11 @@ def pill_tones(m, o, variant):
         pill, hover = "rgba(0, 0, 0, 0.07)", "rgba(0, 0, 0, 0.13)"
     else:
         pill, hover = "rgba(255, 255, 255, 0.12)", "rgba(255, 255, 255, 0.2)"
-    # The Windows bar is never lower than its icons and 12 px (its module.json "height"), the height chosen kept.
-    height = max(int(o["height"]), int(o.get("icon", 0)) + 12) if "height" in o else int(o.get("icon", 32)) + 16
+    # The Windows bar has no height of its own: the icons and "Khoảng cách tới biểu tượng" above and below them.
+    if "pad" in o:
+        height = int(o.get("icon", 24)) + 2 * int(o["pad"])
+    else:
+        height = int(o["height"]) if "height" in o else int(o.get("icon", 32)) + 16
     return pill, hover, max(2, (height - min(32, height - 8)) // 2)
 
 

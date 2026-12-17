@@ -697,9 +697,16 @@ GWL_GAP = "alloc.natural_size = iconNaturalSize + (this.actor.get_theme_node().g
 # A button the icon and 14 px tall, as the stock taskbar's 40 px for its 26 px icons; owner (17/12): with 40 px icons on
 # the Windows look's 52 px bar it was 54 px and the 4 px above and below the bars' CSS gives it, taller than the bar,
 # so the whole middle row (the Start button too) sat 6 px low. No taller than the bar less those 8 px and its 1 px
-# line, never less than the icon.
-GWL_HEIGHT = ("this.actor.height = Math.max(this.iconSize, Math.min(this.iconSize + 14 * global.ui_scale, "
-              "panelHeight - 9 * global.ui_scale));")
+# line, never less than the icon. A look that knows its buttons' height says it on the taskbar (-caramos-tile: the
+# Windows bar's icon and "Khoảng cách tới biểu tượng" twice, less those 9 px), so the mark under an open app, drawn
+# from that height, stays inside its button (owner, 17/12: it was cut off under the bar).
+# A new look's CSS comes after the panel's new height: the buttons take their height again when their style changes.
+GWL_HEIGHT = ("this.actor.height = this.state.appletActor.get_theme_node().get_length('-caramos-tile') || "
+              "Math.max(this.iconSize, Math.min(this.iconSize + 14 * global.ui_scale, "
+              "panelHeight - 9 * global.ui_scale)); "
+              "if (!this._caramosTile) this._caramosTile = this.actor.connect('style-changed', () => { "
+              "const tile = this.state.appletActor.get_theme_node().get_length('-caramos-tile'); "
+              "if (tile && this.actor.height !== tile) this.actor.height = tile; });")
 
 
 def gwl_copy(on):

@@ -39,6 +39,7 @@ typedef struct
   char *id;         /* the .directory file's name without .directory: caramos, xfce-accessories */
   char *name;
   GPtrArray *apps;  /* LnApp, borrowed from the model's apps; sorted by name */
+  char *icon;       /* the .directory file's icon name (or path); may be NULL */
 } LnFolder;
 
 typedef struct

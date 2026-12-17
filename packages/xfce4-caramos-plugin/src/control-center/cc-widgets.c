@@ -31,7 +31,32 @@ cc_icon_set (GtkWidget *image, const char *const *names)
         chosen = names[i];
         break;
       }
+  /* The same icon again: nothing (GTK would clear the image, then lay it out and draw it again). */
+  if (gtk_image_get_storage_type (GTK_IMAGE (image)) == GTK_IMAGE_ICON_NAME)
+    {
+      const char *shown = NULL;
+
+      gtk_image_get_icon_name (GTK_IMAGE (image), &shown, NULL);
+      if (g_strcmp0 (shown, chosen) == 0)
+        return;
+    }
   gtk_image_set_from_icon_name (GTK_IMAGE (image), chosen, GTK_ICON_SIZE_MENU);
+}
+
+void
+cc_label_set_text (GtkWidget *label, const char *text)
+{
+  if (g_strcmp0 (gtk_label_get_label (GTK_LABEL (label)), text != NULL ? text : "") != 0
+      || gtk_label_get_use_markup (GTK_LABEL (label)))
+    gtk_label_set_text (GTK_LABEL (label), text);
+}
+
+void
+cc_label_set_markup (GtkWidget *label, const char *markup)
+{
+  if (g_strcmp0 (gtk_label_get_label (GTK_LABEL (label)), markup != NULL ? markup : "") != 0
+      || !gtk_label_get_use_markup (GTK_LABEL (label)))
+    gtk_label_set_markup (GTK_LABEL (label), markup);
 }
 
 GtkWidget *
@@ -616,6 +641,7 @@ cc_inline_card_append (GtkWidget *widget, GtkWidget *child)
 
 static GtkCssProvider *style_provider;
 static GtkCssProvider *reset_provider;
+static GtkCssProvider *panel_provider; /* panel.css, at the fallback priority */
 static char *loaded_accent, *loaded_trough; /* what style.css was last loaded with */
 
 GtkCssProvider *
@@ -656,6 +682,18 @@ cc_style_load (const char *accent, const char *trough)
       /* reset.css has no colours: it is read once. Every load restyles the whole panel. */
       path = data_path ("reset.css");
       if (!gtk_css_provider_load_from_path (reset_provider, path, &error))
+        {
+          g_warning ("style: %s", error->message);
+          g_clear_error (&error);
+        }
+      g_free (path);
+      /* panel.css, the default look of the items on the panel, under the theme: CaramOS Looks' rules (in the theme)
+       * override any of it. No colours either: read once. */
+      panel_provider = gtk_css_provider_new ();
+      gtk_style_context_add_provider_for_screen (screen, GTK_STYLE_PROVIDER (panel_provider),
+                                                 GTK_STYLE_PROVIDER_PRIORITY_FALLBACK);
+      path = data_path ("panel.css");
+      if (!gtk_css_provider_load_from_path (panel_provider, path, &error))
         {
           g_warning ("style: %s", error->message);
           g_clear_error (&error);

@@ -15,9 +15,11 @@
 #include <garcon/garcon.h>
 #include <gdk/gdkkeysyms.h>
 #include <glib/gstdio.h>
+#include <math.h>
 #include <gtk/gtk.h>
 #include <string.h>
 
+#include "ln-button.h"
 #include "ln-window.h"
 
 #ifndef FIXTURES_DIR
@@ -163,9 +165,22 @@ test_home (Fixture *f, gconstpointer data)
   GtkWidget *widget = ln_window_get_widget (f->window);
   int width, height;
 
+  g_assert_cmpint (ln_window_get_open_ms (f->window), ==, -1);
   open_it (f);
   g_assert_cmpint (f->opened, ==, 1);
   g_assert_cmpint (ln_window_get_view (f->window), ==, LN_VIEW_HOME);
+  /* Its first frame is timed (CARAMOS_LN_TIMING prints it). */
+  {
+    gint64 end = g_get_monotonic_time () + 5 * G_USEC_PER_SEC;
+
+    while (ln_window_get_open_ms (f->window) < 0 && g_get_monotonic_time () < end)
+      {
+        flush ();
+        g_usleep (5000);
+      }
+    g_assert_cmpint (ln_window_get_open_ms (f->window), >=, 0);
+    g_assert_cmpint (ln_window_get_open_ms (f->window), <, 5000);
+  }
   g_assert_cmpuint (ln_window_get_tiles (f->window)->len, ==, LN_RECENT + 4);
   g_assert_cmpstr (tile_id (f, 0), ==, "calc.desktop");
   g_assert_cmpstr (tile_id (f, 1), ==, "nemo.desktop");
@@ -299,6 +314,27 @@ test_search (Fixture *f, gconstpointer data)
   /* The app just started is first in "Mở gần đây". */
   g_assert_cmpstr (tile_id (f, 0), ==, "drawing.desktop");
   g_assert_cmpstr (tile_id (f, 1), ==, "calc.desktop");
+}
+
+/* An app the menu does not have: the App Center's, under "Cài thêm từ App Center" after the apps found (none
+ * here); Enter opens the App Center on it (its link), and "Mở gần đây" does not take it. */
+static void
+test_app_center (Fixture *f, gconstpointer data)
+{
+  open_it (f);
+  type (f, "zalo");
+  g_assert_cmpuint (ln_window_get_tiles (f->window)->len, ==, 1);
+  g_assert_cmpstr (tile_id (f, 0), ==, "caramos-app://install/zalo");
+  key (f, GDK_KEY_Return, 0);
+  g_assert_cmpstr (f->launched, ==, "caramos-app://install/zalo");
+  g_assert_false (ln_window_is_open (f->window));
+  open_it (f);
+  g_assert_cmpstr (tile_id (f, 0), !=, "caramos-app://install/zalo");
+
+  /* A name of one word typed in two. */
+  type (f, "any desk");
+  g_assert_cmpuint (ln_window_get_tiles (f->window)->len, ==, 1);
+  g_assert_cmpstr (tile_id (f, 0), ==, "caramos-app://install/anydesk");
 }
 
 /* Lotus keeps the word being typed as preedit, outside the entry's text: the search follows it. */
@@ -631,6 +667,225 @@ test_sidebar_without_recent (Fixture *f, gconstpointer data)
     }
 }
 
+/* view = list without columns: one line an app across the bubble (launcher-3); columns still splits it (test_list). */
+static void
+test_list_one_column (Fixture *f, gconstpointer data)
+{
+  int width, height;
+
+  apply (f, "view", "list", 0);
+  open_it (f);
+  g_assert_cmpint (ln_window_get_columns (f->window), ==, 1);
+  g_assert_cmpint (columns_shown (f), ==, 1);
+  gtk_widget_get_size_request (tile (f, 0), &width, &height);
+  g_assert_cmpint (width, ==, LN_WIDTH - LN_GRID_INSET);
+  /* Down goes to the next line, not five lines on. */
+  key (f, GDK_KEY_Down, 0);
+  key (f, GDK_KEY_Down, 0);
+  g_assert_cmpint (ln_window_get_selected (f->window), ==, 1);
+  ln_window_hide (f->window);
+  /* A grid without columns: five, as before. */
+  apply (f, "view", "grid", 0);
+  g_assert_cmpint (ln_window_get_columns (f->window), ==, LN_SETTINGS_COLUMNS_DEFAULT);
+}
+
+/* A sidebar button's words: its label, or the label after the icon (group-icons). */
+static const char *
+group_text (GtkWidget *button, const char **icon)
+{
+  GtkWidget *child = gtk_bin_get_child (GTK_BIN (button));
+  g_autoptr (GList) parts = NULL;
+
+  if (icon != NULL)
+    *icon = NULL;
+  if (GTK_IS_LABEL (child))
+    return gtk_label_get_text (GTK_LABEL (child));
+  parts = gtk_container_get_children (GTK_CONTAINER (child));
+  g_assert_cmpuint (g_list_length (parts), ==, 2);
+  g_assert_true (GTK_IS_IMAGE (parts->data));
+  g_assert_cmpint (gtk_image_get_pixel_size (GTK_IMAGE (parts->data)), ==, 20);
+  if (icon != NULL)
+    gtk_image_get_icon_name (GTK_IMAGE (parts->data), icon, NULL);
+  return gtk_label_get_text (GTK_LABEL (parts->next->data));
+}
+
+static char *ran;
+
+/* NAME when the icon theme has it, else the folder the sidebar shows instead. */
+static const char *
+themed (const char *name)
+{
+  return gtk_icon_theme_has_icon (gtk_icon_theme_get_default (), name) ? name : "folder";
+}
+
+static gboolean
+on_command (const char *const *argv, gpointer data)
+{
+  g_free (ran);
+  ran = g_strjoinv (" ", (char **) argv);
+  return TRUE;
+}
+
+/* The power row's button of the class NAME, or its Nth button (stack "buttons"). */
+static GtkWidget *
+power_button (Fixture *f, const char *page, int n, const char *name)
+{
+  GtkWidget *child = gtk_stack_get_child_by_name (GTK_STACK (ln_window_get_power (f->window)), page);
+  g_autoptr (GList) buttons = gtk_container_get_children (GTK_CONTAINER (child));
+  int i = 0;
+
+  for (GList *l = buttons; l != NULL; l = l->next)
+    if (GTK_IS_BUTTON (l->data) && (name != NULL ? has_class (l->data, name) : i++ == n))
+      return l->data;
+  g_assert_not_reached ();
+}
+
+static const char *
+power_page (Fixture *f)
+{
+  return gtk_stack_get_visible_child_name (GTK_STACK (ln_window_get_power (f->window)));
+}
+
+/* Cinnamon's menu on Xfce (launcher-3): groups = sidebar, a grid of 4, the groups' icons, "Tất cả ứng dụng" first
+ * and chosen at every opening, and Tắt máy, Đăng xuất, Khóa under the apps; the first two ask first. */
+static void
+test_cinnamenu (Fixture *f, gconstpointer data)
+{
+  LnSettings s = *ln_window_get_settings (f->window);
+  g_autoptr (GList) buttons = NULL;
+  const char *icon;
+  LnFolder *office = NULL;
+  guint office_at = 0;
+
+  g_assert_false (s.group_icons);
+  g_assert_cmpint (s.start_group, ==, LN_START_RECENT);
+  g_assert_false (s.power_buttons);
+  open_it (f);
+  g_assert_null (ln_window_get_power (f->window));
+  ln_window_hide (f->window);
+
+  s.groups = LN_GROUPS_SIDEBAR;
+  s.columns = 4;
+  s.group_icons = TRUE;
+  s.start_group = LN_START_ALL;
+  s.power_buttons = TRUE;
+  ln_window_set_settings (f->window, &s);
+  ln_window_set_command_hook (f->window, on_command, f);
+  open_it (f);
+  buttons = gtk_container_get_children (GTK_CONTAINER (ln_window_get_sidebar (f->window)));
+  g_assert_cmpuint (g_list_length (buttons), ==, 2 + f->model->folders->len);
+  g_assert_cmpstr (group_text (buttons->data, &icon), ==, "All applications");
+  g_assert_cmpstr (icon, ==, themed ("applications-other"));
+  g_assert_true (has_class (buttons->data, "selected"));
+  g_assert_cmpstr (group_text (buttons->next->data, &icon), ==, "Recently opened");
+  g_assert_cmpstr (icon, ==, themed ("document-open-recent"));
+  for (guint i = 0; i < f->model->folders->len; i++)
+    if (g_strcmp0 (((LnFolder *) f->model->folders->pdata[i])->id, "xfce-office") == 0)
+      {
+        office = f->model->folders->pdata[i];
+        office_at = 2 + i;
+      }
+  g_assert_nonnull (office);
+  g_assert_cmpstr (group_text (g_list_nth_data (buttons, office_at), &icon), ==, office->name);
+  g_assert_cmpstr (icon, ==, themed ("applications-office"));
+  /* Every app by name, four to a row, no "Mở gần đây". */
+  g_assert_cmpuint (ln_window_get_tiles (f->window)->len, ==, f->model->apps->len);
+  g_assert_cmpint (columns_shown (f), ==, 4);
+  for (guint i = 0; i < f->model->apps->len; i++)
+    g_assert_cmpstr (tile_id (f, i), ==, ((LnApp *) f->model->apps->pdata[i])->id);
+
+  /* Another group; the next opening is on every app again. */
+  gtk_button_clicked (GTK_BUTTON (buttons->next->data));
+  flush ();
+  g_assert_cmpuint (ln_window_get_tiles (f->window)->len, ==, LN_RECENT);
+  ln_window_hide (f->window);
+  open_it (f);
+  g_assert_true (has_class (buttons->data, "selected"));
+  g_assert_cmpuint (ln_window_get_tiles (f->window)->len, ==, f->model->apps->len);
+  /* Opened again on the same group: its grid is not built again (an opening took 100-200 ms without a GPU); after a
+   * search, which borrows the tiles, every tile is back in it. */
+  {
+    GtkWidget *grid = gtk_widget_get_parent (ln_window_get_tiles (f->window)->pdata[0]);
+
+    ln_window_hide (f->window);
+    open_it (f);
+    g_assert_true (gtk_widget_get_parent (ln_window_get_tiles (f->window)->pdata[0]) == grid);
+    g_assert_cmpuint (ln_window_get_tiles (f->window)->len, ==, f->model->apps->len);
+    type (f, "a");
+    g_assert_cmpint (ln_window_get_view (f->window), ==, LN_VIEW_SEARCH);
+    type (f, "");
+    g_assert_cmpint (ln_window_get_view (f->window), ==, LN_VIEW_HOME);
+    g_assert_cmpuint (ln_window_get_tiles (f->window)->len, ==, f->model->apps->len);
+    for (guint i = 0; i < f->model->apps->len; i++)
+      {
+        GtkWidget *parent = gtk_widget_get_parent (ln_window_get_tiles (f->window)->pdata[i]);
+
+        g_assert_nonnull (parent);
+        g_assert_true (gtk_widget_is_ancestor (parent, ln_window_get_widget (f->window)));
+        g_assert_cmpstr (tile_id (f, i), ==, ((LnApp *) f->model->apps->pdata[i])->id);
+      }
+  }
+
+  /* Khóa: at once. */
+  g_assert_cmpstr (power_page (f), ==, "buttons");
+  gtk_button_clicked (GTK_BUTTON (power_button (f, "buttons", 2, NULL)));
+  flush ();
+  g_assert_cmpstr (ran, ==, "xflock4");
+  g_assert_false (ln_window_is_open (f->window));
+
+  /* Tắt máy: a question first; Esc takes it back and the launcher stays. */
+  g_clear_pointer (&ran, g_free);
+  open_it (f);
+  gtk_button_clicked (GTK_BUTTON (power_button (f, "buttons", 0, NULL)));
+  flush ();
+  g_assert_cmpstr (power_page (f), ==, "question");
+  g_assert_null (ran);
+  key (f, GDK_KEY_Escape, 0);
+  g_assert_cmpstr (power_page (f), ==, "buttons");
+  g_assert_true (ln_window_is_open (f->window));
+  gtk_button_clicked (GTK_BUTTON (power_button (f, "buttons", 0, NULL)));
+  flush ();
+  gtk_button_clicked (GTK_BUTTON (power_button (f, "question", 0, "caramos-ln-power-yes")));
+  flush ();
+  g_assert_cmpstr (ran, ==, "xfce4-session-logout --halt");
+  g_assert_false (ln_window_is_open (f->window));
+
+  /* Đăng xuất, asked and then not wanted (Hủy); then wanted. A question left open is gone at the next opening. */
+  g_clear_pointer (&ran, g_free);
+  open_it (f);
+  g_assert_cmpstr (power_page (f), ==, "buttons");
+  gtk_button_clicked (GTK_BUTTON (power_button (f, "buttons", 1, NULL)));
+  flush ();
+  g_assert_cmpstr (power_page (f), ==, "question");
+  gtk_button_clicked (GTK_BUTTON (power_button (f, "question", 0, NULL)));
+  flush ();
+  g_assert_cmpstr (power_page (f), ==, "buttons");
+  gtk_button_clicked (GTK_BUTTON (power_button (f, "buttons", 1, NULL)));
+  flush ();
+  ln_window_hide (f->window);
+  flush ();
+  g_assert_null (ran);
+  open_it (f);
+  /* The fall may still run: the question goes when the window is gone, or at the latest when it opens again. */
+  gtk_button_clicked (GTK_BUTTON (power_button (f, "buttons", 1, NULL)));
+  flush ();
+  gtk_button_clicked (GTK_BUTTON (power_button (f, "question", 0, "caramos-ln-power-yes")));
+  flush ();
+  g_assert_cmpstr (ran, ==, "xfce4-session-logout --logout");
+  g_clear_pointer (&ran, g_free);
+
+  /* Back to the defaults: no row, no icons, "Mở gần đây" first. */
+  ln_settings_init (&s);
+  s.groups = LN_GROUPS_SIDEBAR;
+  ln_window_set_settings (f->window, &s);
+  open_it (f);
+  g_assert_null (ln_window_get_power (f->window));
+  g_list_free (g_steal_pointer (&buttons));
+  buttons = gtk_container_get_children (GTK_CONTAINER (ln_window_get_sidebar (f->window)));
+  g_assert_cmpuint (g_list_length (buttons), ==, 1 + f->model->folders->len);
+  g_assert_cmpstr (gtk_button_get_label (GTK_BUTTON (buttons->data)), ==, "Recently opened");
+}
+
 /* groups = flat: every app by name after "Mở gần đây", no folders; show-recent = false: the apps alone. */
 static void
 test_flat (Fixture *f, gconstpointer data)
@@ -716,6 +971,142 @@ test_opacity (Fixture *f, gconstpointer data)
   gdk_rgba_free (rgba);
 }
 
+static GdkRGBA
+colour_of (GtkWidget *widget, const char *property)
+{
+  GtkStyleContext *context = gtk_widget_get_style_context (widget);
+  GdkRGBA *rgba = NULL, copy;
+
+  gtk_style_context_get (context, gtk_style_context_get_state (context), property, &rgba, NULL);
+  copy = *rgba;
+  gdk_rgba_free (rgba);
+  return copy;
+}
+
+static char *
+family_of (GtkWidget *widget)
+{
+  GtkStyleContext *context = gtk_widget_get_style_context (widget);
+  PangoFontDescription *font = NULL;
+  char *family;
+
+  gtk_style_context_get (context, gtk_style_context_get_state (context), "font", &font, NULL);
+  family = g_strdup (pango_font_description_get_family (font));
+  pango_font_description_free (font);
+  return family;
+}
+
+/* launcher-2: the chosen tile outlined, the bubble's line, the font; all back as before when taken away. */
+static void
+test_looks (Fixture *f, gconstpointer data)
+{
+  GtkWidget *card = ln_window_get_card (f->window);
+  GdkRGBA rgba;
+  g_autofree char *family = NULL, *mono = NULL;
+
+  open_it (f);
+  key (f, GDK_KEY_Down, 0);
+  g_assert_cmpint (ln_window_get_selected (f->window), ==, 0);
+  rgba = colour_of (tile (f, 0), "background-color");
+  g_assert_cmpfloat_with_epsilon (rgba.red, 214.0 / 255.0, 0.002); /* #d6eadc */
+  g_assert_cmpfloat_with_epsilon (rgba.alpha, 1, 0.002);
+  rgba = colour_of (card, "border-top-color");
+  g_assert_cmpfloat_with_epsilon (rgba.alpha, 0.08, 0.002);
+  family = family_of (tile (f, 0));
+
+  apply (f, "select-color", "#2b6a44", 0);
+  apply (f, "select", "outline", 0);
+  g_assert_false (ln_window_is_open (f->window)); /* a change closes it */
+  open_it (f);
+  key (f, GDK_KEY_Down, 0);
+  rgba = colour_of (tile (f, 0), "background-color");
+  g_assert_cmpfloat_with_epsilon (rgba.alpha, 0, 0.002);
+  rgba = colour_of (card, "border-top-color");
+  g_assert_cmpfloat_with_epsilon (rgba.alpha, 0.08, 0.002); /* the border keeps its line */
+
+  apply (f, "border", "accent", 0);
+  rgba = colour_of (card, "border-top-color");
+  g_assert_cmpfloat_with_epsilon (rgba.red, 0x2b / 255.0, 0.002);
+  g_assert_cmpfloat_with_epsilon (rgba.green, 0x6a / 255.0, 0.002);
+  g_assert_cmpfloat_with_epsilon (rgba.alpha, 1, 0.002);
+  apply (f, "select-color", "", 0); /* the theme's accent */
+  rgba = colour_of (card, "border-top-color");
+  g_assert_cmpfloat_with_epsilon (rgba.alpha, 1, 0.002);
+  g_assert_false (fabs (rgba.red - 0x2b / 255.0) < 0.002 && fabs (rgba.green - 0x6a / 255.0) < 0.002);
+  apply (f, "border", "none", 0);
+  rgba = colour_of (card, "border-top-color");
+  g_assert_cmpfloat_with_epsilon (rgba.alpha, 0, 0.002);
+  {
+    GtkStyleContext *context = gtk_widget_get_style_context (card);
+    GtkBorder border;
+
+    gtk_style_context_get_border (context, gtk_style_context_get_state (context), &border);
+    g_assert_cmpint (border.top, ==, 1); /* still 1 px, see-through: the same size */
+  }
+
+  apply (f, "font", "Noto Sans Mono", 0);
+  mono = family_of (tile (f, 0));
+  g_assert_cmpstr (mono, ==, "Noto Sans Mono");
+
+  /* Every launcher-2 setting taken away: the launcher of before. */
+  for (const char *const *name = (const char *const[]) { "select", "border", "select-color", "font", NULL }; *name; name++)
+    {
+      LnSettings s = *ln_window_get_settings (f->window);
+
+      ln_settings_set (&s, *name, NULL);
+      ln_window_set_settings (f->window, &s);
+      flush ();
+    }
+  open_it (f);
+  key (f, GDK_KEY_Down, 0);
+  rgba = colour_of (tile (f, 0), "background-color");
+  g_assert_cmpfloat_with_epsilon (rgba.red, 214.0 / 255.0, 0.002);
+  rgba = colour_of (card, "border-top-color");
+  g_assert_cmpfloat_with_epsilon (rgba.alpha, 0.08, 0.002);
+  g_clear_pointer (&mono, g_free);
+  mono = family_of (tile (f, 0));
+  g_assert_cmpstr (mono, ==, family);
+}
+
+/* launcher-2: what the Start button shows. */
+static void
+test_button (void)
+{
+  GtkWidget *image, *label;
+  GtkWidget *box = g_object_ref_sink (ln_button_box_new (&image, &label));
+
+  g_assert_cmpint (ln_button_style_parse (NULL), ==, LN_BUTTON_ICON);
+  g_assert_cmpint (ln_button_style_parse ("icon"), ==, LN_BUTTON_ICON);
+  g_assert_cmpint (ln_button_style_parse ("text"), ==, LN_BUTTON_TEXT);
+  g_assert_cmpint (ln_button_style_parse ("icon-text"), ==, LN_BUTTON_ICON_TEXT);
+  g_assert_cmpint (ln_button_style_parse ("Text"), ==, LN_BUTTON_ICON);
+  g_assert_cmpstr (gtk_widget_get_name (label), ==, "caramos-launcher-label");
+  g_assert_true (has_class (label, "caramos-launcher-label"));
+  /* As it is built: the icon alone. */
+  g_assert_true (gtk_widget_get_visible (image));
+  g_assert_false (gtk_widget_get_visible (label));
+
+  g_assert_false (ln_button_show (image, label, LN_BUTTON_ICON, "Bắt đầu")); /* icon: the title is not shown */
+  g_assert_true (gtk_widget_get_visible (image));
+  g_assert_false (gtk_widget_get_visible (label));
+  g_assert_true (ln_button_show (image, label, LN_BUTTON_TEXT, "Bắt đầu"));
+  g_assert_false (gtk_widget_get_visible (image));
+  g_assert_true (gtk_widget_get_visible (label));
+  g_assert_cmpstr (gtk_label_get_text (GTK_LABEL (label)), ==, "Bắt đầu");
+  g_assert_true (ln_button_show (image, label, LN_BUTTON_ICON_TEXT, "Ứng dụng"));
+  g_assert_true (gtk_widget_get_visible (image));
+  g_assert_true (gtk_widget_get_visible (label));
+  g_assert_cmpstr (gtk_label_get_text (GTK_LABEL (label)), ==, "Ứng dụng");
+  /* No words: the icon alone, whatever the style. */
+  g_assert_false (ln_button_show (image, label, LN_BUTTON_TEXT, ""));
+  g_assert_true (gtk_widget_get_visible (image));
+  g_assert_false (gtk_widget_get_visible (label));
+  g_assert_false (ln_button_show (image, label, LN_BUTTON_ICON_TEXT, NULL));
+  g_assert_true (gtk_widget_get_visible (image));
+  g_assert_false (gtk_widget_get_visible (label));
+  g_object_unref (box);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -727,6 +1118,9 @@ main (int argc, char **argv)
   /* The icons, pixbuf loaders and MIME data of the system; the menu has its apps from its own folder. */
   g_setenv ("XDG_CONFIG_DIRS", FIXTURES_DIR "/launcher", TRUE);
   g_setenv ("CARAMOS_LN_DATADIR", DATA_DIR, TRUE);
+  /* The App Center's files of the tests, and no copy of its alternatives in the user's cache. */
+  g_setenv ("CARAMOS_LN_APP_CENTER", FIXTURES_DIR "/launcher/app-center", TRUE);
+  g_setenv ("XDG_CACHE_HOME", state, TRUE);
   /* Not Vietnamese, whatever the machine's: the menu's names are already (ln-names.c stays out of the way). */
   g_setenv ("LANGUAGE", "C", TRUE);
   if (g_getenv ("DISPLAY") == NULL || !gtk_init_check (&argc, &argv))
@@ -741,6 +1135,7 @@ main (int argc, char **argv)
   ADD ("home", test_home);
   ADD ("keys-and-folders", test_keys_and_folders);
   ADD ("search", test_search);
+  ADD ("app-center", test_app_center);
   ADD ("preedit", test_preedit);
   ADD ("look", test_look);
   ADD ("animation", test_animation);
@@ -748,8 +1143,12 @@ main (int argc, char **argv)
   ADD ("list", test_list);
   ADD ("sidebar", test_sidebar);
   ADD ("sidebar-without-recent", test_sidebar_without_recent);
+  ADD ("list-one-column", test_list_one_column);
+  ADD ("cinnamenu", test_cinnamenu);
   ADD ("flat", test_flat);
   ADD ("change-while-open", test_change_while_open);
   ADD ("opacity", test_opacity);
+  ADD ("looks", test_looks);
+  g_test_add_func ("/launcher-window/button", test_button);
   return g_test_run ();
 }

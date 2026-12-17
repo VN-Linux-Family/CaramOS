@@ -30,6 +30,10 @@
  * class CSS_CLASS. */
 GtkWidget *cc_icon_new (const char *const *names, int pixel_size, const char *css_class);
 void cc_icon_set (GtkWidget *image, const char *const *names);
+/* gtk_label_set_text and gtk_label_set_markup, but only when the text changes: GTK lays out and redraws the label
+ * even for the same text, and the panel's items are set again on every minute or backend change. */
+void cc_label_set_text (GtkWidget *label, const char *text);
+void cc_label_set_markup (GtkWidget *label, const char *markup);
 
 /* A label with CSS_CLASS, left aligned. An ellipsized one asks for no width of its own, so long text is cut and the
  * popup keeps its width (the label must be packed to expand). */
@@ -94,7 +98,8 @@ void cc_inline_card_append (GtkWidget *card, GtkWidget *widget);
 /* ---- style sheet ---- */
 
 /* Loads reset.css (below the application priority) and style.css, with the @define-color header, for the whole screen,
- * as App.load_style does. Calling it again reloads style.css into the same provider (reset.css is read only once).
+ * as App.load_style does, and panel.css (the panel items' default look) at the fallback priority, below the theme.
+ * Calling it again reloads style.css into the same provider (reset.css and panel.css are read only once).
  * The files are in /usr/share/xfce4-caramos-plugin, or in $CARAMOS_CC_DATADIR. */
 void cc_style_load (const char *accent, const char *trough);
 /* The provider that holds style.css, NULL before the first cc_style_load. */

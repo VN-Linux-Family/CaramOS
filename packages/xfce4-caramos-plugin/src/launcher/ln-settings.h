@@ -18,8 +18,8 @@
 G_BEGIN_DECLS
 
 /* xfconf properties under the plugin's base (/plugins/plugin-N of xfce4-panel), caramos-looks
- * docs/xfce-plugin-spec-launcher.md. A missing property, or a value out of its range, is the default: the launcher
- * of 2.4.0. */
+ * docs/xfce-plugin-spec-launcher.md (launcher-1) and docs/building-blocks-gap.md section 7 (launcher-2). A missing
+ * property, or a value out of its range, is the default: the launcher of 2.4.0. */
 typedef enum
 {
   LN_STYLE_GRID, /* view = grid: icons above their names */
@@ -46,20 +46,66 @@ typedef enum
   LN_GROUPS_FLAT,    /* groups = flat: every app by name, no folders */
 } LnGroups;
 
+typedef enum
+{
+  LN_SELECT_FILL,    /* select = fill: the chosen tile, line or group on a tinted background (launcher.css) */
+  LN_SELECT_OUTLINE, /* select = outline: no background, a 1 px line in the select colour (launcher-2) */
+} LnSelect;
+
+typedef enum
+{
+  LN_BORDER_HAIRLINE, /* border = hairline: the bubble's faint 1 px line of launcher.css */
+  LN_BORDER_NONE,     /* border = none: no line (the 1 px stays, see-through: the same size) */
+  LN_BORDER_ACCENT,   /* border = accent: the line in the select colour */
+} LnBorder;
+
+typedef enum
+{
+  LN_MODE_PANEL,     /* layout = panel: the bubble by the Start button (or in the middle) */
+  LN_MODE_LAUNCHPAD, /* layout = launchpad: the full-screen grid of Cinnamon's Launchpad (launchpad-1, ln-pad.c) */
+} LnMode;
+
+typedef enum
+{
+  LN_START_RECENT, /* start-group = recent: the sidebar opens on "Mở gần đây" (or its first group without it) */
+  LN_START_ALL,    /* start-group = all: an "All applications" group heads the sidebar and is the one it opens on */
+} LnStart;
+
+#define LN_SETTINGS_FONT_MAX 64
+#define LN_SETTINGS_PATH_MAX 1024
+
 typedef struct
 {
   LnStyle style;
-  guint columns;   /* 1-8; 5 */
+  guint columns;   /* 1-8; 0: not set, 5 in a grid and 1 in a list (ln_settings_columns) */
   int icon_size;   /* 16, 24, 32, 48, 64, or 0 (no icon, list only); -1: the style's own (48 grid, 24 list) */
   LnPlace place;
   LnSize size;
   gboolean show_recent;
   LnGroups groups;
   guint opacity;   /* 60-100 (%): how much of the bubble's background colour shows; 100 */
+  /* launcher-2 */
+  LnSelect select;
+  LnBorder border;
+  char select_color[8];              /* "#rrggbb", or "": the GTK theme's selection colour (its accent) */
+  char font[LN_SETTINGS_FONT_MAX];   /* a font family, or "": the system's */
+  /* launchpad-1 */
+  LnMode mode;
+  guint pad_columns; /* 5-9; 7, as Cinnamon's Launchpad */
+  guint pad_rows;    /* 3-6; 5 */
+  char pad_background[LN_SETTINGS_PATH_MAX]; /* an absolute path: CaramOS Looks' blurred and dimmed wallpaper; "": the
+                                              * launchpad finds one (ln-pad.c) */
+  /* launcher-3 (groups = sidebar, as Cinnamon's Cinnamenu) */
+  gboolean group_icons;   /* the groups' icons (their .directory files') before their names; FALSE */
+  LnStart start_group;
+  gboolean power_buttons; /* a row of Shut down, Log out and Lock under the apps; FALSE */
 } LnSettings;
 
-#define LN_SETTINGS_COLUMNS_DEFAULT 5
+#define LN_SETTINGS_COLUMNS_DEFAULT 5      /* a grid's */
+#define LN_SETTINGS_LIST_COLUMNS_DEFAULT 1 /* a list's: one line an app across the bubble (launcher-3) */
 #define LN_SETTINGS_OPACITY_DEFAULT 100
+#define LN_SETTINGS_PAD_COLUMNS_DEFAULT 7
+#define LN_SETTINGS_PAD_ROWS_DEFAULT 5
 
 /* The property names, without the base: "view", "columns", ... NULL-terminated. */
 extern const char *const ln_settings_names[];
@@ -71,10 +117,17 @@ void ln_settings_init (LnSettings *settings);
  * TRUE when the settings changed; FALSE for another name. */
 gboolean ln_settings_set (LnSettings *settings, const char *name, const GValue *value);
 
+/* The columns of the launcher's grids: the setting, or 5 in a grid and 1 in a list when it is not set. */
+guint ln_settings_columns (const LnSettings *settings);
+
 /* The icon size the launcher draws: the setting, or the style's own (48 grid, 24 list); 0 only in a list. */
 int ln_settings_icon_size (const LnSettings *settings);
 
 gboolean ln_settings_equal (const LnSettings *a, const LnSettings *b);
+
+/* The style sheet of the launcher-2 settings (select, border, select-color, font), loaded above launcher.css: rules
+ * for what differs from launcher.css only, so "" (a new string) when every one is at its default. Free with g_free. */
+char *ln_settings_css (const LnSettings *settings);
 
 /* ---- sizes ---- */
 

@@ -36,6 +36,10 @@ msgstr "Quay lại"
 msgid "No apps found."
 msgstr "Không tìm thấy ứng dụng nào."
 
+#: src/launcher/ln-window.c
+msgid "Get it from the App Center"
+msgstr "Cài thêm từ App Center"
+
 #: src/control-center/cc-indicator.c:185
 #, c-format
 msgid "%d new notifications"
@@ -44,3 +48,67 @@ msgstr "%d thông báo mới"
 #: src/appname/an-name.c:163
 msgid "Desktop"
 msgstr "Màn hình nền"
+
+#. Translators: the tooltip of a workspace's dot on the panel; %d is its number from 1.
+#: src/workspaces/ws-model.c:78
+#, c-format
+msgid "Workspace %d"
+msgstr "Không gian làm việc %d"
+
+#: src/launcher/ln-pad.c:1301
+msgid "Search"
+msgstr "Tìm kiếm"
+
+#. Translators: what a screen reader says for a page dot of Launchpad; %d is its number from 1.
+#: src/launcher/ln-pad.c:357
+#, c-format
+msgid "Page %d"
+msgstr "Trang %d"
+
+#: src/launcher/ln-window.c:731
+msgid "All applications"
+msgstr "Tất cả ứng dụng"
+
+#: src/launcher/ln-window.c:1121 src/launcher/ln-window.c:1188 src/launcher/ln-window.c:1199
+msgid "Shut down"
+msgstr "Tắt máy"
+
+#: src/launcher/ln-window.c:1121 src/launcher/ln-window.c:1190
+msgid "Log out"
+msgstr "Đăng xuất"
+
+#: src/launcher/ln-window.c:1192
+msgid "Lock"
+msgstr "Khóa"
+
+#. Translators: the question before the launcher's Shut down button shuts the computer down.
+#: src/launcher/ln-window.c:1120
+msgid "Shut down now?"
+msgstr "Tắt máy bây giờ?"
+
+#. Translators: the question before the launcher's Log out button ends the session.
+#: src/launcher/ln-window.c:1120
+msgid "Log out now?"
+msgstr "Đăng xuất bây giờ?"
+
+#: src/launcher/ln-window.c:1198
+msgid "Cancel"
+msgstr "Hủy"
+
+#: src/appname/an-buttons.c:155
+msgid "Close"
+msgstr "Đóng"
+
+#: src/appname/an-buttons.c:156
+msgid "Minimize"
+msgstr "Thu nhỏ"
+
+#. Translators: a button on the top bar that maximises the active window.
+#: src/appname/an-buttons.c:138
+msgid "Maximize"
+msgstr "Phóng to"
+
+#. Translators: the same button while the window is maximised: it goes back to its size.
+#: src/appname/an-buttons.c:138
+msgid "Restore"
+msgstr "Khôi phục"

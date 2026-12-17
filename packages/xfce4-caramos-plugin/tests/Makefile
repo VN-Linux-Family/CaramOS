@@ -4,11 +4,12 @@
 # To add a C test program: write tests/test-NAME.c and add NAME to C_TESTS. It is linked with every file of
 # src/control-center/ except cc-plugin.c, which only holds the panel plugin entry point. A launcher test is
 # tests/test-launcher-NAME.c, NAME in LN_TESTS, linked with src/launcher/ except ln-plugin.c. test-appname is linked
-# with src/appname/ (the app name of the top bar; its plugin entry point is src/caramos-appname.c).
+# with src/appname/ (the app name of the top bar; its plugin entry point is src/caramos-appname.c), test-workspaces with
+# src/workspaces/ (its entry point is src/caramos-workspaces.c).
 C_TESTS := lunar text look status copied-files widgets backends-dbus backends-system backends-media backends-hardware plugin \
   plugin-xfconf
-LN_TESTS := model settings window follow
-AN_TESTS := appname
+LN_TESTS := model settings window follow pad appcenter
+AN_TESTS := appname workspaces
 # Python tests (they need nothing built).
 PY_TESTS := test-css-scope.py test-launcher.py
 
@@ -21,13 +22,15 @@ CFLAGS ?= -O2 -g
 override CFLAGS += -Wall -Wextra -Wno-unused-parameter -ffp-contract=off -DFIXTURES_DIR='"$(CURDIR)/fixtures"' -DDATA_DIR='"$(abspath ../data)"' -DMULTIARCH='"$(shell $(CC) -print-multiarch)"' -I$(SRCDIR) $(SAN) $(shell $(PKG_CONFIG) --cflags $(PACKAGES))
 override LDLIBS += $(shell $(PKG_CONFIG) --libs $(PACKAGES)) -lm
 
-LN_PACKAGES := gtk+-3.0 garcon-1 libxfconf-0
+LN_PACKAGES := gtk+-3.0 garcon-1 libxfconf-0 json-glib-1.0
 LN_SRCDIR := ../src/launcher
 LN_SOURCES := $(filter-out $(LN_SRCDIR)/ln-plugin.c,$(sort $(wildcard $(LN_SRCDIR)/*.c)))
 
 AN_PACKAGES := gtk+-3.0 libwnck-3.0 x11
 AN_SRCDIR := ../src/appname
 AN_SOURCES := $(sort $(wildcard $(AN_SRCDIR)/*.c)) $(LN_SRCDIR)/ln-names.c
+WS_SRCDIR := ../src/workspaces
+WS_SOURCES := $(sort $(wildcard $(WS_SRCDIR)/*.c))
 
 # One build directory per mode, so the normal and the sanitized programs do not overwrite one another.
 OUT ?= out
@@ -65,6 +68,11 @@ $(OUT)/test-appname: test-appname.c $(AN_SOURCES) $(wildcard $(AN_SRCDIR)/*.h)
 	$(CC) $(CPPFLAGS) -O2 -g -Wall -Wextra -Wno-unused-parameter -DFIXTURES_DIR='"$(CURDIR)/fixtures"' \
 	  -I$(AN_SRCDIR) -I$(LN_SRCDIR) $(SAN) $(shell $(PKG_CONFIG) --cflags $(AN_PACKAGES)) \
 	  -o $@ test-appname.c $(AN_SOURCES) $(LDFLAGS) $(shell $(PKG_CONFIG) --libs $(AN_PACKAGES))
+
+$(OUT)/test-workspaces: test-workspaces.c $(WS_SOURCES) $(wildcard $(WS_SRCDIR)/*.h)
+	@mkdir -p $(OUT)
+	$(CC) $(CPPFLAGS) -O2 -g -Wall -Wextra -Wno-unused-parameter -I$(WS_SRCDIR) $(SAN) $(shell $(PKG_CONFIG) --cflags $(AN_PACKAGES)) \
+	  -o $@ test-workspaces.c $(WS_SOURCES) $(LDFLAGS) $(shell $(PKG_CONFIG) --libs $(AN_PACKAGES))
 
 # test-plugin-xfconf is test-plugin.c built with CC_TEST_PLUGIN_XFCONF.
 $(OUT)/test-plugin-xfconf: test-plugin.c

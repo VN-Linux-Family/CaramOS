@@ -87,6 +87,16 @@ void ln_style_load (void);
 int ln_window_get_columns (LnWindow *window);
 GtkWidget *ln_window_get_sidebar (LnWindow *window);
 GtkWidget *ln_window_get_card (LnWindow *window);
+/* power-buttons (launcher-3): the row's GtkStack ("buttons": Shut down, Log out, Lock; "question": the question, Cancel
+ * and the answer), NULL while the row is hidden; and a stand-in for running their commands (TRUE: it ran it). */
+GtkWidget *ln_window_get_power (LnWindow *window);
+/* Milliseconds from the last show of the bubble to its first frame drawn; -1 before that. */
+int ln_window_get_open_ms (LnWindow *window);
+void ln_window_set_command_hook (LnWindow *window, gboolean (*hook) (const char *const *argv, gpointer data),
+                                 gpointer data);
+/* Launchpad (layout = launchpad), which the window opens instead of the bubble. */
+typedef struct _LnPad LnPad;
+LnPad *ln_window_get_pad (LnWindow *window);
 
 /* For the tests: the window, what it shows, its tiles (GtkButton) in keyboard order, the chosen one (-1: none), the
  * search box, and a stand-in for starting apps (NULL: the real one). */

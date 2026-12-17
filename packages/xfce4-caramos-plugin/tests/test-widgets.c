@@ -311,6 +311,49 @@ test_solid_without_compositor (void)
   gtk_widget_destroy (window);
 }
 
+static void
+count_notify (GObject *object, GParamSpec *pspec, gpointer data)
+{
+  (*(int *) data)++;
+}
+
+/* The same text, markup or icon again changes nothing (GTK would lay the widget out and draw it again); another one,
+ * or text after markup, is set. */
+static void
+test_set_only_when_changed (void)
+{
+  GtkWidget *label = g_object_ref_sink (gtk_label_new ("10:00"));
+  GtkWidget *image = g_object_ref_sink (gtk_image_new ());
+  const char *const volume[] = { "audio-volume-high-symbolic", NULL };
+  const char *const muted[] = { "audio-volume-muted-symbolic", NULL };
+  int labels = 0, icons = 0;
+
+  g_signal_connect (label, "notify::label", G_CALLBACK (count_notify), &labels);
+  g_signal_connect (image, "notify::icon-name", G_CALLBACK (count_notify), &icons);
+  cc_label_set_text (label, "10:00");
+  g_assert_cmpint (labels, ==, 0);
+  cc_label_set_text (label, "10:01");
+  g_assert_cmpint (labels, ==, 1);
+  cc_label_set_markup (label, "<b>10:01</b>");
+  g_assert_cmpint (labels, ==, 2);
+  cc_label_set_markup (label, "<b>10:01</b>");
+  g_assert_cmpint (labels, ==, 2);
+  cc_label_set_text (label, "<b>10:01</b>"); /* the same characters, but no longer markup */
+  g_assert_cmpint (labels, ==, 3);
+  g_assert_false (gtk_label_get_use_markup (GTK_LABEL (label)));
+  cc_label_set_text (label, NULL);
+  g_assert_cmpstr (gtk_label_get_text (GTK_LABEL (label)), ==, "");
+
+  cc_icon_set (image, volume);
+  g_assert_cmpint (icons, ==, 1);
+  cc_icon_set (image, volume);
+  g_assert_cmpint (icons, ==, 1);
+  cc_icon_set (image, muted);
+  g_assert_cmpint (icons, ==, 2);
+  g_object_unref (label);
+  g_object_unref (image);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -324,6 +367,7 @@ main (int argc, char **argv)
     }
   g_test_init (&argc, &argv, NULL);
   g_test_add_func ("/widgets/tile-classes", test_tile_classes);
+  g_test_add_func ("/widgets/set-only-when-changed", test_set_only_when_changed);
   g_test_add_func ("/widgets/slider-ignores-set-while-dragging", test_slider_ignores_set_while_dragging);
   g_test_add_func ("/widgets/tile-long-subtitle-keeps-width", test_tile_long_subtitle_keeps_width);
   g_test_add_func ("/widgets/popup-left-clamps-to-edge", test_popup_left_clamps_to_edge);

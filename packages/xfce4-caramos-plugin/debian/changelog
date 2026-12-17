@@ -1,3 +1,117 @@
+xfce4-caramos-plugin (2.20.0) UNRELEASED; urgency=medium
+
+  * Clock (cc-date-css): the date pill of the new CaramOS look has its
+    own class, caramos-cc-date, and is bold only at the fallback priority,
+    so the theme and CaramOS Looks' CSS decide its weight (Cinnamon's
+    pill is not bold). The classic clock is unchanged.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Wed, 16 Dec 2026 23:10:00 +0700
+
+xfce4-caramos-plugin (2.19.0) UNRELEASED; urgency=medium
+
+  * Footprint: the panel's items set a label, or an icon, only when it
+    changes (GTK lays out and draws them again for the same text): with
+    every new item on the bar, the panel's main thread wakes about half
+    as often in 5 idle minutes (133 to 62-76 on the Xfce VM); classic is
+    unchanged. The launcher's bubble keeps the chosen group's grid between
+    openings instead of building it again: an opening with every app
+    (Cinnamenu look) 110-218 ms to 79-109 ms. The bubble prints its
+    first-frame time under CARAMOS_LN_TIMING.
+  * Clock (cc-clock-bold): clock-bold = false drops the bold of the
+    Control Center's own clock (above the theme), so CaramOS Looks' CSS
+    sets the weight; true (the default) keeps it as today.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Wed, 16 Dec 2026 22:05:00 +0700
+
+xfce4-caramos-plugin (2.18.0) UNRELEASED; urgency=medium
+
+  * App name (appname-2): the active window's buttons next to its name,
+    done with libwnck: buttons (none | close | all), buttons-side (left |
+    right), buttons-when (maximised | always), for CaramOS Looks with
+    xfwm4's titleless_maximize. Classes caramos-appname-btn and
+    caramos-appname-close, -min, -max on caramos-appname-button nodes; the
+    theme's symbolic icons. Their look is at the fallback priority
+    (css-fallback), their padding above the theme.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Thu, 17 Dec 2026 00:15:00 +0700
+
+xfce4-caramos-plugin (2.17.0) UNRELEASED; urgency=medium
+
+  * Default styling of the new panel items at GTK's fallback priority, so
+    CaramOS Looks' theme CSS overrides it (css-fallback): the workspaces'
+    CSS and data/panel.css ("Hôm nay", the moon's size from CSS, the
+    standalone clock's font), out of style.css. The workspaces' and
+    "Hôm nay"'s buttons are caramos-ws-button and caramos-today-button
+    nodes, so the theme's button rules do not reach them. Padding stays
+    above the theme (themes reset it on every node), and so does the
+    Control Center's own clock font (classic CaramOS unchanged).
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Wed, 16 Dec 2026 23:45:00 +0700
+
+xfce4-caramos-plugin (2.16.0) UNRELEASED; urgency=medium
+
+  * Launcher (launcher-3), for CaramOS Looks' Cinnamenu style on Xfce:
+    group-icons (the sidebar's groups after their .directory icons),
+    start-group = all ("All applications" heads the sidebar and is shown
+    at every opening), power-buttons (Shut down, Log out and Lock under
+    the apps, as Whisker runs them; the first two ask first).
+  * view = list without columns is one column; columns still splits it.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Wed, 16 Dec 2026 22:00:00 +0700
+
+xfce4-caramos-plugin (2.15.0) UNRELEASED; urgency=medium
+
+  * Launchpad (launchpad-1): layout = launchpad under the Start button's
+    plugin id opens a full-screen grid of apps instead of the bubble, as
+    Cinnamon's Launchpad: pad-columns (5-9, 7) x pad-rows (3-6, 5) a
+    page, dots and the wheel for the pages, the menu's groups as folders
+    or every app (groups = flat), a search box. The background is
+    pad-background (CaramOS Looks' blurred and dimmed wallpaper), else
+    the wallpaper's -blur.jpg under a dim, scaled once a monitor size; a
+    150 ms fade only.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Wed, 16 Dec 2026 20:30:00 +0700
+xfce4-caramos-plugin (2.14.0) UNRELEASED; urgency=medium
+
+  * New panel plugin caramos-workspaces (workspaces-1): a button a
+    workspace, followed with libwnck. style (dots | numbers | names,
+    default dots) under its plugin id; the dot in use is longer, as on
+    Cinnamon (Xfce's pager makes its buttons all as wide). Classes for
+    CaramOS Looks: caramos-ws, caramos-ws-active, caramos-ws-empty,
+    caramos-ws-mark. A click switches, the wheel goes to the next one.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Wed, 16 Dec 2026 19:00:00 +0700
+
+xfce4-caramos-plugin (2.13.0) UNRELEASED; urgency=medium
+
+  * "Hôm nay": moon (bool, true) under the plugin's id hides the moon
+    (today-2); the two lines stay.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Wed, 16 Dec 2026 17:30:00 +0700
+
+xfce4-caramos-plugin (2.12.0) UNRELEASED; urgency=medium
+
+  * Launcher look settings (launcher-2) under the Start button's plugin
+    id: select (fill | outline), border (hairline | none | accent),
+    select-color (#rrggbb; empty: the theme's selection colour) and font
+    (a family). A style sheet of the values that differ from launcher.css,
+    above it (USER + 2); none at the defaults. And the Start button's words:
+    button-style (icon | text | icon-text) and button-title, a label of
+    class caramos-launcher-label.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Wed, 16 Dec 2026 16:40:00 +0700
+
+xfce4-caramos-plugin (2.11.0) UNRELEASED; urgency=medium
+
+  * "Hôm nay" (today-1): a new panel item, caramos-today, in the Control
+    Center's library like caramos-clock. Tonight's moon from the lunar
+    day, the weekday and date, the lunar date under it; a click opens the
+    calendar with lunar dates. Settings under its own plugin id: lunar
+    (bool, true) and weekday (full | short). Checked every minute and
+    after waking up; drawn again only when the day changes.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Wed, 16 Dec 2026 15:30:00 +0700
+
 xfce4-caramos-plugin (2.10.0) UNRELEASED; urgency=medium
 
   * Control Center tiles to show (cc-tiles): /plugins/plugin-<id>/tiles,

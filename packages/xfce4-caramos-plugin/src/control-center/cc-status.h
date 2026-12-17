@@ -40,6 +40,9 @@
 #define CC_CLOCK_FORMAT "clock-format"
 #define CC_CLOCK_LUNAR "clock-lunar"
 #define CC_CLOCK_SECONDS "clock-seconds"
+/* cc-clock-bold: false drops the bold of the Control Center's own clock (style.css, above the theme), so CaramOS
+ * Looks' CSS sets the weight. */
+#define CC_CLOCK_BOLD "clock-bold"
 #define CC_CLOCK_FORMAT_MAX 40 /* characters */
 
 /* The string settings: their words, the first one the default. NULL-terminated. */

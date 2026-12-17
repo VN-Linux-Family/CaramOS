@@ -247,6 +247,51 @@ window.caramos-ln-window {
   background-color: #244331;
 }
 
+/* group-icons (launcher-3): the group's icon before its name. */
+.caramos-ln-window .caramos-ln-group-box {
+  padding: 0;
+}
+
+/* power-buttons (launcher-3): Tắt máy, Đăng xuất, Khóa under the apps, under a line as the search box's. */
+.caramos-ln-window .caramos-ln-power-line {
+  margin: 0;
+}
+
+.caramos-ln-window .caramos-ln-power {
+  padding: 6px 12px 8px 12px;
+}
+
+.caramos-ln-window button.caramos-ln-power-button {
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 12px;
+  font-size: 9.5pt;
+}
+
+.caramos-ln-window button.caramos-ln-power-button:hover {
+  background-color: rgba(0, 0, 0, 0.05);
+}
+
+.caramos-ln-window.dark button.caramos-ln-power-button:hover {
+  background-color: rgba(255, 255, 255, 0.06);
+}
+
+.caramos-ln-window button.caramos-ln-power-yes,
+.caramos-ln-window button.caramos-ln-power-yes:hover {
+  background-color: #d6eadc;
+  font-weight: 600;
+}
+
+.caramos-ln-window.dark button.caramos-ln-power-yes,
+.caramos-ln-window.dark button.caramos-ln-power-yes:hover {
+  background-color: #244331;
+}
+
+.caramos-ln-window .caramos-ln-power-question {
+  padding-left: 12px;
+  font-size: 9.5pt;
+}
+
 /* An opened folder: a round back button and its name. */
 .caramos-ln-window .caramos-ln-head {
   padding: 0 4px 4px 4px;
@@ -297,4 +342,81 @@ window.caramos-ln-window {
 .caramos-ln-window scrolledwindow overshoot.bottom {
   background: none;
   box-shadow: none;
+}
+
+/* ---- Launchpad (layout = launchpad, ln-pad.c) ----
+   caramos-looks look/modules/start-menu/launchpad/style.css: the same in light and dark, white words on the darkened
+   wallpaper. The window paints the picture itself; the folders' plate size is ln-pad.c's (it follows the icons). */
+
+.caramos-ln-window.caramos-lp .caramos-lp-search {
+  min-height: 22px;
+  padding: 5px 12px 5px 9px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  background-color: rgba(255, 255, 255, 0.14);
+}
+
+.caramos-ln-window.caramos-lp entry.caramos-lp-entry {
+  color: #ffffff;
+  caret-color: #ffffff;
+  font-size: 10.5pt;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+
+.caramos-ln-window.caramos-lp entry.caramos-lp-entry selection {
+  background-color: rgba(255, 255, 255, 0.35);
+  color: #ffffff;
+}
+
+.caramos-ln-window.caramos-lp .caramos-lp-hint {
+  color: rgba(255, 255, 255, 0.62);
+  font-size: 10.5pt;
+}
+
+.caramos-ln-window.caramos-lp .caramos-lp-search-icon {
+  color: rgba(255, 255, 255, 0.72);
+  margin-right: 6px;
+}
+
+.caramos-ln-window.caramos-lp button.caramos-lp-item {
+  border-radius: 16px;
+}
+
+.caramos-ln-window.caramos-lp button.caramos-lp-item.selected,
+.caramos-ln-window.caramos-lp button.caramos-lp-item.selected:hover {
+  background-color: rgba(255, 255, 255, 0.16);
+}
+
+.caramos-ln-window.caramos-lp .caramos-lp-label {
+  color: #ffffff;
+  font-size: 10pt;
+  padding-top: 9px;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.50);
+}
+
+.caramos-ln-window.caramos-lp .caramos-lp-folder {
+  background-color: rgba(255, 255, 255, 0.22);
+}
+
+.caramos-ln-window.caramos-lp .caramos-lp-folder-title {
+  color: #ffffff;
+  font-size: 15pt;
+  font-weight: bold;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.50);
+}
+
+.caramos-ln-window.caramos-lp button.caramos-lp-dot {
+  min-width: 8px;
+  min-height: 8px;
+  border-radius: 4px;
+  background-color: rgba(255, 255, 255, 0.34);
+}
+
+.caramos-ln-window.caramos-lp button.caramos-lp-dot:checked {
+  background-color: rgba(255, 255, 255, 0.95);
+}
+
+.caramos-ln-window.caramos-lp .caramos-lp-empty {
+  color: rgba(255, 255, 255, 0.80);
+  font-size: 14pt;
 }

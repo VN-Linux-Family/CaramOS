@@ -551,12 +551,24 @@ window.caramos-cc {
 }
 
 /* -------- The clock (clock.py) and its calendar (calendar_popup.py), ticket H-1178 -------- */
-/* The font of Xfce's clock in CaramOS 1.4.0 (its digital-time-font). panel-islands.css draws the rest, by the
-   button's name (clock-button), as it drew that clock. */
-.caramos-cc-clock-label {
+/* The Control Center's own clock, the classic CaramOS one: the font of Xfce's clock in CaramOS 1.4.0 (its
+   digital-time-font), above the theme, which makes panel labels normal (`.xfce4-panel.panel label`). panel-islands.css
+   draws the rest, by the button's name (clock-button). The standalone clock (caramos-clock) has it in panel.css.
+   The weight only while clock-bold is true (cc-clock-bold, the default): false leaves it to CaramOS Looks' CSS. Never on
+   the date pill of the new CaramOS look (caramos-cc-date, cc-date-css): its weight is panel.css's, below the theme. */
+#caramos-control-center .caramos-cc-clock-label {
   font-family: "Be Vietnam Pro";
-  font-weight: bold;
   font-size: 10pt;
+}
+
+#caramos-control-center .caramos-cc-clock-bold .caramos-cc-clock-label:not(.caramos-cc-date) {
+  font-weight: bold;
+}
+
+/* "Hôm nay" (today-1): its padding, above the theme, which resets padding on every node. Its look is panel.css. */
+.caramos-cc-today {
+  padding: 0 12px 0 8px;
+  outline-style: none;
 }
 
 /* As the calendar of CaramOS Cinnamon: today at the top, then the month, the lunar day under each day. */
@@ -716,7 +728,9 @@ window.caramos-cc {
 
 /* status-2: with chunks = groups or each, the Control Center's button is only the row of its pills. It draws no
    background, border or lit patch of its own, in any state: CaramOS Looks draws each pill (.caramos-cc-chunk, and
-   .caramos-cc-chunk-hover for the one under the pointer). Classic CaramOS (chunks = one) never has these classes. */
+   .caramos-cc-chunk-hover for the one under the pointer). Classic CaramOS (chunks = one) never has these classes.
+   Unlike panel.css, this stays above the theme: a theme's (panel-islands.css's) #caramos-cc-indicator background
+   would otherwise show around the pills. */
 #caramos-cc-indicator.caramos-cc-chunks-groups,
 #caramos-cc-indicator.caramos-cc-chunks-each,
 #caramos-cc-indicator.caramos-cc-chunks-groups > box,

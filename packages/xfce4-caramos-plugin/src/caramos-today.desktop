@@ -1,0 +1,10 @@
+[Xfce Panel]
+Type=X-XFCE-PanelPlugin
+Name=Today (CaramOS)
+Name[vi]=Hôm nay (CaramOS)
+Comment=Today's date, the lunar date and the moon; a click opens the calendar
+Comment[vi]=Ngày hôm nay, ngày âm và hình trăng; bấm vào thì mở lịch
+Icon=x-office-calendar
+X-XFCE-Module=caramos-control-center
+X-XFCE-Internal=true
+X-XFCE-API=2.0

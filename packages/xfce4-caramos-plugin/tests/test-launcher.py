@@ -3,7 +3,7 @@
 
 - Every selector of launcher.css starts with .caramos-ln-window (or window.caramos-ln-window): GTK applies the sheet to the whole panel process
   (the Whisker menu and every other plugin too).
-- Every _() string of src/launcher/ and src/appname/ (the app name of the top bar), and every P_() string of src/control-center/ (the Control Center's own words, cc-i18n.h), is in po/caramos-launcher.pot and translated in po/vi.po; nothing says "máy này" (nor the Vietnamese names of ln-names.c).
+- Every _() string of src/launcher/, src/appname/ (the app name of the top bar) and src/workspaces/, and every P_() string of src/control-center/ (the Control Center's own words, cc-i18n.h), is in po/caramos-launcher.pot and translated in po/vi.po; nothing says "máy này" (nor the Vietnamese names of ln-names.c).
 - caramos-launcher is valid sh and answers --help without a session.
 """
 
@@ -43,7 +43,8 @@ def po_entries(text):
 
 def source_strings():
     found = set()
-    for path in sorted((ROOT / "src" / "launcher").glob("*.c")) + sorted((ROOT / "src" / "appname").glob("*.c")):
+    for path in sorted((ROOT / "src" / "launcher").glob("*.c")) + sorted((ROOT / "src" / "appname").glob("*.c")) + \
+            sorted((ROOT / "src" / "workspaces").glob("*.c")):
         text = path.read_text(encoding="utf-8")
         found.update(re.findall(r'\b_\s*\(\s*"((?:[^"\\]|\\.)*)"\s*\)', text))
     for path in sorted((ROOT / "src" / "control-center").glob("*.c")):
@@ -63,7 +64,7 @@ class LauncherCssTests(unittest.TestCase):
 
 class LauncherButtonCssTests(unittest.TestCase):
     """The Start button's own CSS (ln-plugin.c) applies to the whole panel at the application's priority: it may only
-    touch the launcher's button, and it must keep it round."""
+    touch the launcher's button (and the words in it, launcher-2), and it must keep it round."""
 
     def test_only_the_launchers_button(self):
         source = (ROOT / "src" / "launcher" / "ln-plugin.c").read_text(encoding="utf-8")
@@ -73,9 +74,36 @@ class LauncherButtonCssTests(unittest.TestCase):
         found = selectors(css)
         self.assertTrue(found)
         for selector in found:
-            self.assertRegex(selector, r"^#caramos-launcher-button(:[a-z]+)?$", selector)
+            self.assertRegex(selector, r"^#caramos-launcher-button(:[a-z]+| \.caramos-launcher-label)?$", selector)
         self.assertIn("border-radius: 999px", css)
         self.assertIn("background-image: none", css)
+
+
+class WorkspacesCssTests(unittest.TestCase):
+    """The workspaces' CSS (workspaces/ws-bar.c) applies to the whole panel: it may only touch the workspaces item, and
+    sits at GTK's fallback priority, below the theme (CaramOS Looks overrides it)."""
+
+    def test_only_the_workspaces(self):
+        source = (ROOT / "src" / "workspaces" / "ws-bar.c").read_text(encoding="utf-8")
+        self.assertIn("GTK_STYLE_PROVIDER_PRIORITY_FALLBACK", source)
+        found = []
+        for name in ("WS_CSS", "WS_LAYOUT_CSS"):
+            block = re.search(name + r"\[\] =\s*((?:\s*\"[^\n]*\"\n?)+);", source)
+            self.assertIsNotNone(block, name)
+            css = "".join(re.findall(r'"((?:[^"\\]|\\.)*)"', block.group(1)))
+            found += selectors(css)
+            if name == "WS_LAYOUT_CSS":  # above the theme: the padding only, the rest is Looks'
+                for prop in re.findall(r"([\w-]+)\s*:", re.sub(r"[^{]*\{([^}]*)\}", r"\1;", css)):
+                    self.assertIn(prop, ("padding", "outline-style"), prop)
+        self.assertTrue(found)
+        for selector in found:
+            self.assertRegex(selector, r"^#caramos-workspaces(\.caramos-ws-[a-z]+)?( |$)", selector)
+            self.assertNotRegex(selector, r"(^| )button", selector)  # the buttons are caramos-ws-button nodes
+
+    def test_desktop_file(self):
+        text = (ROOT / "src" / "caramos-workspaces.desktop").read_text(encoding="utf-8")
+        self.assertIn("X-XFCE-Module=caramos-workspaces\n", text)
+        self.assertIn("X-XFCE-Internal=true\n", text)
 
 
 class LauncherWordsTests(unittest.TestCase):

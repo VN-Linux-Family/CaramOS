@@ -30,6 +30,7 @@
 #include <xfconf/xfconf.h>
 
 #include "cc-clockitem.h"
+#include "cc-today.h"
 #include "cc-control-center.h"
 #include "cc-dbus.h"
 #include "cc-drives.h"
@@ -861,6 +862,19 @@ write_look (const char *fixture)
   g_free (from);
 }
 
+/* The weight of LABEL's font now. */
+static int
+label_weight (GtkWidget *label)
+{
+  PangoFontDescription *font = NULL;
+  int weight;
+
+  gtk_style_context_get (gtk_widget_get_style_context (label), GTK_STATE_FLAG_NORMAL, "font", &font, NULL);
+  weight = pango_font_description_get_weight (font);
+  pango_font_description_free (font);
+  return weight;
+}
+
 /* Under the new CaramOS look (quick settings, the date pill) the popup has the tiles first and today at the end, 8 px
  * from the edges; the clock shows the date and the indicator the time. When CaramOS Looks puts the classic look back,
  * everything is as before, without a restart. */
@@ -905,6 +919,19 @@ body_look_quick_settings (void)
   g_assert_nonnull (strchr (gtk_label_get_text (GTK_LABEL (time)), ':'));
   /* Dark mode is the look's. */
   g_assert_true (cc_appearance_is_dark (cc_control_center_backends (box)->appearance));
+  /* cc-date-css: the date pill has its own class and is bold only at the fallback priority, so a rule at the theme's
+   * priority (CaramOS Looks', as Cinnamon's pill: not bold) decides its weight. */
+  g_assert_true (gtk_style_context_has_class (gtk_widget_get_style_context (clock_label), "caramos-cc-date"));
+  g_assert_cmpint (label_weight (clock_label), ==, PANGO_WEIGHT_BOLD);
+  {
+    GtkCssProvider *theme = gtk_css_provider_new ();
+
+    gtk_css_provider_load_from_data (theme, "#clock-button label { font-weight: normal; }", -1, NULL);
+    gtk_style_context_add_provider_for_screen (gdk_screen_get_default (), GTK_STYLE_PROVIDER (theme),
+                                               GTK_STYLE_PROVIDER_PRIORITY_THEME);
+    g_assert_cmpint (label_weight (clock_label), ==, PANGO_WEIGHT_NORMAL);
+    g_object_set_data_full (G_OBJECT (window), "theme", theme, g_object_unref);
+  }
 
   write_look ("restore.json");
   g_assert_true (WAIT (!cc_look_active (cc_control_center_backends (box)->look)));
@@ -917,6 +944,11 @@ body_look_quick_settings (void)
   g_assert_cmpint (cc_card_popup_edge (CC_CARD_POPUP (popup)), ==, CC_POPUP_EDGE);
   g_assert_nonnull (strchr (gtk_label_get_text (GTK_LABEL (clock_label)), ':'));
   g_assert_false (gtk_widget_get_visible (time));
+  /* The classic clock: no date class, bold above that theme rule, as before. */
+  g_assert_false (gtk_style_context_has_class (gtk_widget_get_style_context (clock_label), "caramos-cc-date"));
+  g_assert_cmpint (label_weight (clock_label), ==, PANGO_WEIGHT_BOLD);
+  gtk_style_context_remove_provider_for_screen (gdk_screen_get_default (),
+                                                GTK_STYLE_PROVIDER (g_object_get_data (G_OBJECT (window), "theme")));
 
   gtk_widget_destroy (window);
   pump (200);
@@ -1344,6 +1376,34 @@ body_clock_settings (void)
   status_remove ("clock-seconds");
   g_assert_true (WAIT (!gtk_widget_get_visible (lunar) && strlen (gtk_label_get_text (GTK_LABEL (label))) > 8));
 
+  /* clock-bold (cc-clock-bold): bold by default, whatever the theme says; false drops the class style.css makes bold
+   * and a rule at the theme's priority (as CaramOS Looks') sets the weight; back when removed. */
+  {
+    PangoFontDescription *font = NULL;
+    GtkCssProvider *theme = gtk_css_provider_new ();
+
+    gtk_css_provider_load_from_data (theme, "#clock-button label { font-weight: 300; }", -1, NULL);
+    gtk_style_context_add_provider_for_screen (gdk_screen_get_default (), GTK_STYLE_PROVIDER (theme),
+                                               GTK_STYLE_PROVIDER_PRIORITY_THEME);
+
+    g_assert_true (gtk_style_context_has_class (gtk_widget_get_style_context (clock), "caramos-cc-clock-bold"));
+    gtk_style_context_get (gtk_widget_get_style_context (label), GTK_STATE_FLAG_NORMAL, "font", &font, NULL);
+    g_assert_cmpint (pango_font_description_get_weight (font), ==, PANGO_WEIGHT_BOLD);
+    pango_font_description_free (font);
+    status_set ("clock-bold", "bool", "false");
+    g_assert_true (WAIT (!gtk_style_context_has_class (gtk_widget_get_style_context (clock), "caramos-cc-clock-bold")));
+    gtk_style_context_get (gtk_widget_get_style_context (label), GTK_STATE_FLAG_NORMAL, "font", &font, NULL);
+    g_assert_cmpint (pango_font_description_get_weight (font), ==, PANGO_WEIGHT_LIGHT);
+    pango_font_description_free (font);
+    status_remove ("clock-bold");
+    g_assert_true (WAIT (gtk_style_context_has_class (gtk_widget_get_style_context (clock), "caramos-cc-clock-bold")));
+    gtk_style_context_get (gtk_widget_get_style_context (label), GTK_STATE_FLAG_NORMAL, "font", &font, NULL);
+    g_assert_cmpint (pango_font_description_get_weight (font), ==, PANGO_WEIGHT_BOLD);
+    pango_font_description_free (font);
+    gtk_style_context_remove_provider_for_screen (gdk_screen_get_default (), GTK_STYLE_PROVIDER (theme));
+    g_object_unref (theme);
+  }
+
   gtk_widget_destroy (window);
   pump (300);
   xfconf_shutdown ();
@@ -1546,6 +1606,154 @@ body_tiles_settings (void)
   pump (200);
   g_assert_true (layout_is (popup, all, 5));
 
+  gtk_widget_destroy (window);
+  pump (300);
+  xfconf_shutdown ();
+  stop_bus ();
+}
+
+/* today-1: "Hôm nay" follows its lunar and weekday settings under its own plugin id, on the same widgets; a click
+ * opens the calendar on it and a second closes it. */
+static void
+body_today_item (void)
+{
+  GtkWidget *window, *today, *day, *lunar, *moon;
+  char *full;
+
+  start_bus (TRUE);
+  g_assert_true (xfconf_init (NULL));
+  window = gtk_window_new (GTK_WINDOW_TOPLEVEL);
+  today = cc_today_new ();
+  cc_today_follow_settings (CC_TODAY (today), "/plugins/plugin-31");
+  gtk_container_add (GTK_CONTAINER (window), today);
+  gtk_widget_show (window);
+  pump (300);
+  g_assert_cmpstr (gtk_widget_get_name (today), ==, "caramos-today");
+  day = cc_today_day_label (CC_TODAY (today));
+  lunar = cc_today_lunar_label (CC_TODAY (today));
+  moon = cc_today_moon (CC_TODAY (today));
+  g_assert_cmpstr (gtk_widget_get_name (day), ==, "caramos-today-day");
+  g_assert_cmpstr (gtk_widget_get_name (lunar), ==, "caramos-today-lunar");
+  g_assert_cmpstr (gtk_widget_get_name (moon), ==, "caramos-today-moon");
+  g_assert_true (gtk_widget_get_mapped (moon));
+  g_assert_cmpint (gtk_widget_get_allocated_width (moon), ==, 22);
+  /* Its look (panel.css) is below the theme: a rule at the theme's priority, as CaramOS Looks' gtk.css, wins over
+   * every part of it, and the theme's button rules never reach it. */
+  {
+    GtkCssProvider *theme = gtk_css_provider_new ();
+    PangoFontDescription *font = NULL;
+    GdkRGBA *background = NULL;
+
+    g_assert_cmpstr (gtk_widget_get_name (today), ==, "caramos-today");
+    g_assert_cmpstr (gtk_widget_path_iter_get_object_name (gtk_widget_get_path (today), -1), ==, "caramos-today-button");
+    gtk_css_provider_load_from_data (theme,
+                                     "button { background-color: #0000ff; padding: 30px; }"
+                                     "#caramos-today-moon { min-width: 16px; min-height: 16px; }"
+                                     "#caramos-today:hover { background-color: #ff0000; }"
+                                     "#caramos-today-day { font-weight: bold; font-size: 12pt; }",
+                                     -1, NULL);
+    gtk_style_context_add_provider_for_screen (gdk_screen_get_default (), GTK_STYLE_PROVIDER (theme),
+                                               GTK_STYLE_PROVIDER_PRIORITY_THEME);
+    g_assert_true (WAIT (gtk_widget_get_allocated_width (moon) == 16));
+    gtk_style_context_get (gtk_widget_get_style_context (day), GTK_STATE_FLAG_NORMAL, "font", &font, NULL);
+    g_assert_cmpint (pango_font_description_get_weight (font), ==, PANGO_WEIGHT_BOLD);
+    g_assert_cmpint (pango_font_description_get_size (font), ==, 12 * PANGO_SCALE);
+    pango_font_description_free (font);
+    gtk_style_context_get (gtk_widget_get_style_context (today), GTK_STATE_FLAG_NORMAL, "background-color",
+                           &background, NULL);
+    g_assert_cmpfloat (background->blue, ==, 0); /* not the theme's button colour */
+    gdk_rgba_free (background);
+    gtk_style_context_get (gtk_widget_get_style_context (today), GTK_STATE_FLAG_PRELIGHT, "background-color",
+                           &background, NULL);
+    g_assert_cmpfloat (background->red, ==, 1);
+    gdk_rgba_free (background);
+    gtk_style_context_remove_provider_for_screen (gdk_screen_get_default (), GTK_STYLE_PROVIDER (theme));
+    g_object_unref (theme);
+    g_assert_true (WAIT (gtk_widget_get_allocated_width (moon) == 22));
+  }
+  /* Defaults: the weekday in full, the lunar line shown; the full lunar date as the tooltip. */
+  g_assert_true (gtk_widget_get_visible (lunar));
+  g_assert_cmpint (strlen (gtk_label_get_text (GTK_LABEL (lunar))), >, 3);
+  full = g_strdup (gtk_label_get_text (GTK_LABEL (day)));
+  g_assert_nonnull (strchr (full, ','));
+  {
+    char *tip = gtk_widget_get_tooltip_text (today);
+
+    g_assert_nonnull (strstr (tip, ":")); /* "Âm lịch: ..." / "Lunar calendar: ..." */
+    g_free (tip);
+  }
+
+  /* lunar = false: the line hides, the moon and the same widgets stay. */
+  xq ("-c", "xfce4-panel", "-p", "/plugins/plugin-31/lunar", "-n", "-t", "bool", "-s", "false", NULL);
+  g_assert_true (WAIT (!gtk_widget_get_visible (lunar)));
+  g_assert_true (cc_today_lunar_label (CC_TODAY (today)) == lunar);
+  g_assert_true (gtk_widget_get_mapped (moon));
+  /* moon = false (today-2): the moon hides, the lines stay; true again: it is back, the same widget. */
+  xq ("-c", "xfce4-panel", "-p", "/plugins/plugin-31/moon", "-n", "-t", "bool", "-s", "false", NULL);
+  g_assert_true (WAIT (!gtk_widget_get_visible (moon)));
+  g_assert_true (cc_today_moon (CC_TODAY (today)) == moon);
+  g_assert_true (gtk_widget_get_mapped (day));
+  xq ("-c", "xfce4-panel", "-p", "/plugins/plugin-31/moon", "-r", NULL);
+  g_assert_true (WAIT (gtk_widget_get_mapped (moon)));
+  /* weekday = short: a shorter weekday, the same date after the comma. */
+  xq ("-c", "xfce4-panel", "-p", "/plugins/plugin-31/weekday", "-n", "-t", "string", "-s", "short", NULL);
+  g_assert_true (WAIT (strlen (gtk_label_get_text (GTK_LABEL (day))) < strlen (full)));
+  g_assert_cmpstr (strchr (gtk_label_get_text (GTK_LABEL (day)), ','), ==, strchr (full, ','));
+  /* An unknown word: full. */
+  xq ("-c", "xfce4-panel", "-p", "/plugins/plugin-31/weekday", "-n", "-t", "string", "-s", "abc", NULL);
+  g_assert_true (WAIT (g_strcmp0 (gtk_label_get_text (GTK_LABEL (day)), full) == 0));
+  /* Taken away: back to the defaults. */
+  xq ("-c", "xfce4-panel", "-p", "/plugins/plugin-31/lunar", "-r", NULL);
+  xq ("-c", "xfce4-panel", "-p", "/plugins/plugin-31/weekday", "-r", NULL);
+  g_assert_true (WAIT (gtk_widget_get_visible (lunar)));
+  g_assert_cmpstr (gtk_label_get_text (GTK_LABEL (day)), ==, full);
+  g_assert_true (cc_today_day_label (CC_TODAY (today)) == day);
+
+  /* Waking up (logind's PrepareForSleep false, here on the test bus, which is the system bus too): the date again at
+   * once, not at the next minute. */
+  {
+    GDBusConnection *bus = g_bus_get_sync (G_BUS_TYPE_SYSTEM, NULL, NULL);
+    guint owner = g_bus_own_name_on_connection (bus, "org.freedesktop.login1", G_BUS_NAME_OWNER_FLAGS_NONE, NULL,
+                                                NULL, NULL, NULL);
+    gboolean redone = FALSE;
+
+    pump (200);
+    gtk_label_set_text (GTK_LABEL (day), "x");
+    for (int i = 0; i < 50 && !redone; i++)
+      {
+        g_dbus_connection_emit_signal (bus, NULL, "/org/freedesktop/login1", "org.freedesktop.login1.Manager",
+                                       "PrepareForSleep", g_variant_new ("(b)", FALSE), NULL);
+        pump (100);
+        redone = g_strcmp0 (gtk_label_get_text (GTK_LABEL (day)), full) == 0;
+      }
+    g_assert_true (redone);
+    /* Going to sleep changes nothing. */
+    gtk_label_set_text (GTK_LABEL (day), "x");
+    g_dbus_connection_emit_signal (bus, NULL, "/org/freedesktop/login1", "org.freedesktop.login1.Manager",
+                                   "PrepareForSleep", g_variant_new ("(b)", TRUE), NULL);
+    pump (300);
+    g_assert_cmpstr (gtk_label_get_text (GTK_LABEL (day)), ==, "x");
+    g_bus_unown_name (owner);
+    g_object_unref (bus);
+  }
+  xq ("-c", "xfce4-panel", "-p", "/plugins/plugin-31/lunar", "-n", "-t", "bool", "-s", "true", NULL);
+  g_assert_true (WAIT (g_strcmp0 (gtk_label_get_text (GTK_LABEL (day)), full) == 0));
+  xq ("-c", "xfce4-panel", "-p", "/plugins/plugin-31/lunar", "-r", NULL);
+
+  /* A click opens the calendar on it; a second closes it. */
+  g_assert_null (cc_today_calendar (CC_TODAY (today)));
+  release_on (today);
+  g_assert_nonnull (cc_today_calendar (CC_TODAY (today)));
+  g_assert_true (gtk_widget_get_visible (cc_today_calendar (CC_TODAY (today))));
+  g_assert_true (gtk_widget_get_state_flags (today) & GTK_STATE_FLAG_CHECKED);
+  g_assert_false (gtk_widget_get_has_tooltip (today));
+  pump (350);
+  release_on (today);
+  g_assert_false (gtk_widget_get_visible (cc_today_calendar (CC_TODAY (today))));
+  g_assert_false (gtk_widget_get_state_flags (today) & GTK_STATE_FLAG_CHECKED);
+  g_assert_true (gtk_widget_get_has_tooltip (today));
+
+  g_free (full);
   gtk_widget_destroy (window);
   pump (300);
   xfconf_shutdown ();
@@ -1869,6 +2077,7 @@ main (int argc, char **argv)
   g_test_add_data_func ("/plugin/clock-settings", body_clock_settings, in_subprocess_with_xfconfd);
   g_test_add_data_func ("/plugin/clock-item", body_clock_item, in_subprocess_with_xfconfd);
   g_test_add_data_func ("/plugin/tiles-settings", body_tiles_settings, in_subprocess_with_xfconfd);
+  g_test_add_data_func ("/plugin/today-item", body_today_item, in_subprocess_with_xfconfd);
 #else
   g_test_add_data_func ("/plugin/construct-twice-frees-all", body_construct_twice_frees_all, in_subprocess);
   g_test_add_data_func ("/plugin/waits-for-old-owner", body_waits_for_old_owner, in_subprocess);

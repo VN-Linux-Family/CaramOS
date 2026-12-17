@@ -17,19 +17,68 @@
 #include "ln-window.h"
 
 const char *const ln_settings_names[] = { "view", "columns", "icon-size", "place", "size", "show-recent", "groups",
-                                          "opacity", NULL };
+                                          "opacity", "select", "border", "select-color", "font", "layout",
+                                          "pad-columns", "pad-rows", "pad-background", "group-icons",
+                                          "start-group", "power-buttons", NULL };
 
 void
 ln_settings_init (LnSettings *s)
 {
   s->style = LN_STYLE_GRID;
-  s->columns = LN_SETTINGS_COLUMNS_DEFAULT;
+  s->columns = 0;
   s->icon_size = -1;
   s->place = LN_PLACE_CORNER;
   s->size = LN_SIZE_NORMAL;
   s->show_recent = TRUE;
   s->groups = LN_GROUPS_FOLDERS;
   s->opacity = LN_SETTINGS_OPACITY_DEFAULT;
+  s->select = LN_SELECT_FILL;
+  s->border = LN_BORDER_HAIRLINE;
+  s->select_color[0] = '\0';
+  s->font[0] = '\0';
+  s->mode = LN_MODE_PANEL;
+  s->pad_columns = LN_SETTINGS_PAD_COLUMNS_DEFAULT;
+  s->pad_rows = LN_SETTINGS_PAD_ROWS_DEFAULT;
+  s->pad_background[0] = '\0';
+  s->group_icons = FALSE;
+  s->start_group = LN_START_RECENT;
+  s->power_buttons = FALSE;
+}
+
+/* "#rrggbb" (either case), as CaramOS Looks writes it. */
+static gboolean
+is_colour (const char *text)
+{
+  if (text == NULL || strlen (text) != 7 || text[0] != '#')
+    return FALSE;
+  for (int i = 1; i < 7; i++)
+    if (!g_ascii_isxdigit (text[i]))
+      return FALSE;
+  return TRUE;
+}
+
+/* A family name that goes into a CSS string as it is: printable, no quote, backslash or braces, and short. */
+static gboolean
+is_font (const char *text)
+{
+  if (text == NULL || text[0] == '\0' || strlen (text) >= LN_SETTINGS_FONT_MAX || !g_utf8_validate (text, -1, NULL))
+    return FALSE;
+  for (const char *c = text; *c != '\0'; c++)
+    if ((guchar) *c < 0x20 || *c == 0x7f || strchr ("\"\\{};", *c) != NULL)
+      return FALSE;
+  return TRUE;
+}
+
+/* An absolute path, short enough, with no control character. */
+static gboolean
+is_path (const char *text)
+{
+  if (text == NULL || text[0] != '/' || strlen (text) >= LN_SETTINGS_PATH_MAX || !g_utf8_validate (text, -1, NULL))
+    return FALSE;
+  for (const char *c = text; *c != '\0'; c++)
+    if ((guchar) *c < 0x20 || *c == 0x7f)
+      return FALSE;
+  return TRUE;
 }
 
 /* VALUE's word: its index in WORDS, or 0 (the default) for another word, another type or none. */
@@ -68,15 +117,19 @@ ln_settings_set (LnSettings *s, const char *name, const GValue *value)
   static const char *const places[] = { "corner", "center", NULL };
   static const char *const sizes[] = { "normal", "small", "large", NULL };
   static const char *const groups[] = { "folders", "sidebar", "flat", NULL };
+  static const char *const selects[] = { "fill", "outline", NULL };
+  static const char *const borders[] = { "hairline", "none", "accent", NULL };
+  static const char *const modes[] = { "panel", "launchpad", NULL };
+  static const char *const starts[] = { "recent", "all", NULL };
   LnSettings before = *s;
 
   if (g_strcmp0 (name, "view") == 0)
     s->style = word (value, styles);
   else if (g_strcmp0 (name, "columns") == 0)
     {
-      gint64 n = number (value, LN_SETTINGS_COLUMNS_DEFAULT);
+      gint64 n = number (value, 0);
 
-      s->columns = n >= 1 && n <= 8 ? (guint) n : LN_SETTINGS_COLUMNS_DEFAULT;
+      s->columns = n >= 1 && n <= 8 ? (guint) n : 0;
     }
   else if (g_strcmp0 (name, "icon-size") == 0)
     {
@@ -98,9 +151,59 @@ ln_settings_set (LnSettings *s, const char *name, const GValue *value)
 
       s->opacity = n >= 60 && n <= 100 ? (guint) n : LN_SETTINGS_OPACITY_DEFAULT;
     }
+  else if (g_strcmp0 (name, "select") == 0)
+    s->select = word (value, selects);
+  else if (g_strcmp0 (name, "border") == 0)
+    s->border = word (value, borders);
+  else if (g_strcmp0 (name, "select-color") == 0)
+    {
+      const char *text = value != NULL && G_VALUE_HOLDS_STRING (value) ? g_value_get_string (value) : NULL;
+
+      g_strlcpy (s->select_color, is_colour (text) ? text : "", sizeof s->select_color);
+    }
+  else if (g_strcmp0 (name, "font") == 0)
+    {
+      const char *text = value != NULL && G_VALUE_HOLDS_STRING (value) ? g_value_get_string (value) : NULL;
+
+      g_strlcpy (s->font, is_font (text) ? text : "", sizeof s->font);
+    }
+  else if (g_strcmp0 (name, "layout") == 0)
+    s->mode = word (value, modes);
+  else if (g_strcmp0 (name, "pad-columns") == 0)
+    {
+      gint64 n = number (value, LN_SETTINGS_PAD_COLUMNS_DEFAULT);
+
+      s->pad_columns = n >= 5 && n <= 9 ? (guint) n : LN_SETTINGS_PAD_COLUMNS_DEFAULT;
+    }
+  else if (g_strcmp0 (name, "pad-rows") == 0)
+    {
+      gint64 n = number (value, LN_SETTINGS_PAD_ROWS_DEFAULT);
+
+      s->pad_rows = n >= 3 && n <= 6 ? (guint) n : LN_SETTINGS_PAD_ROWS_DEFAULT;
+    }
+  else if (g_strcmp0 (name, "pad-background") == 0)
+    {
+      const char *text = value != NULL && G_VALUE_HOLDS_STRING (value) ? g_value_get_string (value) : NULL;
+
+      g_strlcpy (s->pad_background, is_path (text) ? text : "", sizeof s->pad_background);
+    }
+  else if (g_strcmp0 (name, "group-icons") == 0)
+    s->group_icons = value != NULL && G_VALUE_HOLDS_BOOLEAN (value) && g_value_get_boolean (value);
+  else if (g_strcmp0 (name, "start-group") == 0)
+    s->start_group = word (value, starts);
+  else if (g_strcmp0 (name, "power-buttons") == 0)
+    s->power_buttons = value != NULL && G_VALUE_HOLDS_BOOLEAN (value) && g_value_get_boolean (value);
   else
     return FALSE;
   return !ln_settings_equal (&before, s);
+}
+
+guint
+ln_settings_columns (const LnSettings *s)
+{
+  if (s->columns != 0)
+    return s->columns;
+  return s->style == LN_STYLE_LIST ? LN_SETTINGS_LIST_COLUMNS_DEFAULT : LN_SETTINGS_COLUMNS_DEFAULT;
 }
 
 int
@@ -116,7 +219,39 @@ ln_settings_equal (const LnSettings *a, const LnSettings *b)
 {
   return a->style == b->style && a->columns == b->columns && a->icon_size == b->icon_size && a->place == b->place
          && a->size == b->size && !a->show_recent == !b->show_recent && a->groups == b->groups
-         && a->opacity == b->opacity;
+         && a->opacity == b->opacity && a->select == b->select && a->border == b->border
+         && strcmp (a->select_color, b->select_color) == 0 && strcmp (a->font, b->font) == 0 && a->mode == b->mode
+         && a->pad_columns == b->pad_columns && a->pad_rows == b->pad_rows
+         && strcmp (a->pad_background, b->pad_background) == 0 && !a->group_icons == !b->group_icons
+         && a->start_group == b->start_group && !a->power_buttons == !b->power_buttons;
+}
+
+char *
+ln_settings_css (const LnSettings *s)
+{
+  GString *css = g_string_new ("");
+  /* The theme's selection colour is its accent: Mint-Y and Cinnamon-Delight define it, and so does GTK's own. */
+  const char *colour = s->select_color[0] != '\0' ? s->select_color : "@theme_selected_bg_color";
+
+  /* The tiles (a grid's or a list's lines) and the sidebar's groups: launcher.css tints the chosen one. A line drawn
+   * inside (an inset shadow), not a border: the tile keeps its size. */
+  if (s->select == LN_SELECT_OUTLINE)
+    g_string_append_printf (css,
+                            ".caramos-ln-window button.caramos-ln-tile.selected,\n"
+                            ".caramos-ln-window button.caramos-ln-tile.selected:hover,\n"
+                            ".caramos-ln-window button.caramos-ln-group.selected,\n"
+                            ".caramos-ln-window button.caramos-ln-group.selected:hover {\n"
+                            "  background-color: transparent;\n"
+                            "  box-shadow: inset 0 0 0 1px %s;\n"
+                            "}\n",
+                            colour);
+  /* The bubble's line: launcher.css draws it 1 px, faint. */
+  if (s->border != LN_BORDER_HAIRLINE)
+    g_string_append_printf (css, ".caramos-ln-window .caramos-ln {\n  border-color: %s;\n}\n",
+                            s->border == LN_BORDER_NONE ? "transparent" : colour);
+  if (s->font[0] != '\0')
+    g_string_append_printf (css, ".caramos-ln-window,\n.caramos-ln-window * {\n  font-family: \"%s\";\n}\n", s->font);
+  return g_string_free (css, FALSE);
 }
 
 /* ---- sizes ---- */
@@ -148,7 +283,7 @@ ln_layout_compute (const LnSettings *s, const GdkRectangle *geometry, const GdkR
       layout->y = at_top ? free_top + LN_GAP : free_bottom - LN_GAP - layout->height;
     }
 
-  layout->columns = (int) s->columns;
+  layout->columns = (int) ln_settings_columns (s);
   layout->icon = ln_settings_icon_size (s);
   /* The cells follow the setting, not the screen: a bubble cut down to a small screen scrolls, as in 2.1.0. */
   content = (int) lround (LN_WIDTH * scale) - (s->groups == LN_GROUPS_SIDEBAR ? LN_SIDEBAR_WIDTH : 0) - LN_GRID_INSET;
@@ -172,17 +307,19 @@ group_free (gpointer data)
 
   g_free (folder->id);
   g_free (folder->name);
+  g_free (folder->icon);
   g_ptr_array_unref (folder->apps);
   g_free (folder);
 }
 
 static LnFolder *
-group_new (const char *id, const char *name, GPtrArray *apps)
+group_new (const char *id, const char *name, const char *icon, GPtrArray *apps)
 {
   LnFolder *group = g_new0 (LnFolder, 1);
 
   group->id = g_strdup (id);
   group->name = g_strdup (name);
+  group->icon = g_strdup (icon);
   group->apps = g_ptr_array_new ();
   g_ptr_array_extend (group->apps, apps, NULL, NULL);
   return group;
@@ -198,14 +335,14 @@ ln_groups_arrange (LnModel *model, LnGroups groups)
   if (groups == LN_GROUPS_FLAT)
     {
       if (model->apps->len > 0)
-        g_ptr_array_add (result, group_new ("all", "", model->apps));
+        g_ptr_array_add (result, group_new ("all", "", NULL, model->apps));
       return result;
     }
   for (guint i = 0; i < model->folders->len; i++)
     {
       LnFolder *folder = model->folders->pdata[i];
 
-      g_ptr_array_add (result, group_new (folder->id, folder->name, folder->apps));
+      g_ptr_array_add (result, group_new (folder->id, folder->name, folder->icon, folder->apps));
     }
   return result;
 }

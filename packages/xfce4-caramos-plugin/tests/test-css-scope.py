@@ -12,7 +12,7 @@ import unittest
 from pathlib import Path
 
 DATA = Path(__file__).resolve().parent.parent / "data"
-FILES = ("style.css", "reset.css")
+FILES = ("style.css", "reset.css", "panel.css")
 
 
 def selectors(text):
@@ -47,6 +47,9 @@ class CssScopeTests(unittest.TestCase):
                 compounds = re.split(r"\s*[\s>+~]\s*", selector)
                 # The dark variant is `.dark .caramos-cc-...`: the dark class is only ever put on our own windows.
                 if compounds[0] == ".dark" and len(compounds) > 1:
+                    compounds = compounds[1:]
+                # Or the Control Center's own box on the panel (its clock: the classic CaramOS one).
+                if compounds[0] == "#caramos-control-center" and len(compounds) > 1:
                     compounds = compounds[1:]
                 self.assertRegex(compounds[0], r"\.caramos-cc(?![\w-])|\.caramos-cc-[\w-]+", f"{name}: {selector}")
 

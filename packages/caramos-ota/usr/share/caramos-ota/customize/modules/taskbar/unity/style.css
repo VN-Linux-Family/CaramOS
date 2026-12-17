@@ -18,7 +18,7 @@
   background-color: @{ rgba(color, 1 - transparency / 100) }@;
   background-image: none;
   border: none;
-  border-right: 1px solid @{ rgba('#ffffff', 0.10) }@;
+  border-right: 1px solid @{ rgba('#ffffff', 0 if transparency >= 100 else 0.10) }@;
   box-shadow: none;
 }
 .panel-left #panelLeft,

@@ -27,10 +27,10 @@
 /*@else@*/
   border: none;
 /*@if position == 'top'@*/
-  border-bottom: 1px solid @LINE@;
+  border-bottom: 1px solid @{ 'transparent' if transparency >= 100 else LINE }@;
   border-radius: 0 0 @radius@px @radius@px;
 /*@else@*/
-  border-top: 1px solid @LINE@;
+  border-top: 1px solid @{ 'transparent' if transparency >= 100 else LINE }@;
   border-radius: @radius@px @radius@px 0 0;
 /*@end@*/
 /*@end@*/

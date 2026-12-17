@@ -28,10 +28,10 @@
   border-image: url("file://@ASSETS@/dock.svg") @{ max(radius, 2) + 2 }@ @{ max(radius, 2) + 2 }@ @{ max(radius, 2) + 2 }@ @{ max(radius, 2) + 2 }@;
 /*@else@*/
   background-color: @{ rgba(color, 1 - transparency / 100) }@;
-  border: 1px solid @{ rgba('#ffffff', 0.6 if VARIANT == 'light' else 0.14) }@;
+  border: 1px solid @{ rgba('#ffffff', 0 if transparency >= 100 else 0.6 if VARIANT == 'light' else 0.14) }@;
 /*@end@*/
   border-radius: @radius@px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, @{ 0.18 if VARIANT == 'light' else 0.35 }@);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, @{ 0 if transparency >= 100 else 0.18 if VARIANT == 'light' else 0.35 }@);
   margin-top: @{ 4 if position == 'bottom' else float }@px;
   margin-bottom: @{ float if position == 'bottom' else 4 }@px;
   padding: 0 8px;

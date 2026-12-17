@@ -7,7 +7,7 @@ Comment[vi]=Xem các lệnh in của mọi máy in, hủy lệnh in hoặc chuy�
 Exec=caramos-print-queue
 # The window is system-config-printer's job list: no entry without it.
 TryExec=system-config-printer
-Icon=printer
+Icon=caramos-print-queue
 Terminal=false
 StartupNotify=true
 StartupWMClass=caramos-print-queue

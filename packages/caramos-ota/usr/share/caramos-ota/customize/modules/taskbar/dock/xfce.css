@@ -32,16 +32,19 @@
   box-shadow: none;
 }
 
+/* No plate under the icon the mouse is on, as macOS (owner, 17/12): the app in use keeps its own. */
 #docklike-plugin button:hover {
-  background-color: @{ rgba('#ffffff', 0.45 if VARIANT == 'light' else 0.14) }@;
+  background-color: transparent;
+  transition: none;
 }
 
-#docklike-plugin button.active_group {
-  background-color: @{ 'transparent' if active_color == 'auto' else rgba(active_color, 0.7) }@;
+#docklike-plugin button:hover image {
+  -gtk-icon-effect: none;
 }
 
+#docklike-plugin button.active_group,
 #docklike-plugin button.active_group:hover {
-  background-color: @{ rgba('#ffffff', 0.45 if VARIANT == 'light' else 0.14) }@;
+  background-color: @{ 'transparent' if active_color == 'auto' else rgba(active_color, 0.7) }@;
 }
 /*@if HAS_HELP@*/
 

@@ -908,6 +908,8 @@ def start_copy(start, launchpad, winstart=False, launcher=False):
     if launchpad or winstart or launcher:
         # Their folders are the classic menu's groups, CaramOS's own first (menugroups.js).
         copy_in(HERE / "menugroups.js", d / "menugroups.js")
+        # Their search: the classic Start Menu's (caramos-ota's start_menu_search), with the App Center's apps.
+        copy_in(HERE / "caramosSearch.js", d / "caramosSearch.js")
     schema_file.write_text(json.dumps(schema, indent=4, ensure_ascii=False))
     return True
 

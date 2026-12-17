@@ -76,6 +76,7 @@
  "Không tải được phần còn thiếu của kiểu này.": "Could not download what this look still needs.",
  "Không tải được phần còn thiếu của kiểu này. Kiểm tra kết nối mạng rồi bấm Áp dụng lại.": "Could not download what this look still needs. Check the network connection, then click Apply again.",
  "Không áp dụng được, xem nhật ký": "Could not apply it, see the log",
+ "CaramOS Looks thiếu tệp. Bạn cài lại CaramOS Looks rồi thử lại.": "CaramOS Looks is missing one of its files. Reinstall CaramOS Looks, then try again.",
  "Không đặt được": "Could not set it",
  "Không đọc được tệp này. Tệp kiểu phải có đuôi .caramos-look.": "Cannot read this file. A look file ends in .caramos-look.",
  "Không đổi được hiệu ứng chuyển động, xem nhật ký": "Could not change the motion effects, see the log",

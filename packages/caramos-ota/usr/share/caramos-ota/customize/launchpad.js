@@ -15,6 +15,7 @@ const Pango = imports.gi.Pango;
 const St = imports.gi.St;
 const Main = imports.ui.main;
 const {menuGroups} = require('./menugroups');
+const caramosSearch = require('./caramosSearch');
 
 // Vietnamese as written, English for a session in any other language (as CaramOS Looks's words.py).
 const VI = GLib.get_language_names()[0].startsWith('vi');
@@ -439,20 +440,14 @@ var Launchpad = class Launchpad {
         if (!q) {
             this.shown = this.folder ? this.folder.apps : this.root;
         } else {
-            const words = q.split(/\s+/);
-            const hay = app => {
-                const info = app.get_app_info();
-                const kw = info && info.get_keywords ? (info.get_keywords() || []).join(' ') : '';
-                const gen = info && info.get_generic_name ? info.get_generic_name() || '' : '';
-                return fold(`${app.get_name()} ${gen} ${kw} ${app.get_id()}`);
-            };
-            const starts = [], rest = [];
-            for (const app of this.allApps) {
-                const h = hay(app);
-                if (!words.every(w => h.includes(w))) continue;
-                (fold(app.get_name()).startsWith(words[0]) ? starts : rest).push(app);
-            }
-            this.shown = starts.concat(rest);
+            // As CaramOS's classic Start Menu finds them (caramosSearch.js), then up to three apps to get from the
+            // App Center ("any desk": AnyDesk), which open the App Center on the app.
+            const entries = this.allApps.map(app => caramosSearch.entryFor(app));  // each kept on its app
+            let found = caramosSearch.rank(q, entries).map(({entry, score}) => ({app: entry.app, score}));
+            const more = caramosSearch.appCenterApps(q, this.allApps.map(app => app.get_name()));
+            if (more.some(app => app.score >= caramosSearch.STRONG_SUGGESTION))
+                found = found.filter(e => e.score >= caramosSearch.WEAK_APP);
+            this.shown = found.map(e => e.app).concat(more);
         }
         this.page = 0;
         this._build();

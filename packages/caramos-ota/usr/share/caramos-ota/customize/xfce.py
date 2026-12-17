@@ -825,6 +825,7 @@ def apply(look, orig):
     write_status_time(look.get("status-time"))
     write_clock_bold(look.get("clock-bold"))
     write_launcher(look.get("launcher-options"), start)
+    write_start_hidden(look.get("start-hidden"), start)
     if write_start_label(look.get("start-label"), start) and live() and panel_running():
         stop_panel()
         start_panel()
@@ -1022,6 +1023,17 @@ def write_start_label(label, start):
             put(PANEL, f"{WHISKER}/{key}", typ, value)
     after = (get(PANEL, f"{WHISKER}/button-title"), get(PANEL, f"{WHISKER}/show-button-title"))
     return start != LAUNCHER and label is not None and after[0] != before[0]
+
+
+def write_start_hidden(hidden, start):
+    """"Nút Start: Ẩn" (engine's start-hidden, with start-hidden-1): caramos-launcher's button-hidden, the plugin kept
+    so `caramos-launcher` (the Super key) still opens the launcher. Whisker has no such setting: its button stays.
+    Otherwise unset (the button shown)."""
+    key = f"{WHISKER}/button-hidden"
+    if hidden and start == LAUNCHER:
+        put(PANEL, key, "bool", True)
+    elif key in set(props(PANEL, WHISKER)):
+        reset(PANEL, key)
 
 
 def write_launcher(options, start):

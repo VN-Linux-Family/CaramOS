@@ -331,6 +331,27 @@ def remove(key, system=False):
     return True
 
 
+# What going back to CaramOS's own look deletes (prune): the themes, icons and fonts a look downloaded, about 140 MB for
+# the macOS look. The wallpapers stay: a picture of them may be the desktop's, picked by hand in Cài đặt.
+PRUNED = ("icons", "themes", "fonts")
+
+
+def prune(keep=()):
+    """Delete the account's downloaded sets (in FOLDERS, of a kind in PRUNED) but those in keep. Only a folder with the
+    MARK of a download: a caramos-* folder without one, a link, a package's copy and the sets for every account stay.
+    -> the keys deleted."""
+    gone = []
+    for key, sha in installed().items():
+        if key in keep or not sha or sha == PACKAGED or key.split("/", 1)[0] not in PRUNED:
+            continue
+        try:
+            if remove(key):
+                gone.append(key)
+        except OSError:  # in use or not ours to delete: left for "Bộ đã tải về"
+            pass
+    return gone
+
+
 def ensure(keys, progress=None, system=False):
     """Download and unpack the sets of keys that are not here yet, with the sets they need. system: for every account
     (as root). progress(done, total) gets the bytes downloaded so far. -> the sets installed."""

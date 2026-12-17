@@ -282,7 +282,7 @@
         "dark": 14
       },
       "min": 0,
-      "max": 90,
+      "max": 100,
       "unit": "%"
     },
     {
@@ -444,13 +444,17 @@
       "ISLAND": "#f7f3e9",
       "XISLAND": "#f7f3e9",
       "XALPHA": "0.86",
-      "TDEF": 18
+      "TDEF": 18,
+      "ILINE": "rgba(31, 79, 50, 0.14)",
+      "IHOVER": "rgba(239, 230, 239, 0.69)"
     },
     "dark": {
       "ISLAND": "#2b2227",
       "XISLAND": "#26232c",
       "XALPHA": "0.86",
-      "TDEF": 14
+      "TDEF": 14,
+      "ILINE": "rgba(255, 255, 255, 0.10)",
+      "IHOVER": "rgba(255, 255, 255, 0.12)"
     }
   },
   "panel": {

@@ -21,6 +21,12 @@
 // while the applet is open, while a notification is on screen and while notifications are off. Only while it shows,
 // a check every 2 seconds catches notifications closed from their banners.
 //
+// Applets taken off a bar (a look's new set, a reload): Cinnamon (6.6, and its master in 12/2026) leaves behind what an
+// applet put outside its bar. Its popup and right-click menus stay in Main.uiGroup, and its actor is never destroyed,
+// so the tooltip's handler on the stage keeps it. Each one keeps the whole old applet: about 1-2 MB for each applet
+// taken off, 15 MB on a change of look that swaps every applet (VM, 16/12). After Cinnamon has taken an applet off, the
+// menus whose button was in it are destroyed, and then its actor (with its tooltips), when it is no longer on a bar.
+// A menu already gone or no longer in uiGroup is left alone: once Cinnamon destroys them itself, nothing is done.
 // "Ẩn thanh tiêu đề khi phóng to" (topbar max_titleless): while the engine's titleless mark is there, a window
 // maximised both ways loses its title bar, as Spices' Maximus does it: _MOTIF_WM_HINTS say "no decorations" (xprop).
 // It gets its frame back once it is no longer maximised. The top bar's app name (caramos-appname@caramos) shows the
@@ -45,6 +51,8 @@ const ESSENTIAL = ['Cinnamenu@json', 'grouped-window-list@cinnamon.org'];  // en
 const SCOPE = 'caramos-look';  // engine.SCOPE: every selector of the look's stylesheet starts with it, to outweigh the theme
 const CHECK_AFTER = 4;  // seconds after enable: Cinnamon has settled, and a look being applied has written its mark
 const SPIN = GLib.build_filenamev([DIR, 'start-spin']);
+// "Nút Start: Ẩn" (engine.START_HIDDEN): the Start applet's button hidden, the applet kept, so Super opens its menu.
+const START_HIDDEN = GLib.build_filenamev([DIR, 'start-hidden']);
 const AUTO_DARK_NEXT = GLib.build_filenamev([DIR, 'auto-dark.next']);  // autodark.NEXT
 const NO_TASKS = GLib.build_filenamev([DIR, 'no-tasks']);  // engine.NO_TASKS: the look has no window list
 const ACTIVE = GLib.build_filenamev([DIR, 'active.json']);
@@ -75,6 +83,7 @@ let iface = null;       // org.cinnamon.desktop.interface: its gtk-theme
 let gtkThemeId = 0;
 let framesTimer = 0;
 let bare = null;  // {on, monitor(Id), createdId, monitorsId, barsIds, pruneId, windows: Map(window -> [ids]), xids}
+let removeApplet = null;  // appletManager.removeAppletFromPanels as Cinnamon has it, while it is wrapped
 let summary = null;     // {conf, monitor, monitorId, card, label, applet, menuId, trayId, seen, timer, idle, notif}
 
 function restyle() {
@@ -95,6 +104,7 @@ function unload() {
 
 function load() {
     timer = 0;
+    hookLater();  // a new look: "Nút Start" may have changed without the Start applet reloading
     const theme = St.ThemeContext.get_for_stage(global.stage).get_theme();
     let css = '';
     try {
@@ -230,8 +240,10 @@ function hookStart() {
     hookTimer = 0;
     unhookStart();
     const running = imports.ui.appletManager.getRunningInstancesForUuid(START);
+    const hidden = GLib.file_test(START_HIDDEN, GLib.FileTest.EXISTS);
     for (const applet of running) {
         const actor = applet.actor;
+        actor.visible = !hidden;
         const ids = [
             actor.connect('enter-event', () => { spin(applet); return Clutter.EVENT_PROPAGATE; }),
             actor.connect('button-press-event', () => { spin(applet); return Clutter.EVENT_PROPAGATE; }),
@@ -594,6 +606,92 @@ function bareDisable() {
 
 function init(meta) {}
 
+function sweepApplet(uuid, applet) {
+    const AppletManager = imports.ui.appletManager;
+    if (!applet || !applet.actor) return;
+    try {
+        if (AppletManager.getRunningInstancesForUuid(uuid).includes(applet)) return;  // still on a bar
+    } catch (e) {
+        return;
+    }
+    Main.uiGroup.get_children().forEach(child => {
+        try {
+            const menu = child._delegate;
+            const button = menu && menu.sourceActor;
+            if (!button || !menu.destroy || !(button === applet.actor || applet.actor.contains(button))) return;
+            if (menu.isOpen) menu.close(false);
+            menu.destroy();
+        } catch (e) {
+            global.logError(e);
+        }
+    });
+    try {
+        if (!applet.actor.get_parent()) applet.actor.destroy();
+    } catch (e) {
+        global.logError(e);
+    }
+}
+
+function sweepEnable() {
+    const AppletManager = imports.ui.appletManager;
+    if (removeApplet || typeof AppletManager.removeAppletFromPanels !== 'function') return;
+    removeApplet = AppletManager.removeAppletFromPanels;
+    const original = removeApplet;
+    AppletManager.removeAppletFromPanels = function (definition, ...rest) {
+        const applet = definition ? definition.applet : null;
+        const result = original.call(this, definition, ...rest);
+        if (applet) sweepApplet(definition.uuid, applet);
+        return result;
+    };
+}
+
+function sweepDisable() {
+    if (removeApplet) imports.ui.appletManager.removeAppletFromPanels = removeApplet;
+    removeApplet = null;
+}
+
+// A bar's tooltips over the middle of their item (the macOS look's dock): Cinnamon puts a panel item's tooltip over the
+// mouse, so a name sat off the icon it names (owner, 17/12). A bar whose look sets -caramos-tip-gap (dock/style.css)
+// gets its tooltips centred on the item, that far from the bar, within the screen; the other bars stay as they were.
+let tipShow = null;
+
+function tipCentre(tip) {
+    if (!tip.visible || (tip.orientation !== St.Side.BOTTOM && tip.orientation !== St.Side.TOP)) return;
+    const item = tip._panelItem && tip._panelItem.actor;
+    if (!item || !item.get_stage()) return;
+    let panel = item.get_parent();
+    while (panel && panel.get_name() !== 'panel') panel = panel.get_parent();
+    if (!panel) return;
+    const gap = panel.get_theme_node().get_length('-caramos-tip-gap');
+    if (!gap) return;
+    const monitor = Main.layoutManager.findMonitorForActor(item);
+    const [, , width] = tip._tooltip.get_preferred_size();
+    const [x] = item.get_transformed_position();
+    let left = Math.round(x + item.width / 2 - width / 2);
+    left = Math.max(monitor.x, Math.min(left, monitor.x + monitor.width - width));
+    const top = tip._tooltip.y + (tip.orientation === St.Side.BOTTOM ? -gap : gap);
+    tip._tooltip.set_position(left, Math.round(top));
+}
+
+function tipEnable() {
+    if (tipShow) return;
+    const proto = imports.ui.tooltips.PanelItemTooltip.prototype;
+    const show = tipShow = proto.show;
+    proto.show = function () {
+        show.call(this);
+        try {
+            tipCentre(this);
+        } catch (e) {
+            global.logError(e);
+        }
+    };
+}
+
+function tipDisable() {
+    if (tipShow) imports.ui.tooltips.PanelItemTooltip.prototype.show = tipShow;
+    tipShow = null;
+}
+
 function enable() {
     GLib.mkdir_with_parents(DIR, 0o755);
     monitor = Gio.File.new_for_path(SOURCE).monitor_file(Gio.FileMonitorFlags.NONE, null);
@@ -621,9 +719,13 @@ function enable() {
     });
     summaryEnable();
     bareEnable();
+    sweepEnable();
+    tipEnable();
 }
 
 function disable() {
+    sweepDisable();
+    tipDisable();
     bareDisable();
     summaryDisable();
     if (timer) GLib.source_remove(timer);
@@ -643,6 +745,7 @@ function disable() {
     gtkThemeId = 0;
     iface = null;
     unhookStart();
+    for (const applet of imports.ui.appletManager.getRunningInstancesForUuid(START)) applet.actor.visible = true;
     if (monitor) {
         monitor.disconnect(monitorId);
         monitor.cancel();

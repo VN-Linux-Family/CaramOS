@@ -12,6 +12,32 @@
   },
   "options": [
     {
+      "key": "button",
+      "type": "choice",
+      "label": {
+        "vi": "Nút Start",
+        "en": "Start button"
+      },
+      "default": "shown",
+      "xfce": "start-hidden-1",
+      "choices": [
+        {
+          "value": "shown",
+          "label": {
+            "vi": "Hiện",
+            "en": "Shown"
+          }
+        },
+        {
+          "value": "hidden",
+          "label": {
+            "vi": "Ẩn, mở menu bằng phím Super",
+            "en": "Hidden, the Super key opens the menu"
+          }
+        }
+      ]
+    },
+    {
       "key": "icon",
       "type": "image",
       "label": {

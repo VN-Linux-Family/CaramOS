@@ -523,6 +523,8 @@ class Window(Adw.ApplicationWindow):
         def done(code, _err):
             if code == 0:
                 self.toasts.add_toast(Adw.Toast(title=tr("Đã áp dụng")))
+            elif code == engine.MISSING_FILE:
+                self.toasts.add_toast(Adw.Toast(title=tr("CaramOS Looks thiếu tệp. Bạn cài lại CaramOS Looks rồi thử lại."), timeout=8))
             else:
                 self.toasts.add_toast(Adw.Toast(title=tr("Không áp dụng được, xem nhật ký")))
             self._check_hand()
@@ -1496,6 +1498,8 @@ class Window(Adw.ApplicationWindow):
                 msg = next((ln[len("download-error "):] for ln in reversed(err.splitlines())
                             if ln.startswith("download-error ")), tr("Không tải được phần còn thiếu của kiểu này."))
                 self.toasts.add_toast(Adw.Toast(title=msg, timeout=8))
+            elif code == engine.MISSING_FILE:
+                self.toasts.add_toast(Adw.Toast(title=tr("CaramOS Looks thiếu tệp. Bạn cài lại CaramOS Looks rồi thử lại."), timeout=8))
             elif code != 0:
                 self.toasts.add_toast(Adw.Toast(title=tr("Không áp dụng được, xem nhật ký")))
             else:

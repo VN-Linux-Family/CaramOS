@@ -70,6 +70,7 @@ DOWNLOAD_FAILED = 3  # exit code: a set the look needs could not be downloaded; 
 NOTHING_TO_UNDO = 4  # exit code of undo
 NOT_A_LOOK = 5  # exit code of variant and set: CaramOS's own look is in use
 NO_SUCH_OPTION = 6  # exit code of set: the part in use has no such option, or not that value
+MISSING_FILE = 7  # exit code: a file of CaramOS Looks itself is not there (a copy without it); stderr names it
 HISTORY = CONF / "history"  # the looks in use before the last ones (newest last), for Hoàn tác
 HISTORY_KEEP = 10
 # A big change waiting for "Giữ": {"engine": this file, "since": time}. CaramOS Looks writes it when it asks, and takes it
@@ -122,6 +123,8 @@ SPIN = CONF / "start-spin"  # the Start logo turns on hover (the extension reads
 # "Ứng dụng trên thanh" off (gap doc 13.1): the look has no window list, so a bar without one is not broken (broken(),
 # xfce.bars_broken() and the extension read it).
 NO_TASKS = CONF / "no-tasks"
+# "Nút Start: Ẩn": the extension hides the Start applet's button; the applet stays, so Super still opens its menu.
+START_HIDDEN = CONF / "start-hidden"
 # "Thẻ nhỏ báo thông báo mới" (status notify_summary) on Cinnamon: the extension shows its card while this is there, with
 # the words and whether the look is dark (notify_summary()).
 NOTIFY_SUMMARY = CONF / "notify-summary"
@@ -626,6 +629,11 @@ def build_assets(slot, m, env, build=True):
     return assets
 
 
+# CaramOS's own Cinnamon themes (windows/caramos): they draw the three islands of "Đảo CaramOS" (caramos-ota migration
+# 20260803120000); the islands' sheet draws them only over another look's theme.
+OWN_THEMES = ("Cinnamon-Delight", "Cinnamon-Delight-Dark")
+
+
 def compose(mods, sel, variant, build=True, labels=None):
     """-> (css, gtk_css, layout pieces and settings) for apply.apply(). labels: 'light' or 'dark' desktop labels
     (dark ones on a light wallpaper); by default those of the variant."""
@@ -638,7 +646,8 @@ def compose(mods, sel, variant, build=True, labels=None):
         m = mods[slot][sel[slot]["use"]]
         if "css" not in m and "gtk" not in m:
             continue
-        env = {"VARIANT": variant, "THEMEDIR": str(theme_dir(tset["theme"])),
+        # OWN_THEME: CaramOS's own Cinnamon theme, which draws "Đảo CaramOS"'s islands itself.
+        env = {"VARIANT": variant, "THEMEDIR": str(theme_dir(tset["theme"])), "OWN_THEME": tset["theme"] in OWN_THEMES,
                **palette, **by_variant(m.get("vars", {}), variant), **sel[slot]}
         env.pop("use", None)
         assets = build_assets(slot, m, env, build)
@@ -1123,7 +1132,14 @@ def start_logo(mods, sel, variant):
         stem = c["dark_bar"] if start_bar_dark(mods, sel, variant) else c["light_bar"]
     else:
         stem = c.get("picture", sb["icon"])
-    return next((HERE / "start").glob(f"{stem}.*")), bool(c.get("spin"))
+    found = next((HERE / "start").glob(f"{stem}.*"), None)
+    if found is None:  # was a bare StopIteration from deep in apply (16/12, a VM copy without start/)
+        raise MissingFile(HERE / "start" / f"{stem}.*")
+    return found, bool(c.get("spin"))
+
+
+class MissingFile(Exception):
+    """A file CaramOS Looks comes with is not there: the copy in use is incomplete, and reinstalling it mends it."""
 
 
 # Panel items on Xfce and the panel plugin behind each (CaramOS Xfce's xfce4-panel.xml); the others have none there.
@@ -1194,7 +1210,7 @@ XFCE_SLOT_FEATURES = {"clock": "clock-1", "status": "status-1", "control-center"
 XFCE_NO_STYLES = ("control-center",)
 # An option or a choice marked "xfce": "<feature>" instead of false comes to Xfce with that feature (xfce_off), one of:
 XFCE_FEATURES = ("clock-1", "appname-1", "launcher-1", "cc-tiles", "launcher-2", "status-2", "today-2",
-                 "launchpad-1", "launcher-3", "appname-2")
+                 "launchpad-1", "launcher-3", "appname-2", "start-hidden-1")
 
 
 def plugin_features():
@@ -2542,6 +2558,9 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
                if launcher_options(sel) or launcher2_options(mods, sel, variant) or launchpad_xfce(sel, None)
                or cinnamenu_xfce(sel) else {}),
             **({"start-label": start_label(sel)} if start_label(sel) and "launcher-2" in plugin_features() else {}),
+            # "Nút Start: Ẩn": caramos-launcher without its button (start-hidden-1); Whisker keeps its own
+            **({"start-hidden": True} if sel["start-button"].get("button") == "hidden"
+               and "start-hidden-1" in plugin_features() else {}),
             **cc_tiles_xfce(mods, sel),
             **({"today-options": today_options(sel)} if sel["today"]["use"] == "today" and today_options(sel) else {}),
             **status_xfce(mods, sel),
@@ -3336,6 +3355,10 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
         NO_TASKS.touch()
     else:
         NO_TASKS.unlink(missing_ok=True)
+    if not restore and not xf and sel["start-button"].get("button") == "hidden":
+        START_HIDDEN.touch()
+    else:
+        START_HIDDEN.unlink(missing_ok=True)
     APPLYING.write_text(str(os.getpid()), encoding="utf-8")
     try:
         if xf:
@@ -3374,6 +3397,10 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
             TITLELESS.unlink(missing_ok=True)
     finally:
         APPLYING.unlink(missing_ok=True)
+    if restore:
+        # Back to CaramOS's own look, which needs none of them: the themes and icons the looks downloaded go, about
+        # 140 MB after the macOS look (owner, 17/12). Hoàn tác to a look downloads them again.
+        download.prune()
     apply.STATE.mkdir(parents=True, exist_ok=True)
     apply.REFRESHED.touch()
 
@@ -3452,6 +3479,9 @@ def main(argv):
     except download.DownloadError as e:
         print(f"download-error {e}", file=sys.stderr)
         sys.exit(DOWNLOAD_FAILED)
+    except MissingFile as e:
+        print(f"missing-file {e}", file=sys.stderr)
+        sys.exit(MISSING_FILE)
 
 
 def commands(argv):
@@ -3529,7 +3559,7 @@ def commands(argv):
     elif cmd == "repair-undo":
         locked(repair_undo)()
     elif cmd == "set":
-        if len(argv) != 2 or not re.fullmatch(r"[a-z-]+\.[a-z_]+=.+", argv[1]):
+        if len(argv) != 2 or not re.fullmatch(r"[a-z-]+\.[a-z_]+=.*", argv[1]):
             sys.exit("engine.py set SLOT.KEY=VALUE")
         (slot, values), = parse_changes(["--set", argv[1]], {}).items()
         (key, value), = values.items()

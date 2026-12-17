@@ -12,8 +12,10 @@
   box-shadow: none;
   border-radius: 0;
 }
-/* Taskbar "Dock": see-through panel, the apps in a floating rounded glass shelf in the middle, like macOS. */
+/* Taskbar "Dock": see-through panel, the apps in a floating rounded glass shelf in the middle, like macOS. Each
+   icon's name over its middle, 6 px from the dock (the look's extension reads -caramos-tip-gap). */
 #panel.panel-@{ position }@ {
+  -caramos-tip-gap: 6px;
   background-color: transparent;
   background-image: none;
   box-shadow: none;
@@ -61,9 +63,6 @@
   padding: 0 @{ gap // 2 - 2 }@px;
   border-radius: @{ min(radius, 14) }@px;
 }
-.panel-@{ position }@ .launcher:hover {
-  background-color: @{ rgba('#ffffff', 0.45 if VARIANT == 'light' else 0.14) }@;
-}
 /* The taskbar sets its buttons' padding itself (none); its copy makes a button the icon and -caramos-gap wide
    ("Khoảng cách giữa icon", apply.GWL_GAP). */
 .panel-@{ position }@ .grouped-window-list-item-box {
@@ -73,8 +72,13 @@
   -caramos-gap: @gap@px;
   background-color: transparent;
 }
+/* No plate under the icon the mouse is on, as macOS: its name shows, nothing is drawn again (owner, 17/12). */
+.panel-@{ position }@ .launcher:hover,
 .panel-@{ position }@ .grouped-window-list-item-box:hover {
-  background-color: @{ rgba('#ffffff', 0.45 if VARIANT == 'light' else 0.14) }@;
+  background-color: transparent;
+  background-gradient-direction: none;
+  box-shadow: none;
+  transition-duration: 0;
 }
 .panel-@{ position }@ .grouped-window-list-item-box:active,
 .panel-@{ position }@ .grouped-window-list-item-box:focus {
@@ -83,10 +87,6 @@
   background-image: url("file://@ASSETS@/dot.svg");
   background-position: @{ icon // 2 + gap // 2 - 3 }@px @{ icon + 4 if position == 'bottom' else 3 }@px;
 /*@end@*/
-}
-.panel-@{ position }@ .grouped-window-list-item-box:active:hover,
-.panel-@{ position }@ .grouped-window-list-item-box:focus:hover {
-  background-color: @{ rgba('#ffffff', 0.45 if VARIANT == 'light' else 0.14) }@;
 }
 /*@if active_color != 'auto' or (mark_color != 'auto' and indicator == 'dot')@*/
 /* The app in use, in the colours the person picked: a tile behind it, its own dot. */

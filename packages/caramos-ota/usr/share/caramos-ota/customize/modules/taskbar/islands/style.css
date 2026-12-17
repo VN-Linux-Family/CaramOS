@@ -1,11 +1,62 @@
-/* Taskbar "Đảo CaramOS" (CaramOS classic): CaramOS's theme draws the three islands (Cinnamon-Delight, caramos-ota
-   migration 20260803120000 and its dark copy: the Start button's box, the window list's box and the right zone).
-   This sheet only writes what the person changed, so the classic look stays as the theme draws it. */
-/*@if color != 'auto' or transparency != TDEF@*/
+/* Taskbar "Đảo CaramOS" (CaramOS classic): three islands, the Start button's box, the window list's box and the right
+   zone, as CaramOS's theme draws them (Cinnamon-Delight, caramos-ota migration 20260803120000, and its dark copy).
+   Over that theme this sheet only writes what the person changed, so the classic look stays as the theme draws it.
+   Over another look's Cinnamon theme (the macOS look's MacTahoe) it draws the islands itself, with the same colours
+   (ISLAND, ILINE, IHOVER): that theme drew one bar across the screen and no island (owner, 17/12). */
+/*@if not OWN_THEME@*/
+#panel.panel-@{ position }@,
+.panel-@{ position }@ .panelLeft,
+.panel-@{ position }@ .panelCenter {
+  background-color: transparent;
+  background-gradient-direction: none;
+  background-image: none;
+  border: none;
+  box-shadow: none;
+}
+.panel-@{ position }@ .panelCenter {
+  padding-left: 0;
+  padding-right: 0;
+}
 .panel-@{ position }@ .panelLeft .applet-box,
 .panel-@{ position }@ .grouped-window-list-box,
 .panel-@{ position }@ .panelRight {
   background-color: @{ rgba(auto(color, ISLAND), 1 - transparency / 100) }@;
+  background-gradient-direction: none;
+  background-image: none;
+  border: none;
+  border-radius: 999px;
+  margin-top: 4px;
+  margin-bottom: 4px;
+/*@if border == 'auto'@*/
+  box-shadow: @{ 'none' if transparency >= 100 else 'inset 0 0 0 1px ' + ILINE }@;
+/*@end@*/
+}
+.panel-@{ position }@ .grouped-window-list-box {
+  spacing: 0;
+}
+.panel-@{ position }@ .grouped-window-list-item-box {
+  margin-left: 0;
+}
+.panel-@{ position }@ .grouped-window-list-item-box:hover,
+.panel-@{ position }@ .grouped-window-list-item-box:focus {
+  border-radius: 999px;
+}
+.panel-@{ position }@ .panelRight > .applet-box:hover,
+.panel-@{ position }@ .panelRight > .applet-box:checked,
+.panel-@{ position }@ .panelRight > .systray .applet-box:hover,
+.panel-@{ position }@ .panelRight > .systray .applet-box:checked {
+  background-color: @IHOVER@;
+  border-radius: 999px;
+}
+/*@end@*/
+/*@if OWN_THEME and (color != 'auto' or transparency != TDEF)@*/
+.panel-@{ position }@ .panelLeft .applet-box,
+.panel-@{ position }@ .grouped-window-list-box,
+.panel-@{ position }@ .panelRight {
+  background-color: @{ rgba(auto(color, ISLAND), 1 - transparency / 100) }@;
+/*@if transparency >= 100 and border == 'auto'@*/
+  box-shadow: none;
+/*@end@*/
 }
 /*@end@*/
 /*@if border != 'auto'@*/

@@ -1,7 +1,10 @@
 #!/usr/bin/python3
 """CaramOS Looks: every screen is built from the modules' module.json; nothing here knows a module by name.
 
-Changes are collected and applied once, with "Áp dụng" (engine.py apply), so Cinnamon reloads once per apply. The
+A change applies by itself a moment after the last one (AUTO_APPLY_MS), as the settings of Windows, macOS and GNOME
+do; changes made while one applies wait, and the newest of them applies right after it: owner (17/12), what was
+dragged while it applied was lost. One apply for many quick changes, so Cinnamon reloads once for them. "Áp dụng"
+stays for what has to be downloaded first (its size shown), and after an apply that failed. The
 engine keeps the looks before (Hoàn tác); after a change that moves the bars, "Giữ giao diện này?" goes back by itself
 in 15 seconds. The [≡] menu saves the look to a .caramos-look file and opens one (also: caramos-customize FILE).
 "Mọi tài khoản" sets the look in use for every account of the computer, locked or not, and the boot screen (engine.py
@@ -50,13 +53,17 @@ SWATCH_NAMES = {OWN_COLOUR: tr("Theo kiểu"), "green": tr("Xanh lá"), "caramel
                 OTHER_COLOUR: tr("Màu khác…")}
 AUTO_NAME = tr("Tự động")  # a colour option's "auto" (engine.AUTO): the look picks it, light or dark
 POINTERS = ("left_ptr", "hand2", "xterm", "watch")  # what a cursor module's card shows; tools/previews.py draws the same
-PAGE_ORDER = ["presets", "taskbar", "start-button", "start-menu", "control-center", "status", "topbar", "today", "clock",
+# Owner (17/12): "Hôm nay" and "Đồng hồ" on one page, "Ngày giờ": the clock first, the date at the bar's left after.
+PAGE_SLOTS = {"clock": ["clock", "today"]}
+PAGE_TITLES = {"clock": tr("Ngày giờ")}
+PAGE_ORDER = ["presets", "taskbar", "start-button", "start-menu", "control-center", "status", "topbar", "clock",
               "icons", "windows", "wallpaper", "cursor", "files"]
 XFCE = engine.desktop() == "xfce"
 # The sidebar's pages: on Xfce without the parts it has no counterpart for (engine.XFCE_SLOTS_OFF), unless the
 # installed plugin has them now (engine.xfce_slots_off).
 PAGES = [k for k in PAGE_ORDER if not (XFCE and k in engine.xfce_slots_off())]
 KEEP_SECONDS = 15  # "Giữ giao diện này?" after a big change (engine.big_change)
+AUTO_APPLY_MS = 800  # a change applies by itself this long after the last one (a slider dragged: once, at the end)
 # The pages' column, as wide as the App Center's (its ui/common.py): a page grows with the window, so on a Full HD screen
 # it is not a thin strip in the middle, and it narrows below TIGHTENING_WIDTH.
 CONTENT_WIDTH = 1040
@@ -177,6 +184,11 @@ def xcursor_pixbuf(path, want=32):
         return None
 
 
+def page_slots(key):
+    """The parts a page of the sidebar shows (PAGE_SLOTS), without those Xfce has no counterpart for."""
+    return [s for s in PAGE_SLOTS.get(key, [key]) if not (XFCE and s in engine.xfce_slots_off())]
+
+
 def shown_value(o, value):
     """The choice CaramOS Looks shows for `value`: on Xfce the turning khế is the coloured one, which it is there (Whisker
     shows a still picture), so that choice is left out and the coloured one stands for it."""
@@ -230,6 +242,7 @@ class Window(Adw.ApplicationWindow):
         self.applied = self._look()  # what is on screen, to tell a big change (engine.big_change)
         self.dirty = False  # changes not applied yet
         self.applying = False
+        self.auto_timer = 0
         self.keep_timer = 0
         # A look for every account, locked by an admin (engine.system_look): nothing to change here.
         self.locked = engine.system_look()[1] and not engine.is_admin()
@@ -334,6 +347,7 @@ class Window(Adw.ApplicationWindow):
 
         for key in PAGES:
             title, icon = (tr("Chọn nhanh"), "view-paged-symbolic") if key == "presets" else SLOT_INFO[key]
+            title = PAGE_TITLES.get(key, title)
             box = Gtk.Box(spacing=12, margin_top=8, margin_bottom=8, margin_start=6, margin_end=6)
             box.append(Gtk.Image(icon_name=icon))
             label = Gtk.Label(label=title, xalign=0, hexpand=True)
@@ -559,8 +573,27 @@ class Window(Adw.ApplicationWindow):
         if not self.dirty:
             self.state["edited"] = self._initial_state()["edited"]
         self._sync_buttons()
-        self.status.set_label(self._dirty_text() if self.dirty else "")
+        if not self.applying:
+            self.status.set_label(self._dirty_text() if self.dirty else "")
         self._refresh_sidebar()
+        self._schedule_auto()
+
+    def _schedule_auto(self):
+        """Apply by itself AUTO_APPLY_MS after the last change; not what has to be downloaded first (Áp dụng shows its
+        size), not a look an admin locked. While one applies, the timer waits for it (_auto_apply)."""
+        if self.auto_timer:
+            GLib.source_remove(self.auto_timer)
+            self.auto_timer = 0
+        if self.dirty and not self.locked and not download.wanted(self.mods, self._sel()):
+            self.auto_timer = GLib.timeout_add(AUTO_APPLY_MS, self._auto_apply)
+
+    def _auto_apply(self):
+        self.auto_timer = 0
+        if self.applying:  # the change waits: _apply's done applies what is chosen then
+            return False
+        if self.dirty and not self.locked:
+            self._apply(None)
+        return False
 
     def _needs_apply(self):
         """Parts changed by hand would change back; a picture of the user's own that is gone (engine.picture_gone)
@@ -673,7 +706,9 @@ class Window(Adw.ApplicationWindow):
         return True
 
     def show_page(self, key):
-        """caramos-customize --page KEY: that page of the sidebar, also on a narrow window. -> whether there is one."""
+        """caramos-customize --page KEY: that page of the sidebar, also on a narrow window. -> whether there is one.
+        A part shown on another's page (PAGE_SLOTS: Hôm nay on Ngày giờ) opens that page."""
+        key = next((k for k, slots in PAGE_SLOTS.items() if key in slots), key)
         i = 0
         while (row := self.sidebar.get_row_at_index(i)) is not None:
             if row.key == key:
@@ -695,8 +730,10 @@ class Window(Adw.ApplicationWindow):
             self._machine_page(page)
             self.content_page.set_title(tr("Mọi tài khoản"))
         else:
-            self._slot_page(page, row.key)
-            self.content_page.set_title(SLOT_INFO[row.key][0])
+            slots = page_slots(row.key)
+            for slot in slots:
+                self._slot_page(page, slot, SLOT_INFO[slot][0] if len(slots) > 1 else None)
+            self.content_page.set_title(PAGE_TITLES.get(row.key, SLOT_INFO[row.key][0]))
         if self.locked and row.key != "machine":
             self._lock_page(page)
         # Not on Mọi tài khoản: an admin's password still changes everything there (its own words say so).
@@ -794,7 +831,7 @@ class Window(Adw.ApplicationWindow):
         for i, key in enumerate(PAGES):
             if key == "presets":
                 continue
-            row = Adw.ActionRow(title=SLOT_INFO[key][0], activatable=True, css_classes=["part-row"])
+            row = Adw.ActionRow(title=PAGE_TITLES.get(key, SLOT_INFO[key][0]), activatable=True, css_classes=["part-row"])
             row.add_prefix(Gtk.Image(icon_name=SLOT_INFO[key][1]))
             row.add_suffix(Gtk.Label(label=tr("Bạn tự đổi") if key in self._kept() else self._summary(key, sel[key]),
                                      css_classes=["dim-label"]))
@@ -853,13 +890,15 @@ class Window(Adw.ApplicationWindow):
         self._refresh_sidebar()
         GLib.idle_add(self._rerender)
 
-    def _slot_page(self, page, slot):
+    def _slot_page(self, page, slot, heading=None):
+        """The groups of a part. heading: its name over them, on a page of more than one part (PAGE_SLOTS)."""
         sel = self._sel()[slot]
         mods = self.mods[slot]
         if any("preview_icons" in m or "preview_cursor" in m for m in mods.values()):
             page.add(self._preview_group(slot, mods, sel["use"]))
         elif len(mods) > 1 and not (XFCE and slot in engine.XFCE_NO_STYLES):
-            g = Adw.PreferencesGroup(title=tr("Kiểu"))
+            g = Adw.PreferencesGroup(title=heading or tr("Kiểu"))
+            heading = None  # said once, over the first group
             if slot == "topbar" and self._sel()["taskbar"].get("position") == "top":
                 g.set_description(tr("Thanh tác vụ đang ở cạnh trên nên không có Thanh trên. Chọn một Thanh trên thì "
                                      "thanh tác vụ về cạnh dưới."))
@@ -886,7 +925,7 @@ class Window(Adw.ApplicationWindow):
         adv = [o for o in opts if o.get("advanced")]
         if basic:
             styles = len(mods) > 1 and not (XFCE and slot in engine.XFCE_NO_STYLES)
-            g = Adw.PreferencesGroup(title=tr("Tùy chỉnh") if styles else "")
+            g = Adw.PreferencesGroup(title=heading or (tr("Tùy chỉnh") if styles else ""))
             for o in basic:
                 g.add(self._applying(self._option_row(slot, o, sel[o["key"]]), o, opts, sel))
             page.add(g)
@@ -1524,15 +1563,20 @@ class Window(Adw.ApplicationWindow):
             elif code != 0:
                 self.toasts.add_toast(Adw.Toast(title=tr("Không áp dụng được, xem nhật ký")))
             else:
-                self.dirty = False
                 self.applied = data
                 self.file_banner.set_revealed(False)
                 self._check_hand()
+                # Changed again while it applied (a slider dragged on): still to apply, right after this one.
+                self.dirty = self._needs_apply()
                 if big:
                     self._ask_keep()
-                else:
-                    self.toasts.add_toast(Adw.Toast(title=tr("Đã áp dụng")))
+                elif not self.dirty:
+                    self.toasts.add_toast(Adw.Toast(title=tr("Đã áp dụng"), timeout=1))
             self._sync_buttons()
+            if self.dirty:
+                self.status.set_label(self._dirty_text())
+                if code == 0:
+                    self._schedule_auto()
 
         # Xfce: a look that moves the bars restarts xfce4-panel (design 7.12): say so before it happens.
         status = tr("Đang áp dụng… Thanh tác vụ sẽ chớp một lần.") if XFCE and big else tr("Đang áp dụng…")
@@ -2078,7 +2122,7 @@ class App(Adw.Application):
             self.first_run = True
         elif options.contains("page"):
             page = options.lookup_value("page", GLib.VariantType.new("s")).get_string()
-            if page in PAGES or page == "machine":
+            if page in PAGES or page == "machine" or any(page in v for v in PAGE_SLOTS.values()):
                 self.register(None)
                 self.activate_action("page", GLib.Variant("s", page))
             else:

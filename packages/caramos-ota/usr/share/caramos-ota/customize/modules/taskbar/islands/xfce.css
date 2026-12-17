@@ -1,5 +1,8 @@
 /* Taskbar "Đảo CaramOS" on Xfce: CaramOS's panel-islands.css draws the islands from its named colours; the look
    names them again, after it, only for what the person changed. */
+/* Owner (17/12): every hover a soft glow. panel-islands.css darkened an island under the pointer by about a fifth;
+   now its own colour 8 % towards its text, as on Cinnamon (a light island a touch darker, a dark one lighter). */
+@define-color caramos_island_hover mix(@caramos_island, @caramos_island_fg, 0.08);
 /*@if color != 'auto' or transparency != TDEF@*/
 @define-color caramos_island @{ rgba(auto(color, XISLAND), XALPHA if transparency == TDEF else 1 - transparency / 100) }@;
 /*@end@*/

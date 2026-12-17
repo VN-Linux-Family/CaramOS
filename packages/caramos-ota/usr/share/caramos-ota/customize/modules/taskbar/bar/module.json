@@ -40,6 +40,7 @@
       "default": 48,
       "min": 36,
       "max": 64,
+      "at_least": "icon + 12",
       "step": 2,
       "unit": "px"
     },
@@ -52,7 +53,7 @@
       },
       "default": 24,
       "min": 16,
-      "max": 32,
+      "max": 48,
       "step": 2,
       "unit": "px"
     },
@@ -518,10 +519,10 @@
     "zones": [
       24,
       "icon",
-      "max(16, icon - 16)",
+      "max(16, icon * 2 // 3 // 2 * 2)",
       16,
       16,
-      "max(16, icon - 16)"
+      "max(16, icon * 2 // 3 // 2 * 2)"
     ]
   },
   "css": "style.css",

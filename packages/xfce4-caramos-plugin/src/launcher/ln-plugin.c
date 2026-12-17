@@ -17,7 +17,8 @@
  *   recent       strings Whisker's recent apps, read once as "Mở gần đây" until the launcher has opened one.
  * And CaramOS Looks' (launcher-1, ln-settings.h, followed by ln-follow.c): view, columns, icon-size, place, size,
  * show-recent, groups, opacity; and launcher-2: select, border, select-color, font (the launcher's look), button-style
- * and button-title (the button's words, ln-button.h).
+ * and button-title (the button's words, ln-button.h); start-hidden-1: button-hidden, a bool: no button on the panel,
+ * the plugin kept, so `caramos-launcher` (the Super key) still opens the launcher above the panel.
  * `caramos-launcher` (the command) opens it, as xfce4-popup-whiskermenu opens Whisker: the panel's plugin event
  * caramos-launcher:popup.
  */
@@ -53,6 +54,8 @@ typedef struct
   char *style_property;
   char *title_property;
   char *title;
+  char *hidden_property;
+  gboolean hidden;
   LnButtonStyle style;
   int width; /* the panel's size for this plugin: the button's height, and its width with the icon alone */
   GCancellable *cancellable;
@@ -139,6 +142,17 @@ string_of (const GValue *value)
   return value != NULL && G_IS_VALUE (value) && G_VALUE_HOLDS_STRING (value) ? g_value_dup_string (value) : NULL;
 }
 
+/* "Nút Start: Ẩn" (button-hidden): the button hidden, so the plugin takes no room on the panel; its remote event still
+ * opens the launcher, which is placed by the panel, not by the button. The plugin itself stays shown: the panel shows
+ * its plugins again (VM, 17/12: hiding the plugin did nothing). */
+static void
+update_hidden (Launcher *l)
+{
+  gtk_widget_set_no_show_all (l->button, l->hidden);
+  gtk_widget_set_visible (l->button, !l->hidden);
+  gtk_widget_queue_resize (GTK_WIDGET (l->plugin));
+}
+
 static void
 on_property_changed (XfconfChannel *channel, const char *property, const GValue *value, Launcher *l)
 {
@@ -153,6 +167,11 @@ on_property_changed (XfconfChannel *channel, const char *property, const GValue 
       g_free (l->title);
       l->title = string_of (value);
       update_button (l);
+    }
+  else if (g_strcmp0 (property, l->hidden_property) == 0)
+    {
+      l->hidden = value != NULL && G_VALUE_HOLDS_BOOLEAN (value) && g_value_get_boolean (value);
+      update_hidden (l);
     }
   else if (g_strcmp0 (property, l->style_property) == 0)
     {
@@ -370,6 +389,7 @@ free_data (XfcePanelPlugin *plugin, Launcher *l)
   g_free (l->icon);
   g_free (l->title_property);
   g_free (l->style_property);
+  g_free (l->hidden_property);
   g_free (l->title);
   if (l->xfconf)
     xfconf_shutdown ();
@@ -446,6 +466,8 @@ construct (XfcePanelPlugin *plugin)
       l->title_property = g_strconcat (base, "/button-title", NULL);
       l->title = xfconf_channel_get_string (l->channel, l->title_property, NULL);
       l->style_property = g_strconcat (base, "/button-style", NULL);
+      l->hidden_property = g_strconcat (base, "/button-hidden", NULL);
+      l->hidden = xfconf_channel_get_bool (l->channel, l->hidden_property, FALSE);
       {
         g_autofree char *style = xfconf_channel_get_string (l->channel, l->style_property, NULL);
 
@@ -479,6 +501,7 @@ construct (XfcePanelPlugin *plugin)
   update_button (l);
   update_look (l);
   gtk_widget_show_all (GTK_WIDGET (plugin));
+  update_hidden (l);
 
   load (l);
 }

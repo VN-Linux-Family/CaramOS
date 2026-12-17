@@ -136,6 +136,7 @@ tính, cùng chỗ với `launcher-1` (mục 7 của `docs/building-blocks-gap.m
 | `font` | tên họ phông, ví dụ `Noto Sans Mono`; rỗng: phông của hệ thống. Tên có `"`, `\`, `{`, `}`, `;` hay dài từ 64 byte thì bỏ qua | rỗng |
 | `button-style` | `icon` (chỉ biểu tượng, như cũ), `text` (chỉ chữ), `icon-text` (biểu tượng rồi chữ) | `icon` |
 | `button-title` | chữ trên nút Start, ví dụ "Bắt đầu", "Ứng dụng" | rỗng |
+| `button-hidden` (`start-hidden-1`) | `true`: không có nút Start trên thanh, plugin vẫn ở đó nên phím Super (`caramos-launcher`) vẫn mở bảng, đặt theo thanh | `false` |
 
 - Bốn thuộc tính đầu làm thành một bảng CSS riêng (`ln_settings_css` trong `src/launcher/ln-settings.c`), nạp cho
   màn hình ở USER + 2, trên `launcher.css`. Thuộc tính nào ở mặc định thì không có luật nào, nên khi không đặt gì bảng
@@ -283,7 +284,7 @@ tính GObject của `CcIndicator`, nối bằng `xfconf_g_property_bind` (`src/c
   hiện sau nó.
 - Mở bảng Control Center là đã đọc hết thông báo (`MarkAllRead`), khi nút đang đếm: bảng chưa có danh sách thông báo.
   Cửa sổ nổi (`notify-summary`) là một thẻ nhỏ như bảng, không giữ chuột và bàn phím; bấm vào thì mở bảng.
-- Tệp `/usr/share/xfce4-caramos-plugin/features` liệt kê các tính năng (`status-1`, `clock-1`, `launcher-1`, `appname-1`, `clock-2`, `status-2`, `launcher-sidebar-fix`, `cc-tiles`, `today-1`, `launcher-2`, `today-2`, `workspaces-1`, `launchpad-1`, `launcher-3`, `css-fallback`, `appname-2`, `cc-clock-bold`, `cc-date-css`...), để CaramOS Looks biết bản này
+- Tệp `/usr/share/xfce4-caramos-plugin/features` liệt kê các tính năng (`status-1`, `clock-1`, `launcher-1`, `appname-1`, `clock-2`, `status-2`, `launcher-sidebar-fix`, `cc-tiles`, `today-1`, `launcher-2`, `today-2`, `workspaces-1`, `launchpad-1`, `launcher-3`, `css-fallback`, `appname-2`, `cc-clock-bold`, `cc-date-css`, `start-hidden-1`...), để CaramOS Looks biết bản này
   nhận được gì.
 
 ### Nút trạng thái thành nhiều viên (`status-2`)

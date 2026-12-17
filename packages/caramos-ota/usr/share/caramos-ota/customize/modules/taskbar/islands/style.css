@@ -99,7 +99,7 @@
   -caramos-gap: @gap@px;
 }
 /*@end@*/
-/*@if clock_place == 'center'@*/
+/*@if clock_place == 'center' and CENTER_CLOCK@*/
 /* "Đồng hồ ở giữa thanh": the clock alone in the middle, an island as the theme draws the right one. */
 .panel-@{ position }@ .panelCenter {
   background-color: @{ rgba(auto(color, ISLAND), 1 - transparency / 100) }@;
@@ -182,5 +182,13 @@
   background-image: none;
   border-radius: 999px;
   box-shadow: inset 0 0 0 999px @{ 'rgba(0, 0, 0, 0.06)' if VARIANT == 'light' else 'rgba(255, 255, 255, 0.08)' }@;
+}
+/*@end@*/
+/*@if RIGHT_EMPTY@*/
+/* Nothing left at the right (the top bar took the tray, the clock and the Control Center): no island there, the
+   show-desktop corner alone. */
+.panel-@{ position }@ .panelRight {
+  background-color: transparent;
+  box-shadow: none;
 }
 /*@end@*/

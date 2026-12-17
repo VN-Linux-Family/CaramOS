@@ -651,12 +651,20 @@ def compose(mods, sel, variant, build=True, labels=None):
     palette = theme["palette"][variant]
     tset = theme["set"][variant]
     css_parts, gtk_parts = [], [DESKTOP_LABELS[labels or variant]]
+    # What a bar really holds, once the top bar took its items (Start, the tray, the clock): owner (17/12), the
+    # Hyprland-like islands with the top bar on drew the clock's island in the middle with no clock in it, one empty
+    # pill across the screen. CENTER_CLOCK: the clock is in the bar's middle; RIGHT_EMPTY: nothing at its right but
+    # the show-desktop corner.
+    held = {m["slot"]: lay for _side, m, _o, lay in bars(mods, sel)}
     for slot in SLOTS:
         m = mods[slot][sel[slot]["use"]]
         if "css" not in m and "gtk" not in m:
             continue
+        lay = held.get(slot, {})
         # OWN_THEME: CaramOS's own Cinnamon theme, which draws "Đảo CaramOS"'s islands itself.
         env = {"VARIANT": variant, "THEMEDIR": str(theme_dir(tset["theme"])), "OWN_THEME": tset["theme"] in OWN_THEMES,
+               "CENTER_CLOCK": "clock" in lay.get("center", ["clock"]),
+               "RIGHT_EMPTY": bool(lay) and not [i for i in lay.get("right", []) if i != "show-desktop"],
                **palette, **by_variant(m.get("vars", {}), variant), **sel[slot]}
         env.pop("use", None)
         assets = build_assets(slot, m, env, build)

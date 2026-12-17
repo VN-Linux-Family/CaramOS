@@ -54,6 +54,22 @@ class ControlCenterAppletStaticTests(unittest.TestCase):
         self.assertIn("this._afterOpenAnimation();", opened)
         self.assertIn("this._refreshVpnState();", self._method_body("_afterOpenAnimation"))
 
+    def test_opening_again_soon_starts_no_process(self) -> None:
+        # Measured 17/12 on a 2016 laptop (HD 520, 4 GB): every start of nmcli or caramos-ddc forks Cinnamon
+        # (330 MB), 20-35 ms of its time each, three of them on every opening of the popup. Asked less than a minute
+        # ago, the popup keeps what they said; NetworkManager's signals and the 15 s poll while it is open still
+        # refresh the VPN tile, and a change of monitors lists the monitors again at the next opening.
+        later = self._method_body("_afterOpenAnimation")
+        self.assertIn("if (this._askedLongAgo(this._vpnAskedAt)) this._refreshVpnState();", later)
+        self.assertIn("if (this._askedLongAgo(this._ddcAskedAt)) this._refreshDdc();", later)
+        self.assertIn("this._vpnAskedAt = GLib.get_monotonic_time();", self._method_body("_queryVpnState"))
+        self.assertIn("this._ddcAskedAt = GLib.get_monotonic_time();", self._method_body("_refreshDdc"))
+        self.assertIn("OPEN_REFRESH_AGE_US", self._method_body("_askedLongAgo"))
+        self.assertIn("const OPEN_REFRESH_AGE_US = 60 * 1000 * 1000;", self.source)
+        self.assertIn("Main.layoutManager.connect('monitors-changed', () => { this._ddcAskedAt = 0; })", self.source)
+        self.assertIn("Main.layoutManager.disconnect(this._monitorsChangedId);",
+                      self._method_body("on_applet_removed_from_panel"))
+
     def test_nothing_slow_before_the_popup_shows(self) -> None:
         # Measured on a 2016 laptop (HD 520): each nmcli/ddcutil start cost Cinnamon ~11 ms, and each move of the
         # key focus onto or off the whole popup ~20 ms (St restyles every actor for :focus), all before the first

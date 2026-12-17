@@ -669,8 +669,9 @@ def status_icons_css(mods, sel):
     """Owner (17/12): "icon thì cái to cái nhỏ", "mỗi cái 1 size". The Control Center's Wi-Fi, sound and battery at
     the right of a bar are 16 px in its own stylesheet, whatever the bar's icons: they take the tray's size (the right
     zone's full-colour one, zones[2]). The symbolic icons beside them (help, notifications, printers) are the right
-    zone's symbolic size (zones[5]), which the bars keep a touch smaller: the help mark is a whole circle and looked the
-    biggest at the same size. From a 20 px tray up, the words there (the time, the battery's per cent) grow with it."""
+    zone's symbolic size (zones[5]). From a 20 px tray up, the words there (the time, the battery's per cent) grow
+    with it. The Windows bar keeps its right corner at 16 px whatever its icons (owner: "Cố định như trước"), so
+    nothing here for it."""
     out = []
     for side, m, o, _lay in bars(mods, sel):
         zones = m.get("panel", {}).get("zones")

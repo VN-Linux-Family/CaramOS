@@ -1006,6 +1006,36 @@ function createSimpleTile("""),
 # rows move: one that hides itself (no backlight, no DDC monitor) stays hidden, and the inline panels still open
 # under the rows they know.
 CC_QUICK = [
+    # The accent picked in the Control Center (owner, 17/12: red picked, the tiles stayed green). Orange gets its class
+    # too, so the quick look's style.css knows it from green.
+    ("        } else if (key !== 'orange' && key !== 'custom') {\n",
+     "        } else if (key !== 'custom') {\n"),
+    # A colour of one's own ("Màu khác…"): the applet's stylesheet for it ranks under the theme's quick tiles (St puts
+    # a stylesheet an applet loads under the theme's, whatever its selectors), so the tile takes the colour itself.
+    ("            `caramos-cc-split-tile${active ? ' caramos-cc-tile-active' : ''}${loading ? ' caramos-cc-loading' : ''}${tile.enabled === false ? ' caramos-cc-disabled' : ''}`\n        );\n",
+     "            `caramos-cc-split-tile${active ? ' caramos-cc-tile-active' : ''}${loading ? ' caramos-cc-loading' : ''}${tile.enabled === false ? ' caramos-cc-disabled' : ''}`\n        );\n"
+     "        tile.tile.set_style(active && this._customAccentClass ? `background-color: ${this._customAccentColor()};` : null);\n"),
+    ("            `caramos-cc-simple-tile${active ? ' caramos-cc-tile-active' : ''}${loading ? ' caramos-cc-loading' : ''}${tile.enabled === false ? ' caramos-cc-disabled' : ''}`\n        );\n",
+     "            `caramos-cc-simple-tile${active ? ' caramos-cc-tile-active' : ''}${loading ? ' caramos-cc-loading' : ''}${tile.enabled === false ? ' caramos-cc-disabled' : ''}`\n        );\n"
+     "        tile.tile.set_style(active && this._customAccentClass ? `background-color: ${this._customAccentColor()};` : null);\n"),
+    # ... and the tiles already on when the menu was built, each time it opens.
+    ("    _applyAccentClass(actor) {\n",
+     "    _caramosPaintTiles() {\n"
+     "        if (!this.menu) return;\n"
+     "        const color = this._customAccentClass ? this._customAccentColor() : null;\n"
+     "        const walk = actor => {\n"
+     "            if (actor.has_style_class_name && (actor.has_style_class_name('caramos-cc-split-tile') ||\n"
+     "                                               actor.has_style_class_name('caramos-cc-simple-tile'))) {\n"
+     "                actor.set_style(color && actor.has_style_class_name('caramos-cc-tile-active') ? `background-color: ${color};` : null);\n"
+     "            }\n"
+     "            actor.get_children().forEach(walk);\n"
+     "        };\n"
+     "        walk(this.menu.actor);\n"
+     "    }\n\n"
+     "    _applyAccentClass(actor) {\n"
+     "        if (!this._caramosPaintId && this.menu) {\n"
+     "            this._caramosPaintId = this.menu.connect('open-state-changed', (_m, open) => { if (open) this._caramosPaintTiles(); });\n"
+     "        }\n"),
     # The popup stops 8 px from the screen's edge and 8 px above the bar, as in mockups 05 and 06 (the Control
     # Center's own popup sits on the bar, at the edge).
     ("const POPUP_EDGE_MARGIN = 0;\n",

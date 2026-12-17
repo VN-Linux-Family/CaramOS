@@ -495,10 +495,10 @@
     "zones": [
       "icon",
       "icon",
-      18,
+      "max(18, icon - 14)",
       20,
       20,
-      16
+      "max(16, icon - 16)"
     ]
   },
   "css": "style.css",

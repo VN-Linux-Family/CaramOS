@@ -609,10 +609,10 @@
     "zones": [
       24,
       "icon",
-      18,
+      "max(18, icon - 14)",
       20,
       20,
-      18
+      "max(18, icon - 14)"
     ]
   },
   "css": "style.css",

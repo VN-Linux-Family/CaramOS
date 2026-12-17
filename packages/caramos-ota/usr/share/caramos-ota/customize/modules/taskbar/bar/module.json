@@ -518,10 +518,10 @@
     "zones": [
       24,
       "icon",
+      "max(16, icon - 16)",
       16,
       16,
-      16,
-      16
+      "max(16, icon - 16)"
     ]
   },
   "css": "style.css",

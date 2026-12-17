@@ -1,6 +1,6 @@
 /* Quick settings of the CaramOS look (design 3, "Quick settings"): CaramOS's Control Center, from its patched copy
    (apply.CC_QUICK adds .caramos-cc-quick and the time on the panel button). 420 px wide, radius 24, padding 16; the
-   header's battery pill and round buttons 36 px; tiles 56 px, radius 28, green when on; thick sliders; the date and
+   header's battery pill and round buttons 36 px; tiles 56 px, radius 28, green when on (the accent picked in the Control Center when it is not green); thick sliders; the date and
    the lunar date at the end. Every rule names .caramos-cc-quick, so the other Control Centers keep their own look. */
 .menu.caramos-cc-popup.caramos-cc-quick,
 .menu.caramos-cc-popup.caramos-cc-quick.caramos-cc-dark {
@@ -88,18 +88,18 @@
 .caramos-cc-popup.caramos-cc-quick.caramos-cc-dark .caramos-cc-grid-row .caramos-cc-split-arrow:hover {
   background-color: @QSURFACE2HOVER@;
 }
-.caramos-cc-popup.caramos-cc-quick .caramos-cc-grid-row .caramos-cc-split-tile.caramos-cc-tile-active,
-.caramos-cc-popup.caramos-cc-quick .caramos-cc-grid-row .caramos-cc-simple-tile.caramos-cc-tile-active,
-.caramos-cc-popup.caramos-cc-quick.caramos-cc-dark .caramos-cc-grid-row .caramos-cc-split-tile.caramos-cc-tile-active,
-.caramos-cc-popup.caramos-cc-quick.caramos-cc-dark .caramos-cc-grid-row .caramos-cc-simple-tile.caramos-cc-tile-active {
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-green .caramos-cc-grid-row .caramos-cc-split-tile.caramos-cc-tile-active,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-green .caramos-cc-grid-row .caramos-cc-simple-tile.caramos-cc-tile-active,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-green.caramos-cc-dark .caramos-cc-grid-row .caramos-cc-split-tile.caramos-cc-tile-active,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-green.caramos-cc-dark .caramos-cc-grid-row .caramos-cc-simple-tile.caramos-cc-tile-active {
   background-color: @QACCENT@;
 }
-.caramos-cc-popup.caramos-cc-quick .caramos-cc-grid-row .caramos-cc-simple-tile.caramos-cc-tile-active:hover,
-.caramos-cc-popup.caramos-cc-quick .caramos-cc-grid-row .caramos-cc-tile-active .caramos-cc-split-main:hover,
-.caramos-cc-popup.caramos-cc-quick .caramos-cc-grid-row .caramos-cc-tile-active .caramos-cc-split-arrow:hover,
-.caramos-cc-popup.caramos-cc-quick.caramos-cc-dark .caramos-cc-grid-row .caramos-cc-simple-tile.caramos-cc-tile-active:hover,
-.caramos-cc-popup.caramos-cc-quick.caramos-cc-dark .caramos-cc-grid-row .caramos-cc-tile-active .caramos-cc-split-main:hover,
-.caramos-cc-popup.caramos-cc-quick.caramos-cc-dark .caramos-cc-grid-row .caramos-cc-tile-active .caramos-cc-split-arrow:hover {
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-green .caramos-cc-grid-row .caramos-cc-simple-tile.caramos-cc-tile-active:hover,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-green .caramos-cc-grid-row .caramos-cc-tile-active .caramos-cc-split-main:hover,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-green .caramos-cc-grid-row .caramos-cc-tile-active .caramos-cc-split-arrow:hover,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-green.caramos-cc-dark .caramos-cc-grid-row .caramos-cc-simple-tile.caramos-cc-tile-active:hover,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-green.caramos-cc-dark .caramos-cc-grid-row .caramos-cc-tile-active .caramos-cc-split-main:hover,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-green.caramos-cc-dark .caramos-cc-grid-row .caramos-cc-tile-active .caramos-cc-split-arrow:hover {
   background-color: @QACCENTHOVER@;
 }
 .caramos-cc-popup.caramos-cc-quick .caramos-cc-tile-icon,
@@ -131,28 +131,141 @@
 .caramos-cc-popup.caramos-cc-quick.caramos-cc-dark .caramos-cc-arrow-icon {
   color: @QSUBTEXT@;
 }
-.caramos-cc-popup.caramos-cc-quick .caramos-cc-tile-active .caramos-cc-tile-icon,
-.caramos-cc-popup.caramos-cc-quick .caramos-cc-tile-active .caramos-cc-tile-title,
-.caramos-cc-popup.caramos-cc-quick .caramos-cc-tile-active .caramos-cc-tile-subtitle,
-.caramos-cc-popup.caramos-cc-quick .caramos-cc-tile-active .caramos-cc-arrow-icon,
-.caramos-cc-popup.caramos-cc-quick.caramos-cc-dark .caramos-cc-tile-active .caramos-cc-tile-icon,
-.caramos-cc-popup.caramos-cc-quick.caramos-cc-dark .caramos-cc-tile-active .caramos-cc-tile-title,
-.caramos-cc-popup.caramos-cc-quick.caramos-cc-dark .caramos-cc-tile-active .caramos-cc-tile-subtitle,
-.caramos-cc-popup.caramos-cc-quick.caramos-cc-dark .caramos-cc-tile-active .caramos-cc-arrow-icon {
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-green .caramos-cc-tile-active .caramos-cc-tile-icon,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-green .caramos-cc-tile-active .caramos-cc-tile-title,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-green .caramos-cc-tile-active .caramos-cc-tile-subtitle,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-green .caramos-cc-tile-active .caramos-cc-arrow-icon,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-green.caramos-cc-dark .caramos-cc-tile-active .caramos-cc-tile-icon,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-green.caramos-cc-dark .caramos-cc-tile-active .caramos-cc-tile-title,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-green.caramos-cc-dark .caramos-cc-tile-active .caramos-cc-tile-subtitle,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-green.caramos-cc-dark .caramos-cc-tile-active .caramos-cc-arrow-icon {
   color: @QONACCENT@;
 }
 
+/* Another accent than green picked in the Control Center (owner, 17/12: red picked, the tiles stayed green): the
+   tiles and their text in that colour, as the Control Center draws them; the hover 18 % lighter, as its own. */
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-orange .caramos-cc-grid-row .caramos-cc-split-tile.caramos-cc-tile-active,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-orange .caramos-cc-grid-row .caramos-cc-simple-tile.caramos-cc-tile-active {
+  background-color: #f59f22;
+}
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-orange .caramos-cc-grid-row .caramos-cc-simple-tile.caramos-cc-tile-active:hover,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-orange .caramos-cc-grid-row .caramos-cc-tile-active .caramos-cc-split-main:hover,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-orange .caramos-cc-grid-row .caramos-cc-tile-active .caramos-cc-split-arrow:hover {
+  background-color: #f7b04a;
+}
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-blue .caramos-cc-grid-row .caramos-cc-split-tile.caramos-cc-tile-active,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-blue .caramos-cc-grid-row .caramos-cc-simple-tile.caramos-cc-tile-active {
+  background-color: #3584e4;
+}
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-blue .caramos-cc-grid-row .caramos-cc-simple-tile.caramos-cc-tile-active:hover,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-blue .caramos-cc-grid-row .caramos-cc-tile-active .caramos-cc-split-main:hover,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-blue .caramos-cc-grid-row .caramos-cc-tile-active .caramos-cc-split-arrow:hover {
+  background-color: #599ae9;
+}
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-teal .caramos-cc-grid-row .caramos-cc-split-tile.caramos-cc-tile-active,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-teal .caramos-cc-grid-row .caramos-cc-simple-tile.caramos-cc-tile-active {
+  background-color: #1a9aa0;
+}
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-teal .caramos-cc-grid-row .caramos-cc-simple-tile.caramos-cc-tile-active:hover,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-teal .caramos-cc-grid-row .caramos-cc-tile-active .caramos-cc-split-main:hover,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-teal .caramos-cc-grid-row .caramos-cc-tile-active .caramos-cc-split-arrow:hover {
+  background-color: #43acb1;
+}
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-purple .caramos-cc-grid-row .caramos-cc-split-tile.caramos-cc-tile-active,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-purple .caramos-cc-grid-row .caramos-cc-simple-tile.caramos-cc-tile-active {
+  background-color: #8c5dd8;
+}
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-purple .caramos-cc-grid-row .caramos-cc-simple-tile.caramos-cc-tile-active:hover,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-purple .caramos-cc-grid-row .caramos-cc-tile-active .caramos-cc-split-main:hover,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-purple .caramos-cc-grid-row .caramos-cc-tile-active .caramos-cc-split-arrow:hover {
+  background-color: #a17adf;
+}
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-pink .caramos-cc-grid-row .caramos-cc-split-tile.caramos-cc-tile-active,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-pink .caramos-cc-grid-row .caramos-cc-simple-tile.caramos-cc-tile-active {
+  background-color: #d9488b;
+}
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-pink .caramos-cc-grid-row .caramos-cc-simple-tile.caramos-cc-tile-active:hover,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-pink .caramos-cc-grid-row .caramos-cc-tile-active .caramos-cc-split-main:hover,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-pink .caramos-cc-grid-row .caramos-cc-tile-active .caramos-cc-split-arrow:hover {
+  background-color: #e069a0;
+}
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-red .caramos-cc-grid-row .caramos-cc-split-tile.caramos-cc-tile-active,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-red .caramos-cc-grid-row .caramos-cc-simple-tile.caramos-cc-tile-active {
+  background-color: #e0353b;
+}
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-red .caramos-cc-grid-row .caramos-cc-simple-tile.caramos-cc-tile-active:hover,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-red .caramos-cc-grid-row .caramos-cc-tile-active .caramos-cc-split-main:hover,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-red .caramos-cc-grid-row .caramos-cc-tile-active .caramos-cc-split-arrow:hover {
+  background-color: #e6595e;
+}
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-graphite .caramos-cc-grid-row .caramos-cc-split-tile.caramos-cc-tile-active,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-graphite .caramos-cc-grid-row .caramos-cc-simple-tile.caramos-cc-tile-active {
+  background-color: #66707c;
+}
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-graphite .caramos-cc-grid-row .caramos-cc-simple-tile.caramos-cc-tile-active:hover,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-graphite .caramos-cc-grid-row .caramos-cc-tile-active .caramos-cc-split-main:hover,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-graphite .caramos-cc-grid-row .caramos-cc-tile-active .caramos-cc-split-arrow:hover {
+  background-color: #828a94;
+}
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-orange .caramos-cc-tile-active .caramos-cc-tile-icon,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-orange .caramos-cc-tile-active .caramos-cc-tile-title,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-orange .caramos-cc-tile-active .caramos-cc-tile-subtitle,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-orange .caramos-cc-tile-active .caramos-cc-arrow-icon,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-blue .caramos-cc-tile-active .caramos-cc-tile-icon,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-blue .caramos-cc-tile-active .caramos-cc-tile-title,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-blue .caramos-cc-tile-active .caramos-cc-tile-subtitle,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-blue .caramos-cc-tile-active .caramos-cc-arrow-icon,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-teal .caramos-cc-tile-active .caramos-cc-tile-icon,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-teal .caramos-cc-tile-active .caramos-cc-tile-title,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-teal .caramos-cc-tile-active .caramos-cc-tile-subtitle,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-teal .caramos-cc-tile-active .caramos-cc-arrow-icon,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-purple .caramos-cc-tile-active .caramos-cc-tile-icon,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-purple .caramos-cc-tile-active .caramos-cc-tile-title,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-purple .caramos-cc-tile-active .caramos-cc-tile-subtitle,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-purple .caramos-cc-tile-active .caramos-cc-arrow-icon,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-pink .caramos-cc-tile-active .caramos-cc-tile-icon,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-pink .caramos-cc-tile-active .caramos-cc-tile-title,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-pink .caramos-cc-tile-active .caramos-cc-tile-subtitle,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-pink .caramos-cc-tile-active .caramos-cc-arrow-icon,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-red .caramos-cc-tile-active .caramos-cc-tile-icon,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-red .caramos-cc-tile-active .caramos-cc-tile-title,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-red .caramos-cc-tile-active .caramos-cc-tile-subtitle,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-red .caramos-cc-tile-active .caramos-cc-arrow-icon,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-graphite .caramos-cc-tile-active .caramos-cc-tile-icon,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-graphite .caramos-cc-tile-active .caramos-cc-tile-title,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-graphite .caramos-cc-tile-active .caramos-cc-tile-subtitle,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-graphite .caramos-cc-tile-active .caramos-cc-arrow-icon {
+  color: #ffffff;
+}
+
 /* The sliders: a thick green fill on a pale track, the icon before it. */
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-green .caramos-cc-slider-item,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-green .caramos-cc-slider-item .popup-slider-menu-item,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-green.caramos-cc-dark .caramos-cc-slider-item,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-green.caramos-cc-dark .caramos-cc-slider-item .popup-slider-menu-item {
+  -slider-active-background-color: @QACCENT@;
+}
+/* Every accent: the track, the bar's height; another accent than green colours the bar as the Control Center does. */
 .caramos-cc-popup.caramos-cc-quick .caramos-cc-slider-item,
 .caramos-cc-popup.caramos-cc-quick .caramos-cc-slider-item .popup-slider-menu-item,
 .caramos-cc-popup.caramos-cc-quick.caramos-cc-dark .caramos-cc-slider-item,
 .caramos-cc-popup.caramos-cc-quick.caramos-cc-dark .caramos-cc-slider-item .popup-slider-menu-item {
-  -slider-active-background-color: @QACCENT@;
   -slider-background-color: @QTRACK@;
   -slider-border-color: transparent;
   -slider-active-border-color: transparent;
   -slider-height: 28px;
   -slider-handle-radius: 0;
+}
+/* No grey plate on a slider under the pointer (owner, 17/12: "một cục hover hình vuông"): the bar itself shows it. */
+.caramos-cc-popup.caramos-cc-quick .caramos-cc-slider-item:hover,
+.caramos-cc-popup.caramos-cc-quick .caramos-cc-slider-item:active,
+.caramos-cc-popup.caramos-cc-quick .caramos-cc-slider-item:focus,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-dark .caramos-cc-slider-item:hover,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-dark .caramos-cc-slider-item:active,
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-dark .caramos-cc-slider-item:focus {
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
 }
 /* The thick bar fills the drawing area's height, as the mockup's 36 px sliders. */
 .caramos-cc-popup.caramos-cc-quick .caramos-cc-slider-item .popup-slider-menu-item {

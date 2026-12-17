@@ -132,9 +132,10 @@ class MigrationRunnerTests(unittest.TestCase):
                 "20261215150000_cinnamon_no_firmware_refresh",
                 "20261215210000_lighten_cinnamon_session",
                 "20261215220000_bluetooth_waits_flameshot_dbus",
+                "20261218100000_app_center_desktop_icon",
             ],
         )
-        self.assertEqual(89, run_one.call_count)
+        self.assertEqual(90, run_one.call_count)
         self.assertEqual(
             [
                 "20260805111120_update_taskbar_pins_cleanup_desktop",
@@ -226,6 +227,7 @@ class MigrationRunnerTests(unittest.TestCase):
                 "20261215150000_cinnamon_no_firmware_refresh",
                 "20261215210000_lighten_cinnamon_session",
                 "20261215220000_bluetooth_waits_flameshot_dbus",
+                "20261218100000_app_center_desktop_icon",
             ],
             [entry.args[0].migration_id for entry in run_one.call_args_list],
         )

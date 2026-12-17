@@ -69,8 +69,9 @@ function isSetting(app) {
 
 function listed(app) {
     if (app.get_nodisplay() || isSetting(app)) return false;
-    const info = app.get_app_info();
-    return !info || info.should_show();
+    // Owner (17/12): the classic menu finds Terminal; this one did not. GNOME Terminal says OnlyShowIn=GNOME;Unity;,
+    // so should_show() is false on Cinnamon, but Cinnamon's own menu lists every app without NoDisplay.
+    return true;
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -140,8 +141,8 @@ var WinStart = class WinStart {
         const pool = [];
         for (const app of Cinnamon.AppSystem.get_default().get_all()) {
             if (app.get_nodisplay()) continue;
+            // Every app without NoDisplay, as Cinnamon's own menu (should_show() hides GNOME Terminal).
             const info = app.get_app_info();
-            if (info && !info.should_show()) continue;
             const id = app.get_id() || '';
             const settings = isSetting(app);
             const gen = info && info.get_generic_name ? info.get_generic_name() || '' : '';

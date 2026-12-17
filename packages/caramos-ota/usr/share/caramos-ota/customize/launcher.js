@@ -67,8 +67,9 @@ function fold(s) {
 
 function shown(app) {
     if (!app || app.get_nodisplay()) return false;
-    const info = app.get_app_info();
-    return !info || info.should_show();
+    // Owner (17/12): the classic menu finds Terminal; this one did not. GNOME Terminal says OnlyShowIn=GNOME;Unity;,
+    // so should_show() is false on Cinnamon, but Cinnamon's own menu lists every app without NoDisplay.
+    return true;
 }
 
 var Launcher = class Launcher {

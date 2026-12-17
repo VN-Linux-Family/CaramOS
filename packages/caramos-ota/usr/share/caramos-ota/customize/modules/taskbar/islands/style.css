@@ -161,3 +161,26 @@
   color: @{ 'transparent' if workspaces == 'dots' else ('#1b1b1b' if light(auto(fg, TEXT)) else '#ffffff') }@;
 }
 /*@end@*/
+
+/* Owner (17/12): the clock under the pointer showed a grey square in its round island; every hover is a soft glow in
+   the island's own shape. The islands' colour is on panelCenter and panelRight, so a box there glows on its own; a
+   box of panelLeft is an island itself, so it keeps its colour and glows from inside.
+   At the theme's own layout the theme draws the hover, as before. */
+/*@if not OWN_THEME or clock_place != 'right' or right_split != 'one' or workspaces_place != 'none'@*/
+.panel-@{ position }@ .panelCenter .applet-box:hover,
+.panel-@{ position }@ .panelCenter .applet-box:checked,
+.panel-@{ position }@ .panelRight .applet-box:hover,
+.panel-@{ position }@ .panelRight .applet-box:checked {
+  background-color: @{ 'rgba(0, 0, 0, 0.06)' if VARIANT == 'light' else 'rgba(255, 255, 255, 0.08)' }@;
+  background-image: none;
+  border-radius: 999px;
+  box-shadow: none;
+}
+.panel-@{ position }@ .panelLeft .applet-box:hover,
+.panel-@{ position }@ .panelLeft .applet-box:checked {
+  background-color: @{ rgba(auto(color, ISLAND), 1 - transparency / 100) }@;
+  background-image: none;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 999px @{ 'rgba(0, 0, 0, 0.06)' if VARIANT == 'light' else 'rgba(255, 255, 255, 0.08)' }@;
+}
+/*@end@*/

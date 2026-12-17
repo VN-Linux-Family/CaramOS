@@ -1005,6 +1005,19 @@ function createSimpleTile("""),
 # lunar date (lunar.js, the lunar block of CaramOS's calendar, as "Hôm nay" has it). Only the Control Center's own
 # rows move: one that hides itself (no backlight, no DDC monitor) stays hidden, and the inline panels still open
 # under the rows they know.
+# Owner (17/12): the taskbar moved from the top edge to the bottom one, and the quick settings lost their look (grey
+# text on grey, thin sliders): Cinnamon's PopupMenu.setOrientation sets the popup's classes anew ("menu menu-bottom"),
+# which drops caramos-cc-popup and the look's caramos-cc-quick. The copy keeps its caramos-* classes through that.
+CC_KEEP_CLASSES = [
+    ("        this.menu.actor.add_style_class_name('caramos-cc-popup');\n",
+     "        this.menu.actor.add_style_class_name('caramos-cc-popup');\n"
+     "        const caramosRestyle = this.menu._updateStyleClassName.bind(this.menu);\n"
+     "        this.menu._updateStyleClassName = () => {\n"
+     "            const keep = (this.menu.actor.get_style_class_name() || '').split(' ').filter(c => c.startsWith('caramos-'));\n"
+     "            caramosRestyle();\n"
+     "            keep.forEach(c => this.menu.actor.add_style_class_name(c));\n"
+     "        };\n"),
+]
 CC_QUICK = [
     # The accent picked in the Control Center (owner, 17/12: red picked, the tiles stayed green). Orange gets its class
     # too, so the quick look's style.css knows it from green.
@@ -1322,7 +1335,7 @@ def cc_copy(kind, hidden=(), status=None):
     copy_in(CC_SYS, CC_USER)
     f = CC_USER / "applet.js"
     t = f.read_text()
-    patches = CC_QUICK if kind == "quick" else CC_APPLET if kind == "tahoe" else []
+    patches = CC_KEEP_CLASSES + (CC_QUICK if kind == "quick" else CC_APPLET if kind == "tahoe" else [])
     if hidden:
         call = CC_TILES_MARK + json.dumps(list(hidden)) + ");\n"
         patches = patches + [("        this._container = container;\n", "        this._container = container;\n" + call),
@@ -1335,6 +1348,8 @@ def cc_copy(kind, hidden=(), status=None):
             CC_BOLT_USER.parent.mkdir(parents=True, exist_ok=True)
             CC_BOLT_USER.write_bytes(CC_BOLT.read_bytes())
     for a, b in patches:
+        if (a, b) in CC_KEEP_CLASSES and a not in t:
+            continue  # a Control Center from before its popup had the class: nothing to keep
         assert t.count(a) == 1, ("cc", a[:60])
         t = t.replace(a, b)
     f.write_text(t)

@@ -659,7 +659,32 @@ def compose(mods, sel, variant, build=True, labels=None):
             gtk_parts.append(render((m["dir"] / m["gtk"]).read_text(encoding="utf-8"), env, f"{slot}/{m['id']}/gtk"))
     if right_split_css(mods, sel, variant):  # after the bars' own, so it paints over their islands and pills
         css_parts.append(over_theme(right_split_css(mods, sel, variant)))
+    css_parts.append(over_theme(SOFT_HOVER.replace("@GLOW@", GLOW[variant])))
     return "\n".join(css_parts), "\n".join(gtk_parts)
+
+
+# Owner (17/12): "mọi cử chỉ hover chỉ là sáng nhẹ lên thôi". The lines of the applets' menus (right click, the
+# calendar's, the sound's) lit 12 % white in a 4 px box under the pointer; now a soft round glow, as the islands'.
+# The theme's own rules say .menu .popup-menu-item:hover, so these say as much and come after. The classic menu's
+# app under the pointer (-selected) too; the text keeps its colour.
+GLOW = {"dark": "rgba(255, 255, 255, 0.08)", "light": "rgba(0, 0, 0, 0.06)"}
+SOFT_HOVER = """/* ===== every hover a soft glow ===== */
+.menu .popup-menu-item:hover,
+.menu .popup-menu-item:active,
+.popup-menu .popup-menu-item:hover,
+.popup-menu .popup-menu-item:active,
+.popup-combo-menu .popup-menu-item:hover,
+.popup-combo-menu .popup-menu-item:active,
+.menu .popup-sub-menu .popup-menu-item:hover,
+.menu .popup-sub-menu .popup-menu-item:active,
+.menu .menu-application-button-selected {
+  background-color: @GLOW@;
+  background-gradient-direction: none;
+  background-image: none;
+  border-radius: 10px;
+  box-shadow: none;
+}
+"""
 
 
 # A bar's strip on Xfce (a module's "xfce": {"strip"}: "Cách mép màn hình", "Nhấn góc", "Một dải nổi"): Cinnamon draws
@@ -1631,6 +1656,10 @@ def pill_tones(m, o, variant):
         r, g, b = (int(base[i:i + 2], 16) for i in (1, 3, 5))
         alpha = 1 - int(o.get("transparency", 0)) / 100
         pill = f"rgba({r}, {g}, {b}, {alpha:g})"
+        # Owner (17/12): every hover a soft glow. A nearly opaque pill grew no more opaque, so nothing showed: the
+        # colour itself goes 8 % towards white (6 % towards black on a light one) too.
+        to, k = (0, 0.06) if light_colour(base) else (255, 0.08)
+        r, g, b = (round(c + (to - c) * k) for c in (r, g, b))
         hover = f"rgba({r}, {g}, {b}, {min(1, alpha + 0.12):g})"
     elif str(own).startswith("#"):
         pill, hover = own, own

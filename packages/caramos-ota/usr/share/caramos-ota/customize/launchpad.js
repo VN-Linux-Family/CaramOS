@@ -44,8 +44,9 @@ function readOptions() {
 // The apps search finds: every app the menu shows, settings panes too.
 function findable(app) {
     if (app.get_nodisplay()) return false;
-    const info = app.get_app_info();
-    return !info || info.should_show();
+    // Owner (17/12): the classic menu finds Terminal; this one did not. GNOME Terminal says OnlyShowIn=GNOME;Unity;,
+    // so should_show() is false on Cinnamon, but Cinnamon's own menu lists every app without NoDisplay.
+    return true;
 }
 
 // The grid's: settings panes stay in System Settings, as on a Mac (search still finds them).

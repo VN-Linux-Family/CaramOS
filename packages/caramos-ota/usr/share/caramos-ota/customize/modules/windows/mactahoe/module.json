@@ -610,5 +610,6 @@
       "LINE": "rgba(255, 255, 255, 0.10)"
     }
   },
-  "css": "style.css"
+  "css": "style.css",
+  "app_buttons": true
 }

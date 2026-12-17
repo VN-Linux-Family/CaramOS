@@ -2137,6 +2137,49 @@ def user_gtk(text):
         USER_GTK.unlink()
 
 
+USER_GTK4 = HOME / ".config/gtk-4.0/gtk.css"
+
+
+def app_buttons_css(theme):
+    """The window buttons (close, minimise, maximise) of the GTK theme's gtk-4.0, for ~/.config/gtk-4.0/gtk.css ->
+    the text, or None (no gtk-4.0, no such rules). libadwaita apps (App Center, CaramOS Looks...) never read a GTK
+    theme, only that file: owner (17/12), on the macOS look their buttons were still libadwaita's grey circles."""
+    import frames
+    src = frames.find(theme, "gtk-4.0")
+    if src is None or not (src / "gtk-4.0" / "gtk.css").is_file():
+        return None
+    folder = src / "gtk-4.0"
+    text = (folder / "gtk.css").read_text(encoding="utf-8", errors="replace")
+    text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
+    rules = [m.group(0).strip() for m in re.finditer(r"[^{}@;]+\{[^{}]*\}", text)
+             if "windowcontrols" in m.group(0).split("{")[0]]
+    if not rules:
+        return None
+
+    def absolute(m):
+        url = m.group(2)
+        if re.match(r"^[a-z]+:", url) or url.startswith("/"):
+            return m.group(0)
+        return f'url("{(folder / url).resolve().as_uri()}")'
+    return "\n\n".join(re.sub(r"""url\((["']?)([^"')]+)\1\)""", absolute, r) for r in rules) + "\n"
+
+
+def user_gtk4(theme):
+    """~/.config/gtk-4.0/gtk.css: the window buttons of theme (app_buttons_css), or none. A file of the user's own
+    stays; the same text is not written again (every GTK 4 app open reads the file when it changes)."""
+    text = app_buttons_css(theme) if theme else None
+    if text is not None:
+        text = MARK + "\n/* CaramOS Looks: the window buttons of " + theme + " */\n" + text
+        if USER_GTK4.exists() and not USER_GTK4.read_text(errors="replace").startswith(MARK):
+            return  # the user's own: left as it is
+        if USER_GTK4.exists() and USER_GTK4.read_text(errors="replace") == text:
+            return
+        USER_GTK4.parent.mkdir(parents=True, exist_ok=True)
+        USER_GTK4.write_text(text, encoding="utf-8")
+    elif USER_GTK4.exists() and USER_GTK4.read_text(errors="replace").startswith(MARK):
+        USER_GTK4.unlink()
+
+
 def desktop_files():
     """What nemo-desktop reads only when it starts: the account's gtk.css, but for the rules only Control Center's
     widgets match (.caramos-cc-*, light and dark ones on the caramos look), and the desktop's icon sizes. So a light/
@@ -2321,6 +2364,7 @@ def apply(look):
         if theme == look["theme"]:
             frames.prune()
     gset(i, "gtk-theme", theme)
+    user_gtk4(None if look.get("keep-theme") else look.get("app-buttons"))  # the one picked by hand: its own
     gset(i, "icon-theme", look["icons"])
     gset(i, "cursor-theme", look["cursor"])
     if look.get("cursor-size"):

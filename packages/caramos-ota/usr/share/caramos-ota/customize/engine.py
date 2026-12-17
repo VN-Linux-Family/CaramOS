@@ -2115,6 +2115,13 @@ def cursor_size(sel):
     return int(size) if str(size).isdigit() else None
 
 
+def app_buttons(mods, sel, variant):
+    """The GTK theme whose window buttons libadwaita apps take too (apply.user_gtk4), from a windows module with
+    "app_buttons" (macOS, Windows); None: theirs, as with CaramOS's own look."""
+    m = mods["windows"][sel["windows"]["use"]]
+    return m["set"][variant]["theme"] if m.get("app_buttons") else None
+
+
 def build_look(mods, sel, variant, orig, pins):
     import apply
     theme = mods["windows"][sel["windows"]["use"]]["set"][variant]
@@ -2124,6 +2131,7 @@ def build_look(mods, sel, variant, orig, pins):
                 cursor=apply.own_cursor(mods["cursor"][sel["cursor"]["use"]]["set"]),
                 **{"cursor-size": cursor_size(sel)},
                 scheme="prefer-dark" if variant == "dark" else "prefer-light")
+    look["app-buttons"] = app_buttons(mods, sel, variant)
     # Start button and menu: settings of the one Cinnamenu applet.
     menu = {k: orig["menu"].get(k) for k in apply.MENU_KEYS}
     sb = sel["start-button"]
@@ -2627,7 +2635,7 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
     w, sb = sel["windows"], sel["start-button"]
     pic = wallpaper_path(sel, orig) if sel["wallpaper"]["file"] != "caramos" else None
     files = mods["files"][sel["files"]["use"]]
-    return {"theme": theme["theme"],
+    return {"theme": theme["theme"], "app-buttons": app_buttons(mods, sel, variant),
             "icons": mods["icons"][sel["icons"]["use"]]["set"][variant],
             "cursor": apply.own_cursor(mods["cursor"][sel["cursor"]["use"]]["set"]), "cursor-size": cursor_size(sel),
             **({"font": font_pick(sel)} if font_pick(sel) else {}),
@@ -3356,6 +3364,7 @@ def apply_xfce(look, orig, gtk_text):
     of it is in place."""
     import apply
     import xfce
+    apply.user_gtk4(look.get("app-buttons"))
     try:
         apply.user_gtk(gtk_text)
     except SystemExit:

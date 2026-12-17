@@ -199,6 +199,26 @@ def own_logo_png(path):
     return bytes(data) if ok else tr("Không mở được ảnh này.")
 
 
+def no_wheel(scale):
+    """Owner (17/12): rolling the wheel to go down the page changed every slider the pointer passed over ("Cỡ biểu
+    tượng" 32 to 16), so "Áp dụng" saved what nobody chose. The wheel scrolls the page; a slider moves by dragging or
+    with the keys only."""
+    wheel = Gtk.EventControllerScroll(flags=Gtk.EventControllerScrollFlags.BOTH_AXES)
+    wheel.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+
+    def scrolled(_c, dx, dy):
+        w = scale.get_parent()
+        while w is not None and not isinstance(w, Gtk.ScrolledWindow):
+            w = w.get_parent()
+        if w is not None:
+            adj = w.get_vadjustment()
+            adj.set_value(adj.get_value() + dy * 50)
+        return True
+    wheel.connect("scroll", scrolled)
+    scale.add_controller(wheel)
+    return scale
+
+
 class Window(Adw.ApplicationWindow):
     def __init__(self, app):
         import firstrun  # its screens(): the monitors' sizes
@@ -1095,6 +1115,7 @@ class Window(Adw.ApplicationWindow):
                 label.set_label(f"{v} {unit}".strip())
                 self._set(slot, o["key"], v)
             scale.connect("value-changed", moved)
+            no_wheel(scale)
             row.add_suffix(scale)
             row.add_suffix(label)
             return row

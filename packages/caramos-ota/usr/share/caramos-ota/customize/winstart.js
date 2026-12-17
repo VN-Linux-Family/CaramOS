@@ -16,6 +16,7 @@ const St = imports.gi.St;
 const Main = imports.ui.main;
 const Util = imports.misc.util;
 const {menuGroups} = require('./menugroups');
+const caramosSearch = require('./caramosSearch');
 
 const COLS = 6;
 // Rows of pinned apps and recent files under "Đề xuất" (0: no such part): CaramOS Looks' options for this Start
@@ -346,11 +347,19 @@ var WinStart = class WinStart {
             for (const e of list) (fold(e.name).startsWith(words[0]) ? starts : rest).push(e);
             return starts.concat(rest);
         };
-        const apps = byName(this.pool.filter(e => !e.settings && match(e.hay))).slice(0, 10);
+        // Apps as CaramOS's classic Start Menu finds them (caramosSearch.js), then up to three to get from the App
+        // Center ("any desk", "zalo"); a strong one drops the apps only matched on a keyword, as in the launcher.
+        const appPool = this.pool.filter(e => !e.settings);
+        let ranked = caramosSearch.rank(q, appPool.map(e => caramosSearch.entryFor(e.app)))
+            .map(({entry, score}) => ({app: entry.app, name: entry.app.get_name(), score}));
+        const more = caramosSearch.appCenterApps(q, appPool.map(e => e.name));
+        if (more.some(a => a.score >= caramosSearch.STRONG_SUGGESTION))
+            ranked = ranked.filter(e => e.score >= caramosSearch.WEAK_APP);
+        const apps = ranked.slice(0, 10);
         const settings = byName(this.pool.filter(e => e.settings && match(e.hay))).slice(0, 6);
         const files = recentFiles(60).filter(i => match(fold(i.get_display_name()))).slice(0, 6);
         const list = this._list();
-        if (!apps.length && !settings.length && !files.length) {
+        if (!apps.length && !more.length && !settings.length && !files.length) {
             list.add(new St.Label({style_class: 'caramos-ws-empty', text: tr('Không tìm thấy kết quả nào.', 'No results.')}));
             return;
         }
@@ -361,6 +370,8 @@ var WinStart = class WinStart {
         };
         const app = e => this._row(e.app.create_icon_texture(24), e.name, () => this._launchApp(e.app));
         group(tr('Ứng dụng', 'Apps'), apps, app);
+        group(caramosSearch.appCenterTitle(more), more, a => this._row(a.create_icon_texture(24), a.get_name(),
+                                                                       () => this._launchApp(a)));
         group(tr('Cài đặt', 'Settings'), settings, app);
         group(tr('Tệp', 'Files'), files, i => this._row(this._fileIcon(i, 24), i.get_display_name(), () => this._openUri(i.get_uri()),
                                            ago(i.get_modified())));

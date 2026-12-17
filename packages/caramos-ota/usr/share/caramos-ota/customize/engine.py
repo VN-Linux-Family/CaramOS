@@ -1021,6 +1021,20 @@ def bars(mods, sel):
             lay["right"] = [i for i in lay["left"] if i == "today"] + lay["right"]
             lay["left"] = [i for i in lay["left"] if i != "today"] + lay["center"]
             lay["center"] = []
+        place = o.get("start_place")
+        if place and any("start" in z for z in lay.values()):
+            # "Chỗ nút Start": beside the apps, or alone in the left or the right corner, wherever "align" put the apps.
+            for z in lay.values():
+                if "start" in z:
+                    z.remove("start")
+            apps = next((z for z in lay.values() if "tasks" in z), None)
+            if place == "apps" and apps is not None:
+                apps.insert(apps.index("tasks"), "start")
+            elif place == "right":
+                right = lay["right"]
+                right.insert(right.index("show-desktop") if "show-desktop" in right else len(right), "start")
+            else:
+                lay["left"].insert(0, "start")
         if o.get("clock_place") == "center" and any("clock" in z for z in lay.values()):
             # "Đồng hồ ở giữa thanh": the clock alone in the middle; what was there (Start and the apps of a Windows
             # bar) goes to the left, after what is there.

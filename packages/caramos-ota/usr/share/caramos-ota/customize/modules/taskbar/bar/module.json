@@ -82,6 +82,39 @@
       ]
     },
     {
+      "key": "start_place",
+      "type": "choice",
+      "label": {
+        "vi": "Chỗ nút Start",
+        "en": "Start button place"
+      },
+      "default": "apps",
+      "choices": [
+        {
+          "value": "apps",
+          "label": {
+            "vi": "Cạnh ứng dụng",
+            "en": "Next to the apps"
+          }
+        },
+        {
+          "value": "left",
+          "label": {
+            "vi": "Góc trái",
+            "en": "Left corner"
+          }
+        },
+        {
+          "value": "right",
+          "label": {
+            "vi": "Góc phải",
+            "en": "Right corner"
+          }
+        }
+      ],
+      "xfce": false
+    },
+    {
       "key": "clock_place",
       "type": "choice",
       "label": {

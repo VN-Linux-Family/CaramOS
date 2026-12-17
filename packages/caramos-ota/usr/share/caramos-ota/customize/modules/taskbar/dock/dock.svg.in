@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="@{ 2 * (max(radius, 2) + 2) + 4 }@" height="@{ 2 * (max(radius, 2) + 2) + 4 }@">
   <rect x="0.5" y="0.5" width="@{ 2 * (max(radius, 2) + 2) + 3 }@" height="@{ 2 * (max(radius, 2) + 2) + 3 }@" rx="@radius@"
         fill="@color@" fill-opacity="@{ 1 - transparency / 100 }@"
-        stroke="#ffffff" stroke-opacity="@{ 0.6 if VARIANT == 'light' else 0.14 }@" stroke-width="1"/>
+        stroke="#ffffff" stroke-opacity="@{ 0 if transparency >= 100 else 0.6 if VARIANT == 'light' else 0.14 }@" stroke-width="1"/>
 /*@if glass != 'none'@*/
   <defs>
     <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1">

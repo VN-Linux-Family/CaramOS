@@ -835,7 +835,11 @@ def apply(look, orig):
     write_notify(look.get("cc-status"))
     write_workspace_names(look.get("workspace-numbers"))
     use_start_button(start)
-    gset("org.x.apps.portal", "color-scheme", "prefer-dark" if look.get("dark") else "default")
+    # The mode, where the portal and where Lotus's "Auto" V, GTK 4 and libadwaita read it (as Cinnamon's looks do):
+    # said to the portal only, Lotus drew its black V on the dark bars of win-dark and mac-dark (VM, 18/12).
+    scheme = "prefer-dark" if look.get("dark") else "default"
+    gset("org.x.apps.portal", "color-scheme", scheme)
+    gset("org.gnome.desktop.interface", "color-scheme", scheme)
     lotus = look.get("lotus") or orig.get("lotus-icons")  # CaramOS's own look: the account's own colour again
     if lotus:
         set_lotus(lotus, own=not look.get("lotus"))

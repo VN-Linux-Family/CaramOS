@@ -6,7 +6,7 @@
     "en": "CaramOS classic"
   },
   "summary": {
-    "vi": "Đảo ở đáy, menu CaramOS, icon Tela tròn",
+    "vi": "Đảo ở đáy, menu CaramOS, biểu tượng Tela tròn",
     "en": "Islands at the bottom, CaramOS menu, Tela circle icons"
   },
   "variant": "light",
@@ -27,7 +27,8 @@
       "use": "none"
     },
     "start-button": {
-      "use": "caramos"
+      "use": "khe",
+      "icon": "caramos"
     },
     "start-menu": {
       "use": "cinnamenu",

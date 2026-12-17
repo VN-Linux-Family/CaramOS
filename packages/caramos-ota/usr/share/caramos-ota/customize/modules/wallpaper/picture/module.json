@@ -223,7 +223,12 @@
             "en": "Mounted drives and USB sticks"
           }
         }
-      ]
+      ],
+      "applies": {
+        "icons": [
+          true
+        ]
+      }
     },
     {
       "key": "icon_size",
@@ -262,7 +267,12 @@
             "en": "Large"
           }
         }
-      ]
+      ],
+      "applies": {
+        "icons": [
+          true
+        ]
+      }
     }
   ]
 }

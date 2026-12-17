@@ -224,8 +224,8 @@
         {
           "value": "caramos",
           "label": {
-            "vi": "Như CaramOS",
-            "en": "As CaramOS"
+            "vi": "Như kiểu này",
+            "en": "As this style"
           }
         },
         {
@@ -258,8 +258,8 @@
         {
           "value": "one",
           "label": {
-            "vi": "Như kiểu thanh",
-            "en": "As the bar has it"
+            "vi": "Như kiểu này",
+            "en": "As this style"
           }
         },
         {
@@ -452,8 +452,8 @@
         {
           "value": "auto",
           "label": {
-            "vi": "Như kiểu kệ",
-            "en": "As the shelf style"
+            "vi": "Như kiểu này",
+            "en": "As this style"
           }
         },
         {
@@ -508,7 +508,7 @@
       "key": "gap",
       "type": "int",
       "label": {
-        "vi": "Khoảng cách giữa icon",
+        "vi": "Khoảng cách giữa biểu tượng",
         "en": "Space between icons"
       },
       "default": 16,

@@ -80,7 +80,7 @@ def wanted(mods, sel):
 
 def wanted_by_part(mods, sel):
     """{part: the sets of wanted() it needs}, for the parts that need some (icons, cursor, windows, wallpaper), and
-    "fonts": the fonts picked in Cửa sổ that are downloaded (font_sets)."""
+    "fonts": the fonts picked in Phông chữ that are downloaded (font_sets)."""
     out = {slot: module_sets(slot, mods[slot][sel[slot]["use"]]) for slot in ("icons", "cursor", "windows")}
     out["fonts"] = sorted(font_sets(mods, sel).values())
     pics = [sel.get("wallpaper", {}).get(k) for k in ("file", "dark_file")]
@@ -91,10 +91,10 @@ def wanted_by_part(mods, sel):
 
 
 def font_sets(mods, sel):
-    """{option key: its set} for the options of Cửa sổ whose pick is a font CaramOS Looks downloads (a choice with
+    """{option key: its set} for the options of Phông chữ whose pick is a font CaramOS Looks downloads (a choice with
     "set", "fonts/caramos-…")."""
-    w = sel.get("windows", {})
-    m = mods["windows"].get(w.get("use"), {})
+    w = sel.get("fonts", {})
+    m = mods["fonts"].get(w.get("use"), {})
     return {o["key"]: c["set"] for o in m.get("options", []) for c in o.get("choices", [])
             if c.get("set") and w.get(o["key"]) == c["value"]}
 

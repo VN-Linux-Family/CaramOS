@@ -1,0 +1,242 @@
+{
+  "schema": 1,
+  "slot": "fonts",
+  "id": "fonts",
+  "name": {
+    "vi": "Phông chữ",
+    "en": "Fonts"
+  },
+  "description": {
+    "vi": "Chữ của ứng dụng, Terminal và tiêu đề cửa sổ, giữ nguyên khi đổi kiểu cửa sổ",
+    "en": "The text of apps, Terminal and window titles, kept when the window style changes"
+  },
+  "options": [
+    {
+      "key": "font",
+      "type": "choice",
+      "label": {
+        "vi": "Phông chữ giao diện",
+        "en": "Interface font"
+      },
+      "default": "system",
+      "choices": [
+        {
+          "value": "system",
+          "label": {
+            "vi": "Như trong cài đặt",
+            "en": "As in the settings"
+          }
+        },
+        {
+          "value": "Be Vietnam Pro",
+          "label": {
+            "vi": "Be Vietnam Pro (của CaramOS)",
+            "en": "Be Vietnam Pro (CaramOS's)"
+          }
+        },
+        {
+          "value": "Noto Sans",
+          "label": {
+            "vi": "Noto Sans",
+            "en": "Noto Sans"
+          }
+        },
+        {
+          "value": "DejaVu Sans",
+          "label": {
+            "vi": "DejaVu Sans",
+            "en": "DejaVu Sans"
+          }
+        },
+        {
+          "value": "Liberation Sans",
+          "label": {
+            "vi": "Liberation Sans (như Arial)",
+            "en": "Liberation Sans (like Arial)"
+          }
+        },
+        {
+          "value": "Noto Sans Mono",
+          "label": {
+            "vi": "Noto Sans Mono",
+            "en": "Noto Sans Mono"
+          }
+        },
+        {
+          "value": "Liberation Mono",
+          "label": {
+            "vi": "Liberation Mono",
+            "en": "Liberation Mono"
+          }
+        },
+        {
+          "value": "JetBrains Mono",
+          "label": {
+            "vi": "JetBrains Mono (tải về)",
+            "en": "JetBrains Mono (download)"
+          },
+          "set": "fonts/caramos-jetbrains-mono"
+        },
+        {
+          "value": "IBM Plex Mono",
+          "label": {
+            "vi": "IBM Plex Mono (tải về)",
+            "en": "IBM Plex Mono (download)"
+          },
+          "set": "fonts/caramos-ibm-plex-mono"
+        }
+      ],
+      "retired": [
+        "Ubuntu Sans",
+        "Ubuntu"
+      ]
+    },
+    {
+      "key": "font_size",
+      "type": "choice",
+      "label": {
+        "vi": "Cỡ chữ",
+        "en": "Text size"
+      },
+      "default": "system",
+      "choices": [
+        {
+          "value": "system",
+          "label": {
+            "vi": "Như trong cài đặt",
+            "en": "As in the settings"
+          }
+        },
+        {
+          "value": "9",
+          "label": {
+            "vi": "Nhỏ (9)",
+            "en": "Small (9)"
+          }
+        },
+        {
+          "value": "10",
+          "label": {
+            "vi": "Vừa (10)",
+            "en": "Medium (10)"
+          }
+        },
+        {
+          "value": "11",
+          "label": {
+            "vi": "Lớn (11)",
+            "en": "Large (11)"
+          }
+        },
+        {
+          "value": "12",
+          "label": {
+            "vi": "Rất lớn (12)",
+            "en": "Extra large (12)"
+          }
+        }
+      ]
+    },
+    {
+      "key": "mono_font",
+      "type": "choice",
+      "label": {
+        "vi": "Phông chữ đều (Terminal, mã)",
+        "en": "Monospace font (Terminal, code)"
+      },
+      "default": "system",
+      "choices": [
+        {
+          "value": "system",
+          "label": {
+            "vi": "Như trong cài đặt",
+            "en": "As in the settings"
+          }
+        },
+        {
+          "value": "Noto Sans Mono",
+          "label": {
+            "vi": "Noto Sans Mono",
+            "en": "Noto Sans Mono"
+          }
+        },
+        {
+          "value": "Liberation Mono",
+          "label": {
+            "vi": "Liberation Mono",
+            "en": "Liberation Mono"
+          }
+        },
+        {
+          "value": "JetBrains Mono",
+          "label": {
+            "vi": "JetBrains Mono (tải về)",
+            "en": "JetBrains Mono (download)"
+          },
+          "set": "fonts/caramos-jetbrains-mono"
+        },
+        {
+          "value": "IBM Plex Mono",
+          "label": {
+            "vi": "IBM Plex Mono (tải về)",
+            "en": "IBM Plex Mono (download)"
+          },
+          "set": "fonts/caramos-ibm-plex-mono"
+        }
+      ]
+    },
+    {
+      "key": "title",
+      "type": "choice",
+      "label": {
+        "vi": "Chữ tiêu đề cửa sổ",
+        "en": "Window title text"
+      },
+      "default": "caramos",
+      "choices": [
+        {
+          "value": "caramos",
+          "label": {
+            "vi": "Như CaramOS",
+            "en": "As in CaramOS"
+          }
+        },
+        {
+          "value": "Be Vietnam Pro SemiBold 10",
+          "label": {
+            "vi": "Đậm",
+            "en": "Bold"
+          }
+        },
+        {
+          "value": "Be Vietnam Pro 9.5",
+          "label": {
+            "vi": "Thường, nhỏ",
+            "en": "Regular, small"
+          }
+        },
+        {
+          "value": "Be Vietnam Pro Medium 10",
+          "label": {
+            "vi": "Vừa đậm",
+            "en": "Medium"
+          }
+        },
+        {
+          "value": "Noto Sans Bold 10",
+          "label": {
+            "vi": "Noto Sans, đậm",
+            "en": "Noto Sans, bold"
+          }
+        },
+        {
+          "value": "Noto Sans Mono Bold 10",
+          "label": {
+            "vi": "Chữ đều, đậm",
+            "en": "Monospace, bold"
+          }
+        }
+      ]
+    }
+  ]
+}

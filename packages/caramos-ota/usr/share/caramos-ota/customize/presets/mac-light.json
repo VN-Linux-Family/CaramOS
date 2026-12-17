@@ -18,8 +18,11 @@
     "windows": {
       "use": "mactahoe",
       "buttons": "left",
-      "title": "Be Vietnam Pro SemiBold 10",
       "shadow": "soft"
+    },
+    "fonts": {
+      "use": "fonts",
+      "title": "Be Vietnam Pro SemiBold 10"
     },
     "icons": {
       "use": "mactahoe"

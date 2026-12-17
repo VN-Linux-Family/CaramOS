@@ -54,7 +54,7 @@
     },
     "clock": {
       "use": "clock",
-      "format": "date-lunar"
+      "format": "date"
     },
     "files": {
       "use": "caramos"

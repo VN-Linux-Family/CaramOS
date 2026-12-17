@@ -23,8 +23,8 @@
         {
           "value": "system",
           "label": {
-            "vi": "Như trong cài đặt",
-            "en": "As in the settings"
+            "vi": "Mặc định của menu",
+            "en": "The menu's own"
           }
         },
         {
@@ -55,8 +55,8 @@
         {
           "value": "system",
           "label": {
-            "vi": "Như trong cài đặt",
-            "en": "As in the settings"
+            "vi": "Mặc định của menu",
+            "en": "The menu's own"
           }
         },
         {
@@ -79,7 +79,22 @@
             "vi": "Lớn",
             "en": "Large"
           }
+        },
+        {
+          "value": "none",
+          "label": {
+            "vi": "Không có (chỉ ở Danh sách)",
+            "en": "None (List only)"
+          }
         }
+      ],
+      "retired": [
+        "auto",
+        "16",
+        "24",
+        "32",
+        "48",
+        "64"
       ]
     },
     {
@@ -94,8 +109,8 @@
         {
           "value": "system",
           "label": {
-            "vi": "Như trong cài đặt",
-            "en": "As in the settings"
+            "vi": "Mặc định của menu",
+            "en": "The menu's own"
           }
         },
         {
@@ -125,16 +140,16 @@
       "key": "recent",
       "type": "choice",
       "label": {
-        "vi": "Nhóm \"Gần đây\"",
-        "en": "\"Recent\" group"
+        "vi": "Ứng dụng mở gần đây",
+        "en": "Recently opened apps"
       },
       "default": "system",
       "choices": [
         {
           "value": "system",
           "label": {
-            "vi": "Như trong cài đặt",
-            "en": "As in the settings"
+            "vi": "Mặc định của menu",
+            "en": "The menu's own"
           }
         },
         {
@@ -142,32 +157,22 @@
           "label": {
             "vi": "Hiện",
             "en": "Shown"
-          }
+          },
+          "was": [
+            true
+          ]
         },
         {
           "value": "hide",
           "label": {
             "vi": "Ẩn",
             "en": "Hidden"
-          }
+          },
+          "was": [
+            false
+          ]
         }
       ],
-      "xfce": "launcher-3",
-      "xfce_applies": {
-        "xfce_menu": [
-          "launcher"
-        ]
-      }
-    },
-    {
-      "key": "flat",
-      "type": "switch",
-      "label": {
-        "vi": "Bỏ nhóm, mọi ứng dụng xếp theo tên",
-        "en": "No groups, every app by name"
-      },
-      "default": false,
-      "advanced": true,
       "xfce": "launcher-3",
       "xfce_applies": {
         "xfce_menu": [
@@ -200,6 +205,54 @@
           }
         }
       ]
+    },
+    {
+      "key": "columns",
+      "type": "int",
+      "label": {
+        "vi": "Số cột",
+        "en": "Columns"
+      },
+      "default": 5,
+      "min": 1,
+      "max": 9
+    },
+    {
+      "key": "transparency",
+      "type": "int",
+      "label": {
+        "vi": "Độ trong suốt",
+        "en": "Transparency"
+      },
+      "default": 0,
+      "min": 0,
+      "max": 40,
+      "unit": "%"
+    },
+    {
+      "key": "flat",
+      "type": "switch",
+      "label": {
+        "vi": "Bỏ nhóm, mọi ứng dụng xếp theo tên",
+        "en": "No groups, every app by name"
+      },
+      "default": false,
+      "advanced": true,
+      "xfce": "launcher-3",
+      "xfce_applies": {
+        "xfce_menu": [
+          "launcher"
+        ]
+      }
     }
-  ]
+  ],
+  "cannot": [
+    "columns",
+    "transparency"
+  ],
+  "cannot_choices": {
+    "icon_size": [
+      "none"
+    ]
+  }
 }

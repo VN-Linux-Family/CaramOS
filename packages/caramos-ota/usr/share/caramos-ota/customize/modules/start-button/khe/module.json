@@ -48,6 +48,18 @@
       "folder": "start",
       "choices": [
         {
+          "value": "caramos",
+          "label": {
+            "vi": "Như CaramOS",
+            "en": "As in CaramOS"
+          },
+          "picture": "khe-color",
+          "hint": {
+            "vi": "Logo đang có trong menu: khế của CaramOS, nếu chưa đổi",
+            "en": "The menu's own logo: CaramOS's star fruit, unless it was changed"
+          }
+        },
+        {
           "value": "khe-spin",
           "label": {
             "vi": "Khế động",
@@ -182,7 +194,12 @@
             "en": "Pick a picture under Advanced below"
           }
         }
-      ]
+      ],
+      "applies": {
+        "button": [
+          "shown"
+        ]
+      }
     },
     {
       "key": "size",
@@ -195,7 +212,17 @@
       "min": 14,
       "max": 40,
       "step": 2,
-      "unit": "px"
+      "unit": "px",
+      "applies": {
+        "button": [
+          "shown"
+        ]
+      },
+      "applies_not": {
+        "icon": [
+          "caramos"
+        ]
+      }
     },
     {
       "key": "label",
@@ -228,9 +255,19 @@
             "en": "Apps"
           }
         }
-      ]
+      ],
+      "applies": {
+        "button": [
+          "shown"
+        ]
+      }
     }
   ],
+  "replaces": {
+    "caramos": {
+      "icon": "caramos"
+    }
+  },
   "xfce": {
     "css": "xfce.css"
   }

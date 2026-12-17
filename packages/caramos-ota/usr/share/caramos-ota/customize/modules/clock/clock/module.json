@@ -55,11 +55,14 @@
           }
         },
         {
-          "value": "date-lunar",
+          "value": "date",
           "label": {
-            "vi": "Ngày và âm lịch",
-            "en": "Date and lunar date"
-          }
+            "vi": "Ngày",
+            "en": "Date"
+          },
+          "was": [
+            "date-lunar"
+          ]
         },
         {
           "value": "custom",
@@ -83,7 +86,25 @@
       },
       "default": "%a %d/%m  %H:%M",
       "max": 40,
-      "check": "strftime"
+      "check": "strftime",
+      "applies": {
+        "format": [
+          "custom"
+        ]
+      }
+    },
+    {
+      "key": "lunar",
+      "type": "switch",
+      "label": {
+        "vi": "Ngày âm lịch",
+        "en": "Lunar date"
+      },
+      "description": {
+        "vi": "Ở Hôm nay khi Hôm nay đang hiện; không thì cạnh ngày, khi Cách hiện là Ngày",
+        "en": "In Today while Today is shown; otherwise by the date, when Show is Date"
+      },
+      "default": true
     },
     {
       "key": "hours",

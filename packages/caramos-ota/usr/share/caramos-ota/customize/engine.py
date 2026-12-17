@@ -153,7 +153,7 @@ EXT_UUID = "caramos-look@caramos"
 EXT_SRC = HERE / "extension" / EXT_UUID
 EXT_DST = HOME / ".local/share/cinnamon/extensions" / EXT_UUID
 EXT_SYS = pathlib.Path("/usr/share/cinnamon/extensions") / EXT_UUID  # where caramos-ota installs it, for everyone
-SLOTS = ["windows", "icons", "cursor", "wallpaper", "taskbar", "topbar", "start-button", "start-menu",
+SLOTS = ["windows", "fonts", "icons", "cursor", "wallpaper", "taskbar", "topbar", "start-button", "start-menu",
          "control-center", "today", "clock", "files", "status"]
 
 # Panel items and the applet (uuid, instance) behind each. Layouts in module.json name items, never applets.
@@ -393,6 +393,9 @@ MARK_SWATCHES = {"orange": "#f9a825", "leaf": "#3fae6a", "sky": "#3d8fe0", "pink
 # The value of a colour option with "auto": the look picks it (from the light or dark half, the bar's colour, the
 # theme). Such an option names its tone (pale or deep) in "tone", as its default does not.
 AUTO = "auto"
+# A block's colour "none" (it draws no background of its own) and corners "pill" (round at the ends: as high as it is).
+NONE = "none"
+PILL = "pill"
 
 
 def light_colour(hexcolour):
@@ -431,13 +434,38 @@ def clock_format(c):
     return c.get("custom") or "%H:%M" if c["format"] == "custom" else c["format"]
 
 
+def takes(m, key, value, variant="light"):
+    """Whether module m has the option key and takes value as it is (clean() keeps it): what a style picked instead
+    of another keeps of what was set (CaramOS Looks, _pick_module)."""
+    o = next((x for x in m.get("options", []) if x["key"] == key), None)
+    return o is not None and clean(o, value, variant) == value
+
+
+def carried(mods, slot, before, mid, variant="light"):
+    """What a part's style picked instead of another keeps of its options (CaramOS Looks, _pick_module): those set
+    away from the old style's default, that the new one has too and takes as they are. A value at the old default
+    (active.json holds every option) is the old style's, not the person's: the Bảng ứng dụng's 5 columns would give
+    Launchpad 5 columns instead of its own 7."""
+    old = mods[slot].get(before.get("use"), {})
+    # the old defaults as they were: one that follows another option ("default_by": 1 column for a list) with it
+    drivers = {k for o in old.get("options", []) for k in o.get("default_by", {}) if k in before}
+    was = resolve(mods, {slot: {"use": old["id"], **{k: before[k] for k in drivers}}}, variant)[slot] if old else {}
+    if drivers:
+        was |= {k: resolve(mods, {slot: {"use": old["id"]}}, variant)[slot][k] for k in drivers}
+    return {k: v for k, v in before.items()
+            if k != "use" and (k not in was or v != was[k]) and takes(mods[slot][mid], k, v, variant)}
+
+
 def clean(o, value, variant):
     """The option's value, or its default when the value is missing or out of place."""
     default = by_variant(o["default"], variant)
+    value = by_variant(value, variant)  # a value of its own in each half (a look made from an old style: Dock's 64/52 %)
     if value is None:
         return default
     t = o["type"]
     try:
+        if t == "int" and o.get("pill") and value == PILL:
+            return PILL  # "Tròn hẳn": a block's corners as round as it is high
         if t == "int":
             v = int(value)
             v = max(o.get("min", v), min(o.get("max", v), v))
@@ -445,6 +473,9 @@ def clean(o, value, variant):
         if t == "switch":
             return value if isinstance(value, bool) else str(value).lower() in ("1", "true", "yes", "on")
         if t == "choice":
+            # "was": what a choice was before (the launcher's "Mở gần đây" was a switch: true is "show" now)
+            value = next((c["value"] for c in o["choices"] if any(value is w or (type(value) is type(w) and value == w)
+                                                                  for w in c.get("was", ()))), value)
             if isinstance(value, (int, float)) and not isinstance(value, bool):
                 value = json.dumps(value)  # --set cursor.size=48: the choices are words ("48"), the command line a number
             # "retired": values no longer offered that a look saved before still keeps (Ubuntu Sans, Phông chữ)
@@ -452,6 +483,8 @@ def clean(o, value, variant):
         if t == "color":
             if value == AUTO and o.get("auto"):
                 return AUTO
+            if value == NONE and o.get("none"):
+                return NONE  # "Không nền": a block that draws nothing of its own (the Dock's Start and tray)
             return value if re.fullmatch(r"#[0-9a-fA-F]{6}", str(value)) else default
         if t == "file":
             v = str(value)
@@ -481,8 +514,56 @@ def clean(o, value, variant):
     return default
 
 
+OFF = "off"  # a part switched off: what it had (resolve)
+
+
+def switched(mods):
+    """The one style of a part shown as a switch, on or off ("none" and one other: the top bar, Hôm nay); None."""
+    others = [mid for mid in mods if mid != "none"]
+    return others[0] if "none" in mods and len(others) == 1 else None
+
+
+def replaced(mods, slot, mid):
+    """(module, values) that took the place of a part's module no longer there ("replaces": the Start button's "Như
+    CaramOS" is the logo choice "Như CaramOS" of the one module since 17/12); None."""
+    return next(((x["id"], vals) for x in mods.get(slot, {}).values() for was, vals in x.get("replaces", {}).items()
+                 if was == mid), None)
+
+
+def moved(mods, slot):
+    """{option: the part it moved to} of a part's modules ("moved": the fonts of Cửa sổ went to Phông chữ, 17/12)."""
+    return {k: to for m in mods.get(slot, {}).values() for k, to in m.get("moved", {}).items()}
+
+
+def migrate(mods, chosen):
+    """chosen (a look's parts as an older CaramOS Looks saved them) with every option that moved to another part
+    ("moved") in that part: a look saved with Cửa sổ's "Phông chữ" keeps its font on the page Phông chữ. A value the
+    new part already has wins; the same dict when nothing moved."""
+    if not isinstance(chosen, dict) or not any(isinstance(want, dict) and (
+            set(want) & set(moved(mods, slot)) or replaced(mods, slot, want.get("use"))) for slot, want in chosen.items()):
+        return chosen
+    out = {slot: dict(want) if isinstance(want, dict) else want for slot, want in chosen.items()}
+    for slot, want in chosen.items():
+        if not isinstance(want, dict):
+            continue
+        took = replaced(mods, slot, want.get("use"))
+        if took:
+            out[slot] = {**took[1], **out[slot], "use": took[0]}
+        for key, to in moved(mods, slot).items():
+            if key in want:
+                value = out[slot].pop(key)
+                if not isinstance(out.get(to), dict):
+                    out[to] = {}
+                part = out[to]
+                part.setdefault("use", next(iter(mods[to])))
+                part.setdefault(key, value)
+    return out
+
+
 def resolve(mods, chosen, variant):
     """chosen: {slot: {"use": id, key: value}} -> the same with every slot filled and every option cleaned."""
+    clock = chosen.get("clock") if isinstance(chosen, dict) and isinstance(chosen.get("clock"), dict) else {}
+    chosen = migrate(mods, chosen)
     out = {}
     for slot in SLOTS:
         want = dict(chosen.get(slot, {}))
@@ -505,6 +586,19 @@ def resolve(mods, chosen, variant):
                 by = {k: v[out[slot][k]] for k, v in o["default_by"].items() if out[slot].get(k) in v}
                 if by:
                     out[slot][o["key"]] = clean({**o, "default": next(iter(by.values()))}, None, variant)
+        # Owner (17/12): a part switched off ("Không có": the top bar, Hôm nay) keeps what was set in "off" (active.json
+        # keeps it), back as it was when switched on again. A look without it ({"use": "none"}) as before.
+        off = want.get(OFF)
+        if mid == "none" and isinstance(off, dict) and off.get("use") in mods[slot] and off["use"] != "none":
+            out[slot][OFF] = resolve(mods, {slot: off}, variant)[slot]
+    # Owner (17/12): one "Ngày âm lịch" (Đồng hồ) for the bar. "Ngày" (the date pill) with it is "date-lunar", as
+    # every look and xfce4-caramos-plugin (it reads active.json) had it; a look saved with "date-lunar" and no "lunar"
+    # (from before) has it on, whatever its Hôm nay said.
+    c = out.get("clock", {})
+    if c.get("format") == "date":
+        if clock.get("format") == "date-lunar" and "lunar" not in clock:
+            c["lunar"] = True
+        c["format"] = "date-lunar" if c.get("lunar", True) else "date"
     # Cinnamon has one panel an edge: a taskbar on top ("Vị trí") takes the top bar's place. The top bar it took waits
     # in the top bar's "under" (active.json keeps it), back with the taskbar at the bottom.
     under = (chosen.get("topbar") or {}).get("under")
@@ -734,11 +828,10 @@ def status_icons_css(mods, sel):
     with it. The Windows bar keeps its right corner at 16 px whatever its icons (owner: "Cố định như trước"), so
     nothing here for it."""
     out = []
-    for side, m, o, _lay in bars(mods, sel):
-        zones = m.get("panel", {}).get("zones")
-        if not zones:
+    for side, m, o, lay in bars(mods, sel):
+        if not m.get("panel", {}).get("zones") and "blocks" not in m:
             continue
-        tray = panel_expr(zones, {k: v for k, v in o.items() if k != "use"})[2]
+        tray = panel_size(m, o, lay)[1][2]
         if tray != 16:
             out.append(f".panel-{side} .caramos-cc-panel-icon {{\n  icon-size: {tray}px;\n}}\n")
         if tray >= 20:
@@ -1113,21 +1206,28 @@ def bars(mods, sel):
     tbo = sel["taskbar"]
     top = mods["topbar"][sel["topbar"]["use"]]
     topo = sel["topbar"]
+    trash = tbo.get("apps_trash", tbo.get("trash", False))
     have = {"today": sel["today"]["use"] == "today",
-            "show-desktop": tbo.get("show_desktop", False),
+            "show-desktop": tbo.get("tray_show_desktop", tbo.get("show_desktop", False)),
             # the line between the apps and the trash; no apps ("Ứng dụng trên thanh" off), no line
-            "separator": tbo.get("trash", False) and tbo.get("tasks", True), "launchers": tbo.get("trash", False),
+            "separator": trash and tbo.get("tasks", True), "launchers": trash,
             "appname": topo.get("appname", False), "tasks": tbo.get("tasks", True)}
 
     def wanted(item):
         return have.get(item, True)
 
-    panels = [(tbo.get("position") or tb["layout"].get("panel", "bottom"), tb, tbo)]
+    panels = [(tbo.get("position") or tb.get("layout", {}).get("panel", "bottom"), tb, tbo)]
     if "layout" in top:
         panels.append(("top", top, topo))
     claimed = set()
     zones_of = {}
     for _, m, o in reversed(panels):           # the top bar claims its items first
+        if "blocks" in m:
+            lay = blocks_lay(o, wanted, claimed)
+            for z in lay.values():
+                claimed.update(z)
+            zones_of[m["slot"]] = lay
+            continue
         skip = {i for k, items in m.get("moves", {}).items() if not o.get(k, True) for i in items}
         lay = {z: [i for i in m["layout"].get(z, []) if wanted(i) and i not in claimed and i not in skip]
                for z in ("left", "center", "right")}
@@ -1182,17 +1282,218 @@ def bars(mods, sel):
     return [(side, m, o, zones_of[m["slot"]]) for side, m, o in panels]
 
 
+# ---------------------------------------------------------------- the taskbar in blocks
+
+# Owner (17/12): "đừng chọn kiểu kệ nữa tất cả là module mà… mỗi cái là 1 cục riêng, mỗi cái cài như nhau thôi". The
+# taskbar "blocks" (docs/superpowers/specs/2026-12-17-taskbar-blocks-design.md) is three blocks, Start, the apps and
+# the tray, each in a zone of the panel ("X_place"), each with the same options; the five styles before it are values
+# it starts from (blocks_from_style), no longer parts of their own.
+BLOCKS = ("start", "apps", "tray")
+# "Thứ tự trong Khay": the order of each style the tray had before ("caramos": the islands' and the shelf's, "windows":
+# Dải liền's, "mac": the Dock's, Unity's and the top bar's), and the two of "Thứ tự góc phải" (RIGHT_ORDERS).
+TRAY_ORDERS = {"caramos": ["tray", "printers", "notifications", "clock", "control-center", "help"],
+               "windows": ["tray", "printers", "control-center", "clock", "notifications", "help"],
+               "mac": ["tray", "printers", "notifications", "control-center", "clock", "help"],
+               **{k: [i for i in v if i != "show-desktop"] for k, v in RIGHT_ORDERS.items()}}
+
+
+def block_items(o, name):
+    """The items of a block, before what the look leaves out (bars(): no trash, the top bar's)."""
+    if name == "start":
+        return ["start"]
+    if name == "apps":
+        return ["tasks", "separator", "launchers"]  # the trash after a line, at the end of the apps (Dock, Unity)
+    tray = list(TRAY_ORDERS.get(o.get("tray_order"), TRAY_ORDERS["caramos"]))
+    return (["today"] if o.get("today_place") == "tray" else []) + tray + ["show-desktop"]
+
+
+def blocks_lay(o, wanted, claimed):
+    """{zone: items} of a taskbar in blocks (bars()). Each block goes to the zone of its "Chỗ trên thanh", blocks in
+    one zone side by side in the order Start, apps, tray. "Hôm nay" at the left end ("Đầu trái thanh") comes after a
+    Start block there, as the Windows bar had it with Start in its left corner."""
+    def keep(items):
+        return [i for i in items if wanted(i) and i not in claimed]
+    lay = {"left": [], "center": [], "right": []}
+    for name in BLOCKS:
+        lay[o.get(f"{name}_place", "left")] += keep(block_items(o, name))
+    if o.get("today_place") != "tray" and keep(["today"]):
+        left = lay["left"]
+        left.insert(1 if left[:1] == ["start"] else 0, "today")
+    if o.get("tray_clock") == "center" and any("clock" in z for z in lay.values()):
+        # "Đồng hồ ở giữa thanh": the clock alone in the middle; the blocks there go to the left, after what is there.
+        lay = {z: [i for i in items if i != "clock"] for z, items in lay.items()}
+        lay["left"] += lay["center"]
+        lay["center"] = ["clock"]
+    ws = o.get("workspaces", "none") if "workspaces" not in claimed else "none"  # one switcher, the top bar's
+    if ws == "after-start" and any("start" in z for z in lay.values()):
+        z = next(z for z in lay.values() if "start" in z)
+        z.insert(z.index("start") + 1, "workspaces")
+    elif ws == "after-start":
+        lay["left"].insert(0, "workspaces")
+    elif ws == "before-tray":
+        # Before the tray block's first item (what "Hôm nay" in the tray is not), as "Bên phải" had it.
+        z = next((z for z in lay.values() if "tray" in z), None)
+        if z is None:
+            lay["right"].insert(0, "workspaces")
+        else:
+            order = TRAY_ORDERS.get(o.get("tray_order"), TRAY_ORDERS["caramos"])
+            z.insert(next(n for n, i in enumerate(z) if i in order), "workspaces")
+    return lay
+
+
+def blocks_of(o, lay):
+    """{zone: [block names]} of a taskbar in blocks: the blocks with an item in each zone, in their order. The clock
+    alone in the middle is the tray's."""
+    out = {}
+    for z, items in lay.items():
+        here = set(items)
+        out[z] = [b for b in BLOCKS if here & set(block_items(o, b) + {"apps": ["workspaces"], "tray": ["today"]}.get(b, []))]
+        if items == ["clock"] and o.get("tray_clock") == "center":
+            out[z] = ["tray"]
+    return out
+
+
+def block_icon(o, names):
+    """(full-colour, symbolic) icon size of a zone that holds these blocks. The apps' size where they are; the tray's
+    fixed 18/16 (owner 17/12, #227: "Cố định như trước") until "Cỡ icon" of the tray is bigger than that."""
+    if not names:
+        return 16, 16
+    if "apps" in names or names[0] == "start":
+        icon = int(o.get("apps_icon" if "apps" in names else "start_icon", 32))
+        return icon, 20 if icon > 24 else 16
+    icon = int(o.get("tray_icon", 18))
+    return icon, 16 if icon <= 18 else icon - 2
+
+
+def panel_size(m, o, lay):
+    """(height, [6 zone icon sizes]) of a bar: Cinnamon's panels-height and panel-zone-icon-sizes (full-colour left,
+    middle, right, then symbolic). A taskbar in blocks: its biggest icon, "Khoảng cách tới biểu tượng" above and
+    below, "Cách mép màn hình" (both sides of a joined bar, the screen's side of blocks apart)."""
+    if "blocks" in m:
+        where = blocks_of(o, lay)
+        sizes = {z: block_icon(o, where[z]) for z in ("left", "center", "right")}
+        icon = max(s[0] for z, s in sizes.items() if where[z]) if any(where.values()) else 32
+        h = icon + 2 * int(o.get("pad", 8)) + (2 if o.get("joined") else 1) * int(o.get("float", 0))
+        return h, [sizes[z][0] for z in ("left", "center", "right")] + [sizes[z][1] for z in ("left", "center", "right")]
+    env = {k: v for k, v in o.items() if k != "use"}
+    h = panel_expr([m["panel"]["height"]], env)[0]
+    z = panel_expr(m["panel"]["zones"], env)
+    if o.get("clock_place") == "center" and lay["center"] == ["clock"] and len(z) == 6:
+        z[0], z[3] = z[1], z[4]  # the apps came to the left (bars()): their icon size with them
+    return h, z
+
+
+# The tray's order each style had: "Thứ tự góc phải: Như kiểu này" of each.
+STYLE_TRAY_ORDER = {"bar": "windows", "dock": "mac", "unity": "mac", "islands": "caramos", "shelf": "caramos"}
+WORKSPACES_PLACE = {"none": "none", "left": "after-start", "right": "before-tray"}
+
+
+def blocks_from_style(mods, use, options):
+    """A taskbar of one of the five styles before the blocks (bar, dock, islands, shelf, unity) and its options as
+    chosen (a look file's, a preset's: values left out take the style's defaults, light and dark both) -> the
+    options of "blocks" that lay it out the same (bars(): the same items in the same zones) and draw it alike. Two
+    differences, accepted in the design: Start in the right corner stands before the tray, not after it; Unity's trash
+    is at the end of the apps, not with the tray."""
+    m = mods["taskbar"][use]
+    o = {x["key"]: x["default"] for x in m.get("options", [])}
+    o.update({k: v for k, v in options.items() if k != "use"})
+    for x in m.get("options", []):  # "was" (resolve()): the Windows bar's "Khoảng cách tới biểu tượng"
+        if x.get("was") and x["key"] not in options:
+            try:
+                o[x["key"]] = int(Expr({**o, **{k: by_variant(v, "light") for k, v in o.items()}}).eval(x["was"]))
+            except Exception:
+                pass
+    style = o.get("style") if use == "shelf" else None
+    align = o.get("align", "center")
+    apps_place = "left" if use == "unity" or align == "left" else "center"
+    start = o.get("start_place", "left")
+    if use == "unity":
+        start = "left"
+    if start == "apps":
+        # Beside the apps; with no apps on the bar ("Ứng dụng trên thanh" off) it went to the left corner.
+        start = apps_place if o.get("tasks", True) is not False else "left"
+    icon = o.get("icon", 32)
+    out = {
+        "position": o.get("position", "left" if use == "unity" else "bottom"),
+        "autohide": o.get("autohide", "false"),
+        "fg": o.get("fg", AUTO),
+        "start_place": start, "apps_place": apps_place, "tray_place": "right",
+        "tasks": o.get("tasks", True),
+        "apps_gap": o.get("gap", 16),
+        "apps_active_color": o.get("active_color", AUTO),
+        "apps_mark_color": o.get("mark_color", AUTO),
+        "apps_labels": bool(o.get("labels", False)),
+        "apps_trash": bool(o.get("trash", False)),
+        "apps_indicator": o.get("indicator", "pill"),
+        "apps_tile": bool(o.get("tile", False)) if use == "unity" else False,
+        "apps_icon": icon,
+        "workspaces": WORKSPACES_PLACE.get(o.get("workspaces_place", "none"), "none"),
+        "workspaces_style": o.get("workspaces", "dots"),
+        "tray_split": o.get("right_split", "one"),
+        "tray_order": STYLE_TRAY_ORDER[use] if o.get("right_order", "caramos") == "caramos" else o["right_order"],
+        "tray_clock": "center" if o.get("clock_place") == "center" else "here",
+        "today_place": "tray" if use == "bar" and align == "left" else "left",
+        "tray_show_desktop": bool(o.get("show_desktop", False)),
+        "tray_pill_color": o.get("pill_color", AUTO),
+    }
+    none = {f"{b}_color": NONE for b in BLOCKS}
+    if use == "bar":
+        out.update(none, joined=True, bar_color=o["color"], bar_transparency=o["transparency"],
+                   bar_radius=o["radius"], float=o["float"], bar_glass=o["glass"], pad=o["pad"],
+                   start_icon=24 if start != apps_place else icon, tray_icon=16, apps_radius=6, tray_radius=6)
+    elif use == "dock":
+        out.update(none, joined=False, apps_color=o["color"], apps_transparency=o["transparency"],
+                   apps_radius=o["radius"], apps_glass=o["glass"], float=o["float"], pad=9, start_icon=icon,
+                   tray_icon=18)
+    elif use == "unity":
+        out.update(none, joined=True, bar_color=o["color"], bar_transparency=o["transparency"],
+                   bar_glass=o["glass"], pad=8, start_icon=icon, tray_icon=18, apps_indicator=o["indicator"])
+    elif use == "islands" or style == "islands":
+        # Three islands (the shelf's "3 đảo": Start is the round khế, no island round it).
+        colour = o["color"]
+        if colour == AUTO:
+            colour = {v: by_variant(m.get("vars", {}), v).get("ISLAND", "#f7f3e9") for v in ("light", "dark")}
+        islands = ("apps", "tray") if use == "shelf" else BLOCKS
+        out.update(none, joined=False, pad=8, start_icon=icon, float=0,
+                   tray_icon=max(18, int(icon) - 14))
+        for b in islands:
+            out.update({f"{b}_color": colour, f"{b}_transparency": o["transparency"], f"{b}_radius": PILL,
+                        f"{b}_border": o.get("border", "auto")})
+            if o.get("border") == "custom":
+                out[f"{b}_border_color"] = o["border_color"]
+        if use == "islands":
+            out["apps_indicator"] = "none"  # the theme's own marks (Cinnamon-Delight)
+    else:
+        # "Kệ liền": one shelf, the tray's date and status as pills on it.
+        out.update(none, joined=True, bar_color=o["color"], bar_transparency=o["transparency"],
+                   bar_radius=o["radius"], float=o["float"], bar_border=o.get("border", "auto"), pad=8,
+                   start_icon=24, tray_icon=max(18, int(icon) - 14))
+        if o.get("border") == "custom":
+            out["bar_border_color"] = o["border_color"]
+    return out
+
+
+def blocks_look(mods, chosen):
+    """A look's modules with a taskbar of a style before the blocks made "blocks" (blocks_from_style). "Hôm nay"
+    stays on only where the taskbar showed it (Dải liền): the other styles had no place for it, though Ngày giờ said
+    "Có", so the bar keeps what it showed and the page says what it shows."""
+    tb = chosen.get("taskbar")
+    if not isinstance(tb, dict) or tb.get("use") not in mods["taskbar"] or "blocks" in mods["taskbar"][tb["use"]]:
+        return chosen
+    out = dict(chosen)
+    out["taskbar"] = {"use": "blocks", **blocks_from_style(mods, tb["use"], tb)}
+    if tb["use"] != "bar" and isinstance(out.get("today"), dict) and out["today"].get("use") == "today":
+        out["today"] = {**out["today"], "use": "none"}
+    return out
+
+
 def layout(mods, sel):
     applets, heights, hide, zones, enabled = [], [], [], [], []
     for n, (side, m, o, lay) in enumerate(bars(mods, sel), start=1):
         enabled.append(f"{n}:0:{side}")
-        env = {k: v for k, v in o.items() if k != "use"}
-        h = panel_expr([m["panel"]["height"]], env)[0]
+        h, z = panel_size(m, o, lay)
         heights.append(f"{n}:{h}")
         hide.append(f"{n}:{o.get('autohide', 'false')}")
-        z = panel_expr(m["panel"]["zones"], env)
-        if o.get("clock_place") == "center" and lay["center"] == ["clock"] and len(z) == 6:
-            z[0], z[3] = z[1], z[4]  # the apps came to the left (bars()): their icon size with them
         zones.append((n, *z))
         for z, items in lay.items():
             for order, item in enumerate(items):
@@ -1251,8 +1552,8 @@ def start_logo(mods, sel, variant):
     sb = sel["start-button"]
     opt = next(o for o in mods["start-button"]["khe"]["options"] if o["key"] == "icon")
     c = next((c for c in opt["choices"] if c["value"] == sb["icon"]), {})
-    if c.get("custom"):
-        own = own_logo()
+    if c.get("custom") or c.get("value") == "caramos":  # "Như CaramOS" is the account's own: never asked for here
+        own = own_logo() if c.get("custom") else None
         if own:
             return own, False
         c = next(c for c in opt["choices"] if c["value"] == opt["default"])
@@ -1363,7 +1664,7 @@ def xfce_clock(sel):
     c = sel["clock"]
     if c["format"] in ("caramos", "date-lunar") or "clock-1" not in plugin_features():
         return None
-    fmt_ = clock_time(clock_format(c), c.get("hours", "24"), c.get("seconds", False))
+    fmt_ = clock_time({"date": "%-d/%-m"}.get(c["format"], clock_format(c)), c.get("hours", "24"), c.get("seconds", False))
     return {"clock-format": ("string", fmt_ if words.TIME_LANG == "vi" else fmt_.replace(" thg %m", " %b")),
             "clock-seconds": ("bool", bool(c.get("seconds", False))), "clock-lunar": ("string", "none")}
 
@@ -1374,10 +1675,27 @@ def xfce_off(x, have=None):
     return v is False or (isinstance(v, str) and v not in (plugin_features() if have is None else have))
 
 
+def module_options(m):
+    """A module's options as CaramOS Looks shows them: a shared one the module cannot do ("cannot": the Start menus'
+    "Số cột" on the Windows 11 Start) with "cannot": the module's name, greyed out with it; the choices it cannot do
+    ("cannot_choices") left out. Owner (17/12): nothing silently ineffective."""
+    no, hide = set(m.get("cannot", [])), m.get("cannot_choices", {})
+    out = []
+    for o in m.get("options", []):
+        if o["key"] in hide:
+            o = {**o, "choices": [c for c in o["choices"] if c["value"] not in hide[o["key"]]]}
+        out.append({**o, "cannot": m["name"]} if o["key"] in no else o)
+    return out
+
+
 def not_applying(o, chosen):
     """An option's "applies" ({option: [values]}: "Bo góc" only for "Một dải nổi") that the part's chosen options do
-    not meet: {option: [values]}, {} when it applies. CaramOS Looks greys such an option out (it changes nothing)."""
-    return {k: v for k, v in o.get("applies", {}).items() if chosen.get(k) not in v}
+    not meet: {option: [values]}, {} when it applies. CaramOS Looks greys such an option out (it changes nothing).
+    "applies_not" ({option: [values]}: "Cỡ" of the Start button not with the logo "Như CaramOS") the same the other
+    way: those it does not apply with, under the key ("not", option)."""
+    out = {k: v for k, v in o.get("applies", {}).items() if chosen.get(k) not in v}
+    out |= {("not", k): v for k, v in o.get("applies_not", {}).items() if chosen.get(k) in v}
+    return out
 
 
 def xfce_options(m, o, variant="light"):
@@ -1430,7 +1748,6 @@ def xfce_layout(mods, sel, pins=None):
     panels = []
     for side, m, o, lay in bars(mods, sel):
         o = xfce_options(m, o)
-        env = {k: v for k, v in o.items() if k != "use"}
         own = []
         if o.get("labels") and side != "left" and any("tasks" in items for items in lay.values()):
             quick = xfce_quick(pins)
@@ -1476,10 +1793,12 @@ def xfce_layout(mods, sel, pins=None):
                 return [i for i, _, _ in own if i == XFCE_TODAY]
             return [XFCE_ITEMS[item]] if item in XFCE_ITEMS else []
         ids = {z: list(dict.fromkeys(i for item in items for i in plugins_of(item))) for z, items in lay.items()}
-        base = {"slot": m["slot"], "module": m["id"], "size": panel_expr([m["panel"]["height"]], env)[0],
-                "icon": int(o.get("icon", 16)), "autohide": XFCE_HIDE[str(o.get("autohide", "false"))],
+        size, zones = panel_size(m, o, lay)
+        base = {"slot": m["slot"], "module": m["id"], "size": size,
+                "icon": int(o.get("icon", o.get("apps_icon", 16))),
+                "autohide": XFCE_HIDE[str(o.get("autohide", "false"))],
                 # the tray's icons as Cinnamon's on the same bar: its right zone's symbolic size (zones[5])
-                "tray": panel_expr(m["panel"]["zones"], env)[5] if m["panel"].get("zones") else 16,
+                "tray": zones[5] if m.get("panel", {}).get("zones") or "blocks" in m else 16,
                 "vertical": side == "left", **({"own": own} if own else {})}
         kind = xfce_part(m, o, "panel", "bar")
         paint = xfce_part(m, o, "background", "clear")
@@ -1540,12 +1859,13 @@ def xfce_center_clock(sel):
     a panel. Xfce's clock otherwise: the time only, "Ngày và âm lịch" the date without the lunar one, which it
     has not (the time is in the status pill then)."""
     c = sel["clock"]
-    fmt_ = {"caramos": CLOCK_CARAMOS[words.TIME_LANG], "date-lunar": "%-d/%-m"}.get(c["format"], clock_format(c))
+    fmt_ = {"caramos": CLOCK_CARAMOS[words.TIME_LANG], "date-lunar": "%-d/%-m", "date": "%-d/%-m"}.get(
+        c["format"], clock_format(c))
     fmt_ = clock_time(fmt_, c.get("hours", "24"), c.get("seconds", False))
     if words.TIME_LANG != "vi":
         fmt_ = fmt_.replace(" thg %m", " %b")
     if "clock-2" in plugin_features():
-        if c["format"] == "date-lunar" and "status-2" not in plugin_features():
+        if c["format"] in ("date-lunar", "date") and "status-2" not in plugin_features():
             # caramos-clock takes the time out of the status pill: it comes here (with status-2 it stays there,
             # xfce_status_time, and the date with the lunar one is here alone, as on Cinnamon)
             fmt_ = clock_time("%H:%M  %-d/%-m", c.get("hours", "24"), c.get("seconds", False))
@@ -1560,7 +1880,7 @@ def xfce_status_time(mods, sel):
     """The Control Center's "status-time" (status-2) for the look: "keep" while caramos-clock in the middle of the bar is
     "Ngày và âm lịch", so the time stays in the status pill and the middle clock has the date and the lunar one, as on
     Cinnamon. None otherwise: the plugin's own (it takes the time out while caramos-clock is on a panel)."""
-    if sel["clock"]["format"] != "date-lunar" or not {"clock-2", "status-2"} <= set(plugin_features()):
+    if sel["clock"]["format"] not in ("date-lunar", "date") or not {"clock-2", "status-2"} <= set(plugin_features()):
         return None
     centred = any("clock" in lay["center"] for _, _, _, lay in bars(mods, sel))
     return "keep" if centred else None
@@ -1581,9 +1901,9 @@ CLOCK_CARAMOS = {"vi": "%A %H:%M, %-d tháng %-m", "en": "%A %H:%M, %-d %B"}
 
 
 def font_pick(sel):
-    """The look's "Phông chữ" and "Cỡ chữ" (Cửa sổ, Nâng cao): {"family", "size"}, or None when both are "Như trong cài
+    """The look's "Phông chữ" and "Cỡ chữ" (page Phông chữ): {"family", "size"}, or None when both are "Như trong cài
     đặt": the account's own font stays, as the pointer size (a look never undoes bigger text someone needs)."""
-    w = sel["windows"]
+    w = sel["fonts"]
     pick = {"family": w.get("font", "system"), "size": w.get("font_size", "system")}
     pick = {k: v for k, v in pick.items() if v != "system"}
     return pick or None
@@ -1630,16 +1950,26 @@ def start_label(sel):
     return {"start": tr("Bắt đầu"), "apps": tr("Ứng dụng")}.get(sel["start-button"].get("label", "none"))
 
 
+# The Start menus' "Cỡ biểu tượng" (small, normal, large; shared since 17/12) on the launcher, by its view: the sizes
+# launcher-1 takes. Pixel sizes a look saved before ("retired") are as they were.
+LN_ICON = {"grid": {"small": 32, "normal": 48, "large": 64}, "list": {"small": 16, "normal": 24, "large": 32}}
+LN_COLUMNS = (1, 8)  # what launcher.js and launcher-1 take; "Số cột" goes to 9 for Launchpad
+
+
 def launcher_options(sel):
-    """{launcher-1 property: value} of the launcher's options that are not at their default; {} for another menu."""
+    """{launcher-1 property: value} of the launcher's options that are not at their default; {} for another menu.
+    "system" (Mặc định của menu) is the launcher's own: a grid, normal size, "Mở gần đây" shown."""
     sm = sel["start-menu"]
     if sm["use"] != "launcher":
         return {}
-    icon = sm.get("icon_size", "auto")
-    out = {"view": sm.get("view", "grid"), "columns": int(sm.get("columns", 5)),
-           "icon-size": None if icon == "auto" else 0 if icon == "none" else int(icon),
-           "place": sm.get("place", "corner"), "size": sm.get("size", "normal"),
-           "show-recent": bool(sm.get("recent", True)),
+    view = "list" if sm.get("view") == "list" else "grid"
+    icon = sm.get("icon_size", "system")
+    icon = None if icon in ("system", "auto") else 0 if icon == "none" else LN_ICON[view][icon] if icon in \
+        LN_ICON[view] else int(icon)
+    out = {"view": view, "columns": max(LN_COLUMNS[0], min(LN_COLUMNS[1], int(sm.get("columns", 5)))),
+           "icon-size": icon, "place": sm.get("place", "corner"),
+           "size": "normal" if sm.get("size", "system") == "system" else sm["size"],
+           "show-recent": sm.get("recent", "system") != "hide",
            "groups": "flat" if sm.get("flat") else sm.get("groups", "folders"),
            "opacity": 100 - int(sm.get("transparency", 0))}
     # A list: its columns always, as many as picked (1 unless picked, module.json's default_by): launcher-1's plugin
@@ -1678,7 +2008,8 @@ def launchpad_options(sel):
     sm = sel["start-menu"]
     if sm["use"] != "launchpad":
         return {}
-    out = {"columns": int(sm.get("columns", 7)), "rows": int(sm.get("rows", 5)),
+    # "Số cột" (1 to 9, shared by the Start menus since 17/12): Launchpad takes 5 to 9 (XFCE_PAD_COLUMNS)
+    out = {"columns": max(5, int(sm.get("columns", 7))), "rows": int(sm.get("rows", 5)),
            "groups": "flat" if sm.get("flat") else "folders"}
     return {k: v for k, v in out.items() if v != LP_DEFAULTS[k]}
 
@@ -1982,6 +2313,8 @@ def files_look(sel):
 # "Menu CaramOS" (Cinnamenu on Cinnamon, Whisker on Xfce): its options picked, "system" (Như trong cài đặt) and "flat"
 # off leave the account's own menu settings (apply.set_menu_options, xfce.set_menu_options).
 CM_OPTIONS = ("view", "icon_size", "size", "recent", "flat")
+CM_VALUES = {"view": ("grid", "list"), "icon_size": ("small", "normal", "large"), "size": ("small", "normal", "large"),
+             "recent": ("show", "hide"), "flat": (True,)}
 
 
 def cinnamenu_options(sel):
@@ -1989,7 +2322,9 @@ def cinnamenu_options(sel):
     m = sel["start-menu"]
     if m["use"] != "cinnamenu":
         return {}
-    return {k: m[k] for k in CM_OPTIONS if m.get(k, "system") not in ("system", False)}
+    # Only values Cinnamenu has: one it cannot do (the launcher's "Không có" icons or 32 px, carried over when the menu
+    # changed) leaves its own setting.
+    return {k: m[k] for k in CM_OPTIONS if m.get(k, "system") in CM_VALUES[k]}
 
 
 # "Menu CaramOS" on Xfce with launcher-3 (2.16.0): caramos-launcher set out like Cinnamenu, a column of groups with
@@ -2011,7 +2346,7 @@ def cinnamenu_xfce(sel):
     if view == "list":
         out["view"] = "list"
         del out["columns"]  # a list: one column (launcher-3)
-    if m.get("icon_size", "system") != "system":
+    if m.get("icon_size", "system") in XFCE_CM_ICON[view]:
         out["icon-size"] = XFCE_CM_ICON[view][m["icon_size"]]
     if m.get("size", "system") != "system":
         out["size"] = m["size"]
@@ -2025,9 +2360,24 @@ def cinnamenu_xfce(sel):
 TODAY_DEFAULTS = {"lunar": True, "weekday": "full", "moon": True}
 
 
+def today_lunar(sel):
+    """Whether Hôm nay shows the lunar date: "Ngày âm lịch" (Đồng hồ) on, and not in the clock already ("Ngày")."""
+    c = sel["clock"]
+    return bool(c.get("lunar", True)) and c["format"] != "date-lunar"
+
+
+def lunar_unused(sel):
+    """Why "Ngày âm lịch" (Đồng hồ) changes nothing now, None while it does: it shows in Hôm nay, or by the date
+    ("Ngày"); with neither there is no place for it, and CaramOS Looks greys it out."""
+    if sel["today"]["use"] != "none" or sel["clock"]["format"] in ("date", "date-lunar"):
+        return None
+    return tr("Chỉ dùng khi bật Hôm nay hoặc chọn Cách hiện: Ngày")
+
+
 def today_options(sel):
-    """"Hôm nay": its options not at their default (apply.today_options), {} for none."""
-    t = sel["today"]
+    """"Hôm nay": its options not at their default (apply.today_options), {} for none. Its lunar date follows
+    "Ngày âm lịch" (today_lunar)."""
+    t = {**sel["today"], "lunar": today_lunar(sel)} if sel["today"]["use"] != "none" else sel["today"]
     return {k: t[k] for k, v in TODAY_DEFAULTS.items() if k in t and t[k] != v}
 
 
@@ -2189,7 +2539,7 @@ def build_look(mods, sel, variant, orig, pins):
     menu = {k: orig["menu"].get(k) for k in apply.MENU_KEYS}
     sb = sel["start-button"]
     look["spin"] = menu.get("menu-icon") == CARAMOS_LOGO  # "Như CaramOS": the person's own logo, if it is CaramOS's
-    if sb["use"] == "khe":
+    if sb["icon"] != "caramos":  # "Như CaramOS": the account's own logo, as it is
         logo, look["spin"] = start_logo(mods, sel, variant)
         # Owner (17/12): "lệch size ở giữa". With the apps (start_place "apps", as on Windows 11) the Start button is
         # one of them: as big as their icons ("Cỡ biểu tượng"), not its own "Cỡ".
@@ -2237,7 +2587,7 @@ def build_look(mods, sel, variant, orig, pins):
     # Center takes the look's (cc["accent"]) itself. CaramOS's own look gives back the one from before (apply.GS).
     fmt_ = clock_format(sel["clock"])
     look["cal-lunar"] = fmt_ == "date-lunar"  # the date pill: the date here, the lunar day from apply.cal_copy
-    if fmt_ == "date-lunar":
+    if fmt_ in ("date-lunar", "date"):  # "Ngày", with "Ngày âm lịch" or without
         fmt_ = "%d/%m"
     hours, seconds = sel["clock"].get("hours", "24"), sel["clock"].get("seconds", False)
     if fmt_ == "caramos":
@@ -2255,10 +2605,11 @@ def build_look(mods, sel, variant, orig, pins):
     look.update(scrollbars_look(sel))
     look.update(hot_corner_look(sel))
     look.update(lock_screen_look(sel))
-    if w.get("mono_font", "system") != "system":
-        look["mono-font"] = w["mono_font"]
-    if w["title"] != "caramos":
-        look["wm-font"] = w["title"]
+    f = sel["fonts"]
+    if f.get("mono_font", "system") != "system":
+        look["mono-font"] = f["mono_font"]
+    if f["title"] != "caramos":
+        look["wm-font"] = f["title"]
     if w["shadow"] != "caramos":
         look["shadows"] = apply.shadow_table(*SHADOWS[w["shadow"]])
     elif "shadows" in orig:  # none before the desktop starts (apply.LIVE): Muffin's own then
@@ -2404,6 +2755,9 @@ def with_variant(mods, look, variant):
     under = (new.get("modules") or {}).get("topbar", {}).get("under")
     if isinstance(under, dict):
         parts.append(("topbar", under))  # the top bar a taskbar on top took: in the new tone when it comes back
+    for slot, chosen in list(parts):
+        if isinstance(chosen.get(OFF), dict):
+            parts.append((slot, chosen[OFF]))  # a part switched off: in the new tone when switched on
     for slot, chosen in parts:
         m = mods.get(slot, {}).get(chosen.get("use"))
         for o in (m or {}).get("options", []):
@@ -2485,6 +2839,7 @@ def set_option(slot, key, value):
     mods, variant = load_modules(), a.get("variant", "light")
     if slot not in SLOTS:
         return None
+    slot = moved(mods, slot).get(key, slot)  # set windows.font_size=12, from before Phông chữ had a page of its own
     sel = resolve(mods, a.get("modules") or {}, variant)
     opt = next((o for o in mods[slot][sel[slot]["use"]].get("options", []) if o["key"] == key), None)
     if opt is not None and opt["type"] == "choice" and not isinstance(value, str):
@@ -2692,15 +3047,15 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
             "icons": mods["icons"][sel["icons"]["use"]]["set"][variant],
             "cursor": apply.own_cursor(mods["cursor"][sel["cursor"]["use"]]["set"]), "cursor-size": cursor_size(sel),
             **({"font": font_pick(sel)} if font_pick(sel) else {}),
-            "buttons": w["buttons"], "title": None if w["title"] == "caramos" else w["title"],
+            "buttons": w["buttons"], "title": None if sel["fonts"]["title"] == "caramos" else sel["fonts"]["title"],
             **({"title-buttons": w["title_buttons"]} if w.get("title_buttons", "all") != "all" else {}),
-            **({"mono-font": w["mono_font"]} if w.get("mono_font", "system") != "system" else {}),
+            **({"mono-font": sel["fonts"]["mono_font"]} if sel["fonts"].get("mono_font", "system") != "system" else {}),
             **desktop_look(sel), **scrollbars_look(sel), **status_look(sel), **frame_look(mods, sel, variant),
             "shadow": None if w["shadow"] == "caramos" else w["shadow"], "dark": variant == "dark",
             "own-theme": own_set(variant == "dark")["theme"],
             "css": css, "islands": variant if xfce_part(tb, sel["taskbar"], "panel", "bar") == "islands" else None,
             "bg": str(pic) if pic else None,
-            "logo": str(start_logo(mods, sel, variant)[0]) if sb["use"] == "khe" else None,  # Whisker: never turns
+            "logo": str(start_logo(mods, sel, variant)[0]) if sb["icon"] != "caramos" else None,  # Whisker: never turns
             "view": XFCE_CM_VIEW.get(cinnamenu_options(sel).get("view"), XFCE_VIEW.get(sel["start-menu"]["use"])),
             # the Start button: caramos-launcher for the CaramOS launcher, and for Launchpad with launchpad-1; Whisker
             "launcher": sel["start-menu"]["use"] == "launcher" or bool(launchpad_xfce(sel, None)
@@ -2811,6 +3166,9 @@ def export_look(look, path):
     topbar = (data.get("modules") or {}).get("topbar")
     if isinstance(topbar, dict):
         topbar.pop("under", None)  # the top bar a taskbar on top took: of this computer's past, not of the look
+    for part in (data.get("modules") or {}).values():
+        if isinstance(part, dict):
+            part.pop(OFF, None)  # what a part switched off had: of this computer's past too
     wallpaper = (data.get("modules") or {}).get("wallpaper")
     if isinstance(wallpaper, dict) and str(wallpaper.get("file", "")).startswith("/"):
         # A picture of the user's own ("Ảnh khác…"): its path is in their home. Opened, the file has its look's.
@@ -2868,7 +3226,7 @@ def read_look_json(raw, mods):
     base = json.loads(json.dumps(load_preset(preset or CLASSIC)["modules"]))
     dropped = []
     unknown = [str(k)[:40] for k in data if k not in LOOK_FILE_FIELDS]
-    given = data.get("modules") if isinstance(data.get("modules"), dict) else {}
+    given = migrate(mods, data.get("modules") if isinstance(data.get("modules"), dict) else {})
     for slot, chosen in given.items():
         if slot not in SLOTS or not isinstance(chosen, dict) or chosen.get("use") not in mods[slot]:
             dropped.append(str(slot)[:40])
@@ -3383,19 +3741,18 @@ def without_missing_sets(mods, sel, variant):
     for slot in parts:
         if slot == "wallpaper":
             out["wallpaper"] = {**out["wallpaper"], "file": "caramos", "dark_file": ""}
-        elif slot == "fonts":  # the window style stays; a font not downloaded yet is the account's own meanwhile
+        elif slot == "fonts":  # a font not downloaded yet is the account's own meanwhile
             for key, k in download.font_sets(mods, sel).items():
                 if not download.here(k):
-                    out["windows"][key] = "system"
+                    out["fonts"][key] = "system"
         else:
             out[slot] = {**out[slot], "use": own[slot]["use"]}  # options of the same name stay (window buttons)
-    parts = [*parts, "windows"] if "fonts" in parts else parts
     return resolve(mods, out, variant), [s for s in SLOTS if s in parts]
 
 
 # The parts a look picked with no network waits for (missing_parts()), as CaramOS Looks and the chooser name them.
-MISSING_NAMES = {"windows": tr("theme cửa sổ"), "icons": tr("bộ icon"), "cursor": tr("con trỏ chuột"),
-                 "wallpaper": tr("hình nền")}
+MISSING_NAMES = {"windows": tr("theme cửa sổ"), "fonts": tr("phông chữ"), "icons": tr("bộ biểu tượng"),
+                 "cursor": tr("con trỏ chuột"), "wallpaper": tr("hình nền")}
 
 
 def missing_names(parts):

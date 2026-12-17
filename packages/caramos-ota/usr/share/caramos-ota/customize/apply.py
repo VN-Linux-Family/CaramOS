@@ -1410,6 +1410,13 @@ CAL_APPLET = [
                 `${GLib.markup_escape_text(label_string, -1)}  <span ${mark}>${l.day}/${l.month}${vi ? ' âm' : ''}</span>`);
         }
 """),
+    ("        this._calendar.setDate(new Date(), true);\n",
+     """        // CaramOS Looks: the month grid is drawn again only when the day changed since it was drawn (or another day
+        // is selected): drawing its 42 days with their lunar dates holds Cinnamon for about 100 ms on a 2016 laptop.
+        let today = new Date().toDateString();
+        this._calendar.setDate(new Date(), this._caramosGridDay !== today);
+        this._caramosGridDay = today;
+"""),
 ]
 CAL_CALENDAR = [("' color: #d1493f;'", "' color: #e8930c;'")]
 

@@ -189,7 +189,13 @@
       "max": 40,
       "step": 5,
       "unit": "%",
-      "advanced": true
+      "advanced": true,
+      "applies": {
+        "battery_low": [
+          "orange",
+          "red"
+        ]
+      }
     },
     {
       "key": "notify_count",
@@ -203,8 +209,8 @@
         {
           "value": "system",
           "label": {
-            "vi": "Như CaramOS",
-            "en": "As in CaramOS"
+            "vi": "Như trong cài đặt",
+            "en": "As in the settings"
           }
         },
         {

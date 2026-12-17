@@ -18,8 +18,11 @@
     "windows": {
       "use": "fluent",
       "buttons": "right",
-      "title": "Be Vietnam Pro 9.5",
       "shadow": "medium"
+    },
+    "fonts": {
+      "use": "fonts",
+      "title": "Be Vietnam Pro 9.5"
     },
     "icons": {
       "use": "fluent"

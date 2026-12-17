@@ -7,7 +7,7 @@
     "en": "Unity launcher"
   },
   "description": {
-    "vi": "Thanh dọc bên trái, icon trên ô nền, mũi tên báo ứng dụng đang mở, như Ubuntu thời Unity",
+    "vi": "Thanh dọc bên trái, biểu tượng trên ô nền, mũi tên báo ứng dụng đang mở, như Ubuntu thời Unity",
     "en": "A vertical bar on the left, icons on tiles, arrows mark open apps, as in Ubuntu's Unity days"
   },
   "layout": {
@@ -160,7 +160,7 @@
       "key": "gap",
       "type": "int",
       "label": {
-        "vi": "Khoảng cách giữa icon",
+        "vi": "Khoảng cách giữa biểu tượng",
         "en": "Space between icons"
       },
       "default": 10,

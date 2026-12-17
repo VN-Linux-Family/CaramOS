@@ -38,12 +38,18 @@
       "key": "view",
       "type": "choice",
       "label": {
-        "vi": "Kiểu bảng",
+        "vi": "Kiểu menu",
         "en": "Layout"
       },
-      "default": "grid",
-      "xfce": "launcher-1",
+      "default": "system",
       "choices": [
+        {
+          "value": "system",
+          "label": {
+            "vi": "Mặc định của menu",
+            "en": "The menu's own"
+          }
+        },
         {
           "value": "grid",
           "label": {
@@ -58,7 +64,8 @@
             "en": "List"
           }
         }
-      ]
+      ],
+      "xfce": "launcher-1"
     },
     {
       "key": "columns",
@@ -68,14 +75,14 @@
         "en": "Columns"
       },
       "default": 5,
+      "min": 1,
+      "max": 9,
+      "xfce": "launcher-1",
       "default_by": {
         "view": {
           "list": 1
         }
-      },
-      "min": 1,
-      "max": 8,
-      "xfce": "launcher-1"
+      }
     },
     {
       "key": "icon_size",
@@ -84,14 +91,34 @@
         "vi": "Cỡ biểu tượng",
         "en": "Icon size"
       },
-      "default": "auto",
-      "xfce": "launcher-1",
+      "default": "system",
       "choices": [
         {
-          "value": "auto",
+          "value": "system",
           "label": {
-            "vi": "Theo kiểu bảng",
-            "en": "As the layout has it"
+            "vi": "Mặc định của menu",
+            "en": "The menu's own"
+          }
+        },
+        {
+          "value": "small",
+          "label": {
+            "vi": "Nhỏ",
+            "en": "Small"
+          }
+        },
+        {
+          "value": "normal",
+          "label": {
+            "vi": "Vừa",
+            "en": "Normal"
+          }
+        },
+        {
+          "value": "large",
+          "label": {
+            "vi": "Lớn",
+            "en": "Large"
           }
         },
         {
@@ -100,43 +127,109 @@
             "vi": "Không có (chỉ ở Danh sách)",
             "en": "None (List only)"
           }
-        },
+        }
+      ],
+      "retired": [
+        "auto",
+        "16",
+        "24",
+        "32",
+        "48",
+        "64"
+      ],
+      "xfce": "launcher-1"
+    },
+    {
+      "key": "size",
+      "type": "choice",
+      "label": {
+        "vi": "Cỡ menu",
+        "en": "Menu size"
+      },
+      "default": "system",
+      "choices": [
         {
-          "value": "16",
+          "value": "system",
           "label": {
-            "vi": "16 px",
-            "en": "16 px"
+            "vi": "Mặc định của menu",
+            "en": "The menu's own"
           }
         },
         {
-          "value": "24",
+          "value": "small",
           "label": {
-            "vi": "24 px",
-            "en": "24 px"
+            "vi": "Nhỏ",
+            "en": "Small"
           }
         },
         {
-          "value": "32",
+          "value": "normal",
           "label": {
-            "vi": "32 px",
-            "en": "32 px"
+            "vi": "Vừa",
+            "en": "Normal"
           }
         },
         {
-          "value": "48",
+          "value": "large",
           "label": {
-            "vi": "48 px",
-            "en": "48 px"
-          }
-        },
-        {
-          "value": "64",
-          "label": {
-            "vi": "64 px",
-            "en": "64 px"
+            "vi": "Lớn",
+            "en": "Large"
           }
         }
-      ]
+      ],
+      "xfce": "launcher-1"
+    },
+    {
+      "key": "recent",
+      "type": "choice",
+      "label": {
+        "vi": "Ứng dụng mở gần đây",
+        "en": "Recently opened apps"
+      },
+      "default": "system",
+      "choices": [
+        {
+          "value": "system",
+          "label": {
+            "vi": "Mặc định của menu",
+            "en": "The menu's own"
+          }
+        },
+        {
+          "value": "show",
+          "label": {
+            "vi": "Hiện",
+            "en": "Shown"
+          },
+          "was": [
+            true
+          ]
+        },
+        {
+          "value": "hide",
+          "label": {
+            "vi": "Ẩn",
+            "en": "Hidden"
+          },
+          "was": [
+            false
+          ]
+        }
+      ],
+      "xfce": "launcher-1"
+    },
+    {
+      "key": "transparency",
+      "type": "int",
+      "label": {
+        "vi": "Độ trong suốt",
+        "en": "Transparency"
+      },
+      "default": 0,
+      "min": 0,
+      "max": 40,
+      "unit": "%",
+      "xfce": "launcher-1"
     },
     {
       "key": "place",
@@ -165,49 +258,6 @@
       ]
     },
     {
-      "key": "size",
-      "type": "choice",
-      "label": {
-        "vi": "Cỡ bảng",
-        "en": "Size"
-      },
-      "default": "normal",
-      "xfce": "launcher-1",
-      "choices": [
-        {
-          "value": "small",
-          "label": {
-            "vi": "Nhỏ",
-            "en": "Small"
-          }
-        },
-        {
-          "value": "normal",
-          "label": {
-            "vi": "Vừa",
-            "en": "Normal"
-          }
-        },
-        {
-          "value": "large",
-          "label": {
-            "vi": "Lớn",
-            "en": "Large"
-          }
-        }
-      ]
-    },
-    {
-      "key": "recent",
-      "type": "switch",
-      "label": {
-        "vi": "Hàng \"Mở gần đây\"",
-        "en": "\"Recently opened\" row"
-      },
-      "default": true,
-      "xfce": "launcher-1"
-    },
-    {
       "key": "groups",
       "type": "choice",
       "label": {
@@ -232,19 +282,6 @@
           }
         }
       ]
-    },
-    {
-      "key": "transparency",
-      "type": "int",
-      "label": {
-        "vi": "Độ trong suốt",
-        "en": "Transparency"
-      },
-      "default": 0,
-      "min": 0,
-      "max": 40,
-      "unit": "%",
-      "xfce": "launcher-1"
     },
     {
       "key": "select",

@@ -16,15 +16,6 @@
   "css": "style.css",
   "options": [
     {
-      "key": "lunar",
-      "type": "switch",
-      "label": {
-        "vi": "Ngày âm lịch",
-        "en": "Lunar date"
-      },
-      "default": true
-    },
-    {
       "key": "moon",
       "type": "switch",
       "label": {
@@ -64,6 +55,9 @@
       ]
     }
   ],
+  "moved": {
+    "lunar": "clock"
+  },
   "xfce": {
     "css": "xfce.css"
   }

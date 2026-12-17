@@ -28,7 +28,7 @@
         "en": "Columns"
       },
       "default": 7,
-      "min": 5,
+      "min": 1,
       "max": 9,
       "xfce": "launchpad-1"
     },
@@ -45,6 +45,186 @@
       "xfce": "launchpad-1"
     },
     {
+      "key": "view",
+      "type": "choice",
+      "label": {
+        "vi": "Kiểu menu",
+        "en": "Layout"
+      },
+      "default": "system",
+      "choices": [
+        {
+          "value": "system",
+          "label": {
+            "vi": "Mặc định của menu",
+            "en": "The menu's own"
+          }
+        },
+        {
+          "value": "grid",
+          "label": {
+            "vi": "Lưới biểu tượng",
+            "en": "Icon grid"
+          }
+        },
+        {
+          "value": "list",
+          "label": {
+            "vi": "Danh sách",
+            "en": "List"
+          }
+        }
+      ],
+      "xfce": "launchpad-1"
+    },
+    {
+      "key": "icon_size",
+      "type": "choice",
+      "label": {
+        "vi": "Cỡ biểu tượng",
+        "en": "Icon size"
+      },
+      "default": "system",
+      "choices": [
+        {
+          "value": "system",
+          "label": {
+            "vi": "Mặc định của menu",
+            "en": "The menu's own"
+          }
+        },
+        {
+          "value": "small",
+          "label": {
+            "vi": "Nhỏ",
+            "en": "Small"
+          }
+        },
+        {
+          "value": "normal",
+          "label": {
+            "vi": "Vừa",
+            "en": "Normal"
+          }
+        },
+        {
+          "value": "large",
+          "label": {
+            "vi": "Lớn",
+            "en": "Large"
+          }
+        },
+        {
+          "value": "none",
+          "label": {
+            "vi": "Không có (chỉ ở Danh sách)",
+            "en": "None (List only)"
+          }
+        }
+      ],
+      "retired": [
+        "auto",
+        "16",
+        "24",
+        "32",
+        "48",
+        "64"
+      ],
+      "xfce": "launchpad-1"
+    },
+    {
+      "key": "size",
+      "type": "choice",
+      "label": {
+        "vi": "Cỡ menu",
+        "en": "Menu size"
+      },
+      "default": "system",
+      "choices": [
+        {
+          "value": "system",
+          "label": {
+            "vi": "Mặc định của menu",
+            "en": "The menu's own"
+          }
+        },
+        {
+          "value": "small",
+          "label": {
+            "vi": "Nhỏ",
+            "en": "Small"
+          }
+        },
+        {
+          "value": "normal",
+          "label": {
+            "vi": "Vừa",
+            "en": "Normal"
+          }
+        },
+        {
+          "value": "large",
+          "label": {
+            "vi": "Lớn",
+            "en": "Large"
+          }
+        }
+      ],
+      "xfce": "launchpad-1"
+    },
+    {
+      "key": "recent",
+      "type": "choice",
+      "label": {
+        "vi": "Ứng dụng mở gần đây",
+        "en": "Recently opened apps"
+      },
+      "default": "system",
+      "choices": [
+        {
+          "value": "system",
+          "label": {
+            "vi": "Mặc định của menu",
+            "en": "The menu's own"
+          }
+        },
+        {
+          "value": "show",
+          "label": {
+            "vi": "Hiện",
+            "en": "Shown"
+          },
+          "was": [
+            true
+          ]
+        },
+        {
+          "value": "hide",
+          "label": {
+            "vi": "Ẩn",
+            "en": "Hidden"
+          },
+          "was": [
+            false
+          ]
+        }
+      ],
+      "xfce": "launchpad-1"
+    },
+    {
+      "key": "transparency",
+      "type": "int",
+      "label": {
+        "vi": "Độ trong suốt",
+        "en": "Transparency"
+      },
+      "default": 0,
+      "min": 0,
+      "max": 40,
+      "unit": "%",
+      "xfce": "launchpad-1"
+    },
+    {
       "key": "flat",
       "type": "switch",
       "label": {
@@ -55,5 +235,12 @@
       "advanced": true,
       "xfce": "launchpad-1"
     }
+  ],
+  "cannot": [
+    "view",
+    "icon_size",
+    "size",
+    "recent",
+    "transparency"
   ]
 }

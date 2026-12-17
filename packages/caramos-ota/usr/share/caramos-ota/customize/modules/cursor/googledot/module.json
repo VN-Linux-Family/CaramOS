@@ -17,7 +17,6 @@
         "en": "Pointer size"
       },
       "default": "mouse",
-      "advanced": true,
       "choices": [
         {
           "value": "mouse",

@@ -1309,6 +1309,9 @@ def write_panels(panels, dock, start=None):
                 put(PANEL, f"{at}/background-style", "uint", 1)
                 put(PANEL, f"{at}/background-rgba", "double", [round(float(v), 4) for v in p["background"]])
             put(PANEL, f"{at}/plugin-ids", "int", p["plugins"])
+            if TRAY in p["plugins"]:
+                # Owner (17/12): the tray's icons were 20 px (CaramOS Xfce's own), Cinnamon's 16 on the same bar
+                put(PANEL, f"/plugins/plugin-{TRAY}/icon-size", "uint", p.get("tray", 16))
         if restart and start:
             put_start(start)
         if restart:
@@ -1406,6 +1409,7 @@ def csd_shadow(w):
 
 
 CARAMOS_PANELS = {1: [1], 2: [2], 3: [3, 5, 6, 15]}  # CaramOS Xfce's xfce4-panel.xml
+TRAY = 3  # the systray plugin, as engine.XFCE_ITEMS["tray"]
 PANELS_MARK = STATE / "xfce-panels"  # a look wrote the panels: CaramOS's own look puts CaramOS's back
 
 
@@ -1431,6 +1435,7 @@ def caramos_panels(pins=None, start=None):
     try:
         dark = get(PANEL, "/panels/dark-mode")
         reset(PANEL, "/panels", recursive=True)
+        reset(PANEL, f"/plugins/plugin-{TRAY}/icon-size")  # the tray's icons as CaramOS has them (put by write_panels)
         if dark is not None:
             put(PANEL, "/panels/dark-mode", "bool", dark == "true")
         for i in seps:

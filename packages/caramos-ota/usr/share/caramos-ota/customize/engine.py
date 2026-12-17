@@ -249,6 +249,47 @@ OWN_WALLPAPER_DIRS = ("/usr/share/backgrounds/caramos", "/usr/share/backgrounds/
 OWN_DAY = ("03-sage-mist-2k.jpg", "default.png")
 OWN_NIGHT = "02-indigo-night-2k.jpg"
 
+# Owner (17/12): the Hình nền page lacked the system's pictures, "mất 5 hình của caramos, mất bộ hình nền việt nam mỗi
+# ngày". CaramOS's own five, as System Settings > Backgrounds shows them, each with its tone, light or dark: the page's
+# light picture offers the light ones, its dark one the dark ones (Terracotta Cutout is mid-grey, in light).
+OS_WALLPAPERS = (("01-paper-dawn-2k.jpg", "light"), ("02-indigo-night-2k.jpg", "dark"), ("03-sage-mist-2k.jpg", "light"),
+                 ("04-terracotta-cutout-2k.jpg", "light"), ("05-glass-aurora-2k.jpg", "dark"))
+# "Việt Nam mỗi ngày" (caramos-daily-wallpaper): a photo of Vietnam a day, saved in this folder, named from the day
+# ("2026-12-17 Tên ảnh (Ảnh: …).jpg"). The look keeps DAILY and shows the newest photo there each time it is applied;
+# the daily service changes a wallpaper of that folder to each new day's photo by itself.
+DAILY = "daily"
+DAILY_DIR = HOME / ".local/share/caramos/wallpapers" / "Việt Nam mỗi ngày"
+
+
+def os_wallpapers():
+    """[(path, tone)] of CaramOS's own pictures that are on this computer."""
+    out = []
+    for name, tone in OS_WALLPAPERS:
+        path = next((pathlib.Path(d) / name for d in OWN_WALLPAPER_DIRS if (pathlib.Path(d) / name).is_file()), None)
+        if path:
+            out.append((path, tone))
+    return out
+
+
+def daily_picture():
+    """The newest photo of "Việt Nam mỗi ngày", None before the first one came."""
+    try:
+        photos = sorted(f for f in DAILY_DIR.iterdir() if f.suffix.lower() in OWN_PICTURE and not f.name.startswith("."))
+    except OSError:
+        return None
+    return photos[-1] if photos else None
+
+
+def picture_tone(value):
+    """"light", "dark" or None (both) for a picture of the Hình nền page: the looks' own by their names ("Sóng sáng",
+    "Sóng tối"), CaramOS's own by OS_WALLPAPERS."""
+    stem = pathlib.Path(str(value)).stem
+    if "/" not in str(value):
+        if stem.startswith("Hoa khế to"):  # big flowers on a white ground, with no tone in their names
+            return "light"
+        return "light" if stem.endswith(" sáng") else "dark" if stem.endswith(" tối") else None
+    return next((tone for name, tone in OS_WALLPAPERS if pathlib.Path(value).name == name), None)
+
 
 def own_wallpaper_in(path, dark):
     """CaramOS's own wallpaper in light or dark as Control Center swaps it; any other picture as it is."""
@@ -278,6 +319,9 @@ def for_mode(sel, variant):
     dark = str(wp.get("dark_file") or "")
     if not (variant != "dark" or not dark or (dark.startswith("/") and not own_picture(dark))):
         sel = {**sel, "wallpaper": {**wp, "file": dark}}
+    if sel.get("wallpaper", {}).get("file") == DAILY:  # today's photo; CaramOS's own before the first one came
+        photo = daily_picture()
+        sel = {**sel, "wallpaper": {**sel["wallpaper"], "file": str(photo) if photo else "caramos"}}
     colour = solid_colour(sel.get("wallpaper", {}).get("file"))
     if colour:
         import wallimg
@@ -827,7 +871,11 @@ def xfce_dock_marks(mods, sel, variant, panels):
     """{"active", "open": (the drawing of docklike's mark, its width)} when the look draws them (a strip off the screen's edge
     holds the dock), else None."""
     made = xfce_strips(mods, sel, variant, panels)
-    if not any(made[n]["inset"] and XFCE_ITEMS["tasks"] in panels[n]["plugins"] for n in made):
+
+    def held(n):  # the bar's plugins, and those of its middle in a panel of its own over it (xfce_layout)
+        return panels[n]["plugins"] + [i for p in panels if p["slot"] == panels[n]["slot"] and p.get("struts") is False
+                                       for i in p["plugins"]]
+    if not any(made[n]["inset"] and XFCE_ITEMS["tasks"] in held(n) for n in made):
         return None
     import wallimg
     palette = mods["windows"][sel["windows"]["use"]]["palette"][variant]
@@ -1430,6 +1478,8 @@ def xfce_layout(mods, sel, pins=None):
         ids = {z: list(dict.fromkeys(i for item in items for i in plugins_of(item))) for z, items in lay.items()}
         base = {"slot": m["slot"], "module": m["id"], "size": panel_expr([m["panel"]["height"]], env)[0],
                 "icon": int(o.get("icon", 16)), "autohide": XFCE_HIDE[str(o.get("autohide", "false"))],
+                # the tray's icons as Cinnamon's on the same bar: its right zone's symbolic size (zones[5])
+                "tray": panel_expr(m["panel"]["zones"], env)[5] if m["panel"].get("zones") else 16,
                 "vertical": side == "left", **({"own": own} if own else {})}
         kind = xfce_part(m, o, "panel", "bar")
         paint = xfce_part(m, o, "background", "clear")
@@ -1459,21 +1509,24 @@ def xfce_layout(mods, sel, pins=None):
             panels.append({**base, "position": {"bottom": 10, "top": 9}.get(side, XFCE_EDGES[side]), "length": 1,
                            "plugins": ids["left"] + ids["center"] + ids["right"]})
         else:
-            # Expanding separators push the zones apart; with one on each side the middle zone sits near the middle
-            # (xfce4-panel has no centred zone: it is off by half the difference of the two sides' widths).
-            # The clock in the middle (clock_place) is a see-through panel of its own over the bar, in the middle of
-            # its edge: in the bar it would sit off the middle as the zones do.
-            middle = ids["center"] == [XFCE_CLOCK] and side in ("bottom", "top")
+            # xfce4-panel has no centred zone: with expanding separators the middle zone is off by half the
+            # difference of the two sides' widths (owner 17/12: the CaramOS look's apps sat 120 px left of the middle,
+            # the islands' did not). So the middle zone (the apps, or the clock of clock_place) is a see-through panel
+            # of its own over the bar, in the middle of its edge, as the islands have it.
+            # Not the window names' list (labels): it takes the room there is, a panel as long as its items would
+            # squeeze it.
+            middle = bool(ids["center"]) and side in ("bottom", "top") and XFCE_TASKLIST not in ids["center"]
             plugins = list(ids["left"])
             for z in ("center", "right") if not middle else ("right",):
                 if ids[z]:
                     plugins += [next(seps)] + ids[z]
             panels.append({**base, "position": XFCE_EDGES[side], "length": 100, "plugins": plugins})
             if middle:
-                panels.append({**base, "position": {"bottom": 10, "top": 9}[side], "length": 1, "plugins": [XFCE_CLOCK],
-                               "background": [0.0, 0.0, 0.0, 0.0], "fill": [0.0, 0.0, 0.0, 0.0], "struts": False,
-                               "own": [x for x in own if x[0] == XFCE_CLOCK]})
-                panels[-2]["own"] = [x for x in own if x[0] != XFCE_CLOCK]
+                here = [x for x in own if x[0] in ids["center"]]
+                panels.append({**base, "position": {"bottom": 10, "top": 9}[side], "length": 1,
+                               "plugins": ids["center"], "background": [0.0, 0.0, 0.0, 0.0],
+                               "fill": [0.0, 0.0, 0.0, 0.0], "struts": False, **({"own": here} if here else {})})
+                panels[-2]["own"] = [x for x in own if x[0] not in ids["center"]]
                 if not panels[-2]["own"]:
                     del panels[-2]["own"]
     return panels

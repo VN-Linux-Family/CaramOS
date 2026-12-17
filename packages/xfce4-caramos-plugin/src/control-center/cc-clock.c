@@ -26,6 +26,7 @@ enum
   PROP_LUNAR,
   PROP_SECONDS,
   PROP_BOLD,
+  PROP_LAST,
   N_PROPS
 };
 static GParamSpec *props[N_PROPS];
@@ -146,6 +147,18 @@ cc_clock_update (CcClock *clock)
     }
 }
 
+/* clock-last: the clock first or last in the box it shares with the status icons (cc-control-center.c packs it
+ * first). Only when the setting changes: a box reordered lays out again, and the clock updates every minute. */
+static void
+place (CcClock *clock)
+{
+  GtkWidget *parent = gtk_widget_get_parent (GTK_WIDGET (clock));
+
+  if (GTK_IS_BOX (parent))
+    gtk_box_reorder_child (GTK_BOX (parent), GTK_WIDGET (clock),
+                           g_value_get_boolean (&clock->settings[PROP_LAST]) ? -1 : 0);
+}
+
 static void
 reset_setting (GObject *object, guint prop)
 {
@@ -153,6 +166,8 @@ reset_setting (GObject *object, guint prop)
 
   g_value_reset (&clock->settings[prop]);
   g_param_value_set_default (props[prop], &clock->settings[prop]);
+  if (prop == PROP_LAST)
+    place (clock);
   cc_clock_update (clock);
 }
 
@@ -167,6 +182,8 @@ cc_clock_set_property (GObject *object, guint prop, const GValue *value, GParamS
       return;
     }
   g_value_copy (value, g_value_reset (&clock->settings[prop]));
+  if (prop == PROP_LAST)
+    place (clock);
   if (clock->constructed) /* not while g_object_new sets the defaults */
     cc_clock_update (clock);
 }
@@ -345,6 +362,7 @@ cc_clock_class_init (CcClockClass *klass)
   props[PROP_LUNAR] = g_param_spec_string (CC_CLOCK_LUNAR, NULL, NULL, CC_CLOCK_LUNAR_WORDS[0], flags);
   props[PROP_SECONDS] = g_param_spec_boolean (CC_CLOCK_SECONDS, NULL, NULL, FALSE, flags);
   props[PROP_BOLD] = g_param_spec_boolean (CC_CLOCK_BOLD, NULL, NULL, TRUE, flags);
+  props[PROP_LAST] = g_param_spec_boolean (CC_CLOCK_LAST, NULL, NULL, FALSE, flags);
   g_object_class_install_properties (object_class, N_PROPS, props);
 }
 

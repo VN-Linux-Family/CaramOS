@@ -1330,6 +1330,17 @@ body_status_settings (void)
   stop_bus ();
 }
 
+/* Where child is among container's children, -1 when not there. */
+static int
+child_index (GtkWidget *container, GtkWidget *child)
+{
+  GList *children = gtk_container_get_children (GTK_CONTAINER (container));
+  int at = g_list_index (children, child);
+
+  g_list_free (children);
+  return at;
+}
+
 /* clock-1: clock-seconds changes the beat in the same button; clock-lunar adds the lunar label. */
 static void
 body_clock_settings (void)
@@ -1403,6 +1414,14 @@ body_clock_settings (void)
     gtk_style_context_remove_provider_for_screen (gdk_screen_get_default (), GTK_STYLE_PROVIDER (theme));
     g_object_unref (theme);
   }
+
+  /* clock-last: the clock after the status icons ("net sound 23:59", as Cinnamon's Windows bar), first again when
+   * removed. */
+  g_assert_cmpint (child_index (box, clock), ==, 0);
+  status_set ("clock-last", "bool", "true");
+  g_assert_true (WAIT (child_index (box, clock) == 1));
+  status_remove ("clock-last");
+  g_assert_true (WAIT (child_index (box, clock) == 0));
 
   gtk_widget_destroy (window);
   pump (300);

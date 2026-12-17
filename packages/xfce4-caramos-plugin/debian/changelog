@@ -4,6 +4,10 @@ xfce4-caramos-plugin (2.20.0) UNRELEASED; urgency=medium
     own class, caramos-cc-date, and is bold only at the fallback priority,
     so the theme and CaramOS Looks' CSS decide its weight (Cinnamon's
     pill is not bold). The classic clock is unchanged.
+  * Clock (clock-last): clock-last = true packs the Control Center's
+    clock after its status icons, as Cinnamon draws the Windows bar and
+    the top bar of the Dock and of Unity ("net sound 23:59"); false (the
+    default) keeps it first, as today. CaramOS Looks sets it.
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Wed, 16 Dec 2026 23:10:00 +0700
 

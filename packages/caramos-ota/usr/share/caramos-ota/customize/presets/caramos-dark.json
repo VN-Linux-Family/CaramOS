@@ -33,7 +33,13 @@
       "use": "bibata"
     },
     "taskbar": {
-      "use": "shelf"
+      "use": "blocks",
+      "joined": true,
+      "start_icon": 24,
+      "apps_color": "none",
+      "apps_radius": 12,
+      "apps_active_color": "#2b322d",
+      "apps_mark_color": "#f9a825"
     },
     "topbar": {
       "use": "none"

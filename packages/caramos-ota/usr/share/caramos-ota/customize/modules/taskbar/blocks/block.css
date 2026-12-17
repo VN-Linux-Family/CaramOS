@@ -1,0 +1,39 @@
+/* --- @Z@: @LEAD@ (block.css) --- */
+/*@if COLOR != 'none'@*/
+.panel-@POS@ .panel@Z@ {
+/*@if GLASS != 'none'@*/
+  background-color: transparent;
+  border-width: 0;
+  border-image: url("file://@ASSETS@/island-@ZONE@.svg") @{ min(R, ICON // 2 + INNER) + 2 }@ @{ min(R, ICON // 2 + INNER) + 2 }@ @{ min(R, ICON // 2 + INNER) + 2 }@ @{ min(R, ICON // 2 + INNER) + 2 }@;
+/*@else@*/
+  background-color: @{ rgba(COLOR, ALPHA) }@;
+/*@if LINEC != 'none'@*/
+  box-shadow: inset 0 0 0 1px @LINEC@;
+/*@end@*/
+/*@end@*/
+  border-radius: @R@px;
+/*@if VERT@*/
+  margin-left: @{ OUTER }@px;
+  margin-right: @INNER@px;
+  padding: 4px 0;
+/*@else@*/
+  margin-top: @{ INNER if POS == 'bottom' else OUTER }@px;
+  margin-bottom: @{ OUTER if POS == 'bottom' else INNER }@px;
+  padding: 0 @{ 8 if LEAD == 'apps' else 4 }@px;
+/*@end@*/
+  spacing: 0;
+}
+/*@end@*/
+#panel.panel-@POS@ #panel@Z@,
+.panel-@POS@ .panel@Z@ .applet-box,
+.panel-@POS@ .panel@Z@ .applet-label,
+.panel-@POS@ .panel@Z@ .applet-icon,
+.panel-@POS@ .panel@Z@ .system-status-icon,
+.panel-@POS@ .panel@Z@ .applet-box:hover,
+.panel-@POS@ .panel@Z@ .applet-box:checked,
+.panel-@POS@ .panel@Z@ .applet-box:hover .applet-label,
+.panel-@POS@ .panel@Z@ .applet-box:checked .applet-label,
+.panel-@POS@ .panel@Z@ .applet-box:hover .applet-icon,
+.panel-@POS@ .panel@Z@ .applet-box:checked .applet-icon {
+  color: @INK@;
+}

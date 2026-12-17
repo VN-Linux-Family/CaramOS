@@ -39,6 +39,15 @@
         "en": "Blur the picture"
       },
       "default": "none",
+      "applies_not_all": {
+        "file": [
+          "solid:*"
+        ],
+        "dark_file": [
+          "",
+          "solid:*"
+        ]
+      },
       "choices": [
         {
           "value": "none",
@@ -71,6 +80,15 @@
         "en": "Darken the picture"
       },
       "default": 0,
+      "applies_not_all": {
+        "file": [
+          "solid:*"
+        ],
+        "dark_file": [
+          "",
+          "solid:*"
+        ]
+      },
       "min": 0,
       "max": 60,
       "step": 10,
@@ -84,6 +102,15 @@
         "en": "Change the picture from its folder"
       },
       "default": "off",
+      "applies_not_all": {
+        "file": [
+          "solid:*"
+        ],
+        "dark_file": [
+          "",
+          "solid:*"
+        ]
+      },
       "choices": [
         {
           "value": "off",
@@ -130,6 +157,15 @@
         "en": "Picture position"
       },
       "default": "system",
+      "applies_not_all": {
+        "file": [
+          "solid:*"
+        ],
+        "dark_file": [
+          "",
+          "solid:*"
+        ]
+      },
       "choices": [
         {
           "value": "system",

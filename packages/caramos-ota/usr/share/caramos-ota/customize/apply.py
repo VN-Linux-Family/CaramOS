@@ -2012,7 +2012,15 @@ def write_setting(applet, key, value):
     d[key]["value"] = value
     f.write_text(json.dumps(d, indent=4, ensure_ascii=False))
     trace(f"setting {uuid} {key}")
-    dbus("updateSetting", "(ssss)", (uuid, instance, key, json.dumps(value)))
+    from gi.repository import GLib
+    try:
+        dbus("updateSetting", "(ssss)", (uuid, instance, key, json.dumps(value)))
+    except GLib.Error as e:
+        # VM (18/12): the date pill's copy gone, the calendar reloaded, and the setting reached the instance just taken
+        # off (Cinnamon keeps its settings): it threw, the look stopped half way, the bar had no clock. The value is in
+        # the file: reloaded, the applet reads it from there.
+        trace(f"setting {uuid} {key}: {e.message}; reloading it")
+        dbus("ReloadXlet", "(ss)", (uuid, "APPLET"))
     return True
 
 

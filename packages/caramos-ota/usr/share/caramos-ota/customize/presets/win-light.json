@@ -31,7 +31,22 @@
       "use": "fluent"
     },
     "taskbar": {
-      "use": "bar"
+      "use": "blocks",
+      "joined": true,
+      "bar_color": "#f3f3f3",
+      "bar_transparency": 6,
+      "bar_border": "hairline",
+      "pad": 12,
+      "start_place": "center",
+      "start_icon": 24,
+      "apps_color": "none",
+      "apps_radius": 6,
+      "apps_icon": 24,
+      "tray_radius": 6,
+      "tray_icon": 16,
+      "tray_pill_color": "none",
+      "tray_show_desktop": true,
+      "tray_order": "windows"
     },
     "topbar": {
       "use": "none"

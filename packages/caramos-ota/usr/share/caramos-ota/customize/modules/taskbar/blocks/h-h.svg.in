@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="@{ apps_icon + apps_gap }@" height="@T@">
+/*@if apps_tile@*/
+  <rect x="@{ apps_gap // 2 - 2 }@" y="@{ 2 if POS == 'bottom' else 7 }@" width="@{ apps_icon + 4 }@" height="@{ T - 9 }@" rx="@{ min(PLATE_R, round((apps_icon + 4) * 0.2)) }@" fill="@APPS_INK@" fill-opacity="0.08" stroke="@APPS_INK@" stroke-opacity="0.12"/>
+/*@end@*/
+/*@if PLATES@*/
+  <rect x="@{ apps_gap // 2 - 4 }@" y="@{ 0 if POS == 'bottom' else 5 }@" width="@{ apps_icon + 8 }@" height="@{ T - 5 }@" rx="@{ min(PLATE_R, (T - 5) // 2) }@" fill="@HOVER@"/>
+/*@end@*/
+</svg>

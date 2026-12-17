@@ -21,7 +21,13 @@
       "use": "bibata"
     },
     "taskbar": {
-      "use": "islands"
+      "use": "blocks",
+      "start_color": "auto",
+      "start_radius": "pill",
+      "apps_indicator": "dot",
+      "tray_color": "auto",
+      "tray_pill_color": "none",
+      "tray_show_desktop": true
     },
     "topbar": {
       "use": "none"

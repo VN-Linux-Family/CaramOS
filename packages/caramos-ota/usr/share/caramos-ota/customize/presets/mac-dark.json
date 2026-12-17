@@ -31,7 +31,22 @@
       "use": "mactahoe"
     },
     "taskbar": {
-      "use": "dock"
+      "use": "blocks",
+      "float": 6,
+      "pad": 9,
+      "autohide": "intel",
+      "start_icon": 60,
+      "apps_color": "#262827",
+      "apps_transparency": 52,
+      "apps_radius": 24,
+      "apps_icon": 60,
+      "apps_glass": "soft",
+      "apps_indicator": "dot",
+      "apps_trash": true,
+      "apps_active_color": "none",
+      "tray_radius": 6,
+      "tray_pill_color": "none",
+      "tray_order": "mac"
     },
     "topbar": {
       "use": "menubar"

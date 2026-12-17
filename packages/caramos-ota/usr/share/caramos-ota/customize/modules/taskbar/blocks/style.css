@@ -1,0 +1,222 @@
+/* Taskbar in blocks (docs/superpowers/specs/2026-12-17-taskbar-blocks-design.md): the bar as a whole. Each block
+   (Start, the apps, the tray) is drawn by block.css, once for each zone of the panel that holds one (engine.compose):
+   blocks sharing a zone share its background, the first one's (Start, the apps, the tray), and every box of a zone
+   carries the ink that reads on it (the tray takes its icons' colour from the panel it first lived in, and the themes
+   give a hovered applet a colour of its own). Owner (17/12): "mỗi cái là 1 cục riêng, mỗi cái cài như nhau thôi". */
+
+/* Nothing of the theme's own: CaramOS's themes draw the classic islands on these boxes, the other themes a bar. */
+#panel.panel-@POS@,
+.panel-@POS@ .panelLeft,
+.panel-@POS@ .panelCenter,
+.panel-@POS@ .panelRight,
+.panel-@POS@ .grouped-window-list-box,
+.panel-@POS@ .panelLeft .applet-box,
+.panel-@POS@ .panelRight .applet-box {
+  background-color: transparent;
+  background-gradient-direction: none;
+  background-image: none;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+#panel.panel-@POS@ {
+  -caramos-tip-gap: 6px;  /* an icon's name over its middle, 6 px from the bar (the extension reads it) */
+}
+
+/*@if joined and STRIP@*/
+/* "Liền một thanh", off the screen's edges or in glass: the bar is a picture (strip.svg: its fill, its line, a soft
+   shadow, the glass), cut in nine so it stretches to any width; a see-through border of "Cách mép màn hình" keeps it
+   off the edges and the icons inside it. */
+#panel.panel-@POS@ {
+  border: @float@px solid transparent;
+  border-image: url("file://@ASSETS@/strip.svg") @{ float + max(bar_radius, 2) }@ @{ float + max(bar_radius, 2) }@ @{ float + max(bar_radius, 2) }@ @{ float + max(bar_radius, 2) }@;
+}
+/*@end@*/
+/*@if joined and not STRIP@*/
+/* "Liền một thanh": one bar along the edge, its line on the side of the screen's middle. */
+#panel.panel-@POS@ {
+  background-color: @{ rgba(BAR, BALPHA) }@;
+/*@if POS == 'bottom'@*/
+  border-radius: @bar_radius@px @bar_radius@px 0 0;
+/*@end@*/
+/*@if POS == 'top'@*/
+  border-radius: 0 0 @bar_radius@px @bar_radius@px;
+/*@end@*/
+/*@if BLINE != 'none' and POS == 'bottom'@*/
+  border-top: 1px solid @BLINE@;
+/*@end@*/
+/*@if BLINE != 'none' and POS == 'top'@*/
+  border-bottom: 1px solid @BLINE@;
+/*@end@*/
+/*@if BLINE != 'none' and POS == 'left'@*/
+  border-right: 1px solid @BLINE@;
+/*@end@*/
+}
+/*@end@*/
+
+/* The apps. The taskbar's copy makes a button the icon and -caramos-gap wide ("Khoảng cách giữa biểu tượng",
+   apply.GWL_GAP) and -caramos-tile high, so the plates and marks (h-*.svg, v-*.svg) fit inside it. */
+/*@if not VERT@*/
+.panel-@POS@ .grouped-window-list-box {
+  -caramos-tile: @T@px;
+}
+/*@end@*/
+.panel-@POS@ .grouped-window-list-item-box {
+  border: none;
+  border-width: 0;
+  border-radius: 0;
+  margin: 0;
+/*@if not VERT@*/
+  -caramos-gap: @apps_gap@px;
+/*@end@*/
+  background-color: transparent;
+  background-gradient-direction: none;
+  background-image: url("file://@ASSETS@/@{ 'v' if VERT else 'h' }@-n.svg");
+  box-shadow: none;
+/*@if VERT@*/
+  padding: @{ apps_gap // 2 }@px 0;
+/*@end@*/
+}
+.panel-@POS@ .grouped-window-list-item-box:hover {
+  background-color: transparent;
+  background-image: url("file://@ASSETS@/@{ 'v' if VERT else 'h' }@-h.svg");
+  transition-duration: 0;
+}
+.panel-@POS@ .grouped-window-list-item-box:active {
+  background-color: transparent;
+  background-image: url("file://@ASSETS@/@{ 'v' if VERT else 'h' }@-r.svg");
+}
+.panel-@POS@ .grouped-window-list-item-box:active:hover {
+  background-image: url("file://@ASSETS@/@{ 'v' if VERT else 'h' }@-rh.svg");
+}
+.panel-@POS@ .grouped-window-list-item-box:focus {
+  background-color: transparent;
+  background-image: url("file://@ASSETS@/@{ 'v' if VERT else 'h' }@-f.svg");
+}
+.panel-@POS@ .grouped-window-list-item-box:focus:hover {
+  background-image: url("file://@ASSETS@/@{ 'v' if VERT else 'h' }@-fh.svg");
+}
+.panel-@POS@ .caramos-running-dot {
+  width: 0;
+  height: 0;
+}
+/*@if apps_labels@*/
+/* "Hiện tên cửa sổ": the window's name after its icon, as in Windows 7 and 10 (the taskbar's own label, cut at
+   150 px a button). */
+.panel-@POS@ .grouped-window-list-button-label {
+  padding-left: 6px;
+}
+/*@end@*/
+/*@if apps_trash@*/
+/* "Thùng rác ở cuối": the trash after a thin line, as on the Dock. */
+.panel-@POS@ .applet-separator {
+  padding: @{ (apps_icon // 4 + 1) if not VERT else 6 }@px @{ 6 if not VERT else (apps_icon // 4 + 1) }@px;
+}
+.panel-@POS@ .applet-separator-line {
+  width: 1px;
+  background: @{ rgba('#000000', 0.16) if light(APPS_REF) else rgba('#ffffff', 0.22) }@;
+}
+.panel-@POS@ .launcher,
+.panel-@POS@ .panel-launchers .launcher {
+/*@if VERT@*/
+  padding: @{ apps_gap // 2 }@px 0;
+/*@else@*/
+  padding: 0 @{ apps_gap // 2 - 2 }@px;
+/*@end@*/
+  border-radius: @{ min(PLATE_R, 14) }@px;
+}
+.panel-@POS@ .launcher:hover {
+  background-color: @{ HOVER if PLATES else 'transparent' }@;
+  box-shadow: none;
+}
+/*@end@*/
+
+/* The tray: its applets, and the date and status pills (their applets add .caramos-pill). */
+.panel-@POS@ .applet-box {
+  border-radius: @{ min(TRAY_R, 16) }@px;
+}
+.panel-@POS@ .applet-box:hover,
+.panel-@POS@ .applet-box:checked,
+.panel-@POS@ .systray .applet-box:hover,
+.panel-@POS@ .systray .applet-box:checked {
+  background-color: @HOVER@;
+  background-image: none;
+  border-radius: @{ min(TRAY_R, 16) }@px;
+  box-shadow: none;
+}
+/*@if not VERT@*/
+.panel-@POS@ .@TRAY_ZONE@ .applet-box {
+  margin: @TRAY_MARGIN@px 1px;
+  padding: 0 8px;
+}
+/*@end@*/
+/*@if tray_pill_color != 'none'@*/
+.panel-@POS@ .applet-box.caramos-pill {
+  background-color: @{ rgba(auto(tray_pill_color, PILL_PALE if light(TRAY_REF) else PILL_DEEP), PILL_PALE_ALPHA if light(TRAY_REF) else PILL_DEEP_ALPHA) }@;
+  padding: 0 12px;
+}
+.panel-@POS@ .applet-box.caramos-pill:hover,
+.panel-@POS@ .applet-box.caramos-pill:checked {
+  background-color: @{ auto(tray_pill_color, PILL_PALE_HOVER if light(TRAY_REF) else PILL_DEEP_HOVER) }@;
+}
+/*@if tray_pill_color != 'auto' and fg == 'auto'@*/
+/* A pill colour of the person's own: the text on the pills reads on it. */
+.panel-@POS@ .applet-box.caramos-pill,
+.panel-@POS@ .applet-box.caramos-pill .applet-label,
+.panel-@POS@ .applet-box.caramos-pill:hover .applet-label,
+.panel-@POS@ .applet-box.caramos-pill:checked .applet-label {
+  color: @{ '#1b1b1b' if light(tray_pill_color) else '#ffffff' }@;
+}
+/*@end@*/
+/*@end@*/
+.panel-@POS@ .applet-label {
+  font-weight: @{ 500 if tray_pill_color != 'none' else 'normal' }@;
+}
+
+/*@if workspaces != 'none'@*/
+/* "Không gian làm việc": Cinnamon's workspace switcher as buttons (apply.WS). The applet makes each button as tall as
+   the panel, so the dot or the number's pill is the label inside it; the one in use is longer or filled. */
+.panel-@POS@ .workspace-switcher {
+  padding: 0 4px;
+}
+.panel-@POS@ .workspace-button {
+  background-color: transparent;
+  background-gradient-direction: none;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+  width: @{ 14 if workspaces_style == 'dots' else 28 }@px;
+}
+/*@if workspaces_style == 'dots'@*/
+.panel-@POS@ .workspace-button:outlined {
+  width: 26px;
+}
+/*@end@*/
+.panel-@POS@ .workspace-button StLabel {
+/*@if workspaces_style == 'dots'@*/
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+  background-color: @{ rgba(APPS_INK, 0.35) }@;
+  color: transparent;
+  font-size: 1px;
+/*@else@*/
+  padding: 2px 8px;
+  border-radius: 999px;
+  background-color: @{ rgba(APPS_INK, 0.08) }@;
+  color: @APPS_INK@;
+  font-size: 0.85em;
+  font-weight: normal;
+/*@end@*/
+}
+.panel-@POS@ .workspace-button:hover StLabel {
+  background-color: @{ rgba(APPS_INK, 0.55 if workspaces_style == 'dots' else 0.16) }@;
+}
+.panel-@POS@ .workspace-button:outlined StLabel {
+/*@if workspaces_style == 'dots'@*/
+  width: 20px;
+/*@end@*/
+  background-color: @APPS_INK@;
+  color: @{ 'transparent' if workspaces_style == 'dots' else ('#1b1b1b' if light(APPS_INK) else '#ffffff') }@;
+}
+/*@end@*/

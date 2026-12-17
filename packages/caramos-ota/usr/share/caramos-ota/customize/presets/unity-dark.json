@@ -23,7 +23,25 @@
       "use": "dmz"
     },
     "taskbar": {
-      "use": "unity"
+      "use": "blocks",
+      "position": "left",
+      "joined": true,
+      "bar_color": "#1d1c1a",
+      "bar_transparency": 18,
+      "bar_border": "custom",
+      "bar_border_color": "#343331",
+      "bar_glass": "soft",
+      "start_icon": 48,
+      "apps_place": "left",
+      "apps_color": "none",
+      "apps_icon": 48,
+      "apps_indicator": "arrow",
+      "apps_trash": true,
+      "apps_gap": 10,
+      "apps_tile": true,
+      "tray_radius": 6,
+      "tray_pill_color": "none",
+      "tray_order": "mac"
     },
     "topbar": {
       "use": "menubar",

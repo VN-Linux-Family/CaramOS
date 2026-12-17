@@ -824,6 +824,7 @@ def apply(look, orig):
     write_clock(look.get("clock"))
     write_status_time(look.get("status-time"))
     write_clock_bold(look.get("clock-bold"))
+    write_clock_last(look.get("clock-last"))
     write_launcher(look.get("launcher-options"), start)
     write_start_hidden(look.get("start-hidden"), start)
     if write_start_label(look.get("start-label"), start) and live() and panel_running():
@@ -984,6 +985,17 @@ def write_status_time(value):
     at = f"/plugins/plugin-{engine.XFCE_ITEMS['control-center']}/status-time"
     if value:
         put(PANEL, at, "string", value)
+    elif at in props(PANEL, at.rsplit("/", 1)[0]):
+        reset(PANEL, at)
+
+
+def write_clock_last(value):
+    """The Control Center's "clock-last" (engine.xfce_clock_last): True, its time after its status icons; None, the
+    plugin's own order (unset)."""
+    import engine
+    at = f"/plugins/plugin-{engine.XFCE_ITEMS['control-center']}/clock-last"
+    if value:
+        put(PANEL, at, "bool", True)
     elif at in props(PANEL, at.rsplit("/", 1)[0]):
         reset(PANEL, at)
 

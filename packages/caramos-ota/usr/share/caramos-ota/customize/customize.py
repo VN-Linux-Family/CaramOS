@@ -116,6 +116,9 @@ def system_command(*args):
         return ["pkexec", str(SYSTEM_HELPER), *args]
     return ["pkexec", sys.executable, "-I", str(HERE / "engine.py"), "system", *args]
 CSS = b"""
+.busy-cover { background-color: alpha(@window_bg_color, 0.72); }
+.busy-cover .busy-card { background-color: @popover_bg_color; border-radius: 14px; padding: 22px 30px;
+                         box-shadow: 0 2px 12px alpha(black, 0.18); }
 .keep-bar { padding: 10px 12px 10px 18px; background: alpha(@accent_bg_color, 0.12);
             border-bottom: 1px solid alpha(currentColor, 0.12); }
 .thumb { border-radius: 8px; }
@@ -371,7 +374,10 @@ class Window(Adw.ApplicationWindow):
         self.content_view.set_content(content)
         self.content_page.set_child(self.content_view)
         self.split.set_content(self.content_page)
-        self.set_content(self.split)
+        self.blocker, self.blocker_label = busy_cover()
+        over = Gtk.Overlay(child=self.split)
+        over.add_overlay(self.blocker)
+        self.set_content(over)
 
         for key in PAGES:
             title, icon = (tr("Chọn nhanh"), "view-paged-symbolic") if key == "presets" else SLOT_INFO[key]
@@ -2112,6 +2118,14 @@ class Window(Adw.ApplicationWindow):
         self.applied_toast = toast
         self.toasts.add_toast(toast)
 
+    def _busy(self, text):
+        """The cover over the window (busy_cover) with text, or away with None."""
+        if text is None:
+            self.blocker.set_visible(False)
+            return
+        self.blocker_label.set_label(text)
+        self.blocker.set_visible(True)
+
     def _run_engine(self, args, data, status, done, command=None):
         """engine.py with args (and data on stdin) in a thread; done(code, stderr tail) back on the main loop.
         command: another way to run it (the root helper of "Mọi tài khoản"). Lines "dropped X" go to self.dropped."""
@@ -2121,6 +2135,7 @@ class Window(Adw.ApplicationWindow):
         self.spinner.start()
         self.status.set_label(status)
         self.busy_status = status
+        self._busy(status)
 
         def work():
             p = subprocess.Popen(command or [sys.executable, str(HERE / "engine.py"), *args], stdout=subprocess.PIPE,
@@ -2144,6 +2159,7 @@ class Window(Adw.ApplicationWindow):
         self.auto_applying = False
         self.spinner.stop()
         self.status.set_label("")
+        self._busy(None)
         if code not in (0, engine.DOWNLOAD_FAILED, engine.NOTHING_TO_UNDO, *PKEXEC_CANCELLED):
             print(err, file=sys.stderr)
         done(code, err)
@@ -2169,9 +2185,12 @@ class Window(Adw.ApplicationWindow):
     def _downloading(self, done, total):
         if done >= total:  # all there: the look is being applied now (it takes a while longer)
             self.status.set_label(self.busy_status)
+            self._busy(self.busy_status)
             return False
-        self.status.set_label(tr("Đang tải phần còn thiếu của kiểu này… {done} / {total} MB").format(
-            done=megabytes(done), total=megabytes(total)))
+        text = tr("Đang tải phần còn thiếu của kiểu này… {done} / {total} MB").format(
+            done=megabytes(done), total=megabytes(total))
+        self.status.set_label(text)
+        self._busy(text)
         return False
 
     # ------------------------------------------------------------ Mọi tài khoản (design 7.18)
@@ -2647,6 +2666,21 @@ ICON = "caramos-customize"  # caramos-customize.desktop's (caramos-ota, on the C
 # The window's WM_CLASS, as the menu entry's name: started as customize.py, Xfce's top bar named it "customize.py" and
 # the taskbars did not match the window to caramos-customize.desktop (VM, 18/12).
 GLib.set_prgname(ICON)
+
+
+def busy_cover():
+    """(cover, label): what lies over the whole window while the engine runs (Owner 18/12: after Áp dụng the window
+    could still be changed, and Áp dụng was gone after with changes left). It takes the pointer; hidden at first."""
+    cover = Gtk.Box(css_classes=["busy-cover"], visible=False, can_target=True, halign=Gtk.Align.FILL,
+                    valign=Gtk.Align.FILL, hexpand=True, vexpand=True)
+    card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, css_classes=["busy-card"],
+                   halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER, hexpand=True)
+    spinner = Gtk.Spinner(spinning=True, width_request=32, height_request=32, halign=Gtk.Align.CENTER)
+    label = Gtk.Label(wrap=True, max_width_chars=40, justify=Gtk.Justification.CENTER)
+    card.append(spinner)
+    card.append(label)
+    cover.append(card)
+    return cover, label
 
 
 def side_row(icon, title):

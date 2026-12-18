@@ -1873,18 +1873,22 @@ def tray_icon_theme(theme, lotus):
     icon (Flameshot) took it from the light set, dark grey on macOS light's white-text top bar (owner, 18/12). A
     light set of the account's with a dark sibling then gives way to a small set of the account's own, "<set>-tray-
     white": the light set, with the dark set's status icons. Any other case: the set itself."""
-    if lotus != "Dark" or not theme.endswith("-light"):
+    # and the other way: black tray text on a dark set (a dark look with a light top bar) takes the light set's
+    if lotus == "Dark" and theme.endswith("-light"):
+        other, name = theme[:-len("light")] + "dark", f"{theme}-tray-white"
+    elif lotus == "Light" and theme.endswith("-dark"):
+        other, name = theme[:-len("dark")] + "light", f"{theme}-tray-black"
+    else:
         return theme
-    light, dark = USER_ICONS / theme, USER_ICONS / (theme[:-len("light")] + "dark")
+    light, dark = USER_ICONS / theme, USER_ICONS / other  # the set itself, and the one whose status icons it takes
     if not (light / "index.theme").is_file() or not (dark / "status").is_dir():
         return theme
-    name = f"{theme}-tray-white"
     own = USER_ICONS / name
     own.mkdir(exist_ok=True)
     lines = []
     for line in (light / "index.theme").read_text(encoding="utf-8").splitlines():
         if line.startswith("Name="):
-            line = f"Name={line[5:]} (white tray)"
+            line = f"Name={line[5:]} ({name.rsplit('-', 1)[1]} tray)"
         elif line.startswith("Inherits="):
             line = f"Inherits={theme},hicolor"
         lines.append(line)
@@ -1897,6 +1901,38 @@ def tray_icon_theme(theme, lotus):
         status.unlink(missing_ok=True)
         status.symlink_to(dark / "status")
     return name
+
+
+TRAY_APPS = ("flameshot",)  # apps that read their tray icon once, when they start
+
+
+def tray_apps_again(before, after):
+    """Starts again the TRAY_APPS that run, when the icon set changed (before, after: its names): Flameshot kept the
+    other mode's icon after a switch between light and dark (owner, 18/12). Whether one started again."""
+    if not LIVE or before == after:
+        return False
+    again = False
+    for app in TRAY_APPS:
+        found = subprocess.run(["pgrep", "-x", app], capture_output=True, text=True, check=False)
+        if found.returncode != 0:
+            continue
+        # its own environment again (the session's, with its Qt theme): started without it, it drew its colour icon
+        env = None
+        try:
+            raw = pathlib.Path(f"/proc/{found.stdout.split()[0]}/environ").read_bytes()
+            env = dict(v.split("=", 1) for v in raw.decode(errors="replace").split("\0") if "=" in v) or None
+        except (OSError, IndexError):
+            pass
+        subprocess.run(["pkill", "-x", app], check=False)
+        # the new one leaves at once while the old one still holds its D-Bus name
+        for _ in range(30):
+            if subprocess.run(["pgrep", "-x", app], capture_output=True, check=False).returncode != 0:
+                break
+            time.sleep(0.1)
+        subprocess.Popen([app], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         start_new_session=True, env=env)
+        again = True
+    return again
 
 
 TRAY_REDISPLAY = "imports.ui.main.statusIconDispatcher.redisplay(); true"
@@ -2613,6 +2649,7 @@ def apply(look):
     tray_theme = tray_icon_theme(look["icons"], lotus)
     if tray_theme != look["icons"]:
         gset("org.cinnamon.desktop.interface", "icon-theme", tray_theme)
+    tray_apps_again(drawn_with[0].strip("'"), tray_theme)
     redraw = drawn_with != [run("gsettings", "get", *k.split(" ")) for k in LOTUS_DRAWN_WITH]
     input_method_back_in_tray(look["enabled-applets"], restart=set_lotus_icons(lotus, own="gs" in look) or redraw,
                               moved=not (SKIP_SAME and look["enabled-applets"] == cur))

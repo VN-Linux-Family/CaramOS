@@ -204,25 +204,54 @@ def wallpaper_tone(path):
     return "dark" if sum(lums) / len(lums) < LABELS_DARK_BELOW else "light"
 
 
+# Mean relative luminance of the picture's top band, under the top bar, below which the bar's text is white: MacTahoe's
+# day picture measures 0.40 there (white, as macOS draws it), CaramOS's light pictures 0.68-0.95, the dark ones 0.01-0.03.
+TOP_DARK_BELOW = 0.55
+
+
+def wallpaper_top_tone(path):
+    """'dark' or 'light' for the top bar's text over this picture's top band (the top 3.5 %, as tall as the bar on a
+    screen of 1080), or None when it cannot be read."""
+    import apply
+    try:
+        import gi
+        gi.require_version("GdkPixbuf", "2.0")
+        from gi.repository import GdkPixbuf, GLib
+    except (ImportError, ValueError):
+        return None
+    try:
+        pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(path), 96, 54, False)
+    except GLib.Error:
+        return None
+    px, stride, n = pb.get_pixels(), pb.get_rowstride(), pb.get_n_channels()
+    lums = [apply.luminance(px[y * stride + x * n:y * stride + x * n + 3]) for y in range(2) for x in range(96)]
+    return "dark" if sum(lums) / len(lums) < TOP_DARK_BELOW else "light"
+
+
 # A top bar this see-through or more shows the picture through it (white_on_see_through).
 SEE_THROUGH_FROM = 60
 
 
-def white_on_see_through(mods, sel, variant):
+def white_on_see_through(mods, sel, variant, top=None):
     """Owner (18/12): "ở macOS lúc nào tụi nó cũng là icon màu trắng hết". The see-through strip of the macOS top bar
     has white words and icons in light mode too (the dark mode's text colour), with a soft shadow under them for a
     light picture (menubar/style.css); a bar mostly opaque, the islands (light pills) or text coloured by hand keep
     their own. No dark film behind them: owner (18/12, real machine), "vẫn có nét mờ mờ" at 100; a bar left all
-    see-through is all see-through. -> a new selection (sel untouched)."""
+    see-through is all see-through.
+    top: the picture's top band (wallpaper_top_tone). Owner (18/12): as macOS, the text is white or black by the
+    picture under it, in either mode; unknown, white in light mode as before. -> a new selection (sel untouched)."""
+    tone = top
     top = sel.get("topbar", {})
     m = mods.get("topbar", {}).get(top.get("use"))
-    if variant == "dark" or not m or top.get("style", "strip") != "strip" or \
+    if (variant == "dark" and tone is None) or not m or top.get("style", "strip") != "strip" or \
             top.get("transparency", 0) < SEE_THROUGH_FROM:
         return sel
     default = next((o["default"] for o in m.get("options", []) if o["key"] == "fg"), None)
-    if not isinstance(default, dict) or top.get("fg") != default.get(variant):
+    # either mode's own text colour is no colour by hand: a look saved in light mode keeps the light one as a value
+    if not isinstance(default, dict) or top.get("fg") not in (default.get(variant) if tone is None else
+                                                              default.values()):
         return sel
-    return {**sel, "topbar": {**top, "fg": default["dark"]}}
+    return {**sel, "topbar": {**top, "fg": default["light" if tone == "light" else "dark"]}}
 
 
 # A picture of the user's own, picked with "Ảnh khác…" on the Hình nền page: kept as its path, read where it is (as
@@ -4204,7 +4233,7 @@ def by_hand(a=None):
             if now.get(p) and now[p] != v and not (p == "cursor" and apply.same_cursor(now[p], v))
             and not (p == "wallpaper" and shows and same_folder(now[p], v))
             and not (p == "windows" and frames.is_copy_of(now[p], v))
-            and not (p == "icons" and now[p] == f"{v}-tray-white")}  # apply.tray_icon_theme: the look's own
+            and not (p == "icons" and now[p] in (f"{v}-tray-white", f"{v}-tray-black"))}  # apply.tray_icon_theme: the look's own
 
 
 def same_folder(now, was):
@@ -4331,7 +4360,7 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
     if "wallpaper" in kept:
         pic = hand_picture(kept["wallpaper"])
     labels = wallpaper_tone(pic) if pic else None
-    shown = white_on_see_through(mods, shown, variant)
+    shown = white_on_see_through(mods, shown, variant, wallpaper_top_tone(pic) if pic else None)
     css, gtk = compose(mods, shown, variant, build=not dry, labels=labels)
     if dry:
         print(json.dumps({"variant": variant, "selection": sel, "layout": layout(mods, sel)}, ensure_ascii=False, indent=1))

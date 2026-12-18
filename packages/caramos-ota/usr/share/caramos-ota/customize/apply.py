@@ -1203,6 +1203,28 @@ CC_STATUS_METHODS = r"""    // CaramOS Looks: the status icons on the bar ("Khay
             this._panelBattery.add_child(this._caramosBolt);
         }
         if (s.chunks) this._caramosChunks(s.chunks);
+        this._caramosVertical();
+    }
+
+    // CaramOS Looks: on a bar down the side of the screen the panel icons stand one under another (the time, the
+    // status icons, the battery over its number), inside the bar's width: in a row they were wider than the bar and
+    // stood over the window beside it (owner's machine, 18/12). In a row again when the bar goes back to an edge.
+    _caramosVertical() {
+        const box = this._panelBattery && this._panelBattery.get_parent();
+        if (!box) return;
+        const vertical = this._orientation === St.Side.LEFT || this._orientation === St.Side.RIGHT;
+        box.vertical = vertical;
+        this._panelBattery.vertical = vertical;
+        box.get_children().forEach(c => {
+            if (c.has_style_class_name && c.has_style_class_name('caramos-cc-chunk-box')) c.vertical = vertical;
+        });
+        if (vertical) box.add_style_class_name('caramos-cc-vertical');
+        else box.remove_style_class_name('caramos-cc-vertical');
+    }
+
+    on_orientation_changed(orientation) {
+        if (super.on_orientation_changed) super.on_orientation_changed(orientation);
+        this._caramosVertical();
     }
 
     // CaramOS Looks: "Góc phải tách thành viên" (right_split): the status button as pills, the look's CSS paints
@@ -1289,6 +1311,12 @@ CC_STATUS_CSS = """
 }
 .caramos-cc-panel-bolt {
   icon-size: 10px;
+}
+/* A bar down the side: the time and the numbers centred under their icons. */
+.caramos-cc-vertical .caramos-cc-panel-time,
+.caramos-cc-vertical .caramos-cc-panel-battery,
+.caramos-cc-vertical .caramos-cc-panel-volume {
+  text-align: center;
 }
 .caramos-cc-panel-battery-box.caramos-cc-battery-charging .caramos-cc-panel-icon,
 .caramos-cc-panel-battery-box.caramos-cc-battery-charging .caramos-cc-panel-battery,
@@ -1406,8 +1434,11 @@ CAL_APPLET = [
             let l = Calendar.caramosLunar(now.getDate(), now.getMonth() + 1, now.getFullYear());
             let vi = String(GLib.get_language_names()[0]).startsWith('vi');
             let mark = (l.day === 1 || l.day === 15) ? 'foreground="#e8930c"' : 'alpha="62%"';
+            // On a bar down the side the lunar day goes under the date, without "âm": in one line it was wider than
+            // the bar, cut at both ends ("8/12 10/1…", owner's machine, 18/12).
+            let vertical = this.orientation == St.Side.LEFT || this.orientation == St.Side.RIGHT;
             this._applet_label.clutter_text.set_markup(
-                `${GLib.markup_escape_text(label_string, -1)}  <span ${mark}>${l.day}/${l.month}${vi ? ' âm' : ''}</span>`);
+                `${GLib.markup_escape_text(label_string, -1)}${vertical ? '\\n' : '  '}<span ${mark}>${l.day}/${l.month}${vi && !vertical ? ' âm' : ''}</span>`);
         }
 """),
     ("        this._calendar.setDate(new Date(), true);\n",

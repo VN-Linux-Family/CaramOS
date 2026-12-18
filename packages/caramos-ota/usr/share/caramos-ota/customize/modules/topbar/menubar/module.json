@@ -245,39 +245,53 @@
       ]
     },
     {
-      "key": "float",
+      "key": "gap",
       "type": "int",
       "label": {
         "vi": "Cách mép màn hình",
         "en": "Gap from the screen edge"
       },
-      "applies": {
-        "style": [
-          "islands",
-          "floating"
-        ]
-      },
       "default": 4,
       "min": 0,
       "max": 12,
-      "unit": "px"
+      "unit": "px",
+      "default_by": {
+        "style": {
+          "strip": 0
+        }
+      },
+      "was": "float if style != 'strip' else 0"
     },
     {
-      "key": "radius",
+      "key": "corners",
       "type": "int",
       "label": {
         "vi": "Bo góc",
         "en": "Rounded corners"
       },
-      "applies": {
-        "style": [
-          "floating"
-        ]
-      },
       "default": 10,
       "min": 0,
       "max": 18,
-      "unit": "px"
+      "unit": "px",
+      "default_by": {
+        "style": {
+          "strip": 0,
+          "islands": 18
+        }
+      },
+      "was": "radius if style != 'strip' else 0",
+      "xfce_grey": {
+        "applies": {
+          "style": [
+            "strip",
+            "floating"
+          ]
+        },
+        "why": {
+          "vi": "Trên Xfce, hai đảo luôn bo tròn hai đầu",
+          "en": "On Xfce the two islands always have round ends"
+        }
+      }
     },
     {
       "key": "height",
@@ -290,6 +304,18 @@
       "min": 22,
       "max": 36,
       "step": 2,
+      "unit": "px"
+    },
+    {
+      "key": "icon",
+      "type": "int",
+      "label": {
+        "vi": "Cỡ biểu tượng",
+        "en": "Icon size"
+      },
+      "default": 16,
+      "min": 14,
+      "max": 24,
       "unit": "px"
     },
     {
@@ -362,15 +388,18 @@
       "advanced": true
     }
   ],
+  "derive": {
+    "height": "max(height, icon + 10)"
+  },
   "panel": {
-    "height": "height + (2 * float if style != 'strip' else 0)",
+    "height": "height + 2 * gap",
     "zones": [
-      18,
-      16,
-      16,
-      16,
-      16,
-      16
+      "icon + 2",
+      "icon",
+      "icon",
+      "icon",
+      "icon",
+      "icon"
     ]
   },
   "css": "style.css",
@@ -390,12 +419,12 @@
     "css": "xfce.css",
     "clock_bold": false,
     "strip": {
-      "when": "style == 'floating'",
+      "when": "style == 'floating' or (style == 'strip' and (gap or corners))",
       "svg": "strip.svg.in",
-      "edge": "float + max(radius, 2)",
-      "inset": "float",
+      "edge": "gap + max(corners, 2)",
+      "inset": "gap",
       "start": {
-        "v": "max(1, (height - 22) // 2) + float",
+        "v": "max(1, (height - icon - 6) // 2) + gap",
         "h": "4",
         "hover": "rgba(fg, 0.1)"
       }

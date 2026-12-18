@@ -15,10 +15,10 @@
   border: none;
 /*@if position == 'top'@*/
   border-bottom: 1px solid @LINE@;
-  border-radius: 0 0 @radius@px @radius@px;
+  border-radius: @radius@px;  /* all four, as on Cinnamon (owner 18/12) */
 /*@else@*/
   border-top: 1px solid @LINE@;
-  border-radius: @radius@px @radius@px 0 0;
+  border-radius: @radius@px;
 /*@end@*/
 /*@end@*/
 }

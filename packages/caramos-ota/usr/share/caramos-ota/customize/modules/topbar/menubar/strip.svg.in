@@ -1,7 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="@{ 2 * (float + max(radius, 2)) + 4 }@" height="@{ height + 2 * float }@">
-  <defs><filter id="s" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="@{ max(1, float / 3) }@"/></filter></defs>
-  <rect x="@float@" y="@{ float + 1 }@" width="@{ 2 * max(radius, 2) + 4 }@" height="@height@" rx="@radius@"
+<svg xmlns="http://www.w3.org/2000/svg" width="@{ 2 * (gap + max(corners, 2)) + 4 }@" height="@{ height + 2 * gap }@">
+  <!-- "Một dải nổi" 85 % opaque when all see-through; "Một dải liền" off the edge or round as see-through as set: at
+       100 nothing (owner 18/12: no film, no line, no shadow). -->
+/*@if style == 'floating' or transparency < 100@*/
+  <defs><filter id="s" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="@{ max(1, gap / 3) }@"/></filter></defs>
+  <rect x="@gap@" y="@{ gap + 1 }@" width="@{ 2 * max(corners, 2) + 4 }@" height="@height@" rx="@corners@"
         fill="#000000" fill-opacity="@{ 0.10 if VARIANT == 'light' else 0.30 }@" filter="url(#s)"/>
-  <rect x="@{ float + 0.5 }@" y="@{ float + 0.5 }@" width="@{ 2 * max(radius, 2) + 3 }@" height="@{ height - 1 }@" rx="@radius@"
-        fill="@color@" fill-opacity="@{ 0.85 if transparency == 100 else 1 - transparency / 100 }@" stroke="@LINE@" stroke-width="1"/>
+/*@end@*/
+  <rect x="@{ gap + 0.5 }@" y="@{ gap + 0.5 }@" width="@{ 2 * max(corners, 2) + 3 }@" height="@{ height - 1 }@" rx="@corners@"
+        fill="@color@" fill-opacity="@{ 0.85 if transparency == 100 and style == 'floating' else 1 - transparency / 100 }@"
+        stroke="@{ LINE if style == 'floating' or transparency < 100 else 'none' }@" stroke-width="1"/>
 </svg>

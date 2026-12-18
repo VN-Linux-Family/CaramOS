@@ -23,7 +23,7 @@
 
 /* Top bar: see-through like macOS Tahoe, no line under it; the app name is the only bold text. */
 #panel.panel-top {
-/*@if style == 'strip'@*/
+/*@if style == 'strip' and not (gap or corners)@*/
   background-color: @{ rgba(color, 1 - transparency / 100) }@;
 /*@else@*/
   background-color: transparent;
@@ -33,7 +33,7 @@
   border: none;
 }
 /*@if style == 'islands'@*/
-/* "Hai đảo": the left zone (Start, the app name) and the right one (tray, Control Center, clock) each a pill @float@ px
+/* "Hai đảo": the left zone (Start, the app name) and the right one (tray, Control Center, clock) each a pill @gap@ px
    off the screen's edge; the bar between them is see-through. An island all see-through ("Độ trong suốt" 100, the
    strip's macOS default) would not be seen: it is then 85 % opaque. */
 .panel-top .panelLeft,
@@ -42,18 +42,20 @@
 /*@end@*/
 .panel-top .panelRight {
   background-color: @{ rgba(color, 0.85 if transparency == 100 else 1 - transparency / 100) }@;
-  border-radius: @{ height // 2 }@px;
+  border-radius: @{ min(corners, height // 2) }@px;  /* "Bo góc" (owner 18/12: never greyed by the shape) */
   box-shadow: inset 0 0 0 1px @LINE@;  /* a hairline round it: a light island on a light wallpaper (seen on the VM) */
-  margin: @float@px;
+  margin: @gap@px;
   padding: 0 @{ height // 4 }@px;
 }
 /*@end@*/
-/*@if style == 'floating'@*/
+/*@if style == 'floating' or (style == 'strip' and (gap or corners))@*/
 /* "Một dải nổi": the strip is a picture (strip.svg: fill, hairline, soft shadow), cut in nine, inside a see-through
-   border of @float@ px, as the Windows bar floats; 85 % opaque when the strip's own would be all see-through. */
+   border of @gap@ px, as the Windows bar floats; 85 % opaque when the strip's own would be all see-through. "Một dải
+   liền" the same once off the screen's edges or round (owner 18/12, "Cách mép màn hình", "Bo góc"), as see-through
+   as it is set. */
 #panel.panel-top {
-  border: @float@px solid transparent;
-  border-image: url("file://@ASSETS@/strip.svg") @{ float + max(radius, 2) }@ @{ float + max(radius, 2) }@ @{ float + max(radius, 2) }@ @{ float + max(radius, 2) }@;
+  border: @gap@px solid transparent;
+  border-image: url("file://@ASSETS@/strip.svg") @{ gap + max(corners, 2) }@ @{ gap + max(corners, 2) }@ @{ gap + max(corners, 2) }@ @{ gap + max(corners, 2) }@;
 }
 /*@end@*/
 .panel-top .applet-box,
@@ -65,7 +67,7 @@
 .panel-top .applet-box {
   border-radius: 6px;
   padding: 0 8px;
-  margin: @{ max(1, (height - 22) // 2) }@px 0;
+  margin: @{ max(1, (height - icon - 6) // 2) }@px 0;
 }
 /* The colour too: MacTahoe's .applet-box:checked:hover, as specific as the plain rule, is white on this light bar. */
 .panel-top .applet-box:hover,
@@ -83,6 +85,13 @@
 .panel-top .caramos-appname .applet-label {
   font-weight: bold;
 }
+/*@if icon != 16@*/
+/* "Cỡ biểu tượng": Cinnamon's tray keeps its icons at 16 px whatever the bar's; the look's extension (trayCap) gives
+   them the size named here. */
+.panel-top .systray {
+  -caramos-tray-icon: @icon@px;
+}
+/*@end@*/
 /*@if not bold@*/
 .panel-top .caramos-appname .applet-label { font-weight: normal; }
 /*@end@*/
@@ -160,15 +169,15 @@
 /*@end@*/
 /*@if style == 'strip' and transparency >= 60 and light(fg)@*/
 /* White on the see-through strip in both modes, as on a Mac (engine.white_on_see_through): a soft shadow keeps the
-   words and icons readable on a light picture. */
+   words and icons readable on a light picture, with no film behind them (owner 18/12: none at 100). */
 #panel.panel-top .applet-label,
 #panel.panel-top .caramos-appname,
 #panel.panel-top StLabel {
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
 }
 #panel.panel-top .applet-icon,
 #panel.panel-top .system-status-icon,
 #panel.panel-top StIcon {
-  icon-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  icon-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
 }
 /*@end@*/

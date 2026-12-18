@@ -1,5 +1,7 @@
 /* "Hôm nay" at the left end of the taskbar, where Windows 11 has its weather widget. */
 .panel-bottom .caramos-today, .panel-top .caramos-today { padding: 0 12px 0 8px; margin-left: 4px; }
 .caramos-today-box { spacing: 9px; }
-.caramos-today-day { font-size: 9pt; font-weight: normal; color: @TEXT@; }
-.caramos-today-lunar { font-size: 8.5pt; font-weight: normal; color: @SUBTEXT@; }
+/* No colour of their own: they take the bar's (its zone's ink), as the clock does; the look's text colour was dark on
+   the dark Unity bar (owner 18/12). */
+.caramos-today-day { font-size: 9pt; font-weight: normal; }
+.caramos-today-lunar { font-size: 8.5pt; font-weight: normal; }

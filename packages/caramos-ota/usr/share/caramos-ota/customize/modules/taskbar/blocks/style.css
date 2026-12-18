@@ -37,10 +37,10 @@
 #panel.panel-@POS@ {
   background-color: @{ rgba(BAR, BALPHA) }@;
 /*@if POS == 'bottom'@*/
-  border-radius: @bar_radius@px @bar_radius@px 0 0;
+  border-radius: @bar_radius@px;  /* all four (owner 18/12: the corners at the screen's edge too) */
 /*@end@*/
 /*@if POS == 'top'@*/
-  border-radius: 0 0 @bar_radius@px @bar_radius@px;
+  border-radius: @bar_radius@px;
 /*@end@*/
 /*@if BLINE != 'none' and POS == 'bottom'@*/
   border-top: 1px solid @BLINE@;
@@ -171,6 +171,9 @@
 /*@end@*/
 .panel-@POS@ .applet-label {
   font-weight: @{ 500 if tray_pill_color != 'none' else 'normal' }@;
+/*@if VERT@*/
+  text-align: center;  /* a bar down the side: the clock's lines (time over date) centred in its width */
+/*@end@*/
 }
 
 /*@if workspaces != 'none'@*/

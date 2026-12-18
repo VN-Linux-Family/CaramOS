@@ -4,7 +4,7 @@
 /*@if HAS_START@*/
 #whiskermenu-1 button,
 #caramos-launcher-1 button {
-  margin: @{ max(1, (height - 22) // 2) + (float if style == 'floating' else 0) }@px 4px;
+  margin: @{ max(1, (height - icon - 6) // 2) + (gap if style != 'islands' else 0) }@px 4px;
   padding: 0 8px;
   min-width: 0;
   min-height: 0;
@@ -62,7 +62,7 @@
 
 #systray-3 button,
 #launcher-6 button {
-  margin: @{ max(1, (height - 22) // 2) + (float if style == 'floating' else 0) }@px 1px;
+  margin: @{ max(1, (height - icon - 6) // 2) + (gap if style != 'islands' else 0) }@px 1px;
   padding: 0 4px;
   min-width: 0;
   min-height: 0;
@@ -96,7 +96,7 @@
 
 #caramos-cc-indicator > box,
 #clock-button label {
-  margin: @{ max(1, (height - 22) // 2) + (float if style == 'floating' else 0) }@px 0;
+  margin: @{ max(1, (height - icon - 6) // 2) + (gap if style != 'islands' else 0) }@px 0;
   padding: 0 8px;
   border-radius: 6px;
 }
@@ -114,17 +114,26 @@
   color: @fg@;
   font-weight: normal;
 }
+/*@if icon != 16@*/
+
+/* "Cỡ biểu tượng": the Control Center draws its status icons at 16 px whatever the panel's; drawn to the size picked,
+   with room round them for it. */
+#caramos-cc-indicator image {
+  -gtk-icon-transform: scale(@{ icon / 16 }@);
+  margin: 0 @{ max(0, (icon - 16) // 2) }@px;
+}
+/*@end@*/
 /*@end@*/
 /*@if style == 'islands'@*/
 
-/* "Hai đảo": two panels, one in each top corner (engine.xfce_layout, "islands"), see-through, @{ height + 2 * float }@ px
-   high; each draws its plugins as one round island @float@ px off the screen's edge, as CaramOS's panel-islands.css
+/* "Hai đảo": two panels, one in each top corner (engine.xfce_layout, "islands"), see-through, @{ height + 2 * gap }@ px
+   high; each draws its plugins as one round island @gap@ px off the screen's edge, as CaramOS's panel-islands.css
    draws its own (xfce4-panel paints no box round its plugins). The Start button is the left island; the tray, the
    Control Center and Feedback & Help together the right one, round at its two ends. An island all see-through ("Độ
    trong suốt" 100, the strip's macOS default) would not be seen: it is then 85 % opaque, as on Cinnamon. */
 #whiskermenu-1 button,
 #caramos-launcher-1 button {
-  margin: @float@px;  /* off the screen's side as well */
+  margin: @gap@px;  /* off the screen's side as well */
   padding: 0 @{ height // 2 - 2 }@px;
   border-radius: @{ height // 2 }@px;
   background-color: @{ rgba(color, 0.85 if transparency == 100 else 1 - transparency / 100) }@;
@@ -137,17 +146,17 @@
 #systray-3 > box {
   background-color: transparent;
   background-image:
-    radial-gradient(circle @{ height // 2 }@px at @{ height // 2 }@px @{ float + height // 2 }@px, transparent @{ height // 2 - 1.4 }@px,
+    radial-gradient(circle @{ height // 2 }@px at @{ height // 2 }@px @{ gap + height // 2 }@px, transparent @{ height // 2 - 1.4 }@px,
                     @LINE@ @{ height // 2 - 0.9 }@px, @LINE@ @{ height // 2 - 0.3 }@px, transparent @{ height // 2 + 0.2 }@px),
-    radial-gradient(circle @{ height // 2 }@px at @{ height // 2 }@px @{ float + height // 2 }@px, @{ rgba(color, 0.85 if transparency == 100 else 1 - transparency / 100) }@ @{ height // 2 - 0.4 }@px,
+    radial-gradient(circle @{ height // 2 }@px at @{ height // 2 }@px @{ gap + height // 2 }@px, @{ rgba(color, 0.85 if transparency == 100 else 1 - transparency / 100) }@ @{ height // 2 - 0.4 }@px,
                     transparent @{ height // 2 + 0.2 }@px),
-    linear-gradient(to bottom, transparent @float@px, @LINE@ @float@px, @LINE@ @{ float + 1 }@px, transparent @{ float + 1 }@px,
-                    transparent @{ float + height - 1 }@px, @LINE@ @{ float + height - 1 }@px, @LINE@ @{ float + height }@px,
-                    transparent @{ float + height }@px),
-    linear-gradient(to bottom, transparent @float@px, @{ rgba(color, 0.85 if transparency == 100 else 1 - transparency / 100) }@ @float@px, @{ rgba(color, 0.85 if transparency == 100 else 1 - transparency / 100) }@ @{ float + height }@px,
-                    transparent @{ float + height }@px);
-  background-size: @{ height // 2 }@px @{ height + 2 * float }@px, @{ height // 2 }@px @{ height + 2 * float }@px,
-                   100% @{ height + 2 * float }@px, 100% @{ height + 2 * float }@px;
+    linear-gradient(to bottom, transparent @gap@px, @LINE@ @gap@px, @LINE@ @{ gap + 1 }@px, transparent @{ gap + 1 }@px,
+                    transparent @{ gap + height - 1 }@px, @LINE@ @{ gap + height - 1 }@px, @LINE@ @{ gap + height }@px,
+                    transparent @{ gap + height }@px),
+    linear-gradient(to bottom, transparent @gap@px, @{ rgba(color, 0.85 if transparency == 100 else 1 - transparency / 100) }@ @gap@px, @{ rgba(color, 0.85 if transparency == 100 else 1 - transparency / 100) }@ @{ gap + height }@px,
+                    transparent @{ gap + height }@px);
+  background-size: @{ height // 2 }@px @{ height + 2 * gap }@px, @{ height // 2 }@px @{ height + 2 * gap }@px,
+                   100% @{ height + 2 * gap }@px, 100% @{ height + 2 * gap }@px;
   background-position: 0 0, 0 0, @{ height // 2 }@px 0, @{ height // 2 }@px 0;
   background-repeat: no-repeat;
 }
@@ -160,7 +169,7 @@
 #caramos-cc-indicator,
 #clock-button,
 #launcher-6 button {
-  margin: @float@px 0;
+  margin: @gap@px 0;
   min-height: 0;
   border-radius: 0;
   background-color: @{ rgba(color, 0.85 if transparency == 100 else 1 - transparency / 100) }@;
@@ -170,7 +179,7 @@
 
 /* Feedback & Help ends the island, round. */
 #launcher-6 button {
-  margin-right: @float@px;
+  margin-right: @gap@px;
   padding: 0 @{ height // 4 }@px 0 4px;
   border-radius: 0 @{ height // 2 }@px @{ height // 2 }@px 0;
   box-shadow: inset 0 1px 0 0 @LINE@, inset 0 -1px 0 0 @LINE@, inset -1px 0 0 0 @LINE@;
@@ -191,7 +200,7 @@
 /* "Đồng hồ ở giữa thanh": the clock (engine.xfce_center_clock) alone in the middle (engine.XFCE_CLOCK): over the strip, or an island of its
    own as the two others. */
 @MC_BUTTON@ {
-  margin: @{ float if style != 'strip' else 0 }@px 0;
+  margin: @gap@px 0;
   padding: 0 @{ height // 4 if style == 'islands' else 8 }@px;
   border-radius: @{ height // 2 if style == 'islands' else 6 }@px;
 /*@if style == 'islands'@*/
@@ -271,13 +280,13 @@
 /*@if workspaces == 'dots'@*/
   min-width: 8px;
   min-height: 8px;
-  margin: @{ max(0, (height - 8) // 2 - 2) + (float if style == 'floating' else 0) }@px 3px;
+  margin: @{ max(0, (height - 8) // 2 - 2) + (gap if style != 'islands' else 0) }@px 3px;
   border-radius: 4px;
   background-color: @{ rgba(fg, 0.35) }@;
 /*@else@*/
   min-width: 22px;
   min-height: 18px;
-  margin: @{ max(0, (height - 18) // 2 - 2) + (float if style == 'floating' else 0) }@px 2px;
+  margin: @{ max(0, (height - 18) // 2 - 2) + (gap if style != 'islands' else 0) }@px 2px;
   border-radius: 9px;
   background-color: @{ rgba(fg, 0.08) }@;
 /*@end@*/
@@ -312,10 +321,11 @@
 /*@end@*/
 /*@if style == 'strip' and transparency >= 60 and light(fg)@*/
 /* White on the see-through strip in both modes, as on a Mac (engine.white_on_see_through): a soft shadow keeps the
-   words and icons readable on a light picture. */
+   words and icons readable on a light picture, with no film behind them (owner 18/12: none at 100). */
 #caramos-launcher-1 button, #caramos-appname label, #clock-button label, #launcher-6 button,
-#caramos-clock-240 .caramos-cc-clock-label, #systray-3, #pager-250 button label {
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
-  -gtk-icon-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+#caramos-clock-240 .caramos-cc-clock-label, #systray-3, #pager-250 button label, #caramos-cc-indicator image,
+#caramos-cc-indicator label {
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+  -gtk-icon-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
 }
 /*@end@*/

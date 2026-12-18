@@ -126,6 +126,7 @@ function load() {
     }
     serial++;
     restyle();
+    trayLater();
     Main.caramosLook = {pending: false, serial};
     return GLib.SOURCE_REMOVE;
 }
@@ -262,6 +263,47 @@ function hookStart() {
 
 function hookLater() {
     if (!hookTimer) hookTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1000, hookStart);
+}
+
+// Cinnamon's tray (systray@cinnamon.org) draws its icons at the bar's size, never above 16 px. The top bar's "Cỡ
+// biểu tượng" names a bigger one on it in the look's stylesheet (-caramos-tray-icon, menubar/style.css): the tray's
+// resizeIcons() takes that as its limit instead. Without it, 16 px as Cinnamon has it.
+const TRAY = 'systray@cinnamon.org';
+let trayTimer = 0;
+
+function traySize(applet) {
+    const [ok, cap] = applet.actor.get_theme_node().lookup_length('-caramos-tray-icon', false);
+    return Math.min(applet.getPanelIconSize() * global.ui_scale, ok && cap > 0 ? cap : 16 * global.ui_scale);
+}
+
+function trayResize() {
+    this.icon_size = traySize(this);
+    Main.statusIconDispatcher.redisplay();
+}
+
+function trayCap() {
+    trayTimer = 0;
+    for (const applet of imports.ui.appletManager.getRunningInstancesForUuid(TRAY)) {
+        applet.resizeIcons = trayResize;  // also when the bar's icon size changes (on_panel_icon_size_changed)
+        if (traySize(applet) !== applet.icon_size) applet.resizeIcons();
+    }
+    return GLib.SOURCE_REMOVE;
+}
+
+function trayLater() {
+    // after the new stylesheet has reached the tray (restyle), and after applets that came with a look
+    if (trayTimer) GLib.source_remove(trayTimer);
+    trayTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1500, trayCap);
+}
+
+function trayUncap() {
+    if (trayTimer) GLib.source_remove(trayTimer);
+    trayTimer = 0;
+    for (const applet of imports.ui.appletManager.getRunningInstancesForUuid(TRAY)) {
+        if (applet.resizeIcons !== trayResize) continue;
+        delete applet.resizeIcons;  // the applet's own again
+        applet.resizeIcons();
+    }
 }
 
 // The GTK theme picked in Cài đặt > Giao diện over a look's window frame: the frame's copy of the theme
@@ -710,7 +752,7 @@ function enable() {
         return GLib.SOURCE_REMOVE;
     });
     checkTimer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, CHECK_AFTER, repairIfBroken);
-    appletsId = global.settings.connect('changed::enabled-applets', () => { hookTries = 0; hookLater(); });
+    appletsId = global.settings.connect('changed::enabled-applets', () => { hookTries = 0; hookLater(); trayLater(); });
     hookStart();
     iface = new Gio.Settings({schema_id: 'org.cinnamon.desktop.interface'});
     gtkThemeId = iface.connect('changed::gtk-theme', () => {
@@ -724,6 +766,7 @@ function enable() {
 }
 
 function disable() {
+    trayUncap();
     sweepDisable();
     tipDisable();
     bareDisable();

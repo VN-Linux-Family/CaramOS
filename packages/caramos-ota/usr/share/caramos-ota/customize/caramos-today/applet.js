@@ -54,12 +54,17 @@ class TodayApplet extends Applet.Applet {
         const lines = new St.BoxLayout({ vertical: true });
         this._day = new St.Label({ style_class: 'caramos-today-day' });
         this._lunar = new St.Label({ style_class: 'caramos-today-lunar' });
-        lines.add(this._day, { x_fill: false, x_align: St.Align.START });
-        lines.add(this._lunar, { x_fill: false, x_align: St.Align.START });
+        // Filled to the width of the longer line, its words at the start (centred on a bar down the side).
+        lines.add(this._day, { x_fill: true, x_align: St.Align.START });
+        lines.add(this._lunar, { x_fill: true, x_align: St.Align.START });
         this._lunar.visible = this._options.lunar !== false;  // "Ngày âm lịch" off: the date alone, the moon stays
         box.add(icon, { y_fill: false, y_align: St.Align.MIDDLE });
         box.add(lines, { y_fill: false, y_align: St.Align.MIDDLE });
         this.actor.add_child(box);
+        this._box = box;
+        this._lines = [this._day, this._lunar];
+        this._vertical = this._isVertical(orientation);
+        this._layout();
         this._update();
         // The date changes once a day; a check a minute also covers a wake from sleep.
         this._timer = GLib.timeout_add_seconds(GLib.PRIORITY_LOW, 60, () => {
@@ -68,14 +73,41 @@ class TodayApplet extends Applet.Applet {
         });
     }
 
+    _isVertical(orientation) {
+        return orientation === St.Side.LEFT || orientation === St.Side.RIGHT;
+    }
+
+    // A bar down the side of the screen (owner's machine, 18/12): the moon over the lines, each line short and centred
+    // ("T6", "18/12", "10/11"), inside the bar's width; "Thứ Sáu, 18/12" was cut there.
+    _layout() {
+        this._box.vertical = this._vertical;
+        this._lines.forEach(l => l.set_style(this._vertical ? 'text-align: center;' : null));
+    }
+
+    on_orientation_changed(orientation) {
+        this._vertical = this._isVertical(orientation);
+        this._layout();
+        this._shown = null;
+        this._update();
+    }
+
     _update() {
         const now = new Date();
         const key = now.toDateString();
         if (key === this._shown) return;
         this._shown = key;
+        const lunar = Lunar.caramosLunar(now.getDate(), now.getMonth() + 1, now.getFullYear());
+        if (this._vertical) {
+            const short = SHORT_DAYS[now.getDay()];
+            this._day.text = tr(`${short}\n${now.getDate()}/${now.getMonth() + 1}`, `${short}\n${now.getDate()} ${MONTHS[now.getMonth()]}`);
+            this._lunar.text = `${lunar.day}/${lunar.month}`;
+            this.set_applet_tooltip(Lunar.caramosLunarText(now, VI ? 'vi' : 'en'));
+            this._lunarDay = lunar.day;
+            this._moon.queue_repaint();
+            return;
+        }
         const day = this._days[now.getDay()];
         this._day.text = tr(`${day}, ${now.getDate()}/${now.getMonth() + 1}`, `${day}, ${now.getDate()} ${MONTHS[now.getMonth()]}`);
-        const lunar = Lunar.caramosLunar(now.getDate(), now.getMonth() + 1, now.getFullYear());
         const leap = lunar.leap ? tr(' nhuận', ' (leap)') : '';
         const month = lunarMonthName(lunar.month) + leap;
         if (lunar.day === 1) this._lunar.text = tr(`Mùng 1 tháng ${month}`, `Lunar month ${month} begins`);

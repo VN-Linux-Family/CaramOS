@@ -76,11 +76,14 @@ class DriverCheckPackagingTests(unittest.TestCase):
         """Its own icon, on the plate the CaramOS apps share, for the menu, the login check, its notifications and the
         window."""
 
-        icon = "usr/share/icons/hicolor/scalable/apps/caramos-driver-check.svg"
-        self.assertIn(f"{icon} usr/share/icons/hicolor/scalable/apps/\n",
-                      (ROOT / "debian/install").read_text(encoding="utf-8"))
-        ElementTree.parse(ROOT / icon)   # well-formed, so the icon theme can draw it
-        self.assertIn('stop-color="#3f95a6"', (ROOT / icon).read_text(encoding="utf-8"))   # the teal plate
+        install = (ROOT / "debian/install").read_text(encoding="utf-8")
+        for size in (16, 24, 32, 48, 64, 128, 256, 512):   # hicolor PNGs (test_app_icons checks the pictures)
+            icon = f"usr/share/icons/hicolor/{size}x{size}/apps/caramos-driver-check.png"
+            self.assertIn(f"{icon} usr/share/icons/hicolor/{size}x{size}/apps/\n", install)
+            self.assertTrue((ROOT / icon).is_file(), icon)
+        # The window's picture when the icon theme has no caramos-driver-check, from the same tree.
+        common = (APP / "caramos_driver_check/ui/common.py").read_text(encoding="utf-8")
+        self.assertIn('"icons/hicolor/256x256/apps" / f"{APP_ICON}.png"', common)
         for path in ("usr/share/applications/caramos-driver-check.desktop",
                      "etc/xdg/autostart/caramos-driver-check.desktop"):
             self.assertEqual("caramos-driver-check", desktop_entry(ROOT / path)["Icon"], path)

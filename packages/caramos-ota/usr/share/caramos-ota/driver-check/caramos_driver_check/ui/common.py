@@ -18,7 +18,7 @@ from ..analysis import ABSENT, CRITICAL, INFO, OK, TIP, WARNING  # noqa: E402
 APP_DIR = Path(__file__).resolve().parents[2]
 APP_ICON = "caramos-driver-check"
 # /usr/share/icons/... once installed; the same path in a source tree, so a preview from the tree shows the icon too.
-APP_ICON_FILE = APP_DIR.parents[1] / "icons/hicolor/scalable/apps" / f"{APP_ICON}.svg"
+APP_ICON_FILE = APP_DIR.parents[1] / "icons/hicolor/256x256/apps" / f"{APP_ICON}.png"
 
 AREA_ICONS = {
     "wifi": "network-wireless-symbolic",
@@ -124,7 +124,7 @@ def icon_bubble(name: str, size: int, *classes: str) -> Gtk.Widget:
 
 
 def logo(size: int) -> Gtk.Widget:
-    """Driver Check's icon: the CaramOS starfruit on a chip."""
+    """Driver Check's icon: a chip with a tick on the teal tile."""
 
     display = Gdk.Display.get_default()
     theme = Gtk.IconTheme.get_for_display(display) if display is not None else None

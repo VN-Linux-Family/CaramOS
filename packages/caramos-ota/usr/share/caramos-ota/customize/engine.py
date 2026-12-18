@@ -204,6 +204,32 @@ def wallpaper_tone(path):
     return "dark" if sum(lums) / len(lums) < LABELS_DARK_BELOW else "light"
 
 
+# A top bar this see-through or more shows the picture through it (white_on_see_through).
+SEE_THROUGH_FROM = 60
+# How dark (%) the film behind those white words is, on a bar left all see-through.
+SEE_THROUGH_FILM = 22
+
+
+def white_on_see_through(mods, sel, variant):
+    """Owner (18/12): "ở macOS lúc nào tụi nó cũng là icon màu trắng hết". The see-through strip of the macOS top bar
+    has white words and icons in light mode too (the dark mode's text colour), with a soft shadow under them for a
+    light picture (menubar/style.css); a bar mostly opaque, the islands (light pills) or text coloured by hand keep
+    their own. -> a new selection (sel untouched)."""
+    top = sel.get("topbar", {})
+    m = mods.get("topbar", {}).get(top.get("use"))
+    if variant == "dark" or not m or top.get("style", "strip") != "strip" or \
+            top.get("transparency", 0) < SEE_THROUGH_FROM:
+        return sel
+    default = next((o["default"] for o in m.get("options", []) if o["key"] == "fg"), None)
+    if not isinstance(default, dict) or top.get("fg") != default.get(variant):
+        return sel
+    film = {}
+    colour = next((o["default"] for o in m.get("options", []) if o["key"] == "color"), None)
+    if top.get("transparency") == 100 and isinstance(colour, dict) and top.get("color") == colour.get(variant):
+        film = {"color": "#000000", "transparency": 100 - SEE_THROUGH_FILM}  # the words read on a white sky too
+    return {**sel, "topbar": {**top, "fg": default["dark"], **film}}
+
+
 # A picture of the user's own, picked with "Ảnh khác…" on the Hình nền page: kept as its path, read where it is (as
 # System Settings > Backgrounds does), never put in a look file (export_look, read_look_json).
 OWN_PICTURE = (".jpg", ".jpeg", ".png")
@@ -797,6 +823,12 @@ def build_assets(slot, m, env, build=True, zones=()):
 OWN_THEMES = ("Cinnamon-Delight", "Cinnamon-Delight-Dark")
 
 
+# A part switched off whose CSS stays in the look's theme (compose): owner (18/12, real machine), Hôm nay on or off
+# made the bar jump, as its lines came and went and Cinnamon loaded the whole theme again. They only style its own
+# applet, which is then not there.
+CSS_WHEN_OFF = {"today": "today"}
+
+
 def compose(mods, sel, variant, build=True, labels=None):
     """-> (css, gtk_css, layout pieces and settings) for apply.apply(). labels: 'light' or 'dark' desktop labels
     (dark ones on a light wallpaper); by default those of the variant."""
@@ -811,7 +843,7 @@ def compose(mods, sel, variant, build=True, labels=None):
     # the show-desktop corner.
     held = {m["slot"]: lay for _side, m, _o, lay in bars(mods, sel)}
     for slot in SLOTS:
-        m = mods[slot][sel[slot]["use"]]
+        m = mods[slot][CSS_WHEN_OFF.get(slot, sel[slot]["use"]) if sel[slot]["use"] == "none" else sel[slot]["use"]]
         if "css" not in m and "gtk" not in m:
             continue
         lay = held.get(slot, {})
@@ -1137,6 +1169,9 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
         pass  # on a strip (xfce_strips): the panel's picture shows through, as under the theme's bars
     elif holder and holder["background"] != "theme" and holder["background"][3] > 0:
         r, g, b, a = holder["background"]
+        # A see-through bar's colour is under them already: painted again it made a darker box behind the tray and
+        # the clock (the macOS top bar's film, 18/12). They are then clear.
+        a = a if a >= 0.99 else 0
         parts.append(XFCE_CC_FILL.format(round(r * 255), round(g * 255), round(b * 255), f"{round(a, 3):g}"))
     elif holder and holder["background"] == "theme" and holder["fill"][3] > 0:
         # The Python Control Center (xfce4-caramos-plugin 1.x, CaramOS up to 1.5.4.x) draws in a window of its own,
@@ -1404,7 +1439,9 @@ def block_icon(o, names):
     if not names:
         return 16, 16
     pills = o.get("tray_pill_color", AUTO) != NONE
-    if "apps" in names or names[0] == "start":
+    # Owner's machine (18/12): Start in the tray's corner took the zone to Start's 60 px, every tray icon with it.
+    # A zone with the apps has their size; one with the tray (Hôm nay is the tray's) the tray's; Start alone, its own.
+    if "apps" in names or names == ["start"]:
         icon = int(o.get("apps_icon" if "apps" in names else "start_icon", 32))
         # the symbolic ones as each style had them: 16 on a solid bar without pills (Windows, Unity), 20 elsewhere
         solid = (o.get("joined") and not pills) or o.get("position") == "left"
@@ -1594,8 +1631,10 @@ def blocks_from_style(mods, use, options):
                    bar_radius=o["radius"], float=o["float"], bar_glass=o["glass"], pad=o["pad"], bar_border="hairline",
                    start_icon=24 if start != apps_place else icon, tray_icon=16, apps_radius=6, tray_radius=6)
     elif use == "dock":
+        # Start in the right corner was at that zone's 18 px (dock/module.json "zones"), not the dock's icons.
         out.update(none, joined=False, apps_color=o["color"], apps_transparency=o["transparency"],
-                   apps_radius=o["radius"], apps_glass=o["glass"], float=o["float"], pad=9, start_icon=icon,
+                   apps_radius=o["radius"], apps_glass=o["glass"], float=o["float"], pad=9,
+                   start_icon=18 if start == "right" else icon,
                    tray_icon=18, tray_radius=6)
         if o.get("active_color", AUTO) == AUTO:
             out["apps_active_color"] = NONE  # as macOS: no plate under the icon pointed at, nor the one in use
@@ -3435,14 +3474,20 @@ def xfce_quick(pins):
     return out[:XFCE_QUICK_MAX]
 
 
-def xfce_lotus(panels, variant):
+def xfce_lotus(panels, variant, top_fg=None):
     """Lotus's "Icon Color" for the bar that holds the tray, as apply.lotus_icons_for() on Cinnamon: Lotus picks its
     black or white V by the mode, and the dark top bar of the light Unity look got the black V. A bar that lets the
-    wallpaper through (under half opaque) leaves it to the mode: Auto."""
+    wallpaper through (under half opaque) leaves it to the mode: Auto; a see-through top bar, to its text colour
+    (top_fg, white_on_see_through: the macOS bar's white words got the black V beside them, 18/12)."""
     import apply
     holder = next((p for p in panels if XFCE_ITEMS["tray"] in p["plugins"]), None)
-    if holder is None or holder["fill"][3] < 0.5:
+    if holder is None:
         return "Auto"
+    if holder["fill"][3] < 0.5:
+        if holder["slot"] != "topbar" or not isinstance(top_fg, str) or not top_fg.startswith("#"):
+            return "Auto"
+        want = "Dark" if apply.luminance(bytes.fromhex(top_fg[1:7])) > 0.18 else "Light"
+        return "Auto" if want == ("Dark" if variant == "dark" else "Light") else want
     want = "Dark" if apply.luminance([round(c * 255) for c in holder["fill"][:3]]) < 0.18 else "Light"
     return "Auto" if want == ("Dark" if variant == "dark" else "Light") else want
 
@@ -3490,7 +3535,7 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
             **({"menu-options": cinnamenu_options(sel)} if cinnamenu_options(sel) and not cinnamenu_xfce(sel) else {}),
             "whisker": XFCE_WHISKER.get(sel["start-menu"]["use"]),
             "nemo": files.get("nemo", {}), **({"files": files_look(sel)} if files_look(sel) else {}),
-            "panels": xfce_strip_panels(mods, sel, variant, panels), "lotus": xfce_lotus(panels, variant),
+            "panels": xfce_strip_panels(mods, sel, variant, panels), "lotus": xfce_lotus(panels, variant, sel.get("topbar", {}).get("fg")),
             "strips": bool(xfce_strips(mods, sel, variant, panels)),
             "clock": xfce_clock(sel),
             "status-time": xfce_status_time(mods, sel),
@@ -4237,6 +4282,7 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
     if "wallpaper" in kept:
         pic = hand_picture(kept["wallpaper"])
     labels = wallpaper_tone(pic) if pic else None
+    shown = white_on_see_through(mods, shown, variant)
     css, gtk = compose(mods, shown, variant, build=not dry, labels=labels)
     if dry:
         print(json.dumps({"variant": variant, "selection": sel, "layout": layout(mods, sel)}, ensure_ascii=False, indent=1))

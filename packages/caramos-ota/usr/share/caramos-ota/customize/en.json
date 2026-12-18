@@ -131,7 +131,7 @@
  "Chỉnh ở trang {page}": "Set on the {page} page",
  "Thay": "Replace",
  "Xfce chưa làm được lựa chọn này": "Xfce can't do this yet",
- "{first} và {second} đang chung một chỗ nên dùng chung nền": "{first} and {second} share a place, so they share its background",
+ "{first} và {second} đang chung một chỗ nên dùng chung nền: chỉnh ở khối {first}": "{first} and {second} share a place, so they share its background: set it in {first}",
  "Bấm một kiểu để điền sẵn cả thanh, rồi chỉnh tiếp từng khối.": "Pick a style to fill in the whole bar, then adjust each block.",
  "Thay các chỉnh của bạn bằng kiểu {name}?": "Replace your changes with the {name} style?",
  "Phần này không có gì để chỉnh.": "Nothing to adjust in this part.",

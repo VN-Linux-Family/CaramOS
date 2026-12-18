@@ -1417,6 +1417,56 @@ CAL_APPLET = [
         this._calendar.setDate(new Date(), this._caramosGridDay !== today);
         this._caramosGridDay = today;
 """),
+    ("        this.events_manager.start_events();\n        this._resetCalendar();\n",
+     """        this.events_manager.start_events();
+        this._resetCalendar();
+        // CaramOS Looks: the first opening after the applet loads (at login, at every change of look) held Cinnamon
+        // 150 to 220 ms on a 2016 laptop, later ones 30 to 60: Cinnamon maps the popup's 300 widgets for the first
+        // time and styles them all again for its size limit (setMaxHeight) and for :focus. Shown once, fully
+        // transparent, and hidden again in the same turn of the main loop while Cinnamon is idle: nothing is painted
+        // in between. Below the bar first, where opening puts it: as the last actor of Main.uiGroup it has
+        // :last-child, and the next popup added there would take that away and have the whole popup styled again.
+        // Again after a new theme or a new class on Main.uiGroup (the look's), which style every closed popup again.
+        if (!this._caramosWarm) {
+            this._caramosWarm = () => {
+                if (this._caramosWarmId) return;
+                this._caramosWarmId = GLib.idle_add(GLib.PRIORITY_LOW, () => {
+                    this._caramosWarmId = 0;
+                    let actor = this.menu.actor;
+                    if (this.menu.isOpen || actor.visible || !actor.get_stage()) return GLib.SOURCE_REMOVE;
+                    let opacity = actor.opacity;
+                    try {
+                        let panel = this.menu.getPanel();
+                        if (panel && panel.get_parent() === Main.uiGroup) Main.uiGroup.set_child_below_sibling(actor, panel);
+                        this.menu.setMaxHeight();
+                        actor.opacity = 0;
+                        actor.show();
+                        actor.add_style_pseudo_class('focus');
+                        actor.remove_style_pseudo_class('focus');
+                        actor.get_preferred_size();
+                    } catch (e) {
+                        global.logError(e);
+                    }
+                    actor.hide();
+                    actor.opacity = opacity;
+                    return GLib.SOURCE_REMOVE;
+                });
+            };
+            let context = St.ThemeContext.get_for_stage(global.stage);
+            this._caramosWarmSignals = [[context, context.connect('changed', this._caramosWarm)],
+                [Main.uiGroup, Main.uiGroup.connect('notify::style-class', this._caramosWarm)]];
+        }
+        this._caramosWarm();
+"""),
+    ('        Main.keybindingManager.removeXletHotKey(this, "calendar-open");\n',
+     """        Main.keybindingManager.removeXletHotKey(this, "calendar-open");
+        // CaramOS Looks: the popup's warm-up (on_applet_added_to_panel)
+        if (this._caramosWarmId) GLib.source_remove(this._caramosWarmId);
+        this._caramosWarmId = 0;
+        (this._caramosWarmSignals || []).forEach(([object, id]) => object.disconnect(id));
+        this._caramosWarmSignals = null;
+        this._caramosWarm = null;
+"""),
 ]
 CAL_CALENDAR = [("' color: #d1493f;'", "' color: #e8930c;'")]
 
@@ -2024,6 +2074,52 @@ def write_setting(applet, key, value):
     return True
 
 
+ORDER_STEP = 10  # the gap keep_orders leaves between applets when it numbers a zone afresh
+
+
+def keep_orders(cur, new):
+    """new (enabled-applets) with the order numbers of cur for the applets that stay in the same panel and zone.
+    Owner (18/12, real machine): Hôm nay on or off made the bar jump. It came in before the apps, the apps went from
+    order 1 to 2, and Cinnamon took the changed order for a new applet: it took the window list off and put it back.
+    A new applet goes in the gap between its neighbours' numbers; with no gap the zone is numbered afresh, ORDER_STEP
+    apart, once (a change then, none after)."""
+    def parts(a):
+        p = a.split(":")
+        return (p[0], p[1]), ":".join(p[3:]), int(p[2])
+
+    had = {(zone, applet): order for zone, applet, order in map(parts, cur)}
+    zones = {}
+    for a in new:
+        zone, applet, _ = parts(a)
+        zones.setdefault(zone, []).append(applet)
+    numbered = {}
+    for zone, applets in zones.items():
+        nums, last = [], -1
+        for applet in applets:  # the staying ones in a rising row keep theirs
+            n = had.get((zone, applet))
+            nums.append(n if n is not None and n > last else None)
+            last = nums[-1] if nums[-1] is not None else last
+        ok, low = True, -1
+        for i, n in enumerate(nums):
+            if n is not None:
+                low = n
+                continue
+            high = next((m for m in nums[i + 1:] if m is not None), None)
+            pick = low + 1 if high is None else (low + high) // 2 if high - low > 1 else None
+            if pick is None or pick <= low:
+                ok = False
+                break
+            nums[i] = low = pick
+        if not ok:
+            nums = [i * ORDER_STEP for i in range(len(applets))]
+        numbered[zone] = iter(nums)
+    out = []
+    for a in new:
+        zone, applet, _ = parts(a)
+        out.append(f"{zone[0]}:{zone[1]}:{next(numbered[zone])}:{applet}")
+    return out
+
+
 def first_step(cur, new):
     """enabled-applets before the panels change: the applets of cur that keep their panel in the new layout.
     Cinnamon pairs the old and new lists by instance id alone when it works out what leaves the panel: an applet
@@ -2255,6 +2351,7 @@ def apply(look):
     # Applets the new layout drops (or moves to another panel) go first: a horizontal-only applet still sitting on a
     # panel that turns vertical makes Cinnamon ask what to do with it.
     cur = re.findall(r"'([^']+)'", run("gsettings", "get", "org.cinnamon", "enabled-applets"))
+    look["enabled-applets"] = keep_orders(cur, look["enabled-applets"])
     pre = first_step(cur, look["enabled-applets"])
     # Cinnamon deletes their settings as it takes them off: the user's own Start menu and clock settings went back
     # to the defaults whenever a look put them on another panel.

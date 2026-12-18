@@ -320,7 +320,7 @@ class Window(Adw.ApplicationWindow):
         side_header.pack_end(self.undo_btn)
         self.side_header = side_header
         side_view.add_top_bar(side_header)
-        side_view.set_content(Gtk.ScrolledWindow(child=self.sidebar, vexpand=True))
+        side_view.set_content(side_scroll(self.sidebar))
         side_page.set_child(side_view)
         self.split.set_sidebar(side_page)
 
@@ -371,23 +371,12 @@ class Window(Adw.ApplicationWindow):
 
         for key in PAGES:
             title, icon = (tr("Chọn nhanh"), "view-paged-symbolic") if key == "presets" else SLOT_INFO[key]
-            title = PAGE_TITLES.get(key, title)
-            box = Gtk.Box(spacing=12, margin_top=8, margin_bottom=8, margin_start=6, margin_end=6)
-            box.append(Gtk.Image(icon_name=icon))
-            label = Gtk.Label(label=title, xalign=0, hexpand=True)
-            box.append(label)
-            row = Gtk.ListBoxRow(child=box)
+            row = side_row(icon, PAGE_TITLES.get(key, title))
             row.key = key
-            row.sub = Gtk.Label(css_classes=["dim-label", "caption"], xalign=1)
-            box.append(row.sub)
             self.sidebar.append(row)
-        box = Gtk.Box(spacing=12, margin_top=8, margin_bottom=8, margin_start=6, margin_end=6)
-        box.append(Gtk.Image(icon_name="computer-symbolic"))
-        box.append(Gtk.Label(label=tr("Mọi tài khoản"), xalign=0, hexpand=True))
-        row = Gtk.ListBoxRow(child=box, css_classes=["machine-row"])
+        row = side_row("computer-symbolic", tr("Mọi tài khoản"))
+        row.add_css_class("machine-row")
         row.key = "machine"
-        row.sub = Gtk.Label(css_classes=["dim-label", "caption"], xalign=1)
-        box.append(row.sub)
         self.sidebar.append(row)
         self._check_hand()
         gone = None if self.locked else engine.picture_gone(self._active_record())
@@ -693,14 +682,14 @@ class Window(Adw.ApplicationWindow):
             if row.key == "presets":
                 p = self.presets.get(self.state["preset"])
                 name = bare(pick(p["name"])) if p else ""
-                row.sub.set_label(name + (tr(" (đã chỉnh)") if self.state["edited"] else ""))
+                set_side_line(row, name + (tr(" (đã chỉnh)") if self.state["edited"] else ""))
             elif row.key == "machine":
                 look, _locked = engine.system_look()
-                row.sub.set_label(self._name_of(look) if look else "")
+                set_side_line(row, self._name_of(look) if look else "")
             elif row.key in self._kept():
-                row.sub.set_label(tr("Bạn tự đổi"))
+                set_side_line(row, tr("Bạn tự đổi"))
             else:
-                row.sub.set_label(self._part_line(row.key, sel))
+                set_side_line(row, self._part_line(row.key, sel))
             i += 1
         self._sync_variant()
 
@@ -1114,7 +1103,7 @@ class Window(Adw.ApplicationWindow):
             g.add(exp)
         page.add(g)
         g = Adw.PreferencesGroup(title=tr("Các khối"))
-        shared = engine.shared_place(self.mods, self._sel())
+        shared = engine.shared_place(self.mods, sel)  # the taskbar's options (not the whole look: every block "shared")
         top = engine.blocks_on_top(self.mods, self._sel())
         for b in m["blocks"]:
             mine = [o for o in opts if o.get("block") == b]
@@ -1136,7 +1125,7 @@ class Window(Adw.ApplicationWindow):
                 back.set_activatable_widget(button)
                 exp.add_row(back)
             elif b in shared:  # sharing a zone with a block before it: its background, the first one's
-                why = tr("{first} và {second} đang chung một chỗ nên dùng chung nền").format(
+                why = tr("{first} và {second} đang chung một chỗ nên dùng chung nền: chỉnh ở khối {first}").format(
                     first=BLOCK_NAMES[shared[b]], second=BLOCK_NAMES[b])
             for o in mine:
                 if o.get("advanced"):
@@ -2639,6 +2628,31 @@ ICON = "caramos-customize"  # caramos-customize.desktop's (caramos-ota, on the C
 # The window's WM_CLASS, as the menu entry's name: started as customize.py, Xfce's top bar named it "customize.py" and
 # the taskbars did not match the window to caramos-customize.desktop (VM, 18/12).
 GLib.set_prgname(ICON)
+
+
+def side_row(icon, title):
+    """A part's row in the sidebar: its icon, its name, and a line on the right (set_side_line). Owner (18/12, real
+    machine): "Menu Start  Bảng ứng dụng CaramOS (đã chỉnh)" was wider than the sidebar, which then scrolled sideways
+    and cut the icons in half: the line shortens with "…" and the name never does."""
+    box = Gtk.Box(spacing=12, margin_top=8, margin_bottom=8, margin_start=6, margin_end=6)
+    box.append(Gtk.Image(icon_name=icon))
+    box.append(Gtk.Label(label=title, xalign=0))
+    row = Gtk.ListBoxRow(child=box)
+    row.sub = Gtk.Label(css_classes=["dim-label", "caption"], xalign=1, hexpand=True,
+                        ellipsize=Pango.EllipsizeMode.END, max_width_chars=1)
+    box.append(row.sub)
+    return row
+
+
+def set_side_line(row, text):
+    """The line on the right of a sidebar row, its whole text as a tooltip when "…" shortens it."""
+    row.sub.set_label(text)
+    row.sub.set_tooltip_text(text or None)
+
+
+def side_scroll(sidebar):
+    """The sidebar scrolls up and down only (side_row)."""
+    return Gtk.ScrolledWindow(child=sidebar, vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER)
 
 
 class App(Adw.Application):

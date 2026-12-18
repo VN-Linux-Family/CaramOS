@@ -374,6 +374,14 @@ def for_mode(sel, variant):
     if sel.get("wallpaper", {}).get("file") == DAILY:  # today's photo; CaramOS's own before the first one came
         photo = daily_picture()
         sel = {**sel, "wallpaper": {**sel["wallpaper"], "file": str(photo) if photo else "caramos"}}
+    own = str(sel.get("wallpaper", {}).get("file") or "")
+    if own and not own.startswith("/") and ":" not in own and own != "caramos":
+        import apply
+        walls = apply.wallpapers() / apply.WALLS
+        # a picture newer than the wallpapers downloaded (the macOS looks' "Sóng xanh"): CaramOS's own until the set
+        # comes again, not an empty desktop
+        if walls.is_dir() and not (walls / own).is_file():
+            sel = {**sel, "wallpaper": {**sel["wallpaper"], "file": "caramos"}}
     colour = solid_colour(sel.get("wallpaper", {}).get("file"))
     if colour:
         import wallimg
@@ -4360,6 +4368,19 @@ def missing_parts():
         return []
 
 
+def xfce_tray_icons(mods, sel, icons):
+    """Xfce: the icon set for the tray (apply.tray_icon_theme), by the text the look gives the bar holding the tray;
+    the set itself when that bar's text follows the mode ("auto"). Xfce has no running bar to ask, as Cinnamon has."""
+    import apply
+    for _side, _m, o, lay in bars(mods, sel):
+        if any("tray" in items for items in lay.values()):
+            fg = o.get("fg")
+            if not (isinstance(fg, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", fg)):
+                return icons
+            return apply.tray_icon_theme(icons, "Dark" if apply.luminance(bytes.fromhex(fg[1:7])) > 0.18 else "Light")
+    return icons
+
+
 def apply_xfce(look, orig, gtk_text):
     """The look into the Xfce session, ~/.config/gtk-3.0/gtk.css first: xfce.apply() starts the panel again, and the
     new panel (the Control Center in it) reads gtk.css once. Written after, the Control Center's card kept the other
@@ -4369,11 +4390,17 @@ def apply_xfce(look, orig, gtk_text):
     import xfce
     apply.user_gtk4(look.get("app-buttons"))
     try:
+        icons_before = xfce.get("xsettings", "/Net/IconThemeName")
+    except OSError:  # no xfconf-query
+        icons_before = None
+    try:
         apply.user_gtk(gtk_text)
     except SystemExit:
         xfce.apply(look, orig)
         raise
     xfce.apply(look, orig)
+    # Flameshot reads its tray icon when it starts (apply.TRAY_APPS)
+    apply.tray_apps_again(icons_before or "", look.get("icons") or icons_before or "")
 
 
 def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, keep=True, hand=HAND, partial=False,
@@ -4428,8 +4455,12 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
         look = (xfce.caramos_look(own_set(variant == "dark"), variant == "dark") if restore else
                 xfce_look(mods, shown, variant, orig,
                           compose_xfce(mods, shown, variant, labels, pins or xfce_own_pins(orig)), pins))
+        if not restore and look.get("icons"):
+            apply.mac_app_tiles(look["icons"])
+            look["icons"] = xfce_tray_icons(mods, shown, look["icons"])
     elif not restore:
         look = build_look(mods, shown, variant, orig, pins)
+        apply.mac_app_tiles(look.get("icons") or "")
         spin = look.pop("spin")  # the Start logo turns on hover: the extension reads SPIN
         summary = look.pop("notify-summary", None)  # the extension reads NOTIFY_SUMMARY
         titleless = look.pop("titleless", False)  # the extension and the app name read TITLELESS
@@ -4517,6 +4548,8 @@ def refresh():
     try:
         lost = apply.refresh_copies()
         extension_files()
+        for theme in apply.MAC_SETS:  # CaramOS's apps added since, or an update before the tiles were made
+            apply.mac_app_tiles(theme)
         try:
             a = json.loads(ACTIVE.read_text(encoding="utf-8"))
         except (OSError, ValueError):

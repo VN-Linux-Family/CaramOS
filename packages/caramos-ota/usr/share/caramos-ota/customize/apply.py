@@ -1903,6 +1903,73 @@ def tray_icon_theme(theme, lotus):
     return name
 
 
+HICOLOR = pathlib.Path("/usr/share/icons/hicolor")
+# The MacTahoe sets (light, dark): CaramOS's own apps they lack get a macOS tile (mac_app_tiles).
+MAC_SETS = {"caramos-mactahoe-light": ("#ffffff", "#ececef", "#000000"),
+            "caramos-mactahoe-dark": ("#3a3a3c", "#2c2c2e", "#ffffff")}
+MAC_TILE = """<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="64" height="64">
+<!-- CaramOS Looks: a macOS tile for an app the set lacks (apply.mac_app_tiles) -->
+<defs><linearGradient id="t" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{top}"/>\
+<stop offset="1" stop-color="{bottom}"/></linearGradient>
+<filter id="s" x="-.1" y="-.1" width="1.2" height="1.2"><feGaussianBlur stdDeviation="1"/></filter></defs>
+<rect x="6" y="7" width="52" height="52" rx="12" fill="#000000" opacity=".22" filter="url(#s)"/>
+<rect x="6" y="6" width="52" height="52" rx="12" fill="url(#t)"/>
+<rect x="6.5" y="6.5" width="51" height="51" rx="11.5" fill="none" stroke="{edge}" stroke-opacity=".12"/>
+<image x="16" y="16" width="32" height="32" xlink:href="data:{mime};base64,{data}"/>
+</svg>
+"""
+
+
+def caramos_app_icons():
+    """{name: path} of CaramOS's own app icons (hicolor): the scalable one, else the biggest; not the logo."""
+    found = {}
+    for path in sorted(HICOLOR.glob("*/apps/caramos-*")):
+        name = path.name.rsplit(".", 1)[0]
+        if name.startswith("caramos-logo") or name.endswith("-symbolic") or path.suffix not in (".svg", ".png"):
+            continue
+        folder = path.parent.parent.name  # "scalable", "64x64"
+        size = 10 ** 6 if folder == "scalable" else int(folder.split("x")[0]) if folder.split("x")[0].isdigit() else 0
+        if name not in found or size > found[name][0]:
+            found[name] = (size, path)
+    return {name: path for name, (_size, path) in found.items()}
+
+
+def icon_cache_again(folder):
+    """The set's icon cache again, so GTK finds the icons just added; nothing when it has none."""
+    if (folder / "icon-theme.cache").exists():
+        subprocess.run(["gtk-update-icon-cache", "-q", "-t", "-f", str(folder)], check=False,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def mac_app_tiles(theme):
+    """Owner (18/12): the macOS dock mixed MacTahoe's icons with App Center's orange one, which MacTahoe has not. As
+    macOS Tahoe puts an icon not made for it in a rounded tile, CaramOS's own apps that a MacTahoe set of the account
+    lacks get one, light or dark as the set, with their icon inside. Made once; the set's own icons stay. The names
+    made."""
+    import base64
+    colours = MAC_SETS.get(theme)
+    folder = USER_ICONS / theme
+    tiles = folder / "apps/scalable"
+    if not colours or not tiles.is_dir():
+        return []
+    made = []
+    for name, path in caramos_app_icons().items():
+        target = tiles / f"{name}.svg"
+        if target.exists() or (tiles / f"{name}.png").exists():
+            continue
+        try:
+            data = base64.b64encode(path.read_bytes()).decode()
+        except OSError:
+            continue
+        mime = "image/svg+xml" if path.suffix == ".svg" else "image/png"
+        target.write_text(MAC_TILE.format(top=colours[0], bottom=colours[1], edge=colours[2], mime=mime, data=data),
+                          encoding="utf-8")
+        made.append(name)
+    if made:
+        icon_cache_again(folder)
+    return made
+
+
 TRAY_APPS = ("flameshot",)  # apps that read their tray icon once, when they start
 
 

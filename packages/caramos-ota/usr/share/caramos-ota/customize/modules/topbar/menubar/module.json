@@ -390,11 +390,7 @@
           true
         ]
       },
-      "xfce": false,
-      "xfce_why": {
-        "vi": "Trên Xfce, nút vẫn là biểu tượng",
-        "en": "On Xfce the buttons stay icons"
-      }
+      "xfce": "appname-2"
     },
     {
       "key": "color",

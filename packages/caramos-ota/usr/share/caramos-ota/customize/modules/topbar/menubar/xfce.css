@@ -51,6 +51,36 @@
   background-color: #e5484d;
   color: #ffffff;
 }
+/*@if max_buttons == 'dots'@*/
+/* "Ba chấm màu": macOS's red, yellow and green dots, as on Cinnamon (style.css); the sign shows when pointed at. The
+   plugin's icon is 16 px wide, so the button is wider than a 12 px dot: the dot is drawn in its middle. */
+#caramos-appname .caramos-appname-btn,
+#caramos-appname .caramos-appname-btn:hover,
+#caramos-appname .caramos-appname-close:hover {
+  padding: 0 1px;
+  border: none;
+  box-shadow: none;
+  background-color: transparent;
+  color: transparent;
+  -gtk-icon-transform: scale(0.6);
+}
+#caramos-appname .caramos-appname-btn:hover,
+#caramos-appname .caramos-appname-close:hover {
+  color: rgba(0, 0, 0, 0.6);
+}
+#caramos-appname .caramos-appname-close,
+#caramos-appname .caramos-appname-close:hover {
+  background-image: radial-gradient(circle 6px at center, #ff5f57 5.2px, rgba(0, 0, 0, 0.18) 5.6px, transparent 6.2px);
+}
+#caramos-appname .caramos-appname-min,
+#caramos-appname .caramos-appname-min:hover {
+  background-image: radial-gradient(circle 6px at center, #febc2e 5.2px, rgba(0, 0, 0, 0.18) 5.6px, transparent 6.2px);
+}
+#caramos-appname .caramos-appname-max,
+#caramos-appname .caramos-appname-max:hover {
+  background-image: radial-gradient(circle 6px at center, #28c840 5.2px, rgba(0, 0, 0, 0.18) 5.6px, transparent 6.2px);
+}
+/*@end@*/
 /*@end@*/
 
 /*@end@*/

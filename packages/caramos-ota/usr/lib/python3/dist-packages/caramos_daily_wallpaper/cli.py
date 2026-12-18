@@ -20,6 +20,8 @@ from . import core
 BACKGROUND = "org.cinnamon.desktop.background"
 SLIDESHOW = "org.cinnamon.desktop.background.slideshow"
 XFCE_DESKTOP = "xfce4-desktop"
+# CaramOS Looks: once the day's photo is on screen, it gives the see-through top bar the text the photo needs.
+LOOKS_ENGINE = Path("/usr/share/caramos-ota/customize/engine.py")
 
 
 def edition() -> str:
@@ -73,6 +75,18 @@ def gsettings_set_string(schema: str, key: str, value: str) -> bool:
     literal = "'" + value.replace("\\", "\\\\").replace("'", "\\'") + "'"
     return subprocess.run(["gsettings", "set", schema, key, literal], check=False,
                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+
+
+def tell_looks() -> None:
+    """CaramOS Looks (engine.py daily-photo): the look again when the new photo needs other text on the top bar or the
+    desktop. Nothing without CaramOS Looks; a failure leaves the photo on screen as it is."""
+    if not LOOKS_ENGINE.is_file():
+        return
+    try:
+        subprocess.run(["python3", "-I", str(LOOKS_ENGINE), "daily-photo"], check=False, timeout=180,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except (OSError, subprocess.TimeoutExpired):
+        pass
 
 
 def pictures_dir(home: Path) -> Path:
@@ -193,10 +207,14 @@ def run(home: Path, day: dt.date, manifest: Path, force: bool = False, list_url:
         # Each monitor and workspace showing a daily photo follows; Xfce's own "Change the background" of the folder
         # picks up the new photos by itself.
         images = xfconf_images()
+        changed = False
         for name in core.xfce_following(folder, images):
             if Path(images[name]) != target and xfconf_set(name, str(target)):
                 images[name] = str(target)
+                changed = True
                 print(f"the wallpaper ({name}) is today's photo")
+        if changed:
+            tell_looks()
         shown = {Path(value) for value in images.values() if value and Path(value).parent == folder}
     else:
         picture_uri = gsettings_get(BACKGROUND, "picture-uri")
@@ -207,6 +225,7 @@ def run(home: Path, day: dt.date, manifest: Path, force: bool = False, list_url:
             if gsettings_set_string(BACKGROUND, "picture-uri", core.file_uri(target)):
                 current = target
                 print("the wallpaper is today's photo")
+                tell_looks()
 
     for removed in core.prune(folder, core.KEEP, current, also=shown):
         files.pop(removed.name, None)

@@ -7,8 +7,8 @@
     "en": "Finder style"
   },
   "description": {
-    "vi": "Thanh bên xám, dòng thoáng, bỏ thanh trạng thái",
-    "en": "Grey sidebar, airy rows, no status bar"
+    "vi": "Thanh bên nổi bo góc, dòng thoáng, bỏ thanh trạng thái",
+    "en": "Floating round sidebar, airy rows, no status bar"
   },
   "gtk": "gtk.css",
   "nemo": {

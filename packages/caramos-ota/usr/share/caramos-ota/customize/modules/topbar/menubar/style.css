@@ -119,6 +119,34 @@
 .panel-top .caramos-appname-btn-close:hover .applet-icon {
   color: #ffffff;
 }
+/*@if max_buttons == 'dots'@*/
+/* "Ba chấm màu": macOS's red, yellow and green dots, as on MacTahoe's windows; the sign shows when pointed at. The dot
+   is the icon itself: the button is as tall as the bar, the icon keeps its own size, so it stays round. */
+.panel-top .caramos-appname-buttons {
+  spacing: 6px;
+  padding-left: 4px;
+}
+.panel-top .caramos-appname-btn,
+.panel-top .caramos-appname-btn:hover,
+.panel-top .caramos-appname-btn-close:hover {
+  padding: 0;
+  background-color: transparent;
+}
+.panel-top .caramos-appname-btn .applet-icon,
+.panel-top .caramos-appname-btn-close:hover .applet-icon {
+  icon-size: 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  color: transparent;
+}
+.panel-top .caramos-appname-btn:hover .applet-icon,
+.panel-top .caramos-appname-btn-close:hover .applet-icon {
+  color: rgba(0, 0, 0, 0.6);
+}
+.panel-top .caramos-appname-btn-close .applet-icon { background-color: #ff5f57; }
+.panel-top .caramos-appname-btn-min .applet-icon { background-color: #febc2e; }
+.panel-top .caramos-appname-btn-max .applet-icon { background-color: #28c840; }
+/*@end@*/
 /*@end@*/
 /*@if workspaces_place != 'none'@*/
 /* "Không gian làm việc": Cinnamon's workspace switcher as buttons (apply.WS). The applet makes each button as tall as

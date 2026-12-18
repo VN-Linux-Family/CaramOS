@@ -1868,6 +1868,37 @@ def lotus_icons_for(text_colour, scheme):
     return "Auto" if want == ("Dark" if scheme == "prefer-dark" else "Light") else want
 
 
+def tray_icon_theme(theme, lotus):
+    """The icon set for a look whose tray text is white (lotus "Dark") on a light set: apps that draw their own tray
+    icon (Flameshot) took it from the light set, dark grey on macOS light's white-text top bar (owner, 18/12). A
+    light set of the account's with a dark sibling then gives way to a small set of the account's own, "<set>-tray-
+    white": the light set, with the dark set's status icons. Any other case: the set itself."""
+    if lotus != "Dark" or not theme.endswith("-light"):
+        return theme
+    light, dark = USER_ICONS / theme, USER_ICONS / (theme[:-len("light")] + "dark")
+    if not (light / "index.theme").is_file() or not (dark / "status").is_dir():
+        return theme
+    name = f"{theme}-tray-white"
+    own = USER_ICONS / name
+    own.mkdir(exist_ok=True)
+    lines = []
+    for line in (light / "index.theme").read_text(encoding="utf-8").splitlines():
+        if line.startswith("Name="):
+            line = f"Name={line[5:]} (white tray)"
+        elif line.startswith("Inherits="):
+            line = f"Inherits={theme},hicolor"
+        lines.append(line)
+    text = "\n".join(lines) + "\n"
+    index = own / "index.theme"
+    if not index.is_file() or index.read_text(encoding="utf-8") != text:
+        index.write_text(text, encoding="utf-8")
+    status = own / "status"
+    if not (status.is_symlink() and status.readlink() == dark / "status"):
+        status.unlink(missing_ok=True)
+        status.symlink_to(dark / "status")
+    return name
+
+
 TRAY_REDISPLAY = "imports.ui.main.statusIconDispatcher.redisplay(); true"
 
 
@@ -2579,6 +2610,9 @@ def apply(look):
         # Before the desktop starts there is no bar to ask: the V of the mode (CaramOS's look, engine.first_login,
         # has the mode's text on its bar).
         lotus = lotus_icons_for(colour, look["scheme"]) if colour else lotus_icons() if LIVE else "Auto"
+    tray_theme = tray_icon_theme(look["icons"], lotus)
+    if tray_theme != look["icons"]:
+        gset("org.cinnamon.desktop.interface", "icon-theme", tray_theme)
     redraw = drawn_with != [run("gsettings", "get", *k.split(" ")) for k in LOTUS_DRAWN_WITH]
     input_method_back_in_tray(look["enabled-applets"], restart=set_lotus_icons(lotus, own="gs" in look) or redraw,
                               moved=not (SKIP_SAME and look["enabled-applets"] == cur))

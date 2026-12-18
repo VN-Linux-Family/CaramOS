@@ -36,11 +36,11 @@
       "pad": 9,
       "autohide": "intel",
       "start_icon": 60,
-      "apps_color": "#262827",
-      "apps_transparency": 52,
+      "apps_color": "#ffffff",
+      "apps_transparency": 84,
       "apps_radius": 24,
       "apps_icon": 60,
-      "apps_glass": "soft",
+      "apps_glass": "strong",
       "apps_indicator": "dot",
       "apps_trash": true,
       "apps_active_color": "none",
@@ -49,7 +49,8 @@
       "tray_order": "mac"
     },
     "topbar": {
-      "use": "menubar"
+      "use": "menubar",
+      "max_buttons": "dots"
     },
     "start-button": {
       "use": "khe",
@@ -60,7 +61,15 @@
       "use": "launchpad"
     },
     "control-center": {
-      "use": "tahoe"
+      "use": "tahoe",
+      "tiles": [
+        "wifi",
+        "bluetooth",
+        "dark",
+        "night-light",
+        "power-mode",
+        "dnd"
+      ]
     },
     "today": {
       "use": "none"

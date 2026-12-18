@@ -362,6 +362,41 @@
       "xfce": "appname-2"
     },
     {
+      "key": "max_buttons",
+      "type": "choice",
+      "label": {
+        "vi": "Nút của cửa sổ phóng to",
+        "en": "Buttons of the maximised window"
+      },
+      "default": "icons",
+      "choices": [
+        {
+          "value": "icons",
+          "label": {
+            "vi": "Biểu tượng",
+            "en": "Icons"
+          }
+        },
+        {
+          "value": "dots",
+          "label": {
+            "vi": "Ba chấm màu (như macOS)",
+            "en": "Three coloured dots (as macOS)"
+          }
+        }
+      ],
+      "applies": {
+        "max_titleless": [
+          true
+        ]
+      },
+      "xfce": false,
+      "xfce_why": {
+        "vi": "Trên Xfce, nút vẫn là biểu tượng",
+        "en": "On Xfce the buttons stay icons"
+      }
+    },
+    {
       "key": "color",
       "type": "color",
       "label": {

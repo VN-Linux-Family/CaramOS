@@ -310,6 +310,16 @@ cc_control_center_follow_settings (GtkWidget *box, const char *property_base)
   cc_popup_follow_settings (control_center (box)->popup, property_base);
 }
 
+void
+cc_control_center_set_orientation (GtkWidget *box, GtkOrientation orientation)
+{
+  CcControlCenter *cc = control_center (box);
+
+  gtk_orientable_set_orientation (GTK_ORIENTABLE (cc->box), orientation);
+  cc_clock_set_orientation (CC_CLOCK (cc->clock), orientation);
+  cc_indicator_set_orientation (CC_INDICATOR (cc->indicator), orientation);
+}
+
 CcBackends *
 cc_control_center_backends (GtkWidget *box)
 {

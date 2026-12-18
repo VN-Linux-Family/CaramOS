@@ -8,6 +8,12 @@ xfce4-caramos-plugin (2.20.0) UNRELEASED; urgency=medium
     clock after its status icons, as Cinnamon draws the Windows bar and
     the top bar of the Dock and of Unity ("net sound 23:59"); false (the
     default) keeps it first, as today. CaramOS Looks sets it.
+  * Control Center and clock on a taskbar down the side ("Thanh dọc
+    Unity"): the panel's vertical or deskbar mode stacks the time and
+    the status icons one under another, the clock shows its time over
+    its date and the date pill its lunar date under the date. In a row
+    they were wider than the bar, over the window beside it. Back on a
+    bar along an edge they are in a row again.
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Wed, 16 Dec 2026 23:10:00 +0700
 

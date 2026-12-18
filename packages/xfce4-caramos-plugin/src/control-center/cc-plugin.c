@@ -63,6 +63,20 @@ free_data (XfcePanelPlugin *plugin, GtkWidget *box)
   gtk_widget_destroy (box);
 }
 
+/* On a taskbar down the side of the screen (vertical or deskbar mode) the Control Center and the clock stand one line
+ * under another, inside the bar's width ("Thanh dọc Unity"); in a row along an edge. Today keeps its own layout. */
+static void
+on_mode_changed (XfcePanelPlugin *plugin, XfcePanelPluginMode mode, GtkWidget *box)
+{
+  GtkOrientation orientation = mode == XFCE_PANEL_PLUGIN_MODE_HORIZONTAL ? GTK_ORIENTATION_HORIZONTAL
+                                                                         : GTK_ORIENTATION_VERTICAL;
+
+  if (g_strcmp0 (xfce_panel_plugin_get_name (plugin), CLOCK_PLUGIN) == 0)
+    cc_clock_item_set_orientation (box, orientation);
+  else if (g_strcmp0 (xfce_panel_plugin_get_name (plugin), TODAY_PLUGIN) != 0)
+    cc_control_center_set_orientation (box, orientation);
+}
+
 static void
 construct (XfcePanelPlugin *plugin)
 {
@@ -87,6 +101,8 @@ construct (XfcePanelPlugin *plugin)
 
   gtk_container_add (GTK_CONTAINER (plugin), box);
   g_signal_connect (plugin, "free-data", G_CALLBACK (free_data), box);
+  on_mode_changed (plugin, xfce_panel_plugin_get_mode (plugin), box);
+  g_signal_connect (plugin, "mode-changed", G_CALLBACK (on_mode_changed), box);
   /* Not gtk_widget_show_all: the indicator keeps its hidden icons (VPN, microphone...) hidden, and the clock decides
    * by itself whether it shows. */
   gtk_widget_show (GTK_WIDGET (plugin));

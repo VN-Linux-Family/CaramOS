@@ -4419,7 +4419,7 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
         # and resolve() would fill each with its first module (Dải liền, Thanh trên, Sóng sáng) for CaramOS Looks to show.
         chosen = load_preset(CLASSIC)["modules"]
     sel = resolve(mods, chosen, variant)
-    shown, missing = for_mode(sel, variant), []
+    shown, missing = None, []
     if not dry and not restore:
         # Before anything changes: without its sets a look would come out half applied.
         try:
@@ -4432,6 +4432,8 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
             if not missing:
                 raise
             print(f"download-error {e}", file=sys.stderr)
+    if shown is None:  # after the download: for_mode looks in the wallpapers it brings
+        shown = for_mode(sel, variant)
     xf = desktop() == "xfce"
     if xf:
         import xfce

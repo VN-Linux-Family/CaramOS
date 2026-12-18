@@ -437,11 +437,14 @@ def lotus_now():
     return cinnamon.lotus_icons()
 
 
-def set_lotus(value, own=False):
+def set_lotus(value, own=False, redraw=False):
     """Lotus's V in the colour the tray's bar needs (engine.xfce_lotus); fcitx5 starts again to draw it, as on
-    Cinnamon. own: the account's own colour again, without Looks's links (apply.set_lotus_icons)."""
+    Cinnamon. own: the account's own colour again, without Looks's links (apply.set_lotus_icons). redraw: the mode or
+    the icon set changed: fcitx5 draws its V only when it starts, so "Auto" before and after kept the old V (VM 18/12:
+    the black V on mac-dark's dark top bar, after mac-light)."""
+    import glob
     import apply as cinnamon
-    if cinnamon.set_lotus_icons(value, own=own):
+    if cinnamon.set_lotus_icons(value, own=own) or (redraw and glob.glob(cinnamon.LOTUS_LIB)):
         cinnamon.input_method_back_in_tray([], restart=True)
 
 
@@ -733,6 +736,7 @@ NEMO_KEYS = (("org.nemo.window-state", "start-with-status-bar"), ("org.nemo.pref
 def apply(look, orig):
     """Write a look made by engine.xfce_look() (or caramos_look()) into the running Xfce session."""
     current = get("xsettings", "/Net/ThemeName")
+    drawn_with = (get("xsettings", "/Net/IconThemeName"), gget("org.gnome.desktop.interface", "color-scheme"))
     if look.get("css") is None:
         name = look["theme"]
     else:
@@ -843,7 +847,8 @@ def apply(look, orig):
     gset("org.gnome.desktop.interface", "color-scheme", scheme)
     lotus = look.get("lotus") or orig.get("lotus-icons")  # CaramOS's own look: the account's own colour again
     if lotus:
-        set_lotus(lotus, own=not look.get("lotus"))
+        redraw = drawn_with != (get("xsettings", "/Net/IconThemeName"), gget("org.gnome.desktop.interface", "color-scheme"))
+        set_lotus(lotus, own=not look.get("lotus"), redraw=redraw)
     nemo = look.get("nemo") or {}
     for s, k in NEMO_KEYS:
         value = nemo.get(f"{s} {k}", (orig.get("nemo") or {}).get(f"{s} {k}"))

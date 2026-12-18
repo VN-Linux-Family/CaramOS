@@ -36,6 +36,8 @@ Usage:
                                          minute). Exit 7 without root, 9 when it stays as it was
   engine.py system login                 at login, once Cinnamon or Xfce is up: the look for every account, if this
                                          account has not had it yet, or it is locked and something was changed
+  engine.py daily-photo                  the look again when it shows "Việt Nam mỗi ngày" and the day's new photo
+                                         needs other text on the top bar or the desktop (caramos-daily-wallpaper)
   engine.py repair                       the bars of the look in use again when they are broken (no bar, no Start
                                          button or no window list), with a notice that can undo it (the extension
                                          runs it when Cinnamon starts and sees one of these)
@@ -4232,8 +4234,60 @@ def by_hand(a=None):
     return {p: now[p] for p, v in want.items()
             if now.get(p) and now[p] != v and not (p == "cursor" and apply.same_cursor(now[p], v))
             and not (p == "wallpaper" and shows and same_folder(now[p], v))
+            and not (p == "wallpaper" and daily_moved_on(a, now[p]))
             and not (p == "windows" and frames.is_copy_of(now[p], v))
             and not (p == "icons" and now[p] in (f"{v}-tray-white", f"{v}-tray-black"))}  # apply.tray_icon_theme: the look's own
+
+
+def one_picture(value):
+    """The picture path of a wallpaper as live_parts() reads it (a URI, a path, Xfce's JSON list of paths: its first);
+    None without one."""
+    import urllib.parse
+    v = str(value or "")
+    if v.startswith("["):
+        try:
+            v = str((json.loads(v) or [""])[0])
+        except ValueError:
+            return None
+    if v.startswith("file://"):
+        v = urllib.parse.unquote(v[len("file://"):])
+    return pathlib.Path(v) if v.startswith("/") else None
+
+
+def daily_moved_on(a, now):
+    """Whether the wallpaper now is a photo of "Việt Nam mỗi ngày" and the look shows that (DAILY): the daily service
+    put the day's new photo there, nobody changed it by hand."""
+    wp = (a.get("modules") or {}).get("wallpaper") or {}
+    if DAILY not in (wp.get("file"), wp.get("dark_file")):
+        return False
+    pic = one_picture(now)
+    return pic is not None and pic.parent == DAILY_DIR
+
+
+def daily_photo():
+    """engine.py daily-photo (caramos-daily-wallpaper, once it put the day's photo of "Việt Nam mỗi ngày" on the
+    desktop): the look again, in the same variant, when it shows that photo and the new one needs other text on the
+    top bar (white_on_see_through) or the desktop (wallpaper_tone) than the photo the look was applied with. Owner
+    (18/12): a bright photo kept yesterday's white text on a see-through top bar."""
+    try:
+        a = json.loads(ACTIVE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return
+    if not isinstance(a, dict) or a.get("restore"):
+        return
+    variant = a.get("variant", "light")
+    wp = (a.get("modules") or {}).get("wallpaper") or {}
+    shown = wp.get("dark_file") if variant == "dark" and wp.get("dark_file") else wp.get("file")
+    photo = daily_picture()
+    if shown != DAILY or photo is None:
+        return
+    was = one_picture((a.get("set") or {}).get("wallpaper"))
+    if was == photo:
+        return
+    if was is not None and was.exists() and wallpaper_top_tone(was) == wallpaper_top_tone(photo) \
+            and wallpaper_tone(was) == wallpaper_tone(photo):
+        return
+    run(a["modules"], variant, a.get("pins"), preset_id=a.get("preset"), partial=True, css_late=True)
 
 
 def same_folder(now, was):
@@ -4602,6 +4656,8 @@ def commands(argv):
         locked(unused)()
     elif cmd == "repair":
         locked(repair)()
+    elif cmd == "daily-photo":
+        locked(daily_photo)()
     elif cmd == "session":
         session()
     elif cmd == "repair-notice":

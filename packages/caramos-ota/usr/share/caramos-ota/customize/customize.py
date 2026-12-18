@@ -1071,7 +1071,21 @@ class Window(Adw.ApplicationWindow):
                 if not (XFCE and engine.xfce_off(o)) and not o.get("hidden")]  # "hidden": a preset's alone
         basic = [o for o in opts if not o.get("advanced")]
         adv = [o for o in opts if o.get("advanced")]
-        if basic:
+        if basic and m.get("sections"):
+            # Owner (18/12): the top bar set out as the taskbar, in blocks: "Cả thanh", then each block with what is in
+            # it ("sections", an option's "section"); a part said once over the first group
+            for sec in m["sections"]:
+                these = [o for o in basic if o.get("section") == sec["id"]]
+                if not these:
+                    continue
+                title = pick(sec["title"])
+                g = Adw.PreferencesGroup(title=f"{heading} · {title}" if heading else title,
+                                         description=pick(sec.get("description", "")))
+                heading = None
+                for o in these:
+                    g.add(self._off(self._applying(self._option_row(slot, o, sel[o["key"]]), o, opts, sel), slot, o))
+                page.add(g)
+        elif basic:
             styles = len(mods) > 1 and not (XFCE and slot in engine.XFCE_NO_STYLES)
             g = Adw.PreferencesGroup(title=heading or (tr("Tùy chỉnh") if styles else ""))
             for o in basic:

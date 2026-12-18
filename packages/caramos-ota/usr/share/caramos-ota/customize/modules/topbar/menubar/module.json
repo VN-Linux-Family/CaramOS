@@ -39,9 +39,52 @@
       "help"
     ]
   },
+  "sections": [
+    {
+      "id": "bar",
+      "title": {
+        "vi": "Cả thanh",
+        "en": "Whole bar"
+      }
+    },
+    {
+      "id": "left",
+      "title": {
+        "vi": "Khối trái",
+        "en": "Left block"
+      },
+      "description": {
+        "vi": "Nút Start, tên ứng dụng đang dùng, không gian làm việc",
+        "en": "The Start button, the name of the app in use, the workspaces"
+      }
+    },
+    {
+      "id": "center",
+      "title": {
+        "vi": "Khối giữa",
+        "en": "Middle block"
+      },
+      "description": {
+        "vi": "Đồng hồ, khi đặt ở giữa",
+        "en": "The clock, when in the middle"
+      }
+    },
+    {
+      "id": "right",
+      "title": {
+        "vi": "Khối phải",
+        "en": "Right block"
+      },
+      "description": {
+        "vi": "Khay, Control Center và giờ",
+        "en": "The tray, Control Center and the clock"
+      }
+    }
+  ],
   "options": [
     {
       "key": "start_here",
+      "section": "left",
       "type": "switch",
       "label": {
         "vi": "Nút Start ở thanh trên",
@@ -51,6 +94,7 @@
     },
     {
       "key": "tray_here",
+      "section": "right",
       "type": "switch",
       "label": {
         "vi": "Khay, Control Center và giờ ở thanh trên",
@@ -60,6 +104,7 @@
     },
     {
       "key": "clock_place",
+      "section": "center",
       "type": "choice",
       "label": {
         "vi": "Đồng hồ",
@@ -85,6 +130,7 @@
     },
     {
       "key": "workspaces_place",
+      "section": "left",
       "type": "choice",
       "label": {
         "vi": "Không gian làm việc",
@@ -117,6 +163,7 @@
     },
     {
       "key": "workspaces",
+      "section": "left",
       "type": "choice",
       "label": {
         "vi": "Kiểu không gian làm việc",
@@ -148,6 +195,7 @@
     },
     {
       "key": "right_order",
+      "section": "right",
       "type": "choice",
       "label": {
         "vi": "Thứ tự góc phải",
@@ -181,6 +229,7 @@
     },
     {
       "key": "right_split",
+      "section": "right",
       "type": "choice",
       "label": {
         "vi": "Viên ở góc phải",
@@ -214,6 +263,7 @@
     },
     {
       "key": "style",
+      "section": "bar",
       "type": "choice",
       "label": {
         "vi": "Dáng thanh",
@@ -246,6 +296,7 @@
     },
     {
       "key": "gap",
+      "section": "bar",
       "type": "int",
       "label": {
         "vi": "Cách mép màn hình",
@@ -264,6 +315,7 @@
     },
     {
       "key": "corners",
+      "section": "bar",
       "type": "int",
       "label": {
         "vi": "Bo góc",
@@ -295,6 +347,7 @@
     },
     {
       "key": "height",
+      "section": "bar",
       "type": "int",
       "label": {
         "vi": "Chiều cao",
@@ -308,6 +361,7 @@
     },
     {
       "key": "icon",
+      "section": "bar",
       "type": "int",
       "label": {
         "vi": "Cỡ biểu tượng",
@@ -320,6 +374,7 @@
     },
     {
       "key": "transparency",
+      "section": "bar",
       "type": "int",
       "label": {
         "vi": "Độ trong suốt",
@@ -332,6 +387,7 @@
     },
     {
       "key": "appname",
+      "section": "left",
       "type": "switch",
       "label": {
         "vi": "Tên ứng dụng đang dùng",
@@ -342,6 +398,7 @@
     },
     {
       "key": "bold",
+      "section": "left",
       "type": "switch",
       "label": {
         "vi": "Tên ứng dụng chữ đậm",
@@ -353,6 +410,7 @@
     },
     {
       "key": "max_titleless",
+      "section": "left",
       "type": "switch",
       "label": {
         "vi": "Ẩn thanh tiêu đề khi phóng to cửa sổ",
@@ -363,6 +421,7 @@
     },
     {
       "key": "max_buttons",
+      "section": "left",
       "type": "choice",
       "label": {
         "vi": "Nút của cửa sổ phóng to",
@@ -394,6 +453,7 @@
     },
     {
       "key": "color",
+      "section": "bar",
       "type": "color",
       "label": {
         "vi": "Màu nền",
@@ -407,6 +467,7 @@
     },
     {
       "key": "fg",
+      "section": "bar",
       "type": "color",
       "label": {
         "vi": "Màu chữ",

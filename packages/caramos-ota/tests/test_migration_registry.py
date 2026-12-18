@@ -80,7 +80,7 @@ class MigrationRegistryTests(unittest.TestCase):
         catalog = discover_migrations()
         descriptors = {item.migration_id: item for item in catalog}
 
-        self.assertEqual(108, len(catalog))
+        self.assertEqual(109, len(catalog))
         self.assertNotIn("v1_0_13", descriptors)
         self.assertNotIn("v1_0_14", descriptors)
         self.assertEqual("1.0.12", latest_legacy_release(catalog))
@@ -185,6 +185,7 @@ class MigrationRegistryTests(unittest.TestCase):
                 "20261216100000_invite_to_new_look",
                 "20261216100100_start_menu_caramos_first",
                 "20261216100200_whisker_caramos_first",
+                "20261218100000_app_center_desktop_icon",
             ],
             timestamp_ids,
         )
@@ -305,6 +306,7 @@ class MigrationRegistryTests(unittest.TestCase):
                 "20261216100000_invite_to_new_look",
                 "20261216100100_start_menu_caramos_first",
                 "20261216100200_whisker_caramos_first",
+                "20261218100000_app_center_desktop_icon",
             ],
             [item.migration_id for item in plan.migrations],
         )
@@ -421,6 +423,7 @@ class MigrationRegistryTests(unittest.TestCase):
                 "20261216100000_invite_to_new_look",
                 "20261216100100_start_menu_caramos_first",
                 "20261216100200_whisker_caramos_first",
+                "20261218100000_app_center_desktop_icon",
             ],
             [item.migration_id for item in plan.migrations],
         )

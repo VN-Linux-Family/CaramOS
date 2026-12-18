@@ -30,6 +30,9 @@ const Main = imports.ui.main;
 const Util = imports.misc.util;
 
 const REFRESH_SECONDS = 15;
+// nmcli and caramos-ddc each fork Cinnamon to start (20-35 ms of its time on a 2016 laptop, measured 17/12): the popup
+// opened again within a minute keeps what they said.
+const OPEN_REFRESH_AGE_US = 60 * 1000 * 1000;
 const WIFI_LIST_LIMIT = 7;
 const BT_LIST_LIMIT = 5;
 // BlueZ emits bursts of PropertiesChanged while discovering; coalesce list rebuilds.
@@ -2684,6 +2687,7 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
         this._sessionState = this._sessionBackend.snapshot();
         if (this._control) this._control.open();
         this._initBrightness();
+        this._monitorsChangedId = Main.layoutManager.connect('monitors-changed', () => { this._ddcAskedAt = 0; });
         this._watchBluetoothStatus();
         this._refresh();
         this._refreshVpnState(true);
@@ -2747,6 +2751,10 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
         if (this._vpnPeriodicRefreshId) {
             Mainloop.source_remove(this._vpnPeriodicRefreshId);
             this._vpnPeriodicRefreshId = 0;
+        }
+        if (this._monitorsChangedId) {
+            Main.layoutManager.disconnect(this._monitorsChangedId);
+            this._monitorsChangedId = 0;
         }
         if (this._bluetoothSignalId) {
             Gio.DBus.session.signal_unsubscribe(this._bluetoothSignalId);
@@ -2921,14 +2929,20 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
             this._afterOpenId = 0;
             if (this._removed || !this.menu || !this.menu.isOpen) return false;
             this._refresh();
-            this._refreshVpnState();
-            this._refreshDdc();
+            if (this._askedLongAgo(this._vpnAskedAt)) this._refreshVpnState();
+            if (this._askedLongAgo(this._ddcAskedAt)) this._refreshDdc();
             // CaramOS Looks may have changed the look since (no setting tells this applet).
             this._refreshLookTile();
             this._refreshAppearanceTile();
             this._alignMenuToRightEdge();
             return false;
         });
+    }
+
+    // True when `askedAt` (GLib.get_monotonic_time()) is unset or OPEN_REFRESH_AGE_US old. NetworkManager's signals
+    // and the 15 s poll while the popup is open still refresh the VPN tile; a change of monitors resets _ddcAskedAt.
+    _askedLongAgo(askedAt) {
+        return !askedAt || GLib.get_monotonic_time() - askedAt > OPEN_REFRESH_AGE_US;
     }
 
     _alignMenuToRightEdge() {
@@ -3949,6 +3963,7 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
     _refreshDdc() {
         if (this._ddcListing || !GLib.file_test(DDC_HELPER, GLib.FileTest.IS_EXECUTABLE)) return;
         this._ddcListing = true;
+        this._ddcAskedAt = GLib.get_monotonic_time();
         commandOutputAsync([DDC_HELPER, 'list'], DDC_LIST_TIMEOUT_S, (ok, stdout) => {
             this._ddcListing = false;
             if (this._removed) return;
@@ -4682,6 +4697,7 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
     }
 
     _queryVpnState(showLoading) {
+        this._vpnAskedAt = GLib.get_monotonic_time();
         const networkAvailable = this._networkBackend && this._networkBackend.available;
         if (!networkAvailable || !commandExists('nmcli')) {
             this._vpnQueryGeneration++;

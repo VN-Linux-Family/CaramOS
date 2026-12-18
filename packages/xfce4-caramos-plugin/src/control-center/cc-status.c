@@ -160,6 +160,61 @@ cc_clock_texts (GDateTime *now, const char *format, CcClockLunar lunar, const ch
   *mark = lunar != CC_CLOCK_LUNAR_NONE && cc_lunar_marked (date);
 }
 
+/* WORD has a conversion with one of LETTERS ("%H", "%-d", "%OH"...); "%%" is a percent sign. */
+static gboolean
+has_conversion (const char *word, const char *letters)
+{
+  for (const char *c = strchr (word, '%'); c != NULL; c = strchr (c, '%'))
+    {
+      c++;
+      if (*c == '%')
+        {
+          c++;
+          continue;
+        }
+      while (*c != '\0' && strchr ("-_0^#", *c) != NULL)
+        c++;
+      if (*c == 'O' || *c == 'E')
+        c++;
+      if (*c != '\0' && strchr (letters, *c) != NULL)
+        return TRUE;
+    }
+  return FALSE;
+}
+
+#define TIME_LETTERS "HIklMSpPrRTX"
+#define DATE_LETTERS "aAbBcdeFhjmuwxyYD"
+
+char *
+cc_clock_vertical_format (const char *format)
+{
+  char *clean = clean_format (format);
+  GPtrArray *lines;
+  gboolean date = FALSE;
+  char **words;
+  char *vertical;
+
+  if (clean == NULL)
+    return g_strdup ("%H:%M%n%d/%m");
+  lines = g_ptr_array_new ();
+  words = g_strsplit_set (clean, " \t", -1);
+  for (char **word = words; *word != NULL; word++)
+    if (**word == '\0')
+      continue;
+    else if (has_conversion (*word, TIME_LETTERS))
+      g_ptr_array_add (lines, *word);
+    else
+      date = date || has_conversion (*word, DATE_LETTERS);
+  if (date)
+    g_ptr_array_add (lines, (gpointer) "%d/%m");
+  g_ptr_array_add (lines, NULL);
+  vertical = lines->len > 1 ? g_strjoinv ("%n", (char **) lines->pdata) : g_strdup (clean);
+  g_ptr_array_free (lines, TRUE);
+  g_strfreev (words);
+  g_free (clean);
+  return vertical;
+}
+
 void
 cc_battery_view_clear (CcBatteryView *view)
 {

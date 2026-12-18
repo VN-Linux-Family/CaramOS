@@ -82,9 +82,10 @@ gboolean cc_look_pending (CcLook *self);
 void cc_look_reload (CcLook *self);
 
 /* The date pill's text for NOW, as Pango markup: "16/12  <span weight="normal" alpha="62%">8/11 âm</span>" ("âm" only in
- * Vietnamese, LANGUAGE as in cc_lunar_is_vietnamese); on mùng 1 and rằm the lunar part is CC_LOOK_LUNAR_MARK. Free with
- * g_free. */
-char *cc_look_date_pill_markup (GDateTime *now, const char *language);
+ * Vietnamese, LANGUAGE as in cc_lunar_is_vietnamese); on mùng 1 and rằm the lunar part is CC_LOOK_LUNAR_MARK. VERTICAL
+ * (a taskbar down the side of the screen): the lunar date under the date, without "âm", so no line is wider than the
+ * bar. Free with g_free. */
+char *cc_look_date_pill_markup (GDateTime *now, const char *language, gboolean vertical);
 
 G_END_DECLS
 

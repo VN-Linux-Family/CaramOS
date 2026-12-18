@@ -34,6 +34,7 @@
 #include "cc-control-center.h"
 #include "cc-dbus.h"
 #include "cc-drives.h"
+#include "cc-indicator.h"
 #include "cc-nightlight.h"
 #include "cc-util.h"
 #include "cc-widgets.h"
@@ -629,6 +630,30 @@ move_over (GtkWidget *widget, int x)
   event->motion.y = gtk_widget_get_allocated_height (widget) / 2;
   g_signal_emit_by_name (widget, "motion-notify-event", event, &ignored);
   gdk_event_free (event);
+}
+
+/* The pointer moves over WIDGET at X, Y (WIDGET's own coordinates). */
+static void
+move_over_at (GtkWidget *widget, int x, int y)
+{
+  gboolean ignored = FALSE;
+  GdkEvent *event = gdk_event_new (GDK_MOTION_NOTIFY);
+
+  event->motion.x = x;
+  event->motion.y = y;
+  g_signal_emit_by_name (widget, "motion-notify-event", event, &ignored);
+  gdk_event_free (event);
+}
+
+/* The middle of PART from top to bottom, in the coordinates of WIDGET it is in. */
+static int
+middle_y_of (GtkWidget *part, GtkWidget *widget)
+{
+  int x = -1, y = -1;
+
+  g_assert_true (
+      gtk_widget_translate_coordinates (part, widget, 0, gtk_widget_get_allocated_height (part) / 2, &x, &y));
+  return y;
 }
 
 /* The middle of PART, in the coordinates of WIDGET it is in. */
@@ -1282,6 +1307,19 @@ body_status_settings (void)
     g_assert_false (has_class (battery_box, "caramos-cc-chunk-hover"));
     status_set ("chunks", "string", "groups");
     g_assert_true (WAIT (has_class (indicator, "caramos-cc-chunks-groups")));
+    /* On a bar down the side the pills stand one under another, and the one under the pointer is found by its
+     * height. */
+    cc_control_center_set_orientation (box, GTK_ORIENTATION_VERTICAL);
+    battery_pill = gtk_widget_get_parent (battery_box);
+    g_assert_cmpint (gtk_orientable_get_orientation (GTK_ORIENTABLE (battery_pill)), ==, GTK_ORIENTATION_VERTICAL);
+    pump (200);
+    move_over_at (indicator, gtk_widget_get_allocated_width (indicator) / 2, middle_y_of (battery_pill, indicator));
+    g_assert_true (has_class (battery_pill, "caramos-cc-chunk-hover"));
+    move_over_at (indicator, gtk_widget_get_allocated_width (indicator) / 2,
+                  middle_y_of (gtk_widget_get_parent (network), indicator));
+    g_assert_false (has_class (battery_pill, "caramos-cc-chunk-hover"));
+    g_assert_true (has_class (gtk_widget_get_parent (network), "caramos-cc-chunk-hover"));
+    cc_control_center_set_orientation (box, GTK_ORIENTATION_HORIZONTAL);
     status_remove ("chunks");
     g_assert_true (WAIT (!has_class (indicator, "caramos-cc-chunks-groups")));
     g_assert_true (gtk_widget_get_parent (battery_box) == top);
@@ -1889,6 +1927,80 @@ body_clock_opens_calendar (void)
   stop_bus ();
 }
 
+/* "Thanh dọc Unity": on a taskbar down the side of the screen (the panel's mode is vertical or deskbar) the time and
+ * the status icons were in a row wider than the bar, over the window beside it. The plugin then stacks them one under
+ * another and the clock shows the time over the date; back on a bar along an edge, they are in a row again. */
+static void
+body_vertical_panel (void)
+{
+  GtkWidget *box, *window, *indicator, *top, *clock, *label, *network, *volume, *time, *item, *item_window;
+  GtkWidget *item_label;
+  int narrow;
+
+  start_bus (FALSE);
+  window = make_control_center (&box);
+  indicator = cc_control_center_indicator (box);
+  clock = cc_control_center_clock (box);
+  top = gtk_bin_get_child (GTK_BIN (indicator));
+  label = find_widget (clock, "caramos-cc-clock-label", NULL);
+  network = find_widget (indicator, NULL, "network-");
+  volume = cc_indicator_volume_image (CC_INDICATOR (indicator));
+  time = find_widget (indicator, "caramos-cc-panel-time", NULL);
+  pump (300);
+  g_assert_cmpint (gtk_orientable_get_orientation (GTK_ORIENTABLE (box)), ==, GTK_ORIENTATION_HORIZONTAL);
+  g_assert_null (strchr (gtk_label_get_text (GTK_LABEL (label)), '\n'));
+  g_assert_false (has_class (indicator, "caramos-cc-vertical"));
+
+  cc_control_center_set_orientation (box, GTK_ORIENTATION_VERTICAL);
+  pump (300);
+  g_assert_cmpint (gtk_orientable_get_orientation (GTK_ORIENTABLE (box)), ==, GTK_ORIENTATION_VERTICAL);
+  g_assert_cmpint (gtk_orientable_get_orientation (GTK_ORIENTABLE (top)), ==, GTK_ORIENTATION_VERTICAL);
+  g_assert_true (has_class (indicator, "caramos-cc-vertical"));
+  g_assert_true (has_class (clock, "caramos-cc-vertical"));
+  /* The volume over its percentage, the network over the volume. */
+  g_assert_cmpint (gtk_orientable_get_orientation (GTK_ORIENTABLE (gtk_widget_get_parent (volume))), ==,
+                   GTK_ORIENTATION_VERTICAL);
+  g_assert_cmpint (middle_y_of (network, indicator), <, middle_y_of (volume, indicator));
+  /* The time centred over the icons, not at the bar's left edge. */
+  g_assert_cmpfloat (gtk_label_get_xalign (GTK_LABEL (time)), ==, 0.5);
+  /* The clock: its time over its day and month ("Wednesday 09:05, 16 December" in a row). */
+  g_assert_nonnull (strchr (gtk_label_get_text (GTK_LABEL (label)), '\n'));
+  g_assert_cmpint (gtk_label_get_justify (GTK_LABEL (label)), ==, GTK_JUSTIFY_CENTER);
+  g_assert_true (WAIT (gtk_widget_get_allocated_width (clock) > 1));
+  /* Narrow: no wider than its widest line, far less than the row it was. */
+  gtk_widget_get_preferred_width (box, NULL, &narrow);
+  g_assert_cmpint (narrow, <, 80);
+
+  /* Back along an edge: one row again. */
+  cc_control_center_set_orientation (box, GTK_ORIENTATION_HORIZONTAL);
+  pump (100);
+  g_assert_cmpint (gtk_orientable_get_orientation (GTK_ORIENTABLE (box)), ==, GTK_ORIENTATION_HORIZONTAL);
+  g_assert_cmpint (gtk_orientable_get_orientation (GTK_ORIENTABLE (top)), ==, GTK_ORIENTATION_HORIZONTAL);
+  g_assert_cmpint (gtk_orientable_get_orientation (GTK_ORIENTABLE (gtk_widget_get_parent (volume))), ==,
+                   GTK_ORIENTATION_HORIZONTAL);
+  g_assert_false (has_class (indicator, "caramos-cc-vertical"));
+  g_assert_false (has_class (clock, "caramos-cc-vertical"));
+  g_assert_cmpfloat (gtk_label_get_xalign (GTK_LABEL (time)), ==, 0);
+  g_assert_null (strchr (gtk_label_get_text (GTK_LABEL (label)), '\n'));
+
+  /* The CaramOS clock on its own (clock-2) does the same. */
+  item_window = gtk_window_new (GTK_WINDOW_TOPLEVEL);
+  item = cc_clock_item_new ();
+  gtk_container_add (GTK_CONTAINER (item_window), item);
+  gtk_widget_show (item_window);
+  item_label = find_widget (cc_clock_item_clock (item), "caramos-cc-clock-label", NULL);
+  g_assert_null (strchr (gtk_label_get_text (GTK_LABEL (item_label)), '\n'));
+  cc_clock_item_set_orientation (item, GTK_ORIENTATION_VERTICAL);
+  g_assert_nonnull (strchr (gtk_label_get_text (GTK_LABEL (item_label)), '\n'));
+  cc_clock_item_set_orientation (item, GTK_ORIENTATION_HORIZONTAL);
+  g_assert_null (strchr (gtk_label_get_text (GTK_LABEL (item_label)), '\n'));
+
+  gtk_widget_destroy (item_window);
+  gtk_widget_destroy (window);
+  pump (200);
+  stop_bus ();
+}
+
 static void
 body_power_menu_asks_before_restart (void)
 {
@@ -2110,6 +2222,7 @@ main (int argc, char **argv)
   g_test_add_data_func ("/plugin/look-quick-settings", body_look_quick_settings, in_subprocess);
   g_test_add_data_func ("/plugin/right-click-like-left-click", body_right_click_like_left_click, in_subprocess);
   g_test_add_data_func ("/plugin/clock-opens-calendar", body_clock_opens_calendar, in_subprocess);
+  g_test_add_data_func ("/plugin/vertical-panel", body_vertical_panel, in_subprocess);
   g_test_add_data_func ("/plugin/power-menu-asks-before-restart", body_power_menu_asks_before_restart,
                         in_subprocess);
 #endif

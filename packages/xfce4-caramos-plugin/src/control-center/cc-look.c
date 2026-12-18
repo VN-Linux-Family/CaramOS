@@ -345,14 +345,14 @@ cc_look_pending (CcLook *self)
 }
 
 char *
-cc_look_date_pill_markup (GDateTime *now, const char *language)
+cc_look_date_pill_markup (GDateTime *now, const char *language, gboolean vertical)
 {
   CcLunarDate lunar = cc_lunar_date (g_date_time_get_day_of_month (now), g_date_time_get_month (now),
                                      g_date_time_get_year (now));
   g_autofree char *date = g_date_time_format (now, "%-d/%-m");
   gboolean marked = lunar.day == 1 || lunar.day == 15;
 
-  return g_strdup_printf ("%s  <span weight=\"normal\" %s=\"%s\">%d/%d%s</span>", date != NULL ? date : "",
-                          marked ? "foreground" : "alpha", marked ? CC_LOOK_LUNAR_MARK : "62%", lunar.day,
-                          lunar.month, cc_lunar_is_vietnamese (language) ? " âm" : "");
+  return g_strdup_printf ("%s%s<span weight=\"normal\" %s=\"%s\">%d/%d%s</span>", date != NULL ? date : "",
+                          vertical ? "\n" : "  ", marked ? "foreground" : "alpha", marked ? CC_LOOK_LUNAR_MARK : "62%",
+                          lunar.day, lunar.month, cc_lunar_is_vietnamese (language) && !vertical ? " âm" : "");
 }

@@ -108,6 +108,7 @@ struct _CcIndicator
   CcCardPopup *summary; /* made the first time it shows */
   GtkWidget *summary_label;
   gboolean popup_open, calendar_open;
+  GtkOrientation orientation; /* the panel's: vertical on a taskbar down the side of the screen */
 
   GValue settings[N_PROPS];
   CcSettings *following;
@@ -291,7 +292,7 @@ arrange (CcIndicator *indicator)
   for (guint g = 0; mode == CC_STATUS_CHUNKS_GROUPS && g < N_GROUPS; g++)
     {
       /* The same 8 px between the icons as in the button. */
-      indicator->groups[g] = cc_styled (gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 8), "caramos-cc-chunk",
+      indicator->groups[g] = cc_styled (gtk_box_new (indicator->orientation, 8), "caramos-cc-chunk",
                                         GROUP_CLASSES[g], NULL);
       gtk_box_pack_start (GTK_BOX (indicator->box), indicator->groups[g], FALSE, FALSE, 0);
       gtk_widget_show (indicator->groups[g]);
@@ -327,10 +328,12 @@ show_groups (CcIndicator *indicator)
       gtk_widget_set_visible (indicator->groups[g], shown[g]);
 }
 
-/* The pill at X of the button (its own coordinates), NULL between pills or with chunks = one. */
+/* The pill at X, Y of the button (its own coordinates), NULL between pills or with chunks = one. On a taskbar down
+ * the side the pills stand one under another: Y finds it. */
 static GtkWidget *
-chunk_at (CcIndicator *indicator, int x)
+chunk_at (CcIndicator *indicator, int x, int y)
 {
+  gboolean vertical = indicator->orientation == GTK_ORIENTATION_VERTICAL;
   GtkWidget **chunks = indicator->arranged == CC_STATUS_CHUNKS_GROUPS ? indicator->groups : indicator->parts;
   guint n = indicator->arranged == CC_STATUS_CHUNKS_GROUPS ? N_GROUPS : N_PARTS;
 
@@ -343,7 +346,8 @@ chunk_at (CcIndicator *indicator, int x)
       if (chunks[i] == NULL || !gtk_widget_get_visible (chunks[i])
           || !gtk_widget_translate_coordinates (chunks[i], GTK_WIDGET (indicator), 0, 0, &left, &top))
         continue;
-      if (x >= left && x < left + gtk_widget_get_allocated_width (chunks[i]))
+      if (vertical ? y >= top && y < top + gtk_widget_get_allocated_height (chunks[i])
+                   : x >= left && x < left + gtk_widget_get_allocated_width (chunks[i]))
         return chunks[i];
     }
   return NULL;
@@ -354,7 +358,7 @@ chunk_at (CcIndicator *indicator, int x)
 static gboolean
 on_motion (GtkWidget *widget, GdkEventMotion *event, gpointer user_data)
 {
-  set_hover (CC_INDICATOR (widget), chunk_at (CC_INDICATOR (widget), (int) event->x));
+  set_hover (CC_INDICATOR (widget), chunk_at (CC_INDICATOR (widget), (int) event->x, (int) event->y));
   return FALSE;
 }
 
@@ -438,6 +442,31 @@ cc_indicator_update (CcIndicator *indicator)
   gtk_widget_set_tooltip_text (GTK_WIDGET (indicator), lines->str);
   g_string_free (lines, TRUE);
   g_ptr_array_unref (drives);
+}
+
+void
+cc_indicator_set_orientation (CcIndicator *indicator, GtkOrientation orientation)
+{
+  GtkWidget *pairs[] = { indicator->volume_box, indicator->battery_box, indicator->notify_box };
+  GtkWidget *labels[] = { indicator->time, indicator->volume_label, indicator->battery_label, indicator->notify_label,
+                          indicator->notify_pill };
+  gboolean vertical = orientation == GTK_ORIENTATION_VERTICAL;
+
+  if (orientation == indicator->orientation)
+    return;
+  indicator->orientation = orientation;
+  set_hover (indicator, NULL);
+  /* The parts one under another, and each pill of chunks the same; the volume and the battery over their
+   * percentages, the bell over its count. The percentages and the time are centred under their icons. */
+  gtk_orientable_set_orientation (GTK_ORIENTABLE (indicator->box), orientation);
+  for (guint g = 0; g < N_GROUPS; g++)
+    if (indicator->groups[g] != NULL)
+      gtk_orientable_set_orientation (GTK_ORIENTABLE (indicator->groups[g]), orientation);
+  for (guint i = 0; i < G_N_ELEMENTS (pairs); i++)
+    gtk_orientable_set_orientation (GTK_ORIENTABLE (pairs[i]), orientation);
+  for (guint i = 0; i < G_N_ELEMENTS (labels); i++)
+    gtk_label_set_xalign (GTK_LABEL (labels[i]), vertical ? 0.5f : 0.0f);
+  cc_set_class (GTK_WIDGET (indicator), "caramos-cc-vertical", vertical);
 }
 
 static gboolean
@@ -647,6 +676,7 @@ cc_indicator_init (CcIndicator *indicator)
   AtkObject *accessible;
 
   cc_settings_init_values (indicator->settings, props, N_PROPS);
+  indicator->orientation = GTK_ORIENTATION_HORIZONTAL;
 
   gtk_widget_set_name (GTK_WIDGET (indicator), "caramos-cc-indicator");
   gtk_button_set_relief (GTK_BUTTON (indicator), GTK_RELIEF_NONE);

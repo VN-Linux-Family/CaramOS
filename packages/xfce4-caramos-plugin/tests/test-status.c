@@ -240,6 +240,49 @@ test_clock_format (void)
   g_date_time_unref (now);
 }
 
+/* A bar down the side ("Thanh dọc Unity"): no line wider than the bar. Each word of the time on its own line, the day
+ * and month under it when the format shows a date, as CaramOS Looks' vertical_clock does for Cinnamon. */
+static void
+check_vertical (const char *format, const char *expected)
+{
+  char *got = cc_clock_vertical_format (format);
+
+  g_assert_cmpstr (got, ==, expected);
+  g_free (got);
+}
+
+static void
+test_clock_vertical (void)
+{
+  GDateTime *now = g_date_time_new_local (2026, 12, 16, 9, 5, 7);
+  char *got_time, *got_lunar;
+  gboolean got_mark;
+
+  /* No format (cc_time_label's "Wednesday 09:05, 16 December" in a row): the time over the day and month. */
+  check_vertical (NULL, "%H:%M%n%d/%m");
+  check_vertical ("", "%H:%M%n%d/%m");
+  check_vertical ("\n", "%H:%M%n%d/%m");
+  check_vertical ("%H:%M", "%H:%M");
+  check_vertical ("%a %d/%m  %H:%M", "%H:%M%n%d/%m");
+  check_vertical ("%a %e thg %m  %H:%M", "%H:%M%n%d/%m");
+  check_vertical ("%H:%M  %d/%m/%Y", "%H:%M%n%d/%m");
+  check_vertical ("%-I:%M %p", "%-I:%M%n%p");
+  check_vertical ("%H:%M:%S", "%H:%M:%S");
+  /* A date alone stays a date; a format already in lines (Looks' own) stays as it is. */
+  check_vertical ("%d/%m", "%d/%m");
+  check_vertical ("%a %d/%m", "%d/%m");
+  check_vertical ("%H:%M%n%d/%m", "%H:%M%n%d/%m");
+  /* "%%" is a percent sign, not a conversion. */
+  check_vertical ("%%H %H:%M", "%H:%M");
+
+  /* The clock's text from it: two short lines. */
+  cc_clock_texts (now, "%H:%M%n%d/%m", CC_CLOCK_LUNAR_NONE, "C", "C", &got_time, &got_lunar, &got_mark);
+  g_assert_cmpstr (got_time, ==, "09:05\n16/12");
+  g_free (got_time);
+  g_free (got_lunar);
+  g_date_time_unref (now);
+}
+
 static void
 test_clock_lunar (void)
 {
@@ -287,5 +330,6 @@ main (int argc, char **argv)
   g_test_add_func ("/status/status-time", test_status_time);
   g_test_add_func ("/clock/format", test_clock_format);
   g_test_add_func ("/clock/lunar", test_clock_lunar);
+  g_test_add_func ("/clock/vertical", test_clock_vertical);
   return g_test_run ();
 }

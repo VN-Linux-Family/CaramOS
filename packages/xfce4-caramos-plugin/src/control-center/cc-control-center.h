@@ -35,6 +35,11 @@ GtkWidget *cc_control_center_new (void);
  * xfce_panel_plugin_get_property_base. */
 void cc_control_center_follow_settings (GtkWidget *box, const char *property_base);
 
+/* The panel's orientation (the plugin's mode: vertical or deskbar is GTK_ORIENTATION_VERTICAL). On a taskbar down the
+ * side of the screen the clock and the status icons stand one under another, the clock's time over its date
+ * (cc_clock_set_orientation, cc_indicator_set_orientation); in a row again when the bar goes back to an edge. */
+void cc_control_center_set_orientation (GtkWidget *box, GtkOrientation orientation);
+
 /* For tests: the parts of the Control Center of BOX. The OSD and the calendar are NULL until first shown. */
 CcBackends *cc_control_center_backends (GtkWidget *box);
 CcPopup *cc_control_center_popup (GtkWidget *box);

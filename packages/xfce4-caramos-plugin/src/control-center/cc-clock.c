@@ -55,6 +55,8 @@ struct _CcClock
   gint64 ticked_minute; /* of the last ON_TICK: under clock-seconds the status button still changes once a minute */
   gboolean constructed; /* cc_clock_new has run */
   gboolean open;        /* its calendar is open: no tooltip over it */
+  gboolean vertical;    /* on a taskbar down the side of the screen: its lines one under another */
+  GtkWidget *box;       /* the label and the lunar date */
 };
 
 G_DEFINE_FINAL_TYPE (CcClock, cc_clock, GTK_TYPE_BUTTON)
@@ -90,12 +92,16 @@ cc_clock_update (CcClock *clock)
   gint64 minute;
   int delay;
 
-  if (set)
+  if (set || (clock->vertical && !pill))
     {
       char *time, *lunar_text;
+      char *vertical = clock->vertical ? cc_clock_vertical_format (format) : NULL;
       gboolean mark;
 
-      cc_clock_texts (now, format, lunar_kind, clock->language, clock->time_language, &time, &lunar_text, &mark);
+      /* On a taskbar down the side: the time over the date (cc_clock_vertical_format), never one long line. */
+      cc_clock_texts (now, vertical != NULL ? vertical : format, lunar_kind, clock->language, clock->time_language,
+                      &time, &lunar_text, &mark);
+      g_free (vertical);
       cc_label_set_text (clock->label, time);
       has_lunar = lunar_text != NULL;
       if (has_lunar)
@@ -107,7 +113,7 @@ cc_clock_update (CcClock *clock)
   /* The new CaramOS look's clock: the date and the lunar date, the time going to the status pill. */
   else if (pill)
     {
-      char *markup = cc_look_date_pill_markup (now, clock->language);
+      char *markup = cc_look_date_pill_markup (now, clock->language, clock->vertical);
 
       cc_label_set_markup (clock->label, markup);
       g_free (markup);
@@ -373,6 +379,7 @@ cc_clock_init (CcClock *clock)
    * the lunar date shows (caramos-cc-clock-has-lunar on the button). */
   GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
 
+  clock->box = box;
   clock->language = g_strdup (g_get_language_names ()[0]);
   clock->time_language = cc_lunar_time_language ();
   gtk_widget_set_name (GTK_WIDGET (clock), "clock-button");
@@ -381,6 +388,9 @@ cc_clock_init (CcClock *clock)
   clock->label = cc_styled (gtk_label_new (NULL), "caramos-cc-clock-label", NULL);
   /* Lighter than the time, as on Cinnamon, by CaramOS Looks' CSS; mùng 1 and rằm add caramos-cc-clock-lunar-mark. */
   clock->lunar = cc_styled (gtk_label_new (NULL), "caramos-cc-clock-lunar", NULL);
+  /* The lines of a clock on a taskbar down the side, centred in the bar's width. */
+  gtk_label_set_justify (GTK_LABEL (clock->label), GTK_JUSTIFY_CENTER);
+  gtk_label_set_justify (GTK_LABEL (clock->lunar), GTK_JUSTIFY_CENTER);
   gtk_box_pack_start (GTK_BOX (box), clock->label, FALSE, FALSE, 0);
   gtk_box_pack_start (GTK_BOX (box), clock->lunar, FALSE, FALSE, 0);
   gtk_container_add (GTK_CONTAINER (clock), box);
@@ -389,6 +399,21 @@ cc_clock_init (CcClock *clock)
   gtk_widget_set_no_show_all (GTK_WIDGET (clock), TRUE); /* shown or hidden by show_or_hide only */
   g_signal_connect (clock, "button-press-event", G_CALLBACK (cc_button_press_filter), NULL);
   g_signal_connect (clock, "button-release-event", G_CALLBACK (on_button_release), NULL);
+}
+
+void
+cc_clock_set_orientation (CcClock *clock, GtkOrientation orientation)
+{
+  gboolean vertical = orientation == GTK_ORIENTATION_VERTICAL;
+
+  if (vertical == clock->vertical)
+    return;
+  clock->vertical = vertical;
+  /* The lunar date under the time, and a long one ("mùng 8 tháng 11") in lines as narrow as the bar. */
+  gtk_orientable_set_orientation (GTK_ORIENTABLE (clock->box), orientation);
+  gtk_label_set_line_wrap (GTK_LABEL (clock->lunar), vertical);
+  cc_set_class (GTK_WIDGET (clock), "caramos-cc-vertical", vertical);
+  cc_clock_update (clock);
 }
 
 GtkWidget *

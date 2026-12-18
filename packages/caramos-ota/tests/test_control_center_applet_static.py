@@ -70,6 +70,24 @@ class ControlCenterAppletStaticTests(unittest.TestCase):
         self.assertIn("Main.layoutManager.disconnect(this._monitorsChangedId);",
                       self._method_body("on_applet_removed_from_panel"))
 
+    def test_popup_is_warmed_while_cinnamon_is_idle(self) -> None:
+        # Measured 18/12 on a 2016 laptop (HD 520): the first opening after the applet loaded held Cinnamon 105 to
+        # 220 ms, later ones 20 to 50. The popup is mapped once, transparent, below the bar, and hidden again in an
+        # idle callback; again after anything that styles every closed popup anew.
+        warm = self._method_body("_warmMenuSoon")
+        self.assertIn("GLib.idle_add(GLib.PRIORITY_LOW", warm)
+        self.assertIn("this.menu.isOpen || actor.visible", warm)
+        self.assertLess(warm.index("Main.uiGroup.set_child_below_sibling(actor, panel);"), warm.index("actor.show();"))
+        self.assertLess(warm.index("this.menu.setMaxHeight();"), warm.index("actor.show();"))
+        self.assertLess(warm.index("actor.opacity = 0;"), warm.index("actor.show();"))
+        self.assertLess(warm.index("actor.show();"), warm.index("actor.hide();"))
+        self.assertLess(warm.index("actor.hide();"), warm.index("actor.opacity = opacity;"))
+        self.assertIn("this._warmMenuSoon();", self._method_body("_updateThemeClasses"))
+        self.assertIn("Main.uiGroup.connect('notify::style-class', () => this._warmMenuSoon());", self.source)
+        removed = self._method_body("on_applet_removed_from_panel")
+        self.assertIn("GLib.source_remove(this._warmMenuId);", removed)
+        self.assertIn("Main.uiGroup.disconnect(this._uiGroupStyleSignalId);", removed)
+
     def test_nothing_slow_before_the_popup_shows(self) -> None:
         # Measured on a 2016 laptop (HD 520): each nmcli/ddcutil start cost Cinnamon ~11 ms, and each move of the
         # key focus onto or off the whole popup ~20 ms (St restyles every actor for :focus), all before the first

@@ -2561,7 +2561,12 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
         this._customAccentClass = null;
         // Cinnamon builds a new theme when the user changes it: the custom colour's stylesheet goes into that one.
         this._themeContext = St.ThemeContext.get_for_stage(global.stage);
-        this._themeContextSignalId = this._themeContext.connect('changed', () => this._applyAccentClass());
+        this._themeContextSignalId = this._themeContext.connect('changed', () => {
+            this._applyAccentClass();
+            this._warmMenuSoon();
+        });
+        // A new class on Main.uiGroup (CaramOS Looks' look-N, the light or dark one) styles every closed popup again.
+        this._uiGroupStyleSignalId = Main.uiGroup.connect('notify::style-class', () => this._warmMenuSoon());
         try {
             this._themeSettings = Gio.Settings.new('org.cinnamon.desktop.interface');
             this._themeSettingsSignalId = this._themeSettings.connect('changed', (_settings, key) => {
@@ -2696,6 +2701,43 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
             if (this.menu.isOpen) this._refreshVpnState();
             return true;
         });
+        this._warmMenuSoon();
+    }
+
+    // The first opening after the applet loads (at login, and at every change of look in CaramOS Looks) took 120 to
+    // 220 ms on a 2016 laptop (HD 520), later ones 20 to 45: Cinnamon maps the popup's 150 widgets for the first time,
+    // loads their icons, and styles them all again for the popup's size limit (setMaxHeight's inline style) and for
+    // :focus. Styling the hidden popup alone does not help: mapping styles it again. So the popup is shown once,
+    // fully transparent, and hidden again in the same turn of the main loop, while Cinnamon has nothing else to do;
+    // nothing is painted in between, so nothing shows on the screen. It first goes below the bar, where opening puts
+    // it: a new popup is the last actor of Main.uiGroup, so St gives it :last-child, and the next applet that loads
+    // (the calendar after this one at login) takes that away and the whole popup is styled again.
+    _warmMenuSoon() {
+        if (this._warmMenuId) return;
+        this._warmMenuId = GLib.idle_add(GLib.PRIORITY_LOW, () => {
+            this._warmMenuId = 0;
+            const actor = this.menu && this.menu.actor;
+            if (this._removed || !actor || this.menu.isOpen || actor.visible || !actor.get_stage()) {
+                return GLib.SOURCE_REMOVE;
+            }
+            const opacity = actor.opacity;
+            try {
+                const panel = this.menu.getPanel();
+                if (panel && panel.get_parent() === Main.uiGroup) Main.uiGroup.set_child_below_sibling(actor, panel);
+                this.menu.setMaxHeight();
+                actor.opacity = 0;
+                actor.show();
+                const first = this._focusableControls(this._container)[0];
+                [actor, first].forEach(a => a && a.add_style_pseudo_class('focus'));
+                [actor, first].forEach(a => a && a.remove_style_pseudo_class('focus'));
+                actor.get_preferred_size();
+            } catch (e) {
+                global.logError(e);
+            }
+            actor.hide();
+            actor.opacity = opacity;
+            return GLib.SOURCE_REMOVE;
+        });
     }
 
     _installMenuDebug() {
@@ -2737,6 +2779,10 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
 
     on_applet_removed_from_panel() {
         this._removed = true;
+        if (this._warmMenuId) {
+            GLib.source_remove(this._warmMenuId);
+            this._warmMenuId = 0;
+        }
         this._vpnQueryGeneration++;
         this._brightnessRequestGeneration++;
         if (this._refreshId) {
@@ -2794,6 +2840,8 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
             try { this._themeContext.disconnect(this._themeContextSignalId); } catch (e) { /* disposed */ }
         }
         this._themeContextSignalId = 0;
+        if (this._uiGroupStyleSignalId) Main.uiGroup.disconnect(this._uiGroupStyleSignalId);
+        this._uiGroupStyleSignalId = 0;
         this._themeContext = null;
         this._unloadCustomAccent();
         if (this._cinnamonThemeSettings && this._cinnamonThemeSignalId) {
@@ -3335,6 +3383,7 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
         actor.add_style_class_name(dark ? 'caramos-cc-dark' : 'caramos-cc-light');
         if (highContrast || /high.?contrast/i.test(themeName)) actor.add_style_class_name('caramos-cc-high-contrast');
         this._applyAccentClass(actor);
+        this._warmMenuSoon();   // new classes on the popup style all of it again at its next opening
     }
 
     _applyMotion(actor, params) {

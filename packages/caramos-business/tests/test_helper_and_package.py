@@ -11,6 +11,7 @@ import re
 import shutil
 import subprocess
 import sys
+import struct
 import tempfile
 import time
 import unittest
@@ -679,12 +680,14 @@ class PackageTests(unittest.TestCase):
             self.assertTrue((ROOT / source).exists(), source)
 
     def test_the_app_has_its_own_icon(self) -> None:
-        icon = "usr/share/icons/hicolor/scalable/apps/caramos-business.svg"
-        self.assertIn(f"{icon} usr/share/icons/hicolor/scalable/apps/", (ROOT / "debian/install").read_text())
+        # hicolor PNGs at every size (assets/app-icons/make.py in the CaramOS repo), and no SVG the theme would prefer.
         self.assertIn("Icon=caramos-business\n", (ROOT / "usr/share/applications/caramos-business.desktop").read_text())
-        svg = (ROOT / icon).read_text(encoding="utf-8")
-        self.assertIn('viewBox="0 0 128 128"', svg)
-        self.assertIn("#f9a825", svg, "the CaramOS starfruit's orange")
+        for size in (16, 24, 32, 48, 64, 128, 256, 512):
+            icon = f"usr/share/icons/hicolor/{size}x{size}/apps/caramos-business.png"
+            self.assertIn(f"{icon} usr/share/icons/hicolor/{size}x{size}/apps/\n", (ROOT / "debian/install").read_text())
+            data = (ROOT / icon).read_bytes()[:26]
+            self.assertEqual((size, size), struct.unpack(">II", data[16:24]), icon)
+        self.assertEqual([], list((ROOT / "usr/share/icons").rglob("caramos-business.svg")))
 
     def test_the_server_may_remove_its_keys_after_a_handover(self) -> None:
         unit = (ROOT / "lib/systemd/system/caramos-business-server.service").read_text()

@@ -20,7 +20,7 @@ from .. import DATA  # noqa: E402
 from ..i18n import _  # noqa: E402
 
 APP_ID = "net.vietnamlinuxfamily.caramos.Business"
-# The app's icon (usr/share/icons/hicolor/scalable/apps): a briefcase with the CaramOS starfruit, as Driver Check has.
+# The app's icon (usr/share/icons/hicolor/<size>/apps, PNG): a briefcase with the CaramOS starfruit, as Driver Check has.
 ICON = "caramos-business"
 
 

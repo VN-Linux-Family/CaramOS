@@ -274,12 +274,13 @@ class NotificationTests(unittest.TestCase):
             self.assertIsNone(notifier.logo_image())
 
     def test_the_picture_is_the_update_center_icon_when_it_can_be_read(self) -> None:
-        svg = ROOT / "usr/share/icons/hicolor/scalable/apps/caramos-update-center.svg"
-        with mock.patch.object(notifier, "ICON_FILE", svg), \
+        self.assertEqual("/usr/share/icons/hicolor/64x64/apps/caramos-update-center.png", str(notifier.ICON_FILE))
+        png = ROOT / str(notifier.ICON_FILE).lstrip("/")
+        with mock.patch.object(notifier, "ICON_FILE", png), \
                 mock.patch.object(notifier, "LOGO_FILE", ROOT / "missing.png"):
             image = notifier.logo_image()
         if image is None:
-            self.skipTest("GdkPixbuf cannot read SVG here")
+            self.skipTest("GdkPixbuf is not available")
         self.assertEqual((notifier.IMAGE_SIZE, notifier.IMAGE_SIZE), (image.get_width(), image.get_height()))
 
     def test_the_button_gets_a_scope_of_its_own_under_systemd(self) -> None:

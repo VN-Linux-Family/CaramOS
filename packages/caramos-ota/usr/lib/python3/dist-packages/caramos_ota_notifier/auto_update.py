@@ -38,8 +38,9 @@ from .constants import PKEXEC_COMMAND, STATE_FILE
 
 NOTIFIER = "/usr/bin/caramos-ota-notifier"
 ICON = "caramos-update-center"
-# The Update Center's icon as a picture for Xfce's notifications; the CaramOS flower when the SVG cannot be read.
-ICON_FILE = Path("/usr/share/icons/hicolor/scalable/apps/caramos-update-center.svg")
+# The Update Center's icon as a picture for Xfce's notifications (the 64 px PNG, the size they show); the CaramOS
+# flower when it cannot be read.
+ICON_FILE = Path("/usr/share/icons/hicolor/64x64/apps/caramos-update-center.png")
 LOGO_FILE = Path("/usr/share/pixmaps/caramos-logo.png")
 IMAGE_SIZE = 64
 DESKTOP_ENTRY = "caramos-update-center"

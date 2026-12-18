@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import struct
 import unittest
-from xml.etree import ElementTree
 from pathlib import Path
 
 ROOT = Path(__file__).parents[1]
@@ -25,10 +24,11 @@ class NotifierPackagingTests(unittest.TestCase):
                 self.assertNotIn("Icon=system-software-update", source)
 
     def test_package_installs_the_update_center_icon(self) -> None:
-        icon = "usr/share/icons/hicolor/scalable/apps/caramos-update-center.svg"
-        self.assertIn(f"{icon} usr/share/icons/hicolor/scalable/apps/\n",
-                      (ROOT / "debian/install").read_text(encoding="utf-8"))
-        ElementTree.parse(ROOT / icon)   # well-formed, so the icon theme can draw it
+        install = (ROOT / "debian/install").read_text(encoding="utf-8")
+        for size in (16, 24, 32, 48, 64, 128, 256, 512):   # hicolor PNGs (test_app_icons checks the pictures)
+            icon = f"usr/share/icons/hicolor/{size}x{size}/apps/caramos-update-center.png"
+            self.assertIn(f"{icon} usr/share/icons/hicolor/{size}x{size}/apps/\n", install)
+            self.assertTrue((ROOT / icon).is_file(), icon)
 
     def test_package_installs_icon_for_pixmaps_and_hicolor(self) -> None:
         install = (ROOT / "debian/install").read_text(encoding="utf-8")

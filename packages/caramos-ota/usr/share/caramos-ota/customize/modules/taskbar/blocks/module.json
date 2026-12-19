@@ -48,57 +48,1291 @@
     }
   },
   "options": [
-    {"key": "position", "type": "choice", "label": {"vi": "Vị trí", "en": "Position"}, "default": "bottom", "choices": [{"value": "bottom", "label": {"vi": "Dưới", "en": "Bottom"}}, {"value": "top", "label": {"vi": "Trên (thay Thanh trên)", "en": "Top (no top bar)"}}, {"value": "left", "label": {"vi": "Trái", "en": "Left"}}]},
-    {"key": "joined", "type": "switch", "label": {"vi": "Một dải liền sau các khối", "en": "A strip behind the blocks"}, "default": false},
-    {"key": "bar_color", "type": "color", "label": {"vi": "Màu thanh", "en": "Bar colour"}, "default": "auto", "auto": true, "swatches": true, "tone": {"light": "#eef3ef", "dark": "#161a17"}},
-    {"key": "bar_transparency", "type": "int", "label": {"vi": "Trong suốt của thanh", "en": "Bar transparency"}, "default": {"light": 18, "dark": 22}, "min": 0, "max": 100, "unit": "%"},
-    {"key": "bar_radius", "type": "int", "label": {"vi": "Bo góc thanh", "en": "Bar corners"}, "default": 0, "min": 0, "max": 32, "unit": "px"},
-    {"key": "float", "type": "int", "label": {"vi": "Cách mép màn hình", "en": "Gap from the screen edge"}, "default": 0, "min": 0, "max": 24, "unit": "px"},
-    {"key": "bar_border", "type": "choice", "label": {"vi": "Viền thanh", "en": "Bar outline"}, "default": "auto", "advanced": true, "choices": [{"value": "auto", "label": {"vi": "Như kiểu này", "en": "As this style"}}, {"value": "none", "label": {"vi": "Không viền", "en": "None"}}, {"value": "hairline", "label": {"vi": "Viền mảnh", "en": "Hairline"}}, {"value": "accent", "label": {"vi": "Viền màu nhấn", "en": "Accent colour"}}, {"value": "custom", "label": {"vi": "Màu viền riêng", "en": "Own colour"}}]},
-    {"key": "bar_border_color", "type": "color", "label": {"vi": "Màu viền thanh", "en": "Bar outline colour"}, "default": {"light": "#2b6a44", "dark": "#7fbf95"}, "advanced": true, "applies": {"bar_border": ["custom"]}, "xfce": false, "xfce_why": {"vi": "Xfce chưa làm được lựa chọn này cho từng khối.", "en": "Xfce can't set this per block yet."}},
-    {"key": "bar_glass", "type": "choice", "label": {"vi": "Kính mờ của thanh", "en": "Bar glass"}, "default": "none", "advanced": true, "choices": [{"value": "none", "label": {"vi": "Không", "en": "None"}}, {"value": "soft", "label": {"vi": "Nhẹ", "en": "Soft"}}, {"value": "strong", "label": {"vi": "Rõ", "en": "Strong"}}], "xfce": false, "xfce_why": {"vi": "Xfce chưa làm được kính mờ.", "en": "Xfce has no frosted glass yet."}},
-    {"key": "pad", "type": "int", "label": {"vi": "Khoảng cách tới biểu tượng", "en": "Space around the icons"}, "default": 8, "min": 4, "max": 16, "unit": "px", "advanced": true},
-    {"key": "fg", "type": "color", "label": {"vi": "Màu chữ và biểu tượng", "en": "Text and icon colour"}, "default": "auto", "auto": true, "swatches": "text", "advanced": true},
-    {"key": "autohide", "type": "choice", "label": {"vi": "Tự ẩn", "en": "Auto-hide"}, "default": "false", "advanced": true, "choices": [{"value": "false", "label": {"vi": "Không", "en": "None"}}, {"value": "intel", "label": {"vi": "Khi cửa sổ chạm vào", "en": "When a window touches it"}}, {"value": "true", "label": {"vi": "Luôn ẩn", "en": "Always"}}]},
-    {"key": "start_place", "type": "choice", "label": {"vi": "Chỗ trên thanh", "en": "Place on the bar"}, "default": "left", "choices": [{"value": "left", "label": {"vi": "Trái", "en": "Left"}}, {"value": "center", "label": {"vi": "Giữa", "en": "Middle"}}, {"value": "right", "label": {"vi": "Phải", "en": "Right"}}], "block": "start"},
-    {"key": "start_color", "type": "color", "label": {"vi": "Màu nền", "en": "Background colour"}, "default": "none", "auto": true, "none": true, "swatches": true, "tone": {"light": "#f7f3e9", "dark": "#2b2227"}, "block": "start"},
-    {"key": "start_transparency", "type": "int", "label": {"vi": "Trong suốt", "en": "Transparency"}, "default": {"light": 18, "dark": 14}, "min": 0, "max": 100, "unit": "%", "block": "start", "xfce": false, "xfce_why": {"vi": "Xfce chưa làm được lựa chọn này cho từng khối.", "en": "Xfce can't set this per block yet."}},
-    {"key": "start_radius", "type": "int", "label": {"vi": "Bo góc", "en": "Rounded corners"}, "default": 0, "min": 0, "max": 32, "unit": "px", "pill": true, "block": "start", "xfce": false, "xfce_why": {"vi": "Xfce chưa làm được lựa chọn này cho từng khối.", "en": "Xfce can't set this per block yet."}},
-    {"key": "start_icon", "type": "int", "label": {"vi": "Cỡ biểu tượng", "en": "Icon size"}, "default": 32, "min": 16, "max": 80, "step": 2, "unit": "px", "block": "start", "xfce": false, "xfce_why": {"vi": "Xfce chưa làm được lựa chọn này cho từng khối.", "en": "Xfce can't set this per block yet."}},
-    {"key": "start_border", "type": "choice", "label": {"vi": "Viền", "en": "Outline"}, "default": "auto", "advanced": true, "choices": [{"value": "auto", "label": {"vi": "Như kiểu này", "en": "As this style"}}, {"value": "none", "label": {"vi": "Không viền", "en": "None"}}, {"value": "hairline", "label": {"vi": "Viền mảnh", "en": "Hairline"}}, {"value": "accent", "label": {"vi": "Viền màu nhấn", "en": "Accent colour"}}, {"value": "custom", "label": {"vi": "Màu viền riêng", "en": "Own colour"}}], "block": "start", "xfce": false, "xfce_why": {"vi": "Xfce chưa làm được lựa chọn này cho từng khối.", "en": "Xfce can't set this per block yet."}},
-    {"key": "start_border_color", "type": "color", "label": {"vi": "Màu viền", "en": "Outline colour"}, "default": {"light": "#2b6a44", "dark": "#7fbf95"}, "advanced": true, "applies": {"start_border": ["custom"]}, "block": "start", "xfce": false, "xfce_why": {"vi": "Xfce chưa làm được lựa chọn này cho từng khối.", "en": "Xfce can't set this per block yet."}},
-    {"key": "start_glass", "type": "choice", "label": {"vi": "Kính mờ", "en": "Glass"}, "default": "none", "advanced": true, "choices": [{"value": "none", "label": {"vi": "Không", "en": "None"}}, {"value": "soft", "label": {"vi": "Nhẹ", "en": "Soft"}}, {"value": "strong", "label": {"vi": "Rõ", "en": "Strong"}}], "xfce": false, "xfce_why": {"vi": "Xfce chưa làm được kính mờ.", "en": "Xfce has no frosted glass yet."}, "block": "start"},
-    {"key": "apps_place", "type": "choice", "label": {"vi": "Chỗ trên thanh", "en": "Place on the bar"}, "default": "center", "choices": [{"value": "left", "label": {"vi": "Trái", "en": "Left"}}, {"value": "center", "label": {"vi": "Giữa", "en": "Middle"}}, {"value": "right", "label": {"vi": "Phải", "en": "Right"}}], "block": "apps"},
-    {"key": "apps_color", "type": "color", "label": {"vi": "Màu nền", "en": "Background colour"}, "default": "auto", "auto": true, "none": true, "swatches": true, "tone": {"light": "#f7f3e9", "dark": "#2b2227"}, "block": "apps"},
-    {"key": "apps_transparency", "type": "int", "label": {"vi": "Trong suốt", "en": "Transparency"}, "default": {"light": 18, "dark": 14}, "min": 0, "max": 100, "unit": "%", "block": "apps"},
-    {"key": "apps_radius", "type": "int", "label": {"vi": "Bo góc", "en": "Rounded corners"}, "default": "pill", "min": 0, "max": 32, "unit": "px", "pill": true, "block": "apps"},
-    {"key": "apps_icon", "type": "int", "label": {"vi": "Cỡ biểu tượng", "en": "Icon size"}, "default": 32, "min": 16, "max": 80, "step": 2, "unit": "px", "block": "apps"},
-    {"key": "apps_border", "type": "choice", "label": {"vi": "Viền", "en": "Outline"}, "default": "auto", "advanced": true, "choices": [{"value": "auto", "label": {"vi": "Như kiểu này", "en": "As this style"}}, {"value": "none", "label": {"vi": "Không viền", "en": "None"}}, {"value": "hairline", "label": {"vi": "Viền mảnh", "en": "Hairline"}}, {"value": "accent", "label": {"vi": "Viền màu nhấn", "en": "Accent colour"}}, {"value": "custom", "label": {"vi": "Màu viền riêng", "en": "Own colour"}}], "block": "apps"},
-    {"key": "apps_border_color", "type": "color", "label": {"vi": "Màu viền", "en": "Outline colour"}, "default": {"light": "#2b6a44", "dark": "#7fbf95"}, "advanced": true, "applies": {"apps_border": ["custom"]}, "block": "apps", "xfce": false, "xfce_why": {"vi": "Xfce chưa làm được lựa chọn này cho từng khối.", "en": "Xfce can't set this per block yet."}},
-    {"key": "apps_glass", "type": "choice", "label": {"vi": "Kính mờ", "en": "Glass"}, "default": "none", "advanced": true, "choices": [{"value": "none", "label": {"vi": "Không", "en": "None"}}, {"value": "soft", "label": {"vi": "Nhẹ", "en": "Soft"}}, {"value": "strong", "label": {"vi": "Rõ", "en": "Strong"}}], "xfce": false, "xfce_why": {"vi": "Xfce chưa làm được kính mờ.", "en": "Xfce has no frosted glass yet."}, "block": "apps"},
-    {"key": "apps_indicator", "type": "choice", "label": {"vi": "Dấu ứng dụng đang mở", "en": "Open app marker"}, "default": "pill", "choices": [{"value": "pill", "label": {"vi": "Gạch", "en": "Line"}}, {"value": "dot", "label": {"vi": "Chấm", "en": "Dot"}}, {"value": "arrow", "label": {"vi": "Mũi tên", "en": "Arrows"}}, {"value": "none", "label": {"vi": "Không", "en": "None"}}], "block": "apps"},
-    {"key": "apps_labels", "type": "switch", "label": {"vi": "Hiện tên cửa sổ, mỗi cửa sổ một nút", "en": "Show window names, one button per window"}, "default": false, "block": "apps"},
-    {"key": "apps_trash", "type": "switch", "label": {"vi": "Thùng rác ở cuối", "en": "Trash at the end"}, "default": false, "block": "apps"},
-    {"key": "workspaces", "type": "choice", "label": {"vi": "Không gian làm việc", "en": "Workspaces"}, "default": "none", "choices": [{"value": "none", "label": {"vi": "Không hiện", "en": "Hidden"}}, {"value": "after-start", "label": {"vi": "Ngay sau Start", "en": "Right after Start"}}, {"value": "before-tray", "label": {"vi": "Ngay trước Khay", "en": "Right before the tray"}}], "block": "apps"},
-    {"key": "workspaces_style", "type": "choice", "label": {"vi": "Kiểu không gian làm việc", "en": "Workspaces as"}, "applies": {"workspaces": ["after-start", "before-tray"]}, "default": "dots", "choices": [{"value": "dots", "label": {"vi": "Chấm", "en": "Dots"}}, {"value": "numbers", "label": {"vi": "Số", "en": "Numbers"}}], "block": "apps"},
-    {"key": "apps_gap", "type": "int", "label": {"vi": "Khoảng cách giữa biểu tượng", "en": "Space between icons"}, "default": 16, "min": 4, "max": 32, "step": 2, "unit": "px", "advanced": true, "block": "apps"},
-    {"key": "apps_tile", "type": "switch", "label": {"vi": "Ô nền sau biểu tượng", "en": "Tile behind each icon"}, "default": false, "advanced": true, "block": "apps"},
-    {"key": "apps_active_color", "type": "color", "label": {"vi": "Màu nền ứng dụng đang dùng", "en": "Behind the app in use"}, "default": "auto", "auto": true, "none": true, "swatches": true, "tone": {"light": "#d8e3db", "dark": "#2b322d"}, "block": "apps"},
-    {"key": "apps_mark_color", "type": "color", "label": {"vi": "Màu dấu ứng dụng đang dùng", "en": "Mark of the app in use"}, "default": "auto", "auto": true, "swatches": "marks", "advanced": true, "block": "apps"},
-    {"key": "tasks", "type": "switch", "label": {"vi": "Ứng dụng trên thanh", "en": "Apps on the bar"}, "default": true, "advanced": true, "block": "apps", "off_hint": {"vi": "Bấm phím Super để mở ứng dụng, Alt + Tab để đổi cửa sổ.", "en": "Press the Super key to open apps, Alt + Tab to switch windows."}},
-    {"key": "tray_place", "type": "choice", "label": {"vi": "Chỗ trên thanh", "en": "Place on the bar"}, "default": "right", "choices": [{"value": "left", "label": {"vi": "Trái", "en": "Left"}}, {"value": "center", "label": {"vi": "Giữa", "en": "Middle"}}, {"value": "right", "label": {"vi": "Phải", "en": "Right"}}], "block": "tray", "xfce": false, "xfce_why": {"vi": "Trên Xfce khay luôn ở cuối thanh.", "en": "On Xfce the tray is always at the end of the bar."}},
-    {"key": "tray_color", "type": "color", "label": {"vi": "Màu nền", "en": "Background colour"}, "default": "none", "auto": true, "none": true, "swatches": true, "tone": {"light": "#f7f3e9", "dark": "#2b2227"}, "block": "tray"},
-    {"key": "tray_transparency", "type": "int", "label": {"vi": "Trong suốt", "en": "Transparency"}, "default": {"light": 18, "dark": 14}, "min": 0, "max": 100, "unit": "%", "block": "tray", "xfce": false, "xfce_why": {"vi": "Xfce chưa làm được lựa chọn này cho từng khối.", "en": "Xfce can't set this per block yet."}},
-    {"key": "tray_radius", "type": "int", "label": {"vi": "Bo góc", "en": "Rounded corners"}, "default": "pill", "min": 0, "max": 32, "unit": "px", "pill": true, "block": "tray", "xfce": false, "xfce_why": {"vi": "Xfce chưa làm được lựa chọn này cho từng khối.", "en": "Xfce can't set this per block yet."}},
-    {"key": "tray_icon", "type": "int", "label": {"vi": "Cỡ biểu tượng", "en": "Icon size"}, "default": 18, "min": 16, "max": 80, "step": 2, "unit": "px", "block": "tray"},
-    {"key": "tray_border", "type": "choice", "label": {"vi": "Viền", "en": "Outline"}, "default": "auto", "advanced": true, "choices": [{"value": "auto", "label": {"vi": "Như kiểu này", "en": "As this style"}}, {"value": "none", "label": {"vi": "Không viền", "en": "None"}}, {"value": "hairline", "label": {"vi": "Viền mảnh", "en": "Hairline"}}, {"value": "accent", "label": {"vi": "Viền màu nhấn", "en": "Accent colour"}}, {"value": "custom", "label": {"vi": "Màu viền riêng", "en": "Own colour"}}], "block": "tray", "xfce": false, "xfce_why": {"vi": "Xfce chưa làm được lựa chọn này cho từng khối.", "en": "Xfce can't set this per block yet."}},
-    {"key": "tray_border_color", "type": "color", "label": {"vi": "Màu viền", "en": "Outline colour"}, "default": {"light": "#2b6a44", "dark": "#7fbf95"}, "advanced": true, "applies": {"tray_border": ["custom"]}, "block": "tray", "xfce": false, "xfce_why": {"vi": "Xfce chưa làm được lựa chọn này cho từng khối.", "en": "Xfce can't set this per block yet."}},
-    {"key": "tray_glass", "type": "choice", "label": {"vi": "Kính mờ", "en": "Glass"}, "default": "none", "advanced": true, "choices": [{"value": "none", "label": {"vi": "Không", "en": "None"}}, {"value": "soft", "label": {"vi": "Nhẹ", "en": "Soft"}}, {"value": "strong", "label": {"vi": "Rõ", "en": "Strong"}}], "xfce": false, "xfce_why": {"vi": "Xfce chưa làm được kính mờ.", "en": "Xfce has no frosted glass yet."}, "block": "tray"},
-    {"key": "tray_split", "type": "choice", "label": {"vi": "Tách viên", "en": "Pills"}, "default": "one", "xfce": "status-2", "choices": [{"value": "one", "label": {"vi": "Như kiểu này", "en": "As this style"}}, {"value": "groups", "label": {"vi": "Mỗi nhóm một viên", "en": "A pill for each group"}}, {"value": "each", "label": {"vi": "Mỗi biểu tượng một viên", "en": "A pill for each icon"}}], "block": "tray"},
-    {"key": "tray_pill_color", "type": "color", "label": {"vi": "Màu các viên ngày giờ và trạng thái", "en": "Colour of the date and status pills"}, "default": "auto", "auto": true, "none": true, "swatches": true, "tone": {"light": "#d8e3db", "dark": "#2b322d"}, "block": "tray"},
-    {"key": "tray_clock", "type": "choice", "label": {"vi": "Đồng hồ", "en": "Clock"}, "default": "here", "choices": [{"value": "here", "label": {"vi": "Trong Khay", "en": "In the tray"}}, {"value": "center", "label": {"vi": "Ở giữa thanh", "en": "In the middle of the bar"}}], "block": "tray"},
-    {"key": "today_place", "type": "choice", "label": {"vi": "Chỗ của Hôm nay", "en": "Where Today goes"}, "default": "left", "choices": [{"value": "left", "label": {"vi": "Đầu trái thanh", "en": "Left end of the bar"}}, {"value": "tray", "label": {"vi": "Trong Khay", "en": "In the tray"}}], "block": "tray", "xfce": false, "xfce_why": {"vi": "Trên Xfce Hôm nay luôn ở đầu thanh.", "en": "On Xfce Today is always at the start of the bar."}},
-    {"key": "tray_show_desktop", "type": "switch", "label": {"vi": "Nút hiện màn hình nền ở cuối thanh", "en": "Show desktop button at the end of the bar"}, "default": false, "block": "tray"},
-    {"key": "tray_order", "type": "choice", "label": {"vi": "Thứ tự trong Khay", "en": "Order in the tray"}, "default": "caramos", "advanced": true, "block": "tray", "choices": [{"value": "caramos", "label": {"vi": "Như CaramOS", "en": "As CaramOS"}}, {"value": "windows", "label": {"vi": "Như Windows", "en": "As Windows"}}, {"value": "mac", "label": {"vi": "Như macOS", "en": "As macOS"}}, {"value": "status_first", "label": {"vi": "Trạng thái lên đầu", "en": "Status first"}}, {"value": "clock_last", "label": {"vi": "Đồng hồ ở cuối", "en": "Clock last"}}]}
+    {
+      "key": "position",
+      "type": "choice",
+      "label": {
+        "vi": "Vị trí",
+        "en": "Position"
+      },
+      "default": "bottom",
+      "choices": [
+        {
+          "value": "bottom",
+          "label": {
+            "vi": "Dưới",
+            "en": "Bottom"
+          }
+        },
+        {
+          "value": "top",
+          "label": {
+            "vi": "Trên (thay Thanh trên)",
+            "en": "Top (no top bar)"
+          }
+        },
+        {
+          "value": "left",
+          "label": {
+            "vi": "Trái",
+            "en": "Left"
+          }
+        }
+      ]
+    },
+    {
+      "key": "joined",
+      "type": "switch",
+      "label": {
+        "vi": "Một dải liền sau các khối",
+        "en": "A strip behind the blocks"
+      },
+      "default": false
+    },
+    {
+      "key": "bar_color",
+      "type": "color",
+      "label": {
+        "vi": "Màu thanh",
+        "en": "Bar colour"
+      },
+      "default": "auto",
+      "auto": true,
+      "swatches": true,
+      "tone": {
+        "light": "#eef3ef",
+        "dark": "#161a17"
+      }
+    },
+    {
+      "key": "bar_transparency",
+      "type": "int",
+      "label": {
+        "vi": "Trong suốt của thanh",
+        "en": "Bar transparency"
+      },
+      "default": {
+        "light": 18,
+        "dark": 22
+      },
+      "min": 0,
+      "max": 100,
+      "unit": "%"
+    },
+    {
+      "key": "bar_radius",
+      "type": "int",
+      "label": {
+        "vi": "Bo góc thanh",
+        "en": "Bar corners"
+      },
+      "default": 0,
+      "min": 0,
+      "max": 32,
+      "unit": "px"
+    },
+    {
+      "key": "float",
+      "type": "int",
+      "label": {
+        "vi": "Cách mép màn hình",
+        "en": "Gap from the screen edge"
+      },
+      "default": 0,
+      "min": 0,
+      "max": 24,
+      "unit": "px"
+    },
+    {
+      "key": "bar_border",
+      "type": "choice",
+      "label": {
+        "vi": "Viền thanh",
+        "en": "Bar outline"
+      },
+      "default": "auto",
+      "advanced": true,
+      "choices": [
+        {
+          "value": "auto",
+          "label": {
+            "vi": "Như kiểu này",
+            "en": "As this style"
+          }
+        },
+        {
+          "value": "none",
+          "label": {
+            "vi": "Không viền",
+            "en": "None"
+          }
+        },
+        {
+          "value": "hairline",
+          "label": {
+            "vi": "Viền mảnh",
+            "en": "Hairline"
+          }
+        },
+        {
+          "value": "accent",
+          "label": {
+            "vi": "Viền màu nhấn",
+            "en": "Accent colour"
+          }
+        },
+        {
+          "value": "custom",
+          "label": {
+            "vi": "Màu viền riêng",
+            "en": "Own colour"
+          }
+        }
+      ]
+    },
+    {
+      "key": "bar_border_color",
+      "type": "color",
+      "label": {
+        "vi": "Màu viền thanh",
+        "en": "Bar outline colour"
+      },
+      "default": {
+        "light": "#2b6a44",
+        "dark": "#7fbf95"
+      },
+      "advanced": true,
+      "applies": {
+        "bar_border": [
+          "custom"
+        ]
+      },
+      "xfce": false,
+      "xfce_why": {
+        "vi": "Xfce chưa làm được lựa chọn này cho từng khối.",
+        "en": "Xfce can't set this per block yet."
+      }
+    },
+    {
+      "key": "bar_glass",
+      "type": "choice",
+      "label": {
+        "vi": "Kính mờ của thanh",
+        "en": "Bar glass"
+      },
+      "default": "none",
+      "advanced": true,
+      "choices": [
+        {
+          "value": "none",
+          "label": {
+            "vi": "Không",
+            "en": "None"
+          }
+        },
+        {
+          "value": "soft",
+          "label": {
+            "vi": "Nhẹ",
+            "en": "Soft"
+          }
+        },
+        {
+          "value": "strong",
+          "label": {
+            "vi": "Rõ",
+            "en": "Strong"
+          }
+        }
+      ],
+      "xfce": false,
+      "xfce_why": {
+        "vi": "Xfce chưa làm được kính mờ.",
+        "en": "Xfce has no frosted glass yet."
+      }
+    },
+    {
+      "key": "pad",
+      "type": "int",
+      "label": {
+        "vi": "Khoảng cách tới biểu tượng",
+        "en": "Space around the icons"
+      },
+      "default": 8,
+      "min": 4,
+      "max": 16,
+      "unit": "px",
+      "advanced": true
+    },
+    {
+      "key": "fg",
+      "type": "color",
+      "label": {
+        "vi": "Màu chữ và biểu tượng",
+        "en": "Text and icon colour"
+      },
+      "default": "auto",
+      "auto": true,
+      "swatches": "text",
+      "advanced": true
+    },
+    {
+      "key": "autohide",
+      "type": "choice",
+      "label": {
+        "vi": "Tự ẩn",
+        "en": "Auto-hide"
+      },
+      "default": "false",
+      "advanced": true,
+      "choices": [
+        {
+          "value": "false",
+          "label": {
+            "vi": "Không",
+            "en": "None"
+          }
+        },
+        {
+          "value": "intel",
+          "label": {
+            "vi": "Khi cửa sổ chạm vào",
+            "en": "When a window touches it"
+          }
+        },
+        {
+          "value": "true",
+          "label": {
+            "vi": "Luôn ẩn",
+            "en": "Always"
+          }
+        }
+      ]
+    },
+    {
+      "key": "start_place",
+      "type": "choice",
+      "label": {
+        "vi": "Chỗ trên thanh",
+        "en": "Place on the bar"
+      },
+      "default": "left",
+      "choices": [
+        {
+          "value": "left",
+          "label": {
+            "vi": "Trái",
+            "en": "Left"
+          }
+        },
+        {
+          "value": "center",
+          "label": {
+            "vi": "Giữa",
+            "en": "Middle"
+          }
+        },
+        {
+          "value": "right",
+          "label": {
+            "vi": "Phải",
+            "en": "Right"
+          }
+        }
+      ],
+      "block": "start"
+    },
+    {
+      "key": "start_color",
+      "type": "color",
+      "label": {
+        "vi": "Màu nền",
+        "en": "Background colour"
+      },
+      "default": "none",
+      "auto": true,
+      "none": true,
+      "swatches": true,
+      "tone": {
+        "light": "#f7f3e9",
+        "dark": "#2b2227"
+      },
+      "block": "start"
+    },
+    {
+      "key": "start_transparency",
+      "type": "int",
+      "label": {
+        "vi": "Trong suốt",
+        "en": "Transparency"
+      },
+      "default": {
+        "light": 18,
+        "dark": 14
+      },
+      "min": 0,
+      "max": 100,
+      "unit": "%",
+      "block": "start",
+      "xfce": false,
+      "xfce_why": {
+        "vi": "Xfce chưa làm được lựa chọn này cho từng khối.",
+        "en": "Xfce can't set this per block yet."
+      }
+    },
+    {
+      "key": "start_radius",
+      "type": "int",
+      "label": {
+        "vi": "Bo góc",
+        "en": "Rounded corners"
+      },
+      "default": 0,
+      "min": 0,
+      "max": 32,
+      "unit": "px",
+      "pill": true,
+      "block": "start",
+      "xfce": false,
+      "xfce_why": {
+        "vi": "Xfce chưa làm được lựa chọn này cho từng khối.",
+        "en": "Xfce can't set this per block yet."
+      }
+    },
+    {
+      "key": "start_icon",
+      "type": "int",
+      "label": {
+        "vi": "Cỡ biểu tượng",
+        "en": "Icon size"
+      },
+      "default": 32,
+      "min": 16,
+      "max": 80,
+      "step": 2,
+      "unit": "px",
+      "block": "start",
+      "xfce": false,
+      "xfce_why": {
+        "vi": "Xfce chưa làm được lựa chọn này cho từng khối.",
+        "en": "Xfce can't set this per block yet."
+      }
+    },
+    {
+      "key": "start_border",
+      "type": "choice",
+      "label": {
+        "vi": "Viền",
+        "en": "Outline"
+      },
+      "default": "auto",
+      "advanced": true,
+      "choices": [
+        {
+          "value": "auto",
+          "label": {
+            "vi": "Như kiểu này",
+            "en": "As this style"
+          }
+        },
+        {
+          "value": "none",
+          "label": {
+            "vi": "Không viền",
+            "en": "None"
+          }
+        },
+        {
+          "value": "hairline",
+          "label": {
+            "vi": "Viền mảnh",
+            "en": "Hairline"
+          }
+        },
+        {
+          "value": "accent",
+          "label": {
+            "vi": "Viền màu nhấn",
+            "en": "Accent colour"
+          }
+        },
+        {
+          "value": "custom",
+          "label": {
+            "vi": "Màu viền riêng",
+            "en": "Own colour"
+          }
+        }
+      ],
+      "block": "start",
+      "xfce": false,
+      "xfce_why": {
+        "vi": "Xfce chưa làm được lựa chọn này cho từng khối.",
+        "en": "Xfce can't set this per block yet."
+      }
+    },
+    {
+      "key": "start_border_color",
+      "type": "color",
+      "label": {
+        "vi": "Màu viền",
+        "en": "Outline colour"
+      },
+      "default": {
+        "light": "#2b6a44",
+        "dark": "#7fbf95"
+      },
+      "advanced": true,
+      "applies": {
+        "start_border": [
+          "custom"
+        ]
+      },
+      "block": "start",
+      "xfce": false,
+      "xfce_why": {
+        "vi": "Xfce chưa làm được lựa chọn này cho từng khối.",
+        "en": "Xfce can't set this per block yet."
+      }
+    },
+    {
+      "key": "start_glass",
+      "type": "choice",
+      "label": {
+        "vi": "Kính mờ",
+        "en": "Glass"
+      },
+      "default": "none",
+      "advanced": true,
+      "choices": [
+        {
+          "value": "none",
+          "label": {
+            "vi": "Không",
+            "en": "None"
+          }
+        },
+        {
+          "value": "soft",
+          "label": {
+            "vi": "Nhẹ",
+            "en": "Soft"
+          }
+        },
+        {
+          "value": "strong",
+          "label": {
+            "vi": "Rõ",
+            "en": "Strong"
+          }
+        }
+      ],
+      "xfce": false,
+      "xfce_why": {
+        "vi": "Xfce chưa làm được kính mờ.",
+        "en": "Xfce has no frosted glass yet."
+      },
+      "block": "start"
+    },
+    {
+      "key": "apps_place",
+      "type": "choice",
+      "label": {
+        "vi": "Chỗ trên thanh",
+        "en": "Place on the bar"
+      },
+      "default": "center",
+      "choices": [
+        {
+          "value": "left",
+          "label": {
+            "vi": "Trái",
+            "en": "Left"
+          }
+        },
+        {
+          "value": "center",
+          "label": {
+            "vi": "Giữa",
+            "en": "Middle"
+          }
+        },
+        {
+          "value": "right",
+          "label": {
+            "vi": "Phải",
+            "en": "Right"
+          }
+        }
+      ],
+      "block": "apps"
+    },
+    {
+      "key": "apps_color",
+      "type": "color",
+      "label": {
+        "vi": "Màu nền",
+        "en": "Background colour"
+      },
+      "default": "auto",
+      "auto": true,
+      "none": true,
+      "swatches": true,
+      "tone": {
+        "light": "#f7f3e9",
+        "dark": "#2b2227"
+      },
+      "block": "apps"
+    },
+    {
+      "key": "apps_transparency",
+      "type": "int",
+      "label": {
+        "vi": "Trong suốt",
+        "en": "Transparency"
+      },
+      "default": {
+        "light": 18,
+        "dark": 14
+      },
+      "min": 0,
+      "max": 100,
+      "unit": "%",
+      "block": "apps"
+    },
+    {
+      "key": "apps_radius",
+      "type": "int",
+      "label": {
+        "vi": "Bo góc",
+        "en": "Rounded corners"
+      },
+      "default": "pill",
+      "min": 0,
+      "max": 32,
+      "unit": "px",
+      "pill": true,
+      "block": "apps"
+    },
+    {
+      "key": "apps_icon",
+      "type": "int",
+      "label": {
+        "vi": "Cỡ biểu tượng",
+        "en": "Icon size"
+      },
+      "default": 32,
+      "min": 16,
+      "max": 80,
+      "step": 2,
+      "unit": "px",
+      "block": "apps"
+    },
+    {
+      "key": "apps_border",
+      "type": "choice",
+      "label": {
+        "vi": "Viền",
+        "en": "Outline"
+      },
+      "default": "auto",
+      "advanced": true,
+      "choices": [
+        {
+          "value": "auto",
+          "label": {
+            "vi": "Như kiểu này",
+            "en": "As this style"
+          }
+        },
+        {
+          "value": "none",
+          "label": {
+            "vi": "Không viền",
+            "en": "None"
+          }
+        },
+        {
+          "value": "hairline",
+          "label": {
+            "vi": "Viền mảnh",
+            "en": "Hairline"
+          }
+        },
+        {
+          "value": "accent",
+          "label": {
+            "vi": "Viền màu nhấn",
+            "en": "Accent colour"
+          }
+        },
+        {
+          "value": "custom",
+          "label": {
+            "vi": "Màu viền riêng",
+            "en": "Own colour"
+          }
+        }
+      ],
+      "block": "apps"
+    },
+    {
+      "key": "apps_border_color",
+      "type": "color",
+      "label": {
+        "vi": "Màu viền",
+        "en": "Outline colour"
+      },
+      "default": {
+        "light": "#2b6a44",
+        "dark": "#7fbf95"
+      },
+      "advanced": true,
+      "applies": {
+        "apps_border": [
+          "custom"
+        ]
+      },
+      "block": "apps",
+      "xfce": false,
+      "xfce_why": {
+        "vi": "Xfce chưa làm được lựa chọn này cho từng khối.",
+        "en": "Xfce can't set this per block yet."
+      }
+    },
+    {
+      "key": "apps_glass",
+      "type": "choice",
+      "label": {
+        "vi": "Kính mờ",
+        "en": "Glass"
+      },
+      "default": "none",
+      "advanced": true,
+      "choices": [
+        {
+          "value": "none",
+          "label": {
+            "vi": "Không",
+            "en": "None"
+          }
+        },
+        {
+          "value": "soft",
+          "label": {
+            "vi": "Nhẹ",
+            "en": "Soft"
+          }
+        },
+        {
+          "value": "strong",
+          "label": {
+            "vi": "Rõ",
+            "en": "Strong"
+          }
+        }
+      ],
+      "xfce": false,
+      "xfce_why": {
+        "vi": "Xfce chưa làm được kính mờ.",
+        "en": "Xfce has no frosted glass yet."
+      },
+      "block": "apps"
+    },
+    {
+      "key": "apps_indicator",
+      "type": "choice",
+      "label": {
+        "vi": "Dấu ứng dụng đang mở",
+        "en": "Open app marker"
+      },
+      "default": "pill",
+      "choices": [
+        {
+          "value": "pill",
+          "label": {
+            "vi": "Gạch",
+            "en": "Line"
+          }
+        },
+        {
+          "value": "dot",
+          "label": {
+            "vi": "Chấm",
+            "en": "Dot"
+          }
+        },
+        {
+          "value": "arrow",
+          "label": {
+            "vi": "Mũi tên",
+            "en": "Arrows"
+          }
+        },
+        {
+          "value": "none",
+          "label": {
+            "vi": "Không",
+            "en": "None"
+          }
+        }
+      ],
+      "block": "apps"
+    },
+    {
+      "key": "apps_labels",
+      "type": "switch",
+      "label": {
+        "vi": "Hiện tên cửa sổ, mỗi cửa sổ một nút",
+        "en": "Show window names, one button per window"
+      },
+      "default": false,
+      "block": "apps"
+    },
+    {
+      "key": "apps_trash",
+      "type": "switch",
+      "label": {
+        "vi": "Thùng rác ở cuối",
+        "en": "Trash at the end"
+      },
+      "default": false,
+      "block": "apps"
+    },
+    {
+      "key": "workspaces",
+      "type": "choice",
+      "label": {
+        "vi": "Không gian làm việc",
+        "en": "Workspaces"
+      },
+      "default": "none",
+      "choices": [
+        {
+          "value": "none",
+          "label": {
+            "vi": "Không hiện",
+            "en": "Hidden"
+          }
+        },
+        {
+          "value": "after-start",
+          "label": {
+            "vi": "Ngay sau Start",
+            "en": "Right after Start"
+          }
+        },
+        {
+          "value": "before-tray",
+          "label": {
+            "vi": "Ngay trước Khay",
+            "en": "Right before the tray"
+          }
+        }
+      ],
+      "block": "apps"
+    },
+    {
+      "key": "workspaces_style",
+      "type": "choice",
+      "label": {
+        "vi": "Kiểu không gian làm việc",
+        "en": "Workspaces as"
+      },
+      "applies": {
+        "workspaces": [
+          "after-start",
+          "before-tray"
+        ]
+      },
+      "default": "dots",
+      "choices": [
+        {
+          "value": "dots",
+          "label": {
+            "vi": "Chấm",
+            "en": "Dots"
+          }
+        },
+        {
+          "value": "big",
+          "label": {
+            "vi": "Chấm to (như Hyprland)",
+            "en": "Big dots (like Hyprland)"
+          },
+          "xfce": false
+        },
+        {
+          "value": "numbers",
+          "label": {
+            "vi": "Số",
+            "en": "Numbers"
+          }
+        }
+      ],
+      "block": "apps"
+    },
+    {
+      "key": "apps_gap",
+      "type": "int",
+      "label": {
+        "vi": "Khoảng cách giữa biểu tượng",
+        "en": "Space between icons"
+      },
+      "default": 16,
+      "min": 4,
+      "max": 32,
+      "step": 2,
+      "unit": "px",
+      "advanced": true,
+      "block": "apps"
+    },
+    {
+      "key": "apps_tile",
+      "type": "switch",
+      "label": {
+        "vi": "Ô nền sau biểu tượng",
+        "en": "Tile behind each icon"
+      },
+      "default": false,
+      "advanced": true,
+      "block": "apps"
+    },
+    {
+      "key": "apps_active_color",
+      "type": "color",
+      "label": {
+        "vi": "Màu nền ứng dụng đang dùng",
+        "en": "Behind the app in use"
+      },
+      "default": "auto",
+      "auto": true,
+      "none": true,
+      "swatches": true,
+      "tone": {
+        "light": "#d8e3db",
+        "dark": "#2b322d"
+      },
+      "block": "apps"
+    },
+    {
+      "key": "apps_mark_color",
+      "type": "color",
+      "label": {
+        "vi": "Màu dấu ứng dụng đang dùng",
+        "en": "Mark of the app in use"
+      },
+      "default": "auto",
+      "auto": true,
+      "swatches": "marks",
+      "advanced": true,
+      "block": "apps"
+    },
+    {
+      "key": "tasks",
+      "type": "switch",
+      "label": {
+        "vi": "Ứng dụng trên thanh",
+        "en": "Apps on the bar"
+      },
+      "default": true,
+      "advanced": true,
+      "block": "apps",
+      "off_hint": {
+        "vi": "Bấm phím Super để mở ứng dụng, Alt + Tab để đổi cửa sổ.",
+        "en": "Press the Super key to open apps, Alt + Tab to switch windows."
+      }
+    },
+    {
+      "key": "tray_place",
+      "type": "choice",
+      "label": {
+        "vi": "Chỗ trên thanh",
+        "en": "Place on the bar"
+      },
+      "default": "right",
+      "choices": [
+        {
+          "value": "left",
+          "label": {
+            "vi": "Trái",
+            "en": "Left"
+          }
+        },
+        {
+          "value": "center",
+          "label": {
+            "vi": "Giữa",
+            "en": "Middle"
+          }
+        },
+        {
+          "value": "right",
+          "label": {
+            "vi": "Phải",
+            "en": "Right"
+          }
+        }
+      ],
+      "block": "tray",
+      "xfce": false,
+      "xfce_why": {
+        "vi": "Trên Xfce khay luôn ở cuối thanh.",
+        "en": "On Xfce the tray is always at the end of the bar."
+      }
+    },
+    {
+      "key": "tray_color",
+      "type": "color",
+      "label": {
+        "vi": "Màu nền",
+        "en": "Background colour"
+      },
+      "default": "none",
+      "auto": true,
+      "none": true,
+      "swatches": true,
+      "tone": {
+        "light": "#f7f3e9",
+        "dark": "#2b2227"
+      },
+      "block": "tray"
+    },
+    {
+      "key": "tray_transparency",
+      "type": "int",
+      "label": {
+        "vi": "Trong suốt",
+        "en": "Transparency"
+      },
+      "default": {
+        "light": 18,
+        "dark": 14
+      },
+      "min": 0,
+      "max": 100,
+      "unit": "%",
+      "block": "tray",
+      "xfce": false,
+      "xfce_why": {
+        "vi": "Xfce chưa làm được lựa chọn này cho từng khối.",
+        "en": "Xfce can't set this per block yet."
+      }
+    },
+    {
+      "key": "tray_radius",
+      "type": "int",
+      "label": {
+        "vi": "Bo góc",
+        "en": "Rounded corners"
+      },
+      "default": "pill",
+      "min": 0,
+      "max": 32,
+      "unit": "px",
+      "pill": true,
+      "block": "tray",
+      "xfce": false,
+      "xfce_why": {
+        "vi": "Xfce chưa làm được lựa chọn này cho từng khối.",
+        "en": "Xfce can't set this per block yet."
+      }
+    },
+    {
+      "key": "tray_icon",
+      "type": "int",
+      "label": {
+        "vi": "Cỡ biểu tượng",
+        "en": "Icon size"
+      },
+      "default": 18,
+      "min": 16,
+      "max": 80,
+      "step": 2,
+      "unit": "px",
+      "block": "tray"
+    },
+    {
+      "key": "tray_border",
+      "type": "choice",
+      "label": {
+        "vi": "Viền",
+        "en": "Outline"
+      },
+      "default": "auto",
+      "advanced": true,
+      "choices": [
+        {
+          "value": "auto",
+          "label": {
+            "vi": "Như kiểu này",
+            "en": "As this style"
+          }
+        },
+        {
+          "value": "none",
+          "label": {
+            "vi": "Không viền",
+            "en": "None"
+          }
+        },
+        {
+          "value": "hairline",
+          "label": {
+            "vi": "Viền mảnh",
+            "en": "Hairline"
+          }
+        },
+        {
+          "value": "accent",
+          "label": {
+            "vi": "Viền màu nhấn",
+            "en": "Accent colour"
+          }
+        },
+        {
+          "value": "custom",
+          "label": {
+            "vi": "Màu viền riêng",
+            "en": "Own colour"
+          }
+        }
+      ],
+      "block": "tray",
+      "xfce": false,
+      "xfce_why": {
+        "vi": "Xfce chưa làm được lựa chọn này cho từng khối.",
+        "en": "Xfce can't set this per block yet."
+      }
+    },
+    {
+      "key": "tray_border_color",
+      "type": "color",
+      "label": {
+        "vi": "Màu viền",
+        "en": "Outline colour"
+      },
+      "default": {
+        "light": "#2b6a44",
+        "dark": "#7fbf95"
+      },
+      "advanced": true,
+      "applies": {
+        "tray_border": [
+          "custom"
+        ]
+      },
+      "block": "tray",
+      "xfce": false,
+      "xfce_why": {
+        "vi": "Xfce chưa làm được lựa chọn này cho từng khối.",
+        "en": "Xfce can't set this per block yet."
+      }
+    },
+    {
+      "key": "tray_glass",
+      "type": "choice",
+      "label": {
+        "vi": "Kính mờ",
+        "en": "Glass"
+      },
+      "default": "none",
+      "advanced": true,
+      "choices": [
+        {
+          "value": "none",
+          "label": {
+            "vi": "Không",
+            "en": "None"
+          }
+        },
+        {
+          "value": "soft",
+          "label": {
+            "vi": "Nhẹ",
+            "en": "Soft"
+          }
+        },
+        {
+          "value": "strong",
+          "label": {
+            "vi": "Rõ",
+            "en": "Strong"
+          }
+        }
+      ],
+      "xfce": false,
+      "xfce_why": {
+        "vi": "Xfce chưa làm được kính mờ.",
+        "en": "Xfce has no frosted glass yet."
+      },
+      "block": "tray"
+    },
+    {
+      "key": "tray_split",
+      "type": "choice",
+      "label": {
+        "vi": "Tách viên",
+        "en": "Pills"
+      },
+      "default": "one",
+      "xfce": "status-2",
+      "choices": [
+        {
+          "value": "one",
+          "label": {
+            "vi": "Như kiểu này",
+            "en": "As this style"
+          }
+        },
+        {
+          "value": "groups",
+          "label": {
+            "vi": "Mỗi nhóm một viên",
+            "en": "A pill for each group"
+          }
+        },
+        {
+          "value": "each",
+          "label": {
+            "vi": "Mỗi biểu tượng một viên",
+            "en": "A pill for each icon"
+          }
+        }
+      ],
+      "block": "tray"
+    },
+    {
+      "key": "tray_pill_color",
+      "type": "color",
+      "label": {
+        "vi": "Màu các viên ngày giờ và trạng thái",
+        "en": "Colour of the date and status pills"
+      },
+      "default": "auto",
+      "auto": true,
+      "none": true,
+      "swatches": true,
+      "tone": {
+        "light": "#d8e3db",
+        "dark": "#2b322d"
+      },
+      "block": "tray"
+    },
+    {
+      "key": "tray_clock",
+      "type": "choice",
+      "label": {
+        "vi": "Đồng hồ",
+        "en": "Clock"
+      },
+      "default": "here",
+      "choices": [
+        {
+          "value": "here",
+          "label": {
+            "vi": "Trong Khay",
+            "en": "In the tray"
+          }
+        },
+        {
+          "value": "center",
+          "label": {
+            "vi": "Ở giữa thanh",
+            "en": "In the middle of the bar"
+          }
+        }
+      ],
+      "block": "tray"
+    },
+    {
+      "key": "today_place",
+      "type": "choice",
+      "label": {
+        "vi": "Chỗ của Hôm nay",
+        "en": "Where Today goes"
+      },
+      "default": "left",
+      "choices": [
+        {
+          "value": "left",
+          "label": {
+            "vi": "Đầu trái thanh",
+            "en": "Left end of the bar"
+          }
+        },
+        {
+          "value": "tray",
+          "label": {
+            "vi": "Trong Khay",
+            "en": "In the tray"
+          }
+        }
+      ],
+      "block": "tray",
+      "xfce": false,
+      "xfce_why": {
+        "vi": "Trên Xfce Hôm nay luôn ở đầu thanh.",
+        "en": "On Xfce Today is always at the start of the bar."
+      }
+    },
+    {
+      "key": "tray_show_desktop",
+      "type": "switch",
+      "label": {
+        "vi": "Nút hiện màn hình nền ở cuối thanh",
+        "en": "Show desktop button at the end of the bar"
+      },
+      "default": false,
+      "block": "tray"
+    },
+    {
+      "key": "tray_order",
+      "type": "choice",
+      "label": {
+        "vi": "Thứ tự trong Khay",
+        "en": "Order in the tray"
+      },
+      "default": "caramos",
+      "advanced": true,
+      "block": "tray",
+      "choices": [
+        {
+          "value": "caramos",
+          "label": {
+            "vi": "Như CaramOS",
+            "en": "As CaramOS"
+          }
+        },
+        {
+          "value": "windows",
+          "label": {
+            "vi": "Như Windows",
+            "en": "As Windows"
+          }
+        },
+        {
+          "value": "mac",
+          "label": {
+            "vi": "Như macOS",
+            "en": "As macOS"
+          }
+        },
+        {
+          "value": "status_first",
+          "label": {
+            "vi": "Trạng thái lên đầu",
+            "en": "Status first"
+          }
+        },
+        {
+          "value": "clock_last",
+          "label": {
+            "vi": "Đồng hồ ở cuối",
+            "en": "Clock last"
+          }
+        }
+      ]
+    }
   ]
 }

@@ -24,6 +24,13 @@
   spacing: 0;
 }
 /*@end@*/
+/*@if not VERT@*/
+/* The workspace buttons start at the island's top but are as tall as the panel, INNER + OUTER more than the island:
+   the dot or number raised by half that, to the island's middle (owner 19/12, the Hyprland look: dots 4 px low). */
+.panel-@POS@ .panel@Z@ .workspace-button StLabel {
+  margin-bottom: @{ INNER + OUTER }@px;
+}
+/*@end@*/
 #panel.panel-@POS@ #panel@Z@,
 .panel-@POS@ .panel@Z@ .applet-box,
 .panel-@POS@ .panel@Z@ .applet-label,

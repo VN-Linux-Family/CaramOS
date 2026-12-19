@@ -25,7 +25,8 @@ const GAP = 8;                                  // from the screen edge and from
 const RECENT = 5;
 const PAD = 12;                                 // the grid's inset from the bubble's sides
 const BAR = 12;                                 // room for the scroll bar on the right
-const SIDE = 176;                               // the groups' column ("Cột nhóm bên trái")
+const SIDE = 176;
+const MIN_HEIGHT = 320;                         // the home view's height never under this (owner 19/12: as tall as it is)                               // the groups' column ("Cột nhóm bên trái")
 const WARM_STEP = 24;                           // widgets styled per idle turn before the first opening
 const SHADE = 56;                               // the shadow picture's room around the bubble (shadow.svg)
 // Opening shows the first rows at once and adds the others once it has risen, a few rows at a time while Cinnamon is
@@ -240,8 +241,13 @@ var Launcher = class Launcher {
         // screen: showing one made every opening repaint all of it.
         this.bubble = new St.Widget({width: width + 2 * SHADE, height: height + 2 * SHADE});
         this.bubble.set_position(x - SHADE, y - SHADE);
-        this.bubble.add_child(new St.Widget({style_class: 'caramos-ln-shade', width: width + 2 * SHADE,
-                                             height: height + 2 * SHADE}));
+        this._shade = new St.Widget({style_class: 'caramos-ln-shade', width: width + 2 * SHADE,
+                                     height: height + 2 * SHADE});
+        this.bubble.add_child(this._shade);
+        // What _fitHeight needs to stand a shorter bubble where this one stands.
+        this._maxHeight = height;
+        this._width = width;
+        this._place = {y, bottom: y + height, middle: y + height / 2, x};
         this.panel = new St.BoxLayout({style_class: 'caramos-ln' + (this.list ? ' caramos-ln-list' : ''), vertical: true,
                                        reactive: true, width, height});
         this.panel.set_position(SHADE, SHADE);
@@ -290,6 +296,28 @@ var Launcher = class Launcher {
 
     // Columns, cells and icons for a bubble this wide ("Cỡ bảng", not cut down to a small screen: it scrolls), as
     // xfce4-caramos-plugin's ln_layout_compute(): "Số cột", "Cỡ biểu tượng", and the groups' column.
+    // The home view sets the bubble's height (owner 19/12: 220 px of nothing under the groups at Full HD): its natural
+    // height, at most "Cỡ bảng" and the screen, at least MIN_HEIGHT. A search or a folder keeps it and scrolls. Kept
+    // tall while rows wait to be built (they are longer than it) and with the groups' column (it has no height of its
+    // own). The bubble stays on the side it opens from: its bottom over a shelf below, its middle in the middle.
+    _fitHeight() {
+        if (!this.panel || !this._maxHeight) return;
+        let height = this._maxHeight;
+        if (!this.side && !(this._rest || this._restId)) {
+            this.panel.height = -1;
+            const [, natural] = this.panel.get_preferred_height(this._width);
+            height = Math.min(this._maxHeight, Math.max(Math.ceil(natural), MIN_HEIGHT));
+        }
+        this.panel.height = height;
+        this._shade.height = height + 2 * SHADE;
+        this.bubble.height = height + 2 * SHADE;
+        const p = this._place;
+        let y = p.y;
+        if (this.o.place === 'center') y = Math.round(p.middle - height / 2);
+        else if (!this._atTop()) y = p.bottom - height;
+        this.bubble.set_position(p.x - SHADE, y - SHADE);
+    }
+
     _cells(width) {
         const o = this.o;
         this.cols = o.columns;
@@ -314,6 +342,7 @@ var Launcher = class Launcher {
         if (this.applet.actor) this.applet.actor.add_style_pseudo_class('checked');
         if (this.view !== 'home') this._home();
         else this._freshen();
+        this._fitHeight();
         // The rows under the first ones stay hidden until it has risen: laying them all out held the first frame.
         this._fold(true);
         this.actor.show();

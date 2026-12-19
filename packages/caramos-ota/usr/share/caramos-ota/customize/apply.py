@@ -1970,6 +1970,51 @@ def mac_app_tiles(theme):
     return made
 
 
+# The tray's icons (the Control Center's Wi-Fi, sound, battery, Bluetooth, the microphone, Feedback & Help's question
+# mark, the printers): MacTahoe draws them as thin outlines (mac_solid_tray).
+TRAY_SYMBOLS = ("network-", "nm-", "audio-volume", "audio-input", "microphone-", "battery", "bluetooth",
+                "notification", "dialog-question", "printer", "airplane-mode")
+
+
+def mac_solid_tray():
+    """Owner (19/12): the macOS look's tray drew MacTahoe's thin outlines, paler than the Windows and Hyprland looks'
+    and than macOS's own solid symbols. In the account's MacTahoe sets the tray's symbolic status icons move to
+    status-thin (no Directories line names it), so CaramOS's solid ones draw them (Tela-circle: the sets inherit it).
+    The sets' other icons stay. How many moved: none once done."""
+    moved = 0
+    for theme in ("caramos-mactahoe", *MAC_SETS):  # the light set's symbolic folder is a link to the base set's
+        status = USER_ICONS / theme / "status"
+        if not status.is_dir():
+            continue
+        changed = False
+        for folder in sorted(p for p in status.iterdir() if p.is_dir() and not p.is_symlink()):
+            for icon in sorted(folder.iterdir()):
+                name = icon.name.rsplit(".", 1)[0]
+                if not name.endswith("-symbolic") or not name.startswith(TRAY_SYMBOLS):
+                    continue
+                aside = status.parent / "status-thin" / folder.name
+                aside.mkdir(parents=True, exist_ok=True)
+                icon.replace(aside / icon.name)
+                moved += 1
+                changed = True
+        if changed:
+            icon_cache_again(USER_ICONS / theme)
+    if moved and LIVE:
+        icons_reload()
+    return moved
+
+
+def icons_reload():
+    """Cinnamon keeps the icons it drew while its icon set's name stays: the set named away and back, so the moved
+    ones are looked up again (mac_solid_tray, once per account). Nothing off Cinnamon."""
+    key = ["org.cinnamon.desktop.interface", "icon-theme"]
+    now = subprocess.run(["gsettings", "get", *key], capture_output=True, text=True, check=False)
+    if now.returncode != 0 or "mactahoe" not in now.stdout:
+        return
+    subprocess.run(["gsettings", "set", *key, "hicolor"], check=False)
+    subprocess.run(["gsettings", "set", *key, now.stdout.strip().strip("'")], check=False)
+
+
 TRAY_APPS = ("flameshot",)  # apps that read their tray icon once, when they start
 
 

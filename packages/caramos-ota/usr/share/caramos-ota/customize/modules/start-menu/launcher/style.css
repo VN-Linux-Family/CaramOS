@@ -124,3 +124,43 @@ StEntry.caramos-ln-search StLabel.hint-text { color: @SUBTEXT@; }
 /* "Phông chữ" (Nâng cao): the launcher's words in that family; St hands it down to every label. */
 .caramos-ln { font-family: "@font@"; }
 /*@end@*/
+/*@if frame == 'square'@*/
+/* "Khung bảng: Vuông, viền tím" (owner 19/12, the Hyprland look): a square panel on Catppuccin's ground with a 2 px
+   lavender line, a square search box, square lines and tiles, the chosen one outlined. */
+.caramos-ln {
+  background-color: @{ rgba(HYBG, 0.97 * (100 - transparency) / 100) }@;
+  border: 2px solid @HYLINE@;
+  border-radius: 0;
+  color: @HYTEXT@;
+}
+.caramos-ln-top { min-height: 72px; padding: 0 20px; }
+StEntry.caramos-ln-search,
+StEntry.caramos-ln-search:hover,
+StEntry.caramos-ln-search:focus {
+  min-height: 48px;
+  border-radius: 0;
+  border: 2px solid @HYSEARCH@;
+  color: @HYTEXT@;
+  caret-color: @HYTEXT@;
+}
+StEntry.caramos-ln-search StLabel.hint-text { color: @HYSUB@; }
+.caramos-ln-search-icon { color: @HYICON@; }
+.caramos-ln-top-line { background-color: transparent; }
+.caramos-ln-body { padding: 12px 12px 20px 12px; }  /* PAD: the columns' sums in _cells */
+.caramos-ln-title { color: @HYSUB@; }
+.caramos-ln-line { background-color: @HYSEARCH@; }
+.caramos-ln-label { color: @HYTEXT@; }
+.caramos-ln-tile,
+.caramos-ln-item,
+.caramos-ln-back,
+.caramos-ln-group,
+.caramos-ln-folder { border-radius: 0; }
+.caramos-ln-tile:hover,
+.caramos-ln-group:hover { background-color: @HYHOVER@; }
+.caramos-ln-tile:selected,
+.caramos-ln-tile:selected:hover,
+.caramos-ln-group:checked {
+  background-color: transparent;
+  border: 2px solid @HYLINE@;
+}
+/*@end@*/

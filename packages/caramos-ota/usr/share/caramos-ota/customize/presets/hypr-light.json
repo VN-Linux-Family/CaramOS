@@ -1,0 +1,89 @@
+{
+  "schema": 1,
+  "id": "hypr-light",
+  "name": {
+    "vi": "Kiểu Hyprland sáng",
+    "en": "Hyprland style, light"
+  },
+  "summary": {
+    "vi": "Ba đảo ở đáy, không nút Start (mở bằng phím Super), menu khung vuông chữ đều",
+    "en": "Three islands at the bottom, no Start button (Super opens the menu), a square fixed-width menu"
+  },
+  "summary_xfce": {
+    "vi": "Ba đảo ở đáy, không nút Start, mở menu bằng phím Super",
+    "en": "Three islands at the bottom, no Start button, Super opens the menu"
+  },
+  "variant": "light",
+  "pins": [],
+  "modules": {
+    "windows": {
+      "use": "chromeos"
+    },
+    "icons": {
+      "use": "caramos"
+    },
+    "cursor": {
+      "use": "bibata"
+    },
+    "taskbar": {
+      "use": "blocks",
+      "joined": false,
+      "float": 6,
+      "pad": 6,
+      "tasks": false,
+      "workspaces": "after-start",
+      "workspaces_style": "big",
+      "start_color": "#eff1f5",
+      "start_transparency": 0,
+      "start_radius": 10,
+      "start_border": "none",
+      "apps_color": "none",
+      "apps_border": "none",
+      "tray_color": "#eff1f5",
+      "tray_transparency": 0,
+      "tray_radius": 10,
+      "tray_border": "none",
+      "tray_split": "groups",
+      "tray_pill_color": "#eff1f5",
+      "tray_clock": "center",
+      "apps_mark_color": "#7287fd"
+    },
+    "topbar": {
+      "use": "none"
+    },
+    "start-button": {
+      "use": "khe",
+      "button": "hidden"
+    },
+    "start-menu": {
+      "use": "launcher",
+      "view": "list",
+      "columns": 2,
+      "icon_size": "none",
+      "place": "center",
+      "recent": "hide",
+      "flat": true,
+      "select": "outline",
+      "frame": "square",
+      "font": "Noto Sans Mono"
+    },
+    "control-center": {
+      "use": "quick"
+    },
+    "today": {
+      "use": "none"
+    },
+    "clock": {
+      "use": "clock",
+      "format": "custom",
+      "custom": "%a %e  %H:%M"
+    },
+    "files": {
+      "use": "caramos"
+    },
+    "wallpaper": {
+      "use": "picture",
+      "file": "Dải lụa sáng.jpg"
+    }
+  }
+}

@@ -301,6 +301,12 @@
   font-weight: 500;
   padding-right: 6px;
 }
+/*@if CLOCK_MID@*/
+/* The clock alone in the middle of the bar (the Hyprland look): one time on screen, not a second in the tray. */
+.caramos-cc-panel-time,
+#panel .caramos-cc-chunk.caramos-cc-chunk-time,
+#panel .caramos-cc-chunk.caramos-cc-chunk-time:hover { width: 0; padding: 0; margin: 0; background-color: transparent; }
+/*@end@*/
 .panel-bottom .applet-box.caramos-pill.caramos-cc-panel-button:checked,
 .panel-top .applet-box.caramos-pill.caramos-cc-panel-button:checked {
   background-color: @QSOFT@;

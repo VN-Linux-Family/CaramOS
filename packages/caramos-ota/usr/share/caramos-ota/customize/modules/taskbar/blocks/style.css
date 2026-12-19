@@ -32,6 +32,14 @@
   border-image: url("file://@ASSETS@/strip.svg") @{ float + max(bar_radius, 2) }@ @{ float + max(bar_radius, 2) }@ @{ float + max(bar_radius, 2) }@ @{ float + max(bar_radius, 2) }@;
 }
 /*@end@*/
+/*@if not joined and float and not VERT@*/
+/* Islands off the screen's edge ("Cách mép màn hình"): as far from its sides as from its bottom or top (owner 19/12:
+   the Hyprland look's first island stood against the left edge). */
+#panel.panel-@POS@ {
+  padding-left: @float@px;
+  padding-right: @float@px;
+}
+/*@end@*/
 /*@if joined and not STRIP@*/
 /* "Liền một thanh": one bar along the edge, its line on the side of the screen's middle. */
 #panel.panel-@POS@ {
@@ -178,9 +186,10 @@
 
 /*@if workspaces != 'none'@*/
 /* "Không gian làm việc": Cinnamon's workspace switcher as buttons (apply.WS). The applet makes each button as tall as
-   the panel, so the dot or the number's pill is the label inside it; the one in use is longer or filled. */
+   the panel, so the dot or the number's pill is the label inside it; the one in use is longer or filled. "Chấm to"
+   (the Hyprland look, owner 19/12): 16 px dots, the one in use a 28 px pill in the apps' mark colour. */
 .panel-@POS@ .workspace-switcher {
-  padding: 0 4px;
+  padding: 0 @{ 6 if workspaces_style == 'big' else 4 }@px;
 }
 .panel-@POS@ .workspace-button {
   background-color: transparent;
@@ -188,18 +197,18 @@
   border: none;
   box-shadow: none;
   padding: 0;
-  width: @{ 14 if workspaces_style == 'dots' else 28 }@px;
+  width: @{ 14 if workspaces_style == 'dots' else 24 if workspaces_style == 'big' else 28 }@px;
 }
-/*@if workspaces_style == 'dots'@*/
+/*@if workspaces_style != 'numbers'@*/
 .panel-@POS@ .workspace-button:outlined {
-  width: 26px;
+  width: @{ 36 if workspaces_style == 'big' else 26 }@px;
 }
 /*@end@*/
 .panel-@POS@ .workspace-button StLabel {
-/*@if workspaces_style == 'dots'@*/
-  width: 8px;
-  height: 8px;
-  border-radius: 4px;
+/*@if workspaces_style != 'numbers'@*/
+  width: @{ 16 if workspaces_style == 'big' else 8 }@px;
+  height: @{ 16 if workspaces_style == 'big' else 8 }@px;
+  border-radius: @{ 8 if workspaces_style == 'big' else 4 }@px;
   background-color: @{ rgba(APPS_INK, 0.35) }@;
   color: transparent;
   font-size: 1px;
@@ -213,13 +222,13 @@
 /*@end@*/
 }
 .panel-@POS@ .workspace-button:hover StLabel {
-  background-color: @{ rgba(APPS_INK, 0.55 if workspaces_style == 'dots' else 0.16) }@;
+  background-color: @{ rgba(APPS_INK, 0.16 if workspaces_style == 'numbers' else 0.55) }@;
 }
 .panel-@POS@ .workspace-button:outlined StLabel {
-/*@if workspaces_style == 'dots'@*/
-  width: 20px;
+/*@if workspaces_style != 'numbers'@*/
+  width: @{ 28 if workspaces_style == 'big' else 20 }@px;
 /*@end@*/
-  background-color: @APPS_INK@;
-  color: @{ 'transparent' if workspaces_style == 'dots' else ('#1b1b1b' if light(APPS_INK) else '#ffffff') }@;
+  background-color: @{ MARKC if workspaces_style == 'big' else APPS_INK }@;
+  color: @{ 'transparent' if workspaces_style != 'numbers' else ('#1b1b1b' if light(APPS_INK) else '#ffffff') }@;
 }
 /*@end@*/

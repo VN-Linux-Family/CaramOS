@@ -884,6 +884,8 @@ def compose(mods, sel, variant, build=True, labels=None):
         # OWN_THEME: CaramOS's own Cinnamon theme, which draws "Đảo CaramOS"'s islands itself.
         env = {"VARIANT": variant, "THEMEDIR": str(theme_dir(tset["theme"])), "OWN_THEME": tset["theme"] in OWN_THEMES,
                "CENTER_CLOCK": "clock" in lay.get("center", ["clock"]),
+               # CLOCK_MID: some bar has the clock alone in its middle (the Control Center's own time then goes).
+               "CLOCK_MID": any(b.get("center") == ["clock"] for b in held.values()),
                "RIGHT_EMPTY": bool(lay) and not [i for i in lay.get("right", []) if i != "show-desktop"],
                **palette, **by_variant(m.get("vars", {}), variant), **derived(m, sel[slot])}
         env.pop("use", None)
@@ -4459,10 +4461,12 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
                           compose_xfce(mods, shown, variant, labels, pins or xfce_own_pins(orig)), pins))
         if not restore and look.get("icons"):
             apply.mac_app_tiles(look["icons"])
+            apply.mac_solid_tray()
             look["icons"] = xfce_tray_icons(mods, shown, look["icons"])
     elif not restore:
         look = build_look(mods, shown, variant, orig, pins)
         apply.mac_app_tiles(look.get("icons") or "")
+        apply.mac_solid_tray()
         spin = look.pop("spin")  # the Start logo turns on hover: the extension reads SPIN
         summary = look.pop("notify-summary", None)  # the extension reads NOTIFY_SUMMARY
         titleless = look.pop("titleless", False)  # the extension and the app name read TITLELESS
@@ -4552,6 +4556,7 @@ def refresh():
         extension_files()
         for theme in apply.MAC_SETS:  # CaramOS's apps added since, or an update before the tiles were made
             apply.mac_app_tiles(theme)
+        apply.mac_solid_tray()
         try:
             a = json.loads(ACTIVE.read_text(encoding="utf-8"))
         except (OSError, ValueError):

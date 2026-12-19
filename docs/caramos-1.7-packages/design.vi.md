@@ -1,6 +1,6 @@
 # CaramOS chuyển sang gói .deb, bỏ dần migration: thiết kế (bản tiếng Việt)
 
-Ngày 19/12/2026. Đây là bản tiếng Việt của `2026-12-19-packages-not-migrations-design.md`, viết để anh đọc và duyệt. Hai bản có cùng nội dung. Khi cần độ chính xác kỹ thuật từng chi tiết, bản tiếng Anh là bản gốc.
+Ngày 19/12/2026. Đây là bản tiếng Việt của `design.md` (cùng thư mục), viết để anh đọc và duyệt. Hai bản có cùng nội dung. Khi cần độ chính xác kỹ thuật từng chi tiết, bản tiếng Anh là bản gốc.
 
 Thiết kế đã qua 3 vòng soát độc lập, và mọi lỗi tìm ra đã được sửa vào đây:
 - **Vòng 1:** kiểm từng dữ kiện kỹ thuật với code.
@@ -255,7 +255,7 @@ Cách làm mới:
 - **A13 – Theo dõi:** dùng luôn trường `wait` đang có trong báo cáo hằng ngày (có từ 1.5.4.2), thêm các mã lý do mới. Không thêm trường mới.
 - **A14:** máy thật trước khi phát rộng.
 
-Chi tiết cách kiểm từng điều nằm trong tài liệu QA (`2026-12-19-packages-qa.md`).
+Chi tiết cách kiểm từng điều nằm trong tài liệu QA (`qa.md`, cùng thư mục).
 
 ## 6. Các giai đoạn
 

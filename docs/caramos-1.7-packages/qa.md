@@ -1,6 +1,6 @@
 # CaramOS thành gói .deb: tiêu chí nghiệm thu và bộ test QA
 
-Ngày 19/12/2026, đã cập nhật sau vòng soát 3 (đối chiếu với code và với rootfs của ISO 1.5.4). Đi kèm bản thiết kế `2026-12-19-packages-not-migrations-design.md` (bản tiếng Việt: `.vi.md`). Các mã M1–M5, A1–A14, các mục 4.x và "giai đoạn" (GĐ) đều theo bản thiết kế.
+Ngày 19/12/2026, đã cập nhật sau vòng soát 3 (đối chiếu với code và với rootfs của ISO 1.5.4). Đi kèm bản thiết kế `design.md` (bản tiếng Việt: `design.vi.md`), cùng thư mục. Các mã M1–M5, A1–A14, các mục 4.x và "giai đoạn" (GĐ) đều theo bản thiết kế.
 
 Tài liệu này gồm:
 1. quy ước;
@@ -48,7 +48,7 @@ Tài liệu này gồm:
 - **Máy thật:** `caramos-real` và các máy tình nguyện.
 - **Tay:** người nhìn và đánh giá, ví dụ so ảnh chụp màn hình.
 
-**Kết quả của mỗi lần chạy** được ghi vào `docs/qa/runs/<ngày>-<giai đoạn>.md`, gồm: mã TC, môi trường, kết quả (qua / lỗi / bỏ qua kèm lý do), log, ảnh chụp.
+**Kết quả của mỗi lần chạy** được ghi vào `docs/caramos-1.7-packages/qa-runs/<ngày>-<giai đoạn>.md`, gồm: mã TC, môi trường, kết quả (qua / lỗi / bỏ qua kèm lý do), log, ảnh chụp.
 
 **Mức lỗi:**
 
@@ -733,7 +733,7 @@ Chạy trên máy sau bàn giao, và trên máy cài từ ISO mới. Mỗi test 
 | GĐ5 | CONV-10, OTA-08, ISO-01..08 cho resolute, CIN-01 với kho adrien, PKG-02 và PKG-08 trên PPA thật | Đủ M4 và M5 trên resolute. |
 
 **Người ký xong một giai đoạn:**
-- Tôi: chạy test, ghi kết quả vào `docs/qa/runs/`.
+- Tôi: chạy test, ghi kết quả vào `docs/caramos-1.7-packages/qa-runs/`.
 - Anh: xem bảng kết quả, ảnh chụp các khác biệt nhìn thấy được, rồi OK trong PR của giai đoạn đó.
 
 ## 7. Bảng truy vết

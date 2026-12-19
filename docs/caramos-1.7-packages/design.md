@@ -3,9 +3,9 @@
 Date: 2026-12-19. Status: owner's answers of 19/12 applied (section 8); ready for the phase 0+1 plan. Review rounds 1 (technical claims against the code), 2 (requirement coverage, consistency, real-world cases) and 3 (a second pass against the code and against the real 1.5.4 Xfce ISO rootfs) are applied.
 
 Research behind this document (kept next to it):
-- `2026-12-19-packages-research/inventory.md`: every CaramOS customisation today, 217 rows, classified.
-- `2026-12-19-packages-research/research.md`: how Mint, Ubuntu, Pop!_OS, Zorin and elementary do it, with evidence from package contents, source code and local dpkg tests.
-- `2026-12-19-packages-research/mint27-migrations-audit.md`: every migration checked against Linux Mint 27 (Ubuntu 26.04 "resolute").
+- `research/inventory.md`: every CaramOS customisation today, 217 rows, classified.
+- `research/distro-research.md`: how Mint, Ubuntu, Pop!_OS, Zorin and elementary do it, with evidence from package contents, source code and local dpkg tests.
+- `research/mint27-migrations-audit.md`: every migration checked against Linux Mint 27 (Ubuntu 26.04 "resolute").
 
 Words used here:
 - **Timestamp migrations:** today's `caramos_ota_update/migrations/<timestamp>_*`. The code's own word "legacy" means the older `v1_0_*` ones only.

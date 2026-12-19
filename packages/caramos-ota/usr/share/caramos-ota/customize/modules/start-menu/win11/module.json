@@ -12,7 +12,8 @@
   },
   "description_xfce": {
     "vi": "Menu Whisker xếp lưới biểu tượng, không có ghim hay đề xuất",
-    "en": "The Whisker menu as a grid of icons, with no pins or recommendations"
+    "en": "The Whisker menu as a grid of icons, with no pins or recommendations",
+    "until": "launcher-3"
   },
   "hooks": [
     "winstart"

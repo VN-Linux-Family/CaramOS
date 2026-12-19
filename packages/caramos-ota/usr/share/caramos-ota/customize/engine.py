@@ -1013,7 +1013,7 @@ def xfce_strip_spec(mods, sel, variant, slot):
 
 def xfce_external(sel):
     """{plugin id: its widget's name} of the look's plugins that run in a window of their own."""
-    whisker = not (sel["start-menu"]["use"] == "launcher" or launchpad_xfce(sel, None) or cinnamenu_xfce(sel))
+    whisker = not (sel["start-menu"]["use"] == "launcher" or launchpad_xfce(sel, None) or xfce_menu_launcher(sel))
     return {**{i: f"{kind}-{i}" for i, kind in XFCE_EXTERNAL.items()},
             **({XFCE_ITEMS["start"]: f"whiskermenu-{XFCE_ITEMS['start']}"} if whisker else {})}
 
@@ -2843,6 +2843,25 @@ def cinnamenu_xfce(sel):
     return out
 
 
+# "Start kiểu Windows 11" on Xfce with launcher-3 (owner 19/12, "windows cũng khác"): caramos-launcher as Windows 11
+# sets its menu out, in the middle of the screen, every app in one grid of 6 columns, the recent ones above it, the
+# power buttons at the bottom. Older plugins: Whisker's grid.
+XFCE_WIN11_LAUNCHER = {"place": "center", "view": "grid", "columns": 6, "groups": "flat", "show-recent": True,
+                       "power-buttons": True}
+
+
+def win11_xfce(sel):
+    """{caramos-launcher property: value} for "Start kiểu Windows 11" on Xfce with launcher-3; {} otherwise."""
+    if sel["start-menu"]["use"] != "win11" or "launcher-3" not in plugin_features():
+        return {}
+    return dict(XFCE_WIN11_LAUNCHER)
+
+
+def xfce_menu_launcher(sel):
+    """caramos-launcher's layout for the Start menus Xfce draws with it since launcher-3 (Menu CaramOS, Windows 11)."""
+    return cinnamenu_xfce(sel) or win11_xfce(sel)
+
+
 TODAY_DEFAULTS = {"lunar": True, "weekday": "full", "moon": True}
 
 
@@ -3611,11 +3630,11 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
             "view": XFCE_CM_VIEW.get(cinnamenu_options(sel).get("view"), XFCE_VIEW.get(sel["start-menu"]["use"])),
             # the Start button: caramos-launcher for the CaramOS launcher, and for Launchpad with launchpad-1; Whisker
             "launcher": sel["start-menu"]["use"] == "launcher" or bool(launchpad_xfce(sel, None)
-                                                                     or cinnamenu_xfce(sel)),
+                                                                     or xfce_menu_launcher(sel)),
             **({"launcher-options": {**launcher_options(sel), **launcher2_options(mods, sel, variant),
-                                     **launchpad_xfce(sel, pic), **cinnamenu_xfce(sel)}}
+                                     **launchpad_xfce(sel, pic), **xfce_menu_launcher(sel)}}
                if launcher_options(sel) or launcher2_options(mods, sel, variant) or launchpad_xfce(sel, None)
-               or cinnamenu_xfce(sel) else {}),
+               or xfce_menu_launcher(sel) else {}),
             **({"start-label": start_label(sel)} if start_label(sel) and "launcher-2" in plugin_features() else {}),
             # "Nút Start: Ẩn": caramos-launcher without its button (start-hidden-1); Whisker keeps its own
             **({"start-hidden": True} if sel["start-button"].get("button") == "hidden"

@@ -1905,6 +1905,7 @@ def tray_icon_theme(theme, lotus):
 
 HICOLOR = pathlib.Path("/usr/share/icons/hicolor")
 # The MacTahoe sets (light, dark): CaramOS's own apps they lack get a macOS tile (mac_app_tiles).
+FLUENT_SETS = ("caramos-fluent", "caramos-fluent-dark")  # the Windows look's icon sets (Fluent)
 MAC_SETS = {"caramos-mactahoe-light": ("#ffffff", "#ececef", "#000000"),
             "caramos-mactahoe-dark": ("#3a3a3c", "#2c2c2e", "#ffffff")}
 MAC_TILE = """<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="64" height="64">
@@ -2062,9 +2063,31 @@ def mac_solid_tray():
                     changed = True
         if changed:
             icon_cache_again(USER_ICONS / theme)
+    # Owner (19/12, "windows xấu quá, cái dấu hỏi chấm nó cứ mỏng dính"): the Windows look's question mark the same
+    # solid round one; Fluent's thin ring goes aside (symbolic/status-thin, no Directories line names it).
+    fluent = 0
+    for theme in FLUENT_SETS:
+        status = USER_ICONS / theme / "symbolic" / "status"
+        if not SOLID_QUESTION.is_file() or not status.is_dir() or status.is_symlink():
+            continue
+        for name in ("dialog-question-symbolic.svg", "xsi-dialog-question-symbolic.svg"):
+            link = status / name
+            if link.is_symlink() and link.readlink() == SOLID_QUESTION:
+                continue
+            if link.exists() and not link.is_symlink():
+                aside = status.parent / "status-thin"
+                aside.mkdir(exist_ok=True)
+                link.replace(aside / name)
+            link.unlink(missing_ok=True)
+            link.symlink_to(SOLID_QUESTION)
+            fluent += 1
+        if fluent:
+            icon_cache_again(USER_ICONS / theme)
     if moved and LIVE:
         icons_reload()
-    return moved
+    if fluent and LIVE:
+        icons_reload("fluent")
+    return moved + fluent
 
 
 def icons_reload(family="mactahoe"):

@@ -237,3 +237,11 @@
 .panel-@POS@ .caramos-cc-panel-battery {
   font-weight: normal;
 }
+
+/*@if tray_split == 'one'@*/
+/* Owner 19/12 (the Windows look): the Control Center's icons as far apart as the tray's (about 22 px between the
+   drawings at 1920x1080, measured on the real machine), not 13. */
+.panel-@POS@ .caramos-cc-indicator {
+  spacing: 16px;
+}
+/*@end@*/

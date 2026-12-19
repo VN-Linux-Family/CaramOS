@@ -142,7 +142,7 @@
 }
 /*@end@*/
 .panel-@{ position }@ .applet-label {
-  font-weight: 500;
+  font-weight: normal;  /* owner 19/12: regular in every look */
 }
 #panel.panel-@{ position }@,
 .panel-@{ position }@ #panelLeft,
@@ -242,3 +242,8 @@
   color: @{ 'transparent' if workspaces == 'dots' else ('#1b1b1b' if light(auto(fg, TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff'))) else '#ffffff') }@;
 }
 /*@end@*/
+
+/* Owner 19/12: the battery's per cent as regular as the other words of the tray (the Control Center's own is bold). */
+.panel-@{ position }@ .caramos-cc-panel-battery {
+  font-weight: normal;
+}

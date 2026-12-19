@@ -154,6 +154,39 @@
 }
 /*@end@*/
 /*@end@*/
+/*@if style != 'islands'@*/
+/* Owner 19/12 ("khoảng cách các icon thì lại lệch nhau"): about 16 px between what shows of each icon and word, as
+   measured on the VM (Xfce 4.18, 1280x800): the tray's buttons (the first one away from the old XEmbed icons before
+   it, whose own spacing is fixed in the plugin), the Control Center's icons (its box's own 8 px spacing, cc-indicator.c,
+   and the room round a symbolic icon's drawing) up to the clock after it, Feedback & Help. */
+#systray-3 button {
+  padding: 0 7px;
+  margin-left: 1px;
+  margin-right: 1px;
+}
+#systray-3 button:first-child {
+  margin-left: 8px;
+}
+#caramos-cc-indicator > box {
+  padding: 0 0 0 8px;
+}
+#caramos-cc-indicator > box > * {
+  margin: 0 2px;
+}
+#caramos-cc-indicator > box > :last-child {
+  margin-right: 0;
+}
+#launcher-6 button {
+  padding: 0 8px 0 0;
+}
+#launcher-6 button image {
+  margin-left: 4px;
+}
+#clock-button label {
+  padding-left: 6px;
+  padding-right: 5px;
+}
+/*@end@*/
 /*@if style == 'islands'@*/
 
 /* "Hai đảo": two panels, one in each top corner (engine.xfce_layout, "islands"), see-through, @{ height + 2 * gap }@ px
@@ -256,7 +289,7 @@
 /* caramos-clock's time as heavy as Cinnamon's clock on this bar (normal), the date of "Ngày và âm lịch" bold as there:
    the plugin's font for it is below the theme since css-fallback (its own bold before). */
 #caramos-clock-240 .caramos-cc-clock-label {
-  font-weight: @{ 'bold' if MC_LUNAR else 'normal' }@;
+  font-weight: normal;  /* owner 19/12: regular in every look, the lunar date lighter only */
 }
 
 /* caramos-clock's lunar date ("Ngày và âm lịch"): lighter than the time, as on Cinnamon; mùng 1 and rằm orange. */

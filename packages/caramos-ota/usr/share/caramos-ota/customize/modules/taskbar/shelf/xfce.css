@@ -202,7 +202,7 @@
 #caramos-cc-indicator label,
 #clock-button label {
   color: @{ auto(fg, (TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff')) if pill_color == 'auto' else ('#1b1b1b' if light(pill_color) else '#ffffff')) }@;
-  font-weight: 500;
+  font-weight: normal;
 }
 /*@end@*/
 /*@if HAS_MIDDLE_CLOCK@*/
@@ -255,7 +255,7 @@
   border-radius: 16px;
   background-color: @{ rgba(auto(pill_color, PILL_PALE if light(color) else PILL_DEEP), PILL_PALE_ALPHA if light(color) else PILL_DEEP_ALPHA) }@;
   color: @{ auto(fg, (TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff')) if pill_color == 'auto' else ('#1b1b1b' if light(pill_color) else '#ffffff')) }@;
-  font-weight: 500;
+  font-weight: normal;
 }
 
 @MC_BUTTON@:hover label,
@@ -268,7 +268,7 @@
 /* caramos-clock's time as heavy as Cinnamon's clock on this bar (500), the date of "Ngày và âm lịch" bold as there:
    the plugin's font for it is below the theme since css-fallback (its own bold before). */
 #caramos-clock-240 .caramos-cc-clock-label {
-  font-weight: @{ 'bold' if MC_LUNAR else '500' }@;
+  font-weight: normal;  /* owner 19/12: regular in every look, the lunar date lighter only */
 }
 
 /* caramos-clock's lunar date ("Ngày và âm lịch"): lighter than the time, as on Cinnamon; mùng 1 and rằm orange. */

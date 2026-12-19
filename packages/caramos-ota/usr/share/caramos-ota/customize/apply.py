@@ -1305,7 +1305,7 @@ CC_STATUS_PATCHES = [
 CC_STATUS_CSS = """
 /* CaramOS Looks: "Khay và trạng thái" */
 .caramos-cc-panel-volume {
-  font-weight: bold;
+  font-weight: normal;  /* owner 19/12: the tray's words regular in every look */
   font-size: 0.86em;
   line-height: 22px;
 }
@@ -2040,8 +2040,12 @@ def mac_solid_tray():
         for folder in sorted(p for p in status.iterdir() if p.is_dir() and not p.is_symlink()):
             for icon in sorted(folder.iterdir()):
                 name = icon.name.rsplit(".", 1)[0]
-                if not name.endswith("-symbolic") or not name.startswith(TRAY_SYMBOLS) or icon.is_symlink():
+                # The sized folders' links too (status/22/audio-volume-high-symbolic.svg -> the thin panel drawing): Xfce's
+                # Control Center asks for 16 px, which they answered before Tela's solid ones (owner 19/12, the VM).
+                if not name.endswith("-symbolic") or not name.startswith(TRAY_SYMBOLS):
                     continue
+                if icon.is_symlink() and icon.readlink() == SOLID_QUESTION:
+                    continue  # the solid question mark put in below
                 aside = status.parent / "status-thin" / folder.name
                 aside.mkdir(parents=True, exist_ok=True)
                 icon.replace(aside / icon.name)

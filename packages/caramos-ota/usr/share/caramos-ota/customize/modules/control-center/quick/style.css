@@ -298,7 +298,7 @@
 
 /* The status pill on the panel: the time before the icons; accent-soft while the quick settings are open. */
 .caramos-cc-panel-time {
-  font-weight: 500;
+  font-weight: normal;  /* owner 19/12: the tray's words regular in every look */
   padding-right: 6px;
 }
 /*@if CLOCK_MID@*/

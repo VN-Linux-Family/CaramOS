@@ -988,7 +988,9 @@ XFCE_STRIP_ENDS = {1: "#whiskermenu-1 button,\n#caramos-launcher-1 button", 6: "
                    270: "#caramos-today-270 button,\n#caramos-today-270 caramos-today-button"}  # XFCE_TODAY
 # The plugins that run in a window of their own (X-XFCE-Internal=false), by the ids the looks give them; the Start
 # button is one when it is Whisker's (xfce_look's "launcher": caramos-launcher otherwise).
-XFCE_EXTERNAL = {2: "docklike", 3: "systray"}
+# Owner 19/12 (CaramOS's look): the tray is in the panel's own window (its plugin file says X-XFCE-Internal=true), so a
+# strip painted under it lay twice over the bar: a darker box round the tray's icons.
+XFCE_EXTERNAL = {2: "docklike"}
 
 
 def xfce_strip_spec(mods, sel, variant, slot):
@@ -2657,6 +2659,8 @@ def right_split_xfce_css(mods, sel, variant):
   box-shadow: none;
   border: none;
   padding: 0;
+  margin-top: 0;  /* panel-islands.css's island margins made its pills lower than the tray's (owner 19/12) */
+  margin-bottom: 0;
 }}
 #caramos-cc-indicator.caramos-cc-chunks-{mode} > box,
 #caramos-cc-indicator.caramos-cc-chunks-{mode}:hover > box,
@@ -2666,6 +2670,14 @@ def right_split_xfce_css(mods, sel, variant):
   padding: 0;
   margin: 0;
   border-spacing: 4px;
+}}
+/* The tray's island piece of panel-islands.css (Hyprland's islands on Xfce) under the pills: none, or it ended square
+   where the pills began (owner 19/12). */
+#systray-3 > box {{
+  background: none;
+}}
+#systray-3 > box > :first-child {{
+  padding-left: 0;
 }}
 #caramos-cc-indicator .caramos-cc-chunk,
 #clock-button label,

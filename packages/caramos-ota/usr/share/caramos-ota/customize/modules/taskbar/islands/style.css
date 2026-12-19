@@ -192,3 +192,8 @@
   box-shadow: none;
 }
 /*@end@*/
+
+/* Owner 19/12: the battery's per cent as regular as the other words of the tray (the Control Center's own is bold). */
+.panel-@{ position }@ .caramos-cc-panel-battery {
+  font-weight: normal;
+}

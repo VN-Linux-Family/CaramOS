@@ -69,7 +69,7 @@
 .panel-top .panelRight .applet-label,
 .panel-top .caramos-cc-panel-time,
 .panel-top .caramos-cc-panel-battery {
-  font-weight: bold;
+  font-weight: normal;  /* owner 19/12: regular, as on the Xfce top bar (was bold since 19/12 morning) */
 }
 /* Owner (19/12): "khoảng cách không đều". Every icon and word at the right stands 16 px from the next, as two applet
    boxes' padding (8 + 8) puts them: the Control Center's own icons too (8 px in its stylesheet). */

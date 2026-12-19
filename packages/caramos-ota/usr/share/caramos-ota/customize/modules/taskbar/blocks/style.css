@@ -178,7 +178,7 @@
 /*@end@*/
 /*@end@*/
 .panel-@POS@ .applet-label {
-  font-weight: @{ 500 if tray_pill_color != 'none' else 'normal' }@;
+  font-weight: normal;  /* owner 19/12: regular in every look */
 /*@if VERT@*/
   text-align: center;  /* a bar down the side: the clock's lines (time over date) centred in its width */
 /*@end@*/
@@ -232,3 +232,8 @@
   color: @{ 'transparent' if workspaces_style != 'numbers' else ('#1b1b1b' if light(APPS_INK) else '#ffffff') }@;
 }
 /*@end@*/
+
+/* Owner 19/12: the battery's per cent as regular as the other words of the tray (the Control Center's own is bold). */
+.panel-@POS@ .caramos-cc-panel-battery {
+  font-weight: normal;
+}

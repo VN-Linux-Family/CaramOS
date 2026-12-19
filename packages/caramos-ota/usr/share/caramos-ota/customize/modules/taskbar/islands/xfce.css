@@ -61,7 +61,7 @@
 /* caramos-clock's time as heavy as Cinnamon's clock on this bar (normal), the date of "Ngày và âm lịch" bold as there:
    the plugin's font for it is below the theme since css-fallback (its own bold before). */
 #caramos-clock-240 .caramos-cc-clock-label {
-  font-weight: @{ 'bold' if MC_LUNAR else 'normal' }@;
+  font-weight: normal;  /* owner 19/12: regular in every look, the lunar date lighter only */
 }
 
 /* caramos-clock's lunar date ("Ngày và âm lịch"): lighter than the time, as on Cinnamon; mùng 1 and rằm orange. */

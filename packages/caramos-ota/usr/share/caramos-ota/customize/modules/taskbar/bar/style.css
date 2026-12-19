@@ -169,3 +169,8 @@
   color: @{ 'transparent' if workspaces == 'dots' else ('#1b1b1b' if light(TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff')) else '#ffffff') }@;
 }
 /*@end@*/
+
+/* Owner 19/12: the battery's per cent as regular as the other words of the tray (the Control Center's own is bold). */
+.panel-@{ position }@ .caramos-cc-panel-battery {
+  font-weight: normal;
+}

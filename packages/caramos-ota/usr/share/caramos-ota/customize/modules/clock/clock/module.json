@@ -1,0 +1,213 @@
+{
+  "schema": 1,
+  "slot": "clock",
+  "id": "clock",
+  "name": {
+    "vi": "Đồng hồ",
+    "en": "Clock"
+  },
+  "xfce": {
+    "css": "xfce.css"
+  },
+  "options": [
+    {
+      "key": "format",
+      "type": "choice",
+      "label": {
+        "vi": "Cách hiện",
+        "en": "Show"
+      },
+      "default": "caramos",
+      "choices": [
+        {
+          "value": "caramos",
+          "label": {
+            "vi": "Như CaramOS",
+            "en": "As in CaramOS"
+          }
+        },
+        {
+          "value": "%H:%M",
+          "label": {
+            "vi": "Chỉ giờ",
+            "en": "Time only"
+          }
+        },
+        {
+          "value": "%a %e thg %m  %H:%M",
+          "label": {
+            "vi": "Thứ, ngày và giờ",
+            "en": "Day, date and time"
+          }
+        },
+        {
+          "value": "%a %d/%m  %H:%M",
+          "label": {
+            "vi": "Thứ, ngày/tháng và giờ",
+            "en": "Day, day/month and time"
+          }
+        },
+        {
+          "value": "%H:%M  %d/%m/%Y",
+          "label": {
+            "vi": "Giờ và ngày tháng năm",
+            "en": "Time and full date"
+          }
+        },
+        {
+          "value": "date",
+          "label": {
+            "vi": "Ngày",
+            "en": "Date"
+          },
+          "was": [
+            "date-lunar"
+          ]
+        },
+        {
+          "value": "custom",
+          "label": {
+            "vi": "Tự gõ",
+            "en": "Your own"
+          }
+        }
+      ]
+    },
+    {
+      "key": "custom",
+      "type": "text",
+      "label": {
+        "vi": "Cách hiện tự gõ",
+        "en": "Your own format"
+      },
+      "description": {
+        "vi": "Khi chọn Tự gõ. %H giờ, %M phút, %a thứ, %d ngày, %m tháng, %Y năm",
+        "en": "With Your own. %H hour, %M minute, %a weekday, %d day, %m month, %Y year"
+      },
+      "default": "%a %d/%m  %H:%M",
+      "max": 40,
+      "check": "strftime",
+      "applies": {
+        "format": [
+          "custom"
+        ]
+      }
+    },
+    {
+      "key": "lunar",
+      "type": "switch",
+      "label": {
+        "vi": "Ngày âm lịch",
+        "en": "Lunar date"
+      },
+      "description": {
+        "vi": "Ở Hôm nay khi Hôm nay đang hiện; không thì cạnh ngày, khi Cách hiện là Ngày",
+        "en": "In Today while Today is shown; otherwise by the date, when Show is Date"
+      },
+      "default": true
+    },
+    {
+      "key": "hours",
+      "type": "choice",
+      "label": {
+        "vi": "Kiểu giờ",
+        "en": "Hours"
+      },
+      "default": "24",
+      "choices": [
+        {
+          "value": "24",
+          "label": {
+            "vi": "24 giờ (14:30)",
+            "en": "24-hour (14:30)"
+          }
+        },
+        {
+          "value": "12",
+          "label": {
+            "vi": "12 giờ (2:30 PM)",
+            "en": "12-hour (2:30 PM)"
+          }
+        }
+      ]
+    },
+    {
+      "key": "seconds",
+      "type": "switch",
+      "label": {
+        "vi": "Hiện giây",
+        "en": "Show seconds"
+      },
+      "default": false
+    },
+    {
+      "key": "lock_clock",
+      "type": "choice",
+      "label": {
+        "vi": "Đồng hồ trên màn hình khoá",
+        "en": "Clock on the lock screen"
+      },
+      "default": "system",
+      "xfce": false,
+      "choices": [
+        {
+          "value": "system",
+          "label": {
+            "vi": "Như trong cài đặt",
+            "en": "As in the settings"
+          }
+        },
+        {
+          "value": "bar",
+          "label": {
+            "vi": "Như đồng hồ trên thanh",
+            "en": "As the clock on the bar"
+          }
+        },
+        {
+          "value": "hide",
+          "label": {
+            "vi": "Ẩn",
+            "en": "Hidden"
+          }
+        }
+      ]
+    },
+    {
+      "key": "lock_still",
+      "type": "switch",
+      "label": {
+        "vi": "Đồng hồ đứng yên",
+        "en": "Clock stays still"
+      },
+      "description": {
+        "vi": "Đồng hồ trên màn hình khoá không trôi quanh màn hình",
+        "en": "The lock screen's clock does not drift around the screen"
+      },
+      "default": false,
+      "xfce": false,
+      "applies": {
+        "lock_clock": [
+          "system",
+          "bar"
+        ]
+      }
+    },
+    {
+      "key": "lock_message",
+      "type": "text",
+      "label": {
+        "vi": "Lời nhắn trên màn hình khoá",
+        "en": "Message on the lock screen"
+      },
+      "description": {
+        "vi": "Ví dụ số điện thoại, để ai nhặt được máy gọi lại. Để trống: không có",
+        "en": "A phone number, say, for whoever finds the computer. Empty: none"
+      },
+      "default": "",
+      "max": 80,
+      "empty": true,
+      "xfce": false
+    }
+  ]
+}

@@ -1,0 +1,258 @@
+{
+  "schema": 1,
+  "slot": "start-menu",
+  "id": "cinnamenu",
+  "name": {
+    "vi": "Menu CaramOS",
+    "en": "CaramOS menu"
+  },
+  "description": {
+    "vi": "Menu Start quen thuộc của CaramOS",
+    "en": "CaramOS's familiar Start menu"
+  },
+  "options": [
+    {
+      "key": "view",
+      "type": "choice",
+      "label": {
+        "vi": "Kiểu menu",
+        "en": "Layout"
+      },
+      "default": "system",
+      "choices": [
+        {
+          "value": "system",
+          "label": {
+            "vi": "Mặc định của menu",
+            "en": "The menu's own"
+          }
+        },
+        {
+          "value": "grid",
+          "label": {
+            "vi": "Lưới biểu tượng",
+            "en": "Icon grid"
+          }
+        },
+        {
+          "value": "list",
+          "label": {
+            "vi": "Danh sách",
+            "en": "List"
+          }
+        }
+      ]
+    },
+    {
+      "key": "icon_size",
+      "type": "choice",
+      "label": {
+        "vi": "Cỡ biểu tượng",
+        "en": "Icon size"
+      },
+      "default": "system",
+      "choices": [
+        {
+          "value": "system",
+          "label": {
+            "vi": "Mặc định của menu",
+            "en": "The menu's own"
+          }
+        },
+        {
+          "value": "small",
+          "label": {
+            "vi": "Nhỏ",
+            "en": "Small"
+          }
+        },
+        {
+          "value": "normal",
+          "label": {
+            "vi": "Vừa",
+            "en": "Normal"
+          }
+        },
+        {
+          "value": "large",
+          "label": {
+            "vi": "Lớn",
+            "en": "Large"
+          }
+        },
+        {
+          "value": "none",
+          "label": {
+            "vi": "Không có (chỉ ở Danh sách)",
+            "en": "None (List only)"
+          }
+        }
+      ],
+      "retired": [
+        "auto",
+        "16",
+        "24",
+        "32",
+        "48",
+        "64"
+      ]
+    },
+    {
+      "key": "size",
+      "type": "choice",
+      "label": {
+        "vi": "Cỡ menu",
+        "en": "Menu size"
+      },
+      "default": "system",
+      "choices": [
+        {
+          "value": "system",
+          "label": {
+            "vi": "Mặc định của menu",
+            "en": "The menu's own"
+          }
+        },
+        {
+          "value": "small",
+          "label": {
+            "vi": "Nhỏ",
+            "en": "Small"
+          }
+        },
+        {
+          "value": "normal",
+          "label": {
+            "vi": "Vừa",
+            "en": "Normal"
+          }
+        },
+        {
+          "value": "large",
+          "label": {
+            "vi": "Lớn",
+            "en": "Large"
+          }
+        }
+      ]
+    },
+    {
+      "key": "recent",
+      "type": "choice",
+      "label": {
+        "vi": "Ứng dụng mở gần đây",
+        "en": "Recently opened apps"
+      },
+      "default": "system",
+      "choices": [
+        {
+          "value": "system",
+          "label": {
+            "vi": "Mặc định của menu",
+            "en": "The menu's own"
+          }
+        },
+        {
+          "value": "show",
+          "label": {
+            "vi": "Hiện",
+            "en": "Shown"
+          },
+          "was": [
+            true
+          ]
+        },
+        {
+          "value": "hide",
+          "label": {
+            "vi": "Ẩn",
+            "en": "Hidden"
+          },
+          "was": [
+            false
+          ]
+        }
+      ],
+      "xfce": "launcher-3",
+      "xfce_applies": {
+        "xfce_menu": [
+          "launcher"
+        ]
+      }
+    },
+    {
+      "key": "xfce_menu",
+      "type": "choice",
+      "label": {
+        "vi": "Menu trên Xfce",
+        "en": "Menu on Xfce"
+      },
+      "default": "launcher",
+      "hidden": true,
+      "choices": [
+        {
+          "value": "launcher",
+          "label": {
+            "vi": "Bảng ứng dụng CaramOS (launcher-3)",
+            "en": "CaramOS launcher (launcher-3)"
+          }
+        },
+        {
+          "value": "whisker",
+          "label": {
+            "vi": "Menu Whisker",
+            "en": "Whisker menu"
+          }
+        }
+      ]
+    },
+    {
+      "key": "columns",
+      "type": "int",
+      "label": {
+        "vi": "Số cột",
+        "en": "Columns"
+      },
+      "default": 5,
+      "min": 1,
+      "max": 9
+    },
+    {
+      "key": "transparency",
+      "type": "int",
+      "label": {
+        "vi": "Độ trong suốt",
+        "en": "Transparency"
+      },
+      "default": 0,
+      "min": 0,
+      "max": 40,
+      "unit": "%"
+    },
+    {
+      "key": "flat",
+      "type": "switch",
+      "label": {
+        "vi": "Bỏ nhóm, mọi ứng dụng xếp theo tên",
+        "en": "No groups, every app by name"
+      },
+      "default": false,
+      "advanced": true,
+      "xfce": "launcher-3",
+      "xfce_applies": {
+        "xfce_menu": [
+          "launcher"
+        ]
+      }
+    }
+  ],
+  "cannot": [
+    "columns",
+    "transparency"
+  ],
+  "cannot_choices": {
+    "icon_size": [
+      "none"
+    ]
+  }
+}

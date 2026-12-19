@@ -31,7 +31,7 @@ def _open_folder(path: Path) -> None:
 
 def run_gui(*, summary: str = "", steps: str = "", expected: str = "", actual: str = "", area: str = "", output_dir: str = DEFAULT_OUTPUT_DIR) -> int:
     """Show one-click collector; optional note only helps identify symptom. GTK 4 + libadwaita, like the Update
-    Center and Customize."""
+    Center and CaramOS Looks."""
 
     Gtk, Adw, GLib = import_gtk("caramos-ota-audit")
     apply_theme(Gtk, Adw)

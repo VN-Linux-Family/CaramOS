@@ -112,6 +112,7 @@ FIXES = {
     "20261105120100_search_menu_while_composing": ("applet.js", "search while an input method composes a word"),
     "20261105120200_start_menu_file_search_without_freeze": ("applet.js", "file search without freezing the desktop"),
     "20261111090000_start_menu_ctrl_scroll_icon_size": ("appsview.js", "Ctrl + mouse wheel resizes the app icons"),
+    "20261216100100_start_menu_caramos_first": ("categoriesview.js", "the CaramOS folder first, also in a saved order"),
 }
 
 

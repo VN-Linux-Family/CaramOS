@@ -7,11 +7,17 @@
 
   It holds the apps CaramOS writes. They stay in their usual categories too, like any app with several categories:
   "All applications" and search list each app once. An app CaramOS adds later joins with Categories=...;X-CaramOS;
-  or by its file name below (caramos-customize.desktop is Tùy biến, which ships later). Hidden entries (NoDisplay)
-  never show, and caramos-restore-look.desktop only on Xfce (OnlyShowIn).
+  or by its file name below (caramos-customize.desktop is CaramOS Looks, from 1.6.0). Hidden entries (NoDisplay)
+  never show, and caramos-restore-look.desktop only on Xfce (OnlyShowIn). Phòng máy (caramos-lab.desktop) stays out:
+  it belongs in Giáo dục only (owner, 15/12).
 -->
 <Menu>
   <Name>Applications</Name>
+  <!-- Clearer Vietnamese names for three of the system's groups, in every Start menu at once (coordinator, 15/12):
+       Bổ trợ is Phụ kiện, Tùy thích Cài đặt, Quản lý Quản trị. A <DirectoryDir> merged here comes after the edition
+       menu's <DefaultDirectoryDirs/>, so its copies of those .directory files are found first; no file of another
+       package is replaced. -->
+  <DirectoryDir>/usr/share/caramos-ota/desktop-directories</DirectoryDir>
   <Menu>
     <Name>CaramOS</Name>
     <Directory>caramos.directory</Directory>
@@ -22,7 +28,6 @@
         <Filename>caramos-update-center.desktop</Filename>
         <Filename>caramos-help.desktop</Filename>
         <Filename>caramos-driver-check.desktop</Filename>
-        <Filename>caramos-lab.desktop</Filename>
         <Filename>caramos-windows-transfer.desktop</Filename>
         <Filename>caramos-print-queue.desktop</Filename>
         <Filename>caramos-timed-screenshot.desktop</Filename>

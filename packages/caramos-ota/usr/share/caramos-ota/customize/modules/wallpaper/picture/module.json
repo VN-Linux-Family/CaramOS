@@ -1,0 +1,314 @@
+{
+  "schema": 1,
+  "slot": "wallpaper",
+  "id": "picture",
+  "name": {
+    "vi": "Hình nền",
+    "en": "Wallpaper"
+  },
+  "options": [
+    {
+      "key": "file",
+      "type": "file",
+      "label": {
+        "vi": "Ảnh",
+        "en": "Picture"
+      },
+      "default": "Sóng sáng.jpg",
+      "folder": "Hình nền giao diện"
+    },
+    {
+      "key": "dark_file",
+      "type": "file",
+      "label": {
+        "vi": "Ảnh khi dùng chế độ tối",
+        "en": "Picture in dark mode"
+      },
+      "default": "",
+      "same": {
+        "vi": "Như ảnh trên",
+        "en": "Same as above"
+      },
+      "folder": "Hình nền giao diện"
+    },
+    {
+      "key": "blur",
+      "type": "choice",
+      "label": {
+        "vi": "Làm mờ ảnh",
+        "en": "Blur the picture"
+      },
+      "default": "none",
+      "applies_not_all": {
+        "file": [
+          "solid:*"
+        ],
+        "dark_file": [
+          "",
+          "solid:*"
+        ]
+      },
+      "choices": [
+        {
+          "value": "none",
+          "label": {
+            "vi": "Không",
+            "en": "No"
+          }
+        },
+        {
+          "value": "soft",
+          "label": {
+            "vi": "Mờ nhẹ",
+            "en": "Soft"
+          }
+        },
+        {
+          "value": "strong",
+          "label": {
+            "vi": "Mờ nhiều",
+            "en": "Strong"
+          }
+        }
+      ]
+    },
+    {
+      "key": "dim",
+      "type": "int",
+      "label": {
+        "vi": "Làm tối ảnh",
+        "en": "Darken the picture"
+      },
+      "default": 0,
+      "applies_not_all": {
+        "file": [
+          "solid:*"
+        ],
+        "dark_file": [
+          "",
+          "solid:*"
+        ]
+      },
+      "min": 0,
+      "max": 60,
+      "step": 10,
+      "unit": "%"
+    },
+    {
+      "key": "slideshow",
+      "type": "choice",
+      "label": {
+        "vi": "Đổi ảnh trong cùng thư mục",
+        "en": "Change the picture from its folder"
+      },
+      "default": "off",
+      "applies_not_all": {
+        "file": [
+          "solid:*"
+        ],
+        "dark_file": [
+          "",
+          "solid:*"
+        ]
+      },
+      "choices": [
+        {
+          "value": "off",
+          "label": {
+            "vi": "Không",
+            "en": "No"
+          }
+        },
+        {
+          "value": "5",
+          "label": {
+            "vi": "Mỗi 5 phút",
+            "en": "Every 5 minutes"
+          }
+        },
+        {
+          "value": "15",
+          "label": {
+            "vi": "Mỗi 15 phút",
+            "en": "Every 15 minutes"
+          }
+        },
+        {
+          "value": "60",
+          "label": {
+            "vi": "Mỗi giờ",
+            "en": "Every hour"
+          }
+        },
+        {
+          "value": "1440",
+          "label": {
+            "vi": "Mỗi ngày",
+            "en": "Every day"
+          }
+        }
+      ]
+    },
+    {
+      "key": "fit",
+      "type": "choice",
+      "label": {
+        "vi": "Cách đặt ảnh",
+        "en": "Picture position"
+      },
+      "default": "system",
+      "applies_not_all": {
+        "file": [
+          "solid:*"
+        ],
+        "dark_file": [
+          "",
+          "solid:*"
+        ]
+      },
+      "choices": [
+        {
+          "value": "system",
+          "label": {
+            "vi": "Như trong cài đặt",
+            "en": "As in the settings"
+          }
+        },
+        {
+          "value": "zoom",
+          "label": {
+            "vi": "Phủ kín màn hình",
+            "en": "Fill the screen"
+          }
+        },
+        {
+          "value": "scaled",
+          "label": {
+            "vi": "Vừa khung, không cắt",
+            "en": "Fit, no cropping"
+          }
+        },
+        {
+          "value": "centered",
+          "label": {
+            "vi": "Ở giữa, cỡ thật",
+            "en": "Centred, real size"
+          }
+        },
+        {
+          "value": "stretched",
+          "label": {
+            "vi": "Kéo giãn",
+            "en": "Stretch"
+          }
+        },
+        {
+          "value": "spanned",
+          "label": {
+            "vi": "Trải qua mọi màn hình",
+            "en": "Span all screens"
+          }
+        }
+      ]
+    },
+    {
+      "key": "icons",
+      "type": "switch",
+      "label": {
+        "vi": "Biểu tượng trên màn hình nền (cả Thùng rác)",
+        "en": "Desktop icons (the Trash too)"
+      },
+      "default": true
+    },
+    {
+      "key": "desktop_items",
+      "type": "set",
+      "label": {
+        "vi": "Mục trên màn hình nền",
+        "en": "On the desktop"
+      },
+      "default": [
+        "trash"
+      ],
+      "choices": [
+        {
+          "value": "home",
+          "label": {
+            "vi": "Thư mục cá nhân",
+            "en": "Home folder"
+          }
+        },
+        {
+          "value": "trash",
+          "label": {
+            "vi": "Thùng rác",
+            "en": "Trash"
+          }
+        },
+        {
+          "value": "computer",
+          "label": {
+            "vi": "Máy tính",
+            "en": "Computer"
+          }
+        },
+        {
+          "value": "drives",
+          "label": {
+            "vi": "Ổ đĩa và USB đang gắn",
+            "en": "Mounted drives and USB sticks"
+          }
+        }
+      ],
+      "applies": {
+        "icons": [
+          true
+        ]
+      }
+    },
+    {
+      "key": "icon_size",
+      "type": "choice",
+      "label": {
+        "vi": "Cỡ biểu tượng trên màn hình nền",
+        "en": "Desktop icon size"
+      },
+      "default": "system",
+      "choices": [
+        {
+          "value": "system",
+          "label": {
+            "vi": "Như trong cài đặt",
+            "en": "As in the settings"
+          }
+        },
+        {
+          "value": "small",
+          "label": {
+            "vi": "Nhỏ",
+            "en": "Small"
+          }
+        },
+        {
+          "value": "normal",
+          "label": {
+            "vi": "Vừa",
+            "en": "Normal"
+          }
+        },
+        {
+          "value": "large",
+          "label": {
+            "vi": "Lớn",
+            "en": "Large"
+          }
+        }
+      ],
+      "applies": {
+        "icons": [
+          true
+        ]
+      }
+    }
+  ]
+}

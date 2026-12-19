@@ -1,0 +1,166 @@
+/* The launcher of the CaramOS look (launcher.js, switch caramos-launcher): a 624 x 656 bubble, radius 24, 8 px from
+   the screen edge and the shelf; search 60 px high over a hairline; "Mở gần đây" and the A-to-Z grid in five
+   columns, 48 px icons in 112 px cells (two-line names clear of the next row) with a 16 px hover. See-through over
+   the wallpaper (LNBG), no blur. Its shadow is a picture (shadow.svg)
+   stretched under it: St blurs a box-shadow on the CPU each time the launcher opens, and a 48 px one held the first
+   frame back 1.2 s on a computer without a graphics driver (perfbench). */
+.caramos-ln {
+  background-color: @{ rgba(LNBG_HEX, 0.94 * (100 - transparency) / 100) }@;
+  border: 1px solid @LINE@;
+  border-radius: 24px;
+  color: @TEXT@;
+}
+.caramos-ln-shade {
+  border-image: url("file://@ASSETS@/shadow.svg") 96 96 96 96;
+}
+.caramos-ln-top {
+  min-height: 60px;
+  padding: 0 16px;
+}
+StEntry.caramos-ln-search,
+StEntry.caramos-ln-search:hover,
+StEntry.caramos-ln-search:focus {
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 20px;
+  border: none;
+  background-color: transparent;
+  background-gradient-direction: none;
+  box-shadow: none;
+  color: @TEXT@;
+  font-size: 11pt;
+  caret-color: @ACCENT@;
+  selection-background-color: @SEL@;
+  selected-color: @TEXT@;
+}
+StEntry.caramos-ln-search StLabel.hint-text { color: @SUBTEXT@; }
+.caramos-ln-search-icon { icon-size: 20px; color: @TEXT@; padding-right: 12px; }
+.caramos-ln-scroll { padding: 0; }
+.caramos-ln-body { padding: 12px 12px 16px 12px; spacing: 4px; }
+.caramos-ln-title {
+  padding: 4px 8px 4px 8px;
+  font-size: 9.5pt;
+  font-weight: 600;
+  color: @SUBTEXT@;
+}
+.caramos-ln-line {
+  height: 1px;
+  margin: 8px 8px;
+  background-color: @LINE@;
+}
+.caramos-ln-top-line { margin: 0; }
+.caramos-ln-tile { border-radius: 16px; padding: 0; }
+.caramos-ln-tile:hover { background-color: @HOVER@; }
+.caramos-ln-tile:selected,
+.caramos-ln-tile:selected:hover { background-color: @SEL@; }
+.caramos-ln-tile-box { padding-top: 10px; spacing: 0; }
+.caramos-ln-tile-box StIcon { margin-bottom: 8px; }
+.caramos-ln-label { font-size: 9.5pt; color: @TEXT@; }
+.caramos-ln-empty { padding: 32px 0; color: @SUBTEXT@; }
+/* Folders: the classic menu's groups (CaramOS first), four icons on a 48 px round plate; opened in the launcher
+   under its name and a back button (Esc goes back too). */
+.caramos-ln-folder {
+  width: 48px;
+  height: 48px;
+  padding: 3px;
+  spacing: 2px;
+  border-radius: 16px;
+  background-color: @LNSEARCH@;
+}
+.caramos-ln-folder-row { spacing: 2px; }
+.caramos-ln-tile-box .caramos-ln-folder { margin-bottom: 8px; }
+.caramos-ln-head { padding: 0 4px 4px 4px; spacing: 6px; }
+.caramos-ln-back {
+  width: 32px;
+  height: 32px;
+  border-radius: 16px;
+  color: @TEXT@;
+}
+.caramos-ln-back:hover,
+.caramos-ln-back:focus { background-color: @HOVER@; }
+.caramos-ln-folder-title { font-size: 11pt; color: @TEXT@; padding: 0; }
+/*@if view == 'list'@*/
+/* "Kiểu bảng: Danh sách": a line each, the icon then the name, 6 px above and below (xfce4-caramos-plugin's list). */
+.caramos-ln-item { border-radius: 12px; }
+.caramos-ln-item-box { padding: 0 10px; spacing: 10px; }
+.caramos-ln-list .caramos-ln-label { font-size: 10pt; }
+/* Lines 36 px apart all the way down: the rows built later (FIRST, CHUNK) come in grids of their own. */
+.caramos-ln-list .caramos-ln-body { spacing: 0; }
+.caramos-ln-list .caramos-ln-title { padding-top: 8px; }
+/*@end@*/
+/*@if groups == 'sidebar' and not flat@*/
+/* "Cột nhóm bên trái": the groups in a column, the chosen one marked as a chosen tile. */
+.caramos-ln-side-scroll { padding: 0 0 12px 12px; }
+.caramos-ln-sidebar { spacing: 2px; }
+.caramos-ln-group {
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 12px;
+  color: @TEXT@;
+  font-size: 10pt;
+  text-align: left;
+}
+.caramos-ln-group:hover { background-color: @HOVER@; }
+.caramos-ln-group:checked { background-color: @SEL@; }
+/*@end@*/
+/*@if select == 'outline'@*/
+/* "Mục đang chọn: Viền xanh": the chosen tile, line and group outlined in CaramOS green, not filled; hover stays. */
+.caramos-ln-tile:selected,
+.caramos-ln-tile:selected:hover,
+.caramos-ln-group:checked {
+  background-color: transparent;
+  border: 1px solid @LNMARK@;
+}
+/*@end@*/
+/*@if border == 'none'@*/
+/* "Viền bảng: Không có": no line round the bubble; its shadow still sets it off. */
+.caramos-ln { border: none; }
+/*@end@*/
+/*@if border == 'accent'@*/
+/* "Viền bảng: Xanh": a CaramOS green line round the bubble (the khế's orange stays the khế's). */
+.caramos-ln { border: 1px solid @LNMARK@; }
+/*@end@*/
+/*@if font != 'system'@*/
+/* "Phông chữ" (Nâng cao): the launcher's words in that family; St hands it down to every label. */
+.caramos-ln { font-family: "@font@"; }
+/*@end@*/
+/*@if frame == 'square'@*/
+/* "Khung bảng: Vuông, viền tím" (owner 19/12, the Hyprland look): a square panel on Catppuccin's ground with a 2 px
+   lavender line, a square search box, square lines and tiles, the chosen one outlined. */
+.caramos-ln {
+  background-color: @{ rgba(HYBG, 0.97 * (100 - transparency) / 100) }@;
+  border: 2px solid @HYLINE@;
+  border-radius: 0;
+  color: @HYTEXT@;
+}
+.caramos-ln-top { min-height: 72px; padding: 0 20px; }
+StEntry.caramos-ln-search,
+StEntry.caramos-ln-search:hover,
+StEntry.caramos-ln-search:focus {
+  min-height: 48px;
+  border-radius: 0;
+  border: 2px solid @HYSEARCH@;
+  color: @HYTEXT@;
+  caret-color: @HYTEXT@;
+}
+StEntry.caramos-ln-search StLabel.hint-text { color: @HYSUB@; }
+.caramos-ln-search-icon { color: @HYICON@; }
+.caramos-ln-top-line { background-color: transparent; }
+.caramos-ln-body { padding: 12px 12px 20px 12px; }  /* PAD: the columns' sums in _cells */
+.caramos-ln-title { color: @HYSUB@; }
+.caramos-ln-line { background-color: @HYSEARCH@; }
+.caramos-ln-label { color: @HYTEXT@; }
+.caramos-ln-tile,
+.caramos-ln-item,
+.caramos-ln-back,
+.caramos-ln-group,
+.caramos-ln-folder { border-radius: 0; }
+.caramos-ln-tile:hover,
+.caramos-ln-group:hover { background-color: @HYHOVER@; }
+.caramos-ln-tile:selected,
+.caramos-ln-tile:selected:hover,
+.caramos-ln-group:checked {
+  background-color: transparent;
+  border: 2px solid @HYLINE@;
+}
+/*@end@*/

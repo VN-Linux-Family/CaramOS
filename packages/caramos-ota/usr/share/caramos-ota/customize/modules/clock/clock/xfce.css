@@ -1,0 +1,7 @@
+/*@if seconds@*/
+/* "Đồng hồ" on Xfce, "Hiện giây": the clock of xfce4-caramos-plugin (engine.xfce_clock) in figures of one width, so
+   that the button does not move every second. */
+#clock-button label {
+  font-feature-settings: "tnum";
+}
+/*@end@*/

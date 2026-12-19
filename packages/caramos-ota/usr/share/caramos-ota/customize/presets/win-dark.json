@@ -1,0 +1,87 @@
+{
+  "schema": 1,
+  "id": "win-dark",
+  "name": {
+    "vi": "Kiểu Windows tối",
+    "en": "Windows style, dark"
+  },
+  "summary": {
+    "vi": "Dải liền, Start ở giữa, Hôm nay bên trái",
+    "en": "Solid bar, Start in the middle, Today on the left"
+  },
+  "summary_xfce": {
+    "vi": "Dải liền, Start ở giữa",
+    "en": "Solid bar, Start in the middle"
+  },
+  "variant": "dark",
+  "modules": {
+    "windows": {
+      "use": "fluent",
+      "buttons": "right",
+      "shadow": "medium"
+    },
+    "fonts": {
+      "use": "fonts",
+      "title": "Be Vietnam Pro 9.5"
+    },
+    "icons": {
+      "use": "fluent"
+    },
+    "cursor": {
+      "use": "fluent"
+    },
+    "taskbar": {
+      "use": "blocks",
+      "joined": true,
+      "bar_color": "#202020",
+      "bar_transparency": 6,
+      "bar_border": "hairline",
+      "pad": 12,
+      "start_place": "center",
+      "start_icon": 24,
+      "apps_color": "none",
+      "apps_radius": 6,
+      "apps_icon": 24,
+      "tray_radius": 6,
+      "tray_icon": 16,
+      "tray_pill_color": "none",
+      "tray_show_desktop": true,
+      "tray_order": "windows"
+    },
+    "topbar": {
+      "use": "none"
+    },
+    "start-button": {
+      "use": "khe",
+      "icon": "glass-1",
+      "size": 24
+    },
+    "start-menu": {
+      "use": "win11"
+    },
+    "control-center": {
+      "use": "win11"
+    },
+    "today": {
+      "use": "today"
+    },
+    "clock": {
+      "use": "clock",
+      "format": "%H:%M"
+    },
+    "files": {
+      "use": "explorer"
+    },
+    "wallpaper": {
+      "use": "picture",
+      "file": "Hoa khế tối.jpg"
+    }
+  },
+  "pins": [
+    "firefox.desktop",
+    "nemo.desktop",
+    "caramos-app-center.desktop",
+    "org.x.editor.desktop",
+    "org.gnome.Calculator.desktop"
+  ]
+}

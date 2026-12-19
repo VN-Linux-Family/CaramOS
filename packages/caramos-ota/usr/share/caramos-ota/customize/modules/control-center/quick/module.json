@@ -1,0 +1,148 @@
+{
+  "schema": 1,
+  "slot": "control-center",
+  "id": "quick",
+  "name": {
+    "vi": "Cài đặt nhanh CaramOS",
+    "en": "CaramOS quick settings"
+  },
+  "description": {
+    "vi": "Ô bật tắt tròn hai cột, thanh trượt dày, ngày và âm lịch ở cuối; giờ hiện trên nút trạng thái",
+    "en": "Round tiles in two columns, thick sliders, the date and lunar date at the end; the time on the status button"
+  },
+  "accent": "green",
+  "hooks": [
+    "cc-quick"
+  ],
+  "vars": {
+    "light": {
+      "QSURFACE": "rgba(247, 249, 247, 0.94)",
+      "QSURFACE2": "#e7eee9",
+      "QSURFACE2HOVER": "#dce5df",
+      "QTRACK": "#dfe7e1",
+      "QLINE": "rgba(0, 0, 0, 0.08)",
+      "QSHADOW": "rgba(0, 0, 0, 0.18)",
+      "QACCENT": "#2b6a44",
+      "QACCENTHOVER": "#327a50",
+      "QONACCENT": "#ffffff",
+      "QSOFT": "#d6eadc",
+      "QONSOFT": "#12402a",
+      "QTEXT": "#1a1f1b",
+      "QSUBTEXT": "#5a645d",
+      "QSOLID": "#f7f9f7"
+    },
+    "dark": {
+      "QSURFACE": "rgba(30, 35, 32, 0.94)",
+      "QSURFACE2": "#2c332e",
+      "QSURFACE2HOVER": "#353d37",
+      "QTRACK": "#323a34",
+      "QLINE": "rgba(255, 255, 255, 0.08)",
+      "QSHADOW": "rgba(0, 0, 0, 0.45)",
+      "QACCENT": "#327a50",
+      "QACCENTHOVER": "#3a855a",
+      "QONACCENT": "#ffffff",
+      "QSOFT": "#244331",
+      "QONSOFT": "#cfe9d8",
+      "QTEXT": "#e9eee9",
+      "QSUBTEXT": "#a6b0a8",
+      "QSOLID": "#1e2320"
+    }
+  },
+  "css": "style.css",
+  "gtk": "gtk.css",
+  "options": [
+    {
+      "key": "tiles",
+      "type": "set",
+      "label": {
+        "vi": "Ô trong bảng",
+        "en": "Tiles"
+      },
+      "default": [
+        "wired",
+        "wifi",
+        "vpn",
+        "bluetooth",
+        "dark",
+        "night-light",
+        "power-mode",
+        "accent",
+        "dnd",
+        "taskbar"
+      ],
+      "xfce": "cc-tiles",
+      "choices": [
+        {
+          "value": "wired",
+          "label": {
+            "vi": "Mạng dây",
+            "en": "Wired network"
+          }
+        },
+        {
+          "value": "wifi",
+          "label": {
+            "vi": "Wi‑Fi",
+            "en": "Wi‑Fi"
+          }
+        },
+        {
+          "value": "vpn",
+          "label": {
+            "vi": "VPN",
+            "en": "VPN"
+          }
+        },
+        {
+          "value": "bluetooth",
+          "label": {
+            "vi": "Bluetooth",
+            "en": "Bluetooth"
+          }
+        },
+        {
+          "value": "dark",
+          "label": {
+            "vi": "Chế độ tối",
+            "en": "Dark mode"
+          }
+        },
+        {
+          "value": "night-light",
+          "label": {
+            "vi": "Ánh sáng đêm",
+            "en": "Night Light"
+          }
+        },
+        {
+          "value": "power-mode",
+          "label": {
+            "vi": "Chế độ nguồn",
+            "en": "Power mode"
+          }
+        },
+        {
+          "value": "accent",
+          "label": {
+            "vi": "Màu nhấn",
+            "en": "Accent colour"
+          }
+        },
+        {
+          "value": "dnd",
+          "label": {
+            "vi": "Không làm phiền",
+            "en": "Do not disturb"
+          }
+        },
+        {
+          "value": "taskbar",
+          "label": {
+            "vi": "Thanh tác vụ / CaramOS Looks",
+            "en": "Taskbar / CaramOS Looks"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,327 @@
+#!/usr/bin/python3
+""""Bạn quen dùng máy nào?": the chooser at the first login of a new account (design 7.5).
+
+`caramos-customize --first-run` (an autostart entry of CaramOS) shows it when ~/.config/caramos/look/first-run is
+there, no look of CaramOS Looks is in use and the computer has no look for every account (/etc/caramos/look/system.json;
+then the mark goes). CaramOS puts the mark in /etc/skel, so accounts made before CaramOS Looks came never see it. A card changes the desktop at
+once, Sáng and Tối pick its half; Xong, Để sau or closing the window take the mark away, so it shows once.
+
+While it is open, $XDG_RUNTIME_DIR/caramos-look-first-run holds its process id: the first-login windows of the App
+Center and Driver Check wait for it, so there is one window at a time.
+"""
+import json
+import os
+import pathlib
+import subprocess
+import sys
+import threading
+
+import gi
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+from gi.repository import Adw, Gdk, GLib, Gtk  # noqa: E402
+
+HERE = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import engine  # noqa: E402
+from words import listing, megabytes, tr  # noqa: E402
+
+OPEN_MARK = engine.OPEN_MARK  # $XDG_RUNTIME_DIR/caramos-look-first-run
+# FAMILY-light.jpg and FAMILY-dark.jpg (tools/build.py), in xfce/ as the Xfce edition shows them.
+PREVIEWS = HERE / "previews" / ("xfce" if engine.desktop() == "xfce" else "")
+# The four looks of the chooser (design 7.5): the family of their presets, name, line. caramos is CaramOS's look
+# since 1.6.0; caramos-classic (engine.CLASSIC) the one before, the desktop's own settings.
+LOOKS = (
+    ("caramos", "CaramOS", tr("Kệ ở đáy, cài đặt nhanh, ngày âm lịch")),
+    ("caramos-classic", tr("CaramOS cổ điển"), tr("Ba đảo ở đáy, như CaramOS trước đây")),
+    ("win", "Windows", tr("Thanh liền ở dưới, Start ở giữa")),
+    ("mac", "macOS", tr("Thanh trên, Dock ở dưới")),
+)
+CLASSIC = engine.CLASSIC
+CSS = b"""
+.first-card { padding: 8px; border-radius: 14px; border: 2px solid transparent; background: none; }
+.first-card:hover { background: alpha(currentColor, 0.05); }
+.first-card.picked { border-color: @accent_bg_color; background: alpha(@accent_bg_color, 0.08); }
+.pick-mark { background: @accent_bg_color; color: @accent_fg_color; border-radius: 999px; padding: 3px; }
+.first-card picture { border-radius: 8px; }
+"""
+# The window and the looks' pictures, (window width, height, picture width, height): the four looks in one row,
+# bigger on a Full HD screen or larger. The pictures are 512 x 320 (build.py).
+SIZES = (
+    ((1600, 1000), (1440, 780, 304, 190)),
+    ((0, 0), (1120, 620, 224, 140)),
+)
+
+
+def chooser_size(screens):
+    """The size for the smallest of the screens [(width, height)...]: the window opens on any of them."""
+    width = min((w for w, _h in screens), default=0)
+    height = min((h for _w, h in screens), default=0)
+    return next(size for (min_w, min_h), size in SIZES if width >= min_w and height >= min_h)
+
+
+def screens():
+    """The monitors' (width, height), for the first size of this window and of CaramOS Looks's (customize.window_size)."""
+    try:
+        monitors = Gdk.Display.get_default().get_monitors()
+        geometry = [monitors.get_item(i).get_geometry() for i in range(monitors.get_n_items())]
+    except (AttributeError, TypeError):
+        return []
+    return [(g.width, g.height) for g in geometry]
+
+
+def first_pick():
+    """(the look on screen, the card picked, the half picked or None for the one on screen) when the chooser opens. A
+    new account (no active.json) has the desktop's own settings on screen and gets the new CaramOS look in dark, put on
+    the screen at once: it is CaramOS's look since 1.6.0. An account on the old look (a restore record) keeps CaramOS
+    cổ điển; one on a look of this chooser keeps it, in the half on screen."""
+    try:
+        a = engine.classic(json.loads(engine.ACTIVE.read_text(encoding="utf-8")))
+    except FileNotFoundError:  # an account from before 1.6.0 invited by an update keeps its look until it picks one
+        return (CLASSIC, CLASSIC, None) if engine.invited() else (CLASSIC, "caramos", "dark")
+    except (OSError, ValueError):
+        return CLASSIC, CLASSIC, None
+    fam = engine.family(a) if isinstance(a, dict) else CLASSIC
+    fam = fam if any(fam == f for f, _n, _l in LOOKS) else CLASSIC
+    return fam, fam, None
+
+
+def on_screen_half(dark_mode):
+    """The half on the screen: the look's own when one is in use (the one engine.first_login put there before the
+    desktop started is dark), else the desktop's mode (dark_mode)."""
+    try:
+        a = json.loads(engine.ACTIVE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return "dark" if dark_mode else "light"
+    if isinstance(a, dict) and not a.get("restore") and a.get("variant") in ("light", "dark"):
+        return a["variant"]
+    return "dark" if dark_mode else "light"
+
+
+def is_dark():
+    try:
+        out = subprocess.run(["gsettings", "get", "org.x.apps.portal", "color-scheme"], capture_output=True,
+                             text=True, timeout=5).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return "prefer-dark" in out
+
+
+class Chooser(Adw.ApplicationWindow):
+    def __init__(self, app):
+        width, height, pic_width, pic_height = chooser_size(screens())
+        super().__init__(application=app, title=tr("CaramOS Looks"), default_width=width, default_height=height)
+        OPEN_MARK.write_text(str(os.getpid()), encoding="utf-8")
+        on, pick, picked_half = first_pick()
+        half = on_screen_half(is_dark())
+        self.on_screen = (on, half)
+        self.want = (pick, picked_half or half)
+        self.busy = False
+        self.closing = False
+
+        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, valign=Gtk.Align.CENTER,
+                       margin_start=32, margin_end=32, margin_bottom=24)
+        page.append(Gtk.Image(file=str(HERE / "start" / "khe-color.svg"), pixel_size=56))
+        invite = engine.invited()  # an update's invitation to the new look: the look on screen stays until a pick
+        page.append(Gtk.Label(label=tr("CaramOS có giao diện mới") if invite else tr("Bạn quen dùng máy nào?"),
+                              css_classes=["title-1"], margin_top=8))
+        page.append(Gtk.Label(label=tr("Bấm CaramOS để thử, hoặc giữ kiểu đang dùng. Lúc nào cũng đổi lại được trong "
+                                       "CaramOS Looks.") if invite else
+                              tr("Chọn một kiểu, máy đổi ngay. Lúc nào cũng đổi lại được trong CaramOS Looks."),
+                              css_classes=["dim-label"], wrap=True, justify=Gtk.Justification.CENTER))
+        row = Gtk.Box(spacing=16, homogeneous=True, halign=Gtk.Align.CENTER, margin_top=20)
+        self.cards = {}
+        for family, name, line in LOOKS:
+            card = Gtk.Button(css_classes=["first-card"])
+            card.label = f"{name}: {line}"
+            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+            card.picture = Gtk.Picture(width_request=pic_width, height_request=pic_height,
+                                       content_fit=Gtk.ContentFit.COVER)
+            # The picked card has a check mark besides its border: colour is not the only sign (design 7.3).
+            card.mark = Gtk.Image(icon_name="object-select-symbolic", pixel_size=12, css_classes=["pick-mark"],
+                                  halign=Gtk.Align.END, valign=Gtk.Align.START, margin_top=8, margin_end=8,
+                                  can_target=False)
+            over = Gtk.Overlay(child=card.picture)
+            over.add_overlay(card.mark)
+            box.append(over)
+            box.append(Gtk.Label(label=name, css_classes=["heading"], margin_top=6))
+            box.append(Gtk.Label(label=line, css_classes=["dim-label", "caption"], wrap=True,
+                                 justify=Gtk.Justification.CENTER, max_width_chars=28))
+            card.set_child(box)
+            card.connect("clicked", lambda _b, f=family: self._choose(family=f))
+            row.append(card)
+            self.cards[family] = card
+        page.append(row)
+        halves = Gtk.Box(css_classes=["linked"], halign=Gtk.Align.CENTER, margin_top=14)
+        self.light = Gtk.ToggleButton(label=tr("Sáng"), width_request=96)
+        self.dark = Gtk.ToggleButton(label=tr("Tối"), width_request=96, group=self.light)
+        (self.dark if self.want[1] == "dark" else self.light).set_active(True)
+        self.light.connect("toggled", self._on_half)
+        halves.append(self.light)
+        halves.append(self.dark)
+        page.append(halves)
+        status = Gtk.Box(spacing=8, halign=Gtk.Align.CENTER, margin_top=10, height_request=24)
+        self.spinner = Gtk.Spinner()
+        self.status = Gtk.Label(wrap=True, justify=Gtk.Justification.CENTER, max_width_chars=70)
+        status.append(self.spinner)
+        status.append(self.status)
+        page.append(status)
+        self.closing_note = Gtk.Label(label=tr("Cửa sổ tự đóng khi đổi xong."), css_classes=["dim-label", "caption"],
+                                      visible=False)
+        page.append(self.closing_note)
+
+        bottom = Gtk.Box(spacing=8, halign=Gtk.Align.END, margin_end=24, margin_bottom=20)
+        self.later = Gtk.Button(label=tr("Để sau"))
+        self.later.connect("clicked", lambda _b: self.close())
+        self.done = Gtk.Button(label=tr("Xong"), css_classes=["suggested-action"], width_request=96)
+        self.done.connect("clicked", lambda _b: self.close())
+        bottom.append(self.later)
+        bottom.append(self.done)
+        view = Adw.ToolbarView(content=page)
+        view.add_top_bar(Adw.HeaderBar(show_title=False, css_classes=["flat"]))
+        view.add_bottom_bar(bottom)
+        self.set_content(view)
+        self.connect("close-request", self._on_close)
+        self._show()
+        if self.want != self.on_screen:
+            GLib.idle_add(self._first)
+
+    def _first(self):
+        """A new account: the picked CaramOS look on the screen once the window is up."""
+        if not self.busy and not self.closing:
+            self._run()
+        return GLib.SOURCE_REMOVE
+
+    def _show(self):
+        family, half = self.want
+        for f, card in self.cards.items():
+            (card.add_css_class if f == family else card.remove_css_class)("picked")
+            card.mark.set_visible(f == family)
+            card.update_property([Gtk.AccessibleProperty.LABEL],
+                                 [card.label + tr(" (đang chọn)") if f == family else card.label])
+            pic = PREVIEWS / f"{f}-{half}.jpg"
+            card.picture.set_filename(str(pic) if pic.is_file() else None)
+        self.later.set_visible(self.want == self.on_screen)
+
+    def _on_half(self, button):
+        self._choose(half="light" if button.get_active() else "dark")
+
+    def _choose(self, family=None, half=None):
+        if self.closing:
+            return
+        self.want = (family or self.want[0], half or self.want[1])
+        self._show()
+        if not self.busy:
+            self._run()
+
+    def _run(self):
+        """Put the look chosen on the screen, in a thread; the last choice made meanwhile follows."""
+        if self.want == self.on_screen:
+            if self.closing:
+                self._finish()
+            return
+        family, half = want = self.want
+        name = next(n for f, n, _l in LOOKS if f == family)
+        self.busy = True
+        self.spinner.start()
+        self.busy_status = (tr("Đang đổi sang {name}…").format(name=name) if family.startswith("caramos") else
+                            tr("Đang đổi sang kiểu {name}…").format(name=name))
+        self.status.set_label(self.busy_status)
+
+        def work():
+            code, err = 0, ""
+            if family != CLASSIC:
+                code, err = self._engine(["preset", engine.preset_for(family, half), "--partial"])
+            elif engine.desktop() == "xfce":  # Xfce's settings are not Cinnamon's keys: CaramOS's look in that half
+                code, err = self._engine(["apply"], json.dumps({"schema": 1, "preset": CLASSIC, "restore": True,
+                                                                "variant": half}))
+            else:
+                if self.on_screen[0] != CLASSIC:  # a look of this chooser is on screen: the user's own settings back
+                    code, err = self._engine(["preset", CLASSIC])
+                if code == 0:
+                    for schema, key, value in engine.own_variant(half == "dark"):
+                        subprocess.run(["gsettings", "set", schema, key, value], check=False)
+            GLib.idle_add(self._ran, want, code, err)
+        threading.Thread(target=work, daemon=True).start()
+
+    def _engine(self, args, data=None):
+        p = subprocess.Popen([sys.executable, str(HERE / "engine.py"), *args], stdin=subprocess.PIPE if data else
+                             subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        if data:
+            p.stdin.write(data)
+            p.stdin.close()
+        for line in p.stdout:
+            w = line.split()
+            if len(w) == 3 and w[0] == "download" and w[1].isdigit() and w[2].isdigit():
+                GLib.idle_add(self._downloading, int(w[1]), int(w[2]))
+        err = p.stderr.read()
+        return p.wait(), err[-400:]
+
+    def _downloading(self, done, total):
+        if done >= total:  # all there: the look is being put on the screen now (it takes a while longer)
+            self.status.set_label(self.busy_status)
+            return False
+        self.status.set_label(tr("Đang tải bộ biểu tượng và theme của kiểu này… {done} / {total} MB").format(
+            done=megabytes(done), total=megabytes(total)))
+        return False
+
+    def _ran(self, want, code, err):
+        self.busy = False
+        self.spinner.stop()
+        if code == 0:
+            self.on_screen = want
+            # No network (design 7.5): the bars, the Start menu and the window buttons changed; the icons, theme and
+            # wallpaper come when CaramOS Looks applies the look again. The window waits for Xong to say so.
+            missing = engine.missing_names(engine.missing_parts()) if want[0] != CLASSIC else []
+            partial = bool(missing)
+            if partial:
+                text, listed = tr("Đã đổi thanh tác vụ, menu Start và nút cửa sổ. {listed} của kiểu này cần mạng để "
+                                  "tải: lúc có mạng, mở CaramOS Looks rồi bấm Áp dụng."), listing(missing)
+                if ". {listed}" in text:  # at the start of a sentence
+                    listed = listed[:1].upper() + listed[1:]
+                self.status.set_label(text.format(listed=listed))
+            else:
+                self.status.set_label("")
+            if partial and self.closing and want == self.want:
+                self.closing = False
+                self._lock(False)
+        else:
+            if self.closing:  # what went wrong stays on screen; Xong or Để sau close the window then
+                self.closing = False
+                self._lock(False)
+            if code == engine.DOWNLOAD_FAILED:
+                self.status.set_label(tr("Kiểu này cần tải bộ biểu tượng và theme, mà máy chưa vào được mạng. Lúc có "
+                                         "mạng, mở CaramOS Looks để chọn lại."))
+            else:
+                print(err, file=sys.stderr)
+                self.status.set_label(tr("Không đổi được kiểu này. Lúc khác mở CaramOS Looks để chọn lại."))
+            self.want = self.on_screen  # the cards show what is on screen again
+            (self.dark if self.want[1] == "dark" else self.light).set_active(True)
+        self._show()
+        self._run()
+        return False
+
+    def _on_close(self, _win):
+        """Xong, Để sau and the window's close button: the chooser is done. Still changing: finish that first, with
+        the window on screen (a download of the look's icons and theme can take minutes), and close it then."""
+        if self.busy:
+            self.closing = True
+            self._lock(True)
+            return True
+        self._forget()
+        return False
+
+    def _lock(self, on):
+        """While the window waits to close: nothing more to pick, and a line that says it closes by itself."""
+        for widget in (*self.cards.values(), self.light, self.dark, self.later, self.done):
+            widget.set_sensitive(not on)
+        self.closing_note.set_visible(on)
+
+    def _finish(self):
+        self._forget()
+        self.destroy()
+
+    def _forget(self):
+        engine.FIRST_RUN.unlink(missing_ok=True)
+        engine.FIRST_LOOK.unlink(missing_ok=True)
+        OPEN_MARK.unlink(missing_ok=True)

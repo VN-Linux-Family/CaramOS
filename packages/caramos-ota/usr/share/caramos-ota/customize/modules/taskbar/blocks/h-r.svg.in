@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="@{ apps_icon + apps_gap }@" height="@T@">
+/*@if apps_tile@*/
+  <rect x="@{ apps_gap // 2 - 2 }@" y="@{ 2 if POS == 'bottom' else 7 }@" width="@{ apps_icon + 4 }@" height="@{ T - 9 }@" rx="@{ min(PLATE_R, round((apps_icon + 4) * 0.2)) }@" fill="@APPS_INK@" fill-opacity="0.08" stroke="@APPS_INK@" stroke-opacity="0.12"/>
+/*@end@*/
+/*@if apps_indicator == 'pill'@*/
+  <rect x="@{ (apps_icon + apps_gap) // 2 - 3 }@" y="@{ T - 3 if POS == 'bottom' else 0 }@" width="6" height="3" rx="1.5" fill="@SUBTEXT@"/>
+/*@end@*/
+/*@if apps_indicator == 'dot'@*/
+  <circle cx="@{ (apps_icon + apps_gap) / 2 }@" cy="@{ T - 2.5 if POS == 'bottom' else 2.5 }@" r="2.5" fill="@APPS_INK@"/>
+/*@end@*/
+/*@if apps_indicator == 'arrow'@*/
+  <path d="M@{ (apps_icon + apps_gap) / 2 - 4 }@ @{ T if POS == 'bottom' else 0 }@ L@{ (apps_icon + apps_gap) / 2 }@ @{ T - 4 if POS == 'bottom' else 4 }@ L@{ (apps_icon + apps_gap) / 2 + 4 }@ @{ T if POS == 'bottom' else 0 }@ Z" fill="@SUBTEXT@"/>
+/*@end@*/
+</svg>

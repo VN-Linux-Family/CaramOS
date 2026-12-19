@@ -1,0 +1,512 @@
+{
+  "schema": 1,
+  "slot": "taskbar",
+  "id": "islands",
+  "name": {
+    "vi": "Đảo CaramOS",
+    "en": "CaramOS islands"
+  },
+  "description": {
+    "vi": "Ba cụm nổi ở đáy màn hình, như CaramOS",
+    "en": "Three floating groups at the bottom of the screen, as in CaramOS"
+  },
+  "layout": {
+    "panel": "bottom",
+    "left": [
+      "start"
+    ],
+    "center": [
+      "tasks"
+    ],
+    "right": [
+      "tray",
+      "printers",
+      "notifications",
+      "clock",
+      "control-center",
+      "help",
+      "show-desktop"
+    ]
+  },
+  "options": [
+    {
+      "key": "icon",
+      "type": "int",
+      "label": {
+        "vi": "Cỡ biểu tượng",
+        "en": "Icon size"
+      },
+      "default": 32,
+      "min": 24,
+      "max": 40,
+      "step": 2,
+      "unit": "px"
+    },
+    {
+      "key": "align",
+      "type": "choice",
+      "label": {
+        "vi": "Vị trí ứng dụng",
+        "en": "App position"
+      },
+      "default": "center",
+      "choices": [
+        {
+          "value": "center",
+          "label": {
+            "vi": "Ở giữa",
+            "en": "In the middle"
+          }
+        },
+        {
+          "value": "left",
+          "label": {
+            "vi": "Cạnh nút Start",
+            "en": "Next to the Start button"
+          }
+        }
+      ]
+    },
+    {
+      "key": "start_place",
+      "type": "choice",
+      "label": {
+        "vi": "Chỗ nút Start",
+        "en": "Start button place"
+      },
+      "default": "left",
+      "choices": [
+        {
+          "value": "apps",
+          "label": {
+            "vi": "Cạnh ứng dụng",
+            "en": "Next to the apps"
+          }
+        },
+        {
+          "value": "left",
+          "label": {
+            "vi": "Góc trái",
+            "en": "Left corner"
+          }
+        },
+        {
+          "value": "right",
+          "label": {
+            "vi": "Góc phải",
+            "en": "Right corner"
+          }
+        }
+      ],
+      "xfce": false
+    },
+    {
+      "key": "clock_place",
+      "type": "choice",
+      "label": {
+        "vi": "Đồng hồ",
+        "en": "Clock"
+      },
+      "default": "right",
+      "choices": [
+        {
+          "value": "right",
+          "label": {
+            "vi": "Bên phải",
+            "en": "On the right"
+          }
+        },
+        {
+          "value": "center",
+          "label": {
+            "vi": "Ở giữa thanh",
+            "en": "In the middle of the bar"
+          }
+        }
+      ]
+    },
+    {
+      "key": "workspaces_place",
+      "type": "choice",
+      "label": {
+        "vi": "Không gian làm việc",
+        "en": "Workspaces"
+      },
+      "default": "none",
+      "choices": [
+        {
+          "value": "none",
+          "label": {
+            "vi": "Không hiện",
+            "en": "Hidden"
+          }
+        },
+        {
+          "value": "left",
+          "label": {
+            "vi": "Cạnh nút Start",
+            "en": "Next to the Start button"
+          }
+        },
+        {
+          "value": "right",
+          "label": {
+            "vi": "Bên phải",
+            "en": "On the right"
+          }
+        }
+      ]
+    },
+    {
+      "key": "workspaces",
+      "type": "choice",
+      "label": {
+        "vi": "Kiểu không gian làm việc",
+        "en": "Workspaces as"
+      },
+      "applies": {
+        "workspaces_place": [
+          "left",
+          "right"
+        ]
+      },
+      "default": "dots",
+      "choices": [
+        {
+          "value": "dots",
+          "label": {
+            "vi": "Chấm",
+            "en": "Dots"
+          }
+        },
+        {
+          "value": "numbers",
+          "label": {
+            "vi": "Số",
+            "en": "Numbers"
+          }
+        }
+      ]
+    },
+    {
+      "key": "right_order",
+      "type": "choice",
+      "label": {
+        "vi": "Thứ tự góc phải",
+        "en": "Order on the right"
+      },
+      "default": "caramos",
+      "choices": [
+        {
+          "value": "caramos",
+          "label": {
+            "vi": "Như kiểu này",
+            "en": "As this style"
+          }
+        },
+        {
+          "value": "status_first",
+          "label": {
+            "vi": "Trạng thái lên đầu",
+            "en": "Status first"
+          }
+        },
+        {
+          "value": "clock_last",
+          "label": {
+            "vi": "Đồng hồ ở cuối",
+            "en": "Clock last"
+          }
+        }
+      ],
+      "advanced": true
+    },
+    {
+      "key": "right_split",
+      "type": "choice",
+      "label": {
+        "vi": "Viên ở góc phải",
+        "en": "Pills at the right"
+      },
+      "default": "one",
+      "xfce": "status-2",
+      "choices": [
+        {
+          "value": "one",
+          "label": {
+            "vi": "Như kiểu này",
+            "en": "As this style"
+          }
+        },
+        {
+          "value": "groups",
+          "label": {
+            "vi": "Mỗi nhóm một viên",
+            "en": "A pill for each group"
+          }
+        },
+        {
+          "value": "each",
+          "label": {
+            "vi": "Mỗi biểu tượng một viên",
+            "en": "A pill for each icon"
+          }
+        }
+      ]
+    },
+    {
+      "key": "position",
+      "type": "choice",
+      "label": {
+        "vi": "Vị trí",
+        "en": "Position"
+      },
+      "default": "bottom",
+      "choices": [
+        {
+          "value": "bottom",
+          "label": {
+            "vi": "Dưới",
+            "en": "Bottom"
+          }
+        },
+        {
+          "value": "top",
+          "label": {
+            "vi": "Trên (thay Thanh trên)",
+            "en": "Top (no top bar)"
+          }
+        }
+      ]
+    },
+    {
+      "key": "show_desktop",
+      "type": "switch",
+      "label": {
+        "vi": "Nút hiện màn hình nền ở góc phải",
+        "en": "Show desktop button in the right corner"
+      },
+      "default": true
+    },
+    {
+      "key": "color",
+      "type": "color",
+      "label": {
+        "vi": "Màu đảo",
+        "en": "Island colour"
+      },
+      "default": "auto",
+      "auto": true,
+      "swatches": true,
+      "tone": {
+        "light": "#f7f3e9",
+        "dark": "#2b2227"
+      }
+    },
+    {
+      "key": "transparency",
+      "type": "int",
+      "label": {
+        "vi": "Độ trong suốt",
+        "en": "Transparency"
+      },
+      "default": {
+        "light": 18,
+        "dark": 14
+      },
+      "min": 0,
+      "max": 100,
+      "unit": "%"
+    },
+    {
+      "key": "active_color",
+      "type": "color",
+      "label": {
+        "vi": "Màu nền ứng dụng đang dùng",
+        "en": "Behind the app in use"
+      },
+      "default": "auto",
+      "auto": true,
+      "swatches": true,
+      "tone": {
+        "light": "#f0e7f0",
+        "dark": "#3a2f36"
+      }
+    },
+    {
+      "key": "fg",
+      "type": "color",
+      "label": {
+        "vi": "Màu chữ và biểu tượng",
+        "en": "Text and icon colour"
+      },
+      "default": "auto",
+      "auto": true,
+      "swatches": "text",
+      "advanced": true
+    },
+    {
+      "key": "border",
+      "type": "choice",
+      "label": {
+        "vi": "Viền",
+        "en": "Outline"
+      },
+      "default": "auto",
+      "advanced": true,
+      "choices": [
+        {
+          "value": "auto",
+          "label": {
+            "vi": "Như kiểu này",
+            "en": "As this style"
+          }
+        },
+        {
+          "value": "none",
+          "label": {
+            "vi": "Không viền",
+            "en": "None"
+          }
+        },
+        {
+          "value": "hairline",
+          "label": {
+            "vi": "Viền mảnh",
+            "en": "Hairline"
+          }
+        },
+        {
+          "value": "accent",
+          "label": {
+            "vi": "Viền màu nhấn",
+            "en": "Accent colour"
+          }
+        },
+        {
+          "value": "custom",
+          "label": {
+            "vi": "Màu viền riêng",
+            "en": "Own colour"
+          }
+        }
+      ]
+    },
+    {
+      "key": "border_color",
+      "type": "color",
+      "label": {
+        "vi": "Màu viền riêng",
+        "en": "Own outline colour"
+      },
+      "applies": {
+        "border": [
+          "custom"
+        ]
+      },
+      "default": {
+        "light": "#2b6a44",
+        "dark": "#7fbf95"
+      },
+      "advanced": true
+    },
+    {
+      "key": "gap",
+      "type": "int",
+      "label": {
+        "vi": "Khoảng cách giữa biểu tượng",
+        "en": "Space between icons"
+      },
+      "default": 16,
+      "min": 8,
+      "max": 32,
+      "step": 2,
+      "unit": "px",
+      "advanced": true
+    },
+    {
+      "key": "autohide",
+      "type": "choice",
+      "label": {
+        "vi": "Tự ẩn",
+        "en": "Auto-hide"
+      },
+      "default": "false",
+      "advanced": true,
+      "choices": [
+        {
+          "value": "false",
+          "label": {
+            "vi": "Không",
+            "en": "None"
+          }
+        },
+        {
+          "value": "intel",
+          "label": {
+            "vi": "Khi cửa sổ chạm vào",
+            "en": "When a window touches it"
+          }
+        },
+        {
+          "value": "true",
+          "label": {
+            "vi": "Luôn ẩn",
+            "en": "Always"
+          }
+        }
+      ]
+    },
+    {
+      "key": "tasks",
+      "type": "switch",
+      "label": {
+        "vi": "Ứng dụng trên thanh",
+        "en": "Apps on the bar"
+      },
+      "default": true,
+      "advanced": true,
+      "off_hint": {
+        "vi": "Bấm phím Super để mở ứng dụng, Alt + Tab để đổi cửa sổ.",
+        "en": "Press the Super key to open apps, Alt + Tab to switch windows."
+      }
+    }
+  ],
+  "vars": {
+    "light": {
+      "ISLAND": "#f7f3e9",
+      "XISLAND": "#f7f3e9",
+      "XALPHA": "0.86",
+      "TDEF": 18,
+      "ILINE": "rgba(31, 79, 50, 0.14)",
+      "IHOVER": "rgba(239, 230, 239, 0.69)"
+    },
+    "dark": {
+      "ISLAND": "#2b2227",
+      "XISLAND": "#26232c",
+      "XALPHA": "0.86",
+      "TDEF": 14,
+      "ILINE": "rgba(255, 255, 255, 0.10)",
+      "IHOVER": "rgba(255, 255, 255, 0.12)"
+    }
+  },
+  "panel": {
+    "height": "icon + 16",
+    "zones": [
+      "icon",
+      "icon",
+      "max(18, icon - 14)",
+      20,
+      20,
+      "max(16, icon - 16)"
+    ]
+  },
+  "css": "style.css",
+  "xfce": {
+    "panel": "islands",
+    "css": "xfce.css",
+    "fill": [
+      "color"
+    ]
+  }
+}

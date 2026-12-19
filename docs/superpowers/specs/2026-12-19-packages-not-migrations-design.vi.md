@@ -1,6 +1,6 @@
 # CaramOS chuyển sang gói .deb, bỏ dần migration: thiết kế (bản tiếng Việt)
 
-Ngày 19/12/2026. Đây là bản tóm tắt tiếng Việt của bản thiết kế tiếng Anh `2026-12-19-packages-not-migrations-design.md`, viết cho anh đọc và duyệt. Hai bản có cùng nội dung. Chỗ nào cần chính xác từng chi tiết kỹ thuật thì bản tiếng Anh là bản gốc.
+Ngày 19/12/2026. Đã cập nhật theo câu trả lời của anh ngày 19/12 (mục 8). Đây là bản tóm tắt tiếng Việt của bản thiết kế tiếng Anh `2026-12-19-packages-not-migrations-design.md`, viết cho anh đọc và duyệt. Hai bản có cùng nội dung. Chỗ nào cần chính xác từng chi tiết kỹ thuật thì bản tiếng Anh là bản gốc.
 
 Bản thiết kế đã qua 2 vòng soát độc lập:
 - **Vòng 1:** kiểm từng dữ kiện kỹ thuật với code và gói thật.
@@ -171,7 +171,7 @@ Không dựng lại Cinnamon bản riêng: mỗi lần Mint ra bản mới sẽ 
 - **Hỗ trợ:** mọi Mint 22.x (đều trên noble) và Mint 27. Bản khác (Mint cũ hơn, LMDE, MATE) bị từ chối, có thông báo rõ.
 - **Không đụng tới `mint-meta`,** vì mintupgrade cần nó.
 - **App:** máy Mint chuyển sang giữ nguyên app đang có. Việc gỡ bớt app của Mint (LibreOffice, Thunderbird...) chỉ làm trên ISO.
-- **Tài khoản đã có trên máy Mint có đổi giao diện không:** anh quyết (Q1).
+- **Tài khoản đã có trên máy Mint cũng đổi sang giao diện CaramOS** (anh quyết, Q1). Trước khi đổi, máy lưu lại cài đặt Mint của từng tài khoản vào `~/.local/share/caramos/before-caramos/`, để trả lại giao diện cũ được khi cần (tôi quyết).
 
 ### 4.7 Dựng ISO
 
@@ -247,7 +247,7 @@ Mọi chỗ khác biệt mà người dùng nhìn thấy được trong lúc so 
 
 Mỗi giai đoạn chỉ xong khi các điều kiện của nó xanh và PR đã merge. Trước giai đoạn 4, máy người dùng không nhận gì, ngoài các bản phát hành thường ở bước 4.1.
 
-- **Trước giai đoạn 2:** cần anh trả lời Q2 (bản 1.6.0).
+- **Mốc phát hành (anh quyết, Q2):** 1.6.0 vẫn ra theo cách migration cũ. Cách mới tới máy người dùng ở **1.7.0**, chính là bản bàn giao. Vì vậy gói ở giai đoạn 2 phải chứa cả những gì migration của 1.6.0 ghi.
 - **Giai đoạn 0 – Kiểm tra trước:**
   - kiểm biến môi trường của phiên Cinnamon;
   - làm công cụ chụp và so trạng thái máy;
@@ -272,7 +272,18 @@ Mỗi giai đoạn chỉ xong khi các điều kiện của nó xanh và PR đã
 - **Hai nền làm thời gian CI tăng gần gấp đôi** cho phần gói.
 - **Việc lớn, kéo dài nhiều tuần.** Trong thời gian đó, bản sửa cho 1.x vẫn đi bằng migration.
 
-## 8. Câu hỏi chờ anh
+## 8. Anh đã quyết (19/12)
+
+- **Q1: có đổi.** Tài khoản đã có trên máy Mint cũng nhận giao diện CaramOS. Trước khi đổi, máy lưu lại bản sao cài đặt Mint.
+- **Q2: 1.6.0 làm theo cách cũ.** Cách mới ra ở 1.7.0.
+- **Q3: đồng ý** thêm trạng thái bàn giao vào báo cáo hằng ngày.
+- **Q4: theo đề xuất của tôi**, trừ khi anh muốn khác. Từ 1.7.0 ngừng migration cho mọi máy. Máy không bàn giao được không bị bỏ mặc:
+  1. **Máy tự sửa được thì tự sửa rồi thử lại.** Thiếu chỗ thì dọn cache apt và kernel cũ, như nút dọn dẹp của Update Center. Apt bận hay Launchpad chậm thì chỉ việc chờ.
+  2. **Cần người dùng thì hỏi người dùng.** Update Center hiện thông báo nói rõ nguyên nhân, kèm một nút nếu làm được. Ví dụ PPA bị tắt thì có nút "Bật lại nguồn cập nhật CaramOS" (hỏi mật khẩu quản trị). Gói bị giữ thì chỉ rõ gói nào và cách gỡ giữ.
+  3. **Trong lúc chờ, máy vẫn chạy bình thường** ở trạng thái 1.x cuối cùng, và vẫn nhận cập nhật bảo mật của Ubuntu/Mint, vì đường này không cần PPA.
+  4. **Báo cáo cho biết bao nhiêu máy kẹt ở lý do nào.** Nếu nhiều máy kẹt, lúc đó anh quyết có làm bản sửa riêng hay không.
+
+## 8a. Các câu hỏi cũ (đã trả lời ở trên)
 
 - **Q1.** Máy Mint đang dùng cài CaramOS lên: tài khoản đã có trên máy có đổi sang giao diện CaramOS (panel, theme, Start menu) không? Hay giữ giao diện Mint, chỉ tài khoản mới mới có giao diện CaramOS?
 - **Q2.** Bản 1.6.0 (giao diện mặc định mới) chọn cách nào?

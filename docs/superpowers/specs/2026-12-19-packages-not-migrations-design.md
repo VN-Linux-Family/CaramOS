@@ -1,6 +1,6 @@
 # CaramOS as packages, not migrations: design
 
-Date: 2026-12-19. Status: draft for the owner's review. Review rounds 1 (technical claims against the code) and 2 (requirement coverage, consistency, real-world cases) are applied.
+Date: 2026-12-19. Status: owner's answers of 19/12 applied (section 8); ready for the phase 0+1 plan. Review rounds 1 (technical claims against the code) and 2 (requirement coverage, consistency, real-world cases) are applied.
 
 Research behind this document (kept next to it):
 - `2026-12-19-packages-research/inventory.md`: every CaramOS customisation today, 217 rows, classified.
@@ -141,7 +141,8 @@ Today 42 migrations write per-user state: panel layout, applet values, shortcuts
 - **Accounts that already exist** are only stamped at the handover (4.5), at the step that matches what their timestamp migrations already did, with the stamp file chowned to the user. The handover runs as root and never drains the per-user queue (`QUEUE_DIR`): `deferred.py` requires those entries to run as the user before the desktop starts. The runner drains that queue first at the user's next login, then runs its steps.
 - **Which accounts count as existing:** any account with CaramOS state, i.e. dconf/xfconf values or `login-actions.json` from `deferred.py`. Encrypted homes that are not mounted during the handover have `login-actions.json` outside the home folder, so they are not mistaken for new accounts.
 - **Sessions:** the runner works in X11 sessions of Cinnamon (incl. cinnamon2d) and Xfce, where `Xsession.d` runs. On a machine with both desktops installed, each account runs the steps of the desktop it logs into. Wayland sessions are out of scope for 1.x (CaramOS does not ship one).
-- **The new look:** the runner never switches an existing account to a new look, whether the ChromeOS-style 1.6.0 layout or any Looks pick. The owner decided on 15/12 that old machines are invited to the new look, not moved. The runner only fixes values, such as a broken panel item or a renamed launcher.
+- **Conversion mode:** on a converted Mint machine, the runner's first run in each existing account applies the full CaramOS look once (after the backup in 4.6), then stamps the account at the latest step.
+- **The new look on 1.x machines:** the runner never switches an existing CaramOS account to a new look, whether the ChromeOS-style 1.6.0 layout or any Looks pick. The owner decided on 15/12 that old machines are invited to the new look, not moved. The runner only fixes values, such as a broken panel item or a renamed launcher.
 - **Lab enforcement:** CaramOS has no dconf locks today (checked: no `locks/` in the repo). A `caramos-lab-policy` package with locks is a possible later addition, not part of this work.
 
 ### 4.4 Cinnamon code patches
@@ -198,7 +199,7 @@ This is the same rule as plugin-before-caramos-ota today.
 
 ### 4.6 Plain Mint machines (conversion)
 
-The conversion is one action, as the owner asked ("1 cái"): download and open one small `caramos-convert` package from the CaramOS site. It adds the PPA and its key, then installs `caramos-desktop-<edition>` for the running edition. Supported: every Mint 22.x (all on noble) and Mint 27 (resolute). Anything else (older Mint, LMDE, MATE) is refused with a clear message. The packages set the defaults and the identity, and caramos-ota works at once (4.1.2). Whether the CaramOS look is also applied to accounts that already exist is the owner's decision (open question Q1).
+The conversion is one action, as the owner asked ("1 cái"): download and open one small `caramos-convert` package from the CaramOS site. It adds the PPA and its key, then installs `caramos-desktop-<edition>` for the running edition. Supported: every Mint 22.x (all on noble) and Mint 27 (resolute). Anything else (older Mint, LMDE, MATE) is refused with a clear message. The packages set the defaults and the identity, and caramos-ota works at once (4.1.2). Accounts that already exist on the Mint machine also get the CaramOS look (owner, Q1: "có đổi chứ, cái chính là đổi mà"). Converting is the user's own choice, so this is not an overwritten choice in the sense of the anti-goals. Before switching, the conversion saves each account's Mint settings (`dconf dump /` and the Xfce channels) to `~/.local/share/caramos/before-caramos/`, so the old look can be restored (my call).
 
 **Removals (my call):**
 - CaramOS never uses `Conflicts` against a package that `mint-meta-<edition>` depends on.
@@ -278,7 +279,7 @@ The owner's five musts, plus what my analysis adds. Every item is a release gate
 | M1 | Releasing is easier: one path per change, fewer manual steps. | Release checklist before and after. A change lands in one place. A dry run of a fake release with the new script. |
 | M2 | Existing machines keep running normally. | VM matrix: clones of fresh installs of 1.0.12, 1.3.x, 1.5.2 and 1.5.4.x, Cinnamon and Xfce, some with user-customised settings. One is a UEFI dual-boot install with Windows. Each takes the handover. Golden-state diff before and after: system files, dconf/xfconf dump, panel screenshot, the boot menu. Only intended differences are allowed. mintupgrade, mintsources and Driver Manager still open and work afterwards. |
 | M3 | Updates work normally. | Same matrix through the real OTA path, unattended. On one run, cut the power mid-dpkg. No prompt, no half-configured package, and `caramos-ota` still updates afterwards. A second package release after the handover then lands normally through `OWN_APPS`. |
-| M4 | One install converts Mint 22 and Mint 27. | Fresh Mint 22.0, 22.3 and 27 VMs; a refusal test on an unsupported one. VMs cover Cinnamon and Xfce, one with other PPAs and user changes. After the install, the golden state equals a fresh CaramOS ISO install, minus the documented differences of Q1. `caramos-ota --check` succeeds. mintupgrade, mintsources and Driver Manager still open and work. |
+| M4 | One install converts Mint 22 and Mint 27. | Fresh Mint 22.0, 22.3 and 27 VMs; a refusal test on an unsupported one. VMs cover Cinnamon and Xfce, one with other PPAs and user changes. After the install, the golden state equals a fresh CaramOS ISO install, including accounts that existed before the conversion, and each of them has its backup of the Mint settings. `caramos-ota --check` succeeds. mintupgrade, mintsources and Driver Manager still open and work. |
 | M5 | The ISO builds. | CI ISO build from packages, both editions. Boot test (BIOS, and UEFI with Secure Boot), live session, offline install, first login, `caramos-ota --check`. The golden state equals the previous remaster-built ISO, except intended changes. |
 | A1 | Every old version reaches the latest by OTA. | Chains on VMs from 1.0.12 and 1.3.3 (the stuck-machine cases) to the handover version. |
 | A2 | A user's own choices survive. | Matrix VMs where the panel, wallpaper and theme were changed, a Looks pick was made (including one that happens to equal an old CaramOS default), and an app was removed, before the handover. Diff after: nothing the user chose is changed or reinstalled. |
@@ -303,7 +304,7 @@ The owner's five musts, plus what my analysis adds. Every item is a release gate
 
 Each phase ends with its gates green and a PR merged. Nothing changes on users' machines before phase 4, except the ordinary releases in phase 4 step 1.
 
-**Before phase 2:** the owner's answer to Q2 (1.6.0), because it decides what phase 2 builds.
+**Release mapping (owner, Q2):** 1.6.0 ships the old way, as migrations. The new structure ships to users in **1.7.0**, which is the handover release (H_handover). So phase 2 packages, the adoption tables and the old-default lists must include everything 1.6.0's migrations write.
 
 **Phase 0: checks (no product change)**
 1. In live sessions, confirm that on Cinnamon `XDG_DATA_DIRS` starts with `/usr/share/cinnamon`, and that `XDG_CONFIG_DIRS` picks up `/etc/xdg/xdg-cinnamon`. The Xfce side is already proven by `61caramos-xfce`.
@@ -360,7 +361,18 @@ Each phase ends with its gates green and a PR merged. Nothing changes on users' 
 - **Two series to build and test** roughly doubles CI time for packages. ISO builds stay one per edition.
 - **The scope is large and runs for weeks.** During that time 1.x fixes still go out as migrations. The phases keep every step shippable.
 
-## 8. Open questions for the owner
+## 8. Owner's decisions (19/12)
+
+- **Q1 → yes.** Existing accounts on a converted Mint machine get the CaramOS look (4.3, 4.6), with a backup of their Mint settings.
+- **Q2 → the old way for 1.6.0.** The new structure comes in 1.7.0 (section 6).
+- **Q3 → yes.** The daily report gains the handover state, and the `stats.conf` text changes to match (A13).
+- **Q4 → my proposal, the owner asked for it** ("theo bạn thì sao"); it stands unless the owner objects. Timestamp migrations stop for everyone with 1.7.0. Machines that cannot hand over are not left alone and do not keep a 1.x migration channel:
+  1. **Fix what the machine can fix itself**, then retry: disk short → clean the apt cache and old kernels as Update Center's cleanup already does; apt busy or Launchpad late → just retry (pending).
+  2. **Ask the person when only they can fix it**, with a notice in the Update Center that names the cause and offers one button where possible: PPA source disabled → "Bật lại nguồn cập nhật CaramOS" (admin password); a held package → explains which one and how to release it.
+  3. **Until then the machine keeps working** on its last 1.x state, and still gets Ubuntu and Mint updates (security included) through the system updates, which do not need the PPA.
+  4. The reports (A13) show how many machines sit in each reason. If a large group stays stuck, the owner decides then whether a special fix is worth it.
+
+## 8a. Former open questions (answered above)
 
 - **Q1.** When a plain Mint machine installs CaramOS, should the accounts that already exist get the CaramOS look (panel, theme, Start menu)? Or only the defaults, so that existing users keep their Mint look and only new accounts get CaramOS's?
 - **Q2.** 1.6.0 (the new default look) is planned on today's structure. Build its new defaults directly as packages (this delays 1.6.0 until phase 2)? Or ship 1.6.0 first as migrations and move it over in phase 4?

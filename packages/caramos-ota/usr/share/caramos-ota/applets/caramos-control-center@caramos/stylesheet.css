@@ -409,6 +409,11 @@
   spacing: 4px;
 }
 
+/* The inline list scrolls when the screen has no room left for it (max-height set by the applet). */
+.caramos-cc-inline-scroll {
+  padding: 0;
+}
+
 .caramos-cc-inline-list {
   width: 252px;
   max-width: 252px;

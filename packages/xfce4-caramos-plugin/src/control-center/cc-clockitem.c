@@ -132,6 +132,13 @@ cc_clock_item_follow_settings (GtkWidget *box, const char *property_base)
   cc_clock_follow_settings (CC_CLOCK (clock_item (box)->clock), property_base);
 }
 
+void
+cc_clock_item_set_orientation (GtkWidget *box, GtkOrientation orientation)
+{
+  gtk_orientable_set_orientation (GTK_ORIENTABLE (box), orientation);
+  cc_clock_set_orientation (CC_CLOCK (clock_item (box)->clock), orientation);
+}
+
 GtkWidget *
 cc_clock_item_clock (GtkWidget *box)
 {

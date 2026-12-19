@@ -37,6 +37,13 @@ const WIFI_LIST_LIMIT = 7;
 const BT_LIST_LIMIT = 5;
 // BlueZ emits bursts of PropertiesChanged while discovering; coalesce list rebuilds.
 const BT_LIST_REFRESH_MS = 250;
+// The open Wi-Fi list is rebuilt at most this often, and only when what it shows changed: NetworkManager reports
+// every access point's strength while it scans, and each rebuild froze the shell and took the row under the pointer.
+const WIFI_LIST_REFRESH_MS = 500;
+// An inline panel's list scrolls when the screen has less room than this for it, and never gets less than this.
+const INLINE_LIST_MIN_ROOM = 160;
+// The inline card's padding and spacing round its head and its list.
+const INLINE_CARD_CHROME = 40;
 const VPN_LIST_LIMIT = 7;
 const NIGHT_LIGHT_SCHEMA = 'org.cinnamon.settings-daemon.plugins.color';
 const NIGHT_LIGHT_KEY = 'night-light-enabled';
@@ -2488,6 +2495,8 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
         this._bluetoothSignalId = 0;
         this._bluetoothRefreshId = 0;
         this._bluetoothRenderSignature = '';
+        this._wifiRefreshId = 0;
+        this._wifiRenderSignature = '';
         this._inlineCloseButton = null;
         this._bluezBackend = new BluezBackend(state => this._onBluezStateChanged(state));
         this._bluezState = this._bluezBackend.snapshot();
@@ -2895,6 +2904,7 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
         if (this._brightnessApplyId) Mainloop.source_remove(this._brightnessApplyId);
         if (this._brightnessSyncId) Mainloop.source_remove(this._brightnessSyncId);
         if (this._bluetoothRefreshId) Mainloop.source_remove(this._bluetoothRefreshId);
+        if (this._wifiRefreshId) Mainloop.source_remove(this._wifiRefreshId);
         if (this._wallpaperModeId) Mainloop.source_remove(this._wallpaperModeId);
         Object.keys(this._audioDeviceRefreshIds).forEach(type => {
             if (this._audioDeviceRefreshIds[type]) Mainloop.source_remove(this._audioDeviceRefreshIds[type]);
@@ -2914,6 +2924,7 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
         this._brightnessPending = null;
         this._brightnessInFlight = false;
         this._bluetoothRefreshId = 0;
+        this._wifiRefreshId = 0;
         this._wallpaperModeId = 0;
         this._inlineCloseButton = null;
         this._menuAlignId = 0;
@@ -3454,6 +3465,11 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
             Mainloop.source_remove(this._bluetoothRefreshId);
             this._bluetoothRefreshId = 0;
         }
+        this._wifiRenderSignature = '';
+        if (this._wifiRefreshId) {
+            Mainloop.source_remove(this._wifiRefreshId);
+            this._wifiRefreshId = 0;
+        }
     }
 
     _updateThemeClassesOnce() {
@@ -3476,6 +3492,9 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
         this._inlineAnimationGeneration++;
         this._expandedPanel.remove_all_transitions();
         this._expandedPanel.destroy_all_children();
+        this._expandedPanel.hide();
+        // The popup's height without any panel: what is left of the screen is the panel's.
+        const [, popupHeight] = this.menu.actor.get_preferred_height(-1);
         this._expandedKind = kind;
 
         const card = new St.BoxLayout({ vertical: true, style_class: 'caramos-cc-inline-card', x_expand: true });
@@ -3505,7 +3524,17 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
         card.add_child(head);
 
         const body = new St.BoxLayout({ vertical: true, style_class: 'caramos-cc-inline-body', x_expand: true });
-        card.add_child(body);
+        // A long list scrolls inside the card, so the popup never grows past the screen (the Wi-Fi panel
+        // made it 1112 px tall on a 1080 px screen, owner 19/12).
+        const scroll = new St.ScrollView({
+            style_class: 'caramos-cc-inline-scroll',
+            hscrollbar_policy: St.PolicyType.NEVER,
+            vscrollbar_policy: St.PolicyType.AUTOMATIC,
+            overlay_scrollbars: true,
+            x_expand: true,
+        });
+        scroll.add_actor(body);
+        card.add_child(scroll);
         this._expandedBody = body;
         this._expandedPanel.add_child(card);
 
@@ -3522,11 +3551,13 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
 
         this._anchorRow = anchorRow;
         fillFn(body);
+        scroll.style = `max-height: ${this._inlineListRoom(popupHeight, head)}px;`;
 
         // Entrance animation: fade + slight slide down.
         this._expandedPanel.opacity = 0;
         this._expandedPanel.set_translation(0, -6, 0);
         this._expandedPanel.show();
+        this._positionMenuSurface();   // at once, not when a later list change moves it
         this._applyMotion(this._expandedPanel, {
             opacity: 255,
             translation_y: 0,
@@ -3541,6 +3572,22 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
                 this._focusFirstControl(body);
             }
         });
+    }
+
+    // The height an inline panel's list may take: the work area of the popup's monitor less the popup's own
+    // height, its edge margins and the panel's head.
+    _inlineListRoom(popupHeight, head) {
+        let areaHeight = global.screen_height;
+        try {
+            const monitor = (Main.layoutManager.findMonitorForActor && Main.layoutManager.findMonitorForActor(this.actor))
+                || Main.layoutManager.primaryMonitor;
+            areaHeight = global.workspace_manager.get_active_workspace().get_work_area_for_monitor(monitor.index).height;
+        } catch (e) {
+            global.logError(e);
+        }
+        const [, headHeight] = head.get_preferred_height(-1);
+        return Math.max(INLINE_LIST_MIN_ROOM,
+            Math.floor(areaHeight - 2 * POPUP_EDGE_MARGIN - popupHeight - headHeight - INLINE_CARD_CHROME));
     }
 
     _applyDim(dim) {
@@ -4658,7 +4705,7 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
             !!(state.available && state.hardwareEnabled && renderedEnabled),
             pending || state.scanning
         );
-        if (this._expandedKind === 'wifi' && this._expandedBody) this._fillWifiList(this._expandedBody);
+        if (this._expandedKind === 'wifi' && this._expandedBody) this._scheduleWifiListRefresh();
     }
 
     _onBluezStateChanged(state) {
@@ -5007,11 +5054,35 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
         }, this._connectionsRow);
     }
 
+    // What the open Wi-Fi list draws: a change in anything else (a strength within the same bars) leaves it as it is.
+    _wifiListSignature() {
+        const state = this._wifiBackend ? this._wifiBackend.snapshot() : null;
+        if (!state || !state.available) return 'unavailable';
+        return JSON.stringify([
+            !!state.hardwareEnabled,
+            !!state.enabled,
+            state.networks.length ? false : !!state.scanning,
+            state.networks.slice(0, WIFI_LIST_LIMIT).map(network => [
+                network.ssid, wifiSignalIcon(network.strength, network.secure), !!network.active]),
+        ]);
+    }
+
+    _scheduleWifiListRefresh() {
+        if (this._wifiRefreshId) return;
+        this._wifiRefreshId = Mainloop.timeout_add(WIFI_LIST_REFRESH_MS, () => {
+            this._wifiRefreshId = 0;
+            if (this._removed || this._expandedKind !== 'wifi' || !this._expandedBody) return false;
+            if (this._wifiListSignature() !== this._wifiRenderSignature) this._fillWifiList(this._expandedBody);
+            return false;
+        });
+    }
+
     _fillWifiList(body) {
         body = body || this._expandedBody;
         if (!body) return;
         const restoreFocus = this._parkInlineFocus(body);
         body.destroy_all_children();
+        this._wifiRenderSignature = this._wifiListSignature();
 
         const state = this._wifiBackend ? this._wifiBackend.snapshot() : null;
         const list = new St.BoxLayout({ vertical: true, style_class: 'caramos-cc-inline-list' });

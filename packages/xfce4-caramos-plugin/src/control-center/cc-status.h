@@ -140,6 +140,13 @@ typedef enum
 void cc_clock_texts (GDateTime *now, const char *format, CcClockLunar lunar, const char *language,
                      const char *time_language, char **time, char **lunar_text, gboolean *mark);
 
+/* The clock's format on a taskbar down the side of the screen, no line wider than the bar: each word of FORMAT's time
+ * on its own line ("%-I:%M %p": "%-I:%M%n%p"), the day and month under it when FORMAT shows a date ("%a %d/%m  %H:%M":
+ * "%H:%M%n%d/%m"), as CaramOS Looks' vertical_clock for Cinnamon. A format without a time stays as it is ("%d/%m"),
+ * as does one already in lines. No format (NULL, empty, not a clock-format): "%H:%M%n%d/%m", in place of
+ * cc_time_label's one long line. Free with g_free. */
+char *cc_clock_vertical_format (const char *format);
+
 /* What the battery part of the button shows. */
 typedef struct
 {

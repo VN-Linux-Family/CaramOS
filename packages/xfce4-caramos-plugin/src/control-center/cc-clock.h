@@ -46,6 +46,12 @@ void cc_clock_set_tick_handler (CcClock *clock, CcClockTicked on_tick, gpointer 
 /* Sets the text and tooltip for now (done by itself every minute and after the computer wakes up). */
 void cc_clock_update (CcClock *clock);
 
+/* The panel's orientation (xfce_panel_plugin_get_mode: vertical or deskbar is GTK_ORIENTATION_VERTICAL). On a
+ * taskbar down the side of the screen ("Thanh dọc Unity") the clock is the time over the date
+ * (cc_clock_vertical_format), the date pill's lunar date under the date, and the lunar date of clock-lunar under the
+ * time: one line was wider than the bar. The class caramos-cc-vertical is on the button meanwhile. */
+void cc_clock_set_orientation (CcClock *clock, GtkOrientation orientation);
+
 /* While the calendar is open the clock keeps its round patch (#clock-button:checked in panel-islands.css) and has no
  * tooltip. */
 void cc_clock_set_open (CcClock *clock, gboolean open);

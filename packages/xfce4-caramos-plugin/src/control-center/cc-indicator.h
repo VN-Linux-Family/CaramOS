@@ -50,6 +50,11 @@ void cc_indicator_follow_settings (CcIndicator *indicator, const char *property_
  * counts them. */
 void cc_indicator_set_open_cards (CcIndicator *indicator, gboolean popup, gboolean calendar);
 
+/* The panel's orientation (vertical or deskbar mode is GTK_ORIENTATION_VERTICAL). On a taskbar down the side of the
+ * screen ("Thanh dọc Unity") the time and the icons stand one under another, inside the bar's width: in a row they
+ * were wider than the bar. The class caramos-cc-vertical is on the button meanwhile. */
+void cc_indicator_set_orientation (CcIndicator *indicator, GtkOrientation orientation);
+
 /* The button's rectangle on the screen; FALSE while it has no window. */
 gboolean cc_indicator_anchor (CcIndicator *indicator, GdkRectangle *rect);
 

@@ -27,6 +27,9 @@ GtkWidget *cc_clock_item_new (void);
 /* Follows the clock settings under PROPERTY_BASE ("/plugins/plugin-<id>"), as cc_clock_follow_settings. Once only. */
 void cc_clock_item_follow_settings (GtkWidget *item, const char *property_base);
 
+/* The panel's orientation, as cc_clock_set_orientation: the time over the date on a taskbar down the side. */
+void cc_clock_item_set_orientation (GtkWidget *item, GtkOrientation orientation);
+
 /* The clock button and its calendar (NULL until the first click), for the tests. */
 GtkWidget *cc_clock_item_clock (GtkWidget *item);
 GtkWidget *cc_clock_item_calendar (GtkWidget *item);

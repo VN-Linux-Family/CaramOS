@@ -369,13 +369,17 @@ static void
 test_date_pill (void)
 {
   GDateTime *now = g_date_time_new_local (2026, 12, 16, 9, 41, 0);
-  char *text = cc_look_date_pill_markup (now, "vi_VN");
+  char *text = cc_look_date_pill_markup (now, "vi_VN", FALSE);
 
   /* 16/12/2026 is the 8th of the 11th lunar month. */
   g_assert_cmpstr (text, ==, "16/12  <span weight=\"normal\" alpha=\"62%\">8/11 âm</span>");
   g_free (text);
-  text = cc_look_date_pill_markup (now, "en_US");
+  text = cc_look_date_pill_markup (now, "en_US", FALSE);
   g_assert_cmpstr (text, ==, "16/12  <span weight=\"normal\" alpha=\"62%\">8/11</span>");
+  g_free (text);
+  /* On a bar down the side the lunar date goes under the date, without "âm" (Cinnamon's date pill does the same). */
+  text = cc_look_date_pill_markup (now, "vi_VN", TRUE);
+  g_assert_cmpstr (text, ==, "16/12\n<span weight=\"normal\" alpha=\"62%\">8/11</span>");
   g_free (text);
   g_date_time_unref (now);
 
@@ -386,7 +390,7 @@ test_date_pill (void)
       char *expected;
 
       now = g_date_time_new_local (2027, 1, day, 12, 0, 0);
-      text = cc_look_date_pill_markup (now, "vi");
+      text = cc_look_date_pill_markup (now, "vi", FALSE);
       if (lunar.day == 1 || lunar.day == 15)
         expected = g_strdup_printf ("%d/1  <span weight=\"normal\" foreground=\"#e8930c\">%d/%d âm</span>", day,
                                     lunar.day, lunar.month);

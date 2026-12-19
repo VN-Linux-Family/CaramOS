@@ -179,10 +179,13 @@ ITEMS = {
 # Without one of them the desktop is broken, not changed by hand.
 ESSENTIAL = (ITEMS["start"][0], ITEMS["tasks"][0])
 SHADOWS = {"soft": ([30, -1, 0, 12, 110], [20, -1, 0, 8, 60]), "medium": ([24, -1, 0, 8, 90], [16, -1, 0, 4, 50])}
-DESKTOP_LABELS = {
-    "light": ".nemo-desktop.nemo-canvas-item {\n  color: #1d1d1f;\n  text-shadow: 0 1px 1px rgba(255, 255, 255, 0.45);\n}\n",
-    "dark": ".nemo-desktop.nemo-canvas-item {\n  color: #ffffff;\n  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);\n}\n",
-}
+# Owner 19/12 ("làm như macOS"): white names with a dark shadow over any picture, as macOS draws them; a picked one in a
+# rounded box of the accent colour. Both tones keep their key: wallpaper_tone still picks one, they read the same.
+MACOS_LABELS = (".nemo-desktop.nemo-canvas-item {\n  color: #ffffff;\n"
+                "  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9), 0 0 6px rgba(0, 0, 0, 0.55);\n}\n"
+                ".nemo-desktop.nemo-canvas-item:selected {\n  background-color: @theme_selected_bg_color;\n"
+                "  color: #ffffff;\n  text-shadow: none;\n  border-radius: 6px;\n}\n")
+DESKTOP_LABELS = {"light": MACOS_LABELS, "dark": MACOS_LABELS}
 # Mean relative luminance of the wallpaper's left third, where the desktop's icons sit: below it the labels are white.
 # Light wallpapers measure 0.5-0.8 there and dark ones 0.01-0.11.
 LABELS_DARK_BELOW = 0.25
@@ -1228,17 +1231,17 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
 # The names under the desktop's icons (xfdesktop), as DESKTOP_LABELS for Nemo's desktop on Cinnamon. xfdesktop 4.18
 # styles its icons itself only while the theme never names XfdesktopIconView: these are all of its own rules (as
 # CaramOS's panel-islands.css has them), with the names' colour for the wallpaper.
-XFCE_LABEL_COLOURS = {"light": {"fg": "#1d1d1f", "shadow": "0 1px 1px rgba(255, 255, 255, 0.45)"},
-                      "dark": {"fg": "#ffffff", "shadow": "0 1px 2px rgba(0, 0, 0, 0.85), 0 0 3px rgba(0, 0, 0, 0.6)"}}
+XFCE_LABEL_COLOURS = {tone: {"fg": "#ffffff", "shadow": "0 1px 2px rgba(0, 0, 0, 0.9), 0 0 6px rgba(0, 0, 0, 0.55)"}
+                      for tone in ("light", "dark")}  # white on any picture, as DESKTOP_LABELS (owner 19/12)
 XFCE_DESKTOP_LABELS = """/* ===== The desktop's labels ===== */
 XfdesktopIconView.view {{
   background: transparent;
   color: @theme_selected_fg_color;
-  border-radius: 3px;
+  border-radius: 6px;
 }}
 
 XfdesktopIconView.view:active {{
-  background: alpha(@theme_selected_bg_color, 0.5);
+  background: @theme_selected_bg_color;
   text-shadow: 0 1px 1px black;
 }}
 
@@ -4465,11 +4468,13 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
         if not restore and look.get("icons"):
             apply.mac_app_tiles(look["icons"])
             apply.mac_solid_tray()
+            apply.round_app_icons()
             look["icons"] = xfce_tray_icons(mods, shown, look["icons"])
     elif not restore:
         look = build_look(mods, shown, variant, orig, pins)
         apply.mac_app_tiles(look.get("icons") or "")
         apply.mac_solid_tray()
+        apply.round_app_icons()
         spin = look.pop("spin")  # the Start logo turns on hover: the extension reads SPIN
         summary = look.pop("notify-summary", None)  # the extension reads NOTIFY_SUMMARY
         titleless = look.pop("titleless", False)  # the extension and the app name read TITLELESS
@@ -4560,6 +4565,7 @@ def refresh():
         for theme in apply.MAC_SETS:  # CaramOS's apps added since, or an update before the tiles were made
             apply.mac_app_tiles(theme)
         apply.mac_solid_tray()
+        apply.round_app_icons()  # an app's icon updated since
         try:
             a = json.loads(ACTIVE.read_text(encoding="utf-8"))
         except (OSError, ValueError):

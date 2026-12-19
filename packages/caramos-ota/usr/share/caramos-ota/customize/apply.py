@@ -1970,6 +1970,47 @@ def mac_app_tiles(theme):
     return made
 
 
+# Owner (19/12): "bộ icon của mình làm luôn bộ tròn": CaramOS's own sets (Tela-circle) draw every app as a circle, so
+# CaramOS's apps there are their own picture cut to the circle inside the tile (474 of 512 px, make.py's TILE).
+SYSTEM_ICONS = pathlib.Path("/usr/share/icons")
+ROUND_SETS = ("Tela-circle", "Tela-circle-light", "Tela-circle-dark")
+ROUND_ICON = """<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="512" height="512">
+<!-- CaramOS Looks: a CaramOS app in a round set (apply.round_app_icons) -->
+<defs><clipPath id="c"><circle cx="256" cy="256" r="237"/></clipPath></defs>
+<image width="512" height="512" clip-path="url(#c)" xlink:href="data:{mime};base64,{data}"/>
+</svg>
+"""
+
+
+def round_app_icons():
+    """CaramOS's own app icons, round, in the account's copy of each Tela-circle set on the computer (owner, 19/12).
+    Made again when the app's icon is newer than the round one. The names made."""
+    import base64
+    sets = [t for t in ROUND_SETS if (SYSTEM_ICONS / t).is_dir()]
+    if not sets:
+        return []
+    made = set()
+    for name, path in caramos_app_icons().items():
+        try:
+            when = path.stat().st_mtime
+            data = None
+            for theme in sets:
+                target = USER_ICONS / theme / "scalable/apps" / f"{name}.svg"
+                if target.exists() and target.stat().st_mtime >= when:
+                    continue
+                if data is None:
+                    data = base64.b64encode(path.read_bytes()).decode()
+                target.parent.mkdir(parents=True, exist_ok=True)
+                mime = "image/svg+xml" if path.suffix == ".svg" else "image/png"
+                target.write_text(ROUND_ICON.format(mime=mime, data=data), encoding="utf-8")
+                made.add(name)
+        except OSError:
+            continue
+    if made and LIVE:
+        icons_reload("Tela-circle")
+    return sorted(made)
+
+
 # The tray's icons (the Control Center's Wi-Fi, sound, battery, Bluetooth, the microphone, Feedback & Help's question
 # mark, the printers): MacTahoe draws them as thin outlines (mac_solid_tray).
 TRAY_SYMBOLS = ("network-", "nm-", "audio-volume", "audio-input", "microphone-", "battery", "bluetooth",
@@ -2022,12 +2063,13 @@ def mac_solid_tray():
     return moved
 
 
-def icons_reload():
+def icons_reload(family="mactahoe"):
     """Cinnamon keeps the icons it drew while its icon set's name stays: the set named away and back, so the moved
-    ones are looked up again (mac_solid_tray, once per account). Nothing off Cinnamon."""
+    ones are looked up again (mac_solid_tray, round_app_icons: once per account). Only when the set in use is of the
+    family. Nothing off Cinnamon."""
     key = ["org.cinnamon.desktop.interface", "icon-theme"]
     now = subprocess.run(["gsettings", "get", *key], capture_output=True, text=True, check=False)
-    if now.returncode != 0 or "mactahoe" not in now.stdout:
+    if now.returncode != 0 or family not in now.stdout:
         return
     subprocess.run(["gsettings", "set", *key, "hicolor"], check=False)
     subprocess.run(["gsettings", "set", *key, now.stdout.strip().strip("'")], check=False)

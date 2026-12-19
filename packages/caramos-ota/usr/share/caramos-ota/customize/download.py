@@ -168,7 +168,8 @@ def cached_manifest():
 def to_download(keys, sets, system=False):
     """Bytes to download for keys and what they need that are not here yet; None when the manifest lacks one."""
     try:
-        return sum(sets[k]["size"] for k in closure(sets, keys) if not here(k, system))
+        # A set already here needs nothing from the release (CaramOS's own PACKAGED ones are never in it).
+        return sum(sets[k]["size"] for k in closure(sets, [k for k in keys if not here(k, system)]) if not here(k, system))
     except DownloadError:
         return None
 
@@ -358,7 +359,7 @@ def ensure(keys, progress=None, system=False):
     if all(here(k, system) for k in keys):
         return []
     sets = manifest()["sets"]
-    todo = [k for k in closure(sets, keys) if not here(k, system)]
+    todo = [k for k in closure(sets, [k for k in keys if not here(k, system)]) if not here(k, system)]
     total = sum(sets[k]["size"] for k in todo)
     done = 0
     for k in todo:

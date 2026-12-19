@@ -39,18 +39,25 @@
       "apps_color": "none",
       "apps_radius": 12,
       "apps_active_color": "#d8e3db",
-      "apps_mark_color": "#f9a825"
+      "apps_mark_color": "#f9a825",
+      "bar_transparency": 65,
+      "tray_split": "groups",
+      "float": 4,
+      "bar_radius": 24
     },
     "topbar": {
       "use": "none"
     },
     "start-button": {
       "use": "khe",
-      "icon": "khe-circle",
+      "icon": "khe-spin",
       "size": 36
     },
     "start-menu": {
-      "use": "launcher"
+      "use": "launcher",
+      "transparency": 30,
+      "flat": true,
+      "view": "grid"
     },
     "control-center": {
       "use": "quick"

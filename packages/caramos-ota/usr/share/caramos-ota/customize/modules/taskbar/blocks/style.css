@@ -29,7 +29,7 @@
    off the edges and the icons inside it. */
 #panel.panel-@POS@ {
   border: @float@px solid transparent;
-  border-image: url("file://@ASSETS@/strip.svg") @{ float + max(bar_radius, 2) }@ @{ float + max(bar_radius, 2) }@ @{ float + max(bar_radius, 2) }@ @{ float + max(bar_radius, 2) }@;
+  border-image: url("file://@ASSETS@/strip.svg") @{ float + max(BAR_R, 2) }@ @{ float + max(BAR_R, 2) }@ @{ float + max(BAR_R, 2) }@ @{ float + max(BAR_R, 2) }@;
 }
 /*@end@*/
 /*@if not joined and float and not VERT@*/
@@ -45,10 +45,10 @@
 #panel.panel-@POS@ {
   background-color: @{ rgba(BAR, BALPHA) }@;
 /*@if POS == 'bottom'@*/
-  border-radius: @bar_radius@px;  /* all four (owner 18/12: the corners at the screen's edge too) */
+  border-radius: @BAR_R@px;  /* all four (owner 18/12: the corners at the screen's edge too) */
 /*@end@*/
 /*@if POS == 'top'@*/
-  border-radius: @bar_radius@px;
+  border-radius: @BAR_R@px;
 /*@end@*/
 /*@if BLINE != 'none' and POS == 'bottom'@*/
   border-top: 1px solid @BLINE@;

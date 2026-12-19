@@ -64,6 +64,18 @@
   color: @fg@;
   font-weight: normal;
 }
+/* Owner (19/12): the words at the right (the date, the time) as heavy as the solid icons and the battery's per cent
+   beside them, not thinner. */
+.panel-top .panelRight .applet-label,
+.panel-top .caramos-cc-panel-time,
+.panel-top .caramos-cc-panel-battery {
+  font-weight: bold;
+}
+/* Owner (19/12): "khoảng cách không đều". Every icon and word at the right stands 16 px from the next, as two applet
+   boxes' padding (8 + 8) puts them: the Control Center's own icons too (8 px in its stylesheet). */
+.panel-top .caramos-cc-indicator {
+  spacing: 16px;
+}
 .panel-top .applet-box {
   border-radius: 6px;
   padding: 0 8px;

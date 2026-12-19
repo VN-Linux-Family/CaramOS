@@ -1570,6 +1570,9 @@ def blocks_env(o, lay, palette, vars_, variant):
     return {"POS": o["position"], "VERT": vert, "H": h, "T": int(o["apps_icon"]) + 2 * int(o["pad"]) - 9,
             "BAR": bar, "BALPHA": round(balpha, 3), "BLINE": block_line(o, "bar", palette, balpha),
             "STRIP": bool(o["joined"] and not vert and (int(o["float"]) or o["bar_glass"] != "none")),
+            # "Bo góc" of the whole bar, at most half its height: more cut strip.svg's nine parts across each other, a
+            # second band along the bar (owner 19/12: "có 1 thanh dài ngoằng" at 32 px on a 48 px bar)
+            "BAR_R": min(int(o["bar_radius"]), h // 2),
             "APPS_INK": ink_on(apps_ref, o["fg"], palette, variant), "APPS_REF": apps_ref or tone,
             "TRAY_REF": tray_ref or tone, "TRAY_ZONE": "panel" + tray_zone.capitalize(),
             "TRAY_R": corners(o["tray_radius"]),

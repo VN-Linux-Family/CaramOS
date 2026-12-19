@@ -252,6 +252,11 @@ function hookStart() {
             actor.connect('destroy', () => { hooks = hooks.filter(h => h[0] !== actor); hookLater(); }),
         ];
         hooks.push([actor, ids]);
+        // Owner (19/12): the Super key turns the star fruit too, as a click does (the menu opens without a click).
+        const menu = applet.menu;
+        if (menu && menu.connect) {
+            hooks.push([menu, [menu.connect('open-state-changed', (m, open) => { if (open) spin(applet); })]]);
+        }
     }
     if (running.length) {
         hookTries = 0;

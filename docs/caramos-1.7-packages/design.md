@@ -381,7 +381,7 @@ The owner's five musts, plus what my analysis adds. Every item is a release gate
 
 ## 6. Phases
 
-Each phase ends with its gates green and a PR merged into `caramos-1.7-packages`. Nothing reaches users' machines before 1.7.0: test builds go to the test PPA only (4.9), and 1.6.x keeps shipping from `main` the old way.
+Each phase ends with its gates green and a PR merged into `caramos-1.7-packages`. Nothing reaches users' machines before 1.7.0: test builds go to the test PPA only (4.9), and 1.6.x keeps shipping from `main` the old way. Changed (owner decision 20/12): until 1.7.0, `caramos-desktop` test builds go to the main PPA instead (C2, section 8); no machine has that package, so they still reach no one.
 
 **Release mapping (owner, Q2 on 19/12, release order on 20/12):**
 - **1.6.0** ships the old way, as migrations.
@@ -405,13 +405,13 @@ So the phase 2 packages, the adoption tables and the old-default lists must incl
 2. Build the golden-state capture and diff tool.
 3. Read the field's version spread from the daily-active data, to size A1.
 4. For every file the packages will take over, divert or delete, record its owner and conffile status on both editions' ISOs. Done for the identity files on the 1.5.4 Xfce ISO (4.1.1). Every path, on both 1.5.4 ISOs: [research/file-owners.md](research/file-owners.md).
-5. The owner creates the test PPA `ppa:vietnamlinuxfamily/caram-os-test` on Launchpad (owner's task, 20/12). Uploads to it are signed with the same key as today.
+5. The owner creates the test PPA `ppa:vietnamlinuxfamily/caram-os-test` on Launchpad (owner's task, 20/12). Uploads to it are signed with the same key as today. Changed (owner decision 20/12): not created in phase 0; it is needed before the first caramos-ota test build (C2, section 8).
 
 **Phase 1: package skeleton and CI**
 1. The `caramos-desktop` source with the binaries in 4.1, at first nearly empty. Until H_seed exists (phase 2), the metas depend on `caramos-ota` without a floor, so the first upload installs on a test VM.
 2. The versioning script, lintian, the fakeroot harness, the Launchpad-like build for noble, the patch-applies check. Today's `launchpad-like-build.sh` builds only caramos-ota and has network: it gets a package argument and runs without network.
 3. `pr-checks.yml` also runs for pull requests into `caramos-1.7-packages`.
-4. The first upload of `caramos-desktop` to the test PPA.
+4. The first upload of `caramos-desktop` to the test PPA. Changed (owner decision 20/12): as a `~test` build to the main PPA (C2, section 8).
 
 **Phase 2: fill the packages**
 1. Area by area (branding, Xfce, Cinnamon, common), move into packages:

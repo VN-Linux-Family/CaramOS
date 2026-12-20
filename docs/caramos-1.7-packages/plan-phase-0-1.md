@@ -158,7 +158,7 @@ Danh sách gói của từng bản (thiết kế 4.1.3) chưa làm ở đây. Vi
   Then point design 6, phase 0, item 4 at this file: in `design.md` replace "The full adoption list and the Cinnamon ISO remain." and in `design.vi.md` replace ", còn danh sách đầy đủ và ISO Cinnamon".
 - [ ] **Step 8: Commit and open the PR.** `git commit -m "[docs] 1.7 phase 0: owners of every file the packages take over"`.
 
-### Task 4: Test PPA and phase 0 sign-off
+### Task 4: Test PPA and phase 0 sign-off (changed 20/12, owner: no test PPA, main PPA check)
 
 **Files:**
 - Create: `docs/caramos-1.7-packages/qa-runs/phase-0.md`
@@ -334,7 +334,7 @@ Danh sách gói của từng bản (thiết kế 4.1.3) chưa làm ở đây. Vi
 - [ ] **Step 5: CI job `qa-tools`** in `pr-checks.yml`: install `python3-pil`, run every test in `tools/qa/tests` (those of Tasks 1, 3 and 9) with the `PYTHONPATH` above, then run the CLI. The CLI needs the network, which is fine outside the Launchpad-like build.
 - [ ] **Step 6: Commit and open the PR** (`[build] CI checks every Cinnamon patch against Mint's newest Cinnamon (CIN-01)`); merge when green. In phase 2 the patches move into `caramos-settings-cinnamon` as patch files (design 4.4), and this check switches to them.
 
-### Task 10: Upload to the test PPA (PKG-08)
+### Task 10: Upload to the test PPA (PKG-08) (changed 20/12, owner: `caramos-desktop` `~test` builds to the main PPA)
 
 **Files:**
 - Modify: `packages/caramos-desktop/Makefile` (target `upload-test`)

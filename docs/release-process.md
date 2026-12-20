@@ -210,7 +210,7 @@ Anh quyết ngày 20/12: chưa tạo PPA thử. Tới 1.7.0, bản thử của `
 8. **Kiểm trên VM có PPA thử.**
    - VM cài từ bản mới nhất, thêm PPA thử làm nguồn thứ hai, rồi cài hoặc nâng các gói. Bản thử `caramos-desktop` trên PPA chính thì không cần thêm nguồn: VM đã đọc PPA chính.
    - Lệnh trong VM chạy bằng file script copy vào (`packages/caramos-ota/tools/vm-dev.sh run <script>`), không gõ qua ssh.
-   - TC-PKG-08 (qa.md) mong đợi: Launchpad dựng xong, gói Published, cài được trên VM có thêm PPA thử.
+   - TC-PKG-08 (qa.md) mong đợi: Launchpad dựng xong, gói Published, cài được trên VM. Tới 1.7.0 đó là bản thử `caramos-desktop` trên PPA chính (anh quyết 20/12).
    - Lần cài đầu, theo [plan-phase-0-1.md](caramos-1.7-packages/plan-phase-0-1.md) (Task 10, Step 7), kiểm thêm: các gói ở bản `~test<n>`, `dpkg --audit` không báo gì, `caramos-ota --check` vẫn chạy được.
    - Và kiểm chính thay đổi ở bước 1 đã có trên VM.
 
@@ -267,4 +267,4 @@ Anh quyết ngày 20/12: chưa tạo PPA thử. Tới 1.7.0, bản thử của `
 - Hai bên đếm theo cùng một cách, ghi ở đầu tài liệu ("Cách đếm bước").
 - Từ 1.7.0 tới khi bàn giao đạt 100%, mỗi thay đổi còn phải viết thêm một migration.
 
-Thời gian đo được ở lần chạy thử một bản phát hành giả (M1 mục 4) sẽ được thêm sau, khi đã có PPA thử.
+Thời gian đo được ở lần chạy thử một bản phát hành giả (M1 mục 4) sẽ được thêm sau lần đầu tải bản thử `caramos-desktop` lên PPA chính (anh quyết 20/12: chưa tạo PPA thử).

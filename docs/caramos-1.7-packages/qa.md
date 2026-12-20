@@ -1,6 +1,6 @@
 # CaramOS thành gói .deb: tiêu chí nghiệm thu và bộ test QA
 
-Ngày 19/12/2026, cập nhật 20/12 sau vòng soát 4, lần soát lại sau đó (phần G của bài vòng 4) và các quyết định của anh ngày 20/12: 1.7.0 chỉ làm cho noble; 1.7.0 gộp nhánh, còn bàn giao máy 1.x ra ở bản 1.7.0.n; mọi bản dựng lên PPA thử trước. Các test của Mint 27 đã chuyển sang nhánh `caramos-2.0` (cuối mục 6). Đi kèm bản thiết kế `design.md` (bản tiếng Việt: `design.vi.md`), cùng thư mục. Các mã M1–M5, A1–A14, các mục 4.x và "giai đoạn" (GĐ) đều theo bản thiết kế: GĐ4a là phát hành 1.7.0, GĐ4b là bàn giao 1.7.0.n.
+Ngày 19/12/2026, cập nhật 20/12 sau vòng soát 4, lần soát lại sau đó (phần G của bài vòng 4) và các quyết định của anh ngày 20/12: 1.7.0 chỉ làm cho noble; 1.7.0 gộp nhánh, còn bàn giao máy 1.x ra ở bản 1.7.0.n; mọi bản dựng lên PPA thử trước, rồi đổi cùng ngày: tới 1.7.0 bản thử `caramos-desktop` lên PPA chính (2.7). Các test của Mint 27 đã chuyển sang nhánh `caramos-2.0` (cuối mục 6). Đi kèm bản thiết kế `design.md` (bản tiếng Việt: `design.vi.md`), cùng thư mục. Các mã M1–M5, A1–A14, các mục 4.x và "giai đoạn" (GĐ) đều theo bản thiết kế: GĐ4a là phát hành 1.7.0, GĐ4b là bàn giao 1.7.0.n.
 
 Tài liệu này gồm:
 1. quy ước;
@@ -227,7 +227,7 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
 1. Một thay đổi về cấu hình hay giao diện chỉ phải sửa ở **một** chỗ, trong `packages/caramos-desktop/`. Không còn hook, overlay hay migration nào cần sửa kèm.
 2. Danh sách bước phát hành 1.7.x **ngắn hơn** danh sách của 1.6.x. Cả hai danh sách được viết ra trong `docs/release-process.md` để so.
 3. Một script duy nhất đưa caramos-ota và `caramos-desktop` lên số của bản phát hành và sinh changelog. Từ GĐ4a, script đó ghi thêm số phiên bản của các gói PPA khác vào danh sách của bản đó (thiết kế 4.1.3).
-4. Chạy thử một lần phát hành giả, từ sửa một file mặc định tới khi gói nằm trên PPA thử (2.7): xong trong **dưới 30 phút** công người, không tính thời gian chờ Launchpad.
+4. Chạy thử một lần phát hành giả, từ sửa một file mặc định tới khi gói nằm trên PPA thử (2.7; tới 1.7.0 là bản thử `caramos-desktop` trên PPA chính, anh quyết 20/12): xong trong **dưới 30 phút** công người, không tính thời gian chờ Launchpad.
 
 **M2 – Máy cũ chạy bình thường**
 1. Mọi VM ở 2.1 và 2.2 sau bàn giao: khởi động được, đăng nhập được, desktop hiện lên trong thời gian quy định ở A7.
@@ -271,7 +271,7 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
 1. Gỡ một app được "khuyên cài" rồi chạy `apt autoremove`: không gỡ mất gói CaramOS nào.
 2. Gỡ hẳn các gói CaramOS: piuparts qua trên noble. Không còn diversion nào. Máy khởi động và đăng nhập được như Mint thường.
 
-**A5 – Launchpad dựng được.** Bản dựng giống Launchpad cho noble trong CI thành công. Bản tải lên PPA thử dựng thành công trên Launchpad, trước khi tải lên PPA chính.
+**A5 – Launchpad dựng được.** Bản dựng giống Launchpad cho noble trong CI thành công. Bản tải lên PPA thử dựng thành công trên Launchpad, trước khi tải lên PPA chính. Tới 1.7.0, với `caramos-desktop` đó là bản `~test` trên PPA chính (2.7, anh quyết 20/12).
 
 **A6 – Script gói có test tự động.** Toàn bộ MS-xx chạy trong CI, đều qua.
 
@@ -319,9 +319,9 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
 - **TC-PKG-07** (P0 · CI · GĐ2) Không phụ thuộc mạng lúc dựng.
   - Bước: tìm trong `debian/rules` và script dựng các lệnh `curl`, `wget`, `git clone`.
   - Mong đợi: không có. Font, theme và applet đều đã đóng sẵn vào gói, có file giấy phép trong `debian/copyright`.
-- **TC-PKG-08** (P1 · tay · GĐ1) Tải lên PPA thử.
-  - Bước: tải `caramos-desktop` lên PPA thử, lần đầu ở GĐ1, rồi mỗi khi có bản mới.
-  - Mong đợi: Launchpad dựng xong, gói Published, cài được trên VM có thêm PPA thử.
+- **TC-PKG-08** (P1 · tay · GĐ1) Tải bản thử lên PPA chính (đổi 20/12, anh quyết; trước là PPA thử, xem 2.7).
+  - Bước: `make upload-test` tải bản `~test` của `caramos-desktop` lên PPA chính, lần đầu ở GĐ1, rồi mỗi khi có bản mới, tới 1.7.0.
+  - Mong đợi: Launchpad dựng xong, gói Published, cài được trên VM (VM đã đọc PPA chính, không cần thêm nguồn). Khi PPA chính đã có một `caramos-desktop` không có `~test`, lệnh từ chối và từ đó cần PPA thử.
 - **TC-PKG-09** (P0 · VM · GĐ2) Purge mọi gói CaramOS.
   - Mong đợi: `dpkg-divert --list` không còn mục nào của CaramOS, `os-release` là bản Mint gốc, máy khởi động và đăng nhập được như Mint thường.
 - **TC-PKG-10** (P0 · CI · GĐ2) caramos-ota độc lập.
@@ -812,8 +812,8 @@ Chạy trên máy cài từ ISO mới (GĐ2), trên máy 1.x đã lên caramos-o
 
 | Giai đoạn | Test phải qua | Ghi chú |
 |---|---|---|
-| GĐ0 | Có `qa-golden` (3.1). Chụp golden thử chạy được trên hai VM của bản mới nhất: QA-C-160 và QA-X-160, hoặc hai VM 1.5.4 đang có nếu 1.6.0 chưa ra. Kiểm biến `XDG_*` trong phiên Cinnamon và cinnamon2d hiện tại (phần đầu của DEF-05), và ghi lại những gì máy 1.x đang có trong `/etc/xdg/xdg-cinnamon*`. Đã có PPA thử (anh tạo, 2.7). | Có số liệu phân bố phiên bản thật. |
-| GĐ1 | Có `ms-harness` (3.2) chạy trong CI; PKG-01, PKG-03..05, PKG-08 (lần đầu lên PPA thử), CIN-01, MS-19, REL-01; `pr-checks.yml` chạy cho PR vào `caramos-1.7-packages` | Gói gần rỗng nhưng dựng được, lint qua và lên được PPA thử. |
+| GĐ0 | Có `qa-golden` (3.1). Chụp golden thử chạy được trên hai VM của bản mới nhất: QA-C-160 và QA-X-160, hoặc hai VM 1.5.4 đang có nếu 1.6.0 chưa ra. Kiểm biến `XDG_*` trong phiên Cinnamon và cinnamon2d hiện tại (phần đầu của DEF-05), và ghi lại những gì máy 1.x đang có trong `/etc/xdg/xdg-cinnamon*`. PPA chính trả lời `200`; anh chưa tạo PPA thử (anh quyết 20/12, 2.7). | Có số liệu phân bố phiên bản thật. |
+| GĐ1 | Có `ms-harness` (3.2) chạy trong CI; PKG-01, PKG-03..05, PKG-08 (lần đầu lên PPA chính dưới dạng bản `~test`, 2.7), CIN-01, MS-19, REL-01; `pr-checks.yml` chạy cho PR vào `caramos-1.7-packages` | Gói gần rỗng nhưng dựng được, lint qua và lên được PPA chính dưới dạng bản thử. |
 | GĐ2 | Mọi P0 của PKG, MS (trừ MS-22), ID (trừ ID-05), CIN; PKG-12; DEF-01/02/05..08; RUN-01/09/10/15; mọi ISO; OTA-05; PERF-01; APP-01; REG (trên ISO mới); mọi P1 của giai đoạn này qua hoặc có anh đồng ý bỏ qua | ISO mới chỉ tới người dùng ở 1.7.0 (GĐ4a). |
 | GĐ3 | Mọi P0 của CONV, MS-22, RUN-11, RUN-12, OTA-09, BOOT-04; mọi P1 của giai đoạn này qua hoặc có anh đồng ý bỏ qua | `caramos-convert` chưa công bố công khai trước khi anh duyệt. |
 | GĐ4a (phát hành 1.7.0) | Có `qa-report-sniff` và `qa-rollout-sim` (3.3, 3.4); REP-07, tức phía landing đã lên trước; mọi P0 của ROL và REP; OTA-01..03 (tới 1.7.0), OTA-05..07, OTA-09..11; MINT-01..06, LAB-01, LAB-02, LAB-04, APP-02..05, PERF-02 và REG-01..17 trên máy cài từ ISO 1.7.0 và trên máy 1.x đã lên caramos-ota 1.7.0; PERF-03 và REG-01..17 trên `caramos-real` (anh cho phép từng lần cài); REL-02, REL-04; phần "Từ GĐ4a" của PKG-05; chạy lại mọi P0 của GĐ2 và GĐ3 trên bản dựng từ PPA thử; mọi P1 qua hoặc có anh đồng ý bỏ qua | Chỉ khi đó mới gộp nhánh vào `main` và gắn tag v1.7.0 (REL-04). |

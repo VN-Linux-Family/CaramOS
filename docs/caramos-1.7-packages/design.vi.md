@@ -330,7 +330,7 @@ Chi tiết cách kiểm từng điều nằm trong tài liệu QA (`qa.md`, cùn
 
 ## 6. Các giai đoạn
 
-Mỗi giai đoạn kết thúc khi các cổng của nó xanh và PR đã merge vào nhánh `caramos-1.7-packages`. Trước 1.7.0 không gì tới máy người dùng: bản dựng thử chỉ lên PPA thử, còn 1.6.x vẫn phát hành từ `main` theo cách cũ.
+Mỗi giai đoạn kết thúc khi các cổng của nó xanh và PR đã merge vào nhánh `caramos-1.7-packages`. Trước 1.7.0 không gì tới máy người dùng: bản dựng thử chỉ lên PPA thử, còn 1.6.x vẫn phát hành từ `main` theo cách cũ. Đổi (anh quyết 20/12): tới 1.7.0, bản thử của `caramos-desktop` lên PPA chính (C2, mục 8); chưa máy nào có gói này nên bản thử vẫn không tới ai.
 
 **Mốc phát hành (anh quyết: Q2 ngày 19/12, thứ tự phát hành ngày 20/12):**
 - **1.6.0** vẫn làm theo migration.
@@ -354,13 +354,13 @@ Vì vậy gói phải chứa mọi thứ mà migration của 1.6.x đã ghi.
 - công cụ so trạng thái máy;
 - số máy theo từng bản;
 - kiểm chủ sở hữu và loại file (file cấu hình hay không) của mọi file sẽ nhận lại. Phần tên hệ điều hành đã làm xong trên ISO Xfce; kết quả cho mọi file, trên cả hai ISO 1.5.4, xem ở [research/file-owners.md](research/file-owners.md);
-- anh tạo PPA thử `ppa:vietnamlinuxfamily/caram-os-test` trên Launchpad (việc của anh). Bản đưa lên PPA thử ký bằng đúng khóa đang dùng.
+- anh tạo PPA thử `ppa:vietnamlinuxfamily/caram-os-test` trên Launchpad (việc của anh). Bản đưa lên PPA thử ký bằng đúng khóa đang dùng. Đổi (anh quyết 20/12): chưa tạo ở giai đoạn 0; cần có trước bản thử caramos-ota đầu tiên (C2, mục 8).
 
 **Giai đoạn 1 – Khung gói và CI:**
-- gói nguồn `caramos-desktop`, lúc đầu gần như trống. Tới khi có H_seed (giai đoạn 2), gói meta chưa ghi mức sàn của caramos-ota, để lần đầu lên PPA thử cài được trên VM;
+- gói nguồn `caramos-desktop`, lúc đầu gần như trống. Tới khi có H_seed (giai đoạn 2), gói meta chưa ghi mức sàn của caramos-ota, để lần đầu lên PPA cài được trên VM;
 - script tăng số phiên bản, lintian, bộ test fakeroot, bản dựng giống Launchpad cho noble (script hiện có chỉ dựng caramos-ota và có mạng; giờ nhận thêm tên gói và chạy không mạng), bước kiểm bản vá;
 - `pr-checks.yml` chạy cả cho PR vào nhánh `caramos-1.7-packages`;
-- lần đầu đưa `caramos-desktop` lên PPA thử.
+- lần đầu đưa `caramos-desktop` lên PPA thử. Đổi (anh quyết 20/12): lên PPA chính dưới dạng bản `~test` (C2, mục 8).
 
 **Giai đoạn 2 – Đổ nội dung vào gói,** kèm caramos-ota H_seed:
 - hàm tạo sổ cho máy dựng bằng gói (4.1.2);

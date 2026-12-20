@@ -17,6 +17,7 @@ PKG_DIR = Path(__file__).resolve().parents[1]
 ROOT = PKG_DIR.parents[1]
 CONFIG = ROOT / "scripts/config.sh"
 CHANGELOG = PKG_DIR / "debian/changelog"
+DESKTOP_CHANGELOG = ROOT / "packages/caramos-desktop/debian/changelog"
 RELEASE_METADATA = PKG_DIR / "usr/lib/python3/dist-packages/caramos_ota/release_metadata.py"
 CONSTANTS = PKG_DIR / "usr/lib/python3/dist-packages/caramos_ota/constants.py"
 
@@ -55,19 +56,26 @@ def update_constants(source: str, package_version: str) -> str:
     )
 
 
-def update_changelog(source: str, package_version: str, version: str, timestamp: str) -> str:
+def update_changelog(
+    source: str,
+    package: str,
+    package_version: str,
+    version: str,
+    timestamp: str,
+    bullets: list[str],
+) -> str:
     top = source.splitlines()[0] if source else ""
-    expected_prefix = "caramos-ota ("
+    expected_prefix = f"{package} ("
     if not top.startswith(expected_prefix):
-        raise RuntimeError(f"unexpected changelog header in {CHANGELOG}: {top!r}")
-    if top == f"caramos-ota ({package_version}) noble; urgency=medium":
+        raise RuntimeError(f"unexpected {package} changelog header: {top!r}")
+    header = f"{package} ({package_version}) noble; urgency=medium"
+    if top == header:
         return source
 
     entry = (
-        f"caramos-ota ({package_version}) noble; urgency=medium\n\n"
-        f"  * Release CaramOS {version}.\n"
-        "  * Run all pending timestamp migrations by migration ID ledger.\n\n"
-        " -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  "
+        f"{header}\n\n"
+        + "".join(f"  * {bullet}\n" for bullet in bullets)
+        + "\n -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  "
         f"{timestamp}\n\n"
     )
     return entry + source
@@ -92,12 +100,28 @@ def prepare(version: str, *, check: bool, timestamp: str | None = None) -> None:
         RELEASE_METADATA: RELEASE_METADATA.read_text(encoding="utf-8"),
         CONSTANTS: CONSTANTS.read_text(encoding="utf-8"),
         CHANGELOG: CHANGELOG.read_text(encoding="utf-8"),
+        DESKTOP_CHANGELOG: DESKTOP_CHANGELOG.read_text(encoding="utf-8"),
     }
     updated = {
         CONFIG: update_config(original[CONFIG], version),
         RELEASE_METADATA: update_release_metadata(original[RELEASE_METADATA], version),
         CONSTANTS: update_constants(original[CONSTANTS], package_version),
-        CHANGELOG: update_changelog(original[CHANGELOG], package_version, version, changelog_timestamp),
+        CHANGELOG: update_changelog(
+            original[CHANGELOG],
+            "caramos-ota",
+            package_version,
+            version,
+            changelog_timestamp,
+            [f"Release CaramOS {version}.", "Run all pending timestamp migrations by migration ID ledger."],
+        ),
+        DESKTOP_CHANGELOG: update_changelog(
+            original[DESKTOP_CHANGELOG],
+            "caramos-desktop",
+            package_version,
+            version,
+            changelog_timestamp,
+            [f"Release CaramOS {version}."],
+        ),
     }
 
     if check:

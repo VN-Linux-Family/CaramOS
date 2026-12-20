@@ -81,6 +81,22 @@ class PrepareReleaseTests(unittest.TestCase):
                 prepare_release.prepare("release-next", check=False)
         atomic_write.assert_not_called()
 
+    def test_refuses_test_versions_before_writes(self) -> None:
+        # ~testN versions go to the test PPA from a copy (make upload-test) and are never stamped (qa 2.7).
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write_release_tree(root)
+            before = snapshot(root)
+            with patch_release_paths(root), mock.patch.object(prepare_release, "atomic_write") as atomic_write:
+                for version in ("1.7.0~test1", "1.7.0~", "1.7.0-rc1~1"):
+                    with self.subTest(version=version):
+                        with self.assertRaisesRegex(ValueError, "invalid CaramOS release version"):
+                            prepare_release.prepare(version, check=False)
+                        with self.assertRaisesRegex(ValueError, "invalid CaramOS release version"):
+                            prepare_release.prepare(version, check=True)
+            atomic_write.assert_not_called()
+            self.assertEqual(snapshot(root), before)
+
     def test_stamps_only_release_metadata_files(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)

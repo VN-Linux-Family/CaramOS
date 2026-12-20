@@ -207,5 +207,7 @@ is not the newest; every one of them reaches 1.7.0 through the old migration cha
 - **Session directories:** `/etc/xdg/xdg-cinnamon/autostart/` is a real directory with the two ISO files plus
   `mintupdate.desktop` (migration 20261213170000) on both 1.5.4.12 machines; the other three paths are absent. No
   path is missing from Task 3's list; this adds the checksum of `mintupdate.desktop`. Repeat on QA-C-160 after 1.6.0.
-- **Golden trial: clean** on both editions with an empty allow list. Gap for phase 2: xfconf arrays.
+- **Golden trial: clean** on both editions with an empty allow list. The xfconf arrays it could not see are read
+  since the qa-golden fix above; captures made before it cannot be compared with newer ones
+  ([phase-2-notes.md](phase-2-notes.md)).
 - **Field:** 267 machines on the day; 97.4% on 1.5.x, 2.2% on 1.0.12, none on 1.3.x.

@@ -48,7 +48,10 @@ test:
 	  dpkg-buildpackage -us -uc -b
 	CARAMOS_DESKTOP_DEBS=dist python3 -B -m unittest discover -s tests -v
 
+# The source package of this folder: dist/ (the .deb files of `make test` and `make lp-build`) must not end up in it,
+# and no tar-ignore pattern can name only this dist/ (an unanchored one drops every folder named dist).
 source:
+	$(if $(wildcard dist),$(error dist/ exists: run `make clean` first, so its .deb files stay out of the source package))
 	dpkg-buildpackage -S -us -uc -d
 
 # HEAD, as `git archive` gives it, uploaded to the test PPA as <v>~test<N>-0caramos1. The version changes only in the

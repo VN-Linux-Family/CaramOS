@@ -96,6 +96,10 @@ def make_root(base: Path) -> Path:
     write(root / "etc/os-release", 'NAME="CaramOS"\n')
     write(root / "usr/share/applications/vlc.desktop", "[Desktop Entry]\nName=VLC\n")
     write(root / "usr/bin/xfconf-query", "")  # an Xfce system; tests delete it for Cinnamon
+    # The greeter account's GTK CSS that migrations 20261210190000, 20261213200100 and 20261215100100 write, and
+    # its X cookie, which qa-golden must not read.
+    write(root / "var/lib/lightdm/.config/gtk-3.0/gtk.css", "/* CaramOS: the names on the login screen */\n")
+    write(root / "var/lib/lightdm/.Xauthority", "secret cookie\n")
     write(root / "boot/grub/grub.cfg", "set default=0\nmenuentry 'CaramOS' {\n  linux /vmlinuz\n}\n")
     write(root / "home/alice/.config/mimeapps.list", "[Default Applications]\n")
     write(root / "home/alice/.local/state/caramos/user-steps", "20270101000000\n")
@@ -130,6 +134,12 @@ class CaptureTest(unittest.TestCase):
         # Nothing secret leaks into any other captured file either.
         for name, data in files_in(capture).items():
             self.assertNotIn(b"secret", data, name)
+
+    def test_capture_records_greeter_css(self) -> None:
+        capture = qa_golden.capture("a", self.tmp / "out", root=self.root, run=fake_run)
+        paths = [line.split("\t")[0] for line in (capture / "files.tsv").read_text().splitlines()]
+        self.assertIn("/var/lib/lightdm/.config/gtk-3.0/gtk.css", paths)
+        self.assertNotIn("/var/lib/lightdm/.Xauthority", paths)
 
     def test_capture_is_stable(self) -> None:
         first = qa_golden.capture("a", self.tmp / "out", root=self.root, run=fake_run)
@@ -264,6 +274,47 @@ class DiffTest(unittest.TestCase):
             self.assertEqual(qa_golden.main(["diff", str(self.a), str(self.b), "--allow", str(allow)]), 0)
         with redirect_stdout(io.StringIO()), mock.patch("sys.stderr", io.StringIO()):
             self.assertEqual(qa_golden.main(["diff", str(self.a), str(self.b), "--allow", str(bad)]), 2)
+
+
+def png_header(width: int, height: int) -> bytes:
+    """The start of a PNG file: signature and IHDR chunk, enough for its pixel size."""
+    size = width.to_bytes(4, "big") + height.to_bytes(4, "big")
+    return b"\x89PNG\r\n\x1a\n" + (13).to_bytes(4, "big") + b"IHDR" + size
+
+
+class ShotSizeTest(unittest.TestCase):
+    """A screenshot named WxH.png must be W x H pixels: `vm154n.sh shot 1920x1080` only names the file."""
+
+    def setUp(self) -> None:
+        self.tmp = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.a = self.tmp / "a"
+        self.b = self.tmp / "b"
+
+    def shoot(self, capture: Path, name: str, width: int, height: int) -> None:
+        path = capture / "shots" / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(png_header(width, height))
+
+    def test_shot_of_another_size_than_its_name(self) -> None:
+        self.shoot(self.a, "1920x1080.png", 1366, 768)
+        self.shoot(self.b, "1920x1080.png", 1920, 1080)
+        self.shoot(self.a, "1366x768.png", 1366, 768)
+        self.shoot(self.b, "1366x768.png", 1366, 768)
+        with mock.patch.object(qa_golden, "image_diff_ratio", return_value=1.0):
+            not_allowed, _allowed = qa_golden.diff(self.a, self.b, [])
+        self.assertIn(Difference("shot-size", "1920x1080.png", "1366x768", "1920x1080"), not_allowed)
+        self.assertNotIn("1366x768.png", [item.key for item in not_allowed if item.kind == "shot-size"])
+
+    def test_same_wrong_size_on_both_sides(self) -> None:
+        self.shoot(self.a, "1920x1080.png", 1366, 768)
+        self.shoot(self.b, "1920x1080.png", 1366, 768)
+        not_allowed, _allowed = qa_golden.diff(self.a, self.b, [])
+        self.assertEqual(not_allowed, [Difference("shot-size", "1920x1080.png", "1366x768", "1366x768")])
+
+    def test_other_names_are_not_checked(self) -> None:
+        self.shoot(self.a, "login.png", 1366, 768)
+        self.shoot(self.b, "login.png", 1366, 768)
+        self.assertEqual(qa_golden.diff(self.a, self.b, []), ([], []))
 
 
 class RunCommandTest(unittest.TestCase):

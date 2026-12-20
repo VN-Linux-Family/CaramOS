@@ -1,4 +1,0 @@
-# The .deb files of `make lp-build` (git-ignored) must not end up in the source package uploaded to the PPA.
-tar-ignore = "dist"
-# A tar-ignore pattern turns off dpkg-source's default patterns (.git, .gitignore...): this keeps them.
-tar-ignore

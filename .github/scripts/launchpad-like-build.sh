@@ -2,7 +2,8 @@
 # Build a CaramOS source package the way Launchpad's PPA builder does, inside a plain ubuntu:24.04 container:
 #   .github/scripts/launchpad-like-build.sh TREE [PACKAGE] [OUT]
 # TREE holds packages/PACKAGE from `git archive`; PACKAGE defaults to caramos-ota. With OUT, the built .deb files are
-# copied there. With LINTIAN=1, lintian runs on the source package and the .deb files and fails on any error (E:).
+# copied there. With LINTIAN=1, lintian runs on the source package and the .deb files and fails on any error (E:) or
+# warning (W:) that no lintian-overrides file overrides (TC-PKG-03).
 # Launchpad builds the source package (no git, no submodule, no config/), without network, as a user whose HOME does
 # not exist (/sbuild-nonexistent), with LANG=C.UTF-8 and LC_ALL=C.UTF-8, without python3-gi, in a deep folder
 # (/build/<pkg>-XXXX/<pkg>-<version>). Each of these broke a PPA build once while the runner's ISO build passed.
@@ -53,7 +54,8 @@ docker run --rm --network none -v "${src}:/src:ro" -v "${work}:/work" \
   if python3 -c "import gi" 2>/dev/null; then echo "python3-gi is installed: not like Launchpad" >&2; exit 1; fi
 
   version=$(dpkg-parsechangelog -l /src/debian/changelog -S Version)
-  # The source package, as `make source` makes it (debian/source/options drops what must not be uploaded).
+  # The source package, as `make source` makes it (the debian/source/options of caramos-ota drops what must not be
+  # uploaded).
   mkdir -p /pkg && cp -a /src "/pkg/${PKG}-${version}"
   (cd /pkg && dpkg-source -b "${PKG}-${version}" >/dev/null)
   ls -l /pkg/"${PKG}_${version}".*
@@ -82,7 +84,7 @@ if [ "${LINTIAN:-}" = 1 ]; then
     useradd -u 2001 -M -d /sbuild-nonexistent buildd
     setpriv --reuid=buildd --regid=buildd --clear-groups \
       env -i PATH=/usr/bin:/bin HOME=/sbuild-nonexistent LANG=C.UTF-8 LC_ALL=C.UTF-8 \
-      lintian --display-info --fail-on error /work/source/*.dsc /work/debs/*.deb
+      lintian --display-info --fail-on error,warning /work/source/*.dsc /work/debs/*.deb
   '
 fi
 

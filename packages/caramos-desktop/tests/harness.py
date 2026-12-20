@@ -1,20 +1,33 @@
 """A fake root to install and purge the caramos-desktop packages without root (qa.md 3.2, design A6).
 
 dpkg runs under fakeroot with --root, so the maintainer scripts run outside a chroot with DPKG_ROOT set to the fake
-root (--force-script-chrootless): that is why every path in them goes through $DPKG_ROOT (dpkg_root_lint.py).
+root (--force-script-chrootless): that is why every path in them goes through $DPKG_ROOT (dpkg_root_lint.py). For
+the same reason FakeRoot refuses to run as root: there, a path without $DPKG_ROOT would change the real system.
+
+The scripts get a minimal environment (FakeRoot.env): no display, no D-Bus session, no runtime folder of the person
+running the tests. HOME is a folder of its own next to the fake root, not inside it, so a script that writes to
+$HOME writes outside the fake root and the strace check sees it.
 
 dpkg still reads the host's /etc/dpkg/dpkg.cfg and /etc/dpkg/dpkg.cfg.d/, whatever --root and --admindir say, and no
 option or environment variable points it elsewhere (dpkg(1), FILES; dpkg 1.22.6). Their hooks (pre-invoke,
-post-invoke, status-logger) run during every fake-root call; dpkg_hook_commands lists them. The third file dpkg reads,
-~/.dpkg.cfg, is the fake root's own: HOME points inside it.
+post-invoke, status-logger) run during every fake-root call; dpkg_hook_commands lists them, and hook_processes sets
+their processes apart in the strace check. The third file dpkg reads, ~/.dpkg.cfg, is the one in FakeRoot's own
+HOME.
+
+FakeRoot(base, traced=True) runs every dpkg call under strace and fails it when dpkg, a maintainer script or one of
+their children wrote outside the fake root (TC-MS-19), whether the call itself succeeded or not.
 """
 
 from __future__ import annotations
 
 import os
 import re
+import resource
+import shutil
 import subprocess
+import tempfile
 import unittest
+import weakref
 from pathlib import Path
 
 DEBS_VARIABLE = "CARAMOS_DESKTOP_DEBS"
@@ -24,6 +37,167 @@ HOOK_OPTIONS = frozenset(("pre-invoke", "post-invoke", "status-logger"))
 FRAGMENT_NAME_RE = re.compile(r"[0-9a-zA-Z_-]+")
 # "option value", "option=value" or "option = value"; quotes around the value are dropped, as dpkg does.
 CONFIG_LINE_RE = re.compile(r"(?P<option>[0-9A-Za-z-]+)(?:\s*=\s*|\s+)(?P<value>.*)")
+
+# The whole environment of a dpkg call, apart from HOME, TMPDIR and QA_FAIL_AT. fakeroot needs only PATH (getopt,
+# sed, cut; it sets FAKEROOTKEY, LD_LIBRARY_PATH and LD_PRELOAD itself), dpkg needs ldconfig and start-stop-daemon
+# in PATH.
+PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+LOCALE = "C.UTF-8"
+# What FakeRoot makes itself: dpkg's database and log, and TMPDIR. Anything else left after a purge is a leftover.
+ADMINDIR = "var/lib/dpkg"
+SKELETON = frozenset(("var", "var/lib", ADMINDIR, "var/log", "var/log/dpkg.log", "tmp"))
+ROOT_REFUSED = (
+    "FakeRoot refuses to run as root: dpkg runs the maintainer scripts outside a chroot "
+    "(--force-script-chrootless), so a path without $DPKG_ROOT would change this machine. "
+    "Run the tests as a normal user."
+)
+
+# --- strace ----------------------------------------------------------------------------------------------------
+
+TRACED = (
+    "openat,creat,mkdir,mkdirat,rename,renameat,renameat2,unlink,unlinkat,symlink,symlinkat,link,linkat,chmod,fchmodat"
+)
+TRACED_CALLS = frozenset(TRACED.split(","))
+# Traced as well, to tell the processes of host dpkg hooks apart (hook_processes).
+PROCESS_CALLS = "execve,clone,clone3,fork,vfork"
+FORK_CALLS = frozenset(("clone", "clone3", "fork", "vfork"))
+# One strace line: an optional pid, then the call and its arguments (or the start of them, for "<unfinished ...>"), or
+# the end of an unfinished call ("<... clone resumed>, ...) = 123").
+LINE_RE = re.compile(
+    r"^(?:\[pid\s+(?P<bracket_pid>\d+)\]\s+|(?P<pid>\d+)\s+)?"
+    r"(?:(?P<call>\w+)\((?P<args>.*)|<\.\.\. (?P<resumed>\w+) resumed>(?P<rest>.*))$"
+)
+RESULT_RE = re.compile(r"=\s+(\d+)\s*$")
+STRACE_ESCAPE_RE = re.compile(r"\\(?:x([0-9a-fA-F]{2})|([0-7]{1,3})|(.))")
+STRACE_ESCAPES = {"n": "\n", "t": "\t", "r": "\r", "v": "\v", "f": "\f"}
+STRING_RE = re.compile(r'"((?:[^"\\]|\\.)*)"')
+OPEN_WRITE_FLAGS = ("O_WRONLY", "O_RDWR", "O_CREAT")
+# These calls write only their last path, the new name: a symlink's target and a hard link's source are not written
+# (dpkg unpacks an absolute symlink with symlink("/etc/...", "<root>/usr/....dpkg-new")).
+NEW_NAME_ONLY = frozenset(("symlink", "symlinkat", "link", "linkat"))
+# needrestart's hook, as /etc/dpkg/dpkg.cfg.d/needrestart has it (needrestart 3.6-7ubuntu4.6, Ubuntu 24.04): the
+# host hook the tests stand in for.
+NEEDRESTART_HOOK = "(test -x /usr/lib/needrestart/dpkg-status && /usr/lib/needrestart/dpkg-status || cat > /dev/null)"
+# Writes there are not files: dpkg and the scripts write to /dev/null.
+DEVICES = "/dev/"
+
+
+def parse_line(line: str) -> tuple[str | None, str, str, bool] | None:
+    """(pid, call, arguments or what follows "resumed>", whether it is a resumed line), or None."""
+    match = LINE_RE.match(line)
+    if match is None:
+        return None
+    pid = match["pid"] or match["bracket_pid"]
+    if match["call"]:
+        return pid, match["call"], match["args"], False
+    return pid, match["resumed"], match["rest"], True
+
+
+def strace_unescape(text: str) -> str:
+    def replace(match: re.Match[str]) -> str:
+        if match[1]:
+            return chr(int(match[1], 16))
+        if match[2]:
+            return chr(int(match[2], 8))
+        return STRACE_ESCAPES.get(match[3], match[3])
+
+    return STRACE_ESCAPE_RE.sub(replace, text)
+
+
+def runs_hook(args: str, hooks: frozenset[str]) -> bool:
+    """Whether an execve runs one of the hooks: dpkg starts each with `sh -c [--] <command>`."""
+    argv = [strace_unescape(text) for text in STRING_RE.findall(args)[1:]]
+    if argv[1:2] != ["-c"]:
+        return False
+    command = argv[2:]
+    if command[:1] == ["--"]:
+        command = command[1:]
+    return bool(command) and command[0] in hooks
+
+
+def hook_processes(trace: str, hooks: frozenset[str]) -> frozenset[str]:
+    """The pids that run one of the host's dpkg hook commands, and their children.
+
+    dpkg reads its host configuration whatever --root says (dpkg_hook_commands), so a hook there, such as
+    needrestart's status-logger on GitHub's runners, runs during the fake-root install and writes on the host (/run).
+    The packages did not cause those writes, so the check sets them apart: only a process that execs `sh -c` with the
+    exact command of a configured hook, or descends from one, is excluded. Maintainer scripts are executed directly,
+    never through such a command.
+    """
+    parents: dict[str, str] = {}
+    roots: set[str] = set()
+    for line in trace.splitlines():
+        entry = parse_line(line)
+        if entry is None or entry[0] is None:
+            continue
+        pid, call, args, resumed = entry
+        if call in FORK_CALLS:
+            result = RESULT_RE.search(args)
+            if result:
+                parents[result[1]] = pid
+        elif call == "execve" and not resumed and runs_hook(args, hooks):
+            roots.add(pid)
+    excluded: set[str] = set()
+    for pid in set(parents) | roots:
+        ancestor: str | None = pid
+        for _ in range(len(parents) + 1):
+            if ancestor is None:
+                break
+            if ancestor in roots:
+                excluded.add(pid)
+                break
+            ancestor = parents.get(ancestor)
+    return frozenset(excluded)
+
+
+def written_paths(trace: str, ignored: frozenset[str] = frozenset()) -> list[str]:
+    """The absolute paths of the writing calls in an strace log, apart from those of the `ignored` pids."""
+    paths: list[str] = []
+    for line in trace.splitlines():
+        entry = parse_line(line)
+        if entry is None:
+            continue
+        pid, call, args, resumed = entry
+        if resumed or call not in TRACED_CALLS or (pid is not None and pid in ignored):
+            continue
+        if call == "openat" and not any(flag in args for flag in OPEN_WRITE_FLAGS):
+            continue
+        strings = STRING_RE.findall(args)
+        if call in NEW_NAME_ONLY:
+            strings = strings[-1:]
+        paths += [path for path in strings if path.startswith("/")]
+    return paths
+
+
+def ptrace_blocked() -> str | None:
+    """Why strace cannot run here, or None when it can."""
+    if shutil.which("strace", path=PATH) is None:
+        return "strace is not installed"
+    command = ["strace", "-f", "-qq", "-o", os.devnull, "true"]
+    result = subprocess.run(command, capture_output=True, text=True, check=False, env={"PATH": PATH})
+    if result.returncode != 0:
+        return f"strace cannot trace here (ptrace not allowed?): {result.stderr.strip()}"
+    return None
+
+
+def require_strace() -> None:
+    """Skip the calling test when strace cannot run; fail it in CI, where a skip would hide TC-MS-19."""
+    blocked = ptrace_blocked()
+    if blocked is None:
+        return
+    if os.environ.get("CI"):
+        raise AssertionError(f"{blocked}: the strace check (TC-MS-19) must run in CI")
+    raise unittest.SkipTest(blocked)
+
+
+def few_file_descriptors() -> None:
+    """Lower the soft open-file limit in the traced process: faked closes every descriptor up to it when it starts,
+    and under strace that takes about 40 s with the limit of a desktop session (1048576)."""
+    hard = resource.getrlimit(resource.RLIMIT_NOFILE)[1]
+    resource.setrlimit(resource.RLIMIT_NOFILE, (min(1024, hard), hard))
+
+
+# --- the fake root ---------------------------------------------------------------------------------------------
 
 
 def debs() -> list[Path]:
@@ -63,13 +237,25 @@ def dpkg_hook_commands(home: Path, config_dir: Path = DPKG_CONFIG_DIR) -> frozen
 
 
 class FakeRoot:
-    """An empty system under `base`, with its own dpkg database."""
+    """An empty system under `base`, with its own dpkg database, and a HOME of its own next to it.
 
-    def __init__(self, base: Path) -> None:
+    With traced=True every dpkg call runs under strace and raises AssertionError when anything was written outside
+    `base`; `trace` and `writes` then hold the strace log and the written paths of the last call.
+    """
+
+    def __init__(self, base: Path, *, traced: bool = False) -> None:
+        if os.geteuid() == 0:
+            raise RuntimeError(ROOT_REFUSED)
+        if traced:
+            require_strace()
         self.base = base.resolve()
-        self.admindir = self.base / "var/lib/dpkg"
-        # dpkg reads ~/.dpkg.cfg: HOME is the fake root's /root, so the user's own file stays out.
-        self.home = self.base / "root"
+        self.admindir = self.base / ADMINDIR
+        self.traced = traced
+        self.trace = ""
+        self.writes: list[str] = []
+        # dpkg reads ~/.dpkg.cfg, so the person's own file stays out; outside base, so writes there count.
+        self.home = Path(tempfile.mkdtemp(prefix=f"{self.base.name}-home-", dir=self.base.parent))
+        self._remove_home = weakref.finalize(self, shutil.rmtree, self.home, ignore_errors=True)
         for folder in ("info", "updates", "triggers"):
             (self.admindir / folder).mkdir(parents=True, exist_ok=True)
         for name in ("status", "available"):
@@ -77,8 +263,12 @@ class FakeRoot:
         (self.base / "var/log").mkdir(parents=True, exist_ok=True)
         (self.base / "tmp").mkdir(exist_ok=True)
 
+    def close(self) -> None:
+        """Remove HOME; the caller owns `base`."""
+        self._remove_home()
+
     def argv(self, *args: str) -> list[str]:
-        """The dpkg command line, for callers that wrap it (strace)."""
+        """The dpkg command line."""
         return [
             "fakeroot",
             "dpkg",
@@ -92,14 +282,16 @@ class FakeRoot:
         ]
 
     def env(self, fail_at: str | None = None) -> dict[str, str]:
-        """The environment dpkg runs with; QA_FAIL_AT makes a maintainer script fail on purpose (qa.md 3.2)."""
-        env = dict(os.environ, TMPDIR=str(self.base / "tmp"), HOME=str(self.home))
-        env.pop("QA_FAIL_AT", None)
+        """The whole environment dpkg runs with; QA_FAIL_AT makes a maintainer script fail on purpose (qa.md 3.2)."""
+        env = {"PATH": PATH, "LANG": LOCALE, "LC_ALL": LOCALE}
+        env |= {"TMPDIR": str(self.base / "tmp"), "HOME": str(self.home)}
         if fail_at is not None:
             env["QA_FAIL_AT"] = fail_at
         return env
 
     def dpkg(self, *args: str, fail_at: str | None = None) -> subprocess.CompletedProcess[str]:
+        if self.traced:
+            return self._traced(args, fail_at)
         return subprocess.run(
             self.argv(*args), cwd=self.base, env=self.env(fail_at), capture_output=True, text=True, check=False
         )
@@ -114,14 +306,64 @@ class FakeRoot:
         """`${db:Status-Abbrev}` of the package ("ii", "rc"...), or "" when dpkg does not know it."""
         result = subprocess.run(
             ["dpkg-query", f"--admindir={self.admindir}", "-W", "-f", "${db:Status-Abbrev}", package],
+            env=self.env(),
             capture_output=True,
             text=True,
             check=False,
         )
         return result.stdout.rstrip() if result.returncode == 0 else ""
 
+    def outside(self, paths: list[str]) -> list[str]:
+        """The paths that are neither in the fake root nor devices."""
+        inside = f"{self.base}/"
+        return sorted({path for path in paths if not path.startswith((inside, DEVICES)) and path != str(self.base)})
+
+    def leftovers(self) -> list[str]:
+        """Every file, symlink and directory in the fake root apart from its skeleton (dpkg's database and log,
+        TMPDIR), relative to it, then everything in HOME as `~/...`."""
+        found = [path for path in _tree(self.base) if path not in SKELETON and not path.startswith(f"{ADMINDIR}/")]
+        found += [f"~/{path}" for path in _tree(self.home)]
+        return sorted(found)
+
+    def _traced(self, args: tuple[str, ...], fail_at: str | None) -> subprocess.CompletedProcess[str]:
+        with tempfile.TemporaryDirectory(prefix="caramos-desktop-strace-") as logdir:
+            log = Path(logdir) / "strace.log"
+            # -s 4096: whole argv strings, so hook_processes can compare a hook's command.
+            command = ["strace", "-f", "-qq", "-s", "4096", "-o", str(log), "-e", f"trace={TRACED},{PROCESS_CALLS}"]
+            result = subprocess.run(
+                command + self.argv(*args),
+                cwd=self.base,
+                env=self.env(fail_at),
+                capture_output=True,
+                text=True,
+                check=False,
+                preexec_fn=few_file_descriptors,
+            )
+            self.trace = log.read_text(encoding="utf-8", errors="replace")
+        self.writes = written_paths(self.trace, hook_processes(self.trace, dpkg_hook_commands(self.home)))
+        call = " ".join(args)
+        if not self.writes:
+            raise AssertionError(f"strace saw no writing call in dpkg {call}: the trace is not working")
+        outside = self.outside(self.writes)
+        if outside:
+            raise AssertionError(
+                f"dpkg {call} wrote outside the fake root {self.base}:\n  "
+                + "\n  ".join(outside)
+                + f"\n{result.stdout}{result.stderr}"
+            )
+        return result
+
     def _checked(self, *args: str) -> subprocess.CompletedProcess[str]:
         result = self.dpkg(*args)
         if result.returncode != 0:
             raise AssertionError(f"dpkg {' '.join(args)} failed ({result.returncode}):\n{result.stdout}{result.stderr}")
         return result
+
+
+def _tree(top: Path) -> list[str]:
+    """Every entry below top, relative to it; symlinks to directories are listed, not followed."""
+    entries: list[str] = []
+    for folder, directories, files in os.walk(top):
+        relative = Path(folder).relative_to(top)
+        entries += [(relative / name).as_posix() for name in directories + files]
+    return entries

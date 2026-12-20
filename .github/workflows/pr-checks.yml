@@ -149,6 +149,8 @@ jobs:
   qa-tools:
     name: tools/qa tests + Cinnamon patches against Mint's newest Cinnamon
     runs-on: ubuntu-24.04
+    # A whole run takes 2-3 minutes, most of it the Mint mirror; a mirror that hangs must not hold the job for 6 hours.
+    timeout-minutes: 15
     env:
       PYTHONPATH: packages/caramos-ota/usr/lib/python3/dist-packages
     steps:

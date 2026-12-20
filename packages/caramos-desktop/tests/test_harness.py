@@ -1,0 +1,296 @@
+"""The fake root itself: isolation from the host (no root, own HOME, minimal environment), the strace check of every
+dpkg call and its parser, and the list of what a purge leaves (qa.md 3.2, TC-MS-19)."""
+
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+import harness
+from harness import NEEDRESTART_HOOK, FakeRoot, dpkg_hook_commands, hook_processes, written_paths
+
+ALLOWED_ENV = frozenset(("PATH", "LANG", "LC_ALL", "TMPDIR", "HOME"))
+HOST_SESSION = {
+    "DISPLAY": ":0",
+    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/run/user/1000/bus",
+    "XDG_RUNTIME_DIR": "/run/user/1000",
+    "LD_PRELOAD": "/nonexistent/libhost.so",
+    "QA_FAIL_AT": "from-the-host",
+}
+
+
+def build_deb(folder: Path, name: str, scripts: dict[str, str]) -> Path:
+    """A small Architecture: all package with the given maintainer scripts (name -> body after `#!/bin/sh`)."""
+    tree = folder / name
+    (tree / "DEBIAN").mkdir(parents=True)
+    (tree / "DEBIAN/control").write_text(
+        f"Package: {name}\nVersion: 1.0\nArchitecture: all\nMaintainer: Test <test@example.invalid>\n"
+        f"Description: harness test package\n",
+        encoding="utf-8",
+    )
+    for script, body in scripts.items():
+        path = tree / "DEBIAN" / script
+        path.write_text(f"#!/bin/sh\nset -e\n{body}\nexit 0\n", encoding="utf-8")
+        path.chmod(0o755)
+    deb = folder / f"{name}.deb"
+    subprocess.run(
+        ["dpkg-deb", "--root-owner-group", "--build", str(tree), str(deb)], check=True, capture_output=True
+    )
+    return deb
+
+
+def needs_dpkg_tools() -> None:
+    missing = [tool for tool in ("dpkg", "dpkg-deb", "fakeroot") if shutil.which(tool) is None]
+    if missing:
+        raise unittest.SkipTest(f"not installed: {', '.join(missing)}")
+
+
+class IsolationTests(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory(prefix="caramos-desktop-root-")
+        self.addCleanup(tmp.cleanup)
+        self.base = Path(tmp.name)
+
+    def fake_root(self, **options: bool) -> FakeRoot:
+        root = FakeRoot(self.base, **options)
+        self.addCleanup(root.close)
+        return root
+
+    def test_refuses_to_run_as_root(self) -> None:
+        # As root, a maintainer script path without $DPKG_ROOT would change the real /etc: scripts run chrootless.
+        with mock.patch.object(harness.os, "geteuid", return_value=0):
+            with self.assertRaisesRegex(RuntimeError, "root"):
+                FakeRoot(self.base)
+
+    def test_home_is_outside_the_root(self) -> None:
+        root = self.fake_root()
+        self.assertTrue(root.home.is_dir())
+        self.assertFalse(root.home.resolve().is_relative_to(root.base), root.home)
+        self.assertEqual(root.env()["HOME"], str(root.home))
+
+    def test_home_goes_with_close(self) -> None:
+        root = FakeRoot(self.base)
+        root.close()
+        self.assertFalse(root.home.exists())
+
+    def test_environment_is_minimal(self) -> None:
+        root = self.fake_root()
+        with mock.patch.dict(os.environ, HOST_SESSION):
+            env = root.env()
+            failing = root.env("postinst")
+        self.assertEqual(set(env), ALLOWED_ENV)
+        self.assertEqual(set(failing), ALLOWED_ENV | {"QA_FAIL_AT"})
+        self.assertEqual(failing["QA_FAIL_AT"], "postinst")
+        self.assertEqual(env["TMPDIR"], str(root.base / "tmp"))
+
+    def test_scripts_see_only_the_minimal_environment(self) -> None:
+        needs_dpkg_tools()
+        root = self.fake_root()
+        with tempfile.TemporaryDirectory(prefix="caramos-desktop-debs-") as debs:
+            deb = build_deb(Path(debs), "caramos-env-probe", {"postinst": 'env > "$DPKG_ROOT/env.txt"'})
+            with mock.patch.dict(os.environ, HOST_SESSION):
+                root.install(deb)
+        seen = dict(line.split("=", 1) for line in (root.base / "env.txt").read_text().splitlines() if "=" in line)
+        for name, value in HOST_SESSION.items():
+            # fakeroot sets an LD_PRELOAD of its own; the host's must not reach the scripts.
+            self.assertNotIn(value, seen.get(name, ""), name)
+        for name in ("DISPLAY", "DBUS_SESSION_BUS_ADDRESS", "XDG_RUNTIME_DIR", "QA_FAIL_AT"):
+            self.assertNotIn(name, seen)
+        self.assertEqual(seen["HOME"], str(root.home))
+
+
+class LeftoversTests(unittest.TestCase):
+    def test_lists_links_directories_and_home(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="caramos-desktop-root-") as tmp:
+            root = FakeRoot(Path(tmp))
+            self.addCleanup(root.close)
+            # dpkg's own records are the fake root's skeleton, not leftovers.
+            (root.admindir / "info/x.list").write_text("/.\n", encoding="utf-8")
+            (root.base / "var/log/dpkg.log").write_text("", encoding="utf-8")
+            (root.base / "etc").mkdir()
+            (root.base / "etc/caramos-link").symlink_to("/usr/share/caramos/nowhere")
+            (root.base / "usr/share/caramos").mkdir(parents=True)
+            (root.home / ".leftover").write_text("", encoding="utf-8")
+            self.assertEqual(
+                root.leftovers(),
+                ["etc", "etc/caramos-link", "usr", "usr/share", "usr/share/caramos", "~/.leftover"],
+            )
+
+
+class TracedTests(unittest.TestCase):
+    """FakeRoot(traced=True) checks under strace, after every dpkg call, that nothing was written outside it."""
+
+    def setUp(self) -> None:
+        needs_dpkg_tools()
+        tmp = tempfile.TemporaryDirectory(prefix="caramos-desktop-root-")
+        self.addCleanup(tmp.cleanup)
+        self.root = FakeRoot(Path(tmp.name), traced=True)
+        self.addCleanup(self.root.close)
+        outside = tempfile.TemporaryDirectory(prefix="caramos-desktop-outside-")
+        self.addCleanup(outside.cleanup)
+        self.outside = Path(outside.name)
+        debs = tempfile.TemporaryDirectory(prefix="caramos-desktop-debs-")
+        self.addCleanup(debs.cleanup)
+        self.debs = Path(debs.name)
+
+    def test_write_to_home_is_outside(self) -> None:
+        deb = build_deb(self.debs, "caramos-home-writer", {"postinst": 'touch "$HOME/written-by-postinst"'})
+        with self.assertRaisesRegex(AssertionError, "written-by-postinst"):
+            self.root.install(deb)
+
+    def test_purge_is_traced(self) -> None:
+        target = self.outside / "written-by-postrm"
+        deb = build_deb(
+            self.debs, "caramos-purge-writer", {"postrm": f'if [ "$1" = purge ]; then touch "{target}"; fi'}
+        )
+        self.root.install(deb)
+        self.assertTrue(self.root.writes, "strace saw no writing call")
+        with self.assertRaisesRegex(AssertionError, "written-by-postrm"):
+            self.root.purge("caramos-purge-writer")
+
+    def test_failed_call_is_traced_too(self) -> None:
+        # The abort tests of phase 2 make a script fail on purpose; what it wrote before failing is still checked.
+        target = self.outside / "written-by-preinst"
+        deb = build_deb(
+            self.debs,
+            "caramos-abort-writer",
+            {"preinst": f'touch "{target}"\nif [ "$QA_FAIL_AT" = preinst ]; then exit 1; fi'},
+        )
+        with self.assertRaisesRegex(AssertionError, "written-by-preinst"):
+            self.root.dpkg("--install", str(deb), fail_at="preinst")
+
+    def test_writes_inside_pass(self) -> None:
+        deb = build_deb(self.debs, "caramos-rooted-writer", {"postinst": 'touch "$DPKG_ROOT/tmp/rooted"'})
+        self.root.install(deb)
+        self.assertIn(f"{self.root.base}/tmp/rooted", self.root.writes)
+
+
+class StraceAvailabilityTests(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory(prefix="caramos-desktop-root-")
+        self.addCleanup(tmp.cleanup)
+        self.base = Path(tmp.name)
+
+    def test_skips_without_strace_on_a_workstation(self) -> None:
+        with (
+            mock.patch.object(harness, "ptrace_blocked", return_value="strace is not installed"),
+            mock.patch.dict(os.environ),
+        ):
+            os.environ.pop("CI", None)
+            with self.assertRaises(unittest.SkipTest):
+                FakeRoot(self.base, traced=True)
+
+    def test_fails_without_strace_in_ci(self) -> None:
+        # In CI a skip would hide the P0 check MS-19 behind a green job.
+        with (
+            mock.patch.object(harness, "ptrace_blocked", return_value="strace is not installed"),
+            mock.patch.dict(os.environ, {"CI": "true"}),
+        ):
+            with self.assertRaisesRegex(AssertionError, "strace is not installed"):
+                FakeRoot(self.base, traced=True)
+
+
+class WrittenPathsTests(unittest.TestCase):
+    def test_link_targets_and_sources_are_not_written(self) -> None:
+        trace = "\n".join(
+            (
+                '12 symlink("/etc/caramos/identity/os-release", "/r/usr/lib/os-release.dpkg-new") = 0',
+                '12 symlinkat("/etc/alternatives/x", AT_FDCWD, "/r/usr/bin/x.dpkg-tmp") = 0',
+                '12 link("/etc/passwd", "/r/x") = 0',
+                '12 linkat(AT_FDCWD, "/etc/group", AT_FDCWD, "/r/y", 0) = 0',
+            )
+        )
+        self.assertEqual(
+            written_paths(trace), ["/r/usr/lib/os-release.dpkg-new", "/r/usr/bin/x.dpkg-tmp", "/r/x", "/r/y"]
+        )
+
+    def test_rename_writes_both_paths(self) -> None:
+        trace = "\n".join(
+            (
+                '12 rename("/r/a", "/r/b") = 0',
+                '[pid 13] renameat(AT_FDCWD, "/r/c", AT_FDCWD, "/r/d") = 0',
+                '13 renameat2(AT_FDCWD, "/r/e", AT_FDCWD, "/r/f", RENAME_NOREPLACE) = 0',
+            )
+        )
+        self.assertEqual(written_paths(trace), ["/r/a", "/r/b", "/r/c", "/r/d", "/r/e", "/r/f"])
+
+    def test_openat_counts_only_when_writing(self) -> None:
+        trace = "\n".join(
+            (
+                '12 openat(AT_FDCWD, "/etc/ld.so.cache", O_RDONLY|O_CLOEXEC) = 3',
+                '12 openat(AT_FDCWD, "/r/var/lib/dpkg/status-new", O_WRONLY|O_CREAT|O_TRUNC, 0666) = 8',
+                '12 openat(AT_FDCWD, "/r/var/lib/dpkg/lock", O_RDWR|O_CREAT|O_TRUNC, 0660) = 4',
+                '12 openat(AT_FDCWD, "/r/var/log/dpkg.log", O_WRONLY|O_APPEND <unfinished ...>',
+            )
+        )
+        self.assertEqual(
+            written_paths(trace), ["/r/var/lib/dpkg/status-new", "/r/var/lib/dpkg/lock", "/r/var/log/dpkg.log"]
+        )
+
+
+class HookProcessesTests(unittest.TestCase):
+    TRACE = "\n".join(
+        (
+            '10 clone(child_stack=NULL, flags=SIGCHLD) = 11',
+            f'11 execve("/usr/local/bin/sh", ["sh", "-c", "--", "{NEEDRESTART_HOOK}"], 0x1 <unfinished ...>',
+            '11 <... execve resumed>) = -1 ENOENT (No such file or directory)',
+            f'11 execve("/usr/bin/sh", ["sh", "-c", "--", "{NEEDRESTART_HOOK}"], 0x1) = 0',
+            '11 clone(child_stack=NULL, flags=SIGCHLD <unfinished ...>',
+            '12 mkdir("/run/needrestart", 0755) = -1 EACCES (Permission denied)',
+            '11 <... clone resumed>, child_tidptr=0x7f) = 12',
+            '11 openat(AT_FDCWD, "/run/needrestart/unpacked", O_WRONLY|O_CREAT|O_APPEND, 0666) = -1 EACCES',
+            '10 clone(child_stack=NULL, flags=SIGCHLD) = 13',
+            '13 execve("/r/var/lib/dpkg/info/caramos-branding.postinst", ["/r/var/lib/dpkg/info/caramos-bran'
+            'ding.postinst", "configure", ""], 0x1 /* 9 vars */) = 0',
+            '13 clone(child_stack=NULL, flags=SIGCHLD) = 14',
+            '14 execve("/usr/bin/sh", ["sh", "-c", "touch /etc/x"], 0x1 /* 9 vars */) = 0',
+            '14 openat(AT_FDCWD, "/etc/x", O_WRONLY|O_CREAT|O_NOCTTY|O_NONBLOCK, 0666) = 3',
+            '10 openat(AT_FDCWD, "/r/var/lib/dpkg/status-new", O_WRONLY|O_CREAT|O_TRUNC, 0666) = 8',
+        )
+    )
+    HOOKS = frozenset((NEEDRESTART_HOOK,))
+
+    def test_hook_and_its_children_only(self) -> None:
+        self.assertEqual(hook_processes(self.TRACE, self.HOOKS), frozenset(("11", "12")))
+
+    def test_writes_of_maintainer_scripts_stay(self) -> None:
+        paths = written_paths(self.TRACE, hook_processes(self.TRACE, self.HOOKS))
+        self.assertEqual(paths, ["/etc/x", "/r/var/lib/dpkg/status-new"])
+
+    def test_no_hooks_no_exclusion(self) -> None:
+        self.assertEqual(hook_processes(self.TRACE, frozenset()), frozenset())
+
+    def test_escaped_command(self) -> None:
+        trace = '20 execve("/usr/bin/sh", ["sh", "-c", "if [ -x \\"$X\\" ]; then x; fi"], 0x1) = 0'
+        self.assertEqual(hook_processes(trace, frozenset(('if [ -x "$X" ]; then x; fi',))), frozenset(("20",)))
+
+
+class DpkgHookCommandsTests(unittest.TestCase):
+    def test_reads_the_files_dpkg_reads(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            config, home = Path(tmp, "etc-dpkg"), Path(tmp, "home")
+            (config / "dpkg.cfg.d").mkdir(parents=True)
+            home.mkdir()
+            (config / "dpkg.cfg").write_text("# comment\nno-debsig\nlog /var/log/dpkg.log\n", encoding="utf-8")
+            (config / "dpkg.cfg.d/needrestart").write_text(
+                f"# needrestart\nstatus-logger={NEEDRESTART_HOOK}\n", encoding="utf-8"
+            )
+            (config / "dpkg.cfg.d/local_hooks").write_text(
+                'pre-invoke "echo before"\n  post-invoke = \'echo after\'  \n', encoding="utf-8"
+            )
+            # dpkg skips fragments whose name has a dot (dpkg(1), FILES).
+            (config / "dpkg.cfg.d/old.dpkg-old").write_text("post-invoke=echo skipped\n", encoding="utf-8")
+            (home / ".dpkg.cfg").write_text("status-logger cat\n", encoding="utf-8")
+            self.assertEqual(
+                dpkg_hook_commands(home, config),
+                frozenset((NEEDRESTART_HOOK, "echo before", "echo after", "cat")),
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()

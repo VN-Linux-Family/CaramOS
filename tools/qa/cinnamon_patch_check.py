@@ -26,6 +26,7 @@ import importlib
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.request
 from collections.abc import Callable
 from pathlib import Path
@@ -38,6 +39,8 @@ COMPONENTS = ("main", "upstream", "import", "backport")
 PACKAGES = ("cinnamon-common", "nemo-data")
 USER_AGENT = "cinnamon-patch-check/1"
 TIMEOUT = 60
+# A failed download is tried once more after this pause (seconds): the mirror sometimes drops a connection.
+RETRY_PAUSE = 5
 
 
 class Change(NamedTuple):
@@ -45,6 +48,7 @@ class Change(NamedTuple):
     package: str
     path: str
     apply: Callable[[str], str | None]
+    migration: str  # the migration whose code apply() runs, as cinnamon_patches names it
 
 
 def _migration(name: str) -> ModuleType:
@@ -84,40 +88,65 @@ def _patched_of(migration: str) -> Callable[[str], str | None]:
 
 
 APPLETS = "usr/share/cinnamon/applets"
+TASKBAR = cinnamon_patches.TASKBAR_MIGRATION
+# In the order cinnamon_patches.restore() runs the migrations; tests/test_cinnamon_patch_check.py checks that.
 CHANGES: tuple[Change, ...] = (
-    Change("running-dot", "cinnamon-common", f"{APPLETS}/grouped-window-list@cinnamon.org/appGroup.js", _running_dot),
-    Change("tray-hover", "cinnamon-common", f"{APPLETS}/systray@cinnamon.org/applet.js", _tray_hover),
+    Change(
+        "running-dot",
+        "cinnamon-common",
+        f"{APPLETS}/grouped-window-list@cinnamon.org/appGroup.js",
+        _running_dot,
+        TASKBAR,
+    ),
+    Change("tray-hover", "cinnamon-common", f"{APPLETS}/systray@cinnamon.org/applet.js", _tray_hover, TASKBAR),
     Change(
         "wallpaper-collection",
         "cinnamon-common",
         "usr/share/cinnamon/cinnamon-settings/modules/cs_backgrounds.py",
         _wallpaper_collection,
+        cinnamon_patches.WALLPAPER_MIGRATION,
     ),
-    Change("lunar-calendar", "cinnamon-common", f"{APPLETS}/calendar@cinnamon.org/calendar.js", _lunar("calendar.js")),
-    Change("lunar-applet", "cinnamon-common", f"{APPLETS}/calendar@cinnamon.org/applet.js", _lunar("applet.js")),
+    Change(
+        "lunar-calendar",
+        "cinnamon-common",
+        f"{APPLETS}/calendar@cinnamon.org/calendar.js",
+        _lunar("calendar.js"),
+        cinnamon_patches.LUNAR_MIGRATION,
+    ),
+    Change(
+        "lunar-applet",
+        "cinnamon-common",
+        f"{APPLETS}/calendar@cinnamon.org/applet.js",
+        _lunar("applet.js"),
+        cinnamon_patches.LUNAR_MIGRATION,
+    ),
     Change(
         "hidden-password",
         "cinnamon-common",
         "usr/share/cinnamon/js/misc/inputMethod.js",
         _patched_of(cinnamon_patches.PASSWORD_MIGRATION),
+        cinnamon_patches.PASSWORD_MIGRATION,
     ),
     Change(
         "tray-order",
         "cinnamon-common",
         f"{APPLETS}/systray@cinnamon.org/applet.js",
         _patched_of(cinnamon_patches.TRAY_ORDER_MIGRATION),
+        cinnamon_patches.TRAY_ORDER_MIGRATION,
     ),
     Change(
         "nemo-menu-spaces",
         "nemo-data",
         "usr/share/nemo/actions/change-background.nemo_action",
         _patched_of(cinnamon_patches.NEMO_SPACES_MIGRATION),
+        cinnamon_patches.NEMO_SPACES_MIGRATION,
     ),
     Change(
         "taskbar-room",
         "cinnamon-common",
         "usr/share/cinnamon/js/ui/panel.js",
         _patched_of(cinnamon_patches.TASKBAR_ROOM_MIGRATION),
+        cinnamon_patches.TASKBAR_ROOM_MIGRATION,
     ),
 )
 
@@ -187,6 +216,14 @@ def check(roots: dict[str, Path]) -> list[str]:
 
 def _fetch(url: str) -> bytes:
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    try:
+        return _read(request)
+    except OSError:  # URLError, a timeout, a dropped connection: one more try, then the error goes up
+        time.sleep(RETRY_PAUSE)
+        return _read(request)
+
+
+def _read(request: urllib.request.Request) -> bytes:
     with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
         return response.read()
 

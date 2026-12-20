@@ -2,8 +2,8 @@ name: PR checks
 
 # The fast checks every pull request needs (a few minutes): the caramos-ota tests and migrations, its .deb built as
 # root the way the ISO build makes it, the same package built the way Launchpad's PPA builder does, the caramos-desktop
-# packages built that way too and checked with lintian, the App Center tests as root, the caramos-business and
-# caramos-ky-so .debs, and a syntax check of the build scripts.
+# packages built that way too and checked with lintian, then installed and purged in a fake root without root, the App
+# Center tests as root, the caramos-business and caramos-ky-so .debs, and a syntax check of the build scripts.
 # The two ISO builds (build.yml, about 10 minutes each) run after the merge, on main, and on every release tag. Before
 # a release tag, the latest ISO builds of main must be green (AGENTS.md, CI/CD).
 # The checks also run for pull requests into, and pushes to, caramos-1.7-packages, the long-lived 1.7.0 branch
@@ -79,6 +79,19 @@ jobs:
           name: caramos-desktop-debs
           path: ${{ steps.build.outputs.out }}/*.deb
           retention-days: 7
+
+  desktop-scripts:
+    name: caramos-desktop packages in a fake root, without root
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install build tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends build-essential debhelper dpkg-dev fakeroot strace
+      - name: Install and purge in a fake root, DPKG_ROOT lint (make test)
+        # As the runner user, without sudo: a write outside the fake root fails as well as showing up under strace.
+        run: make -C packages/caramos-desktop test
 
   app-center:
     name: App Center tests as root (like the ISO build)

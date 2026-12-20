@@ -30,6 +30,7 @@ struct _CcLook
 
   gboolean active, dark;
   char *control_center; /* the module's id, NULL when none */
+  char *preset;         /* the look's id, NULL when none */
   char *clock_format;
   const char *accent; /* static, from CC_ACCENTS */
 
@@ -127,7 +128,7 @@ cc_look_reload (CcLook *self)
   g_autofree char *engine = engine_path (self);
   JsonObject *look = NULL, *modules;
   gboolean active, dark = FALSE;
-  const char *control_center = NULL, *clock_format = NULL, *accent = NULL;
+  const char *control_center = NULL, *clock_format = NULL, *accent = NULL, *preset = NULL;
 
   if (g_file_test (engine, G_FILE_TEST_EXISTS))
     look = read_object (parser, self->active_file);
@@ -140,11 +141,13 @@ cc_look_reload (CcLook *self)
       if (!is_id (control_center))
         control_center = NULL;
       clock_format = string_member (object_member (modules, "clock"), "format");
+      preset = string_member (look, "preset");
       if (control_center != NULL)
         accent = module_accent (self, control_center);
     }
   if (active == self->active && dark == self->dark && g_strcmp0 (control_center, self->control_center) == 0
-      && g_strcmp0 (clock_format, self->clock_format) == 0 && accent == self->accent)
+      && g_strcmp0 (clock_format, self->clock_format) == 0 && accent == self->accent
+      && g_strcmp0 (preset, self->preset) == 0)
     return;
   self->active = active;
   self->dark = dark;
@@ -153,6 +156,8 @@ cc_look_reload (CcLook *self)
   g_free (self->clock_format);
   self->clock_format = g_strdup (clock_format);
   self->accent = accent;
+  g_free (self->preset);
+  self->preset = g_strdup (preset);
   g_signal_emit (self, signals[SIGNAL_CHANGED], 0);
 }
 
@@ -188,6 +193,7 @@ cc_look_finalize (GObject *object)
   g_free (self->looks_dir);
   g_free (self->control_center);
   g_free (self->clock_format);
+  g_free (self->preset);
   G_OBJECT_CLASS (cc_look_parent_class)->finalize (object);
 }
 
@@ -245,6 +251,45 @@ cc_look_dark (CcLook *self)
   if (self->pending)
     return self->pending_dark;
   return self->active && self->dark;
+}
+
+gboolean
+cc_look_installed (CcLook *self)
+{
+  g_autofree char *engine = engine_path (self);
+
+  return g_file_test (engine, G_FILE_TEST_EXISTS);
+}
+
+char *
+cc_look_name (CcLook *self, const char *language)
+{
+  g_autoptr (JsonParser) parser = json_parser_new ();
+  g_autofree char *file = NULL, *path = NULL;
+  JsonObject *names;
+  const char *name = NULL;
+  const char *const suffixes[] = { " sáng", " tối", ", light", ", dark" };
+  char *result;
+
+  if (!self->active || self->preset == NULL)
+    return NULL;
+  file = g_strconcat (self->preset, ".json", NULL);
+  path = g_build_filename (self->looks_dir, "presets", file, NULL);
+  names = object_member (read_object (parser, path), "name");
+  if (g_strcmp0 (language, "vi") != 0)
+    name = string_member (names, "en");
+  if (name == NULL || *name == '\0')
+    name = string_member (names, "vi");
+  if (name == NULL || *name == '\0')
+    name = self->preset;
+  result = g_strdup (name);
+  for (guint i = 0; i < G_N_ELEMENTS (suffixes); i++)
+    if (g_str_has_suffix (result, suffixes[i]) && strlen (result) > strlen (suffixes[i]))
+      {
+        result[strlen (result) - strlen (suffixes[i])] = '\0';
+        break;
+      }
+  return result;
 }
 
 const char *

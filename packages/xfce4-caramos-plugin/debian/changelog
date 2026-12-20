@@ -1,5 +1,9 @@
 xfce4-caramos-plugin (2.20.0) UNRELEASED; urgency=medium
 
+  * Control Center: with CaramOS Looks installed, the Taskbar tile's place
+    opens CaramOS Looks and names the look in use, as on Cinnamon; its
+    looks lay the taskbar out themselves, so the tile only said
+    "Unavailable" there (QA 20/12).
   * Launcher (launcher-4): frame = square and frame-colors (seven #rrggbb:
     ground, line, search line, words, faint words, search icon, pointed
     tile) draw the Hyprland look's square panel with a 2 px line, as

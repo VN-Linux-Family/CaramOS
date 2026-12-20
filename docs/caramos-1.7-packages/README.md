@@ -26,6 +26,7 @@ Ngày 20/12/2026 anh quyết thêm:
 | `reviews/2026-12-20-duyet-vong-4.md` | Vòng soát 4 (20/12): các chỗ chưa ổn tìm ra, cách sửa, và câu trả lời của anh. Phần G là lần soát lại sau khi sửa. |
 | `research/inventory.md` | Kiểm kê 217 mục tùy biến CaramOS hiện có (hook, overlay, migration, gói PPA), xếp theo loại. |
 | `research/distro-research.md` | Cách Mint, Ubuntu, Pop!_OS, Zorin và elementary đưa cấu hình vào gói, có bằng chứng từ gói thật và thử dpkg. |
+| `research/file-owners.md`, `research/takeover-paths.txt` | Gói nào sở hữu từng file mà các gói mới sẽ nhận lại, và file nào là file cấu hình của gói khác, trên cả hai ISO 1.5.4 (giai đoạn 0, việc 4). |
 | `qa-runs/` | Kết quả các lần chạy test (tạo khi bắt đầu test). |
 
 Hai bài về Mint 27 (`research/mint27-migrations-audit.md`, `research/mint27-kiem-tra.md`) đã chuyển sang nhánh `caramos-2.0`.

@@ -404,7 +404,7 @@ So the phase 2 packages, the adoption tables and the old-default lists must incl
 1. In live sessions of both `cinnamon` and `cinnamon2d`, confirm the directories each one reads: `/usr/share/cinnamon` and `/etc/xdg/xdg-cinnamon` for the first, `/usr/share/cinnamon2d` and `/etc/xdg/xdg-cinnamon2d` for the second (what `60x11-common_xdg_path` on the 1.5.4 ISO gives). List what 1.x machines already have in `/etc/xdg/xdg-cinnamon*` (4.1). The Xfce side is already proven by `61caramos-xfce`.
 2. Build the golden-state capture and diff tool.
 3. Read the field's version spread from the daily-active data, to size A1.
-4. For every file the packages will take over, divert or delete, record its owner and conffile status on both editions' ISOs. Done for the identity files on the 1.5.4 Xfce ISO (4.1.1). The full adoption list and the Cinnamon ISO remain.
+4. For every file the packages will take over, divert or delete, record its owner and conffile status on both editions' ISOs. Done for the identity files on the 1.5.4 Xfce ISO (4.1.1). Every path, on both 1.5.4 ISOs: [research/file-owners.md](research/file-owners.md).
 5. The owner creates the test PPA `ppa:vietnamlinuxfamily/caram-os-test` on Launchpad (owner's task, 20/12). Uploads to it are signed with the same key as today.
 
 **Phase 1: package skeleton and CI**

@@ -142,3 +142,26 @@ packages:caramos-*  # new package versions
 ```
 
 The allow file is committed with the PR. A difference people can see on screen also needs the owner's OK.
+
+# file-owners: who owns each path in an ISO
+
+`file_owners.py` tells, for a list of paths, which Debian package owns each one in an ISO's root file system,
+whether it is a conffile and whether it is diverted (docs/caramos-1.7-packages/design.md, section 6, phase 0,
+item 4). It runs on the host, without root: it copies `/casper/filesystem.squashfs` out of the ISO with `osirrox`,
+lists it with `unsquashfs -lls` and extracts only `var/lib/dpkg`. Needs `xorriso` and `squashfs-tools`.
+
+```bash
+python3 -I tools/qa/file_owners.py CaramOS-1.5.4-cinnamon-amd64.iso \
+    docs/caramos-1.7-packages/research/takeover-paths.txt [--work DIR] > cinnamon.tsv
+```
+
+The paths file holds one absolute path per line; `#` starts a comment. The output is a TSV:
+`path kind owners conffile diverted_by`, where kind is `f`, `d`, `l` or `-` (absent), owners are comma-separated
+(`-` for none) and `diverted_by` is the diverting package, `local` for `dpkg-divert --local`, or `-`. A path below a
+symlinked directory is looked up where the link leads. The image (about 2.5 GB) goes to a temporary directory
+that is removed at the end. With `--work DIR` it stays in DIR, with `source.json` naming the ISO (path, size,
+time) once both extraction steps have finished; the next run reuses the copy only for that same ISO, and extracts
+again for another ISO or after a run that was cut short. Delete DIR when done.
+
+The list of paths the 1.7 packages take over and the results for the 1.5.4 ISOs are in
+`docs/caramos-1.7-packages/research/takeover-paths.txt` and `file-owners.md`.

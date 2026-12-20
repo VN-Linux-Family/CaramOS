@@ -353,7 +353,7 @@ Vì vậy gói phải chứa mọi thứ mà migration của 1.6.x đã ghi.
 - biến môi trường của cả hai phiên Cinnamon (thường và cinnamon2d), và những gì máy 1.x đang có trong `/etc/xdg/xdg-cinnamon*`;
 - công cụ so trạng thái máy;
 - số máy theo từng bản;
-- kiểm chủ sở hữu và loại file (file cấu hình hay không) của mọi file sẽ nhận lại. Phần tên hệ điều hành đã làm xong trên ISO Xfce, còn danh sách đầy đủ và ISO Cinnamon;
+- kiểm chủ sở hữu và loại file (file cấu hình hay không) của mọi file sẽ nhận lại. Phần tên hệ điều hành đã làm xong trên ISO Xfce; kết quả cho mọi file, trên cả hai ISO 1.5.4, xem ở [research/file-owners.md](research/file-owners.md);
 - anh tạo PPA thử `ppa:vietnamlinuxfamily/caram-os-test` trên Launchpad (việc của anh). Bản đưa lên PPA thử ký bằng đúng khóa đang dùng.
 
 **Giai đoạn 1 – Khung gói và CI:**

@@ -9,7 +9,13 @@ Hai danh sách được viết cạnh nhau để so, theo tiêu chí M1 mục 2 
 
 **Cả hai danh sách tính cho cùng một việc:** sửa một chỗ cấu hình hay giao diện, rồi đưa nó tới máy người dùng như một bản sửa nóng `x.y.z.n`. Bước nào chỉ có ở bản phát hành `x.y.z` (bản có ISO) thì ghi rõ.
 
-**Cách đếm bước:** mỗi bước là một việc người làm phải làm và kiểm được kết quả. Một bước có thể gồm vài lệnh. Lệnh `make -C ...` chạy từ thư mục gốc của repo.
+**Cách đếm bước:** mỗi bước là một việc người làm phải làm và kiểm được kết quả. Một bước có thể gồm vài lệnh. Hai bên đếm cùng một kiểu:
+- lệnh chạy tay chỉ để thấy lỗi sớm, mà CI cũng chạy lại trên PR, được gộp vào bước test hay bước đóng số, không tính thành bước riêng. Ví dụ: `check-release` và bản dựng giống Launchpad nằm trong bước 6 của 1.6.x, `lp-build` nằm trong bước 2 của 1.7.x;
+- "mở PR, check xanh thì merge" là một bước;
+- "chờ hai bản dựng ISO của `main` xanh, rồi gắn tag" là một bước;
+- "dựng gói nguồn, mở khóa chìa ký, tải lên" là một bước.
+
+Lệnh `make -C ...` chạy từ thư mục gốc của repo.
 
 ## Việc chung của hai cách (không tính vào số bước)
 
@@ -44,51 +50,44 @@ Những việc này chỉ làm khi bản phát hành có chúng, và làm giốn
 
 ### Đóng bản phát hành
 
-6. **Đóng số phiên bản** trên một nhánh phát hành:
+6. **Đóng số phiên bản và kiểm lại,** trên một nhánh phát hành:
 
    ```bash
    make -C packages/caramos-ota prepare-release VERSION=x.y.z.n
+   make -C packages/caramos-ota check-release VERSION=x.y.z.n
+   d=$(mktemp -d) && git archive HEAD packages/caramos-ota | tar -x -C "$d" && .github/scripts/launchpad-like-build.sh "$d"
    ```
 
-   Lệnh ghi số mới vào bốn chỗ:
+   `prepare-release` ghi số mới vào bốn chỗ:
    - `CARAMOS_VERSION` trong `scripts/config.sh`;
    - `PRODUCT_VERSION` trong `caramos_ota/release_metadata.py`;
    - `TOOL_VERSION` trong `caramos_ota/constants.py`;
    - mục `x.y.z.n-0caramos1` ở đầu `packages/caramos-ota/debian/changelog`.
 
-   Mục changelog lệnh này tạo ra chỉ có hai dòng chung chung. Các dòng nói bản này sửa gì thì phải tự viết thêm.
+   Mục changelog lệnh này tạo ra chỉ có hai dòng chung chung. Các dòng nói bản này sửa gì thì phải tự viết thêm. Trên nhánh `caramos-1.7-packages`, lệnh này ghi thêm changelog của `caramos-desktop`; 1.6.x không dùng tới gói đó.
 
-   Trên nhánh `caramos-1.7-packages`, lệnh này ghi thêm changelog của `caramos-desktop`. 1.6.x không dùng tới gói đó.
+   Hai lệnh sau là phần kiểm, chạy trên commit của nhánh phát hành:
+   - `check-release` kiểm bốn chỗ trên đã đúng số, và changelog đúng là `x.y.z.n-0caramos1`.
+   - `launchpad-like-build.sh` dựng gói nguồn trong container `ubuntu:24.04`, giống máy dựng của Launchpad: không có `python3-gi`, `HOME=/sbuild-nonexistent`, `LANG` và `LC_ALL` là `C.UTF-8`, dựng trong một thư mục sâu. Mỗi điều kiện này đã từng làm hỏng một bản dựng trên PPA. Trên `main`, container của script này vẫn có mạng; bản không có mạng nằm trên nhánh `caramos-1.7-packages` từ ngày 20/12.
+   - Job `ota-launchpad` của PR checks chạy đúng bản dựng này trên PR phát hành, và PR phải xanh mới merge được, tức là trước khi gắn tag. Chạy tay chỉ để thấy lỗi sớm hơn. Trước ngày 13/12 chưa có job này, nên có lần lỗi chỉ lộ ra sau khi đã gắn tag (bản 1.5.4.4, ngày 5/12).
 
 7. **Thêm mục `RELEASE_HISTORY` bằng tay.** Mục mới nằm trên cùng của `RELEASE_HISTORY` trong `packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/release_metadata.py`. Mỗi mục gồm số phiên bản, tiêu đề và các dòng ghi chú, viết cả tiếng Việt lẫn tiếng Anh.
    - Trung tâm cập nhật hiện mỗi mục thành một dòng.
    - `prepare-release` chỉ sửa `PRODUCT_VERSION`, không thêm mục này. Quên mục này thì trong Trung tâm cập nhật, bản đó không có dòng nào của riêng nó.
 
-8. **Dựng thử gói nguồn giống Launchpad, trước khi merge PR phát hành.**
+8. **Mở PR phát hành** (`[build] CaramOS x.y.z.n: ...`), check xanh hết thì merge.
+
+9. **Chờ hai bản dựng ISO của `main` xanh, rồi gắn tag.**
 
    ```bash
-   make -C packages/caramos-ota check-release VERSION=x.y.z.n
-   d=$(mktemp -d) && git archive HEAD packages/caramos-ota | tar -x -C "$d" && .github/scripts/launchpad-like-build.sh "$d"
+   gh run list -R VN-Linux-Family/CaramOS --workflow build.yml --branch main --event push -L 1 --json headSha,status,conclusion
    ```
 
-   - `check-release` kiểm bốn chỗ ở bước 6 đã đúng số, và changelog đúng là `x.y.z.n-0caramos1`.
-   - Script dựng gói nguồn trong container `ubuntu:24.04`, giống máy dựng của Launchpad: không có `python3-gi`, `HOME=/sbuild-nonexistent`, `LANG` và `LC_ALL` là `C.UTF-8`, dựng trong một thư mục sâu. Mỗi điều kiện này đã từng làm hỏng một bản dựng trên PPA.
-   - Trên `main`, container của script này vẫn có mạng. Bản không có mạng nằm trên nhánh `caramos-1.7-packages` từ ngày 20/12.
-   - Job `ota-launchpad` của PR checks cũng chạy đúng bước này trên PR phát hành. Chạy tay trước thì thấy lỗi sớm hơn, khỏi phải sửa sau khi đã gắn tag (bài học ngày 5/12, bản 1.5.4.4).
+   - `headSha` phải đúng là commit sẽ gắn tag, và `conclusion` phải là `success`. Lỗi hạ tầng (Launchpad 503, mirror) thì chạy lại bằng `gh run rerun <id> --failed`; lỗi thật thì sửa bằng PR rồi chờ bản dựng mới của `main`.
+   - Bản sửa nóng: `git tag -a ota-x.y.z.n -m "CaramOS x.y.z.n"`, rồi `git push origin ota-x.y.z.n`. Không workflow nào chạy theo tag `ota-*`.
+   - Bản có ISO: tag `vx.y.z`. `build.yml` dựng hai ISO (Cinnamon, Xfce) bản release, đưa lên R2 và SourceForge, rồi tạo trang GitHub Release.
 
-9. **Mở PR phát hành** (`[build] CaramOS x.y.z.n: ...`), check xanh hết thì merge.
-
-10. **Chờ hai bản dựng ISO của `main` xanh, rồi gắn tag.**
-
-    ```bash
-    gh run list -R VN-Linux-Family/CaramOS --workflow build.yml --branch main --event push -L 1 --json headSha,status,conclusion
-    ```
-
-    - `headSha` phải đúng là commit sẽ gắn tag, và `conclusion` phải là `success`. Lỗi hạ tầng (Launchpad 503, mirror) thì chạy lại bằng `gh run rerun <id> --failed`; lỗi thật thì sửa bằng PR rồi chờ bản dựng mới của `main`.
-    - Bản sửa nóng: `git tag -a ota-x.y.z.n -m "CaramOS x.y.z.n"`, rồi `git push origin ota-x.y.z.n`. Không workflow nào chạy theo tag `ota-*`.
-    - Bản có ISO: tag `vx.y.z`. `build.yml` dựng hai ISO (Cinnamon, Xfce) bản release, đưa lên R2 và SourceForge, rồi tạo trang GitHub Release.
-
-11. **Dựng gói nguồn từ một clone sạch của tag, rồi tải lên PPA.**
+10. **Dựng gói nguồn từ một clone sạch của tag, rồi tải lên PPA.**
 
     ```bash
     make -C packages/caramos-ota source
@@ -97,26 +96,26 @@ Những việc này chỉ làm khi bản phát hành có chúng, và làm giốn
     ```
 
     - `make source` gói nguyên cây làm việc. Chạy trong cây đang làm dở thì file chưa commit cũng lọt vào gói, nên phải dùng clone sạch.
-    - `gpg-unlock` mở khóa chìa ký. Người làm gõ mật khẩu; agent đọc từ file mật khẩu và không bao giờ in nó ra.
+    - `gpg-unlock` hỏi mật khẩu của chìa ký. Có thể lấy mật khẩu từ file mật khẩu, nhưng không bao giờ in nó ra màn hình hay ghi vào log.
     - `upload` ký file `.changes` bằng `debsign`, rồi `dput ppa:vietnamlinuxfamily/caram-os`.
 
-12. **Chờ Launchpad dựng xong và Published.** Thường mất từ một tới vài giờ; có lần hơn 12 giờ vì Launchpad tồn việc. Theo dõi qua API của Launchpad (`getPublishedSources`, `getBuildRecords`) hoặc file `Packages.xz` của PPA.
+11. **Chờ Launchpad dựng xong và Published.** Thường mất từ một tới vài giờ; có lần hơn 12 giờ vì Launchpad tồn việc. Theo dõi qua API của Launchpad (`getPublishedSources`, `getBuildRecords`) hoặc file `Packages.xz` của PPA.
     - Máy người dùng chỉ nhận bản mới sau bước này.
     - Khi đã Published, caramos-ota tới mọi máy trong vòng một ngày. Không có cách nào cho bản mới tới từ từ, hay dừng lại giữa chừng.
 
-13. **Kiểm lại trên VM bằng bản thật từ PPA.** Trên VM cài từ bản mới nhất, chạy `sudo caramos-ota --upgrade --yes`, cũng là lệnh Trung tâm cập nhật chạy. Lệnh này phải nằm trong một file script copy vào VM (`packages/caramos-ota/tools/vm-dev.sh run <script>`), không gõ thẳng qua ssh. Kiểm máy lên đúng số và migration mới đã chạy.
+12. **Kiểm lại trên VM bằng bản thật từ PPA.** Trên VM cài từ bản mới nhất, chạy `sudo caramos-ota --upgrade --yes`, cũng là lệnh Trung tâm cập nhật chạy. Lệnh này phải nằm trong một file script copy vào VM (`packages/caramos-ota/tools/vm-dev.sh run <script>`), không gõ thẳng qua ssh. Kiểm máy lên đúng số, migration mới đã chạy, và chính thay đổi đã có trên máy.
 
 ### Ghi chú phát hành
 
-14. **(Chỉ bản có ISO) Sửa README.** Đổi số phiên bản và link tải trong `README.md` và `README_EN.md`. Danh sách đủ các file cần xem: [release-version-tracking.md](release-version-tracking.md), mục "Tài liệu chính cần kiểm tra khi release".
+13. **(Chỉ bản có ISO) Sửa README.** Đổi số phiên bản và link tải trong `README.md` và `README_EN.md`. Danh sách đủ các file cần xem: [release-version-tracking.md](release-version-tracking.md), mục "Tài liệu chính cần kiểm tra khi release".
 
-15. **Landing** (repo `VN-Linux-Family/caramos-landing`):
+14. **Landing** (repo `VN-Linux-Family/caramos-landing`):
     - thêm một mục `releaseNotes` trong `src/content.js`, cả tiếng Việt và tiếng Anh;
     - bản có ISO thì đổi thêm `VERSION` trong `server/release.js` và ảnh xem trước link. Ảnh mới phải có tên mới trong `public/assets/`;
     - bản sửa nóng **không** đổi `server/release.js`: link tải ISO dùng số này;
     - mở PR, merge, rồi `yarn deploy`. Landing không tự deploy khi push.
 
-16. **Ghi chú ở các nơi khác.** Với bản sửa nóng, thêm một dòng vào phần "What's new" trên trang GitHub Release của bản `vx.y.z` đang có (`gh release edit <tag> --notes-file <file>`). Rồi đăng bài thông báo.
+15. **Ghi chú ở các nơi khác.** Với bản sửa nóng, thêm một dòng vào phần "What's new" trên trang GitHub Release của bản `vx.y.z` đang có (`gh release edit <tag> --notes-file <file>`). Rồi đăng bài thông báo.
 
 ### Chỗ tài liệu cũ khác cách làm thật
 
@@ -124,9 +123,9 @@ Những việc này chỉ làm khi bản phát hành có chúng, và làm giốn
   - Tài liệu ghi `make release VERSION=...`: AGENTS.md ghi "`make release VERSION=1.5.2.1` ... và không dựng ISO", còn [release-version-tracking.md](release-version-tracking.md) ghi `cd packages/caramos-ota` rồi `make release VERSION=x.y.z`.
   - Ở thư mục gốc, `make release` đóng số rồi dựng ISO ngay trên máy bằng `sudo ./build.sh --release`, trái với "không dựng ISO".
   - Trong `packages/caramos-ota`, `make release` làm một mạch: đóng số, test, dựng gói, mở khóa chìa ký, tải lên PPA. Nó chạy từ cây làm việc, trước khi có PR phát hành và tag.
-  - Cách làm thật tách ra thành các bước 6 tới 11 ở trên. Lý do: commit phát hành phải qua PR có check, hai bản dựng ISO của `main` phải xanh trước khi gắn tag, và gói nguồn phải dựng từ clone sạch.
+  - Cách làm thật tách ra thành các bước 6 tới 10 ở trên. Lý do: commit phát hành phải qua PR có check, hai bản dựng ISO của `main` phải xanh trước khi gắn tag, và gói nguồn phải dựng từ clone sạch.
 - **`RELEASE_HISTORY` không có trong tài liệu cũ.** [release-version-tracking.md](release-version-tracking.md) chỉ kể hai việc của `tools/prepare-release.py`: ghi `PRODUCT_VERSION` và ghi mục changelog. Thật ra nó còn ghi `scripts/config.sh` và `constants.py`. Tài liệu đó cũng không nhắc tới bước 7.
-- **Bước 8 trước đây làm bằng tay:** giải nén `.tar.xz` của gói nguồn ra ngoài repo rồi chạy test với `gi` bị chặn. Từ ngày 13/12, `launchpad-like-build.sh` làm việc đó trong container, và PR checks cũng chạy nó.
+- **Bản dựng giống Launchpad ở bước 6 trước đây làm bằng tay:** giải nén `.tar.xz` của gói nguồn ra ngoài repo rồi chạy test với `gi` bị chặn. Từ ngày 13/12, `launchpad-like-build.sh` làm việc đó trong container, và PR checks cũng chạy nó.
 
 ## 1.7.x: gói `.deb`
 
@@ -135,10 +134,13 @@ Những việc này chỉ làm khi bản phát hành có chúng, và làm giốn
 Ngày 20/12/2026 (GĐ1) đã có:
 - `make -C packages/caramos-ota prepare-release` đóng số cho cả caramos-ota lẫn `caramos-desktop`;
 - `make -C packages/caramos-desktop test` và `lp-build`;
-- `make -C packages/caramos-desktop upload-test N=<n>`, ở PR #248, lúc viết tài liệu này chưa merge.
+- `make -C packages/caramos-desktop upload-test N=<n>`.
 
 Ba điều cần biết trước:
-- **Trước 1.7.0 (GĐ1 tới GĐ4a)** chỉ đi tới bước 7: không gắn tag, không gì lên PPA chính, và 1.6.x vẫn phát hành từ `main` theo cách cũ. Mọi PR đi vào nhánh `caramos-1.7-packages`.
+- **Trước 1.7.0 (GĐ1 tới GĐ4a)** chỉ làm bước 1, 2, 5 rồi 6 tới 8, với PR vào nhánh `caramos-1.7-packages`. Không gắn tag, không gì lên PPA chính, và 1.6.x vẫn phát hành từ `main` theo cách cũ.
+  - **Bỏ bước 3 và 4.** Merge một commit đã đóng số vào nhánh sẽ đặt số của bản phát hành lên nhánh trước khi phát hành: số đó được ghi vào changelog của caramos-ota và vào `CARAMOS_VERSION` trong `scripts/config.sh`, nên ISO dựng từ nhánh cũng mang số đó.
+  - Bản thử không cần đóng số: `packages/caramos-desktop/debian/changelog` đã ở `1.7.0-0caramos1`, nên `upload-test N=<n>` chạy được ngay.
+  - Muốn thử cả bước đóng số thì làm trên một nhánh nháp, mở PR để chạy check rồi đóng PR, không bao giờ merge.
 - **Từ 1.7.0 tới khi bàn giao đạt 100% (GĐ4b),** máy 1.x vẫn chạy migration. Vì vậy mỗi thay đổi còn phải viết thêm một migration đánh dấu "superseded by package", giống bước 2 của 1.6.x (thiết kế 4.5 và mục 6). Danh sách dưới đây là danh sách sau khi bàn giao xong.
 - **Ở GĐ1 các gói chưa mang file mặc định nào.** GĐ2 mới chuyển cấu hình vào gói.
 
@@ -146,7 +148,7 @@ Ba điều cần biết trước:
 
 1. **Sửa nguồn gói, ở một chỗ duy nhất:** `packages/caramos-desktop/`. Thư mục này dựng sáu gói: `caramos-desktop-cinnamon`, `caramos-desktop-xfce`, `caramos-settings-common`, `caramos-settings-cinnamon`, `caramos-settings-xfce` và `caramos-branding`. Không còn hook, overlay hay migration nào phải sửa kèm (M1 mục 1).
 
-2. **Chạy test trên máy mình.**
+2. **Chạy test và dựng giống Launchpad trên máy mình.**
 
    ```bash
    make -C packages/caramos-desktop test
@@ -154,9 +156,9 @@ Ba điều cần biết trước:
    ```
 
    - `test` dựng các `.deb` vào `dist/`, rồi cài và gỡ chúng trong một fake root, không cần root, kèm kiểm `DPKG_ROOT` trong script của gói.
-   - `lp-build` dựng commit HEAD giống Launchpad bằng `.github/scripts/launchpad-like-build.sh`, không có mạng, rồi chạy lintian. Nó dựng HEAD, nên phải commit trước khi chạy.
+   - `lp-build` dựng commit HEAD giống Launchpad bằng `.github/scripts/launchpad-like-build.sh`, không có mạng, rồi chạy lintian. Nó dựng HEAD, nên phải commit trước khi chạy. Đây cũng là phần chạy tay để thấy lỗi sớm, như phần kiểm ở bước 6 của 1.6.x; CI chạy lại trên PR.
 
-3. **Đóng số phiên bản bằng một lệnh,** trong cùng nhánh với thay đổi:
+3. **Đóng số phiên bản bằng một lệnh,** trong cùng nhánh với thay đổi (từ 1.7.0):
 
    ```bash
    make -C packages/caramos-ota prepare-release VERSION=x.y.z.n
@@ -166,9 +168,13 @@ Ba điều cần biết trước:
    - Lệnh này ghi bốn chỗ của caramos-ota như bước 6 của 1.6.x, và thêm mục `x.y.z.n-0caramos1` vào `packages/caramos-desktop/debian/changelog`. `check-release` kiểm lại cả hai changelog.
    - Ghi chú của bản phát hành viết vào changelog.
    - **Từ GĐ4a:** lệnh này ghi thêm số phiên bản của mọi gói PPA khác vào danh sách gói của bản đó, nằm trong caramos-ota (thiết kế 4.1.3).
-   - Thiết kế 4.9 nói khi đó không còn phải chép tay vào `RELEASE_HISTORY` ngoài changelog. Nhưng chưa giai đoạn nào nhận làm phần này, và hôm nay `prepare-release` vẫn không đụng tới `RELEASE_HISTORY`. Tới khi có, mục `RELEASE_HISTORY` vẫn phải viết tay như bước 7 của 1.6.x.
 
-4. **Mở PR, check xanh hết thì merge.** Từ 1.7.0, PR vào `main`. CI (`pr-checks.yml`) chạy:
+4. **Thêm mục `RELEASE_HISTORY` bằng tay,** như bước 7 của 1.6.x, cho tới khi có phần tự làm việc này.
+   - Thiết kế 4.9 nói ở 1.7.x không còn phải chép tay vào `RELEASE_HISTORY` ngoài changelog.
+   - Nhưng chưa giai đoạn nào trong thiết kế hay kế hoạch nhận làm phần này, và hôm nay `prepare-release` không đụng tới `RELEASE_HISTORY`.
+   - Khi có phần tự làm (ví dụ sinh `RELEASE_HISTORY` từ changelog), bước này bỏ đi.
+
+5. **Mở PR, check xanh hết thì merge.** Từ 1.7.0, PR vào `main`. CI (`pr-checks.yml`) chạy:
    - test của caramos-ota;
    - gói nguồn caramos-ota dựng giống Launchpad (`ota-launchpad`);
    - gói nguồn `caramos-desktop` dựng giống Launchpad, không có mạng, cộng lintian (`desktop-launchpad`);
@@ -179,7 +185,7 @@ Ba điều cần biết trước:
 
 ### Thử trên PPA thử
 
-5. **Tải lên PPA thử,** khi HEAD là commit vừa merge:
+6. **Tải lên PPA thử,** khi HEAD là commit vừa merge:
 
    ```bash
    make -C packages/caramos-ota gpg-unlock
@@ -187,10 +193,10 @@ Ba điều cần biết trước:
    ```
 
    - `upload-test` lấy HEAD bằng `git archive` và đổi số trong bản sao thành `x.y.z.n~test<n>-0caramos1`. Số thử không bao giờ được commit. Sau đó lệnh dựng gói nguồn, ký, và `dput ppa:vietnamlinuxfamily/caram-os-test`.
-   - Tên PPA thử viết cứng trong lệnh, nên không biến nào đẩy được bản thử lên PPA chính. Lệnh cũng từ chối file `.changes` nào không có `~test`.
+   - Tên PPA thử ghi cứng trong lệnh, nên không biến nào đẩy được bản thử lên PPA chính. Lệnh cũng từ chối file `.changes` nào không có `~test`.
    - caramos-ota lên PPA thử sau `caramos-desktop`, khi `caramos-desktop` đã Published. Lệnh này chưa có. Script tải lên tự kiểm thứ tự đó là việc của GĐ4a (TC-REL-02).
 
-6. **Chờ Published trên PPA thử.**
+7. **Chờ Published trên PPA thử.**
 
    ```bash
    curl -s 'https://api.launchpad.net/1.0/~vietnamlinuxfamily/+archive/ubuntu/caram-os-test?ws.op=getPublishedSources&source_name=caramos-desktop&exact_match=true'
@@ -198,57 +204,64 @@ Ba điều cần biết trước:
 
    Trạng thái phải là `Published`. Launchpad có thể mất vài giờ.
 
-7. **Kiểm trên VM có PPA thử.**
+8. **Kiểm trên VM có PPA thử.**
    - VM cài từ bản mới nhất, thêm PPA thử làm nguồn thứ hai, rồi cài hoặc nâng các gói.
    - Lệnh trong VM chạy bằng file script copy vào (`packages/caramos-ota/tools/vm-dev.sh run <script>`), không gõ qua ssh.
-   - Mong đợi như TC-PKG-08: các gói ở bản `~test<n>`, `dpkg --audit` không báo gì, `caramos-ota --check` vẫn chạy được.
+   - TC-PKG-08 (qa.md) mong đợi: Launchpad dựng xong, gói Published, cài được trên VM có thêm PPA thử.
+   - Lần cài đầu, theo [plan-phase-0-1.md](caramos-1.7-packages/plan-phase-0-1.md) (Task 10, Step 7), kiểm thêm: các gói ở bản `~test<n>`, `dpkg --audit` không báo gì, `caramos-ota --check` vẫn chạy được.
+   - Và kiểm chính thay đổi ở bước 1 đã có trên VM.
 
 ### Phát hành thật (từ 1.7.0)
 
-8. **Chờ hai bản dựng ISO của `main` xanh, rồi gắn tag.** Giống bước 10 của 1.6.x: kiểm bằng `gh run list`, rồi gắn `ota-x.y.z.n` cho bản sửa nóng hoặc `vx.y.z` cho bản có ISO.
+9. **Chờ hai bản dựng ISO của `main` xanh, rồi gắn tag.** Giống bước 9 của 1.6.x: kiểm bằng `gh run list`, rồi gắn `ota-x.y.z.n` cho bản sửa nóng hoặc `vx.y.z` cho bản có ISO.
    - Thiết kế 4.9 để "dựng ISO khi cần" ở cuối. TC-REL-04 thì gắn tag trước khi tải lên PPA chính, như hôm nay. Thứ tự này được, vì ISO dựng từ các `.deb` vừa build trong một kho cục bộ, không chờ PPA (thiết kế 4.7).
    - Từ GĐ2, ISO được dựng từ gói thay vì từ hook và overlay.
 
-9. **Tải lên PPA chính, cùng thứ tự với PPA thử** (GĐ4a). `caramos-desktop` lên trước, chờ Published, rồi tới caramos-ota.
-   - caramos-ota vẫn lên như bước 11 của 1.6.x: `make -C packages/caramos-ota source`, `gpg-unlock`, rồi `upload`, trong clone sạch của tag.
-   - `caramos-desktop` hôm nay chưa có lệnh tải lên PPA chính, chỉ có `upload-test`. Từ GĐ0 tới hết GĐ3 không gì được lên PPA chính. Lần đầu tải lên PPA chính là bản phát hành 1.7.0 (GĐ4a, TC-REL-04).
+10. **Tải lên PPA chính, cùng thứ tự với PPA thử** (GĐ4a). `caramos-desktop` lên trước, chờ Published, rồi tới caramos-ota.
+    - caramos-ota vẫn lên như bước 10 của 1.6.x: `make -C packages/caramos-ota source`, `gpg-unlock`, rồi `upload`, trong clone sạch của tag.
+    - `caramos-desktop` hôm nay chưa có lệnh tải lên PPA chính, chỉ có `upload-test`. Từ GĐ0 tới hết GĐ3 không gì được lên PPA chính. Lần đầu tải lên PPA chính là bản phát hành 1.7.0 (GĐ4a, TC-REL-04).
 
-10. **Chờ Published trên PPA chính.** Theo dõi như bước 12 của 1.6.x. Khác ở chỗ: từ GĐ4a, Published chưa có nghĩa là mọi máy nhận ngay. Máy chỉ nhận khi nằm trong tỷ lệ phát của bản đó (bước 11).
+11. **Chờ Published trên PPA chính.** Theo dõi như bước 11 của 1.6.x. Khác ở chỗ: từ GĐ4a, Published chưa có nghĩa là mọi máy nhận ngay. Máy chỉ nhận khi nằm trong tỷ lệ phát của bản đó (bước 12).
+    - Thiết kế 4.9 không có bước kiểm lại trên VM sau khi đã lên PPA chính, như bước 12 của 1.6.x. Giữ lại bước kiểm đó thì danh sách 1.7.x thêm một bước.
 
-11. **Tăng dần tỷ lệ phát** (GĐ4a).
-    - Tỷ lệ của từng bản CaramOS đặt trên trang quản trị `/quan-tri` của landing: 5%, rồi 25%, rồi 100%.
-    - Một tỷ lệ áp cho mọi gói CaramOS của bản đó.
+12. **Tăng dần tỷ lệ phát** (GĐ4a).
+    - Tỷ lệ của từng bản CaramOS đặt trên trang quản trị `/quan-tri` của landing. Một tỷ lệ áp cho mọi gói CaramOS của bản đó.
     - Đặt về 0% là dừng khẩn.
     - Endpoint trả tỷ lệ và chỗ sửa trên `/quan-tri` làm ở GĐ4a (thiết kế 4.10), cùng phần đọc tỷ lệ trong caramos-ota (thiết kế 4.1.3, A12).
-    - Nhịp đề xuất cho lần bàn giao 1.7.0.n: ít nhất 3 ngày mỗi nấc (thiết kế mục 6, GĐ4b).
+    - Các nấc 5%, 25%, 100%, mỗi nấc ít nhất 3 ngày, là đề xuất của thiết kế (mục 6, GĐ4b) cho lần bàn giao 1.7.0.n, chưa phải luật cho mọi bản phát hành. Nhịp cho các bản khác chưa được chốt.
     - Các bước dừng khẩn sẽ được viết thêm vào tài liệu này ở GĐ4a (TC-ROL-08).
 
 ### Ghi chú phát hành
 
-12. **(Chỉ bản có ISO) Sửa README:** như bước 14 của 1.6.x.
+13. **(Chỉ bản có ISO) Sửa README:** như bước 13 của 1.6.x.
 
-13. **Landing:** như bước 15 của 1.6.x.
+14. **Landing:** như bước 14 của 1.6.x.
 
-14. **Ghi chú ở các nơi khác:** như bước 16 của 1.6.x.
+15. **Ghi chú ở các nơi khác:** như bước 15 của 1.6.x.
 
 ## So hai danh sách
 
 | | 1.6.x | 1.7.x |
 |---|---|---|
-| Số bước | **16** | **14** |
+| Số bước hôm nay | **15** | **15** |
 | Sửa một thay đổi | hook hay overlay, rồi viết lại thành migration (bước 1, 2) | một chỗ trong `packages/caramos-desktop/` (bước 1) |
-| Đóng số phiên bản | PR phát hành riêng, mục `RELEASE_HISTORY` viết tay (bước 6, 7, 9) | trong PR của thay đổi (bước 3) |
-| Dựng giống Launchpad | chạy tay trên nhánh phát hành (bước 8), CI chạy lại | CI chạy trên PR (bước 4) |
-| Thử trước khi tới người dùng | VM với `.deb` dựng ở máy (bước 4) | Launchpad dựng thật trên PPA thử, rồi VM (bước 5 tới 7) |
-| Sau khi Published | tới mọi máy trong một ngày, kiểm lại trên VM (bước 12, 13) | tới máy theo tỷ lệ phát, dừng được (bước 10, 11) |
+| Dựng giống Launchpad | chạy tay để thấy lỗi sớm (trong bước 6), CI chạy lại trên PR phát hành | chạy tay `lp-build` (trong bước 2), CI chạy lại trên PR |
+| Đóng số phiên bản | PR phát hành riêng (bước 6, 8) | trong PR của thay đổi (bước 3, 5) |
+| `RELEASE_HISTORY` | viết tay (bước 7) | vẫn viết tay, tới khi có phần tự làm (bước 4) |
+| Thử trước khi tới người dùng | VM với `.deb` dựng ở máy (bước 4) | Launchpad dựng thật trên PPA thử, rồi VM (bước 6 tới 8) |
+| Sau khi Published | tới mọi máy trong một ngày, kiểm lại trên VM (bước 11, 12) | tới máy theo tỷ lệ phát, dừng được (bước 11, 12) |
 
-**1.6.x có 16 bước, 1.7.x có 14 bước.** 1.7.x bỏ được năm bước:
+**Hôm nay hai danh sách dài bằng nhau: 15 bước mỗi bên.** 1.7.x bỏ được ba bước của 1.6.x:
 - viết lại thay đổi thành migration;
 - PR phát hành riêng;
-- mục `RELEASE_HISTORY` viết tay;
-- dựng tay giống Launchpad;
-- kiểm lại trên VM sau khi đã lên PPA.
+- kiểm lại trên VM sau khi đã lên PPA chính (thiết kế 4.9 không có bước này).
 
 Đổi lại, 1.7.x thêm ba bước giữ an toàn: tải lên PPA thử, chờ PPA thử, và tăng dần tỷ lệ phát.
 
-Hai con số này là khi mọi giai đoạn đã xong. Trong lúc chưa có phần thay `RELEASE_HISTORY` viết tay (xem bước 3 của 1.7.x), danh sách 1.7.x có 15 bước. Từ 1.7.0 tới khi bàn giao đạt 100%, mỗi thay đổi còn phải viết thêm một migration. Thời gian đo được ở lần chạy thử một bản phát hành giả (M1 mục 4) sẽ được thêm sau, khi đã có PPA thử.
+**Vì vậy M1 mục 2 (danh sách 1.7.x ngắn hơn) hôm nay chưa đạt.**
+- Nếu có phần tự làm `RELEASE_HISTORY` từ changelog như thiết kế 4.9 viết, bước 4 của 1.7.x bỏ đi, và 1.7.x còn 14 bước, ngắn hơn 1.6.x một bước. Phần này chưa được giao cho giai đoạn nào; làm hay không, và ở giai đoạn nào, là việc anh quyết.
+- Nếu giữ bước kiểm lại trên VM sau khi lên PPA chính, 1.7.x thêm một bước nữa. Khi đó, dù đã tự làm `RELEASE_HISTORY`, hai danh sách vẫn dài bằng nhau.
+- Hai bên đếm theo cùng một cách, ghi ở đầu tài liệu ("Cách đếm bước").
+- Từ 1.7.0 tới khi bàn giao đạt 100%, mỗi thay đổi còn phải viết thêm một migration.
+
+Thời gian đo được ở lần chạy thử một bản phát hành giả (M1 mục 4) sẽ được thêm sau, khi đã có PPA thử.

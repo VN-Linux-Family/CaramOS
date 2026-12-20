@@ -17,6 +17,13 @@ xfce4-caramos-plugin (2.20.0) UNRELEASED; urgency=medium
     without the battery. The popup gets .caramos-cc-tahoe; the look's
     gtk.css draws the glass. Before, Xfce showed the plain card there
     (owner 20/12: "Xfce PHẢI GIỐNG CINNAMON").
+  * Launcher (start-spin-1): button-spin (bool) turns the Start button's
+    star fruit a fifth of a turn in 300 ms, 8 % bigger half way, when the
+    pointer comes onto it, when it is pressed and when the launcher opens
+    (the Super key too): CaramOS Looks' "Khế động", as its Cinnamon
+    extension turns it. Drawn turned, not with CSS, so it turns where
+    animations are off for a machine without a graphics driver; only
+    "Chuyển động: Tắt" (motion.json "choice": "off") stops it.
   * Launcher (launcher-5): layout = win11 opens the Windows 11 Start of
     CaramOS Looks' "Start kiểu Windows 11", as Cinnamon draws it: a 640 px
     card in the middle over the taskbar, search, "Đã ghim" (pins, pin-rows

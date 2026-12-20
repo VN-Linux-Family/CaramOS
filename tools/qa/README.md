@@ -67,7 +67,7 @@ What `captures/NAME/` holds:
 | `services.txt`, `user-units.txt` | `systemctl list-unit-files --state=enabled`, the same with `--global` |
 | `boot.txt` | `efibootmgr -v`, `os-prober`, the `menuentry`/`submenu` lines of `/boot/grub/grub.cfg` |
 | `users/<name>/dconf.ini` | `dconf dump /`, sections and keys sorted |
-| `users/<name>/xfconf/<channel>.txt` | `xfconf-query -c <channel> -lv` for every channel (none on Cinnamon) |
+| `users/<name>/xfconf/<channel>.txt` | `xfconf-query -c <channel> -lv` for every channel; nothing when `/usr/bin/xfconf-query` is absent (Cinnamon); `!channels.txt` with the error when `xfconf-query -l` fails |
 | `users/<name>/files.tsv` | `~/.config/mimeapps.list`, `~/.config/autostart/`, `~/.config/fcitx5/profile`, `~/.config/cinnamon/spices/`, `~/.config/xfce4/panel/` |
 | `users/<name>/stamp.txt` | `~/.local/state/caramos/user-steps`, or `absent` |
 | `meta.json` | name, time, root, accounts; never compared |
@@ -123,7 +123,7 @@ kind and a key:
 | `services`, `user-units` | unit name |
 | `boot` | `efibootmgr -v`, `os-prober` or `grub.cfg menuentry` |
 | `dconf:<user>` | `/org/cinnamon/desktop/background/picture-uri` |
-| `xfconf:<user>` | `/<channel><property>`, e.g. `/xfce4-panel/panels/panel-1/size` |
+| `xfconf:<user>` | `/<channel><property>`, e.g. `/xfce4-panel/panels/panel-1/size`; `!channels` when the listing failed |
 | `files:<user>` | `~/.config/...` |
 | `stamp:<user>` | `~/.local/state/caramos/user-steps` |
 | `shots` | file name |

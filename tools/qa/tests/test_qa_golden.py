@@ -63,6 +63,7 @@ def make_root(base: Path) -> Path:
     write(root / "etc/NetworkManager/system-connections/home.nmconnection", "[wifi-security]\npsk=secret\n")
     write(root / "etc/os-release", 'NAME="CaramOS"\n')
     write(root / "usr/share/applications/vlc.desktop", "[Desktop Entry]\nName=VLC\n")
+    write(root / "usr/bin/xfconf-query", "")  # an Xfce system; tests delete it for Cinnamon
     write(root / "boot/grub/grub.cfg", "set default=0\nmenuentry 'CaramOS' {\n  linux /vmlinuz\n}\n")
     write(root / "home/alice/.config/mimeapps.list", "[Default Applications]\n")
     write(root / "home/alice/.local/state/caramos/user-steps", "20270101000000\n")
@@ -107,6 +108,28 @@ class CaptureTest(unittest.TestCase):
         self.assertTrue((first / "users/alice/xfconf/xfwm4.txt").is_file())
         self.assertEqual((first / "users/alice/stamp.txt").read_text(), "20270101000000\n")
         self.assertEqual((first / "identity/etc/os-release").read_text(), 'NAME="CaramOS"\n')
+
+
+    def test_capture_records_failed_xfconf_listing(self) -> None:
+        def failing_xfconf(cmd: list[str], user: str | None) -> str:
+            if cmd == ["xfconf-query", "-l"]:
+                raise CommandError("xfconf-query exited 1: cannot connect")
+            return fake_run(cmd, user)
+
+        capture = qa_golden.capture("a", self.tmp / "out", root=self.root, run=failing_xfconf)
+        channels = capture / "users/alice/xfconf/!channels.txt"
+        self.assertEqual(channels.read_text(), "!error xfconf-query exited 1: cannot connect\n")
+        good = qa_golden.capture("b", self.tmp / "out", root=self.root, run=fake_run)
+        not_allowed, _ = qa_golden.diff(good, capture, [])
+        self.assertIn(
+            Difference("xfconf:alice", "!channels", None, "!error xfconf-query exited 1: cannot connect"),
+            not_allowed,
+        )
+
+    def test_capture_without_xfconf_query(self) -> None:
+        (self.root / "usr/bin/xfconf-query").unlink()
+        capture = qa_golden.capture("a", self.tmp / "out", root=self.root, run=fake_run)
+        self.assertFalse((capture / "users/alice/xfconf").exists())
 
 
 class DiffTest(unittest.TestCase):

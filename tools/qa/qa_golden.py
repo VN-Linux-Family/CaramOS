@@ -75,6 +75,8 @@ USER_TREES = (
     "~/.config/xfce4/panel",
 )
 USER_STAMP = "~/.local/state/caramos/user-steps"
+XFCONF_QUERY = "/usr/bin/xfconf-query"
+XFCONF_LIST_ERROR = "!channels.txt"  # cannot clash with a channel file: "!" is not in xfconf channel names
 
 DPKG_QUERY = ["dpkg-query", "-W", "-f", "${Package} ${Version} ${Status}\n"]
 ENABLED_UNITS = ["systemctl", "list-unit-files", "--state=enabled", "--no-legend", "--no-pager"]
@@ -317,12 +319,19 @@ def _sorted_dconf(text: str) -> str:
     return "\n".join(blocks)
 
 
-def _xfconf_channels(run: Runner, user: str) -> list[str]:
+def _capture_xfconf(run: Runner, root: Path, out: Path, user: str) -> None:
+    """Every xfconf channel of user. Nothing on a system without xfconf-query (Cinnamon); a failed listing there
+    is written to `!channels.txt`, so a broken capture cannot pass for an empty one."""
+    if not (_inside(root, XFCONF_QUERY).exists() or _inside(root, XFCONF_QUERY).is_symlink()):
+        return
     try:
         listing = run(["xfconf-query", "-l"], user)
-    except CommandError:
-        return []  # no Xfce on this edition
-    return sorted({line.strip() for line in listing.splitlines()[1:] if line.strip()})
+    except CommandError as error:
+        _write(out / "xfconf" / XFCONF_LIST_ERROR, f"!error {error}\n")
+        return
+    for channel in sorted({line.strip() for line in listing.splitlines()[1:] if line.strip()}):
+        text = _output(run, ["xfconf-query", "-c", channel, "-lv"], user)
+        _write(out / "xfconf" / f"{channel.replace('/', '_')}.txt", _xfconf_properties(text))
 
 
 def _xfconf_properties(text: str) -> str:
@@ -347,9 +356,7 @@ def _read_stamp(root: Path, home: str) -> str:
 def _capture_user(run: Runner, root: Path, dest: Path, user: str, home: str) -> None:
     out = dest / "users" / user
     _write(out / "dconf.ini", _sorted_dconf(_output(run, ["dconf", "dump", "/"], user)))
-    for channel in _xfconf_channels(run, user):
-        text = _output(run, ["xfconf-query", "-c", channel, "-lv"], user)
-        _write(out / "xfconf" / f"{channel.replace('/', '_')}.txt", _xfconf_properties(text))
+    _capture_xfconf(run, root, out, user)
     home_dir = _inside(root, home)
     table = _FileTable(root, home_dir, "~/")
     for tree in USER_TREES:
@@ -470,9 +477,12 @@ def _load_file(records: Records, folder: Path, path: Path) -> None:
             _dconf(records, f"dconf:{user}", text)
         elif relative[2] == "xfconf":
             channel = path.stem
-            for line in text.splitlines():
-                prop, _, value = line.partition("\t")
-                _add(records, f"xfconf:{user}", f"/{channel}{prop}", value)
+            if path.name == XFCONF_LIST_ERROR:
+                _add(records, f"xfconf:{user}", channel, text.strip())
+            else:
+                for line in text.splitlines():
+                    prop, _, value = line.partition("\t")
+                    _add(records, f"xfconf:{user}", f"/{channel}{prop}", value)
         elif relative[2] == "files.tsv":
             _first_field(records, f"files:{user}", text, "\t")
         elif relative[2] == "stamp.txt":

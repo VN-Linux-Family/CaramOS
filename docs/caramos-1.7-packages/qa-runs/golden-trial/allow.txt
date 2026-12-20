@@ -2,7 +2,7 @@
 #
 # Empty on purpose: no volatile key had to be allowed. On caram1.5.4n (Cinnamon) and caramxfce1.5.4c (Xfce),
 # both on 1.5.4.12, two captures of an unchanged VM were identical (base-1 vs base-2, 6-15 s apart), and so were
-# two captures of the changed VM about 6 minutes apart (changed vs changed-later). Every difference the trial
+# two captures of the changed VM about 5-6 minutes apart (changed vs changed-later). Every difference the trial
 # saw came from the test's own changes, which are not volatile and stay out of this file.
 #
 # One rule per line: <fnmatch pattern on kind:key>  # <reason> (tools/qa/README.md, "Allow file").

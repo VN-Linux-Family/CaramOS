@@ -74,18 +74,26 @@ by no package; the other three directories are absent.
 The two files the 1.5.4 Cinnamon ISO puts there (`org.gnome.Evolution-alarm-notify.desktop`,
 `print-applet.desktop`) are as expected, with the same checksum on both machines.
 
-**Not expected: `mintupdate.desktop`.** Migration `20261213170000_hide_mint_update` writes it (first released in
-`ota-1.5.4.9`): a `Hidden=true` entry that hides the Update Manager tray of the `mintupdate` package. Its checksum is
-the migration's `AUTOSTART_ENTRY` byte for byte. Every 1.x Cinnamon machine on 1.5.4.9 or later has it.
+**`mintupdate.desktop` is not in step 4's expected list, but it is already in
+[takeover-paths.txt](takeover-paths.txt) (line 487).** Migration `20261213170000_hide_mint_update` writes it (first
+released in `ota-1.5.4.9`): a `Hidden=true` entry that hides the Update Manager tray of the `mintupdate` package. Its
+checksum is the migration's `AUTOSTART_ENTRY` byte for byte. The migration has no `desktops` limit and writes the
+entry into both `/etc/xdg/caramos-xfce/autostart` and `/etc/xdg/xdg-cinnamon/autostart`, so by its code every 1.x
+machine of either edition on 1.5.4.9 or later has this file (seen here on the two Cinnamon machines; the Xfce VM's
+`xdg-cinnamon` was not listed).
 
-**Adoption candidates for Task 3** (owned by no package, the package that takes the directory over adopts them by
-checksum, design 4.5):
+**Checksums for Task 3's adoption tables.** No path is missing from Task 3's list: takeover-paths.txt already has
+`mintupdate.desktop` (line 487), the two ISO files (lines 518–519) and `xdg-cinnamon2d/autostart` (line 521). What
+this check adds is the checksum each file has on real 1.x machines (owned by no package; the package that takes the
+directory over adopts them by checksum, design 4.5):
 
 | Path | sha256 | Comes from |
 |---|---|---|
 | `/etc/xdg/xdg-cinnamon/autostart/mintupdate.desktop` | `ee85a0d29321940112772a29fb63a91f632dc43b3f93afe8ffa8df592a5994d0` | migration 20261213170000 (1.5.4.9+) |
+| `/etc/xdg/xdg-cinnamon/autostart/org.gnome.Evolution-alarm-notify.desktop` | `0fd587fd07d2c33b93e657a4d0f810bacd019833242008b62cb0f7aa22aaeb6d` | 1.5.4 Cinnamon ISO (migration 20261010120100) |
+| `/etc/xdg/xdg-cinnamon/autostart/print-applet.desktop` | `fa1847b3523ca2aa3badc5f843767d72164e591303d8622930244d618ed0710c` | 1.5.4 Cinnamon ISO (migration 20261010120100) |
 
-The two expected files belong in the same table with the checksums above; this check only confirms them.
+Task 3 already lists the two ISO files as well; this check only confirms their checksums on both machines.
 
 **Still to do once 1.6.0 is out:** repeat this listing on QA-C-160. Migration `20261215210000_lighten_cinnamon_session`
 (on `main`, in no release up to 1.5.4.12) creates `/etc/xdg/xdg-cinnamon2d/autostart/` and writes more autostart
@@ -131,7 +139,7 @@ Notes on the trial:
   file does not cover it. A test that changes a Cinnamon setting should expect its GNOME twin to follow.
 - **Allow list: empty.** No volatile key showed up in either pair of identical captures, so
   [`qa-runs/golden-trial/allow.txt`](../qa-runs/golden-trial/allow.txt) holds only a header saying so. The pairs were
-  6–15 seconds and 5–6 minutes apart with the VM idle; a longer gap, a reboot or an OTA run may still bring volatile
+  6–15 seconds and about 5–6 minutes apart with the VM idle; a longer gap, a reboot or an OTA run may still bring volatile
   keys, which the first real comparison adds with their reasons.
 - **xfconf arrays are invisible.** `xfconf-query -c <channel> -lv` prints `<<UNSUPPORTED>>` for every array property.
   On the Xfce VM that is 13 properties in 3 channels: `xfce4-panel` (7: `/panels`, `/panels/panel-1/plugin-ids`,
@@ -194,7 +202,7 @@ is not the newest; every one of them reaches 1.7.0 through the old migration cha
 - **XDG check: pass** in both sessions; `caramos-settings-cinnamon` keeps the design 4.1 plan (files in both the
   `cinnamon` and the `cinnamon2d` directories).
 - **Session directories:** `/etc/xdg/xdg-cinnamon/autostart/` is a real directory with the two ISO files plus
-  `mintupdate.desktop` (migration 20261213170000) on both 1.5.4.12 machines; the other three paths are absent. One
-  adoption candidate for Task 3. Repeat on QA-C-160 after 1.6.0.
+  `mintupdate.desktop` (migration 20261213170000) on both 1.5.4.12 machines; the other three paths are absent. No
+  path is missing from Task 3's list; this adds the checksum of `mintupdate.desktop`. Repeat on QA-C-160 after 1.6.0.
 - **Golden trial: clean** on both editions with an empty allow list. Gap for phase 2: xfconf arrays.
 - **Field:** 267 machines on the day; 97.4% on 1.5.x, 2.2% on 1.0.12, none on 1.3.x.

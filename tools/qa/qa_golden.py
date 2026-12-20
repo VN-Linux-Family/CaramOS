@@ -1,0 +1,664 @@
+#!/usr/bin/env python3
+"""qa-golden: capture a machine's state and compare two captures (docs/caramos-1.7-packages/qa.md 3.1).
+
+`capture NAME --out DIR` runs as root inside a test VM. It records the packages, hashes of the system files
+CaramOS touches, the identity files, the enabled services, the boot entries and, for every account, the dconf
+database, every xfconf channel, the desktop config files and the per-user stamp, under DIR/NAME/. Every list is
+sorted, so two captures of an unchanged machine are byte-identical except meta.json. Secrets are never read:
+no shadow files, machine-id, ssh host keys or NetworkManager connections.
+
+`diff A B [--allow FILE]` compares two captures. Each difference has a kind (the file stem: `packages`, `files`,
+`dconf:<user>`, ...) and a key (a package, a path, a dconf key). A difference is allowed when a rule of the allow
+file matches "kind:key"; every other one is an error (exit 1).
+
+Nothing here runs on users' machines.
+"""
+
+from __future__ import annotations
+
+import argparse
+import difflib
+import fnmatch
+import hashlib
+import json
+import os
+import pwd
+import re
+import stat
+import subprocess
+import sys
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from pathlib import Path
+
+Runner = Callable[[list[str], str | None], str]
+
+# Accounts of people, as Debian allots them (adduser.conf FIRST_UID..LAST_UID).
+FIRST_UID = 1000
+LAST_UID = 59999
+
+# Screenshots differ when more than this fraction of pixels changed (qa.md 3.1: 0.5 %).
+SHOT_THRESHOLD = 0.005
+
+# qa.md 3.1: hash every file in /etc except these, and every file in the trees below.
+ETC_EXCLUDED = ("/etc/shadow", "/etc/shadow-", "/etc/gshadow", "/etc/gshadow-", "/etc/machine-id")
+ETC_EXCLUDED_GLOBS = ("/etc/ssh/ssh_host_*",)
+ETC_EXCLUDED_TREES = ("/etc/NetworkManager/system-connections",)
+SYSTEM_TREES = (
+    "/etc",
+    "/usr/share/caramos*",
+    "/usr/share/glib-2.0/schemas/*.override",
+    "/usr/share/cinnamon",
+    "/usr/share/linuxmint/adjustments",
+    "/etc/xdg",
+    "/usr/share/applications",
+    "/usr/local/share/applications",
+)
+IDENTITY_FILES = (
+    "/etc/os-release",
+    "/usr/lib/os-release",
+    "/etc/lsb-release",
+    "/etc/linuxmint/info",
+    "/etc/caramos-release",
+    "/etc/issue",
+    "/etc/issue.net",
+    "/etc/default/grub",
+    "/etc/default/grub.d/*",
+)
+GRUB_CFG = "/boot/grub/grub.cfg"
+USER_TREES = (
+    "~/.config/mimeapps.list",
+    "~/.config/autostart",
+    "~/.config/fcitx5/profile",
+    "~/.config/cinnamon/spices",
+    "~/.config/xfce4/panel",
+)
+USER_STAMP = "~/.local/state/caramos/user-steps"
+XFCONF_QUERY = "/usr/bin/xfconf-query"
+XFCONF_LIST_ERROR = "!channels.txt"  # cannot clash with a channel file: "!" is not in xfconf channel names
+
+DPKG_QUERY = ["dpkg-query", "-W", "-f", "${Package} ${Version} ${Status}\n"]
+ENABLED_UNITS = ["systemctl", "list-unit-files", "--state=enabled", "--no-legend", "--no-pager"]
+ENABLED_USER_UNITS = ["systemctl", "--global", "list-unit-files", "--state=enabled", "--no-legend", "--no-pager"]
+
+
+class CommandError(RuntimeError):
+    """A command could not run or exited with an error."""
+
+
+@dataclass(frozen=True)
+class Difference:
+    kind: str
+    key: str
+    before: str | None
+    after: str | None
+
+
+@dataclass(frozen=True)
+class AllowRule:
+    pattern: str
+    reason: str
+
+
+# --- running commands -------------------------------------------------------------------------------------------
+
+
+def run_command(cmd: list[str], user: str | None) -> str:
+    """Run cmd as root, or as user in a private D-Bus session (so xfconf-query works without a login)."""
+    full = cmd if user is None else ["runuser", "-u", user, "--", "dbus-run-session", "--", *cmd]
+    env = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LANG": "C.UTF-8", "LC_ALL": "C.UTF-8"}
+    if user is not None:
+        try:
+            env["HOME"] = pwd.getpwnam(user).pw_dir
+        except KeyError as error:
+            raise CommandError(f"no such user: {user}") from error
+    try:
+        result = subprocess.run(full, capture_output=True, text=True, env=env, check=False)
+    except OSError as error:
+        raise CommandError(f"{cmd[0]}: {error.strerror}") from error
+    if result.returncode != 0:
+        message = result.stderr.strip().splitlines()
+        raise CommandError(f"{cmd[0]} exited {result.returncode}: {message[-1] if message else ''}")
+    return result.stdout
+
+
+def _output(run: Runner, cmd: list[str], user: str | None = None) -> str:
+    """The command's output, or one `!error` line, so a missing tool shows up in the diff instead of aborting."""
+    try:
+        return run(cmd, user)
+    except CommandError as error:
+        return f"!error {error}\n"
+
+
+# --- capture ----------------------------------------------------------------------------------------------------
+
+
+def _inside(root: Path, path: str) -> Path:
+    """Map an absolute path of the captured system to a path under root."""
+    return root / path.lstrip("/")
+
+
+def _expand(root: Path, pattern: str) -> list[Path]:
+    """Paths under root matching an absolute glob pattern of the captured system, sorted."""
+    relative = pattern.lstrip("/")
+    if not any(char in relative for char in "*?["):
+        candidate = root / relative
+        return [candidate] if candidate.exists() or candidate.is_symlink() else []
+    return sorted(root.glob(relative))
+
+
+def _read_ids(path: Path) -> dict[int, str]:
+    """uid or gid -> name from a passwd or group file of the captured system."""
+    names: dict[int, str] = {}
+    try:
+        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return names
+    for line in lines:
+        fields = line.split(":")
+        if len(fields) >= 3 and fields[2].isdigit():
+            names.setdefault(int(fields[2]), fields[0])
+    return names
+
+
+def _escape(text: str) -> str:
+    return text.replace("\\", "\\\\").replace("\t", "\\t").replace("\n", "\\n")
+
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    try:
+        with path.open("rb") as handle:
+            for block in iter(lambda: handle.read(1 << 20), b""):
+                digest.update(block)
+    except OSError as error:
+        return f"!error {error.strerror}"
+    return digest.hexdigest()
+
+
+class _FileTable:
+    """Collects `path<TAB>sha256<TAB>mode<TAB>owner:group` lines (`-> target` instead of the hash for a link)."""
+
+    def __init__(self, root: Path, base: Path, prefix: str) -> None:
+        self.base = base
+        self.prefix = prefix
+        self.users = _read_ids(root / "etc/passwd")
+        self.groups = _read_ids(root / "etc/group")
+        self.lines: dict[str, str] = {}
+
+    def name(self, path: Path) -> str:
+        relative = path.relative_to(self.base).as_posix()
+        return self.prefix + relative if relative != "." else self.prefix.rstrip("/")
+
+    def add(self, path: Path) -> None:
+        info = path.lstat()
+        if stat.S_ISLNK(info.st_mode):
+            content = "-> " + _escape(os.readlink(path))
+        elif stat.S_ISREG(info.st_mode):
+            content = _sha256(path)
+        else:
+            return
+        owner = f"{self.users.get(info.st_uid, info.st_uid)}:{self.groups.get(info.st_gid, info.st_gid)}"
+        name = self.name(path)
+        self.lines[name] = f"{_escape(name)}\t{content}\t{stat.S_IMODE(info.st_mode):04o}\t{owner}"
+
+    def add_tree(self, top: Path, skip: Callable[[str], bool] = lambda name: False) -> None:
+        if top.is_symlink() or not top.is_dir():
+            if top.exists() or top.is_symlink():
+                self.add(top)
+            return
+        for directory, dirnames, filenames in os.walk(top):
+            here = Path(directory)
+            dirnames[:] = [name for name in dirnames if not skip(self.name(here / name))]
+            for name in dirnames:
+                if (here / name).is_symlink():
+                    self.add(here / name)
+            for name in filenames:
+                if not skip(self.name(here / name)):
+                    self.add(here / name)
+
+    def text(self) -> str:
+        return "".join(self.lines[name] + "\n" for name in sorted(self.lines))
+
+
+def _etc_excluded(name: str) -> bool:
+    if name in ETC_EXCLUDED or any(fnmatch.fnmatchcase(name, glob) for glob in ETC_EXCLUDED_GLOBS):
+        return True
+    return any(name == tree or name.startswith(tree + "/") for tree in ETC_EXCLUDED_TREES)
+
+
+def _sorted_lines(text: str) -> str:
+    # No dedup: dpkg-query prints a Multi-Arch: same package once per architecture, with the same line.
+    lines = sorted(line.rstrip() for line in text.splitlines() if line.strip())
+    return "".join(line + "\n" for line in lines)
+
+
+def _normalise_columns(text: str) -> str:
+    """systemctl pads its columns to the longest name: keep one space between fields."""
+    return _sorted_lines("\n".join(" ".join(line.split()) for line in text.splitlines()))
+
+
+def _write(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+
+
+def _capture_packages(run: Runner, dest: Path) -> None:
+    _write(dest / "packages.txt", _sorted_lines(_output(run, DPKG_QUERY)))
+    _write(dest / "manual.txt", _sorted_lines(_output(run, ["apt-mark", "showmanual"])))
+    _write(dest / "hold.txt", _sorted_lines(_output(run, ["apt-mark", "showhold"])))
+    _write(dest / "diversions.txt", _sorted_lines(_output(run, ["dpkg-divert", "--list"])))
+
+
+def _capture_system_files(root: Path, dest: Path) -> None:
+    table = _FileTable(root, root, "/")
+    for pattern in SYSTEM_TREES:
+        for top in _expand(root, pattern):
+            table.add_tree(top, _etc_excluded)
+    _write(dest / "files.tsv", table.text())
+
+
+def _capture_identity(root: Path, dest: Path) -> None:
+    for pattern in IDENTITY_FILES:
+        for path in _expand(root, pattern):
+            target = dest / "identity" / path.relative_to(root)
+            if path.is_symlink():
+                _write(target, f"-> {os.readlink(path)}\n")
+            elif path.is_file():
+                _write(target, path.read_text(encoding="utf-8", errors="replace"))
+
+
+def _capture_services(run: Runner, dest: Path) -> None:
+    _write(dest / "services.txt", _normalise_columns(_output(run, ENABLED_UNITS)))
+    _write(dest / "user-units.txt", _normalise_columns(_output(run, ENABLED_USER_UNITS)))
+
+
+def _grub_menu(root: Path) -> str:
+    try:
+        lines = _inside(root, GRUB_CFG).read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError as error:
+        return f"!error {error.strerror}\n"
+    menu = [line.strip() for line in lines if re.match(r"\s*(menuentry|submenu)\b", line)]
+    return "".join(line + "\n" for line in menu)
+
+
+def _capture_boot(run: Runner, root: Path, dest: Path) -> None:
+    # Boot order and menu order matter, so these sections keep the order the tools print.
+    sections = {
+        "efibootmgr -v": _output(run, ["efibootmgr", "-v"]),
+        "os-prober": _output(run, ["os-prober"]),
+        "grub.cfg menuentry": _grub_menu(root),
+    }
+    text = ""
+    for title, body in sections.items():
+        text += f"## {title}\n" + "".join(line.rstrip() + "\n" for line in body.splitlines() if line.strip())
+    _write(dest / "boot.txt", text)
+
+
+def _parse_dconf(text: str) -> dict[str, dict[str, str]]:
+    sections: dict[str, dict[str, str]] = {}
+    current: dict[str, str] | None = None
+    for line in text.splitlines():
+        if line.startswith("[") and line.rstrip().endswith("]"):
+            current = sections.setdefault(line.strip()[1:-1], {})
+        elif current is not None and "=" in line:
+            key, value = line.split("=", 1)
+            current[key] = value
+    return sections
+
+
+def _sorted_dconf(text: str) -> str:
+    if text.startswith("!error"):
+        return text
+    sections = _parse_dconf(text)
+    blocks = []
+    for name in sorted(sections):
+        keys = sections[name]
+        blocks.append(f"[{name}]\n" + "".join(f"{key}={keys[key]}\n" for key in sorted(keys)))
+    return "\n".join(blocks)
+
+
+def _capture_xfconf(run: Runner, root: Path, out: Path, user: str) -> None:
+    """Every xfconf channel of user. Nothing on a system without xfconf-query (Cinnamon); a failed listing there
+    is written to `!channels.txt`, so a broken capture cannot pass for an empty one."""
+    if not (_inside(root, XFCONF_QUERY).exists() or _inside(root, XFCONF_QUERY).is_symlink()):
+        return
+    try:
+        listing = run(["xfconf-query", "-l"], user)
+    except CommandError as error:
+        _write(out / "xfconf" / XFCONF_LIST_ERROR, f"!error {error}\n")
+        return
+    for channel in sorted({line.strip() for line in listing.splitlines()[1:] if line.strip()}):
+        text = _output(run, ["xfconf-query", "-c", channel, "-lv"], user)
+        _write(out / "xfconf" / f"{channel.replace('/', '_')}.txt", _xfconf_properties(text))
+
+
+def _xfconf_properties(text: str) -> str:
+    if text.startswith("!error"):
+        return text
+    rows = []
+    for line in text.splitlines():
+        parts = line.split(None, 1)
+        if parts:
+            rows.append(parts[0] + "\t" + (parts[1].strip() if len(parts) > 1 else ""))
+    return "".join(row + "\n" for row in sorted(rows))
+
+
+def _read_stamp(root: Path, home: str) -> str:
+    path = _inside(root, home) / USER_STAMP.removeprefix("~/")
+    try:
+        return path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return "absent\n"
+
+
+def _capture_user(run: Runner, root: Path, dest: Path, user: str, home: str) -> None:
+    out = dest / "users" / user
+    _write(out / "dconf.ini", _sorted_dconf(_output(run, ["dconf", "dump", "/"], user)))
+    _capture_xfconf(run, root, out, user)
+    home_dir = _inside(root, home)
+    table = _FileTable(root, home_dir, "~/")
+    for tree in USER_TREES:
+        table.add_tree(home_dir / tree.removeprefix("~/"))
+    _write(out / "files.tsv", table.text())
+    _write(out / "stamp.txt", _read_stamp(root, home))
+
+
+def list_users(root: Path) -> dict[str, str]:
+    """name -> home of every account with uid FIRST_UID..LAST_UID whose home exists."""
+    users: dict[str, str] = {}
+    try:
+        lines = (root / "etc/passwd").read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return users
+    for line in lines:
+        fields = line.split(":")
+        if len(fields) < 6 or not fields[2].isdigit():
+            continue
+        if FIRST_UID <= int(fields[2]) <= LAST_UID and _inside(root, fields[5]).is_dir():
+            users.setdefault(fields[0], fields[5])
+    return users
+
+
+def capture(
+    name: str,
+    out: Path,
+    root: Path = Path("/"),
+    users: list[str] | None = None,
+    run: Runner = run_command,
+) -> Path:
+    """Capture the system under root into out/name and return that directory."""
+    dest = out / name
+    if dest.exists() and any(dest.iterdir()):
+        raise FileExistsError(f"{dest} already holds a capture")
+    accounts = list_users(root)
+    if users is not None:
+        unknown = [user for user in users if user not in accounts]
+        if unknown:
+            raise ValueError(f"no such account with a home: {', '.join(unknown)}")
+        accounts = {user: accounts[user] for user in users}
+    dest.mkdir(parents=True, exist_ok=True)
+    _capture_packages(run, dest)
+    _capture_system_files(root, dest)
+    _capture_identity(root, dest)
+    _capture_services(run, dest)
+    _capture_boot(run, root, dest)
+    for user in sorted(accounts):
+        _capture_user(run, root, dest, user, accounts[user])
+    meta = {
+        "name": name,
+        "captured_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "root": str(root),
+        "users": sorted(accounts),
+    }
+    _write(dest / "meta.json", json.dumps(meta, indent=2) + "\n")
+    return dest
+
+
+# --- diff -------------------------------------------------------------------------------------------------------
+
+Records = dict[tuple[str, str], str]
+
+
+def _add(records: Records, kind: str, key: str, value: str) -> None:
+    previous = records.get((kind, key))
+    records[(kind, key)] = value if previous is None else previous + "\n" + value
+
+
+def _first_field(records: Records, kind: str, text: str, separator: str | None = None) -> None:
+    for line in text.splitlines():
+        if line.strip():
+            parts = line.split(separator, 1)
+            _add(records, kind, parts[0], parts[1] if len(parts) > 1 else "")
+
+
+def _whole_lines(records: Records, kind: str, text: str) -> None:
+    for line in text.splitlines():
+        if line.strip():
+            _add(records, kind, line, "listed")
+
+
+def _diversions(records: Records, kind: str, text: str) -> None:
+    for line in text.splitlines():
+        match = re.search(r"\bof (\S+)", line)
+        if line.strip():
+            _add(records, kind, match.group(1) if match else line, line)
+
+
+def _boot(records: Records, kind: str, text: str) -> None:
+    title, body = "", []
+    for line in text.splitlines() + ["## "]:
+        if line.startswith("## "):
+            if title:
+                _add(records, kind, title, "\n".join(body))
+            title, body = line[3:], []
+        else:
+            body.append(line)
+
+
+def _dconf(records: Records, kind: str, text: str) -> None:
+    if text.startswith("!error"):
+        _add(records, kind, "!error", text.strip())
+    for section, keys in _parse_dconf(text).items():
+        prefix = "/" if section == "/" else f"/{section}/"
+        for key, value in keys.items():
+            _add(records, kind, prefix + key, value)
+
+
+def _load_file(records: Records, folder: Path, path: Path) -> None:
+    relative = path.relative_to(folder).parts
+    text = path.read_text(encoding="utf-8", errors="replace")
+    if relative[0] == "identity":
+        _add(records, "identity", "/" + "/".join(relative[1:]), text)
+    elif relative[0] == "users" and len(relative) >= 3:
+        user = relative[1]
+        if relative[2] == "dconf.ini":
+            _dconf(records, f"dconf:{user}", text)
+        elif relative[2] == "xfconf":
+            channel = path.stem
+            if path.name == XFCONF_LIST_ERROR:
+                _add(records, f"xfconf:{user}", channel, text.strip())
+            else:
+                for line in text.splitlines():
+                    prop, _, value = line.partition("\t")
+                    _add(records, f"xfconf:{user}", f"/{channel}{prop}", value)
+        elif relative[2] == "files.tsv":
+            _first_field(records, f"files:{user}", text, "\t")
+        elif relative[2] == "stamp.txt":
+            _add(records, f"stamp:{user}", USER_STAMP, text.strip())
+        else:
+            _add(records, f"{path.stem}:{user}", "/".join(relative[2:]), text)
+    elif len(relative) == 1 and path.name in _TOP_LEVEL:
+        _TOP_LEVEL[path.name](records, path.stem, text)
+    else:
+        _add(records, "other", "/".join(relative), text)
+
+
+_TOP_LEVEL: dict[str, Callable[[Records, str, str], None]] = {
+    "packages.txt": _first_field,
+    "manual.txt": _whole_lines,
+    "hold.txt": _whole_lines,
+    "diversions.txt": _diversions,
+    "files.tsv": lambda records, kind, text: _first_field(records, kind, text, "\t"),
+    "services.txt": _first_field,
+    "user-units.txt": _first_field,
+    "boot.txt": _boot,
+}
+
+
+def _load(folder: Path) -> tuple[Records, dict[str, Path]]:
+    """Records (kind, key) -> value of a capture, and its screenshots by name."""
+    records: Records = {}
+    shots: dict[str, Path] = {}
+    for path in sorted(folder.rglob("*")):
+        if not path.is_file() or path == folder / "meta.json":
+            continue
+        if path.parent == folder / "shots":
+            shots[path.name] = path
+        else:
+            _load_file(records, folder, path)
+    return records, shots
+
+
+def _shot_differences(before: dict[str, Path], after: dict[str, Path]) -> list[Difference]:
+    differences = []
+    for name in sorted(before.keys() | after.keys()):
+        if name not in after:
+            differences.append(Difference("shots", name, "present", None))
+        elif name not in before:
+            differences.append(Difference("shots", name, None, "present"))
+        elif before[name].read_bytes() != after[name].read_bytes():
+            try:
+                ratio = image_diff_ratio(before[name], after[name])
+            except ImportError:
+                differences.append(Difference("shots", name, "bytes", "other bytes (PIL missing, no ratio)"))
+                continue
+            if ratio > SHOT_THRESHOLD:
+                differences.append(Difference("shots", name, "reference", f"{ratio:.2%} of pixels differ"))
+    return differences
+
+
+def find_rule(difference: Difference, allow: Iterable[AllowRule]) -> AllowRule | None:
+    subject = f"{difference.kind}:{difference.key}"
+    return next((rule for rule in allow if fnmatch.fnmatchcase(subject, rule.pattern)), None)
+
+
+def diff(a: Path, b: Path, allow: list[AllowRule]) -> tuple[list[Difference], list[Difference]]:
+    """Differences between captures a and b: (not allowed, allowed), each sorted by kind and key."""
+    before, before_shots = _load(a)
+    after, after_shots = _load(b)
+    differences = [
+        Difference(kind, key, before.get((kind, key)), after.get((kind, key)))
+        for kind, key in sorted(before.keys() | after.keys())
+        if before.get((kind, key)) != after.get((kind, key))
+    ]
+    differences += _shot_differences(before_shots, after_shots)
+    differences.sort(key=lambda item: (item.kind, item.key))
+    allowed = [item for item in differences if find_rule(item, allow)]
+    not_allowed = [item for item in differences if not find_rule(item, allow)]
+    return not_allowed, allowed
+
+
+def load_allow(path: Path) -> list[AllowRule]:
+    """Rules `<fnmatch pattern on "kind:key">  # <reason>`, one per line; `#` lines and blank lines are skipped."""
+    rules = []
+    for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        match = re.fullmatch(r"\s*(\S.*?)\s+#\s*(.*?)\s*", line)
+        if not match or not match.group(2):
+            raise ValueError(f"{path}:{number}: a rule needs a reason: <pattern>  # <reason>")
+        rules.append(AllowRule(match.group(1), match.group(2)))
+    return rules
+
+
+def image_diff_ratio(a: Path, b: Path) -> float:
+    """Fraction of pixels that differ between two images (1.0 when the sizes differ). Needs PIL."""
+    from PIL import Image, ImageChops
+
+    with Image.open(a) as first, Image.open(b) as second:
+        left, right = first.convert("RGBA"), second.convert("RGBA")
+    if left.size != right.size:
+        return 1.0
+    channels = ImageChops.difference(left, right).split()
+    changed = channels[0]
+    for channel in channels[1:]:
+        changed = ImageChops.lighter(changed, channel)
+    histogram = changed.point(lambda value: 255 if value else 0).histogram()
+    return histogram[255] / (left.size[0] * left.size[1])
+
+
+# --- command line -----------------------------------------------------------------------------------------------
+
+
+def _show(value: str | None) -> str:
+    if value is None:
+        return "(absent)"
+    return value.replace("\n", "\n            ") if value else "(empty)"
+
+
+def _print_differences(title: str, differences: list[Difference], allow: list[AllowRule]) -> None:
+    print(f"{title} ({len(differences)}):")
+    for item in differences:
+        rule = find_rule(item, allow)
+        note = f"  # {rule.reason}" if rule else ""
+        print(f"  {item.kind}  {item.key}{note}")
+        if item.before and item.after and "\n" in item.before + item.after:
+            lines = difflib.unified_diff(item.before.splitlines(), item.after.splitlines(), lineterm="", n=1)
+            for line in list(lines)[2:]:
+                print(f"    {line}")
+            continue
+        print(f"    before: {_show(item.before)}")
+        print(f"    after:  {_show(item.after)}")
+
+
+def _main_capture(args: argparse.Namespace) -> int:
+    root = Path(args.root)
+    if root == Path("/") and os.geteuid() != 0:
+        print("qa-golden capture: run as root", file=sys.stderr)
+        return 2
+    users = None if args.users is None else [user for user in args.users.split(",") if user]
+    try:
+        dest = capture(args.name, Path(args.out), root=root, users=users)
+    except (FileExistsError, ValueError) as error:
+        print(f"qa-golden capture: {error}", file=sys.stderr)
+        return 2
+    print(dest)
+    return 0
+
+
+def _main_diff(args: argparse.Namespace) -> int:
+    for path in (args.a, args.b):
+        if not Path(path).is_dir():
+            print(f"qa-golden diff: {path} is not a capture directory", file=sys.stderr)
+            return 2
+    try:
+        allow = load_allow(Path(args.allow)) if args.allow else []
+    except (OSError, ValueError) as error:
+        print(f"qa-golden diff: bad allow file: {error}", file=sys.stderr)
+        return 2
+    not_allowed, allowed = diff(Path(args.a), Path(args.b), allow)
+    _print_differences("Not allowed", not_allowed, allow)
+    _print_differences("Allowed", allowed, allow)
+    return 1 if not_allowed else 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="qa-golden", description=__doc__.split("\n\n")[0])
+    commands = parser.add_subparsers(dest="command", required=True)
+    capture_parser = commands.add_parser("capture", help="capture this machine's state (as root)")
+    capture_parser.add_argument("name")
+    capture_parser.add_argument("--out", required=True, help="directory that receives NAME/")
+    capture_parser.add_argument("--root", default="/", help="root of the system to read files from")
+    capture_parser.add_argument("--users", help="comma-separated accounts (default: every uid 1000-59999 with a home)")
+    diff_parser = commands.add_parser("diff", help="compare two captures")
+    diff_parser.add_argument("a")
+    diff_parser.add_argument("b")
+    diff_parser.add_argument("--allow", help="allow file: <pattern on kind:key>  # <reason>")
+    args = parser.parse_args(argv)
+    return _main_capture(args) if args.command == "capture" else _main_diff(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

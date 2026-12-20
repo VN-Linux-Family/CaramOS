@@ -66,6 +66,9 @@ const char *cc_look_control_center (CcLook *self);
 /* The look's Control Center is the quick settings ("quick"). */
 gboolean cc_look_quick (CcLook *self);
 
+/* The look's Control Center is "Kính kiểu macOS" ("tahoe"): the Tahoe layout (cc-tahoe). */
+gboolean cc_look_tahoe (CcLook *self);
+
 /* The look's clock is the date pill with the lunar date ("date-lunar"). */
 gboolean cc_look_date_lunar (CcLook *self);
 

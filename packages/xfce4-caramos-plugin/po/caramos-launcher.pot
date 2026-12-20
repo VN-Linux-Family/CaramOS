@@ -174,3 +174,16 @@ msgstr ""
 
 msgid "Power"
 msgstr ""
+
+msgid "Sound"
+msgstr ""
+
+msgid "Mic"
+msgstr ""
+
+msgid "Display"
+msgstr ""
+
+#, c-format
+msgid "Turn %s on or off"
+msgstr ""

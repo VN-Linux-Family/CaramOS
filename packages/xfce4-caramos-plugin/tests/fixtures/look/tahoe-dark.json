@@ -1,0 +1,1 @@
+{"preset": "mac-dark", "variant": "dark", "modules": {"control-center": {"use": "tahoe"}, "clock": {"format": "caramos"}, "panel": {"use": "dock"}}}

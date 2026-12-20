@@ -173,3 +173,16 @@ msgstr "Khởi động lại"
 
 msgid "Power"
 msgstr "Nguồn"
+
+msgid "Sound"
+msgstr "Âm thanh"
+
+msgid "Mic"
+msgstr "Mic"
+
+msgid "Display"
+msgstr "Màn hình"
+
+#, c-format
+msgid "Turn %s on or off"
+msgstr "Bật hoặc tắt %s"

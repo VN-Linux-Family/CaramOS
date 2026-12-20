@@ -305,6 +305,12 @@ cc_look_quick (CcLook *self)
 }
 
 gboolean
+cc_look_tahoe (CcLook *self)
+{
+  return self->active && g_strcmp0 (self->control_center, "tahoe") == 0;
+}
+
+gboolean
 cc_look_date_lunar (CcLook *self)
 {
   return self->active && g_strcmp0 (self->clock_format, "date-lunar") == 0;

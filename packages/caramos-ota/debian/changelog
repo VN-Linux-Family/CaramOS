@@ -1,3 +1,10 @@
+caramos-ota (1.7.0-0caramos1) noble; urgency=medium
+
+  * Release CaramOS 1.7.0.
+  * Run all pending timestamp migrations by migration ID ledger.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 20 Dec 2026 22:04:24 +0700
+
 caramos-ota (1.5.4.12-0caramos1) noble; urgency=medium
 
   * CaramOS 1.5.4.12: a lighter Xfce Control Center, New > Folder on the

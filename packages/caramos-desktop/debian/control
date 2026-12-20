@@ -47,7 +47,7 @@ Depends: ${misc:Depends},
 Description: CaramOS system settings shared by every edition
  System files that CaramOS owns on both the Cinnamon and the Xfce
  edition: configuration drop-ins, default applications and the
- per-user setup steps that run at login.
+ per-user setup steps that run at login (dry run 20/12).
 
 Package: caramos-settings-cinnamon
 Architecture: all

@@ -331,7 +331,7 @@ The ISO build becomes:
 ### 4.9 Releasing afterwards
 
 1. Change the package source.
-2. Bump the version with one script: caramos-ota and `caramos-desktop` take the release number, and the script records the version of every other PPA package in the release's list (4.1.3).
+2. Bump the version with one script: caramos-ota and `caramos-desktop` take the release number. From phase 4a the script also records the version of every other PPA package in the release's list (4.1.3).
 3. Open a PR. CI runs unit tests, lintian, piuparts, the Launchpad-like build and the patch check.
 4. Merge.
 5. Upload to the test PPA (`ppa:vietnamlinuxfamily/caram-os-test`) as `~testN` builds (4.8), caramos-desktop before caramos-ota, and check on VMs that use it.

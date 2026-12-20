@@ -22,6 +22,7 @@ Ngày 20/12/2026 anh quyết thêm:
 | `design.vi.md` | Bản thiết kế tiếng Việt, để đọc và duyệt. |
 | `design.md` | Bản thiết kế tiếng Anh, bản gốc kỹ thuật. Đã qua 4 vòng soát. |
 | `qa.md` | Tiêu chí nghiệm thu và bộ test QA: 182 test case, 17 test hồi quy, môi trường test, công cụ test, điều kiện xong từng giai đoạn, bảng truy vết. |
+| `plan-phase-0-1.md` | Kế hoạch làm giai đoạn 0 và 1: 12 task, mỗi task một PR vào nhánh này. Viết bằng tiếng Anh cho người làm, có tóm tắt tiếng Việt ở đầu. |
 | `reviews/2026-12-20-duyet-vong-4.md` | Vòng soát 4 (20/12): các chỗ chưa ổn tìm ra, cách sửa, và câu trả lời của anh. Phần G là lần soát lại sau khi sửa. |
 | `research/inventory.md` | Kiểm kê 217 mục tùy biến CaramOS hiện có (hook, overlay, migration, gói PPA), xếp theo loại. |
 | `research/distro-research.md` | Cách Mint, Ubuntu, Pop!_OS, Zorin và elementary đưa cấu hình vào gói, có bằng chứng từ gói thật và thử dpkg. |
@@ -32,6 +33,6 @@ Hai bài về Mint 27 (`research/mint27-migrations-audit.md`, `research/mint27-k
 ## Trạng thái (20/12/2026)
 
 - **Thiết kế:** anh đã duyệt. Đã trả lời 4 câu hỏi ngày 19/12 và quyết thêm 3 việc ngày 20/12 (mục 8 của thiết kế). Đã qua 4 vòng soát và một lần soát lại sau khi sửa.
-- **Lịch sử duyệt:** PR #231 (nhắm vào `main`) đã đóng, không merge, vì tài liệu chuyển sang nhánh này. Vòng soát 4 và lần soát lại sau đó sửa thiết kế và bộ test theo các quyết định ngày 20/12 (`reviews/`, PR #237).
-- **Việc của anh:** tạo PPA thử `caram-os-test` trên Launchpad (giai đoạn 0).
-- **Việc tiếp theo:** kế hoạch chi tiết cho giai đoạn 0 (kiểm tra trước, công cụ test, PPA thử) và giai đoạn 1 (khung gói, CI, lần đầu lên PPA thử).
+- **Lịch sử duyệt:** PR #231 (nhắm vào `main`) đã đóng, không merge, vì tài liệu chuyển sang nhánh này. Vòng soát 4 và lần soát lại sau đó sửa thiết kế và bộ test theo các quyết định ngày 20/12 (`reviews/`, PR #237). Kế hoạch giai đoạn 0 và 1 vào nhánh ở PR #238, kèm một chỗ sửa: phần danh sách gói của PKG-05 làm ở GĐ4a, cho khớp thiết kế 4.1.3.
+- **Việc của anh:** tạo PPA thử `caram-os-test` trên Launchpad (giai đoạn 0). Ngày 20/12 Launchpad chưa có PPA này.
+- **Việc tiếp theo:** làm theo `plan-phase-0-1.md`, bắt đầu từ task 1 (`qa-golden`).

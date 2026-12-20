@@ -277,7 +277,7 @@ File mặc định gsettings không cần đổi: `zz_caramos` đứng sau `zz_c
 ### 4.9 Phát hành sau này
 
 1. Sửa gói.
-2. Tăng số phiên bản bằng một script: caramos-ota và `caramos-desktop` lên số của bản phát hành, và script ghi số phiên bản của mọi gói PPA khác vào danh sách của bản đó (4.1.3).
+2. Tăng số phiên bản bằng một script: caramos-ota và `caramos-desktop` lên số của bản phát hành. Từ giai đoạn 4a, script ghi thêm số phiên bản của mọi gói PPA khác vào danh sách của bản đó (4.1.3).
 3. Mở PR, CI chạy hết.
 4. Merge.
 5. Đưa lên PPA thử dưới dạng bản `~testN` (4.8), `caramos-desktop` trước caramos-ota, rồi kiểm trên các VM có dùng PPA thử.

@@ -155,13 +155,15 @@ Sau khi áp, script chụp golden-state (3.1) và lưu thành `user-choices.json
 - **Dựng giống Launchpad cho noble** (`launchpad-like-build.sh`): không mạng, không gi, `HOME=/sbuild-nonexistent`, `LC_ALL=C.UTF-8`.
 - **lintian** của noble.
 - **Dựng ISO** trong Docker (quy trình hiện có, không cần sudo).
-- **PR vào nhánh `caramos-1.7-packages`:** hôm nay `pr-checks.yml` chỉ chạy cho PR vào `main`, nên PR vào nhánh này chưa có check nào. GĐ1 mở nó ra cho nhánh này.
+- **PR vào nhánh `caramos-1.7-packages`:** hôm nay `pr-checks.yml` chỉ chạy cho PR vào `main`, nên PR vào nhánh này chưa có check nào. GĐ1 cho workflow này chạy cả với PR vào nhánh này.
 
 ### 2.7 PPA thử
 
 `ppa:vietnamlinuxfamily/caram-os-test`, anh tạo ở GĐ0. Mọi bản dựng lên đây trước PPA chính, theo đúng thứ tự phát hành (thiết kế 4.9). Chỉ các VM test thêm nó làm nguồn thứ hai; máy người dùng thì không bao giờ. Bản thử mang số có `~` (ví dụ `1.7.0~test1`), nên bản phát hành cùng số thay được nó trên VM (tôi quyết).
 
-## 3. Công cụ test cần làm (GĐ0)
+## 3. Công cụ test cần làm
+
+Mỗi công cụ xong trước test đầu tiên cần nó: `qa-golden` ở GĐ0, `ms-harness` ở GĐ1 (thiết kế, mục 6), `qa-report-sniff` và `qa-rollout-sim` ở GĐ4a, cùng lúc với bộ phát dần.
 
 ### 3.1 `qa-golden` – chụp và so trạng thái máy
 
@@ -195,7 +197,7 @@ Sau khi áp, script chụp golden-state (3.1) và lưu thành `user-choices.json
 
 ### 3.2 `ms-harness` – test script gói không cần root
 
-Viết bằng pytest. Mỗi lần test:
+Viết bằng `unittest` của Python, như test của caramos-ota, để máy dev và CI không phải cài thêm gì. Mỗi lần test:
 1. Dựng một thư mục gốc giả với dpkg admindir trống.
 2. Cài các gói giả, ví dụ một gói giả làm chủ file `/etc/foo`.
 3. Đặt file cũ, giống như migration đã ghi.
@@ -594,7 +596,7 @@ Mọi test HO chạy qua đường OTA tự động trên VM, trừ khi ghi khá
 - **TC-OTA-04** (P0 · VM · GĐ4b) Bản sau bàn giao.
   - Bước: sau bàn giao, phát một bản thử chỉ đổi một mặc định.
   - Mong đợi: tới máy qua đường OTA cho gói PPA (thiết kế 4.1.3), theo tỷ lệ phát dần. Mặc định mới có hiệu lực với tài khoản chưa chỉnh khóa đó.
-- **TC-OTA-05** (P0 · VM · GĐ2) Máy cài từ ISO dựng bằng gói nhận được bản gói tiếp theo qua đường OTA, không qua cập nhật nền. Từ GĐ4a: theo đúng tỷ lệ phát dần.
+- **TC-OTA-05** (P0 · VM · GĐ2) Máy cài từ ISO dựng bằng gói nhận được bản gói tiếp theo qua đường OTA: log của lần kiểm hằng ngày ghi lần nâng. Từ GĐ4a: theo đúng tỷ lệ phát dần, và cập nhật nền không nâng gói nào từ PPA CaramOS (OTA-06), vì việc chừa gói PPA ra chỉ có từ bộ phát dần.
 - **TC-OTA-06** (P0 · VM · GĐ4a, 4b) Cập nhật hệ thống chạy nền vẫn chạy. Mong đợi: có gói Ubuntu được nâng, không gói nào từ PPA CaramOS.
 - **TC-OTA-07** (P0 · VM · GĐ4a, 4b) "Chờ" không bị coi là lỗi.
   - Bước: ở GĐ4a dùng một migration thử trả về "chờ"; ở GĐ4b dùng bước bàn giao thật (HO-04).
@@ -786,11 +788,11 @@ Chạy trên máy cài từ ISO mới (GĐ2), trên máy 1.x đã lên caramos-o
 
 | Giai đoạn | Test phải qua | Ghi chú |
 |---|---|---|
-| GĐ0 | Có đủ công cụ ở mục 3. Chụp golden thử trên QA-C-160 và QA-X-160 chạy được. Kiểm biến `XDG_*` trong phiên Cinnamon và cinnamon2d hiện tại (phần đầu của DEF-05). Đã có PPA thử (anh tạo, 2.7). | Có số liệu phân bố phiên bản thật. |
-| GĐ1 | PKG-01, PKG-03..05, PKG-08 (lần đầu lên PPA thử), CIN-01, MS-19, REL-01; `pr-checks.yml` chạy cho PR vào `caramos-1.7-packages` | Gói gần rỗng nhưng dựng được, lint qua và lên được PPA thử. |
+| GĐ0 | Có `qa-golden` (3.1). Chụp golden thử chạy được trên hai VM của bản mới nhất: QA-C-160 và QA-X-160, hoặc hai VM 1.5.4 đang có nếu 1.6.0 chưa ra. Kiểm biến `XDG_*` trong phiên Cinnamon và cinnamon2d hiện tại (phần đầu của DEF-05). Đã có PPA thử (anh tạo, 2.7). | Có số liệu phân bố phiên bản thật. |
+| GĐ1 | Có `ms-harness` (3.2) chạy trong CI; PKG-01, PKG-03..05, PKG-08 (lần đầu lên PPA thử), CIN-01, MS-19, REL-01; `pr-checks.yml` chạy cho PR vào `caramos-1.7-packages` | Gói gần rỗng nhưng dựng được, lint qua và lên được PPA thử. |
 | GĐ2 | Mọi P0 của PKG (kể cả PKG-06), MS, ID (trừ ID-05), CIN; PKG-12; DEF-01/02/05..08; RUN-01/09/10/15; mọi ISO; OTA-05; PERF-01; APP-01; REG (trên ISO mới) | ISO mới chỉ tới người dùng ở 1.7.0 (GĐ4a). |
 | GĐ3 | Mọi P0 của CONV, RUN-11, RUN-12, OTA-09, BOOT-04 | `caramos-convert` chưa công bố công khai trước khi anh duyệt. |
-| GĐ4a (phát hành 1.7.0) | REP-07, tức phía landing đã lên trước; mọi P0 của ROL và REP; OTA-01..03 (tới 1.7.0), OTA-05..07, OTA-09..11; MINT-01..06, LAB-01, LAB-02, LAB-04, APP-02..05, PERF-02 và REG-01..17 trên máy cài từ ISO 1.7.0 và trên máy 1.x đã lên caramos-ota 1.7.0; REL-02, REL-04; chạy lại mọi P0 của GĐ2 và GĐ3 trên bản dựng từ PPA thử; mọi P1 qua hoặc có anh đồng ý bỏ qua | Chỉ khi đó mới gộp nhánh vào `main` và gắn tag v1.7.0 (REL-04). |
+| GĐ4a (phát hành 1.7.0) | Có `qa-report-sniff` và `qa-rollout-sim` (3.3, 3.4); REP-07, tức phía landing đã lên trước; mọi P0 của ROL và REP; OTA-01..03 (tới 1.7.0), OTA-05..07, OTA-09..11; MINT-01..06, LAB-01, LAB-02, LAB-04, APP-02..05, PERF-02 và REG-01..17 trên máy cài từ ISO 1.7.0 và trên máy 1.x đã lên caramos-ota 1.7.0; REL-02, REL-04; chạy lại mọi P0 của GĐ2 và GĐ3 trên bản dựng từ PPA thử; mọi P1 qua hoặc có anh đồng ý bỏ qua | Chỉ khi đó mới gộp nhánh vào `main` và gắn tag v1.7.0 (REL-04). |
 | GĐ4b trước 5% | Mọi P0 của HO; DEF-03/04; ID-05; RUN-02..08, RUN-13, RUN-14; OTA-01..04 (tới 1.7.0.n), OTA-06, OTA-07; phần bàn giao của ROL-07, ROL-11 và REP-01; MINT-01..06, LAB-01..03, APP-02..05, BOOT-01..03, PERF-02 và REG-01..17 trên máy đã bàn giao; REL-02; mọi P1 qua hoặc có anh đồng ý bỏ qua | Ở nấc 5% chạy A14, LAB-05 và PERF-03. |
 | GĐ4b 25% → 100% | REL-03 ghi số liệu mỗi nấc. Không có lỗi S1/S2 ở nấc trước, mọi `failed:` đều rõ nguyên nhân, ít nhất 3 ngày mỗi nấc | Anh có thể đổi nhịp. Bàn giao xong 100% thì ngừng viết migration. |
 

@@ -13,9 +13,9 @@ Anh đã trả lời 4 câu hỏi ngày 19/12 và quyết thêm 3 việc ngày 2
 **Phạm vi (anh quyết, 20/12):** bản 1.7.0 chỉ làm cho Mint 22 (Ubuntu noble). Mint 27, việc chuyển máy Mint 27 và việc nâng 1.x lên 2.0 thuộc CaramOS 2.0, làm sau trên nhánh `caramos-2.0` (thư mục `docs/caramos-2.0/`).
 
 **Vài tên gọi dùng trong tài liệu:**
-- **H_seed:** bản caramos-ota chạy được trên máy dựng bằng gói. Dựng và thử trên PPA thử; tới tay người dùng lần đầu là caramos-ota 1.7.0.
+- **H_seed:** bản caramos-ota chạy được trên máy dựng bằng gói. Bản này được dựng và thử trên PPA thử, rồi tới tay người dùng lần đầu ở caramos-ota 1.7.0.
 - **H_handover:** bản caramos-ota có bước bàn giao, tức bản chỉ OTA 1.7.0.n (giai đoạn 4b).
-- **PPA thử:** `ppa:vietnamlinuxfamily/caram-os-test`, anh tạo ở giai đoạn 0. Mọi bản dựng mới lên đây trước, và không gì trên đó tới máy người dùng.
+- **PPA thử:** `ppa:vietnamlinuxfamily/caram-os-test`, anh tạo ở giai đoạn 0. Mọi bản dựng mới lên đây trước; không bản nào trên đó tới máy người dùng.
 
 ## 1. Vì sao phải đổi
 
@@ -87,7 +87,7 @@ Tất cả nằm trong một gói nguồn `caramos-desktop`.
   - các file `.desktop` thay thế;
   - các file "adjustments" theo cơ chế của Mint;
   - bộ chạy theo người dùng kèm file `Xsession.d` riêng của nó (4.3), và bảng checksum;
-  - nguồn apt và khóa của Lotus, do hook 0150 ghi và hiện chưa gói nào sở hữu. Gói giữ đúng đường dẫn cũ để nhận lại hai file này bằng checksum như các file `/etc` khác. Máy mà có hai nguồn Lotus với `Signed-By` khác nhau thì apt từ chối mọi lần `apt update`.
+  - nguồn apt và khóa của Lotus, do hook 0150 ghi và hiện chưa gói nào sở hữu. Gói giữ đúng đường dẫn cũ để nhận lại hai file này bằng checksum như các file `/etc` khác. Nếu máy có hai nguồn Lotus với `Signed-By` khác nhau, mọi lần `apt update` đều báo lỗi.
   - Nguồn PPA (`caramos-ppa.sources`) và keyring PPA không nằm ở đây: hai file này đã thuộc caramos-ota từ trước và vẫn thuộc caramos-ota.
   - Gói này tự khai `Depends: caramos-ota (>= H_seed)`, không chỉ trông vào gói meta, vì script postinst của nó gọi một hàm của caramos-ota (4.1.2). Như vậy dpkg luôn cấu hình caramos-ota trước.
 - **`caramos-settings-cinnamon`:**
@@ -125,21 +125,21 @@ ISO dựng bằng gói không chạy migration nữa.
 
 **4.1.3 Cách gói tới máy.** Hôm nay đường OTA chỉ nâng caramos-ota và các gói trong danh sách `OWN_APPS`: caramos-business, caramos-ky-so, plugin Xfce, xfdesktop4. Các gói khác CaramOS dựng lại trên PPA (fcitx5 +caramos, Veyon, opensc, captdriver, fastfetch...) được để cho migration và cập nhật hệ thống chạy nền.
 
-Từ H_seed, đường OTA nâng **mọi gói đang cài có bản mới hơn từ PPA CaramOS**, thay cho danh sách cố định đó: gói meta, gói cấu hình, các app của mình và các gói dựng lại. Như hôm nay, nó không cài gói chưa có trên máy, bỏ qua gói đang bị giữ và gói dpkg chưa làm xong, và lỗi ở bước này không làm hỏng cả lần kiểm. Không đổi chỗ này thì khi đã ngừng migration, và cập nhật nền thôi đụng tới gói PPA (xem dưới), các gói dựng lại sẽ mất mọi đường cập nhật.
+Từ H_seed, đường OTA nâng **mọi gói đang cài có bản mới hơn từ PPA CaramOS**, thay cho danh sách cố định đó: gói meta, gói cấu hình, các app của mình và các gói dựng lại. Như hôm nay, nó không cài gói chưa có trên máy, bỏ qua gói đang bị giữ và gói dpkg chưa làm xong, và lỗi ở bước này không làm hỏng cả lần kiểm. Phải đổi như vậy vì khi migration đã dừng và cập nhật nền không còn đụng tới gói PPA (xem dưới), các gói dựng lại sẽ không còn đường nào để cập nhật.
 
 Thêm mấy điều phát hiện trong code:
 - **caramos-ota tự cập nhật chính nó mỗi ngày,** và nâng các gói PPA trong cùng lần kiểm. Vì vậy cơ chế phát dần phải chặn được cả hai, theo từng phiên bản.
 - **Phát dần không bao giờ khóa bản sửa của caramos-ota.** Nếu cổng phát dần có lỗi khiến nó luôn trả lời "chờ", thì không máy nào nhận được bản sửa cho chính lỗi đó. Nên 100% nghĩa là không kiểm gì, và cổng gặp lỗi bất ngờ thì vẫn cho caramos-ota tự cập nhật. Riêng bước bàn giao thì ngược lại: gặp lỗi là chờ (4.5).
-- **Mỗi bản CaramOS một tỷ lệ** (tôi quyết). Tỷ lệ gắn với một bản CaramOS (`x.y.z.n`) và áp cho mọi gói CaramOS của bản đó cùng lúc. Nhờ vậy gói cấu hình đang ở 25% không kéo được, qua `Depends`, một caramos-ota còn ở 5%. Launchpad chỉ giữ bản mới nhất của mỗi gói, nên máy chưa tới lượt giữ nguyên bản đang có. Tỷ lệ đặt ở đâu: xem 4.10.
+- **Mỗi bản CaramOS một tỷ lệ** (tôi quyết). Tỷ lệ gắn với một bản CaramOS (`x.y.z.n`) và áp cho mọi gói CaramOS của bản đó cùng lúc. Nhờ vậy, gói cấu hình đang phát 25% không thể kéo theo (qua `Depends`) một caramos-ota mới chỉ phát 5%. Launchpad chỉ giữ bản mới nhất của mỗi gói, nên máy chưa tới lượt giữ nguyên bản đang có. Tỷ lệ đặt ở đâu: xem 4.10.
 - **Cập nhật hệ thống chạy nền hiện chỉ chừa ra caramos-ota và App Center,** nên vẫn tự nâng các gói PPA khác, đi vòng qua phát dần. Sửa thành: chừa ra mọi gói đến từ PPA CaramOS, để đường OTA ở trên lo hết.
 - **App mặc định mới:** nâng gói meta qua apt sẽ cài các app "khuyên cài" mới có trong bản đó, nhưng không cài lại app người dùng đã gỡ. Đó là cách một app mặc định mới tới được máy cũ. Còn app "khuyên cài" mà máy 1.x chưa từng có, và không phải mới ở bản đó, thì bước bàn giao không cài (`--no-install-recommends`, 4.5). Danh sách cho phép của công cụ so trạng thái máy ghi tên các app này.
 
-**4.1.4 Các file caramos-ota đang có** (`Xsession.d` 85, 90 và 96, file mặc định gsettings `zz_caramos-ota`, thư mục `/usr/share/caramos-ota/xfce`, nguồn PPA và keyring...) vẫn nằm trong caramos-ota suốt đời 1.x, và vẫn chạy y như hôm nay trên mọi máy. Máy 1.x nào cũng có caramos-ota (gói meta cần nó, và nó được đánh dấu cài thủ công), nên đây là bản duy nhất, các gói mới không chép lại. Các file này làm việc thật ở mỗi lần đăng nhập:
+**4.1.4 Các file caramos-ota đang có** (`Xsession.d` 85, 90 và 96, file mặc định gsettings `zz_caramos-ota`, thư mục `/usr/share/caramos-ota/xfce`, nguồn PPA và keyring...) vẫn nằm trong caramos-ota trong suốt các bản 1.x, và vẫn chạy y như hôm nay trên mọi máy. Máy 1.x nào cũng có caramos-ota (gói meta cần nó, và nó được đánh dấu cài thủ công), nên đây là bản duy nhất, các gói mới không chép lại. Các file này làm việc thật ở mỗi lần đăng nhập:
 - `96caramos-login-actions` chạy hàng đợi theo người dùng, và mở khóa keyring khi máy tự đăng nhập (Zalo, Lark, trình duyệt giữ được đăng nhập; đây là bản sửa keyring cho phòng máy);
 - `96caramos-cinnamon-effects` tắt hiệu ứng Cinnamon trên máy không có driver đồ họa;
-- các script 85 cho Nemo mục chuột phải "Mới" > "Thư mục" và chữ dưới biểu tượng desktop dễ đọc hơn, cho Firefox nhận màn hình cảm ứng (H-1264).
+- các script 85: thêm mục chuột phải "Mới" > "Thư mục" cho Nemo, làm chữ dưới biểu tượng desktop dễ đọc hơn, và cho Firefox nhận màn hình cảm ứng (H-1264).
 
-File mặc định gsettings không cần đổi: `zz_caramos` đứng sau `zz_caramos-ota` nên thắng. Các file này chỉ chuyển sang gói mới ở 2.0. Trong 1.x, không đường dẫn file nào được nằm trong cả caramos-ota lẫn gói mới, CI so danh sách file để kiểm. Tên lệnh cũng vậy: `caramos-restore-look` đã là lệnh "Khôi phục giao diện CaramOS" của caramos-ota trên Xfce (4.3).
+File mặc định gsettings không cần đổi: `zz_caramos` đứng sau `zz_caramos-ota` nên thắng. Các file này chỉ chuyển sang gói mới ở 2.0. Trong 1.x, không đường dẫn file nào được nằm trong cả caramos-ota lẫn gói mới; CI so danh sách file để kiểm. Tên lệnh cũng vậy: `caramos-restore-look` đã là lệnh "Khôi phục giao diện CaramOS" của caramos-ota trên Xfce (4.3).
 
 ### 4.2 Mỗi loại thay đổi đi đường nào
 
@@ -169,11 +169,11 @@ File mặc định gsettings không cần đổi: `zz_caramos` đứng sau `zz_c
 - **Mỗi bước chỉ đổi giá trị còn đúng mặc định cũ của CaramOS.** Danh sách mặc định cũ được sinh tự động.
 - **Chạy bằng chính người dùng, lúc đăng nhập, trước khi desktop lên,** từ file riêng `97caramos-user-steps` trong `caramos-settings-common`, ở mọi lần đăng nhập.
   - File này chạy sau `96caramos-login-actions` của caramos-ota, nên hàng đợi của người dùng luôn được chạy xong trước.
-  - Không gộp vào 96 được: 96 chỉ làm việc khi máy tự đăng nhập hoặc khi có việc trong hàng đợi, còn bộ chạy phải xem ở mọi lần đăng nhập.
-  - File so hai file nhỏ bằng shell, nên khi không có gì mới thì không tốn thời gian đăng nhập.
+  - Không gộp vào 96 được: 96 chỉ làm việc khi máy tự đăng nhập hoặc khi có việc trong hàng đợi, còn bộ chạy phải chạy ở mọi lần đăng nhập.
+  - File này chỉ so hai file nhỏ bằng shell, nên khi không có gì mới thì không tốn thời gian đăng nhập.
 - **Root không bao giờ ghi vào thư mục nhà.** Làm vậy không an toàn, và thư mục nhà mã hóa còn chưa được mở khi người đó đăng xuất. Thiết kế cũ có chỗ này sai, vòng 3 đã sửa.
 - **Tài khoản đã có lúc bàn giao:** bước bàn giao ghi danh sách uid vào `/var/lib/caramos/accounts.json`, nằm ngoài mọi thư mục nhà. Ở lần đăng nhập sau, 96 đã chạy xong các việc còn chờ trong hàng đợi của người đó. Bộ chạy (bằng chính người dùng) đặt mốc ở "bước nền", vì mọi việc migration đã làm đều đã có trong tài khoản, rồi chạy các bước sau mốc đó.
-- **Tài khoản mới:** không có trong danh sách và chưa có mốc thì được đánh dấu "đã xong hết". Trừ một trường hợp: thư mục nhà đã có dấu vết CaramOS từ trước (`~/.config/dconf/user`, `~/.local/state/caramos/login-actions.json`) thì coi là tài khoản đã có lúc bàn giao. Tài khoản mạng (SSSD, LDAP) không nằm trong `/etc/passwd` nên bước bàn giao không liệt kê được, nhưng lúc đăng nhập thì thư mục nhà của họ có sẵn đó để xem.
+- **Tài khoản mới:** không có trong danh sách và chưa có mốc thì được đánh dấu "đã xong hết". Trừ một trường hợp: thư mục nhà đã có dấu vết CaramOS từ trước (`~/.config/dconf/user`, `~/.local/state/caramos/login-actions.json`) thì coi là tài khoản đã có lúc bàn giao. Tài khoản mạng (SSSD, LDAP) không nằm trong `/etc/passwd` nên bước bàn giao không liệt kê được, nhưng lúc họ đăng nhập thì bộ chạy xem được thư mục nhà.
 - **Chế độ chuyển máy Mint:** danh sách ghi các tài khoản có sẵn trên máy Mint với chế độ `converted`. Lần đăng nhập đầu sau khi chuyển, bộ chạy làm 3 việc:
   1. lưu bản sao cài đặt vào `~/.local/share/caramos/before-caramos/`: dconf, các file xfconf, và hai thư mục giữ phần tử panel nằm ngoài dconf và xfconf, là `~/.config/cinnamon/spices/` (cài đặt applet, gồm cả app ghim trên thanh tác vụ) và `~/.config/xfce4/panel/` (cài đặt Whisker và các nút mở app);
   2. đặt lại các khóa và kênh mà CaramOS có mặc định, và dời hai thư mục kia sang chỗ khác, để tài khoản mang giao diện CaramOS. Không dời thì Cinnamon dùng lại file cài đặt cũ của applet, và panel vẫn giữ các app ghim của Mint. Tài liệu và dữ liệu app không bị đụng tới;
@@ -194,9 +194,9 @@ File mặc định gsettings không cần đổi: `zz_caramos` đứng sau `zz_c
 
 **Bàn giao ra ở bản nào:** bản chỉ OTA 1.7.0.n, sau 1.7.0 (anh quyết, 20/12), không cần ISO.
 
-**Lúc nào chạy:** bước bàn giao không chạy khi có người đang dùng máy. Gặp lúc có người đăng nhập, lần cập nhật tự động để nó cho lần khởi động sau, chạy trước màn đăng nhập (đường "cập nhật lúc khởi động" đang có). Chạy tay từ Update Center thì chạy ngay và đề nghị khởi động lại.
+**Lúc nào chạy:** bước bàn giao không chạy khi có người đang dùng máy. Nếu lúc đó có người đăng nhập, lần cập nhật tự động để dành bước này cho lần khởi động sau, chạy trước màn đăng nhập (đường "cập nhật lúc khởi động" đang có). Chạy tay từ Update Center thì chạy ngay và đề nghị khởi động lại.
 
-**Tải trước.** Đường cập nhật lúc khởi động hôm nay tải gói ngay lúc khởi động (chờ tối đa 15 phút, service chờ tới 40 phút), mà gói nhận diện thì mang theo theme, icon và font. Vì vậy lần kiểm hằng ngày tải sẵn các gói của bước bàn giao trong lúc máy đang dùng (`apt-get --download-only`, sau khi đã qua kiểm lượt phát dần và dung lượng). Lúc khởi động, bước bàn giao chỉ cài từ chỗ đã tải về. Thiếu gói thì "chờ" với mã `not-downloaded`, không bao giờ tính là lỗi. Mạng trường chậm, hay không có mạng lúc khởi động (bài học của máy 1.0.16), không bao giờ giữ màn đăng nhập.
+**Tải trước.** Đường cập nhật lúc khởi động hôm nay tải gói ngay lúc khởi động (giới hạn 15 phút, dịch vụ được chờ tới 40 phút), mà gói nhận diện thì mang theo theme, icon và font. Vì vậy lần kiểm hằng ngày tải sẵn các gói của bước bàn giao trong lúc máy đang dùng (`apt-get --download-only`, sau khi đã kiểm lượt phát dần và dung lượng ổ). Lúc khởi động, bước bàn giao chỉ cài từ chỗ đã tải về. Thiếu gói thì "chờ" với mã `not-downloaded`, không bao giờ tính là lỗi. Mạng trường chậm, hay không có mạng lúc khởi động (bài học của máy 1.0.16), không bao giờ giữ màn đăng nhập.
 
 **Các bước:**
 1. **Đã xong thì thoát.** Bước bàn giao thoát ngay khi máy được dựng bằng gói (sổ ghi máy được tạo bằng gói, 4.1.2), hoặc khi đã có dấu xong `/var/lib/caramos/handover-done`. Bước 5 ghi dấu này sau cùng.
@@ -221,7 +221,7 @@ File mặc định gsettings không cần đổi: `zz_caramos` đứng sau `zz_c
 
 **Thứ tự phát hành:** đưa `caramos-desktop` lên trước. Khi nó đã Published mới đưa caramos-ota có bước bàn giao. Cả chuỗi này chạy thử trên PPA thử trước (4.9).
 
-**Migration viết trong lúc bàn giao chưa xong 100%** đi cùng PR với phần tương ứng trong gói, và được đánh dấu "đã có gói thay", để không bao giờ chạy trên máy dựng bằng gói. Từ 1.7.0 trở đi, khoảng thời gian này là có thật: máy cài mới và máy chuyển sang chạy theo gói, còn máy 1.x nâng cấp vẫn chạy migration (mục 6).
+**Migration viết trong lúc bàn giao chưa xong 100%** đi cùng PR với phần tương ứng trong gói, và được đánh dấu "đã có gói thay", để không bao giờ chạy trên máy dựng bằng gói. Khoảng thời gian này bắt đầu từ 1.7.0: máy cài mới và máy chuyển sang chạy theo gói, còn máy 1.x nâng cấp vẫn chạy migration (mục 6).
 
 **Sau bàn giao:** không viết migration nữa.
 
@@ -229,10 +229,10 @@ File mặc định gsettings không cần đổi: `zz_caramos` đứng sau `zz_c
 
 - **Một thao tác:** tải gói `caramos-convert` rồi mở nó.
   - Script preinst của gói từ chối ngay bản Mint hay bản desktop không được hỗ trợ (xem dưới), trước khi ghi bất cứ gì: không thêm nguồn PPA, không thêm khóa.
-  - Script của gói không gọi được apt (lúc đó dpkg đang giữ khóa), nên nó chỉ thêm nguồn PPA và khóa, rồi bật một tiến trình riêng.
+  - Script postinst của gói không gọi được apt (lúc đó dpkg đang giữ khóa), nên nó chỉ thêm nguồn PPA và khóa, rồi bật một tiến trình riêng.
   - Tiến trình đó chờ dpkg rảnh, kiểm bản Mint và bản desktop trước khi gọi apt, rồi mới chuyển máy. Người dùng thấy tiến trình và kết quả.
-  - Lỗi giữa chừng thì máy là Mint cộng nguồn PPA; mở lại gói thì chạy tiếp.
-  - Xong thì caramos-ota nhận lại file nguồn PPA và keyring (hai file nó vốn đã có), và `caramos-convert` tự gỡ.
+  - Lỗi giữa chừng thì máy vẫn là Mint, chỉ thêm nguồn PPA; mở lại gói thì chạy tiếp.
+  - Xong thì caramos-ota tiếp quản file nguồn PPA và keyring (hai file vốn có trong gói caramos-ota), và `caramos-convert` tự gỡ.
   - **Cuối cùng mời khởi động lại.** Các file dconf mới cần `dconf update`, mà lệnh này không được chạy trong phiên đăng nhập (Cinnamon bị sập), nên việc chuyển máy để lại cờ của caramos-ota cho lần khởi động sau. Giao diện CaramOS cũng chỉ tới từng tài khoản ở lần đăng nhập sau (4.3).
 - **Hỗ trợ:** mọi Mint 22.x (đều trên noble), Cinnamon và Xfce. Bản khác bị từ chối với thông báo rõ ràng: Mint cũ hơn, LMDE, MATE, và Mint 27 (CaramOS 2.0 sẽ hỗ trợ).
 - **Mint 22.0, 22.1, 22.2 chạy Cinnamon 6.2 và 6.4** (đã kiểm kho Mint), còn mọi bản vá và test của CaramOS dựa trên Cinnamon 6.6 của Mint 22.3. Vì vậy với các máy này, `caramos-convert` chạy bước nâng bản nhỏ lên 22.3 của chính Mint trước, rồi mới chuyển. Phải tải nhiều, và người dùng được báo trước khi bấm đồng ý (tôi quyết). Máy CaramOS thì đều đã ở 22.3 từ đầu.

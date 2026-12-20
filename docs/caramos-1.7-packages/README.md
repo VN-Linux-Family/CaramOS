@@ -3,8 +3,8 @@
 Thư mục này chứa toàn bộ tài liệu của việc chuyển CaramOS từ "hook dựng ISO + migration" sang gói .deb. Theo quyết định của anh Dũng ngày 19/12/2026, cách làm mới tới máy người dùng ở bản **1.7.0**. Bản 1.6.0 vẫn làm theo cách cũ trên `main`.
 
 Ngày 20/12/2026 anh quyết thêm:
-- **1.7.0 chỉ làm cho Mint 22 (Ubuntu noble).** Mint 27, việc chuyển máy Mint 27 và việc nâng 1.x lên 2.0 để cho CaramOS 2.0, trên nhánh `caramos-2.0` (thư mục `docs/caramos-2.0/` của nhánh đó).
-- **1.7.0 gộp nhánh, bàn giao ra sau.** 1.7.0 gồm các gói, ISO dựng từ gói, `caramos-convert`, và caramos-ota có bộ phát dần. Máy 1.x được bàn giao sang gói ở bản chỉ OTA 1.7.0.n, có phát dần.
+- **1.7.0 chỉ làm cho Mint 22 (Ubuntu noble).** Mint 27, việc chuyển máy Mint 27 và việc nâng 1.x lên 2.0 để lại cho CaramOS 2.0, làm trên nhánh `caramos-2.0` (thư mục `docs/caramos-2.0/` của nhánh đó).
+- **1.7.0 gộp nhánh, bàn giao ra sau.** 1.7.0 gồm các gói, ISO dựng từ gói, `caramos-convert`, và caramos-ota có bộ phát dần. Máy 1.x được bàn giao sang gói ở bản 1.7.0.n, chỉ ra qua OTA và phát dần.
 - **Có PPA thử** `ppa:vietnamlinuxfamily/caram-os-test`. Mọi bản dựng lên đó và qua VM trước khi lên PPA chính.
 
 ## Nhánh
@@ -32,6 +32,6 @@ Hai bài về Mint 27 (`research/mint27-migrations-audit.md`, `research/mint27-k
 ## Trạng thái (20/12/2026)
 
 - **Thiết kế:** anh đã duyệt. Đã trả lời 4 câu hỏi ngày 19/12 và quyết thêm 3 việc ngày 20/12 (mục 8 của thiết kế). Đã qua 4 vòng soát.
-- **Lịch sử review:** PR #231 (nhắm vào `main`) đã đóng, không merge, vì tài liệu chuyển sang nhánh này. Vòng soát 4 sửa thiết kế và bộ test theo các quyết định ngày 20/12 (`reviews/`).
+- **Lịch sử duyệt:** PR #231 (nhắm vào `main`) đã đóng, không merge, vì tài liệu chuyển sang nhánh này. Vòng soát 4 sửa thiết kế và bộ test theo các quyết định ngày 20/12 (`reviews/`).
 - **Việc của anh:** tạo PPA thử `caram-os-test` trên Launchpad (giai đoạn 0).
 - **Việc tiếp theo:** kế hoạch chi tiết cho giai đoạn 0 (kiểm tra trước, công cụ test, PPA thử) và giai đoạn 1 (khung gói, CI, lần đầu lên PPA thử).

@@ -233,6 +233,17 @@ và ổ gắn vào trong thư mục nhà; sâu nhất 6 thư mục, đọc nhi�
 chữ gõ đứng trước, rồi tệp sửa gần nhất. Bảng ứng dụng hiện chúng ở mục "Tệp" sau ứng dụng, Launchpad xếp sau ứng dụng,
 Start kiểu Windows 11 gộp vào nhóm "Tệp" sau các tệp mở gần đây, mỗi tệp một lần.
 
+### Khế động (`start-spin-1`)
+
+Từ bản 2.20.0, `/plugins/plugin-<id>/button-spin` (bool, mặc định tắt) cho quả khế trên nút Start xoay như "Khế động"
+của CaramOS Looks trên Cinnamon:
+- Khế xoay khi con trỏ đi vào nút, khi bấm nút và khi bảng ứng dụng mở (kể cả bằng phím Super).
+- Mỗi lần xoay một phần năm vòng trong 300 ms. Giữa chừng khế to thêm 8 %.
+
+Plugin tự vẽ khế xoay, không dùng CSS. Vì vậy khế vẫn xoay trên máy không có card đồ họa, nơi "Chuyển động: Tự động"
+tắt hiệu ứng của GTK. Chỉ khi người dùng chọn "Chuyển động: Tắt" (`choice` là `off` trong
+`~/.config/caramos/look/motion.json`) thì khế đứng yên.
+
 ### Bật, tắt
 
 Lệnh `caramos-launcher` (cài vào `/usr/bin`):

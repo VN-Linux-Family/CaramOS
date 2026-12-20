@@ -82,9 +82,21 @@ XFCONF_ARRAY_HEADER = re.compile(r"Value is an array with (\d+) items:")
 
 # A failed command's error keeps its whole stderr, on one line and at most this long.
 ERROR_REASON_MAX = 300
-# Lines the private D-Bus session of a user command adds to its stderr. They carry pids and times, so they would
-# make two captures differ, and they would push the command's own reason past ERROR_REASON_MAX.
-BUS_CHATTER = re.compile(r"dbus-daemon\[\d+\]: |\(xfconfd:\d+\): ")
+# Lines that the private D-Bus session of a user command (dbus-daemon, and the xfconfd it starts) adds to the
+# command's stderr. Their prefix holds a pid, so the prefix is shortened to the program's name.
+BUS_PREFIX = re.compile(r"(?:(?P<bus>dbus-daemon)\[\d+\]|\((?P<xfconfd>xfconfd):\d+\)): ")
+# Parts of a bus line that change from run to run: the session's uid and pid, and GLib's time of day.
+BUS_VOLATILE = (
+    (re.compile(r"\[session uid=\d+ pid=\d+\]"), "[session]"),
+    (re.compile(r"(\*\*: )[\d:.]+: "), r"\1"),
+)
+# Bus messages of every run that went well (seen on the Xfce 1.5.4 VM), after normalising. They would push the
+# command's own reason past ERROR_REASON_MAX and say nothing about the failure, so they are dropped. Every other
+# bus line is kept, after the command's own lines: when the bus itself fails, it holds the reason.
+BUS_BENIGN = re.compile(
+    r"dbus-daemon: \[session\] (Activating service name=|Successfully activated service )"
+    r"|xfconfd: xfconfd-WARNING \*\*: Name org\.xfce\.Xfconf lost on the message dbus, exiting\."
+)
 
 DPKG_QUERY = ["dpkg-query", "-W", "-f", "${Package} ${Version} ${Status}\n"]
 ENABLED_UNITS = ["systemctl", "list-unit-files", "--state=enabled", "--no-legend", "--no-pager"]
@@ -130,10 +142,32 @@ def run_command(cmd: list[str], user: str | None) -> str:
     return result.stdout
 
 
+def _normalise_bus_line(line: str) -> str | None:
+    """A bus line without its pids and times, or None when line is not from the bus."""
+    prefix = BUS_PREFIX.match(line)
+    if not prefix:
+        return None
+    text = line[prefix.end():]
+    for pattern, replacement in BUS_VOLATILE:
+        text = pattern.sub(replacement, text, count=1)
+    return f"{prefix.group('bus') or prefix.group('xfconfd')}: {text}"
+
+
 def error_reason(stderr: str) -> str:
-    """A command's stderr as one line: lines trimmed, blank and bus lines dropped, joined by " | ", capped."""
-    lines = [line.strip() for line in stderr.splitlines()]
-    reason = " | ".join(line for line in lines if line and not BUS_CHATTER.match(line))
+    """A command's stderr as one line, joined by " | " and capped: the command's own lines first, then the bus
+    lines that are not BUS_BENIGN. When nothing else is left, every bus line, so the reason is never empty."""
+    own: list[str] = []
+    bus: list[str] = []
+    benign: list[str] = []
+    for line in (line.strip() for line in stderr.splitlines()):
+        if not line:
+            continue
+        normalised = _normalise_bus_line(line)
+        if normalised is None:
+            own.append(line)
+        else:
+            (benign if BUS_BENIGN.match(normalised) else bus).append(normalised)
+    reason = " | ".join(own + bus or benign) or "(no message)"
     return reason if len(reason) <= ERROR_REASON_MAX else reason[: ERROR_REASON_MAX - 1] + "…"
 
 
@@ -382,8 +416,9 @@ def _xfconf_array(run: Runner, user: str, channel: str, prop: str) -> str:
     header = XFCONF_ARRAY_HEADER.fullmatch(lines[0].strip())
     items = lines[2:]
     if not header or int(header.group(1)) != len(items) or (len(lines) > 1 and lines[1]):
-        return f"!error xfconf-query -p printed no array: {error_reason(text)}"
-    return json.dumps(items, ensure_ascii=False)
+        return f"!error xfconf-query -p printed no array: {error_reason(text) if text.strip() else '(empty output)'}"
+    # ASCII only: no item can bring a character that splitlines() reads as a line break (U+2028, U+0085, ...).
+    return json.dumps(items)
 
 
 def _read_stamp(root: Path, home: str) -> str:

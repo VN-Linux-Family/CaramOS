@@ -67,7 +67,7 @@ What `captures/NAME/` holds:
 | `services.txt`, `user-units.txt` | `systemctl list-unit-files --state=enabled`, the same with `--global` |
 | `boot.txt` | `efibootmgr -v`, `os-prober`, the `menuentry`/`submenu` lines of `/boot/grub/grub.cfg` |
 | `users/<name>/dconf.ini` | `dconf dump /`, sections and keys sorted |
-| `users/<name>/xfconf/<channel>.txt` | `xfconf-query -c <channel> -lv` for every channel, one `property<TAB>value` line each; an array (which `-lv` shows as `<<UNSUPPORTED>>`) is read with `xfconf-query -c <channel> -p <property>` and recorded as a JSON list of its items in order, e.g. `["1", "100", "3"]`, or `!error ...` when that read fails; nothing when `/usr/bin/xfconf-query` is absent (Cinnamon); `!channels.txt` with the error when `xfconf-query -l` fails |
+| `users/<name>/xfconf/<channel>.txt` | `xfconf-query -c <channel> -lv` for every channel, one `property<TAB>value` line each; an array (which `-lv` shows as `<<UNSUPPORTED>>`) is read with `xfconf-query -c <channel> -p <property>` and recorded as a JSON list (ASCII, `\uXXXX` escapes) of its items in order, e.g. `["1", "100", "3"]`, or `!error ...` when that read fails; nothing when `/usr/bin/xfconf-query` is absent (Cinnamon); `!channels.txt` with the error when `xfconf-query -l` fails |
 | `users/<name>/files.tsv` | `~/.config/mimeapps.list`, `~/.config/autostart/`, `~/.config/fcitx5/profile`, `~/.config/cinnamon/spices/`, `~/.config/xfce4/panel/` |
 | `users/<name>/stamp.txt` | `~/.local/state/caramos/user-steps`, or `absent` |
 | `meta.json` | name, time, root, accounts; never compared |
@@ -78,9 +78,10 @@ Autostart files are covered by `files.tsv` (`/etc/xdg/autostart`) and each accou
 Secrets are never read: `/etc/shadow`, `/etc/gshadow` (and their `-` backups), `/etc/machine-id`,
 `/etc/ssh/ssh_host_*` and `/etc/NetworkManager/system-connections/` are skipped. A command that fails leaves one
 `!error ...` line in its file, so a missing tool (`efibootmgr` on a BIOS VM) shows up instead of stopping the
-capture. The line holds the command's whole stderr, joined by ` | ` and cut at 300 characters, without the lines
-of the private D-Bus session (`dbus-daemon[...]`, `(xfconfd:...)`). Every list is sorted, so two captures of an
-unchanged VM are identical except `meta.json`.
+capture. The line holds the command's whole stderr, joined by ` | ` and cut at 300 characters. The command's own
+lines come first, then the lines of the private D-Bus session (`dbus-daemon: ...`, `xfconfd: ...`, without pids
+and times). The bus messages of every run that went well (service activated, xfconfd exiting) are left out, unless
+nothing else is there. Every list is sorted, so two captures of an unchanged VM are identical except `meta.json`.
 
 Captures made before qa-golden read xfconf arrays hold `<<UNSUPPORTED>>` for every array and only the last
 stderr line in `!error` lines. Comparing such a capture with a newer one is not supported: capture both sides

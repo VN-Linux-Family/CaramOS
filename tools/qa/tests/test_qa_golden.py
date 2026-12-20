@@ -178,10 +178,15 @@ class CaptureTest(unittest.TestCase):
         self.assertEqual(qa_golden.diff(capture, other, rules), ([], [change]))
 
     def test_capture_xfconf_empty_and_unreadable_arrays(self) -> None:
-        lv = "/empty  <<UNSUPPORTED>>\n/gone  <<UNSUPPORTED>>\n/odd  <<UNSUPPORTED>>\n/spaces  <<UNSUPPORTED>>\n"
+        lv = (
+            "/empty  <<UNSUPPORTED>>\n/gone  <<UNSUPPORTED>>\n/odd  <<UNSUPPORTED>>\n/quiet  <<UNSUPPORTED>>\n"
+            "/spaces  <<UNSUPPORTED>>\n/wide  <<UNSUPPORTED>>\n"
+        )
         arrays = {
             "/empty": "Value is an array with 0 items:\n\n",
             "/odd": "Property is not an array\n",
+            "/quiet": "",
+            "/wide": array_output("Tiếng Việt", "a\u2028b"),
             "/spaces": array_output("fcitx5 tray window", "", "--daemon"),
         }
         capture = qa_golden.capture("a", self.tmp / "out", root=self.root, run=xfconf_runner(lv, arrays))
@@ -190,7 +195,9 @@ class CaptureTest(unittest.TestCase):
             "/empty\t[]\n"
             '/gone\t!error xfconf-query exited 1: Property "/gone" does not exist\n'
             "/odd\t!error xfconf-query -p printed no array: Property is not an array\n"
-            '/spaces\t["fcitx5 tray window", "", "--daemon"]\n',
+            "/quiet\t!error xfconf-query -p printed no array: (empty output)\n"
+            '/spaces\t["fcitx5 tray window", "", "--daemon"]\n'
+            '/wide\t["Ti\\u1ebfng Vi\\u1ec7t", "a\\u2028b"]\n',
         )
         # The capture went on after the failed read: the other channel and the account's files are there.
         self.assertTrue((capture / "users/alice/xfconf/xfwm4.txt").is_file())
@@ -278,6 +285,7 @@ class RunCommandTest(unittest.TestCase):
         reason = message.removeprefix("sh exited 1: ")
         self.assertEqual(len(reason), 300)
         self.assertTrue(reason.startswith("0000"))
+        self.assertTrue(reason.endswith("…"))
 
     def test_error_drops_private_bus_chatter(self) -> None:
         # dbus-run-session's bus and the xfconfd it starts write to the command's stderr, with pids and times.
@@ -300,6 +308,55 @@ class RunCommandTest(unittest.TestCase):
             str(caught.exception),
             'xfconf-query exited 1: Property "/nope" does not exist on channel "xfce4-panel".',
         )
+
+
+class ErrorReasonTest(unittest.TestCase):
+    def test_bus_failure_keeps_its_cause(self) -> None:
+        stderr = (
+            "dbus-daemon[5]: Failed to start message bus: no such dir\n"
+            "dbus-run-session: EOF reading address from bus daemon\n"
+        )
+        self.assertEqual(
+            qa_golden.error_reason(stderr),
+            "dbus-run-session: EOF reading address from bus daemon"
+            " | dbus-daemon: Failed to start message bus: no such dir",
+        )
+
+    def test_xfconfd_problem_is_kept_after_the_command_reason(self) -> None:
+        stderr = (
+            "dbus-daemon[162636]: [session uid=1000 pid=162636] Successfully activated service 'org.xfce.Xfconf'\n"
+            "(xfconfd:162642): xfconfd-CRITICAL **: 16:39:22.396: Unable to parse xfce4-panel.xml\n"
+            'Property "/nope" does not exist on channel "xfce4-panel".\n'
+            "(xfconfd:162642): xfconfd-WARNING **: 16:39:22.400: Name org.xfce.Xfconf lost on the message dbus, "
+            "exiting.\n"
+        )
+        self.assertEqual(
+            qa_golden.error_reason(stderr),
+            'Property "/nope" does not exist on channel "xfce4-panel". | '
+            "xfconfd: xfconfd-CRITICAL **: Unable to parse xfce4-panel.xml",
+        )
+
+    def test_kept_bus_lines_read_the_same_in_two_runs(self) -> None:
+        first = "(xfconfd:11): xfconfd-CRITICAL **: 10:00:00.001: broken\ndbus-daemon[12]: [session uid=100 pid=12] odd"
+        second = "(xfconfd:91): xfconfd-CRITICAL **: 11:30:59.999: broken\ndbus-daemon[92]: [session uid=1 pid=92] odd"
+        self.assertEqual(qa_golden.error_reason(first), qa_golden.error_reason(second))
+        self.assertEqual(
+            qa_golden.error_reason(first), "xfconfd: xfconfd-CRITICAL **: broken | dbus-daemon: [session] odd"
+        )
+
+    def test_only_benign_lines_fall_back_to_all_of_them(self) -> None:
+        stderr = (
+            "dbus-daemon[5]: [session uid=1000 pid=5] Activating service name='org.xfce.Xfconf' requested by ':1.0'\n"
+            "(xfconfd:9): xfconfd-WARNING **: 16:39:22.396: Name org.xfce.Xfconf lost on the message dbus, exiting.\n"
+        )
+        self.assertEqual(
+            qa_golden.error_reason(stderr),
+            "dbus-daemon: [session] Activating service name='org.xfce.Xfconf' requested by ':1.0' | "
+            "xfconfd: xfconfd-WARNING **: Name org.xfce.Xfconf lost on the message dbus, exiting.",
+        )
+
+    def test_empty_stderr(self) -> None:
+        self.assertEqual(qa_golden.error_reason(" \n\n"), "(no message)")
 
 
 class ImageDiffTest(unittest.TestCase):

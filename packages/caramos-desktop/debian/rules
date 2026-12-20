@@ -1,0 +1,5 @@
+#!/usr/bin/make -f
+# The Makefile next to debian/ is for developers (make lp-build), not for the package build: with a build system,
+# dh_auto_build, dh_auto_test and dh_auto_clean would run it.
+%:
+	dh $@ --buildsystem=none

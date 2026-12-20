@@ -1,0 +1,5 @@
+caramos-desktop (1.7.0-0caramos1) noble; urgency=medium
+
+  * Package skeleton: phase 1 of docs/caramos-1.7-packages/design.md.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 20 Dec 2026 10:00:00 +0700

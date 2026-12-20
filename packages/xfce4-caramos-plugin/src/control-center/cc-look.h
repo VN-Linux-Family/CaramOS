@@ -49,6 +49,14 @@ CcLook *cc_look_new_with_paths (const char *active_file, const char *looks_dir);
 /* A look of CaramOS Looks is in use (not the classic one). */
 gboolean cc_look_active (CcLook *self);
 
+/* CaramOS Looks is installed (its engine is there): the Control Center's last tile opens it, as on Cinnamon. */
+gboolean cc_look_installed (CcLook *self);
+
+/* The look in use as CaramOS Looks' sidebar names it, in LANGUAGE ("vi", else English; Vietnamese when the preset has
+ * no name in it), without its light or dark: "CaramOS", "Kiểu Windows". Its id without a preset file; NULL with no
+ * look (CaramOS's classic one). Free it. */
+char *cc_look_name (CcLook *self, const char *language);
+
 /* Its dark half is on screen; FALSE without a look. */
 gboolean cc_look_dark (CcLook *self);
 

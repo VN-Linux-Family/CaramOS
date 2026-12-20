@@ -3,7 +3,8 @@ name: PR checks
 # The fast checks every pull request needs (a few minutes): the caramos-ota tests and migrations, its .deb built as
 # root the way the ISO build makes it, the same package built the way Launchpad's PPA builder does, the caramos-desktop
 # packages built that way too and checked with lintian, then installed and purged in a fake root without root, the App
-# Center tests as root, the caramos-business and caramos-ky-so .debs, and a syntax check of the build scripts.
+# Center tests as root, the caramos-business and caramos-ky-so .debs, the tools/qa tests with a check of every CaramOS
+# change to Cinnamon's files against Mint's newest Cinnamon, and a syntax check of the build scripts.
 # The two ISO builds (build.yml, about 10 minutes each) run after the merge, on main, and on every release tag. Before
 # a release tag, the latest ISO builds of main must be green (AGENTS.md, CI/CD).
 # The checks also run for pull requests into, and pushes to, caramos-1.7-packages, the long-lived 1.7.0 branch
@@ -144,6 +145,24 @@ jobs:
           name: ${{ matrix.package }}-deb
           path: packages/${{ matrix.package }}/build/${{ matrix.package }}_*.deb
           retention-days: 7
+
+  qa-tools:
+    name: tools/qa tests + Cinnamon patches against Mint's newest Cinnamon
+    runs-on: ubuntu-24.04
+    env:
+      PYTHONPATH: packages/caramos-ota/usr/lib/python3/dist-packages
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install PIL (screenshot comparison in qa_golden)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends python3-pil
+      - name: Tests
+        run: python3 -m unittest discover -s tools/qa/tests -t tools/qa -v
+      - name: Every Cinnamon patch against Mint's newest cinnamon-common and nemo-data (CIN-01)
+        # A patch that no longer applies is skipped silently on users' machines after that Mint update. Needs the
+        # network, which is fine here (unlike the Launchpad-like build).
+        run: python3 tools/qa/cinnamon_patch_check.py
 
   scripts:
     name: Build scripts syntax

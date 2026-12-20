@@ -1,6 +1,6 @@
 # CaramOS as packages, not migrations: design
 
-Date: 2026-12-19, updated 2026-12-20. Status: owner's answers of 19/12 and 20/12 applied (section 8); ready for the phase 0+1 plan. Review rounds 1 (technical claims against the code), 2 (requirement coverage, consistency, real-world cases), 3 (a second pass against the code and against the real 1.5.4 Xfce ISO rootfs) and 4 (20/12: an independent builder check plus a check against the code, `reviews/2026-12-20-duyet-vong-4.md`) are applied.
+Date: 2026-12-19, updated 2026-12-20. Status: owner's answers of 19/12 and 20/12 applied (section 8); ready for the phase 0+1 plan. Review rounds 1 (technical claims against the code), 2 (requirement coverage, consistency, real-world cases), 3 (a second pass against the code and against the real 1.5.4 Xfce ISO rootfs) and 4 (20/12: an independent builder check plus a check against the code, `reviews/2026-12-20-duyet-vong-4.md`) are applied, and so is the re-check that followed (20/12: an independent consistency check of the three documents against each other and against the code, section G of the same file).
 
 **Scope (owner, 20/12):** release 1.7.0 covers Mint 22 (Ubuntu noble) only. Mint 27 (Ubuntu 26.04 "resolute"), the conversion of Mint 27 machines and the 1.x → 2.0 upgrade are CaramOS 2.0's, on the `caramos-2.0` branch (`docs/caramos-2.0/`).
 
@@ -12,7 +12,7 @@ Research behind this document (kept next to it):
 Words used here:
 - **Timestamp migrations:** today's `caramos_ota_update/migrations/<timestamp>_*`. The code's own word "legacy" means the older `v1_0_*` ones only.
 - **Handover:** the one OTA step that moves an existing 1.x machine onto the packages.
-- **H_seed:** the caramos-ota that can run on package-built systems: seeding helper, identity writer, the OTA path for PPA packages (phase 2), then the phase 4a engine (pending outcome, phased rollout...). Built and tried on the test PPA, it first reaches users as caramos-ota 1.7.0. Packages depend on `caramos-ota (>= H_seed)`.
+- **H_seed:** the caramos-ota that can run on package-built systems: seeding helper, identity writer, the OTA path for PPA packages (phase 2), then the phase 4a engine (pending outcome, phased rollout...). Built and tried on the test PPA, it first reaches users as caramos-ota 1.7.0. Packages depend on `caramos-ota (>= H_seed)`, written `(>= 1.7.0~)` so that test builds satisfy it too (4.8).
 - **H_handover:** the later caramos-ota that carries the handover step: the OTA-only release 1.7.0.n (phase 4b).
 - **Test PPA:** `ppa:vietnamlinuxfamily/caram-os-test`, created by the owner in phase 0 (owner, 20/12). Every new build goes there first; nothing on it reaches users' machines.
 
@@ -38,7 +38,7 @@ The owner's request (19/12), verbatim:
 > PHẢI: build ISO 1 cách thành công
 > PHÂN TÍCH THÊM: xem cần phải pass những cái gì nữa
 
-In English: rework the way changes are made so releasing is easier. Then four musts:
+In English: rework the way changes are made so releasing is easier (M1). Then four more musts:
 - existing machines keep running normally;
 - updates work normally, without problems;
 - the same works on a Mint 22 or Mint 27 machine, so that one install converts it to CaramOS;
@@ -59,7 +59,7 @@ On 20/12 the owner split the third must: Mint 22 machines are converted in 1.7.0
 - Mint 27 / resolute, and the 1.x → 2.0 upgrade: CaramOS 2.0, on the `caramos-2.0` branch (owner, 20/12).
 - Replacing Mint as the base, or building ISOs from Ubuntu without Mint.
 - Changing the App Center's own release channel (GitHub Release + signed `latest.json`).
-- Redesigning the look. The Looks / 1.6.0 work keeps its own plan (see the open questions).
+- Redesigning the look. The Looks / 1.6.0 work keeps its own plan (Q2, section 8).
 
 **Anti-goals** (the work fails if any of these happen, even if everything "works")
 - A user's own choice is overwritten: a setting they changed, their panel, their Looks pick.
@@ -90,9 +90,9 @@ One source package `caramos-desktop` (Architecture: all) in `packages/caramos-de
 
 | Binary | Contents |
 |---|---|
-| `caramos-desktop-cinnamon`, `caramos-desktop-xfce` | Meta packages, no payload. `Depends` only on what CaramOS cannot work without: `mint-meta-<edition>`, `caramos-settings-common`, the edition's settings package, `caramos-branding`, `caramos-ota (>= H_seed)`, fcitx5 + Lotus. The apps in today's `packages.txt` are `Recommends`, the way `mint-meta-*` treats Mint's apps, so a user or the App Center removing VLC never removes the meta or makes the settings autoremovable. Installing one is what turns a machine into CaramOS. Whatever installs the meta (the handover step, `caramos-convert`, the ISO build) then marks the settings, branding and caramos-ota packages as manually installed (`apt-mark manual`), so they stay if the meta is ever removed. A maintainer script cannot do this, because apt rewrites its own records when it finishes. **The edition is checked before apt runs,** by whatever installs the meta (`caramos-convert`, the handover step): `/etc/linuxmint/info` must name Cinnamon or Xfce, and the meta must be that edition's. The preinst of every CaramOS package (meta, settings, branding) repeats the check only as a last guard: by the time apt reaches the meta's preinst, it may already have unpacked and configured other packages of the same transaction, diversions of Cinnamon files included. This way the Cinnamon meta never pulls Cinnamon onto a MATE or Xfce machine. |
-| `caramos-settings-common` | System files CaramOS owns: `/etc/*.d/` drop-ins (apt, sysctl, sudoers, lightdm, polkit, systemd), one `zz_caramos.gschema.override` with per-desktop sections, mimeapps defaults, `.desktop` shadows, Mint adjustments files (`/usr/share/linuxmint/adjustments/20-caramos.*`), the per-user step runner and its `Xsession.d` snippet (4.3), the adoption tables. The Lotus apt source and key that hook 0150 writes and no package owns today, at the same paths (`/etc/apt/sources.list.d/fcitx5-lotus.list`, `/etc/apt/keyrings/fcitx5-lotus.gpg`), so they are adopted by checksum like other `/etc` files (4.5): a second Lotus source with a different `Signed-By` makes apt refuse every `apt update`. The PPA source `/etc/apt/sources.list.d/caramos-ppa.sources` and the PPA keyring are not here: caramos-ota already ships both (`packages/caramos-ota/debian/install`) and keeps them. It `Depends: caramos-ota (>= H_seed)` itself, not only through the meta, because its postinst calls a caramos-ota helper (4.1.2); so dpkg configures caramos-ota first. |
-| `caramos-settings-cinnamon` | Cinnamon defaults: `/etc/xdg/xdg-cinnamon*` as symlinks into `/usr/share/caramos/cinnamon/`, `settings-override.json` for xlets, shadows in `/usr/share/cinnamon/applications/`. CaramOS-owned applets: Cinnamenu and the Task17 spices that hook 0170 downloads today, pinned to a tested commit and vendored. The remaining Cinnamon code patches (4.4). |
+| `caramos-desktop-cinnamon`, `caramos-desktop-xfce` | Meta packages, no payload. `Depends` only on what CaramOS cannot work without: `mint-meta-<edition>`, `caramos-settings-common`, the edition's settings package, `caramos-branding`, `caramos-ota (>= H_seed)`, fcitx5 + Lotus. Lotus (`fcitx5-lotus`) comes from its own repository, not from the PPA, so whatever installs the meta on a machine without that source adds it first (4.6, 4.7); 1.x machines have it from hook 0150. The apps in today's `packages.txt` are `Recommends`, the way `mint-meta-*` treats Mint's apps, so a user or the App Center removing VLC never removes the meta or makes the settings autoremovable. Installing one is what turns a machine into CaramOS. Whatever installs the meta (the handover step, `caramos-convert`, the ISO build) then marks the settings, branding and caramos-ota packages as manually installed (`apt-mark manual`), so they stay if the meta is ever removed. A maintainer script cannot do this, because apt rewrites its own records when it finishes. **The edition is checked before apt runs,** by whatever installs the meta (`caramos-convert`, the handover step): `/etc/linuxmint/info` must name Cinnamon or Xfce, and the meta must be that edition's. The preinst of every CaramOS package (meta, settings, branding) repeats the check only as a last guard: by the time apt reaches the meta's preinst, it may already have unpacked and configured other packages of the same transaction, diversions of Cinnamon files included. This way the Cinnamon meta never pulls Cinnamon onto a MATE or Xfce machine. |
+| `caramos-settings-common` | System files CaramOS owns: `/etc/*.d/` drop-ins (apt, sysctl, sudoers, lightdm, polkit, systemd), one `zz_caramos.gschema.override` with per-desktop sections, mimeapps defaults, `.desktop` shadows, Mint adjustments files (`/usr/share/linuxmint/adjustments/20-caramos.*`), the per-user step runner and its `Xsession.d` snippet (4.3), the adoption tables. The Lotus apt source and key that hook 0150 writes and no package owns today, at the same paths (`/etc/apt/sources.list.d/fcitx5-lotus.list`, `/etc/apt/keyrings/fcitx5-lotus.gpg`), so they are adopted by checksum like other `/etc` files (4.5): a second Lotus source with a different `Signed-By` makes apt refuse every `apt update`. On a converted machine it takes the two files over from `caramos-convert` (`Replaces: caramos-convert`, 4.6). The PPA source `/etc/apt/sources.list.d/caramos-ppa.sources` and the PPA keyring are not here: caramos-ota already ships both (`packages/caramos-ota/debian/install`) and keeps them. It `Depends: caramos-ota (>= H_seed)` itself, not only through the meta, because its postinst calls a caramos-ota helper (4.1.2); so dpkg configures caramos-ota first. |
+| `caramos-settings-cinnamon` | Cinnamon defaults under `/usr/share/caramos/cinnamon/`, `settings-override.json` for xlets. Each Cinnamon session reads its own directories, which `60x11-common_xdg_path` derives from `$DESKTOP_SESSION`: `/etc/xdg/xdg-cinnamon` and `/usr/share/cinnamon` for `cinnamon`, `/etc/xdg/xdg-cinnamon2d` and `/usr/share/cinnamon2d` for `cinnamon2d` ("Software Rendering"). CaramOS's files for these directories go into both pairs. `/etc/xdg/xdg-cinnamon*` stay real directories: migrations already created them on 1.x machines, with autostart overrides inside (the 1.5.4 Cinnamon ISO has `xdg-cinnamon/autostart/`), and dpkg cannot replace a directory with a symlink. The package ships its autostart overrides inside them as conffiles, adopted by checksum like other `/etc` files (4.5). `.desktop` shadows go into `/usr/share/cinnamon/applications/` and `/usr/share/cinnamon2d/applications/`, which do not exist today (checked on the same ISO). CaramOS-owned applets: Cinnamenu and the Task17 spices that hook 0170 downloads today, pinned to a tested commit and vendored. The remaining Cinnamon code patches (4.4). |
 | `caramos-settings-xfce` | Xfce defaults under `/usr/share/caramos/xfce/`: xfconf channels, panel, Whisker, Thunar actions. A new Xsession.d snippet, `62caramos-xfce-defaults`, puts that directory first in `XDG_CONFIG_DIRS`. Today's defaults directory `/etc/xdg/caramos-xfce` is not reused: it is a real directory on every Xfce machine, written by the overlay and by migrations and owned by no package. dpkg cannot turn a directory into a symlink, so shipping one there would make the unpack fail. The handover deletes its files that have a known checksum. Today's `61caramos-xfce` only adds that directory when it exists, and it runs before `62`, so the package directory still comes first. Mint's `/etc/xdg/xdg-xfce` stays later in the chain. |
 | `caramos-branding` | Plymouth, GRUB distributor, wallpapers, logos, the greeter look. Vendored fonts and themes that hook 0100 downloads from GitHub today: Tela, Bibata, Be Vietnam Pro. Identity: see 4.1.1. |
 
@@ -131,14 +131,16 @@ On package-built images `ota_bootstrap.sh` no longer runs migrations. The gates 
 - The App Center (GitHub Release).
 - The rebuilt third-party packages (`+caramosN`). They get an APT pin for the PPA, and CI raises an alert when Mint or Ubuntu publishes a newer version.
 
-**4.1.3 Delivery.** OTA updates today are caramos-ota upgrades plus the packages in `OWN_APPS` (`own_apps.py`): caramos-business, caramos-ky-so, the Xfce plugin and xfdesktop4. The other packages CaramOS rebuilds on the PPA (fcitx5 +caramos, Veyon, opensc, captdriver, fastfetch...) are left to the migrations that need them and to background system updates (docstring of `own_apps.py`).
+**4.1.3 Delivery.** OTA updates today are caramos-ota upgrades plus the packages in `OWN_APPS` (`own_apps.py`): caramos-business, caramos-ky-so, the Xfce plugin and xfdesktop4. The other packages CaramOS rebuilds on the PPA (fcitx5 +caramos, Veyon, opensc, captdriver, fastfetch...) are left to the migrations that need them and to background system updates (the comment above `OWN_APPS`).
 
 From H_seed, the OTA path upgrades **every installed package whose newer candidate comes from the CaramOS PPA**, instead of the fixed list: the metas and settings packages, today's own apps and the rebuilt third-party packages. As today, it never installs a package that is not there, skips held packages and those dpkg has not finished, and a failure never fails the check. So a release of the packages reaches package-built and converted machines through the OTA path, with its rollout (A12), from the first package-built ISO on. Background system updates are not used for this: they can be off, and they run with `--no-remove`. Without this change the rebuilt packages would lose every way to update once migrations stop and system updates leave PPA packages alone (below).
 
 Facts from the code that shape this:
 - **caramos-ota updates itself at every daily check** (`self_update_ota_if_needed`) and upgrades the PPA packages in the same check. So the rollout (A12) has to gate both, by version; holding back a caramos-ota version is not otherwise possible.
-- **The rollout never locks out caramos-ota's own fixes.** If the gate had a bug that always answered "wait", no machine could receive the fix for it. So 100% means no check at all, and an unexpected error inside the gate lets caramos-ota's self-update through (fail open). The handover step still fails closed (4.5).
+- **The rollout never locks out caramos-ota's own fixes for long.** If the gate had a bug that always answered "wait", no machine could receive the fix for it. So 100% means no check at all, and an unexpected error inside the gate lets caramos-ota's self-update through at once (fail open). The other gated updates and the handover wait instead (4.5).
+- **Without an answer, a machine waits, but not forever** (my call). Every gated update (caramos-ota's self-update, the PPA packages, the handover) follows the rollout server's answer for that release. When the server cannot be reached, it uses the last answer it got, or waits with `rollout-unreachable` if it never got one; either way, 14 days after it first saw the release, it goes ahead without an answer. Treating an unreachable server as "go" would turn a 5% stage into 100% on the day the landing is down; waiting forever would lock out fixes. So at worst, a gate that can never read the server delays caramos-ota's fixes by 14 days.
 - **One percentage per CaramOS release** (my call). The percentage belongs to a CaramOS release (`x.y.z.n`) and gates every CaramOS package of that release together, so a settings package at 25% cannot pull, through its `Depends`, a caramos-ota that is at 5%. Launchpad keeps only the newest version of a package, so a machine outside the bucket stays on what it has. Where the percentages live: 4.10.
+- **Which packages belong to a release** (my call, phase 4a). The version script (4.9) records, in each release's caramos-ota, the version every PPA package has in that release. The OTA path upgrades a PPA package only up to the version that the installed caramos-ota lists. It reads the list after caramos-ota has updated itself, so a release's packages land in the same check as its caramos-ota, and a machine outside the bucket, which keeps its caramos-ota, keeps their old versions too. The percentage thus gates them through the self-update. A package that changes alone (caramos-business, a rebuilt Veyon) ships with a caramos-ota hotfix release `x.y.z.n` that lists it, the way fixes ship today (AGENTS.md).
 - **Background system updates bypass the OTA path for some PPA packages.** They protect only caramos-ota and caramos-app-center today (`PROTECTED_NAMES` in `system_update_plan.py`), so they also upgrade the other PPA packages. This is changed to exclude every package whose candidate comes from the CaramOS PPA, so nothing from the PPA bypasses the rollout; the OTA path above takes them all.
 - **New default apps.** Upgrading an installed meta through apt installs the `Recommends` that are new in that version, never ones the user removed. That is how a new default app reaches existing machines. A recommended app that a 1.x machine never had, and that is not new in that version, is not installed by the handover (`--no-install-recommends`, 4.5); the golden-state allowlist names such apps.
 
@@ -169,7 +171,7 @@ Today 42 migrations write per-user state: panel layout, applet values, shortcuts
 - **Progress** is recorded in `~/.local/state/caramos/user-steps`, owned by the user.
 - **Nothing is written into a home folder as root.** Writing in a user's folder as root is unsafe (links planted by the user), and an encrypted home is not even mounted while its owner is logged out. All per-user work runs as the user, at login.
 - **Accounts that already exist at the handover:** the handover records their uids in `/var/lib/caramos/accounts.json`, outside every home, with the mode `handover`. At each such account's next login, 96 has already drained that user's queue (`QUEUE_DIR`; `deferred.py` requires those entries to run as the user before the desktop starts). The runner then sets the account's stamp to the baseline step, because everything the timestamp migrations did is already in that account, and runs the steps after it.
-- **New accounts:** a uid that is not in that file and has no stamp is stamped at the latest step on its first login, because it already gets the new defaults. This covers fresh installs and accounts made later. One exception: if the home already holds CaramOS state from before (`~/.config/dconf/user`, `~/.local/state/caramos/login-actions.json`), the account is treated as existing at the handover. Network accounts (SSSD, LDAP) are not in `/etc/passwd`, so the handover cannot list them, but at login their home is there to look at.
+- **New accounts:** a uid that is not in that file and has no stamp is stamped at the latest step on its first login, because it already gets the new defaults. This covers fresh installs and accounts made later. One exception: if the home already holds CaramOS state from before the handover (`~/.config/dconf/user` or `~/.local/state/caramos/login-actions.json` dated before the done marker `/var/lib/caramos/handover-done`), the account is treated as existing at the handover. Only the date counts, not the presence: at a new account's first login, caramos-ota's 96 hooks run just before the runner and may create these files themselves (`96caramos-cinnamon-effects` writes dconf on machines without a graphics driver). On a system built from packages or converted, the date of the seeding record (4.1.2) is used instead, and on a converted one such an account gets the conversion mode. Network accounts (SSSD, LDAP) are not in `/etc/passwd`, so the handover cannot list them, but at login their home is there to look at.
 - **The stamp** lives in `~/.local/state/caramos/user-steps`, written by the user's own process. Note: `login-actions.json` of `deferred.py` is also inside the home (`~/.local/state/caramos/`), so it cannot tell an unmounted encrypted home apart from a new one; the uid list can.
 - **Sessions:** the runner works in X11 sessions of Cinnamon (incl. cinnamon2d) and Xfce, where `Xsession.d` runs. On a machine with both desktops installed, each account runs the steps of the desktop it logs into. Wayland sessions are out of scope for 1.x (CaramOS does not ship one).
 - **Conversion mode:** the conversion records the uids that exist on the Mint machine in the same file, with the mode `converted`. At each such account's first login after the conversion, the runner (as the user) does three things:
@@ -196,7 +198,7 @@ Rebuilding Cinnamon as `+caramos` is not chosen. Every Mint point release would 
 
 **Before the handover.** Machines below H_handover keep today's path. caramos-ota updates itself, then runs the pending timestamp migrations in order, from any version back to 1.0.x.
 
-**The handover step** is the last timestamp migration. It is not marked `"unattended": "anytime"`. So an automatic update runs it at the next start, before the login screen, through the existing boot-update path: someone logged in → `IN_USE` → `leave_for_start`. No desktop is open while packages, dconf and panels change. A manual run from the Update Center runs it at once and asks for a restart.
+**The handover step** is a timestamp migration. It is not marked `"unattended": "anytime"`. So an automatic update runs it at the next start, before the login screen, through the existing boot-update path: someone logged in → `IN_USE` → `leave_for_start`. No desktop is open while packages, dconf and panels change. A manual run from the Update Center runs it at once and asks for a restart.
 
 **Download first.** The boot-update path downloads at start-up today (`BOOT_MINUTES = 15`, the unit waits up to 40 minutes), and the branding package carries themes, icons and fonts. So the daily check downloads the handover's packages while the machine is in use (`apt-get --download-only`, after the rollout and disk checks below), and the step at start-up installs from the cache only. If something is missing at start-up, the step returns pending with `not-downloaded`, never failed. A slow school network, or no network at start-up (the 1.0.16 lesson), never holds the login screen.
 
@@ -207,7 +209,7 @@ The step:
    - **Outside `/etc`:** dpkg overwrites unowned files. The content is identical, so the user sees no change.
    - **Under `/etc`, known file:** the preinst renames a file whose checksum is in that file's list of known CaramOS versions to `<file>.caramos-adopt`. The postinst deletes it once the new file is in place. `postrm abort-install/abort-upgrade` renames it back, so an interrupted unpack never leaves the file missing.
    - **Under `/etc`, unknown checksum:** the user edited the file. It stays, a log line records it, and the new file goes to `.dpkg-dist`.
-   - **Where the checksum lists come from:** every timestamp migration and the 1.0, 1.3, 1.5, 1.6 and 1.7.0 ISOs.
+   - **Where the checksum lists come from:** every timestamp migration and every released ISO (1.0.x, 1.3.x, 1.4.0, 1.5.x, 1.6.x), plus 1.7.0's.
    - **The Lotus source** keeps its path and is adopted the same way (4.1), so the machine never has two Lotus sources.
    - Then it marks the settings, branding and caramos-ota packages manually installed (4.1).
 4. **Removes leftover CaramOS files that the packages replace and no package owns**, when their checksum is known. These are the overlay's `99_caramos` gschema override, the files of `/etc/xdg/caramos-xfce`, and the old dconf keyfiles `00-03` (4.2, C). Then it compiles the schemas and runs `dconf update`; at start-up no session is open. In a manual run with a session open, it leaves the dconf flag for the next start instead.
@@ -219,7 +221,8 @@ The runner gains a third outcome, **pending**:
 - the migration is not marked applied;
 - the release version is not bumped;
 - the automatic update does not count it as a failure or notify the user;
-- the next check runs it again.
+- the next check runs it again;
+- the migrations after it in the plan still run: a failure stops the plan, pending does not.
 
 The handover returns pending, always with a reason code, for these cases:
 - outside the rollout percentage;
@@ -227,18 +230,18 @@ The handover returns pending, always with a reason code, for these cases:
 - the package is not yet Published on the PPA (Launchpad has published up to 14 h late, so this is real);
 - the packages are not downloaded yet when the step runs at start-up;
 - the PPA source is missing or disabled;
-- a needed package is held;
+- a package that the handover's apt transaction would install or upgrade is held;
 - apt is busy;
 - overlayroot;
 - disk short.
 
-Several of these already exist as reasons why an automatic update waits (`auto_update.REASONS`: `overlayroot`, `disk`, `apt-busy`, `ota-busy`). The new codes are `rollout`, `rollout-unreachable`, `not-published`, `not-downloaded`, `ppa-disabled` and `held`. The statistics server must know them before any machine sends them (4.10).
+Several of these already exist as reasons why an automatic update waits (`auto_update.REASONS`: `overlayroot`, `disk`, `apt-busy`, `ota-busy`). The new codes are `rollout`, `rollout-unreachable`, `not-published`, `not-downloaded`, `ppa-disabled` and `held`. They are added to `auto_update.REASONS`, and a pending step ends the automatic try as `skipped` with its code: `stats.py` reports a reason only for a skipped try whose code is in that list, and a failed try only as `failed`. The statistics server must know the new codes before any machine sends them (4.10).
 
-When the rollout server cannot be reached, the step fails closed for 14 days after this machine first saw the version, then goes ahead. A machine that can never reach the CaramOS site still updates, and the emergency stop (0%) still reaches every machine that can.
+When the rollout server cannot be reached, the step follows the rule of every gated update (4.1.3): it uses the last answer it got for that release, or waits with `rollout-unreachable` if it never got one, and 14 days after this machine first saw the version it goes ahead without an answer. A machine that can never reach the CaramOS site still updates, and the emergency stop (0%) still reaches every machine that can.
 
 A manual "Update now" in the Update Center skips the bucket check (the person asked for it) but not the other checks. "Failed" is kept for real errors.
 
-**Migrations written until the handover is at 100%** land in the same PR as their package twin and are marked "superseded by package", so they never run on package-built machines. From 1.7.0 on this window is real: new installs and converted machines run on packages while upgraded 1.x machines still take migrations (section 6).
+**Migrations written until the handover is at 100%** land in the same PR as their package twin and are marked "superseded by package", so they never run on package-built machines or once the handover is done. From 1.7.0 on this window is real: new installs and converted machines run on packages while upgraded 1.x machines still take migrations (section 6). Those written after the handover step still run where it is pending, because such a machine is still on migrations.
 
 **What ships the handover.** The OTA-only release 1.7.0.n (H_handover), after 1.7.0 (owner, 20/12); no ISO is needed. Release order:
 1. Upload `caramos-desktop` first.
@@ -260,10 +263,12 @@ The conversion is one action, as the owner asked ("1 cái"): download and open o
 
 How the package does it:
 - Its preinst refuses an unsupported release or edition (below) before anything is written: no PPA source, no key, no unit.
-- Its postinst cannot call apt, because dpkg holds the lock while it runs. So it only writes the PPA source and key, then starts a one-shot systemd unit.
-- The unit waits until apt and dpkg are free, checks the release and the edition (4.1) before it calls apt, then runs the conversion: it installs `caramos-desktop-<edition>` for the running edition and shows progress and the result to the logged-in user.
-- A failure leaves plain Mint plus the PPA source; opening the package again retries.
-- Once caramos-ota is installed it takes over the PPA source file and the keyring, the two files it already ships (`Replaces: caramos-convert`), and the conversion purges `caramos-convert`.
+- It ships, as its own files, the four files apt needs before it can resolve the meta: the PPA source and keyring (the same bytes as caramos-ota's) and the Lotus source and key (the same bytes as `caramos-settings-common`'s), because `fcitx5-lotus` comes from the Lotus repository, not from the PPA.
+- Its preinst moves aside any file already at those four paths and any other source for the Lotus repository that the user added, into `/var/lib/caramos/before-caramos/`. Its postrm puts them back if the install is cut off, or if the package is removed before the conversion is done. So dpkg asks nothing, and the machine never has two Lotus sources (4.1). A Lotus line in `/etc/apt/sources.list` itself makes the preinst refuse, naming the line.
+- Its postinst cannot call apt, because dpkg holds the lock while it runs. So it only starts a one-shot systemd unit.
+- The unit waits until apt and dpkg are free, checks the release and the edition (4.1) before it calls apt, then runs the conversion: it installs `caramos-desktop-<edition>` for the edition named in `/etc/linuxmint/info` and shows progress and the result to the logged-in user.
+- A failure leaves plain Mint plus the PPA and Lotus sources; opening the package again retries.
+- caramos-ota and `caramos-settings-common` take the four files over (`Replaces: caramos-convert`), and the conversion then purges `caramos-convert`; the files stay, owned by their new packages.
 - **It ends by asking for a restart.** The new dconf keyfiles need `dconf update`, which must not run inside a session (Cinnamon crashes), so the conversion leaves caramos-ota's flag for the next start. The CaramOS look also reaches each existing account only at its next login (4.3).
 
 Supported: every Mint 22.x (all on noble), Cinnamon and Xfce. Anything else is refused with a clear message: older Mint, LMDE, MATE, and Mint 27, which CaramOS 2.0 will support.
@@ -285,7 +290,7 @@ Mint 22.0, 22.1 and 22.2 run Cinnamon 6.2 and 6.4, checked in Mint's repositorie
 
 The ISO build becomes:
 1. Extract the Mint ISO.
-2. Add a local repository made of the freshly built `.deb` files. The PPA is used only for packages that are already Published.
+2. Add a local repository made of the freshly built `.deb` files, and the Lotus source and key (the same files `caramos-settings-common` ships, which then adopts them). The PPA is used only for packages that are already Published.
 3. `apt install caramos-desktop-<edition>`.
 4. Run the image-only steps.
 5. Repack.
@@ -315,6 +320,7 @@ The ISO build becomes:
 - **Noble only, no series suffix,** like today's caramos-ota (`1.5.4.12-0caramos1`). Every 1.7.0 version sorts above every 1.6.x one.
 - **The CaramOS release number** `x.y.z.n` keeps its meaning (AGENTS.md). 1.7.0 and the handover release 1.7.0.n follow it.
 - **caramos-ota's noble lock stays as it is:** the gate in `release.py` and the `"codename": "noble"` of the manifests.
+- **Test builds** carry `~testN` (`1.7.0~test1`), which sorts below the release of the same number, so the release replaces them on test VMs. A dependency floor ends in `~` (`caramos-ota (>= 1.7.0~)`), so test builds satisfy it as well.
 - **For 2.0 (kept possible, G3):**
   - resolute versions must sort above every noble version of the same package; a higher CaramOS version (2.x) does this by itself;
   - nothing in the packages is tied to noble by name or path;
@@ -325,10 +331,10 @@ The ISO build becomes:
 ### 4.9 Releasing afterwards
 
 1. Change the package source.
-2. Bump the version (one script for all CaramOS packages).
+2. Bump the version with one script: caramos-ota and `caramos-desktop` take the release number, and the script records the version of every other PPA package in the release's list (4.1.3).
 3. Open a PR. CI runs unit tests, lintian, piuparts, the Launchpad-like build and the patch check.
 4. Merge.
-5. Upload to the test PPA (`ppa:vietnamlinuxfamily/caram-os-test`), caramos-desktop before caramos-ota, and check on VMs that use it.
+5. Upload to the test PPA (`ppa:vietnamlinuxfamily/caram-os-test`) as `~testN` builds (4.8), caramos-desktop before caramos-ota, and check on VMs that use it.
 6. Upload to the PPA in the same order.
 7. Raise the rollout percentage step by step.
 8. Build an ISO when needed.
@@ -340,10 +346,10 @@ No migrations to write, no hook + migration duplicates, no manual RELEASE_HISTOR
 ### 4.10 Server side (caramos-landing)
 
 A12 and A13 need two changes in the `caramos-landing` repository (Cloudflare Pages + D1):
-- **Rollout percentages.** Today there is no endpoint for them. Add one that returns the percentage of each CaramOS release, edited on the admin page `/quan-tri`, next to the notices channel, so an emergency stop takes minutes (my call). caramos-ota keeps the last answer and the time it first saw each release (4.5).
+- **Rollout percentages.** Today there is no endpoint for them. Add one that returns the percentage of each CaramOS release, edited on the admin page `/quan-tri`, next to the notices channel, so an emergency stop takes minutes (my call). caramos-ota keeps the last answer and the time it first saw each release (4.1.3).
 - **New wait codes.** `/api/active` (`server/active.js`) stores any `wait` code outside its fixed `WAITS` set as `other`. The new codes of 4.5 are added there, and the statistics page shows machines per code.
 
-Both are deployed and checked before the first caramos-ota that uses them leaves the test PPA. Otherwise every machine sees the rollout server as unreachable and holds gated updates for up to 14 days (4.5), and the handover states are lost in `other`.
+Both are deployed and checked before the first caramos-ota that uses them leaves the test PPA. Otherwise every machine sees the rollout server as unreachable and holds gated updates for up to 14 days (4.1.3), and the handover states are lost in `other`.
 
 ## 5. What has to pass
 
@@ -352,22 +358,22 @@ The owner's five musts, plus what my analysis adds. Every item is a release gate
 | # | Gate | How it is checked |
 |---|---|---|
 | M1 | Releasing is easier: one path per change, fewer manual steps. | Release checklist before and after. A change lands in one place. A dry run of a fake release with the new script. |
-| M2 | Existing machines keep running normally. | VM matrix: clones of fresh installs of 1.0.12, 1.3.x, 1.5.2 and 1.5.4.x, Cinnamon and Xfce, some with user-customised settings. One is a UEFI dual-boot install with Windows. Each takes the handover. Golden-state diff before and after: system files, dconf/xfconf dump, panel screenshot, the boot menu. Only intended differences are allowed. mintupgrade, mintsources and Driver Manager still open and work afterwards. |
+| M2 | Existing machines keep running normally. | VM matrix: clones of fresh installs of 1.0.12, 1.3.3, 1.4.0, 1.5.2, 1.5.4 and 1.6.0, Cinnamon and Xfce, some with user-customised settings. One is a UEFI dual-boot install with Windows. Each takes the handover. Golden-state diff before and after: system files, dconf/xfconf dump, panel screenshot, the boot menu. Only intended differences are allowed. mintupgrade, mintsources and Driver Manager still open and work afterwards. |
 | M3 | Updates work normally. | Same matrix through the real OTA path, unattended. On one run, cut the power mid-dpkg. No prompt, no half-configured package, and `caramos-ota` still updates afterwards. A second package release after the handover then lands normally through the OTA path (4.1.3), at its rollout percentage. Before the handover, caramos-ota 1.7.0 on a 1.x machine still runs its migrations as before (phase 4a). |
 | M4 | One install converts Mint 22 (Mint 27: CaramOS 2.0, owner 20/12). | Fresh Mint 22.0 and 22.3 VMs; refusal tests on unsupported ones, Mint 27 included. VMs cover Cinnamon and Xfce, one with other PPAs and user changes. After the install, the golden state equals a fresh CaramOS ISO install, including accounts that existed before the conversion, and each of them has its backup of the Mint settings. `caramos-ota --check` succeeds. mintupgrade, mintsources and Driver Manager still open and work. |
 | M5 | The ISO builds. | CI ISO build from packages, both editions. Boot test (BIOS, and UEFI with Secure Boot), live session, offline install, first login, `caramos-ota --check`. The golden state equals the previous remaster-built ISO, except intended changes. |
 | A1 | Every old version reaches the latest by OTA. | Chains on VMs from 1.0.12 and 1.3.3 (the stuck-machine cases) to the handover version. |
 | A2 | A user's own choices survive. | Matrix VMs where the panel, wallpaper and theme were changed, a Looks pick was made (including one that happens to equal an old CaramOS default), and an app was removed, before the handover. Diff after: nothing the user chose is changed or reinstalled. |
 | A3 | A Mint update does not undo CaramOS. | After the handover, install Mint's newer cinnamon, mint-artwork, mintsystem and an icon theme (or a simulated version bump). CaramOS defaults, patches and logos are still there. Also: reinstalling base-files and mint-info by hand (`apt install --reinstall`) asks nothing and leaves CaramOS's identity in place, and a Mint point upgrade driven by caramos-ota (simulated) writes Mint's new codename. |
-| A4 | Removing or purging CaramOS packages leaves a working Mint. | Removing an app the meta recommends, then `apt autoremove`, removes nothing of CaramOS. piuparts install/purge in a noble chroot, with `--extra-repo` for Mint and the PPA (plain Ubuntu has no `mint-meta-*`). Diversions are removed. A VM purge test. |
+| A4 | Removing or purging CaramOS packages leaves a working Mint. | Removing an app the meta recommends, then `apt autoremove`, removes nothing of CaramOS. piuparts install/purge in a noble chroot, with `--extra-repo` for Mint, the Lotus repository and the test PPA (plain Ubuntu has no `mint-meta-*`). Diversions are removed. A VM purge test. |
 | A5 | The packages build on Launchpad for noble. | The Launchpad-like build script in PR checks (no network, no gi, `HOME=/sbuild-nonexistent`). Then real builds on the test PPA, before the PPA. |
 | A6 | Maintainer scripts are tested without root. | A `fakeroot dpkg --root` harness in PR checks covering: adoption with a known and an unknown checksum, an interrupted unpack (abort path), the identity links during an interrupted unpack of `caramos-branding` (4.1.1), diversion and trigger, the pristine originals put back, purge. Scripts use `$DPKG_ROOT` (4.2). |
 | A7 | Weak machines are not slower. | RAM after login and boot time on the 2 GB Xfce VM and the real test machine, before and after. The runner adds nothing once it is up to date. |
 | A8 | Lab machines keep working. | A Veyon teacher/student pair, many accounts on one machine (the runner runs per account), autologin student accounts, and two machines cloned from one image (same `/etc/machine-id`) that must land in different rollout buckets. |
 | A9 | App Center, Looks and the help app are unaffected. | Their test suites (App Center via env-run.sh) plus a VM smoke test. |
 | A10 | Mint 27 / 2.0 path. | Moved to the `caramos-2.0` branch (owner, 20/12). For 1.7.0 only G3 applies: nothing tied to noble by name or path, one function reads the codename (4.8). |
-| A11 | Rollback. | A broken handover can be fixed by the next OTA, because caramos-ota never depends on the new packages. The handover step re-runs safely. A Timeshift snapshot is suggested before 2.0. |
-| A12 | Phased rollout exists before the handover ships. Today every OTA reaches every machine at once (checked: caramos-ota has no rollout code). | caramos-ota puts each machine in a stable bucket 0–99: a hash of `/etc/machine-id` together with the permanent MAC address of the first wired or wireless card, never sent anywhere. Labs are often cloned from one image and share a machine-id; the MAC separates them. The same applies to the id `stats.py` sends. It is a hash of `/etc/machine-id` and the day, so it changes every day and the days of one machine cannot be linked; but a cloned lab still counts as one machine per day. The MAC is added to that hash, and the id still changes every day. Each CaramOS release can carry a percentage on the landing (5 → 25 → 100; 4.10). The percentage gates caramos-ota's self-update, the OTA upgrades of PPA packages (4.1.3) and the handover step. A machine outside the percentage gets "pending" (4.5). 100% means no check at all, and an error inside the gate never blocks caramos-ota's self-update (4.1.3). Tested on VMs by forcing buckets. The first caramos-ota with this gate (1.7.0) cannot be phased itself; section 6 says how that release is made safe. |
+| A11 | Rollback. | A broken handover can be fixed by the next OTA, because caramos-ota never depends on the new packages. The handover step re-runs safely. |
+| A12 | Phased rollout exists before the handover ships. Today every OTA reaches every machine at once (checked: caramos-ota has no rollout code). | caramos-ota puts each machine in a stable bucket 0–99: a hash of `/etc/machine-id` together with the permanent MAC address of the first wired or wireless card, never sent anywhere. Labs are often cloned from one image and share a machine-id; the MAC separates them. The same applies to the id `stats.py` sends. It is a hash of `/etc/machine-id` and the day, so it changes every day and the days of one machine cannot be linked; but a cloned lab still counts as one machine per day. The MAC is added to that hash, and the id still changes every day. Each CaramOS release can carry a percentage on the landing (5 → 25 → 100; 4.10). The percentage gates caramos-ota's self-update, the OTA upgrades of PPA packages (4.1.3) and the handover step. A machine outside the percentage gets "pending" (4.5). 100% means no check at all; an unexpected error inside the gate never blocks caramos-ota's self-update, and no answer from the server holds an update for at most 14 days (4.1.3). Tested on VMs by forcing buckets. The first caramos-ota with this gate (1.7.0) cannot be phased itself; section 6 says how that release is made safe. |
 | A13 | Handover results are visible without waiting for user reports. | The daily active-machine report (`stats.py`) already has a `wait` field (since 1.5.4.2): while a newer version waits to install, it carries why, as one code of `auto_update.REASONS`, or `failed`. The handover uses it: pending sends its reason code, a failure sends `failed`, and done shows as the new version. So no new field is added, only new codes, which the server learns first (4.10). No file paths, user names or logs leave the machine. The `stats.conf` text that lists what is sent names the new codes. Limits: the report is sent before that day's update, so results show a day late; machines with `STATS=no` are invisible. The rollout pacing allows for both. The new codes change what the report says; the owner approved this (Q3). |
 | A14 | Real hardware before the wide rollout. | At the 5% stage, before going wider, the handover runs on the real test machine (`caramos-real`, HD 520, 4 GB) and on a few volunteer machines, including one school lab. |
 
@@ -395,15 +401,15 @@ So the phase 2 packages, the adoption tables and the old-default lists must incl
 - **Two ways run side by side between 1.7.0 and the handover at 100%.** New installs and converted machines run on packages, while upgraded 1.x machines take migrations. Every change in that window is made in the package and as a migration marked "superseded by package" (4.5).
 
 **Phase 0: checks (no product change)**
-1. In live sessions, confirm that on Cinnamon `XDG_DATA_DIRS` starts with `/usr/share/cinnamon`, and that `XDG_CONFIG_DIRS` picks up `/etc/xdg/xdg-cinnamon`. The Xfce side is already proven by `61caramos-xfce`.
+1. In live sessions of both `cinnamon` and `cinnamon2d`, confirm the directories each one reads: `/usr/share/cinnamon` and `/etc/xdg/xdg-cinnamon` for the first, `/usr/share/cinnamon2d` and `/etc/xdg/xdg-cinnamon2d` for the second (what `60x11-common_xdg_path` on the 1.5.4 ISO gives). List what 1.x machines already have in `/etc/xdg/xdg-cinnamon*` (4.1). The Xfce side is already proven by `61caramos-xfce`.
 2. Build the golden-state capture and diff tool.
 3. Read the field's version spread from the daily-active data, to size A1.
 4. For every file the packages will take over, divert or delete, record its owner and conffile status on both editions' ISOs. Done for the identity files on the 1.5.4 Xfce ISO (4.1.1). The full adoption list and the Cinnamon ISO remain.
 5. The owner creates the test PPA `ppa:vietnamlinuxfamily/caram-os-test` on Launchpad (owner's task, 20/12). Uploads to it are signed with the same key as today.
 
 **Phase 1: package skeleton and CI**
-1. The `caramos-desktop` source with the binaries in 4.1, at first nearly empty.
-2. The versioning script, lintian, the fakeroot harness, the Launchpad-like build for noble, the patch-applies check.
+1. The `caramos-desktop` source with the binaries in 4.1, at first nearly empty. Until H_seed exists (phase 2), the metas depend on `caramos-ota` without a floor, so the first upload installs on a test VM.
+2. The versioning script, lintian, the fakeroot harness, the Launchpad-like build for noble, the patch-applies check. Today's `launchpad-like-build.sh` builds only caramos-ota and has network: it gets a package argument and runs without network.
 3. `pr-checks.yml` also runs for pull requests into `caramos-1.7-packages`.
 4. The first upload of `caramos-desktop` to the test PPA.
 
@@ -416,7 +422,8 @@ So the phase 2 packages, the adoption tables and the old-default lists must incl
 3. caramos-ota H_seed:
    - the seeding helper (4.1.2);
    - the identity writer for `/etc/caramos/identity` (4.1.1);
-   - the OTA path for every installed PPA package (4.1.3).
+   - the OTA path for every installed PPA package (4.1.3);
+   - then the floor `caramos-ota (>= 1.7.0~)` in the packages (4.1, 4.8).
 4. An ISO built from packages must match the remaster ISO's golden state (M5).
 
 **Phase 3: conversion**
@@ -425,11 +432,9 @@ So the phase 2 packages, the adoption tables and the old-default lists must incl
 **Phase 4a: the 1.7.0 release**
 1. The engine in caramos-ota:
    - the "pending" runner outcome with reason codes;
-   - phased rollout (A12) for the self-update, the OTA package upgrades and the handover, with the bounded fail-closed and the fail-open for self-updates (4.1.3);
+   - phased rollout (A12) for the self-update, the OTA package upgrades and the handover: the release's package list, the 14-day bound without an answer, and the fail-open for a gate error in the self-update (4.1.3);
    - background system updates leaving every CaramOS PPA package to the OTA path (4.1.3);
-   - downloading before a step that runs at start-up (4.5);
-   - the `wait` codes (A13) and the cloned-lab fix of the stats id;
-   - the stuck-machine help of section 8 (Q4): self-fix for disk, notices for causes only the user can fix.
+   - the `wait` codes (A13) and the cloned-lab fix of the stats id.
 2. The landing side (4.10), deployed and checked first.
 3. The release gate, from the test PPA:
    - caramos-ota 1.7.0 on the 1.x VM matrix, without a handover (M2, M3, A1, A8, REG);
@@ -441,9 +446,11 @@ So the phase 2 packages, the adoption tables and the old-default lists must incl
 **Phase 4b: the handover (1.7.0.n)**
 1. Build the handover:
    - the handover step and the per-user stamping;
-   - "superseded by package" marking.
-2. Full VM matrix (M2, M3, A1, A2, A3, A8), then real machines (A14).
-3. Ship 1.7.0.n as an OTA release at 5%, then 25%, then 100%. My proposal, adjustable by the owner: at least 3 days per stage; move on when no `failed:` report is unexplained and the real machines (A14) are fine.
+   - "superseded by package" marking;
+   - downloading before a step that runs at start-up (4.5);
+   - the stuck-machine help of section 8 (Q4): self-fix for disk, notices for causes only the user can fix.
+2. Full VM matrix (M2, M3, A1, A2, A3, A8).
+3. Ship 1.7.0.n as an OTA release at 5%, with the real machines of A14, then 25%, then 100%. My proposal, adjustable by the owner: at least 3 days per stage; move on when no `failed` report is unexplained and the real machines are fine.
 4. Stop writing timestamp migrations. Machines that stay pending are handled as decided in section 8 (Q4).
 
 **Later, on the `caramos-2.0` branch:** Mint 27 (resolute) and the 1.x → 2.0 upgrade, with their own design.
@@ -461,7 +468,7 @@ So the phase 2 packages, the adoption tables and the old-default lists must incl
   - the VM matrix, then real machines first;
   - caramos-ota stays independent of the new packages, so a fix can always be sent.
 - **caramos-ota 1.7.0 reaches every machine at once** (the owner's release order, 20/12). It carries the new engine, and it is the first version with the rollout gate, so it cannot be phased. Mitigations:
-  - the engine changes nothing on a 1.x machine until the handover: migrations run as before (phase 4a checks this with REG);
+  - the engine changes nothing in what migrations do; on a 1.x machine it only adds the rollout gate, leaves PPA packages to the OTA path and sends the new report codes (phase 4a checks this with REG and OTA-11);
   - the whole VM matrix runs on caramos-ota 1.7.0 from the test PPA before the release (phase 4a);
   - the gate never blocks caramos-ota's own updates, so a broken engine is fixed by the next caramos-ota (4.1.3).
 - **Cinnamon patches.** Divert + trigger still needs a patch per Cinnamon version. The CI check makes a break visible before release instead of silent on machines.
@@ -487,8 +494,7 @@ So the phase 2 packages, the adoption tables and the old-default lists must incl
 
 - **Q1.** When a plain Mint machine installs CaramOS, should the accounts that already exist get the CaramOS look (panel, theme, Start menu)? Or only the defaults, so that existing users keep their Mint look and only new accounts get CaramOS's?
 - **Q2.** 1.6.0 (the new default look) is planned on today's structure. Build its new defaults directly as packages (this delays 1.6.0 until phase 2)? Or ship 1.6.0 first as migrations and move it over at the handover (now phase 4b)?
-
-- **Q3.** The daily "machine is active" report would gain the handover state (`pending:<reason>` / `done` / `failed:<reason>`), and the text that tells users what is sent changes to match. Is that OK? Without it, problems are only seen when users report them.
+- **Q3.** The daily "machine is active" report would gain the handover state (`pending:<reason>` / `done` / `failed:<reason>`), and the text that tells users what is sent changes to match. Is that OK? Without it, problems are only seen when users report them. (Answered: the existing `wait` field carries it, and a failure is a plain `failed`; A13.)
 - **Q4.** Some machines may never hand over: PPA disabled by hand, apt holds, very full disks. Before timestamp migrations stop (now phase 4b step 4), should they (a) keep getting 1.x fixes as migrations until 2.0, (b) get a notice asking the user to fix the cause, or (c) be left as they are?
 - **C1 (20/12).** Release order: (a) 1.7.0 merges the branch and hands the 1.x machines over in the same release, or (b) 1.7.0 merges the branch and the handover follows in 1.7.0.n?
 - **C2 (20/12).** Should test builds go to a separate test PPA before the main PPA?

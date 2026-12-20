@@ -167,18 +167,18 @@ char *
 ln_pad_glass_path (const char *wallpaper)
 {
   g_autofree char *sum = NULL, *name = NULL, *made = NULL;
-  char *found = ln_pad_blur_path (wallpaper);
   GStatBuf picture, copy;
 
-  if (found != NULL || wallpaper == NULL || wallpaper[0] == '\0')
-    return found;
+  if (wallpaper == NULL || wallpaper[0] == '\0')
+    return NULL;
+  /* CaramOS Looks' own copy, blurred a little (owner 20/12, "Mờ vừa"); Launchpad's (36 px) only without one. */
   sum = g_compute_checksum_for_string (G_CHECKSUM_SHA256, wallpaper, -1);
   name = g_strdup_printf ("glass-%.16s.jpg", sum);
   made = g_build_filename (g_get_user_config_dir (), "caramos", "look", "build", "wall", name, NULL);
   if (g_stat (made, &copy) == 0 && S_ISREG (copy.st_mode) && g_stat (wallpaper, &picture) == 0
       && copy.st_mtime >= picture.st_mtime)
     return g_steal_pointer (&made);
-  return NULL;
+  return ln_pad_blur_path (wallpaper);
 }
 
 int

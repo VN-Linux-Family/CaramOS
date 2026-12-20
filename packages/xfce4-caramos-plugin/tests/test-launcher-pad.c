@@ -102,9 +102,10 @@ test_blur_path (void)
   g_assert_null (ln_pad_blur_path (""));
 }
 
-/* The launcher's glass: the blurred copy ln_pad_blur_path finds; else the one CaramOS Looks made for the picture
- * (glass-<16 hex of the SHA-256 of its path>.jpg in caramos/look/build/wall of the config folder), only when it is
- * not older than the picture. */
+/* The launcher's glass: the copy CaramOS Looks made for the picture (glass-<16 hex of the SHA-256 of its path>.jpg in
+ * caramos/look/build/wall of the config folder, blurred a little: owner 20/12, "Mờ vừa"), only when it is not older
+ * than the picture; else the blurred copy ln_pad_blur_path finds (Launchpad's, 36 px), so a picture put on the desktop
+ * without CaramOS Looks still lies on glass. */
 static void
 test_glass_path (void)
 {
@@ -118,17 +119,19 @@ test_glass_path (void)
 
   touch (wall);
   g_assert_null (ln_pad_glass_path (wall));
+  touch (blur);
+  found = ln_pad_glass_path (wall);
+  g_assert_cmpstr (found, ==, blur); /* no copy of CaramOS Looks: Launchpad's */
+  g_free (found);
   touch (made);
   g_assert_cmpint (g_utime (wall, &new_time), ==, 0);
   g_assert_cmpint (g_utime (made, &old_time), ==, 0);
-  g_assert_null (ln_pad_glass_path (wall)); /* older than the picture: made for another one */
+  found = ln_pad_glass_path (wall);
+  g_assert_cmpstr (found, ==, blur); /* older than the picture: made for another one */
+  g_free (found);
   g_assert_cmpint (g_utime (made, &new_time), ==, 0);
   found = ln_pad_glass_path (wall);
-  g_assert_cmpstr (found, ==, made);
-  g_free (found);
-  touch (blur);
-  found = ln_pad_glass_path (wall);
-  g_assert_cmpstr (found, ==, blur);
+  g_assert_cmpstr (found, ==, made); /* CaramOS Looks' own, even next to Launchpad's */
   g_free (found);
   g_assert_null (ln_pad_glass_path (NULL));
   g_assert_null (ln_pad_glass_path (""));

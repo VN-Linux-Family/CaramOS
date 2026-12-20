@@ -60,10 +60,10 @@ char *ln_pad_blur_path (const char *wallpaper);
  * CARAMOS_LN_WALLPAPER when set ("" for none). A new string, NULL when there is none. */
 char *ln_pad_wallpaper (void);
 
-/* The blurred picture under the launcher's bubble, its glass (owner, 20/12), for the wallpaper PATH: ln_pad_blur_path's,
- * else the one CaramOS Looks made when it put the picture on the desktop (wallimg.glass: glass-<the first 16 hex digits
- * of the SHA-256 of the path>.jpg in <the user's config folder>/caramos/look/build/wall), when it is not older than the
- * picture. NULL when there is none. A new string. */
+/* The blurred picture under the launcher's bubble, its glass (owner, 20/12), for the wallpaper PATH: the one CaramOS Looks
+ * made when it put the picture on the desktop (wallimg.glass: glass-<the first 16 hex digits of the SHA-256 of the
+ * path>.jpg in <the user's config folder>/caramos/look/build/wall, blurred a little, "Mờ vừa"), when it is not older
+ * than the picture; else ln_pad_blur_path's (Launchpad's, 36 px). NULL when there is none. A new string. */
 char *ln_pad_glass_path (const char *wallpaper);
 
 /* How many pages N items take, PER_PAGE a page; 1 at least. */

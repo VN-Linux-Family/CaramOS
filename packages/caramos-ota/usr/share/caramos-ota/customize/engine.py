@@ -2181,7 +2181,7 @@ XFCE_SLOT_FEATURES = {"clock": "clock-1", "status": "status-1", "control-center"
 XFCE_NO_STYLES = ("control-center",)
 # An option or a choice marked "xfce": "<feature>" instead of false comes to Xfce with that feature (xfce_off), one of:
 XFCE_FEATURES = ("clock-1", "appname-1", "launcher-1", "cc-tiles", "launcher-2", "status-2", "today-2",
-                 "launchpad-1", "launcher-3", "appname-2", "start-hidden-1")
+                 "launchpad-1", "launcher-3", "appname-2", "start-hidden-1", "launcher-4")
 
 
 def plugin_features():
@@ -2603,7 +2603,18 @@ def launcher2_options(mods, sel, variant):
         out["select-color"] = by_variant(mods["start-menu"]["launcher"]["vars"], variant)["LNMARK"]
     if sm.get("font", "system") != "system":
         out["font"] = sm["font"]
+    # "Khung bảng: Vuông, viền tím" (the Hyprland look) with launcher-4: the square panel in the look's own colours,
+    # as style.css draws it on Cinnamon (owner 20/12).
+    if sm.get("frame", "round") == "square" and "launcher-4" in plugin_features():
+        hy = by_variant(mods["start-menu"]["launcher"]["vars"], variant)
+        out["frame"] = "square"
+        out["frame-colors"] = ",".join(hy[k] for k in LAUNCHER_FRAME_COLOURS)
     return out
+
+
+# frame-colors of caramos-launcher (launcher-4), in its order: ground, line, search line, words, faint words, search
+# icon, pointed tile.
+LAUNCHER_FRAME_COLOURS = ("HYBG", "HYLINE", "HYSEARCH", "HYTEXT", "HYSUB", "HYICON", "HYHOVER")
 
 
 # Launchpad's and the Windows 11 Start's options, for launchpad.js and winstart.js (apply.LP_OPTIONS, WS_OPTIONS): only

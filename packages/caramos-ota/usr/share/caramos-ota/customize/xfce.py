@@ -1037,6 +1037,8 @@ LAUNCHER2_PROPS = {"select": "string", "border": "string", "select-color": "stri
 LAUNCHPAD_PROPS = {"layout": "string", "pad-columns": "uint", "pad-rows": "uint", "pad-background": "string"}
 # launcher-3's (engine.cinnamenu_xfce): "Menu CaramOS", written only when the plugin has launcher-3.
 LAUNCHER3_PROPS = {"group-icons": "bool", "start-group": "string", "power-buttons": "bool"}
+# launcher-4's (engine.launcher2_options): the Hyprland look's square frame, written only when the plugin has launcher-4.
+LAUNCHER4_PROPS = {"frame": "string", "frame-colors": "string"}
 
 
 def write_start_label(label, start):
@@ -1079,10 +1081,13 @@ def write_launcher(options, start):
     on2 = start == LAUNCHER and "launcher-2" in engine.plugin_features()
     pad = start == LAUNCHER and "launchpad-1" in engine.plugin_features()
     on3 = start == LAUNCHER and "launcher-3" in engine.plugin_features()
+    on4 = start == LAUNCHER and "launcher-4" in engine.plugin_features()
     have = set(props(PANEL, WHISKER))
-    for key, typ in {**LAUNCHER_PROPS, **LAUNCHER2_PROPS, **LAUNCHPAD_PROPS, **LAUNCHER3_PROPS}.items():
+    for key, typ in {**LAUNCHER_PROPS, **LAUNCHER2_PROPS, **LAUNCHPAD_PROPS, **LAUNCHER3_PROPS,
+                     **LAUNCHER4_PROPS}.items():
         value = (options or {}).get(key) if (pad if key in LAUNCHPAD_PROPS else on2 if key in LAUNCHER2_PROPS
-                                             else on3 if key in LAUNCHER3_PROPS else on) else None
+                                             else on3 if key in LAUNCHER3_PROPS else on4 if key in LAUNCHER4_PROPS
+                                             else on) else None
         if value is None:
             if f"{WHISKER}/{key}" in have:
                 reset(PANEL, f"{WHISKER}/{key}")

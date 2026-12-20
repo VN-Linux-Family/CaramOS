@@ -1532,6 +1532,7 @@ CAL_APPLET = [
         this._caramosWarm = null;
 """),
 ]
+# Red from caramos-ota up to 1.5.4.12; orange since its migration 20261220120000_lunar_mark_orange (owner 20/12).
 CAL_CALENDAR = [("' color: #d1493f;'", "' color: #e8930c;'")]
 
 
@@ -1547,7 +1548,7 @@ def cal_copy(on):
     texts = {name: (src / name).read_text() for name in ("applet.js", "calendar.js")}
     fits = "// CARAMOS_LUNAR_START" in texts["calendar.js"] and \
         all(texts["applet.js"].count(a) == 1 for a, _ in CAL_APPLET) and \
-        all(texts["calendar.js"].count(a) == 1 for a, _ in CAL_CALENDAR)
+        all(texts["calendar.js"].count(a) == 1 or texts["calendar.js"].count(b) == 1 for a, b in CAL_CALENDAR)
     if not fits:
         return existed
     copy_in(src, CAL_USER)

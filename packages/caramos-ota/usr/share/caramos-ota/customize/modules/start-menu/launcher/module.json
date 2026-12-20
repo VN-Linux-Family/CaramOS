@@ -327,7 +327,7 @@
         "en": "Frame"
       },
       "default": "round",
-      "xfce": false,
+      "xfce": "launcher-4",
       "choices": [
         {
           "value": "round",

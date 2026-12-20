@@ -1,13 +1,22 @@
 # CaramOS chuyển sang gói .deb, bỏ dần migration: thiết kế (bản tiếng Việt)
 
-Ngày 19/12/2026. Đây là bản tiếng Việt của `design.md` (cùng thư mục), viết để anh đọc và duyệt. Hai bản có cùng nội dung. Khi cần độ chính xác kỹ thuật từng chi tiết, bản tiếng Anh là bản gốc.
+Ngày 19/12/2026, cập nhật 20/12. Đây là bản tiếng Việt của `design.md` (cùng thư mục), viết để anh đọc và duyệt. Hai bản có cùng nội dung. Khi cần độ chính xác kỹ thuật từng chi tiết, bản tiếng Anh là bản gốc.
 
-Thiết kế đã qua 3 vòng soát độc lập, và mọi lỗi tìm ra đã được sửa vào đây:
+Thiết kế đã qua 4 vòng soát, và mọi lỗi tìm ra đã được sửa vào đây:
 - **Vòng 1:** kiểm từng dữ kiện kỹ thuật với code.
 - **Vòng 2:** kiểm độ phủ yêu cầu, chỗ mâu thuẫn và các tình huống ngoài đời.
 - **Vòng 3:** soát lại bằng model mạnh nhất, đối chiếu thẳng với code và với ổ đĩa thật bên trong ISO 1.5.4.
+- **Vòng 4 (20/12):** một agent độc lập đọc thiết kế như người sẽ bắt tay làm, rồi tôi kiểm lại từng điểm với code (`reviews/2026-12-20-duyet-vong-4.md`).
+- **Soát lại sau vòng 4 (20/12):** một agent độc lập đối chiếu ba tài liệu với nhau và với code, rồi tôi kiểm lại từng điểm, kể cả trên ISO 1.5.4 Cinnamon (phần G của cùng file).
 
-Anh đã trả lời 4 câu hỏi ngày 19/12 (mục 8).
+Anh đã trả lời 4 câu hỏi ngày 19/12 và quyết thêm 3 việc ngày 20/12 (mục 8).
+
+**Phạm vi (anh quyết, 20/12):** bản 1.7.0 chỉ làm cho Mint 22 (Ubuntu noble). Mint 27, việc chuyển máy Mint 27 và việc nâng 1.x lên 2.0 thuộc CaramOS 2.0, làm sau trên nhánh `caramos-2.0` (thư mục `docs/caramos-2.0/`).
+
+**Vài tên gọi dùng trong tài liệu:**
+- **H_seed:** bản caramos-ota chạy được trên máy dựng bằng gói. Bản này được dựng và thử trên PPA thử, rồi tới tay người dùng lần đầu ở caramos-ota 1.7.0. Các gói cần nó ghi mức sàn `caramos-ota (>= 1.7.0~)`: có dấu `~` để bản thử trên PPA thử cũng đạt mức sàn này (4.8).
+- **H_handover:** bản caramos-ota có bước bàn giao, tức bản chỉ OTA 1.7.0.n (giai đoạn 4b).
+- **PPA thử:** `ppa:vietnamlinuxfamily/caram-os-test`, anh tạo ở giai đoạn 0. Mọi bản dựng mới lên đây trước; không bản nào trên đó tới máy người dùng.
 
 ## 1. Vì sao phải đổi
 
@@ -20,7 +29,7 @@ Hệ quả:
 - **Máy mới và máy cũ lệch nhau.**
 - **47 chỗ vá hoặc đè lên file của gói khác** (Cinnamon, Nemo, mintreport, tên hệ điều hành...). Mint cập nhật là có thể lặng lẽ mất bản vá.
 - **Muốn biết một máy đang ở trạng thái nào** phải đọc 104 migration theo thứ tự.
-- **Lên Mint 27:** 1 migration hỏng, 17 migration phải sửa.
+- **Lên Mint 27:** 1 migration hỏng, 17 migration phải sửa. Việc này để sau, trên nhánh `caramos-2.0` (anh quyết, 20/12). Có gói rồi thì việc đó nhẹ hơn.
 
 ## 2. Yêu cầu của anh và mục tiêu
 
@@ -32,12 +41,15 @@ Anh yêu cầu:
 - PHẢI: dựng ISO thành công;
 - phân tích xem còn phải pass những gì nữa.
 
+Ngày 20/12 anh tách yêu cầu PHẢI thứ ba: máy Mint 22 được chuyển ở 1.7.0, máy Mint 27 ở CaramOS 2.0.
+
 **Mục tiêu:**
 - Mọi thay đổi chỉ còn một dạng: gói .deb.
-- Cùng một bộ gói dùng để dựng ISO, cập nhật máy cũ và chuyển máy Mint.
-- Sau này lên CaramOS 2.0 trên Mint 27 cũng dùng lại đúng bộ gói đó.
+- Cùng một bộ gói dùng để dựng ISO, cập nhật máy cũ và chuyển máy Mint 22.x.
+- 1.7.0 không làm khó 2.0. CaramOS 2.0 trên Mint 27 sẽ dùng lại bộ gói này, nên không tên gói hay đường dẫn nào gắn với noble, và code đọc tên nền Ubuntu qua một hàm duy nhất.
 
 **Không làm:**
+- Mint 27 và việc nâng 1.x lên 2.0: để cho 2.0, trên nhánh `caramos-2.0`.
 - Bỏ nền Mint.
 - Đổi kênh phát hành App Center.
 - Thiết kế lại giao diện.
@@ -53,10 +65,11 @@ Anh yêu cầu:
 
 ## 3. Cách làm đã chọn
 
-1. Dựng gói một lần cho cả hai nền, noble (Mint 22) và resolute (Mint 27).
+1. Dựng gói từ một nguồn, cho noble.
 2. Thử trên ISO mới và trên máy Mint chuyển sang trước.
-3. Bàn giao máy 1.x bằng một bước OTA, phát dần.
-4. Bản 2.0 dùng lại chính bộ gói đó.
+3. Phát hành ở 1.7.0, cùng ISO dựng từ gói, công cụ chuyển máy, và một caramos-ota biết phát dần bản của chính nó.
+4. Bàn giao máy 1.x bằng một bước OTA ở bản 1.7.0.n, thử trên VM từ mọi ISO cũ, rồi phát dần.
+5. Sau này, 2.0 trên Mint 27 dựng lại đúng bộ gói đó cho resolute (nhánh `caramos-2.0`).
 
 ## 4. Thiết kế
 
@@ -65,19 +78,23 @@ Anh yêu cầu:
 Tất cả nằm trong một gói nguồn `caramos-desktop`.
 
 - **`caramos-desktop-cinnamon` / `-xfce` (gói meta):**
-  - Chỉ bắt buộc những thứ CaramOS không thể thiếu: `mint-meta`, các gói cấu hình, gói nhận diện, caramos-ota, fcitx5 và Lotus.
+  - Chỉ bắt buộc những thứ CaramOS không thể thiếu: `mint-meta`, các gói cấu hình, gói nhận diện, caramos-ota, fcitx5 và Lotus. Lotus (`fcitx5-lotus`) lấy từ kho riêng của Lotus chứ không từ PPA, nên bên nào cài gói meta trên máy chưa có nguồn đó thì phải thêm nguồn trước (4.6, 4.7). Máy 1.x đã có sẵn nguồn này từ hook 0150.
   - App chỉ ở dạng "khuyên cài", nên gỡ một app không kéo theo gỡ CaramOS.
   - Bên nào cài gói meta (bước bàn giao, `caramos-convert`, bước dựng ISO) thì bên đó đánh dấu các gói cấu hình, nhận diện và caramos-ota là "cài thủ công", để chúng còn lại kể cả khi gói meta bị gỡ. Script của gói không tự làm được việc này, vì apt ghi đè sổ của nó khi chạy xong.
-  - Gói meta tự từ chối khi cài nhầm bản (ví dụ cài lên máy MATE).
+  - **Kiểm bản desktop trước khi gọi apt.** Bên cài gói meta (`caramos-convert`, bước bàn giao) xem `/etc/linuxmint/info` ghi Cinnamon hay Xfce, và chỉ cài gói meta của đúng bản đó. Script preinst của mọi gói CaramOS kiểm lại một lần nữa, nhưng chỉ là lớp chặn cuối: tới lúc apt chạy preinst của gói meta thì các gói khác trong cùng lượt có thể đã được giải nén và cấu hình xong, kể cả phần chuyển hướng file của Cinnamon. Nhờ kiểm trước, gói meta Cinnamon không bao giờ kéo Cinnamon lên máy MATE hay Xfce.
 - **`caramos-settings-common`:**
   - các file cấu hình nhỏ trong `/etc`;
   - một file mặc định gsettings duy nhất, tên `zz_` để thắng file của Mint;
   - các file `.desktop` thay thế;
   - các file "adjustments" theo cơ chế của Mint;
-  - bộ chạy theo người dùng và bảng checksum;
-  - các nguồn apt CaramOS tự thêm mà chưa gói nào sở hữu: file `caramos-ppa.sources`, kho Lotus và khóa của nó. Keyring PPA vẫn thuộc caramos-ota như hôm nay.
+  - bộ chạy theo người dùng kèm file `Xsession.d` riêng của nó (4.3), và bảng checksum;
+  - nguồn apt và khóa của Lotus, do hook 0150 ghi và hiện chưa gói nào sở hữu. Gói giữ đúng đường dẫn cũ để nhận lại hai file này bằng checksum như các file `/etc` khác. Nếu máy có hai nguồn Lotus với `Signed-By` khác nhau, mọi lần `apt update` đều báo lỗi. Trên máy Mint chuyển sang, gói nhận hai file này từ `caramos-convert` (4.6).
+  - Nguồn PPA (`caramos-ppa.sources`) và keyring PPA không nằm ở đây: hai file này đã thuộc caramos-ota từ trước và vẫn thuộc caramos-ota.
+  - Gói này tự khai `Depends: caramos-ota (>= H_seed)`, không chỉ trông vào gói meta, vì script postinst của nó gọi một hàm của caramos-ota (4.1.2). Như vậy dpkg luôn cấu hình caramos-ota trước.
 - **`caramos-settings-cinnamon`:**
-  - mặc định của Cinnamon;
+  - mặc định của Cinnamon, nằm ở `/usr/share/caramos/cinnamon/`;
+  - mỗi phiên Cinnamon đọc thư mục riêng của nó: `/etc/xdg/xdg-cinnamon` và `/usr/share/cinnamon` cho phiên thường, `/etc/xdg/xdg-cinnamon2d` và `/usr/share/cinnamon2d` cho phiên "Software Rendering" (cinnamon2d). Gói đặt file vào cả hai;
+  - `/etc/xdg/xdg-cinnamon*` vẫn là thư mục thật. Trên máy 1.x, migration đã tạo các thư mục này và ghi file tự khởi động vào `autostart/` (ISO 1.5.4 Cinnamon đã có), mà dpkg không biến được thư mục thành symlink. Gói đặt các file tự khởi động của nó vào bên trong, dưới dạng file cấu hình, và nhận lại file cũ bằng checksum như các file `/etc` khác (4.5);
   - Cinnamenu và các applet Task17, đóng sẵn vào gói;
   - các bản vá Cinnamon còn lại.
 - **`caramos-settings-xfce`:** mặc định Xfce nằm ở `/usr/share/caramos/xfce`. Một file mới `62caramos-xfce-defaults` đưa thư mục này lên đầu đường tìm cấu hình.
@@ -89,28 +106,45 @@ Tất cả nằm trong một gói nguồn `caramos-desktop`.
 **4.1.1 Tên hệ điều hành.** Đã kiểm trên ổ đĩa thật bên trong ISO 1.5.4 Xfce:
 - `/etc/os-release` là symlink của base-files trỏ tới `/usr/lib/os-release`.
 - `/etc/lsb-release`, `/etc/issue`, `/etc/issue.net` là **file cấu hình** của base-files.
-- `/etc/linuxmint/info` là file cấu hình của `mint-info`.
+- `/etc/linuxmint/info` là file cấu hình của `mint-info-<bản>` (`mint-info-cinnamon` hoặc `mint-info-xfce`).
 - `GRUB_DISTRIBUTOR` nằm trong `50_linuxmint.cfg`, file cấu hình của `ubuntu-system-adjustments`.
 
 Hook dựng ISO và caramos-ota ghi nội dung CaramOS thẳng vào tất cả các file này, nên trên mọi máy 1.x, file của các gói đó đều đã bị sửa.
 
 Cách làm mới:
-- **Chuyển hướng:** gói nhận diện "chuyển hướng" 5 file (`/usr/lib/os-release`, `lsb-release`, `issue`, `issue.net`, `linuxmint/info`) sang chỗ khác (`*.distrib`), rồi đặt symlink trỏ tới `/etc/caramos/identity/`. caramos-ota vẫn ghi nội dung CaramOS vào đó (ghi file tạm rồi đổi tên, không ghi xuyên qua symlink).
+- **Chuyển hướng:** gói nhận diện "chuyển hướng" 5 file (`/usr/lib/os-release`, `lsb-release`, `issue`, `issue.net`, `linuxmint/info`) sang chỗ khác (`*.distrib`), rồi đặt symlink trỏ tới `/etc/caramos/identity/`.
+- **File đích có trước symlink.** dpkg đặt symlink ngay lúc giải nén gói, trước khi script postinst nào chạy. Vì vậy preinst của `caramos-branding` tạo sẵn `/etc/caramos/identity/*` từ nội dung hiện tại của từng file, rồi postinst làm mới. Không đường dẫn nào trỏ vào chỗ trống, kể cả khi mất điện giữa lúc giải nén. Thiếu bước này thì máy cài mới, máy chuyển sang hay bản dựng ISO sẽ không có tên hệ điều hành cho tới khi caramos-ota ghi, trong khi `lsb_release`, `add-apt-repository`, mintupgrade, Driver Manager và trình cài đặt đều đọc các file này.
+- **Nội dung:** caramos-ota vẫn ghi nội dung CaramOS vào `/etc/caramos/identity/` (ghi file tạm rồi đổi tên, không ghi xuyên qua symlink).
 - **Trả lại bản gốc:** sau khi chuyển hướng, gói đặt lại bản gốc nguyên vẹn của Mint vào các file `.distrib`. Gói mang sẵn bản tham chiếu của từng bản Mint, và chọn bản có md5 khớp với md5 mà dpkg đã ghi. Không làm bước này thì lần sau base-files hay mint-info cập nhật, dpkg thấy file "đã bị sửa", và ai chạy apt tay sẽ bị hỏi.
-- **Mã bản Mint** (zena, adrien...) lấy từ bảng của caramos-ota cho từng nền, như hôm nay. Máy CaramOS không tự nâng bản nhỏ của Mint (Update Manager bị ẩn). Khi CaramOS đưa máy lên bản nhỏ mới, cùng bản caramos-ota đó cập nhật bảng.
+- **Mã bản Mint** (zena cho noble; 2.0 sẽ thêm mã của resolute) lấy từ bảng của caramos-ota, như hôm nay. Máy CaramOS không tự nâng bản nhỏ của Mint (Update Manager bị ẩn). Khi CaramOS đưa máy lên bản nhỏ mới, cùng bản caramos-ota đó cập nhật bảng.
 - **GRUB:** thêm `60_caramos.cfg` với `GRUB_DISTRIBUTOR="CaramOS"` (đọc sau `50_linuxmint.cfg`), và trả `50_linuxmint.cfg` về bản gốc. Máy 1.x không đổi gì khi khởi động. Máy Mint chuyển sang sẽ có thêm mục khởi động "CaramOS" (`/EFI/caramos`) ở lần cài GRUB tiếp theo. Bố cục này đã test trên máy cài mới ngày 5/10. Phần chuyển máy có test riêng trên VM UEFI.
+- Việc chuyển hướng ảnh hưởng thế nào khi nâng từ 22.3 lên 27 đã được ghi lại cho 2.0, trên nhánh `caramos-2.0`.
 
-**4.1.2 caramos-ota trên máy dựng bằng gói.** Hôm nay caramos-ota cần `/etc/caramos-release` và sổ migration, mà hai thứ đó chỉ migration mới tạo ra. Nên gói cấu hình chung sẽ tạo chúng và đánh dấu mọi migration là "đã có gói thay". ISO dựng bằng gói không chạy migration nữa.
+**4.1.2 caramos-ota trên máy dựng bằng gói.** Hôm nay caramos-ota cần `/etc/caramos-release` và sổ migration, mà hai thứ đó chỉ migration mới tạo ra. Nên khi máy chưa có sổ migration, script postinst của gói cấu hình chung gọi một hàm của caramos-ota (có từ H_seed) để tạo chúng:
+- ghi `/etc/caramos-release`;
+- đánh dấu mọi migration là "đã có gói thay", và ghi vào sổ rằng máy được dựng bằng gói. Bước bàn giao đọc dòng này để biết máy không cần bàn giao (4.5).
 
-**4.1.3 Cách gói tới máy.** Gói mới đi đường OTA, qua danh sách `OWN_APPS`. Thêm 3 điều phát hiện trong code:
-- **caramos-ota tự cập nhật chính nó mỗi ngày,** và nâng `OWN_APPS` cùng lúc. Vì vậy cơ chế phát dần phải chặn được cả hai.
-- **Cập nhật hệ thống chạy nền hiện chỉ chừa ra caramos-ota và App Center,** nên vẫn tự nâng các gói PPA khác (plugin Xfce, xfdesktop4), đi vòng qua phát dần. Sửa thành: chừa ra mọi gói đến từ PPA CaramOS.
-- **App mặc định mới:** nâng gói meta qua apt sẽ cài các app "khuyên cài" mới có trong bản đó, nhưng không cài lại app người dùng đã gỡ. Đó là cách một app mặc định mới tới được máy cũ.
+ISO dựng bằng gói không chạy migration nữa.
 
-**4.1.4 File caramos-ota đang có** vẫn ở trong caramos-ota suốt đời 1.x:
-- Các script tự thành vô hiệu khi máy đã có gói mới.
-- File mặc định gsettings của caramos-ota không cần chặn, vì `zz_caramos` đứng sau nên thắng.
-- Không file nào được nằm trong cả caramos-ota lẫn gói mới. CI kiểm việc này.
+**4.1.3 Cách gói tới máy.** Hôm nay đường OTA chỉ nâng caramos-ota và các gói trong danh sách `OWN_APPS`: caramos-business, caramos-ky-so, plugin Xfce, xfdesktop4. Các gói khác CaramOS dựng lại trên PPA (fcitx5 +caramos, Veyon, opensc, captdriver, fastfetch...) được để cho migration và cập nhật hệ thống chạy nền.
+
+Từ H_seed, đường OTA nâng **mọi gói đang cài có bản mới hơn từ PPA CaramOS**, thay cho danh sách cố định đó: gói meta, gói cấu hình, các app của mình và các gói dựng lại. Như hôm nay, nó không cài gói chưa có trên máy, bỏ qua gói đang bị giữ và gói dpkg chưa làm xong, và lỗi ở bước này không làm hỏng cả lần kiểm. Phải đổi như vậy vì khi migration đã dừng và cập nhật nền không còn đụng tới gói PPA (xem dưới), các gói dựng lại sẽ không còn đường nào để cập nhật.
+
+Thêm mấy điều phát hiện trong code:
+- **caramos-ota tự cập nhật chính nó mỗi ngày,** và nâng các gói PPA trong cùng lần kiểm. Vì vậy cơ chế phát dần phải chặn được cả hai, theo từng phiên bản.
+- **Phát dần không khóa lâu bản sửa của caramos-ota.** Nếu cổng phát dần có lỗi khiến nó luôn trả lời "chờ", thì không máy nào nhận được bản sửa cho chính lỗi đó. Nên 100% nghĩa là không kiểm gì, và cổng gặp lỗi bất ngờ thì vẫn cho caramos-ota tự cập nhật ngay. Các bản cập nhật khác có cổng, và bước bàn giao, thì ngược lại: gặp lỗi là chờ (4.5).
+- **Không liên lạc được máy chủ thì chờ, nhưng có hạn** (tôi quyết). Mọi bản cập nhật có cổng (caramos-ota tự cập nhật, gói PPA, bước bàn giao) làm theo câu trả lời của máy chủ phát dần cho bản đó. Khi không liên lạc được máy chủ, máy dùng câu trả lời gần nhất đã nhận; chưa từng nhận thì chờ, mã `rollout-unreachable`. Dù trường hợp nào, sau 14 ngày kể từ lúc máy thấy bản đó lần đầu, máy cứ chạy mà không cần câu trả lời. Coi "không liên lạc được" là "cho qua" thì hôm nào trang landing sập, một bản đang phát 5% sẽ thành 100%; còn chờ mãi thì khóa luôn bản sửa. Trường hợp xấu nhất là cổng không bao giờ đọc được máy chủ: khi đó bản sửa của caramos-ota tới chậm 14 ngày.
+- **Mỗi bản CaramOS một tỷ lệ** (tôi quyết). Tỷ lệ gắn với một bản CaramOS (`x.y.z.n`) và áp cho mọi gói CaramOS của bản đó cùng lúc. Nhờ vậy, gói cấu hình đang phát 25% không thể kéo theo (qua `Depends`) một caramos-ota mới chỉ phát 5%. Launchpad chỉ giữ bản mới nhất của mỗi gói, nên máy chưa tới lượt giữ nguyên bản đang có. Tỷ lệ đặt ở đâu: xem 4.10.
+- **Bản phát hành gồm những gói nào** (tôi quyết, giai đoạn 4a). Ở mỗi bản, script tăng phiên bản ghi vào caramos-ota danh sách các gói PPA của bản đó, kèm số phiên bản. Đường OTA chỉ nâng một gói PPA tới đúng số mà caramos-ota đang cài ghi trong danh sách. Danh sách được đọc sau khi caramos-ota tự cập nhật, nên các gói của một bản lên cùng lần kiểm với caramos-ota của bản đó; máy chưa tới lượt giữ caramos-ota cũ thì cũng giữ các gói cũ. Như vậy tỷ lệ chặn được cả các gói, thông qua việc tự cập nhật. Gói nào đổi riêng một mình (caramos-business, Veyon dựng lại) thì ra kèm một bản sửa nóng `x.y.z.n` của caramos-ota có ghi gói đó, như cách ra bản sửa hôm nay.
+- **Cập nhật hệ thống chạy nền hiện chỉ chừa ra caramos-ota và App Center,** nên vẫn tự nâng các gói PPA khác, đi vòng qua phát dần. Sửa thành: chừa ra mọi gói đến từ PPA CaramOS, để đường OTA ở trên lo hết.
+- **App mặc định mới:** nâng gói meta qua apt sẽ cài các app "khuyên cài" mới có trong bản đó, nhưng không cài lại app người dùng đã gỡ. Đó là cách một app mặc định mới tới được máy cũ. Còn app "khuyên cài" mà máy 1.x chưa từng có, và không phải mới ở bản đó, thì bước bàn giao không cài (`--no-install-recommends`, 4.5). Danh sách cho phép của công cụ so trạng thái máy ghi tên các app này.
+
+**4.1.4 Các file caramos-ota đang có** (`Xsession.d` 85, 90 và 96, file mặc định gsettings `zz_caramos-ota`, thư mục `/usr/share/caramos-ota/xfce`, nguồn PPA và keyring...) vẫn nằm trong caramos-ota trong suốt các bản 1.x, và vẫn chạy y như hôm nay trên mọi máy. Máy 1.x nào cũng có caramos-ota (gói meta cần nó, và nó được đánh dấu cài thủ công), nên đây là bản duy nhất, các gói mới không chép lại. Các file này làm việc thật ở mỗi lần đăng nhập:
+- `96caramos-login-actions` chạy hàng đợi theo người dùng, và mở khóa keyring khi máy tự đăng nhập (Zalo, Lark, trình duyệt giữ được đăng nhập; đây là bản sửa keyring cho phòng máy);
+- `96caramos-cinnamon-effects` tắt hiệu ứng Cinnamon trên máy không có driver đồ họa;
+- các script 85: thêm mục chuột phải "Mới" > "Thư mục" cho Nemo, làm chữ dưới biểu tượng desktop dễ đọc hơn, và cho Firefox nhận màn hình cảm ứng (H-1264).
+
+File mặc định gsettings không cần đổi: `zz_caramos` đứng sau `zz_caramos-ota` nên thắng. Các file này chỉ chuyển sang gói mới ở 2.0. Trong 1.x, không đường dẫn file nào được nằm trong cả caramos-ota lẫn gói mới; CI so danh sách file để kiểm. Tên lệnh cũng vậy: `caramos-restore-look` đã là lệnh "Khôi phục giao diện CaramOS" của caramos-ota trên Xfce (4.3).
 
 ### 4.2 Mỗi loại thay đổi đi đường nào
 
@@ -138,18 +172,19 @@ Cách làm mới:
 ### 4.3 Bộ chạy bước theo người dùng
 
 - **Mỗi bước chỉ đổi giá trị còn đúng mặc định cũ của CaramOS.** Danh sách mặc định cũ được sinh tự động.
-- **Chạy bằng chính người dùng, lúc đăng nhập, trước khi desktop lên,** qua hook `96caramos-login-actions` đang có. Hook so hai file nhỏ bằng shell, nên khi không có gì mới thì không tốn thời gian đăng nhập.
+- **Chạy bằng chính người dùng, lúc đăng nhập, trước khi desktop lên,** từ file riêng `97caramos-user-steps` trong `caramos-settings-common`, ở mọi lần đăng nhập.
+  - File này chạy sau `96caramos-login-actions` của caramos-ota, nên hàng đợi của người dùng luôn được chạy xong trước.
+  - Không gộp vào 96 được: 96 chỉ làm việc khi máy tự đăng nhập hoặc khi có việc trong hàng đợi, còn bộ chạy phải chạy ở mọi lần đăng nhập.
+  - File này chỉ so hai file nhỏ bằng shell, nên khi không có gì mới thì không tốn thời gian đăng nhập.
 - **Root không bao giờ ghi vào thư mục nhà.** Làm vậy không an toàn, và thư mục nhà mã hóa còn chưa được mở khi người đó đăng xuất. Thiết kế cũ có chỗ này sai, vòng 3 đã sửa.
-- **Tài khoản đã có lúc bàn giao:** bước bàn giao ghi danh sách uid vào `/var/lib/caramos/accounts.json`, nằm ngoài mọi thư mục nhà. Ở lần đăng nhập sau, bộ chạy (bằng chính người dùng) làm hai việc:
-  1. chạy các việc còn chờ trong hàng đợi;
-  2. đặt mốc ở "bước nền", vì mọi việc migration đã làm đều đã có trong tài khoản, rồi chạy các bước sau mốc đó.
-- **Tài khoản mới:** không có trong danh sách và chưa có mốc thì được đánh dấu "đã xong hết".
+- **Tài khoản đã có lúc bàn giao:** bước bàn giao ghi danh sách uid vào `/var/lib/caramos/accounts.json`, nằm ngoài mọi thư mục nhà. Ở lần đăng nhập sau, 96 đã chạy xong các việc còn chờ trong hàng đợi của người đó. Bộ chạy (bằng chính người dùng) đặt mốc ở "bước nền", vì mọi việc migration đã làm đều đã có trong tài khoản, rồi chạy các bước sau mốc đó.
+- **Tài khoản mới:** không có trong danh sách và chưa có mốc thì được đánh dấu "đã xong hết". Trừ một trường hợp: thư mục nhà đã có dấu vết CaramOS từ trước bàn giao (`~/.config/dconf/user` hoặc `~/.local/state/caramos/login-actions.json` có ngày ghi trước dấu xong `/var/lib/caramos/handover-done`) thì coi là tài khoản đã có lúc bàn giao. Phải xét ngày ghi chứ không chỉ xét file có hay không: ở lần đăng nhập đầu của tài khoản mới, các file 96 của caramos-ota chạy ngay trước bộ chạy và có thể tạo chính các file này (`96caramos-cinnamon-effects` ghi dconf trên máy không có driver đồ họa). Máy dựng bằng gói hay máy chuyển sang thì so với ngày tạo sổ (4.1.2); trên máy chuyển sang, tài khoản như vậy được xử lý theo chế độ chuyển máy. Tài khoản mạng (SSSD, LDAP) không nằm trong `/etc/passwd` nên bước bàn giao không liệt kê được, nhưng lúc họ đăng nhập thì bộ chạy xem được thư mục nhà.
 - **Chế độ chuyển máy Mint:** danh sách ghi các tài khoản có sẵn trên máy Mint với chế độ `converted`. Lần đăng nhập đầu sau khi chuyển, bộ chạy làm 3 việc:
-  1. lưu bản sao cài đặt (dconf và các file xfconf) vào `~/.local/share/caramos/before-caramos/`;
-  2. đặt lại các khóa và kênh mà CaramOS có mặc định, để tài khoản mang giao diện CaramOS. Tài liệu và dữ liệu app không bị đụng tới;
+  1. lưu bản sao cài đặt vào `~/.local/share/caramos/before-caramos/`: dconf, các file xfconf, và hai thư mục giữ phần tử panel nằm ngoài dconf và xfconf, là `~/.config/cinnamon/spices/` (cài đặt applet, gồm cả app ghim trên thanh tác vụ) và `~/.config/xfce4/panel/` (cài đặt Whisker và các nút mở app);
+  2. đặt lại các khóa và kênh mà CaramOS có mặc định, và dời hai thư mục kia sang chỗ khác, để tài khoản mang giao diện CaramOS. Không dời thì Cinnamon dùng lại file cài đặt cũ của applet, và panel vẫn giữ các app ghim của Mint. Tài liệu và dữ liệu app không bị đụng tới;
   3. đánh dấu xong.
 
-  Lệnh `caramos-restore-look` (sau này là một nút trong Tùy biến) trả lại giao diện cũ từ bản sao.
+  Lệnh `caramos-restore-mint-look` (sau này là một nút trong Tùy biến) trả lại giao diện cũ từ bản sao, cả hai thư mục, ở lần đăng nhập sau. Không dùng tên `caramos-restore-look`, vì tên đó đã là lệnh "Khôi phục giao diện CaramOS" của caramos-ota trên Xfce, làm việc ngược lại.
 - **Không bao giờ tự đổi giao diện mới cho máy 1.x.** Máy cũ chỉ được mời.
 
 ### 4.4 Bản vá Cinnamon
@@ -162,47 +197,61 @@ Cách làm mới:
 
 **Trước bàn giao:** máy chạy như hôm nay.
 
-**Lúc nào chạy:** bước bàn giao không chạy khi có người đang dùng máy. Gặp lúc có người đăng nhập, lần cập nhật tự động để nó cho lần khởi động sau, chạy trước màn đăng nhập (đường "cập nhật lúc khởi động" đang có). Chạy tay từ Update Center thì chạy ngay và đề nghị khởi động lại.
+**Bàn giao ra ở bản nào:** bản chỉ OTA 1.7.0.n, sau 1.7.0 (anh quyết, 20/12), không cần ISO.
+
+**Lúc nào chạy:** bước bàn giao không chạy khi có người đang dùng máy. Nếu lúc đó có người đăng nhập, lần cập nhật tự động để dành bước này cho lần khởi động sau, chạy trước màn đăng nhập (đường "cập nhật lúc khởi động" đang có). Chạy tay từ Update Center thì chạy ngay và đề nghị khởi động lại.
+
+**Tải trước.** Đường cập nhật lúc khởi động hôm nay tải gói ngay lúc khởi động (giới hạn 15 phút, dịch vụ được chờ tới 40 phút), mà gói nhận diện thì mang theo theme, icon và font. Vì vậy lần kiểm hằng ngày tải sẵn các gói của bước bàn giao trong lúc máy đang dùng (`apt-get --download-only`, sau khi đã kiểm lượt phát dần và dung lượng ổ). Lúc khởi động, bước bàn giao chỉ cài từ chỗ đã tải về. Thiếu gói thì "chờ" với mã `not-downloaded`, không bao giờ tính là lỗi. Mạng trường chậm, hay không có mạng lúc khởi động (bài học của máy 1.0.16), không bao giờ giữ màn đăng nhập.
 
 **Các bước:**
-1. **Máy đã có gói cấu hình chung thì thoát.**
-2. **Kiểm lượt phát dần và dung lượng ổ.** Chưa tới lượt hoặc thiếu chỗ thì "chờ", kèm lý do.
+1. **Đã xong thì thoát.** Bước bàn giao thoát ngay khi máy được dựng bằng gói (sổ ghi máy được tạo bằng gói, 4.1.2), hoặc khi đã có dấu xong `/var/lib/caramos/handover-done`. Bước 5 ghi dấu này sau cùng.
+   - Không dựa vào việc máy đã có gói cấu hình chung: bàn giao bị ngắt sau bước 3 thì máy đã có gói nhưng chưa làm bước 4 và 5. Máy đó sẽ không bao giờ xóa các file dconf cũ (giá trị trong đó thắng mặc định mới), cũng không ghi danh sách tài khoản.
+   - Bước 3 đến 5 chạy lại được an toàn, nên bàn giao bị ngắt chỉ cần chạy lại.
+2. **Kiểm lượt phát dần, dung lượng ổ và bản desktop,** trước khi gọi apt. Chưa tới lượt hoặc thiếu chỗ thì "chờ", kèm lý do. Sai bản desktop thì ghi lỗi rõ ràng vào log và không đụng gì.
 3. **Cài gói meta, không kéo app "khuyên cài".** Gói nhận lại file mà migration đã ghi:
    - **Ngoài `/etc`:** ghi đè, nội dung giống hệt.
    - **Trong `/etc`, khớp checksum:** đổi tên file cũ rồi mới thay. Bị ngắt giữa chừng thì trả lại file cũ.
    - **Trong `/etc`, người dùng đã sửa:** giữ nguyên, ghi log.
-   - Bảng checksum lấy từ mọi migration và các ISO 1.0, 1.3, 1.5, 1.6.
+   - Bảng checksum lấy từ mọi migration và mọi ISO đã phát hành (1.0.x, 1.3.x, 1.4.0, 1.5.x, 1.6.x), cộng ISO 1.7.0.
+   - Nguồn Lotus giữ đường dẫn cũ và được nhận lại cùng cách, nên máy không bao giờ có hai nguồn Lotus.
    - Sau đó đánh dấu các gói là "cài thủ công".
 4. **Dọn các file sót của CaramOS mà gói đã thay** (file mặc định `99_caramos` cũ, các file trong `/etc/xdg/caramos-xfce`, các file dconf `00–03`), nếu checksum khớp. Rồi biên dịch schema và chạy `dconf update`.
-5. **Ghi danh sách tài khoản đã có.** Không ghi gì vào thư mục nhà.
+5. **Ghi danh sách tài khoản đã có, rồi ghi dấu xong.** Không ghi gì vào thư mục nhà.
 
 **Kết quả "chờ":**
 - Không tính là lỗi, không báo người dùng, phiên bản không tăng, lần kiểm sau thử lại.
-- Có sẵn các lý do: `overlayroot`, `disk`, `apt-busy`, `ota-busy`. Thêm mới: `rollout` (chưa tới lượt), `rollout-unreachable` (không liên lạc được máy chủ), `not-published` (gói chưa lên PPA), `ppa-disabled`, `held`.
-- Không liên lạc được máy chủ thì chờ tối đa 14 ngày kể từ lúc máy thấy bản đó, rồi chạy. Như vậy máy không bao giờ vào được trang CaramOS vẫn cập nhật được, còn lệnh dừng khẩn (0%) vẫn tới mọi máy vào được.
+- Có sẵn các lý do: `overlayroot`, `disk`, `apt-busy`, `ota-busy`. Thêm mới: `rollout` (chưa tới lượt), `rollout-unreachable` (không liên lạc được máy chủ), `not-published` (gói chưa lên PPA), `not-downloaded` (lúc khởi động mà gói chưa tải đủ), `ppa-disabled`, `held` (một gói mà lượt apt của bàn giao sẽ cài hay nâng đang bị giữ). Các mã mới được thêm vào `auto_update.REASONS`, và bước đang chờ kết thúc lần cập nhật tự động bằng kết quả `skipped` kèm mã đó: `stats.py` chỉ gửi lý do khi lần thử là `skipped` và mã có trong danh sách này, còn lần thử lỗi thì chỉ gửi `failed`. Máy chủ thống kê phải biết các mã mới trước khi có máy gửi lên (4.10).
+- Không liên lạc được máy chủ thì làm theo luật chung của cổng (4.1.3): dùng câu trả lời gần nhất cho bản đó, chưa từng nhận thì chờ với mã `rollout-unreachable`; sau 14 ngày kể từ lúc máy thấy bản đó lần đầu thì chạy mà không cần câu trả lời. Như vậy máy không bao giờ vào được trang CaramOS vẫn cập nhật được, còn lệnh dừng khẩn (0%) vẫn tới mọi máy vào được.
 - Người dùng tự bấm "Cập nhật ngay" thì bỏ qua lượt phát dần.
+- Bước bàn giao đang chờ không chặn các migration đứng sau nó: máy chưa bàn giao vẫn đang chạy migration, nên vẫn phải nhận các bản sửa dạng migration. Chỉ lỗi mới dừng cả lượt.
 
-**Thứ tự phát hành:** đưa `caramos-desktop` lên trước. Khi nó đã Published mới đưa caramos-ota có bước bàn giao.
+**Thứ tự phát hành:** đưa `caramos-desktop` lên trước. Khi nó đã Published mới đưa caramos-ota có bước bàn giao. Cả chuỗi này chạy thử trên PPA thử trước (4.9).
+
+**Migration viết trong lúc bàn giao chưa xong 100%** đi cùng PR với phần tương ứng trong gói, và được đánh dấu "đã có gói thay", để không bao giờ chạy trên máy dựng bằng gói hay máy đã bàn giao xong. Khoảng thời gian này bắt đầu từ 1.7.0: máy cài mới và máy chuyển sang chạy theo gói, còn máy 1.x nâng cấp vẫn chạy migration (mục 6).
 
 **Sau bàn giao:** không viết migration nữa.
 
 ### 4.6 Chuyển máy Mint sang CaramOS
 
 - **Một thao tác:** tải gói `caramos-convert` rồi mở nó.
-  - Script của gói không gọi được apt (lúc đó dpkg đang giữ khóa), nên nó chỉ thêm nguồn PPA và khóa, rồi bật một tiến trình riêng.
-  - Tiến trình đó chờ dpkg rảnh rồi mới chuyển máy, hiện tiến trình và kết quả cho người dùng.
-  - Lỗi giữa chừng thì máy là Mint cộng nguồn PPA; mở lại gói thì chạy tiếp.
-  - Xong thì caramos-ota nhận lại khóa, và `caramos-convert` tự gỡ.
-- **Hỗ trợ:** mọi Mint 22.x và Mint 27. Bản khác bị từ chối.
+  - Script preinst của gói từ chối ngay bản Mint hay bản desktop không được hỗ trợ (xem dưới), trước khi ghi bất cứ gì: không thêm nguồn PPA, không thêm khóa.
+  - Gói mang sẵn, như file của chính nó, bốn file mà apt cần trước khi tìm được gói meta: nguồn và keyring của PPA (giống hệt file của caramos-ota), nguồn và khóa của Lotus (giống hệt file của `caramos-settings-common`), vì `fcitx5-lotus` lấy từ kho của Lotus chứ không từ PPA.
+  - Preinst cất vào `/var/lib/caramos/before-caramos/` mọi file đang nằm ở bốn đường dẫn đó, và mọi nguồn khác trỏ tới kho Lotus mà người dùng đã tự thêm. Nếu việc cài bị ngắt, hoặc gói bị gỡ trước khi chuyển xong, postrm trả các file đó về chỗ cũ. Nhờ vậy dpkg không hỏi gì, và máy không bao giờ có hai nguồn Lotus. Nếu dòng Lotus nằm ngay trong `/etc/apt/sources.list` thì preinst từ chối, và nêu rõ dòng đó.
+  - Script postinst của gói không gọi được apt (lúc đó dpkg đang giữ khóa), nên nó chỉ bật một tiến trình riêng.
+  - Tiến trình đó chờ dpkg rảnh, kiểm bản Mint và bản desktop trước khi gọi apt, rồi cài gói meta của bản ghi trong `/etc/linuxmint/info`. Người dùng thấy tiến trình và kết quả.
+  - Lỗi giữa chừng thì máy vẫn là Mint, chỉ thêm nguồn PPA và nguồn Lotus; mở lại gói thì chạy tiếp.
+  - Xong thì caramos-ota và `caramos-settings-common` tiếp quản bốn file đó (`Replaces: caramos-convert`), rồi `caramos-convert` tự gỡ; bốn file vẫn ở lại, thuộc các gói mới.
+  - **Cuối cùng mời khởi động lại.** Các file dconf mới cần `dconf update`, mà lệnh này không được chạy trong phiên đăng nhập (Cinnamon bị sập), nên việc chuyển máy để lại cờ của caramos-ota cho lần khởi động sau. Giao diện CaramOS cũng chỉ tới từng tài khoản ở lần đăng nhập sau (4.3).
+- **Hỗ trợ:** mọi Mint 22.x (đều trên noble), Cinnamon và Xfce. Bản khác bị từ chối với thông báo rõ ràng: Mint cũ hơn, LMDE, MATE, và Mint 27 (CaramOS 2.0 sẽ hỗ trợ).
 - **Mint 22.0, 22.1, 22.2 chạy Cinnamon 6.2 và 6.4** (đã kiểm kho Mint), còn mọi bản vá và test của CaramOS dựa trên Cinnamon 6.6 của Mint 22.3. Vì vậy với các máy này, `caramos-convert` chạy bước nâng bản nhỏ lên 22.3 của chính Mint trước, rồi mới chuyển. Phải tải nhiều, và người dùng được báo trước khi bấm đồng ý (tôi quyết). Máy CaramOS thì đều đã ở 22.3 từ đầu.
-- **Tài khoản đã có được đổi sang giao diện CaramOS,** kèm bản sao giao diện cũ (anh quyết, Q1).
+- **Tài khoản đã có được đổi sang giao diện CaramOS,** kèm bản sao giao diện cũ (anh quyết, Q1). Bản sao do bộ chạy lưu, bằng chính người dùng, ở lần đăng nhập đầu; root không ghi vào thư mục nhà (4.3).
 - **Không đụng tới `mint-meta`.** Máy Mint chuyển sang giữ nguyên app đang có.
 - **Công cụ Mint vẫn chạy.**
 
 ### 4.7 Dựng ISO
 
 1. Giải nén ISO Mint.
-2. Thêm kho gói vừa dựng.
+2. Thêm kho gói vừa dựng, cùng nguồn và khóa của Lotus (đúng hai file mà `caramos-settings-common` mang, gói sẽ nhận lại chúng).
 3. Cài gói meta.
 4. Làm các bước chỉ dành cho ISO:
    - menu khởi động, phiên live, squashfs 128K;
@@ -212,97 +261,165 @@ Cách làm mới:
    - **dựng lại danh sách gói của ISO (filesystem.manifest).** Kiểm ISO 1.5.4 cho thấy danh sách này vẫn là của Mint, còn ghi Rhythmbox và Thunderbird dù đã gỡ.
 5. Đóng gói lại.
 
-### 4.8 Phiên bản cho hai nền
+### 4.8 Phiên bản
 
-- **Hậu tố phiên bản:** gói cho noble mang `~24.04.1`, gói cho resolute mang `~26.04.1`. Lần đầu thêm hậu tố cho một gói đã có thì phải tăng số phiên bản.
-- **Khóa "chỉ noble" của caramos-ota** nằm ở 2 chỗ, cả hai được nới.
+- **Chỉ noble, không thêm hậu tố,** như caramos-ota hôm nay (`1.5.4.12-0caramos1`). Mọi bản 1.7.0 xếp trên mọi bản 1.6.x.
+- **Số phiên bản CaramOS** `x.y.z.n` giữ nguyên ý nghĩa (AGENTS.md). 1.7.0 và bản bàn giao 1.7.0.n theo đúng quy tắc đó.
+- **Khóa "chỉ noble" của caramos-ota giữ nguyên.**
+- **Bản thử** mang số `~testN` (ví dụ `1.7.0~test1`), xếp dưới bản phát hành cùng số, nên bản phát hành thay được nó trên VM thử. Mức sàn của gói phụ thuộc thì viết có `~` ở cuối (`caramos-ota (>= 1.7.0~)`), để bản thử cũng đạt mức sàn.
+- **Để dành cho 2.0:**
+  - bản cho resolute phải xếp trên mọi bản noble của cùng gói; số CaramOS 2.x tự lo việc này;
+  - không gì trong gói gắn với noble bằng tên hay đường dẫn;
+  - code đọc tên nền Ubuntu qua một hàm, để 2.0 chỉ phải sửa một chỗ.
+
+  Phần còn lại của cách dựng cho hai nền nằm ở nhánh `caramos-2.0`.
 
 ### 4.9 Phát hành sau này
 
 1. Sửa gói.
-2. Tăng số phiên bản.
+2. Tăng số phiên bản bằng một script: caramos-ota và `caramos-desktop` lên số của bản phát hành, và script ghi số phiên bản của mọi gói PPA khác vào danh sách của bản đó (4.1.3).
 3. Mở PR, CI chạy hết.
 4. Merge.
-5. Đưa lên PPA, `caramos-desktop` trước.
-6. Tăng dần tỷ lệ phát.
-7. Dựng ISO khi cần.
+5. Đưa lên PPA thử dưới dạng bản `~testN` (4.8), `caramos-desktop` trước caramos-ota, rồi kiểm trên các VM có dùng PPA thử.
+6. Đưa lên PPA chính theo đúng thứ tự đó.
+7. Tăng dần tỷ lệ phát.
+8. Dựng ISO khi cần.
+
+**Vì sao cần PPA thử** (anh quyết, 20/12): PPA chính không phải chỗ để thử. Bản caramos-ota nào lên đó cũng tới mọi máy trong vòng một ngày, và bản mới của bất kỳ gói nào máy đã có cũng vậy. Trên PPA thử thì thử được bản dựng thật của Launchpad, thứ tự đưa gói lên và mã chờ `not-published`, mà không tới máy của ai. Chỉ các VM thử mới thêm PPA thử làm nguồn thứ hai; máy người dùng thì không bao giờ.
+
+### 4.10 Phía máy chủ (caramos-landing)
+
+A12 và A13 cần hai thay đổi trong repo `caramos-landing` (Cloudflare Pages + D1):
+- **Tỷ lệ phát dần.** Hôm nay chưa có chỗ nào trả tỷ lệ. Thêm một endpoint trả tỷ lệ của từng bản CaramOS, sửa trên trang quản trị `/quan-tri`, cạnh kênh thông báo, để dừng khẩn chỉ mất vài phút (tôi quyết). caramos-ota giữ câu trả lời gần nhất và thời điểm lần đầu thấy từng bản (4.1.3).
+- **Mã chờ mới.** `/api/active` (`server/active.js`) lưu mọi mã `wait` nằm ngoài tập `WAITS` cố định thành `other`. Các mã mới ở 4.5 được thêm vào đó, và trang thống kê hiện số máy theo từng mã.
+
+Cả hai phải deploy và kiểm xong trước khi bản caramos-ota đầu tiên dùng chúng rời PPA thử. Nếu không, mọi máy sẽ coi máy chủ phát dần là không liên lạc được và giữ các bản cập nhật có cổng tới 14 ngày (4.1.3), còn trạng thái bàn giao thì lẫn hết vào `other`.
 
 ## 5. Những gì phải pass
 
 **5 điều anh yêu cầu:**
 - **M1:** phát hành dễ hơn.
 - **M2:** máy cũ chạy bình thường. Kiểm thêm: máy dual-boot; Mint tools vẫn chạy.
-- **M3:** cập nhật bình thường. Kiểm thêm: cắt điện giữa chừng.
-- **M4:** cài một cái là Mint 22/27 thành CaramOS. Kiểm thêm: có bản sao giao diện cũ; caramos-ota chạy được.
+- **M3:** cập nhật bình thường. Kiểm thêm: cắt điện giữa chừng; trước bàn giao, caramos-ota 1.7.0 trên máy 1.x vẫn chạy migration như cũ.
+- **M4:** cài một cái là Mint 22 thành CaramOS (Mint 27 thuộc 2.0). Kiểm thêm: có bản sao giao diện cũ; caramos-ota chạy được; Mint 27 bị từ chối rõ ràng.
 - **M5:** dựng ISO thành công.
 
 **14 điều tôi thêm:**
 - **A1:** máy rất cũ lên được.
 - **A2:** giữ lựa chọn của người dùng.
 - **A3:** Mint cập nhật không xóa CaramOS. Kiểm thêm: cài lại base-files bằng tay không bị hỏi gì.
-- **A4:** gỡ an toàn.
-- **A5:** Launchpad dựng được.
-- **A6:** script gói có test không cần root, kể cả bước trả bản gốc.
+- **A4:** gỡ an toàn (piuparts trong chroot noble).
+- **A5:** Launchpad dựng được cho noble: bản dựng giống Launchpad chạy trong CI, rồi dựng thật trên PPA thử trước PPA chính.
+- **A6:** script gói có test không cần root, kể cả bước trả bản gốc và các symlink nhận diện khi giải nén bị ngắt.
 - **A7:** máy yếu không chậm hơn.
 - **A8:** phòng máy, kể cả máy nhân bản.
 - **A9:** app khác không ảnh hưởng.
-- **A10:** đường lên Mint 27.
+- **A10:** đường lên Mint 27: chuyển sang nhánh `caramos-2.0`. Ở 1.7.0 chỉ cần giữ mục tiêu "không làm khó 2.0".
 - **A11:** sửa được bằng OTA sau.
 - **A12 – Phát dần (5% → 25% → 100%):**
-  - Chặn cả việc tự cập nhật của caramos-ota, `OWN_APPS` và bước bàn giao.
+  - Chặn việc tự cập nhật của caramos-ota, việc nâng gói PPA qua OTA và bước bàn giao.
+  - Tỷ lệ đặt cho từng bản CaramOS, trên trang landing (4.10).
+  - 100% nghĩa là không kiểm gì. Cổng gặp lỗi bất ngờ thì không chặn caramos-ota tự cập nhật. Không liên lạc được máy chủ thì một bản cập nhật chờ tối đa 14 ngày.
   - Máy được chia nhóm theo mã máy cộng địa chỉ MAC.
   - Mã máy gửi đi hằng ngày vốn đổi mỗi ngày, nay thêm MAC để máy nhân bản trong phòng lab không bị đếm thành một máy.
-- **A13 – Theo dõi:** dùng luôn trường `wait` đang có trong báo cáo hằng ngày (có từ 1.5.4.2), thêm các mã lý do mới. Không thêm trường mới.
+  - Chính bản caramos-ota đầu tiên có cổng này (1.7.0) thì không phát dần được. Mục 6 nói cách làm cho bản đó an toàn.
+- **A13 – Theo dõi:** dùng luôn trường `wait` đang có trong báo cáo hằng ngày (có từ 1.5.4.2), thêm các mã lý do mới, và máy chủ phải biết các mã đó trước (4.10). Không thêm trường mới.
 - **A14:** máy thật trước khi phát rộng.
 
 Chi tiết cách kiểm từng điều nằm trong tài liệu QA (`qa.md`, cùng thư mục).
 
 ## 6. Các giai đoạn
 
-- **Mốc phát hành (anh quyết, Q2):** 1.6.0 vẫn làm theo migration. Cách mới ra ở **1.7.0**, chính là bản bàn giao. Gói phải chứa cả phần 1.6.0.
-- **Giai đoạn 0 – Kiểm tra trước:**
-  - biến môi trường Cinnamon;
-  - công cụ so trạng thái máy;
-  - số máy theo từng bản;
-  - kiểm chủ sở hữu và loại file (file cấu hình hay không) của mọi file sẽ nhận lại. Phần tên hệ điều hành đã làm xong trên ISO Xfce, còn danh sách đầy đủ và ISO Cinnamon.
-- **Giai đoạn 1 – Khung gói và CI.**
-- **Giai đoạn 2 – Đổ nội dung vào gói,** kèm bản caramos-ota "H_seed".
-- **Giai đoạn 3 – Chuyển máy Mint.**
-- **Giai đoạn 4 – Bàn giao:**
-  1. Ra trước qua các bản thường:
-     - kết quả "chờ";
-     - phát dần cho cả tự cập nhật, `OWN_APPS` và bàn giao;
-     - cập nhật hệ thống không đụng tới gói PPA CaramOS;
-     - mã chờ trong báo cáo, sửa mã máy cho phòng lab nhân bản;
-     - phần giúp máy kẹt của Q4.
-  2. Làm bước bàn giao.
-  3. Chạy hết bộ VM, rồi máy thật.
-  4. Phát 5%, 25%, 100%, mỗi nấc ít nhất 3 ngày.
-  5. Ngừng viết migration.
-- **Giai đoạn 5 – Mint 27.**
-- **Giai đoạn 6 – Nâng 1.x lên 2.0** (thiết kế riêng). Lưu ý cho giai đoạn này: khi nâng lên 27, file thông tin Mint mới rơi vào `.distrib`, nên phải ghi lại tên hệ điều hành ngay sau bước nâng.
+Mỗi giai đoạn kết thúc khi các cổng của nó xanh và PR đã merge vào nhánh `caramos-1.7-packages`. Trước 1.7.0 không gì tới máy người dùng: bản dựng thử chỉ lên PPA thử, còn 1.6.x vẫn phát hành từ `main` theo cách cũ.
+
+**Mốc phát hành (anh quyết: Q2 ngày 19/12, thứ tự phát hành ngày 20/12):**
+- **1.6.0** vẫn làm theo migration.
+- **1.7.0** là lần gộp nhánh này vào `main`, gồm:
+  - các gói;
+  - ISO dựng từ gói, nên máy cài mới chạy theo gói;
+  - `caramos-convert`;
+  - caramos-ota 1.7.0: H_seed cộng bộ máy của giai đoạn 4a.
+
+  Máy 1.x nâng cấp nhận caramos-ota 1.7.0 nhưng vẫn chạy migration.
+- **1.7.0.n** (H_handover) là bản chỉ OTA, bàn giao máy 1.x, phát dần bằng bộ máy có từ 1.7.0.
+
+Vì vậy gói phải chứa mọi thứ mà migration của 1.6.x đã ghi.
+
+**Cái giá của thứ tự này** (anh đã chấp nhận, 20/12):
+- **caramos-ota 1.7.0 tới mọi máy cùng lúc.** Đây là bản đầu tiên có cổng phát dần, nên chính nó không phát dần được. Vì vậy bộ máy của nó phải chạy qua toàn bộ ma trận VM trước 1.7.0 (giai đoạn 4a), từ PPA thử. Từ bản sau trở đi, caramos-ota nào cũng phát dần và dừng được, và cổng không bao giờ chặn bản sửa của chính caramos-ota (4.1.3).
+- **Hai cách chạy song song, từ 1.7.0 tới khi bàn giao xong 100%.** Máy cài mới và máy chuyển sang chạy theo gói, máy 1.x nâng cấp vẫn chạy migration. Thay đổi nào trong khoảng này cũng phải làm ở cả gói lẫn migration, và migration được đánh dấu "đã có gói thay" (4.5).
+
+**Giai đoạn 0 – Kiểm tra trước (không đổi gì trên sản phẩm):**
+- biến môi trường của cả hai phiên Cinnamon (thường và cinnamon2d), và những gì máy 1.x đang có trong `/etc/xdg/xdg-cinnamon*`;
+- công cụ so trạng thái máy;
+- số máy theo từng bản;
+- kiểm chủ sở hữu và loại file (file cấu hình hay không) của mọi file sẽ nhận lại. Phần tên hệ điều hành đã làm xong trên ISO Xfce, còn danh sách đầy đủ và ISO Cinnamon;
+- anh tạo PPA thử `ppa:vietnamlinuxfamily/caram-os-test` trên Launchpad (việc của anh). Bản đưa lên PPA thử ký bằng đúng khóa đang dùng.
+
+**Giai đoạn 1 – Khung gói và CI:**
+- gói nguồn `caramos-desktop`, lúc đầu gần như trống. Tới khi có H_seed (giai đoạn 2), gói meta chưa ghi mức sàn của caramos-ota, để lần đầu lên PPA thử cài được trên VM;
+- script tăng số phiên bản, lintian, bộ test fakeroot, bản dựng giống Launchpad cho noble (script hiện có chỉ dựng caramos-ota và có mạng; giờ nhận thêm tên gói và chạy không mạng), bước kiểm bản vá;
+- `pr-checks.yml` chạy cả cho PR vào nhánh `caramos-1.7-packages`;
+- lần đầu đưa `caramos-desktop` lên PPA thử.
+
+**Giai đoạn 2 – Đổ nội dung vào gói,** kèm caramos-ota H_seed:
+- hàm tạo sổ cho máy dựng bằng gói (4.1.2);
+- phần ghi tên hệ điều hành vào `/etc/caramos/identity` (4.1.1);
+- đường OTA cho mọi gói PPA đang cài (4.1.3).
+
+Khi đã có H_seed, các gói ghi mức sàn `caramos-ota (>= 1.7.0~)` (4.8). ISO dựng bằng gói phải khớp trạng thái của ISO remaster (M5).
+
+**Giai đoạn 3 – Chuyển máy Mint 22.x** và gói `caramos-convert` (M4).
+
+**Giai đoạn 4a – Phát hành 1.7.0:**
+1. Bộ máy trong caramos-ota:
+   - kết quả "chờ" kèm mã lý do;
+   - phát dần cho việc tự cập nhật, việc nâng gói PPA qua OTA và bước bàn giao: danh sách gói của từng bản, chờ tối đa 14 ngày khi không liên lạc được máy chủ, và cổng gặp lỗi bất ngờ thì vẫn cho caramos-ota tự cập nhật;
+   - cập nhật hệ thống chạy nền không đụng tới gói PPA CaramOS;
+   - mã chờ trong báo cáo, và sửa mã máy cho phòng lab nhân bản.
+2. Phía landing (4.10) deploy và kiểm trước.
+3. Cổng phát hành, chạy từ PPA thử:
+   - caramos-ota 1.7.0 trên ma trận VM 1.x, chưa bàn giao (M2, M3, A1, A8, REG);
+   - ISO dựng từ gói (M5);
+   - chuyển máy Mint (M4);
+   - máy thật để test.
+4. Gộp `caramos-1.7-packages` vào `main` và phát hành 1.7.0: tag, ISO, PPA. `caramos-convert` chỉ công bố khi anh đồng ý.
+
+**Giai đoạn 4b – Bàn giao (1.7.0.n):**
+1. Làm bước bàn giao, phần đóng dấu theo người dùng, việc đánh dấu "đã có gói thay", việc tải sẵn gói cho bước chạy lúc khởi động, và phần giúp máy kẹt của Q4.
+2. Chạy hết ma trận VM (M2, M3, A1, A2, A3, A8).
+3. Phát 1.7.0.n: 5% (kèm các máy thật của A14), rồi 25%, rồi 100%. Tôi đề xuất mỗi nấc ít nhất 3 ngày, anh chỉnh được; chỉ lên nấc khi không có báo cáo `failed` nào chưa rõ nguyên nhân và máy thật vẫn ổn.
+4. Ngừng viết migration. Máy còn kẹt được xử lý theo Q4 (mục 8).
+
+**Sau này, trên nhánh `caramos-2.0`:** Mint 27 (resolute) và việc nâng 1.x lên 2.0, với thiết kế riêng.
 
 ## 7. Rủi ro
 
 - **Bảng checksum thiếu:** file bị coi là người dùng đã sửa nên giữ nguyên. An toàn nhưng không cập nhật. Có log để bổ sung ở bản sau.
-- **Bước bàn giao chạm mọi máy:** có phát dần, "chờ", theo dõi, VM rồi máy thật trước. caramos-ota độc lập nên luôn gửi được bản sửa.
+- **Bước bàn giao chạm mọi máy:** có phát dần, "chờ", theo dõi, VM rồi máy thật trước. caramos-ota không phụ thuộc gói mới nên luôn gửi được bản sửa.
+- **caramos-ota 1.7.0 tới mọi máy cùng lúc** (thứ tự phát hành anh chọn, 20/12). Cách giảm rủi ro:
+  - bộ máy mới không đổi những gì migration làm. Trên máy 1.x, nó chỉ thêm cổng phát dần, để đường OTA lo các gói PPA, và gửi các mã chờ mới (giai đoạn 4a kiểm bằng nhóm test REG và OTA-11);
+  - toàn bộ ma trận VM chạy với caramos-ota 1.7.0 từ PPA thử trước khi phát hành;
+  - cổng không bao giờ chặn caramos-ota tự cập nhật, nên bộ máy có lỗi thì bản caramos-ota sau sửa được (4.1.3).
 - **Bản vá Cinnamon:** CI báo đỏ trước khi phát.
-- **Hai nền:** CI lâu hơn.
 - **Bản tham chiếu của file gốc:** khi Mint đổi các file nhận diện thì cần bản tham chiếu mới. CI so với gói Mint hiện tại.
 - **Máy Mint UEFI chuyển sang có thêm mục khởi động "CaramOS".** Máy cài mới đã qua test này. Có một dòng máy HP đời 2015 từng bị lặp khởi động với mọi bản Linux. Vì vậy phần chuyển máy được test trên VM UEFI, và các lần chuyển đầu tiên trên laptop thật sẽ được theo dõi.
-- **Việc lớn, nhiều tuần.**
+- **Việc lớn, nhiều tuần.** Tới khi bàn giao xong 100%, bản sửa cho 1.x vẫn ra dạng migration, và từ 1.7.0 thì làm cả trong gói (mục 6).
 
-## 8. Anh đã quyết (19/12)
+## 8. Anh đã quyết (19/12 và 20/12)
 
 - **Q1: có đổi giao diện cho tài khoản cũ khi chuyển máy Mint,** kèm bản sao giao diện cũ.
-- **Q2: 1.6.0 làm theo cách cũ,** cách mới ra ở 1.7.0.
+- **Q2: 1.6.0 làm theo cách cũ,** cách mới ra ở 1.7.0. Ngày 20/12 anh tách tiếp, xem C1.
 - **Q3: đồng ý theo dõi trạng thái bàn giao.** Vòng 3 phát hiện trường `wait` đang có làm được việc này, nên chỉ thêm mã lý do, không thêm trường.
-- **Q4: theo đề xuất của tôi.** Từ 1.7.0 ngừng migration cho mọi máy. Máy kẹt được giúp theo 4 cách:
+- **Q4: theo đề xuất của tôi.** Ngừng migration cho mọi máy khi bản bàn giao (1.7.0.n) đã phát 100%. Máy kẹt được giúp theo 4 cách:
   1. **Máy tự sửa được thì tự sửa:** dọn ổ, chờ apt hay Launchpad.
   2. **Cần người dùng thì Update Center báo rõ nguyên nhân,** có nút khi làm được (ví dụ "Bật lại nguồn cập nhật CaramOS").
-     - Máy đã tắt PPA từ trước 1.7.0 thì không nhận được code mới. Các máy này được nhắc qua kênh thông báo đang có sẵn trên máy, chọn theo phiên bản, kèm link hướng dẫn.
+     - Máy đã tắt PPA từ trước khi có các bản này thì không nhận được code mới. Các máy này được nhắc qua kênh thông báo đang có sẵn trên máy, chọn theo phiên bản, kèm link hướng dẫn.
   3. **Trong lúc chờ, máy vẫn chạy** và vẫn nhận cập nhật bảo mật Ubuntu/Mint.
   4. **Báo cáo cho biết bao nhiêu máy kẹt và vì sao.** Nhiều thì anh quyết có làm bản sửa riêng không.
+- **Mint 27 để sau (20/12).** 1.7.0 chỉ làm cho noble. Mint 27 và việc nâng 1.x lên 2.0 chờ trên nhánh `caramos-2.0`; thư mục `docs/caramos-2.0/` giữ bài khảo sát Mint 27 và các đoạn thiết kế đã cắt ra. 1.7.0 chỉ cần không làm khó 2.0.
+- **C1: chọn (b) (20/12).** 1.7.0 gộp nhánh: gói, ISO dựng từ gói, `caramos-convert`, caramos-ota có bộ máy mới. Bàn giao máy 1.x ra sau, ở bản chỉ OTA 1.7.0.n, có phát dần. Giữ luật nhánh: mọi thứ ở đây vào `main` trong một lần gộp. Anh đã chấp nhận cái giá ghi ở mục 6.
+- **C2: có PPA thử (20/12).** `ppa:vietnamlinuxfamily/caram-os-test`, anh tạo. Mọi bản dựng lên đó và qua VM trước khi lên PPA chính (4.9).
 
 ## 9. Để người làm tự quyết
 
@@ -311,3 +428,8 @@ Chi tiết cách kiểm từng điều nằm trong tài liệu QA (`qa.md`, cùn
 - Định dạng công cụ so trạng thái.
 - Bản vá nào chuyển được thành applet.
 - Thứ tự các mảng trong giai đoạn 2.
+- Đã chọn ở vòng soát 4 (20/12), còn đổi được khi làm:
+  - tên file `Xsession.d` của bộ chạy: `97caramos-user-steps` (4.3);
+  - dấu xong của bàn giao: `/var/lib/caramos/handover-done` (4.5);
+  - tỷ lệ phát dần là phần trăm theo từng bản CaramOS, đặt trên `/quan-tri` (4.10);
+  - tên lệnh khôi phục: `caramos-restore-mint-look` (4.3).

@@ -1,6 +1,6 @@
 # CaramOS thành gói .deb: tiêu chí nghiệm thu và bộ test QA
 
-Ngày 19/12/2026, đã cập nhật sau vòng soát 3 (đối chiếu với code và với rootfs của ISO 1.5.4). Đi kèm bản thiết kế `design.md` (bản tiếng Việt: `design.vi.md`), cùng thư mục. Các mã M1–M5, A1–A14, các mục 4.x và "giai đoạn" (GĐ) đều theo bản thiết kế.
+Ngày 19/12/2026, cập nhật 20/12 sau vòng soát 4, lần soát lại sau đó (phần G của bài vòng 4) và các quyết định của anh ngày 20/12: 1.7.0 chỉ làm cho noble; 1.7.0 gộp nhánh, còn bàn giao máy 1.x ra ở bản 1.7.0.n; mọi bản dựng lên PPA thử trước. Các test của Mint 27 đã chuyển sang nhánh `caramos-2.0` (cuối mục 6). Đi kèm bản thiết kế `design.md` (bản tiếng Việt: `design.vi.md`), cùng thư mục. Các mã M1–M5, A1–A14, các mục 4.x và "giai đoạn" (GĐ) đều theo bản thiết kế: GĐ4a là phát hành 1.7.0, GĐ4b là bàn giao 1.7.0.n.
 
 Tài liệu này gồm:
 1. quy ước;
@@ -48,6 +48,10 @@ Tài liệu này gồm:
 - **Máy thật:** `caramos-real` và các máy tình nguyện.
 - **Tay:** người nhìn và đánh giá, ví dụ so ảnh chụp màn hình.
 
+**Test ghi "GĐ4a, 4b"** chạy ở cả hai cổng: ở GĐ4a trên máy cài từ ISO 1.7.0 và trên máy 1.x đã lên caramos-ota 1.7.0 nhưng chưa bàn giao; ở GĐ4b trên máy đã bàn giao.
+
+**Test ghi "GĐ2, 4a" hay "GĐ3, 4a"** chạy lần đầu ở GĐ2 hay GĐ3, rồi chạy lại ở GĐ4a với phần ghi "Từ GĐ4a", trên bản dựng từ PPA thử có bộ phát dần.
+
 **Kết quả của mỗi lần chạy** được ghi vào `docs/caramos-1.7-packages/qa-runs/<ngày>-<giai đoạn>.md`, gồm: mã TC, môi trường, kết quả (qua / lỗi / bỏ qua kèm lý do), log, ảnh chụp.
 
 **Mức lỗi:**
@@ -69,6 +73,7 @@ Mỗi VM được cài sạch từ đúng ISO, rồi cập nhật tới trạng 
 |---|---|---|---|
 | QA-C-1012 | ISO 1.0.12 Cinnamon | không cập nhật (giống máy kẹt) | sạch |
 | QA-C-133 | ISO 1.3.3 Cinnamon | không cập nhật (máy kẹt 1.3.3) | sạch |
+| QA-C-140 | ISO 1.4.0 Cinnamon | cập nhật tới 1.6.x mới nhất | sạch |
 | QA-C-152 | ISO 1.5.2 Cinnamon | cập nhật tới 1.6.x mới nhất | sạch |
 | QA-X-152 | ISO 1.5.2 Xfce | cập nhật tới 1.6.x mới nhất | sạch |
 | QA-C-154 | ISO 1.5.4 Cinnamon | cập nhật tới 1.6.x mới nhất | **đã chỉnh** (2.4) |
@@ -107,8 +112,7 @@ Mỗi VM dưới đây là bản sao của QA-C-154 hoặc QA-X-154, rồi đặ
 | QA-M223-C | Mint 22.3 Cinnamon | **đã chỉnh**: panel, theme, hình nền khác mặc định; có PPA khác; có Flatpak |
 | QA-M223-X | Mint 22.3 Xfce | sạch, 2 tài khoản |
 | QA-M223-UEFI | Mint 22.3 Cinnamon, UEFI + Secure Boot, dual-boot với Windows 10 | sạch |
-| QA-M27-C | Mint 27 Cinnamon | sạch |
-| QA-M27-X | Mint 27 Xfce | đã chỉnh |
+| QA-M27-C | Mint 27 Cinnamon | để test bị từ chối (CaramOS 2.0 sẽ hỗ trợ) |
 | QA-M223-MATE | Mint 22.3 MATE | để test bị từ chối |
 | QA-LMDE | LMDE 7 | để test bị từ chối |
 | QA-M21 | Mint 21.3 (jammy) | để test bị từ chối |
@@ -150,12 +154,19 @@ Sau khi áp, script chụp golden-state (3.1) và lưu thành `user-choices.json
 ### 2.6 Môi trường CI
 
 - **Chạy script gói không cần root:** `fakeroot dpkg --root=<dir> --admindir=<dir>/var/lib/dpkg --force-not-root --force-script-chrootless` (mục 3.2).
-- **piuparts** trong container resolute, với chroot noble và resolute, thêm `--extra-repo` của Mint (zena/adrien) và PPA.
-- **Dựng giống Launchpad cho từng nền** (`launchpad-like-build.sh`): không mạng, không gi, `HOME=/sbuild-nonexistent`, `LC_ALL=C.UTF-8`.
-- **lintian** của noble và resolute.
+- **piuparts** với chroot noble, thêm `--extra-repo` của Mint (zena), kho Lotus và PPA thử.
+- **Dựng giống Launchpad cho noble** (`launchpad-like-build.sh`; hôm nay script chỉ dựng caramos-ota và có mạng, GĐ1 thêm tham số tên gói và tắt mạng): không mạng, không gi, `HOME=/sbuild-nonexistent`, `LC_ALL=C.UTF-8`.
+- **lintian** của noble.
 - **Dựng ISO** trong Docker (quy trình hiện có, không cần sudo).
+- **PR vào nhánh `caramos-1.7-packages`:** hôm nay `pr-checks.yml` chỉ chạy cho PR vào `main`, nên PR vào nhánh này chưa có check nào. GĐ1 cho workflow này chạy cả với PR vào nhánh này.
 
-## 3. Công cụ test cần làm (GĐ0)
+### 2.7 PPA thử
+
+`ppa:vietnamlinuxfamily/caram-os-test`, anh tạo ở GĐ0. Mọi bản dựng lên đây trước PPA chính, theo đúng thứ tự phát hành (thiết kế 4.9). Chỉ các VM test thêm nó làm nguồn thứ hai; máy người dùng thì không bao giờ. Bản thử mang số có `~` (ví dụ `1.7.0~test1`), nên bản phát hành cùng số thay được nó trên VM (tôi quyết). Mức sàn của gói phụ thuộc cũng viết có `~` (`caramos-ota (>= 1.7.0~)`), để bản thử cũng đạt mức sàn (thiết kế 4.8).
+
+## 3. Công cụ test cần làm
+
+Mỗi công cụ xong trước test đầu tiên cần nó: `qa-golden` ở GĐ0, `ms-harness` ở GĐ1 (thiết kế, mục 6), `qa-report-sniff` và `qa-rollout-sim` ở GĐ4a, cùng lúc với bộ phát dần.
 
 ### 3.1 `qa-golden` – chụp và so trạng thái máy
 
@@ -175,6 +186,7 @@ Sau khi áp, script chụp golden-state (3.1) và lưu thành `user-choices.json
   - mọi kênh xfconf (`xfconf-query -c <kênh> -lv`);
   - `~/.config/mimeapps.list`, `~/.config/autostart/`, `~/.config/fcitx5/profile`;
   - danh sách applet Cinnamon và cấu hình của chúng (`~/.config/cinnamon/spices`);
+  - cấu hình panel Xfce nằm ngoài xfconf (`~/.config/xfce4/panel/`);
   - stamp của bộ chạy theo người dùng.
 - **Ảnh chụp:** màn hình sau đăng nhập 30 giây, ở 1366x768 và 1920x1080.
 - **Khởi động:** `efibootmgr -v`, `os-prober`, `grub.cfg` (chỉ các dòng menuentry).
@@ -188,7 +200,7 @@ Sau khi áp, script chụp golden-state (3.1) và lưu thành `user-choices.json
 
 ### 3.2 `ms-harness` – test script gói không cần root
 
-Viết bằng pytest. Mỗi lần test:
+Viết bằng `unittest` của Python, như test của caramos-ota, để máy dev và CI không phải cài thêm gì. Mỗi lần test:
 1. Dựng một thư mục gốc giả với dpkg admindir trống.
 2. Cài các gói giả, ví dụ một gói giả làm chủ file `/etc/foo`.
 3. Đặt file cũ, giống như migration đã ghi.
@@ -203,7 +215,7 @@ Chạy trong VM: chặn yêu cầu của `stats.py` qua một proxy cục bộ, 
 
 ### 3.4 `qa-rollout-sim` – mô phỏng phát dần
 
-Một máy chủ giả trả về tỷ lệ phát dần (dùng chung với `vm-dev.sh`), có thể giả lập máy chủ không trả lời.
+Một máy chủ giả trả về tỷ lệ phát dần của từng bản CaramOS, giống endpoint thật trên landing (thiết kế 4.10), dùng chung với `vm-dev.sh`. Giả lập được: không trả lời, trả lỗi, trả 0% và 100%.
 
 ## 4. Tiêu chí nghiệm thu từng điều kiện
 
@@ -212,41 +224,42 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
 **M1 – Phát hành dễ hơn**
 1. Một thay đổi về cấu hình hay giao diện chỉ phải sửa ở **một** chỗ, trong `packages/caramos-desktop/`. Không còn hook, overlay hay migration nào cần sửa kèm.
 2. Danh sách bước phát hành 1.7.x **ngắn hơn** danh sách của 1.6.x. Cả hai danh sách được viết ra trong `docs/release-process.md` để so.
-3. Một script duy nhất tăng phiên bản mọi gói CaramOS và sinh changelog cho cả hai nền.
-4. Chạy thử một lần phát hành giả, từ sửa một file mặc định tới khi gói nằm trên một PPA thử: xong trong **dưới 30 phút** công người, không tính thời gian chờ Launchpad.
+3. Một script duy nhất đưa caramos-ota và `caramos-desktop` lên số của bản phát hành, sinh changelog, và ghi số phiên bản của các gói PPA khác vào danh sách của bản đó (thiết kế 4.1.3).
+4. Chạy thử một lần phát hành giả, từ sửa một file mặc định tới khi gói nằm trên PPA thử (2.7): xong trong **dưới 30 phút** công người, không tính thời gian chờ Launchpad.
 
 **M2 – Máy cũ chạy bình thường**
 1. Mọi VM ở 2.1 và 2.2 sau bàn giao: khởi động được, đăng nhập được, desktop hiện lên trong thời gian quy định ở A7.
 2. `qa-golden diff` trước và sau bàn giao: không có khác biệt nào ngoài danh sách cho phép.
-3. Các tính năng hồi quy REG-01 tới REG-15 đều qua.
+3. Các tính năng hồi quy REG-01 tới REG-17 đều qua.
 4. mintupgrade (tới bước kiểm kho, không nâng thật), Software Sources và Driver Manager mở được và chạy.
 5. Máy dual-boot: mục khởi động của Windows và CaramOS giữ nguyên tên và thứ tự.
 
 **M3 – Cập nhật bình thường**
 1. Bàn giao chạy qua đường OTA tự động, không có người bấm, không có câu hỏi dpkg nào.
 2. Sau bàn giao: `dpkg --audit` rỗng, không gói nào ở trạng thái dở dang.
-3. Cắt điện ở 4 thời điểm (trước giải nén, giữa giải nén, giữa postinst, giữa bước đánh dấu): lần khởi động sau, máy tự hoàn tất trong lần kiểm OTA tiếp theo, không cần người.
-4. Bản phát hành gói tiếp theo sau bàn giao (1.7.1 thử) tới máy qua `OWN_APPS`, theo đúng tỷ lệ phát dần.
+3. Cắt điện ở 5 thời điểm (trước giải nén, giữa giải nén, giữa postinst, sau khi cài gói mà chưa dọn file cũ, giữa bước đánh dấu): lần khởi động sau, máy tự hoàn tất trong lần kiểm OTA tiếp theo, không cần người.
+4. Bản phát hành gói tiếp theo sau bàn giao (một bản thử) tới máy qua đường OTA cho gói PPA (thiết kế 4.1.3), theo đúng tỷ lệ phát dần. Cập nhật hệ thống chạy nền không nâng gói nào từ PPA CaramOS.
 5. Cập nhật hệ thống chạy nền (Ubuntu/Mint) vẫn chạy sau bàn giao.
 6. `caramos-ota --check` trả về thành công, Update Center mở được, thông báo chạy được.
+7. Trước bàn giao, caramos-ota 1.7.0 trên máy 1.x vẫn chạy migration như cũ và không cài gói nào của `caramos-desktop` (OTA-11).
 
 **M4 – Cài một cái là Mint thành CaramOS**
-1. Trên mọi VM Mint được hỗ trợ (2.3), người dùng chỉ cần mở một file `caramos-convert`, nhập mật khẩu một lần.
+1. Trên mọi VM Mint được hỗ trợ (2.3), người dùng chỉ cần mở một file `caramos-convert`, nhập mật khẩu một lần, rồi khởi động lại theo lời mời.
 2. Sau khi chuyển và khởi động lại: `qa-golden diff` so với một máy cài từ ISO CaramOS cùng nền và cùng bản **không có khác biệt** ngoài danh sách cho phép. Danh sách này có các app người dùng đã cài và dữ liệu riêng.
 3. Mọi tài khoản đã có trên máy mang giao diện CaramOS.
 4. Mỗi tài khoản có bản sao cài đặt Mint trong `~/.local/share/caramos/before-caramos/`, và trả lại được giao diện cũ từ bản sao này.
 5. `caramos-ota --check` thành công. mintupgrade, Software Sources và Driver Manager chạy.
-6. Mint MATE, LMDE và Mint 21: bị từ chối với thông báo rõ, máy không bị thay đổi gì (`qa-golden diff` rỗng).
+6. Mint MATE, LMDE, Mint 21 và Mint 27: bị từ chối với thông báo rõ (với Mint 27: CaramOS 2.0 sẽ hỗ trợ), máy không bị thay đổi gì (`qa-golden diff` rỗng).
 
 **M5 – Dựng ISO thành công**
-1. CI dựng được ISO Cinnamon và Xfce từ gói, cho noble (và resolute ở GĐ5), không lỗi.
+1. CI dựng được ISO Cinnamon và Xfce từ gói, không lỗi.
 2. ISO khởi động được bằng BIOS, UEFI và UEFI + Secure Boot. Phiên live lên tới desktop.
 3. Cài **không có mạng** thành công. Lần đăng nhập đầu đúng giao diện CaramOS.
 4. `qa-golden diff` giữa máy cài từ ISO mới và máy cài từ ISO dựng kiểu cũ cùng bản: không có khác biệt ngoài danh sách cho phép.
 5. Kích thước ISO không tăng quá 3% so với ISO dựng kiểu cũ.
 6. `caramos-ota --check` thành công ngay sau cài.
 
-**A1 – Máy rất cũ vẫn lên được.** QA-C-1012 và QA-C-133 đi hết chuỗi OTA tới 1.7.0, bàn giao xong, đạt M2.
+**A1 – Máy rất cũ vẫn lên được.** QA-C-1012 và QA-C-133 đi hết chuỗi OTA tới 1.7.0 và đạt M2 (GĐ4a), rồi lên 1.7.0.n, bàn giao xong và đạt M2 (GĐ4b).
 
 **A2 – Giữ lựa chọn của người dùng.** Với mọi VM "đã chỉnh", mọi giá trị trong `user-choices.json` không đổi sau bàn giao. VLC đã gỡ không quay lại. Lựa chọn Tùy biến giữ nguyên, kể cả khi lựa chọn đó trùng mặc định cũ.
 
@@ -254,9 +267,9 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
 
 **A4 – Gỡ an toàn**
 1. Gỡ một app được "khuyên cài" rồi chạy `apt autoremove`: không gỡ mất gói CaramOS nào.
-2. Gỡ hẳn các gói CaramOS: piuparts qua trên noble và resolute. Không còn diversion nào. Máy khởi động và đăng nhập được như Mint thường.
+2. Gỡ hẳn các gói CaramOS: piuparts qua trên noble. Không còn diversion nào. Máy khởi động và đăng nhập được như Mint thường.
 
-**A5 – Launchpad dựng được.** Cả hai nền dựng giống Launchpad trong CI thành công. Lần tải lên PPA thật dựng thành công cả hai nền.
+**A5 – Launchpad dựng được.** Bản dựng giống Launchpad cho noble trong CI thành công. Bản tải lên PPA thử dựng thành công trên Launchpad, trước khi tải lên PPA chính.
 
 **A6 – Script gói có test tự động.** Toàn bộ MS-xx chạy trong CI, đều qua.
 
@@ -269,15 +282,15 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
 
 **A9 – App khác không ảnh hưởng.** Test của App Center (chạy qua env-run.sh), Tùy biến và Góp ý & Trợ giúp đều qua. APP-01 tới APP-05 qua.
 
-**A10 – Đường lên Mint 27.** Ở GĐ5: M4 và M5 qua trên resolute.
+**A10 – Đường lên Mint 27.** Chuyển sang nhánh `caramos-2.0` (anh quyết, 20/12). Ở 1.7.0 chỉ kiểm mục tiêu "không làm khó 2.0" (G3): PKG-12 qua.
 
 **A11 – Sửa được bằng OTA sau.** HO-14 qua: một bản sửa gửi bằng OTA tới được máy có bàn giao lỗi.
 
-**A12 – Phát dần.** Đạt ROL-01 tới ROL-08.
+**A12 – Phát dần.** Đạt ROL-01 tới ROL-15 và OTA-10.
 
-**A13 – Theo dõi.** Đạt REP-01 tới REP-06.
+**A13 – Theo dõi.** Đạt REP-01 tới REP-07.
 
-**A14 – Máy thật.** Bàn giao trên `caramos-real`, 3 máy tình nguyện và 1 phòng máy ở nấc 5%:
+**A14 – Máy thật.** Bàn giao trên `caramos-real`, 3 máy tình nguyện và 1 phòng máy ở nấc 5% của GĐ4b:
 - không có lỗi S1 hay S2;
 - người dùng ở các máy đó xác nhận không thấy gì khác lạ sau 3 ngày.
 
@@ -290,28 +303,32 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
 - **TC-PKG-01** (P0 · CI · GĐ1) Dựng giống Launchpad trên noble.
   - Bước: chạy `launchpad-like-build.sh` với nguồn `caramos-desktop` và chroot noble.
   - Mong đợi: dựng thành công, ra đủ 6 gói nhị phân, không truy cập mạng (chạy trong namespace không có mạng).
-- **TC-PKG-02** (P0 · CI · GĐ1) Như PKG-01, cho resolute.
 - **TC-PKG-03** (P0 · CI · GĐ1) lintian.
   - Mong đợi: không có lỗi (E:). Cảnh báo (W:) nào còn lại thì có override kèm lý do trong `debian/*.lintian-overrides`.
 - **TC-PKG-04** (P0 · CI · GĐ1) Thứ tự phiên bản.
-  - Bước: `dpkg --compare-versions` cho các cặp: bản noble mới < bản resolute cùng số < bản không hậu tố; bản 1.6.x hiện tại < bản noble đầu tiên của 1.7.0.
-  - Mong đợi: đúng hết.
+  - Bước: `dpkg --compare-versions` cho các cặp: bản 1.6.x hiện tại của caramos-ota < bản 1.7.0; bản thử trên PPA thử (`1.7.0~test1`) < bản phát hành 1.7.0; 1.7.0 < bản bàn giao 1.7.0.n.
+  - Mong đợi: đúng hết. Không gói nào mang hậu tố nền (`~24.04`).
 - **TC-PKG-05** (P1 · CI · GĐ1) Script tăng phiên bản.
   - Bước: chạy script với `1.7.0`.
-  - Mong đợi: mọi gói CaramOS cùng lên phiên bản mới, changelog có mục cho noble (`~24.04.1`) và resolute (`~26.04.1`), không sửa file nào ngoài changelog và file phiên bản.
-- **TC-PKG-06** (P0 · CI · GĐ1) Gói meta.
+  - Mong đợi: caramos-ota và `caramos-desktop` cùng lên `1.7.0`, mỗi changelog có một mục cho noble. Các gói PPA khác (caramos-business, các gói dựng lại) giữ số của chúng, và số phiên bản của từng gói được ghi vào danh sách gói của bản đó trong caramos-ota (thiết kế 4.1.3). Không sửa file nào ngoài changelog, file phiên bản và danh sách đó.
+- **TC-PKG-06** (P0 · CI · GĐ2) Gói meta và gói cấu hình chung.
   - Bước: đọc `Depends` / `Recommends`.
-  - Mong đợi: app nằm ở `Recommends`, không nằm ở `Depends`. `Depends` có `caramos-ota (>= H_seed)`, không có vòng phụ thuộc (kiểm bằng `apt-get -s install` trên chroot).
+  - Mong đợi: app nằm ở `Recommends`, không nằm ở `Depends`. Gói meta có `Depends: caramos-ota (>= 1.7.0~)` (mức sàn H_seed), và `caramos-settings-common` cũng tự có dòng đó. `dpkg --compare-versions 1.7.0~test1 ge 1.7.0~` đúng, nên bản thử trên PPA thử đạt mức sàn. Không có vòng phụ thuộc (kiểm bằng `apt-get -s install` trên chroot).
 - **TC-PKG-07** (P0 · CI · GĐ2) Không phụ thuộc mạng lúc dựng.
   - Bước: tìm trong `debian/rules` và script dựng các lệnh `curl`, `wget`, `git clone`.
   - Mong đợi: không có. Font, theme và applet đều đã đóng sẵn vào gói, có file giấy phép trong `debian/copyright`.
+- **TC-PKG-08** (P1 · tay · GĐ1) Tải lên PPA thử.
+  - Bước: tải `caramos-desktop` lên PPA thử, lần đầu ở GĐ1, rồi mỗi khi có bản mới.
+  - Mong đợi: Launchpad dựng xong, gói Published, cài được trên VM có thêm PPA thử.
 - **TC-PKG-09** (P0 · VM · GĐ2) Purge mọi gói CaramOS.
   - Mong đợi: `dpkg-divert --list` không còn mục nào của CaramOS, `os-release` là bản Mint gốc, máy khởi động và đăng nhập được như Mint thường.
 - **TC-PKG-10** (P0 · CI · GĐ2) caramos-ota độc lập.
   - Mong đợi: `caramos-ota` không có `Depends` hay `Recommends` vào `caramos-desktop*`. Gỡ meta xong, `caramos-ota --check` vẫn chạy.
-- **TC-PKG-11** (P0 · CI · GĐ2) Không trùng file với caramos-ota.
-  - Mong đợi: không đường dẫn nào nằm trong cả gói `caramos-ota` lẫn một gói `caramos-desktop` (so `dpkg-deb -c`). Không có `/etc/xdg/caramos-xfce` dưới dạng symlink trong gói nào.
-- **TC-PKG-08** (P1 · tay · GĐ2) Tải lên PPA thật cho cả hai nền. Gói arch:all giống nhau được chép từ noble sang resolute. Mong đợi: cả hai Published.
+- **TC-PKG-11** (P0 · CI · GĐ2) Không trùng file hay tên lệnh với caramos-ota.
+  - Mong đợi: không đường dẫn nào nằm trong cả gói `caramos-ota` lẫn một gói `caramos-desktop` (so `dpkg-deb -c`), kể cả nguồn PPA `caramos-ppa.sources` và keyring PPA, hai file chỉ thuộc caramos-ota. Không lệnh nào trùng tên giữa hai bên: `caramos-restore-look` chỉ thuộc caramos-ota, lệnh trả giao diện Mint là `caramos-restore-mint-look`. Không có `/etc/xdg/caramos-xfce` dưới dạng symlink trong gói nào.
+- **TC-PKG-12** (P1 · CI · GĐ2) Không gắn với noble (G3).
+  - Bước: script lint đọc tên gói, đường dẫn và tên file trong mọi gói `caramos-desktop`, và tìm trong code mới những chỗ đọc tên nền Ubuntu (`UBUNTU_CODENAME`, `VERSION_CODENAME`, `lsb_release -c`).
+  - Mong đợi: không tên hay đường dẫn nào chứa `noble` hay `24.04`, trừ bảng mã bản Mint và các bản tham chiếu theo từng bản Mint. Code mới chỉ đọc tên nền qua một hàm.
 
 ### 5.2 MS – Script của gói (chạy bằng ms-harness)
 
@@ -330,8 +347,10 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
   - Mong đợi: `postrm abort-install` trả file cũ về chỗ. Chạy `dpkg --configure -a` rồi cài lại thì thành công.
 - **TC-MS-06** (P0 · CI · GĐ2) Hủy lúc postinst.
   - Mong đợi: gói ở trạng thái `half-configured`. `dpkg --configure -a` hoàn tất, không mất file.
-- **TC-MS-07** (P0 · CI · GĐ2) Symlink trong `/etc` không phải conffile.
-  - Mong đợi: `dpkg-query -W -f '${Conffiles}'` không chứa các symlink `/etc/xdg/xdg-cinnamon*`.
+- **TC-MS-07** (P0 · CI · GĐ2) Thư mục `xdg-cinnamon` có sẵn.
+  - Điều kiện trước: thư mục gốc giả có `/etc/xdg/xdg-cinnamon/autostart/` và `/etc/xdg/xdg-cinnamon2d/autostart/` là thư mục thật, chứa các file mà migration đã ghi (checksum đã biết).
+  - Bước: cài `caramos-settings-cinnamon`.
+  - Mong đợi: cài thành công; hai đường dẫn vẫn là thư mục; các file đó giờ thuộc gói (`dpkg -S`), không có `.dpkg-dist`. Gói không đặt symlink nào ở chỗ mà máy cũ có thư mục thật, và symlink nào gói đặt trong `/etc` cũng không phải conffile (`dpkg-query -W -f '${Conffiles}'`).
 - **TC-MS-08** (P0 · CI · GĐ2) Chuyển hướng file và trigger.
   - Bước: cài gói giả làm chủ một file JS, cài `caramos-settings-cinnamon`, rồi nâng gói giả lên bản mới.
   - Mong đợi: `dpkg-divert --list` có mục chuyển hướng. Sau khi nâng, trigger áp lại bản vá vào file mới.
@@ -340,25 +359,26 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
   - Mong đợi: file đích là file gốc chưa vá, có log `patch: skipped <tên>, using upstream`, dpkg không lỗi.
 - **TC-MS-10** (P0 · CI · GĐ2) Gỡ và purge.
   - Mong đợi: không còn chuyển hướng, file gốc trở về tên gốc, không còn file nào của CaramOS trong các thư mục của gói.
-- **TC-MS-11** (P0 · CI · GĐ2) Chặn cài nhầm bản.
+- **TC-MS-11** (P0 · CI · GĐ2) Lớp chặn cuối khi cài nhầm bản.
   - Điều kiện trước: `/etc/linuxmint/info` có `EDITION="MATE"`.
-  - Mong đợi: preinst của `caramos-desktop-cinnamon` thoát lỗi với thông báo rõ, không gói nào được cài.
+  - Bước: cài thẳng từng gói CaramOS (meta, các gói cấu hình, `caramos-branding`) bằng `dpkg -i`, bỏ qua bước kiểm trước apt.
+  - Mong đợi: preinst của mỗi gói thoát lỗi với thông báo rõ, không gói nào được giải nén, không có chuyển hướng nào. Đường chính, kiểm trước khi gọi apt, được test ở CONV-04 và HO-26.
 - **TC-MS-12** (P0 · CI · GĐ2) Tạo sổ migration.
   - Điều kiện trước: không có `migrations.json`, không có `/etc/caramos-release`.
-  - Mong đợi: sau khi cài `caramos-settings-common`, cả hai file đều có. Mọi migration trong sổ được đánh dấu "đã có gói thay". Chạy `caramos-ota --check` trong thư mục gốc giả không báo lỗi sổ.
+  - Mong đợi: sau khi cài `caramos-settings-common`, cả hai file đều có. Mọi migration trong sổ được đánh dấu "đã có gói thay", và sổ ghi máy được tạo bằng gói (dòng mà bước bàn giao đọc, HO-03). Chạy `caramos-ota --check` trong thư mục gốc giả không báo lỗi sổ.
 - **TC-MS-13** (P0 · CI · GĐ2) Đã có sổ thì không ghi đè.
   - Điều kiện trước: có sẵn `migrations.json` của một máy 1.6.
   - Mong đợi: sổ giữ nguyên nội dung.
 - **TC-MS-14** (P0 · CI · GĐ2) Script của gói không gọi apt.
   - Bước: tìm trong mọi preinst, postinst, prerm, postrm, triggers.
   - Mong đợi: không có `apt`, `apt-get`, `apt-mark`. Việc đánh dấu cài thủ công do bên cài meta làm, và được kiểm ở HO-01, CONV-01, ISO-08: `apt-mark showmanual` có các gói settings, branding và caramos-ota.
-- **TC-MS-15** (P0 · CI · GĐ2) Các file caramos-ota đang có.
-  - Mong đợi: khi `caramos-settings-common` đã cài, `Xsession.d/85*` và `96*` của caramos-ota thoát ngay (không làm gì), các khóa trong `zz_caramos-ota.gschema.override` trùng giá trị với `zz_caramos.gschema.override` (không mâu thuẫn), và `/usr/share/caramos-ota/xfce` không còn được thư mục cấu hình Xfce trỏ tới. Khi chưa có thì mọi thứ chạy như cũ.
+- **TC-MS-15** (P0 · CI · GĐ2) Các file caramos-ota đang có vẫn chạy.
+  - Mong đợi: khi các gói mới đã cài, các file `Xsession.d` 85, 90 và 96 của caramos-ota vẫn chạy y như cũ, không có điều kiện nào dựa vào gói mới. `97caramos-user-steps` của `caramos-settings-common` đứng sau `96caramos-login-actions` theo thứ tự tên file, nên chạy sau. Khóa nào có trong cả `zz_caramos-ota.gschema.override` lẫn `zz_caramos.gschema.override` thì giá trị của `zz_caramos` thắng (`gsettings get` trên schema đã biên dịch). Phần chạy thật trên máy được kiểm ở REG-16, REG-17 và LAB-02.
 - **TC-MS-16** (P0 · CI · GĐ2) Bảng checksum và danh sách mặc định cũ đủ.
-  - Bước: chạy lại script sinh bảng trên mọi ISO 1.0, 1.3, 1.5, 1.6 và mọi migration, so với bảng trong gói.
-  - Mong đợi: với mỗi file `/etc` mà gói nhận, mọi checksum lịch sử đều có trong bảng. Danh sách "mặc định cũ" có mọi giá trị mà migration của 1.6.0 đặt.
+  - Bước: chạy lại script sinh bảng trên mọi ISO đã phát hành (1.0.x, 1.3.x, 1.4.0, 1.5.x, 1.6.x), ISO 1.7.0 và mọi migration, so với bảng trong gói.
+  - Mong đợi: với mỗi file `/etc` mà gói nhận, kể cả nguồn Lotus, mọi checksum lịch sử đều có trong bảng. Danh sách "mặc định cũ" có mọi giá trị mà migration đặt, tới bản bàn giao: các migration của 1.6.x và các migration viết trong lúc chờ bàn giao.
 - **TC-MS-17** (P0 · CI · GĐ2) piuparts.
-  - Bước: install/purge trên chroot noble và resolute, có `--extra-repo` của Mint và PPA.
+  - Bước: install/purge trên chroot noble, có `--extra-repo` của Mint, kho Lotus và PPA thử.
   - Mong đợi: qua. Sau purge không còn diversion.
 - **TC-MS-18** (P0 · CI · GĐ2) Trả bản gốc vào file bị chuyển hướng.
   - Điều kiện trước: gói giả `base-files` có `/etc/issue` là conffile; file trên đĩa đã bị sửa thành nội dung CaramOS (giống máy 1.x).
@@ -366,6 +386,18 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
   - Mong đợi: `/etc/issue.distrib` có md5 đúng bằng md5 dpkg ghi trong Conffiles của gói giả; `/etc/issue` là symlink tới `/etc/caramos/identity/issue`. Nâng gói giả lên bản mới (conffile đổi) với dpkg không có `--force-confold`: không có câu hỏi nào. Lặp lại với một bản gốc mà không bản tham chiếu nào khớp: file giữ nguyên, có log, không lỗi.
 - **TC-MS-19** (P0 · CI · GĐ1) `$DPKG_ROOT`.
   - Mong đợi: mọi đường dẫn tuyệt đối trong script của gói đều đi qua `$DPKG_ROOT` (kiểm bằng script lint). Chạy cả bộ MS trong thư mục gốc giả không chạm file nào ngoài thư mục đó (kiểm bằng `strace -e trace=file` hoặc so mtime của `/etc` thật).
+- **TC-MS-20** (P0 · CI · GĐ2) Tên hệ điều hành khi giải nén `caramos-branding` bị ngắt.
+  - Điều kiện trước: hai thư mục gốc giả, một giống máy 1.x (5 file nhận diện đã mang nội dung CaramOS), một giống máy Mint mới (file của Mint).
+  - Bước: cài `caramos-branding`, cho hủy ở từng thời điểm: sau preinst, giữa lúc giải nén, trước postinst (`QA_FAIL_AT`).
+  - Mong đợi: ở mọi thời điểm, cả 5 đường dẫn đều đọc ra một file có nội dung, không có symlink nào trỏ vào chỗ trống, và `/etc/caramos/identity/*` có trước khi symlink xuất hiện. Sau `dpkg --configure -a` hoặc cài lại, nội dung là của CaramOS.
+- **TC-MS-21** (P0 · CI · GĐ2) Nguồn Lotus không bị trùng.
+  - Điều kiện trước: chroot noble có `/etc/apt/sources.list.d/fcitx5-lotus.list` và `/etc/apt/keyrings/fcitx5-lotus.gpg` y như hook 0150 ghi.
+  - Bước: cài `caramos-settings-common`, rồi chạy `apt-get update`.
+  - Mong đợi: hai file thuộc gói (`dpkg -S`), không có `.dpkg-dist`, máy chỉ có một nguồn Lotus, và `apt-get update` không báo lỗi `Signed-By` mâu thuẫn.
+- **TC-MS-22** (P0 · CI · GĐ3) Các gói CaramOS tiếp quản file của `caramos-convert`.
+  - Điều kiện trước: thư mục gốc giả đã cài `caramos-convert`, gồm bốn file apt: nguồn và keyring PPA, nguồn và khóa Lotus. Một thư mục gốc giả khác có thêm một nguồn Lotus mà người dùng tự thêm ở đường dẫn khác.
+  - Bước: cài caramos-ota (hoặc gói giả có cùng hai file và cùng `Replaces`) và `caramos-settings-common`, rồi purge `caramos-convert`.
+  - Mong đợi: không có câu hỏi dpkg nào. Sau purge, bốn file vẫn còn: nguồn và keyring PPA thuộc caramos-ota, nguồn và khóa Lotus thuộc `caramos-settings-common` (`dpkg -S`), không có `.dpkg-dist`. Nguồn Lotus của người dùng nằm trong `/var/lib/caramos/before-caramos/`, không quay lại `sources.list.d`. Hủy giữa lúc giải nén `caramos-convert` (`QA_FAIL_AT`) thì file của người dùng về đúng chỗ cũ.
 
 ### 5.3 DEF – Mặc định
 
@@ -374,7 +406,7 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
   - Mong đợi: đúng giá trị CaramOS, không phải giá trị của `mint-artwork`.
 - **TC-DEF-02** (P0 · VM · GĐ2) Mục riêng cho từng desktop.
   - Mong đợi: khóa đặt cho Cinnamon không ảnh hưởng phiên Xfce, và ngược lại (QA-BOTH).
-- **TC-DEF-03** (P0 · VM · GĐ4) Cơ sở dữ liệu dconf hệ thống.
+- **TC-DEF-03** (P0 · VM · GĐ4b) Cơ sở dữ liệu dconf hệ thống.
   - Bước: bàn giao trên QA-C-154 (bàn giao tự động, nên chạy lúc khởi động).
   - Mong đợi:
     - các file `local.d/00–03` của CaramOS không còn; có các file mới `local.d/50-caramos-*` thuộc gói;
@@ -382,11 +414,11 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
     - các khóa có schema giờ đến từ `zz_caramos.gschema.override` (`gsettings get` trả đúng giá trị ở tài khoản mới);
     - `dconf update` đã chạy trong lúc bàn giao, không có phiên nào mở (journal).
   - Lặp lại với một keyfile `00–03` đã sửa tay: file đó giữ nguyên, có log `adopt: kept user file`.
-- **TC-DEF-04** (P0 · VM · GĐ4) Không chạy `dconf update` trong phiên đang mở.
-  - Bước: bàn giao lúc đang có người đăng nhập Cinnamon.
+- **TC-DEF-04** (P0 · VM · GĐ4b) Không chạy `dconf update` trong phiên đang mở.
+  - Bước: chạy bàn giao tay từ Update Center lúc đang đăng nhập Cinnamon (bàn giao tự động không bao giờ chạy trong phiên, HO-24).
   - Mong đợi: Cinnamon không crash (journal không có lỗi của cinnamon), `dconf update` chỉ chạy ở lần khởi động sau.
 - **TC-DEF-05** (P0 · VM · GĐ2) Thư mục cấu hình Cinnamon.
-  - Mong đợi: trong phiên Cinnamon, `XDG_DATA_DIRS` bắt đầu bằng `/usr/share/cinnamon`, và `XDG_CONFIG_DIRS` có `/etc/xdg/xdg-cinnamon`. Trong phiên cinnamon2d cũng vậy (QA-2D).
+  - Mong đợi: trong phiên Cinnamon, `XDG_DATA_DIRS` bắt đầu bằng `/usr/share/cinnamon`, và `XDG_CONFIG_DIRS` có `/etc/xdg/xdg-cinnamon`. Trong phiên cinnamon2d (QA-2D), hai thư mục đó là `/usr/share/cinnamon2d` và `/etc/xdg/xdg-cinnamon2d`. Ở cả hai phiên, các file `.desktop` thay thế và các mục tự khởi động của CaramOS đều có hiệu lực (so danh sách app trong menu và các tiến trình tự khởi động).
 - **TC-DEF-06** (P0 · VM · GĐ2) Thư mục cấu hình Xfce.
   - Mong đợi: trên máy cài từ ISO mới, `XDG_CONFIG_DIRS` bắt đầu bằng `/usr/share/caramos/xfce`, rồi tới `/etc/xdg/xdg-xfce`. Trên máy 1.x đã bàn giao còn sót `/etc/xdg/caramos-xfce` (file đã sửa tay), thứ tự là `/usr/share/caramos/xfce`, `/etc/xdg/caramos-xfce`, `/etc/xdg/xdg-xfce`. Tài khoản mới nhận panel, Whisker và Thunar của CaramOS.
 - **TC-DEF-07** (P1 · VM · GĐ2) File `.desktop` thay thế.
@@ -403,26 +435,26 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
     - `/etc/lsb-release` có `DISTRIB_ID=CaramOS` và `DISTRIB_CODENAME=zena`;
     - `/etc/issue` và `/etc/issue.net` có chữ CaramOS và số phiên bản.
 - **TC-ID-02** (P0 · VM · GĐ2) Chuyển hướng và symlink.
-  - Mong đợi: `dpkg-divert --list` có đúng 5 mục: `/usr/lib/os-release`, `/etc/lsb-release`, `/etc/issue`, `/etc/issue.net`, `/etc/linuxmint/info`. Mỗi đường dẫn là symlink tới `/etc/caramos/identity/<tên>`. `/etc/os-release` vẫn là symlink gốc của base-files tới `../usr/lib/os-release`. `cat /etc/os-release` ra nội dung CaramOS.
+  - Mong đợi: `dpkg-divert --list` có đúng 5 mục của `caramos-branding`: `/usr/lib/os-release`, `/etc/lsb-release`, `/etc/issue`, `/etc/issue.net`, `/etc/linuxmint/info`. Mỗi đường dẫn là symlink tới `/etc/caramos/identity/<tên>`. `/etc/os-release` vẫn là symlink gốc của base-files tới `../usr/lib/os-release`. `cat /etc/os-release` ra nội dung CaramOS.
 - **TC-ID-03** (P0 · VM · GĐ2) caramos-ota không ghi xuyên qua symlink.
   - Bước: chạy một lần ghi phiên bản.
   - Mong đợi: các file trong `/etc/caramos/identity/` được thay bằng cách ghi file tạm rồi đổi tên (kiểm inode đổi). Symlink giữ nguyên.
 - **TC-ID-04** (P0 · VM · GĐ2) mintupgrade nhận máy.
   - Bước: chạy phần kiểm phiên bản của mintupgrade (`VersionCheck`, chỉ đọc).
   - Mong đợi: qua, không báo "unknown version" hay "edition".
-- **TC-ID-05** (P0 · VM · GĐ4) Bản gốc được trả lại trên máy 1.x.
+- **TC-ID-05** (P0 · VM · GĐ4b) Bản gốc được trả lại trên máy 1.x.
   - Môi trường: QA-C-154 và QA-X-154 sau bàn giao (trên máy 1.x các file này đã bị CaramOS sửa từ lúc dựng ISO).
   - Mong đợi: `dpkg --verify base-files mint-info-<bản> ubuntu-system-adjustments` không báo file nào trong 6 file nhận diện và `50_linuxmint.cfg`. Chạy tay `apt install --reinstall base-files mint-info-<bản>` trong Terminal: không có câu hỏi nào, tên máy vẫn là CaramOS.
+- **TC-ID-06** (P0 · VM · GĐ2) GRUB.
+  - Mong đợi: có `/etc/default/grub.d/60_caramos.cfg` với `GRUB_DISTRIBUTOR="CaramOS"`. `50_linuxmint.cfg` trở về nội dung gốc (md5 khớp dpkg). `GRUB_DISTRIBUTOR` cuối cùng vẫn là `CaramOS`. `efibootmgr` vẫn có mục CaramOS cũ. Sau `update-grub` và cài lại `grub-efi-amd64-signed`, không có mục EFI mới.
 - **TC-ID-07** (P1 · VM · GĐ2) Mã bản Mint đến từ bảng của caramos-ota.
   - Bước: giả lập caramos-ota có bảng ghi một bản Mint mới cho noble, chạy một lần ghi phiên bản.
   - Mong đợi: `/etc/linuxmint/info` và `/etc/lsb-release` mang mã mới. Không có file `.distrib` nào bị đọc (log).
-- **TC-ID-06** (P0 · VM · GĐ2) GRUB.
-  - Mong đợi: có `/etc/default/grub.d/60_caramos.cfg` với `GRUB_DISTRIBUTOR="CaramOS"`. `50_linuxmint.cfg` trở về nội dung gốc (md5 khớp dpkg). `GRUB_DISTRIBUTOR` cuối cùng vẫn là `CaramOS`. `efibootmgr` vẫn có mục CaramOS cũ. Sau `update-grub` và cài lại `grub-efi-amd64-signed`, không có mục EFI mới.
 
 ### 5.5 CIN – Bản vá Cinnamon
 
 - **TC-CIN-01** (P0 · CI · GĐ1) Áp thử mọi bản vá.
-  - Bước: tải gói `cinnamon` mới nhất từ kho Mint (zena, và adrien ở GĐ5), áp mọi bản vá.
+  - Bước: tải gói `cinnamon` mới nhất từ kho Mint (zena), áp mọi bản vá.
   - Mong đợi: mọi bản vá khớp. Bản nào không khớp thì CI đỏ, kèm tên bản vá.
 - **TC-CIN-02** (P0 · VM · GĐ2) Bản vá có tác dụng.
   - Mong đợi: mỗi bản vá có một kiểm đo được, chạy bằng script trong VM qua `org.Cinnamon.Eval` hoặc ảnh chụp:
@@ -445,25 +477,22 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
 
 - **TC-RUN-01** (P0 · VM · GĐ2) Tài khoản mới.
   - Bước: tạo tài khoản mới trên máy cài từ ISO mới, đăng nhập.
-  - Mong đợi: stamp được ghi ở bước mới nhất, không bước nào chạy (log của bộ chạy), giao diện CaramOS đúng.
-- **TC-RUN-02** (P0 · VM · GĐ4) Tài khoản đã có, sạch.
+  - Mong đợi: stamp được ghi ở bước mới nhất, không bước nào chạy (log của bộ chạy), giao diện CaramOS đúng. Chạy cả trên VM dùng llvmpipe (không có driver đồ họa), nơi `96caramos-cinnamon-effects` ghi dconf ngay trước bộ chạy ở lần đăng nhập đầu: tài khoản vẫn được coi là mới.
+- **TC-RUN-02** (P0 · VM · GĐ4b) Tài khoản đã có, sạch.
   - Mong đợi: sau bàn giao, `/var/lib/caramos/accounts.json` có uid của mọi tài khoản thật với chế độ `handover`. Ở lần đăng nhập sau, stamp được ghi bằng chính người dùng đó ở bước nền, không bước nào làm lại việc migration đã làm.
-- **TC-RUN-03** (P0 · VM · GĐ4) Bước chỉ sửa giá trị còn là mặc định cũ.
+- **TC-RUN-03** (P0 · VM · GĐ4b) Bước chỉ sửa giá trị còn là mặc định cũ.
   - Bước: thêm một bước thử đổi khóa X. Một tài khoản để X ở mặc định cũ, một tài khoản đã chỉnh X.
   - Mong đợi: tài khoản thứ nhất đổi, tài khoản thứ hai giữ nguyên.
-- **TC-RUN-04** (P0 · VM · GĐ4) Lựa chọn Tùy biến trùng mặc định cũ.
+- **TC-RUN-04** (P0 · VM · GĐ4b) Lựa chọn Tùy biến trùng mặc định cũ.
   - Mong đợi: bộ chạy nhận ra đó là lựa chọn Tùy biến (trạng thái của Tùy biến) và không đổi.
-- **TC-RUN-05** (P0 · VM · GĐ4) Hàng đợi theo người dùng.
+- **TC-RUN-05** (P0 · VM · GĐ4b) Hàng đợi theo người dùng.
   - Điều kiện trước: `QUEUE_DIR` có việc chờ cho một tài khoản.
-  - Mong đợi: bàn giao (chạy bằng root) không chạm vào hàng đợi. Ở lần đăng nhập sau, việc chờ chạy trước, rồi mới tới đặt stamp và các bước, và tất cả chạy trước khi desktop lên.
-- **TC-RUN-06** (P0 · VM · GĐ4) Thư mục nhà mã hóa (QA-ECRYPT).
+  - Mong đợi: bàn giao (chạy bằng root) không chạm vào hàng đợi. Ở lần đăng nhập sau, `96caramos-login-actions` của caramos-ota chạy việc chờ trước, rồi `97caramos-user-steps` mới đặt stamp và chạy các bước, và tất cả chạy trước khi desktop lên (xem thứ tự trong log).
+- **TC-RUN-06** (P0 · VM · GĐ4b) Thư mục nhà mã hóa (QA-ECRYPT).
   - Mong đợi: lúc bàn giao, thư mục nhà mã hóa chưa mở mà uid vẫn có trong `accounts.json`. Lần đăng nhập đầu sau bàn giao, tài khoản được coi là tài khoản cũ (stamp ở bước nền), giao diện không bị đổi sai.
-- **TC-RUN-07** (P0 · VM · GĐ4) Nhiều tài khoản (QA-MULTI).
-  - Mong đợi: mỗi tài khoản có stamp riêng do chính nó ghi (`stat` ra đúng uid). Tài khoản có trong `accounts.json` nhưng chưa đăng nhập lần nào được coi là tài khoản cũ. Tài khoản tạo sau bàn giao được coi là mới (stamp ở bước mới nhất).
-- **TC-RUN-13** (P0 · VM · GĐ4) Root không ghi gì vào thư mục nhà.
-  - Bước: tạo file mốc thời gian, bàn giao, rồi `find /home -newer <mốc> -user root`.
-  - Mong đợi: không có kết quả nào.
-- **TC-RUN-08** (P1 · VM · GĐ4) Hai desktop (QA-BOTH).
+- **TC-RUN-07** (P0 · VM · GĐ4b) Nhiều tài khoản (QA-MULTI).
+  - Mong đợi: mỗi tài khoản có stamp riêng do chính nó ghi (`stat` ra đúng uid). Tài khoản có trong `accounts.json` nhưng chưa đăng nhập lần nào được coi là tài khoản cũ. Tài khoản tạo sau bàn giao được coi là mới (stamp ở bước mới nhất), kể cả khi `96caramos-cinnamon-effects` vừa ghi dconf cho nó ở lần đăng nhập đầu (VM dùng llvmpipe).
+- **TC-RUN-08** (P1 · VM · GĐ4b) Hai desktop (QA-BOTH).
   - Mong đợi: tài khoản Cinnamon chạy các bước của Cinnamon, tài khoản Xfce chạy các bước của Xfce. Chuyển phiên không làm hỏng gì.
 - **TC-RUN-09** (P0 · VM · GĐ2) Không có `dconf update` trong phiên.
   - Bước: theo dõi tiến trình suốt lúc đăng nhập (`auditctl` hoặc `execsnoop`).
@@ -471,148 +500,195 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
 - **TC-RUN-10** (P1 · VM · GĐ2) Tốc độ.
   - Mong đợi: khi đã cập nhật đủ, bộ chạy xong dưới 200 ms, đo trong log của nó.
 - **TC-RUN-11** (P0 · VM · GĐ3) Chế độ chuyển máy Mint.
-  - Mong đợi: `accounts.json` có các uid của máy Mint với chế độ `converted`. Lần đăng nhập đầu của mỗi tài khoản cũ: bản sao được ghi trước, rồi các khóa và kênh xfconf mà CaramOS đặt mặc định bị đặt lại, nên tài khoản mang giao diện CaramOS. Tài liệu và dữ liệu app không đổi (so sha256 của `~/Documents`, `~/.mozilla`). Lần đăng nhập sau không áp lại.
+  - Mong đợi: `accounts.json` có các uid của máy Mint với chế độ `converted`. Lần đăng nhập đầu của mỗi tài khoản cũ: bản sao được ghi trước, gồm cả `~/.config/cinnamon/spices/` và `~/.config/xfce4/panel/`; rồi các khóa và kênh xfconf mà CaramOS đặt mặc định bị đặt lại và hai thư mục kia được dời đi, nên tài khoản mang giao diện CaramOS, kể cả app ghim trên panel. Tài liệu và dữ liệu app không đổi (so sha256 của `~/Documents`, `~/.mozilla`). Lần đăng nhập sau không áp lại.
 - **TC-RUN-12** (P1 · VM · GĐ3) Trả lại giao diện Mint.
-  - Bước: chạy `caramos-restore-look` bằng tài khoản đó, đăng xuất rồi đăng nhập lại.
-  - Mong đợi: `dconf dump /` và các kênh Xfce khớp với lúc trước khi chuyển (trừ các khóa Mint tự đổi khi đăng nhập, liệt kê trong danh sách cho phép).
+  - Bước: chạy `caramos-restore-mint-look` bằng tài khoản đó, đăng xuất rồi đăng nhập lại.
+  - Mong đợi: `dconf dump /`, các kênh Xfce và hai thư mục `spices`, `panel` khớp với lúc trước khi chuyển (trừ các khóa Mint tự đổi khi đăng nhập, liệt kê trong danh sách cho phép). Lệnh `caramos-restore-look` của caramos-ota trên Xfce vẫn làm đúng việc cũ của nó.
+- **TC-RUN-13** (P0 · VM · GĐ4b) Root không ghi gì vào thư mục nhà.
+  - Bước: tạo file mốc thời gian, bàn giao, rồi `find /home -newer <mốc> -user root`.
+  - Mong đợi: không có kết quả nào.
+- **TC-RUN-14** (P1 · VM · GĐ4b) Thư mục nhà có dấu vết CaramOS mà uid không có trong danh sách (giống tài khoản mạng SSSD, LDAP).
+  - Bước: sau bàn giao, xóa uid của một tài khoản đã dùng khỏi `accounts.json`, rồi đăng nhập bằng tài khoản đó.
+  - Mong đợi: bộ chạy thấy `~/.config/dconf/user` hoặc `~/.local/state/caramos/login-actions.json` có ngày ghi trước dấu xong của bàn giao, và coi đó là tài khoản cũ (stamp ở bước nền), không coi là tài khoản mới. Cài đặt của tài khoản không bị đổi sai.
+- **TC-RUN-15** (P0 · VM · GĐ2) Bộ chạy chạy ở lần đăng nhập thường.
+  - Điều kiện trước: máy cài từ ISO mới, một tài khoản đăng nhập bằng mật khẩu (không tự đăng nhập), hàng đợi trống. Cài một bản thử có thêm một bước mới.
+  - Mong đợi: ở lần đăng nhập sau, `97caramos-user-steps` chạy bước mới trước khi desktop lên, dù `96caramos-login-actions` không có việc gì để làm.
 
 ### 5.7 HO – Bàn giao
 
 Mọi test HO chạy qua đường OTA tự động trên VM, trừ khi ghi khác.
 
-- **TC-HO-01** (P0 · VM · GĐ4) Bàn giao chuẩn.
+- **TC-HO-01** (P0 · VM · GĐ4b) Bàn giao chuẩn.
   - Môi trường: QA-C-160 và QA-X-160.
-  - Mong đợi: kết quả "xong", máy đạt M2, `qa-golden diff` sạch. Báo cáo hằng ngày gửi `version` là bản mới, không còn `wait`. `apt-mark showmanual` có các gói settings, branding và caramos-ota.
-- **TC-HO-02** (P0 · VM · GĐ4) Đã có gói thì không chạy lại.
-  - Bước: chạy bàn giao lần hai; rồi gỡ meta nhưng giữ `caramos-settings-common` và chạy lại; rồi gỡ cả hai và chạy lại.
-  - Mong đợi: hai lần đầu thoát ngay, không gọi apt (log), kết quả "xong". Lần thứ ba bàn giao chạy lại và cài đủ.
-- **TC-HO-03** (P0 · VM · GĐ4) Không chạy trong lúc dựng ISO.
-  - Bước: dựng ISO từ gói, xem log của `ota_bootstrap`.
-  - Mong đợi: bước bàn giao báo đã có gói rồi thoát, không truy cập PPA.
-- **TC-HO-04** (P0 · VM · GĐ4) Chưa tới lượt phát dần.
+  - Mong đợi: kết quả "xong", máy đạt M2, `qa-golden diff` sạch. Báo cáo hằng ngày gửi `version` là bản mới, không còn `wait`. `apt-mark showmanual` có các gói settings, branding và caramos-ota. Có dấu xong `/var/lib/caramos/handover-done`.
+- **TC-HO-02** (P0 · VM · GĐ4b) Đã xong thì không chạy lại, dở dang thì làm nốt.
+  - Bước: sau bàn giao xong, ép chạy lại bước bàn giao. Trên một bản sao khác, cho bàn giao dừng ngay sau bước 3 (gói đã cài, chưa có dấu xong), rồi để lần kiểm sau chạy.
+  - Mong đợi: lần ép chạy lại thoát ngay, không gọi apt (log), kết quả "xong". Trên bản sao dừng giữa chừng, lần kiểm sau chạy lại bước 3 tới 5: các file dconf `00–03` cũ bị xóa, `accounts.json` có đủ tài khoản, có dấu xong, máy đạt M2. Việc có sẵn `caramos-settings-common` không làm bàn giao thoát sớm.
+- **TC-HO-03** (P0 · VM · GĐ4b) Không chạy lúc dựng ISO, thoát ngay trên máy cài từ ISO.
+  - Bước: dựng ISO từ gói với bản thử của caramos-ota có bước bàn giao, xem log của `ota_bootstrap`. Cài một máy từ ISO 1.7.0, rồi cho lên caramos-ota có bước bàn giao.
+  - Mong đợi: `ota_bootstrap` không chạy migration nào. Trên máy đã cài, bước bàn giao đọc thấy sổ ghi máy được tạo bằng gói, thoát ngay, không gọi apt, không truy cập PPA, kết quả "xong".
+- **TC-HO-04** (P0 · VM · GĐ4b) Chưa tới lượt phát dần.
   - Bước: đặt tỷ lệ phát 5%, máy ở nhóm 50.
   - Mong đợi: kết quả "chờ", lý do `rollout`. Không thông báo cho người dùng, không đánh dấu đã chạy, phiên bản không tăng, lần kiểm sau thử lại.
-- **TC-HO-05** (P0 · VM · GĐ4) Máy chủ phát dần không trả lời.
+- **TC-HO-05** (P0 · VM · GĐ4b) Máy chủ phát dần không trả lời.
   - Mong đợi: "chờ", lý do `rollout-unreachable`. Máy không tự coi là đã tới lượt. Đặt đồng hồ VM sau 14 ngày kể từ lúc máy thấy bản đó lần đầu: bàn giao chạy, kể cả khi máy chủ vẫn không trả lời.
-- **TC-HO-06** (P0 · VM · GĐ4) Gói chưa Published.
-  - Bước: bàn giao khi kho chưa có `caramos-desktop`.
+- **TC-HO-06** (P0 · VM · GĐ4b) Gói chưa Published.
+  - Bước: trên PPA thử, đưa caramos-ota có bước bàn giao lên khi `caramos-desktop` của cùng bản chưa Published.
   - Mong đợi: "chờ", lý do `not-published`. Khi gói lên kho, lần kiểm sau bàn giao xong.
-- **TC-HO-07a** (P0 · VM · GĐ4) Thiếu chỗ, dọn được (QA-DISK với file lớn đặt trong cache apt).
+- **TC-HO-07a** (P0 · VM · GĐ4b) Thiếu chỗ, dọn được (QA-DISK với file lớn đặt trong cache apt).
   - Mong đợi: máy tự dọn cache apt và kernel cũ, rồi bàn giao xong trong cùng lần kiểm.
-- **TC-HO-07b** (P0 · VM · GĐ4) Thiếu chỗ, dọn không đủ (QA-DISK với file lớn trong thư mục người dùng).
+- **TC-HO-07b** (P0 · VM · GĐ4b) Thiếu chỗ, dọn không đủ (QA-DISK với file lớn trong thư mục người dùng).
   - Mong đợi: "chờ", lý do `disk`. Update Center báo rõ cần giải phóng bao nhiêu MB. Xóa file đi thì lần kiểm sau bàn giao xong.
-- **TC-HO-08** (P0 · VM · GĐ4) PPA bị tắt (QA-PPA-OFF).
+- **TC-HO-08** (P0 · VM · GĐ4b) PPA bị tắt (QA-PPA-OFF).
   - Mong đợi (máy đã có bản caramos-ota mới, rồi PPA mới bị tắt): "chờ", lý do `ppa-disabled`. Update Center có thông báo và nút "Bật lại nguồn cập nhật CaramOS". Bấm nút, nhập mật khẩu, thì nguồn được bật, lần kiểm sau bàn giao xong.
-- **TC-HO-08b** (P1 · VM · GĐ4) PPA bị tắt từ trước, máy không nhận được bản caramos-ota mới.
+- **TC-HO-08b** (P1 · VM · GĐ4b) PPA bị tắt từ trước, máy không nhận được bản caramos-ota mới.
   - Bước: đăng một thông báo thử trên kênh thông báo, nhắm các bản cũ hơn 1.7.0.
   - Mong đợi: máy hiện thông báo có link hướng dẫn bật lại nguồn. Bật lại theo hướng dẫn thì máy cập nhật và bàn giao bình thường.
-- **TC-HO-09** (P0 · VM · GĐ4) Gói bị giữ (QA-HOLD).
+- **TC-HO-09** (P0 · VM · GĐ4b) Gói bị giữ (QA-HOLD).
   - Mong đợi: "chờ", lý do `held`. Thông báo trong Update Center nêu đúng tên gói `fcitx5` và đúng lệnh `sudo apt-mark unhold fcitx5`. Chạy lệnh đó thì lần kiểm sau bàn giao xong.
-- **TC-HO-10** (P1 · VM · GĐ4) Apt đang bận.
+- **TC-HO-10** (P1 · VM · GĐ4b) Apt đang bận.
   - Bước: giữ khóa dpkg bằng một tiến trình khác lúc bàn giao.
   - Mong đợi: "chờ", lý do `apt-busy`, không thông báo.
-- **TC-HO-11** (P1 · VM · GĐ4) overlayroot.
+- **TC-HO-11** (P1 · VM · GĐ4b) overlayroot.
   - Mong đợi: "chờ", lý do `overlayroot`, không ghi gì xuống đĩa.
-- **TC-HO-12** (P0 · VM · GĐ4) Người dùng bấm "Cập nhật ngay".
-  - Mong đợi: bỏ qua lượt phát dần và bàn giao xong. Nếu thiếu chỗ hay PPA bị tắt thì vẫn bị chặn như HO-07 và HO-08.
-- **TC-HO-13** (P0 · VM · GĐ4) Cắt điện (dùng `virsh destroy`) ở 4 thời điểm: trước giải nén, giữa giải nén, giữa postinst, giữa bước đánh dấu.
-  - Mong đợi: mỗi lần, máy khởi động lại bình thường, đăng nhập được. Lần kiểm OTA sau tự hoàn tất. `dpkg --audit` rỗng. Không thiếu file nào trong `/etc` (so golden).
-- **TC-HO-14** (P0 · VM · GĐ4) Sửa bằng OTA sau.
+- **TC-HO-12** (P0 · VM · GĐ4b) Người dùng bấm "Cập nhật ngay".
+  - Mong đợi: bỏ qua lượt phát dần và bàn giao xong. Thiếu chỗ hay PPA bị tắt thì xử lý như HO-07a, HO-07b và HO-08: dọn được thì dọn rồi chạy, không thì vẫn chờ.
+- **TC-HO-13** (P0 · VM · GĐ4b) Cắt điện (dùng `virsh destroy`) ở 5 thời điểm: trước giải nén, giữa giải nén, giữa postinst, sau bước 3 mà trước bước 4 (gói đã cài, chưa dọn file cũ), giữa bước đánh dấu.
+  - Mong đợi: mỗi lần, máy khởi động lại bình thường, đăng nhập được. Lần kiểm OTA sau tự hoàn tất. `dpkg --audit` rỗng. Không thiếu file nào trong `/etc` (so golden). Ở thời điểm thứ tư, lần kiểm sau làm nốt bước 4 và 5 (HO-02).
+- **TC-HO-14** (P0 · VM · GĐ4b) Sửa bằng OTA sau.
   - Bước: cố ý làm bàn giao lỗi (bản thử có lỗi), rồi gửi bản sửa với số phiên bản mới.
   - Mong đợi:
     - Bản lỗi không được thử lại tự động: `FAILED_BEFORE`, có thông báo lỗi cho người dùng.
     - Bản sửa có khóa cập nhật khác, vì `auto_update.py` so `update_key(update)` của bản đang có với bản đã lỗi. Nên lần kiểm tự động sau chạy bản sửa mà không cần người bấm. Bàn giao xong.
-- **TC-HO-15** (P0 · VM · GĐ4) App đã gỡ không quay lại.
+- **TC-HO-15** (P0 · VM · GĐ4b) App đã gỡ không quay lại.
   - Môi trường: QA-C-154, đã gỡ VLC.
   - Mong đợi: sau bàn giao, VLC vẫn không có. Bàn giao cài với `--no-install-recommends` (xem log apt).
-- **TC-HO-16** (P0 · VM · GĐ4) File `/etc` người dùng đã sửa (QA-ETC).
+- **TC-HO-16** (P0 · VM · GĐ4b) File `/etc` người dùng đã sửa (QA-ETC).
   - Mong đợi: file giữ nguyên, có `.dpkg-dist`, log có dòng `adopt: kept user file`, không có câu hỏi dpkg.
-- **TC-HO-17** (P0 · VM · GĐ4) Máy tắt lâu (QA-OFFLINE).
+- **TC-HO-17** (P0 · VM · GĐ4b) Máy tắt lâu (QA-OFFLINE).
   - Mong đợi: bật lại thì đi hết chuỗi cập nhật, bàn giao xong, đạt M2.
-- **TC-HO-18** (P1 · VM · GĐ4) Có PPA khác và Flatpak (QA-OTHERPPA).
+- **TC-HO-18** (P1 · VM · GĐ4b) Có PPA khác và Flatpak (QA-OTHERPPA).
   - Mong đợi: bàn giao không đụng tới các nguồn đó. Flatpak vẫn chạy.
-- **TC-HO-20** (P0 · VM · GĐ4) Máy bàn giao giống máy cài mới.
-  - Bước: bàn giao QA-C-152, QA-X-152, QA-C-154 (trước khi áp bộ "đã chỉnh"), QA-X-154 (trước khi áp bộ "đã chỉnh"), rồi `qa-golden diff` với máy cài từ ISO 1.7.0 cùng bản.
-  - Mong đợi: không có khác biệt ngoài danh sách cho phép. Kiểm cả phần giao diện của 1.6.0.
-- **TC-HO-21** (P0 · VM · GĐ4) Không có file bị coi nhầm là người dùng sửa.
-  - Môi trường: QA-C-1012, QA-C-133, QA-C-152, QA-C-160 sạch.
+- **TC-HO-19** (P0 · VM · GĐ4b) Đánh dấu "đã có gói thay".
+  - Bước: đưa lên một bản thử có một migration mới hơn bước bàn giao, được đánh dấu "đã có gói thay".
+  - Mong đợi: trên máy đã bàn giao, migration đó không chạy. Trên máy đang chờ bàn giao (như HO-04), migration đó vẫn chạy, bước bàn giao vẫn chờ, và phiên bản không tăng.
+- **TC-HO-20** (P0 · VM · GĐ4b) Máy bàn giao giống máy cài mới.
+  - Bước: bàn giao QA-C-152, QA-X-152, QA-C-154 (trước khi áp bộ "đã chỉnh"), QA-X-154 (trước khi áp bộ "đã chỉnh"), rồi `qa-golden diff` với máy cài từ ISO 1.7.0 đã cập nhật lên cùng bản.
+  - Mong đợi: không có khác biệt ngoài danh sách cho phép. Kiểm cả phần giao diện của 1.6.x.
+- **TC-HO-21** (P0 · VM · GĐ4b) Không có file bị coi nhầm là người dùng sửa.
+  - Môi trường: QA-C-1012, QA-C-133, QA-C-140, QA-C-152, QA-C-160 sạch.
   - Mong đợi: log bàn giao không có dòng `adopt: kept user file` nào.
-- **TC-HO-22** (P1 · VM · GĐ4) Máy đang "chờ" vẫn nhận cập nhật hệ thống.
+- **TC-HO-22** (P1 · VM · GĐ4b) Máy đang "chờ" vẫn nhận cập nhật hệ thống.
   - Môi trường: QA-PPA-OFF.
   - Mong đợi: cập nhật hệ thống chạy nền vẫn nâng được gói Ubuntu/Mint.
-- **TC-HO-23** (P0 · VM · GĐ4) Công cụ Mint sau bàn giao.
+- **TC-HO-23** (P0 · VM · GĐ4b) Công cụ Mint sau bàn giao.
   - Mong đợi: phần kiểm của mintupgrade tới bước kiểm kho, Software Sources, Driver Manager đều mở và chạy.
-- **TC-HO-24** (P0 · VM · GĐ4) Bàn giao chạy lúc khởi động.
+- **TC-HO-24** (P0 · VM · GĐ4b) Bàn giao chạy lúc khởi động.
   - Bước: lần cập nhật tự động diễn ra khi có người đang đăng nhập.
-  - Mong đợi: bàn giao không chạy trong phiên; lý do chờ `in-use`; ở lần khởi động sau, bàn giao chạy trước màn đăng nhập (màn Plymouth), rồi máy vào màn đăng nhập bình thường. Chạy tay từ Update Center thì bàn giao chạy ngay và đề nghị khởi động lại.
-- **TC-HO-25** (P0 · VM · GĐ4) Dọn file sót của CaramOS.
+  - Mong đợi: bàn giao không chạy trong phiên; lý do chờ `in-use`. Trong lần kiểm đó, các gói của bàn giao đã được tải sẵn (`/var/cache/apt/archives`). Ở lần khởi động sau, bàn giao chạy trước màn đăng nhập (màn Plymouth) và chỉ cài từ gói đã tải (log apt không có dòng tải nào), rồi máy vào màn đăng nhập bình thường. Chạy tay từ Update Center thì bàn giao chạy ngay và đề nghị khởi động lại.
+- **TC-HO-25** (P0 · VM · GĐ4b) Dọn file sót của CaramOS.
   - Mong đợi: sau bàn giao, file override `99_caramos` của overlay và các file của `/etc/xdg/caramos-xfce` có checksum đã biết không còn. File đã sửa tay vẫn còn, có log. `glib-compile-schemas` đã chạy, giá trị mặc định không đổi so với trước (golden).
-- **TC-HO-19** (P0 · VM · GĐ4) Đánh dấu "đã có gói thay".
-  - Mong đợi: sau bàn giao, chạy tiếp các migration mới hơn (bản thử) thì các migration đã được đánh dấu không chạy trên máy đã có gói.
+- **TC-HO-26** (P0 · VM · GĐ4b) Kiểm bản desktop trước khi gọi apt.
+  - Môi trường: QA-BOTH (Cinnamon cài thêm Xfce); một bản sao của QA-C-154 có `EDITION` trong `/etc/linuxmint/info` sửa thành MATE.
+  - Mong đợi: trên QA-BOTH, bàn giao cài `caramos-desktop-cinnamon` theo `/etc/linuxmint/info`, không cài gói meta Xfce. Trên bản sao MATE, bước bàn giao ghi lỗi rõ ràng vào log trước khi gọi apt: không gói nào được cài, không có chuyển hướng nào (`qa-golden diff` chỉ khác ở log).
+- **TC-HO-27** (P0 · VM · GĐ4b) Thiếu gói lúc khởi động.
+  - Bước: để lần kiểm ban ngày tải sẵn gói và hẹn bàn giao lúc khởi động; xóa các gói đã tải trong `/var/cache/apt/archives`; tắt mạng của VM; khởi động lại.
+  - Mong đợi: bàn giao trả về "chờ" với mã `not-downloaded` ngay, không chờ mạng; màn đăng nhập hiện trong thời gian bình thường (A7). Bật lại mạng thì lần kiểm sau tải lại, và lần khởi động sau đó bàn giao xong.
+- **TC-HO-28** (P0 · VM · GĐ4b) Nguồn Lotus trên máy 1.x.
+  - Môi trường: QA-C-154, QA-X-154 (có `fcitx5-lotus.list` và khóa do hook 0150 ghi).
+  - Mong đợi: sau bàn giao, hai file thuộc `caramos-settings-common` (`dpkg -S`), máy chỉ có một nguồn Lotus, `apt update` không báo lỗi, và Lotus vẫn nâng được từ kho của nó.
+- **TC-HO-29** (P0 · VM · GĐ4b) Thư mục `xdg-cinnamon` có sẵn trên máy 1.x.
+  - Môi trường: QA-C-152 và QA-C-160 ở 1.6.x mới nhất, đã có `/etc/xdg/xdg-cinnamon/autostart` và `/etc/xdg/xdg-cinnamon2d/autostart` do migration tạo.
+  - Mong đợi: bàn giao không lỗi lúc giải nén; hai đường dẫn vẫn là thư mục; các file trong đó có checksum đã biết giờ thuộc `caramos-settings-cinnamon` (`dpkg -S`); các mục tự khởi động trong phiên Cinnamon và cinnamon2d y như trước bàn giao (golden).
 
 ### 5.8 OTA – Cập nhật
 
-- **TC-OTA-01** (P0 · VM · GĐ4) Chuỗi từ 1.0.12 (QA-C-1012) tới 1.7.0. Mong đợi: đạt A1, bàn giao xong.
-- **TC-OTA-02** (P0 · VM · GĐ4) Chuỗi từ 1.3.3 (QA-C-133). Mong đợi: như OTA-01.
-- **TC-OTA-03** (P0 · VM · GĐ4) Từ 1.5.2, 1.5.4 và 1.6.x, cả hai bản. Mong đợi: như OTA-01.
-- **TC-OTA-04** (P0 · VM · GĐ4) Bản sau bàn giao.
-  - Bước: phát 1.7.1 thử, chỉ đổi một mặc định.
-  - Mong đợi: tới máy qua `OWN_APPS`, theo tỷ lệ phát dần. Mặc định mới có hiệu lực với tài khoản chưa chỉnh khóa đó.
-- **TC-OTA-05** (P0 · VM · GĐ2) Máy cài từ ISO dựng bằng gói nhận được bản gói tiếp theo qua OTA. Mong đợi: như OTA-04.
-- **TC-OTA-06** (P0 · VM · GĐ4) Cập nhật hệ thống chạy nền vẫn chạy sau bàn giao. Mong đợi: có gói Ubuntu được nâng.
-- **TC-OTA-07** (P0 · VM · GĐ4) "Chờ" không bị coi là lỗi.
-  - Mong đợi: sau 3 lần kiểm liên tiếp đều "chờ", không có thông báo lỗi nào, trạng thái `FAILED_BEFORE` không được ghi.
-- **TC-OTA-09** (P0 · VM · GĐ3) Máy Mint đã chuyển nhận bản gói tiếp theo qua OTA, theo tỷ lệ phát dần.
-- **TC-OTA-08** (P1 · VM · GĐ5) Nới khóa codename.
-  - Mong đợi: caramos-ota chạy trên Mint 27 đã chuyển. Manifest có cả noble và resolute.
+- **TC-OTA-01** (P0 · VM · GĐ4a, 4b) Chuỗi từ 1.0.12 (QA-C-1012). Mong đợi: ở GĐ4a lên tới 1.7.0 qua migration như cũ và đạt M2; ở GĐ4b đi tiếp tới 1.7.0.n, bàn giao xong, đạt A1.
+- **TC-OTA-02** (P0 · VM · GĐ4a, 4b) Chuỗi từ 1.3.3 (QA-C-133). Mong đợi: như OTA-01.
+- **TC-OTA-03** (P0 · VM · GĐ4a, 4b) Từ 1.5.2, 1.5.4 và 1.6.x, cả hai bản. Mong đợi: như OTA-01.
+- **TC-OTA-04** (P0 · VM · GĐ4b) Bản sau bàn giao.
+  - Bước: sau bàn giao, phát một bản thử chỉ đổi một mặc định.
+  - Mong đợi: tới máy qua đường OTA cho gói PPA (thiết kế 4.1.3), theo tỷ lệ phát dần. Mặc định mới có hiệu lực với tài khoản chưa chỉnh khóa đó.
+- **TC-OTA-05** (P0 · VM · GĐ2, 4a) Máy cài từ ISO dựng bằng gói nhận được bản gói tiếp theo qua đường OTA: log của lần kiểm hằng ngày ghi lần nâng. Từ GĐ4a: theo đúng tỷ lệ phát dần, và cập nhật nền không nâng gói nào từ PPA CaramOS (OTA-06), vì việc chừa gói PPA ra chỉ có từ bộ phát dần.
+- **TC-OTA-06** (P0 · VM · GĐ4a, 4b) Cập nhật hệ thống chạy nền vẫn chạy. Mong đợi: có gói Ubuntu được nâng, không gói nào từ PPA CaramOS.
+- **TC-OTA-07** (P0 · VM · GĐ4a, 4b) "Chờ" không bị coi là lỗi.
+  - Bước: ở GĐ4a dùng một migration thử trả về "chờ"; ở GĐ4b dùng bước bàn giao thật (HO-04).
+  - Mong đợi: sau 3 lần kiểm liên tiếp đều "chờ", không có thông báo lỗi nào, trạng thái `FAILED_BEFORE` không được ghi, phiên bản không tăng.
+- **TC-OTA-09** (P0 · VM · GĐ3, 4a) Máy Mint đã chuyển nhận bản gói tiếp theo qua đường OTA. Từ GĐ4a: theo đúng tỷ lệ phát dần.
+- **TC-OTA-10** (P0 · VM · GĐ4a) Gói dựng lại đi qua OTA theo phát dần.
+  - Điều kiện trước: VM có caramos-ota mới của GĐ4a, đã cài một gói dựng lại của CaramOS (ví dụ `fcitx5` +caramos), chưa cài một gói dựng lại khác (ví dụ `captdriver`).
+  - Bước: đưa lên PPA thử bản mới của cả hai, đặt tỷ lệ 5%, máy ở nhóm 50; chạy `caramos-ota --system-update` và lần kiểm hằng ngày; rồi đặt 100% và kiểm lại.
+  - Mong đợi: ở 5%, không gói nào được nâng, kể cả qua cập nhật nền. Ở 100%, đường OTA nâng `fcitx5` và không cài `captdriver`.
+- **TC-OTA-11** (P0 · VM · GĐ4a) caramos-ota 1.7.0 trên máy 1.x chưa bàn giao.
+  - Môi trường: QA-C-152, QA-X-152, QA-C-160, QA-X-160 ở 1.6.x mới nhất.
+  - Bước: lên caramos-ota 1.7.0 từ PPA thử qua đường OTA thật, không có người bấm.
+  - Mong đợi: các migration còn chờ chạy như cũ; không gói nào của `caramos-desktop` được cài; không có bước bàn giao; báo cáo gửi `version` 1.7.0; `qa-golden diff` so với lúc trước chỉ có khác biệt trong danh sách cho phép; REG-01..17 qua.
 
 ### 5.9 ROL – Phát dần
 
-- **TC-ROL-01** (P0 · CI · GĐ4) Nhóm ổn định.
+- **TC-ROL-01** (P0 · CI · GĐ4a) Nhóm ổn định.
   - Mong đợi: cùng machine-id và MAC thì luôn ra cùng một nhóm, qua 1.000 lần gọi và sau khởi động lại.
-- **TC-ROL-02** (P0 · CI · GĐ4) Phân bố đều.
+- **TC-ROL-02** (P0 · CI · GĐ4a) Phân bố đều.
   - Bước: 10.000 cặp (machine-id, MAC) sinh với hạt giống cố định.
   - Mong đợi: mỗi nhóm 0–99 có 100 ± 40 máy, và kiểm định chi bình phương không bác bỏ phân bố đều ở mức 1%.
-- **TC-ROL-03** (P0 · VM · GĐ4) Máy nhân bản (QA-CLONE-A, QA-CLONE-B).
+- **TC-ROL-03** (P0 · VM · GĐ4a) Máy nhân bản (QA-CLONE-A, QA-CLONE-B).
   - Mong đợi: hai máy ra hai nhóm khác nhau. Lặp với 20 MAC: không quá 1 cặp trùng nhóm.
-- **TC-ROL-04** (P0 · VM · GĐ4) Tăng tỷ lệ.
+- **TC-ROL-04** (P0 · VM · GĐ4a) Tăng tỷ lệ.
   - Bước: đổi 5% thành 25%.
   - Mong đợi: máy ở nhóm 0–4 vẫn tới lượt, máy ở nhóm 5–24 tới lượt từ lần kiểm sau, máy ở nhóm 25 trở lên vẫn "chờ".
-- **TC-ROL-05** (P0 · VM · GĐ4) Mã nhóm không bị gửi đi. Mong đợi: trong nội dung bắt được bằng qa-report-sniff không có mã nhóm, machine-id hay MAC.
-- **TC-ROL-06** (P1 · VM · GĐ4) Máy không có card mạng cố định (chỉ USB Wi-Fi).
+- **TC-ROL-05** (P0 · VM · GĐ4a) Mã nhóm không bị gửi đi. Mong đợi: trong nội dung bắt được bằng qa-report-sniff không có mã nhóm, machine-id hay MAC.
+- **TC-ROL-06** (P1 · VM · GĐ4a) Máy không có card mạng cố định (chỉ USB Wi-Fi).
   - Mong đợi: vẫn ra một nhóm ổn định qua các lần khởi động (dùng MAC cố định đầu tiên tìm được, hoặc chỉ machine-id nếu không có).
-- **TC-ROL-07** (P1 · VM · GĐ4) Đặt tỷ lệ về 0% (dừng khẩn).
-  - Mong đợi: máy chưa bàn giao dừng lại ở "chờ". Máy đã bàn giao không bị ảnh hưởng.
-- **TC-ROL-09** (P0 · VM · GĐ4) Phát dần chặn cả việc tự cập nhật của caramos-ota và `OWN_APPS`.
+- **TC-ROL-07** (P1 · VM · GĐ4a, 4b) Đặt tỷ lệ về 0% (dừng khẩn).
+  - Mong đợi: ở GĐ4a, máy chưa lên bản đó giữ nguyên bản đang có, lý do `rollout`; máy đã lên không bị ảnh hưởng. Ở GĐ4b, máy chưa bàn giao dừng ở "chờ"; máy đã bàn giao không bị ảnh hưởng.
+- **TC-ROL-08** (P1 · tay · GĐ4a) Quy trình dừng khẩn được viết trong `docs/release-process.md`. Mong đợi: người khác làm theo được trong 5 phút.
+- **TC-ROL-09** (P0 · VM · GĐ4a) Phát dần chặn cả việc tự cập nhật của caramos-ota và việc nâng gói PPA qua OTA.
   - Bước: đưa lên PPA thử một bản caramos-ota và một bản plugin Xfce mới, đặt tỷ lệ 5%, máy ở nhóm 50, chạy lần kiểm hằng ngày.
   - Mong đợi: cả hai gói giữ bản cũ, lý do `rollout`. Đặt 100% thì lần kiểm sau nâng cả hai.
-- **TC-ROL-10** (P0 · VM · GĐ4) Cập nhật hệ thống chạy nền không lách phát dần.
+- **TC-ROL-10** (P0 · VM · GĐ4a) Cập nhật hệ thống chạy nền không lách phát dần.
   - Bước: như ROL-09, rồi chạy `caramos-ota --system-update`.
   - Mong đợi: không gói nào từ PPA CaramOS được nâng. Gói Ubuntu/Mint vẫn được nâng.
-- **TC-ROL-08** (P1 · tay · GĐ4) Quy trình dừng khẩn được viết trong `docs/release-process.md`. Mong đợi: người khác làm theo được trong 5 phút.
+- **TC-ROL-11** (P0 · VM · GĐ4a, 4b) Cổng gặp lỗi bất ngờ.
+  - Bước: dùng bản thử có cổng ném lỗi khi đọc câu trả lời của máy chủ; đưa lên PPA thử một bản caramos-ota mới và một bản gói PPA khác.
+  - Mong đợi: caramos-ota vẫn tự nâng (cho qua), log ghi lỗi của cổng. Gói PPA khác giữ bản cũ. Ở GĐ4b: bước bàn giao không chạy, kết quả "chờ".
+- **TC-ROL-12** (P0 · VM · GĐ4a) 100% nghĩa là không kiểm gì.
+  - Bước: đặt 100%, dùng bản thử mà phần tính nhóm ném lỗi (không đọc được machine-id).
+  - Mong đợi: máy vẫn nâng mọi gói của bản đó; log ghi đã bỏ qua phần tính nhóm vì tỷ lệ là 100%.
+- **TC-ROL-13** (P0 · VM · GĐ4a) Một tỷ lệ cho cả bản, kể cả qua `Depends`.
+  - Bước: hai VM, một ở nhóm 10, một ở nhóm 50. Đưa lên PPA thử bản R của caramos-ota và của `caramos-settings-common` (có `Depends: caramos-ota (>= R~)`). Đặt R ở 5%, rồi 25%.
+  - Mong đợi: ở 5%, không VM nào nâng gói nào của R; apt không kéo caramos-ota R vào qua `Depends`. Ở 25%, VM nhóm 10 nâng cả hai gói trong cùng một lần kiểm; VM nhóm 50 giữ nguyên.
+- **TC-ROL-14** (P0 · VM · GĐ4a) Máy chủ phát dần không trả lời, với việc tự cập nhật và gói PPA.
+  - Bước: (1) máy ở nhóm 50 đã nhận câu trả lời 5% cho bản R, rồi chặn đường tới máy chủ; (2) đưa lên PPA thử bản R' mới, gồm caramos-ota và một gói PPA, khi đường tới máy chủ đã bị chặn từ trước.
+  - Mong đợi: (1) máy theo câu trả lời cuối: không nâng gì của R, lý do `rollout`. (2) Không nâng gì của R', lý do `rollout-unreachable`. Ở cả hai trường hợp, đặt đồng hồ VM sau 14 ngày kể từ lần đầu máy thấy bản đó: máy nâng caramos-ota rồi gói PPA của bản đó, dù máy chủ vẫn không trả lời.
+- **TC-ROL-15** (P0 · VM · GĐ4a) Gói PPA chỉ lên tới số mà caramos-ota đang cài ghi trong danh sách.
+  - Bước: trên PPA thử, đưa lên bản mới của `caramos-business` mà không kèm caramos-ota mới; chạy lần kiểm hằng ngày. Rồi đưa lên một bản sửa nóng `x.y.z.n` của caramos-ota có ghi bản `caramos-business` đó, đặt 100%, kiểm lại.
+  - Mong đợi: lần đầu, `caramos-business` giữ bản cũ, log ghi bản mới chưa có trong danh sách, cập nhật nền cũng không nâng nó. Sau bản sửa nóng, cùng một lần kiểm nâng caramos-ota rồi `caramos-business`.
 
 ### 5.10 REP – Báo cáo
 
-- **TC-REP-01** (P0 · VM · GĐ4) Các trạng thái được báo đúng.
-  - Bước: chạy qua các trạng thái "chờ" (từng lý do ở HO-04..11), "xong", và "lỗi" bằng cách cho preinst của gói thử thoát lỗi (biến `QA_FAIL_AT=preinst` trong gói thử), mã mong đợi `failed:dpkg`.
-  - Mong đợi: báo cáo dùng trường `wait` đang có. Khi chờ, `wait` là mã lý do (`rollout`, `rollout-unreachable`, `not-published`, `ppa-disabled`, `held`, `disk`, `apt-busy`, `overlayroot`, `in-use`...). Khi lỗi, `wait` là `failed`. Khi xong, không có `wait` và `version` là bản mới. Không có trường mới nào khác.
-- **TC-REP-02** (P0 · VM · GĐ4) Không có thông tin cá nhân.
+- **TC-REP-01** (P0 · VM · GĐ4a, 4b) Các trạng thái được báo đúng.
+  - Bước: chạy qua các trạng thái "chờ" (GĐ4a: các mã của cổng phát dần; GĐ4b: từng lý do ở HO-04..11 và HO-27), "xong", và "lỗi" bằng cách cho preinst của gói thử thoát lỗi (biến `QA_FAIL_AT=preinst` trong gói thử).
+  - Mong đợi: báo cáo dùng trường `wait` đang có. Khi chờ, `wait` là mã lý do (`rollout`, `rollout-unreachable`, `not-published`, `not-downloaded`, `ppa-disabled`, `held`, `disk`, `apt-busy`, `overlayroot`, `in-use`...). Khi lỗi, `wait` là `failed`. Khi xong, không có `wait` và `version` là bản mới. Không có trường mới nào khác.
+- **TC-REP-02** (P0 · VM · GĐ4a) Không có thông tin cá nhân.
   - Mong đợi: nội dung gửi đi chỉ có các trường đã liệt kê. Không có đường dẫn, tên người dùng, tên máy, IP nội bộ, log.
-- **TC-REP-03** (P0 · VM · GĐ4) Dòng chữ trong `stats.conf` mô tả đúng những gì được gửi, kể cả các mã chờ mới.
-- **TC-REP-04** (P0 · VM · GĐ4) `STATS=no`. Mong đợi: không gửi gì cả (qa-report-sniff rỗng).
-- **TC-REP-05** (P1 · VM · GĐ4) Máy nhân bản: hai máy QA-CLONE gửi hai mã máy khác nhau.
-- **TC-REP-06** (P1 · tay · GĐ4) Trang thống kê hiển thị số máy theo từng trạng thái và từng lý do.
+- **TC-REP-03** (P0 · VM · GĐ4a) Dòng chữ trong `stats.conf` mô tả đúng những gì được gửi, kể cả các mã chờ mới.
+- **TC-REP-04** (P0 · VM · GĐ4a) `STATS=no`. Mong đợi: không gửi gì cả (qa-report-sniff rỗng).
+- **TC-REP-05** (P1 · VM · GĐ4a) Máy nhân bản: hai máy QA-CLONE gửi hai mã máy khác nhau.
+- **TC-REP-06** (P1 · tay · GĐ4a) Trang thống kê hiển thị số máy theo từng trạng thái và từng lý do.
+- **TC-REP-07** (P0 · tay · GĐ4a) Máy chủ landing sẵn sàng trước.
+  - Bước: trên bản landing chạy thử (bản xem trước hoặc chạy cục bộ với D1), gửi `/api/active` với từng mã chờ mới; sửa tỷ lệ của một bản trên `/quan-tri` rồi gọi endpoint tỷ lệ.
+  - Mong đợi: mỗi mã được lưu đúng tên, không thành `other`; trang thống kê hiện số máy theo từng mã; endpoint trả đúng tỷ lệ vừa sửa trong vài phút. Bản landing này đã lên thật trước khi bản caramos-ota đầu tiên dùng nó rời PPA thử.
 
 ### 5.11 CONV – Chuyển máy Mint
 
 - **TC-CONV-01** (P0 · VM · GĐ3) Mint 22.3 Cinnamon đã chỉnh (QA-M223-C).
-  - Bước: tải `caramos-convert` từ trang thử, bấm mở, nhập mật khẩu, khởi động lại.
-  - Mong đợi: đạt M4 mục 1–5.
+  - Bước: tải `caramos-convert` từ trang thử, bấm mở, nhập mật khẩu, khởi động lại khi được mời.
+  - Mong đợi: cuối quá trình có lời mời khởi động lại, và trước đó không có `dconf update` nào chạy trong phiên. Sau khi khởi động lại: đạt M4 mục 1–5, và `apt-mark showmanual` có các gói settings, branding và caramos-ota.
 - **TC-CONV-02** (P0 · VM · GĐ3) Mint 22.3 Xfce có 2 tài khoản. Mong đợi: cả hai tài khoản nhận giao diện CaramOS, có bản sao.
 - **TC-CONV-03** (P0 · VM · GĐ3) Mint 22.0, 22.1 và 22.2.
-  - Mong đợi: trước khi xác nhận, người dùng được báo là máy sẽ nâng lên Mint 22.3 trước, kèm dung lượng tải ước tính. Sau khi chạy: kho Mint trỏ tới `zena`, Cinnamon 6.6 (`cinnamon --version`), rồi chuyển thành công, đạt M4.
-- **TC-CONV-04** (P0 · VM · GĐ3) Mint MATE, LMDE và Mint 21.
-  - Mong đợi: bị từ chối với thông báo tiếng Việt rõ ràng, không thêm PPA, không cài gì (`qa-golden diff` rỗng).
+  - Mong đợi: trước khi xác nhận, người dùng được báo là máy sẽ nâng lên Mint 22.3 trước, kèm dung lượng tải ước tính. Sau khi chạy: kho Mint trỏ tới `zena`, `/etc/linuxmint/info` ghi 22.3, trên hai VM Cinnamon có Cinnamon 6.6 (`cinnamon --version`), rồi chuyển thành công, đạt M4.
+- **TC-CONV-04** (P0 · VM · GĐ3) Mint MATE, LMDE, Mint 21 và Mint 27.
+  - Mong đợi: preinst của `caramos-convert` từ chối với thông báo tiếng Việt rõ ràng (Mint 27: CaramOS 2.0 sẽ hỗ trợ). Không thêm PPA, không thêm khóa, không cài gì (`qa-golden diff` rỗng).
 - **TC-CONV-05** (P0 · VM · GĐ3) App đang có.
   - Mong đợi: LibreOffice, Thunderbird và các app người dùng đã cài vẫn còn. Các app CaramOS khuyên cài được thêm vào.
 - **TC-CONV-06** (P1 · VM · GĐ3) Có PPA khác và Flatpak. Mong đợi: vẫn chạy, nguồn của người dùng không bị đụng.
@@ -622,7 +698,7 @@ Mọi test HO chạy qua đường OTA tự động trên VM, trừ khi ghi khá
 - **TC-CONV-09** (P1 · VM · GĐ3) Mất mạng giữa chừng.
   - Mong đợi: báo lỗi rõ. Chạy lại khi có mạng thì xong. Không để máy nửa Mint nửa CaramOS mà không chạy được.
 - **TC-CONV-11** (P0 · VM · GĐ3) Bản sao cài đặt Mint.
-  - Mong đợi: mỗi tài khoản có `~/.local/share/caramos/before-caramos/` với `dconf dump /` và các kênh xfconf, chủ sở hữu đúng uid. Bản sao được ghi trước khi bất kỳ giá trị CaramOS nào được áp (so thời gian ghi và log). Tài khoản chưa từng đăng nhập không có bản sao, nhận thẳng giao diện CaramOS. Trả lại từ bản sao (RUN-12) khớp.
+  - Mong đợi: mỗi tài khoản có `~/.local/share/caramos/before-caramos/` với `dconf dump /`, các kênh xfconf, bản sao của `~/.config/cinnamon/spices/` và `~/.config/xfce4/panel/`, chủ sở hữu đúng uid. Bản sao được ghi trước khi bất kỳ giá trị CaramOS nào được áp (so thời gian ghi và log). Tài khoản chưa từng đăng nhập không có bản sao, nhận thẳng giao diện CaramOS. Trả lại từ bản sao (RUN-12) khớp.
 - **TC-CONV-12** (P0 · VM · GĐ3) Không đụng `mint-meta`.
   - Mong đợi: `apt-get -s dist-upgrade` không gỡ `mint-meta-*`. Không gói CaramOS nào `Conflicts` với một gói mà `mint-meta` phụ thuộc (kiểm bằng script đọc `Depends` của `mint-meta`).
 - **TC-CONV-13** (P0 · VM · GĐ3) Cách `caramos-convert` chạy.
@@ -630,9 +706,14 @@ Mọi test HO chạy qua đường OTA tự động trên VM, trừ khi ghi khá
     - script của gói không gọi apt (MS-14); việc chuyển chạy trong một unit systemd riêng sau khi dpkg nhả khóa;
     - người dùng thấy tiến trình và kết quả;
     - `apt update` không báo lỗi `Signed-By` trùng sau khi chuyển;
-    - keyring thuộc caramos-ota, `caramos-convert` đã bị gỡ hẳn (purge);
-    - rút mạng giữa chừng: máy là Mint cộng nguồn PPA, mở lại gói thì chạy tiếp và xong.
-- **TC-CONV-10** (P0 · VM · GĐ5) Mint 27 Cinnamon và Xfce. Mong đợi: như CONV-01 và CONV-02.
+    - file nguồn `caramos-ppa.sources` và keyring PPA thuộc caramos-ota, nguồn và khóa Lotus thuộc `caramos-settings-common` (`dpkg -S`), `caramos-convert` đã bị gỡ hẳn (purge);
+    - rút mạng giữa chừng: máy là Mint cộng nguồn PPA và nguồn Lotus, mở lại gói thì chạy tiếp và xong.
+- **TC-CONV-14** (P0 · VM · GĐ3) App ghim và nút mở app sau khi chuyển, rồi trả lại.
+  - Môi trường: QA-M223-C (đã ghim thêm app trên thanh tác vụ) và QA-M223-X (đã thêm nút mở app trên panel, đổi mục yêu thích của Whisker).
+  - Mong đợi: sau khi chuyển và đăng nhập, thanh tác vụ và panel là của CaramOS, không còn app ghim hay nút của Mint. Chạy `caramos-restore-mint-look`, đăng xuất rồi đăng nhập lại: app ghim, nút mở app và mục yêu thích của Mint trở lại đúng như trước.
+- **TC-CONV-15** (P0 · VM · GĐ3) Nguồn Lotus khi chuyển máy.
+  - Môi trường: QA-M223-X (chưa có Lotus, như mọi máy Mint thường); một bản sao của QA-M223-C đã tự thêm nguồn Lotus ở đường dẫn khác (ví dụ `lotus.list`); một bản sao có dòng Lotus ngay trong `/etc/apt/sources.list`.
+  - Mong đợi: trên hai máy đầu, `fcitx5-lotus` được cài từ kho Lotus và gõ được tiếng Việt sau khi khởi động lại; máy chỉ có một nguồn Lotus, thuộc `caramos-settings-common`; `apt update` không báo lỗi; file của người dùng nằm trong `/var/lib/caramos/before-caramos/`. Trên máy thứ ba, preinst từ chối, nêu đúng dòng đó, và máy không đổi gì (`qa-golden diff` rỗng).
 
 ### 5.12 ISO – Dựng ISO
 
@@ -645,48 +726,48 @@ Mọi test HO chạy qua đường OTA tự động trên VM, trừ khi ghi khá
 - **TC-ISO-06** (P1 · CI · GĐ2) Thông số ISO.
   - Mong đợi: khối squashfs là 128K. Có `vi_VN` biên dịch sẵn. `filesystem.manifest-remove` có trình cài đặt. Các app Mint bị gỡ không có trong ISO. `casper/filesystem.manifest` được dựng lại từ image: có `caramos-ota` và `caramos-desktop-<bản>`, không có `rhythmbox` hay `thunderbird`. `filesystem.size` khớp với image.
 - **TC-ISO-07** (P1 · CI · GĐ2) Kích thước ISO không tăng quá 3%.
-- **TC-ISO-08** (P0 · VM · GĐ2) Máy vừa cài: `caramos-ota --check` thành công, sổ migration đã có, không migration nào chạy.
+- **TC-ISO-08** (P0 · VM · GĐ2) Máy vừa cài: `caramos-ota --check` thành công, sổ migration đã có, không migration nào chạy, `apt-mark showmanual` có các gói settings, branding và caramos-ota.
 - **TC-ISO-09** (P2 · VM · GĐ2) Thời gian khởi động phiên live trên VM 2 GB không chậm hơn ISO kiểu cũ quá 5 giây.
 
 ### 5.13 MINT – Mint cập nhật
 
-Mỗi test chạy trên máy đã bàn giao (từ QA-C-154 và QA-X-154), sau đó chụp golden và so.
+Mỗi test chạy trên máy cài từ ISO 1.7.0 (GĐ4a) và trên máy đã bàn giao từ QA-C-154, QA-X-154 (GĐ4b), sau đó chụp golden và so.
 
-- **TC-MINT-01** (P0 · VM · GĐ4) `cinnamon` lên bản mới. Mong đợi: CIN-03 qua.
-- **TC-MINT-02** (P0 · VM · GĐ4) `mint-artwork` lên bản mới. Mong đợi: mặc định CaramOS vẫn thắng, hình nền và theme đúng.
-- **TC-MINT-03** (P0 · VM · GĐ4) `mintsystem` lên bản mới, rồi khởi động lại. Mong đợi: logo, file nhận diện và các adjustments của CaramOS giữ nguyên.
-- **TC-MINT-04** (P0 · VM · GĐ4) Một bộ icon (mint-y-icons) lên bản mới. Mong đợi: logo CaramOS có lại ngay sau trigger, không phải chờ khởi động lại.
-- **TC-MINT-05** (P1 · VM · GĐ4) `base-files` của Ubuntu lên bản mới. Mong đợi: chuyển hướng `os-release` giữ nguyên, tên CaramOS giữ nguyên.
-- **TC-MINT-06** (P1 · VM · GĐ4) Nâng bản nhỏ của Mint do caramos-ota điều khiển (giả lập: bảng mã Mint của caramos-ota trỏ tới một bản mới, kho Mint thử). Mong đợi: ID-07 qua, `dpkg --verify` sạch với các file nhận diện, máy chạy bình thường.
+- **TC-MINT-01** (P0 · VM · GĐ4a, 4b) `cinnamon` lên bản mới. Mong đợi: CIN-03 qua.
+- **TC-MINT-02** (P0 · VM · GĐ4a, 4b) `mint-artwork` lên bản mới. Mong đợi: mặc định CaramOS vẫn thắng, hình nền và theme đúng.
+- **TC-MINT-03** (P0 · VM · GĐ4a, 4b) `mintsystem` lên bản mới, rồi khởi động lại. Mong đợi: logo, file nhận diện và các adjustments của CaramOS giữ nguyên.
+- **TC-MINT-04** (P0 · VM · GĐ4a, 4b) Một bộ icon (mint-y-icons) lên bản mới. Mong đợi: logo CaramOS có lại ngay sau trigger, không phải chờ khởi động lại.
+- **TC-MINT-05** (P1 · VM · GĐ4a, 4b) `base-files` của Ubuntu lên bản mới. Mong đợi: chuyển hướng `os-release` giữ nguyên, tên CaramOS giữ nguyên.
+- **TC-MINT-06** (P1 · VM · GĐ4a, 4b) Nâng bản nhỏ của Mint do caramos-ota điều khiển (giả lập: bảng mã Mint của caramos-ota trỏ tới một bản mới, kho Mint thử). Mong đợi: ID-07 qua, `dpkg --verify` sạch với các file nhận diện, máy chạy bình thường.
 
 ### 5.14 LAB – Phòng máy
 
-- **TC-LAB-01** (P0 · VM · GĐ4) Veyon giáo viên và học sinh, sau bàn giao. Mong đợi: thấy màn hình học sinh, Demo "All screens", khóa màn hình được.
-- **TC-LAB-02** (P0 · VM · GĐ4) Tài khoản học sinh tự đăng nhập. Mong đợi: tự đăng nhập vẫn chạy, không hỏi mật khẩu keyring.
-- **TC-LAB-03** (P0 · VM · GĐ4) 30 tài khoản trên một máy (QA-LAB30). Mong đợi: bàn giao xong trong thời gian hợp lý (dưới 2 phút cho phần đánh dấu), mỗi tài khoản có stamp đúng.
-- **TC-LAB-04** (P0 · VM · GĐ4) Máy nhân bản. Mong đợi: ROL-03 và REP-05 qua.
-- **TC-LAB-05** (P1 · máy thật · GĐ4) Một phòng máy thật ở nấc 5%. Mong đợi: buổi học hôm sau chạy bình thường. Thầy cô xác nhận.
+- **TC-LAB-01** (P0 · VM · GĐ4a, 4b) Veyon giáo viên và học sinh. Mong đợi: thấy màn hình học sinh, Demo "All screens", khóa màn hình được.
+- **TC-LAB-02** (P0 · VM · GĐ4a, 4b) Tài khoản học sinh tự đăng nhập. Mong đợi: tự đăng nhập vẫn chạy, không hỏi mật khẩu keyring.
+- **TC-LAB-03** (P0 · VM · GĐ4b) 30 tài khoản trên một máy (QA-LAB30). Mong đợi: bàn giao xong trong thời gian hợp lý (dưới 2 phút cho phần đánh dấu), mỗi tài khoản có stamp đúng.
+- **TC-LAB-04** (P0 · VM · GĐ4a) Máy nhân bản. Mong đợi: ROL-03 và REP-05 qua.
+- **TC-LAB-05** (P1 · máy thật · GĐ4b) Một phòng máy thật ở nấc 5%. Mong đợi: buổi học hôm sau chạy bình thường. Thầy cô xác nhận.
 
 ### 5.15 APP – App khác
 
 - **TC-APP-01** (P0 · CI · GĐ2) Bộ test App Center (chạy qua env-run.sh, không dùng màn hình thật). Mong đợi: qua.
-- **TC-APP-02** (P0 · VM · GĐ4) App Center cài rồi gỡ một app nằm trong "khuyên cài" của meta (VLC). Mong đợi: không gỡ mất meta, A4 mục 1 qua.
-- **TC-APP-03** (P0 · VM · GĐ4) Tùy biến: đổi qua lại các giao diện sau bàn giao. Mong đợi: chạy đúng, bộ chạy theo người dùng không đổi lại lựa chọn.
-- **TC-APP-04** (P1 · VM · GĐ4) Góp ý & Trợ giúp gửi được báo lỗi có log máy.
-- **TC-APP-05** (P1 · VM · GĐ4) Update Center: danh sách cập nhật, cập nhật hệ thống, dọn dẹp, nút "Cập nhật ngay" đều chạy.
+- **TC-APP-02** (P0 · VM · GĐ4a, 4b) App Center cài rồi gỡ một app nằm trong "khuyên cài" của meta (VLC). Mong đợi: không gỡ mất meta, A4 mục 1 qua.
+- **TC-APP-03** (P0 · VM · GĐ4a, 4b) Tùy biến: đổi qua lại các giao diện. Mong đợi: chạy đúng, bộ chạy theo người dùng không đổi lại lựa chọn.
+- **TC-APP-04** (P1 · VM · GĐ4a, 4b) Góp ý & Trợ giúp gửi được báo lỗi có log máy.
+- **TC-APP-05** (P1 · VM · GĐ4a, 4b) Update Center: danh sách cập nhật, cập nhật hệ thống, dọn dẹp, nút "Cập nhật ngay" đều chạy.
 
 ### 5.16 PERF – Hiệu năng
 
 - **TC-PERF-01** (P0 · VM · GĐ2) RAM sau đăng nhập trên QA-X-2G, ISO mới so với ISO cũ. Mong đợi: tăng không quá 5 MiB (trung vị 3 lần).
-- **TC-PERF-02** (P0 · VM · GĐ4) RAM và thời gian khởi động trước và sau bàn giao trên QA-X-2G. Mong đợi: đạt A7.
-- **TC-PERF-03** (P1 · máy thật · GĐ4) Như PERF-02, trên `caramos-real`.
+- **TC-PERF-02** (P0 · VM · GĐ4a, 4b) RAM và thời gian khởi động trên QA-X-2G: trước và sau khi lên caramos-ota 1.7.0 (GĐ4a), trước và sau bàn giao (GĐ4b). Mong đợi: đạt A7.
+- **TC-PERF-03** (P1 · máy thật · GĐ4a, 4b) Như PERF-02, trên `caramos-real` (anh cho phép từng lần cài).
 - **TC-PERF-04** (P1 · VM · GĐ2) Đăng nhập lần đầu của tài khoản mới không chậm hơn quá 1 giây.
 
 ### 5.17 BOOT – Khởi động và dual-boot
 
-- **TC-BOOT-01** (P0 · VM · GĐ4) QA-C-DUAL sau bàn giao. Mong đợi: menu GRUB có đủ CaramOS và Windows, vào được cả hai. Mục EFI không đổi tên, không có mục mới.
-- **TC-BOOT-02** (P0 · VM · GĐ4) Secure Boot bật. Mong đợi: vẫn khởi động được sau bàn giao và sau `update-grub`.
-- **TC-BOOT-03** (P1 · VM · GĐ4) Plymouth hiện logo CaramOS lúc khởi động và lúc tắt máy.
+- **TC-BOOT-01** (P0 · VM · GĐ4b) QA-C-DUAL sau bàn giao. Mong đợi: menu GRUB có đủ CaramOS và Windows, vào được cả hai. Mục EFI không đổi tên, không có mục mới.
+- **TC-BOOT-02** (P0 · VM · GĐ4b) Secure Boot bật. Mong đợi: vẫn khởi động được sau bàn giao và sau `update-grub`.
+- **TC-BOOT-03** (P1 · VM · GĐ4b) Plymouth hiện logo CaramOS lúc khởi động và lúc tắt máy.
 - **TC-BOOT-04** (P0 · VM · GĐ3) Máy Mint UEFI chuyển sang CaramOS (QA-M223-UEFI).
   - Bước: chuyển, khởi động lại, rồi cài lại `grub-efi-amd64-signed` và `shim-signed`.
   - Mong đợi: có `/EFI/caramos` và mục NVRAM "CaramOS". Máy khởi động với Secure Boot bật. Menu GRUB có CaramOS và Windows, vào được cả hai. Mục cũ của Mint không làm hỏng việc khởi động. Xóa mục NVRAM "CaramOS" thì máy vẫn khởi động được (fallback).
@@ -694,13 +775,16 @@ Mỗi test chạy trên máy đã bàn giao (từ QA-C-154 và QA-X-154), sau đ
 ### 5.18 REL – Quy trình phát hành
 
 - **TC-REL-01** (P0 · tay · GĐ1) Viết và chạy thử danh sách bước phát hành mới. Mong đợi: đạt M1 mục 2–4.
-- **TC-REL-02** (P0 · tay · GĐ4) Thứ tự tải lên.
-  - Mong đợi: script phát hành từ chối tải caramos-ota có bước bàn giao khi `caramos-desktop` của bản đó chưa Published.
-- **TC-REL-03** (P1 · tay · GĐ4) Tăng tỷ lệ phát qua 3 nấc, có ghi lại số liệu báo cáo ở mỗi nấc.
+- **TC-REL-02** (P0 · tay · GĐ4a, 4b) Thứ tự tải lên.
+  - Mong đợi: script phát hành từ chối tải caramos-ota lên một PPA khi `caramos-desktop` của cùng bản chưa Published trên PPA đó (GĐ4a: caramos-ota 1.7.0; GĐ4b: caramos-ota có bước bàn giao), và từ chối tải lên PPA chính khi bản đó chưa qua PPA thử.
+- **TC-REL-03** (P1 · tay · GĐ4b) Tăng tỷ lệ phát qua 3 nấc, có ghi lại số liệu báo cáo ở mỗi nấc.
+- **TC-REL-04** (P0 · tay · GĐ4a) Phát hành 1.7.0.
+  - Bước: chạy cả chuỗi trên PPA thử trước: tải `caramos-desktop`, chờ Published, tải caramos-ota 1.7.0, dựng ISO từ PPA thử, chạy cổng VM. Rồi làm thật: gộp nhánh vào `main`, chờ hai bản dựng ISO của `main` xanh trên đúng commit sẽ gắn tag (luật trong AGENTS.md), gắn tag v1.7.0, tải lên PPA chính theo cùng thứ tự.
+  - Mong đợi: mỗi bước có trong `docs/release-process.md` và làm theo được, không phải xoay xở thêm. Phía landing (REP-07) đã lên trước. Trang tải `caramos-convert` chưa công khai khi anh chưa đồng ý.
 
 ### 5.19 REG – Hồi quy tính năng cũ
 
-Chạy trên máy sau bàn giao, và trên máy cài từ ISO mới. Mỗi test đều là P0, chạy trên VM.
+Chạy trên máy cài từ ISO mới (GĐ2), trên máy 1.x đã lên caramos-ota 1.7.0 (GĐ4a) và trên máy sau bàn giao (GĐ4b). Mỗi test đều là P0, chạy trên VM.
 
 | Mã | Kiểm |
 |---|---|
@@ -719,18 +803,22 @@ Chạy trên máy sau bàn giao, và trên máy cài từ ISO mới. Mỗi test 
 | REG-13 | Hình nền, theme, con trỏ, font đúng của CaramOS ở tài khoản mới. |
 | REG-14 | Thông báo từ kênh thông báo CaramOS hiện được. |
 | REG-15 | Tắt máy và khởi động lại không treo. Không có service lỗi mới trong `systemctl --failed`. |
+| REG-16 | Cinnamon trên máy không có driver đồ họa (VM dùng llvmpipe): hiệu ứng cửa sổ tắt (`96caramos-cinnamon-effects` của caramos-ota). |
+| REG-17 | Nemo trên Cinnamon: chuột phải có "Mới" > "Thư mục"; chữ dưới biểu tượng desktop có viền tối, đọc được trên hình nền sáng (các script 85 của caramos-ota). |
 
 ## 6. Điều kiện để xong từng giai đoạn
 
 | Giai đoạn | Test phải qua | Ghi chú |
 |---|---|---|
-| GĐ0 | Có đủ công cụ ở mục 3. Chụp golden thử trên QA-C-160 và QA-X-160 chạy được. Kiểm biến `XDG_*` trong phiên Cinnamon và cinnamon2d hiện tại (phần đầu của DEF-05). | Có số liệu phân bố phiên bản thật. |
-| GĐ1 | PKG-01..05, CIN-01, MS-19, REL-01 | Gói gần rỗng nhưng dựng và lint qua trên cả hai nền. |
-| GĐ2 | Mọi P0 của PKG (kể cả PKG-06), MS, ID, CIN; DEF-01/02/05..08; RUN-01/09/10; mọi ISO; OTA-05; PERF-01; APP-01; REG (trên ISO mới) | ISO mới chưa phát cho người dùng. Có thể phát làm bản thử nếu anh muốn. |
-| GĐ3 | Mọi P0 của CONV (trừ CONV-10), RUN-11, RUN-12, OTA-09, BOOT-04 | `caramos-convert` chưa công bố công khai trước khi anh duyệt. |
-| GĐ4 trước 5% | Mọi P0 của HO, OTA (trừ OTA-08), ROL, REP, MINT, LAB (trừ LAB-05), APP, BOOT (trừ BOOT-04); DEF-03/04; RUN-02..08, RUN-13; ID-05; REL-02; PERF-02; REG (trên máy đã bàn giao); mọi P1 hoặc có anh đồng ý bỏ qua | Ở nấc 5% chạy A14 và LAB-05. |
-| GĐ4 25% → 100% | REL-03 ghi số liệu mỗi nấc. Không có lỗi S1/S2 ở nấc trước, mọi `failed:` đều rõ nguyên nhân, ít nhất 3 ngày mỗi nấc | Anh có thể đổi nhịp. |
-| GĐ5 | CONV-10, OTA-08, ISO-01..08 cho resolute, CIN-01 với kho adrien, PKG-02 và PKG-08 trên PPA thật | Đủ M4 và M5 trên resolute. |
+| GĐ0 | Có `qa-golden` (3.1). Chụp golden thử chạy được trên hai VM của bản mới nhất: QA-C-160 và QA-X-160, hoặc hai VM 1.5.4 đang có nếu 1.6.0 chưa ra. Kiểm biến `XDG_*` trong phiên Cinnamon và cinnamon2d hiện tại (phần đầu của DEF-05), và ghi lại những gì máy 1.x đang có trong `/etc/xdg/xdg-cinnamon*`. Đã có PPA thử (anh tạo, 2.7). | Có số liệu phân bố phiên bản thật. |
+| GĐ1 | Có `ms-harness` (3.2) chạy trong CI; PKG-01, PKG-03..05, PKG-08 (lần đầu lên PPA thử), CIN-01, MS-19, REL-01; `pr-checks.yml` chạy cho PR vào `caramos-1.7-packages` | Gói gần rỗng nhưng dựng được, lint qua và lên được PPA thử. |
+| GĐ2 | Mọi P0 của PKG, MS (trừ MS-22), ID (trừ ID-05), CIN; PKG-12; DEF-01/02/05..08; RUN-01/09/10/15; mọi ISO; OTA-05; PERF-01; APP-01; REG (trên ISO mới); mọi P1 của giai đoạn này qua hoặc có anh đồng ý bỏ qua | ISO mới chỉ tới người dùng ở 1.7.0 (GĐ4a). |
+| GĐ3 | Mọi P0 của CONV, MS-22, RUN-11, RUN-12, OTA-09, BOOT-04; mọi P1 của giai đoạn này qua hoặc có anh đồng ý bỏ qua | `caramos-convert` chưa công bố công khai trước khi anh duyệt. |
+| GĐ4a (phát hành 1.7.0) | Có `qa-report-sniff` và `qa-rollout-sim` (3.3, 3.4); REP-07, tức phía landing đã lên trước; mọi P0 của ROL và REP; OTA-01..03 (tới 1.7.0), OTA-05..07, OTA-09..11; MINT-01..06, LAB-01, LAB-02, LAB-04, APP-02..05, PERF-02 và REG-01..17 trên máy cài từ ISO 1.7.0 và trên máy 1.x đã lên caramos-ota 1.7.0; PERF-03 và REG-01..17 trên `caramos-real` (anh cho phép từng lần cài); REL-02, REL-04; chạy lại mọi P0 của GĐ2 và GĐ3 trên bản dựng từ PPA thử; mọi P1 qua hoặc có anh đồng ý bỏ qua | Chỉ khi đó mới gộp nhánh vào `main` và gắn tag v1.7.0 (REL-04). |
+| GĐ4b trước 5% | Mọi P0 của HO; DEF-03/04; ID-05; RUN-02..08, RUN-13, RUN-14; OTA-01..04 (tới 1.7.0.n), OTA-06, OTA-07; phần bàn giao của ROL-07, ROL-11 và REP-01; MINT-01..06, LAB-01..03, APP-02..05, BOOT-01..03, PERF-02 và REG-01..17 trên máy đã bàn giao; REL-02; mọi P1 qua hoặc có anh đồng ý bỏ qua | Ở nấc 5% chạy A14, LAB-05 và PERF-03. |
+| GĐ4b 25% → 100% | REL-03 ghi số liệu mỗi nấc. Không có lỗi S1/S2 ở nấc trước, mọi báo cáo `failed` đều rõ nguyên nhân, ít nhất 3 ngày mỗi nấc | Anh có thể đổi nhịp. Bàn giao xong 100% thì ngừng viết migration. |
+
+**Đã chuyển sang nhánh `caramos-2.0`** (anh quyết, 20/12): PKG-02 (dựng giống Launchpad cho resolute), OTA-08 (caramos-ota trên Mint 27), CONV-10 (chuyển máy Mint 27), và các lần chạy ISO-01..08, CIN-01 trên resolute. Nội dung cũ được trích lại trong `docs/caramos-2.0/from-1.7-design.md` của nhánh đó. Các mã này để trống ở đây, không dùng lại cho test khác.
 
 **Người ký xong một giai đoạn:**
 - Tôi: chạy test, ghi kết quả vào `docs/caramos-1.7-packages/qa-runs/`.
@@ -740,22 +828,22 @@ Chạy trên máy sau bàn giao, và trên máy cài từ ISO mới. Mỗi test 
 
 | Điều kiện | Test case |
 |---|---|
-| M1 | PKG-05, REL-01..03 |
-| M2 | HO-01, HO-15, HO-16, HO-20, HO-21, HO-23, HO-24, HO-25, DEF-03, DEF-04, ID-05, RUN-13, OTA-01..03, REG-01..15, BOOT-01 |
-| M3 | HO-04..14, HO-22, OTA-04..07, MS-04..06 |
-| M4 | CONV-01..13, RUN-11, RUN-12, MS-11, ID-04, OTA-09, BOOT-04 |
-| M5 | ISO-01..09, PKG-07, HO-20 (phần 1.6.0 trong gói) |
+| M1 | PKG-05, PKG-08, REL-01..04 |
+| M2 | HO-01, HO-15, HO-16, HO-20, HO-21, HO-23..26, HO-28, HO-29, DEF-03, DEF-04, ID-05, MS-15, RUN-13, OTA-01..03, OTA-11, REG-01..17, BOOT-01 |
+| M3 | HO-02, HO-04..14, HO-22, HO-27, OTA-04..07, OTA-10, OTA-11, MS-04..06, MS-20, MS-21, RUN-15 |
+| M4 | CONV-01..09, CONV-11..15, RUN-11, RUN-12, MS-11, MS-22, ID-04, OTA-09, BOOT-04 |
+| M5 | ISO-01..09, PKG-07, HO-03, HO-20 (phần 1.6.x trong gói) |
 | A1 | OTA-01, OTA-02, HO-17, HO-21 |
-| A2 | RUN-03, RUN-04, HO-15, HO-16, APP-03 |
+| A2 | RUN-03, RUN-04, RUN-14, HO-15, HO-16, APP-03 |
 | A3 | MINT-01..06, CIN-03, CIN-04, ID-05, ID-07, MS-18 |
 | A4 | MS-10, MS-17, PKG-06, PKG-09, PKG-11, APP-02 |
-| A5 | PKG-01, PKG-02, PKG-08 |
-| A6 | MS-01..19 |
-| A7 | PERF-01..04, RUN-10 |
+| A5 | PKG-01, PKG-08 |
+| A6 | MS-01..22 |
+| A7 | PERF-01..04, RUN-10, HO-27 |
 | A8 | LAB-01..05, ROL-03, REP-05 |
 | A9 | APP-01..05 |
-| A10 | CONV-10, OTA-08, ISO-01..08 và CIN-01 chạy trên resolute (GĐ5) |
-| A11 | HO-14, ROL-07, PKG-10 |
-| A12 | ROL-01..10, HO-05 |
-| A13 | REP-01..06 |
-| A14 | LAB-05, PERF-03, nấc 5% của GĐ4 |
+| A10 | PKG-12 (không làm khó 2.0); phần Mint 27 ở nhánh `caramos-2.0` |
+| A11 | HO-14, ROL-07, ROL-11, PKG-10 |
+| A12 | ROL-01..15, OTA-10, HO-05 |
+| A13 | REP-01..07 |
+| A14 | LAB-05, PERF-03, nấc 5% của GĐ4b |

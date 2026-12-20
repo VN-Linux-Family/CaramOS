@@ -2,28 +2,36 @@
 
 Thư mục này chứa toàn bộ tài liệu của việc chuyển CaramOS từ "hook dựng ISO + migration" sang gói .deb. Theo quyết định của anh Dũng ngày 19/12/2026, cách làm mới tới máy người dùng ở bản **1.7.0**. Bản 1.6.0 vẫn làm theo cách cũ trên `main`.
 
+Ngày 20/12/2026 anh quyết thêm:
+- **1.7.0 chỉ làm cho Mint 22 (Ubuntu noble).** Mint 27, việc chuyển máy Mint 27 và việc nâng 1.x lên 2.0 để lại cho CaramOS 2.0, làm trên nhánh `caramos-2.0` (thư mục `docs/caramos-2.0/` của nhánh đó).
+- **1.7.0 gộp nhánh, bàn giao ra sau.** 1.7.0 gồm các gói, ISO dựng từ gói, `caramos-convert`, và caramos-ota có bộ phát dần. Máy 1.x được bàn giao sang gói ở bản 1.7.0.n, chỉ ra qua OTA và phát dần.
+- **Có PPA thử** `ppa:vietnamlinuxfamily/caram-os-test`. Mọi bản dựng lên đó và qua VM trước khi lên PPA chính.
+
 ## Nhánh
 
 - **Mọi tài liệu và mọi việc của dự án này nằm trên nhánh `caramos-1.7-packages`,** tách khỏi `main`. Nhánh chỉ được gộp vào `main` khi phát hành 1.7.0.
 - **Mỗi thay đổi** đi một nhánh con và một PR nhắm vào `caramos-1.7-packages`, không nhắm vào `main`.
 - **CI:** `pr-checks.yml` hiện chỉ chạy cho PR vào `main`. Giai đoạn 1 sẽ thêm nhánh này vào danh sách để PR vào nhánh cũng được kiểm.
 - **Đồng bộ:** nhánh định kỳ merge `main` vào để theo kịp các bản 1.6.x.
+- **`caramos-2.0`:** tách từ nhánh này ngày 20/12, giữ bài khảo sát Mint 27 và các phần thiết kế đã cắt khỏi 1.7.0. Chưa làm gì thêm trên đó cho tới khi xong 1.7.0.
 
 ## Tài liệu
 
 | File | Nội dung |
 |---|---|
 | `design.vi.md` | Bản thiết kế tiếng Việt, để đọc và duyệt. |
-| `design.md` | Bản thiết kế tiếng Anh, bản gốc kỹ thuật. Đã qua 3 vòng soát. |
-| `qa.md` | Tiêu chí nghiệm thu và bộ test QA: 164 test case, 15 test hồi quy, môi trường test, công cụ test, điều kiện xong từng giai đoạn, bảng truy vết. |
+| `design.md` | Bản thiết kế tiếng Anh, bản gốc kỹ thuật. Đã qua 4 vòng soát. |
+| `qa.md` | Tiêu chí nghiệm thu và bộ test QA: 182 test case, 17 test hồi quy, môi trường test, công cụ test, điều kiện xong từng giai đoạn, bảng truy vết. |
+| `reviews/2026-12-20-duyet-vong-4.md` | Vòng soát 4 (20/12): các chỗ chưa ổn tìm ra, cách sửa, và câu trả lời của anh. Phần G là lần soát lại sau khi sửa. |
 | `research/inventory.md` | Kiểm kê 217 mục tùy biến CaramOS hiện có (hook, overlay, migration, gói PPA), xếp theo loại. |
 | `research/distro-research.md` | Cách Mint, Ubuntu, Pop!_OS, Zorin và elementary đưa cấu hình vào gói, có bằng chứng từ gói thật và thử dpkg. |
-| `research/mint27-migrations-audit.md` | Kiểm từng migration với Linux Mint 27 (Ubuntu 26.04 "resolute"). |
-| `research/mint27-kiem-tra.md` | Báo cáo tiếng Việt ngày 19/12: máy CaramOS có lên Mint 27 được không, migration có chạy trên Mint 27 không. |
 | `qa-runs/` | Kết quả các lần chạy test (tạo khi bắt đầu test). |
+
+Hai bài về Mint 27 (`research/mint27-migrations-audit.md`, `research/mint27-kiem-tra.md`) đã chuyển sang nhánh `caramos-2.0`.
 
 ## Trạng thái (20/12/2026)
 
-- **Thiết kế:** anh đã duyệt. Đã trả lời 4 câu hỏi (mục 8 của thiết kế). Đã qua 3 vòng soát.
-- **Lịch sử review:** PR #231 (nhắm vào `main`) đã đóng, không merge, vì tài liệu chuyển sang nhánh này.
-- **Việc tiếp theo:** kế hoạch chi tiết cho giai đoạn 0 (kiểm tra trước, công cụ test) và giai đoạn 1 (khung gói, CI).
+- **Thiết kế:** anh đã duyệt. Đã trả lời 4 câu hỏi ngày 19/12 và quyết thêm 3 việc ngày 20/12 (mục 8 của thiết kế). Đã qua 4 vòng soát và một lần soát lại sau khi sửa.
+- **Lịch sử duyệt:** PR #231 (nhắm vào `main`) đã đóng, không merge, vì tài liệu chuyển sang nhánh này. Vòng soát 4 và lần soát lại sau đó sửa thiết kế và bộ test theo các quyết định ngày 20/12 (`reviews/`, PR #237).
+- **Việc của anh:** tạo PPA thử `caram-os-test` trên Launchpad (giai đoạn 0).
+- **Việc tiếp theo:** kế hoạch chi tiết cho giai đoạn 0 (kiểm tra trước, công cụ test, PPA thử) và giai đoạn 1 (khung gói, CI, lần đầu lên PPA thử).

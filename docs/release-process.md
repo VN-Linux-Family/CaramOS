@@ -185,29 +185,32 @@ Ba điều cần biết trước:
 
 ### Thử trên PPA thử
 
-6. **Tải lên PPA thử,** khi HEAD là commit vừa merge:
+Anh quyết ngày 20/12: chưa tạo PPA thử. Tới 1.7.0, bản thử của `caramos-desktop` lên PPA chính `ppa:vietnamlinuxfamily/caram-os`. Việc này an toàn vì chưa máy nào có gói `caramos-desktop`, nên apt không kéo bản thử về máy người dùng. Khi một `caramos-desktop` thật (không có `~test`) đã lên PPA chính, tức từ 1.7.0, thì phải có PPA thử. Bản thử của caramos-ota (gói có trên mọi máy) cũng luôn cần PPA thử.
+
+6. **Tải bản thử lên PPA chính,** khi HEAD là commit vừa merge:
 
    ```bash
    make -C packages/caramos-ota gpg-unlock
    make -C packages/caramos-desktop upload-test N=<n>
    ```
 
-   - `upload-test` lấy HEAD bằng `git archive` và đổi số trong bản sao thành `x.y.z.n~test<n>-0caramos1`. Số thử không bao giờ được commit. Sau đó lệnh dựng gói nguồn, ký, và `dput ppa:vietnamlinuxfamily/caram-os-test`.
-   - Tên PPA thử ghi cứng trong lệnh, nên không biến nào đẩy được bản thử lên PPA chính. Lệnh cũng từ chối file `.changes` nào không có `~test`.
+   - `upload-test` lấy HEAD bằng `git archive` và đổi số trong bản sao thành `x.y.z.n~test<n>-0caramos1`. Số thử không bao giờ được commit. Sau đó lệnh dựng gói nguồn, ký, và `dput ppa:vietnamlinuxfamily/caram-os`.
+   - Tên PPA ghi cứng trong lệnh, không lấy từ biến. Lệnh từ chối file `.changes` nào không có `~test` hoặc không phải gói nguồn `caramos-desktop`.
+   - Trước khi ký, `tools/released-on-ppa.py` hỏi API của Launchpad mọi bản `caramos-desktop` trên PPA chính. Có một bản không có `~test`, hoặc Launchpad không trả lời, thì lệnh từ chối: lúc đó phải có PPA thử.
    - caramos-ota lên PPA thử sau `caramos-desktop`, khi `caramos-desktop` đã Published. Lệnh này chưa có. Script tải lên tự kiểm thứ tự đó là việc của GĐ4a (TC-REL-02).
 
-7. **Chờ Published trên PPA thử.**
+7. **Chờ Published trên PPA chính.**
 
    ```bash
-   curl -s 'https://api.launchpad.net/1.0/~vietnamlinuxfamily/+archive/ubuntu/caram-os-test?ws.op=getPublishedSources&source_name=caramos-desktop&exact_match=true'
+   curl -s 'https://api.launchpad.net/1.0/~vietnamlinuxfamily/+archive/ubuntu/caram-os?ws.op=getPublishedSources&source_name=caramos-desktop&exact_match=true'
    ```
 
    Trạng thái phải là `Published`. Launchpad có thể mất vài giờ.
 
 8. **Kiểm trên VM có PPA thử.**
-   - VM cài từ bản mới nhất, thêm PPA thử làm nguồn thứ hai, rồi cài hoặc nâng các gói.
+   - VM cài từ bản mới nhất, thêm PPA thử làm nguồn thứ hai, rồi cài hoặc nâng các gói. Bản thử `caramos-desktop` trên PPA chính thì không cần thêm nguồn: VM đã đọc PPA chính.
    - Lệnh trong VM chạy bằng file script copy vào (`packages/caramos-ota/tools/vm-dev.sh run <script>`), không gõ qua ssh.
-   - TC-PKG-08 (qa.md) mong đợi: Launchpad dựng xong, gói Published, cài được trên VM có thêm PPA thử.
+   - TC-PKG-08 (qa.md) mong đợi: Launchpad dựng xong, gói Published, cài được trên VM. Tới 1.7.0 đó là bản thử `caramos-desktop` trên PPA chính (anh quyết 20/12).
    - Lần cài đầu, theo [plan-phase-0-1.md](caramos-1.7-packages/plan-phase-0-1.md) (Task 10, Step 7), kiểm thêm: các gói ở bản `~test<n>`, `dpkg --audit` không báo gì, `caramos-ota --check` vẫn chạy được.
    - Và kiểm chính thay đổi ở bước 1 đã có trên VM.
 
@@ -219,7 +222,7 @@ Ba điều cần biết trước:
 
 10. **Tải lên PPA chính, cùng thứ tự với PPA thử** (GĐ4a). `caramos-desktop` lên trước, chờ Published, rồi tới caramos-ota.
     - caramos-ota vẫn lên như bước 10 của 1.6.x: `make -C packages/caramos-ota source`, `gpg-unlock`, rồi `upload`, trong clone sạch của tag.
-    - `caramos-desktop` hôm nay chưa có lệnh tải lên PPA chính, chỉ có `upload-test`. Từ GĐ0 tới hết GĐ3 không gì được lên PPA chính. Lần đầu tải lên PPA chính là bản phát hành 1.7.0 (GĐ4a, TC-REL-04).
+    - `caramos-desktop` hôm nay chưa có lệnh tải bản thật lên PPA chính, chỉ có `upload-test` cho bản thử. Từ GĐ0 tới hết GĐ3 chỉ bản thử `~test` của `caramos-desktop` lên PPA chính (anh quyết 20/12). Lần đầu một bản thật lên PPA chính là bản phát hành 1.7.0 (GĐ4a, TC-REL-04).
 
 11. **Chờ Published trên PPA chính.** Theo dõi như bước 11 của 1.6.x. Khác ở chỗ: từ GĐ4a, Published chưa có nghĩa là mọi máy nhận ngay. Máy chỉ nhận khi nằm trong tỷ lệ phát của bản đó (bước 12).
     - Thiết kế 4.9 không có bước kiểm lại trên VM sau khi đã lên PPA chính, như bước 12 của 1.6.x. Giữ lại bước kiểm đó thì danh sách 1.7.x thêm một bước.
@@ -264,4 +267,4 @@ Ba điều cần biết trước:
 - Hai bên đếm theo cùng một cách, ghi ở đầu tài liệu ("Cách đếm bước").
 - Từ 1.7.0 tới khi bàn giao đạt 100%, mỗi thay đổi còn phải viết thêm một migration.
 
-Thời gian đo được ở lần chạy thử một bản phát hành giả (M1 mục 4) sẽ được thêm sau, khi đã có PPA thử.
+Thời gian đo được ở lần chạy thử một bản phát hành giả (M1 mục 4) sẽ được thêm sau lần đầu tải bản thử `caramos-desktop` lên PPA chính (anh quyết 20/12: chưa tạo PPA thử).

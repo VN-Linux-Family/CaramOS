@@ -14,7 +14,7 @@ Words used here:
 - **Handover:** the one OTA step that moves an existing 1.x machine onto the packages.
 - **H_seed:** the caramos-ota that can run on package-built systems: seeding helper, identity writer, the OTA path for PPA packages (phase 2), then the phase 4a engine (pending outcome, phased rollout...). Built and tried on the test PPA, it first reaches users as caramos-ota 1.7.0. Packages depend on `caramos-ota (>= H_seed)`, written `(>= 1.7.0~)` so that test builds satisfy it too (4.8).
 - **H_handover:** the later caramos-ota that carries the handover step: the OTA-only release 1.7.0.n (phase 4b).
-- **Test PPA:** `ppa:vietnamlinuxfamily/caram-os-test`, created by the owner in phase 0 (owner, 20/12). Every new build goes there first; nothing on it reaches users' machines.
+- **Test PPA:** `ppa:vietnamlinuxfamily/caram-os-test`, created by the owner in phase 0 (owner, 20/12). Every new build goes there first; nothing on it reaches users' machines. Changed the same day (owner decision 20/12): the test PPA is not created yet. Until 1.7.0, test builds of `caramos-desktop` go to the main PPA, which is safe only while no machine has a caramos-desktop package; `make upload-test` refuses once a released caramos-desktop is there. The test PPA is still needed for any test build of caramos-ota and for anything after 1.7.0.
 
 ## 1. Why
 
@@ -381,7 +381,7 @@ The owner's five musts, plus what my analysis adds. Every item is a release gate
 
 ## 6. Phases
 
-Each phase ends with its gates green and a PR merged into `caramos-1.7-packages`. Nothing reaches users' machines before 1.7.0: test builds go to the test PPA only (4.9), and 1.6.x keeps shipping from `main` the old way.
+Each phase ends with its gates green and a PR merged into `caramos-1.7-packages`. Nothing reaches users' machines before 1.7.0: test builds go to the test PPA only (4.9), and 1.6.x keeps shipping from `main` the old way. Changed (owner decision 20/12): until 1.7.0, `caramos-desktop` test builds go to the main PPA instead (C2, section 8); no machine has that package, so they still reach no one.
 
 **Release mapping (owner, Q2 on 19/12, release order on 20/12):**
 - **1.6.0** ships the old way, as migrations.
@@ -405,13 +405,13 @@ So the phase 2 packages, the adoption tables and the old-default lists must incl
 2. Build the golden-state capture and diff tool.
 3. Read the field's version spread from the daily-active data, to size A1.
 4. For every file the packages will take over, divert or delete, record its owner and conffile status on both editions' ISOs. Done for the identity files on the 1.5.4 Xfce ISO (4.1.1). Every path, on both 1.5.4 ISOs: [research/file-owners.md](research/file-owners.md).
-5. The owner creates the test PPA `ppa:vietnamlinuxfamily/caram-os-test` on Launchpad (owner's task, 20/12). Uploads to it are signed with the same key as today.
+5. The owner creates the test PPA `ppa:vietnamlinuxfamily/caram-os-test` on Launchpad (owner's task, 20/12). Uploads to it are signed with the same key as today. Changed (owner decision 20/12): not created in phase 0; it is needed before the first caramos-ota test build (C2, section 8).
 
 **Phase 1: package skeleton and CI**
 1. The `caramos-desktop` source with the binaries in 4.1, at first nearly empty. Until H_seed exists (phase 2), the metas depend on `caramos-ota` without a floor, so the first upload installs on a test VM.
 2. The versioning script, lintian, the fakeroot harness, the Launchpad-like build for noble, the patch-applies check. Today's `launchpad-like-build.sh` builds only caramos-ota and has network: it gets a package argument and runs without network.
 3. `pr-checks.yml` also runs for pull requests into `caramos-1.7-packages`.
-4. The first upload of `caramos-desktop` to the test PPA.
+4. The first upload of `caramos-desktop` to the test PPA. Changed (owner decision 20/12): as a `~test` build to the main PPA (C2, section 8).
 
 **Phase 2: fill the packages**
 1. Area by area (branding, Xfce, Cinnamon, common), move into packages:
@@ -489,6 +489,7 @@ So the phase 2 packages, the adoption tables and the old-default lists must incl
 - **Mint 27 → later (20/12).** 1.7.0 is noble only. Mint 27 (resolute) and the 1.x → 2.0 upgrade wait on the `caramos-2.0` branch, whose `docs/caramos-2.0/` keeps the audit and the parts of this design that were cut. 1.7.0 only keeps 2.0 possible (G3).
 - **C1 → (b) (20/12).** 1.7.0 merges the branch: packages, the ISO built from packages, `caramos-convert`, caramos-ota with the engine. The handover of 1.x machines comes after, in an OTA-only 1.7.0.n, phased. The branch rule stays: everything here reaches `main` in one merge. The owner accepted the costs written in section 6.
 - **C2 → yes (20/12).** A test PPA, `ppa:vietnamlinuxfamily/caram-os-test`, created by the owner. Every build goes there and through the VMs before the main PPA (4.9).
+  - **Changed (owner decision 20/12):** the test PPA is not created yet. Until 1.7.0, `caramos-desktop` test builds (`~test`) go to the main PPA: no machine has a caramos-desktop package, so apt never pulls one onto a user's machine. `make upload-test` uploads only `caramos-desktop` and refuses once any caramos-desktop without `~test` is on the main PPA. The test PPA is still needed for any test build of caramos-ota (on every machine), for the phase that tries caramos-ota 1.7.0 and the handover, and for anything after 1.7.0.
 
 ## 8a. Former open questions (answered above)
 

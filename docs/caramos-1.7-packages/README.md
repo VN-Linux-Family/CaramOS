@@ -6,6 +6,7 @@ Ngày 20/12/2026 anh quyết thêm:
 - **1.7.0 chỉ làm cho Mint 22 (Ubuntu noble).** Mint 27, việc chuyển máy Mint 27 và việc nâng 1.x lên 2.0 để lại cho CaramOS 2.0, làm trên nhánh `caramos-2.0` (thư mục `docs/caramos-2.0/` của nhánh đó).
 - **1.7.0 gộp nhánh, bàn giao ra sau.** 1.7.0 gồm các gói, ISO dựng từ gói, `caramos-convert`, và caramos-ota có bộ phát dần. Máy 1.x được bàn giao sang gói ở bản 1.7.0.n, chỉ ra qua OTA và phát dần.
 - **Có PPA thử** `ppa:vietnamlinuxfamily/caram-os-test`. Mọi bản dựng lên đó và qua VM trước khi lên PPA chính.
+  Cùng ngày anh đổi lại: chưa tạo PPA thử. Tới 1.7.0, bản thử của `caramos-desktop` lên PPA chính, vì chưa máy nào có gói này; `make upload-test` từ chối khi PPA chính đã có một `caramos-desktop` thật. Bản thử của caramos-ota và mọi thứ sau 1.7.0 vẫn cần PPA thử.
 
 ## Nhánh
 
@@ -39,5 +40,5 @@ Hai bài về Mint 27 (`research/mint27-migrations-audit.md`, `research/mint27-k
 
 - **Thiết kế:** anh đã duyệt. Đã trả lời 4 câu hỏi ngày 19/12 và quyết thêm 3 việc ngày 20/12 (mục 8 của thiết kế). Đã qua 4 vòng soát và một lần soát lại sau khi sửa.
 - **Lịch sử duyệt:** PR #231 (nhắm vào `main`) đã đóng, không merge, vì tài liệu chuyển sang nhánh này. Vòng soát 4 và lần soát lại sau đó sửa thiết kế và bộ test theo các quyết định ngày 20/12 (`reviews/`, PR #237). Kế hoạch giai đoạn 0 và 1 vào nhánh ở PR #238, kèm một chỗ sửa: phần danh sách gói của PKG-05 làm ở GĐ4a, cho khớp thiết kế 4.1.3.
-- **Việc của anh:** tạo PPA thử `caram-os-test` trên Launchpad (giai đoạn 0). Ngày 20/12 Launchpad chưa có PPA này.
+- **Việc của anh:** chưa có. Anh quyết ngày 20/12 chưa tạo PPA thử `caram-os-test`; bản thử của `caramos-desktop` lên PPA chính tới 1.7.0. PPA thử cần có trước lần thử caramos-ota đầu tiên.
 - **Việc tiếp theo:** làm theo `plan-phase-0-1.md`, bắt đầu từ task 1 (`qa-golden`).

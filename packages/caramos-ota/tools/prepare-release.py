@@ -10,7 +10,9 @@ from datetime import datetime
 from email.utils import format_datetime
 from pathlib import Path
 
-VERSION_RE = re.compile(r"^\d+(?:\.\d+){1,3}(?:[-+~][A-Za-z0-9.+:~_-]+)?$")
+# No "~" anywhere: a ~testN version goes to the test PPA from a copy (make upload-test) and is never stamped or
+# committed (docs/caramos-1.7-packages/qa.md 2.7).
+VERSION_RE = re.compile(r"^\d+(?:\.\d+){1,3}(?:[-+][A-Za-z0-9.+:_-]+)?$")
 PACKAGE_REVISION = "0caramos1"
 
 PKG_DIR = Path(__file__).resolve().parents[1]

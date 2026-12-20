@@ -643,14 +643,9 @@ window.caramos-cc {
   font-weight: bold;
 }
 
-/* Mùng 1 and rằm, as Vietnamese wall calendars mark them. */
+/* Mùng 1 and rằm in CaramOS orange, as in the CaramOS look's date pill and on Cinnamon (owner 20/12), light or
+   dark. */
 .caramos-cc-cal-mark {
-  color: #d1493f;
-}
-
-/* Under the new CaramOS look's date pill (clock format date-lunar) they are orange, as in the pill, light or dark
-   (one class more than `.dark .caramos-cc-cal-mark`). */
-.caramos-cc.caramos-cc-look-lunar .caramos-cc-cal-mark {
   color: #e8930c;
 }
 
@@ -711,7 +706,7 @@ window.caramos-cc {
 }
 
 .dark .caramos-cc-cal-mark {
-  color: #ee6b5a;
+  color: #e8930c;
 }
 
 .dark .caramos-cc-cal-other-month .caramos-cc-cal-day-number {

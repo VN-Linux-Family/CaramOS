@@ -1,8 +1,9 @@
 name: PR checks
 
 # The fast checks every pull request needs (a few minutes): the caramos-ota tests and migrations, its .deb built as
-# root the way the ISO build makes it, the same package built the way Launchpad's PPA builder does, the App Center
-# tests as root, the caramos-business and caramos-ky-so .debs, and a syntax check of the build scripts.
+# root the way the ISO build makes it, the same package built the way Launchpad's PPA builder does, the caramos-desktop
+# packages built that way too and checked with lintian, the App Center tests as root, the caramos-business and
+# caramos-ky-so .debs, and a syntax check of the build scripts.
 # The two ISO builds (build.yml, about 10 minutes each) run after the merge, on main, and on every release tag. Before
 # a release tag, the latest ISO builds of main must be green (AGENTS.md, CI/CD).
 # The checks also run for pull requests into, and pushes to, caramos-1.7-packages, the long-lived 1.7.0 branch
@@ -61,6 +62,23 @@ jobs:
           mkdir -p "${tree}"
           git archive HEAD packages/caramos-ota | tar -x -C "${tree}"
           .github/scripts/launchpad-like-build.sh "${tree}"
+
+  desktop-launchpad:
+    name: caramos-desktop source package, built like Launchpad + lintian
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build from the source package without network, then lintian (no error, every warning overridden)
+        id: build
+        run: |
+          d=$(mktemp -d) && git archive HEAD packages/caramos-desktop | tar -x -C "$d" && LINTIAN=1 .github/scripts/launchpad-like-build.sh "$d" caramos-desktop "$d/out" && ls "$d/out"
+          test "$(ls "$d/out"/*.deb | wc -l)" = 6
+          echo "out=$d/out" >> "${GITHUB_OUTPUT}"
+      - uses: actions/upload-artifact@v5
+        with:
+          name: caramos-desktop-debs
+          path: ${{ steps.build.outputs.out }}/*.deb
+          retention-days: 7
 
   app-center:
     name: App Center tests as root (like the ISO build)

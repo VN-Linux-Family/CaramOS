@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -142,6 +144,69 @@ class FileOwnersTest(unittest.TestCase):
             "/etc/issue\tf\tbase-files\tyes\t-\n"
             "/usr/bin/mint-remove-application\tf\t-\tno\tcaramos-ota\n",
         )
+
+
+class FakeExtraction:
+    """Stands in for osirrox and unsquashfs: writes the files they would, records each call, can fail once."""
+
+    def __init__(self) -> None:
+        self.calls: list[str] = []
+        self.fail_next = False
+
+    def __call__(self, cmd: list[str], **_: object) -> subprocess.CompletedProcess[str]:
+        self.calls.append(cmd[0])
+        if self.fail_next:
+            self.fail_next = False
+            raise subprocess.CalledProcessError(5, cmd)
+        if cmd[0] == "osirrox":
+            Path(cmd[-1]).write_text(f"image of {cmd[2]}")
+        else:
+            (Path(cmd[cmd.index("-d") + 1]) / "var/lib/dpkg").mkdir(parents=True)
+        return subprocess.CompletedProcess(cmd, 0)
+
+
+class WorkCacheTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        base = Path(self._tmp.name)
+        self.work = base / "work"
+        self.iso_a, self.iso_b = base / "a.iso", base / "b.iso"
+        self.iso_a.write_text("cinnamon")
+        self.iso_b.write_text("xfce, a longer image")
+        self.fake = FakeExtraction()
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def _extract(self, iso: Path) -> Path:
+        squashfs, admindir = file_owners._extract_image(iso, self.work, run=self.fake)
+        self.assertTrue(admindir.is_dir())
+        return squashfs
+
+    def test_same_iso_reuses_the_copy(self) -> None:
+        self._extract(self.iso_a)
+        self._extract(self.iso_a)
+        self.assertEqual(self.fake.calls, ["osirrox", "unsquashfs"])
+
+    def test_other_iso_extracts_again(self) -> None:
+        self._extract(self.iso_a)
+        squashfs = self._extract(self.iso_b)
+        self.assertEqual(self.fake.calls, ["osirrox", "unsquashfs", "osirrox", "unsquashfs"])
+        self.assertEqual(squashfs.read_text(), f"image of {self.iso_b}")
+
+    def test_changed_iso_extracts_again(self) -> None:
+        self._extract(self.iso_a)
+        os.utime(self.iso_a, ns=(0, 0))
+        self._extract(self.iso_a)
+        self.assertEqual(self.fake.calls.count("osirrox"), 2)
+
+    def test_interrupted_extraction_is_not_reused(self) -> None:
+        self.fake.fail_next = True
+        with self.assertRaises(subprocess.CalledProcessError):
+            self._extract(self.iso_a)
+        self.assertFalse((self.work / "filesystem.squashfs").exists())
+        self._extract(self.iso_a)
+        self.assertEqual(self.fake.calls, ["osirrox", "osirrox", "unsquashfs"])
 
 
 if __name__ == "__main__":

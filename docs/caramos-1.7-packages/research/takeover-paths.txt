@@ -389,6 +389,8 @@
 /etc/xdg/autostart/ibus.desktop  # hook 0150-d: moved to autostart-disabled
 /etc/xdg/autostart/ibus-daemon.desktop  # hook 0150-d: moved to autostart-disabled
 /etc/xdg/autostart-disabled  # hook 0150-d
+/etc/xdg/autostart-disabled/ibus.desktop  # hook 0150-d
+/etc/xdg/autostart-disabled/ibus-daemon.desktop  # hook 0150-d
 /usr/local/bin/caramos-fcitx5-lotus-enable  # hook 0150-d; migrations 20261010120100, 20261022120000, v1_0_9
 /etc/xdg/autostart/caramos-fcitx5-lotus-enable.desktop  # hook 0150-d
 
@@ -402,6 +404,7 @@
 /usr/share/cinnamon/applets/Cinnamenu@json/icon-symbolic.png  # hook 0170-b: replaced by the CaramOS logo
 /usr/share/cinnamon/applets/Cinnamenu@json/4.0/settings-schema.json  # hook 0170-b: defaults and icon forced to CaramOS
 /usr/share/cinnamon/applets/Cinnamenu@json/5.8/settings-schema.json  # hook 0170-b: defaults and icon forced to CaramOS
+/usr/share/cinnamon/applets/Cinnamenu@json/3.2/applet.js  # migration 20260803120000 (an older Cinnamenu)
 /usr/share/cinnamon/applets/Cinnamenu@json/5.8/applet.js  # migrations 20261105120100, 20261105120200, 20261203100000 (each version folder that matches)
 /usr/share/cinnamon/applets/Cinnamenu@json/5.8/appsview.js  # migration 20261111090000
 /usr/share/cinnamon/applets/Cinnamenu@json/5.8/display.js  # migration 20261105120100
@@ -468,6 +471,7 @@
 /etc/xdg/caramos-xfce/autostart/mintupdate.desktop  # migration 20261213170000
 /usr/local/libexec/caramos-blueman-applet  # migrations 20261119100200, 20261215210000, 20261215220000
 /usr/share/gvfs/remote-volume-monitors/goa.monitor  # migration 20261119100200: dpkg-divert
+/etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-notifyd.xml  # migration 20261126200100
 /usr/share/cinnamon/applets/calendar@cinnamon.org/applet.js  # migration 20261120100200 (cinnamon_patches)
 /usr/share/cinnamon/applets/calendar@cinnamon.org/calendar.js  # migration 20261120100200 (cinnamon_patches)
 /usr/share/cinnamon/js/misc/inputMethod.js  # migration 20261123120000 (cinnamon_patches)

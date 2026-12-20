@@ -1,7 +1,7 @@
 # Owners of every file the 1.7 packages take over (phase 0, item 4)
 
 Checked on 2026-12-20 in the root file systems of the two released 1.5.4 ISOs, `CaramOS-1.5.4-cinnamon-amd64.iso`
-and `CaramOS-1.5.4-xfce-amd64.iso`. The paths are those of [takeover-paths.txt](takeover-paths.txt) (485 paths; its
+and `CaramOS-1.5.4-xfce-amd64.iso`. The paths are those of [takeover-paths.txt](takeover-paths.txt) (489 paths; its
 header says where they come from and what is left out). For each path and ISO:
 
 - **kind**: `f` file, `d` directory, `l` symlink, `-` absent from the image;
@@ -27,10 +27,10 @@ the adoption tables of design 4.5 still need the checksums of every old ISO and 
 
 | Class | Cinnamon | Xfce | What phase 2 does with it |
 |---|---|---|---|
-| Paths listed | 485 | 485 | |
-| Absent from the image | 84 | 79 | nothing to adopt; the other edition's files, files of later migrations, paths design 4.1 adds |
-| **Owned by no package** (present) | 359 | 369 | adopt by checksum or ship as is (design 4.5, step 3) |
-| — of them regular files under `/etc` | 43 | 60 | become conffiles once a package ships them: `.caramos-adopt` (design 4.5) |
+| Paths listed | 489 | 489 | |
+| Absent from the image | 88 | 82 | nothing to adopt; the other edition's files, files of later migrations, paths design 4.1 adds |
+| **Owned by no package** (present) | 359 | 370 | adopt by checksum or ship as is (design 4.5, step 3) |
+| — of them regular files under `/etc` | 43 | 61 | become conffiles once a package ships them: `.caramos-adopt` (design 4.5) |
 | **Owned by a Mint or Ubuntu package** | 40 | 35 | divert or leave (design 4.2, B); listed below |
 | Owned by caramos-ota | 2 | 2 | leave in caramos-ota (design 4.1.4); listed below |
 | **Conffiles of another package** | 9 | 9 | divert and put the pristine copy back, or leave (design 4.1.1, 4.5); listed below |
@@ -79,7 +79,8 @@ the adoption tables of design 4.5 still need the checksums of every old ISO and 
 - **Other facts for phase 2:** on the Cinnamon ISO, `cinnamon-background-properties/linuxmint.xml` is moved aside
   by migration 20260804223346 while dpkg still lists it (owned by `mint-artwork`); on the Xfce ISO `goa.monitor`
   is diverted to `goa.monitor.distrib` (local). Cinnamenu has two version folders, `4.0` and `5.8`;
-  `caramosSearch.js` of migration 20261203100000 is only in `5.8`. The spice `Watermark@germanfr` is absent: hook 0170
+  `caramosSearch.js` of migration 20261203100000 is only in `5.8`, and the `3.2` folder that migration
+  20260803120000 patches is absent. The spice `Watermark@germanfr` is absent: hook 0170
   did not find it at the pinned commit.
 
 ## The small classes
@@ -572,6 +573,8 @@ Each path with its owners and the ISOs where the class applies.
 | `/etc/xdg/autostart/ibus.desktop` | - |  |  | - |  |  |
 | `/etc/xdg/autostart/ibus-daemon.desktop` | - |  |  | - |  |  |
 | `/etc/xdg/autostart-disabled` | - |  |  | - |  |  |
+| `/etc/xdg/autostart-disabled/ibus.desktop` | - |  |  | - |  |  |
+| `/etc/xdg/autostart-disabled/ibus-daemon.desktop` | - |  |  | - |  |  |
 | `/usr/local/bin/caramos-fcitx5-lotus-enable` | f | — |  | f | — |  |
 | `/etc/xdg/autostart/caramos-fcitx5-lotus-enable.desktop` | f | — |  | f | — |  |
 | `/usr/share/themes/Cinnamon-Delight` | d | — |  | d | — |  |
@@ -583,6 +586,7 @@ Each path with its owners and the ISOs where the class applies.
 | `/usr/share/cinnamon/applets/Cinnamenu@json/icon-symbolic.png` | f | — |  | - |  |  |
 | `/usr/share/cinnamon/applets/Cinnamenu@json/4.0/settings-schema.json` | f | — |  | - |  |  |
 | `/usr/share/cinnamon/applets/Cinnamenu@json/5.8/settings-schema.json` | f | — |  | - |  |  |
+| `/usr/share/cinnamon/applets/Cinnamenu@json/3.2/applet.js` | - |  |  | - |  |  |
 | `/usr/share/cinnamon/applets/Cinnamenu@json/5.8/applet.js` | f | — |  | - |  |  |
 | `/usr/share/cinnamon/applets/Cinnamenu@json/5.8/appsview.js` | f | — |  | - |  |  |
 | `/usr/share/cinnamon/applets/Cinnamenu@json/5.8/display.js` | f | — |  | - |  |  |
@@ -643,6 +647,7 @@ Each path with its owners and the ISOs where the class applies.
 | `/etc/xdg/caramos-xfce/autostart/mintupdate.desktop` | - |  |  | - |  |  |
 | `/usr/local/libexec/caramos-blueman-applet` | - |  |  | f | — |  |
 | `/usr/share/gvfs/remote-volume-monitors/goa.monitor` | f | gvfs-backends |  | - | gvfs-backends (diverted: local) |  |
+| `/etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-notifyd.xml` | - |  |  | f | — |  |
 | `/usr/share/cinnamon/applets/calendar@cinnamon.org/applet.js` | f | cinnamon-common |  | - |  |  |
 | `/usr/share/cinnamon/applets/calendar@cinnamon.org/calendar.js` | f | cinnamon-common |  | - |  |  |
 | `/usr/share/cinnamon/js/misc/inputMethod.js` | f | cinnamon-common |  | - |  |  |

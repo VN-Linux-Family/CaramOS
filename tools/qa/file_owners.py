@@ -9,8 +9,9 @@ it is a conffile (info/*.conffiles) and which package diverts it (the diversions
 No root is needed.
 
 PATHS_FILE holds one absolute path per line; `#` starts a comment, blank lines are skipped. Without --work the
-copied image goes into a temporary directory that is removed at the end; with --work it stays there and is
-reused by the next run.
+copied image goes into a temporary directory that is removed at the end; with --work it stays there, and the next
+run on the same ISO (same path, size and time) reuses it. Another ISO, or a copy that was cut short, is extracted
+again.
 
 Nothing here runs on users' machines.
 """
@@ -18,12 +19,16 @@ Nothing here runs on users' machines.
 from __future__ import annotations
 
 import argparse
+import json
+import os
 import posixpath
 import re
+import shutil
+import stat
 import subprocess
 import sys
 import tempfile
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -38,6 +43,8 @@ KIND_BY_MODE = {"-": "f", "d": "d", "l": "l"}
 MERGED_USR = ("/bin", "/sbin", "/lib", "/lib32", "/lib64", "/libx32")
 # Symlinked directories followed before giving up on a path (as the kernel's limit for one lookup).
 MAX_LINK_HOPS = 40
+# Written into --work after a complete extraction: which ISO the copy comes from.
+STAMP = "source.json"
 TSV_HEADER = ("path", "kind", "owners", "conffile", "diverted_by")
 
 
@@ -212,21 +219,50 @@ def read_paths(path: Path) -> list[str]:
 # --- command line -----------------------------------------------------------------------------------------------
 
 
-def _extract_image(iso: Path, work: Path) -> tuple[Path, Path]:
-    """Copy the squashfs out of the ISO and unpack its dpkg database, unless a previous run did it already."""
-    squashfs = work / "filesystem.squashfs"
-    if not squashfs.exists():
-        subprocess.run(
-            ["osirrox", "-indev", str(iso), "-extract", SQUASHFS_IN_ISO, str(squashfs)],
-            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-        )
-    root = work / "root"
+def _image_stamp(iso: Path) -> dict[str, object]:
+    """What identifies the ISO a work directory was filled from."""
+    info = iso.stat()
+    return {"iso": str(iso.resolve()), "size": info.st_size, "mtime_ns": info.st_mtime_ns}
+
+
+def _remove(path: Path) -> None:
+    """Delete a file or a tree, read-only entries included (osirrox and unsquashfs keep the image's modes)."""
+    def make_writable(function: Callable[..., object], name: str, _: BaseException) -> None:
+        os.chmod(name, stat.S_IRWXU)
+        function(name)
+
+    if path.is_symlink() or path.is_file():
+        path.unlink()
+    elif path.is_dir():
+        for directory, _, _ in os.walk(path):
+            os.chmod(directory, stat.S_IRWXU)
+        shutil.rmtree(path, onexc=make_writable)
+
+
+def _extract_image(iso: Path, work: Path, run: Callable[..., object] = subprocess.run) -> tuple[Path, Path]:
+    """Copy the squashfs out of the ISO and unpack its dpkg database, unless the work directory already holds them
+    for this very ISO (same path, size and time, recorded in STAMP after both steps succeeded)."""
+    squashfs, root, stamp_file = work / "filesystem.squashfs", work / "root", work / STAMP
+    partial, partial_root = work / "filesystem.squashfs.part", work / "root.part"
     admindir = root / "var/lib/dpkg"
-    if not admindir.is_dir():
-        subprocess.run(
-            ["unsquashfs", "-q", "-no-xattrs", "-d", str(root), str(squashfs), "var/lib/dpkg"],
-            check=True, stdout=subprocess.DEVNULL,
-        )
+    stamp = _image_stamp(iso)
+    try:
+        cached = json.loads(stamp_file.read_text()) == stamp
+    except (OSError, ValueError):
+        cached = False
+    if cached and squashfs.is_file() and admindir.is_dir():
+        return squashfs, admindir
+    # Another ISO, a changed one, or a run cut short: start again from nothing.
+    work.mkdir(parents=True, exist_ok=True)
+    for leftover in (stamp_file, squashfs, root, partial, partial_root):
+        _remove(leftover)
+    run(["osirrox", "-indev", str(iso), "-extract", SQUASHFS_IN_ISO, str(partial)],
+        check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    partial.rename(squashfs)
+    run(["unsquashfs", "-q", "-no-xattrs", "-d", str(partial_root), str(squashfs), "var/lib/dpkg"],
+        check=True, stdout=subprocess.DEVNULL)
+    partial_root.rename(root)
+    stamp_file.write_text(json.dumps(stamp) + "\n")
     return squashfs, admindir
 
 

@@ -145,12 +145,15 @@ Notes on the trial:
   On the Xfce VM that is 13 properties in 3 channels: `xfce4-panel` (7: `/panels`, `/panels/panel-1/plugin-ids`,
   `/panels/panel-2/plugin-ids`, `/panels/panel-2/background-rgba`, `/plugins/plugin-3/known-items`,
   `/plugins/plugin-3/known-legacy-items`, `/plugins/plugin-6/items`), `xfce4-session` (5, the `Failsafe` client
-  commands) and `xfce4-notifyd` (1, `/applications/known_applications`). A changed panel layout or plugin order is
-  therefore not seen by the diff; `qa_golden.py` should read those properties one by one (`xfconf-query -c <channel>
-  -p <property>` prints the array's items) before the Xfce golden comparisons of phase 2.
-- **No EFI data on these VMs.** Both boot by BIOS, so `boot.txt` holds `!error efibootmgr exited 2: error trace:` (the
-  same line in every capture) and only the `grub.cfg` entries are compared. The line keeps the second line of
-  efibootmgr's message; the first one, `EFI variables are not supported on this system.`, says why.
+  commands) and `xfce4-notifyd` (1, `/applications/known_applications`), so the trial captures could not see a
+  changed panel layout or plugin order. Fixed in `qa_golden.py` by "[build] qa-golden reads xfconf arrays and keeps
+  the reason of a failed command": it reads each array with `xfconf-query -c <channel> -p <property>` and records its
+  items in order as a JSON list.
+- **No EFI data on these VMs.** Both boot by BIOS, so `boot.txt` holds an `!error efibootmgr exited 2: ...` line (the
+  same line in every capture) and only the `grub.cfg` entries are compared. The trial captures kept only the second
+  line of efibootmgr's message, `error trace:`. Fixed in `qa_golden.py` by the same commit, "[build] qa-golden reads
+  xfconf arrays and keeps the reason of a failed command": the line now holds the whole stderr,
+  `EFI variables are not supported on this system. | error trace:`.
 - Size of one capture: Cinnamon 1989 packages, 4767 system files, 285 dconf lines; Xfce 2251 packages, 3629 system
   files, 119 dconf lines and 14 xfconf channels. No `/etc/shadow`, `/etc/gshadow`, `/etc/machine-id`, ssh host key or
   `NetworkManager/system-connections` path is in either `files.tsv`.

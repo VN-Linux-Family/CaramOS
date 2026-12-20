@@ -77,6 +77,14 @@ USER_TREES = (
 USER_STAMP = "~/.local/state/caramos/user-steps"
 XFCONF_QUERY = "/usr/bin/xfconf-query"
 XFCONF_LIST_ERROR = "!channels.txt"  # cannot clash with a channel file: "!" is not in xfconf channel names
+XFCONF_ARRAY = "<<UNSUPPORTED>>"  # what `xfconf-query -lv` prints as the value of an array property
+XFCONF_ARRAY_HEADER = re.compile(r"Value is an array with (\d+) items:")
+
+# A failed command's error keeps its whole stderr, on one line and at most this long.
+ERROR_REASON_MAX = 300
+# Lines the private D-Bus session of a user command adds to its stderr. They carry pids and times, so they would
+# make two captures differ, and they would push the command's own reason past ERROR_REASON_MAX.
+BUS_CHATTER = re.compile(r"dbus-daemon\[\d+\]: |\(xfconfd:\d+\): ")
 
 DPKG_QUERY = ["dpkg-query", "-W", "-f", "${Package} ${Version} ${Status}\n"]
 ENABLED_UNITS = ["systemctl", "list-unit-files", "--state=enabled", "--no-legend", "--no-pager"]
@@ -118,9 +126,15 @@ def run_command(cmd: list[str], user: str | None) -> str:
     except OSError as error:
         raise CommandError(f"{cmd[0]}: {error.strerror}") from error
     if result.returncode != 0:
-        message = result.stderr.strip().splitlines()
-        raise CommandError(f"{cmd[0]} exited {result.returncode}: {message[-1] if message else ''}")
+        raise CommandError(f"{cmd[0]} exited {result.returncode}: {error_reason(result.stderr)}")
     return result.stdout
+
+
+def error_reason(stderr: str) -> str:
+    """A command's stderr as one line: lines trimmed, blank and bus lines dropped, joined by " | ", capped."""
+    lines = [line.strip() for line in stderr.splitlines()]
+    reason = " | ".join(line for line in lines if line and not BUS_CHATTER.match(line))
+    return reason if len(reason) <= ERROR_REASON_MAX else reason[: ERROR_REASON_MAX - 1] + "…"
 
 
 def _output(run: Runner, cmd: list[str], user: str | None = None) -> str:
@@ -331,18 +345,45 @@ def _capture_xfconf(run: Runner, root: Path, out: Path, user: str) -> None:
         return
     for channel in sorted({line.strip() for line in listing.splitlines()[1:] if line.strip()}):
         text = _output(run, ["xfconf-query", "-c", channel, "-lv"], user)
-        _write(out / "xfconf" / f"{channel.replace('/', '_')}.txt", _xfconf_properties(text))
+        _write(out / "xfconf" / f"{channel.replace('/', '_')}.txt", _xfconf_properties(run, user, channel, text))
 
 
-def _xfconf_properties(text: str) -> str:
+def _xfconf_properties(run: Runner, user: str, channel: str, text: str) -> str:
+    """`property<TAB>value` lines, sorted. `-lv` hides every array behind XFCONF_ARRAY, so each array is read on
+    its own with `-p`."""
     if text.startswith("!error"):
         return text
     rows = []
     for line in text.splitlines():
         parts = line.split(None, 1)
-        if parts:
-            rows.append(parts[0] + "\t" + (parts[1].strip() if len(parts) > 1 else ""))
+        if not parts:
+            continue
+        value = parts[1].strip() if len(parts) > 1 else ""
+        if value == XFCONF_ARRAY:
+            value = _xfconf_array(run, user, channel, parts[0])
+        rows.append(parts[0] + "\t" + value)
     return "".join(row + "\n" for row in sorted(rows))
+
+
+def _xfconf_array(run: Runner, user: str, channel: str, prop: str) -> str:
+    """The array's items as a JSON list, or an `!error` value.
+
+    `xfconf-query -p` prints `Value is an array with N items:`, a blank line, then one item per line, in order and
+    without types (an int array prints its numbers). One JSON list per property keeps the file format and the
+    diff key of a scalar property: a reorder, an added item or a removed item is one difference on that property,
+    and an allow rule on the property covers it. JSON keeps items with spaces and empty items unambiguous and
+    the value on one line.
+    """
+    try:
+        text = run(["xfconf-query", "-c", channel, "-p", prop], user)
+    except CommandError as error:
+        return f"!error {error}"
+    lines = text.removesuffix("\n").split("\n")
+    header = XFCONF_ARRAY_HEADER.fullmatch(lines[0].strip())
+    items = lines[2:]
+    if not header or int(header.group(1)) != len(items) or (len(lines) > 1 and lines[1]):
+        return f"!error xfconf-query -p printed no array: {error_reason(text)}"
+    return json.dumps(items, ensure_ascii=False)
 
 
 def _read_stamp(root: Path, home: str) -> str:

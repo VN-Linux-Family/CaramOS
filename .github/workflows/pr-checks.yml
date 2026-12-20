@@ -5,11 +5,13 @@ name: PR checks
 # tests as root, the caramos-business and caramos-ky-so .debs, and a syntax check of the build scripts.
 # The two ISO builds (build.yml, about 10 minutes each) run after the merge, on main, and on every release tag. Before
 # a release tag, the latest ISO builds of main must be green (AGENTS.md, CI/CD).
+# The checks also run for pull requests into, and pushes to, caramos-1.7-packages, the long-lived 1.7.0 branch
+# (docs/caramos-1.7-packages/README.md).
 on:
   pull_request:
-    branches: [main]
+    branches: [main, caramos-1.7-packages]
   push:
-    branches: [main]
+    branches: [main, caramos-1.7-packages]
     paths-ignore:
       - '**.md'
   workflow_dispatch:

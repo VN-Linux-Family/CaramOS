@@ -11,7 +11,7 @@ Ngày 20/12/2026 anh quyết thêm:
 
 - **Mọi tài liệu và mọi việc của dự án này nằm trên nhánh `caramos-1.7-packages`,** tách khỏi `main`. Nhánh chỉ được gộp vào `main` khi phát hành 1.7.0.
 - **Mỗi thay đổi** đi một nhánh con và một PR nhắm vào `caramos-1.7-packages`, không nhắm vào `main`.
-- **CI:** `pr-checks.yml` hiện chỉ chạy cho PR vào `main`. Giai đoạn 1 sẽ thêm nhánh này vào danh sách để PR vào nhánh cũng được kiểm.
+- **CI:** `pr-checks.yml` chạy cho PR vào `main` và PR vào `caramos-1.7-packages`, và mỗi lần push lên hai nhánh này (trừ push chỉ sửa file `.md`). PR vào nhánh phải xanh hết mới được merge, như PR vào `main`.
 - **Đồng bộ:** nhánh định kỳ merge `main` vào để theo kịp các bản 1.6.x.
 - **`caramos-2.0`:** tách từ nhánh này ngày 20/12, giữ bài khảo sát Mint 27 và các phần thiết kế đã cắt khỏi 1.7.0. Chưa làm gì thêm trên đó cho tới khi xong 1.7.0.
 

@@ -573,6 +573,7 @@ window.caramos-cc {
 
 /* As the calendar of CaramOS Cinnamon: today at the top, then the month, the lunar day under each day. */
 .caramos-cc-calendar {
+  min-width: 272px; /* CC_CALENDAR_CARD_WIDTH with the sides: CaramOS Looks makes it Cinnamon's */
   padding: 12px 12px 8px 12px;
 }
 

@@ -141,9 +141,10 @@ class MigrationRunnerTests(unittest.TestCase):
                 "20261216100100_start_menu_caramos_first",
                 "20261216100200_whisker_caramos_first",
                 "20261218100000_app_center_desktop_icon",
+                "20261220120000_lunar_mark_orange",
             ],
         )
-        self.assertEqual(95, run_one.call_count)
+        self.assertEqual(96, run_one.call_count)
         self.assertEqual(
             [
                 "20260805111120_update_taskbar_pins_cleanup_desktop",
@@ -241,6 +242,7 @@ class MigrationRunnerTests(unittest.TestCase):
                 "20261216100100_start_menu_caramos_first",
                 "20261216100200_whisker_caramos_first",
                 "20261218100000_app_center_desktop_icon",
+                "20261220120000_lunar_mark_orange",
             ],
             [entry.args[0].migration_id for entry in run_one.call_args_list],
         )

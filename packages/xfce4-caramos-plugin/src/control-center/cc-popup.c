@@ -44,6 +44,7 @@ static const struct
   { "switchUser", { "dm-tool", "switch-to-greeter", NULL } },
   { "screenshot", { "flameshot", "gui", NULL } },
   { "accentPicker", { ACCENT_PICKER, NULL } },
+  { "customize", { "caramos-customize", NULL } },
 };
 
 static const int VOLUME_STEPS[] = { 2, 5, 10 };
@@ -74,6 +75,7 @@ struct _CcPopup
   GArray *ddc_buses;  /* of int, in the order of ddc_rows */
   GPtrArray *ddc_rows; /* of GtkWidget (not owned) */
   GtkWidget *wired, *wifi, *vpn, *bluetooth, *dark, *night, *power_mode, *accent, *dnd, *taskbar;
+  gboolean looks_tile; /* the taskbar slot opens CaramOS Looks (cc_look_installed), as on Cinnamon */
   GtkWidget *network_row, *connections_row, *display_row, *power_row, *notifications_row;
   GtkWidget *tile_gap;   /* the empty half after a row's lone tile (a reference of ours, as each tile's) */
   char **tiles;          /* cc-tiles: the ids shown, NULL for all */
@@ -637,6 +639,14 @@ refresh_appearance (CcPopup *popup)
                                     : notifications ? _("Disabled")
                                                     : _("Unavailable"));
   cc_tile_set_active (popup->dnd, quiet);
+  if (popup->looks_tile)
+    {
+      const char *const *languages = g_get_language_names ();
+      g_autofree char *name = cc_look_name (popup->b->look, g_str_has_prefix (languages[0], "vi") ? "vi" : "en");
+
+      cc_tile_set_subtitle (popup->taskbar, name != NULL ? name : "CaramOS");
+      return;
+    }
   cc_tile_set_enabled (popup->taskbar, place != NULL);
   cc_tile_set_subtitle (popup->taskbar, left                                           ? _("Left")
                                         : g_strcmp0 (place, CC_TASKBAR_CENTER) == 0 ? _("Centre")
@@ -963,6 +973,11 @@ on_taskbar (GtkWidget *widget, gpointer data)
 {
   CcPopup *popup = data;
 
+  if (popup->looks_tile)
+    {
+      run (popup, "customize");
+      return;
+    }
   toggle_inline (popup, "taskbar", "format-justify-center-symbolic", _("Taskbar"), fill_taskbar,
                  gtk_widget_get_parent (popup->taskbar), NULL);
 }
@@ -2143,8 +2158,14 @@ build (CcPopup *popup)
                                                    "preferences-system-notifications-symbolic", NULL },
                             _("Do not disturb"), _("Disabled"), G_CALLBACK (on_dnd), NULL, popup);
   /* The taskbar's middle island in the middle or next to the menu (ticket H-1181). */
-  popup->taskbar = cc_tile_new (CC_ICON ("format-justify-center-symbolic"), _("Taskbar"), "", G_CALLBACK (on_taskbar),
-                                NULL, popup);
+  /* With CaramOS Looks the slot opens it, as Cinnamon's Control Center does (its _lookTile): its looks lay the taskbar
+   * out themselves, so the Taskbar tile only said "Unavailable" there (QA 20/12). "CaramOS Looks" is the app's name. */
+  popup->looks_tile = cc_look_installed (popup->b->look);
+  popup->taskbar = popup->looks_tile
+                       ? cc_tile_new (CC_ICON ("applications-graphics-symbolic"), "CaramOS Looks", "CaramOS",
+                                      G_CALLBACK (on_taskbar), NULL, popup)
+                       : cc_tile_new (CC_ICON ("format-justify-center-symbolic"), _("Taskbar"), "",
+                                      G_CALLBACK (on_taskbar), NULL, popup);
   popup->network_row = tile_row (popup);
   popup->connections_row = tile_row (popup);
   popup->display_row = tile_row (popup);

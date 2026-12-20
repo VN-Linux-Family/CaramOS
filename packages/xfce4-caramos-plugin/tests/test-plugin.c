@@ -209,6 +209,9 @@ start_bus (gboolean with_xfconfd)
   g_setenv ("XDG_CACHE_HOME", tmp_root, TRUE);
   g_setenv ("XDG_CONFIG_DIRS", tmp_root, TRUE);
   g_setenv ("GSETTINGS_BACKEND", "memory", TRUE);
+  /* No CaramOS Looks unless a test brings one: the machine's own (/usr/share/caramos-ota/customize) would turn the
+   * Taskbar tile into CaramOS Looks' (cc_look_installed). */
+  g_setenv ("CARAMOS_CC_LOOKS_DIR", "/nonexistent", FALSE);
   /* libpulse must not start a server of its own, and finds none unless a test starts one. */
   client = under_root ("client.conf");
   g_file_set_contents (client, "autospawn = no\n", -1, &error);
@@ -928,6 +931,13 @@ body_look_quick_settings (void)
   g_assert_nonnull (time);
 
   g_assert_true (gtk_style_context_has_class (gtk_widget_get_style_context (GTK_WIDGET (popup)), "caramos-cc-quick"));
+  /* With CaramOS Looks the Taskbar tile's place opens it and names the look, as on Cinnamon (QA 20/12). */
+  {
+    GtkWidget *tile = cc_popup_tile (popup, "taskbar");
+
+    g_assert_cmpstr (gtk_label_get_text (GTK_LABEL (find_class (tile, "caramos-cc-tile-title"))), ==, "CaramOS Looks");
+    g_assert_cmpstr (gtk_label_get_text (GTK_LABEL (find_class (tile, "caramos-cc-tile-subtitle"))), ==, "CaramOS");
+  }
   g_assert_cmpint (card_index (card, "caramos-cc-header"), ==, 0);
   g_assert_cmpint (card_index (card, "caramos-cc-tile-title"), ==, 1);
   g_assert_cmpint (card_index (card, "caramos-cc-slider-row"), ==, 6);

@@ -178,8 +178,8 @@ PATCHES = (
             button.style = 'height: 2.75em;';
             dot_box.style = 'margin-top: 2.35em;';
             if ((caramosLunarDay.day === 1 || caramosLunarDay.day === 15) && iter.getMonth() == this._selectedDate.getMonth()) {{
-                // Mùng 1 and rằm in red, as wall calendars mark them; white under the pointer, like the day.
-                let caramosRed = () => caramosLunarLabel.style = CARAMOS_LUNAR_DAY_STYLE + (button.hover ? '' : ' color: #d1493f;');
+                // Mùng 1 and rằm in CaramOS orange (owner 20/12; wall calendars mark them red); white under the pointer, like the day.
+                let caramosRed = () => caramosLunarLabel.style = CARAMOS_LUNAR_DAY_STYLE + (button.hover ? '' : ' color: #e8930c;');
                 button.connect('notify::hover', caramosRed);
                 caramosRed();
             }} else {{

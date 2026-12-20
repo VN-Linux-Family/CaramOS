@@ -36,6 +36,7 @@ CINNAMON_ONLY = {
     "20261215150000_cinnamon_no_firmware_refresh",
     "20261215100000_taskbar_apps_keep_their_room",
     "20261215210000_lighten_cinnamon_session",
+    "20261220120000_lunar_mark_orange",
     "v1_0_7", "v1_0_8", "v1_0_10",
 }
 XFCE_ONLY = {"20261118090100_xfce_wallpapers", "20261119100200_lighten_xfce_session",

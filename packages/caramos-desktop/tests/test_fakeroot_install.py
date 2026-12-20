@@ -29,6 +29,9 @@ TRACED_CALLS = frozenset(TRACED.split(","))
 CALL_RE = re.compile(r"^(?:\[pid\s+\d+\]\s+|\d+\s+)?(?P<call>\w+)\((?P<args>.*)$")
 STRING_RE = re.compile(r'"((?:[^"\\]|\\.)*)"')
 OPEN_WRITE_FLAGS = ("O_WRONLY", "O_RDWR", "O_CREAT")
+# These calls write only their last path, the new name: a symlink's target and a hard link's source are not written
+# (dpkg unpacks an absolute symlink with symlink("/etc/...", "<root>/usr/....dpkg-new")).
+NEW_NAME_ONLY = frozenset(("symlink", "symlinkat", "link", "linkat"))
 
 
 def written_paths(trace: str) -> list[str]:
@@ -41,7 +44,10 @@ def written_paths(trace: str) -> list[str]:
         args = match["args"]
         if match["call"] == "openat" and not any(flag in args for flag in OPEN_WRITE_FLAGS):
             continue
-        paths += [path for path in STRING_RE.findall(args) if path.startswith("/")]
+        strings = STRING_RE.findall(args)
+        if match["call"] in NEW_NAME_ONLY:
+            strings = strings[-1:]
+        paths += [path for path in strings if path.startswith("/")]
     return paths
 
 
@@ -61,6 +67,44 @@ def few_file_descriptors() -> None:
     and under strace that takes about 40 s with the limit of a desktop session (1048576)."""
     hard = resource.getrlimit(resource.RLIMIT_NOFILE)[1]
     resource.setrlimit(resource.RLIMIT_NOFILE, (min(1024, hard), hard))
+
+
+class WrittenPathsTests(unittest.TestCase):
+    def test_link_targets_and_sources_are_not_written(self) -> None:
+        trace = "\n".join(
+            (
+                '12 symlink("/etc/caramos/identity/os-release", "/r/usr/lib/os-release.dpkg-new") = 0',
+                '12 symlinkat("/etc/alternatives/x", AT_FDCWD, "/r/usr/bin/x.dpkg-tmp") = 0',
+                '12 link("/etc/passwd", "/r/x") = 0',
+                '12 linkat(AT_FDCWD, "/etc/group", AT_FDCWD, "/r/y", 0) = 0',
+            )
+        )
+        self.assertEqual(
+            written_paths(trace), ["/r/usr/lib/os-release.dpkg-new", "/r/usr/bin/x.dpkg-tmp", "/r/x", "/r/y"]
+        )
+
+    def test_rename_writes_both_paths(self) -> None:
+        trace = "\n".join(
+            (
+                '12 rename("/r/a", "/r/b") = 0',
+                '[pid 13] renameat(AT_FDCWD, "/r/c", AT_FDCWD, "/r/d") = 0',
+                '13 renameat2(AT_FDCWD, "/r/e", AT_FDCWD, "/r/f", RENAME_NOREPLACE) = 0',
+            )
+        )
+        self.assertEqual(written_paths(trace), ["/r/a", "/r/b", "/r/c", "/r/d", "/r/e", "/r/f"])
+
+    def test_openat_counts_only_when_writing(self) -> None:
+        trace = "\n".join(
+            (
+                '12 openat(AT_FDCWD, "/etc/ld.so.cache", O_RDONLY|O_CLOEXEC) = 3',
+                '12 openat(AT_FDCWD, "/r/var/lib/dpkg/status-new", O_WRONLY|O_CREAT|O_TRUNC, 0666) = 8',
+                '12 openat(AT_FDCWD, "/r/var/lib/dpkg/lock", O_RDWR|O_CREAT|O_TRUNC, 0660) = 4',
+                '12 openat(AT_FDCWD, "/r/var/log/dpkg.log", O_WRONLY|O_APPEND <unfinished ...>',
+            )
+        )
+        self.assertEqual(
+            written_paths(trace), ["/r/var/lib/dpkg/status-new", "/r/var/lib/dpkg/lock", "/r/var/log/dpkg.log"]
+        )
 
 
 class FakeRootInstallTests(unittest.TestCase):

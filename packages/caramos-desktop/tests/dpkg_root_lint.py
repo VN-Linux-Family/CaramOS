@@ -4,6 +4,10 @@ Usage: python3 dpkg_root_lint.py packages/caramos-desktop/debian
 Prints `file:line: path` for each absolute path that is not written as $DPKG_ROOT/... or ${DPKG_ROOT}/..., and exits 1
 when there is one. The fake-root harness (harness.py) runs the scripts outside a chroot, so a bare /etc/... there
 would touch the real system.
+
+A heuristic, not a shell parser. Known limits: a single-quoted '$DPKG_ROOT/...' passes; a dpkg tool name inside a
+string makes the rest of that command pass; heredoc bodies are checked like commands; a path built on another
+variable ($x/etc) is not checked; /lib64, /run and /tmp are not checked.
 """
 
 from __future__ import annotations

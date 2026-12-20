@@ -1,0 +1,8 @@
+# -*- sh -*-
+# Sourced by Xsession(5): every GTK 3 program of the session loads the caramos-trim module, which gives back to the
+# system the memory it freed after starting and after a change of look (caramos-gtk-trim).
+case :$GTK_MODULES: in
+  *:caramos-trim:*) ;;
+  *) GTK_MODULES=${GTK_MODULES:+$GTK_MODULES:}caramos-trim ;;
+esac
+export GTK_MODULES

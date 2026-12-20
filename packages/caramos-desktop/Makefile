@@ -74,9 +74,9 @@ upload-test:
 	  if [[ "$$version" != *~test* ]]; then echo "Error: $$changes is version $$version, without ~test" >&2; exit 1; fi && \
 	  source=$$(sed -n 's/^Source: //p' "$$changes") && \
 	  if [[ "$$source" != caramos-desktop ]]; then \
-	    echo "Error: $$changes is the source $$source: only caramos-desktop test builds go to the main PPA" >&2; exit 1; fi && \
+	    echo "Error: $$changes is the source $$source: only caramos-desktop tests go to the main PPA" >&2; exit 1; fi && \
 	  if ! python3 -I '$(CURDIR)/tools/released-on-ppa.py'; then \
-	    echo "Error: a released caramos-desktop is on the main PPA, or Launchpad did not answer: test builds need the test PPA now" >&2; \
+	    echo "Error: released caramos-desktop on the main PPA, or no answer: test builds need the test PPA now" >&2; \
 	    exit 1; fi && \
 	  debsign -k'$(GPG_KEY)' "$$changes" && \
 	  dput ppa:vietnamlinuxfamily/caram-os "$$changes"

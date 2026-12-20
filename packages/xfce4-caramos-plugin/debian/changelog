@@ -14,8 +14,17 @@ xfce4-caramos-plugin (2.20.0) UNRELEASED; urgency=medium
     its date and the date pill its lunar date under the date. In a row
     they were wider than the bar, over the window beside it. Back on a
     bar along an edge they are in a row again.
+  * Launcher: the bubble lies on a glass of the wallpaper (owner,
+    20/12): the blurred piece of the wallpaper under it, as Cinnamon's
+    launcher.js draws it, with the bubble's colour over it at opacity %
+    (CaramOS Looks' "Độ trong suốt" is how much of the picture shows).
+    The windows and the desktop's icons behind it never show through:
+    at opacity 100 (the default, the other looks' Start menus) or with
+    no blurred picture (the release set's blur/ copy, <name>-blur.jpg,
+    or the one CaramOS Looks makes when it puts the picture on the
+    desktop) the bubble is solid; it was 98 % over the desktop.
 
- -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Wed, 16 Dec 2026 23:10:00 +0700
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 20 Dec 2026 10:00:00 +0700
 
 xfce4-caramos-plugin (2.19.0) UNRELEASED; urgency=medium
 

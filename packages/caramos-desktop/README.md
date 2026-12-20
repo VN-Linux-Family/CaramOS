@@ -27,9 +27,15 @@ version:
 ```sh
 make -C packages/caramos-desktop lp-build   # HEAD built like Launchpad (no network) + lintian, .deb files in dist/
 make -C packages/caramos-desktop build      # .deb files from this folder (dpkg-buildpackage -us -uc -b)
+make -C packages/caramos-desktop test       # .deb files into dist/, then the tests in tests/
 make -C packages/caramos-desktop source     # source package for the PPA (dpkg-buildpackage -S -us -uc -d)
 make -C packages/caramos-desktop clean
 ```
 
 `lp-build` needs docker and builds the committed HEAD, not uncommitted changes. The PR check `desktop-launchpad`
 (`.github/workflows/pr-checks.yml`) runs the same build on every pull request.
+
+`test` installs and purges the six packages in a fake root with `fakeroot dpkg --root`, without root
+(`tests/harness.py`), checks under strace that dpkg writes nothing outside it, and lints the maintainer scripts:
+every path in them goes through `$DPKG_ROOT` (`tests/dpkg_root_lint.py`). It needs `debhelper`, `fakeroot` and
+`strace`. The PR check `desktop-scripts` runs it on every pull request.

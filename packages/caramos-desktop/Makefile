@@ -6,12 +6,13 @@ BINARIES := caramos-desktop-cinnamon caramos-desktop-xfce caramos-settings-commo
   caramos-settings-xfce caramos-branding
 TOP := $(abspath $(CURDIR)/../..)
 
-.PHONY: help lp-build build source clean
+.PHONY: help lp-build build test source clean
 
 help:
 	@printf '%s\n' 'caramos-desktop: the CaramOS desktop packages (docs/caramos-1.7-packages/)' '' \
 	  '  make lp-build  Build the committed HEAD like Launchpad (no network), run lintian, .deb files in dist/' \
 	  '  make build     Build the .deb files from this folder (../*.deb)' \
+	  '  make test      Build the .deb files into dist/, then run tests/ (fake-root install, DPKG_ROOT lint)' \
 	  '  make source    Build the source package for the PPA (../*.dsc, ../*_source.changes)' \
 	  '  make clean     Remove dist/ and the build output'
 
@@ -24,6 +25,20 @@ lp-build:
 
 build:
 	dpkg-buildpackage -us -uc -b
+
+# dpkg-buildpackage writes the .deb, .buildinfo and .changes files to ..: they move to dist/, and dh's leftovers in
+# debian/ are removed, even when the build fails, so the tests leave nothing but the git-ignored dist/.
+test:
+	rm -rf dist && mkdir dist
+	version=$$(dpkg-parsechangelog -S Version) && \
+	  collect() { \
+	    dh_clean; \
+	    for f in $(foreach b,$(BINARIES),../$(b)_$${version}_all.deb) ../$(PACKAGE)_$${version}_*.buildinfo \
+	      ../$(PACKAGE)_$${version}_*.changes; do if [ -e "$$f" ]; then mv "$$f" dist/; fi; done; \
+	  } && \
+	  trap collect EXIT && \
+	  dpkg-buildpackage -us -uc -b
+	CARAMOS_DESKTOP_DEBS=dist python3 -B -m unittest discover -s tests -v
 
 source:
 	dpkg-buildpackage -S -us -uc -d

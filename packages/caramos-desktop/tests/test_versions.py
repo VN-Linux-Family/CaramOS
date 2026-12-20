@@ -14,6 +14,8 @@ OTA_CHANGELOG = PACKAGES / "caramos-ota/debian/changelog"
 HEADER_RE = re.compile(r"^(?P<package>[a-z0-9][a-z0-9.+-]*) \((?P<version>[^)]+)\) ", re.MULTILINE)
 SERIES_SUFFIX_RE = re.compile(r"~\d\d\.\d\d")
 NO_DPKG = "dpkg is not installed, so dpkg --compare-versions cannot run"
+# A caramos-desktop tree built alone, as on Launchpad, has no caramos-ota beside it.
+NO_OTA = f"{OTA_CHANGELOG} is missing: caramos-desktop is not inside the CaramOS repository"
 
 
 def changelog_versions(path: Path) -> list[str]:
@@ -37,6 +39,7 @@ class VersionTests(unittest.TestCase):
                 self.assertTrue(dpkg_lt(older, newer), f"{older} is not lt {newer}")
 
     @unittest.skipUnless(shutil.which("dpkg"), NO_DPKG)
+    @unittest.skipUnless(OTA_CHANGELOG.is_file(), NO_OTA)
     def test_above_caramos_ota_1_6(self) -> None:
         ota_1_6 = [version for version in changelog_versions(OTA_CHANGELOG) if version.startswith("1.6.")]
         if not ota_1_6:
@@ -46,9 +49,11 @@ class VersionTests(unittest.TestCase):
 
     def test_no_series_suffix(self) -> None:
         for path in (DESKTOP_CHANGELOG, OTA_CHANGELOG):
-            version = changelog_versions(path)[0]
-            with self.subTest(changelog=str(path.relative_to(PACKAGES)), version=version):
-                self.assertIsNone(SERIES_SUFFIX_RE.search(version))
+            with self.subTest(changelog=str(path.relative_to(PACKAGES))):
+                if not path.is_file():
+                    self.skipTest(NO_OTA)
+                version = changelog_versions(path)[0]
+                self.assertIsNone(SERIES_SUFFIX_RE.search(version), version)
                 self.assertNotIn("noble", version)
 
 

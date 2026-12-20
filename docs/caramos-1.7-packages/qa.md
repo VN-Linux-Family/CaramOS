@@ -50,7 +50,7 @@ Tài liệu này gồm:
 
 **Test ghi "GĐ4a, 4b"** chạy ở cả hai cổng: ở GĐ4a trên máy cài từ ISO 1.7.0 và trên máy 1.x đã lên caramos-ota 1.7.0 nhưng chưa bàn giao; ở GĐ4b trên máy đã bàn giao.
 
-**Test ghi "GĐ2, 4a" hay "GĐ3, 4a"** chạy lần đầu ở GĐ2 hay GĐ3, rồi chạy lại ở GĐ4a với phần ghi "Từ GĐ4a", trên bản dựng từ PPA thử có bộ phát dần.
+**Test ghi "GĐ1, 4a", "GĐ2, 4a" hay "GĐ3, 4a"** chạy lần đầu ở GĐ1, GĐ2 hay GĐ3, rồi chạy lại ở GĐ4a với phần ghi "Từ GĐ4a". Test trên VM thì chạy lại trên bản dựng từ PPA thử có bộ phát dần.
 
 **Kết quả của mỗi lần chạy** được ghi vào `docs/caramos-1.7-packages/qa-runs/<ngày>-<giai đoạn>.md`, gồm: mã TC, môi trường, kết quả (qua / lỗi / bỏ qua kèm lý do), log, ảnh chụp.
 
@@ -224,7 +224,7 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
 **M1 – Phát hành dễ hơn**
 1. Một thay đổi về cấu hình hay giao diện chỉ phải sửa ở **một** chỗ, trong `packages/caramos-desktop/`. Không còn hook, overlay hay migration nào cần sửa kèm.
 2. Danh sách bước phát hành 1.7.x **ngắn hơn** danh sách của 1.6.x. Cả hai danh sách được viết ra trong `docs/release-process.md` để so.
-3. Một script duy nhất đưa caramos-ota và `caramos-desktop` lên số của bản phát hành, sinh changelog, và ghi số phiên bản của các gói PPA khác vào danh sách của bản đó (thiết kế 4.1.3).
+3. Một script duy nhất đưa caramos-ota và `caramos-desktop` lên số của bản phát hành và sinh changelog. Từ GĐ4a, script đó ghi thêm số phiên bản của các gói PPA khác vào danh sách của bản đó (thiết kế 4.1.3).
 4. Chạy thử một lần phát hành giả, từ sửa một file mặc định tới khi gói nằm trên PPA thử (2.7): xong trong **dưới 30 phút** công người, không tính thời gian chờ Launchpad.
 
 **M2 – Máy cũ chạy bình thường**
@@ -308,9 +308,9 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
 - **TC-PKG-04** (P0 · CI · GĐ1) Thứ tự phiên bản.
   - Bước: `dpkg --compare-versions` cho các cặp: bản 1.6.x hiện tại của caramos-ota < bản 1.7.0; bản thử trên PPA thử (`1.7.0~test1`) < bản phát hành 1.7.0; 1.7.0 < bản bàn giao 1.7.0.n.
   - Mong đợi: đúng hết. Không gói nào mang hậu tố nền (`~24.04`).
-- **TC-PKG-05** (P1 · CI · GĐ1) Script tăng phiên bản.
+- **TC-PKG-05** (P1 · CI · GĐ1, 4a) Script tăng phiên bản.
   - Bước: chạy script với `1.7.0`.
-  - Mong đợi: caramos-ota và `caramos-desktop` cùng lên `1.7.0`, mỗi changelog có một mục cho noble. Các gói PPA khác (caramos-business, các gói dựng lại) giữ số của chúng, và số phiên bản của từng gói được ghi vào danh sách gói của bản đó trong caramos-ota (thiết kế 4.1.3). Không sửa file nào ngoài changelog, file phiên bản và danh sách đó.
+  - Mong đợi: caramos-ota và `caramos-desktop` cùng lên `1.7.0`, mỗi changelog có một mục cho noble. Các gói PPA khác (caramos-business, các gói dựng lại) giữ số của chúng. Không sửa file nào ngoài changelog và file phiên bản. Từ GĐ4a: số phiên bản của từng gói PPA được ghi vào danh sách gói của bản đó trong caramos-ota (thiết kế 4.1.3). Danh sách này là file duy nhất script sửa thêm.
 - **TC-PKG-06** (P0 · CI · GĐ2) Gói meta và gói cấu hình chung.
   - Bước: đọc `Depends` / `Recommends`.
   - Mong đợi: app nằm ở `Recommends`, không nằm ở `Depends`. Gói meta có `Depends: caramos-ota (>= 1.7.0~)` (mức sàn H_seed), và `caramos-settings-common` cũng tự có dòng đó. `dpkg --compare-versions 1.7.0~test1 ge 1.7.0~` đúng, nên bản thử trên PPA thử đạt mức sàn. Không có vòng phụ thuộc (kiểm bằng `apt-get -s install` trên chroot).
@@ -814,7 +814,7 @@ Chạy trên máy cài từ ISO mới (GĐ2), trên máy 1.x đã lên caramos-o
 | GĐ1 | Có `ms-harness` (3.2) chạy trong CI; PKG-01, PKG-03..05, PKG-08 (lần đầu lên PPA thử), CIN-01, MS-19, REL-01; `pr-checks.yml` chạy cho PR vào `caramos-1.7-packages` | Gói gần rỗng nhưng dựng được, lint qua và lên được PPA thử. |
 | GĐ2 | Mọi P0 của PKG, MS (trừ MS-22), ID (trừ ID-05), CIN; PKG-12; DEF-01/02/05..08; RUN-01/09/10/15; mọi ISO; OTA-05; PERF-01; APP-01; REG (trên ISO mới); mọi P1 của giai đoạn này qua hoặc có anh đồng ý bỏ qua | ISO mới chỉ tới người dùng ở 1.7.0 (GĐ4a). |
 | GĐ3 | Mọi P0 của CONV, MS-22, RUN-11, RUN-12, OTA-09, BOOT-04; mọi P1 của giai đoạn này qua hoặc có anh đồng ý bỏ qua | `caramos-convert` chưa công bố công khai trước khi anh duyệt. |
-| GĐ4a (phát hành 1.7.0) | Có `qa-report-sniff` và `qa-rollout-sim` (3.3, 3.4); REP-07, tức phía landing đã lên trước; mọi P0 của ROL và REP; OTA-01..03 (tới 1.7.0), OTA-05..07, OTA-09..11; MINT-01..06, LAB-01, LAB-02, LAB-04, APP-02..05, PERF-02 và REG-01..17 trên máy cài từ ISO 1.7.0 và trên máy 1.x đã lên caramos-ota 1.7.0; PERF-03 và REG-01..17 trên `caramos-real` (anh cho phép từng lần cài); REL-02, REL-04; chạy lại mọi P0 của GĐ2 và GĐ3 trên bản dựng từ PPA thử; mọi P1 qua hoặc có anh đồng ý bỏ qua | Chỉ khi đó mới gộp nhánh vào `main` và gắn tag v1.7.0 (REL-04). |
+| GĐ4a (phát hành 1.7.0) | Có `qa-report-sniff` và `qa-rollout-sim` (3.3, 3.4); REP-07, tức phía landing đã lên trước; mọi P0 của ROL và REP; OTA-01..03 (tới 1.7.0), OTA-05..07, OTA-09..11; MINT-01..06, LAB-01, LAB-02, LAB-04, APP-02..05, PERF-02 và REG-01..17 trên máy cài từ ISO 1.7.0 và trên máy 1.x đã lên caramos-ota 1.7.0; PERF-03 và REG-01..17 trên `caramos-real` (anh cho phép từng lần cài); REL-02, REL-04; phần "Từ GĐ4a" của PKG-05; chạy lại mọi P0 của GĐ2 và GĐ3 trên bản dựng từ PPA thử; mọi P1 qua hoặc có anh đồng ý bỏ qua | Chỉ khi đó mới gộp nhánh vào `main` và gắn tag v1.7.0 (REL-04). |
 | GĐ4b trước 5% | Mọi P0 của HO; DEF-03/04; ID-05; RUN-02..08, RUN-13, RUN-14; OTA-01..04 (tới 1.7.0.n), OTA-06, OTA-07; phần bàn giao của ROL-07, ROL-11 và REP-01; MINT-01..06, LAB-01..03, APP-02..05, BOOT-01..03, PERF-02 và REG-01..17 trên máy đã bàn giao; REL-02; mọi P1 qua hoặc có anh đồng ý bỏ qua | Ở nấc 5% chạy A14, LAB-05 và PERF-03. |
 | GĐ4b 25% → 100% | REL-03 ghi số liệu mỗi nấc. Không có lỗi S1/S2 ở nấc trước, mọi báo cáo `failed` đều rõ nguyên nhân, ít nhất 3 ngày mỗi nấc | Anh có thể đổi nhịp. Bàn giao xong 100% thì ngừng viết migration. |
 

@@ -208,7 +208,12 @@ test_tile_badge (void)
       gtk_button_clicked (GTK_BUTTON (toggle));
       g_assert_cmpint (tile_clicks, ==, 1);
       g_assert_cmpint (tile_mores, ==, 0);
-      gtk_button_clicked (GTK_BUTTON (i == 0 ? cc_tile_target (simple) : gtk_container_get_children (GTK_CONTAINER (split))->next->data));
+      {
+        GList *parts = gtk_container_get_children (GTK_CONTAINER (split)); /* the badge, then the main part */
+
+        gtk_button_clicked (GTK_BUTTON (i == 0 ? cc_tile_target (simple) : parts->next->data));
+        g_list_free (parts);
+      }
       /* the words: the details of a split tile, the switch of a simple one */
       g_assert_cmpint (tile_clicks, ==, i == 0 ? 2 : 1);
       g_assert_cmpint (tile_mores, ==, i == 0 ? 0 : 1);

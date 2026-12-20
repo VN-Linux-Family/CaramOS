@@ -14,7 +14,7 @@ Words used here:
 - **Handover:** the one OTA step that moves an existing 1.x machine onto the packages.
 - **H_seed:** the caramos-ota that can run on package-built systems: seeding helper, identity writer, the OTA path for PPA packages (phase 2), then the phase 4a engine (pending outcome, phased rollout...). Built and tried on the test PPA, it first reaches users as caramos-ota 1.7.0. Packages depend on `caramos-ota (>= H_seed)`, written `(>= 1.7.0~)` so that test builds satisfy it too (4.8).
 - **H_handover:** the later caramos-ota that carries the handover step: the OTA-only release 1.7.0.n (phase 4b).
-- **Test PPA:** `ppa:vietnamlinuxfamily/caram-os-test`, created by the owner in phase 0 (owner, 20/12). Every new build goes there first; nothing on it reaches users' machines.
+- **Test PPA:** `ppa:vietnamlinuxfamily/caram-os-test`, created by the owner in phase 0 (owner, 20/12). Every new build goes there first; nothing on it reaches users' machines. Changed the same day (owner decision 20/12): the test PPA is not created yet. Until 1.7.0, test builds of `caramos-desktop` go to the main PPA, which is safe only while no machine has a caramos-desktop package; `make upload-test` refuses once a released caramos-desktop is there. The test PPA is still needed for any test build of caramos-ota and for anything after 1.7.0.
 
 ## 1. Why
 
@@ -489,6 +489,7 @@ So the phase 2 packages, the adoption tables and the old-default lists must incl
 - **Mint 27 → later (20/12).** 1.7.0 is noble only. Mint 27 (resolute) and the 1.x → 2.0 upgrade wait on the `caramos-2.0` branch, whose `docs/caramos-2.0/` keeps the audit and the parts of this design that were cut. 1.7.0 only keeps 2.0 possible (G3).
 - **C1 → (b) (20/12).** 1.7.0 merges the branch: packages, the ISO built from packages, `caramos-convert`, caramos-ota with the engine. The handover of 1.x machines comes after, in an OTA-only 1.7.0.n, phased. The branch rule stays: everything here reaches `main` in one merge. The owner accepted the costs written in section 6.
 - **C2 → yes (20/12).** A test PPA, `ppa:vietnamlinuxfamily/caram-os-test`, created by the owner. Every build goes there and through the VMs before the main PPA (4.9).
+  - **Changed (owner decision 20/12):** the test PPA is not created yet. Until 1.7.0, `caramos-desktop` test builds (`~test`) go to the main PPA: no machine has a caramos-desktop package, so apt never pulls one onto a user's machine. `make upload-test` uploads only `caramos-desktop` and refuses once any caramos-desktop without `~test` is on the main PPA. The test PPA is still needed for any test build of caramos-ota (on every machine), for the phase that tries caramos-ota 1.7.0 and the handover, and for anything after 1.7.0.
 
 ## 8a. Former open questions (answered above)
 

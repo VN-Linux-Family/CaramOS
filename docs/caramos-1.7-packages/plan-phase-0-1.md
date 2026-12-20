@@ -7,7 +7,7 @@
 Giai đoạn 0 không đổi gì trên sản phẩm:
 - kiểm lại những điều thiết kế còn giả định: biến `XDG_*` của hai phiên Cinnamon, những gì máy 1.x đang có trong `/etc/xdg/xdg-cinnamon*`, số máy theo từng bản, gói nào sở hữu từng file trên hai ISO;
 - làm công cụ chụp và so trạng thái máy (`qa-golden`);
-- anh tạo PPA thử. Ngày 20/12 Launchpad chưa có `caram-os-test`.
+- PPA thử: anh quyết 20/12 chưa tạo (changed 20/12, owner). Tới 1.7.0, bản thử của `caramos-desktop` lên PPA chính.
 
 Giai đoạn 1 gồm:
 - dựng khung gói `caramos-desktop`: 6 gói gần rỗng, gói meta chưa ghi mức sàn của caramos-ota;
@@ -16,11 +16,11 @@ Giai đoạn 1 gồm:
 - bộ test cho script của gói, chạy không cần root;
 - bước kiểm mọi bản vá Cinnamon còn áp được lên Cinnamon mới nhất của Mint;
 - một script tăng phiên bản cho caramos-ota và `caramos-desktop`;
-- lần đầu tải gói lên PPA thử.
+- lần đầu tải bản thử của `caramos-desktop` lên PPA chính (changed 20/12, owner; trước là PPA thử).
 
 Danh sách gói của từng bản (thiết kế 4.1.3) chưa làm ở đây. Việc này làm ở GĐ4a, cùng phần code đọc danh sách.
 
-**Goal:** Everything phase 2 needs before the first file moves into a package: the facts the design still assumes, the golden-state tool, the test PPA, and a `caramos-desktop` source package that builds like Launchpad, passes lintian, installs in a fake root and is published on the test PPA, all checked on every PR into the branch.
+**Goal:** Everything phase 2 needs before the first file moves into a package: the facts the design still assumes, the golden-state tool, and a `caramos-desktop` source package that builds like Launchpad, passes lintian, installs in a fake root and is published on the main PPA as a `~test` build (changed 20/12, owner; was: the test PPA), all checked on every PR into the branch.
 
 **Architecture:** Phase 0 is checks plus two small stdlib Python tools in `tools/qa/` (`qa_golden.py`, `file_owners.py`) and one report. Phase 1 adds `packages/caramos-desktop/` (3.0 native, Architecture: all, six binaries with no payload yet), generalises `.github/scripts/launchpad-like-build.sh` to any package and runs its build with no network, adds a `unittest` fake-root harness, a Cinnamon patch check that reuses caramos-ota's own patch functions, extends caramos-ota's `prepare-release.py` into the one version script, and adds a test-PPA upload target. `pr-checks.yml` also runs for PRs into the branch.
 
@@ -35,7 +35,7 @@ Danh sách gói của từng bản (thiết kế 4.1.3) chưa làm ở đây. Vi
 - Versions: `x.y.z[.n]-0caramos1`, noble only, no series suffix (design 4.8). Test uploads carry `~testN` (`1.7.0~test1-0caramos1`) and are never committed (qa 2.7).
 - No floor on caramos-ota yet: until H_seed exists, the metas depend on plain `caramos-ota`. The floor `caramos-ota (>= 1.7.0~)` and PKG-06 come in phase 2 (design 6, phase 1, item 1).
 - The version script stamps caramos-ota and `caramos-desktop` only. The per-release list of PPA package versions comes in phase 4a, with the code that reads it (design 4.1.3; the "Từ GĐ4a" part of PKG-05).
-- Nothing goes to `ppa:vietnamlinuxfamily/caram-os` in these phases. The only upload target is `ppa:vietnamlinuxfamily/caram-os-test`.
+- (changed 20/12, owner; was: nothing goes to `ppa:vietnamlinuxfamily/caram-os` in these phases, the only upload target is `ppa:vietnamlinuxfamily/caram-os-test`) The test PPA is not created yet. The only upload is `caramos-desktop` test builds (`~test`), to the main PPA `ppa:vietnamlinuxfamily/caram-os`: no machine has a caramos-desktop package, so apt never pulls one onto a user's machine. `make upload-test` uploads only the source `caramos-desktop` and refuses once any caramos-desktop without `~test` is on the main PPA. The test PPA is still needed for any test build of caramos-ota and for anything after 1.7.0.
 - Launchpad-like build: no network, no `python3-gi`, `HOME=/sbuild-nonexistent`, `LANG=C.UTF-8`, `LC_ALL=C.UTF-8`, deep build folder (qa 2.6).
 - Maintainer scripts (none yet) take every path through `$DPKG_ROOT`, except arguments of the dpkg tools that read `DPKG_ROOT` themselves (design 4.2, A6).
 - `fcitx5-lotus` comes from the Lotus repository (`https://fcitx5-lotus.pages.dev/apt/<codename>`), not from the PPA (design 4.1). The test VMs have that source from hook 0150.
@@ -163,8 +163,8 @@ Danh sách gói của từng bản (thiết kế 4.1.3) chưa làm ở đây. Vi
 **Files:**
 - Create: `docs/caramos-1.7-packages/qa-runs/phase-0.md`
 
-- [ ] **Step 1: The owner creates the PPA** (team page, "Create a new PPA", URL `caram-os-test`, display name "CaramOS test").
-- [ ] **Step 2: Check it exists.** `curl -s -o /dev/null -w '%{http_code}\n' https://api.launchpad.net/1.0/~vietnamlinuxfamily/+archive/ubuntu/caram-os-test` → `200` (on 20/12 it was `404`).
+- [ ] **Step 1: Nothing to create** (changed 20/12, owner). The owner creates no PPA in phase 0: `caramos-desktop` test builds go to the main PPA until 1.7.0. (Was: the owner creates `caram-os-test`, display name "CaramOS test".)
+- [ ] **Step 2: Check the main PPA answers** (changed 20/12, owner). `curl -s -o /dev/null -w '%{http_code}\n' https://api.launchpad.net/1.0/~vietnamlinuxfamily/+archive/ubuntu/caram-os` → `200`.
 - [ ] **Step 3: Write `qa-runs/phase-0.md`:** each item of the GĐ0 row of qa.md 6 with its result and a link to its evidence (Tasks 1–3, this check).
 - [ ] **Step 4: Commit and open the PR.** The owner's OK in that PR closes phase 0 (qa.md 6, "Người ký xong một giai đoạn").
 
@@ -348,20 +348,23 @@ Danh sách gói của từng bản (thiết kế 4.1.3) chưa làm ở đây. Vi
   - runs `dpkg-buildpackage -S -us -uc -d`;
   - refuses unless the `.changes` version contains `~test`;
   - signs with `debsign -k$(GPG_KEY)`, `GPG_KEY` defaulting to the key in caramos-ota's Makefile;
-  - uploads with `dput ppa:vietnamlinuxfamily/caram-os-test`.
+  - refuses unless the `.changes` `Source:` is `caramos-desktop` (changed 20/12, owner);
+  - before signing, runs `python3 -I tools/released-on-ppa.py`, which asks Launchpad's API for every caramos-desktop version on the main PPA, and refuses if one has no `~test` or the query fails (changed 20/12, owner);
+  - uploads with `dput ppa:vietnamlinuxfamily/caram-os` (changed 20/12, owner; was `caram-os-test`).
 
   The PPA name is written in the recipe, not taken from a variable.
 
 - [ ] **Step 1: Write the failing test** `test_upload_test.py`:
   - `make -n upload-test` without `N` exits non-zero;
-  - `make -n upload-test N=1` prints a `dput` line whose target is exactly `ppa:vietnamlinuxfamily/caram-os-test`, and no line names `ppa:vietnamlinuxfamily/caram-os ` (with the space);
-  - `PPA=ppa:vietnamlinuxfamily/caram-os make -n upload-test N=1` still targets the test PPA.
+  - `make -n upload-test N=1` prints a `dput` line whose target is exactly `ppa:vietnamlinuxfamily/caram-os`, and no line names `caram-os-test` (changed 20/12, owner);
+  - a `PPA` variable does not change the target;
+  - the helper, with a mocked Launchpad answer: nothing published or only `~test` → allowed; `1.7.0-0caramos1` → refused; HTTP error or bad JSON → refused; every page of `next_collection_link` read (changed 20/12, owner).
 - [ ] **Step 2: Run it and see it fail.** `python3 -m unittest discover -s packages/caramos-desktop/tests -p 'test_upload_test.py' -v`.
 - [ ] **Step 3: Implement the target;** the same command → pass.
 - [ ] **Step 4: Commit and open the PR** (`[build] caramos-desktop: upload to the test PPA only`); merge when green.
 - [ ] **Step 5: Upload.** Unlock the signing key the way caramos-ota releases do (`make -C packages/caramos-ota gpg-unlock`; an agent gives gpg `--pinentry-mode loopback --passphrase-file ~/.config/caramos-release/gpg-passphrase` and never prints the file). Then run `make -C packages/caramos-desktop upload-test N=1` from a clean checkout of the merged branch.
-- [ ] **Step 6: Wait for Launchpad.** `curl -s 'https://api.launchpad.net/1.0/~vietnamlinuxfamily/+archive/ubuntu/caram-os-test?ws.op=getPublishedSources&source_name=caramos-desktop&exact_match=true'` → status `Published`, and `getPublishedBinaries` with `binary_name=caramos-` lists the six as `Published`. Launchpad can take hours; do other tasks meanwhile.
-- [ ] **Step 7: Install on a VM.** Lock `caram1.5.4n` and snapshot `qa-pkg08`. Add the test PPA as a second source, then `sudo apt-get update && sudo apt-get install -y caramos-desktop-cinnamon`. Expected: four packages installed at `1.7.0~test1-0caramos1`, `dpkg --audit` empty, `caramos-ota --check` still succeeds. Revert to `qa-pkg08`, delete it, unlock.
+- [ ] **Step 6: Wait for Launchpad** (changed 20/12, owner: main PPA). `curl -s 'https://api.launchpad.net/1.0/~vietnamlinuxfamily/+archive/ubuntu/caram-os?ws.op=getPublishedSources&source_name=caramos-desktop&exact_match=true'` → status `Published`, and `getPublishedBinaries` with `binary_name=caramos-` lists the six as `Published`. Launchpad can take hours; do other tasks meanwhile.
+- [ ] **Step 7: Install on a VM.** Lock `caram1.5.4n` and snapshot `qa-pkg08`. The VM already reads the main PPA (changed 20/12, owner; was: add the test PPA as a second source), so `sudo apt-get update && sudo apt-get install -y caramos-desktop-cinnamon`. Expected: four packages installed at `1.7.0~test1-0caramos1`, `dpkg --audit` empty, `caramos-ota --check` still succeeds. Revert to `qa-pkg08`, delete it, unlock.
 
 ### Task 11: The release steps, written and tried (REL-01: M1 items 2–4)
 

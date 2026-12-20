@@ -16,7 +16,7 @@ Anh đã trả lời 4 câu hỏi ngày 19/12 và quyết thêm 3 việc ngày 2
 **Vài tên gọi dùng trong tài liệu:**
 - **H_seed:** bản caramos-ota chạy được trên máy dựng bằng gói. Bản này được dựng và thử trên PPA thử, rồi tới tay người dùng lần đầu ở caramos-ota 1.7.0. Các gói cần nó ghi mức sàn `caramos-ota (>= 1.7.0~)`: có dấu `~` để bản thử trên PPA thử cũng đạt mức sàn này (4.8).
 - **H_handover:** bản caramos-ota có bước bàn giao, tức bản chỉ OTA 1.7.0.n (giai đoạn 4b).
-- **PPA thử:** `ppa:vietnamlinuxfamily/caram-os-test`, anh tạo ở giai đoạn 0. Mọi bản dựng mới lên đây trước; không bản nào trên đó tới máy người dùng.
+- **PPA thử:** `ppa:vietnamlinuxfamily/caram-os-test`, anh tạo ở giai đoạn 0. Mọi bản dựng mới lên đây trước; không bản nào trên đó tới máy người dùng. Đổi cùng ngày (anh quyết 20/12): chưa tạo PPA thử. Tới 1.7.0, bản thử của `caramos-desktop` lên PPA chính; việc này chỉ an toàn khi chưa máy nào có gói caramos-desktop, nên `make upload-test` từ chối khi PPA chính đã có một caramos-desktop thật. Bản thử của caramos-ota và mọi thứ sau 1.7.0 vẫn cần PPA thử.
 
 ## 1. Vì sao phải đổi
 
@@ -420,6 +420,7 @@ Khi đã có H_seed, các gói ghi mức sàn `caramos-ota (>= 1.7.0~)` (4.8). I
 - **Mint 27 để sau (20/12).** 1.7.0 chỉ làm cho noble. Mint 27 và việc nâng 1.x lên 2.0 chờ trên nhánh `caramos-2.0`; thư mục `docs/caramos-2.0/` giữ bài khảo sát Mint 27 và các đoạn thiết kế đã cắt ra. 1.7.0 chỉ cần không làm khó 2.0.
 - **C1: chọn (b) (20/12).** 1.7.0 gộp nhánh: gói, ISO dựng từ gói, `caramos-convert`, caramos-ota có bộ máy mới. Bàn giao máy 1.x ra sau, ở bản chỉ OTA 1.7.0.n, có phát dần. Giữ luật nhánh: mọi thứ ở đây vào `main` trong một lần gộp. Anh đã chấp nhận cái giá ghi ở mục 6.
 - **C2: có PPA thử (20/12).** `ppa:vietnamlinuxfamily/caram-os-test`, anh tạo. Mọi bản dựng lên đó và qua VM trước khi lên PPA chính (4.9).
+  - **Đổi (anh quyết 20/12):** chưa tạo PPA thử. Tới 1.7.0, bản thử (`~test`) của `caramos-desktop` lên PPA chính: chưa máy nào có gói caramos-desktop, nên apt không kéo bản thử về máy người dùng. `make upload-test` chỉ tải `caramos-desktop` và từ chối khi PPA chính đã có một caramos-desktop không có `~test`. Vẫn cần PPA thử cho mọi bản thử của caramos-ota (có trên mọi máy), cho giai đoạn thử caramos-ota 1.7.0 và bàn giao, và cho mọi thứ sau 1.7.0.
 
 ## 9. Để người làm tự quyết
 

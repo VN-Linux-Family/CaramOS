@@ -164,6 +164,8 @@ Sau khi áp, script chụp golden-state (3.1) và lưu thành `user-choices.json
 
 `ppa:vietnamlinuxfamily/caram-os-test`, anh tạo ở GĐ0. Mọi bản dựng lên đây trước PPA chính, theo đúng thứ tự phát hành (thiết kế 4.9). Chỉ các VM test thêm nó làm nguồn thứ hai; máy người dùng thì không bao giờ. Bản thử mang số có `~` (ví dụ `1.7.0~test1`), nên bản phát hành cùng số thay được nó trên VM (tôi quyết). Mức sàn của gói phụ thuộc cũng viết có `~` (`caramos-ota (>= 1.7.0~)`), để bản thử cũng đạt mức sàn (thiết kế 4.8).
 
+**Đổi (anh quyết 20/12):** chưa tạo PPA thử. Tới 1.7.0, bản thử của `caramos-desktop` lên PPA chính `ppa:vietnamlinuxfamily/caram-os`: chưa máy nào có gói caramos-desktop, nên apt không kéo bản thử về máy người dùng. Vì vậy PKG-08 và hai dòng GĐ0, GĐ1 ở mục 6 dùng PPA chính cho `caramos-desktop`, và VM không cần thêm nguồn. `make upload-test` chỉ tải `caramos-desktop` và từ chối khi PPA chính đã có một caramos-desktop không có `~test`. Vẫn cần PPA thử cho mọi bản thử của caramos-ota, cho các test GĐ4a chạy "từ PPA thử", và cho mọi thứ sau 1.7.0.
+
 ## 3. Công cụ test cần làm
 
 Mỗi công cụ xong trước test đầu tiên cần nó: `qa-golden` ở GĐ0, `ms-harness` ở GĐ1 (thiết kế, mục 6), `qa-report-sniff` và `qa-rollout-sim` ở GĐ4a, cùng lúc với bộ phát dần.

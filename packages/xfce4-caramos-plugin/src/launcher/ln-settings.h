@@ -99,6 +99,10 @@ typedef struct
   gboolean group_icons;   /* the groups' icons (their .directory files') before their names; FALSE */
   LnStart start_group;
   gboolean power_buttons; /* a row of Shut down, Log out and Lock under the apps; FALSE */
+  /* launcher-4: the Hyprland look's square frame, as Cinnamon's ("Khung bảng: Vuông, viền tím") */
+  gboolean square;        /* frame = square: no rounded corners, a 2 px line; FALSE (rounded) */
+  char frame_colors[7][8]; /* frame-colors, "#rrggbb" each: ground, line, search line, words, faint words, search
+                            * icon, pointed tile; all "" when not given (the square corners only) */
 } LnSettings;
 
 #define LN_SETTINGS_COLUMNS_DEFAULT 5      /* a grid's */

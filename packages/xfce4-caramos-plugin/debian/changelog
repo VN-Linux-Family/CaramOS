@@ -1,5 +1,9 @@
 xfce4-caramos-plugin (2.20.0) UNRELEASED; urgency=medium
 
+  * Launcher (launcher-4): frame = square and frame-colors (seven #rrggbb:
+    ground, line, search line, words, faint words, search icon, pointed
+    tile) draw the Hyprland look's square panel with a 2 px line, as
+    Cinnamon's ("Khung bảng: Vuông, viền tím", owner 20/12).
   * Calendar: mùng 1 and rằm are CaramOS orange (#e8930c) in every look,
     light and dark, as on Cinnamon (owner 20/12); before, red unless the
     CaramOS look's date pill was on.

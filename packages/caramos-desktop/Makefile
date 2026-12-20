@@ -5,8 +5,15 @@ PACKAGE := caramos-desktop
 BINARIES := caramos-desktop-cinnamon caramos-desktop-xfce caramos-settings-common caramos-settings-cinnamon \
   caramos-settings-xfce caramos-branding
 TOP := $(abspath $(CURDIR)/../..)
+GPG_KEY ?= ledungb11@gmail.com
+# upload-test N=<n>: the number of the test upload, a positive integer without a leading zero. Checked with make's
+# own functions, so that `make -n upload-test` refuses a wrong N too.
+TEST_N = $(strip $(N))
+TEST_N_NO_0_TO_4 = $(subst 4,,$(subst 3,,$(subst 2,,$(subst 1,,$(subst 0,,$(TEST_N))))))
+TEST_N_NON_DIGITS = $(subst 9,,$(subst 8,,$(subst 7,,$(subst 6,,$(subst 5,,$(TEST_N_NO_0_TO_4))))))
+TEST_N_VALID = $(and $(filter 1,$(words $(TEST_N))),$(if $(filter 0%,$(TEST_N)),,y),$(if $(TEST_N_NON_DIGITS),,y))
 
-.PHONY: help lp-build build test source clean
+.PHONY: help lp-build build test source upload-test clean
 
 help:
 	@printf '%s\n' 'caramos-desktop: the CaramOS desktop packages (docs/caramos-1.7-packages/)' '' \
@@ -14,6 +21,7 @@ help:
 	  '  make build     Build the .deb files from this folder (../*.deb)' \
 	  '  make test      Build the .deb files into dist/, then run tests/ (fake-root install, DPKG_ROOT lint)' \
 	  '  make source    Build the source package for the PPA (../*.dsc, ../*_source.changes)' \
+	  '  make upload-test N=<n>  Sign HEAD as <v>~test<n>-0caramos1 and upload it to the test PPA' \
 	  '  make clean     Remove dist/ and the build output'
 
 # The source package of HEAD, as `git archive` gives it, built the way Launchpad's builder does.
@@ -42,6 +50,22 @@ test:
 
 source:
 	dpkg-buildpackage -S -us -uc -d
+
+# HEAD, as `git archive` gives it, uploaded to the test PPA as <v>~test<N>-0caramos1. The version changes only in the
+# copy: test versions are never committed. The PPA is written out here, not taken from a variable, so that no setting
+# can send a test build to the PPA every CaramOS machine reads.
+upload-test:
+	$(if $(TEST_N_VALID),,$(error Usage: make upload-test N=<n> with <n> a positive integer: version <v>~test<n>-0caramos1))
+	tree=$$(mktemp -d) && trap 'rm -rf "$$tree"' EXIT && \
+	  git -C '$(TOP)' archive HEAD packages/$(PACKAGE) | tar -x -C "$$tree" && \
+	  cd "$$tree/packages/$(PACKAGE)" && \
+	  sed -i '1s/^$(PACKAGE) (\([^)~-]*\)-0caramos1)/$(PACKAGE) (\1~test$(TEST_N)-0caramos1)/' debian/changelog && \
+	  dpkg-buildpackage -S -us -uc -d && \
+	  changes=$$(printf '%s\n' ../$(PACKAGE)_*_source.changes) && \
+	  version=$$(sed -n 's/^Version: //p' "$$changes") && \
+	  if [[ "$$version" != *~test* ]]; then echo "Error: $$changes is version $$version, without ~test" >&2; exit 1; fi && \
+	  debsign -k'$(GPG_KEY)' "$$changes" && \
+	  dput ppa:vietnamlinuxfamily/caram-os-test "$$changes"
 
 clean:
 	rm -rf dist

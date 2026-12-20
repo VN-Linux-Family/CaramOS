@@ -1,5 +1,8 @@
 xfce4-caramos-plugin (2.20.0) UNRELEASED; urgency=medium
 
+  * Calendar: mùng 1 and rằm are CaramOS orange (#e8930c) in every look,
+    light and dark, as on Cinnamon (owner 20/12); before, red unless the
+    CaramOS look's date pill was on.
   * Calendar: the card's width comes from style.css (min-width, the same
     296 px as the size request it replaces), so CaramOS Looks can lay the
     month out as Cinnamon's calendar of the look, narrower.

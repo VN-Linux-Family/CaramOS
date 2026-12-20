@@ -63,6 +63,7 @@ typedef enum
 {
   LN_MODE_PANEL,     /* layout = panel: the bubble by the Start button (or in the middle) */
   LN_MODE_LAUNCHPAD, /* layout = launchpad: the full-screen grid of Cinnamon's Launchpad (launchpad-1, ln-pad.c) */
+  LN_MODE_WIN11,     /* layout = win11: CaramOS Looks' Windows 11 Start, as Cinnamon's (launcher-5, ln-winstart.c) */
 } LnMode;
 
 typedef enum
@@ -103,6 +104,11 @@ typedef struct
   gboolean square;        /* frame = square: no rounded corners, a 2 px line; FALSE (rounded) */
   char frame_colors[7][8]; /* frame-colors, "#rrggbb" each: ground, line, search line, words, faint words, search
                             * icon, pointed tile; all "" when not given (the square corners only) */
+  /* launcher-5: layout = win11 */
+  guint pin_rows;    /* pin-rows: rows of pinned apps, 1-3; 3 */
+  guint recommended; /* recommended: recent files under "Recommended", 0, 2, 4 or 6; 6 */
+  char pins[LN_SETTINGS_PATH_MAX]; /* pins: the pinned apps' ids, comma separated, alternatives split by '|'; "": the
+                                    * built-in list (ln_winstart_pins) */
 } LnSettings;
 
 #define LN_SETTINGS_COLUMNS_DEFAULT 5      /* a grid's */
@@ -110,6 +116,8 @@ typedef struct
 #define LN_SETTINGS_OPACITY_DEFAULT 100
 #define LN_SETTINGS_PAD_COLUMNS_DEFAULT 7
 #define LN_SETTINGS_PAD_ROWS_DEFAULT 5
+#define LN_SETTINGS_PIN_ROWS_DEFAULT 3
+#define LN_SETTINGS_RECOMMENDED_DEFAULT 6
 
 /* The property names, without the base: "view", "columns", ... NULL-terminated. */
 extern const char *const ln_settings_names[];

@@ -105,6 +105,8 @@ void ln_window_set_command_hook (LnWindow *window, gboolean (*hook) (const char 
 /* Launchpad (layout = launchpad), which the window opens instead of the bubble. */
 typedef struct _LnPad LnPad;
 LnPad *ln_window_get_pad (LnWindow *window);
+typedef struct _LnWinStart LnWinStart;
+LnWinStart *ln_window_get_winstart (LnWindow *window);
 
 /* For the tests: the window, what it shows, its tiles (GtkButton) in keyboard order, the chosen one (-1: none), the
  * search box, and a stand-in for starting apps (NULL: the real one). */

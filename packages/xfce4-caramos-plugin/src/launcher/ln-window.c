@@ -21,6 +21,7 @@
 #include "ln-appcenter.h"
 #include "ln-i18n.h"
 #include "ln-pad.h"
+#include "ln-winstart.h"
 #include "ln-window.h"
 
 #define DEFAULT_DATADIR "/usr/share/xfce4-caramos-plugin"
@@ -135,6 +136,7 @@ struct _LnWindow
   gpointer launch_hook_data;
 
   LnPad *pad; /* layout = launchpad (launchpad-1): opened instead of the bubble */
+  LnWinStart *ws; /* layout = win11 (launcher-5): opened instead of the bubble */
 };
 
 static void set_view_home (LnWindow *w);
@@ -1522,7 +1524,7 @@ ln_window_show_at (LnWindow *w, const GdkRectangle *shelf, int button_x, guint32
   int width, height, x, y;
   gboolean at_top;
 
-  if (w->open || ln_pad_is_open (w->pad))
+  if (w->open || ln_pad_is_open (w->pad) || ln_winstart_is_open (w->ws))
     return;
   w->show_time = g_get_monotonic_time ();
   w->open_ms = -1;
@@ -1541,6 +1543,11 @@ ln_window_show_at (LnWindow *w, const GdkRectangle *shelf, int button_x, guint32
       return;
     }
   at_top = shelf != NULL && shelf->y + shelf->height / 2 < geometry.y + geometry.height / 2;
+  if (w->settings.mode == LN_MODE_WIN11)
+    {
+      ln_winstart_show (w->ws, &geometry, shelf, at_top, time);
+      return;
+    }
 
   w->open = TRUE;
   /* Opened again while it was fading out: what the end of the fall would have done, the window left on screen. */
@@ -1625,6 +1632,7 @@ void
 ln_window_hide (LnWindow *w)
 {
   ln_pad_hide (w->pad);
+  ln_winstart_hide (w->ws);
   if (!w->open)
     return;
   w->open = FALSE;
@@ -1645,13 +1653,14 @@ ln_window_hide (LnWindow *w)
 gboolean
 ln_window_is_open (LnWindow *w)
 {
-  return w->open || ln_pad_is_open (w->pad);
+  return w->open || ln_pad_is_open (w->pad) || ln_winstart_is_open (w->ws);
 }
 
 gboolean
 ln_window_closed_just_now (LnWindow *w)
 {
-  return (w->hidden_at != 0 && g_get_monotonic_time () - w->hidden_at < 300 * 1000) || ln_pad_closed_just_now (w->pad);
+  return (w->hidden_at != 0 && g_get_monotonic_time () - w->hidden_at < 300 * 1000) || ln_pad_closed_just_now (w->pad)
+         || ln_winstart_closed_just_now (w->ws);
 }
 
 /* ---- the window ---- */
@@ -1825,6 +1834,7 @@ ln_window_new (void)
   w->selected = -1;
   w->recent = ln_recent_read ();
   w->pad = ln_pad_new (pad_launch, pad_open_changed, w);
+  w->ws = ln_winstart_new (pad_launch, pad_open_changed, w);
   ln_window_set_look (w, FALSE, !gdk_screen_is_composited (gtk_widget_get_screen (w->window)));
   return w;
 }
@@ -1837,6 +1847,7 @@ ln_window_free (LnWindow *w)
   ln_window_hide (w);
   stop_anim (w);
   ln_pad_free (w->pad);
+  ln_winstart_free (w->ws);
   g_clear_handle_id (&w->search_id, g_source_remove);
   g_clear_handle_id (&w->grab_retry, g_source_remove);
   g_clear_handle_id (&w->warm_id, g_source_remove);
@@ -1978,6 +1989,7 @@ ln_window_set_model (LnWindow *w, LnModel *model)
   update_defaults (w);
   rebuild (w);
   ln_pad_set_model (w->pad, w->model);
+  ln_winstart_set_model (w->ws, w->model);
 }
 
 char *
@@ -2094,6 +2106,7 @@ ln_window_set_settings (LnWindow *w, const LnSettings *settings)
   close_now (w);
   w->settings = *settings;
   ln_pad_set_settings (w->pad, settings);
+  ln_winstart_set_settings (w->ws, settings);
   update_glass (w);
   update_looks (w);
   /* The place, the opacity and the launcher-2 colours and font change nothing inside: the next opening takes the
@@ -2109,6 +2122,10 @@ ln_window_set_settings (LnWindow *w, const LnSettings *settings)
   before.pad_columns = settings->pad_columns;
   before.pad_rows = settings->pad_rows;
   memcpy (before.pad_background, settings->pad_background, sizeof before.pad_background);
+  /* The Windows 11 Start's own (launcher-5). */
+  before.pin_rows = settings->pin_rows;
+  before.recommended = settings->recommended;
+  memcpy (before.pins, settings->pins, sizeof before.pins);
   same_views = ln_settings_equal (&before, settings);
   if (!same_views)
     rebuild (w);
@@ -2140,6 +2157,8 @@ ln_window_set_look (LnWindow *w, gboolean dark, gboolean opaque)
   w->dark = dark;
   w->opaque = opaque;
   ln_pad_set_opaque (w->pad, opaque);
+  if (w->ws != NULL)
+    ln_winstart_set_look (w->ws, dark, opaque);
   set_class (w->window, "dark", dark);
   set_class (w->window, "opaque", opaque);
   update_shape (w);
@@ -2147,24 +2166,35 @@ ln_window_set_look (LnWindow *w, gboolean dark, gboolean opaque)
 
 /* ---- the stylesheet ---- */
 
+/* One of the data folder's style sheets, for the screen at PRIORITY. */
+static void
+style_add (GdkScreen *screen, const char *name, guint priority)
+{
+  const char *dir = g_getenv ("CARAMOS_LN_DATADIR");
+  g_autofree char *path = g_build_filename (dir != NULL && dir[0] != '\0' ? dir : DEFAULT_DATADIR, name, NULL);
+  g_autoptr (GtkCssProvider) provider = gtk_css_provider_new ();
+  g_autoptr (GError) error = NULL;
+
+  if (!gtk_css_provider_load_from_path (provider, path, &error))
+    g_warning ("launcher: %s", error->message);
+  gtk_style_context_add_provider_for_screen (screen, GTK_STYLE_PROVIDER (provider), priority);
+}
+
 void
 ln_style_load (void)
 {
-  static GtkCssProvider *provider;
-  const char *dir = g_getenv ("CARAMOS_LN_DATADIR");
-  g_autofree char *path = NULL;
-  g_autoptr (GError) error = NULL;
+  static gboolean loaded;
   GdkScreen *screen = gdk_screen_get_default ();
 
-  if (provider != NULL || screen == NULL)
+  if (loaded || screen == NULL)
     return;
-  provider = gtk_css_provider_new ();
-  path = g_build_filename (dir != NULL && dir[0] != '\0' ? dir : DEFAULT_DATADIR, "launcher.css", NULL);
-  if (!gtk_css_provider_load_from_path (provider, path, &error))
-    g_warning ("launcher: %s", error->message);
+  loaded = TRUE;
   /* Above the account's own gtk.css, which CaramOS Looks writes for the panel: every rule is under .caramos-ln. */
-  gtk_style_context_add_provider_for_screen (screen, GTK_STYLE_PROVIDER (provider),
-                                             GTK_STYLE_PROVIDER_PRIORITY_USER + 1);
+  style_add (screen, "launcher.css", GTK_STYLE_PROVIDER_PRIORITY_USER + 1);
+  /* The Windows 11 Start (launcher-5): its sizes the same way; its colours under the theme, which CaramOS Looks
+   * writes with the look's (start-menu/win11 xfce.css). */
+  style_add (screen, "winstart.css", GTK_STYLE_PROVIDER_PRIORITY_USER + 1);
+  style_add (screen, "winstart-colors.css", GTK_STYLE_PROVIDER_PRIORITY_FALLBACK);
 }
 
 /* ---- for the tests ---- */
@@ -2259,6 +2289,13 @@ ln_window_set_command_hook (LnWindow *w, gboolean (*hook) (const char *const *ar
 {
   w->command_hook = hook;
   w->command_hook_data = data;
+  ln_winstart_set_command_hook (w->ws, hook, data);
+}
+
+LnWinStart *
+ln_window_get_winstart (LnWindow *w)
+{
+  return w->ws;
 }
 
 LnPad *

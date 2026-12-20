@@ -201,6 +201,28 @@ là thư mục, nhóm CaramOS đứng đầu, như Cinnamon.
 - CSS ở `data/launcher.css`, dưới `.caramos-ln-window.caramos-lp`, màu như `style.css` của module launchpad: chữ trắng
   trên nền tối, sáng hay tối đều vậy.
 
+### Start kiểu Windows 11 (`launcher-5`)
+
+Từ bản 2.20.0. `layout = win11`: nút Start mở menu Windows 11 của CaramOS Looks ("Start kiểu Windows 11"), vẽ như
+`winstart.js` trên Cinnamon (`src/launcher/ln-winstart.c`), không phải bảng ứng dụng.
+
+| Thuộc tính | Kiểu | Giá trị | Mặc định |
+|---|---|---|---|
+| `pin-rows` | uint | 1–3: số hàng "Đã ghim", 6 ứng dụng một hàng | `3` |
+| `recommended` | uint | 0, 2, 4, 6: số tệp ở "Đề xuất"; 0 thì không có mục này | `6` |
+| `pins` | string | mã `.desktop` cách nhau dấu phẩy; mỗi mục có thể kèm mã thay thế sau `\|`, ghim mã đầu tiên có trên máy | ghim của `winstart.js` |
+
+- Thẻ rộng 640 px giữa màn hình, cách thanh 12 px, cao `min(720, cao màn hình − thanh − 24)`, thấp hơn khi bớt hàng
+  ghim hay "Đề xuất". Có compositor: bóng, trượt lên 240 ms khi mở, 150 ms khi đóng. Không có: thẻ vuông góc theo
+  shape, không hiệu ứng.
+- Ô tìm trên cùng. "Đã ghim" (ô 96 x 86, tên xuống hai dòng) với "Tất cả >": mọi ứng dụng theo nhóm. "Đề xuất": tệp
+  mở gần đây hai cột, kèm lúc mở, "Thêm >" cho cả danh sách. Gõ để tìm: ứng dụng, gợi ý của App Center, cài đặt, tệp.
+- Chân menu: ảnh (`~/.face`) và tên người dùng, menu đổi cài đặt tài khoản (`mugshot`), khoá (`xflock4`), đăng xuất.
+  Nút nguồn: ngủ, tắt máy, khởi động lại (`xfce4-session-logout`).
+- Esc: đóng menu nhỏ, xoá ô tìm, về trang đầu, rồi đóng. Mũi tên đi qua ô ghim (6 một hàng) và các dòng, Enter mở.
+- CSS: cỡ ở `data/winstart.css` (USER + 1, không có màu), màu ở `data/winstart-colors.css` (FALLBACK). CaramOS Looks
+  ghi màu của kiểu vào `gtk.css` (`start-menu/win11/xfce.css`).
+
 ### Bật, tắt
 
 Lệnh `caramos-launcher` (cài vào `/usr/bin`):

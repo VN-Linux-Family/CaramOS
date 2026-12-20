@@ -1,5 +1,14 @@
 xfce4-caramos-plugin (2.20.0) UNRELEASED; urgency=medium
 
+  * Launcher: the search finds the files and folders of the home folder,
+    as CaramOS Looks' homesearch.js on Cinnamon (ln-files.c): after the
+    apps under "Tệp" in the launcher, after the apps in Launchpad, and in
+    the Windows 11 Start's "Tệp" group after the recent files. The walk
+    starts 250 ms after the last key, reads with Gio's async calls and
+    stops on the next key or when the menu closes; no hidden folders,
+    node_modules, __pycache__, snap, site-packages or other file systems,
+    6 folders deep, 4000 folders, 6 shown. Before, "2026" found nothing
+    though an image named "2026…" was in the home folder (owner 20/12).
   * Launcher (launcher-5): layout = win11 opens the Windows 11 Start of
     CaramOS Looks' "Start kiểu Windows 11", as Cinnamon draws it: a 640 px
     card in the middle over the taskbar, search, "Đã ghim" (pins, pin-rows

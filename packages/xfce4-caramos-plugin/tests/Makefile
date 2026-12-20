@@ -8,7 +8,7 @@
 # src/workspaces/ (its entry point is src/caramos-workspaces.c).
 C_TESTS := lunar text look status copied-files widgets backends-dbus backends-system backends-media backends-hardware plugin \
   plugin-xfconf
-LN_TESTS := model settings window follow pad appcenter winstart
+LN_TESTS := model settings window follow pad appcenter winstart files
 AN_TESTS := appname workspaces
 # Python tests (they need nothing built).
 PY_TESTS := test-css-scope.py test-launcher.py

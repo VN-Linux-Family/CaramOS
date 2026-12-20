@@ -223,6 +223,16 @@ Từ bản 2.20.0. `layout = win11`: nút Start mở menu Windows 11 của Caram
 - CSS: cỡ ở `data/winstart.css` (USER + 1, không có màu), màu ở `data/winstart-colors.css` (FALLBACK). CaramOS Looks
   ghi màu của kiểu vào `gtk.css` (`start-menu/win11/xfce.css`).
 
+### Tìm tệp trong thư mục nhà
+
+Từ bản 2.20.0, ô tìm của mọi kiểu (bảng ứng dụng, Launchpad, Start kiểu Windows 11) tìm cả tệp và thư mục trong thư mục
+nhà, như `homesearch.js` của CaramOS Looks trên Cinnamon (`src/launcher/ln-files.c`). Ứng dụng vẫn hiện ngay; gõ từ 2
+chữ và dừng tay 250 ms thì bảng mới đọc thư mục, bằng lệnh bất đồng bộ của Gio, nên không phím nào phải chờ. Gõ tiếp
+hay đóng bảng thì lần đọc cũ dừng. Bỏ qua tệp ẩn, tệp sao lưu, `node_modules`, `__pycache__`, `snap`, `site-packages`
+và ổ gắn vào trong thư mục nhà; sâu nhất 6 thư mục, đọc nhiều nhất 4000 thư mục, giữ 200 tệp, hiện 6: tên bắt đầu bằng
+chữ gõ đứng trước, rồi tệp sửa gần nhất. Bảng ứng dụng hiện chúng ở mục "Tệp" sau ứng dụng, Launchpad xếp sau ứng dụng,
+Start kiểu Windows 11 gộp vào nhóm "Tệp" sau các tệp mở gần đây, mỗi tệp một lần.
+
 ### Bật, tắt
 
 Lệnh `caramos-launcher` (cài vào `/usr/bin`):

@@ -103,9 +103,14 @@ test_turns_once (void)
 int
 main (int argc, char **argv)
 {
-  gtk_test_init (&argc, &argv, NULL);
+  gboolean have_display;
+
+  g_setenv ("NO_AT_BRIDGE", "1", TRUE);
+  have_display = g_getenv ("DISPLAY") != NULL && gtk_init_check (&argc, &argv);
+  g_test_init (&argc, &argv, NULL);
   g_test_add_func ("/launcher-spin/curve", test_curve);
   g_test_add_func ("/launcher-spin/motion-off", test_motion_off);
-  g_test_add_func ("/launcher-spin/turns-once", test_turns_once);
+  if (have_display)
+    g_test_add_func ("/launcher-spin/turns-once", test_turns_once);
   return g_test_run ();
 }

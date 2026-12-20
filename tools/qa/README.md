@@ -10,8 +10,13 @@ screenshots are reported as different bytes with no pixel ratio.
 
 ## Tests
 
+From the top of the repository, as the `qa-tools` job of `.github/workflows/pr-checks.yml` runs them.
+`cinnamon_patch_check.py` imports caramos-ota's code from the repository; without `PYTHONPATH` the tests fail with an
+ImportError, or test the caramos-ota installed on the machine instead.
+
 ```bash
-python3 -m unittest discover -s tools/qa/tests -t tools/qa -v
+PYTHONPATH=packages/caramos-ota/usr/lib/python3/dist-packages \
+    python3 -m unittest discover -s tools/qa/tests -t tools/qa -v
 ```
 
 ## 1. Copy the script into the VM
@@ -62,7 +67,7 @@ What `captures/NAME/` holds:
 | `packages.txt` | `dpkg-query -W -f '${Package} ${Version} ${Status}\n'` |
 | `manual.txt`, `hold.txt` | `apt-mark showmanual`, `apt-mark showhold` |
 | `diversions.txt` | `dpkg-divert --list` |
-| `files.tsv` | `path<TAB>sha256<TAB>mode<TAB>owner:group` (`-> target` instead of the hash for a symlink) for every file in `/etc`, `/usr/share/caramos*`, `/usr/share/glib-2.0/schemas/*.override`, `/usr/share/cinnamon`, `/usr/share/linuxmint/adjustments`, `/usr/share/applications`, `/usr/local/share/applications` |
+| `files.tsv` | `path<TAB>sha256<TAB>mode<TAB>owner:group` (`-> target` instead of the hash for a symlink) for every file in `/etc`, `/usr/share/caramos*`, `/usr/share/glib-2.0/schemas/*.override`, `/usr/share/cinnamon`, `/usr/share/linuxmint/adjustments`, `/usr/share/applications`, `/usr/local/share/applications`, and the greeter account's `/var/lib/lightdm/.config/gtk-3.0` (its login-screen CSS; not the rest of `/var/lib/lightdm`, which holds an X cookie) |
 | `identity/<path>` | `/etc/os-release`, `/usr/lib/os-release`, `/etc/lsb-release`, `/etc/linuxmint/info`, `/etc/caramos-release`, `/etc/issue`, `/etc/issue.net`, `/etc/default/grub`, `/etc/default/grub.d/*` |
 | `services.txt`, `user-units.txt` | `systemctl list-unit-files --state=enabled`, the same with `--global` |
 | `boot.txt` | `efibootmgr -v`, `os-prober`, the `menuentry`/`submenu` lines of `/boot/grub/grub.cfg` |
@@ -89,16 +94,51 @@ with the same `qa_golden.py`.
 
 ## 3. Screenshots
 
-Take them from the host 30 seconds after login, at 1366x768 and at 1920x1080:
+Take them from the host 30 seconds after login, at 1366x768 and at 1920x1080. `vm154n.sh shot <label>` (or
+`vm154x.sh <domain> shot <label>`) only puts the label in the file name: it does not change the screen's size. Set the
+mode first, inside the VM, through a script that runs `xrandr` as the logged-in user. Keep it outside the
+repository, for example `set-mode.sh`:
 
 ```bash
-/home/dungleviet/caramos-dev/vm154n.sh shot 1366x768            # Cinnamon VM caram1.5.4n
-/home/dungleviet/caramos-dev/vm154x.sh <domain> shot 1366x768   # Xfce VM
+#!/bin/bash
+# set-mode.sh WxH: set the screen of this user's graphical session to WxH (e.g. 1920x1080).
+set -euo pipefail
+mode=$1
+pid=$(pgrep -u "$(id -u)" -x 'cinnamon|xfce4-session' | head -n 1)
+[ -n "${pid}" ] || { echo "no Cinnamon or Xfce session of $(id -un)" >&2; exit 1; }
+# The session's own DISPLAY and XAUTHORITY: this script does not run inside the session.
+while IFS= read -r -d '' entry; do
+  case "${entry}" in DISPLAY=* | XAUTHORITY=*) export "${entry}" ;; esac
+done < "/proc/${pid}/environ"
+output=$(xrandr | awk '/ connected/ {print $1; exit}')
+if ! xrandr | grep -qE "^ +${mode} "; then
+  # The virtual screen does not offer that mode yet: add it from its CVT timings.
+  command -v cvt > /dev/null || { echo "no ${mode} mode, and no cvt to make one" >&2; exit 1; }
+  timings=$(cvt "${mode%x*}" "${mode#*x}" 60 | sed -n 's/^Modeline "[^"]*" *//p')
+  xrandr --newmode "${mode}" ${timings}
+  xrandr --addmode "${output}" "${mode}"
+fi
+xrandr --output "${output}" --mode "${mode}"
+xrandr | grep '\*'
 ```
 
-They land in `/home/dungleviet/caramos-dev/vm154n/` (or `vm154x/<domain>/`) as `<HHMMSS>-1366x768.png`. Copy
-them to `captures/NAME/shots/` as `1366x768.png` and `1920x1080.png`: `diff` pairs screenshots by file name. A
-pair counts as different when more than 0.5% of the pixels differ; look at those pictures yourself.
+Then, for each size, from the host:
+
+```bash
+/home/dungleviet/caramos-dev/vm154n.sh run /path/to/set-mode.sh 1366x768
+sleep 5                                                         # let the panel and the desktop settle
+/home/dungleviet/caramos-dev/vm154n.sh shot 1366x768            # Cinnamon VM caram1.5.4n
+/home/dungleviet/caramos-dev/vm154x.sh <domain> run /path/to/set-mode.sh 1920x1080
+sleep 5
+/home/dungleviet/caramos-dev/vm154x.sh <domain> shot 1920x1080  # Xfce VM
+```
+
+`run` must run the script as the account that is logged in on screen, which is the test user that `vm154n.sh` uses.
+The shots land in `/home/dungleviet/caramos-dev/vm154n/` (or `vm154x/<domain>/`) as `<HHMMSS>-1366x768.png`. Copy
+them to `captures/NAME/shots/` as `1366x768.png` and `1920x1080.png`: `diff` pairs screenshots by file name, and
+reports a `shot-size` difference when a shot named `<width>x<height>.png` is another size, so a shot taken without
+setting the mode does not pass for the other size. A pair counts as different when more than 0.5% of the pixels
+differ; look at those pictures yourself.
 
 ## 4. RAM and boot time
 
@@ -134,6 +174,7 @@ kind and a key:
 | `files:<user>` | `~/.config/...` |
 | `stamp:<user>` | `~/.local/state/caramos/user-steps` |
 | `shots` | file name |
+| `shot-size` | file name `<width>x<height>.png`; the values are each side's real pixel size |
 
 ### Allow file
 
@@ -149,6 +190,22 @@ packages:caramos-*  # new package versions
 ```
 
 The allow file is committed with the PR. A difference people can see on screen also needs the owner's OK.
+
+# cinnamon-patch-check: CaramOS's Cinnamon changes against Mint's newest Cinnamon
+
+`cinnamon_patch_check.py` downloads the newest `cinnamon-common` and `nemo-data` of a Mint dist, unpacks them and runs
+every change that caramos-ota's `cinnamon_patches.restore()` makes again after a Cinnamon update, in the same order,
+so CI shows a change that no longer applies before users' machines skip it silently (CIN-01). The `qa-tools` job of
+`.github/workflows/pr-checks.yml` runs it on every pull request; it needs the network.
+
+```bash
+PYTHONPATH=packages/caramos-ota/usr/lib/python3/dist-packages \
+    python3 tools/qa/cinnamon_patch_check.py [--mirror http://packages.linuxmint.com] [--dist zena]
+```
+
+Exit 0 when every change applies, 1 with one `<name>: <path>` line per change that does not, 2 when the packages
+cannot be fetched (each download is tried twice). Its list of changes, `CHANGES`, is written by hand; a test checks
+that it names the migrations `restore()` runs, in the same order.
 
 # file-owners: who owns each path in an ISO
 

@@ -40,6 +40,9 @@ LAST_UID = 59999
 
 # Screenshots differ when more than this fraction of pixels changed (qa.md 3.1: 0.5 %).
 SHOT_THRESHOLD = 0.005
+# A screenshot named <width>x<height>.png must be that many pixels: the name alone does not set the screen's mode.
+SHOT_NAME_RE = re.compile(r"(\d+)x(\d+)\.png")
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
 # qa.md 3.1: hash every file in /etc except these, and every file in the trees below.
 ETC_EXCLUDED = ("/etc/shadow", "/etc/shadow-", "/etc/gshadow", "/etc/gshadow-", "/etc/machine-id")
@@ -54,6 +57,9 @@ SYSTEM_TREES = (
     "/etc/xdg",
     "/usr/share/applications",
     "/usr/local/share/applications",
+    # The greeter account's GTK CSS (migrations 20261210190000, 20261213200100, 20261215100100); not the rest of
+    # /var/lib/lightdm, which holds the greeter's X cookie and changes at every boot.
+    "/var/lib/lightdm/.config/gtk-3.0",
 )
 IDENTITY_FILES = (
     "/etc/os-release",
@@ -615,6 +621,30 @@ def _shot_differences(before: dict[str, Path], after: dict[str, Path]) -> list[D
     return differences
 
 
+def png_size(path: Path) -> str:
+    """"<width>x<height>" of a PNG file, read from its IHDR chunk (no PIL needed), or "not a PNG"."""
+    with path.open("rb") as stream:
+        head = stream.read(24)
+    if len(head) < 24 or head[:8] != PNG_SIGNATURE or head[12:16] != b"IHDR":
+        return "not a PNG"
+    return f"{int.from_bytes(head[16:20], 'big')}x{int.from_bytes(head[20:24], 'big')}"
+
+
+def _shot_size_differences(before: dict[str, Path], after: dict[str, Path]) -> list[Difference]:
+    """One "shot-size" difference per screenshot named <width>x<height>.png that is another size on either side;
+    its values are the real sizes (None where the shot is absent)."""
+    differences = []
+    for name in sorted(before.keys() | after.keys()):
+        match = SHOT_NAME_RE.fullmatch(name)
+        if match is None:
+            continue
+        expected = f"{int(match[1])}x{int(match[2])}"
+        sizes = [png_size(shots[name]) if name in shots else None for shots in (before, after)]
+        if any(size not in (None, expected) for size in sizes):
+            differences.append(Difference("shot-size", name, sizes[0], sizes[1]))
+    return differences
+
+
 def find_rule(difference: Difference, allow: Iterable[AllowRule]) -> AllowRule | None:
     subject = f"{difference.kind}:{difference.key}"
     return next((rule for rule in allow if fnmatch.fnmatchcase(subject, rule.pattern)), None)
@@ -630,6 +660,7 @@ def diff(a: Path, b: Path, allow: list[AllowRule]) -> tuple[list[Difference], li
         if before.get((kind, key)) != after.get((kind, key))
     ]
     differences += _shot_differences(before_shots, after_shots)
+    differences += _shot_size_differences(before_shots, after_shots)
     differences.sort(key=lambda item: (item.kind, item.key))
     allowed = [item for item in differences if find_rule(item, allow)]
     not_allowed = [item for item in differences if not find_rule(item, allow)]

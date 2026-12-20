@@ -190,6 +190,19 @@
   box-shadow: none;
 }
 /*@if not VERT@*/
+/*@if tray_show_desktop@*/
+/* Show desktop (cornerbar@cinnamon.org): lit when pointed at, its 1 px line at its left edge as tall (B15). Before,
+   caramos-help's stylesheet showed only the line, 23 px tall mid-box. Xfce: bar/xfce.css, as wide. */
+.panel-@POS@ .panelRight > .applet-cornerbar-box {
+  padding: 0 7px 0 0;
+}
+.panel-@POS@ .panelRight > .applet-cornerbar-box:hover {
+  background-color: @TRAY_HOVER@;
+}
+.panel-@POS@ .panelRight > .applet-cornerbar-box:hover > .applet-cornerbar {
+  background-color: @LINE@;
+}
+/*@end@*/
 .panel-@POS@ .@TRAY_ZONE@ .applet-box {
   margin: @TRAY_MARGIN@px 1px;
   padding: 0 8px;

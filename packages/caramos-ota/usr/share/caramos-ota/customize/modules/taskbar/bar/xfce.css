@@ -268,7 +268,7 @@
 }
 /*@end@*/
 
-/* Show desktop: the corner, a thin line when pointed at, as on Windows. */
+/* Show desktop: the corner, lit with a thin line at its left when pointed at (B15); 8 px as Cinnamon's. */
 #caramos-show-desktop {
 /*@if float@*/
   margin: @float@px 0;
@@ -276,7 +276,7 @@
   margin: 0;
 /*@end@*/
   padding: 0;
-  min-width: 10px;
+  min-width: 7px;
   min-height: 0;
   border: none;
   border-left: 1px solid transparent;

@@ -29,16 +29,28 @@ make -C packages/caramos-desktop lp-build   # HEAD built like Launchpad (no netw
 make -C packages/caramos-desktop build      # .deb files from this folder (dpkg-buildpackage -us -uc -b)
 make -C packages/caramos-desktop test       # .deb files into dist/, then the tests in tests/
 make -C packages/caramos-desktop source     # source package for the PPA (dpkg-buildpackage -S -us -uc -d)
+make -C packages/caramos-desktop upload-test N=1  # HEAD as <v>~test1-0caramos1 to the test PPA (docs/release-process.md)
 make -C packages/caramos-desktop clean
 ```
 
 `lp-build` needs docker and builds the committed HEAD, not uncommitted changes. The PR check `desktop-launchpad`
 (`.github/workflows/pr-checks.yml`) runs the same build on every pull request.
 
+`source` refuses to run while `dist/` exists (`make clean` first): the source package is built from this folder, and
+the .deb files in `dist/` must not end up in it. `lp-build` and `upload-test` build from a `git archive` copy of HEAD,
+which has no `dist/`.
+
 `test` installs and purges the six packages in a fake root with `fakeroot dpkg --root`, without root
-(`tests/harness.py`), checks under strace that dpkg writes nothing outside it, and lints the maintainer scripts:
-every path in them goes through `$DPKG_ROOT` (`tests/dpkg_root_lint.py`). It needs `debhelper`, `fakeroot` and
-`strace`. The PR check `desktop-scripts` runs it on every pull request.
+(`tests/harness.py`), checks under strace that no dpkg call writes outside it and that the purge leaves no file,
+symlink or directory behind, and lints the maintainer scripts: every path in them goes through `$DPKG_ROOT`
+(`tests/dpkg_root_lint.py`). It needs `build-essential`, `dpkg-dev`, `debhelper`, `fakeroot` and `strace`. Without
+strace the traced tests are skipped, except in CI (`CI` set), where they fail. The PR check `desktop-scripts` runs it
+on every pull request.
+
+The tests refuse to run as root (`sudo make test`): dpkg runs the maintainer scripts outside a chroot there, so a path
+without `$DPKG_ROOT` would change the real system. The scripts get a minimal environment (`PATH`, `LANG`, `LC_ALL`,
+`TMPDIR`, `HOME`), and `HOME` is a folder next to the fake root, not inside it, so a write to `$HOME` counts as a write
+outside.
 
 dpkg always reads the host's `/etc/dpkg/dpkg.cfg.d/`, even with `--root`, so a host hook such as needrestart's runs
 during the fake-root install. The strace check sets apart the processes of those hooks, and only those.

@@ -1,5 +1,8 @@
 xfce4-caramos-plugin (2.20.0) UNRELEASED; urgency=medium
 
+  * Calendar: the card's width comes from style.css (min-width, the same
+    296 px as the size request it replaces), so CaramOS Looks can lay the
+    month out as Cinnamon's calendar of the look, narrower.
   * Clock (cc-date-css): the date pill of the new CaramOS look has its
     own class, caramos-cc-date, and is bold only at the fallback priority,
     so the theme and CaramOS Looks' CSS decide its weight (Cinnamon's

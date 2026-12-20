@@ -389,8 +389,9 @@ build (CcCalendar *calendar)
     { &calendar->year_label, _("Previous year"), _("Next year"), G_CALLBACK (back_year), G_CALLBACK (forward_year) },
   };
 
+  /* Its width is style.css's (CC_CALENDAR_CARD_WIDTH): CaramOS Looks lays the month out as Cinnamon's calendar of the
+   * look, narrower. */
   cc_styled (card, "caramos-cc-calendar", NULL);
-  gtk_widget_set_size_request (card, CC_CALENDAR_CARD_WIDTH, -1);
 
   /* Today: the day of the week, the date and the lunar date. A click shows this month again. */
   home = cc_styled (gtk_button_new (), "caramos-cc-cal-home", NULL);

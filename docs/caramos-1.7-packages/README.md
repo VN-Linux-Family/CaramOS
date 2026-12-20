@@ -42,6 +42,6 @@ Hai bài về Mint 27 (`research/mint27-migrations-audit.md`, `research/mint27-k
 - **Thiết kế:** anh đã duyệt. Đã trả lời 4 câu hỏi ngày 19/12 và quyết thêm 3 việc ngày 20/12 (mục 8 của thiết kế). Đã qua 4 vòng soát và một lần soát lại sau khi sửa.
 - **Lịch sử duyệt:** PR #231 (nhắm vào `main`) đã đóng, không merge, vì tài liệu chuyển sang nhánh này. Vòng soát 4 và lần soát lại sau đó sửa thiết kế và bộ test theo các quyết định ngày 20/12 (`reviews/`, PR #237). Kế hoạch giai đoạn 0 và 1 vào nhánh ở PR #238, kèm một chỗ sửa: phần danh sách gói của PKG-05 làm ở GĐ4a, cho khớp thiết kế 4.1.3.
 - **Giai đoạn 0:** làm xong, biên bản ở PR #256, chờ anh OK.
-- **Giai đoạn 1:** làm xong, chờ anh OK trong PR của biên bản (`qa-runs/phase-1.md`, phần "Ký xong giai đoạn 1"). 9 mục đạt, REL-01 đạt một phần: danh sách bước 1.7.x chưa ngắn hơn 1.6.x (M1 mục 2), cần anh đồng ý để lại sau.
+- **Giai đoạn 1:** làm xong, chờ anh OK trong PR của biên bản (`qa-runs/phase-1.md`, phần "Ký xong giai đoạn 1"). 8 mục đạt, 2 mục đạt một phần, cần anh đồng ý để lại sau: PKG-04 (chưa so được với bản 1.6.x thật của caramos-ota, vì chưa có) và REL-01 (danh sách bước 1.7.x chưa ngắn hơn 1.6.x, M1 mục 2).
 - **Việc của anh:** OK hai biên bản trên. PPA thử `caram-os-test` cần có trước lần thử caramos-ota đầu tiên.
 - **Việc tiếp theo:** giai đoạn 2, bắt đầu từ `research/phase-2-notes.md`.

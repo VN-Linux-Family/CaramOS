@@ -136,3 +136,18 @@ Source: Task 11 report and review.
   depends on the GĐ4a script that does this; until then it is several manual actions.
 - The design gaps of Task 11 (no phase owns automating `RELEASE_HISTORY`, no caramos-ota test-PPA upload, ISO last
   vs TC-REL-04, no VM check after the main PPA upload) wait for the owner's decision.
+
+## 9. Version order against a real caramos-ota 1.6.x (TC-PKG-04)
+
+Source: Task 12 (phase 1 sign-off) and its review. TC-PKG-04 asks that the current caramos-ota 1.6.x sorts below
+1.7.0. Today [test_versions.py](../../../packages/caramos-desktop/tests/test_versions.py) checks that pair only
+against the fixed value `1.6.0-0caramos1`; `test_above_caramos_ota_1_6`, which reads the newest 1.6.x entry of
+caramos-ota's real changelog, is skipped because caramos-ota has no 1.6.x yet (`main` and this branch are at
+`1.5.4.12-0caramos1` on 2026-12-20). So PKG-04 is signed "đạt một phần" in
+[qa-runs/phase-1.md](../qa-runs/phase-1.md).
+
+**Who:** whoever opens the first PR that merges `main` into `caramos-1.7-packages` after caramos-ota 1.6.0 is on
+`main`. In that PR's `desktop-scripts` log, `test_above_caramos_ota_1_6` must read `ok`, not `skipped`; record the
+run in `qa-runs/` and change PKG-04 to "đạt". This must be done before phase 2 is signed: phase 2 requires every P0
+of PKG.
+

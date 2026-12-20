@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import contextlib
 import importlib.util
+import io
 import tempfile
 import unittest
 from pathlib import Path
@@ -15,10 +17,66 @@ assert SPEC and SPEC.loader
 prepare_release = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(prepare_release)
 
+DESKTOP_CHANGELOG_1_0_16 = (
+    "caramos-desktop (1.0.16-0caramos1) noble; urgency=medium\n\n"
+    "  * Release CaramOS 1.0.16.\n\n"
+    " -- Test <test@example.com>  Wed, 05 Aug 2026 00:00:00 +0700\n"
+)
+VERSION_FILES = {
+    "scripts/config.sh": 'CARAMOS_VERSION="1.6.0"\n',
+    "packages/caramos-ota/debian/changelog": (
+        "caramos-ota (1.6.0-0caramos1) noble; urgency=medium\n\n"
+        "  * Release CaramOS 1.6.0.\n\n"
+        " -- Test <test@example.com>  Wed, 05 Aug 2026 00:00:00 +0700\n"
+    ),
+    "packages/caramos-desktop/debian/changelog": (
+        "caramos-desktop (1.6.0-0caramos1) noble; urgency=medium\n\n"
+        "  * Release CaramOS 1.6.0.\n\n"
+        " -- Test <test@example.com>  Wed, 05 Aug 2026 00:00:00 +0700\n"
+    ),
+    "packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/release_metadata.py": 'PRODUCT_VERSION = "1.6.0"\n',
+    "packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/constants.py": 'TOOL_VERSION = "1.6.0-0caramos1"\n',
+}
+OTHER_FILES = {
+    "packages/caramos-ota/debian/control": "Source: caramos-ota\n",
+    "packages/caramos-desktop/debian/control": "Source: caramos-desktop\n",
+    "packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota_update/migrations/20260101000000_test/manifest.json": '{"schema": 2}\n',
+}
+
+
+def write_release_tree(root: Path) -> None:
+    for relative, content in {**VERSION_FILES, **OTHER_FILES}.items():
+        path = root / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding="utf-8")
+
+
+def patch_release_paths(root: Path) -> contextlib.ExitStack:
+    stack = contextlib.ExitStack()
+    stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
+    ota = root / "packages/caramos-ota"
+    for name, path in (
+        ("ROOT", root),
+        ("CONFIG", root / "scripts/config.sh"),
+        ("CHANGELOG", ota / "debian/changelog"),
+        ("DESKTOP_CHANGELOG", root / "packages/caramos-desktop/debian/changelog"),
+        ("RELEASE_METADATA", ota / "usr/lib/python3/dist-packages/caramos_ota/release_metadata.py"),
+        ("CONSTANTS", ota / "usr/lib/python3/dist-packages/caramos_ota/constants.py"),
+    ):
+        stack.enter_context(mock.patch.object(prepare_release, name, path))
+    return stack
+
+
+def snapshot(root: Path) -> dict[str, bytes]:
+    return {str(path.relative_to(root)): path.read_bytes() for path in root.rglob("*") if path.is_file()}
+
 
 class PrepareReleaseTests(unittest.TestCase):
     def test_rejects_invalid_version_before_writes(self) -> None:
-        with mock.patch.object(prepare_release, "atomic_write") as atomic_write:
+        with (
+            mock.patch.object(prepare_release, "atomic_write") as atomic_write,
+            mock.patch.object(prepare_release, "DESKTOP_CHANGELOG", Path("/nonexistent/caramos-desktop/changelog")),
+        ):
             with self.assertRaisesRegex(ValueError, "invalid CaramOS release version"):
                 prepare_release.prepare("release-next", check=False)
         atomic_write.assert_not_called()
@@ -28,10 +86,11 @@ class PrepareReleaseTests(unittest.TestCase):
             root = Path(temp_dir)
             config = root / "scripts/config.sh"
             changelog = root / "packages/caramos-ota/debian/changelog"
+            desktop_changelog = root / "packages/caramos-desktop/debian/changelog"
             release_metadata = root / "packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/release_metadata.py"
             constants = root / "packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/constants.py"
             migration = root / "packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota_update/migrations/20260101000000_test/manifest.json"
-            for path in (config, changelog, release_metadata, constants, migration):
+            for path in (config, changelog, desktop_changelog, release_metadata, constants, migration):
                 path.parent.mkdir(parents=True, exist_ok=True)
             config.write_text('CARAMOS_VERSION="1.0.16"\n', encoding="utf-8")
             changelog.write_text(
@@ -40,6 +99,7 @@ class PrepareReleaseTests(unittest.TestCase):
                 " -- Test <test@example.com>  Wed, 05 Aug 2026 00:00:00 +0700\n",
                 encoding="utf-8",
             )
+            desktop_changelog.write_text(DESKTOP_CHANGELOG_1_0_16, encoding="utf-8")
             release_metadata.write_text('PRODUCT_VERSION = "1.0.16"\n', encoding="utf-8")
             constants.write_text('TOOL_VERSION = "1.0.16-0caramos1"\n', encoding="utf-8")
             migration.write_text('{"schema": 2}\n', encoding="utf-8")
@@ -49,6 +109,8 @@ class PrepareReleaseTests(unittest.TestCase):
                 mock.patch.object(prepare_release, "ROOT", root),
                 mock.patch.object(prepare_release, "CONFIG", config),
                 mock.patch.object(prepare_release, "CHANGELOG", changelog),
+                mock.patch.object(prepare_release, "DESKTOP_CHANGELOG", desktop_changelog),
+                contextlib.redirect_stdout(io.StringIO()),
                 mock.patch.object(prepare_release, "RELEASE_METADATA", release_metadata),
                 mock.patch.object(prepare_release, "CONSTANTS", constants),
             ):
@@ -66,10 +128,12 @@ class PrepareReleaseTests(unittest.TestCase):
             root = Path(temp_dir)
             config = root / "config.sh"
             changelog = root / "changelog"
+            desktop_changelog = root / "desktop-changelog"
             release_metadata = root / "release_metadata.py"
             constants = root / "constants.py"
             config.write_text('CARAMOS_VERSION="1.0.16"\n', encoding="utf-8")
             changelog.write_text("caramos-ota (1.0.16-0caramos1) noble; urgency=medium\n", encoding="utf-8")
+            desktop_changelog.write_text(DESKTOP_CHANGELOG_1_0_16, encoding="utf-8")
             release_metadata.write_text('PRODUCT_VERSION = "1.0.16"\n', encoding="utf-8")
             constants.write_text('TOOL_VERSION = "1.0.16-0caramos1"\n', encoding="utf-8")
 
@@ -77,11 +141,63 @@ class PrepareReleaseTests(unittest.TestCase):
                 mock.patch.object(prepare_release, "ROOT", root),
                 mock.patch.object(prepare_release, "CONFIG", config),
                 mock.patch.object(prepare_release, "CHANGELOG", changelog),
+                mock.patch.object(prepare_release, "DESKTOP_CHANGELOG", desktop_changelog),
+                contextlib.redirect_stdout(io.StringIO()),
                 mock.patch.object(prepare_release, "RELEASE_METADATA", release_metadata),
                 mock.patch.object(prepare_release, "CONSTANTS", constants),
             ):
                 with self.assertRaisesRegex(RuntimeError, "release metadata is not stamped"):
                     prepare_release.prepare("1.0.17", check=True)
+
+    def test_stamps_caramos_desktop_changelog(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            write_release_tree(root)
+            desktop_changelog = root / "packages/caramos-desktop/debian/changelog"
+
+            with patch_release_paths(root):
+                prepare_release.prepare("1.7.0", check=False, timestamp="Sun, 20 Dec 2026 10:00:00 +0700")
+                prepare_release.prepare("1.7.0", check=True)
+
+            lines = desktop_changelog.read_text(encoding="utf-8").splitlines()
+            self.assertEqual("caramos-desktop (1.7.0-0caramos1) noble; urgency=medium", lines[0])
+            self.assertEqual("  * Release CaramOS 1.7.0.", lines[2])
+            self.assertEqual(
+                " -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 20 Dec 2026 10:00:00 +0700",
+                lines[4],
+            )
+            self.assertEqual("caramos-desktop (1.6.0-0caramos1) noble; urgency=medium", lines[6])
+
+    def test_check_names_unstamped_desktop_changelog(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            write_release_tree(root)
+            desktop_changelog = root / "packages/caramos-desktop/debian/changelog"
+
+            with patch_release_paths(root):
+                prepare_release.prepare("1.7.0", check=False)
+                desktop_changelog.write_text(VERSION_FILES["packages/caramos-desktop/debian/changelog"], encoding="utf-8")
+                with self.assertRaises(RuntimeError) as raised:
+                    prepare_release.prepare("1.7.0", check=True)
+
+            message = str(raised.exception)
+            self.assertIn("packages/caramos-desktop/debian/changelog", message)
+            self.assertNotIn("packages/caramos-ota/debian/changelog", message)
+            self.assertNotIn("scripts/config.sh", message)
+
+    def test_touches_only_version_files(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            write_release_tree(root)
+            before = snapshot(root)
+
+            with patch_release_paths(root):
+                prepare_release.prepare("1.7.0", check=False)
+
+            after = snapshot(root)
+            self.assertEqual(set(before), set(after))
+            changed = {path for path in after if after[path] != before[path]}
+            self.assertEqual(set(VERSION_FILES), changed)
 
 
 if __name__ == "__main__":

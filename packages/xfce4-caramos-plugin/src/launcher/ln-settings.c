@@ -19,7 +19,8 @@
 const char *const ln_settings_names[] = { "view", "columns", "icon-size", "place", "size", "show-recent", "groups",
                                           "opacity", "select", "border", "select-color", "font", "layout",
                                           "pad-columns", "pad-rows", "pad-background", "group-icons",
-                                          "start-group", "power-buttons", "frame", "frame-colors", NULL };
+                                          "start-group", "power-buttons", "frame", "frame-colors", "pin-rows",
+                                          "recommended", "pins", NULL };
 
 void
 ln_settings_init (LnSettings *s)
@@ -45,6 +46,9 @@ ln_settings_init (LnSettings *s)
   s->power_buttons = FALSE;
   s->square = FALSE;
   memset (s->frame_colors, 0, sizeof s->frame_colors);
+  s->pin_rows = LN_SETTINGS_PIN_ROWS_DEFAULT;
+  s->recommended = LN_SETTINGS_RECOMMENDED_DEFAULT;
+  memset (s->pins, 0, sizeof s->pins);
 }
 
 /* "#rrggbb" (either case), as CaramOS Looks writes it. */
@@ -79,6 +83,19 @@ is_path (const char *text)
     return FALSE;
   for (const char *c = text; *c != '\0'; c++)
     if ((guchar) *c < 0x20 || *c == 0x7f)
+      return FALSE;
+  return TRUE;
+}
+
+/* Desktop ids, comma separated, alternatives split by '|' (pins, launcher-5): letters, digits and "._-,|" only, short
+ * enough. */
+static gboolean
+is_pins (const char *text)
+{
+  if (text == NULL || text[0] == '\0' || strlen (text) >= LN_SETTINGS_PATH_MAX)
+    return FALSE;
+  for (const char *c = text; *c != '\0'; c++)
+    if (!g_ascii_isalnum (*c) && strchr ("._-,|", *c) == NULL)
       return FALSE;
   return TRUE;
 }
@@ -121,7 +138,7 @@ ln_settings_set (LnSettings *s, const char *name, const GValue *value)
   static const char *const groups[] = { "folders", "sidebar", "flat", NULL };
   static const char *const selects[] = { "fill", "outline", NULL };
   static const char *const borders[] = { "hairline", "none", "accent", NULL };
-  static const char *const modes[] = { "panel", "launchpad", NULL };
+  static const char *const modes[] = { "panel", "launchpad", "win11", NULL };
   static const char *const starts[] = { "recent", "all", NULL };
   LnSettings before = *s;
 
@@ -209,6 +226,26 @@ ln_settings_set (LnSettings *s, const char *name, const GValue *value)
       for (int i = 0; good && i < 7; i++)
         g_strlcpy (s->frame_colors[i], parts[i], sizeof s->frame_colors[i]);
     }
+  else if (g_strcmp0 (name, "pin-rows") == 0)
+    {
+      gint64 n = number (value, LN_SETTINGS_PIN_ROWS_DEFAULT);
+
+      s->pin_rows = n >= 1 && n <= 3 ? (guint) n : LN_SETTINGS_PIN_ROWS_DEFAULT;
+    }
+  else if (g_strcmp0 (name, "recommended") == 0)
+    {
+      gint64 n = number (value, LN_SETTINGS_RECOMMENDED_DEFAULT);
+
+      s->recommended = n == 0 || n == 2 || n == 4 || n == 6 ? (guint) n : LN_SETTINGS_RECOMMENDED_DEFAULT;
+    }
+  else if (g_strcmp0 (name, "pins") == 0)
+    {
+      const char *text = value != NULL && G_VALUE_HOLDS_STRING (value) ? g_value_get_string (value) : NULL;
+
+      memset (s->pins, 0, sizeof s->pins); /* whole: ln_settings_equal compares the bytes */
+      if (is_pins (text))
+        g_strlcpy (s->pins, text, sizeof s->pins);
+    }
   else
     return FALSE;
   return !ln_settings_equal (&before, s);
@@ -240,7 +277,8 @@ ln_settings_equal (const LnSettings *a, const LnSettings *b)
          && a->pad_columns == b->pad_columns && a->pad_rows == b->pad_rows
          && strcmp (a->pad_background, b->pad_background) == 0 && !a->group_icons == !b->group_icons
          && a->start_group == b->start_group && !a->power_buttons == !b->power_buttons && !a->square == !b->square
-         && memcmp (a->frame_colors, b->frame_colors, sizeof a->frame_colors) == 0;
+         && memcmp (a->frame_colors, b->frame_colors, sizeof a->frame_colors) == 0 && a->pin_rows == b->pin_rows
+         && a->recommended == b->recommended && memcmp (a->pins, b->pins, sizeof a->pins) == 0;
 }
 
 /* frame = square (launcher-4): the Hyprland look's panel, as caramos-looks draws it on Cinnamon (start-menu/launcher

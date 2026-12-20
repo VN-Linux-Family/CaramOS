@@ -62,6 +62,34 @@ class LauncherCssTests(unittest.TestCase):
             self.assertRegex(first, r"^[a-z]*\.caramos-ln-window(?![\w-])", selector)
 
 
+class WinStartCssTests(unittest.TestCase):
+    """The Windows 11 Start (launcher-5, ln-winstart.c): its two sheets touch only its window; winstart.css (above the
+    theme) holds no colour, so the colours CaramOS Looks writes in the theme win over winstart-colors.css (under it)."""
+
+    def test_every_selector_is_the_menus(self):
+        for name in ("winstart.css", "winstart-colors.css"):
+            found = selectors((ROOT / "data" / name).read_text(encoding="utf-8"))
+            self.assertTrue(found, name)
+            for selector in found:
+                first = re.split(r"\s*[\s>+~]\s*", selector)[0]
+                self.assertRegex(first, r"^[a-z]*\.caramos-ws-window(?![\w-])", selector)
+
+    def test_no_colour_above_the_theme(self):
+        css = re.sub(r"/\*.*?\*/", "", (ROOT / "data" / "winstart.css").read_text(encoding="utf-8"), flags=re.S)
+        for value in re.findall(r"(?:^|;|\{)\s*[\w-]*colou?r[\w-]*\s*:\s*([^;]+);", css):
+            self.assertEqual(value.strip(), "transparent", value)
+        self.assertNotRegex(css, r"#[0-9a-fA-F]{3,8}\b|rgba?\(")
+
+    def test_loaded_and_installed(self):
+        window = (ROOT / "src" / "launcher" / "ln-window.c").read_text(encoding="utf-8")
+        self.assertRegex(window, r'"winstart\.css", GTK_STYLE_PROVIDER_PRIORITY_USER \+ 1')
+        self.assertRegex(window, r'"winstart-colors\.css", GTK_STYLE_PROVIDER_PRIORITY_FALLBACK')
+        makefile = (ROOT / "src" / "Makefile").read_text(encoding="utf-8")
+        for name in ("winstart.css", "winstart-colors.css"):
+            self.assertIn(f"../data/{name} $(DESTDIR)$(DATADIR)/{name}", makefile)
+        self.assertIn("launcher-5", (ROOT / "data" / "features").read_text(encoding="utf-8").split())
+
+
 class LauncherButtonCssTests(unittest.TestCase):
     """The Start button's own CSS (ln-plugin.c) applies to the whole panel at the application's priority: it may only
     touch the launcher's button (and the words in it, launcher-2), and it must keep it round."""

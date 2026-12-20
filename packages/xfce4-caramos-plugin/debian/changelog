@@ -1,5 +1,16 @@
 xfce4-caramos-plugin (2.20.0) UNRELEASED; urgency=medium
 
+  * Launcher (launcher-5): layout = win11 opens the Windows 11 Start of
+    CaramOS Looks' "Start kiểu Windows 11", as Cinnamon draws it: a 640 px
+    card in the middle over the taskbar, search, "Đã ghim" (pins, pin-rows
+    1-3, six to a row, "Tất cả >" lists every app), "Đề xuất" (the recent
+    files, recommended 0/2/4/6, "Thêm >"), the user with its menu (account
+    settings, lock, sign out) and the power button with its menu (sleep,
+    shut down, restart). Search lists apps, App Center suggestions,
+    settings and files. Its sizes are winstart.css; its colours come from
+    the theme CaramOS Looks writes, winstart-colors.css under it. Before,
+    Xfce only had a grid of apps in the launcher (owner 20/12: "Xfce PHẢI
+    GIỐNG CINNAMON").
   * Control Center: with CaramOS Looks installed, the Taskbar tile's place
     opens CaramOS Looks and names the look in use, as on Cinnamon; its
     looks lay the taskbar out themselves, so the tile only said

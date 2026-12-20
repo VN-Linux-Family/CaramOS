@@ -39,3 +39,6 @@ make -C packages/caramos-desktop clean
 (`tests/harness.py`), checks under strace that dpkg writes nothing outside it, and lints the maintainer scripts:
 every path in them goes through `$DPKG_ROOT` (`tests/dpkg_root_lint.py`). It needs `debhelper`, `fakeroot` and
 `strace`. The PR check `desktop-scripts` runs it on every pull request.
+
+dpkg always reads the host's `/etc/dpkg/dpkg.cfg.d/`, even with `--root`, so a host hook such as needrestart's runs
+during the fake-root install. The strace check sets apart the processes of those hooks, and only those.

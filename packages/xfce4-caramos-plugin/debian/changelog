@@ -20,9 +20,11 @@ xfce4-caramos-plugin (2.20.0) UNRELEASED; urgency=medium
     (CaramOS Looks' "Độ trong suốt" is how much of the picture shows).
     The windows and the desktop's icons behind it never show through:
     at opacity 100 (the default, the other looks' Start menus) or with
-    no blurred picture (the release set's blur/ copy, <name>-blur.jpg,
-    or the one CaramOS Looks makes when it puts the picture on the
-    desktop) the bubble is solid; it was 98 % over the desktop.
+    no blurred picture the bubble is solid; it was 98 % over the
+    desktop. The picture is the copy CaramOS Looks makes when it puts the
+    wallpaper on the desktop, blurred a little (owner 20/12, "Mờ vừa":
+    the wallpaper's shapes show through); else Launchpad's (the release
+    set's blur/ copy, <name>-blur.jpg), blurred 36 px.
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 20 Dec 2026 10:00:00 +0700
 

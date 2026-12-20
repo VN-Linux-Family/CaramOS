@@ -17,6 +17,7 @@
 #include <string.h>
 
 #include "ln-appcenter.h"
+#include "ln-files.h"
 #include "ln-i18n.h"
 #include "ln-winstart.h"
 
@@ -76,6 +77,8 @@ struct _LnWinStart
   int selected;
   char *preedit;
   guint search_id;
+  LnFiles *files;      /* the files of the home folder for the search (ln-files.h) */
+  GPtrArray *recent;   /* LnFile: the recent files, read at the first search of an opening, not at each key */
 
   gboolean open;
   gboolean grabbed;
@@ -698,6 +701,17 @@ file_row (LnWinStart *ws, GtkWidget *list, GtkRecentInfo *info)
   g_object_set_data_full (G_OBJECT (row), "ln-uri", g_strdup (gtk_recent_info_get_uri (info)), g_free);
 }
 
+/* A file found, or a recent file that matches, in the search: its type's icon, its name, when it changed. */
+static void
+found_row (LnWinStart *ws, GtkWidget *list, LnFile *file)
+{
+  g_autoptr (GIcon) gicon = ln_file_icon (file);
+  g_autofree char *ago = ln_winstart_ago (file->modified, g_get_real_time () / G_USEC_PER_SEC);
+  GtkWidget *row = row_new (ws, list, gicon_new (gicon, "text-x-generic", 24), file->name, ago);
+
+  g_object_set_data_full (G_OBJECT (row), "ln-uri", g_strdup (file->uri), g_free);
+}
+
 /* "All": every app in the menu's groups, CaramOS's first, under their names. */
 static void
 go_all (LnWinStart *ws)
@@ -738,31 +752,38 @@ go_more (LnWinStart *ws)
   gtk_widget_show_all (ws->body);
 }
 
-/* Every word of QUERY (folded) is in TEXT's folded form. */
-static gboolean
-matches (const char *const *words, const char *text)
+/* The recent files as LnFile, read once an opening (each one's exists() reads the disk). */
+static GPtrArray *
+recent_items (LnWinStart *ws)
 {
-  g_autofree char *hay = ln_fold (text);
+  if (ws->recent == NULL)
+    {
+      GList *recent = recent_files (60);
 
-  for (guint i = 0; words[i] != NULL; i++)
-    if (words[i][0] != '\0' && strstr (hay, words[i]) == NULL)
-      return FALSE;
-  return TRUE;
+      ws->recent = g_ptr_array_new_with_free_func ((GDestroyNotify) ln_file_unref);
+      for (GList *l = recent; l != NULL; l = l->next)
+        g_ptr_array_add (ws->recent,
+                         ln_file_new (gtk_recent_info_get_uri (l->data), gtk_recent_info_get_display_name (l->data),
+                                      gtk_recent_info_get_mime_type (l->data), gtk_recent_info_get_modified (l->data)));
+      g_list_free_full (recent, (GDestroyNotify) gtk_recent_info_unref);
+    }
+  return ws->recent;
 }
 
-/* Typing: apps as the launcher finds them, then up to three to get from the App Center, settings, recent files. */
+/* Typing: apps as the launcher finds them, then up to three to get from the App Center, settings, files: the recent
+ * ones that match at once, then those of the home folder (ln-files.h) once typing pauses. SELECT: the row chosen. */
 static void
-go_search (LnWinStart *ws, const char *query)
+go_search (LnWinStart *ws, const char *query, int select)
 {
   g_autoptr (GPtrArray) found = ln_model_search (ws->model, query);
   g_autoptr (GPtrArray) suggested = NULL;
-  g_autofree char *folded = ln_fold (query);
-  g_auto (GStrv) words = g_strsplit (folded, " ", -1);
+  g_auto (GStrv) words = ln_files_words (query);
+  g_autoptr (GPtrArray) matching = g_ptr_array_new ();
+  g_autoptr (GPtrArray) files = NULL;
+  GPtrArray *recent = recent_items (ws);
   gboolean strong = FALSE;
   GPtrArray *apps = g_ptr_array_new (), *settings = g_ptr_array_new ();
-  GList *files = NULL, *recent;
   GtkWidget *list;
-  guint nfiles = 0;
 
   ws->view = VIEW_SEARCH;
   clear_body (ws);
@@ -778,17 +799,14 @@ go_search (LnWinStart *ws, const char *query)
       else if (!app->settings && apps->len < LN_WS_SEARCH_APPS)
         g_ptr_array_add (apps, app);
     }
-  recent = recent_files (60);
-  for (GList *l = recent; l != NULL; l = l->next)
-    if (nfiles < LN_WS_SEARCH_OTHER && matches ((const char *const *) words, gtk_recent_info_get_display_name (l->data)))
-      {
-        files = g_list_append (files, gtk_recent_info_ref (l->data));
-        nfiles++;
-      }
-  g_list_free_full (recent, (GDestroyNotify) gtk_recent_info_unref);
+  for (guint i = 0; i < recent->len; i++)
+    if (ln_files_matches ((const char *const *) words, ((LnFile *) recent->pdata[i])->folded))
+      g_ptr_array_add (matching, recent->pdata[i]);
+  ln_files_search (ws->files, query);
+  files = ln_files_merge (matching, ln_files_get_found (ws->files), LN_WS_SEARCH_OTHER);
 
   list = list_new (ws);
-  if (apps->len == 0 && suggested->len == 0 && settings->len == 0 && files == NULL)
+  if (apps->len == 0 && suggested->len == 0 && settings->len == 0 && files->len == 0)
     gtk_box_pack_start (GTK_BOX (list), empty_new (_("No results.")), FALSE, FALSE, 0);
   if (apps->len > 0)
     group_title (ws, list, _("Apps"));
@@ -802,15 +820,14 @@ go_search (LnWinStart *ws, const char *query)
     group_title (ws, list, _("Settings"));
   for (guint i = 0; i < settings->len; i++)
     app_row (ws, list, settings->pdata[i]);
-  if (files != NULL)
+  if (files->len > 0)
     group_title (ws, list, _("Files"));
-  for (GList *l = files; l != NULL; l = l->next)
-    file_row (ws, list, l->data);
-  g_list_free_full (files, (GDestroyNotify) gtk_recent_info_unref);
+  for (guint i = 0; i < files->len; i++)
+    found_row (ws, list, files->pdata[i]);
   g_ptr_array_unref (apps);
   g_ptr_array_unref (settings);
   gtk_widget_show_all (ws->body);
-  select_row (ws, 0);
+  select_row (ws, MIN (select, (int) ws->rows->len - 1));
 }
 
 /* ---- search, with Vietnamese typing ---- */
@@ -841,9 +858,13 @@ ln_winstart_flush_search (LnWinStart *ws)
     return;
   close_flyout (ws);
   if (query[0] != '\0')
-    go_search (ws, query);
-  else if (ws->view == VIEW_SEARCH)
-    go_home (ws);
+    go_search (ws, query, 0);
+  else
+    {
+      ln_files_stop (ws->files);
+      if (ws->view == VIEW_SEARCH)
+        go_home (ws);
+    }
 }
 
 static gboolean
@@ -899,8 +920,24 @@ clear_search (LnWinStart *ws)
   g_signal_handlers_unblock_by_func (ws->entry, on_changed, ws);
   update_hint (ws);
   g_clear_handle_id (&ws->search_id, g_source_remove);
+  ln_files_stop (ws->files);
   if (ws->view == VIEW_SEARCH)
     go_home (ws);
+}
+
+/* Files found for the search shown: its "Tệp" group drawn again, the chosen row kept (files come last). */
+static void
+on_files_found (GPtrArray *items, gboolean done, gpointer data)
+{
+  LnWinStart *ws = data;
+  g_autofree char *query = NULL;
+
+  if (!ws->open || ws->view != VIEW_SEARCH)
+    return;
+  query = query_now (ws);
+  if (!ln_files_is_for (ws->files, query))
+    return;
+  go_search (ws, query, MAX (ws->selected, 0));
 }
 
 /* ---- the account and power menus ---- */
@@ -1544,6 +1581,8 @@ ln_winstart_show (LnWinStart *ws, const GdkRectangle *monitor, const GdkRectangl
 void
 ln_winstart_hide (LnWinStart *ws)
 {
+  ln_files_stop (ws->files);
+  g_clear_pointer (&ws->recent, g_ptr_array_unref);
   if (!ws->open)
     return;
   ws->open = FALSE;
@@ -1604,6 +1643,7 @@ ln_winstart_new (void (*launch) (const LnApp *app, gpointer data), void (*open_c
   ws->header_buttons = g_ptr_array_new ();
   ws->fly_items = g_ptr_array_new ();
   ws->fit = g_ptr_array_new ();
+  ws->files = ln_files_new (on_files_found, ws);
   ln_settings_init (&ws->settings);
 
   ws->window = gtk_window_new (GTK_WINDOW_POPUP);
@@ -1675,6 +1715,8 @@ ln_winstart_free (LnWinStart *ws)
   g_ptr_array_unref (ws->fly_items);
   g_ptr_array_unref (ws->fit);
   ln_model_unref (ws->model);
+  ln_files_free (ws->files);
+  g_clear_pointer (&ws->recent, g_ptr_array_unref);
   g_free (ws->preedit);
   g_free (ws);
 }

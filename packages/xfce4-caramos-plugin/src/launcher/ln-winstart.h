@@ -11,7 +11,7 @@
  * middle of the screen, above the bar. A search box across the top; "Pinned" (6 columns, pin-rows rows) with "All >"
  * and "Recommended" (recent files, 2 columns, recommended of them) with "More >"; the user and the power button along
  * the bottom, each opening a small menu. "All" lists every app in the menu's groups, "More" more recent files, and
- * typing searches apps, the App Center, settings and recent files.
+ * typing searches apps, the App Center, settings and files (the recent ones, then the home folder's: ln-files.h).
  *
  * Its colours and sizes are CaramOS Looks' (start-menu/win11 xfce.css, in the theme): the plugin's own rules
  * (winstart.css) sit at the fallback priority, under the theme.

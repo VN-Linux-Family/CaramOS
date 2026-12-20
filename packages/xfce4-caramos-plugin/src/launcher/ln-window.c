@@ -19,6 +19,7 @@
 #include <string.h>
 
 #include "ln-appcenter.h"
+#include "ln-files.h"
 #include "ln-i18n.h"
 #include "ln-pad.h"
 #include "ln-winstart.h"
@@ -66,6 +67,10 @@ struct _LnWindow
   GtkWidget *empty;
   GtkWidget *suggest_title; /* "Cài thêm từ App Center" and the apps to get from it (ln-appcenter.h) */
   GtkWidget *suggest_grid;
+  GtkWidget *files_title; /* "Tệp": the files of the home folder that match (ln-files.h), once typing pauses */
+  GtkWidget *files_grid;
+  GPtrArray *file_tiles;  /* their tiles, a reference each */
+  LnFiles *files;
 
   /* CaramOS Looks' settings (ln-settings.h) and the cells they give. */
   LnSettings settings;
@@ -825,6 +830,51 @@ set_view_folder (LnWindow *w, LnFolder *folder)
   scroll_top (w);
 }
 
+/* The files found (ln-files.h) under "Tệp", after the apps: as many to a row as the apps. */
+static void
+fill_files (LnWindow *w)
+{
+  GPtrArray *found = ln_files_get_found (w->files);
+  g_autoptr (GPtrArray) tiles = g_ptr_array_new ();
+
+  clear_container (w->files_grid);
+  g_ptr_array_set_size (w->file_tiles, 0);
+  for (guint i = 0; i < found->len; i++)
+    {
+      LnFile *file = found->pdata[i];
+      GtkWidget *icon = NULL, *tile;
+
+      if (w->layout.icon > 0)
+        {
+          g_autoptr (GIcon) gicon = ln_file_icon (file);
+
+          icon = styled (gtk_image_new_from_gicon (gicon, GTK_ICON_SIZE_DIALOG), "caramos-ln-icon");
+          gtk_image_set_pixel_size (GTK_IMAGE (icon), w->layout.icon);
+        }
+      tile = tile_new (w, icon, file->name);
+      set_class (tile, "caramos-ln-file", TRUE);
+      gtk_widget_set_tooltip_text (tile, file->name);
+      g_object_set_data_full (G_OBJECT (tile), "ln-uri", g_strdup (file->uri), g_free);
+      g_ptr_array_add (w->file_tiles, tile);
+      g_ptr_array_add (tiles, tile);
+    }
+  fill_grid (w, w->files_grid, tiles);
+  gtk_widget_set_visible (w->files_title, found->len > 0);
+  gtk_widget_set_visible (w->files_grid, found->len > 0);
+}
+
+/* The search view's tiles in keyboard order: the apps, the App Center's, the files. */
+static void
+search_rows (LnWindow *w)
+{
+  g_ptr_array_set_size (w->rows, 0);
+  rows_from (w, w->search_grid, 0);
+  rows_from (w, w->suggest_grid, 1);
+  rows_from (w, w->files_grid, 2);
+  for (guint i = 0; i < w->rows->len; i++)
+    set_class (w->rows->pdata[i], "selected", FALSE);
+}
+
 static void
 set_view_search (LnWindow *w, const char *query)
 {
@@ -843,8 +893,11 @@ set_view_search (LnWindow *w, const char *query)
   for (guint i = 0; i < suggested->len; i++)
     g_ptr_array_add (suggest_tiles, cached_tile (w, w->app_tiles, suggested->pdata[i]));
   fill_grid (w, w->suggest_grid, suggest_tiles);
+  /* The files of the home folder: those found for this query already, else none until typing pauses. */
+  ln_files_search (w->files, query);
+  fill_files (w);
   w->groups_shown = GROUP_NONE; /* it may have taken some of their tiles */
-  gtk_widget_set_visible (w->empty, found->len == 0);
+  gtk_widget_set_visible (w->empty, found->len == 0 && w->file_tiles->len == 0);
   gtk_widget_set_visible (w->search_grid, found->len > 0);
   gtk_widget_set_visible (w->suggest_title, suggested->len > 0);
   gtk_widget_set_visible (w->suggest_grid, suggested->len > 0);
@@ -852,15 +905,40 @@ set_view_search (LnWindow *w, const char *query)
   /* A search is one list of every app that matches, whatever the groups: no group of the sidebar is chosen. */
   for (guint i = 0; i < w->sidebar_buttons->len; i++)
     set_class (w->sidebar_buttons->pdata[i], "selected", FALSE);
-  g_ptr_array_set_size (w->rows, 0);
   w->selected = -1;
-  rows_from (w, w->search_grid, 0);
-  rows_from (w, w->suggest_grid, 1);
-  for (guint i = 0; i < w->rows->len; i++)
-    set_class (w->rows->pdata[i], "selected", FALSE);
+  search_rows (w);
   show_only (w, w->search);
   scroll_top (w);
   select_tile (w, 0);
+}
+
+/* Files found for the search shown: the "Tệp" section added or refreshed, the apps and the choice as they are. Not
+ * for another query (the walk of an old one never reports: ln-files.h). */
+static char *query_now (LnWindow *w);
+
+static void
+on_files_found (GPtrArray *items, gboolean done, gpointer data)
+{
+  LnWindow *w = data;
+  g_autofree char *query = NULL;
+  int chosen = w->selected;
+  gboolean had_rows = w->rows->len > 0;
+
+  if (w->view != LN_VIEW_SEARCH)
+    return;
+  query = query_now (w);
+  if (!ln_files_is_for (w->files, query))
+    return;
+  fill_files (w);
+  gtk_widget_set_visible (w->empty, !gtk_widget_get_visible (w->search_grid) && w->file_tiles->len == 0);
+  search_rows (w);
+  /* The apps keep their places (the files come after them), so the choice stays where it was; the first tile when
+   * there was none to choose. */
+  w->selected = -1;
+  if (chosen >= 0 && w->rows->len > 0)
+    select_tile (w, MIN (chosen, (int) w->rows->len - 1));
+  else if (!had_rows)
+    select_tile (w, 0);
 }
 
 /* ---- search, with Vietnamese typing ---- */
@@ -886,8 +964,12 @@ ln_window_flush_search (LnWindow *w)
   query = query_now (w);
   if (query[0] != '\0')
     set_view_search (w, query);
-  else if (w->view == LN_VIEW_SEARCH)
-    set_view_home (w);
+  else
+    {
+      ln_files_stop (w->files);
+      if (w->view == LN_VIEW_SEARCH)
+        set_view_home (w);
+    }
 }
 
 static gboolean
@@ -1020,11 +1102,19 @@ activate (LnWindow *w, GtkWidget *tile)
 {
   LnApp *app = g_object_get_data (G_OBJECT (tile), "ln-app");
   LnFolder *folder = g_object_get_data (G_OBJECT (tile), "ln-folder");
+  const char *uri = g_object_get_data (G_OBJECT (tile), "ln-uri");
 
   if (folder != NULL)
     set_view_folder (w, folder);
   else if (app != NULL)
     launch (w, app);
+  else if (uri != NULL)
+    {
+      g_autofree char *keep = g_strdup (uri);
+
+      ln_window_hide (w);
+      ln_files_open (w->window, keep);
+    }
 }
 
 static void
@@ -1633,6 +1723,7 @@ ln_window_hide (LnWindow *w)
 {
   ln_pad_hide (w->pad);
   ln_winstart_hide (w->ws);
+  ln_files_stop (w->files);
   if (!w->open)
     return;
   w->open = FALSE;
@@ -1810,10 +1901,21 @@ ln_window_new (void)
   gtk_widget_set_no_show_all (w->suggest_title, TRUE);
   w->suggest_grid = grid_new ();
   gtk_widget_set_no_show_all (w->suggest_grid, TRUE);
+  /* Then the files of the home folder (ln-files.h), once typing pauses. */
+  w->files_title = styled (gtk_label_new (_("Files")), "caramos-ln-title");
+  gtk_label_set_xalign (GTK_LABEL (w->files_title), 0);
+  gtk_widget_set_halign (w->files_title, GTK_ALIGN_START);
+  gtk_widget_set_no_show_all (w->files_title, TRUE);
+  w->files_grid = grid_new ();
+  gtk_widget_set_no_show_all (w->files_grid, TRUE);
+  w->file_tiles = g_ptr_array_new_with_free_func (g_object_unref);
+  w->files = ln_files_new (on_files_found, w);
   gtk_box_pack_start (GTK_BOX (w->search), w->search_grid, FALSE, FALSE, 0);
   gtk_box_pack_start (GTK_BOX (w->search), w->empty, FALSE, FALSE, 0);
   gtk_box_pack_start (GTK_BOX (w->search), w->suggest_title, FALSE, FALSE, 0);
   gtk_box_pack_start (GTK_BOX (w->search), w->suggest_grid, FALSE, FALSE, 0);
+  gtk_box_pack_start (GTK_BOX (w->search), w->files_title, FALSE, FALSE, 0);
+  gtk_box_pack_start (GTK_BOX (w->search), w->files_grid, FALSE, FALSE, 0);
 
   gtk_box_pack_start (GTK_BOX (w->body), w->home, FALSE, FALSE, 0);
   gtk_box_pack_start (GTK_BOX (w->body), w->folder, FALSE, FALSE, 0);
@@ -1848,6 +1950,7 @@ ln_window_free (LnWindow *w)
   stop_anim (w);
   ln_pad_free (w->pad);
   ln_winstart_free (w->ws);
+  ln_files_free (w->files);
   g_clear_handle_id (&w->search_id, g_source_remove);
   g_clear_handle_id (&w->grab_retry, g_source_remove);
   g_clear_handle_id (&w->warm_id, g_source_remove);
@@ -1860,6 +1963,7 @@ ln_window_free (LnWindow *w)
   if (w->folder_tiles != NULL)
     g_ptr_array_unref (w->folder_tiles);
   g_ptr_array_unref (w->rows);
+  g_ptr_array_unref (w->file_tiles);
   g_ptr_array_unref (w->group_tiles);
   g_ptr_array_unref (w->group_grids);
   g_ptr_array_unref (w->sidebar_buttons);
@@ -1933,6 +2037,8 @@ rebuild (LnWindow *w)
   clear_container (w->folder_apps);
   clear_container (w->search_grid);
   clear_container (w->suggest_grid);
+  clear_container (w->files_grid);
+  g_ptr_array_set_size (w->file_tiles, 0);
   clear_groups (w);
   clear_container (w->sidebar);
   g_hash_table_remove_all (w->app_tiles);

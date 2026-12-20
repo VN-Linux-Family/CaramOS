@@ -263,6 +263,14 @@ MAC_NEMO = {("org.nemo.window-state", "start-with-status-bar"): "false",
             ("org.nemo.preferences", "show-edit-icon-toolbar"): "false"}
 
 
+# Nemo under every look (CaramOS's own look gives the account's own back, apply.GS): no menu bar (without the
+# warning, every open Nemo window pops up "the main menu is now hidden" when it goes) and the places in the side
+# pane. Xfce sets the same (xfce.apply): round 3 (20/12) found Nemo there with its menu bar and the folder tree.
+NEMO_LOOK = (("org.nemo.preferences", "disable-menu-warning", "true"),
+             ("org.nemo.window-state", "start-with-menu-bar", "false"),
+             ("org.nemo.window-state", "side-pane-view", "places"))
+
+
 def caramos(orig):
     return {
         "panels-enabled": ["1:0:bottom"],
@@ -1044,7 +1052,8 @@ CC_QUICK = [
     ("            `caramos-cc-simple-tile${active ? ' caramos-cc-tile-active' : ''}${loading ? ' caramos-cc-loading' : ''}${tile.enabled === false ? ' caramos-cc-disabled' : ''}`\n        );\n",
      "            `caramos-cc-simple-tile${active ? ' caramos-cc-tile-active' : ''}${loading ? ' caramos-cc-loading' : ''}${tile.enabled === false ? ' caramos-cc-disabled' : ''}`\n        );\n"
      "        tile.tile.set_style(active && this._customAccentClass ? `background-color: ${this._customAccentColor()};` : null);\n"),
-    # ... and the tiles already on when the menu was built, each time it opens.
+    # ... and the tiles already on when the menu was built, each time it opens. The sliders' round end too
+    # (quick/style.css has it for the Control Center's own colours): inline, the only style that beats the theme.
     ("    _applyAccentClass(actor) {\n",
      "    _caramosPaintTiles() {\n"
      "        if (!this.menu) return;\n"
@@ -1053,6 +1062,9 @@ CC_QUICK = [
      "            if (actor.has_style_class_name && (actor.has_style_class_name('caramos-cc-split-tile') ||\n"
      "                                               actor.has_style_class_name('caramos-cc-simple-tile'))) {\n"
      "                actor.set_style(color && actor.has_style_class_name('caramos-cc-tile-active') ? `background-color: ${color};` : null);\n"
+     "            }\n"
+     "            if (actor.has_style_class_name && actor.has_style_class_name('popup-slider-menu-item')) {\n"
+     "                actor.set_style(color ? `-slider-handle-radius: 14px; color: ${color}; -slider-active-background-color: ${color};` : null);\n"
      "            }\n"
      "            actor.get_children().forEach(walk);\n"
      "        };\n"
@@ -1184,6 +1196,8 @@ CC_STATUS_METHODS = r"""    // CaramOS Looks: the status icons on the bar ("Khay
             actor.hide();
             actor.connect('notify::visible', a => { if (a.visible) a.hide(); });
         };
+        // The clock alone in a bar's middle: no second time here, and no empty pill for it (engine "notime").
+        if (s.notime && this._caramosTime) off(this._caramosTime);
         const icons = s.icons || ['network', 'volume', 'vpn', 'mic'];
         if (!icons.includes('network')) off(this._panelNetworkIcon);
         if (!icons.includes('volume')) off(this._panelVolumeIcon);
@@ -1249,7 +1263,8 @@ CC_STATUS_METHODS = r"""    // CaramOS Looks: the status icons on the bar ("Khay
             chunk(w, name);
             return w;
         };
-        if (this._caramosTime) wrap([this._caramosTime], 'time');  // a box: the pill takes the bar's height
+        // a box: the pill takes the bar's height
+        if (this._caramosTime && this._caramosTime.visible) wrap([this._caramosTime], 'time');
         const volume = [this._panelVolumeIcon, ...(this._caramosVolume ? [this._caramosVolume] : [])];
         if (mode === 'each') {
             chunk(this._panelQuietIcon, 'quiet');
@@ -1345,11 +1360,24 @@ def cc_status(path):
     return json.loads(t[start:t.index(");\n", start)])
 
 
+# The Windows look's Control Center (control-center/win11): its style.css keys on the blue accent's class, which the
+# Control Center gives "theo chủ đề" only to a window theme with a colour word in its name. The look's theme
+# (caramos-fluent-*) has none: round 3 (20/12) found the Windows look's Control Center orange and in none of the
+# look's shapes on Cinnamon (Xfce's plugin had it blue). The copy names the look's theme blue, as Windows 11's.
+CC_WIN11_MARK = "    // CaramOS Looks: the Windows look's window theme is blue.\n"
+CC_WIN11 = [
+    ("    if ((active && active.style.name === 'CaramOS') || /^cinnamon-delight/i.test(gtk)) return 'orange';\n",
+     CC_WIN11_MARK + "    if (/^caramos-fluent-/i.test(gtk)) return 'blue';\n"
+     "    if ((active && active.style.name === 'CaramOS') || /^cinnamon-delight/i.test(gtk)) return 'orange';\n"),
+]
+
+
 def cc_kind(path):
-    """The kind of Control Center copy at `path` ("tahoe", "quick", or None for a copy that only leaves tiles out),
-    from what its patch wrote."""
+    """The kind of Control Center copy at `path` ("tahoe", "quick", "win11", or None for a copy that only leaves tiles
+    out), from what its patch wrote."""
     t = (path / "applet.js").read_text()
-    return "quick" if "this._caramosQuick();" in t else "tahoe" if "this._caramosTahoe();" in t else None
+    return "quick" if "this._caramosQuick();" in t else "tahoe" if "this._caramosTahoe();" in t else \
+        "win11" if CC_WIN11_MARK in t else None
 
 
 def cc_tiles(path):
@@ -1376,7 +1404,8 @@ def cc_copy(kind, hidden=(), status=None):
     copy_in(CC_SYS, CC_USER)
     f = CC_USER / "applet.js"
     t = f.read_text()
-    patches = CC_KEEP_CLASSES + (CC_QUICK if kind == "quick" else CC_APPLET if kind == "tahoe" else [])
+    patches = CC_KEEP_CLASSES + (CC_QUICK if kind == "quick" else CC_APPLET if kind == "tahoe" else
+                                 CC_WIN11 if kind == "win11" else [])
     if hidden:
         call = CC_TILES_MARK + json.dumps(list(hidden)) + ");\n"
         patches = patches + [("        this._container = container;\n", "        this._container = container;\n" + call),
@@ -1437,8 +1466,12 @@ CAL_APPLET = [
             // On a bar down the side the lunar day goes under the date, without "âm": in one line it was wider than
             // the bar, cut at both ends ("8/12 10/1…", owner's machine, 18/12).
             let vertical = this.orientation == St.Side.LEFT || this.orientation == St.Side.RIGHT;
-            this._applet_label.clutter_text.set_markup(
-                `${GLib.markup_escape_text(label_string, -1)}${vertical ? '\\n' : '  '}<span ${mark}>${l.day}/${l.month}${vi && !vertical ? ' âm' : ''}</span>`);
+            let markup = `${GLib.markup_escape_text(label_string, -1)}${vertical ? '\\n' : '  '}<span ${mark}>${l.day}/${l.month}${vi && !vertical ? ' âm' : ''}</span>`;
+            // Twice: the first, right after set_applet_label changed the words, draws them without the span's alpha
+            // or colour (Cinnamon 6.6, VM 20/12: the lunar date as dark as the date every minute, mùng 1 and rằm not
+            // orange); the same markup again keeps them.
+            this._applet_label.clutter_text.set_markup(markup);
+            this._applet_label.clutter_text.set_markup(markup);
         }
 """),
     ("        this._calendar.setDate(new Date(), true);\n",
@@ -2800,10 +2833,8 @@ def apply(look):
             subprocess.run(cmd, check=False)
         set_clock_gs({})
     else:
-        # Without it, every open Nemo window pops up "the main menu is now hidden" when the menu bar goes.
-        gset("org.nemo.preferences", "disable-menu-warning", "true")
-        gset("org.nemo.window-state", "start-with-menu-bar", "false")
-        gset("org.nemo.window-state", "side-pane-view", "places")
+        for schema, key, value in NEMO_LOOK:
+            gset(schema, key, value)
         gset("org.x.apps.portal", "color-scheme", look["scheme"])
         gset("org.gnome.desktop.interface", "color-scheme", look["scheme"])
         if look.get("keep-bg"):  # changed by hand (engine.by_hand)

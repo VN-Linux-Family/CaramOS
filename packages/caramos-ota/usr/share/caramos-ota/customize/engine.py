@@ -465,6 +465,26 @@ NONE = "none"
 PILL = "pill"
 
 
+def css_rgba(colour):
+    """(r, g, b, a) of "#rrggbb", "rgb(…)" or "rgba(…)"."""
+    c = colour.strip()
+    if c.startswith("#"):
+        return (*(int(c[i:i + 2], 16) for i in (1, 3, 5)), 1.0)
+    parts = [float(p) for p in c[c.index("(") + 1:c.rindex(")")].split(",")]
+    return (*parts[:3], parts[3] if len(parts) > 3 else 1.0)
+
+
+def over_colour(top, under):
+    """rgba() of a colour laid over another, as the screen shows them: Xfce's panel draws the bar's line beside the
+    bar, over the wallpaper, where Cinnamon lays it over the bar (taskbar/blocks/gtk.css)."""
+    (r1, g1, b1, a1), (r2, g2, b2, a2) = css_rgba(top), css_rgba(under)
+    a = a1 + a2 * (1 - a1)
+    if not a:
+        return "rgba(0, 0, 0, 0)"
+    r, g, b = (round((c1 * a1 + c2 * a2 * (1 - a1)) / a) for c1, c2 in ((r1, r2), (g1, g2), (b1, b2)))
+    return f"rgba({r}, {g}, {b}, {round(a, 3):g})"
+
+
 def light_colour(hexcolour):
     """Whether dark text reads on a colour: its relative luminance (sRGB) is 0.18 or more."""
     def lin(c):
@@ -690,7 +710,7 @@ def resolve(mods, chosen, variant):
 
 class Expr:
     # auto(option, fallback): a colour option's value, or the fallback while it is "auto".
-    FUNCS = {"min": min, "max": max, "round": round, "int": int, "light": light_colour,
+    FUNCS = {"min": min, "max": max, "round": round, "int": int, "light": light_colour, "over": over_colour,
              "auto": lambda value, fallback: fallback if value == AUTO else value}
 
     def __init__(self, env):
@@ -1092,6 +1112,49 @@ def xfce_dock_marks(mods, sel, variant, panels):
     return out
 
 
+# The marks under running apps in Cinnamon's drawings (blocks/h-f.svg.in, h-r.svg.in): (width, height, shape) of the
+# app in use's and of the others'.
+XFCE_APP_MARKS = {
+    "pill": ((16, 3, '<rect width="16" height="3" rx="1.5" fill="{c}"/>'),
+             (6, 3, '<rect width="6" height="3" rx="1.5" fill="{c}"/>')),
+    "dot": ((5, 5, '<circle cx="2.5" cy="2.5" r="2.5" fill="{c}"/>'),) * 2,
+    "arrow": ((8, 4, '<path d="M0 4 L4 0 L8 4 Z" fill="{c}"/>'),) * 2,
+}
+
+
+def xfce_css_marks(mods, given, variant, panels):
+    """Cinnamon's marks under running apps for the bar's, the shelf's and the Dock's CSS on Xfce (acceptance B26):
+    {"MARK_ACTIVE", "MARK_OPEN": the app in use's drawing, the others'; "MARK_ACTIVE_W", "MARK_OPEN_W", "MARK_H"};
+    None for a taskbar not at the bottom, drawn as none of them, or without marks. docklike's own are off then
+    (xfce_look), the strip's too (xfce_strip_css): QA 20/12, both off Cinnamon's in size and place."""
+    tm = mods["taskbar"].get(given.get("taskbar", {}).get("use"), {})
+    o = given.get("taskbar", {})
+    if "blocks" not in tm or o.get("position", "bottom") != "bottom" or o.get("apps_indicator") not in XFCE_APP_MARKS:
+        return None
+    sel = legacy_sel(mods, given, variant)
+    if sel["taskbar"]["use"] not in ("bar", "shelf", "dock") or sel["taskbar"].get("style", "shelf") != "shelf":
+        return None  # the shelf's "3 đảo" too: CaramOS's islands, docklike's marks
+    palette = mods["windows"][given["windows"]["use"]]["palette"][variant]
+    vars_ = by_variant(tm.get("vars", {}), variant)
+    lay = {m_["slot"]: lay for _s, m_, _o, lay in bars(mods, given)}.get("taskbar", {})
+    env = {**palette, **vars_, **blocks_env(o, lay, palette, vars_, variant)}
+    import hashlib
+    import wallimg
+    out = {}
+    for key, (w, h, shape), colour in zip(("MARK_ACTIVE", "MARK_OPEN"), XFCE_APP_MARKS[o["apps_indicator"]],
+                                          (env["MARKC"], env["APPS_INK"] if o["apps_indicator"] == "dot" else
+                                           env["SUBTEXT"])):
+        svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}">' + shape.format(c=colour)
+               + "</svg>")
+        f = wallimg.CACHE / f"mark-{hashlib.sha256(svg.encode()).hexdigest()[:12]}.svg"
+        if not f.is_file():
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(svg, encoding="utf-8")
+        # the CSS gives the size: GTK draws an SVG without one far larger
+        out[key], out[key + "_W"], out["MARK_H"] = str(f), w, h
+    return out
+
+
 def xfce_strip_start(made, where, picture, repeat):
     """Whisker's button on a strip (made: xfce_strips()'s): Whisker has no box of its own round its button, so the
     button paints the strip under the whole plugin. Its margins become a see-through border the strip is painted
@@ -1127,9 +1190,10 @@ def xfce_strip_start(made, where, picture, repeat):
 """
 
 
-def xfce_strip_css(mods, sel, variant, panels):
+def xfce_strip_css(mods, sel, variant, panels, strip_marks=True):
     """The theme layer's CSS that paints the strip under the plugins in a window of their own (XFCE_STRIP_UNDER), ""
-    without a strip."""
+    without a strip. strip_marks: the marks under running apps inside the strip (xfce_dock_marks), when the taskbar's
+    CSS does not draw them as Cinnamon's (xfce_css_marks)."""
     external = xfce_external(sel)
     parts = []
     for n, made in xfce_strips(mods, sel, variant, panels).items():
@@ -1148,7 +1212,7 @@ def xfce_strip_css(mods, sel, variant, panels):
                 continue
             parts.append(XFCE_STRIP_UNDER.format(name=external[i], picture=picture, repeat=repeat,
                                                  where=where or "left"))
-    marks = xfce_dock_marks(mods, sel, variant, panels)
+    marks = xfce_dock_marks(mods, sel, variant, panels) if strip_marks else None
     for key, cls in (("open", "open_group"), ("active", "active_group")):
         if marks and key in marks:
             parts.append(f"#docklike-plugin button.{cls} {{\n  background-image: url(\"file://{marks[key][0]}\");\n"
@@ -1164,9 +1228,40 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
     given, sel = sel, legacy_sel(mods, sel, variant)  # Xfce draws the taskbar in blocks as the nearest style before them
     theme = mods["windows"][sel["windows"]["use"]]
     palette, tset = theme["palette"][variant], theme["set"][variant]
-    panels = xfce_layout(mods, sel, pins, xfce_trays(mods, given))
+    panels = xfce_fitted(xfce_layout(mods, sel, pins, xfce_trays(mods, given)), sel, pins)
     strips = xfce_strips(mods, sel, variant, panels)
     parts = [XFCE_DESKTOP_LABELS.format(**XFCE_LABEL_COLOURS[labels or variant])]
+    # Cinnamon's bar (blocks_env), for what Xfce draws as it: the tiles behind the apps (and the Start button beside
+    # them), their corners, and the bar's line, already laid over the bar's colour (xfce4-panel draws it beside the
+    # bar, over the wallpaper: taskbar/blocks/gtk.css).
+    tm = mods["taskbar"].get(given.get("taskbar", {}).get("use"), {})
+    benv = blocks_env(given["taskbar"], {m_["slot"]: lay for _s, m_, _o, lay in bars(mods, given)}.get("taskbar", {}),
+                      palette, by_variant(tm.get("vars", {}), variant), variant) if "blocks" in tm else None
+    cinnamon_bar = {"APPS_R": 10, "START_WITH_APPS": False, "START_MID": False, "TILE_H": 33, "BAR_H": 48, "TILE_W": 32, "TILE_TOP": 8,
+                    "TILE_BOTTOM": 7, "BAR_LINE": None, "TRAY_R": 6, "TRAY_HOVER": palette["HOVER"],
+                    "APPS_HOVER": palette["HOVER"]}
+    if benv:
+        bl = 0 if benv["BLINE"] == "none" else 1  # Cinnamon's line is inside its bar, Xfce's above its plugins
+        # Xfce's panel of a joined bar is the bar and its "Cách mép màn hình" above and below (the shelf's and the
+        # Windows bar's height in their module.json): the tiles sit that much further from the panel's sides.
+        edge = int(given["taskbar"].get("float", 0)) if given["taskbar"].get("joined") else 0
+        # The lit part of Cinnamon's T px tile (blocks/h-h.svg): T - 6 px in its middle, round the icon in the middle
+        # of the tile (QA 20/12: the icon sat 6 px from its top and 1 from its bottom on Cinnamon, and 2.5 px above
+        # everything else on the bar on Xfce).
+        top = (benv["H"] - bl - benv["T"]) // 2 + bl + edge + 3
+        bar = Expr.rgba(benv["BAR"], benv["BALPHA"])
+        cinnamon_bar = {"APPS_R": benv["PLATE_R"], "START_WITH_APPS": benv["START_WITH_APPS"],
+                        "START_MID": benv["START_MID"], "TILE_H": benv["T"] - 6,
+                        "TRAY_R": benv["TRAY_R"], "TRAY_HOVER": benv["TRAY_HOVER"], "APPS_HOVER": benv["APPS_HOVER"],
+                        "BAR_H": benv["H"], "TILE_W": int(given["taskbar"]["apps_icon"]) + 8, "TILE_TOP": top,
+                        "TILE_BOTTOM": benv["H"] + 2 * edge - top - (benv["T"] - 6),
+                        "BAR_LINE": bar if not bl else over_colour(benv["BLINE"], bar)}
+    cinnamon_bar.update(island_geometry(mods, given, variant, panels) if benv else {})
+    cinnamon_bar.setdefault("ISLES", False)
+    # MARKS: the marks under running apps drawn by the bar's, the shelf's or the Dock's CSS as on Cinnamon
+    marks = xfce_css_marks(mods, given, variant, panels)
+    cinnamon_bar.update(MARKS=bool(marks), **(marks or {"MARK_ACTIVE": "", "MARK_OPEN": "", "MARK_ACTIVE_W": 16,
+                                                        "MARK_OPEN_W": 6, "MARK_H": 3}))
     for slot in SLOTS:
         m = mods[slot][sel[slot]["use"]]
         if "css" not in m.get("xfce", {}):
@@ -1176,6 +1271,19 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
         has = {f"HAS_{name.upper().replace('-', '_')}": pid in held for name, pid in XFCE_ITEMS.items()}
         # START_ICON: the icon size of the panel that holds the Start button (the Start button's "Cỡ" scales from it).
         has["START_ICON"] = next((p["icon"] for p in panels if XFCE_ITEMS["start"] in p["plugins"]), 0)
+        # START_SIZE: the size Cinnamon draws it at; Xfce draws it bigger (start-button/khe/xfce.css) in a place as big as
+        # START_ICON, and the patch round it is that much wider on Cinnamon.
+        has["START_SIZE"] = start_size(mods, given)
+        # TRAY_ICON: the tray's icon size on the panel that holds it (xfce.write_panels puts it in the systray's
+        # icon-size), for its buttons to be as wide as Cinnamon's patch round them.
+        has["TRAY_ICON"] = next((p.get("tray", 16) for p in panels if XFCE_ITEMS["tray"] in p["plugins"]), 16)
+        # APPS_SPACING: docklike puts its panel's size / 10 between two apps' buttons (Dock.cpp, gtk_box_set_spacing),
+        # where Cinnamon's buttons touch: the bars' xfce.css take it off each button, an app every icon + gap px.
+        has["APPS_SPACING"] = next((p["size"] // 10 for p in panels if XFCE_ITEMS["tasks"] in p["plugins"]), 4)
+        # TRASH_W: the width of "Thùng rác" (a launcher: xfce4-panel makes it a square as wide as its panel is high),
+        # that the dock's shelf is drawn on under (dock/xfce.css).
+        has["TRASH_W"] = next((p["size"] for p in panels if XFCE_TRASH in p["plugins"]), 0)
+        has.update(cinnamon_bar)
         # The window list of "Hiện tên cửa sổ" and its pins: GTK 3 matches the panel's plugins by their names only
         # (launcher-201), never by their kind. QUICK: the pins' selectors, each with a comma after it: every number a pin
         # can have, as refresh_layer() writes the CSS again from the apps installed then, the panel keeps its plugins.
@@ -1195,8 +1303,8 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
         env = {"VARIANT": variant, "ASSETS": str(drawn), "THEMEDIR": str(theme_dir(tset["theme"])),
                **has, **palette, **by_variant(m.get("vars", {}), variant), **derived(m, xfce_options(m, sel[slot], variant))}
         env.pop("use", None)
-        if slot == "start-button" and top_start_size(mods, sel):
-            env["size"] = top_start_size(mods, sel)  # on the top bar: as big as its icons have it (build_look)
+        if slot == "start-button":
+            env["size"] = start_size(mods, given)  # as Cinnamon draws it (build_look): the top bar's, the apps' size
         css = render((m["dir"] / m["xfce"]["css"]).read_text(encoding="utf-8"), env, f"{slot}/{m['id']}/xfce")
         if css.strip():  # nothing for the options picked (the clock without seconds): no heading either
             parts.append(f"/* ===== {slot}: {m['id']} ===== */\n{css}")
@@ -1223,10 +1331,10 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
         # bar's colour, as see-through as the bar; the C Control Center (2.0) has no such window and gets nothing.
         r, g, b, a = holder["fill"]
         parts.append(XFCE_CC_PLUG_FILL.format(round(r * 255), round(g * 255), round(b * 255), f"{round(a, 3):g}"))
-    if right_split_xfce_css(mods, sel, variant):
-        parts.append(right_split_xfce_css(mods, sel, variant))
-    if xfce_strip_css(mods, sel, variant, panels):
-        parts.append(xfce_strip_css(mods, sel, variant, panels))
+    if right_split_xfce_css(mods, sel, variant, cinnamon_bar):
+        parts.append(right_split_xfce_css(mods, sel, variant, cinnamon_bar))
+    if xfce_strip_css(mods, sel, variant, panels, not marks):
+        parts.append(xfce_strip_css(mods, sel, variant, panels, not marks))
     return "\n".join(parts)
 
 
@@ -1548,6 +1656,15 @@ def ink_on(colour, fg, palette, variant):
     return "#1b1b1b" if light_colour(colour) else "#ffffff"
 
 
+def hover_on(ref, palette, variant):
+    """The colour a patch on a block of colour ref lights in when pointed at: the theme's own, unless the block is dark
+    in the light look or light in the dark one (QA 20/12: the Unity bar is dark in both, and the theme's black 6 % of
+    the light look did not show on it)."""
+    if ref is None or light_colour(ref) == (variant == "light"):
+        return palette["HOVER"]
+    return "rgba(0, 0, 0, 0.06)" if light_colour(ref) else "rgba(255, 255, 255, 0.08)"
+
+
 def corners(value):
     """A block's "Bo góc" in px: "Tròn hẳn" as round as CSS takes it."""
     return 999 if value == PILL else int(value)
@@ -1580,9 +1697,14 @@ def blocks_env(o, lay, palette, vars_, variant):
             "BAR_R": min(int(o["bar_radius"]), h // 2),
             "APPS_INK": ink_on(apps_ref, o["fg"], palette, variant), "APPS_REF": apps_ref or tone,
             "TRAY_REF": tray_ref or tone, "TRAY_ZONE": "panel" + tray_zone.capitalize(),
+            "TRAY_HOVER": hover_on(tray_ref, palette, variant), "APPS_HOVER": hover_on(apps_ref, palette, variant),
             "TRAY_R": corners(o["tray_radius"]),
             "TRAY_MARGIN": 4 if corners(o["tray_radius"]) <= 8 else max(2, (h - 32) // 2),
             "PLATES": o["apps_active_color"] != NONE, "PLATE_R": corners(o["apps_radius"]),
+            # The Start button in the apps' zone (the Windows look): lit as an app's tile (docs/design-system.md, mục 3)
+            "START_WITH_APPS": any("start" in bs and "apps" in bs for bs in where.values()),
+            # ... in the bar's middle: the group in the middle of the screen (acceptance B24)
+            "START_MID": "start" in where["center"] and "apps" in where["center"],
             "FOCUSC": palette["FOCUS"] if o["apps_active_color"] in (AUTO, NONE) else o["apps_active_color"],
             # "Tự động": the accent's pill or arrow; a dot as the running ones (the Dock's and the bar's dots were)
             "MARKC": o["apps_mark_color"] if o["apps_mark_color"] != AUTO else
@@ -1755,7 +1877,9 @@ def style_from_blocks(mods, o):
         use = "islands"
     m = mods["taskbar"][use]
     keys = {x["key"]: x for x in m["options"]}
-    lead = "apps" if not o["joined"] else None
+    # The islands' colour, corners and outline: the apps' block's, or the first block that has a colour (the Hyprland
+    # look's apps have none: its islands took CaramOS's cream from panel-islands.css, not its own #eff1f5, QA 20/12).
+    lead = next((b for b in ("apps", "start", "tray") if o[f"{b}_color"] != NONE), "apps") if not o["joined"] else None
 
     def pick(key, value):
         if key in keys:
@@ -2203,6 +2327,12 @@ def xfce_layout(mods, sel, pins=None, trays=None):
     panels = []
     for side, m, o, lay in bars(mods, sel):
         o = xfce_options(m, o)
+        if m["id"] == "unity" and any("tasks" in items for items in lay.values()):
+            # Unity's trash at the end of the apps, after a thin line, as on Cinnamon (blocks_from_style; QA 20/12:
+            # it sat at the bottom of the screen): the line and its place are taskbar/unity/xfce.css's.
+            lay = {z: [i for i in items if i != "launchers"] for z, items in lay.items()}
+            zone = next(z for z, items in lay.items() if "tasks" in items)
+            lay[zone].insert(lay[zone].index("tasks") + 1, "launchers")
         if m["slot"] == "taskbar" and side in trays:
             lay = xfce_today(lay, trays[side][1])
         own = []
@@ -2521,6 +2651,17 @@ def launchpad_xfce(sel, pic):
     return {k: v for k, v in out.items() if not (k == "pad-columns" and v == 7 or k == "pad-rows" and v == 5)}
 
 
+def menu_glass(sel, pics):
+    """The Start menu's glass (owner, 20/12: the wallpaper under the menu, blurred, never what is behind it): with the
+    launcher, wallimg.glass() of each picture in pics, the pictures the desktop may show with the look. launcher.js and
+    caramos-launcher find them by name; without one the menu is solid. -> the glass pictures."""
+    if (sel.get("start-menu") or {}).get("use") != "launcher":
+        return []
+    import wallimg
+    wallimg.CACHE = BUILD / "wall"  # with the look's other made files
+    return [g for g in (wallimg.glass(p) for p in dict.fromkeys(p for p in pics if p)) if g]
+
+
 def winstart_options(sel):
     """{winstart.js option: value} of the Windows 11 Start's options not at their default; {} for another menu."""
     sm = sel["start-menu"]
@@ -2585,7 +2726,10 @@ def pill_tones(m, o, variant):
         height = int(o.get("icon", 24)) + 2 * int(o["pad"])
     else:
         height = int(o["height"]) if "height" in o else int(o.get("icon", 32)) + 16
-    return pill, hover, max(2, (height - min(32, height - 8)) // 2)
+    # Xfce's panel of the shelf and of the Windows bar is the bar and its "Cách mép màn hình" above and below (their
+    # module.json): the pills that much further from the panel's sides, as tall as on Cinnamon (32 px, not 40).
+    edge = int(o.get("float", 0)) if o.get("style") == "shelf" or "pad" in o else 0
+    return pill, hover, max(2, (height - min(32, height - 8)) // 2) + edge
 
 
 def right_split_css(mods, sel, variant):
@@ -2596,6 +2740,10 @@ def right_split_css(mods, sel, variant):
         return ""
     side, o, _, m = split
     pill, hover, margin = pill_tones(m, o, variant)
+    # The tray's "Bo góc" (the Hyprland look's 10 px): every pill as round as the tray's own icons are when lit
+    # (blocks/style.css). At 999 px the Control Center's and Feedback & Help's were round and the tray's icons round
+    # until pointed at (QA 20/12).
+    r = corners(o.get("tray_radius", PILL))
     p = f".panel-{side}"
     return f"""/* ===== right_split: {split[2]} ===== */
 {p} .panelRight {{
@@ -2605,9 +2753,9 @@ def right_split_css(mods, sel, variant):
 }}
 {p} .panelRight .applet-box,
 {p} .panelRight .applet-box.caramos-pill {{
-  margin: {margin}px 0;
+  margin: {margin}px 2px;  /* 4 px between two pills, the tray's icons too, as on Xfce (the zone's spacing did not) */
   padding: 0 10px;
-  border-radius: 999px;
+  border-radius: {r}px;
   background-color: {pill};
 }}
 {p} .panelRight .applet-box:hover,
@@ -2615,6 +2763,11 @@ def right_split_css(mods, sel, variant):
 {p} .panelRight .applet-box.caramos-pill:hover,
 {p} .panelRight .applet-box.caramos-pill:checked {{
   background-color: {hover};
+}}
+/* The time's own space before the icons (the Control Center's one button) is no use in a pill of its own: it was 10 px
+   from the pill's left and 16 from its right. */
+{p} .caramos-cc-chunk .caramos-cc-panel-time {{
+  padding-right: 0;
 }}
 {p} .panelRight .applet-box.caramos-cc-panel-button,
 {p} .panelRight .applet-box.caramos-cc-panel-button:hover,
@@ -2627,7 +2780,7 @@ def right_split_css(mods, sel, variant):
 }}
 {p} .caramos-cc-chunk {{
   padding: 0 10px;
-  border-radius: 999px;
+  border-radius: {r}px;
   background-color: {pill};
 }}
 {p} .caramos-cc-chunk-box {{
@@ -2640,7 +2793,60 @@ def right_split_css(mods, sel, variant):
 """
 
 
-def right_split_xfce_css(mods, sel, variant):
+def island_geometry(mods, given, variant, panels):
+    """Cinnamon's blocks apart ("Cách mép màn hình" more than 0, not joined: the Hyprland look) as Xfce's islands
+    draw them, from where they are on Cinnamon's screen: ISL_TOP, ISL_BOTTOM, an island's margins in Xfce's panel
+    (Cinnamon's panel is its biggest icon, "Khoảng cách tới biểu tượng" both sides and the gap under the blocks; a
+    block has the blocks' inner margin above it, blocks_zones INNER); PILL_TOP, PILL_BOTTOM, a pill's ("Viên ở góc
+    phải", pill_tones' margin inside the island's height); MID_MARGIN, the middle clock's patch off its island's edges
+    (the tray's, blocks_env TRAY_MARGIN); PILL_R, ISL_R, LEFT_R, the tray's, the middle clock's (the tray's block) and
+    the left island's corners; FLOAT, the islands off the screen's edges; WS_STYLE, MARKC: the workspaces' style and
+    the apps' mark colour (the one in use of "Chấm to"); ISLES: True. {} for any other bar."""
+    o = given["taskbar"]
+    if o.get("use") != "blocks" or o.get("joined") or not int(o.get("float", 0)) or o.get("position") != "bottom":
+        return {}
+    m = mods["taskbar"]["blocks"]
+    lay = {m_["slot"]: lay for _s, m_, _o, lay in bars(mods, given)}.get("taskbar", {})
+    held = next((p for p in panels if p["slot"] == "taskbar" and not p.get("vertical")), None)
+    if not held:
+        return {}
+    cin = panel_size(m, o, lay)[0]
+    inner, fl = min(4, max(1, int(o["pad"]) - 4)), int(o["float"])
+    top = max(0, held["size"] - (cin - inner))
+    margin = pill_tones(m, o, variant)[2]
+    env = blocks_env(o, lay, mods["windows"][given["windows"]["use"]]["palette"][variant],
+                     by_variant(m.get("vars", {}), variant), variant)
+    return {"ISLES": True, "ISL_TOP": top, "ISL_BOTTOM": fl, "FLOAT": fl, "PILL_TOP": top + margin,
+            "PILL_BOTTOM": fl + margin, "MID_MARGIN": env["TRAY_MARGIN"], "PILL_R": env["TRAY_R"], "ISL_R": env["TRAY_R"],
+            "LEFT_R": corners(o["start_radius"]), "WS_STYLE": o["workspaces_style"], "MARKC": env["MARKC"]}
+
+
+def isles_help(geo):
+    """Feedback & Help in islands apart (the Hyprland look, island_geometry) as Cinnamon's: 40 px, 4 px after the
+    Control Center's last pill, as far from the screen's edge as there (the islands' FLOAT, the zone's padding 4 and
+    the applet's own 8 px, caramos-help@caramos/stylesheet.css: 18 px). xfce4-panel gives a panel's buttons 1 px of
+    padding above the theme, and the launcher is a square as wide as the panel is high: the icon's margins make the
+    pill 40 px (1 + 7 + 4 + 16 + 4 + 7 + 1), the button's margins push the panel's end out to the screen's edge (QA
+    20/12: 47 px, the icon at its left, 2 px from the edge). "" for any other bar."""
+    if not geo:
+        return ""
+    return f"""/* Islands apart: Feedback & Help 40 px, {geo['FLOAT'] + 12} px from the screen's edge, as on Cinnamon. */
+#launcher-6 button {{
+  margin: {geo['PILL_TOP']}px {geo['FLOAT'] + 12}px {geo['PILL_BOTTOM']}px 4px;
+  padding: 0 1px;
+  border-width: 0;
+}}
+#launcher-6 button image,
+#launcher-6 button:hover image,
+#launcher-6 button:active image {{
+  margin: 0 7px;
+  padding: 4px;
+  background: none;
+}}
+"""
+
+
+def right_split_xfce_css(mods, sel, variant, geo=None):
     """Xfce's CSS of "Viên ở góc phải" other than "one", with the plugin's status-2 (chunks): its pills
     (.caramos-cc-chunk), the clock's and Feedback & Help's as pills, and each icon of the tray that is a button
     (StatusNotifier: Lotus, most apps today), as Cinnamon makes every tray icon a pill in both modes. Not the old
@@ -2651,6 +2857,10 @@ def right_split_xfce_css(mods, sel, variant):
         return ""
     _side, o, mode, m = split
     pill, hover, margin = pill_tones(m, o, variant)
+    # Blocks apart (island_geometry): each pill where Cinnamon's is on the screen, as round as the tray's block.
+    geo = geo if geo and geo.get("ISLES") else None
+    margins = f"{geo['PILL_TOP']}px 2px {geo['PILL_BOTTOM']}px" if geo else f"{margin}px 2px"
+    radius = min(geo["PILL_R"], 999) if geo else 999
     return f"""/* ===== right_split: {mode} ===== */
 #caramos-cc-indicator.caramos-cc-chunks-{mode},
 #caramos-cc-indicator.caramos-cc-chunks-{mode}:hover,
@@ -2683,10 +2893,10 @@ def right_split_xfce_css(mods, sel, variant):
 #clock-button label,
 #launcher-6 button,
 #systray-3 button {{
-  margin: {margin}px 2px;
+  margin: {margins};
   padding: 0 10px;
   border: none;
-  border-radius: 999px;
+  border-radius: {radius}px;
   background-color: {pill};
   background-image: none;
   box-shadow: none;
@@ -2698,7 +2908,31 @@ def right_split_xfce_css(mods, sel, variant):
 #systray-3 button image {{
   -gtk-icon-transform: scale(0.8);
 }}
-#clock-button,
+/* As on Cinnamon (right_split_css): each status icon in a box 2 px wider than it on both sides (Cinnamon's 18 px icon
+   in its 20 px box; the plugin's are 16 px), Feedback & Help 40 px wide. xfce4-panel makes the launcher's button
+   the panel's height less 10 px wide whatever its padding (46 px on the CaramOS look's 56 px panel, seen on the VM):
+   a see-through border at its sides, the patch inside it. */
+#caramos-cc-indicator .caramos-cc-chunk .caramos-cc-panel-icon {{
+  margin: 0 2px;
+}}
+/* The plugin keeps 8 px between its pills (its box's spacing, which GTK 3 takes from no CSS): 4 px as between all the
+   others, as on Cinnamon (12 with their margins, seen on the VM). */
+#caramos-cc-indicator > box > .caramos-cc-chunk + .caramos-cc-chunk {{
+  margin-left: -6px;
+}}
+/* Its last pill 4 px from Feedback & Help's, as on Cinnamon: the launcher's patch starts 2 px into its button. */
+#caramos-cc-indicator > box > .caramos-cc-chunk:last-child {{
+  margin-right: 0;
+}}
+/* Feedback & Help's patch 12 px from the screen's edge as Cinnamon's last pill: 4 px of see-through border at the
+   button's right end (the button 8 px from the screen's edge), the rest at its left. */
+#launcher-6 button {{
+  border-style: solid;
+  border-color: transparent;
+  border-width: 0 {min(4, max(0, 2 * margin - 18))}px 0 {max(0, 2 * margin - 18 - min(4, max(0, 2 * margin - 18)))}px;
+  background-clip: padding-box;
+}}
+{isles_help(geo)}#clock-button,
 #clock-button:hover,
 #clock-button:checked {{
   padding: 0;
@@ -3042,6 +3276,16 @@ def app_buttons(mods, sel, variant):
     return m["set"][variant]["theme"] if m.get("app_buttons") else None
 
 
+def start_size(mods, sel):
+    """The size Cinnamon draws the Start button's picture at (build_look): on the top bar as big as the bar's icons
+    (top_start_size); among the apps as big as theirs (owner 17/12, "lệch size ở giữa": Windows, Unity); else its own
+    "Cỡ". sel: the look's modules, the taskbar in blocks (not legacy_sel's)."""
+    tb = sel["taskbar"]
+    return top_start_size(mods, sel) or (
+        int(tb["apps_icon"]) if "apps_icon" in tb and tb.get("start_place") == tb.get("apps_place")
+        else int(sel["start-button"]["size"]))
+
+
 def top_start_size(mods, sel):
     """The Start button's size on the top bar: its "Cỡ" grown or shrunk as much as the bar's "Cỡ biểu tượng" is from
     its default (owner 18/12: the top bar's icons bigger, the Start button with them). None: Start is not there."""
@@ -3072,9 +3316,7 @@ def build_look(mods, sel, variant, orig, pins):
         logo, look["spin"] = start_logo(mods, sel, variant)
         # Owner (17/12): "lệch size ở giữa". With the apps (start_place "apps", as on Windows 11) the Start button is
         # one of them: as big as their icons ("Cỡ biểu tượng"), not its own "Cỡ".
-        tb = sel["taskbar"]
-        size = top_start_size(mods, sel) or (
-            int(tb["apps_icon"]) if tb.get("start_place") == tb.get("apps_place") else sb["size"])
+        size = start_size(mods, sel)
         menu.update({"menu-icon": str(logo), "menu-icon-size-custom": True, "menu-icon-size": size})
     sm = sel["start-menu"]["use"]
     menu.update({apply.START_KEY: False, apply.LP_KEY: sm == "launchpad", apply.WS_KEY: sm == "win11",
@@ -3099,12 +3341,18 @@ def build_look(mods, sel, variant, orig, pins):
         look["menu-options"] = cinnamenu_options(sel)
     cc = mods["control-center"][sel["control-center"]["use"]]
     hooks = cc.get("hooks", [])
-    look["cc-copy"] = "tahoe" if "cc-tahoe" in hooks else "quick" if "cc-quick" in hooks else None
+    look["cc-copy"] = "tahoe" if "cc-tahoe" in hooks else "quick" if "cc-quick" in hooks else \
+        "win11" if "cc-win11" in hooks else None
     hidden = cc_hidden_tiles(cc, sel["control-center"])
     if hidden:  # "Ô trong bảng": the tiles switched off, which the Control Center's copy leaves out
         look["cc-tiles"] = hidden
     split = right_split(mods, sel)
     chunks = {"chunks": split[2]} if split and split[2] != "one" else {}
+    # The clock alone in a bar's middle (the Hyprland look): the copy's own time goes. Only hidden by the CSS
+    # (control-center/quick: CLOCK_MID), its empty pill still took the pills' 4 px spacing (8 px before the status
+    # pill, QA 20/12).
+    if any(b.get("center") == ["clock"] for _s, _m, _o, b in bars(mods, sel)):
+        chunks["notime"] = True
     # A bar down the side (owner's machine, 18/12): the Control Center's icons one under another, not in a row wider
     # than the bar (the copy follows the bar's side itself, also when it moves).
     upright = {"vertical": True} if "control-center" in vertical_items(mods, sel) else {}
@@ -3559,6 +3807,17 @@ APP_DIRS = (HOME / ".local/share/applications", pathlib.Path("/usr/local/share/a
             pathlib.Path("/usr/share/applications"), pathlib.Path("/var/lib/flatpak/exports/share/applications"))
 
 
+def xfce_fitted(panels, sel, pins):
+    """The panels as xfce.write_panels() writes them: the dock between a panel in each corner (no top bar) with its
+    icons as small as the screen needs (xfce.fitted), its panel that much lower. compose_xfce() takes its sizes from
+    them: docklike's room between two apps, the width of the trash's square."""
+    if not any(p.get("fit") for p in panels):
+        return panels
+    import xfce
+    return xfce.fitted(panels, {"icon": int(sel["taskbar"].get("icon", 32)), "pins": xfce_pins(pins),
+                                "gap": int(sel["taskbar"].get("gap", 16))})[0]
+
+
 def xfce_pins(pins):
     """A look's pinned apps as the Xfce edition has them; None (keep the account's own) without any."""
     if not pins:
@@ -3680,9 +3939,11 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
                      "fit": next((p["fit"] for p in panels if p.get("fit")), None),
                      # A taskbar's own marks (the shelf: an orange bar under the focused app, a dot under the others).
                      **xfce_marks(tb, sel["taskbar"]),
-                     # on a strip off the screen's edge the look draws them (xfce_dock_marks)
+                     # the look draws them: as Cinnamon's (xfce_css_marks), else on a strip off the screen's edge
+                     # (xfce_dock_marks)
                      **({"indicator": "none", "inactive_indicator": "none"}
-                        if xfce_dock_marks(mods, sel, variant, panels) is not None else {})}}
+                        if xfce_css_marks(mods, given, variant, panels)
+                        or xfce_dock_marks(mods, sel, variant, panels) is not None else {})}}
 
 
 def xfce_marks(m, o):
@@ -4079,14 +4340,68 @@ def repair():
     return True
 
 
+def current_fonts():
+    """The interface and monospace font names the account's settings hold now: {"font", "mono"} ("" when unset)."""
+    if desktop() == "xfce":
+        import xfce
+        return {"font": xfce.get("xsettings", "/Gtk/FontName") or "",
+                "mono": xfce.get("xsettings", "/Gtk/MonospaceFontName") or "",
+                "title": xfce.get("xfwm4", "/general/title_font") or ""}
+    def gs(schema, key):
+        r = subprocess.run(["gsettings", "get", schema, key], capture_output=True, text=True, check=False)
+        return r.stdout.strip().strip("'") if r.returncode == 0 else ""
+    return {"font": gs("org.cinnamon.desktop.interface", "font-name"),
+            "mono": gs("org.gnome.desktop.interface", "monospace-font-name"),
+            "title": gs("org.cinnamon.desktop.wm.preferences", "titlebar-font")}
+
+
+def own_value(kind):
+    """What "Như trong cài đặt" keeps, said by name (owner 19/12): kind "font-family", "font-size", "mono-family" or
+    "title-family" (the window titles' font, "Như CaramOS") of
+    the account's own font, the one a look's pick replaced while one is on (apply.follow_font's mark), else the
+    settings' now. "" when it cannot tell."""
+    which, part = {"font-family": ("font", "family"), "font-size": ("font", "size"),
+                   "mono-family": ("mono", "family"), "title-family": ("title", "family")}.get(kind, (None, None))
+    if not which:
+        return ""
+    import apply
+    now = current_fonts().get(which, "")
+    try:
+        mark = json.loads({"font": apply.FONT_MARK, "mono": apply.MONO_MARK}[which].read_text(encoding="utf-8"))
+    except (KeyError, OSError, ValueError):  # the window titles' font: the one the look's window style set, as it is
+        mark = None
+    name = (mark.get("before") or now) if mark and mark.get("wrote") == now else now
+    m = re.match(r"^(.*?)\s+(\d+(?:\.\d+)?)$", name.strip())
+    family, size = (m.group(1), m.group(2)) if m else (name.strip(), "")
+    if family.lower() in FONT_ALIASES:
+        family = fc_family(family)
+    return family if part == "family" else size
+
+
+FONT_ALIASES = {"sans", "sans serif", "sans-serif", "serif", "monospace", "mono"}  # fontconfig's "the default one"
+
+
+def fc_family(name):
+    """The family fontconfig gives for a name ("Monospace": "DejaVu Sans Mono"); the name itself when it cannot tell."""
+    try:
+        r = subprocess.run(["fc-match", "-f", "%{family[0]}", name], capture_output=True, text=True, timeout=5,
+                           check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        return name
+    return r.stdout.strip() or name
+
+
 def session():
     """Xfce, at the start of a session (CaramOS's autostart entry): what the extension does when Cinnamon starts. A
     big change still waiting for "Giữ" goes back; else broken bars are built again. Quick when there is nothing to
-    do, and leaves no process behind."""
+    do, and leaves no process behind but xfce.panel_above_soon's short wait for the panel."""
     if PENDING.exists():
         undo(pending=True)
     else:
         locked(repair)()
+    if desktop() == "xfce":  # the apps' panel in the middle above the bar's (owner 19/12), once xfce4-panel is up
+        import xfce
+        xfce.panel_above_soon()
 
 
 def repair_notice():
@@ -4315,7 +4630,8 @@ def daily_photo():
     """engine.py daily-photo (caramos-daily-wallpaper, once it put the day's photo of "Việt Nam mỗi ngày" on the
     desktop): the look again, in the same variant, when it shows that photo and the new one needs other text on the
     top bar (white_on_see_through) or the desktop (wallpaper_tone) than the photo the look was applied with. Owner
-    (18/12): a bright photo kept yesterday's white text on a see-through top bar."""
+    (18/12): a bright photo kept yesterday's white text on a see-through top bar. Always the new photo's glass under
+    the Start menu (menu_glass; 20/12: without it the menu was solid all day)."""
     try:
         a = json.loads(ACTIVE.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -4331,6 +4647,7 @@ def daily_photo():
     was = one_picture((a.get("set") or {}).get("wallpaper"))
     if was == photo:
         return
+    menu_glass(a.get("modules") or {}, [photo])  # the launcher lies on the glass of what the desktop shows
     if was is not None and was.exists() and wallpaper_top_tone(was) == wallpaper_top_tone(photo) \
             and wallpaper_tone(was) == wallpaper_tone(photo):
         return
@@ -4518,6 +4835,13 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
         if shown_pic != pic:  # the blurred or darkened copy, in place of the picture (or CaramOS's own half)
             look["bg"] = str(shown_pic)
             look.pop("own-bg", None)
+    if not restore:
+        # The Start menu's glass: of the picture on the desktop (its blurred or darkened copy), and of both halves of
+        # CaramOS's own wallpaper, which the Control Center swaps when the mode changes.
+        shown_pic = wallpaper_with_effects(shown, pic) if pic and "wallpaper" not in kept else pic
+        halves = [wallpaper_path(shown, orig, v) for v in ("light", "dark")] \
+            if shown["wallpaper"]["file"] == "caramos" and "wallpaper" not in kept else []
+        menu_glass(shown, [shown_pic, pic, *halves])
     new = {"schema": 1, "preset": preset_id, "restore": restore, "variant": variant, "modules": sel, "labels": labels,
            **({"pins": pins} if pins else {}), **({} if restore else {"set": look_parts(look)}),
            **({"missing": missing} if missing else {})}
@@ -4740,6 +5064,9 @@ def commands(argv):
         locked(daily_photo)()
     elif cmd == "session":
         session()
+    elif cmd == "panel-above":  # xfce.panel_above_soon
+        import xfce
+        xfce.keep_middle_above()
     elif cmd == "repair-notice":
         repair_notice()
     elif cmd == "repair-undo":

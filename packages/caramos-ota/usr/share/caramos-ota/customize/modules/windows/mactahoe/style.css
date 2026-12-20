@@ -40,3 +40,10 @@
   color: rgba(255, 255, 255, 0.45);
   background-color: rgba(255, 255, 255, 0.06);
 }
+
+/* The calendar (bấm đồng hồ): the theme's frame is the menu's border-image (menu.svg), its 1 px edge on the content's
+   left and right; the month 1 px inside it, as in the other looks (their frame's 1 px border), 260 px wide. */
+.menu.calendar-background .popup-menu-content {
+  padding-left: 1px;
+  padding-right: 1px;
+}

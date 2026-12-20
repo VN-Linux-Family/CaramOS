@@ -1,0 +1,13 @@
+/* Xfce: the plugin's card as Cinnamon-Delight's menus, which draw this look's Control Center and calendar on Cinnamon
+   (the Unity look): lilac, 93 % (dark 94 %), a 1 px edge, 12 px round. */
+.caramos-cc-card,
+.dark .caramos-cc-card {
+/*@if VARIANT == 'dark'@*/
+  background-color: rgba(52, 42, 48, 0.94);
+  border: 1px solid #261d23;
+/*@else@*/
+  background-color: rgba(217, 203, 215, 0.93);
+  border: 1px solid #beafb6;
+/*@end@*/
+  border-radius: 12px;
+}

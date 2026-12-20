@@ -2,6 +2,7 @@
   "schema": 1,
   "slot": "control-center",
   "id": "caramos",
+  "gtk": "gtk.css",
   "name": {
     "vi": "Như CaramOS",
     "en": "As in CaramOS"

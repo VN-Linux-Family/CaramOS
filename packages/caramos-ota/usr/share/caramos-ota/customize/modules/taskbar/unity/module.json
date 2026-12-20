@@ -244,6 +244,10 @@
   "css": "style.css",
   "xfce": {
     "background": "color",
-    "css": "xfce.css"
+    "css": "xfce.css",
+    "dock": {
+      "indicator": "none",
+      "inactive_indicator": "none"
+    }
   }
 }

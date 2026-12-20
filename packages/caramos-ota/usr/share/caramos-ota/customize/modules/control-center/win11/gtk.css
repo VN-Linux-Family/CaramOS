@@ -1,0 +1,109 @@
+/* Quick settings like Windows 11 on Xfce: CaramOS's Control Center (caramos_xfce_cc), drawn as style.css draws the
+   Cinnamon applet. The user's gtk.css outranks the program's style whatever the selectors. Measured on both at
+   1280x800 (round 3, 20/12): the flyout 382 px wide, the header buttons 35 x 32 lit 4 px round, 22 px in from its
+   sides and 26 px under its top edge, 26 px from the last row to its bottom edge; the slider rows 42 px tall; the
+   tiles 48 px with their hairline, 10 px apart side by side and 8 px row to row.
+   Every card of the program (the calendar too) takes the flyout's frame. Only the Control Center's card has a
+   header: its own spacing is on the header and on what follows it (no CSS reaches a parent from its children). */
+.caramos-cc-card,
+.dark .caramos-cc-card {
+  background-color: @CCBG@;
+  background-clip: border-box;
+  border: 1px solid @MENULINE@;
+  border-radius: 8px;
+}
+.caramos-cc-card > .caramos-cc-header {
+  min-width: 336px;
+  margin: 16px 10px 2px 10px;
+  padding-bottom: 0;
+}
+.caramos-cc-card > .caramos-cc-header ~ * {
+  margin-left: 10px;
+  margin-right: 10px;
+}
+.caramos-cc-card > .caramos-cc-header ~ *:last-child {
+  margin-bottom: 16px;
+}
+.caramos-cc-card .caramos-cc-header .caramos-cc-round-button,
+.caramos-cc-card .caramos-cc-header .caramos-cc-battery-pill {
+  min-height: 32px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 4px;
+  box-shadow: none;
+  background-image: none;
+  background-color: transparent;
+}
+.caramos-cc-card .caramos-cc-header .caramos-cc-round-button {
+  min-width: 15px;
+}
+.caramos-cc-card .caramos-cc-header .caramos-cc-round-button:hover,
+.caramos-cc-card .caramos-cc-header .caramos-cc-battery-pill:hover {
+  background-color: @HOVER@;
+}
+/* The fill runs under the hairline, as in St: the line is a shade of the tile (of the flyout above), not of what is
+   behind. */
+.caramos-cc-card .caramos-cc-split-tile,
+.caramos-cc-card .caramos-cc-simple-tile {
+  min-height: 46px;
+  border: 1px solid @CCTILELINE@;
+  border-radius: 6px;
+  background-clip: border-box;
+  background-color: @CCTILE@;
+}
+.caramos-cc-card .caramos-cc-split-main,
+.caramos-cc-card .caramos-cc-split-arrow {
+  min-height: 46px;
+  border-radius: 6px;
+}
+.caramos-cc-card .caramos-cc-simple-tile:hover {
+  background-color: @CCTILEHOVER@;
+}
+.caramos-cc-card .caramos-cc-split-main:hover,
+.caramos-cc-card .caramos-cc-split-arrow:hover {
+  background-color: @CCPARTHOVER@;
+}
+.caramos-cc-card .caramos-cc-tile-active .caramos-cc-split-main:hover,
+.caramos-cc-card .caramos-cc-tile-active .caramos-cc-split-arrow:hover {
+  background-color: rgba(255, 255, 255, 0.12);
+}
+/* On: the look's accent, the Cinnamon flyout's (the program's own blue is lighter). No line between the two halves
+   of a split tile: Cinnamon draws none on a round box. */
+.caramos-cc-card .caramos-cc-tile-active.caramos-cc-split-tile,
+.caramos-cc-card .caramos-cc-tile-active.caramos-cc-simple-tile,
+.caramos-cc-card .caramos-cc-tile-active.caramos-cc-simple-tile:hover {
+  background-color: @ACCENT@;
+  border-color: @ACCENT@;
+}
+.caramos-cc-card .caramos-cc-tile-active .caramos-cc-tile-title,
+.caramos-cc-card .caramos-cc-tile-active .caramos-cc-tile-subtitle,
+.caramos-cc-card .caramos-cc-tile-active .caramos-cc-tile-icon,
+.caramos-cc-card .caramos-cc-tile-active .caramos-cc-arrow-icon {
+  color: @ONACCENT@;
+  opacity: 1;
+}
+/* Thin sliders: a 4 px track, a 16 px handle, both in the accent. */
+.caramos-cc-card .caramos-cc-slider-row {
+  min-height: 42px;
+}
+.caramos-cc-card scale {
+  padding: 0 18px 0 19px;
+}
+.caramos-cc-card scale trough {
+  min-height: 4px;
+  background-color: @CCTRACK@;
+}
+.caramos-cc-card scale highlight {
+  min-height: 4px;
+  background-color: @ACCENT@;
+}
+.caramos-cc-card scale slider {
+  min-width: 16px;
+  min-height: 16px;
+  margin: -6px 0;
+  border: none;
+  border-radius: 8px;
+  box-shadow: none;
+  background-image: none;
+  background-color: @ACCENT@;
+}

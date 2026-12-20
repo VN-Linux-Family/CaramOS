@@ -1,12 +1,12 @@
-/* The launcher on Xfce is Whisker (owner, 15/12), set out by engine.XFCE_WHISKER and drawn here like the Cinnamon
-   bubble: a 24 px round card in the launcher's see-through colour, the search box on top, flat groups on the left,
-   the icon grid on the card. The card is 0.98 opaque (LNBG_XFCE): at Cinnamon's 0.94 the desktop's labels and the
-   windows behind read through it (owner, 15/12; caramos-launcher's card has the same). Whisker's corners and
-   see-through card need its menu opacity under 100 (99: the text stays solid) and xfwm4's compositor; without it the
-   card is drawn solid. */
+/* Without caramos-launcher (xfce4-caramos-plugin before 2.x) the launcher on Xfce is Whisker, set out by
+   engine.XFCE_WHISKER and drawn here like the Cinnamon bubble: a 24 px round card in the launcher's colour, the
+   search box on top, flat groups on the left, the icon grid on the card. The card is solid: nothing behind a menu may
+   show through (owner, 20/12), and Whisker's window cannot lie on the blurred wallpaper as caramos-launcher's bubble
+   does (no CSS knows where it opens). Whisker's round corners need its menu opacity under 100 (99: the text stays
+   solid) and xfwm4's compositor. */
 #whiskermenu-window {
   border-radius: 24px;
-  background-color: @LNBG_XFCE@;
+  background-color: @LNBG_HEX@;
   color: @TEXT@;
 }
 

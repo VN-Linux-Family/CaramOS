@@ -1,17 +1,25 @@
 /* The launcher of the CaramOS look (launcher.js, switch caramos-launcher): a 624 x 656 bubble, radius 24, 8 px from
    the screen edge and the shelf; search 60 px high over a hairline; "Mở gần đây" and the A-to-Z grid in five
-   columns, 48 px icons in 112 px cells (two-line names clear of the next row) with a 16 px hover. See-through over
-   the wallpaper (LNBG), no blur. Its shadow is a picture (shadow.svg)
-   stretched under it: St blurs a box-shadow on the CPU each time the launcher opens, and a 48 px one held the first
-   frame back 1.2 s on a computer without a graphics driver (perfbench). */
+   columns, 48 px icons in 112 px cells (two-line names clear of the next row) with a 16 px hover. Its colour lies on a
+   glass of the blurred wallpaper under it (.caramos-ln-glass): "Độ trong suốt" is how much of that picture shows
+   through the colour, 0 % solid. Its shadow is a picture (shadow.svg) stretched under it: St blurs a box-shadow on
+   the CPU each time the launcher opens, and a 48 px one held the first frame back 1.2 s on a computer without a
+   graphics driver (perfbench). */
 .caramos-ln {
-  background-color: @{ rgba(LNBG_HEX, 0.94 * (100 - transparency) / 100) }@;
+  background-color: @{ rgba(LNBG_HEX, (100 - transparency) / 100) }@;
   border: 1px solid @LINE@;
   border-radius: 24px;
   color: @TEXT@;
 }
 .caramos-ln-shade {
   border-image: url("file://@ASSETS@/shadow.svg") 96 96 96 96;
+}
+/* The glass (launcher.js, owner 20/12): the wallpaper under the bubble, blurred, with the bubble's colour on it; never
+   the windows or the desktop behind. launcher.js sets the picture; with none it is the bubble's colour, solid. Its
+   corners are the bubble's. */
+.caramos-ln-glass {
+  border-radius: 24px;
+  background-color: @LNBG_HEX@;
 }
 .caramos-ln-top {
   min-height: 60px;
@@ -128,10 +136,14 @@ StEntry.caramos-ln-search StLabel.hint-text { color: @SUBTEXT@; }
 /* "Khung bảng: Vuông, viền tím" (owner 19/12, the Hyprland look): a square panel on Catppuccin's ground with a 2 px
    lavender line, a square search box, square lines and tiles, the chosen one outlined. */
 .caramos-ln {
-  background-color: @{ rgba(HYBG, 0.97 * (100 - transparency) / 100) }@;
+  background-color: @{ rgba(HYBG, (100 - transparency) / 100) }@;
   border: 2px solid @HYLINE@;
   border-radius: 0;
   color: @HYTEXT@;
+}
+.caramos-ln-glass {
+  border-radius: 0;
+  background-color: @HYBG@;
 }
 .caramos-ln-top { min-height: 72px; padding: 0 20px; }
 StEntry.caramos-ln-search,

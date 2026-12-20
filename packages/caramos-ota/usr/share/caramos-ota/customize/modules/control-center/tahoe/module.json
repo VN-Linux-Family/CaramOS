@@ -2,6 +2,7 @@
   "schema": 1,
   "slot": "control-center",
   "id": "tahoe",
+  "gtk": "gtk.css",
   "name": {
     "vi": "Kính kiểu macOS",
     "en": "macOS-style glass"

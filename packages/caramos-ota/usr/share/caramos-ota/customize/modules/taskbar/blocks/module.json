@@ -17,6 +17,7 @@
     "tray"
   ],
   "css": "style.css",
+  "gtk": "gtk.css",
   "block_css": "block.css",
   "per_zone": [
     "island.svg.in"

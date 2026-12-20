@@ -11,6 +11,7 @@
 const Clutter = imports.gi.Clutter;
 const Gio = imports.gi.Gio;
 const Cinnamon = imports.gi.Cinnamon;
+const GdkPixbuf = imports.gi.GdkPixbuf;
 const GLib = imports.gi.GLib;
 const Pango = imports.gi.Pango;
 const St = imports.gi.St;
@@ -54,6 +55,59 @@ function readOptions() {
     if (!['folders', 'sidebar', 'flat'].includes(o.groups)) o.groups = 'folders';
     return o;
 }
+// The glass under the bubble (owner, 20/12): the wallpaper under it, blurred, and the bubble's colour over it; never
+// the windows or the desktop behind it. The blurred picture is the copy CaramOS Looks made when it put the picture on
+// the desktop (wallimg.glass: glass-<16 hex of the SHA-256 of its path>.jpg, blurred a little, "Mờ vừa", not older
+// than the picture); else Launchpad's (launchpad.js, blurred 36 px), so a picture put on the desktop without the look
+// still lies on glass: the release set's blur/<name> for CaramOS's wallpapers, <name>-blur.jpg next to any other.
+// None: the glass is the bubble's colour, solid (.caramos-ln-glass). -> {uri, width, height} or null.
+const MADE = GLib.build_filenamev([GLib.get_home_dir(), '.config', 'caramos', 'look', 'build', 'wall']);
+const SIZES = new Map();                        // a picture's size by its path and time, read once
+
+function modified(path) {
+    try {
+        return Gio.File.new_for_path(path).query_info('time::modified', Gio.FileQueryInfoFlags.NONE, null)
+            .get_attribute_uint64('time::modified');
+    } catch (e) {
+        return -1;
+    }
+}
+
+function glassPicture() {
+    let path = null;
+    try {
+        const uri = new Gio.Settings({schema_id: 'org.cinnamon.desktop.background'}).get_string('picture-uri');
+        path = uri ? Gio.File.new_for_uri(uri).get_path() : null;
+    } catch (e) {
+        path = null;
+    }
+    if (!path) return null;
+    const sum = GLib.compute_checksum_for_string(GLib.ChecksumType.SHA256, path, -1).slice(0, 16);
+    const made = GLib.build_filenamev([MADE, `glass-${sum}.jpg`]);
+    let pic = GLib.file_test(made, GLib.FileTest.EXISTS) && modified(made) >= modified(path) ? made : null;
+    if (!pic) {
+        const found = [];
+        const set = GLib.path_get_dirname(GLib.path_get_dirname(path));
+        if (GLib.path_get_basename(set) === 'caramos-wallpapers')
+            found.push(GLib.build_filenamev([set, 'blur', GLib.path_get_basename(path)]));
+        found.push(path.replace(/\.[^./]+$/, '') + '-blur.jpg');
+        pic = found.find(f => GLib.file_test(f, GLib.FileTest.EXISTS)) || null;
+    }
+    if (!pic) return null;
+    const key = `${pic}|${modified(pic)}`;
+    if (!SIZES.has(key)) {
+        let size = null;
+        try {
+            const [, width, height] = GdkPixbuf.Pixbuf.get_file_info(pic);
+            if (width > 0 && height > 0) size = {uri: Gio.File.new_for_path(pic).get_uri(), width, height};
+        } catch (e) {
+            size = null;
+        }
+        SIZES.set(key, size);
+    }
+    return SIZES.get(key);
+}
+
 // How a name breaks over two lines, measured once per name for the session: [first line, second line, too wide].
 const FITS = new Map();
 // Vietnamese as written, English for a session in any other language (as CaramOS Looks's words.py).
@@ -244,6 +298,11 @@ var Launcher = class Launcher {
         this._shade = new St.Widget({style_class: 'caramos-ln-shade', width: width + 2 * SHADE,
                                      height: height + 2 * SHADE});
         this.bubble.add_child(this._shade);
+        // The glass (glassPicture), as big as the bubble and under it: the bubble's colour, see-through by "Độ trong
+        // suốt", lies on it.
+        this._glass = new St.Widget({style_class: 'caramos-ln-glass', width, height});
+        this._glass.set_position(SHADE, SHADE);
+        this.bubble.add_child(this._glass);
         // What _fitHeight needs to stand a shorter bubble where this one stands.
         this._maxHeight = height;
         this._width = width;
@@ -310,12 +369,29 @@ var Launcher = class Launcher {
         }
         this.panel.height = height;
         this._shade.height = height + 2 * SHADE;
+        this._glass.height = height;
         this.bubble.height = height + 2 * SHADE;
         const p = this._place;
         let y = p.y;
         if (this.o.place === 'center') y = Math.round(p.middle - height / 2);
         else if (!this._atTop()) y = p.bottom - height;
         this.bubble.set_position(p.x - SHADE, y - SHADE);
+        // At each opening: the wallpaper may have changed while it was closed.
+        const style = this._glassStyle(p.x, y);
+        if (this._glass.style !== style) this._glass.style = style;
+    }
+
+    // The blurred wallpaper's piece under the bubble standing at x, y: the picture over the monitor as "Phóng to"
+    // lays the wallpaper (the looks' way), moved by the bubble's place on the monitor. null: the glass stays solid.
+    _glassStyle(x, y) {
+        const pic = glassPicture();
+        if (!pic) return null;
+        const mon = this.mon;
+        const scale = Math.max(mon.width / pic.width, mon.height / pic.height);
+        const w = Math.ceil(pic.width * scale), h = Math.ceil(pic.height * scale);
+        const left = Math.round((mon.width - w) / 2) - (x - mon.x), top = Math.round((mon.height - h) / 2) - (y - mon.y);
+        return `background-image: url("${pic.uri}"); background-size: ${w}px ${h}px; ` +
+            `background-position: ${left}px ${top}px;`;
     }
 
     _cells(width) {

@@ -10,6 +10,13 @@
 .panel-top .panelRight .applet-box {
   background-color: transparent;
   box-shadow: none;
+}
+/* Square zones; the applets' patches keep their 6 px corners (.panel-top .applet-box): this rule, more specific, made
+   every patch of the top bar square on Cinnamon, round on Xfce (docs/design-system.md, mục 3). */
+.panel-top .panelLeft,
+.panel-top .panelCenter,
+.panel-top .panelRight,
+.panel-top .grouped-window-list-box {
   border-radius: 0;
 }
 
@@ -48,6 +55,22 @@
   padding: 0 @{ height // 4 }@px;
 }
 /*@end@*/
+/*@if style != 'islands'@*/
+/* The zones as tall as the bar, nothing round them: CaramOS's own Cinnamon theme (the Unity look's windows) draws its
+   islands on them, 4 px off the bar's edges, and every patch of the top bar sat 4 px low, cut off at the bar's bottom
+   (QA 20/12: 20 px at 6-26 where the macOS look's are 22 px at 2-24). */
+.panel-top .panelLeft,
+.panel-top .panelCenter,
+.panel-top .panelRight {
+  margin: 0;
+  padding: 0;
+}
+/* The first patch (the Start button) off the screen's left edge as the last one is off its right (owner 20/12, "xfce PHẢI
+   GIỐNG CINNAMON": it touched the edge on Cinnamon, not on Xfce). */
+.panel-top .panelLeft {
+  padding-left: 8px;
+}
+/*@end@*/
 /*@if style == 'floating' or (style == 'strip' and (gap or corners))@*/
 /* "Một dải nổi": the strip is a picture (strip.svg: fill, hairline, soft shadow), cut in nine, inside a see-through
    border of @gap@ px, as the Windows bar floats; 85 % opaque when the strip's own would be all see-through. "Một dải
@@ -79,12 +102,18 @@
 .panel-top .applet-box {
   border-radius: 6px;
   padding: 0 8px;
-  margin: @{ max(1, (height - icon - 6) // 2) }@px 0;
+  margin: @{ max(1, (height - icon - 6) // 2) }@px 1px;  /* 2 px between two patches, as on the taskbar and Xfce */
 }
-/* The colour too: MacTahoe's .applet-box:checked:hover, as specific as the plain rule, is white on this light bar. */
+/* The colour too: MacTahoe's .applet-box:checked:hover, as specific as the plain rule, is white on this light bar.
+   The bar's text colour at 10 %, as on Xfce (xfce.css), so it shows on a dark bar too; and the tray's icons as the
+   rest: CaramOS's own theme (the Unity look's windows) lit them in its islands' white pills, round (QA 20/12:
+   .panelRight > .systray .applet-box:hover, more specific than the plain rule). */
 .panel-top .applet-box:hover,
-.panel-top .applet-box:checked {
-  background-color: @HOVER@;
+.panel-top .applet-box:checked,
+.panel-top .panelRight > .systray .applet-box:hover,
+.panel-top .panelRight > .systray .applet-box:checked {
+  background-color: @{ rgba(fg, 0.1) }@;
+  border-radius: 6px;
   color: @fg@;
 }
 /* The themes give a pressed or hovered applet their own text colour (white in MacTahoe light, on this light bar). */

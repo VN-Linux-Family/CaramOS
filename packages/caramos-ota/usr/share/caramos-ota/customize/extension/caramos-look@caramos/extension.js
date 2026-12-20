@@ -672,11 +672,32 @@ function sweepApplet(uuid, applet) {
             global.logError(e);
         }
     });
-    try {
-        if (!applet.actor.get_parent()) applet.actor.destroy();
-    } catch (e) {
-        global.logError(e);
-    }
+    sweepActorLater(uuid, applet);
+}
+
+// The actor of an applet taken off every bar goes once Cinnamon is done with it. Cinnamon flashes an applet 300 ms
+// after it adds one and reads its actor then (applet.js, on_applet_added_to_panel_internal; finishExtensionLoad adds a
+// reloaded applet that way). Destroyed before, the flash read a disposed StBoxLayout and Cinnamon died into its fallback
+// mode (VM 20/12: a look switch reloaded the Control Center, then moved it on the bar before the flash). Low priority:
+// after every default-priority source due in the same turn, the flash among them.
+const SWEEP_DELAY = 1000;
+
+function sweepActorLater(uuid, applet) {
+    const actor = applet.actor;
+    let alive = true;
+    const destroyId = actor.connect('destroy', () => { alive = false; });
+    GLib.timeout_add(GLib.PRIORITY_LOW, SWEEP_DELAY, () => {
+        if (!alive) return GLib.SOURCE_REMOVE;  // destroyed meanwhile, its handlers with it
+        actor.disconnect(destroyId);
+        try {
+            const AppletManager = imports.ui.appletManager;
+            if (!AppletManager.getRunningInstancesForUuid(uuid).includes(applet) && !actor.get_parent())
+                actor.destroy();
+        } catch (e) {
+            global.logError(e);
+        }
+        return GLib.SOURCE_REMOVE;
+    });
 }
 
 function sweepEnable() {

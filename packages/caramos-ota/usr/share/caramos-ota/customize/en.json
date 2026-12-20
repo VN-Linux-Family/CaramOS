@@ -300,5 +300,7 @@
   "Về mặc định của phần này": "Back to this part's defaults",
   "Đã đặt lại {part}": "{part} reset",
   "Xem lỗi": "Show the error",
-  "Chỉ dùng khi bật {name}": "Only with {name} on"
+  "Chỉ dùng khi bật {name}": "Only with {name} on",
+  "Đang dùng {name}": "In use: {name}",
+  "Đang dùng cỡ {name}": "In use: size {name}"
 }

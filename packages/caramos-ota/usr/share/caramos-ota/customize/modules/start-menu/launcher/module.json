@@ -15,8 +15,6 @@
   ],
   "vars": {
     "light": {
-      "LNBG": "rgba(247, 249, 247, 0.94)",
-      "LNBG_XFCE": "rgba(247, 249, 247, 0.98)",
       "LNSEARCH": "#e7eee9",
       "LNBG_HEX": "#f7f9f7",
       "LNMARK": "#2b6a44",
@@ -29,8 +27,6 @@
       "HYHOVER": "#e6e9ef"
     },
     "dark": {
-      "LNBG": "rgba(30, 35, 32, 0.94)",
-      "LNBG_XFCE": "rgba(30, 35, 32, 0.98)",
       "LNSEARCH": "#2c332e",
       "LNBG_HEX": "#1e2320",
       "LNMARK": "#4f9a6c",

@@ -40,18 +40,58 @@
 
 /* "Đồng hồ ở giữa thanh": the clock (engine.xfce_center_clock) alone in the middle island (engine.XFCE_CLOCK), drawn as CaramOS's islands. */
 @MC_BUTTON@ {
+/*@if ISLES@*/
+  /* Blocks apart (engine.island_geometry): where Cinnamon's island is on the screen, its corners, 4 px inside it. */
+  margin: @ISL_TOP@px 0 @ISL_BOTTOM@px;
+  padding: 0 4px;
+  border-radius: @{ min(ISL_R, 999) }@px;
+/*@else@*/
   margin: 4px 0;
   padding: 0 12px;
   border-radius: 999px;
+/*@end@*/
   background-color: @caramos_island;
   background-image: none;
   box-shadow: inset 0 0 0 1px @caramos_island_ring;
 }
+/*@if ISLES@*/
+
+/* Lit as Cinnamon's (taskbar/blocks/style.css): the clock's box, as tall as the tray's pills and as far off the
+   island's edges, not the whole island (QA 20/12). */
+@MC_BUTTON@ > box {
+  margin: @MID_MARGIN@px @{ max(0, MID_MARGIN - 4) }@px;
+  padding: 0 8px;
+  border-radius: @{ min(PILL_R, 999) }@px;
+}
+
+@MC_BUTTON@:hover,
+@MC_BUTTON@:checked {
+  background-color: @caramos_island;
+}
+
+@MC_BUTTON@:hover > box,
+@MC_BUTTON@:checked > box {
+  background-color: @caramos_island_hover;
+}
+
+/* Its time plain in the box: not the pill "Viên ở góc phải" draws on a clock's label (#clock-button label: the
+   plugin's clock has that name too), nor panel-islands.css's round patch. */
+@MC_LABEL@,
+@MC_BUTTON@:hover label,
+@MC_BUTTON@:checked label {
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+/*@else@*/
 
 @MC_BUTTON@:hover,
 @MC_BUTTON@:checked {
   background-color: @caramos_island_hover;
 }
+/*@end@*/
 
 @MC_LABEL@ {
   color: @caramos_island_fg;
@@ -64,11 +104,12 @@
   font-weight: normal;  /* owner 19/12: regular in every look, the lunar date lighter only */
 }
 
-/* caramos-clock's lunar date ("Ngày và âm lịch"): lighter than the time, as on Cinnamon; mùng 1 and rằm orange. */
+/* caramos-clock's lunar date ("Ngày và âm lịch"): lighter than the time, 62 % as Cinnamon's (its Pango alpha, the
+   calendar copy of apply.CAL_APPLET) and the Control Center's date pill; mùng 1 and rằm orange. */
 #caramos-clock-240 .caramos-cc-clock-lunar {
   margin-left: 0;
   font-weight: normal;
-  opacity: 0.7;
+  opacity: 0.62;
 }
 
 #caramos-clock-240 #clock-button label.caramos-cc-clock-lunar-mark {
@@ -84,15 +125,37 @@
    engine.XFCE_PAGER): the plugin draws Cinnamon's switcher itself (at the application's priority before the plugin 2.17.0, below the
    theme since, css-fallback):
    dots of its text colour (currentColor), the one in use longer and filled, or numbers in small pills. The look gives
-   it the bar's text colour, and a workspace with no window is dimmer (caramos-ws-empty, on the button: a button node
-   before the plugin 2.17.0, a caramos-ws-button one since). */
+   it the bar's text colour. A workspace with no window is as dark as the others, as on Cinnamon, whose switcher
+   cannot tell (QA 20/12: half as dark on Xfce only; the plugin marks it caramos-ws-empty). */
 #caramos-workspaces .caramos-ws-mark {
   color: @{ auto(fg, TEXT) }@;
 }
 
-#caramos-workspaces .caramos-ws-empty:not(:checked) .caramos-ws-mark {
-  opacity: 0.5;
+/*@if ISLES@*/
+
+/* Blocks apart (the Hyprland look): the workspaces in an island of their own, as Cinnamon's left block holds them
+   (engine.island_geometry: where it is, its corners). The box in the plugin's event box: an event box draws no CSS. */
+#caramos-workspaces > box {
+  margin: @ISL_TOP@px 0 @ISL_BOTTOM@px @FLOAT@px;
+  padding: 0 @{ 10 if WS_STYLE == 'big' else 8 }@px;
+  border-radius: @{ min(LEFT_R, 999) }@px;
+  background-color: @caramos_island;
+  box-shadow: inset 0 0 0 1px @caramos_island_ring;
 }
+/*@if WS_STYLE == 'big'@*/
+
+/* "Chấm to" (owner 19/12): 16 px dots, the one in use a 28 px pill in the apps' mark colour, as on Cinnamon. */
+#caramos-workspaces.caramos-ws-dots .caramos-ws-mark {
+  min-width: 16px;
+  min-height: 16px;
+}
+
+#caramos-workspaces.caramos-ws-dots .caramos-ws:checked .caramos-ws-mark {
+  min-width: 28px;
+  background-color: @MARKC@;
+}
+/*@end@*/
+/*@end@*/
 /*@if CSS_FALLBACK and workspaces != 'dots'@*/
 
 /* The plugin's look below the theme (css-fallback): the number in use filled with the bar's text colour, as on

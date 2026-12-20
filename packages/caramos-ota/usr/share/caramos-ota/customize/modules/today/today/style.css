@@ -1,5 +1,7 @@
 /* "Hôm nay" at the left end of the taskbar, where Windows 11 has its weather widget. */
-.panel-bottom .caramos-today, .panel-top .caramos-today { padding: 0 12px 0 8px; margin-left: 4px; }
+/* 8 px either side of the moon and the two lines, as every other patch on a bar (docs/design-system.md, mục 3; owner
+   20/12: the patch had more room on its right). On Xfce the same in gtk.css: the plugin's padding sits above the theme. */
+.panel-bottom .caramos-today, .panel-top .caramos-today { padding: 0 8px; margin-left: 4px; }
 .caramos-today-box { spacing: 9px; }
 /* No colour of their own: they take the bar's (its zone's ink), as the clock does; the look's text colour was dark on
    the dark Unity bar (owner 18/12). */

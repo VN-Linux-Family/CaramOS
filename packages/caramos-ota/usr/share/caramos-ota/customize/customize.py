@@ -140,6 +140,24 @@ CSS = b"""
 """
 
 
+def own_in_use(o, value):
+    """What a choice that keeps the account's own setting ("Như trong cài đặt"; the option's "own_choice", "Như
+    CaramOS" for the window titles) is, said by name when the option tells (its "own": engine.own_value):
+    "Be Vietnam Pro", "10"; "" for any other choice (owner 19/12)."""
+    if not o.get("own") or value != o.get("own_choice", "system"):
+        return ""
+    return engine.own_value(o["own"])
+
+
+def in_use_words(o, value):
+    """The row's line under its title for own_in_use: "Đang dùng Be Vietnam Pro", "Đang dùng cỡ 10"; "" for none."""
+    name = own_in_use(o, value)
+    if not name:
+        return ""
+    return tr("Đang dùng cỡ {name}").format(name=name) if o["own"].endswith("size") else \
+        tr("Đang dùng {name}").format(name=name)
+
+
 def pick_flow(flow, tiles, on_pick):
     """Fills flow (a Gtk.FlowBox) with tiles, [(widget, value, name, picked)], one of which is picked. A click, or Enter
     or Space on the focused tile (Tab and the arrows move the focus), picks a tile: FlowBox's child-activated. The
@@ -770,7 +788,8 @@ class Window(Adw.ApplicationWindow):
         for o in sorted(opts, key=lambda o: o["type"] != "image"):
             if o["type"] in ("choice", "image"):
                 value = shown_value(o, chosen.get(o["key"]))
-                return next((pick(c["label"]) for c in o["choices"] if c["value"] == value), name)
+                return own_in_use(o, value) or \
+                    next((pick(c["label"]) for c in o["choices"] if c["value"] == value), name)
         return tr("Có")
 
     # ------------------------------------------------------------ pages
@@ -1613,9 +1632,16 @@ class Window(Adw.ApplicationWindow):
             values = [c["value"] for c in o["choices"]]
             # a value under its name of before ("was": the clock's "date-lunar" is "Ngày" with "Ngày âm lịch" on)
             value = next((c["value"] for c in o["choices"] if value in c.get("was", ())), value)
-            row = Adw.ComboRow(title=title, subtitle=about, **plain, model=Gtk.StringList.new(labels))
+            row = Adw.ComboRow(title=title, subtitle=in_use_words(o, value) or about, **plain,
+                               model=Gtk.StringList.new(labels))
             row.set_selected(values.index(value) if value in values else 0)
-            row.connect("notify::selected", lambda r, _p: self._set(slot, o["key"], values[r.get_selected()]))
+
+            def picked(r, _p):
+                new = values[r.get_selected()]
+                if o.get("own"):  # "Như trong cài đặt" says which font under the option's name
+                    r.set_subtitle(in_use_words(o, new) or about)
+                self._set(slot, o["key"], new)
+            row.connect("notify::selected", picked)
             return row
         if t == "int":
             row = Adw.ActionRow(title=title, subtitle=about, **plain)

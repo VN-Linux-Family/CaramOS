@@ -2,6 +2,7 @@
   "schema": 1,
   "slot": "windows",
   "id": "caramos",
+  "css": "style.css",
   "name": {
     "vi": "CaramOS cổ điển",
     "en": "CaramOS classic"

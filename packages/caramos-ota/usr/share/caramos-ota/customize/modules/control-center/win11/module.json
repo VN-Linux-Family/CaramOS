@@ -11,6 +11,9 @@
     "en": "Tiles with 6 px corners, accent colour when on, thin sliders"
   },
   "accent": "blue",
+  "hooks": [
+    "cc-win11"
+  ],
   "vars": {
     "light": {
       "CCBG": "rgba(243, 243, 243, 0.99)",
@@ -32,6 +35,7 @@
     }
   },
   "css": "style.css",
+  "gtk": "gtk.css",
   "options": [
     {
       "key": "tiles",

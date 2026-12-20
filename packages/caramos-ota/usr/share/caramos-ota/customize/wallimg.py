@@ -7,6 +7,7 @@ modification time) and the settings: the next call with the same ones only check
 Pillow. Make them when a look is applied, never at login: a warm cache costs one stat.
 
     processed(path, blur=0, dim=0, size=None) -> the picture to show (path itself when nothing changes it)
+    glass(path) -> the picture under the Start menu (the launcher's glass), blurred a little
     region(path, screen_size, rect, blur=0, tint=None, fit="zoom") -> the piece of the screen's wallpaper under rect
     solid(colour) -> a plain picture of that colour ("Màu trơn")
     strip(svg, width, edge) -> a bar's strip as xfce4-panel paints it under the bar, its middle column and ends
@@ -129,6 +130,38 @@ def launchpad(path):
         return None
     lightness = sum(0.2126 * r + 0.7152 * g + 0.0722 * b for r, g, b in px) / len(px) / 255
     return processed(path, blur=36, dim=pad_dim(lightness), height=720, kind="pad")
+
+
+# The Start menu's glass (owner, 20/12, "Mờ vừa"): blurred enough to calm the picture under the menu's words, not
+# so much that its shapes go. The release set's blur/ copies (tools/build.py: 36 px, colours 1.15) are Launchpad's.
+GLASS_HEIGHT, GLASS_BLUR = 720, 8
+
+
+def glass_name(path):
+    """glass-<the first 16 hex digits of the SHA-256 of the picture's absolute path>.jpg: the name under which
+    launcher.js and xfce4-caramos-plugin's launcher look for the glass of the wallpaper in CACHE
+    (~/.config/caramos/look/build/wall), with no list of them anywhere."""
+    return f"glass-{hashlib.sha256(os.path.abspath(path).encode()).hexdigest()[:16]}.jpg"
+
+
+def glass(path):
+    """The Start menu's glass of the wallpaper path (owner, 20/12: the wallpaper under the menu, blurred, never what is
+    behind it; "Mờ vừa": its shapes still show): GLASS_HEIGHT high, blurred GLASS_BLUR px, in its own colours. Always
+    a copy made into CACHE under glass_name(), made again when the picture is newer: on the release set's blur/ copies
+    (Launchpad's, 36 px) the menu looked solid. -> its path, None when it cannot be made."""
+    path = pathlib.Path(path)
+    out = CACHE / glass_name(path)
+    try:
+        if out.is_file() and out.stat().st_mtime >= path.stat().st_mtime:
+            return out
+        from PIL import Image
+        with Image.open(path) as im:
+            img = im.convert("RGB")
+        img = img.resize((max(1, round(img.width * GLASS_HEIGHT / img.height)), GLASS_HEIGHT), Image.LANCZOS)
+        _save(_effects(img, GLASS_BLUR, 0), out, "JPEG")
+    except (ImportError, OSError, ValueError):
+        return None
+    return out
 
 
 def processed(path, blur=0, dim=0, size=None, height=None, kind="wall"):

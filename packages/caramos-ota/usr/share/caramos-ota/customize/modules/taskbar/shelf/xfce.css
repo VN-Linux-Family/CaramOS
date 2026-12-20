@@ -4,7 +4,7 @@
 /*@if style == 'islands'@*/
 @define-color caramos_island @{ rgba(color, 1 - transparency / 100) }@;
 @define-color caramos_island_ring @{ LINE if border == 'hairline' or (border == 'auto' and style == 'islands') else ACCENT if border == 'accent' else border_color if border == 'custom' else 'transparent' }@;
-@define-color caramos_island_hover @HOVER@;
+@define-color caramos_island_hover @TRAY_HOVER@;
 @define-color caramos_island_fg @{ auto(fg, TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff')) }@;
 /*@else@*/
 /*@if STRIP@*/
@@ -92,21 +92,24 @@
 /*@end@*/
 
 #caramos-launcher-1 button image {
-  margin: 7px 8px;
+  margin: 7px 8px 7px 5px;  /* the khế 9 px from the bar's end, as on Cinnamon */
   padding: 0;
   border-radius: 999px;
 }
 
+/* The ring in the colour of every other patch on the bar (the apps', the tray's), as Cinnamon's circle. */
 #caramos-launcher-1 button:hover image,
 #caramos-launcher-1 button:checked image {
-  box-shadow: 0 0 0 @{ 4 + (36 - icon) // 2 }@px @PILL_HOVER@;
+  box-shadow: 0 0 0 @{ 4 + (36 - icon) // 2 }@px @TRAY_HOVER@;
 }
 
 /* The apps: a 40 px plate under the one in front, a patch when pointed at; docklike draws the marks (an orange bar
    under the focused app, a dot under the others that run: engine.xfce_look's "dock"). */
 #docklike-plugin button {
-  margin: 0;
-  padding: 0 @{ gap // 2 - 4 }@px;
+  /* an app every icon + gap px, as on Cinnamon: the 4 px sides, docklike's APPS_SPACING between two buttons, the rest
+     here */
+  margin: 0 @{ min(0, (gap - 8 - APPS_SPACING) - (gap - 8 - APPS_SPACING) // 2) }@px 0 @{ min(0, (gap - 8 - APPS_SPACING) // 2) }@px;
+  padding: 0 @{ max(0, (gap - 8 - APPS_SPACING) - (gap - 8 - APPS_SPACING) // 2) }@px 0 @{ max(0, (gap - 8 - APPS_SPACING) // 2) }@px;
   min-width: 0;
   min-height: 0;
   border: @{ 4 + (float if style == 'shelf' else 0) }@px solid transparent;
@@ -120,13 +123,41 @@
 }
 
 #docklike-plugin button:hover {
-  background-color: @HOVER@;
+  background-color: @APPS_HOVER@;
 }
 
 #docklike-plugin button.active_group,
 #docklike-plugin button.active_group:hover {
   background-color: @{ rgba(PILL, PILL_ALPHA) if active_color == 'auto' else active_color }@;
 }
+/*@if style == 'shelf' and position != 'top'@*/
+/* "Kệ liền": the tile behind an app as on Cinnamon (blocks/style.css): its size, where it sits (TILE_TOP and
+   TILE_BOTTOM: compose_xfce from blocks_env, the bar's "Cách mép màn hình" in them) and its corners, room for the
+   mark under it; an app every icon + gap px: docklike puts APPS_SPACING between two buttons (5 px on the 56 px
+   panel), the margins take off what the tile and its sides leave over (QA 20/12: 49 px beside 48). */
+#docklike-plugin button {
+  margin: 0 @{ (gap - 8 - 2 * max(0, (gap - 12) // 2) - APPS_SPACING) - (gap - 8 - 2 * max(0, (gap - 12) // 2) - APPS_SPACING) // 2 }@px 0 @{ (gap - 8 - 2 * max(0, (gap - 12) // 2) - APPS_SPACING) // 2 }@px;
+  padding: 0 4px;
+  border-width: @TILE_TOP@px @{ max(0, (gap - 12) // 2) }@px @TILE_BOTTOM@px;
+  border-radius: @{ min(APPS_R, TILE_H // 2) + max(0, (gap - 12) // 2) }@px / @{ min(APPS_R, TILE_H // 2) + TILE_TOP }@px @{ min(APPS_R, TILE_H // 2) + TILE_TOP }@px @{ min(APPS_R, TILE_H // 2) + TILE_BOTTOM }@px @{ min(APPS_R, TILE_H // 2) + TILE_BOTTOM }@px;
+}
+/*@end@*/
+/*@if MARKS and style == 'shelf' and position != 'top'@*/
+/* The marks under running apps as Cinnamon's, right under the tile (engine.xfce_css_marks, acceptance B26). */
+#docklike-plugin button.open_group,
+#docklike-plugin button.active_group {
+  background-image: url("file://@MARK_OPEN@"), none;
+  background-size: @MARK_OPEN_W@px @MARK_H@px, auto;
+  background-origin: border-box, padding-box;
+  background-clip: border-box, padding-box;
+  background-position: center @{ TILE_TOP + TILE_H + 3 - MARK_H }@px, center;
+  background-repeat: no-repeat;
+}
+#docklike-plugin button.active_group {
+  background-image: url("file://@MARK_ACTIVE@"), none;
+  background-size: @MARK_ACTIVE_W@px @MARK_H@px, auto;
+}
+/*@end@*/
 
 /* The right side on the one bar: tray icons and Feedback & Help light a 32 px round patch; the date and the status
    are pills. "3 đảo" keeps the island pieces of panel-islands.css there (its right island ends round). */
@@ -151,7 +182,7 @@
 
 #launcher-6 button:hover,
 #systray-3 button:hover {
-  background-color: @HOVER@;
+  background-color: @TRAY_HOVER@;
 }
 
 #launcher-6 button image {
@@ -271,11 +302,12 @@
   font-weight: normal;  /* owner 19/12: regular in every look, the lunar date lighter only */
 }
 
-/* caramos-clock's lunar date ("Ngày và âm lịch"): lighter than the time, as on Cinnamon; mùng 1 and rằm orange. */
+/* caramos-clock's lunar date ("Ngày và âm lịch"): lighter than the time, 62 % as Cinnamon's (its Pango alpha, the
+   calendar copy of apply.CAL_APPLET) and the Control Center's date pill; mùng 1 and rằm orange. */
 #caramos-clock-240 .caramos-cc-clock-lunar {
   margin-left: 0;
   font-weight: normal;
-  opacity: 0.7;
+  opacity: 0.62;
 }
 
 #caramos-clock-240 #clock-button label.caramos-cc-clock-lunar-mark {
@@ -291,15 +323,12 @@
    engine.XFCE_PAGER): the plugin draws Cinnamon's switcher itself (at the application's priority before the plugin 2.17.0, below the
    theme since, css-fallback):
    dots of its text colour (currentColor), the one in use longer and filled, or numbers in small pills. The look gives
-   it the bar's text colour, and a workspace with no window is dimmer (caramos-ws-empty, on the button: a button node
-   before the plugin 2.17.0, a caramos-ws-button one since). */
+   it the bar's text colour. A workspace with no window is as dark as the others, as on Cinnamon, whose switcher
+   cannot tell (QA 20/12: half as dark on Xfce only; the plugin marks it caramos-ws-empty). */
 #caramos-workspaces .caramos-ws-mark {
   color: @{ auto(fg, TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff')) }@;
 }
 
-#caramos-workspaces .caramos-ws-empty:not(:checked) .caramos-ws-mark {
-  opacity: 0.5;
-}
 /*@if CSS_FALLBACK and workspaces != 'dots'@*/
 
 /* The plugin's look below the theme (css-fallback): the number in use filled with the bar's text colour, as on

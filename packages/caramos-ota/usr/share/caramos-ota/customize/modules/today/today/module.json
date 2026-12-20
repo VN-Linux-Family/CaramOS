@@ -14,6 +14,7 @@
     "today"
   ],
   "css": "style.css",
+  "gtk": "gtk.css",
   "options": [
     {
       "key": "moon",

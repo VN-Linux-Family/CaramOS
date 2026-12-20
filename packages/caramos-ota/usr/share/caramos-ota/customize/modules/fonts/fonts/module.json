@@ -89,7 +89,8 @@
       "retired": [
         "Ubuntu Sans",
         "Ubuntu"
-      ]
+      ],
+      "own": "font-family"
     },
     {
       "key": "font_size",
@@ -135,7 +136,8 @@
             "en": "Extra large (12)"
           }
         }
-      ]
+      ],
+      "own": "font-size"
     },
     {
       "key": "mono_font",
@@ -183,7 +185,8 @@
           },
           "set": "fonts/caramos-ibm-plex-mono"
         }
-      ]
+      ],
+      "own": "mono-family"
     },
     {
       "key": "title",
@@ -236,7 +239,9 @@
             "en": "Monospace, bold"
           }
         }
-      ]
+      ],
+      "own": "title-family",
+      "own_choice": "caramos"
     }
   ]
 }

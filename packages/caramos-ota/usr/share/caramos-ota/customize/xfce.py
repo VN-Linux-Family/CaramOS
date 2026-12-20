@@ -22,6 +22,7 @@ import pathlib
 import re
 import shutil
 import subprocess
+import sys
 import time
 
 import motion
@@ -41,7 +42,10 @@ ISLANDS_IMPORT = re.compile(r'[ \t]*@import url\("file:///usr/share/caramos-ota/
 CSS_URL = re.compile(r'url\((["\']?)(?![a-zA-Z][a-zA-Z0-9+.-]*:)([^"\')]+)\1\)')
 CSS_IMPORT = re.compile(r'@import\s+(["\'])(?![a-zA-Z][a-zA-Z0-9+.-]*:)([^"\']+)\1')
 
-WM_RIGHT = "O|HMC"  # CaramOS Xfce's own (xfwm4.xml): the window menu at the left, the three buttons at the right
+# The three buttons at the right, as Cinnamon's (engine.wm_buttons: ":minimize,maximize,close"). CaramOS Xfce's own
+# layout (xfwm4.xml, "O|HMC") also has the window menu button at the left, which no Cinnamon look draws (round 3,
+# 20/12): the menu is still on a right click on the title bar and on Alt+Space, on both desktops.
+WM_RIGHT = "|HMC"
 WM_LEFT = "CHM|"     # close, minimise, maximise at the left, as macOS has them
 TERMINAL_MARK = "xfce-terminal-font.json"  # in apply.STATE: Terminal's "Dùng phông chữ hệ thống" before the look's
 # "Nút trên thanh tiêu đề" other than all three: the same layouts without the buttons left out (H minimise, M maximise)
@@ -421,11 +425,14 @@ def save_orig():
             orig = json.loads(ORIG.read_text(encoding="utf-8"))
         except ValueError:
             pass
-    if "wallpapers" in orig and "pins" in orig and "nemo" in orig and "lotus-icons" in orig:
+    if "wallpapers" in orig and "pins" in orig and "nemo" in orig and "lotus-icons" in orig and "nemo-look" in orig:
         return orig
     orig.setdefault("lotus-icons", lotus_now())  # no look set it before this key came: still the account's own
     orig.setdefault("wallpapers", wallpapers())
     orig.setdefault("nemo", {f"{s} {k}": gget(s, k) for s, k in NEMO_KEYS})
+    # Nemo's menu bar and side pane (apply.NEMO_LOOK): no look on Xfce changed them before this key came.
+    import apply as cinnamon
+    orig.setdefault("nemo-look", {f"{s} {k}": gget(s, k) for s, k, _v in cinnamon.NEMO_LOOK})
     orig.setdefault("pins", (read_rc(DOCKLIKE) or read_rc(DOCKLIKE_DEFAULTS)).get("pinned"))
     ORIG.parent.mkdir(parents=True, exist_ok=True)
     ORIG.write_text(json.dumps(orig, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -854,6 +861,13 @@ def apply(look, orig):
         value = nemo.get(f"{s} {k}", (orig.get("nemo") or {}).get(f"{s} {k}"))
         if value is not None:
             gset(s, k, value)
+    # Nemo as Cinnamon has it under every look: no menu bar, the places in the side pane; the account's own again
+    # under CaramOS's own look (no css).
+    import apply as cinnamon
+    for s, k, v in cinnamon.NEMO_LOOK:
+        value = (orig.get("nemo-look") or {}).get(f"{s} {k}") if look.get("css") is None else v
+        if value is not None:
+            gset(s, k, value)
     if look.get("css") is None:
         drop_layers()
     return name
@@ -1167,6 +1181,57 @@ def stop_panel():
 def start_panel():
     subprocess.Popen([PANEL], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                      start_new_session=True, env=panel_env())
+    panel_above_soon()
+
+
+def panel_above_soon():
+    """keep_middle_above() in a process of its own: xfce4-panel's windows come a while after it starts (or after the
+    session does, at login)."""
+    engine_py = str(pathlib.Path(__file__).with_name("engine.py"))
+    subprocess.Popen([sys.executable or "python3", engine_py, "panel-above"], stdin=subprocess.DEVNULL,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+
+
+def middle_docks(windows, screen_width):
+    """The panels in the middle of an edge, shorter than it, of [(window id, x, width)]: the see-through panel of the
+    apps over a bar (engine.xfce_layout), the middle island, the dock."""
+    return [i for i, x, width in windows
+            if 0 < width < screen_width - 20 and abs(x + width / 2 - screen_width / 2) <= 2]
+
+
+def keep_middle_above(wait=20.0):
+    """Owner 19/12 (the Windows look): xfwm4 raises a panel that is clicked, so the bar's panel came over the apps'
+    see-through one in its middle and they showed pale through it. The panels in the middle stay above
+    (_NET_WM_STATE_ABOVE). Waits up to `wait` s for xfce4-panel's windows; the number of panels it set."""
+    try:
+        import gi
+        gi.require_version("Gtk", "3.0")
+        gi.require_version("Wnck", "3.0")
+        from gi.repository import Gtk, Wnck
+    except (ImportError, ValueError):
+        return 0
+    screen = Wnck.Screen.get_default()
+    if screen is None:
+        return 0
+    end = time.monotonic() + wait
+    while time.monotonic() < end:
+        while Gtk.events_pending():
+            Gtk.main_iteration()
+        screen.force_update()
+        docks = {w.get_xid(): w for w in screen.get_windows()
+                 if w.get_window_type() == Wnck.WindowType.DOCK
+                 and (w.get_class_instance_name() or w.get_class_group_name() or "").lower() == PANEL}
+        full = any(w.get_geometry()[2] >= screen.get_width() - 20 for w in docks.values())
+        middle = middle_docks([(i, *w.get_geometry()[0:3:2]) for i, w in docks.items()], screen.get_width())
+        if middle and full:
+            for i in middle:
+                if not docks[i].is_above():
+                    docks[i].make_above()
+            while Gtk.events_pending():
+                Gtk.main_iteration()
+            return len(middle)
+        time.sleep(0.5)
+    return 0
 
 
 CARAMOS_XDG = "/etc/xdg/caramos-xfce"  # CaramOS's Xfce defaults: the panels, the menu's favourites, the dock's pins
@@ -1237,13 +1302,13 @@ DOCK_MIN_ICON = 24
 def dock_fit(icon, width, apps, side, gap):
     """The dock's icon size on a screen width px wide (None: unknown, icon as it is), when the corners take side px each
     (engine.XFCE_DOCK_SIDE) and the dock holds apps buttons: the biggest that keeps the dock clear of the corners, never
-    over icon nor under DOCK_MIN_ICON (what 1366 px with the long clock needs). A button is its icon and
-    gap + 3 px (dock/xfce.css: padding and border); the panel adds 2 × 8 px of padding and 2 px of border, and 8 px
-    stay free each side."""
+    over icon nor under DOCK_MIN_ICON (what 1366 px with the long clock needs). An app every icon + gap px, as on
+    Cinnamon (dock/xfce.css); the shelf adds 8 px at each end and the line before the trash 21 px; 8 px stay free each
+    side."""
     if not width or apps <= 0:
         return icon
-    room = width - 2 * side - 2 * 8 - 18
-    return max(DOCK_MIN_ICON, min(icon, room // apps - gap - 3))
+    room = width - 2 * side - 2 * 8 - 2 * 8 - 21
+    return max(DOCK_MIN_ICON, min(icon, room // apps - gap))
 
 
 def fitted(panels, dock):

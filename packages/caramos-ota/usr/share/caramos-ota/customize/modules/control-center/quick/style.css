@@ -10,6 +10,11 @@
   border-radius: 24px;
   box-shadow: none;
 }
+/* The calendar (bấm đồng hồ) as round as this Control Center beside it, as on Xfce, where it is a page of the Control
+   Center's card. */
+.menu.calendar-background .popup-menu-content {
+  border-radius: 24px;
+}
 .caramos-cc-popup.caramos-cc-quick .popup-menu-content,
 .caramos-cc-popup.caramos-cc-quick .caramos-cc-popup-box {
   border-radius: 24px;
@@ -256,6 +261,17 @@
   -slider-height: 28px;
   -slider-handle-radius: 0;
 }
+/* The fill's round end. With a handle of radius 0, slider.js drew the fill square to the end and, at 100 %, the
+   corners round the bar's end in the track's colour. A handle as thick as the bar, in the fill's colour, is the end.
+   The Control Center's own colours; a colour of one's own gets it inline (CC_QUICK). */
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-orange .caramos-cc-slider-item .popup-slider-menu-item { -slider-handle-radius: 14px; color: #f59f22; }
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-blue .caramos-cc-slider-item .popup-slider-menu-item { -slider-handle-radius: 14px; color: #3584e4; }
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-teal .caramos-cc-slider-item .popup-slider-menu-item { -slider-handle-radius: 14px; color: #1a9aa0; }
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-green .caramos-cc-slider-item .popup-slider-menu-item { -slider-handle-radius: 14px; color: @QACCENT@; }
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-purple .caramos-cc-slider-item .popup-slider-menu-item { -slider-handle-radius: 14px; color: #8c5dd8; }
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-pink .caramos-cc-slider-item .popup-slider-menu-item { -slider-handle-radius: 14px; color: #d9488b; }
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-red .caramos-cc-slider-item .popup-slider-menu-item { -slider-handle-radius: 14px; color: #e0353b; }
+.caramos-cc-popup.caramos-cc-quick.caramos-cc-accent-graphite .caramos-cc-slider-item .popup-slider-menu-item { -slider-handle-radius: 14px; color: #66707c; }
 /* No grey plate on a slider under the pointer (owner, 17/12: "một cục hover hình vuông"): the bar itself shows it. */
 .caramos-cc-popup.caramos-cc-quick .caramos-cc-slider-item:hover,
 .caramos-cc-popup.caramos-cc-quick .caramos-cc-slider-item:active,

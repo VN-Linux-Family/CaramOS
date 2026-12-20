@@ -14,6 +14,7 @@
 
 #include <gdk/gdkkeysyms.h>
 #include <gio/gdesktopappinfo.h>
+#include <glib/gstdio.h>
 #include <math.h>
 #include <string.h>
 
@@ -68,7 +69,9 @@ struct _LnWindow
   /* CaramOS Looks' settings (ln-settings.h) and the cells they give. */
   LnSettings settings;
   LnLayout layout;
-  GtkCssProvider *alpha; /* opacity below 100: the bubble's background, on the card alone */
+  GtkCssProvider *alpha; /* the bubble's background, its glass and colour (update_glass), on the card alone */
+  char *glass_key;       /* what that background was made of */
+  GdkRectangle monitor;  /* the monitor the bubble last opened on */
   GtkCssProvider *plate; /* icon-size other than 48: the folders' plates, on each plate */
   GtkCssProvider *looks; /* launcher-2 (select, border, select-color, font): for the screen, above launcher.css */
   GtkWidget *sidebar_scroll; /* groups = sidebar: the groups' column, left of the list */
@@ -156,6 +159,7 @@ static GtkWidget *line_new (const char *extra);
 static GtkWidget *grid_new (void);
 static void reset_content (LnWindow *w);
 static void gone (LnWindow *w);
+static void update_glass (LnWindow *w);
 
 /* ---- small helpers ---- */
 
@@ -1563,6 +1567,8 @@ ln_window_show_at (LnWindow *w, const GdkRectangle *shelf, int button_x, guint32
   gtk_window_resize (GTK_WINDOW (w->window), width, height);
   w->x = x;
   w->y = y;
+  w->monitor = geometry;
+  update_glass (w); /* the wallpaper may have changed while it was closed */
   w->anim_dy = at_top ? -LN_RISE : LN_RISE;
   /* GTK keeps the place where it rests, for the end of the fall and for the next opening; a window still on the
    * screen (opened again while it fades out) moves there now, another one when it is mapped. */
@@ -1849,6 +1855,7 @@ ln_window_free (LnWindow *w)
   g_clear_pointer (&w->groups, g_ptr_array_unref);
   g_clear_pointer (&w->all, g_ptr_array_unref);
   g_clear_object (&w->alpha);
+  g_clear_pointer (&w->glass_key, g_free);
   g_clear_object (&w->plate);
   ln_model_unref (w->model);
   g_free (w->recent_key);
@@ -1973,29 +1980,86 @@ ln_window_set_model (LnWindow *w, LnModel *model)
   ln_pad_set_model (w->pad, w->model);
 }
 
-/* opacity below 100: the bubble's background colour of launcher.css, light and dark, with that much of its alpha
- * (0.98 x 80 % for 80), on the card alone. Not without a compositor (.opaque): the window cannot be see-through. */
+char *
+ln_window_glass_css (const char *uri, int width, int height, const GdkRectangle *monitor, int x, int y, int opacity)
+{
+  static const struct
+  {
+    const char *scope;
+    int r, g, b;
+  } tones[] = { { ".caramos-ln-window", 247, 249, 247 }, { ".caramos-ln-window.dark", 30, 35, 32 } };
+  GString *css = g_string_new (NULL);
+  char alpha[G_ASCII_DTOSTR_BUF_SIZE];
+  gboolean glass = uri != NULL && width > 0 && height > 0 && monitor != NULL && monitor->width > 0
+                   && monitor->height > 0 && opacity < 100;
+  int w = 0, h = 0, left = 0, top = 0;
+
+  g_ascii_formatd (alpha, sizeof alpha, "%.3f", CLAMP (opacity, 0, 100) / 100.0);
+  if (glass)
+    {
+      /* As launcher.js: the picture over the monitor as "Phóng to" lays the wallpaper, moved by the bubble's place on
+       * the monitor (Math.round: halves up). */
+      double scale = MAX ((double) monitor->width / width, (double) monitor->height / height);
+
+      w = (int) ceil (width * scale);
+      h = (int) ceil (height * scale);
+      left = (int) floor ((monitor->width - w) / 2.0 + 0.5) - (x - monitor->x);
+      top = (int) floor ((monitor->height - h) / 2.0 + 0.5) - (y - monitor->y);
+    }
+  for (guint i = 0; i < G_N_ELEMENTS (tones); i++)
+    {
+      if (glass)
+        g_string_append_printf (css,
+                                "%s .caramos-ln { background-color: rgb(%d, %d, %d); background-image: "
+                                "linear-gradient(rgba(%d, %d, %d, %s), rgba(%d, %d, %d, %s)), url(\"%s\"); "
+                                "background-size: auto, %dpx %dpx; background-position: 0 0, %dpx %dpx; "
+                                "background-repeat: no-repeat; background-origin: border-box; }\n",
+                                tones[i].scope, tones[i].r, tones[i].g, tones[i].b, tones[i].r, tones[i].g, tones[i].b,
+                                alpha, tones[i].r, tones[i].g, tones[i].b, alpha, uri, w, h, left, top);
+      else
+        g_string_append_printf (css, "%s .caramos-ln { background-color: rgb(%d, %d, %d); background-image: none; }\n",
+                                tones[i].scope, tones[i].r, tones[i].g, tones[i].b);
+    }
+  return g_string_free (css, FALSE);
+}
+
+/* The bubble's background, its glass (owner, 20/12): the blurred wallpaper under it (ln_pad_glass_path), the
+ * launcher's colour over it at opacity % ("Độ trong suốt" of CaramOS Looks is how much of the picture shows, as
+ * launcher.js on Cinnamon), on the card alone. Never the windows or the desktop behind it: at opacity 100 (the
+ * default, the Start menus of the other looks) or with no blurred picture the colour is solid. Made again when the
+ * picture, its file, the monitor, the place or the opacity change. */
 static void
-update_alpha (LnWindow *w)
+update_glass (LnWindow *w)
 {
   GtkStyleContext *context = gtk_widget_get_style_context (w->card);
-  char alpha[G_ASCII_DTOSTR_BUF_SIZE];
-  g_autofree char *css = NULL;
+  g_autofree char *wall = NULL, *path = NULL, *uri = NULL, *css = NULL, *key = NULL;
+  int width = 0, height = 0;
+  GStatBuf st;
 
+  /* Before the bubble has a monitor to open on, the colour alone, and xfconf is not asked. */
+  if (w->monitor.width > 0)
+    {
+      wall = ln_pad_wallpaper ();
+      path = ln_pad_glass_path (wall);
+    }
+  if (path != NULL && gdk_pixbuf_get_file_info (path, &width, &height) != NULL && width > 0 && height > 0)
+    uri = g_filename_to_uri (path, NULL, NULL);
+  key = g_strdup_printf ("%s|%" G_GINT64_FORMAT "|%d,%d,%dx%d|%d,%d|%d", uri != NULL ? uri : "",
+                         uri != NULL && g_stat (path, &st) == 0 ? (gint64) st.st_mtime : (gint64) 0, w->monitor.x,
+                         w->monitor.y, w->monitor.width, w->monitor.height, w->x, w->y, w->settings.opacity);
+  if (w->alpha != NULL && g_strcmp0 (key, w->glass_key) == 0)
+    return;
   if (w->alpha != NULL)
     {
       gtk_style_context_remove_provider (context, GTK_STYLE_PROVIDER (w->alpha));
       g_clear_object (&w->alpha);
     }
-  if (w->settings.opacity >= 100)
-    return;
-  g_ascii_formatd (alpha, sizeof alpha, "%.3f", 0.98 * w->settings.opacity / 100.0);
-  css = g_strdup_printf (".caramos-ln-window:not(.opaque) .caramos-ln { background-color: rgba(247, 249, 247, %s); }\n"
-                         ".caramos-ln-window.dark:not(.opaque) .caramos-ln { background-color: rgba(30, 35, 32, %s); }\n",
-                         alpha, alpha);
+  css = ln_window_glass_css (uri, width, height, &w->monitor, w->x, w->y, w->settings.opacity);
   w->alpha = gtk_css_provider_new ();
   gtk_css_provider_load_from_data (w->alpha, css, -1, NULL);
   gtk_style_context_add_provider (context, GTK_STYLE_PROVIDER (w->alpha), GTK_STYLE_PROVIDER_PRIORITY_USER + 2);
+  g_free (w->glass_key);
+  w->glass_key = g_steal_pointer (&key);
 }
 
 /* launcher-2: the rules of ln_settings_css, for the screen (they reach the tiles inside the window) at USER + 2, above
@@ -2030,7 +2094,7 @@ ln_window_set_settings (LnWindow *w, const LnSettings *settings)
   close_now (w);
   w->settings = *settings;
   ln_pad_set_settings (w->pad, settings);
-  update_alpha (w);
+  update_glass (w);
   update_looks (w);
   /* The place, the opacity and the launcher-2 colours and font change nothing inside: the next opening takes the
    * place, the style sheet does the rest. */
@@ -2164,6 +2228,12 @@ GtkWidget *
 ln_window_get_sidebar (LnWindow *w)
 {
   return gtk_widget_get_visible (w->sidebar_scroll) ? w->sidebar : NULL;
+}
+
+char *
+ln_window_get_glass_css (LnWindow *w)
+{
+  return w->alpha != NULL ? gtk_css_provider_to_string (w->alpha) : NULL;
 }
 
 GtkWidget *

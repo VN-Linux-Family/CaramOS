@@ -22,7 +22,7 @@
 
 G_BEGIN_DECLS
 
-#define CC_CALENDAR_CARD_WIDTH 296 /* seven 38 px days in the 12 px sides of the Control Center's card */
+#define CC_CALENDAR_CARD_WIDTH 296 /* style.css: seven 38 px days in the 12 px sides of the Control Center's card */
 #define CC_CALENDAR_TIME_SETTINGS "time-admin" /* Date and Time of gnome-system-tools, in Mint's Xfce edition */
 
 #define CC_TYPE_CALENDAR (cc_calendar_get_type ())

@@ -1,5 +1,8 @@
 xfce4-caramos-plugin (2.20.0) UNRELEASED; urgency=medium
 
+  * Calendar: the card's width comes from style.css (min-width, the same
+    296 px as the size request it replaces), so CaramOS Looks can lay the
+    month out as Cinnamon's calendar of the look, narrower.
   * Clock (cc-date-css): the date pill of the new CaramOS look has its
     own class, caramos-cc-date, and is bold only at the fallback priority,
     so the theme and CaramOS Looks' CSS decide its weight (Cinnamon's
@@ -14,8 +17,19 @@ xfce4-caramos-plugin (2.20.0) UNRELEASED; urgency=medium
     its date and the date pill its lunar date under the date. In a row
     they were wider than the bar, over the window beside it. Back on a
     bar along an edge they are in a row again.
+  * Launcher: the bubble lies on a glass of the wallpaper (owner,
+    20/12): the blurred piece of the wallpaper under it, as Cinnamon's
+    launcher.js draws it, with the bubble's colour over it at opacity %
+    (CaramOS Looks' "Độ trong suốt" is how much of the picture shows).
+    The windows and the desktop's icons behind it never show through:
+    at opacity 100 (the default, the other looks' Start menus) or with
+    no blurred picture the bubble is solid; it was 98 % over the
+    desktop. The picture is the copy CaramOS Looks makes when it puts the
+    wallpaper on the desktop, blurred a little (owner 20/12, "Mờ vừa":
+    the wallpaper's shapes show through); else Launchpad's (the release
+    set's blur/ copy, <name>-blur.jpg), blurred 36 px.
 
- -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Wed, 16 Dec 2026 23:10:00 +0700
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 20 Dec 2026 10:00:00 +0700
 
 xfce4-caramos-plugin (2.19.0) UNRELEASED; urgency=medium
 

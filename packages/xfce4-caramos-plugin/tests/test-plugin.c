@@ -1900,8 +1900,13 @@ body_clock_opens_calendar (void)
   g_assert_true (gtk_widget_get_state_flags (clock) & GTK_STATE_FLAG_CHECKED);
   card = cc_card_popup_card (CC_CARD_POPUP (calendar));
   g_assert_true (gtk_style_context_has_class (gtk_widget_get_style_context (card), "caramos-cc-calendar"));
+  /* Its width from style.css, not a size request: CaramOS Looks narrows it to Cinnamon's calendar. The days need a
+   * little more than the min-width (298 px, as with the size request before). */
   gtk_widget_get_size_request (card, &width, NULL);
-  g_assert_cmpint (width, ==, CC_CALENDAR_CARD_WIDTH);
+  g_assert_cmpint (width, ==, -1);
+  gtk_widget_get_preferred_width (card, &width, NULL);
+  g_assert_cmpint (width, >=, CC_CALENDAR_CARD_WIDTH);
+  g_assert_cmpint (width, <=, CC_CALENDAR_CARD_WIDTH + 4);
   g_assert_true (cc_card_popup_get_anchor (CC_CARD_POPUP (calendar), &anchor));
   /* Centred on the clock, on a screen wide enough not to push it inside. */
   g_assert_cmpint (cc_card_popup_left (CC_CARD_POPUP (calendar),

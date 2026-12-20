@@ -13,8 +13,19 @@
 # Someone who gave Alt+F1 to something else keeps it, and their Super_L shortcut, without xcape. Before the user's
 # first change of a shortcut Xfce uses the system defaults (commands/default), which CaramOS sets the same way
 # (migration 20261120100000, the ISO's xfce4-keyboard-shortcuts.xml).
+#
+# The Start menu's command is Whisker's, or caramos-launcher's (xfce4-caramos-plugin) once CaramOS Looks puts the
+# launcher on the panel: "caramos-launcher --use launcher" points Alt+F1 at it. Both are the Start menu here; without
+# the second, the Super key opened nothing after that (20/12).
 
 MENU=xfce4-popup-whiskermenu
+
+is_menu() {
+    case "$1" in
+        xfce4-popup-whiskermenu|caramos-launcher) return 0 ;;
+    esac
+    return 1
+}
 
 command -v xcape >/dev/null 2>&1 || exit 0
 command -v xfconf-query >/dev/null 2>&1 || exit 0
@@ -24,16 +35,16 @@ query() { xfconf-query -c xfce4-keyboard-shortcuts "$@"; }
 if [ "$(query -p /commands/custom/override 2>/dev/null)" = true ]; then
     alt_f1=$(query -p '/commands/custom/<Alt>F1' 2>/dev/null)
     case "$alt_f1" in
-        "$MENU") ;;
+        xfce4-popup-whiskermenu|caramos-launcher) ;;
         ''|xfce4-popup-applicationsmenu) query -p '/commands/custom/<Alt>F1' -n -t string -s "$MENU" || exit 0 ;;
         *) exit 0 ;;
     esac
-    if [ "$(query -p /commands/custom/Super_L 2>/dev/null)" = "$MENU" ]; then
+    if is_menu "$(query -p /commands/custom/Super_L 2>/dev/null)"; then
         query -p /commands/custom/Super_L -r || exit 0
     fi
 else
-    [ "$(query -p '/commands/default/<Alt>F1' 2>/dev/null)" = "$MENU" ] || exit 0
-    [ "$(query -p /commands/default/Super_L 2>/dev/null)" != "$MENU" ] || exit 0
+    is_menu "$(query -p '/commands/default/<Alt>F1' 2>/dev/null)" || exit 0
+    ! is_menu "$(query -p /commands/default/Super_L 2>/dev/null)" || exit 0
 fi
 
 # One xcape per user: two would send Alt+F1 twice, and the menu would open and close.

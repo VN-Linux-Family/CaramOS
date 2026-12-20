@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import subprocess
 import tempfile
 import unittest
 from unittest import mock
@@ -44,6 +45,37 @@ def fake_run(cmd: list[str], user: str | None) -> str:
         return table[tuple(cmd)]
     except KeyError:
         raise CommandError(f"not faked: {cmd}") from None
+
+
+# What xfconf-query 4.18 prints on the Xfce 1.5.4 VM: `-lv` hides arrays, `-p` lists their items.
+PANEL_LV = (
+    "/panels                       <<UNSUPPORTED>>\n"
+    "/panels/panel-1/plugin-ids    <<UNSUPPORTED>>\n"
+    "/panels/panel-1/size          32\n"
+)
+
+
+def array_output(*items: str) -> str:
+    return f"Value is an array with {len(items)} items:\n\n" + "".join(item + "\n" for item in items)
+
+
+def xfconf_runner(channel_lv: str, arrays: dict[str, str], calls: list[list[str]] | None = None):
+    """fake_run plus one more channel, xfce4-panel, whose `-p` reads answer from arrays (missing: failure)."""
+
+    def run(cmd: list[str], user: str | None) -> str:
+        if calls is not None:
+            calls.append(cmd)
+        if user is not None and cmd == ["xfconf-query", "-l"]:
+            return "Channels:\n  xfwm4\n  xfce4-panel\n"
+        if user is not None and cmd == ["xfconf-query", "-c", "xfce4-panel", "-lv"]:
+            return channel_lv
+        if user is not None and cmd[:4] == ["xfconf-query", "-c", "xfce4-panel", "-p"]:
+            if cmd[4] not in arrays:
+                raise CommandError(f'xfconf-query exited 1: Property "{cmd[4]}" does not exist')
+            return arrays[cmd[4]]
+        return fake_run(cmd, user)
+
+    return run
 
 
 def write(path: Path, text: str) -> None:
@@ -126,6 +158,51 @@ class CaptureTest(unittest.TestCase):
             not_allowed,
         )
 
+    def test_capture_reads_xfconf_arrays(self) -> None:
+        calls: list[list[str]] = []
+        arrays = {"/panels": array_output("1", "2"), "/panels/panel-1/plugin-ids": array_output("1", "100", "3")}
+        capture = qa_golden.capture("a", self.tmp / "out", root=self.root, run=xfconf_runner(PANEL_LV, arrays, calls))
+        self.assertEqual(
+            (capture / "users/alice/xfconf/xfce4-panel.txt").read_text(),
+            '/panels\t["1", "2"]\n/panels/panel-1/plugin-ids\t["1", "100", "3"]\n/panels/panel-1/size\t32\n',
+        )
+        reads = [cmd[4] for cmd in calls if cmd[3:4] == ["-p"]]
+        self.assertEqual(reads, ["/panels", "/panels/panel-1/plugin-ids"])  # scalars need no second read
+
+        reordered = dict(arrays, **{"/panels/panel-1/plugin-ids": array_output("100", "1", "3")})
+        other = qa_golden.capture("b", self.tmp / "out", root=self.root, run=xfconf_runner(PANEL_LV, reordered))
+        change = Difference("xfconf:alice", "/xfce4-panel/panels/panel-1/plugin-ids",
+                            '["1", "100", "3"]', '["100", "1", "3"]')
+        self.assertEqual(qa_golden.diff(capture, other, []), ([change], []))
+        rules = [AllowRule("xfconf:*:/xfce4-panel/panels/*/plugin-ids", "panel layout changed on purpose")]
+        self.assertEqual(qa_golden.diff(capture, other, rules), ([], [change]))
+
+    def test_capture_xfconf_empty_and_unreadable_arrays(self) -> None:
+        lv = (
+            "/empty  <<UNSUPPORTED>>\n/gone  <<UNSUPPORTED>>\n/odd  <<UNSUPPORTED>>\n/quiet  <<UNSUPPORTED>>\n"
+            "/spaces  <<UNSUPPORTED>>\n/wide  <<UNSUPPORTED>>\n"
+        )
+        arrays = {
+            "/empty": "Value is an array with 0 items:\n\n",
+            "/odd": "Property is not an array\n",
+            "/quiet": "",
+            "/wide": array_output("Tiếng Việt", "a\u2028b"),
+            "/spaces": array_output("fcitx5 tray window", "", "--daemon"),
+        }
+        capture = qa_golden.capture("a", self.tmp / "out", root=self.root, run=xfconf_runner(lv, arrays))
+        self.assertEqual(
+            (capture / "users/alice/xfconf/xfce4-panel.txt").read_text(),
+            "/empty\t[]\n"
+            '/gone\t!error xfconf-query exited 1: Property "/gone" does not exist\n'
+            "/odd\t!error xfconf-query -p printed no array: Property is not an array\n"
+            "/quiet\t!error xfconf-query -p printed no array: (empty output)\n"
+            '/spaces\t["fcitx5 tray window", "", "--daemon"]\n'
+            '/wide\t["Ti\\u1ebfng Vi\\u1ec7t", "a\\u2028b"]\n',
+        )
+        # The capture went on after the failed read: the other channel and the account's files are there.
+        self.assertTrue((capture / "users/alice/xfconf/xfwm4.txt").is_file())
+        self.assertTrue((capture / "users/alice/stamp.txt").is_file())
+
     def test_capture_without_xfconf_query(self) -> None:
         (self.root / "usr/bin/xfconf-query").unlink()
         capture = qa_golden.capture("a", self.tmp / "out", root=self.root, run=fake_run)
@@ -187,6 +264,99 @@ class DiffTest(unittest.TestCase):
             self.assertEqual(qa_golden.main(["diff", str(self.a), str(self.b), "--allow", str(allow)]), 0)
         with redirect_stdout(io.StringIO()), mock.patch("sys.stderr", io.StringIO()):
             self.assertEqual(qa_golden.main(["diff", str(self.a), str(self.b), "--allow", str(bad)]), 2)
+
+
+class RunCommandTest(unittest.TestCase):
+    def test_error_keeps_whole_stderr_on_one_line(self) -> None:
+        # What efibootmgr prints on a BIOS machine, with a blank line and padding added.
+        script = ("echo 'EFI variables are not supported on this system.' >&2; echo >&2;"
+                  " echo '  error trace:' >&2; exit 2")
+        with self.assertRaises(CommandError) as caught:
+            qa_golden.run_command(["sh", "-c", script], None)
+        self.assertEqual(
+            str(caught.exception), "sh exited 2: EFI variables are not supported on this system. | error trace:"
+        )
+
+    def test_error_reason_is_capped(self) -> None:
+        with self.assertRaises(CommandError) as caught:
+            qa_golden.run_command(["sh", "-c", "printf '%0400d\\n' 0 >&2; echo second >&2; exit 1"], None)
+        message = str(caught.exception)
+        self.assertNotIn("\n", message)
+        reason = message.removeprefix("sh exited 1: ")
+        self.assertEqual(len(reason), 300)
+        self.assertTrue(reason.startswith("0000"))
+        self.assertTrue(reason.endswith("…"))
+
+    def test_error_drops_private_bus_chatter(self) -> None:
+        # dbus-run-session's bus and the xfconfd it starts write to the command's stderr, with pids and times.
+        stderr = (
+            "dbus-daemon[162636]: [session uid=1000 pid=162636] Activating service name='org.xfce.Xfconf' "
+            "requested by ':1.0' (uid=1000 pid=162637 comm=\"xfconf-query -c xfce4-panel -p /nope\" "
+            "label=\"unconfined\")\n"
+            "dbus-daemon[162636]: [session uid=1000 pid=162636] Successfully activated service 'org.xfce.Xfconf'\n"
+            'Property "/nope" does not exist on channel "xfce4-panel".\n'
+            "\n"
+            "(xfconfd:162642): xfconfd-WARNING **: 16:39:22.396: Name org.xfce.Xfconf lost on the message dbus, "
+            "exiting.\n"
+        )
+        done = subprocess.CompletedProcess([], 1, stdout="", stderr=stderr)
+        with mock.patch("subprocess.run", return_value=done), mock.patch("pwd.getpwnam") as getpwnam:
+            getpwnam.return_value.pw_dir = "/home/alice"
+            with self.assertRaises(CommandError) as caught:
+                qa_golden.run_command(["xfconf-query", "-c", "xfce4-panel", "-p", "/nope"], "alice")
+        self.assertEqual(
+            str(caught.exception),
+            'xfconf-query exited 1: Property "/nope" does not exist on channel "xfce4-panel".',
+        )
+
+
+class ErrorReasonTest(unittest.TestCase):
+    def test_bus_failure_keeps_its_cause(self) -> None:
+        stderr = (
+            "dbus-daemon[5]: Failed to start message bus: no such dir\n"
+            "dbus-run-session: EOF reading address from bus daemon\n"
+        )
+        self.assertEqual(
+            qa_golden.error_reason(stderr),
+            "dbus-run-session: EOF reading address from bus daemon"
+            " | dbus-daemon: Failed to start message bus: no such dir",
+        )
+
+    def test_xfconfd_problem_is_kept_after_the_command_reason(self) -> None:
+        stderr = (
+            "dbus-daemon[162636]: [session uid=1000 pid=162636] Successfully activated service 'org.xfce.Xfconf'\n"
+            "(xfconfd:162642): xfconfd-CRITICAL **: 16:39:22.396: Unable to parse xfce4-panel.xml\n"
+            'Property "/nope" does not exist on channel "xfce4-panel".\n'
+            "(xfconfd:162642): xfconfd-WARNING **: 16:39:22.400: Name org.xfce.Xfconf lost on the message dbus, "
+            "exiting.\n"
+        )
+        self.assertEqual(
+            qa_golden.error_reason(stderr),
+            'Property "/nope" does not exist on channel "xfce4-panel". | '
+            "xfconfd: xfconfd-CRITICAL **: Unable to parse xfce4-panel.xml",
+        )
+
+    def test_kept_bus_lines_read_the_same_in_two_runs(self) -> None:
+        first = "(xfconfd:11): xfconfd-CRITICAL **: 10:00:00.001: broken\ndbus-daemon[12]: [session uid=100 pid=12] odd"
+        second = "(xfconfd:91): xfconfd-CRITICAL **: 11:30:59.999: broken\ndbus-daemon[92]: [session uid=1 pid=92] odd"
+        self.assertEqual(qa_golden.error_reason(first), qa_golden.error_reason(second))
+        self.assertEqual(
+            qa_golden.error_reason(first), "xfconfd: xfconfd-CRITICAL **: broken | dbus-daemon: [session] odd"
+        )
+
+    def test_only_benign_lines_fall_back_to_all_of_them(self) -> None:
+        stderr = (
+            "dbus-daemon[5]: [session uid=1000 pid=5] Activating service name='org.xfce.Xfconf' requested by ':1.0'\n"
+            "(xfconfd:9): xfconfd-WARNING **: 16:39:22.396: Name org.xfce.Xfconf lost on the message dbus, exiting.\n"
+        )
+        self.assertEqual(
+            qa_golden.error_reason(stderr),
+            "dbus-daemon: [session] Activating service name='org.xfce.Xfconf' requested by ':1.0' | "
+            "xfconfd: xfconfd-WARNING **: Name org.xfce.Xfconf lost on the message dbus, exiting.",
+        )
+
+    def test_empty_stderr(self) -> None:
+        self.assertEqual(qa_golden.error_reason(" \n\n"), "(no message)")
 
 
 class ImageDiffTest(unittest.TestCase):

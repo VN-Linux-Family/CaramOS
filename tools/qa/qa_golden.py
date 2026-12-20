@@ -77,6 +77,26 @@ USER_TREES = (
 USER_STAMP = "~/.local/state/caramos/user-steps"
 XFCONF_QUERY = "/usr/bin/xfconf-query"
 XFCONF_LIST_ERROR = "!channels.txt"  # cannot clash with a channel file: "!" is not in xfconf channel names
+XFCONF_ARRAY = "<<UNSUPPORTED>>"  # what `xfconf-query -lv` prints as the value of an array property
+XFCONF_ARRAY_HEADER = re.compile(r"Value is an array with (\d+) items:")
+
+# A failed command's error keeps its whole stderr, on one line and at most this long.
+ERROR_REASON_MAX = 300
+# Lines that the private D-Bus session of a user command (dbus-daemon, and the xfconfd it starts) adds to the
+# command's stderr. Their prefix holds a pid, so the prefix is shortened to the program's name.
+BUS_PREFIX = re.compile(r"(?:(?P<bus>dbus-daemon)\[\d+\]|\((?P<xfconfd>xfconfd):\d+\)): ")
+# Parts of a bus line that change from run to run: the session's uid and pid, and GLib's time of day.
+BUS_VOLATILE = (
+    (re.compile(r"\[session uid=\d+ pid=\d+\]"), "[session]"),
+    (re.compile(r"(\*\*: )[\d:.]+: "), r"\1"),
+)
+# Bus messages of every run that went well (seen on the Xfce 1.5.4 VM), after normalising. They would push the
+# command's own reason past ERROR_REASON_MAX and say nothing about the failure, so they are dropped. Every other
+# bus line is kept, after the command's own lines: when the bus itself fails, it holds the reason.
+BUS_BENIGN = re.compile(
+    r"dbus-daemon: \[session\] (Activating service name=|Successfully activated service )"
+    r"|xfconfd: xfconfd-WARNING \*\*: Name org\.xfce\.Xfconf lost on the message dbus, exiting\."
+)
 
 DPKG_QUERY = ["dpkg-query", "-W", "-f", "${Package} ${Version} ${Status}\n"]
 ENABLED_UNITS = ["systemctl", "list-unit-files", "--state=enabled", "--no-legend", "--no-pager"]
@@ -118,9 +138,37 @@ def run_command(cmd: list[str], user: str | None) -> str:
     except OSError as error:
         raise CommandError(f"{cmd[0]}: {error.strerror}") from error
     if result.returncode != 0:
-        message = result.stderr.strip().splitlines()
-        raise CommandError(f"{cmd[0]} exited {result.returncode}: {message[-1] if message else ''}")
+        raise CommandError(f"{cmd[0]} exited {result.returncode}: {error_reason(result.stderr)}")
     return result.stdout
+
+
+def _normalise_bus_line(line: str) -> str | None:
+    """A bus line without its pids and times, or None when line is not from the bus."""
+    prefix = BUS_PREFIX.match(line)
+    if not prefix:
+        return None
+    text = line[prefix.end():]
+    for pattern, replacement in BUS_VOLATILE:
+        text = pattern.sub(replacement, text, count=1)
+    return f"{prefix.group('bus') or prefix.group('xfconfd')}: {text}"
+
+
+def error_reason(stderr: str) -> str:
+    """A command's stderr as one line, joined by " | " and capped: the command's own lines first, then the bus
+    lines that are not BUS_BENIGN. When nothing else is left, every bus line, so the reason is never empty."""
+    own: list[str] = []
+    bus: list[str] = []
+    benign: list[str] = []
+    for line in (line.strip() for line in stderr.splitlines()):
+        if not line:
+            continue
+        normalised = _normalise_bus_line(line)
+        if normalised is None:
+            own.append(line)
+        else:
+            (benign if BUS_BENIGN.match(normalised) else bus).append(normalised)
+    reason = " | ".join(own + bus or benign) or "(no message)"
+    return reason if len(reason) <= ERROR_REASON_MAX else reason[: ERROR_REASON_MAX - 1] + "…"
 
 
 def _output(run: Runner, cmd: list[str], user: str | None = None) -> str:
@@ -331,18 +379,46 @@ def _capture_xfconf(run: Runner, root: Path, out: Path, user: str) -> None:
         return
     for channel in sorted({line.strip() for line in listing.splitlines()[1:] if line.strip()}):
         text = _output(run, ["xfconf-query", "-c", channel, "-lv"], user)
-        _write(out / "xfconf" / f"{channel.replace('/', '_')}.txt", _xfconf_properties(text))
+        _write(out / "xfconf" / f"{channel.replace('/', '_')}.txt", _xfconf_properties(run, user, channel, text))
 
 
-def _xfconf_properties(text: str) -> str:
+def _xfconf_properties(run: Runner, user: str, channel: str, text: str) -> str:
+    """`property<TAB>value` lines, sorted. `-lv` hides every array behind XFCONF_ARRAY, so each array is read on
+    its own with `-p`."""
     if text.startswith("!error"):
         return text
     rows = []
     for line in text.splitlines():
         parts = line.split(None, 1)
-        if parts:
-            rows.append(parts[0] + "\t" + (parts[1].strip() if len(parts) > 1 else ""))
+        if not parts:
+            continue
+        value = parts[1].strip() if len(parts) > 1 else ""
+        if value == XFCONF_ARRAY:
+            value = _xfconf_array(run, user, channel, parts[0])
+        rows.append(parts[0] + "\t" + value)
     return "".join(row + "\n" for row in sorted(rows))
+
+
+def _xfconf_array(run: Runner, user: str, channel: str, prop: str) -> str:
+    """The array's items as a JSON list, or an `!error` value.
+
+    `xfconf-query -p` prints `Value is an array with N items:`, a blank line, then one item per line, in order and
+    without types (an int array prints its numbers). One JSON list per property keeps the file format and the
+    diff key of a scalar property: a reorder, an added item or a removed item is one difference on that property,
+    and an allow rule on the property covers it. JSON keeps items with spaces and empty items unambiguous and
+    the value on one line.
+    """
+    try:
+        text = run(["xfconf-query", "-c", channel, "-p", prop], user)
+    except CommandError as error:
+        return f"!error {error}"
+    lines = text.removesuffix("\n").split("\n")
+    header = XFCONF_ARRAY_HEADER.fullmatch(lines[0].strip())
+    items = lines[2:]
+    if not header or int(header.group(1)) != len(items) or (len(lines) > 1 and lines[1]):
+        return f"!error xfconf-query -p printed no array: {error_reason(text) if text.strip() else '(empty output)'}"
+    # ASCII only: no item can bring a character that splitlines() reads as a line break (U+2028, U+0085, ...).
+    return json.dumps(items)
 
 
 def _read_stamp(root: Path, home: str) -> str:

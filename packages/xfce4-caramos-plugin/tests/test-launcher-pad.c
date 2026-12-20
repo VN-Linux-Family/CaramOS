@@ -14,6 +14,7 @@
 #include <garcon/garcon.h>
 #include <gdk/gdkkeysyms.h>
 #include <glib/gstdio.h>
+#include <utime.h>
 #include <gtk/gtk.h>
 #include <string.h>
 
@@ -99,6 +100,38 @@ test_blur_path (void)
   g_assert_null (ln_pad_blur_path (lone));
   g_assert_null (ln_pad_blur_path (NULL));
   g_assert_null (ln_pad_blur_path (""));
+}
+
+/* The launcher's glass: the blurred copy ln_pad_blur_path finds; else the one CaramOS Looks made for the picture
+ * (glass-<16 hex of the SHA-256 of its path>.jpg in caramos/look/build/wall of the config folder), only when it is
+ * not older than the picture. */
+static void
+test_glass_path (void)
+{
+  g_autofree char *wall = g_build_filename (tmp, "glass", "own.png", NULL);
+  g_autofree char *sum = g_compute_checksum_for_string (G_CHECKSUM_SHA256, wall, -1);
+  g_autofree char *name = g_strdup_printf ("glass-%.16s.jpg", sum);
+  g_autofree char *made = g_build_filename (tmp, "caramos", "look", "build", "wall", name, NULL);
+  g_autofree char *blur = g_build_filename (tmp, "glass", "own-blur.jpg", NULL);
+  struct utimbuf old_time = { 1000000000, 1000000000 }, new_time = { 1000000100, 1000000100 };
+  char *found;
+
+  touch (wall);
+  g_assert_null (ln_pad_glass_path (wall));
+  touch (made);
+  g_assert_cmpint (g_utime (wall, &new_time), ==, 0);
+  g_assert_cmpint (g_utime (made, &old_time), ==, 0);
+  g_assert_null (ln_pad_glass_path (wall)); /* older than the picture: made for another one */
+  g_assert_cmpint (g_utime (made, &new_time), ==, 0);
+  found = ln_pad_glass_path (wall);
+  g_assert_cmpstr (found, ==, made);
+  g_free (found);
+  touch (blur);
+  found = ln_pad_glass_path (wall);
+  g_assert_cmpstr (found, ==, blur);
+  g_free (found);
+  g_assert_null (ln_pad_glass_path (NULL));
+  g_assert_null (ln_pad_glass_path (""));
 }
 
 /* layout, pad-columns (5-9), pad-rows (3-6), pad-background (an absolute path); anything else is the default. */
@@ -569,6 +602,7 @@ main (int argc, char **argv)
   g_test_init (&argc, &argv, NULL);
   g_test_add_func ("/launcher-pad/rules", test_rules);
   g_test_add_func ("/launcher-pad/blur-path", test_blur_path);
+  g_test_add_func ("/launcher-pad/glass-path", test_glass_path);
   g_test_add_func ("/launcher-pad/settings", test_settings);
   if (have_display)
     {

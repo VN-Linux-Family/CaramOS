@@ -163,6 +163,24 @@ ln_pad_blur_path (const char *wallpaper)
   return NULL;
 }
 
+char *
+ln_pad_glass_path (const char *wallpaper)
+{
+  g_autofree char *sum = NULL, *name = NULL, *made = NULL;
+  char *found = ln_pad_blur_path (wallpaper);
+  GStatBuf picture, copy;
+
+  if (found != NULL || wallpaper == NULL || wallpaper[0] == '\0')
+    return found;
+  sum = g_compute_checksum_for_string (G_CHECKSUM_SHA256, wallpaper, -1);
+  name = g_strdup_printf ("glass-%.16s.jpg", sum);
+  made = g_build_filename (g_get_user_config_dir (), "caramos", "look", "build", "wall", name, NULL);
+  if (g_stat (made, &copy) == 0 && S_ISREG (copy.st_mode) && g_stat (wallpaper, &picture) == 0
+      && copy.st_mtime >= picture.st_mtime)
+    return g_steal_pointer (&made);
+  return NULL;
+}
+
 int
 ln_pad_page_count (guint n, guint per_page)
 {
@@ -542,9 +560,8 @@ invalidate (LnPad *p)
 
 /* ---- the picture ---- */
 
-/* The wallpaper of xfdesktop (its first monitor's, workspace 0 when it keeps one per workspace), or CARAMOS_LN_WALLPAPER when set ("" for none). */
-static char *
-wallpaper (void)
+char *
+ln_pad_wallpaper (void)
 {
   const char *forced = g_getenv ("CARAMOS_LN_WALLPAPER");
   GHashTable *properties;
@@ -640,7 +657,7 @@ prepare_background (LnPad *p)
     }
   else
     {
-      g_autofree char *wall = wallpaper ();
+      g_autofree char *wall = ln_pad_wallpaper ();
 
       path = ln_pad_blur_path (wall);
     }

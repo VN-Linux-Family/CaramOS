@@ -87,6 +87,14 @@ void ln_style_load (void);
 int ln_window_get_columns (LnWindow *window);
 GtkWidget *ln_window_get_sidebar (LnWindow *window);
 GtkWidget *ln_window_get_card (LnWindow *window);
+
+/* The CSS of the bubble's glass (owner, 20/12): a blurred picture (URI, WIDTH x HEIGHT; NULL for none) over MONITOR as a
+ * zoomed wallpaper, the part under the bubble standing at X, Y, with the launcher's colour over it at OPACITY %; the
+ * colour solid with no picture or at OPACITY 100. For .caramos-ln, light and dark. A new string. */
+char *ln_window_glass_css (const char *uri, int width, int height, const GdkRectangle *monitor, int x, int y,
+                           int opacity);
+/* The bubble's background as GTK read it (ln_window_glass_css of the last opening): a new string, NULL before any. */
+char *ln_window_get_glass_css (LnWindow *window);
 /* power-buttons (launcher-3): the row's GtkStack ("buttons": Shut down, Log out, Lock; "question": the question, Cancel
  * and the answer), NULL while the row is hidden; and a stand-in for running their commands (TRUE: it ran it). */
 GtkWidget *ln_window_get_power (LnWindow *window);

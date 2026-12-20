@@ -57,6 +57,13 @@ class CssScopeTests(unittest.TestCase):
         for name in FILES:
             self.assertNotIn("caramos-cc-plug", (DATA / name).read_text(encoding="utf-8"), name)
 
+    def test_the_tahoe_layout_is_a_feature(self):
+        """CaramOS Looks shows "Kính kiểu macOS" on Xfce as glass blocks once the plugin has the Tahoe layout: its
+        gtk.css styles .caramos-cc-tahoe, and the features file says the plugin draws it."""
+        self.assertIn("cc-tahoe", (DATA / "features").read_text(encoding="utf-8").split())
+        popup = (DATA.parent / "src" / "control-center" / "cc-popup.c").read_text(encoding="utf-8")
+        self.assertIn('cc_set_class (GTK_WIDGET (popup), "caramos-cc-tahoe", layout == LAYOUT_TAHOE);', popup)
+
 
 if __name__ == "__main__":
     sys.exit(unittest.main())

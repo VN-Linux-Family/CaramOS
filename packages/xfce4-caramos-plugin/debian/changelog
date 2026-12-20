@@ -9,6 +9,14 @@ xfce4-caramos-plugin (2.20.0) UNRELEASED; urgency=medium
     node_modules, __pycache__, snap, site-packages or other file systems,
     6 folders deep, 4000 folders, 6 shown. Before, "2026" found nothing
     though an image named "2026…" was in the home folder (owner 20/12).
+  * Control Center (cc-tahoe): under CaramOS Looks' "Kính kiểu macOS" the
+    popup is laid out as the Cinnamon applet's Tahoe copy: the toggles with
+    a round badge that switches them while their words open the details, a
+    module for each kind of slider with its name on top ("Âm thanh", "Mic",
+    "Màn hình"), no number after the track, the round buttons last and
+    without the battery. The popup gets .caramos-cc-tahoe; the look's
+    gtk.css draws the glass. Before, Xfce showed the plain card there
+    (owner 20/12: "Xfce PHẢI GIỐNG CINNAMON").
   * Launcher (launcher-5): layout = win11 opens the Windows 11 Start of
     CaramOS Looks' "Start kiểu Windows 11", as Cinnamon draws it: a 640 px
     card in the middle over the taskbar, search, "Đã ghim" (pins, pin-rows

@@ -62,6 +62,9 @@ void cc_slider_row_set_value (GtkWidget *row, double value);
 void cc_slider_row_set_icon_name (GtkWidget *row, const char *icon);
 void cc_slider_row_set_enabled (GtkWidget *row, gboolean enabled);
 GtkWidget *cc_slider_row_scale (GtkWidget *row);
+/* The Tahoe layout's row (CaramOS Looks' "Kính kiểu macOS"): the icon again after the track, no number. */
+void cc_slider_row_set_tahoe (GtkWidget *row, gboolean tahoe);
+gboolean cc_slider_row_get_tahoe (GtkWidget *row);
 
 /* ---- tile ---- */
 
@@ -75,6 +78,11 @@ void cc_tile_set_enabled (GtkWidget *tile, gboolean enabled);
 void cc_tile_set_icon_names (GtkWidget *tile, const char *const *names);
 /* The widget that carries the state classes: the tile itself when split, else its button. */
 GtkWidget *cc_tile_target (GtkWidget *tile);
+/* The Tahoe layout's tile: the icon a round badge that switches it (.caramos-cc-tile-toggle), the words open the
+ * details, no arrow; the tile says .caramos-cc-tile-badge, and .caramos-cc-tile-on while on. */
+void cc_tile_set_badge (GtkWidget *tile, gboolean badge);
+/* The badge while there is one, else NULL. */
+GtkWidget *cc_tile_toggle (GtkWidget *tile);
 
 /* ---- list rows ---- */
 

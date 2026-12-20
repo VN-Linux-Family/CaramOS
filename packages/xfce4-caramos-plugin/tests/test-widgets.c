@@ -164,6 +164,83 @@ test_tile_long_subtitle_keeps_width (void)
 }
 
 
+static int tile_clicks, tile_mores;
+
+static void
+count_click (GtkWidget *widget, gpointer data)
+{
+  tile_clicks++;
+}
+
+static void
+count_more (GtkWidget *widget, gpointer data)
+{
+  tile_mores++;
+}
+
+/* "Kính kiểu macOS" (the Tahoe layout): the icon becomes a round badge before the words that switches the tile, the
+ * words open its details (or switch it, without details), the arrow goes; the tile's box says so for the look's CSS
+ * (.caramos-cc-tile-badge, .caramos-cc-tile-on). Back to CaramOS's tile: all as it was. */
+static void
+test_tile_badge (void)
+{
+  GtkWidget *simple = g_object_ref_sink (cc_tile_new (CC_ICON ("dark-mode-symbolic"), "Dark mode", "Off", G_CALLBACK (count_click), NULL, NULL));
+  GtkWidget *split = g_object_ref_sink (cc_tile_new (CC_ICON ("network-wireless-symbolic"), "Wi-Fi", "Home", G_CALLBACK (count_click), G_CALLBACK (count_more), NULL));
+  GtkWidget *tiles[2] = { simple, split };
+
+  for (int i = 0; i < 2; i++)
+    {
+      GtkWidget *toggle;
+
+      g_assert_null (cc_tile_toggle (tiles[i]));
+      cc_tile_set_badge (tiles[i], TRUE);
+      toggle = cc_tile_toggle (tiles[i]);
+      g_assert_nonnull (toggle);
+      g_assert_true (gtk_widget_get_parent (toggle) == tiles[i]);
+      g_assert_true (has_class (toggle, "caramos-cc-tile-toggle"));
+      g_assert_true (has_class (tiles[i], "caramos-cc-tile-badge"));
+      cc_tile_set_active (tiles[i], TRUE);
+      g_assert_true (has_class (tiles[i], "caramos-cc-tile-on"));
+      cc_tile_set_active (tiles[i], FALSE);
+      g_assert_false (has_class (tiles[i], "caramos-cc-tile-on"));
+
+      tile_clicks = tile_mores = 0;
+      gtk_button_clicked (GTK_BUTTON (toggle));
+      g_assert_cmpint (tile_clicks, ==, 1);
+      g_assert_cmpint (tile_mores, ==, 0);
+      {
+        GList *parts = gtk_container_get_children (GTK_CONTAINER (split)); /* the badge, then the main part */
+
+        gtk_button_clicked (GTK_BUTTON (i == 0 ? cc_tile_target (simple) : parts->next->data));
+        g_list_free (parts);
+      }
+      /* the words: the details of a split tile, the switch of a simple one */
+      g_assert_cmpint (tile_clicks, ==, i == 0 ? 2 : 1);
+      g_assert_cmpint (tile_mores, ==, i == 0 ? 0 : 1);
+
+      cc_tile_set_badge (tiles[i], FALSE);
+      g_assert_null (cc_tile_toggle (tiles[i]));
+      g_assert_false (has_class (tiles[i], "caramos-cc-tile-badge"));
+    }
+  g_object_unref (simple);
+  g_object_unref (split);
+}
+
+/* The Tahoe layout's slider: no number after the track, the icon again instead. */
+static void
+test_slider_tahoe (void)
+{
+  GtkWidget *row = g_object_ref_sink (cc_slider_row_new ("audio-volume-high-symbolic", "Volume", on_change, NULL, NULL));
+
+  gtk_widget_show_all (row);
+  g_assert_false (cc_slider_row_get_tahoe (row));
+  cc_slider_row_set_tahoe (row, TRUE);
+  g_assert_true (cc_slider_row_get_tahoe (row));
+  cc_slider_row_set_tahoe (row, FALSE);
+  g_assert_false (cc_slider_row_get_tahoe (row));
+  g_object_unref (row);
+}
+
 static void
 test_popup_left_clamps_to_edge (void)
 {
@@ -367,6 +444,8 @@ main (int argc, char **argv)
     }
   g_test_init (&argc, &argv, NULL);
   g_test_add_func ("/widgets/tile-classes", test_tile_classes);
+  g_test_add_func ("/widgets/tile-badge", test_tile_badge);
+  g_test_add_func ("/widgets/slider-tahoe", test_slider_tahoe);
   g_test_add_func ("/widgets/set-only-when-changed", test_set_only_when_changed);
   g_test_add_func ("/widgets/slider-ignores-set-while-dragging", test_slider_ignores_set_while_dragging);
   g_test_add_func ("/widgets/tile-long-subtitle-keeps-width", test_tile_long_subtitle_keeps_width);

@@ -361,6 +361,20 @@ Các tên ô dùng chung với bản chép Control Center của Cinnamon.
   một chữ rỗng (`-t string -s ""`): bảng không còn ô nào, các thanh trượt vẫn ở đó.
 - Đổi danh sách thì bảng đổi ngay. Thẻ nhỏ đang mở dưới một hàng ô thì đóng lại, vì hàng có thể đã dời chỗ.
 
+### Kính kiểu macOS (`cc-tahoe`)
+
+Từ bản 2.20.0, khi CaramOS Looks chọn Control Center "Kính kiểu macOS" (`control-center` là `tahoe` trong
+`active.json`), bảng xếp như bản chép Tahoe của Cinnamon:
+
+- Mỗi ô có một huy hiệu tròn đứng trước chữ. Bấm huy hiệu thì bật hay tắt ô. Bấm chữ thì mở phần chi tiết; ô không có
+  chi tiết thì bấm chữ cũng bật hay tắt. Mũi tên của ô tách đôi ẩn đi.
+- Mỗi loại thanh trượt là một khối có tên ở trên ("Âm thanh", "Mic", "Màn hình"). Sau thanh trượt là icon, không có
+  số.
+- Các nút tròn nằm cuối bảng, ở giữa, không có viên pin.
+
+Bảng có lớp `.caramos-cc-tahoe`. Kính do `gtk.css` của kiểu đó trong CaramOS Looks vẽ. Plugin chỉ xếp chỗ, không tô
+màu.
+
 ### Đồng hồ theo CaramOS Looks (`clock-1`)
 
 Từ bản 2.4.0, đồng hồ của plugin nhận ba thiết lập, cùng chỗ và cùng cách như nút trạng thái

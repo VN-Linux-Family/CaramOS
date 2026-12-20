@@ -126,6 +126,22 @@ test_no_engine (void)
   g_free (path);
 }
 
+/* "Kính kiểu macOS": the Tahoe layout, not the quick settings. */
+static void
+test_tahoe (void)
+{
+  CcLook *look = look_from ("tahoe-dark.json");
+
+  g_assert_true (cc_look_active (look));
+  g_assert_true (cc_look_tahoe (look));
+  g_assert_false (cc_look_quick (look));
+  g_assert_cmpstr (cc_look_control_center (look), ==, "tahoe");
+  g_object_unref (look);
+  look = look_from ("quick-dark.json");
+  g_assert_false (cc_look_tahoe (look));
+  g_object_unref (look);
+}
+
 static void
 test_quick (void)
 {
@@ -450,6 +466,7 @@ main (int argc, char **argv)
   g_test_add_func ("/look/no-engine", test_no_engine);
   g_test_add_func ("/look/name", test_name);
   g_test_add_func ("/look/quick", test_quick);
+  g_test_add_func ("/look/tahoe", test_tahoe);
   g_test_add_func ("/look/other-modules", test_other_modules);
   g_test_add_func ("/look/variant-argv", test_variant_argv);
   g_test_add_func ("/look/set-dark-runs-engine", test_set_dark_runs_engine);

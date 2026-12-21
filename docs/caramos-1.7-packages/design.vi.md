@@ -1,6 +1,6 @@
 # CaramOS chuyển sang gói .deb, bỏ dần migration: thiết kế (bản tiếng Việt)
 
-Ngày 19/12/2026, cập nhật 20/12. Đây là bản tiếng Việt của `design.md` (cùng thư mục), viết để anh đọc và duyệt. Hai bản có cùng nội dung. Khi cần độ chính xác kỹ thuật từng chi tiết, bản tiếng Anh là bản gốc.
+Ngày 19/12/2026, cập nhật 21/12. Đây là bản tiếng Việt của `design.md` (cùng thư mục), viết để anh đọc và duyệt. Hai bản có cùng nội dung. Khi cần độ chính xác kỹ thuật từng chi tiết, bản tiếng Anh là bản gốc.
 
 Thiết kế đã qua 4 vòng soát, và mọi lỗi tìm ra đã được sửa vào đây:
 - **Vòng 1:** kiểm từng dữ kiện kỹ thuật với code.
@@ -9,7 +9,7 @@ Thiết kế đã qua 4 vòng soát, và mọi lỗi tìm ra đã được sửa
 - **Vòng 4 (20/12):** một agent độc lập đọc thiết kế như người sẽ bắt tay làm, rồi tôi kiểm lại từng điểm với code (`reviews/2026-12-20-duyet-vong-4.md`).
 - **Soát lại sau vòng 4 (20/12):** một agent độc lập đối chiếu ba tài liệu với nhau và với code, rồi tôi kiểm lại từng điểm, kể cả trên ISO 1.5.4 Cinnamon (phần G của cùng file).
 
-Anh đã trả lời 4 câu hỏi ngày 19/12 và quyết thêm 3 việc ngày 20/12 (mục 8).
+Anh đã trả lời 4 câu hỏi ngày 19/12, quyết thêm 3 việc ngày 20/12 và 2 việc ngày 21/12 (mục 8). Giai đoạn 0 và 1 đã ký ngày 21/12 (PR #256, #263); việc tiếp theo là kế hoạch giai đoạn 2.
 
 **Phạm vi (anh quyết, 20/12):** bản 1.7.0 chỉ làm cho Mint 22 (Ubuntu noble). Mint 27, việc chuyển máy Mint 27 và việc nâng 1.x lên 2.0 thuộc CaramOS 2.0, làm sau trên nhánh `caramos-2.0` (thư mục `docs/caramos-2.0/`).
 
@@ -191,7 +191,7 @@ File mặc định gsettings không cần đổi: `zz_caramos` đứng sau `zz_c
 
 - Cái gì chuyển được thành applet riêng thì chuyển.
 - Phần còn lại vá theo kiểu dpkg biết: file gốc của Cinnamon luôn được giữ riêng. Mỗi khi Cinnamon cập nhật, bản vá được dựng lại từ file gốc mới. Bản vá không khớp thì dùng file gốc, không bao giờ để màn hình đen.
-- CI áp thử mọi bản vá vào Cinnamon mới nhất của Mint, và báo đỏ ngay khi không khớp.
+- Một bước kiểm áp thử mọi bản vá vào Cinnamon mới nhất của Mint, và báo ngay khi không khớp. Đổi (anh quyết 21/12): bước này chạy mỗi ngày bằng `.github/workflows/cinnamon-patches.yml` trên `main`, không chạy trong CI của PR; bản vá không khớp thì mở issue. Trước mỗi lần tải lên, các bước phát hành xem lần chạy mới nhất (mục 8).
 
 ### 4.5 Bàn giao máy 1.x
 
@@ -278,7 +278,7 @@ File mặc định gsettings không cần đổi: `zz_caramos` đứng sau `zz_c
 
 1. Sửa gói.
 2. Tăng số phiên bản bằng một script: caramos-ota và `caramos-desktop` lên số của bản phát hành. Từ giai đoạn 4a, script ghi thêm số phiên bản của mọi gói PPA khác vào danh sách của bản đó (4.1.3).
-3. Mở PR, CI chạy hết.
+3. Mở PR, CI chạy hết. Riêng bước kiểm bản vá Cinnamon chạy mỗi ngày (4.4, anh quyết 21/12): trước mỗi lần tải lên, lần chạy mới nhất phải xanh và không còn issue đang mở ([release-process.md](../release-process.md), bước 5 của 1.7.x).
 4. Merge.
 5. Đưa lên PPA thử dưới dạng bản `~testN` (4.8), `caramos-desktop` trước caramos-ota, rồi kiểm trên các VM có dùng PPA thử.
 6. Đưa lên PPA chính theo đúng thứ tự đó.
@@ -369,6 +369,8 @@ Vì vậy gói phải chứa mọi thứ mà migration của 1.6.x đã ghi.
 
 Khi đã có H_seed, các gói ghi mức sàn `caramos-ota (>= 1.7.0~)` (4.8). ISO dựng bằng gói phải khớp trạng thái của ISO remaster (M5).
 
+Thêm (anh quyết 21/12): tự tạo mục `RELEASE_HISTORY` của caramos-ota từ ghi chú phát hành trong changelog, để các bước phát hành 1.7.x bỏ được bước viết tay mục này (4.9, M1 mục 2).
+
 **Giai đoạn 3 – Chuyển máy Mint 22.x** và gói `caramos-convert` (M4).
 
 **Giai đoạn 4a – Phát hành 1.7.0:**
@@ -401,12 +403,12 @@ Khi đã có H_seed, các gói ghi mức sàn `caramos-ota (>= 1.7.0~)` (4.8). I
   - bộ máy mới không đổi những gì migration làm. Trên máy 1.x, nó chỉ thêm cổng phát dần, để đường OTA lo các gói PPA, và gửi các mã chờ mới (giai đoạn 4a kiểm bằng nhóm test REG và OTA-11);
   - toàn bộ ma trận VM chạy với caramos-ota 1.7.0 từ PPA thử trước khi phát hành;
   - cổng không bao giờ chặn caramos-ota tự cập nhật, nên bộ máy có lỗi thì bản caramos-ota sau sửa được (4.1.3).
-- **Bản vá Cinnamon:** CI báo đỏ trước khi phát.
+- **Bản vá Cinnamon:** bước kiểm hằng ngày (4.4) báo trước khi phát.
 - **Bản tham chiếu của file gốc:** khi Mint đổi các file nhận diện thì cần bản tham chiếu mới. CI so với gói Mint hiện tại.
 - **Máy Mint UEFI chuyển sang có thêm mục khởi động "CaramOS".** Máy cài mới đã qua test này. Có một dòng máy HP đời 2015 từng bị lặp khởi động với mọi bản Linux. Vì vậy phần chuyển máy được test trên VM UEFI, và các lần chuyển đầu tiên trên laptop thật sẽ được theo dõi.
 - **Việc lớn, nhiều tuần.** Tới khi bàn giao xong 100%, bản sửa cho 1.x vẫn ra dạng migration, và từ 1.7.0 thì làm cả trong gói (mục 6).
 
-## 8. Anh đã quyết (19/12 và 20/12)
+## 8. Anh đã quyết (19/12, 20/12 và 21/12)
 
 - **Q1: có đổi giao diện cho tài khoản cũ khi chuyển máy Mint,** kèm bản sao giao diện cũ.
 - **Q2: 1.6.0 làm theo cách cũ,** cách mới ra ở 1.7.0. Ngày 20/12 anh tách tiếp, xem C1.
@@ -421,6 +423,8 @@ Khi đã có H_seed, các gói ghi mức sàn `caramos-ota (>= 1.7.0~)` (4.8). I
 - **C1: chọn (b) (20/12).** 1.7.0 gộp nhánh: gói, ISO dựng từ gói, `caramos-convert`, caramos-ota có bộ máy mới. Bàn giao máy 1.x ra sau, ở bản chỉ OTA 1.7.0.n, có phát dần. Giữ luật nhánh: mọi thứ ở đây vào `main` trong một lần gộp. Anh đã chấp nhận cái giá ghi ở mục 6.
 - **C2: có PPA thử (20/12).** `ppa:vietnamlinuxfamily/caram-os-test`, anh tạo. Mọi bản dựng lên đó và qua VM trước khi lên PPA chính (4.9).
   - **Đổi (anh quyết 20/12):** chưa tạo PPA thử. Tới 1.7.0, bản thử (`~test`) của `caramos-desktop` lên PPA chính: chưa máy nào có gói caramos-desktop, nên apt không kéo bản thử về máy người dùng. `make upload-test` chỉ tải `caramos-desktop` và từ chối khi PPA chính đã có một caramos-desktop không có `~test`. Vẫn cần PPA thử cho mọi bản thử của caramos-ota (có trên mọi máy), cho giai đoạn thử caramos-ota 1.7.0 và bàn giao, và cho mọi thứ sau 1.7.0.
+- **`RELEASE_HISTORY` làm ở giai đoạn 2 (21/12).** Mục `RELEASE_HISTORY` của caramos-ota được tạo tự động ở giai đoạn 2 (mục 6), không viết tay nữa. Vì sao: M1 mục 2 đòi danh sách bước phát hành 1.7.x ngắn hơn 1.6.x; hôm nay mỗi bên 15 bước, và bỏ bước viết tay này (bước 4 của 1.7.x) thì 1.7.x còn 14 ([release-process.md](../release-process.md), mục "So hai danh sách").
+- **Kiểm bản vá Cinnamon mỗi ngày (21/12).** Bước kiểm của 4.4 (CIN-01) không chạy trên PR nữa, vì mỗi lần kho Mint lỗi là mọi PR bị đỏ. Nó chạy mỗi ngày bằng `.github/workflows/cinnamon-patches.yml` trên `main` (PR #265; bỏ khỏi `pr-checks.yml` ở #266); bản vá không khớp thì mở issue. Trước mỗi lần tải lên, các bước phát hành xem lần chạy mới nhất ([release-process.md](../release-process.md), bước 5 của 1.7.x).
 
 ## 9. Để người làm tự quyết
 

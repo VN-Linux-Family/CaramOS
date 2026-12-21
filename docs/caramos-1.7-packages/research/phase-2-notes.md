@@ -134,8 +134,11 @@ Source: Task 11 report and review.
   edit is committed, so it builds a tree without that edit. Commit step 7 first, or build after it.
 - **1.7.x, step 10** bundles the ordered uploads and the wait for Launchpad into one step. The step count in the doc
   depends on the GĐ4a script that does this; until then it is several manual actions.
-- The design gaps of Task 11 (no phase owns automating `RELEASE_HISTORY`, no caramos-ota test-PPA upload, ISO last
-  vs TC-REL-04, no VM check after the main PPA upload) wait for the owner's decision.
+- **Automating `RELEASE_HISTORY` is phase 2's** (owner decision 2026-12-21; design section 6, phase 2 item 5): the
+  entry is generated from the changelog, so 1.7.x step 4 goes and the 1.7.x list drops to 14 steps against 1.6.x's 15
+  (M1 item 2, REL-01 of [phase-1.md](../qa-runs/phase-1.md)).
+- The other design gaps of Task 11 (no caramos-ota test-PPA upload, ISO last vs TC-REL-04, no VM check after the
+  main PPA upload) still wait for the owner's decision.
 
 ## 9. Version order against a real caramos-ota 1.6.x (TC-PKG-04)
 
@@ -166,3 +169,70 @@ on `main` (the same PR as item 9 if it comes first). In that PR, delete the `ref
 its `with:` and comment) from the branch's own copy of `cinnamon-patches.yml`. Only `main`'s copy is scheduled, so
 this changes nothing until 1.7.0; the 1.7.0 merge into `main` then carries the removal by itself. After 1.7.0, check
 that the next daily run's checkout step shows `main`.
+
+## 11. Small items left from phases 0–1 (deferred minors)
+
+Source: the minor findings of the task reviews of phases 0 and 1 that were left for later (gathered 2026-12-21). None
+changes a phase 0 or 1 result. Items fixed since, or already in the sections above, are not repeated. Each line ends
+with the task or review it comes from.
+
+**qa-golden (tools/qa/qa_golden.py)**
+- A corrupt or truncated PNG stops `diff` with a traceback: only `ImportError` (no PIL) is caught around
+  `image_diff_ratio` (Task 1).
+- A capture that crashes leaves `out/<name>` behind, and the next `capture` with that name refuses ("already holds a
+  capture") until the folder is removed by hand (Task 1).
+- `os.walk` runs without `onerror`, so a folder it cannot read is left out of the capture without a trace (Task 1).
+- A failed `xfconf-query -c <channel> -lv` is recorded under the key `/<channel>!error …` with an empty value, not as
+  an `!error` value (Task 1).
+- A scalar property whose value is literally `<<UNSUPPORTED>>` is read as an array and recorded as `!error` (Task 1b).
+- `!error` text: when only benign bus lines are left, the fallback keeps the requester's pid; the GLib time pattern is
+  not anchored (Task 1b).
+- Not covered by tests: the `runuser … dbus-run-session` argv for a named user, the `systemctl` output normalisation,
+  the `shadow-`/`gshadow-` backups, and that the order of the input does not matter (Task 1).
+
+**File owners (tools/qa/file_owners.py, file-owners.md, takeover-paths.txt)**
+- osirrox and unsquashfs stderr is discarded, so a failed extraction does not say why (Task 3).
+- A `#` inside a path of the paths file starts a comment (Task 3).
+- Not covered by tests: `_remove` on read-only entries, a remove-on-upgrade diversion, a truncated diversion record
+  (Task 3).
+- [takeover-paths.txt](takeover-paths.txt): some rows marked `# overlay (Xfce)` name only the overlay, not the
+  migrations that also write those files (Task 3).
+- [file-owners.md](file-owners.md), row "Absent from the image": its explanation (the other edition, later
+  migrations, paths design 4.1 adds) does not cover rows such as `/etc/xdg/autostart-disabled/` and
+  `/etc/xdg/autostart/ibus*.desktop` (Task 3).
+
+**Fake-root harness (packages/caramos-desktop/tests/harness.py)**
+- When fakeroot is missing, the traced tests are skipped instead of failing; `FakeRootInstallTests` still fails, so
+  CI still goes red (final review re-check).
+- When dpkg fails before any write, the "trace is not working" assertion hides dpkg's own stderr (final review
+  re-check).
+
+**Launchpad-like build and CI (.github/, AGENTS.md)**
+- The `desktop-launchpad` step of `pr-checks.yml` is one `&&` chain, so its log does not show which command failed
+  (Task 6).
+- A build cut short can leave root-owned files from the container behind (Task 6).
+- AGENTS.md's CI section does not name this branch's jobs (`desktop-launchpad`, `desktop-scripts`, `qa-tools`) or
+  that `pr-checks.yml` also runs for pull requests into `caramos-1.7-packages` (Task 6).
+
+**Release tools (prepare-release, make upload-test, released-on-ppa.py)**
+- `prepare-release`: an unexpected changelog header names the package, not the file; no test for a wrong
+  `caramos-desktop` header or a missing `caramos-desktop` changelog; no byte-for-byte test of the caramos-ota entry
+  (Task 7).
+- `make upload-test`: the help does not say that uncommitted changes are left out (it builds `git archive HEAD`); the
+  guard checks `~test`, not `~test<N>`; no `GPG_TTY`, so signing relies on `gpg-unlock` first; a `[ppa]` stanza in
+  `~/.dput.cf` could redirect the upload, as for caramos-ota (Task 10).
+- `released-on-ppa.py` does not catch `http.client.HTTPException` (`IncompleteRead`): it still fails closed, with a
+  traceback and exit 1 (Task 10b review).
+
+**Cinnamon patch check (tools/qa/cinnamon_patch_check.py, cinnamon-patches.yml on main)**
+- `EOFError`, `zlib.error` and `http.client.HTTPException` (`IncompleteRead`) from a broken download exit 1, like a
+  change that does not apply, instead of 2; the daily run then opens the "does not apply" issue with a traceback
+  instead of failing. `_fetch` retries only `OSError` (Task 9, final review re-check, CIN daily review).
+- A symlinked parent folder inside an extracted .deb is not refused; only the file itself is checked (Task 9).
+- Tests: `test_latest_across_components` cannot catch a string compare instead of a dpkg version compare; no test
+  that a change that applies prints no line (Task 9).
+- [release-process.md](../../release-process.md), 1.7.x step 5: a `success` run can still have opened a new issue
+  (the next line, "issue đang mở", covers it), and "của hôm nay" does not say the run must come after the commit
+  being uploaded (CIN daily review).
+- `cinnamon-patches.yml`: small shell and checkout nits (a `| head` that can end its writer with SIGPIPE,
+  `persist-credentials` left at its default) (CIN daily review).

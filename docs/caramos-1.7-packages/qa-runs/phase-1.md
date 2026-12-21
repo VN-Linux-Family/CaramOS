@@ -99,6 +99,8 @@ Tên job dưới đây là tên trong [pr-checks.yml](../../../.github/workflows
 
 Ghi thêm ngày 21/12, sau khi ký: TC-CIN-01 không còn chạy trong job `qa-tools` của PR (anh quyết 21/12). Từ đó nó chạy mỗi ngày bằng `cinnamon-patches.yml` trên `main`, bản vá không khớp thì mở issue. Bảng trên giữ nguyên như lúc ký.
 
+Ghi thêm ngày 21/12, sau khi ký: anh đồng ý để PKG-04 và REL-01 lại sau như dưới đây, và merge biên bản này (PR #263) cùng biên bản GĐ0 (PR #256). Phần tự sinh `RELEASE_HISTORY` của REL-01 làm ở GĐ2 (anh quyết 21/12, thiết kế mục 6). Bảng và các đoạn dưới giữ nguyên như lúc ký.
+
 PKG-04 và REL-01 đều là P0, nên GĐ1 chỉ xong trọn khi hai chỗ thiếu được bù. Để ký GĐ1 bây giờ, anh cần đồng ý để lại sau:
 - PKG-04: cặp với bản 1.6.x thật chạy được khi có caramos-ota 1.6.x và nhánh merge `main` sau 1.6.0 (phase-2-notes.md mục 9); phải qua trước khi ký GĐ2, vì GĐ2 đòi mọi P0 của PKG.
 - REL-01: M1 mục 2. Anh nên chọn giai đoạn làm phần tự sinh `RELEASE_HISTORY` (muộn nhất là GĐ4a, vì M1 phải đạt khi phát hành 1.7.0).

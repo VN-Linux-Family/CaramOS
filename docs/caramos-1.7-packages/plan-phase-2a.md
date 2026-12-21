@@ -270,6 +270,8 @@ The first maintainer script arrives in Task 6; phase-2-notes 2, 3 and the harnes
 
 ### Task 8: Mint's archive key and a verified `InRelease` (design 6 item 9, CIN-01)
 
+Note (21/12): Mint serves no `InRelease`, only `Release` + `Release.gpg`; the task verifies those (interface `release_hashes(release, signature, keyring, verify)`).
+
 **Files:**
 - Create: `tools/qa/keys/linuxmint-archive.gpg`, `tools/qa/keys/README.md`
 - Modify: `tools/qa/cinnamon_patch_check.py`, `tools/qa/tests/test_cinnamon_patch_check.py`

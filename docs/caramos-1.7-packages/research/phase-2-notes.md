@@ -116,10 +116,11 @@ Source: Task 6 report.
 
 Source: Task 9 report and review.
 
-- **`Packages.gz` comes over plain http and `InRelease` is not checked.** The text is only parsed and each .deb is
+- **`Packages.gz` comes over plain http and its `Release` is not checked.** The text is only parsed and each .deb is
   checked against the SHA256 in it, but a tampered `Packages.gz` could name another file. Decided (owner, 21/12):
-  Mint's archive public key goes into the repository, and the check verifies `InRelease` with it, then `Packages.gz`
-  against the hash in `InRelease`. Phase 2 task: compare the key's fingerprint with the one Mint publishes before
+  Mint's archive public key goes into the repository, and the check verifies Mint's signed `Release` (detached
+  `Release.gpg`; Mint publishes no `InRelease`) with it, then each `Packages.gz` against the hashes in `Release`.
+  Phase 2 task: compare the key's fingerprint with the one Mint publishes before
   committing it. A bad signature must never read as "every change applies"; whether it fails the run or opens the
   issue is phase 2's choice. TC-CIN-01 says so.
 - **tray-hover can drift from `restore()`** when a tray has both Cinnamon's native full-height line and the anchors

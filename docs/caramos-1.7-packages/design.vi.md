@@ -418,7 +418,7 @@ Thêm (anh quyết 21/12, sau rà soát vòng 5):
 - bản thử của caramos-ota chỉ lên PPA thử. Phần lệnh đã xong trước giai đoạn 2: `make upload` từ chối số có `~` (PR #275, trên `main` và trên nhánh này), `make -C packages/caramos-ota upload-test N=<n>` chỉ tải lên `ppa:vietnamlinuxfamily/caram-os-test` (PR #277); TC-PKG-13 giữ hai lớp chặn này trong CI. Việc của anh, tạo PPA thử trước bản thử caramos-ota đầu tiên, đã xong ngày 21/12;
 - file của gói khác: ISO mới dùng file thêm vào, bàn giao trả bản gốc (bảng cuối 4.1.1);
 - thêm cảnh báo bản mới cho các gói dựng lại còn thiếu (4.1.2): opensc và xfdesktop4 trước; kiểm fastfetch, Veyon, captdriver và xfce4-docklike-plugin với noble và Mint;
-- đưa khóa công khai của kho Mint vào repo, sau khi so dấu vân tay với dấu Mint công bố, để bước kiểm bản vá hằng ngày kiểm được `InRelease` (CIN-01);
+- đưa khóa công khai của kho Mint vào repo, sau khi so dấu vân tay với dấu Mint công bố. Bước kiểm bản vá hằng ngày dùng khóa này để kiểm chữ ký của file `Release` (chữ ký nằm riêng trong `Release.gpg`; Mint không có `InRelease`), rồi so từng `Packages.gz` với mã băm ghi trong `Release` (CIN-01);
 - thêm bước kiểm hằng ngày so bản tham chiếu của các file gốc với gói hiện tại của Mint và Ubuntu (mục 7, rà soát vòng 5, TC-ID-08). Tới 1.7.0 các bản tham chiếu chỉ có trên nhánh, mà GitHub chỉ chạy lịch từ `main`, nên workflow nằm trên `main` với `ref: caramos-1.7-packages`, còn bản trên nhánh không có `ref:`, như CIN-01 ([research/phase-2-notes.md](research/phase-2-notes.md), mục 10).
 
 Giai đoạn 2 chỉ ký sau khi đã merge vào nhánh một `main` có caramos-ota 1.6.0 (anh quyết 21/12): TC-PKG-04 cần một caramos-ota 1.6.x thật ([research/phase-2-notes.md](research/phase-2-notes.md), mục 9).
@@ -494,7 +494,7 @@ Câu trả lời cho rà soát vòng 5 (21/12, `reviews/2026-12-21-duyet-vong-5.
 - **Bản không có dòng tỷ lệ là 100% (B7).** Landing trả 100 cho bản đó, nên máy nhận câu trả lời bình thường. Bản sửa nóng (`x.y.z.n`) lên thẳng 100%; chỉ bản bàn giao đi 5% → 25% → 100%, và lệnh tải lên tạo dòng 5% trước khi tải, không tạo được thì dừng (4.10, 4.1.3). Nói rõ thêm (rà soát vòng 5): bản sửa nóng ra sau, không có dòng, vẫn mang bước bàn giao, và bước đó theo dòng của chính bản bàn giao (H_handover, 4.5), nên bàn giao vẫn phát dần.
 - **Không ghim APT cho các gói dựng lại (B10).** Giữ như hôm nay: Ubuntu hay Mint có bản mới hơn thì bản đó thắng, và CI báo để CaramOS dựng lại kịp. Các cảnh báo còn thiếu là việc của giai đoạn 2 (4.1.2, mục 6).
 - **Bỏ 16 logo Tela-circle trong overlay.** Hôm nay chúng không tới máy nào; `caramos-branding` không mang chúng, nên người dùng không thấy gì khác ([research/phase-2-notes.md](research/phase-2-notes.md), mục 5).
-- **Đưa khóa công khai của kho Mint vào repo,** để bước kiểm bản vá hằng ngày kiểm được `InRelease`. Trước đó so dấu vân tay với dấu Mint công bố. Việc của giai đoạn 2 (mục 6; CIN-01).
+- **Đưa khóa công khai của kho Mint vào repo,** để bước kiểm bản vá hằng ngày kiểm được chữ ký của file `Release` (chữ ký nằm trong `Release.gpg`; Mint không có `InRelease`), rồi so từng `Packages.gz` với mã băm ghi trong `Release`. Trước đó so dấu vân tay với dấu Mint công bố. Việc của giai đoạn 2 (mục 6; CIN-01).
 
 ## 9. Để người làm tự quyết
 

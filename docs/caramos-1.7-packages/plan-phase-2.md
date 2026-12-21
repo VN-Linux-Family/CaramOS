@@ -51,7 +51,7 @@ Phase 2 holds ten design items (section 6) and about a hundred test cases of the
 
 ### 2a Foundations (full plan: `plan-phase-2a.md`)
 
-Twelve tasks: harness/lint gaps; branch build stamping; seeding helper; identity writer with two modes; OTA path for every installed PPA package; wiring the helper into `caramos-settings-common` and the floor; package-rules lint (PKG-07, 10, 11, 12, MS-14); Mint archive key and `InRelease` check; local repository, piuparts and the dependency check; RELEASE_HISTORY generated; rebuilt-package alerts; first test builds on the PPAs and a VM check.
+Twelve tasks: harness/lint gaps; branch build stamping; seeding helper; identity writer with two modes; OTA path for every installed PPA package; wiring the helper into `caramos-settings-common` and the floor; package-rules lint (PKG-07, 10, 11, 12, MS-14); Mint archive key and signed `Release` check; local repository, piuparts and the dependency check; RELEASE_HISTORY generated; rebuilt-package alerts; first test builds on the PPAs and a VM check.
 
 ### 2b Shared maintainer-script machinery (outline)
 
@@ -90,7 +90,7 @@ Twelve tasks: harness/lint gaps; branch build stamping; seeding helper; identity
 | 6. caramos-ota test builds to the test PPA only | done before phase 2 (PRs #275, #277); the test PPA exists (21/12); first use in 2a Task 12 |
 | 7. Other packages' files: drop-ins + originals put back | 2c (greeter, zram, GRUB, `/etc/default/grub`) |
 | 8. Newer-version alerts for rebuilt packages | 2a Task 11 |
-| 9. Mint archive key, `InRelease` verified | 2a Task 8 |
+| 9. Mint archive key, signed `Release` verified (Mint has no `InRelease`) | 2a Task 8 |
 | 10. Daily check of reference copies (ID-08) on `main` with `ref` | 2c |
 
 ## Coverage: the GĐ2 gate (qa.md section 6)
@@ -112,7 +112,7 @@ Twelve tasks: harness/lint gaps; branch build stamping; seeding helper; identity
 | ID-01, ID-02, ID-04, ID-06 | 2c (harness), 2a Task 4 (content) | 2e (VM) |
 | ID-03, ID-07 | 2a Task 4 (unit tests) | 2e (VM) |
 | ID-08 | 2c | 2e (latest daily run green) |
-| CIN-01 | phase 1; 2a Task 8 (`InRelease`); 2d (patch files) | 2e (latest daily run green) |
+| CIN-01 | phase 1; 2a Task 8 (signed `Release`); 2d (patch files) | 2e (latest daily run green) |
 | CIN-02..04, CIN-05 | 2d | 2e (VM) |
 | DEF-01, DEF-02, DEF-05 | 2d | 2e (VM) |
 | DEF-06 | 2d | 2e (VM) |
@@ -140,7 +140,7 @@ Decisions already made inside 2a (recorded in that plan):
 - the seeding helper seeds only when there is neither a ledger nor `/etc/caramos-release` (a 1.0.x machine has a release file and no ledger); it writes the ledger first and resumes a cut seed (design 4.1.2, wording updated in review round 1);
 - a seeded test system still runs migrations merged from `main` after its seed, until the runner honours "superseded by package" (design 4.5). That is needed in caramos-ota 1.7.0, i.e. phase 4a, although section 6 lists the marking under 4b: an open point for the 4a plan (phase-2-notes 12);
 - branch stamping prepends a `~test` entry to the two changelogs and changes nothing else;
-- a bad `InRelease` signature turns the daily patch check red without an issue, like a failed download;
+- a bad signature on Mint's `Release` (detached `Release.gpg`; Mint publishes no `InRelease`) turns the daily patch check red without an issue, like a failed download;
 - piuparts runs as its own path-filtered workflow, on per-edition bases that already hold the Mint desktop;
 - the alerts workflow goes to `main` with `ref:`.
 

@@ -1,6 +1,6 @@
 # CaramOS thành gói .deb: tiêu chí nghiệm thu và bộ test QA
 
-Ngày 19/12/2026, cập nhật 20/12 sau vòng soát 4, lần soát lại sau đó (phần G của bài vòng 4) và các quyết định của anh ngày 20/12: 1.7.0 chỉ làm cho noble; 1.7.0 gộp nhánh, còn bàn giao máy 1.x ra ở bản 1.7.0.n; mọi bản dựng lên PPA thử trước, rồi đổi cùng ngày: tới 1.7.0 bản thử `caramos-desktop` lên PPA chính (2.7). Các test của Mint 27 đã chuyển sang nhánh `caramos-2.0` (cuối mục 6). Đi kèm bản thiết kế `design.md` (bản tiếng Việt: `design.vi.md`), cùng thư mục. Các mã M1–M5, A1–A14, các mục 4.x và "giai đoạn" (GĐ) đều theo bản thiết kế: GĐ4a là phát hành 1.7.0, GĐ4b là bàn giao 1.7.0.n.
+Ngày 19/12/2026, cập nhật 20/12 sau vòng soát 4, lần soát lại sau đó (phần G của bài vòng 4) và các quyết định của anh ngày 20/12: 1.7.0 chỉ làm cho noble; 1.7.0 gộp nhánh, còn bàn giao máy 1.x ra ở bản 1.7.0.n; mọi bản dựng lên PPA thử trước, rồi đổi cùng ngày: tới 1.7.0 bản thử `caramos-desktop` lên PPA chính (2.7). Cập nhật tiếp ngày 21/12, sau vòng soát 5 và các quyết định của anh ngày 21/12. Các test của Mint 27 đã chuyển sang nhánh `caramos-2.0` (cuối mục 6). Đi kèm bản thiết kế `design.md` (bản tiếng Việt: `design.vi.md`), cùng thư mục. Các mã M1–M5, A1–A14, các mục 4.x và "giai đoạn" (GĐ) đều theo bản thiết kế: GĐ4a là phát hành 1.7.0, GĐ4b là bàn giao 1.7.0.n.
 
 Tài liệu này gồm:
 1. quy ước;
@@ -44,6 +44,7 @@ Tài liệu này gồm:
 
 **Loại test:**
 - **Tự động (CI):** chạy trong PR checks, mỗi PR đều chạy.
+- **CI hằng ngày:** chạy mỗi ngày trên `main` bằng một workflow có lịch, không chạy trên PR. Lỗi thì mở issue (CIN-01, ID-08).
 - **VM:** chạy trên VM libvirt theo quy trình hiện có: tạo VM, chụp snapshot, chạy, trả snapshot. Bước nào chạy trong VM thì chạy bằng script chép vào VM (`vm-dev.sh run` / `vmcheck.sh`), không gõ lệnh thẳng qua ssh.
 - **Máy thật:** `caramos-real` và các máy tình nguyện.
 - **Tay:** người nhìn và đánh giá, ví dụ so ảnh chụp màn hình.
@@ -52,7 +53,7 @@ Tài liệu này gồm:
 
 **Test ghi "GĐ1, 4a", "GĐ2, 4a" hay "GĐ3, 4a"** chạy lần đầu ở GĐ1, GĐ2 hay GĐ3, rồi chạy lại ở GĐ4a với phần ghi "Từ GĐ4a". Test trên VM thì chạy lại trên bản dựng từ PPA thử có bộ phát dần.
 
-**Kết quả của mỗi lần chạy** được ghi vào `docs/caramos-1.7-packages/qa-runs/<ngày>-<giai đoạn>.md`, gồm: mã TC, môi trường, kết quả (qua / lỗi / bỏ qua kèm lý do), log, ảnh chụp.
+**Kết quả của mỗi lần chạy** được ghi vào `docs/caramos-1.7-packages/qa-runs/phase-<giai đoạn>.md` (đã có `phase-0.md`, `phase-1.md`; sau này `phase-2.md`, `phase-3.md`, `phase-4a.md`, `phase-4b.md`), gồm: mã TC, môi trường, kết quả (qua / lỗi / bỏ qua kèm lý do), log, ảnh chụp.
 
 **Mức lỗi:**
 
@@ -68,6 +69,8 @@ Tài liệu này gồm:
 ### 2.1 VM CaramOS đã cài (cho M2, M3, A1, A2)
 
 Mỗi VM được cài sạch từ đúng ISO, rồi cập nhật tới trạng thái ghi trong bảng. Chụp snapshot `qa-base` trước mọi test.
+
+QA-C-152, QA-X-152, QA-C-154 và QA-X-154 có thêm snapshot `qa-iso`, chụp ngay sau khi cài, trước lần cập nhật đầu tiên. Ngoài thực tế có 19 máy đứng ở 1.5.2 hay 1.5.4 chưa cập nhật lần nào ([research/phase-0-checks.md](research/phase-0-checks.md), mục 4); OTA-03 chạy từ các snapshot này (rà soát vòng 5).
 
 | VM | Nguồn | Bản | Trạng thái |
 |---|---|---|---|
@@ -470,10 +473,13 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
 - **TC-ID-07** (P1 · VM · GĐ2) Mã bản Mint đến từ bảng của caramos-ota.
   - Bước: giả lập caramos-ota có bảng ghi một bản Mint mới cho noble, chạy một lần ghi phiên bản.
   - Mong đợi: `/etc/linuxmint/info` và `/etc/lsb-release` mang mã mới. Không có file `.distrib` nào bị đọc (log).
+- **TC-ID-08** (P0 · CI hằng ngày · GĐ2) Bản tham chiếu của file gốc còn khớp với gói hiện tại của Mint và Ubuntu (rà soát vòng 5).
+  - Bước: mỗi ngày, tải bản mới nhất của base-files, `mint-info-cinnamon`, `mint-info-xfce`, `ubuntu-system-adjustments` và các gói ở bảng cuối 4.1.1 của thiết kế (mint-artwork, bash, systemd-zram-generator) cho noble, tính md5 của từng file được trả bản gốc, so với bản tham chiếu `caramos-branding` mang.
+  - Mong đợi: mọi file có một bản tham chiếu cùng md5. File nào không có thì lần chạy mở issue (hoặc thêm bình luận vào issue đang mở), kèm tên gói, số phiên bản và đường dẫn, như CIN-01. Không tải được gói thì lần chạy đỏ, không mở issue.
 
 ### 5.5 CIN – Bản vá Cinnamon
 
-- **TC-CIN-01** (P0 · CI · GĐ1) Áp thử mọi bản vá.
+- **TC-CIN-01** (P0 · CI hằng ngày · GĐ1) Áp thử mọi bản vá.
   - Bước: tải gói `cinnamon` mới nhất từ kho Mint (zena), áp mọi bản vá. Chạy mỗi ngày bằng `cinnamon-patches.yml` trên `main`, không chạy trên PR (anh quyết 21/12).
   - Mong đợi: mọi bản vá khớp. Bản nào không khớp thì lần chạy hằng ngày mở issue (hoặc thêm bình luận vào issue đang mở), kèm tên bản vá. Không tải được gói từ kho Mint thì lần chạy đỏ, không mở issue.
   - Từ GĐ2 (anh quyết 21/12): `InRelease` được kiểm bằng khóa công khai của kho Mint có trong repo, khóa đã so dấu vân tay với dấu Mint công bố. Chữ ký sai không bao giờ được tính là "mọi bản vá khớp".
@@ -626,7 +632,7 @@ Mọi test HO chạy qua đường OTA tự động trên VM, trừ khi ghi khá
 
 - **TC-OTA-01** (P0 · VM · GĐ4a, 4b) Chuỗi từ 1.0.12 (QA-C-1012). Mong đợi: ở GĐ4a lên tới 1.7.0 qua migration như cũ và đạt M2; ở GĐ4b đi tiếp tới 1.7.0.n, bàn giao xong, đạt A1.
 - **TC-OTA-02** (P0 · VM · GĐ4a, 4b) Chuỗi từ 1.3.3 (QA-C-133). Mong đợi: như OTA-01.
-- **TC-OTA-03** (P0 · VM · GĐ4a, 4b) Từ 1.5.2, 1.5.4 và 1.6.x, cả hai bản. Mong đợi: như OTA-01.
+- **TC-OTA-03** (P0 · VM · GĐ4a, 4b) Từ 1.5.2 và 1.5.4 chưa cập nhật lần nào (snapshot `qa-iso` của QA-C-152, QA-X-152, QA-C-154, QA-X-154), và từ 1.6.x (QA-C-160, QA-X-160), cả hai bản. Mong đợi: như OTA-01.
 - **TC-OTA-04** (P0 · VM · GĐ4b) Bản sau bàn giao.
   - Bước: sau bàn giao, phát một bản thử chỉ đổi một mặc định.
   - Mong đợi: tới máy qua đường OTA cho gói PPA (thiết kế 4.1.3), theo tỷ lệ phát dần. Mặc định mới có hiệu lực với tài khoản chưa chỉnh khóa đó.
@@ -662,7 +668,7 @@ Mọi test HO chạy qua đường OTA tự động trên VM, trừ khi ghi khá
 - **TC-ROL-05** (P0 · VM · GĐ4a) Mã nhóm không bị gửi đi. Mong đợi: trong nội dung bắt được bằng qa-report-sniff không có mã nhóm, machine-id hay MAC.
 - **TC-ROL-06** (P1 · VM · GĐ4a) Máy không có card mạng cố định (chỉ USB Wi-Fi).
   - Mong đợi: vẫn ra một nhóm ổn định qua các lần khởi động (dùng MAC cố định đầu tiên tìm được, hoặc chỉ machine-id nếu không có).
-- **TC-ROL-07** (P1 · VM · GĐ4a, 4b) Đặt tỷ lệ về 0% (dừng khẩn).
+- **TC-ROL-07** (P0 · VM · GĐ4a, 4b) Đặt tỷ lệ về 0% (dừng khẩn). P0 vì luật xử lý lỗi S1 dựa vào nó (rà soát vòng 5).
   - Mong đợi: ở GĐ4a, máy chưa lên bản đó giữ nguyên bản đang có, lý do `rollout`; máy đã lên không bị ảnh hưởng. Ở GĐ4b, máy chưa bàn giao dừng ở "chờ"; máy đã bàn giao không bị ảnh hưởng.
 - **TC-ROL-08** (P1 · tay · GĐ4a) Quy trình dừng khẩn được viết trong `docs/release-process.md`. Mong đợi: người khác làm theo được trong 5 phút.
 - **TC-ROL-09** (P0 · VM · GĐ4a) Phát dần chặn cả việc tự cập nhật của caramos-ota và việc nâng gói PPA qua OTA.
@@ -868,15 +874,15 @@ Chạy trên máy cài từ ISO mới (GĐ2), trên máy 1.x đã lên caramos-o
 | Điều kiện | Test case |
 |---|---|
 | M1 | PKG-05, PKG-08, REL-01..05 |
-| M2 | HO-01, HO-15, HO-16, HO-20, HO-21, HO-23..26, HO-28, HO-29, DEF-03, DEF-04, ID-05, MS-15, RUN-13, OTA-01..03, OTA-11, REG-01..17, BOOT-01, BOOT-05 |
-| M3 | HO-02, HO-04..14, HO-22, HO-27, OTA-04..07, OTA-10, OTA-11, MS-04..06, MS-20, MS-21, RUN-15, PKG-13 |
+| M2 | HO-01, HO-15, HO-16, HO-18, HO-20, HO-21, HO-23..26, HO-28, HO-29, DEF-03, DEF-04, ID-05, MS-15, RUN-13, OTA-01..03, OTA-11, REG-01..17, BOOT-01..03, BOOT-05 |
+| M3 | HO-02, HO-04..14, HO-19, HO-22, HO-27, OTA-04..07, OTA-10, OTA-11, MS-04..06, MS-20, MS-21, RUN-15, PKG-04, PKG-13 |
 | M4 | CONV-01..09, CONV-11..15, RUN-11, RUN-12, MS-11, MS-22, ID-04, OTA-09, BOOT-04 |
-| M5 | ISO-01..09, PKG-07, HO-03, HO-20 (phần 1.6.x trong gói) |
+| M5 | ISO-01..09, PKG-07, HO-03, HO-20 (phần 1.6.x trong gói), ID-01..03, ID-06, DEF-01, DEF-02, DEF-05..08 |
 | A1 | OTA-01, OTA-02, HO-17, HO-21 |
-| A2 | RUN-03, RUN-04, RUN-14, HO-15, HO-16, APP-03 |
-| A3 | MINT-01..06, CIN-03, CIN-04, ID-05, ID-07, MS-18 |
+| A2 | RUN-01..09, RUN-14, HO-15, HO-16, APP-03 |
+| A3 | MINT-01..06, CIN-01..05, ID-05, ID-07, ID-08, MS-18 |
 | A4 | MS-10, MS-17, PKG-06, PKG-09, PKG-11, APP-02 |
-| A5 | PKG-01, PKG-08 |
+| A5 | PKG-01, PKG-03, PKG-08 |
 | A6 | MS-01..22 |
 | A7 | PERF-01..04, RUN-10, HO-27 |
 | A8 | LAB-01..05, ROL-03, REP-05 |

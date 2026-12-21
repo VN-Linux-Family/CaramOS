@@ -28,11 +28,11 @@ Ngày 21/12/2026, sau vòng soát 5, anh quyết thêm 8 việc (thiết kế, m
 |---|---|
 | `design.vi.md` | Bản thiết kế tiếng Việt, để đọc và duyệt. |
 | `design.md` | Bản thiết kế tiếng Anh, bản gốc kỹ thuật. Đã qua 5 vòng soát. |
-| `qa.md` | Tiêu chí nghiệm thu và bộ test QA: 182 test case, 17 test hồi quy, môi trường test, công cụ test, điều kiện xong từng giai đoạn, bảng truy vết. |
+| `qa.md` | Tiêu chí nghiệm thu và bộ test QA: 189 test case, 17 test hồi quy, môi trường test, công cụ test, điều kiện xong từng giai đoạn, bảng truy vết. |
 | `plan-phase-0-1.md` | Kế hoạch làm giai đoạn 0 và 1: 12 task, mỗi task một PR vào nhánh này. Viết bằng tiếng Anh cho người làm, có tóm tắt tiếng Việt ở đầu. |
 | `reviews/2026-12-20-duyet-vong-4.md` | Vòng soát 4 (20/12): các chỗ chưa ổn tìm ra, cách sửa, và câu trả lời của anh. Phần G là lần soát lại sau khi sửa. |
 | `reviews/2026-12-21-duyet-vong-5.md` | Vòng soát 5 (21/12): rà độc lập cả bộ tài liệu với code, 23 phát hiện. Câu trả lời của anh ghi ở mục 8 của thiết kế. |
-| `research/inventory.md` | Kiểm kê 217 mục tùy biến CaramOS hiện có (hook, overlay, migration, gói PPA), xếp theo loại. |
+| `research/inventory.md` | Kiểm kê 219 mục tùy biến CaramOS hiện có (hook, overlay, migration, gói PPA), xếp theo loại. |
 | `research/distro-research.md` | Cách Mint, Ubuntu, Pop!_OS, Zorin và elementary đưa cấu hình vào gói, có bằng chứng từ gói thật và thử dpkg. |
 | `research/file-owners.md`, `research/takeover-paths.txt` | Gói nào sở hữu từng file mà các gói mới sẽ nhận lại, và file nào là file cấu hình của gói khác, trên cả hai ISO 1.5.4 (giai đoạn 0, việc 4). |
 | `research/phase-0-checks.md` | Kết quả kiểm tra giai đoạn 0: thư mục phiên Cinnamon, chạy thử `qa-golden` trên hai VM 1.5.4, phân bố phiên bản trên máy thật. |

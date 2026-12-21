@@ -1,5 +1,7 @@
 # CaramOS 1.7 packages, phases 0 and 1: Implementation Plan
 
+> **Note, 21/12 (review round 5):** this plan is done; phases 0 and 1 are signed. Where it says CIN-01 runs in the `qa-tools` job, that was true when written: since 21/12 CIN-01 runs once a day from `.github/workflows/cinnamon-patches.yml` on `main` (owner decision 21/12).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Tóm tắt cho anh.** Kế hoạch này chia giai đoạn 0 và 1 của thiết kế (`design.md`, mục 6) thành 12 task. Mỗi task là một nhánh và một PR vào `caramos-1.7-packages`. Chưa việc nào ở đây tới máy người dùng.

@@ -140,7 +140,7 @@ Ngày 20/12/2026 (GĐ1) đã có:
 - `make -C packages/caramos-desktop upload-test N=<n>`.
 
 Ba điều cần biết trước:
-- **Trước 1.7.0 (GĐ1 tới GĐ4a)** chỉ làm bước 1, 2, 5 rồi 6 tới 8, với PR vào nhánh `caramos-1.7-packages`. Không gắn tag, không gì lên PPA chính, và 1.6.x vẫn phát hành từ `main` theo cách cũ.
+- **Trước 1.7.0 (GĐ1 tới GĐ4a)** chỉ làm bước 1, 2, 5 rồi 6 tới 8, với PR vào nhánh `caramos-1.7-packages`. Không gắn tag, không gì lên PPA chính ngoài bản thử `caramos-desktop` (anh quyết 20/12), và 1.6.x vẫn phát hành từ `main` theo cách cũ.
   - **Bỏ bước 3 và 4.** Merge một commit đã đóng số vào nhánh sẽ đặt số của bản phát hành lên nhánh trước khi phát hành: số đó được ghi vào changelog của caramos-ota và vào `CARAMOS_VERSION` trong `scripts/config.sh`, nên ISO dựng từ nhánh cũng mang số đó.
   - Bản thử không cần đóng số trên nhánh: `upload-test N=<n>` lấy số gốc `1.7.0` từ `packages/caramos-desktop/debian/changelog` và tự đóng `~test<n>` trong bản sao. Đây là luật chung cho mọi bản dựng từ nhánh (ISO, CI, VM): đóng số `<gốc>~test<N>-0caramos1` cho caramos-ota và `caramos-desktop` trong một bản sao, không bao giờ commit, và ISO dùng cùng N với lần tải lên đi kèm (thiết kế 4.8, rà soát vòng 5). `scripts/ota_bootstrap.sh` và các job CI làm theo luật này từ GĐ2.
   - Muốn thử cả bước đóng số thì làm trên một nhánh nháp, mở PR để chạy check rồi đóng PR, không bao giờ merge.

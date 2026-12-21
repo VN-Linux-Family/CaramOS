@@ -401,6 +401,57 @@ test_buttons (void)
   an_buttons_free (buttons);
 }
 
+/* The name lights when pointed at, as Cinnamon's applet: the plugin's window gets the crossings and the name's box
+ * (#caramos-appname, the patch CaramOS Looks draws) takes :hover; moving onto the buttons inside keeps it. */
+static GdkEvent *
+crossing (GdkEventType type, GdkNotifyType detail)
+{
+  GdkEvent *event = gdk_event_new (type);
+
+  event->crossing.detail = detail;
+  event->crossing.mode = GDK_CROSSING_NORMAL;
+  return event;
+}
+
+static void
+test_patch_hover (void)
+{
+  GtkWidget *events, *patch;
+  GdkEvent *event;
+  gboolean handled = FALSE;
+
+  if (!have_display)
+    {
+      g_test_skip ("no display");
+      return;
+    }
+  events = gtk_event_box_new ();
+  patch = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
+  gtk_container_add (GTK_CONTAINER (events), patch);
+  g_object_ref_sink (events);
+  an_patch_follow_pointer (events, patch);
+  g_assert_true ((gtk_widget_get_events (events) & (GDK_ENTER_NOTIFY_MASK | GDK_LEAVE_NOTIFY_MASK))
+                 == (GDK_ENTER_NOTIFY_MASK | GDK_LEAVE_NOTIFY_MASK));
+  g_assert_false (gtk_widget_get_state_flags (patch) & GTK_STATE_FLAG_PRELIGHT);
+
+  event = crossing (GDK_ENTER_NOTIFY, GDK_NOTIFY_NONLINEAR);
+  g_signal_emit_by_name (events, "enter-notify-event", event, &handled);
+  gdk_event_free (event);
+  g_assert_true (gtk_widget_get_state_flags (patch) & GTK_STATE_FLAG_PRELIGHT);
+  g_assert_false (handled);
+
+  event = crossing (GDK_LEAVE_NOTIFY, GDK_NOTIFY_INFERIOR);
+  g_signal_emit_by_name (events, "leave-notify-event", event, &handled);
+  gdk_event_free (event);
+  g_assert_true (gtk_widget_get_state_flags (patch) & GTK_STATE_FLAG_PRELIGHT);
+
+  event = crossing (GDK_LEAVE_NOTIFY, GDK_NOTIFY_NONLINEAR);
+  g_signal_emit_by_name (events, "leave-notify-event", event, &handled);
+  gdk_event_free (event);
+  g_assert_false (gtk_widget_get_state_flags (patch) & GTK_STATE_FLAG_PRELIGHT);
+  g_object_unref (events);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -428,6 +479,7 @@ main (int argc, char **argv)
   g_test_add_func ("/appname/long-name", test_long_name);
   g_test_add_func ("/appname/follow-active", test_follow_active);
   g_test_add_func ("/appname/buttons", test_buttons);
+  g_test_add_func ("/appname/patch-hover", test_patch_hover);
   status = g_test_run ();
   g_unlink (program);
   g_rmdir (bin);

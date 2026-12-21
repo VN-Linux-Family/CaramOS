@@ -226,3 +226,23 @@ an_buttons_get_button (AnButtons *b, AnAction action)
 
   return gtk_widget_get_visible (b->box) && gtk_widget_get_visible (button) ? button : NULL;
 }
+
+static gboolean
+on_patch_crossing (GtkWidget *events, GdkEventCrossing *event, gpointer patch)
+{
+  if (event->detail == GDK_NOTIFY_INFERIOR)
+    return GDK_EVENT_PROPAGATE; /* onto or off a button inside: still over the name */
+  if (event->type == GDK_ENTER_NOTIFY)
+    gtk_widget_set_state_flags (patch, GTK_STATE_FLAG_PRELIGHT, FALSE);
+  else
+    gtk_widget_unset_state_flags (patch, GTK_STATE_FLAG_PRELIGHT);
+  return GDK_EVENT_PROPAGATE;
+}
+
+void
+an_patch_follow_pointer (GtkWidget *events, GtkWidget *patch)
+{
+  gtk_widget_add_events (events, GDK_ENTER_NOTIFY_MASK | GDK_LEAVE_NOTIFY_MASK);
+  g_signal_connect_object (events, "enter-notify-event", G_CALLBACK (on_patch_crossing), patch, 0);
+  g_signal_connect_object (events, "leave-notify-event", G_CALLBACK (on_patch_crossing), patch, 0);
+}

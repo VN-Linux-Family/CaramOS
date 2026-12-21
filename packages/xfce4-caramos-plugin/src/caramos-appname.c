@@ -251,6 +251,7 @@ construct (XfcePanelPlugin *plugin)
   a->buttons = an_buttons_new (on_action, a);
   gtk_box_pack_start (GTK_BOX (a->box), an_buttons_widget (a->buttons), FALSE, FALSE, 0);
   gtk_container_add (GTK_CONTAINER (plugin), a->box);
+  an_patch_follow_pointer (GTK_WIDGET (plugin), a->box);
   gtk_widget_set_tooltip_text (GTK_WIDGET (plugin), NULL);
   style_load (a->box);
   set_bold (a, NULL);

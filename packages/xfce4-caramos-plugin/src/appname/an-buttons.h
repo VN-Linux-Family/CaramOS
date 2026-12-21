@@ -65,6 +65,11 @@ void an_buttons_set_settings (AnButtons *buttons, AnButtonsKind kind, AnButtonsS
 /* The active window: none (the desktop, no window), or one and whether it is maximised. */
 void an_buttons_set_window (AnButtons *buttons, gboolean has_window, gboolean maximised);
 
+/* The name lights when pointed at, as Cinnamon's applet (.applet-box:hover): EVENTS (the plugin, a window of its
+ * own) gets the crossings and PATCH (#caramos-appname, the patch CaramOS Looks draws) takes :hover while the pointer
+ * is over it, the buttons inside included. GTK gives :hover only to a widget with a window. */
+void an_patch_follow_pointer (GtkWidget *events, GtkWidget *patch);
+
 /* For the tests: the button of ACTION (AN_ACTION_MAXIMISE for maximise and restore), NULL when it is not there. */
 GtkWidget *an_buttons_get_button (AnButtons *buttons, AnAction action);
 

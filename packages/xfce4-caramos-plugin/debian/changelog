@@ -1,5 +1,9 @@
 xfce4-caramos-plugin (2.20.0) UNRELEASED; urgency=medium
 
+  * App name: the name's box (#caramos-appname) takes :hover while the
+    pointer is over the plugin, so CaramOS Looks lights it as Cinnamon's
+    applet; GTK gives :hover only to a widget with a window (owner 21/12:
+    Xfce must look like Cinnamon).
   * Control Center (cc-tiles): a tile left out hides where it is, as on
     Cinnamon; the others keep their rows and a lone tile takes its row's
     whole width. Before, the tiles shown packed two to a row, so under

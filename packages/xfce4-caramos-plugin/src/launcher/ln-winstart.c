@@ -413,11 +413,16 @@ select_row (LnWinStart *ws, int index)
     {
       GtkAdjustment *adj = gtk_scrolled_window_get_vadjustment (GTK_SCROLLED_WINDOW (ws->scroll));
       GtkWidget *row = ws->rows->pdata[ws->selected];
+      /* The row's place in the content (the box in the viewport), as the adjustment counts: in the viewport it is
+       * already moved by the scroll, and each scroll after the first fell short by as much. */
+      GtkWidget *content = gtk_bin_get_child (GTK_BIN (ws->scroll));
       GtkAllocation a;
       int y = 0;
 
+      if (GTK_IS_VIEWPORT (content) && gtk_bin_get_child (GTK_BIN (content)) != NULL)
+        content = gtk_bin_get_child (GTK_BIN (content));
       gtk_widget_get_allocation (row, &a);
-      if (gtk_widget_translate_coordinates (row, gtk_bin_get_child (GTK_BIN (ws->scroll)), 0, 0, NULL, &y))
+      if (gtk_widget_translate_coordinates (row, content, 0, 0, NULL, &y))
         {
           if (y < gtk_adjustment_get_value (adj))
             gtk_adjustment_set_value (adj, y);

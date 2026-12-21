@@ -489,6 +489,46 @@ test_short_screen (Fixture *f, gconstpointer data)
     g_remove (paths->pdata[i]);
 }
 
+/* Down through "All" on a short screen: each row chosen is scrolled fully into sight (each scroll after the first fell
+ * short by the scroll before it, so rows ended under the edge). */
+static void
+test_scroll_keys (Fixture *f, gconstpointer data)
+{
+  GtkWidget *card = ln_winstart_get_card (f->ws);
+  GdkRectangle monitor = { 0, 0, 1024, 400 }, bar = { 0, 352, 1024, 48 };
+  GtkAdjustment *adj = NULL;
+  guint n;
+
+  ln_winstart_show (f->ws, &monitor, &bar, FALSE, GDK_CURRENT_TIME);
+  flush ();
+  g_assert_true (WAIT (gtk_widget_get_allocated_height (card) > 1));
+  gtk_button_clicked (GTK_BUTTON (ln_winstart_get_header_button (f->ws, 0)));
+  flush ();
+  g_assert_cmpstr (ln_winstart_get_view (f->ws), ==, "all");
+  n = ln_winstart_get_rows (f->ws)->len;
+  for (guint i = 0; i < n; i++)
+    {
+      GtkWidget *row, *scroll;
+      int y = 0;
+
+      ln_winstart_key (f->ws, GDK_KEY_Down, 0);
+      flush ();
+      g_assert_cmpint (ln_winstart_get_selected (f->ws), ==, (int) i);
+      row = ln_winstart_get_rows (f->ws)->pdata[i];
+      scroll = gtk_widget_get_ancestor (row, GTK_TYPE_SCROLLED_WINDOW);
+      adj = gtk_scrolled_window_get_vadjustment (GTK_SCROLLED_WINDOW (scroll));
+      g_assert_true (gtk_widget_translate_coordinates (row, scroll, 0, 0, NULL, &y));
+      g_assert_cmpint (y, >=, 0);
+      g_assert_cmpint (y + gtk_widget_get_allocated_height (row), <=, gtk_widget_get_allocated_height (scroll));
+    }
+  /* It did scroll, by more than a page: the test went through a list longer than two pages. */
+  g_assert_nonnull (adj);
+  g_assert_cmpfloat (gtk_adjustment_get_upper (adj), >, 2 * gtk_adjustment_get_page_size (adj));
+  g_assert_cmpfloat (gtk_adjustment_get_value (adj), >, gtk_adjustment_get_page_size (adj));
+  ln_winstart_hide (f->ws);
+  flush ();
+}
+
 /* pin-rows and recommended: fewer pins; no "Recommended" at 0, and the menu only as tall as what it shows. */
 static void
 test_rows (Fixture *f, gconstpointer data)
@@ -714,6 +754,7 @@ main (int argc, char **argv)
       ADD ("side-bar", test_side_bar);
       ADD ("narrow-bar", test_narrow_bar);
       ADD ("short-screen", test_short_screen);
+      ADD ("scroll-keys", test_scroll_keys);
       ADD ("all", test_all);
       ADD ("search", test_search);
       ADD ("keys", test_keys);

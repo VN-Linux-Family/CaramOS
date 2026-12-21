@@ -179,9 +179,14 @@ Ba điều cần biết trước:
    - gói nguồn caramos-ota dựng giống Launchpad (`ota-launchpad`);
    - gói nguồn `caramos-desktop` dựng giống Launchpad, không có mạng, cộng lintian (`desktop-launchpad`);
    - cài và gỡ trong fake root (`desktop-scripts`);
-   - kiểm mọi bản vá Cinnamon với Cinnamon mới nhất của Mint (`qa-tools`).
+   - test của `tools/qa` (`qa-tools`).
 
    piuparts, có trong danh sách CI của thiết kế 4.9, sẽ có từ GĐ2 (TC-MS-17).
+
+   Kiểm mọi bản vá Cinnamon với Cinnamon mới nhất của Mint (CIN-01) không còn chạy trên PR (anh quyết 21/12). Nó chạy mỗi ngày lúc 08:23 bằng `cinnamon-patches.yml` trên `main`. Trước mỗi lần tải lên (bước 6 và bước 10):
+   - xem lần chạy mới nhất: `gh run list -R VN-Linux-Family/CaramOS --workflow cinnamon-patches.yml -L 1 --json createdAt,conclusion`;
+   - lần chạy đó phải là `success` và của hôm nay. Nếu không, bấm Run workflow (`gh workflow run cinnamon-patches.yml -R VN-Linux-Family/CaramOS`) rồi đợi kết quả;
+   - còn issue "Bản vá Cinnamon không còn áp được lên Cinnamon mới của Mint" đang mở thì sửa bản vá trước, chưa tải lên.
 
 ### Thử trên PPA thử
 

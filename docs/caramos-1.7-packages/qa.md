@@ -456,8 +456,8 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
 ### 5.5 CIN – Bản vá Cinnamon
 
 - **TC-CIN-01** (P0 · CI · GĐ1) Áp thử mọi bản vá.
-  - Bước: tải gói `cinnamon` mới nhất từ kho Mint (zena), áp mọi bản vá.
-  - Mong đợi: mọi bản vá khớp. Bản nào không khớp thì CI đỏ, kèm tên bản vá.
+  - Bước: tải gói `cinnamon` mới nhất từ kho Mint (zena), áp mọi bản vá. Chạy mỗi ngày bằng `cinnamon-patches.yml` trên `main`, không chạy trên PR (anh quyết 21/12).
+  - Mong đợi: mọi bản vá khớp. Bản nào không khớp thì lần chạy hằng ngày mở issue (hoặc thêm bình luận vào issue đang mở), kèm tên bản vá. Không tải được gói từ kho Mint thì lần chạy đỏ, không mở issue.
 - **TC-CIN-02** (P0 · VM · GĐ2) Bản vá có tác dụng.
   - Mong đợi: mỗi bản vá có một kiểm đo được, chạy bằng script trong VM qua `org.Cinnamon.Eval` hoặc ảnh chụp:
     - taskbar 3 vùng: icon app ghim cỡ 32 px, app đang chạy có chấm bên dưới (đọc kích thước actor);

@@ -286,3 +286,21 @@ the PPA's. Phase 2 adds the missing alerts, like `fcitx5-ubuntu.yml`.
 **caramos-ota test builds (B1, owner decision).** Done before phase 2 (PRs #275, #277; section 8). Left: the owner
 creates `ppa:vietnamlinuxfamily/caram-os-test` before the first caramos-ota test build, and TC-PKG-13 names the two
 CI tests that guard it.
+
+**Numbers of builds from the branch (B2, review round 5).** Design 4.8 and qa.md 2.7: every build from the branch
+(ISO, CI, VM) stamps `<base>~test<N>-0caramos1` on caramos-ota and `caramos-desktop` in a copy, never committed;
+the ISO uses the same N as its upload; CI and piuparts install from a local repository with the caramos-ota just
+built. Phase 2 task, before the floor `caramos-ota (>= 1.7.0~)` goes in: `scripts/ota_bootstrap.sh` and the CI jobs
+(`desktop-scripts`, piuparts of TC-MS-17, the ISO build) stamp the number. **Open point:** which N a build uses when
+no upload goes with it (a pull request's CI run, a local ISO). A number below every upload's (`~test0`; `upload-test`
+refuses N=0, so it can never collide) is the obvious choice, but it is not decided.
+
+**caramos-branding and the identity writer (B4, review round 5).** Design 4.1.1: the writer has two modes (no
+diversions: write through the symlink as today, never replace it; diversions: `/etc/caramos/identity/*` by temporary
+file + rename), and `caramos-branding`'s postinst runs it, so the package gets `Depends: caramos-ota (>= 1.7.0~)`
+with H_seed (TC-PKG-06). TC-OTA-11 now also expects `os-release`, `lsb-release` and `issue` at 1.7.0 and
+`/etc/os-release` still a symlink.
+
+**Rollout answers (B3, review round 5; phase 4a).** Design 4.1.3: a network error, an HTTP status other than 200, or
+a body that cannot be read or has the wrong form is "no usable answer" (the wait rule); only an error in the
+machine-side part of the gate lets caramos-ota's self-update through. TC-ROL-11 and TC-ROL-16.

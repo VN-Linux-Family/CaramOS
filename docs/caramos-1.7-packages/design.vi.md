@@ -15,7 +15,7 @@ Anh đã trả lời 4 câu hỏi ngày 19/12, quyết thêm 3 việc ngày 20/1
 **Phạm vi (anh quyết, 20/12):** bản 1.7.0 chỉ làm cho Mint 22 (Ubuntu noble). Mint 27, việc chuyển máy Mint 27 và việc nâng 1.x lên 2.0 thuộc CaramOS 2.0, làm sau trên nhánh `caramos-2.0` (thư mục `docs/caramos-2.0/`).
 
 **Vài tên gọi dùng trong tài liệu:**
-- **H_seed:** bản caramos-ota chạy được trên máy dựng bằng gói. Bản này được dựng và thử trên PPA thử, rồi tới tay người dùng lần đầu ở caramos-ota 1.7.0. Các gói cần nó ghi mức sàn `caramos-ota (>= 1.7.0~)`: có dấu `~` để bản thử trên PPA thử cũng đạt mức sàn này (4.8).
+- **H_seed:** bản caramos-ota chạy được trên máy dựng bằng gói. Bản này được dựng và thử trên PPA thử, rồi tới tay người dùng lần đầu ở caramos-ota 1.7.0. Các gói cần nó ghi mức sàn `caramos-ota (>= 1.7.0~)`: có dấu `~` để bản thử trên PPA thử cũng đạt mức sàn này; cũng vì vậy mọi bản dựng từ nhánh đều mang số `~testN` (4.8).
 - **H_handover:** bản caramos-ota có bước bàn giao, tức bản chỉ OTA 1.7.0.n (giai đoạn 4b).
 - **PPA thử:** `ppa:vietnamlinuxfamily/caram-os-test`, anh tạo ở giai đoạn 0. Mọi bản dựng mới lên đây trước; không bản nào trên đó tới máy người dùng. Đổi cùng ngày (anh quyết 20/12): chưa tạo PPA thử. Tới 1.7.0, bản thử của `caramos-desktop` lên PPA chính; việc này chỉ an toàn khi chưa máy nào có gói caramos-desktop, nên `make upload-test` từ chối khi PPA chính đã có một caramos-desktop thật. Bản thử của caramos-ota và mọi thứ sau 1.7.0 vẫn cần PPA thử. Thêm (anh quyết 21/12): bản thử của caramos-ota chỉ lên PPA thử (`make -C packages/caramos-ota upload-test N=<n>`), `make upload` từ chối mọi số có `~`, và anh tạo PPA thử trước bản thử caramos-ota đầu tiên của giai đoạn 2 (mục 8).
 
@@ -102,7 +102,7 @@ Tất cả nằm trong một gói nguồn `caramos-desktop`.
   - Không dùng lại `/etc/xdg/caramos-xfce`, vì trên mọi máy Xfce đó là thư mục thật, không gói nào sở hữu. dpkg không biến được thư mục thành symlink, nên làm vậy là bàn giao lỗi.
   - Bước bàn giao xóa các file cũ trong đó có checksum đã biết.
   - File `61caramos-xfce` cũ chạy trước `62`, nên thư mục của gói vẫn đứng đầu.
-- **`caramos-branding`:** Plymouth, GRUB, hình nền, logo, màn đăng nhập, font và theme (Tela, Bibata, Be Vietnam Pro, đóng sẵn vào gói vì Launchpad không có mạng lúc dựng), và tên hệ điều hành.
+- **`caramos-branding`:** Plymouth, GRUB, hình nền, logo, màn đăng nhập, font và theme (Tela, Bibata, Be Vietnam Pro, đóng sẵn vào gói vì Launchpad không có mạng lúc dựng), và tên hệ điều hành. Từ giai đoạn 2, gói này `Depends: caramos-ota (>= H_seed)`, vì postinst của nó chạy phần ghi tên hệ điều hành của caramos-ota (4.1.1).
 
 **4.1.1 Tên hệ điều hành.** Đã kiểm trên ổ đĩa thật bên trong ISO 1.5.4 Xfce:
 - `/etc/os-release` là symlink của base-files trỏ tới `/usr/lib/os-release`.
@@ -114,8 +114,11 @@ Hook dựng ISO và caramos-ota ghi nội dung CaramOS thẳng vào tất cả c
 
 Cách làm mới:
 - **Chuyển hướng:** gói nhận diện "chuyển hướng" 5 file (`/usr/lib/os-release`, `lsb-release`, `issue`, `issue.net`, `linuxmint/info`) sang chỗ khác (`*.distrib`), rồi đặt symlink trỏ tới `/etc/caramos/identity/`.
-- **File đích có trước symlink.** dpkg đặt symlink ngay lúc giải nén gói, trước khi script postinst nào chạy. Vì vậy preinst của `caramos-branding` tạo sẵn `/etc/caramos/identity/*` từ nội dung hiện tại của từng file, rồi postinst làm mới. Không đường dẫn nào trỏ vào chỗ trống, kể cả khi mất điện giữa lúc giải nén. Thiếu bước này thì máy cài mới, máy chuyển sang hay bản dựng ISO sẽ không có tên hệ điều hành cho tới khi caramos-ota ghi, trong khi `lsb_release`, `add-apt-repository`, mintupgrade, Driver Manager và trình cài đặt đều đọc các file này.
-- **Nội dung:** caramos-ota vẫn ghi nội dung CaramOS vào `/etc/caramos/identity/` (ghi file tạm rồi đổi tên, không ghi xuyên qua symlink).
+- **File đích có trước symlink.** dpkg đặt symlink ngay lúc giải nén gói, trước khi script postinst nào chạy. Vì vậy preinst của `caramos-branding` tạo sẵn `/etc/caramos/identity/*` từ nội dung hiện tại của từng file, rồi postinst làm mới bằng phần ghi tên hệ điều hành của caramos-ota (xem dưới). Không đường dẫn nào trỏ vào chỗ trống, kể cả khi mất điện giữa lúc giải nén. Thiếu bước này thì máy cài mới, máy chuyển sang hay bản dựng ISO sẽ không có tên hệ điều hành cho tới khi caramos-ota ghi, trong khi `lsb_release`, `add-apt-repository`, mintupgrade, Driver Manager và trình cài đặt đều đọc các file này.
+- **Nội dung:** chỉ phần ghi tên hệ điều hành của caramos-ota (có từ H_seed) ghi nội dung CaramOS, vì chỉ nó biết số bản và mã bản Mint (xem dưới). Phần này chạy theo hai cách, tùy máy đã có chuyển hướng của `caramos-branding` hay chưa (rà soát vòng 5):
+  - **Chưa có chuyển hướng** (máy 1.x trước bàn giao): ghi như hôm nay, xuyên qua symlink `/etc/os-release` của base-files vào `/usr/lib/os-release`, và vào bốn file kia. Không bao giờ thay symlink đó bằng file thường. caramos-ota 1.7.0 tới mọi máy 1.x từ lâu trước khi bàn giao (mục 6), nên nhờ cách này `os-release`, `lsb-release` và `issue` của các máy đó vẫn ghi đúng bản đang chạy.
+  - **Đã có chuyển hướng** (máy dựng bằng gói, máy chuyển sang, máy đã bàn giao): ghi vào `/etc/caramos/identity/` bằng file tạm rồi đổi tên, không ghi xuyên qua symlink.
+- **`caramos-branding` phụ thuộc caramos-ota.** Postinst của gói gọi phần ghi đó, nên từ giai đoạn 2 gói ghi `Depends: caramos-ota (>= 1.7.0~)`, như `caramos-settings-common` (4.1.2), để dpkg luôn cấu hình caramos-ota trước, kể cả trên máy Mint đang chuyển sang. Mức sàn này chỉ thêm khi đã có H_seed: hôm nay chưa caramos-ota nào đạt, nên thêm sớm thì gói không cài được. TC-PKG-06 kiểm dòng này.
 - **Trả lại bản gốc:** sau khi chuyển hướng, gói đặt lại bản gốc nguyên vẹn của Mint vào các file `.distrib`. Gói mang sẵn bản tham chiếu của từng bản Mint, và chọn bản có md5 khớp với md5 mà dpkg đã ghi. Không làm bước này thì lần sau base-files hay mint-info cập nhật, dpkg thấy file "đã bị sửa", và ai chạy apt tay sẽ bị hỏi.
 - **Mã bản Mint** (zena cho noble; 2.0 sẽ thêm mã của resolute) lấy từ bảng của caramos-ota, như hôm nay. Máy CaramOS không tự nâng bản nhỏ của Mint (Update Manager bị ẩn). Khi CaramOS đưa máy lên bản nhỏ mới, cùng bản caramos-ota đó cập nhật bảng.
 - **GRUB:** thêm `60_caramos.cfg` với `GRUB_DISTRIBUTOR="CaramOS"` (đọc sau `50_linuxmint.cfg`), và trả `50_linuxmint.cfg` về bản gốc. Máy 1.x không đổi gì khi khởi động. Máy Mint chuyển sang sẽ có thêm mục khởi động "CaramOS" (`/EFI/caramos`) ở lần cài GRUB tiếp theo. Bố cục này đã test trên máy cài mới ngày 5/10. Phần chuyển máy có test riêng trên VM UEFI.
@@ -152,8 +155,8 @@ Từ H_seed, đường OTA nâng **mọi gói đang cài có bản mới hơn t�
 
 Thêm mấy điều phát hiện trong code:
 - **caramos-ota tự cập nhật chính nó mỗi ngày,** và nâng các gói PPA trong cùng lần kiểm. Vì vậy cơ chế phát dần phải chặn được cả hai, theo từng phiên bản.
-- **Phát dần không khóa lâu bản sửa của caramos-ota.** Nếu cổng phát dần có lỗi khiến nó luôn trả lời "chờ", thì không máy nào nhận được bản sửa cho chính lỗi đó. Nên 100% nghĩa là không kiểm gì, và cổng gặp lỗi bất ngờ thì vẫn cho caramos-ota tự cập nhật ngay. Các bản cập nhật khác có cổng, và bước bàn giao, thì ngược lại: gặp lỗi là chờ (4.5).
-- **Không liên lạc được máy chủ thì chờ, nhưng có hạn** (tôi quyết). Mọi bản cập nhật có cổng (caramos-ota tự cập nhật, gói PPA, bước bàn giao) làm theo câu trả lời của máy chủ phát dần cho bản đó. Khi không liên lạc được máy chủ, máy dùng câu trả lời gần nhất đã nhận; chưa từng nhận thì chờ, mã `rollout-unreachable`. Dù trường hợp nào, sau 14 ngày kể từ lúc máy thấy bản đó lần đầu, máy cứ chạy mà không cần câu trả lời. Coi "không liên lạc được" là "cho qua" thì hôm nào trang landing sập, một bản đang phát 5% sẽ thành 100%; còn chờ mãi thì khóa luôn bản sửa. Trường hợp xấu nhất là cổng không bao giờ đọc được máy chủ: khi đó bản sửa của caramos-ota tới chậm 14 ngày.
+- **Phát dần không khóa lâu bản sửa của caramos-ota.** Nếu cổng phát dần có lỗi khiến nó luôn trả lời "chờ", thì không máy nào nhận được bản sửa cho chính lỗi đó. Nên 100% nghĩa là không kiểm gì, và lỗi ở phần cổng chạy trên máy (tính nhóm, đọc hay ghi file trạng thái của cổng) thì vẫn cho caramos-ota tự cập nhật ngay. Các bản cập nhật khác có cổng, và bước bàn giao, thì ngược lại: gặp lỗi là chờ (4.5). Câu trả lời của máy chủ mà không dùng được thì không tính là lỗi kiểu này: nó theo luật ở ý sau (rà soát vòng 5).
+- **Không có câu trả lời dùng được thì chờ, nhưng có hạn** (tôi quyết). Mọi bản cập nhật có cổng (caramos-ota tự cập nhật, gói PPA, bước bàn giao) làm theo câu trả lời của máy chủ phát dần cho bản đó. "Không có câu trả lời dùng được" gồm: lỗi mạng, mã HTTP khác 200, hay nội dung không đọc được hoặc sai dạng. Trang landing hỏng một nửa (trang lỗi HTML trả kèm mã 200, D1 lỗi) cũng thuộc loại này. Khi đó máy dùng câu trả lời gần nhất đã nhận; chưa từng nhận thì chờ, mã `rollout-unreachable`. Dù trường hợp nào, sau 14 ngày kể từ lúc máy thấy bản đó lần đầu, máy cứ chạy mà không cần câu trả lời. Coi "không liên lạc được" là "cho qua" thì hôm nào trang landing sập, một bản đang phát 5% sẽ thành 100%; còn chờ mãi thì khóa luôn bản sửa. Trường hợp xấu nhất là cổng không bao giờ đọc được máy chủ: khi đó bản sửa của caramos-ota tới chậm 14 ngày.
 - **Mỗi bản CaramOS một tỷ lệ** (tôi quyết). Tỷ lệ gắn với một bản CaramOS (`x.y.z.n`) và áp cho mọi gói CaramOS của bản đó cùng lúc. Nhờ vậy, gói cấu hình đang phát 25% không thể kéo theo (qua `Depends`) một caramos-ota mới chỉ phát 5%. Launchpad chỉ giữ bản mới nhất của mỗi gói, nên máy chưa tới lượt giữ nguyên bản đang có. Bản không có dòng trên `/quan-tri` là 100% (anh quyết 21/12): máy chủ trả 100 cho bản đó, tức một câu trả lời bình thường chứ không phải thiếu câu trả lời. Chỉ bản bàn giao mới phát dần. Tỷ lệ đặt ở đâu: xem 4.10.
 - **Bản phát hành gồm những gói nào** (tôi quyết, giai đoạn 4a). Ở mỗi bản, script tăng phiên bản ghi vào caramos-ota danh sách các gói PPA của bản đó, kèm số phiên bản. Đường OTA chỉ nâng một gói PPA tới đúng số mà caramos-ota đang cài ghi trong danh sách. Danh sách được đọc sau khi caramos-ota tự cập nhật, nên các gói của một bản lên cùng lần kiểm với caramos-ota của bản đó; máy chưa tới lượt giữ caramos-ota cũ thì cũng giữ các gói cũ. Như vậy tỷ lệ chặn được cả các gói, thông qua việc tự cập nhật. Gói nào đổi riêng một mình (caramos-business, Veyon dựng lại) thì ra kèm một bản sửa nóng `x.y.z.n` của caramos-ota có ghi gói đó, như cách ra bản sửa hôm nay.
 - **Cập nhật hệ thống chạy nền hiện chỉ chừa ra caramos-ota và App Center,** nên vẫn tự nâng các gói PPA khác, đi vòng qua phát dần. Sửa thành: chừa ra mọi gói đến từ PPA CaramOS, để đường OTA ở trên lo hết.
@@ -241,8 +244,8 @@ File mặc định gsettings không cần đổi: `zz_caramos` đứng sau `zz_c
 
 **Kết quả "chờ":**
 - Không tính là lỗi, không báo người dùng, phiên bản không tăng, lần kiểm sau thử lại.
-- Có sẵn các lý do: `overlayroot`, `disk`, `apt-busy`, `ota-busy`. Thêm mới: `rollout` (chưa tới lượt), `rollout-unreachable` (không liên lạc được máy chủ), `not-published` (gói chưa lên PPA), `not-downloaded` (lúc khởi động mà gói chưa tải đủ), `ppa-disabled`, `held` (một gói mà lượt apt của bàn giao sẽ cài hay nâng đang bị giữ). Các mã mới được thêm vào `auto_update.REASONS`, và bước đang chờ kết thúc lần cập nhật tự động bằng kết quả `skipped` kèm mã đó: `stats.py` chỉ gửi lý do khi lần thử là `skipped` và mã có trong danh sách này, còn lần thử lỗi thì chỉ gửi `failed`. Máy chủ thống kê phải biết các mã mới trước khi có máy gửi lên (4.10).
-- Không liên lạc được máy chủ thì làm theo luật chung của cổng (4.1.3): dùng câu trả lời gần nhất cho bản đó, chưa từng nhận thì chờ với mã `rollout-unreachable`; sau 14 ngày kể từ lúc máy thấy bản đó lần đầu thì chạy mà không cần câu trả lời. Như vậy máy không bao giờ vào được trang CaramOS vẫn cập nhật được, còn lệnh dừng khẩn (0%) vẫn tới mọi máy vào được.
+- Có sẵn các lý do: `overlayroot`, `disk`, `apt-busy`, `ota-busy`. Thêm mới: `rollout` (chưa tới lượt), `rollout-unreachable` (không có câu trả lời dùng được từ máy chủ), `not-published` (gói chưa lên PPA), `not-downloaded` (lúc khởi động mà gói chưa tải đủ), `ppa-disabled`, `held` (một gói mà lượt apt của bàn giao sẽ cài hay nâng đang bị giữ). Các mã mới được thêm vào `auto_update.REASONS`, và bước đang chờ kết thúc lần cập nhật tự động bằng kết quả `skipped` kèm mã đó: `stats.py` chỉ gửi lý do khi lần thử là `skipped` và mã có trong danh sách này, còn lần thử lỗi thì chỉ gửi `failed`. Máy chủ thống kê phải biết các mã mới trước khi có máy gửi lên (4.10).
+- Không có câu trả lời dùng được từ máy chủ thì làm theo luật chung của cổng (4.1.3): dùng câu trả lời gần nhất cho bản đó, chưa từng nhận thì chờ với mã `rollout-unreachable`; sau 14 ngày kể từ lúc máy thấy bản đó lần đầu thì chạy mà không cần câu trả lời. Như vậy máy không bao giờ vào được trang CaramOS vẫn cập nhật được, còn lệnh dừng khẩn (0%) vẫn tới mọi máy vào được.
 - Người dùng tự bấm "Cập nhật ngay" thì bỏ qua lượt phát dần.
 - Bước bàn giao đang chờ không chặn các migration đứng sau nó: máy chưa bàn giao vẫn đang chạy migration, nên vẫn phải nhận các bản sửa dạng migration. Chỉ lỗi mới dừng cả lượt.
 
@@ -288,6 +291,11 @@ File mặc định gsettings không cần đổi: `zz_caramos` đứng sau `zz_c
 - **Số phiên bản CaramOS** `x.y.z.n` giữ nguyên ý nghĩa (AGENTS.md). 1.7.0 và bản bàn giao 1.7.0.n theo đúng quy tắc đó.
 - **Khóa "chỉ noble" của caramos-ota giữ nguyên.**
 - **Bản thử** mang số `~testN` (ví dụ `1.7.0~test1`), xếp dưới bản phát hành cùng số, nên bản phát hành thay được nó trên VM thử. Mức sàn của gói phụ thuộc thì viết có `~` ở cuối (`caramos-ota (>= 1.7.0~)`), để bản thử cũng đạt mức sàn.
+- **Mọi bản dựng từ nhánh đều là bản thử** (rà soát vòng 5). ISO, job CI hay bản dựng cho VM từ `caramos-1.7-packages` đều đóng số `<gốc>~test<N>-0caramos1` cho caramos-ota và `caramos-desktop` trong một bản sao, không bao giờ commit, như `make upload-test` của hai gói làm khi tải lên. `<gốc>` là số ở dòng đầu changelog của `caramos-desktop` (hôm nay là `1.7.0`).
+  - ISO dùng cùng N với lần tải lên đi kèm, nên VM cài từ ISO đó nhận được bản thử sau (N+1), rồi bản phát hành.
+  - CI và piuparts cài từ một kho cục bộ chứa caramos-ota vừa dựng với số đó, không bao giờ từ PPA.
+  - Vì sao: trên nhánh, changelog của caramos-ota ghi 1.5.4.12 (1.6.x sau lần merge `main` tới), mà `1.6.9 < 1.7.0~`. Khi đã có mức sàn, không caramos-ota nào dựng từ nhánh đạt được, nên cả bước dựng ISO lẫn piuparts đều không cài được gói meta. Còn changelog của `caramos-desktop` đã ghi `1.7.0-0caramos1`, xếp trên mọi `1.7.0~testN`, nên VM cài từ ISO nhánh chưa đóng số sẽ không bao giờ nhận bản thử nào (TC-OTA-05), và cũng không nhận bản phát hành vì trùng số.
+  - Giai đoạn 2 cho `scripts/ota_bootstrap.sh` và các job CI đóng số này trước khi thêm mức sàn (mục 6).
 - **Để dành cho 2.0:**
   - bản cho resolute phải xếp trên mọi bản noble của cùng gói; số CaramOS 2.x tự lo việc này;
   - không gì trong gói gắn với noble bằng tên hay đường dẫn;
@@ -345,7 +353,7 @@ Cả hai phải deploy và kiểm xong trước khi bản caramos-ota đầu ti�
 - **A12 – Phát dần (5% → 25% → 100%):**
   - Chặn việc tự cập nhật của caramos-ota, việc nâng gói PPA qua OTA và bước bàn giao.
   - Tỷ lệ đặt cho từng bản CaramOS, trên trang landing (4.10).
-  - 100% nghĩa là không kiểm gì. Cổng gặp lỗi bất ngờ thì không chặn caramos-ota tự cập nhật. Không liên lạc được máy chủ thì một bản cập nhật chờ tối đa 14 ngày.
+  - 100% nghĩa là không kiểm gì. Lỗi ở phần cổng chạy trên máy thì không chặn caramos-ota tự cập nhật. Không có câu trả lời dùng được từ máy chủ thì một bản cập nhật chờ tối đa 14 ngày.
   - Máy được chia nhóm theo mã máy cộng địa chỉ MAC.
   - Mã máy gửi đi hằng ngày vốn đổi mỗi ngày, nay thêm MAC để máy nhân bản trong phòng lab không bị đếm thành một máy.
   - Chính bản caramos-ota đầu tiên có cổng này (1.7.0) thì không phát dần được. Mục 6 nói cách làm cho bản đó an toàn.
@@ -393,9 +401,10 @@ Vì vậy gói phải chứa mọi thứ mà migration của 1.6.x đã ghi.
 **Giai đoạn 2 – Đổ nội dung vào gói,** kèm caramos-ota H_seed:
 - hàm tạo sổ cho máy dựng bằng gói (4.1.2);
 - phần ghi tên hệ điều hành vào `/etc/caramos/identity` (4.1.1);
-- đường OTA cho mọi gói PPA đang cài (4.1.3).
+- đường OTA cho mọi gói PPA đang cài (4.1.3);
+- mọi bản dựng từ nhánh đóng số `~testN`: `scripts/ota_bootstrap.sh`, các job CI và kho cục bộ của piuparts (4.8, rà soát vòng 5).
 
-Khi đã có H_seed, các gói ghi mức sàn `caramos-ota (>= 1.7.0~)` (4.8). ISO dựng bằng gói phải khớp trạng thái của ISO remaster (M5).
+Khi đã có H_seed, gói meta, `caramos-settings-common` và `caramos-branding` ghi mức sàn `caramos-ota (>= 1.7.0~)` (4.1.1, 4.8). ISO dựng bằng gói phải khớp trạng thái của ISO remaster (M5).
 
 Thêm (anh quyết 21/12): tự tạo mục `RELEASE_HISTORY` của caramos-ota từ ghi chú phát hành trong changelog, để các bước phát hành 1.7.x bỏ được bước viết tay mục này (4.9, M1 mục 2).
 
@@ -412,7 +421,7 @@ Giai đoạn 2 chỉ ký sau khi đã merge vào nhánh một `main` có caramos
 **Giai đoạn 4a – Phát hành 1.7.0:**
 1. Bộ máy trong caramos-ota:
    - kết quả "chờ" kèm mã lý do;
-   - phát dần cho việc tự cập nhật, việc nâng gói PPA qua OTA và bước bàn giao: danh sách gói của từng bản, chờ tối đa 14 ngày khi không liên lạc được máy chủ, và cổng gặp lỗi bất ngờ thì vẫn cho caramos-ota tự cập nhật;
+   - phát dần cho việc tự cập nhật, việc nâng gói PPA qua OTA và bước bàn giao: danh sách gói của từng bản, chờ tối đa 14 ngày khi không có câu trả lời dùng được, và lỗi ở phần cổng chạy trên máy thì vẫn cho caramos-ota tự cập nhật (chỉ việc tự cập nhật);
    - cập nhật hệ thống chạy nền không đụng tới gói PPA CaramOS;
    - mã chờ trong báo cáo, và sửa mã máy cho phòng lab nhân bản.
 2. Phía landing (4.10) deploy và kiểm trước.

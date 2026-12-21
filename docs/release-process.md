@@ -171,7 +171,7 @@ Ba điều cần biết trước:
 
 4. **Thêm mục `RELEASE_HISTORY` bằng tay,** như bước 7 của 1.6.x, cho tới khi có phần tự làm việc này.
    - Thiết kế 4.9 nói ở 1.7.x không còn phải chép tay vào `RELEASE_HISTORY` ngoài changelog.
-   - Nhưng chưa giai đoạn nào trong thiết kế hay kế hoạch nhận làm phần này, và hôm nay `prepare-release` không đụng tới `RELEASE_HISTORY`.
+   - Hôm nay `prepare-release` không đụng tới `RELEASE_HISTORY`. Đổi (anh quyết 21/12): phần tự làm này thuộc giai đoạn 2 (thiết kế mục 6).
    - Khi có phần tự làm (ví dụ sinh `RELEASE_HISTORY` từ changelog), bước này bỏ đi.
 
 5. **Mở PR, check xanh hết thì merge.** Từ 1.7.0, PR vào `main`. CI (`pr-checks.yml`) chạy:
@@ -255,7 +255,7 @@ Anh quyết ngày 20/12: chưa tạo PPA thử. Tới 1.7.0, bản thử của `
 | Sửa một thay đổi | hook hay overlay, rồi viết lại thành migration (bước 1, 2) | một chỗ trong `packages/caramos-desktop/` (bước 1) |
 | Dựng giống Launchpad | chạy tay để thấy lỗi sớm (trong bước 6), CI chạy lại trên PR phát hành | chạy tay `lp-build` (trong bước 2), CI chạy lại trên PR |
 | Đóng số phiên bản | PR phát hành riêng (bước 6, 8) | trong PR của thay đổi (bước 3, 5) |
-| `RELEASE_HISTORY` | viết tay (bước 7) | vẫn viết tay, tới khi có phần tự làm (bước 4) |
+| `RELEASE_HISTORY` | viết tay (bước 7) | vẫn viết tay, tới khi có phần tự làm ở GĐ2 (bước 4) |
 | Thử trước khi tới người dùng | VM với `.deb` dựng ở máy (bước 4) | Launchpad dựng thật trên PPA thử, rồi VM (bước 6 tới 8) |
 | Sau khi Published | tới mọi máy trong một ngày, kiểm lại trên VM (bước 11, 12) | tới máy theo tỷ lệ phát, dừng được (bước 11, 12) |
 
@@ -267,9 +267,9 @@ Anh quyết ngày 20/12: chưa tạo PPA thử. Tới 1.7.0, bản thử của `
 Đổi lại, 1.7.x thêm ba bước giữ an toàn: tải lên PPA thử, chờ PPA thử, và tăng dần tỷ lệ phát.
 
 **Vì vậy M1 mục 2 (danh sách 1.7.x ngắn hơn) hôm nay chưa đạt.**
-- Nếu có phần tự làm `RELEASE_HISTORY` từ changelog như thiết kế 4.9 viết, bước 4 của 1.7.x bỏ đi, và 1.7.x còn 14 bước, ngắn hơn 1.6.x một bước. Phần này chưa được giao cho giai đoạn nào; làm hay không, và ở giai đoạn nào, là việc anh quyết.
+- Nếu có phần tự làm `RELEASE_HISTORY` từ changelog như thiết kế 4.9 viết, bước 4 của 1.7.x bỏ đi, và 1.7.x còn 14 bước, ngắn hơn 1.6.x một bước. Đổi (anh quyết 21/12): phần này làm ở giai đoạn 2.
 - Nếu giữ bước kiểm lại trên VM sau khi lên PPA chính, 1.7.x thêm một bước nữa. Khi đó, dù đã tự làm `RELEASE_HISTORY`, hai danh sách vẫn dài bằng nhau.
 - Hai bên đếm theo cùng một cách, ghi ở đầu tài liệu ("Cách đếm bước").
 - Từ 1.7.0 tới khi bàn giao đạt 100%, mỗi thay đổi còn phải viết thêm một migration.
 
-Thời gian đo được ở lần chạy thử một bản phát hành giả (M1 mục 4) sẽ được thêm sau lần đầu tải bản thử `caramos-desktop` lên PPA chính (anh quyết 20/12: chưa tạo PPA thử).
+Thời gian đo được ở lần chạy thử một bản phát hành giả (M1 mục 4), với bản thử `caramos-desktop` tải lên PPA chính (anh quyết 20/12: chưa tạo PPA thử), ghi ở [qa-runs/phase-1.md](caramos-1.7-packages/qa-runs/phase-1.md) (#262).

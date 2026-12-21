@@ -1,6 +1,6 @@
 # CaramOS as packages, not migrations: design
 
-Date: 2026-12-19, updated 2026-12-20. Status: owner's answers of 19/12 and 20/12 applied (section 8); ready for the phase 0+1 plan. Review rounds 1 (technical claims against the code), 2 (requirement coverage, consistency, real-world cases), 3 (a second pass against the code and against the real 1.5.4 Xfce ISO rootfs) and 4 (20/12: an independent builder check plus a check against the code, `reviews/2026-12-20-duyet-vong-4.md`) are applied, and so is the re-check that followed (20/12: an independent consistency check of the three documents against each other and against the code, section G of the same file).
+Date: 2026-12-19, updated 2026-12-21. Status: owner's answers of 19/12, 20/12 and 21/12 applied (section 8); ready for the phase 0+1 plan. Review rounds 1 (technical claims against the code), 2 (requirement coverage, consistency, real-world cases), 3 (a second pass against the code and against the real 1.5.4 Xfce ISO rootfs) and 4 (20/12: an independent builder check plus a check against the code, `reviews/2026-12-20-duyet-vong-4.md`) are applied, and so is the re-check that followed (20/12: an independent consistency check of the three documents against each other and against the code, section G of the same file).
 
 **Scope (owner, 20/12):** release 1.7.0 covers Mint 22 (Ubuntu noble) only. Mint 27 (Ubuntu 26.04 "resolute"), the conversion of Mint 27 machines and the 1.x → 2.0 upgrade are CaramOS 2.0's, on the `caramos-2.0` branch (`docs/caramos-2.0/`).
 
@@ -190,7 +190,7 @@ The 6 JS/Python patches to `cinnamon-common`, and the Nemo and mintreport edits,
 My call:
 - Move what can move into CaramOS-owned applets or configuration.
 - Keep the rest as divert + trigger in `caramos-settings-cinnamon`, with one patch file per Cinnamon series. The diverted original (`*.real`) always holds Cinnamon's file; the trigger builds the patched file at the original path from it, and uses the untouched copy when the patch does not apply.
-- A CI job applies every patch to the Cinnamon version in Mint's current repository, and fails loudly when a patch no longer applies. Today the patches skip silently.
+- A check applies every patch to the Cinnamon version in Mint's current repository, and fails loudly when a patch no longer applies. Today the patches skip silently. Changed (owner decision 21/12): it runs once a day from `main`'s `.github/workflows/cinnamon-patches.yml`, not in PR CI, and opens an issue when a patch no longer applies; the release steps check its latest run before each upload (section 8).
 
 Rebuilding Cinnamon as `+caramos` is not chosen. Every Mint point release would undo it unless pinned, and a pinned Cinnamon blocks Mint's own fixes.
 
@@ -332,14 +332,14 @@ The ISO build becomes:
 
 1. Change the package source.
 2. Bump the version with one script: caramos-ota and `caramos-desktop` take the release number. From phase 4a the script also records the version of every other PPA package in the release's list (4.1.3).
-3. Open a PR. CI runs unit tests, lintian, piuparts, the Launchpad-like build and the patch check.
+3. Open a PR. CI runs unit tests, lintian, piuparts and the Launchpad-like build. The patch check runs daily instead (4.4, owner decision 21/12): before each upload, its latest run must be green and its issue closed ([release-process.md](../release-process.md), 1.7.x step 5).
 4. Merge.
 5. Upload to the test PPA (`ppa:vietnamlinuxfamily/caram-os-test`) as `~testN` builds (4.8), caramos-desktop before caramos-ota, and check on VMs that use it.
 6. Upload to the PPA in the same order.
 7. Raise the rollout percentage step by step.
 8. Build an ISO when needed.
 
-No migrations to write, no hook + migration duplicates, no manual RELEASE_HISTORY sync beyond the changelog.
+No migrations to write, no hook + migration duplicates, no manual RELEASE_HISTORY sync beyond the changelog (generated in phase 2, owner decision 21/12).
 
 **The test PPA** (owner, 20/12) exists because the PPA is not a safe place to try things: any caramos-ota on it reaches every machine within a day, and so does a newer build of any package machines already have. On the test PPA the real Launchpad build, the upload order and the `not-published` wait can be tried without reaching anyone. Test VMs add it as a second source; users never do.
 
@@ -425,6 +425,7 @@ So the phase 2 packages, the adoption tables and the old-default lists must incl
    - the OTA path for every installed PPA package (4.1.3);
    - then the floor `caramos-ota (>= 1.7.0~)` in the packages (4.1, 4.8).
 4. An ISO built from packages must match the remaster ISO's golden state (M5).
+5. Generate the `RELEASE_HISTORY` entry of caramos-ota from the release notes in the changelog, so the 1.7.x release steps lose the hand-written entry (4.9). Added (owner decision 21/12): M1 item 2.
 
 **Phase 3: conversion**
 1. Plain Mint 22.x conversion and the `caramos-convert` package (M4), including Q1's choice.
@@ -471,12 +472,12 @@ So the phase 2 packages, the adoption tables and the old-default lists must incl
   - the engine changes nothing in what migrations do; on a 1.x machine it only adds the rollout gate, leaves PPA packages to the OTA path and sends the new report codes (phase 4a checks this with REG and OTA-11);
   - the whole VM matrix runs on caramos-ota 1.7.0 from the test PPA before the release (phase 4a);
   - the gate never blocks caramos-ota's own updates, so a broken engine is fixed by the next caramos-ota (4.1.3).
-- **Cinnamon patches.** Divert + trigger still needs a patch per Cinnamon version. The CI check makes a break visible before release instead of silent on machines.
+- **Cinnamon patches.** Divert + trigger still needs a patch per Cinnamon version. The daily check (4.4) makes a break visible before release instead of silent on machines.
 - **Reference copies of diverted originals.** Putting pristine content back depends on reference copies that match dpkg's recorded hashes. When Mint or Ubuntu changes one of those files, CaramOS needs a new reference copy. A CI check compares the copies with Mint's current packages.
 - **Converted UEFI machines get a new boot entry.** "CaramOS" appears at the next `grub-install`. Fresh installs passed this on 2026-10-05, and a 2015 HP firmware once looped on Ubuntu's fallback loader with any distribution. The conversion is tested on UEFI VMs, and the first conversions on real laptops are watched.
 - **The scope is large and runs for weeks.** Until the handover is at 100%, 1.x fixes still go out as migrations, and from 1.7.0 also in the packages (section 6). The phases keep every step shippable.
 
-## 8. Owner's decisions (19/12 and 20/12)
+## 8. Owner's decisions (19/12, 20/12 and 21/12)
 
 - **Q1 → yes.** Existing accounts on a converted Mint machine get the CaramOS look (4.3, 4.6), with a backup of their Mint settings.
 - **Q2 → the old way for 1.6.0.** The new structure comes in 1.7.0 (section 6). On 20/12 the owner split it further: see C1.
@@ -490,6 +491,8 @@ So the phase 2 packages, the adoption tables and the old-default lists must incl
 - **C1 → (b) (20/12).** 1.7.0 merges the branch: packages, the ISO built from packages, `caramos-convert`, caramos-ota with the engine. The handover of 1.x machines comes after, in an OTA-only 1.7.0.n, phased. The branch rule stays: everything here reaches `main` in one merge. The owner accepted the costs written in section 6.
 - **C2 → yes (20/12).** A test PPA, `ppa:vietnamlinuxfamily/caram-os-test`, created by the owner. Every build goes there and through the VMs before the main PPA (4.9).
   - **Changed (owner decision 20/12):** the test PPA is not created yet. Until 1.7.0, `caramos-desktop` test builds (`~test`) go to the main PPA: no machine has a caramos-desktop package, so apt never pulls one onto a user's machine. `make upload-test` uploads only `caramos-desktop` and refuses once any caramos-desktop without `~test` is on the main PPA. The test PPA is still needed for any test build of caramos-ota (on every machine), for the phase that tries caramos-ota 1.7.0 and the handover, and for anything after 1.7.0.
+- **`RELEASE_HISTORY` → phase 2 (21/12).** The caramos-ota `RELEASE_HISTORY` entry is generated in phase 2 (section 6, item 5) instead of written by hand. Why: M1 item 2 asks for a 1.7.x release list shorter than 1.6.x's; today both have 15 steps, and dropping the hand-written entry (1.7.x step 4) brings 1.7.x to 14 ([release-process.md](../release-process.md), "So hai danh sách").
+- **Cinnamon patch check daily (21/12).** The patch check of 4.4 (CIN-01) leaves the pull request checks: a Mint mirror outage turned every pull request red. It runs once a day from `main`'s `.github/workflows/cinnamon-patches.yml` (PR #265; removed from `pr-checks.yml` in #266), and a patch that no longer applies opens an issue. Before each upload the release steps check the latest daily run ([release-process.md](../release-process.md), 1.7.x step 5).
 
 ## 8a. Former open questions (answered above)
 

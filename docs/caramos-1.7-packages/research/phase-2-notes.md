@@ -134,8 +134,11 @@ Source: Task 11 report and review.
   edit is committed, so it builds a tree without that edit. Commit step 7 first, or build after it.
 - **1.7.x, step 10** bundles the ordered uploads and the wait for Launchpad into one step. The step count in the doc
   depends on the GĐ4a script that does this; until then it is several manual actions.
-- The design gaps of Task 11 (no phase owns automating `RELEASE_HISTORY`, no caramos-ota test-PPA upload, ISO last
-  vs TC-REL-04, no VM check after the main PPA upload) wait for the owner's decision.
+- **Automating `RELEASE_HISTORY` is phase 2's** (owner decision 2026-12-21; design section 6, phase 2 item 5): the
+  entry is generated from the changelog, so 1.7.x step 4 goes and the 1.7.x list drops to 14 steps against 1.6.x's 15
+  (M1 item 2, REL-01 of [phase-1.md](../qa-runs/phase-1.md)).
+- The other design gaps of Task 11 (no caramos-ota test-PPA upload, ISO last vs TC-REL-04, no VM check after the
+  main PPA upload) still wait for the owner's decision.
 
 ## 9. Version order against a real caramos-ota 1.6.x (TC-PKG-04)
 

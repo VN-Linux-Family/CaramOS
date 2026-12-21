@@ -9,7 +9,10 @@ LN_PACKAGES := libxfce4panel-2.0 gtk+-3.0 libxfconf-0 garcon-1 json-glib-1.0
 AN_PACKAGES := libxfce4panel-2.0 gtk+-3.0 libxfconf-0 libwnck-3.0
 # The workspaces as dots (workspaces-1) follow them with libwnck too.
 WS_PACKAGES := libxfce4panel-2.0 gtk+-3.0 libxfconf-0 libwnck-3.0
-PLUGINS := caramos-control-center caramos-show-desktop caramos-launcher caramos-appname caramos-workspaces
+# Feedback & Help (feedback-1) reads the requests file with json-glib, its icon size with xfconf.
+FB_PACKAGES := libxfce4panel-2.0 gtk+-3.0 libxfconf-0 json-glib-1.0
+PLUGINS := caramos-control-center caramos-show-desktop caramos-launcher caramos-appname caramos-workspaces \
+  caramos-feedback
 MULTIARCH ?= $(shell dpkg-architecture -qDEB_HOST_MULTIARCH 2>/dev/null || $(CC) -print-multiarch)
 PLUGINDIR := /usr/lib/$(MULTIARCH)/xfce4/panel/plugins
 DESKTOPDIR := /usr/share/xfce4/panel/plugins
@@ -24,6 +27,8 @@ AN_SOURCES := caramos-appname.c $(sort $(wildcard appname/*.c)) launcher/ln-name
 AN_OBJECTS := $(AN_SOURCES:.c=.o)
 WS_SOURCES := caramos-workspaces.c $(sort $(wildcard workspaces/*.c))
 WS_OBJECTS := $(WS_SOURCES:.c=.o)
+FB_SOURCES := caramos-feedback.c $(sort $(wildcard feedback/*.c))
+FB_OBJECTS := $(FB_SOURCES:.c=.o)
 # The launcher's words in Vietnamese (domain caramos-launcher, ../po).
 LOCALES := vi
 
@@ -71,11 +76,21 @@ caramos-workspaces.o: caramos-workspaces.c
 workspaces/%.o: workspaces/%.c
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(DEPFLAGS) -c -o $@ $<
 
+libcaramos-feedback.so: override CFLAGS += $(shell $(PKG_CONFIG) --cflags $(FB_PACKAGES))
+libcaramos-feedback.so: $(FB_OBJECTS)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -shared -o $@ $^ $(LDFLAGS) $(shell $(PKG_CONFIG) --libs $(FB_PACKAGES))
+
+caramos-feedback.o feedback/%.o: override CFLAGS += $(shell $(PKG_CONFIG) --cflags $(FB_PACKAGES)) -Ifeedback
+caramos-feedback.o: caramos-feedback.c
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(DEPFLAGS) -c -o $@ $<
+feedback/%.o: feedback/%.c
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(DEPFLAGS) -c -o $@ $<
+
 libcaramos-show-desktop.so: caramos-show-desktop.c
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(shell $(PKG_CONFIG) --cflags $(PACKAGES)) -shared -o $@ $< $(LDFLAGS) \
 	  $(shell $(PKG_CONFIG) --libs $(PACKAGES))
 
--include $(CC_OBJECTS:.o=.d) $(LN_OBJECTS:.o=.d) $(AN_OBJECTS:.o=.d) $(WS_OBJECTS:.o=.d)
+-include $(CC_OBJECTS:.o=.d) $(LN_OBJECTS:.o=.d) $(AN_OBJECTS:.o=.d) $(WS_OBJECTS:.o=.d) $(FB_OBJECTS:.o=.d)
 
 # The unit tests live in ../tests (see the variables at the top of ../tests/Makefile).
 check:
@@ -111,7 +126,7 @@ install: all
 
 clean:
 	rm -f $(PLUGINS:%=lib%.so) $(CC_OBJECTS) $(CC_OBJECTS:.o=.d) $(LN_OBJECTS) $(LN_OBJECTS:.o=.d) \
-	  $(AN_OBJECTS) $(AN_OBJECTS:.o=.d) $(WS_OBJECTS) $(WS_OBJECTS:.o=.d)
+	  $(AN_OBJECTS) $(AN_OBJECTS:.o=.d) $(WS_OBJECTS) $(WS_OBJECTS:.o=.d) $(FB_OBJECTS) $(FB_OBJECTS:.o=.d)
 	$(MAKE) -C ../tests clean
 
 .PHONY: all check check-asan install clean

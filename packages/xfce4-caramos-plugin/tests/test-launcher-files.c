@@ -417,11 +417,12 @@ test_cancel (void)
   g_ptr_array_unref (w.calls);
 }
 
-/* At most 200 kept, 6 shown, 4000 folders walked. */
+/* At most 200 kept, 6 shown, 4000 folders walked; a big folder is not read to its end once 200 are kept. */
 static void
 test_caps (void)
 {
   g_autofree char *many = g_build_filename (state, "many", NULL);
+  g_autofree char *big = g_build_filename (state, "big", NULL);
   g_autofree char *wide = g_build_filename (state, "wide", NULL);
   Walker w;
 
@@ -438,6 +439,20 @@ test_caps (void)
   g_assert_cmpuint (LN_FILES_KEEP, ==, 200);
   g_assert_cmpuint (last_call (&w)->items->len, ==, LN_FILES_SHOW);
   g_assert_cmpuint (LN_FILES_SHOW, ==, 6);
+  walker_clear (&w);
+
+  for (int i = 0; i < 600; i++)
+    {
+      g_autofree char *name = g_strdup_printf ("2026-%03d.txt", i);
+
+      g_free (make_file (big, name, 1000 + i));
+    }
+  walker_init (&w, big);
+  search (&w, "2026");
+  g_assert_true (WAIT (w.done));
+  g_assert_cmpuint (ln_files_get_kept (w.files), ==, LN_FILES_KEEP);
+  g_assert_cmpuint (ln_files_get_names (w.files), <, 600);
+  g_assert_cmpuint (last_call (&w)->items->len, ==, LN_FILES_SHOW);
   walker_clear (&w);
 
   for (int i = 0; i < LN_FILES_MAX_FOLDERS + 20; i++)

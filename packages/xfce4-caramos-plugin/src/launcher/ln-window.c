@@ -112,6 +112,7 @@ struct _LnWindow
 
   GPtrArray *rows; /* the tiles of the view, in keyboard order (borrowed) */
   int selected;
+  gboolean picked; /* the selection moved by the keys since the query was typed: it follows its file (on_files_found) */
   char *preedit;
   guint search_id;
   guint warm_id;
@@ -123,6 +124,7 @@ struct _LnWindow
   gint64 hidden_at;
   gint64 show_time; /* when ln_window_show_at began, for open_ms */
   int open_ms;      /* from it to the first frame drawn; -1 before that (CARAMOS_LN_TIMING prints it) */
+  gboolean side_bar; /* ln_window_set_side_bar */
   gboolean dark;
   gboolean opaque;
 
@@ -921,6 +923,7 @@ on_files_found (GPtrArray *items, gboolean done, gpointer data)
 {
   LnWindow *w = data;
   g_autofree char *query = NULL;
+  g_autofree char *chosen_uri = NULL;
   int chosen = w->selected;
   gboolean had_rows = w->rows->len > 0;
 
@@ -929,12 +932,22 @@ on_files_found (GPtrArray *items, gboolean done, gpointer data)
   query = query_now (w);
   if (!ln_files_is_for (w->files, query))
     return;
+  /* A file chosen with the keys: the files are sorted again as the walk goes, so it is found again by its URI. The
+   * first tile chosen by the search itself stays the first, the best match. */
+  if (w->picked && chosen >= 0 && chosen < (int) w->rows->len)
+    chosen_uri = g_strdup (g_object_get_data (G_OBJECT (w->rows->pdata[chosen]), "ln-uri"));
   fill_files (w);
   gtk_widget_set_visible (w->empty, !gtk_widget_get_visible (w->search_grid) && w->file_tiles->len == 0);
   search_rows (w);
   /* The apps keep their places (the files come after them), so the choice stays where it was; the first tile when
    * there was none to choose. */
   w->selected = -1;
+  for (guint i = 0; chosen_uri != NULL && i < w->rows->len; i++)
+    if (g_strcmp0 (g_object_get_data (G_OBJECT (w->rows->pdata[i]), "ln-uri"), chosen_uri) == 0)
+      {
+        select_tile (w, (int) i);
+        return;
+      }
   if (chosen >= 0 && w->rows->len > 0)
     select_tile (w, MIN (chosen, (int) w->rows->len - 1));
   else if (!had_rows)
@@ -959,6 +972,7 @@ ln_window_flush_search (LnWindow *w)
   g_autofree char *query = NULL;
 
   g_clear_handle_id (&w->search_id, g_source_remove);
+  w->picked = FALSE;
   if (w->model == NULL)
     return;
   query = query_now (w);
@@ -1168,6 +1182,7 @@ on_key_press (GtkWidget *widget, GdkEventKey *event, gpointer user_data)
     case GDK_KEY_KP_Tab:
       /* Between the search box and the grid: the first tile, or back to typing. */
       select_tile (w, w->selected < 0 ? 0 : -1);
+      w->picked = w->selected >= 0;
       return TRUE;
     case GDK_KEY_Right:
     case GDK_KEY_KP_Right:
@@ -1215,6 +1230,7 @@ on_key_press (GtkWidget *widget, GdkEventKey *event, gpointer user_data)
   if (n == 0 || typing)
     return FALSE;
   /* The first key only chooses the first tile; then the keys move through the grids. */
+  w->picked = TRUE;
   if (w->selected < 0)
     select_tile (w, 0);
   else if (move == 1 || move == -1)
@@ -1605,6 +1621,12 @@ ln_window_show (LnWindow *w, const GdkRectangle *shelf, guint32 time)
 }
 
 void
+ln_window_set_side_bar (LnWindow *w, gboolean side)
+{
+  w->side_bar = side;
+}
+
+void
 ln_window_show_at (LnWindow *w, const GdkRectangle *shelf, int button_x, guint32 time)
 {
   GdkDisplay *display = gtk_widget_get_display (w->window);
@@ -1635,6 +1657,20 @@ ln_window_show_at (LnWindow *w, const GdkRectangle *shelf, int button_x, guint32
   at_top = shelf != NULL && shelf->y + shelf->height / 2 < geometry.y + geometry.height / 2;
   if (w->settings.mode == LN_MODE_WIN11)
     {
+      if (w->side_bar && shelf != NULL)
+        {
+          /* A panel at a side is as tall as the screen: what the Start sits on is the bottom of the work area, the
+           * strip under it a panel there reserves (none: the screen's edge). */
+          GdkRectangle area, below;
+
+          gdk_monitor_get_workarea (monitor, &area);
+          below.x = geometry.x;
+          below.width = geometry.width;
+          below.y = MIN (area.y + area.height, geometry.y + geometry.height);
+          below.height = geometry.y + geometry.height - below.y;
+          ln_winstart_show (w->ws, &geometry, &below, FALSE, time);
+          return;
+        }
       ln_winstart_show (w->ws, &geometry, shelf, at_top, time);
       return;
     }
@@ -1703,6 +1739,7 @@ reset_content (LnWindow *w)
       update_hint (w);
     }
   power_ask (w, -1);
+  w->picked = FALSE;
   /* The default browser may have changed while it was open (it is read here, not when it opens). */
   update_defaults (w);
   if (w->view != LN_VIEW_HOME && w->model != NULL)

@@ -265,6 +265,22 @@ test_tile_badge (void)
   g_object_unref (split);
 }
 
+/* A tile not available (cc_tile_set_enabled FALSE) before the Tahoe layout is first chosen: its new badge is not
+ * available either, so it cannot switch what the words cannot. */
+static void
+test_tile_badge_follows_enabled (void)
+{
+  GtkWidget *tile = g_object_ref_sink (cc_tile_new (CC_ICON ("bluetooth-active-symbolic"), "Bluetooth", "Off",
+                                                    G_CALLBACK (count_click), G_CALLBACK (count_more), NULL));
+
+  cc_tile_set_enabled (tile, FALSE);
+  cc_tile_set_badge (tile, TRUE);
+  g_assert_false (gtk_widget_get_sensitive (cc_tile_toggle (tile)));
+  cc_tile_set_enabled (tile, TRUE);
+  g_assert_true (gtk_widget_get_sensitive (cc_tile_toggle (tile)));
+  g_object_unref (tile);
+}
+
 /* The icon in the middle of its slot, whatever the slot's size: "Kính kiểu macOS" makes the slot a 34 px badge, and
  * the icon sat at its left, 9 px off the middle (owner 21/12, Cinnamon's in the middle). */
 static void
@@ -312,6 +328,17 @@ test_slider_tahoe (void)
   cc_slider_row_set_tahoe (row, TRUE);
   g_assert_true (cc_slider_row_get_tahoe (row));
   g_assert_cmpint (gtk_box_get_spacing (GTK_BOX (row)), ==, 8); /* Cinnamon's tahoe.css: 8 px between the parts */
+  /* The icon after the track follows the volume and the mute as the one before it. */
+  cc_slider_row_set_icon_name (row, "audio-volume-muted-symbolic");
+  {
+    const char *first = NULL, *end = NULL;
+
+    gtk_image_get_icon_name (GTK_IMAGE (find_class (row, "caramos-cc-slider-icon")), &first, NULL);
+    gtk_image_get_icon_name (GTK_IMAGE (find_class (row, "caramos-cc-slider-end-icon")), &end, NULL);
+    g_assert_nonnull (first);
+    g_assert_cmpstr (end, ==, first);
+    g_assert_true (g_str_has_prefix (end, "audio-volume-muted"));
+  }
   cc_slider_row_set_tahoe (row, FALSE);
   g_assert_false (cc_slider_row_get_tahoe (row));
   g_assert_cmpint (gtk_box_get_spacing (GTK_BOX (row)), ==, 6);
@@ -522,6 +549,7 @@ main (int argc, char **argv)
   g_test_init (&argc, &argv, NULL);
   g_test_add_func ("/widgets/tile-classes", test_tile_classes);
   g_test_add_func ("/widgets/tile-badge", test_tile_badge);
+  g_test_add_func ("/widgets/tile-badge-follows-enabled", test_tile_badge_follows_enabled);
   g_test_add_func ("/widgets/tile-icon-centred", test_tile_icon_centred);
   g_test_add_func ("/widgets/slider-tahoe", test_slider_tahoe);
   g_test_add_func ("/widgets/set-only-when-changed", test_set_only_when_changed);

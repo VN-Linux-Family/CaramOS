@@ -228,6 +228,7 @@ open_launcher (Launcher *l)
   if (ln_window_is_open (l->window))
     return;
   xfce_panel_plugin_block_autohide (l->plugin, TRUE);
+  ln_window_set_side_bar (l->window, xfce_panel_plugin_get_mode (l->plugin) != XFCE_PANEL_PLUGIN_MODE_HORIZONTAL);
   ln_window_show_at (l->window, shelf_rect (l, &shelf) ? &shelf : NULL, button_x (l), gtk_get_current_event_time ());
 }
 

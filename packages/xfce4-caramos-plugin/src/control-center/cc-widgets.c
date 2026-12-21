@@ -15,6 +15,7 @@
 
 #include "cc-i18n.h"
 #include "cc-text.h"
+#include "cc-tooltips.h"
 #include "cc-widgets.h"
 
 /* ---- small helpers ---- */
@@ -336,7 +337,11 @@ cc_slider_row_set_value (GtkWidget *widget, double value)
 void
 cc_slider_row_set_icon_name (GtkWidget *widget, const char *icon)
 {
-  cc_icon_set (slider_row (widget)->image, CC_ICON (icon));
+  SliderRow *row = slider_row (widget);
+
+  cc_icon_set (row->image, CC_ICON (icon));
+  /* The Tahoe layout's icon after the track is the same one: muted, louder, quieter as it is. */
+  cc_icon_set (row->end_icon, CC_ICON (icon));
 }
 
 void
@@ -546,6 +551,8 @@ cc_tile_set_badge (GtkWidget *widget, gboolean badge)
       g_free (tooltip);
       g_signal_connect (tile->toggle, "clicked", G_CALLBACK (tile_toggle_clicked), tile);
       g_object_set_data_full (G_OBJECT (widget), "cc-tile-toggle", tile->toggle, g_object_unref);
+      /* A tile already switched off (cc_tile_set_enabled) stays off: the badge switches it too. */
+      gtk_widget_set_sensitive (tile->toggle, gtk_widget_get_sensitive (tile->main));
     }
   g_object_ref (tile->slot);
   gtk_container_remove (GTK_CONTAINER (gtk_widget_get_parent (tile->slot)), tile->slot);
@@ -804,6 +811,9 @@ cc_style_load (const char *accent, const char *trough)
   loaded_trough = g_strdup (trough);
   if (style_provider == NULL)
     {
+      path = data_path ("tooltips.css");
+      cc_tooltips_install (path);
+      g_free (path);
       style_provider = gtk_css_provider_new ();
       reset_provider = gtk_css_provider_new ();
       gtk_style_context_add_provider_for_screen (screen, GTK_STYLE_PROVIDER (style_provider),

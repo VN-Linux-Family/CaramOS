@@ -1,5 +1,10 @@
 xfce4-caramos-plugin (2.20.0) UNRELEASED; urgency=medium
 
+  * Hot corner (hot-corner-1): caramos-hot-corner, CaramOS Looks' "Hot
+    corner" on Xfce, as on Cinnamon: the pointer in the corner picked shows
+    the desktop, or opens xfdashboard (Recommends) at its windows and
+    workspaces; xfdashboard runs only while open. It waits on XInput 2 raw
+    motion: nothing wakes it while the pointer stays still.
   * Feedback & Help (feedback-1): the caramos-feedback plugin, as CaramOS
     Cinnamon's applet: the question mark opens its menu (ask for help,
     report a bug, send feedback, Driver Check, the requests VNLF accepted).

@@ -63,6 +63,9 @@ void ln_window_show (LnWindow *window, const GdkRectangle *shelf, guint32 time);
 /* The same, the Start button's left edge at BUTTON_X on the screen (-1: unknown): in the corner the bubble starts
  * there (ln_layout_compute). */
 void ln_window_show_at (LnWindow *window, const GdkRectangle *shelf, int button_x, guint32 time);
+/* Whether the panel is at a side of the screen (its mode is not horizontal): the Windows 11 Start then opens above the
+ * bottom of the monitor's work area, not above the panel. */
+void ln_window_set_side_bar (LnWindow *window, gboolean side);
 void ln_window_hide (LnWindow *window);
 gboolean ln_window_is_open (LnWindow *window);
 /* TRUE in the 300 ms after it closed: the click that closed it (a click outside, on its own button) must not open it

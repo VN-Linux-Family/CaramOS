@@ -13,6 +13,7 @@ Plugin thanh tác vụ Xfce của CaramOS, đóng gói cho PPA. Trên CaramOS Xf
   CaramOS Looks);
 - `caramos-workspaces`: các không gian làm việc dạng chấm, số hay tên, như trên Cinnamon;
 - `caramos-feedback`: nút Góp ý & hỗ trợ, mở menu như applet của bản Cinnamon.
+- `caramos-hot-corner`: chương trình (không phải plugin) cho "Góc nóng" của CaramOS Looks trên Xfce.
 
 ### CSS: mặc định ở FALLBACK, Looks đè ở THEME
 
@@ -606,3 +607,25 @@ giống Cinnamon cả hình lẫn cách dùng.
   cách mục 7 px ở trên và dưới. Theme CaramOS trên Cinnamon vẽ dấu phân cách thành 38 px khoảng trống, không kẻ
   đường, nên plugin cũng vậy. CSS này ở mức ứng dụng, dưới `gtk.css` của CaramOS Looks. Khi có compositor, cửa sổ menu
   dùng visual có kênh alpha để góc bo trong suốt.
+
+## Góc nóng (`caramos-hot-corner`, `hot-corner-1`)
+
+Từ bản 2.20.0. xfwm4 không có góc nóng; Cinnamon có ("Góc nóng" ở trang Cửa sổ của CaramOS Looks). Chương trình
+`/usr/bin/caramos-hot-corner` làm việc đó trên Xfce:
+
+    caramos-hot-corner --place top-left|top-right|bottom-left|bottom-right --action desktop|scale|expo
+    caramos-hot-corner --stop
+
+- Đưa chuột vào đúng điểm ảnh ở góc đã chọn thì chạy việc đã chọn một lần, như Cinnamon (`action:true:0`: khi trỏ
+  vào, không chờ). Chuột phải ra khỏi góc (cách cả hai mép từ 4 px) thì góc mới chạy lại được. Đang giữ nút chuột (kéo
+  cửa sổ vào góc) thì không chạy. Logic ở `src/hotcorner/hc-corner.c`, có test.
+- `desktop`: ẩn mọi cửa sổ hay hiện lại, như dải Hiện màn hình nền (`_NET_SHOWING_DESKTOP`).
+- `scale`, `expo`: mở xfdashboard (gói nên cài kèm, `Recommends`) ở trang cửa sổ, có các không gian làm việc bên cạnh:
+  `xfdashboard --toggle --view=builtin.windows`. Không chạy xfdashboard nền (`--daemonize`): nó chỉ chạy khi góc mở
+  nó và tự thoát khi đóng.
+- Nhẹ: chương trình chờ sự kiện "chuột di chuyển" (XInput 2, raw motion của cả màn hình), không đặt cửa sổ ở góc (không
+  chặn cú bấm vào góc), không tự thức dậy khi chuột đứng yên. Mỗi lần chuột di chuyển thì hỏi vị trí chuột một lần.
+- Mỗi phiên chỉ một tiến trình: tiến trình mới dừng tiến trình trước (qua `$XDG_RUNTIME_DIR/caramos-hot-corner.pid`).
+  CaramOS Looks chạy tiến trình mới khi đổi góc, và ghi `~/.config/autostart/caramos-hot-corner.desktop` cho lần đăng
+  nhập sau; tắt góc nóng thì xoá tệp đó và chạy `--stop`.
+

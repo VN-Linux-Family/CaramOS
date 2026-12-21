@@ -5189,12 +5189,14 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
             apply.drop_mac_app_tiles(look["icons"])
             apply.mac_solid_tray()
             apply.round_app_icons()
+            apply.solid_flameshot_tray()
             look["icons"] = xfce_tray_icons(mods, shown, look["icons"])
     elif not restore:
         look = build_look(mods, shown, variant, orig, pins)
         apply.drop_mac_app_tiles(look.get("icons") or "")
         apply.mac_solid_tray()
         apply.round_app_icons()
+        apply.solid_flameshot_tray()
         spin = look.pop("spin")  # the Start logo turns on hover: the extension reads SPIN
         summary = look.pop("notify-summary", None)  # the extension reads NOTIFY_SUMMARY
         titleless = look.pop("titleless", False)  # the extension and the app name read TITLELESS

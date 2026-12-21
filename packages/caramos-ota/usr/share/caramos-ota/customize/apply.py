@@ -2032,6 +2032,42 @@ def round_app_icons():
     return sorted(made)
 
 
+# Owner (21/12): Flameshot's tray icon was faint on the CaramOS look. Tela-circle draws it in #505050 (#dfdfdf in the
+# dark set) with one of its two flames at 30 %, and Flameshot (Qt) paints it as it is, where the Control Center's tray
+# icons take the bar's near-black (near-white) text. The account's copy of each Tela-circle set gets both flames whole
+# in that colour, in every panel size the set has.
+FLAMESHOT_TRAY = "flameshot-tray.svg"
+FLAMESHOT_COLOURS = {"#505050": "#212121", "#dfdfdf": "#f5f5f5"}
+
+
+def solid_flameshot_tray():
+    """Writes the solid Flameshot tray icons that are missing or out of date; how many. Starts Flameshot again when
+    one changed (it reads its icon once)."""
+    made = 0
+    for theme in ROUND_SETS:
+        base = SYSTEM_ICONS / theme
+        if not base.is_dir():
+            continue
+        for drawn in sorted(base.glob(f"*/panel/{FLAMESHOT_TRAY}")):
+            try:
+                text = drawn.read_text(encoding="utf-8")
+            except OSError:
+                continue
+            text = re.sub(r";?\s*opacity\s*:\s*0?\.\d+", "", text)
+            for theirs, ours in FLAMESHOT_COLOURS.items():
+                text = text.replace(f"color:{theirs}", f"color:{ours}")
+            target = USER_ICONS / theme / drawn.parent.parent.name / "panel" / FLAMESHOT_TRAY
+            if target.is_file() and target.read_text(encoding="utf-8") == text:
+                continue
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(text, encoding="utf-8")
+            made += 1
+    if made and LIVE:
+        icons_reload("Tela-circle")
+        tray_apps_again("", "flameshot")
+    return made
+
+
 # The tray's icons (the Control Center's Wi-Fi, sound, battery, Bluetooth, the microphone, Feedback & Help's question
 # mark, the printers): MacTahoe draws them as thin outlines (mac_solid_tray).
 TRAY_SYMBOLS = ("network-", "nm-", "audio-volume", "audio-input", "microphone-", "battery", "bluetooth",

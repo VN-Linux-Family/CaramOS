@@ -1226,7 +1226,9 @@ ln_winstart_key (LnWinStart *ws, guint keyval, GdkModifierType state)
     }
   if (n > 0)
     {
-      int from = ws->selected < 0 ? (move > 0 ? -1 : n) : ws->selected, to = from + move;
+      /* Nothing chosen yet: the first item going forward, the last going back (a whole row from nothing was the 6th
+       * tile, or none with fewer than 6 pins). */
+      int to = ws->selected < 0 ? (move > 0 ? 0 : n - 1) : ws->selected + move;
 
       if (to >= 0 && to < n)
         select_row (ws, to);

@@ -463,10 +463,21 @@ test_search (Fixture *f, gconstpointer data)
   g_assert_true (ln_winstart_is_open (f->ws));
 }
 
-/* Arrows move through the pinned tiles: right one, down a row of 6 (none when there is no tile there). */
+/* Arrows move through the pinned tiles: right one, down a row of 6 (none when there is no tile there); with nothing
+ * chosen, Down picks the first tile and Up the last. */
 static void
 test_keys (Fixture *f, gconstpointer data)
 {
+  open_it (f);
+  ln_winstart_key (f->ws, GDK_KEY_Down, 0);
+  g_assert_cmpint (ln_winstart_get_selected (f->ws), ==, 0);
+  ln_window_hide (f->window);
+  flush ();
+  open_it (f);
+  ln_winstart_key (f->ws, GDK_KEY_Up, 0);
+  g_assert_cmpint (ln_winstart_get_selected (f->ws), ==, (int) ln_winstart_get_rows (f->ws)->len - 1);
+  ln_window_hide (f->window);
+  flush ();
   open_it (f);
   ln_winstart_key (f->ws, GDK_KEY_Right, 0);
   g_assert_cmpint (ln_winstart_get_selected (f->ws), ==, 0);

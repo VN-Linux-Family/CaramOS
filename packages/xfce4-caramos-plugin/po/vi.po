@@ -112,3 +112,77 @@ msgstr "Phóng to"
 #: src/appname/an-buttons.c:138
 msgid "Restore"
 msgstr "Khôi phục"
+
+#. The Windows 11 Start (ln-winstart.c, launcher-5): the words of CaramOS Looks' winstart.js on Cinnamon.
+msgid "Search for apps, settings and files"
+msgstr "Tìm ứng dụng, cài đặt và tệp"
+
+msgid "Pinned"
+msgstr "Đã ghim"
+
+msgid "All"
+msgstr "Tất cả"
+
+msgid "Recommended"
+msgstr "Đề xuất"
+
+msgid "More"
+msgstr "Thêm"
+
+msgid "Files you open will show up here."
+msgstr "Tệp bạn mở gần đây sẽ hiện ở đây."
+
+msgid "No results."
+msgstr "Không tìm thấy kết quả nào."
+
+msgid "Settings"
+msgstr "Cài đặt"
+
+msgid "Files"
+msgstr "Tệp"
+
+msgid "Just now"
+msgstr "Vừa xong"
+
+#, c-format
+msgid "%d min ago"
+msgstr "%d phút trước"
+
+#, c-format
+msgid "%d h ago"
+msgstr "%d giờ trước"
+
+#, c-format
+msgid "Yesterday at %s"
+msgstr "Hôm qua lúc %s"
+
+msgid "Change account settings"
+msgstr "Đổi cài đặt tài khoản"
+
+msgid "Lock the screen"
+msgstr "Khoá"
+
+msgid "Sign out"
+msgstr "Đăng xuất"
+
+msgid "Sleep"
+msgstr "Ngủ"
+
+msgid "Restart"
+msgstr "Khởi động lại"
+
+msgid "Power"
+msgstr "Nguồn"
+
+msgid "Sound"
+msgstr "Âm thanh"
+
+msgid "Mic"
+msgstr "Mic"
+
+msgid "Display"
+msgstr "Màn hình"
+
+#, c-format
+msgid "Turn %s on or off"
+msgstr "Bật hoặc tắt %s"

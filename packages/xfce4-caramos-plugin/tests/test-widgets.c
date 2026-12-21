@@ -42,6 +42,45 @@ noop (GtkWidget *widget, gpointer data)
 {
 }
 
+static GtkWidget *
+find_class (GtkWidget *widget, const char *css_class)
+{
+  GtkWidget *found = NULL;
+
+  if (has_class (widget, css_class))
+    return widget;
+  if (GTK_IS_CONTAINER (widget))
+    {
+      GList *children = gtk_container_get_children (GTK_CONTAINER (widget));
+
+      for (GList *l = children; l != NULL && found == NULL; l = l->next)
+        found = find_class (l->data, css_class);
+      g_list_free (children);
+    }
+  return found;
+}
+
+/* The Cinnamon applet (21/12, 1280x800) centres the icon and the two lines together in the tile, then the icon in the
+ * lines' height: 12 px under a 42 px tile's top, 13 under a 44 px one. GTK drew the icon in the middle of the whole
+ * tile, 1 px lower. */
+static void
+test_tile_icon_centred_with_its_lines (void)
+{
+  GtkWidget *simple = g_object_ref_sink (cc_tile_new (CC_ICON ("dark-mode-symbolic"), "Dark mode", "Off", G_CALLBACK (noop), NULL, NULL));
+  GtkWidget *split = g_object_ref_sink (cc_tile_new (CC_ICON ("network-wireless-symbolic"), "Wi-Fi", "Home", G_CALLBACK (noop), G_CALLBACK (noop), NULL));
+  GtkWidget *tiles[2] = { simple, split };
+
+  for (int i = 0; i < 2; i++)
+    {
+      GtkWidget *slot = find_class (tiles[i], "caramos-cc-tile-icon-slot");
+
+      g_assert_nonnull (slot);
+      g_assert_cmpint (gtk_widget_get_valign (gtk_widget_get_parent (slot)), ==, GTK_ALIGN_CENTER);
+    }
+  g_object_unref (simple);
+  g_object_unref (split);
+}
+
 static void
 test_tile_classes (void)
 {
@@ -163,6 +202,121 @@ test_tile_long_subtitle_keeps_width (void)
   gtk_widget_destroy (GTK_WIDGET (popup));
 }
 
+
+static int tile_clicks, tile_mores;
+
+static void
+count_click (GtkWidget *widget, gpointer data)
+{
+  tile_clicks++;
+}
+
+static void
+count_more (GtkWidget *widget, gpointer data)
+{
+  tile_mores++;
+}
+
+/* "Kính kiểu macOS" (the Tahoe layout): the icon becomes a round badge before the words that switches the tile, the
+ * words open its details (or switch it, without details), the arrow goes; the tile's box says so for the look's CSS
+ * (.caramos-cc-tile-badge, .caramos-cc-tile-on). Back to CaramOS's tile: all as it was. */
+static void
+test_tile_badge (void)
+{
+  GtkWidget *simple = g_object_ref_sink (cc_tile_new (CC_ICON ("dark-mode-symbolic"), "Dark mode", "Off", G_CALLBACK (count_click), NULL, NULL));
+  GtkWidget *split = g_object_ref_sink (cc_tile_new (CC_ICON ("network-wireless-symbolic"), "Wi-Fi", "Home", G_CALLBACK (count_click), G_CALLBACK (count_more), NULL));
+  GtkWidget *tiles[2] = { simple, split };
+
+  for (int i = 0; i < 2; i++)
+    {
+      GtkWidget *toggle;
+
+      g_assert_null (cc_tile_toggle (tiles[i]));
+      cc_tile_set_badge (tiles[i], TRUE);
+      toggle = cc_tile_toggle (tiles[i]);
+      g_assert_nonnull (toggle);
+      g_assert_true (gtk_widget_get_parent (toggle) == tiles[i]);
+      g_assert_true (has_class (toggle, "caramos-cc-tile-toggle"));
+      g_assert_true (has_class (tiles[i], "caramos-cc-tile-badge"));
+      cc_tile_set_active (tiles[i], TRUE);
+      g_assert_true (has_class (tiles[i], "caramos-cc-tile-on"));
+      cc_tile_set_active (tiles[i], FALSE);
+      g_assert_false (has_class (tiles[i], "caramos-cc-tile-on"));
+
+      tile_clicks = tile_mores = 0;
+      gtk_button_clicked (GTK_BUTTON (toggle));
+      g_assert_cmpint (tile_clicks, ==, 1);
+      g_assert_cmpint (tile_mores, ==, 0);
+      {
+        GList *parts = gtk_container_get_children (GTK_CONTAINER (split)); /* the badge, then the main part */
+
+        gtk_button_clicked (GTK_BUTTON (i == 0 ? cc_tile_target (simple) : parts->next->data));
+        g_list_free (parts);
+      }
+      /* the words: the details of a split tile, the switch of a simple one */
+      g_assert_cmpint (tile_clicks, ==, i == 0 ? 2 : 1);
+      g_assert_cmpint (tile_mores, ==, i == 0 ? 0 : 1);
+
+      cc_tile_set_badge (tiles[i], FALSE);
+      g_assert_null (cc_tile_toggle (tiles[i]));
+      g_assert_false (has_class (tiles[i], "caramos-cc-tile-badge"));
+    }
+  g_object_unref (simple);
+  g_object_unref (split);
+}
+
+/* The icon in the middle of its slot, whatever the slot's size: "Kính kiểu macOS" makes the slot a 34 px badge, and
+ * the icon sat at its left, 9 px off the middle (owner 21/12, Cinnamon's in the middle). */
+static void
+test_tile_icon_centred (void)
+{
+  GtkCssProvider *css = gtk_css_provider_new ();
+  GtkWidget *window = gtk_offscreen_window_new ();
+  GtkWidget *tile = cc_tile_new (CC_ICON ("dark-mode-symbolic"), "Dark mode", "Off", G_CALLBACK (noop), NULL, NULL);
+  GtkWidget *slot, *image;
+  GtkAllocation outer, inner;
+  GList *children;
+
+  gtk_css_provider_load_from_data (css, ".caramos-cc-tile-icon-slot { min-width: 34px; min-height: 34px; }", -1, NULL);
+  gtk_style_context_add_provider_for_screen (gdk_screen_get_default (), GTK_STYLE_PROVIDER (css),
+                                             GTK_STYLE_PROVIDER_PRIORITY_USER);
+  cc_tile_set_badge (tile, TRUE);
+  gtk_container_add (GTK_CONTAINER (window), tile);
+  gtk_widget_show_all (window);
+  iterate_for (50);
+  children = gtk_container_get_children (GTK_CONTAINER (cc_tile_toggle (tile)));
+  slot = children->data;
+  g_list_free (children);
+  children = gtk_container_get_children (GTK_CONTAINER (slot));
+  image = children->data;
+  g_list_free (children);
+  gtk_widget_get_allocation (slot, &outer);
+  gtk_widget_get_allocation (image, &inner);
+  g_assert_cmpint (outer.width, ==, 34);
+  g_assert_cmpint (inner.x + inner.width / 2, ==, outer.x + outer.width / 2);
+  g_assert_cmpint (inner.y + inner.height / 2, ==, outer.y + outer.height / 2);
+  gtk_style_context_remove_provider_for_screen (gdk_screen_get_default (), GTK_STYLE_PROVIDER (css));
+  g_object_unref (css);
+  gtk_widget_destroy (window);
+}
+
+/* The Tahoe layout's slider: no number after the track, the icon again instead. */
+static void
+test_slider_tahoe (void)
+{
+  GtkWidget *row = g_object_ref_sink (cc_slider_row_new ("audio-volume-high-symbolic", "Volume", on_change, NULL, NULL));
+
+  gtk_widget_show_all (row);
+  g_assert_false (cc_slider_row_get_tahoe (row));
+  g_assert_cmpint (gtk_box_get_spacing (GTK_BOX (row)), ==, 6);
+  cc_slider_row_set_tahoe (row, TRUE);
+  g_assert_true (cc_slider_row_get_tahoe (row));
+  g_assert_cmpint (gtk_box_get_spacing (GTK_BOX (row)), ==, 8); /* Cinnamon's tahoe.css: 8 px between the parts */
+  cc_slider_row_set_tahoe (row, FALSE);
+  g_assert_false (cc_slider_row_get_tahoe (row));
+  g_assert_cmpint (gtk_box_get_spacing (GTK_BOX (row)), ==, 6);
+  g_object_unref (row);
+}
 
 static void
 test_popup_left_clamps_to_edge (void)
@@ -367,6 +521,9 @@ main (int argc, char **argv)
     }
   g_test_init (&argc, &argv, NULL);
   g_test_add_func ("/widgets/tile-classes", test_tile_classes);
+  g_test_add_func ("/widgets/tile-badge", test_tile_badge);
+  g_test_add_func ("/widgets/tile-icon-centred", test_tile_icon_centred);
+  g_test_add_func ("/widgets/slider-tahoe", test_slider_tahoe);
   g_test_add_func ("/widgets/set-only-when-changed", test_set_only_when_changed);
   g_test_add_func ("/widgets/slider-ignores-set-while-dragging", test_slider_ignores_set_while_dragging);
   g_test_add_func ("/widgets/tile-long-subtitle-keeps-width", test_tile_long_subtitle_keeps_width);
@@ -376,5 +533,6 @@ main (int argc, char **argv)
   g_test_add_func ("/widgets/style-load-reloads-one-provider", test_style_load_reloads_one_provider);
   g_test_add_func ("/widgets/dark-is-per-window", test_dark_is_per_window);
   g_test_add_func ("/widgets/solid-without-compositor", test_solid_without_compositor);
+  g_test_add_func ("/widgets/tile-icon-centred-with-its-lines", test_tile_icon_centred_with_its_lines);
   return g_test_run ();
 }

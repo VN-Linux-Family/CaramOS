@@ -2086,7 +2086,18 @@ function optionalSettings(schemaId) {
     return new Gio.Settings({ schema_id: schemaId });
 }
 
+// NAMES is one icon name or a list: the first one the icon theme has, as the Xfce plugin's cc_icon_set.
+function setIconNames(icon, names) {
+    if (Array.isArray(names)) icon.gicon = Gio.ThemedIcon.new_from_names(names);
+    else icon.icon_name = names;
+}
+
 function createIcon(iconName, styleClass) {
+    if (Array.isArray(iconName)) {
+        const icon = new St.Icon({ icon_type: St.IconType.SYMBOLIC, style_class: styleClass });
+        setIconNames(icon, iconName);
+        return icon;
+    }
     return new St.Icon({ icon_name: iconName, icon_type: St.IconType.SYMBOLIC, style_class: styleClass });
 }
 
@@ -3192,32 +3203,29 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
         this._connectionsRow.add_child(this._vpnTile.actor);
         this._connectionsRow.add_child(this._bluetoothTile.actor);
 
+        // Unity's Humanity has no preferences-system-power-symbolic; Adwaita, which it inherits, has the profile's.
         this._powerModeTile = createSplitTile(
-            'preferences-system-power-symbolic',
+            ['preferences-system-power-symbolic', 'power-profile-balanced-symbolic'],
             _('Power mode'),
             _('Loading…'),
             false,
             () => this._openPowerModeOverlay(),
             () => this._openPowerModeOverlay()
         );
-        this._darkModeTile = createSimpleTile('dark-mode-symbolic', _('Dark mode'), _('Disabled'), false, () => this._toggleDarkMode());
         // dark-mode-symbolic is missing from Adwaita, Mint-Y and Mint-L; fall back to a moon.
-        this._darkModeTile.icon.gicon = Gio.ThemedIcon.new_from_names(['dark-mode-symbolic', 'weather-clear-night-symbolic']);
-        this._nightLightTile = createSimpleTile('night-light-symbolic', _('Night Light'), _('Turn Night Light on or off'), false, () => this._toggleNightLight());
+        this._darkModeTile = createSimpleTile(['dark-mode-symbolic', 'weather-clear-night-symbolic'], _('Dark mode'), _('Disabled'), false, () => this._toggleDarkMode());
+        this._nightLightTile = createSimpleTile(['night-light-symbolic', 'weather-clear-night-symbolic'], _('Night Light'), _('Turn Night Light on or off'), false, () => this._toggleNightLight());
         this._displayRow = new St.BoxLayout({ vertical: false, style_class: 'caramos-cc-grid-row', x_expand: true, x_align: Clutter.ActorAlign.FILL });
         this._displayRow.add_child(this._darkModeTile.actor);
         this._displayRow.add_child(this._nightLightTile.actor);
         this._powerRow = new St.BoxLayout({ vertical: false, style_class: 'caramos-cc-grid-row', x_expand: true, x_align: Clutter.ActorAlign.FILL });
         this._powerRow.add_child(this._powerModeTile.actor);
         // Translators: the colour of this popup's tiles and sliders, as Windows calls it ("accent color").
-        this._accentTile = createSimpleTile('applications-graphics-symbolic', _('Accent colour'), '', false, () => this._openAccentPanel());
-        this._accentTile.icon.gicon = Gio.ThemedIcon.new_from_names(['preferences-color-symbolic', 'color-select-symbolic', 'applications-graphics-symbolic']);
+        this._accentTile = createSimpleTile(['preferences-color-symbolic', 'color-select-symbolic', 'applications-graphics-symbolic'], _('Accent colour'), '', false, () => this._openAccentPanel());
         if (this._accentSettings) this._powerRow.add_child(this._accentTile.actor);
         this._refreshAccentTile();
-        this._dndTile = createSimpleTile('notifications-disabled-symbolic', _('Do not disturb'), _('Disabled'), false,
-            () => this._toggleDoNotDisturb());
-        this._dndTile.icon.gicon = Gio.ThemedIcon.new_from_names(['notifications-disabled-symbolic',
-            'preferences-system-notifications-symbolic']);
+        this._dndTile = createSimpleTile(['notifications-disabled-symbolic', 'preferences-system-notifications-symbolic'],
+            _('Do not disturb'), _('Disabled'), false, () => this._toggleDoNotDisturb());
         this._notificationsRow = new St.BoxLayout({ vertical: false, style_class: 'caramos-cc-grid-row', x_expand: true, x_align: Clutter.ActorAlign.FILL });
         this._notificationsRow.layout_manager.homogeneous = true;   // two halves, as the tiles above
         this._notificationsRow.add_child(this._dndTile.actor);
@@ -4313,7 +4321,7 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
             }
             tile.loadingFrame = 0;
             tile.iconSlot.set_child(tile.icon);
-            tile.icon.set_icon_name(tile.normalIconName);
+            setIconNames(tile.icon, tile.normalIconName);
         }
     }
 

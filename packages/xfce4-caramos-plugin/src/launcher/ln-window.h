@@ -90,9 +90,10 @@ GtkWidget *ln_window_get_card (LnWindow *window);
 
 /* The CSS of the bubble's glass (owner, 20/12): a blurred picture (URI, WIDTH x HEIGHT; NULL for none) over MONITOR as a
  * zoomed wallpaper, the part under the bubble standing at X, Y, with the launcher's colour over it at OPACITY %; the
- * colour solid with no picture or at OPACITY 100. For .caramos-ln, light and dark. A new string. */
+ * colour solid with no picture or at OPACITY 100. For .caramos-ln, light and dark. The colour is CaramOS's light or
+ * dark one, or GROUND when given (frame = square: the look's own ground). A new string. */
 char *ln_window_glass_css (const char *uri, int width, int height, const GdkRectangle *monitor, int x, int y,
-                           int opacity);
+                           int opacity, const char *ground);
 /* The bubble's background as GTK read it (ln_window_glass_css of the last opening): a new string, NULL before any. */
 char *ln_window_get_glass_css (LnWindow *window);
 /* power-buttons (launcher-3): the row's GtkStack ("buttons": Shut down, Log out, Lock; "question": the question, Cancel
@@ -105,6 +106,8 @@ void ln_window_set_command_hook (LnWindow *window, gboolean (*hook) (const char 
 /* Launchpad (layout = launchpad), which the window opens instead of the bubble. */
 typedef struct _LnPad LnPad;
 LnPad *ln_window_get_pad (LnWindow *window);
+typedef struct _LnWinStart LnWinStart;
+LnWinStart *ln_window_get_winstart (LnWindow *window);
 
 /* For the tests: the window, what it shows, its tiles (GtkButton) in keyboard order, the chosen one (-1: none), the
  * search box, and a stand-in for starting apps (NULL: the real one). */

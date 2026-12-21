@@ -1,0 +1,121 @@
+/* The Windows 11 Start on Xfce (ln-winstart.c, launcher-5): its colours when no theme gives them, Windows 11's own
+   (caramos-looks' Fluent palette and start-menu/win11 module.json), light and dark under .dark. At the fallback
+   priority: the theme CaramOS Looks writes (start-menu/win11 xfce.css) puts the look's colours over these. */
+
+.caramos-ws-window button,
+.caramos-ws-window entry {
+  background-color: transparent;
+  color: inherit;
+}
+
+.caramos-ws-window label {
+  color: inherit;
+}
+
+.caramos-ws-window .caramos-ws {
+  background-color: rgb(243, 243, 243);
+  border-color: rgba(0, 0, 0, 0.10);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.20);
+  color: #1b1b1b;
+}
+
+.caramos-ws-window .caramos-ws-search {
+  background-color: #ffffff;
+  border-color: rgba(0, 0, 0, 0.06);
+  border-bottom-color: rgba(0, 0, 0, 0.16);
+}
+
+.caramos-ws-window .caramos-ws-search-icon,
+.caramos-ws-window .caramos-ws-hint,
+.caramos-ws-window .caramos-ws-rec-time,
+.caramos-ws-window .caramos-ws-empty,
+.caramos-ws-window .caramos-ws-row-sub {
+  color: #5d5d5d;
+}
+
+.caramos-ws-window entry.caramos-ws-entry {
+  caret-color: #1b1b1b;
+}
+
+.caramos-ws-window button.caramos-ws-more {
+  background-color: rgba(255, 255, 255, 0.70);
+  border-color: rgba(0, 0, 0, 0.07);
+}
+
+.caramos-ws-window button.caramos-ws-more:hover {
+  background-color: rgba(249, 249, 249, 0.55);
+}
+
+.caramos-ws-window button.caramos-ws-tile:hover,
+.caramos-ws-window button.caramos-ws-tile.selected,
+.caramos-ws-window button.caramos-ws-rec:hover,
+.caramos-ws-window button.caramos-ws-row:hover,
+.caramos-ws-window button.caramos-ws-row.selected,
+.caramos-ws-window button.caramos-ws-user:hover,
+.caramos-ws-window button.caramos-ws-power:hover,
+.caramos-ws-window button.caramos-ws-flyout-item:hover {
+  background-color: rgba(0, 0, 0, 0.05);
+}
+
+.caramos-ws-window .caramos-ws-foot {
+  background-color: rgba(0, 0, 0, 0.025);
+  border-color: rgba(0, 0, 0, 0.10);
+}
+
+.caramos-ws-window .caramos-ws-avatar {
+  background-color: #dadde1;
+  color: #8a9099;
+}
+
+.caramos-ws-window .caramos-ws-flyout {
+  background-color: rgb(243, 243, 243);
+  border-color: rgba(0, 0, 0, 0.10);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.20);
+}
+
+.caramos-ws-window.dark .caramos-ws,
+.caramos-ws-window.dark .caramos-ws-flyout {
+  background-color: rgb(40, 40, 40);
+  border-color: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+}
+
+.caramos-ws-window.dark .caramos-ws-search {
+  background-color: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.08);
+  border-bottom-color: rgba(255, 255, 255, 0.14);
+}
+
+.caramos-ws-window.dark .caramos-ws-search-icon,
+.caramos-ws-window.dark .caramos-ws-hint,
+.caramos-ws-window.dark .caramos-ws-rec-time,
+.caramos-ws-window.dark .caramos-ws-empty,
+.caramos-ws-window.dark .caramos-ws-row-sub {
+  color: #c8c8c8;
+}
+
+.caramos-ws-window.dark button.caramos-ws-more {
+  background-color: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.09);
+}
+
+.caramos-ws-window.dark button.caramos-ws-tile:hover,
+.caramos-ws-window.dark button.caramos-ws-tile.selected,
+.caramos-ws-window.dark button.caramos-ws-rec:hover,
+.caramos-ws-window.dark button.caramos-ws-row:hover,
+.caramos-ws-window.dark button.caramos-ws-row.selected,
+.caramos-ws-window.dark button.caramos-ws-user:hover,
+.caramos-ws-window.dark button.caramos-ws-power:hover,
+.caramos-ws-window.dark button.caramos-ws-flyout-item:hover {
+  background-color: rgba(255, 255, 255, 0.07);
+}
+
+.caramos-ws-window.dark .caramos-ws-foot {
+  background-color: rgba(0, 0, 0, 0.18);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+.caramos-ws-window.dark .caramos-ws-avatar {
+  background-color: #4a4d52;
+  color: #c3c7cc;
+}

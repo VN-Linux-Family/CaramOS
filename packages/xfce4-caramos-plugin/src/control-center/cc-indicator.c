@@ -440,6 +440,8 @@ cc_indicator_update (CcIndicator *indicator)
       g_free (text);
     }
   gtk_widget_set_tooltip_text (GTK_WIDGET (indicator), lines->str);
+  /* None while the popup is open: it would cover it (cc_indicator_set_open_cards). */
+  gtk_widget_set_has_tooltip (GTK_WIDGET (indicator), !indicator->popup_open);
   g_string_free (lines, TRUE);
   g_ptr_array_unref (drives);
 }
@@ -583,6 +585,13 @@ cc_indicator_set_open_cards (CcIndicator *indicator, gboolean popup, gboolean ca
 
   indicator->popup_open = popup;
   indicator->calendar_open = calendar;
+  /* While the popup is open the button stays :checked, as Cinnamon's applet while its menu is open, for CaramOS Looks'
+   * CSS to light it (owner 21/12: Xfce must look like Cinnamon). */
+  if (popup)
+    gtk_widget_set_state_flags (GTK_WIDGET (indicator), GTK_STATE_FLAG_CHECKED, FALSE);
+  else
+    gtk_widget_unset_state_flags (GTK_WIDGET (indicator), GTK_STATE_FLAG_CHECKED);
+  gtk_widget_set_has_tooltip (GTK_WIDGET (indicator), !popup);
   /* The Control Center's card stands for the notifications: opening it reads them (the count and summary go). */
   if (opened && counts_notifications (indicator))
     cc_notify_log_mark_all_read (indicator->notify_log);

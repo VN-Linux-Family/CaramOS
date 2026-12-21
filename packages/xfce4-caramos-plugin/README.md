@@ -11,7 +11,8 @@ Plugin thanh tác vụ Xfce của CaramOS, đóng gói cho PPA. Trên CaramOS Xf
 - `caramos-appname`: tên ứng dụng đang dùng, cho thanh trên của kiểu macOS trong CaramOS Looks;
 - `caramos-clock`: đồng hồ của Control Center đứng riêng, đặt ở đâu trên thanh cũng được (đồng hồ giữa thanh của
   CaramOS Looks);
-- `caramos-workspaces`: các không gian làm việc dạng chấm, số hay tên, như trên Cinnamon.
+- `caramos-workspaces`: các không gian làm việc dạng chấm, số hay tên, như trên Cinnamon;
+- `caramos-feedback`: nút Góp ý & hỗ trợ, mở menu như applet của bản Cinnamon.
 
 ### CSS: mặc định ở FALLBACK, Looks đè ở THEME
 
@@ -201,6 +202,49 @@ là thư mục, nhóm CaramOS đứng đầu, như Cinnamon.
 - CSS ở `data/launcher.css`, dưới `.caramos-ln-window.caramos-lp`, màu như `style.css` của module launchpad: chữ trắng
   trên nền tối, sáng hay tối đều vậy.
 
+### Start kiểu Windows 11 (`launcher-5`)
+
+Từ bản 2.20.0. `layout = win11`: nút Start mở menu Windows 11 của CaramOS Looks ("Start kiểu Windows 11"), vẽ như
+`winstart.js` trên Cinnamon (`src/launcher/ln-winstart.c`), không phải bảng ứng dụng.
+
+| Thuộc tính | Kiểu | Giá trị | Mặc định |
+|---|---|---|---|
+| `pin-rows` | uint | 1–3: số hàng "Đã ghim", 6 ứng dụng một hàng | `3` |
+| `recommended` | uint | 0, 2, 4, 6: số tệp ở "Đề xuất"; 0 thì không có mục này | `6` |
+| `pins` | string | mã `.desktop` cách nhau dấu phẩy; mỗi mục có thể kèm mã thay thế sau `\|`, ghim mã đầu tiên có trên máy | ghim của `winstart.js` |
+
+- Thẻ rộng 640 px giữa màn hình, cách thanh 12 px, cao `min(720, cao màn hình − thanh − 24)`, thấp hơn khi bớt hàng
+  ghim hay "Đề xuất". Có compositor: bóng, trượt lên 240 ms khi mở, 150 ms khi đóng. Không có: thẻ vuông góc theo
+  shape, không hiệu ứng.
+- Ô tìm trên cùng. "Đã ghim" (ô 96 x 86, tên xuống hai dòng) với "Tất cả >": mọi ứng dụng theo nhóm. "Đề xuất": tệp
+  mở gần đây hai cột, kèm lúc mở, "Thêm >" cho cả danh sách. Gõ để tìm: ứng dụng, gợi ý của App Center, cài đặt, tệp.
+- Chân menu: ảnh (`~/.face`) và tên người dùng, menu đổi cài đặt tài khoản (`mugshot`), khoá (`xflock4`), đăng xuất.
+  Nút nguồn: ngủ, tắt máy, khởi động lại (`xfce4-session-logout`).
+- Esc: đóng menu nhỏ, xoá ô tìm, về trang đầu, rồi đóng. Mũi tên đi qua ô ghim (6 một hàng) và các dòng, Enter mở.
+- CSS: cỡ ở `data/winstart.css` (USER + 1, không có màu), màu ở `data/winstart-colors.css` (FALLBACK). CaramOS Looks
+  ghi màu của kiểu vào `gtk.css` (`start-menu/win11/xfce.css`).
+
+### Tìm tệp trong thư mục nhà
+
+Từ bản 2.20.0, ô tìm của mọi kiểu (bảng ứng dụng, Launchpad, Start kiểu Windows 11) tìm cả tệp và thư mục trong thư mục
+nhà, như `homesearch.js` của CaramOS Looks trên Cinnamon (`src/launcher/ln-files.c`). Ứng dụng vẫn hiện ngay; gõ từ 2
+chữ và dừng tay 250 ms thì bảng mới đọc thư mục, bằng lệnh bất đồng bộ của Gio, nên không phím nào phải chờ. Gõ tiếp
+hay đóng bảng thì lần đọc cũ dừng. Bỏ qua tệp ẩn, tệp sao lưu, `node_modules`, `__pycache__`, `snap`, `site-packages`
+và ổ gắn vào trong thư mục nhà; sâu nhất 6 thư mục, đọc nhiều nhất 4000 thư mục, giữ 200 tệp, hiện 6: tên bắt đầu bằng
+chữ gõ đứng trước, rồi tệp sửa gần nhất. Bảng ứng dụng hiện chúng ở mục "Tệp" sau ứng dụng, Launchpad xếp sau ứng dụng,
+Start kiểu Windows 11 gộp vào nhóm "Tệp" sau các tệp mở gần đây, mỗi tệp một lần.
+
+### Khế động (`start-spin-1`)
+
+Từ bản 2.20.0, `/plugins/plugin-<id>/button-spin` (bool, mặc định tắt) cho quả khế trên nút Start xoay như "Khế động"
+của CaramOS Looks trên Cinnamon:
+- Khế xoay khi con trỏ đi vào nút, khi bấm nút và khi bảng ứng dụng mở (kể cả bằng phím Super).
+- Mỗi lần xoay một phần năm vòng trong 300 ms. Giữa chừng khế to thêm 8 %.
+
+Plugin tự vẽ khế xoay, không dùng CSS. Vì vậy khế vẫn xoay trên máy không có card đồ họa, nơi "Chuyển động: Tự động"
+tắt hiệu ứng của GTK. Chỉ khi người dùng chọn "Chuyển động: Tắt" (`choice` là `off` trong
+`~/.config/caramos/look/motion.json`) thì khế đứng yên.
+
 ### Bật, tắt
 
 Lệnh `caramos-launcher` (cài vào `/usr/bin`):
@@ -328,6 +372,20 @@ Các tên ô dùng chung với bản chép Control Center của Cinnamon.
 - Một chữ đứng riêng tính như mảng một phần tử. `xfconf-query` không ghi được mảng rỗng, nên muốn ẩn hết ô thì ghi
   một chữ rỗng (`-t string -s ""`): bảng không còn ô nào, các thanh trượt vẫn ở đó.
 - Đổi danh sách thì bảng đổi ngay. Thẻ nhỏ đang mở dưới một hàng ô thì đóng lại, vì hàng có thể đã dời chỗ.
+
+### Kính kiểu macOS (`cc-tahoe`)
+
+Từ bản 2.20.0, khi CaramOS Looks chọn Control Center "Kính kiểu macOS" (`control-center` là `tahoe` trong
+`active.json`), bảng xếp như bản chép Tahoe của Cinnamon:
+
+- Mỗi ô có một huy hiệu tròn đứng trước chữ. Bấm huy hiệu thì bật hay tắt ô. Bấm chữ thì mở phần chi tiết; ô không có
+  chi tiết thì bấm chữ cũng bật hay tắt. Mũi tên của ô tách đôi ẩn đi.
+- Mỗi loại thanh trượt là một khối có tên ở trên ("Âm thanh", "Mic", "Màn hình"). Sau thanh trượt là icon, không có
+  số.
+- Các nút tròn nằm cuối bảng, ở giữa, không có viên pin.
+
+Bảng có lớp `.caramos-cc-tahoe`. Kính do `gtk.css` của kiểu đó trong CaramOS Looks vẽ. Plugin chỉ xếp chỗ, không tô
+màu.
 
 ### Đồng hồ theo CaramOS Looks (`clock-1`)
 
@@ -523,3 +581,28 @@ Vì vậy, khi phát hành bản đầu tiên có Xfce, phải đưa gói lên P
   `config/includes.chroot.xfce/etc/dconf/db/local.d/03-caramos-xfce-nm-applet`.
 
 Test: `tests/` của gói này (C), và `packages/caramos-ota/tests/test_xfce_panel_islands.py`.
+
+## Góp ý & hỗ trợ (`caramos-feedback`, `feedback-1`)
+
+Từ bản 2.20.0. Trước đó nút Góp ý & hỗ trợ trên Xfce là một launcher của xfce4-panel (`caramos-help-panel.desktop` của
+caramos-ota). Nút launcher không bao giờ hẹp hơn một ô vuông bằng bề dày thanh, nên ở kiểu Windows nó rộng 48 px trong
+khi ô của Cinnamon rộng 36 px; bấm vào thì mở thẳng cửa sổ Góp ý, còn Cinnamon mở menu. Chủ dự án (20/12): Xfce phải
+giống Cinnamon cả hình lẫn cách dùng.
+
+- Nút: dấu hỏi của theme (`dialog-question-symbolic`), 16 px như các icon của Control Center. Nút rộng bằng icon cộng
+  CSS bao quanh (CaramOS Looks đặt theo từng kiểu), không bị ép thành ô vuông. Widget: `#caramos-feedback-<id>`, nút
+  `#caramos-feedback-button` (là `button` trong CSS, có `:checked` khi menu đang mở).
+- Thuộc tính `icon-size` (uint) dưới `/plugins/plugin-<id>/`: cỡ icon trên thanh, mặc định 16, trong khoảng 8–64.
+  CaramOS Looks ghi cỡ icon của Cinnamon cho thanh của từng kiểu (16 hay 18). Đổi là có tác dụng ngay.
+- Menu (lớp `caramos-help-popup`): giống applet `caramos-help@caramos` của caramos-ota. Đầu menu là tiêu đề, rồi bốn
+  việc: Nhờ giúp đỡ, Báo lỗi, Góp ý (`caramos-help --type os|bug|feedback`), Kiểm tra driver (`caramos-driver-check`).
+  Sau đó tới tối đa 5 yêu cầu VNLF đã nhận, lấy từ `~/.local/state/caramos-help/requests.json`; bấm vào thì mở trang
+  của yêu cầu. Còn nhiều hơn thì có dòng "Xem tất cả N yêu cầu" (`caramos-help --requests`).
+- Chữ lấy từ catalog `caramos-ota`, giống applet. Cách đọc và cách gọi tên các yêu cầu nằm ở `src/feedback/fb-requests.c`
+  (đã xong quá 30 ngày thì chỉ cửa sổ mới liệt kê); menu nằm ở `src/feedback/fb-menu.c`.
+- Một phút sau khi đăng nhập, rồi cứ 30 phút một lần, nếu có yêu cầu thì plugin chạy `caramos-help --refresh` (mỗi lần
+  một tiến trình) để hỏi VNLF, như applet.
+- Cỡ menu đo theo bản Cinnamon (21/12, 1280x800): mục cách mép menu 18 px, cao 47 px, dải sáng bo 10 px, icon ở giữa hai dòng chữ; menu bo 12 px (theme CaramOS vẽ menu của Cinnamon như vậy, 24 px trong stylesheet của applet không phải thứ hiện ra),
+  cách mục 7 px ở trên và dưới. Theme CaramOS trên Cinnamon vẽ dấu phân cách thành 38 px khoảng trống, không kẻ
+  đường, nên plugin cũng vậy. CSS này ở mức ứng dụng, dưới `gtk.css` của CaramOS Looks. Khi có compositor, cửa sổ menu
+  dùng visual có kênh alpha để góc bo trong suốt.

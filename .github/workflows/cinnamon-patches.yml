@@ -22,9 +22,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
-        with:
-          # The check lives on caramos-1.7-packages until 1.7.0 merges into main; then drop `ref:` so it checks main.
-          ref: caramos-1.7-packages
 
       # Exit 0: every change applies, 1: one or more do not, 2: the packages could not be fetched (the run fails).
       # Plain python3, not -I: it imports caramos-ota from the checkout. It runs nothing from the download.

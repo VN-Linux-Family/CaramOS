@@ -1,0 +1,8 @@
+caramos-fluent-cursors is built by caramos-looks (tools/packs.py, https://github.com/VN-Linux-Family/caramos-looks)
+from Fluent by vinceliuice, licence GPL-3.0:
+
+  upstream  https://github.com/vinceliuice/Fluent-icon-theme
+  fork      https://github.com/VN-Linux-Family/Fluent-icon-theme (branch caramos)
+  commit    cc65439ab2c8c746e1b410c800afd415e3fd0995
+
+What CaramOS changed: the folder and theme names start with caramos-. The licence above still applies: COPYING, next to this file.

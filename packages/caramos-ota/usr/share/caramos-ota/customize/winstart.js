@@ -17,6 +17,8 @@ const Main = imports.ui.main;
 const Util = imports.misc.util;
 const {menuGroups} = require('./menugroups');
 const caramosSearch = require('./caramosSearch');
+// Files of the home folder for the search, found while typing pauses (owner 20/12: "2026" found no picture).
+const homesearch = require('./homesearch');
 
 const COLS = 6;
 // Rows of pinned apps and recent files under "Đề xuất" (0: no such part): CaramOS Looks' options for this Start
@@ -160,6 +162,10 @@ var WinStart = class WinStart {
         const mon = Main.layoutManager.primaryMonitor;
         this.mon = mon;
         this.pool = this._pool();
+        this._recentFiles = null;  // read at the first search of this opening, not at each key
+        if (!this._files) this._files = new homesearch.HomeSearch(() => {
+            if (this.isOpen && this.view === 'search') this._onSearch();
+        });
         this.rows = [];
         this.selected = -1;
         this._fit = [];
@@ -251,6 +257,7 @@ var WinStart = class WinStart {
             GLib.source_remove(this._searchId);
             this._searchId = 0;
         }
+        if (this._files) this._files.stop();
         this._fly = null;
         this.rows = [];
         this.scroll = null;
@@ -358,7 +365,10 @@ var WinStart = class WinStart {
             ranked = ranked.filter(e => e.score >= caramosSearch.WEAK_APP);
         const apps = ranked.slice(0, 10);
         const settings = byName(this.pool.filter(e => e.settings && match(e.hay))).slice(0, 6);
-        const files = recentFiles(60).filter(i => match(fold(i.get_display_name()))).slice(0, 6);
+        // Files: the recent ones that match at once, then those of the home folder (homesearch.js) when typing pauses.
+        if (!this._recentFiles) this._recentFiles = recentFiles(60);
+        this._files.search(q);
+        const files = homesearch.merge(homesearch.recentItems(this._recentFiles, words), this._files.found);
         const list = this._list();
         if (!apps.length && !more.length && !settings.length && !files.length) {
             list.add(new St.Label({style_class: 'caramos-ws-empty', text: tr('Không tìm thấy kết quả nào.', 'No results.')}));
@@ -374,8 +384,10 @@ var WinStart = class WinStart {
         group(caramosSearch.appCenterTitle(more), more, a => this._row(a.create_icon_texture(24), a.get_name(),
                                                                        () => this._launchApp(a)));
         group(tr('Cài đặt', 'Settings'), settings, app);
-        group(tr('Tệp', 'Files'), files, i => this._row(this._fileIcon(i, 24), i.get_display_name(), () => this._openUri(i.get_uri()),
-                                           ago(i.get_modified())));
+        group(tr('Tệp', 'Files'), files, i => this._row(i.create_icon_texture(24), i.get_name(), () => {
+            this.close();
+            i.activate();
+        }, ago(i.modified)));
         this._select(0);
     }
 

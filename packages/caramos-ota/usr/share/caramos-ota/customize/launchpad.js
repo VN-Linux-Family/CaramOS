@@ -16,6 +16,8 @@ const St = imports.gi.St;
 const Main = imports.ui.main;
 const {menuGroups} = require('./menugroups');
 const caramosSearch = require('./caramosSearch');
+// Files of the home folder for the search, found while typing pauses (owner 20/12: "2026" found no picture).
+const homesearch = require('./homesearch');
 
 // Vietnamese as written, English for a session in any other language (as CaramOS Looks's words.py).
 const VI = GLib.get_language_names()[0].startsWith('vi');
@@ -138,6 +140,9 @@ var Launchpad = class Launchpad {
         const mon = Main.layoutManager.primaryMonitor;
         this.mon = mon;
         this.page = 0;
+        if (!this._files) this._files = new homesearch.HomeSearch(() => {
+            if (this.isOpen) this._onSearch();
+        });
         this.selected = -1;
         // The grid holds the classic menu's groups as folders, CaramOS's first, a group of one app too;
         // search looks through every app.
@@ -238,6 +243,7 @@ var Launchpad = class Launchpad {
             GLib.source_remove(this._searchId);
             this._searchId = 0;
         }
+        if (this._files) this._files.stop();
         if (this._animate()) {
             this.pages.ease({scale_x: 1.06, scale_y: 1.06, duration: 160, mode: Clutter.AnimationMode.EASE_IN_QUAD});
             actor.ease({opacity: 0, duration: 160, mode: Clutter.AnimationMode.EASE_IN_QUAD,
@@ -448,7 +454,9 @@ var Launchpad = class Launchpad {
             const more = caramosSearch.appCenterApps(q, this.allApps.map(app => app.get_name()));
             if (more.some(app => app.score >= caramosSearch.STRONG_SUGGESTION))
                 found = found.filter(e => e.score >= caramosSearch.WEAK_APP);
-            this.shown = found.map(e => e.app).concat(more);
+            // and the files of the home folder after them, once typing pauses (homesearch.js)
+            this._files.search(q);
+            this.shown = found.map(e => e.app).concat(more, this._files.found);
         }
         this.page = 0;
         this._build();

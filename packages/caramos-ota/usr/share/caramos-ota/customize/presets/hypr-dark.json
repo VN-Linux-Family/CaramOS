@@ -83,7 +83,8 @@
     },
     "wallpaper": {
       "use": "picture",
-      "file": "Dải lụa tối.jpg"
+      "file": "Dải lụa tối.jpg",
+      "icons": false
     }
   }
 }

@@ -29,8 +29,12 @@
     "icons": {
       "use": "caramos"
     },
+    "fonts": {
+      "use": "fonts",
+      "title": "Be Vietnam Pro 9.5"
+    },
     "cursor": {
-      "use": "bibata"
+      "use": "fluent"
     },
     "taskbar": {
       "use": "blocks",

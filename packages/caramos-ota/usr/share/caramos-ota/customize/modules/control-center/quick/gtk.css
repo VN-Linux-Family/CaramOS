@@ -76,6 +76,15 @@
 .caramos-cc-card .caramos-cc-simple-tile:last-child {
   margin-left: -1px;
 }
+/* A simple tile is the only child of its box: both of the rules above. Only the side towards the other tile. */
+.caramos-cc-card box:first-child > .caramos-cc-simple-tile {
+  margin-left: 0;
+  margin-right: -1px;
+}
+.caramos-cc-card box:last-child > .caramos-cc-simple-tile {
+  margin-left: -1px;
+  margin-right: 0;
+}
 .caramos-cc-card .caramos-cc-split-main {
   border-radius: 28px 0 0 28px;
 }
@@ -108,18 +117,21 @@
   padding: 0 4px 0 12px;
 }
 .caramos-cc-card .caramos-cc-simple-tile {
-  padding: 0 8px 0 12px;
+  padding: 0 8px 0 @{ 10 if CC_ICONS else 12 }@px;  /* the icon's slot 10 px in, as Cinnamon's (an older plugin's icon sits 2 px left) */
 }
 .caramos-cc-card .caramos-cc-split-arrow {
   min-width: 22px;
   padding: 0 6px 0 2px;
 }
-/* The plugin draws tile icons at 16 px, Cinnamon's are 20: drawn a quarter larger, centred where Cinnamon's is. */
+/* A plugin without cc-icons-1 draws tile icons at 16 px, Cinnamon's are 20: drawn a quarter larger, centred where
+   Cinnamon's is. With it the plugin draws them at 20, in the middle of their slot. */
+/*@if not CC_ICONS@*/
 .caramos-cc-card .caramos-cc-tile-icon {
   -gtk-icon-transform: scale(1.25);
   margin-left: 3px;
   margin-right: -3px;
 }
+/*@end@*/
 .caramos-cc-card .caramos-cc-tile-subtitle,
 .caramos-cc-card .caramos-cc-slider-icon,
 .caramos-cc-card .caramos-cc-slider-value,

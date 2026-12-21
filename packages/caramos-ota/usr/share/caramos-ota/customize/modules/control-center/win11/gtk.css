@@ -86,8 +86,9 @@
 .caramos-cc-card .caramos-cc-slider-row {
   min-height: 42px;
 }
+/* The track 974-1162 at 1280x800 as Cinnamon's; since 2.20.0 the plugin's value sits 4 px further from the arrow. */
 .caramos-cc-card scale {
-  padding: 0 18px 0 19px;
+  padding: 0 14px 0 19px;
 }
 .caramos-cc-card scale trough {
   min-height: 4px;

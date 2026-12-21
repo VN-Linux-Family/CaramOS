@@ -157,7 +157,9 @@ StEntry.caramos-ln-search:focus {
 }
 StEntry.caramos-ln-search StLabel.hint-text { color: @HYSUB@; }
 .caramos-ln-search-icon { color: @HYICON@; }
-.caramos-ln-top-line { background-color: transparent; }
+/* No line under the search box (as on Xfce): with the selector of .caramos-ln-line below, the line came back in
+   the search box's lavender, the one that ran past the frame (owner 20/12). */
+.caramos-ln-line.caramos-ln-top-line { background-color: transparent; }
 .caramos-ln-body { padding: 12px 12px 20px 12px; }  /* PAD: the columns' sums in _cells */
 .caramos-ln-title { color: @HYSUB@; }
 .caramos-ln-line { background-color: @HYSEARCH@; }

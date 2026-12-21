@@ -83,7 +83,8 @@
     },
     "wallpaper": {
       "use": "picture",
-      "file": "Dải lụa sáng.jpg"
+      "file": "Dải lụa sáng.jpg",
+      "icons": false
     }
   }
 }

@@ -1,0 +1,91 @@
+/* The Windows 11 Start on Xfce: xfce4-caramos-plugin's caramos-launcher with launcher-5 (layout=win11,
+   engine.win11_xfce) draws winstart.js's menu with its own sizes (the plugin's winstart.css, the same as style.css
+   here); the colours are the look's, as in style.css. The plugin adds "selected" where St says :selected. */
+.caramos-ws-window .caramos-ws {
+  background-color: @MENUBG@;
+  border-color: @MENULINE@;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, @MENUSHADOW@);
+  color: @TEXT@;
+}
+
+.caramos-ws-window .caramos-ws-search {
+  background-color: @SEARCHBG@;
+  border-color: @SEARCHLINE@;
+  border-bottom-color: @SEARCHEDGE@;
+  color: @TEXT@;
+}
+
+.caramos-ws-window entry.caramos-ws-entry {
+  color: @TEXT@;
+  caret-color: @TEXT@;
+}
+
+.caramos-ws-window entry.caramos-ws-entry selection {
+  background-color: @ACCENT@;
+  color: #ffffff;
+}
+
+.caramos-ws-window .caramos-ws-hint,
+.caramos-ws-window .caramos-ws-search-icon,
+.caramos-ws-window .caramos-ws-rec-time,
+.caramos-ws-window .caramos-ws-empty,
+.caramos-ws-window .caramos-ws-row-sub {
+  color: @SUBTEXT@;
+}
+
+.caramos-ws-window .caramos-ws-title,
+.caramos-ws-window .caramos-ws-group,
+.caramos-ws-window .caramos-ws-tile-label,
+.caramos-ws-window .caramos-ws-rec-name,
+.caramos-ws-window .caramos-ws-row-label,
+.caramos-ws-window .caramos-ws-name,
+.caramos-ws-window button.caramos-ws-power,
+.caramos-ws-window button.caramos-ws-flyout-item {
+  color: @TEXT@;
+}
+
+.caramos-ws-window button.caramos-ws-more {
+  background-color: @BTN@;
+  border-color: @BTNLINE@;
+  color: @TEXT@;
+}
+
+.caramos-ws-window button.caramos-ws-more:hover {
+  background-color: @BTNHOVER@;
+}
+
+.caramos-ws-window button.caramos-ws-tile,
+.caramos-ws-window button.caramos-ws-rec,
+.caramos-ws-window button.caramos-ws-row,
+.caramos-ws-window button.caramos-ws-user,
+.caramos-ws-window button.caramos-ws-power,
+.caramos-ws-window button.caramos-ws-flyout-item {
+  background-color: transparent;
+}
+
+.caramos-ws-window button.caramos-ws-tile:hover,
+.caramos-ws-window button.caramos-ws-tile.selected,
+.caramos-ws-window button.caramos-ws-rec:hover,
+.caramos-ws-window button.caramos-ws-row:hover,
+.caramos-ws-window button.caramos-ws-row.selected,
+.caramos-ws-window button.caramos-ws-user:hover,
+.caramos-ws-window button.caramos-ws-power:hover,
+.caramos-ws-window button.caramos-ws-flyout-item:hover {
+  background-color: @HOVER@;
+}
+
+.caramos-ws-window .caramos-ws-foot {
+  background-color: @STARTFOOT@;
+  border-color: @MENULINE@;
+}
+
+.caramos-ws-window .caramos-ws-avatar {
+  background-color: @AVATARDISC@;
+  color: @AVATAR@;
+}
+
+.caramos-ws-window .caramos-ws-flyout {
+  background-color: @MENUBG@;
+  border-color: @MENULINE@;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, @MENUSHADOW@);
+}

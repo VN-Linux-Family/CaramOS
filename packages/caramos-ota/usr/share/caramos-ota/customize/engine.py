@@ -34,7 +34,10 @@ Usage:
                                          cannot be had, 7 without root
   engine.py system boot khe|still       as root: the boot screen, Khế động or Khế tĩnh (update-initramfs, up to a
                                          minute). Exit 7 without root, 9 when it stays as it was
-  engine.py system login                 at login, once Cinnamon or Xfce is up: the look for every account, if this
+  engine.py system greeter               as root, Xfce: the login screen's clock and the lock screen message drawn on
+                                         its picture (greeter.py), from a JSON object on stdin. Exit 7 without root,
+                                         8 when a value is not one it takes
+  engine.py system login                at login, once Cinnamon or Xfce is up: the look for every account, if this
                                          account has not had it yet, or it is locked and something was changed
   engine.py daily-photo                  the look again when it shows "Việt Nam mỗi ngày" and the day's new photo
                                          needs other text on the top bar or the desktop (caramos-daily-wallpaper)
@@ -906,6 +909,8 @@ def compose(mods, sel, variant, build=True, labels=None):
         lay = held.get(slot, {})
         # OWN_THEME: CaramOS's own Cinnamon theme, which draws "Đảo CaramOS"'s islands itself.
         env = {"VARIANT": variant, "THEMEDIR": str(theme_dir(tset["theme"])), "OWN_THEME": tset["theme"] in OWN_THEMES,
+               # CC_ICONS: xfce4-caramos-plugin draws the Control Center's icons at each layout's size (cc-icons-1)
+               "CC_ICONS": "cc-icons-1" in plugin_features(),
                "CENTER_CLOCK": "clock" in lay.get("center", ["clock"]),
                # CLOCK_MID: some bar has the clock alone in its middle (the Control Center's own time then goes).
                "CLOCK_MID": any(b.get("center") == ["clock"] for b in held.values()),
@@ -1230,7 +1235,7 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
     palette, tset = theme["palette"][variant], theme["set"][variant]
     panels = xfce_fitted(xfce_layout(mods, sel, pins, xfce_trays(mods, given)), sel, pins)
     strips = xfce_strips(mods, sel, variant, panels)
-    parts = [XFCE_DESKTOP_LABELS.format(**XFCE_LABEL_COLOURS[labels or variant])]
+    parts = [XFCE_DESKTOP_LABELS.format(**XFCE_LABEL_COLOURS[labels or variant]), XFCE_NO_ICON_GLOW]
     # Cinnamon's bar (blocks_env), for what Xfce draws as it: the tiles behind the apps (and the Start button beside
     # them), their corners, and the bar's line, already laid over the bar's colour (xfce4-panel draws it beside the
     # bar, over the wallpaper: taskbar/blocks/gtk.css).
@@ -1343,6 +1348,20 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
 # CaramOS's panel-islands.css has them), with the names' colour for the wallpaper.
 XFCE_LABEL_COLOURS = {tone: {"fg": "#ffffff", "shadow": "0 1px 2px rgba(0, 0, 0, 0.9), 0 0 6px rgba(0, 0, 0, 0.55)"}
                       for tone in ("light", "dark")}  # white on any picture, as DESKTOP_LABELS (owner 19/12)
+# Cinnamon draws an applet's icon as it is when pointed at or open; the GTK themes under the look's layer brighten a
+# button's icon then (button:hover { -gtk-icon-effect: highlight }), which lit up the Unity launcher's apps on Xfce
+# (21/12). The panel's own buttons and those of the plugins in a window of their own (docklike: XFCE_EXTERNAL).
+XFCE_NO_ICON_GLOW = """/* ===== No brighter icon on the bars when pointed at, pressed or open, as on Cinnamon ===== */
+.xfce4-panel button:hover,
+.xfce4-panel button:active,
+.xfce4-panel button:checked,
+#XfcePanelWindowWrapper button:hover,
+#XfcePanelWindowWrapper button:active,
+#XfcePanelWindowWrapper button:checked {
+  -gtk-icon-effect: none;
+}
+"""
+
 XFCE_DESKTOP_LABELS = """/* ===== The desktop's labels ===== */
 XfdesktopIconView.view {{
   background: transparent;
@@ -2176,12 +2195,13 @@ XFCE_SLOTS_OFF = ("control-center", "today", "clock", "status")
 # above comes to Xfce once the plugin has it.
 PLUGIN_FEATURES = pathlib.Path("/usr/share/xfce4-caramos-plugin/features")
 XFCE_SLOT_FEATURES = {"clock": "clock-1", "status": "status-1", "control-center": "cc-tiles", "today": "today-1"}
-# Parts whose styles are Cinnamon's alone: on Xfce their page has no "Kiểu", only the options Xfce has. The Control
-# Center there is the plugin's own (its tiles: cc-tiles), not one of the restyled Cinnamon applets.
-XFCE_NO_STYLES = ("control-center",)
+# Parts whose page has no "Kiểu" on Xfce: none (owner 20/12, "xfce PHẢI GIỐNG CINNAMON"; tests/test_parity.py fails
+# on one). The Control Center's styles reach the plugin through active.json (cc-look.c) and each style's gtk.css.
+XFCE_NO_STYLES = ()
 # An option or a choice marked "xfce": "<feature>" instead of false comes to Xfce with that feature (xfce_off), one of:
 XFCE_FEATURES = ("clock-1", "appname-1", "launcher-1", "cc-tiles", "launcher-2", "status-2", "today-2",
-                 "launchpad-1", "launcher-3", "appname-2", "start-hidden-1", "launcher-4")
+                 "launchpad-1", "launcher-3", "appname-2", "start-hidden-1", "launcher-4",
+                 "launcher-5", "start-spin-1")
 
 
 def plugin_features():
@@ -3048,12 +3068,12 @@ FILES_OPTIONS = ("view", "icon_size", "sidebar", "path")
 
 
 def files_look(sel):
-    """"Tệp": {option: pick} of those picked (not "system", Như trong cài đặt); apply.set_files, xfce.set_files."""
+    """"Tệp": {option: pick} of those picked (not "system", Mặc định của máy); apply.set_files, xfce.set_files."""
     f = sel["files"]
     return {k: f[k] for k in FILES_OPTIONS if f.get(k, "system") != "system"}
 
 
-# "Menu CaramOS" (Cinnamenu on Cinnamon, Whisker on Xfce): its options picked, "system" (Như trong cài đặt) and "flat"
+# "Menu CaramOS" (Cinnamenu on Cinnamon, Whisker on Xfce): its options picked, "system" (Mặc định của máy) and "flat"
 # off leave the account's own menu settings (apply.set_menu_options, xfce.set_menu_options).
 CM_OPTIONS = ("view", "icon_size", "size", "recent", "flat")
 CM_VALUES = {"view": ("grid", "list"), "icon_size": ("small", "normal", "large"), "size": ("small", "normal", "large"),
@@ -3107,9 +3127,31 @@ XFCE_WIN11_LAUNCHER = {"place": "center", "view": "grid", "columns": 6, "groups"
                        "power-buttons": True}
 
 
+# The Windows 11 Start's pinned apps, winstart.js's PINS in its order (tests/test_xfce.py keeps them the same), each
+# with the apps Xfce has instead after a bar: caramos-launcher (launcher-5) pins the first one it has, as winstart.js
+# skips those Cinnamon does not have.
+WIN11_PINS = (
+    "firefox.desktop", "nemo.desktop|thunar.desktop", "caramos-app-center.desktop",
+    "cinnamon-settings.desktop|xfce-settings-manager.desktop", "xviewer.desktop|org.xfce.ristretto.desktop",
+    "io.github.celluloid_player.Celluloid.desktop|celluloid.desktop|parole.desktop",
+    "org.x.editor.desktop|org.xfce.mousepad.desktop", "org.gnome.Calculator.desktop|galculator.desktop",
+    "org.gnome.Calendar.desktop", "sticky.desktop",
+    "org.gnome.Screenshot.desktop|org.xfce.screenshooter.desktop|xfce4-screenshooter.desktop",
+    "org.gnome.Terminal.desktop|xfce4-terminal.desktop",
+    "caramos-windows-transfer.desktop", "caramos-update-center.desktop", "org.x.Warpinator.desktop",
+    "simple-scan.desktop", "xreader.desktop", "caramos-help.desktop",
+)
+
+
 def win11_xfce(sel):
-    """{caramos-launcher property: value} for "Start kiểu Windows 11" on Xfce with launcher-3; {} otherwise."""
-    if sel["start-menu"]["use"] != "win11" or "launcher-3" not in plugin_features():
+    """{caramos-launcher property: value} for "Start kiểu Windows 11" on Xfce: with launcher-5 the plugin's own Windows
+    11 Start (layout=win11), winstart.js's menu with its pins and its options not at their default (winstart_options);
+    with launcher-3 only, the launcher's grid (XFCE_WIN11_LAUNCHER); {} otherwise."""
+    if sel["start-menu"]["use"] != "win11":
+        return {}
+    if "launcher-5" in plugin_features():
+        return {"layout": "win11", "pins": ",".join(WIN11_PINS), **winstart_options(sel)}
+    if "launcher-3" not in plugin_features():
         return {}
     return dict(XFCE_WIN11_LAUNCHER)
 
@@ -3171,6 +3213,19 @@ def hot_corner_look(sel):
 LOCK_DATE = {"vi": "%A, %-d tháng %-m", "en": "%A, %B %-e"}
 
 
+def lock_time_format(c):
+    """The lock screen clock's hours "Như đồng hồ trên thanh": the bar's 12 or 24 hours, with its seconds or not."""
+    twelve = str(c.get("hours", "24")) == "12"
+    return ("%-I:%M" if twelve else "%H:%M") + (":%S" if c.get("seconds") else "") + (" %p" if twelve else "")
+
+
+def lock_screen_greeter(sel):
+    """Xfce: the login screen's (slick-greeter's) part of Đồng hồ's lock screen options, for greeter.differs and the
+    root helper (engine.py system greeter). light-locker locks with it, so it is the lock screen there."""
+    import greeter
+    return greeter.wanted(sel["clock"], lock_time_format(sel["clock"]))
+
+
 def lock_screen_look(sel):
     """Cinnamon's lock screen (cinnamon-screensaver), from Đồng hồ: {"lock": {gsettings key: value as gsettings prints
     it}} for what is picked; the account's own stays for the rest (apply.follow_setting). "bar": the bar clock's hours
@@ -3182,10 +3237,8 @@ def lock_screen_look(sel):
     if pick == "hide":
         keys["show-clock"] = "false"
     elif pick == "bar":
-        time = "%-I:%M" if str(c.get("hours", "24")) == "12" else "%H:%M"
-        time += (":%S" if c.get("seconds") else "") + (" %p" if str(c.get("hours", "24")) == "12" else "")
         keys.update({"show-clock": "true", "use-custom-format": "true",
-                     "time-format": GLib.Variant("s", time).print_(False),
+                     "time-format": GLib.Variant("s", lock_time_format(c)).print_(False),
                      "date-format": GLib.Variant("s", LOCK_DATE[words.TIME_LANG]).print_(False)})
     if pick != "hide" and c.get("lock_still"):
         keys["floating-widgets"] = "false"
@@ -3274,7 +3327,7 @@ def wm_buttons(w):
 
 
 def cursor_size(sel):
-    """The pointer size the look sets, or None: "Như trong cài đặt Chuột" leaves the size the account has (Chuột in
+    """The pointer size the look sets, or None: "Mặc định của máy" leaves the size the account has (Chuột in
     Cài đặt writes the same key), so a look never undoes a bigger pointer someone needs."""
     size = sel["cursor"].get("size", "mouse")
     return int(size) if str(size).isdigit() else None
@@ -3918,6 +3971,10 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
                if launcher_options(sel) or launcher2_options(mods, sel, variant) or launchpad_xfce(sel, None)
                or xfce_menu_launcher(sel) else {}),
             **({"start-label": start_label(sel)} if start_label(sel) and "launcher-2" in plugin_features() else {}),
+            # "Khế động": caramos-launcher turns its star fruit as the Cinnamon extension does (start-spin-1); with
+            # "Như CaramOS" its own logo is CaramOS's star fruit, which turns on Cinnamon too
+            **({"start-spin": True} if (sb["icon"] == "caramos" or start_logo(mods, sel, variant)[1])
+               and "start-spin-1" in plugin_features() else {}),
             # "Nút Start: Ẩn": caramos-launcher without its button (start-hidden-1); Whisker keeps its own
             **({"start-hidden": True} if sel["start-button"].get("button") == "hidden"
                and "start-hidden-1" in plugin_features() else {}),
@@ -4367,7 +4424,7 @@ def current_fonts():
 
 
 def own_value(kind):
-    """What "Như trong cài đặt" keeps, said by name (owner 19/12): kind "font-family", "font-size", "mono-family" or
+    """What "Mặc định của máy" keeps, said by name (owner 19/12): kind "font-family", "font-size", "mono-family" or
     "title-family" (the window titles' font, "Như CaramOS") of
     the account's own font, the one a look's pick replaced while one is on (apply.follow_font's mark), else the
     settings' now. "" when it cannot tell."""
@@ -4761,11 +4818,17 @@ def apply_xfce(look, orig, gtk_text):
     except OSError:  # no xfconf-query
         icons_before = None
     try:
-        apply.user_gtk(gtk_text)
+        changed = apply.user_gtk(gtk_text)
     except SystemExit:
         xfce.apply(look, orig)
         raise
+    # A look that keeps the panels (CaramOS to CaramOS tối, Chế độ tối) does not start the panel again: the one running
+    # keeps the old gtk.css (GTK 3 reads it once) and the Control Center the other mode's colours.
+    before = xfce.panel_pid() if changed and xfce.live() else None
     xfce.apply(look, orig)
+    if before is not None and xfce.panel_pid() == before:
+        xfce.stop_panel()
+        xfce.start_panel()
     # Flameshot reads its tray icon when it starts (apply.TRAY_APPS)
     apply.tray_apps_again(icons_before or "", look.get("icons") or icons_before or "")
 
@@ -4825,13 +4888,13 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
                 xfce_look(mods, shown, variant, orig,
                           compose_xfce(mods, shown, variant, labels, pins or xfce_own_pins(orig)), pins))
         if not restore and look.get("icons"):
-            apply.mac_app_tiles(look["icons"])
+            apply.drop_mac_app_tiles(look["icons"])
             apply.mac_solid_tray()
             apply.round_app_icons()
             look["icons"] = xfce_tray_icons(mods, shown, look["icons"])
     elif not restore:
         look = build_look(mods, shown, variant, orig, pins)
-        apply.mac_app_tiles(look.get("icons") or "")
+        apply.drop_mac_app_tiles(look.get("icons") or "")
         apply.mac_solid_tray()
         apply.round_app_icons()
         spin = look.pop("spin")  # the Start logo turns on hover: the extension reads SPIN
@@ -4928,8 +4991,8 @@ def refresh():
     try:
         lost = apply.refresh_copies()
         extension_files()
-        for theme in apply.MAC_SETS:  # CaramOS's apps added since, or an update before the tiles were made
-            apply.mac_app_tiles(theme)
+        for theme in apply.MAC_SETS:  # the grey tiles of 18-20/12 go (apply.drop_mac_app_tiles)
+            apply.drop_mac_app_tiles(theme)
         apply.mac_solid_tray()
         apply.round_app_icons()  # an app's icon updated since
         try:
@@ -5112,8 +5175,9 @@ def system_command(argv):
     if sub == "login":
         system_login()
         return
-    if sub not in ("set", "clear", "boot", "sets") or (sub == "boot" and argv[1:] not in (["khe"], ["still"])):
-        sys.exit("engine.py system set [--lock] | clear | boot khe|still | sets | login")
+    if sub not in ("set", "clear", "boot", "sets", "greeter") or \
+            (sub == "boot" and argv[1:] not in (["khe"], ["still"])) or (sub == "greeter" and argv[1:]):
+        sys.exit("engine.py system set [--lock] | clear | boot khe|still | sets | greeter | login")
     if os.geteuid() != 0:
         print(tr("Cần quyền quản trị."), file=sys.stderr)
         sys.exit(NOT_ROOT)
@@ -5129,6 +5193,14 @@ def system_command(argv):
         return
     if sub == "clear":
         system_clear()
+        return
+    if sub == "greeter":  # Xfce's lock screen options, on stdin (greeter.request)
+        import greeter
+        try:
+            greeter.apply(greeter.check(sys.stdin.buffer.read(4097)))
+        except greeter.Invalid as e:
+            print(f"greeter: {e}", file=sys.stderr)
+            sys.exit(BAD_LOOK)
         return
     try:
         dropped = system_set(sys.stdin.buffer.read(LOOK_JSON_MAX + 1), "--lock" in argv[1:])

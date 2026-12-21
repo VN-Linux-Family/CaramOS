@@ -248,9 +248,19 @@
 
 #caramos-cc-indicator:hover > box,
 #caramos-cc-indicator:active > box,
+#caramos-cc-indicator:checked > box,
 #clock-button:hover label,
 #clock-button:checked label {
   background-color: @TRAY_HOVER@;
+}
+
+/* Open (its popup, the calendar): the patch inside only, as Cinnamon lights its applet while the menu is open; the base
+   theme's button:checked painted the bar's whole height round it (21/12, the Windows look). */
+#caramos-cc-indicator:checked,
+#clock-button:checked {
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
 }
 
 #caramos-cc-indicator image,

@@ -87,16 +87,20 @@ class CustomizePackagingTests(unittest.TestCase):
         preset = engine.load_preset("caramos-dark")
         wanted = download.wanted_by_part(mods, engine.resolve(mods, preset["modules"], preset["variant"]))
         keys = sorted({k for ks in wanted.values() for k in ks})
-        self.assertEqual(["themes/caramos-dark", "themes/caramos-light"], keys)
+        # Since caramos-looks #341 (21/12) the CaramOS look uses the Windows look's cursors.
+        self.assertEqual(["icons/caramos-fluent-cursors", "themes/caramos-dark", "themes/caramos-light"], keys)
         install = (ROOT / "debian/install").read_text(encoding="utf-8")
+        parts = {"themes": ("index.theme", "gtk-3.0/gtk.css", "gtk-4.0/gtk.css", "cinnamon/cinnamon.css",
+                            "xfwm4/themerc", "metacity-1/metacity-theme-2.xml", "CREDITS"),
+                 "icons": ("index.theme", "cursors/left_ptr")}
         for key in keys:
             with self.subTest(set=key):
+                kind = key.split("/", 1)[0]
                 folder = ROOT / "usr/share" / key
-                self.assertIn(f"usr/share/{key} usr/share/themes/\n", install)
+                self.assertIn(f"usr/share/{key} usr/share/{kind}/\n", install)
                 self.assertEqual(download.PACKAGED, (folder / download.MARK).read_text(encoding="utf-8").strip())
-                for part in ("index.theme", "gtk-3.0/gtk.css", "gtk-4.0/gtk.css", "cinnamon/cinnamon.css",
-                             "xfwm4/themerc", "metacity-1/metacity-theme-2.xml", "CREDITS"):
-                    self.assertTrue((folder / part).is_file(), part)
+                for part in parts[kind]:
+                    self.assertTrue((folder / part).exists(), part)
         self.assertEqual(download.SYSTEM_FOLDERS["themes"], Path("/usr/share/themes"))
         sync = (ROOT / "tools/sync-customize.sh").read_text(encoding="utf-8")
         self.assertIn('engine.load_preset("caramos-dark")', sync)

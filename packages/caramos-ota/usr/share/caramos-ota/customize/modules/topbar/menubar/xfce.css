@@ -51,9 +51,22 @@
    (engine.XFCE_APPNAME), the colour the bar's. The plugin bolds the name itself ("bold"), but the theme's panel labels
    may be bold already: the weight is written here too. */
 #caramos-appname label {
-  margin: 0 6px;
+  margin: 0;
   color: @fg@;
   font-weight: @{ 'bold' if bold else 'normal' }@;
+}
+
+/* The name is a patch as Cinnamon's applet (.panel-top .applet-box): 8 px either side of it, 9 px off the screen's
+   edge when it starts the bar (.panelLeft's 8 and the patch's 1), 1 px after Start's, lit when pointed at. The plugin
+   gives its box :hover (xfce4-caramos-plugin an_patch_follow_pointer; before, nothing lit: QA 21/12). */
+#caramos-appname {
+  margin: @{ max(1, (height - icon - 6) // 2) + (gap if style != 'islands' else 0) }@px 1px @{ max(1, (height - icon - 6) // 2) + (gap if style != 'islands' else 0) }@px @{ 1 if HAS_START else 9 }@px;
+  padding: 0 8px;
+  border-radius: 6px;
+}
+
+#caramos-appname:hover {
+  background-color: @{ rgba(fg, 0.1) }@;
 }
 /*@if max_titleless@*/
 
@@ -155,6 +168,7 @@
 
 #caramos-cc-indicator:hover > box,
 #caramos-cc-indicator:active > box,
+#caramos-cc-indicator:checked > box,
 #clock-button:hover label,
 #clock-button:checked label {
   background-color: @{ rgba(fg, 0.1) }@;

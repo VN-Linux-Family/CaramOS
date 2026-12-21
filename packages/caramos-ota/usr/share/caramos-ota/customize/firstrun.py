@@ -107,25 +107,30 @@ def is_dark():
     return "prefer-dark" in out
 
 
-class Chooser(Adw.ApplicationWindow):
-    def __init__(self, app):
-        width, height, pic_width, pic_height = chooser_size(screens())
-        super().__init__(application=app, title=tr("CaramOS Looks"), default_width=width, default_height=height)
-        OPEN_MARK.write_text(str(os.getpid()), encoding="utf-8")
+class ChooserPage(Gtk.Box):
+    """The chooser itself: the cards, Sáng and Tối, the status line and the work of putting a look on the screen. The
+    Chooser window below shows it alone; CaramOS's first-login welcome (caramos-ota, 1.6.0) shows it as its second
+    step, after Driver Check. Its owner asks it to finish (a change under way ends first) and then to forget the marks;
+    the owner keeps the pid file of $XDG_RUNTIME_DIR/caramos-look-first-run."""
+
+    def __init__(self, on_change=None, pic_size=None):
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=8, valign=Gtk.Align.CENTER,
+                         margin_start=32, margin_end=32, margin_bottom=24)
+        pic_width, pic_height = pic_size or chooser_size(screens())[2:]
         on, pick, picked_half = first_pick()
         half = on_screen_half(is_dark())
         self.on_screen = (on, half)
         self.want = (pick, picked_half or half)
         self.busy = False
         self.closing = False
+        self.on_change = on_change or (lambda: None)
+        self.done_cb = None
 
-        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, valign=Gtk.Align.CENTER,
-                       margin_start=32, margin_end=32, margin_bottom=24)
-        page.append(Gtk.Image(file=str(HERE / "start" / "khe-color.svg"), pixel_size=56))
+        self.append(Gtk.Image(file=str(HERE / "start" / "khe-color.svg"), pixel_size=56))
         invite = engine.invited()  # an update's invitation to the new look: the look on screen stays until a pick
-        page.append(Gtk.Label(label=tr("CaramOS có giao diện mới") if invite else tr("Bạn quen dùng máy nào?"),
+        self.append(Gtk.Label(label=tr("CaramOS có giao diện mới") if invite else tr("Bạn quen dùng máy nào?"),
                               css_classes=["title-1"], margin_top=8))
-        page.append(Gtk.Label(label=tr("Bấm CaramOS để thử, hoặc giữ kiểu đang dùng. Lúc nào cũng đổi lại được trong "
+        self.append(Gtk.Label(label=tr("Bấm CaramOS để thử, hoặc giữ kiểu đang dùng. Lúc nào cũng đổi lại được trong "
                                        "CaramOS Looks.") if invite else
                               tr("Chọn một kiểu, máy đổi ngay. Lúc nào cũng đổi lại được trong CaramOS Looks."),
                               css_classes=["dim-label"], wrap=True, justify=Gtk.Justification.CENTER))
@@ -151,7 +156,7 @@ class Chooser(Adw.ApplicationWindow):
             card.connect("clicked", lambda _b, f=family: self._choose(family=f))
             row.append(card)
             self.cards[family] = card
-        page.append(row)
+        self.append(row)
         halves = Gtk.Box(css_classes=["linked"], halign=Gtk.Align.CENTER, margin_top=14)
         self.light = Gtk.ToggleButton(label=tr("Sáng"), width_request=96)
         self.dark = Gtk.ToggleButton(label=tr("Tối"), width_request=96, group=self.light)
@@ -159,35 +164,29 @@ class Chooser(Adw.ApplicationWindow):
         self.light.connect("toggled", self._on_half)
         halves.append(self.light)
         halves.append(self.dark)
-        page.append(halves)
+        self.append(halves)
         status = Gtk.Box(spacing=8, halign=Gtk.Align.CENTER, margin_top=10, height_request=24)
         self.spinner = Gtk.Spinner()
         self.status = Gtk.Label(wrap=True, justify=Gtk.Justification.CENTER, max_width_chars=70)
         status.append(self.spinner)
         status.append(self.status)
-        page.append(status)
+        self.append(status)
         self.closing_note = Gtk.Label(label=tr("Cửa sổ tự đóng khi đổi xong."), css_classes=["dim-label", "caption"],
                                       visible=False)
-        page.append(self.closing_note)
-
-        bottom = Gtk.Box(spacing=8, halign=Gtk.Align.END, margin_end=24, margin_bottom=20)
-        self.later = Gtk.Button(label=tr("Để sau"))
-        self.later.connect("clicked", lambda _b: self.close())
-        self.done = Gtk.Button(label=tr("Xong"), css_classes=["suggested-action"], width_request=96)
-        self.done.connect("clicked", lambda _b: self.close())
-        bottom.append(self.later)
-        bottom.append(self.done)
-        view = Adw.ToolbarView(content=page)
-        view.add_top_bar(Adw.HeaderBar(show_title=False, css_classes=["flat"]))
-        view.add_bottom_bar(bottom)
-        self.set_content(view)
-        self.connect("close-request", self._on_close)
+        self.append(self.closing_note)
         self._show()
-        if self.want != self.on_screen:
+
+    @property
+    def untouched(self):
+        """Nothing picked besides what is on the screen (the Chooser shows Để sau then)."""
+        return self.want == self.on_screen
+
+    def start(self):
+        """Once on the screen: a new account's picked CaramOS look goes on the desktop."""
+        if not self.untouched:
             GLib.idle_add(self._first)
 
     def _first(self):
-        """A new account: the picked CaramOS look on the screen once the window is up."""
         if not self.busy and not self.closing:
             self._run()
         return GLib.SOURCE_REMOVE
@@ -201,7 +200,7 @@ class Chooser(Adw.ApplicationWindow):
                                  [card.label + tr(" (đang chọn)") if f == family else card.label])
             pic = PREVIEWS / f"{f}-{half}.jpg"
             card.picture.set_filename(str(pic) if pic.is_file() else None)
-        self.later.set_visible(self.want == self.on_screen)
+        self.on_change()
 
     def _on_half(self, button):
         self._choose(half="light" if button.get_active() else "dark")
@@ -218,7 +217,7 @@ class Chooser(Adw.ApplicationWindow):
         """Put the look chosen on the screen, in a thread; the last choice made meanwhile follows."""
         if self.want == self.on_screen:
             if self.closing:
-                self._finish()
+                self._finished()
             return
         family, half = want = self.want
         name = next(n for f, n, _l in LOOKS if f == family)
@@ -227,6 +226,7 @@ class Chooser(Adw.ApplicationWindow):
         self.busy_status = (tr("Đang đổi sang {name}…").format(name=name) if family.startswith("caramos") else
                             tr("Đang đổi sang kiểu {name}…").format(name=name))
         self.status.set_label(self.busy_status)
+        self.on_change()
 
         def work():
             code, err = 0, ""
@@ -283,12 +283,10 @@ class Chooser(Adw.ApplicationWindow):
             else:
                 self.status.set_label("")
             if partial and self.closing and want == self.want:
-                self.closing = False
-                self._lock(False)
+                self._stop_closing()
         else:
-            if self.closing:  # what went wrong stays on screen; Xong or Để sau close the window then
-                self.closing = False
-                self._lock(False)
+            if self.closing:  # what went wrong stays on screen; the owner's buttons close it then
+                self._stop_closing()
             if code == engine.DOWNLOAD_FAILED:
                 self.status.set_label(tr("Kiểu này cần tải bộ biểu tượng và theme, mà máy chưa vào được mạng. Lúc có "
                                          "mạng, mở CaramOS Looks để chọn lại."))
@@ -301,27 +299,85 @@ class Chooser(Adw.ApplicationWindow):
         self._run()
         return False
 
+    def finish(self, done):
+        """The owner is leaving the chooser (Xong, Tiếp theo, closing the window): call done now, or, while a look is
+        being put on the screen (a download of its icons and theme can take minutes), once it is there. Meanwhile
+        nothing more can be picked and a line says the window closes by itself."""
+        if not self.busy:
+            done()
+            return
+        self.done_cb = done
+        self.closing = True
+        self.lock(True)
+
+    def _stop_closing(self):
+        """A change that ended with something to read (offline, failed): the window stays, the owner's buttons work."""
+        self.closing = False
+        self.done_cb = None
+        self.lock(False)
+
+    def _finished(self):
+        done, self.done_cb, self.closing = self.done_cb, None, False
+        self.lock(False)
+        if done:
+            done()
+
+    def lock(self, on):
+        for widget in (*self.cards.values(), self.light, self.dark):
+            widget.set_sensitive(not on)
+        self.closing_note.set_visible(on)
+        self.on_change()
+
+    def forget(self):
+        """The chooser is done: no more at the next login."""
+        engine.FIRST_RUN.unlink(missing_ok=True)
+        engine.FIRST_LOOK.unlink(missing_ok=True)
+
+
+class Chooser(Adw.ApplicationWindow):
+    """Today's window: the page with Để sau and Xong."""
+
+    def __init__(self, app):
+        width, height, pic_width, pic_height = chooser_size(screens())
+        super().__init__(application=app, title=tr("CaramOS Looks"), default_width=width, default_height=height)
+        OPEN_MARK.write_text(str(os.getpid()), encoding="utf-8")
+        bottom = Gtk.Box(spacing=8, halign=Gtk.Align.END, margin_end=24, margin_bottom=20)
+        self.later = Gtk.Button(label=tr("Để sau"))
+        self.later.connect("clicked", lambda _b: self.close())
+        self.done = Gtk.Button(label=tr("Xong"), css_classes=["suggested-action"], width_request=96)
+        self.done.connect("clicked", lambda _b: self.close())
+        bottom.append(self.later)
+        bottom.append(self.done)
+        self.page = ChooserPage(on_change=self._changed, pic_size=(pic_width, pic_height))
+        view = Adw.ToolbarView(content=self.page)
+        view.add_top_bar(Adw.HeaderBar(show_title=False, css_classes=["flat"]))
+        view.add_bottom_bar(bottom)
+        self.set_content(view)
+        self.connect("close-request", self._on_close)
+        self._changed()
+        self.page.start()
+
+    def _changed(self):
+        page = getattr(self, "page", None)
+        if page is None:
+            return
+        self.later.set_visible(page.untouched)
+        for widget in (self.later, self.done):
+            widget.set_sensitive(not page.closing)
+
     def _on_close(self, _win):
         """Xong, Để sau and the window's close button: the chooser is done. Still changing: finish that first, with
-        the window on screen (a download of the look's icons and theme can take minutes), and close it then."""
-        if self.busy:
-            self.closing = True
-            self._lock(True)
+        the window on screen, and close it then."""
+        if self.page.busy:
+            self.page.finish(self._finish)
             return True
         self._forget()
         return False
-
-    def _lock(self, on):
-        """While the window waits to close: nothing more to pick, and a line that says it closes by itself."""
-        for widget in (*self.cards.values(), self.light, self.dark, self.later, self.done):
-            widget.set_sensitive(not on)
-        self.closing_note.set_visible(on)
 
     def _finish(self):
         self._forget()
         self.destroy()
 
     def _forget(self):
-        engine.FIRST_RUN.unlink(missing_ok=True)
-        engine.FIRST_LOOK.unlink(missing_ok=True)
+        self.page.forget()
         OPEN_MARK.unlink(missing_ok=True)

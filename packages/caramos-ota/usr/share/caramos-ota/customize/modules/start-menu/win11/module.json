@@ -54,7 +54,7 @@
       "default": 3,
       "min": 1,
       "max": 3,
-      "xfce": false
+      "xfce": "launcher-5"
     },
     {
       "key": "recommended",
@@ -64,7 +64,7 @@
         "en": "\"Recommended\""
       },
       "default": "6",
-      "xfce": false,
+      "xfce": "launcher-5",
       "choices": [
         {
           "value": "6",
@@ -126,8 +126,7 @@
             "en": "List"
           }
         }
-      ],
-      "xfce": false
+      ]
     },
     {
       "key": "columns",
@@ -138,8 +137,7 @@
       },
       "default": 5,
       "min": 1,
-      "max": 9,
-      "xfce": false
+      "max": 9
     },
     {
       "key": "icon_size",
@@ -193,8 +191,7 @@
         "32",
         "48",
         "64"
-      ],
-      "xfce": false
+      ]
     },
     {
       "key": "size",
@@ -233,8 +230,7 @@
             "en": "Large"
           }
         }
-      ],
-      "xfce": false
+      ]
     },
     {
       "key": "recent",
@@ -272,8 +268,7 @@
             false
           ]
         }
-      ],
-      "xfce": false
+      ]
     },
     {
       "key": "transparency",
@@ -285,8 +280,7 @@
       "default": 0,
       "min": 0,
       "max": 40,
-      "unit": "%",
-      "xfce": false
+      "unit": "%"
     },
     {
       "key": "flat",
@@ -296,8 +290,7 @@
         "en": "No groups, every app by name"
       },
       "default": false,
-      "advanced": true,
-      "xfce": false
+      "advanced": true
     }
   ],
   "cannot": [
@@ -308,5 +301,8 @@
     "recent",
     "transparency",
     "flat"
-  ]
+  ],
+  "xfce": {
+    "css": "xfce.css"
+  }
 }

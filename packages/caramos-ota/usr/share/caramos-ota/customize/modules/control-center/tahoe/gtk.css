@@ -1,6 +1,6 @@
-/* Xfce (docs/system-design.md, X15): the plugin's card, no glass modules; in the colours and the 12 px corners of the
-   macOS look's menus on Cinnamon (the theme's menu.svg: #f5f5f5, dark #323232), so the calendar, a page of this card,
-   is Cinnamon's calendar. */
+/* Xfce: the plugin's card (plugin 2.19 and older, no Tahoe layout), in the colours and the 12 px corners of the macOS
+   look's menus on Cinnamon (the theme's menu.svg: #f5f5f5, dark #323232), so the calendar, a page of this card, is
+   Cinnamon's calendar. */
 .caramos-cc-card,
 .dark .caramos-cc-card {
 /*@if VARIANT == 'dark'@*/
@@ -10,4 +10,217 @@
 /*@end@*/
   border: 1px solid @MENULINE@;
   border-radius: 12px;
+}
+
+/* The plugin's Tahoe layout (2.20.0, "cc-tahoe": .caramos-cc-tahoe on the popup): the glass blocks of the Cinnamon
+   applet's copy (look/cc-tahoe/tahoe.css.in, same sizes and colours, tools/build.py TAHOE), floating over the desktop.
+   GTK 3 draws the glass itself: the tint as a gradient, the bright rim as inset shadows; Cinnamon's St draws the same
+   from glass.py's pictures. Colours in the rules, not @define-color: the desktop's own rules (apply.desktop_css) stay
+   the same in light and dark. The shadows are smaller than Cinnamon's 14 px: the window cuts what goes past its edge. */
+/* No card: the blocks float. Apple leaves a few pixels below the menu bar and at the screen's edge. */
+.caramos-cc-tahoe .caramos-cc-card,
+.caramos-cc-tahoe.dark .caramos-cc-card {
+  background-color: transparent;
+  background-image: none;
+  border: none;
+  box-shadow: none;
+  border-radius: 0;
+  padding: 6px 8px 8px 8px;
+  color: @{ '#ffffff' if VARIANT == 'dark' else '#1d1d1f' }@;
+}
+
+/* Without xfwm4's compositor the window cannot be see-through (the plugin marks it .caramos-cc-solid and cuts it to
+   the card's corners): the blocks stand on a card of the macOS look's menus instead of black. */
+.caramos-cc-tahoe.caramos-cc-solid .caramos-cc-card,
+.caramos-cc-tahoe.caramos-cc-solid.dark .caramos-cc-card {
+/*@if VARIANT == 'dark'@*/
+  background-color: #323232;
+/*@else@*/
+  background-color: #f5f5f5;
+/*@end@*/
+  border-radius: 22px;
+}
+
+/* The glass: the layers of the Cinnamon copy's pictures (look/cc-tahoe/glass.py), top first: the glow at the bottom,
+   the white tint, in dark the grey under it; a hover adds 0.08 to the tint, as there. The edge as glass.py's, in inset
+   shadows (GTK draws the last one on top): its "lens" 3.75 px in, light at the top and shaded at the bottom, the rim
+   dim on the sides, then the rim's bright top and bottom (measured 21/12 against Cinnamon, within 4 px of colour on
+   the top and sides, 9 on the bottom). */
+/* Toggles: glass capsules, 64 px high, a 34 px round badge inside. The capsule is the tile's box (.caramos-cc-tile-badge:
+   the badge, then the button of a simple tile or the main part of a split one); the parts inside draw no plate. */
+.caramos-cc-tahoe .caramos-cc-tile-badge,
+.caramos-cc-tahoe .caramos-cc-tile-badge.caramos-cc-tile-active {
+  min-height: 62px;  /* 64 with the border, Cinnamon's capsule (its border is a picture that takes no room) */
+  padding: 0;
+  border: 1px solid @{ 'rgba(0, 0, 0, 0.30)' if VARIANT == 'dark' else 'rgba(0, 0, 0, 0.07)' }@;
+  border-radius: 32px;
+  background-color: transparent;
+  background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0) 55%, rgba(255, 255, 255, @{ '0.08' if VARIANT == 'dark' else '0.18' }@)),
+                    linear-gradient(to bottom, rgba(255, 255, 255, @{ '0.15' if VARIANT == 'dark' else '0.62' }@), rgba(255, 255, 255, @{ '0.07' if VARIANT == 'dark' else '0.44' }@))@{ ', linear-gradient(rgba(18, 20, 19, 0.34), rgba(18, 20, 19, 0.34))' if VARIANT == 'dark' else '' }@;
+  box-shadow: @{ 'inset 0 3.75px rgba(255, 255, 255, 0.16), inset 0 -3.75px rgba(0, 0, 0, 0.12), inset 2px 0 rgba(255, 255, 255, 0.075), inset -2px 0 rgba(255, 255, 255, 0.075), inset 0 1.5px rgba(255, 255, 255, 0.68), inset 0 -1.5px rgba(255, 255, 255, 0.45), 0 2px 6px rgba(0, 0, 0, 0.28)' if VARIANT == 'dark' else 'inset 0 3.75px rgba(255, 255, 255, 0.45), inset 0 -3.75px rgba(0, 0, 0, 0.07), inset 2px 0 rgba(255, 255, 255, 0.19), inset -2px 0 rgba(255, 255, 255, 0.19), inset 0 1.5px #ffffff, inset 0 -1.5px rgba(255, 255, 255, 0.85), 0 2px 6px rgba(0, 0, 0, 0.10)' }@;
+  color: @{ '#ffffff' if VARIANT == 'dark' else '#1d1d1f' }@;
+}
+.caramos-cc-tahoe .caramos-cc-tile-badge:hover {
+  background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0) 55%, rgba(255, 255, 255, @{ '0.08' if VARIANT == 'dark' else '0.18' }@)),
+                    linear-gradient(to bottom, rgba(255, 255, 255, @{ '0.23' if VARIANT == 'dark' else '0.70' }@), rgba(255, 255, 255, @{ '0.15' if VARIANT == 'dark' else '0.52' }@))@{ ', linear-gradient(rgba(18, 20, 19, 0.34), rgba(18, 20, 19, 0.34))' if VARIANT == 'dark' else '' }@;
+}
+.caramos-cc-tahoe .caramos-cc-tile-badge .caramos-cc-simple-tile,
+.caramos-cc-tahoe .caramos-cc-tile-badge .caramos-cc-simple-tile.caramos-cc-tile-active,
+.caramos-cc-tahoe .caramos-cc-tile-badge .caramos-cc-split-main,
+.caramos-cc-tahoe .caramos-cc-tile-badge.caramos-cc-tile-active .caramos-cc-split-main {
+  min-height: 62px;
+  padding: 0 12px 0 0;
+  border: none;
+  border-radius: 0 31px 31px 0;
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+}
+.caramos-cc-tahoe .caramos-cc-tile-badge .caramos-cc-simple-tile:hover,
+.caramos-cc-tahoe .caramos-cc-tile-badge .caramos-cc-split-main:hover {
+  background-color: @{ 'rgba(255, 255, 255, 0.07)' if VARIANT == 'dark' else 'rgba(0, 0, 0, 0.04)' }@;
+}
+/* The badge: a glass circle when off; on, blue with a white glyph on light glass, white with a blue glyph on dark. */
+.caramos-cc-tahoe .caramos-cc-tile-toggle {
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  margin: 0 10px 0 13px;  /* the badge 14 px from the capsule's edge, the border's 1 px included, as on Cinnamon */
+  border: none;
+  border-radius: 18px;
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+}
+.caramos-cc-tahoe .caramos-cc-tile-icon-slot {
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0;
+  margin: 0;
+  border-radius: 18px;
+  background-clip: border-box;  /* the ground under the rim too, as St draws it: the blue badge is 36 px, not 34 */
+  border: 1px solid @{ 'rgba(255, 255, 255, 0.20)' if VARIANT == 'dark' else 'rgba(255, 255, 255, 0.70)' }@;
+  background-color: @{ 'rgba(255, 255, 255, 0.16)' if VARIANT == 'dark' else 'rgba(0, 0, 0, 0.06)' }@;
+}
+.caramos-cc-tahoe .caramos-cc-tile-toggle:hover .caramos-cc-tile-icon-slot { background-color: @{ 'rgba(255, 255, 255, 0.26)' if VARIANT == 'dark' else 'rgba(0, 0, 0, 0.11)' }@; }
+.caramos-cc-tahoe .caramos-cc-tile-on .caramos-cc-tile-icon-slot,
+.caramos-cc-tahoe .caramos-cc-tile-on .caramos-cc-tile-toggle:hover .caramos-cc-tile-icon-slot {
+  background-color: @{ '#ffffff' if VARIANT == 'dark' else '#0088ff' }@;
+  border-color: @{ 'rgba(255, 255, 255, 0.9)' if VARIANT == 'dark' else 'rgba(0, 0, 0, 0.04)' }@;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.16);
+}
+/* A plugin without cc-icons-1 draws the icons at 16 and 15 px, scaled to Cinnamon's 18 and 22 here. */
+/*@if not CC_ICONS@*/
+.caramos-cc-tahoe .caramos-cc-tile-icon { -gtk-icon-transform: scale(1.125); }
+.caramos-cc-tahoe .caramos-cc-round-icon { -gtk-icon-transform: scale(1.4667); }
+/*@end@*/
+.caramos-cc-tahoe .caramos-cc-tile-icon,
+.caramos-cc-tahoe .caramos-cc-tile-active .caramos-cc-tile-icon { color: @{ '#ffffff' if VARIANT == 'dark' else '#1d1d1f' }@; }
+.caramos-cc-tahoe .caramos-cc-tile-on .caramos-cc-tile-icon { color: @{ '#0088ff' if VARIANT == 'dark' else '#ffffff' }@; }
+.caramos-cc-tahoe .caramos-cc-tile-title,
+.caramos-cc-tahoe .caramos-cc-tile-active .caramos-cc-tile-title {
+  font-weight: 600;
+  font-size: 1em;
+  color: @{ '#ffffff' if VARIANT == 'dark' else '#1d1d1f' }@;
+}
+.caramos-cc-tahoe .caramos-cc-tile-subtitle,
+.caramos-cc-tahoe .caramos-cc-tile-active .caramos-cc-tile-subtitle {
+  font-size: 0.86em;
+  color: @{ 'rgba(255, 255, 255, 0.68)' if VARIANT == 'dark' else 'rgba(29, 29, 31, 0.62)' }@;
+}
+
+/* Sliders: one glass module each, its name on top, a thin track with no knob, icons at both ends. */
+.caramos-cc-tahoe .caramos-cc-module {
+  padding: 11px 13px 12px 15px;  /* Cinnamon's 12 14 13 16, less the border's 1 px: 78 px high, 384 wide */
+  border: 1px solid @{ 'rgba(0, 0, 0, 0.30)' if VARIANT == 'dark' else 'rgba(0, 0, 0, 0.07)' }@;
+  border-radius: 22px;
+  background-color: transparent;
+  background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0) 55%, rgba(255, 255, 255, @{ '0.08' if VARIANT == 'dark' else '0.18' }@)),
+                    linear-gradient(to bottom, rgba(255, 255, 255, @{ '0.15' if VARIANT == 'dark' else '0.62' }@), rgba(255, 255, 255, @{ '0.07' if VARIANT == 'dark' else '0.44' }@))@{ ', linear-gradient(rgba(18, 20, 19, 0.34), rgba(18, 20, 19, 0.34))' if VARIANT == 'dark' else '' }@;
+  box-shadow: @{ 'inset 0 3.75px rgba(255, 255, 255, 0.16), inset 0 -3.75px rgba(0, 0, 0, 0.12), inset 2px 0 rgba(255, 255, 255, 0.075), inset -2px 0 rgba(255, 255, 255, 0.075), inset 0 1.5px rgba(255, 255, 255, 0.68), inset 0 -1.5px rgba(255, 255, 255, 0.45), 0 2px 6px rgba(0, 0, 0, 0.28)' if VARIANT == 'dark' else 'inset 0 3.75px rgba(255, 255, 255, 0.45), inset 0 -3.75px rgba(0, 0, 0, 0.07), inset 2px 0 rgba(255, 255, 255, 0.19), inset -2px 0 rgba(255, 255, 255, 0.19), inset 0 1.5px #ffffff, inset 0 -1.5px rgba(255, 255, 255, 0.85), 0 2px 6px rgba(0, 0, 0, 0.10)' }@;
+}
+.caramos-cc-tahoe .caramos-cc-module-title {
+  font-weight: 600;
+  color: @{ '#ffffff' if VARIANT == 'dark' else '#1d1d1f' }@;
+}
+.caramos-cc-tahoe .caramos-cc-module .caramos-cc-slider-row { padding: 0; min-height: 28px; }  /* the plugin's is 40 */
+/* The track 28 px high as Cinnamon's row (the theme's scale was 40); its ink from 4 px after the icon's gap to 5 px
+   before the end icon's, as St draws the slider item (2 px padding, then the rounded end). */
+.caramos-cc-tahoe .caramos-cc-module scale {
+  min-height: 0;
+  padding: 12px 3px 12px 4px;
+  margin: 0;
+}
+.caramos-cc-tahoe .caramos-cc-module .caramos-cc-slider-end-icon { margin: 0 1px; }  /* in an 18 px box, as Cinnamon's */
+.caramos-cc-tahoe .caramos-cc-module .caramos-cc-slider-icon-button,
+.caramos-cc-tahoe .caramos-cc-module .caramos-cc-slider-icon-button:hover {
+  padding: 0;
+  background-color: transparent;
+}
+.caramos-cc-tahoe .caramos-cc-module .caramos-cc-slider-icon,
+.caramos-cc-tahoe .caramos-cc-module .caramos-cc-slider-end-icon { color: @{ '#ffffff' if VARIANT == 'dark' else '#1d1d1f' }@; }
+.caramos-cc-tahoe .caramos-cc-module scale trough {
+  min-height: 4px;
+  border: none;
+  border-radius: 2px;
+  background-color: @{ 'rgba(255, 255, 255, 0.22)' if VARIANT == 'dark' else 'rgba(0, 0, 0, 0.13)' }@;
+}
+.caramos-cc-tahoe .caramos-cc-module scale highlight {
+  min-height: 4px;
+  border: none;
+  border-radius: 2px;
+  background-color: @{ '#ffffff' if VARIANT == 'dark' else 'rgba(29, 29, 31, 0.82)' }@;
+}
+.caramos-cc-tahoe .caramos-cc-module scale slider {
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  border: none;
+  background-color: transparent;
+  box-shadow: none;
+}
+.caramos-cc-tahoe .caramos-cc-module .caramos-cc-audio-disclosure {
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  border-radius: 14px;
+  background-color: @{ 'rgba(255, 255, 255, 0.16)' if VARIANT == 'dark' else 'rgba(0, 0, 0, 0.06)' }@;
+}
+.caramos-cc-tahoe .caramos-cc-module .caramos-cc-audio-disclosure:hover { background-color: @{ 'rgba(255, 255, 255, 0.26)' if VARIANT == 'dark' else 'rgba(0, 0, 0, 0.11)' }@; }
+/* The arrow in the text's colour, as Cinnamon's (tahoe.css.in, FG), not the plugin's grey. */
+.caramos-cc-tahoe .caramos-cc-module .caramos-cc-audio-disclosure .caramos-cc-arrow-icon { color: @{ '#ffffff' if VARIANT == 'dark' else '#1d1d1f' }@; }
+
+/* The round buttons go last, as Tahoe's row of round controls. */
+.caramos-cc-tahoe .caramos-cc-header { margin-top: 12px; }  /* 24 px above the round buttons, as on Cinnamon */
+.caramos-cc-tahoe .caramos-cc-round-button,
+.caramos-cc-tahoe .caramos-cc-round-button:focus {
+  min-width: 62px;  /* 64 with the border, as Cinnamon's circle */
+  min-height: 62px;
+  padding: 0;
+  border: 1px solid @{ 'rgba(0, 0, 0, 0.30)' if VARIANT == 'dark' else 'rgba(0, 0, 0, 0.07)' }@;
+  border-radius: 32px;
+  background-color: transparent;
+  background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0) 55%, rgba(255, 255, 255, @{ '0.08' if VARIANT == 'dark' else '0.18' }@)),
+                    linear-gradient(to bottom, rgba(255, 255, 255, @{ '0.15' if VARIANT == 'dark' else '0.62' }@), rgba(255, 255, 255, @{ '0.07' if VARIANT == 'dark' else '0.44' }@))@{ ', linear-gradient(rgba(18, 20, 19, 0.34), rgba(18, 20, 19, 0.34))' if VARIANT == 'dark' else '' }@;
+  box-shadow: @{ 'inset 0 3.75px rgba(255, 255, 255, 0.16), inset 0 -3.75px rgba(0, 0, 0, 0.12), inset 2px 0 rgba(255, 255, 255, 0.075), inset -2px 0 rgba(255, 255, 255, 0.075), inset 0 1.5px rgba(255, 255, 255, 0.68), inset 0 -1.5px rgba(255, 255, 255, 0.45), 0 2px 6px rgba(0, 0, 0, 0.28)' if VARIANT == 'dark' else 'inset 0 3.75px rgba(255, 255, 255, 0.45), inset 0 -3.75px rgba(0, 0, 0, 0.07), inset 2px 0 rgba(255, 255, 255, 0.19), inset -2px 0 rgba(255, 255, 255, 0.19), inset 0 1.5px #ffffff, inset 0 -1.5px rgba(255, 255, 255, 0.85), 0 2px 6px rgba(0, 0, 0, 0.10)' }@;
+}
+.caramos-cc-tahoe .caramos-cc-round-button:hover {
+  background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0) 55%, rgba(255, 255, 255, @{ '0.08' if VARIANT == 'dark' else '0.18' }@)),
+                    linear-gradient(to bottom, rgba(255, 255, 255, @{ '0.23' if VARIANT == 'dark' else '0.70' }@), rgba(255, 255, 255, @{ '0.15' if VARIANT == 'dark' else '0.52' }@))@{ ', linear-gradient(rgba(18, 20, 19, 0.34), rgba(18, 20, 19, 0.34))' if VARIANT == 'dark' else '' }@;
+}
+.caramos-cc-tahoe .caramos-cc-round-icon {
+  color: @{ '#ffffff' if VARIANT == 'dark' else '#1d1d1f' }@;
+}
+
+/* Lists and dialogs opened from the modules: the same glass, nearly opaque so long lists stay readable. */
+.caramos-cc-tahoe .caramos-cc-inline-card {
+/*@if VARIANT == 'dark'@*/
+  background-color: rgba(40, 40, 42, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+/*@else@*/
+  background-color: rgba(248, 248, 250, 0.96);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+/*@end@*/
+  border-radius: 22px;
+  padding: 12px 14px;
 }

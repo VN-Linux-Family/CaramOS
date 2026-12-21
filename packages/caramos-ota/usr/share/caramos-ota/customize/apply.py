@@ -333,7 +333,7 @@ def with_font(name, family=None, size=None, base=None):
 def follow_font(pick, now, write, mark_file=None):
     """The interface font for the look's pick ("Phông chữ", "Cỡ chữ"; {"family", "size"} or None). A pick changes the
     font the account had before the first one (FONT_MARK keeps it): a family picked alone keeps that size. No pick
-    ("Như trong cài đặt") puts it back, unless the font was changed by hand since (Cài đặt > Phông chữ), when it is
+    ("Mặc định của máy") puts it back, unless the font was changed by hand since (Cài đặt > Phông chữ), when it is
     the account's own and stays. now: the font name now (None when unset); write(name), None to unset it."""
     mark_file = mark_file or FONT_MARK
     try:
@@ -545,7 +545,7 @@ def set_desktop(look):
 
 
 # "Tệp" (Cách xem, Cỡ biểu tượng, Thanh bên, Đường dẫn): Nemo's setting for each pick, on both desktops; "system"
-# (Như trong cài đặt) leaves the account's own. Nemo's zoom levels by view: list rows are smaller than icons.
+# (Mặc định của máy) leaves the account's own. Nemo's zoom levels by view: list rows are smaller than icons.
 FILES_NEMO = (
     ("view", "org.nemo.preferences", "default-folder-viewer",
      {"icon": "icon-view", "list": "list-view", "compact": "compact-view"}),
@@ -931,6 +931,8 @@ def start_copy(start, launchpad, winstart=False, launcher=False):
         copy_in(HERE / "menugroups.js", d / "menugroups.js")
         # Their search: the classic Start Menu's (caramos-ota's start_menu_search), with the App Center's apps.
         copy_in(HERE / "caramosSearch.js", d / "caramosSearch.js")
+        # and the files of the home folder (owner 20/12)
+        copy_in(HERE / "homesearch.js", d / "homesearch.js")
     schema_file.write_text(json.dumps(schema, indent=4, ensure_ascii=False))
     return True
 
@@ -1938,21 +1940,11 @@ def tray_icon_theme(theme, lotus):
 
 
 HICOLOR = pathlib.Path("/usr/share/icons/hicolor")
-# The MacTahoe sets (light, dark): CaramOS's own apps they lack get a macOS tile (mac_app_tiles).
 FLUENT_SETS = ("caramos-fluent", "caramos-fluent-dark")  # the Windows look's icon sets (Fluent)
-MAC_SETS = {"caramos-mactahoe-light": ("#ffffff", "#ececef", "#000000"),
-            "caramos-mactahoe-dark": ("#3a3a3c", "#2c2c2e", "#ffffff")}
-MAC_TILE = """<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="64" height="64">
-<!-- CaramOS Looks: a macOS tile for an app the set lacks (apply.mac_app_tiles) -->
-<defs><linearGradient id="t" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{top}"/>\
-<stop offset="1" stop-color="{bottom}"/></linearGradient>
-<filter id="s" x="-.1" y="-.1" width="1.2" height="1.2"><feGaussianBlur stdDeviation="1"/></filter></defs>
-<rect x="6" y="7" width="52" height="52" rx="12" fill="#000000" opacity=".22" filter="url(#s)"/>
-<rect x="6" y="6" width="52" height="52" rx="12" fill="url(#t)"/>
-<rect x="6.5" y="6.5" width="51" height="51" rx="11.5" fill="none" stroke="{edge}" stroke-opacity=".12"/>
-<image x="16" y="16" width="32" height="32" xlink:href="data:{mime};base64,{data}"/>
-</svg>
-"""
+# The MacTahoe sets (light, dark).
+MAC_SETS = ("caramos-mactahoe-light", "caramos-mactahoe-dark")
+# What CaramOS Looks put in them from 18/12 to 20/12: CaramOS's own apps in a grey macOS tile (MAC_TILE_MARK).
+MAC_TILE_MARK = b"CaramOS Looks: a macOS tile for an app the set lacks"
 
 
 def caramos_app_icons():
@@ -1976,33 +1968,27 @@ def icon_cache_again(folder):
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
-def mac_app_tiles(theme):
-    """Owner (18/12): the macOS dock mixed MacTahoe's icons with App Center's orange one, which MacTahoe has not. As
-    macOS Tahoe puts an icon not made for it in a rounded tile, CaramOS's own apps that a MacTahoe set of the account
-    lacks get one, light or dark as the set, with their icon inside. Made once; the set's own icons stay. The names
-    made."""
-    import base64
-    colours = MAC_SETS.get(theme)
-    folder = USER_ICONS / theme
-    tiles = folder / "apps/scalable"
-    if not colours or not tiles.is_dir():
+def drop_mac_app_tiles(theme):
+    """Owner (20/12): CaramOS's own app icons are rounded squares already, so the macOS look shows them as they are
+    ("bản chất icon của caramos gốc đã là hình vuông rồi nên ở macos vẫn cho tụi nó như bình thường"). From 18/12 to
+    20/12 each MacTahoe set of the account got, for CaramOS's apps it lacks, a grey macOS tile with the app's icon
+    smaller inside: those tiles go, so the sets fall back to CaramOS's own (hicolor, which they inherit first). The
+    set's own icons stay. The names dropped."""
+    tiles = USER_ICONS / theme / "apps/scalable"
+    if theme not in MAC_SETS or not tiles.is_dir():
         return []
-    made = []
-    for name, path in caramos_app_icons().items():
-        target = tiles / f"{name}.svg"
-        if target.exists() or (tiles / f"{name}.png").exists():
-            continue
+    dropped = []
+    for tile in sorted(tiles.glob("caramos-*.svg")):
         try:
-            data = base64.b64encode(path.read_bytes()).decode()
+            if tile.is_symlink() or MAC_TILE_MARK not in tile.read_bytes()[:400]:
+                continue
+            tile.unlink()
         except OSError:
             continue
-        mime = "image/svg+xml" if path.suffix == ".svg" else "image/png"
-        target.write_text(MAC_TILE.format(top=colours[0], bottom=colours[1], edge=colours[2], mime=mime, data=data),
-                          encoding="utf-8")
-        made.append(name)
-    if made:
-        icon_cache_again(folder)
-    return made
+        dropped.append(tile.stem)
+    if dropped:
+        icon_cache_again(USER_ICONS / theme)
+    return dropped
 
 
 # Owner (19/12): "bộ icon của mình làm luôn bộ tròn": CaramOS's own sets (Tela-circle) draw every app as a circle, so
@@ -2567,16 +2553,20 @@ def next_id_above(applets):
 
 def user_gtk(text):
     """~/.config/gtk-3.0/gtk.css: the look's (a file of ours, starting with MARK), or none for CaramOS's own look.
-    A file of the user's own stays; the same text is not written again (open apps read the file when it changes)."""
+    A file of the user's own stays; the same text is not written again. -> True when the file changed. GTK 3 reads it
+    once, when a program starts (gtksettings.c), not when it changes: engine.apply_xfce starts the panel again."""
     if text is not None:
         if USER_GTK.exists() and not USER_GTK.read_text().startswith(MARK):
             sys.exit("~/.config/gtk-3.0/gtk.css is the user's own: not touching it")
         if USER_GTK.exists() and USER_GTK.read_text() == text:
-            return  # the same: every GTK app open would read it again
+            return False
         USER_GTK.parent.mkdir(parents=True, exist_ok=True)
         USER_GTK.write_text(text)
-    elif USER_GTK.exists() and USER_GTK.read_text().startswith(MARK):
+        return True
+    if USER_GTK.exists() and USER_GTK.read_text().startswith(MARK):
         USER_GTK.unlink()
+        return True
+    return False
 
 
 USER_GTK4 = HOME / ".config/gtk-4.0/gtk.css"

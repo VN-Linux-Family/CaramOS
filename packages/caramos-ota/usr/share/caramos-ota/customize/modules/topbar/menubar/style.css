@@ -20,6 +20,13 @@
   border-radius: 0;
 }
 
+/* patch.gap: 2 px between two patches, their own 1 px margins. The theme puts 4 px between the left zone's applets:
+   Start's patch and the app name's stood 6 px apart, 2 on Xfce (QA 21/12). The theme's rule is on the id
+   (#panelLeft { spacing: 4px }): this one too. */
+.panel-top #panelLeft {
+  spacing: 0;
+}
+
 /* Every panel box carries the bar's text colour: the tray takes its icon colour from the panel it first lived in. */
 #panel,
 #panel #panelLeft,

@@ -44,7 +44,8 @@ mods = engine.load_modules()
 preset = engine.load_preset("caramos-dark")
 wanted = download.wanted_by_part(mods, engine.resolve(mods, preset["modules"], preset["variant"]))
 keys = sorted({k for ks in wanted.values() for k in ks})
-assert keys and all(k.startswith("themes/") for k in keys), keys
+# Themes, and since caramos-looks #341 (21/12) the Windows look's cursors the CaramOS look uses too.
+assert keys and all(k.split("/", 1)[0] in ("themes", "icons") for k in keys), keys
 out.mkdir(parents=True)
 for entry in packs.catalog():
     if {k.split("/", 1)[1] for k in keys} & set(entry["provides"]):
@@ -54,10 +55,11 @@ bad = packs.check(out)
 assert not bad, bad[:20]
 for k in keys:
     (out / k / download.MARK).write_text(download.PACKAGED + "\n")
+(out / "KEYS").write_text("".join(k + "\n" for k in keys))  # only these sets go in the package
 EOF
-for set in "$work"/packs/themes/caramos-*/; do
-    rsync -a --delete "$set" "$here/usr/share/themes/$(basename "$set")/"
-done
+while read -r key; do
+    rsync -a --delete "$work/packs/$key/" "$here/usr/share/$key/"
+done < "$work/packs/KEYS"
 {
     echo "repository $repo"
     echo "commit $(git -C "$work/src" rev-parse HEAD)"

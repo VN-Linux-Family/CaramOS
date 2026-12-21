@@ -150,13 +150,12 @@
         "en": "Clock on the lock screen"
       },
       "default": "system",
-      "xfce": false,
       "choices": [
         {
           "value": "system",
           "label": {
-            "vi": "Như trong cài đặt",
-            "en": "As in the settings"
+            "vi": "Mặc định của máy",
+            "en": "System default"
           }
         },
         {
@@ -208,8 +207,7 @@
       },
       "default": "",
       "max": 80,
-      "empty": true,
-      "xfce": false
+      "empty": true
     }
   ]
 }

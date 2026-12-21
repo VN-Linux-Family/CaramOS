@@ -740,6 +740,38 @@ NEMO_KEYS = (("org.nemo.window-state", "start-with-status-bar"), ("org.nemo.pref
              ("org.nemo.preferences", "show-edit-icon-toolbar"))
 
 
+# An icon pack inherits hicolor before Tela-circle (tools/packs.py INHERITS). Xfce's own packages (xfce4-pulseaudio-plugin,
+# xfce4-power-manager, xfce4-notifyd) put microphone, volume, battery and notification symbols in hicolor, Cinnamon's
+# packages do not: under a pack without its own, Cinnamon showed Tela's and Xfce theirs (the macOS look's Control
+# Center, 21/12). The account's hicolor (looked through before the system's) gets Tela's for those names.
+SYSTEM_HICOLOR = pathlib.Path("/usr/share/icons/hicolor")
+TELA = pathlib.Path("/usr/share/icons/Tela-circle-light")
+USER_HICOLOR = HOME / ".local/share/icons/hicolor"
+
+
+def status_icons_like_cinnamon(icons):
+    """Under a CaramOS pack (caramos-*): a link in the account's hicolor to Tela's symbol for each status symbol both
+    the system's hicolor and Tela draw, in the same folder; under any other set, those links go."""
+    want = {}
+    if (icons or "").startswith("caramos-"):
+        for f in SYSTEM_HICOLOR.glob("*/status/*-symbolic.*"):
+            name = f.name.rsplit(".", 1)[0]
+            tela = TELA / "symbolic" / "status" / f"{name}.svg"
+            if tela.is_file():
+                want[USER_HICOLOR / f.parent.relative_to(SYSTEM_HICOLOR) / f"{name}.svg"] = tela
+    for link in USER_HICOLOR.glob("*/status/*-symbolic.svg"):
+        if link.is_symlink() and link not in want and str(os.readlink(link)).startswith(str(TELA) + "/"):
+            link.unlink()
+    for link, tela in want.items():
+        if link.is_symlink() and os.readlink(link) == str(tela):
+            continue
+        if link.exists() and not link.is_symlink():
+            continue  # a file of the account's own
+        link.parent.mkdir(parents=True, exist_ok=True)
+        link.unlink(missing_ok=True)
+        link.symlink_to(tela)
+
+
 def apply(look, orig):
     """Write a look made by engine.xfce_look() (or caramos_look()) into the running Xfce session."""
     current = get("xsettings", "/Net/ThemeName")
@@ -756,6 +788,7 @@ def apply(look, orig):
             put("xsettings", prop, "string", look[key])
         else:
             reset("xsettings", prop)
+    status_icons_like_cinnamon(look.get("icons"))
     if look.get("cursor-size"):
         put("xsettings", "/Gtk/CursorThemeSize", "int", look["cursor-size"])
     # A theme without frames of its own gets CaramOS's of the same half: not those of the look before (macOS buttons
@@ -838,6 +871,7 @@ def apply(look, orig):
     write_clock_last(look.get("clock-last"))
     write_launcher(look.get("launcher-options"), start)
     write_start_hidden(look.get("start-hidden"), start)
+    write_start_spin(look.get("start-spin"), start)
     if write_start_label(look.get("start-label"), start) and live() and panel_running():
         stop_panel()
         start_panel()
@@ -1039,6 +1073,8 @@ LAUNCHPAD_PROPS = {"layout": "string", "pad-columns": "uint", "pad-rows": "uint"
 LAUNCHER3_PROPS = {"group-icons": "bool", "start-group": "string", "power-buttons": "bool"}
 # launcher-4's (engine.launcher2_options): the Hyprland look's square frame, written only when the plugin has launcher-4.
 LAUNCHER4_PROPS = {"frame": "string", "frame-colors": "string"}
+# launcher-5's (engine.win11_xfce): the Windows 11 Start (layout=win11), written only when the plugin has launcher-5.
+LAUNCHER5_PROPS = {"pin-rows": "uint", "recommended": "uint", "pins": "string"}
 
 
 def write_start_label(label, start):
@@ -1073,6 +1109,16 @@ def write_start_hidden(hidden, start):
         reset(PANEL, key)
 
 
+def write_start_spin(spin, start):
+    """"Khế động" (engine's start-spin, with start-spin-1): caramos-launcher's button-spin, the plugin turns the star
+    fruit on the pointer, a press and the launcher opening, as the Cinnamon extension. Whisker cannot: unset."""
+    key = f"{WHISKER}/button-spin"
+    if spin and start == LAUNCHER:
+        put(PANEL, key, "bool", True)
+    elif key in set(props(PANEL, WHISKER)):
+        reset(PANEL, key)
+
+
 def write_launcher(options, start):
     """The launcher's options (engine.launcher_options) on the Start plugin, while it is caramos-launcher with
     launcher-1: the plugin follows them while it runs. The others back to its defaults (unset)."""
@@ -1082,12 +1128,13 @@ def write_launcher(options, start):
     pad = start == LAUNCHER and "launchpad-1" in engine.plugin_features()
     on3 = start == LAUNCHER and "launcher-3" in engine.plugin_features()
     on4 = start == LAUNCHER and "launcher-4" in engine.plugin_features()
+    on5 = start == LAUNCHER and "launcher-5" in engine.plugin_features()
     have = set(props(PANEL, WHISKER))
     for key, typ in {**LAUNCHER_PROPS, **LAUNCHER2_PROPS, **LAUNCHPAD_PROPS, **LAUNCHER3_PROPS,
-                     **LAUNCHER4_PROPS}.items():
+                     **LAUNCHER4_PROPS, **LAUNCHER5_PROPS}.items():
         value = (options or {}).get(key) if (pad if key in LAUNCHPAD_PROPS else on2 if key in LAUNCHER2_PROPS
                                              else on3 if key in LAUNCHER3_PROPS else on4 if key in LAUNCHER4_PROPS
-                                             else on) else None
+                                             else on5 if key in LAUNCHER5_PROPS else on) else None
         if value is None:
             if f"{WHISKER}/{key}" in have:
                 reset(PANEL, f"{WHISKER}/{key}")
@@ -1170,6 +1217,12 @@ def write_own(panels):
 
 def panel_running():
     return subprocess.run(["pgrep", "-u", str(os.getuid()), "-x", PANEL], stdout=subprocess.DEVNULL).returncode == 0
+
+
+def panel_pid():
+    """The running xfce4-panel's process id, None when none runs: a new one after the panel started again."""
+    out = subprocess.run(["pgrep", "-u", str(os.getuid()), "-x", PANEL], capture_output=True, text=True).stdout.split()
+    return out[0] if out else None
 
 
 def stop_panel():

@@ -33,7 +33,8 @@ from words import bare, listing, megabytes, pick, tr  # noqa: E402
 
 # Words (owner 17/12, UX review): one term a thing. "Biểu tượng", never "icon", as CaramOS says it elsewhere; "khoá",
 # "xoá" (the spelling this repo uses most). A value that keeps what is there says where from, the same way in every
-# module: "Như trong cài đặt" (the system's settings: what System Settings has, "… Chuột" when it is that page);
+# module: "Mặc định của máy" (the system's settings: what System Settings has; owner 20/12, "Như trong cài đặt" was
+# not understood), with what it is when the option can tell ("Be Vietnam Pro (mặc định của máy)");
 # "Như kiểu này" (the style picked here has its own: its frame, its tray order); "Như CaramOS", "Như Windows", "Như
 # macOS" only for a way of its own named after them. The sidebar names a part by its module (or the value that names
 # it, when the module's name is only the part's), " (đã chỉnh)" after it when it is not as the look has it.
@@ -137,11 +138,19 @@ CSS = b"""
 .swatch .pick-mark { padding: 1px; }
 .part-row .dim-label { font-size: 0.9em; }
 .machine-row { margin-top: 12px; }
+/* A closed fold inside an open one (the taskbar page: "Advanced" in "Whole bar", in each block): libadwaita turns
+   the arrows of every row under an open fold up and green (row.expander:checked image.expander-row-arrow), so a
+   closed one looked open and did not seem to close again (owner 20/12). Its arrow down and grey, as a closed fold's. */
+row.expander:checked row.expander:not(:checked) image.expander-row-arrow:dir(ltr) {
+  -gtk-icon-transform: rotate(0.5turn); opacity: 0.55; }
+row.expander:checked row.expander:not(:checked) image.expander-row-arrow:dir(rtl) {
+  -gtk-icon-transform: rotate(-0.5turn); opacity: 0.55; }
+row.expander:checked row.expander:not(:checked) image.expander-row-arrow:not(:disabled) { color: inherit; }
 """
 
 
 def own_in_use(o, value):
-    """What a choice that keeps the account's own setting ("Như trong cài đặt"; the option's "own_choice", "Như
+    """What a choice that keeps the account's own setting ("Mặc định của máy"; the option's "own_choice", "Như
     CaramOS" for the window titles) is, said by name when the option tells (its "own": engine.own_value):
     "Be Vietnam Pro", "10"; "" for any other choice (owner 19/12)."""
     if not o.get("own") or value != o.get("own_choice", "system"):
@@ -149,13 +158,51 @@ def own_in_use(o, value):
     return engine.own_value(o["own"])
 
 
-def in_use_words(o, value):
-    """The row's line under its title for own_in_use: "Đang dùng Be Vietnam Pro", "Đang dùng cỡ 10"; "" for none."""
-    name = own_in_use(o, value)
+def whole_words_factory():
+    """The drop-down's chosen words, whole: Adw.ComboRow's own cut "Be Vietnam Pro (mặc định của máy)" to "Be Vietnam
+    Pro (mặc địn…" (owner 20/12)."""
+    f = Gtk.SignalListItemFactory()
+    f.connect("setup", lambda _f, item: item.set_child(Gtk.Label(xalign=0)))
+    f.connect("bind", lambda _f, item: item.get_child().set_label(item.get_item().get_string()))
+    return f
+
+
+def choice_list_factory():
+    """The drop-down's list with whole_words_factory: each choice's words and a check mark at the chosen one, as
+    Adw.ComboRow's own list has."""
+    f = Gtk.SignalListItemFactory()
+
+    def mark(item, _param=None):
+        item.get_child().get_last_child().set_opacity(1 if item.get_selected() else 0)
+
+    def setup(_f, item):
+        box = Gtk.Box(spacing=6)
+        box.append(Gtk.Label(xalign=0, hexpand=True))
+        box.append(Gtk.Image(icon_name="object-select-symbolic"))
+        item.set_child(box)
+        item.connect("notify::selected", mark)
+
+    def bind(_f, item):
+        item.get_child().get_first_child().set_label(item.get_item().get_string())
+        mark(item)
+    f.connect("setup", setup)
+    f.connect("bind", bind)
+    return f
+
+
+def choice_words(o, c):
+    """A choice's words in the drop-down. The one that keeps the account's own setting says what that is when the
+    option tells (owner 20/12: "Như trong cài đặt", and "Đang dùng Be Vietnam Pro" under it, said nothing to anyone):
+    "Be Vietnam Pro (mặc định của máy)", "Cỡ 10 (mặc định của máy)", "Như CaramOS (Be Vietnam Pro Medium)"."""
+    said = pick(c["label"])
+    name = own_in_use(o, c["value"])
     if not name:
-        return ""
-    return tr("Đang dùng cỡ {name}").format(name=name) if o["own"].endswith("size") else \
-        tr("Đang dùng {name}").format(name=name)
+        return said
+    if o["own"].endswith("size"):
+        name = tr("Cỡ {name}").format(name=name)
+    if c["value"] == "system":
+        return tr("{name} (mặc định của máy)").format(name=name)
+    return f"{said} ({name})"
 
 
 def pick_flow(flow, tiles, on_pick):
@@ -1628,18 +1675,18 @@ class Window(Adw.ApplicationWindow):
             row.connect("notify::active", toggled)
             return row
         if t == "choice":
-            labels = [pick(c["label"]) for c in o["choices"]]
+            labels = [choice_words(o, c) for c in o["choices"]]
             values = [c["value"] for c in o["choices"]]
             # a value under its name of before ("was": the clock's "date-lunar" is "Ngày" with "Ngày âm lịch" on)
             value = next((c["value"] for c in o["choices"] if value in c.get("was", ())), value)
-            row = Adw.ComboRow(title=title, subtitle=in_use_words(o, value) or about, **plain,
+            row = Adw.ComboRow(title=title, subtitle=about, **plain,
                                model=Gtk.StringList.new(labels))
+            row.set_factory(whole_words_factory())
+            row.set_list_factory(choice_list_factory())
             row.set_selected(values.index(value) if value in values else 0)
 
             def picked(r, _p):
                 new = values[r.get_selected()]
-                if o.get("own"):  # "Như trong cài đặt" says which font under the option's name
-                    r.set_subtitle(in_use_words(o, new) or about)
                 self._set(slot, o["key"], new)
             row.connect("notify::selected", picked)
             return row
@@ -2137,6 +2184,8 @@ class Window(Adw.ApplicationWindow):
                     self._ask_keep()
                 elif not self.dirty:
                     self._applied_toast()
+                if XFCE:  # the lock screen is the login screen there: its part needs an admin (greeter.py)
+                    GLib.idle_add(self._greeter_after_apply)
             if self.dirty and code == 0:
                 self._schedule_auto()
             self._sync_buttons()
@@ -2146,6 +2195,55 @@ class Window(Adw.ApplicationWindow):
         # Xfce: a look that moves the bars restarts xfce4-panel (design 7.12): say so before it happens.
         status = tr("Đang áp dụng… Thanh tác vụ sẽ chớp một lần.") if XFCE and big else tr("Đang áp dụng…")
         self._run_engine(["apply"], json.dumps(data, ensure_ascii=False), status, done)
+
+    def _screen_size(self):
+        """(width, height) of the screen this window is on: the message is drawn for it (greeter.layout)."""
+        display = self.get_display()
+        surface = self.get_surface()
+        mon = display.get_monitor_at_surface(surface) if surface else None
+        if mon is None:
+            mons = display.get_monitors()
+            mon = mons.get_item(0) if mons.get_n_items() else None
+        if mon is None:
+            return None
+        g = mon.get_geometry()
+        return g.width * mon.get_scale_factor(), g.height * mon.get_scale_factor()
+
+    def _greeter_after_apply(self):
+        """Xfce: Đồng hồ's lock screen options are slick-greeter's, for every account (owner, 21/12). Asked once per
+        change: the admin password, then engine.py system greeter through pkexec. Nothing asked when the login screen
+        has them already, nor again for the same picks after Hủy."""
+        import greeter
+        size = self._screen_size()
+        want = engine.lock_screen_greeter(self._sel())
+        if size is None or self.applying or self.keep_timer or not greeter.differs(want, size):  # Giữ asks it then
+            return False
+        ask = (want, tuple(size))
+        if ask == getattr(self, "greeter_declined", None):
+            return False
+
+        def done(code, err):
+            if code == 0:
+                self.greeter_declined = None
+                title = tr("Đã đổi màn khoá. Lời nhắn hiện cả ở màn đăng nhập.") if want["message"] else \
+                    tr("Đã đổi màn khoá.")
+                self.toasts.add_toast(Adw.Toast(title=title, timeout=6))
+            elif code in PKEXEC_CANCELLED:
+                self.greeter_declined = ask
+                toast = Adw.Toast(title=tr("Màn khoá chưa đổi: cần mật khẩu quản trị"), button_label=tr("Thử lại"),
+                                  timeout=8)
+                toast.connect("button-clicked", lambda _t: self._greeter_retry())
+                self.toasts.add_toast(toast)
+            else:
+                self._failed(tr("Không đổi được màn khoá"), err)
+
+        self._run_engine([], greeter.request(want, size), tr("Đang đổi màn khoá…"), done,
+                         command=system_command("greeter"))
+        return False
+
+    def _greeter_retry(self):
+        self.greeter_declined = None
+        self._greeter_after_apply()
 
     def _applied_toast(self):
         """Owner (17/12), UX review: "Đã áp dụng" went in a second with nothing to press. It stays a few seconds with
@@ -2644,6 +2742,8 @@ class Window(Adw.ApplicationWindow):
                 self._reload_state()
                 if toast:
                     self.toasts.add_toast(Adw.Toast(title=toast))
+                if XFCE and then is None:
+                    GLib.idle_add(self._greeter_after_apply)
             elif code != engine.NOTHING_TO_UNDO:
                 self._failed(tr("Không quay lại được"), _err)
             if then:
@@ -2677,6 +2777,8 @@ class Window(Adw.ApplicationWindow):
         self._stop_asking()
         engine.PENDING.unlink(missing_ok=True)
         self.toasts.add_toast(Adw.Toast(title=tr("Đã giữ giao diện này")))
+        if XFCE:
+            GLib.idle_add(self._greeter_after_apply)
         self._schedule_auto()  # what was changed while asked
 
     def _go_back(self):

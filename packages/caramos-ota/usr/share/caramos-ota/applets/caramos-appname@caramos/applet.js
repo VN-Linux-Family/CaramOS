@@ -82,12 +82,13 @@ class AppNameApplet extends Applet.TextApplet {
 
     _update() {
         const w = global.display.focus_window;
-        let name = "";
-        if (w) {
+        // The desktop's, or no window at all (after logging in nothing is focused, where xfwm4 makes the desktop the
+        // active window): "Màn hình nền", as the Xfce plugin (docs/xfce-plugin-spec-appname.md).
+        let name = tr('Màn hình nền', 'Desktop');
+        if (w && w.get_window_type() !== Meta.WindowType.DESKTOP) {
             const app = this._tracker.get_window_app(w);
-            name = app ? app.get_name() : "";
-            if (w.get_window_type() === Meta.WindowType.DESKTOP || !name)
-                name = tr('Màn hình nền', 'Desktop');
+            if (app && app.get_name())
+                name = app.get_name();
         }
         this._follow(w && w.get_window_type() === Meta.WindowType.NORMAL ? w : null);
         this._showButtons();

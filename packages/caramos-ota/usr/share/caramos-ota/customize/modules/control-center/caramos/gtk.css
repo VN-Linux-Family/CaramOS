@@ -1,7 +1,8 @@
-/* Xfce: the plugin's card as Cinnamon-Delight's menus, which draw this look's Control Center and calendar on Cinnamon
-   (the Unity look): lilac, 93 % (dark 94 %), a 1 px edge, 12 px round. */
-.caramos-cc-card,
-.dark .caramos-cc-card {
+/* Xfce: the calendar's card as Cinnamon-Delight's menus, which draw this look's calendar on Cinnamon (the Unity look):
+   lilac, 93 % (dark 94 %), a 1 px edge, 12 px round. The Control Center keeps the plugin's grey card, 28 px round: the
+   Cinnamon applet's stylesheet draws its own over the theme's menu (measured 21/12). */
+.caramos-cc-card.caramos-cc-calendar,
+.dark .caramos-cc-card.caramos-cc-calendar {
 /*@if VARIANT == 'dark'@*/
   background-color: rgba(52, 42, 48, 0.94);
   border: 1px solid #261d23;
@@ -11,3 +12,10 @@
 /*@end@*/
   border-radius: 12px;
 }
+/*@if OWN_THEME@*/
+/* The track in Cinnamon-Delight's colour, as Cinnamon draws it: the plugin knows the theme by its name, and the look's
+   theme on Xfce is a layer over it (caramos-look-a or -b). */
+.caramos-cc-card scale trough {
+  background-color: #a39394;
+}
+/*@end@*/

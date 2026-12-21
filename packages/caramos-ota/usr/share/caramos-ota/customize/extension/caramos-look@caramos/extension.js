@@ -59,6 +59,8 @@ const ACTIVE = GLib.build_filenamev([DIR, 'active.json']);
 const CARAMOS_LOGO = '/usr/share/pixmaps/caramos-logo.png';  // engine.CARAMOS_LOGO
 const START = 'Cinnamenu@json';
 const SPIN_MS = 300;
+// "Chuyển động" in CaramOS Looks (motion.py): the user's choice, "off" for Tắt.
+const MOTION = GLib.build_filenamev([DIR, 'motion.json']);
 const SUMMARY = GLib.build_filenamev([DIR, 'notify-summary']);  // engine.NOTIFY_SUMMARY
 const NOTIFICATIONS = 'notifications@cinnamon.org';
 const SUMMARY_GAP = 8;  // px between the card and the bar, and the screen's edge
@@ -215,18 +217,32 @@ function spins(icon) {
     return g instanceof Gio.FileIcon && g.get_file().get_path() === CARAMOS_LOGO;
 }
 
+// The user picked "Tắt" for Chuyển động. Not Cinnamon's own switch (Main.animations_enabled): Cinnamon turns that off
+// whenever the CPU draws the desktop, and "Tự động" picks Tắt there too, so the star fruit never turned on such a
+// machine (owner 20/12, a VM). Its turn is the Start button's mark, 300 ms on a 22 px icon.
+function motionOff() {
+    try {
+        return JSON.parse(readText(MOTION) || '{}').choice === 'off';
+    } catch (e) {
+        return false;
+    }
+}
+
 function spin(applet) {
     const icon = applet._applet_icon;
-    if (!icon || icon._caramosSpin || !Main.animations_enabled || !spins(icon)) return;
+    if (!icon || icon._caramosSpin || motionOff() || !spins(icon)) return;
     icon._caramosSpin = true;
     icon.set_pivot_point(0.5, 0.5);
     const done = () => {
         icon.rotation_angle_z = 0;
         icon._caramosSpin = false;
     };
-    icon.ease({rotation_angle_z: 72, duration: SPIN_MS, mode: Clutter.AnimationMode.EASE_OUT_CUBIC});
+    // animationRequired: Cinnamon's ease() makes every other animation 0 ms while its animations are off.
+    icon.ease({rotation_angle_z: 72, duration: SPIN_MS, mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
+        animationRequired: true});
     icon.ease({scale_x: 1.08, scale_y: 1.08, duration: SPIN_MS / 2, mode: Clutter.AnimationMode.EASE_OUT_QUAD,
-        onComplete: () => icon.ease({scale_x: 1, scale_y: 1, duration: SPIN_MS / 2,
+        animationRequired: true,
+        onComplete: () => icon.ease({scale_x: 1, scale_y: 1, duration: SPIN_MS / 2, animationRequired: true,
             mode: Clutter.AnimationMode.EASE_IN_QUAD, onComplete: done, onStopped: done})});
 }
 
@@ -760,6 +776,84 @@ function tipDisable() {
     tipShow = null;
 }
 
+// No icons on the desktop (Nemo's desktop-layout false::false, the Hyprland look): Nemo keeps an empty see-through
+// desktop window. Muffin 6.6 gets no damage of it, so each paint sets a 200 ms timeout that invalidates it again
+// (meta-shaped-texture.c, texture_is_idle_and_not_mipmapped): the screen is painted 5 times a second, 60-70 % of a
+// CPU at rest without a graphics driver (VM 20/12). Its actor gets opacity 0 meanwhile: Clutter skips it, the screen
+// is the same and the right-click still reaches Nemo. Not hidden: hidden from login, the right-click shows no menu.
+const NEMO_DESKTOP = 'org.nemo.desktop';
+let blank = null;  // {settings, layoutId, createdId, idle}
+
+function blankActors() {
+    return global.get_window_actors().filter(a => {
+        const w = a.get_meta_window();
+        return w && w.get_window_type() === Meta.WindowType.DESKTOP && w.get_wm_class() === 'Nemo-desktop';
+    });
+}
+
+function blankCheck() {
+    if (!blank) return GLib.SOURCE_REMOVE;
+    blank.idle = 0;
+    const empty = blank.settings.get_string('desktop-layout') === 'false::false';
+    for (const actor of blankActors()) actor.opacity = empty ? 0 : 255;
+    return GLib.SOURCE_REMOVE;
+}
+
+function blankLater() {
+    // Nemo makes its new window after the setting changes; Muffin makes the actor after the window
+    if (blank && !blank.idle) blank.idle = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 500, blankCheck);
+}
+
+function blankEnable() {
+    const source = Gio.SettingsSchemaSource.get_default();
+    if (blank || !source || !source.lookup(NEMO_DESKTOP, true)) return;
+    const settings = new Gio.Settings({schema_id: NEMO_DESKTOP});
+    blank = {settings, idle: 0};
+    blank.layoutId = settings.connect('changed::desktop-layout', blankLater);
+    blank.createdId = global.display.connect('window-created', (d, w) => {
+        if (w.get_window_type() === Meta.WindowType.DESKTOP) blankLater();
+    });
+    blankCheck();
+}
+
+function blankDisable() {
+    if (!blank) return;
+    if (blank.idle) GLib.source_remove(blank.idle);
+    blank.settings.disconnect(blank.layoutId);
+    global.display.disconnect(blank.createdId);
+    blank = null;
+    for (const actor of blankActors()) actor.opacity = 255;
+}
+
+// The same loop on a tray icon that never changes (flameshot's, VM 21/12): at some places on the bar the stage's
+// projection draws it 15.9999 px wide, Muffin takes that as scaled and wants mipmaps. Tray icons, like every
+// override-redirect window (menus, tooltips), are only drawn at their own size: their textures make none.
+let noMipId = 0;
+
+function noMip(actor, on = false) {
+    const texture = actor && actor.get_texture && actor.get_texture();
+    if (texture) texture.set_create_mipmaps(on);
+}
+
+function noMipWindow(w) {
+    if (!w.is_override_redirect()) return;
+    if (w.get_compositor_private()) noMip(w.get_compositor_private());
+    else GLib.idle_add(GLib.PRIORITY_DEFAULT, () => { noMip(w.get_compositor_private()); return GLib.SOURCE_REMOVE; });
+}
+
+function noMipEnable() {
+    if (noMipId) return;
+    noMipId = global.display.connect('window-created', (d, w) => noMipWindow(w));
+    global.get_window_actors().forEach(a => noMipWindow(a.get_meta_window()));
+}
+
+function noMipDisable() {
+    if (!noMipId) return;
+    global.display.disconnect(noMipId);
+    noMipId = 0;
+    global.get_window_actors().forEach(a => { if (a.get_meta_window().is_override_redirect()) noMip(a, true); });
+}
+
 function enable() {
     GLib.mkdir_with_parents(DIR, 0o755);
     monitor = Gio.File.new_for_path(SOURCE).monitor_file(Gio.FileMonitorFlags.NONE, null);
@@ -789,9 +883,13 @@ function enable() {
     bareEnable();
     sweepEnable();
     tipEnable();
+    blankEnable();
+    noMipEnable();
 }
 
 function disable() {
+    noMipDisable();
+    blankDisable();
     trayUncap();
     sweepDisable();
     tipDisable();

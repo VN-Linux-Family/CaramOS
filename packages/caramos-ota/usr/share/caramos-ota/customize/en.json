@@ -301,6 +301,12 @@
   "Đã đặt lại {part}": "{part} reset",
   "Xem lỗi": "Show the error",
   "Chỉ dùng khi bật {name}": "Only with {name} on",
-  "Đang dùng {name}": "In use: {name}",
-  "Đang dùng cỡ {name}": "In use: size {name}"
+  "Cỡ {name}": "Size {name}",
+  "{name} (mặc định của máy)": "{name} (system default)",
+ "Đã đổi màn khoá. Lời nhắn hiện cả ở màn đăng nhập.": "Lock screen changed. The message shows on the login screen too.",
+ "Đã đổi màn khoá.": "Lock screen changed.",
+ "Màn khoá chưa đổi: cần mật khẩu quản trị": "Lock screen not changed: the administrator password is needed",
+ "Không đổi được màn khoá": "Could not change the lock screen",
+ "Đang đổi màn khoá…": "Changing the lock screen…",
+ "Thử lại": "Try again"
 }

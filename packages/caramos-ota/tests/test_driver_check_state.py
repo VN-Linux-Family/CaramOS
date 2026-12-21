@@ -132,6 +132,16 @@ class StateFileTests(unittest.TestCase):
             path.write_text('{"first_check_done": "yes", "seen": "x"}', encoding="utf-8")
             self.assertEqual(user_state.UserState(), user_state.load(path))
 
+    def test_record_saves_first_check(self) -> None:
+        """CaramOS's welcome saves the first check the way the autostart does, so the autostart stays quiet."""
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "caramos-driver-check/state.json"
+            snapshot = mock.Mock(devices=(mock.Mock(key="pci:14e4:43a0"),))
+            state = user_state.record(report(WIFI), snapshot, path)
+            self.assertEqual(state, user_state.load(path))
+            self.assertTrue(state.first_check_done)
+            self.assertEqual({WIFI.key}, state.seen)
+
     def test_state_lives_in_the_config_directory(self) -> None:
         self.assertEqual(Path("/c/caramos-driver-check/state.json"),
                          user_state.state_path({"XDG_CONFIG_HOME": "/c", "HOME": "/h"}))

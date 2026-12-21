@@ -1,5 +1,8 @@
 """Main window: scan, results, driver installs and help requests (HelpPages) in one stack of pages.
 
+The pages live in CheckPane, a box: MainWindow shows it alone; CaramOS's first-login welcome (caramos_ota.welcome)
+shows it as its step 1, embedded: no close button on the results, and asking for help opens this app instead.
+
 While the computer is offline because of a missing network driver, the window watches the connection
 and checks again once the user plugged in a cable or a phone. It also checks again quietly when it gets
 the focus back, e.g. after Driver Manager installed a driver.
@@ -9,7 +12,7 @@ from __future__ import annotations
 
 import threading
 from time import monotonic
-from typing import Any
+from typing import Any, Callable
 
 from datetime import datetime
 from pathlib import Path
@@ -31,16 +34,21 @@ POLL_SECONDS = 3
 FOCUS_RECHECK_SECONDS = 3
 
 
-class MainWindow(HelpPages, Adw.ApplicationWindow):
-    def __init__(self, application: Adw.Application, scanner) -> None:
-        super().__init__(application=application, title=_("Driver Check"), default_width=1000, default_height=780)
-        self.set_size_request(360, 480)
+class CheckPane(HelpPages, Gtk.Box):
+    def __init__(self, scanner, *, embedded: bool = False,
+                 on_first_analysis: Callable[[Report, Any], None] | None = None,
+                 on_busy_changed: Callable[[], None] | None = None) -> None:
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, vexpand=True)
+        self.embedded = embedded
+        self.on_first_analysis = on_first_analysis
+        self.on_busy_changed = on_busy_changed or (lambda: None)
+        self.first_analysis_told = False
         self.scanner = scanner
         self.report: Report | None = None
         self.snapshot = None             # the hardware of the last check, for a saved report
         self.pending: Report | None = None
         self.scanning = False
-        self.busy = False            # a driver install, a hardware report or a help request is running
+        self._busy = False           # a driver install, a hardware report or a help request is running
         self.came_online = False
         self.last_scan = 0.0
         self.poll_id: int | None = None
@@ -55,14 +63,24 @@ class MainWindow(HelpPages, Adw.ApplicationWindow):
                                         "computer.") % demo, revealed=True)
             banner.add_css_class("demo-banner")
             content.append(banner)
-            self.set_title(_("Driver Check (demo)"))
         content.append(self.stack)
-        self.toasts = Adw.ToastOverlay(child=content)
-        self.set_content(self.toasts)
-        self.connect("close-request", self._on_close_request)
-        self.connect("notify::is-active", self._on_active)
-        Gio.NetworkMonitor.get_default().connect("network-changed", self._on_network_changed)
+        self.toasts = Adw.ToastOverlay(child=content, vexpand=True)
+        self.append(self.toasts)
+        self.network_id = Gio.NetworkMonitor.get_default().connect("network-changed", self._on_network_changed)
         self.start_scan()
+
+    @property
+    def busy(self) -> bool:
+        return self._busy
+
+    @busy.setter
+    def busy(self, value: bool) -> None:
+        self._busy = value
+        self.on_busy_changed()
+
+    def window(self) -> Gtk.Window | None:
+        root = self.get_root()
+        return root if isinstance(root, Gtk.Window) else None
 
     def _set_page(self, name: str, widget: Gtk.Widget) -> None:
         old = self.stack.get_child_by_name(name)
@@ -87,11 +105,19 @@ class MainWindow(HelpPages, Adw.ApplicationWindow):
             snapshot = self.scanner.snapshot()
             self.snapshot = snapshot
             basic = self.scanner.analyze(snapshot, ())
+            GLib.idle_add(self._first_analysis, basic, snapshot)
             GLib.idle_add(lambda: (view.reveal(basic, lambda: self._scan_finished()), False)[1])
             full = self.scanner.analyze(snapshot, self.scanner.proposals(snapshot))
             GLib.idle_add(self._proposals_ready, view, full)
 
         threading.Thread(target=work, daemon=True).start()
+
+    def _first_analysis(self, report: Report, snapshot) -> bool:
+        """The quick analysis (without driver proposals) is in: the welcome saves Driver Check's state then."""
+        if not self.first_analysis_told and self.on_first_analysis is not None:
+            self.first_analysis_told = True
+            self.on_first_analysis(report, snapshot)
+        return False
 
     def _proposals_ready(self, view: ScanView, report: Report) -> bool:
         self.pending = report
@@ -132,7 +158,7 @@ class MainWindow(HelpPages, Adw.ApplicationWindow):
         self.report = report
         view = ResultsView(report, came_online=self.came_online, on_action=self._on_action,
                            on_install_all=self.install, on_report=lambda: self.show_help("driver"),
-                           on_recheck=self.start_scan, on_close=self.close,
+                           on_recheck=self.start_scan, on_close=None if self.embedded else self._close_window,
                            on_canon_network=self.add_canon_network_printer, on_save=self.save_report)
         self._set_page("results", view)
         if report.needs_connection and self.poll_id is None:
@@ -151,7 +177,8 @@ class MainWindow(HelpPages, Adw.ApplicationWindow):
             GLib.timeout_add_seconds(2, lambda: (self.quiet_rescan(), False)[1])
 
     def _on_active(self, *_args) -> None:
-        if self.is_active() and self.stack.get_visible_child_name() == "results" \
+        window = self.window()
+        if window is not None and window.is_active() and self.stack.get_visible_child_name() == "results" \
                 and monotonic() - self.last_scan > FOCUS_RECHECK_SECONDS:
             self.quiet_rescan()
 
@@ -185,7 +212,7 @@ class MainWindow(HelpPages, Adw.ApplicationWindow):
                 return
             self.toast(_("Report saved as “{name}”.").format(name=page.name))
 
-        dialog.save(self, None, chosen)
+        dialog.save(self.window(), None, chosen)
 
     # Actions ---------------------------------------------------------------------------------
 
@@ -208,14 +235,14 @@ class MainWindow(HelpPages, Adw.ApplicationWindow):
         if self.busy or not installs:
             return
         if any(canon_capt.is_target(action.target) for action in installs) and not canon_capt.installed():
-            canon.ask_terms(self, lambda: self._install(installs))
+            canon.ask_terms(self.window() or self, lambda: self._install(installs))
             return
         self._install(installs)
 
     def add_canon_network_printer(self) -> None:
         if self.busy:
             return
-        canon.ask_network_printer(self, lambda model, address: self.install(
+        canon.ask_network_printer(self.window() or self, lambda model, address: self.install(
             [Action(INSTALL, _("Set up the Canon printer at %s") % address,
                     canon_capt.network_target(model, address))]))
 
@@ -253,6 +280,9 @@ class MainWindow(HelpPages, Adw.ApplicationWindow):
     # Asking for help (HelpPages) -------------------------------------------------------------
 
     def show_help(self, kind: str, message: str = "", logs: tuple[Log, ...] = ()) -> None:
+        if self.embedded:  # in the welcome: asking for help is the Driver Check app's, in its own window
+            actions.open_app("caramos-driver-check")
+            return
         if self.report is None:
             return
         self.help_message, self.help_logs = message, logs
@@ -290,12 +320,39 @@ class MainWindow(HelpPages, Adw.ApplicationWindow):
         else:
             self.start_scan()
 
-    def _on_close_request(self, _window) -> bool:
+    def _close_window(self) -> None:
+        window = self.window()
+        if window is not None:
+            window.close()
+
+    def can_close(self) -> bool:
+        """False, with a note, while a driver installs or a help request is sent."""
         if self.busy:
             self.toast(_("Please wait until it finishes."))
-            return True
+            return False
+        return True
+
+    def cleanup(self) -> None:
         self.help_cleanup()
         if self.poll_id is not None:
             GLib.source_remove(self.poll_id)
             self.poll_id = None
+        Gio.NetworkMonitor.get_default().disconnect(self.network_id)
+
+
+class MainWindow(Adw.ApplicationWindow):
+    def __init__(self, application: Adw.Application, scanner) -> None:
+        super().__init__(application=application, title=_("Driver Check"), default_width=1000, default_height=780)
+        self.set_size_request(360, 480)
+        self.pane = CheckPane(scanner)
+        if getattr(scanner, "demo", ""):
+            self.set_title(_("Driver Check (demo)"))
+        self.set_content(self.pane)
+        self.connect("close-request", self._on_close_request)
+        self.connect("notify::is-active", self.pane._on_active)
+
+    def _on_close_request(self, _window) -> bool:
+        if not self.pane.can_close():
+            return True
+        self.pane.cleanup()
         return False

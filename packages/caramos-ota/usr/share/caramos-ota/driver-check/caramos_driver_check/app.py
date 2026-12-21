@@ -150,6 +150,16 @@ def autostart(hotplug: bool = False) -> int:
     present = {device.key for device in snapshot.devices}
     path = user_state.state_path()
     previous = user_state.load(path)
+    if not previous.first_check_done and not hotplug:
+        # CaramOS's welcome shows the first check as its step 1, then the look chooser (spec
+        # 2026-12-20-first-login-welcome-design.md): wait for it, then read the state again. Saved by the welcome:
+        # nothing more to show. Not saved (no welcome, it crashed, another desktop): this window, as before.
+        from caramos_ota import look_chooser
+
+        look_chooser.wait(need_mark=False)
+        previous = user_state.load(path)
+        if previous.first_check_done:
+            return 0
     decision = user_state.decide(report, previous, present)
     if hotplug and not decision.new:
         # Only news about what was plugged in; what got solved is for the login check to tell.
@@ -161,12 +171,6 @@ def autostart(hotplug: bool = False) -> int:
     if decision.action == user_state.QUIET:
         return 0
     if decision.action == user_state.SHOW_WINDOW:
-        if not decision.new:
-            # The first check found nothing missing: after "Bạn quen dùng máy nào?" (CaramOS Looks), not on top of it.
-            # A missing driver shows at once: Windows and macOS looks need the internet to download their icons.
-            from caramos_ota import look_chooser
-
-            look_chooser.wait()
         return open_window()
     title, body = notify.text_for(decision, report)
     return notify.show(title, body, notify.WAIT_SECONDS[decision.action])

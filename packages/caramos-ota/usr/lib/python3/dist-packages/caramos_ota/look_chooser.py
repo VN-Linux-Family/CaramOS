@@ -38,8 +38,13 @@ def wait(
     desktop: str | None = None,
     sleep=time.sleep,
     clock=time.monotonic,
+    need_mark: bool = True,
 ) -> None:
-    """Return when the chooser is not open (on a desktop it opens on), at most WAIT seconds from now."""
+    """Return when the chooser is not open (on a desktop it opens on), at most WAIT seconds from now.
+
+    need_mark=False (Driver Check's first check): wait START_WAIT for a chooser that is not up yet even without the
+    Looks mark. CaramOS's welcome (caramos_ota.welcome, same pid file) also comes on a lab computer whose accounts have
+    no mark, when only Driver Check's step is due."""
     desktop = os.environ.get("XDG_CURRENT_DESKTOP", "") if desktop is None else desktop
     if not set(DESKTOPS) & set(desktop.split(":")):
         return
@@ -48,7 +53,7 @@ def wait(
     while clock() - start < WAIT:
         if is_open(runtime_dir, proc):
             sleep(1)
-        elif mark.exists() and clock() - start < START_WAIT:
+        elif (mark.exists() or not need_mark) and clock() - start < START_WAIT:
             sleep(1)
         else:
             return

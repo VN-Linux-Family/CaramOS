@@ -209,6 +209,9 @@ start_bus (gboolean with_xfconfd)
   g_setenv ("XDG_CACHE_HOME", tmp_root, TRUE);
   g_setenv ("XDG_CONFIG_DIRS", tmp_root, TRUE);
   g_setenv ("GSETTINGS_BACKEND", "memory", TRUE);
+  /* No CaramOS Looks unless a test brings one: the machine's own (/usr/share/caramos-ota/customize) would turn the
+   * Taskbar tile into CaramOS Looks' (cc_look_installed). */
+  g_setenv ("CARAMOS_CC_LOOKS_DIR", "/nonexistent", FALSE);
   /* libpulse must not start a server of its own, and finds none unless a test starts one. */
   client = under_root ("client.conf");
   g_file_set_contents (client, "autospawn = no\n", -1, &error);
@@ -928,6 +931,13 @@ body_look_quick_settings (void)
   g_assert_nonnull (time);
 
   g_assert_true (gtk_style_context_has_class (gtk_widget_get_style_context (GTK_WIDGET (popup)), "caramos-cc-quick"));
+  /* With CaramOS Looks the Taskbar tile's place opens it and names the look, as on Cinnamon (QA 20/12). */
+  {
+    GtkWidget *tile = cc_popup_tile (popup, "taskbar");
+
+    g_assert_cmpstr (gtk_label_get_text (GTK_LABEL (find_class (tile, "caramos-cc-tile-title"))), ==, "CaramOS Looks");
+    g_assert_cmpstr (gtk_label_get_text (GTK_LABEL (find_class (tile, "caramos-cc-tile-subtitle"))), ==, "CaramOS");
+  }
   g_assert_cmpint (card_index (card, "caramos-cc-header"), ==, 0);
   g_assert_cmpint (card_index (card, "caramos-cc-tile-title"), ==, 1);
   g_assert_cmpint (card_index (card, "caramos-cc-slider-row"), ==, 6);
@@ -1545,8 +1555,7 @@ body_clock_item (void)
   stop_bus ();
 }
 
-/* The tiles of the popup in rows, as "wired wifi|vpn bluetooth|..." ("-" for the gap after a lone tile), and the
- * number of rows shown. */
+/* The tiles of the popup in rows, as "wired wifi|vpn bluetooth|...", and the number of rows shown. */
 static char *
 tile_layout (CcPopup *popup, guint *rows_shown)
 {
@@ -1597,7 +1606,9 @@ layout_is (CcPopup *popup, const char *expected, guint rows)
   return same;
 }
 
-/* cc-tiles: /plugins/plugin-<id>/tiles is a filter of the fixed order; the tiles pack two to a row without a gap. */
+/* cc-tiles: /plugins/plugin-<id>/tiles is a filter; each tile stays in its own row, as on Cinnamon (the Control
+ * Center's _caramosTiles hides a tile where it is, owner 21/12: Xfce must look like Cinnamon). A lone tile takes its
+ * row's whole width; a row with none hides. */
 static void
 body_tiles_settings (void)
 {
@@ -1613,10 +1624,10 @@ body_tiles_settings (void)
   popup = cc_control_center_popup (box);
   g_assert_true (layout_is (popup, all, 5));
 
-  /* Some ids, out of order and with one unknown: the fixed order, packed. */
+  /* Some ids, out of order and with one unknown: each in its own row. */
   xq ("-c", "xfce4-panel", "-p", STATUS_BASE "/tiles", "-n", "-a", "-t", "string", "-s", "dnd", "-t", "string", "-s",
       "wifi", "-t", "string", "-s", "screenshot", "-t", "string", "-s", "night-light", NULL);
-  g_assert_true (WAIT (layout_is (popup, "wifi night-light|dnd -", 2)));
+  g_assert_true (WAIT (layout_is (popup, "wifi|night-light|dnd", 3)));
   g_assert_null (gtk_widget_get_parent (cc_popup_tile (popup, "wired")));
   /* The inline card of a tile opens under the tile's row now. */
   {
@@ -1631,7 +1642,7 @@ body_tiles_settings (void)
     g_assert_true (WAIT (layout_is (popup, all, 5)));
     xq ("-c", "xfce4-panel", "-p", STATUS_BASE "/tiles", "-n", "-a", "-t", "string", "-s", "taskbar", "-t", "string",
         "-s", "dark", NULL);
-    g_assert_true (WAIT (layout_is (popup, "dark taskbar", 1)));
+    g_assert_true (WAIT (layout_is (popup, "dark|taskbar", 2)));
     gtk_button_clicked (GTK_BUTTON (find_class (cc_popup_tile (popup, "taskbar"), "caramos-cc-simple-tile")));
     g_assert_cmpstr (cc_popup_inline_kind (popup), ==, "taskbar");
     children = gtk_container_get_children (GTK_CONTAINER (card));
@@ -1650,7 +1661,7 @@ body_tiles_settings (void)
 
   /* One string: a list of one. An empty one (xfconf-query cannot write an empty array): no tiles, the sliders stay. */
   status_set ("tiles", "string", "bluetooth");
-  g_assert_true (WAIT (layout_is (popup, "bluetooth -", 1)));
+  g_assert_true (WAIT (layout_is (popup, "bluetooth", 1)));
   status_remove ("tiles");
   status_set ("tiles", "string", "");
   g_assert_true (WAIT (layout_is (popup, "", 0)));
@@ -1875,6 +1886,35 @@ body_right_click_like_left_click (void)
   stop_bus ();
 }
 
+/* While the Control Center's popup is open its button stays :checked (CaramOS Looks lights it, as Cinnamon lights
+ * the applet while its menu is open) and has no tooltip, which would cover the popup (owner 21/12: Xfce must look
+ * like Cinnamon). */
+static void
+body_indicator_checked_while_open (void)
+{
+  GtkWidget *box, *window, *indicator;
+  CcPopup *popup;
+
+  start_bus (FALSE);
+  window = make_control_center (&box);
+  indicator = GTK_WIDGET (cc_control_center_indicator (box));
+  popup = cc_control_center_popup (box);
+  pump (300);
+  g_assert_false (gtk_widget_get_state_flags (indicator) & GTK_STATE_FLAG_CHECKED);
+  cc_card_popup_show (CC_CARD_POPUP (popup), NULL, GDK_CURRENT_TIME);
+  pump (100);
+  g_assert_true (gtk_widget_get_state_flags (indicator) & GTK_STATE_FLAG_CHECKED);
+  g_assert_false (gtk_widget_get_has_tooltip (indicator));
+  cc_card_popup_hide (CC_CARD_POPUP (popup));
+  pump (100);
+  g_assert_false (gtk_widget_get_state_flags (indicator) & GTK_STATE_FLAG_CHECKED);
+  g_assert_true (gtk_widget_get_has_tooltip (indicator));
+
+  gtk_widget_destroy (window);
+  pump (200);
+  stop_bus ();
+}
+
 static void
 body_clock_opens_calendar (void)
 {
@@ -1900,8 +1940,13 @@ body_clock_opens_calendar (void)
   g_assert_true (gtk_widget_get_state_flags (clock) & GTK_STATE_FLAG_CHECKED);
   card = cc_card_popup_card (CC_CARD_POPUP (calendar));
   g_assert_true (gtk_style_context_has_class (gtk_widget_get_style_context (card), "caramos-cc-calendar"));
+  /* Its width from style.css, not a size request: CaramOS Looks narrows it to Cinnamon's calendar. The days need a
+   * little more than the min-width (298 px, as with the size request before). */
   gtk_widget_get_size_request (card, &width, NULL);
-  g_assert_cmpint (width, ==, CC_CALENDAR_CARD_WIDTH);
+  g_assert_cmpint (width, ==, -1);
+  gtk_widget_get_preferred_width (card, &width, NULL);
+  g_assert_cmpint (width, >=, CC_CALENDAR_CARD_WIDTH);
+  g_assert_cmpint (width, <=, CC_CALENDAR_CARD_WIDTH + 4);
   g_assert_true (cc_card_popup_get_anchor (CC_CARD_POPUP (calendar), &anchor));
   /* Centred on the clock, on a screen wide enough not to push it inside. */
   g_assert_cmpint (cc_card_popup_left (CC_CARD_POPUP (calendar),
@@ -2222,6 +2267,7 @@ main (int argc, char **argv)
   g_test_add_data_func ("/plugin/look-quick-settings", body_look_quick_settings, in_subprocess);
   g_test_add_data_func ("/plugin/right-click-like-left-click", body_right_click_like_left_click, in_subprocess);
   g_test_add_data_func ("/plugin/clock-opens-calendar", body_clock_opens_calendar, in_subprocess);
+  g_test_add_data_func ("/plugin/indicator-checked-while-open", body_indicator_checked_while_open, in_subprocess);
   g_test_add_data_func ("/plugin/vertical-panel", body_vertical_panel, in_subprocess);
   g_test_add_data_func ("/plugin/power-menu-asks-before-restart", body_power_menu_asks_before_restart,
                         in_subprocess);

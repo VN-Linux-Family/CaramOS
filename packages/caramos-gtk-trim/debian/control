@@ -1,0 +1,25 @@
+Source: caramos-gtk-trim
+Section: libs
+Priority: optional
+Maintainer: Vietnam Linux Family <developer@vietnamlinuxfamily.net>
+Build-Depends: debhelper-compat (= 13),
+               libgtk-3-dev,
+               pkgconf,
+               xauth,
+               xvfb
+Rules-Requires-Root: no
+Standards-Version: 4.6.2
+Homepage: https://vietnamlinuxfamily.net
+
+Package: caramos-gtk-trim
+Architecture: any
+Multi-Arch: same
+Depends: ${misc:Depends}, ${shlibs:Depends}
+Description: GTK 3 programs give back the memory they freed
+ A GTK 3 module, loaded by every GTK 3 program of the desktop session
+ (/etc/X11/Xsession.d/91caramos-trim). After the program starts, and
+ after each change of theme, icons, cursor or font (a new look of
+ CaramOS Looks), it asks glibc to give back to the system the memory the
+ program freed (malloc_trim). glibc keeps freed pages in the middle of
+ the heap: about 3.5 MiB in each GTK program after it starts, and 80 MiB
+ in an Xfce session that tried a dozen looks.

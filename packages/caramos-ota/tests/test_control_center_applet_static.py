@@ -280,6 +280,39 @@ class ControlCenterAppletStaticTests(unittest.TestCase):
         fill = self._method_body("_fillBluetoothList")
         self.assertIn("this._bluetoothRenderSignature = this._bluetoothListSignature();", fill)
 
+    def test_wifi_list_refresh_is_coalesced(self) -> None:
+        # Owner 19/12: the Wi-Fi panel was rebuilt on every NetworkManager change while it scanned
+        # (12 times in 8 s on the lab PC, about 31 ms of frozen shell each), so the rows under the
+        # pointer were destroyed and clicks went to nothing. Same rule as Bluetooth.
+        self.assertIn("const WIFI_LIST_REFRESH_MS = ", self.source)
+        changed = self._method_body("_onWifiStateChanged")
+        self.assertIn("this._scheduleWifiListRefresh();", changed)
+        self.assertNotIn("this._fillWifiList(this._expandedBody)", changed)
+        body = self._method_body("_scheduleWifiListRefresh")
+        self.assertIn("if (this._wifiRefreshId) return;", body)
+        self.assertIn("Mainloop.timeout_add(WIFI_LIST_REFRESH_MS", body)
+        self.assertIn("this._wifiListSignature() !== this._wifiRenderSignature", body)
+        fill = self._method_body("_fillWifiList")
+        self.assertIn("this._wifiRenderSignature = this._wifiListSignature();", fill)
+        sig = self._method_body("_wifiListSignature")
+        self.assertIn("wifiSignalIcon(network.strength, network.secure)", sig)  # strength by the icon it draws
+        close = self._method_body("_closeInlinePanel")
+        self.assertIn("Mainloop.source_remove(this._wifiRefreshId);", close)
+
+    def test_inline_panel_never_makes_the_popup_taller_than_the_screen(self) -> None:
+        # Owner 19/12 ("menu cấp 2 rất lag"): the Wi-Fi panel made the popup 1112 px tall on a 1080 px
+        # screen (its last rows past the edge), and the Bluetooth list moved the popup up step by step as
+        # devices came. The panel's list scrolls inside the room the screen has left, and the popup is
+        # placed again once the panel is in.
+        body = self._method_body("_openInlinePanel")
+        self.assertIn("new St.ScrollView(", body)
+        self.assertIn("this._inlineListRoom(", body)
+        self.assertIn("max-height: ", body)
+        self.assertLess(body.index("fillFn(body);"), body.index("this._positionMenuSurface();"))
+        room = self._method_body("_inlineListRoom")
+        self.assertIn("get_work_area_for_monitor(", room)
+        self.assertIn("POPUP_EDGE_MARGIN", room)
+
     def test_power_profiles_are_shown_in_fixed_order(self) -> None:
         self.assertIn("const POWER_PROFILE_ORDER = ['performance', 'balanced', 'power-saver'];", self.source)
         refresh = re.search(r"class PowerProfilesBackend \{[\s\S]*?\n    _refresh\(\) \{([\s\S]*?)\n    \}\n", self.source)

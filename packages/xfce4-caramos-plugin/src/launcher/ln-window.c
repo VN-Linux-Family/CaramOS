@@ -14,12 +14,15 @@
 
 #include <gdk/gdkkeysyms.h>
 #include <gio/gdesktopappinfo.h>
+#include <glib/gstdio.h>
 #include <math.h>
 #include <string.h>
 
 #include "ln-appcenter.h"
+#include "ln-files.h"
 #include "ln-i18n.h"
 #include "ln-pad.h"
+#include "ln-winstart.h"
 #include "ln-window.h"
 
 #define DEFAULT_DATADIR "/usr/share/xfce4-caramos-plugin"
@@ -64,11 +67,17 @@ struct _LnWindow
   GtkWidget *empty;
   GtkWidget *suggest_title; /* "Cài thêm từ App Center" and the apps to get from it (ln-appcenter.h) */
   GtkWidget *suggest_grid;
+  GtkWidget *files_title; /* "Tệp": the files of the home folder that match (ln-files.h), once typing pauses */
+  GtkWidget *files_grid;
+  GPtrArray *file_tiles;  /* their tiles, a reference each */
+  LnFiles *files;
 
   /* CaramOS Looks' settings (ln-settings.h) and the cells they give. */
   LnSettings settings;
   LnLayout layout;
-  GtkCssProvider *alpha; /* opacity below 100: the bubble's background, on the card alone */
+  GtkCssProvider *alpha; /* the bubble's background, its glass and colour (update_glass), on the card alone */
+  char *glass_key;       /* what that background was made of */
+  GdkRectangle monitor;  /* the monitor the bubble last opened on */
   GtkCssProvider *plate; /* icon-size other than 48: the folders' plates, on each plate */
   GtkCssProvider *looks; /* launcher-2 (select, border, select-color, font): for the screen, above launcher.css */
   GtkWidget *sidebar_scroll; /* groups = sidebar: the groups' column, left of the list */
@@ -132,6 +141,7 @@ struct _LnWindow
   gpointer launch_hook_data;
 
   LnPad *pad; /* layout = launchpad (launchpad-1): opened instead of the bubble */
+  LnWinStart *ws; /* layout = win11 (launcher-5): opened instead of the bubble */
 };
 
 static void set_view_home (LnWindow *w);
@@ -156,6 +166,7 @@ static GtkWidget *line_new (const char *extra);
 static GtkWidget *grid_new (void);
 static void reset_content (LnWindow *w);
 static void gone (LnWindow *w);
+static void update_glass (LnWindow *w);
 
 /* ---- small helpers ---- */
 
@@ -819,6 +830,51 @@ set_view_folder (LnWindow *w, LnFolder *folder)
   scroll_top (w);
 }
 
+/* The files found (ln-files.h) under "Tệp", after the apps: as many to a row as the apps. */
+static void
+fill_files (LnWindow *w)
+{
+  GPtrArray *found = ln_files_get_found (w->files);
+  g_autoptr (GPtrArray) tiles = g_ptr_array_new ();
+
+  clear_container (w->files_grid);
+  g_ptr_array_set_size (w->file_tiles, 0);
+  for (guint i = 0; i < found->len; i++)
+    {
+      LnFile *file = found->pdata[i];
+      GtkWidget *icon = NULL, *tile;
+
+      if (w->layout.icon > 0)
+        {
+          g_autoptr (GIcon) gicon = ln_file_icon (file);
+
+          icon = styled (gtk_image_new_from_gicon (gicon, GTK_ICON_SIZE_DIALOG), "caramos-ln-icon");
+          gtk_image_set_pixel_size (GTK_IMAGE (icon), w->layout.icon);
+        }
+      tile = tile_new (w, icon, file->name);
+      set_class (tile, "caramos-ln-file", TRUE);
+      gtk_widget_set_tooltip_text (tile, file->name);
+      g_object_set_data_full (G_OBJECT (tile), "ln-uri", g_strdup (file->uri), g_free);
+      g_ptr_array_add (w->file_tiles, tile);
+      g_ptr_array_add (tiles, tile);
+    }
+  fill_grid (w, w->files_grid, tiles);
+  gtk_widget_set_visible (w->files_title, found->len > 0);
+  gtk_widget_set_visible (w->files_grid, found->len > 0);
+}
+
+/* The search view's tiles in keyboard order: the apps, the App Center's, the files. */
+static void
+search_rows (LnWindow *w)
+{
+  g_ptr_array_set_size (w->rows, 0);
+  rows_from (w, w->search_grid, 0);
+  rows_from (w, w->suggest_grid, 1);
+  rows_from (w, w->files_grid, 2);
+  for (guint i = 0; i < w->rows->len; i++)
+    set_class (w->rows->pdata[i], "selected", FALSE);
+}
+
 static void
 set_view_search (LnWindow *w, const char *query)
 {
@@ -837,8 +893,11 @@ set_view_search (LnWindow *w, const char *query)
   for (guint i = 0; i < suggested->len; i++)
     g_ptr_array_add (suggest_tiles, cached_tile (w, w->app_tiles, suggested->pdata[i]));
   fill_grid (w, w->suggest_grid, suggest_tiles);
+  /* The files of the home folder: those found for this query already, else none until typing pauses. */
+  ln_files_search (w->files, query);
+  fill_files (w);
   w->groups_shown = GROUP_NONE; /* it may have taken some of their tiles */
-  gtk_widget_set_visible (w->empty, found->len == 0);
+  gtk_widget_set_visible (w->empty, found->len == 0 && w->file_tiles->len == 0);
   gtk_widget_set_visible (w->search_grid, found->len > 0);
   gtk_widget_set_visible (w->suggest_title, suggested->len > 0);
   gtk_widget_set_visible (w->suggest_grid, suggested->len > 0);
@@ -846,15 +905,40 @@ set_view_search (LnWindow *w, const char *query)
   /* A search is one list of every app that matches, whatever the groups: no group of the sidebar is chosen. */
   for (guint i = 0; i < w->sidebar_buttons->len; i++)
     set_class (w->sidebar_buttons->pdata[i], "selected", FALSE);
-  g_ptr_array_set_size (w->rows, 0);
   w->selected = -1;
-  rows_from (w, w->search_grid, 0);
-  rows_from (w, w->suggest_grid, 1);
-  for (guint i = 0; i < w->rows->len; i++)
-    set_class (w->rows->pdata[i], "selected", FALSE);
+  search_rows (w);
   show_only (w, w->search);
   scroll_top (w);
   select_tile (w, 0);
+}
+
+/* Files found for the search shown: the "Tệp" section added or refreshed, the apps and the choice as they are. Not
+ * for another query (the walk of an old one never reports: ln-files.h). */
+static char *query_now (LnWindow *w);
+
+static void
+on_files_found (GPtrArray *items, gboolean done, gpointer data)
+{
+  LnWindow *w = data;
+  g_autofree char *query = NULL;
+  int chosen = w->selected;
+  gboolean had_rows = w->rows->len > 0;
+
+  if (w->view != LN_VIEW_SEARCH)
+    return;
+  query = query_now (w);
+  if (!ln_files_is_for (w->files, query))
+    return;
+  fill_files (w);
+  gtk_widget_set_visible (w->empty, !gtk_widget_get_visible (w->search_grid) && w->file_tiles->len == 0);
+  search_rows (w);
+  /* The apps keep their places (the files come after them), so the choice stays where it was; the first tile when
+   * there was none to choose. */
+  w->selected = -1;
+  if (chosen >= 0 && w->rows->len > 0)
+    select_tile (w, MIN (chosen, (int) w->rows->len - 1));
+  else if (!had_rows)
+    select_tile (w, 0);
 }
 
 /* ---- search, with Vietnamese typing ---- */
@@ -880,8 +964,12 @@ ln_window_flush_search (LnWindow *w)
   query = query_now (w);
   if (query[0] != '\0')
     set_view_search (w, query);
-  else if (w->view == LN_VIEW_SEARCH)
-    set_view_home (w);
+  else
+    {
+      ln_files_stop (w->files);
+      if (w->view == LN_VIEW_SEARCH)
+        set_view_home (w);
+    }
 }
 
 static gboolean
@@ -1014,11 +1102,19 @@ activate (LnWindow *w, GtkWidget *tile)
 {
   LnApp *app = g_object_get_data (G_OBJECT (tile), "ln-app");
   LnFolder *folder = g_object_get_data (G_OBJECT (tile), "ln-folder");
+  const char *uri = g_object_get_data (G_OBJECT (tile), "ln-uri");
 
   if (folder != NULL)
     set_view_folder (w, folder);
   else if (app != NULL)
     launch (w, app);
+  else if (uri != NULL)
+    {
+      g_autofree char *keep = g_strdup (uri);
+
+      ln_window_hide (w);
+      ln_files_open (w->window, keep);
+    }
 }
 
 static void
@@ -1518,7 +1614,7 @@ ln_window_show_at (LnWindow *w, const GdkRectangle *shelf, int button_x, guint32
   int width, height, x, y;
   gboolean at_top;
 
-  if (w->open || ln_pad_is_open (w->pad))
+  if (w->open || ln_pad_is_open (w->pad) || ln_winstart_is_open (w->ws))
     return;
   w->show_time = g_get_monotonic_time ();
   w->open_ms = -1;
@@ -1537,6 +1633,11 @@ ln_window_show_at (LnWindow *w, const GdkRectangle *shelf, int button_x, guint32
       return;
     }
   at_top = shelf != NULL && shelf->y + shelf->height / 2 < geometry.y + geometry.height / 2;
+  if (w->settings.mode == LN_MODE_WIN11)
+    {
+      ln_winstart_show (w->ws, &geometry, shelf, at_top, time);
+      return;
+    }
 
   w->open = TRUE;
   /* Opened again while it was fading out: what the end of the fall would have done, the window left on screen. */
@@ -1563,6 +1664,8 @@ ln_window_show_at (LnWindow *w, const GdkRectangle *shelf, int button_x, guint32
   gtk_window_resize (GTK_WINDOW (w->window), width, height);
   w->x = x;
   w->y = y;
+  w->monitor = geometry;
+  update_glass (w); /* the wallpaper may have changed while it was closed */
   w->anim_dy = at_top ? -LN_RISE : LN_RISE;
   /* GTK keeps the place where it rests, for the end of the fall and for the next opening; a window still on the
    * screen (opened again while it fades out) moves there now, another one when it is mapped. */
@@ -1619,6 +1722,8 @@ void
 ln_window_hide (LnWindow *w)
 {
   ln_pad_hide (w->pad);
+  ln_winstart_hide (w->ws);
+  ln_files_stop (w->files);
   if (!w->open)
     return;
   w->open = FALSE;
@@ -1639,13 +1744,14 @@ ln_window_hide (LnWindow *w)
 gboolean
 ln_window_is_open (LnWindow *w)
 {
-  return w->open || ln_pad_is_open (w->pad);
+  return w->open || ln_pad_is_open (w->pad) || ln_winstart_is_open (w->ws);
 }
 
 gboolean
 ln_window_closed_just_now (LnWindow *w)
 {
-  return (w->hidden_at != 0 && g_get_monotonic_time () - w->hidden_at < 300 * 1000) || ln_pad_closed_just_now (w->pad);
+  return (w->hidden_at != 0 && g_get_monotonic_time () - w->hidden_at < 300 * 1000) || ln_pad_closed_just_now (w->pad)
+         || ln_winstart_closed_just_now (w->ws);
 }
 
 /* ---- the window ---- */
@@ -1795,10 +1901,21 @@ ln_window_new (void)
   gtk_widget_set_no_show_all (w->suggest_title, TRUE);
   w->suggest_grid = grid_new ();
   gtk_widget_set_no_show_all (w->suggest_grid, TRUE);
+  /* Then the files of the home folder (ln-files.h), once typing pauses. */
+  w->files_title = styled (gtk_label_new (_("Files")), "caramos-ln-title");
+  gtk_label_set_xalign (GTK_LABEL (w->files_title), 0);
+  gtk_widget_set_halign (w->files_title, GTK_ALIGN_START);
+  gtk_widget_set_no_show_all (w->files_title, TRUE);
+  w->files_grid = grid_new ();
+  gtk_widget_set_no_show_all (w->files_grid, TRUE);
+  w->file_tiles = g_ptr_array_new_with_free_func (g_object_unref);
+  w->files = ln_files_new (on_files_found, w);
   gtk_box_pack_start (GTK_BOX (w->search), w->search_grid, FALSE, FALSE, 0);
   gtk_box_pack_start (GTK_BOX (w->search), w->empty, FALSE, FALSE, 0);
   gtk_box_pack_start (GTK_BOX (w->search), w->suggest_title, FALSE, FALSE, 0);
   gtk_box_pack_start (GTK_BOX (w->search), w->suggest_grid, FALSE, FALSE, 0);
+  gtk_box_pack_start (GTK_BOX (w->search), w->files_title, FALSE, FALSE, 0);
+  gtk_box_pack_start (GTK_BOX (w->search), w->files_grid, FALSE, FALSE, 0);
 
   gtk_box_pack_start (GTK_BOX (w->body), w->home, FALSE, FALSE, 0);
   gtk_box_pack_start (GTK_BOX (w->body), w->folder, FALSE, FALSE, 0);
@@ -1819,6 +1936,7 @@ ln_window_new (void)
   w->selected = -1;
   w->recent = ln_recent_read ();
   w->pad = ln_pad_new (pad_launch, pad_open_changed, w);
+  w->ws = ln_winstart_new (pad_launch, pad_open_changed, w);
   ln_window_set_look (w, FALSE, !gdk_screen_is_composited (gtk_widget_get_screen (w->window)));
   return w;
 }
@@ -1831,6 +1949,8 @@ ln_window_free (LnWindow *w)
   ln_window_hide (w);
   stop_anim (w);
   ln_pad_free (w->pad);
+  ln_winstart_free (w->ws);
+  ln_files_free (w->files);
   g_clear_handle_id (&w->search_id, g_source_remove);
   g_clear_handle_id (&w->grab_retry, g_source_remove);
   g_clear_handle_id (&w->warm_id, g_source_remove);
@@ -1843,12 +1963,14 @@ ln_window_free (LnWindow *w)
   if (w->folder_tiles != NULL)
     g_ptr_array_unref (w->folder_tiles);
   g_ptr_array_unref (w->rows);
+  g_ptr_array_unref (w->file_tiles);
   g_ptr_array_unref (w->group_tiles);
   g_ptr_array_unref (w->group_grids);
   g_ptr_array_unref (w->sidebar_buttons);
   g_clear_pointer (&w->groups, g_ptr_array_unref);
   g_clear_pointer (&w->all, g_ptr_array_unref);
   g_clear_object (&w->alpha);
+  g_clear_pointer (&w->glass_key, g_free);
   g_clear_object (&w->plate);
   ln_model_unref (w->model);
   g_free (w->recent_key);
@@ -1915,6 +2037,8 @@ rebuild (LnWindow *w)
   clear_container (w->folder_apps);
   clear_container (w->search_grid);
   clear_container (w->suggest_grid);
+  clear_container (w->files_grid);
+  g_ptr_array_set_size (w->file_tiles, 0);
   clear_groups (w);
   clear_container (w->sidebar);
   g_hash_table_remove_all (w->app_tiles);
@@ -1971,31 +2095,97 @@ ln_window_set_model (LnWindow *w, LnModel *model)
   update_defaults (w);
   rebuild (w);
   ln_pad_set_model (w->pad, w->model);
+  ln_winstart_set_model (w->ws, w->model);
 }
 
-/* opacity below 100: the bubble's background colour of launcher.css, light and dark, with that much of its alpha
- * (0.98 x 80 % for 80), on the card alone. Not without a compositor (.opaque): the window cannot be see-through. */
+char *
+ln_window_glass_css (const char *uri, int width, int height, const GdkRectangle *monitor, int x, int y, int opacity,
+                     const char *ground)
+{
+  static const struct
+  {
+    const char *scope;
+    int r, g, b;
+  } tones[] = { { ".caramos-ln-window", 247, 249, 247 }, { ".caramos-ln-window.dark", 30, 35, 32 } };
+  GString *css = g_string_new (NULL);
+  char alpha[G_ASCII_DTOSTR_BUF_SIZE];
+  GdkRGBA own;
+  gboolean has_own = ground != NULL && gdk_rgba_parse (&own, ground);
+  gboolean glass = uri != NULL && width > 0 && height > 0 && monitor != NULL && monitor->width > 0
+                   && monitor->height > 0 && opacity < 100;
+  int w = 0, h = 0, left = 0, top = 0;
+
+  g_ascii_formatd (alpha, sizeof alpha, "%.3f", CLAMP (opacity, 0, 100) / 100.0);
+  if (glass)
+    {
+      /* As launcher.js: the picture over the monitor as "Phóng to" lays the wallpaper, moved by the bubble's place on
+       * the monitor (Math.round: halves up). */
+      double scale = MAX ((double) monitor->width / width, (double) monitor->height / height);
+
+      w = (int) ceil (width * scale);
+      h = (int) ceil (height * scale);
+      left = (int) floor ((monitor->width - w) / 2.0 + 0.5) - (x - monitor->x);
+      top = (int) floor ((monitor->height - h) / 2.0 + 0.5) - (y - monitor->y);
+    }
+  for (guint i = 0; i < G_N_ELEMENTS (tones); i++)
+    {
+      /* GROUND: the look's own colour, light and dark (frame = square: the Hyprland look's). */
+      int r = has_own ? (int) lround (own.red * 255) : tones[i].r, g = has_own ? (int) lround (own.green * 255) : tones[i].g,
+          b = has_own ? (int) lround (own.blue * 255) : tones[i].b;
+
+      if (glass)
+        g_string_append_printf (css,
+                                "%s .caramos-ln { background-color: rgb(%d, %d, %d); background-image: "
+                                "linear-gradient(rgba(%d, %d, %d, %s), rgba(%d, %d, %d, %s)), url(\"%s\"); "
+                                "background-size: auto, %dpx %dpx; background-position: 0 0, %dpx %dpx; "
+                                "background-repeat: no-repeat; background-origin: border-box; }\n",
+                                tones[i].scope, r, g, b, r, g, b, alpha, r, g, b, alpha, uri, w, h, left, top);
+      else
+        g_string_append_printf (css, "%s .caramos-ln { background-color: rgb(%d, %d, %d); background-image: none; }\n",
+                                tones[i].scope, r, g, b);
+    }
+  return g_string_free (css, FALSE);
+}
+
+/* The bubble's background, its glass (owner, 20/12): the blurred wallpaper under it (ln_pad_glass_path), the
+ * launcher's colour over it at opacity % ("Độ trong suốt" of CaramOS Looks is how much of the picture shows, as
+ * launcher.js on Cinnamon), on the card alone. Never the windows or the desktop behind it: at opacity 100 (the
+ * default, the Start menus of the other looks) or with no blurred picture the colour is solid. Made again when the
+ * picture, its file, the monitor, the place or the opacity change. */
 static void
-update_alpha (LnWindow *w)
+update_glass (LnWindow *w)
 {
   GtkStyleContext *context = gtk_widget_get_style_context (w->card);
-  char alpha[G_ASCII_DTOSTR_BUF_SIZE];
-  g_autofree char *css = NULL;
+  g_autofree char *wall = NULL, *path = NULL, *uri = NULL, *css = NULL, *key = NULL;
+  int width = 0, height = 0;
+  GStatBuf st;
+  const char *ground = w->settings.square && w->settings.frame_colors[0][0] != '\0' ? w->settings.frame_colors[0] : NULL;
 
+  /* Before the bubble has a monitor to open on, the colour alone, and xfconf is not asked. */
+  if (w->monitor.width > 0)
+    {
+      wall = ln_pad_wallpaper ();
+      path = ln_pad_glass_path (wall);
+    }
+  if (path != NULL && gdk_pixbuf_get_file_info (path, &width, &height) != NULL && width > 0 && height > 0)
+    uri = g_filename_to_uri (path, NULL, NULL);
+  key = g_strdup_printf ("%s|%" G_GINT64_FORMAT "|%d,%d,%dx%d|%d,%d|%d|%s", uri != NULL ? uri : "",
+                         uri != NULL && g_stat (path, &st) == 0 ? (gint64) st.st_mtime : (gint64) 0, w->monitor.x,
+                         w->monitor.y, w->monitor.width, w->monitor.height, w->x, w->y, w->settings.opacity,
+                         ground != NULL ? ground : "");
+  if (w->alpha != NULL && g_strcmp0 (key, w->glass_key) == 0)
+    return;
   if (w->alpha != NULL)
     {
       gtk_style_context_remove_provider (context, GTK_STYLE_PROVIDER (w->alpha));
       g_clear_object (&w->alpha);
     }
-  if (w->settings.opacity >= 100)
-    return;
-  g_ascii_formatd (alpha, sizeof alpha, "%.3f", 0.98 * w->settings.opacity / 100.0);
-  css = g_strdup_printf (".caramos-ln-window:not(.opaque) .caramos-ln { background-color: rgba(247, 249, 247, %s); }\n"
-                         ".caramos-ln-window.dark:not(.opaque) .caramos-ln { background-color: rgba(30, 35, 32, %s); }\n",
-                         alpha, alpha);
+  css = ln_window_glass_css (uri, width, height, &w->monitor, w->x, w->y, w->settings.opacity, ground);
   w->alpha = gtk_css_provider_new ();
   gtk_css_provider_load_from_data (w->alpha, css, -1, NULL);
   gtk_style_context_add_provider (context, GTK_STYLE_PROVIDER (w->alpha), GTK_STYLE_PROVIDER_PRIORITY_USER + 2);
+  g_free (w->glass_key);
+  w->glass_key = g_steal_pointer (&key);
 }
 
 /* launcher-2: the rules of ln_settings_css, for the screen (they reach the tiles inside the window) at USER + 2, above
@@ -2030,7 +2220,8 @@ ln_window_set_settings (LnWindow *w, const LnSettings *settings)
   close_now (w);
   w->settings = *settings;
   ln_pad_set_settings (w->pad, settings);
-  update_alpha (w);
+  ln_winstart_set_settings (w->ws, settings);
+  update_glass (w);
   update_looks (w);
   /* The place, the opacity and the launcher-2 colours and font change nothing inside: the next opening takes the
    * place, the style sheet does the rest. */
@@ -2045,6 +2236,10 @@ ln_window_set_settings (LnWindow *w, const LnSettings *settings)
   before.pad_columns = settings->pad_columns;
   before.pad_rows = settings->pad_rows;
   memcpy (before.pad_background, settings->pad_background, sizeof before.pad_background);
+  /* The Windows 11 Start's own (launcher-5). */
+  before.pin_rows = settings->pin_rows;
+  before.recommended = settings->recommended;
+  memcpy (before.pins, settings->pins, sizeof before.pins);
   same_views = ln_settings_equal (&before, settings);
   if (!same_views)
     rebuild (w);
@@ -2076,6 +2271,8 @@ ln_window_set_look (LnWindow *w, gboolean dark, gboolean opaque)
   w->dark = dark;
   w->opaque = opaque;
   ln_pad_set_opaque (w->pad, opaque);
+  if (w->ws != NULL)
+    ln_winstart_set_look (w->ws, dark, opaque);
   set_class (w->window, "dark", dark);
   set_class (w->window, "opaque", opaque);
   update_shape (w);
@@ -2083,24 +2280,35 @@ ln_window_set_look (LnWindow *w, gboolean dark, gboolean opaque)
 
 /* ---- the stylesheet ---- */
 
+/* One of the data folder's style sheets, for the screen at PRIORITY. */
+static void
+style_add (GdkScreen *screen, const char *name, guint priority)
+{
+  const char *dir = g_getenv ("CARAMOS_LN_DATADIR");
+  g_autofree char *path = g_build_filename (dir != NULL && dir[0] != '\0' ? dir : DEFAULT_DATADIR, name, NULL);
+  g_autoptr (GtkCssProvider) provider = gtk_css_provider_new ();
+  g_autoptr (GError) error = NULL;
+
+  if (!gtk_css_provider_load_from_path (provider, path, &error))
+    g_warning ("launcher: %s", error->message);
+  gtk_style_context_add_provider_for_screen (screen, GTK_STYLE_PROVIDER (provider), priority);
+}
+
 void
 ln_style_load (void)
 {
-  static GtkCssProvider *provider;
-  const char *dir = g_getenv ("CARAMOS_LN_DATADIR");
-  g_autofree char *path = NULL;
-  g_autoptr (GError) error = NULL;
+  static gboolean loaded;
   GdkScreen *screen = gdk_screen_get_default ();
 
-  if (provider != NULL || screen == NULL)
+  if (loaded || screen == NULL)
     return;
-  provider = gtk_css_provider_new ();
-  path = g_build_filename (dir != NULL && dir[0] != '\0' ? dir : DEFAULT_DATADIR, "launcher.css", NULL);
-  if (!gtk_css_provider_load_from_path (provider, path, &error))
-    g_warning ("launcher: %s", error->message);
+  loaded = TRUE;
   /* Above the account's own gtk.css, which CaramOS Looks writes for the panel: every rule is under .caramos-ln. */
-  gtk_style_context_add_provider_for_screen (screen, GTK_STYLE_PROVIDER (provider),
-                                             GTK_STYLE_PROVIDER_PRIORITY_USER + 1);
+  style_add (screen, "launcher.css", GTK_STYLE_PROVIDER_PRIORITY_USER + 1);
+  /* The Windows 11 Start (launcher-5): its sizes the same way; its colours under the theme, which CaramOS Looks
+   * writes with the look's (start-menu/win11 xfce.css). */
+  style_add (screen, "winstart.css", GTK_STYLE_PROVIDER_PRIORITY_USER + 1);
+  style_add (screen, "winstart-colors.css", GTK_STYLE_PROVIDER_PRIORITY_FALLBACK);
 }
 
 /* ---- for the tests ---- */
@@ -2166,6 +2374,12 @@ ln_window_get_sidebar (LnWindow *w)
   return gtk_widget_get_visible (w->sidebar_scroll) ? w->sidebar : NULL;
 }
 
+char *
+ln_window_get_glass_css (LnWindow *w)
+{
+  return w->alpha != NULL ? gtk_css_provider_to_string (w->alpha) : NULL;
+}
+
 GtkWidget *
 ln_window_get_card (LnWindow *w)
 {
@@ -2189,6 +2403,13 @@ ln_window_set_command_hook (LnWindow *w, gboolean (*hook) (const char *const *ar
 {
   w->command_hook = hook;
   w->command_hook_data = data;
+  ln_winstart_set_command_hook (w->ws, hook, data);
+}
+
+LnWinStart *
+ln_window_get_winstart (LnWindow *w)
+{
+  return w->ws;
 }
 
 LnPad *

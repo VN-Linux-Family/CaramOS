@@ -589,6 +589,21 @@ json.dump(values, open(store, "w"))
         _values, calls = self.run_script(dict(old))
         self.assertEqual([], calls)
 
+    def test_the_caramos_launcher_as_the_start_menu(self) -> None:
+        # CaramOS Looks put the launcher on the panel (caramos-launcher --use launcher points Alt+F1 at it): xcape still
+        # starts, or the Super key opens nothing (20/12).
+        before = {"/commands/custom/override": "true", "/commands/custom/<Alt>F1": "caramos-launcher"}
+        values, calls = self.run_script(dict(before))
+        self.assertEqual(before, values)
+        self.assertEqual(self.XCAPE, calls[-1])
+        values, calls = self.run_script({"/commands/custom/override": "true",
+                                         "/commands/custom/<Alt>F1": "caramos-launcher",
+                                         "/commands/custom/Super_L": "caramos-launcher"})
+        self.assertNotIn("/commands/custom/Super_L", values, "next to xcape, the menu would open and close at once")
+        self.assertEqual(self.XCAPE, calls[-1])
+        values, calls = self.run_script({"/commands/default/<Alt>F1": "caramos-launcher"})
+        self.assertEqual(self.XCAPE, calls[-1])
+
     def test_without_xcape_nothing_changes(self) -> None:
         before = {"/commands/custom/override": "true", "/commands/custom/<Alt>F1": "xfce4-popup-applicationsmenu",
                   "/commands/custom/Super_L": "xfce4-popup-whiskermenu"}

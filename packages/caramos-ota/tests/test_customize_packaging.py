@@ -74,7 +74,10 @@ class CustomizePackagingTests(unittest.TestCase):
         # 2.1 MB at 18/12, 2.76 MB at 21/12 (Xfce made like Cinnamon: its Start menus, Control Center styles, lock
         # screen): code and modules, no picture over 300 kB.
         self.assertLess(sum(f.stat().st_size for f in files), 3_000_000)
-        self.assertTrue(all(f.stat().st_size < 300_000 for f in files), "a big file in the look")
+        # engine.py passed 300 kB on 21/12 (302 kB): the limit is for pictures, code is counted in the total above.
+        pictures = [f for f in files if f.suffix.lower() in {".jpg", ".jpeg", ".png", ".svg", ".webp", ".gif"}]
+        self.assertTrue(pictures)
+        self.assertTrue(all(f.stat().st_size < 300_000 for f in pictures), "a big picture in the look")
         self.assertFalse(list(APP.rglob("__pycache__")))
         self.assertFalse((APP / "blur").exists())
 

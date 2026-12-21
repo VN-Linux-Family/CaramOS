@@ -266,6 +266,28 @@ class HelperTests(HelperTestCase):
         self.assert_seeded(self.root)
         self.assertFalse(other.exists())
 
+    def test_empty_root_is_an_error(self) -> None:
+        # An empty --root (an unset variable in a postinst) never falls back to $DPKG_ROOT or the host's /.
+        for root in ("", "relative/root"):
+            with self.subTest(root=root):
+                result = self.run_helper("seed", "--root", root, env=self.env(DPKG_ROOT=str(self.root)))
+                self.assertEqual(1, result.returncode)
+                self.assertEqual("", result.stdout)
+                self.assertIn("--root must be an absolute folder", result.stderr)
+                self.assertEqual([], os.listdir(self.root))
+                self.assertEqual([], os.listdir(self.work))
+
+    def test_symlinked_release_file_is_an_error(self) -> None:
+        (self.root / "etc").mkdir()
+        (self.root / RELEASE).symlink_to(self.work / "caramos-release")
+        result = self.run_helper("seed", "--root", str(self.root))
+        self.assertEqual(1, result.returncode)
+        self.assertEqual("", result.stdout)
+        self.assertIn("is a symlink", result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+        self.assertEqual([], os.listdir(self.work))
+        self.assertFalse((self.root / "var").exists())
+
     def test_by_is_recorded(self) -> None:
         result = self.run_helper("seed", "--root", str(self.root), "--by", "caramos-convert")
         self.assertEqual(0, result.returncode, result.stderr)

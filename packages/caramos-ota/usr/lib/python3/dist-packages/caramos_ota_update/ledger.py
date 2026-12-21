@@ -48,15 +48,33 @@ def load_ledger(path: Path = MIGRATION_LEDGER_FILE) -> dict[str, Any] | None:
 
 
 def save_ledger(ledger: dict[str, Any], path: Path = MIGRATION_LEDGER_FILE) -> None:
-    """Atomically write migration history."""
+    """Atomically and durably write migration history.
+
+    The temporary file is synced before it is renamed, and the folder after: on ext4 a new name renamed into place
+    without them can come back from a power cut as an empty file, which load_ledger refuses. The seed
+    (caramos_ota_update.seed) relies on it: the ledger must be on disk before /etc/caramos-release is written.
+    """
 
     path.parent.mkdir(parents=True, exist_ok=True)
     temp = path.with_suffix(path.suffix + ".tmp")
     with temp.open("w", encoding="utf-8") as handle:
         json.dump(ledger, handle, indent=2, ensure_ascii=False)
         handle.write("\n")
+        handle.flush()
+        os.fsync(handle.fileno())
     os.replace(temp, path)
     os.chmod(path, 0o644)
+    fsync_directory(path.parent)
+
+
+def fsync_directory(path: Path) -> None:
+    """Make the renames in a folder durable."""
+
+    fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
 
 
 def bootstrap_ledger(

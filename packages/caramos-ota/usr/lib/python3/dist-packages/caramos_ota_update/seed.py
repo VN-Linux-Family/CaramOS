@@ -17,7 +17,7 @@ import os
 from pathlib import Path
 from typing import Any
 
-from .ledger import load_ledger, save_ledger
+from .ledger import fsync_directory, load_ledger, save_ledger
 from .registry import MigrationDescriptor
 from .version_metadata import caramos_release_content
 
@@ -51,14 +51,23 @@ def seed_ledger(
     "seeded": both files written. "resumed": a seeded ledger was there without its release file (a seed cut between
     the two writes), and the release file is written now. "ledger-exists": a ledger is there and nothing is written.
     "release-file-exists": no ledger but a release file (a 1.0.x machine), and nothing is written.
+    Raises SeedPathError, before writing anything, when either path is a symlink or a symlink leads its folder out of
+    `root`.
     """
 
     ledger_path = root / LEDGER_PATH
     release_path = root / RELEASE_PATH
+    # Both paths under the same rule, before anything is read or written: neither may be a symlink (a dangling one
+    # included: it does not count as "no ledger"), nor sit in a folder that a symlink leads out of the root.
+    for path in (ledger_path, release_path):
+        _refuse_symlinked(root, path)
     existing = load_ledger(ledger_path)
     if existing is not None:
         if is_seeded(existing) and not os.path.lexists(release_path):
-            _write_release_file(release_path, product_version)
+            # The version of the caramos-ota that runs now, not seeded["version"]: if caramos-ota was upgraded between
+            # the cut and this run, the release file must not claim the older one. resolve_plan does not look at the
+            # version for timestamp migrations, so no migration decision changes.
+            _write_release_file(release_path, caramos_release_content(product_version))
             return RESUMED
         return LEDGER_EXISTS
     if os.path.lexists(release_path):
@@ -75,15 +84,30 @@ def seed_ledger(
         ],
         "seeded": {"at": now, "by": by, "version": product_version},
     }
+    # save_ledger syncs the ledger and its folder: it is on disk before the release file is written.
     save_ledger(ledger, ledger_path)
-    _write_release_file(release_path, product_version, content)
+    _write_release_file(release_path, content)
     return SEEDED
 
 
-def _write_release_file(path: Path, version: str, content: str | None = None) -> None:
-    """Write /etc/caramos-release atomically (a temporary file renamed over it), mode 0644."""
+class SeedPathError(RuntimeError):
+    """Raised when the ledger or the release file is a symlink, or a symlink leads its folder out of the root."""
 
-    data = (caramos_release_content(version) if content is None else content).encode("utf-8")
+
+def _refuse_symlinked(root: Path, path: Path) -> None:
+    if os.path.islink(path):
+        raise SeedPathError(f"{path} is a symlink: refusing to seed through it")
+    real_root = os.path.realpath(root)
+    # realpath resolves every symlink among the folders that exist; those that do not exist yet are taken as named.
+    real_parent = os.path.realpath(path.parent)
+    if os.path.commonpath([real_root, real_parent]) != real_root:
+        raise SeedPathError(f"{path.parent} leads to {real_parent}, outside {root}: refusing to seed there")
+
+
+def _write_release_file(path: Path, content: str) -> None:
+    """Write /etc/caramos-release atomically (a temporary file renamed over it), mode 0644, and durably."""
+
+    data = content.encode("utf-8")
     path.parent.mkdir(parents=True, exist_ok=True)
     temp = path.with_name(f".{path.name}.caramos-seed")
     fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW | os.O_CLOEXEC, 0o644)
@@ -94,6 +118,7 @@ def _write_release_file(path: Path, version: str, content: str | None = None) ->
             os.fchmod(handle.fileno(), 0o644)
             os.fsync(handle.fileno())
         os.replace(temp, path)
+        fsync_directory(path.parent)
     except BaseException:
         try:
             os.unlink(temp)

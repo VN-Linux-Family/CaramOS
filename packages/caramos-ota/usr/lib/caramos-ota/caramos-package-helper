@@ -5,10 +5,12 @@
       Seed the migration ledger of a system built from packages, then write /etc/caramos-release
       (caramos_ota_update.seed). caramos-settings-common's postinst runs it.
 
-DIR defaults to $DPKG_ROOT, or /. The helper writes nothing but those files under DIR: no log (its output goes to the
-terminal of the dpkg run, and to /var/log/apt/term.log under apt), no apt. -I: no user site, PYTHONPATH or current
-folder on sys.path; -B: no __pycache__, so a fake root or a purge finds nothing extra. It imports the caramos-ota next
-to it (../python3/dist-packages), so inside a fake root it runs the copy under that root.
+DIR must be an absolute folder (an empty --root is an error, never /); without --root it is $DPKG_ROOT, or /. The
+helper writes nothing but those files under DIR: no log (its output goes to the terminal of the dpkg run, and to
+/var/log/apt/term.log under apt), no apt. It refuses the two files when they are symlinks, or when a symlink leads
+their folder out of DIR. -I: no user site, PYTHONPATH or current folder on sys.path; -B: no __pycache__, so a fake
+root or a purge finds nothing extra. It imports the caramos-ota next to it (../python3/dist-packages), so inside a
+fake root it runs the copy under that root.
 """
 
 from __future__ import annotations
@@ -51,7 +53,15 @@ def main(argv: list[str] | None = None) -> int:
     seed_parser.add_argument("--by", default=DEFAULT_BY, help=f"the package that seeds (default: {DEFAULT_BY})")
     args = parser.parse_args(argv)
 
-    root = Path(args.root or os.environ.get("DPKG_ROOT") or "/")
+    if args.root is not None:
+        # Given but empty (a postinst typo, an unset variable): an error, never a fall back to the host's /.
+        if not args.root or not os.path.isabs(args.root):
+            print(f"caramos-package-helper: {args.command}: --root must be an absolute folder, not {args.root!r}",
+                  file=sys.stderr)
+            return 1
+        root = Path(args.root)
+    else:
+        root = Path(os.environ.get("DPKG_ROOT") or "/")
     try:
         return seed(root, args.by)
     except (OSError, RuntimeError, ValueError) as exc:

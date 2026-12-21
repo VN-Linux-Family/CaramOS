@@ -226,6 +226,41 @@ test_tile_badge (void)
   g_object_unref (split);
 }
 
+/* The icon in the middle of its slot, whatever the slot's size: "Kính kiểu macOS" makes the slot a 34 px badge, and
+ * the icon sat at its left, 9 px off the middle (owner 21/12, Cinnamon's in the middle). */
+static void
+test_tile_icon_centred (void)
+{
+  GtkCssProvider *css = gtk_css_provider_new ();
+  GtkWidget *window = gtk_offscreen_window_new ();
+  GtkWidget *tile = cc_tile_new (CC_ICON ("dark-mode-symbolic"), "Dark mode", "Off", G_CALLBACK (noop), NULL, NULL);
+  GtkWidget *slot, *image;
+  GtkAllocation outer, inner;
+  GList *children;
+
+  gtk_css_provider_load_from_data (css, ".caramos-cc-tile-icon-slot { min-width: 34px; min-height: 34px; }", -1, NULL);
+  gtk_style_context_add_provider_for_screen (gdk_screen_get_default (), GTK_STYLE_PROVIDER (css),
+                                             GTK_STYLE_PROVIDER_PRIORITY_USER);
+  cc_tile_set_badge (tile, TRUE);
+  gtk_container_add (GTK_CONTAINER (window), tile);
+  gtk_widget_show_all (window);
+  iterate_for (50);
+  children = gtk_container_get_children (GTK_CONTAINER (cc_tile_toggle (tile)));
+  slot = children->data;
+  g_list_free (children);
+  children = gtk_container_get_children (GTK_CONTAINER (slot));
+  image = children->data;
+  g_list_free (children);
+  gtk_widget_get_allocation (slot, &outer);
+  gtk_widget_get_allocation (image, &inner);
+  g_assert_cmpint (outer.width, ==, 34);
+  g_assert_cmpint (inner.x + inner.width / 2, ==, outer.x + outer.width / 2);
+  g_assert_cmpint (inner.y + inner.height / 2, ==, outer.y + outer.height / 2);
+  gtk_style_context_remove_provider_for_screen (gdk_screen_get_default (), GTK_STYLE_PROVIDER (css));
+  g_object_unref (css);
+  gtk_widget_destroy (window);
+}
+
 /* The Tahoe layout's slider: no number after the track, the icon again instead. */
 static void
 test_slider_tahoe (void)
@@ -234,10 +269,13 @@ test_slider_tahoe (void)
 
   gtk_widget_show_all (row);
   g_assert_false (cc_slider_row_get_tahoe (row));
+  g_assert_cmpint (gtk_box_get_spacing (GTK_BOX (row)), ==, 6);
   cc_slider_row_set_tahoe (row, TRUE);
   g_assert_true (cc_slider_row_get_tahoe (row));
+  g_assert_cmpint (gtk_box_get_spacing (GTK_BOX (row)), ==, 8); /* Cinnamon's tahoe.css: 8 px between the parts */
   cc_slider_row_set_tahoe (row, FALSE);
   g_assert_false (cc_slider_row_get_tahoe (row));
+  g_assert_cmpint (gtk_box_get_spacing (GTK_BOX (row)), ==, 6);
   g_object_unref (row);
 }
 
@@ -445,6 +483,7 @@ main (int argc, char **argv)
   g_test_init (&argc, &argv, NULL);
   g_test_add_func ("/widgets/tile-classes", test_tile_classes);
   g_test_add_func ("/widgets/tile-badge", test_tile_badge);
+  g_test_add_func ("/widgets/tile-icon-centred", test_tile_icon_centred);
   g_test_add_func ("/widgets/slider-tahoe", test_slider_tahoe);
   g_test_add_func ("/widgets/set-only-when-changed", test_set_only_when_changed);
   g_test_add_func ("/widgets/slider-ignores-set-while-dragging", test_slider_ignores_set_while_dragging);

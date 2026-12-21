@@ -14,28 +14,28 @@
 
 static const GdkRectangle MONITOR = { 0, 0, 1920, 1080 };
 
-/* The CaramOS shelf: a 56 px panel window at the bottom. The tooltip ends GAP px over the panel window. */
+/* The CaramOS shelf: a 56 px panel window at the bottom. The tooltip ends ABOVE px over the panel window. */
 static void
 test_bottom_panel (void)
 {
   GdkRectangle panel = { 0, 1024, 1920, 56 };
   int top = -1;
 
-  g_assert_true (cc_tooltip_top (&panel, &MONITOR, 28, 2, &top));
+  g_assert_true (cc_tooltip_top (&panel, &MONITOR, 28, 2, 9, &top));
   g_assert_cmpint (top, ==, 1024 - 2 - 28);
-  g_assert_true (cc_tooltip_top (&panel, &MONITOR, 28, -4, &top));
+  g_assert_true (cc_tooltip_top (&panel, &MONITOR, 28, -4, 9, &top));
   g_assert_cmpint (top, ==, 1024 + 4 - 28);
 }
 
-/* A top bar (macOS, Unity, Hyprland): the tooltip starts GAP px under it. */
+/* A top bar (macOS, Unity, Hyprland): the tooltip starts BELOW px under it. */
 static void
 test_top_panel (void)
 {
   GdkRectangle panel = { 0, 0, 1920, 32 };
   int top = -1;
 
-  g_assert_true (cc_tooltip_top (&panel, &MONITOR, 28, 6, &top));
-  g_assert_cmpint (top, ==, 32 + 6);
+  g_assert_true (cc_tooltip_top (&panel, &MONITOR, 28, 9, 1, &top));
+  g_assert_cmpint (top, ==, 32 + 1);
 }
 
 /* A panel on a second monitor below the first one: the monitor's own edges count. */
@@ -46,7 +46,7 @@ test_second_monitor (void)
   GdkRectangle panel = { 0, 1080 + 768 - 48, 1366, 48 };
   int top = -1;
 
-  g_assert_true (cc_tooltip_top (&panel, &monitor, 28, 6, &top));
+  g_assert_true (cc_tooltip_top (&panel, &monitor, 28, 6, 9, &top));
   g_assert_cmpint (top, ==, 1080 + 768 - 48 - 6 - 28);
 }
 
@@ -57,7 +57,7 @@ test_vertical_panel (void)
   GdkRectangle panel = { 0, 0, 56, 1080 };
   int top = 123;
 
-  g_assert_false (cc_tooltip_top (&panel, &MONITOR, 28, 6, &top));
+  g_assert_false (cc_tooltip_top (&panel, &MONITOR, 28, 6, 0, &top));
   g_assert_cmpint (top, ==, 123);
 }
 
@@ -69,9 +69,9 @@ test_stays_on_the_monitor (void)
   GdkRectangle top_panel = { 0, 0, 1920, 32 };
   int top = -1;
 
-  g_assert_true (cc_tooltip_top (&bottom, &MONITOR, 2000, 6, &top));
+  g_assert_true (cc_tooltip_top (&bottom, &MONITOR, 2000, 6, 0, &top));
   g_assert_cmpint (top, ==, 0);
-  g_assert_true (cc_tooltip_top (&top_panel, &MONITOR, 1060, 6, &top));
+  g_assert_true (cc_tooltip_top (&top_panel, &MONITOR, 1060, 6, 0, &top));
   g_assert_cmpint (top, ==, 1080 - 1060);
 }
 

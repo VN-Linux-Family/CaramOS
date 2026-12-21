@@ -73,3 +73,149 @@ need `dpkg` or `dpkg-parsechangelog` (dpkg-dev) skip without them.
 ```bash
 python3 -B -m unittest discover -s tools/build/tests -t tools/build -v
 ```
+
+# piuparts and the dependency check of caramos-desktop (TC-MS-17, TC-PKG-06)
+
+`.github/workflows/desktop-piuparts.yml` installs and purges each edition's metapackage with piuparts and resolves its
+whole dependency set with `apt-get -s install`, from a local repository of the packages the run builds. It runs for
+pull requests into, and pushes to, `caramos-1.7-packages` that change `packages/caramos-desktop/**`,
+`packages/caramos-ota/**`, `tools/build/**` or the workflow itself, or what the run reads besides: Mint's key
+(`tools/qa/keys/**`) and the scripts its build steps call (`.github/scripts/launchpad-like-build.sh`,
+`scripts/config.sh`, `scripts/utils.sh`, `scripts/ota_bootstrap.sh`). caramos-ota's tests also read `config/` and the
+App Center submodule; those stay out, as `pr-checks.yml` runs the tests on every pull request. Other pull requests get
+no entry at all, because a skipped job would block the merge gate. Its one job, `caramos-desktop dependencies and piuparts install/purge (Cinnamon,
+Xfce)`, is an extra required check on the package pull requests. It is its own workflow, not a job of `pr-checks.yml`,
+so the few-minute PR checks stay as they are (design 4.9 step 3).
+
+The steps:
+
+1. caramos-ota and the six caramos-desktop `.deb` files, stamped `<base>~test0-0caramos1`, built exactly as the jobs
+   `ota` and `desktop-launchpad` of `pr-checks.yml` build them (lintian stays in `pr-checks.yml`).
+2. `local_repo.py write` puts the seven files in a local repository.
+3. The bases, from the cache or built by `piuparts-base.sh` (below).
+4. TC-PKG-06, in the unpacked plain base (`sudo chroot`, the repository bind-mounted at its own path, its
+   `sources_line` and `pin_text` added): `apt-get -s install caramos-desktop-<edition>` exits 0, its plan installs the
+   caramos-ota of this run from `CaramOS-local`, and apt prints no message about a loop or a cycle (the `Inst` and
+   `Conf` lines are left out of that search: `libpulse-mainloop-glib0` is no loop) and no `E:` or `W:` line.
+5. TC-MS-17, piuparts in each edition base (below). After the purge, `dpkg-divert --list` must show no CaramOS
+   diversion: piuparts fails on any diversion the purge left, and `post_purge_caramos_diversions` prints the list and
+   names a CaramOS one.
+
+## local_repo.py
+
+```bash
+python3 -I tools/build/local_repo.py write OUT DEB...   # copy into OUT (new or empty), index; prints OUT
+python3 -I tools/build/local_repo.py sources PATH       # deb [trusted=yes] file:PATH ./
+python3 -I tools/build/local_repo.py pin                # Package: * / Pin: release o=CaramOS-local / Pin-Priority: 1001
+```
+
+`write_repo(out, debs)` copies the files, runs `dpkg-scanpackages --multiversion . > Packages` and writes a `Release`
+with `Origin: CaramOS-local`, `Label: CaramOS-local`, `Suite: local`, a `Date` (apt warns "Invalid 'Date' entry"
+without one) and the SHA256 of `Packages`. The pin makes the stamped caramos-ota (`1.7.0~test0`) win over any newer
+caramos-ota of a PPA. The ISO build of phase 2e uses the same three helpers. `write` refuses an `OUT` that holds
+files, so an old `.deb` can never slip into the index.
+
+## piuparts-base.sh
+
+```bash
+sudo tools/build/piuparts-base.sh OUT.tgz            # the plain base
+sudo tools/build/piuparts-base.sh OUT.tgz cinnamon   # or xfce: an edition base
+```
+
+A `debootstrap --variant=minbase` noble chroot from `http://archive.ubuntu.com/ubuntu` (`main,universe`; minbase as
+piuparts makes its own bases), then `ca-certificates`, then what a Mint 22.3 machine reads on top of Ubuntu, each
+source in its own file under `/etc/apt/sources.list.d/`, because piuparts rewrites `/etc/apt/sources.list` from its
+own `--mirror` (review round 2 P27):
+
+- `linuxmint.list`: `deb [signed-by=/etc/apt/keyrings/linuxmint-archive.gpg] http://packages.linuxmint.com zena main
+  upstream import backport`, with Mint's archive key from `tools/qa/keys/linuxmint-archive.gpg`
+  (`302F0738F465C1535761F965A6616109451BBBF2`). Mint serves `Release` and `Release.gpg`, no `InRelease`; apt reads
+  that.
+- `fcitx5-lotus.list`: exactly the line hook `0150-fcitx5-lotus.hook.chroot` writes on noble, `deb [arch=amd64
+  signed-by=/etc/apt/keyrings/fcitx5-lotus.gpg] https://fcitx5-lotus.pages.dev/apt/noble noble main`, with the key
+  fetched from `https://fcitx5-lotus.pages.dev/pubkey.gpg` as that hook does (fingerprint
+  `321E097BA44B5A53DB8BA81D55991878A14D5828` on 21/12/2026; the script prints it). Phase 2c switches this to the key
+  `caramos-settings-common` ships.
+- `/etc/apt/preferences.d/official-package-repositories.pref`: Mint's pin of `upstream` (priority 700), so Mint's
+  `upstream` wins as on machines. The file is `tools/build/official-package-repositories.pref`, copied byte for byte
+  from the CaramOS 1.5.4 Cinnamon ISO (`/etc/apt/preferences.d/official-package-repositories.pref` of
+  `casper/filesystem.squashfs`, taken with `xorriso -osirrox on ... -extract` and `unsquashfs`, no mount), SHA256
+  `c8195401a07de9cee79722b0126b4fa5f28c96be9659dffbd03224aacf776e58`. No package owns it: Mint's Software Sources
+  (`mintsources` 2.3.8 on that ISO) writes it, not `mintsystem`, so it cannot be taken from a package. It is
+  committed because the runner has no ISO; it changes only when Mint changes its pins.
+
+`apt-get update --error-on=any` then reads every source, so a key or a source that fails stops the base, not
+piuparts. With an edition, `mint-meta-<edition>`, `fcitx5` and `fcitx5-lotus` are installed in the chroot too, without
+recommends as piuparts installs (review round 1 P5): piuparts then installs and purges only the CaramOS packages and
+caramos-ota, Mint's and Ubuntu's own leftovers never show up as CaramOS failures, and whether Mint's maintainer
+scripts run in a chroot is settled once, here. They do: on 21/12/2026 both edition bases built with every package
+configured and no `policy-rc.d` or diversion. The messages they print in a chroot (`Running in chroot, ignoring
+request.`, `invoke-rc.d: initscript dbus, action "reload" failed.`, `Could not create NMClient object`) do not fail
+them, so no fallback applies. Should one ever fail, the edition base gets that package with its script skipped (a
+`policy-rc.d`, or a diversion of the failing helper, written down here with the reason), never a CaramOS package.
+
+The bases hold the release pocket of noble only (`noble`, not `noble-updates` or `noble-security`), as piuparts'
+`--mirror` does: Ubuntu's packages there are older than on machines (`fcitx5 5.1.7-1build3`, `libc6
+2.39-0ubuntu8`).
+
+## piuparts
+
+piuparts left Ubuntu in noble: removed on 15/01/2024 ("Debian: #1061749, ftbfs", Python 3.12), it is back only from
+oracular on, and the package of the newer series needs `libjs-sphinxdoc (>= 8.2)`, which noble does not have. The
+workflow runs Debian 13's piuparts (1.6.0) in a privileged `debian:trixie` container, against the noble chroot of the
+edition base; `--bindmount` puts the local repository at the same path in the chroot.
+
+```bash
+piuparts --basetgz=<edition base> --distribution=noble --mirror "http://archive.ubuntu.com/ubuntu main universe" \
+  --bindmount=<repo> --extra-repo="<sources_line>" --no-upgrade-test \
+  --scriptsdir=tools/build/piuparts-scripts --ignore=/etc/caramos-release --warn-on-debsums-errors \
+  --apt caramos-desktop-<edition>
+```
+
+- `--ignore=/etc/caramos-release`: caramos-ota's helper writes it (it is caramos-ota's file, not
+  `caramos-settings-common`'s), and no package owns it. `/var/lib/caramos-ota/` goes with caramos-ota's own purge.
+  Whether purging every CaramOS package should remove `/etc/caramos-release` too is TC-PKG-09 (phase 2e).
+- `--ignore=/var/log/caramos-ota/` and `--ignore-regex='/var/log/caramos-ota/.*'` (piuparts matches the folder by its
+  exact name with the trailing `/`, and a pattern against the whole path, so the logs in it need the second):
+  caramos-ota's `debian/postrm` keeps its logs on purge on purpose, for support. What purging every CaramOS package
+  should leave goes with TC-PKG-09 in phase 2e, like `/etc/caramos-release`.
+- caramos-ota's `debian/prerm` removes the `__pycache__` folders Python writes next to its modules when root runs them,
+  under dist-packages and under `/usr/share/caramos-ota` (`caramos-settings-common`'s postinst runs
+  `caramos-package-helper`; services and polkit helpers run Driver Check and the lab): piuparts found them left after
+  purge.
+- `--warn-on-debsums-errors`: the edition bases already hold files that Mint changed after dpkg installed them (Xfce:
+  five `.desktop` files of thunar, xfce4-settings and others; Cinnamon: `mate-color-select.desktop` and two
+  freedesktop sounds), and piuparts' debsums check reads the whole chroot, so it fails on every run. The scripts
+  `pre_test_caramos_modified_files`, `post_install_caramos_modified_files` and `post_purge_caramos_modified_files` fail
+  instead on any file that `dpkg --verify` reports after install or after purge and did not before the test.
+- `post_setup_caramos_sources` checks that the base's Mint and Lotus sources survive piuparts' setup:
+  `apt-cache policy mint-meta-core fcitx5-lotus` in piuparts' chroot must still list `packages.linuxmint.com` and
+  `fcitx5-lotus.pages.dev`.
+- No pin in piuparts' chroot: no source but the local repository has a caramos package there.
+
+## Cache
+
+The three bases are cached by ISO week (`date -u +%G-W%V`) and by the hash of `piuparts-base.sh`, the `.pref` file
+and Mint's key, so a new week, or a change to what the bases hold, builds new ones. Only a push to
+`caramos-1.7-packages` saves them (`actions/cache/save`): a pull request's cache would be its own, and pull requests
+read the branch's. A pull request in a week the branch has not run yet builds the bases itself.
+
+Sizes measured on 21/12/2026 (Docker, `ubuntu:24.04`):
+
+| Base | `.tgz` | Unpacked |
+| --- | --- | --- |
+| plain | 37.7 MB | 86 MB |
+| cinnamon | 598.6 MB | 1725 MB |
+| xfce | 527.6 MB | 1536 MB |
+| together | 1.16 GB | |
+
+GitHub keeps 10 GB of Actions cache per repository and drops the least recently used beyond that. On 21/12/2026 the
+repository held 6.05 GB (the two Mint ISOs of `build.yml`, 2.84 GiB and 2.79 GiB), so one week of bases brings it to
+about 7.2 GB; last week's bases are then the least recently used and go first.
+
+## Times
+
+In Docker on a workstation, 21/12/2026, two runs: caramos-ota build and tests 2 min 5 s, the six caramos-desktop
+packages 16 s, the three bases built at once 12 min 6 s and 15 min 53 s (the first run: plain 3 min 42 s, xfce 13 min
+8 s, cinnamon 15 min 53 s), the dependency check 41 s and 1 min 3 s, piuparts 3 to 5 min per edition. The runner's
+times are in the pull request's run.

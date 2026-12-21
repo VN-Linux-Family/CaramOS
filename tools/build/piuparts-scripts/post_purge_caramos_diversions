@@ -1,0 +1,11 @@
+#!/bin/sh
+# piuparts runs this in its chroot after it has purged the CaramOS packages and caramos-ota (TC-MS-17). piuparts itself
+# fails on a diversion the purge left; this prints the list for the log and names a CaramOS one.
+set -e
+diversions=$(dpkg-divert --list)
+echo "dpkg-divert --list after purge:"
+echo "${diversions:-(none)}"
+if echo "${diversions}" | grep -i caramos; then
+  echo "FAIL: CaramOS diversions left after purge" >&2
+  exit 1
+fi

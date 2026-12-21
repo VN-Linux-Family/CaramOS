@@ -1,0 +1,12 @@
+#!/bin/sh
+# Fails when the CaramOS packages changed a file of an installed package (theirs or another's) behind dpkg: a file
+# `dpkg --verify` reports now and did not before the test (pre_test_caramos_modified_files).
+set -e
+dpkg --verify | LC_ALL=C sort > /tmp/caramos-modified-now || true
+new=$(LC_ALL=C comm -13 /tmp/caramos-modified-before /tmp/caramos-modified-now)
+if [ -n "${new}" ]; then
+  echo "FAIL: files changed behind dpkg after install:" >&2
+  echo "${new}" >&2
+  exit 1
+fi
+echo "No file changed behind dpkg after install."

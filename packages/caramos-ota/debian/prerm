@@ -13,6 +13,26 @@ case "$1" in
         ;;
 esac
 
+# Python byte code: Python writes __pycache__ next to caramos-ota's modules when root runs them (caramos-settings-common's
+# postinst runs caramos-package-helper; services and polkit helpers run Driver Check and the lab from
+# /usr/share/caramos-ota), and no package owns it, so dpkg would leave it behind on purge (piuparts,
+# tools/build/README.md). Removed before each removal and upgrade, as dh_python3's py3clean would; a missing folder or
+# a symbolic link is skipped, and a failure here never stops either. One entry for each module folder of debian/install
+# under dist-packages, then caramos-ota's own folder, which holds every other one (tests/test_prerm_pycache.py).
+remove_pycache() {
+    if [ -d "$1" ] && [ ! -L "$1" ]; then
+        find "$1" -depth -type d -name __pycache__ -exec rm -rf {} + || true
+    fi
+}
+case "$1" in
+    remove|upgrade|deconfigure)
+        for module in caramos_ota caramos_ota_audit caramos_ota_notifier caramos_ota_update caramos_daily_wallpaper; do
+            remove_pycache "$DPKG_ROOT/usr/lib/python3/dist-packages/$module"
+        done
+        remove_pycache "$DPKG_ROOT/usr/share/caramos-ota"
+        ;;
+esac
+
 #DEBHELPER#
 
 exit 0

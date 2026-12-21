@@ -15,6 +15,7 @@
 
 #include "cc-i18n.h"
 #include "cc-text.h"
+#include "cc-tooltips.h"
 #include "cc-widgets.h"
 
 /* ---- small helpers ---- */
@@ -810,6 +811,9 @@ cc_style_load (const char *accent, const char *trough)
   loaded_trough = g_strdup (trough);
   if (style_provider == NULL)
     {
+      path = data_path ("tooltips.css");
+      cc_tooltips_install (path);
+      g_free (path);
       style_provider = gtk_css_provider_new ();
       reset_provider = gtk_css_provider_new ();
       gtk_style_context_add_provider_for_screen (screen, GTK_STYLE_PROVIDER (style_provider),

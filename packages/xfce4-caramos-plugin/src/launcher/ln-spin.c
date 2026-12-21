@@ -72,21 +72,26 @@ ln_spin_motion_off (const char *path)
          && g_strcmp0 (json_object_get_string_member (object, "choice"), "off") == 0;
 }
 
-/* Before the image's own drawing: the same drawing, turned and grown about its middle. */
+/* The image's own drawing, turned and grown about its middle, in its place. Not a transform left on CR for the
+ * image's handler: GTK runs each "draw" handler between cairo_save and cairo_restore, so it was gone before the
+ * image drew (the star fruit never turned, owner 21/12). */
 static gboolean
 on_draw (GtkWidget *widget, cairo_t *cr, LnSpin *spin)
 {
   double cx, cy;
 
-  if (spin->tick_id == 0)
+  if (spin->angle == 0 && spin->scale == 1)
     return FALSE;
   cx = gtk_widget_get_allocated_width (widget) / 2.0;
   cy = gtk_widget_get_allocated_height (widget) / 2.0;
+  cairo_save (cr);
   cairo_translate (cr, cx, cy);
   cairo_rotate (cr, spin->angle * G_PI / 180.0);
   cairo_scale (cr, spin->scale, spin->scale);
   cairo_translate (cr, -cx, -cy);
-  return FALSE;
+  GTK_WIDGET_GET_CLASS (widget)->draw (widget, cr);
+  cairo_restore (cr);
+  return TRUE;
 }
 
 static void
@@ -159,6 +164,14 @@ ln_spin_free (LnSpin *spin)
   g_free (spin->motion);
   g_object_unref (spin->image);
   g_free (spin);
+}
+
+void
+ln_spin_hold (LnSpin *spin, double angle, double scale)
+{
+  spin->angle = angle;
+  spin->scale = scale;
+  gtk_widget_queue_draw (spin->image);
 }
 
 void

@@ -10,6 +10,7 @@
  */
 
 #include <glib/gstdio.h>
+#include <string.h>
 #include <gtk/gtk.h>
 
 #include "ln-spin.h"
@@ -100,6 +101,61 @@ test_turns_once (void)
   g_rmdir (dir);
 }
 
+/* The image's drawing at a turn: what the screen shows. GTK draws each "draw" handler between cairo_save and
+ * cairo_restore, so a turn set in one was gone before GtkImage drew (owner 21/12: the star fruit never turned). */
+static cairo_surface_t *
+drawn (GtkWidget *image)
+{
+  cairo_surface_t *surface = cairo_image_surface_create (CAIRO_FORMAT_ARGB32, 32, 32);
+  cairo_t *cr = cairo_create (surface);
+
+  gtk_widget_draw (image, cr);
+  cairo_destroy (cr);
+  cairo_surface_flush (surface);
+  return surface;
+}
+
+static gboolean
+same (cairo_surface_t *a, cairo_surface_t *b)
+{
+  return memcmp (cairo_image_surface_get_data (a), cairo_image_surface_get_data (b),
+                 (gsize) cairo_image_surface_get_stride (a) * cairo_image_surface_get_height (a)) == 0;
+}
+
+static void
+test_draws_turned (void)
+{
+  GtkWidget *window = gtk_offscreen_window_new ();
+  GdkPixbuf *pixbuf = gdk_pixbuf_new (GDK_COLORSPACE_RGB, TRUE, 8, 32, 32);
+  GtkWidget *image;
+  LnSpin *spin;
+  GdkPixbuf *left = gdk_pixbuf_new_subpixbuf (pixbuf, 0, 0, 16, 32);
+  cairo_surface_t *still, *turned, *back;
+
+  /* A picture that a turn changes: red on the left half only. */
+  gdk_pixbuf_fill (pixbuf, 0x00000000);
+  gdk_pixbuf_fill (left, 0xff0000ff);
+  g_object_unref (left);
+  image = gtk_image_new_from_pixbuf (pixbuf);
+  gtk_widget_set_size_request (image, 32, 32);
+  gtk_container_add (GTK_CONTAINER (window), image);
+  gtk_widget_show_all (window);
+  spin = ln_spin_new (image, NULL);
+  still = drawn (image);
+  ln_spin_hold (spin, 45, 1.08);
+  turned = drawn (image);
+  g_assert_false (same (still, turned));
+  ln_spin_hold (spin, 0, 1);
+  back = drawn (image);
+  g_assert_true (same (still, back));
+  cairo_surface_destroy (still);
+  cairo_surface_destroy (turned);
+  cairo_surface_destroy (back);
+  ln_spin_free (spin);
+  gtk_widget_destroy (window);
+  g_object_unref (pixbuf);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -111,6 +167,9 @@ main (int argc, char **argv)
   g_test_add_func ("/launcher-spin/curve", test_curve);
   g_test_add_func ("/launcher-spin/motion-off", test_motion_off);
   if (have_display)
-    g_test_add_func ("/launcher-spin/turns-once", test_turns_once);
+    {
+      g_test_add_func ("/launcher-spin/turns-once", test_turns_once);
+      g_test_add_func ("/launcher-spin/draws-turned", test_draws_turned);
+    }
   return g_test_run ();
 }

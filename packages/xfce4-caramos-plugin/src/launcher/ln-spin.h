@@ -28,6 +28,8 @@ void ln_spin_set_enabled (LnSpin *spin, gboolean enabled);
 /* One turn, unless off, already turning or "Chuyển động: Tắt" is picked: whether it started. */
 gboolean ln_spin_start (LnSpin *spin);
 gboolean ln_spin_running (LnSpin *spin);
+/* Draws the icon at ANGLE degrees and SCALE until the next frame of a turn or its end (each frame, and tests). */
+void ln_spin_hold (LnSpin *spin, double angle, double scale);
 
 /* The turn at MS ms: the angle in degrees and the scale. */
 void ln_spin_at (double ms, double *angle, double *scale);

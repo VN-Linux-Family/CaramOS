@@ -2,7 +2,7 @@
 
 > **For agentic workers:** this file is the map of phase 2. Each sub-plan is executed on its own with superpowers:subagent-driven-development (recommended) or superpowers:executing-plans. Only `plan-phase-2a.md` is written in full; the others are written when the one before them is done, from what it taught.
 
-**Tóm tắt cho anh.** Giai đoạn 2 là giai đoạn lớn nhất: chuyển hết 105 migration, 6 hook và phần overlay vào các gói, rồi dựng ISO từ gói. Một kế hoạch duy nhất thì quá dài để soát từng việc, nên em chia làm 5 phần, làm lần lượt:
+**Tóm tắt cho anh.** Giai đoạn 2 là giai đoạn lớn nhất: chuyển hết 105 migration, 6 hook và phần overlay vào các gói, rồi dựng ISO từ gói. Một kế hoạch duy nhất thì quá dài để soát từng việc, nên tôi chia làm 5 phần:
 
 - **2a, nền móng** (đã viết đầy đủ, `plan-phase-2a.md`, 12 việc): caramos-ota biết chạy trên máy dựng từ gói (tạo sổ migration, ghi tên hệ điều hành theo hai cách, nâng mọi gói của PPA CaramOS đã cài); mọi bản dựng từ nhánh mang số `~test`; mức sàn `caramos-ota (>= 1.7.0~)`; piuparts; `RELEASE_HISTORY` tự tạo từ changelog; cảnh báo khi Ubuntu hay Mint có bản mới hơn gói CaramOS dựng lại; khóa của kho Mint; bản thử caramos-ota đầu tiên lên PPA thử.
 - **2b, bộ máy chung của script gói:** nhận file cũ theo checksum, chuyển hướng file kèm trigger, chặn cài nhầm bản, sinh bảng checksum và danh sách mặc định cũ, bộ chạy bước theo người dùng.

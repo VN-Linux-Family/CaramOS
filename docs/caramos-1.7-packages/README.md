@@ -21,6 +21,9 @@ Ngày 21/12/2026, sau rà soát vòng 5, anh quyết thêm 8 việc (thiết k�
 - **Mỗi thay đổi** đi một nhánh con và một PR nhắm vào `caramos-1.7-packages`, không nhắm vào `main`.
 - **CI:** `pr-checks.yml` chạy cho PR vào `main` và PR vào `caramos-1.7-packages`, và mỗi lần push lên hai nhánh này (trừ push chỉ sửa file `.md`). PR vào nhánh phải xanh hết mới được merge, như PR vào `main`. Đây là luật làm việc: khác `main`, nhánh này chưa bật branch protection, nên GitHub không tự chặn.
 - **Đồng bộ (anh quyết 21/12):** sau mỗi bản phát hành trên `main` và trước mỗi lần ký một giai đoạn, người đang làm giai đoạn đó merge `main` vào nhánh, rồi thêm migration mới vào `research/inventory.md` và `research/takeover-paths.txt`. Check CI `test_inventory_migrations.py` (job `qa-tools`) báo đỏ khi có migration chưa có dòng trong inventory. Lần đầu làm ngày 21/12 (PR #276). Ký giai đoạn 2 phải chờ 1.6.0: TC-PKG-04 cần một caramos-ota 1.6.x thật trên `main`.
+- **Bản dựng từ nhánh là bản thử:** mọi bản dựng từ nhánh (ISO, CI, VM) tự đóng số `<gốc>~test<N>-0caramos1` cho caramos-ota và `caramos-desktop` trong một bản sao, bằng [`tools/build/stamp_test_build.py`](../../tools/build/README.md). Changelog trong repo không đổi. Bản dựng không tải lên dùng N=0, và `upload-test` từ chối N=0.
+- **Khi gộp 1.7.0 vào `main`:**
+  - bỏ override `odd-historical-debian-changelog-version` trong `packages/caramos-desktop/debian/source/lintian-overrides`. Override này chỉ cần cho bản thử, vì bản thử thêm lên đầu changelog một mục `~test` thấp hơn mục `1.7.0-0caramos1`.
 - **`caramos-2.0`:** tách từ nhánh này ngày 20/12, giữ bài khảo sát Mint 27 và các phần thiết kế đã cắt khỏi 1.7.0. Chưa làm gì thêm trên đó cho tới khi xong 1.7.0.
 
 ## Tài liệu

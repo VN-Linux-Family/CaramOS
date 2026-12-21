@@ -9,7 +9,9 @@ name: PR checks
 # The two ISO builds (build.yml, about 10 minutes each) run after the merge, on main, and on every release tag. Before
 # a release tag, the latest ISO builds of main must be green (AGENTS.md, CI/CD).
 # The checks also run for pull requests into, and pushes to, caramos-1.7-packages, the long-lived 1.7.0 branch
-# (docs/caramos-1.7-packages/README.md).
+# (docs/caramos-1.7-packages/README.md). Every build from that branch is a test build (design 4.8): the jobs that build
+# caramos-ota or caramos-desktop build a copy stamped <base>~test0-0caramos1 by tools/build/stamp_test_build.py
+# (tools/build/README.md), never the committed changelog.
 on:
   pull_request:
     branches: [main, caramos-1.7-packages]
@@ -42,11 +44,15 @@ jobs:
           sudo apt-get install -y -qq --no-install-recommends build-essential debhelper dpkg-dev gettext python3
       - name: Migrations (make validate)
         run: make -C packages/caramos-ota validate
-      - name: Tests and .deb, as root
-        # build.yml runs `sudo -E ./build.sh`, which builds this .deb as root (scripts/ota_bootstrap.sh); its
-        # dh_auto_test runs the whole suite. The runner has python3-gi without GTK typelibs, like the ISO build.
-        working-directory: packages/caramos-ota
-        run: sudo -E ./tools/caramos-ota-testkit.sh build-deb
+      - name: Tests and .deb, as root, from a stamped copy (build_caramos_ota_deb, like the ISO build)
+        # build.yml runs `sudo -E ./build.sh`, which builds this .deb as root with this same function
+        # (scripts/ota_bootstrap.sh): in a copy of the repository stamped by tools/build/stamp_test_build.py --auto,
+        # then copied to packages/caramos-ota/dist-testkit/. Its dh_auto_test runs the whole suite. The runner has
+        # python3-gi without GTK typelibs, like the ISO build.
+        run: |
+          sudo -E env SCRIPT_DIR="${GITHUB_WORKSPACE}" bash -ec \
+            '. scripts/config.sh; . scripts/utils.sh; . scripts/ota_bootstrap.sh; build_caramos_ota_deb'
+          ls packages/caramos-ota/dist-testkit/
       - uses: actions/upload-artifact@v5
         with:
           name: caramos-ota-deb
@@ -62,7 +68,10 @@ jobs:
         run: |
           tree="${RUNNER_TEMP}/lp"
           mkdir -p "${tree}"
-          git archive HEAD packages/caramos-ota | tar -x -C "${tree}"
+          # The archive takes caramos-desktop's changelog too, which gives the base; the build sees packages/caramos-ota
+          # only, as on Launchpad.
+          git archive HEAD packages/caramos-ota packages/caramos-desktop/debian/changelog | tar -x -C "${tree}"
+          python3 -I tools/build/stamp_test_build.py --tree "${tree}" --auto
           .github/scripts/launchpad-like-build.sh "${tree}"
 
   desktop-launchpad:
@@ -73,8 +82,17 @@ jobs:
       - name: Build from the source package without network, then lintian (no error, every warning overridden)
         id: build
         run: |
-          d=$(mktemp -d) && git archive HEAD packages/caramos-desktop | tar -x -C "$d" && LINTIAN=1 .github/scripts/launchpad-like-build.sh "$d" caramos-desktop "$d/out" && ls "$d/out"
+          d=$(mktemp -d)
+          # The archive takes caramos-ota's changelog too, which decides whether to stamp (--auto); the build sees
+          # packages/caramos-desktop only, as on Launchpad.
+          git archive HEAD packages/caramos-desktop packages/caramos-ota/debian/changelog | tar -x -C "$d"
+          python3 -I tools/build/stamp_test_build.py --tree "$d" --auto
+          LINTIAN=1 .github/scripts/launchpad-like-build.sh "$d" caramos-desktop "$d/out" && ls "$d/out"
+          # Six .deb files of the stamped version: *_1.7.0~test0-0caramos1_all.deb on the branch.
+          version=$(sed -n '1s/^caramos-desktop (\([^)]*\)).*/\1/p' "$d/packages/caramos-desktop/debian/changelog")
+          echo "version: ${version}"
           test "$(ls "$d/out"/*.deb | wc -l)" = 6
+          test "$(ls "$d/out"/*_"${version}"_all.deb | wc -l)" = 6
           echo "out=$d/out" >> "${GITHUB_OUTPUT}"
       - uses: actions/upload-artifact@v5
         with:
@@ -147,6 +165,8 @@ jobs:
           path: packages/${{ matrix.package }}/build/${{ matrix.package }}_*.deb
           retention-days: 7
 
+  # Also runs the tests of tools/build (the stamping of branch builds), whose test_stamped_tree_mirrors_repo checks the
+  # stamped tree against this checkout, so a new top-level folder cannot be left out of it.
   qa-tools:
     name: tools/qa tests
     runs-on: ubuntu-24.04
@@ -156,12 +176,14 @@ jobs:
       PYTHONPATH: packages/caramos-ota/usr/lib/python3/dist-packages
     steps:
       - uses: actions/checkout@v7
-      - name: Install PIL (screenshot comparison in qa_golden)
+      - name: Install PIL (screenshot comparison in qa_golden) and dpkg-dev (dpkg-parsechangelog in tools/build/tests)
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends python3-pil
+          sudo apt-get install -y -qq --no-install-recommends python3-pil dpkg-dev
       - name: Tests
         run: python3 -m unittest discover -s tools/qa/tests -t tools/qa -v
+      - name: tools/build tests
+        run: python3 -B -m unittest discover -s tools/build/tests -t tools/build -v
 
   scripts:
     name: Build scripts syntax

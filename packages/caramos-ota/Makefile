@@ -228,26 +228,22 @@ upload:
 # sorts above every 1.5.x/1.6.x, so on the main PPA a test build would reach almost every machine within a day and
 # could not be taken back. Hence a PPA of its own, written out literally in the dput line: not $(PPA) or any variable
 # that the command line or the environment can change. <v> is the 1.7 version of packages/caramos-desktop/debian/
-# changelog at HEAD. The version changes only in the copy: test versions are never stamped or committed
-# (prepare-release.py refuses a ~). Before signing, the .changes must be a ~test build of the source caramos-ota, and
-# tools/test-ppa-exists.py must find the test PPA on Launchpad (the owner creates it first).
+# changelog at HEAD, which the archive takes too. The version changes only in the copy: test versions are never
+# stamped or committed (prepare-release.py refuses a ~). tools/build/stamp_test_build.py stamps it, the one stamping
+# implementation of every branch build (tools/build/README.md): it prepends a ~test entry, and refuses (exit 2) a
+# base that has a ~ or cannot be read. Before signing, the .changes must be a ~test build of the source caramos-ota,
+# and tools/test-ppa-exists.py must find the test PPA on Launchpad (the owner creates it first).
 upload-test:
 	$(if $(TEST_N_VALID),,$(error Usage: make upload-test N=<n> with <n> a positive integer: version <v>~test<n>-0caramos1))
 	@tree=$$(mktemp -d) && trap 'rm -rf "$$tree"' EXIT && \
-	  git -C '$(TOP)' archive HEAD packages/caramos-ota | tar -x -C "$$tree" && \
-	  desktop=packages/caramos-desktop/debian/changelog && \
-	  base=$$({ git -C '$(TOP)' show "HEAD:$$desktop" 2>/dev/null || true; } | \
-	    sed -n '1s/^caramos-desktop (\(.*\)-0caramos1) .*/\1/p') && \
-	  if [[ "$$base" == *'~'* ]]; then \
-	    echo "Error: the 1.7 version $$base in $$desktop at HEAD already has a ~" >&2; exit 1; fi && \
-	  if [[ ! "$$base" =~ ^[0-9]+(\.[0-9]+)+$$ ]]; then \
-	    echo "Error: cannot read the 1.7 version from $$desktop at HEAD (<v>-0caramos1 on its first line)" >&2; \
-	    exit 1; fi && \
-	  version="$$base~test$(TEST_N)-0caramos1" && \
+	  desktop=$$(git -C '$(TOP)' ls-tree --name-only HEAD packages/caramos-desktop/debian/changelog) && \
+	  git -C '$(TOP)' archive HEAD packages/caramos-ota $$desktop | tar -x -C "$$tree" && \
+	  stamped=$$(python3 -I '$(TOP)/tools/build/stamp_test_build.py' --tree "$$tree" --n '$(TEST_N)') && \
+	  printf '%s\n' "$$stamped" && \
+	  version=$$(sed -n 's/^caramos-ota //p' <<<"$$stamped") && \
+	  if [[ "$$version" != *'~test$(TEST_N)-0caramos1' ]]; then \
+	    echo "Error: could not stamp ~test$(TEST_N) on the copy of debian/changelog" >&2; exit 1; fi && \
 	  cd "$$tree/packages/caramos-ota" && \
-	  sed -i "1s/^caramos-ota ([^)]*)/caramos-ota ($$version)/" debian/changelog && \
-	  if [[ "$$(sed -n 1p debian/changelog)" != "caramos-ota ($$version) "* ]]; then \
-	    echo "Error: could not stamp $$version on the copy of debian/changelog" >&2; exit 1; fi && \
 	  echo "Building caramos-ota $$version (a copy of HEAD) for ppa:vietnamlinuxfamily/caram-os-test" && \
 	  dpkg-buildpackage -S -us -uc -d && \
 	  changes="../caramos-ota_$${version}_source.changes" && \

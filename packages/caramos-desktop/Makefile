@@ -35,18 +35,19 @@ lp-build:
 build:
 	dpkg-buildpackage -us -uc -b
 
-# dpkg-buildpackage writes the .deb, .buildinfo and .changes files to ..: they move to dist/, and dh's leftovers in
-# debian/ are removed, even when the build fails, so the tests leave nothing but the git-ignored dist/.
+# Every build from the branch is a test build (design 4.8): the .deb files are built in a stamped copy of the
+# repository (tools/build/stamp_test_build.py --auto, so <v>~test0-0caramos1 unless CARAMOS_TEST_N says otherwise),
+# never in this folder, whose changelog stays as committed. The .deb, .buildinfo and .changes files move to the
+# git-ignored dist/, and the copy is removed, even when the build fails.
 test:
 	rm -rf dist && mkdir dist
-	version=$$(dpkg-parsechangelog -S Version) && \
-	  collect() { \
-	    dh_clean; \
-	    for f in $(foreach b,$(BINARIES),../$(b)_$${version}_all.deb) ../$(PACKAGE)_$${version}_*.buildinfo \
-	      ../$(PACKAGE)_$${version}_*.changes; do if [ -e "$$f" ]; then mv "$$f" dist/; fi; done; \
-	  } && \
-	  trap collect EXIT && \
-	  dpkg-buildpackage -us -uc -b
+	tree=$$(mktemp -d) && trap 'rm -rf "$$tree"' EXIT && \
+	  python3 -I '$(TOP)/tools/build/stamp_test_build.py' --repo '$(TOP)' --out "$$tree" --package $(PACKAGE) --auto && \
+	  cd "$$tree/packages/$(PACKAGE)" && \
+	  version=$$(dpkg-parsechangelog -S Version) && \
+	  dpkg-buildpackage -us -uc -b && \
+	  for f in $(foreach b,$(BINARIES),../$(b)_$${version}_all.deb) ../$(PACKAGE)_$${version}_*.buildinfo \
+	    ../$(PACKAGE)_$${version}_*.changes; do if [ -e "$$f" ]; then mv "$$f" '$(CURDIR)/dist/'; fi; done
 	CARAMOS_DESKTOP_DEBS=dist python3 -B -m unittest discover -s tests -v
 
 # The source package of this folder: dist/ (the .deb files of `make test` and `make lp-build`) must not end up in it,
@@ -56,18 +57,19 @@ source:
 	dpkg-buildpackage -S -us -uc -d
 
 # HEAD, as `git archive` gives it, uploaded to the main PPA as <v>~test<N>-0caramos1 (owner decision 20/12: no test
-# PPA yet). The version changes only in the copy: test versions are never committed. This is safe only for
-# caramos-desktop and only until 1.7.0, because no machine has a caramos-desktop package, so apt never pulls a test
-# build onto one. So the recipe uploads no source but caramos-desktop (written out, not $(PACKAGE), which the command
-# line can change), and before signing tools/released-on-ppa.py refuses once any caramos-desktop without ~test is on
-# the main PPA, or when Launchpad does not answer: from then on test builds need the test PPA. The PPA is written out
-# here, not taken from a variable.
+# PPA yet). The version changes only in the copy: test versions are never committed. tools/build/stamp_test_build.py
+# stamps it, the one stamping implementation of every branch build (tools/build/README.md), and refuses (exit 2) a
+# base that has a ~ or cannot be read. This is safe only for caramos-desktop and only until 1.7.0, because no machine
+# has a caramos-desktop package, so apt never pulls a test build onto one. So the recipe uploads no source but
+# caramos-desktop (written out, not $(PACKAGE), which the command line can change), and before signing
+# tools/released-on-ppa.py refuses once any caramos-desktop without ~test is on the main PPA, or when Launchpad does
+# not answer: from then on test builds need the test PPA. The PPA is written out here, not taken from a variable.
 upload-test:
 	$(if $(TEST_N_VALID),,$(error Usage: make upload-test N=<n> with <n> a positive integer: version <v>~test<n>-0caramos1))
 	tree=$$(mktemp -d) && trap 'rm -rf "$$tree"' EXIT && \
 	  git -C '$(TOP)' archive HEAD packages/$(PACKAGE) | tar -x -C "$$tree" && \
+	  python3 -I '$(TOP)/tools/build/stamp_test_build.py' --tree "$$tree" --n '$(TEST_N)' && \
 	  cd "$$tree/packages/$(PACKAGE)" && \
-	  sed -i '1s/^$(PACKAGE) (\([^)~-]*\)-0caramos1)/$(PACKAGE) (\1~test$(TEST_N)-0caramos1)/' debian/changelog && \
 	  dpkg-buildpackage -S -us -uc -d && \
 	  changes=$$(printf '%s\n' ../$(PACKAGE)_*_source.changes) && \
 	  version=$$(sed -n 's/^Version: //p' "$$changes") && \

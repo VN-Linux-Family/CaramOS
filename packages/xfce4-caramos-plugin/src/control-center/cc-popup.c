@@ -2315,8 +2315,11 @@ build (CcPopup *popup)
                              _("Dark mode"), _("Disabled"), G_CALLBACK (on_dark), NULL, popup);
   popup->night = cc_tile_new ((const char *const[]){ "night-light-symbolic", "weather-clear-night-symbolic", NULL },
                               _("Night Light"), _("Disabled"), G_CALLBACK (on_night), NULL, popup);
-  popup->power_mode = cc_tile_new (CC_ICON ("preferences-system-power-symbolic"), _("Power mode"), _("Loading…"),
-                                   G_CALLBACK (on_power_mode), G_CALLBACK (on_power_mode), popup);
+  /* Unity's Humanity has no preferences-system-power-symbolic; Adwaita, which it inherits, has the profile's. */
+  popup->power_mode = cc_tile_new ((const char *const[]){ "preferences-system-power-symbolic",
+                                                          "power-profile-balanced-symbolic", NULL },
+                                   _("Power mode"), _("Loading…"), G_CALLBACK (on_power_mode), G_CALLBACK (on_power_mode),
+                                   popup);
   popup->accent = cc_tile_new ((const char *const[]){ "preferences-color-symbolic", "color-select-symbolic",
                                                       "applications-graphics-symbolic", NULL },
                                _("Accent colour"), "", G_CALLBACK (on_accent), NULL, popup);

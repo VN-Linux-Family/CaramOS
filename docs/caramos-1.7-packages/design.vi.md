@@ -9,7 +9,7 @@ Thiết kế đã qua 4 vòng soát, và mọi lỗi tìm ra đã được sửa
 - **Vòng 4 (20/12):** một agent độc lập đọc thiết kế như người sẽ bắt tay làm, rồi tôi kiểm lại từng điểm với code (`reviews/2026-12-20-duyet-vong-4.md`).
 - **Soát lại sau vòng 4 (20/12):** một agent độc lập đối chiếu ba tài liệu với nhau và với code, rồi tôi kiểm lại từng điểm, kể cả trên ISO 1.5.4 Cinnamon (phần G của cùng file).
 
-Anh đã trả lời 4 câu hỏi ngày 19/12, quyết thêm 3 việc ngày 20/12 và 2 việc ngày 21/12 (mục 8).
+Anh đã trả lời 4 câu hỏi ngày 19/12, quyết thêm 3 việc ngày 20/12 và 2 việc ngày 21/12 (mục 8). Giai đoạn 0 và 1 đã ký ngày 21/12 (PR #256, #263); việc tiếp theo là kế hoạch giai đoạn 2.
 
 **Phạm vi (anh quyết, 20/12):** bản 1.7.0 chỉ làm cho Mint 22 (Ubuntu noble). Mint 27, việc chuyển máy Mint 27 và việc nâng 1.x lên 2.0 thuộc CaramOS 2.0, làm sau trên nhánh `caramos-2.0` (thư mục `docs/caramos-2.0/`).
 

@@ -31,6 +31,31 @@ class FindUnrootedPathsTests(unittest.TestCase):
         )
         self.assertEqual(find_unrooted_paths(script), [])
 
+    def test_single_quoted_dpkg_root_is_reported(self) -> None:
+        # The shell does not expand $DPKG_ROOT inside single quotes.
+        self.assertEqual(find_unrooted_paths("echo x > '$DPKG_ROOT/etc/y'\n"), [(1, "/etc/y")])
+        self.assertEqual(find_unrooted_paths("echo x > '${DPKG_ROOT}/etc/y'\n"), [(1, "/etc/y")])
+
+    def test_double_quotes_inside_single_quotes_pass(self) -> None:
+        # The inner shell of a trap or `sh -c` expands them.
+        self.assertEqual(find_unrooted_paths("trap 'rm -f \"$DPKG_ROOT/etc/y.tmp\"' EXIT\n"), [])
+
+    def test_tool_name_in_string_does_not_hide(self) -> None:
+        script = 'echo "run dpkg-divert later"; cp x /etc/y\n'
+        self.assertEqual(find_unrooted_paths(script), [(1, "/etc/y")])
+        # In the same command too: the string is an argument of echo, not a dpkg-divert call.
+        self.assertEqual(find_unrooted_paths('echo "dpkg-divert failed" > /etc/y\n'), [(1, "/etc/y")])
+        self.assertEqual(find_unrooted_paths("echo 'see dpkg-divert' >> /var/log/x\n"), [(1, "/var/log/x")])
+
+    def test_tool_in_command_substitution_still_counts(self) -> None:
+        script = 'real="$(dpkg-divert --truename /usr/lib/os-release)"\n'
+        self.assertEqual(find_unrooted_paths(script), [])
+        self.assertEqual(find_unrooted_paths("real=`dpkg-divert --truename /usr/lib/os-release`\n"), [])
+
+    def test_lib64_run_tmp_checked(self) -> None:
+        script = "rm /run/x\nls /lib64/x\n: > /tmp/x\n"
+        self.assertEqual(find_unrooted_paths(script), [(1, "/run/x"), (2, "/lib64/x"), (3, "/tmp/x")])
+
 
 class PackageScriptsTests(unittest.TestCase):
     def test_package_scripts_are_clean(self) -> None:

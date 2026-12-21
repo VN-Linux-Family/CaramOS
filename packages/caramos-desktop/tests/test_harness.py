@@ -21,6 +21,8 @@ HOST_SESSION = {
     "XDG_RUNTIME_DIR": "/run/user/1000",
     "LD_PRELOAD": "/nonexistent/libhost.so",
     "QA_FAIL_AT": "from-the-host",
+    # With it, fakeroot would not try the real chown, and strace would not see a chown outside the root.
+    "FAKEROOTDONTTRYCHOWN": "1",
 }
 
 
@@ -45,9 +47,7 @@ def build_deb(folder: Path, name: str, scripts: dict[str, str]) -> Path:
 
 
 def needs_dpkg_tools() -> None:
-    missing = [tool for tool in ("dpkg", "dpkg-deb", "fakeroot") if shutil.which(tool) is None]
-    if missing:
-        raise unittest.SkipTest(f"not installed: {', '.join(missing)}")
+    harness.require_tools("dpkg", "dpkg-deb", "fakeroot")
 
 
 class IsolationTests(unittest.TestCase):
@@ -88,6 +88,12 @@ class IsolationTests(unittest.TestCase):
         self.assertEqual(failing["QA_FAIL_AT"], "postinst")
         self.assertEqual(env["TMPDIR"], str(root.base / "tmp"))
 
+    def test_path_include_given(self) -> None:
+        # After the host's configuration, so a host path-exclude (a minimized image) drops nothing in the fake root.
+        argv = self.fake_root().argv("-i", "x.deb")
+        self.assertIn("--path-include=*", argv)
+        self.assertLess(argv.index("--path-include=*"), argv.index("-i"))
+
     def test_scripts_see_only_the_minimal_environment(self) -> None:
         needs_dpkg_tools()
         root = self.fake_root()
@@ -99,7 +105,7 @@ class IsolationTests(unittest.TestCase):
         for name, value in HOST_SESSION.items():
             # fakeroot sets an LD_PRELOAD of its own; the host's must not reach the scripts.
             self.assertNotIn(value, seen.get(name, ""), name)
-        for name in ("DISPLAY", "DBUS_SESSION_BUS_ADDRESS", "XDG_RUNTIME_DIR", "QA_FAIL_AT"):
+        for name in ("DISPLAY", "DBUS_SESSION_BUS_ADDRESS", "XDG_RUNTIME_DIR", "QA_FAIL_AT", "FAKEROOTDONTTRYCHOWN"):
             self.assertNotIn(name, seen)
         self.assertEqual(seen["HOME"], str(root.home))
 
@@ -133,7 +139,8 @@ class TracedTests(unittest.TestCase):
         self.addCleanup(self.root.close)
         outside = tempfile.TemporaryDirectory(prefix="caramos-desktop-outside-")
         self.addCleanup(outside.cleanup)
-        self.outside = Path(outside.name)
+        # Resolved, as strace prints the directory behind a descriptor.
+        self.outside = Path(outside.name).resolve()
         debs = tempfile.TemporaryDirectory(prefix="caramos-desktop-debs-")
         self.addCleanup(debs.cleanup)
         self.debs = Path(debs.name)
@@ -164,6 +171,48 @@ class TracedTests(unittest.TestCase):
         with self.assertRaisesRegex(AssertionError, "written-by-preinst"):
             self.root.dpkg("--install", str(deb), fail_at="preinst")
 
+    def install_outside_writer(self, name: str, postinst: str) -> list[str]:
+        """Install a package whose postinst runs `postinst`; the paths outside the fake root that the check saw."""
+        deb = build_deb(self.debs, name, {"postinst": postinst})
+        with self.assertRaisesRegex(AssertionError, "wrote outside the fake root"):
+            self.root.install(deb)
+        return self.root.outside(self.root.writes)
+
+    def test_relative_write_outside_is_seen(self) -> None:
+        outside = self.install_outside_writer("caramos-relative-writer", f'cd "{self.outside}" && : > x')
+        self.assertIn(f"{self.outside}/x", outside)
+
+    def test_dirfd_write_outside_is_seen(self) -> None:
+        script = (
+            "python3 -c 'import os; "
+            f'os.open("x", os.O_WRONLY | os.O_CREAT, dir_fd=os.open("{self.outside}", os.O_RDONLY))\''
+        )
+        self.assertIn(f"{self.outside}/x", self.install_outside_writer("caramos-dirfd-writer", script))
+
+    def test_rmdir_outside_is_seen(self) -> None:
+        # Relative, in a child of the shell that changed directory: the cwd of each pid is followed.
+        (self.outside / "d").mkdir()
+        outside = self.install_outside_writer("caramos-rmdir-writer", f'cd "{self.outside}" && rmdir d')
+        self.assertIn(f"{self.outside}/d", outside)
+        self.assertFalse((self.outside / "d").exists())
+
+    def test_truncate_outside_is_seen(self) -> None:
+        (self.outside / "f").write_text("kept\n", encoding="utf-8")
+        outside = self.install_outside_writer("caramos-truncate-writer", f'truncate -s0 "{self.outside}/f"')
+        self.assertIn(f"{self.outside}/f", outside)
+
+    def test_chown_outside_is_seen(self) -> None:
+        (self.outside / "f").write_text("", encoding="utf-8")
+        outside = self.install_outside_writer("caramos-chown-writer", f'chown "$(id -u)" "{self.outside}/f"')
+        self.assertIn(f"{self.outside}/f", outside)
+
+    def test_failure_message_has_stderr(self) -> None:
+        # dpkg refuses the command line before it locks its database, so nothing is written at all.
+        deb = build_deb(self.debs, "caramos-refused", {})
+        with self.assertRaises(AssertionError) as caught:
+            self.root.dpkg("--install", "--no-such-option", str(deb))
+        self.assertIn("unknown option --no-such-option", str(caught.exception))
+
     def test_writes_inside_pass(self) -> None:
         deb = build_deb(self.debs, "caramos-rooted-writer", {"postinst": 'touch "$DPKG_ROOT/tmp/rooted"'})
         self.root.install(deb)
@@ -192,6 +241,28 @@ class StraceAvailabilityTests(unittest.TestCase):
             mock.patch.dict(os.environ, {"CI": "true"}),
         ):
             with self.assertRaisesRegex(AssertionError, "strace is not installed"):
+                FakeRoot(self.base, traced=True)
+
+
+class FakerootAvailabilityTests(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory(prefix="caramos-desktop-root-")
+        self.addCleanup(tmp.cleanup)
+        self.base = Path(tmp.name)
+        which = shutil.which
+        self.no_fakeroot = mock.patch.object(
+            harness.shutil, "which", side_effect=lambda name, path=None: None if name == "fakeroot" else which(name)
+        )
+
+    def test_skips_without_fakeroot_on_a_workstation(self) -> None:
+        with self.no_fakeroot, mock.patch.dict(os.environ):
+            os.environ.pop("CI", None)
+            with self.assertRaises(unittest.SkipTest):
+                FakeRoot(self.base, traced=True)
+
+    def test_fails_without_fakeroot_in_ci(self) -> None:
+        with self.no_fakeroot, mock.patch.dict(os.environ, {"CI": "true"}):
+            with self.assertRaisesRegex(AssertionError, "fakeroot"):
                 FakeRoot(self.base, traced=True)
 
 
@@ -231,6 +302,69 @@ class WrittenPathsTests(unittest.TestCase):
         self.assertEqual(
             written_paths(trace), ["/r/var/lib/dpkg/status-new", "/r/var/lib/dpkg/lock", "/r/var/log/dpkg.log"]
         )
+
+
+    def test_new_calls_are_traced(self) -> None:
+        trace = "\n".join(
+            (
+                '12 rmdir("/r/d") = 0',
+                '12 truncate("/r/t", 0) = 0',
+                '12 ftruncate(3</r/ft>, 0) = 0',
+                '12 chown("/r/c", 0, 0) = 0',
+                '12 lchown("/r/l", 0, 0) = 0',
+                '12 fchownat(AT_FDCWD</>, "/r/fc", 0, 0, 0) = 0',
+                '12 fchownat(4</r/empty>, "", 0, 0, AT_EMPTY_PATH) = 0',
+            )
+        )
+        self.assertEqual(
+            written_paths(trace), ["/r/d", "/r/t", "/r/ft", "/r/c", "/r/l", "/r/fc", "/r/empty"]
+        )
+
+    def test_descriptors_resolve_relative_paths(self) -> None:
+        trace = "\n".join(
+            (
+                '12 openat(AT_FDCWD</h/cwd>, "a", O_WRONLY|O_CREAT|O_TRUNC, 0666) = 3</h/cwd/a>',
+                '12 openat(3</h/dir>, "b", O_WRONLY|O_CREAT|O_CLOEXEC, 0777) = 4</h/dir/b>',
+                '12 unlinkat(5</h/we\\76ird \\"d>, "c", 0) = 0',
+                '12 renameat2(AT_FDCWD</h>, "e", 6</r>, "f", RENAME_NOREPLACE) = 0',
+                '12 symlinkat("/etc/x", 7</h/links>, "g") = 0',
+            )
+        )
+        self.assertEqual(
+            written_paths(trace),
+            ["/h/cwd/a", "/h/dir/b", '/h/we\\76ird \\"d/c', "/h/e", "/r/f", "/h/links/g"],
+        )
+
+    def test_cwd_is_followed_per_pid(self) -> None:
+        trace = "\n".join(
+            (
+                '10 mkdir("a", 0777) = 0',
+                '10 chdir("/h") = 0',
+                '10 chdir("/nowhere") = -1 ENOENT (No such file or directory)',
+                '10 mkdir("b", 0777) = 0',
+                '10 vfork( <unfinished ...>',
+                # The child runs before its parent's vfork returns, in the directory the parent was in.
+                '11 rmdir("c") = 0',
+                '11 chdir("sub") = 0',
+                '11 unlink("d") = 0',
+                '10 <... vfork resumed>) = 11',
+                '10 creat("e", 0666) = 3</h/e>',
+                '10 clone(child_stack=NULL, flags=SIGCHLD) = 12',
+                '10 chdir("/r") = 0',
+                '12 chmod("f", 0644) = 0',
+                '10 fchdir(3</h/sub>) = 0',
+                '10 rename("../g", "h") = 0',
+            )
+        )
+        self.assertEqual(
+            written_paths(trace, cwd="/start"),
+            ["/start/a", "/h/b", "/h/c", "/h/sub/d", "/h/e", "/h/f", "/h/g", "/h/sub/h"],
+        )
+
+    def test_dot_dot_is_resolved(self) -> None:
+        trace = '12 openat(AT_FDCWD</r>, "../outside/x", O_WRONLY|O_CREAT, 0666) = 3</outside/x>'
+        self.assertEqual(written_paths(trace), ["/outside/x"])
+        self.assertEqual(written_paths('12 mkdir("/r/../y", 0777) = 0'), ["/y"])
 
 
 class HookProcessesTests(unittest.TestCase):

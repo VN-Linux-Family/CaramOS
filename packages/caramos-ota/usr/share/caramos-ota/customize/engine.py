@@ -1265,6 +1265,13 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
                         "TILE_BOTTOM": benv["H"] + 2 * edge - top - (benv["T"] - 6),
                         "BAR_LINE": bar if not bl else over_colour(benv["BLINE"], bar)}
     cinnamon_bar.update(island_geometry(mods, given, variant, panels) if benv else {})
+    # APPS_LINE: the apps' block's "Viền" as Cinnamon draws it (blocks_zones LINEC: "none" for none), when picked
+    # (not "Tự động"): the Dock's shelf (dock/xfce.css) keeps its own line otherwise. "" when not picked.
+    cinnamon_bar["APPS_LINE"] = ""
+    if benv and given["taskbar"].get("apps_border", AUTO) != AUTO:
+        zones = blocks_zones(given["taskbar"], {m_["slot"]: lay for _s, m_, _o, lay in bars(mods, given)}
+                             .get("taskbar", {}), {**palette, **by_variant(tm.get("vars", {}), variant), **benv}, variant)
+        cinnamon_bar["APPS_LINE"] = next((z["LINEC"] for _z, z in zones if z["LEAD"] == "apps"), "")
     cinnamon_bar.setdefault("ISLES", False)
     # MARKS: the marks under running apps drawn by the bar's, the shelf's or the Dock's CSS as on Cinnamon
     marks = xfce_css_marks(mods, given, variant, panels)
@@ -1342,8 +1349,13 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
         # bar's colour, as see-through as the bar; the C Control Center (2.0) has no such window and gets nothing.
         r, g, b, a = holder["fill"]
         parts.append(XFCE_CC_PLUG_FILL.format(round(r * 255), round(g * 255), round(b * 255), f"{round(a, 3):g}"))
-    if right_split_xfce_css(mods, sel, variant, cinnamon_bar):
-        parts.append(right_split_xfce_css(mods, sel, variant, cinnamon_bar))
+    # Blocks apart: the pills in the tray's own colour (pill_tones of the taskbar in blocks), as on Cinnamon; the
+    # nearest style (legacy_sel) has one colour for every island, the first block's that has one.
+    tones = pill_tones(tm, given["taskbar"], variant)[:2] if benv and not given["taskbar"].get("joined") else None
+    if right_split_xfce_css(mods, sel, variant, cinnamon_bar, tones):
+        parts.append(right_split_xfce_css(mods, sel, variant, cinnamon_bar, tones))
+    if xfce_block_islands(mods, given, variant, panels):
+        parts.append(xfce_block_islands(mods, given, variant, panels))
     if xfce_strip_css(mods, sel, variant, panels, not marks):
         parts.append(xfce_strip_css(mods, sel, variant, panels, not marks))
     css = "\n".join(parts)
@@ -2893,6 +2905,231 @@ def island_geometry(mods, given, variant, panels):
             "LEFT_R": corners(o["start_radius"]), "WS_STYLE": o["workspaces_style"], "MARKC": env["MARKC"]}
 
 
+# The widget that paints a plugin's piece of a block's island on Xfce (xfce_block_islands), by the ids the looks give
+# them, and the widgets inside it that painted a piece of their own before (CaramOS's panel-islands.css): cleared. The
+# Start button's widget is caramos-launcher's box inside its button: the plugin paints the button itself at the
+# application's priority, over the theme.
+XFCE_PIECES = {
+    XFCE_ITEMS["start"]: ("#caramos-launcher-1 #caramos-launcher-button > box", ()),
+    XFCE_PAGER: ("#caramos-workspaces > box", ()),
+    XFCE_ITEMS["tasks"]: ("#docklike-plugin", ()),
+    XFCE_ITEMS["tray"]: ("#systray-3 > box", ()),
+    XFCE_ITEMS["clock"]: ("#caramos-control-center", ("#caramos-control-center #clock-button",
+                                                       "#caramos-control-center #caramos-cc-indicator")),
+    XFCE_ITEMS["help"]: ("#launcher-6 button", ()),
+    XFCE_CLOCK: (XFCE_CLOCK_CSS["caramos-clock"][0], ()),
+}
+
+
+def xfce_island_box(o, cin, size, side):
+    """An island's margins in an Xfce panel size px thick on the side edge, where Cinnamon's is on the screen
+    (blocks_zones): (towards the screen's middle, at the screen's edge). Cinnamon's panel is cin px; the island has
+    the blocks' inner margin on the screen's middle side and "Cách mép màn hình" (else the inner margin) on the
+    other."""
+    inner = min(4, max(1, int(o["pad"]) - 4))
+    outer = int(o.get("float", 0)) or inner
+    return max(0, size - (cin - inner)), outer
+
+
+def xfce_island_patches(ids, env, top, bottom, held, clock_hover=None):
+    """The patches lit when pointed at in an island of xfce_block_islands (plugins ids, top and bottom its margins
+    in the panel held), as Cinnamon's (blocks/style.css): TRAY_MARGIN px off the island's long edges, as round as
+    the tray's corners, in the hover colour of the block they stand on (hover_on: TRAY_HOVER). The tray's icons
+    centred in the island: the tray lays them out from the panel's thickness, not its box's. clock_hover: the clock in
+    the middle's, when not TRAY_HOVER."""
+    tm, r, hover = env["TRAY_MARGIN"], min(env["TRAY_R"], 16), env["TRAY_HOVER"]
+    out = []
+    if XFCE_ITEMS["tray"] in ids:
+        # the tray lays its icons out from the panel's middle moved by its box's top margin, then by half the
+        # buttons' (top less bottom): all of the island's margins under the buttons centres them in it, at the top
+        # and the bottom alike (VM 21/12: mirrored, they sat 9 px low in a bar at the top)
+        out.append(f"""#systray-3 button {{
+  margin-top: {tm}px;
+  margin-bottom: {top + bottom + tm}px;
+  border-radius: {r}px;
+}}
+#systray-3 button:hover,
+#systray-3 button:active,
+#systray-3 button:checked {{
+  background-color: {hover};
+}}""")
+    if XFCE_ITEMS["clock"] in ids:
+        out.append(f"""#caramos-control-center #clock-button label,
+#caramos-control-center #caramos-cc-indicator > box {{
+  margin-top: {tm}px;
+  margin-bottom: {tm}px;
+  padding-top: 0;
+  padding-bottom: 0;
+  border-radius: {r}px;
+}}
+#caramos-control-center #clock-button:hover label,
+#caramos-control-center #clock-button:checked label,
+#caramos-control-center #caramos-cc-indicator:hover > box,
+#caramos-control-center #caramos-cc-indicator:active > box,
+#caramos-control-center #caramos-cc-indicator:checked > box {{
+  background-color: {hover};
+}}
+/* open (its popup): the patch only, never the base theme's button:checked over the whole button */
+#caramos-cc-indicator:checked,
+#clock-button:checked {{
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+}}""")
+    if XFCE_ITEMS["help"] in ids:
+        out.append(f"""#launcher-6 button image {{
+  margin-top: {tm}px;
+  margin-bottom: {tm}px;
+  padding-top: 0;
+  padding-bottom: 0;
+  border-radius: {r}px;
+}}
+#launcher-6 button:hover image,
+#launcher-6 button:checked image {{
+  background-color: {hover};
+}}""")
+    if XFCE_CLOCK in ids:
+        button = XFCE_CLOCK_CSS["caramos-clock"][0]
+        out.append(f"""{button} > box {{
+  margin: {tm}px {max(0, tm - 4)}px;
+  padding: 0 8px;
+  border-radius: {r}px;
+}}
+{button}:hover > box,
+{button}:checked > box {{
+  background-color: {clock_hover or hover};
+}}""")
+    if XFCE_ITEMS["start"] in ids:
+        # caramos-launcher lights its button under the box (the plugin's CSS): a round patch over the island in its
+        # place, as big as the plugin's (the panel's thickness less 4 px each side), round the icon.
+        d = held["size"] - 8
+        out.append(f"""#caramos-launcher-1 #caramos-launcher-button:hover > box,
+#caramos-launcher-1 #caramos-launcher-button:checked > box {{
+  background-image: radial-gradient(circle {d // 2}px at center, {hover} {d // 2 - 0.5}px, transparent {d // 2}px);
+  background-origin: content-box;
+  background-clip: border-box;
+  background-size: {d}px {d}px;
+  background-position: center;
+  background-repeat: no-repeat;
+}}""")
+    return "\n".join(out)
+
+
+def xfce_block_islands(mods, given, variant, panels):
+    """The blocks apart of a taskbar in blocks along the bottom or the top ("Tách rời") as Cinnamon draws them
+    (blocks_zones): each zone's island in its first block's own colour, "Độ trong suốt", "Bo góc" and "Viền", the
+    zones with no colour clear. On Xfce each zone is a panel of its own (xfce_layout, "islands") and each plugin in it
+    paints its piece of the island (XFCE_PIECES): the first its round start, the last its round end, all of them the
+    island's height where Cinnamon's is. The tray's zone in pills ("Nền bo tròn ở góc phải" other than "one") has no
+    island, its pills are right_split_xfce_css's. Before this, every island took one block's look (style_from_blocks:
+    the apps', or the first block with a colour). "" for any other bar."""
+    o = given.get("taskbar", {})
+    tm = mods["taskbar"].get(o.get("use"), {})
+    if "blocks" not in tm or o.get("joined") or o.get("position") not in ("bottom", "top"):
+        return ""
+    near = legacy_sel(mods, given, variant)["taskbar"]["use"]
+    if near not in ("islands", "shelf"):
+        return ""  # the Dock (no Start and no tray in a colour): taskbar/dock/xfce.css draws its shelf
+    theme = mods["windows"][given["windows"]["use"]]
+    palette, vars_ = theme["palette"][variant], by_variant(tm.get("vars", {}), variant)
+    lay = {m_["slot"]: lay for _s, m_, _o, lay in bars(mods, given)}.get("taskbar", {})
+    env = {**palette, **vars_, **blocks_env(o, lay, palette, vars_, variant)}
+    cin = panel_size(tm, o, lay)[0]
+    edges = dict(XFCE_ISLANDS_TOP if o["position"] == "top" else XFCE_ISLANDS)
+    pills = o.get("tray_split", "one") != "one" and "status-2" in plugin_features()
+    hidden = given.get("start-button", {}).get("button") == "hidden" and "start-hidden-1" in plugin_features()
+    parts = []
+    for zone, z in blocks_zones(o, lay, env, variant):
+        held = next((p for p in panels if p["slot"] == "taskbar" and p["position"] == edges[zone]), None)
+        if not held:
+            continue
+        ids = [i for i in held["plugins"] if i in XFCE_PIECES and not (hidden and i == XFCE_ITEMS["start"])]
+        if not ids or (pills and set(ids) & {XFCE_ITEMS["tray"], XFCE_ITEMS["clock"], XFCE_ITEMS["help"]}):
+            continue  # the tray's zone in pills: no island (right_split_xfce_css)
+        if (z["COLOR"] == NONE or z["ALPHA"] <= 0) and z["LINEC"] == "none":
+            # no island (the Start block of "Ba cụm"): nothing under its plugins, each as the nearest style draws it
+            clear = [XFCE_PIECES[i][0] for i in ids if i != XFCE_ITEMS["start"]]
+            if clear:
+                parts.append(f"/* {zone}: {z['LEAD']}'s, no island */\n" + ",\n".join(clear) + """ {
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+}""")
+            continue
+        middle, edge = xfce_island_box(o, cin, held["size"], o["position"])
+        top, bottom = (middle, edge) if o["position"] == "bottom" else (edge, middle)
+        colour = "transparent" if z["COLOR"] == NONE else Expr.rgba(z["COLOR"], z["ALPHA"])
+        line = "transparent" if z["LINEC"] == "none" or z["COLOR"] == NONE else z["LINEC"]
+        r = min(z["R"], (held["size"] - top - bottom) // 2)
+        pad = 8 if z["LEAD"] == "apps" else 4
+        fl = int(o.get("float", 0))
+        parts.append(f"/* {zone}: {z['LEAD']}'s island */")
+        for n, i in enumerate(ids):
+            first, last = n == 0, n == len(ids) - 1
+            sel_, inside = XFCE_PIECES[i]
+            corners_ = f"{r if first else 0}px {r if last else 0}px {r if last else 0}px {r if first else 0}px"
+            ring = ["inset 0 1px " + line, "inset 0 -1px " + line] + (["inset 1px 0 " + line] if first else []) + \
+                (["inset -1px 0 " + line] if last else [])
+            # the island off the screen's edge as far as Cinnamon's ("Cách mép màn hình", its panel's padding)
+            left = fl if first and zone == "left" else 0
+            right = fl if last and zone == "right" else 0
+            if i == XFCE_ITEMS["start"]:
+                # caramos-launcher's box is as wide as the icon, in the middle of a square button as wide as the panel
+                # is thick (gap px each side), and is centred whatever its margins: its padding makes it the piece,
+                # from the island's start (left) to the button's end (right), the icon where it was; the margins move
+                # the centred box to its place (VM 21/12: a box grown by negative margins stayed as wide).
+                size, gap = held["size"], (held["size"] - held["icon"]) // 2
+                x0, x1 = left, size - right
+                shift = x0 - (size - (x1 - x0)) // 2
+                # at the top of the screen xfce4-panel gives the button 1 px less on every side (VM 21/12): the box
+                # 1 px over it, the next piece 1 px under its end (no seam)
+                k = 1 if o["position"] == "top" else 0
+                margin = f"{top - k}px {max(0, -2 * shift)}px {bottom - k}px {max(0, 2 * shift) - k}px"
+                padding = f"0 {x1 - gap - held['icon']}px 0 {gap - x0}px"
+            else:
+                # the switcher's own room inside the island as on Cinnamon (blocks/style.css: 6 px for "Chấm to")
+                own = (6 if o.get("workspaces_style") == "big" else 4) if i == XFCE_PAGER else 0
+                after_start = n == 1 and ids[0] == XFCE_ITEMS["start"] and o["position"] == "top"
+                margin = f"{top}px {right}px {bottom}px {-1 if after_start else left}px"
+                padding = f"0 {own + (pad if last else 0)}px 0 {own + (pad if first else 0)}px"
+            # a button's own :hover and :checked too: the nearest style lights the whole clock in its one colour
+            states = f",\n{sel_}:hover,\n{sel_}:checked" if i == XFCE_CLOCK else ""
+            parts.append(f"""{sel_}{states} {{
+  margin: {margin};
+  padding: {padding};
+  border-radius: {corners_};
+  color: {z['INK']};
+  background-color: {colour};
+  background-image: none;
+  box-shadow: {', '.join(ring) if line != 'transparent' else 'none'};
+}}""")
+            if inside:
+                parts.append(",\n".join(inside) + f""" {{
+  margin-top: 0;
+  margin-bottom: 0;
+  color: {z['INK']};
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+}}""")
+        if z["INK"] != env["TEXT"]:
+            # a block dark in the light look (or light in the dark one, or its own text colour): its words and
+            # icons in the colour that reads on it, as Cinnamon's block.css; the theme colours the panel's labels
+            sels = [f"{XFCE_PIECES[i][0]} {w}" for i in ids if i != XFCE_ITEMS["start"] for w in ("label", "image")]
+            if sels:
+                parts.append(",\n".join(sels) + f""" {{
+  color: {z['INK']};
+}}""")
+        # the clock in the middle lit as the islands' style has it (8 % of its text over the island: the Hyprland
+        # looks as before), its island now the zone's colour
+        mix = f"mix({colour}, @caramos_island_fg, 0.08)" if near == "islands" and colour != "transparent" else None
+        parts.append(xfce_island_patches(ids, env, top, bottom, held, mix))
+    if not parts:
+        return ""
+    return "/* ===== The blocks apart, each zone's island in its own block's look (engine.xfce_block_islands) ===== */\n" \
+        + "\n".join(parts) + "\n"
+
+
 def isles_help(geo):
     """Feedback & Help in islands apart (the Hyprland look, island_geometry) as Cinnamon's: 40 px, 4 px after the
     Control Center's last pill, as far from the screen's edge as there (the islands' FLOAT, the zone's padding 4 and
@@ -2920,7 +3157,7 @@ def isles_help(geo):
 """
 
 
-def right_split_xfce_css(mods, sel, variant, geo=None):
+def right_split_xfce_css(mods, sel, variant, geo=None, tones=None):
     """Xfce's CSS of "Nền bo tròn ở góc phải" other than "one", with the plugin's status-2 (chunks): its pills
     (.caramos-cc-chunk), the clock's and Feedback & Help's as pills, and each icon of the tray that is a button
     (StatusNotifier: Lotus, most apps today), as Cinnamon makes every tray icon a pill in both modes. Not the old
@@ -2931,6 +3168,8 @@ def right_split_xfce_css(mods, sel, variant, geo=None):
         return ""
     _side, o, mode, m = split
     pill, hover, margin = pill_tones(m, o, variant)
+    if tones:  # the taskbar in blocks' own tray (its colour, "Độ trong suốt"), not the nearest style's one colour
+        pill, hover = tones
     # Blocks apart (island_geometry): each pill where Cinnamon's is on the screen, as round as the tray's block.
     geo = geo if geo and geo.get("ISLES") else None
     margins = f"{geo['PILL_TOP']}px 2px {geo['PILL_BOTTOM']}px" if geo else f"{margin}px 2px"

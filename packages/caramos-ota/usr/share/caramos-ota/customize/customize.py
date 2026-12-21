@@ -1605,6 +1605,7 @@ class Window(Adw.ApplicationWindow):
         # a block's place: blocks sharing one share its background (engine.shared_place), the page says so
         if follow or (slot, key) == ("clock", "format") or (slot == "taskbar" and key.endswith("_place")) or any(
                 key in o.get("applies", {}) or key in o.get("applies_not", {}) or key in o.get("applies_not_all", {})
+                or key in o.get("xfce_grey", {}).get("applies", {})  # greyed on Xfce with it ("Một thanh liền...")
                          for o in self.mods[slot][before["use"]].get("options", [])):
             GLib.idle_add(lambda: self._rerender() and False)
 

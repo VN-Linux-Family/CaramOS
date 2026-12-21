@@ -365,6 +365,32 @@ def layer_in_use(current):
     return current if current in LAYERS else None
 
 
+TOOLTIP_RULE = re.compile(r"(?:^|[}\s])#Tooltip\s*\{([^}]*)\}")
+
+
+def tooltip_colours(theme):
+    """The CSS that gives the Xfce panel's tooltips the colours and corners of `theme`'s Cinnamon #Tooltip ('' when it
+    has none). The CaramOS plugin draws them with @caramos_tooltip_bg, @caramos_tooltip_fg and the border-radius of
+    #caramos-panel-tooltip (owner 21/12, X18)."""
+    sheet = theme / "cinnamon" / "cinnamon.css" if theme else None
+    if not sheet or not sheet.is_file():
+        return ""
+    m = TOOLTIP_RULE.search(sheet.read_text(encoding="utf-8", errors="replace"))
+    if not m:
+        return ""
+    out = ""
+    def value(prop):
+        found = re.search(rf"(?:^|[;{{\s]){prop}\s*:\s*([^;]+);", m.group(1))
+        return found.group(1).strip() if found else None
+    for prop, name in (("background-color", "caramos_tooltip_bg"), ("color", "caramos_tooltip_fg")):
+        if value(prop):
+            out += f"@define-color {name} {value(prop)};\n"
+    radius = value("border-radius")
+    if radius and re.fullmatch(r"\d+px", radius):
+        out += f"#caramos-panel-tooltip {{ border-radius: {radius}; }}\n"
+    return out
+
+
 def write_layer(base, css, current, islands=None, same=False):
     """Write the layer over theme `base` with the modules' CSS, under the name not in use now (`current` is
     /Net/ThemeName; same: under `current` itself, for a session not started yet). islands: 'light' or 'dark' to
@@ -387,13 +413,14 @@ def write_layer(base, css, current, islands=None, same=False):
     island = ""
     if islands:
         island = f'@import url("{(OTA_XFCE / ("panel-islands-dark.css" if islands == "dark" else "panel-islands.css")).as_uri()}");\n'
+    tooltips = tooltip_colours(src)
     for gtk in ("gtk-3.0", "gtk-4.0"):
         for f in ("gtk.css", "gtk-dark.css"):
             theirs = src / gtk / f if src else None
             if not theirs or not theirs.is_file():
                 continue
             (dst / gtk).mkdir(exist_ok=True)
-            extra = (island + css) if gtk == "gtk-3.0" else ""
+            extra = (island + tooltips + css) if gtk == "gtk-3.0" else ""
             (dst / gtk / f).write_text(f"/* CaramOS Looks: {base} and the look's own CSS. */\n"
                                        + base_import(theirs) + extra, encoding="utf-8")
     rc = src / "gtk-2.0" / "gtkrc" if src else None

@@ -208,10 +208,17 @@
           "custom"
         ]
       },
-      "xfce": false,
-      "xfce_why": {
-        "vi": "Trên Xfce, lựa chọn này chưa chỉnh riêng được cho từng khối.",
-        "en": "Xfce can't set this per block yet."
+      "xfce_grey": {
+        "applies": {
+          "position": [
+            "bottom",
+            "top"
+          ]
+        },
+        "why": {
+          "vi": "Trên Xfce, thanh dọc chưa đổi được màu viền.",
+          "en": "Xfce can't colour the outline of a bar down the side yet."
+        }
       }
     },
     {
@@ -375,10 +382,20 @@
       "max": 100,
       "unit": "%",
       "block": "start",
-      "xfce": false,
-      "xfce_why": {
-        "vi": "Trên Xfce, lựa chọn này chưa chỉnh riêng được cho từng khối.",
-        "en": "Xfce can't set this per block yet."
+      "xfce_grey": {
+        "applies": {
+          "joined": [
+            false
+          ],
+          "position": [
+            "bottom",
+            "top"
+          ]
+        },
+        "why": {
+          "vi": "Trên Xfce, chỉnh được khi thanh nằm ngang và tắt \"Một thanh liền phía sau các khối\".",
+          "en": "On Xfce this works on a bar along the bottom or the top, with no strip behind the blocks."
+        }
       }
     },
     {
@@ -394,10 +411,20 @@
       "unit": "px",
       "pill": true,
       "block": "start",
-      "xfce": false,
-      "xfce_why": {
-        "vi": "Trên Xfce, lựa chọn này chưa chỉnh riêng được cho từng khối.",
-        "en": "Xfce can't set this per block yet."
+      "xfce_grey": {
+        "applies": {
+          "joined": [
+            false
+          ],
+          "position": [
+            "bottom",
+            "top"
+          ]
+        },
+        "why": {
+          "vi": "Trên Xfce, chỉnh được khi thanh nằm ngang và tắt \"Một thanh liền phía sau các khối\".",
+          "en": "On Xfce this works on a bar along the bottom or the top, with no strip behind the blocks."
+        }
       }
     },
     {
@@ -466,10 +493,20 @@
         }
       ],
       "block": "start",
-      "xfce": false,
-      "xfce_why": {
-        "vi": "Trên Xfce, lựa chọn này chưa chỉnh riêng được cho từng khối.",
-        "en": "Xfce can't set this per block yet."
+      "xfce_grey": {
+        "applies": {
+          "joined": [
+            false
+          ],
+          "position": [
+            "bottom",
+            "top"
+          ]
+        },
+        "why": {
+          "vi": "Trên Xfce, chỉnh được khi thanh nằm ngang và tắt \"Một thanh liền phía sau các khối\".",
+          "en": "On Xfce this works on a bar along the bottom or the top, with no strip behind the blocks."
+        }
       }
     },
     {
@@ -490,10 +527,20 @@
         ]
       },
       "block": "start",
-      "xfce": false,
-      "xfce_why": {
-        "vi": "Trên Xfce, lựa chọn này chưa chỉnh riêng được cho từng khối.",
-        "en": "Xfce can't set this per block yet."
+      "xfce_grey": {
+        "applies": {
+          "joined": [
+            false
+          ],
+          "position": [
+            "bottom",
+            "top"
+          ]
+        },
+        "why": {
+          "vi": "Trên Xfce, chỉnh được khi thanh nằm ngang và tắt \"Một thanh liền phía sau các khối\".",
+          "en": "On Xfce this works on a bar along the bottom or the top, with no strip behind the blocks."
+        }
       }
     },
     {
@@ -695,10 +742,20 @@
         ]
       },
       "block": "apps",
-      "xfce": false,
-      "xfce_why": {
-        "vi": "Trên Xfce, lựa chọn này chưa chỉnh riêng được cho từng khối.",
-        "en": "Xfce can't set this per block yet."
+      "xfce_grey": {
+        "applies": {
+          "joined": [
+            false
+          ],
+          "position": [
+            "bottom",
+            "top"
+          ]
+        },
+        "why": {
+          "vi": "Trên Xfce, chỉnh được khi thanh nằm ngang và tắt \"Một thanh liền phía sau các khối\".",
+          "en": "On Xfce this works on a bar along the bottom or the top, with no strip behind the blocks."
+        }
       }
     },
     {
@@ -1014,10 +1071,20 @@
       "max": 100,
       "unit": "%",
       "block": "tray",
-      "xfce": false,
-      "xfce_why": {
-        "vi": "Trên Xfce, lựa chọn này chưa chỉnh riêng được cho từng khối.",
-        "en": "Xfce can't set this per block yet."
+      "xfce_grey": {
+        "applies": {
+          "joined": [
+            false
+          ],
+          "position": [
+            "bottom",
+            "top"
+          ]
+        },
+        "why": {
+          "vi": "Trên Xfce, chỉnh được khi thanh nằm ngang và tắt \"Một thanh liền phía sau các khối\".",
+          "en": "On Xfce this works on a bar along the bottom or the top, with no strip behind the blocks."
+        }
       }
     },
     {
@@ -1033,10 +1100,20 @@
       "unit": "px",
       "pill": true,
       "block": "tray",
-      "xfce": false,
-      "xfce_why": {
-        "vi": "Trên Xfce, lựa chọn này chưa chỉnh riêng được cho từng khối.",
-        "en": "Xfce can't set this per block yet."
+      "xfce_grey": {
+        "applies": {
+          "joined": [
+            false
+          ],
+          "position": [
+            "bottom",
+            "top"
+          ]
+        },
+        "why": {
+          "vi": "Trên Xfce, chỉnh được khi thanh nằm ngang và tắt \"Một thanh liền phía sau các khối\".",
+          "en": "On Xfce this works on a bar along the bottom or the top, with no strip behind the blocks."
+        }
       }
     },
     {
@@ -1100,10 +1177,20 @@
         }
       ],
       "block": "tray",
-      "xfce": false,
-      "xfce_why": {
-        "vi": "Trên Xfce, lựa chọn này chưa chỉnh riêng được cho từng khối.",
-        "en": "Xfce can't set this per block yet."
+      "xfce_grey": {
+        "applies": {
+          "joined": [
+            false
+          ],
+          "position": [
+            "bottom",
+            "top"
+          ]
+        },
+        "why": {
+          "vi": "Trên Xfce, chỉnh được khi thanh nằm ngang và tắt \"Một thanh liền phía sau các khối\".",
+          "en": "On Xfce this works on a bar along the bottom or the top, with no strip behind the blocks."
+        }
       }
     },
     {
@@ -1124,10 +1211,20 @@
         ]
       },
       "block": "tray",
-      "xfce": false,
-      "xfce_why": {
-        "vi": "Trên Xfce, lựa chọn này chưa chỉnh riêng được cho từng khối.",
-        "en": "Xfce can't set this per block yet."
+      "xfce_grey": {
+        "applies": {
+          "joined": [
+            false
+          ],
+          "position": [
+            "bottom",
+            "top"
+          ]
+        },
+        "why": {
+          "vi": "Trên Xfce, chỉnh được khi thanh nằm ngang và tắt \"Một thanh liền phía sau các khối\".",
+          "en": "On Xfce this works on a bar along the bottom or the top, with no strip behind the blocks."
+        }
       }
     },
     {

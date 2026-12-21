@@ -12,7 +12,7 @@
      gap): less the border, and the button's side and padding (below) */
   padding-left: @{ 8 + gap // 2 - 2 - (gap - 2 - APPS_SPACING) // 2 }@px;
   padding-right: @{ 8 + gap // 2 - 2 - ((gap - 2 - APPS_SPACING) - (gap - 2 - APPS_SPACING) // 2) }@px;
-  border: 1px solid @{ rgba('#ffffff', 0.6 if VARIANT == 'light' else 0.14) }@;
+  border: 1px solid @{ ('transparent' if APPS_LINE == 'none' else APPS_LINE) if APPS_LINE else rgba('#ffffff', 0.6 if VARIANT == 'light' else 0.14) }@;
   border-radius: @radius@px;
   background-color: @{ rgba(color, 1 - transparency / 100) }@;
   background-image: none;
@@ -138,7 +138,7 @@
 /*@end@*/
   min-width: 0;
   min-height: 0;
-  border: 1px solid @{ rgba('#ffffff', 0.6 if VARIANT == 'light' else 0.14) }@;
+  border: 1px solid @{ ('transparent' if APPS_LINE == 'none' else APPS_LINE) if APPS_LINE else rgba('#ffffff', 0.6 if VARIANT == 'light' else 0.14) }@;
   border-radius: @radius@px;
   background-color: @{ rgba(color, 1 - transparency / 100) }@;
   background-image: none;

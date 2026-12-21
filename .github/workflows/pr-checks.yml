@@ -116,11 +116,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-      - name: Install build tools
+      - name: Install build tools, and caramos-ota's build dependencies
+        # make test builds a stamped caramos-ota .deb too (without its tests, which the ota job runs): the fake-root
+        # tests unpack it first, because caramos-settings-common's postinst runs its caramos-package-helper.
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends build-essential debhelper dpkg-dev fakeroot strace
-      - name: Install and purge in a fake root, DPKG_ROOT lint (make test)
+          sudo apt-get build-dep -y -qq --no-install-recommends ./packages/caramos-ota/
+      - name: Install and purge in a fake root, seed the ledger, DPKG_ROOT lint (make test)
         # As the runner user, without sudo: a write outside the fake root fails as well as showing up under strace.
         run: make -C packages/caramos-desktop test
 

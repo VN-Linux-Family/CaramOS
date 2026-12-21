@@ -54,6 +54,13 @@ symlink or directory behind, and lints the maintainer scripts: every path in the
 strace the traced tests are skipped, except in CI (`CI` set), where they fail. The PR check `desktop-scripts` runs it
 on every pull request.
 
+`caramos-settings-common`'s postinst seeds the migration ledger with caramos-ota's `caramos-package-helper`
+(design 4.1.2), so the packages depend on `caramos-ota (>= 1.7.0~)`, and `test` unpacks a caramos-ota `.deb` into
+the fake root first (`dpkg-deb -x`: caramos-ota's own maintainer scripts never run there). `test` builds that `.deb`
+in the same stamped copy, without its tests, into `dist/ota/`, so it needs caramos-ota's build dependencies too
+(`gettext`, `python3`). To use another one, set `CARAMOS_OTA_DEB` to its absolute path, outside `dist/`. The tests
+that need it skip when it is unset, except in CI, where they fail.
+
 The tests refuse to run as root (`sudo make test`): dpkg runs the maintainer scripts outside a chroot there, so a path
 without `$DPKG_ROOT` would change the real system. The scripts get a minimal environment (`PATH`, `LANG`, `LC_ALL`,
 `TMPDIR`, `HOME`), and `HOME` is a folder next to the fake root, not inside it, so a write to `$HOME` counts as a write

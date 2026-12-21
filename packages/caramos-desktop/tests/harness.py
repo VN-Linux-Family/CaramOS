@@ -17,6 +17,9 @@ HOME.
 FakeRoot(base, traced=True) runs every dpkg call under strace and fails it when dpkg, a maintainer script or one of
 their children wrote outside the fake root (TC-MS-19), whether the call itself succeeded or not. Relative paths count
 too: strace -y gives the directory behind a descriptor, and written_paths follows each process's working directory.
+
+FakeRoot.extract unpacks a .deb with `dpkg-deb -x`, outside dpkg: that is how caramos-ota ($CARAMOS_OTA_DEB, ota_deb)
+gets into the fake root, as its own maintainer scripts do not take their paths through $DPKG_ROOT.
 """
 
 from __future__ import annotations
@@ -33,6 +36,9 @@ import weakref
 from pathlib import Path
 
 DEBS_VARIABLE = "CARAMOS_DESKTOP_DEBS"
+# The caramos-ota .deb that caramos-settings-common's postinst needs (its caramos-package-helper): `make test` builds a
+# stamped one into dist/ota/ unless the variable is already set.
+OTA_DEB_VARIABLE = "CARAMOS_OTA_DEB"
 DPKG_CONFIG_DIR = Path("/etc/dpkg")
 HOOK_OPTIONS = frozenset(("pre-invoke", "post-invoke", "status-logger"))
 # dpkg reads the fragments in dpkg.cfg.d/ whose names match this (dpkg(1), FILES).
@@ -296,6 +302,21 @@ def debs() -> list[Path]:
     return found
 
 
+def ota_deb() -> Path:
+    """The caramos-ota .deb in $CARAMOS_OTA_DEB (`make test` sets it); the calling test skips when it is unset, and
+    fails in CI, where a skip would hide the seed tests behind a green job."""
+    value = os.environ.get(OTA_DEB_VARIABLE)
+    if not value:
+        unset = f"{OTA_DEB_VARIABLE} is not set: run `make test`, which builds the caramos-ota .deb"
+        if os.environ.get("CI"):
+            raise AssertionError(f"{unset}: the seed tests (TC-MS-12, TC-MS-13) must run in CI")
+        raise unittest.SkipTest(unset)
+    deb = Path(value).resolve()
+    if not deb.is_file():
+        raise FileNotFoundError(f"{OTA_DEB_VARIABLE}={value} is not a file")
+    return deb
+
+
 def dpkg_hook_commands(home: Path, config_dir: Path = DPKG_CONFIG_DIR) -> frozenset[str]:
     """The hook commands (pre-invoke, post-invoke, status-logger) of dpkg's configuration files.
 
@@ -389,6 +410,22 @@ class FakeRoot:
 
     def install(self, *debs: Path) -> subprocess.CompletedProcess[str]:
         return self._checked("--install", *map(str, debs))
+
+    def extract(self, *debs: Path) -> list[str]:
+        """Unpack the .deb files into the fake root with `dpkg-deb -x`; return the entries that were not there before,
+        relative to the root.
+
+        dpkg does not know them: no database entry and no maintainer script. caramos-ota's own postinst takes no path
+        through $DPKG_ROOT, so it must never run here, and its files are all the caramos-desktop scripts need (its
+        caramos-package-helper). The --force-depends of `argv` lets the packages that depend on it install anyway.
+        """
+        before = set(_tree(self.base))
+        for deb in debs:
+            command = ["dpkg-deb", "-x", str(deb), str(self.base)]
+            result = subprocess.run(command, env=self.env(), capture_output=True, text=True, check=False)
+            if result.returncode != 0:
+                raise AssertionError(f"dpkg-deb -x {deb} failed ({result.returncode}):\n{result.stdout}{result.stderr}")
+        return sorted(set(_tree(self.base)) - before)
 
     def purge(self, *packages: str) -> subprocess.CompletedProcess[str]:
         return self._checked("--purge", *packages)

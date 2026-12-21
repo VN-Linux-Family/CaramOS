@@ -167,7 +167,7 @@ Sau khi áp, script chụp golden-state (3.1) và lưu thành `user-choices.json
 
 `ppa:vietnamlinuxfamily/caram-os-test`, anh đã tạo ngày 21/12 (xem đoạn "Đổi" bên dưới). Mọi bản dựng lên đây trước PPA chính, theo đúng thứ tự phát hành (thiết kế 4.9). Chỉ các VM test thêm nó làm nguồn thứ hai; máy người dùng thì không bao giờ. Bản thử mang số có `~` (ví dụ `1.7.0~test1`), nên bản phát hành cùng số thay được nó trên VM (tôi quyết). Mức sàn của gói phụ thuộc cũng viết có `~` (`caramos-ota (>= 1.7.0~)`), để bản thử cũng đạt mức sàn (thiết kế 4.8).
 
-**Đổi (anh quyết 20/12):** chưa tạo PPA thử. Tới 1.7.0, bản thử của `caramos-desktop` lên PPA chính `ppa:vietnamlinuxfamily/caram-os`: chưa máy nào có gói caramos-desktop, nên apt không kéo bản thử về máy người dùng. Vì vậy PKG-08 và hai dòng GĐ0, GĐ1 ở mục 6 dùng PPA chính cho `caramos-desktop`, và VM không cần thêm nguồn. `make upload-test` chỉ tải `caramos-desktop` và từ chối khi PPA chính đã có một caramos-desktop không có `~test`. Vẫn cần PPA thử cho mọi bản thử của caramos-ota, cho các test GĐ4a chạy "từ PPA thử", và cho mọi thứ sau 1.7.0.
+**Đổi (anh quyết 20/12):** chưa tạo PPA thử. Tới 1.7.0, bản thử của `caramos-desktop` lên PPA chính `ppa:vietnamlinuxfamily/caram-os`: chưa máy nào có gói caramos-desktop, nên apt không kéo bản thử về máy người dùng. Vì vậy PKG-08 và hai dòng GĐ0, GĐ1 ở mục 6 dùng PPA chính cho `caramos-desktop`. Ở GĐ0 và GĐ1, VM không cần thêm nguồn. Từ GĐ2a thì cần: các gói `caramos-desktop` phụ thuộc `caramos-ota (>= 1.7.0~)`, mà caramos-ota đạt mức sàn đó chỉ có trên PPA thử, nên VM thêm PPA thử làm nguồn thứ hai. `make upload-test` chỉ tải `caramos-desktop` và từ chối khi PPA chính đã có một caramos-desktop không có `~test`. Vẫn cần PPA thử cho mọi bản thử của caramos-ota, cho các test GĐ4a chạy "từ PPA thử", và cho mọi thứ sau 1.7.0.
 
 **Thêm (anh quyết 21/12):** bản thử của caramos-ota chỉ lên PPA thử, bằng `make -C packages/caramos-ota upload-test N=<n>` (PR #277), còn `make upload` từ chối mọi số có `~` (PR #275). Anh tạo PPA thử trước bản thử caramos-ota đầu tiên của GĐ2 (đã tạo ngày 21/12). Từ GĐ4a, `upload-test` của `caramos-desktop` cũng lên PPA thử. Test: PKG-13.
 
@@ -332,7 +332,7 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
   - Mong đợi: không có. Font, theme và applet đều đã đóng sẵn vào gói, có file giấy phép trong `debian/copyright`.
 - **TC-PKG-08** (P1 · tay · GĐ1) Tải bản thử lên PPA chính (đổi 20/12, anh quyết; trước là PPA thử, xem 2.7).
   - Bước: `make upload-test` tải bản `~test` của `caramos-desktop` lên PPA chính, lần đầu ở GĐ1, rồi mỗi khi có bản mới, tới 1.7.0.
-  - Mong đợi: Launchpad dựng xong, gói Published, cài được trên VM (VM đã đọc PPA chính, không cần thêm nguồn). Khi PPA chính đã có một `caramos-desktop` không có `~test`, lệnh từ chối và từ đó cần PPA thử.
+  - Mong đợi: Launchpad dựng xong, gói Published, cài được trên VM. VM đã đọc PPA chính; từ GĐ2a nó thêm PPA thử làm nguồn thứ hai, để có caramos-ota đạt mức sàn `(>= 1.7.0~)` (2.7). Khi PPA chính đã có một `caramos-desktop` không có `~test`, lệnh từ chối và từ đó cần PPA thử.
 - **TC-PKG-09** (P0 · VM · GĐ2) Purge mọi gói CaramOS.
   - Mong đợi: `dpkg-divert --list` không còn mục nào của CaramOS, `os-release` là bản Mint gốc, máy khởi động và đăng nhập được như Mint thường.
 - **TC-PKG-10** (P0 · CI · GĐ2) caramos-ota độc lập.

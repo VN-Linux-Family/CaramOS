@@ -18,8 +18,9 @@ SHA256 in Packages.
 It prints "Release signed by <fingerprint>", then "<n> changes apply to cinnamon-common <v>, nemo-data <v>" and exits
 0, or one line "<name>: <path>" per change that does not apply and exits 1. It exits 2, with one "error: ..." line,
 when the packages cannot be fetched or are not the signed ones: a failed or broken download (each download is tried
-twice), a bad or missing signature ("Release: bad signature (signer <key id>)", "Release: no signature"), or a hash
-that differs. Exit 2 turns the daily run red without opening an issue; exit 1 opens one.
+twice), a bad or missing signature, or one by a revoked or expired key ("Release: bad signature (signer <key id>:
+<gpgv status>)", "Release: no signature"), or a hash that differs. Exit 2 turns the daily run red without opening an
+issue; exit 1 opens one.
 
 In phase 2 of 1.7.0 the changes move into the caramos-settings-cinnamon package as patch files (design 4.4), and
 this check switches to them.
@@ -56,6 +57,11 @@ MINT_KEYRING = Path(__file__).parent / "keys/linuxmint-archive.gpg"
 # What a broken download raises: a network error, a connection closed early (IncompleteRead), a truncated or corrupt
 # gzip stream. Each exits 2 like a failed download, never 1 (an issue claiming a change no longer applies).
 BROKEN_DOWNLOAD = (OSError, EOFError, zlib.error, http.client.HTTPException)
+
+
+# gpgv status lines that make a signature worthless, as apt's gpgv method counts them. EXPKEYSIG and REVKEYSIG come
+# with VALIDSIG and exit 0, so a VALIDSIG alone is not enough.
+REFUSED_STATUS = ("BADSIG", "ERRSIG", "EXPSIG", "EXPKEYSIG", "REVKEYSIG", "NO_PUBKEY")
 
 
 class ReleaseError(Exception):
@@ -250,8 +256,9 @@ def _read(request: urllib.request.Request) -> bytes:
 def gpgv(release: bytes, signature: bytes, keyring: Path) -> str:
     """The fingerprint of the key in keyring that signed release (signature: its detached Release.gpg).
 
-    Raises ReleaseError naming the signer's key id when the signature is bad or from another key, and when there is
-    no signature. gpgv reads only keyring: it runs in an empty GNUPGHOME of its own."""
+    It passes only when gpgv exits 0 with GOODSIG and VALIDSIG and none of REFUSED_STATUS: gpgv also exits 0, with
+    VALIDSIG, for a key that is revoked or expired. Otherwise it raises ReleaseError naming each refused status and
+    its key id, or "no signature". gpgv reads only keyring: it runs in an empty GNUPGHOME of its own."""
 
     with tempfile.TemporaryDirectory(prefix="gpgv-") as home:
         signed, detached = Path(home, "Release"), Path(home, "Release.gpg")
@@ -265,12 +272,17 @@ def gpgv(release: bytes, signature: bytes, keyring: Path) -> str:
             check=False,
         )
     status = [line.split()[1:] for line in result.stdout.splitlines() if line.startswith("[GNUPG:] ")]
+    status = [fields for fields in status if fields]
+    refused: dict[str, list[str]] = {}  # key id -> the refused statuses gpgv gave for it
+    for fields in status:
+        if fields[0] in REFUSED_STATUS:
+            refused.setdefault(fields[1] if len(fields) > 1 else "?", []).append(fields[0])
+    if refused:
+        signers = "; ".join(f"{key}: {', '.join(dict.fromkeys(names))}" for key, names in refused.items())
+        raise ReleaseError(f"Release: bad signature (signer {signers})")
     valid = [fields[1] for fields in status if fields[0] == "VALIDSIG" and len(fields) > 1]
-    if result.returncode == 0 and valid:
+    if result.returncode == 0 and valid and any(fields[0] == "GOODSIG" for fields in status):
         return valid[0]
-    signers = [fields[1] for fields in status if fields[0] in ("BADSIG", "ERRSIG", "EXPKEYSIG", "REVKEYSIG")]
-    if signers:
-        raise ReleaseError(f"Release: bad signature (signer {', '.join(dict.fromkeys(signers))})")
     raise ReleaseError("Release: no signature")
 
 

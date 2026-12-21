@@ -190,23 +190,40 @@ class ReleaseSignatureTest(unittest.TestCase):
         root = Path(cls._tmp.name)
         cls.homes: dict[str, Path] = {}
         cls.key_ids: dict[str, str] = {}
-        for name in ("mint", "other"):
+        cls.keyrings: dict[str, Path] = {}
+        # "expired" lives in 2020: made and signing with gpg's faked clock, a key valid for one day.
+        cls.faked = {"expired": ["--faked-system-time", "20200101T000000"]}
+        for name in ("mint", "other", "revoked", "expired"):
             home = root / name
             home.mkdir(mode=0o700)
             user = f"{name} <{name}@example.org>"
-            _gpg(home, "--passphrase", "", "--quick-gen-key", user, "ed25519", "sign", "never")
+            expiry = "1d" if name == "expired" else "never"
+            faked = cls.faked.get(name, [])
+            _gpg(home, *faked, "--passphrase", "", "--quick-gen-key", user, "ed25519", "sign", expiry)
             cls.homes[name] = home
             colons = _gpg(home, "--with-colons", "--list-keys").decode().splitlines()
             cls.key_ids[name] = [line for line in colons if line.startswith("fpr:")][0].split(":")[9]
         cls.keyring = root / "mint.gpg"
         cls.keyring.write_bytes(_gpg(cls.homes["mint"], "--export"))
+        cls.signatures = {name: cls.sign_as(name, b"Release") for name in ("revoked", "expired")}
+        # Revoke "revoked" after it signed, with the certificate gpg wrote for it ("-----BEGIN" behind a ":").
+        certificate = cls.homes["revoked"] / "openpgp-revocs.d" / f"{cls.key_ids['revoked']}.rev"
+        _gpg(cls.homes["revoked"], "--import", data=certificate.read_bytes().replace(b":-----BEGIN", b"-----BEGIN"))
+        for name in ("revoked", "expired"):
+            cls.keyrings[name] = root / f"{name}.gpg"
+            cls.keyrings[name].write_bytes(_gpg(cls.homes[name], "--export"))
 
     @classmethod
     def tearDownClass(cls) -> None:
         cls._tmp.cleanup()
 
+    @classmethod
+    def sign_as(cls, signer: str, data: bytes) -> bytes:
+        faked = cls.faked.get(signer, [])
+        return _gpg(cls.homes[signer], *faked, "--armor", "--detach-sign", "--output", "-", data=data)
+
     def sign(self, data: bytes, signer: str = "mint") -> bytes:
-        return _gpg(self.homes[signer], "--armor", "--detach-sign", "--output", "-", data=data)
+        return self.sign_as(signer, data)
 
     def serve(self, release: bytes, signature: bytes, packages: dict[str, bytes] | None = None):
         files = {f"{DIST_URL}/Release": release, f"{DIST_URL}/Release.gpg": signature}
@@ -247,7 +264,7 @@ class ReleaseSignatureTest(unittest.TestCase):
         release = self.good_release()
         status, output = self.run_main(self.serve(release, self.sign(release, signer="other")))
         self.assertEqual(status, 2, output)
-        self.assertIn(f"Release: bad signature (signer {self.key_ids['other'][-16:]})", output)
+        self.assertIn(f"Release: bad signature (signer {self.key_ids['other'][-16:]}: ERRSIG, NO_PUBKEY)", output)
         self.assertFalse([url for url in self.fetched if url.endswith("Packages.gz")])
 
     def test_tampered_release_exits_2(self) -> None:
@@ -255,7 +272,26 @@ class ReleaseSignatureTest(unittest.TestCase):
         signature = self.sign(release)
         status, output = self.run_main(self.serve(release.replace(b"zena", b"zenb"), signature))
         self.assertEqual(status, 2, output)
-        self.assertIn(f"Release: bad signature (signer {self.key_ids['mint'][-16:]})", output)
+        self.assertIn(f"Release: bad signature (signer {self.key_ids['mint'][-16:]}: BADSIG)", output)
+
+    def test_revoked_key_exits_2(self) -> None:
+        # gpgv says VALIDSIG and exits 0 for this signature; REVKEYSIG is what refuses it.
+        refused = rf"^Release: bad signature \(signer {self.key_ids['revoked'][-16:]}: REVKEYSIG\)$"
+        with self.assertRaisesRegex(cinnamon_patch_check.ReleaseError, refused):
+            cinnamon_patch_check.gpgv(b"Release", self.signatures["revoked"], self.keyrings["revoked"])
+        files = {f"{DIST_URL}/Release": b"Release", f"{DIST_URL}/Release.gpg": self.signatures["revoked"]}
+        status, output = _run_main(files.__getitem__, self.keyrings["revoked"])
+        self.assertEqual(status, 2, output)
+        self.assertIn("REVKEYSIG", output)
+
+    def test_expired_key_exits_2(self) -> None:
+        refused = rf"^Release: bad signature \(signer {self.key_ids['expired'][-16:]}: EXPKEYSIG\)$"
+        with self.assertRaisesRegex(cinnamon_patch_check.ReleaseError, refused):
+            cinnamon_patch_check.gpgv(b"Release", self.signatures["expired"], self.keyrings["expired"])
+        files = {f"{DIST_URL}/Release": b"Release", f"{DIST_URL}/Release.gpg": self.signatures["expired"]}
+        status, output = _run_main(files.__getitem__, self.keyrings["expired"])
+        self.assertEqual(status, 2, output)
+        self.assertIn("EXPKEYSIG", output)
 
     def test_unsigned_exits_2(self) -> None:
         status, output = self.run_main(self.serve(self.good_release(), b""))

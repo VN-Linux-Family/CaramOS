@@ -54,6 +54,6 @@ new empty `GNUPGHOME`:
      (<https://keyserver.ubuntu.com/pks/lookup?op=index&options=mr&fingerprint=on&search=0xA6616109451BBBF2>) gives
      the same fingerprint and user ID for that key.
 
-When Mint changes its repository key, the daily run fails (exit 2) with `Release: bad signature (signer <key id>)`.
-Take the new key by the same chain from the newest Mint ISO, then replace the file and the fingerprint above in one
-pull request.
+When Mint changes its repository key, the daily run fails (exit 2) with
+`Release: bad signature (signer <key id>: ERRSIG, NO_PUBKEY)`. Take the new key by the same chain from the newest
+Mint ISO, then replace the file and the fingerprint above in one pull request.

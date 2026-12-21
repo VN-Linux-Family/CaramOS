@@ -341,14 +341,20 @@ static GList *
 recent_files (guint limit)
 {
   GList *all = gtk_recent_manager_get_items (gtk_recent_manager_get_default ()), *out = NULL;
-  g_autoptr (GPtrArray) keep = g_ptr_array_new ();
+  g_autoptr (GPtrArray) sorted = g_ptr_array_new ();
+  guint kept = 0;
 
   for (GList *l = all; l != NULL; l = l->next)
-    if (gtk_recent_info_exists (l->data))
-      g_ptr_array_add (keep, l->data);
-  g_ptr_array_sort (keep, newer_first);
-  for (guint i = 0; i < keep->len && i < limit; i++)
-    out = g_list_prepend (out, gtk_recent_info_ref (keep->pdata[i]));
+    g_ptr_array_add (sorted, l->data);
+  g_ptr_array_sort (sorted, newer_first);
+  /* Sorted first, so the disk is read for the files shown and the missing ones before them, not the whole history
+   * (each exists() is a stat on the panel's thread, slow on a network folder). */
+  for (guint i = 0; i < sorted->len && kept < limit; i++)
+    if (gtk_recent_info_exists (sorted->pdata[i]))
+      {
+        out = g_list_prepend (out, gtk_recent_info_ref (sorted->pdata[i]));
+        kept++;
+      }
   g_list_free_full (all, (GDestroyNotify) gtk_recent_info_unref);
   return g_list_reverse (out);
 }

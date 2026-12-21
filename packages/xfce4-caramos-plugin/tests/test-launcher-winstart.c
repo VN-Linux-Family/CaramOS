@@ -493,17 +493,21 @@ test_keys (Fixture *f, gconstpointer data)
   g_assert_false (ln_winstart_is_open (f->ws));
 }
 
-/* The recent files: under "Recommended" with when, opened on a click; "More >" lists them. */
+/* The recent files: under "Recommended" with when, opened on a click; "More >" lists them; one deleted since is not
+ * there. */
 static void
 test_recommended (Fixture *f, gconstpointer data)
 {
   g_autofree char *path = g_build_filename (tmp, "Báo cáo.txt", NULL);
   g_autofree char *uri = g_filename_to_uri (path, NULL, NULL);
+  g_autofree char *gone_path = g_build_filename (tmp, "Đã xóa.txt", NULL);
+  g_autofree char *gone_uri = g_filename_to_uri (gone_path, NULL, NULL);
   GtkRecentData recent = { NULL, NULL, (char *) "text/plain", (char *) "test", (char *) "test %u", NULL, FALSE };
   GPtrArray *recs;
 
   g_assert_true (g_file_set_contents (path, "x", 1, NULL));
   g_assert_true (gtk_recent_manager_add_full (gtk_recent_manager_get_default (), uri, &recent));
+  g_assert_true (gtk_recent_manager_add_full (gtk_recent_manager_get_default (), gone_uri, &recent));
   g_assert_true (gtk_recent_manager_has_item (gtk_recent_manager_get_default (), uri));
   open_it (f);
   recs = ln_winstart_get_recs (f->ws);

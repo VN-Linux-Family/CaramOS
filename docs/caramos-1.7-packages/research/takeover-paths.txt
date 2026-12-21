@@ -473,7 +473,7 @@
 /usr/share/gvfs/remote-volume-monitors/goa.monitor  # migration 20261119100200: dpkg-divert
 /etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-notifyd.xml  # migration 20261126200100
 /usr/share/cinnamon/applets/calendar@cinnamon.org/applet.js  # migration 20261120100200 (cinnamon_patches)
-/usr/share/cinnamon/applets/calendar@cinnamon.org/calendar.js  # migration 20261120100200 (cinnamon_patches)
+/usr/share/cinnamon/applets/calendar@cinnamon.org/calendar.js  # migrations 20261120100200 (cinnamon_patches), 20261220120000
 /usr/share/cinnamon/js/misc/inputMethod.js  # migration 20261123120000 (cinnamon_patches)
 /usr/share/icons/Tela-circle-light/symbolic/status/fcitx-lotus-default.svg  # migration 20261124170000: link
 /usr/share/icons/Tela-circle-light/symbolic/status/fcitx-lotus-off-default.svg  # migration 20261124170000: link

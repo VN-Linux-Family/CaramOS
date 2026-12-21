@@ -170,6 +170,10 @@ its `with:` and comment) from the branch's own copy of `cinnamon-patches.yml`. O
 this changes nothing until 1.7.0; the 1.7.0 merge into `main` then carries the removal by itself. After 1.7.0, check
 that the next daily run's checkout step shows `main`.
 
+**Done 21/12 (this PR):** the first merge of `main` into this branch (main `621ac04`) removed `ref:
+caramos-1.7-packages`, its comment and the empty `with:` from the branch's copy of `cinnamon-patches.yml`. `main`'s
+copy still checks out this branch until 1.7.0; after 1.7.0, check that the next daily run's checkout step shows `main`.
+
 ## 11. Small items left from phases 0–1 (deferred minors)
 
 Source: the minor findings of the task reviews of phases 0 and 1 that were left for later (gathered 2026-12-21). None

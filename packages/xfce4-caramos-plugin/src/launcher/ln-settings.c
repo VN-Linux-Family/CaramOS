@@ -19,7 +19,8 @@
 const char *const ln_settings_names[] = { "view", "columns", "icon-size", "place", "size", "show-recent", "groups",
                                           "opacity", "select", "border", "select-color", "font", "layout",
                                           "pad-columns", "pad-rows", "pad-background", "group-icons",
-                                          "start-group", "power-buttons", NULL };
+                                          "start-group", "power-buttons", "frame", "frame-colors", "pin-rows",
+                                          "recommended", "pins", NULL };
 
 void
 ln_settings_init (LnSettings *s)
@@ -43,6 +44,11 @@ ln_settings_init (LnSettings *s)
   s->group_icons = FALSE;
   s->start_group = LN_START_RECENT;
   s->power_buttons = FALSE;
+  s->square = FALSE;
+  memset (s->frame_colors, 0, sizeof s->frame_colors);
+  s->pin_rows = LN_SETTINGS_PIN_ROWS_DEFAULT;
+  s->recommended = LN_SETTINGS_RECOMMENDED_DEFAULT;
+  memset (s->pins, 0, sizeof s->pins);
 }
 
 /* "#rrggbb" (either case), as CaramOS Looks writes it. */
@@ -77,6 +83,19 @@ is_path (const char *text)
     return FALSE;
   for (const char *c = text; *c != '\0'; c++)
     if ((guchar) *c < 0x20 || *c == 0x7f)
+      return FALSE;
+  return TRUE;
+}
+
+/* Desktop ids, comma separated, alternatives split by '|' (pins, launcher-5): letters, digits and "._-,|" only, short
+ * enough. */
+static gboolean
+is_pins (const char *text)
+{
+  if (text == NULL || text[0] == '\0' || strlen (text) >= LN_SETTINGS_PATH_MAX)
+    return FALSE;
+  for (const char *c = text; *c != '\0'; c++)
+    if (!g_ascii_isalnum (*c) && strchr ("._-,|", *c) == NULL)
       return FALSE;
   return TRUE;
 }
@@ -119,7 +138,7 @@ ln_settings_set (LnSettings *s, const char *name, const GValue *value)
   static const char *const groups[] = { "folders", "sidebar", "flat", NULL };
   static const char *const selects[] = { "fill", "outline", NULL };
   static const char *const borders[] = { "hairline", "none", "accent", NULL };
-  static const char *const modes[] = { "panel", "launchpad", NULL };
+  static const char *const modes[] = { "panel", "launchpad", "win11", NULL };
   static const char *const starts[] = { "recent", "all", NULL };
   LnSettings before = *s;
 
@@ -193,6 +212,40 @@ ln_settings_set (LnSettings *s, const char *name, const GValue *value)
     s->start_group = word (value, starts);
   else if (g_strcmp0 (name, "power-buttons") == 0)
     s->power_buttons = value != NULL && G_VALUE_HOLDS_BOOLEAN (value) && g_value_get_boolean (value);
+  else if (g_strcmp0 (name, "frame") == 0)
+    s->square = value != NULL && G_VALUE_HOLDS_STRING (value) && g_strcmp0 (g_value_get_string (value), "square") == 0;
+  else if (g_strcmp0 (name, "frame-colors") == 0)
+    {
+      const char *text = value != NULL && G_VALUE_HOLDS_STRING (value) ? g_value_get_string (value) : NULL;
+      g_auto (GStrv) parts = text != NULL ? g_strsplit (text, ",", -1) : NULL;
+      gboolean good = parts != NULL && g_strv_length (parts) == 7;
+
+      for (int i = 0; good && i < 7; i++)
+        good = is_colour (parts[i]);
+      memset (s->frame_colors, 0, sizeof s->frame_colors); /* whole: ln_settings_equal compares the bytes */
+      for (int i = 0; good && i < 7; i++)
+        g_strlcpy (s->frame_colors[i], parts[i], sizeof s->frame_colors[i]);
+    }
+  else if (g_strcmp0 (name, "pin-rows") == 0)
+    {
+      gint64 n = number (value, LN_SETTINGS_PIN_ROWS_DEFAULT);
+
+      s->pin_rows = n >= 1 && n <= 3 ? (guint) n : LN_SETTINGS_PIN_ROWS_DEFAULT;
+    }
+  else if (g_strcmp0 (name, "recommended") == 0)
+    {
+      gint64 n = number (value, LN_SETTINGS_RECOMMENDED_DEFAULT);
+
+      s->recommended = n == 0 || n == 2 || n == 4 || n == 6 ? (guint) n : LN_SETTINGS_RECOMMENDED_DEFAULT;
+    }
+  else if (g_strcmp0 (name, "pins") == 0)
+    {
+      const char *text = value != NULL && G_VALUE_HOLDS_STRING (value) ? g_value_get_string (value) : NULL;
+
+      memset (s->pins, 0, sizeof s->pins); /* whole: ln_settings_equal compares the bytes */
+      if (is_pins (text))
+        g_strlcpy (s->pins, text, sizeof s->pins);
+    }
   else
     return FALSE;
   return !ln_settings_equal (&before, s);
@@ -223,7 +276,51 @@ ln_settings_equal (const LnSettings *a, const LnSettings *b)
          && strcmp (a->select_color, b->select_color) == 0 && strcmp (a->font, b->font) == 0 && a->mode == b->mode
          && a->pad_columns == b->pad_columns && a->pad_rows == b->pad_rows
          && strcmp (a->pad_background, b->pad_background) == 0 && !a->group_icons == !b->group_icons
-         && a->start_group == b->start_group && !a->power_buttons == !b->power_buttons;
+         && a->start_group == b->start_group && !a->power_buttons == !b->power_buttons && !a->square == !b->square
+         && memcmp (a->frame_colors, b->frame_colors, sizeof a->frame_colors) == 0 && a->pin_rows == b->pin_rows
+         && a->recommended == b->recommended && memcmp (a->pins, b->pins, sizeof a->pins) == 0;
+}
+
+/* frame = square (launcher-4): the Hyprland look's panel, as caramos-looks draws it on Cinnamon (start-menu/launcher
+ * style.css, frame == 'square'): square corners everywhere, a 2 px line round the bubble and the search box, the
+ * chosen tile outlined 2 px. With frame-colors, Catppuccin's ground, lines and words; without, the corners only. */
+static void
+square_css (const LnSettings *s, GString *css)
+{
+  const char *bg = s->frame_colors[0], *line = s->frame_colors[1], *search = s->frame_colors[2];
+  const char *text = s->frame_colors[3], *sub = s->frame_colors[4], *icon = s->frame_colors[5];
+  const char *hover = s->frame_colors[6];
+
+  g_string_append (css, ".caramos-ln-window .caramos-ln,\n"
+                        ".caramos-ln-window .caramos-ln-search,\n"
+                        ".caramos-ln-window button.caramos-ln-tile,\n"
+                        ".caramos-ln-window button.caramos-ln-group,\n"
+                        ".caramos-ln-window button.caramos-ln-back,\n"
+                        ".caramos-ln-window button.caramos-ln-power-button,\n"
+                        ".caramos-ln-window .caramos-ln-folder {\n  border-radius: 0;\n}\n");
+  if (bg[0] == '\0')
+    return;
+  g_string_append_printf (css, ".caramos-ln-window .caramos-ln {\n  background-color: %s;\n"
+                               "  border: 2px solid %s;\n  border-radius: 0;\n  color: %s;\n}\n", bg, line, text);
+  g_string_append (css, ".caramos-ln-window .caramos-ln-top {\n  min-height: 72px;\n  padding: 0 20px;\n}\n");
+  g_string_append_printf (css, ".caramos-ln-window .caramos-ln-search {\n  min-height: 48px;\n"
+                               "  border-radius: 0;\n  background-color: transparent;\n"
+                               "  border: 2px solid %s;\n}\n", search);
+  g_string_append_printf (css, ".caramos-ln-window .caramos-ln-search-icon {\n  color: %s;\n}\n", icon);
+  g_string_append_printf (css, ".caramos-ln-window entry.caramos-ln-entry {\n  caret-color: %s;\n}\n", text);
+  g_string_append_printf (css, ".caramos-ln-window .caramos-ln-hint,\n.caramos-ln-window .caramos-ln-title {\n"
+                               "  color: %s;\n}\n", sub);
+  g_string_append_printf (css, ".caramos-ln-window .caramos-ln-line {\n  background-color: %s;\n}\n", search);
+  g_string_append (css, ".caramos-ln-window .caramos-ln-top-line {\n  background-color: transparent;\n}\n");
+  g_string_append (css, ".caramos-ln-window .caramos-ln-body {\n  padding: 12px 12px 20px 12px;\n}\n");
+  g_string_append_printf (css, ".caramos-ln-window button.caramos-ln-tile:hover,\n"
+                               ".caramos-ln-window button.caramos-ln-group:hover {\n  background-color: %s;\n}\n",
+                          hover);
+  g_string_append_printf (css, ".caramos-ln-window button.caramos-ln-tile.selected,\n"
+                               ".caramos-ln-window button.caramos-ln-tile.selected:hover,\n"
+                               ".caramos-ln-window button.caramos-ln-group.selected,\n"
+                               ".caramos-ln-window button.caramos-ln-group.selected:hover {\n"
+                               "  background-color: transparent;\n  box-shadow: inset 0 0 0 2px %s;\n}\n", line);
 }
 
 char *
@@ -251,6 +348,8 @@ ln_settings_css (const LnSettings *s)
                             s->border == LN_BORDER_NONE ? "transparent" : colour);
   if (s->font[0] != '\0')
     g_string_append_printf (css, ".caramos-ln-window,\n.caramos-ln-window * {\n  font-family: \"%s\";\n}\n", s->font);
+  if (s->square)
+    square_css (s, css);
   return g_string_free (css, FALSE);
 }
 

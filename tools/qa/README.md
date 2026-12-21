@@ -19,6 +19,10 @@ PYTHONPATH=packages/caramos-ota/usr/lib/python3/dist-packages \
     python3 -m unittest discover -s tools/qa/tests -t tools/qa -v
 ```
 
+`tests/test_inventory_migrations.py` is not about a tool: it fails when a caramos-ota migration has no row in section 3
+of `docs/caramos-1.7-packages/research/inventory.md` (or a row has no migration), or the count in that section's heading
+is wrong, so a merge of `main` that brings a new migration also brings its row.
+
 ## 1. Copy the script into the VM
 
 ```bash

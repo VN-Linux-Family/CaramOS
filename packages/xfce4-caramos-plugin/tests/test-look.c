@@ -81,6 +81,38 @@ test_classic (void)
     }
 }
 
+/* The tile that opens CaramOS Looks (in the Taskbar tile's place, as on Cinnamon): there with the engine, named after
+ * the look in use in the session's language, as CaramOS Looks' sidebar says it (no "sáng"/"tối", "light"/"dark"). */
+static void
+test_name (void)
+{
+  CcLook *look = look_from ("quick-dark.json");
+  CcLook *classic = look_from ("restore.json");
+  char *path = fixture ("quick-dark.json");
+  CcLook *gone = cc_look_new_with_paths (path, "/nonexistent");
+  g_autofree char *vi = cc_look_name (look, "vi"), *en = cc_look_name (look, "en"), *other = cc_look_name (look, "fr");
+  g_autofree char *none = cc_look_name (classic, "vi");
+
+  g_assert_true (cc_look_installed (look));
+  g_assert_true (cc_look_installed (classic));
+  g_assert_false (cc_look_installed (gone));
+  g_assert_cmpstr (vi, ==, "CaramOS");
+  g_assert_cmpstr (en, ==, "CaramOS");
+  g_assert_cmpstr (other, ==, "CaramOS"); /* Vietnamese, as CaramOS Looks falls back */
+  g_assert_null (none);
+  {
+    CcLook *win = look_from ("win11.json"); /* no preset file: its id, as Cinnamon's Control Center says it */
+    g_autofree char *id = cc_look_name (win, "vi");
+
+    g_assert_cmpstr (id, ==, "win11");
+    g_object_unref (win);
+  }
+  g_object_unref (look);
+  g_object_unref (classic);
+  g_object_unref (gone);
+  g_free (path);
+}
+
 /* Without CaramOS Looks' engine a record counts for nothing (the package was removed). */
 static void
 test_no_engine (void)
@@ -92,6 +124,22 @@ test_no_engine (void)
   g_assert_false (cc_look_dark (look));
   g_object_unref (look);
   g_free (path);
+}
+
+/* "Kính kiểu macOS": the Tahoe layout, not the quick settings. */
+static void
+test_tahoe (void)
+{
+  CcLook *look = look_from ("tahoe-dark.json");
+
+  g_assert_true (cc_look_active (look));
+  g_assert_true (cc_look_tahoe (look));
+  g_assert_false (cc_look_quick (look));
+  g_assert_cmpstr (cc_look_control_center (look), ==, "tahoe");
+  g_object_unref (look);
+  look = look_from ("quick-dark.json");
+  g_assert_false (cc_look_tahoe (look));
+  g_object_unref (look);
 }
 
 static void
@@ -416,7 +464,9 @@ main (int argc, char **argv)
   g_test_init (&argc, &argv, NULL);
   g_test_add_func ("/look/classic", test_classic);
   g_test_add_func ("/look/no-engine", test_no_engine);
+  g_test_add_func ("/look/name", test_name);
   g_test_add_func ("/look/quick", test_quick);
+  g_test_add_func ("/look/tahoe", test_tahoe);
   g_test_add_func ("/look/other-modules", test_other_modules);
   g_test_add_func ("/look/variant-argv", test_variant_argv);
   g_test_add_func ("/look/set-dark-runs-engine", test_set_dark_runs_engine);

@@ -44,6 +44,7 @@ static const struct
   { "switchUser", { "dm-tool", "switch-to-greeter", NULL } },
   { "screenshot", { "flameshot", "gui", NULL } },
   { "accentPicker", { ACCENT_PICKER, NULL } },
+  { "customize", { "caramos-customize", NULL } },
 };
 
 static const int VOLUME_STEPS[] = { 2, 5, 10 };
@@ -74,13 +75,17 @@ struct _CcPopup
   GArray *ddc_buses;  /* of int, in the order of ddc_rows */
   GPtrArray *ddc_rows; /* of GtkWidget (not owned) */
   GtkWidget *wired, *wifi, *vpn, *bluetooth, *dark, *night, *power_mode, *accent, *dnd, *taskbar;
+  gboolean looks_tile; /* the taskbar slot opens CaramOS Looks (cc_look_installed), as on Cinnamon */
   GtkWidget *network_row, *connections_row, *display_row, *power_row, *notifications_row;
-  GtkWidget *tile_gap;   /* the empty half after a row's lone tile (a reference of ours, as each tile's) */
+  gboolean tiles_held;   /* each tile has a reference of ours: they leave their rows and come back (cc-tiles) */
   char **tiles;          /* cc-tiles: the ids shown, NULL for all */
   XfconfChannel *channel; /* following PROPERTY_BASE/tiles, NULL otherwise */
   char *tiles_property;
   GtkWidget *quick_date, *quick_lunar; /* the last lines of the new CaramOS look's quick settings */
-  int quick;                           /* the layout in the card: -1 none yet, 0 CaramOS's, 1 the quick settings */
+  int quick; /* the layout in the card: -1 none yet, 0 CaramOS's, 1 the quick settings, 2 Tahoe's (LAYOUT_*) */
+  /* The Tahoe layout's glass modules, each a title over its sliders (references of ours: in the card only then). */
+  GtkWidget *sound_module, *mic_module, *display_module;
+  GtkWidget *header_buttons;
 
   guint screenshot_id;
   guint bluetooth_loading_id;
@@ -100,6 +105,8 @@ static void close_inline (CcPopup *popup);
 static void apply_look (CcPopup *popup);
 static void fill_power (CcPopup *popup);
 static void tile_widgets (CcPopup *popup, GtkWidget **tiles);
+static void tile_rows (CcPopup *popup, GtkWidget **rows);
+static void tahoe_show (CcPopup *popup);
 static void stop_following (CcPopup *popup);
 static void on_xfconf_gone (gpointer data);
 
@@ -315,10 +322,19 @@ refill (CcPopup *popup, const char *kind)
 
 /* ---- state ---- */
 
+enum
+{
+  LAYOUT_CARAMOS,
+  LAYOUT_QUICK,
+  LAYOUT_TAHOE,
+};
+
 static void
 apply_visibility (CcPopup *popup)
 {
-  gtk_widget_set_visible (popup->pill, cc_battery_backend_battery (popup->b->battery)->present);
+  /* Tahoe keeps the battery in the menu bar. */
+  gtk_widget_set_visible (popup->pill, cc_battery_backend_battery (popup->b->battery)->present
+                                           && popup->quick != LAYOUT_TAHOE);
   gtk_widget_set_visible (popup->brightness, cc_brightness_available (popup->b->brightness));
   gtk_widget_set_visible (popup->drives, popup->drive_keys[0] != '\0');
 }
@@ -544,7 +560,8 @@ refresh_power (CcPopup *popup)
   const CcProfilesState *profiles = cc_profiles_backend_state (popup->b->profiles);
   char *text;
 
-  gtk_widget_set_visible (popup->pill, battery->present && gtk_widget_get_visible (GTK_WIDGET (popup)));
+  gtk_widget_set_visible (popup->pill, battery->present && gtk_widget_get_visible (GTK_WIDGET (popup))
+                                           && popup->quick != LAYOUT_TAHOE);
   if (battery->present)
     {
       char *name;
@@ -637,6 +654,14 @@ refresh_appearance (CcPopup *popup)
                                     : notifications ? _("Disabled")
                                                     : _("Unavailable"));
   cc_tile_set_active (popup->dnd, quiet);
+  if (popup->looks_tile)
+    {
+      const char *const *languages = g_get_language_names ();
+      g_autofree char *name = cc_look_name (popup->b->look, g_str_has_prefix (languages[0], "vi") ? "vi" : "en");
+
+      cc_tile_set_subtitle (popup->taskbar, name != NULL ? name : "CaramOS");
+      return;
+    }
   cc_tile_set_enabled (popup->taskbar, place != NULL);
   cc_tile_set_subtitle (popup->taskbar, left                                           ? _("Left")
                                         : g_strcmp0 (place, CC_TASKBAR_CENTER) == 0 ? _("Centre")
@@ -754,6 +779,7 @@ show_ddc (GPtrArray *displays, gpointer data)
           g_free (name);
         }
       gtk_widget_show_all (popup->ddc_box);
+      tahoe_show (popup);
     }
   for (guint i = 0; i < displays->len; i++)
     {
@@ -963,6 +989,11 @@ on_taskbar (GtkWidget *widget, gpointer data)
 {
   CcPopup *popup = data;
 
+  if (popup->looks_tile)
+    {
+      run (popup, "customize");
+      return;
+    }
   toggle_inline (popup, "taskbar", "format-justify-center-symbolic", _("Taskbar"), fill_taskbar,
                  gtk_widget_get_parent (popup->taskbar), NULL);
 }
@@ -1752,7 +1783,10 @@ cc_popup_dispose (GObject *object)
   /* After the window's own dispose: hiding it (GTK does on destroy) still asks the backends. */
   popup->b = NULL;
   g_clear_object (&popup->inline_card);
-  if (popup->tile_gap != NULL)
+  g_clear_object (&popup->sound_module);
+  g_clear_object (&popup->mic_module);
+  g_clear_object (&popup->display_module);
+  if (popup->tiles_held)
     {
       GtkWidget *tiles[N_TILES];
 
@@ -1762,8 +1796,7 @@ cc_popup_dispose (GObject *object)
           gtk_widget_destroy (tiles[i]); /* the ones not in a row now */
           g_object_unref (tiles[i]);
         }
-      gtk_widget_destroy (popup->tile_gap);
-      g_clear_object (&popup->tile_gap);
+      popup->tiles_held = FALSE;
     }
 }
 
@@ -1847,8 +1880,9 @@ cc_popup_tile (CcPopup *popup, const char *id)
   return NULL;
 }
 
-/* The tiles of popup->tiles in their fixed order, two to a row from the first row, with no gap; a lone last tile
- * keeps its half of the row (tile_gap fills the other). The rows left over hide. */
+/* The tiles of popup->tiles, each in its own row (two tiles to a row, in the fixed order), as Cinnamon's Control
+ * Center hides a tile where it is (caramos-looks, _caramosTiles; owner 21/12: Xfce must look like Cinnamon). A lone
+ * tile takes its row's whole width (the row is homogeneous); a row with none hides. */
 static void
 place_tiles (CcPopup *popup)
 {
@@ -1868,17 +1902,13 @@ place_tiles (CcPopup *popup)
   for (guint i = 0; i < N_TILES; i++)
     if (popup->tiles == NULL || g_strv_contains ((const char *const *) popup->tiles, CC_POPUP_TILE_IDS[i]))
       {
-        gtk_box_pack_start (GTK_BOX (rows[shown / 2]), tiles[i], TRUE, TRUE, 0);
+        gtk_box_pack_start (GTK_BOX (rows[i / 2]), tiles[i], TRUE, TRUE, 0);
         gtk_widget_show_all (tiles[i]);
-        shown++;
+        shown |= 1u << (i / 2);
       }
-  if (shown % 2 == 1)
-    {
-      gtk_box_pack_start (GTK_BOX (rows[shown / 2]), popup->tile_gap, TRUE, TRUE, 0);
-      gtk_widget_show (popup->tile_gap);
-    }
   for (guint i = 0; i < N_TILE_ROWS; i++)
-    gtk_widget_set_visible (rows[i], i < (shown + 1) / 2);
+    gtk_widget_set_visible (rows[i], (shown & (1u << i)) != 0);
+  tahoe_show (popup);
 }
 
 void
@@ -2011,41 +2041,167 @@ set_quick_dates (CcPopup *popup)
   g_date_time_unref (now);
 }
 
+/* The Tahoe layout's glass module: TITLE over the sliders it gets (set_tahoe). */
+static GtkWidget *
+module_new (const char *title)
+{
+  GtkWidget *module = cc_styled (gtk_box_new (GTK_ORIENTATION_VERTICAL, 7), "caramos-cc-module", NULL);
+
+  gtk_box_pack_start (GTK_BOX (module), cc_label_new (title, "caramos-cc-module-title", FALSE), FALSE, FALSE, 0);
+  gtk_widget_show_all (module);
+  return g_object_ref_sink (module);
+}
+
+/* WIDGET out of its parent, into BOX (NULL: nowhere, kept by our reference). */
+static void
+move_to (GtkWidget *widget, GtkWidget *box)
+{
+  GtkWidget *parent = gtk_widget_get_parent (widget);
+
+  if (parent == box)
+    return;
+  g_object_ref (widget);
+  if (parent != NULL)
+    gtk_container_remove (GTK_CONTAINER (parent), widget);
+  if (box != NULL)
+    gtk_box_pack_start (GTK_BOX (box), widget, FALSE, FALSE, 0);
+  g_object_unref (widget);
+}
+
+/* The display module shows while its brightness slider or a monitor's (DDC) does. */
+static void
+update_display_module (CcPopup *popup)
+{
+  GList *ddc;
+
+  if (popup->display_module == NULL || popup->quick != LAYOUT_TAHOE)
+    return;
+  ddc = gtk_container_get_children (GTK_CONTAINER (popup->ddc_box));
+  gtk_widget_set_visible (popup->display_module, gtk_widget_get_visible (popup->brightness) || ddc != NULL);
+  g_list_free (ddc);
+}
+
+static void
+on_display_part_changed (GtkWidget *widget, GParamSpec *pspec, gpointer data)
+{
+  update_display_module (data);
+}
+
+/* The Tahoe layout as CaramOS Looks' Cinnamon applet of "Kính kiểu macOS" sets it out (apply.py, _caramosTahoe): the
+ * toggles as glass capsules whose round badge switches them and whose words open the details; a glass module for
+ * each kind of slider, its name on top, no number, the icon at both ends; the round buttons last, in the middle,
+ * without the battery. Back: every part where it was. */
+static void
+set_tahoe (CcPopup *popup, gboolean tahoe)
+{
+  GtkWidget *tiles[N_TILES];
+  GtkWidget *sliders[] = { popup->volume, popup->mic, popup->brightness };
+  GtkWidget *modules[] = { popup->sound_module, popup->mic_module, popup->display_module };
+  GtkWidget *rows[N_TILE_ROWS];
+  GList *ddc = gtk_container_get_children (GTK_CONTAINER (popup->ddc_box));
+
+  tile_rows (popup, rows);
+  tile_widgets (popup, tiles);
+  for (guint i = 0; i < N_TILES; i++)
+    cc_tile_set_badge (tiles[i], tahoe);
+  for (guint i = 0; i < G_N_ELEMENTS (sliders); i++)
+    {
+      cc_slider_row_set_tahoe (sliders[i], tahoe);
+      move_to (sliders[i], tahoe ? modules[i] : popup->card);
+    }
+  for (GList *l = ddc; l != NULL; l = l->next)
+    cc_slider_row_set_tahoe (l->data, tahoe);
+  g_list_free (ddc);
+  move_to (popup->ddc_box, tahoe ? popup->display_module : popup->card);
+  for (guint i = 0; i < G_N_ELEMENTS (modules); i++)
+    move_to (modules[i], tahoe ? popup->card : NULL);
+  /* Tahoe's sizes on Cinnamon (tahoe.css): 12 px between the parts and between two tiles; a 384 px column in 8 px
+   * of free space (the card's padding, CaramOS Looks' CSS), no card drawn. */
+  gtk_box_set_spacing (GTK_BOX (popup->card), tahoe ? 12 : 8);
+  for (guint i = 0; i < N_TILE_ROWS; i++)
+    gtk_box_set_spacing (GTK_BOX (rows[i]), tahoe ? 12 : 10);
+  gtk_widget_set_size_request (popup->card, tahoe ? CC_POPUP_TAHOE_WIDTH : CC_POPUP_CARD_WIDTH, -1);
+  /* Tahoe's round buttons: in the middle, 42 px apart (its spacing on Cinnamon). */
+  gtk_box_set_spacing (GTK_BOX (popup->header_buttons), tahoe ? 42 : 8);
+  gtk_box_set_child_packing (GTK_BOX (popup->header), popup->header_buttons, tahoe, FALSE, 0,
+                             tahoe ? GTK_PACK_START : GTK_PACK_END);
+  gtk_widget_set_halign (popup->header_buttons, tahoe ? GTK_ALIGN_CENTER : GTK_ALIGN_FILL);
+}
+
+/* What a gtk_widget_show_all of the card (build, the monitors' sliders) shows again: in the Tahoe layout the numbers
+ * and the arrows stay hidden, the display module shows with its sliders only. */
+static void
+tahoe_show (CcPopup *popup)
+{
+  GtkWidget *tiles[N_TILES];
+  GtkWidget *sliders[] = { popup->volume, popup->mic, popup->brightness };
+  GList *ddc;
+
+  if (popup->quick != LAYOUT_TAHOE)
+    return;
+  tile_widgets (popup, tiles);
+  for (guint i = 0; i < N_TILES; i++)
+    {
+      cc_tile_set_badge (tiles[i], FALSE); /* again, to hide what show_all showed */
+      cc_tile_set_badge (tiles[i], TRUE);
+    }
+  for (guint i = 0; i < G_N_ELEMENTS (sliders); i++)
+    cc_slider_row_set_tahoe (sliders[i], TRUE);
+  ddc = gtk_container_get_children (GTK_CONTAINER (popup->ddc_box));
+  for (GList *l = ddc; l != NULL; l = l->next)
+    cc_slider_row_set_tahoe (l->data, TRUE);
+  g_list_free (ddc);
+  update_display_module (popup);
+}
+
 /* Under the new CaramOS look's quick settings (cc_look_quick) the card is laid out as its mockups: the header, the
  * tiles, the sliders, the USB drives, then today and its lunar date; the card stands 8 px from the screen's edge and
- * from the panel. Otherwise CaramOS's own order: the header, the USB drives, the sliders, the tiles. */
+ * from the panel. Under "Kính kiểu macOS" (cc_look_tahoe) as Tahoe: the tiles, the glass modules, the USB drives, the
+ * round buttons (set_tahoe). Otherwise CaramOS's own order: the header, the USB drives, the sliders, the tiles. */
 static void
 apply_look (CcPopup *popup)
 {
   gboolean quick = cc_look_quick (popup->b->look);
+  int layout = cc_look_tahoe (popup->b->look) ? LAYOUT_TAHOE : quick ? LAYOUT_QUICK : LAYOUT_CARAMOS;
   GtkWidget *rows[] = { popup->network_row, popup->connections_row, popup->display_row, popup->power_row,
                         popup->notifications_row };
   GtkWidget *sliders[] = { popup->volume, popup->mic, popup->brightness, popup->ddc_box };
+  GtkWidget *modules[] = { popup->sound_module, popup->mic_module, popup->display_module };
   GPtrArray *order;
 
   cc_card_popup_set_margins (CC_CARD_POPUP (popup), cc_look_popup_edge (popup->b->look),
                              cc_look_popup_gap (popup->b->look));
   cc_set_class (GTK_WIDGET (popup), "caramos-cc-quick", quick);
+  cc_set_class (GTK_WIDGET (popup), "caramos-cc-tahoe", layout == LAYOUT_TAHOE);
   if (quick)
     set_quick_dates (popup);
   gtk_widget_set_visible (popup->quick_date, quick);
   gtk_widget_set_visible (popup->quick_lunar, quick);
-  if (popup->quick == (int) quick)
+  if (popup->quick == layout)
     return;
-  popup->quick = quick;
   close_inline (popup); /* it sits under a row that moves */
+  if (popup->quick == LAYOUT_TAHOE || layout == LAYOUT_TAHOE)
+    set_tahoe (popup, layout == LAYOUT_TAHOE);
+  popup->quick = layout;
+  tahoe_show (popup);
+  apply_visibility (popup);
   order = g_ptr_array_new ();
-  g_ptr_array_add (order, popup->header);
-  if (!quick)
+  if (layout != LAYOUT_TAHOE)
+    g_ptr_array_add (order, popup->header);
+  if (layout == LAYOUT_CARAMOS)
     g_ptr_array_add (order, popup->drives);
-  for (guint i = 0; i < G_N_ELEMENTS (sliders) && !quick; i++)
+  for (guint i = 0; i < G_N_ELEMENTS (sliders) && layout == LAYOUT_CARAMOS; i++)
     g_ptr_array_add (order, sliders[i]);
   for (guint i = 0; i < G_N_ELEMENTS (rows); i++)
     g_ptr_array_add (order, rows[i]);
-  for (guint i = 0; i < G_N_ELEMENTS (sliders) && quick; i++)
+  for (guint i = 0; i < G_N_ELEMENTS (sliders) && layout == LAYOUT_QUICK; i++)
     g_ptr_array_add (order, sliders[i]);
-  if (quick)
+  for (guint i = 0; i < G_N_ELEMENTS (modules) && layout == LAYOUT_TAHOE; i++)
+    g_ptr_array_add (order, modules[i]);
+  if (layout != LAYOUT_CARAMOS)
     g_ptr_array_add (order, popup->drives);
+  if (layout == LAYOUT_TAHOE)
+    g_ptr_array_add (order, popup->header);
   g_ptr_array_add (order, popup->quick_date);
   g_ptr_array_add (order, popup->quick_lunar);
   for (guint i = 0; i < order->len; i++)
@@ -2080,7 +2236,7 @@ build (CcPopup *popup)
   popup->header = cc_styled (gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 8), "caramos-cc-header", NULL);
   popup->pill = cc_pill_new (G_CALLBACK (on_pill), popup);
   gtk_box_pack_start (GTK_BOX (popup->header), popup->pill, FALSE, FALSE, 0);
-  buttons = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 8);
+  buttons = popup->header_buttons = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 8);
   for (guint i = 0; i < G_N_ELEMENTS (header_buttons); i++)
     gtk_box_pack_start (GTK_BOX (buttons),
                         cc_round_button (header_buttons[i].icon_name, header_buttons[i].tooltip,
@@ -2119,6 +2275,11 @@ build (CcPopup *popup)
   /* External monitors' brightness (ticket H-1183): a slider for each monitor that answers DDC/CI. */
   popup->ddc_box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
   gtk_box_pack_start (GTK_BOX (popup->card), popup->ddc_box, FALSE, FALSE, 0);
+  /* The Tahoe layout's modules (set_tahoe): Cinnamon's applet names them so. */
+  popup->sound_module = module_new (P_("Sound"));
+  popup->mic_module = module_new (P_("Mic"));
+  popup->display_module = module_new (P_("Display"));
+  g_signal_connect (popup->brightness, "notify::visible", G_CALLBACK (on_display_part_changed), popup);
 
   /* Tiles, two per row. */
   popup->wired = cc_tile_new (CC_ICON ("network-wired-symbolic"), _("Wired network"), _("Checking…"),
@@ -2143,15 +2304,21 @@ build (CcPopup *popup)
                                                    "preferences-system-notifications-symbolic", NULL },
                             _("Do not disturb"), _("Disabled"), G_CALLBACK (on_dnd), NULL, popup);
   /* The taskbar's middle island in the middle or next to the menu (ticket H-1181). */
-  popup->taskbar = cc_tile_new (CC_ICON ("format-justify-center-symbolic"), _("Taskbar"), "", G_CALLBACK (on_taskbar),
-                                NULL, popup);
+  /* With CaramOS Looks the slot opens it, as Cinnamon's Control Center does (its _lookTile): its looks lay the taskbar
+   * out themselves, so the Taskbar tile only said "Unavailable" there (QA 20/12). "CaramOS Looks" is the app's name. */
+  popup->looks_tile = cc_look_installed (popup->b->look);
+  popup->taskbar = popup->looks_tile
+                       ? cc_tile_new (CC_ICON ("applications-graphics-symbolic"), "CaramOS Looks", "CaramOS",
+                                      G_CALLBACK (on_taskbar), NULL, popup)
+                       : cc_tile_new (CC_ICON ("format-justify-center-symbolic"), _("Taskbar"), "",
+                                      G_CALLBACK (on_taskbar), NULL, popup);
   popup->network_row = tile_row (popup);
   popup->connections_row = tile_row (popup);
   popup->display_row = tile_row (popup);
   popup->power_row = tile_row (popup);
   popup->notifications_row = tile_row (popup);
-  /* The tiles move between the rows (cc-tiles): each has a reference of ours. */
-  popup->tile_gap = g_object_ref_sink (gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0));
+  /* The tiles leave their rows and come back (cc-tiles): each has a reference of ours. */
+  popup->tiles_held = TRUE;
   {
     GtkWidget *tiles[N_TILES];
 
@@ -2177,6 +2344,9 @@ build (CcPopup *popup)
   gtk_widget_show_all (popup->card);
   gtk_widget_hide (popup->brightness);
   gtk_widget_hide (popup->pill);
+  tahoe_show (popup);
+  /* cc-popupbase shows the window with gtk_widget_show_all: the Tahoe layout's hidden parts again after it. */
+  g_signal_connect_after (popup, "show", G_CALLBACK (tahoe_show), NULL);
   for (guint i = 0; i < G_N_ELEMENTS (sources); i++)
     g_signal_connect_swapped (sources[i], "changed", G_CALLBACK (refresh), popup);
   g_signal_connect (popup->b->drives, "removed", G_CALLBACK (on_drive_removed), popup);

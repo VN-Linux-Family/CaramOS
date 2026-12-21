@@ -205,3 +205,57 @@ class PanelLayoutTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LikeCinnamonTests(unittest.TestCase):
+    """The right island as CaramOS Cinnamon's (owner 21/12: Xfce must look like Cinnamon). Cinnamon's comes from the
+    three-docks migration (light) and tools/delight-dark-dock.css (dark), over Cinnamon-Delight's applet text
+    (#534650; rgba(255, 255, 255, 0.87) in the dark theme): every applet is a pill as high as the island when pointed
+    at, 4 px either side of its content, the status icons in boxes 1 px wider than the icon."""
+
+    MIGRATION = ROOT / ("usr/lib/python3/dist-packages/caramos_ota_update/migrations/"
+                        "20260803120000_apply_three_dock_taskbar/migration.py")
+    DARK_DOCK = ROOT / "tools/delight-dark-dock.css"
+
+    @staticmethod
+    def colour(css: str, name: str) -> str:
+        return re.search(rf"^@define-color {name} (.*);$", css, re.M).group(1)
+
+    @staticmethod
+    def right(css: str) -> tuple[str, str]:
+        island = re.search(r"\.panelRight \{[^}]*background-color: ([^;]*);", css).group(1)
+        hover = re.search(r"\.panelRight > \.applet-box:hover,[^{]*\{[^}]*background-color: ([^;]*);", css).group(1)
+        return island, hover
+
+    def test_the_colours_of_cinnamon(self) -> None:
+        light, dark = LIGHT.read_text(encoding="utf-8"), DARK.read_text(encoding="utf-8")
+        for css, cinnamon, fg in ((light, self.MIGRATION.read_text(encoding="utf-8"), "#534650"),
+                                  (dark, self.DARK_DOCK.read_text(encoding="utf-8"), "rgba(255, 255, 255, 0.87)")):
+            island, hover = self.right(cinnamon)
+            self.assertEqual(island, self.colour(css, "caramos_island"))
+            self.assertEqual(hover, self.colour(css, "caramos_tray_hover"))
+            self.assertEqual(fg, self.colour(css, "caramos_island_fg"))
+
+    def test_every_applet_of_the_tray_is_lit_as_on_cinnamon(self) -> None:
+        css = LIGHT.read_text(encoding="utf-8")
+        for selector in ("#systray-3 button:checked {", "#launcher-6 button:active image {",
+                         "#caramos-cc-indicator:checked > box {"):
+            block = css[css.index(selector):]
+            self.assertIn("background-color: @caramos_tray_hover;", block[:block.index("}")], selector)
+
+    def test_the_patches_of_cinnamon(self) -> None:
+        css = LIGHT.read_text(encoding="utf-8")
+        block = lambda selector: css[css.index(selector + " {"):][:css[css.index(selector + " {"):].index("}")]
+        # Cinnamon's tray starts 4 px into the island (.panelRight padding), its cells as high as the island.
+        self.assertIn("padding-left: 4px;", block("#systray-3 > box > :first-child"))
+        self.assertIn("margin: 4px 0;", block("#systray-3 button"))
+        # The clock: 4 px either side of the text, the pill 40 px high (11 + 18 + 11), nothing more on the button.
+        self.assertIn("padding: 0;", block("#clock-button"))
+        self.assertIn("padding: 11px 4px;", block("#clock-button label"))
+        # The Control Center: 4 + (1 + 16 + 1) + 8 + (1 + 16 + 1) + 4 = 52 px, Cinnamon's applet.
+        self.assertIn("padding: 0;", block("#caramos-cc-indicator"))
+        self.assertIn("padding: 12px 4px;", block("#caramos-cc-indicator > box"))
+        self.assertIn("margin: 0 1px;", block("#caramos-cc-indicator image"))
+        # Feedback & Help: 4 + (1 + 16 + 1) + 4 = 26 px wide, 12 + 16 + 12 = 40 px high; the rest of the square
+        # launcher (1 + 26 + 21 = 48) stays the island's round end.
+        self.assertIn("padding: 12px 5px;", block("#launcher-6 button image"))

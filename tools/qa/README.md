@@ -229,6 +229,39 @@ opens an issue. When Mint changes its repository key, every run exits 2 naming t
 committed, by the chain in `keys/README.md`. Its list of changes, `CHANGES`, is written by hand; a test checks that it
 names the migrations `restore()` runs, in the same order.
 
+# rebuild-alerts: Ubuntu's and Mint's versions of the packages CaramOS rebuilds
+
+`rebuild_alerts.py` says when Ubuntu noble or Mint has a version of a package CaramOS rebuilds (opensc, xfdesktop4,
+Veyon) that apt would take instead of CaramOS's build from the PPA (design 4.1.2). The rule follows Mint's pins
+(`tools/build/official-package-repositories.pref`): Mint's `upstream`, pinned at 700, alerts as soon as it carries
+one of the package's binaries, at any version; Ubuntu's `noble`, `-updates`, `-security`, `-backports` and Mint's
+`main`, `import`, `backport` alert on a version above the row's base. `noble-proposed` is printed on its own line,
+"proposed, machines never use it", and never alerts. Which packages have a row and why:
+`docs/caramos-1.7-packages/research/rebuild-alerts.md`. It needs the network; the tests do not.
+
+It runs once a day (08:37 in Vietnam) from `.github/workflows/rebuild-alerts.yml` on `main`, which checks out
+`caramos-1.7-packages` (the same arrangement as cinnamon-patch-check above), and can be started by hand there (Run
+workflow). An alert opens an issue titled "Gói dựng lại có bản mới hơn từ Ubuntu hay Mint", or comments on the open
+one when the report is new; a read failure fails the run without an issue. fcitx5 keeps its own weekly
+`fcitx5-ubuntu.yml`.
+
+```bash
+python3 -I tools/qa/rebuild_alerts.py [--mirror http://packages.linuxmint.com] [--dist zena] [--probe]
+```
+
+Ubuntu comes from Launchpad's `getPublishedSources` (no login, user agent `rebuild-alerts/1`). Mint comes only from
+its signed index, read by `mint_archive.py`, which cinnamon-patch-check uses too: `Release` against `Release.gpg`
+with `gpgv` and `keys/linuxmint-archive.gpg`, each `Packages.gz` against `Release`. Both are parsed in memory. A row's
+base is read from its Makefile at each run: `UBUNTU_VERSION`, or else the top version of the `debian/changelog` next
+to it.
+
+Exit 0 when nothing would replace a rebuild, 1 with one line per version that would, 2 with one `error: ...` line
+when Launchpad or Mint cannot be read: a failed or broken download (each download is tried twice), a bad or missing
+signature, a hash that differs, an answer that is not Launchpad's, or no published source at all for a row. Exit 2
+never opens an issue. `--probe` prints what noble's pockets and Mint's four components carry of every package that
+CaramOS rebuilds or builds itself; run it when a package is added to `packages/`, and add a row if noble or Mint
+carries it.
+
 # file-owners: who owns each path in an ISO
 
 `file_owners.py` tells, for a list of paths, which Debian package owns each one in an ISO's root file system,

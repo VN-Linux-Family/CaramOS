@@ -1,5 +1,7 @@
 # CaramOS versions are x.y.z[.n]-0caramos1 for every package, native ones included (design 4.8), like caramos-ota.
 # Launchpad and dpkg-source on Ubuntu accept a native package with a Debian revision.
 malformed-debian-changelog-version
-# Branch test builds prepend a lower ~test entry; remove at the 1.7.0 merge.
+# Lintian parses the entry below the newest one as a native version, and a native version may not have a revision, so
+# any changelog with two or more x.y.z[.n]-0caramos1 entries raises it: every branch test build (a ~test entry on top of
+# 1.7.0-0caramos1) and every release after 1.7.0. Keep it for good.
 odd-historical-debian-changelog-version

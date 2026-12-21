@@ -52,11 +52,18 @@ top-level folder cannot be left out.
 - **Stamping changes only the two changelogs,** as `upload-test` did before. `PRODUCT_VERSION`, `TOOL_VERSION` and
   `scripts/config.sh` keep the branch's numbers.
 - **lintian:** on the stamped `caramos-desktop` source, lintian reports `odd-historical-debian-changelog-version` for
-  the older `1.7.0-0caramos1` entry (a native package with a revision), and `launchpad-like-build.sh` runs
-  `--fail-on error,warning`. `packages/caramos-desktop/debian/source/lintian-overrides` overrides it; on an unstamped
-  build (`make lp-build`) it shows only as `unused-override` at info level, which does not fail. Lintian reports
-  nothing on the six binary packages of a stamped build, so their overrides files stay as they are. The override is
-  removed at the 1.7.0 merge (`docs/caramos-1.7-packages/README.md`, "Nhánh").
+  the `1.7.0-0caramos1` entry below the `~test` one, and `launchpad-like-build.sh` runs `--fail-on error,warning`.
+  Lintian 2.117 (noble) parses the entry below the newest one as a native version, which may not have a revision, so
+  every changelog of two or more `x.y.z[.n]-0caramos1` entries raises it: every stamped build, and every release after
+  1.7.0 too. `packages/caramos-desktop/debian/source/lintian-overrides` overrides it for good. While the committed
+  changelog has one entry (`make lp-build` today), it shows only as `unused-override` at info level, which does not
+  fail. Lintian reports nothing on the six binary packages of a stamped build, so their overrides files stay as they
+  are.
+- **`.git` is a symlink in the stamped tree,** like every other top-level entry, so a git command run inside the tree
+  sees the real repository, with this tree as its work tree: nothing that runs there may write with git (nothing does
+  today; caramos-ota's only git test makes its own repository).
+- **Stamping a stamped tree again prepends a second `~test` entry.** The readers skip `~test` entries, so the numbers
+  stay right; such a tree is never linted, where lintian would flag the reused version.
 
 ## Tests
 

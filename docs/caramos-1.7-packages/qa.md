@@ -155,14 +155,14 @@ Sau khi áp, script chụp golden-state (3.1) và lưu thành `user-choices.json
 
 - **Chạy script gói không cần root:** `fakeroot dpkg --root=<dir> --admindir=<dir>/var/lib/dpkg --force-not-root --force-script-chrootless` (mục 3.2).
 - **piuparts** với chroot noble, thêm `--extra-repo` của Mint (zena), kho Lotus và PPA thử.
-- **Dựng giống Launchpad cho noble** (`launchpad-like-build.sh`; hôm nay script chỉ dựng caramos-ota và có mạng, GĐ1 thêm tham số tên gói và tắt mạng): không mạng, không gi, `HOME=/sbuild-nonexistent`, `LC_ALL=C.UTF-8`.
+- **Dựng giống Launchpad cho noble** (`launchpad-like-build.sh`; từ GĐ1, PR #242, script nhận tên gói và dựng không mạng): không mạng, không gi, `HOME=/sbuild-nonexistent`, `LC_ALL=C.UTF-8`.
 - **lintian** của noble.
 - **Dựng ISO** trong Docker (quy trình hiện có, không cần sudo).
-- **PR vào nhánh `caramos-1.7-packages`:** hôm nay `pr-checks.yml` chỉ chạy cho PR vào `main`, nên PR vào nhánh này chưa có check nào. GĐ1 cho workflow này chạy cả với PR vào nhánh này.
+- **PR vào nhánh `caramos-1.7-packages`:** từ GĐ1 (PR #241), `pr-checks.yml` chạy cả với PR vào nhánh này, như với PR vào `main`.
 
 ### 2.7 PPA thử
 
-`ppa:vietnamlinuxfamily/caram-os-test`, anh tạo ở GĐ0. Mọi bản dựng lên đây trước PPA chính, theo đúng thứ tự phát hành (thiết kế 4.9). Chỉ các VM test thêm nó làm nguồn thứ hai; máy người dùng thì không bao giờ. Bản thử mang số có `~` (ví dụ `1.7.0~test1`), nên bản phát hành cùng số thay được nó trên VM (tôi quyết). Mức sàn của gói phụ thuộc cũng viết có `~` (`caramos-ota (>= 1.7.0~)`), để bản thử cũng đạt mức sàn (thiết kế 4.8).
+`ppa:vietnamlinuxfamily/caram-os-test`, anh tạo (chưa tạo: xem đoạn "Đổi" bên dưới). Mọi bản dựng lên đây trước PPA chính, theo đúng thứ tự phát hành (thiết kế 4.9). Chỉ các VM test thêm nó làm nguồn thứ hai; máy người dùng thì không bao giờ. Bản thử mang số có `~` (ví dụ `1.7.0~test1`), nên bản phát hành cùng số thay được nó trên VM (tôi quyết). Mức sàn của gói phụ thuộc cũng viết có `~` (`caramos-ota (>= 1.7.0~)`), để bản thử cũng đạt mức sàn (thiết kế 4.8).
 
 **Đổi (anh quyết 20/12):** chưa tạo PPA thử. Tới 1.7.0, bản thử của `caramos-desktop` lên PPA chính `ppa:vietnamlinuxfamily/caram-os`: chưa máy nào có gói caramos-desktop, nên apt không kéo bản thử về máy người dùng. Vì vậy PKG-08 và hai dòng GĐ0, GĐ1 ở mục 6 dùng PPA chính cho `caramos-desktop`, và VM không cần thêm nguồn. `make upload-test` chỉ tải `caramos-desktop` và từ chối khi PPA chính đã có một caramos-desktop không có `~test`. Vẫn cần PPA thử cho mọi bản thử của caramos-ota, cho các test GĐ4a chạy "từ PPA thử", và cho mọi thứ sau 1.7.0.
 
@@ -192,7 +192,7 @@ Mỗi công cụ xong trước test đầu tiên cần nó: `qa-golden` ở GĐ0
   - stamp của bộ chạy theo người dùng.
 - **Ảnh chụp:** màn hình sau đăng nhập 30 giây, ở 1366x768 và 1920x1080.
 - **Khởi động:** `efibootmgr -v`, `os-prober`, `grub.cfg` (chỉ các dòng menuentry).
-- **Đo đạc:** RAM theo cách đo đã thống nhất (MemTotal − MemAvailable, 60 giây sau đăng nhập), thời gian khởi động (`systemd-analyze` và thời điểm desktop hiện lên).
+- **Đo đạc** (không nằm trong thư mục chụp: đo rồi ghi vào PR hay biên bản test, xem `tools/qa/README.md`): RAM theo cách đo đã thống nhất (MemTotal − MemAvailable, 60 giây sau đăng nhập), thời gian khởi động (`systemd-analyze` và thời điểm desktop hiện lên).
 
 **Lệnh `qa-golden diff <a> <b> --allow <file>`** so hai lần chụp:
 - Mọi khác biệt không nằm trong danh sách cho phép (`--allow`) đều bị coi là lỗi.

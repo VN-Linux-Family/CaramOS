@@ -302,6 +302,15 @@ teardown (Fixture *f, gconstpointer data)
 }
 
 static void
+open_it_on (Fixture *f, const GdkRectangle *bar)
+{
+  ln_window_show (f->window, bar, GDK_CURRENT_TIME);
+  flush ();
+  g_assert_true (ln_window_is_open (f->window));
+  g_assert_true (ln_winstart_is_open (f->ws));
+}
+
+static void
 open_it (Fixture *f)
 {
   GdkRectangle bar = { 0, 0, 1, 48 };
@@ -383,6 +392,143 @@ test_open (Fixture *f, gconstpointer data)
   g_assert_false (ln_winstart_is_open (f->ws));
 }
 
+/* Where the card's bottom edge is on the screen now (the rise moves it while it opens). */
+static int
+card_bottom (Fixture *f)
+{
+  GtkWidget *card = ln_winstart_get_card (f->ws), *window = ln_winstart_get_widget (f->ws);
+  int x = 0, y = 0, card_y = 0;
+
+  gtk_window_get_position (GTK_WINDOW (window), &x, &y);
+  g_assert_true (gtk_widget_translate_coordinates (card, window, 0, 0, NULL, &card_y));
+  return y + card_y + gtk_widget_get_allocated_height (card);
+}
+
+/* A panel at the left (its mode not horizontal), as tall as the screen: the menu is its full height above the bottom
+ * of the work area, on the screen. A horizontal panel narrower than it is thick (a short one with one button,
+ * test_narrow_bar) is still the bar the menu sits above. */
+static void
+test_side_bar (Fixture *f, gconstpointer data)
+{
+  GtkWidget *card = ln_winstart_get_card (f->ws), *window = ln_winstart_get_widget (f->ws);
+  GdkMonitor *monitor = gdk_display_get_primary_monitor (gdk_display_get_default ());
+  GdkRectangle geometry, area, bar;
+  int x = 0, y = 0, card_y = 0, below, full;
+
+  if (monitor == NULL)
+    monitor = gdk_display_get_monitor (gdk_display_get_default (), 0);
+  gdk_monitor_get_geometry (monitor, &geometry);
+  gdk_monitor_get_workarea (monitor, &area);
+  below = geometry.y + geometry.height - MIN (area.y + area.height, geometry.y + geometry.height);
+  full = ln_winstart_height (geometry.height, below, 0);
+  bar = (GdkRectangle) { geometry.x, geometry.y, 48, geometry.height };
+  ln_window_set_side_bar (f->window, TRUE);
+  ln_window_show (f->window, &bar, GDK_CURRENT_TIME);
+  flush ();
+  g_assert_true (ln_winstart_is_open (f->ws));
+  g_assert_true (WAIT (gtk_widget_get_allocated_height (card) == full));
+  g_assert_cmpint (full, >, 1);
+  gtk_window_get_position (GTK_WINDOW (window), &x, &y);
+  g_assert_true (gtk_widget_translate_coordinates (card, window, 0, 0, NULL, &card_y));
+  g_assert_cmpint (y + card_y, >=, geometry.y);
+  g_assert_true (WAIT (card_bottom (f) == geometry.y + geometry.height - below - LN_WS_GAP));
+}
+
+static void
+test_narrow_bar (Fixture *f, gconstpointer data)
+{
+  GtkWidget *card = ln_winstart_get_card (f->ws);
+  GdkMonitor *monitor = gdk_display_get_primary_monitor (gdk_display_get_default ());
+  GdkRectangle geometry, bar;
+
+  if (monitor == NULL)
+    monitor = gdk_display_get_monitor (gdk_display_get_default (), 0);
+  gdk_monitor_get_geometry (monitor, &geometry);
+  /* At the bottom, 40 px wide and 48 thick: above it, not over it. */
+  bar = (GdkRectangle) { geometry.x, geometry.y + geometry.height - 48, 40, 48 };
+  open_it_on (f, &bar);
+  g_assert_true (WAIT (gtk_widget_get_allocated_height (card) == ln_winstart_height (geometry.height, 48, 0)));
+  g_assert_true (WAIT (card_bottom (f) == bar.y - LN_WS_GAP));
+}
+
+/* A short screen (1024 x 600 and a 48 px bar) with 2 rows of pins and 6 files: the menu no taller than what is left,
+ * its home scrolls. */
+static void
+test_short_screen (Fixture *f, gconstpointer data)
+{
+  GtkWidget *card = ln_winstart_get_card (f->ws), *window = ln_winstart_get_widget (f->ws);
+  GdkRectangle monitor = { 0, 0, 1024, 600 }, bar = { 0, 552, 1024, 48 };
+  GtkRecentData recent = { NULL, NULL, (char *) "text/plain", (char *) "test", (char *) "test %u", NULL, FALSE };
+  g_autoptr (GPtrArray) paths = g_ptr_array_new_with_free_func (g_free);
+  int full = ln_winstart_height (600, 48, 0);
+
+  for (int i = 0; i < 6; i++)
+    {
+      char *path = g_strdup_printf ("%s/tep-%d.txt", tmp, i);
+      g_autofree char *uri = g_filename_to_uri (path, NULL, NULL);
+
+      g_assert_true (g_file_set_contents (path, "x", 1, NULL));
+      g_assert_true (gtk_recent_manager_add_full (gtk_recent_manager_get_default (), uri, &recent));
+      g_ptr_array_add (paths, path);
+    }
+  flush ();
+  set (f, "pins", "firefox.desktop,nemo.desktop,thunar.desktop,caramos-app-center.desktop,"
+                  "xfce-settings-manager.desktop,appearance.desktop,calc.desktop,editor.desktop", 0);
+  ln_winstart_show (f->ws, &monitor, &bar, FALSE, GDK_CURRENT_TIME);
+  flush ();
+  g_assert_true (ln_winstart_is_open (f->ws));
+  g_assert_true (WAIT (gtk_widget_get_allocated_height (card) > 1));
+  g_assert_cmpuint (ln_winstart_get_recs (f->ws)->len, ==, 6);
+  g_assert_cmpint (gtk_widget_get_allocated_height (card), <=, full);
+  g_assert_cmpint (gtk_widget_get_allocated_height (window), <=,
+                   full + LN_WS_SHADOW_TOP + LN_WS_SHADOW_BOTTOM);
+  ln_winstart_hide (f->ws);
+  flush ();
+  forget_files ();
+  for (guint i = 0; i < paths->len; i++)
+    g_remove (paths->pdata[i]);
+}
+
+/* Down through "All" on a short screen: each row chosen is scrolled fully into sight (each scroll after the first fell
+ * short by the scroll before it, so rows ended under the edge). */
+static void
+test_scroll_keys (Fixture *f, gconstpointer data)
+{
+  GtkWidget *card = ln_winstart_get_card (f->ws);
+  GdkRectangle monitor = { 0, 0, 1024, 400 }, bar = { 0, 352, 1024, 48 };
+  GtkAdjustment *adj = NULL;
+  guint n;
+
+  ln_winstart_show (f->ws, &monitor, &bar, FALSE, GDK_CURRENT_TIME);
+  flush ();
+  g_assert_true (WAIT (gtk_widget_get_allocated_height (card) > 1));
+  gtk_button_clicked (GTK_BUTTON (ln_winstart_get_header_button (f->ws, 0)));
+  flush ();
+  g_assert_cmpstr (ln_winstart_get_view (f->ws), ==, "all");
+  n = ln_winstart_get_rows (f->ws)->len;
+  for (guint i = 0; i < n; i++)
+    {
+      GtkWidget *row, *scroll;
+      int y = 0;
+
+      ln_winstart_key (f->ws, GDK_KEY_Down, 0);
+      flush ();
+      g_assert_cmpint (ln_winstart_get_selected (f->ws), ==, (int) i);
+      row = ln_winstart_get_rows (f->ws)->pdata[i];
+      scroll = gtk_widget_get_ancestor (row, GTK_TYPE_SCROLLED_WINDOW);
+      adj = gtk_scrolled_window_get_vadjustment (GTK_SCROLLED_WINDOW (scroll));
+      g_assert_true (gtk_widget_translate_coordinates (row, scroll, 0, 0, NULL, &y));
+      g_assert_cmpint (y, >=, 0);
+      g_assert_cmpint (y + gtk_widget_get_allocated_height (row), <=, gtk_widget_get_allocated_height (scroll));
+    }
+  /* It did scroll, by more than a page: the test went through a list longer than two pages. */
+  g_assert_nonnull (adj);
+  g_assert_cmpfloat (gtk_adjustment_get_upper (adj), >, 2 * gtk_adjustment_get_page_size (adj));
+  g_assert_cmpfloat (gtk_adjustment_get_value (adj), >, gtk_adjustment_get_page_size (adj));
+  ln_winstart_hide (f->ws);
+  flush ();
+}
+
 /* pin-rows and recommended: fewer pins; no "Recommended" at 0, and the menu only as tall as what it shows. */
 static void
 test_rows (Fixture *f, gconstpointer data)
@@ -403,6 +549,15 @@ test_rows (Fixture *f, gconstpointer data)
   g_assert_null (ln_winstart_get_header_button (f->ws, 1));
   g_assert_true (WAIT (gtk_widget_get_allocated_height (card) > 1));
   g_assert_cmpint (gtk_widget_get_allocated_height (card), <, 600);
+  /* Tall enough for all of it: the last pin is in the menu, not under its edge in the scrolled box. */
+  {
+    GPtrArray *rows = ln_winstart_get_rows (f->ws);
+    GtkWidget *last = rows->pdata[rows->len - 1];
+    int y = 0;
+
+    g_assert_true (gtk_widget_translate_coordinates (last, card, 0, 0, NULL, &y));
+    g_assert_cmpint (y + gtk_widget_get_allocated_height (last), <=, gtk_widget_get_allocated_height (card));
+  }
 }
 
 /* "All >": every app under its group's title, CaramOS's first; Esc goes home, then closes. */
@@ -463,10 +618,21 @@ test_search (Fixture *f, gconstpointer data)
   g_assert_true (ln_winstart_is_open (f->ws));
 }
 
-/* Arrows move through the pinned tiles: right one, down a row of 6 (none when there is no tile there). */
+/* Arrows move through the pinned tiles: right one, down a row of 6 (none when there is no tile there); with nothing
+ * chosen, Down picks the first tile and Up the last. */
 static void
 test_keys (Fixture *f, gconstpointer data)
 {
+  open_it (f);
+  ln_winstart_key (f->ws, GDK_KEY_Down, 0);
+  g_assert_cmpint (ln_winstart_get_selected (f->ws), ==, 0);
+  ln_window_hide (f->window);
+  flush ();
+  open_it (f);
+  ln_winstart_key (f->ws, GDK_KEY_Up, 0);
+  g_assert_cmpint (ln_winstart_get_selected (f->ws), ==, (int) ln_winstart_get_rows (f->ws)->len - 1);
+  ln_window_hide (f->window);
+  flush ();
   open_it (f);
   ln_winstart_key (f->ws, GDK_KEY_Right, 0);
   g_assert_cmpint (ln_winstart_get_selected (f->ws), ==, 0);
@@ -482,17 +648,21 @@ test_keys (Fixture *f, gconstpointer data)
   g_assert_false (ln_winstart_is_open (f->ws));
 }
 
-/* The recent files: under "Recommended" with when, opened on a click; "More >" lists them. */
+/* The recent files: under "Recommended" with when, opened on a click; "More >" lists them; one deleted since is not
+ * there. */
 static void
 test_recommended (Fixture *f, gconstpointer data)
 {
   g_autofree char *path = g_build_filename (tmp, "Báo cáo.txt", NULL);
   g_autofree char *uri = g_filename_to_uri (path, NULL, NULL);
+  g_autofree char *gone_path = g_build_filename (tmp, "Đã xóa.txt", NULL);
+  g_autofree char *gone_uri = g_filename_to_uri (gone_path, NULL, NULL);
   GtkRecentData recent = { NULL, NULL, (char *) "text/plain", (char *) "test", (char *) "test %u", NULL, FALSE };
   GPtrArray *recs;
 
   g_assert_true (g_file_set_contents (path, "x", 1, NULL));
   g_assert_true (gtk_recent_manager_add_full (gtk_recent_manager_get_default (), uri, &recent));
+  g_assert_true (gtk_recent_manager_add_full (gtk_recent_manager_get_default (), gone_uri, &recent));
   g_assert_true (gtk_recent_manager_has_item (gtk_recent_manager_get_default (), uri));
   open_it (f);
   recs = ln_winstart_get_recs (f->ws);
@@ -504,6 +674,18 @@ test_recommended (Fixture *f, gconstpointer data)
   gtk_button_clicked (GTK_BUTTON (ln_winstart_get_recs (f->ws)->pdata[0]));
   g_assert_cmpstr (f->uri, ==, uri);
   g_assert_false (ln_winstart_is_open (f->ws));
+  /* Enter on a file under "More" without the slide: closing destroys the row at once, the file still opens (its URI
+   * was the row's; check-asan saw it read after it was freed). */
+  g_clear_pointer (&f->uri, g_free);
+  g_object_set (gtk_settings_get_default (), "gtk-enable-animations", FALSE, NULL);
+  open_it (f);
+  gtk_button_clicked (GTK_BUTTON (ln_winstart_get_header_button (f->ws, 1)));
+  ln_winstart_key (f->ws, GDK_KEY_Down, 0);
+  g_assert_cmpint (ln_winstart_get_selected (f->ws), ==, 0);
+  ln_winstart_key (f->ws, GDK_KEY_Return, 0);
+  g_assert_false (ln_winstart_is_open (f->ws));
+  g_assert_cmpstr (f->uri, ==, uri);
+  g_object_set (gtk_settings_get_default (), "gtk-enable-animations", TRUE, NULL);
   forget_files ();
   g_remove (path);
 }
@@ -569,6 +751,10 @@ main (int argc, char **argv)
 #define ADD(path, func) g_test_add ("/launcher-winstart/" path, Fixture, NULL, setup, func, teardown)
       ADD ("open", test_open);
       ADD ("rows", test_rows);
+      ADD ("side-bar", test_side_bar);
+      ADD ("narrow-bar", test_narrow_bar);
+      ADD ("short-screen", test_short_screen);
+      ADD ("scroll-keys", test_scroll_keys);
       ADD ("all", test_all);
       ADD ("search", test_search);
       ADD ("keys", test_keys);

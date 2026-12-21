@@ -304,3 +304,9 @@ with H_seed (TC-PKG-06). TC-OTA-11 now also expects `os-release`, `lsb-release` 
 **Rollout answers (B3, review round 5; phase 4a).** Design 4.1.3: a network error, an HTTP status other than 200, or
 a body that cannot be read or has the wrong form is "no usable answer" (the wait rule); only an error in the
 machine-side part of the gate lets caramos-ota's self-update through. TC-ROL-11 and TC-ROL-16.
+
+**Rollout rows (B7, owner decision; phase 4a).** Design 4.10: a release without a row is at 100%; the upload
+command creates the 5% row of a handover release before it uploads and stops if it cannot (TC-ROL-17, TC-ROL-18).
+**Open point:** how the upload command signs in to `/quan-tri` to create the row (today `/quan-tri` is a page for a
+person with a credentials file), and where that credential lives on the release machine. Decide it with the landing
+side of phase 4a (design 4.10); it must never be committed.

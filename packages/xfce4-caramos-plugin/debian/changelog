@@ -1,5 +1,9 @@
 xfce4-caramos-plugin (2.20.0) UNRELEASED; urgency=medium
 
+  * Control Center: Power mode falls back to power-profile-balanced-symbolic
+    under a theme without preferences-system-power-symbolic, as the
+    Cinnamon applet now does (under Unity's Humanity it drew a colour
+    icon).
   * Control Center: a tile's icon in the middle of its two lines, as the
     Cinnamon applet's, not of the whole tile (1 px lower).
   * Control Center: the sliders' track and value where the Cinnamon

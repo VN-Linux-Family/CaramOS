@@ -190,6 +190,10 @@ jobs:
       PYTHONPATH: packages/caramos-ota/usr/lib/python3/dist-packages
     steps:
       - uses: actions/checkout@v7
+        with:
+          # The whole history and origin/main: test_release_history_main.py reads main's hand-written
+          # RELEASE_HISTORY at the merge base (git merge-base HEAD origin/main), and fails in CI without it.
+          fetch-depth: 0
       - name: Install PIL (screenshot comparison in qa_golden) and dpkg-dev (dpkg-parsechangelog in tools/build/tests)
         run: |
           sudo apt-get update -qq

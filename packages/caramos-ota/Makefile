@@ -31,7 +31,7 @@ TEST_N_VALID = $(and $(filter 1,$(words $(TEST_N))),$(if $(filter 0%,$(TEST_N)),
 
 VM_E2E_ENV = TEST_RELEASE_FROM='$(TEST_RELEASE_FROM)' TEST_RELEASE_TARGET='$(TEST_RELEASE_TARGET)'
 
-.PHONY: help clean compile validate build release-deb source release-source ship sync test test-cli test-notifier smoke inspect status prepare-release check-release setup-gpg gpg-unlock upload upload-test release
+.PHONY: help clean compile validate build release-deb source release-source ship sync test test-cli test-notifier smoke inspect status prepare-release check-release release-history setup-gpg gpg-unlock upload upload-test release
 .PHONY: vm-create vm-bootstrap vm-setup vm-snapshot vm-reset vm-status vm-ssh vm-logs vm-shot vm-e2e
 
 help:
@@ -49,6 +49,7 @@ help:
 	@printf '%s\n' '  make source          Build source package for PPA upload'
 	@printf '%s\n' '  make upload          Upload latest source changes to Launchpad PPA (refuses ~ test versions)'
 	@printf '%s\n' '  make upload-test N=<n>  Sign HEAD as <1.7 version>~test<n>-0caramos1, upload it to the test PPA only'
+	@printf '%s\n' '  make release-history Regenerate RELEASE_HISTORY from the Release notes in debian/changelog'
 	@printf '%s\n' '  make setup-gpg       Configure local GPG agent/pinentry for release signing'
 	@printf '%s\n' '  make release VERSION=x  Stamp version, test, build, sign, and upload'
 	@printf '%s\n' ''
@@ -157,6 +158,10 @@ check-release:
 	@test -n '$(VERSION)' || { echo 'Usage: make check-release VERSION=1.0.17' >&2; exit 2; }
 	./tools/prepare-release.py --check '$(VERSION)'
 	@version="$$(dpkg-parsechangelog -S Version)"; test "$$version" = '$(VERSION)-0caramos1' || { echo "Error: changelog version $$version does not match $(VERSION)-0caramos1" >&2; exit 1; }
+
+# caramos_ota/release_history.py from the "Release notes" blocks of debian/changelog (tools/release-history.py).
+release-history:
+	python3 -I ./tools/release-history.py --write
 
 setup-gpg:
 	@echo '== Installing release signing tools =='

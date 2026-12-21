@@ -41,6 +41,10 @@ OTHER_FILES = {
     "packages/caramos-ota/debian/control": "Source: caramos-ota\n",
     "packages/caramos-desktop/debian/control": "Source: caramos-desktop\n",
     "packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota_update/migrations/20260101000000_test/manifest.json": '{"schema": 2}\n',
+    # Generated from the changelog, which has no Release notes block here: prepare-release leaves it as it is.
+    "packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/release_history.py": (
+        prepare_release.release_history.render_module([])
+    ),
 }
 
 
@@ -62,6 +66,7 @@ def patch_release_paths(root: Path) -> contextlib.ExitStack:
         ("DESKTOP_CHANGELOG", root / "packages/caramos-desktop/debian/changelog"),
         ("RELEASE_METADATA", ota / "usr/lib/python3/dist-packages/caramos_ota/release_metadata.py"),
         ("CONSTANTS", ota / "usr/lib/python3/dist-packages/caramos_ota/constants.py"),
+        ("RELEASE_HISTORY_MODULE", ota / "usr/lib/python3/dist-packages/caramos_ota/release_history.py"),
     ):
         stack.enter_context(mock.patch.object(prepare_release, name, path))
     return stack
@@ -105,6 +110,7 @@ class PrepareReleaseTests(unittest.TestCase):
             desktop_changelog = root / "packages/caramos-desktop/debian/changelog"
             release_metadata = root / "packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/release_metadata.py"
             constants = root / "packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/constants.py"
+            history = root / "packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/release_history.py"
             migration = root / "packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota_update/migrations/20260101000000_test/manifest.json"
             for path in (config, changelog, desktop_changelog, release_metadata, constants, migration):
                 path.parent.mkdir(parents=True, exist_ok=True)
@@ -118,6 +124,7 @@ class PrepareReleaseTests(unittest.TestCase):
             desktop_changelog.write_text(DESKTOP_CHANGELOG_1_0_16, encoding="utf-8")
             release_metadata.write_text('PRODUCT_VERSION = "1.0.16"\n', encoding="utf-8")
             constants.write_text('TOOL_VERSION = "1.0.16-0caramos1"\n', encoding="utf-8")
+            history.write_text(prepare_release.release_history.render_module([]), encoding="utf-8")
             migration.write_text('{"schema": 2}\n', encoding="utf-8")
             migration_before = migration.read_bytes()
 
@@ -129,6 +136,7 @@ class PrepareReleaseTests(unittest.TestCase):
                 contextlib.redirect_stdout(io.StringIO()),
                 mock.patch.object(prepare_release, "RELEASE_METADATA", release_metadata),
                 mock.patch.object(prepare_release, "CONSTANTS", constants),
+                mock.patch.object(prepare_release, "RELEASE_HISTORY_MODULE", history),
             ):
                 prepare_release.prepare("1.0.17", check=False)
                 prepare_release.prepare("1.0.17", check=True)
@@ -147,11 +155,13 @@ class PrepareReleaseTests(unittest.TestCase):
             desktop_changelog = root / "desktop-changelog"
             release_metadata = root / "release_metadata.py"
             constants = root / "constants.py"
+            history = root / "release_history.py"
             config.write_text('CARAMOS_VERSION="1.0.16"\n', encoding="utf-8")
             changelog.write_text("caramos-ota (1.0.16-0caramos1) noble; urgency=medium\n", encoding="utf-8")
             desktop_changelog.write_text(DESKTOP_CHANGELOG_1_0_16, encoding="utf-8")
             release_metadata.write_text('PRODUCT_VERSION = "1.0.16"\n', encoding="utf-8")
             constants.write_text('TOOL_VERSION = "1.0.16-0caramos1"\n', encoding="utf-8")
+            history.write_text(prepare_release.release_history.render_module([]), encoding="utf-8")
 
             with (
                 mock.patch.object(prepare_release, "ROOT", root),
@@ -161,6 +171,7 @@ class PrepareReleaseTests(unittest.TestCase):
                 contextlib.redirect_stdout(io.StringIO()),
                 mock.patch.object(prepare_release, "RELEASE_METADATA", release_metadata),
                 mock.patch.object(prepare_release, "CONSTANTS", constants),
+                mock.patch.object(prepare_release, "RELEASE_HISTORY_MODULE", history),
             ):
                 with self.assertRaisesRegex(RuntimeError, "release metadata is not stamped"):
                     prepare_release.prepare("1.0.17", check=True)

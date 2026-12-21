@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import errno
 import json
 import os
 from pathlib import Path
 from typing import Any
 
 from caramos_ota.constants import STATE_DIR
-from caramos_ota.logging_utils import now_iso
+from caramos_ota.logging_utils import log, now_iso
 
 from .registry import MigrationDescriptor, MigrationRegistryError, max_version, version_le
 
@@ -57,7 +58,7 @@ def save_ledger(ledger: dict[str, Any], path: Path = MIGRATION_LEDGER_FILE) -> N
 
     path.parent.mkdir(parents=True, exist_ok=True)
     temp = path.with_suffix(path.suffix + ".tmp")
-    with temp.open("w", encoding="utf-8") as handle:
+    with os.fdopen(open_temporary(temp), "w", encoding="utf-8") as handle:
         json.dump(ledger, handle, indent=2, ensure_ascii=False)
         handle.write("\n")
         handle.flush()
@@ -67,12 +68,33 @@ def save_ledger(ledger: dict[str, Any], path: Path = MIGRATION_LEDGER_FILE) -> N
     fsync_directory(path.parent)
 
 
+# What fsync of a folder gives on filesystems that cannot sync one (some FUSE filesystems, 9p).
+FOLDER_FSYNC_UNSUPPORTED = frozenset((errno.EINVAL, errno.ENOTSUP, errno.EOPNOTSUPP))
+
+
+def open_temporary(path: Path) -> int:
+    """Open a temporary file for writing, never through a symlink: a leftover link there is removed first, and
+    O_NOFOLLOW refuses one planted in between. Created 0644 (less the umask; the callers chmod after the rename)."""
+
+    if path.is_symlink():
+        path.unlink()
+    return os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW | os.O_CLOEXEC, 0o644)
+
+
 def fsync_directory(path: Path) -> None:
-    """Make the renames in a folder durable."""
+    """Make the renames in a folder durable.
+
+    On a filesystem that cannot fsync a folder (EINVAL, ENOTSUP, EOPNOTSUPP) the file is already written, synced and
+    renamed, so that is no failure: only a debug line in the OTA log, when one is open. Any other error raises.
+    """
 
     fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
     try:
         os.fsync(fd)
+    except OSError as exc:
+        if exc.errno not in FOLDER_FSYNC_UNSUPPORTED:
+            raise
+        log("DEBUG", f"cannot fsync folder {path} ({exc.strerror}); its files are written and renamed")
     finally:
         os.close(fd)
 

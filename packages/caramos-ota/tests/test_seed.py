@@ -9,6 +9,7 @@ two writes is finished by running the postinst again.
 from __future__ import annotations
 
 import dataclasses
+import errno
 import json
 import os
 import stat
@@ -151,6 +152,32 @@ class SeedTests(SeedTestCase):
         with mock.patch("os.fsync", side_effect=recording_fsync):
             self.assertEqual("resumed", self.seed())
         self.assertEqual(os.path.realpath(self.release_path.parent), calls[-1])
+
+    def test_folder_without_fsync_is_no_failure(self) -> None:
+        # FUSE or 9p: fsync of a folder fails with EINVAL; the files are written and renamed all the same.
+        real_fsync = os.fsync
+
+        def fsync(fd: int) -> None:
+            if os.path.isdir(f"/proc/self/fd/{fd}"):
+                raise OSError(errno.EINVAL, os.strerror(errno.EINVAL))
+            real_fsync(fd)
+
+        with mock.patch("os.fsync", side_effect=fsync):
+            self.assertEqual("seeded", self.seed())
+        self.assertTrue(is_seeded(self.ledger()))
+        self.assertEqual(caramos_release_content(VERSION), self.release_path.read_text(encoding="utf-8"))
+        self.assertEqual(["caramos-release"], os.listdir(self.release_path.parent))
+
+    def test_planted_release_tmp_link_is_not_followed(self) -> None:
+        outside = self.outside_folder()
+        (outside / "target").write_text("keep\n", encoding="utf-8")
+        self.release_path.parent.mkdir(parents=True)
+        self.release_path.with_name(".caramos-release.caramos-seed").symlink_to(outside / "target")
+        self.assertEqual("seeded", self.seed())
+        self.assertEqual(caramos_release_content(VERSION), self.release_path.read_text(encoding="utf-8"))
+        self.assertFalse(self.release_path.is_symlink())
+        self.assertEqual(["caramos-release"], os.listdir(self.release_path.parent))
+        self.assertEqual("keep\n", (outside / "target").read_text(encoding="utf-8"))
 
     def test_cut_after_ledger_resumes(self) -> None:
         real_replace = os.replace

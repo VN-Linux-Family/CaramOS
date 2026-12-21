@@ -17,7 +17,7 @@ import os
 from pathlib import Path
 from typing import Any
 
-from .ledger import fsync_directory, load_ledger, save_ledger
+from .ledger import fsync_directory, load_ledger, open_temporary, save_ledger
 from .registry import MigrationDescriptor
 from .version_metadata import caramos_release_content
 
@@ -110,7 +110,7 @@ def _write_release_file(path: Path, content: str) -> None:
     data = content.encode("utf-8")
     path.parent.mkdir(parents=True, exist_ok=True)
     temp = path.with_name(f".{path.name}.caramos-seed")
-    fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW | os.O_CLOEXEC, 0o644)
+    fd = open_temporary(temp)
     try:
         with os.fdopen(fd, "wb") as handle:
             handle.write(data)

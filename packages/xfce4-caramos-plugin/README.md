@@ -592,6 +592,8 @@ giống Cinnamon cả hình lẫn cách dùng.
 - Nút: dấu hỏi của theme (`dialog-question-symbolic`), 16 px như các icon của Control Center. Nút rộng bằng icon cộng
   CSS bao quanh (CaramOS Looks đặt theo từng kiểu), không bị ép thành ô vuông. Widget: `#caramos-feedback-<id>`, nút
   `#caramos-feedback-button` (là `button` trong CSS, có `:checked` khi menu đang mở).
+- Thuộc tính `icon-size` (uint) dưới `/plugins/plugin-<id>/`: cỡ icon trên thanh, mặc định 16, trong khoảng 8–64.
+  CaramOS Looks ghi cỡ icon của Cinnamon cho thanh của từng kiểu (16 hay 18). Đổi là có tác dụng ngay.
 - Menu (lớp `caramos-help-popup`): giống applet `caramos-help@caramos` của caramos-ota. Đầu menu là tiêu đề, rồi bốn
   việc: Nhờ giúp đỡ, Báo lỗi, Góp ý (`caramos-help --type os|bug|feedback`), Kiểm tra driver (`caramos-driver-check`).
   Sau đó tới tối đa 5 yêu cầu VNLF đã nhận, lấy từ `~/.local/state/caramos-help/requests.json`; bấm vào thì mở trang

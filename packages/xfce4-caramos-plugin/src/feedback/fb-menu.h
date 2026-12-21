@@ -15,8 +15,11 @@
 
 /* The panel's icon, the icon theme's question mark, as the applet's ICON. */
 #define FB_ICON "dialog-question-symbolic"
-/* Its size on the panel, as the Control Center's icons there (cc-indicator.c). */
+/* Its size on the panel by default, as the Control Center's icons there (cc-indicator.c). */
 #define FB_PANEL_ICON 16
+
+/* The panel icon's size for the plugin's "icon-size": FB_PANEL_ICON for 0, within 8 to 64. */
+guint fb_icon_size (guint asked);
 /* caramos-ota's icons of the applet (the bug), on both editions. */
 #define FB_APPLET_ICONS "/usr/share/caramos-ota/applets/caramos-help@caramos/icons"
 

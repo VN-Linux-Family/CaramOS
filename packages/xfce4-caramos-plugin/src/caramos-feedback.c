@@ -13,13 +13,21 @@
  * narrower than a square as wide as the panel is high, so on the Windows look it took 48 px where Cinnamon's takes 36,
  * and it opened the window, not the menu (owner 20/12: Xfce must look and behave like Cinnamon). This button is as
  * wide as its icon and the CSS around it (CaramOS Looks sets it per look).
+ *
+ * Setting, under the plugin's xfconf base (/plugins/plugin-N in xfce4-panel):
+ *   icon-size  uint  the icon's size in px, 16 by default (FB_PANEL_ICON), 8 to 64; CaramOS Looks writes Cinnamon's
+ *                    size for the look's bar (its panel's symbolic icons). Followed at once.
  */
 
+#define _GNU_SOURCE /* dladdr */
+#include <dlfcn.h>
 #include <libintl.h>
 #include <locale.h>
 
+#include <gmodule.h>
 #include <gtk/gtk.h>
 #include <libxfce4panel/libxfce4panel.h>
+#include <xfconf/xfconf.h>
 
 #include "fb-menu.h"
 #include "fb-requests.h"
@@ -51,10 +59,57 @@ typedef struct
   GtkWidget       *icon;
   GtkWidget       *menu;
   guint            refresh_id;
+  XfconfChannel   *channel;
+  gchar           *size_property;
+  gboolean         xfconf;
 } Feedback;
 
 /* One refresh at a time; the plugin is X-XFCE-Unique, and a refresh may end after it is gone. */
 static GPid refreshing;
+
+static void construct (XfcePanelPlugin *plugin);
+
+/* As caramos-workspaces.c: the library stays loaded for the life of the panel, so a refresh that ends after the
+ * plugin is gone still has its callback. */
+static void
+stay_loaded (void)
+{
+  static gboolean done;
+  Dl_info         info;
+
+  if (done)
+    return;
+  done = TRUE;
+  if (dladdr ((void *) construct, &info) != 0 && info.dli_fname != NULL)
+    {
+      GModule *module = g_module_open (info.dli_fname, G_MODULE_BIND_LOCAL);
+
+      if (module != NULL)
+        g_module_make_resident (module);
+    }
+}
+
+/* Written or removed (no value: FB_PANEL_ICON). */
+static void
+set_icon_size (Feedback *fb, const GValue *value)
+{
+  guint size = FB_PANEL_ICON;
+
+  if (value != NULL && G_IS_VALUE (value) && G_VALUE_HOLDS_UINT (value))
+    size = g_value_get_uint (value);
+  else if (value != NULL && G_IS_VALUE (value) && G_VALUE_HOLDS_INT (value) && g_value_get_int (value) > 0)
+    size = (guint) g_value_get_int (value);
+  gtk_image_set_pixel_size (GTK_IMAGE (fb->icon), fb_icon_size (size));
+}
+
+static void
+property_changed (XfconfChannel *channel, const gchar *property, const GValue *value, gpointer data)
+{
+  Feedback *fb = data;
+
+  if (g_strcmp0 (property, fb->size_property) == 0)
+    set_icon_size (fb, value);
+}
 
 static GPtrArray *
 load_requests (void)
@@ -183,6 +238,11 @@ free_data (XfcePanelPlugin *plugin, gpointer data)
   fb->refresh_id = 0;
   if (fb->menu != NULL)
     gtk_widget_destroy (fb->menu);
+  if (fb->channel != NULL)
+    g_signal_handlers_disconnect_by_data (fb->channel, fb);
+  g_free (fb->size_property);
+  if (fb->xfconf)
+    xfconf_shutdown ();
   g_free (fb);
 }
 
@@ -191,7 +251,9 @@ construct (XfcePanelPlugin *plugin)
 {
   Feedback       *fb = g_new0 (Feedback, 1);
   GtkCssProvider *css = gtk_css_provider_new ();
+  GError         *error = NULL;
 
+  stay_loaded ();
   bindtextdomain (FB_GETTEXT_DOMAIN, "/usr/share/locale");
   bind_textdomain_codeset (FB_GETTEXT_DOMAIN, "UTF-8");
   gtk_css_provider_load_from_data (css, MENU_CSS, -1, NULL);
@@ -218,6 +280,26 @@ construct (XfcePanelPlugin *plugin)
   xfce_panel_plugin_add_action_widget (plugin, fb->button);
   gtk_widget_show_all (GTK_WIDGET (plugin));
   size_changed (plugin, xfce_panel_plugin_get_size (plugin), fb);
+
+  fb->xfconf = xfconf_init (&error);
+  if (fb->xfconf)
+    {
+      GValue value = G_VALUE_INIT;
+
+      fb->channel = xfconf_channel_get ("xfce4-panel");
+      fb->size_property = g_strconcat (xfce_panel_plugin_get_property_base (plugin), "/icon-size", NULL);
+      if (xfconf_channel_get_property (fb->channel, fb->size_property, &value))
+        {
+          set_icon_size (fb, &value);
+          g_value_unset (&value);
+        }
+      g_signal_connect (fb->channel, "property-changed", G_CALLBACK (property_changed), fb);
+    }
+  else
+    {
+      g_warning ("caramos-feedback: xfconf: %s", error->message);
+      g_error_free (error);
+    }
 
   /* After login, once the network is up; then every half hour, as the applet. */
   fb->refresh_id = g_timeout_add_seconds_full (G_PRIORITY_LOW, FB_REFRESH_FIRST_SECONDS, refresh_first, fb, NULL);

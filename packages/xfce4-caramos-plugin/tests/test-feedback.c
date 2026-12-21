@@ -125,6 +125,12 @@ test_requests (void)
   g_assert_cmpstr (s, ==, "");
   g_free (s);
 
+  /* "icon-size": 16 unless CaramOS Looks says otherwise, never 0 nor a size no bar has. */
+  g_assert_cmpuint (fb_icon_size (0), ==, 16);
+  g_assert_cmpuint (fb_icon_size (18), ==, 18);
+  g_assert_cmpuint (fb_icon_size (2), ==, 8);
+  g_assert_cmpuint (fb_icon_size (500), ==, 64);
+
   g_setenv ("XDG_STATE_HOME", "/tmp/fb-state", TRUE);
   s = fb_requests_file ();
   g_assert_cmpstr (s, ==, "/tmp/fb-state/caramos-help/requests.json");

@@ -13,6 +13,12 @@
 #include "fb-menu.h"
 #include "fb-requests.h"
 
+guint
+fb_icon_size (guint asked)
+{
+  return asked == 0 ? FB_PANEL_ICON : CLAMP (asked, 8, 64);
+}
+
 /* St's opacity of the applet, of 255. */
 #define DIM (175.0 / 255.0)
 #define FINISHED_DIM (150.0 / 255.0)

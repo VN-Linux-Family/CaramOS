@@ -9,8 +9,8 @@ LN_PACKAGES := libxfce4panel-2.0 gtk+-3.0 libxfconf-0 garcon-1 json-glib-1.0
 AN_PACKAGES := libxfce4panel-2.0 gtk+-3.0 libxfconf-0 libwnck-3.0
 # The workspaces as dots (workspaces-1) follow them with libwnck too.
 WS_PACKAGES := libxfce4panel-2.0 gtk+-3.0 libxfconf-0 libwnck-3.0
-# Feedback & Help (feedback-1) reads the requests file with json-glib.
-FB_PACKAGES := libxfce4panel-2.0 gtk+-3.0 json-glib-1.0
+# Feedback & Help (feedback-1) reads the requests file with json-glib, its icon size with xfconf.
+FB_PACKAGES := libxfce4panel-2.0 gtk+-3.0 libxfconf-0 json-glib-1.0
 PLUGINS := caramos-control-center caramos-show-desktop caramos-launcher caramos-appname caramos-workspaces \
   caramos-feedback
 MULTIARCH ?= $(shell dpkg-architecture -qDEB_HOST_MULTIARCH 2>/dev/null || $(CC) -print-multiarch)

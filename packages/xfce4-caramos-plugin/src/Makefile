@@ -11,6 +11,8 @@ AN_PACKAGES := libxfce4panel-2.0 gtk+-3.0 libxfconf-0 libwnck-3.0
 WS_PACKAGES := libxfce4panel-2.0 gtk+-3.0 libxfconf-0 libwnck-3.0
 # Feedback & Help (feedback-1) reads the requests file with json-glib, its icon size with xfconf.
 FB_PACKAGES := libxfce4panel-2.0 gtk+-3.0 libxfconf-0 json-glib-1.0
+# The hot corner (hot-corner-1) is a program of its own, no plugin: the pointer, xfdashboard and the desktop.
+HC_PACKAGES := glib-2.0 x11 xi
 PLUGINS := caramos-control-center caramos-show-desktop caramos-launcher caramos-appname caramos-workspaces \
   caramos-feedback
 MULTIARCH ?= $(shell dpkg-architecture -qDEB_HOST_MULTIARCH 2>/dev/null || $(CC) -print-multiarch)
@@ -29,6 +31,8 @@ WS_SOURCES := caramos-workspaces.c $(sort $(wildcard workspaces/*.c))
 WS_OBJECTS := $(WS_SOURCES:.c=.o)
 FB_SOURCES := caramos-feedback.c $(sort $(wildcard feedback/*.c))
 FB_OBJECTS := $(FB_SOURCES:.c=.o)
+HC_SOURCES := caramos-hot-corner.c $(sort $(wildcard hotcorner/*.c))
+HC_OBJECTS := $(HC_SOURCES:.c=.o)
 # The launcher's words in Vietnamese (domain caramos-launcher, ../po).
 LOCALES := vi
 
@@ -37,7 +41,7 @@ override CFLAGS += -Wall -Wextra -Wno-unused-parameter -ffp-contract=off -fPIC
 # -MMD -MP: each object keeps a .d file of the headers it read, so editing a header rebuilds it.
 DEPFLAGS := -MMD -MP
 
-all: $(PLUGINS:%=lib%.so)
+all: $(PLUGINS:%=lib%.so) caramos-hot-corner
 
 # The Control Center is every file of control-center/ in one library.
 libcaramos-control-center.so: override CFLAGS += $(shell $(PKG_CONFIG) --cflags $(CC_PACKAGES))
@@ -86,11 +90,21 @@ caramos-feedback.o: caramos-feedback.c
 feedback/%.o: feedback/%.c
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(DEPFLAGS) -c -o $@ $<
 
+caramos-hot-corner: $(HC_OBJECTS)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -o $@ $^ $(LDFLAGS) $(shell $(PKG_CONFIG) --libs $(HC_PACKAGES))
+
+caramos-hot-corner.o hotcorner/%.o: override CFLAGS += $(shell $(PKG_CONFIG) --cflags $(HC_PACKAGES)) -Ihotcorner
+caramos-hot-corner.o: caramos-hot-corner.c
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(DEPFLAGS) -c -o $@ $<
+hotcorner/%.o: hotcorner/%.c
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(DEPFLAGS) -c -o $@ $<
+
 libcaramos-show-desktop.so: caramos-show-desktop.c
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(shell $(PKG_CONFIG) --cflags $(PACKAGES)) -shared -o $@ $< $(LDFLAGS) \
 	  $(shell $(PKG_CONFIG) --libs $(PACKAGES))
 
--include $(CC_OBJECTS:.o=.d) $(LN_OBJECTS:.o=.d) $(AN_OBJECTS:.o=.d) $(WS_OBJECTS:.o=.d) $(FB_OBJECTS:.o=.d)
+-include $(CC_OBJECTS:.o=.d) $(LN_OBJECTS:.o=.d) $(AN_OBJECTS:.o=.d) $(WS_OBJECTS:.o=.d) $(FB_OBJECTS:.o=.d) \
+  $(HC_OBJECTS:.o=.d)
 
 # The unit tests live in ../tests (see the variables at the top of ../tests/Makefile).
 check:
@@ -119,6 +133,7 @@ install: all
 	install -D -m644 ../data/icons/hicolor/scalable/status/caramos-cc-bolt-symbolic.svg \
 	  $(DESTDIR)/usr/share/icons/hicolor/scalable/status/caramos-cc-bolt-symbolic.svg
 	install -D -m755 caramos-launcher $(DESTDIR)/usr/bin/caramos-launcher
+	install -D -m755 caramos-hot-corner $(DESTDIR)/usr/bin/caramos-hot-corner
 	for lang in $(LOCALES); do \
 	  install -d $(DESTDIR)/usr/share/locale/$$lang/LC_MESSAGES && \
 	  msgfmt --check -o $(DESTDIR)/usr/share/locale/$$lang/LC_MESSAGES/caramos-launcher.mo ../po/$$lang.po || exit 1; \
@@ -126,7 +141,8 @@ install: all
 
 clean:
 	rm -f $(PLUGINS:%=lib%.so) $(CC_OBJECTS) $(CC_OBJECTS:.o=.d) $(LN_OBJECTS) $(LN_OBJECTS:.o=.d) \
-	  $(AN_OBJECTS) $(AN_OBJECTS:.o=.d) $(WS_OBJECTS) $(WS_OBJECTS:.o=.d) $(FB_OBJECTS) $(FB_OBJECTS:.o=.d)
+	  $(AN_OBJECTS) $(AN_OBJECTS:.o=.d) $(WS_OBJECTS) $(WS_OBJECTS:.o=.d) $(FB_OBJECTS) $(FB_OBJECTS:.o=.d) \
+	  caramos-hot-corner $(HC_OBJECTS) $(HC_OBJECTS:.o=.d)
 	$(MAKE) -C ../tests clean
 
 .PHONY: all check check-asan install clean

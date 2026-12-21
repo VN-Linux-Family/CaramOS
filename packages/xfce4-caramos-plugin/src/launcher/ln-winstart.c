@@ -1578,7 +1578,9 @@ ln_winstart_show (LnWinStart *ws, const GdkRectangle *monitor, const GdkRectangl
       gone (ws);
     }
   ws->monitor = *monitor;
-  ws->bar = shelf != NULL ? shelf->height : 48;
+  /* A bar at a side is as tall as the screen, not as thick as it: none under the menu then, which sits LN_WS_GAP above
+   * the screen's bottom edge, in the middle and clear of the bar (it was 1 px high, above the screen). */
+  ws->bar = shelf == NULL ? 48 : shelf->width >= shelf->height ? shelf->height : 0;
   ws->at_top = at_top;
   go_home (ws);
   place (ws);

@@ -697,6 +697,77 @@ test_pad (Fixture *f, gconstpointer data)
   g_assert_false (ln_pad_is_open (pad));
 }
 
+/* A key pressed in WIDGET's window, as test-launcher-window.c sends them. */
+static void
+send_key (GtkWidget *widget, guint keyval)
+{
+  GdkEvent *event = gdk_event_new (GDK_KEY_PRESS);
+
+  event->key.window = g_object_ref (gtk_widget_get_window (widget));
+  event->key.keyval = keyval;
+  event->key.time = GDK_CURRENT_TIME;
+  gdk_event_set_device (event, gdk_seat_get_keyboard (gdk_display_get_default_seat (gtk_widget_get_display (widget))));
+  gtk_widget_event (widget, event);
+  gdk_event_free (event);
+  flush ();
+}
+
+/* The URI of the item chosen (NULL: none, or not a file). */
+static const char *
+chosen_uri (GPtrArray *items, int selected)
+{
+  return selected >= 0 && selected < (int) items->len ? g_object_get_data (G_OBJECT (items->pdata[selected]), "ln-uri")
+                                                      : NULL;
+}
+
+/* The files are sorted again as the walk finds more: the file chosen stays chosen, not the one now in its place. The
+ * home folder comes first with 2026-ke-hoach.txt and "Du lich 2026"; the folder ends up last of six. In each layout. */
+static void
+test_choice_kept (Fixture *f, gconstpointer data)
+{
+  const char *layout = data;
+  LnWinStart *ws = ln_window_get_winstart (f->window);
+  LnPad *pad = ln_window_get_pad (f->window);
+
+  if (g_strcmp0 (layout, "launchpad") == 0)
+    {
+      ln_window_show (f->window, NULL, GDK_CURRENT_TIME);
+      flush ();
+      gtk_entry_set_text (GTK_ENTRY (ln_pad_get_entry (pad)), "2026");
+      ln_pad_flush_search (pad);
+      g_assert_true (WAIT (file_count (ln_pad_get_items (pad)) == 2));
+      send_key (ln_pad_get_widget (pad), GDK_KEY_Right);
+      g_assert_cmpstr (chosen_uri (ln_pad_get_items (pad), ln_pad_get_selected (pad)), ==, uri_trip);
+      g_assert_true (WAIT (file_count (ln_pad_get_items (pad)) == 6));
+      run_for (300);
+      g_assert_cmpstr (chosen_uri (ln_pad_get_items (pad), ln_pad_get_selected (pad)), ==, uri_trip);
+    }
+  else if (g_strcmp0 (layout, "win11") == 0)
+    {
+      open_it (f);
+      gtk_entry_set_text (GTK_ENTRY (ln_winstart_get_entry (ws)), "2026");
+      ln_winstart_flush_search (ws);
+      g_assert_true (WAIT (file_count (ln_winstart_get_rows (ws)) == 2));
+      ln_winstart_key (ws, GDK_KEY_Down, 0);
+      g_assert_cmpstr (chosen_uri (ln_winstart_get_rows (ws), ln_winstart_get_selected (ws)), ==, uri_trip);
+      g_assert_true (WAIT (file_count (ln_winstart_get_rows (ws)) == LN_WS_SEARCH_OTHER));
+      run_for (300);
+      g_assert_cmpstr (chosen_uri (ln_winstart_get_rows (ws), ln_winstart_get_selected (ws)), ==, uri_trip);
+    }
+  else
+    {
+      open_it (f);
+      gtk_entry_set_text (GTK_ENTRY (ln_window_get_entry (f->window)), "2026");
+      ln_window_flush_search (f->window);
+      g_assert_true (WAIT (file_count (ln_window_get_tiles (f->window)) == 2));
+      send_key (ln_window_get_widget (f->window), GDK_KEY_Right);
+      g_assert_cmpstr (chosen_uri (ln_window_get_tiles (f->window), ln_window_get_selected (f->window)), ==, uri_trip);
+      g_assert_true (WAIT (file_count (ln_window_get_tiles (f->window)) == 6));
+      run_for (300);
+      g_assert_cmpstr (chosen_uri (ln_window_get_tiles (f->window), ln_window_get_selected (f->window)), ==, uri_trip);
+    }
+}
+
 static const char *
 label_text (GtkWidget *widget)
 {
@@ -788,6 +859,9 @@ main (int argc, char **argv)
       ADD ("window-new-query", NULL, test_window_new_query);
       ADD ("pad", "launchpad", test_pad);
       ADD ("winstart", "win11", test_winstart);
+      ADD ("choice-kept-window", NULL, test_choice_kept);
+      ADD ("choice-kept-pad", "launchpad", test_choice_kept);
+      ADD ("choice-kept-winstart", "win11", test_choice_kept);
     }
   status = g_test_run ();
   g_free (current_query);

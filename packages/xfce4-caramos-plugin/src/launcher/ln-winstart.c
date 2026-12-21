@@ -933,19 +933,29 @@ clear_search (LnWinStart *ws)
     go_home (ws);
 }
 
-/* Files found for the search shown: its "Tệp" group drawn again, the chosen row kept (files come last). */
+/* Files found for the search shown: its "Tệp" group drawn again, the chosen row kept (files come last). A file chosen
+ * stays chosen where the newer list puts it (the files are sorted again as the walk goes), else the same place. */
 static void
 on_files_found (GPtrArray *items, gboolean done, gpointer data)
 {
   LnWinStart *ws = data;
   g_autofree char *query = NULL;
+  g_autofree char *chosen = NULL;
 
   if (!ws->open || ws->view != VIEW_SEARCH)
     return;
   query = query_now (ws);
   if (!ln_files_is_for (ws->files, query))
     return;
+  if (ws->selected >= 0 && ws->selected < (int) ws->rows->len)
+    chosen = g_strdup (g_object_get_data (G_OBJECT (ws->rows->pdata[ws->selected]), "ln-uri"));
   go_search (ws, query, MAX (ws->selected, 0));
+  for (guint i = 0; chosen != NULL && i < ws->rows->len; i++)
+    if (g_strcmp0 (g_object_get_data (G_OBJECT (ws->rows->pdata[i]), "ln-uri"), chosen) == 0)
+      {
+        select_row (ws, (int) i);
+        break;
+      }
 }
 
 /* ---- the account and power menus ---- */

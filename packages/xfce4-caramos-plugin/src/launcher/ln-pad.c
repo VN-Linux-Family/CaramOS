@@ -862,19 +862,31 @@ ln_pad_flush_search (LnPad *p)
   search_view (p, query, 0);
 }
 
-/* Files found for the search shown: the view drawn again with them, the chosen item kept (files come last). */
+/* Files found for the search shown: the view drawn again with them, the chosen item kept (files come last). A file
+ * chosen stays chosen where the newer list puts it (the files are sorted again as the walk goes), else the same
+ * place. */
 static void
 on_files_found (GPtrArray *items, gboolean done, gpointer data)
 {
   LnPad *p = data;
   g_autofree char *query = NULL;
+  g_autofree char *chosen = NULL;
+  GPtrArray *shown = p->other.items;
 
   if (!p->open || p->view != &p->other || p->folder != NULL || p->model == NULL || p->width == 0)
     return;
   query = query_now (p);
   if (!ln_files_is_for (p->files, query))
     return;
+  if (p->selected >= 0 && p->selected < (int) shown->len)
+    chosen = g_strdup (g_object_get_data (G_OBJECT (shown->pdata[p->selected]), "ln-uri"));
   search_view (p, query, MAX (p->selected, 0));
+  for (guint i = 0; chosen != NULL && i < shown->len; i++)
+    if (g_strcmp0 (g_object_get_data (G_OBJECT (shown->pdata[i]), "ln-uri"), chosen) == 0)
+      {
+        select_item (p, (int) i);
+        break;
+      }
 }
 
 static gboolean

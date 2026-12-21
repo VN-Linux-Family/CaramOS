@@ -921,6 +921,7 @@ on_files_found (GPtrArray *items, gboolean done, gpointer data)
 {
   LnWindow *w = data;
   g_autofree char *query = NULL;
+  g_autofree char *chosen_uri = NULL;
   int chosen = w->selected;
   gboolean had_rows = w->rows->len > 0;
 
@@ -929,12 +930,21 @@ on_files_found (GPtrArray *items, gboolean done, gpointer data)
   query = query_now (w);
   if (!ln_files_is_for (w->files, query))
     return;
+  /* A file chosen: the files are sorted again as the walk goes, so it is found again by its URI. */
+  if (chosen >= 0 && chosen < (int) w->rows->len)
+    chosen_uri = g_strdup (g_object_get_data (G_OBJECT (w->rows->pdata[chosen]), "ln-uri"));
   fill_files (w);
   gtk_widget_set_visible (w->empty, !gtk_widget_get_visible (w->search_grid) && w->file_tiles->len == 0);
   search_rows (w);
   /* The apps keep their places (the files come after them), so the choice stays where it was; the first tile when
    * there was none to choose. */
   w->selected = -1;
+  for (guint i = 0; chosen_uri != NULL && i < w->rows->len; i++)
+    if (g_strcmp0 (g_object_get_data (G_OBJECT (w->rows->pdata[i]), "ln-uri"), chosen_uri) == 0)
+      {
+        select_tile (w, (int) i);
+        return;
+      }
   if (chosen >= 0 && w->rows->len > 0)
     select_tile (w, MIN (chosen, (int) w->rows->len - 1));
   else if (!had_rows)

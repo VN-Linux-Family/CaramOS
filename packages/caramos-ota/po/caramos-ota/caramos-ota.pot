@@ -3959,3 +3959,21 @@ msgstr ""
 
 msgid "Log out and log in again, then click Try again."
 msgstr ""
+
+msgid "Welcome to CaramOS"
+msgstr ""
+
+msgid "Your computer"
+msgstr ""
+
+msgid "Look"
+msgstr ""
+
+msgid "Apps"
+msgstr ""
+
+msgid "Next"
+msgstr ""
+
+msgid "Finish"
+msgstr ""

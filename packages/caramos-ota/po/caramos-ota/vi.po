@@ -4276,3 +4276,21 @@ msgstr "Phiên đăng nhập này đang không hỏi được mật khẩu quả
 
 msgid "Log out and log in again, then click Try again."
 msgstr "Bạn đăng xuất rồi đăng nhập lại, sau đó bấm Thử lại."
+
+msgid "Welcome to CaramOS"
+msgstr "Chào mừng đến với CaramOS"
+
+msgid "Your computer"
+msgstr "Máy của bạn"
+
+msgid "Look"
+msgstr "Giao diện"
+
+msgid "Apps"
+msgstr "Ứng dụng"
+
+msgid "Next"
+msgstr "Tiếp theo"
+
+msgid "Finish"
+msgstr "Xong"

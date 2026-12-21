@@ -21,6 +21,7 @@ usr/share/caramos-ota/applets/caramos-appname@caramos usr/share/cinnamon/applets
 usr/share/applications/caramos-update-center.desktop usr/share/applications/
 usr/share/applications/caramos-audit.desktop usr/share/applications/
 usr/share/applications/caramos-driver-check.desktop usr/share/applications/
+usr/share/applications/caramos-welcome.desktop usr/share/applications/
 usr/share/icons/hicolor/16x16/apps/caramos-driver-check.png usr/share/icons/hicolor/16x16/apps/
 usr/share/icons/hicolor/24x24/apps/caramos-driver-check.png usr/share/icons/hicolor/24x24/apps/
 usr/share/icons/hicolor/32x32/apps/caramos-driver-check.png usr/share/icons/hicolor/32x32/apps/

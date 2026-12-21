@@ -71,7 +71,9 @@ class CustomizePackagingTests(unittest.TestCase):
         """Every OTA update carries the whole package: the look keeps only small pictures (the wallpapers, 4 MB,
         and the icon sets come from the release when a look needs them)."""
         files = [f for f in APP.rglob("*") if f.is_file()]
-        self.assertLess(sum(f.stat().st_size for f in files), 2_500_000)  # 2.1 MB at 18/12: code and modules, no picture over 300 kB
+        # 2.1 MB at 18/12, 2.76 MB at 21/12 (Xfce made like Cinnamon: its Start menus, Control Center styles, lock
+        # screen): code and modules, no picture over 300 kB.
+        self.assertLess(sum(f.stat().st_size for f in files), 3_000_000)
         self.assertTrue(all(f.stat().st_size < 300_000 for f in files), "a big file in the look")
         self.assertFalse(list(APP.rglob("__pycache__")))
         self.assertFalse((APP / "blur").exists())

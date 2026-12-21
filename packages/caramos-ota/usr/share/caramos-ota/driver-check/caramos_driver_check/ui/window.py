@@ -34,6 +34,21 @@ POLL_SECONDS = 3
 FOCUS_RECHECK_SECONDS = 3
 
 
+def _inside_a_window(widget: Gtk.Widget) -> None:
+    """A page shown inside another window (CaramOS's welcome): its header bars keep their buttons (check again, save
+    the report) but not the window's own buttons or the app's title; the welcome's header has them."""
+
+    child = widget.get_first_child()
+    while child is not None:
+        if isinstance(child, Adw.HeaderBar):
+            child.set_show_start_title_buttons(False)
+            child.set_show_end_title_buttons(False)
+            child.set_title_widget(Gtk.Box())
+        else:
+            _inside_a_window(child)
+        child = child.get_next_sibling()
+
+
 class CheckPane(HelpPages, Gtk.Box):
     def __init__(self, scanner, *, embedded: bool = False,
                  on_first_analysis: Callable[[Report, Any], None] | None = None,
@@ -83,6 +98,8 @@ class CheckPane(HelpPages, Gtk.Box):
         return root if isinstance(root, Gtk.Window) else None
 
     def _set_page(self, name: str, widget: Gtk.Widget) -> None:
+        if self.embedded:
+            _inside_a_window(widget)
         old = self.stack.get_child_by_name(name)
         if old is not None:
             self.stack.remove(old)

@@ -52,7 +52,7 @@ from .common import (
 class ResultsView(Gtk.Box):
     def __init__(self, report: Report, *, came_online: bool, on_action: Callable[[Action, Finding | None], None],
                  on_install_all: Callable[[list[Action]], None], on_report: Callable[[], None],
-                 on_recheck: Callable[[], None], on_close: Callable[[], None],
+                 on_recheck: Callable[[], None], on_close: Callable[[], None] | None,
                  on_canon_network: Callable[[], None] | None = None,
                  on_save: Callable[[], None] | None = None) -> None:
         super().__init__(orientation=Gtk.Orientation.VERTICAL)
@@ -113,9 +113,11 @@ class ResultsView(Gtk.Box):
         if installs:
             main = action_button(ngettext("Install %d driver", "Install %d drivers", len(installs)) % len(installs),
                                  lambda: on_install_all(installs), suggested=True)
-        else:
+        elif on_close is not None:
             main = action_button(_("Close"), on_close, suggested=True)
-        bar = bottom_bar(self._summary(report), self._detail(report), [report_button, main])
+        else:  # inside CaramOS's welcome: its Tiếp theo is the way on
+            main = None
+        bar = bottom_bar(self._summary(report), self._detail(report), [report_button] + ([main] if main else []))
         view.set_content(responsive(scrolled(page), [page, bar.get_first_child()], wide))
         self.append(bar)
 

@@ -17,6 +17,13 @@ session_env.remember()  # for the programs it starts: the panel it restarts, Nem
 gtk_renderer.apply()  # cairo without a graphics card driver or with 8 GB of memory or less
 sys.path.insert(0, "/usr/share/caramos-ota/customize")
 
+if "--first-run" in sys.argv[1:]:
+    # A new account's first login: CaramOS's welcome, Driver Check then this chooser in one window (caramos_ota.welcome).
+    # Same process, so the command line still says "customize" for those waiting on its pid file.
+    from caramos_ota import welcome
+
+    raise SystemExit(welcome.main(sys.argv))
+
 with gl_off.while_gtk_opens():  # and then no OpenGL in memory either
     from customize import App  # noqa: E402
 

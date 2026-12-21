@@ -75,6 +75,7 @@ struct _LnWinStart
   gboolean dark, opaque;
   View view;
   int selected;
+  gboolean picked; /* the selection moved by the keys since the query was typed: it follows its file (on_files_found) */
   char *preedit;
   guint search_id;
   LnFiles *files;      /* the files of the home folder for the search (ln-files.h) */
@@ -870,6 +871,7 @@ ln_winstart_flush_search (LnWinStart *ws)
   g_autofree char *query = query_now (ws);
 
   g_clear_handle_id (&ws->search_id, g_source_remove);
+  ws->picked = FALSE;
   if (!ws->open)
     return;
   close_flyout (ws);
@@ -942,7 +944,8 @@ clear_search (LnWinStart *ws)
 }
 
 /* Files found for the search shown: its "Tệp" group drawn again, the chosen row kept (files come last). A file chosen
- * stays chosen where the newer list puts it (the files are sorted again as the walk goes), else the same place. */
+ * with the keys stays chosen where the newer list puts it (the files are sorted again as the walk goes), else the same
+ * place: the first row chosen by the search itself stays the first, the best match. */
 static void
 on_files_found (GPtrArray *items, gboolean done, gpointer data)
 {
@@ -955,7 +958,7 @@ on_files_found (GPtrArray *items, gboolean done, gpointer data)
   query = query_now (ws);
   if (!ln_files_is_for (ws->files, query))
     return;
-  if (ws->selected >= 0 && ws->selected < (int) ws->rows->len)
+  if (ws->picked && ws->selected >= 0 && ws->selected < (int) ws->rows->len)
     chosen = g_strdup (g_object_get_data (G_OBJECT (ws->rows->pdata[ws->selected]), "ln-uri"));
   go_search (ws, query, MAX (ws->selected, 0));
   for (guint i = 0; chosen != NULL && i < ws->rows->len; i++)
@@ -1255,7 +1258,10 @@ ln_winstart_key (LnWinStart *ws, guint keyval, GdkModifierType state)
       int to = ws->selected < 0 ? (move > 0 ? 0 : n - 1) : ws->selected + move;
 
       if (to >= 0 && to < n)
-        select_row (ws, to);
+        {
+          select_row (ws, to);
+          ws->picked = TRUE;
+        }
     }
   return TRUE;
 }
@@ -1500,6 +1506,7 @@ gone (LnWinStart *ws)
     }
   /* Nothing kept while it is closed, as winstart.js. */
   ws->view = VIEW_HOME;
+  ws->picked = FALSE;
   clear_body (ws);
 }
 

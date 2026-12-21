@@ -112,6 +112,7 @@ struct _LnWindow
 
   GPtrArray *rows; /* the tiles of the view, in keyboard order (borrowed) */
   int selected;
+  gboolean picked; /* the selection moved by the keys since the query was typed: it follows its file (on_files_found) */
   char *preedit;
   guint search_id;
   guint warm_id;
@@ -930,8 +931,9 @@ on_files_found (GPtrArray *items, gboolean done, gpointer data)
   query = query_now (w);
   if (!ln_files_is_for (w->files, query))
     return;
-  /* A file chosen: the files are sorted again as the walk goes, so it is found again by its URI. */
-  if (chosen >= 0 && chosen < (int) w->rows->len)
+  /* A file chosen with the keys: the files are sorted again as the walk goes, so it is found again by its URI. The
+   * first tile chosen by the search itself stays the first, the best match. */
+  if (w->picked && chosen >= 0 && chosen < (int) w->rows->len)
     chosen_uri = g_strdup (g_object_get_data (G_OBJECT (w->rows->pdata[chosen]), "ln-uri"));
   fill_files (w);
   gtk_widget_set_visible (w->empty, !gtk_widget_get_visible (w->search_grid) && w->file_tiles->len == 0);
@@ -969,6 +971,7 @@ ln_window_flush_search (LnWindow *w)
   g_autofree char *query = NULL;
 
   g_clear_handle_id (&w->search_id, g_source_remove);
+  w->picked = FALSE;
   if (w->model == NULL)
     return;
   query = query_now (w);
@@ -1178,6 +1181,7 @@ on_key_press (GtkWidget *widget, GdkEventKey *event, gpointer user_data)
     case GDK_KEY_KP_Tab:
       /* Between the search box and the grid: the first tile, or back to typing. */
       select_tile (w, w->selected < 0 ? 0 : -1);
+      w->picked = w->selected >= 0;
       return TRUE;
     case GDK_KEY_Right:
     case GDK_KEY_KP_Right:
@@ -1225,6 +1229,7 @@ on_key_press (GtkWidget *widget, GdkEventKey *event, gpointer user_data)
   if (n == 0 || typing)
     return FALSE;
   /* The first key only chooses the first tile; then the keys move through the grids. */
+  w->picked = TRUE;
   if (w->selected < 0)
     select_tile (w, 0);
   else if (move == 1 || move == -1)
@@ -1713,6 +1718,7 @@ reset_content (LnWindow *w)
       update_hint (w);
     }
   power_ask (w, -1);
+  w->picked = FALSE;
   /* The default browser may have changed while it was open (it is read here, not when it opens). */
   update_defaults (w);
   if (w->view != LN_VIEW_HOME && w->model != NULL)

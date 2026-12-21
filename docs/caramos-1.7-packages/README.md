@@ -30,18 +30,18 @@ Ngày 20/12/2026 anh quyết thêm:
 | `research/file-owners.md`, `research/takeover-paths.txt` | Gói nào sở hữu từng file mà các gói mới sẽ nhận lại, và file nào là file cấu hình của gói khác, trên cả hai ISO 1.5.4 (giai đoạn 0, việc 4). |
 | `research/phase-0-checks.md` | Kết quả kiểm tra giai đoạn 0: thư mục phiên Cinnamon, chạy thử `qa-golden` trên hai VM 1.5.4, phân bố phiên bản trên máy thật. |
 | `research/phase-2-notes.md` | Những việc còn để lại cho giai đoạn 2 từ giai đoạn 0 và 1, mỗi việc kèm nguồn và lý do. |
-| `qa-runs/` | Kết quả các lần chạy test. `phase-1.md`: chạy thử bấm giờ phát hành và biên bản ký xong giai đoạn 1. |
+| `qa-runs/` | Kết quả các lần chạy test. `phase-0.md`: biên bản ký xong giai đoạn 0. `phase-1.md`: chạy thử bấm giờ phát hành và biên bản ký xong giai đoạn 1. |
 | `../../packages/caramos-desktop/` | Gói nguồn `caramos-desktop` (6 gói nhị phân, còn là gói khung) và test của gói, cách dùng trong `README.md` của thư mục đó. |
 | `../release-process.md` | Các bước phát hành, cho 1.6.x và cho 1.7.x (task 11). |
 | `../../tools/qa/` | Công cụ test: `qa_golden.py` (chụp và so trạng thái máy), `file_owners.py` (gói nào sở hữu file nào trong ISO), `cinnamon_patch_check.py` (kiểm tra mọi chỗ CaramOS sửa trong Cinnamon còn áp được lên Cinnamon mới nhất của Mint). Cách dùng trong `tools/qa/README.md`. |
 
 Hai bài về Mint 27 (`research/mint27-migrations-audit.md`, `research/mint27-kiem-tra.md`) đã chuyển sang nhánh `caramos-2.0`.
 
-## Trạng thái (20/12/2026)
+## Trạng thái (21/12/2026)
 
-- **Thiết kế:** anh đã duyệt. Đã trả lời 4 câu hỏi ngày 19/12 và quyết thêm 3 việc ngày 20/12 (mục 8 của thiết kế). Đã qua 4 vòng soát và một lần soát lại sau khi sửa.
+- **Thiết kế:** anh đã duyệt. Đã trả lời 4 câu hỏi ngày 19/12, quyết thêm 3 việc ngày 20/12 và 2 việc ngày 21/12 (mục 8 của thiết kế). Đã qua 4 vòng soát và một lần soát lại sau khi sửa.
 - **Lịch sử duyệt:** PR #231 (nhắm vào `main`) đã đóng, không merge, vì tài liệu chuyển sang nhánh này. Vòng soát 4 và lần soát lại sau đó sửa thiết kế và bộ test theo các quyết định ngày 20/12 (`reviews/`, PR #237). Kế hoạch giai đoạn 0 và 1 vào nhánh ở PR #238, kèm một chỗ sửa: phần danh sách gói của PKG-05 làm ở GĐ4a, cho khớp thiết kế 4.1.3.
-- **Giai đoạn 0:** làm xong, biên bản ở PR #256, chờ anh OK.
-- **Giai đoạn 1:** làm xong, chờ anh OK trong PR của biên bản (`qa-runs/phase-1.md`, phần "Ký xong giai đoạn 1"). 8 mục đạt, 2 mục đạt một phần, cần anh đồng ý để lại sau: PKG-04 (chưa so được với bản 1.6.x thật của caramos-ota, vì chưa có) và REL-01 (danh sách bước 1.7.x chưa ngắn hơn 1.6.x, M1 mục 2).
-- **Việc của anh:** OK hai biên bản trên. PPA thử `caram-os-test` cần có trước lần thử caramos-ota đầu tiên.
-- **Việc tiếp theo:** giai đoạn 2, bắt đầu từ `research/phase-2-notes.md`.
+- **Giai đoạn 0:** đã ký. Biên bản `qa-runs/phase-0.md` (7/7 mục đạt), anh OK và merge PR #256 ngày 21/12.
+- **Giai đoạn 1:** đã ký. Biên bản `qa-runs/phase-1.md` (8 mục đạt, 2 mục đạt một phần), anh OK và merge PR #263 ngày 21/12. Anh đồng ý để lại sau hai phần thiếu: PKG-04 (so với bản 1.6.x thật của caramos-ota, khi có 1.6.0; `research/phase-2-notes.md` mục 9) và REL-01 (danh sách bước 1.7.x chưa ngắn hơn 1.6.x, M1 mục 2; phần tự tạo `RELEASE_HISTORY` làm ở giai đoạn 2).
+- **Việc của anh:** PPA thử `caram-os-test` cần có trước lần thử caramos-ota đầu tiên.
+- **Việc tiếp theo:** viết kế hoạch giai đoạn 2, bắt đầu từ `research/phase-2-notes.md`.

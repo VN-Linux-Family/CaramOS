@@ -1,6 +1,13 @@
 # CaramOS customisation inventory (read-only audit, repo main a02920b, 2026-12-19)
 
-Scope: everything that makes a CaramOS system differ from Linux Mint 22.3 (noble). 217 rows: 6 build-script rows, 25 hook rows (6 hooks), 104 migrations (93 timestamped + 11 v1_0_*), 19 overlay groups (301 files in includes.chroot + 16 in includes.chroot.xfce), 7 package-list rows, 12 PPA/own packages, 19 caramos-ota payload groups, 18 caramos-ota runtime-code rows, 7 maintainer-script/trigger rows. The App Center (submodule) is one row, insides not inventoried.
+Updated for main `621ac04` on 21/12 (the first merge of main into caramos-1.7-packages since a02920b): a row for the
+new migration 20261220120000_lunar_mark_orange (section 3; kind B +J, it turns the red lunar mark of an already
+patched calendar.js orange), the 20261120100200_lunar_calendar row (it now writes CaramOS orange), a row for the new
+own package caramos-gtk-trim (section 6), and the counts and lists those rows change (217 -> 219 rows). The other
+caramos-ota changes main brought (Control Center applet, Xfce CSS, caramos-super-key, Makefile `upload`) change files
+already covered by the rows of sections 7-9 and no path in takeover-paths.txt.
+
+Scope: everything that makes a CaramOS system differ from Linux Mint 22.3 (noble). 219 rows: 6 build-script rows, 25 hook rows (6 hooks), 105 migrations (94 timestamped + 11 v1_0_*), 19 overlay groups (301 files in includes.chroot + 16 in includes.chroot.xfce), 7 package-list rows, 13 PPA/own packages, 19 caramos-ota payload groups, 18 caramos-ota runtime-code rows, 7 maintainer-script/trigger rows. The App Center (submodule) is one row, insides not inventoried.
 
 ## Legend
 
@@ -16,13 +23,13 @@ Caveats: (1) /etc/skel and system defaults (C) only reach new accounts; existing
 
 ## Summary
 
-### Counts per kind (217 rows)
+### Counts per kind (219 rows)
 
 | kind | primary kind | listed under kind (any) | of those items flagged J |
 |---|---|---|---|
-| A | 39 | 48 | 7 |
-| B | 47 | 65 | 3 |
-| C | 33 | 49 | 1 |
+| A | 40 | 49 | 7 |
+| B | 48 | 66 | 4 |
+| C | 33 | 50 | 1 |
 | D | 13 | 32 | 2 |
 | E | 9 | 20 | 2 |
 | F | 35 | 42 | 4 |
@@ -30,14 +37,14 @@ Caveats: (1) /etc/skel and system defaults (C) only reach new accounts; existing
 | H | 5 | 17 | 5 |
 | I | 11 | 18 | 0 |
 | J | 2 | 3 | 2 |
-| total rows | 217 | - | 28 |
+| total rows | 219 | - | 29 |
 
 Reading: "primary kind" counts each row once under its first kind; "any" counts a row under every kind it carries. Rows flagged J keep their functional primary kind in the first column; the J column says how many of them are obsolete.
 
 ### B: items touching other packages' files, by mechanism
 
 1. In-place text patch (Python replace or sed, anchor-checked; an unrecognised file is silently left alone; re-applied by postinst and 6 dpkg triggers; build asserts cover only Cinnamenu):
-   - cinnamon-common: grouped-window-list appGroup.js (20260803120000), systray applet.js (hook 0170, 20260803120000, 20261124180000), cs_backgrounds.py (20260804223346), calendar@ calendar.js/applet.js (20261120100200), js/misc/inputMethod.js (20261123120000), js/ui/panel.js (20261215100000);
+   - cinnamon-common: grouped-window-list appGroup.js (20260803120000), systray applet.js (hook 0170, 20260803120000, 20261124180000), cs_backgrounds.py (20260804223346), calendar@ calendar.js/applet.js (20261120100200; 20261220120000 turns the red lunar mark of an earlier run orange in calendar.js), js/misc/inputMethod.js (20261123120000), js/ui/panel.js (20261215100000);
    - nemo-data change-background.nemo_action (20261210120000); mintreport app.py/ui (v1_0_4); /usr/share/linuxmint branding (v1_0_2);
    - ubiquity misc.py, gtkwidgets.py, ubi-partman.py and debconf templates (hooks 0200, 0250); casper.conf; /etc/default/grub and 50_linuxmint.cfg; plymouth theme texts; distro-info csv; nemo.desktop; mint-artwork gschema override and lightdm 99_linuxmint.conf (hook 0100); /etc/skel dotfiles; wps-office postinst/prerm in /var/lib/dpkg/info (package_scripts.py); policies.json of Firefox (merge).
 2. Whole-file overwrite: cinnamon grouped-window-list settings-schema.json (stale, BRK on 27); /etc/xdg/autostart/org.fcitx.Fcitx5.desktop (fcitx5 package file); os-release, lsb-release, issue, linuxmint/info, /etc/default/locale (written through symlinks); ubiquity.desktop, mintubiquity.png, linuxmint-logo-ring-symbolic icon, ubiquity-slideshow; /etc/dconf/profile/user; default.plymouth symlink plus update-alternatives; /etc/systemd/zram-generator.conf.
@@ -58,13 +65,13 @@ Hooks 0100 (removals, package-data-downloads, hostname/timezone, ubiquity launch
 
 ### J: obsolete for a fresh system
 
-28 rows flagged (list below): ownership and forced-locale fixes, unused-icon-colour cleanup, Zalo AppImage steps (App Center installs Zalo), the Veyon 4.11.5/.6 steps and fcitx5 tray step (collapse into one package version), Lotus unit steps before 20261130120100, v1_0_5/7/8/10/11/12/2 (superseded or no-op), the greeter CSS steps before 20261215100100, the Lotus amd64 and caramos-theme autostart fixes (now in hook/overlay), neofetch, config/package-lists and config/archives (dead live-build leftovers: no script reads them), caram-os-demo, zalo_update.py, and the preinst/postrm mimeapps transition once no machine is below 1.5.1.
+29 rows flagged (list below): ownership and forced-locale fixes, the red-to-orange fix of the lunar calendar, unused-icon-colour cleanup, Zalo AppImage steps (App Center installs Zalo), the Veyon 4.11.5/.6 steps and fcitx5 tray step (collapse into one package version), Lotus unit steps before 20261130120100, v1_0_5/7/8/10/11/12/2 (superseded or no-op), the greeter CSS steps before 20261215100100, the Lotus amd64 and caramos-theme autostart fixes (now in hook/overlay), neofetch, config/package-lists and config/archives (dead live-build leftovers: no script reads them), caram-os-demo, zalo_update.py, and the preinst/postrm mimeapps transition once no machine is below 1.5.1.
 
 ### Resolute-specific findings carried from the audit
 
 Items marked BRK/CHG are the ones that differ on Mint 27 (resolute): os-release codename plumbing (G1, G3 in the audit), every +caramos PPA build (G2), appGroup.js and inputMethod.js patches, CopyQ 13, xfce4-power-manager keys, gnome-terminal default in 99 override, stale grouped-window-list schema, nemo-fileroller and caramos-business build-deps.
 
-## 3. caramos-ota migrations (104)
+## 3. caramos-ota migrations (105)
 
 | item | ed | what it changes | kind | superseded / obsolete | /etc conffile? | user may have changed | noble vs resolute (audit) | basis |
 |---|---|---|---|---|---|---|---|---|
@@ -103,7 +110,7 @@ Items marked BRK/CHG are the ones that differ on Mint 27 (resolute): os-release 
 | 20261119100200_lighten_xfce_session | Xfce | Autostart overrides in /etc/xdg/caramos-xfce/autostart, blueman wrapper, disables ModemManager and fwupd-refresh.timer, dpkg-divert gvfs goa.monitor, xfwm4 vblank_mode default + each user's xfwm4 xfconf | G+B+D+C | wrapper updated by 20261215220000 | yes | yes | OK(v) | V |
 | 20261120100000_clipboard_history | both | Installs CopyQ if missing; Super+V keybinding: local.d 03 + custom-list (Cinnamon), xfconf commands + defaults (Xfce), each user via gsettings/xfconf-query | F+C+D | - | yes | yes (a key a user set stays) | BRK (CopyQ 13 options) | V |
 | 20261120100100_taskbar_alignment | Cinnamon | Edits Cinnamon-Delight cinnamon.css (our fetched theme) for island alignment | A | - | no | no | CHG | V |
-| 20261120100200_lunar_calendar | Cinnamon | Patches calendar@cinnamon.org calendar.js/applet.js (cinnamon-common) | B | cinnamon_patches.py | no | no | OK(v) | V |
+| 20261120100200_lunar_calendar | Cinnamon | Patches calendar@cinnamon.org calendar.js/applet.js (cinnamon-common): lunar dates, mùng 1 and rằm in CaramOS orange #e8930c (red #d1493f before main 621ac04) | B | cinnamon_patches.py; the red of earlier runs turned orange by 20261220120000 | no | no | OK(v) | V |
 | 20261120100300_external_monitor_brightness | both | apt install ddcutil (module-load + udev from package) | F | packages.txt also lists ddcutil | no | no | OK(v) | I |
 | 20261120100400_xfce_lunar_clock | Xfce | Lunar clock in default xfce4-panel xml + each user's own panel via xfconf | C+D | - | yes | yes | OK(i) | V |
 | 20261120100500_xfce_round_menus | Xfce | Whisker whiskermenu-1.rc defaults + each user's rc | C+D | - | yes | yes | OK(i) | V |
@@ -161,6 +168,7 @@ Items marked BRK/CHG are the ones that differ on Mint 27 (resolute): os-release 
 | 20261215210000_lighten_cinnamon_session | Cinnamon | Autostart overrides (xdg-cinnamon[2d]) for mintreport, blueman wrapper, flameshot Hidden in users' autostart | G+B+E | continues 20261010120100 | yes | yes | OK(v) | V |
 | 20261215220000_bluetooth_waits_flameshot_dbus | both | Updates blueman wrapper; copy of org.flameshot.Flameshot.service in /usr/local/share/dbus-1/services | B | - | no | no | OK(i) | V |
 | 20261218100000_app_center_desktop_icon | both | Icon line in App Center Desktop launcher (skel + users) | E | extends 20261009120000 | skel: yes | yes | OK(i) | V |
+| 20261220120000_lunar_mark_orange | Cinnamon | In a calendar@cinnamon.org calendar.js (cinnamon-common) that 20261120100200 already patched, replaces the red lunar mark ' color: #d1493f;' with CaramOS orange ' color: #e8930c;' in place (atomic rename); a calendar without the red string is left alone | B +J | J2 for a fresh system: 20261120100200 writes orange itself; needed only where it ran before main 621ac04 | no | no | not in the audit (after 2026-12-19) | V |
 | v1_0_10 | Cinnamon | Panel icon sizes: local.d keys + gsettings; caramos-theme-apply | C+D +J | J: panel keys superseded by 20260803120000 / hook 0170 | no | yes | OK(v) | V |
 | v1_0_11 | both | No system change (OTA live-user detection code only) | J | J | no | no | OK(i) | V |
 | v1_0_12 | both | Lotus system-enable service in /etc/systemd/system + helper, out of login | G +J | 20261006090100 then 20261130120100 | yes | no | OK(i) | V |
@@ -260,6 +268,7 @@ Items marked BRK/CHG are the ones that differ on Mint 27 (resolute): os-release 
 | xfdesktop4 4.18.1-1build3+caramos1 (+data) | Xfce | Right-click New submenu (Create Folder/Document) | B+F | - | - | n/a | CHG: patch fails 4/4 hunks on 4.20.1 | V |
 | xfce4-docklike-plugin 0.4.2-0caramos2 | Xfce | Docklike taskbar plugin with new-app-icon patch (noble has no package) | B+F | - | - | n/a | CHG: resolute ships 0.5.1; patch partly fails | V |
 | xfce4-caramos-plugin | Xfce | Panel plugins: Control Center, clock, launcher, app name, Show desktop strip | A | - | - | n/a | CHG: rebuild for libxfce4panel 4.20 | V |
+| caramos-gtk-trim 1.0.0 | both | GTK 3 module (gtk-3.0/modules/libcaramos-trim.so) that every GTK 3 program of the session loads through GTK_MODULES set in /etc/X11/Xsession.d/91caramos-trim; calls malloc_trim(0) 30 s after start and 5 s after a theme, icon, cursor or font change. On main 621ac04 its changelog is UNRELEASED and no package list or Depends names it yet | A+C | - | Xsession.d yes | no | not in the audit (after 2026-12-19) | V |
 | fastfetch 2.71.0-0caramos1 | both | fastfetch with CaramOS logo/config (/etc/xdg/fastfetch/config.jsonc), absent in noble | A | - | config in /etc: yes | n/a | CHG: resolute archive has fastfetch without logo | V |
 | caramos-ota | both | The OTA package (see sections 6-7) | A | - | several | n/a | CHG (G1) | V |
 | caramos-business | both | Company LAN management: Rust agent, systemd units, polkit, session autostart | A+G | - | /etc/xdg/autostart yes | n/a | CHG: Build-Depends cargo-1.85 missing | V |
@@ -334,7 +343,7 @@ Items marked BRK/CHG are the ones that differ on Mint 27 (resolute): os-release 
 
 v1_0_6; 0100-a removals; 0100-b package-data-downloads; 0100-d locale and timezone; 0100-f installer branding; 0100-i small edits; 0200-a identity; 0200-b installer; 0200-c casper; 0200-e grub and plymouth text; 0250-ubiquity; 0900-plymouth; scripts/extract.sh, repack.sh, boot_config.sh; scripts/customize.sh apt step; scripts/overlay.sh; scripts/customize.sh asserts; scripts/ota_bootstrap.sh; includes.chroot/usr/lib/ubiquity/target-config/50caramos_root_label + usr/share/applications/ubiquity.desktop + pixmaps mintubiquity.png + usr/share/ubiquity-slideshow (22) 25
 
-### J rows (obsolete for a fresh system): 28
+### J rows (obsolete for a fresh system): 29
 
 - 20261003210000_fix_system_file_ownership: J on any ISO built after the rsync --chown fix
 - 20261005110000_update_zalo_appimage: 20261018120100, then App Center installs Zalo
@@ -350,6 +359,7 @@ v1_0_6; 0100-a removals; 0100-b package-data-downloads; 0100-d locale and timezo
 - 20261210190000_login_names_readable: extended by 20261213200100, 20261215100100 (same file)
 - 20261212160000_theme_setup_first_login_only: J: overlay file fixed
 - 20261213200100_login_list_readable: rewrites same file as 20261210190000
+- 20261220120000_lunar_mark_orange: J2: 20261120100200 writes orange itself since main 621ac04
 - v1_0_10: J: panel keys superseded by 20260803120000 / hook 0170
 - v1_0_11: J
 - v1_0_12: 20261006090100 then 20261130120100
@@ -365,6 +375,6 @@ v1_0_6; 0100-a removals; 0100-b package-data-downloads; 0100-d locale and timezo
 - debian/preinst: J once no machine is below 1.5.1 (conffile transition H-1207)
 - debian/postrm: J for the abort path of preinst
 
-### Rows with kind B (touch another package's files): 65 (mechanisms are summarised at the top)
+### Rows with kind B (touch another package's files): 66 (mechanisms are summarised at the top)
 
-20260803120000_apply_three_dock_taskbar; 20260804223346_change_default_wallpaper; 20261004120000_fix_mint_base_codename; 20261006090000_fix_forced_locale; 20261006090100_fix_lotus_boot_deadlock; 20261010120100_lighten_desktop_session; 20261014120000_stop_copyq_autostart; 20261018120000_restore_taskbar_after_cinnamon_update; 20261118090000_files_new_menu; 20261119100200_lighten_xfce_session; 20261120100200_lunar_calendar; 20261123120000_hidden_password_typing; 20261124120000_desktop_icon_labels; 20261124180000_tray_icons_keep_their_place; 20261125130200_online_accounts_sign_in; 20261125130300_apps_site_install_links; 20261130120100_lotus_server_without_reload; 20261210120000_nemo_menu_spaces; 20261213170000_hide_mint_update; 20261214100000_xfce_plugins_in_panel; 20261215100000_taskbar_apps_keep_their_room; 20261215120000_start_menu_keeps_typing; 20261215140000_hide_software_manager; 20261215210000_lighten_cinnamon_session; 20261215220000_bluetooth_waits_flameshot_dbus; v1_0_2; v1_0_4; v1_0_5; v1_0_6; 0100-b package-data-downloads; 0100-d locale and timezone; 0100-e identity files; 0100-f installer branding; 0100-g mint-artwork override; 0100-i small edits; 0150-d autostart and helper; 0170-d systray sed; 0200-a identity; 0200-b installer; 0200-c casper; 0200-e grub and plymouth text; 0250-ubiquity; 0900-plymouth; scripts/customize.sh apt step; includes.chroot/etc identity (os-release, lsb-release, issue, issue.net, hostname, timezone, default/locale, linuxmint/info) 8 files; includes.chroot/etc/xdg/autostart (org.fcitx.Fcitx5.desktop, caramos-theme.desktop) 2; includes.chroot/usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/settings-schema.json 1; includes.chroot/usr/share/icons (hicolor + Tela-circle logo/start-here icons) 113 + pixmaps (caramos-*, start-here) 8; includes.chroot.xfce/usr/local/share/applications/thunar.desktop + usr/share/xfce4/helpers/nemo.desktop 2; fcitx5 5.1.7-1build3+caramos2 (+ libfcitx5*, fcitx5-data, -modules); veyon 4.11.x +caramos (service, master...); opensc (0.25 +caramos); xfdesktop4 4.18.1-1build3+caramos1 (+data); xfce4-docklike-plugin 0.4.2-0caramos2; caramos-ota: grub-common.service.d/caramos-boot-success.conf; caramos_ota_update/cinnamon_patches.py (+ debian triggers); caramos-nemo-menu (postinst + libnemo-extension trigger); caramos_ota/package_scripts.py; caramos_ota_update/firefox_policies.py; caramos_ota/opengl_apps.py (postinst); caramos_ota_update/version_metadata.py, context.update_release_file, release.py; debian/postinst configure; debian/postinst triggered; debian/triggers (6 interest-noawait: cinnamon applets grouped-window-list, systray, calendar, cinnamon-settings/modules, js/misc, js/ui; libnemo-extension.so.1; change-background.nemo_action); debian/prerm
+20260803120000_apply_three_dock_taskbar; 20260804223346_change_default_wallpaper; 20261004120000_fix_mint_base_codename; 20261006090000_fix_forced_locale; 20261006090100_fix_lotus_boot_deadlock; 20261010120100_lighten_desktop_session; 20261014120000_stop_copyq_autostart; 20261018120000_restore_taskbar_after_cinnamon_update; 20261118090000_files_new_menu; 20261119100200_lighten_xfce_session; 20261120100200_lunar_calendar; 20261123120000_hidden_password_typing; 20261124120000_desktop_icon_labels; 20261124180000_tray_icons_keep_their_place; 20261125130200_online_accounts_sign_in; 20261125130300_apps_site_install_links; 20261130120100_lotus_server_without_reload; 20261210120000_nemo_menu_spaces; 20261213170000_hide_mint_update; 20261214100000_xfce_plugins_in_panel; 20261215100000_taskbar_apps_keep_their_room; 20261215120000_start_menu_keeps_typing; 20261215140000_hide_software_manager; 20261215210000_lighten_cinnamon_session; 20261215220000_bluetooth_waits_flameshot_dbus; 20261220120000_lunar_mark_orange; v1_0_2; v1_0_4; v1_0_5; v1_0_6; 0100-b package-data-downloads; 0100-d locale and timezone; 0100-e identity files; 0100-f installer branding; 0100-g mint-artwork override; 0100-i small edits; 0150-d autostart and helper; 0170-d systray sed; 0200-a identity; 0200-b installer; 0200-c casper; 0200-e grub and plymouth text; 0250-ubiquity; 0900-plymouth; scripts/customize.sh apt step; includes.chroot/etc identity (os-release, lsb-release, issue, issue.net, hostname, timezone, default/locale, linuxmint/info) 8 files; includes.chroot/etc/xdg/autostart (org.fcitx.Fcitx5.desktop, caramos-theme.desktop) 2; includes.chroot/usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/settings-schema.json 1; includes.chroot/usr/share/icons (hicolor + Tela-circle logo/start-here icons) 113 + pixmaps (caramos-*, start-here) 8; includes.chroot.xfce/usr/local/share/applications/thunar.desktop + usr/share/xfce4/helpers/nemo.desktop 2; fcitx5 5.1.7-1build3+caramos2 (+ libfcitx5*, fcitx5-data, -modules); veyon 4.11.x +caramos (service, master...); opensc (0.25 +caramos); xfdesktop4 4.18.1-1build3+caramos1 (+data); xfce4-docklike-plugin 0.4.2-0caramos2; caramos-ota: grub-common.service.d/caramos-boot-success.conf; caramos_ota_update/cinnamon_patches.py (+ debian triggers); caramos-nemo-menu (postinst + libnemo-extension trigger); caramos_ota/package_scripts.py; caramos_ota_update/firefox_policies.py; caramos_ota/opengl_apps.py (postinst); caramos_ota_update/version_metadata.py, context.update_release_file, release.py; debian/postinst configure; debian/postinst triggered; debian/triggers (6 interest-noawait: cinnamon applets grouped-window-list, systray, calendar, cinnamon-settings/modules, js/misc, js/ui; libnemo-extension.so.1; change-background.nemo_action); debian/prerm

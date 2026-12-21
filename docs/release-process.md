@@ -221,7 +221,7 @@ Ngày 21/12 anh quyết thêm, cho caramos-ota: gói này có trên mọi máy, 
    Trạng thái phải là `Published`. Launchpad có thể mất vài giờ. Gói trên PPA thử thì thay `caram-os` bằng `caram-os-test` trong địa chỉ, và `caramos-desktop` bằng tên gói cần xem.
 
 8. **Kiểm trên VM có PPA thử.**
-   - VM cài từ bản mới nhất, thêm PPA thử làm nguồn thứ hai, rồi cài hoặc nâng các gói. Bản thử `caramos-desktop` trên PPA chính thì không cần thêm nguồn: VM đã đọc PPA chính.
+   - VM cài từ bản mới nhất, thêm PPA thử làm nguồn thứ hai, rồi cài hoặc nâng các gói. Bản thử `caramos-desktop` trên PPA chính cũng cần nguồn này: từ GĐ2a, các gói của nó phụ thuộc `caramos-ota (>= 1.7.0~)`, mà tới 1.7.0, chỉ bản thử caramos-ota trên PPA thử đạt mức sàn đó.
    - Lệnh trong VM chạy bằng file script copy vào (`packages/caramos-ota/tools/vm-dev.sh run <script>`), không gõ qua ssh.
    - TC-PKG-08 (qa.md) mong đợi: Launchpad dựng xong, gói Published, cài được trên VM. Tới 1.7.0 đó là bản thử `caramos-desktop` trên PPA chính (anh quyết 20/12).
    - Lần cài đầu, theo [plan-phase-0-1.md](caramos-1.7-packages/plan-phase-0-1.md) (Task 10, Step 7), kiểm thêm: các gói ở bản `~test<n>`, `dpkg --audit` không báo gì, `caramos-ota --check` vẫn chạy được.

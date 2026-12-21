@@ -131,6 +131,20 @@ class IsolationTests(unittest.TestCase):
             self.assertNotIn(name, seen)
         self.assertEqual(seen["HOME"], str(root.home))
 
+    def test_extract_unpacks_without_dpkg(self) -> None:
+        # How caramos-ota gets into the fake root: its files only, no database entry, no maintainer script.
+        needs_dpkg_tools()
+        root = self.fake_root()
+        with tempfile.TemporaryDirectory(prefix="caramos-desktop-debs-") as debs:
+            payload = Path(debs, "caramos-unpacked/usr/lib/caramos-unpacked")
+            payload.mkdir(parents=True)
+            (payload / "tool").write_text("#!/bin/sh\n", encoding="utf-8")
+            deb = build_deb(Path(debs), "caramos-unpacked", {"postinst": 'touch "$DPKG_ROOT/postinst-ran"'})
+            added = root.extract(deb)
+        self.assertEqual(added, ["usr", "usr/lib", "usr/lib/caramos-unpacked", "usr/lib/caramos-unpacked/tool"])
+        self.assertFalse((root.base / "postinst-ran").exists())
+        self.assertEqual(root.status("caramos-unpacked"), "")
+
 
 class LeftoversTests(unittest.TestCase):
     def test_lists_links_directories_and_home(self) -> None:

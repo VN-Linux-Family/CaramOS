@@ -39,16 +39,29 @@ build:
 # repository (tools/build/stamp_test_build.py --auto, so <v>~test0-0caramos1 unless CARAMOS_TEST_N says otherwise),
 # never in this folder, whose changelog stays as committed. The .deb, .buildinfo and .changes files move to the
 # git-ignored dist/, and the copy is removed, even when the build fails.
+# caramos-settings-common's postinst runs caramos-ota's caramos-package-helper, so the fake-root tests unpack a
+# caramos-ota .deb first (tests/harness.py, FakeRoot.extract): CARAMOS_OTA_DEB, an absolute path outside dist/. Unless
+# it is given, caramos-ota is built in the same stamped copy, at the same version, into dist/ota/. Its tests do not run
+# here (DEB_BUILD_OPTIONS=nocheck): the PR check `ota` runs them.
+OTA_DEB_GIVEN := $(strip $(CARAMOS_OTA_DEB))
+
 test:
 	rm -rf dist && mkdir dist
 	tree=$$(mktemp -d) && trap 'rm -rf "$$tree"' EXIT && \
-	  python3 -I '$(TOP)/tools/build/stamp_test_build.py' --repo '$(TOP)' --out "$$tree" --package $(PACKAGE) --auto && \
+	  python3 -I '$(TOP)/tools/build/stamp_test_build.py' --repo '$(TOP)' --out "$$tree" --package $(PACKAGE) \
+	    $(if $(OTA_DEB_GIVEN),,--package caramos-ota) --auto && \
 	  cd "$$tree/packages/$(PACKAGE)" && \
 	  version=$$(dpkg-parsechangelog -S Version) && \
 	  dpkg-buildpackage -us -uc -b && \
 	  for f in $(foreach b,$(BINARIES),../$(b)_$${version}_all.deb) ../$(PACKAGE)_$${version}_*.buildinfo \
-	    ../$(PACKAGE)_$${version}_*.changes; do if [ -e "$$f" ]; then mv "$$f" '$(CURDIR)/dist/'; fi; done
-	CARAMOS_DESKTOP_DEBS=dist python3 -B -m unittest discover -s tests -v
+	    ../$(PACKAGE)_$${version}_*.changes; do if [ -e "$$f" ]; then mv "$$f" '$(CURDIR)/dist/'; fi; done \
+	  $(if $(OTA_DEB_GIVEN),,&& cd "$$tree/packages/caramos-ota" && \
+	    ota_version=$$(dpkg-parsechangelog -S Version) && \
+	    DEB_BUILD_OPTIONS=nocheck dpkg-buildpackage -us -uc -b && \
+	    mkdir '$(CURDIR)/dist/ota' && mv "../caramos-ota_$${ota_version}_all.deb" '$(CURDIR)/dist/ota/')
+	ota_deb='$(OTA_DEB_GIVEN)' && \
+	  if [ -z "$$ota_deb" ]; then ota_deb=$$(printf '%s\n' '$(CURDIR)'/dist/ota/caramos-ota_*_all.deb); fi && \
+	  CARAMOS_DESKTOP_DEBS=dist CARAMOS_OTA_DEB="$$ota_deb" python3 -B -m unittest discover -s tests -v
 
 # The source package of this folder: dist/ (the .deb files of `make test` and `make lp-build`) must not end up in it,
 # and no tar-ignore pattern can name only this dist/ (an unanchored one drops every folder named dist).

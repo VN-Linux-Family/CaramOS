@@ -302,6 +302,15 @@ teardown (Fixture *f, gconstpointer data)
 }
 
 static void
+open_it_on (Fixture *f, const GdkRectangle *bar)
+{
+  ln_window_show (f->window, bar, GDK_CURRENT_TIME);
+  flush ();
+  g_assert_true (ln_window_is_open (f->window));
+  g_assert_true (ln_winstart_is_open (f->ws));
+}
+
+static void
 open_it (Fixture *f)
 {
   GdkRectangle bar = { 0, 0, 1, 48 };
@@ -383,28 +392,63 @@ test_open (Fixture *f, gconstpointer data)
   g_assert_false (ln_winstart_is_open (f->ws));
 }
 
-/* A panel at the left, as tall as the screen: the menu is its full height above the bottom edge, on the screen. */
+/* Where the card's bottom edge is on the screen now (the rise moves it while it opens). */
+static int
+card_bottom (Fixture *f)
+{
+  GtkWidget *card = ln_winstart_get_card (f->ws), *window = ln_winstart_get_widget (f->ws);
+  int x = 0, y = 0, card_y = 0;
+
+  gtk_window_get_position (GTK_WINDOW (window), &x, &y);
+  g_assert_true (gtk_widget_translate_coordinates (card, window, 0, 0, NULL, &card_y));
+  return y + card_y + gtk_widget_get_allocated_height (card);
+}
+
+/* A panel at the left (its mode not horizontal), as tall as the screen: the menu is its full height above the bottom
+ * of the work area, on the screen. A horizontal panel narrower than it is thick (a short one with one button,
+ * test_narrow_bar) is still the bar the menu sits above. */
 static void
 test_side_bar (Fixture *f, gconstpointer data)
 {
   GtkWidget *card = ln_winstart_get_card (f->ws), *window = ln_winstart_get_widget (f->ws);
   GdkMonitor *monitor = gdk_display_get_primary_monitor (gdk_display_get_default ());
-  GdkRectangle geometry, bar;
-  int x = 0, y = 0, card_y = 0;
+  GdkRectangle geometry, area, bar;
+  int x = 0, y = 0, card_y = 0, below, full;
 
   if (monitor == NULL)
     monitor = gdk_display_get_monitor (gdk_display_get_default (), 0);
   gdk_monitor_get_geometry (monitor, &geometry);
+  gdk_monitor_get_workarea (monitor, &area);
+  below = geometry.y + geometry.height - MIN (area.y + area.height, geometry.y + geometry.height);
+  full = ln_winstart_height (geometry.height, below, 0);
   bar = (GdkRectangle) { geometry.x, geometry.y, 48, geometry.height };
+  ln_window_set_side_bar (f->window, TRUE);
   ln_window_show (f->window, &bar, GDK_CURRENT_TIME);
   flush ();
   g_assert_true (ln_winstart_is_open (f->ws));
-  g_assert_true (WAIT (gtk_widget_get_allocated_height (card) == ln_winstart_height (geometry.height, 0, 0)));
-  g_assert_cmpint (ln_winstart_height (geometry.height, 0, 0), >, 1);
+  g_assert_true (WAIT (gtk_widget_get_allocated_height (card) == full));
+  g_assert_cmpint (full, >, 1);
   gtk_window_get_position (GTK_WINDOW (window), &x, &y);
   g_assert_true (gtk_widget_translate_coordinates (card, window, 0, 0, NULL, &card_y));
   g_assert_cmpint (y + card_y, >=, geometry.y);
-  g_assert_cmpint (y + card_y + gtk_widget_get_allocated_height (card), <=, geometry.y + geometry.height);
+  g_assert_true (WAIT (card_bottom (f) == geometry.y + geometry.height - below - LN_WS_GAP));
+}
+
+static void
+test_narrow_bar (Fixture *f, gconstpointer data)
+{
+  GtkWidget *card = ln_winstart_get_card (f->ws);
+  GdkMonitor *monitor = gdk_display_get_primary_monitor (gdk_display_get_default ());
+  GdkRectangle geometry, bar;
+
+  if (monitor == NULL)
+    monitor = gdk_display_get_monitor (gdk_display_get_default (), 0);
+  gdk_monitor_get_geometry (monitor, &geometry);
+  /* At the bottom, 40 px wide and 48 thick: above it, not over it. */
+  bar = (GdkRectangle) { geometry.x, geometry.y + geometry.height - 48, 40, 48 };
+  open_it_on (f, &bar);
+  g_assert_true (WAIT (gtk_widget_get_allocated_height (card) == ln_winstart_height (geometry.height, 48, 0)));
+  g_assert_true (WAIT (card_bottom (f) == bar.y - LN_WS_GAP));
 }
 
 /* A short screen (1024 x 600 and a 48 px bar) with 2 rows of pins and 6 files: the menu no taller than what is left,
@@ -668,6 +712,7 @@ main (int argc, char **argv)
       ADD ("open", test_open);
       ADD ("rows", test_rows);
       ADD ("side-bar", test_side_bar);
+      ADD ("narrow-bar", test_narrow_bar);
       ADD ("short-screen", test_short_screen);
       ADD ("all", test_all);
       ADD ("search", test_search);

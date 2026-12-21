@@ -124,6 +124,7 @@ struct _LnWindow
   gint64 hidden_at;
   gint64 show_time; /* when ln_window_show_at began, for open_ms */
   int open_ms;      /* from it to the first frame drawn; -1 before that (CARAMOS_LN_TIMING prints it) */
+  gboolean side_bar; /* ln_window_set_side_bar */
   gboolean dark;
   gboolean opaque;
 
@@ -1620,6 +1621,12 @@ ln_window_show (LnWindow *w, const GdkRectangle *shelf, guint32 time)
 }
 
 void
+ln_window_set_side_bar (LnWindow *w, gboolean side)
+{
+  w->side_bar = side;
+}
+
+void
 ln_window_show_at (LnWindow *w, const GdkRectangle *shelf, int button_x, guint32 time)
 {
   GdkDisplay *display = gtk_widget_get_display (w->window);
@@ -1650,6 +1657,20 @@ ln_window_show_at (LnWindow *w, const GdkRectangle *shelf, int button_x, guint32
   at_top = shelf != NULL && shelf->y + shelf->height / 2 < geometry.y + geometry.height / 2;
   if (w->settings.mode == LN_MODE_WIN11)
     {
+      if (w->side_bar && shelf != NULL)
+        {
+          /* A panel at a side is as tall as the screen: what the Start sits on is the bottom of the work area, the
+           * strip under it a panel there reserves (none: the screen's edge). */
+          GdkRectangle area, below;
+
+          gdk_monitor_get_workarea (monitor, &area);
+          below.x = geometry.x;
+          below.width = geometry.width;
+          below.y = MIN (area.y + area.height, geometry.y + geometry.height);
+          below.height = geometry.y + geometry.height - below.y;
+          ln_winstart_show (w->ws, &geometry, &below, FALSE, time);
+          return;
+        }
       ln_winstart_show (w->ws, &geometry, shelf, at_top, time);
       return;
     }

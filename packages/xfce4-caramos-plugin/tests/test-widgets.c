@@ -42,6 +42,45 @@ noop (GtkWidget *widget, gpointer data)
 {
 }
 
+static GtkWidget *
+find_class (GtkWidget *widget, const char *css_class)
+{
+  GtkWidget *found = NULL;
+
+  if (has_class (widget, css_class))
+    return widget;
+  if (GTK_IS_CONTAINER (widget))
+    {
+      GList *children = gtk_container_get_children (GTK_CONTAINER (widget));
+
+      for (GList *l = children; l != NULL && found == NULL; l = l->next)
+        found = find_class (l->data, css_class);
+      g_list_free (children);
+    }
+  return found;
+}
+
+/* The Cinnamon applet (21/12, 1280x800) centres the icon and the two lines together in the tile, then the icon in the
+ * lines' height: 12 px under a 42 px tile's top, 13 under a 44 px one. GTK drew the icon in the middle of the whole
+ * tile, 1 px lower. */
+static void
+test_tile_icon_centred_with_its_lines (void)
+{
+  GtkWidget *simple = g_object_ref_sink (cc_tile_new (CC_ICON ("dark-mode-symbolic"), "Dark mode", "Off", G_CALLBACK (noop), NULL, NULL));
+  GtkWidget *split = g_object_ref_sink (cc_tile_new (CC_ICON ("network-wireless-symbolic"), "Wi-Fi", "Home", G_CALLBACK (noop), G_CALLBACK (noop), NULL));
+  GtkWidget *tiles[2] = { simple, split };
+
+  for (int i = 0; i < 2; i++)
+    {
+      GtkWidget *slot = find_class (tiles[i], "caramos-cc-tile-icon-slot");
+
+      g_assert_nonnull (slot);
+      g_assert_cmpint (gtk_widget_get_valign (gtk_widget_get_parent (slot)), ==, GTK_ALIGN_CENTER);
+    }
+  g_object_unref (simple);
+  g_object_unref (split);
+}
+
 static void
 test_tile_classes (void)
 {
@@ -494,5 +533,6 @@ main (int argc, char **argv)
   g_test_add_func ("/widgets/style-load-reloads-one-provider", test_style_load_reloads_one_provider);
   g_test_add_func ("/widgets/dark-is-per-window", test_dark_is_per_window);
   g_test_add_func ("/widgets/solid-without-compositor", test_solid_without_compositor);
+  g_test_add_func ("/widgets/tile-icon-centred-with-its-lines", test_tile_icon_centred_with_its_lines);
   return g_test_run ();
 }

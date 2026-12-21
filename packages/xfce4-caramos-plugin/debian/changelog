@@ -1,5 +1,7 @@
 xfce4-caramos-plugin (2.20.0) UNRELEASED; urgency=medium
 
+  * Control Center: a tile's icon in the middle of its two lines, as the
+    Cinnamon applet's, not of the whole tile (1 px lower).
   * Control Center: the sliders' track and value where the Cinnamon
     applet's are (21/12: the track ran 5 px further left and 12 px further
     right, the value sat 4 px nearer the arrow).

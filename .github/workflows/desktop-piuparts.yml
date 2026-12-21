@@ -14,6 +14,12 @@ on:
       - 'packages/caramos-ota/**'
       - 'tools/build/**'
       - '.github/workflows/desktop-piuparts.yml'
+      # What the run reads besides: Mint's archive key (piuparts-base.sh) and the scripts the build steps call.
+      - 'tools/qa/keys/**'
+      - '.github/scripts/launchpad-like-build.sh'
+      - 'scripts/config.sh'
+      - 'scripts/utils.sh'
+      - 'scripts/ota_bootstrap.sh'
   push:
     branches: [caramos-1.7-packages]
     paths:
@@ -21,6 +27,12 @@ on:
       - 'packages/caramos-ota/**'
       - 'tools/build/**'
       - '.github/workflows/desktop-piuparts.yml'
+      # What the run reads besides: Mint's archive key (piuparts-base.sh) and the scripts the build steps call.
+      - 'tools/qa/keys/**'
+      - '.github/scripts/launchpad-like-build.sh'
+      - 'scripts/config.sh'
+      - 'scripts/utils.sh'
+      - 'scripts/ota_bootstrap.sh'
 
 permissions:
   contents: read
@@ -190,6 +202,8 @@ jobs:
             # --ignore=/etc/caramos-release: caramos-ota's helper writes it (it is caramos-ota's file, not
             # caramos-settings-common's), and no package owns it; whether purging every CaramOS package should remove it
             # is TC-PKG-09 (phase 2e).
+            # --ignore=/var/log/caramos-ota/ and the files in it: caramos-ota's debian/postrm keeps its logs on purge on
+            # purpose, for support; what purging every CaramOS package should leave is TC-PKG-09 too.
             # --warn-on-debsums-errors: the edition base already holds files Mint changed after dpkg installed them, so
             # piuparts' debsums check fails on every run; the pre_test_, post_install_ and post_purge_caramos_modified_files
             # scripts fail instead on any file changed after the test began.
@@ -204,6 +218,8 @@ jobs:
                 --no-upgrade-test \
                 --scriptsdir="${GITHUB_WORKSPACE}/tools/build/piuparts-scripts" \
                 --ignore=/etc/caramos-release \
+                --ignore=/var/log/caramos-ota/ \
+                --ignore-regex='/var/log/caramos-ota/.*' \
                 --warn-on-debsums-errors \
                 --log-file="${RUNNER_TEMP}/piuparts-logs/${edition}.log" \
                 --apt "caramos-desktop-${edition}"; then

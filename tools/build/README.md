@@ -79,8 +79,11 @@ python3 -B -m unittest discover -s tools/build/tests -t tools/build -v
 `.github/workflows/desktop-piuparts.yml` installs and purges each edition's metapackage with piuparts and resolves its
 whole dependency set with `apt-get -s install`, from a local repository of the packages the run builds. It runs for
 pull requests into, and pushes to, `caramos-1.7-packages` that change `packages/caramos-desktop/**`,
-`packages/caramos-ota/**`, `tools/build/**` or the workflow itself; other pull requests get no entry at all, because a
-skipped job would block the merge gate. Its one job, `caramos-desktop dependencies and piuparts install/purge (Cinnamon,
+`packages/caramos-ota/**`, `tools/build/**` or the workflow itself, or what the run reads besides: Mint's key
+(`tools/qa/keys/**`) and the scripts its build steps call (`.github/scripts/launchpad-like-build.sh`,
+`scripts/config.sh`, `scripts/utils.sh`, `scripts/ota_bootstrap.sh`). caramos-ota's tests also read `config/` and the
+App Center submodule; those stay out, as `pr-checks.yml` runs the tests on every pull request. Other pull requests get
+no entry at all, because a skipped job would block the merge gate. Its one job, `caramos-desktop dependencies and piuparts install/purge (Cinnamon,
 Xfce)`, is an extra required check on the package pull requests. It is its own workflow, not a job of `pr-checks.yml`,
 so the few-minute PR checks stay as they are (design 4.9 step 3).
 
@@ -172,6 +175,12 @@ piuparts --basetgz=<edition base> --distribution=noble --mirror "http://archive.
 - `--ignore=/etc/caramos-release`: caramos-ota's helper writes it (it is caramos-ota's file, not
   `caramos-settings-common`'s), and no package owns it. `/var/lib/caramos-ota/` goes with caramos-ota's own purge.
   Whether purging every CaramOS package should remove `/etc/caramos-release` too is TC-PKG-09 (phase 2e).
+- `--ignore=/var/log/caramos-ota/` and `--ignore-regex='/var/log/caramos-ota/.*'` (piuparts matches the folder by its
+  exact name with the trailing `/`, and a pattern against the whole path, so the logs in it need the second):
+  caramos-ota's `debian/postrm` keeps its logs on purge on purpose, for support. What purging every CaramOS package
+  should leave goes with TC-PKG-09 in phase 2e, like `/etc/caramos-release`.
+- caramos-ota's `debian/prerm` removes the `__pycache__` folders Python writes next to its modules when it runs them
+  as root (`caramos-settings-common`'s postinst runs `caramos-package-helper`): piuparts found them left after purge.
 - `--warn-on-debsums-errors`: the edition bases already hold files that Mint changed after dpkg installed them (Xfce:
   five `.desktop` files of thunar, xfce4-settings and others; Cinnamon: `mate-color-select.desktop` and two
   freedesktop sounds), and piuparts' debsums check reads the whole chroot, so it fails on every run. The scripts

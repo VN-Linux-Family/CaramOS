@@ -485,7 +485,8 @@ class TileIconFallbackTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.source = APPLET_JS.read_text(encoding="utf-8")
-        cls.plugin = PLUGIN_POPUP.read_text(encoding="utf-8")
+        # The source package built on Launchpad holds caramos-ota only, not the plugin next to it.
+        cls.plugin = PLUGIN_POPUP.read_text(encoding="utf-8") if PLUGIN_POPUP.is_file() else None
 
     def applet_names(self) -> dict[str, list[str]]:
         tiles = {}
@@ -502,6 +503,8 @@ class TileIconFallbackTests(unittest.TestCase):
         return tiles
 
     def test_each_tile_asks_for_the_same_icons_on_both_editions(self) -> None:
+        if self.plugin is None:
+            self.skipTest("the source package has no packages/xfce4-caramos-plugin")
         applet, plugin = self.applet_names(), self.plugin_names()
         for title in ("Dark mode", "Night Light", "Power mode", "Accent colour", "Do not disturb", "VPN", "Bluetooth"):
             self.assertIn(title, applet)

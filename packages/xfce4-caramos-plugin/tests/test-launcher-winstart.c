@@ -407,6 +407,44 @@ test_side_bar (Fixture *f, gconstpointer data)
   g_assert_cmpint (y + card_y + gtk_widget_get_allocated_height (card), <=, geometry.y + geometry.height);
 }
 
+/* A short screen (1024 x 600 and a 48 px bar) with 2 rows of pins and 6 files: the menu no taller than what is left,
+ * its home scrolls. */
+static void
+test_short_screen (Fixture *f, gconstpointer data)
+{
+  GtkWidget *card = ln_winstart_get_card (f->ws), *window = ln_winstart_get_widget (f->ws);
+  GdkRectangle monitor = { 0, 0, 1024, 600 }, bar = { 0, 552, 1024, 48 };
+  GtkRecentData recent = { NULL, NULL, (char *) "text/plain", (char *) "test", (char *) "test %u", NULL, FALSE };
+  g_autoptr (GPtrArray) paths = g_ptr_array_new_with_free_func (g_free);
+  int full = ln_winstart_height (600, 48, 0);
+
+  for (int i = 0; i < 6; i++)
+    {
+      char *path = g_strdup_printf ("%s/tep-%d.txt", tmp, i);
+      g_autofree char *uri = g_filename_to_uri (path, NULL, NULL);
+
+      g_assert_true (g_file_set_contents (path, "x", 1, NULL));
+      g_assert_true (gtk_recent_manager_add_full (gtk_recent_manager_get_default (), uri, &recent));
+      g_ptr_array_add (paths, path);
+    }
+  flush ();
+  set (f, "pins", "firefox.desktop,nemo.desktop,thunar.desktop,caramos-app-center.desktop,"
+                  "xfce-settings-manager.desktop,appearance.desktop,calc.desktop,editor.desktop", 0);
+  ln_winstart_show (f->ws, &monitor, &bar, FALSE, GDK_CURRENT_TIME);
+  flush ();
+  g_assert_true (ln_winstart_is_open (f->ws));
+  g_assert_true (WAIT (gtk_widget_get_allocated_height (card) > 1));
+  g_assert_cmpuint (ln_winstart_get_recs (f->ws)->len, ==, 6);
+  g_assert_cmpint (gtk_widget_get_allocated_height (card), <=, full);
+  g_assert_cmpint (gtk_widget_get_allocated_height (window), <=,
+                   full + LN_WS_SHADOW_TOP + LN_WS_SHADOW_BOTTOM);
+  ln_winstart_hide (f->ws);
+  flush ();
+  forget_files ();
+  for (guint i = 0; i < paths->len; i++)
+    g_remove (paths->pdata[i]);
+}
+
 /* pin-rows and recommended: fewer pins; no "Recommended" at 0, and the menu only as tall as what it shows. */
 static void
 test_rows (Fixture *f, gconstpointer data)
@@ -427,6 +465,15 @@ test_rows (Fixture *f, gconstpointer data)
   g_assert_null (ln_winstart_get_header_button (f->ws, 1));
   g_assert_true (WAIT (gtk_widget_get_allocated_height (card) > 1));
   g_assert_cmpint (gtk_widget_get_allocated_height (card), <, 600);
+  /* Tall enough for all of it: the last pin is in the menu, not under its edge in the scrolled box. */
+  {
+    GPtrArray *rows = ln_winstart_get_rows (f->ws);
+    GtkWidget *last = rows->pdata[rows->len - 1];
+    int y = 0;
+
+    g_assert_true (gtk_widget_translate_coordinates (last, card, 0, 0, NULL, &y));
+    g_assert_cmpint (y + gtk_widget_get_allocated_height (last), <=, gtk_widget_get_allocated_height (card));
+  }
 }
 
 /* "All >": every app under its group's title, CaramOS's first; Esc goes home, then closes. */
@@ -621,6 +668,7 @@ main (int argc, char **argv)
       ADD ("open", test_open);
       ADD ("rows", test_rows);
       ADD ("side-bar", test_side_bar);
+      ADD ("short-screen", test_short_screen);
       ADD ("all", test_all);
       ADD ("search", test_search);
       ADD ("keys", test_keys);

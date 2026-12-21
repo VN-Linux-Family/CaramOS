@@ -616,23 +616,31 @@ go_home (LnWinStart *ws)
 {
   int rows = ws->settings.pin_rows, recs = ws->settings.recommended;
   g_auto (GStrv) ids = NULL;
-  GtkWidget *grid;
+  GtkWidget *grid, *scroll, *home;
 
   ws->view = VIEW_HOME;
   clear_body (ws);
-  gtk_box_pack_start (GTK_BOX (ws->body), header_new (ws, _("Pinned"), _("All"), go_all, FALSE), FALSE, FALSE, 0);
+  /* In a scrolled box, the menu's height (place): on a short screen (1024 x 600) 3 rows of pins and 3 of files are
+   * taller than the menu, which then went past the screen's edge. */
+  scroll = styled (gtk_scrolled_window_new (NULL, NULL), "caramos-ws-scroll");
+  gtk_scrolled_window_set_policy (GTK_SCROLLED_WINDOW (scroll), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
+  home = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
+  gtk_container_add (GTK_CONTAINER (scroll), home);
+  gtk_box_pack_start (GTK_BOX (ws->body), scroll, TRUE, TRUE, 0);
+  ws->scroll = scroll;
+  gtk_box_pack_start (GTK_BOX (home), header_new (ws, _("Pinned"), _("All"), go_all, FALSE), FALSE, FALSE, 0);
   ids = ln_winstart_pins (ws->model, ws->settings.pins, LN_WS_COLUMNS * rows);
   grid = styled (gtk_grid_new (), "caramos-ws-grid");
   for (guint i = 0; ids[i] != NULL; i++)
     gtk_grid_attach (GTK_GRID (grid), tile_new (ws, ln_model_lookup (ws->model, ids[i])), i % LN_WS_COLUMNS,
                      i / LN_WS_COLUMNS, 1, 1);
-  gtk_box_pack_start (GTK_BOX (ws->body), grid, FALSE, FALSE, 0);
+  gtk_box_pack_start (GTK_BOX (home), grid, FALSE, FALSE, 0);
   if (recs > 0)
     {
       GList *recent = recent_files (recs);
 
-      gtk_box_pack_start (GTK_BOX (ws->body), header_new (ws, _("Recommended"), _("More"), go_more, FALSE), FALSE,
-                          FALSE, 0);
+      gtk_box_pack_start (GTK_BOX (home), header_new (ws, _("Recommended"), _("More"), go_more, FALSE), FALSE, FALSE,
+                          0);
       if (recent != NULL)
         {
           GtkWidget *box = styled (gtk_grid_new (), "caramos-ws-recs");
@@ -641,10 +649,10 @@ go_home (LnWinStart *ws)
           for (GList *l = recent; l != NULL; l = l->next, i++)
             gtk_grid_attach (GTK_GRID (box), rec_new (ws, l->data, (LN_WS_WIDTH - 2 * LN_WS_PAD) / 2), i % 2, i / 2, 1,
                              1);
-          gtk_box_pack_start (GTK_BOX (ws->body), box, FALSE, FALSE, 0);
+          gtk_box_pack_start (GTK_BOX (home), box, FALSE, FALSE, 0);
         }
       else
-        gtk_box_pack_start (GTK_BOX (ws->body), empty_new (_("Files you open will show up here.")), FALSE, FALSE, 0);
+        gtk_box_pack_start (GTK_BOX (home), empty_new (_("Files you open will show up here.")), FALSE, FALSE, 0);
       g_list_free_full (recent, (GDestroyNotify) gtk_recent_info_unref);
     }
   gtk_widget_show_all (ws->body);
@@ -1548,8 +1556,14 @@ place (LnWinStart *ws)
   ws->full = ln_winstart_height (ws->monitor.height, ws->bar, 0);
   if (ws->settings.pin_rows != 3 || ws->settings.recommended != 6)
     {
+      /* The home's scrolled box as tall as what it shows, for this measure only: the window takes its natural
+       * height (it is not resizable), so after it the box asks for no more than the menu gives it. */
+      if (ws->scroll != NULL)
+        gtk_scrolled_window_set_propagate_natural_height (GTK_SCROLLED_WINDOW (ws->scroll), TRUE);
       gtk_widget_set_size_request (ws->card, LN_WS_WIDTH, -1);
       gtk_widget_get_preferred_height_for_width (ws->card, LN_WS_WIDTH, NULL, &natural);
+      if (ws->scroll != NULL)
+        gtk_scrolled_window_set_propagate_natural_height (GTK_SCROLLED_WINDOW (ws->scroll), FALSE);
     }
   height = ln_winstart_height (ws->monitor.height, ws->bar, natural);
   gtk_widget_set_size_request (ws->card, LN_WS_WIDTH, height);

@@ -107,6 +107,8 @@ PKG-04 và REL-01 đều là P0, nên GĐ1 chỉ xong trọn khi hai chỗ thi�
 
 Ghi thêm cho phần chạy thử ở đầu file: giờ "Published 15:30:00" ở đó là giờ của gói nguồn. 6 gói nhị phân Published lúc 16:15:27, trước lần kiểm trên VM (16:23:50). Kết quả M1 mục 4 không đổi, vì thời gian chờ Launchpad không tính.
 
+Ghi thêm ngày 21/12 (rà soát vòng 5): ở dòng TC-REL-01, `release-process.md` được viết ở #250 và sửa ở #254 (sau đó ở #266, #267); #262 chỉ thêm phần chạy thử bấm giờ vào file này. Ở mục "Còn mở", dòng "GĐ0 chưa ký" không còn đúng: biên bản GĐ0 đã merge ở PR #256 ngày 21/12. Bảng giữ nguyên như lúc ký.
+
 ### Còn mở
 
 - Những việc để lại cho GĐ2 từ GĐ0 và GĐ1 (harness, lint `$DPKG_ROOT`, `qa-golden`, các đường dẫn chưa có trong `takeover-paths.txt`) ghi ở [phase-2-notes.md](../research/phase-2-notes.md).

@@ -4,6 +4,8 @@ Written on 2026-12-20, after the final review of phases 0 and 1 (`caramos-1.7-pa
 fixes that followed it. Each item says where it comes from and why phase 2 has to look at it. None of them blocks
 phase 1; each one can make phase 2 pass a check it should fail, or fail one it should pass.
 
+Section 12 was added on 2026-12-21, after review round 5 and the owner's answers to it.
+
 ## 1. System paths that migrations write but takeover-paths.txt does not list
 
 Design 6 requires the packages to include everything the 1.6.x migrations write. Task 3 built
@@ -87,8 +89,9 @@ Source: Task 1, Task 1b and Task 2 reports.
   over it), so `caramos-branding` must not ship files in that folder: dpkg would stop on the file conflict. The
   fetched cursor goes under another name, or Mint's is kept.
 - **16 Tela-circle overlay logos are absent from both ISOs**: the overlay is copied before the hooks run, and hook
-  0100-c installs Tela afterwards, so machines show Tela's own icons for these names. Phase 2 decides whether
-  `caramos-branding` ships them (which would change what users see) or drops them.
+  0100-c installs Tela afterwards, so machines show Tela's own icons for these names. Decided (owner, 21/12): dropped.
+  `caramos-branding` does not ship them, so users see no change; phase 2 removes them from the overlay with the rest
+  of it.
 - **Two overlay logos are owned by caramos-ota** (listed in file-owners.md): they stay in caramos-ota (design 4.1.4)
   or move with a `Replaces`/`Breaks` pair.
 - **The Cinnamenu 3.2 folder on old machines.** Migration 20260803120000 patches `Cinnamenu@json/3.2/applet.js`,
@@ -114,8 +117,11 @@ Source: Task 6 report.
 Source: Task 9 report and review.
 
 - **`Packages.gz` comes over plain http and `InRelease` is not checked.** The text is only parsed and each .deb is
-  checked against the SHA256 in it, but a tampered `Packages.gz` could name another file. Checking `InRelease`
-  needs Mint's archive key in the repository, which is a decision for the owner.
+  checked against the SHA256 in it, but a tampered `Packages.gz` could name another file. Decided (owner, 21/12):
+  Mint's archive public key goes into the repository, and the check verifies `InRelease` with it, then `Packages.gz`
+  against the hash in `InRelease`. Phase 2 task: compare the key's fingerprint with the one Mint publishes before
+  committing it. A bad signature must never read as "every change applies"; whether it fails the run or opens the
+  issue is phase 2's choice. TC-CIN-01 says so.
 - **tray-hover can drift from `restore()`** when a tray has both Cinnamon's native full-height line and the anchors
   the hover patch looks for. The check then applies the hover patch (it falls back to the native line only when the
   patch does not apply), while `restore_taskbar()` skips the patch as soon as the native line is there and the
@@ -132,16 +138,18 @@ Source: Task 11 report and review.
 
 - **1.6.x, step 6:** the Launchpad-like build by hand runs on `git archive HEAD`, before step 7's `RELEASE_HISTORY`
   edit is committed, so it builds a tree without that edit. Commit step 7 first, or build after it.
-- **1.7.x, step 10** bundles the ordered uploads and the wait for Launchpad into one step. The step count in the doc
-  depends on the GĐ4a script that does this; until then it is several manual actions.
+- **1.7.x, step 10** bundles the ordered uploads and the wait for Launchpad into one step. Settled in review round 5:
+  "Cách đếm bước" now says a wait between the commands of one step belongs to that step, on both lists, so the count
+  does not depend on the GĐ4a script; that script only turns the step into one command.
 - **Automating `RELEASE_HISTORY` is phase 2's** (owner decision 2026-12-21; design section 6, phase 2 item 5): the
   entry is generated from the changelog, so 1.7.x step 4 goes and the 1.7.x list drops to 14 steps against 1.6.x's 15
   (M1 item 2, REL-01 of [phase-1.md](../qa-runs/phase-1.md)).
 - No caramos-ota test-PPA upload: done 21/12 (this PR), `make -C packages/caramos-ota upload-test N=<n>` uploads
   only to `ppa:vietnamlinuxfamily/caram-os-test`. The owner still has to create that PPA; until then the command
   refuses before signing.
-- The other design gaps of Task 11 (ISO last vs TC-REL-04, no VM check after the main PPA upload) still wait for the
-  owner's decision.
+- The other design gaps of Task 11, settled on 21/12: no VM check after the main PPA upload (owner decision, design
+  section 8), and design 4.9 now tags before the main PPA upload, as release-process.md and TC-REL-04 do (review
+  round 5).
 
 ## 9. Version order against a real caramos-ota 1.6.x (TC-PKG-04)
 
@@ -153,7 +161,8 @@ caramos-ota's real changelog, is skipped because caramos-ota has no 1.6.x yet (`
 [qa-runs/phase-1.md](../qa-runs/phase-1.md).
 
 **Who:** whoever opens the first PR that merges `main` into `caramos-1.7-packages` after caramos-ota 1.6.0 is on
-`main`. In that PR's `desktop-scripts` log, `test_above_caramos_ota_1_6` must read `ok`, not `skipped`; record the
+`main`: under the merge schedule of 21/12 (section 12), the person running phase 2, in the merge that follows the
+1.6.0 release. In that PR's `desktop-scripts` log, `test_above_caramos_ota_1_6` must read `ok`, not `skipped`; record the
 run in `qa-runs/` and change PKG-04 to "đạt". This must be done before phase 2 is signed: phase 2 requires every P0
 of PKG.
 
@@ -243,3 +252,72 @@ with the task or review it comes from.
   being uploaded (CIN daily review).
 - `cinnamon-patches.yml`: small shell and checkout nits (a `| head` that can end its writer with SIGPIPE,
   `persist-credentials` left at its default) (CIN daily review).
+
+## 12. Review round 5 (21/12): what phase 2 has to do
+
+Source: `reviews/2026-12-21-duyet-vong-5.md` and the owner's answers of 21/12 (design section 8).
+
+**Other packages' conffiles and `/etc/default/grub` (B5, owner decision).** Design 4.1.1 has the table. For phase 2:
+- `caramos-branding` ships a lightdm-gtk-greeter drop-in, `99_zz-caramos.conf`, which sorts after `99_linuxmint.conf`
+  (`99_caramos.conf` would sort before it).
+- `caramos-branding` also ships `/etc/default/grub.d/60_caramos.cfg`, which sorts after `50_linuxmint.cfg`.
+- `caramos-settings-common` ships a `zram-generator.conf.d/` drop-in with migration v1_0_3's values and depends on
+  systemd-zram-generator. The postinst of each puts the original back when the file's checksum is a known CaramOS
+  version (adoption tables of design 4.5); a user's edit stays and is logged.
+- `/etc/skel/.bashrc` and `.profile`: hook 0100's `sed` of `mint` changes nothing on noble's bash 5.2.21-2ubuntu4
+  (checked 21/12 on a noble system: no word `mint`, md5 equal to dpkg's record), so no drop-in. ID-05 confirms on the
+  1.x VMs; a mismatch there means a drop-in after all.
+- **Open point:** where the pristine `/etc/default/grub` comes from. grub-pc's postinst builds it from
+  `/usr/share/grub/default/grub` through ucf; whether that template, or a reference copy per Mint release, gives
+  exactly the md5 ucf recorded in `/var/lib/ucf/hashfile` on 1.x machines is not checked. Check it on the 1.5.4 ISOs
+  before writing the postinst; until then the rule is only "md5 equals ucf's record" (ID-05).
+- Re-run Task 3's table (`tools/qa/file_owners.py`) after the change, and extend ID-05, MS-18 and BOOT-05.
+- Proposal for the phase 2 plan: ID-05 and BOOT-05 test the ucf path of `/etc/default/grub` only on VMs, in phase 4b.
+  Add an MS harness case in phase 2 with a fake `/var/lib/ucf/hashfile`: a known CaramOS `/etc/default/grub` gets
+  Mint's content back and its md5 then equals the hashfile's; an unknown one stays, with a log line.
+
+**Merging `main` (B9, owner decision).** After every release on `main` and before every phase sign-off, by whoever
+runs the phase; first done on 21/12 (PR #276, main `621ac04`), which also added `tools/qa/tests/test_inventory_migrations.py`.
+Each merge also adds the new migrations to `takeover-paths.txt`, which no check covers yet. Phase 2's sign-off waits
+for 1.6.0 (section 9).
+
+**Newer-version alerts for the rebuilt packages (B10, owner decision: no APT pin).** Have one: fcitx5
+(`fcitx5-ubuntu.yml`, against Ubuntu noble). Watch their own upstream only: Veyon (`veyon-upstream.yml`), captdriver
+(`captdriver-upstream.yml`). None: opensc (`0.25.0~rc1-1ubuntu0.2` + CaramOS patches) and xfdesktop4
+(`4.18.1-1build3+caramos1`), both rebuilt on an Ubuntu version, so an Ubuntu update replaces them without a word.
+Not checked: whether noble or Mint carries fastfetch, Veyon, captdriver or xfce4-docklike-plugin at a version above
+the PPA's. Phase 2 adds the missing alerts, like `fcitx5-ubuntu.yml`. The criterion depends on the source (review round
+5): Ubuntu's archive and the PPA are both at priority 500, so for an Ubuntu package the alert is "a newer version";
+Mint's `official-package-repositories.pref` pins `o=linuxmint,c=upstream` at 700, so for that component the alert is
+"Mint's repository has the package at all", whatever its version (distro-research.md 1.1.1, 2.5).
+
+**caramos-ota test builds (B1, owner decision).** Done before phase 2 (PRs #275, #277; section 8). Left: the owner
+creates `ppa:vietnamlinuxfamily/caram-os-test` before the first caramos-ota test build, and TC-PKG-13 names the two
+CI tests that guard it.
+
+**Numbers of builds from the branch (B2, review round 5).** Design 4.8 and qa.md 2.7: every build from the branch
+(ISO, CI, VM) stamps `<base>~test<N>-0caramos1` on caramos-ota and `caramos-desktop` in a copy, never committed;
+the ISO uses the same N as its upload; CI and piuparts install from a local repository with the caramos-ota just
+built. Phase 2 task, before the floor `caramos-ota (>= 1.7.0~)` goes in: `scripts/ota_bootstrap.sh` and the CI jobs
+(`desktop-scripts`, piuparts of TC-MS-17, the ISO build) stamp the number. A build with no
+upload (a pull request's CI run, a local ISO) uses N=0, `~test0` (settled, review round 5, controller): `upload-test`
+refuses N=0, so such a number can never be uploaded, and it sorts below every uploaded test build.
+
+**caramos-branding and the identity writer (B4, review round 5).** Design 4.1.1: the writer has two modes (no
+diversions: write through the symlink as today, never replace it; diversions: `/etc/caramos/identity/*` by temporary
+file + rename), and `caramos-branding`'s postinst runs it, so the package gets `Depends: caramos-ota (>= 1.7.0~)`
+with H_seed (TC-PKG-06). TC-OTA-11 now also expects `os-release`, `lsb-release` and `issue` at 1.7.0 and
+`/etc/os-release` still a symlink.
+
+**Rollout answers (B3, review round 5; phase 4a).** Design 4.1.3: a network error, an HTTP status other than 200, or
+a body that cannot be read or has the wrong form is "no usable answer" (the wait rule); only an error in the
+machine-side part of the gate lets caramos-ota's self-update through. TC-ROL-11 and TC-ROL-16.
+
+**Rollout rows (B7, owner decision; phase 4a).** Design 4.10: a release without a row is at 100%; the upload
+command creates the 5% row of a handover release before it uploads and stops if it cannot (TC-ROL-17, TC-ROL-18).
+**Open point:** how the upload command signs in to `/quan-tri` to create the row (today `/quan-tri` is a page for a
+person with a credentials file), and where that credential lives on the release machine. Decide it with the landing
+side of phase 4a (design 4.10); it must never be committed.
+The command knows the handover release by the constant `HANDOVER_RELEASE` in the handover migration, and the
+handover step always checks that release's row, also inside a later hotfix that has no row (design 4.1.3, 4.5;
+TC-HO-30; review round 5).

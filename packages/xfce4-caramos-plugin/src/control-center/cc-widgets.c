@@ -550,6 +550,8 @@ cc_tile_set_badge (GtkWidget *widget, gboolean badge)
       g_free (tooltip);
       g_signal_connect (tile->toggle, "clicked", G_CALLBACK (tile_toggle_clicked), tile);
       g_object_set_data_full (G_OBJECT (widget), "cc-tile-toggle", tile->toggle, g_object_unref);
+      /* A tile already switched off (cc_tile_set_enabled) stays off: the badge switches it too. */
+      gtk_widget_set_sensitive (tile->toggle, gtk_widget_get_sensitive (tile->main));
     }
   g_object_ref (tile->slot);
   gtk_container_remove (GTK_CONTAINER (gtk_widget_get_parent (tile->slot)), tile->slot);

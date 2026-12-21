@@ -49,9 +49,11 @@ jobs:
           df -h /
 
       - name: Install build tools
+        # strace: the caramos-ota tests that run while build.sh builds its .deb (sudo -E keeps CI=true) trace
+        # caramos-package-helper, and fail in CI without strace.
         run: |
           sudo apt-get update
-          sudo apt-get install -y squashfs-tools xorriso rsync wget isolinux syslinux-utils build-essential debhelper gettext
+          sudo apt-get install -y squashfs-tools xorriso rsync wget isolinux syslinux-utils build-essential debhelper gettext strace
 
       - name: Cache Mint ISO
         uses: actions/cache@v5

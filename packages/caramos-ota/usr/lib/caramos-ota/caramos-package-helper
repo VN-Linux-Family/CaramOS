@@ -1,0 +1,63 @@
+#!/usr/bin/python3 -IB
+"""What the maintainer scripts of CaramOS's packages ask of caramos-ota (design 4.1.2).
+
+  caramos-package-helper seed [--root DIR] [--by PACKAGE]
+      Seed the migration ledger of a system built from packages, then write /etc/caramos-release
+      (caramos_ota_update.seed). caramos-settings-common's postinst runs it.
+
+DIR defaults to $DPKG_ROOT, or /. The helper writes nothing but those files under DIR: no log (its output goes to the
+terminal of the dpkg run, and to /var/log/apt/term.log under apt), no apt. -I: no user site, PYTHONPATH or current
+folder on sys.path; -B: no __pycache__, so a fake root or a purge finds nothing extra. It imports the caramos-ota next
+to it (../python3/dist-packages), so inside a fake root it runs the copy under that root.
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "python3/dist-packages"))
+
+DEFAULT_BY = "caramos-settings-common"
+
+
+def seed(root: Path, by: str) -> int:
+    from caramos_ota.logging_utils import now_iso
+    from caramos_ota.release_metadata import PRODUCT_VERSION
+    from caramos_ota_update.registry import discover_migrations
+    from caramos_ota_update.seed import LEDGER_EXISTS, RESUMED, SEEDED, seed_ledger
+
+    descriptors = discover_migrations()
+    result = seed_ledger(root=root, product_version=PRODUCT_VERSION, descriptors=descriptors, by=by, now=now_iso())
+    if result == SEEDED:
+        count = sum(1 for item in descriptors if not item.legacy)
+        print(f"seed: seeded {count} migrations at {PRODUCT_VERSION}")
+    elif result == RESUMED:
+        print("seed: resumed, release file written")
+    elif result == LEDGER_EXISTS:
+        print("seed: ledger exists, nothing to do")
+    else:
+        print("seed: /etc/caramos-release exists without a ledger, nothing to do")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="caramos-package-helper")
+    commands = parser.add_subparsers(dest="command", required=True)
+    seed_parser = commands.add_parser("seed", help="seed the migration ledger of a system built from packages")
+    seed_parser.add_argument("--root", help="the system's root (default: $DPKG_ROOT, or /)")
+    seed_parser.add_argument("--by", default=DEFAULT_BY, help=f"the package that seeds (default: {DEFAULT_BY})")
+    args = parser.parse_args(argv)
+
+    root = Path(args.root or os.environ.get("DPKG_ROOT") or "/")
+    try:
+        return seed(root, args.by)
+    except (OSError, RuntimeError, ValueError) as exc:
+        print(f"caramos-package-helper: {args.command}: {exc}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

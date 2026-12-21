@@ -3,6 +3,7 @@ dpkg call and its parser, and the list of what a purge leaves (qa.md 3.2, TC-MS-
 
 from __future__ import annotations
 
+import ast
 import os
 import shutil
 import subprocess
@@ -14,6 +15,27 @@ from unittest import mock
 import harness
 from harness import NEEDRESTART_HOOK, FakeRoot, dpkg_hook_commands, hook_processes, written_paths
 
+# caramos-ota's test of caramos-package-helper runs it under strace with a copy of this harness's write list and parser
+# (the Launchpad-like build of caramos-ota sees only packages/caramos-ota).
+PACKAGE_HELPER_TEST = Path(__file__).resolve().parents[2] / "caramos-ota/tests/test_package_helper.py"
+COPIED_TO_PACKAGE_HELPER_TEST = (
+    "TRACED",
+    "TRACED_CALLS",
+    "PROCESS_CALLS",
+    "FORK_CALLS",
+    "CHDIR_CALLS",
+    "UNFINISHED",
+    "SUCCESS_RE",
+    "LINE_RE",
+    "RESULT_RE",
+    "ARGUMENT_RE",
+    "OPEN_WRITE_FLAGS",
+    "NEW_NAME_ONLY",
+    "parse_line",
+    "fork_parents",
+    "call_paths",
+    "written_paths",
+)
 ALLOWED_ENV = frozenset(("PATH", "LANG", "LC_ALL", "TMPDIR", "HOME"))
 HOST_SESSION = {
     "DISPLAY": ":0",
@@ -424,6 +446,39 @@ class DpkgHookCommandsTests(unittest.TestCase):
                 dpkg_hook_commands(home, config),
                 frozenset((NEEDRESTART_HOOK, "echo before", "echo after", "cat")),
             )
+
+
+def top_level(path: Path) -> dict[str, str]:
+    """Every top-level assignment and function of a module, by name, as ast.dump gives it."""
+    found: dict[str, str] = {}
+    for node in ast.parse(path.read_text(encoding="utf-8")).body:
+        if isinstance(node, ast.FunctionDef):
+            found[node.name] = ast.dump(node)
+        elif isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
+            found[node.targets[0].id] = ast.dump(node)
+    return found
+
+
+class PackageHelperCopyTests(unittest.TestCase):
+    """caramos-ota's test_package_helper.py traces with the same calls and parser as this harness."""
+
+    def test_traced_lists_are_equal(self) -> None:
+        copy = ast.literal_eval(
+            next(
+                node.value
+                for node in ast.parse(PACKAGE_HELPER_TEST.read_text(encoding="utf-8")).body
+                if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", None) == "TRACED"
+            )
+        )
+        self.assertEqual(harness.TRACED, copy)
+
+    def test_parser_is_equal(self) -> None:
+        ours = top_level(Path(harness.__file__))
+        theirs = top_level(PACKAGE_HELPER_TEST)
+        for name in COPIED_TO_PACKAGE_HELPER_TEST:
+            with self.subTest(name=name):
+                self.assertIn(name, theirs)
+                self.assertEqual(ours[name], theirs[name])
 
 
 if __name__ == "__main__":

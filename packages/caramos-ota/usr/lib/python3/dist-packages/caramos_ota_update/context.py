@@ -12,7 +12,7 @@ from typing import Sequence
 from caramos_ota.constants import APT_NONINTERACTIVE_OPTIONS, NONINTERACTIVE_ENV
 from caramos_ota.logging_utils import log_info
 
-from .version_metadata import validate_version, version_metadata_files, write_version_metadata
+from .version_metadata import ubuntu_codename, validate_version, version_metadata_files, write_version_metadata
 
 _PACKAGE_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9+.-]+$")
 _SERVICE_NAME_RE = re.compile(r"^[A-Za-z0-9_.@:-]+$")
@@ -183,7 +183,7 @@ class MigrationContext:
             "NAME": "CaramOS",
             "VERSION": version,
             "CHANNEL": "stable",
-            "UBUNTU_CODENAME": "noble",
+            "UBUNTU_CODENAME": ubuntu_codename(),
         }
 
     def _validate_packages(self, packages: Sequence[str]) -> list[str]:

@@ -504,6 +504,18 @@ test_recommended (Fixture *f, gconstpointer data)
   gtk_button_clicked (GTK_BUTTON (ln_winstart_get_recs (f->ws)->pdata[0]));
   g_assert_cmpstr (f->uri, ==, uri);
   g_assert_false (ln_winstart_is_open (f->ws));
+  /* Enter on a file under "More" without the slide: closing destroys the row at once, the file still opens (its URI
+   * was the row's; check-asan saw it read after it was freed). */
+  g_clear_pointer (&f->uri, g_free);
+  g_object_set (gtk_settings_get_default (), "gtk-enable-animations", FALSE, NULL);
+  open_it (f);
+  gtk_button_clicked (GTK_BUTTON (ln_winstart_get_header_button (f->ws, 1)));
+  ln_winstart_key (f->ws, GDK_KEY_Down, 0);
+  g_assert_cmpint (ln_winstart_get_selected (f->ws), ==, 0);
+  ln_winstart_key (f->ws, GDK_KEY_Return, 0);
+  g_assert_false (ln_winstart_is_open (f->ws));
+  g_assert_cmpstr (f->uri, ==, uri);
+  g_object_set (gtk_settings_get_default (), "gtk-enable-animations", TRUE, NULL);
   forget_files ();
   g_remove (path);
 }

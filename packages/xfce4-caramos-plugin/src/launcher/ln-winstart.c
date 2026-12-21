@@ -368,10 +368,12 @@ run (LnWinStart *ws, const char *const *argv)
 }
 
 static void
-open_uri (LnWinStart *ws, const char *uri)
+open_uri (LnWinStart *ws, const char *row_uri)
 {
   g_autoptr (GError) error = NULL;
   g_autoptr (GdkAppLaunchContext) context = NULL;
+  /* The row's: closing without the slide (no animations, no compositor) destroys the row, and its URI with it. */
+  g_autofree char *uri = g_strdup (row_uri);
 
   ln_winstart_hide (ws);
   if (ws->uri_hook != NULL && ws->uri_hook (uri, ws->uri_hook_data))

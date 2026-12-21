@@ -7,7 +7,7 @@
 # with src/appname/ (the app name of the top bar; its plugin entry point is src/caramos-appname.c), test-workspaces with
 # src/workspaces/ (its entry point is src/caramos-workspaces.c), test-feedback with src/feedback/ (its entry point is
 # src/caramos-feedback.c), test-hotcorner with src/hotcorner/ (its program is src/caramos-hot-corner.c).
-C_TESTS := lunar text look status copied-files widgets backends-dbus backends-system backends-media backends-hardware plugin \
+C_TESTS := lunar text look status copied-files widgets tooltips backends-dbus backends-system backends-media backends-hardware plugin \
   plugin-xfconf
 LN_TESTS := model settings window follow pad appcenter winstart files spin
 AN_TESTS := appname workspaces feedback hotcorner

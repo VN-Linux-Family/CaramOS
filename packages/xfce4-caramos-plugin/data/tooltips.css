@@ -1,0 +1,34 @@
+/* The tooltips of the Xfce panel, as Cinnamon draws its panel's (#Tooltip of its theme): a dark box with 2 px corners,
+ * 5 px by 12 px of padding, ordinary weight. Read by cc-tooltips.c at the application priority, above the GTK theme.
+ * It applies to every tooltip of the panel's process (every plugin runs in it) and to none of another program:
+ * on purpose, these selectors do not start with .caramos-cc (tests/test-css-scope.py checks the other files).
+ * The colours come from CaramOS Looks (@caramos_tooltip_bg, @caramos_tooltip_fg; see cc-tooltips.h). */
+tooltip,
+tooltip.background,
+tooltip.background.csd {
+  border-radius: 2px;
+  box-shadow: none;
+  border: none;
+  padding: 0;
+  background-color: @caramos_tooltip_bg;
+  color: @caramos_tooltip_fg;
+}
+
+tooltip decoration,
+tooltip.csd decoration {
+  border-radius: 2px;
+  box-shadow: none;
+  background-color: transparent;
+}
+
+/* GtkTooltipWindow keeps 6 px around its box; the GTK themes take it back the same way. */
+tooltip > box {
+  margin: -6px;
+  min-height: 0;
+  padding: 5px 12px;
+}
+
+tooltip label {
+  color: @caramos_tooltip_fg;
+  font-weight: normal;
+}

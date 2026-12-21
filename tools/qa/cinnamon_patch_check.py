@@ -7,11 +7,20 @@ longer in Mint's new file is skipped silently on users' machines. This check dow
 and nemo-data of a Mint dist, unpacks them and runs every change on their files, in the order
 cinnamon_patches.restore() runs them, so CI shows such a change before users do.
 
+The packages are only taken from a signed index. The dist's Release is checked against its detached Release.gpg with
+gpgv and Mint's repository key committed in keys/linuxmint-archive.gpg (keys/README.md says how that key was checked;
+Mint publishes no InRelease), each Packages.gz against the SHA256 and size in Release, and each .deb against the
+SHA256 in Packages.
+
     PYTHONPATH=packages/caramos-ota/usr/lib/python3/dist-packages \\
         python3 tools/qa/cinnamon_patch_check.py [--mirror http://packages.linuxmint.com] [--dist zena]
 
-It prints "<n> changes apply to cinnamon-common <v>, nemo-data <v>" and exits 0, or one line "<name>: <path>" per
-change that does not apply and exits 1. It exits 2 when the packages cannot be fetched.
+It prints "Release signed by <fingerprint>", then "<n> changes apply to cinnamon-common <v>, nemo-data <v>" and exits
+0, or one line "<name>: <path>" per change that does not apply and exits 1. It exits 2, with one "error: ..." line,
+when the packages cannot be fetched or are not the signed ones: a failed or broken download (each download is tried
+twice), a bad or missing signature, or one by a revoked or expired key ("Release: bad signature (signer <key id>:
+<gpgv status>)", "Release: no signature"), or a hash that differs. Exit 2 turns the daily run red without opening an
+issue; exit 1 opens one.
 
 In phase 2 of 1.7.0 the changes move into the caramos-settings-cinnamon package as patch files (design 4.4), and
 this check switches to them.
@@ -22,12 +31,15 @@ from __future__ import annotations
 import argparse
 import gzip
 import hashlib
+import http.client
 import importlib
+import os
 import subprocess
 import sys
 import tempfile
 import time
 import urllib.request
+import zlib
 from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType
@@ -41,6 +53,19 @@ USER_AGENT = "cinnamon-patch-check/1"
 TIMEOUT = 60
 # A failed download is tried once more after this pause (seconds): the mirror sometimes drops a connection.
 RETRY_PAUSE = 5
+MINT_KEYRING = Path(__file__).parent / "keys/linuxmint-archive.gpg"
+# What a broken download raises: a network error, a connection closed early (IncompleteRead), a truncated or corrupt
+# gzip stream. Each exits 2 like a failed download, never 1 (an issue claiming a change no longer applies).
+BROKEN_DOWNLOAD = (OSError, EOFError, zlib.error, http.client.HTTPException)
+
+
+# gpgv status lines that make a signature worthless, as apt's gpgv method counts them. EXPKEYSIG and REVKEYSIG come
+# with VALIDSIG and exit 0, so a VALIDSIG alone is not enough.
+REFUSED_STATUS = ("BADSIG", "ERRSIG", "EXPSIG", "EXPKEYSIG", "REVKEYSIG", "NO_PUBKEY")
+
+
+class ReleaseError(Exception):
+    """The dist's Release is not signed by the keyring, or a Packages.gz is not the one Release lists."""
 
 
 class Change(NamedTuple):
@@ -218,7 +243,7 @@ def _fetch(url: str) -> bytes:
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     try:
         return _read(request)
-    except OSError:  # URLError, a timeout, a dropped connection: one more try, then the error goes up
+    except BROKEN_DOWNLOAD:  # URLError, a timeout, a dropped connection, IncompleteRead: one more try, then it goes up
         time.sleep(RETRY_PAUSE)
         return _read(request)
 
@@ -228,30 +253,104 @@ def _read(request: urllib.request.Request) -> bytes:
         return response.read()
 
 
-def _packages_files(mirror: str, dist: str) -> dict[str, str]:
-    # Packages.gz comes over plain http and its InRelease signature is not checked: out of scope for this check.
-    # The text is only parsed here, in memory, and never run.
-    return {
-        component: gzip.decompress(_fetch(f"{mirror}/dists/{dist}/{component}/binary-amd64/Packages.gz")).decode(
-            "utf-8"
+def gpgv(release: bytes, signature: bytes, keyring: Path) -> str:
+    """The fingerprint of the key in keyring that signed release (signature: its detached Release.gpg).
+
+    It passes only when gpgv exits 0 with GOODSIG and VALIDSIG and none of REFUSED_STATUS: gpgv also exits 0, with
+    VALIDSIG, for a key that is revoked or expired. Otherwise it raises ReleaseError naming each refused status and
+    its key id, or "no signature". gpgv reads only keyring: it runs in an empty GNUPGHOME of its own."""
+
+    with tempfile.TemporaryDirectory(prefix="gpgv-") as home:
+        signed, detached = Path(home, "Release"), Path(home, "Release.gpg")
+        signed.write_bytes(release)
+        detached.write_bytes(signature)
+        result = subprocess.run(
+            ["gpgv", "--status-fd", "1", "--keyring", str(keyring.resolve()), str(detached), str(signed)],
+            env=dict(os.environ, GNUPGHOME=home, LC_ALL="C"),
+            capture_output=True,
+            text=True,
+            check=False,
         )
-        for component in COMPONENTS
-    }
+    status = [line.split()[1:] for line in result.stdout.splitlines() if line.startswith("[GNUPG:] ")]
+    status = [fields for fields in status if fields]
+    refused: dict[str, list[str]] = {}  # key id -> the refused statuses gpgv gave for it
+    for fields in status:
+        if fields[0] in REFUSED_STATUS:
+            refused.setdefault(fields[1] if len(fields) > 1 else "?", []).append(fields[0])
+    if refused:
+        signers = "; ".join(f"{key}: {', '.join(dict.fromkeys(names))}" for key, names in refused.items())
+        raise ReleaseError(f"Release: bad signature (signer {signers})")
+    valid = [fields[1] for fields in status if fields[0] == "VALIDSIG" and len(fields) > 1]
+    if result.returncode == 0 and valid and any(fields[0] == "GOODSIG" for fields in status):
+        return valid[0]
+    raise ReleaseError("Release: no signature")
 
 
-def _unpack(mirror: str, stanza: dict[str, str], download: Path, root: Path) -> None:
+def release_hashes(
+    release: bytes, signature: bytes, keyring: Path, verify: Callable[[bytes, bytes, Path], str] = gpgv
+) -> tuple[str, dict[str, tuple[str, int]]]:
+    """(signer's fingerprint, path -> (sha256, size) of Release's SHA256 field), once verify() accepts release."""
+
+    signer = verify(release, signature, keyring)
+    hashes: dict[str, tuple[str, int]] = {}
+    in_sha256 = False
+    for line in release.decode("utf-8").splitlines():
+        if not line[:1].isspace():
+            in_sha256 = line.rstrip() == "SHA256:"
+            continue
+        fields = line.split()
+        if in_sha256 and len(fields) == 3 and fields[1].isdigit():
+            hashes[fields[2]] = (fields[0].lower(), int(fields[1]))
+    if not hashes:
+        raise ReleaseError("Release: no SHA256 field")
+    return signer, hashes
+
+
+def _packages_files(
+    mirror: str,
+    dist: str,
+    fetch: Callable[[str], bytes] = _fetch,
+    keyring: Path = MINT_KEYRING,
+    verify: Callable[[bytes, bytes, Path], str] = gpgv,
+) -> tuple[str, dict[str, str]]:
+    """(Release's signer, component -> text of its binary-amd64 Packages), each Packages.gz checked against the
+    signed Release. The text is only parsed afterwards, in memory, and never run."""
+
+    base = f"{mirror}/dists/{dist}"
+    signer, hashes = release_hashes(fetch(f"{base}/Release"), fetch(f"{base}/Release.gpg"), keyring, verify)
+    texts = {}
+    for component in COMPONENTS:
+        path = f"{component}/binary-amd64/Packages.gz"
+        if path not in hashes:
+            raise ReleaseError(f"{path}: not in Release")
+        data = fetch(f"{base}/{path}")
+        digest = hashlib.sha256(data).hexdigest()
+        if (digest, len(data)) != hashes[path]:
+            raise ReleaseError(f"{path}: SHA256 {digest} ({len(data)} bytes) is not the one in Release")
+        texts[component] = gzip.decompress(data).decode("utf-8")
+    return signer, texts
+
+
+def _unpack(
+    mirror: str, stanza: dict[str, str], download: Path, root: Path, fetch: Callable[[str], bytes] = _fetch
+) -> None:
     """Download the package into the empty directory download, check it against its stanza's SHA256 and unpack
     it into the empty directory root. Only text files are read from it afterwards."""
 
     deb = download / "package.deb"
-    deb.write_bytes(_fetch(f"{mirror}/{stanza['Filename']}"))
+    deb.write_bytes(fetch(f"{mirror}/{stanza['Filename']}"))
     digest = hashlib.sha256(deb.read_bytes()).hexdigest()
     if digest != stanza.get("SHA256", "").lower():
         raise ValueError(f"{stanza['Filename']}: SHA256 {digest} is not the one in Packages")
     subprocess.run(["dpkg-deb", "-x", str(deb), str(root)], check=True)
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(
+    argv: list[str] | None = None,
+    fetch: Callable[[str], bytes] = _fetch,
+    keyring: Path = MINT_KEYRING,
+    verify: Callable[[bytes, bytes, Path], str] = gpgv,
+) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--mirror", default="http://packages.linuxmint.com")
     parser.add_argument("--dist", default="zena")
@@ -260,17 +359,19 @@ def main(argv: list[str] | None = None) -> int:
 
     with tempfile.TemporaryDirectory(prefix="cinnamon-patch-check-") as temp:
         try:
-            packages_files = _packages_files(mirror, args.dist)
+            signer, packages_files = _packages_files(mirror, args.dist, fetch, keyring, verify)
             stanzas = {package: _latest_stanza(packages_files, package) for package in PACKAGES}
             roots = {}
             for package, stanza in stanzas.items():
                 download = Path(tempfile.mkdtemp(prefix="download-", dir=temp))
                 roots[package] = Path(tempfile.mkdtemp(prefix="root-", dir=temp))
-                _unpack(mirror, stanza, download, roots[package])
-        except (OSError, LookupError, ValueError, subprocess.CalledProcessError) as exc:
-            print(f"error: {exc}", file=sys.stderr)
+                _unpack(mirror, stanza, download, roots[package], fetch)
+        except (*BROKEN_DOWNLOAD, ReleaseError, LookupError, ValueError, subprocess.CalledProcessError) as exc:
+            print(f"error: {str(exc) or type(exc).__name__}", file=sys.stderr)
             return 2
         failures = check(roots)
+
+    print(f"Release signed by {signer}")
 
     versions = ", ".join(f"{package} {stanza['Version']}" for package, stanza in stanzas.items())
     if failures:

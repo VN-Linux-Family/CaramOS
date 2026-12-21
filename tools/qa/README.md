@@ -215,9 +215,19 @@ PYTHONPATH=packages/caramos-ota/usr/lib/python3/dist-packages \
     python3 tools/qa/cinnamon_patch_check.py [--mirror http://packages.linuxmint.com] [--dist zena]
 ```
 
-Exit 0 when every change applies, 1 with one `<name>: <path>` line per change that does not, 2 when the packages
-cannot be fetched (each download is tried twice). Its list of changes, `CHANGES`, is written by hand; a test checks
-that it names the migrations `restore()` runs, in the same order.
+It reads only signed data. The dist's `Release` is checked against its detached `Release.gpg` with `gpgv` and Mint's
+repository key committed in `keys/linuxmint-archive.gpg` (Mint publishes no `InRelease`; `keys/README.md` gives the
+key's fingerprint and how it was checked), each `Packages.gz` against the SHA256 and size in `Release`, and each `.deb`
+against the SHA256 in `Packages`. A good run prints `Release signed by <fingerprint>` first.
+
+Exit 0 when every change applies, 1 with one `<name>: <path>` line per change that does not, 2 with one `error: ...`
+line when the packages cannot be fetched or are not the signed ones: a failed or broken download (a dropped
+connection, `IncompleteRead`, a truncated or corrupt gzip stream; each download is tried twice), a bad or missing
+signature, or one by a revoked or expired key (`Release: bad signature (signer <key id>: <gpgv status>)`,
+`Release: no signature`), or a hash that differs. Exit 2 never
+opens an issue. When Mint changes its repository key, every run exits 2 naming the new key id until the new key is
+committed, by the chain in `keys/README.md`. Its list of changes, `CHANGES`, is written by hand; a test checks that it
+names the migrations `restore()` runs, in the same order.
 
 # file-owners: who owns each path in an ISO
 

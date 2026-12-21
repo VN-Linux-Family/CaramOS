@@ -45,7 +45,7 @@
         {
           "value": "vpn",
           "label": {
-            "vi": "VPN, khi đang nối",
+            "vi": "VPN, khi đang kết nối",
             "en": "VPN, while connected"
           }
         },
@@ -240,7 +240,7 @@
       "key": "notify_summary",
       "type": "switch",
       "label": {
-        "vi": "Thẻ nhỏ báo thông báo mới, ngay trên thanh",
+        "vi": "Ô nhỏ báo có thông báo mới, ngay trên thanh",
         "en": "A small card above the bar for new notifications"
       },
       "default": false

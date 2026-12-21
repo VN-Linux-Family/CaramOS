@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-""""Bạn quen dùng máy nào?": the chooser at the first login of a new account (design 7.5).
+""""Chọn giao diện quen thuộc": the chooser at the first login of a new account (design 7.5).
 
 `caramos-customize --first-run` (an autostart entry of CaramOS) shows it when ~/.config/caramos/look/first-run is
 there, no look of CaramOS Looks is in use and the computer has no look for every account (/etc/caramos/look/system.json;
@@ -29,27 +29,32 @@ from words import listing, megabytes, tr  # noqa: E402
 OPEN_MARK = engine.OPEN_MARK  # $XDG_RUNTIME_DIR/caramos-look-first-run
 # FAMILY-light.jpg and FAMILY-dark.jpg (tools/build.py), in xfce/ as the Xfce edition shows them.
 PREVIEWS = HERE / "previews" / ("xfce" if engine.desktop() == "xfce" else "")
-# The four looks of the chooser (design 7.5): the family of their presets, name, line. caramos is CaramOS's look
-# since 1.6.0; caramos-classic (engine.CLASSIC) the one before, the desktop's own settings.
+# The looks of the chooser (design 7.5): the family of their presets, name, line. caramos is CaramOS's look since
+# 1.6.0; caramos-classic (engine.CLASSIC) the one before, the desktop's own settings. Hyprland since 21/12 (owner).
 LOOKS = (
-    ("caramos", "CaramOS", tr("Kệ ở đáy, cài đặt nhanh, ngày âm lịch")),
-    ("caramos-classic", tr("CaramOS cổ điển"), tr("Ba đảo ở đáy, như CaramOS trước đây")),
-    ("win", "Windows", tr("Thanh liền ở dưới, Start ở giữa")),
-    ("mac", "macOS", tr("Thanh trên, Dock ở dưới")),
+    ("caramos", "CaramOS", tr("Thanh tác vụ nổi, có lịch âm")),
+    ("caramos-classic", tr("CaramOS cổ điển"), tr("Giao diện CaramOS trước đây")),
+    ("win", "Windows", tr("Giống Windows 11, Start ở giữa")),
+    ("mac", "macOS", tr("Giống macOS, Dock ở dưới")),
+    ("hypr", "Hyprland", tr("Tối giản, các thanh nổi tách rời")),
 )
+COLUMNS = 3  # owner 21/12: a grid, not one long row
 CLASSIC = engine.CLASSIC
+# A card is drawn as CaramOS Looks's picture tiles (customize.py, .thumb-frame): the picked one has a 2 px line in the
+# accent colour, no tint (owner 21/12: "Như trang Kiểu trong Looks"), and a check mark on its picture.
 CSS = b"""
-.first-card { padding: 8px; border-radius: 14px; border: 2px solid transparent; background: none; }
-.first-card:hover { background: alpha(currentColor, 0.05); }
-.first-card.picked { border-color: @accent_bg_color; background: alpha(@accent_bg_color, 0.08); }
+.first-card { padding: 0; background: none; box-shadow: none; border-radius: 12px; }
+.thumb-frame { border-radius: 10px; padding: 3px; border: 2px solid transparent; }
+.first-card:hover .thumb-frame { background: alpha(currentColor, 0.05); }
+.thumb-frame.picked { border-color: @accent_bg_color; }
 .pick-mark { background: @accent_bg_color; color: @accent_fg_color; border-radius: 999px; padding: 3px; }
-.first-card picture { border-radius: 8px; }
+.thumb { border-radius: 8px; }
 """
-# The window and the looks' pictures, (window width, height, picture width, height): the four looks in one row,
-# bigger on a Full HD screen or larger. The pictures are 512 x 320 (build.py).
+# The window and the looks' pictures, (window width, height, picture width, height): the looks in a grid of COLUMNS,
+# bigger on a Full HD screen or larger. The pictures are 512 x 288 (build.py), shot at 1920 x 1080.
 SIZES = (
-    ((1600, 1000), (1440, 780, 304, 190)),
-    ((0, 0), (1120, 620, 224, 140)),
+    ((1600, 1000), (1440, 900, 336, 189)),
+    ((0, 0), (1120, 680, 224, 126)),
 )
 
 
@@ -114,53 +119,61 @@ class ChooserPage(Gtk.Box):
     the owner keeps the pid file of $XDG_RUNTIME_DIR/caramos-look-first-run."""
 
     def __init__(self, on_change=None, pic_size=None):
-        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=8, valign=Gtk.Align.CENTER,
-                         margin_start=32, margin_end=32, margin_bottom=24)
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=4, valign=Gtk.Align.CENTER,
+                         margin_start=32, margin_end=32, margin_bottom=12)
         pic_width, pic_height = pic_size or chooser_size(screens())[2:]
         on, pick, picked_half = first_pick()
         half = on_screen_half(is_dark())
         self.on_screen = (on, half)
         self.want = (pick, picked_half or half)
+        self.view = "dark"  # owner 21/12: the chooser always opens on Tối and its pictures; the screen waits for a pick
         self.busy = False
         self.closing = False
         self.on_change = on_change or (lambda: None)
         self.done_cb = None
 
-        self.append(Gtk.Image(file=str(HERE / "start" / "khe-color.svg"), pixel_size=56))
+        self.append(Gtk.Image(file=str(HERE / "start" / "khe-color.svg"), pixel_size=40))
         invite = engine.invited()  # an update's invitation to the new look: the look on screen stays until a pick
-        self.append(Gtk.Label(label=tr("CaramOS có giao diện mới") if invite else tr("Bạn quen dùng máy nào?"),
-                              css_classes=["title-1"], margin_top=8))
-        self.append(Gtk.Label(label=tr("Bấm CaramOS để thử, hoặc giữ kiểu đang dùng. Lúc nào cũng đổi lại được trong "
-                                       "CaramOS Looks.") if invite else
-                              tr("Chọn một kiểu, máy đổi ngay. Lúc nào cũng đổi lại được trong CaramOS Looks."),
+        self.append(Gtk.Label(label=tr("CaramOS có giao diện mới") if invite else tr("Chọn giao diện quen thuộc"),
+                              css_classes=["title-1"], margin_top=6))
+        self.append(Gtk.Label(label=tr("Bấm vào CaramOS để dùng thử giao diện mới, hoặc giữ giao diện đang dùng. Bạn có "
+                                       "thể tùy chỉnh lại sau trong CaramOS Looks.") if invite else
+                              tr("Bấm vào một giao diện để dùng ngay. Bạn có thể tùy chỉnh lại sau trong CaramOS Looks."),
                               css_classes=["dim-label"], wrap=True, justify=Gtk.Justification.CENTER))
-        row = Gtk.Box(spacing=16, homogeneous=True, halign=Gtk.Align.CENTER, margin_top=20)
+        # A grid of COLUMNS: full rows, the last one in the middle.
+        grid = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, halign=Gtk.Align.CENTER, margin_top=12)
         self.cards = {}
-        for family, name, line in LOOKS:
-            card = Gtk.Button(css_classes=["first-card"])
+        row = None
+        for i, (family, name, line) in enumerate(LOOKS):
+            if i % COLUMNS == 0:
+                row = Gtk.Box(spacing=12, homogeneous=True, halign=Gtk.Align.CENTER, valign=Gtk.Align.START)
+                grid.append(row)
+            card = Gtk.Button(css_classes=["first-card"], valign=Gtk.Align.START)  # never taller than its frame
             card.label = f"{name}: {line}"
-            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+            card.frame = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, css_classes=["thumb-frame"])
             card.picture = Gtk.Picture(width_request=pic_width, height_request=pic_height,
-                                       content_fit=Gtk.ContentFit.COVER)
-            # The picked card has a check mark besides its border: colour is not the only sign (design 7.3).
+                                       content_fit=Gtk.ContentFit.COVER, css_classes=["thumb"])
+            # The picked card has a check mark besides its line: colour is not the only sign (design 7.3).
             card.mark = Gtk.Image(icon_name="object-select-symbolic", pixel_size=12, css_classes=["pick-mark"],
                                   halign=Gtk.Align.END, valign=Gtk.Align.START, margin_top=8, margin_end=8,
                                   can_target=False)
             over = Gtk.Overlay(child=card.picture)
             over.add_overlay(card.mark)
-            box.append(over)
-            box.append(Gtk.Label(label=name, css_classes=["heading"], margin_top=6))
-            box.append(Gtk.Label(label=line, css_classes=["dim-label", "caption"], wrap=True,
-                                 justify=Gtk.Justification.CENTER, max_width_chars=28))
-            card.set_child(box)
-            card.connect("clicked", lambda _b, f=family: self._choose(family=f))
+            # Held to the card's size: a picture asks for its file's own size (512 px) where a row has room.
+            card.frame.append(Adw.Clamp(child=over, maximum_size=pic_width, tightening_threshold=pic_width))
+            card.frame.append(Gtk.Label(label=name, css_classes=["heading"], margin_top=4))
+            # Wrapped to the picture's width (max_width_chars=1): every card as wide as its picture, in both rows.
+            card.frame.append(Gtk.Label(label=line, css_classes=["dim-label", "caption"], wrap=True,
+                                        max_width_chars=1, justify=Gtk.Justification.CENTER, margin_bottom=4))
+            card.set_child(card.frame)
+            card.connect("clicked", lambda _b, f=family: self._choose(family=f, half=self.view))
             row.append(card)
             self.cards[family] = card
-        self.append(row)
-        halves = Gtk.Box(css_classes=["linked"], halign=Gtk.Align.CENTER, margin_top=14)
+        self.append(grid)
+        halves = Gtk.Box(css_classes=["linked"], halign=Gtk.Align.CENTER, margin_top=12)
         self.light = Gtk.ToggleButton(label=tr("Sáng"), width_request=96)
         self.dark = Gtk.ToggleButton(label=tr("Tối"), width_request=96, group=self.light)
-        (self.dark if self.want[1] == "dark" else self.light).set_active(True)
+        (self.dark if self.view == "dark" else self.light).set_active(True)
         self.light.connect("toggled", self._on_half)
         halves.append(self.light)
         halves.append(self.dark)
@@ -171,7 +184,7 @@ class ChooserPage(Gtk.Box):
         status.append(self.spinner)
         status.append(self.status)
         self.append(status)
-        self.closing_note = Gtk.Label(label=tr("Cửa sổ tự đóng khi đổi xong."), css_classes=["dim-label", "caption"],
+        self.closing_note = Gtk.Label(label=tr("Cửa sổ sẽ tự đóng khi chuyển xong."), css_classes=["dim-label", "caption"],
                                       visible=False)
         self.append(self.closing_note)
         self._show()
@@ -192,18 +205,19 @@ class ChooserPage(Gtk.Box):
         return GLib.SOURCE_REMOVE
 
     def _show(self):
-        family, half = self.want
+        family = self.want[0]
         for f, card in self.cards.items():
-            (card.add_css_class if f == family else card.remove_css_class)("picked")
+            (card.frame.add_css_class if f == family else card.frame.remove_css_class)("picked")
             card.mark.set_visible(f == family)
             card.update_property([Gtk.AccessibleProperty.LABEL],
                                  [card.label + tr(" (đang chọn)") if f == family else card.label])
-            pic = PREVIEWS / f"{f}-{half}.jpg"
+            pic = PREVIEWS / f"{f}-{self.view}.jpg"
             card.picture.set_filename(str(pic) if pic.is_file() else None)
         self.on_change()
 
     def _on_half(self, button):
-        self._choose(half="light" if button.get_active() else "dark")
+        self.view = "light" if button.get_active() else "dark"
+        self._choose(half=self.view)
 
     def _choose(self, family=None, half=None):
         if self.closing:
@@ -223,8 +237,8 @@ class ChooserPage(Gtk.Box):
         name = next(n for f, n, _l in LOOKS if f == family)
         self.busy = True
         self.spinner.start()
-        self.busy_status = (tr("Đang đổi sang {name}…").format(name=name) if family.startswith("caramos") else
-                            tr("Đang đổi sang kiểu {name}…").format(name=name))
+        self.busy_status = (tr("Đang chuyển sang {name}…").format(name=name) if family.startswith("caramos") else
+                            tr("Đang chuyển sang giao diện {name}…").format(name=name))
         self.status.set_label(self.busy_status)
         self.on_change()
 
@@ -261,7 +275,7 @@ class ChooserPage(Gtk.Box):
         if done >= total:  # all there: the look is being put on the screen now (it takes a while longer)
             self.status.set_label(self.busy_status)
             return False
-        self.status.set_label(tr("Đang tải bộ biểu tượng và theme của kiểu này… {done} / {total} MB").format(
+        self.status.set_label(tr("Đang tải bộ biểu tượng và theme cho giao diện này… {done} / {total} MB").format(
             done=megabytes(done), total=megabytes(total)))
         return False
 
@@ -275,8 +289,8 @@ class ChooserPage(Gtk.Box):
             missing = engine.missing_names(engine.missing_parts()) if want[0] != CLASSIC else []
             partial = bool(missing)
             if partial:
-                text, listed = tr("Đã đổi thanh tác vụ, menu Start và nút cửa sổ. {listed} của kiểu này cần mạng để "
-                                  "tải: lúc có mạng, mở CaramOS Looks rồi bấm Áp dụng."), listing(missing)
+                text, listed = tr("Đã đổi thanh tác vụ, menu Start và nút cửa sổ. {listed} của giao diện này cần mạng "
+                                  "để tải về. Khi có mạng, bạn mở CaramOS Looks và bấm Áp dụng."), listing(missing)
                 if ". {listed}" in text:  # at the start of a sentence
                     listed = listed[:1].upper() + listed[1:]
                 self.status.set_label(text.format(listed=listed))
@@ -288,13 +302,15 @@ class ChooserPage(Gtk.Box):
             if self.closing:  # what went wrong stays on screen; the owner's buttons close it then
                 self._stop_closing()
             if code == engine.DOWNLOAD_FAILED:
-                self.status.set_label(tr("Kiểu này cần tải bộ biểu tượng và theme, mà máy chưa vào được mạng. Lúc có "
-                                         "mạng, mở CaramOS Looks để chọn lại."))
+                self.status.set_label(tr("Giao diện này cần tải bộ biểu tượng và theme, nhưng máy chưa có mạng. Khi có "
+                                         "mạng, bạn mở CaramOS Looks để chọn lại."))
             else:
                 print(err, file=sys.stderr)
-                self.status.set_label(tr("Không đổi được kiểu này. Lúc khác mở CaramOS Looks để chọn lại."))
+                self.status.set_label(tr("Chưa chuyển được sang giao diện này. Bạn có thể chọn lại sau trong "
+                                         "CaramOS Looks."))
             self.want = self.on_screen  # the cards show what is on screen again
-            (self.dark if self.want[1] == "dark" else self.light).set_active(True)
+            self.view = self.want[1]
+            (self.dark if self.view == "dark" else self.light).set_active(True)
         self._show()
         self._run()
         return False

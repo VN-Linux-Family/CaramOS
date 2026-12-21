@@ -3,11 +3,11 @@
   "slot": "taskbar",
   "id": "islands",
   "name": {
-    "vi": "Đảo CaramOS",
+    "vi": "Ba cụm CaramOS",
     "en": "CaramOS islands"
   },
   "description": {
-    "vi": "Ba cụm nổi ở đáy màn hình, như CaramOS",
+    "vi": "Ba cụm nổi ở mép dưới màn hình, như CaramOS",
     "en": "Three floating groups at the bottom of the screen, as in CaramOS"
   },
   "layout": {
@@ -225,7 +225,7 @@
       "key": "right_split",
       "type": "choice",
       "label": {
-        "vi": "Viên ở góc phải",
+        "vi": "Nền bo tròn ở góc phải",
         "en": "Pills at the right"
       },
       "default": "one",
@@ -241,14 +241,14 @@
         {
           "value": "groups",
           "label": {
-            "vi": "Mỗi nhóm một viên",
+            "vi": "Mỗi nhóm một nền",
             "en": "A pill for each group"
           }
         },
         {
           "value": "each",
           "label": {
-            "vi": "Mỗi biểu tượng một viên",
+            "vi": "Mỗi biểu tượng một nền",
             "en": "A pill for each icon"
           }
         }
@@ -273,7 +273,7 @@
         {
           "value": "top",
           "label": {
-            "vi": "Trên (thay Thanh trên)",
+            "vi": "Trên (thay cho Thanh trên)",
             "en": "Top (no top bar)"
           }
         }
@@ -292,7 +292,7 @@
       "key": "color",
       "type": "color",
       "label": {
-        "vi": "Màu đảo",
+        "vi": "Màu các cụm",
         "en": "Island colour"
       },
       "default": "auto",

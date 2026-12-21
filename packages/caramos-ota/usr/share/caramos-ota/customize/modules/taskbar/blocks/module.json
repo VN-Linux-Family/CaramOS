@@ -3,11 +3,11 @@
   "slot": "taskbar",
   "id": "blocks",
   "name": {
-    "vi": "Thanh theo khối",
+    "vi": "Thanh chia khối",
     "en": "Bar in blocks"
   },
   "description": {
-    "vi": "Start, Ứng dụng và Khay: mỗi khối chỉnh như nhau",
+    "vi": "Start, Ứng dụng và Khay là ba khối, khối nào cũng chỉnh được như nhau",
     "en": "Start, apps and tray: each block set alike"
   },
   "hidden": true,
@@ -68,7 +68,7 @@
         {
           "value": "top",
           "label": {
-            "vi": "Trên (thay Thanh trên)",
+            "vi": "Trên (thay cho Thanh trên)",
             "en": "Top (no top bar)"
           }
         },
@@ -85,7 +85,7 @@
       "key": "joined",
       "type": "switch",
       "label": {
-        "vi": "Một dải liền sau các khối",
+        "vi": "Một thanh liền phía sau các khối",
         "en": "A strip behind the blocks"
       },
       "default": false
@@ -210,7 +210,7 @@
       },
       "xfce": false,
       "xfce_why": {
-        "vi": "Xfce chưa làm được lựa chọn này cho từng khối.",
+        "vi": "Trên Xfce, lựa chọn này chưa chỉnh riêng được cho từng khối.",
         "en": "Xfce can't set this per block yet."
       }
     },
@@ -248,7 +248,7 @@
       ],
       "xfce": false,
       "xfce_why": {
-        "vi": "Xfce chưa làm được kính mờ.",
+        "vi": "Xfce chưa có kính mờ.",
         "en": "Xfce has no frosted glass yet."
       }
     },
@@ -377,7 +377,7 @@
       "block": "start",
       "xfce": false,
       "xfce_why": {
-        "vi": "Xfce chưa làm được lựa chọn này cho từng khối.",
+        "vi": "Trên Xfce, lựa chọn này chưa chỉnh riêng được cho từng khối.",
         "en": "Xfce can't set this per block yet."
       }
     },
@@ -396,7 +396,7 @@
       "block": "start",
       "xfce": false,
       "xfce_why": {
-        "vi": "Xfce chưa làm được lựa chọn này cho từng khối.",
+        "vi": "Trên Xfce, lựa chọn này chưa chỉnh riêng được cho từng khối.",
         "en": "Xfce can't set this per block yet."
       }
     },
@@ -415,7 +415,7 @@
       "block": "start",
       "xfce": false,
       "xfce_why": {
-        "vi": "Xfce chưa làm được lựa chọn này cho từng khối.",
+        "vi": "Trên Xfce, lựa chọn này chưa chỉnh riêng được cho từng khối.",
         "en": "Xfce can't set this per block yet."
       }
     },
@@ -468,7 +468,7 @@
       "block": "start",
       "xfce": false,
       "xfce_why": {
-        "vi": "Xfce chưa làm được lựa chọn này cho từng khối.",
+        "vi": "Trên Xfce, lựa chọn này chưa chỉnh riêng được cho từng khối.",
         "en": "Xfce can't set this per block yet."
       }
     },
@@ -492,7 +492,7 @@
       "block": "start",
       "xfce": false,
       "xfce_why": {
-        "vi": "Xfce chưa làm được lựa chọn này cho từng khối.",
+        "vi": "Trên Xfce, lựa chọn này chưa chỉnh riêng được cho từng khối.",
         "en": "Xfce can't set this per block yet."
       }
     },
@@ -530,7 +530,7 @@
       ],
       "xfce": false,
       "xfce_why": {
-        "vi": "Xfce chưa làm được kính mờ.",
+        "vi": "Xfce chưa có kính mờ.",
         "en": "Xfce has no frosted glass yet."
       },
       "block": "start"
@@ -697,7 +697,7 @@
       "block": "apps",
       "xfce": false,
       "xfce_why": {
-        "vi": "Xfce chưa làm được lựa chọn này cho từng khối.",
+        "vi": "Trên Xfce, lựa chọn này chưa chỉnh riêng được cho từng khối.",
         "en": "Xfce can't set this per block yet."
       }
     },
@@ -735,7 +735,7 @@
       ],
       "xfce": false,
       "xfce_why": {
-        "vi": "Xfce chưa làm được kính mờ.",
+        "vi": "Xfce chưa có kính mờ.",
         "en": "Xfce has no frosted glass yet."
       },
       "block": "apps"
@@ -1016,7 +1016,7 @@
       "block": "tray",
       "xfce": false,
       "xfce_why": {
-        "vi": "Xfce chưa làm được lựa chọn này cho từng khối.",
+        "vi": "Trên Xfce, lựa chọn này chưa chỉnh riêng được cho từng khối.",
         "en": "Xfce can't set this per block yet."
       }
     },
@@ -1035,7 +1035,7 @@
       "block": "tray",
       "xfce": false,
       "xfce_why": {
-        "vi": "Xfce chưa làm được lựa chọn này cho từng khối.",
+        "vi": "Trên Xfce, lựa chọn này chưa chỉnh riêng được cho từng khối.",
         "en": "Xfce can't set this per block yet."
       }
     },
@@ -1102,7 +1102,7 @@
       "block": "tray",
       "xfce": false,
       "xfce_why": {
-        "vi": "Xfce chưa làm được lựa chọn này cho từng khối.",
+        "vi": "Trên Xfce, lựa chọn này chưa chỉnh riêng được cho từng khối.",
         "en": "Xfce can't set this per block yet."
       }
     },
@@ -1126,7 +1126,7 @@
       "block": "tray",
       "xfce": false,
       "xfce_why": {
-        "vi": "Xfce chưa làm được lựa chọn này cho từng khối.",
+        "vi": "Trên Xfce, lựa chọn này chưa chỉnh riêng được cho từng khối.",
         "en": "Xfce can't set this per block yet."
       }
     },
@@ -1164,7 +1164,7 @@
       ],
       "xfce": false,
       "xfce_why": {
-        "vi": "Xfce chưa làm được kính mờ.",
+        "vi": "Xfce chưa có kính mờ.",
         "en": "Xfce has no frosted glass yet."
       },
       "block": "tray"
@@ -1173,7 +1173,7 @@
       "key": "tray_split",
       "type": "choice",
       "label": {
-        "vi": "Tách viên",
+        "vi": "Tách nền riêng",
         "en": "Pills"
       },
       "default": "one",
@@ -1189,14 +1189,14 @@
         {
           "value": "groups",
           "label": {
-            "vi": "Mỗi nhóm một viên",
+            "vi": "Mỗi nhóm một nền",
             "en": "A pill for each group"
           }
         },
         {
           "value": "each",
           "label": {
-            "vi": "Mỗi biểu tượng một viên",
+            "vi": "Mỗi biểu tượng một nền",
             "en": "A pill for each icon"
           }
         }
@@ -1207,7 +1207,7 @@
       "key": "tray_pill_color",
       "type": "color",
       "label": {
-        "vi": "Màu các viên ngày giờ và trạng thái",
+        "vi": "Màu nền của ngày giờ và trạng thái",
         "en": "Colour of the date and status pills"
       },
       "default": "auto",
@@ -1258,7 +1258,7 @@
         {
           "value": "left",
           "label": {
-            "vi": "Đầu trái thanh",
+            "vi": "Đầu bên trái thanh",
             "en": "Left end of the bar"
           }
         },

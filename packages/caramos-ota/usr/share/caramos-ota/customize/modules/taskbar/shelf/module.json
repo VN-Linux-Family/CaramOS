@@ -3,11 +3,11 @@
   "slot": "taskbar",
   "id": "shelf",
   "name": {
-    "vi": "Kệ CaramOS",
+    "vi": "Thanh tác vụ CaramOS",
     "en": "CaramOS shelf"
   },
   "description": {
-    "vi": "Kệ ở đáy màn hình: nút khế tròn bên trái, ứng dụng ở giữa, ngày và trạng thái bên phải",
+    "vi": "Thanh tác vụ nổi ở dưới màn hình: nút khế tròn bên trái, ứng dụng ở giữa, ngày giờ và trạng thái bên phải",
     "en": "A shelf at the bottom of the screen: the round star fruit button on the left, apps in the middle, the date and status on the right"
   },
   "layout": {
@@ -32,7 +32,7 @@
       "key": "style",
       "type": "choice",
       "label": {
-        "vi": "Kiểu kệ",
+        "vi": "Kiểu thanh",
         "en": "Shelf style"
       },
       "default": "shelf",
@@ -40,14 +40,14 @@
         {
           "value": "shelf",
           "label": {
-            "vi": "Kệ liền",
+            "vi": "Một thanh liền",
             "en": "One shelf"
           }
         },
         {
           "value": "islands",
           "label": {
-            "vi": "3 đảo",
+            "vi": "Ba cụm",
             "en": "3 islands"
           }
         }
@@ -249,7 +249,7 @@
       "key": "right_split",
       "type": "choice",
       "label": {
-        "vi": "Viên ở góc phải",
+        "vi": "Nền bo tròn ở góc phải",
         "en": "Pills at the right"
       },
       "default": "one",
@@ -265,14 +265,14 @@
         {
           "value": "groups",
           "label": {
-            "vi": "Mỗi nhóm một viên",
+            "vi": "Mỗi nhóm một nền",
             "en": "A pill for each group"
           }
         },
         {
           "value": "each",
           "label": {
-            "vi": "Mỗi biểu tượng một viên",
+            "vi": "Mỗi biểu tượng một nền",
             "en": "A pill for each icon"
           }
         }
@@ -297,7 +297,7 @@
         {
           "value": "top",
           "label": {
-            "vi": "Trên (thay Thanh trên)",
+            "vi": "Trên (thay cho Thanh trên)",
             "en": "Top (no top bar)"
           }
         }
@@ -369,7 +369,7 @@
       "key": "pill_color",
       "type": "color",
       "label": {
-        "vi": "Màu các viên ngày giờ và trạng thái",
+        "vi": "Màu nền của ngày giờ và trạng thái",
         "en": "Colour of the date and status pills"
       },
       "default": "auto",

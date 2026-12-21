@@ -267,7 +267,7 @@
         "en": "Move the pointer into a corner of the screen"
       },
       "default": "system",
-      "xfce": false,
+      "xfce": "hot-corner-1",
       "choices": [
         {
           "value": "system",
@@ -314,7 +314,7 @@
         "en": "In the corner"
       },
       "default": "top-left",
-      "xfce": false,
+      "xfce": "hot-corner-1",
       "applies": {
         "hot_corner": [
           "scale",

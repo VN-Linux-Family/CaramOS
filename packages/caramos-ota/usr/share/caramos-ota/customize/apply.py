@@ -228,7 +228,7 @@ MENU = ("Cinnamenu@json", "0")
 GWL = ("grouped-window-list@cinnamon.org", "1")
 CAL = ("calendar@cinnamon.org", "7")
 WS = ("workspace-switcher@cinnamon.org", "25")  # "Không gian làm việc" (engine.ITEMS["workspaces"])
-# The taskbar's button labels: "Hiện tên cửa sổ" (taskbar "Dải liền") sets them, other looks give back the user's.
+# The taskbar's button labels: "Hiện tên cửa sổ" (taskbar "Thanh liền") sets them, other looks give back the user's.
 GWL_KEYS = ("title-display", "group-apps")
 GWL_NAMES = {"title-display": 3, "group-apps": False}  # the window's title, one button per window
 CAL_KEYS = ("use-custom-format", "custom-format", "custom-tooltip-format")
@@ -531,7 +531,7 @@ def set_desktop(look):
     for item, (key, _xfce) in engine.DESKTOP_ITEMS.items():
         follow_setting(f"desktop-{item}", None if item not in items else "true" if items[item] else "false",
                        lambda key=key: run("gsettings", "get", nemo, key), lambda v, key=key: gset(nemo, key, v))
-    # "Đổi ảnh trong cùng thư mục": Cinnamon's slideshow over the folder of the picture just set (picture-uri).
+    # "Tự đổi sang ảnh khác trong cùng thư mục": Cinnamon's slideshow over the folder of the picture just set (picture-uri).
     show = "org.cinnamon.desktop.background.slideshow"
     every = look.get("slideshow")
     folder = None

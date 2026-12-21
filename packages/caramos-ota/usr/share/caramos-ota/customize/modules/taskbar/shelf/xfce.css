@@ -185,9 +185,11 @@
   background-color: @TRAY_HOVER@;
 }
 
-#launcher-6 button image {
+/*@if not HELP_PLUGIN@*/
+#launcher-6 button image {  /* the plugin's is drawn at that size (engine.help_icon) */
   -gtk-icon-transform: scale(@{ min(1, 18 / icon) }@);
 }
+/*@end@*/
 
 #caramos-cc-indicator,
 #clock-button {

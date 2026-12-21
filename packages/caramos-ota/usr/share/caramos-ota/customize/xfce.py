@@ -630,7 +630,7 @@ def set_desktop(look):
     cinnamon.follow_setting("xfce-desktop-icon-size", str(size[1]) if size else None,
                             lambda: get("xfce4-desktop", "/desktop-icons/icon-size"), icon_size)
 
-    # "Đổi ảnh trong cùng thư mục": xfdesktop goes through the folder of each screen's picture (last-image), every
+    # "Tự đổi sang ảnh khác trong cùng thư mục": xfdesktop goes through the folder of each screen's picture (last-image), every
     # backdrop-cycle-timer minutes (backdrop-cycle-period 1). One mark for each of the three: a timer changed by hand
     # stays, and the slideshow still goes off.
     every = look.get("slideshow")
@@ -864,7 +864,7 @@ def apply(look, orig):
     if look.get("panels"):
         write_panels(look["panels"], look.get("dock"), start)
     else:
-        caramos_panels(orig.get("pins"), start)
+        caramos_panels(orig.get("pins"), start, look.get("help"))
     write_clock(look.get("clock"))
     write_status_time(look.get("status-time"))
     write_clock_bold(look.get("clock-bold"))
@@ -872,6 +872,7 @@ def apply(look, orig):
     write_launcher(look.get("launcher-options"), start)
     write_start_hidden(look.get("start-hidden"), start)
     write_start_spin(look.get("start-spin"), start)
+    write_hot_corner(look.get("hot-corner"))
     if write_start_label(look.get("start-label"), start) and live() and panel_running():
         stop_panel()
         start_panel()
@@ -928,7 +929,7 @@ def caramos_look(own, dark):
     to CaramOS's defaults, the wallpaper from before the first look."""
     return {"theme": own["theme"], "icons": own["icons"], "cursor": own["cursor"], "buttons": None,
             "title": None, "shadow": None, "dark": dark, "css": None, "bg": None, "logo": None, "view": None, "opacity": None, "whisker": None,
-            "nemo": {}, "panels": None, "dock": None}
+            "nemo": {}, "panels": None, "dock": None, "help": None, "hot-corner": None}
 
 
 # ---------------------------------------------------------------- panels
@@ -967,6 +968,9 @@ def live_keys():
     return out
 
 
+# Feedback & Help: CaramOS's panels have xfce4-panel's launcher at this id; a look may make it xfce4-caramos-plugin's
+# caramos-feedback (engine.XFCE_ITEMS, feedback-1).
+HELP, HELP_KIND = 6, "launcher"
 OWN = range(100, 300)  # plugins a look writes itself: separators from 100, engine.XFCE_TASKLIST and its pins from 200
 
 
@@ -1107,6 +1111,49 @@ def write_start_hidden(hidden, start):
         put(PANEL, key, "bool", True)
     elif key in set(props(PANEL, WHISKER)):
         reset(PANEL, key)
+
+
+HOT_CORNER = "caramos-hot-corner"  # xfce4-caramos-plugin's (hot-corner-1)
+
+
+def hot_corner_set():
+    """Where the corner the look picked is kept for the next login (session_start)."""
+    import apply as cinnamon
+    return cinnamon.STATE / "hot-corner"
+
+
+def start_detached(argv):
+    subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                     start_new_session=True)
+
+
+def write_hot_corner(corner):
+    """"Góc nóng" (Cửa sổ): corner [place, action] (engine.hot_corner_xfce) runs caramos-hot-corner for it now (a new
+    one stops the one before) and at each login after (session_start); None stops the one running and keeps none.
+    Nothing without the program (a plugin older than hot-corner-1)."""
+    program = shutil.which(HOT_CORNER)
+    kept = hot_corner_set()
+    if program is None:
+        return
+    if corner:
+        kept.parent.mkdir(parents=True, exist_ok=True)
+        kept.write_text(" ".join(corner) + "\n", encoding="utf-8")
+        if live():
+            start_detached([program, "--place", corner[0], "--action", corner[1]])
+    elif kept.exists():
+        kept.unlink()
+        subprocess.run([program, "--stop"], capture_output=True, timeout=10, check=False)
+
+
+def session_start():
+    """At login (engine.session): the corner kept by write_hot_corner, if any."""
+    program = shutil.which(HOT_CORNER)
+    try:
+        place, action = hot_corner_set().read_text(encoding="utf-8").split()
+    except (OSError, ValueError):
+        return
+    if program:
+        start_detached([program, "--place", place, "--action", action])
 
 
 def write_start_spin(spin, start):
@@ -1564,16 +1611,22 @@ def put_start(start):
             put(PANEL, f"/plugins/plugin-{i}", "string", start)
 
 
-def caramos_panels(pins=None, start=None):
+def caramos_panels(pins=None, start=None, help=None):
     """CaramOS's own panels: every panel setting back to CaramOS's defaults (as caramos-restore-look does), but the
     menu's favourites stay and the dock gets back its pins from before the first look (pins: docklike's "pinned").
-    Only when a look changed them, or the panels are not CaramOS's. -> whether the panel restarted."""
+    Feedback & Help: help, [kind, settings] (engine.caramos_own_help: xfce4-caramos-plugin's caramos-feedback), or the
+    system's own (None): a look before may have left the plugin there, at its own size. Only when a look changed them,
+    or the panels are not CaramOS's. -> whether the panel restarted."""
     favourites = get(PANEL, f"{WHISKER}/favorites")
     rc = docklike_values(None)
     if pins:
         rc["pinned"] = pins
     seps = own_plugins()
-    if not PANELS_MARK.exists() and not seps and panels_now() == CARAMOS_PANELS and rc == read_rc(DOCKLIKE):
+    at = f"/plugins/plugin-{HELP}"
+    help_now = get(PANEL, at) == help[0] and all(get(PANEL, f"{at}/{k}") == str(v[1]) for k, v in help[1].items()) \
+        if help else get(PANEL, at) == HELP_KIND and get(PANEL, f"{at}/icon-size") is None
+    if not PANELS_MARK.exists() and not seps and help_now and panels_now() == CARAMOS_PANELS and \
+            rc == read_rc(DOCKLIKE):
         return False
     stop_panel()
     try:
@@ -1584,6 +1637,11 @@ def caramos_panels(pins=None, start=None):
             put(PANEL, "/panels/dark-mode", "bool", dark == "true")
         for i in seps:
             reset(PANEL, f"/plugins/plugin-{i}", recursive=True)
+        reset(PANEL, at, recursive=True)
+        if help:
+            put(PANEL, at, "string", help[0])
+            for key, (typ, value) in help[1].items():
+                put(PANEL, f"{at}/{key}", typ, value)
         if isinstance(favourites, list):
             put(PANEL, f"{WHISKER}/favorites", "string", favourites)
         write_rc(DOCKLIKE, rc)

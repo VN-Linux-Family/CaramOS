@@ -64,8 +64,8 @@ TIMEOUT = 60
 CHUNK = 64 << 10
 
 OFFLINE = tr("Không tải được phần còn thiếu của kiểu này. Kiểm tra kết nối mạng rồi bấm Áp dụng lại.")
-BAD_SIGNATURE = tr("Phần tải về không có chữ ký đúng của CaramOS nên không được cài.")
-BROKEN = tr("Tệp tải về bị hỏng nên không được cài. Bấm Áp dụng lại để tải lại.")
+BAD_SIGNATURE = tr("Phần tải về không có chữ ký đúng của CaramOS, nên CaramOS Looks không cài.")
+BROKEN = tr("Tệp tải về bị hỏng nên chưa cài. Bấm Áp dụng để tải lại.")
 
 
 class DownloadError(Exception):

@@ -98,7 +98,7 @@
       "key": "slideshow",
       "type": "choice",
       "label": {
-        "vi": "Đổi ảnh trong cùng thư mục",
+        "vi": "Tự đổi sang ảnh khác trong cùng thư mục",
         "en": "Change the picture from its folder"
       },
       "default": "off",
@@ -255,7 +255,7 @@
         {
           "value": "drives",
           "label": {
-            "vi": "Ổ đĩa và USB đang gắn",
+            "vi": "Ổ đĩa và USB đang cắm",
             "en": "Mounted drives and USB sticks"
           }
         }

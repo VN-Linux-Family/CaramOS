@@ -6,11 +6,11 @@
     "en": "Windows style, dark"
   },
   "summary": {
-    "vi": "Dải liền, Start ở giữa, Hôm nay bên trái",
+    "vi": "Thanh tác vụ liền một dải, Start ở giữa, ô Hôm nay bên trái",
     "en": "Solid bar, Start in the middle, Today on the left"
   },
   "summary_xfce": {
-    "vi": "Dải liền, Start ở giữa",
+    "vi": "Thanh tác vụ liền một dải, Start ở giữa",
     "en": "Solid bar, Start in the middle"
   },
   "variant": "dark",

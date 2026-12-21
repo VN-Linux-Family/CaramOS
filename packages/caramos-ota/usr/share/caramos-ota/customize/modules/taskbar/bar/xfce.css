@@ -271,8 +271,9 @@
 }
 /*@end@*/
 
-/*@if HAS_HELP@*/
-/* Feedback & Help: a tray-sized icon in a panel of @icon@ px icons. */
+/*@if HAS_HELP and not HELP_PLUGIN@*/
+/* Feedback & Help: a tray-sized icon in a panel of @icon@ px icons (the plugin's is drawn at that size,
+   engine.help_icon). */
 #launcher-6 button image {
   -gtk-icon-transform: scale(@{ min(1, 16 / icon) }@);
 }
@@ -449,6 +450,15 @@
 #caramos-cc-indicator > box > box > image {
   margin: 0 1px;  /* the volume, the bell and the battery: an icon in a box with its words */
 }
+/*@if HELP_PLUGIN@*/
+/* Feedback & Help, xfce4-caramos-plugin's button (feedback-1, X8): as wide as Cinnamon's patch, the icon 9 px from
+   either side, 1 px from its neighbours as the tray's buttons (QA 21/12: the patch 34 px, 2 px after the clock's). */
+#launcher-6 button {
+  padding: 0 9px;
+  margin-left: 1px;
+  margin-right: 1px;
+}
+/*@else@*/
 /* Feedback & Help: the launcher is square, as tall as the bar; its lit patch narrower, the icon in its middle (owner
    19/12: the patch ran on past the icon, the icon far from the corner), 9 px either side, as Cinnamon's. */
 #launcher-6 button {
@@ -456,6 +466,7 @@
   margin-left: 7px;
   margin-right: 7px;
 }
+/*@end@*/
 /*@if HAS_TODAY@*/
 /* "Hôm nay" lit as the other buttons of the bar: a rounded patch as tall as theirs, not caramos-today's pill nor
    the whole bar's height (owner 19/12). */

@@ -143,7 +143,7 @@
       "key": "mono_font",
       "type": "choice",
       "label": {
-        "vi": "Phông chữ đều (Terminal, mã)",
+        "vi": "Phông chữ cho Terminal và mã",
         "en": "Monospace font (Terminal, code)"
       },
       "default": "system",
@@ -235,7 +235,7 @@
         {
           "value": "Noto Sans Mono Bold 10",
           "label": {
-            "vi": "Chữ đều, đậm",
+            "vi": "Chữ kiểu Terminal, đậm",
             "en": "Monospace, bold"
           }
         }

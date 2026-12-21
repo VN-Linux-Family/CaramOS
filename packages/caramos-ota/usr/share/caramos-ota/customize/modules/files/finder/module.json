@@ -7,7 +7,7 @@
     "en": "Finder style"
   },
   "description": {
-    "vi": "Thanh bên nổi bo góc, dòng thoáng, bỏ thanh trạng thái",
+    "vi": "Thanh bên nổi, bo góc, các dòng thưa, không có thanh trạng thái",
     "en": "Floating round sidebar, airy rows, no status bar"
   },
   "gtk": "gtk.css",

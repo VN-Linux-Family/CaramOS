@@ -7,7 +7,7 @@
     "en": "Dock"
   },
   "description": {
-    "vi": "Kệ kính nổi giữa đáy màn hình, như macOS",
+    "vi": "Dock trong như kính, nổi ở giữa mép dưới màn hình, như macOS",
     "en": "A glass shelf floating at the bottom middle of the screen, as in macOS"
   },
   "layout": {
@@ -95,7 +95,7 @@
         {
           "value": "top",
           "label": {
-            "vi": "Trên (thay Thanh trên)",
+            "vi": "Trên (thay cho Thanh trên)",
             "en": "Top (no top bar)"
           }
         }
@@ -178,7 +178,7 @@
       "key": "glass",
       "type": "choice",
       "label": {
-        "vi": "Nhấn góc (viền kính 3D)",
+        "vi": "Viền sáng ở góc (như kính nổi)",
         "en": "Corner highlight (3D glass edge)"
       },
       "default": "strong",

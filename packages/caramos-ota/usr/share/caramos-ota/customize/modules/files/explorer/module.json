@@ -7,7 +7,7 @@
     "en": "Explorer style"
   },
   "description": {
-    "vi": "Thanh bên dòng cao, chọn màu xám nhẹ",
+    "vi": "Thanh bên có dòng cao, mục đang chọn tô xám nhẹ",
     "en": "Tall sidebar rows, light grey selection"
   },
   "gtk": "gtk.css",

@@ -69,7 +69,7 @@
         {
           "value": "custom",
           "label": {
-            "vi": "Tự gõ",
+            "vi": "Tự đặt",
             "en": "Your own"
           }
         }
@@ -79,11 +79,11 @@
       "key": "custom",
       "type": "text",
       "label": {
-        "vi": "Cách hiện tự gõ",
+        "vi": "Cách hiện tự đặt",
         "en": "Your own format"
       },
       "description": {
-        "vi": "Khi chọn Tự gõ. %H giờ, %M phút, %a thứ, %d ngày, %m tháng, %Y năm",
+        "vi": "Khi chọn Tự đặt. %H giờ, %M phút, %a thứ, %d ngày, %m tháng, %Y năm",
         "en": "With Your own. %H hour, %M minute, %a weekday, %d day, %m month, %Y year"
       },
       "default": "%a %d/%m  %H:%M",
@@ -103,7 +103,7 @@
         "en": "Lunar date"
       },
       "description": {
-        "vi": "Ở Hôm nay khi Hôm nay đang hiện; không thì cạnh ngày, khi Cách hiện là Ngày",
+        "vi": "Hiện trong ô Hôm nay nếu ô này đang bật; nếu không thì hiện cạnh ngày, khi Cách hiện là Ngày",
         "en": "In Today while Today is shown; otherwise by the date, when Show is Date"
       },
       "default": true
@@ -202,7 +202,7 @@
         "en": "Message on the lock screen"
       },
       "description": {
-        "vi": "Ví dụ số điện thoại, để ai nhặt được máy gọi lại. Để trống: không có",
+        "vi": "Ví dụ số điện thoại, để ai nhặt được máy thì gọi lại. Để trống nếu không cần.",
         "en": "A phone number, say, for whoever finds the computer. Empty: none"
       },
       "default": "",

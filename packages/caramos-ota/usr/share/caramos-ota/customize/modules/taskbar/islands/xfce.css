@@ -217,3 +217,12 @@
 /*@end@*/
 /*@end@*/
 /*@end@*/
+/*@if HELP_PLUGIN and HAS_HELP and ISLES@*/
+
+/* Feedback & Help, xfce4-caramos-plugin's button (feedback-1, X8), on blocks apart: its icon in the islands' text
+   colour, as the launcher's was (panel-islands.css); its pill and size are engine.isles_help's. */
+#launcher-6 button,
+#launcher-6 button image {
+  color: @caramos_island_fg;
+}
+/*@end@*/

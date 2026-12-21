@@ -422,8 +422,8 @@ class Window(Adw.ApplicationWindow):
         # What a .caramos-look file asked for that this computer does not have (engine.read_look_file).
         self.file_banner = Adw.Banner(button_label=tr("Đóng"))
         self.file_banner.connect("button-clicked", lambda b: b.set_revealed(False))
-        self.lock_banner = Adw.Banner(title=tr("Quản trị đã đặt chung một giao diện cho mọi tài khoản, nên bạn không "
-                                               "đổi được ở đây."),
+        self.lock_banner = Adw.Banner(title=tr("Người quản trị đã đặt chung một giao diện cho mọi tài khoản, nên bạn "
+                                               "không đổi được ở đây."),
                                       revealed=self.locked)
         # Parts changed outside CaramOS Looks (engine.by_hand): kept until picked again here, or the look takes them back.
         self.hand = {}
@@ -815,7 +815,7 @@ class Window(Adw.ApplicationWindow):
             # Owner (18/12): styles only on Chọn nhanh. Where the bar is, and its strip when it has one.
             o = next(o for o in m["options"] if o["key"] == "position")
             where = next((pick(c["label"]) for c in o["choices"] if c["value"] == chosen["position"]), "")
-            return where + (" · " + tr("Một dải liền") if chosen.get("joined") else "")
+            return where + (" · " + tr("Một thanh liền") if chosen.get("joined") else "")
         name = pick(m["name"])
         if slot == "wallpaper":
             if engine.solid_colour(chosen.get("file")):
@@ -968,9 +968,10 @@ class Window(Adw.ApplicationWindow):
         self._on_page(self.sidebar, row)
 
     def _presets_page(self, page):
-        g = Adw.PreferencesGroup(title=tr("Bạn quen dùng máy nào?"),
-                                 description=tr("Bấm một kiểu để chọn sẵn mọi phần cho giống máy đó. Sau đó đổi phần nào "
-                                                "cũng được, ví dụ giữ kiểu Windows mà vẫn bật Thanh trên."))
+        g = Adw.PreferencesGroup(title=tr("Chọn giao diện quen thuộc"),
+                                 description=tr("Bấm vào một giao diện để chọn sẵn mọi phần cho giống. Sau đó bạn vẫn chỉnh "
+                                                "riêng từng phần được, ví dụ dùng giao diện Windows nhưng bật "
+                                                "thêm Thanh trên."))
         first = None
         base = {}
         for pid, p in self.presets.items():
@@ -1101,8 +1102,8 @@ class Window(Adw.ApplicationWindow):
                                 subtitle=pick(mods[other].get("description", "")), active=on)
             row.connect("notify::active", lambda r, _p: self._switch_part(slot, other, r.get_active()))
             if slot == "topbar" and self._sel()["taskbar"].get("position") == "top":
-                g.set_description(tr("Thanh tác vụ đang ở cạnh trên nên không có Thanh trên. Bật Thanh trên thì "
-                                     "thanh tác vụ về cạnh dưới."))
+                g.set_description(tr("Thanh tác vụ đang ở mép trên nên không có Thanh trên. Bật Thanh trên thì thanh "
+                                     "tác vụ chuyển xuống mép dưới."))
             g.add(row)
             page.add(g)
             if not on:  # its options as they were, greyed until it is on again
@@ -1112,8 +1113,8 @@ class Window(Adw.ApplicationWindow):
             g = Adw.PreferencesGroup(title=heading or tr("Kiểu"))
             heading = None  # said once, over the first group
             if slot == "topbar" and self._sel()["taskbar"].get("position") == "top":
-                g.set_description(tr("Thanh tác vụ đang ở cạnh trên nên không có Thanh trên. Chọn một Thanh trên thì "
-                                     "thanh tác vụ về cạnh dưới."))
+                g.set_description(tr("Thanh tác vụ đang ở mép trên nên không có Thanh trên. Chọn một Thanh trên thì "
+                                     "thanh tác vụ chuyển xuống mép dưới."))
             first = None
             for mid, m in mods.items():
                 if m.get("hidden") and mid != sel["use"]:
@@ -1301,7 +1302,7 @@ class Window(Adw.ApplicationWindow):
         a style). Turning it on or off shows or hides them at once."""
         joined = next(o for o in opts if o["key"] == "joined")
         exp = Adw.ExpanderRow(title=tr("Nền thanh"),
-                              subtitle=tr("Một dải liền sau các khối") if sel.get("joined") else tr("Không có"))
+                              subtitle=tr("Một thanh liền phía sau các khối") if sel.get("joined") else tr("Không có"))
         switch = self._block_row(slot, joined, opts, sel)
         exp.add_row(switch)
         rows = [self._block_row(slot, o, opts, sel) for o in opts if o["key"] in STRIP_KEYS and not o.get("advanced")]
@@ -1319,7 +1320,7 @@ class Window(Adw.ApplicationWindow):
             on = r.get_active()
             for x in rows:
                 x.set_visible(on)
-            exp.set_subtitle(tr("Một dải liền sau các khối") if on else tr("Không có"))
+            exp.set_subtitle(tr("Một thanh liền phía sau các khối") if on else tr("Không có"))
         switch.connect("notify::active", toggled)
         return exp
 
@@ -1329,7 +1330,7 @@ class Window(Adw.ApplicationWindow):
         row = self._applying(self._option_row(slot, o, sel[o["key"]]), o, opts, sel)
         if XFCE and engine.xfce_off(o):
             row.set_sensitive(False)
-            self._say_why(row, pick(o["xfce_why"]) if o.get("xfce_why") else tr("Xfce chưa làm được lựa chọn này"))
+            self._say_why(row, pick(o["xfce_why"]) if o.get("xfce_why") else tr("Xfce chưa có lựa chọn này"))
         return row
 
     @staticmethod
@@ -1382,7 +1383,7 @@ class Window(Adw.ApplicationWindow):
         _base, name = self._reset_base()
         done = self._is_reset(slots)
         if name:
-            line = (tr("Đang như {name}") if done else tr("Về như {name}")).format(name=name)
+            line = (tr("Đang giống {name}") if done else tr("Đặt lại như {name}")).format(name=name)
         else:
             line = tr("Đang là mặc định của phần này") if done else tr("Về mặc định của phần này")
         row = Adw.ActionRow(title=tr("Đặt lại phần này"), subtitle=line, use_markup=False)
@@ -2369,8 +2370,8 @@ class Window(Adw.ApplicationWindow):
         set_row.add_suffix(set_btn)
         group.add(set_row)
         lock_row = Adw.SwitchRow(title=tr("Khoá, không cho đổi"), active=locked,
-                                 subtitle=tr("Tài khoản không phải quản trị không đổi được giao diện trong CaramOS Looks. "
-                                             "Đổi ở chỗ khác thì lần đăng nhập sau sẽ trở lại."))
+                                 subtitle=tr("Tài khoản thường không đổi được giao diện trong CaramOS Looks. Nếu đổi "
+                                             "ở chỗ khác, lần đăng nhập sau giao diện sẽ trở lại như cũ."))
         group.add(lock_row)
         set_btn.connect("clicked", lambda _b: self._set_for_all(self._file_json(mine), lock_row.get_active()))
 
@@ -2381,9 +2382,9 @@ class Window(Adw.ApplicationWindow):
                                   tr("Đã bỏ khoá: mỗi tài khoản lại tự đổi được giao diện"))
         lock_row.connect("notify::active", lock_changed)
         if look:
-            clear_row = Adw.ActionRow(title=tr("Bỏ đặt cho mọi tài khoản"),
+            clear_row = Adw.ActionRow(title=tr("Thôi dùng chung cho mọi tài khoản"),
                                       subtitle=tr("Mỗi tài khoản giữ giao diện đang có và tự đổi được."))
-            clear_btn = Gtk.Button(label=tr("Bỏ đặt"), valign=Gtk.Align.CENTER, css_classes=["destructive-action"],
+            clear_btn = Gtk.Button(label=tr("Thôi dùng chung"), valign=Gtk.Align.CENTER, css_classes=["destructive-action"],
                                    sensitive=not self.applying)
             clear_btn.connect("clicked", lambda _b: self._clear_for_all())
             clear_row.add_suffix(clear_btn)
@@ -2431,7 +2432,7 @@ class Window(Adw.ApplicationWindow):
                                                 timeout=8))
             self._machine_changed()  # the page again, as the computer has it
 
-        self._run_engine([], None, tr("Đang ghi màn khởi động… Máy yếu có thể mất một phút."), done,
+        self._run_engine([], None, tr("Đang đổi màn khởi động… Máy yếu có thể mất một phút."), done,
                          command=system_command("boot", which))
         for check in self.boot_checks:  # until it is written: the page comes again then (done)
             check.set_sensitive(False)
@@ -2483,14 +2484,15 @@ class Window(Adw.ApplicationWindow):
 
         def done(code, _err):
             if code == 0:
-                self.toasts.add_toast(Adw.Toast(title=tr("Đã bỏ đặt. Mỗi tài khoản tự chọn giao diện của mình.")))
+                self.toasts.add_toast(Adw.Toast(title=tr("Đã thôi dùng chung. Mỗi tài khoản tự chọn giao diện của "
+                                                         "mình.")))
             elif code in PKEXEC_CANCELLED:
                 self.toasts.add_toast(Adw.Toast(title=tr("Chưa đổi gì: cần mật khẩu quản trị")))
             else:
-                self._failed(tr("Không bỏ đặt được"), _err)
+                self._failed(tr("Chưa thôi dùng chung được"), _err)
             self._machine_changed()
 
-        self._run_engine([], None, tr("Đang bỏ đặt…"), done, command=system_command("clear"))
+        self._run_engine([], None, tr("Đang thôi dùng chung…"), done, command=system_command("clear"))
 
     # ------------------------------------------------------------ the [≡] menu
     def _file_dialog(self, title):
@@ -2625,8 +2627,9 @@ class Window(Adw.ApplicationWindow):
         """Bộ đã tải về (design 7.8): each part of a look downloaded for this account, its size, "Có bản mới" with
         Cập nhật, and Xoá for those no look in use needs."""
         group = Adw.PreferencesGroup(description=tr(
-            "Bộ biểu tượng, theme, con trỏ và hình nền CaramOS Looks đã tải cho tài khoản này. Bộ của kiểu đang dùng tự cập nhật "
-            "khi mở CaramOS Looks; bộ đã xoá thì tải lại khi áp kiểu cần nó."))
+            "Các bộ biểu tượng, theme, con trỏ và hình nền mà CaramOS Looks đã tải cho tài khoản này. Bộ của giao "
+            "diện đang dùng tự cập nhật mỗi khi mở CaramOS Looks. Bộ đã xoá sẽ được tải lại khi bạn chọn giao diện "
+            "cần đến nó."))
         page = Adw.PreferencesPage()
         page.add(group)
         toasts = Adw.ToastOverlay(child=page)
@@ -2641,7 +2644,7 @@ class Window(Adw.ApplicationWindow):
             found = self._downloaded()
             if not found:
                 r = Adw.ActionRow(title=tr("Chưa tải bộ nào"), subtitle=tr(
-                    "Bộ của kiểu Windows và kiểu macOS được tải khi bạn áp kiểu đó."), use_markup=False)
+                    "Bộ của giao diện Windows và macOS chỉ tải về khi bạn chọn giao diện đó."), use_markup=False)
                 group.add(r)
                 rows.append(r)
             for title, keys, used, new, size in found:
@@ -2701,8 +2704,8 @@ class Window(Adw.ApplicationWindow):
         top.append(Gtk.Label(label=tr("Phiên bản {version}").format(
                              version=source.get('version', tr('đang phát triển')).removeprefix('v')),
                              css_classes=["dim-label"]))
-        top.append(Gtk.Label(label=tr("Đổi giao diện CaramOS: chọn nhanh cả một kiểu, hoặc đổi từng phần như thanh tác "
-                                      "vụ, menu Start, biểu tượng, con trỏ chuột, hình nền."),
+        top.append(Gtk.Label(label=tr("Đổi giao diện CaramOS: chọn nhanh một giao diện có sẵn, hoặc chỉnh riêng từng "
+                                      "phần như thanh tác vụ, menu Start, biểu tượng, con trỏ chuột, hình nền."),
                              wrap=True, justify=Gtk.Justification.CENTER, max_width_chars=44, margin_top=6))
         head = Adw.PreferencesGroup()
         head.add(top)
@@ -2732,7 +2735,7 @@ class Window(Adw.ApplicationWindow):
         Adw.Dialog(title=tr("Giới thiệu và ghi công"), content_width=460, content_height=640, child=view).present(self)
 
     # ------------------------------------------------------------ Hoàn tác and "Giữ giao diện này?"
-    def _undo(self, args=("undo",), toast=tr("Đã quay lại giao diện trước"), then=None):
+    def _undo(self, args=("undo",), toast=tr("Đã trở lại giao diện trước"), then=None):
         if self.applying:
             return
         self._stop_asking()
@@ -2786,7 +2789,7 @@ class Window(Adw.ApplicationWindow):
 
     def _go_back_for_last_time(self):
         self._undo(("undo", "--pending", "--quiet"),
-                   tr("Giao diện đã quay lại như trước, vì lần đổi trước chưa được bấm Giữ."))
+                   tr("Giao diện đã trở lại như trước, vì bạn chưa bấm Giữ sau lần đổi vừa rồi."))
         return False
 
     def _on_close(self, _win):
@@ -2858,7 +2861,7 @@ class App(Adw.Application):
         self.first_run = False
         self.page = None
         self.add_main_option("first-run", 0, GLib.OptionFlags.NONE, GLib.OptionArg.NONE,
-                             tr("Hỏi \"Bạn quen dùng máy nào?\" ở lần đăng nhập đầu (chỉ khi còn dấu first-run)"), None)
+                             tr("Hỏi \"Chọn giao diện quen thuộc\" ở lần đăng nhập đầu (chỉ khi còn dấu first-run)"), None)
         self.add_main_option("page", 0, GLib.OptionFlags.NONE, GLib.OptionArg.STRING,
                              tr("Mở thẳng một trang: {pages}").format(pages=", ".join(PAGES + ["machine"])), tr("TÊN"))
         # The page goes through an action: when CaramOS Looks is open already, the running one turns to it.

@@ -510,7 +510,7 @@ def swatches(o, variant):
 
 
 # What GLib.DateTime.format (Cinnamon's clock, xfce4-caramos-plugin's) takes: a conversion it does not know, or a "%" at
-# the end, makes it give nothing, and the clock would be blank. "Cách hiện tự gõ" (Đồng hồ) is checked against this.
+# the end, makes it give nothing, and the clock would be blank. "Cách hiện tự đặt" (Đồng hồ) is checked against this.
 STRFTIME = re.compile(r"(?:[^%\x00-\x1f\x7f]|%[-_0^#]?[OE]?[aAbBcCdeFgGhHIjklmMnpPrRsStTuVwxXyYzZ%]|%:{1,3}z)*")
 
 
@@ -520,7 +520,7 @@ def strftime_ok(text):
 
 
 def clock_format(c):
-    """The format of the look's "Cách hiện" (Đồng hồ): "Tự gõ" is its "Cách hiện tự gõ"."""
+    """The format of the look's "Cách hiện" (Đồng hồ): "Tự đặt" is its "Cách hiện tự đặt"."""
     return c.get("custom") or "%H:%M" if c["format"] == "custom" else c["format"]
 
 
@@ -878,7 +878,7 @@ def build_assets(slot, m, env, build=True, zones=()):
     return assets
 
 
-# CaramOS's own Cinnamon themes (windows/caramos): they draw the three islands of "Đảo CaramOS" (caramos-ota migration
+# CaramOS's own Cinnamon themes (windows/caramos): they draw the three islands of "Ba cụm CaramOS" (caramos-ota migration
 # 20260803120000); the islands' sheet draws them only over another look's theme.
 OWN_THEMES = ("Cinnamon-Delight", "Cinnamon-Delight-Dark")
 
@@ -907,7 +907,7 @@ def compose(mods, sel, variant, build=True, labels=None):
         if "css" not in m and "gtk" not in m:
             continue
         lay = held.get(slot, {})
-        # OWN_THEME: CaramOS's own Cinnamon theme, which draws "Đảo CaramOS"'s islands itself.
+        # OWN_THEME: CaramOS's own Cinnamon theme, which draws "Ba cụm CaramOS"'s islands itself.
         env = {"VARIANT": variant, "THEMEDIR": str(theme_dir(tset["theme"])), "OWN_THEME": tset["theme"] in OWN_THEMES,
                # CC_ICONS: xfce4-caramos-plugin draws the Control Center's icons at each layout's size (cc-icons-1)
                "CC_ICONS": "cc-icons-1" in plugin_features(),
@@ -991,7 +991,7 @@ SOFT_HOVER = """/* ===== every hover a soft glow ===== */
 """
 
 
-# A bar's strip on Xfce (a module's "xfce": {"strip"}: "Cách mép màn hình", "Nhấn góc", "Một dải nổi"): Cinnamon draws
+# A bar's strip on Xfce (a module's "xfce": {"strip"}: "Cách mép màn hình", "Nhấn góc", "Một thanh nổi"): Cinnamon draws
 # it with the module's drawing cut in nine (border-image), which xfce4-panel does not draw. xfce4-panel paints a picture
 # under the whole panel (background-style 2) instead, here that drawing stretched to the screen's width
 # (wallimg.strip). The plugins that run in a window of their own (wrapper-2.0) get that picture too, but from their own
@@ -1007,6 +1007,9 @@ XFCE_STRIP_UNDER = """#{name} > * {{
   background-position: {where} top;
 }}
 """
+# Feedback & Help with feedback-1: xfce4-caramos-plugin's caramos-feedback at the launcher's id (xfce_layout), named as
+# xfce4-panel names a plugin: compose_xfce gives it every rule written for "#launcher-6".
+XFCE_HELP = "#caramos-feedback-6"
 # The button of a plugin that may sit at an end of a bar, which the strip's inset moves in (xfce_strip_css).
 XFCE_STRIP_ENDS = {1: "#whiskermenu-1 button,\n#caramos-launcher-1 button", 6: "#launcher-6 button",
                    15: "#caramos-show-desktop", 5: "#caramos-cc-indicator > box",
@@ -1138,7 +1141,7 @@ def xfce_css_marks(mods, given, variant, panels):
         return None
     sel = legacy_sel(mods, given, variant)
     if sel["taskbar"]["use"] not in ("bar", "shelf", "dock") or sel["taskbar"].get("style", "shelf") != "shelf":
-        return None  # the shelf's "3 đảo" too: CaramOS's islands, docklike's marks
+        return None  # the shelf's "Ba cụm" too: CaramOS's islands, docklike's marks
     palette = mods["windows"][given["windows"]["use"]]["palette"][variant]
     vars_ = by_variant(tm.get("vars", {}), variant)
     lay = {m_["slot"]: lay for _s, m_, _o, lay in bars(mods, given)}.get("taskbar", {})
@@ -1288,6 +1291,9 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
         # TRASH_W: the width of "Thùng rác" (a launcher: xfce4-panel makes it a square as wide as its panel is high),
         # that the dock's shelf is drawn on under (dock/xfce.css).
         has["TRASH_W"] = next((p["size"] for p in panels if XFCE_TRASH in p["plugins"]), 0)
+        # HELP_PLUGIN: Feedback & Help is xfce4-caramos-plugin's (feedback-1): its icon is drawn at its size, not
+        # scaled down from the panel's as the launcher's.
+        has["HELP_PLUGIN"] = "feedback-1" in plugin_features()
         has.update(cinnamon_bar)
         # The window list of "Hiện tên cửa sổ" and its pins: GTK 3 matches the panel's plugins by their names only
         # (launcher-201), never by their kind. QUICK: the pins' selectors, each with a comma after it: every number a pin
@@ -1340,7 +1346,10 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
         parts.append(right_split_xfce_css(mods, sel, variant, cinnamon_bar))
     if xfce_strip_css(mods, sel, variant, panels, not marks):
         parts.append(xfce_strip_css(mods, sel, variant, panels, not marks))
-    return "\n".join(parts)
+    css = "\n".join(parts)
+    if "feedback-1" in plugin_features():  # Feedback & Help is the plugin's button, not the launcher's (xfce_layout)
+        css = css.replace("#launcher-6", XFCE_HELP)
+    return css
 
 
 # The names under the desktop's icons (xfdesktop), as DESKTOP_LABELS for Nemo's desktop on Cinnamon. xfdesktop 4.18
@@ -1569,7 +1578,7 @@ def blocks_on_top(mods, sel):
 
 def blocks_lay(o, wanted, claimed):
     """{zone: items} of a taskbar in blocks (bars()). Each block goes to the zone of its "Chỗ trên thanh", blocks in
-    one zone side by side in the order Start, apps, tray. "Hôm nay" at the left end ("Đầu trái thanh") comes after a
+    one zone side by side in the order Start, apps, tray. "Hôm nay" at the left end ("Đầu bên trái thanh") comes after a
     Start block there, as the Windows bar had it with Start in its left corner."""
     def keep(items):
         return [i for i in items if wanted(i) and i not in claimed]
@@ -1650,6 +1659,30 @@ def panel_size(m, o, lay):
     return h, z
 
 
+def caramos_own_help(mods=None):
+    """Feedback & Help on CaramOS's own panels (CaramOS cổ điển: xfce.caramos_panels puts the system's back, never its
+    plugins): [kind, settings] as xfce_layout gives it on that look, xfce4-caramos-plugin's caramos-feedback with
+    feedback-1; None without it, the system's launcher."""
+    if "feedback-1" not in plugin_features():
+        return None
+    mods = mods or load_modules()
+    sel = resolve(mods, load_preset(CLASSIC)["modules"], "light")
+    return next(([kind, settings] for p in xfce_layout(mods, sel) for i, kind, settings in p.get("own", [])
+                 if i == XFCE_ITEMS["help"]), None)
+
+
+def help_icon(m, o, lay, tray=None):
+    """The size of Feedback & Help's icon on its bar, as Cinnamon draws it: the symbolic icon size of the zone that
+    holds it (caramos-help is an IconApplet): tray, the tray's of a taskbar in blocks (xfce_trays: the look before
+    legacy_sel), else panel_size's. xfce4-caramos-plugin's caramos-feedback draws it at that size (its "icon-size"):
+    the launcher drew the panel's icon, which the bars' CSS scaled down to Cinnamon's."""
+    if tray:
+        return int(tray)
+    _h, zones = panel_size(m, o, lay)
+    where = next((z for z in ("left", "center", "right") if "help" in lay.get(z, ())), "right")
+    return int(zones[3 + ("left", "center", "right").index(where)]) if len(zones) == 6 else 16
+
+
 def block_line(o, prefix, palette, alpha):
     """The colour of a block's (or the bar's) "Viền", or "none": "auto" a hairline, none on a see-through block."""
     border = o.get(f"{prefix}_border", AUTO)
@@ -1662,7 +1695,7 @@ def block_line(o, prefix, palette, alpha):
     if border == "custom":
         return o.get(f"{prefix}_border_color", palette["LINE"])
     if border == AUTO and o.get(f"{prefix}_color") == AUTO and "ILINE" in palette:
-        return palette["ILINE"]  # the islands' own colour: their own line, as "Đảo CaramOS" drew it
+        return palette["ILINE"]  # the islands' own colour: their own line, as "Ba cụm CaramOS" drew it
     return palette["LINE"]
 
 
@@ -1841,7 +1874,7 @@ def blocks_from_style(mods, use, options):
                    bar_border="custom", tray_radius=6,
                    bar_border_color={"light": "#444340", "dark": "#343331"})  # its line, white 10 % on its colour
     elif use == "islands" or style == "islands":
-        # Three islands (the shelf's "3 đảo": Start is the round khế, no island round it).
+        # Three islands (the shelf's "Ba cụm": Start is the round khế, no island round it).
         colour = o["color"]  # "auto": the blocks' own, the islands' colours (vars ISLAND)
         islands = ("apps", "tray") if use == "shelf" else BLOCKS
         out.update(none, joined=False, pad=8, start_icon=icon, float=0,
@@ -1856,7 +1889,7 @@ def blocks_from_style(mods, use, options):
         else:
             out.update(shelf_marks(o))
     else:
-        # "Kệ liền": one shelf, the tray's date and status as pills on it.
+        # "Một thanh liền": one shelf, the tray's date and status as pills on it.
         border = o.get("border", AUTO)
         out.update(none, joined=True, bar_color=o["color"], bar_transparency=o["transparency"],
                    bar_radius=o["radius"], float=o["float"], bar_border=border, pad=8,
@@ -1891,7 +1924,7 @@ def style_from_blocks(mods, o):
     elif o["start_color"] == NONE and o["tray_color"] == NONE:
         use = "dock"
     elif o["start_color"] == NONE:
-        use = "shelf"  # its "3 đảo": the round khế, no island round it
+        use = "shelf"  # its "Ba cụm": the round khế, no island round it
     else:
         use = "islands"
     m = mods["taskbar"][use]
@@ -2201,7 +2234,7 @@ XFCE_NO_STYLES = ()
 # An option or a choice marked "xfce": "<feature>" instead of false comes to Xfce with that feature (xfce_off), one of:
 XFCE_FEATURES = ("clock-1", "appname-1", "launcher-1", "cc-tiles", "launcher-2", "status-2", "today-2",
                  "launchpad-1", "launcher-3", "appname-2", "start-hidden-1", "launcher-4",
-                 "launcher-5", "start-spin-1")
+                 "launcher-5", "start-spin-1", "feedback-1", "hot-corner-1")
 
 
 def plugin_features():
@@ -2251,7 +2284,7 @@ def module_options(m):
 
 
 def not_applying(o, chosen):
-    """An option's "applies" ({option: [values]}: "Bo góc" only for "Một dải nổi") that the part's chosen options do
+    """An option's "applies" ({option: [values]}: "Bo góc" only for "Một thanh nổi") that the part's chosen options do
     not meet: {option: [values]}, {} when it applies. CaramOS Looks greys such an option out (it changes nothing).
     "applies_not" ({option: [values]}: "Cỡ" of the Start button not with the logo "Như CaramOS") the same the other
     way: those it does not apply with, under the key ("not", option). "applies_not_all" the same when every one of
@@ -2292,7 +2325,7 @@ def xfce_description(m):
 
 
 def xfce_option(o):
-    """An option as Xfce shows it: without its choices marked "xfce": false (a Thanh trên in "Một dải nổi" is only
+    """An option as Xfce shows it: without its choices marked "xfce": false (a Thanh trên in "Một thanh nổi" is only
     Cinnamon's). The same option when it has none."""
     have = plugin_features()
     if not any(xfce_off(c, have) for c in o.get("choices", [])):
@@ -2385,11 +2418,19 @@ def xfce_layout(mods, sel, pins=None, trays=None):
             # "Hôm nay": its options are xfce.write_today's (look["today-options"]), none here
             own.append([XFCE_TODAY, "caramos-today", {}])
 
+        if any("help" in items for items in lay.values()) and "feedback-1" in plugin_features():
+            # Feedback & Help as Cinnamon's applet (X8): the plugin's button as wide as its icon and CSS, and its menu,
+            # in the place of xfce4-panel's launcher (a square as wide as the panel is high, opening the window). Its
+            # icon at the size the launcher's was drawn to (the bars' xfce.css scaled the panel's icon down to it).
+            tray = trays[side][0] if m["slot"] == "taskbar" and side in trays else None
+            own.append([XFCE_ITEMS["help"], "caramos-feedback", {"icon-size": ["uint", help_icon(m, o, lay, tray)]}])
+
         def plugins_of(item):
             if item == "workspaces":
                 return [XFCE_PAGER]
             if item == "tasks" and own and o.get("labels") and side != "left":
-                return [i for i, _, _ in own if i not in (XFCE_TRASH, XFCE_CLOCK, XFCE_PAGER, XFCE_APPNAME, XFCE_TODAY)]
+                return [i for i, _, _ in own
+                        if i not in (XFCE_TRASH, XFCE_CLOCK, XFCE_PAGER, XFCE_APPNAME, XFCE_TODAY, XFCE_ITEMS["help"])]
             if item == "launchers":
                 return [i for i, _, _ in own if i == XFCE_TRASH]
             if item == "clock" and "clock" in lay["center"]:
@@ -2711,7 +2752,7 @@ def cc_hidden_tiles(m, o):
 
 
 def right_split(mods, sel):
-    """"Viên ở góc phải" (option right_split) of the bar that holds the Control Center: (its side, its options, "one",
+    """"Nền bo tròn ở góc phải" (option right_split) of the bar that holds the Control Center: (its side, its options, "one",
     "groups" or "each", its module); None when no bar holds it."""
     for side, m, o, lay in bars(mods, sel):
         if any("control-center" in z for z in lay.values()):
@@ -2720,7 +2761,7 @@ def right_split(mods, sel):
 
 
 def pill_tones(m, o, variant):
-    """The pills of "Viên ở góc phải" on a bar (module m, options o): (colour, colour pointed at, margin above and
+    """The pills of "Nền bo tròn ở góc phải" on a bar (module m, options o): (colour, colour pointed at, margin above and
     below in px). The islands' colour (islands: the pills sit on the wallpaper), the bar's own pill colour (shelf),
     else a shade of its text over the bar; as tall as the shelf's pills. The taskbar in blocks: the tray's block."""
     if "blocks" in m:
@@ -2764,7 +2805,7 @@ def pill_tones(m, o, variant):
 
 
 def right_split_css(mods, sel, variant):
-    """Cinnamon's CSS of "Viên ở góc phải" other than "one" (the bars as CaramOS has them): every applet at the right a
+    """Cinnamon's CSS of "Nền bo tròn ở góc phải" other than "one" (the bars as CaramOS has them): every applet at the right a
     pill, the Control Center's chunks too (its copy, apply._caramosChunks), no island round them. "" for "one"."""
     split = right_split(mods, sel)
     if not split or split[2] == "one":
@@ -2861,6 +2902,8 @@ def isles_help(geo):
     20/12: 47 px, the icon at its left, 2 px from the edge). "" for any other bar."""
     if not geo:
         return ""
+    # xfce4-caramos-plugin's button (feedback-1) draws the icon at Cinnamon's 18 px (help_icon): 1 px less round it
+    pad = 3 if "feedback-1" in plugin_features() else 4
     return f"""/* Islands apart: Feedback & Help 40 px, {geo['FLOAT'] + 12} px from the screen's edge, as on Cinnamon. */
 #launcher-6 button {{
   margin: {geo['PILL_TOP']}px {geo['FLOAT'] + 12}px {geo['PILL_BOTTOM']}px 4px;
@@ -2871,14 +2914,14 @@ def isles_help(geo):
 #launcher-6 button:hover image,
 #launcher-6 button:active image {{
   margin: 0 7px;
-  padding: 4px;
+  padding: {pad}px;
   background: none;
 }}
 """
 
 
 def right_split_xfce_css(mods, sel, variant, geo=None):
-    """Xfce's CSS of "Viên ở góc phải" other than "one", with the plugin's status-2 (chunks): its pills
+    """Xfce's CSS of "Nền bo tròn ở góc phải" other than "one", with the plugin's status-2 (chunks): its pills
     (.caramos-cc-chunk), the clock's and Feedback & Help's as pills, and each icon of the tray that is a button
     (StatusNotifier: Lotus, most apps today), as Cinnamon makes every tray icon a pill in both modes. Not the old
     XEmbed icons (sockets: no CSS reaches them), nor one pill round the whole tray: it squeezed the icons (seen on the
@@ -2892,6 +2935,9 @@ def right_split_xfce_css(mods, sel, variant, geo=None):
     geo = geo if geo and geo.get("ISLES") else None
     margins = f"{geo['PILL_TOP']}px 2px {geo['PILL_BOTTOM']}px" if geo else f"{margin}px 2px"
     radius = min(geo["PILL_R"], 999) if geo else 999
+    # The plugin's button (feedback-1) is as wide as its padding makes it: 40 px of patch, as Cinnamon's (QA 21/12: 38,
+    # the island's other pills 2 px right of Cinnamon's). The launcher was made that wide by its square.
+    help_pad = "\n  padding: 0 11px;" if "feedback-1" in plugin_features() else ""
     return f"""/* ===== right_split: {mode} ===== */
 #caramos-cc-indicator.caramos-cc-chunks-{mode},
 #caramos-cc-indicator.caramos-cc-chunks-{mode}:hover,
@@ -2961,7 +3007,7 @@ def right_split_xfce_css(mods, sel, variant, geo=None):
   border-style: solid;
   border-color: transparent;
   border-width: 0 {min(4, max(0, 2 * margin - 18))}px 0 {max(0, 2 * margin - 18 - min(4, max(0, 2 * margin - 18)))}px;
-  background-clip: padding-box;
+  background-clip: padding-box;{help_pad}
 }}
 {isles_help(geo)}#clock-button,
 #clock-button:hover,
@@ -3050,7 +3096,7 @@ def status_xfce(mods, sel):
     if sel["status"].get("notify_summary", False):  # "Thẻ nhỏ báo thông báo mới": the plugin's card, from the same log
         props["notify-summary"] = ("bool", True)
     split = right_split(mods, sel)
-    if split and split[2] != "one" and "status-2" in plugin_features():  # "Viên ở góc phải"
+    if split and split[2] != "one" and "status-2" in plugin_features():  # "Nền bo tròn ở góc phải"
         props["chunks"] = ("string", split[2])
     return {"cc-status": props} if props else {}
 
@@ -3197,6 +3243,16 @@ HOT_CORNERS = ("top-left", "top-right", "bottom-left", "bottom-right")
 HOT_CORNER_OWN = ("expo", "scale", "scale", "desktop")  # Cinnamon's defaults
 
 
+def hot_corner_xfce(sel):
+    """Xfce's "Góc nóng": [place, action] for xfce4-caramos-plugin's caramos-hot-corner (hot-corner-1) when the corner
+    does something; None for "Mặc định của máy" and "Tắt" (xfwm4 has no corner of its own) or without the plugin's."""
+    w = sel["windows"]
+    action = w.get("hot_corner", "system")
+    if action in ("system", "none") or "hot-corner-1" not in plugin_features():
+        return None
+    return [w.get("hot_corner_place", "top-left"), action]
+
+
 def hot_corner_look(sel):
     """{"hot-corners": the layout as gsettings prints it} when "Góc nóng" is picked; the account's own stays otherwise
     (apply.follow_setting)."""
@@ -3282,7 +3338,7 @@ def desktop_look(sel):
 
 
 def slideshow(sel):
-    """"Đổi ảnh trong cùng thư mục" (Hình nền): every how many minutes the desktop shows the next picture of the
+    """"Tự đổi sang ảnh khác trong cùng thư mục" (Hình nền): every how many minutes the desktop shows the next picture of the
     folder of the picture picked; None when off. The desktop shows the pictures themselves then, so "Làm mờ ảnh" and
     "Làm tối ảnh" wait until it is off (wallpaper_with_effects)."""
     v = str(sel["wallpaper"].get("slideshow", "off"))
@@ -3420,7 +3476,7 @@ def build_look(mods, sel, variant, orig, pins):
     # A bar down the side (owner's machine, 18/12): the Control Center's icons one under another, not in a row wider
     # than the bar (the copy follows the bar's side itself, also when it moves).
     upright = {"vertical": True} if "control-center" in vertical_items(mods, sel) else {}
-    if status_choices(mods, sel) or chunks or upright:  # "Khay và trạng thái", "Viên ở góc phải": the Control Center's copy
+    if status_choices(mods, sel) or chunks or upright:  # "Khay và trạng thái", "Nền bo tròn ở góc phải": the Control Center's copy
         look["cc-status"] = {**status_choices(mods, sel), **chunks, **upright}
     if notify_choice(sel):  # "Thông báo mới trên thanh": the notifications applet's copy
         look["notify"] = notify_choice(sel)
@@ -3979,6 +4035,7 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
             **({"start-hidden": True} if sel["start-button"].get("button") == "hidden"
                and "start-hidden-1" in plugin_features() else {}),
             **cc_tiles_xfce(mods, sel),
+            "hot-corner": hot_corner_xfce(sel),
             **({"today-options": today_options(sel)} if sel["today"]["use"] == "today" and today_options(sel) else {}),
             **status_xfce(mods, sel),
             "opacity": XFCE_OPACITY.get(sel["start-menu"]["use"]),
@@ -4470,6 +4527,7 @@ def session():
     if desktop() == "xfce":  # the apps' panel in the middle above the bar's (owner 19/12), once xfce4-panel is up
         import xfce
         xfce.panel_above_soon()
+        xfce.session_start()  # "Góc nóng": caramos-hot-corner, xfwm4 has none
 
 
 def repair_notice():
@@ -4589,7 +4647,7 @@ def back(pending, quiet=False):
         PENDING.unlink(missing_ok=True)
     entries[-1].unlink()
     if pending and not quiet:  # quiet: CaramOS Looks says it in its own window
-        notify(tr("Giao diện đã quay lại như trước"), tr("Lần đổi giao diện trước chưa được bấm Giữ."))
+        notify(tr("Giao diện đã trở lại như trước"), tr("Bạn chưa bấm Giữ sau lần đổi giao diện vừa rồi."))
 
 
 # ---------------------------------------------------------------- parts changed by hand (design 7.16)
@@ -4724,7 +4782,7 @@ def daily_photo():
 
 def same_folder(now, was):
     """Whether the wallpaper now (live_parts(): a URI, a path, or Xfce's JSON list of paths) is in the folder of the
-    one the look set: "Đổi ảnh trong cùng thư mục" moved on, nobody changed it by hand."""
+    one the look set: "Tự đổi sang ảnh khác trong cùng thư mục" moved on, nobody changed it by hand."""
     def folders(v):
         try:
             pics = json.loads(v) if v.startswith("[") else [v]
@@ -4884,7 +4942,8 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
     summary = None
     titleless = False
     if xf:
-        look = (xfce.caramos_look(own_set(variant == "dark"), variant == "dark") if restore else
+        look = ({**xfce.caramos_look(own_set(variant == "dark"), variant == "dark"), "help": caramos_own_help(mods)}
+                if restore else
                 xfce_look(mods, shown, variant, orig,
                           compose_xfce(mods, shown, variant, labels, pins or xfce_own_pins(orig)), pins))
         if not restore and look.get("icons"):

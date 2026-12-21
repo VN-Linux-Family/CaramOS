@@ -53,7 +53,7 @@
       "key": "glass",
       "type": "choice",
       "label": {
-        "vi": "Nhấn góc (viền kính 3D)",
+        "vi": "Viền sáng ở góc (như kính nổi)",
         "en": "Corner highlight (3D glass edge)"
       },
       "default": "soft",

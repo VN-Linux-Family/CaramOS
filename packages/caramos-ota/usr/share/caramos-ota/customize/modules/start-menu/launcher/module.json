@@ -438,7 +438,7 @@
         {
           "value": "Noto Sans Mono",
           "label": {
-            "vi": "Noto Sans Mono (chữ đều, như terminal)",
+            "vi": "Noto Sans Mono (chữ kiểu Terminal)",
             "en": "Noto Sans Mono (fixed width, like a terminal)"
           }
         }

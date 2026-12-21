@@ -6,11 +6,11 @@
     "en": "macOS style, dark"
   },
   "summary": {
-    "vi": "Thanh trên, Dock, Launchpad, Control Center kính",
+    "vi": "Thanh trên cùng, Dock, Launchpad, Control Center trong như kính",
     "en": "Top bar, Dock, Launchpad, glass Control Center"
   },
   "summary_xfce": {
-    "vi": "Thanh trên, Dock ở giữa đáy, menu Start dạng lưới",
+    "vi": "Thanh trên cùng, Dock ở giữa mép dưới, menu Start dạng lưới",
     "en": "Top bar, Dock at the bottom middle, a grid Start menu"
   },
   "variant": "dark",

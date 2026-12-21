@@ -232,7 +232,7 @@
       "section": "right",
       "type": "choice",
       "label": {
-        "vi": "Viên ở góc phải",
+        "vi": "Nền bo tròn ở góc phải",
         "en": "Pills at the right"
       },
       "default": "one",
@@ -248,14 +248,14 @@
         {
           "value": "groups",
           "label": {
-            "vi": "Mỗi nhóm một viên",
+            "vi": "Mỗi nhóm một nền",
             "en": "A pill for each group"
           }
         },
         {
           "value": "each",
           "label": {
-            "vi": "Mỗi biểu tượng một viên",
+            "vi": "Mỗi biểu tượng một nền",
             "en": "A pill for each icon"
           }
         }
@@ -274,21 +274,21 @@
         {
           "value": "strip",
           "label": {
-            "vi": "Một dải liền",
+            "vi": "Một thanh liền",
             "en": "One strip"
           }
         },
         {
           "value": "islands",
           "label": {
-            "vi": "Hai đảo (trái, phải)",
+            "vi": "Hai cụm (trái, phải)",
             "en": "Two islands (left, right)"
           }
         },
         {
           "value": "floating",
           "label": {
-            "vi": "Một dải nổi",
+            "vi": "Một thanh nổi",
             "en": "One floating strip"
           }
         }
@@ -340,7 +340,7 @@
           ]
         },
         "why": {
-          "vi": "Trên Xfce, hai đảo luôn bo tròn hai đầu",
+          "vi": "Trên Xfce, hai cụm luôn bo tròn hai đầu",
           "en": "On Xfce the two islands always have round ends"
         }
       }

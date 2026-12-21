@@ -1886,6 +1886,35 @@ body_right_click_like_left_click (void)
   stop_bus ();
 }
 
+/* While the Control Center's popup is open its button stays :checked (CaramOS Looks lights it, as Cinnamon lights
+ * the applet while its menu is open) and has no tooltip, which would cover the popup (owner 21/12: Xfce must look
+ * like Cinnamon). */
+static void
+body_indicator_checked_while_open (void)
+{
+  GtkWidget *box, *window, *indicator;
+  CcPopup *popup;
+
+  start_bus (FALSE);
+  window = make_control_center (&box);
+  indicator = GTK_WIDGET (cc_control_center_indicator (box));
+  popup = cc_control_center_popup (box);
+  pump (300);
+  g_assert_false (gtk_widget_get_state_flags (indicator) & GTK_STATE_FLAG_CHECKED);
+  cc_card_popup_show (CC_CARD_POPUP (popup), NULL, GDK_CURRENT_TIME);
+  pump (100);
+  g_assert_true (gtk_widget_get_state_flags (indicator) & GTK_STATE_FLAG_CHECKED);
+  g_assert_false (gtk_widget_get_has_tooltip (indicator));
+  cc_card_popup_hide (CC_CARD_POPUP (popup));
+  pump (100);
+  g_assert_false (gtk_widget_get_state_flags (indicator) & GTK_STATE_FLAG_CHECKED);
+  g_assert_true (gtk_widget_get_has_tooltip (indicator));
+
+  gtk_widget_destroy (window);
+  pump (200);
+  stop_bus ();
+}
+
 static void
 body_clock_opens_calendar (void)
 {
@@ -2238,6 +2267,7 @@ main (int argc, char **argv)
   g_test_add_data_func ("/plugin/look-quick-settings", body_look_quick_settings, in_subprocess);
   g_test_add_data_func ("/plugin/right-click-like-left-click", body_right_click_like_left_click, in_subprocess);
   g_test_add_data_func ("/plugin/clock-opens-calendar", body_clock_opens_calendar, in_subprocess);
+  g_test_add_data_func ("/plugin/indicator-checked-while-open", body_indicator_checked_while_open, in_subprocess);
   g_test_add_data_func ("/plugin/vertical-panel", body_vertical_panel, in_subprocess);
   g_test_add_data_func ("/plugin/power-menu-asks-before-restart", body_power_menu_asks_before_restart,
                         in_subprocess);

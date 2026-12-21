@@ -126,14 +126,13 @@ def self_update_ota_if_needed(*, skip_self_update: bool, reexec_args: list[str])
 
 
 def update_own_apps() -> None:
-    """CaramOS Doanh nghiệp, Ký số, the Xfce plugin, the patched xfdesktop4: when installed, they update with CaramOS
-    (own_apps.py).
+    """Every installed package whose newer version comes from the CaramOS PPA updates with CaramOS (own_apps.py).
 
     Called after self_update_ota_if_needed, not inside it, so that it runs in the engine the self-update just
     installed: the one before 1.5.4 re-execs into it with --skip-self-update and has no such step, so the first check
     that brings 1.5.4 would otherwise leave the apps for the next day's check."""
 
-    with finishing_before_stopping("updating CaramOS apps"):
+    with finishing_before_stopping("updating the CaramOS packages"):
         update_installed_own_apps()
 
 

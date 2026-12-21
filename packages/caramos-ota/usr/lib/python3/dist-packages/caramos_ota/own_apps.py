@@ -16,7 +16,10 @@ It never installs a package that is not there. It leaves alone a package someone
 dpkg has not finished installing. apt-get install marks what it is given as manually installed, so the packages that
 were automatically installed are marked so again afterwards (as system_update.py does). A failure is logged and never
 fails the check. All the upgradable packages go to apt-get in one command, so a package and the one it needs at the
-same version (xfdesktop4 and xfdesktop4-data) upgrade together.
+same version (xfdesktop4 and xfdesktop4-data) upgrade together. That command never removes a package (--no-remove):
+apt-get stops instead. When it fails, each package is tried alone, also without removals, so one package that cannot
+be installed (a Launchpad build published halfway, a missing dependency) does not hold back the others. A package
+alone still brings what its Depends need at the same version: xfdesktop4 upgrades xfdesktop4-data.
 
 Phase 4a adds the per-release list: the version of each PPA package that the installed caramos-ota allows.
 """
@@ -97,8 +100,13 @@ def candidate_from_ppa(package: str, policy: Callable[[str], str] = apt_policy) 
             version = stripped.removeprefix("***").split()
             in_candidate = bool(version) and version[0] == candidate
         elif in_candidate and PPA_PATTERN in stripped:
+            # Also when Mint (or Ubuntu) has the very same version: apt may fetch it from there, the files are the same.
             return candidate
     return None
+
+
+def install_without_removals(packages: list[str]) -> bool:
+    return install_packages(packages, no_remove=True)
 
 
 def version_gt(left: str, right: str) -> bool:
@@ -152,13 +160,28 @@ def upgradable_own_apps(status: Callable[[str], tuple[str, str]] = package_statu
     return found
 
 
-def update_installed_own_apps(install: Callable[[list[str]], bool] = install_packages,
+def install_one_by_one(packages: list[str], install: Callable[[list[str]], bool]) -> list[str]:
+    """After the combined install failed: each package alone; the ones that went in."""
+
+    done = []
+    for package in packages:
+        try:
+            if install([package]):
+                done.append(package)
+                continue
+            log_error(f"CaramOS package not updated: apt-get could not install {package}")
+        except Exception as exc:  # noqa: BLE001 - one package must not stop the others
+            log_error(f"CaramOS package not updated: {package}: {exc}")
+    return done
+
+
+def update_installed_own_apps(install: Callable[[list[str]], bool] = install_without_removals,
                               find: Callable[[], list[str]] = upgradable_own_apps,
                               is_root: Callable[[], bool] = lambda: os.geteuid() == 0,
                               auto: Callable[[list[str]], set[str]] = auto_installed,
                               mark_auto: Callable[[list[str]], None] = mark_auto) -> list[str]:
-    """Daily check: upgrade, in one apt-get install, the installed PPA packages that have a newer version; the
-    packages it upgraded. Never fails the OTA run."""
+    """Daily check: upgrade the installed PPA packages that have a newer version, in one apt-get install, then one by
+    one if that fails; the packages it upgraded. Never fails the OTA run."""
 
     if not is_root():
         return []
@@ -169,16 +192,19 @@ def update_installed_own_apps(install: Callable[[list[str]], bool] = install_pac
         was_auto = sorted(set(auto(packages)) & set(packages))
         log_info(f"Updating CaramOS packages: {', '.join(packages)}")
         try:
-            installed = install(packages)
+            if install(packages):
+                return packages
+            if len(packages) == 1:
+                log_error(f"CaramOS package not updated: apt-get could not install {packages[0]}")
+                return []
+            log_warn(f"apt-get could not install {', '.join(packages)} together: trying each alone")
+            return install_one_by_one(packages, install)
         finally:
             if was_auto:
                 try:
                     mark_auto(was_auto)
                 except Exception as exc:  # noqa: BLE001 - the upgrade itself is done
                     log_error(f"Could not mark {', '.join(was_auto)} as automatically installed again: {exc}")
-        if installed:
-            return packages
-        log_error(f"CaramOS packages not updated: apt-get could not install {', '.join(packages)}")
     except Exception as exc:  # noqa: BLE001 - this step must never stop the update of CaramOS itself
         log_error(f"CaramOS packages not updated: {exc}")
     return []

@@ -4,12 +4,13 @@ unfinished packages stay, and a failure never fails the check. Every apt call is
 
 from __future__ import annotations
 
+import inspect
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
-from caramos_ota import own_apps
+from caramos_ota import apt, own_apps
 
 MAIN_LIST = "ppa.launchpadcontent.net_vietnamlinuxfamily_caram-os_ubuntu_dists_noble_main_binary-amd64_Packages"
 TEST_LIST = ("ppa.launchpadcontent.net_vietnamlinuxfamily_caram-os-test_ubuntu_dists_noble_main_binary-amd64_"
@@ -109,6 +110,15 @@ class CandidateFromPpaTests(unittest.TestCase):
                                                      [("0.4.0", [UBUNTU]), ("0.3.1", [MAIN_PPA]),
                                                       ("0.2.0", [MAIN_PPA])])),
                           "the PPA only under other, older versions")
+
+    def test_a_mint_pin_beats_a_newer_ppa_version(self) -> None:
+        # Mint's upstream source is pinned at 700 (design 4.1.2): its version is the candidate although the PPA has
+        # a higher one, so the PPA does not supply the candidate and nothing is upgraded from it.
+        text = ("xfdesktop4:\n  Installed: 4.18.1-1build3\n  Candidate: 4.18.1-2mint1\n  Version table:\n"
+                "     4.18.1-2mint1 700\n        700 http://packages.linuxmint.com zena/upstream amd64 Packages\n"
+                "     4.18.1-2build3+caramos1 500\n        500 " + MAIN_PPA + "\n"
+                " *** 4.18.1-1build3 500\n        500 " + UBUNTU + "\n        100 /var/lib/dpkg/status\n")
+        self.assertIsNone(own_apps.candidate_from_ppa("xfdesktop4", policy=lambda package: text))
 
     def test_the_installed_candidate_and_no_candidate(self) -> None:
         self.assertEqual("0.3.1", self.candidate(policy_text("caramos-business", "0.3.1", "0.3.1",
@@ -236,6 +246,75 @@ class UpdateTests(unittest.TestCase):
         self.assertEqual(["fcitx5"], own_apps.update_installed_own_apps(
             install=lambda packages: True, find=lambda: ["fcitx5"], is_root=lambda: True,
             auto=lambda names: {"fcitx5"}, mark_auto=mark_auto))
+
+    def test_this_path_never_removes_a_package(self) -> None:
+        self.assertIs(own_apps.install_without_removals,
+                      inspect.signature(own_apps.update_installed_own_apps).parameters["install"].default)
+        with mock.patch.object(apt, "run_command") as run:
+            self.assertTrue(own_apps.install_without_removals(["fcitx5", "libfcitx5core7"]))
+        command = run.call_args.args[0]
+        self.assertEqual(["install", "--yes", "--no-remove", "--", "fcitx5", "libfcitx5core7"],
+                         command[command.index("install"):])
+        self.assertEqual(apt.apt_get("install", "--yes", "--no-remove", "--", "fcitx5", "libfcitx5core7"), command)
+
+    def test_the_self_update_command_is_unchanged(self) -> None:
+        with mock.patch.object(apt, "run_command") as run:
+            self.assertTrue(apt.install_packages(["caramos-ota", "fcitx5-lotus"]))
+        self.assertEqual(apt.apt_get("install", "--yes", "--", "caramos-ota", "fcitx5-lotus"), run.call_args.args[0])
+        self.assertNotIn("--no-remove", run.call_args.args[0])
+
+    def test_one_bad_package_does_not_block_the_others(self) -> None:
+        calls: list[list[str]] = []
+
+        def install(packages: list[str]) -> bool:
+            calls.append(list(packages))
+            return "veyon-service" not in packages
+
+        with mock.patch.object(own_apps, "log_error") as log_error:
+            updated = own_apps.update_installed_own_apps(
+                install=install, find=lambda: ["caramos-business", "veyon-service", "xfdesktop4", "xfdesktop4-data"],
+                is_root=lambda: True, auto=lambda names: set(), mark_auto=mock.Mock())
+        self.assertEqual(["caramos-business", "xfdesktop4", "xfdesktop4-data"], updated)
+        self.assertEqual([["caramos-business", "veyon-service", "xfdesktop4", "xfdesktop4-data"],
+                          ["caramos-business"], ["veyon-service"], ["xfdesktop4"], ["xfdesktop4-data"]], calls,
+                         "xfdesktop4 and xfdesktop4-data go together first; one by one only after a failure")
+        self.assertTrue(any("veyon-service" in call.args[0] for call in log_error.call_args_list),
+                        "the log names the package that still fails")
+
+    def test_a_single_package_is_not_tried_twice(self) -> None:
+        install = mock.Mock(return_value=False)
+        self.assertEqual([], own_apps.update_installed_own_apps(install=install, find=lambda: ["caramos-business"],
+                                                                is_root=lambda: True, auto=lambda names: set(),
+                                                                mark_auto=mock.Mock()))
+        install.assert_called_once_with(["caramos-business"])
+
+    def test_auto_marks_restored_after_the_fallback(self) -> None:
+        order: list[str] = []
+        mark_auto = mock.Mock(side_effect=lambda names: order.append("mark"))
+
+        def install(packages: list[str]) -> bool:
+            order.append("install")
+            return packages == ["libfcitx5core7"]
+
+        updated = own_apps.update_installed_own_apps(
+            install=install, find=lambda: ["fcitx5", "libfcitx5core7"], is_root=lambda: True,
+            auto=lambda names: {"libfcitx5core7", "fcitx5"}, mark_auto=mark_auto)
+        self.assertEqual(["libfcitx5core7"], updated)
+        mark_auto.assert_called_once_with(["fcitx5", "libfcitx5core7"])
+        self.assertEqual(["install", "install", "install", "mark"], order, "marks after every try")
+
+    def test_a_retry_that_raises_never_raises(self) -> None:
+        def install(packages: list[str]) -> bool:
+            if packages == ["opensc"]:
+                raise OSError("apt-get vanished")
+            return len(packages) == 1
+
+        mark_auto = mock.Mock()
+        updated = own_apps.update_installed_own_apps(
+            install=install, find=lambda: ["fastfetch", "opensc"], is_root=lambda: True,
+            auto=lambda names: {"opensc"}, mark_auto=mark_auto)
+        self.assertEqual(["fastfetch"], updated)
+        mark_auto.assert_called_once_with(["opensc"])
 
     def test_the_apt_mark_commands(self) -> None:
         result = mock.Mock(returncode=0, stdout="xfdesktop4-data\n")

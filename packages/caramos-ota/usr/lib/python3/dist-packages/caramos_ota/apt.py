@@ -407,9 +407,12 @@ def apt_get(*arguments: str) -> list[str]:
     return ["apt-get", *APT_NONINTERACTIVE_OPTIONS, *arguments]
 
 
-def install_packages(packages: list[str]) -> bool:
+def install_packages(packages: list[str], *, no_remove: bool = False) -> bool:
+    """apt-get install; with no_remove, apt-get stops instead of removing a package (own_apps.py's daily upgrade)."""
+
+    options = ["--yes", "--no-remove"] if no_remove else ["--yes"]
     try:
-        run_command(apt_get("install", "--yes", "--", *packages), env=noninteractive_environment())
+        run_command(apt_get("install", *options, "--", *packages), env=noninteractive_environment())
         return True
     except subprocess.CalledProcessError:
         return False

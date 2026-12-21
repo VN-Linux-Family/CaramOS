@@ -133,6 +133,12 @@ cc_round_button (const char *icon_name, const char *tooltip, GCallback on_click,
   return button;
 }
 
+void
+cc_round_button_set_icon_size (GtkWidget *button, int pixel_size)
+{
+  gtk_image_set_pixel_size (GTK_IMAGE (gtk_bin_get_child (GTK_BIN (button))), pixel_size);
+}
+
 GtkWidget *
 cc_pill_new (GCallback on_click, gpointer data)
 {
@@ -358,6 +364,7 @@ cc_slider_row_set_tahoe (GtkWidget *widget, gboolean tahoe)
 
   gtk_widget_set_visible (row->value_label, !tahoe);
   gtk_widget_set_visible (row->end_icon, tahoe);
+  gtk_box_set_spacing (GTK_BOX (widget), tahoe ? 8 : 6); /* Cinnamon's tahoe.css */
 }
 
 gboolean
@@ -453,7 +460,8 @@ cc_tile_new (const char *const *icon_names, const char *title, const char *subti
   tile->main = gtk_button_new ();
   gtk_widget_set_size_request (slot, 22, 22);
   tile->image = cc_icon_new (icon_names, 16, "caramos-cc-tile-icon");
-  gtk_box_pack_start (GTK_BOX (slot), tile->image, FALSE, FALSE, 0);
+  /* In the middle of the slot: "Kính kiểu macOS" makes it a 34 px badge (owner 21/12: the icon was at its left). */
+  gtk_box_set_center_widget (GTK_BOX (slot), tile->image);
   gtk_box_pack_start (GTK_BOX (content), slot, FALSE, FALSE, 0);
   gtk_box_set_spacing (GTK_BOX (content), 6);
   gtk_widget_set_valign (labels, GTK_ALIGN_CENTER);
@@ -580,6 +588,12 @@ cc_tile_set_enabled (GtkWidget *widget, gboolean enabled)
   if (tile->arrow != NULL)
     gtk_widget_set_sensitive (tile->arrow, enabled);
   cc_set_class (tile->target, "caramos-cc-disabled", !enabled);
+}
+
+void
+cc_tile_set_icon_size (GtkWidget *widget, int pixel_size)
+{
+  gtk_image_set_pixel_size (GTK_IMAGE (tile_of (widget)->image), pixel_size);
 }
 
 void

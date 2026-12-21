@@ -2123,9 +2123,27 @@ set_tahoe (CcPopup *popup, gboolean tahoe)
   gtk_widget_set_size_request (popup->card, tahoe ? CC_POPUP_TAHOE_WIDTH : CC_POPUP_CARD_WIDTH, -1);
   /* Tahoe's round buttons: in the middle, 42 px apart (its spacing on Cinnamon). */
   gtk_box_set_spacing (GTK_BOX (popup->header_buttons), tahoe ? 42 : 8);
+
   gtk_box_set_child_packing (GTK_BOX (popup->header), popup->header_buttons, tahoe, FALSE, 0,
                              tahoe ? GTK_PACK_START : GTK_PACK_END);
   gtk_widget_set_halign (popup->header_buttons, tahoe ? GTK_ALIGN_CENTER : GTK_ALIGN_FILL);
+}
+
+/* cc-icons-1: the icons at the sizes of the Cinnamon applet's layout (icon-size in its stylesheet, quick/style.css,
+ * tahoe.css), drawn at that size: the look's CSS scaled a 16 px icon before, blurred, and the icon theme may draw
+ * another picture at the bigger size (MacTahoe's settings button: switches at 22 px, a gear at 16; owner 21/12). */
+static void
+set_icon_sizes (CcPopup *popup, int layout)
+{
+  GtkWidget *tiles[N_TILES];
+  GList *buttons = gtk_container_get_children (GTK_CONTAINER (popup->header_buttons));
+
+  tile_widgets (popup, tiles);
+  for (guint i = 0; i < N_TILES; i++)
+    cc_tile_set_icon_size (tiles[i], layout == LAYOUT_TAHOE ? 18 : layout == LAYOUT_QUICK ? 20 : 16);
+  for (GList *l = buttons; l != NULL; l = l->next)
+    cc_round_button_set_icon_size (l->data, layout == LAYOUT_TAHOE ? 22 : layout == LAYOUT_QUICK ? 16 : 15);
+  g_list_free (buttons);
 }
 
 /* What a gtk_widget_show_all of the card (build, the monitors' sliders) shows again: in the Tahoe layout the numbers
@@ -2169,10 +2187,13 @@ apply_look (CcPopup *popup)
   GtkWidget *modules[] = { popup->sound_module, popup->mic_module, popup->display_module };
   GPtrArray *order;
 
-  cc_card_popup_set_margins (CC_CARD_POPUP (popup), cc_look_popup_edge (popup->b->look),
+  /* On the screen's edge, as the Cinnamon applet's popup (POPUP_EDGE_MARGIN 0; Tahoe's padding is its gap); the quick
+   * settings' 8 px off it, as their stylesheet there. Before, CaramOS's card and Windows 11's stood 4 px off. */
+  cc_card_popup_set_margins (CC_CARD_POPUP (popup), layout == LAYOUT_QUICK ? cc_look_popup_edge (popup->b->look) : 0,
                              cc_look_popup_gap (popup->b->look));
   cc_set_class (GTK_WIDGET (popup), "caramos-cc-quick", quick);
   cc_set_class (GTK_WIDGET (popup), "caramos-cc-tahoe", layout == LAYOUT_TAHOE);
+  set_icon_sizes (popup, layout);
   if (quick)
     set_quick_dates (popup);
   gtk_widget_set_visible (popup->quick_date, quick);

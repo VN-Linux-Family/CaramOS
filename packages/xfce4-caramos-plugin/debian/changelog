@@ -1,5 +1,15 @@
 xfce4-caramos-plugin (2.20.0) UNRELEASED; urgency=medium
 
+  * Control Center (cc-icons-1): the icons at the sizes of the Cinnamon
+    applet's layout, drawn at that size (tiles 16, quick settings 20,
+    "Kính kiểu macOS" 18; round buttons 15, 16, 22), and centred in their
+    slot. Before, CaramOS Looks scaled 16 px icons, blurred, and the icon
+    theme drew another picture (MacTahoe's settings button: a gear where
+    Cinnamon has switches); under "Kính kiểu macOS" each tile's icon sat
+    on the left of its round badge (owner 21/12). The popup stands on the
+    screen's edge as the applet's (the quick settings 8 px off it, as
+    there; CaramOS's card and Windows 11's were 4 px off), and the Tahoe
+    sliders' parts are 8 px apart.
   * App name: the name's box (#caramos-appname) takes :hover while the
     pointer is over the plugin, so CaramOS Looks lights it as Cinnamon's
     applet; GTK gives :hover only to a widget with a window (owner 21/12:

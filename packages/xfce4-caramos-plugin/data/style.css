@@ -14,6 +14,7 @@ window.caramos-cc {
   color: rgba(48, 48, 48, 0.94);
   border-radius: 28px;
   border: 1px solid rgba(0, 0, 0, 0.06);
+  background-clip: border-box; /* the ground under the rim too, as St draws it: not the desktop through it */
   padding: 10px 12px;
 }
 

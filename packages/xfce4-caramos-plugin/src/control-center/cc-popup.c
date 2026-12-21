@@ -77,7 +77,7 @@ struct _CcPopup
   GtkWidget *wired, *wifi, *vpn, *bluetooth, *dark, *night, *power_mode, *accent, *dnd, *taskbar;
   gboolean looks_tile; /* the taskbar slot opens CaramOS Looks (cc_look_installed), as on Cinnamon */
   GtkWidget *network_row, *connections_row, *display_row, *power_row, *notifications_row;
-  GtkWidget *tile_gap;   /* the empty half after a row's lone tile (a reference of ours, as each tile's) */
+  gboolean tiles_held;   /* each tile has a reference of ours: they leave their rows and come back (cc-tiles) */
   char **tiles;          /* cc-tiles: the ids shown, NULL for all */
   XfconfChannel *channel; /* following PROPERTY_BASE/tiles, NULL otherwise */
   char *tiles_property;
@@ -1786,7 +1786,7 @@ cc_popup_dispose (GObject *object)
   g_clear_object (&popup->sound_module);
   g_clear_object (&popup->mic_module);
   g_clear_object (&popup->display_module);
-  if (popup->tile_gap != NULL)
+  if (popup->tiles_held)
     {
       GtkWidget *tiles[N_TILES];
 
@@ -1796,8 +1796,7 @@ cc_popup_dispose (GObject *object)
           gtk_widget_destroy (tiles[i]); /* the ones not in a row now */
           g_object_unref (tiles[i]);
         }
-      gtk_widget_destroy (popup->tile_gap);
-      g_clear_object (&popup->tile_gap);
+      popup->tiles_held = FALSE;
     }
 }
 
@@ -1881,8 +1880,9 @@ cc_popup_tile (CcPopup *popup, const char *id)
   return NULL;
 }
 
-/* The tiles of popup->tiles in their fixed order, two to a row from the first row, with no gap; a lone last tile
- * keeps its half of the row (tile_gap fills the other). The rows left over hide. */
+/* The tiles of popup->tiles, each in its own row (two tiles to a row, in the fixed order), as Cinnamon's Control
+ * Center hides a tile where it is (caramos-looks, _caramosTiles; owner 21/12: Xfce must look like Cinnamon). A lone
+ * tile takes its row's whole width (the row is homogeneous); a row with none hides. */
 static void
 place_tiles (CcPopup *popup)
 {
@@ -1902,17 +1902,12 @@ place_tiles (CcPopup *popup)
   for (guint i = 0; i < N_TILES; i++)
     if (popup->tiles == NULL || g_strv_contains ((const char *const *) popup->tiles, CC_POPUP_TILE_IDS[i]))
       {
-        gtk_box_pack_start (GTK_BOX (rows[shown / 2]), tiles[i], TRUE, TRUE, 0);
+        gtk_box_pack_start (GTK_BOX (rows[i / 2]), tiles[i], TRUE, TRUE, 0);
         gtk_widget_show_all (tiles[i]);
-        shown++;
+        shown |= 1u << (i / 2);
       }
-  if (shown % 2 == 1)
-    {
-      gtk_box_pack_start (GTK_BOX (rows[shown / 2]), popup->tile_gap, TRUE, TRUE, 0);
-      gtk_widget_show (popup->tile_gap);
-    }
   for (guint i = 0; i < N_TILE_ROWS; i++)
-    gtk_widget_set_visible (rows[i], i < (shown + 1) / 2);
+    gtk_widget_set_visible (rows[i], (shown & (1u << i)) != 0);
   tahoe_show (popup);
 }
 
@@ -2322,8 +2317,8 @@ build (CcPopup *popup)
   popup->display_row = tile_row (popup);
   popup->power_row = tile_row (popup);
   popup->notifications_row = tile_row (popup);
-  /* The tiles move between the rows (cc-tiles): each has a reference of ours. */
-  popup->tile_gap = g_object_ref_sink (gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0));
+  /* The tiles leave their rows and come back (cc-tiles): each has a reference of ours. */
+  popup->tiles_held = TRUE;
   {
     GtkWidget *tiles[N_TILES];
 

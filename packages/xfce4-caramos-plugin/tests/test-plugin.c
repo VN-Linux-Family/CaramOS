@@ -1555,8 +1555,7 @@ body_clock_item (void)
   stop_bus ();
 }
 
-/* The tiles of the popup in rows, as "wired wifi|vpn bluetooth|..." ("-" for the gap after a lone tile), and the
- * number of rows shown. */
+/* The tiles of the popup in rows, as "wired wifi|vpn bluetooth|...", and the number of rows shown. */
 static char *
 tile_layout (CcPopup *popup, guint *rows_shown)
 {
@@ -1607,7 +1606,9 @@ layout_is (CcPopup *popup, const char *expected, guint rows)
   return same;
 }
 
-/* cc-tiles: /plugins/plugin-<id>/tiles is a filter of the fixed order; the tiles pack two to a row without a gap. */
+/* cc-tiles: /plugins/plugin-<id>/tiles is a filter; each tile stays in its own row, as on Cinnamon (the Control
+ * Center's _caramosTiles hides a tile where it is, owner 21/12: Xfce must look like Cinnamon). A lone tile takes its
+ * row's whole width; a row with none hides. */
 static void
 body_tiles_settings (void)
 {
@@ -1623,10 +1624,10 @@ body_tiles_settings (void)
   popup = cc_control_center_popup (box);
   g_assert_true (layout_is (popup, all, 5));
 
-  /* Some ids, out of order and with one unknown: the fixed order, packed. */
+  /* Some ids, out of order and with one unknown: each in its own row. */
   xq ("-c", "xfce4-panel", "-p", STATUS_BASE "/tiles", "-n", "-a", "-t", "string", "-s", "dnd", "-t", "string", "-s",
       "wifi", "-t", "string", "-s", "screenshot", "-t", "string", "-s", "night-light", NULL);
-  g_assert_true (WAIT (layout_is (popup, "wifi night-light|dnd -", 2)));
+  g_assert_true (WAIT (layout_is (popup, "wifi|night-light|dnd", 3)));
   g_assert_null (gtk_widget_get_parent (cc_popup_tile (popup, "wired")));
   /* The inline card of a tile opens under the tile's row now. */
   {
@@ -1641,7 +1642,7 @@ body_tiles_settings (void)
     g_assert_true (WAIT (layout_is (popup, all, 5)));
     xq ("-c", "xfce4-panel", "-p", STATUS_BASE "/tiles", "-n", "-a", "-t", "string", "-s", "taskbar", "-t", "string",
         "-s", "dark", NULL);
-    g_assert_true (WAIT (layout_is (popup, "dark taskbar", 1)));
+    g_assert_true (WAIT (layout_is (popup, "dark|taskbar", 2)));
     gtk_button_clicked (GTK_BUTTON (find_class (cc_popup_tile (popup, "taskbar"), "caramos-cc-simple-tile")));
     g_assert_cmpstr (cc_popup_inline_kind (popup), ==, "taskbar");
     children = gtk_container_get_children (GTK_CONTAINER (card));
@@ -1660,7 +1661,7 @@ body_tiles_settings (void)
 
   /* One string: a list of one. An empty one (xfconf-query cannot write an empty array): no tiles, the sliders stay. */
   status_set ("tiles", "string", "bluetooth");
-  g_assert_true (WAIT (layout_is (popup, "bluetooth -", 1)));
+  g_assert_true (WAIT (layout_is (popup, "bluetooth", 1)));
   status_remove ("tiles");
   status_set ("tiles", "string", "");
   g_assert_true (WAIT (layout_is (popup, "", 0)));

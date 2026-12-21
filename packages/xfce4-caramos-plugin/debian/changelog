@@ -1,5 +1,10 @@
 xfce4-caramos-plugin (2.20.0) UNRELEASED; urgency=medium
 
+  * Control Center (cc-tiles): a tile left out hides where it is, as on
+    Cinnamon; the others keep their rows and a lone tile takes its row's
+    whole width. Before, the tiles shown packed two to a row, so under
+    "Kính kiểu macOS" Wi-Fi sat beside Bluetooth where Cinnamon has a row
+    each (owner 21/12: Xfce must look like Cinnamon).
   * Launcher: the search finds the files and folders of the home folder,
     as CaramOS Looks' homesearch.js on Cinnamon (ln-files.c): after the
     apps under "Tệp" in the launcher, after the apps in Launchpad, and in

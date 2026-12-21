@@ -11,7 +11,8 @@ Plugin thanh tác vụ Xfce của CaramOS, đóng gói cho PPA. Trên CaramOS Xf
 - `caramos-appname`: tên ứng dụng đang dùng, cho thanh trên của kiểu macOS trong CaramOS Looks;
 - `caramos-clock`: đồng hồ của Control Center đứng riêng, đặt ở đâu trên thanh cũng được (đồng hồ giữa thanh của
   CaramOS Looks);
-- `caramos-workspaces`: các không gian làm việc dạng chấm, số hay tên, như trên Cinnamon.
+- `caramos-workspaces`: các không gian làm việc dạng chấm, số hay tên, như trên Cinnamon;
+- `caramos-feedback`: nút Góp ý & hỗ trợ, mở menu như applet của bản Cinnamon.
 
 ### CSS: mặc định ở FALLBACK, Looks đè ở THEME
 
@@ -580,3 +581,26 @@ Vì vậy, khi phát hành bản đầu tiên có Xfce, phải đưa gói lên P
   `config/includes.chroot.xfce/etc/dconf/db/local.d/03-caramos-xfce-nm-applet`.
 
 Test: `tests/` của gói này (C), và `packages/caramos-ota/tests/test_xfce_panel_islands.py`.
+
+## Góp ý & hỗ trợ (`caramos-feedback`, `feedback-1`)
+
+Từ bản 2.20.0. Trước đó nút Góp ý & hỗ trợ trên Xfce là một launcher của xfce4-panel (`caramos-help-panel.desktop` của
+caramos-ota). Nút launcher không bao giờ hẹp hơn một ô vuông bằng bề dày thanh, nên ở kiểu Windows nó rộng 48 px trong
+khi ô của Cinnamon rộng 36 px; bấm vào thì mở thẳng cửa sổ Góp ý, còn Cinnamon mở menu. Chủ dự án (20/12): Xfce phải
+giống Cinnamon cả hình lẫn cách dùng.
+
+- Nút: dấu hỏi của theme (`dialog-question-symbolic`), 16 px như các icon của Control Center. Nút rộng bằng icon cộng
+  CSS bao quanh (CaramOS Looks đặt theo từng kiểu), không bị ép thành ô vuông. Widget: `#caramos-feedback-<id>`, nút
+  `#caramos-feedback-button` (là `button` trong CSS, có `:checked` khi menu đang mở).
+- Menu (lớp `caramos-help-popup`): giống applet `caramos-help@caramos` của caramos-ota. Đầu menu là tiêu đề, rồi bốn
+  việc: Nhờ giúp đỡ, Báo lỗi, Góp ý (`caramos-help --type os|bug|feedback`), Kiểm tra driver (`caramos-driver-check`).
+  Sau đó tới tối đa 5 yêu cầu VNLF đã nhận, lấy từ `~/.local/state/caramos-help/requests.json`; bấm vào thì mở trang
+  của yêu cầu. Còn nhiều hơn thì có dòng "Xem tất cả N yêu cầu" (`caramos-help --requests`).
+- Chữ lấy từ catalog `caramos-ota`, giống applet. Cách đọc và cách gọi tên các yêu cầu nằm ở `src/feedback/fb-requests.c`
+  (đã xong quá 30 ngày thì chỉ cửa sổ mới liệt kê); menu nằm ở `src/feedback/fb-menu.c`.
+- Một phút sau khi đăng nhập, rồi cứ 30 phút một lần, nếu có yêu cầu thì plugin chạy `caramos-help --refresh` (mỗi lần
+  một tiến trình) để hỏi VNLF, như applet.
+- Cỡ menu đo theo bản Cinnamon (21/12, 1280x800): mục cách mép menu 18 px, cao 47 px, dải sáng bo 10 px, icon ở giữa hai dòng chữ; menu bo 12 px (theme CaramOS vẽ menu của Cinnamon như vậy, 24 px trong stylesheet của applet không phải thứ hiện ra),
+  cách mục 7 px ở trên và dưới. Theme CaramOS trên Cinnamon vẽ dấu phân cách thành 38 px khoảng trống, không kẻ
+  đường, nên plugin cũng vậy. CSS này ở mức ứng dụng, dưới `gtk.css` của CaramOS Looks. Khi có compositor, cửa sổ menu
+  dùng visual có kênh alpha để góc bo trong suốt.

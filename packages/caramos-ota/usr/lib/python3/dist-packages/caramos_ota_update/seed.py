@@ -17,7 +17,7 @@ import os
 from pathlib import Path
 from typing import Any
 
-from .ledger import fsync_directory, load_ledger, open_temporary, save_ledger
+from .ledger import load_ledger, replace_file, save_ledger
 from .registry import MigrationDescriptor
 from .version_metadata import caramos_release_content
 
@@ -107,21 +107,5 @@ def _refuse_symlinked(root: Path, path: Path) -> None:
 def _write_release_file(path: Path, content: str) -> None:
     """Write /etc/caramos-release atomically (a temporary file renamed over it), mode 0644, and durably."""
 
-    data = content.encode("utf-8")
     path.parent.mkdir(parents=True, exist_ok=True)
-    temp = path.with_name(f".{path.name}.caramos-seed")
-    fd = open_temporary(temp)
-    try:
-        with os.fdopen(fd, "wb") as handle:
-            handle.write(data)
-            handle.flush()
-            os.fchmod(handle.fileno(), 0o644)
-            os.fsync(handle.fileno())
-        os.replace(temp, path)
-        fsync_directory(path.parent)
-    except BaseException:
-        try:
-            os.unlink(temp)
-        except FileNotFoundError:
-            pass
-        raise
+    replace_file(path, content.encode("utf-8"), ".caramos-seed")

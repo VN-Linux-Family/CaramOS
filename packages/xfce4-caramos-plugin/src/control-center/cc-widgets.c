@@ -464,6 +464,9 @@ cc_tile_new (const char *const *icon_names, const char *title, const char *subti
   gtk_box_set_center_widget (GTK_BOX (slot), tile->image);
   gtk_box_pack_start (GTK_BOX (content), slot, FALSE, FALSE, 0);
   gtk_box_set_spacing (GTK_BOX (content), 6);
+  /* The icon and the two lines in the middle of the tile together, the icon in the middle of the lines' height, as the
+   * Cinnamon applet lays them out: the icon was 1 px lower in the middle of the whole tile. */
+  gtk_widget_set_valign (content, GTK_ALIGN_CENTER);
   gtk_widget_set_valign (labels, GTK_ALIGN_CENTER);
   title_label = cc_label_new (title, "caramos-cc-tile-title", TRUE);
   tile->subtitle = cc_label_new (subtitle, "caramos-cc-tile-subtitle", TRUE);

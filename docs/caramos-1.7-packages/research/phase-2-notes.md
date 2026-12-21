@@ -151,3 +151,18 @@ caramos-ota's real changelog, is skipped because caramos-ota has no 1.6.x yet (`
 run in `qa-runs/` and change PKG-04 to "đạt". This must be done before phase 2 is signed: phase 2 requires every P0
 of PKG.
 
+
+## 10. The daily Cinnamon check must stop checking out this branch (CIN-01)
+
+Source: the move of CIN-01 to a daily run (owner decision 2026-12-21) and its review. `cinnamon-patch-check` runs
+once a day from `.github/workflows/cinnamon-patches.yml` on `main`, which checks out `caramos-1.7-packages`
+(`ref:`), because the check's code lives only here until 1.7.0. Once `main` has been merged into this branch the
+file is the same on both sides, so the 1.7.0 merge diff will never show the `ref:` line. Left in place, the daily
+run keeps testing this branch: green while `main`'s patches drift if the branch is kept, red every day if it is
+deleted.
+
+**Who:** whoever opens the first PR that merges `main` into `caramos-1.7-packages` after `cinnamon-patches.yml` is
+on `main` (the same PR as item 9 if it comes first). In that PR, delete the `ref: caramos-1.7-packages` line (and
+its `with:` and comment) from the branch's own copy of `cinnamon-patches.yml`. Only `main`'s copy is scheduled, so
+this changes nothing until 1.7.0; the 1.7.0 merge into `main` then carries the removal by itself. After 1.7.0, check
+that the next daily run's checkout step shows `main`.

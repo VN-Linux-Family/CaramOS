@@ -201,8 +201,10 @@ It runs once a day (08:23 in Vietnam) from `.github/workflows/cinnamon-patches.y
 `caramos-1.7-packages`, and can be started by hand there (Run workflow). A change that does not apply opens an issue
 titled "Bản vá Cinnamon không còn áp được lên Cinnamon mới của Mint", or comments on the open one; a fetch failure
 fails the run without an issue. Until owner decision 21/12 it ran on every pull request, where a Mint mirror outage
-turned every pull request red. GitHub runs a schedule only from the default branch; once 1.7.0 merges into `main`, the
-workflow drops its `ref:` and checks `main`.
+turned every pull request red. GitHub runs a schedule only from the default branch, so until 1.7.0 the workflow lives
+on `main` with `ref: caramos-1.7-packages`. At the first merge of `main` into `caramos-1.7-packages`, delete that
+`ref:` in the branch's copy so the 1.7.0 merge makes the run check `main`
+(docs/caramos-1.7-packages/research/phase-2-notes.md, item 10).
 
 ```bash
 PYTHONPATH=packages/caramos-ota/usr/lib/python3/dist-packages \

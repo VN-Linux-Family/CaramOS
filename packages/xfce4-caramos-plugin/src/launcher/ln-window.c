@@ -2099,7 +2099,8 @@ ln_window_set_model (LnWindow *w, LnModel *model)
 }
 
 char *
-ln_window_glass_css (const char *uri, int width, int height, const GdkRectangle *monitor, int x, int y, int opacity)
+ln_window_glass_css (const char *uri, int width, int height, const GdkRectangle *monitor, int x, int y, int opacity,
+                     const char *ground)
 {
   static const struct
   {
@@ -2108,6 +2109,8 @@ ln_window_glass_css (const char *uri, int width, int height, const GdkRectangle 
   } tones[] = { { ".caramos-ln-window", 247, 249, 247 }, { ".caramos-ln-window.dark", 30, 35, 32 } };
   GString *css = g_string_new (NULL);
   char alpha[G_ASCII_DTOSTR_BUF_SIZE];
+  GdkRGBA own;
+  gboolean has_own = ground != NULL && gdk_rgba_parse (&own, ground);
   gboolean glass = uri != NULL && width > 0 && height > 0 && monitor != NULL && monitor->width > 0
                    && monitor->height > 0 && opacity < 100;
   int w = 0, h = 0, left = 0, top = 0;
@@ -2126,17 +2129,20 @@ ln_window_glass_css (const char *uri, int width, int height, const GdkRectangle 
     }
   for (guint i = 0; i < G_N_ELEMENTS (tones); i++)
     {
+      /* GROUND: the look's own colour, light and dark (frame = square: the Hyprland look's). */
+      int r = has_own ? (int) lround (own.red * 255) : tones[i].r, g = has_own ? (int) lround (own.green * 255) : tones[i].g,
+          b = has_own ? (int) lround (own.blue * 255) : tones[i].b;
+
       if (glass)
         g_string_append_printf (css,
                                 "%s .caramos-ln { background-color: rgb(%d, %d, %d); background-image: "
                                 "linear-gradient(rgba(%d, %d, %d, %s), rgba(%d, %d, %d, %s)), url(\"%s\"); "
                                 "background-size: auto, %dpx %dpx; background-position: 0 0, %dpx %dpx; "
                                 "background-repeat: no-repeat; background-origin: border-box; }\n",
-                                tones[i].scope, tones[i].r, tones[i].g, tones[i].b, tones[i].r, tones[i].g, tones[i].b,
-                                alpha, tones[i].r, tones[i].g, tones[i].b, alpha, uri, w, h, left, top);
+                                tones[i].scope, r, g, b, r, g, b, alpha, r, g, b, alpha, uri, w, h, left, top);
       else
         g_string_append_printf (css, "%s .caramos-ln { background-color: rgb(%d, %d, %d); background-image: none; }\n",
-                                tones[i].scope, tones[i].r, tones[i].g, tones[i].b);
+                                tones[i].scope, r, g, b);
     }
   return g_string_free (css, FALSE);
 }
@@ -2153,6 +2159,7 @@ update_glass (LnWindow *w)
   g_autofree char *wall = NULL, *path = NULL, *uri = NULL, *css = NULL, *key = NULL;
   int width = 0, height = 0;
   GStatBuf st;
+  const char *ground = w->settings.square && w->settings.frame_colors[0][0] != '\0' ? w->settings.frame_colors[0] : NULL;
 
   /* Before the bubble has a monitor to open on, the colour alone, and xfconf is not asked. */
   if (w->monitor.width > 0)
@@ -2162,9 +2169,10 @@ update_glass (LnWindow *w)
     }
   if (path != NULL && gdk_pixbuf_get_file_info (path, &width, &height) != NULL && width > 0 && height > 0)
     uri = g_filename_to_uri (path, NULL, NULL);
-  key = g_strdup_printf ("%s|%" G_GINT64_FORMAT "|%d,%d,%dx%d|%d,%d|%d", uri != NULL ? uri : "",
+  key = g_strdup_printf ("%s|%" G_GINT64_FORMAT "|%d,%d,%dx%d|%d,%d|%d|%s", uri != NULL ? uri : "",
                          uri != NULL && g_stat (path, &st) == 0 ? (gint64) st.st_mtime : (gint64) 0, w->monitor.x,
-                         w->monitor.y, w->monitor.width, w->monitor.height, w->x, w->y, w->settings.opacity);
+                         w->monitor.y, w->monitor.width, w->monitor.height, w->x, w->y, w->settings.opacity,
+                         ground != NULL ? ground : "");
   if (w->alpha != NULL && g_strcmp0 (key, w->glass_key) == 0)
     return;
   if (w->alpha != NULL)
@@ -2172,7 +2180,7 @@ update_glass (LnWindow *w)
       gtk_style_context_remove_provider (context, GTK_STYLE_PROVIDER (w->alpha));
       g_clear_object (&w->alpha);
     }
-  css = ln_window_glass_css (uri, width, height, &w->monitor, w->x, w->y, w->settings.opacity);
+  css = ln_window_glass_css (uri, width, height, &w->monitor, w->x, w->y, w->settings.opacity, ground);
   w->alpha = gtk_css_provider_new ();
   gtk_css_provider_load_from_data (w->alpha, css, -1, NULL);
   gtk_style_context_add_provider (context, GTK_STYLE_PROVIDER (w->alpha), GTK_STYLE_PROVIDER_PRIORITY_USER + 2);

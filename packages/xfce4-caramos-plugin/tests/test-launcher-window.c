@@ -942,10 +942,10 @@ static void
 test_glass_css (void)
 {
   GdkRectangle screen = { 0, 0, 1280, 800 }, right = { 1280, 0, 1920, 1080 };
-  g_autofree char *css = ln_window_glass_css ("file:///w/glass.jpg", 1280, 720, &screen, 8, 80, 70);
-  g_autofree char *second = ln_window_glass_css ("file:///w/glass.jpg", 1280, 720, &right, 1288, 300, 90);
-  g_autofree char *none = ln_window_glass_css (NULL, 0, 0, &screen, 8, 80, 70);
-  g_autofree char *solid = ln_window_glass_css ("file:///w/glass.jpg", 1280, 720, &screen, 8, 80, 100);
+  g_autofree char *css = ln_window_glass_css ("file:///w/glass.jpg", 1280, 720, &screen, 8, 80, 70, NULL);
+  g_autofree char *second = ln_window_glass_css ("file:///w/glass.jpg", 1280, 720, &right, 1288, 300, 90, NULL);
+  g_autofree char *none = ln_window_glass_css (NULL, 0, 0, &screen, 8, 80, 70, NULL);
+  g_autofree char *solid = ln_window_glass_css ("file:///w/glass.jpg", 1280, 720, &screen, 8, 80, 100, NULL);
 
   g_assert_nonnull (strstr (css, ".caramos-ln-window .caramos-ln { background-color: rgb(247, 249, 247); "
                                  "background-image: linear-gradient(rgba(247, 249, 247, 0.700), "
@@ -1014,6 +1014,39 @@ test_glass (Fixture *f, gconstpointer data)
   g_remove (wall);
   g_remove (blur);
   g_rmdir (dir);
+}
+
+/* "Khung bảng: Vuông, viền tím" (the Hyprland look, launcher-4): the bubble is the look's own ground, as on Cinnamon
+ * (style.css: .caramos-ln-glass in HYBG), not CaramOS's green-grey; light and dark, with or without a picture.
+ * Before 21/12 the glass's colour won and the Hyprland panel was #1e2320, Cinnamon's #1e1e2e. */
+static void
+test_glass_frame (Fixture *f, gconstpointer data)
+{
+  GtkStyleContext *context = gtk_widget_get_style_context (ln_window_get_card (f->window));
+  g_autofree char *css = NULL;
+  GdkRGBA *rgba = NULL;
+
+  apply (f, "frame", "square", 0);
+  apply (f, "frame-colors", "#1e1e2e,#b4befe,#5b4a8a,#cdd6f4,#a6adc8,#f38ba8,#28283b", 0);
+  for (guint dark = 0; dark < 2; dark++)
+    {
+      ln_window_set_look (f->window, dark, FALSE);
+      open_it (f);
+      gtk_style_context_get (context, gtk_style_context_get_state (context), "background-color", &rgba, NULL);
+      g_assert_cmpfloat_with_epsilon (rgba->alpha, 1.0, 0.002);
+      g_assert_cmpfloat_with_epsilon (rgba->red, 30.0 / 255.0, 0.002);
+      g_assert_cmpfloat_with_epsilon (rgba->green, 30.0 / 255.0, 0.002);
+      g_assert_cmpfloat_with_epsilon (rgba->blue, 46.0 / 255.0, 0.002);
+      gdk_rgba_free (rgba);
+      ln_window_hide (f->window);
+      flush ();
+    }
+  css = ln_window_glass_css ("file:///w/glass.jpg", 1280, 720, &(GdkRectangle){ 0, 0, 1280, 800 }, 8, 80, 70,
+                             "#1e1e2e");
+  g_assert_nonnull (strstr (css, ".caramos-ln-window .caramos-ln { background-color: rgb(30, 30, 46); "
+                                 "background-image: linear-gradient(rgba(30, 30, 46, 0.700)"));
+  g_assert_nonnull (strstr (css, ".caramos-ln-window.dark .caramos-ln { background-color: rgb(30, 30, 46); "));
+  ln_window_set_look (f->window, FALSE, FALSE);
 }
 
 static GdkRGBA
@@ -1195,6 +1228,7 @@ main (int argc, char **argv)
   ADD ("flat", test_flat);
   ADD ("change-while-open", test_change_while_open);
   ADD ("glass", test_glass);
+  ADD ("glass-frame", test_glass_frame);
   g_test_add_func ("/launcher-window/glass-css", test_glass_css);
   ADD ("looks", test_looks);
   g_test_add_func ("/launcher-window/button", test_button);

@@ -14,7 +14,7 @@ Hai danh sách được viết cạnh nhau để so, theo tiêu chí M1 mục 2 
 - "mở PR, check xanh thì merge" là một bước;
 - "chờ hai bản dựng ISO của `main` xanh, rồi gắn tag" là một bước;
 - "dựng gói nguồn, mở khóa chìa ký, tải lên" là một bước;
-- chờ Launchpad dựng xong và Published sau lần tải lên cuối của một bước là một bước riêng, vì người làm phải xem trạng thái rồi mới làm tiếp: bước 11 của 1.6.x, bước 7 và 11 của 1.7.x. Lần chờ nằm giữa các lệnh của cùng một bước thì thuộc bước đó: chờ bản dựng ISO rồi gắn tag (bước 9 của cả hai bên), chờ `caramos-desktop` Published rồi tải caramos-ota (bước 10 của 1.7.x) (rà soát vòng 5);
+- chờ Launchpad dựng xong và Published sau lần tải lên cuối của một bước là một bước riêng, vì người làm phải xem trạng thái rồi mới làm tiếp: bước 11 của 1.6.x, bước 7 và 11 của 1.7.x. Lần chờ nằm giữa các lệnh của cùng một bước thì thuộc bước đó: chờ bản dựng ISO rồi gắn tag (bước 9 của cả hai bên), chờ `caramos-desktop` Published rồi tải caramos-ota (bước 6 và bước 10 của 1.7.x) (rà soát vòng 5);
 - bước chỉ làm ở một loại bản (ghi "Chỉ bản có ISO" hay "Chỉ bản bàn giao") vẫn được đếm, ở cả hai bên;
 - từ 1.7.0 tới khi bàn giao đạt 100%, mỗi thay đổi còn một bước viết migration đánh dấu "superseded by package" (phần 1.7.x, "Ba điều cần biết trước"), giống bước 2 của 1.6.x. Danh sách 1.7.x dưới đây và các con số ở "So hai danh sách" là của lúc sau bàn giao, khi bước này không còn (rà soát vòng 5).
 
@@ -211,7 +211,7 @@ Ngày 21/12 anh quyết thêm, cho caramos-ota: gói này có trên mọi máy, 
    - Chạy lệnh đó khi bản thử `caramos-desktop` cùng số đã Published (chờ như bước 7). Hôm nay người làm tự xem trạng thái này; từ GĐ4a, script tải lên tự kiểm trước khi tải caramos-ota (TC-REL-02).
    - **Từ GĐ4a (anh quyết 21/12),** `upload-test` của `caramos-desktop` tải lên PPA thử. Cổng GĐ4a chạy cả chuỗi trên PPA thử (TC-REL-04), và sau 1.7.0 lệnh hiện tại sẽ từ chối, vì PPA chính đã có `caramos-desktop` thật. Đổi lệnh này là việc của GĐ4a (thiết kế mục 6).
 
-7. **Chờ Published.** Tới GĐ4a, `caramos-desktop` thử nằm trên PPA chính:
+7. **Chờ Published.** Tới GĐ4a, bản thử `caramos-desktop` nằm trên PPA chính:
 
    ```bash
    curl -s 'https://api.launchpad.net/1.0/~vietnamlinuxfamily/+archive/ubuntu/caram-os?ws.op=getPublishedSources&source_name=caramos-desktop&exact_match=true'
@@ -229,20 +229,21 @@ Ngày 21/12 anh quyết thêm, cho caramos-ota: gói này có trên mọi máy, 
 ### Phát hành thật (từ 1.7.0)
 
 9. **Chờ hai bản dựng ISO của `main` xanh, rồi gắn tag.** Giống bước 9 của 1.6.x: kiểm bằng `gh run list`, rồi gắn `ota-x.y.z.n` cho bản sửa nóng hoặc `vx.y.z` cho bản có ISO.
-   - Thiết kế 4.9 và TC-REL-04 cũng gắn tag trước khi tải lên PPA chính, như hôm nay (vòng soát 5 sửa 4.9 cho khớp; trước đó 4.9 để "dựng ISO khi cần" ở cuối). Thứ tự này được, vì ISO dựng từ các `.deb` vừa build trong một kho cục bộ, không chờ PPA (thiết kế 4.7).
+   - Thiết kế 4.9 và TC-REL-04 cũng gắn tag trước khi tải lên PPA chính, như hôm nay (rà soát vòng 5 sửa 4.9 cho khớp; trước đó 4.9 để "dựng ISO khi cần" ở cuối). Thứ tự này được, vì ISO dựng từ các `.deb` vừa build trong một kho cục bộ, không chờ PPA (thiết kế 4.7).
    - Từ GĐ2, ISO được dựng từ gói thay vì từ hook và overlay.
 
 10. **Tải lên PPA chính, cùng thứ tự với PPA thử** (GĐ4a). `caramos-desktop` lên trước, chờ Published, rồi tới caramos-ota.
     - caramos-ota vẫn lên như bước 10 của 1.6.x: `make -C packages/caramos-ota source`, `gpg-unlock`, rồi `upload`, trong clone sạch của tag.
     - `caramos-desktop` hôm nay chưa có lệnh tải bản thật lên PPA chính, chỉ có `upload-test` cho bản thử. Từ GĐ0 tới hết GĐ3 chỉ bản thử `~test` của `caramos-desktop` lên PPA chính (anh quyết 20/12). Lần đầu một bản thật lên PPA chính là bản phát hành 1.7.0 (GĐ4a, TC-REL-04).
-    - **Bản bàn giao (từ GĐ4a, anh quyết 21/12):** lệnh tải lên tạo dòng 5% của bản đó trên `/quan-tri` trước khi tải gì lên, không tạo được thì dừng. Việc này nằm trong lệnh, không thêm bước tay. Bản khác không cần dòng: không có dòng là 100%.
+    - **Bản bàn giao (từ GĐ4a, anh quyết 21/12):** lệnh tải lên tạo dòng 5% của bản đó trên `/quan-tri` trước khi tải gì lên, không tạo được thì dừng. Việc này nằm trong lệnh, không thêm bước tay. Lệnh nhận ra bản bàn giao nhờ hằng số `HANDOVER_RELEASE` trong migration bàn giao: số của bản đang tải lên bằng số đó (thiết kế 4.5). Bản khác không cần dòng: không có dòng là 100%.
+    - Bản sửa nóng ra sau bản bàn giao không có dòng riêng, nhưng bước bàn giao nằm trong nó vẫn theo dòng của bản bàn giao (rà soát vòng 5). Nên tỷ lệ đang đặt cho bản bàn giao vẫn giữ nguyên tác dụng sau mỗi bản sửa nóng.
 
 11. **Chờ Published trên PPA chính.** Theo dõi như bước 11 của 1.6.x. Khác ở chỗ: từ GĐ4a, bản bàn giao Published chưa có nghĩa là mọi máy nhận ngay, vì máy chỉ nhận khi nằm trong tỷ lệ phát (bước 12). Bản sửa nóng và các bản khác không có dòng tỷ lệ, nên tới mọi máy trong vòng một ngày như 1.6.x, nhưng dừng được bằng dòng 0%.
     - Không kiểm lại trên VM sau khi đã lên PPA chính, như bước 12 của 1.6.x (anh quyết 21/12, như thiết kế 4.9). Cùng mã nguồn đã được kiểm trên VM từ PPA thử ở bước 8, và từ GĐ4a bản nào cũng dừng được trên `/quan-tri`.
 
 12. **(Chỉ bản bàn giao) Tăng dần tỷ lệ phát** (GĐ4a).
     - Tỷ lệ của từng bản CaramOS đặt trên trang quản trị `/quan-tri` của landing. Một tỷ lệ áp cho mọi gói CaramOS của bản đó.
-    - Bản không có dòng là 100% (anh quyết 21/12): landing trả 100, máy coi đó là câu trả lời bình thường. Bản sửa nóng (`x.y.z.n`) và các bản khác không cần dòng, nên không có bước này.
+    - Bản không có dòng là 100% (anh quyết 21/12): landing trả 100, máy coi đó là câu trả lời bình thường. Bản sửa nóng (`x.y.z.n`) và các bản khác không cần dòng, nên không có bước này. Bản bàn giao 1.7.0.n cũng có dạng `x.y.z.n` nhưng vẫn có dòng; bước bàn giao trong các bản sửa nóng sau nó theo dòng này (rà soát vòng 5).
     - Bản bàn giao đã có dòng 5% từ bước 10. Lên 25% rồi 100%, mỗi nấc ít nhất 3 ngày, khi không có báo cáo `failed` nào chưa rõ nguyên nhân. Nhịp này là đề xuất của thiết kế (mục 6, GĐ4b), anh chỉnh được.
     - Đặt về 0% là dừng khẩn, với bất kỳ bản nào.
     - Endpoint trả tỷ lệ và chỗ sửa trên `/quan-tri` làm ở GĐ4a (thiết kế 4.10), cùng phần đọc tỷ lệ trong caramos-ota (thiết kế 4.1.3, A12).

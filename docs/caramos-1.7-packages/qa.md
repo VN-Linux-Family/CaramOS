@@ -1,6 +1,6 @@
 # CaramOS thành gói .deb: tiêu chí nghiệm thu và bộ test QA
 
-Ngày 19/12/2026, cập nhật 20/12 sau vòng soát 4, lần soát lại sau đó (phần G của bài vòng 4) và các quyết định của anh ngày 20/12: 1.7.0 chỉ làm cho noble; 1.7.0 gộp nhánh, còn bàn giao máy 1.x ra ở bản 1.7.0.n; mọi bản dựng lên PPA thử trước, rồi đổi cùng ngày: tới 1.7.0 bản thử `caramos-desktop` lên PPA chính (2.7). Cập nhật tiếp ngày 21/12, sau vòng soát 5 và các quyết định của anh ngày 21/12. Các test của Mint 27 đã chuyển sang nhánh `caramos-2.0` (cuối mục 6). Đi kèm bản thiết kế `design.md` (bản tiếng Việt: `design.vi.md`), cùng thư mục. Các mã M1–M5, A1–A14, các mục 4.x và "giai đoạn" (GĐ) đều theo bản thiết kế: GĐ4a là phát hành 1.7.0, GĐ4b là bàn giao 1.7.0.n.
+Ngày 19/12/2026, cập nhật 20/12 sau vòng soát 4, lần soát lại sau đó (phần G của bài vòng 4) và các quyết định của anh ngày 20/12: 1.7.0 chỉ làm cho noble; 1.7.0 gộp nhánh, còn bàn giao máy 1.x ra ở bản 1.7.0.n; mọi bản dựng lên PPA thử trước, rồi đổi cùng ngày: tới 1.7.0 bản thử `caramos-desktop` lên PPA chính (2.7). Cập nhật tiếp ngày 21/12, sau rà soát vòng 5 và các quyết định của anh ngày 21/12. Các test của Mint 27 đã chuyển sang nhánh `caramos-2.0` (cuối mục 6). Đi kèm bản thiết kế `design.md` (bản tiếng Việt: `design.vi.md`), cùng thư mục. Các mã M1–M5, A1–A14, các mục 4.x và "giai đoạn" (GĐ) đều theo bản thiết kế: GĐ4a là phát hành 1.7.0, GĐ4b là bàn giao 1.7.0.n.
 
 Tài liệu này gồm:
 1. quy ước;
@@ -68,7 +68,7 @@ Tài liệu này gồm:
 
 ### 2.1 VM CaramOS đã cài (cho M2, M3, A1, A2)
 
-Mỗi VM được cài sạch từ đúng ISO, rồi cập nhật tới trạng thái ghi trong bảng. Chụp snapshot `qa-base` trước mọi test.
+Mỗi VM được cài sạch từ đúng ISO, rồi cập nhật tới trạng thái ghi trong bảng. Chụp snapshot `qa-base` trước mọi test. Mọi VM trong bảng khởi động bằng BIOS (SeaBIOS, mặc định của libvirt), trừ QA-C-DUAL (UEFI + Secure Boot).
 
 QA-C-152, QA-X-152, QA-C-154 và QA-X-154 có thêm snapshot `qa-iso`, chụp ngay sau khi cài, trước lần cập nhật đầu tiên. Ngoài thực tế có 19 máy đứng ở 1.5.2 hay 1.5.4 chưa cập nhật lần nào ([research/phase-0-checks.md](research/phase-0-checks.md), mục 4); OTA-03 chạy từ các snapshot này (rà soát vòng 5).
 
@@ -173,7 +173,7 @@ Sau khi áp, script chụp golden-state (3.1) và lưu thành `user-choices.json
 
 **Số của bản dựng từ nhánh (rà soát vòng 5, thiết kế 4.8):**
 - Mọi bản dựng từ nhánh (ISO, CI, VM) đóng số `<gốc>~test<N>-0caramos1` cho caramos-ota và `caramos-desktop` trong một bản sao, không bao giờ commit. `<gốc>` là số ở dòng đầu changelog của `caramos-desktop` (`1.7.0`). `upload-test` của hai gói là luật này cho lần tải lên.
-- ISO dùng cùng N với lần tải lên đi kèm.
+- ISO dùng cùng N với lần tải lên đi kèm. Bản dựng không đi kèm lần tải lên nào (CI của PR, ISO dựng tại máy) dùng N=0, tức `~test0`; `upload-test` từ chối N=0, nên số này không bao giờ lên PPA.
 - CI và piuparts cài từ một kho cục bộ chứa caramos-ota vừa dựng với số đó (MS-17).
 - Nhờ vậy, khi đã có mức sàn `(>= 1.7.0~)`, bước dựng ISO và piuparts vẫn cài được gói meta, và VM cài từ ISO nhánh vẫn nhận được bản thử sau (OTA-05). GĐ2 cho `scripts/ota_bootstrap.sh` và các job CI làm việc này trước khi thêm mức sàn.
 
@@ -476,6 +476,7 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
 - **TC-ID-08** (P0 · CI hằng ngày · GĐ2) Bản tham chiếu của file gốc còn khớp với gói hiện tại của Mint và Ubuntu (rà soát vòng 5).
   - Bước: mỗi ngày, tải bản mới nhất của base-files, `mint-info-cinnamon`, `mint-info-xfce`, `ubuntu-system-adjustments` và các gói ở bảng cuối 4.1.1 của thiết kế (mint-artwork, bash, systemd-zram-generator) cho noble, tính md5 của từng file được trả bản gốc, so với bản tham chiếu `caramos-branding` mang.
   - Mong đợi: mọi file có một bản tham chiếu cùng md5. File nào không có thì lần chạy mở issue (hoặc thêm bình luận vào issue đang mở), kèm tên gói, số phiên bản và đường dẫn, như CIN-01. Không tải được gói thì lần chạy đỏ, không mở issue.
+  - Tới 1.7.0, các bản tham chiếu chỉ có trên nhánh, còn lịch chạy hằng ngày chỉ chạy từ `main`. Nên workflow nằm trên `main` và lấy mã từ nhánh bằng `ref: caramos-1.7-packages`, còn bản trên nhánh không có `ref:`, đúng như CIN-01 ([research/phase-2-notes.md](research/phase-2-notes.md), mục 10).
 
 ### 5.5 CIN – Bản vá Cinnamon
 
@@ -627,6 +628,10 @@ Mọi test HO chạy qua đường OTA tự động trên VM, trừ khi ghi khá
 - **TC-HO-29** (P0 · VM · GĐ4b) Thư mục `xdg-cinnamon` có sẵn trên máy 1.x.
   - Môi trường: QA-C-152 và QA-C-160 ở 1.6.x mới nhất, đã có `/etc/xdg/xdg-cinnamon/autostart` và `/etc/xdg/xdg-cinnamon2d/autostart` do migration tạo.
   - Mong đợi: bàn giao không lỗi lúc giải nén; hai đường dẫn vẫn là thư mục; các file trong đó có checksum đã biết giờ thuộc `caramos-settings-cinnamon` (`dpkg -S`); các mục tự khởi động trong phiên Cinnamon và cinnamon2d y như trước bàn giao (golden).
+- **TC-HO-30** (P0 · VM · GĐ4b) Bản sửa nóng ra lúc bàn giao đang phát dần (rà soát vòng 5, thiết kế 4.1.3 và 4.5).
+  - Môi trường: hai bản sao của QA-C-154 ở caramos-ota 1.7.0, một ở nhóm 50, một ở nhóm 3.
+  - Bước: đưa lên PPA thử bản bàn giao 1.7.0.n với `qa-rollout-sim` trả 5% cho 1.7.0.n. Sau một lần kiểm, đưa lên bản sửa nóng 1.7.0.(n+1) không có dòng (`qa-rollout-sim` trả 100 cho nó), rồi khởi động lại.
+  - Mong đợi: cả hai máy cài caramos-ota 1.7.0.(n+1). Máy nhóm 50: bước bàn giao trả "chờ", lý do `rollout`, log ghi đã kiểm dòng của 1.7.0.n; không gói nào của `caramos-desktop` được cài. Máy nhóm 3: bàn giao xong. Đặt dòng của 1.7.0.n lên 100%: máy nhóm 50 bàn giao ở lần khởi động sau.
 
 ### 5.8 OTA – Cập nhật
 
@@ -661,7 +666,7 @@ Mọi test HO chạy qua đường OTA tự động trên VM, trừ khi ghi khá
 - **TC-ROL-03** (P0 · VM · GĐ4a) Máy nhân bản (QA-CLONE-A, QA-CLONE-B).
   - Mong đợi: hai máy ra hai nhóm khác nhau (hai MAC đã chọn trước, 2.2).
   - Bước tiếp: giữ machine-id của ảnh, gọi hàm tính nhóm của caramos-ota với 20 MAC cố định. Mong đợi: ra ít nhất 15 nhóm khác nhau.
-  - Danh sách 20 MAC và hai MAC của QA-CLONE nằm trong file dữ liệu của test, commit ở GĐ4a cùng hàm tính nhóm. MAC cố định nên test lần nào cũng ra cùng kết quả; với MAC ngẫu nhiên, mức "ít nhất 15 nhóm" qua 99,7% số lần, còn mức cũ "không quá 1 cặp trùng" chỉ qua 43,5% (rà soát vòng 5). Độ đều của cách chia nhóm do ROL-02 kiểm.
+  - Danh sách 20 MAC, hai MAC của QA-CLONE và một machine-id cố định nằm trong cùng một file dữ liệu của test, commit ở GĐ4a cùng hàm tính nhóm. Nhóm tính từ cả machine-id lẫn MAC, nên phần 20 MAC chạy trong CI bằng cách gọi thẳng hàm tính nhóm với machine-id đó, không cần VM; ảnh của QA-CLONE cũng được đặt đúng machine-id đó trước khi nhân bản. MAC cố định nên test lần nào cũng ra cùng kết quả; với MAC ngẫu nhiên, mức "ít nhất 15 nhóm" qua 99,7% số lần, còn mức cũ "không quá 1 cặp trùng" chỉ qua 43,5% (rà soát vòng 5). Độ đều của cách chia nhóm do ROL-02 kiểm.
 - **TC-ROL-04** (P0 · VM · GĐ4a) Tăng tỷ lệ.
   - Bước: đổi 5% thành 25%.
   - Mong đợi: máy ở nhóm 0–4 vẫn tới lượt, máy ở nhóm 5–24 tới lượt từ lần kiểm sau, máy ở nhóm 25 trở lên vẫn "chờ".
@@ -700,7 +705,7 @@ Mọi test HO chạy qua đường OTA tự động trên VM, trừ khi ghi khá
   - Mong đợi: endpoint trả 100, mã 200, cùng dạng với bản có dòng. VM nâng caramos-ota ở lần kiểm sau, log ghi tỷ lệ 100, không có `rollout-unreachable`.
 - **TC-ROL-18** (P0 · CI · GĐ4a) Lệnh tải bản bàn giao dừng khi không tạo được dòng 5% (anh quyết 21/12).
   - Bước: chạy lệnh tải lên của GĐ4a cho một bản bàn giao, với landing giả: một lần trả lỗi khi tạo dòng, một lần không trả lời; rồi một lần tạo được.
-  - Mong đợi: hai lần đầu, lệnh dừng trước khi tải gì lên, và in rõ lý do. Lần thứ ba, dòng 5% có trước, rồi mới tới lần tải lên. Một bản không phải bàn giao (bản sửa nóng) thì lệnh không tạo dòng nào.
+  - Mong đợi: hai lần đầu, lệnh dừng trước khi tải gì lên, và in rõ lý do. Lần thứ ba, dòng 5% có trước, rồi mới tới lần tải lên. Lệnh nhận ra bản bàn giao khi số đang tải lên bằng `HANDOVER_RELEASE` của migration bàn giao (thiết kế 4.5). Một bản không phải bàn giao, kể cả bản sửa nóng 1.7.0.(n+1) ra sau bản bàn giao, thì lệnh không tạo dòng nào.
 
 ### 5.10 REP – Báo cáo
 
@@ -860,7 +865,7 @@ Chạy trên máy cài từ ISO mới (GĐ2), trên máy 1.x đã lên caramos-o
 | GĐ2 | Mọi P0 của PKG (kể cả PKG-13), MS (trừ MS-22), ID (trừ ID-05), CIN; PKG-12; DEF-01/02/05..08; RUN-01/09/10/15; mọi ISO; OTA-05; PERF-01; APP-01; REG (trên ISO mới); REL-05, và chạy lại REL-01 (danh sách 1.7.x phải ngắn hơn 1.6.x); mọi P1 của giai đoạn này qua hoặc có anh đồng ý bỏ qua | ISO mới chỉ tới người dùng ở 1.7.0 (GĐ4a). Chỉ ký khi đã merge vào nhánh một `main` có caramos-ota 1.6.0, vì PKG-04 cần bản 1.6.x thật (anh quyết 21/12). |
 | GĐ3 | Mọi P0 của CONV, MS-22, RUN-11, RUN-12, OTA-09, BOOT-04; mọi P1 của giai đoạn này qua hoặc có anh đồng ý bỏ qua | `caramos-convert` chưa công bố công khai trước khi anh duyệt. |
 | GĐ4a (phát hành 1.7.0) | Có `qa-report-sniff` và `qa-rollout-sim` (3.3, 3.4); REP-07, tức phía landing đã lên trước; mọi P0 của ROL và REP; OTA-01..03 (tới 1.7.0), OTA-05..07, OTA-09..11; MINT-01..06, LAB-01, LAB-02, LAB-04, APP-02..05, PERF-02 và REG-01..17 trên máy cài từ ISO 1.7.0 và trên máy 1.x đã lên caramos-ota 1.7.0; PERF-03 và REG-01..17 trên `caramos-real` (anh cho phép từng lần cài); REL-02, REL-04, và chạy lại REL-01; phần "Từ GĐ4a" của PKG-05; chạy lại mọi P0 của GĐ2 và GĐ3 trên bản dựng từ PPA thử; mọi P1 qua hoặc có anh đồng ý bỏ qua | Chỉ khi đó mới gộp nhánh vào `main` và gắn tag v1.7.0 (REL-04). |
-| GĐ4b trước 5% | Mọi P0 của HO; DEF-03/04; ID-05; RUN-02..08, RUN-13, RUN-14; OTA-01..04 (tới 1.7.0.n), OTA-06, OTA-07; phần bàn giao của ROL-07, ROL-11 và REP-01; MINT-01..06, LAB-01..03, APP-02..05, BOOT-01..03, BOOT-05, PERF-02 và REG-01..17 trên máy đã bàn giao; REL-02; mọi P1 qua hoặc có anh đồng ý bỏ qua | Ở nấc 5% chạy A14, LAB-05 và PERF-03. |
+| GĐ4b trước 5% | Mọi P0 của HO; DEF-03/04; ID-05; RUN-02..08, RUN-13, RUN-14; OTA-01..04 (tới 1.7.0.n), OTA-06, OTA-07; phần bàn giao của ROL-07, ROL-11 và REP-01; HO-30 (bản sửa nóng giữa lúc phát dần); MINT-01..06, LAB-01..03, APP-02..05, BOOT-01..03, BOOT-05, PERF-02 và REG-01..17 trên máy đã bàn giao; REL-02; mọi P1 qua hoặc có anh đồng ý bỏ qua | Ở nấc 5% chạy A14, LAB-05 và PERF-03. |
 | GĐ4b 25% → 100% | REL-03 ghi số liệu mỗi nấc. Không có lỗi S1/S2 ở nấc trước, mọi báo cáo `failed` đều rõ nguyên nhân, ít nhất 3 ngày mỗi nấc | Anh có thể đổi nhịp. Bàn giao xong 100% thì ngừng viết migration. |
 
 **Đã chuyển sang nhánh `caramos-2.0`** (anh quyết, 20/12): PKG-02 (dựng giống Launchpad cho resolute), OTA-08 (caramos-ota trên Mint 27), CONV-10 (chuyển máy Mint 27), và các lần chạy ISO-01..08, CIN-01 trên resolute. Nội dung cũ được trích lại trong `docs/caramos-2.0/from-1.7-design.md` của nhánh đó. Các mã này để trống ở đây, không dùng lại cho test khác.
@@ -889,6 +894,6 @@ Chạy trên máy cài từ ISO mới (GĐ2), trên máy 1.x đã lên caramos-o
 | A9 | APP-01..05 |
 | A10 | PKG-12 (không làm khó 2.0); phần Mint 27 ở nhánh `caramos-2.0` |
 | A11 | HO-14, ROL-07, ROL-11, PKG-10 |
-| A12 | ROL-01..18, OTA-10, HO-05 |
+| A12 | ROL-01..18, OTA-10, HO-05, HO-30 |
 | A13 | REP-01..07 |
 | A14 | LAB-05, PERF-03, nấc 5% của GĐ4b |

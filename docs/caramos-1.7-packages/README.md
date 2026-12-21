@@ -8,7 +8,7 @@ Ngày 20/12/2026 anh quyết thêm:
 - **Có PPA thử** `ppa:vietnamlinuxfamily/caram-os-test`. Mọi bản dựng lên đó và qua VM trước khi lên PPA chính.
   Cùng ngày anh đổi lại: chưa tạo PPA thử. Tới 1.7.0, bản thử của `caramos-desktop` lên PPA chính, vì chưa máy nào có gói này; `make upload-test` từ chối khi PPA chính đã có một `caramos-desktop` thật. Bản thử của caramos-ota và mọi thứ sau 1.7.0 vẫn cần PPA thử.
 
-Ngày 21/12/2026, sau vòng soát 5, anh quyết thêm 8 việc (thiết kế, mục 8). Mấy việc đổi cách làm hằng ngày:
+Ngày 21/12/2026, sau rà soát vòng 5, anh quyết thêm 8 việc (thiết kế, mục 8). Mấy việc đổi cách làm hằng ngày:
 - **Bản thử của caramos-ota chỉ lên PPA thử.** `make upload` từ chối mọi số có `~` (PR #275), còn `make -C packages/caramos-ota upload-test N=<n>` chỉ tải lên `caram-os-test` (PR #277).
 - **Merge `main` vào nhánh theo lịch** (mục "Nhánh" dưới đây).
 - **Bản không có dòng tỷ lệ trên `/quan-tri` là 100%.** Chỉ bản bàn giao mới phát dần 5% → 25% → 100%.
@@ -28,7 +28,7 @@ Ngày 21/12/2026, sau vòng soát 5, anh quyết thêm 8 việc (thiết kế, m
 |---|---|
 | `design.vi.md` | Bản thiết kế tiếng Việt, để đọc và duyệt. |
 | `design.md` | Bản thiết kế tiếng Anh, bản gốc kỹ thuật. Đã qua 5 vòng soát. |
-| `qa.md` | Tiêu chí nghiệm thu và bộ test QA: 189 test case, 17 test hồi quy, môi trường test, công cụ test, điều kiện xong từng giai đoạn, bảng truy vết. |
+| `qa.md` | Tiêu chí nghiệm thu và bộ test QA: 190 test case, 17 test hồi quy, môi trường test, công cụ test, điều kiện xong từng giai đoạn, bảng truy vết. |
 | `plan-phase-0-1.md` | Kế hoạch làm giai đoạn 0 và 1: 12 task, mỗi task một PR vào nhánh này. Viết bằng tiếng Anh cho người làm, có tóm tắt tiếng Việt ở đầu. |
 | `reviews/2026-12-20-duyet-vong-4.md` | Vòng soát 4 (20/12): các chỗ chưa ổn tìm ra, cách sửa, và câu trả lời của anh. Phần G là lần soát lại sau khi sửa. |
 | `reviews/2026-12-21-duyet-vong-5.md` | Vòng soát 5 (21/12): rà độc lập cả bộ tài liệu với code, 23 phát hiện. Câu trả lời của anh ghi ở mục 8 của thiết kế. |
@@ -46,7 +46,7 @@ Hai bài về Mint 27 (`research/mint27-migrations-audit.md`, `research/mint27-k
 
 ## Trạng thái (21/12/2026)
 
-- **Thiết kế:** anh đã duyệt. Đã trả lời 4 câu hỏi ngày 19/12, quyết thêm 3 việc ngày 20/12 và 10 việc ngày 21/12, trong đó 8 việc trả lời vòng soát 5 (mục 8 của thiết kế). Đã qua 5 vòng soát; vòng 4 có thêm một lần soát lại sau khi sửa.
+- **Thiết kế:** anh đã duyệt. Đã trả lời 4 câu hỏi ngày 19/12, quyết thêm 3 việc ngày 20/12 và 10 việc ngày 21/12, trong đó 8 việc trả lời rà soát vòng 5 (mục 8 của thiết kế). Đã qua 5 vòng soát; vòng 4 có thêm một lần soát lại sau khi sửa.
 - **Lịch sử duyệt:** PR #231 (nhắm vào `main`) đã đóng, không merge, vì tài liệu chuyển sang nhánh này. Vòng soát 4 và lần soát lại sau đó sửa thiết kế và bộ test theo các quyết định ngày 20/12 (`reviews/`, PR #237). Kế hoạch giai đoạn 0 và 1 vào nhánh ở PR #238, kèm một chỗ sửa: phần danh sách gói của PKG-05 làm ở GĐ4a, cho khớp thiết kế 4.1.3.
 - **Giai đoạn 0:** đã ký. Biên bản `qa-runs/phase-0.md` (7/7 mục đạt), anh OK và merge PR #256 ngày 21/12.
 - **Giai đoạn 1:** đã ký. Biên bản `qa-runs/phase-1.md` (8 mục đạt, 2 mục đạt một phần), anh OK và merge PR #263 ngày 21/12. Anh đồng ý để lại sau hai phần thiếu: PKG-04 (so với bản 1.6.x thật của caramos-ota, khi có 1.6.0; `research/phase-2-notes.md` mục 9) và REL-01 (danh sách bước 1.7.x chưa ngắn hơn 1.6.x, M1 mục 2; phần tự tạo `RELEASE_HISTORY` làm ở giai đoạn 2).

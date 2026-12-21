@@ -258,8 +258,10 @@ with the task or review it comes from.
 Source: `reviews/2026-12-21-duyet-vong-5.md` and the owner's answers of 21/12 (design section 8).
 
 **Other packages' conffiles and `/etc/default/grub` (B5, owner decision).** Design 4.1.1 has the table. For phase 2:
-- `caramos-branding` ships a lightdm-gtk-greeter drop-in that sorts after `99_linuxmint.conf` and `60_caramos.cfg`;
-  `caramos-settings-common` ships a `zram-generator.conf.d/` drop-in with migration v1_0_3's values and depends on
+- `caramos-branding` ships a lightdm-gtk-greeter drop-in, `99_zz-caramos.conf`, which sorts after `99_linuxmint.conf`
+  (`99_caramos.conf` would sort before it).
+- `caramos-branding` also ships `/etc/default/grub.d/60_caramos.cfg`, which sorts after `50_linuxmint.cfg`.
+- `caramos-settings-common` ships a `zram-generator.conf.d/` drop-in with migration v1_0_3's values and depends on
   systemd-zram-generator. The postinst of each puts the original back when the file's checksum is a known CaramOS
   version (adoption tables of design 4.5); a user's edit stays and is logged.
 - `/etc/skel/.bashrc` and `.profile`: hook 0100's `sed` of `mint` changes nothing on noble's bash 5.2.21-2ubuntu4
@@ -270,6 +272,9 @@ Source: `reviews/2026-12-21-duyet-vong-5.md` and the owner's answers of 21/12 (d
   exactly the md5 ucf recorded in `/var/lib/ucf/hashfile` on 1.x machines is not checked. Check it on the 1.5.4 ISOs
   before writing the postinst; until then the rule is only "md5 equals ucf's record" (ID-05).
 - Re-run Task 3's table (`tools/qa/file_owners.py`) after the change, and extend ID-05, MS-18 and BOOT-05.
+- Proposal for the phase 2 plan: ID-05 and BOOT-05 test the ucf path of `/etc/default/grub` only on VMs, in phase 4b.
+  Add an MS harness case in phase 2 with a fake `/var/lib/ucf/hashfile`: a known CaramOS `/etc/default/grub` gets
+  Mint's content back and its md5 then equals the hashfile's; an unknown one stays, with a log line.
 
 **Merging `main` (B9, owner decision).** After every release on `main` and before every phase sign-off, by whoever
 runs the phase; first done on 21/12 (PR #276, main `621ac04`), which also added `tools/qa/tests/test_inventory_migrations.py`.
@@ -281,7 +286,10 @@ for 1.6.0 (section 9).
 (`captdriver-upstream.yml`). None: opensc (`0.25.0~rc1-1ubuntu0.2` + CaramOS patches) and xfdesktop4
 (`4.18.1-1build3+caramos1`), both rebuilt on an Ubuntu version, so an Ubuntu update replaces them without a word.
 Not checked: whether noble or Mint carries fastfetch, Veyon, captdriver or xfce4-docklike-plugin at a version above
-the PPA's. Phase 2 adds the missing alerts, like `fcitx5-ubuntu.yml`.
+the PPA's. Phase 2 adds the missing alerts, like `fcitx5-ubuntu.yml`. The criterion depends on the source (review round
+5): Ubuntu's archive and the PPA are both at priority 500, so for an Ubuntu package the alert is "a newer version";
+Mint's `official-package-repositories.pref` pins `o=linuxmint,c=upstream` at 700, so for that component the alert is
+"Mint's repository has the package at all", whatever its version (distro-research.md 1.1.1, 2.5).
 
 **caramos-ota test builds (B1, owner decision).** Done before phase 2 (PRs #275, #277; section 8). Left: the owner
 creates `ppa:vietnamlinuxfamily/caram-os-test` before the first caramos-ota test build, and TC-PKG-13 names the two
@@ -291,9 +299,9 @@ CI tests that guard it.
 (ISO, CI, VM) stamps `<base>~test<N>-0caramos1` on caramos-ota and `caramos-desktop` in a copy, never committed;
 the ISO uses the same N as its upload; CI and piuparts install from a local repository with the caramos-ota just
 built. Phase 2 task, before the floor `caramos-ota (>= 1.7.0~)` goes in: `scripts/ota_bootstrap.sh` and the CI jobs
-(`desktop-scripts`, piuparts of TC-MS-17, the ISO build) stamp the number. **Open point:** which N a build uses when
-no upload goes with it (a pull request's CI run, a local ISO). A number below every upload's (`~test0`; `upload-test`
-refuses N=0, so it can never collide) is the obvious choice, but it is not decided.
+(`desktop-scripts`, piuparts of TC-MS-17, the ISO build) stamp the number. A build with no
+upload (a pull request's CI run, a local ISO) uses N=0, `~test0` (settled, review round 5, controller): `upload-test`
+refuses N=0, so such a number can never be uploaded, and it sorts below every uploaded test build.
 
 **caramos-branding and the identity writer (B4, review round 5).** Design 4.1.1: the writer has two modes (no
 diversions: write through the symlink as today, never replace it; diversions: `/etc/caramos/identity/*` by temporary
@@ -310,3 +318,6 @@ command creates the 5% row of a handover release before it uploads and stops if 
 **Open point:** how the upload command signs in to `/quan-tri` to create the row (today `/quan-tri` is a page for a
 person with a credentials file), and where that credential lives on the release machine. Decide it with the landing
 side of phase 4a (design 4.10); it must never be committed.
+The command knows the handover release by the constant `HANDOVER_RELEASE` in the handover migration, and the
+handover step always checks that release's row, also inside a later hotfix that has no row (design 4.1.3, 4.5;
+TC-HO-30; review round 5).

@@ -12,7 +12,7 @@
 
 Không việc nào ở giai đoạn 2 tới máy người dùng: bản thử caramos-ota chỉ lên PPA thử, bản thử `caramos-desktop` lên PPA chính nhưng chưa máy nào có gói này, và ISO mới chỉ ra ở 1.7.0. Giai đoạn 2 chỉ ký sau khi merge vào nhánh một `main` có caramos-ota 1.6.0 (anh quyết 21/12).
 
-Hai việc cần anh quyết, đều có đề xuất của em (mục "Cần anh quyết" bên dưới): lấy bản gốc `/etc/default/grub` từ đâu khi trả file cho máy 1.x, và ba file hệ thống chưa gói nào giữ. Cả hai thuộc phần 2c, chưa chặn 2a.
+Bây giờ chưa có việc nào cần anh quyết. Một việc sẽ xin anh sau, ở PR của 2c hoặc 2e, trong danh sách khác biệt so với ISO cũ: tài khoản mới trên ISO mới không còn biểu tượng "Trình quản lý phần mềm" của Mint trên màn hình nền, vì đã có App Center.
 
 **Spec:** `docs/caramos-1.7-packages/design.md` (section 4, section 6 "Phase 2", section 8), `docs/caramos-1.7-packages/qa.md` (2.6, 2.7, 3, 5, the GĐ2 row of 6), `research/phase-2-notes.md` (every section), `research/inventory.md`, `research/file-owners.md`, `research/takeover-paths.txt`.
 
@@ -30,10 +30,10 @@ Phase 2 holds ten design items (section 6) and about a hundred test cases of the
 | Sub-plan | Starts when | Main outputs |
 |---|---|---|
 | 2a Foundations | now | H_seed in caramos-ota, branch stamping `~testN`, the floor, local repo + piuparts, RELEASE_HISTORY generated, alerts, Mint key, first caramos-ota test build on the test PPA |
-| 2b Machinery | 2a Tasks 1, 2 and 6 merged | adoption library, edition guard, divert+trigger library, table + old-default generator, per-user runner |
+| 2b Machinery | 2a Tasks 1, 2 and 6 merged (2a's Task 12 record is needed before 2e, not before 2b) | adoption library, edition guard, divert+trigger library, table + old-default generator, per-user runner |
 | 2c Branding + common | 2b merged | `caramos-branding` and `caramos-settings-common` content, B5 drop-ins, ID-08 daily check |
 | 2d Cinnamon + Xfce | 2b merged (in parallel with 2c) | `caramos-settings-cinnamon`, `caramos-settings-xfce` content, patches as patch files |
-| 2e ISO + gate | 2c and 2d merged | ISO built from packages, golden match (M5), GĐ2 gate run, sign-off after the 1.6.0 main merge |
+| 2e ISO + gate | 2c and 2d merged, 2a Task 12 recorded | ISO built from packages, golden match (M5), GĐ2 gate run, sign-off after the 1.6.0 main merge |
 
 `main` is merged into the branch after every release on `main` and before the sign-off (design 6, "Keeping up with `main`"); each merge adds new migrations to `research/inventory.md` and `research/takeover-paths.txt`, and from 2a Task 10 on also converts any new hand-written `RELEASE_HISTORY` entry into changelog notes (2a Task 10 adds this step to the README's merge checklist).
 
@@ -64,8 +64,8 @@ Twelve tasks: harness/lint gaps; branch build stamping; seeding helper; identity
 
 ### 2c Content: branding and common (outline)
 
-- `caramos-branding`: identity diversions with preinst-created targets and pristine put-back by md5 (MS-18, MS-20, ID-01..04, ID-06 in the harness; VM in 2e); postinst runs `caramos-package-helper identity`; `60_caramos.cfg` + restored `50_linuxmint.cfg`; greeter drop-in `99_zz-caramos.conf` + mint-artwork original back; the `/etc/default/grub` put-back (**decision O1**); vendored Tela, Be Vietnam Pro and Bibata (shipped under a CaramOS name, never inside `mint-cursor-themes`' folder, phase-2-notes 5; the 16 dropped Tela logos stay dropped) with licences in `debian/copyright` (PKG-07); wallpapers, Plymouth, logos through Mint adjustments (DEF-08). The reference copies per Mint release, and the daily **ID-08** workflow on `main` with `ref: caramos-1.7-packages` (design 6 item 10).
-- `caramos-settings-common`: `zz_caramos.gschema.override`, `/etc/dconf/db/local.d/50-caramos-*`, zram drop-in + `Depends: systemd-zram-generator` + original back (MS-18 zram case), Lotus source and key adopted (MS-21; piuparts then uses the committed key), mimeapps, `.desktop` shadows (DEF-07), apps as `Recommends` from `config/packages*.txt` (PKG-06), services and timers (kind G), the untracked system paths of phase-2-notes 1 (**decision O2**), re-run of `tools/qa/file_owners.py` for the final table.
+- `caramos-branding`: identity diversions with preinst-created targets and pristine put-back by md5 (MS-18, MS-20, ID-01..04, ID-06 in the harness; VM in 2e); postinst runs `caramos-package-helper identity`; `60_caramos.cfg` + restored `50_linuxmint.cfg`; greeter drop-in `99_zz-caramos.conf` + mint-artwork original back; the `/etc/default/grub` put-back (builder decision B-grub below); vendored Tela, Be Vietnam Pro and Bibata (shipped under a CaramOS name, never inside `mint-cursor-themes`' folder, phase-2-notes 5; the 16 dropped Tela logos stay dropped) with licences in `debian/copyright` (PKG-07); wallpapers, Plymouth, logos through Mint adjustments (DEF-08). The reference copies per Mint release, and the daily **ID-08** workflow on `main` with `ref: caramos-1.7-packages` (design 6 item 10).
+- `caramos-settings-common`: `zz_caramos.gschema.override`, `/etc/dconf/db/local.d/50-caramos-*`, zram drop-in + `Depends: systemd-zram-generator` + original back (MS-18 zram case), Lotus source and key adopted (MS-21; piuparts then uses the committed key), mimeapps, `.desktop` shadows (DEF-07), apps as `Recommends` from `config/packages*.txt` (PKG-06), services and timers (kind G), the untracked system paths of phase-2-notes 1 (builder decisions B-greeter and B-skel below), re-run of `tools/qa/file_owners.py` for the final table. A trigger interest on `/usr/share/icons` that re-runs Mint's adjustments when an icon theme updates (design 4.2, B(2)). No postinst ever runs `dconf update` inside a session: the system keyfiles take effect through caramos-ota's existing `caramos-ota-dconf-update.service` flag at the next start (design 4.2, C).
 
 ### 2d Content: Cinnamon and Xfce (outline)
 
@@ -74,8 +74,8 @@ Twelve tasks: harness/lint gaps; branch build stamping; seeding helper; identity
 
 ### 2e ISO from packages and the phase-2 gate (outline)
 
-- `scripts/ota_bootstrap.sh` and `scripts/customize.sh`: local repository of the freshly built debs with the stamped caramos-ota (2a Task 9's `local_repo.py`), the Lotus source and key, `apt install caramos-desktop-<edition>`, then the image-only steps (design 4.7). Nothing may write `/etc/caramos-release` or a ledger before `caramos-settings-common` is configured, or the seed (2a Task 3) does nothing and ISO-08 fails; hooks 0100, 0200, 0250, 0900 shrink, 0150 and 0170 go; the overlay goes into packages except live-only files; AGENTS.md, CONTRIBUTING.md, Makefile targets updated. `build.yml` gets an optional `test_n` input for a branch ISO that goes with an upload (default 0).
-- Gate runs, recorded in `qa-runs/phase-2.md`: ISO-01..09, golden compare (ISO-04, M5) after the `qa-golden` fixes, REG-01..17 on the new ISO, PERF-01 and PERF-04, RUN-01/09/10/15, DEF-01/02/05..08, ID-01..04/06/07, CIN-02..05, PKG-09, OTA-05 (upload N+1 and watch the daily check), APP-01, MS-* in CI, PKG-04 `test_above_caramos_ota_1_6` reading ok after the 1.6.0 main merge, REL-01 re-run with the shorter 1.7.x list.
+- `scripts/ota_bootstrap.sh` and `scripts/customize.sh`: local repository of the freshly built debs with the stamped caramos-ota (2a Task 9's `local_repo.py`), the Lotus source and key, `apt install caramos-desktop-<edition>`, then the image-only steps (design 4.7). Nothing may write `/etc/caramos-release` or a ledger before `caramos-settings-common` is configured, or the seed (2a Task 3) does nothing and ISO-08 fails; hooks 0100, 0200, 0250, 0900 shrink, 0150 and 0170 go; the overlay goes into packages except live-only files; on package-built images `ota_bootstrap.sh` no longer runs migrations (design 4.1.2); the ISO build marks the settings, branding and caramos-ota packages manually installed (design 4.1, ISO-08); AGENTS.md, CONTRIBUTING.md, Makefile targets updated. `build.yml` gets an optional `test_n` input for a branch ISO that goes with an upload (default 0).
+- Gate runs, recorded in `qa-runs/phase-2.md`: ISO-01..09, golden compare (ISO-04, M5) after the `qa-golden` fixes, REG-01..17 on the new ISO, PERF-01 and PERF-04, RUN-01/09/10/15, DEF-01/02/05..08, ID-01..04/06/07, CIN-02..05, PKG-09, OTA-05 (upload N+1 and watch the daily check; any migration merged from `main` since N runs on the package-built VM until the runner honours "superseded by package", so read the diff with that in mind), APP-01, MS-* in CI, PKG-04 `test_above_caramos_ota_1_6` reading ok after the 1.6.0 main merge, REL-01 re-run with the shorter 1.7.x list.
 - Sign-off: the owner's OK in the sign-off PR.
 
 ## Coverage: design section 6, phase 2
@@ -128,12 +128,21 @@ Twelve tasks: harness/lint gaps; branch build stamping; seeding helper; identity
 
 ## Cần anh quyết (decisions flagged for the owner)
 
-None of them blocks 2a. Each has my recommended default, which the sub-plan uses unless the owner says otherwise.
+Nothing now. One user-visible item comes to the owner later, in the golden-diff list of the 2c or 2e PR (design 5, "who approves a golden-state difference"): **new accounts on the new ISO no longer get Mint's `mintinstall.desktop` on their desktop** (phase-2-notes 1), because the App Center replaces it, in line with the owner's 15/12 decision to hide the Software Manager from the menu. 1.x machines keep theirs.
 
-- **O1. Pristine `/etc/default/grub` at the handover** (phase-2-notes 12, open point). Recommended: `caramos-branding` carries Mint's pristine `/etc/default/grub` per Mint release, as a reference copy like the identity files, and puts it back only when its md5 equals ucf's record in `/var/lib/ucf/hashfile` and the file on disk has a known CaramOS checksum; otherwise it leaves the file and logs it. First step of the 2c task: read the hashfile and the file on the 1.5.4 ISOs to confirm the pristine copy's md5 is the one ucf recorded. Test: an MS harness case with a fake `/var/lib/ucf/hashfile` (phase-2-notes 12's proposal).
-- **O2. Three system paths no package owns today** (phase-2-notes 1). Recommended: the greeter's `gtk.css` (`/var/lib/lightdm/.config/gtk-3.0/gtk.css`) is shipped by `caramos-branding` at the same path and adopted by checksum; the `.mo` files under `/etc/skel/.local/share/locale` move to `/usr/share/locale` in `caramos-settings-common` and leave skel; `/etc/skel/Desktop/mintinstall.desktop` is dropped from the new ISO (the App Center replaces it), and left alone on 1.x machines.
+## Builder decisions recorded for 2c (design 9, "left to the builder")
 
-Decisions already made inside 2a (no owner input needed, recorded in that plan): the seeding helper refuses to seed when `/etc/caramos-release` exists (a 1.0.x machine has one and no ledger); a seeded test system still runs migrations merged from `main` after its seed, until phase 4b marks them "superseded by package" (design 4.5); branch stamping touches only the two changelogs; a bad `InRelease` signature turns the daily patch check red without an issue, like a failed download; piuparts runs as its own path-filtered workflow; the alerts workflow goes to `main`.
+- **B-grub. Pristine `/etc/default/grub` at the handover** (phase-2-notes 12, open point). Put Mint's content back only when the file on disk has a known CaramOS checksum, and only with a copy whose md5 equals ucf's record in `/var/lib/ucf/hashfile`; otherwise leave the file and log it. First step of the 2c task: read the file and the hashfile from the pristine Mint 22.3 ISOs and from installed test VMs (plain Mint and CaramOS), not only from the 1.5.4 ISOs, because the installer can rewrite `/etc/default/grub` at install time; the known-checksum list includes those variants. Test: an MS harness case with a fake `/var/lib/ucf/hashfile` (phase-2-notes 12's proposal).
+- **B-greeter. The greeter's `gtk.css`** (`/var/lib/lightdm/.config/gtk-3.0/gtk.css`). Prefer the option that keeps dpkg-owned files out of lightdm's home: the rules go into a CaramOS greeter theme selected by `caramos-branding`'s `99_zz-caramos.conf` drop-in. Only if that cannot carry the rules, ship the file at today's path, after checking what lightdm's postrm does with that folder on purge.
+- **B-skel. Translations under `/etc/skel/.local/share/locale`.** They move to `/usr/share/locale` together with 2d's vendoring of the spices into `/usr/share/cinnamon`: Cinnamon binds a home-installed applet's domain to `~/.local/share/locale`, so the move only works for system-wide applets.
+
+Decisions already made inside 2a (recorded in that plan):
+- the seeding helper seeds only when there is neither a ledger nor `/etc/caramos-release` (a 1.0.x machine has a release file and no ledger); it writes the ledger first and resumes a cut seed (design 4.1.2, wording updated in review round 1);
+- a seeded test system still runs migrations merged from `main` after its seed, until the runner honours "superseded by package" (design 4.5). That is needed in caramos-ota 1.7.0, i.e. phase 4a, although section 6 lists the marking under 4b: an open point for the 4a plan (phase-2-notes 12);
+- branch stamping prepends a `~test` entry to the two changelogs and changes nothing else;
+- a bad `InRelease` signature turns the daily patch check red without an issue, like a failed download;
+- piuparts runs as its own path-filtered workflow, on per-edition bases that already hold the Mint desktop;
+- the alerts workflow goes to `main` with `ref:`.
 
 ## Phase-2 sign-off
 

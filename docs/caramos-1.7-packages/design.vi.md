@@ -139,9 +139,9 @@ Cách làm mới:
 
 Về dòng skel: bash của Ubuntu noble (5.2.21-2ubuntu4, tôi kiểm ngày 21/12 trên một máy noble) có `.bashrc` và `.profile` không chứa chữ `mint`, nên `sed` của hook 0100 để nguyên hai file, đúng từng byte như dpkg đã ghi. ID-05 kiểm lại trên các VM 1.x (`dpkg --verify bash`). Nếu có bản bash nào của Mint chứa chữ đó, dòng này sẽ dùng file thêm vào như các dòng khác.
 
-**4.1.2 caramos-ota trên máy dựng bằng gói.** Hôm nay caramos-ota cần `/etc/caramos-release` và sổ migration, mà hai thứ đó chỉ migration mới tạo ra. Nên khi máy chưa có sổ migration, script postinst của gói cấu hình chung gọi một hàm của caramos-ota (có từ H_seed) để tạo chúng:
-- ghi `/etc/caramos-release`;
-- đánh dấu mọi migration là "đã có gói thay", và ghi vào sổ rằng máy được dựng bằng gói. Bước bàn giao đọc dòng này để biết máy không cần bàn giao (4.5).
+**4.1.2 caramos-ota trên máy dựng bằng gói.** Hôm nay caramos-ota cần `/etc/caramos-release` và sổ migration, mà hai thứ đó chỉ migration mới tạo ra. Nên khi máy chưa có sổ migration và cũng chưa có `/etc/caramos-release`, script postinst của gói cấu hình chung gọi một hàm của caramos-ota (có từ H_seed) để tạo chúng. (Đổi ở vòng soát 1 của kế hoạch giai đoạn 2: máy 1.0.x có `/etc/caramos-release` mà chưa có sổ, và caramos-ota tự tạo sổ cho máy đó từ chuỗi bản cũ; nếu tạo sổ kiểu "dựng bằng gói" ở đó thì máy bị ghi là đã chạy những migration chưa từng chạy, và bước bàn giao dừng ngay ở bước đầu.) Hàm đó:
+- đánh dấu mọi migration là "đã có gói thay", và ghi vào sổ rằng máy được dựng bằng gói. Bước bàn giao đọc dòng này để biết máy không cần bàn giao (4.5);
+- rồi mới ghi `/etc/caramos-release`. Theo thứ tự này, nếu bị ngắt giữa hai lần ghi thì chạy lại postinst (`dpkg --configure -a`) là xong: hàm thấy sổ do chính nó tạo và ghi nốt file còn thiếu.
 
 ISO dựng bằng gói không chạy migration nữa.
 

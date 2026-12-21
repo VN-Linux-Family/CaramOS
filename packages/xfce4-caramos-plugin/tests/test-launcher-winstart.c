@@ -506,6 +506,10 @@ test_scroll_keys (Fixture *f, gconstpointer data)
   flush ();
   g_assert_cmpstr (ln_winstart_get_view (f->ws), ==, "all");
   n = ln_winstart_get_rows (f->ws)->len;
+  /* The rows of "All" are new: wait until GTK has laid them out (one run in ten looked at the first row while it was
+   * still 1 px tall at y = -1, and found it 2 px above the list, 21/12). */
+  g_assert_cmpuint (n, >, 0);
+  g_assert_true (WAIT (gtk_widget_get_allocated_height (ln_winstart_get_rows (f->ws)->pdata[0]) > 1));
   for (guint i = 0; i < n; i++)
     {
       GtkWidget *row, *scroll;

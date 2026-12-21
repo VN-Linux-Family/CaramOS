@@ -137,8 +137,11 @@ Source: Task 11 report and review.
 - **Automating `RELEASE_HISTORY` is phase 2's** (owner decision 2026-12-21; design section 6, phase 2 item 5): the
   entry is generated from the changelog, so 1.7.x step 4 goes and the 1.7.x list drops to 14 steps against 1.6.x's 15
   (M1 item 2, REL-01 of [phase-1.md](../qa-runs/phase-1.md)).
-- The other design gaps of Task 11 (no caramos-ota test-PPA upload, ISO last vs TC-REL-04, no VM check after the
-  main PPA upload) still wait for the owner's decision.
+- No caramos-ota test-PPA upload: done 21/12 (this PR), `make -C packages/caramos-ota upload-test N=<n>` uploads
+  only to `ppa:vietnamlinuxfamily/caram-os-test`. The owner still has to create that PPA; until then the command
+  refuses before signing.
+- The other design gaps of Task 11 (ISO last vs TC-REL-04, no VM check after the main PPA upload) still wait for the
+  owner's decision.
 
 ## 9. Version order against a real caramos-ota 1.6.x (TC-PKG-04)
 

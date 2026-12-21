@@ -7,7 +7,9 @@ Launchpad does not answer.
 
 The Makefile checks run `make -n`: make prints the recipe without running it. RecipeRunTests runs the recipe for real
 with a PATH that holds stand-ins for dpkg-buildpackage, python3, debsign and dput and only the real tools the recipe
-needs, so nothing is built, signed or uploaded. The helper's tests replace urlopen: no test uses the network.
+needs, so nothing is built, signed or uploaded. The python3 stand-in runs the real tools/build/stamp_test_build.py, the
+one stamping implementation of every branch build, and answers for the PPA check itself. The helper's tests replace
+urlopen: no test uses the network.
 """
 
 from __future__ import annotations
@@ -17,9 +19,11 @@ import importlib.util
 import io
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 import urllib.error
@@ -28,6 +32,8 @@ from unittest import mock
 
 PACKAGE_DIR = Path(__file__).resolve().parents[1]
 HELPER = PACKAGE_DIR / "tools" / "released-on-ppa.py"
+STAMP = PACKAGE_DIR.parents[1] / "tools" / "build" / "stamp_test_build.py"
+STAMP_CALL = f"python3 -I '{STAMP}' --tree \"$tree\" --n "
 MAIN_PPA = "ppa:vietnamlinuxfamily/caram-os"
 TEST_PPA_NAME = "caram-os-test"
 QUERY = (
@@ -100,7 +106,8 @@ class UploadTestTests(unittest.TestCase):
     def test_uploads_to_main_ppa(self) -> None:
         result = make_dry_run("N=1")
         self.assert_main_ppa_only(result)
-        self.assertIn("~test1-0caramos1", result.stdout)
+        # The version is stamped by the tool, with the N of the command line.
+        self.assertIn(STAMP_CALL + "'1'", result.stdout)
 
     def test_ppa_variable_is_ignored(self) -> None:
         env = dict(os.environ, PPA="ppa:vietnamlinuxfamily/" + TEST_PPA_NAME)
@@ -111,9 +118,10 @@ class UploadTestTests(unittest.TestCase):
         output = make_dry_run("N=1").stdout
         sign = line_index(output, "debsign")
         self.assertLess(sign, line_index(output, "dput"))
+        self.assertLess(line_index(output, STAMP_CALL), line_index(output, "dpkg-buildpackage -S"))
         self.assertLess(line_index(output, "*~test*"), sign)
         self.assertLess(line_index(output, "!= caramos-desktop ]]"), sign)
-        self.assertLess(line_index(output, "python3 -I"), sign)
+        self.assertLess(line_index(output, f"python3 -I '{HELPER}'"), sign)
         self.assertIn(f"if ! python3 -I '{HELPER}'; then", output)
 
     def test_source_name_is_written_out(self) -> None:
@@ -132,7 +140,19 @@ DPKG_BUILDPACKAGE = (
 printf 'Source: %s\\nVersion: %s\\n' "$STAND_IN_SOURCE" "$version" > "../caramos-desktop_${version}_source.changes"
 """
 )
-PYTHON3 = STAND_IN + 'exit "$STAND_IN_HELPER_EXIT"\n'
+# The stamping tool is run for real; any other python3 command is the PPA check, which answers STAND_IN_HELPER_EXIT.
+PYTHON3 = (
+    STAND_IN
+    + """if [[ "${2:-}" == */tools/build/stamp_test_build.py ]]; then exec "$REAL_PYTHON3" "$@"; fi
+exit "$STAND_IN_HELPER_EXIT"
+"""
+)
+
+
+def changelog_base() -> str:
+    """<v> of the newest <v>-0caramos1 entry of this package's changelog."""
+    text = (PACKAGE_DIR / "debian" / "changelog").read_text(encoding="utf-8")
+    return re.search(r"^caramos-desktop \((\d+(?:\.\d+)+)-0caramos1\)", text, re.MULTILINE)[1]
 
 
 @unittest.skipUnless(shutil.which("make") and all(shutil.which(tool) for tool in REAL_TOOLS), NO_MAKE)
@@ -171,6 +191,7 @@ class RecipeRunTests(unittest.TestCase):
             STAND_IN_LOG=str(self.log),
             STAND_IN_SOURCE=source,
             STAND_IN_HELPER_EXIT=str(helper_exit),
+            REAL_PYTHON3=sys.executable,
         )
         result = subprocess.run(
             [shutil.which("make"), "--no-print-directory", "-s", "-C", str(PACKAGE_DIR), "upload-test", "N=3"],
@@ -185,9 +206,12 @@ class RecipeRunTests(unittest.TestCase):
     def test_uploads_when_the_helper_allows(self) -> None:
         code, stderr, calls = self.run_recipe()
         self.assertEqual(code, 0, stderr)
-        self.assertEqual([call.split()[0] for call in calls], ["dpkg-buildpackage", "python3", "debsign", "dput"])
-        self.assertEqual(calls[1], f"python3 -I {HELPER}")
-        self.assertRegex(calls[3], r"^dput ppa:vietnamlinuxfamily/caram-os \.\./caramos-desktop_[^ ]*~test3-0caramos1_")
+        self.assertEqual([call.split()[0] for call in calls],
+                         ["python3", "dpkg-buildpackage", "python3", "debsign", "dput"])
+        self.assertRegex(calls[0], rf"^python3 -I {re.escape(str(STAMP))} --tree /\S+ --n 3$")
+        self.assertEqual(calls[2], f"python3 -I {HELPER}")
+        base = re.escape(changelog_base())
+        self.assertRegex(calls[4], rf"^dput ppa:vietnamlinuxfamily/caram-os \.\./caramos-desktop_{base}~test3-0caramos1_")
 
     def test_refuses_when_released_or_unknown(self) -> None:
         for helper_exit in (1, 2):
@@ -196,13 +220,13 @@ class RecipeRunTests(unittest.TestCase):
                 code, stderr, calls = self.run_recipe(helper_exit=helper_exit)
                 self.assertNotEqual(code, 0)
                 self.assertIn("test PPA", stderr)
-                self.assertEqual([call.split()[0] for call in calls], ["dpkg-buildpackage", "python3"])
+                self.assertEqual([call.split()[0] for call in calls], ["python3", "dpkg-buildpackage", "python3"])
 
     def test_refuses_another_source(self) -> None:
         code, stderr, calls = self.run_recipe(source="caramos-ota")
         self.assertNotEqual(code, 0)
         self.assertIn("only caramos-desktop", stderr)
-        self.assertEqual([call.split()[0] for call in calls], ["dpkg-buildpackage"])
+        self.assertEqual([call.split()[0] for call in calls], ["python3", "dpkg-buildpackage"])
 
 
 # --- tools/released-on-ppa.py -----------------------------------------------------------------------------------

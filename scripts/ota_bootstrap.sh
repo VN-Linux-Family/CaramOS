@@ -1,26 +1,47 @@
 #!/bin/bash
 # Build/install bundled CaramOS OTA inside the ISO rootfs and run migrations.
 
+# Mọi bản dựng từ nhánh caramos-1.7-packages là bản thử (thiết kế 4.8): gói được dựng trong một bản sao của repo đã
+# đóng số <gốc>~test<N>-0caramos1 (tools/build/stamp_test_build.py --auto, N lấy từ CARAMOS_TEST_N, mặc định 0), không
+# bao giờ ghi vào changelog của cây làm việc. Từ 1.7.0, caramos-ota không còn thấp hơn <gốc>~ nên bản sao không bị đóng
+# số. File .deb được chép về packages/caramos-ota/dist-testkit/ như trước.
 build_caramos_ota_deb() {
     local ota_dir="$SCRIPT_DIR/packages/caramos-ota"
     local dist_dir="$ota_dir/dist-testkit"
+    local stamp_tool="$SCRIPT_DIR/tools/build/stamp_test_build.py"
+    local tree deb
 
     if [ ! -x "$ota_dir/tools/caramos-ota-testkit.sh" ]; then
         error "Không tìm thấy OTA testkit: $ota_dir/tools/caramos-ota-testkit.sh"
     fi
+    if [ ! -f "$stamp_tool" ]; then
+        error "Không tìm thấy công cụ đóng số bản thử: $stamp_tool"
+    fi
+
+    tree="$(mktemp -d)" || error "Không tạo được thư mục tạm để dựng caramos-ota"
+    info "  → Đóng số bản thử cho caramos-ota trong bản sao $tree..." >&2
+    if ! python3 -I "$stamp_tool" --repo "$SCRIPT_DIR" --out "$tree" --package caramos-ota --auto >&2; then
+        rm -rf "$tree"
+        error "Không đóng số được bản thử của caramos-ota (tools/build/stamp_test_build.py)"
+    fi
 
     info "  → Build package caramos-ota để nhúng vào ISO..." >&2
-    if ! (cd "$ota_dir" && ./tools/caramos-ota-testkit.sh build-deb) >&2; then
+    if ! (cd "$tree/packages/caramos-ota" && ./tools/caramos-ota-testkit.sh build-deb) >&2; then
+        rm -rf "$tree"
         error "Build caramos-ota .deb thất bại. Cài build deps rồi chạy lại: sudo apt install build-essential debhelper"
     fi
 
-    local deb
-    deb="$(find "$dist_dir" -maxdepth 1 -type f -name 'caramos-ota_*.deb' | sort | tail -n 1)"
+    deb="$(find "$tree/packages/caramos-ota/dist-testkit" -maxdepth 1 -type f -name 'caramos-ota_*.deb' | sort | tail -n 1)"
     if [ -z "$deb" ] || [ ! -f "$deb" ]; then
-        error "Build caramos-ota .deb thất bại: không tìm thấy file trong $dist_dir"
+        rm -rf "$tree"
+        error "Build caramos-ota .deb thất bại: không tìm thấy file trong $tree/packages/caramos-ota/dist-testkit"
     fi
 
-    printf '%s\n' "$deb"
+    mkdir -p "$dist_dir"
+    rm -f "$dist_dir"/caramos-ota_*.deb
+    cp -f "$deb" "$dist_dir/"
+    rm -rf "$tree"
+    printf '%s\n' "$dist_dir/${deb##*/}"
 }
 
 build_caramos_app_center_deb() {

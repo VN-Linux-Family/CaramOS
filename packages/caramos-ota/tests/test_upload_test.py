@@ -5,11 +5,12 @@ almost every machine within a day. upload-test builds HEAD as <1.7 version>~test
 to ppa:vietnamlinuxfamily/caram-os-test, written out in the recipe, once that PPA exists.
 
 RecipeTests run the real recipe of a copy of the Makefile in a small git repository made for each test (the recipe
-builds `git archive HEAD`). The PATH starts with stand-ins for dpkg-buildpackage, python3 (the PPA check), debsign,
-dput and gpg, followed only by the real tools the recipe needs: nothing is built, signed or uploaded, and Launchpad is
-never asked. The stand-in dpkg-buildpackage writes a .changes from the copy's changelog; RealSourceBuildTests runs the
-real dpkg-buildpackage -S on a minimal package instead. The PPA check's own tests talk to a server on 127.0.0.1.
-Launchpad's builder has no git, so there these tests skip.
+builds `git archive HEAD`). The PATH starts with stand-ins for dpkg-buildpackage, python3, debsign, dput and gpg,
+followed only by the real tools the recipe needs: nothing is built, signed or uploaded, and Launchpad is never asked.
+The python3 stand-in runs the real tools/build/stamp_test_build.py, which stamps the version (one implementation for
+every branch build), and answers for the PPA check itself. The stand-in dpkg-buildpackage writes a .changes from the
+copy's changelog; RealSourceBuildTests runs the real dpkg-buildpackage -S on a minimal package instead. The PPA
+check's own tests talk to a server on 127.0.0.1. Launchpad's builder has no git, so there these tests skip.
 """
 
 from __future__ import annotations
@@ -20,9 +21,11 @@ import importlib.util
 import io
 import json
 import os
+import re
 import shutil
 import socket
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -33,6 +36,8 @@ from unittest import mock
 PACKAGE_DIR = Path(__file__).resolve().parents[1]
 MAKEFILE = PACKAGE_DIR / "Makefile"
 HELPER = PACKAGE_DIR / "tools" / "test-ppa-exists.py"
+# The one stamping implementation of the repository (tools/build/README.md); upload-test runs it on its copy.
+STAMP = PACKAGE_DIR.parents[1] / "tools" / "build" / "stamp_test_build.py"
 TEST_PPA = "ppa:vietnamlinuxfamily/caram-os-test"
 MAIN_PPA = "ppa:vietnamlinuxfamily/caram-os"
 TEST_PPA_API = "https://api.launchpad.net/1.0/~vietnamlinuxfamily/+archive/ubuntu/caram-os-test"
@@ -69,7 +74,13 @@ printf 'Format: 1.8\\nSource: %s\\nVersion: %s\\nDistribution: noble\\n' "${STAN
   "${STAND_IN_VERSION:-$version}" > "../caramos-ota_${version}_source.changes"
 """
 )
-PYTHON3 = STAND_IN + 'exit "${STAND_IN_HELPER_EXIT:-0}"\n'
+# The stamping tool is run for real; any other python3 command is the PPA check, which answers STAND_IN_HELPER_EXIT.
+PYTHON3 = (
+    STAND_IN
+    + """if [[ "${2:-}" == */tools/build/stamp_test_build.py ]]; then exec "$REAL_PYTHON3" "$@"; fi
+exit "${STAND_IN_HELPER_EXIT:-0}"
+"""
+)
 GPG = STAND_IN + "exit 1\n"
 
 
@@ -103,6 +114,9 @@ class Fixture:
         shutil.copy(MAKEFILE, self.ota / "Makefile")
         if HELPER.exists():
             shutil.copy(HELPER, self.ota / "tools" / HELPER.name)
+        (self.repo / "tools" / "build").mkdir(parents=True)
+        shutil.copy(STAMP, self.repo / "tools" / "build" / STAMP.name)
+        self.stamp = self.repo / "tools" / "build" / STAMP.name
         for name, text in (ota_debian or {"changelog": OTA_CHANGELOG}).items():
             path = self.ota / "debian" / name
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -150,7 +164,8 @@ class RecipeTests(unittest.TestCase):
         fixture = fixture or Fixture(self.folder / "f")
         self.fixture = fixture
         env = clean_env()
-        env.update(PATH=self.path, HOME="/sbuild-nonexistent", LC_ALL="C.UTF-8", STAND_IN_LOG=str(self.log))
+        env.update(PATH=self.path, HOME="/sbuild-nonexistent", LC_ALL="C.UTF-8", STAND_IN_LOG=str(self.log),
+                   REAL_PYTHON3=sys.executable)
         env.update({f"STAND_IN_{name.upper()}": value for name, value in stand_in.items()})
         env.update(extra_env or {})
         self.log.unlink(missing_ok=True)
@@ -196,12 +211,15 @@ class RecipeTests(unittest.TestCase):
     def test_uploads_to_the_test_ppa(self) -> None:
         result, calls = self.run_recipe("N=3")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertEqual([call.split()[0] for call in calls], ["dpkg-buildpackage", "python3", "debsign", "dput"])
-        self.assertEqual(calls[0], "dpkg-buildpackage -S -us -uc -d")
-        self.assertEqual(calls[1], f"python3 -I {self.fixture.ota / 'tools' / HELPER.name}")
+        self.assertEqual([call.split()[0] for call in calls],
+                         ["python3", "dpkg-buildpackage", "python3", "debsign", "dput"])
+        self.assertRegex(calls[0], rf"^python3 -I {re.escape(str(self.fixture.stamp))} --tree /\S+ --n 3$")
+        self.assertIn("caramos-ota 1.7.0~test3-0caramos1", result.stdout)
+        self.assertEqual(calls[1], "dpkg-buildpackage -S -us -uc -d")
+        self.assertEqual(calls[2], f"python3 -I {self.fixture.ota / 'tools' / HELPER.name}")
         changes = "../caramos-ota_1.7.0~test3-0caramos1_source.changes"
-        self.assertEqual(calls[2], f"debsign -kledungb11@gmail.com {changes}")
-        self.assertEqual(calls[3], f"dput {TEST_PPA} {changes}")
+        self.assertEqual(calls[3], f"debsign -kledungb11@gmail.com {changes}")
+        self.assertEqual(calls[4], f"dput {TEST_PPA} {changes}")
         self.assertNotIn(MAIN_PPA + " ", "\n".join(calls))
         self.assert_untouched()
 
@@ -234,7 +252,7 @@ class RecipeTests(unittest.TestCase):
 
     def test_refuses_when_the_test_ppa_is_missing(self) -> None:
         result, calls = self.run_recipe("N=1", helper_exit="1")
-        self.assert_refused(result, calls, ["dpkg-buildpackage", "python3"], MISSING_MESSAGE)
+        self.assert_refused(result, calls, ["python3", "dpkg-buildpackage", "python3"], MISSING_MESSAGE)
         self.assertNotIn(NO_ANSWER_MESSAGE, result.stderr)
 
     def test_refuses_when_launchpad_does_not_answer(self) -> None:
@@ -242,27 +260,30 @@ class RecipeTests(unittest.TestCase):
         for helper_exit in ("2", "3", "127"):
             with self.subTest(helper_exit=helper_exit):
                 result, calls = self.run_recipe("N=1", fixture=fixture, helper_exit=helper_exit)
-                self.assert_refused(result, calls, ["dpkg-buildpackage", "python3"], NO_ANSWER_MESSAGE)
+                self.assert_refused(result, calls, ["python3", "dpkg-buildpackage", "python3"], NO_ANSWER_MESSAGE)
                 self.assertNotIn(MISSING_MESSAGE, result.stderr)
 
     def test_refuses_a_changes_file_without_test(self) -> None:
         result, calls = self.run_recipe("N=1", version="1.7.0-0caramos1")
-        self.assert_refused(result, calls, ["dpkg-buildpackage"], "without ~test")
+        self.assert_refused(result, calls, ["python3", "dpkg-buildpackage"], "without ~test")
 
     def test_refuses_another_source(self) -> None:
         result, calls = self.run_recipe("N=1", source="caramos-desktop")
-        self.assert_refused(result, calls, ["dpkg-buildpackage"], "is the source caramos-desktop, not caramos-ota")
+        self.assert_refused(result, calls, ["python3", "dpkg-buildpackage"],
+                            "is the source caramos-desktop, not caramos-ota")
 
     def test_refuses_a_base_with_a_tilde(self) -> None:
         result, calls = self.run_recipe("N=1", fixture=Fixture(self.folder / "f", desktop_version="1.7.0~rc1-0caramos1"))
-        self.assert_refused(result, calls, [], "Error: the 1.7 version 1.7.0~rc1 in packages/caramos-desktop")
+        # The stamping tool refuses (exit 2), before anything is built.
+        self.assert_refused(result, calls, ["python3"], "Error: the 1.7 version 1.7.0~rc1 in packages/caramos-desktop")
 
     def test_refuses_an_unreadable_base(self) -> None:
         for name, version in (("missing", None), ("other-revision", "1.7.0-0caramos2"), ("not-a-number", "next-0caramos1")):
             with self.subTest(name=name):
                 fixture = Fixture(self.folder / name, desktop_version=version)
                 result, calls = self.run_recipe("N=1", fixture=fixture)
-                self.assert_refused(result, calls, [], "Error: cannot read the 1.7 version from packages/caramos-desktop")
+                self.assert_refused(result, calls, ["python3"],
+                                    "Error: cannot read the 1.7 version from packages/caramos-desktop")
 
 
 # --- the real dpkg-buildpackage -S on a minimal caramos-ota ----------------------------------------------------------
@@ -297,14 +318,14 @@ class RealSourceBuildTests(unittest.TestCase):
         fixture = Fixture(folder, ota_debian=MINIMAL_DEBIAN)
         env = clean_env()
         env.update(PATH=f"{stand_ins}{os.pathsep}{os.environ.get('PATH', '/usr/bin:/bin')}",
-                   HOME="/sbuild-nonexistent", LC_ALL="C.UTF-8", STAND_IN_LOG=str(log))
+                   HOME="/sbuild-nonexistent", LC_ALL="C.UTF-8", STAND_IN_LOG=str(log), REAL_PYTHON3=sys.executable)
         result = subprocess.run(
             [shutil.which("make"), "--no-print-directory", "-C", str(fixture.ota), "upload-test", "N=2"],
             capture_output=True, text=True, env=env, check=False,
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         calls = log.read_text().splitlines()
-        self.assertEqual([call.split()[0] for call in calls], ["python3", "debsign", "dput"])
+        self.assertEqual([call.split()[0] for call in calls], ["python3", "python3", "debsign", "dput"])
         self.assertEqual(calls[-1], f"dput {TEST_PPA} ../caramos-ota_1.7.0~test2-0caramos1_source.changes")
         self.assertEqual((fixture.ota / "debian" / "changelog").read_text(), OTA_CHANGELOG)
 

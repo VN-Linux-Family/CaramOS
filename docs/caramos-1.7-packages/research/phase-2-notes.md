@@ -291,9 +291,8 @@ the PPA's. Phase 2 adds the missing alerts, like `fcitx5-ubuntu.yml`. The criter
 Mint's `official-package-repositories.pref` pins `o=linuxmint,c=upstream` at 700, so for that component the alert is
 "Mint's repository has the package at all", whatever its version (distro-research.md 1.1.1, 2.5).
 
-**caramos-ota test builds (B1, owner decision).** Done before phase 2 (PRs #275, #277; section 8). Left: the owner
-creates `ppa:vietnamlinuxfamily/caram-os-test` before the first caramos-ota test build, and TC-PKG-13 names the two
-CI tests that guard it.
+**caramos-ota test builds (B1, owner decision).** Done before phase 2 (PRs #275, #277; section 8). The owner
+created `ppa:vietnamlinuxfamily/caram-os-test` on 21/12, and TC-PKG-13 names the two CI tests that guard it.
 
 **Numbers of builds from the branch (B2, review round 5).** Design 4.8 and qa.md 2.7: every build from the branch
 (ISO, CI, VM) stamps `<base>~test<N>-0caramos1` on caramos-ota and `caramos-desktop` in a copy, never committed;
@@ -321,3 +320,12 @@ side of phase 4a (design 4.10); it must never be committed.
 The command knows the handover release by the constant `HANDOVER_RELEASE` in the handover migration, and the
 handover step always checks that release's row, also inside a later hotfix that has no row (design 4.1.3, 4.5;
 TC-HO-30; review round 5).
+
+**Open point for the 4a plan: "superseded by package" in caramos-ota 1.7.0** (phase 2 plan review, round 1). Design 4.5
+says migrations written until the handover is at 100% are marked "superseded by package" and never run on
+package-built machines, "from 1.7.0 on"; section 6 lists the marking under phase 4b. 1.7.0 ships package-built
+machines (new ISO, conversions), so a caramos-ota hotfix between 1.7.0 and 1.7.0.n that carries a 1.x migration would
+run it there unless the runner of caramos-ota 1.7.0 already honours the marking. Settle it in the 4a plan (likely:
+the runner skips a migration marked "superseded by package" on a seeded system, from 1.7.0). Until then, seeded test
+systems of phase 2 run migrations merged from `main` after their seed; 2e's OTA-05 run reads its diff with that in
+mind.

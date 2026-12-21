@@ -195,7 +195,7 @@ Ba điều cần biết trước:
 
 Ngày 20/12 anh quyết, cho `caramos-desktop`: chưa cần PPA thử. Tới 1.7.0, bản thử của gói này lên PPA chính `ppa:vietnamlinuxfamily/caram-os`. Việc này an toàn vì chưa máy nào có gói `caramos-desktop`, nên apt không kéo bản thử về máy người dùng.
 
-Ngày 21/12 anh quyết thêm, cho caramos-ota: gói này có trên mọi máy, nên bản thử của nó chỉ lên PPA thử `ppa:vietnamlinuxfamily/caram-os-test`, và anh tạo PPA đó trước bản thử caramos-ota đầu tiên của GĐ2. Từ GĐ4a, bản thử `caramos-desktop` cũng lên PPA thử (bước 6).
+Ngày 21/12 anh quyết thêm, cho caramos-ota: gói này có trên mọi máy, nên bản thử của nó chỉ lên PPA thử `ppa:vietnamlinuxfamily/caram-os-test`, và anh đã tạo PPA đó ngày 21/12, trước bản thử caramos-ota đầu tiên của GĐ2. Từ GĐ4a, bản thử `caramos-desktop` cũng lên PPA thử (bước 6).
 
 6. **Tải bản thử lên,** khi HEAD là commit vừa merge. Tới GĐ4a, bản thử `caramos-desktop` lên PPA chính:
 
@@ -207,7 +207,7 @@ Ngày 21/12 anh quyết thêm, cho caramos-ota: gói này có trên mọi máy, 
    - `upload-test` lấy HEAD bằng `git archive` và đổi số trong bản sao thành `x.y.z.n~test<n>-0caramos1`. Số thử không bao giờ được commit. Sau đó lệnh dựng gói nguồn, ký, và `dput ppa:vietnamlinuxfamily/caram-os`.
    - Tên PPA ghi cứng trong lệnh, không lấy từ biến. Lệnh từ chối file `.changes` nào không có `~test` hoặc không phải gói nguồn `caramos-desktop`.
    - Trước khi ký, `tools/released-on-ppa.py` hỏi API của Launchpad mọi bản `caramos-desktop` trên PPA chính. Có một bản không có `~test`, hoặc Launchpad không trả lời, thì lệnh từ chối: lúc đó phải có PPA thử.
-   - Bản thử caramos-ota chỉ lên PPA thử (anh quyết 21/12): `make -C packages/caramos-ota upload-test N=<n>`. Lệnh đổi số trong bản sao thành `<bản 1.7>~test<n>-0caramos1` và chỉ tải lên `ppa:vietnamlinuxfamily/caram-os-test`, ghi cứng trong lệnh. PPA thử chưa có thì lệnh từ chối trước khi ký: anh tạo PPA đó trước.
+   - Bản thử caramos-ota chỉ lên PPA thử (anh quyết 21/12): `make -C packages/caramos-ota upload-test N=<n>`. Lệnh đổi số trong bản sao thành `<bản 1.7>~test<n>-0caramos1` và chỉ tải lên `ppa:vietnamlinuxfamily/caram-os-test`, ghi cứng trong lệnh. PPA thử chưa có thì lệnh từ chối trước khi ký (anh đã tạo PPA thử ngày 21/12).
    - Chạy lệnh đó khi bản thử `caramos-desktop` cùng số đã Published (chờ như bước 7). Hôm nay người làm tự xem trạng thái này; từ GĐ4a, script tải lên tự kiểm trước khi tải caramos-ota (TC-REL-02).
    - **Từ GĐ4a (anh quyết 21/12),** `upload-test` của `caramos-desktop` tải lên PPA thử. Cổng GĐ4a chạy cả chuỗi trên PPA thử (TC-REL-04), và sau 1.7.0 lệnh hiện tại sẽ từ chối, vì PPA chính đã có `caramos-desktop` thật. Đổi lệnh này là việc của GĐ4a (thiết kế mục 6).
 

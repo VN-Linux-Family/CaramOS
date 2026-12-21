@@ -165,6 +165,39 @@ class DirectModeTests(IdentityTestCase):
                 self.assertEqual(before, (self.root / "etc/lsb-release").read_bytes())
                 self.assertFalse((self.root / "etc/caramos-release").exists())
 
+    def test_absolute_os_release_target_on_the_real_root(self) -> None:
+        # On the real root an absolute /etc/os-release link names the same file, so it is written through as caramos-ota
+        # always did (design 4.1.1: "writes as today"). Only the link reads are mocked: nothing on / is opened.
+        real_islink, real_realpath = os.path.islink, os.path.realpath
+        links = {"/etc/os-release": "/usr/lib/os-release"}
+
+        def islink(path) -> bool:
+            path = os.fspath(path)
+            return path in links or (not path.startswith("/etc") and not path.startswith("/usr") and real_islink(path))
+
+        def realpath(path, *args, **kwargs) -> str:
+            path = os.fspath(path)
+            return path if path in ("/", "/etc", "/usr/lib") else real_realpath(path, *args, **kwargs)
+
+        with mock.patch("os.path.islink", islink), mock.patch("os.readlink", lambda path: links[os.fspath(path)]), \
+                mock.patch("os.path.realpath", realpath):
+            self.assertEqual(Path("/usr/lib/os-release"), identity._resolve_inside(Path("/"), "/", "etc/os-release"))
+            # Under a fake root the same link names the host's file: refused.
+            links[str(self.root / "etc/os-release")] = "/usr/lib/os-release"
+            (self.root / "etc").mkdir()
+            with self.assertRaises(IdentityPathError):
+                identity._resolve_inside(self.root, real_realpath(self.root), "etc/os-release")
+
+    def test_relative_chain_inside_root_followed(self) -> None:
+        # A link to a link, both inside the root: followed to the file, which is written in place.
+        self.make_1x_root()
+        (self.root / "usr/lib/os-release").rename(self.root / "usr/lib/os-release.real")
+        (self.root / "usr/lib/os-release").symlink_to("os-release.real")
+        write_identity(VERSION, root=self.root, edition="Cinnamon")
+        self.assertTrue((self.root / "usr/lib/os-release").is_symlink())
+        self.assertEqual(version_metadata.os_release_content(VERSION, "Cinnamon"),
+                         (self.root / "usr/lib/os-release.real").read_text(encoding="utf-8"))
+
     def test_folder_leading_out_of_root_refused(self) -> None:
         self.make_1x_root()
         subprocess.run(["rm", "-rf", str(self.root / "etc/linuxmint")], check=True)
@@ -194,6 +227,33 @@ class ModeTests(IdentityTestCase):
     def test_unknown_mode_refused(self) -> None:
         with self.assertRaises(ValueError):
             write_identity(VERSION, root=self.root, mode="sideways", edition="Cinnamon")
+
+    def test_identity_paths(self) -> None:
+        self.assertEqual([self.root / "etc/caramos-release", *(self.root / path for _name, path in identity.DIRECT_FILES)],
+                         identity.identity_paths(self.root))
+        write(self.root / "var/lib/dpkg/diversions", DIVERSIONS)
+        self.assertEqual([self.root / "etc/caramos-release", *(self.root / IDENTITY_DIR / name for name in IDENTITY_FILES)],
+                         identity.identity_paths(self.root))
+        # On the real root, the direct mode names what caramos-ota always named.
+        self.assertEqual(list(version_metadata_files(VERSION)), identity.identity_paths(Path("/"), mode="direct"))
+
+    def test_context_dry_run_names_the_paths_of_the_mode(self) -> None:
+        from caramos_ota_update.context import MigrationContext
+
+        for mode in ("direct", "diverted"):
+            with self.subTest(mode=mode):
+                context = MigrationContext(dry_run=True)
+                lines: list[str] = []
+                with mock.patch.object(context, "log", lines.append), \
+                        mock.patch.object(identity, "identity_mode", return_value=mode), \
+                        mock.patch.object(identity, "write_identity") as writer:
+                    context.update_release_file(VERSION)
+                writer.assert_not_called()
+                named = [line.removeprefix("would write version metadata: ") for line in lines[1:]]
+                self.assertEqual([str(path) for path in identity.identity_paths(Path("/"), mode=mode)], named)
+                if mode == "diverted":
+                    self.assertIn("/etc/caramos/identity/os-release", named)
+                    self.assertNotIn("/etc/os-release", named)
 
     def test_write_version_metadata_picks_the_mode(self) -> None:
         with mock.patch.object(identity, "write_identity", return_value=[]) as writer:

@@ -12,11 +12,15 @@
 
 DIR must be an absolute folder (an empty --root is an error, never /); without --root it is $DPKG_ROOT, or /. The
 helper writes nothing but those files under DIR: no log (its output goes to the terminal of the dpkg run, and to
-/var/log/apt/term.log under apt), no apt. It refuses the two files when they are symlinks, or when a symlink leads
-their folder out of DIR (identity: any symlink that leads out of DIR, and in the diverted mode any symlink on the way
-to /etc/caramos/identity). -I: no user site, PYTHONPATH or current folder on sys.path; -B: no __pycache__, so a fake
-root or a purge finds nothing extra. It imports the caramos-ota next to it (../python3/dist-packages), so inside a
-fake root it runs the copy under that root.
+/var/log/apt/term.log under apt), no apt. Nothing it does leads out of DIR, and it refuses before writing anything:
+- seed refuses the ledger or /etc/caramos-release when it is a symlink, or when a symlink leads its folder out of DIR;
+- identity follows a symlink only inside DIR, as on a 1.x machine where /etc/os-release is base-files' link into
+  /usr/lib (in the direct mode), and refuses one that leads a file or its folder out of DIR, and, in the diverted mode,
+  any symlink among the folders of /etc/caramos/identity. A symlink at /etc/caramos-release or at an identity file is
+  replaced by the new file, never followed.
+-I: no user site, PYTHONPATH or current folder on sys.path; -B: no __pycache__, so a fake root or a purge finds nothing
+extra. It imports the caramos-ota next to it (../python3/dist-packages), so inside a fake root it runs the copy under
+that root.
 """
 
 from __future__ import annotations

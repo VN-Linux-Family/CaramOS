@@ -25,7 +25,7 @@ import stat
 from pathlib import Path
 
 from .desktop import current_desktop
-from .ledger import fsync_directory, open_temporary
+from .ledger import replace_file
 from .version_metadata import (
     caramos_release_content,
     edition_name,
@@ -96,6 +96,20 @@ def identity_mode(root: Path = Path("/")) -> str:
     return DIVERTED if diverted_by(root, "/usr/lib/os-release") == BRANDING else DIRECT
 
 
+def identity_paths(root: Path = Path("/"), mode: str | None = None) -> list[Path]:
+    """Every path write_identity writes in this mode, as it names them (what a dry run reports): /etc/caramos-release,
+    then /etc/os-release and the rest in the direct mode, /etc/caramos/identity/<name> in the diverted one."""
+
+    mode = identity_mode(root) if mode is None else mode
+    if mode not in MODES:
+        raise ValueError(f"unknown identity mode: {mode!r}")
+    if mode == DIRECT:
+        names = [relative for _name, relative in DIRECT_FILES]
+    else:
+        names = [str(IDENTITY_DIR / name) for name in IDENTITY_FILES]
+    return [root / RELEASE_PATH, *(root / name for name in names)]
+
+
 def identity_contents(version: str, edition: str) -> dict[str, str]:
     """The content of each identity file (by identity name) for this release and edition."""
 
@@ -158,7 +172,7 @@ def write_identity(
             continue
         path.parent.mkdir(parents=True, exist_ok=True)
         if atomic:
-            _replace(path, data)
+            replace_file(path, data, TEMP_SUFFIX)
         else:
             _write_in_place(path, data)
     return changed
@@ -237,25 +251,3 @@ def _write_in_place(path: Path, data: bytes) -> None:
         handle.write(data)
         handle.flush()
         os.fsync(handle.fileno())
-
-
-def _replace(path: Path, data: bytes) -> None:
-    """A temporary file in the same folder, mode 0644 and synced, renamed over `path` (a symlink there is replaced,
-    never followed), then the folder synced."""
-
-    temp = path.with_name(f".{path.name}{TEMP_SUFFIX}")
-    fd = open_temporary(temp)
-    try:
-        with os.fdopen(fd, "wb") as handle:
-            handle.write(data)
-            handle.flush()
-            os.fchmod(handle.fileno(), 0o644)
-            os.fsync(handle.fileno())
-        os.replace(temp, path)
-        fsync_directory(path.parent)
-    except BaseException:
-        try:
-            os.unlink(temp)
-        except FileNotFoundError:
-            pass
-        raise

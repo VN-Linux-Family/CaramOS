@@ -78,6 +78,16 @@ class CssScopeTests(unittest.TestCase):
         card = css[css.index(".caramos-cc-card {"):]
         self.assertIn("background-clip: border-box;", card[:card.index("}")])
 
+    def test_the_sliders_track_and_value_are_where_cinnamons_are(self):
+        """Cinnamon's Control Center (1280x800, 21/12): the slider item 975-1178 in the 336 px row, its track ink
+        985-1171, the value 1194-1225, 10 px before the arrow. The plugin's track ran 980-1183, its value 4 px to the
+        right."""
+        css = (DATA / "style.css").read_text(encoding="utf-8")
+        scale = css[css.index(".caramos-cc-card scale {"):]
+        self.assertIn("padding: 0 15px 0 20px;", scale[:scale.index("}")])
+        value = css[css.index(".caramos-cc-slider-value {"):]
+        self.assertIn("margin-right: 4px;", value[:value.index("}")])
+
 
 if __name__ == "__main__":
     sys.exit(unittest.main())

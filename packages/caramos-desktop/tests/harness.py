@@ -15,12 +15,14 @@ their processes apart in the strace check. The third file dpkg reads, ~/.dpkg.cf
 HOME.
 
 FakeRoot(base, traced=True) runs every dpkg call under strace and fails it when dpkg, a maintainer script or one of
-their children wrote outside the fake root (TC-MS-19), whether the call itself succeeded or not.
+their children wrote outside the fake root (TC-MS-19), whether the call itself succeeded or not. Relative paths count
+too: strace -y gives the directory behind a descriptor, and written_paths follows each process's working directory.
 """
 
 from __future__ import annotations
 
 import os
+import posixpath
 import re
 import resource
 import shutil
@@ -55,12 +57,17 @@ ROOT_REFUSED = (
 # --- strace ----------------------------------------------------------------------------------------------------
 
 TRACED = (
-    "openat,creat,mkdir,mkdirat,rename,renameat,renameat2,unlink,unlinkat,symlink,symlinkat,link,linkat,chmod,fchmodat"
+    "openat,creat,mkdir,mkdirat,rename,renameat,renameat2,unlink,unlinkat,symlink,symlinkat,link,linkat,chmod,fchmodat,"
+    "rmdir,truncate,ftruncate,fchownat,chown,lchown"
 )
 TRACED_CALLS = frozenset(TRACED.split(","))
-# Traced as well, to tell the processes of host dpkg hooks apart (hook_processes).
-PROCESS_CALLS = "execve,clone,clone3,fork,vfork"
+# Traced as well, to tell the processes of host dpkg hooks apart (hook_processes) and to follow each process's
+# working directory (written_paths).
+PROCESS_CALLS = "execve,clone,clone3,fork,vfork,chdir,fchdir"
 FORK_CALLS = frozenset(("clone", "clone3", "fork", "vfork"))
+CHDIR_CALLS = frozenset(("chdir", "fchdir"))
+UNFINISHED = "<unfinished ...>"
+SUCCESS_RE = re.compile(r"\)\s+=\s+0\s*$")
 # One strace line: an optional pid, then the call and its arguments (or the start of them, for "<unfinished ...>"), or
 # the end of an unfinished call ("<... clone resumed>, ...) = 123").
 LINE_RE = re.compile(
@@ -71,6 +78,13 @@ RESULT_RE = re.compile(r"=\s+(\d+)\s*$")
 STRACE_ESCAPE_RE = re.compile(r"\\(?:x([0-9a-fA-F]{2})|([0-7]{1,3})|(.))")
 STRACE_ESCAPES = {"n": "\n", "t": "\t", "r": "\r", "v": "\v", "f": "\f"}
 STRING_RE = re.compile(r'"((?:[^"\\]|\\.)*)"')
+# The arguments of a call, as strace -y prints them: a quoted string, or a descriptor with the path behind it
+# (`AT_FDCWD</dir>`, `3</dir/file>`), up to the `)` that ends them; the result (`= 3</file>`) comes after it.
+ARGUMENT_RE = re.compile(
+    r'"(?P<string>(?:[^"\\]|\\.)*)"'
+    r"|(?<![\w-])(?:AT_FDCWD|\d+)<(?P<fd>(?:[^>\\]|\\.)*)>"
+    r"|(?P<end>\))"
+)
 OPEN_WRITE_FLAGS = ("O_WRONLY", "O_RDWR", "O_CREAT")
 # These calls write only their last path, the new name: a symlink's target and a hard link's source are not written
 # (dpkg unpacks an absolute symlink with symlink("/etc/...", "<root>/usr/....dpkg-new")).
@@ -115,6 +129,19 @@ def runs_hook(args: str, hooks: frozenset[str]) -> bool:
     return bool(command) and command[0] in hooks
 
 
+def fork_parents(trace: str) -> dict[str, str]:
+    """The parent pid of each child pid that a clone, fork or vfork in the trace returned."""
+    parents: dict[str, str] = {}
+    for line in trace.splitlines():
+        entry = parse_line(line)
+        if entry is None or entry[0] is None or entry[1] not in FORK_CALLS:
+            continue
+        result = RESULT_RE.search(entry[2])
+        if result:
+            parents[result[1]] = entry[0]
+    return parents
+
+
 def hook_processes(trace: str, hooks: frozenset[str]) -> frozenset[str]:
     """The pids that run one of the host's dpkg hook commands, and their children.
 
@@ -124,18 +151,14 @@ def hook_processes(trace: str, hooks: frozenset[str]) -> frozenset[str]:
     exact command of a configured hook, or descends from one, is excluded. Maintainer scripts are executed directly,
     never through such a command.
     """
-    parents: dict[str, str] = {}
+    parents = fork_parents(trace)
     roots: set[str] = set()
     for line in trace.splitlines():
         entry = parse_line(line)
         if entry is None or entry[0] is None:
             continue
         pid, call, args, resumed = entry
-        if call in FORK_CALLS:
-            result = RESULT_RE.search(args)
-            if result:
-                parents[result[1]] = pid
-        elif call == "execve" and not resumed and runs_hook(args, hooks):
+        if call == "execve" and not resumed and runs_hook(args, hooks):
             roots.add(pid)
     excluded: set[str] = set()
     for pid in set(parents) | roots:
@@ -150,22 +173,73 @@ def hook_processes(trace: str, hooks: frozenset[str]) -> frozenset[str]:
     return frozenset(excluded)
 
 
-def written_paths(trace: str, ignored: frozenset[str] = frozenset()) -> list[str]:
-    """The absolute paths of the writing calls in an strace log, apart from those of the `ignored` pids."""
+def call_paths(args: str, cwd: str) -> list[str]:
+    """The paths a call names, made absolute: a string after a descriptor is relative to the descriptor's path, any
+    other string to `cwd`, and a descriptor with no string after it (ftruncate) is the path itself."""
+    paths: list[str] = []
+    directory: str | None = None
+    for match in ARGUMENT_RE.finditer(args):
+        if match["end"]:
+            break
+        if match["fd"] is not None:
+            if directory is not None:
+                paths.append(directory)
+            directory = match["fd"]
+            continue
+        paths.append(posixpath.normpath(posixpath.join(cwd if directory is None else directory, match["string"])))
+        directory = None
+    if directory is not None:
+        paths.append(directory)
+    return paths
+
+
+def written_paths(trace: str, ignored: frozenset[str] = frozenset(), cwd: str = "/") -> list[str]:
+    """The paths of the writing calls in an strace -y log, apart from those of the `ignored` pids.
+
+    A relative path is made absolute with the descriptor strace -y decodes, or else (mkdir, rename, unlink, creat,
+    chmod, truncate, chown...) with the working directory of its process: `cwd` for the first one, then what chdir
+    and fchdir change, and a child starts in the directory its parent was in when it called clone, fork or vfork.
+    """
+    parents = fork_parents(trace)
+    cwds: dict[str | None, str] = {}
+    # The parent's directory when its last clone, fork or vfork started: a child can run before the call returns.
+    forking: dict[str | None, str] = {}
+    # The directory a chdir or fchdir names, until it returns.
+    pending_chdir: dict[str | None, list[str]] = {}
+
+    def cwd_of(pid: str | None) -> str:
+        if pid not in cwds:
+            parent = parents.get(pid) if pid is not None else None
+            cwds[pid] = forking.get(parent, cwd) if parent is not None else cwd
+        return cwds[pid]
+
     paths: list[str] = []
     for line in trace.splitlines():
         entry = parse_line(line)
         if entry is None:
             continue
         pid, call, args, resumed = entry
+        if call in FORK_CALLS:
+            if not resumed:
+                forking[pid] = cwd_of(pid)
+            child = RESULT_RE.search(args)
+            if child and child[1] not in cwds:
+                cwds[child[1]] = forking.get(pid, cwd_of(pid))
+            continue
+        if call in CHDIR_CALLS:
+            if not resumed:
+                pending_chdir[pid] = call_paths(args, cwd_of(pid))[:1]
+            if not args.endswith(UNFINISHED):
+                target = pending_chdir.pop(pid, [])
+                if target and SUCCESS_RE.search(args):
+                    cwds[pid] = target[0]
+            continue
         if resumed or call not in TRACED_CALLS or (pid is not None and pid in ignored):
             continue
         if call == "openat" and not any(flag in args for flag in OPEN_WRITE_FLAGS):
             continue
-        strings = STRING_RE.findall(args)
-        if call in NEW_NAME_ONLY:
-            strings = strings[-1:]
-        paths += [path for path in strings if path.startswith("/")]
+        found = call_paths(args, cwd_of(pid))
+        paths += found[-1:] if call in NEW_NAME_ONLY else found
     return paths
 
 
@@ -180,14 +254,25 @@ def ptrace_blocked() -> str | None:
     return None
 
 
-def require_strace() -> None:
-    """Skip the calling test when strace cannot run; fail it in CI, where a skip would hide TC-MS-19."""
-    blocked = ptrace_blocked()
-    if blocked is None:
-        return
+def skip_or_fail(blocked: str) -> None:
+    """Skip the calling test; fail it in CI, where a skip would hide TC-MS-19 behind a green job."""
     if os.environ.get("CI"):
         raise AssertionError(f"{blocked}: the strace check (TC-MS-19) must run in CI")
     raise unittest.SkipTest(blocked)
+
+
+def require_strace() -> None:
+    """Skip the calling test when strace cannot run; fail it in CI."""
+    blocked = ptrace_blocked()
+    if blocked is not None:
+        skip_or_fail(blocked)
+
+
+def require_tools(*tools: str) -> None:
+    """Skip the calling test when one of the tools is not installed; fail it in CI."""
+    missing = [tool for tool in tools if shutil.which(tool, path=PATH) is None]
+    if missing:
+        skip_or_fail(f"not installed: {', '.join(missing)}")
 
 
 def few_file_descriptors() -> None:
@@ -247,6 +332,7 @@ class FakeRoot:
         if os.geteuid() == 0:
             raise RuntimeError(ROOT_REFUSED)
         if traced:
+            require_tools("fakeroot")
             require_strace()
         self.base = base.resolve()
         self.admindir = self.base / ADMINDIR
@@ -278,11 +364,16 @@ class FakeRoot:
             "--force-script-chrootless",
             "--force-depends",
             f"--log={self.base}/var/log/dpkg.log",
+            # Command-line options come after dpkg's host configuration: a host path-exclude (Ubuntu's minimized
+            # images drop /usr/share/doc, man pages, locales) must not drop files from the fake root.
+            "--path-include=*",
             *args,
         ]
 
     def env(self, fail_at: str | None = None) -> dict[str, str]:
         """The whole environment dpkg runs with; QA_FAIL_AT makes a maintainer script fail on purpose (qa.md 3.2)."""
+        # Built from nothing, so FAKEROOTDONTTRYCHOWN in particular stays unset: fakeroot then tries the real chown
+        # first, which is what makes a chown outside the root visible to strace.
         env = {"PATH": PATH, "LANG": LOCALE, "LC_ALL": LOCALE}
         env |= {"TMPDIR": str(self.base / "tmp"), "HOME": str(self.home)}
         if fail_at is not None:
@@ -328,8 +419,10 @@ class FakeRoot:
     def _traced(self, args: tuple[str, ...], fail_at: str | None) -> subprocess.CompletedProcess[str]:
         with tempfile.TemporaryDirectory(prefix="caramos-desktop-strace-") as logdir:
             log = Path(logdir) / "strace.log"
-            # -s 4096: whole argv strings, so hook_processes can compare a hook's command.
-            command = ["strace", "-f", "-qq", "-s", "4096", "-o", str(log), "-e", f"trace={TRACED},{PROCESS_CALLS}"]
+            # -s 4096: whole argv strings, so hook_processes can compare a hook's command. -y: the path behind each
+            # descriptor, so written_paths can resolve the relative path of an *at call.
+            command = ["strace", "-f", "-qq", "-y", "-s", "4096", "-o", str(log)]
+            command += ["-e", f"trace={TRACED},{PROCESS_CALLS}"]
             result = subprocess.run(
                 command + self.argv(*args),
                 cwd=self.base,
@@ -340,10 +433,14 @@ class FakeRoot:
                 preexec_fn=few_file_descriptors,
             )
             self.trace = log.read_text(encoding="utf-8", errors="replace")
-        self.writes = written_paths(self.trace, hook_processes(self.trace, dpkg_hook_commands(self.home)))
+        hooks = hook_processes(self.trace, dpkg_hook_commands(self.home))
+        self.writes = written_paths(self.trace, hooks, cwd=str(self.base))
         call = " ".join(args)
         if not self.writes:
-            raise AssertionError(f"strace saw no writing call in dpkg {call}: the trace is not working")
+            raise AssertionError(
+                f"strace saw no writing call in dpkg {call} (exit status {result.returncode}): the trace is not "
+                f"working, or dpkg failed before writing:\n{result.stdout}{result.stderr}"
+            )
         outside = self.outside(self.writes)
         if outside:
             raise AssertionError(

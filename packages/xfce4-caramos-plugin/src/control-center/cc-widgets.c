@@ -336,7 +336,11 @@ cc_slider_row_set_value (GtkWidget *widget, double value)
 void
 cc_slider_row_set_icon_name (GtkWidget *widget, const char *icon)
 {
-  cc_icon_set (slider_row (widget)->image, CC_ICON (icon));
+  SliderRow *row = slider_row (widget);
+
+  cc_icon_set (row->image, CC_ICON (icon));
+  /* The Tahoe layout's icon after the track is the same one: muted, louder, quieter as it is. */
+  cc_icon_set (row->end_icon, CC_ICON (icon));
 }
 
 void

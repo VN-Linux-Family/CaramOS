@@ -312,6 +312,17 @@ test_slider_tahoe (void)
   cc_slider_row_set_tahoe (row, TRUE);
   g_assert_true (cc_slider_row_get_tahoe (row));
   g_assert_cmpint (gtk_box_get_spacing (GTK_BOX (row)), ==, 8); /* Cinnamon's tahoe.css: 8 px between the parts */
+  /* The icon after the track follows the volume and the mute as the one before it. */
+  cc_slider_row_set_icon_name (row, "audio-volume-muted-symbolic");
+  {
+    const char *first = NULL, *end = NULL;
+
+    gtk_image_get_icon_name (GTK_IMAGE (find_class (row, "caramos-cc-slider-icon")), &first, NULL);
+    gtk_image_get_icon_name (GTK_IMAGE (find_class (row, "caramos-cc-slider-end-icon")), &end, NULL);
+    g_assert_nonnull (first);
+    g_assert_cmpstr (end, ==, first);
+    g_assert_true (g_str_has_prefix (end, "audio-volume-muted"));
+  }
   cc_slider_row_set_tahoe (row, FALSE);
   g_assert_false (cc_slider_row_get_tahoe (row));
   g_assert_cmpint (gtk_box_get_spacing (GTK_BOX (row)), ==, 6);

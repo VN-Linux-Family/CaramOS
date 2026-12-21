@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 import shutil
 import subprocess
@@ -297,17 +298,75 @@ class ControlCenterAppletStaticTests(unittest.TestCase):
         sig = self._method_body("_wifiListSignature")
         self.assertIn("wifiSignalIcon(network.strength, network.secure)", sig)  # strength by the icon it draws
         # So a row may outlive its network's access points and saved profiles: a click acts on the network
-        # as NetworkManager has it now, found again by what the backend groups it by.
-        clicked = self._method_body("_onWifiNetworkClicked")
-        self.assertIn("const network = this._currentWifiNetwork(shown);", clicked)
-        self.assertLess(clicked.index("this._currentWifiNetwork(shown)"),
-                        clicked.index("this._wifiBackend.activate(network)"))
-        current = self._method_body("_currentWifiNetwork")
-        self.assertIn("this._wifiBackend.snapshot()", current)
-        for key in ("ssid", "mode", "security"):
-            self.assertIn(f"network.{key} === shown.{key}", current)
+        # as NetworkManager has it now, found again by the key the backend groups it by
+        # (test_wifi_click_uses_the_network_as_it_is_now runs it).
+        build = re.search(r"\n    _buildNetworks\(device\) \{([\s\S]*?)\n    \}\n", self.source)
+        self.assertIsNotNone(build)
+        self.assertIn("const key = this._networkKey(ssid, ap.mode, security.key);", build.group(1))
+        self.assertRegex(build.group(1), r"grouped\[key\] = \{\s*key,")
+        self.assertIn("network.key === shown.key", self._method_body("_currentWifiNetwork"))
         close = self._method_body("_closeInlinePanel")
         self.assertIn("Mainloop.source_remove(this._wifiRefreshId);", close)
+
+    def _wifi_click_runs(self, shown: dict, now: dict | None) -> dict:
+        """Runs _currentWifiNetwork and _onWifiNetworkClicked in node on a stand-in for the applet: the row
+        drew SHOWN, the backend's snapshot has NOW (None: gone). Returns what the click did."""
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node is unavailable")
+        methods = []
+        for name in ("_currentWifiNetwork", "_onWifiNetworkClicked"):
+            match = re.search(rf"\n    {name}\(([^)]*)\) \{{([\s\S]*?)\n    \}}\n", self.source)
+            self.assertIsNotNone(match, name)
+            methods.append(f"applet.{name} = function ({match.group(1)}) {{{match.group(2)}\n}};")
+        script = (
+            "const did = { activated: null, drawn: 0, settings: 0, closed: 0 };\n"
+            f"const now = {json.dumps(now)};\n"
+            "const applet = {\n"
+            "  _expandedBody: {},\n"
+            "  _wifiBackend: {\n"
+            "    snapshot: () => ({ available: true, networks: now ? [now] : [] }),\n"
+            "    activate: network => { did.activated = network; return true; },\n"
+            "  },\n"
+            "  _fillWifiList: () => { did.drawn++; },\n"
+            "  _closeInlinePanel: () => { did.closed++; },\n"
+            "  _openSettings: () => { did.settings++; },\n"
+            "  _setSplitTileState: () => {},\n"
+            "};\n"
+            + "\n".join(methods)
+            + f"\napplet._onWifiNetworkClicked({json.dumps(shown)});\n"
+            "process.stdout.write(JSON.stringify(did));\n"
+        )
+        return json.loads(subprocess.run([node, "-e", script], check=True, capture_output=True, text=True).stdout)
+
+    def test_wifi_click_uses_the_network_as_it_is_now(self) -> None:
+        base = {"key": "Nha\u00002\u0000wpa2", "ssid": "Nha", "secure": True, "saved": True, "active": False,
+                "connections": ["profile"], "bestAp": {"path": "/ap/1"}}
+        # The access point the row was drawn with has gone: the click uses the current one.
+        did = self._wifi_click_runs(base, {**base, "bestAp": {"path": "/ap/2"}})
+        self.assertEqual("/ap/2", did["activated"]["bestAp"]["path"])
+        self.assertEqual(0, did["drawn"])
+        # Saved since it was drawn: it connects instead of opening the network settings.
+        did = self._wifi_click_runs({**base, "saved": False, "connections": []}, base)
+        self.assertEqual(0, did["settings"])
+        self.assertEqual(["profile"], did["activated"]["connections"])
+        # A double click on a row not connected: NetworkManager marks it active at the first click, before
+        # the list is drawn again. The second click draws the list and does not disconnect.
+        did = self._wifi_click_runs(base, {**base, "active": True})
+        self.assertIsNone(did["activated"])
+        self.assertEqual(1, did["drawn"])
+        # The reverse: the connection dropped just before a click on its ✓ row: no reconnect.
+        did = self._wifi_click_runs({**base, "active": True}, base)
+        self.assertIsNone(did["activated"])
+        self.assertEqual(1, did["drawn"])
+        # Gone: the list as it is now, nothing done.
+        did = self._wifi_click_runs(base, None)
+        self.assertIsNone(did["activated"])
+        self.assertEqual(1, did["drawn"])
+        # Another network with the same name (another security) is not taken for it.
+        did = self._wifi_click_runs(base, {**base, "key": "Nha\u00002\u0000open", "security": "open"})
+        self.assertIsNone(did["activated"])
+        self.assertEqual(1, did["drawn"])
 
     def test_inline_panel_never_makes_the_popup_taller_than_the_screen(self) -> None:
         # Owner 19/12 ("menu cấp 2 rất lag"): the Wi-Fi panel made the popup 1112 px tall on a 1080 px

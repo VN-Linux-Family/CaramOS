@@ -481,6 +481,7 @@ class NetworkManagerWifiBackend {
             const key = this._networkKey(ssid, ap.mode, security.key);
             if (!grouped[key]) {
                 grouped[key] = {
+                    key,   // what a row's click finds it again by (_currentWifiNetwork)
                     ssid,
                     mode: ap.mode,
                     security: security.key,
@@ -5123,15 +5124,18 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
     _currentWifiNetwork(shown) {
         const state = this._wifiBackend ? this._wifiBackend.snapshot() : null;
         if (!state || !state.networks || !shown) return null;
-        return state.networks.find(network => network.ssid === shown.ssid && network.mode === shown.mode
-            && network.security === shown.security) || null;
+        return state.networks.find(network => network.key === shown.key) || null;
     }
 
+    // Connect or disconnect as the row showed it; its access point and profiles as they are now.
     _onWifiNetworkClicked(shown) {
         if (!this._wifiBackend || !shown) return;
         const network = this._currentWifiNetwork(shown);
-        if (!network) {
-            this._fillWifiList(this._expandedBody);   // gone since it was drawn: the list as it is now
+        // Gone, or connected or disconnected since the row was drawn (NetworkManager marks the network active as soon
+        // as it starts connecting, before the list is drawn again: a double click would connect, then disconnect).
+        // The list as it is now, and nothing done.
+        if (!network || !!network.active !== !!shown.active) {
+            this._fillWifiList(this._expandedBody);
             return;
         }
         if (!network.active && network.secure && !network.saved) {

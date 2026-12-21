@@ -40,7 +40,7 @@ help:
 	@printf '%s\n' '  make test            Run VM CLI E2E after ship'
 	@printf '%s\n' '  make test-notifier   Prepare state and launch notifier in VM desktop'
 	@printf '%s\n' '  make source          Build source package for PPA upload'
-	@printf '%s\n' '  make upload          Upload latest source changes to Launchpad PPA'
+	@printf '%s\n' '  make upload          Upload latest source changes to Launchpad PPA (refuses ~ test versions)'
 	@printf '%s\n' '  make setup-gpg       Configure local GPG agent/pinentry for release signing'
 	@printf '%s\n' '  make release VERSION=x  Stamp version, test, build, sign, and upload'
 	@printf '%s\n' ''
@@ -195,8 +195,17 @@ gpg-unlock:
 upload:
 	@version="$$(dpkg-parsechangelog -S Version)"; \
 	  changes="../$(PACKAGE)_$${version}_source.changes"; \
+	  if [[ "$$version" == *'~'* ]]; then \
+	    echo "Error: caramos-ota $$version is a test build (it has a ~): test builds never go to $(PPA)." >&2; \
+	    exit 1; \
+	  fi; \
 	  if [[ ! -f "$$changes" ]]; then \
 	    echo "Error: source .changes not found for $$version. Run: make source"; \
+	    exit 1; \
+	  fi; \
+	  changes_version="$$(sed -n '/^Version: /{s///p;q}' "$$changes")"; \
+	  if [[ "$$changes_version" != "$$version" ]]; then \
+	    echo "Error: the .changes file says Version: $$changes_version, the changelog says $$version. Run: make source" >&2; \
 	    exit 1; \
 	  fi; \
 	  if ! gpg --verify "$$changes" >/dev/null 2>&1; then \

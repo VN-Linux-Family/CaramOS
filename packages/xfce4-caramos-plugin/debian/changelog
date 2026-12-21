@@ -1,5 +1,8 @@
 xfce4-caramos-plugin (2.20.0) UNRELEASED; urgency=medium
 
+  * Control Center: the sliders' track and value where the Cinnamon
+    applet's are (21/12: the track ran 5 px further left and 12 px further
+    right, the value sat 4 px nearer the arrow).
   * Control Center (cc-icons-1): the icons at the sizes of the Cinnamon
     applet's layout, drawn at that size (tiles 16, quick settings 20,
     "Kính kiểu macOS" 18; round buttons 15, 16, 22), and centred in their

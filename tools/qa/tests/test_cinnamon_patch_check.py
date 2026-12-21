@@ -2,9 +2,19 @@
 
 from __future__ import annotations
 
+import gzip
+import hashlib
+import http.client
+import io
+import os
+import re
+import shutil
+import subprocess
 import tempfile
 import unittest
 import urllib.error
+import zlib
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
@@ -132,6 +142,181 @@ class CheckTest(unittest.TestCase):
         failures = cinnamon_patch_check.check(self.roots)
         self.assertNotIn(f"tray-hover: {SYSTRAY}", failures)
         self.assertFalse([line for line in failures if line.startswith("tray-hover:")], failures)
+
+
+def _gpg(home: Path, *args: str, data: bytes | None = None) -> bytes:
+    env = dict(os.environ, GNUPGHOME=str(home))
+    return subprocess.run(
+        ["gpg", "--batch", "--quiet", *args], input=data, env=env, check=True, capture_output=True
+    ).stdout
+
+
+def _release(files: dict[str, bytes]) -> bytes:
+    """A Release file of Mint's layout whose SHA256 field lists files (path -> content)."""
+
+    lines = ["Origin: linuxmint", "Suite: zena", "Codename: zena", "MD5Sum:"]
+    lines += [f" {hashlib.md5(data).hexdigest()} {len(data)} {path}" for path, data in files.items()]
+    lines.append("SHA256:")
+    lines += [f" {hashlib.sha256(data).hexdigest()} {len(data)} {path}" for path, data in files.items()]
+    return ("\n".join(lines) + "\n").encode()
+
+
+MIRROR = "http://mirror.invalid"
+DIST_URL = f"{MIRROR}/dists/zena"
+PACKAGES_GZ = {
+    component: gzip.compress(f"Package: {component}-only\nVersion: 1\n".encode())
+    for component in cinnamon_patch_check.COMPONENTS
+}
+
+
+def _run_main(fetch, keyring: Path) -> tuple[int, str]:
+    """main() against a fake mirror: (exit status, stdout and stderr)."""
+
+    out = io.StringIO()
+    with redirect_stdout(out), redirect_stderr(out):
+        status = cinnamon_patch_check.main(["--mirror", MIRROR], fetch=fetch, keyring=keyring)
+    return status, out.getvalue()
+
+
+@unittest.skipUnless(
+    shutil.which("gpg") and shutil.which("gpgv") and shutil.which("gpg-agent"), "gpg, gpgv and gpg-agent are needed"
+)
+class ReleaseSignatureTest(unittest.TestCase):
+    """Release is checked with gpgv against a keyring, then each Packages.gz against Release's SHA256 field."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls._tmp = tempfile.TemporaryDirectory()
+        root = Path(cls._tmp.name)
+        cls.homes: dict[str, Path] = {}
+        cls.key_ids: dict[str, str] = {}
+        for name in ("mint", "other"):
+            home = root / name
+            home.mkdir(mode=0o700)
+            user = f"{name} <{name}@example.org>"
+            _gpg(home, "--passphrase", "", "--quick-gen-key", user, "ed25519", "sign", "never")
+            cls.homes[name] = home
+            colons = _gpg(home, "--with-colons", "--list-keys").decode().splitlines()
+            cls.key_ids[name] = [line for line in colons if line.startswith("fpr:")][0].split(":")[9]
+        cls.keyring = root / "mint.gpg"
+        cls.keyring.write_bytes(_gpg(cls.homes["mint"], "--export"))
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls._tmp.cleanup()
+
+    def sign(self, data: bytes, signer: str = "mint") -> bytes:
+        return _gpg(self.homes[signer], "--armor", "--detach-sign", "--output", "-", data=data)
+
+    def serve(self, release: bytes, signature: bytes, packages: dict[str, bytes] | None = None):
+        files = {f"{DIST_URL}/Release": release, f"{DIST_URL}/Release.gpg": signature}
+        for component, data in (PACKAGES_GZ if packages is None else packages).items():
+            files[f"{DIST_URL}/{component}/binary-amd64/Packages.gz"] = data
+        self.fetched: list[str] = []
+
+        def fetch(url: str) -> bytes:
+            self.fetched.append(url)
+            return files[url]
+
+        return fetch
+
+    def run_main(self, fetch) -> tuple[int, str]:
+        return _run_main(fetch, self.keyring)
+
+    def good_release(self) -> bytes:
+        return _release({f"{component}/binary-amd64/Packages.gz": data for component, data in PACKAGES_GZ.items()})
+
+    def test_good_signature_gives_hashes(self) -> None:
+        release = self.good_release()
+        signer, hashes = cinnamon_patch_check.release_hashes(release, self.sign(release), self.keyring)
+        self.assertEqual(signer, self.key_ids["mint"])
+        data = PACKAGES_GZ["main"]
+        self.assertEqual(hashes["main/binary-amd64/Packages.gz"], (hashlib.sha256(data).hexdigest(), len(data)))
+        self.assertEqual(len(hashes), len(PACKAGES_GZ))
+
+    def test_matching_packages_are_read(self) -> None:
+        release = self.good_release()
+        signer, texts = cinnamon_patch_check._packages_files(
+            MIRROR, "zena", self.serve(release, self.sign(release)), keyring=self.keyring
+        )
+        self.assertEqual(signer, self.key_ids["mint"])
+        self.assertEqual(texts["main"], "Package: main-only\nVersion: 1\n")
+        self.assertEqual(self.fetched.count(f"{DIST_URL}/Release"), 1)
+
+    def test_bad_signature_exits_2(self) -> None:
+        release = self.good_release()
+        status, output = self.run_main(self.serve(release, self.sign(release, signer="other")))
+        self.assertEqual(status, 2, output)
+        self.assertIn(f"Release: bad signature (signer {self.key_ids['other'][-16:]})", output)
+        self.assertFalse([url for url in self.fetched if url.endswith("Packages.gz")])
+
+    def test_tampered_release_exits_2(self) -> None:
+        release = self.good_release()
+        signature = self.sign(release)
+        status, output = self.run_main(self.serve(release.replace(b"zena", b"zenb"), signature))
+        self.assertEqual(status, 2, output)
+        self.assertIn(f"Release: bad signature (signer {self.key_ids['mint'][-16:]})", output)
+
+    def test_unsigned_exits_2(self) -> None:
+        status, output = self.run_main(self.serve(self.good_release(), b""))
+        self.assertEqual(status, 2, output)
+        self.assertIn("Release: no signature", output)
+
+    def test_hash_mismatch_exits_2(self) -> None:
+        release = self.good_release()
+        packages = dict(PACKAGES_GZ, backport=gzip.compress(b"Package: cinnamon-common\nVersion: 99\n"))
+        status, output = self.run_main(self.serve(release, self.sign(release), packages))
+        self.assertEqual(status, 2, output)
+        self.assertIn("backport/binary-amd64/Packages.gz", output)
+        self.assertIn("not the one in Release", output)
+
+    def test_packages_missing_from_release_exits_2(self) -> None:
+        release = _release({"main/binary-amd64/Packages.gz": PACKAGES_GZ["main"]})
+        status, output = self.run_main(self.serve(release, self.sign(release)))
+        self.assertEqual(status, 2, output)
+        self.assertIn("upstream/binary-amd64/Packages.gz: not in Release", output)
+
+
+@unittest.skipUnless(shutil.which("gpg"), "gpg is needed")
+class CommittedKeyTest(unittest.TestCase):
+    def test_committed_key_fingerprint(self) -> None:
+        readme = (Path(cinnamon_patch_check.__file__).parent / "keys/README.md").read_text(encoding="utf-8")
+        written = re.findall(r"^Fingerprint of the committed key: `([0-9A-F]{40})`$", readme, re.MULTILINE)
+        self.assertEqual(len(written), 1, "keys/README.md names the committed key's fingerprint once")
+        with tempfile.TemporaryDirectory() as home:
+            os.chmod(home, 0o700)
+            colons = _gpg(Path(home), "--with-colons", "--show-keys", str(cinnamon_patch_check.MINT_KEYRING)).decode()
+        lines = colons.splitlines()
+        self.assertEqual([line.split(":")[4] for line in lines if line.startswith("pub:")], [written[0][-16:]])
+        primary = lines[[line.startswith("pub:") for line in lines].index(True) + 1]
+        self.assertEqual(primary.split(":")[9], written[0])
+
+
+
+class BrokenDownloadTest(unittest.TestCase):
+    """A connection closed early or a truncated gzip stream is a failed download: exit 2, never 1."""
+
+    def test_broken_download_exits_2(self) -> None:
+        for error in (EOFError(), zlib.error("bad data"), http.client.IncompleteRead(b"par", 10)):
+            with self.subTest(error=type(error).__name__):
+
+                def fetch(url: str, error=error) -> bytes:
+                    raise error
+
+                status, output = _run_main(fetch, Path("/nonexistent/keyring.gpg"))
+                self.assertEqual(status, 2, output)
+                self.assertRegex(output, r"^error: \S", "the error line says what broke")
+
+    def test_retries_broken_download(self) -> None:
+        response = mock.MagicMock()
+        response.__enter__.return_value.read.return_value = b"Release"
+        with (
+            mock.patch.object(cinnamon_patch_check.urllib.request, "urlopen") as urlopen,
+            mock.patch.object(cinnamon_patch_check.time, "sleep"),
+        ):
+            urlopen.side_effect = [http.client.IncompleteRead(b"Rel", 4), response]
+            self.assertEqual(cinnamon_patch_check._fetch(f"{DIST_URL}/Release"), b"Release")
+        self.assertEqual(urlopen.call_count, 2)
 
 
 if __name__ == "__main__":

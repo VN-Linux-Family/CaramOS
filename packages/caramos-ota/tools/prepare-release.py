@@ -4,7 +4,9 @@
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import re
+import sys
 import tempfile
 from datetime import datetime
 from email.utils import format_datetime
@@ -22,6 +24,13 @@ CHANGELOG = PKG_DIR / "debian/changelog"
 DESKTOP_CHANGELOG = ROOT / "packages/caramos-desktop/debian/changelog"
 RELEASE_METADATA = PKG_DIR / "usr/lib/python3/dist-packages/caramos_ota/release_metadata.py"
 CONSTANTS = PKG_DIR / "usr/lib/python3/dist-packages/caramos_ota/constants.py"
+# Generated from the Release notes blocks of the changelog, after the changelog is stamped (tools/release-history.py).
+RELEASE_HISTORY_MODULE = PKG_DIR / "usr/lib/python3/dist-packages/caramos_ota/release_history.py"
+
+_SPEC = importlib.util.spec_from_file_location("release_history_tool", PKG_DIR / "tools/release-history.py")
+assert _SPEC and _SPEC.loader
+release_history = importlib.util.module_from_spec(_SPEC)
+_SPEC.loader.exec_module(release_history)
 
 
 def replace_once(source: str, pattern: str, replacement: str, path: Path) -> str:
@@ -103,6 +112,7 @@ def prepare(version: str, *, check: bool, timestamp: str | None = None) -> None:
         CONSTANTS: CONSTANTS.read_text(encoding="utf-8"),
         CHANGELOG: CHANGELOG.read_text(encoding="utf-8"),
         DESKTOP_CHANGELOG: DESKTOP_CHANGELOG.read_text(encoding="utf-8"),
+        RELEASE_HISTORY_MODULE: RELEASE_HISTORY_MODULE.read_text(encoding="utf-8"),
     }
     updated = {
         CONFIG: update_config(original[CONFIG], version),
@@ -125,6 +135,8 @@ def prepare(version: str, *, check: bool, timestamp: str | None = None) -> None:
             [f"Release CaramOS {version}."],
         ),
     }
+    # RELEASE_HISTORY from the stamped changelog: a malformed notes block raises here, before anything is written.
+    updated[RELEASE_HISTORY_MODULE] = release_history.render_module(release_history.parse_entries(updated[CHANGELOG]))
 
     if check:
         mismatched = [str(path.relative_to(ROOT)) for path in updated if updated[path] != original[path]]
@@ -154,7 +166,11 @@ def main() -> int:
     parser.add_argument("version")
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
-    prepare(args.version, check=args.check)
+    try:
+        prepare(args.version, check=args.check)
+    except release_history.MalformedNotes as error:
+        print(f"prepare-release: {CHANGELOG}: {error}", file=sys.stderr)
+        return 2
     return 0
 
 

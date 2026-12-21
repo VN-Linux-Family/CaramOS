@@ -9,6 +9,7 @@ A real-tree failure is a finding about the package: fix the package, not the che
 
 from __future__ import annotations
 
+import ast
 import fnmatch
 import os
 import re
@@ -45,8 +46,12 @@ RELEASE_RE = re.compile(r"noble|24\.04", re.IGNORECASE)
 CODENAME_READ_RE = re.compile(
     r"UBUNTU_CODENAME|VERSION_CODENAME|lsb_release\b[^\n]*?\s(?:-[A-Za-z]*c[A-Za-z]*|--codename)\b"
 )
-# MS-14: the word apt, apt-get or apt-mark, but not a folder of a path (/etc/apt/...).
-APT_RE = re.compile(r"(?<![\w/.-])(?:apt-get|apt-mark|apt)(?![\w/.])")
+# MS-14: the word apt, apt-get or apt-mark, also as the command of an absolute path (/usr/bin/apt-get), but not a
+# folder of a path (/etc/apt/..., /var/lib/apt).
+APT_RE = re.compile(r"(?:(?<![\w/.-])|(?<=bin/))(?:apt-get|apt-mark|apt)(?![\w/.])")
+OTA_VERSION_METADATA = "usr/lib/python3/dist-packages/caramos_ota_update/version_metadata.py"
+# A codename written into the identity files (UBUNTU_CODENAME=...) is not a read of it.
+CODENAME_WRITE_RE = re.compile(r"\b(?:UBUNTU|VERSION)_CODENAME=")
 SCRIPT_NAMES = ("preinst", "postinst", "prerm", "postrm", "triggers")
 
 
@@ -246,6 +251,49 @@ def pkg12_codename_reads(files: list[Path], base: Path) -> list[str]:
         for number, line in enumerate(text.splitlines(), 1):
             if CODENAME_READ_RE.search(line):
                 found.append(f"{path.relative_to(base)}:{number}: {line.strip()}")
+    return found
+
+
+def pkg12_release_literals(files: list[Path], base: Path) -> list[str]:
+    """noble or 24.04 written in the new code: only version_metadata names the release."""
+    found = []
+    for path in files:
+        for number, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            if RELEASE_RE.search(line):
+                found.append(f"{path.relative_to(base)}:{number}: {line.strip()}")
+    return found
+
+
+def pkg12_version_metadata(source: str) -> list[str]:
+    """Inside version_metadata.py, a release literal (noble, 24.04) only in MINT_BASES or ubuntu_codename(), and a
+    read of the os-release or lsb codename only in ubuntu_codename(). Writing UBUNTU_CODENAME= or VERSION_CODENAME=
+    into the content it builds is allowed."""
+    tree = ast.parse(source)
+    mint_bases: list[tuple[int, int]] = []
+    reader: list[tuple[int, int]] = []
+    docstrings: set[int] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.FunctionDef) and node.name == "ubuntu_codename":
+            reader.append((node.lineno, node.end_lineno or node.lineno))
+        targets = node.targets if isinstance(node, ast.Assign) else [node.target] if isinstance(node, ast.AnnAssign) else []
+        if any(isinstance(target, ast.Name) and target.id == "MINT_BASES" for target in targets):
+            mint_bases.append((node.lineno, node.end_lineno or node.lineno))
+        if isinstance(node, (ast.Module, ast.FunctionDef, ast.ClassDef)):
+            body = node.body
+            if body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant):
+                docstrings.add(id(body[0].value))
+
+    def inside(line: int, spans: list[tuple[int, int]]) -> bool:
+        return any(start <= line <= end for start, end in spans)
+
+    found = []
+    for node in ast.walk(tree):
+        if not (isinstance(node, ast.Constant) and isinstance(node.value, str)) or id(node) in docstrings:
+            continue
+        if RELEASE_RE.search(node.value) and not inside(node.lineno, mint_bases + reader):
+            found.append(f"line {node.lineno}: release name {node.value!r} outside MINT_BASES and ubuntu_codename()")
+        if CODENAME_READ_RE.search(CODENAME_WRITE_RE.sub("", node.value)) and not inside(node.lineno, reader):
+            found.append(f"line {node.lineno}: codename read {node.value!r} outside ubuntu_codename()")
     return found
 
 
@@ -498,6 +546,45 @@ class Pkg12NegativeTests(TempFolderCase):
         self.assertEqual(pkg12_codename_reads([path], self.tmp), [])
 
 
+class Pkg12LiteralTests(TempFolderCase):
+    def test_pkg12_catches_a_release_literal_in_new_code(self) -> None:
+        path = self.write("seed.py", 'SUITE = "noble"\nother = "ok"\nversion = "24.04"\n')
+        self.assertEqual(len(pkg12_release_literals([path], self.tmp)), 2)
+
+    def test_pkg12_literals_leave_clean_code_alone(self) -> None:
+        path = self.write("seed.py", 'from .version_metadata import ubuntu_codename\nx = ubuntu_codename()\n')
+        self.assertEqual(pkg12_release_literals([path], self.tmp), [])
+
+
+METADATA_OK = (
+    'MINT_BASES = {"noble": 1}\n'
+    "def ubuntu_codename():\n"
+    '    """The base."""\n'
+    '    return "noble"\n'
+    "def content():\n"
+    '    return f"VERSION_CODENAME={1}\\nUBUNTU_CODENAME={2}\\n"\n'
+)
+
+
+class Pkg12VersionMetadataTests(unittest.TestCase):
+    def test_pkg12_metadata_accepts_the_two_places_and_writes(self) -> None:
+        self.assertEqual(pkg12_version_metadata(METADATA_OK), [])
+
+    def test_pkg12_metadata_catches_a_literal_outside_the_places(self) -> None:
+        found = pkg12_version_metadata(METADATA_OK + 'def other():\n    return "noble"\n')
+        self.assertEqual(len(found), 1)
+
+    def test_pkg12_metadata_catches_a_read_outside_ubuntu_codename(self) -> None:
+        found = pkg12_version_metadata(METADATA_OK + 'def other(d):\n    return d["UBUNTU_CODENAME"]\n')
+        self.assertEqual(len(found), 1)
+        found = pkg12_version_metadata(METADATA_OK + 'def other():\n    return run("lsb_release -sc")\n')
+        self.assertEqual(len(found), 1)
+
+    def test_pkg12_metadata_allows_a_read_inside_ubuntu_codename(self) -> None:
+        source = 'def ubuntu_codename():\n    return os_release["VERSION_CODENAME"]\n'
+        self.assertEqual(pkg12_version_metadata(source), [])
+
+
 class Pkg12Tests(unittest.TestCase):
     def test_no_package_name_or_path_names_a_release(self) -> None:
         self.assertEqual(pkg12_names(debs()), [])
@@ -510,6 +597,13 @@ class Pkg12Tests(unittest.TestCase):
         for path in files:
             self.assertTrue(path.is_file(), f"{path} is gone: update OTA_NEW_CODE")
         self.assertEqual(pkg12_codename_reads(files, OTA_DIR), [])
+
+    def test_new_caramos_ota_code_names_no_release(self) -> None:
+        self.assertEqual(pkg12_release_literals([OTA_DIR / name for name in OTA_NEW_CODE], OTA_DIR), [])
+
+    def test_version_metadata_is_the_only_place_naming_the_codename(self) -> None:
+        source = (OTA_DIR / OTA_VERSION_METADATA).read_text(encoding="utf-8")
+        self.assertEqual(pkg12_version_metadata(source), [])
 
 
 # --- MS-14 -----------------------------------------------------------------------------------------------------------
@@ -532,9 +626,16 @@ class Ms14NegativeTests(TempFolderCase):
         deb = make_deb(self.tmp, "fake", triggers="activate-noawait apt\n")
         self.assertEqual(len(ms14_apt([deb])), 1)
 
+    def test_ms14_catches_an_absolute_path(self) -> None:
+        script = (
+            '#!/bin/sh\n/usr/bin/apt-get install x\n"$DPKG_ROOT"/usr/bin/apt-mark manual x\nAPT=/usr/bin/apt\n'
+        )
+        deb = make_deb(self.tmp, "fake", postinst=script)
+        self.assertEqual(len(ms14_apt([deb])), 3)
+
     def test_ms14_leaves_apt_folders_and_other_words_alone(self) -> None:
         deb = make_deb(
-            self.tmp, "fake", postinst="#!/bin/sh\nrm -f /etc/apt/sources.list.d/x\nadapt applets aptitude\n"
+            self.tmp, "fake", postinst="#!/bin/sh\nrm -f /etc/apt/sources.list.d/x /var/lib/apt\nadapt applets aptitude\n"
         )
         self.assertEqual(ms14_apt([deb]), [])
 

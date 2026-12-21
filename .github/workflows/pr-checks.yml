@@ -39,9 +39,11 @@ jobs:
           # Some caramos-ota tests read config/ and the App Center submodule, as in the ISO build.
           submodules: true
       - name: Install build tools
+        # strace: caramos-ota's test of caramos-package-helper checks that it writes only under its root, and fails
+        # in CI (CI=true reaches dh_auto_test through sudo -E) when strace cannot run.
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends build-essential debhelper dpkg-dev gettext python3
+          sudo apt-get install -y -qq --no-install-recommends build-essential debhelper dpkg-dev gettext python3 strace
       - name: Migrations (make validate)
         run: make -C packages/caramos-ota validate
       - name: Tests and .deb, as root, from a stamped copy (build_caramos_ota_deb, like the ISO build)

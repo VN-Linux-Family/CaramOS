@@ -177,6 +177,38 @@ Quy tắc:
 - Migration mới phải dùng timestamp ID và schema 2 manifest.
 - Tài liệu hoặc test có thể nhắc legacy `v1_0_2..v1_0_12`, nhưng không dùng chúng làm template cho migration mới.
 
+## Hệ thống dựng từ gói (Systems built from packages)
+
+Từ 1.7, máy có thể được dựng thẳng từ các gói `caramos-desktop` (design 4.1.2 trong
+`docs/caramos-1.7-packages/design.md`). Máy như vậy lúc đầu không có ledger, cũng không có `/etc/caramos-release`,
+mà caramos-ota không chạy khi thiếu một trong hai. Những gì các migration 1.x làm thì các gói đã làm sẵn, nên không
+được chạy lại chúng.
+
+Postinst của `caramos-settings-common` gọi:
+
+```bash
+"$DPKG_ROOT/usr/lib/caramos-ota/caramos-package-helper" seed --root "${DPKG_ROOT:-/}" --by caramos-settings-common
+```
+
+Lệnh này (`caramos_ota_update/seed.py`):
+
+- Chỉ làm khi chưa có ledger và chưa có `/etc/caramos-release`. Máy 1.0.x có `/etc/caramos-release` mà không có
+  ledger: để `bootstrap_ledger` của caramos-ota lo như trước, vì seed ở đó sẽ ghi là đã chạy những migration chưa hề
+  chạy. Máy đã có ledger (nâng cấp từ 1.6) thì giữ nguyên ledger, không ghi gì.
+- Ghi ledger trước: mọi timestamp migration có `"source": "superseded-by-package"`, không có migration legacy, kèm
+  bản ghi `"seeded": {"at": ..., "by": <gói>, "version": <PRODUCT_VERSION>}`. Bước bàn giao (design 4.5) đọc bản ghi
+  này (`is_seeded`) để biết máy được dựng từ gói.
+- Rồi mới ghi `/etc/caramos-release` (ghi file tạm rồi đổi tên, quyền 0644). `save_ledger` fsync file ledger và thư
+  mục của nó trước, nên dù mất điện thì ledger cũng đã nằm trên đĩa trước file release. Nếu bị ngắt giữa hai lần ghi,
+  chạy lại postinst (`dpkg --configure -a`) sẽ thấy ledger đã seed mà thiếu file release, và ghi nốt file đó.
+- Từ chối (thoát 1, báo lỗi) khi ledger hay file release là symlink, khi một symlink dẫn thư mục của chúng ra ngoài
+  `--root`, hoặc khi `--root` rỗng hay không phải đường dẫn tuyệt đối.
+- Không ghi gì khác: không log dưới `/var/log/caramos-ota`, không `__pycache__` (`python3 -IB`), không gọi apt. Kết
+  quả in ra terminal của lần chạy dpkg (dưới apt thì vào `/var/log/apt/term.log`).
+
+Migration thêm vào sau khi seed (ví dụ merge từ `main`) vẫn chạy trên máy đã seed, cho tới khi runner biết bỏ qua
+migration "superseded by package" (design 4.5, cần có trong caramos-ota 1.7.0).
+
 ## Build và validate
 
 Local build/validate không cần product version:

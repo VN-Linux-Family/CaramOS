@@ -202,7 +202,7 @@ Anh quyết ngày 20/12: chưa tạo PPA thử. Tới 1.7.0, bản thử của `
    - `upload-test` lấy HEAD bằng `git archive` và đổi số trong bản sao thành `x.y.z.n~test<n>-0caramos1`. Số thử không bao giờ được commit. Sau đó lệnh dựng gói nguồn, ký, và `dput ppa:vietnamlinuxfamily/caram-os`.
    - Tên PPA ghi cứng trong lệnh, không lấy từ biến. Lệnh từ chối file `.changes` nào không có `~test` hoặc không phải gói nguồn `caramos-desktop`.
    - Trước khi ký, `tools/released-on-ppa.py` hỏi API của Launchpad mọi bản `caramos-desktop` trên PPA chính. Có một bản không có `~test`, hoặc Launchpad không trả lời, thì lệnh từ chối: lúc đó phải có PPA thử.
-   - caramos-ota lên PPA thử sau `caramos-desktop`, khi `caramos-desktop` đã Published. Lệnh này chưa có. Script tải lên tự kiểm thứ tự đó là việc của GĐ4a (TC-REL-02).
+   - caramos-ota lên PPA thử sau `caramos-desktop`, khi `caramos-desktop` đã Published: `make -C packages/caramos-ota upload-test N=<n>` (anh quyết 21/12). Lệnh đổi số trong bản sao thành `<bản 1.7>~test<n>-0caramos1` và chỉ tải lên `ppa:vietnamlinuxfamily/caram-os-test`, ghi cứng trong lệnh. PPA thử chưa có thì lệnh từ chối trước khi ký: anh tạo PPA đó trước. Script tải lên tự kiểm thứ tự đó là việc của GĐ4a (TC-REL-02).
 
 7. **Chờ Published trên PPA chính.**
 

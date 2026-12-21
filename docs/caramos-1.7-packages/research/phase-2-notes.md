@@ -291,9 +291,8 @@ the PPA's. Phase 2 adds the missing alerts, like `fcitx5-ubuntu.yml`. The criter
 Mint's `official-package-repositories.pref` pins `o=linuxmint,c=upstream` at 700, so for that component the alert is
 "Mint's repository has the package at all", whatever its version (distro-research.md 1.1.1, 2.5).
 
-**caramos-ota test builds (B1, owner decision).** Done before phase 2 (PRs #275, #277; section 8). Left: the owner
-creates `ppa:vietnamlinuxfamily/caram-os-test` before the first caramos-ota test build, and TC-PKG-13 names the two
-CI tests that guard it.
+**caramos-ota test builds (B1, owner decision).** Done before phase 2 (PRs #275, #277; section 8). The owner
+created `ppa:vietnamlinuxfamily/caram-os-test` on 21/12, and TC-PKG-13 names the two CI tests that guard it.
 
 **Numbers of builds from the branch (B2, review round 5).** Design 4.8 and qa.md 2.7: every build from the branch
 (ISO, CI, VM) stamps `<base>~test<N>-0caramos1` on caramos-ota and `caramos-desktop` in a copy, never committed;

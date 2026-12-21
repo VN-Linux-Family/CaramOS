@@ -21,9 +21,17 @@ Ngày 21/12/2026, sau rà soát vòng 5, anh quyết thêm 8 việc (thiết k�
 - **Mỗi thay đổi** đi một nhánh con và một PR nhắm vào `caramos-1.7-packages`, không nhắm vào `main`.
 - **CI:** `pr-checks.yml` chạy cho PR vào `main` và PR vào `caramos-1.7-packages`, và mỗi lần push lên hai nhánh này (trừ push chỉ sửa file `.md`). PR vào nhánh phải xanh hết mới được merge, như PR vào `main`. Đây là luật làm việc: khác `main`, nhánh này chưa bật branch protection, nên GitHub không tự chặn.
 - **Đồng bộ (anh quyết 21/12):** sau mỗi bản phát hành trên `main` và trước mỗi lần ký một giai đoạn, người đang làm giai đoạn đó merge `main` vào nhánh, rồi thêm migration mới vào `research/inventory.md` và `research/takeover-paths.txt`. Check CI `test_inventory_migrations.py` (job `qa-tools`) báo đỏ khi có migration chưa có dòng trong inventory. Lần đầu làm ngày 21/12 (PR #276). Ký giai đoạn 2 phải chờ 1.6.0: TC-PKG-04 cần một caramos-ota 1.6.x thật trên `main`.
+- **`RELEASE_HISTORY` khi merge `main`:** trên nhánh, `RELEASE_HISTORY` của caramos-ota được sinh từ ghi chú phát hành trong changelog (TC-REL-05, `docs/release-process.md` bước 3 của 1.7.x). Còn `main` vẫn viết tay nó trong `release_metadata.py` tới 1.7.0. Mỗi lần merge `main`, làm thêm mấy việc này ngay trong PR merge:
+  - `release_metadata.py` bị xung đột thì giữ bản của nhánh (dòng `from .release_history import RELEASE_HISTORY`), chỉ lấy `PRODUCT_VERSION` của `main`;
+  - mỗi mục viết tay mới của `main` thành một khối ghi chú, in bằng `python3 -I packages/caramos-ota/tools/release-history.py --block <file> <số bản>`, với `<file>` là `release_metadata.py` của `main` (`git show origin/main:packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/release_metadata.py`). Chép khối đó vào cuối mục changelog của bản ấy. Mục nào `main` đã bỏ thì xóa khối của nó;
+  - chạy `make -C packages/caramos-ota release-history` để sinh lại `release_history.py`;
+  - chép `RELEASE_HISTORY` của `main` vào bản đóng băng `packages/caramos-ota/tests/data/release_history_hand_written.py`.
+
+  Check `test_main_entries_kept` (`tools/qa/tests/test_release_history_main.py`, job `qa-tools`) báo đỏ PR merge nếu một mục của `main` bị mất hay bị đổi. Nó đọc `main` ở commit nhánh merge lần cuối (`git merge-base`), nên một bản sửa nóng mới ra trên `main` không làm đỏ PR khác của nhánh.
 - **Bản dựng từ nhánh là bản thử:** mọi bản dựng từ nhánh (ISO, CI, VM) tự đóng số `<gốc>~test<N>-0caramos1` cho caramos-ota và `caramos-desktop` trong một bản sao, bằng [`tools/build/stamp_test_build.py`](../../tools/build/README.md). Changelog trong repo không đổi. Bản dựng không tải lên dùng N=0, và `upload-test` từ chối N=0.
 - **Khi gộp 1.7.0 vào `main`:**
-  - Việc 10 của giai đoạn 2a ghi các bước vào đây.
+  - Giữ override lintian `odd-historical-debian-changelog-version` của `caramos-desktop` (việc 2 của giai đoạn 2a). Lintian đưa cảnh báo này cho mọi changelog có từ hai mục trở lên, nên bản nào sau 1.7.0 cũng cần nó (`tools/build/README.md`). Việc đóng số bản thử tự dừng: `stamp_test_build.py --auto` không đóng số nữa khi caramos-ota đã tới 1.7.0.
+  - Xóa `tools/qa/tests/test_release_history_main.py`, `packages/caramos-ota/tests/test_release_history_hand_written.py` và bản đóng băng `packages/caramos-ota/tests/data/release_history_hand_written.py` (việc 10). Từ đó `main` không còn `RELEASE_HISTORY` viết tay để so.
 - **`caramos-2.0`:** tách từ nhánh này ngày 20/12, giữ bài khảo sát Mint 27 và các phần thiết kế đã cắt khỏi 1.7.0. Chưa làm gì thêm trên đó cho tới khi xong 1.7.0.
 
 ## Tài liệu

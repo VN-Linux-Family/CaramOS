@@ -5118,8 +5118,22 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
         restoreFocus();
     }
 
-    _onWifiNetworkClicked(network) {
-        if (!this._wifiBackend || !network) return;
+    // The network a row was drawn for, as NetworkManager has it now: the open list is drawn again only when what it
+    // shows changes, so its access points and saved profiles may have changed since; null once it is gone.
+    _currentWifiNetwork(shown) {
+        const state = this._wifiBackend ? this._wifiBackend.snapshot() : null;
+        if (!state || !state.networks || !shown) return null;
+        return state.networks.find(network => network.ssid === shown.ssid && network.mode === shown.mode
+            && network.security === shown.security) || null;
+    }
+
+    _onWifiNetworkClicked(shown) {
+        if (!this._wifiBackend || !shown) return;
+        const network = this._currentWifiNetwork(shown);
+        if (!network) {
+            this._fillWifiList(this._expandedBody);   // gone since it was drawn: the list as it is now
+            return;
+        }
         if (!network.active && network.secure && !network.saved) {
             this._closeInlinePanel();
             this._openSettings('networkSettings');

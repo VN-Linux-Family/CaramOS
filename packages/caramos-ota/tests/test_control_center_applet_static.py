@@ -296,6 +296,16 @@ class ControlCenterAppletStaticTests(unittest.TestCase):
         self.assertIn("this._wifiRenderSignature = this._wifiListSignature();", fill)
         sig = self._method_body("_wifiListSignature")
         self.assertIn("wifiSignalIcon(network.strength, network.secure)", sig)  # strength by the icon it draws
+        # So a row may outlive its network's access points and saved profiles: a click acts on the network
+        # as NetworkManager has it now, found again by what the backend groups it by.
+        clicked = self._method_body("_onWifiNetworkClicked")
+        self.assertIn("const network = this._currentWifiNetwork(shown);", clicked)
+        self.assertLess(clicked.index("this._currentWifiNetwork(shown)"),
+                        clicked.index("this._wifiBackend.activate(network)"))
+        current = self._method_body("_currentWifiNetwork")
+        self.assertIn("this._wifiBackend.snapshot()", current)
+        for key in ("ssid", "mode", "security"):
+            self.assertIn(f"network.{key} === shown.{key}", current)
         close = self._method_body("_closeInlinePanel")
         self.assertIn("Mainloop.source_remove(this._wifiRefreshId);", close)
 

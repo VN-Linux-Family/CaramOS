@@ -58,6 +58,30 @@ class ThemeTest(unittest.TestCase):
                  mock.patch.object(clipboard.subprocess, "run", return_value=mock.Mock(stdout=answer + "\n")):
                 self.assertEqual(wanted, clipboard.desktop_theme(), (desktop, answer))
 
+    def test_a_caramos_looks_theme_on_xfce(self) -> None:
+        """Its name says neither light nor dark (caramos-look-a and -b take turns): the preference it sets does."""
+
+        clipboard = load()
+        for preference, wanted in (("'prefer-dark'", "dark"), ("'default'", "light")):
+            def run(command, preference=preference, **_kwargs):
+                return mock.Mock(stdout=("caramos-look-a" if command[0] == "xfconf-query" else preference) + "\n")
+
+            with mock.patch.dict(os.environ, {"XDG_CURRENT_DESKTOP": "XFCE"}), \
+                 mock.patch.object(clipboard.subprocess, "run", side_effect=run):
+                self.assertEqual(wanted, clipboard.desktop_theme(), preference)
+
+
+class PackageTest(unittest.TestCase):
+    def test_every_folder_of_caramos_ota_is_in_the_package(self) -> None:
+        """copyq/ was in the repository and in no package: Super+V stayed white (22/12/2026)."""
+
+        installed = {line.split()[0] for line in (ROOT / "debian/install").read_text(encoding="utf-8").splitlines()
+                     if line.strip()}
+        for folder in sorted(p for p in (ROOT / "usr/share/caramos-ota").iterdir() if p.is_dir()):
+            path = str(folder.relative_to(ROOT))
+            with self.subTest(path):
+                self.assertTrue(any(line == path or line.startswith(path + "/") for line in installed))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -137,8 +137,9 @@ class ChooserPage(Gtk.Box):
         self.append(Gtk.Label(label=tr("CaramOS có giao diện mới") if invite else tr("Chọn giao diện quen thuộc"),
                               css_classes=["title-1"], margin_top=6))
         self.append(Gtk.Label(label=tr("Bấm vào CaramOS để dùng thử giao diện mới, hoặc giữ giao diện đang dùng. Bạn có "
-                                       "thể tùy chỉnh lại sau trong CaramOS Looks.") if invite else
-                              tr("Bấm vào một giao diện để dùng ngay. Bạn có thể tùy chỉnh lại sau trong CaramOS Looks."),
+                                       "thể tùy chỉnh lại sau trong CaramOS Looks (bản beta).") if invite else
+                              tr("Bấm vào một giao diện để dùng ngay. Bạn có thể tùy chỉnh lại sau trong CaramOS Looks "
+                                 "(bản beta)."),
                               css_classes=["dim-label"], wrap=True, justify=Gtk.Justification.CENTER))
         # A grid of COLUMNS: full rows, the last one in the middle.
         grid = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, halign=Gtk.Align.CENTER, margin_top=12)

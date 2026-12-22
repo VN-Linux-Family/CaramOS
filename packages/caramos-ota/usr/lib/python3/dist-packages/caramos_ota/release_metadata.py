@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-PRODUCT_VERSION = "1.5.4.12"
+PRODUCT_VERSION = "1.6.0"
 
 # What each recent version changes besides its migrations: a version that changes CaramOS's own programs, such as a
 # hotfix (docs/release-version-tracking.md). Newest first: (version, title_vi, title_en, notes_vi, notes_en).
@@ -12,6 +12,35 @@ PRODUCT_VERSION = "1.5.4.12"
 # shows these rows instead of "Thông tin phiên bản". Add an entry with each such version, keep the ones computers
 # still update from, and drop older ones. tools/prepare-release.py changes only PRODUCT_VERSION.
 RELEASE_HISTORY: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], ...] = (
+    (
+        "1.6.0",
+        "CaramOS Looks (beta): đổi giao diện theo ý thích",
+        "CaramOS Looks (beta): choose how your desktop looks",
+        (
+            "CaramOS Looks có sáu giao diện, sáng và tối: CaramOS mới, CaramOS cổ điển, kiểu Windows, macOS, Hyprland "
+            "và Unity. Mở CaramOS Looks trong menu Start để chọn, rồi chỉnh thêm thanh tác vụ, biểu tượng, hình nền.",
+            "Máy của bạn giữ nguyên giao diện đang dùng. Lần đăng nhập sau có một lời mời dùng thử, không thích thì "
+            "bỏ qua.",
+            "CaramOS Looks đang là bản beta. Thấy lỗi hay chỗ chưa ưng, bấm Góp ý ngay trong ứng dụng.",
+            "Control Center: danh sách Wi-Fi và Bluetooth mở mượt hơn.",
+            "Bảng Super+V (những gì đã sao chép) tối hoặc sáng theo giao diện của máy.",
+            "Lịch âm: mùng một và ngày rằm có màu cam ở mọi chỗ.",
+            "Các ứng dụng của CaramOS có biểu tượng mới.",
+            "Kiểm tra driver: các nút không còn tràn ra ngoài khung khi thu nhỏ cửa sổ.",
+        ),
+        (
+            "CaramOS Looks comes with six desktops in light and dark: the new CaramOS, CaramOS classic, and Windows, "
+            "macOS, Hyprland and Unity styles. Open it from the Start menu, pick one, then adjust the taskbar, icons "
+            "or wallpaper.",
+            "Your computer keeps the look it has. The next login offers the new one once; skip it if you like.",
+            "CaramOS Looks is in beta. If something is broken or feels wrong, click Send feedback in the app.",
+            "Control Center: the Wi-Fi and Bluetooth lists open smoothly.",
+            "The Super+V clipboard menu follows the desktop's light or dark.",
+            "Lunar calendar: the first and the fifteenth of the month are orange everywhere.",
+            "New icons for CaramOS's own apps.",
+            "Driver Check: buttons stay inside their card in a small window.",
+        ),
+    ),
     (
         "1.5.4.12",
         "Bản Xfce nhẹ thêm 31 MB, chuột phải có New ▸ Folder như sách",

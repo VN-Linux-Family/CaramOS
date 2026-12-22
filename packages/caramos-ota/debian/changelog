@@ -1,3 +1,26 @@
+caramos-ota (1.6.0-0caramos1) noble; urgency=medium
+
+  * CaramOS 1.6.0: CaramOS Looks, as a beta (#131).
+    - /usr/bin/caramos-customize with six looks (CaramOS, CaramOS classic,
+      Windows, macOS, Hyprland and Unity styles), light and dark, on Cinnamon
+      and Xfce. New accounts start on the new CaramOS look in dark and get
+      the Welcome window: Driver Check, then the choice of a look, then the
+      App Center. Accounts that exist keep their look; migration
+      20261216100000 invites them once.
+    - The Xfce edition needs xfce4-caramos-plugin 2.20.0, which caramos-ota's
+      own-apps step upgrades. Icon sets, window themes, fonts and wallpapers
+      of a look come from the signed release of caramos-looks.
+    - Control Center: the Wi-Fi and Bluetooth lists no longer stutter (#232).
+      The Xfce one draws as Cinnamon's (#259, #270, #274, #278, #280-#282).
+    - Super+V: CopyQ's menu follows the desktop's light or dark (#323).
+    - Lunar calendar: the 1st and the 15th are orange everywhere (#249).
+    - New icons for CaramOS's own apps (#224, #228).
+    - Driver Check: the buttons of a finding stay in their card (#307).
+      Feedback & Help: the bug icon shows in dark (#326).
+  * Run all pending timestamp migrations by migration ID ledger.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Tue, 22 Dec 2026 13:11:29 +0700
+
 caramos-ota (1.5.4.12-0caramos1) noble; urgency=medium
 
   * CaramOS 1.5.4.12: a lighter Xfce Control Center, New > Folder on the

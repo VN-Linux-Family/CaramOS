@@ -259,6 +259,40 @@ class ComposeTests(SourceCase):
                 self.assertEqual(result.returncode, 0)
                 self.assertEqual(result.stdout.splitlines(), expected)
 
+    def test_a_failed_call_fails_the_script(self) -> None:
+        # No call of the tool stands in a condition, where sh would not see that it failed.
+        folder = self.everything()
+        library = folder / "lib/record.sh"
+        root = self.tmp / "failed"
+        for function, script, args in (
+            ("caramos_edition_guard", "preinst", ("install",)),
+            ("caramos_adopt_preinst", "preinst", ("upgrade", "1")),
+            ("caramos_adopt_postinst", "postinst", ("configure",)),
+            ("caramos_diversions_keep", "postinst", ("configure",)),
+            ("caramos_hide", "postinst", ("configure",)),
+            ("caramos_replace", "postinst", ("configure",)),
+            ("caramos_put_back", "postinst", ("configure",)),
+            ("caramos_line_back", "postinst", ("configure",)),
+            ("caramos_patches_apply", "postinst", ("triggered", "x")),
+            ("caramos_undivert_all", "prerm", ("remove",)),
+            ("caramos_adopt_postrm", "postrm", ("abort-upgrade", "2")),
+            ("caramos_undivert_all", "postrm", ("purge",)),
+        ):
+            with self.subTest(function=function, script=script):
+                text = RECORDING_LIB["record.sh"] + f'{function}() {{ echo "{function} fails"; return 7; }}\n'
+                library.write_text(text, encoding="utf-8")
+                result = run_script(self.compose(folder)[script], *args, DPKG_ROOT=str(root))
+                self.assertEqual(result.returncode, 7)
+                self.assertTrue(result.stdout.endswith(f"{function} fails\n"), result.stdout)
+        # The two things the tool does without a library: folders stand in their way here.
+        library.write_text(RECORDING_LIB["record.sh"], encoding="utf-8")
+        scripts = self.compose(folder)
+        (root / "var/lib/caramos-ota/dconf-update-pending").mkdir(parents=True)
+        self.assertNotEqual(run_script(scripts["postinst"], "configure", DPKG_ROOT=str(root)).returncode, 0)
+        (root / "var/lib/caramos-ota/dconf-update-pending").rmdir()
+        (root / "etc/o1.caramos-new").mkdir(parents=True)
+        self.assertNotEqual(run_script(scripts["postrm"], "purge", DPKG_ROOT=str(root)).returncode, 0)
+
     def test_temporary_files_deleted_after_a_removal(self) -> None:
         # The .caramos-new of an originals or line-back target: a kill between the copy and the rename leaves it.
         scripts = self.compose(self.everything())
@@ -1236,6 +1270,77 @@ class CommonLibraryTests(TempFolderCase):
         for path in sorted(LIB.glob("*.sh")):
             for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
                 self.assertNotRegex(line, r"^[^#]*\bmv\b.*\.caramos-(?!adopt)", f"{path.name}:{number}")
+
+    def failing(self, name: str) -> str:
+        """A PATH in which the tool `name` fails with exit status 7."""
+        folder = self.tmp / f"failing-{name}"
+        folder.mkdir(exist_ok=True)
+        (folder / name).write_text("#!/bin/sh\nexit 7\n", encoding="utf-8")
+        (folder / name).chmod(0o755)
+        return f"{folder}:{os.environ['PATH']}"
+
+    def assert_fails_in_every_context(self, call: str, tool: str) -> None:
+        """Called plainly the script stops there; in a condition, where sh switches `set -e` off for the whole call, the
+        function still reports the status of the step that failed."""
+        path = self.failing(tool)
+        plain = self.sh(f"{call}\necho went-on", path=path)
+        self.assertEqual((plain.returncode, plain.stdout), (7, ""), "plainly")
+        for name, code, expected in (
+            ("||", f'x=0; {call} || x=$?; echo "$x"', "7\n"),
+            ("if", f"if {call}; then echo reported-success; else echo failed; fi", "failed\n"),
+            ("!", f"if ! {call}; then echo failed; fi", "failed\n"),
+            ("&&", f"{call} && echo reported-success; echo end", "end\n"),
+        ):
+            result = self.sh(code, path=path)
+            self.assertEqual((result.returncode, result.stdout), (0, expected), name)
+
+    def test_a_failed_step_is_never_reported_as_success(self) -> None:
+        self.root.write("/usr/a", "new")
+        base = self.root.base
+        for function, call in (
+            ("caramos_settle", 'caramos_settle "$DPKG_ROOT/usr/b.caramos-new" "$DPKG_ROOT/usr/b"'),
+            ("caramos_copy", 'caramos_copy "$DPKG_ROOT/usr/a" "$DPKG_ROOT/usr/b"'),
+        ):
+            for tool in ("rm", "cp", "sync", "mv") if function == "caramos_copy" else ("sync", "mv"):
+                with self.subTest(function=function, tool=tool):
+                    self.root.write("/usr/b.caramos-new", "new")
+                    self.root.write("/usr/b", "old")
+                    self.assert_fails_in_every_context(call, tool)
+                    # What was not synced gets no name, and a failed rename leaves the old file.
+                    self.assertEqual(self.root.read("/usr/b"), "old")
+        # The last step: the file has its name, but the folder may not be on the disk.
+        tool = self.tmp / "folder-sync/sync"
+        tool.parent.mkdir()
+        text = f'#!/bin/sh\nif [ -d "$2" ]; then exit 7; fi\nexec {shutil.which("sync")} "$@"\n'
+        tool.write_text(text, encoding="utf-8")
+        tool.chmod(0o755)
+        for function in ("caramos_settle", "caramos_copy"):
+            with self.subTest(function=function, tool="sync of the folder"):
+                self.root.write("/usr/b.caramos-new", "new")
+                source = f"{base}/usr/b.caramos-new" if function == "caramos_settle" else f"{base}/usr/a"
+                result = self.sh(
+                    f'x=0; {function} "{source}" "{base}/usr/b" || x=$?; echo "$x"',
+                    path=f"{tool.parent}:{os.environ['PATH']}",
+                )
+                self.assertEqual(result.stdout, "7\n")
+
+    def test_failed_readers_are_no_answer(self) -> None:
+        # Half an answer is worse than none: caramos_real without realpath printed $DPKG_ROOT, the whole system.
+        self.root.write("/etc/target", "x")
+        (self.root.base / "etc/link").symlink_to("target")
+        for call, tool in (
+            ("caramos_real /etc/link", "readlink"),
+            ("caramos_real /etc/link", "dirname"),
+            ("caramos_real /etc/link", "realpath"),
+            ('caramos_md5 "$DPKG_ROOT/etc/target"', "md5sum"),
+            ('caramos_sha256 "$DPKG_ROOT/etc/target"', "sha256sum"),
+            ("caramos_recorded_md5 owner /etc/target", "awk"),
+        ):
+            with self.subTest(call=call, tool=tool):
+                self.assert_fails_in_every_context(call, tool)
+        for name in ("caramos_md5", "caramos_sha256"):
+            result = self.sh(f'x=$({name} "$DPKG_ROOT/etc/not-there") || echo "failed [$x]"')
+            self.assertEqual(result.stdout, "failed []\n")
 
     def test_log(self) -> None:
         log = self.tmp / "log"

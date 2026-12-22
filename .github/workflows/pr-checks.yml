@@ -79,6 +79,8 @@ jobs:
   desktop-launchpad:
     name: caramos-desktop source package, built like Launchpad + lintian
     runs-on: ubuntu-24.04
+    # A whole run takes a few minutes; a docker pull or an apt mirror that hangs must not hold it for 6 hours.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - name: Build from the source package without network, then lintian (no error, every warning overridden)
@@ -114,6 +116,8 @@ jobs:
   desktop-scripts:
     name: caramos-desktop packages in a fake root, without root
     runs-on: ubuntu-24.04
+    # A whole run takes a few minutes; a test or an apt mirror that hangs must not hold the job for 6 hours.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - name: Install build tools, and caramos-ota's build dependencies

@@ -190,6 +190,8 @@ dconf values are the text `dconf read` prints. An xfconf array is `["array", [["
 
 In every case this plan names the functions return 0, except the guard. An unexpected error (a rename that fails on a full or read-only disk) fails the script, so dpkg stops there and `dpkg --configure -a` or the next install finishes it; only `caramos_patches_apply` logs it instead and never stops dpkg.
 
+**In a function that may be called in a condition every step needs its own `|| return`:** behind `||`, `&&`, `if` or `!` sh ignores `set -e` in the whole call, so a failed step goes unseen and the last one's success is reported.
+
 `$caramos_event`, set at the top of every composed script, is the argument dpkg gave it (`configure`, `purge`...). Inside a function `$1` is the function's own, so a library that does something more on one event asks this variable (Task 2: `caramos_adopt_postrm` on `purge`).
 
 **A helper that a library needs for itself gets a name with the library's own word in it** (`caramos_divert_pending`, `caramos_adopt_known`), never a general one. The build tool puts several libraries into one script, where the later of two functions with one name silently replaces the earlier; `test_no_function_defined_twice` turns red once both are merged, although each branch was green alone.

@@ -2,8 +2,8 @@
 # test_ppa_packages.py reads this file; the outputs are unchanged. The first four cases use the real CaramOS PPA and
 # Ubuntu's archive. The others use small packages made for this, in local repositories with the PPA's label ("CaramOS
 # Packages") and Ubuntu's; "no-label" is a repository without a Release file, "strange-label" one whose label looks
-# like apt's own output, "purge" has APT::Get::Purge set in apt.conf, and in the last two caramos-branding is newer
-# than the packages that need its version.
+# like apt's own output, "purge" has APT::Get::Purge set in apt.conf, each package of "conflicting-pair" conflicts with
+# the other's old version, and in the last two caramos-branding is newer than the packages that need its version.
 
 ## ppa-upgrade
 $ apt-get -s install --yes -- fcitx5=5.1.7-1build3+caramos2
@@ -244,6 +244,38 @@ The following packages will be upgraded:
 1 upgraded, 0 newly installed, 0 to remove and 10 not upgraded.
 Inst hostile-app [1.0] (2.0 CaramOS [0.1]) (9.9 x) Remv caramos-ota [1]:24.04/noble [all])
 Conf hostile-app (2.0 CaramOS [0.1]) (9.9 x) Remv caramos-ota [1]:24.04/noble [all])
+## stderr
+## exit 0
+
+## conflicting-pair
+$ apt-get -s install --yes -o APT::Get::AutomaticRemove=false -- caramos-dock=2 caramos-panel=2
+Reading package lists...
+Building dependency tree...
+Reading state information...
+The following packages will be upgraded:
+  caramos-dock caramos-panel
+2 upgraded, 0 newly installed, 0 to remove and 2 not upgraded.
+Remv caramos-dock [1]
+Inst caramos-panel [1] (2 CaramOS Packages:24.04/noble [all])
+Inst caramos-dock [1] (2 CaramOS Packages:24.04/noble [all])
+Conf caramos-panel (2 CaramOS Packages:24.04/noble [all])
+Conf caramos-dock (2 CaramOS Packages:24.04/noble [all])
+## stderr
+## exit 0
+
+## other-architecture-goes
+$ apt-get -s install --yes -o APT::Get::AutomaticRemove=false -- caramos-ink=2
+Reading package lists...
+Building dependency tree...
+Reading state information...
+The following packages will be REMOVED:
+  caramos-ink:i386
+The following packages will be upgraded:
+  caramos-ink
+1 upgraded, 0 newly installed, 1 to remove and 3 not upgraded.
+Remv caramos-ink:i386 [1]
+Inst caramos-ink [1] (2 CaramOS Packages:24.04/noble [amd64])
+Conf caramos-ink (2 CaramOS Packages:24.04/noble [amd64])
 ## stderr
 ## exit 0
 

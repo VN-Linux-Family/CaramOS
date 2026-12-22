@@ -112,6 +112,7 @@ class Machine:
         self.auto_marks = set(auto)
         self.ppa = {**upgrades, **(ppa or {})}
         self.calls: list[tuple[object, ...]] = []
+        self.options: list[tuple[str, ...]] = []
         self.logged: list[tuple[str, str]] = []
 
     def simulate(self, specs: list[str]) -> Simulation:
@@ -123,7 +124,8 @@ class Machine:
             return Simulation(False, {}, frozenset())
         return Simulation(True, {**dict(spec.split("=", 1) for spec in specs), **more[0]}, frozenset(more[1]))
 
-    def install(self, specs: list[str], *, no_remove: bool) -> bool:
+    def install(self, specs: list[str], *, no_remove: bool, options: tuple[str, ...]) -> bool:
+        self.options.append(tuple(options))
         self.calls.append(("install", *specs) if no_remove else ("install, may remove", *specs))
         return self.installs([spec.split("=")[0] for spec in specs])
 
@@ -204,6 +206,11 @@ class PpaPackageNamesTests(unittest.TestCase):
         self.assertEqual(["/usr/lib/apt/apt-helper", "cat-file", "/var/lib/apt/lists/x_Packages.lz4"],
                          run.call_args.args[0])
 
+    def test_a_list_that_cannot_be_read_is_an_error(self) -> None:
+        with mock.patch.object(own_apps, "run_command", return_value=mock.Mock(returncode=100, stdout="Package: a")):
+            with self.assertRaisesRegex(OSError, "x_Packages.lz4"):
+                own_apps.read_list(Path("/var/lib/apt/lists/x_Packages.lz4"))
+
 
 class CandidateFromPpaTests(unittest.TestCase):
     def candidate(self, text: str) -> str | None:
@@ -245,12 +252,22 @@ class CandidateFromPpaTests(unittest.TestCase):
         self.assertIsNone(self.candidate("N: Unable to locate package caramos-business\n"))
 
     def test_the_policy_runs_in_english(self) -> None:
-        result = mock.Mock(returncode=0, stdout="")
-        with mock.patch.object(own_apps, "run_command", return_value=result) as run:
-            own_apps.apt_policy("caramos-business")
+        text = policy_text("caramos-business", "0.3.1", "0.4.0", [("0.4.0", [MAIN_PPA])])
+        with mock.patch.object(own_apps, "run_command", return_value=mock.Mock(returncode=0, stdout=text)) as run:
+            self.assertEqual(text, own_apps.apt_policy("caramos-business"))
         self.assertEqual(["apt-cache", "policy", "caramos-business"], run.call_args.args[0])
         self.assertEqual("C.UTF-8", run.call_args.kwargs["env"]["LC_ALL"])
         self.assertNotIn("LANGUAGE", run.call_args.kwargs["env"])
+
+
+    def test_a_policy_that_cannot_be_read_is_an_error(self) -> None:
+        cut = "caramos-business:\n  Installed: 0.3.1\n  Candidate: 0.4.0\n"
+        for code, stdout in ((100, ""), (100, cut), (0, ""), (0, "caramos-business:\n")):
+            with self.subTest(code=code, stdout=stdout), \
+                    mock.patch.object(own_apps, "run_command",
+                                      return_value=mock.Mock(returncode=code, stdout=stdout)), \
+                    self.assertRaisesRegex(OSError, "caramos-business"):
+                own_apps.apt_policy("caramos-business")
 
 
 class UpgradablePpaPackagesTests(unittest.TestCase):
@@ -357,6 +374,9 @@ class SimulateTests(unittest.TestCase):
                 ("no-label", {"nolabel-app": "2.0"}, set()),
                 ("strange-label", {"hostile-app": "2.0"}, set()),
                 ("nothing-to-do", {}, set()),
+                # apt takes one out to put its new version in: "0 to remove", and --no-remove lets it.
+                ("conflicting-pair", {"caramos-dock": "2", "caramos-panel": "2"}, set()),
+                ("other-architecture-goes", {"caramos-ink": "2"}, {"caramos-ink"}),
                 ("fix-broken", {"caramos-desktop-xfce": desktop, "caramos-settings-common": desktop}, set())):
             with self.subTest(case=case):
                 self.assertEqual(Simulation(True, installs, frozenset(removes)), self.simulated(case))
@@ -383,6 +403,16 @@ class SimulateTests(unittest.TestCase):
                                       return_value=mock.Mock(returncode=0, stdout="\n".join(lines), stderr="")):
                 self.assertEqual({"opensc": "3"}, own_apps.simulate(["opensc=3"]).installs)
 
+    def test_only_a_later_install_of_the_same_package_undoes_a_removal(self) -> None:
+        put_in, taken_out = "Inst opensc [1] (2 P:1/n [amd64])", "Remv opensc [1]"
+        for lines, removes in (([taken_out, put_in], set()), (["Purg opensc [1]", put_in], set()),
+                               ([put_in, taken_out], {"opensc"}),
+                               ([taken_out, "Inst opensc:i386 (2 P:1/n [i386])"], {"opensc"})):
+            with self.subTest(lines=lines), \
+                    mock.patch.object(own_apps, "run_command",
+                                      return_value=mock.Mock(returncode=0, stdout="\n".join(lines), stderr="")):
+                self.assertEqual(frozenset(removes), own_apps.simulate(["opensc=2"]).removes)
+
     def test_a_line_it_cannot_read_is_a_refusal(self) -> None:
         # Another apt with another form: what it would do is not known, so nothing runs.
         for line in ("Inst caramos-ota", "Inst caramos-ota 1.7.0 => 1.7.0.2", "Remv", "Inst (1.0 x)"):
@@ -397,8 +427,9 @@ class SimulateTests(unittest.TestCase):
         with mock.patch.object(own_apps, "run_command",
                                return_value=mock.Mock(returncode=0, stdout="", stderr="")) as run:
             own_apps.simulate(["fcitx5=5.1.8", "opensc=0.26"])
-        self.assertEqual(["apt-get", "-s", "install", "--yes", "--", "fcitx5=5.1.8", "opensc=0.26"],
-                         run.call_args.args[0], "no --no-remove: with it, apt does not say what it would remove")
+        self.assertEqual(["apt-get", "-s", "install", "--yes", "-o", "APT::Get::AutomaticRemove=false", "--",
+                          "fcitx5=5.1.8", "opensc=0.26"], run.call_args.args[0],
+                         "no --no-remove: with it, apt does not say what it would remove")
         self.assertEqual("C.UTF-8", run.call_args.kwargs["env"]["LC_ALL"])
         self.assertTrue(run.call_args.kwargs["capture"])
         self.assertTrue(run.call_args.kwargs["allow_fail"])
@@ -431,6 +462,12 @@ class RefusalTests(unittest.TestCase):
                 with self.subTest(name=name, on_the_ppa=name in ppa):
                     self.assertIn(name, self.refusal({"xfce4-caramos-plugin": "2.1.0", name: "9.9"}, ppa=ppa))
 
+    def test_what_was_asked_for_must_be_the_ppa_s(self) -> None:
+        for ppa in ({}, {"xfce4-caramos-plugin": "2.2.0"}):
+            with self.subTest(ppa=ppa):
+                self.assertIn("xfce4-caramos-plugin 2.1.0", self.refusal({"xfce4-caramos-plugin": "2.1.0"}, ppa=ppa),
+                              "the lists changed or could not be read since the upgrade was found")
+
     def test_a_dependency_above_the_list_is_refused(self) -> None:
         why = self.refusal({"xfce4-caramos-plugin": "2.1.0", "opensc": "0.27"})
         self.assertIn("opensc 0.27", why)
@@ -455,8 +492,8 @@ class RefusalTests(unittest.TestCase):
         plugin = {"xfce4-caramos-plugin": "2.1.0"}
         self.assertEqual("", self.refusal(plugin, {"old-plugin"}))
         self.assertIn("firefox", self.refusal(plugin, {"old-plugin", "firefox"}))
-        self.assertIn("old-plugin", self.refusal({"opensc": "0.26"}, {"old-plugin"}, asked=("opensc",)),
-                      "named, but for another package")
+        self.assertIn("old-plugin", self.refusal({"opensc": "0.26"}, {"old-plugin"}, asked=("opensc",),
+                                                 ppa={"opensc": "0.26"}), "named, but for another package")
         self.assertIn("old-plugin", self.refusal(plugin, {"old-plugin"}, asked=()), "nothing was asked for by name")
 
 
@@ -467,6 +504,25 @@ class PpaCandidatesTests(unittest.TestCase):
                 mock.patch.object(own_apps, "candidate_from_ppa", side_effect=policy.__getitem__):
             self.assertEqual({"opensc": "0.27"}, own_apps.ppa_candidates(["libc6", "opensc", "xfdesktop4"]),
                              "libc6 is not on the PPA, xfdesktop4's candidate is Mint's")
+
+    def test_an_answer_it_cannot_get_is_an_error(self) -> None:
+        # refusal() takes a name without a candidate here for a package of Ubuntu's, which may go in at any version.
+        lists = "Package: opensc\n"
+        policy = policy_text("opensc", "0.26", "0.27", [("0.27", [MAIN_PPA])])
+        for files, helper, cache in ((False, (0, lists), (0, policy)), (True, (100, lists), (0, policy)),
+                                     (True, (0, ""), (0, policy)), (True, (0, lists), (100, policy)),
+                                     (True, (0, lists), (0, ""))):
+            def run(args: list[str], **kwargs: object) -> mock.Mock:
+                code, stdout = helper if args[0] == own_apps.APT_HELPER else cache
+                return mock.Mock(returncode=code, stdout=stdout, stderr="")
+
+            with self.subTest(files=files, helper=helper, cache=cache), tempfile.TemporaryDirectory() as tmp, \
+                    mock.patch.object(own_apps, "APT_LISTS_DIR", Path(tmp)), \
+                    mock.patch.object(own_apps, "run_command", side_effect=run):
+                if files:
+                    (Path(tmp) / MAIN_LIST).touch()
+                with self.assertRaises(OSError):
+                    own_apps.ppa_candidates(["opensc"])
 
 
 class UpdateTests(unittest.TestCase):
@@ -592,6 +648,15 @@ class UpdateTests(unittest.TestCase):
         self.assertEqual([("install, may remove", "opensc=0.26", "xfce4-caramos-plugin=2.1.0")],
                          machine.ran("install", "install, may remove"))
         self.assertTrue(any("old-plugin" in line for line in machine.lines("info")), "the log says what goes")
+        self.assertIn("DPkg::Lock::Timeout=0", machine.options[0],
+                      "apt-get works out its transaction after the wait for dpkg's lock, and nothing would stop it "
+                      "from removing what another program put in meanwhile")
+
+    def test_a_ppa_that_cannot_be_read_updates_nothing(self) -> None:
+        machine = Machine({"caramos-business": "0.4.3", "opensc": "0.26"})
+        self.assertEqual([], machine.update(ppa=mock.Mock(side_effect=OSError("could not read the list"))))
+        self.assertEqual([], machine.ran("install", "install, may remove"))
+        self.assertIn("could not read the list", machine.lines("error")[0])
 
     def test_an_unnamed_removal_is_refused(self) -> None:
         machine = Machine({"xfce4-caramos-plugin": "2.1.0"}, packages=self.PLUGIN,
@@ -636,8 +701,10 @@ class UpdateTests(unittest.TestCase):
                       inspect.signature(own_apps.update_installed_own_apps).parameters["install"].default)
         with mock.patch.object(apt, "run_command") as run:
             Machine({"fcitx5": "5.1.8", "libfcitx5core7": "5.1.8"}).update(install=apt.install_packages)
-        self.assertEqual([mock.call(apt.apt_get("install", "--yes", "--no-remove", "--", "fcitx5=5.1.8",
-                                                "libfcitx5core7=5.1.8"), env=mock.ANY)], run.call_args_list)
+        self.assertEqual([mock.call(apt.apt_get("install", "--yes", "--no-remove", "-o",
+                                                "APT::Get::AutomaticRemove=false", "--", "fcitx5=5.1.8",
+                                                "libfcitx5core7=5.1.8"), env=mock.ANY)], run.call_args_list,
+                         "it waits for dpkg's lock as every install does")
 
     def test_the_self_update_command_is_unchanged(self) -> None:
         with mock.patch.object(apt, "run_command") as run:
@@ -660,6 +727,24 @@ class UpdateTests(unittest.TestCase):
                 self.assertEqual(5, len(machine.ran("simulate")), "each one alone is simulated too")
                 self.assertEqual(1, len(machine.lines("error")))
                 self.assertIn("veyon-service", machine.lines("error")[0], "the log names the one that still fails")
+
+    def test_a_set_that_raises_is_tried_one_by_one(self) -> None:
+        def install(names: list[str]) -> bool:
+            if len(names) > 1:
+                raise OSError("no memory for apt-get")
+            return True
+
+        machine = Machine({"fastfetch": "2.72", "opensc": "0.26"}, install=install)
+        self.assertEqual(["fastfetch", "opensc"], machine.update())
+        self.assertIn("no memory for apt-get", machine.lines("warn")[0])
+        self.assertEqual([], machine.lines("error"))
+
+    def test_an_error_without_words_is_no_success(self) -> None:
+        for upgrades in ({"opensc": "0.26"}, {"fastfetch": "2.72", "opensc": "0.26"}):
+            with self.subTest(upgrades=len(upgrades)):
+                machine = Machine(upgrades, install=mock.Mock(side_effect=OSError()))
+                self.assertEqual([], machine.update())
+                self.assertIn("OSError", machine.lines("error")[0])
 
     def test_a_single_package_is_not_tried_twice(self) -> None:
         machine = Machine({"caramos-business": "0.4.3"}, install=lambda names: False)

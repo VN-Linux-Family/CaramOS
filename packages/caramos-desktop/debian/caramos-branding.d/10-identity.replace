@@ -1,0 +1,9 @@
+# The name of the system (design 4.1.1; TC-MS-18, TC-ID-01..04). Each path becomes a relative link to its own file in
+# /etc/caramos/identity, which caramos-ota's identity writer fills (10-identity.postinst); Mint's and Ubuntu's
+# originals stay whole at <path>.distrib. 10-identity.preinst makes sure each own file exists with content before the
+# postinst makes the links. The own files keep these paths in every later version (S1 of plan-phase-2b.md).
+/usr/lib/os-release base-files /etc/caramos/identity/os-release
+/etc/lsb-release base-files /etc/caramos/identity/lsb-release
+/etc/issue base-files /etc/caramos/identity/issue
+/etc/issue.net base-files /etc/caramos/identity/issue.net
+/etc/linuxmint/info mint-info-cinnamon|mint-info-xfce /etc/caramos/identity/info

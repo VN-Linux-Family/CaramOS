@@ -75,10 +75,10 @@ UBUNTU_KEYRING = Path("/usr/share/keyrings/ubuntu-archive-keyring.gpg")  # of th
 # Neither archive writes an expiry date into its indexes. Older ones than these are refused, or a mirror that stands
 # still would say "nothing changed" for ever. Ubuntu signs -updates and -security again almost every day.
 UPDATES_MAX_AGE_DAYS = 30
-# Mint signs the indexes of all its supported releases again in one run, whenever it adds a package to one of them. From
-# 2019 to 22/12/2026 the days on which its pool got a new .deb (8,395 files) are at most 61 days apart (11/02 to
-# 13/04/2026). For zena's own packages alone the longest gap is 128 days, counted too long: files that Mint has replaced
-# since are not in the index any more.
+# Mint signed the indexes of all its supported releases again in one run on both runs we could see (20/06/2026 and
+# 18/12/2026). From 2019 to 22/12/2026 the days on which its pool got a new .deb (8,395 files) are at most 61 days apart
+# (11/02 to 13/04/2026). For zena's own packages alone the longest gap is 128 days, counted too long: files that Mint has
+# replaced since are not in the index any more.
 MINT_MAX_AGE_DAYS = 180
 
 

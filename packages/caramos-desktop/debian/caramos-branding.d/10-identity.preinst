@@ -1,0 +1,56 @@
+# The name of the system (design 4.1.1). The postinst turns the five paths of 10-identity.replace into links to
+# /etc/caramos/identity/<name>, and caramos-ota's identity writer fills those files right after it. Almost every
+# program reads one of these files, some at start-up, so not for one moment may a link lead nowhere. Before anything is
+# unpacked, each own file that is missing or empty gets a content from the first of these that is a regular file with
+# content, links followed inside the root: the path itself (Mint's text, or the one of 1.x); Mint's original at
+# <path>.distrib, when this package diverts the path already; else one line of its own, which stands only until the
+# identity writer runs. A source that is missing, empty, a link that leads nowhere or unreadable is passed over with a
+# log line and never stops the script: installing the package is what repairs an /etc/issue.net that an administrator
+# deleted, or an /etc/caramos that somebody deleted.
+# A person's own /etc/issue or /etc/issue.net (caramos_login_text, lib/identity.sh) is copied as well, also over an
+# older own file: the postinst keeps it next to the path (10-identity.postinst).
+# Target paths are written without their first /, so that tests/dpkg_root_lint.py does not take them for paths of the
+# running system; every one goes through $DPKG_ROOT.
+case "$1" in
+    install | upgrade)
+        # identity_fill NAME TARGET STAND-IN, TARGET without its first /
+        identity_fill() {
+            local path own source file
+            path=/$2
+            own=$DPKG_ROOT/etc/caramos/identity/$1
+            if [ -f "$own" ] && [ ! -L "$own" ] && [ -s "$own" ]; then
+                case "$1" in
+                    issue | issue.net) caramos_login_text "$path" "$DPKG_ROOT$path" || return 0 ;;
+                    *) return 0 ;;
+                esac
+            fi
+            for source in "$path" "$path.distrib"; do
+                if [ "$source" != "$path" ] &&
+                    [ "$(dpkg-divert --listpackage "$path")" != "$DPKG_MAINTSCRIPT_PACKAGE" ]; then
+                    continue # a file of that name that is not the original
+                fi
+                file=$(caramos_real "$source") || return
+                rm -f -- "$own.caramos-new" || return
+                # Every program reads the own files, so each is 0644, before it gets its name.
+                if [ -f "$file" ] && [ -s "$file" ] && cp -T -- "$file" "$own.caramos-new" 2> /dev/null &&
+                    [ -s "$own.caramos-new" ]; then
+                    chmod 0644 "$own.caramos-new" || return
+                    caramos_settle "$own.caramos-new" "$own" || return
+                    return 0
+                fi
+                rm -f -- "$own.caramos-new" || return
+                caramos_log "identity: $source is missing, empty or unreadable, passed over"
+            done
+            printf '%s\n' "$3" > "$own.caramos-new" || return
+            chmod 0644 "$own.caramos-new" || return
+            caramos_settle "$own.caramos-new" "$own" || return
+            caramos_log "identity: $path says only \"$3\" until caramos-ota writes it"
+        }
+        (cd -- "$DPKG_ROOT/" && mkdir -p -- etc/caramos/identity)
+        identity_fill os-release usr/lib/os-release 'NAME="CaramOS"'
+        identity_fill lsb-release etc/lsb-release DISTRIB_ID=CaramOS
+        identity_fill issue etc/issue CaramOS
+        identity_fill issue.net etc/issue.net CaramOS
+        identity_fill info etc/linuxmint/info 'RELEASE="CaramOS"'
+        ;;
+esac

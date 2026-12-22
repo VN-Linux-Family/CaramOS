@@ -23,14 +23,15 @@ The pointer is called `Bibata-Modern-Classic-CaramOS-base`, because Mint's `mint
 
 ## The version names the content
 
-`0.1`, then the next number whenever something changes that a person gets: a picture, the licence text
-(`debian/copyright`) or a field of the package (`debian/control`). It is not the CaramOS number and never gets `~test`,
+`0.1`, then the next number whenever something changes that a person gets: a picture, the mode of a file or folder,
+the licence text (`debian/copyright`), a field of the package (`debian/control`) or the way it is built (`debian/rules`,
+`debian/source/format`). It is not the CaramOS number and never gets `~test`,
 so a test build and a release are the same package, and a CaramOS release does not write the pictures again on every
 machine. Going back to an earlier content takes a new number too: two versions may have the same sum.
 
 To change something:
 
-1. change `files/`, `debian/copyright`, `debian/control`, or a pin in `vendor/SOURCES.tsv` and the tarballs (below);
+1. change `files/`, `debian/copyright`, `debian/control`, `debian/rules`, or a pin in `vendor/SOURCES.tsv` and the tarballs (below);
 2. give `debian/changelog` the next number;
 3. run `python3 -I tools/vendor.py check vendor` and add the number and the sum it prints at the end of
    `debian/content-history`. The lines that are there stay as they are, because their versions may be on a PPA already:

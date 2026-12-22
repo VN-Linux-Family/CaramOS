@@ -30,16 +30,28 @@ Comment:
  .
  The holders and years of Numix Circle (GPL-3 or later), Papirus (GPL-3) and
  Paper, and the licences below, are from the copyright files of Debian's
- packages numix-icon-theme-circle, papirus-icon-theme, paper-icon-theme and
- adwaita-icon-theme. Upstream does not say which icon comes from which project.
+ packages as Ubuntu 24.04 (noble) ships them: numix-icon-theme-circle
+ 24.04.22-1, papirus-icon-theme 20240201-1, paper-icon-theme
+ 1.5.0+git20200312.aa3e8af-6 and adwaita-icon-theme 46.0-1. Upstream does not
+ say which icon comes from which project.
  These files name one themselves, in their title; the paths are below
  Tela-circle/symbolic and, once more, below Tela-circle-dark/symbolic.
  .
- GNOME Project: "Gnome Symbolic Icon Theme" or "Gnome Symbolic Icons". Debian
- gives GNOME's symbolic icons as CC-BY-SA-3.0 (United States) or LGPL-3, at
- one's choice; LGPL-3 is taken here. Several of the names are those of icons of
- Cinnamon, Nemo, XApp and Lollypop: whether GNOME or those projects drew them is
- not confirmed.
+ GNOME Project: "Gnome Symbolic Icon Theme" or "Gnome Symbolic Icons". The
+ copyright file of adwaita-icon-theme gives "Files: *" the licence "CC-BY-SA-3.0
+ or LGPL-3, and CC-BY-SA-4.0", with the words "This work is licenced under the
+ terms of either the GNU LGPL v3 or Creative Commons Attribution-Share Alike 3.0
+ United States License" and "When attributing the artwork, using "GNOME
+ Project" is enough." It gives a few files, among them
+ Adwaita/scalable/status/night-light-symbolic.svg and
+ src/symbolic/gnome-stencils.svg, the licence "CC-BY-SA-4.0" alone, with the
+ holder "unspecified, possibly (C) Jakub Steiner". status/night-light-symbolic.svg
+ below has that name; the other twelve names are not in that list. Here LGPL-3
+ is taken where Debian offers it, and CC-BY-SA-4.0 for night-light-symbolic.svg.
+ Which GNOME version Tela took these icons from, and so whether Debian's
+ statement holds for them, is not confirmed. Several of the names are those of
+ icons of Cinnamon, Nemo, XApp and Lollypop: whether GNOME or those projects
+ drew them is not confirmed.
  Files:
    actions/cinnamon-caps-lock-off-symbolic.svg
    actions/cinnamon-caps-lock-symbolic.svg
@@ -55,10 +67,16 @@ Comment:
    status/nemo-bookmark-not-found-symbolic.svg
    status/night-light-symbolic.svg
  .
- Sam Hewitt: "Paper Symbolic Icon Theme". Debian gives Paper's icons as
- CC-BY-SA-3.0, and the file its symbolic icons are drawn in as CC-BY-SA-4.0:
- which of the two these came from, and whether Tela changed them, is not
- confirmed.
+ Sam Hewitt: "Paper Symbolic Icon Theme". The copyright file of
+ paper-icon-theme gives "Files: *" the licence "CC-BY-SA-3.0", and a list of
+ files, src/scalable/source-symbolic.svg among them, "CC-BY-SA-4.0", both with
+ "2015-2020 Sam Hewitt". The copyright file of papirus-icon-theme names the
+ Paper Icon Theme as one of the "Original sources" of Papirus, with "License:
+ LGPL-3" and the address
+ https://github.com/PapirusDevelopmentTeam/papirus-icon-theme/issues/1049#issuecomment-356642584.
+ Which of these licences applies to the two icons below (CC-BY-SA-3.0,
+ CC-BY-SA-4.0, or LGPL-3 if Tela took them through Papirus), and whether Tela
+ changed them, is not confirmed.
  Files:
    actions/flag-symbolic.svg
    apps/utilities-tweak-tool-symbolic.svg
@@ -66,12 +84,14 @@ Comment:
  Many of the icons draw the logos of other companies and projects.
 
 Files: vendor/bibata.tar.xz
-Copyright: 2017-2022 Abdulkaiz Khatri
+Copyright: Abdulkaiz Khatri
 License: GPL-3
 Comment:
  Bibata Modern Classic 2.0.6, from the releases of
  https://github.com/ful1e5/Bibata_Cursor. The drawings the cursors are made
- from, SVG files, are in the folder svg/ of that repository.
+ from are SVG files in that repository; that they are in its folder svg/ at
+ tag v2.0.6 is not confirmed. The years of the copyright are not confirmed
+ either, so none are given.
  .
  Installed as /usr/share/icons/Bibata-Modern-Classic-CaramOS-base, with an
  index.theme and a cursor.theme of CaramOS's own.

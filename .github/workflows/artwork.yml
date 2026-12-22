@@ -33,10 +33,20 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          # The commit under test and its parents: HEAD^1 is the base branch, for the check of content-history.
+          # The commit under test and its parents: on a pull request HEAD^1 is the base branch.
           fetch-depth: 2
+      # The base is the branch before the change: on a pull request HEAD^1 of the merge commit, on a push the commit the
+      # branch pointed to before it, which may be several commits back (fetched by its id, also after a forced push).
       - name: No line of debian/content-history that is on the base branch changed
-        run: python3 -I packages/caramos-artwork/tools/history_check.py HEAD^1
+        env:
+          BEFORE: ${{ github.event_name == 'push' && github.event.before || '' }}
+        run: |
+          base=HEAD^1
+          if [ -n "$BEFORE" ] && [ "$BEFORE" != 0000000000000000000000000000000000000000 ]; then
+            git fetch --no-tags --depth=1 origin "$BEFORE"
+            base=$BEFORE
+          fi
+          python3 -I packages/caramos-artwork/tools/history_check.py "$base"
       - name: Build from the source package without network, then lintian (no error, every warning overridden)
         run: make -C packages/caramos-artwork lp-build
       - name: Tests, on that .deb

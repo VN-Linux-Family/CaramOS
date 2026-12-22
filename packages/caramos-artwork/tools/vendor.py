@@ -14,10 +14,12 @@ from __future__ import annotations
 
 import argparse
 import csv
+import fnmatch
 import hashlib
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tarfile
@@ -200,6 +202,27 @@ def _unpack(tarball: Path, root: Path) -> None:
         raise VendorError(f"{tarball.name}: {error}") from error
 
 
+# The modes the package build gives every file and folder, from dh_fixperms of debhelper 13: `go=rX,u+rw,a-s`, then 0644
+# for files with these names. The content sum counts modes, so check gives the tree the same ones whatever the umask
+# and git left on the files.
+MODE_0644 = ("*.so.*", "*.so", "*.la", "*.a", "*.js", "*.css", "*.scss", "*.sass", "*.jpeg", "*.jpg", "*.png", "*.gif",
+             "*.cmxs", "*.node")
+
+
+def as_built(root: Path) -> None:
+    for where, folders, files in os.walk(root):
+        for name in (*folders, *files):
+            path = os.path.join(where, name)
+            if os.path.islink(path):
+                continue
+            mode = stat.S_IMODE(os.lstat(path).st_mode) & 0o777 | 0o600
+            folder = os.path.isdir(path)
+            mode = mode & 0o700 | 0o044 | (0o011 if folder or mode & 0o111 else 0)
+            if not folder and any(fnmatch.fnmatchcase(name, pattern) for pattern in MODE_0644):
+                mode = 0o644
+            os.chmod(path, mode)
+
+
 def check(folder: Path) -> list[str]:
     """What differs, one line each; nothing when the tarballs hold what the package should."""
     for tarball in TARBALLS:
@@ -211,6 +234,7 @@ def check(folder: Path) -> list[str]:
         for tarball in TARBALLS:
             _unpack(folder / tarball, root)
         shutil.copytree(FILES, root, symlinks=True, dirs_exist_ok=True)
+        as_built(root)
         for name, expected in TREES.items():
             found = tree_sum.tree_sum(root, name)
             if found != expected:

@@ -4,7 +4,8 @@ the same number with another content would reach only the machines that do not h
 
   history_check.py REF   exit 1 when a line of REF's debian/content-history changed, moved or went away
 
-New lines go at the end. REF is a commit; artwork.yml gives HEAD^1, the base branch before the pull request.
+New lines go at the end. REF is a commit: artwork.yml gives the base branch before the change, HEAD^1 on a pull
+request and the commit before the push on a push. Only REF's tree is read, so a shallow fetch of it is enough.
 """
 
 from __future__ import annotations

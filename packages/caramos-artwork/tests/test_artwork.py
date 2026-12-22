@@ -149,7 +149,7 @@ class ArtworkTest(unittest.TestCase):
         self.assertEqual(len(versions), len(set(versions)), "a version stands twice")
         content = tree_sum.content_sum(self.root)
         self.assertEqual(dict(history).get(self.version), content,
-                         "a shipped byte, the licence text or debian/control changed: give debian/changelog the next number and debian/content-history "
+                         "a shipped byte or mode, the licence text, debian/control or debian/rules changed: give debian/changelog the next number and debian/content-history "
                          f"the line `<that number> {content}`")
 
     def test_a_changed_lotus_link_changes_the_content(self) -> None:

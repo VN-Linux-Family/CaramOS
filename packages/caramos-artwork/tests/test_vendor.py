@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import stat
 import subprocess
 import sys
 import tarfile
@@ -97,7 +98,50 @@ class ContentSumTest(TempDirTest):
         for name in tree_sum.PAPERS:
             write(self.dir / "debian" / name, b"another text")
             sums.add(tree_sum.content_sum(self.dir / "root", self.dir / "debian"))
-        self.assertEqual(len(sums), 3)
+        self.assertEqual(len(sums), 1 + len(tree_sum.PAPERS))
+
+    def test_every_paper_of_the_build_counts(self) -> None:
+        self.assertEqual(set(tree_sum.PAPERS), {"control", "copyright", "rules", "source/format"})
+
+    def test_a_changed_mode_changes_the_content_but_not_a_tree_sum(self) -> None:
+        root = self.dir / "root"
+        for folder in tree_sum.CONTENT:
+            write(root / folder / "a")
+        for name in tree_sum.PAPERS:
+            write(self.dir / "debian" / name)
+        font, folder = root / "usr/share/fonts/a", root / "usr/share/icons/A"
+        folder.mkdir()
+        font.chmod(0o644)
+        folder.chmod(0o755)
+        content, tree = tree_sum.content_sum(root, self.dir / "debian"), tree_sum.tree_sum(root, "usr/share/fonts")
+        font.chmod(0o600)
+        self.assertNotEqual(tree_sum.content_sum(root, self.dir / "debian"), content)
+        self.assertEqual(tree_sum.tree_sum(root, "usr/share/fonts"), tree)
+        self.assertEqual(tree_sum.tree_sum(root, "usr/share/fonts", everything=True), tree)
+        font.chmod(0o644)
+        self.assertEqual(tree_sum.content_sum(root, self.dir / "debian"), content)
+        folder.chmod(0o700)
+        self.assertNotEqual(tree_sum.content_sum(root, self.dir / "debian"), content)
+        folder.chmod(0o755)
+
+    def test_the_content_lines(self) -> None:
+        root = self.dir / "root"
+        for folder in tree_sum.CONTENT:
+            (root / folder).mkdir(parents=True)
+        write(root / "usr/share/icons/A/a.svg", b"a").chmod(0o644)
+        (root / "usr/share/icons/A").chmod(0o755)
+        link(root / "usr/share/icons/b.svg", "A/a.svg")
+        for name in tree_sum.PAPERS:
+            write(self.dir / "debian" / name, name.encode())
+        lines = [
+            "d 0755 usr/share/icons/A",
+            f"f 0644 {hashlib.sha256(b'a').hexdigest()} usr/share/icons/A/a.svg",
+            "l /usr/share/icons/A/a.svg usr/share/icons/b.svg",
+            *(f"f {hashlib.sha256(name.encode()).hexdigest()} debian/{name}" for name in tree_sum.PAPERS),
+        ]
+        lines.sort(key=lambda line: line.rsplit(" ", 1)[1].encode())
+        expected = "".join(f"{line}\n" for line in lines).encode()
+        self.assertEqual(tree_sum.content_sum(root, self.dir / "debian"), hashlib.sha256(expected).hexdigest())
 
 
 class HistoryTest(TempDirTest):
@@ -332,6 +376,34 @@ class CheckTest(TempDirTest):
         for folder in vendor.TREES:
             self.assertTrue(any(line.startswith(f"{folder}: ") for line in differences), differences)
         self.assertTrue(any("content-history" in line for line in differences), differences)
+
+    def test_modes_as_dh_fixperms_sets_them(self) -> None:
+        modes = {"plain": (0o600, 0o644), "group-writable": (0o664, 0o644), "program": (0o775, 0o755),
+                 "setuid": (0o4755, 0o755), "picture.png": (0o755, 0o644), "style.css": (0o775, 0o644),
+                 "folder": (0o700, 0o755)}
+        for name, (given, _) in modes.items():
+            path = self.dir / "usr/share/icons" / name
+            path.mkdir(parents=True) if name == "folder" else write(path)
+            path.chmod(given)
+        link(self.dir / "usr/share/icons/to-plain", "plain")
+        vendor.as_built(self.dir)
+        self.assertEqual({name: stat.S_IMODE((self.dir / "usr/share/icons" / name).lstat().st_mode)
+                          for name in modes}, {name: wanted for name, (_, wanted) in modes.items()})
+
+    def test_the_content_sum_of_check_does_not_depend_on_the_umask(self) -> None:
+        for name in vendor.TARBALLS:
+            tree = self.dir / "trees" / name
+            for folder in vendor.TREES:
+                write(tree / folder / name / "a")
+            vendor.pack(tree, self.dir / name)
+        found = set()
+        for umask in (0o022, 0o002, 0o077):
+            old = os.umask(umask)
+            try:
+                found.add(next(line for line in vendor.check(self.dir) if "content-history" in line).split()[4])
+            finally:
+                os.umask(old)
+        self.assertEqual(len(found), 1, found)
 
 
 if __name__ == "__main__":

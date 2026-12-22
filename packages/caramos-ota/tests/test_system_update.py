@@ -23,8 +23,8 @@ NOW = datetime(2026, 12, 13, 12, 0, tzinfo=timezone.utc)
 BUSY = "E: Could not get lock /var/lib/dpkg/lock-frontend. It is held by process 4242 (apt-get)"
 
 
-def pkg(name, origins=UPDATES):
-    return Pkg(name, "1", "2", origins, False, False, False, ())
+def pkg(name, origins=UPDATES, *, removes=(), ppa=False):
+    return Pkg(name, "1", "2", origins, False, False, False, removes, ppa)
 
 
 class FakeRunner:
@@ -251,6 +251,37 @@ class PhaseTests(RunTestCase):
         update = self.runner.with_arg("update")[0]
         self.assertIn("DPkg::Lock::Timeout=600", update)
         self.assertIn("Dpkg::Options::=--force-confold", update)
+
+
+class SkippedLogTests(RunTestCase):
+    """Why a package waits, for whoever reads the log of a help request."""
+
+    def skipped(self, *packages):
+        self.packages(*packages)
+        self.assertEqual(su.run(), 0)
+        return [line for line in self.logs if "System update skipped" in line]
+
+    def test_an_upgrade_that_waits_for_the_caramos_ppa_names_the_package(self):
+        self.assertEqual(
+            self.skipped(pkg("a", SECURITY),
+                         pkg("openssl", SECURITY, removes=("(needs opensc from the CaramOS PPA)",))),
+            ["info: System update skipped: openssl [security] (would-remove: needs opensc from the CaramOS PPA)"])
+
+    def test_the_other_reasons_are_named_too(self):
+        self.write_state(last_phase="security")
+        self.assertEqual(
+            self.skipped(pkg("foo", removes=("old-lib", "old-tool")), pkg("bar", removes=("(broken dependencies)",)),
+                         pkg("fcitx5", ppa=True), pkg("nvidia-driver-580", removes=("x",)), pkg("a")),
+            ["info: System update skipped: bar (would-remove: broken dependencies), fcitx5 (caramos-ppa), "
+             "foo (would-remove: removes old-lib, old-tool), nvidia-driver-580 (protected)"])
+
+    def test_only_the_member_that_waits_has_a_detail_in_the_kernel_group(self):
+        lines = self.skipped(pkg(KERNEL_MEMBERS[0], SECURITY, removes=("(needs opensc from the CaramOS PPA)",)),
+                             pkg(KERNEL_MEMBERS[1], SECURITY), pkg(KERNEL_MEMBERS[2]), pkg("a", SECURITY))
+        self.assertEqual(lines, [
+            "info: System update skipped: linux-headers-6.14.0-37-generic (group-blocked), "
+            "linux-image-generic-hwe-24.04 [security] (would-remove: needs opensc from the CaramOS PPA), "
+            "linux-modules-6.14.0-37-generic [security] (group-blocked)"])
 
 
 class AptUpdateErrorTests(RunTestCase):

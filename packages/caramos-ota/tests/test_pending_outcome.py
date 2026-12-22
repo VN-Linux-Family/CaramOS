@@ -9,7 +9,9 @@ import io
 import json
 import os
 import shutil
+import sys
 import tempfile
+import types
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -123,6 +125,17 @@ class PendingOutcomeTests(unittest.TestCase):
 
     def transaction(self) -> dict:
         return self.history()[-1]
+
+    def test_without_its_module_a_migration_that_would_wait_fails(self) -> None:
+        """The runner does not load caramos_ota_update.pending, or a broken one would stop the engine that brings its
+        fix. A migration that needs it then fails, as up to 1.6, and the next update tries it again."""
+
+        for broken in (None, types.ModuleType("caramos_ota_update.pending")):    # cannot be loaded, or is empty
+            with self.subTest(broken=broken), mock.patch.dict(sys.modules, {"caramos_ota_update.pending": broken}):
+                self.three(second=waits("rollout"))
+                self.assertEqual(EXIT_ERROR, self.update())
+                self.assertEqual("failed", self.transaction()["status"])
+                self.assertEqual(INSTALLED, self.version)
 
     def test_the_ledger_is_the_one_of_the_moment(self) -> None:
         # The path is read when a function is called, so that a test (and the chain test of the engine) can move it.

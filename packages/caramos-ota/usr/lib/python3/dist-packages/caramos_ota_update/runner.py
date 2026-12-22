@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import os
+import sys
 import time
 from types import ModuleType
 
@@ -12,7 +13,6 @@ from caramos_ota.logging_utils import log_error, log_info
 from .context import MigrationContext
 from .desktop import applies, current_desktop, superseded_here
 from .ledger import applied_ids, bootstrap_ledger, mark_applied
-from .pending import MigrationPending
 from .registry import (
     MigrationDescriptor,
     MigrationPlan,
@@ -52,6 +52,14 @@ class MigrationsPending(MigrationRunnerError):
     def __init__(self, items: list[dict[str, str]]) -> None:
         super().__init__("; ".join(f"{item['id']}: {item['reason']}" for item in items))
         self.items = items
+
+
+def waits(error: Exception) -> bool:
+    """The error of a migration that waits: a MigrationPending. The migration that raised it has loaded its module,
+    caramos_ota_update.pending; the runner does not. caramos_ota.cli loads the runner when it starts, and a broken
+    module must not stop the update that brings its fix. A migration that cannot load it fails, as up to 1.6."""
+
+    return isinstance(error, getattr(sys.modules.get(f"{__package__}.pending"), "MigrationPending", ()))
 
 
 def deadline(environ: dict[str, str] | None = None) -> float | None:
@@ -199,10 +207,11 @@ class MigrationRunner:
                         cursor = migration.release
                     mark_applied(ledger, migration)
                 mark_migration_complete(transaction_id=transaction_id, migration_id=migration.migration_id)
-            except MigrationPending as exc:
-                # Not in the ledger, so that the next update runs it again.
-                waiting.append({"id": migration.migration_id, "reason": exc.reason, "detail": exc.detail})
             except Exception as exc:
+                if waits(exc):
+                    # Not in the ledger, so that the next update runs it again.
+                    waiting.append({"id": migration.migration_id, "reason": exc.reason, "detail": exc.detail})
+                    continue
                 mark_transaction_failed(
                     transaction_id=transaction_id,
                     migration_id=migration.migration_id,
@@ -226,15 +235,15 @@ class MigrationRunner:
             log_info(f"Finished migration {migration.migration_id}")
         except MigrationRunnerError:
             raise
-        except MigrationPending as exc:
-            if migration.legacy:
-                # Each legacy release starts from the one before it: the chain cannot go on without this one.
-                message = f"migration {migration.migration_id} failed: a legacy migration cannot wait ({exc})"
-                log_error(message)
-                raise MigrationRunnerError(message) from exc
-            log_info(f"Migration {migration.migration_id} waits: {exc}")
-            raise
         except Exception as exc:
+            if waits(exc):
+                if migration.legacy:
+                    # Each legacy release starts from the one before it: the chain cannot go on without this one.
+                    message = f"migration {migration.migration_id} failed: a legacy migration cannot wait ({exc})"
+                    log_error(message)
+                    raise MigrationRunnerError(message) from exc
+                log_info(f"Migration {migration.migration_id} waits: {exc}")
+                raise
             log_error(f"Migration {migration.migration_id} failed: {exc}")
             raise MigrationRunnerError(f"migration {migration.migration_id} failed: {exc}") from exc
 

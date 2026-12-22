@@ -55,7 +55,8 @@ from .constants import EXIT_APT, EXIT_ERROR, EXIT_OK, STATE_DIR
 from .logging_utils import log_error, log_info, log_warn
 from .system_update_apt import (APT_GET, auto_installed, build_packages, candidate_kernel_release, command,
                                 restore_auto_command)
-from .system_update_plan import PHASE_REST, PHASE_SECURITY, Pkg, Plan, is_kernel_package, plan as make_plan
+from .system_update_plan import (PHASE_REST, PHASE_SECURITY, WOULD_REMOVE, Pkg, Plan, is_kernel_package, is_security,
+                                 plan as make_plan)
 
 STATE_FILE = STATE_DIR / "system-update.json"
 NOTICE_FILE = STATE_DIR / "reboot-required-notice"
@@ -280,11 +281,23 @@ def read_cache() -> Snapshot:
     return Snapshot(build_packages(cache), auto_installed(cache), candidate_kernel_release(cache))
 
 
-def _log_plan(phase: str, result: Plan) -> None:
+def _skipped_text(pkg: Pkg, reason: str) -> str:
+    """A skipped package for the log: "openssl [security] (would-remove: needs opensc from the CaramOS PPA)"."""
+
+    if reason == WOULD_REMOVE:
+        # Pkg.removes has the packages that would go, or one sentence in brackets (system_update_apt).
+        sentence = pkg.removes[0].startswith("(")
+        reason += ": " + (pkg.removes[0].strip("()") if sentence else "removes " + ", ".join(pkg.removes))
+    return f"{pkg.name}{' [security]' if is_security(pkg) else ''} ({reason})"
+
+
+def _log_plan(phase: str, result: Plan, packages: list[Pkg]) -> None:
     log_info(f"System update ({phase}): {len(result.install)} to install, {len(result.deferred)} for a later run, "
              f"{len(result.skipped)} skipped")
     if result.skipped:
-        log_info("System update skipped: " + ", ".join(f"{name} ({why})" for name, why in sorted(result.skipped.items())))
+        by_name = {pkg.name: pkg for pkg in packages}
+        log_info("System update skipped: " + ", ".join(_skipped_text(by_name[name], reason)
+                                                       for name, reason in sorted(result.skipped.items())))
 
 
 def choose(snapshot: Snapshot, last_phase: Any) -> tuple[str, Plan] | None:
@@ -296,7 +309,7 @@ def choose(snapshot: Snapshot, last_phase: Any) -> tuple[str, Plan] | None:
     running = os.uname().release
     for phase in (first, other):
         result = make_plan(snapshot.packages, phase=phase, running_kernel=running)
-        _log_plan(phase, result)
+        _log_plan(phase, result, snapshot.packages)
         if result.install:
             return phase, result
     return None

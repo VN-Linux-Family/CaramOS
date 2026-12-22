@@ -709,10 +709,10 @@ Every path of `research/takeover-paths.txt` outside 2d's area, and the paths tha
 /etc/skel/{.icons,.themes}/.gitkeep	drop	empty	12
 /etc/skel/.config/dconf/user	drop	the hook only deletes it	12
 /etc/skel/{.bashrc,.profile}	nothing	never changed	12
-/usr/share/linuxmint	nothing	Mint's texts stay Mint's; 2d patches mintreport's logo	12
+/usr/share/linuxmint	nothing	Mint's texts stay Mint's; 2d patches mintreport's logo and the name in its system row	12
 /usr/share/linuxmint/locale/*/LC_MESSAGES/mintwelcome.mo	nothing	Mint's texts stay Mint's	12	+
 /usr/lib/linuxmint	nothing	Mint's texts stay Mint's	12
-/usr/lib/linuxmint/{mintdrivers,mintSources,mintUpdate,mintwelcome,mintreport}/*.py	nothing	Mint's texts stay Mint's	12	+
+/usr/lib/linuxmint/{mintdrivers,mintSources,mintUpdate,mintwelcome,mintreport}/*.py	nothing	Mint's texts stay Mint's, but for 2d's two lines in mintreport's app.py	12	+
 /etc/xdg/autostart/mintWelcome.desktop	drop	no such file on Mint 22.3	12
 /etc/profile.d/caramos-fetch.sh	keep	not on the new ISO; machines in use keep it	12
 /usr/local/bin/neofetch	keep	not on the new ISO; machines in use keep it	12
@@ -788,7 +788,7 @@ It prints no `path:` line and three empty lists, whatever the length of `takeove
 | Time | `caramos-artwork`: 19,643 files and 26,811 links, 39 to 45 seconds on a busy machine with an NVMe disk; Task 2 measures it at a hard disk's speed | counts it in the 40 minutes its unit at start-up may take, and in what the screen says meanwhile |
 | Never delete | the `keep` rows of the coverage table: old wallpapers, `Cinnamon-Delight-Icons`, `CaramOS-Light`, neofetch's wrapper and logo | leaves them |
 | Left behind on purpose | `/usr/share/themes/Cinnamon-Delight/{.git,.gitignore,README.md}` and `cinnamon/cinnamon.css.caramos-dock-shell-backup` (about 0.5 MB), `Cinnamon-Delight-Icons/.git` (3.4 MB): their contents are in no table | nothing |
-| Files of Mint still in their edited form | `mint-artwork.gschema.override` (`zz_caramos` wins over it either way), and the texts of v1_0_2 in mintwelcome, mintdrivers, mintsources, mintupdate, mintreport | may reinstall `mint-artwork` with the packages 2b and 2d name; the texts come back as Mint writes them at Mint's next update |
+| Files of Mint still in their edited form | `mint-artwork.gschema.override` (`zz_caramos` wins over it either way), and the texts of v1_0_2 in mintwelcome, mintdrivers, mintsources, mintupdate, mintreport's reports | may reinstall `mint-artwork` with the packages 2b and 2d name; the texts come back as Mint writes them at Mint's next update |
 | Services | nothing: the migrations' state stays (Task 10) | — |
 | A 1.x machine's pointer, icons, theme | same bytes at the same paths (Task 2) | — |
 

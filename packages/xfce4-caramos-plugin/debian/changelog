@@ -1,5 +1,12 @@
 xfce4-caramos-plugin (2.20.0) UNRELEASED; urgency=medium
 
+  * Launcher (launcher-6): with pins from CaramOS Looks, two rows of pinned
+    apps over the groups' folders, as on Cinnamon (owner 22/12); with the
+    groups' column they are its first group and what it opens on. A right
+    click on an app pins or unpins it (~/.config/caramos/menu-pins, the
+    same file on both editions). The search
+    box has no ground of its own, as there. The bubble is as tall as its home view (320 px at least), no
+    longer 656 px with nothing under the last row.
   * Hot corner (hot-corner-1): caramos-hot-corner, CaramOS Looks' "Hot
     corner" on Xfce, as on Cinnamon: the pointer in the corner picked shows
     the desktop, or opens xfdashboard (Recommends) at its windows and

@@ -30,8 +30,10 @@ from .constants import (
     OFFLINE,
     OTA_BUSY,
     OTA_COMMAND,
+    PENDING,
     PKEXEC_COMMAND,
     PKEXEC_REFUSED,
+    UPDATE_PENDING,
     UPGRADE_TIMEOUT_SECONDS,
 )
 from .state import read_available_update, read_no_update_status, resolve_available_update_now
@@ -103,7 +105,7 @@ def no_agent_or(outcome: str, output: str) -> str:
 
 def upgrade_outcome(return_code: int, output: str = "") -> str:
     """DONE, CANCELLED (no password given), BUSY (another update holds the OTA lock), APT_BUSY (another program
-    holds APT's lock) or FAILED.
+    holds APT's lock), PENDING (part of the update has to wait) or FAILED.
 
     Up to 1.3.9 a closed password window and an update already running elsewhere showed "Update failed" and
     offered to send the log to VNLF, though nothing went wrong.
@@ -117,6 +119,8 @@ def upgrade_outcome(return_code: int, output: str = "") -> str:
         return BUSY
     if return_code == APT_LOCKED:
         return APT_BUSY
+    if return_code == UPDATE_PENDING:
+        return PENDING
     return FAILED
 
 
@@ -168,7 +172,8 @@ def check_outcome(return_code: int, output: str) -> str:
     holds APT's lock: up to 1.5.4.10 that was an error, ticket H-1272), OFFLINE (the CaramOS update server could not
     be reached) or FAILED."""
 
-    if return_code == 0:
+    if return_code in (0, UPDATE_PENDING):
+        # A step that waits is no problem of the check: the update page shows what is there to install.
         return CHECKED
     if return_code in PKEXEC_REFUSED:
         return no_agent_or(CANCELLED, output)
@@ -526,7 +531,8 @@ class UpdateWindowController:
             self.progress_bar.set_fraction(1.0)
         if self.stage_label is not None:
             stages = {DONE: _("Updated."), CANCELLED: _("Not updated."), NO_AGENT: _("Not updated."), BUSY: _("Another update is running."),
-                      APT_BUSY: _("Another program is installing software.")}
+                      APT_BUSY: _("Another program is installing software."),
+                      PENDING: _("Not everything could be installed yet.")}
             self.stage_label.set_text(stages.get(outcome, _("Could not update.")))
 
         # Only a real failure goes to VNLF; no password or a busy updater only needs another try.

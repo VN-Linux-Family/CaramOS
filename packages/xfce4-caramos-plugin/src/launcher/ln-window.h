@@ -89,6 +89,11 @@ void ln_style_load (void);
  * buttons, the card (.caramos-ln). */
 int ln_window_get_columns (LnWindow *window);
 GtkWidget *ln_window_get_sidebar (LnWindow *window);
+
+/* "Đã ghim" (pins, launcher-6): whether the app ID is in it, and ID put at its end or taken out, as its right-click menu
+ * does. The account's list from then on (ln_pins_read). */
+gboolean ln_window_is_pinned (LnWindow *window, const char *id);
+void ln_window_toggle_pin (LnWindow *window, const char *id);
 GtkWidget *ln_window_get_card (LnWindow *window);
 
 /* The CSS of the bubble's glass (owner, 20/12): a blurred picture (URI, WIDTH x HEIGHT; NULL for none) over MONITOR as a

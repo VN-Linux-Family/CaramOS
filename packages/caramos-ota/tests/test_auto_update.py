@@ -18,6 +18,7 @@ from unittest import mock
 from xml.etree import ElementTree
 
 from caramos_ota import auto_update, cli
+from caramos_ota.constants import EXIT_PENDING
 from caramos_ota.diskspace import MIB, Shortage
 from caramos_ota_update import cli as update_cli
 from caramos_ota_update.registry import (
@@ -53,6 +54,18 @@ def plan(*migrations) -> SimpleNamespace:
 
 def migration(migration_id: str, unattended: str = ANYTIME, desktops: tuple[str, ...] = ()) -> SimpleNamespace:
     return SimpleNamespace(migration_id=migration_id, unattended=unattended, desktops=desktops)
+
+
+def waiting_transaction(*reasons: str) -> dict:
+    """What the runner leaves in state.json when steps of the update wait (caramos_ota_update.state)."""
+
+    return {"id": "t", "status": "pending", "completed_migrations": [], "current_migration": None,
+            "pending": [{"id": f"2027010110000{index}_step", "reason": reason, "detail": ""}
+                        for index, reason in enumerate(reasons)]}
+
+
+# RunTests replaces it in the module.
+REAL_SKIP_REASON = auto_update.skip_reason
 
 
 class SettingTests(unittest.TestCase):
@@ -348,6 +361,7 @@ class RunTests(unittest.TestCase):
             mock.patch.object(auto_update, "skip_reason", return_value=None),
             mock.patch.object(auto_update, "RESULT_FILE", self.tmp / "auto-update.json"),
             mock.patch.object(auto_update, "REBOOT_REQUIRED", self.tmp / "reboot-required"),
+            mock.patch.object(auto_update, "BOOT_FLAG", self.tmp / "boot-update-pending"),
             mock.patch.object(auto_update, "log_info"),
             mock.patch.object(auto_update, "log_warn"),
             mock.patch.object(auto_update, "log_error"),
@@ -442,6 +456,50 @@ class RunTests(unittest.TestCase):
         self.assertFalse((self.tmp / "auto-update.json").exists())
         self.assertEqual(auto_update.SKIPPED, self.last_try()["outcome"])
         self.assertEqual(auto_update.APT_BUSY, self.last_try()["reason"])
+
+    def test_three_checks_in_a_row_that_wait(self) -> None:
+        # TC-OTA-07: a step of the update says "not yet" (exit code 11), three days in a row. No failure anywhere, so
+        # each check tries it again, and nobody is told anything.
+        self.state["transactions"] = [waiting_transaction(auto_update.ROLLOUT)]
+        auto_update.skip_reason.side_effect = REAL_SKIP_REASON
+        checks = {"live_session": False, "overlay_root": False, "ota_busy": False, "apt_busy": False, "metered": False,
+                  "battery_low": False, "low_disk": []}
+        with mock.patch.multiple(auto_update, **{name: mock.Mock(return_value=value)
+                                                 for name, value in checks.items()}), \
+                mock.patch.object(auto_update, "run_upgrade", return_value=(EXIT_PENDING, "Waiting: x: rollout\n")) \
+                as upgrade:
+            for check in range(1, 4):
+                with self.subTest(check=check):
+                    self.assertEqual(0, auto_update.run())
+                    self.assertEqual(check, upgrade.call_count)
+                    self.assertEqual((auto_update.SKIPPED, auto_update.ROLLOUT, auto_update.update_key(UPDATE)),
+                                     tuple(self.last_try()[key] for key in ("outcome", "reason", "update")))
+                    self.assertFalse((self.tmp / "auto-update.json").exists())
+        # Nothing in between either: a computer that looks at state.json never finds a failure, and the update is
+        # still there, for the version the computer has.
+        self.assertEqual({auto_update.RUNNING, auto_update.SKIPPED},
+                         {state[auto_update.STATUS_KEY]["outcome"] for state in self.saved})
+        self.assertEqual(UPDATE, self.state["available_update"])
+        self.assertIsNone(self.state.get("installed_release"))
+        auto_update.log_error.assert_not_called()
+
+    def test_a_busy_apt_is_tried_in_fifteen_minutes(self) -> None:
+        self.state["transactions"] = [waiting_transaction(auto_update.APT_BUSY, auto_update.ROLLOUT)]
+        with mock.patch.object(auto_update, "run_upgrade", return_value=(EXIT_PENDING, "")):
+            self.assertEqual(auto_update.EXIT_RETRY, auto_update.run())
+        self.assertEqual((auto_update.SKIPPED, auto_update.APT_BUSY), (self.last_try()["outcome"],
+                                                                       self.last_try()["reason"]))
+        self.assertFalse((self.tmp / "auto-update.json").exists())
+
+    def test_the_reason_is_the_first_waiting_step_of_the_newest_update(self) -> None:
+        waits, done = waiting_transaction(auto_update.HELD, auto_update.DISK), {"id": "u", "status": "success"}
+        for transactions, reason in (([done, waits], auto_update.HELD), ([waits, done], ""), ([], ""),
+                                     ([waiting_transaction("a-code-of-a-later-version")], ""),
+                                     ([waiting_transaction()], ""), ([dict(waits, pending="held")], ""),
+                                     ([dict(waits, pending=["held"])], ""), (["broken"], "")):
+            with self.subTest(transactions=transactions):
+                self.state["transactions"] = transactions
+                self.assertEqual(reason, auto_update.pending_reason())
 
     def test_nothing_left_to_install(self) -> None:
         with mock.patch("caramos_ota.manifest.resolve_update_plan", return_value=SimpleNamespace(migrations=[],
@@ -550,6 +608,36 @@ class CliTests(unittest.TestCase):
         said = " ".join(str(call.args[0]) for call in printed.call_args_list)
         self.assertIn("Part of this update waits; CaramOS tries again by itself.", said)
         self.assertNotIn("Update complete", said)
+
+    def test_an_upgrade_with_a_waiting_step_ends_with_its_code(self) -> None:
+        # The whole `caramos-ota --upgrade --yes --unattended` that the automatic update starts, down to the runner.
+        release = SimpleNamespace(version="1.4.0")
+        updates = [SimpleNamespace(name="x", current_version="", available_version="1.4.1")]
+        with mock.patch.object(cli, "require_root"), mock.patch.object(cli, "init_log"), \
+                mock.patch.object(cli, "acquire_lock"), mock.patch.object(cli, "log_info"), \
+                mock.patch.object(cli, "log_error") as log_error, \
+                mock.patch.object(cli, "current_lock_fd", return_value=9), \
+                mock.patch.object(cli, "load_state", return_value={}), \
+                mock.patch.object(cli, "save_state") as save_state, \
+                mock.patch.object(cli, "detect_caramos", return_value=release), mock.patch.object(cli, "banner"), \
+                mock.patch.object(cli, "verify_repo"), mock.patch.object(cli, "apt_update"), \
+                mock.patch.object(cli, "self_update_ota_if_needed"), \
+                mock.patch.object(cli, "finish_outside_packages"), mock.patch.object(cli, "update_own_apps"), \
+                mock.patch.object(cli.zalo_update, "resume_in_background"), \
+                mock.patch.object(cli, "detect_updates", return_value=(SimpleNamespace(release="1.4.1"), updates)), \
+                mock.patch.object(cli.subprocess, "run", return_value=SimpleNamespace(returncode=EXIT_PENDING),
+                                  side_effect=lambda *_a, **_k: save_state.reset_mock() or mock.DEFAULT) as runner, \
+                mock.patch("builtins.print") as printed:
+            with self.assertRaises(SystemExit) as stopped:
+                cli.main(["--upgrade", "--yes", "--unattended"])
+        self.assertEqual(EXIT_PENDING, stopped.exception.code)
+        self.assertEqual("/usr/bin/caramos-ota-update", runner.call_args.args[0][0])
+        log_error.assert_not_called()
+        # The runner wrote why it waits into state.json: this process must not write its older copy over it.
+        save_state.assert_not_called()
+        said = " ".join(str(call.args[0]) for call in printed.call_args_list if call.args)
+        self.assertNotIn("Update complete", said)
+        self.assertNotIn("is now on version", said)
 
     def test_the_restart_after_the_self_update_keeps_unattended(self) -> None:
         release = SimpleNamespace(version="1.4.0")

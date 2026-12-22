@@ -12,6 +12,7 @@ from caramos_ota.logging_utils import log_error, log_info
 from .context import MigrationContext
 from .desktop import applies, current_desktop
 from .ledger import applied_ids, bootstrap_ledger, mark_applied
+from .pending import MigrationPending
 from .registry import (
     MigrationDescriptor,
     MigrationPlan,
@@ -24,6 +25,7 @@ from .state import (
     mark_migration_complete,
     mark_migration_running,
     mark_transaction_failed,
+    mark_transaction_pending,
     mark_transaction_stopped,
     mark_transaction_success,
     start_transaction,
@@ -41,6 +43,15 @@ class MigrationRunnerError(RuntimeError):
 
 class MigrationsLeftForLater(MigrationRunnerError):
     """The time limit (DEADLINE_ENV) came before every pending migration ran."""
+
+
+class MigrationsPending(MigrationRunnerError):
+    """The plan ended without a failure, but some migrations wait (caramos_ota_update.pending): items has the id, the
+    reason and the detail of each. The version stays, and the next update runs them again."""
+
+    def __init__(self, items: list[dict[str, str]]) -> None:
+        super().__init__("; ".join(f"{item['id']}: {item['reason']}" for item in items))
+        self.items = items
 
 
 def deadline(environ: dict[str, str] | None = None) -> float | None:
@@ -85,7 +96,11 @@ class MigrationRunner:
             raise MigrationRunnerError(str(exc)) from exc
 
     def run(self, *, current_version: str, target_version: str) -> None:
-        """Run all pending migrations through target."""
+        """Run all pending migrations through target.
+
+        A failure stops the plan; so does the time limit (MigrationsLeftForLater). A migration that waits does not: the
+        others run, and MigrationsPending says at the end which ones wait.
+        """
 
         descriptors = self.discover()
         try:
@@ -140,19 +155,23 @@ class MigrationRunner:
             guard = BootGuard(log_info)
             guard.watch()
         try:
-            cursor = self._run_plan(plan, transaction_id, ledger, cursor, limit, desktop)
+            cursor, waiting = self._run_plan(plan, transaction_id, ledger, cursor, limit, desktop)
         finally:
             if guard is not None:
                 guard.stop()
 
+        if waiting:
+            mark_transaction_pending(transaction_id=transaction_id, pending=waiting)
+            raise MigrationsPending(waiting)
         if version_lt(cursor, plan.target_version):
             self.context.update_release_file(plan.target_version)
         mark_transaction_success(transaction_id=transaction_id, installed_version=plan.target_version)
 
     def _run_plan(self, plan: MigrationPlan, transaction_id: str, ledger, cursor: str, limit: float | None,
-                  desktop: str) -> str:
-        """Each migration of the plan in turn (run()): the release the legacy ones reached."""
+                  desktop: str) -> tuple[str, list[dict[str, str]]]:
+        """Each migration of the plan in turn (run()): the release the legacy ones reached, and the ones that wait."""
 
+        waiting: list[dict[str, str]] = []
         for index, migration in enumerate(plan.migrations):
             # Past the limit, only a migration with something to run waits; the other edition's are recorded below.
             if limit is not None and time.time() >= limit and applies(migration.desktops, desktop):
@@ -169,6 +188,9 @@ class MigrationRunner:
                     cursor = migration.release
                 mark_applied(ledger, migration)
                 mark_migration_complete(transaction_id=transaction_id, migration_id=migration.migration_id)
+            except MigrationPending as exc:
+                # Not in the ledger, so that the next update runs it again.
+                waiting.append({"id": migration.migration_id, "reason": exc.reason, "detail": exc.detail})
             except Exception as exc:
                 mark_transaction_failed(
                     transaction_id=transaction_id,
@@ -176,7 +198,7 @@ class MigrationRunner:
                     message=str(exc),
                 )
                 raise
-        return cursor
+        return cursor, waiting
 
     def _run_one(self, migration: MigrationDescriptor) -> None:
         desktop = current_desktop()
@@ -192,6 +214,14 @@ class MigrationRunner:
             getattr(module, "run")(self.context)
             log_info(f"Finished migration {migration.migration_id}")
         except MigrationRunnerError:
+            raise
+        except MigrationPending as exc:
+            if migration.legacy:
+                # Each legacy release starts from the one before it: the chain cannot go on without this one.
+                message = f"migration {migration.migration_id} failed: a legacy migration cannot wait ({exc})"
+                log_error(message)
+                raise MigrationRunnerError(message) from exc
+            log_info(f"Migration {migration.migration_id} waits: {exc}")
             raise
         except Exception as exc:
             log_error(f"Migration {migration.migration_id} failed: {exc}")

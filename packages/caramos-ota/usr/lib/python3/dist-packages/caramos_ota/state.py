@@ -10,6 +10,8 @@ from typing import Any
 
 from .constants import STATE_DIR, STATE_FILE
 
+HISTORY = 20   # transactions kept
+
 
 def default_state() -> dict[str, Any]:
     """Return a fresh state object."""
@@ -86,12 +88,23 @@ def state_field(state: dict[str, Any], field: str) -> Any:
     return "(none)" if value is None else value
 
 
+def _recent(transactions: list[Any]) -> list[Any]:
+    """The newest HISTORY transactions. The last successful one stays even when it is older, in place of the oldest of
+    them: `caramos-ota --status` and the help requests tell from it what this computer installed last."""
+
+    kept = transactions[-HISTORY:]
+    success = latest_success_transaction({"transactions": transactions})
+    if success is not None and not any(item is success for item in kept):
+        kept[0] = success
+    return kept
+
+
 def add_transaction(state: dict[str, Any], transaction: dict[str, Any]) -> None:
     transactions = state.setdefault("transactions", [])
     if not isinstance(transactions, list):
         transactions = []
     transactions.append(transaction)
-    state["transactions"] = transactions[-20:]
+    state["transactions"] = _recent(transactions)
     state["transaction"] = transaction
     save_state(state)
 

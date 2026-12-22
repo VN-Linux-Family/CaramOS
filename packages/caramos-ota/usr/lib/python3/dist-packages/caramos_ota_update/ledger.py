@@ -13,6 +13,7 @@ from caramos_ota.logging_utils import log, now_iso
 
 from .registry import MigrationDescriptor, MigrationRegistryError, max_version, version_le
 
+# Read when a function below is called without a path, not when it is defined: tests move it.
 MIGRATION_LEDGER_FILE = STATE_DIR / "migrations.json"
 
 
@@ -24,9 +25,10 @@ def _default_ledger() -> dict[str, Any]:
     return {"schema": 1, "applied_migrations": []}
 
 
-def load_ledger(path: Path = MIGRATION_LEDGER_FILE) -> dict[str, Any] | None:
+def load_ledger(path: Path | None = None) -> dict[str, Any] | None:
     """Load an existing ledger; return None when no ledger exists yet."""
 
+    path = path or MIGRATION_LEDGER_FILE
     if not path.exists():
         return None
     try:
@@ -48,7 +50,7 @@ def load_ledger(path: Path = MIGRATION_LEDGER_FILE) -> dict[str, Any] | None:
     return raw
 
 
-def save_ledger(ledger: dict[str, Any], path: Path = MIGRATION_LEDGER_FILE) -> None:
+def save_ledger(ledger: dict[str, Any], path: Path | None = None) -> None:
     """Atomically and durably write migration history.
 
     The temporary file is synced before it is renamed, and the folder after: on ext4 a new name renamed into place
@@ -56,6 +58,7 @@ def save_ledger(ledger: dict[str, Any], path: Path = MIGRATION_LEDGER_FILE) -> N
     (caramos_ota_update.seed) relies on it: the ledger must be on disk before /etc/caramos-release is written.
     """
 
+    path = path or MIGRATION_LEDGER_FILE
     path.parent.mkdir(parents=True, exist_ok=True)
     temp = path.with_suffix(path.suffix + ".tmp")
     with os.fdopen(open_temporary(temp), "w", encoding="utf-8") as handle:
@@ -128,7 +131,7 @@ def bootstrap_ledger(
     installed_version: str,
     descriptors: list[MigrationDescriptor],
     *,
-    path: Path = MIGRATION_LEDGER_FILE,
+    path: Path | None = None,
     persist: bool = True,
 ) -> dict[str, Any]:
     """Create initial history from legacy version metadata only."""
@@ -185,7 +188,7 @@ def mark_applied(
     ledger: dict[str, Any],
     descriptor: MigrationDescriptor,
     *,
-    path: Path = MIGRATION_LEDGER_FILE,
+    path: Path | None = None,
 ) -> None:
     """Record one migration only after successful execution."""
 

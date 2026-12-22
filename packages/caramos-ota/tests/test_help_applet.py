@@ -92,7 +92,11 @@ class AppletTests(unittest.TestCase):
     def test_the_bug_is_shipped_with_the_applet_and_the_window(self) -> None:
         # The icon theme has no bug: the same drawing in the menu and the window.
         name = "caramos-bug-symbolic.svg"
-        self.assertEqual((APP / "icons" / name).read_bytes(), (APPLET / "icons" / name).read_bytes())
+        # In a theme's folder for the window: GTK 4 does not recolour an icon lying loose in a search path, so the bug
+        # was dark on dark (22/12/2026).
+        window = APP / "icons/hicolor/scalable/actions" / name
+        self.assertEqual(window.read_bytes(), (APPLET / "icons" / name).read_bytes())
+        self.assertFalse((APP / "icons" / name).exists())
         self.assertIn(f"'{name}'", self.source)
         self.assertEqual([name], sorted(path.name for path in (APPLET / "icons").iterdir()))
 

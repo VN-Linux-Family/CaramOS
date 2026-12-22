@@ -1,10 +1,11 @@
-"""Mint's package index, read only from a signed Release: what cinnamon_patch_check.py and rebuild_alerts.py share.
+"""Mint's package index, read only from a signed Release: what cinnamon_patch_check.py, original_copies_check.py and
+rebuild_alerts.py share.
 
 A dist's Release is checked against its detached Release.gpg with gpgv and Mint's repository key committed in
 keys/linuxmint-archive.gpg (keys/README.md says how that key was checked; Mint publishes no InRelease), and each
 Packages.gz against the SHA256 and size in Release. The texts are only parsed afterwards, in memory, and never run.
 
-Standard library only, so rebuild_alerts.py runs with python3 -I.
+Standard library only, so original_copies_check.py and rebuild_alerts.py run with python3 -I.
 """
 
 from __future__ import annotations

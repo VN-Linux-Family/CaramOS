@@ -37,6 +37,8 @@ OTA_NEW_CODE = (
 )
 # PKG-12: this folder's own tests name the strings on purpose (fixtures, these checks), and dist/ holds build output.
 CODE_SCAN_SKIP_DIRS = ("tests", "dist", "__pycache__")
+# PKG-12: the reference copies are other packages' own files (Mint's os-release has UBUNTU_CODENAME=), not code.
+REFERENCE_COPIES = "payload/*/usr/share/caramos/originals/*"
 
 NETWORK_RE = re.compile(r"\b(?:curl|wget)\b|\bgit\s+clone\b")
 BUILD_TARGETS = ("build", "lp-build", "test")
@@ -116,6 +118,20 @@ def pkg07_network(package_dir: Path) -> list[str]:
             script = package_dir / token
             if token != "debian/rules" and script.is_file() and not script.is_symlink():
                 texts[token] = script.read_text(encoding="utf-8", errors="replace")
+    # The build steps of every area: debian/rules runs them all, whatever the loop names. Like the scripts that
+    # debian/rules uses, the scripts of this package that a step calls (tools/spices.py) are read too.
+    steps = package_dir / "debian" / "build.d"
+    if steps.is_dir():
+        for step in sorted(steps.iterdir()):
+            if step.is_file() and not step.is_symlink():
+                step_text = step.read_text(encoding="utf-8", errors="replace")
+                texts[f"debian/build.d/{step.name}"] = step_text
+                if step.name == "README":
+                    continue
+                for token in sorted(set(re.findall(r"[\w./+-]+", step_text))):
+                    script = package_dir / token
+                    if script.is_file() and not script.is_symlink() and script.parent != steps:
+                        texts[token] = script.read_text(encoding="utf-8", errors="replace")
     makefile = package_dir / "Makefile"
     if makefile.is_file():
         texts["Makefile (build, lp-build, test)"] = makefile_recipes(makefile.read_text(encoding="utf-8"), BUILD_TARGETS)
@@ -310,7 +326,9 @@ def desktop_source_files(package_dir: Path) -> list[Path]:
     found = []
     for path in sorted(package_dir.rglob("*")):
         relative = path.relative_to(package_dir)
-        if path.is_file() and not path.is_symlink() and relative.parts[0] not in CODE_SCAN_SKIP_DIRS:
+        if relative.parts[0] in CODE_SCAN_SKIP_DIRS or fnmatch.fnmatchcase(relative.as_posix(), REFERENCE_COPIES):
+            continue
+        if path.is_file() and not path.is_symlink():
             found.append(path)
     return found
 
@@ -369,6 +387,22 @@ class Pkg07NegativeTests(TempFolderCase):
         self.write("debian/rules", "%:\n\tdh $@\noverride_dh_auto_build:\n\ttools/fetch-fonts.sh\n")
         self.write("tools/fetch-fonts.sh", "#!/bin/sh\nwget https://example.org/font.ttf\n")
         self.assertEqual(len(pkg07_network(self.tmp)), 1)
+
+    def test_pkg07_catches_curl_in_a_build_step(self) -> None:
+        self.write("debian/rules", "%:\n\tdh $@\nexecute_before_dh_install:\n\tfor s in debian/build.d/*; do $$s; done\n")
+        self.write("debian/build.d/20-fonts", "#!/bin/sh\ncurl -O https://example.org/font.ttf\n")
+        self.write("debian/build.d/README", "wget is how not to do it\n")
+        found = pkg07_network(self.tmp)
+        self.assertEqual(len(found), 2)
+        self.assertTrue(found[0].startswith("debian/build.d/20-fonts:2"), found)
+
+    def test_pkg07_catches_curl_in_a_script_that_a_step_calls(self) -> None:
+        self.write("debian/rules", "%:\n\tdh $@\n")
+        self.write("debian/build.d/20-spices", "#!/bin/sh\nexec python3 -I tools/spices.py build x\n")
+        self.write("tools/spices.py", "import subprocess\nsubprocess.run(['curl', 'https://example.org'])\n")
+        found = pkg07_network(self.tmp)
+        self.assertEqual(len(found), 1, found)
+        self.assertTrue(found[0].startswith("tools/spices.py:2"), found)
 
     def test_pkg07_catches_a_vendored_file_without_a_stanza(self) -> None:
         require_tools("dpkg-deb")
@@ -525,6 +559,11 @@ class Pkg12NegativeTests(TempFolderCase):
             with self.subTest(text=text):
                 path = self.write(f"f{index}", text)
                 self.assertEqual(len(pkg12_codename_reads([path], self.tmp)), 1)
+
+    def test_pkg12_reads_payload_programs_but_not_reference_copies(self) -> None:
+        program = self.write("payload/caramos-branding/usr/libexec/caramos/x", "grep UBUNTU_CODENAME /etc/os-release\n")
+        self.write("payload/caramos-branding/usr/share/caramos/originals/22.3/usr/lib/os-release", "UBUNTU_CODENAME=x\n")
+        self.assertEqual(desktop_source_files(self.tmp), [program])
 
     def test_pkg12_leaves_other_lsb_release_uses_alone(self) -> None:
         path = self.write("f", 'lsb_release_content(version, edition)\nlsb_release -d\nlsb_release -r\n')

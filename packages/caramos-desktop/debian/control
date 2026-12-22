@@ -3,7 +3,7 @@ Section: misc
 Priority: optional
 Maintainer: Vietnam Linux Family <developer@vietnamlinuxfamily.net>
 Standards-Version: 4.6.2
-Build-Depends: debhelper-compat (= 13), python3:any
+Build-Depends: debhelper-compat (= 13), python3:any, gettext, patch
 Rules-Requires-Root: no
 
 Package: caramos-desktop-cinnamon
@@ -80,9 +80,10 @@ Description: CaramOS default settings for Xfce
 Package: caramos-branding
 Architecture: all
 Depends: ${misc:Depends},
+ caramos-settings-common (= ${binary:Version}),
  caramos-ota (>= 1.7.0~),
  ${caramos:Depends}
 Recommends: ${caramos:Recommends}
 Description: CaramOS name, logos and artwork
- The CaramOS identity: boot splash, boot menu name, wallpapers, logos,
- fonts, themes and the look of the login screen.
+ The CaramOS identity: name, logos, wallpapers, boot menu, boot splash and
+ the look of the login screen.

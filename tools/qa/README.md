@@ -241,12 +241,13 @@ The allow file is committed with the PR. A difference people can see on screen a
 them and checks two things on their files, so that a change that no longer fits shows up, as an issue from the daily
 run, before users' machines lose it (CIN-01, TC-CIN-01). It needs the network.
 
-- **The patch files** of `packages/caramos-desktop/patches/<name>/<series>/<file name>.patch`, which the package
-  `caramos-settings-cinnamon` applies after every update of Mint's package and leaves out when they no longer fit
-  (design 4.4). They are applied exactly as the packages apply them: `patch --batch --forward --fuzz=0 --silent
-  --reject-file=- --output=<tmp>` on a temporary copy, only exit status 0 counting, the series chosen by the owner's
-  version (its own major.minor, then the older series, newest first; newer series are never tried), and the files of
-  one name together or not at all. The diffs to older forms, `<file name>.1x-<id>.patch`, are not checked here.
+- **The patch files** of `packages/caramos-desktop/patches/<name>/<series>/<file name>.patch`, which the packages
+  `caramos-settings-cinnamon` and, for `mintreport`, `caramos-settings-common` apply after every update of Mint's
+  package and leave out when they no longer fit (design 4.4). They are applied exactly as the packages apply them:
+  `patch --batch --forward --fuzz=0 --silent --reject-file=- --output=<tmp>` on a temporary copy, only exit status 0
+  counting, the series chosen by the owner's version (its own major.minor, then the older series, newest first; newer
+  series are never tried), and the files of one name together or not at all. The diffs to older forms,
+  `<file name>.1x-<id>.patch`, are not checked here.
   Whose file a patch changes is what the `.patches` line in `packages/caramos-desktop/debian/<binary>.d/` says; a patch
   that no line names is an error. One on a file of another package (the Xfce plugins, Ubuntu's packages) gets a line
   `not checked here: <name>`.

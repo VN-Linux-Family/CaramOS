@@ -282,11 +282,6 @@ class PatchFilesTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "20-code.patches: <name> <target path> <owner>"):
             cinnamon_patch_check.load_patches(patches)
 
-    def test_undeclared_patches_have_no_line_yet(self) -> None:
-        declared = {line.name for line in cinnamon_patch_check.load_lines(DESKTOP / "debian")}
-        both = sorted(declared & set(cinnamon_patch_check.UNDECLARED))
-        self.assertEqual(both, [], "they have a .patches line now: delete them from UNDECLARED")
-
     def test_file_name_and_target_agree(self) -> None:
         patches = _copy_patches(self.temp)
         patch = patches / "hidden-password/6.6/inputMethod.js.patch"

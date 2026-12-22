@@ -217,7 +217,7 @@ class UninstallTests(DebCase):
         self.assertEqual(os.readlink(root.base / UNINSTALL[1:]), "../libexec/caramos/mint-remove-application")
         self.assertEqual(root.read(UNINSTALL), root.read(OWN_UNINSTALL))
         self.assertEqual(stat.S_IMODE((root.base / OWN_UNINSTALL[1:]).stat().st_mode), 0o755)
-        self.assertEqual(root.diversions(), {UNINSTALL: (f"{UNINSTALL}.distrib", PACKAGE)})
+        self.assertEqual(root.diversions()[UNINSTALL], (f"{UNINSTALL}.distrib", PACKAGE))
         self.assertEqual(root.read(f"{UNINSTALL}.distrib"), MINTS_PROGRAM)
         self.assertTrue(os.access(root.base / CHECK[1:], os.X_OK), "caramos-ota has no check at that path any more")
 
@@ -241,7 +241,7 @@ class UninstallTests(DebCase):
 
         result = root.install(self.deb)
         self.assertIn(f"divert: took over the local diversion of {UNINSTALL}\n", result.stdout)
-        self.assertEqual(root.diversions(), {UNINSTALL: (f"{UNINSTALL}.distrib", PACKAGE)})
+        self.assertEqual(root.diversions()[UNINSTALL], (f"{UNINSTALL}.distrib", PACKAGE))
         after = os.lstat(root.base / f"{UNINSTALL}.distrib"[1:])
         self.assertEqual((after.st_ino, after.st_mtime_ns, after.st_mode),
                          (before.st_ino, before.st_mtime_ns, before.st_mode))

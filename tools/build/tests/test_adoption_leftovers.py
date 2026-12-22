@@ -29,6 +29,15 @@ COUNTS = {
     "50-menu.txt": (29, 5),
 }
 
+# List -> the start of the sha256 of its paths, sorted, one per line.
+PATHS = {
+    "20-boot.txt": "b1635355e3bee13e", "20-cinnamon-code.txt": "b08f4bd66e8ed162",
+    "30-cinnamon-spices.txt": "bdb2e9ae3d47729c", "30-defaults.txt": "04b003a60dc0bf61",
+    "30-greeter.txt": "73e391400a9ff012", "35-input-method.txt": "8a8984cc0531e310",
+    "40-cinnamon-session.txt": "e4f3961c37ebb695", "40-system.txt": "a2a94f971b2a701f",
+    "40-xfce-defaults.txt": "c5bd792bd7993e2d", "50-menu.txt": "722cf85f29c138cc",
+}
+
 
 def lists() -> dict[str, list[str]]:
     return {file.name: iso_seed.file_owners.read_paths(file) for file in sorted(LEFTOVERS.glob("*.txt"))}
@@ -78,6 +87,27 @@ class ListTests(unittest.TestCase):
                  for name, paths in lists().items()}
         self.assertEqual(found, COUNTS)
         self.assertEqual(sum(files for files, _ in found.values()), 307)
+        # Not only as many paths, the same ones: a wrong path deletes a file on people's computers. When a list changes
+        # on purpose, compare it with the plan and write the new value here.
+        self.assertEqual({name: hashlib.sha256("\n".join(sorted(paths)).encode()).hexdigest()[:16]
+                          for name, paths in lists().items()}, PATHS)
+
+    def test_the_conditions_are_written_down(self) -> None:
+        # What the code of the handover (4b) has to look at before a line may act, in the words of the lists.
+        text = {file.name: " ".join(file.read_text(encoding="utf-8").replace("\n#", " ").split())
+                for file in LEFTOVERS.iterdir()}
+        for name, desktop, package in (("40-cinnamon-session.txt", "Cinnamon", "caramos-settings-cinnamon"),
+                                       ("40-xfce-defaults.txt", "Xfce", "caramos-settings-xfce")):
+            self.assertIn(f"Only when {package} is installed and configured, or when {desktop} is not installed.",
+                          text[name])
+        self.assertIn("Only when Cinnamon is not installed:", text["40-cinnamon-session.txt"])
+        self.assertIn("A line may act only when what takes the file's place is there", text["README"])
+        programs = [line for file in LEFTOVERS.glob("*.txt") for line in file.read_text(encoding="utf-8").splitlines()
+                    if re.match(r"/usr/local/(bin|sbin|libexec)/[^ ]*[^/ ]  #", line)]
+        self.assertEqual(len(programs), 4)
+        for line in programs:  # shipped with its reason, so the condition is on the computer too
+            self.assertRegex(line, r"; only when no file under /etc/xdg.* "
+                                   r"or an account's ~/\.config/autostart names this one$")
 
     def test_no_path_twice(self) -> None:
         paths = [path.rstrip("/") for path in listed()]

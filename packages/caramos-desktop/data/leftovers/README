@@ -11,6 +11,14 @@ wrote (../known-checksums.tsv) and no package owns it, so every path needs a row
 `tools/build/adoption/adoption_tables.py --write` in the same pull request. List the paths of both editions:
 migrations wrote each edition's files on the other one too.
 
+A line may act only when what takes the file's place is there: the package that the line or the head of its list names
+is installed and configured. A computer can have both desktops, but never the settings packages of both. There the files
+of the other desktop stay, all of them: without them it would lose CaramOS's defaults, with nothing in their place. The
+heads of 40-cinnamon-session.txt and 40-xfce-defaults.txt say so for their lists.
+
+Programs that another file may still name go last, after every other file of all lists, and only when nothing names
+them any more; each of these lines says where to look.
+
 List a folder only when nobody but CaramOS 1.x puts files there: no Mint or Ubuntu package, and no package of ours.
 Every file in a listed folder goes into the table as CaramOS's.
 

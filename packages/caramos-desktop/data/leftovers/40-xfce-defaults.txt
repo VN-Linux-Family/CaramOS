@@ -1,5 +1,9 @@
-# Xfce's defaults (2d Task 7). A file that the administrator changed is not CaramOS's any more: it stays and goes on
-# winning. default.xml is a link: compare its target text, never the file it leads to, and delete it before xfce4-panel.xml.
+# Xfce's defaults (2d Task 7). Only when caramos-settings-xfce is installed and configured, or when Xfce is not
+# installed. On a computer with both desktops that has caramos-settings-cinnamon, all of this list stays: without it the
+# Xfce session would lose its panel, theme, shortcuts and login entries, and save Xfce's own layout instead.
+# A file that the administrator changed is not CaramOS's any more: it stays and goes on winning. default.xml is a link:
+# compare its target text, never the file it leads to. It goes before xfce4-panel.xml, and only when that one goes too:
+# next to an edited xfce4-panel.xml it still has to lead there.
 # /etc/xdg/caramos-xfce itself is not listed: caramos-ota 1.6.0 puts menus/applications-merged/caramos-order.menu there.
 
 /etc/xdg/caramos-xfce/xfce4/panel/default.xml  # a link; in /usr/share/caramos/xfce; the old folder stands in front of it

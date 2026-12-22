@@ -541,6 +541,22 @@ def repair_dpkg() -> bool:
                        env=noninteractive_environment()).returncode == 0
 
 
+# Set once this check has run dpkg --configure -a: in the environment, because the restart after the self-update
+# (cli.py) goes on with the same check.
+CONFIGURED_ENV = "CARAMOS_OTA_DPKG_CONFIGURED"
+
+
+def configure_once() -> None:
+    """dpkg --configure -a, once in a check: it runs the script of every unconfigured package again, a driver that
+    builds for minutes and then fails among them."""
+
+    if os.environ.get(CONFIGURED_ENV):
+        log_info("dpkg --configure -a has run in this check already")
+        return
+    os.environ[CONFIGURED_ENV] = "1"
+    repair_dpkg()
+
+
 DPKG_UPDATES = Path("/var/lib/dpkg/updates")
 
 
@@ -566,6 +582,7 @@ def finish_interrupted_dpkg() -> bool:
     log_warn("dpkg was interrupted (the computer was turned off or shut down while it installed): "
              "finishing its work first with dpkg --configure -a")
     print("Finishing an install that was interrupted (dpkg --configure -a)...")
+    os.environ[CONFIGURED_ENV] = "1"
     if repair_dpkg() and not dpkg_interrupted():
         log_info("dpkg finished the interrupted work")
         return True

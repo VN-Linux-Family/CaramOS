@@ -8,7 +8,8 @@ of release 2 when dpkg was killed: in the preinst of one package of the set (QA_
 (1.7.0.2-0caramos2), or the next release (1.7.0.3), and the timer's `caramos-ota --check` runs once.
 
 Needs the built packages: $CARAMOS_DESKTOP_DEBS and $CARAMOS_OTA_DEB (`make test` gives both); skipped without them,
-failed in CI. A case takes 10 to 30 s; the whole file a quarter of an hour.
+failed in CI. `make test` runs seven of the states and the frozen Depends (few=... below); CARAMOS_SWEEPS=all runs them
+all, about five minutes of processor time (.github/workflows/apt-repair.yml).
 """
 
 from __future__ import annotations
@@ -16,9 +17,12 @@ from __future__ import annotations
 import contextlib
 import functools
 import hashlib
+import os
 import re
 import shutil
+import subprocess
 import tempfile
+import textwrap
 import unittest
 from collections.abc import Iterator
 from pathlib import Path
@@ -31,6 +35,19 @@ from apt_root import (APP_CENTER, BUSINESS, FCITX, OTA, PKEXEC, POLKIT, PPA_PATH
 BRANDING, COMMON, SETTINGS, META = SET
 BETWEEN = "between two packages"
 CUTS = (BRANDING, COMMON, SETTINGS, META, BETWEEN)
+WORKFLOW = Path(__file__).resolve().parents[3] / ".github/workflows/apt-repair.yml"
+ALL_SWEEPS = os.environ.get("CARAMOS_SWEEPS") == "all"
+# (where dpkg was killed, whether the PPA offers the next release afterwards)
+TEN_CUTS = tuple((at, next_release) for at in CUTS for next_release in (False, True))
+sweep = unittest.skipUnless(ALL_SWEEPS, "CARAMOS_SWEEPS=all")
+
+
+def pick(every: tuple, few: tuple) -> tuple:
+    """Every state with CARAMOS_SWEEPS=all, else the few that `make test` runs on every pull request."""
+
+    return every if ALL_SWEEPS else few
+
+
 # Another package from Ubuntu that installs whatever the state of the set: apt refuses it while the set is broken.
 OTHER = "hello"
 # What a later release of the set needs from Ubuntu besides.
@@ -51,6 +68,13 @@ class World:
 
     def __init__(self) -> None:
         self.folder = Path(tempfile.mkdtemp(prefix="caramos-apt-repair-"))
+        try:
+            self._make()
+        except BaseException:
+            shutil.rmtree(self.folder, ignore_errors=True)
+            raise
+
+    def _make(self) -> None:
         self.packages = Packages(self.folder / "debs", harness.debs(), harness.ota_deb())
         self.ppa = Repo(self.folder / "repos", PPA_PATH, "CaramOS")
         self.ubuntu = Repo(self.folder / "repos", UBUNTU_PATH, "Ubuntu")
@@ -63,6 +87,7 @@ class World:
         self.ppa.publish(self.release(2))
         self.base.apt_get("update")
         self.base.apt_get("install", OTA)
+        self.base.assert_only_its_sources()
         self.cases = 0
 
     def publish_ubuntu(self, *, pkexec: int = 1) -> None:
@@ -86,8 +111,14 @@ class World:
         return self.base.copy(self.folder / f"case{self.cases}")
 
     def remove(self, root: AptRoot) -> None:
-        shutil.rmtree(root.base, ignore_errors=True)
-        shutil.rmtree(root.bin, ignore_errors=True)
+        """The end of a case: whatever was installed in it, no other source came along."""
+
+        try:
+            if root.base.exists():
+                root.assert_only_its_sources()
+        finally:
+            shutil.rmtree(root.base, ignore_errors=True)
+            shutil.rmtree(root.bin, ignore_errors=True)
 
     def close(self) -> None:
         for repo in (self.ppa, self.ubuntu):
@@ -217,49 +248,50 @@ class Case(unittest.TestCase):
 class TenCutsTests(Case):
     def test_the_ten_cuts(self) -> None:
         """The five places, the PPA at the same release and at the next: one check makes the set whole, with the new
-        caramos-ota. Before it, apt refuses the new caramos-ota in nine of the ten."""
+        caramos-ota. Before it, apt refuses the new caramos-ota in nine of the ten (looked at when all ten run)."""
 
         refused = []
-        for at in CUTS:
-            for next_release in (False, True):
-                with self.subTest(at=at, next_release=next_release):
-                    root = self.cut(at)
-                    self.assert_cut(root, at)
-                    before = set(root.states())
-                    self.offer(next_release, at)
-                    root.apt_get("update")
+        for at, next_release in pick(TEN_CUTS, few=((COMMON, True), (BETWEEN, False))):
+            with self.subTest(at=at, next_release=next_release):
+                root = self.cut(at)
+                self.assert_cut(root, at)
+                before = set(root.states())
+                self.offer(next_release, at)
+                root.apt_get("update")
+                if ALL_SWEEPS:
                     refused.append(self.new_ota_refused(root, next_release))
-                    codes, text = self.engine(root).check()
-                    self.assertEqual(0, codes[-1], text)
-                    self.assert_whole(root, 3 if next_release else 2, new_ota(next_release), before)
-                    self.assert_quiet_again(root)
-                    self.world.remove(root)
-        self.assertGreaterEqual(refused.count(True), 9, refused)
+                codes, text = self.engine(root).check()
+                self.assertEqual(0, codes[-1], text)
+                self.assert_whole(root, 3 if next_release else 2, new_ota(next_release), before)
+                self.assert_quiet_again(root)
+                self.world.remove(root)
+        if ALL_SWEEPS:
+            self.assertGreaterEqual(refused.count(True), 9, refused)
 
 
 class WhateverTheRestTests(Case):
     """The constraint: caramos-ota installs its next version whatever state the rest is in."""
 
     def test_caramos_ota_updates_whatever_the_rest_is_like(self) -> None:
-        for at in CUTS:
-            for next_release in (False, True):
-                with self.subTest(at=at, next_release=next_release, repair="raises"):
-                    root = self.cut(at)
-                    before = set(root.states())
-                    self.offer(next_release, at)
-                    _codes, text = self.engine(root).check(repair_raises=True)
-                    self.assertEqual(("ii", new_ota(next_release)), root.states()[OTA], text)
-                    self.assertIn("Unfinished packages were not repaired", text)
-                    codes, text = self.engine(root).check()
-                    self.assertEqual(0, codes[-1], text)
-                    self.assert_whole(root, 3 if next_release else 2, new_ota(next_release), before)
-                    self.world.remove(root)
+        for at, next_release in pick(TEN_CUTS, few=((META, True),)):
+            with self.subTest(at=at, next_release=next_release, repair="raises"):
+                root = self.cut(at)
+                before = set(root.states())
+                self.offer(next_release, at)
+                _codes, text = self.engine(root).check(repair_raises=True)
+                self.assertEqual(("ii", new_ota(next_release)), root.states()[OTA], text)
+                self.assertIn("Unfinished packages were not repaired", text)
+                codes, text = self.engine(root).check()
+                self.assertEqual(0, codes[-1], text)
+                self.assert_whole(root, 3 if next_release else 2, new_ota(next_release), before)
+                self.world.remove(root)
 
     def assert_new_ota(self, root: AptRoot, ota: str, **options: object) -> str:
         _codes, text = self.engine(root).check(**options)
         self.assertEqual(("ii", ota), root.states()[OTA], text)
         return text
 
+    @sweep
     def test_a_foreign_package_apt_wants_to_remove(self) -> None:
         root = self.computer()
         driver = self.world.packages.empty("foreign-driver", "1", "foreign-gone (>= 2)")
@@ -277,6 +309,7 @@ class WhateverTheRestTests(Case):
                 self.offer(False)
         self.world.remove(root)
 
+    @sweep
     def test_one_of_the_set_on_hold(self) -> None:
         for repair_raises in (True, False):
             with self.subTest(repair_raises=repair_raises):
@@ -289,6 +322,7 @@ class WhateverTheRestTests(Case):
                 self.assertEqual(held, root.states()[SETTINGS], text)
                 self.world.remove(root)
 
+    @sweep
     def test_a_set_that_nobody_offers(self) -> None:
         for repair_raises in (True, False):
             with self.subTest(repair_raises=repair_raises):
@@ -297,24 +331,28 @@ class WhateverTheRestTests(Case):
                 self.assert_new_ota(root, version(3), repair_raises=repair_raises)
                 self.world.remove(root)
 
+    @sweep
     def test_a_half_installed_app_center(self) -> None:
         """No repository offers the App Center: apt refuses everything while it is `R`. Its signed release (faked:
-        the file and its checked fields) goes in with dpkg; with the repair raising, caramos-ota goes in anyway."""
+        the file and its checked fields) goes in with dpkg; with the repair raising, caramos-ota goes in anyway. On
+        hold, it stays on hold."""
 
         made = self.world.packages
-        for repair_raises in (True, False):
-            with self.subTest(repair_raises=repair_raises):
+        for repair_raises, held in ((True, False), (False, False), (False, True)):
+            with self.subTest(repair_raises=repair_raises, held=held):
                 root = self.computer()
                 root.command("dpkg", "--install", str(made.app_center()))
                 root.command("dpkg", "--install", str(made.empty(APP_CENTER, "1.4.3", kill=True)), check=False,
                              QA_FAIL_AT="kill")
-                self.assertEqual(("iHR", "1.4.3"), root.states()[APP_CENTER])
+                if held:
+                    root.command("apt-mark", "hold", APP_CENTER)
+                self.assertEqual(("hHR" if held else "iHR", "1.4.3"), root.states()[APP_CENTER])
                 self.offer(False)
                 root.apt_get("update")
                 self.assertTrue(self.new_ota_refused(root, False))
                 with self.signed_app_center():
                     self.assert_new_ota(root, version(2, 2), repair_raises=repair_raises)
-                expected = "iHR" if repair_raises else "ii"
+                expected = "iHR" if repair_raises else "hi" if held else "ii"
                 self.assertEqual((expected, "1.4.3"), root.states()[APP_CENTER])
                 self.world.remove(root)
 
@@ -359,6 +397,7 @@ class WhateverTheRestTests(Case):
 
 
 class OtherStatesTests(Case):
+    @sweep
     def test_a_stop_at_zero_percent(self) -> None:
         """0%: the same release is repaired (no gate up to the listed version), its newer caramos-ota waits; what
         needs the next release waits too, and the log says why."""
@@ -382,6 +421,7 @@ class OtherStatesTests(Case):
                 self.assertRegex(text, r"(?i)wait|0%|stop")
                 self.world.remove(root)
 
+    @sweep
     def test_a_set_that_gained_a_dependency_from_ubuntu(self) -> None:
         for next_release in (False, True):
             with self.subTest(next_release=next_release):
@@ -394,6 +434,7 @@ class OtherStatesTests(Case):
                 self.assert_quiet_again(root)
                 self.world.remove(root)
 
+    @sweep
     def test_caramos_ota_cut_with_the_set(self) -> None:
         """caramos-ota 3 half-installed, with the set of release 3: the PPA still at 3 (caramos-ota goes in again),
         or at 4."""
@@ -419,7 +460,7 @@ class OtherStatesTests(Case):
         """A hold is someone's choice: caramos-ota stays at its version, with the set whole and with it cut."""
 
         world = self.world
-        for cut in (False, True):
+        for cut in pick((False, True), few=(True,)):
             with self.subTest(cut=cut):
                 root = self.cut(COMMON) if cut else self.computer()
                 root.command("apt-mark", "hold", OTA)
@@ -438,7 +479,7 @@ class OtherStatesTests(Case):
         the one the PPA offers: only --reinstall takes it)."""
 
         world = self.world
-        for fresh in (False, True):
+        for fresh in pick((False, True), few=(True,)):
             with self.subTest(fresh_install=fresh):
                 root = self.computer()
                 if fresh:
@@ -461,7 +502,7 @@ class OtherStatesTests(Case):
         """The cut set is repaired from the files apt already has; without them nothing changes. apt_update then
         stops the check as today."""
 
-        for files in (True, False):
+        for files in pick((True, False), few=(True,)):
             with self.subTest(files=files):
                 with self.served() as root:
                     self.cut(COMMON, root=root)
@@ -481,6 +522,7 @@ class OtherStatesTests(Case):
                     self.assertEqual(before, states, text)
                 self.world.remove(root)
 
+    @sweep
     def test_a_clock_that_is_wrong(self) -> None:
         """The computer's clock is years behind: apt takes no new list ("not valid yet"). The cut set is repaired
         with the lists apt has; the newer caramos-ota waits for a list it can take."""
@@ -494,7 +536,7 @@ class OtherStatesTests(Case):
         self.assertEqual(("ii", version(2)), states[OTA], text)
         self.assertEqual(0, root.command("apt-get", "check", check=False).returncode)
 
-
+    @sweep
     def test_a_full_disk(self) -> None:
         """The disk fills up while dpkg unpacks the set of release 2 (no file may grow above 400 kB: the big file of
         caramos-settings-cinnamon fails). While it stays full (4 kB: not even dpkg's status file can be written) a check
@@ -531,6 +573,27 @@ class FrozenDependsTests(unittest.TestCase):
             value = run(["dpkg-deb", f"--showformat=${{{field}}}", "-W", str(deb)]).stdout
             evened[field] = re.sub(r"\s+", " ", value).strip()
         self.assertEqual({"Pre-Depends": "", "Depends": FROZEN_DEPENDS, "Breaks": "", "Conflicts": ""}, evened)
+
+
+class WorkflowTests(unittest.TestCase):
+    """The last step of apt-repair.yml, with a python3 that only prints what unittest would."""
+
+    def test_step_fails_when_a_case_is_skipped(self) -> None:
+        text = WORKFLOW.read_text(encoding="utf-8")
+        step = text.split("        run: |\n")[-1]
+        self.assertIn("python3 -B -m unittest -v test_apt_repair 2>&1", step)
+        self.assertIn("          CARAMOS_SWEEPS: all\n", text)
+        self.assertIn("        shell: bash\n", text)  # which GitHub runs with pipefail
+        for last, status, ends in (("OK", 0, 0), ("OK (skipped=1)", 0, 1), ("FAILED (failures=1)", 1, 1), ("", 0, 1)):
+            with self.subTest(last), tempfile.TemporaryDirectory() as folder:
+                python = Path(folder, "python3")
+                python.write_text(f"#!/bin/sh\necho 'Ran 16 tests in 1.0s' >&2\necho '{last}' >&2\nexit {status}\n")
+                python.chmod(0o755)
+                environment = {"PATH": f"{folder}:{os.environ['PATH']}", "RUNNER_TEMP": folder}
+                command = ["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", textwrap.dedent(step)]
+                result = subprocess.run(command, env=environment, cwd=folder, capture_output=True, text=True,
+                                        check=False)
+                self.assertEqual(ends, result.returncode, result.stdout + result.stderr)
 
 
 if __name__ == "__main__":

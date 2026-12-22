@@ -5,11 +5,12 @@ same cuts against the real apt and dpkg are in packages/caramos-desktop/tests/te
 
 from __future__ import annotations
 
+import os
 import subprocess
 import unittest
 from unittest import mock
 
-from caramos_ota import app_center, auto_update, own_apps, release_packages, rollout, unfinished
+from caramos_ota import apt, app_center, auto_update, own_apps, release_packages, rollout, unfinished
 from caramos_ota.own_apps import Simulation
 
 OLD, NEW, NEXT = "1.7.0.1-0caramos1", "1.7.0.2-0caramos1", "1.7.0.3-0caramos1"
@@ -51,7 +52,9 @@ class Machine(unittest.TestCase):
         self.held: set[str] = set()
         self.done: list = []
         self.logged: list[tuple[str, str]] = []
-        self.busy = False
+        self.busy = lambda: False       # whether another program is at work now; self.done says how far the repair is
+        self.install_works = True
+        self.options: list[tuple[str, ...]] = []       # apt-get's own options of each install
         self.journal = False
         self.after_fix = lambda: self.dpkg.update({name: ("ii", NEW) for name in SET})
         # dpkg --configure -a: what of the set is unpacked or half-configured is configured; nothing happens for "R".
@@ -65,11 +68,12 @@ class Machine(unittest.TestCase):
                 (unfinished, "is_root", lambda: True),
                 (unfinished, "run_command", self.command),
                 (unfinished, "finish_interrupted_dpkg", self.finish),
-                (unfinished, "repair_dpkg", self.configure),
+                (apt, "repair_dpkg", self.configure),
+                (unfinished, "is_installed", lambda name, version="": self.dpkg.get(name) == ("ii", version)),
                 (unfinished, "install_packages", self.install),
                 (unfinished, "log_info", lambda text: self.logged.append(("info", text))),
                 (unfinished, "log_warn", lambda text: self.logged.append(("warn", text))),
-                (auto_update, "apt_busy", lambda: self.busy),
+                (auto_update, "apt_busy", lambda: self.busy()),
                 (own_apps, "simulate", self.simulate),
                 (own_apps, "ppa_package_names", lambda: set(PPA)),
                 (own_apps, "ppa_candidates", lambda names: {name: self.offered[name] for name in names
@@ -85,6 +89,9 @@ class Machine(unittest.TestCase):
             patcher = mock.patch.object(target, name, value)
             patcher.start()
             self.addCleanup(patcher.stop)
+        environment = mock.patch.dict(os.environ, {apt.CONFIGURED_ENV: ""})
+        environment.start()
+        self.addCleanup(environment.stop)
 
     # --- the faked commands -----------------------------------------------------------------------------------------
 
@@ -129,6 +136,9 @@ class Machine(unittest.TestCase):
         flags = [f"--{name.replace('_', '-')}" for name, value in sorted(options.items())
                  if value is True or name == "options" and value]
         self.done.append(("install", *packages, *flags))
+        self.options.append(options.get("options", ()))
+        if not self.install_works:
+            return False
         if options.get("fix_broken"):
             self.after_fix()
         for spec in packages:
@@ -142,9 +152,14 @@ class Machine(unittest.TestCase):
 
     # --- helpers ----------------------------------------------------------------------------------------------------
 
-    def repair(self, *, downloaded_only: bool = False) -> tuple[bool, dict[str, str]]:
+    def repair(self, *, downloaded_only: bool = False, same_check: bool = False) -> tuple[bool, dict[str, str]]:
+        """The repair at the start of a check; same_check: a later one of the same check."""
+
         self.done.clear()
         self.logged.clear()
+        self.options.clear()
+        if not same_check:
+            os.environ[apt.CONFIGURED_ENV] = ""
         return unfinished.repair(downloaded_only=downloaded_only)
 
     def changes(self) -> list:
@@ -241,11 +256,105 @@ class SetTests(Machine):
                 self.assertEqual([], [step for step in self.done if step[0] == "simulate"])
 
     def test_busy_apt_does_nothing(self) -> None:
+        """Nothing was looked at, so the later calls of the same check look again (True)."""
+
         self.cut("iHR", "caramos-settings-common")
-        self.busy = True
+        self.busy = lambda: True
         self.journal = True
-        self.assertEqual((False, {}), self.repair())
+        self.assertEqual((True, {}), self.repair())
         self.assertEqual([], self.done)
+        self.busy = lambda: False
+        self.assertEqual((True, {}), self.repair(same_check=True))
+        self.assertEqual({name: ("ii", NEW) for name in SET}, {name: self.dpkg[name] for name in SET})
+
+    def test_a_program_that_starts_during_the_look(self) -> None:
+        """Another program's install makes a healthy set look cut: nothing is done, and no package is named, which
+        would let the computer skip its turn in the rollout."""
+
+        self.busy = lambda: ("dpkg-query", "-W") in self.done
+        for name in ("caramos-app-center", "caramos-settings-common"):
+            with self.subTest(name):
+                self.dpkg.update({name: ("ii", NEW) for name in SET})
+                if name in SET:
+                    self.cut("iHR", name)
+                else:
+                    self.dpkg[name] = ("iHR", "1.4.3")
+                self.assertEqual((True, {}), self.repair())
+                self.assertEqual([], self.changes())
+                self.dpkg.pop("caramos-app-center", None)
+
+    def test_a_program_that_starts_after_the_simulation(self) -> None:
+        """What it installs was not simulated: apt-get is not started. When it starts even later, apt-get does not wait
+        for its lock (DPkg::Lock::Timeout=0), or it would work out another transaction than the one looked at."""
+
+        def simulated() -> bool:
+            return any(step[0] == "simulate" for step in self.done)
+
+        self.dpkg.update({name: ("ii", NEW) for name in SET})
+        alone = {"caramos-business": ("iHR", "0.5.0")}
+        self.offered["caramos-business"] = "0.5.0"
+        for case in ("--fix-broken", "--reinstall", "the next release"):
+            with self.subTest(case):
+                self.dpkg.pop("caramos-business", None)
+                self.dpkg.update({name: ("ii", NEW) for name in SET})
+                if case == "--reinstall":
+                    self.dpkg.update(alone)
+                else:
+                    self.cut("iHR", "caramos-settings-common")
+                if case == "the next release":
+                    self.offered.update({name: NEXT for name in SET})
+                    self.fix = Simulation(True, {name: NEXT for name in SET[1:]}, frozenset())
+                self.busy = simulated
+                self.assertEqual((True, {}), self.repair())
+                self.assertTrue(simulated())
+                self.assertEqual(["dpkg --configure -a"], self.changes())
+                self.busy = lambda: False
+                self.offered.update({name: NEW for name in SET})
+        self.dpkg.update({name: ("ii", NEW) for name in SET} | alone)
+        self.repair()
+        self.assertEqual([own_apps.KEEP_UNNEEDED + own_apps.DO_NOT_WAIT], self.options)
+        self.cut("iHR", "caramos-settings-common")
+        self.repair()
+        self.assertEqual(own_apps.KEEP_UNNEEDED + own_apps.DO_NOT_WAIT, self.options[0])
+
+    def test_without_a_list_of_the_ppa_it_looks_again_later(self) -> None:
+        """After a power cut APT may have no list of the PPA until apt-get update: nothing says which packages are
+        CaramOS's. A computer where nothing is unfinished does not need the list."""
+
+        self.cut("iHR", "caramos-settings-common")
+        for answer in (dict(return_value=set()), dict(side_effect=OSError("cannot be read"))):
+            with self.subTest(answer), mock.patch.object(own_apps, "ppa_package_names", **answer):
+                self.assertEqual((True, {}), self.repair())
+                self.assertEqual([], self.changes())
+                self.assertEqual(1, len(self.warnings()), self.logged)
+        self.assertEqual((True, {}), self.repair(same_check=True))
+        self.assertEqual("ii", self.dpkg["caramos-settings-common"][0])
+        with mock.patch.object(own_apps, "ppa_package_names", return_value=set()):
+            self.assertEqual((False, {}), self.repair())
+
+    def test_dpkg_configure_runs_once_in_a_check(self) -> None:
+        """A package of the PPA whose script fails: dpkg --configure -a would also build every driver again."""
+
+        self.dpkg.update({name: ("ii", NEW) for name in SET})
+        self.dpkg["fcitx5"] = ("iF", "5.1.8")
+        self.assertEqual((True, {}), self.repair())
+        self.assertEqual(["dpkg --configure -a"], self.changes())
+        for _later in range(2):
+            self.assertEqual((True, {}), self.repair(same_check=True))
+            self.assertEqual([], self.changes())
+        self.repair()
+        self.assertEqual(["dpkg --configure -a"], self.changes())
+
+    def test_a_failed_install_is_one_line_in_the_log(self) -> None:
+        self.install_works = False
+        self.cut("iHR", "caramos-settings-common")
+        self.assertEqual((True, {}), self.repair())
+        self.assertEqual(["apt-get --fix-broken install failed; CaramOS packages are still broken"], self.warnings())
+        self.dpkg.update({name: ("ii", NEW) for name in SET})
+        self.dpkg["caramos-business"] = ("iHR", "0.5.0")
+        self.offered["caramos-business"] = "0.5.0"
+        self.assertEqual((True, {}), self.repair())
+        self.assertEqual(["caramos-business 0.5.0 was not installed again: apt-get failed"], self.warnings())
 
     def test_the_journal_comes_first(self) -> None:
         self.cut("iHR", "caramos-settings-common")
@@ -355,7 +464,7 @@ class SetTests(Machine):
         with mock.patch.object(release_packages, "load", side_effect=release_packages.ReleasePackagesError("bad")):
             self.assertEqual((True, {}), self.repair())
         with mock.patch.object(unfinished, "states", side_effect=OSError("dpkg-query failed")):
-            self.assertEqual((False, {}), self.repair())
+            self.assertEqual((True, {}), self.repair(), "it could not look: the next call of the check looks again")
 
 
 class ReinstallTests(Machine):
@@ -387,6 +496,32 @@ class ReinstallTests(Machine):
         self.assertEqual(["dpkg --configure -a"], self.changes())
         self.assertEqual(3, len([text for text in self.warnings() if "not repaired now" in text]), self.logged)
 
+    def test_a_removal_that_was_cut_is_not_undone(self) -> None:
+        """dpkg --remove leaves "rH", dpkg --purge and apt purge "pH"; the App Center too."""
+
+        self.dpkg.update({name: ("ii", NEW) for name in SET})
+        self.offered["caramos-business"] = "0.5.0"
+        for abbreviation in ("rH", "rHR", "pH", "pHR"):
+            for name in ("caramos-business", "caramos-app-center"):
+                with self.subTest(name=name, abbreviation=abbreviation):
+                    self.dpkg[name] = (abbreviation, "0.5.0")
+                    self.repair()
+                    self.assertEqual([], [step for step in self.changes() if step[0] in ("install", "App Center")])
+                    self.assertEqual((abbreviation, "0.5.0"), self.dpkg[name])
+                    self.assertEqual([f"CaramOS packages are broken ({name}); not repaired now: it is to be removed"],
+                                     self.warnings())
+                    del self.dpkg[name]
+
+    def test_a_hold_that_only_dpkg_tells(self) -> None:
+        """apt-mark showhold failed: held_packages() is empty."""
+
+        self.dpkg.update({name: ("ii", NEW) for name in SET})
+        self.dpkg["caramos-business"] = ("hHR", "0.5.0")
+        self.offered["caramos-business"] = "0.5.0"
+        self.assertEqual((True, {}), self.repair())
+        self.assertEqual(["dpkg --configure -a"], self.changes())
+        self.assertIn("it is held", self.warnings()[0])
+
     def test_a_half_installed_engine_is_left_to_the_self_update(self) -> None:
         self.dpkg.update({name: ("ii", NEW) for name in SET})
         self.dpkg["caramos-ota"] = ("iHR", OLD)
@@ -407,6 +542,15 @@ class ReinstallTests(Machine):
         self.assertEqual(("ii", "1.5.0"), self.dpkg["caramos-app-center"])
         self.assertEqual("install", self.changes()[2][0])
 
+    def test_an_app_center_that_fails_does_not_stop_the_set(self) -> None:
+        for error in (app_center.AppCenterUpdateError("no network"), FileNotFoundError("gpgv"), ValueError("HTTP")):
+            with self.subTest(error=error), mock.patch.object(app_center, "update_app_center", side_effect=error):
+                self.cut("iHR", "caramos-settings-common")
+                self.dpkg["caramos-app-center"] = ("iHR", "1.4.3")
+                self.assertEqual((True, {}), self.repair())
+                self.assertEqual({name: ("ii", NEW) for name in SET}, {name: self.dpkg[name] for name in SET})
+                self.assertIn(f"The App Center was not repaired: {error}", self.warnings())
+
     def test_only_the_app_center(self) -> None:
         self.dpkg.update({name: ("ii", NEW) for name in SET})
         self.dpkg["caramos-app-center"] = ("iHR", "1.4.3")
@@ -417,8 +561,10 @@ class ReinstallTests(Machine):
 class AppCenterTests(unittest.TestCase):
     """update_app_center(reinstall=True): the signed release, also when it is the recorded version, with dpkg."""
 
-    def run_update(self, installed: str, latest: str) -> tuple[str, list]:
+    def run_update(self, installed: str, latest: str, *, state: str = "iHR", dpkg_works: bool = True,
+                   ) -> tuple[str, list]:
         calls: list = []
+        self.calls = calls
 
         def fetch(url: str, target, _limit: int) -> None:
             target.write_bytes(b"deb" if url.endswith(".deb") else b"x")
@@ -429,9 +575,31 @@ class AppCenterTests(unittest.TestCase):
                 mock.patch.object(app_center, "read_manifest", return_value=release), \
                 mock.patch.object(app_center, "_newer", side_effect=newer_plain), \
                 mock.patch.object(app_center, "install_file",
-                                  side_effect=lambda deb, name, version: calls.append((deb.name, name, version)) or True), \
-                mock.patch.object(app_center, "run_command", side_effect=AssertionError("apt-get")):
+                                  side_effect=lambda deb, name, version: calls.append((deb.name, name, version))
+                                  or dpkg_works), \
+                mock.patch.object(app_center, "package_status", return_value=(state, installed)), \
+                mock.patch.object(app_center, "log_info", side_effect=lambda text: self.lines.append(text)), \
+                mock.patch.object(app_center, "run_command", side_effect=lambda args, **_options: calls.append(args)
+                                  or subprocess.CompletedProcess(args, 0, "", "")):
             return app_center.update_app_center(reinstall=True, fetch=fetch), calls
+
+    def setUp(self) -> None:
+        self.lines: list[str] = []
+
+    def test_a_held_one_stays_at_its_version(self) -> None:
+        """dpkg overrules a hold and takes it away: only the recorded version goes in, and the hold comes back, also
+        when dpkg fails."""
+
+        hold = ["apt-mark", "hold", "caramos-app-center"]
+        file = ("caramos-app-center_1.4.3_all.deb", "caramos-app-center", "1.4.3")
+        self.assertEqual(("updated", [file, hold]), self.run_update("1.4.3", "1.4.3", state="hHR"))
+        with self.assertRaises(app_center.AppCenterUpdateError):
+            self.run_update("1.4.3", "1.4.3", state="hHR", dpkg_works=False)
+        self.assertEqual([file, hold], self.calls)
+        self.lines.clear()
+        self.assertEqual(("held", []), self.run_update("1.4.3", "1.5.0", state="hHR"))
+        self.assertEqual(["The App Center is on hold at 1.4.3 and the latest release is 1.5.0: not installed again"],
+                         self.lines)
 
     def test_the_recorded_version_goes_in_again(self) -> None:
         self.assertEqual(("updated", [("caramos-app-center_1.4.3_all.deb", "caramos-app-center", "1.4.3")]),

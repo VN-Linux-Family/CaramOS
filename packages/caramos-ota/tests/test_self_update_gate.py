@@ -21,7 +21,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from caramos_ota import auto_update, cli, rollout, stats, stopping
+from caramos_ota import apt, auto_update, cli, rollout, stats, stopping
 from caramos_ota.constants import EXIT_APT, EXIT_APT_BUSY
 from fake_landing import FakeLanding
 
@@ -55,6 +55,7 @@ class Computer(unittest.TestCase):
         self.held: set[str] = set()
         self.auto: set[str] = set()            # apt-mark showauto
         self.alone_works = False               # apt.install_alone
+        self.configured = ""
         self.before_install = lambda: None     # what another program does while apt-get waits for dpkg's lock
         for target, name, new in (
                 (rollout, "STATE_FILE", self.state_file),
@@ -70,12 +71,13 @@ class Computer(unittest.TestCase):
                 (cli, "repairable_packages", lambda: self.repairs),
                 (cli, "broken_packages", lambda: self.unfinished),
                 (cli, "finish_interrupted_dpkg", lambda: self.done.append("finish dpkg") or True),
-                (cli, "repair_dpkg", lambda: self.done.append("repair dpkg") or True),
+                (apt, "repair_dpkg", lambda: self.done.append("repair dpkg") or True),
                 (cli, "update_installed_app_center", lambda: self.done.append("App Center")),
                 (cli.auto_update, "apt_busy", lambda: self.apt_busy),
                 (cli.os, "execv", lambda _path, arguments: self.done.append(("restart", arguments)))):
             self.patch(mock.patch.object(target, name, new))
-        self.patch(mock.patch.dict(os.environ, {rollout.URL_ENV: "", rollout.BUCKET_ENV: "50"}))
+        self.patch(mock.patch.dict(os.environ, {rollout.URL_ENV: "", rollout.BUCKET_ENV: "50",
+                                                apt.CONFIGURED_ENV: ""}))
 
     def patch(self, patcher):
         value = patcher.start()
@@ -109,9 +111,11 @@ class Computer(unittest.TestCase):
         return self.patch(mock.patch.object(rollout, "decide", side_effect=list(answers)))
 
     def update(self, **options: bool) -> int | None:
-        """The self-update of one check: the exit code when it ends the check, else None."""
+        """The self-update of one check: the exit code when it ends the check, else None. self.configured: whether
+        dpkg --configure -a has run in this check already."""
 
         self.done.clear()
+        os.environ[apt.CONFIGURED_ENV] = self.configured
         self.out, self.err = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(self.out), contextlib.redirect_stderr(self.err):
             try:
@@ -266,7 +270,7 @@ class WaitTests(Computer):
 
         self.unfinished = ["nvidia-dkms-470"]
         self.decide(WAIT)
-        with mock.patch.object(cli, "repair_dpkg", lambda: os.kill(os.getpid(), signal.SIGTERM)):
+        with mock.patch.object(apt, "repair_dpkg", lambda: os.kill(os.getpid(), signal.SIGTERM)):
             self.assertEqual(stopping.EXIT_STOPPED, self.update())
         self.assertEqual(["finish dpkg", "App Center"], self.done)
         self.assertEqual((RELEASE, "rollout"), rollout.waiting())
@@ -524,6 +528,15 @@ class RepairTests(Computer):
             self.assertIsNone(self.repaired({}))
             self.assertEqual([], self.commands)
             self.assertEqual((RELEASE, "rollout"), rollout.waiting())
+
+    def test_dpkg_configure_that_the_repair_ran_does_not_run_again_while_it_waits(self) -> None:
+        self.unfinished = ["fcitx5"]
+        for ran, expected in (("", 1), ("1", 0)):
+            with self.subTest(ran=ran):
+                self.configured = ran
+                self.decide(WAIT)
+                self.assertIsNone(self.update())
+                self.assertEqual(expected, self.done.count("repair dpkg"))
 
     def test_without_the_repair_the_command_is_the_one_of_1_6(self) -> None:
         self.decide(GO)

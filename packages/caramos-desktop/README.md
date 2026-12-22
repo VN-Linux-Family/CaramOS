@@ -123,6 +123,7 @@ next start. No script runs it: a running Cinnamon crashes under it.
 ```sh
 make -C packages/caramos-desktop lp-build   # HEAD built like Launchpad (no network) + lintian, .deb files in dist/
 make -C packages/caramos-desktop build      # .deb files from this folder (dpkg-buildpackage -us -uc -b)
+make -C packages/caramos-desktop debs       # the .deb files of `make test` into dist/, without the tests
 make -C packages/caramos-desktop test       # .deb files into dist/, then the tests in tests/
 make -C packages/caramos-desktop source     # source package for the PPA (dpkg-buildpackage -S -us -uc -d)
 make -C packages/caramos-desktop upload-test N=1  # HEAD as <v>~test1-0caramos1 to the main PPA (docs/release-process.md)
@@ -191,6 +192,24 @@ the name waits.
 sweeps. `make test` runs seven and two of them. `CARAMOS_SWEEPS=all` runs them all, which takes about half an hour of
 processor time; the workflow `diversion-sweeps.yml` does that when the libraries or their tests change, and fails when
 one is skipped.
+
+`tests/test_apt_repair.py` runs caramos-ota's daily check against the real `apt-get` and dpkg on a computer whose power
+went off in the middle of an install, without root and without network (`tests/apt_root.py`: apt's requests to any host
+but 127.0.0.1 are refused). Which part runs where:
+
+| | Cases |
+|---|---|
+| `make test`, the PR check `desktop-scripts`, on every pull request | seven states: the set cut in `caramos-settings-common` (the PPA then has the next release) and between two packages (the same release); the meta cut, with a repair that fails; `pkexec` new and its library old; caramos-ota on hold, with the set cut; `caramos-business` cut in its first install; no network. And caramos-ota's frozen `Depends` |
+| the workflow `apt-repair.yml`, when caramos-ota's update code, the libraries or these tests change, and by hand (`workflow_dispatch`) before each release | all of them, about 45 states, with `CARAMOS_SWEEPS=all`; it fails when one is skipped |
+
+To run all of them here (about five minutes of processor time):
+
+```sh
+make -C packages/caramos-desktop debs
+cd packages/caramos-desktop/tests
+CARAMOS_SWEEPS=all CARAMOS_DESKTOP_DEBS=../dist CARAMOS_OTA_DEB=$(echo ../dist/ota/*.deb) \
+  python3 -B -m unittest -v test_apt_repair
+```
 
 The tests refuse to run as root (`sudo make test`): dpkg runs the maintainer scripts outside a chroot there, so a path
 without `$DPKG_ROOT` would change the real system. The scripts get a minimal environment (`PATH`, `LANG`, `LC_ALL`,

@@ -286,6 +286,13 @@ class SelfUpdateTests(Faked):
         self.assertIn("Failed to update caramos-ota", self.out.getvalue())
         self.assertEqual(OLD, self.system.packages["caramos-ota"][1])
 
+    def test_a_hold_that_only_dpkg_tells(self) -> None:
+        """apt-mark showhold failed and names nothing."""
+
+        self.system.packages["caramos-ota"] = ("hi", OLD, OTA_DEPENDS)
+        self.assertEqual(EXIT_APT, self.update())
+        self.assertEqual(([], []), (self.system.downloads, self.system.dpkg_installs))
+
     def test_a_failed_download_is_todays_error(self) -> None:
         self.system.download_exit = 100
         self.assertEqual(EXIT_APT, self.update())

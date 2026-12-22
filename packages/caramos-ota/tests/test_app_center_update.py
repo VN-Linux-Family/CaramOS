@@ -111,6 +111,17 @@ class AppCenterUpdateTests(unittest.TestCase):
             self.update()
         self.assertEqual([], self.apt_calls)
 
+    def test_a_reinstall_checks_the_signature_and_the_checksum_too(self) -> None:
+        """reinstall=True (unfinished.py) gives the file to dpkg as root."""
+
+        for change, words in ((dict(sha256="0" * 64), "checksum"), (dict(signer="attacker"), "not signed")):
+            with self.subTest(words), patch.object(app_center, "install_file", return_value=True) as install, \
+                    patch.object(app_center, "package_status", return_value=("iHR", "0.1.0")):
+                self.set_release("0.1.0", **change)
+                with self.assertRaisesRegex(app_center.AppCenterUpdateError, words):
+                    self.update(reinstall=True)
+                install.assert_not_called()
+
     def test_refuses_unexpected_file_names(self) -> None:
         self.manifest = json.dumps({"package": "caramos-app-center", "version": "0.2.0",
                                     "file": "../../evil.deb", "sha256": "0" * 64}).encode()

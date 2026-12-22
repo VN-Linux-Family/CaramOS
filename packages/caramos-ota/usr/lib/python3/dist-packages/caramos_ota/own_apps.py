@@ -81,7 +81,8 @@ APT_WORDS_LENGTH = 1500
 KEEP_UNNEEDED = ("-o", "APT::Get::AutomaticRemove=false")
 # apt-get waits for dpkg's lock (apt.apt_get) and works out its transaction only then. What another program installed
 # meanwhile was not simulated, and without --no-remove it could be removed. So an install that may remove something
-# does not wait: when another program is busy, it fails, and the next check does it.
+# does not wait: when another program is busy, it fails, and the next check does it. Nor does a repair (unfinished.py):
+# --fix-broken names no package, so nothing ties it to what was simulated.
 DO_NOT_WAIT = ("-o", "DPkg::Lock::Timeout=0")
 # ${db:Status-Abbrev} of a package this step may upgrade: installed, unpacked, half-configured (and no "R").
 UPGRADABLE_STATES = frozenset({"ii", "iU", "iF"})
@@ -198,6 +199,8 @@ def installed_engine() -> str:
 
 
 def held_packages() -> set[str]:
+    """What apt-mark says; nothing when it fails, so who would overrule a hold asks dpkg too (package_status: "h")."""
+
     result = run_command(["apt-mark", "showhold"], capture=True, allow_fail=True)
     return set((result.stdout or "").split())
 

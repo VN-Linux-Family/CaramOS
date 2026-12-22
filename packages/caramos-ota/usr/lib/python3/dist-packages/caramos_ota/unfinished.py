@@ -17,8 +17,8 @@ versions counts. It may
 - reinstall the App Center from its signed release (app_center.py), with dpkg alone, which works while apt refuses.
 It never removes a package, never changes caramos-ota or the App Center through apt, never goes above the list, never
 changes anything outside the PPA while a package of someone else is broken too (that repair is not CaramOS's to
-decide), and does nothing while another program installs. No rollout gate is asked up to the listed version: the
-computer had begun with that release, and the old version is no longer on the PPA.
+decide), never undoes a removal, and does nothing while another program installs. No rollout gate is asked up to the
+listed version: the computer had begun with that release, and the old version is no longer on the PPA.
 
 What it may not do is left as it is, with one line in the log. When the next release can repair it (everything the
 simulation asks for is fine once caramos-ota and the PPA's packages may go above the list), the result names those
@@ -36,7 +36,8 @@ import os
 import re
 
 from . import app_center, auto_update, own_apps
-from .apt import english_environment, finish_interrupted_dpkg, install_packages, repair_dpkg, run_command
+from .apt import (configure_once, english_environment, finish_interrupted_dpkg, install_packages, is_installed,
+                  run_command)
 from .logging_utils import log_info, log_warn
 
 ENGINE = "caramos-ota"
@@ -46,6 +47,14 @@ UNFINISHED = frozenset("HUFWt")
 # A line of `apt-get check` (and of apt-get install) about a package with an unmet dependency:
 #     " caramos-desktop-cinnamon : Depends: caramos-settings-cinnamon (= 2) but 1 is installed"
 CHECK_LINE_RE = re.compile(r"^ +(?P<name>[a-z0-9][a-z0-9+.-]*)(?::[a-z0-9-]+)? : ")
+
+# apt's own options of every install here. Without waiting for dpkg's lock: what another program installs meanwhile was
+# not simulated.
+INSTALL_OPTIONS = own_apps.KEEP_UNNEEDED + own_apps.DO_NOT_WAIT
+
+
+class OtherProgram(Exception):
+    """Another program installs software now: what was seen can be the middle of its work."""
 
 
 def is_root() -> bool:
@@ -90,40 +99,57 @@ def dependencies() -> tuple[bool, frozenset[str]]:
 
 
 def repair(*, downloaded_only: bool) -> tuple[bool, dict[str, str]]:
-    """(whether something of CaramOS was broken, what has to go in together with caramos-ota's next version: name →
-    version). downloaded_only: with the package files apt already has, and without the App Center (no network).
-    Never raises."""
+    """(whether to look again later in this check: something of CaramOS was broken, or it could not look, what has to
+    go in together with caramos-ota's next version: name → version). It cannot look while another program installs, or
+    while APT has no readable list of the PPA, which apt-get update fetches later in the same check. downloaded_only:
+    with the package files apt already has, and without the App Center (no network). Never raises."""
 
-    found = [False]
     try:
-        return _repair(downloaded_only, found)
-    except Exception as error:  # noqa: BLE001 - a repair that fails is tried again at the next check
+        return _repair(downloaded_only)
+    except OtherProgram:
+        log_info("CaramOS packages not repaired now: another program is installing software")
+    except Exception as error:  # noqa: BLE001 - a repair that fails is tried again
         log_warn(f"CaramOS packages not repaired: {error or type(error).__name__}")
-        return found[0], {}
+    return True, {}
 
 
-def _repair(downloaded_only: bool, found: list[bool]) -> tuple[bool, dict[str, str]]:
+def _stop_when_busy() -> None:
+    """Asked before the look and again before each step that relies on it. A person's apt that starts in between makes
+    a healthy set look cut."""
+
+    if auto_update.apt_busy():
+        raise OtherProgram
+
+
+def _to_be_removed(abbreviation: str) -> bool:
+    """Someone's removal ("r") or purge ("p") was cut: installing the package again would undo it."""
+
+    return abbreviation[:1] in ("r", "p")
+
+
+def _repair(downloaded_only: bool) -> tuple[bool, dict[str, str]]:
     if not is_root():
         return False, {}
-    if auto_update.apt_busy():
-        # While another program installs, a package can look half-installed.
-        log_info("Not looking for unfinished CaramOS packages: another program is installing software")
-        return False, {}
+    _stop_when_busy()
     finish_interrupted_dpkg()
     seen = states()
     app_center_broken = app_center.PACKAGE in seen and needs_reinstall(seen[app_center.PACKAGE][0])
+    if app_center_broken and _to_be_removed(seen[app_center.PACKAGE][0]):
+        _not_repaired([app_center.PACKAGE], "it is to be removed")
+        app_center_broken = False
     if app_center_broken and not downloaded_only:
-        found[0] = True
-        log_warn("The App Center is half-installed: installing its signed release again")
+        _stop_when_busy()
         try:
             app_center.update_app_center(reinstall=True)
-        except app_center.AppCenterUpdateError as error:
-            log_warn(f"The App Center was not repaired: {error}")
+        except Exception as error:  # noqa: BLE001 - whatever it is, the set is repaired all the same
+            log_warn(f"The App Center was not repaired: {error or type(error).__name__}")
         seen = states()
     whole, named = dependencies()
     if not seen and whole:
         return app_center_broken, {}
     ppa = own_apps.ppa_package_names()
+    if not ppa:
+        raise OSError("APT has no package list of the CaramOS PPA")
 
     def ours(names: set[str] | frozenset[str]) -> set[str]:
         return {name for name in names if name == ENGINE or name in ppa}
@@ -131,10 +157,11 @@ def _repair(downloaded_only: bool, found: list[bool]) -> tuple[bool, dict[str, s
     if not ours(set(seen) | named):
         # Someone else's package (a driver whose module never builds) is not tried again at every check.
         return app_center_broken, {}
-    found[0] = True
-    repair_dpkg()
+    _stop_when_busy()
+    configure_once()
     seen = states()
     whole, named = dependencies()
+    _stop_when_busy()
     broken = sorted(ours(set(seen) | named))
     if not broken:
         log_info("dpkg --configure -a finished the CaramOS packages")
@@ -166,13 +193,17 @@ def _repair_set(broken: list[str], others: list[str], packages: object, engine: 
     outside = sorted(name for name, version in simulation.installs.items() if candidates.get(name) != version)
     if not why and others and outside:
         why = f"it would change {', '.join(outside)} while {', '.join(others)} is broken too"
+    _stop_when_busy()
     if not why:
         log_info("Repairing the CaramOS packages that an interrupted install left broken: "
                  + ", ".join(f"{name} {version}" for name, version in sorted(simulation.installs.items())))
-        install_packages([], fix_broken=True, no_remove=True, downloaded_only=downloaded_only,
-                         options=own_apps.KEEP_UNNEEDED)
+        done = install_packages([], fix_broken=True, no_remove=True, downloaded_only=downloaded_only,
+                                options=INSTALL_OPTIONS)
         whole, _named = dependencies()
-        if not whole:
+        if not done:
+            log_warn("apt-get --fix-broken install failed; CaramOS packages are "
+                     + ("whole again, another package is not" if whole else "still broken"))
+        elif not whole:
             log_warn("apt-get --fix-broken install did not repair every CaramOS package")
         return {}
     _not_repaired(broken, why)
@@ -204,10 +235,10 @@ def _reinstall_each(seen: dict[str, tuple[str, str]], packages: object, engine: 
             continue
         if held is None:
             held = own_apps.held_packages()
-        if name in held:
+        if name in held or abbreviation.startswith("h"):
             _not_repaired([name], "it is held")
             continue
-        if abbreviation.startswith("r"):
+        if _to_be_removed(abbreviation):
             _not_repaired([name], "it is to be removed")
             continue
         if not offered:
@@ -221,9 +252,12 @@ def _reinstall_each(seen: dict[str, tuple[str, str]], packages: object, engine: 
             _not_repaired([name], why)
             continue
         was_auto = own_apps.auto_installed([name])
+        _stop_when_busy()
         log_info(f"Installing {name} {offered} again: dpkg left {recorded} half-installed")
-        install_packages([spec], no_remove=True, reinstall=True, downloaded_only=downloaded_only,
-                         options=own_apps.KEEP_UNNEEDED)
+        done = install_packages([spec], no_remove=True, reinstall=True, downloaded_only=downloaded_only,
+                                options=INSTALL_OPTIONS)
+        if not done and not is_installed(name, offered):
+            log_warn(f"{name} {offered} was not installed again: apt-get failed")
         if was_auto:
             own_apps.mark_auto(sorted(was_auto))
     return result

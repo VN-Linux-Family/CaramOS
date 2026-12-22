@@ -14,6 +14,7 @@ from .apt import (
     apt_update,
     broken_packages,
     candidate_version,
+    configure_once,
     detect_updates,
     downgrade_package,
     finish_interrupted_dpkg,
@@ -122,16 +123,21 @@ def gate(name: str, *args: Any, default: Any, **kwargs: Any) -> Any:
 
 
 # How long the repair of what a power cut left unfinished may take (unfinished.py): a --fix-broken install of a whole
-# set on a slow computer takes minutes. Its module has to load within GATE_SECONDS.
+# set on a slow computer takes minutes. Its module has to load within GATE_SECONDS. Then the check goes on without it,
+# so that a repair that hangs does not keep the self-update away; but not while apt or dpkg is still at work, because
+# systemd kills what is left of the unit when this program ends. The unit's 12 hours are the last limit.
 REPAIR_SECONDS = 3600
+# How often it looks whether apt is still at work, and how long the repair has to end once apt has.
+REPAIR_GRACE_SECONDS = 10
 REPAIR_THREAD = "caramos-ota-repair"
 
 
 def repair_unfinished(*, downloaded_only: bool) -> tuple[bool, dict[str, str]]:
-    """unfinished.repair: (whether something of CaramOS was broken, what goes in with caramos-ota's next version).
-    (False, {}) when that module is broken in any way: it cannot be loaded, it raises or ends the program, it does not
-    load within GATE_SECONDS or does not end within REPAIR_SECONDS. Never raises. A shutdown meanwhile waits until it is
-    done (stopping.py), as for every install."""
+    """unfinished.repair: (whether to look again later in this check, what goes in with caramos-ota's next version).
+    (False, {}) when that module is broken in any way: it cannot be loaded, it raises or ends the program, its answer
+    is not of that form, it does not load within GATE_SECONDS or does not end within REPAIR_SECONDS (while apt or dpkg
+    is at work it is waited for longer). Never raises. A shutdown meanwhile waits until it is done (stopping.py), as
+    for every install."""
 
     said: list[tuple[bool, dict[str, str]]] = []
     broken: list[str] = []
@@ -142,7 +148,11 @@ def repair_unfinished(*, downloaded_only: bool) -> tuple[bool, dict[str, str]]:
             from . import unfinished
 
             loaded.set()
-            said.append(unfinished.repair(downloaded_only=downloaded_only))
+            found, result = unfinished.repair(downloaded_only=downloaded_only)
+            result = dict(result)
+            if not all(isinstance(text, str) for item in result.items() for text in item):
+                raise TypeError("a name or a version is not text")
+            said.append((bool(found), result))
         except BaseException as error:   # noqa: BLE001 - SystemExit too
             broken.append(type(error).__name__)
         finally:
@@ -157,11 +167,16 @@ def repair_unfinished(*, downloaded_only: bool) -> tuple[bool, dict[str, str]]:
             thread.start()
             if loaded.wait(GATE_SECONDS):
                 thread.join(REPAIR_SECONDS)
+                if thread.is_alive() and auto_update.apt_busy():
+                    log_warn("The repair of unfinished packages takes long, and apt or dpkg is still at work: "
+                             "waiting for it")
+                    while thread.is_alive() and auto_update.apt_busy():
+                        thread.join(REPAIR_GRACE_SECONDS)
+                    thread.join(REPAIR_GRACE_SECONDS)
         except RuntimeError as error:   # no thread can be started
             broken.append(type(error).__name__)
     if said:
-        found, result = said[0]
-        return bool(found), dict(result)
+        return said[0]
     log_warn(f"Unfinished packages were not repaired ({broken[0] if broken else 'no end in time'})")
     return False, {}
 
@@ -204,7 +219,7 @@ def self_update_waits(candidate: str, reason: str) -> None:
             if not install_packages(repairs):
                 log_warn(f"Could not repair {', '.join(repairs)}; the next check tries again")
         elif broken_packages():
-            repair_dpkg()
+            configure_once()
         update_installed_app_center()
 
 
@@ -263,8 +278,9 @@ def install_ota(decided: str, *, second_look: bool, together: dict[str, str] | N
     if decided and not second_look and offered not in ("", "(none)", decided):
         return offered
     if candidate not in ("", "(none)"):
-        if "caramos-ota" in held_packages():
-            # A hold is someone's choice (a school lab frozen for its exams), and dpkg would overrule it.
+        if "caramos-ota" in held_packages() or package_status("caramos-ota")[0].startswith("h"):
+            # A hold is someone's choice (a school lab frozen for its exams), and dpkg would overrule it. dpkg's own
+            # state counts too: apt-mark can fail.
             log_info("caramos-ota is on hold: it is not installed with dpkg alone")
         elif install_alone("caramos-ota", candidate):
             broken = ", ".join(broken_packages()) or "?"
@@ -284,8 +300,8 @@ def self_update_ota_if_needed(*, skip_self_update: bool, reexec_args: list[str],
 
     running: only for the second look, when the version that was decided is gone from the PPA: the version this program
     was started from. Another program may have installed the new one meanwhile. repair: the repair at the start of the
-    check found CaramOS packages broken; it runs again here, with the network, and what only the next release repairs
-    goes in with it."""
+    check found CaramOS packages broken, or could not look; it runs again here, with the network, and what only the
+    next release repairs goes in with it."""
 
     if skip_self_update:
         log_info("Skipping OTA self-update because --skip-self-update is set")
@@ -340,7 +356,7 @@ def update_own_apps(*, repair: bool = False) -> None:
     Called after self_update_ota_if_needed, not inside it, so that it runs in the engine the self-update just
     installed: the one before 1.5.4 re-execs into it with --skip-self-update and has no such step, so the first check
     that brings 1.5.4 would otherwise leave the apps for the next day's check. repair: the repair at the start found
-    CaramOS packages broken; it runs again first, where this caramos-ota's list counts."""
+    CaramOS packages broken, or could not look; it runs again first, where this caramos-ota's list counts."""
 
     if repair:
         repair_unfinished(downloaded_only=False)

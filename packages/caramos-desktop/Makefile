@@ -13,12 +13,13 @@ TEST_N_NO_0_TO_4 = $(subst 4,,$(subst 3,,$(subst 2,,$(subst 1,,$(subst 0,,$(TEST
 TEST_N_NON_DIGITS = $(subst 9,,$(subst 8,,$(subst 7,,$(subst 6,,$(subst 5,,$(TEST_N_NO_0_TO_4))))))
 TEST_N_VALID = $(and $(filter 1,$(words $(TEST_N))),$(if $(filter 0%,$(TEST_N)),,y),$(if $(TEST_N_NON_DIGITS),,y))
 
-.PHONY: help lp-build build test source upload-test clean
+.PHONY: help lp-build build debs test source upload-test clean
 
 help:
 	@printf '%s\n' 'caramos-desktop: the CaramOS desktop packages (docs/caramos-1.7-packages/)' '' \
 	  '  make lp-build  Build the committed HEAD like Launchpad (no network), run lintian, .deb files in dist/' \
 	  '  make build     Build the .deb files from this folder (../*.deb)' \
+	  '  make debs      Build the .deb files into dist/ as `make test` does, without the tests' \
 	  '  make test      Build the .deb files into dist/, then run tests/ (fake-root install, DPKG_ROOT lint)' \
 	  '  make source    Build the source package for the PPA (../*.dsc, ../*_source.changes)' \
 	  '  make upload-test N=<n>  Sign HEAD as <v>~test<n>-0caramos1 and upload it to the main PPA (caramos-desktop' \
@@ -46,7 +47,7 @@ build:
 # here (DEB_BUILD_OPTIONS=nocheck): the PR check `ota` runs them.
 OTA_DEB_GIVEN := $(strip $(CARAMOS_OTA_DEB))
 
-test:
+debs:
 	rm -rf dist && mkdir dist
 	tree=$$(mktemp -d) && trap 'rm -rf "$$tree"' EXIT && \
 	  python3 -I '$(TOP)/tools/build/stamp_test_build.py' --repo '$(TOP)' --out "$$tree" --package $(PACKAGE) \
@@ -60,6 +61,8 @@ test:
 	    ota_version=$$(dpkg-parsechangelog -S Version) && \
 	    DEB_BUILD_OPTIONS=nocheck dpkg-buildpackage -us -uc -b && \
 	    mkdir '$(CURDIR)/dist/ota' && mv "../caramos-ota_$${ota_version}_all.deb" '$(CURDIR)/dist/ota/')
+
+test: debs
 	ota_deb='$(OTA_DEB_GIVEN)' && \
 	  if [ -z "$$ota_deb" ]; then ota_deb=$$(printf '%s\n' '$(CURDIR)'/dist/ota/caramos-ota_*_all.deb); fi && \
 	  CARAMOS_DESKTOP_DEBS=dist CARAMOS_OTA_DEB="$$ota_deb" python3 -B -m unittest discover -s tests -v

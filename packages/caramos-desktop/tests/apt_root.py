@@ -10,7 +10,8 @@ not notice dpkg's journal: the tests assert that the code finished it.
 
 Packages makes the packages: the six real .deb files of caramos-desktop ($CARAMOS_DESKTOP_DEBS) and the caramos-ota of
 $CARAMOS_OTA_DEB, taken apart and packed again as releases 1, 2 and 3 (Version and every `(= version)` changed;
-caramos-ota without its maintainer scripts, which take no path through $DPKG_ROOT, and with the list of its release).
+caramos-ota without its maintainer scripts, which take no path through $DPKG_ROOT, without its source of the real PPA,
+and with the list of its release).
 A package whose preinst can kill dpkg is a copy that fakepkg.failpoints made: QA_FAIL_AT=kill in apt-get's environment
 kills dpkg at the end of the preinst of the one such package in the transaction, like a power cut. What they need from
 Ubuntu or Mint is empty packages, among them caramos-ota's pkexec, tied to its library by (= version) as Ubuntu does.
@@ -19,7 +20,11 @@ own_apps.ppa_package_names finds its lists; Repo serves it as file:, or over HTT
 
 Engine runs caramos-ota's own code (this branch's, not the one in the root) in this process, with its paths pointed into
 the root, and Engine.check runs `caramos-ota --check` (cli.main) as the timer does, the restart after the self-update
-included. Nothing reaches the network or the host's apt and dpkg.
+included.
+
+Nothing reaches the network or the host's apt and dpkg. The real caramos-ota ships the source of the real PPA; the one
+packed here does not. Should another source come in, apt's requests to any host but 127.0.0.1 go to a proxy where
+nothing answers, `apt-get update` fails here on any source that fails, and assert_only_its_sources names it.
 """
 
 from __future__ import annotations
@@ -72,6 +77,10 @@ BUSINESS = "caramos-business"
 # caramos-ota's dependency that Ubuntu ties to its library with (= version), and updates often.
 PKEXEC, POLKIT = "pkexec", "libpolkit-agent-1-0"
 UBUNTU_VERSION = "99"
+# The file of caramos-ota that names the real PPA (its debian/install).
+PPA_SOURCE = "etc/apt/sources.list.d/caramos-ppa.sources"
+# A proxy that refuses every connection (the discard port), for everything that is not on 127.0.0.1.
+NOWHERE = "http://127.0.0.1:9/"
 LINUX_MINT_INFO = 'RELEASE=22.3\nCODENAME=zena\nEDITION="Cinnamon"\nDESCRIPTION="Linux Mint 22.3 Zena"\n'
 
 
@@ -132,6 +141,12 @@ class Packages:
         if name == OTA:
             for script in ("preinst", "postinst", "prerm", "postrm", "triggers"):
                 (tree / "DEBIAN" / script).unlink(missing_ok=True)
+            # Both raise when caramos-ota names the PPA in another way: then this has to follow.
+            (tree / PPA_SOURCE).unlink()
+            conffiles = tree / "DEBIAN/conffiles"
+            lines = conffiles.read_text(encoding="utf-8").splitlines()
+            lines.remove(f"/{PPA_SOURCE}")
+            conffiles.write_text("".join(f"{line}\n" for line in lines), encoding="utf-8")
             listing = tree / "usr/lib/python3/dist-packages/caramos_ota/ppa_packages.json"
             listing.write_text(self.ppa_list(release), encoding="utf-8")
             self._sums(tree)
@@ -313,6 +328,11 @@ APT::Architecture "amd64";
 APT::Architectures {{ "amd64"; }};
 APT::Install-Recommends "0";
 Acquire::Languages "none";
+Acquire::http::Proxy "{nowhere}";
+Acquire::https::Proxy "{nowhere}";
+Acquire::ftp::Proxy "{nowhere}";
+Acquire::http::Proxy::127.0.0.1 "DIRECT";
+Acquire::Retries "0";
 """
 
 
@@ -322,6 +342,7 @@ class AptRoot:
     def __init__(self, base: Path) -> None:
         self.base = base
         self.bin = base.parent / f"{base.name}-bin"
+        self.uris: list[str] = []
         for folder in ("var/lib/dpkg/info", "var/lib/dpkg/updates", "var/lib/dpkg/triggers", "var/lib/apt/lists/partial",
                        "var/cache/apt/archives/partial", "var/log/apt", "etc/apt/apt.conf.d", "etc/apt/preferences.d",
                        "etc/apt/sources.list.d", "etc/linuxmint", "tmp", "home"):
@@ -337,24 +358,35 @@ class AptRoot:
             path = self.bin / name
             path.write_text(text.format(root=self.base), encoding="utf-8")
             path.chmod(0o755)
-        (self.base / "etc/apt/test.conf").write_text(APT_CONF.format(root=self.base, bin=self.bin), encoding="utf-8")
+        (self.base / "etc/apt/test.conf").write_text(APT_CONF.format(root=self.base, bin=self.bin, nowhere=NOWHERE),
+                                                      encoding="utf-8")
 
     def copy(self, base: Path) -> AptRoot:
         shutil.copytree(self.base, base, symlinks=True)
         root = AptRoot.__new__(AptRoot)
-        root.base, root.bin = base, base.parent / f"{base.name}-bin"
+        root.base, root.bin, root.uris = base, base.parent / f"{base.name}-bin", self.uris
         root._commands()
         return root
 
     def sources(self, *repos: Repo) -> None:
         (self.base / "etc/apt/sources.list").write_text(
             "".join(f"deb [trusted=yes] {repo.uri} noble main\n" for repo in repos), encoding="utf-8")
+        self.uris = sorted(repo.uri for repo in repos)
+
+    def assert_only_its_sources(self) -> None:
+        """apt here knows the repositories of sources() and no other."""
+
+        listed = self.command("apt-get", "indextargets", "--format", "$(REPO_URI)").stdout.split()
+        found = sorted({uri.rstrip("/") for uri in listed})
+        if found != self.uris:
+            raise AssertionError(f"apt in {self.base} asks {found}, not only the repositories of the test, {self.uris}")
 
     @property
     def environment(self) -> dict[str, str]:
         return {"PATH": f"{self.bin}:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
                 "APT_CONFIG": str(self.base / "etc/apt/test.conf"), "LC_ALL": "C.UTF-8", "LANG": "C.UTF-8",
                 "HOME": str(self.base / "home"), "TMPDIR": str(self.base / "tmp"),
+                "http_proxy": NOWHERE, "https_proxy": NOWHERE, "no_proxy": "127.0.0.1",
                 "DEBIAN_FRONTEND": "noninteractive"}
 
     def command(self, *args: str, check: bool = True, **more: str) -> subprocess.CompletedProcess[str]:
@@ -365,6 +397,11 @@ class AptRoot:
         return result
 
     def apt_get(self, *args: str, check: bool = True, **more: str) -> subprocess.CompletedProcess[str]:
+        """apt-get as caramos-ota calls it. An `update` in which a source fails is an error here; apt itself only
+        warns about one that it cannot reach."""
+
+        if args[0] == "update":
+            args = ("-o", "APT::Update::Error-Mode=any", *args)
         return self.command("apt-get", "-y", "-o", "Dpkg::Options::=--force-confdef", "-o",
                             "Dpkg::Options::=--force-confold", *args, check=check, **more)
 

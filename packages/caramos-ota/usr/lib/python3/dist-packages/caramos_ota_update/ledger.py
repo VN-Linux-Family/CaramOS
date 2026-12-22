@@ -188,16 +188,18 @@ def mark_applied(
     ledger: dict[str, Any],
     descriptor: MigrationDescriptor,
     *,
+    source: str | None = None,
     path: Path | None = None,
 ) -> None:
-    """Record one migration only after successful execution."""
+    """Record one migration, only after it ran, or when this computer does not need it. source: what the record names
+    instead of the migration's manifest (seed.SEED_SOURCE, when a package has the change)."""
 
     if descriptor.migration_id in applied_ids(ledger):
         return
     record = {
         "id": descriptor.migration_id,
         "applied_at": now_iso(),
-        "source": descriptor.source,
+        "source": descriptor.source if source is None else source,
     }
     if descriptor.release is not None:
         record["release"] = descriptor.release

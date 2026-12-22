@@ -32,6 +32,7 @@ Ví dụ:
 {
   "schema": 2,
   "unattended": "anytime",
+  "superseded_by_package": "caramos-settings-common",
   "codename": "noble",
   "severity": "normal",
   "size": "Thiết lập desktop",
@@ -65,6 +66,9 @@ Quy tắc:
   lần nâng Veyon của Phòng máy (`["libveyon-core"]`). Máy không có gói nào trong đó không coi nó là bản cập nhật, và
   Trung tâm cập nhật không liệt kê tên, ghi chú hay dung lượng của nó. Runner vẫn chạy nó cùng bản cập nhật kế tiếp,
   nên `migration.py` phải tự kiểm tra và không làm gì khi thiếu gói.
+- `superseded_by_package` (tên một gói của `caramos-desktop`, hoặc `null`): gói nào đã làm cùng thay đổi này, để máy
+  chạy bằng gói không chạy migration nữa. Migration mới phải có trường này; cách chọn nằm ở mục
+  [Hệ thống dựng từ gói](#hệ-thống-dựng-từ-gói-systems-built-from-packages).
 - Không thêm `release`, `version`, `from_version`, `to_version` vào manifest schema 2.
 - Không thêm command, shell script inline, URL tải `.deb`, hoặc package list điều khiển runtime vào manifest.
 - Manifest chỉ phục vụ UI/log/check metadata.
@@ -199,7 +203,9 @@ Sau đó:
   migration viết sau một bước có thể chờ không được coi là bước đó đã chạy.
 - Phiên bản CaramOS của máy chưa tăng, cho tới khi không còn bước nào chờ.
 - Một bước có thể chờ nhiều tuần, mà `state.json` chỉ giữ 20 lần chạy gần nhất. Vì vậy các lần chạy liền nhau cùng chờ
-  một kế hoạch chỉ giữ lại lần mới nhất, với `waiting_since` là lúc bắt đầu chờ.
+  một kế hoạch chỉ giữ lại lần mới nhất, với `waiting_since` là lúc đầu tiên thấy kế hoạch đó phải chờ. Có thể bước đó
+  đã chờ từ trước: lần đầu gặp nó thường còn các bước khác để chạy, nên kế hoạch lúc ấy khác, và lần chạy ấy vẫn nằm
+  ngay trước trong `state.json`.
 - Runner in `Waiting: <ID>: <mã>` cho từng bước chờ và thoát với mã 11 (`EXIT_PENDING`). Nếu một migration sau đó lỗi,
   hoặc hết giờ của lần cập nhật lúc khởi động, thì kết quả là lỗi hoặc hết giờ, không phải chờ.
 - Tự động cập nhật ghi lần thử là `skipped` kèm mã của bước chờ đầu tiên. Nó không tính là lỗi, không có thông báo, và
@@ -214,7 +220,8 @@ Runner dùng ledger để biết timestamp migration nào đã chạy thành cô
 
 Quy tắc:
 
-- Migration chỉ được ghi vào ledger sau khi chạy thành công.
+- Migration chỉ được ghi vào ledger sau khi chạy thành công, hoặc khi máy này không cần chạy nó (`desktops`,
+  `superseded_by_package`).
 - Nếu migration fail hoặc báo chờ, ID không được ghi vào ledger.
 - Lần chạy sau chạy mọi timestamp chưa có trong ledger, kể cả bước đã báo chờ nằm trước những bước đã xong.
 - Thứ tự chạy là lexical theo ID timestamp, không theo product version.
@@ -260,8 +267,25 @@ Lệnh này (`caramos_ota_update/seed.py`):
 - Không ghi gì khác: không log dưới `/var/log/caramos-ota`, không `__pycache__` (`python3 -IB`), không gọi apt. Kết
   quả in ra terminal của lần chạy dpkg (dưới apt thì vào `/var/log/apt/term.log`).
 
-Migration thêm vào sau khi seed (ví dụ merge từ `main`) vẫn chạy trên máy đã seed, cho tới khi runner biết bỏ qua
-migration "superseded by package" (design 4.5, cần có trong caramos-ota 1.7.0).
+Migration ra sau lúc seed thì có chạy hay không là do trường `superseded_by_package` trong manifest của nó (design
+4.5). Máy chạy bằng gói gồm máy có ledger đã seed và máy 1.x đã bàn giao xong (`seed.runs_on_packages`):
+
+- Tên gói, ví dụ `"caramos-settings-cinnamon"`: gói đó có cùng thay đổi. Máy chạy bằng gói không chạy migration này.
+  Runner ghi nó vào ledger với `"source": "superseded-by-package"`, kể cả khi đã hết giờ của lần cập nhật lúc khởi
+  động, và ghi nhật ký `Skipping migration <ID>: <gói> does it`. Ở đó nó không phải là bản cập nhật: Trung tâm cập nhật
+  không liệt kê nó, Tự động cập nhật không chờ mọi người đăng xuất vì nó. Migration và thay đổi trong gói đi cùng một
+  PR.
+- `null`: máy nào cũng phải chạy, vì không gói nào làm thay được, như bước bàn giao hoặc một lần sửa lỗi mà gói không
+  sửa được. Nó chạy trên mọi máy đang có vào lúc nó ra. Máy cài mới hay chuyển đổi sau đó thì seed ghi nó là đã xong,
+  như mọi migration khác: hệ thống mới không có gì phải sửa.
+
+Máy 1.x chưa bàn giao chạy cả hai loại như trước, kể cả khi bước bàn giao đang chờ. Runner xét lại trước từng
+migration, nên khi bàn giao vừa xong thì những migration có tên gói đứng sau nó, trong cùng lần cập nhật, cũng được bỏ
+qua.
+
+Migration nào mới hơn `SEEDED_UP_TO` trong `tests/test_superseded.py` mà thiếu trường này thì test báo lỗi. Migration cũ
+hơn không cần: chúng đã nằm trong seed của 1.7.0. Trước khi phát hành 1.7.0, PR merge `main` nâng `SEEDED_UP_TO` lên
+migration mới nhất của `main`. Từ 1.7.0 trở đi thì không đổi nó nữa.
 
 ## Build và validate
 
@@ -290,6 +314,8 @@ Không hardcode target release vào manifest, docs test local, hoặc script val
 - [ ] Manifest không có `release`, `version`, `from_version`, `to_version`.
 - [ ] Manifest có `unattended`; với `"anytime"`, mọi bước làm thay đổi màn hình đang mở đều bỏ qua khi
       `context.unattended` là `True`.
+- [ ] Manifest có `superseded_by_package`: tên gói `caramos-desktop` có cùng thay đổi, thêm trong cùng PR, hoặc `null`
+      khi máy nào cũng phải chạy migration này.
 - [ ] Không thêm cơ chế chọn migration theo product version.
 - [ ] Migration idempotent hoặc có guard rõ.
 - [ ] Migration chỉ báo chờ (`MigrationPending`) khi chưa đổi gì hoặc chạy lại vẫn an toàn, và không báo chờ cho lỗi thật.

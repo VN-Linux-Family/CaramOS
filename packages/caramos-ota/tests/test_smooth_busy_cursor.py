@@ -7,6 +7,7 @@ import importlib
 import importlib.util
 import json
 import math
+import re
 import subprocess
 import sys
 import tempfile
@@ -87,11 +88,23 @@ def xcursor_images(path: Path) -> list[tuple[int, int, int, int, int, int, bytes
     return images
 
 
+def inherited(theme: Path) -> list[str]:
+    """The themes of the Inherits line, in libXcursor's order (it splits at "," and at ";")."""
+
+    for line in (theme / "index.theme").read_text(encoding="utf-8").splitlines():
+        if line.startswith("Inherits="):
+            return [name.strip() for name in re.split("[,;]", line.removeprefix("Inherits=")) if name.strip()]
+    return []
+
+
 class ThemeTests(unittest.TestCase):
     def test_it_inherits_every_other_cursor_from_bibata(self) -> None:
+        # From 1.7.0 the drawings are caramos-artwork's ...-base. Without that package (every machine that gets this
+        # file through an update before 1.7.0's packages), libXcursor goes on to the second name, the one of today.
         text = (THEME / "index.theme").read_text(encoding="utf-8")
         self.assertIn("[Icon Theme]\n", text)
-        self.assertIn("Inherits=Bibata-Modern-Classic\n", text)
+        self.assertIn("Inherits=Bibata-Modern-Classic-CaramOS-base,Bibata-Modern-Classic\n", text)
+        self.assertEqual(["Bibata-Modern-Classic-CaramOS-base", "Bibata-Modern-Classic"], inherited(THEME))
         self.assertEqual({"wait", "left_ptr_watch", "watch", "progress", "half-busy",
                           "00000000000000020006000e7e9ffc3f", "08e8e1c95fe2fc01f976f1e063a24ccd",
                           "3ecb610c1bf2410f44200f48c40d3599"},
@@ -156,6 +169,21 @@ class ThemeTests(unittest.TestCase):
         readme = (THEME / "README.md").read_text(encoding="utf-8")
         self.assertIn("Abdulkaiz Khatri", readme)
         self.assertIn("GNU General Public License v3.0", readme)
+
+    @unittest.skipUnless((REPO / "packages/caramos-artwork").is_dir() and (REPO / "packages/caramos-desktop").is_dir(),
+                         "the source package has no packages/caramos-artwork or packages/caramos-desktop")
+    def test_the_drawings_come_from_caramos_artwork(self) -> None:
+        # The first theme it inherits is one caramos-artwork ships, and caramos-branding brings that package along, at a
+        # version that exists.
+        first = inherited(THEME)[0]
+        shipped = REPO / "packages/caramos-artwork/files/usr/share/icons" / first
+        self.assertIn(f"Name={first}\n", (shipped / "index.theme").read_text(encoding="utf-8"))
+        depends = (REPO / "packages/caramos-desktop/debian/caramos-branding.d/50-artwork.depends").read_text(encoding="utf-8")
+        relations = [line.strip() for line in depends.splitlines() if line.strip() and not line.startswith("#")]
+        self.assertEqual(["caramos-artwork (>= 0.1)"], relations)
+        changelog = (REPO / "packages/caramos-artwork/debian/changelog").read_text(encoding="utf-8")
+        version = re.match(r"caramos-artwork \(([^)]+)\) ", changelog)[1]
+        self.assertEqual(0, subprocess.run(["dpkg", "--compare-versions", version, "ge", "0.1"]).returncode, version)
 
     def test_caramos_styles_and_dark_theme_name_it(self) -> None:
         styles = json.loads((ROOT / "usr/share/cinnamon/styles.d/30_caramos.styles").read_text(encoding="utf-8"))

@@ -806,6 +806,8 @@ Mọi test HO chạy qua đường OTA tự động trên VM, trừ khi ghi khá
     - file nguồn `caramos-ppa.sources` và keyring PPA thuộc caramos-ota, nguồn và khóa Lotus thuộc `caramos-settings-common` (`dpkg -S`), `caramos-convert` đã bị gỡ hẳn (purge);
     - bấm "Để sau" hoặc đóng cửa sổ: máy không đổi gì ngoài file của chính gói (23/12/2026);
     - trang kết quả với nút "Khởi động lại" vẫn còn sau khi unit chuyển máy đã kết thúc; bấm "Để lát nữa", đăng xuất rồi đăng nhập lại thì chưa tài khoản nào bị đổi, khởi động lại xong mới đổi (23/12/2026);
+    - bấm "Khởi động lại" ngay lúc nút vừa hiện, bằng tài khoản không có quyền quản trị: máy khởi động lại, không hỏi mật khẩu (23/12/2026);
+    - máy đã bật hơn 20 phút trước khi chuyển: trong lúc chuyển, lần cập nhật hệ thống chạy nền của caramos-ota không cài gì, log ghi nó chờ (23/12/2026);
     - rút mạng lúc đang tải: máy vẫn là Mint như cũ, mở lại gói thì tải tiếp và xong. Rút mạng sau khi đã tải đủ: vẫn cài xong.
 - **TC-CONV-14** (P0 · VM · GĐ3) App ghim và nút mở app sau khi chuyển, rồi trả lại.
   - Môi trường: QA-M223-C (đã ghim thêm app trên thanh tác vụ) và QA-M223-X (đã thêm nút mở app trên panel, đổi mục yêu thích của Whisker).
@@ -945,7 +947,7 @@ Chạy trên máy cài từ ISO mới (GĐ2), trên máy 1.x đã lên caramos-o
 | M1 | PKG-05, PKG-08, REL-01..05 |
 | M2 | HO-01, HO-15, HO-16, HO-18, HO-20, HO-21, HO-23..26, HO-28, HO-29, DEF-03, DEF-04, ID-05, MS-15, RUN-13, OTA-01..03, OTA-11, REG-01..17, BOOT-01..03, BOOT-05 |
 | M3 | HO-02, HO-04..14, HO-19, HO-22, HO-27, OTA-04..07, OTA-10..12, MS-04..06, MS-20, MS-21, RUN-15, PKG-04, PKG-13 |
-| M4 | CONV-01..09, CONV-11..16, RUN-11, RUN-12, MS-11, MS-22, ID-04, OTA-09, BOOT-04 |
+| M4 | CONV-01..09, CONV-11..17, RUN-11, RUN-12, MS-11, MS-22, ID-04, OTA-09, BOOT-04 |
 | M5 | ISO-01..09, PKG-07, PKG-14, HO-03, HO-20 (phần 1.6.x trong gói), ID-01..03, ID-06, DEF-01, DEF-02, DEF-05..10 |
 | A1 | OTA-01, OTA-02, HO-17, HO-21 |
 | A2 | RUN-01..09, RUN-14, HO-15, HO-16, APP-03 |

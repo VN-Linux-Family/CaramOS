@@ -316,7 +316,7 @@ Nếu cần rollback thật, mỗi migration phải có `rollback(context)` riê
 - Migration phải log rõ từng action.
 - Migration phải tránh duplicate config khi chạy lại.
 - Package install phải đi qua APT/PPA.
-- Ledger chỉ ghi sau khi migration thành công.
+- Ledger chỉ ghi sau khi migration thành công, hoặc khi máy này không cần chạy nó (`desktops`, `superseded_by_package`).
 
 ---
 
@@ -326,6 +326,7 @@ Nếu cần rollback thật, mỗi migration phải có `rollback(context)` riê
 - [ ] Migration mới có timestamp ID lexical.
 - [ ] Manifest schema 2 không có `release`, `version`, `from_version`, `to_version`.
 - [ ] Manifest có `unattended`: `anytime` hoặc `nobody-logged-in` (xem `MIGRATIONS.md`).
+- [ ] Manifest có `superseded_by_package`: tên gói `caramos-desktop` có cùng thay đổi, hoặc `null` (xem `MIGRATIONS.md`).
 - [ ] Không thêm cơ chế chọn migration theo product version.
 - [ ] Legacy `v1_0_2..v1_0_12` không bị sửa nếu không có migration-fix bắt buộc.
 - [ ] Migration có dry-run hoặc context hỗ trợ dry-run.

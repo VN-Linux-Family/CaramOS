@@ -385,14 +385,15 @@ The command knows the handover release by the constant `HANDOVER_RELEASE` in the
 handover step always checks that release's row, also inside a later hotfix that has no row (design 4.1.3, 4.5;
 TC-HO-30; review round 5).
 
-**Open point for the 4a plan: "superseded by package" in caramos-ota 1.7.0** (phase 2 plan review, round 1). Design 4.5
+**"Superseded by package" in caramos-ota 1.7.0** (phase 2 plan review, round 1). Design 4.5
 says migrations written until the handover is at 100% are marked "superseded by package" and never run on
 package-built machines, "from 1.7.0 on"; section 6 lists the marking under phase 4b. 1.7.0 ships package-built
 machines (new ISO, conversions), so a caramos-ota hotfix between 1.7.0 and 1.7.0.n that carries a 1.x migration would
-run it there unless the runner of caramos-ota 1.7.0 already honours the marking. Settle it in the 4a plan (likely:
-the runner skips a migration marked "superseded by package" on a seeded system, from 1.7.0). Until then, seeded test
-systems of phase 2 run migrations merged from `main` after their seed; 2e's OTA-05 run reads its diff with that in
-mind.
+run it there unless the runner of caramos-ota 1.7.0 already honours the marking.
+**Settled 22/12/2026** (4a plan, Task 10): it does. On a machine that runs on packages (`seed.runs_on_packages`), the
+runner records a migration whose manifest names a package in `superseded_by_package` and does not run it
+(`packages/caramos-ota/MIGRATIONS.md`). Migrations merged from `main` before 1.7.0 do not have the field, so a test
+system of phase 2 still runs those that came after its seed; 2e's OTA-05 run reads its diff with that in mind.
 The runner is not the only reader of the seeded records (final review of 2a, I1): caramos-ota's Cinnamon trigger,
 `cinnamon_patches`, counted every `superseded-by-package` record as applied and made its seven changes to Mint's files
 again. **Settled 22/12/2026** (design 4.4; 4a plan, Task 11, PR #311): it does not look at the `source` of a record. It

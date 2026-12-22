@@ -355,10 +355,14 @@ class PatchFilesTest(unittest.TestCase):
         _change_line(self.roots["mintreport"], app, "            .logo-box {\n")
         self.assertEqual(self.check(), [])  # a -U0 patch: a changed neighbour does not stop it
         text = (self.roots["mintreport"] / app).read_text(encoding="utf-8")
-        (self.roots["mintreport"] / app).write_text(text.replace("#86be43", "#86be44"), encoding="utf-8")
-        # Its two files are one group, as for every name.
         ui = "usr/share/linuxmint/mintreport/mintreport.ui"
-        self.assertEqual(self.check(), [f"mintreport-look: {app}", f"mintreport-look: {ui}"])
+        # The background of the logo, and the name beside CaramOS's version.
+        for old, new in (("#86be43", "#86be44"), ('distribution = "Linux Mint"', 'distribution = "Mint"')):
+            with self.subTest(old):
+                self.assertEqual(text.count(old), 1)
+                (self.roots["mintreport"] / app).write_text(text.replace(old, new), encoding="utf-8")
+                # Its two files are one group, as for every name.
+                self.assertEqual(self.check(), [f"mintreport-look: {app}", f"mintreport-look: {ui}"])
 
     def test_symlinked_file_or_parent_is_refused(self) -> None:
         # A path that goes through a symlink of the package may lead out of it: it is never read.

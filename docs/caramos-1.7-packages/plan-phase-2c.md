@@ -797,7 +797,7 @@ It prints no `path:` line and three empty lists, whatever the length of `takeove
 What differs on the new ISO from an ISO built from `main` the old way (TC-ISO-04). **Bold** lines can be seen by a person and go to the owner with 2e's list; the others are for `golden-allow-2c.txt`.
 
 1. **CaramOS's logo stays CaramOS's.** Today `mint-adjust.py` puts Mint's logo over CaramOS's `start-here` icon at the first boot of every machine; now the CaramOS logo stays, in every icon theme.
-2. **Mint's own tools say "Linux Mint" again** in Driver Manager, Software Sources, Update Manager and System Reports, and **"Màn hình chào mừng" is no longer in the menu.**
+2. **Mint's own tools say "Linux Mint" again** in Driver Manager, Software Sources and Update Manager (System Reports says "CaramOS 1.7.0" in its operating system line, 2d's Task 4), and **"Màn hình chào mừng" is no longer in the menu.**
 3. **`neofetch` shows no CaramOS logo any more.** `fastfetch` does.
 4. **The lists of themes:** no `CaramOS-Light`, no icon set `Cinnamon-Delight-Icons`; the list of pointers has one more name, `Bibata-Modern-Classic-CaramOS-base`, and `Bibata-Modern-Classic` is Mint's drawing.
 5. **Startup Applications** no longer lists a switched-off Flameshot (with 2d). A Flameshot that stays open after a copy uses about 2 MiB more.

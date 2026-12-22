@@ -12,7 +12,7 @@
 /usr/share/cinnamon/js/ui/panel.js	cinnamon-common	6.6.4+zena	919959ce53f020d868309ccd08110c56	taskbar-room	2c2d49ddf5ee5e1409f04ed5016782a288b9bd68f5b460cc73438f064342bbbd
 /usr/share/nemo/actions/change-background.nemo_action	nemo-data	6.6.3+zena	ace58b3570a85bce472537fb41a1a860	nemo-menu-spaces	92e949c6790e054b5489f8a6f5363bbd25a63046e48040a8166a0817e9212b2e
 /usr/share/linuxmint/mintreport/mintreport.ui	mintreport	1.6.0	79274dc80f9cfc6dd396a47a75822ce2	mintreport-look	0fd2dfac51926480012caf9cd05e38d3d2aab01ff580be33945b5cf63ce564a3
-/usr/lib/linuxmint/mintreport/app.py	mintreport	1.6.0	54b60e1107ef1b611d69fdf016dae60d	mintreport-look	c4dc2106aa4038dec6f25fb1c110eae3d7e264d086ff3a280ed4df913daedea6
+/usr/lib/linuxmint/mintreport/app.py	mintreport	1.6.0	54b60e1107ef1b611d69fdf016dae60d	mintreport-look	95e8881b5b9808c688a2907d72f8aeea8694aec9794e1231c20d984127caece1
 /usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/settings-schema.json	cinnamon-common	6.6.4+zena	3df0dfb46c743f29a6405292b645807a	-	-
 /usr/share/cinnamon/applets/sound@cinnamon.org/settings-schema.json	cinnamon-common	6.6.4+zena	ceea7709f6c96376c9f83b9b8ddce0b5	-	-
 /usr/share/cinnamon-background-properties/linuxmint.xml	mint-artwork	1.9.3	bff26f2e0981af54adaa4050f38cb153	-	-

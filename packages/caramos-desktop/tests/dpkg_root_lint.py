@@ -55,6 +55,7 @@ TARGET_PATH_FUNCTIONS = (
     "caramos_replace",
     "caramos_diversions_keep",
     "caramos_undivert_all",
+    "caramos_patches_release",
 )
 TOOL_RE = re.compile(
     r"(?<![\w./-])(?:%s)(?![\w.-])" % "|".join(map(re.escape, (*DPKG_TOOLS, *TARGET_PATH_FUNCTIONS)))

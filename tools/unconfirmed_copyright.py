@@ -49,8 +49,8 @@ UNCONFIRMED = "unconfirmed"
 # regard to case). Each one allows sharing what it covers.
 KNOWN_LICENCES = frozenset(name.lower() for name in (
     "Apache-2.0", "BSD-2-clause", "BSD-3-clause", "CC-BY-SA-3.0", "CC-BY-SA-4.0", "CC0-1.0", "CDDL-1.0", "Expat",
-    "GPL-2+", "GPL-2.0+", "GPL-2+~with-OpenSSL-Exception", "GPL-3", "GPL-3+", "LGPL-2.0+", "LGPL-2.1+", "LGPL-3",
-    "MIT", "MIT-CMU", "OFL-1.1", "pnmcolormap", "public-certificates", "public-domain", "PublicDomain",
+    "GPL-2", "GPL-2+", "GPL-2.0+", "GPL-2+~with-OpenSSL-Exception", "GPL-3", "GPL-3+", "LGPL-2.0+", "LGPL-2.1+",
+    "LGPL-3", "MIT", "MIT-CMU", "OFL-1.1", "pnmcolormap", "public-certificates", "public-domain", "PublicDomain",
 ))
 OPERATORS = ("and", "or")
 # A holder cannot be checked against a list as a licence can: these are the words of a careless text, `unconfirmed`

@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE wallpapers SYSTEM "cinnamon-wp-list.dtd">
+<wallpapers>
+  <wallpaper deleted="false">
+    <name>Paper Dawn</name>
+    <filename>/usr/share/backgrounds/caramos/01-paper-dawn-2k.jpg</filename>
+    <options>zoom</options>
+    <pcolor>#000000</pcolor>
+    <scolor>#000000</scolor>
+    <shade_type>solid</shade_type>
+    <artist>CaramOS</artist>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>Indigo Night</name>
+    <filename>/usr/share/backgrounds/caramos/02-indigo-night-2k.jpg</filename>
+    <options>zoom</options>
+    <pcolor>#000000</pcolor>
+    <scolor>#000000</scolor>
+    <shade_type>solid</shade_type>
+    <artist>CaramOS</artist>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>Sage Mist</name>
+    <filename>/usr/share/backgrounds/caramos/03-sage-mist-2k.jpg</filename>
+    <options>zoom</options>
+    <pcolor>#000000</pcolor>
+    <scolor>#000000</scolor>
+    <shade_type>solid</shade_type>
+    <artist>CaramOS</artist>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>Terracotta Cutout</name>
+    <filename>/usr/share/backgrounds/caramos/04-terracotta-cutout-2k.jpg</filename>
+    <options>zoom</options>
+    <pcolor>#000000</pcolor>
+    <scolor>#000000</scolor>
+    <shade_type>solid</shade_type>
+    <artist>CaramOS</artist>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>Glass Aurora</name>
+    <filename>/usr/share/backgrounds/caramos/05-glass-aurora-2k.jpg</filename>
+    <options>zoom</options>
+    <pcolor>#000000</pcolor>
+    <scolor>#000000</scolor>
+    <shade_type>solid</shade_type>
+    <artist>CaramOS</artist>
+  </wallpaper>
+</wallpapers>

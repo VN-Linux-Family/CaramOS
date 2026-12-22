@@ -1,0 +1,30 @@
+# The login screen's css in lightdm's home is a link that /usr/lib/tmpfiles.d/caramos-greeter.conf makes: debhelper's
+# systemd-tmpfiles call, after this fragment, and every start of the machine. It makes none over a file, so the css
+# that a migration of CaramOS 1.x wrote (these three contents) goes first; any other is a person's and stays.
+# The folders belong to lightdm, who can put a link in the place of each, also between two commands of ours. So this
+# goes into the folder, asks the system where that is, and works on the bare name in it.
+# The checksum has a time limit: a file of some terabytes without content, or a fifo that comes after the checks, would
+# hold dpkg and its lock for ever. The file is an argument: with `< gtk.css` the shell itself opens it, without a limit.
+# A css that cannot be read or cannot go (a full or read-only disk) is a line in the log: the login screen keeps the
+# style it had.
+case "$1" in
+    configure)
+        home=$(caramos_real /var/lib/lightdm)
+        cd -P "$home" 2>/dev/null || exit 0
+        home=$(pwd -P)
+        cd -P ./.config/gtk-3.0 2>/dev/null || exit 0
+        if [ "$(pwd -P)" != "$home/.config/gtk-3.0" ] || [ -L gtk.css ] || [ ! -f gtk.css ]; then
+            exit 0
+        fi
+        sum=$(timeout 10 sha256sum -- gtk.css) ||
+            caramos_log "greeter: could not read /var/lib/lightdm/.config/gtk-3.0/gtk.css within 10 seconds, left as it is"
+        case "${sum%% *}" in
+            7dd80a51fb0afa3e192f1a54be9bd81e8cc44f4b2a14048df58ab84bdd00dafe | \
+            775b85c1285e30002ed77456887a8cdb928e1795cf598c34c67f45e55bf49571 | \
+            0f4b79f2f7a2965da770451af2ede0d8961231af32e4289b40fe3bf4eec6627d)
+                rm -f -- gtk.css ||
+                    caramos_log "greeter: could not remove the old /var/lib/lightdm/.config/gtk-3.0/gtk.css"
+                ;;
+        esac
+        ;;
+esac

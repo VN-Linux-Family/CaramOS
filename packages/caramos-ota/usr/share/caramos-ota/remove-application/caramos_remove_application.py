@@ -15,8 +15,13 @@ unchanged, which shows its own list and asks.
 
 The App Center's own removals do not come here: they plan and check with that same list themselves.
 
+From 1.7.0 on, caramos-settings-common hides some menu entries with files of the same name in the folder each session
+reads first (HIDING_FOLDERS). A person may have pinned such an entry before it was hidden, and "Uninstall" there means
+the program, not the CaramOS package that hides its entry. So for these the entry in /usr/share/applications counts
+(program_entry()), here and for Mint's program.
+
 When the App Center's list cannot be read (an App Center older than 1.0 has none), FALLBACK below still locks
-CaramOS's own packages and the input method. When APT cannot say what the removal takes, only the menu entry's own
+CaramOS's own packages and the input method. DESKTOP_PACKAGES are locked with either list. When APT cannot say what the removal takes, only the menu entry's own
 package is checked.
 """
 
@@ -43,6 +48,18 @@ FALLBACK = frozenset({
     "fcitx5", "fcitx5-config-qt", "fcitx5-data", "fcitx5-frontend-gtk2", "fcitx5-frontend-gtk3",
     "fcitx5-frontend-gtk4", "fcitx5-frontend-qt5", "fcitx5-frontend-qt6", "fcitx5-lotus", "fcitx5-modules",
 })
+# The binary packages of packages/caramos-desktop and packages/caramos-artwork (a test compares them with debian/control).
+DESKTOP_PACKAGES = frozenset({
+    "caramos-artwork", "caramos-branding", "caramos-desktop-cinnamon", "caramos-desktop-xfce",
+    "caramos-settings-cinnamon", "caramos-settings-common", "caramos-settings-xfce",
+})
+APPLICATIONS = "/usr/share/applications"
+# Where CaramOS hides entries of APPLICATIONS: caramos-settings-common in the first three, the migrations of 1.x in the
+# last one, which a computer updated from 1.x may still have.
+HIDING_FOLDERS = ("/usr/share/cinnamon/applications", "/usr/share/cinnamon2d/applications",
+                  "/usr/share/xfce4/applications", "/usr/local/share/applications")
+# A file of caramos-settings-common. A computer of 1.x has none, and "Uninstall" there goes on as it did.
+CARAMOS_DESKTOP = Path("/usr/libexec/caramos/mint-remove-application")
 TYPING_PREFIX = "fcitx5"
 APT_SIM = ("apt-get", "-s", "-q", "-o", "Debug::NoLocking=1")
 SIM_TIMEOUT = 120
@@ -74,7 +91,7 @@ class Locks:
 
 
 def read_locks(path: Path = PROTECTED_FILE) -> Locks:
-    """The App Center's locks; FALLBACK when its list is missing or not as expected."""
+    """The App Center's locks, or FALLBACK when its list is missing or not as expected, and DESKTOP_PACKAGES."""
 
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -84,10 +101,10 @@ def read_locks(path: Path = PROTECTED_FILE) -> Locks:
         if (data.get("schema") != 1 or not isinstance(packages, dict) or not isinstance(patterns, dict)
                 or not isinstance(session, dict) or not all(isinstance(names, list) for names in session.values())):
             raise ValueError("not a schema 1 protected list")
-        return Locks(frozenset(packages) | FALLBACK, tuple(patterns),
+        return Locks(frozenset(packages) | FALLBACK | DESKTOP_PACKAGES, tuple(patterns),
                      frozenset(name for names in session.values() for name in names))
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
-        return Locks(FALLBACK)
+        return Locks(FALLBACK | DESKTOP_PACKAGES)
 
 
 def owner(desktop_file: str, run: Runner = run_command) -> str:
@@ -193,11 +210,25 @@ def desktop_path(argument: str) -> str:
     return f"{argument}.desktop"
 
 
+def program_entry(entry: str) -> str:
+    """The entry in APPLICATIONS that an entry below one of HIDING_FOLDERS hides; "" for any other entry."""
+
+    folder, name = os.path.split(entry)
+    return f"{APPLICATIONS}/{name}" if folder in HIDING_FOLDERS else ""
+
+
 def main(argv: Sequence[str] | None = None, run: Runner = run_command,
          execv: Callable[[str, list[str]], object] = os.execv,
-         refuse: Callable[[Sequence[str]], None] = show_refusal, protected: Path = PROTECTED_FILE) -> int:
+         refuse: Callable[[Sequence[str]], None] = show_refusal, protected: Path = PROTECTED_FILE,
+         caramos_desktop: Path = CARAMOS_DESKTOP) -> int:
     args = list(sys.argv if argv is None else argv)
-    package = owner(desktop_path(args[1]), run) if len(args) > 1 else ""
+    entry = desktop_path(args[1]) if len(args) > 1 else ""
+    program = program_entry(entry) if caramos_desktop.exists() else ""
+    package = owner(program, run) if program else ""
+    if package:
+        args[1] = program  # Mint's program looks for the owner of the file itself
+    elif entry:  # no hidden entry, or its program is not installed
+        package = owner(entry, run)
     if package:
         locked = locked_packages(package, read_locks(protected), run)
         if locked:

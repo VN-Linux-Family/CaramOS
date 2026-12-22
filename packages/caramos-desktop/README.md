@@ -44,6 +44,7 @@ every kind but the script fragments. `debian/rules` runs the tool twice; a wrong
 | Own script code | `<area>.preinst`, `.postinst`, `.prerm`, `.postrm`: plain sh, `$1` and `$2` as dpkg gives them, no `#!` line | Each fragment runs in a subshell of its own, so its variables and an `exit 0` stay inside; a failed command fails the script. It does nothing for an argument it does not know: a package with a patch also gets `triggered`. |
 | A dependency | `<area>.depends`, `<area>.recommends`: one relation per line | Joined into `${caramos:Depends}` and `${caramos:Recommends}`, which every stanza of `debian/control` holds. |
 | A trigger, a lintian override | `<area>.triggers`, `<area>.lintian-overrides` | Added to what debhelper wrote. |
+| A default of a setting with a schema (`gsettings`) | `gschema/<NN>-<name>.override`: `[schema]` or `[schema:DESKTOP]`, then `key=value`; and a row for each key and each desktop where it changes something in `tests/data/effective-defaults/<NN>-<name>.tsv` | `tools/join_schemas.py` joins the fragments into `zz_caramos.gschema.override` of `caramos-settings-common`, which wins over Mint's. A key that two fragments set stops the build. |
 | Vendored files | `debian/copyright.d/<NN>-<area>`: DEP-5 stanzas | Added to the `copyright` file of every binary package. |
 | Say which old files may be deleted | `data/leftovers/<NN>-<area>.txt`: `<target path>`, two spaces, `#` and the reason | [data/leftovers/README](data/leftovers/README). |
 
@@ -109,7 +110,7 @@ calls made from those lines, `# lib/<name>.sh` above the functions of a library.
 | | `configure`, `triggered`, `abort-remove`, `abort-deconfigure`, `abort-upgrade` | `.patches` |
 | | any | the fragments, then debhelper's part |
 | prerm | any | debhelper's part, then the fragments |
-| | `remove` | for each `.patches` name, keeping its files together when one diverted file is damaged; undoing every diversion, the last line first |
+| | `remove` | for each `.patches` name, keeping its files together when one of them has to stay patched; undoing every diversion, the last line first |
 | postrm | any | debhelper's part, then the fragments |
 | | `remove`, `purge`, `abort-install`, `abort-upgrade` | putting an adopted file back that was not replaced |
 | | `remove`, `purge`, `abort-install` | deleting the `.caramos-new` that a kill can leave next to a target of `.originals` or `.line-back`; the diversions once more: dpkg runs no prerm for a package that was never configured |
@@ -178,20 +179,24 @@ happens to a name:
 - **A file is not ours to change**: somebody else diverts it, a person froze it (`chattr +i`), or it is a folder. All
   files of a name are asked for before the first is diverted, so nothing changes, and the `divert:` line above says
   which file it is. If the others were patched before, they go back to their owner and follow its updates. Only next to
-  a patched file that is frozen they stay patched, all of the same old version, until the person takes the lock away.
-- **A diverted file is damaged**, by a power cut (`patch: waiting for <name>, <file> is damaged`): all files of the name
-  keep their content, also when our package is removed, because one that goes back alone could leave the others calling
-  what it no longer has. The owner's next update brings clean files.
+  a patched file that is frozen they stay patched, all of the same old version, also when our package is removed
+  (`patch: <name> stays patched, <path> cannot be changed`). When the person has taken the lock away, or the other
+  diversion is gone, nothing happens by itself: the name is tried again when one of our triggers fires, at the next
+  update of an owner whose files are still diverted, or at our own next version.
+- **A diverted file is damaged**, by a power cut, or somebody deleted it before our package was removed (`patch: waiting
+  for <name>, <file> is damaged`): all files of the name keep their content, also when our package is removed, because
+  one that goes back alone could leave the others calling what it no longer has. The owner's next update brings clean
+  files.
 
 A patched file is ours: what a person changes in it does not last. It is gone, without a log line, when the owner's or
 our next update builds the file again, or when our package is removed. An edit made before our package came is kept, and
 the name waits.
 
 `tests/test_divert.py` and `tests/test_patches.py` kill dpkg before every command of `lib/divert.sh` and
-`lib/patches.sh` that changes a file, and let each of them fail, over installs, updates and removals: 18 and 6 such
-sweeps. `make test` runs seven and two of them. `CARAMOS_SWEEPS=all` runs them all, which takes about half an hour of
-processor time; the workflow `diversion-sweeps.yml` does that when the libraries or their tests change, and fails when
-one is skipped.
+`lib/patches.sh` that changes a file, and let each of them fail, over installs, updates and removals: 18 and 9 such
+sweeps. `make test` runs seven and three of them. `CARAMOS_SWEEPS=all` runs them all, which takes more than half an hour
+of processor time; the workflow `diversion-sweeps.yml` does that when the libraries or their tests change, and fails
+when one is skipped.
 
 `tests/test_apt_repair.py` runs caramos-ota's daily check against the real `apt-get` and dpkg on a computer whose power
 went off in the middle of an install, without root and without network (`tests/apt_root.py`: apt's requests to any host

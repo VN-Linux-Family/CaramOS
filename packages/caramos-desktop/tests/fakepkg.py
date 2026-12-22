@@ -22,7 +22,8 @@ sys.path.insert(0, str(TOOL.parent))
 import maintscripts  # noqa: E402 (tools/ is on no path by itself)
 
 Content = str | bytes | tuple[str] | tuple[str | bytes, int]
-# The commands that QA_KILL_AT counts, apart from dpkg-divert --add and --remove.
+# The commands that QA_KILL_AT counts, apart from dpkg-divert --add and --remove, and deb-systemd-helper (not its
+# questions, which all start with --quiet).
 COUNTED = ("mv", "cp", "rm", "ln", "patch")
 COUNT_FILE = "caramos-qa-count"
 SCRIPTS = maintscripts.SCRIPTS
@@ -33,7 +34,8 @@ COMPOSED = "caramos_event="
 # What failpoints() puts at the start of each script. Nothing here acts unless a variable says so.
 #   caramos_qa_point: the n-th call kills dpkg, the script and the process that would run the command, with every
 #   subshell between them: in a subshell $$ is the script's number, so that killing $$ alone would let it run on.
-#   An alias, because a function of sh cannot be called dpkg-divert; sh replaces it only where a command stands.
+#   An alias, because a function of sh cannot be called dpkg-divert or deb-systemd-helper; sh replaces it only where a
+#   command stands.
 FAILPOINTS = (
     """\
 caramos_qa_point() {
@@ -56,6 +58,11 @@ caramos_qa_divert() {
     command dpkg-divert "$@"
 }
 alias dpkg-divert=caramos_qa_divert
+caramos_qa_systemd() {
+    case "$1" in --quiet) ;; *) caramos_qa_point ;; esac
+    command deb-systemd-helper "$@"
+}
+alias deb-systemd-helper=caramos_qa_systemd
 """.replace("COUNT_FILE", COUNT_FILE)
     + "".join(f'{name}() {{ caramos_qa_point; command {name} "$@"; }}\n' for name in COUNTED)
 )
@@ -177,9 +184,9 @@ def failpoints(deb: Path, folder: Path) -> Path:
 
     FakeRoot.dpkg chooses it: fail_at="preinst" (the last thing the preinst does is to fail), "kill" (it kills dpkg
     instead: a power cut), "unpack" (dpkg stops in the middle of the unpack), "postinst" (it fails before anything else
-    on `configure`), or kill_at=n (dpkg and the script are killed before the n-th mv, cp, rm, ln, patch or
-    dpkg-divert --add or --remove of all its scripts). Without them it behaves like `deb`. No released script has any
-    of this.
+    on `configure`), or kill_at=n (dpkg and the script are killed before the n-th mv, cp, rm, ln, patch,
+    deb-systemd-helper or dpkg-divert --add or --remove of all its scripts). Without them it behaves like `deb`. No released
+    script has any of this.
 
     What kill_at does not do: only dpkg, the script and the processes between it and the command die, so the other side
     of a pipe goes on, and with it its next command; and a command that sh does not run by its bare name is not

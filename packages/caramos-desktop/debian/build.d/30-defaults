@@ -1,0 +1,8 @@
+#!/bin/sh
+# The gschema override of both editions, joined from gschema/, and the folder of the system's dconf keyfiles. On Xfce no
+# package has a keyfile, and without the folder there is no database, which every program that reads settings would
+# report. git keeps no empty folder, so it cannot be in payload/.
+set -e
+common=debian/caramos-settings-common
+python3 -I tools/join_schemas.py gschema "$common/usr/share/glib-2.0/schemas/zz_caramos.gschema.override"
+mkdir -p "$common/etc/dconf/db/local.d"

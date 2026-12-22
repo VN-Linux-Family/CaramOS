@@ -1,0 +1,11 @@
+--- a/usr/lib/linuxmint/mintdrivers/mintdrivers.py
++++ b/usr/lib/linuxmint/mintdrivers/mintdrivers.py
+@@ -608,7 +608,7 @@
+         if self.test_mode:
+             dummy_device = {
+                 'modalias': '',
+-                'vendor': 'Linux Mint', 'model': 'Dummy Test Device',
++                'vendor': 'CaramOS', 'model': 'Dummy Test Device',
+                 'drivers': {
+                     'mint-dev-pkg': {'free': False, 'from_distro': True, 'recommended': True},
+                     'mint-dev-pkg-debconf': {'free': False, 'from_distro': True, 'recommended': False},

@@ -1,0 +1,53 @@
+--- a/usr/lib/linuxmint/mintUpdate/mintUpdate.py
++++ b/usr/lib/linuxmint/mintUpdate/mintUpdate.py
+@@ -460,7 +460,7 @@
+             viewSubmenu.append(historyMenuItem)
+ 
+             try:
+-                # Only support kernel selection in Linux Mint (not LMDE)
++                # Only support kernel selection in CaramOS (not LMDE)
+                 if not os.path.exists("/usr/share/doc/debian-system-adjustments/copyright"):
+                     viewSubmenu.append(kernelMenuItem)
+                 else:
+@@ -2258,12 +2258,12 @@
+         if self.test_mode == "layer-error" or (not self.check_policy()):
+             error_msg = "%s\n%s\n%s" % (_("Your APT configuration is corrupt."),
+             _("Do not install or update anything - doing so could break your operating system!"),
+-            _("To switch to a different Linux Mint mirror and solve this problem, click OK."))
++            _("To switch to a different CaramOS mirror and solve this problem, click OK."))
+             self.show_error(error_msg)
+             self.set_status(_("Could not refresh the list of updates"),
+                     "%s%s%s" % (_("Could not refresh the list of updates"), "\n\n" if error_msg else "", error_msg),
+                     "mintupdate-error-symbolic", True)
+-            self.show_infobar(_("Please switch to another Linux Mint mirror"),
++            self.show_infobar(_("Please switch to another CaramOS mirror"),
+                 _("Your APT configuration is corrupt."), Gtk.MessageType.ERROR, None,
+                 self._on_infobar_mintsources_response)
+             self.refresh_cleanup()
+@@ -2331,7 +2331,7 @@
+                         except:
+                             pass
+ 
+-                    origin = update.origin.replace("linuxmint", "Linux Mint").replace("ubuntu", "Ubuntu").replace("LP-PPA-", "PPA ").replace("debian", "Debian")
++                    origin = update.origin.replace("linuxmint", "CaramOS").replace("ubuntu", "Ubuntu").replace("LP-PPA-", "PPA ").replace("debian", "Debian")
+ 
+                     if update.type == "security":
+                         sort_key = 1
+@@ -2345,7 +2345,7 @@
+                         sort_key = 7
+                         tooltip = _("Unstable software. Only apply this update to help developers beta-test new software.")
+                     else:
+-                        if origin in ["Ubuntu", "Debian", "Linux Mint", "Canonical"]:
++                        if origin in ["Ubuntu", "Debian", "CaramOS", "Canonical"]:
+                             sort_key = 3
+                             tooltip = _("Software update")
+                         else:
+@@ -2414,7 +2414,7 @@
+ 
+                         title = update.uuid
+                         description = update.name
+-                        source = "Linux Mint / cinnamon"
++                        source = "CaramOS / cinnamon"
+                         icon = "cinnamon-symbolic"
+                         model_items.append((update, title, description, source, icon, f"6{update.uuid}", tooltip))
+ 

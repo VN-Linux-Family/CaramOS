@@ -1,0 +1,11 @@
+--- a/etc/default/grub.d/50_linuxmint.cfg
++++ b/etc/default/grub.d/50_linuxmint.cfg
+@@ -18,7 +18,7 @@
+ # Visually, the grub boot menuentry name is set for derivatives in 10_linux,
+ # but underneath the EFI path remains "ubuntu" for everything to work properly.
+ 
+-GRUB_DISTRIBUTOR="Ubuntu"
++GRUB_DISTRIBUTOR="CaramOS"
+ 
+ # Re-enable OS Prober
+ # Since Mint 21

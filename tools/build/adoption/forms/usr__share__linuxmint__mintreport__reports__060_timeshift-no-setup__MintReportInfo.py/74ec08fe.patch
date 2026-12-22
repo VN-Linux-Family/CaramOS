@@ -1,0 +1,11 @@
+--- a/usr/share/linuxmint/mintreport/reports/060_timeshift-no-setup/MintReportInfo.py
++++ b/usr/share/linuxmint/mintreport/reports/060_timeshift-no-setup/MintReportInfo.py
+@@ -28,7 +28,7 @@
+     def get_descriptions(self):
+         # Return the descriptions
+         descriptions = []
+-        descriptions.append(_("Linux Mint provides a system restore utility called Timeshift."))
++        descriptions.append(_("CaramOS provides a system restore utility called Timeshift."))
+         descriptions.append(_("Thanks to Timeshift you can take snapshots of the system, either manually or automatically."))
+         descriptions.append(_("If something goes wrong you can then restore your operating system from a previously saved snapshot."))
+         return descriptions

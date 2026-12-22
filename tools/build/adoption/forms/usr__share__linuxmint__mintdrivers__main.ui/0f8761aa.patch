@@ -1,0 +1,11 @@
+--- a/usr/share/linuxmint/mintdrivers/main.ui
++++ b/usr/share/linuxmint/mintdrivers/main.ui
+@@ -413,7 +413,7 @@
+               <object class="GtkLabel">
+                 <property name="visible">True</property>
+                 <property name="can-focus">False</property>
+-                <property name="label" translatable="yes">Connect to the Internet or insert the Linux Mint installation disc (or USB stick).</property>
++                <property name="label" translatable="yes">Connect to the Internet or insert the CaramOS installation disc (or USB stick).</property>
+                 <property name="wrap">True</property>
+               </object>
+               <packing>

@@ -738,6 +738,51 @@ class PersonsFileTests(DivertCase):
                     self.ok(root.dpkg("--purge", "ours"))
                     self.assertSame(root, self.root(self.owner("1")))
 
+    def test_second_file_of_a_person(self) -> None:
+        # A file at a hidden path goes aside; later another one comes. The first one stays, under its name.
+        root = self.root(self.owner("1"), self.ours(hide=f"{HIDDEN} owner"))
+        root.write(HIDDEN, "first\n")
+        self.assertEqual(root.install(self.ours("2", hide=f"{HIDDEN} owner")).stdout.count(self.log(HIDDEN)), 1)
+        root.write(HIDDEN, "second\n")
+        result = self.ok(root.dpkg("--purge", "ours"))
+        self.assertEqual(result.stdout.count(self.log(HIDDEN)), 1)
+        self.assertIn(f"divert: kept {HIDDEN} as {HIDDEN}.1.dpkg-old\n", result.stdout)
+        found = [root.read(path) for path in (HIDDEN, f"{HIDDEN}.dpkg-old", f"{HIDDEN}.1.dpkg-old")]
+        self.assertEqual(found, ["a 1\n", "first\n", "second\n"])
+
+    def test_folder_at_a_name(self) -> None:
+        # A folder of a person at the path, next to a .dpkg-old file; a file at the path, next to a .dpkg-old folder.
+        for name, folder in (("folder at the path", HIDDEN), ("folder at .dpkg-old", f"{HIDDEN}.dpkg-old")):
+            with self.subTest(name):
+                root = self.root(self.owner("1"), self.ours(hide=f"{HIDDEN} owner"))
+                other = f"{HIDDEN}.dpkg-old" if folder == HIDDEN else HIDDEN
+                root.write(f"{folder}/inside", "in a folder\n")
+                root.write(other, self.PERSONS)
+                result = self.ok(root.dpkg("--install", str(self.ours("2", hide=f"{HIDDEN} owner"))))
+                if folder == HIDDEN:
+                    self.assertIn(f"divert: kept {HIDDEN} as {HIDDEN}.1.dpkg-old\n", result.stdout)
+                    self.assertEqual(root.read(f"{HIDDEN}.1.dpkg-old/inside"), "in a folder\n")
+                    self.assertEqual(root.read(f"{HIDDEN}.dpkg-old"), self.PERSONS)
+                else:
+                    self.assertEqual(root.read(f"{HIDDEN}.1.dpkg-old"), self.PERSONS)
+                    self.assertEqual(root.read(f"{HIDDEN}.dpkg-old/inside"), "in a folder\n")
+                self.assertMissing(root, HIDDEN)
+                self.ok(root.dpkg("--purge", "ours"))
+                self.assertEqual(root.read(HIDDEN), "a 1\n")
+
+    def test_owners_kept_conffile_comes_back(self) -> None:
+        # dpkg kept an older version of the conffile; later a person puts a file in the place of our link (sed -i).
+        root = self.root(self.owner("1"))
+        root.write(f"{CONFFILE}.dpkg-old", "older\n")
+        root.install(self.ours(replace=f"{CONFFILE} owner {OWN}/id"))
+        (root.base / CONFFILE.lstrip("/")).unlink()
+        root.write(CONFFILE, self.PERSONS)
+        result = self.ok(root.dpkg("--purge", "ours"))
+        self.assertIn(f"divert: kept {CONFFILE}.distrib.dpkg-old as {CONFFILE}.1.dpkg-old\n", result.stdout)
+        found = [root.read(path) for path in (CONFFILE, f"{CONFFILE}.dpkg-old", f"{CONFFILE}.1.dpkg-old")]
+        self.assertEqual(found, ["id 1\n", self.PERSONS, "older\n"])
+        self.assertEqual([path for path in snapshot(root) if path.startswith(f"{CONFFILE}.distrib")], [])
+
     def test_dpkgs_own_copy_is_not_overwritten(self) -> None:
         # dpkg kept an older version of the conffile, and there is somebody's file at the diverted name.
         root = self.root(self.owner("1"))

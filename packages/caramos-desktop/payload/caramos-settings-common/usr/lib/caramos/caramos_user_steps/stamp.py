@@ -1,0 +1,158 @@
+"""The stamp (S8): how far this account is, per desktop, and which accounts.json it has been through.
+
+`${XDG_STATE_HOME:-$HOME/.local/state}/caramos/user-steps`, one line per desktop, `<desktop> <number>[ <failed step>
+<tries>]`, and `accounts <id>`. The login snippet reads it with the shell's `read`, so the format stays this simple.
+It is written to a temporary file, synced and renamed, and the folder synced: an empty stamp after a power cut would
+make a converted account look unconverted.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import stat
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from pathlib import Path
+
+STATE_FOLDER = "caramos"
+STAMP_NAME = "user-steps"
+LOG_NAME = "user-steps.log"
+LOCK_NAME = "user-steps.lock"
+WORD_RE = re.compile(r"^[a-z][a-z0-9]*$")
+NUMBER_RE = re.compile(r"^[0-9]{1,9}$")
+ID_RE = re.compile(r"^[0-9A-Za-z][0-9A-Za-z-]{0,63}$")
+MAX_BYTES = 64 * 1024
+
+
+@dataclass(frozen=True)
+class Line:
+    """`<desktop> <number>[ <failed step> <tries>]`: steps up to `number` are done; `failed` has been started `tries`
+    times without finishing."""
+
+    number: int
+    failed: int | None = None
+    tries: int = 0
+
+    def text(self, desktop: str) -> str:
+        if self.failed is None:
+            return f"{desktop} {self.number}"
+        return f"{desktop} {self.number} {self.failed} {self.tries}"
+
+
+@dataclass
+class Stamp:
+    desktops: dict[str, Line] = field(default_factory=dict)
+    accounts: str | None = None
+
+    def text(self) -> str:
+        lines = [self.desktops[desktop].text(desktop) for desktop in sorted(self.desktops)]
+        if self.accounts is not None:
+            lines.append(f"accounts {self.accounts}")
+        return "".join(line + "\n" for line in lines)
+
+
+def state_folder(home: Path, environ: Mapping[str, str]) -> Path:
+    """`${XDG_STATE_HOME:-$HOME/.local/state}/caramos`; a relative XDG_STATE_HOME does not count (XDG base directory
+    specification), as in the snippet."""
+    state = environ.get("XDG_STATE_HOME", "")
+    base = Path(state) if state.startswith("/") else home / ".local" / "state"
+    return base / STATE_FOLDER
+
+
+def parse_stamp(text: str) -> Stamp:
+    """Lines that do not fit S8 are left out: they come from nothing that writes this file."""
+    stamp = Stamp()
+    for raw in text.splitlines():
+        words = raw.split()
+        if len(words) == 2 and words[0] == "accounts":
+            if ID_RE.match(words[1]):
+                stamp.accounts = words[1]
+            continue
+        if len(words) not in (2, 4) or not WORD_RE.match(words[0]):
+            continue
+        if not all(NUMBER_RE.match(word) for word in words[1:]):
+            continue
+        numbers = [int(word) for word in words[1:]]
+        if len(numbers) == 1:
+            stamp.desktops[words[0]] = Line(numbers[0])
+        else:
+            stamp.desktops[words[0]] = Line(numbers[0], numbers[1], numbers[2])
+    return stamp
+
+
+def read_regular(path: Path, limit: int, *, follow: bool = True) -> bytes:
+    """At most `limit` bytes of the regular file at `path`. A FIFO, a device or a folder there raises OSError at
+    once instead of blocking or being read; with `follow=False` so does a link."""
+    flags = os.O_RDONLY | os.O_NONBLOCK | os.O_CLOEXEC | (0 if follow else os.O_NOFOLLOW)
+    descriptor = os.open(path, flags)
+    try:
+        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+            raise OSError(f"not a regular file: {path}")
+        chunks = []
+        size = 0
+        while size < limit and (chunk := os.read(descriptor, min(1 << 16, limit - size))):
+            chunks.append(chunk)
+            size += len(chunk)
+        return b"".join(chunks)
+    finally:
+        os.close(descriptor)
+
+
+def read_stamp(path: Path) -> Stamp:
+    """The stamp at `path`; an empty one when there is none or it cannot be read."""
+    try:
+        raw = read_regular(path, MAX_BYTES)
+    except OSError:
+        return Stamp()
+    return parse_stamp(raw.decode("utf-8", "replace"))
+
+
+def sync_folder(folder: Path) -> None:
+    descriptor = os.open(folder, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(descriptor)
+    finally:
+        os.close(descriptor)
+
+
+def write_file(path: Path, data: bytes, mode: int = 0o600) -> None:
+    """`data` at `path`: a temporary file next to it, made with `mode` (never wider than 0600 while it is written),
+    synced, renamed, and the folder synced. An OSError leaves the old file as it was. A temporary file that an earlier
+    run left behind (killed before its rename) goes first."""
+    prefix = f".{path.name}.caramos-new-"
+    try:
+        with os.scandir(path.parent) as entries:
+            leftovers = [entry.path for entry in entries
+                         if entry.name.startswith(prefix) and entry.name[len(prefix):].isdigit()]
+    except OSError:
+        leftovers = []
+    for leftover in leftovers:
+        try:
+            os.unlink(leftover)
+        except OSError:
+            pass
+    temporary = path.with_name(f"{prefix}{os.getpid()}")
+    descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
+    try:
+        try:
+            view = memoryview(data)
+            while view:
+                view = view[os.write(descriptor, view):]
+            if mode != 0o600:
+                os.fchmod(descriptor, mode)
+            os.fsync(descriptor)
+        finally:
+            os.close(descriptor)
+        os.replace(temporary, path)
+    except BaseException:
+        try:
+            os.unlink(temporary)
+        except OSError:
+            pass
+        raise
+    sync_folder(path.parent)
+
+
+def write_stamp(path: Path, stamp: Stamp) -> None:
+    write_file(path, stamp.text().encode("ascii"))

@@ -11,12 +11,15 @@ each released ISO, on which every released migration is then run again. Nothing 
 | `seed_pack.py` | the pack: `add`, `load`, `unpack`. Standard library only, and nothing else of this folder, so that it runs inside the container of the replay |
 | `iso-seeds.tar.xz` | the seeds: `index.json` and `blobs/<sha256>` |
 | `licences.tsv` | whose content the pack may hold, and under which licence |
+| `holders.tsv` | the copyright and the source of each package whose files the diffs of `forms/` hold lines of |
 | `ignored-paths.txt` | files that no package owns and that need no owner, each with the reason |
 | `range/` | the container that reads an ISO on a web server through HTTP ranges |
 | `releases.py`, `releases.json` | every released caramos-ota in the history of `HEAD`, with its commit |
 | `replay.py`, `replay_inside.py`, `Dockerfile` | the replay: the releases over a seed, in a container |
 | `explained-lines.tsv` | what migrations say that they left out, each with the reason why that is right |
 | `observe.py` | what a system holds: checksums of the listed files, settings of the accounts and of the system |
+| `adoption_tables.py` | the tables S3 and S4 out of the replay of every seed, and the check of the committed ones |
+| `forms/` | generated: each CaramOS form of another package's file, as a diff against its original |
 
 Needs Python 3.12, `xorriso`, `unsquashfs` 4.6 (`squashfs-tools`) and `git`; `fetch` and the replay need Docker too.
 
@@ -128,7 +131,6 @@ where the squashfs has blocks of 1 MiB.
 ## The replay
 
 ```bash
-python3 -I tools/build/adoption/releases.py --write        # after a release: its tag, in releases.json
 python3 -I tools/build/adoption/replay.py --out DIR [--seed 1.5.4-xfce] [--chain each|jump] [--jobs 2]
 ```
 
@@ -164,6 +166,15 @@ content that the pack does not have is not what it does on a machine. **Every ot
 either the line is right on every such machine, and gets its row, or the seed has a gap: add the path to `SEED_FILES`,
 and the seeds again.
 
+A row holds only for what it cites. Its fifth column, when it has one, is a line that the same migration must have said
+in the same update (`run: ...` too): a row for `changed nothing` always names the line that says why, so that it stops
+covering the migration once that line is gone. A row with the reason `done` counts only when the migration changed
+something, and when its line names a path, only when that path or a file below it changed.
+
+Exit status: **0**; **1** when a path is `unlisted` or a line `unexplained`; **2** when a tool, the pack or a container did
+not work; **130** and **143** when it was stopped (Ctrl+C, `kill`): the containers at work are stopped, the waiting ones
+never start, and nothing is left behind but the `.log` files of the replays that had begun.
+
 The result, `{"schema": 1, "seed", "states": [...], "texts": {path: {sha256: text}}}`, has one state for the seed
 (`"release": ""`) and one after each release (its version and commit; `"branch"` for the checkout):
 
@@ -173,7 +184,7 @@ The result, `{"schema": 1, "seed", "states": [...], "texts": {path: {sha256: tex
 | `settings` | `account`: what is stored in the accounts' own files. `system`: what is in force without them. Both in the form of `data/old-defaults.json`, each value as a list |
 | `migrations` | id → `ok`, `failed: ...`, `skipped: ...` with the lines whose reason is not `done`, `other edition` |
 | `lines` | who → line → its reason, `null` without one |
-| `changed` | path → `as` (above) and `by`: migration → sha256 after it; `null` when it took the file away, or made it from a stand-in. A content that the next migration of the same update replaced is only here |
+| `changed` | path → `as` (above) and `by`: migration → sha256 after it; `null` when it took the file away, `"stand-in"` when it made it from a stand-in. A content that the next migration of the same update replaced is only here |
 | `unlisted` | the paths nobody knows about |
 
 `texts` has the contents of other packages' files that a release changed, to write the diffs from. What was made from a
@@ -194,19 +205,75 @@ What a replay does not see:
   another way: they write the same. 1.0.5.1 and 1.0.5.2 were published too, and are in no commit. 1.0.13 and 1.0.21 are in
   the list because the changelog has them, but were never published.
 
-`releases.py` names the tagged releases that the history of `HEAD` does not have: merge `main` before you write the list
-after a release.
+The list of the releases, `releases.json`, is written by `adoption_tables.py --write` (below). `releases.py` alone prints
+it, and names the tagged releases that the history of `HEAD` does not have: after a release, merge `main` first.
+
+## The tables
+
+```bash
+# Bring releases.json up to date from git, replay every seed of the pack (Docker), then write the tables and the forms.
+python3 -I tools/build/adoption/adoption_tables.py --write --jobs 2
+# The same into a temporary folder; exit 1 with a diff when a committed file differs.
+python3 -I tools/build/adoption/adoption_tables.py --check --jobs 2
+# No Docker, seconds: exit 1 naming each migration, release or pack that is new or changed since the last --write.
+python3 -I tools/build/adoption/adoption_tables.py --check-inputs
+```
+
+Exit status: 0; 1 when a file differs, when the inputs changed, or when the replay found a path or a line that nobody
+explained (then nothing is written); 2 when something did not work; 130 and 143 when it was stopped. The workflow
+`adoption-tables.yml` runs `--check` and the tests of this folder on every pull request that touches caramos-ota (but its
+tests), the data of caramos-desktop, this folder or what it reads.
+
+| File | What it holds |
+|---|---|
+| `packages/caramos-desktop/data/known-checksums.tsv` (S3) | `<path>\t<sha256>\t<sources>`: every content that a released ISO or a released update put at a path of takeover-paths.txt outside `BULK`, or of the leftovers lists. A link: of its target text |
+| `packages/caramos-desktop/data/old-defaults.json` (S4) | every setting value that CaramOS set: in the accounts' own files and in force on the system |
+| `packages/caramos-desktop/data/adoption-inputs.json` | the checksums of the migrations, the releases and the pack that the tables were written from |
+| `tools/build/adoption/forms/` | `<path, with / as __>/<sha256[:8]>.patch`: a CaramOS form of another package's file as a diff against that package's original; `index.tsv` lists them, `README.md` says whose files and under which licence (from `holders.tsv` and `licences.tsv`) |
+| `tools/build/adoption/releases.json` | the releases in the history of `HEAD`, from git |
+
+What goes into S3:
+
+- the contents of each state of the replay: what the seed held, and what each migration wrote (`changed[...].by`, not
+  only the end state: a content that the next migration replaced is a default all the same);
+- with its sources, sorted: `iso:<release>-<edition>` for what a seed held, `ota:<release>` for what an update wrote, and
+  `ota:<version>+` for what the caramos-ota of the branch writes (its changelog version, not yet released);
+- never a package's own original (its md5 in dpkg's list), nor a link that Mint's image has the same, never what a
+  migration made from a stand-in, and a picture only when its bytes are in a seed or in a release's tree.
+
+What goes into S4 is what CaramOS set, never what is only Mint's own. Mint's own is every value that one of Mint's two
+images has: S4 names no edition, and Mint's Xfce image has no Nemo and no Cinnamon to compare with.
+
+- A system value, when Mint does not have it.
+- An account value, when Mint does not have it, or when CaramOS wrote it: then it stays also where it equals Mint's, as
+  `button-layout` does. How the generator knows that CaramOS wrote it:
+  - `dconf`, `xfconf`: always. A new account of Mint's has none of its own; what is stored there, `caramos-theme-apply`
+    or a migration wrote;
+  - `spices` and the Xfce channel `xfce4-keyboard-shortcuts`, which Cinnamon and Xfce write themselves at the first
+    login: only when a migration changed it (the state before had the key with another value);
+  - `files` and `ini`: when a migration wrote it (the state before did not have it), or the build of the ISO did: the
+    file is in an overlay at the release's tag, or a hook there names it. So `.bashrc` and Mint's own skeleton files are
+    not in S4.
+
+Nothing in these files comes from an installed machine: only from the seeds of released ISOs and from the released
+migrations run over them. A new release, a new or changed migration or a new seed makes `--check-inputs` fail until
+someone runs `--write` and commits the result; that one command is enough for each of them.
+
+The leftovers lists (`data/leftovers/`, phase 2d Task 12) may name a file only when it has a row in S3 (a folder ends
+in `/`), and never the boot settings of the machine, a path named in `debian/*.d/`, a file that caramos-ota ships, or one
+that a package of caramos-desktop ships which both editions install (`test_adoption_tables.py`, `LeftoverTests`). A path
+in a list without a row is a gap of the generator: give the path its row, never take it out of the list for that reason.
 
 ## The seeds in the pack
 
 | Seed | Files | of them owned by a package | with their content | Links | Packages | Source |
 |---|---|---|---|---|---|---|
-| `1.5.4-cinnamon` | 1,365 | 864 | 1,206 | 140 | 2,066 | local ISO |
-| `1.5.4-xfce` | 1,080 | 869 | 1,007 | 131 | 2,042 | local ISO |
+| `1.5.4-cinnamon` | 1,508 | 864 | 1,206 | 140 | 2,066 | local ISO |
+| `1.5.4-xfce` | 1,223 | 869 | 1,007 | 131 | 2,042 | local ISO |
 | `mint22.3-cinnamon` | 837 | 820 | 758 | 123 | 2,005 | local ISO |
 | `mint22.3-xfce` | 821 | 805 | 764 | 120 | 1,965 | local ISO |
 
-2,235,844 bytes for the four, about 1.86 million of them for the first one; the second CaramOS edition added 0.28 million,
+2,238,440 bytes for the four, about 1.86 million of them for the first one; the second CaramOS edition added 0.28 million,
 Mint's two 0.09 million. Over 10 MB in all, stop and trim `SEED_DIRS` (`test_small_enough_for_git`).
 
 The 30 released ISOs that are not in it yet, with the size that the 2b plan's survey recorded on 22/12/2026. A fetched

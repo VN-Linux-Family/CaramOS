@@ -1,0 +1,8 @@
+--- a/usr/share/applications/nemo.desktop
++++ b/usr/share/applications/nemo.desktop
+@@ -354,3 +354,5 @@
+ Name[zh_HK]=垃圾桶
+ Name[zh_TW]=回收筒
+ Exec=nemo trash:///
++
++StartupWMClass=Nemo

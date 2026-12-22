@@ -20,6 +20,7 @@ import subprocess
 import sys
 import tempfile
 import textwrap
+import threading
 import time
 import unittest
 from collections.abc import Collection, Iterator
@@ -717,18 +718,53 @@ class ReplayTests(TempDirTestCase):
                                  {"a_long_name": {"no /x; left": None if expected else "why"}})
                 self.assertEqual(result["states"][1]["migrations"], {"a_long_name": "skipped: no /x; left"})
 
-    def test_a_row_has_four_columns(self) -> None:
+    def test_a_row_has_four_or_five_columns(self) -> None:
         self.release("1.1", {})
-        for row in ("*\ta\tline", "*\ta\tline\t", "\ta\tline\twhy", "*\ta\t*\twhy", "*\ta\tline\twhy\tmore"):
+        for row in ("*\ta\tline", "*\ta\tline\t", "\ta\tline\twhy", "*\ta\t*\twhy", "*\ta\tline\twhy\tmore\tmore",
+                    "*\ta\tline\twhy\t", "*\ta\tline\twhy\t*", "*\ta\tchanged nothing\twhy"):
             with self.subTest(row=row):
                 self.explain("# a comment", row)
                 with self.assertRaisesRegex(ValueError, "explained, line 2"):
                     self.replay()
 
+    def test_a_row_holds_only_for_the_line_it_needs(self) -> None:
+        # A row for "changed nothing" stops covering its migration once the line that says why is gone; a line does
+        # not cite itself.
+        self.release("1.1", {"a": says("no Veyon here"), "b": says("something else")})
+        self.explain("*\t*\tno Veyon here\tVeyon is on no ISO", "*\t*\tsomething else\tfor this test",
+                     "*\t*\tchanged nothing\tit only upgrades Veyon\tno Veyon *",
+                     "*\tb\tchanged nothing\tnot itself\tchanged nothing")
+        status, result, printed = self.replay()
+        self.assertEqual((status, printed), (1, "1.0-cinnamon-each: 1.1: unexplained: b: changed nothing\n"))
+        self.assertEqual(result["states"][1]["lines"]["a"],
+                         {"no Veyon here": "Veyon is on no ISO", "changed nothing": "it only upgrades Veyon"})
+
+    def test_a_row_may_need_a_command(self) -> None:
+        # As context.run_command says it; such a line needs no row itself.
+        self.release("1.1", {"a": runs("print('run: true'); subprocess.run(['true'])"), "b": runs("print('run: false')")})
+        self.explain("*\t*\tchanged nothing\tit only switches a unit off\trun: true")
+        status, _, printed = self.replay()
+        self.assertEqual(status, 1)
+        self.assertNotIn(": a: ", printed)
+        self.assertIn("1.1: unexplained: b: changed nothing\n", printed)
+
+    def test_done_needs_a_change_of_the_path_it_names(self) -> None:
+        self.release("1.1", {
+            "a": writes("/etc/known.conf", "x\n") + "    context.log('/etc/known.conf: out of the menu')\n",
+            "b": writes("/etc/logo.png", "x\n") + "    context.log('/etc/known.conf: out of the menu')\n",
+            "c": writes("/etc/known.conf", "y\n") + "    context.log('make /etc: out of the menu')\n",
+        })
+        self.explain("*\t*\t* out of the menu\tdone")
+        status, result, printed = self.replay()
+        self.assertEqual((status, printed),
+                         (1, "1.0-cinnamon-each: 1.1: unexplained: b: /etc/known.conf: out of the menu\n"))
+        self.assertEqual(result["states"][1]["migrations"], {"a": "ok", "b": "skipped: /etc/known.conf: out of the menu",
+                                                             "c": "ok"})
+
     def test_done_needs_a_change(self) -> None:
         self.release("1.1", {"a": writes("/etc/known.conf", "x\n") + "    context.log('out of the menu')\n",
                              "b": says("out of the menu")})
-        self.explain("*\t*\tout of the menu\tdone", "*\tb\tchanged nothing\twhy")
+        self.explain("*\t*\tout of the menu\tdone", "*\tb\tchanged nothing\twhy\tout of the menu")
         status, result, printed = self.replay()
         self.assertEqual((status, printed), (1, "1.0-cinnamon-each: 1.1: unexplained: b: out of the menu\n"))
         self.assertEqual(result["states"][1]["migrations"],
@@ -799,16 +835,16 @@ class ReplayTests(TempDirTestCase):
 
     def test_a_migration_that_reads_a_stand_in_is_reported(self) -> None:
         # What it made of the line in the place of the content is not what it does on a machine.
-        reads = runs("Path(ROOT, 'etc/logo.png').read_text()")
-        self.release("1.1", {"a": reads, "b": runs("os.path.getsize(ROOT + '/etc/logo.png')"),
+        reads = runs("Path(ROOT, 'etc/logo.png').read_text(); print('text known')")
+        self.release("1.1", {"a": reads, "b": runs("os.path.getsize(ROOT + '/etc/logo.png'); print('size known')"),
                              "c": runs("Path(ROOT, 'etc/logo.png').write_text('new')"), "d": reads})
-        self.explain("*\t*\tchanged nothing\tfor this test")
+        self.explain("*\t*\t* known\tfor this test", "*\t*\tchanged nothing\tfor this test\t* known")
         status, result, printed = self.replay()
         self.assertEqual((status, printed),
                          (1, "1.0-cinnamon-each: 1.1: unexplained: a: read a stand-in: /etc/logo.png\n"))
         self.assertEqual(result["states"][1]["migrations"], {
-            "a": "skipped: read a stand-in: /etc/logo.png | changed nothing", "b": "skipped: changed nothing",
-            "c": "ok", "d": "skipped: changed nothing"})
+            "a": "skipped: text known | read a stand-in: /etc/logo.png | changed nothing",
+            "b": "skipped: size known | changed nothing", "c": "ok", "d": "skipped: text known | changed nothing"})
 
     def test_what_was_made_from_a_stand_in_is_no_content_of_caramos(self) -> None:
         # A program that edits the file in place opens it where nobody watches. And a stand-in copied over a file of
@@ -823,10 +859,17 @@ class ReplayTests(TempDirTestCase):
         self.assertEqual(status, 1)
         for who, path in (("a", "/etc/logo.png"), ("b", "/usr/share/good/patched.js")):
             self.assertIn(f"1.1: unexplained: {who}: read a stand-in: {path}\n", printed)
-            self.assertEqual(states[1]["changed"][path], {"as": "takeover", "by": {who: None}})
+            self.assertEqual(states[1]["changed"][path], {"as": "takeover", "by": {who: "stand-in"}})
             self.assertNotIn(path, states[1]["system"])
         self.assertEqual(states[2]["system"]["/etc/logo.png"], sha256("whole\n"))
         self.assertEqual(result["texts"], {})
+
+    def test_a_file_taken_away_is_null(self) -> None:
+        # Not "stand-in": Task 8 reads the two apart.
+        self.release("1.1", {"a": runs("os.unlink(ROOT + '/etc/known.conf')")})
+        states = self.replay()[1]["states"]
+        self.assertEqual(states[1]["changed"]["/etc/known.conf"], {"as": "takeover", "by": {"a": None}})
+        self.assertNotIn("/etc/known.conf", states[1]["system"])
 
     def test_a_copied_stand_in_has_no_text(self) -> None:
         self.release("1.1", {"a": runs("shutil.copy(ROOT + '/etc/logo.png', ROOT + '/usr/share/good/patched.js')")})
@@ -911,6 +954,65 @@ class ReplayTests(TempDirTestCase):
         result = json.loads((self.out / "mint22.3-cinnamon-look.json").read_text())
         self.assertEqual([state["release"] for state in result["states"]], [""])
 
+    def test_the_failure_is_reported_not_what_it_stopped(self) -> None:
+        # The container that failed ends first, but its replay reads its log afterwards: the one that it stopped is done
+        # before it. Under load on 22/12/2026, the replay reported the stopped one's exit 143 instead.
+        def run(name: str, pack: Path, trees: Path, out: Path, containers: replay.Containers) -> None:
+            if name.endswith("-each"):
+                time.sleep(0.3)  # the other one is at work by now
+                status = containers.run(["sh", "-c", "exit 9"])
+                time.sleep(1)
+            else:
+                status = containers.run(["sh", "-c", "trap 'exit 143' TERM; sleep 30 & wait"])
+            if status:
+                raise replay.ReplayError(f"{name}: exit {status}")
+
+        self.release("1.1", {})
+        with mock.patch.object(replay, "run_container", run), no_log(), \
+                self.assertRaisesRegex(replay.ReplayError, "1.0-cinnamon-each: exit 9"):
+            replay.replay(["1.0-cinnamon"], None, self.out, pack=self.pack, jobs=2, repo=self.repository.folder,
+                          known=releases.from_git(self.repository.folder))
+
+    def test_a_container_that_was_stopped_did_not_fail(self) -> None:
+        containers = replay.Containers()
+        stopper = threading.Timer(0.5, containers.stop)
+        stopper.start()
+        self.addCleanup(stopper.cancel)
+        with self.assertRaises(replay.Stopped):
+            containers.run(["sh", "-c", "trap 'exit 143' TERM; sleep 30 & wait"])
+
+    def test_a_container_that_never_began_did_not_fail(self) -> None:
+        # A replay that waits in the queue and gets its turn after another one failed: that one's failure is the news.
+        containers = replay.Containers()
+        containers.stop()
+        with self.assertRaises(replay.Stopped):
+            containers.run(["false"])
+
+    def test_a_kill_while_the_replays_are_handed_out(self) -> None:
+        # The first one is at work already, and the last one not in the queue yet. On 22/12/2026, under load, a TERM at
+        # that moment stopped nothing, and the replay went on for as long as its containers did.
+        at_work, ended = threading.Event(), []
+
+        def run(name: str, pack: Path, trees: Path, out: Path, containers: replay.Containers) -> None:
+            threading.Timer(0.3, at_work.set).start()
+            try:
+                ended.append(containers.run(["sleep", "3"]))
+            except replay.Stopped:
+                ended.append("stopped")
+
+        class Pool(replay.ThreadPoolExecutor):
+            def submit(self, *args: Any, **options: Any) -> Any:
+                if at_work.wait(0 if not self._threads else 30):
+                    raise SystemExit(143)
+                return super().submit(*args, **options)
+
+        self.release("1.1", {})
+        with mock.patch.object(replay, "run_container", run), mock.patch.object(replay, "ThreadPoolExecutor", Pool), \
+                no_log(), self.assertRaises(SystemExit):
+            replay.replay(["1.0-cinnamon"], None, self.out, pack=self.pack, jobs=2, repo=self.repository.folder,
+                          known=releases.from_git(self.repository.folder))
+        self.assertEqual(ended, ["stopped"])
+
     def test_an_unknown_seed(self) -> None:
         with self.assertRaisesRegex(replay.ReplayError, "9.9-xfce"):
             replay.replay(["9.9-xfce"], None, self.out, pack=self.pack, known=[])
@@ -924,7 +1026,9 @@ class StopTests(TempDirTestCase):
         #!/bin/sh
         [ "$1" = run ] || exit 0
         for plan; do :; done
-        trap 'echo "stopped $plan" >> "$LOG"; exit 143' TERM INT  # first: a signal may follow the next line at once
+        # First: a signal may follow the next line at once. Once: Ctrl+C reaches the whole group, and the replay sends
+        # TERM as well; a second signal while the trap runs wrote a second line on 22/12/2026.
+        trap 'trap "" TERM INT; echo "stopped $plan" >> "$LOG"; exit 143' TERM INT
         echo "started $plan" >> "$LOG"
         case "$plan" in *"$FAILS"*)
             while [ "$(grep -c started "$LOG")" -lt 2 ]; do sleep 0.05; done

@@ -1,0 +1,14 @@
+#!/usr/bin/python3 -IB
+"""CaramOS per-user steps: `user-steps cinnamon|xfce`, started at login by /etc/X11/Xsession.d/97caramos-user-steps
+(caramos_user_steps/main.py)."""
+
+import os
+import sys
+
+# After the standard library: a module of another package in /usr/lib/caramos never shadows it.
+sys.path.append(os.path.dirname(os.path.realpath(__file__)))
+
+from caramos_user_steps.main import main  # noqa: E402
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

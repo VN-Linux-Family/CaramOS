@@ -6,4 +6,5 @@ the copyright file of every binary package. The text of a licence that debian/co
 `License:` stanza of its own, once in all the files.
 
 A `Files:` pattern names the path in the source folder, such as payload/caramos-branding/usr/share/fonts/x/*, or a tail
-of it. tests/test_package_rules.py (PKG-07) wants a stanza for every font, icon and theme that a package ships.
+of it. tests/test_package_rules.py (PKG-07) wants a stanza for every font, icon, theme, background and pixmap that a
+package ships.

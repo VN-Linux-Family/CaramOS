@@ -15,12 +15,22 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import textwrap
 import unittest
 from pathlib import Path
 
 from dpkg_root_lint import find_unrooted_paths
-from fakepkg import LIB, PACKAGE_DIR, TOOL, composed_deb, make_deb, maintscripts, write_source
+from fakepkg import (
+    LIB,
+    PACKAGE_DIR,
+    TOOL,
+    UNIT,
+    buildpackage,
+    composed_deb,
+    make_deb,
+    maintscripts,
+    whole_source,
+    write_source,
+)
 from harness import FakeRoot, debs, ota_deb, require_tools
 
 SCRIPTS = ("preinst", "postinst", "prerm", "postrm")
@@ -965,12 +975,9 @@ class PayloadTests(SourceCase):
                 self.assertIn(says, str(caught.exception))
 
 
-UNIT = "[Unit]\nDescription=x\n[Service]\nExecStart=/bin/true\n[Install]\nWantedBy=multi-user.target\n"
-
-
 class BuiltWithDebhelperTests(unittest.TestCase):
-    """A small source package with the real tools/ and lib/ and debian/rules but for its empty override of
-    dh_installsystemd, built by dpkg-buildpackage (test_order_and_apps.BuildStepTests builds with the rules as they are)."""
+    """A small source package with the real tools/, lib/ and debian/rules, the latter without its empty override of
+    dh_installsystemd (test_order_and_apps.BuildStepTests builds with the rules as they are)."""
 
     PACKAGE = "caramos-settings-xfce"
 
@@ -980,7 +987,7 @@ class BuiltWithDebhelperTests(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory(prefix="caramos-maintscripts-build-")
         cls.addClassCleanup(tmp.cleanup)
         source = Path(tmp.name) / "source"
-        write_source(
+        whole_source(
             source,
             cls.PACKAGE,
             areas={
@@ -994,66 +1001,20 @@ class BuiltWithDebhelperTests(unittest.TestCase):
                 "20-a.prerm": 'echo "our prerm"\n',
             },
             patch_files={"clock/6.6/b.js.patch": "--- a\n+++ b\n"},
+            payload={
+                "usr/lib/systemd/system/caramos-x.service": UNIT,
+                "etc/caramos/x.conf": "x\n",
+                "usr/libexec/caramos/x": ("#!/bin/sh\n", 0o755),
+            },
         )
-        (source / "lib").unlink()
-        for folder in ("lib", "tools"):
-            shutil.copytree(PACKAGE_DIR / folder, source / folder)
+        (source / "debian/copyright.d").mkdir()
+        (source / "debian/copyright.d/20-a").write_text("Files: a/*\nCopyright: A\nLicense: MIT\n", encoding="utf-8")
         # The real rules, but for the empty override of dh_installsystemd (no snippets, 2c Task 1): this test wants
         # debhelper's part in the scripts, to see that ours keep it.
         rules = (PACKAGE_DIR / "debian/rules").read_text(encoding="utf-8")
         assert "\noverride_dh_installsystemd:\n" in rules, "debian/rules lost its empty override of dh_installsystemd"
         (source / "debian/rules").write_text(rules.replace("\noverride_dh_installsystemd:\n", "\n"), encoding="utf-8")
-        (source / "debian/rules").chmod(0o755)
-        payload = source / "payload" / cls.PACKAGE
-        for path, text in (
-            ("usr/lib/systemd/system/caramos-x.service", UNIT),
-            ("etc/caramos/x.conf", "x\n"),
-            ("usr/libexec/caramos/x", "#!/bin/sh\n"),
-        ):
-            (payload / path).parent.mkdir(parents=True, exist_ok=True)
-            (payload / path).write_text(text, encoding="utf-8")
-        (payload / "usr/libexec/caramos/x").chmod(0o755)
-        for name, text in (
-            (
-                "control",
-                f"""\
-                Source: caramos-qa
-                Section: misc
-                Priority: optional
-                Maintainer: Test <test@example.org>
-                Standards-Version: 4.6.2
-                Build-Depends: debhelper-compat (= 13)
-                Rules-Requires-Root: no
-
-                Package: {cls.PACKAGE}
-                Architecture: all
-                Depends: ${{misc:Depends}}, ${{caramos:Depends}}
-                Recommends: ${{caramos:Recommends}}
-                Description: fake
-                """,
-            ),
-            (
-                "changelog",
-                """\
-                caramos-qa (1) UNRELEASED; urgency=medium
-
-                  * Test.
-
-                 -- Test <test@example.org>  Sun, 20 Dec 2026 10:00:00 +0700
-                """,
-            ),
-            ("copyright", "Files: *\nCopyright: C\nLicense: GPL-3+\n"),
-            ("source/format", "3.0 (native)\n"),
-            ("copyright.d/20-a", "Files: a/*\nCopyright: A\nLicense: MIT\n"),
-        ):
-            path = source / "debian" / name
-            path.parent.mkdir(exist_ok=True)
-            path.write_text(textwrap.dedent(text), encoding="utf-8")
-        # Like Launchpad's builder: no home folder.
-        env = {"PATH": os.environ["PATH"], "HOME": "/sbuild-nonexistent", "LANG": "C.UTF-8", "LC_ALL": "C.UTF-8"}
-        built = subprocess.run(
-            ["dpkg-buildpackage", "-us", "-uc", "-b"], cwd=source, env=env, capture_output=True, text=True, check=False
-        )
+        built = buildpackage(source)
         if built.returncode != 0:
             raise AssertionError(f"dpkg-buildpackage failed:\n{built.stdout}{built.stderr}")
         cls.deb = source.parent / f"{cls.PACKAGE}_1_all.deb"

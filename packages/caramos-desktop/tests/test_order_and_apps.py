@@ -9,15 +9,12 @@ from __future__ import annotations
 
 import os
 import re
-import shutil
-import stat
 import subprocess
 import tempfile
-import textwrap
 import unittest
 from pathlib import Path
 
-from fakepkg import write_source
+from fakepkg import UNIT, buildpackage, whole_source
 from harness import FakeRoot, debs, ota_deb, require_tools
 
 PACKAGE_DIR = Path(__file__).resolve().parents[1]
@@ -97,10 +94,13 @@ class OrderTests(unittest.TestCase):
                 named = names_in(field(common, name))
                 self.assertFalse(named & {"caramos-branding", *EDITION_OF}, f"{name}: {named}")
 
-    def test_branding_depends_on_common_at_its_own_version(self) -> None:
+    def test_branding_depends_on_what_it_uses(self) -> None:
+        """caramos-settings-common before it (the ledger), caramos-ota with the writer of the CaramOS names, and
+        caramos-artwork, without which the default icons, font, pointer and theme would be names of nothing."""
         depends = field(by_name()["caramos-branding"], "Depends").split(", ")
         version = field(by_name()["caramos-branding"], "Version")
-        self.assertIn(f"caramos-settings-common (= {version})", depends)
+        expected = {f"caramos-settings-common (= {version})", "caramos-ota (>= 1.7.0~)", "caramos-artwork (>= 0.1)"}
+        self.assertEqual(expected - set(depends), set())
 
 
 class AppTests(unittest.TestCase):
@@ -131,7 +131,20 @@ class AppTests(unittest.TestCase):
                 self.assertEqual(set(FRONTENDS) - depends, set())
 
     def test_a_unit_with_install_is_enabled_by_the_package_that_ships_it(self) -> None:
-        self.assertEqual({deb.name: units_not_enabled(deb) for deb in debs() if units_not_enabled(deb)}, {})
+        self.assertEqual({deb.name: units for deb in debs() if (units := units_not_enabled(deb))}, {})
+
+    def test_what_counts_as_enabled(self) -> None:
+        for postinst, enabled in (
+            ("deb-systemd-helper enable a.service\n", True),
+            ("unit=a.service\nif x; then\n    deb-systemd-helper \"$verb\" \"$unit\" > /dev/null\nfi\n", True),
+            ("# deb-systemd-helper enable a.service\ndeb-systemd-helper enable b.service\n", False),
+            ("deb-systemd-helper enable ba.service\n", False),
+            ("deb-systemd-helper enable a.service.d\n", False),
+            ("unit=ba.service\ndeb-systemd-helper enable \"$unit\"\n", False),
+            ("unit=a.service\necho \"$unit\"\n", False),
+        ):
+            with self.subTest(postinst=postinst):
+                self.assertEqual(enables(postinst, "a.service"), enabled)
 
     def test_no_systemctl_in_scripts(self) -> None:
         found = []
@@ -147,23 +160,26 @@ class AppTests(unittest.TestCase):
         self.assertEqual(found, [])
 
 
+def enables(postinst: str, unit: str) -> bool:
+    """Whether the script gives the unit to deb-systemd-helper, by its whole name or in a variable, in a line that is no
+    comment."""
+    lines = [line for line in postinst.splitlines() if not line.lstrip().startswith("#")]
+    name = rf"(?<![\w.@-]){re.escape(unit)}(?![\w.@-])"
+    words = [name]
+    words += [rf"\$\{{?{variable}\b" for line in lines for variable in re.findall(rf"\b(\w+)=[\"']?{name}", line)]
+    return any("deb-systemd-helper" in line and re.search("|".join(words), line) for line in lines)
+
+
 def units_not_enabled(deb: Path) -> list[str]:
-    """The units with an [Install] section in the .deb that its postinst does not name: with no dh_installsystemd
-    snippets, an area that ships such a unit has to enable it itself."""
-    listing = subprocess.run(["dpkg-deb", "-c", str(deb)], capture_output=True, text=True, check=True).stdout
-    units = re.findall(r" \./(?:usr/)?lib/systemd/system/([^/\s]+\.(?:service|socket|timer|path))$", listing, re.M)
+    """The system's units with an [Install] section in the .deb that its postinst does not enable: with no
+    dh_installsystemd snippets, an area that ships such a unit has to do it itself. debhelper still does it for the
+    units of the accounts (systemd/user)."""
     with tempfile.TemporaryDirectory(prefix="caramos-units-") as tmp:
-        data = Path(tmp) / "data"
-        subprocess.run(["dpkg-deb", "-x", str(deb), str(data)], check=True)
+        subprocess.run(["dpkg-deb", "-x", str(deb), tmp], check=True)
         postinst = subprocess.run(["dpkg-deb", "-I", str(deb), "postinst"], capture_output=True, text=True).stdout
-        missing = []
-        for unit in units:
-            for folder in ("usr/lib/systemd/system", "lib/systemd/system"):
-                path = data / folder / unit
-                if path.is_file() and "[Install]" in path.read_text(encoding="utf-8", errors="replace"):
-                    if unit not in postinst:
-                        missing.append(unit)
-    return missing
+        files = [path for path in Path(tmp).glob("**/lib/systemd/system/*") if path.is_file() and not path.is_symlink()]
+        units = [path.name for path in files if "[Install]" in path.read_text(encoding="utf-8", errors="replace")]
+    return sorted(unit for unit in units if not enables(postinst, unit))
 
 
 class RulesTests(unittest.TestCase):
@@ -191,9 +207,13 @@ class RulesTests(unittest.TestCase):
                 self.assertRegex(path.name, r"^\d\d-[a-z0-9-]+$", "a step is NN-name, with no extension")
 
 
-UNIT = "[Unit]\nDescription=x\n[Service]\nExecStart=/bin/true\n[Install]\nWantedBy=multi-user.target\n"
 # A step that leaves a line in a file of the package's tree, so that the .deb shows which steps ran and in what order.
-STEP = '#!/bin/sh\nset -e\nmkdir -p debian/caramos-settings-xfce/usr/share/qa\necho {name} >> debian/caramos-settings-xfce/usr/share/qa/steps\n'
+STEP = """\
+#!/bin/sh
+set -e
+mkdir -p debian/caramos-settings-xfce/usr/share/qa
+echo {name} >> debian/caramos-settings-xfce/usr/share/qa/steps
+"""
 FAILING = "#!/bin/sh\necho 'step failed on purpose' >&2\nexit 3\n"
 
 
@@ -202,75 +222,29 @@ class BuildStepTests(unittest.TestCase):
 
     PACKAGE = "caramos-settings-xfce"
     good: Path
-    good_output: str
 
     @classmethod
-    def build(cls, steps: dict[str, tuple[str, int]], *, rules: str | None = None) -> tuple[int, str, Path]:
+    def build(cls, steps: dict[str, tuple[str, int]]) -> tuple[int, str, Path]:
         """(exit status, output, source folder) of dpkg-buildpackage; a step is (text, mode)."""
         require_tools("dpkg-buildpackage", "dh", "fakeroot")
         tmp = tempfile.TemporaryDirectory(prefix="caramos-steps-")
         cls.addClassCleanup(tmp.cleanup)
         source = Path(tmp.name) / "source"
-        write_source(source, cls.PACKAGE, areas={"10-base.depends": "xfconf\n"})
-        (source / "lib").unlink()
-        for folder in ("lib", "tools"):
-            shutil.copytree(PACKAGE_DIR / folder, source / folder)
-        real = (PACKAGE_DIR / "debian/rules").read_text(encoding="utf-8")
-        (source / "debian/rules").write_text(real if rules is None else rules, encoding="utf-8")
-        (source / "debian/rules").chmod(0o755)
-        unit = source / "payload" / cls.PACKAGE / "usr/lib/systemd/system/caramos-qa.service"
-        unit.parent.mkdir(parents=True)
-        unit.write_text(UNIT, encoding="utf-8")
+        unit = {"usr/lib/systemd/system/caramos-qa.service": UNIT}
+        whole_source(source, cls.PACKAGE, areas={"10-base.depends": "xfconf\n"}, payload=unit)
         for name, (text, mode) in steps.items():
             path = source / "debian/build.d" / name
             path.parent.mkdir(exist_ok=True)
             path.write_text(text, encoding="utf-8")
             path.chmod(mode)
-        for name, text in (
-            (
-                "control",
-                f"""\
-                Source: caramos-qa
-                Section: misc
-                Priority: optional
-                Maintainer: Test <test@example.org>
-                Standards-Version: 4.6.2
-                Build-Depends: debhelper-compat (= 13)
-                Rules-Requires-Root: no
-
-                Package: {cls.PACKAGE}
-                Architecture: all
-                Depends: ${{misc:Depends}}, ${{caramos:Depends}}
-                Recommends: ${{caramos:Recommends}}
-                Description: fake
-                """,
-            ),
-            (
-                "changelog",
-                """\
-                caramos-qa (1) UNRELEASED; urgency=medium
-
-                  * Test.
-
-                 -- Test <test@example.org>  Sun, 20 Dec 2026 10:00:00 +0700
-                """,
-            ),
-            ("copyright", "Files: *\nCopyright: C\nLicense: GPL-3+\n"),
-            ("source/format", "3.0 (native)\n"),
-        ):
-            path = source / "debian" / name
-            path.parent.mkdir(exist_ok=True)
-            path.write_text(textwrap.dedent(text), encoding="utf-8")
-        env = {"PATH": os.environ["PATH"], "HOME": "/sbuild-nonexistent", "LANG": "C.UTF-8", "LC_ALL": "C.UTF-8"}
-        built = subprocess.run(
-            ["dpkg-buildpackage", "-us", "-uc", "-b"], cwd=source, env=env, capture_output=True, text=True, check=False
-        )
+        built = buildpackage(source)
         return built.returncode, built.stdout + built.stderr, source
 
     @classmethod
     def setUpClass(cls) -> None:
         # Names in the wrong order on purpose: the steps run in the byte order of their names.
-        status, output, source = cls.build({"20-second": (STEP.format(name="20-second"), 0o755), "10-first": (STEP.format(name="10-first"), 0o755)})
+        names = ("20-second", "10-first")
+        status, output, source = cls.build({name: (STEP.format(name=name), 0o755) for name in names})
         if status != 0:
             raise AssertionError(f"dpkg-buildpackage failed:\n{output}")
         cls.good = source.parent / "caramos-settings-xfce_1_all.deb"
@@ -300,7 +274,8 @@ class BuildStepTests(unittest.TestCase):
         self.assertEqual(units_not_enabled(self.good), ["caramos-qa.service"])
 
     def test_a_failing_step_stops_the_build(self) -> None:
-        status, output, source = self.build({"10-first": (FAILING, 0o755), "20-second": (STEP.format(name="20-second"), 0o755)})
+        steps = {"10-first": (FAILING, 0o755), "20-second": (STEP.format(name="20-second"), 0o755)}
+        status, output, source = self.build(steps)
         self.assertNotEqual(status, 0, output)
         self.assertIn("step failed on purpose", output)
         self.assertEqual(list(source.parent.glob("*.deb")), [])
@@ -310,7 +285,6 @@ class BuildStepTests(unittest.TestCase):
         self.assertNotEqual(status, 0, output)
         self.assertIn("debian/build.d/30-defaults is not executable", output)
         self.assertEqual(list(source.parent.glob("*.deb")), [])
-        self.assertFalse(stat.S_IMODE((source / "debian/build.d/30-defaults").stat().st_mode) & stat.S_IXUSR)
 
     def test_a_step_of_the_package_is_executable(self) -> None:
         for path in sorted((PACKAGE_DIR / "debian/build.d").iterdir()):

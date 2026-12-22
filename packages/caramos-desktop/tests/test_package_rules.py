@@ -112,6 +112,13 @@ def makefile_recipes(makefile: str, targets: tuple[str, ...]) -> str:
     return "\n".join(lines)
 
 
+def named_scripts(package_dir: Path, text: str) -> dict[str, Path]:
+    """The files of the package that a script names. /bin/bash is the machine's, not the package's: joined to the
+    folder, a path with a / in front leads there."""
+    names = sorted(name for name in set(re.findall(r"[\w./+-]+", text)) if not name.startswith("/"))
+    return {name: file for name in names if (file := package_dir / name).is_file() and not file.is_symlink()}
+
+
 def pkg07_network(package_dir: Path) -> list[str]:
     """curl, wget or git clone in debian/rules, the build targets of the Makefile, or a script debian/rules uses."""
     texts: dict[str, str] = {}
@@ -119,10 +126,9 @@ def pkg07_network(package_dir: Path) -> list[str]:
     if rules.is_file():
         rules_text = rules.read_text(encoding="utf-8")
         texts["debian/rules"] = rules_text
-        for token in sorted(set(re.findall(r"[\w./+-]+", rules_text))):
-            script = package_dir / token
-            if token != "debian/rules" and script.is_file() and not script.is_symlink():
-                texts[token] = script.read_text(encoding="utf-8", errors="replace")
+        for name, script in named_scripts(package_dir, rules_text).items():
+            if name != "debian/rules":
+                texts[name] = script.read_text(encoding="utf-8", errors="replace")
     # The build steps of every area: debian/rules runs them all, whatever the loop names. Like the scripts that
     # debian/rules uses, the scripts of this package that a step calls (tools/spices.py) are read too.
     steps = package_dir / "debian" / "build.d"
@@ -133,10 +139,9 @@ def pkg07_network(package_dir: Path) -> list[str]:
                 texts[f"debian/build.d/{step.name}"] = step_text
                 if step.name == "README":
                     continue
-                for token in sorted(set(re.findall(r"[\w./+-]+", step_text))):
-                    script = package_dir / token
-                    if script.is_file() and not script.is_symlink() and script.parent != steps:
-                        texts[token] = script.read_text(encoding="utf-8", errors="replace")
+                for name, script in named_scripts(package_dir, step_text).items():
+                    if script.parent != steps:
+                        texts[name] = script.read_text(encoding="utf-8", errors="replace")
     makefile = package_dir / "Makefile"
     if makefile.is_file():
         texts["Makefile (build, lp-build, test)"] = makefile_recipes(makefile.read_text(encoding="utf-8"), BUILD_TARGETS)
@@ -419,6 +424,14 @@ class Pkg07NegativeTests(TempFolderCase):
         found = pkg07_network(self.tmp)
         self.assertEqual(len(found), 1, found)
         self.assertTrue(found[0].startswith("tools/spices.py:2"), found)
+
+    def test_pkg07_never_reads_the_machines_programs(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="caramos-machine-") as machine:
+            shell = Path(machine) / "bash"
+            shell.write_text("curl\n", encoding="utf-8")
+            self.write("debian/rules", f"SHELL := {shell}\n%:\n\tdh $@\n")
+            self.write("debian/build.d/20-fonts", f"#!{shell}\ntrue\n")
+            self.assertEqual(pkg07_network(self.tmp), [])
 
     def test_pkg07_catches_a_vendored_file_without_a_stanza(self) -> None:
         require_tools("dpkg-deb")

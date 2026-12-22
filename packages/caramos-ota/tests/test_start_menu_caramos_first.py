@@ -4,6 +4,7 @@ sort of its groups and the order it saved for each account."""
 from __future__ import annotations
 
 import importlib
+import re
 import tempfile
 import unicodedata
 import unittest
@@ -59,9 +60,27 @@ class PatchTests(unittest.TestCase):
         self.assertEqual("CaramOS", sort_like_cinnamenu(applet, dirs)[0])
         self.assertIn("const caramosA = a.dirId === 'CaramOS', caramosB = b.dirId === 'CaramOS';", applet)
         self.assertLess(applet.index(migration.MARKER), applet.index("const prefIdA"))
-        self.assertIn("const caramosOrder = ids => ids.filter(id => id !== 'CaramOS');", categories)
+        self.assertIn("const caramosMoved = ['CaramOS', 'Accessories', 'Preferences', 'Administration'];", categories)
+        self.assertIn("const caramosOrder = ids => ids.filter(id => !caramosMoved.includes(id));", categories)
         self.assertIn("if (this._inSameOrder(caramosOrder(this.applet.settings.categories),", categories)
         self.assertIn("            this.buttons = newButtons;", categories)
+
+    def test_an_order_saved_before_groups_were_renamed_counts_as_the_default(self) -> None:
+        # Read on a computer updated from 1.5.4 (22/12/2026): Bổ trợ came second, Phụ kiện comes after Mạng; Tùy thích
+        # came after Quản trị, Cài đặt comes before it.
+        applet, categories = migration.patched(APPLET, CATEGORIES)
+        ignored = set(re.findall(r"'([^']+)'", re.search(r"caramosMoved = \[(.*)\];", categories)[1]))
+        saved = ["Multimedia", "Accessories", "CaramOS", "Graphics", "Education", "Internet", "Office", "Administration",
+                 "Preferences"]
+        now = sort_like_cinnamenu(applet, [
+            ("Multimedia", "Âm thanh và video"), ("Accessories", "Phụ kiện"), ("CaramOS", "CaramOS"),
+            ("Graphics", "Đồ họa"), ("Education", "Giáo dục"), ("Internet", "Mạng"), ("Office", "Văn phòng"),
+            ("Administration", "Quản trị"), ("Preferences", "Cài đặt")])
+        self.assertEqual("CaramOS", now[0])
+        self.assertEqual([i for i in now if i not in ignored], [i for i in saved if i not in ignored])
+        # Someone who put Office first keeps it.
+        own = ["Office", *(i for i in saved if i != "Office")]
+        self.assertNotEqual([i for i in now if i not in ignored], [i for i in own if i not in ignored])
 
     def test_another_cinnamenu_is_left_alone(self) -> None:
         self.assertIsNone(migration.patched(APPLET, OLD_CATEGORIES))

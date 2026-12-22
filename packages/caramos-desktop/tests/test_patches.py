@@ -5,8 +5,8 @@ command that changes a file, and with each such command failing.
 The owner stands for cinnamon-common: a.js has the patch big-icons; b.js and c.js are the group clock, in which c.js
 calls a function that the patch adds to b.js. The desktop must never have the patched c.js next to a b.js without it.
 
-`make test` runs two of the six sweeps, and watches single calls at every moment (watching_points). CARAMOS_SWEEPS=all
-runs them all (diversion-sweeps.yml): set it after a change of lib/patches.sh or lib/divert.sh.
+`make test` runs three of the nine sweeps, and watches single calls at every moment (watching_points).
+CARAMOS_SWEEPS=all runs them all (diversion-sweeps.yml): set it after a change of lib/patches.sh or lib/divert.sh.
 """
 
 from __future__ import annotations
@@ -36,6 +36,8 @@ JS = "/usr/share/cinnamon/js"
 A, B, C = f"{JS}/a.js", f"{JS}/b.js", f"{JS}/c.js"
 TARGETS = (A, B, C)
 LINES = f"big-icons {A} {OWNER}\nclock {B} {OWNER}\nclock {C} {OWNER}\n"
+# The clock as a name of three files, a.js the last one.
+THREE_LINES = f"clock {B} {OWNER}\nclock {C} {OWNER}\nclock {A} {OWNER}\n"
 CONFIGURE = ("--configure", "-a")
 # What the patches change, and what they make of it.
 SIZE, BIG = "let size = 16;\n", "let size = 24;\n"
@@ -76,6 +78,11 @@ def patches(series: str = "6.6", *, size: str = BIG) -> dict[str, str]:
         f"{group}/{series}/{name}.js.patch": diff(texts[name], patched_text(name, texts[name], size=size))
         for group, name in (("big-icons", "a"), ("clock", "b"), ("clock", "c"))
     }
+
+
+def three_patches() -> dict[str, str]:
+    """The patch files of THREE_LINES."""
+    return {f"clock/{path.partition('/')[2]}": text for path, text in patches().items()}
 
 
 def owner_files(
@@ -135,6 +142,12 @@ def watching_points() -> str:
     done
 """,
     )
+
+
+def frozen_too(path: str) -> str:
+    """What frozen_points() of test_divert adds to the points of any kind: also to those with which commands fail."""
+    text = frozen_points(path).removeprefix(fakepkg.FAILPOINTS)
+    return text.replace("caramos_qa_point;", "caramos_qa_point || return 1;")
 
 
 def md5(text: str | bytes) -> str:
@@ -197,6 +210,19 @@ class PatchCase(DivertCase):
         dpkg_divert(root, "--package", "ours", "--rename", "--remove", C)
         dpkg_divert(root, *diversion)
         root.write(C, "somebody's\n")
+
+    def three(self, version: str = "1", *, points: str = fakepkg.FAILPOINTS) -> Path:
+        return self.ours(version, lines=THREE_LINES, patch_files=three_patches(), points=points)
+
+    def third_taken(self) -> FakeRoot:
+        """A name of three patched files, of which another package has diverted the third since."""
+        root = self.root(self.owner_deb(), self.three())
+        self.assertPatched(root)
+        (root.base / A.lstrip("/")).unlink()
+        dpkg_divert(root, "--package", "ours", "--rename", "--remove", A)
+        dpkg_divert(root, "--package", "other", "--rename", "--divert", f"{A}.other", "--add", A)
+        root.write(A, "somebody's\n")
+        return root
 
     def assertNeverBroken(self, root: FakeRoot) -> None:
         """Since the last look: with a package of watching_points(), no moment had a caller without its callee."""
@@ -588,18 +614,24 @@ class FormerFormTests(PatchCase):
 
     def test_diverted_by_somebody_and_two_go_back(self) -> None:
         # A name of three files, of which somebody took the third: c.js goes back to its owner before b.js.
-        lines = f"clock {B} {OWNER}\nclock {C} {OWNER}\nclock {A} {OWNER}\n"
-        files = {f"clock/{path.partition('/')[2]}": text for path, text in patches().items()}
-        root = self.root(self.owner_deb(), self.ours(lines=lines, patch_files=files))
-        self.assertPatched(root)
-        (root.base / A.lstrip("/")).unlink()
-        dpkg_divert(root, "--package", "ours", "--rename", "--remove", A)
-        dpkg_divert(root, "--package", "other", "--rename", "--divert", f"{A}.other", "--add", A)
-        result = root.install(self.ours("2", lines=lines, patch_files=files, points=watching_points()))
+        root = self.third_taken()
+        result = root.install(self.three("2", points=watching_points()))
         self.assertNeverBroken(root)
         self.assertIn("patch: clock failed, using upstream\n", result.stdout)
         self.assertEqual(root.diversions(), {A: (f"{A}.other", "other")})
         self.assertEqual((root.read(B), root.read(C)), (owner_text("b"), owner_text("c")))
+
+    def test_diverted_by_somebody_and_the_caller_is_damaged(self) -> None:
+        # The same three files, but c.js has nothing to go back to: b.js stays with it.
+        root = self.third_taken()
+        root.write(f"{C}.real", "")
+        before = (root.read(B), root.read(C))
+        result = root.install(self.three("2"))
+        self.assertIn(f"patch: waiting for clock, {C}.real is damaged\n", result.stdout)
+        self.assertEqual((root.read(B), root.read(C)), before)
+        self.ok(root.dpkg("--install", str(self.update())))
+        self.assertEqual(root.diversions(), {A: (f"{A}.other", "other")})
+        self.assertEqual((root.read(B), root.read(C)), (owner_text("b", top=NEW_TOP), owner_text("c", top=NEW_TOP)))
 
     def test_diverted_by_somebody_and_damaged(self) -> None:
         # There is nothing to give back until the owner's next update.
@@ -744,6 +776,57 @@ class RemovalTests(PatchCase):
         self.assertEqual(root.read(f"{C}.other"), owner_text("c"))
         self.assertEqual(root.diversions(), {C: (f"{C}.other", "other")})
 
+    def assertStayedPatched(self, root: FakeRoot, before: tuple[str, str]) -> None:
+        """Our package is gone; b.js and c.js are as before it went, and a.js is its owner's."""
+        self.assertNeverBroken(root)
+        self.assertEqual((root.read(B), root.read(C)), before)
+        self.assertEqual(root.read(A), owner_text("a"))
+        self.assertEqual(root.diversions(), {})
+        self.assertMissing(root, *(f"{target}.real" for target in TARGETS))
+
+    def test_removed_while_a_file_is_frozen(self) -> None:
+        # A person froze one of two patched files: the other one stays patched as well, also after the removal.
+        for path in (B, C):
+            for call in ("--remove", "--purge"):
+                with self.subTest(path, call=call):
+                    root = self.root(self.owner_deb(), self.ours())
+                    before = (root.read(B), root.read(C))
+                    root.install(self.ours("2", points=watching_points() + frozen_too(path)))
+                    result = self.ok(root.dpkg(call, "ours"))
+                    self.assertStayedPatched(root, before)
+                    self.assertEqual(result.stdout.count("patch:"), 1, result.stdout)
+                    self.assertIn(f"patch: clock stays patched, {path} cannot be changed\n", result.stdout)
+        # Unlocked: the owner's next update brings both.
+        self.ok(root.dpkg("--install", str(self.update())))
+        self.assertEqual((root.read(B), root.read(C)), (owner_text("b", top=NEW_TOP), owner_text("c", top=NEW_TOP)))
+
+    def test_removed_while_a_file_of_the_owner_is_frozen(self) -> None:
+        # c.js was not patched when it was frozen, so nothing is held back.
+        root = self.root(self.owner_deb(files=owner_files(edits={"b": 9})), self.ours())
+        root.install(self.ours("2", points=frozen_points(C)))
+        result = self.ok(root.dpkg("--purge", "ours"))
+        self.assertNotIn("patch:", result.stdout)
+        self.assertSame(root, self.root(self.owner_deb(files=owner_files(edits={"b": 9}))))
+
+    def test_removed_while_a_diverted_file_is_missing(self) -> None:
+        # Somebody deleted it. There is nothing to give back for it, so the other one stays with it.
+        for path in (B, C):
+            with self.subTest(path):
+                root = self.root(self.owner_deb(), self.ours(points=watching_points()))
+                before = (root.read(B), root.read(C))
+                (root.base / f"{path}.real".lstrip("/")).unlink()
+                result = self.ok(root.dpkg("--purge", "ours"))
+                self.assertStayedPatched(root, before)
+                self.assertIn(f"patch: waiting for clock, {path}.real is damaged\n", result.stdout)
+
+    def test_removal_goes_on_after_a_cut(self) -> None:
+        # c.js has gone back to its owner, but its diversion is still there: the original is not missing.
+        root = self.root(self.owner_deb(), self.ours())
+        (root.base / f"{C}.real".lstrip("/")).rename(root.base / C.lstrip("/"))
+        result = self.ok(root.dpkg("--purge", "ours"))
+        self.assertNotIn("patch:", result.stdout)
+        self.assertSame(root, self.root(self.owner_deb()))
+
     def test_purged_before_configure(self) -> None:
         root = self.root(self.owner_deb(), self.ours())
         self.ok(root.dpkg("--unpack", str(self.ours("2"))))
@@ -865,6 +948,18 @@ class ConditionTests(PatchCase):
                 self.run_apply(root, 100000, fakepkg.FAILPOINTS)
                 self.assertPatched(root, b=owner_text("b", top=NEW_TOP), c=owner_text("c", top=NEW_TOP))
 
+    def test_empty_file_without_a_record(self) -> None:
+        # dpkg has no md5 for b.js, and a power cut emptied its diverted file: it does not go over the working one.
+        root = self.updated(top=NEW_TOP)
+        sums = root.admindir / f"info/{OWNER}.md5sums"
+        kept = [line for line in sums.read_text(encoding="utf-8").splitlines(True) if not line.endswith(f"{B[1:]}\n")]
+        sums.write_text("".join(kept), encoding="utf-8")
+        root.write(f"{B}.real", "")
+        before = (root.read(B), root.read(C))
+        output, _ = self.run_apply(root, 100000, fakepkg.FAILPOINTS + MISSING_PATCH)
+        self.assertIn("patch: clock failed, its files stay as they are\n", output)
+        self.assertEqual((root.read(B), root.read(C)), before)
+
     def test_no_line_can_be_written(self) -> None:
         # The output goes to a file on a full disk: every way that a name can end, and the lines of lib/divert.sh.
         full = Path("/dev/full")
@@ -905,8 +1000,8 @@ def cut_and_go_on(start: Path, call: tuple[str, ...], number: int, base: Path, f
         problems.append(f"{where}, purged: exit status {done.returncode}: {done.stdout}{done.stderr}")
     problems += [f"{where}, purged: {problem}" for problem in whole(files)]
     problems += [f"{where}, purged: {path} is left" for path in files if path.endswith(".real") or ".caramos-" in path]
-    if purged.diversions():
-        problems.append(f"{where}, purged: {purged.diversions()}")
+    if ours := [path for path, (_, by) in purged.diversions().items() if by == "ours"]:
+        problems.append(f"{where}, purged: {ours} still diverted")
     shutil.rmtree(purged.base)
     for again in (CONFIGURE, call):
         done = root.dpkg(*again)
@@ -925,8 +1020,16 @@ class KilledAnywhereTests(PatchCase):
     read-only disk. After each cut and after a straight purge from there every target has content, and the patched c.js
     never stands next to a b.js without the function it calls; `--configure -a` and the call again end as without it."""
 
-    def sweep(self, call: tuple[str, ...], make: Callable[[Path], FakeRoot], files: dict[str, str] | None = None) -> None:
-        """`make(ours)` gives the computer before the call; OURS in the call stands for our package."""
+    def sweep(
+        self,
+        call: tuple[str, ...],
+        make: Callable[[Path], FakeRoot],
+        *args: str,
+        points: str = "",
+        **ours_kwargs: object,
+    ) -> None:
+        """`make(ours)` gives the computer before the call; OURS in the call stands for our package. `points` comes
+        after the failure points of its scripts; the rest is for ours()."""
         folder = self.folder("sweep")
         # At most four: each dpkg call under fakeroot takes memory, and the job has 4 GB.
         workers = min(4, len(os.sched_getaffinity(0)))
@@ -934,7 +1037,8 @@ class KilledAnywhereTests(PatchCase):
         counts = []
         with ProcessPoolExecutor(workers) as pool:
             for failing in (False, True):
-                ours = self.ours(points=failing_commands() if failing else fakepkg.FAILPOINTS, patch_files=files)
+                own_points = (failing_commands() if failing else fakepkg.FAILPOINTS) + points
+                ours = self.ours(*args, points=own_points, **ours_kwargs)  # type: ignore[arg-type]
                 start = make(ours)
                 cut_call = tuple(str(ours) if part == "OURS" else part for part in call)
                 end = self.copy(start)
@@ -969,7 +1073,7 @@ class KilledAnywhereTests(PatchCase):
                 root.write(target, text)
             return root
 
-        self.sweep(("--install", "OURS"), make, patches() | RED)
+        self.sweep(("--install", "OURS"), make, patch_files=patches() | RED)
 
     @unittest.skipUnless(ALL_SWEEPS, "CARAMOS_SWEEPS=all")
     def test_owners_update(self) -> None:
@@ -978,6 +1082,25 @@ class KilledAnywhereTests(PatchCase):
     def test_update_that_no_longer_fits(self) -> None:
         # The dangerous one: c.js goes back first, then b.js.
         self.sweep(("--install", str(self.update(edits={"a": 14, "b": 9}))), self.installed)
+
+    def test_the_others_go_back_when_one_is_taken(self) -> None:
+        # caramos_patches_leave, with a name of three files: c.js, then b.js.
+        three = {"lines": THREE_LINES, "patch_files": three_patches()}
+        self.sweep(("--install", "OURS"), lambda ours: self.third_taken(), "2", **three)
+
+    @unittest.skipUnless(ALL_SWEEPS, "CARAMOS_SWEEPS=all")
+    def test_the_owners_files_after_a_failure(self) -> None:
+        # caramos_patches_retreat: `patch` is missing.
+        self.sweep(("--install", "OURS"), lambda ours: self.installed(self.ours()), "2", points=MISSING_PATCH)
+
+    @unittest.skipUnless(ALL_SWEEPS, "CARAMOS_SWEEPS=all")
+    def test_remove_with_a_frozen_file(self) -> None:
+        def make(ours: Path) -> FakeRoot:
+            root = self.installed(self.ours())
+            root.install(ours)
+            return root
+
+        self.sweep(("--remove", "ours"), make, "2", points=frozen_too(C))
 
     @unittest.skipUnless(ALL_SWEEPS, "CARAMOS_SWEEPS=all")
     def test_remove(self) -> None:

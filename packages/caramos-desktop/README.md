@@ -109,7 +109,7 @@ calls made from those lines, `# lib/<name>.sh` above the functions of a library.
 | | `configure`, `triggered`, `abort-remove`, `abort-deconfigure`, `abort-upgrade` | `.patches` |
 | | any | the fragments, then debhelper's part |
 | prerm | any | debhelper's part, then the fragments |
-| | `remove` | for each `.patches` name, keeping its files together when one diverted file is damaged; undoing every diversion, the last line first |
+| | `remove` | for each `.patches` name, keeping its files together when one of them has to stay patched; undoing every diversion, the last line first |
 | postrm | any | debhelper's part, then the fragments |
 | | `remove`, `purge`, `abort-install`, `abort-upgrade` | putting an adopted file back that was not replaced |
 | | `remove`, `purge`, `abort-install` | deleting the `.caramos-new` that a kill can leave next to a target of `.originals` or `.line-back`; the diversions once more: dpkg runs no prerm for a package that was never configured |
@@ -177,20 +177,24 @@ happens to a name:
 - **A file is not ours to change**: somebody else diverts it, a person froze it (`chattr +i`), or it is a folder. All
   files of a name are asked for before the first is diverted, so nothing changes, and the `divert:` line above says
   which file it is. If the others were patched before, they go back to their owner and follow its updates. Only next to
-  a patched file that is frozen they stay patched, all of the same old version, until the person takes the lock away.
-- **A diverted file is damaged**, by a power cut (`patch: waiting for <name>, <file> is damaged`): all files of the name
-  keep their content, also when our package is removed, because one that goes back alone could leave the others calling
-  what it no longer has. The owner's next update brings clean files.
+  a patched file that is frozen they stay patched, all of the same old version, also when our package is removed
+  (`patch: <name> stays patched, <path> cannot be changed`). When the person has taken the lock away, or the other
+  diversion is gone, nothing happens by itself: the name is tried again when one of our triggers fires, at the next
+  update of an owner whose files are still diverted, or at our own next version.
+- **A diverted file is damaged**, by a power cut, or somebody deleted it before our package was removed (`patch: waiting
+  for <name>, <file> is damaged`): all files of the name keep their content, also when our package is removed, because
+  one that goes back alone could leave the others calling what it no longer has. The owner's next update brings clean
+  files.
 
 A patched file is ours: what a person changes in it does not last. It is gone, without a log line, when the owner's or
 our next update builds the file again, or when our package is removed. An edit made before our package came is kept, and
 the name waits.
 
 `tests/test_divert.py` and `tests/test_patches.py` kill dpkg before every command of `lib/divert.sh` and
-`lib/patches.sh` that changes a file, and let each of them fail, over installs, updates and removals: 18 and 6 such
-sweeps. `make test` runs seven and two of them. `CARAMOS_SWEEPS=all` runs them all, which takes about half an hour of
-processor time; the workflow `diversion-sweeps.yml` does that when the libraries or their tests change, and fails when
-one is skipped.
+`lib/patches.sh` that changes a file, and let each of them fail, over installs, updates and removals: 18 and 9 such
+sweeps. `make test` runs seven and three of them. `CARAMOS_SWEEPS=all` runs them all, which takes more than half an hour
+of processor time; the workflow `diversion-sweeps.yml` does that when the libraries or their tests change, and fails
+when one is skipped.
 
 The tests refuse to run as root (`sudo make test`): dpkg runs the maintainer scripts outside a chroot there, so a path
 without `$DPKG_ROOT` would change the real system. The scripts get a minimal environment (`PATH`, `LANG`, `LC_ALL`,

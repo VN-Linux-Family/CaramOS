@@ -61,7 +61,8 @@ class Folder(unittest.TestCase):
         with mock.patch.object(stats, "log_info") as self.log:
             return stats.daily("1.5.2", edition, now=now, sender=sender, settings=self.settings, last=self.last,
                                machine=self.machine, live=lambda: live, root=self.root,
-                               update_state=self.root / "var/lib/caramos-ota/state.json", mac=mac)
+                               update_state=self.root / "var/lib/caramos-ota/state.json",
+                               rollout_file=self.root / "var/lib/caramos-ota/rollout.json", mac=mac)
 
     def last_try(self, **entry) -> None:
         """state.json with the last automatic try, as auto_update.record writes it."""
@@ -163,6 +164,47 @@ class CountTests(Folder):
                 sender = Sender()
                 self.assertEqual(stats.SENT, self.daily(sender, self.NOW))
                 self.assertNotIn("wait", sender.calls[0][1])
+
+    def held(self, text: str) -> str | None:
+        """The reason a computer on 1.5.2 reports, with this in the rollout's state file."""
+
+        path = self.root / "var/lib/caramos-ota/rollout.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        self.last.unlink(missing_ok=True)
+        sender = Sender()
+        self.assertEqual(stats.SENT, self.daily(sender, self.NOW))
+        self.assertEqual(text, path.read_text(encoding="utf-8"), "only read here")
+        return sender.calls[0][1].get("wait")
+
+    def test_a_version_that_waits_its_turn(self) -> None:
+        def state(release: str, reason: str) -> str:
+            return json.dumps({"schema": 1, "releases": {}, "waiting": {"release": release, "reason": reason}})
+
+        for release, reason, wait in (
+                ("1.7.0.2", "rollout", "rollout"),
+                ("1.7.0.2", "rollout-unreachable", "rollout-unreachable"),
+                ("1.7.0~test5", "rollout", "rollout"),
+                ("1.5.2", "rollout", None),          # /etc/caramos-release has reached it
+                ("1.5.1", "rollout", None),
+                ("1.5.2~test5", "rollout", None),
+                ("next", "rollout", None),
+                ("1.7.0.2", "in the user's words", None)):
+            with self.subTest(release=release, reason=reason):
+                self.assertEqual(wait, self.held(state(release, reason)))
+        for broken in ("{not json", "[]", "", json.dumps({"schema": 1, "releases": {}, "waiting": "1.7.0.2"})):
+            with self.subTest(broken=broken):
+                self.assertIsNone(self.held(broken))
+
+    def test_the_last_try_comes_before_the_turn(self) -> None:
+        held = json.dumps({"schema": 1, "releases": {}, "waiting": {"release": "1.7.0.2", "reason": "rollout"}})
+        self.last_try(outcome="failed", reason="", release="1.7.0.1")
+        with mock.patch.dict("sys.modules", {"caramos_ota.rollout": None}):    # a broken gate does not hide it either
+            self.assertEqual("failed", self.held(held))
+        self.last_try(outcome="done", reason="", release="1.7.0.1")
+        self.assertEqual("rollout", self.held(held))
+        with mock.patch.dict("sys.modules", {"caramos_ota.rollout": None}):
+            self.assertIsNone(self.held(held))
 
     def test_the_reasons_are_the_automatic_updates(self) -> None:
         from caramos_ota import auto_update
@@ -270,6 +312,14 @@ class SettingsFileTests(Folder):
             self.assertEqual(set(self.FIELD_WORDS), fields,
                              "name a new field in stats.SETTINGS_TEXT (the text it replaces joins OLD_SETTINGS_TEXTS), "
                              "in the docstring of stats.py and in `caramos-ota --help`, then add it here")
+        for field, name in self.FIELD_WORDS.items():
+            with self.subTest(field=field):
+                self.assertIn(name, words)
+
+    def test_the_help_names_every_field(self) -> None:
+        actions = cli.build_parser()._actions    # noqa: SLF001 - --help wraps its lines at any place
+        words = " ".join(next(action.help for action in actions if "--stats" in action.option_strings).split())
+        self.assertIn("nothing else", words)
         for field, name in self.FIELD_WORDS.items():
             with self.subTest(field=field):
                 self.assertIn(name, words)
@@ -487,6 +537,18 @@ class CliTests(unittest.TestCase):
                 mock.patch.object(stats, "log_info") as log:
             stats.run_from_check("1.5.2")
         self.assertIn("skipped", log.call_args.args[0])
+
+    def test_a_count_that_hangs_does_not_hold_the_check(self) -> None:
+        """The check has no time limit, and the self-update comes after the count: a network card that never answers, or
+        a site that sends a byte now and then, would keep this computer from every later version."""
+
+        never = threading.Event()
+        self.addCleanup(never.set)
+        with mock.patch.object(stats, "daily", side_effect=lambda *_args: never.wait()), \
+                mock.patch.object(stats, "refresh_settings_text", return_value=False), \
+                mock.patch.object(stats, "COUNT_SECONDS", 0.1), mock.patch.object(stats, "log_info") as log:
+            stats.run_from_check("1.5.2")
+        self.assertIn("the check goes on", log.call_args.args[0])
 
     def test_status_says_whether_it_is_on(self) -> None:
         with tempfile.TemporaryDirectory() as folder:

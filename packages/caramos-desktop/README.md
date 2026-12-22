@@ -47,6 +47,14 @@ every kind but the script fragments. `debian/rules` runs the tool twice; a wrong
 | Vendored files | `debian/copyright.d/<NN>-<area>`: DEP-5 stanzas | Added to the `copyright` file of every binary package. |
 | Say which old files may be deleted | `data/leftovers/<NN>-<area>.txt`: `<target path>`, two spaces, `#` and the reason | [data/leftovers/README](data/leftovers/README). |
 
+A file that has to be made at build time comes from a build step: an executable `debian/build.d/<NN>-<name>` that
+`debian/rules` runs in the package folder, before `dh_install`, in the order of the names. It writes into
+`debian/<binary>/`; a step that is not executable, or that fails, fails the build (`debian/build.d/README`).
+
+`debian/rules` has no systemd snippets (an empty `override_dh_installsystemd`): a unit in `payload/` is shipped and nothing
+else happens, so the area that ships a unit with an `[Install]` section enables it in its own postinst (and purges it in its
+postrm). A test fails when a built package ships such a unit that its postinst does not name.
+
 `<owner>` may name alternatives where it depends on the edition, `mint-info-cinnamon|mint-info-xfce`, but not in
 `.patches`. The owner need not be installed: the line takes effect when it comes. `local:.distrib` marks a path that a
 migration of caramos-ota diverted: the diversion changes hands, and no file moves. A package never ships a file at a path

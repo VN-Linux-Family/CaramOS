@@ -67,26 +67,22 @@ TASKBAR_ROOM_MIGRATION = "20261215100000_taskbar_apps_keep_their_room"
 # which is all the hover change does. The CENTER lines that change looks for are not Cinnamon's: the ISO hook
 # 0170-cinnamon-task17-spices writes them, so only a tray as the ISO installed it has them.
 NATIVE_FULL_HEIGHT_TRAY = "            button.set_y_align(Clutter.ActorAlign.FILL);\n"
+# Every file the seven changes touch, as dpkg names it. Written out, not read from the migrations: loading those here
+# would let one damaged migration stop all seven changes before the OTA log is open. A test compares the two.
+TARGETS: tuple[str, ...] = (
+    "/usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/appGroup.js",
+    "/usr/share/cinnamon/applets/systray@cinnamon.org/applet.js",
+    "/usr/share/cinnamon/cinnamon-settings/modules/cs_backgrounds.py",
+    "/usr/share/cinnamon/applets/calendar@cinnamon.org/calendar.js",
+    "/usr/share/cinnamon/applets/calendar@cinnamon.org/applet.js",
+    "/usr/share/cinnamon/js/misc/inputMethod.js",
+    "/usr/share/nemo/actions/change-background.nemo_action",
+    "/usr/share/cinnamon/js/ui/panel.js",
+)
 
 
 def _migration(name: str) -> ModuleType:
     return importlib.import_module(f"caramos_ota_update.migrations.{name}.migration")
-
-
-# Every file the seven changes touch, as dpkg names it, from the migrations that first made them.
-TARGETS: tuple[str, ...] = tuple(
-    str(path)
-    for path in (
-        _migration(TASKBAR_MIGRATION).APP_GROUP,
-        _migration(TASKBAR_MIGRATION).SYSTRAY_TARGET,  # TRAY_ORDER_MIGRATION changes it too
-        _migration(WALLPAPER_MIGRATION).CINNAMON_BACKGROUNDS_MODULE,
-        _migration(LUNAR_MIGRATION).CALENDAR_DIR / "calendar.js",
-        _migration(LUNAR_MIGRATION).CALENDAR_DIR / "applet.js",
-        _migration(PASSWORD_MIGRATION).INPUT_METHOD_JS,
-        _migration(NEMO_SPACES_MIGRATION).ACTION,
-        _migration(TASKBAR_ROOM_MIGRATION).PANEL_JS,
-    )
-)
 
 
 def _write_atomic(path: Path, content: str, mode: int) -> None:

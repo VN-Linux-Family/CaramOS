@@ -9,8 +9,10 @@ Mint's files must stay as Mint made them.
 from __future__ import annotations
 
 import contextlib
+import errno
 import io
 import json
+import os
 import tempfile
 import unittest
 from collections.abc import Iterable, Iterator
@@ -198,6 +200,22 @@ class RunsOnPackagesTests(MachineTestCase):
     def test_a_ledger_given_is_not_read_again(self) -> None:
         self.assertIs(True, seed.runs_on_packages(SEEDED, self.machine(ledger=RAN)))
         self.assertIs(False, seed.runs_on_packages(RAN, self.machine(ledger=SEEDED)))
+
+    def test_folders_a_normal_user_cannot_enter(self) -> None:
+        """The Update Center asks as the user: what they may not look at counts as not there, and never raises."""
+
+        root = self.machine(ledger=SEEDED, marker=True)
+        real_stat = os.stat
+        for name, denied, expected in (("the ledger's", (LEDGER,), True), ("both", (LEDGER, MARKER), False)):
+            hidden = {str(root / path) for path in denied}
+
+            def stat(path: object, *args: object, hidden: set[str] = hidden, **kwargs: object) -> os.stat_result:
+                if str(path) in hidden:
+                    raise PermissionError(errno.EACCES, os.strerror(errno.EACCES), str(path))
+                return real_stat(path, *args, **kwargs)
+
+            with self.subTest(folders=name), mock.patch.object(os, "stat", side_effect=stat):
+                self.assertIs(expected, seed.runs_on_packages(root=root))
 
     def test_the_settings_package_is_not_the_test(self) -> None:
         """A handover cut before its marker has the packages, and still has steps to run (design 4.5, step 1)."""

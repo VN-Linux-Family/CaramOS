@@ -65,7 +65,8 @@ def copyq(*args: str, output: bool = False) -> tuple[bool, str]:
 
 
 def desktop_theme() -> str:
-    """"dark" or "light", as the desktop is now: its preference for dark, or a dark GTK theme (Xfce has no preference)."""
+    """"dark" or "light", as the desktop is now: its preference for dark, or a dark GTK theme (Xfce has no preference, but
+    for the one CaramOS Looks sets)."""
 
     def value(*command: str) -> str:
         try:
@@ -75,7 +76,9 @@ def desktop_theme() -> str:
             return ""
 
     if "xfce" in os.environ.get("XDG_CURRENT_DESKTOP", "").lower():
-        return "dark" if "dark" in value("xfconf-query", "-c", "xsettings", "-p", "/Net/ThemeName") else "light"
+        theme = value("xfconf-query", "-c", "xsettings", "-p", "/Net/ThemeName")
+        if not theme.startswith("caramos-look-"):   # CaramOS Looks: a name for both, and the preference below
+            return "dark" if "dark" in theme else "light"
     preference = value("gsettings", "get", "org.gnome.desktop.interface", "color-scheme")
     return "dark" if preference == "prefer-dark" else "light"
 

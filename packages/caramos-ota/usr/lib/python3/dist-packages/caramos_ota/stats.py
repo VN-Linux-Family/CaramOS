@@ -1,6 +1,6 @@
 """How many CaramOS computers are in use each day, and where: once a day, the daily check tells the CaramOS site that
-this computer is on. The id it sends changes every day, so the days of one computer cannot be linked, and no id says
-which computer sent it.
+this computer is on. The id it sends changes every day: no two days of a computer can be linked by their ids, and no id
+says which computer sent it. The group number of a lab is weaker (org_id).
 
 What is sent
     POST URL with the JSON {"id": ..., "version": "1.5.4.1", "edition": "cinnamon" | "xfce", "setting": ...,
@@ -8,14 +8,17 @@ What is sent
     - id is the hex SHA-256 of /etc/machine-id + ":" + the permanent address of a network card (machine.py; empty
       without one) + ":" + the day (YYYY-MM-DD, UTC) + ":caramos-active". The address is in it from 1.7.0: the computers
       of a lab installed from one disk image have one machine-id, and counted as one until then. Neither the
-      machine-id nor the address can be read back from the id, and neither is sent, logged or saved;
+      machine-id nor the address can be read back from the id alone, and neither is sent, logged or saved. Someone who
+      has both the id and the machine-id finds the address by trying, so the machine-id must never be sent anywhere,
+      help requests included;
     - version is the CaramOS version, edition the desktop;
     - setting (from 1.5.4.1) says where the computer is used: "school" in a Computer Lab (caramos-lab's state, role
       "teacher" or "student"), "business" in CaramOS Business (/etc/caramos-business/role, "admin" or "employee"),
       "home" otherwise, with no role;
     - org is 16 hex digits of a SHA-256 that the computers of one lab, or of one business, share on that day: the lab's
       pairing code, or the business admin's key fingerprint, with the setting and the day. It tells how many computers
-      one place has that day; it changes every day and names no school, company or computer.
+      one place has that day; it changes every day and names no school, company or computer. A lab's days can still be
+      linked by trying every pairing code (org_id).
     - wait (from 1.5.4.2), only while a newer CaramOS version waits to install: why the last automatic try did not
       install it, one of the codes of auto_update.REASONS ("no-network": the start had no network, "in-use": someone
       was logged in, "battery", "gave-up", ...) or "failed". Computers that report an old version day after day (1.0.16
@@ -57,11 +60,11 @@ SETTINGS_FILE = Path("/etc/caramos-ota/stats.conf")
 SETTING = "STATS"
 SETTINGS_TEXT = """\
 # CaramOS counts the computers in use each day: the daily check sends a number that changes every day (made from this
-# computer's id and the address of a network card; neither can be read back from it), the CaramOS version, the
-# edition, whether the computer is in a Computer Lab or in CaramOS Business, its role there and a group number that
-# also changes every day, and in one word why a newer version is not installed yet: rollout, rollout-unreachable,
-# not-published, not-downloaded, ppa-disabled, held, disk, battery, metered, in-use, no-network, failed and the like.
-# Nothing else.
+# computer's id and the address of a network card; neither can be read back from the number alone), the CaramOS
+# version, the edition, whether the computer is in a Computer Lab or in CaramOS Business, its role there and a group
+# number that also changes every day, and in one word why a newer version is not installed yet: rollout,
+# rollout-unreachable, not-published, not-downloaded, ppa-disabled, held, disk, battery, metered, in-use, no-network,
+# failed and the like. Nothing else.
 # no: this count is not sent. Change it with: sudo caramos-ota --stats on|off
 {key}={value}
 """
@@ -251,7 +254,10 @@ def place(root: Path | None = None) -> tuple[str, str | None, str | None]:
 
 
 def org_id(setting: str, group: str, day: str) -> str:
-    """The id the computers of one place share on one day: the next day's cannot be linked to it."""
+    """The id the computers of one place share on one day; the next day's is another. A lab's group is its pairing code,
+    six digits: whoever tries the million codes finds the one behind a lab's number and can link the lab's days. A
+    business's group is the fingerprint of its admin's key, 64 bits, too many to try: only someone who knows it can link
+    the business's days."""
 
     return hashlib.sha256(f"{setting}:{group}:{day}:{ORG_SALT}".encode("utf-8")).hexdigest()[:16]
 

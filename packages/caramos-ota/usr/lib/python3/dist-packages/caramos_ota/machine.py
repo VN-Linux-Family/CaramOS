@@ -33,6 +33,10 @@ ADDRESS = re.compile(r"[0-9a-f]{2}(:[0-9a-f]{2}){5}")
 NO_ADDRESS = ("00:00:00:00:00:00", "ff:ff:ff:ff:ff:ff")   # the card has no permanent address
 USB_DEVICE = re.compile(r"[0-9]+-[0-9]+(\.[0-9]+)*")       # 1-2, or 1-2.1 behind a hub; not usb1, nor 1-2:1.0
 
+# Not cards, though they have a device and an address: a Thunderbolt cable to another computer (thunderbolt0) and the
+# internet of a phone over Bluetooth (bnep0). They come and go. The card in a Thunderbolt dock is on PCI, not here.
+LINKS = ("thunderbolt", "bluetooth")
+
 # Where a card is, the first choice first.
 INSIDE, INSIDE_ON_USB, OUTSIDE = range(3)
 
@@ -64,10 +68,14 @@ def _removable(device: Path) -> str:
 
 
 def _where(device: Path) -> int:
-    """Where a card is (its device in /sys/devices). Outside when it, or anything it is plugged into, is removable: the
-    card of a Thunderbolt dock is on PCI, like one inside. A USB card is inside only when the kernel calls every USB
-    device from the card up to the computer's own port fixed: it also says so of the card in a USB dock, but not of the
-    dock. The kernel has this from the firmware, which can be wrong about a port, so a card on PCI comes first."""
+    """Where a card is (its device in /sys/devices). Outside when it, or anything it is plugged into, is removable.
+
+    The card of a Thunderbolt dock is on PCI, like one inside: it is seen as outside only when the firmware marks the
+    Thunderbolt port as external. Where it does not, the card counts as inside, and the answer can change with the dock.
+
+    A USB card is inside only when the kernel calls every USB device from the card up to the computer's own port fixed:
+    it also says so of the card in a USB dock, but not of the dock. The kernel has this from the firmware too, which can
+    be wrong about a port, so a card on PCI comes first."""
 
     chain = [(folder.name, _removable(folder)) for folder in (device, *device.parents)]
     if any(said == "removable" for _, said in chain):
@@ -90,6 +98,8 @@ def permanent_mac(net: Path = NET, read: Callable[[str], str] = ethtool_address)
         try:
             device = (card / "device").resolve(strict=True)    # lo, docker0, veth* and tun* have none
             if (card / "type").read_text(encoding="ascii").strip() != ARPHRD_ETHER:
+                continue
+            if (device / "subsystem").resolve().name in LINKS:
                 continue
             address = read(card.name).lower()
         except (OSError, UnicodeDecodeError):    # unplugged meanwhile

@@ -265,6 +265,7 @@ class SettingsFileTests(Folder):
                                        "rollout"))
         words = " ".join(line.removeprefix("# ") for line in stats.SETTINGS_TEXT.splitlines())
         self.assertIn(" Nothing else.", words)
+        self.assertIn("the address of a network card; neither can be read back from the number alone", words)
         for fields in (in_code, set(report)):
             self.assertEqual(set(self.FIELD_WORDS), fields,
                              "name a new field in stats.SETTINGS_TEXT (the text it replaces joins OLD_SETTINGS_TEXTS), "
@@ -279,7 +280,6 @@ class SettingsFileTests(Folder):
         new = {"rollout", "rollout-unreachable", "not-published", "not-downloaded", "ppa-disabled", "held"}
         self.assertLessEqual(new, set(codes))
         self.assertLessEqual(set(codes) - new, {*auto_update.REASONS, auto_update.FAILED}, "words the count can send")
-        self.assertIn("address of a network card", stats.SETTINGS_TEXT.replace("\n# ", " "))
 
     def test_off_still_turns_it_off(self) -> None:
         for enabled in (False, True):

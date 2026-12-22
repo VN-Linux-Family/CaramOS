@@ -32,6 +32,8 @@ USB_IN_HUB_CARD = f"{USB_HUB}/1-4.1"
 USB_IN_HUB = f"{USB_IN_HUB_CARD}/1-4.1:1.0"
 DOCK_PORT = f"{PCI}/0000:00:07.0/0000:05:00.0"
 DOCK = f"{DOCK_PORT}/0000:06:01.0/0000:3a:00.0"
+OTHER_COMPUTER = f"{PCI}/0000:00:0d.2/domain0/0-0/0-1/0-1.0"        # joined by a Thunderbolt cable
+PHONE = f"{PCI}/0000:00:14.7/bluetooth/hci0/hci0:256"               # joined by a Bluetooth adapter on PCI
 
 
 class Computer(unittest.TestCase):
@@ -61,6 +63,12 @@ class Computer(unittest.TestCase):
         folder = self.sys / device
         folder.mkdir(parents=True, exist_ok=True)
         (folder / "removable").write_text(value + "\n", encoding="ascii")
+
+    def subsystem(self, device: str, folder: str) -> None:
+        """The kernel's part a device belongs to: a link to bus/<name> or class/<name>."""
+
+        (self.sys / folder).mkdir(parents=True, exist_ok=True)
+        (self.sys / device / "subsystem").symlink_to(self.sys / folder)
 
     def rename(self, old: str, new: str) -> None:
         folder = (self.net / old).resolve()
@@ -97,6 +105,24 @@ class PermanentMacTests(Computer):
         self.assertEqual(WIFI, self.mac(), "another name")
         (self.net / "wlp3s0/address").write_text(RANDOM + "\n", encoding="ascii")
         self.assertEqual(WIFI, self.mac(), "a random address in use")
+
+    def test_a_cable_to_another_computer_is_not_a_card(self) -> None:
+        """thunderbolt0 has a made-up address that begins with 02 or 12, so it would nearly always be the lowest."""
+
+        self.card("thunderbolt0", RANDOM, OTHER_COMPUTER)
+        self.subsystem(OTHER_COMPUTER, "bus/thunderbolt")
+        self.assertEqual("", self.mac())
+        self.card("wlp2s0", WIFI)
+        self.subsystem(BUILT_IN, "bus/pci")
+        self.assertEqual(WIFI, self.mac())
+
+    def test_a_phone_over_bluetooth_is_not_a_card(self) -> None:
+        self.card("bnep0", LOWER, PHONE)
+        self.subsystem(PHONE, "class/bluetooth")
+        self.assertEqual("", self.mac())
+        self.card("wlp2s0", WIFI)
+        self.subsystem(BUILT_IN, "bus/pci")
+        self.assertEqual(WIFI, self.mac())
 
     def test_a_usb_card_alone_is_used(self) -> None:
         self.card("wlx5254004a0050", WIFI, USB)

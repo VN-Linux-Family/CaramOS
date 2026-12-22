@@ -40,5 +40,6 @@ Khi dựng ISO bản Xfce, `scripts/ota_bootstrap.sh` (`install_xfce_panel_plugi
 đầu tiên có Xfce, phải đưa gói lên PPA trước khi gắn tag.
 
 Cấu hình mặc định (ứng dụng ghim, chấm báo) nằm ở
-`config/includes.chroot.xfce/etc/xdg/caramos-xfce/xfce4/panel/docklike.rc`. Hình đảo nằm ở
+`config/includes.chroot.xfce/etc/xdg/caramos-xfce/xfce4/panel/docklike.rc` (từ 1.7.0 còn có ở
+`/usr/share/caramos/xfce/xfce4/panel/docklike.rc`, gói `caramos-settings-xfce`). Hình đảo nằm ở
 `packages/caramos-ota/usr/share/caramos-ota/xfce/panel-islands.css`.

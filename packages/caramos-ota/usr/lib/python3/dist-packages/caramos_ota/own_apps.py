@@ -15,13 +15,30 @@ self-update) and the App Center (its GitHub Release) have their own paths.
 It never installs a package that is not there. It leaves alone a package someone held with `apt-mark hold`, or one
 dpkg has not finished installing. apt-get install marks what it is given as manually installed, so the packages that
 were automatically installed are marked so again afterwards (as system_update.py does). A failure is logged and never
-fails the check. All the upgradable packages go to apt-get in one command, so a package and the one it needs at the
-same version (xfdesktop4 and xfdesktop4-data) upgrade together. That command never removes a package (--no-remove):
-apt-get stops instead. When it fails, each package is tried alone, also without removals, so one package that cannot
-be installed (a Launchpad build published halfway, a missing dependency) does not hold back the others. A package
-alone still brings what its Depends need at the same version: xfdesktop4 upgrades xfdesktop4-data.
+fails the check.
 
-Phase 4a adds the per-release list: the version of each PPA package that the installed caramos-ota allows.
+What belongs to the release, and when it may go in:
+- Each caramos-ota lists the version every PPA package has in its release (release_packages.py). A package goes up to
+  that version and no further; one that is not listed stays. caramos-ota has updated itself before this step, so a
+  release's packages land in the same check as its caramos-ota, and a computer whose turn has not come keeps its
+  caramos-ota and with it the old packages.
+- When there is something to upgrade, the rollout gate is asked about the release of the installed caramos-ota
+  (rollout.py). On "wait", or when the gate itself is broken, nothing is installed; the next check asks again.
+
+One transaction, simulated first. All the packages go to apt-get in one command, by version (name=version), so a
+package and the one it needs at the same version (xfdesktop4 and xfdesktop4-data) upgrade together. Before it runs,
+`apt-get -s` says what it would do, and refusal() stops it when Depends would bring in caramos-ota, the App Center, or
+a PPA package beyond the list, or when it would remove a package. A removal is allowed only when the list names that
+package together with the listed package whose upgrade needs it gone (may_remove), and that one is being upgraded here.
+It has to be a package the computers already have: with the name of a new dependency that replaces the old package, the
+removal is never allowed and everything that needs it waits. Without a removal, the command has --no-remove. New
+dependencies from Ubuntu or Mint are fine. When the set is refused or fails, each package is tried alone by the same
+rules, so one that cannot be installed (a Launchpad build published halfway, a missing dependency) does not hold back
+the others. A package alone still brings what its Depends need at the same version: xfdesktop4 upgrades
+xfdesktop4-data.
+
+cli.py loads this module when it starts, so rollout and release_packages are imported inside the functions that use
+them: when one of them is broken, only this step fails, never the self-update that brings its fix.
 """
 
 from __future__ import annotations
@@ -29,11 +46,16 @@ from __future__ import annotations
 import os
 import re
 from collections.abc import Callable, Iterable
+from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-from .apt import english_environment, install_packages, package_status, run_command
+from .apt import english_environment, install_packages, installed_version, package_status, run_command
 from .constants import PPA_PATTERN
 from .logging_utils import log_error, log_info, log_warn
+
+if TYPE_CHECKING:
+    from .release_packages import ReleasePackages
 
 # The package lists of the CaramOS PPA and of its test PPA (caram-os-test), compressed or not.
 PPA_LIST_GLOB = "*ppa.launchpadcontent.net_vietnamlinuxfamily_caram-os*_Packages*"
@@ -43,23 +65,65 @@ APT_HELPER = "/usr/lib/apt/apt-helper"
 EXCLUDED = frozenset({"caramos-ota", "caramos-app-center"})
 # A Debian package name (Policy 5.6.1). Anything else in a list is not passed to dpkg or apt.
 PACKAGE_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9+.-]+$")
+# What `apt-get -s` prints for each package it would put in or take out ("Purg" when apt.conf asks for purges):
+#     Inst fcitx5 [5.1.7] (5.1.8 CaramOS Packages:<release> [amd64]) []
+#     Remv old-plugin [1.0]
+# The name of a package of another architecture ends with it (libc6:i386), a new package has no [old version], and the
+# text after the new version is the repository's label, which can be edited on Launchpad: never read. A package that is
+# taken out and put in again further down stays: apt does that with two that conflict with each other's old version,
+# counts "0 to remove", and --no-remove lets it.
+SIMULATED_WORDS = frozenset({"Inst", "Remv", "Purg"})
+SIMULATED_INSTALL_RE = re.compile(r"^Inst ([a-z0-9][a-z0-9+.-]+)(:[a-z0-9-]+)?(?: \[[^\]\s]+\])? \((\S+) ")
+SIMULATED_REMOVAL_RE = re.compile(r"^(?:Remv|Purg) ([a-z0-9][a-z0-9+.-]+)(:[a-z0-9-]+)?(?: |$)")
+# apt's own words in the log, cut here: a computer with many broken packages gets pages of them.
+APT_WORDS_LENGTH = 1500
+# With APT::Get::AutomaticRemove in someone's apt.conf, every install would also remove what is no longer needed.
+KEEP_UNNEEDED = ("-o", "APT::Get::AutomaticRemove=false")
+# apt-get waits for dpkg's lock (apt.apt_get) and works out its transaction only then. What another program installed
+# meanwhile was not simulated, and without --no-remove it could be removed. So an install that may remove something
+# does not wait: when another program is busy, it fails, and the next check does it.
+DO_NOT_WAIT = ("-o", "DPkg::Lock::Timeout=0")
+
+
+@dataclass(frozen=True)
+class Upgrade:
+    """An installed package, its version and the PPA's newer one."""
+
+    name: str
+    installed: str
+    offered: str
+
+    @property
+    def spec(self) -> str:
+        """What apt-get install is given: exactly the version that was looked at."""
+
+        return f"{self.name}={self.offered}"
+
+
+@dataclass(frozen=True)
+class Simulation:
+    """What an apt-get install would do: package names without their architecture, and the versions it puts in."""
+
+    ok: bool
+    installs: dict[str, str]
+    removes: frozenset[str]
 
 
 def read_list(path: Path) -> str:
-    """The text of an APT list; apt-helper cat-file decompresses .lz4, .gz, .xz... as apt does."""
+    """The text of an APT list; apt-helper cat-file decompresses .lz4, .gz, .xz... as apt does. OSError when it cannot
+    be read: a package missing from the names would count as one of Ubuntu's (refusal)."""
 
     result = run_command([APT_HELPER, "cat-file", str(path)], capture=True, allow_fail=True)
     if result.returncode != 0:
-        log_warn(f"Could not read the APT list {path} (exit code {result.returncode})")
-        return ""
+        raise OSError(f"could not read the APT list {path} (exit code {result.returncode})")
     return result.stdout or ""
 
 
-def ppa_package_names(lists_dir: Path = APT_LISTS_DIR, read: Callable[[Path], str] = read_list) -> set[str]:
-    """The Package: names in the CaramOS PPA lists that apt update fetched."""
+def ppa_package_names(lists_dir: Path | None = None, read: Callable[[Path], str] = read_list) -> set[str]:
+    """The Package: names in the CaramOS PPA lists that apt update fetched (in APT_LISTS_DIR, read when called)."""
 
     names: set[str] = set()
-    for path in sorted(lists_dir.glob(PPA_LIST_GLOB)):
+    for path in sorted((APT_LISTS_DIR if lists_dir is None else lists_dir).glob(PPA_LIST_GLOB)):
         for line in read(path).splitlines():
             field, _, value = line.partition(":")
             if field.lower() == "package" and PACKAGE_NAME_RE.match(value.strip()):
@@ -68,8 +132,13 @@ def ppa_package_names(lists_dir: Path = APT_LISTS_DIR, read: Callable[[Path], st
 
 
 def apt_policy(package: str) -> str:
+    """What apt-cache policy says about a package that is in an APT list; OSError when it does not say it."""
+
     result = run_command(["apt-cache", "policy", package], capture=True, allow_fail=True, env=english_environment())
-    return result.stdout or ""
+    text = result.stdout or ""
+    if result.returncode != 0 or "\n  Candidate: " not in text:
+        raise OSError(f"apt-cache policy {package} gave no candidate (exit code {result.returncode})")
+    return text
 
 
 def _indent(line: str) -> int:
@@ -105,12 +174,25 @@ def candidate_from_ppa(package: str, policy: Callable[[str], str] = apt_policy) 
     return None
 
 
-def install_without_removals(packages: list[str]) -> bool:
-    return install_packages(packages, no_remove=True)
+def ppa_candidates(names: Iterable[str]) -> dict[str, str]:
+    """Name → version, for those of the names whose candidate comes from the CaramOS PPA. OSError when the PPA's lists
+    or a candidate cannot be read, never a shorter answer: refusal() lets in what is missing here."""
+
+    on_the_ppa = ppa_package_names()
+    if not on_the_ppa:
+        raise OSError("APT has no package list of the CaramOS PPA")
+    found = {name: candidate_from_ppa(name) for name in sorted(on_the_ppa.intersection(names))}
+    return {name: version for name, version in found.items() if version}
 
 
 def version_gt(left: str, right: str) -> bool:
     return run_command(["dpkg", "--compare-versions", left, "gt", right], allow_fail=True).returncode == 0
+
+
+def installed_engine() -> str:
+    """The version of the caramos-ota package. Not PRODUCT_VERSION: in a test build that is the branch's."""
+
+    return installed_version("caramos-ota")
 
 
 def held_packages() -> set[str]:
@@ -139,10 +221,12 @@ def upgradable_own_apps(status: Callable[[str], tuple[str, str]] = package_statu
                         candidate: Callable[[str], str | None] = candidate_from_ppa,
                         newer: Callable[[str, str], bool] = version_gt,
                         held: Callable[[], Iterable[str]] = held_packages,
-                        names: Callable[[], set[str]] = ppa_package_names) -> list[str]:
-    """The PPA packages installed here (fully: "ii") whose PPA candidate is newer, and that nobody held; sorted."""
+                        names: Callable[[], set[str]] = ppa_package_names,
+                        *, allowed: Callable[[str], str | None]) -> list[Upgrade]:
+    """The PPA packages installed here (fully: "ii") whose PPA candidate is newer, not above the version that
+    allowed(name) gives (None: the release does not list it), and that nobody held; sorted by name."""
 
-    found = []
+    found: list[Upgrade] = []
     holds: set[str] | None = None
     for package in sorted(set(names()) - EXCLUDED):
         state, installed = status(package)
@@ -151,54 +235,173 @@ def upgradable_own_apps(status: Callable[[str], tuple[str, str]] = package_statu
         offered = candidate(package)
         if not offered or offered == "(none)" or not newer(offered, installed):
             continue
+        limit = allowed(package)
+        if limit is None or newer(offered, limit):
+            log_info(f"{package} {offered} is on the PPA, but this caramos-ota does not list it: "
+                     f"not updated ({installed})")
+            continue
         if holds is None:
             holds = set(held())
         if package in holds:
             log_info(f"{package} is held: not updated ({installed}, the PPA has {offered})")
             continue
-        found.append(package)
+        found.append(Upgrade(package, installed, offered))
     return found
 
 
-def install_one_by_one(packages: list[str], install: Callable[[list[str]], bool]) -> list[str]:
-    """After the combined install failed: each package alone; the ones that went in."""
+def _apt_words(stdout: str, stderr: str) -> str:
+    """Why apt-get refused, on one line: the dependencies it could not meet, then its errors."""
+
+    unmet = stdout.partition("have unmet dependencies:\n")[2]
+    lines = [line.strip() for line in f"{unmet}\n{stderr}".split("\n")]
+    return "; ".join(line for line in lines if line)[:APT_WORDS_LENGTH]
+
+
+def simulate(specs: list[str]) -> Simulation:
+    """What `apt-get install` of these packages (name=version) would do, changing nothing.
+
+    Without --no-remove: with it, apt-get only says that something would have to go, not what. ok is false when
+    apt-get refuses (a version that is gone, a conflict, a held package that would change), and also when it prints a
+    line of a form this code does not know: what it would do is not known then."""
+
+    result = run_command(["apt-get", "-s", "install", "--yes", *KEEP_UNNEEDED, "--", *specs], capture=True,
+                         allow_fail=True, env=english_environment())
+    refused = Simulation(False, {}, frozenset())
+    if result.returncode != 0:
+        log_info(f"apt-get -s install {' '.join(specs)}: exit code {result.returncode}: "
+                 f"{_apt_words(result.stdout or '', result.stderr or '')}")
+        return refused
+    installs: dict[str, str] = {}
+    removes: set[tuple[str, str]] = set()
+    for line in (result.stdout or "").split("\n"):
+        if line.split(" ", 1)[0] not in SIMULATED_WORDS:
+            continue
+        install, removal = SIMULATED_INSTALL_RE.match(line), SIMULATED_REMOVAL_RE.match(line)
+        if install:
+            name, foreign, version = install.groups(default="")
+            removes.discard((name, foreign))
+            if foreign:
+                # The PPA's candidate (apt-cache policy) is the native package's: that one counts when both are there.
+                installs.setdefault(name, version)
+            else:
+                installs[name] = version
+        elif removal:
+            removes.add(removal.groups(default=""))
+        else:
+            log_warn(f"apt-get -s printed a line that caramos-ota cannot read: {line}")
+            return refused
+    return Simulation(True, installs, frozenset(name for name, _foreign in removes))
+
+
+def refusal(simulation: Simulation, asked: set[str], packages: ReleasePackages, engine: str,
+            ppa: dict[str, str]) -> str:
+    """Why this transaction may not run, in words for the log; "" when it may.
+
+    asked: the packages it was asked for by name. engine: the installed version of caramos-ota. ppa: the PPA's
+    candidate of each package that has one there (ppa_candidates); a package that goes in at another version comes from
+    Ubuntu or Mint, and those are free, except what was asked for: that is always the PPA's."""
+
+    from .release_packages import listed
+
+    if not simulation.ok:
+        return "apt-get cannot do it"
+    for name, version in sorted(simulation.installs.items()):
+        if name in EXCLUDED:
+            return f"it would bring in {name} {version}"
+        if ppa.get(name) != version:
+            if name in asked:
+                return f"{name} {version} is not what the PPA offers"
+            continue
+        limit = listed(packages, name, engine)
+        if limit is None:
+            return f"it would bring in {name} {version}, which this caramos-ota does not list"
+        if version_gt(version, limit):
+            return f"it would bring in {name} {version}, and this caramos-ota lists {limit}"
+    for name in sorted(simulation.removes):
+        if packages.may_remove.get(name) not in asked:
+            return f"it would remove {name}"
+    return ""
+
+
+def install_if_allowed(upgrades: list[Upgrade], packages: ReleasePackages, engine: str, *,
+                       simulate: Callable[[list[str]], Simulation], ppa: Callable[[Iterable[str]], dict[str, str]],
+                       install: Callable[..., bool]) -> str:
+    """Simulate these upgrades as one transaction, then install them unless it is refused; "" when they are in,
+    else why not."""
+
+    specs = [upgrade.spec for upgrade in upgrades]
+    simulation = simulate(specs)
+    why = refusal(simulation, {upgrade.name for upgrade in upgrades}, packages, engine, ppa(simulation.installs))
+    if why:
+        return why
+    options = KEEP_UNNEEDED
+    if simulation.removes:
+        log_info(f"This removes {', '.join(sorted(simulation.removes))}, as this release's list allows")
+        options += DO_NOT_WAIT
+    done = install(specs, no_remove=not simulation.removes, options=options)
+    return "" if done else "apt-get could not install it"
+
+
+def install_one_by_one(upgrades: list[Upgrade], put_in: Callable[[list[Upgrade]], str]) -> list[str]:
+    """After the set was refused or failed: each package alone; the names of the ones that went in."""
 
     done = []
-    for package in packages:
-        try:
-            if install([package]):
-                done.append(package)
-                continue
-            log_error(f"CaramOS package not updated: apt-get could not install {package}")
-        except Exception as exc:  # noqa: BLE001 - one package must not stop the others
-            log_error(f"CaramOS package not updated: {package}: {exc}")
+    for upgrade in upgrades:
+        why = put_in([upgrade])
+        if why:
+            log_error(f"CaramOS package not updated: {upgrade.name} {upgrade.offered}: {why}")
+        else:
+            done.append(upgrade.name)
     return done
 
 
-def update_installed_own_apps(install: Callable[[list[str]], bool] = install_without_removals,
-                              find: Callable[[], list[str]] = upgradable_own_apps,
+def update_installed_own_apps(install: Callable[..., bool] = install_packages,
+                              find: Callable[..., list[Upgrade]] = upgradable_own_apps,
                               is_root: Callable[[], bool] = lambda: os.geteuid() == 0,
                               auto: Callable[[list[str]], set[str]] = auto_installed,
-                              mark_auto: Callable[[list[str]], None] = mark_auto) -> list[str]:
-    """Daily check: upgrade the installed PPA packages that have a newer version, in one apt-get install, then one by
-    one if that fails; the packages it upgraded. Never fails the OTA run."""
+                              mark_auto: Callable[[list[str]], None] = mark_auto,
+                              simulate: Callable[[list[str]], Simulation] = simulate,
+                              ppa: Callable[[Iterable[str]], dict[str, str]] = ppa_candidates,
+                              engine: Callable[[], str] = installed_engine) -> list[str]:
+    """Daily check: upgrade the installed PPA packages to the versions of this release, when the rollout gate says go,
+    in one apt-get install, then one by one if that is refused or fails; the packages it upgraded. Never fails the OTA
+    run."""
 
     if not is_root():
         return []
     try:
-        packages = find()
-        if not packages:
+        from .release_packages import listed, load
+
+        release = engine()
+        packages = load()
+        upgrades = find(allowed=lambda name: listed(packages, name, release))
+        if not upgrades:
             return []
-        was_auto = sorted(set(auto(packages)) & set(packages))
-        log_info(f"Updating CaramOS packages: {', '.join(packages)}")
+
+        from .rollout import PACKAGES, decide
+
+        decision = decide(release, asker=PACKAGES)
+        if not decision.go:
+            log_info(f"CaramOS packages wait: {decision.reason} ({decision.why})")
+            return []
+
+        def put_in(chosen: list[Upgrade]) -> str:
+            try:
+                return install_if_allowed(chosen, packages, release, simulate=simulate, ppa=ppa, install=install)
+            except Exception as exc:  # noqa: BLE001 - neither the set nor one package may stop the others
+                return str(exc) or type(exc).__name__
+
+        names = [upgrade.name for upgrade in upgrades]
+        was_auto = sorted(set(auto(names)) & set(names))
+        log_info("Updating CaramOS packages: "
+                 + ", ".join(f"{upgrade.name} {upgrade.installed} → {upgrade.offered}" for upgrade in upgrades))
         try:
-            if install(packages):
-                return packages
-            if len(packages) == 1:
-                log_error(f"CaramOS package not updated: apt-get could not install {packages[0]}")
-                return []
-            log_warn(f"apt-get could not install {', '.join(packages)} together: trying each alone")
-            return install_one_by_one(packages, install)
+            if len(upgrades) > 1:
+                why = put_in(upgrades)
+                if not why:
+                    return names
+                log_warn(f"CaramOS packages not updated together: {why}; trying each alone")
+            return install_one_by_one(upgrades, put_in)
         finally:
             if was_auto:
                 try:

@@ -19,8 +19,8 @@ It prints "Release signed by <fingerprint>", then "<n> changes apply to cinnamon
 0, or one line "<name>: <path>" per change that does not apply and exits 1. It exits 2, with one "error: ..." line,
 when the packages cannot be fetched or are not the signed ones: a failed or broken download (each download is tried
 twice), a bad or missing signature, or one by a revoked or expired key ("Release: bad signature (signer <key id>:
-<gpgv status>)", "Release: no signature"), or a hash that differs. Exit 2 turns the daily run red without opening an
-issue; exit 1 opens one.
+<gpgv status>)", "Release: no signature"), or a hash that differs. Any other error is a bug, and it exits 2 as well,
+with its traceback. Exit 2 turns the daily run red without opening an issue; exit 1 opens one.
 
 In phase 2 of 1.7.0 the changes move into the caramos-settings-cinnamon package as patch files (design 4.4), and
 this check switches to them.
@@ -31,19 +31,34 @@ from __future__ import annotations
 import argparse
 import hashlib
 import importlib
+import os
 import subprocess
 import sys
 import tempfile
 import time  # noqa: F401 - mint_archive.fetch() sleeps and downloads through these; the tests patch them from here
+import traceback
 import urllib.request  # noqa: F401
 from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType
 from typing import NamedTuple
 
-import mint_archive
-from caramos_ota_update import cinnamon_patches
-from mint_archive import BROKEN_DOWNLOAD, COMPONENTS, MINT_KEYRING, ReleaseError, gpgv, release_hashes  # noqa: F401
+
+def _exit_red(kind: type[BaseException], value: BaseException, tb: object) -> None:
+    """sys.excepthook when run as a script: a crash turns the daily run red (exit 2), never into an issue (exit 1)."""
+
+    traceback.print_exception(kind, value, tb)  # type: ignore[arg-type]
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os._exit(2)
+
+
+if __name__ == "__main__":
+    sys.excepthook = _exit_red  # set before the imports below, so that a crash while importing exits 2 too
+
+import mint_archive  # noqa: E402
+from caramos_ota_update import cinnamon_patches  # noqa: E402
+from mint_archive import BROKEN_DOWNLOAD, COMPONENTS, MINT_KEYRING, ReleaseError, gpgv, release_hashes  # noqa: E402, F401
 
 PACKAGES = ("cinnamon-common", "nemo-data")
 USER_AGENT = "cinnamon-patch-check/1"
@@ -276,4 +291,4 @@ def main(
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(main())  # an exception exits 2 through _exit_red

@@ -7,7 +7,11 @@ import hashlib
 import http.client
 import io
 import json
+import os
 import re
+import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 import urllib.error
@@ -260,7 +264,7 @@ class MainTest(unittest.TestCase):
         archives = _Archives(mint_packages={"backport": _packages(("fastfetch", "2.40.0-1"))})
         status, output = _run_main(archives, argv=["--probe"])
         self.assertEqual(status, 0, output)
-        for row in rebuild_alerts.REBUILT:
+        for row in rebuild_alerts.rebuilt_rows():
             self.assertIn(f"{row.source} (", output)
         self.assertIn("Mint zena backport: fastfetch 2.40.0-1", output)
 
@@ -288,12 +292,12 @@ class RowsTest(unittest.TestCase):
             self.assertEqual(rebuild_alerts.base_of(own / "Makefile"), "2.71.0-0caramos1")
 
     def test_rows_read_their_base(self) -> None:
-        rows = {row.source: row for row in rebuild_alerts.ROWS}
+        rows = {row.source: row for row in rebuild_alerts.alert_rows()}
         self.assertEqual(list(rows)[:2], ["opensc", "xfdesktop4"])
-        self.assertLessEqual(set(rebuild_alerts.ROWS), set(rebuild_alerts.REBUILT))
+        self.assertLessEqual(set(rebuild_alerts.alert_rows()), set(rebuild_alerts.rebuilt_rows()))
         self.assertEqual(rows["opensc"].makefile, "packages/opensc/Makefile")
         self.assertEqual(rows["xfdesktop4"].binaries, ("xfdesktop4", "xfdesktop4-data"))
-        for row in rebuild_alerts.REBUILT:
+        for row in rebuild_alerts.rebuilt_rows():
             with self.subTest(row.source):
                 self.assertEqual(row.base, rebuild_alerts.base_of(REPO / row.makefile))
         opensc = (REPO / "packages/opensc/Makefile").read_text(encoding="utf-8")
@@ -306,7 +310,7 @@ class RowsTest(unittest.TestCase):
     def test_veyon_row_follows_its_own_build(self) -> None:
         # The probe of 21/12/2026: noble carries veyon 4.7.5, below the 4.11 build CaramOS ships, so it gets a row whose
         # base is that build's version, not Ubuntu's (research/rebuild-alerts.md).
-        rows = {row.source: row for row in rebuild_alerts.ROWS}
+        rows = {row.source: row for row in rebuild_alerts.alert_rows()}
         self.assertEqual(list(rows), ["opensc", "xfdesktop4", "veyon"])
         veyon = rows["veyon"]
         self.assertEqual(veyon.makefile, "packages/veyon/4.11/Makefile")
@@ -320,12 +324,56 @@ class RowsTest(unittest.TestCase):
         self.assertEqual(len(rebuild_alerts.check([veyon], ubuntu=ubuntu, mint=_mint(), pins=PINS)), 1)
 
     def test_binaries_match_debian_control(self) -> None:
-        for row in rebuild_alerts.REBUILT:
+        for row in rebuild_alerts.rebuilt_rows():
             control = (REPO / row.makefile).parent / "debian/control"
             if control.is_file():
                 with self.subTest(row.source):
                     names = re.findall(r"^Package:\s*(\S+)", control.read_text(encoding="utf-8"), re.MULTILINE)
                     self.assertEqual(sorted(row.binaries), sorted(names))
+
+
+# A fetch that a bug makes raise what main() does not expect, appended to a copy of mint_archive.py.
+CRASHING_FETCH = "\n\ndef fetch(url, user_agent):\n    raise RuntimeError('a bug in fetch')\n"
+
+
+class CrashTest(unittest.TestCase):
+    """Run as the daily workflow runs it, anything unexpected exits 2 (a red run, no issue), never 1 (an issue)."""
+
+    def run_copy(self, mint_archive_text: str, *, with_repo: bool) -> subprocess.CompletedProcess[str]:
+        """Run a copy of rebuild_alerts.py next to mint_archive_text, in a repository of its own: with_repo links the
+        real packages/ and tools/build/ into it, else it has neither (no Makefile to read a base from)."""
+
+        temp = Path(tempfile.mkdtemp(prefix="rebuild-alerts-crash-"))
+        self.addCleanup(shutil.rmtree, temp, True)
+        qa = temp / "tools/qa"
+        qa.mkdir(parents=True)
+        (qa / "rebuild_alerts.py").write_bytes(Path(rebuild_alerts.__file__).read_bytes())
+        (qa / "mint_archive.py").write_text(mint_archive_text, encoding="utf-8")
+        if with_repo:
+            (temp / "packages").symlink_to(REPO / "packages")
+            (temp / "tools/build").symlink_to(REPO / "tools/build")
+        return subprocess.run(
+            [sys.executable, "-I", "-B", str(qa / "rebuild_alerts.py")],
+            capture_output=True, text=True, check=False, env={"PATH": os.environ.get("PATH", "/usr/bin:/bin")},
+        )
+
+    def test_crash_in_main_exits_2(self) -> None:
+        real = Path(mint_archive.__file__).read_text(encoding="utf-8")
+        result = self.run_copy(real + CRASHING_FETCH, with_repo=True)
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("RuntimeError: a bug in fetch", result.stderr)
+
+    def test_crash_at_import_exits_2(self) -> None:
+        result = self.run_copy("raise RuntimeError('a bug in mint_archive')\n", with_repo=True)
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("RuntimeError: a bug in mint_archive", result.stderr)
+
+    def test_unreadable_base_exits_2(self) -> None:
+        # The rows' bases are read from packages/*/Makefile when main() runs, not when the module is imported.
+        real = Path(mint_archive.__file__).read_text(encoding="utf-8")
+        result = self.run_copy(real + CRASHING_FETCH, with_repo=False)
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertRegex(result.stderr, r"(?m)^error: .*packages/opensc/Makefile")
 
 
 if __name__ == "__main__":

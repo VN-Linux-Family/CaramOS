@@ -830,7 +830,7 @@ Mỗi test chạy trên máy cài từ ISO 1.7.0 (GĐ4a) và trên máy đã bà
   - Mong đợi: mỗi bước có trong `docs/release-process.md` và làm theo được, không phải xoay xở thêm. Phía landing (REP-07) đã lên trước. Trang tải `caramos-convert` chưa công khai khi anh chưa đồng ý.
 - **TC-REL-05** (P0 · CI · GĐ2) Mục `RELEASE_HISTORY` tự tạo từ changelog (anh quyết 21/12, M1 mục 2).
   - Bước: chạy phần tự tạo trên mục changelog (có ghi chú phát hành) của 3 bản phát hành gần nhất.
-  - Mong đợi: mục tạo ra giống mục viết tay của 3 bản đó trong `release_metadata.py`: đủ tiếng Việt và tiếng Anh, cùng tiêu đề, cùng các dòng ghi chú. Từ đó bước 4 của 1.7.x trong `docs/release-process.md` bỏ đi, và REL-01 đếm lại.
+  - Mong đợi: mục tạo ra giống mục viết tay của 3 bản đó trong `release_metadata.py`: đủ tiếng Việt và tiếng Anh, cùng tiêu đề, cùng các dòng ghi chú. Nhờ vậy, danh sách 1.7.x trong `docs/release-process.md` không còn bước viết tay mục `RELEASE_HISTORY` (bước 7 của 1.6.x), và REL-01 đếm lại.
 
 ### 5.19 REG – Hồi quy tính năng cũ
 

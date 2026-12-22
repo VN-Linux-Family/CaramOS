@@ -64,7 +64,7 @@ ROOT_REFUSED = (
 
 TRACED = (
     "openat,creat,mkdir,mkdirat,rename,renameat,renameat2,unlink,unlinkat,symlink,symlinkat,link,linkat,chmod,fchmodat,"
-    "rmdir,truncate,ftruncate,fchownat,chown,lchown"
+    "rmdir,truncate,ftruncate,fchownat,chown,lchown,fchown,fchmod,fchmodat2,utimensat"
 )
 TRACED_CALLS = frozenset(TRACED.split(","))
 # Traced as well, to tell the processes of host dpkg hooks apart (hook_processes) and to follow each process's
@@ -181,7 +181,7 @@ def hook_processes(trace: str, hooks: frozenset[str]) -> frozenset[str]:
 
 def call_paths(args: str, cwd: str) -> list[str]:
     """The paths a call names, made absolute: a string after a descriptor is relative to the descriptor's path, any
-    other string to `cwd`, and a descriptor with no string after it (ftruncate) is the path itself."""
+    other string to `cwd`, and a descriptor with no string after it (ftruncate, fchown, fchmod) is the path itself."""
     paths: list[str] = []
     directory: str | None = None
     for match in ARGUMENT_RE.finditer(args):
@@ -292,10 +292,14 @@ def few_file_descriptors() -> None:
 
 
 def debs() -> list[Path]:
-    """The .deb files in $CARAMOS_DESKTOP_DEBS (`make test` sets it); the calling test skips when it is unset."""
+    """The .deb files in $CARAMOS_DESKTOP_DEBS (`make test` sets it); the calling test skips when it is unset, and
+    fails in CI, where a skip would hide the package tests behind a green job."""
     folder = os.environ.get(DEBS_VARIABLE)
     if not folder:
-        raise unittest.SkipTest(f"{DEBS_VARIABLE} is not set: run `make test`, which builds the .deb files")
+        unset = f"{DEBS_VARIABLE} is not set: run `make test`, which builds the .deb files"
+        if os.environ.get("CI"):
+            raise AssertionError(f"{unset}: the tests of the built packages must run in CI")
+        raise unittest.SkipTest(unset)
     found = sorted(Path(folder).resolve().glob("*.deb"))
     if not found:
         raise FileNotFoundError(f"no .deb file in {DEBS_VARIABLE}={folder}")

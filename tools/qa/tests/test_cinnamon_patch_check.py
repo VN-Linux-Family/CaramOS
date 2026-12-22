@@ -10,6 +10,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 import urllib.error
@@ -42,6 +43,18 @@ MAIN = (
 PANEL = "usr/share/cinnamon/js/ui/panel.js"
 INPUT_METHOD = "usr/share/cinnamon/js/misc/inputMethod.js"
 SYSTRAY = "usr/share/cinnamon/applets/systray@cinnamon.org/applet.js"
+
+
+def require_tools(*tools: str) -> None:
+    """Skip the calling test or class when one of the tools is not installed; fail it in CI, where a skip would drop
+    the only tests of the signature check (TC-CIN-01) behind a green job."""
+    missing = [tool for tool in tools if shutil.which(tool) is None]
+    if not missing:
+        return
+    message = f"not installed: {', '.join(missing)}"
+    if os.environ.get("CI"):
+        raise AssertionError(f"{message}: the signature tests (TC-CIN-01) must run in CI")
+    raise unittest.SkipTest(message)
 
 
 def _write(root: Path, path: str, text: str) -> None:
@@ -178,14 +191,31 @@ def _run_main(fetch, keyring: Path) -> tuple[int, str]:
     return status, out.getvalue()
 
 
-@unittest.skipUnless(
-    shutil.which("gpg") and shutil.which("gpgv") and shutil.which("gpg-agent"), "gpg, gpgv and gpg-agent are needed"
-)
+class RequireToolsTest(unittest.TestCase):
+    """The signature tests skip without gpg on a workstation, and fail in CI instead."""
+
+    def test_skip_on_a_workstation(self) -> None:
+        with mock.patch.object(shutil, "which", return_value=None), mock.patch.dict(os.environ):
+            os.environ.pop("CI", None)
+            with self.assertRaisesRegex(unittest.SkipTest, "not installed: gpg, gpgv"):
+                require_tools("gpg", "gpgv")
+
+    def test_fail_in_ci(self) -> None:
+        with mock.patch.object(shutil, "which", return_value=None), mock.patch.dict(os.environ, {"CI": "true"}):
+            with self.assertRaisesRegex(AssertionError, "not installed: gpg-agent"):
+                require_tools("gpg-agent")
+
+    def test_nothing_missing(self) -> None:
+        with mock.patch.object(shutil, "which", return_value="/usr/bin/gpg"), mock.patch.dict(os.environ, {"CI": "1"}):
+            require_tools("gpg")
+
+
 class ReleaseSignatureTest(unittest.TestCase):
     """Release is checked with gpgv against a keyring, then each Packages.gz against Release's SHA256 field."""
 
     @classmethod
     def setUpClass(cls) -> None:
+        require_tools("gpg", "gpgv", "gpg-agent")
         cls._tmp = tempfile.TemporaryDirectory()
         root = Path(cls._tmp.name)
         cls.homes: dict[str, Path] = {}
@@ -313,8 +343,11 @@ class ReleaseSignatureTest(unittest.TestCase):
         self.assertIn("upstream/binary-amd64/Packages.gz: not in Release", output)
 
 
-@unittest.skipUnless(shutil.which("gpg"), "gpg is needed")
 class CommittedKeyTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        require_tools("gpg")
+
     def test_committed_key_fingerprint(self) -> None:
         readme = (Path(cinnamon_patch_check.__file__).parent / "keys/README.md").read_text(encoding="utf-8")
         written = re.findall(r"^Fingerprint of the committed key: `([0-9A-F]{40})`$", readme, re.MULTILINE)
@@ -353,6 +386,42 @@ class BrokenDownloadTest(unittest.TestCase):
             urlopen.side_effect = [http.client.IncompleteRead(b"Rel", 4), response]
             self.assertEqual(cinnamon_patch_check._fetch(f"{DIST_URL}/Release"), b"Release")
         self.assertEqual(urlopen.call_count, 2)
+
+
+class CrashTest(unittest.TestCase):
+    """Run as the daily workflow runs it, anything unexpected exits 2 (a red run, no issue), never 1 (an issue)."""
+
+    def run_copy(self, mint_archive_text: str, pythonpath: str) -> subprocess.CompletedProcess[str]:
+        """Run a copy of cinnamon_patch_check.py next to mint_archive_text, with that PYTHONPATH."""
+
+        temp = Path(tempfile.mkdtemp(prefix="cinnamon-patch-check-crash-"))
+        self.addCleanup(shutil.rmtree, temp, True)
+        (temp / "cinnamon_patch_check.py").write_bytes(Path(cinnamon_patch_check.__file__).read_bytes())
+        (temp / "mint_archive.py").write_text(mint_archive_text, encoding="utf-8")
+        env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "PYTHONDONTWRITEBYTECODE": "1", "PYTHONPATH": pythonpath}
+        command = [sys.executable, str(temp / "cinnamon_patch_check.py")]
+        return subprocess.run(command, capture_output=True, text=True, check=False, env=env)
+
+    def test_crash_in_main_exits_2(self) -> None:
+        real = Path(cinnamon_patch_check.mint_archive.__file__).read_text(encoding="utf-8")
+        crashing = real + "\n\ndef fetch(url, user_agent):\n    raise RuntimeError('a bug in fetch')\n"
+        result = self.run_copy(crashing, str(Path(cinnamon_patches.__file__).resolve().parents[1]))
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("RuntimeError: a bug in fetch", result.stderr)
+
+    def test_crash_at_import_exits_2(self) -> None:
+        # A caramos_ota_update whose cinnamon_patches fails to import, as a refactor in 2d could make it.
+        stub = Path(tempfile.mkdtemp(prefix="cinnamon-patch-check-stub-"))
+        self.addCleanup(shutil.rmtree, stub, True)
+        (stub / "caramos_ota_update").mkdir()
+        (stub / "caramos_ota_update/__init__.py").write_text("", encoding="utf-8")
+        (stub / "caramos_ota_update/cinnamon_patches.py").write_text(
+            "raise RuntimeError('a bug in cinnamon_patches')\n", encoding="utf-8"
+        )
+        real = Path(cinnamon_patch_check.mint_archive.__file__).read_text(encoding="utf-8")
+        result = self.run_copy(real, str(stub))
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("RuntimeError: a bug in cinnamon_patches", result.stderr)
 
 
 if __name__ == "__main__":

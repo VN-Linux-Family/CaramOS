@@ -242,6 +242,32 @@ class TracedTests(unittest.TestCase):
         outside = self.install_outside_writer("caramos-chown-writer", f'chown "$(id -u)" "{self.outside}/f"')
         self.assertIn(f"{self.outside}/f", outside)
 
+    def python_outside_writer(self, name: str, code: str) -> list[str]:
+        """Like install_outside_writer, for Python `code` run on {self.outside}/f, opened read-only as `fd` so that only
+        the call under test writes."""
+        (self.outside / "f").write_text("", encoding="utf-8")
+        script = f"python3 -c 'import os; path = \"{self.outside}/f\"; fd = os.open(path, os.O_RDONLY); {code}'"
+        return self.install_outside_writer(name, script)
+
+    def test_fchown_outside_is_seen(self) -> None:
+        outside = self.python_outside_writer("caramos-fchown-writer", "os.fchown(fd, os.getuid(), -1)")
+        self.assertIn(f"{self.outside}/f", outside)
+
+    def test_fchmod_outside_is_seen(self) -> None:
+        outside = self.python_outside_writer("caramos-fchmod-writer", "os.fchmod(fd, 0o644)")
+        self.assertIn(f"{self.outside}/f", outside)
+
+    def test_utimensat_outside_is_seen(self) -> None:
+        outside = self.python_outside_writer("caramos-utimensat-writer", "os.utime(path)")
+        self.assertIn(f"{self.outside}/f", outside)
+
+    def test_fchmodat2_outside_is_seen(self) -> None:
+        # glibc 2.39 (noble) makes fchmodat(..., AT_SYMLINK_NOFOLLOW) the fchmodat2 system call: chmod -h, lchmod.
+        outside = self.python_outside_writer(
+            "caramos-fchmodat2-writer", "os.chmod(path, 0o644, follow_symlinks=False)"
+        )
+        self.assertIn(f"{self.outside}/f", outside)
+
     def test_failure_message_has_stderr(self) -> None:
         # dpkg refuses the command line before it locks its database, so nothing is written at all.
         deb = build_deb(self.debs, "caramos-refused", {})
@@ -302,6 +328,31 @@ class FakerootAvailabilityTests(unittest.TestCase):
                 FakeRoot(self.base, traced=True)
 
 
+class BuiltDebsAvailabilityTests(unittest.TestCase):
+    """debs() and ota_deb() skip when `make test` did not give the .deb files, and fail in CI instead."""
+
+    def test_skip_on_a_workstation(self) -> None:
+        for find in (harness.debs, harness.ota_deb):
+            with self.subTest(find=find.__name__), mock.patch.dict(os.environ):
+                for name in ("CI", harness.DEBS_VARIABLE, harness.OTA_DEB_VARIABLE):
+                    os.environ.pop(name, None)
+                with self.assertRaises(unittest.SkipTest):
+                    find()
+
+    def test_fail_in_ci(self) -> None:
+        for find, variable in ((harness.debs, harness.DEBS_VARIABLE), (harness.ota_deb, harness.OTA_DEB_VARIABLE)):
+            with self.subTest(find=find.__name__), mock.patch.dict(os.environ, {"CI": "true"}):
+                os.environ.pop(variable, None)
+                try:
+                    find()
+                except unittest.SkipTest as skip:  # caught here, or the subtest would only be counted as skipped
+                    self.fail(f"skipped in CI: {skip}")
+                except AssertionError as error:
+                    self.assertIn(f"{variable} is not set", str(error))
+                else:
+                    self.fail(f"{find.__name__}() returned without {variable}")
+
+
 class WrittenPathsTests(unittest.TestCase):
     def test_link_targets_and_sources_are_not_written(self) -> None:
         trace = "\n".join(
@@ -350,10 +401,16 @@ class WrittenPathsTests(unittest.TestCase):
                 '12 lchown("/r/l", 0, 0) = 0',
                 '12 fchownat(AT_FDCWD</>, "/r/fc", 0, 0, 0) = 0',
                 '12 fchownat(4</r/empty>, "", 0, 0, AT_EMPTY_PATH) = 0',
+                '12 fchown(3</r/fo>, 0, -1) = 0',
+                '12 fchmod(3</r/fm>, 0644) = 0',
+                '12 utimensat(AT_FDCWD</>, "/r/u", NULL, 0) = 0',
+                '12 utimensat(3</r/fu>, NULL, NULL, 0) = 0',
+                '12 fchmodat2(AT_FDCWD</>, "/r/m2", 0644, AT_SYMLINK_NOFOLLOW) = 0',
             )
         )
         self.assertEqual(
-            written_paths(trace), ["/r/d", "/r/t", "/r/ft", "/r/c", "/r/l", "/r/fc", "/r/empty"]
+            written_paths(trace),
+            ["/r/d", "/r/t", "/r/ft", "/r/c", "/r/l", "/r/fc", "/r/empty", "/r/fo", "/r/fm", "/r/u", "/r/fu", "/r/m2"],
         )
 
     def test_descriptors_resolve_relative_paths(self) -> None:

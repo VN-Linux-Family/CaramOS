@@ -19,7 +19,8 @@ docs/caramos-1.7-packages/research/rebuild-alerts.md says which packages have a 
 
 Exit 0: nothing would replace a rebuild; 1: alerts printed, one line each; 2: Launchpad or Mint could not be read
 (one "error: ..." line: a failed or broken download, a bad signature, a hash that differs, an answer that is not
-Launchpad's). --probe prints what noble's pockets and Mint's four components carry of every package CaramOS
+Launchpad's). Any other error is a bug, and it exits 2 as well, with its traceback: the daily run turns red and
+opens no issue. --probe prints what noble's pockets and Mint's four components carry of every package CaramOS
 rebuilds, and exits 0 (or 2).
 """
 
@@ -28,6 +29,7 @@ from __future__ import annotations
 import argparse
 import fnmatch
 import json
+import os
 import re
 import subprocess
 import sys
@@ -36,6 +38,19 @@ import urllib.parse
 from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import NamedTuple
+
+
+def _exit_red(kind: type[BaseException], value: BaseException, tb: object) -> None:
+    """sys.excepthook when run as a script: a crash turns the daily run red (exit 2), never into an issue (exit 1)."""
+
+    traceback.print_exception(kind, value, tb)  # type: ignore[arg-type]
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os._exit(2)
+
+
+if __name__ == "__main__":
+    sys.excepthook = _exit_red  # set before the imports below, so that a crash while importing exits 2 too
 
 HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
@@ -97,31 +112,43 @@ def base_of(makefile: Path) -> str:
     return match.group(1)
 
 
-def _row(source: str, binaries: tuple[str, ...], makefile: str) -> Row:
-    return Row(source, binaries, base_of(REPO / makefile), makefile)
-
-
-# Rebuilt packages that Ubuntu or Mint carries in some version (research/rebuild-alerts.md, probe of 21/12/2026).
-# fcitx5 keeps its own weekly workflow (.github/workflows/fcitx5-ubuntu.yml).
-ROWS: tuple[Row, ...] = (
-    _row("opensc", ("opensc", "opensc-pkcs11"), "packages/opensc/Makefile"),
-    _row("xfdesktop4", ("xfdesktop4", "xfdesktop4-data"), "packages/xfdesktop4/Makefile"),
+# (source, binaries, makefile) of the rebuilt packages that Ubuntu or Mint carries in some version
+# (research/rebuild-alerts.md, probe of 21/12/2026). fcitx5 keeps its own weekly workflow
+# (.github/workflows/fcitx5-ubuntu.yml).
+ALERTED: tuple[tuple[str, tuple[str, ...], str], ...] = (
+    ("opensc", ("opensc", "opensc-pkcs11"), "packages/opensc/Makefile"),
+    ("xfdesktop4", ("xfdesktop4", "xfdesktop4-data"), "packages/xfdesktop4/Makefile"),
     # noble has 4.7.5; machines have CaramOS's 4.11 build, so the base is that build's own version.
-    _row(
+    (
         "veyon",
         ("veyon-master", "veyon-service", "veyon-configurator", "libveyon-core", "veyon-plugins"),
         "packages/veyon/4.11/Makefile",
     ),
 )
-# Every package of packages/ that CaramOS rebuilds or builds from upstream, for --probe. Neither noble nor Mint
+# The other packages of packages/ that CaramOS rebuilds or builds from upstream, for --probe. Neither noble nor Mint
 # carries fastfetch, captdriver or xfce4-docklike-plugin (21/12/2026), so they have no row.
-REBUILT: tuple[Row, ...] = ROWS + (
-    _row("fastfetch", ("fastfetch",), "packages/fastfetch/Makefile"),
-    _row("printer-driver-captdriver", ("printer-driver-captdriver",), "packages/printer-driver-captdriver/Makefile"),
-    _row("xfce4-docklike-plugin", ("xfce4-docklike-plugin",), "packages/xfce4-docklike-plugin/Makefile"),
+PROBED_ONLY: tuple[tuple[str, tuple[str, ...], str], ...] = (
+    ("fastfetch", ("fastfetch",), "packages/fastfetch/Makefile"),
+    ("printer-driver-captdriver", ("printer-driver-captdriver",), "packages/printer-driver-captdriver/Makefile"),
+    ("xfce4-docklike-plugin", ("xfce4-docklike-plugin",), "packages/xfce4-docklike-plugin/Makefile"),
     # fcitx5's other binaries are found by their Source field (--probe matches by source too).
-    _row("fcitx5", ("fcitx5",), "packages/fcitx5/Makefile"),
+    ("fcitx5", ("fcitx5",), "packages/fcitx5/Makefile"),
 )
+
+
+def alert_rows() -> tuple[Row, ...]:
+    """The rows that alert, each with its base read now (not at import, so that main() reports a missing one)."""
+
+    return tuple(Row(source, binaries, base_of(REPO / makefile), makefile) for source, binaries, makefile in ALERTED)
+
+
+def rebuilt_rows() -> tuple[Row, ...]:
+    """Every package CaramOS rebuilds, for --probe: the rows, then the others."""
+
+    others = tuple(
+        Row(source, binaries, base_of(REPO / makefile), makefile) for source, binaries, makefile in PROBED_ONLY
+    )
+    return alert_rows() + others
 
 
 def pins(pref_text: str) -> list[Pin]:
@@ -304,7 +331,7 @@ def main(
     fetch: Callable[[str], bytes] | None = None,
     keyring: Path = mint_archive.MINT_KEYRING,
     verify: Callable[[bytes, bytes, Path], str] = mint_archive.gpgv,
-    rows: Iterable[Row] = ROWS,
+    rows: Iterable[Row] | None = None,
 ) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--mirror", default="http://packages.linuxmint.com")
@@ -314,9 +341,9 @@ def main(
     )
     args = parser.parse_args(argv)
     fetch = fetch or (lambda url: mint_archive.fetch(url, USER_AGENT))
-    rows = list(REBUILT if args.probe else rows)
 
     try:
+        rows = list(rebuilt_rows() if args.probe else alert_rows() if rows is None else rows)
         pinned = committed_pins()
         ubuntu = {}
         for row in rows:
@@ -347,8 +374,4 @@ def main(
 
 
 if __name__ == "__main__":
-    try:
-        sys.exit(main())
-    except Exception:  # noqa: BLE001 - a bug turns the run red (2), never into an issue (1)
-        traceback.print_exc()
-        sys.exit(2)
+    sys.exit(main())  # an exception exits 2 through _exit_red

@@ -1,10 +1,12 @@
 """caramos-ota's prerm removes the Python byte code next to its modules (piuparts, tools/build/README.md).
 
-Python writes __pycache__ next to caramos-ota's modules when root runs them, and no package owns it, so a purge left it
-behind: under dist-packages, and under /usr/share/caramos-ota, where services and polkit helpers run Driver Check and the
-lab. The prerm block runs here in a fake root (DPKG_ROOT), as tests/test_conffile_questions.py runs the
-other maintainer scripts: the block alone for each argument, and the whole prerm for `upgrade`, whose other lines do
-nothing, since `remove` and `deconfigure` would also run the absolute nemo-menu helper on this computer.
+Python writes __pycache__ next to caramos-ota's modules when root runs them without -B, and no package owns it, so a
+purge left it behind: under dist-packages, from caramos-ota's own postinst (`python3 -I -m ...`) and root services,
+and under /usr/share/caramos-ota, where services and polkit helpers run Driver Check and the lab.
+caramos-package-helper runs with -IB and writes none. The prerm block runs here in a fake root (DPKG_ROOT), as
+tests/test_conffile_questions.py runs the other maintainer scripts: the block alone for each argument, and the whole
+prerm for `upgrade`, whose other lines do nothing, since `remove` and `deconfigure` would also run the absolute
+nemo-menu helper on this computer.
 """
 
 from __future__ import annotations

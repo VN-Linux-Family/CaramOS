@@ -1,0 +1,18 @@
+# Firefox opens CaramOS's links without asking (plan-phase-2c Task 11): the entries of
+# /usr/share/caramos/firefox/policies.json are merged into /etc/firefox/policies/policies.json, which an
+# administrator and CaramOS Doanh nghiệp write too, so it is neither a conffile nor a diversion. The program keeps
+# the merged entries in /var/lib/caramos/firefox-policies: a new version adds only its new ones, takes out those it
+# dropped, and one an administrator took out stays out. Exit 3 (not a policies file) and 4 (a full or read-only disk)
+# are a line in the log and a new try at the next configure: three entries never hold an upgrade up. Only a fault of the
+# program fails the script.
+# On abort-remove too: the prerm's removal deleted that list first, so the entries come back.
+case "$1" in
+    configure | abort-remove)
+        status=0
+        "$DPKG_ROOT/usr/libexec/caramos/firefox-policies" merge --root "${DPKG_ROOT:-/}" || status=$?
+        case "$status" in
+            0 | 3 | 4) ;;
+            *) exit "$status" ;;
+        esac
+        ;;
+esac

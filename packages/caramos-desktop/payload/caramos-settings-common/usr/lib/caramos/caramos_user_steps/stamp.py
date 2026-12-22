@@ -9,6 +9,7 @@ make a converted account look unconverted.
 
 from __future__ import annotations
 
+import errno
 import os
 import re
 import stat
@@ -121,28 +122,19 @@ def sync_folder(folder: Path) -> None:
     descriptor = os.open(folder, os.O_RDONLY | os.O_DIRECTORY)
     try:
         os.fsync(descriptor)
+    except OSError as error:
+        # EINVAL: this file system has no sync for a folder (fsync(2)), and no later login would get another answer. The
+        # names in it are then as safe as the file system makes them; the files themselves are synced all the same.
+        if error.errno != errno.EINVAL:
+            raise
     finally:
         os.close(descriptor)
 
 
-def write_file(path: Path, data: bytes, mode: int = 0o600) -> None:
-    """`data` at `path`: a temporary file next to it, made with `mode` (never wider than 0600 while it is written),
-    synced, renamed, and the folder synced. An OSError leaves the old file as it was. A temporary file that an earlier
-    run left behind (killed before its rename) goes first."""
-    prefix = f".{path.name}.caramos-new-"
-    try:
-        with os.scandir(path.parent) as entries:
-            leftovers = [entry.path for entry in entries
-                         if entry.name.startswith(prefix) and entry.name[len(prefix):].isdigit()]
-    except OSError:
-        leftovers = []
-    for leftover in leftovers:
-        try:
-            os.unlink(leftover)
-        except OSError:
-            pass
-    temporary = path.with_name(f"{prefix}{os.getpid()}")
-    descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
+def write_new(path: Path, data: bytes, mode: int = 0o600) -> None:
+    """`data` in a new file at `path`, synced (its folder is not), made with `mode` and never wider than 0600 while it is
+    written. On an error nothing is left of it."""
+    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
     try:
         try:
             view = memoryview(data)
@@ -153,12 +145,36 @@ def write_file(path: Path, data: bytes, mode: int = 0o600) -> None:
             os.fsync(descriptor)
         finally:
             os.close(descriptor)
+    except BaseException:
+        _unlink(path)
+        raise
+
+
+def _unlink(path: Path | str) -> None:
+    try:
+        os.unlink(path)
+    except OSError:
+        pass
+
+
+def write_file(path: Path, data: bytes, mode: int = 0o600) -> None:
+    """`data` at `path`: a temporary file next to it (write_new), renamed, and the folder synced. An OSError leaves the
+    old file as it was. A temporary file that an earlier run left behind (killed before its rename) goes first."""
+    prefix = f".{path.name}.caramos-new-"
+    try:
+        with os.scandir(path.parent) as entries:
+            leftovers = [entry.path for entry in entries
+                         if entry.name.startswith(prefix) and entry.name[len(prefix):].isdigit()]
+    except OSError:
+        leftovers = []
+    for leftover in leftovers:
+        _unlink(leftover)
+    temporary = path.with_name(f"{prefix}{os.getpid()}")
+    write_new(temporary, data, mode)
+    try:
         os.replace(temporary, path)
     except BaseException:
-        try:
-            os.unlink(temporary)
-        except OSError:
-            pass
+        _unlink(temporary)
         raise
     sync_folder(path.parent)
 

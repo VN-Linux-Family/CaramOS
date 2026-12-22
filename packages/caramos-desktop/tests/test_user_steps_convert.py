@@ -21,6 +21,7 @@ import subprocess
 import sys
 import textwrap
 import unittest
+from collections.abc import Callable
 from pathlib import Path
 from unittest import mock
 
@@ -228,6 +229,7 @@ class ConvertCase(test_user_steps.RunnerCase):
         self.assertEqual(["displays.xml", "xfce4-panel.xml", "xsettings.xml"],
                          sorted(os.listdir(saved / "xfconf")))
         self.assertEqual("<channel name='xsettings'/>\n", (saved / "xfconf/xsettings.xml").read_text())
+        self.assertEqual("GVariant and more", (saved / "dconf-user").read_text())
         self.assertEqual(ID, self.info()["id"])
 
     def parsed_dump(self, path: Path) -> dict:
@@ -246,6 +248,24 @@ class ConvertCase(test_user_steps.RunnerCase):
         self.assertFalse(os.path.lexists(self.home / ".config/xfce4/panel"))
         self.assertEqual(["displays.xml"], os.listdir(self.home / ".config/xfce4/xfconf/xfce-perchannel-xml"))
         self.assertEqual(f"cinnamon 3\nxfce 4\naccounts {ID}\n", self.stamp())
+
+    def person_sets(self) -> dict[str, str]:
+        """What the person does between two tries: a dconf value, one of an xfconf channel, of an applet and of a panel
+        item. Returns the account's dconf values as they are now."""
+        values = {**self.user_dconf(), "/org/cinnamon/desktop/interface/gtk-theme": "'Chosen'"}
+        self.dconf_values(user=values)
+        self.home_file(".config/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml", "<channel name='chosen'/>\n")
+        self.home_file(".config/cinnamon/spices/menu@cinnamon.org/0.json", '{"pinned": ["chosen"]}')
+        self.home_file(".config/xfce4/panel/whiskermenu-1.rc", "favorites=chosen\n")
+        return values
+
+    def assert_copy_of_what_the_person_set(self, name: str, values: dict[str, str]) -> None:
+        copy = self.copies / name
+        self.assertEqual(values, self.parsed_dump(copy / "dconf.ini"))
+        self.assertEqual("<channel name='chosen'/>\n", (copy / "xfconf/xsettings.xml").read_text())
+        self.assertEqual('{"pinned": ["chosen"]}', (copy / "spices/menu@cinnamon.org/0.json").read_text())
+        self.assertEqual("favorites=chosen\n", (copy / "panel/whiskermenu-1.rc").read_text())
+        self.assertEqual(ID, json.loads((copy / "info.json").read_text())["id"])
 
     def resets(self) -> list[list[str]]:
         return [call for call in self.fake_calls() if "reset" in call or "-r" in call]
@@ -581,6 +601,182 @@ class FailureTests(ConvertCase):
                 self.assert_whole_copy()
                 self.assert_converted()
 
+    def test_set_between_two_tries(self) -> None:
+        # Each try that finds something new keeps it before it resets anything; the first copy stays byte for byte.
+        self.mint_account()
+        self.environ["FAKE_LOCKED"] = "/org/cinnamon/sounds/login-enabled"
+        self.login()
+        self.assert_whole_copy()
+        first = tree(self.saved)
+        values = self.person_sets()
+        calls = len(self.fake_calls())
+        kept = []
+        real_run = subprocess.run
+
+        def run(args, **kwargs):
+            if args[1] == "reset" or args[0] == "xfconf-query":
+                kept.append((self.copies / f"before-caramos.{ID}/info.json").exists())
+            return real_run(args, **kwargs)
+
+        with mock.patch("subprocess.run", run):
+            self.login()
+        self.assertTrue(kept and all(kept), kept)
+        self.assertGreater(len(self.fake_calls()), calls)
+        self.assert_copy_of_what_the_person_set(f"before-caramos.{ID}", values)
+        self.assertTrue(any(f"before-caramos.{ID}" in line for line in self.log_lines()))
+        # The third and last try, with one more value: a second copy more, and no further one can follow.
+        self.dconf_values(user={**self.user_dconf(), "/org/cinnamon/desktop/interface/icon-theme": "'Third'"})
+        self.login()
+        self.assertEqual("'Third'", self.parsed_dump(self.copies / f"before-caramos.{ID}.1/dconf.ini")[
+            "/org/cinnamon/desktop/interface/icon-theme"])
+        self.person_sets()
+        before = self.settings()
+        self.login()
+        self.assertEqual(before, self.settings())
+        self.assertEqual(["before-caramos", f"before-caramos.{ID}", f"before-caramos.{ID}.1"],
+                         sorted(os.listdir(self.copies)))
+        self.assertEqual(first, tree(self.saved))
+        self.assertEqual(ID, (self.stamp() or "").split("accounts ")[1].split("\n")[0])
+
+    def test_second_save_that_fails_resets_nothing(self) -> None:
+        self.mint_account()
+        self.environ["FAKE_LOCKED"] = "/org/cinnamon/sounds/login-enabled"
+        self.login()
+        first = tree(self.saved)
+        self.person_sets()
+        before = self.settings()
+        calls = len(self.resets())
+        self.environ["FAKE_FAIL_IN"] = "dump"
+        self.login()
+        self.assertEqual((before, calls), (self.settings(), len(self.resets())))
+        self.assertEqual(["before-caramos"], os.listdir(self.copies))
+        self.assertEqual(first, tree(self.saved))
+
+    def test_account_that_cannot_be_finished_is_not_touched(self) -> None:
+        # A program once run with sudo leaves a folder that the person cannot write in.
+        config = self.home / ".config"
+        for relative in ("dconf", "cinnamon", "cinnamon/spices", "cinnamon/spices/menu@cinnamon.org", "xfce4",
+                         "xfce4/panel/launcher-3", "xfce4/xfconf/xfce-perchannel-xml"):
+            with self.subTest(relative):
+                self.mint_values_again()
+                self.stamp_path.unlink(missing_ok=True)
+                (config / relative).chmod(0o555)
+                if os.access(config / relative, os.W_OK):
+                    self.skipTest("this account may write everywhere")
+                for number in range(1, 5):
+                    self.person_sets_theme(f"'Theme{number}'")
+                    before = self.settings()
+                    self.login()
+                    self.assertEqual(before, self.settings())
+                self.assertEqual([], self.resets())
+                self.assertFalse(self.copies.exists() and os.listdir(self.copies))
+                self.assertIn(f"accounts {ID}\nconvert {ID} 3\n", self.stamp() or "")
+                self.assertTrue(any(str(config / relative) in line for line in self.log_lines()))
+                (config / relative).chmod(0o755)
+
+    def person_sets_theme(self, value: str) -> None:
+        self.dconf_values(user={**self.user_dconf(), "/org/cinnamon/desktop/interface/gtk-theme": value})
+
+    def test_no_conversion_without_the_lock(self) -> None:
+        # Some network shares cannot lock. The second login starts in the middle of the first one.
+        self.mint_account()
+        before = self.settings()
+        real_save, inside = main_module._Run._save, []
+
+        def save(run, stamp) -> None:
+            real_save(run, stamp)
+            if not inside:
+                inside.append(True)
+                self.login()
+
+        with mock.patch.object(main_module._Run, "_lock", return_value=None):
+            with mock.patch.object(main_module._Run, "_save", save):
+                self.login()
+            self.assertEqual([True], inside)
+            self.assertEqual(f"convert {ID} 2\n", self.stamp())
+            self.assertEqual(2, sum("cannot be locked" in line for line in self.log_lines()))
+            self.login()
+            self.login()
+            # Given up, as after any three tries; later steps run without a lock as they always did.
+            self.assertEqual(f"cinnamon 3\nxfce 4\naccounts {ID}\nconvert {ID} 3\n", self.stamp())
+            self.add_step(5)
+            self.login()
+        self.assertEqual(["0005-all-fix.py"], self.ran())
+        self.assertEqual(before, self.settings())
+        self.assertEqual([], self.fake_calls())
+        self.assertFalse(self.copies.exists())
+
+    def test_home_that_cannot_lock(self) -> None:
+        self.mint_account()
+        before = self.settings()
+        with mock.patch("fcntl.flock", side_effect=OSError(errno.ENOLCK, "No locks available")):
+            self.login()
+        self.assertEqual(f"convert {ID} 1\n", self.stamp())
+        self.assertEqual(before, self.settings())
+        self.login()
+        self.assert_whole_copy()
+        self.assert_converted()
+
+    def test_home_of_somebody_else(self) -> None:
+        self.mint_account()
+        self.environ["USER"] = USER
+        self.write_accounts(system="converted", listed={str(UID + 1): {"user": USER, "mode": "converted"}})
+        before = self.settings()
+        with mock.patch("os.getuid", return_value=UID + 1), mock.patch("pwd.getpwuid", side_effect=KeyError(UID + 1)):
+            self.login()
+        self.assertEqual(before, self.settings())
+        self.assertEqual(f"convert {ID} 1\n", self.stamp())
+        self.assertFalse(self.copies.exists())
+        self.assertTrue(any("does not belong to" in line for line in self.log_lines()))
+
+    def test_file_system_without_fsync_on_folders(self) -> None:
+        # EINVAL: this file system has no such call. Every other error still stops the conversion.
+        real_fsync = os.fsync
+
+        def fsync(descriptor: int) -> None:
+            if stat.S_ISDIR(os.fstat(descriptor).st_mode):
+                raise OSError(number, os.strerror(number))
+            real_fsync(descriptor)
+
+        self.mint_account()
+        before = self.settings()
+        for number in (errno.EIO, errno.EINVAL):
+            with self.subTest(errno.errorcode[number]), mock.patch("os.fsync", fsync):
+                self.login()
+                if number == errno.EIO:
+                    self.assertEqual(before, self.settings())
+                    self.assertEqual([], self.fake_calls())
+        self.assert_whole_copy()
+        self.assert_converted()
+
+    def test_file_that_cannot_be_synced_stops_the_save(self) -> None:
+        real_fsync = os.fsync
+
+        def fsync(descriptor: int) -> None:
+            if stat.S_ISREG(os.fstat(descriptor).st_mode) and self.copies.exists():
+                raise OSError(errno.EINVAL, "no")
+            real_fsync(descriptor)
+
+        self.mint_account()
+        before = self.settings()
+        with mock.patch("os.fsync", fsync):
+            self.login()
+        self.assertEqual(before, self.settings())
+        self.assertFalse(self.saved.exists())
+
+    def test_long_file_names(self) -> None:
+        # 255 bytes is the limit of most file systems: a longer, temporary name in the copy would not fit.
+        self.mint_account()
+        names = [".config/cinnamon/spices/" + "s" * 250, ".config/xfce4/panel/" + "p" * 250,
+                 ".config/xfce4/xfconf/xfce-perchannel-xml/" + "c" * 246 + ".xml"]
+        for name in names:
+            self.home_file(name, "long")
+        self.login()
+        self.assertEqual("long", (self.saved / "spices" / ("s" * 250)).read_text())
+        self.assertEqual("long", (self.saved / "panel" / ("p" * 250)).read_text())
+        self.assertEqual("long", (self.saved / "xfconf" / ("c" * 246 + ".xml")).read_text())
+        self.assertIn(f"accounts {ID}\n", self.stamp() or "")
+
     def test_three_tries(self) -> None:
         self.mint_account()
         before = self.settings()
@@ -824,17 +1020,113 @@ class SweepTests(ConvertCase):
     def test_disk_full_anywhere(self) -> None:
         self.sweep("full", 40)
 
-    def sweep(self, mode: str, least: int) -> None:
+    def test_killed_anywhere_in_a_second_try(self) -> None:
+        self.second_try_sweep("kill", 60)
+
+    def test_disk_full_anywhere_in_a_second_try(self) -> None:
+        self.second_try_sweep("full", 40)
+
+    def first_try_stopped(self) -> dict[str, tuple]:
+        """The account after a first try that saved and was then stopped before its first reset. Returns the copy."""
         self.mint_account()
+        state = self.state.read_bytes()
+        shutil.copytree(self.home / ".config", self.tmp / "config", symlinks=True)
+        self.login()
+        shutil.copytree(self.tmp / "config", self.home / ".config", symlinks=True, dirs_exist_ok=True)
+        self.state.write_bytes(state)
+        self.stamp_path.write_text(f"convert {ID} 1\n", encoding="ascii")
+        return tree(self.saved)
+
+    def keep_home(self) -> Callable[[], None]:
+        """Returns what brings the home and dconf's values back as they are now."""
         pristine, state = self.tmp / "pristine", self.state.read_bytes()
         shutil.copytree(self.home, pristine, symlinks=True)
-        before = self.settings()
-        at, unsaved, saved = 0, 0, 0
-        while True:
-            at += 1
+
+        def back() -> None:
             shutil.rmtree(self.home)
             shutil.copytree(pristine, self.home, symlinks=True)
             self.state.write_bytes(state)
+
+        return back
+
+    def test_each_kind_of_setting_is_compared(self) -> None:
+        spices, panel = ".config/cinnamon/spices/", ".config/xfce4/panel/"
+        channels = ".config/xfce4/xfconf/xfce-perchannel-xml/"
+
+        def link() -> None:
+            (self.home / panel / "link").unlink()
+            (self.home / panel / "link").symlink_to("/etc/issue")
+
+        cases = {
+            "a dconf value": lambda: self.dconf_values(user={**self.user_dconf(), "/org/cinnamon/enabled-applets": "[]"}),
+            "a dconf key without a default": lambda: self.dconf_values(user={**self.user_dconf(), "/org/new": "1"}),
+            "a channel": lambda: self.home_file(channels + "xsettings.xml", "new"),
+            "a new channel": lambda: self.home_file(channels + "keyboards.xml", "new"),
+            "a file": lambda: self.home_file(spices + "menu@cinnamon.org/0.json", "{}"),
+            "a new file": lambda: self.home_file(spices + "menu@cinnamon.org/1.json", "{}"),
+            "a new folder": lambda: (self.home / panel / "launcher-9").mkdir(),
+            "a link": link,
+            "a file in the place of a folder": lambda: (
+                shutil.rmtree(self.home / panel / "launcher-3"), self.home_file(panel + "launcher-3", "")),
+        }
+        fewer = {
+            "nothing": lambda: None,
+            "a dconf key less": lambda: self.dconf_values(user=dict(OWN)),
+            "a channel less": lambda: (self.home / channels / "xsettings.xml").unlink(),
+            "a file less": lambda: (self.home / panel / "launcher-3/1.desktop").unlink(),
+            "a folder less": lambda: shutil.rmtree(self.home / ".config/cinnamon/spices"),
+            "only the database file": lambda: self.home_file(".config/dconf/user", "GVariant and others"),
+        }
+        first = self.first_try_stopped()
+        back = self.keep_home()
+        for name, change in {**cases, **fewer}.items():
+            with self.subTest(name):
+                back()
+                change()
+                self.login()
+                self.assertEqual(["before-caramos"] + ([f"before-caramos.{ID}"] if name in cases else []),
+                                 sorted(os.listdir(self.copies)))
+                self.assertEqual(first, tree(self.saved))
+                self.assertIn(f"accounts {ID}\n", self.stamp() or "")
+
+    def second_try_sweep(self, mode: str, least: int) -> None:
+        """The first try was stopped after its save, the person set something, and the second try is cut."""
+        first = self.first_try_stopped()
+        values = self.person_sets()
+        extra = f"before-caramos.{ID}"
+        before = self.settings()
+        back = self.keep_home()
+        at, unsaved, saved = 0, 0, 0
+        while True:
+            at += 1
+            back()
+            if not self.attempt(at, mode):
+                break
+            with self.subTest(at=at):
+                if (self.copies / extra).exists():
+                    saved += 1
+                    self.assert_copy_of_what_the_person_set(extra, values)
+                else:
+                    unsaved += 1
+                    self.assertEqual(before, self.settings())
+                self.assertEqual(first, tree(self.saved))
+                self.login()
+                self.assert_converted()
+                self.assert_copy_of_what_the_person_set(extra, values)
+                self.assertEqual(first, tree(self.saved))
+                # A third try finds everything in one of the two copies.
+                self.assertEqual(["before-caramos", extra], sorted(os.listdir(self.copies)))
+        self.assertGreater(at, least)
+        self.assertTrue(saved and unsaved, (saved, unsaved))
+
+    def sweep(self, mode: str, least: int) -> None:
+        self.mint_account()
+        before = self.settings()
+        back = self.keep_home()
+        at, unsaved, saved = 0, 0, 0
+        while True:
+            at += 1
+            back()
             if not self.attempt(at, mode):
                 break
             with self.subTest(at=at):
@@ -917,6 +1209,38 @@ class RealToolsTests(ConvertCase):
         self.assertEqual("['system']", force)
         self.assertEqual(before, restored)
         self.assertEqual(f"cinnamon 3\nxfce 4\naccounts {ID}\n", self.stamp())
+
+    def test_set_between_two_tries_with_real_dconf(self) -> None:
+        require_tools("dconf", "dbus-run-session")
+        if not Path("/usr/libexec/dconf-service").exists():
+            require_tools("dconf-service")
+        (self.bin / "dconf").unlink()
+        channel = ".config/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml"
+        self.home_file(channel, "<channel/>\n")
+        first, second, between, raw, left = self.session_run("""
+            theme = "/org/cinnamon/desktop/interface/gtk-theme"
+            copies = Path(os.environ["HOME"], ".local/share/caramos")
+            out("dconf", "write", theme, "'Mint-Y'")
+            out("dconf", "write", "/own/key", "1")
+            database = Path(os.environ["HOME"], ".config/dconf/user").read_bytes()
+            os.environ["FAKE_LOCKED"] = "xsettings"
+            main(["cinnamon"], root=Path(sys.argv[2]))
+            os.environ["FAKE_LOCKED"] = ""
+            between = out("dconf", "dump", "/")
+            out("dconf", "write", theme, "'Chosen'")
+            main(["cinnamon"], root=Path(sys.argv[2]))
+            extra = [path for path in copies.iterdir() if path.name != "before-caramos"]
+            print(json.dumps([(copies / "before-caramos/dconf.ini").read_text(),
+                              [(path / "dconf.ini").read_text() for path in extra], between,
+                              (copies / "before-caramos/dconf-user").read_bytes() == database, out("dconf", "dump", "/")]))
+            """)
+        self.assertIn("gtk-theme='Mint-Y'", first)
+        self.assertNotIn("gtk-theme", between)
+        self.assertEqual(1, len(second), second)
+        self.assertIn("gtk-theme='Chosen'", second[0])
+        self.assertTrue(raw)
+        self.assertEqual("[own]\nkey=1\n", left)
+        self.assertIn(f"accounts {ID}\n", self.stamp() or "")
 
     def test_real_xfconf(self) -> None:
         # The defaults of /etc/xdg (here: the test's folder) come into force, at once and for the next xfconfd.

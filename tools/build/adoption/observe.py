@@ -57,11 +57,18 @@ def is_stand_in(path: Path) -> bool:
     return not path.is_symlink() and STAND_IN_LINE.fullmatch(path.read_bytes()) is not None
 
 
+def made_from_a_stand_in(path: Path) -> bool:
+    """Whether a file holds a stand-in's line and is none: something changed what stood in the place of a content that
+    the pack does not have, so nobody knows what it would be on a machine."""
+    return not path.is_symlink() and seed_pack.STAND_IN.encode() in path.read_bytes() and not is_stand_in(path)
+
+
 def system_state(takeover: Iterable[str], leftovers: Iterable[str], *, root: Path = Path("/"),
                  kept: Mapping[str, str] | None = None) -> dict[str, str]:
     """Path -> checksum for every file and link of the lists that is there; a folder stands for what is in it. Of
     `takeover` only what lies outside BULK, of `leftovers` everything it names. `kept`: the programs that are the
-    container's own, not the seed's, with their checksums; they count only once they changed."""
+    container's own, not the seed's, with their checksums; they count only once they changed. What was made from a
+    stand-in is left out: its checksum would be nobody's."""
     named = {path.rstrip("/") for path in leftovers}
     wanted = named | {path.rstrip("/") for path in takeover if not is_below(path.rstrip("/"), BULK)}
     state = {}
@@ -74,7 +81,8 @@ def system_state(takeover: Iterable[str], leftovers: Iterable[str], *, root: Pat
             found = [each for each in found if not is_below(each, BULK) and BYTE_CODE not in f"{each}/"]
         for each in found:
             path = root / each[1:]
-            if each in INSTALLER or denied(each) or not (path.is_symlink() or path.is_file()):
+            if each in INSTALLER or denied(each) or not (path.is_symlink() or path.is_file()) \
+                    or made_from_a_stand_in(path):
                 continue
             content = checksum(path)
             if (kept or {}).get(each) != content:

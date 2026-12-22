@@ -11,12 +11,14 @@ from __future__ import annotations
 
 import argparse
 import ast
+import contextlib
 import hashlib
 import importlib
 import json
 import os
 import pwd
 import re
+import shlex
 import shutil
 import stat
 import subprocess
@@ -24,7 +26,7 @@ import sys
 import tempfile
 import traceback
 import xml.etree.ElementTree as ElementTree
-from collections.abc import Collection, Iterable
+from collections.abc import Collection, Iterable, Iterator
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -41,8 +43,14 @@ RELEASE_FILE = "etc/caramos-release"
 THEME_ENTRY = "etc/xdg/autostart/caramos-theme.desktop"
 ACCOUNT, GREETER, GREETER_HOME = "qa", "lightdm", "var/lib/lightdm"
 SHORTCUTS = "xfce4-keyboard-shortcuts"
-# How a migration's log says that it left something out, or that something did not work.
-LEFT_OUT = re.compile(r"missing|not installed|no readable|not as expected|could not|warning")
+# What stands in a log line for the time at which it was written.
+TIME = re.compile(r"^\d{4}-\d\d-\d\dT[0-9:.]+(?:Z|[+-]\d\d:\d\d) ")
+# How the runner says that a migration is not for this computer.
+NOT_HERE = re.compile(r"^Skipping migration \S+: (?P<why>.*)$")
+# A line of the program's own: what a migration did to the watched files and to the account.
+NOTHING = "changed nothing"
+# The reason, in the list of explained lines, for one that only says what was done. It needs a change.
+DONE = "done"
 # What debian/rules builds and a tree from git does not have: the catalogs of caramos-ota's own programs.
 BUILT = ("usr/share/locale",)
 # Who wrote something, where it was no migration: the package's own script before them, which makes CaramOS's changes to
@@ -51,6 +59,7 @@ POSTINST = "the postinst"
 AFTER_THE_MIGRATIONS = "the end of the update"
 # In the place of a migration's id, when an update refuses to begin, as it does on a machine.
 WHOLE_UPDATE = "the whole update"
+FAILED, OTHER_EDITION = "failed: ", "other edition"
 # What another CaramOS package, which updates by itself and is not replayed, had changed on machines when a migration
 # came that reads it: migration -> the file, its line in the older ISOs, its line then.
 BESIDE = {
@@ -68,6 +77,16 @@ STUBS = {
 STUB = '#!/bin/sh\n{ echo "stub: ${0##*/} $*" > /proc/1/fd/2; } 2> /dev/null\nexit 0\n'
 
 
+class Row(NamedTuple):
+    """An explained line: in the replay of which seeds, of which migration, which line, and why it is right. The first
+    three with * for any characters."""
+
+    seeds: str
+    who: str
+    line: str
+    reason: str
+
+
 class Tree(NamedTuple):
     """A release to run: `folder` holds its packages/caramos-ota."""
 
@@ -80,21 +99,21 @@ class Tree(NamedTuple):
 
 
 class Watch:
-    """Which files of a system changed since the last look. Found by looking at every one: first at its size, time and
-    inode, then at its checksum."""
+    """Which files below some folders of a system changed since the last look. Found by looking at every one: first at
+    its size, time and inode, then at its checksum."""
 
-    def __init__(self, root: Path) -> None:
-        self.root = root
+    def __init__(self, root: Path, folders: Collection[str] = WATCHED,
+                 leave: Collection[str] = ("__pycache__",)) -> None:
+        self.root, self.folders, self.leave = root, folders, leave
         self.seen: dict[str, tuple[tuple[int, ...], str]] = {}
         self.changed()
 
     def changed(self) -> dict[str, str | None]:
         """Path -> checksum of each file and link that is new or has another content now; None for one that is gone."""
         before, now = self.seen, {}
-        for top in WATCHED:
+        for top in self.folders:
             for folder, below, files in os.walk(self.root / top):
-                if "__pycache__" in below:
-                    below.remove("__pycache__")
+                below[:] = [name for name in below if name not in self.leave]
                 for name in (*files, *below):
                     path = Path(folder, name)
                     info = path.lstat()
@@ -107,6 +126,59 @@ class Watch:
         found: dict[str, str | None] = {path: None for path in before if path not in now}
         found |= {path: seen[1] for path, seen in now.items() if path not in before or before[path][1] != seen[1]}
         return {f"/{Path(path).relative_to(self.root)}": content for path, content in sorted(found.items())}
+
+
+# --- what is said -------------------------------------------------------------------------------------------------
+
+
+@contextlib.contextmanager
+def heard() -> Iterator[list[str]]:
+    """Every line that this process and the commands it starts print meanwhile, on either output, without the times.
+    They go into the log as well."""
+    lines: list[str] = []
+    with tempfile.TemporaryFile() as file:
+        sys.stdout.flush()
+        sys.stderr.flush()
+        kept = os.dup(1), os.dup(2)
+        os.dup2(file.fileno(), 1)
+        os.dup2(file.fileno(), 2)
+        try:
+            with open(os.dup(file.fileno()), "w", encoding="utf-8", errors="replace", buffering=1) as both, \
+                    contextlib.redirect_stdout(both), contextlib.redirect_stderr(both):
+                yield lines
+        finally:
+            for number, before in enumerate(kept, 1):
+                os.dup2(before, number)
+                os.close(before)
+            file.seek(0)
+            text = file.read()
+            sys.stderr.flush()
+            os.write(2, text)
+            said = [TIME.sub("", line) for line in text.decode("utf-8", "replace").splitlines() if line.strip()]
+            lines[:0] = said
+
+
+def run_postinst(script: Path) -> list[str]:
+    """Run a release's postinst as dpkg does, and hear it out."""
+    with heard() as said:
+        result = subprocess.run(["sh", str(script), "configure", ""], check=False, stdin=subprocess.DEVNULL)
+        if result.returncode:
+            said.append(f"exit {result.returncode}")
+    return said
+
+
+def is_applied(line: str, changed: Collection[str], root: Path = Path("/")) -> bool:
+    """Whether a line needs no explanation: the name of a command that is run, whose own words and failure are lines
+    too; or one that ends with the path of a file that really changed."""
+    if line.startswith("run: "):
+        return True
+    ends = (line[start.start(1):] for start in re.finditer(r"(?:^|\s)(/)", line))
+    return any(os.path.realpath(end).startswith(f"{root}".rstrip("/") + "/")
+               and "/" + os.path.relpath(os.path.realpath(end), root) in changed for end in ends)
+
+
+def covers(pattern: str, text: str) -> bool:
+    return re.fullmatch(".*".join(re.escape(part) for part in pattern.split("*")), text) is not None
 
 
 # --- the package --------------------------------------------------------------------------------------------------
@@ -224,11 +296,13 @@ def make_shortcuts(home: Path, root: Path) -> None:
 
 
 class Ran(NamedTuple):
-    """What a release did. `migrations`: id -> ok, failed: <message> or skipped: <what it left out>. `wrote`: path ->
-    migration -> checksum after it, None when it took the file away. `texts`: path -> checksum -> content, of files
-    that a package owns."""
+    """What a release did. `migrations`: id -> whether it changed something, None when it is for the other edition.
+    `lines`: who -> what it said and is_applied() does not know; the postinst's too. `wrote`: path -> migration ->
+    checksum after it, None when it took the file away or made it from a stand-in. `texts`: path -> checksum ->
+    content, of files that a package owns."""
 
-    migrations: dict[str, str]
+    migrations: dict[str, bool | None]
+    lines: dict[str, list[str]]
     wrote: dict[str, dict[str, str | None]]
     texts: dict[str, dict[str, str]]
 
@@ -237,9 +311,11 @@ class Replay:
     """A machine that starts as a seed and is updated release by release. `kept`: the container's own programs."""
 
     def __init__(self, root: Path, seed: seed_pack.Seed, *, takeover: Collection[str], leftovers: Collection[str],
-                 ignored: dict[str, str], account: observe.Account, kept: dict[str, str] | None = None) -> None:
+                 ignored: dict[str, str], explained: Iterable[Iterable[str]], account: observe.Account,
+                 kept: dict[str, str] | None = None) -> None:
         self.root, self.seed, self.account = root, seed, account
         self.takeover, self.leftovers, self.ignored, self.kept = takeover, leftovers, ignored, kept or {}
+        self.explained = [Row(*row) for row in explained]
         self.cinnamon = seed.packages.get("cinnamon", "")
         self.installed: Collection[str] = ()
         self.version = self._version()
@@ -248,6 +324,8 @@ class Replay:
         self.stand_ins = {str(path) for path in (root / each[1:] for each in seed.files)
                           if path.is_file() and observe.is_stand_in(path)}
         self.watch = Watch(root)
+        # Not what programs leave behind in a home, as asking dconf for a value already does.
+        self.home = Watch(root, [str(account.home.relative_to(root))], (".cache", ".dbus"))
 
     def _version(self) -> str:
         """The CaramOS version the machine says it has; an image from before /etc/caramos-release has the release's."""
@@ -303,18 +381,37 @@ class Replay:
         """Add the state of the machine as it is now."""
         listed = self._listed()
         changed, unlisted = {}, []
+        migrations, lines = self._judged(ran) if ran else ({}, {})
         for path, by in sorted(ran.wrote.items() if ran else ()):
             reason = self._reason(path, listed)
             changed[path] = {"as": reason, "by": by}
             if reason == "unlisted":
                 unlisted.append(path)
         self.states.append({
-            "release": release, "commit": commit, "migrations": ran.migrations if ran else {}, "changed": changed,
+            "release": release, "commit": commit, "migrations": migrations, "lines": lines, "changed": changed,
             "unlisted": unlisted, "settings": self._settings()._asdict(),
             "system": observe.system_state(self.takeover, self.leftovers, root=self.root, kept=self.kept),
         })
         for path, texts in (ran.texts if ran else {}).items():
             self.texts.setdefault(path, {}).update(texts)
+
+    def _judged(self, ran: Ran) -> tuple[dict[str, str], dict[str, dict[str, str | None]]]:
+        """Each migration's outcome, and who -> line -> the reason that the list has for it, None without one."""
+        lines: dict[str, dict[str, str | None]] = {}
+        for who, said in ran.lines.items():
+            did_something = ran.migrations.get(who, True)
+            for line in said:
+                reasons = [row.reason for row in self.explained if covers(row.seeds, self.seed.key)
+                           and covers(row.who, who) and covers(row.line, line)
+                           and (did_something or row.reason != DONE)]
+                lines.setdefault(who, {})[line] = reasons[0] if reasons else None
+        outcomes = {}
+        for name, changed in ran.migrations.items():
+            failed = [line for line in ran.lines.get(name, ()) if line.startswith(FAILED)]
+            left_out = [line for line, reason in lines.get(name, {}).items() if reason != DONE]
+            outcomes[name] = failed[0] if failed else f"skipped: {' | '.join(left_out)}" if left_out else \
+                "ok" if changed is not None else OTHER_EDITION
+        return outcomes, lines
 
     def _listed(self) -> set[str]:
         """The paths of takeover-paths.txt, by their own names and where the links of their folders lead."""
@@ -347,9 +444,11 @@ class Replay:
                 lines = (self.root / path[1:]).read_text(encoding="utf-8").split("\n")
                 (self.root / path[1:]).write_text("\n".join(new if line == old else line for line in lines))
         compile_schemas(self.root)
-        self.watch.changed()  # all of this is no migration's work
+        self.watch.changed()  # all of this is no migration's work, nor what the last login wrote
+        self.home.changed()
         ran = self._in_a_child(tree)
         self.watch.changed()
+        self.home.changed()
         self.version = self._version()
         self.record(tree.release, tree.commit, ran)
 
@@ -390,64 +489,97 @@ class Replay:
             del sys.modules[name]
         os.environ.update(PYTHONDONTWRITEBYTECODE="1", LC_ALL="C.UTF-8", HOME="/root")
         sys.dont_write_bytecode = True
+        from caramos_ota_update import runner as engine
         from caramos_ota_update.context import MigrationContext
-        from caramos_ota_update.runner import MigrationRunner
 
-        ran, lines, read = Ran({}, {}, {}), [], []
-        run_one, log = MigrationRunner._run_one, MigrationContext.log
+        ran, read, failures, not_here = Ran({}, {}, {}, {}), [], [], []
+        run_one, run, log_info = engine.MigrationRunner._run_one, subprocess.run, engine.log_info
 
-        def look(who: str) -> None:
-            for path, content in self.watch.changed().items():
+        def look(who: str) -> tuple[set[str], list[str]]:
+            """What changed since the last look: the files, and those of them that were made from a stand-in."""
+            changed, made = self.watch.changed(), []
+            for path, content in changed.items():
+                file = self.root / path[1:]
+                if content and observe.made_from_a_stand_in(file):
+                    made.append(path)
+                    content = None
                 ran.wrote.setdefault(path, {})[who] = content
-                if content and self._owner(path) and not (self.root / path[1:]).is_symlink():
-                    text = (self.root / path[1:]).read_bytes().decode("utf-8", "surrogateescape")
+                if content and self._owner(path) and not file.is_symlink() and not observe.is_stand_in(file):
+                    text = file.read_bytes().decode("utf-8", "surrogateescape")
                     ran.texts.setdefault(path, {})[content] = text
+            return {*changed, *self.home.changed()}, made
 
         def opened(event: str, arguments: tuple[Any, ...]) -> None:
             if event == "open" and str(arguments[0]) in self.stand_ins and not arguments[2] & os.O_ACCMODE:
-                read.append(f"read a stand-in: /{Path(arguments[0]).relative_to(self.root)}")
+                read.append(f"/{Path(arguments[0]).relative_to(self.root)}")
 
-        def logged(context: Any, message: str) -> None:
-            lines.extend(str(message).splitlines())
-            log(context, message)
+        def run_and_note(*arguments: Any, **options: Any) -> subprocess.CompletedProcess:
+            result = run(*arguments, **options)
+            if result.returncode:
+                command = result.args if isinstance(result.args, str) else shlex.join(map(str, result.args))
+                failures.append(f"exit {result.returncode}: {command}")
+            return result
+
+        def log_and_note(message: str) -> None:
+            if found := NOT_HERE.match(message):
+                not_here.append(found["why"])
+            log_info(message)
+
+        def keep(who: str, said: list[str], changed: Collection[str]) -> None:
+            lines = [line for line in dict.fromkeys(said) if not is_applied(line, changed, self.root)]
+            if lines:
+                ran.lines[who] = lines
 
         def observed(runner: Any, migration: Any) -> None:
             name = getattr(migration, "migration_id", None) or migration.name
             self.stand_ins = {path for path in self.stand_ins
                               if Path(path).is_file() and observe.is_stand_in(Path(path))}
-            lines.clear()
-            read.clear()
-            try:
-                run_one(runner, migration)
-                left_out = [line for line in lines if LEFT_OUT.search(line) and not line.startswith("run: ")]
-                left_out += dict.fromkeys(read)
-                ran.migrations[name] = f"skipped: {' | '.join(left_out)}" if left_out else "ok"
-            except Exception as error:
-                if type(error).__name__ == "MigrationPending":  # "not yet": the runner goes on by itself
-                    ran.migrations[name] = f"skipped: {error}"
-                    raise
-                message = str(error).removeprefix(f"migration {name} failed: ")
-                ran.migrations[name] = f"failed: {message}"
-            finally:
-                look(name)
+            for notes in (read, failures, not_here):
+                notes.clear()
+            failed = None
+            with heard() as said:
+                try:
+                    run_one(runner, migration)
+                except Exception as error:
+                    failed = error
+            opened_here = list(read)  # and not what the look opens
+            changed, made = look(name)
+            if not_here and self.seed.edition not in getattr(migration, "desktops", ()):
+                ran.migrations[name] = None
+                return
+            said += [*not_here, *failures]
+            said += [f"read a stand-in: {path}" for path in dict.fromkeys([*opened_here, *made])]
+            waits = type(failed).__name__ == "MigrationPending"  # "not yet": the runner goes on by itself
+            if failed:
+                message = str(failed).removeprefix(f"migration {name} failed: ")
+                said = [line for line in said if f"failed: {message}" not in line]  # the runner has said it already
+                said.append(f"waits: {message}" if waits else f"{FAILED}{message}")
+            elif not changed:
+                said.append(NOTHING)
+            ran.migrations[name] = bool(changed)
+            keep(name, said, changed)
+            if waits:
+                raise failed
 
         postinst = tree.folder / "debian/postinst"
         if self.root == Path("/") and postinst.is_file():  # it knows no other root
-            subprocess.run(["sh", str(postinst), "configure", ""], check=False, stdin=subprocess.DEVNULL)
-            look(POSTINST)
-        MigrationRunner._run_one, MigrationContext.log = observed, logged
+            said = run_postinst(postinst)
+            changed, made = look(POSTINST)
+            keep(POSTINST, [*said, *(f"read a stand-in: {path}" for path in made)], changed)
+        engine.MigrationRunner._run_one, engine.log_info, subprocess.run = observed, log_and_note, run_and_note
         sys.addaudithook(opened)
         try:
             target = importlib.import_module("caramos_ota.release_metadata").PRODUCT_VERSION
         except ModuleNotFoundError:  # before 1.0.16
             target = tree.release
         try:
-            MigrationRunner(context=MigrationContext()).run(current_version=self.version, target_version=target)
+            engine.MigrationRunner(context=MigrationContext()).run(current_version=self.version, target_version=target)
         except Exception as error:
             if type(error).__name__ != "MigrationsPending":
-                ran.migrations[WHOLE_UPDATE] = f"failed: {error}"
+                ran.migrations[WHOLE_UPDATE] = False
+                ran.lines[WHOLE_UPDATE] = [f"{FAILED}{error}"]
         look(AFTER_THE_MIGRATIONS)
-        self._forget([name for name, outcome in ran.migrations.items() if outcome.startswith("failed: ")])
+        self._forget([name for name, lines in ran.lines.items() if any(line.startswith(FAILED) for line in lines)])
         return ran
 
     def _forget(self, failed: list[str]) -> None:
@@ -473,7 +605,7 @@ def replay(root: Path, pack: Path, plan: dict[str, Any], folder: Path, *, accoun
            kept: dict[str, str] | None = None) -> dict[str, Any]:
     """Run a plan of replay.py on a machine that has the seed already; the trees lie in `folder`."""
     machine = Replay(root, seed_pack.load(pack)[plan["seed"]], takeover=plan["takeover"], leftovers=plan["leftovers"],
-                     ignored=plan["ignored"], account=account, kept=kept)
+                     ignored=plan["ignored"], explained=plan["explained"], account=account, kept=kept)
     return machine.run(Tree(each["release"], each["commit"], folder / each["folder"]) for each in plan["trees"])
 
 

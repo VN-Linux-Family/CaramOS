@@ -13,6 +13,7 @@ import hashlib
 import http.server
 import io
 import json
+import lzma
 import os
 import re
 import shutil
@@ -704,8 +705,13 @@ class PackTests(TempDirTestCase):
         for length in [*range(len(whole) // 40, len(whole), len(whole) // 40), len(whole) - 1]:
             with self.subTest(length=length, of=len(whole)):
                 cut.write_bytes(whole[:length])
-                with self.assertRaises((EOFError, tarfile.ReadError)):
+                with self.assertRaisesRegex(seed_pack.SeedError, "cut.tar.xz"):
                     seed_pack.unpack(cut, "1.0-cinnamon", self.work / "out")
+        for damaged in (whole[:40], b"", b"not xz at all", lzma.compress(b"not a tar")):  # within the index, or no pack
+            cut.write_bytes(damaged)
+            for read in (seed_pack.load, lambda pack: seed_pack.add(pack, self.seed(tree), tree)):
+                with self.subTest(damaged=damaged[:10]), self.assertRaisesRegex(seed_pack.SeedError, "cut.tar.xz"):
+                    read(cut)
 
     def test_a_new_licence_row_names_the_seeds_to_add_again(self) -> None:
         # The pack does not have such a content any more: only another extraction brings it back.
@@ -881,6 +887,15 @@ class CommandTests(ImageTestCase):
         self.assertEqual(asked, ["http://127.0.0.1:1/isos/v1.4.0/CaramOS-1.4.0-xfce-amd64.iso"])
         seed = seed_pack.load(pack)["1.4.0-xfce"]
         self.assertEqual((seed.source, seed.iso_bytes, seed.fetched_bytes), (asked[0], 456, 123))
+
+    def test_a_cut_pack(self) -> None:
+        pack = self.work / "seeds.tar.xz"
+        pack.write_bytes(lzma.compress(b"index.json" * 999)[:60])
+        with mock.patch.object(iso_seed, "history_tree", return_value=self.work):
+            status, _, err = self.main("add", "--iso", str(self.image()), "--release", "1.0", "--edition", "xfce",
+                                       "--pack", str(pack))
+        self.assertEqual((status, err.count("\n")), (2, 1))
+        self.assertIn("seeds.tar.xz", err)
 
     def test_bad_iso(self) -> None:
         with mock.patch.object(iso_seed, "history_tree", return_value=self.work):

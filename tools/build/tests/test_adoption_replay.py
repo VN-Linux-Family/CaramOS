@@ -15,11 +15,14 @@ import io
 import json
 import os
 import shutil
+import signal
 import subprocess
+import sys
 import tempfile
 import textwrap
+import time
 import unittest
-from collections.abc import Collection
+from collections.abc import Collection, Iterator
 from pathlib import Path
 from typing import Any
 from unittest import mock
@@ -45,6 +48,9 @@ ENGINE = {
         import importlib.util, json, os
         from pathlib import Path
 
+        def log_info(message):
+            pass  # into a file, with the real one
+
         ROOT = Path(os.environ["FAKE_ROOT"])
         LEDGER = ROOT / "var/lib/caramos-ota/migrations.json"
 
@@ -54,6 +60,7 @@ ENGINE = {
                 spec = importlib.util.spec_from_file_location(folder.name, folder / "migration.py")
                 self.module = importlib.util.module_from_spec(spec)
                 spec.loader.exec_module(self.module)
+                self.desktops = getattr(self.module, "DESKTOPS", ())
 
         class MigrationRunner:
             def __init__(self, *, context):
@@ -71,6 +78,11 @@ ENGINE = {
                 (ROOT / "etc/caramos-release").write_text(f'VERSION="{target_version}"\\n')
 
             def _run_one(self, migration):
+                desktop = os.environ.get("FAKE_DESKTOP", "cinnamon")
+                if migration.desktops and desktop not in migration.desktops:
+                    log_info(f"Skipping migration {migration.migration_id}: only for {', '.join(migration.desktops)} "
+                             f"(this computer: {desktop})")
+                    return
                 try:
                     migration.module.run(self.context)
                 except Exception as error:
@@ -84,7 +96,12 @@ WRITE = """
         path = Path(os.environ.get("FAKE_ROOT", "/"), {path!r})
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text({text!r})
-        context.log("wrote it")
+        context.log(f"write file: {{path}}")
+"""
+SAYS = """
+    def run(context):
+        for line in {lines!r}:
+            context.log(line)
 """
 
 
@@ -102,6 +119,31 @@ def write(root: Path, files: dict[str, str | bytes]) -> None:
 def writes(path: str, text: str) -> str:
     """A migration that writes one file."""
     return textwrap.dedent(WRITE).format(path=path.lstrip("/"), text=text)
+
+
+def says(*lines: str) -> str:
+    """A migration that only talks."""
+    return textwrap.dedent(SAYS).format(lines=lines)
+
+
+def runs(statement: str) -> str:
+    """A migration of one statement; ROOT is the machine's /."""
+    return ("import os, shutil, subprocess, sys\nfrom pathlib import Path\nROOT = os.environ.get('FAKE_ROOT', '')\n"
+            f"def run(context):\n    {statement}\n")
+
+
+@contextlib.contextmanager
+def no_log() -> Iterator[None]:
+    """Keep what the replay writes into its log, the standard error of its process, out of the tests' output."""
+    sys.stderr.flush()
+    kept = os.dup(2)
+    with open(os.devnull, "w") as nowhere, contextlib.redirect_stderr(nowhere):
+        os.dup2(nowhere.fileno(), 2)
+        try:
+            yield
+        finally:
+            os.dup2(kept, 2)
+            os.close(kept)
 
 
 def need(*tools: str) -> None:
@@ -201,6 +243,25 @@ class ReleasesTests(TempDirTestCase):
         self.repository.commit("9-0caramos1")
         found = [release.version for release in releases.from_git(self.repository.folder)]
         self.assertEqual(found, ["1.5.2", "1.5.2-0caramos9", "1.5.2-0caramos10", "1.5.2.1", "1.5.10"])
+
+    def test_a_release_that_head_does_not_have_is_named(self) -> None:
+        # main's releases come into a branch by merges; without one, a release is not in the list.
+        self.repository.commit("1.0-0caramos1", tag="v1.0")
+        self.repository.git("checkout", "--quiet", "-b", "side")
+        self.repository.commit("1.1-0caramos1", tag="ota-1.1")
+        self.repository.commit("1.0-0caramos1", tag="v1.0-again")
+        self.repository.git("rm", "--quiet", "-r", PACKAGE)
+        self.repository.commit(tag="v2.0")  # no caramos-ota in it
+        self.repository.git("tag", "another-tag")
+        self.repository.git("checkout", "--quiet", "main")
+        self.repository.commit("1.0.1-0caramos1", tag="ota-1.0.1")
+        out, errors = io.StringIO(), io.StringIO()
+        with mock.patch.object(releases, "REPO", self.repository.folder), contextlib.redirect_stdout(out), \
+                contextlib.redirect_stderr(errors):
+            self.assertEqual(releases.main([]), 0)
+        self.assertEqual([entry["version"] for entry in json.loads(out.getvalue())], ["1.0", "1.0.1"])
+        self.assertEqual(errors.getvalue(),
+                         "releases: not in the history of HEAD, so not in the list: 1.1 (ota-1.1)\n")
 
     def test_a_shallow_clone_is_refused(self) -> None:
         self.repository.commit("1.0-0caramos1")
@@ -464,12 +525,18 @@ class ReplayTests(TempDirTestCase):
         patches = [mock.patch.object(seed_pack, "LICENCES", self.work / "licences.tsv"),
                    mock.patch.multiple(iso_seed, TAKEOVER=self.work / "takeover", LEFTOVERS=self.work / "leftovers",
                                        IGNORED=self.work / "ignored"),
+                   mock.patch.object(replay, "EXPLAINED", self.work / "explained"),
                    mock.patch.multiple(replay, build_image=lambda: None, run_container=self.run_here)]
         for patch in patches:
             patch.start()
             self.addCleanup(patch.stop)
+        self.explain()
         self.add_seed({"etc/known.conf": "of the ISO\n", "etc/logo.png": b"\x89PNG",
                        "usr/share/good/patched.js": "original\n"})
+
+    def explain(self, *rows: str) -> None:
+        """The list of explained lines: <seeds> <who> <line> <reason>, with tabs between them."""
+        (self.work / "explained").write_text("".join(f"{row}\n" for row in rows))
 
     def add_seed(self, files: dict[str, str | bytes], release: str = "1.0") -> None:
         tree = self.work / f"image-{release}"
@@ -483,21 +550,20 @@ class ReplayTests(TempDirTestCase):
         seed = iso_seed.make_seed(tree, [], release=release, edition="cinnamon", iso_bytes=1, source="local")
         seed_pack.add(self.pack, seed, tree)
 
-    def run_here(self, name: str, pack: Path, trees: Path, out: Path) -> None:
+    def run_here(self, name: str, pack: Path, trees: Path, out: Path, containers: replay.Containers) -> None:
         """What the container does, without its accounts and stubs, below a folder."""
         root = self.work / f"root-{name}"
         shutil.rmtree(root, ignore_errors=True)
         plan = json.loads((trees / f"{name}.json").read_text())
         seed_pack.unpack(pack, plan["seed"], root)
         shutil.copytree(root / "etc/skel", root / "home")
-        errors = io.StringIO()
-        with mock.patch.dict(os.environ, FAKE_ROOT=str(root)), contextlib.redirect_stderr(errors):
+        with mock.patch.dict(os.environ, FAKE_ROOT=str(root)), no_log():
             result = replay_inside.replay(root, pack, plan, trees, account=observe.Account(root / "home"))
         (out / f"{name}.json").write_text(json.dumps(result, sort_keys=True))
 
     def replay(self, chain: str = "each") -> tuple[int, dict[str, Any], str]:
         printed = io.StringIO()
-        with contextlib.redirect_stdout(printed), open(os.devnull, "w") as quiet, contextlib.redirect_stderr(quiet):
+        with contextlib.redirect_stdout(printed), no_log():
             status = replay.replay(["1.0-cinnamon"], chain, self.out, pack=self.pack, repo=self.repository.folder,
                                    known=releases.from_git(self.repository.folder))
         return status, json.loads((self.out / f"1.0-cinnamon-{chain}.json").read_text()), printed.getvalue()
@@ -534,8 +600,7 @@ class ReplayTests(TempDirTestCase):
 
     def test_a_file_that_goes_counts_as_changed(self) -> None:
         self.add_seed({"etc/unknown.conf": "x\n"})
-        takes_away = "import os\ndef run(context): os.unlink(os.environ['FAKE_ROOT'] + '/etc/unknown.conf')\n"
-        self.release("1.1", {"a": takes_away})
+        self.release("1.1", {"a": runs("os.unlink(ROOT + '/etc/unknown.conf')")})
         status, result, _ = self.replay()
         self.assertEqual((status, result["states"][1]["changed"]["/etc/unknown.conf"]),
                          (1, {"as": "unlisted", "by": {"a": None}}))
@@ -602,36 +667,187 @@ class ReplayTests(TempDirTestCase):
         self.assertEqual(contents, {"each": sha256("as 1.1 wrote it\n"), "jump": sha256("as 1.2 writes it\n")})
 
     def test_failed_migration_reported_not_hidden(self) -> None:
-        fails = 'def run(context):\n    raise OSError("no such thing")\n'
+        fails = runs("raise OSError('no such thing')")
         self.release("1.1", {"a": fails, "b": writes("/etc/known.conf", "after it\n")})
         self.repository.tree("1.2-0caramos1", {"a": writes("/etc/logo.png", "now it works\n"), "b": fails})
         status, result, printed = self.replay()
-        self.assertEqual((status, printed), (0, "1.0-cinnamon-each: 1.1: a: failed: no such thing\n"))
+        self.assertEqual((status, printed), (1, "1.0-cinnamon-each: 1.1: unexplained: a: failed: no such thing\n"))
         self.assertEqual(result["states"][1]["migrations"], {"a": "failed: no such thing", "b": "ok"})
         # As on a machine, the next release tries it again; what comes after it is not lost here.
         self.assertEqual(result["states"][1]["system"]["/etc/known.conf"], sha256("after it\n"))
         self.assertEqual(result["states"][2]["migrations"], {"a": "ok"})
+        self.explain("*\ta\tfailed: no such thing\tfor this test")
+        self.assertEqual(self.replay()[0], 0)
 
-    def test_what_a_migration_left_out_is_reported(self) -> None:
-        log = 'def run(context):\n    for line in {lines!r}:\n        context.log(line)\n'
+    def test_a_line_that_no_row_names_fails_the_run(self) -> None:
+        # Whatever words a migration has for it; and one that did half of its work is not "ok" either.
+        half = writes("/etc/known.conf", "x\n") + "    context.log('another Cinnamenu version')\n"
+        self.release("1.1", {"a": half, "b": writes("/etc/logo.png", "x\n")})
+        status, result, printed = self.replay()
+        self.assertEqual((status, printed),
+                         (1, "1.0-cinnamon-each: 1.1: unexplained: a: another Cinnamenu version\n"))
+        self.assertEqual(result["states"][1]["lines"], {"a": {"another Cinnamenu version": None}})
+        self.assertEqual(result["states"][1]["migrations"], {"a": "skipped: another Cinnamenu version", "b": "ok"})
+
+    def test_what_a_migration_says_it_wrote_is_checked(self) -> None:
+        # Such a line needs no row, because the program saw the file change; also one in a home, and through a link.
+        self.add_seed({"etc/skel/link": "x\n"})
         self.release("1.1", {
-            "a": log.format(lines=["run: dpkg-query missing", "copyq is not installed\nfine", "/x is missing; left"]),
-            "b": log.format(lines=["run: apt-get install missing", "all done"]),
-            "c": log.format(lines=["no readable /x"]), "d": log.format(lines=["/x is not as expected; left alone"]),
-            "e": log.format(lines=["warning: older than wanted"]), "f": log.format(lines=["could not read /x"]),
+            "a": runs("Path(ROOT, 'home/b c').write_text('x'); context.log(f'icon in Vietnamese: {ROOT}/home/b c')"),
+            "b": runs("os.symlink('known.conf', ROOT + '/etc/link'); Path(ROOT, 'etc/known.conf').write_text('x'); "
+                      "context.log(f'write {ROOT}/etc/link')"),
+            "c": runs("Path(ROOT, 'etc/known.conf').write_text('y'); context.log(f'write {ROOT}/etc/logo.png')"),
         })
-        self.assertEqual(self.replay()[1]["states"][1]["migrations"], {
-            "a": "skipped: copyq is not installed | /x is missing; left", "b": "ok", "c": "skipped: no readable /x",
-            "d": "skipped: /x is not as expected; left alone", "e": "skipped: warning: older than wanted",
-            "f": "skipped: could not read /x"})
+        (self.work / "ignored").write_text("/etc/link\tfor this test\n/etc/caramos-release\tcaramos-ota's own\n")
+        lines = self.replay()[1]["states"][1]["lines"]
+        self.assertEqual(set(lines), {"c"})
+        self.assertRegex(*lines["c"], "^write .*/etc/logo.png$")
+
+    def test_a_row_says_for_which_seed_and_whom(self) -> None:
+        code = writes("/etc/known.conf", "x\n") + "    context.log('no /x; left')\n"
+        self.release("1.1", {"a_long_name": code})
+        rows = {"*\ta_long_name\tno /x; left\twhy": 0, "1.0-*\ta_*\tno *; left\twhy": 0,
+                "*-xfce\ta_long_name\tno /x; left\twhy": 1, "*\tb\tno /x; left\twhy": 1, "*\ta_*\tno /x\twhy": 1}
+        for row, expected in rows.items():
+            with self.subTest(row=row):
+                self.explain("# a comment", "", row)
+                status, result, _ = self.replay()
+                self.assertEqual(status, expected)
+                self.assertEqual(result["states"][1]["lines"],
+                                 {"a_long_name": {"no /x; left": None if expected else "why"}})
+                self.assertEqual(result["states"][1]["migrations"], {"a_long_name": "skipped: no /x; left"})
+
+    def test_a_row_has_four_columns(self) -> None:
+        self.release("1.1", {})
+        for row in ("*\ta\tline", "*\ta\tline\t", "\ta\tline\twhy", "*\ta\t*\twhy", "*\ta\tline\twhy\tmore"):
+            with self.subTest(row=row):
+                self.explain("# a comment", row)
+                with self.assertRaisesRegex(ValueError, "explained, line 2"):
+                    self.replay()
+
+    def test_done_needs_a_change(self) -> None:
+        self.release("1.1", {"a": writes("/etc/known.conf", "x\n") + "    context.log('out of the menu')\n",
+                             "b": says("out of the menu")})
+        self.explain("*\t*\tout of the menu\tdone", "*\tb\tchanged nothing\twhy")
+        status, result, printed = self.replay()
+        self.assertEqual((status, printed), (1, "1.0-cinnamon-each: 1.1: unexplained: b: out of the menu\n"))
+        self.assertEqual(result["states"][1]["migrations"],
+                         {"a": "ok", "b": "skipped: out of the menu | changed nothing"})
+
+    def test_a_migration_that_changes_nothing_needs_a_row(self) -> None:
+        # Also a silent one. A change in an account is one; writing the same content again is none.
+        self.release("1.1", {"a": runs("pass"), "b": writes("/etc/known.conf", "of the ISO\n"),
+                             "c": runs("Path(ROOT, 'home/.config/app.rc').write_text('a=2')"),
+                             "d": runs("os.mkdir(ROOT + '/home/.cache'); Path(ROOT, 'home/.cache/x').write_text('x')")})
+        self.explain("*\tb\twrite file: */etc/known.conf\tthe same content")
+        status, result, printed = self.replay()
+        self.assertEqual((status, printed.splitlines()), (1, [
+            "1.0-cinnamon-each: 1.1: unexplained: a: changed nothing",
+            "1.0-cinnamon-each: 1.1: unexplained: b: changed nothing",
+            "1.0-cinnamon-each: 1.1: unexplained: d: changed nothing"]))
+        self.assertEqual(result["states"][1]["migrations"]["c"], "ok")
+
+    def test_a_file_that_the_seed_lacks_turns_the_run_red(self) -> None:
+        # What the check is for: whoever takes a file out of a seed, or never put it in, hears from the migration.
+        copy = """
+            import os
+            from pathlib import Path
+            def run(context):
+                source, target = (Path(os.environ["FAKE_ROOT"], "etc", name) for name in ("entry", "known.conf"))
+                if not source.is_file():
+                    context.log(f"no {source}; nothing to hide")
+                    return
+                target.write_text(source.read_text())
+                context.log(f"write {target}")
+        """
+        silent = runs("Path(ROOT, 'etc/entry').is_file() and Path(ROOT, 'etc/logo.png').write_text('x')")
+        self.release("1.1", {"a_loud": textwrap.dedent(copy), "b_silent": silent})
+        self.add_seed({"etc/entry": "an entry\n"})
+        (self.work / "ignored").write_text("/etc/caramos-release\tcaramos-ota's own\n")
+        self.assertEqual(self.replay()[::2], (0, ""))
+        (self.work / "image-1.0/etc/entry").unlink()
+        self.add_seed({})
+        status, _, printed = self.replay()
+        self.assertEqual(status, 1)
+        self.assertRegex(printed, r"1\.1: unexplained: a_loud: no .*/etc/entry; nothing to hide\n")
+        self.assertIn("1.1: unexplained: a_loud: changed nothing\n", printed)
+        self.assertIn("1.1: unexplained: b_silent: changed nothing\n", printed)
+
+    def test_the_other_edition_has_a_word_of_its_own(self) -> None:
+        self.release("1.1", {"a": "DESKTOPS = ('xfce',)\n" + writes("/etc/known.conf", "x\n"),
+                             "b": "DESKTOPS = ('cinnamon',)\n" + writes("/etc/known.conf", "y\n")})
+        status, result, _ = self.replay()
+        self.assertEqual((status, result["states"][1]["migrations"], result["states"][1]["lines"]),
+                         (0, {"a": "other edition", "b": "ok"}, {}))
+        # A seed without its desktop, or with the wrong one, is no reason.
+        with mock.patch.dict(os.environ, FAKE_DESKTOP="xfce"):
+            status, result, _ = self.replay()
+        self.assertEqual((status, result["states"][1]["migrations"]["b"]),
+                         (1, "skipped: only for cinnamon (this computer: xfce) | changed nothing"))
+
+    def test_what_a_command_says_and_its_failure_are_lines(self) -> None:
+        change = "Path(ROOT, 'etc/known.conf').write_text(str(context)); "
+        self.release("1.1", {
+            "a": runs(change + "subprocess.run(['sh', '-c', 'echo out; echo err >&2; exit 3'])"),
+            "b": runs("Path(ROOT, 'etc/logo.png').write_text('x'); subprocess.run(['true'], check=True)"),
+            "c": runs("Path(ROOT, 'etc/logo.png').write_text('y'); "
+                      "print('2026-12-22T17:01:02.123456+07:00 [WARN] could not', file=sys.stderr)"),
+        })
+        self.assertEqual({who: set(lines) for who, lines in self.replay()[1]["states"][1]["lines"].items()},
+                         {"a": {"out", "err", "exit 3: sh -c 'echo out; echo err >&2; exit 3'"},
+                          "c": {"[WARN] could not"}})
 
     def test_a_migration_that_reads_a_stand_in_is_reported(self) -> None:
         # What it made of the line in the place of the content is not what it does on a machine.
-        code = "import os\ndef run(context):\n    path = os.environ['FAKE_ROOT'] + '/etc/logo.png'\n    {}\n"
-        self.release("1.1", {"a": code.format("open(path).read()"), "b": code.format("os.path.getsize(path)"),
-                             "c": code.format("open(path, 'w').write('new')"), "d": code.format("open(path).read()")})
-        self.assertEqual(self.replay()[1]["states"][1]["migrations"], {
-            "a": "skipped: read a stand-in: /etc/logo.png", "b": "ok", "c": "ok", "d": "ok"})
+        reads = runs("Path(ROOT, 'etc/logo.png').read_text()")
+        self.release("1.1", {"a": reads, "b": runs("os.path.getsize(ROOT + '/etc/logo.png')"),
+                             "c": runs("Path(ROOT, 'etc/logo.png').write_text('new')"), "d": reads})
+        self.explain("*\t*\tchanged nothing\tfor this test")
+        status, result, printed = self.replay()
+        self.assertEqual((status, printed),
+                         (1, "1.0-cinnamon-each: 1.1: unexplained: a: read a stand-in: /etc/logo.png\n"))
+        self.assertEqual(result["states"][1]["migrations"], {
+            "a": "skipped: read a stand-in: /etc/logo.png | changed nothing", "b": "skipped: changed nothing",
+            "c": "ok", "d": "skipped: changed nothing"})
+
+    def test_what_was_made_from_a_stand_in_is_no_content_of_caramos(self) -> None:
+        # A program that edits the file in place opens it where nobody watches. And a stand-in copied over a file of
+        # another package keeps its original's checksum, but it is not that file's text.
+        self.add_seed({"usr/share/good/other.js": "other\n"})
+        self.release("1.1", {
+            "a": runs("subprocess.run(['sed', '-i', '$ a CaramOS', ROOT + '/etc/logo.png'], check=True)"),
+            "b": runs("shutil.copy(ROOT + '/etc/logo.png', ROOT + '/usr/share/good/patched.js')")})
+        self.repository.tree("1.2-0caramos1", {"c": writes("/etc/logo.png", "whole\n")})
+        status, result, printed = self.replay()
+        states = result["states"]
+        self.assertEqual(status, 1)
+        for who, path in (("a", "/etc/logo.png"), ("b", "/usr/share/good/patched.js")):
+            self.assertIn(f"1.1: unexplained: {who}: read a stand-in: {path}\n", printed)
+            self.assertEqual(states[1]["changed"][path], {"as": "takeover", "by": {who: None}})
+            self.assertNotIn(path, states[1]["system"])
+        self.assertEqual(states[2]["system"]["/etc/logo.png"], sha256("whole\n"))
+        self.assertEqual(result["texts"], {})
+
+    def test_a_copied_stand_in_has_no_text(self) -> None:
+        self.release("1.1", {"a": runs("shutil.copy(ROOT + '/etc/logo.png', ROOT + '/usr/share/good/patched.js')")})
+        self.explain("*\ta\tread a stand-in: /etc/logo.png\tcopied as it is")
+        status, result, _ = self.replay()
+        self.assertEqual((status, result["texts"]), (0, {}))
+        self.assertEqual(result["states"][1]["system"]["/usr/share/good/patched.js"], sha256(b"\x89PNG"))
+
+    def test_the_postinst_is_heard(self) -> None:
+        script = self.work / "postinst"
+        script.write_text('#!/bin/sh\necho "for $1"\necho "warning: no Cinnamon" >&2\nexit 4\n')
+        with no_log():
+            self.assertEqual(replay_inside.run_postinst(script), ["for configure", "warning: no Cinnamon", "exit 4"])
+
+    def test_a_cut_pack_is_an_error_of_its_own(self) -> None:
+        # Status 1 is for a path or a line that nobody knows.
+        self.pack.write_bytes(self.pack.read_bytes()[:100])
+        errors = io.StringIO()
+        with mock.patch.object(iso_seed, "PACK", self.pack), contextlib.redirect_stderr(errors):
+            self.assertEqual(replay.main(["--out", str(self.out)]), 2)
+        self.assertIn("seeds.tar.xz", errors.getvalue())
 
     def test_an_update_that_refuses_is_reported_and_the_next_one_goes_on(self) -> None:
         # 1.0.13 found no way from 1.0.12, and was replaced before anybody got it.
@@ -642,6 +858,7 @@ class ReplayTests(TempDirTestCase):
         self.repository.tree("1.2-0caramos1", {"a": writes("/etc/known.conf", "1.2\n")})
         states = self.replay()[1]["states"]
         self.assertEqual(states[1]["migrations"], {replay_inside.WHOLE_UPDATE: "failed: no way from 1.0"})
+        self.assertEqual(states[1]["lines"], {replay_inside.WHOLE_UPDATE: {"failed: no way from 1.0": None}})
         self.assertEqual([state["system"]["/etc/known.conf"] for state in states[1:]],
                          [sha256("of the ISO\n"), sha256("1.2\n")])
 
@@ -687,7 +904,7 @@ class ReplayTests(TempDirTestCase):
     def test_mints_originals_are_only_looked_at(self) -> None:
         self.add_seed({"etc/known.conf": "Mint's\n"}, release="mint22.3")
         self.release("1.1", {"a": writes("/etc/new.conf", "x\n")})
-        with contextlib.redirect_stdout(io.StringIO()):
+        with contextlib.redirect_stdout(io.StringIO()), no_log():
             status = replay.replay(["mint22.3-cinnamon"], None, self.out, pack=self.pack, repo=self.repository.folder,
                                    known=releases.from_git(self.repository.folder))
         self.assertEqual((status, [path.name for path in self.out.iterdir()]), (0, ["mint22.3-cinnamon-look.json"]))
@@ -697,6 +914,89 @@ class ReplayTests(TempDirTestCase):
     def test_an_unknown_seed(self) -> None:
         with self.assertRaisesRegex(replay.ReplayError, "9.9-xfce"):
             replay.replay(["9.9-xfce"], None, self.out, pack=self.pack, known=[])
+
+
+class StopTests(TempDirTestCase):
+    """Ctrl+C, `kill` and a container that fails: nothing goes on, and nothing is left."""
+
+    # In the place of docker: a run lasts until somebody stops it, or fails as soon as another one is at work.
+    DOCKER = """\
+        #!/bin/sh
+        [ "$1" = run ] || exit 0
+        for plan; do :; done
+        trap 'echo "stopped $plan" >> "$LOG"; exit 143' TERM INT  # first: a signal may follow the next line at once
+        echo "started $plan" >> "$LOG"
+        case "$plan" in *"$FAILS"*)
+            while [ "$(grep -c started "$LOG")" -lt 2 ]; do sleep 0.05; done
+            exit 9 ;;
+        esac
+        sleep 60 & wait
+    """
+    SCRIPT = """if True:
+        import sys
+        from pathlib import Path
+        sys.path[:0] = [sys.argv[1], sys.argv[1] + "/../qa"]
+        from adoption import iso_seed, releases, replay, seed_pack
+        work = Path(sys.argv[2])
+        iso_seed.PACK = replay.iso_seed.PACK = work / "seeds.tar.xz"
+        releases.export_working_tree = lambda repo, out: out.mkdir()
+        releases.read = lambda: []
+        sys.exit(replay.main(["--out", str(work / "out"), "--jobs", sys.argv[3]]))
+    """
+
+    def start(self, jobs: int, fails: str = "nobody") -> subprocess.Popen:
+        (self.work / "tmp").mkdir()
+        (self.work / "bin").mkdir()
+        docker = self.work / "bin/docker"
+        docker.write_text(textwrap.dedent(self.DOCKER))
+        docker.chmod(0o755)
+        (self.work / "log").touch()
+        tree = self.work / "image"
+        write(tree, {"etc/x": "x\n", "var/lib/dpkg/status": "", "var/lib/dpkg/info/x.list": ""})
+        for edition in ("cinnamon", "xfce"):  # two chains each, so four containers
+            seed = iso_seed.make_seed(tree, [], release="1.0", edition=edition, iso_bytes=1, source="local")
+            seed_pack.add(self.work / "seeds.tar.xz", seed, tree)
+        environment = {**os.environ, "PATH": f"{self.work / 'bin'}:{os.environ['PATH']}",
+                       "TMPDIR": str(self.work / "tmp"),
+                       "LOG": str(self.work / "log"), "FAILS": fails}
+        process = subprocess.Popen(
+            [sys.executable, "-IBc", self.SCRIPT, str(iso_seed.HERE.parent), str(self.work), str(jobs)],
+            env=environment, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True)
+        self.addCleanup(process.kill)
+        return process
+
+    def log(self) -> list[str]:
+        return (self.work / "log").read_text().split("\n")[:-1]
+
+    def ended(self, process: subprocess.Popen, status: int, started: int) -> str:
+        output = process.communicate(timeout=60)[0]
+        self.assertEqual(process.returncode, status, output)
+        self.assertNotIn("Traceback", output)
+        self.assertEqual(sum(line.startswith("started") for line in self.log()), started)
+        self.assertEqual(list((self.work / "tmp").iterdir()), [])
+        self.assertEqual([path.name for path in (self.work / "out").iterdir() if path.name.startswith(".")], [])
+        return output
+
+    def signal_stops_all(self, name: signal.Signals, *, whole_group: bool) -> None:
+        process = self.start(jobs=2)
+        deadline = time.monotonic() + 60
+        while len(self.log()) < 2 and time.monotonic() < deadline:
+            time.sleep(0.05)
+        os.killpg(process.pid, name) if whole_group else process.send_signal(name)
+        self.ended(process, 128 + name, started=2)
+        self.assertEqual(sum(line.startswith("stopped") for line in self.log()), 2)
+
+    def test_ctrl_c_stops_the_running_and_the_waiting(self) -> None:
+        self.signal_stops_all(signal.SIGINT, whole_group=True)
+
+    def test_kill_stops_the_running_and_the_waiting(self) -> None:
+        self.signal_stops_all(signal.SIGTERM, whole_group=False)
+
+    def test_a_failure_does_not_wait_for_the_others(self) -> None:
+        process = self.start(jobs=2, fails="cinnamon-each")
+        output = self.ended(process, 2, started=2)
+        self.assertIn("1.0-cinnamon-each: exit 9", output)
+        self.assertEqual(sum(line.startswith("stopped") for line in self.log()), 1)
 
 
 class DockerTests(TempDirTestCase):
@@ -746,12 +1046,14 @@ class DockerTests(TempDirTestCase):
         (self.work / "licences.tsv").write_text("/*\tGPL-3+\tthese tests\n")
         for patch in (mock.patch.object(seed_pack, "LICENCES", self.work / "licences.tsv"),
                       mock.patch.multiple(iso_seed, TAKEOVER=self.work / "takeover",
-                                          LEFTOVERS=self.work / "leftovers")):
+                                          LEFTOVERS=self.work / "leftovers"),
+                      mock.patch.object(replay, "EXPLAINED", self.work / "explained")):
             patch.start()
             self.addCleanup(patch.stop)
         (self.work / "takeover").write_text("/etc/known.conf\n/etc/hosts\n/usr/bin/python3.12\n/etc/logo.png\n"
                                             "/etc/os-release\n/usr/lib/os-release\n/etc/lsb-release\n/etc/issue\n"
                                             "/etc/issue.net\n/etc/linuxmint/info\n")
+        (self.work / "explained").write_text("*\tthe postinst\tfor *\tfor this test\n")
         tree = self.work / "image"
         write(tree, self.MACHINE)
         for name in ("usr/bin/cinnamon", "usr/bin/python3.12", "usr/bin/caramos-theme-apply"):
@@ -775,7 +1077,8 @@ class DockerTests(TempDirTestCase):
             })
         metadata = package / MODULES / "caramos_ota/release_metadata.py"
         metadata.write_text(f'{metadata.read_text()}\nPRODUCT_VERSION = "{version}"\n')
-        write(package, {"debian/changelog": f"caramos-ota ({version}-0caramos1) noble; urgency=medium\n"})
+        write(package, {"debian/changelog": f"caramos-ota ({version}-0caramos1) noble; urgency=medium\n",
+                        "debian/postinst": "echo for $1; echo 'warning: no Cinnamon' >&2; exit 3\n"})
 
     def test_a_small_machine(self) -> None:
         account, greeter = "20260101000000_account", "20260102000000_greeter"
@@ -784,15 +1087,17 @@ class DockerTests(TempDirTestCase):
         self.release("1.5.4.2", {"20260103000000_known": writes("/etc/known.conf", "branch\n")})
         printed, results = io.StringIO(), []
         for out in (self.work / "first", self.work / "second"):
-            with contextlib.redirect_stdout(printed):
+            with contextlib.redirect_stdout(printed), no_log():
                 status = replay.replay([], "each", out, pack=self.pack, repo=self.repository.folder,
                                        known=releases.from_git(self.repository.folder))
             self.assertEqual(status, 1)
             results.append((out / "1.5.4-cinnamon-each.json").read_text())
         self.assertEqual(results[0], results[1])
         css = "/var/lib/lightdm/.config/gtk-3.0/gtk.css"
+        said = [f"1.5.4-cinnamon-each: {release}: unexplained: the postinst: {line}"
+                for release in ("1.5.4.1", "branch") for line in ("exit 3", "warning: no Cinnamon")]
         self.assertEqual(printed.getvalue().splitlines(), [
-            f"1.5.4-cinnamon-each: 1.5.4.1: unlisted: {css}, written by {greeter}"] * 2)
+            f"1.5.4-cinnamon-each: 1.5.4.1: unlisted: {css}, written by {greeter}", *said] * 2)
 
         seed, first, branch = json.loads(results[0])["states"]
         self.assertEqual(first["migrations"], {account: "ok", greeter: "ok"})

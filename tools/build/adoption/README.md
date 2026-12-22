@@ -13,8 +13,9 @@ each released ISO, on which every released migration is then run again. Nothing 
 | `licences.tsv` | whose content the pack may hold, and under which licence |
 | `ignored-paths.txt` | files that no package owns and that need no owner, each with the reason |
 | `range/` | the container that reads an ISO on a web server through HTTP ranges |
-| `releases.py`, `releases.json` | every released caramos-ota that git still has, with its commit |
+| `releases.py`, `releases.json` | every released caramos-ota in the history of `HEAD`, with its commit |
 | `replay.py`, `replay_inside.py`, `Dockerfile` | the replay: the releases over a seed, in a container |
+| `explained-lines.tsv` | what migrations say that they left out, each with the reason why that is right |
 | `observe.py` | what a system holds: checksums of the listed files, settings of the accounts and of the system |
 
 Needs Python 3.12, `xorriso`, `unsquashfs` 4.6 (`squashfs-tools`) and `git`; `fetch` and the replay need Docker too.
@@ -153,10 +154,15 @@ with those of a new account, made at that moment from the skeleton of then.
 Anything else is `unlisted`: it is printed with the migration that wrote it, and the exit status is 1. Such a path goes
 into one of the two lists, as with `iso_seed.py unlisted`.
 
-**Read the lines it prints.** `failed: ...` is an error of a migration. `skipped: ...` has the log lines in which a
-migration says that something was missing, not installed, not as expected or did not work, and the stand-ins that it read
-(the pack has no content for them, so what it made of them is not what it does on a machine). Each needs an explanation:
-true on every such machine, or a gap of the seed. For a gap, add the path to `SEED_FILES` and the seeds again.
+**What was left out is found in the same way.** A migration that misses a file says so in its own words, or not at all.
+So every line that a migration prints, or a command in it, goes into the result, and the postinst's too. A line needs no
+explanation when it ends with the path of a file that really changed, or names a command that is run. The program adds
+lines of its own: `changed nothing`, for a migration that changed no watched file and nothing in the account; `exit N`, for
+a command or a postinst that failed; `failed: ...`; and `read a stand-in: <path>`, because what a migration makes of a
+content that the pack does not have is not what it does on a machine. **Every other line needs a row with a reason in
+`explained-lines.tsv`; without one it is printed as `unexplained`, with the migration, and the exit status is 1.** Then
+either the line is right on every such machine, and gets its row, or the seed has a gap: add the path to `SEED_FILES`,
+and the seeds again.
 
 The result, `{"schema": 1, "seed", "states": [...], "texts": {path: {sha256: text}}}`, has one state for the seed
 (`"release": ""`) and one after each release (its version and commit; `"branch"` for the checkout):
@@ -165,11 +171,13 @@ The result, `{"schema": 1, "seed", "states": [...], "texts": {path: {sha256: tex
 |---|---|
 | `system` | path → sha256 of every file and link of takeover-paths.txt outside `BULK`, and of the leftovers lists wherever they lie. A link: of its target text. A stand-in: its original's. Without the installer's own files and the container's own programs |
 | `settings` | `account`: what is stored in the accounts' own files. `system`: what is in force without them. Both in the form of `data/old-defaults.json`, each value as a list |
-| `migrations` | id → `ok`, `failed: ...`, `skipped: ...` |
-| `changed` | path → `as` (above) and `by`: migration → sha256 after it, `null` when it took the file away |
+| `migrations` | id → `ok`, `failed: ...`, `skipped: ...` with the lines whose reason is not `done`, `other edition` |
+| `lines` | who → line → its reason, `null` without one |
+| `changed` | path → `as` (above) and `by`: migration → sha256 after it; `null` when it took the file away, or made it from a stand-in. A content that the next migration of the same update replaced is only here |
 | `unlisted` | the paths nobody knows about |
 
-`texts` has the contents of other packages' files that a release changed, to write the diffs from.
+`texts` has the contents of other packages' files that a release changed, to write the diffs from. What was made from a
+stand-in is in neither: its checksum would be nobody's.
 
 What a replay does not see:
 
@@ -179,8 +187,15 @@ What a replay does not see:
   change only in an open session;
 - what another CaramOS package changed meanwhile, but for the one case in `BESIDE` (`replay_inside.py`): the App Center
   updates itself, and a migration copies the icon of its menu entry;
-- 1.0.5 to 1.0.9, which are gone from Launchpad and from git. 1.0.13 and 1.0.21 are in the list because the changelog has
-  them, but were never published.
+- a change of the mode or the owner alone, and what the preinst, prerm and postrm of caramos-ota do: they write nothing
+  that a list names;
+- 1.0.5 to 1.0.9, which are not in the history of `HEAD`. Their commits are on `origin/feature/caramos-ota` (7aad676e,
+  06d5e826, d6f188e3, 7fbb39d5, 24ed6e24), and their migrations are those of 1.0.10, but that v1_0_9 restarts Fcitx in
+  another way: they write the same. 1.0.5.1 and 1.0.5.2 were published too, and are in no commit. 1.0.13 and 1.0.21 are in
+  the list because the changelog has them, but were never published.
+
+`releases.py` names the tagged releases that the history of `HEAD` does not have: merge `main` before you write the list
+after a release.
 
 ## The seeds in the pack
 

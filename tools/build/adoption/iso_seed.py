@@ -36,6 +36,7 @@ for folder in (HERE.parent, HERE.parents[1] / "qa"):
 
 import file_owners  # noqa: E402
 from adoption import seed_pack  # noqa: E402
+from adoption.seed_pack import SeedError  # noqa: E402
 
 REPO = HERE.parents[2]
 PACK = HERE / "iso-seeds.tar.xz"
@@ -107,10 +108,6 @@ STDERR_LINES = 6
 
 SOURCEFORGE = "https://downloads.sourceforge.net/project/caramos"
 RANGE_IMAGE = "caramos-iso-range"
-
-
-class SeedError(RuntimeError):
-    """An image or a tool did not give what a seed needs."""
 
 
 class Entry(NamedTuple):

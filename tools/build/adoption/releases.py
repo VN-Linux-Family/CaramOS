@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
-"""releases: every released caramos-ota that git still has (docs/caramos-1.7-packages/plan-phase-2b.md, Task 7).
+"""releases: every released caramos-ota in the history of HEAD (docs/caramos-1.7-packages/plan-phase-2b.md, Task 7).
 
-  releases.py            the list, from the history of HEAD
+  releases.py            the list
   releases.py --write    the same into releases.json
+
+Both name, on the standard error, the releases that are tagged and not in the history of HEAD: main's come into a
+branch by merges.
 
 A version is one of packages/caramos-ota/debian/changelog, written without the usual "-0caramos1"; a rebuild keeps its
 number (1.5.2-0caramos4). Its commit is that of its ota-* or v* tag. Without a tag it is the commit that first set the
@@ -67,6 +70,29 @@ def _blobs(repo: Path, names: list[str]) -> list[str | None]:
     return [None if line.endswith(b" missing") else line.split(b" ")[0].decode() for line in lines]
 
 
+def _version(repo: Path, changelog: str) -> str:
+    """The version of a changelog, by the name of its object."""
+    first = _git(repo, "cat-file", "blob", changelog).decode(errors="replace").split("\n", 1)[0]
+    if not (match := FIRST_LINE.match(first)):
+        raise ValueError(f"{CHANGELOG} ({changelog}): no version in {first!r}")
+    return match["version"].removesuffix("-0caramos1")
+
+
+def _tagged(repo: Path, *which: str) -> list[tuple[str, str, str]]:
+    """(version, commit, tag) of the release tags that have a caramos-ota."""
+    tags = [tag for tag in sorted(_git(repo, "tag", *which).decode().split()) if RELEASE_TAG.match(tag)]
+    commits = [_git(repo, "rev-list", "-n1", tag).decode().strip() for tag in tags]
+    changelogs = _blobs(repo, [f"{commit}:{CHANGELOG}" for commit in commits])
+    return [(_version(repo, changelog), commit, tag) for changelog, commit, tag in zip(changelogs, commits, tags)
+            if changelog]
+
+
+def not_merged(repo: Path, known: list[Release]) -> list[str]:
+    """The tagged releases that the history of HEAD does not have, each with its tag."""
+    versions = {release.version for release in known}
+    return [f"{version} ({tag})" for version, _, tag in _tagged(repo, "--no-merged", "HEAD") if version not in versions]
+
+
 def from_git(repo: Path) -> list[Release]:
     """Every release in the history of HEAD, in version order; two entries of one version in the order of history."""
     if _git(repo, "rev-parse", "--is-shallow-repository").strip() != b"false":
@@ -74,23 +100,15 @@ def from_git(repo: Path) -> list[Release]:
     commits = _git(repo, "rev-list", "--topo-order", "--reverse", "HEAD").decode().split()
     changelogs = _blobs(repo, [f"{commit}:{CHANGELOG}" for commit in commits])
     migrations = _blobs(repo, [f"{commit}:{MIGRATIONS}" for commit in commits])
-    names: dict[str, str] = {}
-    for blob in {blob for blob in changelogs if blob}:
-        first = _git(repo, "cat-file", "blob", blob).decode(errors="replace").split("\n", 1)[0]
-        if not (match := FIRST_LINE.match(first)):
-            raise ValueError(f"{CHANGELOG} ({blob}): no version in {first!r}")
-        names[blob] = match["version"].removesuffix("-0caramos1")
+    names = {blob: _version(repo, blob) for blob in {blob for blob in changelogs if blob}}
     history: dict[str, list[tuple[str, str | None]]] = {}
     for commit, changelog, tree in zip(commits, changelogs, migrations):
         if changelog:
             history.setdefault(names[changelog], []).append((commit, tree))
     tagged: dict[str, str] = {}
-    for tag in sorted(_git(repo, "tag", "--merged", "HEAD").decode().split()):
-        if RELEASE_TAG.match(tag):
-            commit = _git(repo, "rev-list", "-n1", tag).decode().strip()
-            changelog = _blobs(repo, [f"{commit}:{CHANGELOG}"])[0]
-            if changelog and tagged.setdefault(names[changelog], commit) != commit:
-                raise ValueError(f"{names[changelog]} is tagged twice, at {tagged[names[changelog]]} and {commit}")
+    for version, commit, _ in _tagged(repo, "--merged", "HEAD"):
+        if tagged.setdefault(version, commit) != commit:
+            raise ValueError(f"{version} is tagged twice, at {tagged[version]} and {commit}")
     found = []
     for version in sorted(history, key=version_key):
         kept = history[version]
@@ -163,14 +181,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--write", action="store_true", help=f"write {RELEASES.name}")
     args = parser.parse_args(argv)
     try:
-        text = as_text(from_git(REPO))
+        known = from_git(REPO)
+        missing = not_merged(REPO, known)
     except (OSError, RuntimeError, ValueError) as error:
         print(f"releases: {error}", file=sys.stderr)
         return 2
+    if missing:
+        print(f"releases: not in the history of HEAD, so not in the list: {', '.join(missing)}", file=sys.stderr)
     if args.write:
-        RELEASES.write_text(text, encoding="utf-8")
+        RELEASES.write_text(as_text(known), encoding="utf-8")
     else:
-        sys.stdout.write(text)
+        sys.stdout.write(as_text(known))
     return 0
 
 

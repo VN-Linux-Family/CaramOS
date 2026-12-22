@@ -57,6 +57,10 @@ class Seed:
         return f"{self.release}-{self.edition}"
 
 
+class SeedError(RuntimeError):
+    """An image, a tool or the pack did not give what a seed needs."""
+
+
 class Added(NamedTuple):
     """What a person has to look at after add(). `unknown`: the packages, and the files of no package, whose content
     stays out only because licences.tsv has no row for them. `by_pattern`: the files whose content came in by a row with
@@ -154,17 +158,27 @@ def _write(pack: Path, seeds: dict[str, Seed], blobs: dict[str, bytes]) -> None:
         raise
 
 
+@contextmanager
+def _whole(pack: Path) -> Iterator[None]:
+    """What Python's modules say of a pack that is cut short or damaged, as an error that names it."""
+    try:
+        yield
+    except (EOFError, lzma.LZMAError, tarfile.TarError, json.JSONDecodeError) as error:
+        raise SeedError(f"{pack}: cut short, or no pack of seeds: {error or type(error).__name__}") from error
+
+
 def _index(pack: Path, archive: tarfile.TarFile) -> dict[str, Seed]:
     first = archive.next()  # written first, so the contents need not be read
     if first is None or first.name != INDEX:
-        raise ValueError(f"{pack}: does not begin with {INDEX}")
+        raise SeedError(f"{pack}: does not begin with {INDEX}")
     return {key: Seed(**fields) for key, fields in json.load(archive.extractfile(first)).items()}
 
 
 def _read(pack: Path) -> tuple[dict[str, Seed], dict[str, bytes]]:
     """The index and the contents, from one open file: a writer may put another pack in its place meanwhile."""
     # Not tarfile's stream mode "r|xz": when a pack is cut between two members, that takes the cut for the end.
-    with pack.open("rb") as raw, lzma.open(raw) as packed, tarfile.open(fileobj=packed, mode="r:") as archive:
+    with _whole(pack), pack.open("rb") as raw, lzma.open(raw) as packed, \
+            tarfile.open(fileobj=packed, mode="r:") as archive:
         seeds = _index(pack, archive)
         members = iter(archive.next, None)  # those after the index
         blobs = {member.name.removeprefix(BLOBS): archive.extractfile(member).read() for member in members}
@@ -173,7 +187,7 @@ def _read(pack: Path) -> tuple[dict[str, Seed], dict[str, bytes]]:
 
 
 def load(pack: Path) -> dict[str, Seed]:
-    with tarfile.open(pack, "r|xz") as archive:
+    with _whole(pack), tarfile.open(pack, "r|xz") as archive:
         return _index(pack, archive)
 
 

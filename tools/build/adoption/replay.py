@@ -8,9 +8,9 @@
 --chain both, without --seed every seed of the pack. One of Mint's originals is only looked at. DIR gets
 <seed>-<chain>.json and the log beside it.
 
-Exit status: 0; 1 when a release changed a file that no list names (each is printed with the migration that did it);
-2 when something did not work. A migration that failed, or left something out, is printed and changes no status: read
-those lines. Needs Docker. The containers have no network, and see the pack and the releases, read-only.
+Exit status: 0; 1 when a release changed a file that no list names, or said something that explained-lines.tsv does not
+explain (each is printed with the migration that did it); 2 when something did not work. Needs Docker. The containers
+have no network, and see the pack and the releases, read-only.
 """
 
 from __future__ import annotations
@@ -18,10 +18,12 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import signal
 import subprocess
 import sys
 import tempfile
-from concurrent.futures import ThreadPoolExecutor
+import threading
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any
 
@@ -34,6 +36,7 @@ import file_owners  # noqa: E402
 from adoption import iso_seed, releases, seed_pack  # noqa: E402
 
 IMAGE = "caramos-adoption-replay"
+EXPLAINED = HERE / "explained-lines.tsv"
 CHAINS = ("each", "jump")
 LOOK = "look"  # of an original of Mint's: no release runs on it
 BRANCH = "branch"  # how a state names the caramos-ota of this checkout
@@ -42,6 +45,46 @@ MEMORY = "1g"  # a run takes about 100 MiB
 
 class ReplayError(RuntimeError):
     """A container did not finish."""
+
+
+class Containers:
+    """The `docker run` commands at work. One that fails, or stop(), ends them all, and none starts afterwards."""
+
+    def __init__(self) -> None:
+        self.running: set[subprocess.Popen] = set()
+        self.stopped = threading.Event()
+
+    def run(self, command: list[str], **options: Any) -> int:
+        """The exit status of a container, once it has ended."""
+        if self.stopped.is_set():
+            raise ReplayError("stopped before it began")
+        container = subprocess.Popen(command, stdin=subprocess.DEVNULL, **options)
+        self.running.add(container)
+        if self.stopped.is_set():  # since the question above
+            container.terminate()
+        status = container.wait()
+        self.running.discard(container)
+        if status:
+            self.stop()
+        return status
+
+    def stop(self) -> None:
+        self.stopped.set()
+        for container in list(self.running):
+            container.terminate()  # docker passes it on to the container, which goes with --rm
+
+
+def read_explained(file: Path) -> list[list[str]]:
+    """explained-lines.tsv: seeds, who, line and reason (the columns of replay_inside.Row) of each row."""
+    rows = []
+    for number, line in enumerate(file.read_text(encoding="utf-8").splitlines(), 1):
+        if not line.strip() or line.startswith("#"):
+            continue
+        columns = line.split("\t")
+        if len(columns) != 4 or not all(column.strip() for column in columns) or not columns[2].strip("* "):
+            raise ValueError(f"{file.name}, line {number}: not <seeds>TAB<who>TAB<line>TAB<reason>: {line}")
+        rows.append(columns)
+    return rows
 
 
 def later(seed: seed_pack.Seed, known: list[releases.Release]) -> list[releases.Release]:
@@ -62,7 +105,7 @@ def plan(seed: seed_pack.Seed, chain: str, known: list[releases.Release]) -> dic
         "seed": seed.key, "trees": trees, "takeover": file_owners.read_paths(iso_seed.TAKEOVER),
         "leftovers": sorted({path for file in iso_seed.LEFTOVERS.glob("*.txt")
                              for path in file_owners.read_paths(file)}),
-        "ignored": iso_seed.read_ignored(iso_seed.IGNORED),
+        "ignored": iso_seed.read_ignored(iso_seed.IGNORED), "explained": read_explained(EXPLAINED),
     }
 
 
@@ -73,16 +116,16 @@ def build_image() -> None:
         raise ReplayError(f"docker build: {result.stderr.strip()}")
 
 
-def run_container(name: str, pack: Path, trees: Path, out: Path) -> None:
+def run_container(name: str, pack: Path, trees: Path, out: Path, containers: Containers) -> None:
     """One replay, by the plan `name`.json in `trees`. Writes `name`.json and `name`.log into `out`."""
     descriptor, unfinished = tempfile.mkstemp(prefix=f".{name}.", dir=out)
     try:
         with os.fdopen(descriptor, "wb") as answer, (out / f"{name}.log").open("wb") as log:
-            status = subprocess.run([
+            status = containers.run([
                 "docker", "run", "--rm", "--init", "--network", "none", "--memory", MEMORY, "--log-driver", "none",
                 "--volume", f"{pack.resolve()}:/seeds.tar.xz:ro", "--volume", f"{trees.resolve()}:/releases:ro",
                 IMAGE, "--pack", "/seeds.tar.xz", "--plan", f"/releases/{name}.json",
-            ], stdin=subprocess.DEVNULL, stdout=answer, stderr=log).returncode
+            ], stdout=answer, stderr=log)
         if status:
             lines = (out / f"{name}.log").read_text(encoding="utf-8", errors="replace").splitlines()
             raise ReplayError("\n  ".join([f"{name}: exit {status}:", *lines[-iso_seed.STDERR_LINES:]]))
@@ -93,17 +136,24 @@ def run_container(name: str, pack: Path, trees: Path, out: Path) -> None:
 
 
 def report(name: str, result: dict[str, Any]) -> list[str]:
-    """What a person has to look at in one result."""
-    lines = []
+    """What nobody has explained yet in one result."""
+    found = []
     for state in result["states"]:
-        lines += [f"{name}: {state['release']}: {migration}: {outcome}"
-                  for migration, outcome in state["migrations"].items() if outcome != "ok"]
-        lines += [f"{name}: {state['release']}: unlisted: {path}, written by {', '.join(state['changed'][path]['by'])}"
+        found += [f"{name}: {state['release']}: unlisted: {path}, written by {', '.join(state['changed'][path]['by'])}"
                   for path in state["unlisted"]]
-    return lines
+        found += [f"{name}: {state['release']}: unexplained: {who}: {line}"
+                  for who, lines in state["lines"].items() for line, reason in lines.items() if reason is None]
+    return found
 
 
-def replay(seeds: list[str], chain: str | None, out: Path, *, jobs: int = 1, pack: Path = iso_seed.PACK,
+def summary(name: str, result: dict[str, Any]) -> str:
+    """What the migrations of one result did, in a line."""
+    outcomes = [outcome.split(":")[0] for state in result["states"] for outcome in state["migrations"].values()]
+    return f"{name}: {len(result['states'])} states; migrations: " + (
+        ", ".join(f"{outcomes.count(each)} {each}" for each in sorted(set(outcomes))) or "none")
+
+
+def replay(seeds: list[str], chain: str | None, out: Path, *, pack: Path, jobs: int = 1,
            repo: Path = releases.REPO, known: list[releases.Release] | None = None) -> int:
     packed = seed_pack.load(pack)
     if missing := sorted(set(seeds) - set(packed)):
@@ -123,14 +173,28 @@ def replay(seeds: list[str], chain: str | None, out: Path, *, jobs: int = 1, pac
         releases.export_working_tree(repo, trees / BRANCH)
         for name, each in plans.items():
             (trees / f"{name}.json").write_text(json.dumps(each), encoding="utf-8")
+        containers = Containers()
         with ThreadPoolExecutor(max_workers=jobs) as pool:
-            for container in [pool.submit(run_container, name, pack, trees, out) for name in plans]:
-                container.result()
-    results = {name: json.loads((out / f"{name}.json").read_text(encoding="utf-8")) for name in plans}
-    for name, result in results.items():
-        for line in report(name, result):
-            print(line)
-    return 1 if any(state["unlisted"] for result in results.values() for state in result["states"]) else 0
+            replays = [pool.submit(run_container, name, pack, trees, out, containers) for name in plans]
+            try:
+                for each in as_completed(replays):
+                    each.result()
+            except BaseException:  # one that failed, or somebody who has had enough: neither waits for the others
+                pool.shutdown(wait=False, cancel_futures=True)
+                containers.stop()
+                raise
+    found = []
+    for name in plans:
+        result = json.loads((out / f"{name}.json").read_text(encoding="utf-8"))
+        print(summary(name, result), file=sys.stderr)
+        found += report(name, result)
+    for line in found:
+        print(line)
+    return 1 if found else 0
+
+
+def _stopped_by(number: int, frame: object) -> None:
+    raise SystemExit(128 + number)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -141,11 +205,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", type=Path, required=True, metavar="DIR")
     parser.add_argument("--jobs", type=int, default=1, metavar="N", help="containers at a time")
     args = parser.parse_args(argv)
+    before = {number: signal.signal(number, _stopped_by) for number in (signal.SIGINT, signal.SIGTERM)}
     try:
-        return replay(args.seed, args.chain, args.out, jobs=args.jobs)
+        return replay(args.seed, args.chain, args.out, jobs=args.jobs, pack=iso_seed.PACK)
     except (OSError, ValueError, RuntimeError) as error:
         print(f"replay: {error}", file=sys.stderr)
         return 2
+    finally:
+        for number, handler in before.items():
+            signal.signal(number, handler)
 
 
 if __name__ == "__main__":

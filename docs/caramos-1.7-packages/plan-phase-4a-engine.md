@@ -101,7 +101,7 @@ The landing is another repository. This section is what it must provide; no task
 1. the endpoint above, and a place on `/quan-tri` to set, change and delete a release's percentage, 0 to 100, with who changed it and when;
 2. the six new codes in the fixed set of `/api/active`, and the statistics page counting machines per code (TC-REP-06);
 3. the text on the site about the daily count: the daily number is made from the machine id **and** a network card's address, and still changes every day;
-4. a way for the upload command to create a handover release's 5% row. How it signs in is open (phase-2-notes 12) and belongs to the release tooling plan.
+4. a way for the upload command to create a handover release's 5% row. The contract is in `plan-phase-4a-release.md`, Task 5; it is needed before the first handover release, not for 1.7.0. The whole request to the landing is written in Task 14 there.
 
 Checked on 22/12: `/api/rollout` answers 404 with an HTML page today, which the engine reads as "no usable answer".
 
@@ -615,15 +615,15 @@ Merged after Task 11.
 
 ### Task 13: The engine on two VMs (M, needs VMs and two rounds of uploads by the controller)
 
-An early run, so that the 4a gate does not see the engine for the first time. The gate runs all of these again, on the full matrix.
+An early run, so that the 4a gate does not see the engine for the first time. Its record is also the gate's result for these cases (changed 23/12/2026): `plan-phase-4a-release.md`, Task 10b, says when a case has to run again, and does everything else of the gate.
 
 **Files:** Create: `docs/caramos-1.7-packages/qa-runs/phase-4a.md` (section "Bộ phát dần, chạy sớm"); scripts in `/home/dungleviet/caramos-dev/qa-4a/` (not committed)
 
-- [ ] **Step 1: Two test builds.** The controller uploads N and N+1 of `caramos-desktop` (main PPA) and caramos-ota (test PPA), the second when Step 2 is ready, `caramos-desktop` first and Published each time. A higher number is enough: no content has to change.
+- [ ] **Step 1: Two test builds.** The controller uploads N and N+1 of `caramos-desktop` and caramos-ota, both to the test PPA (2e Task 5; changed 23/12/2026), the second when Step 2 is ready, `caramos-desktop` first and Published each time. A higher number is enough: no content has to change.
 - [ ] **Step 2: Prepare** `caram2a` and `caramxfce2a` (qa-runs/phase-2.md, 2a) from their snapshot `first-login`, under their locks: test PPA added, caramos-ota at N, `caramos-desktop-<edition>` installed on `caramxfce2a` only. `fake_landing.py` runs inside the VM as a systemd unit on `127.0.0.1:8017`; a drop-in for `caramos-ota-check`, `-auto-update`, `-boot-update` and `-system-update` sets `CARAMOS_OTA_ROLLOUT_URL`, `CARAMOS_OTA_STATS_URL` and `CARAMOS_OTA_ROLLOUT_BUCKET=50`; `STATS=yes` only while the stats variable is set. Start units with `systemctl start`, never the command by hand: the variables live in the units.
 - [ ] **Step 3: Run**, a snapshot between cases: TC-ROL-04, 05, 07, 09, 10, 11 (garbage in `rollout.json`), 12 (`CARAMOS_OTA_ROLLOUT_BUCKET=x`, 100%), 13 (`caramxfce2a`: `caramos-settings-common` needs caramos-ota), 14 (cases 1 and 2: the unit stopped, one check, then the clock moved 14 days with time synchronisation off; case 3: 5% heard, the VM off, the clock moved 20 days, the unit stopped, one check; case 4 with N+1 and a third upload if there is one, else in CI only), 16, 17; TC-OTA-12 on `caramxfce2a` (`virsh destroy` while the preinst of `caramos-settings-common` waits, and the cut between two packages; without network, with it, and with the PPA at N+1 after `apt-get clean`); TC-OTA-05, 06, 07 (a test migration dropped into the migrations folder that raises `MigrationPending("rollout")`, three checks); TC-REP-01 (the codes of the gate), 02, 04.
 - [ ] **Step 4: Two clones** (also the first check of the card's address on a virtio card). `virt-clone` `caram2a` twice after setting the made-up machine id of `rollout_macs.json`, with the two `clones` addresses and no forced bucket: at 50% one machine updates (bucket 1) and the other waits (66), and the two reports have different ids (TC-ROL-03, TC-REP-05, TC-LAB-04). Delete the clones.
-- [ ] **Step 5: Not run here, and why**, written into the record: TC-ROL-15 on a VM (needs a test upload of `caramos-business`), TC-ROL-06 with a real USB card, TC-OTA-10 with a rebuilt `fcitx5`. Task 12 covers them in CI; the gate decides.
+- [ ] **Step 5: Not run here, and why**, written into the record: TC-ROL-15 on a VM (needs a test upload of `caramos-business`), TC-ROL-06 with a real USB card, TC-OTA-10 with a rebuilt `fcitx5`. Task 12 covers them in CI; the gate runs ROL-15 and OTA-10 (`plan-phase-4a-release.md`, Task 10b).
 - [ ] **Step 6: Record** results and logs without machine ids, addresses or buckets of real machines; locks removed, VMs back at `first-login`. `[docs] 1.7 phase 4a: the rollout engine on two VMs`.
 
 ### Task 14: Connect to the real landing (S, last, waits for the owner)
@@ -643,9 +643,9 @@ Until then `test_a_release_is_connected` (Task 3) keeps a 1.7.0 without an addre
 
 ## Later plans, not here
 
-- **Release tooling** (4a item 3): `prepare-release` calls `packages/caramos-ota/tools/ppa-packages.py --write` (TC-PKG-05), and `check-release` runs its `--check` and refuses an old list: an old list freezes every PPA package without a sound; `caramos-desktop`'s `upload-test` to the test PPA and its release upload command; the 5% row before a handover upload (TC-ROL-18); order of uploads (TC-REL-02); the emergency stop in `release-process.md` (TC-ROL-08), with the seven limits under "How the engine behaves"; the rule that a package is never deleted from the PPA while machines have it, and the one that caramos-ota's `Depends` stay as they are (Task 15).
+- **Release tooling** (4a item 3): `prepare-release` calls `packages/caramos-ota/tools/ppa-packages.py --write` (TC-PKG-05), and `check-release` runs its `--check` and refuses an old list: an old list freezes every PPA package without a sound; `caramos-desktop`'s `upload-test` to the test PPA and its release upload command; the 5% row before a handover upload (TC-ROL-18); order of uploads (TC-REL-02); the emergency stop in `release-process.md` (TC-ROL-08), with the seven limits under "How the engine behaves"; the rule that a package is never deleted from the PPA while machines have it (one exception since 23/12/2026: caramos-ota in an emergency stop), and the one that caramos-ota's `Depends` stay as they are (Task 15).
 - **The landing side** (4a item 2), in its own repository.
-- **The release gate and 1.7.0 itself** (4a items 4, 5): the VM matrix (OTA-01..03, 05..07, 09..12, all P0 of ROL and REP, MINT, LAB, APP, PERF, REG), the ISO, `caramos-real`, TC-REL-04.
+- **The release gate and 1.7.0 itself** (4a items 4, 5; `plan-phase-4a-release.md`, Tasks 10 to 12): the VM matrix (OTA-01..03, 05..07, 09..12, all P0 of ROL and REP, MINT, LAB, APP, PERF, REG), the ISO, `caramos-real`, TC-REL-04.
 - **Phase 4b, the handover (1.7.0.n).** It uses `decide(HANDOVER_RELEASE, asker="handover", manual=not context.unattended)`, `MigrationPending` and `HANDOVER_DONE`. It still has to add:
   - before the automatic update leaves its flag for the next start, a question to the step whether it is ready (rollout, disk, packages downloaded), so that a waiting machine records `rollout` and not `in-use`, and does not show the update screen at its next start;
   - the notices for `ppa-disabled` and `held`, and Task 9's page worded per reason;

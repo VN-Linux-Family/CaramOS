@@ -446,6 +446,32 @@ struct Logs {
     tickets: Once,
     approval: Once,
     maintenance: Once,
+    managed: Once,
+    /// For each section that is not managed any more: why it could not be put back.
+    putting_back: BTreeMap<String, Once>,
+}
+
+impl Logs {
+    /// The outcome of a section that is not managed any more, tried again in every round: a failure is logged once,
+    /// and its end too. Whether a failure was logged.
+    fn put_back(&mut self, name: &str, result: &Result<(), String>) -> bool {
+        match result {
+            Err(error) => {
+                let message = format!("putting {name} back: {error}");
+                let new = self.putting_back.entry(name.to_string()).or_default().is_new(&message);
+                if new {
+                    log!("{message}");
+                }
+                new
+            }
+            Ok(()) => {
+                if let Some(mut problem) = self.putting_back.remove(name) {
+                    problem.clear(&format!("{name} is put back"));
+                }
+                false
+            }
+        }
+    }
 }
 
 /// The space the snapshots took at the last look.
@@ -642,7 +668,8 @@ pub fn put_back_system(system: &System, managed: &mut Managed, frozen: bool) -> 
             failed.push(format!("{name}: {error}"));
         }
     };
-    check("browser", browser::apply(system, None, managed, &now));
+    // managed.json is saved after all sections, by the caller: nothing is newly recorded here.
+    check("browser", browser::apply(system, None, managed, &now, &|_| Ok(())));
     if !managed.printers.is_empty() {
         check("printers", printers::apply(system, None, managed));
     }
@@ -1160,7 +1187,7 @@ impl Daemon {
     /// Applies the system sections for the effective settings, putting back those that went away.
     fn apply_sections(&self, current: &Current) {
         let mut managed = lock(&self.managed);
-        let before = managed.clone();
+        let managed_path = self.store.managed_path();
         let effective = &current.effective;
         let now = LocalTime::now();
         let unix = clock::unix_now();
@@ -1168,11 +1195,12 @@ impl Daemon {
         let mut note = |name: &str, on: bool, result: Result<(), String>| {
             if on {
                 applied.insert(name.to_string(), sections::outcome(&result));
-            } else if let Err(error) = result {
-                log!("putting {name} back: {error}");
+                lock(&self.logs).putting_back.remove(name);
+            } else {
+                lock(&self.logs).put_back(name, &result);
             }
         };
-        note("browser", effective.browser.is_some(), browser::apply(&self.system, effective.browser.as_ref(), &mut managed, &now));
+        note("browser", effective.browser.is_some(), browser::apply(&self.system, effective.browser.as_ref(), &mut managed, &now, &|state| state.save(&managed_path)));
         if effective.printers.is_some() || !managed.printers.is_empty() {
             note("printers", effective.printers.is_some(), printers::apply(&self.system, effective.printers.as_deref(), &mut managed));
         }
@@ -1200,9 +1228,12 @@ impl Daemon {
         if effective.snapshots.is_some() || (managed.timeshift.is_some() && !self.frozen) {
             note("snapshots", effective.snapshots.is_some(), snapshots::apply(&self.system, effective.snapshots.as_ref(), &mut managed, self.frozen));
         }
-        if *managed != before {
-            if let Err(error) = managed.save(&self.store.managed_path()) {
-                log!("cannot write {}: {error}", self.store.managed_path().display());
+        // Compared with the disk, not with the start of the round: a save that failed, in any section or between two
+        // rounds, is tried again.
+        if *managed != Managed::load(&managed_path) {
+            match managed.save(&managed_path) {
+                Ok(()) => lock(&self.logs).managed.clear("managed.json is written again"),
+                Err(error) => lock(&self.logs).managed.log(&format!("cannot write {}: {error}", managed_path.display())),
             }
         }
         *lock(&self.applied) = applied;
@@ -2311,6 +2342,66 @@ mod tests {
         };
         let (worker, _queued) = mpsc::channel();
         Daemon::new(paths, System::test(&root.join("system")), worker)
+    }
+
+    /// An apply_sections run with these settings, as in a round.
+    fn sections_round(daemon: &Daemon, effective: Effective) {
+        let config = AgentConfig {
+            admin_url: "http://127.0.0.1:9".into(),
+            admin_ip: std::net::Ipv4Addr::LOCALHOST,
+            admin_port: 9,
+            admin_name: "may-quan-ly".into(),
+            admin_key: [0; 32],
+            fingerprint: String::new(),
+            machine_id: "m".into(),
+            machine_id_os: None,
+            admin_box_key: None,
+        };
+        daemon.apply_sections(&Current { config, policy: None, effective, keys: None });
+    }
+
+    #[test]
+    fn a_state_that_could_not_be_saved_is_saved_in_the_next_round() {
+        let dir = TempDir::new("managed-retry");
+        let daemon = test_daemon(dir.path());
+        let path = daemon.store.managed_path();
+        std::fs::create_dir_all(dir.path().join("system/etc")).unwrap();
+        std::fs::write(dir.path().join("system/etc/hosts"), "127.0.0.1 localhost\n").unwrap();
+        // Another section than the browser's, whose own save would hide the retry.
+        let usb = || Effective { usb: Some(crate::settings::Usb { storage: UsbStorage::Block }), ..Effective::default() };
+        std::fs::create_dir_all(&path).unwrap(); // a folder in its place: every save fails, for root too
+        sections_round(&daemon, usb());
+        let state = lock(&daemon.managed).clone();
+        assert!(!state.usb.is_empty());
+        std::fs::remove_dir(&path).unwrap();
+        sections_round(&daemon, usb());
+        assert_eq!(*lock(&daemon.managed), state, "nothing changed in this round");
+        assert_eq!(Managed::load(&path), state);
+    }
+
+    #[test]
+    fn a_section_that_cannot_be_put_back_is_logged_once() {
+        let dir = TempDir::new("put-back-once");
+        let mut logs = Logs::default();
+        let failed: Result<(), String> = Err("a mistake in line 3".into());
+        assert!(logs.put_back("browser", &failed));
+        assert!(!logs.put_back("browser", &failed), "the same failure, five minutes later");
+        assert!(logs.put_back("usb", &failed), "each section has its own");
+        assert!(logs.put_back("browser", &Err("a link".into())), "another failure is news");
+        assert!(!logs.put_back("browser", &Ok(())));
+        assert!(logs.put_back("browser", &failed), "it was put back in between");
+
+        // The rounds go through it.
+        let daemon = test_daemon(dir.path());
+        std::fs::create_dir_all(dir.path().join("system/etc")).unwrap(); // no /etc/hosts: the browser section fails
+        lock(&daemon.managed).hosts = true;
+        for _ in 0..2 {
+            sections_round(&daemon, Effective::default());
+            assert_eq!(lock(&daemon.logs).putting_back.keys().collect::<Vec<_>>(), ["browser"]);
+        }
+        std::fs::write(dir.path().join("system/etc/hosts"), "127.0.0.1 localhost\n").unwrap();
+        sections_round(&daemon, Effective::default());
+        assert!(lock(&daemon.logs).putting_back.is_empty());
     }
 
     #[test]

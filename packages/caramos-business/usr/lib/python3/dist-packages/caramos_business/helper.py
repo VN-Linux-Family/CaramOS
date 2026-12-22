@@ -796,8 +796,7 @@ def prepare_image(stdin: str) -> dict[str, Any]:
     request = read_object(stdin) if stdin.strip() else {}
     source = request.get("enroll_file")
     data = read_enroll_file(file_arg(source)) if source else None
-    if AGENT_CONFIG.exists():
-        leave()
+    not_put_back = leave().get("not_put_back") if AGENT_CONFIG.exists() else None
     AGENT_CONFIG.unlink(missing_ok=True)
     AGENT_BOX_KEY.unlink(missing_ok=True)
     if AGENT_STATE.is_dir():
@@ -815,7 +814,7 @@ def prepare_image(stdin: str) -> dict[str, Any]:
         ENROLL_ON_BOOT.unlink(missing_ok=True)
         disable_enrol_units()
     write_atomic(ROLE_FILE, b"employee\n")
-    return {"enroll": data is not None}
+    return {"enroll": data is not None, **({"not_put_back": not_put_back} if not_put_back else {})}
 
 
 def set_hostname(prefix: str) -> str:
@@ -915,13 +914,20 @@ def new_ssh_keys() -> None:
 
 
 def leave() -> dict[str, Any]:
+    """The machine leaves the company. When the agent could not put everything back, `not_put_back` lists its messages:
+    the machine has left all the same, and managed.json still holds what is to be put back."""
+
     need(EMPLOYEE)
     # The agent puts back what it changed (PROTOCOL.md parts 2 and 3); on a frozen machine it finishes at the next
     # boot and says "reboot needed".
     reboot = False
+    not_put_back: list[str] = []
     if Path(AGENT).exists():
         done = subprocess.run([AGENT, "leave"], capture_output=True, text=True, timeout=180, check=False)
         reboot = "reboot needed" in done.stdout
+        if done.returncode != 0:
+            not_put_back = [line.strip() for line in done.stderr.splitlines() if line.strip()] or [
+                f"caramos-business-agent leave: {done.returncode}"]
     subprocess.run(["systemctl", "disable", "--now", AGENT_UNIT], capture_output=True, timeout=60, check=False)
     AGENT_CONFIG.unlink(missing_ok=True)
     AGENT_BOX_KEY.unlink(missing_ok=True)
@@ -930,7 +936,7 @@ def leave() -> dict[str, Any]:
     # removes them.
     for name in ("policy.json", "admin.json", "clone.json", "approval.json", "removed.json", "enroll-failed.json"):
         (AGENT_STATE / name).unlink(missing_ok=True)
-    return {"reboot": reboot}
+    return {"reboot": reboot, **({"not_put_back": not_put_back} if not_put_back else {})}
 
 
 def run(argv: list[str], stdin: str = "") -> dict[str, Any]:

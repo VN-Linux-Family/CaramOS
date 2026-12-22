@@ -5,7 +5,8 @@ It has two modes, chosen by whether caramos-branding has diverted those files (d
 symlinks at their paths to /etc/caramos/identity/<name>:
 - "direct" (a 1.x machine before the handover): as caramos-ota always wrote them. /etc/os-release is base-files'
   symlink to ../usr/lib/os-release; it is written through, into /usr/lib/os-release, and never replaced by a file.
-  The other four are written in place.
+  The other four are written in place. One that a person made unchangeable (chattr +i, a read-only mount) keeps its
+  text, with a line in the log; the others are written.
 - "diverted" (built from packages, converted, handed over): the five files in /etc/caramos/identity, each a
   temporary file renamed over the old one. No write follows a symlink, and neither the symlinks nor the diverted
   originals (*.distrib) are opened.
@@ -23,6 +24,8 @@ import errno
 import os
 import stat
 from pathlib import Path
+
+from caramos_ota.logging_utils import log_warn
 
 from .desktop import current_desktop
 from .ledger import replace_file
@@ -64,6 +67,8 @@ MODES = (DIRECT, DIVERTED)
 # More symlinks than this on the way to a direct-mode file is a loop.
 MAX_LINKS = 8
 TEMP_SUFFIX = ".caramos-ota"
+# What a write to a file with the attribute i, or on a read-only file system, ends with.
+UNCHANGEABLE = (errno.EPERM, errno.EROFS)
 
 
 class IdentityPathError(RuntimeError):
@@ -132,8 +137,11 @@ def write_identity(
 ) -> list[Path]:
     """Write the identity files under `root` and return the changed paths (as named under the root: /etc/os-release
     in the direct mode, /etc/caramos/identity/<name> in the diverted one). A file whose content is already right is
-    not touched. `mode` defaults to identity_mode(root); `edition` to the edition of the desktop installed under
-    `root`, so a fake root is never described by the host's desktop.
+    not touched, and neither is, in the direct mode, one that cannot be changed (UNCHANGEABLE): a failure would stop
+    every later update and dpkg run, so it is a warning in the log, and the file is not among the returned paths.
+    /etc/caramos-release is CaramOS's own record of the release: there it stays a failure. `mode` defaults to
+    identity_mode(root); `edition` to the edition of the desktop installed under `root`, so a fake root is never
+    described by the host's desktop.
 
     Raises VersionMetadataError for an invalid version, ValueError for an unknown mode, and IdentityPathError when a
     path would lead out of the root (or, in the diverted mode, through a symlink); all before writing anything.
@@ -170,11 +178,18 @@ def write_identity(
     for shown, path, data, atomic in plan:
         if shown not in changed:
             continue
-        path.parent.mkdir(parents=True, exist_ok=True)
         if atomic:
+            path.parent.mkdir(parents=True, exist_ok=True)
             replace_file(path, data, TEMP_SUFFIX)
-        else:
+            continue
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
             _write_in_place(path, data)
+        except OSError as exc:
+            if exc.errno not in UNCHANGEABLE:
+                raise
+            log_warn(f"identity: {shown} cannot be changed ({exc.strerror}), left as it is")
+            changed.remove(shown)
     return changed
 
 

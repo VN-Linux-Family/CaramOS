@@ -1,0 +1,2 @@
+# A new version of caramos-business's agent, or its removal: 45-firefox.postinst may have waited for it.
+interest-noawait /usr/lib/caramos-business/caramos-business-agent

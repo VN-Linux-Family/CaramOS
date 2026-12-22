@@ -16,6 +16,7 @@ import errno
 import hashlib
 import json
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -74,6 +75,41 @@ def migration_css() -> dict[str, str]:
     command = [sys.executable, "-IB", "-c", program, str(OTA_PACKAGES), MIGRATIONS, *FORMS]
     result = subprocess.run(command, capture_output=True, text=True, check=True)
     return json.loads(result.stdout)
+
+
+# The selector of the names not selected: their own dark colour in 1.x, a dark box behind them now.
+NAMES_OF_1X = ".lightdm > widget > widget > grid > grid > label"
+BOXES = ".lightdm > widget > widget > grid"
+
+
+def rules(css: str) -> dict[str, dict[str, str]]:
+    """Every rule of a css file without nested ones: its selector and its declarations."""
+    found = re.findall(r"([^{}]+)\{([^{}]*)\}", re.sub(r"/\*.*?\*/", "", css, flags=re.S))
+    parted = {" ".join(selector.split()): [one.partition(":") for one in body.split(";")] for selector, body in found}
+    return {
+        selector: {name.strip(): value.strip() for name, colon, value in declarations if colon}
+        for selector, declarations in parted.items()
+    }
+
+
+def colour(value: str) -> tuple[float, ...]:
+    """rgba(…) as three numbers up to 255 and one up to 1."""
+    return tuple(float(part) for part in re.fullmatch(r"rgba\((.*)\)", value)[1].split(","))
+
+
+def over(top: tuple[float, ...], bottom: tuple[float, ...]) -> tuple[float, ...]:
+    return tuple(top[3] * one + (1 - top[3]) * other for one, other in zip(top, bottom))
+
+
+def contrast(one: tuple[float, ...], other: tuple[float, ...]) -> float:
+    """WCAG's contrast ratio of two colours."""
+    def light(colour: tuple[float, ...]) -> float:
+        parts = [part / 255 for part in colour]
+        red, green, blue = [part / 12.92 if part <= 0.04045 else ((part + 0.055) / 1.055) ** 2.4 for part in parts]
+        return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+
+    high, low = sorted((light(one), light(other)), reverse=True)
+    return (high + 0.05) / (low + 0.05)
 
 
 class GreeterCase(unittest.TestCase):
@@ -146,6 +182,7 @@ class GreeterTests(GreeterCase):
                 root.write(CSS, self.forms[name])
                 root.install(self.deb)
                 self.assert_link(root)
+                self.assertIn(BOXES, rules(root.read(CSS)))
 
     def test_own_css_stays(self) -> None:
         root = self.root()
@@ -241,11 +278,30 @@ class GreeterTests(GreeterCase):
         self.assertIn(f"original: kept user file {MINT_CONF}\n", result.stdout)
         self.assertEqual(edited.read(MINT_CONF), ours + "# mine\n")
 
-    def test_css_is_the_migrations(self) -> None:
-        # As long as 1.x runs the migration: the login screen of a package-built system and of a 1.x one are the same.
-        shipped = (PAYLOAD / SHIPPED.lstrip("/")).read_text(encoding="utf-8")
-        self.assertEqual(shipped, self.forms["20261215100100_login_back_button_visible"])
-        self.assertEqual(sha256(shipped), FORMS["20261215100100_login_back_button_visible"])
+    def test_css_is_the_last_forms_with_a_box_for_every_name(self) -> None:
+        # The migrations keep their css for the machines of 1.x; only the colour of the names not selected is another.
+        last = rules(self.forms["20261215100100_login_back_button_visible"])
+        shipped = rules((PAYLOAD / SHIPPED.lstrip("/")).read_text(encoding="utf-8"))
+        self.assertEqual({name for name in last if shipped.get(name) != last[name]}, {NAMES_OF_1X})
+        self.assertEqual(set(shipped) - set(last), {BOXES})
+
+    def test_names_stand_out_on_a_light_and_on_a_dark_wallpaper(self) -> None:
+        """slick-greeter draws a row, name and box together, with 80, 60, 40 and 20 % of its strength, the further it
+        is from the selected one. On a light wallpaper no row reads worse than in 1.x, whose dark names had no box; on
+        a dark one, where those disappeared, the three nearest rows read."""
+        shipped = rules((PAYLOAD / SHIPPED.lstrip("/")).read_text(encoding="utf-8"))
+        old = rules(self.forms["20261215100100_login_back_button_visible"])
+        box = colour(shipped[BOXES]["background-color"])
+        dark_name = colour(old[NAMES_OF_1X]["color"])
+        for wallpaper in ((255, 255, 255), (244, 240, 228), (128, 128, 128), (16, 24, 32), (0, 0, 0)):
+            for row, strength in enumerate((0.8, 0.6, 0.4, 0.2)):
+                with self.subTest(wallpaper=wallpaper, row=row):
+                    now = contrast(over((255, 255, 255, strength), wallpaper),
+                                   over((*box[:3], box[3] * strength), wallpaper))
+                    before = contrast(over((*dark_name[:3], dark_name[3] * strength), wallpaper), wallpaper)
+                    self.assertGreaterEqual(now, before)
+                    if max(wallpaper) < 64 and row < 3:
+                        self.assertGreaterEqual(now, 3)
 
     def test_removed(self) -> None:
         root = self.root()

@@ -218,3 +218,27 @@ Lúc viết (00:00 UTC ngày 22/12), chưa tới giờ chạy theo lịch đầu
 - **TC-REL-01:** chạy lại bấm giờ với danh sách 1.7.x đã bớt bước 4.
 - **Hai VM** `caram2a` và `caramxfce2a`, ở snapshot `first-login`, dùng tiếp cho 2b–2e. Xóa khi ký xong 2e.
 - **TC-OTA-11** không thuộc GĐ2. Nó chạy ở 4a, trên máy 1.x thật.
+
+## 2e: ISO dựng từ gói
+
+Làm theo [plan-phase-2e.md](../plan-phase-2e.md). Giờ ghi theo UTC.
+
+### Bốn ISO để so (Task 7)
+
+Mọi so sánh của 2e ("ISO mới có mất gì so với cách dựng cũ không") lấy hai cặp ISO này làm mốc:
+
+- **Bản mốc:** dựng một lần theo cách cũ, tức là overlay, hook và migration. Nó dựng từ nhánh `caramos-1.7-iso-reference` ở `66032370`, là `d9184585` (merge #366, CaramOS 1.6.0) cộng một commit chỉ sửa `build.yml`: nén `xz` như bản phát hành, và kiểm sha256 của ISO Mint. Lần chạy [51160545826](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51160545826), 22/12/2026, 20:21–20:49, cả hai bản đều xanh. GitHub chỉ giữ file tới 29/12.
+- **Bản đã phát hành:** CaramOS 1.6.0 (`v1.6.0`, `aa7465f0`), tải từ `download.caramos.vietnamlinuxfamily.net`. sha256 khớp với `SHA256SUMS` và `SHA256SUMS-xfce` của GitHub Release. Đây là thứ người dùng đang có thật.
+
+| ISO | Cỡ (byte) | sha256 | `filesystem.squashfs` (byte) | `filesystem.size` | Số gói đã cài |
+|---|---|---|---|---|---|
+| Mốc, Cinnamon | 2991894528 | `0daace30335081ef27fa5e23d1b5eee55f986a2777326cca182da37d6a4dcf1b` | 2527617024 | 7536926720 | 2066 |
+| Mốc, Xfce | 2877140992 | `a83d1f0d1ede9bcd16a01b79f6a2a2ac94b39a3e071e167f6d80a545e266006b` | 2412732416 | 7236300800 | 2045 |
+| 1.6.0, Cinnamon | 2991894528 | `5f21afd085dc9b73d3b7c21667ce036dccaca092cbd2bcbe42c75011dbfc50a6` | 2527555584 | 7536746496 | 2066 |
+| 1.6.0, Xfce | 2877140992 | `1dd675df043e41b42b4e55290332d332e0eb69df385c9c630d08518053a24e90` | 2412675072 | 7235784704 | 2045 |
+
+- **Cỡ ISO bằng nhau từng byte là do phần đệm ở cuối.** `xorriso` chèn thêm ở cuối ISO cho tròn, còn squashfs bên trong khác nhau khoảng 60 kB. So cỡ ở TC-ISO-07 vì vậy phải lấy `filesystem.squashfs`, không lấy cỡ ISO.
+- **Cách dựng cũ trên nhánh vẫn cho ra đúng các gói của 1.6.0.** So danh sách gói trong `var/lib/dpkg/status`: bản Cinnamon chỉ khác số của `caramos-ota` (`1.6.0-0caramos1` thành `1.7.0~test0-0caramos1`); bản Xfce khác thêm `xfce4-caramos-plugin` (`2.20.0` thành `2.21.0`, số chưa phát hành của nhánh). Mọi gói khác cùng tên, cùng số.
+- **ISO Mint đúng bản đã biết:** cả hai job có bước tính sha256 của ISO Mint 22.3 và so với bảng số liệu trong kế hoạch. Bước này xanh.
+- **Nơi giữ:** `~/caramos-dev/caramos-1.7/iso/reference/` và `~/caramos-dev/caramos-1.7/iso/1.6.0/`, ngoài repo. Danh sách gói của cả bốn nằm ở `iso/reference/out/`.
+- **Còn thiếu:** danh sách gói thật dạng `filesystem.manifest` và so từng file giữa hai cặp, bằng `iso_image.py`, sau khi Task 1 được merge. Cả bốn ISO hiện mang nguyên `filesystem.manifest` của Mint, đề ngày 8/1/2026.

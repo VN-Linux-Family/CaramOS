@@ -255,8 +255,9 @@ about 7.2 GB; last week's bases are then the least recently used and go first.
 ## iso_image.py: read an image, compare two ISOs
 
 One tool for everything that is looked at in an image before a VM is started (design 4.7; TC-ISO-04, 06, 08). Python
-3.12, standard library only, no root, nothing unpacked. Exit 0 all well, 1 a check failed (one line
-`FAIL <check>: <what>` each), 2 a bad argument, a bad rule file or an ISO that cannot be read.
+3.12, standard library only, nothing unpacked. No root either, but for `check-root` on an image that root unpacked: a few
+of its folders (`etc/ssl/private`, `etc/polkit-1/rules.d`) are closed to everybody else. Exit 0 all well, 1 a check
+failed (one line `FAIL <check>: <what>` each), 2 a bad argument, a bad rule file, or an ISO or a file that cannot be read.
 
 ```bash
 python3 -I tools/build/iso_image.py recommended ROOT                  # what ours recommend and the image lacks
@@ -285,7 +286,7 @@ and says nothing about the packages that hooks and migrations added.
   `xorriso -find / -type f -exec report_lba` and reads the content from the ISO file at that place: presence, size,
   sha256, the volume label and the El Torito lines (block numbers left out). `casper/filesystem.{squashfs,manifest,size}`,
   `casper/initrd.lz`, `md5sum.txt` and `isolinux/{isolinux.bin,boot.cat}` are for `check-medium` (which also checks that
-  every hash of `md5sum.txt` is right: casper reads them at every start) and the image's
+  every hash of `md5sum.txt` is right and every other file of the medium has one: casper reads them at every start) and the image's
   comparison. In the image it reads `unsquashfs -no-xattrs -o <place> -pf - ISO` as a stream (a line for every path,
   then the data after the line `#` that follows `# START OF DATA`) and compares presence, type, mode, owner, link
   target, size and sha256. Left out: everything under `var/cache`, `var/log`, `var/lib/apt`, `var/lib/dpkg`, `tmp`,
@@ -299,16 +300,19 @@ and says nothing about the packages that hooks and migrations added.
     - A **lost** path: the same for the first image's lists, and no list of the **second** image names it (dpkg would
       say the file should be there), and the package is not one of ours that the second image still has.
     - **Other content** of a path that both images' lists give to such a package.
-    - Mode, owner, type and link of a path are never explained. An image without dpkg status, lists or diversions, or
-      a package that is not installed (`triggers-awaited`, `config-files`), explains nothing: exit 2 or a difference.
-  - *Missing:* every path that an installed package of the **second** image lists and the image lacks (unless it is
-    diverted, below a left-out folder or below a link) is a difference of kind `missing`: a file of a new package
-    that no ISO has shows in no other difference. It needs a row like the others (three rows exist: `apparmor`'s
+    - Mode, owner, type and link of a path are never explained. A package that dpkg left unfinished
+      (`triggers-awaited`, `half-configured`...) explains nothing, and an image without dpkg status, lists or diversions
+      is exit 2.
+  - *Missing:* every path that a package of the **second** image lists and the image lacks (unless it is diverted or
+    below a left-out folder) is a difference of kind `missing`: a file of a new package that no ISO has shows in no
+    other difference. A path that the first ISO had and a list still names gives two lines, `-` and `missing`, and
+    needs two rows. Each needs a row like the others (three rows exist: `apparmor`'s
     `etc/apparmor.d/disable` and `libc6`'s `lib64.usr-is-merged`, which Mint's own image lacks too, and
     `mint-artwork`'s `linuxmint.xml`, which CaramOS's build removes).
-  - *Also compared on the medium:* folders and links (with their target), the system area of a USB stick (the
-    options, the summary and number, status and type of each MBR partition, and the first 432 bytes of the MBR: pseudo
-    path `system-area`) and the EFI partition (type 0xef, its content: `efi-partition`). A build that leaves out the MBR
+  - *Also compared on the medium:* folders and links (with their target), what a USB stick starts from: the MBR
+    code (the first 432 bytes, pseudo path `mbr-code`), xorriso's summary with number, status and type of each MBR
+    partition (`system-area`; not its options and `cyl-align-*`, which follow from the size of the ISO alone, so a row for
+    them would hide a lost MBR) and the EFI partition (type 0xef, its content: `efi-partition`). A build that leaves out the MBR
     or the partition gives a stick that does not start. Device numbers of `C` and `B` nodes count as `content`.
     An empty generated file (`etc/ld.so.cache`, ...) against a non-empty one is a `content` difference.
   - Everything else needs a row of `expected-files.tsv`: `<both|cinnamon|xfce> TAB <medium|image> TAB

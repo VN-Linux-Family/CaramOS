@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """iso_image.py: reads a CaramOS image (an unpacked root, or a whole ISO) and compares two of them.
 
-Standard library only, no root, nothing unpacked. Exit 0: all well. Exit 1: a check failed, one line
-`FAIL <check>: <what>` each. Exit 2: a bad argument, a bad rule file or an ISO that cannot be read.
+Standard library only, nothing unpacked, no root but for the check-root of an image that root unpacked. Exit 0: all
+well. Exit 1: a check failed, one line `FAIL <check>: <what>` each. Exit 2: a bad argument, a bad rule file, or an ISO
+or a file that cannot be read.
 
 Commands (see `--help` of each):
 
@@ -74,6 +75,8 @@ MEDIUM_LEFT_OUT = (
     "isolinux/isolinux.bin",
     "isolinux/boot.cat",
 )
+# The files that repack.sh writes no line of md5sum.txt for: xorriso changes the last two after it.
+NOT_IN_MD5SUM = ("md5sum.txt", "isolinux/isolinux.bin", "isolinux/boot.cat")
 ROW_KINDS = ("+", "-", "type", "mode", "owner", "link", "content", "missing")
 DPKG_INFO = "var/lib/dpkg/info/"
 DPKG_STATUS = "var/lib/dpkg/status"
@@ -219,6 +222,10 @@ def status_paragraphs(root: Path) -> list[dict[str, str]]:
     if text is None:
         raise IsoError(f"{root}: there is no {DPKG_STATUS}")
     return paragraphs(text)
+
+
+def _state(stanza: dict[str, str]) -> str:
+    return stanza.get("Status", "").rpartition(" ")[2]
 
 
 def _installed_of(stanzas: Iterable[dict[str, str]]) -> dict[str, dict[str, str]]:
@@ -569,10 +576,9 @@ def check_medium(medium: Path, root: Path, edition: str, kernel_block: int = 131
                     digest.update(chunk)
             if digest.hexdigest() != wanted.lower():
                 fails.append(f"FAIL medium: md5sum.txt has the wrong hash for {rel}")
-        for rel in ("filesystem.squashfs", "filesystem.manifest", "filesystem.size", "filesystem.manifest-remove",
-                    "initrd.lz"):
-            if f"casper/{rel}" not in listed:
-                fails.append(f"FAIL medium: md5sum.txt has no line for casper/{rel}")
+        there = {p.relative_to(medium).as_posix() for p in medium.rglob("*") if p.is_file() and not p.is_symlink()}
+        for rel in sorted(there - listed.keys() - set(NOT_IN_MD5SUM)):
+            fails.append(f"FAIL medium: md5sum.txt has no line for {rel}")
     return fails
 
 
@@ -714,6 +720,11 @@ class Image:
     def versions(self) -> dict[str, str]:
         stanzas = paragraphs(self.status.decode("utf-8", "replace"))
         return {name: p.get("Version", "") for name, p in _installed_of(stanzas).items()}
+
+    def there(self) -> set[str]:
+        """The packages whose files should be in the image: installed, or left unfinished (`triggers-awaited`...)."""
+        stanzas = paragraphs(self.status.decode("utf-8", "replace"))
+        return {p["Package"] for p in stanzas if "Package" in p and _state(p) not in ("config-files", "not-installed")}
 
     def require_dpkg(self, where: str) -> None:
         if not self.status.strip() or not self.lists or DPKG_DIVERSIONS not in self.records:
@@ -867,8 +878,9 @@ class Medium:
         # What a USB stick starts from lies outside the file tree: the MBR and the appended partitions.
         self.system_area, self.partitions = [], []
         for line in _run(["xorriso", "-indev", str(iso), "-report_system_area", "plain"]).splitlines():
-            if line.startswith(("System area options", "System area summary")):
-                self.system_area.append(line)
+            if line.startswith("System area summary"):
+                # `cyl-align-*` follows from the size of the ISO alone, and so do the options, which are not read.
+                self.system_area.append(re.sub(r"\s*cyl-align-\w+", "", line))
             elif match := re.match(r"MBR partition\s*:\s*(\d+)\s+(0x\w+)\s+(0x\w+)\s+(\d+)\s+(\d+)", line):
                 self.system_area.append(f"partition {match[1]} status {match[2]} type {match[3]}")
                 if match[3] == "0xef":
@@ -891,7 +903,7 @@ class Medium:
 
     def digests(self) -> dict[str, tuple[int, bytes]]:
         """Size and sha256 of every file, less the ones that check-medium or the image's comparison have; folders and
-        links (their target), the system area (the first 432 bytes of the MBR) and the EFI partition."""
+        links (their target), the MBR code (its first 432 bytes) and the EFI partition."""
         out: dict[str, tuple[int, bytes]] = {}
         with open(self.iso, "rb") as handle:
             for path, (block, size) in sorted(self.places.items()):
@@ -901,8 +913,7 @@ class Medium:
                 out["efi-partition" if index == 0 else f"efi-partition-{index + 1}"] = (
                     blocks * 512, self._hash(handle, start * 512, blocks * 512))
             if self.system_area:
-                out["system-area"] = (432, self._hash(handle, 0, 432) + hashlib.sha256(
-                    "\n".join(self.system_area).encode()).digest())
+                out["mbr-code"] = (432, self._hash(handle, 0, 432))
         for path, target in self.links.items():
             out[path] = (len(target), b"link:" + target.encode())
         for path in self.folders:
@@ -957,15 +968,15 @@ def _normal(path: str) -> str:
 
 
 def _each_listed_path(image: Image) -> Iterator[tuple[str, str]]:
-    """(path, package) for every path that the file list of an installed package names; a diverted file at its
-    new place."""
+    """(path, package) for every path that the file list of a package names whose files should be there; a diverted
+    file at its new place."""
     diverted: dict[str, tuple[str, str]] = {}
     lines = image.diversions.decode("utf-8", "replace").splitlines()
     for i in range(0, len(lines) - 2, 3):
         diverted[_normal(lines[i])] = (_normal(lines[i + 1]), lines[i + 2])
-    installed_names = image.versions().keys()
+    there = image.there()
     for package, blob in image.lists.items():
-        if package not in installed_names:
+        if package not in there:
             continue
         for raw in blob.decode("utf-8", "replace").splitlines():
             path = _normal(raw)
@@ -976,7 +987,7 @@ def _each_listed_path(image: Image) -> Iterator[tuple[str, str]]:
 
 
 def _owners(image: Image, wanted: set[str]) -> dict[str, set[str]]:
-    """For each wanted path the installed packages whose file lists give it."""
+    """For each wanted path the packages whose file lists give it."""
     out: dict[str, set[str]] = {}
     for path, package in _each_listed_path(image):
         if path in wanted:
@@ -985,17 +996,14 @@ def _owners(image: Image, wanted: set[str]) -> dict[str, set[str]]:
 
 
 def _missing(new: Image) -> list[Difference]:
-    """Every path that an installed package of the second image lists and the image lacks (a file of a new package
-    that is missing shows in no difference), unless it is left out."""
+    """Every path that a package of the second image lists and the image lacks (a file of a new package that is
+    missing shows in no difference), unless it is left out."""
     out = []
     seen = set()
     for path, package in _each_listed_path(new):
         if path in ("", ".") or path in seen or _scratch(path) or path in new.records:
             continue
         seen.add(path)
-        parts = path.split("/")
-        if any(new.records.get("/".join(parts[:i]), ("",))[0] == "S" for i in range(1, len(parts))):
-            continue  # below a link: the file is where the link leads
         if not any(path == p for p in SCRATCH_PREFIXES):
             out.append(("image", "missing", path, f"listed by {package}"))
     return sorted(out, key=lambda d: d[2])
@@ -1009,12 +1017,18 @@ def _explain(differences: list[Difference], old: Image, new: Image) -> tuple[lis
       caramos-app-center, which move on between two builds), and no list of the first image names the path;
     - a lost path: the same for the first image's lists, and no list of the second image names it, and no package of
       ours that the second image still has;
-    - other content of a path: such a package in the lists of both."""
+    - other content of a path: such a package in the lists of both.
+
+    A package that dpkg left unfinished in one of the images explains nothing."""
     wanted = {path for area, kind, path, _ in differences if area == "image" and kind in ("+", "-", "content")}
     old_versions, new_versions = old.versions(), new.versions()
     old_owners, new_owners = _owners(old, wanted), _owners(new, wanted)
+    new_there = new.there()
+    unfinished = (old.there() - old_versions.keys()) | (new_there - new_versions.keys())
 
     def moves(package: str) -> bool:
+        if package in unfinished:
+            return False
         return package in MOVING_PACKAGES or old_versions.get(package) != new_versions.get(package)
 
     kept, explained = [], []
@@ -1024,7 +1038,7 @@ def _explain(differences: list[Difference], old: Image, new: Image) -> tuple[lis
         if kind == "+" and path not in old_owners:
             owners = new_owners.get(path, set())
         elif kind == "-" and path not in new_owners:
-            owners = {p for p in old_owners.get(path, set()) if not is_ours(p) or p not in new_versions}
+            owners = {p for p in old_owners.get(path, set()) if not is_ours(p) or p not in new_there}
         elif kind == "content":
             owners = old_owners.get(path, set()) & new_owners.get(path, set())
         why = sorted(p for p in owners if moves(p))
@@ -1074,6 +1088,9 @@ def file_changes(old_iso: Path, new_iso: Path, edition: str, expected: Path, sho
         differences.append(("medium", "content", "volume-info", "the volume descriptor differs"))
     if media[0].boot != media[1].boot:
         differences.append(("medium", "content", "el-torito", "the El Torito lines differ"))
+    if media[0].system_area != media[1].system_area:
+        a_lines, b_lines = ("; ".join(m.system_area) or "nothing" for m in media)
+        differences.append(("medium", "content", "system-area", f"{a_lines!r} then {b_lines!r}"))
     old = read_image(old_iso, media[0].squashfs_offset())
     new = read_image(new_iso, media[1].squashfs_offset())
     differences += _compare_records(old.records, new.records)

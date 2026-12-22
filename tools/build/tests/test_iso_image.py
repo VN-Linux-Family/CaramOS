@@ -15,6 +15,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import iso_image
 
@@ -431,6 +432,12 @@ class CheckMediumTests(Tmp):
         (medium / "md5sum.txt").write_text(lines.replace(lines.splitlines()[4].split()[0], "0" * 32))
         text = "\n".join(iso_image.check_medium(medium, root, "cinnamon"))
         self.assertIn("md5sum.txt has the wrong hash for casper/initrd.lz", text)
+        write(medium, "dists/noble/Release", "x")
+        write(medium, "isolinux/isolinux.bin", "x")
+        write(medium, "isolinux/boot.cat", "x")
+        (medium / "md5sum.txt").write_text(lines)
+        self.assertEqual(iso_image.check_medium(medium, root, "cinnamon"),
+                         ["FAIL medium: md5sum.txt has no line for dists/noble/Release"])
         (medium / "md5sum.txt").write_text(lines + "00000000000000000000000000000000  ./gone\n")
         self.assertIn("md5sum.txt names gone", "\n".join(iso_image.check_medium(medium, root, "cinnamon")))
 
@@ -829,6 +836,12 @@ class IsoTests(Tmp):
         self.assertTrue(any("image missing usr/share/np/f: listed by newpkg" in ln for ln in lines), lines)
         rows = "cinnamon\timage\tmissing\tusr/share/np/f\tMint's own image lacks it\n"
         self.assertFalse([ln for ln in self.files(a, b, rows) if "usr/share/np/f" in ln])
+        # below a link too, wherever that leads
+        linked = self.tree("l", {}, [stanza("base", "1"), stanza("newpkg", "1")],
+                           {"base": "/usr/bin/tool\n/etc/plain.conf\n", "newpkg": "/usr/share/np/f\n"})
+        (linked / "usr/share").mkdir(parents=True, exist_ok=True)
+        os.symlink("/nowhere", linked / "usr/share/np")
+        self.assertTrue(any("image missing usr/share/np/f" in ln for ln in self.files(a, self.iso("l", linked))))
         # a diverted file is at its new place, and a left-out folder is no fault
         div = self.iso("c", self.tree("c", {"usr/bin/t.real": "x"}, [stanza("base", "1"), stanza("real", "1")],
                                       {"base": "/usr/bin/tool\n", "real": "/usr/bin/t\n/var/log/x\n"},
@@ -858,6 +871,20 @@ class IsoTests(Tmp):
                           {"base": "/usr/bin/tool\n", "lib": "/usr/lib/lib.so\n"})
         lines = self.files(old, self.iso("b", stuck))
         self.assertTrue(any("image content usr/lib/lib.so" in ln for ln in lines), lines)
+        for state in ("triggers-awaited", "half-configured", "unpacked"):
+            with self.subTest(state):
+                lost = self.tree(f"lost-{state}", {},
+                                 [stanza("base", "1"), stanza("lib", "2", status=f"install ok {state}")],
+                                 {"base": "/usr/bin/tool\n", "lib": "/usr/lib/lib.so\n"})
+                lines = self.files(old, self.iso(f"lost-{state}", lost))
+                self.assertTrue(any("image - usr/lib/lib.so" in ln for ln in lines), lines)
+                self.assertTrue(any("image missing usr/lib/lib.so" in ln for ln in lines), lines)
+
+    def test_a_removed_package_with_files_of_configuration_lists_nothing(self) -> None:
+        a = self.iso("a", self.tree("a"))
+        gone = [stanza("base", "1"), stanza("lib", "1", status="deinstall ok config-files")]
+        b = self.iso("b", self.tree("b", {}, gone, {"base": "/usr/bin/tool\n/etc/plain.conf\n", "lib": "/etc/lib.conf\n"}))
+        self.assertEqual(self.files(a, b), [NONE])
 
     def test_an_image_without_dpkg_state_is_exit_2(self) -> None:
         a = self.iso("a", self.tree("a"))
@@ -950,17 +977,37 @@ class IsoTests(Tmp):
         full = self.stick("full")
         same = self.stick("same")
         self.assertEqual(self.files(full, same), [NONE])
-        for name, kwargs, fragment in (("nombr", {"mbr": None, "efi": None}, "medium - system-area"),
+        for name, kwargs, fragment in (("nombr", {"mbr": None, "efi": None}, "medium - mbr-code"),
                                        ("noefi", {"efi": None}, "medium - efi-partition"),
                                        ("zero", {"mbr": b"\0" * 446, "efi": b"\0" * 4096}, "medium content efi-partition"),
-                                       ("zmbr", {"mbr": b"\0" * 446}, "medium content system-area")):
+                                       ("zmbr", {"mbr": b"\0" * 446}, "medium content mbr-code")):
             with self.subTest(name):
                 text = "\n".join(self.files(full, self.stick(name, **kwargs)))
                 self.assertIn(fragment, text)
-        self.assertTrue(any("system-area" in ln for ln in self.files(full, self.stick("nombr2", None, None))))
+        lines = self.files(full, self.stick("nombr2", None, None))
+        self.assertTrue(any("medium content system-area: 'System area summary: MBR" in ln for ln in lines), lines)
         self.assertTrue(any("efi-partition" in ln for ln in self.files(full, self.stick("efi2", efi=b"\x33" * 4096))))
-        rows = "cinnamon\tmedium\t-\tsystem-area\tthe test\ncinnamon\tmedium\t-\tefi-partition\tthe test\n"
+        rows = "".join(f"cinnamon\tmedium\t{kind}\t{path}\tthe test\n" for kind, path in (
+            ("-", "mbr-code"), ("-", "efi-partition"), ("content", "system-area")))
         self.assertEqual(self.files(full, self.stick("nombr3", None, None), rows), [NONE])
+
+    def test_the_size_of_the_iso_does_not_change_the_system_area(self) -> None:
+        """xorriso's `cyl-align-*` and its options follow from the size alone: a row for them would hide a lost MBR."""
+        real = iso_image._run
+
+        def xorriso(summary: str, options: str) -> list[str]:
+            def run(command: list[str]) -> str:
+                if "-report_system_area" not in command:
+                    return real(command)
+                return (f"System area options: {options}\nSystem area summary: {summary}\n"
+                        "MBR partition      :   1   0x80  0x00            0           64\n")
+            with mock.patch.object(iso_image, "_run", run):
+                return iso_image.Medium(self.dir / "full.iso").system_area
+
+        self.stick("full")
+        grown = xorriso("MBR isohybrid cyl-align-on", "0x00000102")
+        self.assertEqual(grown, xorriso("MBR isohybrid cyl-align-off", "0x00000202"))
+        self.assertNotEqual(grown, xorriso("MBR cyl-align-on", "0x00000102"))
 
 
 class Misc(unittest.TestCase):

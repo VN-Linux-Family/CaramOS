@@ -1,4 +1,4 @@
-"""The look of CaramOS's GTK 4 + libadwaita tools: like caramos-looks (Customize), the owner's model for every CaramOS
+"""The look of CaramOS's GTK 4 + libadwaita tools: like caramos-looks (CaramOS Looks), the owner's model for every CaramOS
 app (2026-12-11), and the App Center. libadwaita's own header bars, surfaces, boxed lists, buttons and status pages
 with the system's accent colour, nothing tinted, no colour of CaramOS's own; the system font (Be Vietnam Pro), of which
 this only sets a few sizes. The dark values are loaded on top while the system uses a dark style. Used by Chuyển mã

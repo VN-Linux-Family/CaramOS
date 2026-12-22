@@ -1,0 +1,29 @@
+<!DOCTYPE Menu PUBLIC "-//freedesktop//DTD Menu 1.0//EN"
+ "http://www.freedesktop.org/standards/menu-spec/1.0/menu.dtd">
+<!--
+  The order of the Xfce Start menu's groups (caramos-ota): the "CaramOS" folder first and Settings last, as in CaramOS
+  Looks' menus. Only CaramOS's Xfce session reads it (its XDG_CONFIG_DIRS starts with /etc/xdg/caramos-xfce); the
+  desktop's right-click menu reads the same order. Whisker keeps it only with sort-categories=false
+  (CaramOS's whiskermenu-1.rc; migration 20261216100200_whisker_caramos_first). Xfce's own top entries stay where
+  xfce-applications.menu puts them. The same <Layout> as CaramOS Looks' launcher (customize/xfce.py MENU_ORDER_XML).
+-->
+<Menu>
+  <Name>Applications</Name>
+  <Layout>
+    <Filename>xfce4-run.desktop</Filename>
+    <Separator/>
+    <Filename>xfce4-terminal-emulator.desktop</Filename>
+    <Filename>xfce4-file-manager.desktop</Filename>
+    <Filename>xfce4-mail-reader.desktop</Filename>
+    <Filename>xfce4-web-browser.desktop</Filename>
+    <Separator/>
+    <Menuname>CaramOS</Menuname>
+    <Merge type="menus"/>
+    <Menuname>Settings</Menuname>
+    <Separator/>
+    <Merge type="files"/>
+    <Separator/>
+    <Filename>xfce4-about.desktop</Filename>
+    <Filename>xfce4-session-logout.desktop</Filename>
+  </Layout>
+</Menu>

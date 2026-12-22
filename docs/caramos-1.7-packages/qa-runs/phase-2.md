@@ -214,7 +214,7 @@ Lúc viết (00:00 UTC ngày 22/12), chưa tới giờ chạy theo lịch đầu
 - **TC-PKG-09:** purge mọi gói CaramOS, cùng câu hỏi ở phát hiện 5.
 - **Link CI** của MS-12, MS-13, MS-14, MS-17, PKG-06, PKG-07, PKG-10, PKG-11, PKG-12 và REL-05 trên đầu nhánh lúc ký. Những luật này lớn dần theo 2c và 2d.
 - **TC-CIN-01 và bản báo gói dựng lại:** lần chạy hằng ngày mới nhất phải xanh lúc ký.
-- **TC-PKG-04:** `test_above_caramos_ota_1_6` phải chạy và qua sau khi nhánh merge `main` có 1.6.0.
+- **TC-PKG-04:** `test_above_caramos_ota_1_6` phải chạy và qua sau khi nhánh merge `main` có 1.6.0. *Xong ngày 23/12:* nhánh đã merge `main` `aa7465f0` (caramos-ota `1.6.0-0caramos1`), test báo `ok` khi chạy cả bộ test của `caramos-desktop` trên máy phát triển (764 test, 23 bỏ qua, không lỗi). Chỉ còn thiếu link log của job `desktop-scripts` trong PR merge.
 - **TC-REL-01:** chạy lại bấm giờ với danh sách 1.7.x đã bớt bước 4.
 - **Hai VM** `caram2a` và `caramxfce2a`, ở snapshot `first-login`, dùng tiếp cho 2b–2e. Xóa khi ký xong 2e.
 - **TC-OTA-11** không thuộc GĐ2. Nó chạy ở 4a, trên máy 1.x thật.

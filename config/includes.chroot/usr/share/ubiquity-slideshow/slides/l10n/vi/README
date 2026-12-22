@@ -1,0 +1,1 @@
+Ubiquity passes #locale=vi to index.html only when this folder exists (slideshow_get_available_locale); other languages come as #locale=C and get the slides in ../../en.

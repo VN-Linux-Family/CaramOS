@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Print Queue Applet
+# CaramOS (caramos-ota): Cinnamon already shows print job notifications (csd-print-notifications).
+Hidden=true

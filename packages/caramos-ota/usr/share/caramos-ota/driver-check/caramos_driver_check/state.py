@@ -114,3 +114,14 @@ def remember(report: Report, state: UserState, present: Collection[str] | None =
 
     kept = {key for key in state.seen if away(key, present)}
     return UserState(first_check_done=True, seen={finding.key for finding in report.problems} | kept)
+
+
+def record(report: Report, snapshot, path: Path | None = None) -> UserState:
+    """Remember a check as seen and save it, as the autostart does: CaramOS's first-login welcome shows the first check
+    as its step 1 and calls this, so the autostart that follows stays quiet."""
+
+    path = state_path() if path is None else path
+    present = {device.key for device in snapshot.devices}
+    state = remember(report, load(path), present)
+    save(path, state)
+    return state

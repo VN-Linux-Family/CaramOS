@@ -1,0 +1,190 @@
+/* Quick settings of the CaramOS look on Xfce: CaramOS's Control Center (xfce4-caramos-plugin) loads its style at
+   application priority; this file is the user's gtk.css, a higher priority, so these rules win. Only the Control
+   Center has these classes. The card is Cinnamon's, measured on the two VMs at 1280x800 (round 3, 20/12): 434 px
+   wide with its border, every part at the same place to the pixel: header buttons 28 px below the top, tiles 56 px
+   in rows 12 px apart and columns 8 px apart, sliders 28 px, today and its lunar date at the end. The plugin builds
+   the card in C (a box with 8 px between its parts, rows of two tiles 10 px apart, 16 px tile icons): the margins
+   below make up the difference. */
+.caramos-cc-card,
+.dark .caramos-cc-card {
+  background-color: @QSURFACE@;
+  color: @QTEXT@;
+  border: 1px solid @QLINE@;
+  border-radius: 24px;
+  padding: 12px 14px;
+}
+/* The quick settings' own card (the calendar's keeps its size): 388 + 2 x 22 + 2 = 434 px, the tiles 22 px from the
+   sides as Cinnamon's (its container's 16 px and the menu's own). */
+.caramos-cc-quick .caramos-cc-card,
+.caramos-cc-quick.dark .caramos-cc-card,
+.dark .caramos-cc-quick .caramos-cc-card {
+  padding: 28px 22px 30px 22px;
+  min-width: 388px;
+}
+.caramos-cc-quick .caramos-cc-header {
+  padding-bottom: 4px;
+}
+/* See-through needs xfwm4's compositor: without it the Control Center marks its window .caramos-cc-solid. */
+.caramos-cc-solid .caramos-cc-card,
+.caramos-cc-solid.dark .caramos-cc-card,
+.dark .caramos-cc-solid .caramos-cc-card {
+  background-color: @QSOLID@;
+}
+.caramos-cc-card .caramos-cc-battery-pill,
+.caramos-cc-card .caramos-cc-round-button {
+  min-height: 36px;
+  border-radius: 18px;
+  background-color: @QSURFACE2@;
+  color: @QTEXT@;
+}
+.caramos-cc-card .caramos-cc-round-button {
+  min-width: 36px;
+  padding: 0;
+}
+.caramos-cc-card .caramos-cc-battery-pill:hover,
+.caramos-cc-card .caramos-cc-round-button:hover {
+  background-color: @QSURFACE2HOVER@;
+}
+.caramos-cc-card .caramos-cc-pill-icon,
+.caramos-cc-card .caramos-cc-round-icon,
+.caramos-cc-card .caramos-cc-tile-icon,
+.caramos-cc-card .caramos-cc-row-lead-icon,
+.caramos-cc-card .caramos-cc-row-trail-icon {
+  color: @QTEXT@;
+}
+.caramos-cc-card .caramos-cc-split-tile,
+.caramos-cc-card .caramos-cc-simple-tile,
+.caramos-cc-card .caramos-cc-split-main,
+.caramos-cc-card .caramos-cc-split-arrow {
+  min-height: 56px;
+}
+/* 2 px above and below: 12 px between two rows with the card's 8. */
+.caramos-cc-card .caramos-cc-split-tile,
+.caramos-cc-card .caramos-cc-simple-tile {
+  border: none;
+  border-radius: 28px;
+  background-color: @QSURFACE2@;
+  margin-top: 2px;
+  margin-bottom: 2px;
+}
+/* The two tiles of a row 1 px into the row's 10 px: 8 px apart. */
+.caramos-cc-card .caramos-cc-split-tile:first-child,
+.caramos-cc-card .caramos-cc-simple-tile:first-child {
+  margin-right: -1px;
+}
+.caramos-cc-card .caramos-cc-split-tile:last-child,
+.caramos-cc-card .caramos-cc-simple-tile:last-child {
+  margin-left: -1px;
+}
+/* A simple tile is the only child of its box: both of the rules above. Only the side towards the other tile. */
+.caramos-cc-card box:first-child > .caramos-cc-simple-tile {
+  margin-left: 0;
+  margin-right: -1px;
+}
+.caramos-cc-card box:last-child > .caramos-cc-simple-tile {
+  margin-left: -1px;
+  margin-right: 0;
+}
+.caramos-cc-card .caramos-cc-split-main {
+  border-radius: 28px 0 0 28px;
+}
+.caramos-cc-card .caramos-cc-split-arrow {
+  border-radius: 0 28px 28px 0;
+}
+.caramos-cc-card .caramos-cc-simple-tile:hover,
+.caramos-cc-card .caramos-cc-split-main:hover,
+.caramos-cc-card .caramos-cc-split-arrow:hover {
+  background-color: @QSURFACE2HOVER@;
+}
+.caramos-cc-card .caramos-cc-tile-active.caramos-cc-simple-tile,
+.caramos-cc-card .caramos-cc-tile-active.caramos-cc-split-tile {
+  background-color: @QACCENT@;
+}
+.caramos-cc-card .caramos-cc-tile-active.caramos-cc-simple-tile:hover,
+.caramos-cc-card .caramos-cc-tile-active .caramos-cc-split-main:hover,
+.caramos-cc-card .caramos-cc-tile-active .caramos-cc-split-arrow:hover {
+  background-color: @QACCENTHOVER@;
+}
+/* The name whole on one line, the state under it smaller (GTK cuts it with "…" when it is long), as Cinnamon's. */
+.caramos-cc-card .caramos-cc-tile-title {
+  font-weight: 600;
+  font-size: 0.86em;
+}
+.caramos-cc-card .caramos-cc-tile-subtitle {
+  font-size: 0.76em;
+}
+.caramos-cc-card .caramos-cc-split-main {
+  padding: 0 4px 0 12px;
+}
+.caramos-cc-card .caramos-cc-simple-tile {
+  padding: 0 8px 0 @{ 10 if CC_ICONS else 12 }@px;  /* the icon's slot 10 px in, as Cinnamon's (an older plugin's icon sits 2 px left) */
+}
+.caramos-cc-card .caramos-cc-split-arrow {
+  min-width: 22px;
+  padding: 0 6px 0 2px;
+}
+/* A plugin without cc-icons-1 draws tile icons at 16 px, Cinnamon's are 20: drawn a quarter larger, centred where
+   Cinnamon's is. With it the plugin draws them at 20, in the middle of their slot. */
+/*@if not CC_ICONS@*/
+.caramos-cc-card .caramos-cc-tile-icon {
+  -gtk-icon-transform: scale(1.25);
+  margin-left: 3px;
+  margin-right: -3px;
+}
+/*@end@*/
+.caramos-cc-card .caramos-cc-tile-subtitle,
+.caramos-cc-card .caramos-cc-slider-icon,
+.caramos-cc-card .caramos-cc-slider-value,
+.caramos-cc-card .caramos-cc-arrow-icon {
+  color: @QSUBTEXT@;
+}
+.caramos-cc-card .caramos-cc-tile-active,
+.caramos-cc-card .caramos-cc-tile-active label,
+.caramos-cc-card .caramos-cc-tile-active .caramos-cc-tile-subtitle,
+.caramos-cc-card .caramos-cc-tile-active .caramos-cc-tile-icon,
+.caramos-cc-card .caramos-cc-tile-active .caramos-cc-arrow-icon {
+  color: @QONACCENT@;
+}
+/* Cinnamon's thick bar: rounded at its start, square where the value is, no handle. Rows 60 px apart. The icon
+   4 px nearer the card's edge and the arrow too, the bar 249 px long at 1280x800 as Cinnamon's (the program's row
+   has 4 px of padding at each end, and its bar ran 7 px further). */
+.caramos-cc-card .caramos-cc-slider-row {
+  min-height: 52px;
+  padding: 0;
+}
+.caramos-cc-card .caramos-cc-slider-value {
+  margin-right: 4px;
+}
+.caramos-cc-card scale {
+  padding: 0 14px 0 19px;
+}
+/* The fill as Cinnamon's (style.css): 28 + (width - 28) x value long, round ends. GTK sizes the highlight from the
+   trough's content (28 px shorter); its -14 px margins give the ends back. */
+.caramos-cc-card scale trough {
+  min-height: 28px;
+  border-radius: 14px;
+  padding: 0 14px;
+  background-color: @QTRACK@;
+}
+.caramos-cc-card scale highlight {
+  min-height: 28px;
+  border-radius: 14px;
+  margin: 0 -14px;
+  background-color: @QACCENT@;
+}
+.caramos-cc-card scale slider {
+  min-width: 4px;
+  min-height: 16px;
+  margin: 0 -2px;
+  border-radius: 2px;
+  background-color: transparent;
+  border: none;
+}
+/* Today and its lunar date at the end: 40 px under the last slider, the two lines 17 px apart (the card's 8 px gap
+   taken back). */
+.caramos-cc-quick .caramos-cc-quick-date {
+  margin-top: 8px;
+}
+.caramos-cc-quick .caramos-cc-quick-lunar {
+  margin-top: -8px;
+}

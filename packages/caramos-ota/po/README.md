@@ -18,7 +18,7 @@ else still comes from Mint. An `en.po` does the same for English sessions (`en_U
 | `cinnamon-desktop` | Cinnamon's clock and lock screen | Dates: the day before the month, "10 tháng 12" |
 | `cinnamon` | Cinnamon's calendar applet | Dates: "ngày 10 tháng 12 năm 2026" |
 
-`xdg-desktop-portal-gtk` is the program that draws the Open and Save dialogs of Chrome, of GTK 4 apps (Tùy biến) and
+`xdg-desktop-portal-gtk` is the program that draws the Open and Save dialogs of Chrome, of GTK 4 apps (CaramOS Looks) and
 of Flatpak apps. Ubuntu has no Vietnamese catalog for it, and GLib then leaves out GTK's translations too in that
 program, so the whole dialog was English. Its `vi.po` is a whole catalog, merged against
 `xdg-desktop-portal-gtk.pot`, made from upstream's sources of the version Ubuntu ships (1.15.1): xgettext over the
@@ -42,7 +42,7 @@ xgettext --language=Python --from-code=UTF-8 --keyword=_ --keyword=ngettext:1,2 
   --package-name=caramos-ota -o po/caramos-ota/caramos-ota.pot \
   usr/lib/python3/dist-packages/caramos_ota_notifier/{ui,app,state,problem,auto_update,reboot_notice}.py \
   usr/lib/python3/dist-packages/caramos_ota_audit/{ui,cli}.py \
-  usr/lib/python3/dist-packages/caramos_ota/notices_window.py \
+  usr/lib/python3/dist-packages/caramos_ota/{notices_window,welcome}.py \
   $(find usr/share/caramos-ota/driver-check/caramos_driver_check -name '*.py' | sort) \
   $(find usr/share/caramos-ota/lab/caramos_lab -name '*.py' | sort) \
   usr/share/caramos-ota/open-document/caramos_open_document.py \

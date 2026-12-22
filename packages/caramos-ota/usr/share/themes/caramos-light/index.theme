@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=X-GNOME-Metatheme
+Name=Light (CaramOS)
+Encoding=UTF-8
+
+[X-GNOME-Metatheme]
+GtkTheme=caramos-light
+MetacityTheme=caramos-light
+IconTheme=Tela-circle-light
+CursorTheme=Bibata-Modern-Classic

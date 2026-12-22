@@ -56,6 +56,19 @@ class CssTests(unittest.TestCase):
         self.assertEqual(names(light), names(dark))
         self.assertNotEqual(re.findall(r"^@define-color .*$", light, re.M), re.findall(r"^@define-color .*$", dark, re.M))
 
+    def test_the_feedback_plugin_ends_the_island_as_the_launcher_did(self) -> None:
+        # CaramOS Looks puts xfce4-caramos-plugin's Feedback & Help (caramos-feedback) at the launcher's id; on the
+        # CaramOS cổ điển look Looks writes no CSS of its own, so these files draw it: the island's round right end,
+        # the icon in the islands' text colour, a round patch round it when pointed at or open (owner 21/12).
+        for css in (LIGHT.read_text(encoding="utf-8"), DARK.read_text(encoding="utf-8")):
+            button = re.search(r"^#caramos-feedback-6 button \{(.*?)\}", css, re.M | re.S)
+            self.assertIsNotNone(button)
+            self.assertIn("border-radius: 0 20px 20px 0;", button.group(1))
+            self.assertIn("background-color: @caramos_island;", button.group(1))
+            self.assertIn("color: @caramos_island_fg;", button.group(1))
+            self.assertRegex(css, r"#caramos-feedback-6 button:hover image,\s*#caramos-feedback-6 button:checked image "
+                                  r"\{\s*background-color: @caramos_tray_hover;")
+
     def test_the_dark_theme_imports_the_dark_islands(self) -> None:
         theme = DARK_THEME.read_text(encoding="utf-8")
         self.assertIn('@import url("file:///usr/share/caramos-ota/xfce/panel-islands-dark.css");', theme)

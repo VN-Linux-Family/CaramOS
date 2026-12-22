@@ -336,7 +336,8 @@ class GuardTests(unittest.TestCase):
         self.assertIn("usr/share/caramos-ota/remove-application usr/share/caramos-ota/", install)
 
     def test_vietnamese_words(self) -> None:
-        po = (ROOT / "po/caramos-ota/vi.po").read_text(encoding="utf-8")
+        # msgmerge breaks a long line where it likes: the text without the breaks.
+        po = (ROOT / "po/caramos-ota/vi.po").read_text(encoding="utf-8").replace('"\n"', "")
         for words in ("Không gỡ được ứng dụng này", "gỡ đi thì máy không gõ được tiếng Việt nữa"):
             self.assertIn(words, po)
 

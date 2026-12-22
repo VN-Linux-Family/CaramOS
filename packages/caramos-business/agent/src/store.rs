@@ -25,6 +25,17 @@ pub fn write_atomic(path: &Path, data: &[u8], mode: u32) -> io::Result<()> {
 /// The same, with the temporary file given to `owner` (uid, gid) before it is renamed into place, so that the file
 /// never appears with another owner. Only root can give files away: for anyone else `owner` is left out (tests).
 pub fn write_atomic_owned(path: &Path, data: &[u8], mode: u32, owner: Option<(u32, u32)>) -> io::Result<()> {
+    write_atomic_checked(path, data, mode, owner, || Ok(()))
+}
+
+/// The same, with `check` run just before the rename: its error leaves the file at `path` as it is.
+pub fn write_atomic_checked(
+    path: &Path,
+    data: &[u8],
+    mode: u32,
+    owner: Option<(u32, u32)>,
+    check: impl FnOnce() -> io::Result<()>,
+) -> io::Result<()> {
     let dir = match path.parent() {
         Some(dir) if !dir.as_os_str().is_empty() => dir,
         _ => Path::new("."),
@@ -38,7 +49,7 @@ pub fn write_atomic_owned(path: &Path, data: &[u8], mode: u32, owner: Option<(u3
         Some((uid, gid)) if crate::process::uid() == Some(0) => std::os::unix::fs::chown(&temp, Some(uid), Some(gid)),
         _ => Ok(()),
     };
-    match write_new(&temp, data, mode).and_then(owned).and_then(|()| fs::rename(&temp, path)) {
+    match write_new(&temp, data, mode).and_then(owned).and_then(|()| check()).and_then(|()| fs::rename(&temp, path)) {
         Ok(()) => {
             if let Ok(dir) = File::open(dir) {
                 let _ = dir.sync_all();

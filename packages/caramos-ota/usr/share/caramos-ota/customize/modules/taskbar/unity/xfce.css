@@ -1,0 +1,131 @@
+/* Taskbar "Unity" on Xfce: a dark launcher down the left edge (engine.xfce_layout; xfce4-panel paints it in the
+   option's colour), drawn as Cinnamon's (taskbar/blocks/style.css; QA 20/12, "xfce PHẢI GIỐNG CINNAMON"):
+   - the apps: each button as tall as Cinnamon's (the icon and the space between icons), its tile the same drawing
+     (n.svg, h.svg...: blocks' v-*.svg under the style's option names), the running and focused arrows in it (docklike
+     draws none: module.json). docklike puts the panel's size / 10 px between two buttons; their margins take that
+     off, one tile as far from the next as on Cinnamon;
+   - the Start button: the khế as big as the apps' icons (engine.start_size), 4 px below the top bar, as Cinnamon's
+     applet; its own round patch is off at the user's level (taskbar/blocks/gtk.css);
+   - the trash: at the end of the apps (engine.xfce_layout), after a thin line;
+   - both lit as Cinnamon lights them: with tiles, in the apps' tile's shape (54 x 54 px, 11 px round at 48 px, 5 px
+     off the screen's edge: taskbar/blocks/style.css). */
+/*@if HAS_START@*/
+/* As specific as engine.XFCE_BELOW_TOP's rule after it, whose margin puts the button below the top bar. */
+#whiskermenu-1 button,
+#caramos-launcher-1 button {
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  min-height: 0;
+  border: none;
+  border-radius: 0;
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+}
+
+/* caramos-launcher: the box inside the button is lit, never the whole button (the base theme's patch). */
+#caramos-launcher-1 button:hover,
+#caramos-launcher-1 button:checked {
+  background-color: transparent;
+  background-image: none;
+}
+
+#whiskermenu-1 button,
+#caramos-launcher-1 #caramos-launcher-button > box {
+  margin: 4px @{ 5 if tile else 1 }@px @{ (icon + 16) - 4 - (icon + 6) }@px @{ 5 if tile else 0 }@px;
+  /* the picture's place (START_ICON) in the middle: the tile's 54 px, else the bar's width 1 px off its edge */
+  padding: 3px @{ ((icon + 6) if tile else (icon + 15)) - START_ICON - (((icon + 6) if tile else (icon + 15)) - START_ICON) // 2 }@px 3px @{ (((icon + 6) if tile else (icon + 15)) - START_ICON) // 2 }@px;
+  border-radius: @{ round((icon + 6) * 0.2) if tile else min(TRAY_R, 16) }@px;
+}
+
+#whiskermenu-1 button:hover,
+#whiskermenu-1 button:checked,
+#caramos-launcher-1 #caramos-launcher-button:hover > box,
+#caramos-launcher-1 #caramos-launcher-button:active > box,
+#caramos-launcher-1 #caramos-launcher-button:checked > box {
+  background-color: @TRAY_HOVER@;
+}
+/*@end@*/
+
+/* The first tile 8 px below the Start button's lit part, as on Cinnamon (its applet's 4 px margin and the apps'). The
+   line before the trash at the bottom of the plugin, 10 px below the last tile's button and as long as Cinnamon's
+   separator draws it (its padding: taskbar/blocks/style.css); docklike's own box draws nothing. */
+#docklike-plugin {
+  padding-top: @{ 8 - (icon + 16) // 10 + (icon + 16) // 10 // 2 }@px;
+/*@if HAS_TRASH@*/
+  padding-bottom: @{ (icon + 16) // 10 - (icon + 16) // 10 // 2 + 11 }@px;
+  background-image: linear-gradient(@{ rgba('#000000', 0.16) if light(color) else rgba('#ffffff', 0.22) }@,
+                                    @{ rgba('#000000', 0.16) if light(color) else rgba('#ffffff', 0.22) }@);
+  background-size: @{ (icon + 15) - 2 * (icon // 4 + 1) }@px 1px;
+  background-position: @{ icon // 4 + 1 }@px 100%;
+  background-repeat: no-repeat;
+/*@end@*/
+}
+
+#docklike-plugin button {
+  margin: -@{ (icon + 16) // 10 // 2 }@px 0 -@{ (icon + 16) // 10 - (icon + 16) // 10 // 2 }@px;
+  padding: @{ gap // 2 + 1 }@px 0 @{ gap - gap // 2 - 1 }@px 2px;
+  min-width: 0;
+  min-height: 0;
+  border: none;
+  border-radius: 0;
+  background-color: transparent;
+  background-image: url("file://@ASSETS@/n.svg");
+  background-size: @{ icon + 16 }@px @{ icon + gap }@px;
+  background-position: center;
+  background-repeat: no-repeat;
+  box-shadow: none;
+}
+
+#docklike-plugin button:hover {
+  background-color: transparent;
+  background-image: url("file://@ASSETS@/h.svg");
+}
+
+#docklike-plugin button.open_group {
+  background-image: url("file://@ASSETS@/r.svg");
+}
+
+#docklike-plugin button.open_group:hover {
+  background-image: url("file://@ASSETS@/rh.svg");
+}
+
+#docklike-plugin button.active_group {
+  background-color: transparent;
+  background-image: url("file://@ASSETS@/f.svg");
+}
+
+#docklike-plugin button.active_group:hover {
+  background-image: url("file://@ASSETS@/fh.svg");
+}
+/*@if HAS_TRASH@*/
+
+/* The trash lit as Cinnamon's launcher, 26 px below the last tile's button (the separator's and the applets' margins
+   there): with tiles in the tile's shape, else 63 x 58 px, 14 px round. xfce4-panel gives the launcher's button 1 px
+   of padding at the application's priority: the see-through border makes the rest. */
+#launcher-230 button {
+/*@if tile@*/
+  margin: @{ 26 - 11 + max(0, gap // 2 - 3) }@px 5px 0 5px;
+  border: 2px solid transparent;
+  border-radius: @{ round((icon + 6) * 0.2) }@px;
+/*@else@*/
+  margin: @{ 26 - 11 }@px 1px 0 0;
+  border: @{ gap // 2 - 1 }@px solid transparent;
+  border-radius: 14px;
+/*@end@*/
+  min-width: 0;
+  min-height: 0;
+  background-clip: border-box;  /* the theme's padding-box left the see-through border unlit */
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+}
+
+#launcher-230 button:hover image {
+  -gtk-icon-effect: none;  /* as on Cinnamon: no brighter icon (QA 20/12) */
+}
+#launcher-230 button:hover {
+  background-color: @APPS_HOVER@;
+}
+/*@end@*/

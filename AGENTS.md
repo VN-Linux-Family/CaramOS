@@ -102,6 +102,15 @@ CaramOS là bản phân phối Linux dựa trên Linux Mint 22 (Ubuntu 24.04 LTS
 - Nén mặc định: lz4 (dev nhanh), xz cho release
 - Bản sửa nóng tới máy người dùng có số CaramOS mới dạng `x.y.z.n`, ví dụ `make release VERSION=1.5.2.1`, và không dựng ISO. Không chỉ tăng đuôi `-0caramosN`: đuôi này chỉ dành cho lần dựng lại gói mà trên máy không đổi gì. Chi tiết trong [docs/release-version-tracking.md](docs/release-version-tracking.md).
 
+### Câu chữ: tiếng Việt viết trước, tiếng Anh viết riêng
+
+Chủ dự án 21/12: hai ngôn ngữ chạy song song, không dịch từ tiếng Anh sang tiếng Việt. Áp dụng cho mọi chữ người dùng thấy (app, thông báo, trang web, bài đăng).
+
+- Viết câu tiếng Việt trước, như người Việt vẫn nói với nhau. Không nghĩ bằng tiếng Anh rồi dịch ra.
+- Câu tiếng Anh (msgid, `en.json`) viết riêng cho người đọc tiếng Anh, theo ý, không dịch từng chữ của câu tiếng Việt.
+- Đọc to câu tiếng Việt trước khi gửi: nghe như dịch thì viết lại.
+- Câu đã bị gạch: "Bạn quen dùng máy nào?" (nay là "Chọn giao diện quen thuộc"), "Chọn một kiểu, máy đổi ngay." (nay là "Bấm vào một giao diện để dùng ngay."), "Lúc nào cũng đổi lại được trong CaramOS Looks." (nay là "Bạn có thể tùy chỉnh lại sau trong CaramOS Looks."). Thêm ví dụ trong `docs/design-system.md` mục 7 của caramos-looks.
+
 ### Output
 
 - ISO output: `CaramOS-${CARAMOS_VERSION}-cinnamon-amd64.iso`
@@ -148,6 +157,17 @@ GitHub Actions chạy trên Ubuntu 24.04 runners:
 - Định dạng commit: prefix `[build]`, `[config]`, `[assets]`, `[docs]`
 - AGENTS.md: Commit lên Git để team share context
 - Không cần .claudeignore — project không phải TypeScript/Node.js
+
+### Khi nào hỏi chủ dự án
+
+Chủ dự án chốt ngày 22/12/2026. Mục đích: công việc dài không bị dừng giữa chừng để chờ trả lời.
+
+- **Có phương án rõ ràng tốt hơn thì chọn luôn và làm tiếp.** Không dừng lại hỏi. Ghi vào sổ: câu hỏi, các phương án, phương án đã chọn, lý do, và phải sửa gì nếu chủ dự án chọn khác.
+- **Xong cả phần việc dài mới hỏi, gom một lần, bằng ô chọn** (`AskUserQuestion`). Phương án đã làm đứng đầu và ghi "(Recommended)".
+  - Chủ dự án chọn đúng phương án đó: không phải làm gì thêm.
+  - Chủ dự án chọn khác: lúc đó mới sửa.
+- **Việc quan trọng về bảo mật hoặc bên thứ ba** (tài khoản, khóa, dịch vụ bên ngoài): làm trước bằng bản giả lập (mock) để phần còn lại không bị chặn. Không phát hành, không nối vào dịch vụ thật. Xong xuôi thì hỏi một lần, được đồng ý mới nối thật.
+- Quy tắc này nói khi nào hỏi, không bỏ bước kiểm nào: PR, CI xanh và duyệt vẫn như cũ. Phát hành (tag, PPA chính, ISO, GitHub Release) chỉ làm khi chủ dự án bảo.
 
 ## Đóng góp
 

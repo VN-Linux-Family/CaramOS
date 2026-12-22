@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="208" height="208" viewBox="0 0 208 208">
+  <!-- The launcher's shadow, drawn once: the bubble is the square from 56 to 152, its shadow 10 px lower, blurred
+       16 px. The launcher stretches it (border-image, 96 px corners) under a bubble of any size. -->
+  <defs>
+    <filter id="blur" x="-1" y="-1" width="3" height="3">
+      <feGaussianBlur stdDeviation="16"/>
+    </filter>
+  </defs>
+  <rect x="56" y="66" width="96" height="96" rx="24" fill="#000000" fill-opacity="@MENUSHADOW@" filter="url(#blur)"/>
+</svg>

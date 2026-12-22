@@ -1,0 +1,22 @@
+{
+  "schema": 2,
+  "unattended": "anytime",
+  "desktops": ["xfce"],
+  "codename": "noble",
+  "channel": "stable",
+  "severity": "normal",
+  "size": "Menu Start (dưới 1 MB)",
+  "size_en": "Start menu (under 1 MB)",
+  "title": "Thư mục CaramOS đứng đầu menu Start",
+  "summary": "Bản Xfce: menu Start đưa thư mục CaramOS lên đầu danh sách nhóm, nhóm Settings ở cuối. Đổi từ lần đăng nhập sau.",
+  "title_en": "The CaramOS folder comes first in the Start menu",
+  "summary_en": "Xfce edition: the Start menu puts the CaramOS folder at the top of its groups and Settings at the bottom, from the next login.",
+  "release_notes_vi": [
+    "Bản Xfce: menu Start đưa thư mục CaramOS (App Center, Trung tâm cập nhật, Kiểm tra driver…) lên đầu danh sách nhóm thay vì xếp theo tên, nhóm Settings ở cuối. Đổi từ lần đăng nhập sau.",
+    "Ai đã tự bật hay tắt \"xếp nhóm theo tên\" trong cài đặt của menu Start thì vẫn giữ lựa chọn của mình."
+  ],
+  "release_notes_en": [
+    "Xfce edition: the Start menu puts the CaramOS folder (App Center, Update Center, Driver Check…) at the top of its groups instead of sorting them by name, and Settings at the bottom. It changes from the next login.",
+    "Anyone who turned \"sort groups by name\" on or off in the Start menu's settings keeps their choice."
+  ]
+}

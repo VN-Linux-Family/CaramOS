@@ -1,0 +1,9 @@
+# Files of four packages of the Xfce edition, unchanged: read from the root file system of CaramOS-1.5.4-xfce-amd64.iso.
+# There goa.monitor has the name goa.monitor.distrib, because migration 20261119100200 had diverted it. The packages are
+# Ubuntu's, but xfce4-docklike-plugin is CaramOS's own build of Xfce's. Their licences: debian/copyright.d/60-xfce-plugins.
+# The path of a file here is <package>/<path>. md5: from the package's md5sums in dpkg's database on that ISO.
+# path	package	version	md5	patch	sha256 after the patch
+/usr/share/xfce4/panel/plugins/whiskermenu.desktop	xfce4-whiskermenu-plugin	2.8.3-1build2	7954cab1b3744d26d093b25b7dc459aa	whiskermenu-in-panel	19e4d7733c3497abb24738bb3ddab7502f00d90a14f6dd31379bd90a441c0980
+/usr/share/xfce4/panel/plugins/docklike.desktop	xfce4-docklike-plugin	0.4.2-0caramos1	308c9cf665e969f5092e49e141942f1b	docklike-in-panel	bdcf3c42991056ca55c4a401de1f8c9248fd8d37a2e4870b7ec00a7380009e63
+/usr/share/xfce4/panel/plugins/systray.desktop	xfce4-panel	4.18.4-1ubuntu0.1	56328ed36f7f3598d4ecf59e82cb20a1	systray-in-panel	22fa0f64c27d983ded059b95c9fd2885996ddff62c5aad0e3e7cd516ab0e6ba7
+/usr/share/gvfs/remote-volume-monitors/goa.monitor	gvfs-backends	1.54.4-0ubuntu1~24.04.1	f878e74becb7f55a923cf09b58108019	-	-

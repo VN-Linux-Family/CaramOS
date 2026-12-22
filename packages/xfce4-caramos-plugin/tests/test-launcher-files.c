@@ -417,11 +417,12 @@ test_cancel (void)
   g_ptr_array_unref (w.calls);
 }
 
-/* At most 200 kept, 6 shown, 4000 folders walked. */
+/* At most 200 kept, 6 shown, 4000 folders walked; a big folder is not read to its end once 200 are kept. */
 static void
 test_caps (void)
 {
   g_autofree char *many = g_build_filename (state, "many", NULL);
+  g_autofree char *big = g_build_filename (state, "big", NULL);
   g_autofree char *wide = g_build_filename (state, "wide", NULL);
   Walker w;
 
@@ -438,6 +439,20 @@ test_caps (void)
   g_assert_cmpuint (LN_FILES_KEEP, ==, 200);
   g_assert_cmpuint (last_call (&w)->items->len, ==, LN_FILES_SHOW);
   g_assert_cmpuint (LN_FILES_SHOW, ==, 6);
+  walker_clear (&w);
+
+  for (int i = 0; i < 600; i++)
+    {
+      g_autofree char *name = g_strdup_printf ("2026-%03d.txt", i);
+
+      g_free (make_file (big, name, 1000 + i));
+    }
+  walker_init (&w, big);
+  search (&w, "2026");
+  g_assert_true (WAIT (w.done));
+  g_assert_cmpuint (ln_files_get_kept (w.files), ==, LN_FILES_KEEP);
+  g_assert_cmpuint (ln_files_get_names (w.files), <, 600);
+  g_assert_cmpuint (last_call (&w)->items->len, ==, LN_FILES_SHOW);
   walker_clear (&w);
 
   for (int i = 0; i < LN_FILES_MAX_FOLDERS + 20; i++)
@@ -682,6 +697,133 @@ test_pad (Fixture *f, gconstpointer data)
   g_assert_false (ln_pad_is_open (pad));
 }
 
+/* A key pressed in WIDGET's window, as test-launcher-window.c sends them. */
+static void
+send_key (GtkWidget *widget, guint keyval)
+{
+  GdkEvent *event = gdk_event_new (GDK_KEY_PRESS);
+
+  event->key.window = g_object_ref (gtk_widget_get_window (widget));
+  event->key.keyval = keyval;
+  event->key.time = GDK_CURRENT_TIME;
+  gdk_event_set_device (event, gdk_seat_get_keyboard (gdk_display_get_default_seat (gtk_widget_get_display (widget))));
+  gtk_widget_event (widget, event);
+  gdk_event_free (event);
+  flush ();
+}
+
+/* The URI of the item chosen (NULL: none, or not a file). */
+static const char *
+chosen_uri (GPtrArray *items, int selected)
+{
+  return selected >= 0 && selected < (int) items->len ? g_object_get_data (G_OBJECT (items->pdata[selected]), "ln-uri")
+                                                      : NULL;
+}
+
+/* The files are sorted again as the walk finds more: the file chosen stays chosen, not the one now in its place. The
+ * home folder comes first with 2026-ke-hoach.txt and "Du lich 2026"; the folder ends up last of six. In each layout. */
+static void
+test_choice_kept (Fixture *f, gconstpointer data)
+{
+  const char *layout = data;
+  LnWinStart *ws = ln_window_get_winstart (f->window);
+  LnPad *pad = ln_window_get_pad (f->window);
+
+  if (g_strcmp0 (layout, "launchpad") == 0)
+    {
+      ln_window_show (f->window, NULL, GDK_CURRENT_TIME);
+      flush ();
+      gtk_entry_set_text (GTK_ENTRY (ln_pad_get_entry (pad)), "2026");
+      ln_pad_flush_search (pad);
+      g_assert_true (WAIT (file_count (ln_pad_get_items (pad)) == 2));
+      send_key (ln_pad_get_widget (pad), GDK_KEY_Right);
+      g_assert_cmpstr (chosen_uri (ln_pad_get_items (pad), ln_pad_get_selected (pad)), ==, uri_trip);
+      g_assert_true (WAIT (file_count (ln_pad_get_items (pad)) == 6));
+      run_for (300);
+      g_assert_cmpstr (chosen_uri (ln_pad_get_items (pad), ln_pad_get_selected (pad)), ==, uri_trip);
+    }
+  else if (g_strcmp0 (layout, "win11") == 0)
+    {
+      open_it (f);
+      gtk_entry_set_text (GTK_ENTRY (ln_winstart_get_entry (ws)), "2026");
+      ln_winstart_flush_search (ws);
+      g_assert_true (WAIT (file_count (ln_winstart_get_rows (ws)) == 2));
+      ln_winstart_key (ws, GDK_KEY_Down, 0);
+      g_assert_cmpstr (chosen_uri (ln_winstart_get_rows (ws), ln_winstart_get_selected (ws)), ==, uri_trip);
+      g_assert_true (WAIT (file_count (ln_winstart_get_rows (ws)) == LN_WS_SEARCH_OTHER));
+      run_for (300);
+      g_assert_cmpstr (chosen_uri (ln_winstart_get_rows (ws), ln_winstart_get_selected (ws)), ==, uri_trip);
+    }
+  else
+    {
+      open_it (f);
+      gtk_entry_set_text (GTK_ENTRY (ln_window_get_entry (f->window)), "2026");
+      ln_window_flush_search (f->window);
+      g_assert_true (WAIT (file_count (ln_window_get_tiles (f->window)) == 2));
+      send_key (ln_window_get_widget (f->window), GDK_KEY_Right);
+      g_assert_cmpstr (chosen_uri (ln_window_get_tiles (f->window), ln_window_get_selected (f->window)), ==, uri_trip);
+      g_assert_true (WAIT (file_count (ln_window_get_tiles (f->window)) == 6));
+      run_for (300);
+      g_assert_cmpstr (chosen_uri (ln_window_get_tiles (f->window), ln_window_get_selected (f->window)), ==, uri_trip);
+    }
+}
+
+/* Nothing chosen with the keys: the first item the search chose by itself stays the first, the best match, when a
+ * better file comes ("kehoach-moi.txt" starts with the word, so it goes before "xkehoach.txt", found first). Enter
+ * then opens the best match, not the file that was first a moment ago. In each layout. */
+static void
+test_first_stays_first (Fixture *f, gconstpointer data)
+{
+  const char *layout = data;
+  LnWinStart *ws = ln_window_get_winstart (f->window);
+  LnPad *pad = ln_window_get_pad (f->window);
+  g_autofree char *older = make_file (home, "xkehoach.txt", 5000);
+  g_autofree char *best = make_file (home, "Documents/kehoach-moi.txt", 100);
+  g_autofree char *older_path = g_filename_from_uri (older, NULL, NULL);
+  g_autofree char *best_path = g_filename_from_uri (best, NULL, NULL);
+  GPtrArray *items;
+  int selected;
+
+  if (g_strcmp0 (layout, "launchpad") == 0)
+    {
+      ln_window_show (f->window, NULL, GDK_CURRENT_TIME);
+      flush ();
+      gtk_entry_set_text (GTK_ENTRY (ln_pad_get_entry (pad)), "kehoach");
+      ln_pad_flush_search (pad);
+      g_assert_true (WAIT (file_count (ln_pad_get_items (pad)) == 1));
+      g_assert_true (WAIT (file_count (ln_pad_get_items (pad)) == 2));
+      run_for (300);
+      items = ln_pad_get_items (pad);
+      selected = ln_pad_get_selected (pad);
+    }
+  else if (g_strcmp0 (layout, "win11") == 0)
+    {
+      open_it (f);
+      gtk_entry_set_text (GTK_ENTRY (ln_winstart_get_entry (ws)), "kehoach");
+      ln_winstart_flush_search (ws);
+      g_assert_true (WAIT (file_count (ln_winstart_get_rows (ws)) == 1));
+      g_assert_true (WAIT (file_count (ln_winstart_get_rows (ws)) == 2));
+      run_for (300);
+      items = ln_winstart_get_rows (ws);
+      selected = ln_winstart_get_selected (ws);
+    }
+  else
+    {
+      open_it (f);
+      gtk_entry_set_text (GTK_ENTRY (ln_window_get_entry (f->window)), "kehoach");
+      ln_window_flush_search (f->window);
+      g_assert_true (WAIT (file_count (ln_window_get_tiles (f->window)) == 1));
+      g_assert_true (WAIT (file_count (ln_window_get_tiles (f->window)) == 2));
+      run_for (300);
+      items = ln_window_get_tiles (f->window);
+      selected = ln_window_get_selected (f->window);
+    }
+  g_assert_cmpint (selected, ==, 0);
+  g_assert_cmpstr (chosen_uri (items, selected), ==, best);
+  g_unlink (older_path);
+  g_unlink (best_path);
+}
+
 static const char *
 label_text (GtkWidget *widget)
 {
@@ -773,6 +915,12 @@ main (int argc, char **argv)
       ADD ("window-new-query", NULL, test_window_new_query);
       ADD ("pad", "launchpad", test_pad);
       ADD ("winstart", "win11", test_winstart);
+      ADD ("choice-kept-window", NULL, test_choice_kept);
+      ADD ("choice-kept-pad", "launchpad", test_choice_kept);
+      ADD ("choice-kept-winstart", "win11", test_choice_kept);
+      ADD ("first-stays-first-window", NULL, test_first_stays_first);
+      ADD ("first-stays-first-pad", "launchpad", test_first_stays_first);
+      ADD ("first-stays-first-winstart", "win11", test_first_stays_first);
     }
   status = g_test_run ();
   g_free (current_query);

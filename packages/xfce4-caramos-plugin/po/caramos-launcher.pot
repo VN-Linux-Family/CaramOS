@@ -121,6 +121,13 @@ msgstr ""
 msgid "Pinned"
 msgstr ""
 
+#. A right click on an app of the launcher (ln-window.c, launcher-6), as launcher.js on Cinnamon.
+msgid "Unpin"
+msgstr ""
+
+msgid "Pin to the top"
+msgstr ""
+
 msgid "All"
 msgstr ""
 

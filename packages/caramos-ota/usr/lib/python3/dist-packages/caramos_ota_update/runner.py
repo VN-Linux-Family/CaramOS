@@ -8,6 +8,7 @@ import sys
 import time
 from types import ModuleType
 
+from caramos_ota.constants import STATE_DIR
 from caramos_ota.logging_utils import log_error, log_info
 
 from .context import MigrationContext
@@ -35,6 +36,18 @@ from .state import (
 # limit, in seconds since the epoch: no migration starts after it. What ran stays done in the ledger; the rest runs at
 # the next start. A migration that started before the limit finishes.
 DEADLINE_ENV = "CARAMOS_OTA_DEADLINE"
+
+
+# Migrations change system applets that CaramOS Looks' looks run patched copies of (the Start menu, the taskbar): the
+# copies are made again at the next login (etc/X11/Xsession.d/97caramos-look-refresh, debian/postinst).
+LOOK_SOURCES_CHANGED = STATE_DIR / "look-sources-changed"
+
+
+def look_sources_changed() -> None:
+    try:
+        LOOK_SOURCES_CHANGED.touch()
+    except OSError:
+        pass
 
 
 class MigrationRunnerError(RuntimeError):
@@ -167,6 +180,8 @@ class MigrationRunner:
         finally:
             if guard is not None:
                 guard.stop()
+            if plan.migrations:
+                look_sources_changed()
 
         if waiting:
             mark_transaction_pending(transaction_id=transaction_id, pending=waiting)

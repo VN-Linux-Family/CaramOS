@@ -146,6 +146,9 @@ Source: Task 9 report and review.
   patch does not apply), while `restore_taskbar()` skips the patch as soon as the native line is there and the
   CaramOS marker is not. Both agree on 6.6.9; a future Cinnamon with both could make the check test a change that
   machines no longer make.
+  **Settled 22/12/2026** (design 4.4, `plan-phase-2d.md`, Tasks 1 and 2): there is no hover patch. The anchors are not
+  Cinnamon's text, hook 0170 wrote them, and on Mint's file the change is empty. The check drops it with the switch to
+  the patch files.
 
 Since the final fixes, a test checks that `CHANGES` names the migrations `restore()` runs, in its order, and each
 download is tried twice. In phase 2 the patches move into `caramos-settings-cinnamon` as patch files (design 4.4) and
@@ -391,6 +394,8 @@ the runner skips a migration marked "superseded by package" on a seeded system, 
 systems of phase 2 run migrations merged from `main` after their seed; 2e's OTA-05 run reads its diff with that in
 mind.
 The runner is not the only reader of the seeded records (final review of 2a, I1): caramos-ota's Cinnamon trigger,
-`cinnamon_patches.restore`, counts every `superseded-by-package` record as applied and re-applies the seven Cinnamon
-changes. That is right until 2d; once `caramos-settings-cinnamon` ships them as patch files, the trigger must skip
-those records (requirement in the 2d outline of `plan-phase-2.md`), and the 4a plan settles both readers together.
+`cinnamon_patches`, counted every `superseded-by-package` record as applied and made its seven changes to Mint's files
+again. **Settled 22/12/2026** (design 4.4; 4a plan, Task 11, PR #311): it does not look at the `source` of a record. It
+makes none of the seven when `caramos-settings-cinnamon` diverts any of their files (`cinnamon_patches.TARGETS`), or when
+the machine runs on packages (`seed.runs_on_packages`: a seeded ledger, or the handover's done marker). The first
+diversion stops all seven, so 2d ships them in one pull request (`plan-phase-2d.md`, Task 3).

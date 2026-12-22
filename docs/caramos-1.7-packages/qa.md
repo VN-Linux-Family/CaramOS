@@ -437,7 +437,7 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
   - Bước: cài `caramos-settings-common`, rồi chạy `apt-get update`.
   - Mong đợi: hai file thuộc gói (`dpkg -S`), không có `.dpkg-dist`, máy chỉ có một nguồn Lotus, và `apt-get update` không báo lỗi `Signed-By` mâu thuẫn.
 - **TC-MS-22** (P0 · CI · GĐ3) Bốn file apt mỗi file một chủ sau khi chuyển máy (sửa 23/12/2026: `caramos-convert` không còn đặt file nào vào `/etc/apt`, thiết kế 4.6).
-  - Điều kiện trước: thư mục gốc giả của một máy Mint đã cài `caramos-convert`. Một thư mục gốc giả khác có thêm một nguồn Lotus và một nguồn PPA CaramOS mà người dùng tự thêm ở đường dẫn khác.
+  - Điều kiện trước: thư mục gốc giả của một máy Mint đã cài `caramos-convert`; caramos-ota ở đây là gói giả có cùng các file, vì script của gói thật không chạy được trong thư mục gốc giả. Một thư mục gốc giả khác có thêm một nguồn Lotus và một nguồn PPA CaramOS mà người dùng tự thêm ở đường dẫn khác. Một thư mục nữa đã có sẵn file khác nội dung ở cả bốn đường dẫn: khóa Lotus cũ, nguồn đang tắt.
   - Bước: chạy việc chuyển máy cho tới lúc `caramos-convert` tự purge.
   - Mong đợi: cài `caramos-convert` xong mà chưa đồng ý thì `/etc/apt` không đổi. Không có câu hỏi dpkg nào. Sau khi xong, có đủ bốn file: nguồn và keyring PPA thuộc caramos-ota, nguồn và khóa Lotus thuộc `caramos-settings-common` (`dpkg -S`), không có `.dpkg-dist`. Nguồn Lotus của người dùng nằm trong `/var/lib/caramos/before-caramos/`, không quay lại `sources.list.d`. Việc cài hỏng khi chưa gói CaramOS nào được giải nén thì file của người dùng về đúng chỗ cũ, giống từng byte.
 
@@ -793,9 +793,9 @@ Mọi test HO chạy qua đường OTA tự động trên VM, trừ khi ghi khá
   - Mong đợi: Update Manager của Mint bị ẩn theo cách CaramOS đang làm, Software Sources, Driver Manager và kiểm phiên bản của mintupgrade đều chạy.
 - **TC-CONV-08** (P1 · VM · GĐ3) Chạy lại `caramos-convert` lần hai. Mong đợi: báo đã là CaramOS, không làm gì.
 - **TC-CONV-09** (P1 · VM · GĐ3) Mất mạng giữa chừng.
-  - Mong đợi: báo lỗi rõ. Chạy lại khi có mạng thì xong. Không để máy nửa Mint nửa CaramOS mà không chạy được.
+  - Mong đợi: báo lỗi rõ. Chạy lại khi có mạng thì xong. Không để máy nửa Mint nửa CaramOS mà không chạy được. Mất điện lúc đang cài: lần bật sau máy tự làm nốt, không cần mạng, tự khởi động lại đúng một lần rồi mới vào màn đăng nhập (23/12/2026).
 - **TC-CONV-11** (P0 · VM · GĐ3) Bản sao cài đặt Mint.
-  - Mong đợi: mỗi tài khoản có `~/.local/share/caramos/before-caramos/` với các giá trị dconf của riêng tài khoản (không có giá trị của hệ thống), các kênh xfconf, bản sao của `~/.config/cinnamon/spices/` và `~/.config/xfce4/panel/`, chủ sở hữu đúng uid. Bản sao được ghi trước khi bất kỳ giá trị CaramOS nào được áp (so thời gian ghi và log). Tài khoản chưa từng đăng nhập không có bản sao, nhận thẳng giao diện CaramOS. Trả lại từ bản sao (RUN-12) khớp.
+  - Mong đợi: mỗi tài khoản có `~/.local/share/caramos/before-caramos/` với các giá trị dconf của riêng tài khoản (không có giá trị của hệ thống), các kênh xfconf, bản sao của `~/.config/cinnamon/spices/` và `~/.config/xfce4/panel/`, chủ sở hữu đúng uid. Bản sao được ghi trước khi bất kỳ giá trị CaramOS nào được áp (so thời gian ghi và log). Tài khoản chưa từng đăng nhập không có bản sao, nhận thẳng giao diện CaramOS; trên máy không có driver đồ họa (như VM) thì bản sao, nếu có, chỉ chứa giá trị mà `96caramos-cinnamon-effects` vừa ghi, không có cài đặt nào của Mint (23/12/2026). Trả lại từ bản sao (RUN-12) khớp.
 - **TC-CONV-12** (P0 · VM · GĐ3) Không đụng `mint-meta`.
   - Mong đợi: `apt-get -s dist-upgrade` không gỡ `mint-meta-*`. Không gói CaramOS nào `Conflicts` với một gói mà `mint-meta` phụ thuộc (kiểm bằng script đọc `Depends` của `mint-meta`).
 - **TC-CONV-13** (P0 · VM · GĐ3) Cách `caramos-convert` chạy.
@@ -805,6 +805,7 @@ Mọi test HO chạy qua đường OTA tự động trên VM, trừ khi ghi khá
     - `apt update` không báo lỗi `Signed-By` trùng sau khi chuyển;
     - file nguồn `caramos-ppa.sources` và keyring PPA thuộc caramos-ota, nguồn và khóa Lotus thuộc `caramos-settings-common` (`dpkg -S`), `caramos-convert` đã bị gỡ hẳn (purge);
     - bấm "Để sau" hoặc đóng cửa sổ: máy không đổi gì ngoài file của chính gói (23/12/2026);
+    - trang kết quả với nút "Khởi động lại" vẫn còn sau khi unit chuyển máy đã kết thúc; bấm "Để lát nữa", đăng xuất rồi đăng nhập lại thì chưa tài khoản nào bị đổi, khởi động lại xong mới đổi (23/12/2026);
     - rút mạng lúc đang tải: máy vẫn là Mint như cũ, mở lại gói thì tải tiếp và xong. Rút mạng sau khi đã tải đủ: vẫn cài xong.
 - **TC-CONV-14** (P0 · VM · GĐ3) App ghim và nút mở app sau khi chuyển, rồi trả lại.
   - Môi trường: QA-M223-C (đã ghim thêm app trên thanh tác vụ) và QA-M223-X (đã thêm nút mở app trên panel, đổi mục yêu thích của Whisker).
@@ -813,9 +814,13 @@ Mọi test HO chạy qua đường OTA tự động trên VM, trừ khi ghi khá
   - Môi trường: QA-M223-X (chưa có Lotus, như mọi máy Mint thường); một bản sao của QA-M223-C đã tự thêm nguồn Lotus ở đường dẫn khác (ví dụ `lotus.list`); một bản sao có dòng Lotus ngay trong `/etc/apt/sources.list`.
   - Mong đợi: trên hai máy đầu, `fcitx5-lotus` được cài từ kho Lotus và gõ được tiếng Việt sau khi khởi động lại; máy chỉ có một nguồn Lotus, thuộc `caramos-settings-common`; `apt update` không báo lỗi; file của người dùng nằm trong `/var/lib/caramos/before-caramos/`. Trên máy thứ ba, cửa sổ nêu đúng dòng đó, không có nút "Bắt đầu", và máy không đổi gì ngoài file của chính gói (`qa-golden diff`; sửa 23/12/2026).
 - **TC-CONV-16** (P1 · VM · GĐ3) Quay về Mint (thêm 23/12/2026).
-  - Môi trường: QA-M223-C đã chuyển xong, một bản có sao lưu Timeshift tạo trước khi chuyển, một bản không có.
+  - Môi trường: QA-M223-C đã chuyển xong, một bản có sao lưu Timeshift tạo trước khi chuyển, một bản không có. Thêm một máy đi từ Mint 22.0 hoặc 22.1, không có bản sao lưu.
   - Bước: làm đúng từng dòng trong `/var/lib/caramos/before-caramos/CACH-QUAY-LAI.txt`.
-  - Mong đợi: có bản sao lưu thì máy khởi động vào Mint 22.3, tài khoản có lại giao diện cũ, tài liệu còn nguyên. Không có bản sao lưu thì sau khi gỡ các gói CaramOS, máy vẫn khởi động và đăng nhập được, `/etc/os-release` là của Mint, nguồn phần mềm của người dùng về chỗ cũ, `apt update` không báo lỗi.
+  - Mong đợi: có bản sao lưu thì máy khởi động vào Mint 22.3, tài khoản có lại giao diện cũ, tài liệu còn nguyên. Không có bản sao lưu thì sau khi gỡ các gói CaramOS, máy vẫn khởi động và đăng nhập được, `/etc/os-release` là của Mint, nguồn phần mềm của người dùng về chỗ cũ, không còn nguồn PPA của CaramOS, `apt update` không báo lỗi. Máy đi từ 22.0 hoặc 22.1 vẫn dùng kho `zena` của Mint 22.3 và vẫn nhận được bản cập nhật. Sau khi khôi phục Timeshift, bản hướng dẫn đã lưu trong thư mục của người dùng vẫn mở được.
+- **TC-CONV-17** (P0 · VM · GĐ3) Tài khoản đã có bộ gõ tiếng Việt khác (thêm 23/12/2026).
+  - Môi trường: một bản sao của QA-M223-C có hai tài khoản: một dùng ibus-bamboo (`~/.xinputrc`, `GTK_IM_MODULE=ibus` trong `~/.profile`), một dùng fcitx5-unikey.
+  - Bước: gõ "Tiếng Việt" kiểu Telex trong app GTK, app Qt, Chrome và Terminal: trước khi chuyển, sau khi chuyển, và sau khi chạy `caramos-restore-mint-look`.
+  - Mong đợi: cửa sổ nêu tên cả hai bộ gõ trước khi bấm "Bắt đầu". Sau khi chuyển, cả hai tài khoản gõ được bằng Lotus ở cả bốn nơi. Sau khi trả lại giao diện Mint, mỗi tài khoản gõ được bằng bộ gõ cũ của mình, và Fcitx của CaramOS không tự chạy lại. `~/.profile` không đổi một byte nào trong suốt quá trình.
 
 ### 5.12 ISO – Dựng ISO
 

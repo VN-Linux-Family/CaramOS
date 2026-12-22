@@ -74,7 +74,7 @@ Read in Mint 22.3's two ISOs and the two CaramOS 1.5.4 ISOs, or run in a contain
 
 ## Interfaces this plan builds on
 
-Each is used only through its key, so a changed name is corrected here and in the tasks of the last column. "2b S1" is section S1 of `plan-phase-2b.md` at `c8dd1c5e` with the changes of its re-review (relative links, copies synced to the disk; no name of S1 changes); "2d" is `plan-phase-2d.md` at `ed423506`, merged (both 22/12/2026).
+Each is used only through its key, so a changed name is corrected here and in the tasks of the last column. "2b S1" is section S1 of `plan-phase-2b.md` at `84287f52`, after its re-review; "2d" is `plan-phase-2d.md` at `ed423506`, merged (both 22/12/2026).
 
 | Key | What | From | Used in |
 |---|---|---|---|
@@ -84,7 +84,7 @@ Each is used only through its key, so a changed name is corrected here and in th
 | **B-ORIG** | a line `<target path> <owner>` in `.originals`; reference copies at `/usr/share/caramos/originals/<Mint release>/<target path>` | 2b S1, Task 3 | 6, 7, 10, 13 |
 | **B-LINE** | a line `<target path>TAB<line now>TAB<line to write>` in `.line-back`: on the first install, when the file has exactly one such line | 2b S1, Task 3 | 6 |
 | **B-REPL** | a line `<target path> <owner> <own file> [local:.distrib]` in `.replace`: at `configure` the original moves to `<target path>.distrib` with its owner's content, and the target becomes a relative link to the own file, whose path never changes in a later version; without the own file nothing changes; undone on removal; the target reads as a file with content at every moment; `local:` takes over a migration's own diversion | 2b S1, S5, Task 5 | 5, 12 |
-| **B-FUNC** | `caramos_log`, `caramos_real`, `caramos_copy` (syncs before it renames), `caramos_recorded_md5 OWNER PATH`, `caramos_put_back PATH OWNER SUFFIX SHA256...`, called from a fragment | 2b S5 | 4–7, 9, 10 |
+| **B-FUNC** | `caramos_log`, `caramos_real`, `caramos_copy`, `caramos_settle TEMPORARY FINAL` (sync, rename, sync the folder: every file a fragment writes gets its name this way), `caramos_recorded_md5 OWNER PATH`, `caramos_put_back PATH OWNER SUFFIX SHA256...`, called from a fragment | 2b S5 | 4–7, 9, 10 |
 | **B-FAKE** | `fakepkg.make_deb`, `failpoints`; `FakeRoot.mint/write/read/install/purge/diversions/leftovers`, `fail_at`, `kill_at`; `UNATTENDED` | 2b Task 1 | 1, 4–12 |
 | **B-COPY** | DEP-5 stanzas in `debian/copyright.d/<NN>-<area>` | 2b S1 | 4, 9, 12, 13 |
 | **B-TABLE** | the filled `data/known-checksums.tsv`. Until 2b's Task 8 it has only its header, and then `originals` puts nothing back, no old content is taken over, and `test_every_taken_over_file_has_history` fails for each `/etc` file of `takeover-paths.txt` that a package ships | 2b S3, Task 8 | 6–10, 12 |
@@ -257,7 +257,7 @@ The sums were taken from the 1.5.4 ISOs, so equal sums mean "what machines have 
 **Files:** `debian/caramos-branding.d/10-identity.{replace,preinst,postinst,postrm}`, `tests/test_identity.py`.
 
 - `10-identity.replace` (B-REPL): `/usr/lib/os-release`, `/etc/lsb-release`, `/etc/issue`, `/etc/issue.net` with owner `base-files`, `/etc/linuxmint/info` with owner `mint-info-cinnamon|mint-info-xfce`; own files `/etc/caramos/identity/{os-release,lsb-release,issue,issue.net,info}`. The fifth name is `info` (`identity.IDENTITY_FILES`).
-- `preinst`, on `install` and `upgrade`: for each of the five that is missing **or empty** in `/etc/caramos/identity/`, write it there (as `caramos_copy` does, a temporary file, synced, then renamed; 0644) from the first of these that is a readable regular file with content, links followed inside the root: the target; `<target>.distrib`, Mint's original, when the package was here before; else one line of its own, `NAME="CaramOS"` for `os-release`, `DISTRIB_ID=CaramOS` for `lsb-release`, `CaramOS` for `issue` and `issue.net`, `RELEASE="CaramOS"` for `info`. So the links always have something to point at. A source that is missing, empty, a dangling link or unreadable is passed over with a log line and never stops the script: an administrator deletes `/etc/issue.net`, somebody deletes `/etc/caramos`, and in both cases installing the package is what repairs it. The stand-in text is in force only from the link to the next lines of the same postinst, where caramos-ota's writer replaces all five.
+- `preinst`, on `install` and `upgrade`: for each of the five that is missing **or empty** in `/etc/caramos/identity/`, write it there (a temporary file, then `caramos_settle`; 0644) from the first of these that is a readable regular file with content, links followed inside the root: the target; `<target>.distrib`, Mint's original, when the package was here before; else one line of its own, `NAME="CaramOS"` for `os-release`, `DISTRIB_ID=CaramOS` for `lsb-release`, `CaramOS` for `issue` and `issue.net`, `RELEASE="CaramOS"` for `info`. So the links always have something to point at. A source that is missing, empty, a dangling link or unreadable is passed over with a log line and never stops the script: an administrator deletes `/etc/issue.net`, somebody deletes `/etc/caramos`, and in both cases installing the package is what repairs it. The stand-in text is in force only from the link to the next lines of the same postinst, where caramos-ota's writer replaces all five.
 - `postinst`, on `configure`, after 2b's part has made the links: `"$DPKG_ROOT/usr/lib/caramos-ota/caramos-package-helper" identity --root "${DPKG_ROOT:-/}"`; missing helper: the message and exit status of `10-seed` (caramos-ota below the floor).
 - `postrm`: on `abort-install` and `purge`, remove `/etc/caramos/identity` and `/etc/caramos` when empty. Not on `remove`: a package removed before it was configured still has its links at that moment.
 
@@ -310,7 +310,7 @@ if [ "$(cat "$state" 2>/dev/null)" != "$now" ]; then
     if [ -f "$grub_cfg" ] && ! grep -q 'themes/caramos/theme\.txt' "$grub_cfg"; then on_this_system update-grub; fi
     on_this_system update-initramfs -u
     mkdir -p "${state%/*}"
-    printf '%s\n' "$now" > "$state"
+    printf '%s\n' "$now" > "$state.caramos-new" && caramos_settle "$state.caramos-new" "$state"
 fi
 ```
   So the initrd is built again at the first install (a converted Mint machine shows CaramOS's boot screen at its next start, not at its next kernel), after a removal, and when a picture changes, and in no other release. `update-grub` runs on a converted machine; on 1.x `grub.cfg` names the theme already, and in the ISO build there is no `grub.cfg`. A command that fails is logged and does not stop dpkg.

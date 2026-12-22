@@ -196,6 +196,18 @@ class SnippetTests(SnippetCase):
         self.login()
         self.assertEqual(["cinnamon"], self.runner_calls())
 
+    def test_conversion_tries_in_the_stamp(self) -> None:
+        # A conversion that is not finished runs again; one that was given up (the runner then writes the other lines
+        # too) starts nothing.
+        self.add_step("0001-all-a.py")
+        self.write_accounts()
+        for stamp, calls in ((f"convert {ID} 1\n", ["cinnamon"]), (f"cinnamon 1\nconvert {ID} 2\n", ["cinnamon"]),
+                             (f"cinnamon 1\nxfce 1\naccounts {ID}\nconvert {ID} 3\n", [])):
+            with self.subTest(stamp=stamp):
+                self.stamp(stamp)
+                self.login()
+                self.assertEqual(calls, self.runner_calls())
+
     def test_first_id_line_counts(self) -> None:
         # The id is the first `"id": "` line; a later one (deeper in the file) is not the file's id.
         self.add_step("0001-all-a.py")

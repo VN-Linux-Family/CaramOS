@@ -1,7 +1,8 @@
 """The stamp (S8): how far this account is, per desktop, and which accounts.json it has been through.
 
 `${XDG_STATE_HOME:-$HOME/.local/state}/caramos/user-steps`, one line per desktop, `<desktop> <number>[ <failed step>
-<tries>]`, and `accounts <id>`. The login snippet reads it with the shell's `read`, so the format stays this simple.
+<tries>]`, `accounts <id>`, and, for a conversion that has been started and not finished, `convert <id> <tries>`. The
+login snippet reads it with the shell's `read`, so the format stays this simple; it passes over the `convert` line.
 It is written to a temporary file, synced and renamed, and the folder synced: an empty stamp after a power cut would
 make a converted account look unconverted.
 """
@@ -44,11 +45,15 @@ class Line:
 class Stamp:
     desktops: dict[str, Line] = field(default_factory=dict)
     accounts: str | None = None
+    # The conversion for this accounts.json id has been started that many times without finishing.
+    convert: tuple[str, int] | None = None
 
     def text(self) -> str:
         lines = [self.desktops[desktop].text(desktop) for desktop in sorted(self.desktops)]
         if self.accounts is not None:
             lines.append(f"accounts {self.accounts}")
+        if self.convert is not None:
+            lines.append(f"convert {self.convert[0]} {self.convert[1]}")
         return "".join(line + "\n" for line in lines)
 
 
@@ -68,6 +73,10 @@ def parse_stamp(text: str) -> Stamp:
         if len(words) == 2 and words[0] == "accounts":
             if ID_RE.match(words[1]):
                 stamp.accounts = words[1]
+            continue
+        if len(words) == 3 and words[0] == "convert":
+            if ID_RE.match(words[1]) and NUMBER_RE.match(words[2]):
+                stamp.convert = (words[1], int(words[2]))
             continue
         if len(words) not in (2, 4) or not WORD_RE.match(words[0]):
             continue

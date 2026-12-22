@@ -71,6 +71,12 @@ jobs:
             exit 1
           fi
 
+      # scripts/ota_bootstrap.sh takes this .deb instead of the PPA's. Launchpad can take hours to build a new version,
+      # and the ISO must have the one of this commit (it stops on an older one).
+      - name: Build the Xfce panel plugin
+        if: matrix.edition == 'xfce'
+        run: make -C packages/xfce4-caramos-plugin deb
+
       - name: Build CaramOS ISO
         run: |
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then

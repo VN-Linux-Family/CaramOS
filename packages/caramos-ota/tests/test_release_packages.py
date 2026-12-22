@@ -131,6 +131,9 @@ class LoaderTests(unittest.TestCase):
             "may_remove value not listed": good(may_remove={"old-thing": "firefox"}),
             "may_remove value not a string": good(may_remove={"old-thing": 3}),
             "may_remove invalid name": good(may_remove={"Old Thing": "fcitx5"}),
+            "colon without an epoch": good(packages={"fcitx5": "1.0:2"}),
+            "empty revision": good(packages={"fcitx5": "1.0-"}),
+            "schema 1.0": good(schema=1.0),
         }
         for label, data in cases.items():
             with self.subTest(label), self.assertRaises(ReleasePackagesError):
@@ -138,6 +141,18 @@ class LoaderTests(unittest.TestCase):
         with self.subTest("missing file"), self.assertRaises(ReleasePackagesError):
             load(Path(tempfile.gettempdir()) / "no-such-ppa-packages-file.json")
         self.assertTrue(issubclass(ReleasePackagesError, ValueError))
+
+    def test_deep_nesting_is_a_list_error(self) -> None:
+        path = self.write("[" * 100000 + "]" * 100000)
+        with self.assertRaises(ReleasePackagesError):
+            load(path)
+
+    def test_the_two_dicts_are_read_only(self) -> None:
+        packages = load(self.write(good()))
+        with self.assertRaises(TypeError):
+            packages.versions["x"] = "1"  # type: ignore[index]
+        with self.assertRaises(TypeError):
+            packages.may_remove["x"] = "fcitx5"  # type: ignore[index]
 
     def test_a_good_may_remove_loads(self) -> None:
         packages = load(self.write(good(may_remove={"old-thing": "fcitx5", "other": "caramos-branding"})))
@@ -284,6 +299,70 @@ class ToolTests(unittest.TestCase):
                 self.packages_file.write_bytes(raw)
                 self.assertEqual(self.run_tool("--write", "--packages-file", str(self.packages_file))[0], 2)
                 self.assertFalse(self.list_file.exists())
+
+    def test_a_truncated_index_is_refused(self) -> None:
+        entries = [(f"pkg{n}", f"1.{n}") for n in range(300)]
+        full = gzip.compress(index(*entries))
+        stanza_end = gzip.compress(index(*entries[:150]))
+        cases = {
+            "cut in half": full[: len(full) // 2],
+            "trailer removed": full[:-8],
+            "cut at a stanza boundary": self.cut_at_boundary(entries),
+            "trailing junk": full + b"junk",
+            "second member": full + stanza_end,
+        }
+        for label, raw in cases.items():
+            with self.subTest(label):
+                self.packages_file.write_bytes(raw)
+                self.assertEqual(self.run_tool("--write", "--packages-file", str(self.packages_file))[0], 2)
+                self.assertFalse(self.list_file.exists())
+        with self.subTest("plain text cut mid-stanza"):
+            self.packages_file.write_bytes(index(*entries)[:-20])
+            self.assertEqual(self.run_tool("--write", "--packages-file", str(self.packages_file))[0], 2)
+        with self.subTest("the whole index still works"):
+            self.packages_file.write_bytes(full)
+            self.assertEqual(self.run_tool("--write", "--packages-file", str(self.packages_file))[0], 0)
+
+    def cut_at_boundary(self, entries: list) -> bytes:
+        """A gzip stream that ends cleanly but holds only the first half of the stanzas, then loses its trailer."""
+        compressor = __import__("zlib").compressobj(wbits=31)
+        data = compressor.compress(index(*entries[:150]) + b"\n") + compressor.flush(__import__("zlib").Z_SYNC_FLUSH)
+        return data
+
+    def test_unexpected_errors_exit_2_not_1(self) -> None:
+        for label, content in {"packages not a dict": json.dumps(good(packages=[])), "not json": "{", "list": "[]"}.items():
+            with self.subTest(label):
+                self.list_file.write_text(content, encoding="utf-8")
+                self.make_index(("fcitx5", "1.0"))
+                self.assertEqual(self.run_tool("--check", "--packages-file", str(self.packages_file))[0], 2)
+        original = self.tool.parse_index
+        self.tool.parse_index = lambda raw: (_ for _ in ()).throw(RuntimeError("boom"))
+        self.addCleanup(setattr, self.tool, "parse_index", original)
+        self.make_index(("fcitx5", "1.0"))
+        self.list_file.write_text(json.dumps(good()), encoding="utf-8")
+        self.assertEqual(self.run_tool("--check", "--packages-file", str(self.packages_file))[0], 2)
+
+    def test_a_cut_connection_exits_2(self) -> None:
+        import http.client
+
+        original = self.tool.urllib.request.build_opener
+        self.tool.urllib.request.build_opener = lambda *a: (_ for _ in ()).throw(http.client.BadStatusLine("x"))
+        self.addCleanup(setattr, self.tool.urllib.request, "build_opener", original)
+        self.list_file.write_text(json.dumps(good()), encoding="utf-8")
+        self.assertEqual(self.run_tool("--check")[0], 2)
+
+    def test_write_is_atomic(self) -> None:
+        self.make_index(("fcitx5", "1.0"))
+        self.assertEqual(self.run_tool("--write", "--packages-file", str(self.packages_file))[0], 0)
+        self.assertEqual([p.name for p in self.directory.iterdir() if p.name.startswith("list")], ["list.json"])
+        original = self.tool.os.replace
+        self.tool.os.replace = lambda *a: (_ for _ in ()).throw(OSError("disk"))
+        self.addCleanup(setattr, self.tool.os, "replace", original)
+        before = self.list_file.read_text(encoding="utf-8")
+        self.make_index(("fcitx5", "2.0"))
+        self.assertEqual(self.run_tool("--write", "--packages-file", str(self.packages_file))[0], 2)
+        self.assertEqual(self.list_file.read_text(encoding="utf-8"), before)
+        self.assertEqual([p.name for p in self.directory.iterdir() if p.name.startswith("list")], ["list.json"])
 
     def test_an_empty_index_is_refused(self) -> None:
         self.packages_file.write_bytes(b"")

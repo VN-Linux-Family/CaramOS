@@ -12,8 +12,10 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from types import MappingProxyType
 
 LIST_FILE = Path(__file__).with_name("ppa_packages.json")
 SCHEMA = 1
@@ -21,7 +23,8 @@ SCHEMA = 1
 # Debian policy: package names are lowercase letters, digits and + - . and start with a letter or digit. A version has
 # an optional epoch, an upstream part that starts with a digit and an optional revision; a test build has `~test`.
 PACKAGE_NAME = re.compile(r"^[a-z0-9][a-z0-9+.-]+$")
-PACKAGE_VERSION = re.compile(r"^(?:[0-9]+:)?[0-9][A-Za-z0-9.+~:-]*$")
+# A colon is only allowed after a numeric epoch, and a revision (after the last hyphen) is never empty.
+PACKAGE_VERSION = re.compile(r"^(?:[0-9]+:[0-9][A-Za-z0-9.+~:-]*|[0-9][A-Za-z0-9.+~-]*)(?<!-)$")
 TEST_BUILD = "~test"
 
 NEVER_LISTED = frozenset({"caramos-ota", "caramos-app-center"})
@@ -35,8 +38,8 @@ class ReleasePackagesError(ValueError):
 @dataclass(frozen=True)
 class ReleasePackages:
     with_this_release: frozenset[str]
-    versions: dict[str, str]
-    may_remove: dict[str, str]
+    versions: Mapping[str, str]
+    may_remove: Mapping[str, str]
 
 
 def valid_name(name: object) -> bool:
@@ -59,7 +62,7 @@ def parse(data: object) -> ReleasePackages:
     if set(data) != KEYS:
         raise ReleasePackagesError(f"the list has the keys {sorted(data)}, expected {sorted(KEYS)}")
     schema = data["schema"]
-    if isinstance(schema, bool) or schema != SCHEMA:
+    if type(schema) is not int or schema != SCHEMA:
         raise ReleasePackagesError(f"unknown schema {schema!r}")
 
     desktop = data["with_this_release"]
@@ -94,7 +97,7 @@ def parse(data: object) -> ReleasePackages:
         if not isinstance(needed_by, str) or (needed_by not in packages and needed_by not in desktop):
             raise ReleasePackagesError(f"may_remove: {needed_by!r}, needed for {name}, is not listed")
 
-    return ReleasePackages(frozenset(desktop), dict(packages), dict(may_remove))
+    return ReleasePackages(frozenset(desktop), MappingProxyType(dict(packages)), MappingProxyType(dict(may_remove)))
 
 
 def load(path: Path | None = None) -> ReleasePackages:
@@ -103,7 +106,7 @@ def load(path: Path | None = None) -> ReleasePackages:
     path = LIST_FILE if path is None else path
     try:
         data = json.loads(Path(path).read_text(encoding="utf-8"))
-    except (OSError, ValueError) as error:  # UnicodeDecodeError and JSONDecodeError are ValueErrors
+    except (OSError, ValueError, RecursionError) as error:  # UnicodeDecodeError and JSONDecodeError are ValueErrors
         raise ReleasePackagesError(f"cannot read {path}: {error}") from error
     return parse(data)
 

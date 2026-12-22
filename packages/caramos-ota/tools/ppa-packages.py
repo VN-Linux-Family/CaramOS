@@ -22,10 +22,13 @@ from __future__ import annotations
 import argparse
 import gzip
 import importlib.util
+import http.client
 import json
+import os
 import re
 import sys
 import urllib.error
+import tempfile
 import urllib.request
 import zlib
 from pathlib import Path
@@ -121,14 +124,25 @@ def compare_versions(left: str, right: str) -> int:
 # ---- The index -----------------------------------------------------------------------------------------------
 
 def unpack(raw: bytes) -> bytes:
+    """The index as text bytes. A gzip stream must end properly (a cut download would drop packages silently)."""
+
     if raw[:2] != b"\x1f\x8b":
+        if raw and not raw.endswith(b"\n"):
+            raise ToolError("the index does not end with a newline (cut short?)")
         return raw
+    decompressor = zlib.decompressobj(31)
     try:
-        unpacked = zlib.decompressobj(31).decompress(raw, MAX_BYTES + 1)
+        unpacked = decompressor.decompress(raw, MAX_BYTES + 1)
     except zlib.error as error:
         raise ToolError(f"the index is not valid gzip: {error}") from error
     if len(unpacked) > MAX_BYTES:
         raise ToolError("the index unpacks to more than the size limit")
+    if not decompressor.eof:
+        raise ToolError("the index is cut short (the gzip stream does not end)")
+    if decompressor.unused_data or decompressor.unconsumed_tail:
+        raise ToolError("the index has data after the end of its gzip stream")
+    if unpacked and not unpacked.endswith(b"\n"):
+        raise ToolError("the index does not end with a newline (cut short?)")
     return unpacked
 
 
@@ -141,7 +155,7 @@ def fetch(url: str = URL) -> bytes:
     try:
         with urllib.request.build_opener(NoRedirect).open(request, timeout=TIMEOUT) as response:
             raw = response.read(MAX_BYTES + 1)
-    except (urllib.error.URLError, OSError, ValueError) as error:
+    except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError) as error:
         raise ToolError(f"cannot read {url}: {error}") from error
     if len(raw) > MAX_BYTES:
         raise ToolError(f"{url} is larger than the size limit")
@@ -218,11 +232,27 @@ def render(data: dict) -> str:
     return json.dumps(data, indent=2, sort_keys=True) + "\n"
 
 
-def differences(old: dict, new: dict) -> list[str]:
+def write_atomically(path: Path, text: str) -> None:
+    handle, temporary = tempfile.mkstemp(prefix=path.name + ".", dir=path.parent)
+    try:
+        with os.fdopen(handle, "w", encoding="utf-8") as stream:
+            stream.write(text)
+        os.chmod(temporary, 0o644)
+        os.replace(temporary, path)
+    except BaseException:
+        try:
+            os.unlink(temporary)
+        except OSError:
+            pass
+        raise
+
+
+def differences(old: rp.ReleasePackages, new: dict) -> list[str]:
     lines: list[str] = []
-    if old.get("with_this_release") != new["with_this_release"]:
-        lines.append(f"with_this_release: {old.get('with_this_release')} -> {new['with_this_release']}")
-    old_packages, new_packages = old.get("packages", {}), new["packages"]
+    before_desktop = sorted(old.with_this_release)
+    if before_desktop != sorted(new["with_this_release"]):
+        lines.append(f"with_this_release: {before_desktop} -> {sorted(new['with_this_release'])}")
+    old_packages, new_packages = old.versions, new["packages"]
     for name in sorted(set(old_packages) | set(new_packages)):
         before, after = old_packages.get(name), new_packages.get(name)
         if before == after:
@@ -250,21 +280,19 @@ def main(argv: list[str] | None = None) -> int:
         raw = args.packages_file.read_bytes() if args.packages_file else fetch()
         new = build(parse_index(raw), overrides, args.list_file)
         if args.write:
-            args.list_file.write_text(render(new), encoding="utf-8")
+            write_atomically(args.list_file, render(new))
             say(f"wrote {args.list_file}: {len(new['packages'])} packages")
             return 0
-        try:
-            old = json.loads(args.list_file.read_text(encoding="utf-8"))
-        except (OSError, ValueError) as error:
-            raise ToolError(f"cannot read {args.list_file}: {error}") from error
-        if not isinstance(old, dict):
-            raise ToolError(f"{args.list_file} is not an object")
+        old = rp.load(args.list_file)
         lines = differences(old, new)
         for line in lines:
             print(line)
         return 1 if lines else 0
     except (ToolError, rp.ReleasePackagesError, OSError) as error:
         say(str(error))
+        return 2
+    except Exception as error:  # never exit 1 ("the list differs") because the tool itself broke
+        say(f"unexpected {type(error).__name__}: {error}")
         return 2
 
 

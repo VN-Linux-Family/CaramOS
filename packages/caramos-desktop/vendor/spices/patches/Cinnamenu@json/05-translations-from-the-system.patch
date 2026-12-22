@@ -1,0 +1,30 @@
+--- a/5.8/search.py
++++ b/5.8/search.py
+@@ -5,7 +5,7 @@
+ import sys, os, threading, re, gettext
+ from gi.repository import Gio, Gtk, GLib, GObject, Pango, GdkPixbuf
+ 
+-gettext.install("Cinnamenu@json", os.environ['HOME'] + "/.local/share/locale")
++gettext.install("Cinnamenu@json", "/usr/share/locale")
+ 
+ def launch(path):
+     fileObj = Gio.File.new_for_path(path)
+--- a/5.8/utils.js
++++ b/5.8/utils.js
+@@ -7,14 +7,14 @@
+ const Util = imports.misc.util;
+ const Cinnamon = imports.gi.Cinnamon;
+ const {addTween} = imports.ui.tweener;
+-Gettext.bindtextdomain('Cinnamenu@json', GLib.get_user_data_dir() + '/locale');
++Gettext.bindtextdomain('caramos-cinnamenu', '/usr/share/locale');
+ 
+ function _(str) {
+     let cinnamonTranslation = Gettext.gettext(str);
+     if (cinnamonTranslation !== str) {
+         return cinnamonTranslation;
+     }
+-    return Gettext.dgettext('Cinnamenu@json', str);
++    return Gettext.dgettext('caramos-cinnamenu', str);
+ }
+ 
+ const wordWrap = text => text.match( /.{1,80}(\s|$|-|=|\+|_|&|\\)|\S+?(\s|$|-|=|\+|_|&|\\)/g ).join('\n');

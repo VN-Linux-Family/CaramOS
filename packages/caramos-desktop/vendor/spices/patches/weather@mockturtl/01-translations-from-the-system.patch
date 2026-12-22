@@ -1,0 +1,42 @@
+--- a/3.8/AlertsWindow.py
++++ b/3.8/AlertsWindow.py
+@@ -18,7 +18,7 @@
+ #from gettext import gettext as _
+ import gettext
+ home = os.path.expanduser("~")
+-gettext.install("weather@mockturtl", home + "/.local/share/locale")
++gettext.install("weather@mockturtl", "/usr/share/locale")
+ # just to remove python warning
+ _ = cast(Callable[[str], str], _)# type: ignore[reportUndefinedVariable]
+ 
+--- a/3.8/LogSaver.py
++++ b/3.8/LogSaver.py
+@@ -4,7 +4,7 @@
+ import gettext
+ from gi.repository import GLib, Gio, Gtk
+ # i18n
+-gettext.install("weather@mockturtl", GLib.get_home_dir() + '/.local/share/locale')
++gettext.install("weather@mockturtl", "/usr/share/locale")
+ 
+ class FileSaver(SettingsWidget):
+     def __init__(self, info, key, settings):
+--- a/3.8/weather-applet.js
++++ b/3.8/weather-applet.js
+@@ -9310,7 +9310,7 @@
+     return label;
+ }
+ function _(str, args) {
+-    let result = imports.gettext.dgettext(UUID, str);
++    let result = imports.gettext.dgettext("caramos-weather", str);
+     if (result === str && result === "")
+         result = imports.gettext.gettext(str);
+     if (args)
+@@ -21376,7 +21376,7 @@
+ 
+ 
+ function main(metadata, orientation, panelHeight, instanceId) {
+-    imports.gettext.bindtextdomain(UUID, imports.gi.GLib.get_home_dir() + "/.local/share/locale");
++    imports.gettext.bindtextdomain("caramos-weather", "/usr/share/locale");
+     imports.gi.Gtk.IconTheme.get_default().append_search_path(metadata.path + "/../icons");
+     imports.gi.Gtk.IconTheme.get_default().append_search_path(metadata.path + "/../arrow-icons");
+     logger_Logger.UpdateInstanceID(instanceId);

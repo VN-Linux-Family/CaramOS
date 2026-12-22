@@ -1,0 +1,58 @@
+name: caramos-artwork
+
+# Builds caramos-artwork from its source package the way Launchpad's PPA builder does, without network, checks it with
+# lintian, and runs its tests on that .deb (packages/caramos-artwork/README.md). Its own workflow, not a job of
+# pr-checks.yml: it is more than 46,000 small files, and the minutes its build and lintian take are only for pull
+# requests that change it. The version names the content and is never stamped ~test (design 4.8).
+on:
+  pull_request:
+    branches: [main, caramos-1.7-packages]
+    paths:
+      - 'packages/caramos-artwork/**'
+      - '.github/workflows/artwork.yml'
+      - '.github/scripts/launchpad-like-build.sh'
+  push:
+    branches: [main, caramos-1.7-packages]
+    paths:
+      - 'packages/caramos-artwork/**'
+      - '.github/workflows/artwork.yml'
+      - '.github/scripts/launchpad-like-build.sh'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: artwork-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  artwork:
+    name: caramos-artwork source package, built like Launchpad + lintian, and its tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The commit under test and its parents: on a pull request HEAD^1 is the base branch.
+          fetch-depth: 2
+      # The base is the branch before the change: on a pull request HEAD^1 of the merge commit, on a push the commit the
+      # branch pointed to before it, which may be several commits back (fetched by its id, also after a forced push).
+      - name: No line of debian/content-history that is on the base branch changed
+        env:
+          BEFORE: ${{ github.event_name == 'push' && github.event.before || '' }}
+        run: |
+          base=HEAD^1
+          if [ -n "$BEFORE" ] && [ "$BEFORE" != 0000000000000000000000000000000000000000 ]; then
+            git fetch --no-tags --depth=1 origin "$BEFORE"
+            base=$BEFORE
+          fi
+          python3 -I packages/caramos-artwork/tools/history_check.py "$base"
+      - name: Build from the source package without network, then lintian (no error, every warning overridden)
+        run: make -C packages/caramos-artwork lp-build
+      - name: Tests, on that .deb
+        run: make -C packages/caramos-artwork test CARAMOS_ARTWORK_DEB="$(ls "${PWD}"/packages/caramos-artwork/dist/*.deb)"
+      - uses: actions/upload-artifact@v5
+        with:
+          name: caramos-artwork-deb
+          path: packages/caramos-artwork/dist/*.deb
+          retention-days: 7

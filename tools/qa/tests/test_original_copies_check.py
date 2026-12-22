@@ -347,7 +347,10 @@ class CommittedCopiesTest(unittest.TestCase):
                 self.assertFalse(copy.is_symlink())
                 data = copy.read_bytes()
                 self.assertEqual((hashlib.md5(data).hexdigest(), hashlib.sha256(data).hexdigest()), (md5, sha256))
-                self.assertEqual(stat.S_IMODE(copy.stat().st_mode) & 0o133, 0)
+                # A copy is data, never a program. Git keeps only the executable bit, and dh_fixperms takes the
+                # write bits of group and others off every file of the .deb, so the umask of the checkout does
+                # not count here.
+                self.assertEqual(stat.S_IMODE(copy.stat().st_mode) & 0o111, 0)
 
     def test_every_recorded_copy_is_checked_daily(self) -> None:
         checked = {

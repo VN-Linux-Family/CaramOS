@@ -1,0 +1,41 @@
+name: caramos-artwork
+
+# Builds caramos-artwork from its source package the way Launchpad's PPA builder does, without network, checks it with
+# lintian, and runs its tests on that .deb (packages/caramos-artwork/README.md). Its own workflow, not a job of
+# pr-checks.yml: it is more than 46,000 small files, and the minutes its build and lintian take are only for pull
+# requests that change it. The version names the content and is never stamped ~test (design 4.8).
+on:
+  pull_request:
+    branches: [caramos-1.7-packages]
+    paths:
+      - 'packages/caramos-artwork/**'
+      - '.github/workflows/artwork.yml'
+  push:
+    branches: [caramos-1.7-packages]
+    paths:
+      - 'packages/caramos-artwork/**'
+      - '.github/workflows/artwork.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: artwork-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  artwork:
+    name: caramos-artwork source package, built like Launchpad + lintian, and its tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build from the source package without network, then lintian (no error, every warning overridden)
+        run: make -C packages/caramos-artwork lp-build
+      - name: Tests, on that .deb
+        run: make -C packages/caramos-artwork test CARAMOS_ARTWORK_DEB="$(ls "${PWD}"/packages/caramos-artwork/dist/*.deb)"
+      - uses: actions/upload-artifact@v5
+        with:
+          name: caramos-artwork-deb
+          path: packages/caramos-artwork/dist/*.deb
+          retention-days: 7

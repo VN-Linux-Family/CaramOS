@@ -11,6 +11,7 @@ from collections import defaultdict
 from collections.abc import Iterable
 from typing import Any
 
+from .constants import PPA_PATTERN
 from .system_update_plan import Pkg, Plan
 
 # apt waits up to this long for dpkg's lock instead of failing at once (the unit also runs after the computer starts,
@@ -29,10 +30,6 @@ KERNEL_META = "linux-image-generic-hwe-24.04"
 KERNEL_IMAGE = re.compile(r"^linux-image-(?:unsigned-)?(\d+\.\d+\.\d+-\d+-generic)$")
 NVIDIA_DKMS = re.compile(r"^nvidia-dkms-(\d+)")
 NVIDIA_MODULES = "linux-modules-nvidia-"
-
-# The CaramOS PPA, and its test PPA with "-test" at the end, as APT names their origin.
-PPA_SITE = "ppa.launchpadcontent.net"
-PPA_ORIGIN = "LP-PPA-vietnamlinuxfamily-caram-os"
 
 # Shown in Pkg.removes when the upgrade leaves broken dependencies (a conflict): such a package is not installable.
 BROKEN_DEPENDENCIES = "(broken dependencies)"
@@ -117,26 +114,31 @@ def _has_prebuilt(pkg: Any, prebuilt: set[str]) -> bool:
 
 
 def from_caramos_ppa(version: Any) -> bool:
-    """The version is in the CaramOS PPA or in its test PPA, also when Ubuntu has the very same version (as
-    own_apps.candidate_from_ppa)."""
+    """The version is in the CaramOS PPA or in its test PPA, also when Ubuntu has the very same version. The rule is
+    the OTA path's (own_apps.candidate_from_ppa), an address with PPA_PATTERN in it, so the two agree behind an apt
+    cache too (http://cache:3142/ppa.launchpadcontent.net/...)."""
 
-    return any(origin.site == PPA_SITE and origin.origin.startswith(PPA_ORIGIN) for origin in version.origins)
+    return any(PPA_PATTERN in uri for uri in version.uris)
 
 
 def _pulled_from_ppa(cache: Any, asked: Iterable[Any]) -> list[str]:
-    """The packages of the CaramOS PPA that the marks of these upgrades (none of them the PPA's) install or upgrade."""
+    """The installed packages that the marks of these upgrades (none of them the CaramOS PPA's) upgrade from that PPA.
+
+    A package of the PPA that is not installed yet does not count: the OTA path never installs a new one, so an
+    upgrade that waited for it, a security fix too, would wait for ever.
+    """
 
     names = {pkg.name for pkg in asked}
-    return sorted(item.name for item in cache.get_changes()
-                  if item.name not in names and not item.marked_delete and from_caramos_ppa(item.candidate))
+    return sorted(item.name for item in cache.get_changes() if item.installed is not None
+                  and item.name not in names and not item.marked_delete and from_caramos_ppa(item.candidate))
 
 
 def _removes(cache: Any, pkg: Any) -> tuple[str, ...]:
     """The packages APT removes to upgrade this one alone.
 
     An upgrade that cannot be resolved, or that leaves broken dependencies (a conflict), counts as removing: it
-    could not be installed (apt-get install --no-remove would fail with exit 100 every day). So does one that brings
-    in a package of the CaramOS PPA, which is the OTA path's to upgrade.
+    could not be installed (apt-get install --no-remove would fail with exit 100 every day). So does one that upgrades
+    an installed package of the CaramOS PPA, which is the OTA path's to upgrade.
     """
 
     try:
@@ -144,7 +146,8 @@ def _removes(cache: Any, pkg: Any) -> tuple[str, ...]:
         if cache.broken_count > 0:
             return (BROKEN_DEPENDENCIES,)
         removed = tuple(sorted(item.name for item in cache.get_changes() if item.marked_delete))
-        return removed or tuple(f"(needs {name} from the CaramOS PPA)" for name in _pulled_from_ppa(cache, [pkg]))
+        pulled = ", ".join(_pulled_from_ppa(cache, [pkg]))
+        return removed or ((f"(needs {pulled} from the CaramOS PPA)",) if pulled else ())
     except SystemError:
         return (f"(cannot resolve {pkg.name})",)
     finally:
@@ -181,8 +184,8 @@ def _bringing(cache: Any, wanted: Iterable[str]) -> set[str]:
 
 
 def _mark_together(cache: Any, pkgs: list[Any]) -> tuple[bool, set[str]]:
-    """Mark the upgrades all together, then unmark them: (they leave nothing broken, remove nothing and bring in no
-    package of the CaramOS PPA; the names of those that bring one in)."""
+    """Mark the upgrades all together, then unmark them: (they leave nothing broken, remove nothing and upgrade no
+    package of the CaramOS PPA; the names of those that upgrade one)."""
 
     if not pkgs:
         return True, set()
@@ -201,7 +204,7 @@ def _mark_together(cache: Any, pkgs: list[Any]) -> tuple[bool, set[str]]:
 
 
 def _all_remove_nothing(cache: Any, pkgs: list[Any]) -> bool:
-    """The upgrades marked all together leave nothing broken, remove nothing and bring in no package of the CaramOS
+    """The upgrades marked all together leave nothing broken, remove nothing and upgrade no package of the CaramOS
     PPA: then none of them alone does either, and the slow one-by-one check (_removes: a cache.clear() each, about a
     second) is not needed. Measured on a 2 GB test VM with 523 waiting upgrades: 8 minutes one by one."""
 
@@ -210,7 +213,7 @@ def _all_remove_nothing(cache: Any, pkgs: list[Any]) -> bool:
 
 def _to_check_alone(cache: Any, pkgs: list[Any]) -> set[str]:
     """The names of the upgrades that need the slow one-by-one check: none when all together are clean; only those
-    that bring in a package of the CaramOS PPA when the others together are clean; else all of them."""
+    that upgrade a package of the CaramOS PPA when the others together are clean; else all of them."""
 
     clean, pullers = _mark_together(cache, pkgs)
     if clean:
@@ -225,8 +228,9 @@ def build_packages(cache: Any = None) -> list[Pkg]:
 
     The upgrades are first marked all together; only when that removes or breaks something is each one tried
     alone (mark, read what APT would remove, unmark), which takes minutes for the hundreds of packages of a new
-    computer. The CaramOS PPA's own packages are in none of these checks: they never install here. When an upgrade
-    brings one of them in, only that upgrade is tried alone, if the others together are clean (_to_check_alone).
+    computer. The CaramOS PPA's own upgrades are in none of these checks: they never install here. When another
+    upgrade brings one of them along, only that one is tried alone, if the others together are clean
+    (_to_check_alone).
     """
 
     import apt

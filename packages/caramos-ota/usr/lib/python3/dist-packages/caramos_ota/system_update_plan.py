@@ -12,9 +12,11 @@ What never installs here
     Held packages (apt-mark hold); caramos-ota and caramos-app-center (the OTA path updates them); the NVIDIA
     driver packages (nvidia-*, libnvidia-*, xserver-xorg-video-nvidia*: Driver Check looks after them). Every package
     whose candidate comes from the CaramOS PPA: the OTA path upgrades it (own_apps), at the percentage of its release,
-    and this run must not go around that. An Ubuntu or Mint upgrade that would bring one of them in through its
-    dependencies waits too, until the OTA path has upgraded it. Any package whose upgrade would remove another one,
-    or cannot be installed (broken dependencies): unlike apt's dist-upgrade, this run removes nothing.
+    and this run must not go around that. An Ubuntu or Mint upgrade that would upgrade one of them along with it waits
+    too, until the OTA path has done it. A package of the PPA that is not installed yet holds nothing back and comes in
+    with the upgrade that needs it: the OTA path never installs a new one, so the wait, a security fix's too, would
+    never end. Any package whose upgrade would remove another one, or cannot be installed (broken dependencies): unlike
+    apt's dist-upgrade, this run removes nothing.
 
 The kernel group
     The kernel meta packages, linux-image-*, linux-modules-* (with linux-modules-nvidia-*, the prebuilt NVIDIA
@@ -45,11 +47,11 @@ SECURITY_SUFFIX = "-security"
 # One run installs at most this many packages (a package of the kernel group counts as one each).
 MAX_PACKAGES = 150
 
-# Why a package is not in the plan (Plan.skipped); the log and the Update Center word each one.
+# Why a package is not in the plan (Plan.skipped); the log names each one (system_update).
 HELD = "held"
 PROTECTED = "protected"
 CARAMOS_PPA = "caramos-ppa"       # the OTA path upgrades it
-WOULD_REMOVE = "would-remove"     # it would remove a package, bring in one of the CaramOS PPA, or break
+WOULD_REMOVE = "would-remove"     # it would remove a package, upgrade one of the CaramOS PPA's, or break (Pkg.removes)
 DKMS_NO_PREBUILT = "dkms-no-prebuilt"
 GROUP_BLOCKED = "group-blocked"   # another package of the kernel group is held or would remove something
 
@@ -111,7 +113,9 @@ def _is_upgrade(pkg: Pkg) -> bool:
     return pkg.installed is not None and pkg.candidate is not None and pkg.candidate != pkg.installed
 
 
-def _is_security(pkg: Pkg) -> bool:
+def is_security(pkg: Pkg) -> bool:
+    """The candidate comes from a security archive (noble-security)."""
+
     return any(origin.endswith(SECURITY_SUFFIX) for origin in pkg.origins)
 
 
@@ -154,7 +158,7 @@ def plan(packages: Iterable[Pkg], *, phase: str, running_kernel: str, max_packag
     result = Plan()
     ordinary: list[str] = []
     for pkg in others:
-        if _is_security(pkg) != wanted_security:
+        if is_security(pkg) != wanted_security:
             continue   # the other phase's
         reason = _blocker(pkg)
         if reason:
@@ -165,7 +169,7 @@ def plan(packages: Iterable[Pkg], *, phase: str, running_kernel: str, max_packag
     # The kernel group is one thing and belongs to the security phase when any of its members comes from a security
     # origin: splitting it by phase would put a kernel in without its modules.
     group: list[str] = []
-    if kernel and any(_is_security(pkg) for pkg in kernel) == wanted_security:
+    if kernel and any(is_security(pkg) for pkg in kernel) == wanted_security:
         if dkms_blocks_kernel:
             result.skipped.update({pkg.name: DKMS_NO_PREBUILT for pkg in kernel})
         else:

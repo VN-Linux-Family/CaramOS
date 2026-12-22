@@ -74,7 +74,7 @@ Read in Mint 22.3's two ISOs and the two CaramOS 1.5.4 ISOs, or run in a contain
 
 ## Interfaces this plan builds on
 
-Each is used only through its key, so a changed name is corrected here and in the tasks of the last column. "2b S1" is section S1 of `plan-phase-2b.md` at `c8dd1c5e` with the changes of its re-review (relative links, copies synced to the disk; no name of S1 changes); "2d" is `plan-phase-2d.md` at `23eed2d6` (both 22/12/2026).
+Each is used only through its key, so a changed name is corrected here and in the tasks of the last column. "2b S1" is section S1 of `plan-phase-2b.md` at `c8dd1c5e` with the changes of its re-review (relative links, copies synced to the disk; no name of S1 changes); "2d" is `plan-phase-2d.md` at `ed423506`, merged (both 22/12/2026).
 
 | Key | What | From | Used in |
 |---|---|---|---|

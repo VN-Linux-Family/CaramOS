@@ -1,0 +1,52 @@
+# CaramOS's two boot screens as choices with the highest priorities: the still one of this package, and before it the
+# moving one, caramos-khe, which caramos-ota brings since 1.6.0. A person's own choice stays (no --set). On abort-remove
+# too: dpkg gave up a removal whose prerm had already taken them out.
+#
+# Then the boot menu and the initrd, which holds the boot screen's files: only when these are not the ones this
+# machine's initrd was built with. No version number tells that; the state file does, and the removal deletes it. The
+# six are named one by one, because a 1.x machine has old pictures and a dangling link in the same folder.
+# The state file knows nothing of the menu. Whoever changes 60_caramos.cfg, 60_caramos-theme.cfg or the menu's theme in
+# a later version adds that file to this check, with caramos_boot_menu behind it; otherwise it waits for the next kernel.
+#
+# Nothing in here fails the script. What did not work is a line in the log, the state file is not written, and the next
+# version tries again (at once: a reinstall of caramos-branding). Until then the machine starts as before.
+case "$1" in
+    configure | abort-remove) ;;
+    *) exit 0 ;;
+esac
+theme=$DPKG_ROOT/usr/share/plymouth/themes/caramos
+moving=$DPKG_ROOT/usr/share/plymouth/themes/caramos-khe
+state=$DPKG_ROOT/var/lib/caramos/boot-files
+menu=$DPKG_ROOT/boot/grub/grub.cfg
+if ! update-alternatives --install /usr/share/plymouth/themes/default.plymouth default.plymouth \
+    /usr/share/plymouth/themes/caramos/caramos.plymouth 300 ||
+    { [ -f "$moving/caramos-khe.plymouth" ] &&
+        ! update-alternatives --install /usr/share/plymouth/themes/default.plymouth default.plymouth \
+            /usr/share/plymouth/themes/caramos-khe/caramos-khe.plymouth 310; }; then
+    caramos_log "boot: the boot screen is not registered, the old one stays"
+    exit 0
+fi
+[ "$1" = configure ] || exit 0
+if ! cd "$theme" 2>/dev/null ||
+    ! now=$(sha256sum caramos.plymouth animation-0001.png throbber-0001.png bullet.png entry.png lock.png) ||
+    { [ -f "$moving/caramos-khe.plymouth" ] && ! now="$now
+$(sha256sum ../caramos-khe/*)"; }; then
+    caramos_log "boot: the boot screen is not complete, the old one stays"
+    exit 0
+fi
+if [ "$(cat "$state" 2>/dev/null)" = "$now" ]; then
+    exit 0
+fi
+ok=yes
+# The menu of a 1.x machine has the theme, and the name with it. An ISO build has no menu yet.
+if [ -f "$menu" ] && ! grep -q 'themes/caramos/theme\.txt' "$menu"; then
+    caramos_boot_menu || ok=no
+fi
+caramos_boot_initrd || ok=no
+if [ "$ok" = yes ]; then
+    # Not mkdir -p, which tries every folder of the path, also those above a fake root.
+    if { [ ! -d "${state%/*}" ] && ! mkdir "${state%/*}"; } || ! printf '%s\n' "$now" > "$state.caramos-new" ||
+        ! caramos_settle "$state.caramos-new" "$state"; then
+        caramos_log "boot: $state is not written down, the next version builds the initrd again"
+    fi
+fi

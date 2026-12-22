@@ -69,6 +69,8 @@ class OrderTests(unittest.TestCase):
         root = FakeRoot(Path(tmp.name), traced=True)
         self.addCleanup(root.close)
         root.extract(ota_deb())
+        # As dpkg ships it. Without it update-alternatives makes every folder of the path, also those above the root.
+        (root.base / "etc/alternatives").mkdir(parents=True)
         root.mint("Cinnamon")
         return root
 

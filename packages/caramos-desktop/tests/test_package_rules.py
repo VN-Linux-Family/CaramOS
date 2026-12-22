@@ -46,8 +46,8 @@ OTHERS_CODE = ("vendor", "spices", "upstream")
 
 NETWORK_RE = re.compile(r"\b(?:curl|wget)\b|\bgit\s+clone\b")
 BUILD_TARGETS = ("build", "lp-build", "test")
-VENDORED_DIRS = ("usr/share/backgrounds/", "usr/share/fonts/", "usr/share/icons/", "usr/share/pixmaps/",
-                 "usr/share/themes/")
+VENDORED_DIRS = ("boot/grub/themes/", "usr/share/backgrounds/", "usr/share/fonts/", "usr/share/icons/",
+                 "usr/share/pixmaps/", "usr/share/plymouth/themes/", "usr/share/themes/")
 DESKTOP_NAME_RE = re.compile(r"^(?:caramos-desktop(?:-[\w.+-]+)?|caramos-settings-[\w.+-]+|caramos-branding)$")
 RELATION_FIELDS = ("Depends", "Pre-Depends", "Recommends", "Suggests")
 RELEASE_RE = re.compile(r"noble|24\.04", re.IGNORECASE)
@@ -171,10 +171,10 @@ def deb_copyright(deb: Path) -> str:
 
 
 def pkg07_vendored(deb_paths: list[Path]) -> list[str]:
-    """A payload file under usr/share/{backgrounds,fonts,icons,pixmaps,themes} needs a Files: stanza of its own in the
-    package's copyright file (the catch-all `Files: *` does not count), matched against the payload path or any tail of
-    it, because a Files: line names the source tree. A link holds no content of its own: it needs no stanza when it points
-    to a file of the same package that this rule looks at."""
+    """A payload file under usr/share/{backgrounds,fonts,icons,pixmaps,themes}, or of the boot menu or the boot screen,
+    needs a Files: stanza of its own in the package's copyright file (the catch-all `Files: *` does not count), matched
+    against the payload path or any tail of it, because a Files: line names the source tree. A link holds no content of
+    its own: it needs no stanza when it points to a file of the same package that this rule looks at."""
     found = []
     for deb in deb_paths:
         patterns = [p for p in copyright_patterns(deb_copyright(deb)) if p.strip("*/") != ""]

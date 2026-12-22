@@ -1,0 +1,6 @@
+# The theme of the boot menu is in /boot: not one step of the unpack while that is read-only (lib/boot.sh).
+case "$1" in
+    install | upgrade)
+        caramos_boot_writable || exit 1
+        ;;
+esac

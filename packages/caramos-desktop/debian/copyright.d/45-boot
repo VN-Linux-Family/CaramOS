@@ -1,0 +1,15 @@
+Files: boot/grub/themes/caramos/background.png
+       boot/grub/themes/caramos/theme.txt
+       usr/share/plymouth/themes/caramos/caramos.plymouth
+       usr/share/plymouth/themes/caramos/animation-0001.png
+       usr/share/plymouth/themes/caramos/throbber-0001.png
+       usr/share/plymouth/themes/caramos/bullet.png
+       usr/share/plymouth/themes/caramos/entry.png
+       usr/share/plymouth/themes/caramos/lock.png
+Copyright: 2026 Vietnam Linux Family
+License: GPL-3+
+Comment: The CaramOS logo (assets/CaramOS_logo_dark.png), on plain grey in the boot menu and by itself in the boot
+ screen; bullet.png, entry.png and lock.png are one empty picture (8 x 8, every pixel transparent). What git knows:
+ the boot menu's picture came on 2026-10-05 in commit 34d48e2b (mrd9999), as the payload of the caramos-ota migration
+ 20261005190000; those of the boot screen on 2026-05-15 in commit 96a07684 (mrd), with the other files of the logo. No
+ note says how they were drawn from it. The two text files were written for CaramOS in the same commits.

@@ -216,7 +216,9 @@ class DebTests(unittest.TestCase):
 
     def test_nothing_from_the_live_medium(self) -> None:
         names = {path.rsplit("/", 1)[-1] for path in self.members}
-        self.assertEqual(sorted(name for name in names if name.startswith(("mintubiquity", "animation-"))), [])
+        # The boot screen's own single frame; the live medium's animation has many.
+        self.assertEqual(sorted(name for name in names if name.startswith(("mintubiquity", "animation-"))),
+                         ["animation-0001.png"])
         self.assertNotIn(".gitkeep", names)
         for name in OLD_PICTURES:
             self.assertNotIn(f"{BACKGROUNDS}/caramos/{name}", self.members)

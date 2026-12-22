@@ -1,0 +1,35 @@
+#!/bin/sh
+# For the boot menu and the boot screen of caramos-branding (TC-ID-06, plan-phase-2c.md Task 6): a boot menu without a
+# theme, as a converted Linux Mint has it, and stand-ins for update-grub and update-initramfs, since a chroot has
+# neither a disk to boot from nor a kernel. post_setup_, not pre_test_: piuparts takes its picture of the chroot before
+# the pre_test_ scripts, and would count these files as left behind.
+#
+# Each stand-in adds a line to /tmp/caramos-boot-calls, `<name> [<DPKG_MAINTSCRIPT_PACKAGE>] <arguments>`, and fails like
+# on a full /boot while /tmp/caramos-boot-fails names it. Like the real ones, update-grub -o writes the menu to that
+# file, and update-initramfs leaves the work to a trigger, and says it went well, when a package's script calls it.
+set -e
+mkdir -p /boot/grub
+echo '# a boot menu without a theme' > /boot/grub/grub.cfg
+for name in update-grub update-initramfs; do
+  cat > "/usr/sbin/${name}" <<'STAND_IN'
+#!/bin/sh
+name=${0##*/}
+echo "${name} [${DPKG_MAINTSCRIPT_PACKAGE}] $*" >> /tmp/caramos-boot-calls
+if [ "${name}" = update-initramfs ] && [ -n "${DPKG_MAINTSCRIPT_PACKAGE}" ]; then
+  echo "update-initramfs: deferring update (trigger activated)"
+  exit 0
+fi
+menu=/boot/grub/grub.cfg
+while [ $# -gt 0 ]; do
+  if [ "$1" = -o ]; then menu=$2; fi
+  shift
+done
+if grep -qx "${name}" /tmp/caramos-boot-fails 2>/dev/null; then
+  if [ "${name}" = update-grub ]; then printf '#' > "${menu}"; fi
+  echo "${name}: No space left on device" >&2
+  exit 1
+fi
+if [ "${name}" = update-grub ]; then echo '# a new boot menu without a theme' > "${menu}"; fi
+STAND_IN
+  chmod 0755 "/usr/sbin/${name}"
+done

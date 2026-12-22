@@ -435,11 +435,11 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
 - **TC-DEF-03** (P0 · VM · GĐ4b) Cơ sở dữ liệu dconf hệ thống.
   - Bước: bàn giao trên QA-C-154 (bàn giao tự động, nên chạy lúc khởi động).
   - Mong đợi:
-    - các file `local.d/00–03` của CaramOS không còn; có các file mới `local.d/50-caramos-*` thuộc gói;
+    - các file `local.d/00–03` của CaramOS không còn; có file mới `local.d/01-caramos-shortcuts` thuộc `caramos-settings-cinnamon` (đổi tên 22/12/2026, thiết kế 4.2);
     - phím tắt tùy chỉnh `custom0..2` vẫn có trong hệ thống: PrtSc, Super+Shift+S và phím clipboard chạy ở tài khoản mới và tài khoản cũ;
     - các khóa có schema giờ đến từ `zz_caramos.gschema.override` (`gsettings get` trả đúng giá trị ở tài khoản mới);
     - `dconf update` đã chạy trong lúc bàn giao, không có phiên nào mở (journal).
-  - Lặp lại với một keyfile `00–03` đã sửa tay: file đó giữ nguyên, có log `adopt: kept user file`.
+  - Lặp lại với một keyfile `00–03` đã sửa tay: file đó giữ nguyên, có log `adopt: kept user file`. Với `02-caramos-screenshot-keys` sửa lệnh của `custom0`: ở tài khoản mới, Super+Shift+S chạy lệnh đã sửa, hai phím kia vẫn như của CaramOS (22/12/2026).
 - **TC-DEF-04** (P0 · VM · GĐ4b) Không chạy `dconf update` trong phiên đang mở.
   - Bước: chạy bàn giao tay từ Update Center lúc đang đăng nhập Cinnamon (bàn giao tự động không bao giờ chạy trong phiên, HO-24).
   - Mong đợi: Cinnamon không crash (journal không có lỗi của cinnamon), `dconf update` chỉ chạy ở lần khởi động sau.
@@ -508,11 +508,12 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
 - **TC-CIN-03** (P0 · VM · GĐ2) Cinnamon cập nhật.
   - Bước: cài một bản `cinnamon` mới hơn (dựng lại từ nguồn với số phiên bản tăng).
   - Mong đợi: trigger áp lại bản vá, Cinnamon khởi động bình thường, CIN-02 vẫn qua.
+  - Trong lúc apt đang cập nhật, các file đã vá vẫn là của bản cũ cho tới khi trigger chạy ở cuối. Trong cùng loạt 6.6 thì không sao, vì 8 file này không đổi. Khi CaramOS chuyển sang một loạt Cinnamon mới, thêm một lần thử: tắt máy ảo (`virsh destroy`) giữa lúc cập nhật, rồi khởi động lại và chạy `dpkg --configure -a`; Cinnamon phải lên được (22/12/2026).
 - **TC-CIN-04** (P0 · VM · GĐ2) Bản vá không khớp trên máy thật.
   - Bước: cài một `cinnamon` có file đã đổi làm bản vá không khớp.
   - Mong đợi: Cinnamon chạy với file gốc (không màn hình đen), journal có log bỏ qua bản vá.
 - **TC-CIN-05** (P1 · VM · GĐ2) Applet của CaramOS (Cinnamenu, các applet Task17).
-  - Mong đợi: chạy đúng, không phụ thuộc mạng lúc cài. Gói không ghi đè file nào trong thư mục applet của Mint; thứ duy nhất nó thêm vào đó là `settings-override.json` của danh sách cửa sổ và của applet âm thanh (22/12/2026). Tài khoản mới dùng tiếng Việt thấy "Tất cả ứng dụng" trong menu Start dù thư mục của tài khoản không có `~/.local/share/locale`.
+  - Mong đợi: chạy đúng, không phụ thuộc mạng lúc cài. Gói không ghi đè file nào trong thư mục applet của Mint; thứ duy nhất nó thêm vào đó là `settings-override.json` của danh sách cửa sổ và của applet âm thanh (22/12/2026). Tài khoản mới dùng tiếng Việt thấy "Tất cả ứng dụng" trong menu Start dù thư mục của tài khoản không có `~/.local/share/locale`; cửa sổ "Tìm tập tin..." của menu Start và các cửa sổ của applet Thời tiết cũng là tiếng Việt. Ở GĐ4b, trên máy cài từ ISO 1.3.4 trở đi: file cài đặt menu Start của tài khoản cũ giữ nguyên từng byte, kể cả khi người dùng đã tắt icon nhóm (cỡ 0).
 
 ### 5.6 RUN – Bộ chạy theo người dùng
 

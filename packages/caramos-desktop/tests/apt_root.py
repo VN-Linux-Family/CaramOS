@@ -11,7 +11,7 @@ not notice dpkg's journal: the tests assert that the code finished it.
 Packages makes the packages: the six real .deb files of caramos-desktop ($CARAMOS_DESKTOP_DEBS) and the caramos-ota of
 $CARAMOS_OTA_DEB, taken apart and packed again as releases 1, 2 and 3 (Version and every `(= version)` changed;
 caramos-ota without its maintainer scripts, which take no path through $DPKG_ROOT, without its source of the real PPA,
-and with the list of its release).
+and with the list of its release; caramos-settings-common without its source of Lotus).
 A package whose preinst can kill dpkg is a copy that fakepkg.failpoints made: QA_FAIL_AT=kill in apt-get's environment
 kills dpkg at the end of the preinst of the one such package in the transaction, like a power cut. What they need from
 Ubuntu or Mint is empty packages, among them caramos-ota's pkexec, tied to its library by (= version) as Ubuntu does.
@@ -22,9 +22,10 @@ Engine runs caramos-ota's own code (this branch's, not the one in the root) in t
 the root, and Engine.check runs `caramos-ota --check` (cli.main) as the timer does, the restart after the self-update
 included.
 
-Nothing reaches the network or the host's apt and dpkg. The real caramos-ota ships the source of the real PPA; the one
-packed here does not. Should another source come in, apt's requests to any host but 127.0.0.1 go to a proxy where
-nothing answers, `apt-get update` fails here on any source that fails, and assert_only_its_sources names it.
+Nothing reaches the network or the host's apt and dpkg. The real caramos-ota ships the source of the real PPA, the
+real caramos-settings-common that of Lotus; the ones packed here do not. Should another source come in, apt's requests
+to any host but 127.0.0.1 go to a proxy where nothing answers, `apt-get update` fails here on any source that fails, and
+assert_only_its_sources names it.
 """
 
 from __future__ import annotations
@@ -77,8 +78,9 @@ BUSINESS = "caramos-business"
 # caramos-ota's dependency that Ubuntu ties to its library with (= version), and updates often.
 PKEXEC, POLKIT = "pkexec", "libpolkit-agent-1-0"
 UBUNTU_VERSION = "99"
-# The file of caramos-ota that names the real PPA (its debian/install).
-PPA_SOURCE = "etc/apt/sources.list.d/caramos-ppa.sources"
+# The files that name a repository on the network: the real PPA (caramos-ota's debian/install), and Lotus's.
+NETWORK_SOURCES = {OTA: "etc/apt/sources.list.d/caramos-ppa.sources",
+                   "caramos-settings-common": "etc/apt/sources.list.d/fcitx5-lotus.list"}
 # A proxy that refuses every connection (the discard port), for everything that is not on 127.0.0.1.
 NOWHERE = "http://127.0.0.1:9/"
 LINUX_MINT_INFO = 'RELEASE=22.3\nCODENAME=zena\nEDITION="Cinnamon"\nDESCRIPTION="Linux Mint 22.3 Zena"\n'
@@ -138,15 +140,16 @@ class Packages:
         if needs:
             text = re.sub(r"^(Depends: .*)$", rf"\1, {needs}", text, count=1, flags=re.MULTILINE)
         control.write_text(text, encoding="utf-8")
+        if name in NETWORK_SOURCES:
+            # Both raise when the package names its repository in another way: then this has to follow.
+            (tree / NETWORK_SOURCES[name]).unlink()
+            conffiles = tree / "DEBIAN/conffiles"
+            lines = conffiles.read_text(encoding="utf-8").splitlines()
+            lines.remove(f"/{NETWORK_SOURCES[name]}")
+            conffiles.write_text("".join(f"{line}\n" for line in lines), encoding="utf-8")
         if name == OTA:
             for script in ("preinst", "postinst", "prerm", "postrm", "triggers"):
                 (tree / "DEBIAN" / script).unlink(missing_ok=True)
-            # Both raise when caramos-ota names the PPA in another way: then this has to follow.
-            (tree / PPA_SOURCE).unlink()
-            conffiles = tree / "DEBIAN/conffiles"
-            lines = conffiles.read_text(encoding="utf-8").splitlines()
-            lines.remove(f"/{PPA_SOURCE}")
-            conffiles.write_text("".join(f"{line}\n" for line in lines), encoding="utf-8")
             listing = tree / "usr/lib/python3/dist-packages/caramos_ota/ppa_packages.json"
             listing.write_text(self.ppa_list(release), encoding="utf-8")
             self._sums(tree)

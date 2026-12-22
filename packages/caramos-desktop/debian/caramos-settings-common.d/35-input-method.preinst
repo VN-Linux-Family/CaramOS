@@ -1,0 +1,71 @@
+# The input method (plan-phase-2c Task 9): the files under /etc that a person deleted on a 1.x machine. For dpkg they
+# are new at the first install, so it would put them there again. Which ones must not come back is written down here,
+# and 35-input-method.postinst deletes them again; dpkg takes that for a person's wish, at every later version too.
+#
+# - The two login entries, the session's environment and what a new account starts with stay deleted. Somebody who uses
+#   UniKey, Bamboo or IBus deleted them for that, and with them Fcitx would be back in the session. The three files of
+#   1.x outside of packages tell such a machine from a new one: every 1.x machine got them together with these.
+# - So does the Lotus login entry whose program somebody deleted or closed (chmod -x), because it stops ibus at every
+#   login: no session starts such an entry, and the package's has a program again.
+# - The Lotus source comes back, because the metapackages need fcitx5-lotus, but not where the computer already has
+#   another source of Lotus: two of them with two keys stop every update of the package lists ("Conflicting values set
+#   for option Signed-By").
+# - The key and the look of Fcitx's menu come back: alone they switch nothing on.
+#
+# After a kill the same runs once more: an old file can then be at <path>.caramos-adopt only, and is not deleted.
+case "$1" in
+    install | upgrade)
+        source=etc/apt/sources.list.d/fcitx5-lotus.list
+        check=
+        for old in usr/local/bin/caramos-fcitx5-lotus-enable usr/local/sbin/caramos-fcitx5-lotus-system-enable \
+            etc/systemd/system/caramos-fcitx5-lotus-system-enable.service; do
+            if [ -e "$DPKG_ROOT/$old" ] || [ -L "$DPKG_ROOT/$old" ]; then
+                check="etc/profile.d/caramos-fcitx5.sh etc/skel/.xinputrc
+                    etc/skel/.config/environment.d/90-fcitx5-lotus.conf etc/skel/.config/fcitx5/conf/lotus.conf
+                    etc/skel/.config/fcitx5/config etc/skel/.config/fcitx5/profile
+                    etc/xdg/autostart/caramos-fcitx5-lotus-enable.desktop etc/xdg/autostart/org.fcitx.Fcitx5.desktop"
+            fi
+        done
+        for file in "$DPKG_ROOT/etc/apt/sources.list" "$DPKG_ROOT/etc/apt/sources.list.d"/*.list \
+            "$DPKG_ROOT/etc/apt/sources.list.d"/*.sources; do
+            if [ -f "$file" ] && [ "$file" != "$DPKG_ROOT/$source" ] &&
+                grep -q '^[^#]*fcitx5-lotus\.pages\.dev' -- "$file"; then
+                check="$check $source"
+                break
+            fi
+        done
+
+        dead=
+        entry=etc/xdg/autostart/caramos-fcitx5-lotus-enable.desktop
+        program=usr/local/bin/caramos-fcitx5-lotus-enable
+        if grep -qsxF -e "Exec=/$program" -- "$DPKG_ROOT/$entry.caramos-adopt" && [ ! -x "$DPKG_ROOT/$program" ]; then
+            dead=$entry
+        fi
+
+        list=$DPKG_ROOT/var/lib/caramos/input-method-deleted
+        for path in $check $dead; do
+            file=$DPKG_ROOT/$path
+            if [ "$path" != "$dead" ]; then
+                if [ -e "$file" ] || [ -L "$file" ] || [ -e "$file.caramos-adopt" ]; then
+                    continue
+                fi
+            fi
+            if grep -qsxF -e "$path" -- "$list"; then
+                continue
+            fi
+            # Once the package was configured, dpkg knows by itself what a person deleted.
+            recorded=$(caramos_recorded_md5 caramos-settings-common "/$path")
+            if [ -n "$recorded" ]; then
+                continue
+            fi
+            # From inside the root: mkdir -p tries every folder of a path that it is given.
+            (cd -- "$DPKG_ROOT/" && mkdir -p -- ./var/lib/caramos)
+            rm -f -- "$list.caramos-new" # after a kill; never written through
+            if [ -e "$list" ]; then
+                cp -- "$list" "$list.caramos-new"
+            fi
+            printf '%s\n' "$path" >> "$list.caramos-new"
+            caramos_settle "$list.caramos-new" "$list"
+        done
+        ;;
+esac

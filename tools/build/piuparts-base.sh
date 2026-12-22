@@ -3,16 +3,16 @@
 # tools/build/README.md):
 #   tools/build/piuparts-base.sh OUT.tgz [EDITION]
 # A noble chroot (debootstrap, main and universe of archive.ubuntu.com) with what a Mint 22.3 machine reads on top of
-# Ubuntu: Mint's source with Mint's archive key (tools/qa/keys/linuxmint-archive.gpg), Lotus's source as hook 0150 writes
-# it, with the key from Lotus's site, and Mint's pins (official-package-repositories.pref, copied from the 1.5.4 ISO),
-# so Mint's `upstream` wins as on machines. Each source is its own file under /etc/apt/sources.list.d/: piuparts writes
-# /etc/apt/sources.list from its own --mirror and keeps those (review round 2 P27).
+# Ubuntu: Mint's source with Mint's archive key (tools/qa/keys/linuxmint-archive.gpg), Lotus's source and key as
+# caramos-settings-common ships them, and Mint's pins (official-package-repositories.pref, copied from the 1.5.4 ISO),
+# so Mint's `upstream` wins as on machines. Each source is its own file under /etc/apt/sources.list.d/: piuparts
+# writes /etc/apt/sources.list from its own --mirror and keeps those (review round 2 P27).
 # Without EDITION this is the plain base, where `apt-get -s install` resolves the whole dependency set. With EDITION
 # (cinnamon or xfce), mint-meta-<edition>, mint-info-<edition>, fcitx5 and fcitx5-lotus are installed in it too (review
 # round 1 P5), so piuparts installs and purges only the CaramOS packages and caramos-ota, and Mint's and Ubuntu's own
 # leftovers never show up as CaramOS failures. mint-info-<edition> by name: mint-meta-core depends on the virtual
 # mint-info, which every edition's package provides, and the CaramOS packages refuse a machine of another edition.
-# Runs as root (debootstrap, chroot, mount); needs debootstrap, curl and gpg. Exit 0, or 2 on a bad argument.
+# Runs as root (debootstrap, chroot, mount); needs debootstrap and gpg. Exit 0, or 2 on a bad argument.
 set -euo pipefail
 
 usage="usage: $0 OUT.tgz [cinnamon|xfce]"
@@ -37,9 +37,8 @@ mint_key="${repo}/tools/qa/keys/linuxmint-archive.gpg"
 mint_pref="${here}/official-package-repositories.pref"
 mirror=http://archive.ubuntu.com/ubuntu
 mint_line='deb [signed-by=/etc/apt/keyrings/linuxmint-archive.gpg] http://packages.linuxmint.com zena main upstream import backport'
-# Exactly as config/hooks/live/0150-fcitx5-lotus.hook.chroot writes it on noble.
-lotus_line='deb [arch=amd64 signed-by=/etc/apt/keyrings/fcitx5-lotus.gpg] https://fcitx5-lotus.pages.dev/apt/noble noble main'
-lotus_key_url=https://fcitx5-lotus.pages.dev/pubkey.gpg
+# What machines get, not what Lotus's site gives today: a day when Lotus signs with another key stops the base below.
+lotus="${repo}/packages/caramos-desktop/payload/caramos-settings-common/etc/apt"
 
 root="$(mktemp -d "${TMPDIR:-/tmp}/piuparts-base.XXXXXX")"
 mounted=()
@@ -70,11 +69,10 @@ in_root apt-get -q install -y --no-install-recommends ca-certificates
 
 mkdir -p "${root}/etc/apt/keyrings" "${root}/etc/apt/sources.list.d" "${root}/etc/apt/preferences.d"
 install -m 0644 "${mint_key}" "${root}/etc/apt/keyrings/linuxmint-archive.gpg"
-curl -fsSL "${lotus_key_url}" | gpg --dearmor > "${root}/etc/apt/keyrings/fcitx5-lotus.gpg"
-chmod 0644 "${root}/etc/apt/keyrings/fcitx5-lotus.gpg"
+install -m 0644 "${lotus}/keyrings/fcitx5-lotus.gpg" "${root}/etc/apt/keyrings/fcitx5-lotus.gpg"
 gpg --show-keys --with-colons "${root}/etc/apt/keyrings/fcitx5-lotus.gpg" | awk -F: '$1 == "fpr" { print "Lotus key: " $10; exit }'
 printf '%s\n' "${mint_line}" > "${root}/etc/apt/sources.list.d/linuxmint.list"
-printf '%s\n' "${lotus_line}" > "${root}/etc/apt/sources.list.d/fcitx5-lotus.list"
+install -m 0644 "${lotus}/sources.list.d/fcitx5-lotus.list" "${root}/etc/apt/sources.list.d/fcitx5-lotus.list"
 install -m 0644 "${mint_pref}" "${root}/etc/apt/preferences.d/official-package-repositories.pref"
 
 # Every source must work: a key or a source that fails stops the base here, not in piuparts.

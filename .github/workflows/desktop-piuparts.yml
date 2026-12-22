@@ -2,9 +2,10 @@ name: caramos-desktop piuparts
 
 # Installs and purges the caramos-desktop packages with piuparts (TC-MS-17) and resolves their whole dependency set with
 # `apt-get -s install` (TC-PKG-06), from a local repository of the packages this run builds: caramos-ota and the six
-# caramos-desktop .debs, stamped <base>~test0-0caramos1 the way pr-checks.yml builds them (design 4.8), never from a
-# PPA. Its own workflow, not a job of pr-checks.yml, so the few-minute PR checks stay as they are while every package
-# pull request still runs it (design 4.9 step 3). The paths below give the other pull requests no entry at all: a
+# caramos-desktop .debs, stamped <base>~test0-0caramos1 the way pr-checks.yml builds them (design 4.8), and
+# caramos-artwork, which caramos-branding depends on, with its own version (it is never stamped); never from a PPA.
+# Its own workflow, not a job of pr-checks.yml, so the few-minute PR checks stay as they are while every package pull
+# request still runs it (design 4.9 step 3). The paths below give the other pull requests no entry at all: a
 # skipped job would block the merge gate. tools/build/README.md describes the bases and the checks.
 on:
   pull_request:
@@ -12,6 +13,7 @@ on:
     paths:
       - 'packages/caramos-desktop/**'
       - 'packages/caramos-ota/**'
+      - 'packages/caramos-artwork/**'
       - 'tools/build/**'
       - '.github/workflows/desktop-piuparts.yml'
       # What the run reads besides: Mint's archive key (piuparts-base.sh) and the scripts the build steps call.
@@ -25,6 +27,7 @@ on:
     paths:
       - 'packages/caramos-desktop/**'
       - 'packages/caramos-ota/**'
+      - 'packages/caramos-artwork/**'
       - 'tools/build/**'
       - '.github/workflows/desktop-piuparts.yml'
       # What the run reads besides: Mint's archive key (piuparts-base.sh) and the scripts the build steps call.
@@ -45,15 +48,17 @@ jobs:
   piuparts:
     name: caramos-desktop dependencies and piuparts install/purge (Cinnamon, Xfce)
     runs-on: ubuntu-24.04
-    # In Docker on a workstation: about 14 minutes with the bases from the cache, 16 more to build them
-    # (tools/build/README.md, Times).
-    timeout-minutes: 75
+    # In Docker on a workstation: about 14 minutes with the bases from the cache, 16 more to build them, and up to 20
+    # more to build caramos-artwork when its .deb is not in the cache (tools/build/README.md, Times). The limit fits a
+    # run with neither cache.
+    timeout-minutes: 100
     steps:
       - name: Paths of the local repository and the bases
         # The runner context is not available in a job's env.
         run: |
           echo "REPO=${RUNNER_TEMP}/caramos-local" >> "${GITHUB_ENV}"
           echo "BASES=${RUNNER_TEMP}/piuparts-bases" >> "${GITHUB_ENV}"
+          echo "ARTWORK=${RUNNER_TEMP}/caramos-artwork" >> "${GITHUB_ENV}"
       - uses: actions/checkout@v7
         with:
           # Some caramos-ota tests read config/ and the App Center submodule, as in the ISO build.
@@ -88,10 +93,59 @@ jobs:
           test "$(ls "$d/out"/*.deb | wc -l)" = 6
           test "$(ls "$d/out"/*_"${version}"_all.deb | wc -l)" = 6
           echo "out=$d/out" >> "${GITHUB_OUTPUT}"
-      - name: Local repository of caramos-ota and the six caramos-desktop packages
+      - name: What goes into the caramos-artwork .deb
+        id: artwork-inputs
+        # debian/ (but content-history, which only the release tooling reads), files/, the tarballs of vendor/, the build
+        # script and .gitattributes (`git archive` obeys it), as git's tree of the commit under test lists them: the
+        # mode, the object id (for a link, its target) and the path of each file. hashFiles() would not do: it reads no
+        # modes and skips a link whose target is missing in the checkout, as the six Lotus tray links of files/ are
+        # (they point at fcitx5-lotus's icons). The
+        # .deb is built from `git archive` of the same commit, so the key changes with everything that goes into it, and
+        # with nothing else.
+        run: |
+          git ls-tree -r --full-tree HEAD -- .gitattributes packages/caramos-artwork .github/scripts/launchpad-like-build.sh |
+            grep -E $'\t''(\.gitattributes$|packages/caramos-artwork/(debian/|files/|vendor/[^/]+\.tar\.xz$)|\.github/scripts/launchpad-like-build\.sh$)' |
+            grep -vF $'\t''packages/caramos-artwork/debian/content-history' > "${RUNNER_TEMP}/artwork-inputs.txt"
+          wc -l < "${RUNNER_TEMP}/artwork-inputs.txt"
+          grep -qF $'\t''packages/caramos-artwork/debian/changelog' "${RUNNER_TEMP}/artwork-inputs.txt"
+          echo "key=caramos-artwork-deb-$(sha256sum < "${RUNNER_TEMP}/artwork-inputs.txt" | cut -d' ' -f1)" >> "${GITHUB_OUTPUT}"
+      - name: Restore the caramos-artwork .deb of these inputs
+        id: artwork
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ runner.temp }}/caramos-artwork
+          # No restore-keys: only a .deb of exactly these inputs may be used.
+          key: ${{ steps.artwork-inputs.outputs.key }}
+      - name: caramos-artwork .deb, built like Launchpad (5 to 20 minutes; artwork.yml runs lintian and its tests)
+        if: steps.artwork.outputs.cache-hit != 'true'
+        run: |
+          d=$(mktemp -d)
+          git archive HEAD packages/caramos-artwork | tar -x -C "$d"
+          .github/scripts/launchpad-like-build.sh "$d" caramos-artwork "${ARTWORK}"
+          cp "${RUNNER_TEMP}/artwork-inputs.txt" "${ARTWORK}/inputs.txt"
+          ls -l "${ARTWORK}"
+      - name: The caramos-artwork .deb is the one of this commit
+        # Also after a cache hit: the list it was built from is this commit's, and so is its version.
+        run: |
+          cmp "${RUNNER_TEMP}/artwork-inputs.txt" "${ARTWORK}/inputs.txt"
+          version=$(dpkg-parsechangelog -l packages/caramos-artwork/debian/changelog -S Version)
+          debs=("${ARTWORK}"/*.deb)
+          test "${#debs[@]}" = 1
+          test "${debs[0]}" = "${ARTWORK}/caramos-artwork_${version}_all.deb"
+          test "$(dpkg-deb -f "${debs[0]}" Package Version)" = "$(printf 'Package: caramos-artwork\nVersion: %s' "${version}")"
+          echo "caramos-artwork ${version}, cache hit: ${{ steps.artwork.outputs.cache-hit == 'true' }}"
+      - name: Save the caramos-artwork .deb
+        # The key names its inputs, so a saved .deb is never stale; a pull request that changes the package keeps its
+        # own until it merges, every other run reads the branch's.
+        if: steps.artwork.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: ${{ runner.temp }}/caramos-artwork
+          key: ${{ steps.artwork-inputs.outputs.key }}
+      - name: Local repository of caramos-ota, the six caramos-desktop packages and caramos-artwork
         run: |
           python3 -I tools/build/local_repo.py write "${REPO}" packages/caramos-ota/dist-testkit/caramos-ota_*.deb \
-            "${{ steps.desktop.outputs.out }}"/*.deb
+            "${{ steps.desktop.outputs.out }}"/*.deb "${ARTWORK}"/*.deb
           cat "${REPO}/Release"
           grep -E '^(Package|Version):' "${REPO}/Packages"
       - name: Week of the bases
@@ -142,9 +196,11 @@ jobs:
           key: ${{ steps.bases.outputs.cache-primary-key }}
       - name: Whole dependency set, in the plain base (TC-PKG-06)
         # apt-get -s install of each metapackage in the plain base (noble, Mint and Lotus sources, Mint's pins), with the
-        # local repository and its pin added: exit 0, caramos-ota of this run from the local repository, and no loop.
+        # local repository and its pin added: exit 0, caramos-ota and caramos-artwork of this run from the local
+        # repository, and no loop.
         run: |
           version=$(dpkg-deb -f packages/caramos-ota/dist-testkit/caramos-ota_*.deb Version)
+          artwork=$(dpkg-deb -f "${ARTWORK}"/caramos-artwork_*.deb Version)
           root="${RUNNER_TEMP}/plain-root"
           sudo mkdir "${root}"
           sudo tar -C "${root}" -xzf "${BASES}/plain.tgz"
@@ -168,6 +224,8 @@ jobs:
             echo "$(grep -c '^Inst ' <<<"${plan}") packages to install"
             grep -qF "Inst caramos-ota (${version} CaramOS-local:local [all])" <<<"${plan}" ||
               { echo "::error::caramos-desktop-${edition}: caramos-ota ${version} not from the local repository"; status=1; }
+            grep -qF "Inst caramos-artwork (${artwork} CaramOS-local:local [all])" <<<"${plan}" ||
+              { echo "::error::caramos-desktop-${edition}: caramos-artwork ${artwork} not from the local repository"; status=1; }
             # apt's own messages only: the Inst/Conf lines and the indented package lists hold names such as
             # libpulse-mainloop-glib0 and libblockdev-loop3.
             if grep -vE '^(Inst|Conf|Remv) |^  ' <<<"${plan}" | grep -iE 'loop|cycle'; then
@@ -202,6 +260,9 @@ jobs:
             # --ignore=/etc/caramos-release: caramos-ota's helper writes it (it is caramos-ota's file, not
             # caramos-settings-common's), and no package owns it; whether purging every CaramOS package should remove it
             # is TC-PKG-09 (phase 2e).
+            # --ignore= the two files of Lotus's apt source: the base has them before the test begins (piuparts-base.sh),
+            # and purging caramos-settings-common, which ships them from 1.7.0 on, takes them away (2c Task 9). Whether a
+            # purge should leave a machine without Lotus's updates is TC-PKG-09 too; Task 9 adds a check of its own.
             # --ignore=/var/log/caramos-ota/ and the files in it: caramos-ota's debian/postrm keeps its logs on purge on
             # purpose, for support; what purging every CaramOS package should leave is TC-PKG-09 too.
             # --warn-on-debsums-errors: the edition base already holds files Mint changed after dpkg installed them, so
@@ -218,6 +279,8 @@ jobs:
                 --no-upgrade-test \
                 --scriptsdir="${GITHUB_WORKSPACE}/tools/build/piuparts-scripts" \
                 --ignore=/etc/caramos-release \
+                --ignore=/etc/apt/sources.list.d/fcitx5-lotus.list \
+                --ignore=/etc/apt/keyrings/fcitx5-lotus.gpg \
                 --ignore=/var/log/caramos-ota/ \
                 --ignore-regex='/var/log/caramos-ota/.*' \
                 --warn-on-debsums-errors \

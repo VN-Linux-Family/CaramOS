@@ -1,0 +1,266 @@
+Files: tests/data/schemas-22.3.tar.xz
+Copyright: baobab: 2005-2006 Fabio Marzocca; 2006 Paolo Borelli; 2006, 2007, 2008 Igalia; 2003 Red Hat, Inc.; 2020
+           Stefano Facchini
+           blueman: 2008 Valmantas Paliksa; 2008 Tadas Dailyda; 2008-2020 blueman project
+           brasero-common: 2005-2009 Philippe Rouquier; 2008 Lin Ma; 2008 Joe Marcus Clarke; 2009 Joan Duran; 2005
+           William Jon McCann; 2003, 2007 Novell, Inc.; 1999-2004 Red Hat, Inc.; 2008 Luis Medinas; 2006 Paolo Borelli;
+           2001 George Lebl
+           bulky, fingwit, thingy: 2021 Linux Mint
+           captain: 2024 Linux Mint Project
+           celluloid: 2014-2015 gnome-mpv
+           cinnamon, cinnamon-common: 1989-1991 Free Software Foundation, Inc; 2011 Giovanni Campagna; 2008 Intel Corp;
+           2013-2014 Jonas Kümmerlin; 2009 Marcelo Jorge Vieira (metal); 2007-2011, 2008-2011 Red Hat, Inc; 1999-2001
+           Eazel, Inc; 2001 George Lebl; 2000 Helix Code, Inc; 2006-2008 OpenedHand Ltd; 2002 Sun Microsystems Inc;
+           1997-2000 The Free Software Foundation
+           cinnamon-control-center-data: 2004 Alan Cox; 2013 Aleksander Morgado; 2009, 2010-2012 Bastien Nocera;
+           2009-2012 Canonical Ltd; 2011-2012 Conor Curran; Croatian team; 2012 David Henningsson, Canonical Ltd; 2007
+           David Zeuthen; 2001 Eazel, Inc; 1999-2013 Free Software Foundation, Inc; 2011 Giovanni Campagna; 2003
+           Hasbullah Bin Pit; 2009-2013 Intel, Inc; 2006-2008 Lennart Poettering; 2003 Nikos Charonitakis; 2010-2012
+           Richard Hughes; 2003-2007 Sergey V Udaltsov; 2003-2007 Sergey V. Udaltsov; 2004-2005 Sharif FarsiWeb, Inc;
+           2008 Sjoerd Simons; 2012 Thomas Bechtold; 2012 Wacom; 2007-2008 William Jon McCann; 2000-2001 Ximian, Inc;
+           2002-2019 RedHat, Inc
+           cinnamon-desktop-data: 2004 Adam Weinberger and the GNOME Foundation; 2005 Canonical Ltd; 2010 Carlos Garcia
+           Campos; 2012 Colin Walters; Croatian team; 2000 Eazel, Inc.; 2004 Free Software Foundation; 2005-2011 Free
+           Software Foundation, Andhra Pradesh; 1991-2012 Free Software Foundation, Inc; 2010 Giovanni Campagna; 2009
+           GNOME i18n Project for Vietnamese; 2006 Gnome i18n Project for Latvian; 2010 HZ; 1999-2004 Jesús Bravo
+           Álvarez; 2003 Jitendra Shah; Listed translators; 2004-2005 Miloslav Trmac; 2008-2009 Novell, Inc.; 2002-2011
+           Red Hat, Inc.; 2004-2008 Rodney Dawes; 2007-2011 Rosetta Contributors and Canonical Ltd; 2006 The GNOME
+           Foundation; 2007-2010 The GNOME Project; 1998 Tom Tromey; 1995-1997 Ulrich Drepper; 2012 William Jon McCann;
+           2004-2007 Zuza Software Foundation; 2004 Zuza Software Foundation (Translate.org.za); 1999-2012
+           cinnamon-desktop; 1999-2010 the author(s) of cinnamon-desktop; 2003-2005 www.kyfieithu.co.uk, Dafydd
+           Harries, Gareth Bowker
+           cinnamon-session: 1998-2012 Free Software Foundation, Inc; 2000 Miguel de Icaza; 2006-2011 Novell, Inc;
+           2005-2012 Red Hat, Inc; 2009-2010 Vincent Untz
+           cinnamon-settings-daemon: 2004-2006 Adam Weinberger and the GNOME Foundation; 2007 Aleś Navicki; 2007 Anders
+           Carlsson; 2005 Andhra Pradesh; 2001-2012 Bastien Nocera; 2005-2012 Canonical Ltd, and Rosetta Contributors;
+           2008 Carlos Garnacho; 2009 Chris Coulson; Croatiann team; 2010 Damyan Ivanov; 2007 David Zeuthen; 1989-2009
+           Free Software Foundation, Inc; 2011 Iranian Free Software Users Group (IFSUG.org) translation team; 2008
+           Jens Granseuer; 2009 Joshua Cummings; 2006-2008, 2008 Lennart Poettering; 2006 Lukas Novotny; 2007 Matthias
+           Clasen; 2008 Michael J. Chudobiak; 2003-2006 Miloslav Trmac; 2006-2010 Novell, Inc; 2002-2005 Paolo Maggi;
+           2012-2013 Przemo Firszt; 2006 Ray Strode; 2006-2015 Red Hat, Inc; 2005-2011 Richard Hughes; 2011 Ritesh
+           Khadgaray; 2007 Rodrigo Moya; 2001 Roy-Magne Mo; 2003-2005 Sharif FarsiWeb, Inc; 2008 Sjoerd Simons; 2008
+           Soren Sandmann; 2004 Sun Microsystems, Inc; 2011-2012 Swecha Telugu Localisation Team; 2009 The Gnome
+           Foundation; 2007-2011 The Gnome Project; 1998 Tom Tromey; 2001 Udaltsoft; 2011 Vincent Untz; 2005-2008
+           William Jon McCann; 2000-2001 Ximian, Inc; 2004 Zuza Software Foundation (Translate.org.za); 1999-2012 the
+           author(s) of cinnamon-settings-daemon
+           colord: 2009-2013 Richard Hughes
+           compiz-gnome: 2010-2014 Canonical Ltd; 2007-2008 Quinn Storm; 2007-2008 Patrick Niklaus; 2007-2008
+           Christopher Williams; 2007-2008 Guillaume Seguin; 2007-2008 compiz-fusion.org; 2007-2008 Dennis Kasprzyk;
+           2007 Danny Baumann; 2007 Petr Vlašic; 2007 Karol Sikora; 2007 opencompositing.org; 2006 Robert Carr; 2006
+           Volker Krause; 1999-2000 Daniel M. Duley
+           drawing: 2018-2021 Romain F. T.
+           evolution-data-server-common: 1998-2005 The OpenLDAP Foundation.; 1999-2004 Ximian, Inc.; 1993-2004 Free
+           Software Foundation, Inc.; 1999-2008 Novell, Inc.; 2003 Gergõ Érdi; 2006 OpenedHand Ltd; 2008 Joergen
+           Scheibengruber; 2008 Matthias Braun; 2009, 2012-2013 Intel Corporation; 2010-2012 Philip Withnall; 2011
+           Novell, Inc. (www.novell.com); 2011-2019 Red Hat, Inc. (www.redhat.com); 2013 Collabora Ltd.
+           file-roller: 2001, 2003-2008 Free Software Foundation, Inc.
+           gcr: 2007-2011 Stefan-Walter; 2007-2011 Collabora Ltd.
+           gnome-calculator: 2008-2011 Robert Ancell; 1987-2008 Sun Microsystems, Inc.; 2004-2008 Sami Pietila
+           gnome-calendar: 2013-2020 Rosetta Contributors; 2013-2020 Canonical Ltd.; 2013-2020 Free Software
+           Foundation, Inc.; 2012-2015 Erick Pérez Castellanos; 2014 Igor Gnatenko; 2015 Red Hat, Inc.; 2016-2020
+           Georges Basile Stavracas Neto; 2016 Vamsi Krishna Gollapudi; 2017 Yash Singh; 2017 Florian Brosch; 2019
+           GNOME Foundation
+           gnome-disk-utility: 2007-2012 David Zeuthen
+           gnome-keyring: 2007-2011 Collabora Ltd; 1991-1999 Free Software Foundation, Inc; 2007 Nokia Corporation;
+           1995-1997 Peter Mattis, Spencer Kimball and Josh MacDonald; 2017-2018 Red Hat, Inc; 2014 Stef Walter;
+           2007-2011 Stefan Walter; 2011 Steve Grubb; 2010 Yaron Sheffer
+           gnome-power-manager: 2006-2011 Richard Hughes
+           gnome-screenshot: 2008-2012 Cosimo Cecchi; 2006 Emmanuele Bassi; 2001-2006 Jonathan Blandford
+           gnome-settings-daemon-common: 1998-2000 Kenneth Christiansen; 1998-2001 Pablo Saratxaga; 1998, 2001 Tim
+           Janik; 1999-2018 Free Software Foundation, Inc.; 2000-2005 Martin Willemoes Hansen; 2000 Dennis Smit; 2000
+           Keld Simonsen; 2001-2006 Ole Laursen; 2001 Almer S. Tigelaar; 2001 Carlos Perelló Marín; 2001 Héctor García
+           Álvarez; 2001, 2001-2006 Jonathan Blandford; 2001, 2002, 2004, 2008-2009, 2010, 2011, 2011, 2012-2013, 2014
+           Red Hat, Inc.; 2001 Udaltsoft; 2000-2001, 2001 Ximian, Inc.; 2002-2003 Pablo Gonzalo del Campo; 2002-2013
+           Reinout van Schouwen; 2002 Germán Poo Caamaño; 2002 Huib Kleinhout; 2002 Jan-Willem Harmanny; 2002 Lucas Di
+           Pentima; 2002 Ronald Hummelink; 2002 Sun Microsystems, Inc.; 2003-2006 Francisco Javier F. Serrador;
+           2003-2017 Prevod.org team; 2004-2008 Tino Meinen; 2005, 2006, 2008 Novell, Inc.; 2005 Данило Шеган (Danilo
+           Šegan); 2006-2011 Wouter Bolsterlee; 2006 Lasse Bang Mikkelsen; 2006 Слободан Д. Средојевић (Slobodan D.
+           Sredojević); 2007-2011 Jorge González; 2007-2018 Ask Hjorth Larsen; 2007 Claudio Saavedra; 2007 Matthias
+           Clasen; 2007 The GNOME Foundation; 2009 Johannes Berg; 2010-2015 Милош Поповић (Miloš Popović); 2010-2017
+           Hannie Dumoleyn; 2001, 2001, 2002, 2003, 2001-2003, 2009, 2010, 2011, 2012, 2014, 2017 Bastien Nocera; 2010
+           Rob van den Berg; 2011-2017 Мирослав Николић (Miroslav Nikolić); 2011-2018 Daniel Mustieles; 2011 flemming
+           christensen; 2011 Redmar; 2011 Sebi Kul; 2012 Kenneth Nielsen; 2013 Canonical Ltd.; 2013 Intel Corporation.;
+           2015-2016 Nathan Follens; 2016-2018 Justin van Steijn; 2016 scootergrisen; 2017 Endless Mobile, Inc.; Bas
+           Wagter; Birger Langkjer; 2000 Helix Code, Inc; 2002-2005, 2005 Paolo Maggi; 2003 Ross Burton; 2005-2011,
+           2017 Richard Hughes; 2005, 2006-2007, 2007, 2008 William Jon McCann; 2006-2007 Ivo van Doorn; 2006-2008,
+           2008 Lennart Poettering; 2006 Emmanuele Bassi; 2007 Anders Carlsson; 2007 Dmitry Torokhov; 2007 Rodrigo
+           Moya; 2008-2012 Cosimo Cecchi; 2008, 2013, 2014 Carlos Garnacho; 2008 Michael J. Chudobiak; 2008 Sjoerd
+           Simons; 2008 Soren Sandmann; 2011 Ritesh Khadgaray; 2011, 2012 Conor Curran; 2012 David Henningsson,
+           Canonical Ltd.; 2012, 2013 Przemo Firszt; 2013 Kalev Lember; 2015 Red Hat; 2017 Jan Alexander Steffens
+           (heftig); Hein-Jan Leliveld; Вељко М. Станојевић (Veljko M. Stanojević)
+           gnome-system-monitor: 2001-2004 Kevin Vandersloot; 2005-2007 Benoît Dejean; 2011 Chris Kühl; 2001-2018 Free
+           Software Foundation, Inc.; 2010 Krishnan Parthasarathi; 2011 Phil Bull; 2011, 2014 Michael Hill; Erik
+           Johnsson; Jorgen Scheibengruber; Paolo Borelli; those in its AUTHORS
+           gnome-system-tools: 2002-2003 Jean-Baptiste Lamy; those in its AUTHORS
+           gnome-terminal: 2001-2004 Havoc Pennington; 2002 Mathias Hasselmann; 2002, 2003, 2010 Red Hat, Inc.; 2002
+           Sun Microsystems; 2003-2004, 2007 Mariano Suárez-Alvarez; 2003 David Bordoley; 2005 Paolo Maggi; 2006
+           Guilherme de S. Pastore; 2010 Paolo Borelli; 2011 Ignacio Casal Quinteiro; 2003, 2004, 2007-2011 Christian
+           Persch
+           gsettings-desktop-schemas: 2010 Codethink Limited; 2010 Vincent Untz
+           gsettings-ubuntu-schemas: 2010-2013 Canonical Ltd; 2010 Codethink Limited; 2010 Vincent Untz
+           gucharmap: 2007-2008 Christian Persch; 2005-7 Behdad Esfahbod; 2003-2004 Noah Levitt; 2005 Jason Allen;
+           2002, 2004 Anders Carlsson; 2003 Sun Microsystems Inc.
+           gvfs-backends: 2002, 2003 CodeFactory AB; 2001, 2002, 2004, 2003, 2004, 2006-2007 Red Hat, Inc.; 2007 David
+           Zeuthen
+           hypnotix, webapp-manager: 2020 Linux Mint
+           ibus-data: 2008-2018 Peng Huang; 2007-2019 Red Hat, Inc.; 2010-2023 Takao Fujiwara
+           indicator-sound: 2010-2013 Canonical Ltd.
+           libgnomekbd-common: 2006 Sergey V. Udaltsov
+           libgoa-1.0-common: 2011 Red Hat, Inc.
+           libgtk-3-common: 1986, 1987, 1998 The Open Group; 1993 Robert Nation; 1997-2010 The GTK Team; 1991-1993,
+           1995, 1999-2010 Free Software Foundation, Inc.; 1995, 1996, 1997, 1998 Steffen Beyer; 1996-2007, 2009 Sun
+           Microsystems, Inc.; 1998 David Abilleira Freijeiro; 1998 Lars Hamann and Stefan Jeske; 1998 Cesar Miquel and
+           Shawn T. Amundson; 1995-2007 Peter Mattis, Spencer Kimball and Josh MacDonald; 1995-2007 Ryan Lortie; 1998,
+           2002 Owen Taylor; 1998 Elliot Lee; 1998 Shawn T. Amundson; 1998-2004 Tor Lillqvist; 1998-2001, 2005, 2006
+           Tim Janik; 1998-2020 Red Hat, Inc.; 1998 Stanislav Brabec; 1998 Jiří Pavlovský; 1999 Mark Crichton, Larry
+           Ewing; 1999 Michael Zucchi; 2000-2002 Keith Packard; 2000 SuSE Linux Ltd; 2001 CodeFactory AB; 2001 Havoc
+           Pennington; 2001 Stefan Ondrejicka; 2001 Archaeopteryx Software Inc.; 2001-2005 Hans Breuer; 2001, 2002,
+           2004 Anders Carlsson; 2001-2003, 2006, 2007, 2009, 2010 Kristian Rietveld; 2002 Sayed Jaffer Al-Mosawi; 2002
+           Naba Kumar; 2002 James Henstridge; 2003, 2004 Raymond Penners; 2003, 2004 Dom Lachowicz; 2003, 2004 Soeren
+           Sandmann; 2003, 2004, 2006, 2009 Matthias Clasen; 2003 Takuro Ashie; 2003-2004 Kazuki IWAMOTO; 2003 Apple
+           Computer, Inc.; 2003 Ricardo Fernandez Pascual; 2003 Alex Graveley; 2004 Paolo Borelli; 2004-2011 Nokia
+           Corporation; 2004-2006 Christian Hammond; 2004 Lorenzo Gil Sanchez; 2004 James M. Cape; 2004-2009 GNOME
+           Foundation; 2005 Paolo Maggi; 2005 Jamie McCracken; 2005 Ronald S. Bultje; 2005-2007 Vincent Untz; 2005,
+           2007-2009 Carlos Garnacho; 2005-2008 Imendio AB; 2005 Novell, Inc.; 2005-2007 Emmanuele Bassi; 2006
+           Alexander Larsson; 2006 John (J5) Palmieri; 2006-2008, 2010 Christian Persch; 2006, 2008 Jan Arne Petersen;
+           2006 Hong Jen Yee (PCMan); 2006-2007 Async Open Source; 2006-2010 Openismus GmbH; 2007 John Stowers, Neil
+           Jagdish Patel; 2007-2009 Cody Russell; 2008 Tristan Van Berkom; 2008 Tadej Borovšak; 2008 Jaap Haitsma; 2008
+           Richard Hughes; 2009 Bastien Nocera; 2009 Stefan Walter; 2009 Ghee Teo; 2010 Codethink Limited; 2010
+           Christian Dywan; 2010 Xandru Armesto; 2010 Damyan Ivanov; 2010 Sadia Afroz; 2010 Israt Jahan; 2018
+           Microsoft; 2021 Philip Zander; Federico Mena; Christian Kellner; David Zeuthen; Javier Jardón; 2012
+           Collabora Ltd.; 2012 Intel Corporation
+           libgtk-4-common: 1997-2022 The GTK Team; 2010 Christian Persch (the file chooser's schema); and the persons
+           that the package's copyright file names, most of them translators
+           libgweather-4-common: 2004 Gareth Owen; 2005 Papadimitriou Spiros; 2014 Javier Jardón; 2011-2015 Giovanni
+           Campagna
+           libmateweather-common: no holder named for the schema (upstream: the MATE developers)
+           libnma-common: 2008-2011, 2017-2021 Red Hat, Inc.; 2018 Lubomir Rintel
+           light-locker: no stanza for the schema; the code: 2004-2008 William Jon McCann; 2008-2011 Red Hat, Inc.;
+           2010 Saleem Abdulrasool; the manual pages: 2007 Sven Arvidsson; 2014 Peter de Ridder
+           mate-desktop-common, mate-panel: no holder named for the schemas (upstream: the MATE developers)
+           metacity-common: 1995-1997 Peter Mattis; 1995-1997 Spencer Kimball; 1995-1997 Josh MacDonald; 1998 Tim
+           Janik; 2001 Anders Carlsson; 2001 Matthias Clasen; 2001 Dominik Vogt; 2001-2002 Havoc Pennington; 2001-2010
+           Red Hat, Inc.; 2002 Tuomas Kuosmanen; 2002 Sun Microsystems; 2002 Gaute Lindkvist; 2002 Garrett LeSage;
+           2003-2004 Rob Adams; 2004-2006 Elijah Newren; 2007-2008 Iain Holmes; 2008-2009 Thomas Thurman; 2010 Milan
+           Bouchet-Valat; 2010 Florian Müllner; 2014-2023 Alberts Muktupāvels
+           mint-artwork: 2012-2018 Linux Mint
+           mintbackup, mintsystem: 2008-2014 Clement Lefebvre
+           mintinstall, mintmenu: 2007-2014 Clement Lefebvre
+           mintreport: 2017 Linux Mint
+           mintupdate: 2007-2015 Clement Lefebvre
+           mousetweaks: 2007-2008 Gerd Kohlberger; 2007-2008 Francesco Fumanti; 2003-2007 Lennart Poettering
+           muffin-common: 2002-2020 the mutter authors; 1991-2000 Silicon Graphics Inc; 1999-2005 Brian Paul; 1999-2000
+           Erik Walthinsen; 2001-2008 Havoc Pennington, Red Hat, Inc., and others; 2002 The Gnome Foundation; 2007 The
+           GNOME Project; 2002 Ross Burton; 2004-2006 Elijah Newren; 2001 Dominik Vogt, Matthias Clasen, and fvwm2
+           team; 2003-2004 Rob Adams; 2001-2003 Sun Microsystems Inc; 1986-1998 The Open Group; 1987 Digital Equipment
+           Corporation; 2001 Anders Carlsson; 2008 Thomas Thurman; 1995-2000 GTK+ Team; 1988 Wyse Technology, Inc.;
+           2008 Iain Holmes; 2000-2001 Eazel, Inc.; 2001 Ximian, Inc.; 2002 Gaute Lindkvist; 2002 James M. Cape; 2002
+           Garrett LeSage; 2002 Tuomas Kuosmanen; 2002 Jorn Baayen; 1997-2000 Dan Pascu and Alfredo Kojima; 1995-1997
+           Peter Mattis, Spencer Kimball and Josh MacDonald; 1998 Tim Janik; 1999-2020 Free Software Foundation, Inc.;
+           1995-1997 Ulrich Drepper; 1994 X Consortium; 2004-2008 Rodney Dawes; 2004 Scott James Remnant; 2002 Simos
+           Xenitellis; 2003-2006 Miloslav Trmac; 2008 GNOME i18n Project for Vietnamese; 2003-2006 Sharif FarsiWeb,
+           Inc.; 2003 Åsmund Skjæveland.; 2005-2011 Canonical Ltd. and Rosetta Contributors; 2004-2006 Adam Weinberger
+           and the GNOME Foundation; 2004 Kakilik Project; Croatiann team; 2006-2008 OpenedHand Ltd; 2007 William Jon
+           McCann; 2007-2017 Intel Corporation; 2008 Matthew Allum; 2008 Tungsten Graphics Inc; 2002 Kjartan Maraas;
+           2002 Keld simonsen; 2002 Ole Laursen; 2004-2005 Martin Willemoes Hansen; 2006 Lasse Bang Mikkelsen; 2008
+           Kenneth Nielsen; 2008-2010 Igalia, S.L.; 2008-2011 Kristian Høgsberg; 2010-2012 Inclusive Design Research
+           Centre, OCAD University; 2011 Joe Hansen; 2011-2014 Collabora Ltd; 2011 Robert Bosch Car Multimedia GmbH;
+           2007-2018 Ask Hjorth Larsen; 2001-2020 Red Hat Inc; 2016 Hyungwon Hwang; 2001-2008 Havoc Pennington; 2009
+           Sander Dijkhuis; 2005-2007 Olivier Fourdan; 2011 NVIDIA Corporation; 2012 Bastian Winkler; 2013 Keith
+           Packard; 2013-2015 Emmanuele Bassi; 2014 Endless Mobile; 2014 Jonas Ådahl; 2014 Rico Tzschichholz; 2018-2020
+           DisplayLink (UK) Ltd.; 2018-2019 Robert Mader; 2005-2018 Canonical Ltd.; 2018-2020 Simon McVittie
+           mugshot: 2013-2019 Sean Davis
+           nautilus-data: 1995-1997 Peter Mattis, Spencer Kimball and Josh MacDonald; 1997-2000, 2008 Free Software
+           Foundation, Inc.; 1999, 2000, 2001 Eazel, Inc.; 1999-2017 Red Hat, Inc.; 2001, 2002 Anders Carlsson; 2001
+           Maciej Stachowiak; 2002, 2004 James Willcox; 2002 Bent Spoon Software; 2002 Christophe Fergeau; 2002 Darin
+           Adler; 2002 Jan Arne Petersen; 2002 Sun Microsystems, Inc.; 2003, 2004, 2005 Christian Persch; 2003, 2004
+           Marco Pesenti Gritti; 2005 Jamie McCracken; 2005 Raffaele Sandrini; 2005 Roberto Majadas; 2005 Vincent Untz;
+           2006 Paolo Borelli; 2006 Zbigniew Chyla; 2007 Collabora Ltd.; 2007 Martin Wehner; 2007 Nokia Corporation;
+           2008-2010 Cosimo Cecchi; 2009 Alexander Larsson; 2010 Carlos Garcia Campos; 2011 Ignacio Casal Quinteiro;
+           2018 Ernestas Kulik; 2018 Canonical Ltd.
+           nemo-data: 2009 Alexander Larsson; 2007-2011 Amos Brocco; 2002 Anders Carlsson; 2002 Bent Spoon Software;
+           2003-2005 Christian Persch; 2002 Christophe Fergeau; 2008-2010, 2010 Cosimo Cecchi; 2002 Darin Adler;
+           1999-2000, 2000-2001 Eazel, Inc; 1999-2000 Free Software Foundation; 2008 Free Software Foundation, Inc;
+           1999-2000 Free Software Foundaton; 2004 James Willcox; 2001 Maciej Stachowiak; 2003-2004 Marco Pesenti
+           Gritti; 2007 Martin Wehner; 2005 Mr Jamie McCracken; 2007 Novell, Inc; 2006 Paolo Borelli; 1999-2000, 2004
+           Red Hat Inc; 2002 Sun Microsystems, Inc; 2005 Vincent Untz
+           network-manager-gnome: 2004-2015 Red Hat, Inc.; 2005-2008 Novell, Inc.; 2001, 2002 Free Software Foundation
+           onboard: 2011-2017 marmuta; 2012 Gerd Kohlberger
+           pix-data: 2001-2019 The Free Software Foundation, Inc.
+           rhythmbox-data: Jorn Baayen; Paolo Borelli; Kenneth Christiansen; David Dollar; Christophe Fergeau; Mark
+           Finlay; Marco Pesenti Gritti; Joshua Haberman; Mark Humphreys; James Kahn; Laurens Krol; James Livingston;
+           Xan Lopez; Ryan Lortie; Olivier Martin; Jonathan Matthew; William Jon McCann; Seth Nickell; Bastien Nocera;
+           Benjamin Otte; Jan Arne Petersen; Kristian Rietveld; Yann Rouillard; Christian Schaller; Charles Schmidt;
+           Dennis Smit; Bob Smith; Michael Terry; Colin Walters; James Willcox; Jeffrey Yasskin
+           seahorse: 2001, 2002 Jose Carlos Garcia Sogo; 2002, 2003 Jacob Perkins; 2004, 2006 Nate Nielsen, Adam
+           Schreiber; 2005-2011 Stef Walter
+           simple-scan: 2009-2018 Canonical Ltd; 2017-2023 the simple-scan authors
+           slick-greeter: 2011-2013 Canonical Ltd; 2017 Clement Lefebvre
+           sticky: 2022 Linux Mint
+           warpinator: 2020 Clement Lefebvre
+           xapps-common, xfce4-xapp-status-plugin: 2016 Linux Mint
+           xed-common: no holder named for the schemas (upstream: Linux Mint)
+           xreader: no holder named for the schema (upstream: Linux Mint)
+           xviewer: 2000-2008 The Free Software Foundation; 1999 Michael Zucchi; 1999-2004 Red Hat, Inc; 2005 Raphael
+           Slinckx; 1997 Thomas G. Lane; 2003-2004 Marco Pesenti Gritti; 2003-2005 Christian Persch; 2004-2006 Bastien
+           Nocera
+           xviewer-plugins: 2008 Johannes Marbach; 2009 The Free Software Foundation; 1998 James Henstridge; 2005 Adam
+           Hooper; 2005 Raphaël Slinckx; 2006 Steve Frécinaux; 2007 Diego Escalante Urrelo
+           yelp: 2003-2014 Shaun McCance
+License: GPL-2+ and GPL-3 and GPL-3+ and LGPL-2.0+ and LGPL-2.1+ and LGPL-3 and CC0-1.0
+Comment: The GSettings schemas and overrides of 77 packages of Linux Mint 22.3, unchanged, for the tests: no package of
+ CaramOS ships the archive. tests/data/schemas-22.3.tsv lists the packages with their versions and the licences of each.
+ The holders are those of each package's own /usr/share/doc/<package>/copyright on the two ISOs, for these files or for
+ the whole package ("Files: *"), without the mail addresses. The headers inside the schemas are still there.
+ .
+ The licences above are those of the schemas. The table gives all that a package's copyright file names, also for code
+ and pictures that are not in the archive. Where the two differ in name: the schema of drawing is under CC0-1.0; those
+ of libmateweather are under GPL-2+ or LGPL-2.1+, those of mate-desktop and mate-panel under GPL-2+ or LGPL-2+; sticky's
+ file says "GPL-2", but its text grants version 3 or any later one; that of xfce4-xapp-status-plugin says "LGPL-3+", and
+ its text version 3.
+
+License: LGPL-2.0+
+ This library is free software; you can redistribute it and/or modify it under
+ the terms of the GNU Library General Public License as published by the Free
+ Software Foundation; either version 2 of the License, or (at your option) any
+ later version.
+ .
+ This library is distributed in the hope that it will be useful, but WITHOUT ANY
+ WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+ PARTICULAR PURPOSE. See the GNU Library General Public License for more details.
+ .
+ On Debian systems, the complete text of the GNU Library General Public License
+ version 2 can be found in /usr/share/common-licenses/LGPL-2.
+
+License: LGPL-2.1+
+ This library is free software; you can redistribute it and/or modify it under
+ the terms of the GNU Lesser General Public License as published by the Free
+ Software Foundation; either version 2.1 of the License, or (at your option) any
+ later version.
+ .
+ This library is distributed in the hope that it will be useful, but WITHOUT ANY
+ WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+ PARTICULAR PURPOSE. See the GNU Lesser General Public License for more details.
+ .
+ On Debian systems, the complete text of the GNU Lesser General Public License
+ version 2.1 can be found in /usr/share/common-licenses/LGPL-2.1.
+
+License: LGPL-3
+ This library is free software; you can redistribute it and/or modify it under
+ the terms of the GNU Lesser General Public License as published by the Free
+ Software Foundation, version 3 of the License.
+ .
+ This library is distributed in the hope that it will be useful, but WITHOUT ANY
+ WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+ PARTICULAR PURPOSE. See the GNU Lesser General Public License for more details.
+ .
+ On Debian systems, the complete text of the GNU Lesser General Public License
+ version 3 can be found in /usr/share/common-licenses/LGPL-3.
+
+License: CC0-1.0
+ To the extent possible under law, the author has dedicated all copyright and
+ related and neighboring rights to this work to the public domain worldwide. This
+ work is distributed without any warranty.
+ .
+ On Debian systems, the complete text of the CC0 1.0 Universal licence can be
+ found in /usr/share/common-licenses/CC0-1.0.

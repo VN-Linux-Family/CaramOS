@@ -139,6 +139,7 @@ usr/share/cups/usb/caramos-canon-capt.usb-quirks usr/share/cups/usb/
 usr/lib/systemd/system/caramos-boot-success.service usr/lib/systemd/system/
 usr/lib/systemd/system/caramos-boot-success.timer usr/lib/systemd/system/
 usr/lib/systemd/system/grub-common.service.d/caramos-boot-success.conf usr/lib/systemd/system/grub-common.service.d/
+usr/lib/systemd/system/casper-md5check.service.d/caramos-live-only.conf usr/lib/systemd/system/casper-md5check.service.d/
 usr/share/caramos-ota/boot-success usr/share/caramos-ota/
 usr/bin/caramos-daily-wallpaper usr/bin/
 usr/lib/python3/dist-packages/caramos_daily_wallpaper usr/lib/python3/dist-packages/

@@ -16,6 +16,7 @@ COVER = ROOT / "usr/lib/caramos-ota/boot-cover"
 START = ROOT / "usr/lib/caramos-ota/boot-cover-start"
 FRAMES = ROOT / "usr/share/caramos-ota/boot-cover.z"
 CONF = ROOT / "usr/share/lightdm/lightdm.conf.d/60-caramos-boot-cover.conf"
+LIVE_ONLY = ROOT / "usr/lib/systemd/system/casper-md5check.service.d/caramos-live-only.conf"
 
 
 def load():
@@ -102,8 +103,12 @@ class StartTests(unittest.TestCase):
 class PackageTests(unittest.TestCase):
     def test_the_package_has_every_file(self):
         install = (ROOT / "debian/install").read_text(encoding="utf-8")
-        for path in (COVER, START, FRAMES, CONF):
+        for path in (COVER, START, FRAMES, CONF, LIVE_ONLY):
             self.assertIn(f"{path.relative_to(ROOT)} ", install)
+
+    def test_the_check_of_the_live_usb_stays_off_an_installed_system(self):
+        # It failed there at every start, and systemd wrote a red FAILED line between the logo and the desktop.
+        self.assertIn("\n[Unit]\nConditionPathExists=/cdrom/md5sum.txt\n", LIVE_ONLY.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

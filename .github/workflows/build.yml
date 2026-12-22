@@ -86,15 +86,20 @@ jobs:
         if: matrix.edition == 'xfce'
         run: make -C packages/xfce4-caramos-plugin deb
 
+      # This branch only: the reference ISOs of phase 2e (plan-phase-2e.md, Task 7) are compared with a release, so they
+      # are compressed like one. Nothing here is released: every upload below still needs a v* tag.
       - name: Build CaramOS ISO
+        run: sudo -E ./build.sh --release
+
+      - name: Mint's ISO is the one we know
         run: |
-          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
-            echo "Building release from tag ${GITHUB_REF_NAME}"
-            sudo -E ./build.sh --release
-          else
-            echo "Building dev ISO"
-            sudo -E ./build.sh
-          fi
+          case "${MINT_EDITION}" in
+            cinnamon) sum=a081ab202cfda17f6924128dbd2de8b63518ac0531bcfe3f1a1b88097c459bd4 ;;
+            xfce)     sum=45a835b5dddaf40e84d776549e0b19b3fbd49673b6cc6434ebddbfcd217df776 ;;
+          esac
+          iso="$(find . -maxdepth 2 -name "linuxmint-22.3-${MINT_EDITION}-64bit.iso" | head -n 1)"
+          sha256sum "${iso}"
+          echo "${sum}  ${iso}" | sha256sum -c -
 
       - name: Generate checksums
         run: sha256sum CaramOS-*.iso > "${CHECKSUMS}"

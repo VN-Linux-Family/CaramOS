@@ -10,6 +10,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 import urllib.error
@@ -353,6 +354,42 @@ class BrokenDownloadTest(unittest.TestCase):
             urlopen.side_effect = [http.client.IncompleteRead(b"Rel", 4), response]
             self.assertEqual(cinnamon_patch_check._fetch(f"{DIST_URL}/Release"), b"Release")
         self.assertEqual(urlopen.call_count, 2)
+
+
+class CrashTest(unittest.TestCase):
+    """Run as the daily workflow runs it, anything unexpected exits 2 (a red run, no issue), never 1 (an issue)."""
+
+    def run_copy(self, mint_archive_text: str, pythonpath: str) -> subprocess.CompletedProcess[str]:
+        """Run a copy of cinnamon_patch_check.py next to mint_archive_text, with that PYTHONPATH."""
+
+        temp = Path(tempfile.mkdtemp(prefix="cinnamon-patch-check-crash-"))
+        self.addCleanup(shutil.rmtree, temp, True)
+        (temp / "cinnamon_patch_check.py").write_bytes(Path(cinnamon_patch_check.__file__).read_bytes())
+        (temp / "mint_archive.py").write_text(mint_archive_text, encoding="utf-8")
+        env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "PYTHONDONTWRITEBYTECODE": "1", "PYTHONPATH": pythonpath}
+        command = [sys.executable, str(temp / "cinnamon_patch_check.py")]
+        return subprocess.run(command, capture_output=True, text=True, check=False, env=env)
+
+    def test_crash_in_main_exits_2(self) -> None:
+        real = Path(cinnamon_patch_check.mint_archive.__file__).read_text(encoding="utf-8")
+        crashing = real + "\n\ndef fetch(url, user_agent):\n    raise RuntimeError('a bug in fetch')\n"
+        result = self.run_copy(crashing, str(Path(cinnamon_patches.__file__).resolve().parents[1]))
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("RuntimeError: a bug in fetch", result.stderr)
+
+    def test_crash_at_import_exits_2(self) -> None:
+        # A caramos_ota_update whose cinnamon_patches fails to import, as a refactor in 2d could make it.
+        stub = Path(tempfile.mkdtemp(prefix="cinnamon-patch-check-stub-"))
+        self.addCleanup(shutil.rmtree, stub, True)
+        (stub / "caramos_ota_update").mkdir()
+        (stub / "caramos_ota_update/__init__.py").write_text("", encoding="utf-8")
+        (stub / "caramos_ota_update/cinnamon_patches.py").write_text(
+            "raise RuntimeError('a bug in cinnamon_patches')\n", encoding="utf-8"
+        )
+        real = Path(cinnamon_patch_check.mint_archive.__file__).read_text(encoding="utf-8")
+        result = self.run_copy(real, str(stub))
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("RuntimeError: a bug in cinnamon_patches", result.stderr)
 
 
 if __name__ == "__main__":

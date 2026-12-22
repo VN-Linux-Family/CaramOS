@@ -378,9 +378,9 @@ def update_installed_own_apps(install: Callable[..., bool] = install_packages,
         if not upgrades:
             return []
 
-        from .rollout import decide
+        from .rollout import PACKAGES, decide
 
-        decision = decide(release, asker="packages")
+        decision = decide(release, asker=PACKAGES)
         if not decision.go:
             log_info(f"CaramOS packages wait: {decision.reason} ({decision.why})")
             return []

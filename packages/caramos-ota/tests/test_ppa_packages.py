@@ -7,18 +7,19 @@ name. Every apt call is injected; what `apt-get -s` prints is real output (data/
 from __future__ import annotations
 
 import inspect
+import os
 import re
 import subprocess
 import sys
 import tempfile
-import types
 import unittest
-from importlib.util import find_spec
 from pathlib import Path
 from unittest import mock
 
-from caramos_ota import apt, own_apps, release_packages
+from caramos_ota import apt, own_apps, release_packages, rollout
 from caramos_ota.own_apps import Simulation, Upgrade
+from caramos_ota.rollout import Decision
+from fake_landing import FakeLanding
 
 MAIN_LIST = "ppa.launchpadcontent.net_vietnamlinuxfamily_caram-os_ubuntu_dists_noble_main_binary-amd64_Packages"
 TEST_LIST = ("ppa.launchpadcontent.net_vietnamlinuxfamily_caram-os-test_ubuntu_dists_noble_main_binary-amd64_"
@@ -85,28 +86,18 @@ def simulation_of(case: str) -> tuple[int, str, str]:
     return int(found.group(3)), found.group(1), found.group(2)
 
 
-def rollout_module(decide: object) -> types.ModuleType:
-    module = types.ModuleType("caramos_ota.rollout")
-    module.decide = decide  # type: ignore[attr-defined]
-    return module
-
-
-GO = types.SimpleNamespace(go=True, reason="", why="")
-
-
 class Machine:
-    """One run of update_installed_own_apps with every command and the gate faked, and what it called, in order.
+    """One run of update_installed_own_apps with every command and the gate's decision faked; what it called, in order.
 
     Without other instructions: the gate says go, the release lists every offered version, the simulation brings what
     it is asked for, and apt-get installs it."""
 
     def __init__(self, upgrades: dict[str, str], *, packages: release_packages.ReleasePackages | None = None,
-                 decision: object = GO, simulate: object = None, install: object = None,
+                 decision: Decision = Decision(True), simulate: object = None, install: object = None,
                  auto: set[str] = frozenset(), ppa: dict[str, str] | None = None) -> None:
         self.upgrades = [Upgrade(name, "0.0.1", offered) for name, offered in upgrades.items()]
         self.load = lambda: release(upgrades) if packages is None else packages
-        self.decide = mock.Mock(return_value=decision)
-        self.rollout: types.ModuleType | None = rollout_module(self.decide)
+        self.decide = mock.create_autospec(rollout.decide, return_value=decision)
         self.pulled_in = simulate or (lambda names: ({}, set()))
         self.installs = install or (lambda names: True)
         self.auto_marks = set(auto)
@@ -141,7 +132,7 @@ class Machine:
                    "auto": self.auto, "mark_auto": self.mark_auto, "simulate": self.simulate,
                    "ppa": lambda names: {name: self.ppa[name] for name in names if name in self.ppa},
                    "engine": lambda: ENGINE, **replaced}
-        with mock.patch.dict(sys.modules, {"caramos_ota.rollout": self.rollout}), \
+        with mock.patch.object(rollout, "decide", self.decide), \
                 mock.patch.object(release_packages, "load", self.load), \
                 mock.patch.object(own_apps, "version_gt", newer), \
                 mock.patch.object(own_apps, "log_info", side_effect=lambda text: self.logged.append(("info", text))), \
@@ -558,20 +549,19 @@ class UpdateTests(unittest.TestCase):
     def test_the_gate_holds_the_packages(self) -> None:
         for reason in ("rollout", "rollout-unreachable"):
             with self.subTest(reason=reason):
-                machine = Machine({"caramos-business": "0.4.3"}, decision=types.SimpleNamespace(
-                    go=False, reason=reason, why="the release goes to 5% of the computers"))
+                machine = Machine({"caramos-business": "0.4.3"},
+                                  decision=Decision(False, reason, "the release goes to 5% of the computers"))
                 self.assertEqual([], machine.update())
                 self.assertEqual([], machine.calls)
                 self.assertEqual([("info", f"CaramOS packages wait: {reason} (the release goes to 5% of the "
                                            "computers)")], machine.logged)
 
     def test_a_broken_gate_holds_the_packages(self) -> None:
-        raising = Machine({"caramos-business": "0.4.3"})
-        raising.decide.side_effect = RuntimeError("the gate broke")
-        missing = Machine({"caramos-business": "0.4.3"})
-        missing.rollout = None  # import raises ImportError
-        for machine, words in ((raising, "the gate broke"), (missing, "caramos_ota.rollout")):
-            with self.subTest(words=words):
+        for name, module, words in (("it raises", rollout, "the gate broke"),
+                                    ("it cannot be imported", None, "caramos_ota.rollout")):
+            with self.subTest(name), mock.patch.dict(sys.modules, {"caramos_ota.rollout": module}):
+                machine = Machine({"caramos-business": "0.4.3"})
+                machine.decide.side_effect = RuntimeError("the gate broke")
                 self.assertEqual([], machine.update())
                 self.assertEqual([], machine.calls)
                 self.assertEqual(1, len(machine.logged))
@@ -585,13 +575,6 @@ class UpdateTests(unittest.TestCase):
         with mock.patch.object(own_apps, "installed_version", return_value="1.7.0~test5-0caramos1") as installed:
             self.assertEqual("1.7.0~test5-0caramos1", own_apps.installed_engine())
         installed.assert_called_once_with("caramos-ota")
-
-    @unittest.skipUnless(find_spec("caramos_ota.rollout"), "rollout.py comes with the gate")
-    def test_the_gate_takes_this_question(self) -> None:
-        from caramos_ota import rollout
-        inspect.signature(rollout.decide).bind(ENGINE, asker="packages")
-        self.assertEqual("packages", rollout.PACKAGES)
-        self.assertLessEqual({"go", "reason", "why"}, set(rollout.Decision.__dataclass_fields__))
 
     def test_the_list_is_the_release_s_and_the_engine_s(self) -> None:
         packages = release({"opensc": "0.26"}, with_this_release=("caramos-branding",))
@@ -791,6 +774,96 @@ class UpdateTests(unittest.TestCase):
         with mock.patch.object(own_apps, "run_command", return_value=mock.Mock(returncode=1, stdout="")):
             with self.assertRaises(OSError):
                 own_apps.auto_installed(["fcitx5"])
+
+
+class RealGateTests(unittest.TestCase):
+    """The same run with the real gate (caramos_ota.rollout), which asks a made-up CaramOS site on 127.0.0.1."""
+
+    BUSINESS = {"caramos-business": "0.4.3"}
+
+    def setUp(self) -> None:
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.state = Path(folder.name) / "rollout.json"
+        self.landing = FakeLanding()
+        self.landing.__enter__()
+        self.addCleanup(self.landing.__exit__)
+        for patcher in (mock.patch.dict(os.environ, {rollout.URL_ENV: self.landing.rollout_url,
+                                                     rollout.BUCKET_ENV: "50"}),
+                        mock.patch.object(rollout, "STATE_FILE", self.state),
+                        mock.patch.object(rollout, "log_info"), mock.patch.object(rollout, "log_warn")):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def run_machine(self, upgrades: dict[str, str] = BUSINESS, engine: str = ENGINE) -> Machine:
+        machine = Machine(upgrades)
+        machine.decide = rollout.decide
+        self.updated = machine.update(engine=lambda: engine)
+        return machine
+
+    def waits(self, reason: str) -> str:
+        """Nothing was simulated or installed; the line of the log that says why."""
+
+        machine = self.run_machine()
+        self.assertEqual([], self.updated)
+        self.assertEqual([], machine.calls)
+        self.assertEqual(1, len(machine.logged), machine.logged)
+        line = machine.lines("info")[0]
+        self.assertRegex(line, rf"^CaramOS packages wait: {reason} \(.+\)$")
+        return line
+
+    def asked(self) -> list[str]:
+        return [request.path for request in self.landing.requests]
+
+    def test_go(self) -> None:
+        for percent in (51, 100):
+            with self.subTest(percent=percent):
+                self.landing.rows["1.7.0.1"] = percent
+                machine = self.run_machine()
+                self.assertEqual(["caramos-business"], self.updated)
+                self.assertEqual([("install", "caramos-business=0.4.3")], machine.ran("install"))
+        self.assertEqual(["/api/rollout?release=1.7.0.1"] * 2, self.asked(), "one question a run, about the release")
+
+    def test_a_test_build_asks_about_itself(self) -> None:
+        self.landing.rows["1.7.0~test5"] = 0
+        self.run_machine(engine="1.7.0~test5-0caramos1")
+        self.assertEqual([], self.updated)
+        self.assertEqual(["/api/rollout?release=1.7.0~test5"], self.asked())
+
+    def test_wait_until_its_turn_comes(self) -> None:
+        self.landing.rows["1.7.0.1"] = 5
+        self.assertIn("5%", self.waits("rollout"))
+        self.landing.rows["1.7.0.1"] = 0
+        self.waits("rollout")
+        self.landing.rows["1.7.0.1"] = 100
+        self.run_machine()
+        self.assertEqual(["caramos-business"], self.updated)
+
+    def test_a_site_that_does_not_answer(self) -> None:
+        self.landing.mode = "error"
+        self.waits("rollout-unreachable")
+
+    def test_an_error_of_the_gate(self) -> None:
+        # The self-update goes on such an error, the packages wait (TC-ROL-11); at 100% nothing on the computer counts.
+        def broken_file() -> object:
+            self.state.write_text("garbage", encoding="utf-8")
+            return mock.patch.dict(os.environ)
+
+        for name, broken in (("the state file", broken_file),
+                             ("the group", lambda: mock.patch.dict(os.environ, {rollout.BUCKET_ENV: "x"}))):
+            with self.subTest(name):
+                self.landing.rows["1.7.0.1"] = 60
+                with broken():
+                    self.waits("rollout-unreachable")
+                self.landing.rows["1.7.0.1"] = 100
+                with broken():
+                    self.run_machine()
+                self.assertEqual(["caramos-business"], self.updated)
+
+    def test_nothing_to_upgrade_asks_nobody(self) -> None:
+        self.run_machine({})
+        self.assertEqual([], self.asked())
+        self.assertFalse(self.state.exists())
 
 
 if __name__ == "__main__":

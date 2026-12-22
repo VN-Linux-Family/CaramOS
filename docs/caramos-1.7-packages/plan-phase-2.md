@@ -140,7 +140,7 @@ Nothing now. One user-visible item comes to the owner later, in the golden-diff 
 Decisions already made inside 2a (recorded in that plan):
 - the seeding helper seeds only when there is neither a ledger nor `/etc/caramos-release` (a 1.0.x machine has a release file and no ledger); it writes the ledger first and resumes a cut seed (design 4.1.2, wording updated in review round 1);
 - a seeded test system still runs migrations merged from `main` after its seed, until the runner honours "superseded by package" (design 4.5). That is needed in caramos-ota 1.7.0, i.e. phase 4a, although section 6 lists the marking under 4b: an open point for the 4a plan (phase-2-notes 12);
-- the runner is not the only reader of those seeded records: caramos-ota's Cinnamon trigger (`cinnamon_patches.restore`) treats them as applied too. 2d changes that when `caramos-settings-cinnamon` carries the patches (2d outline above); the 4a plan settles both readers together (phase-2-notes 12);
+- the runner is not the only reader of those seeded records: caramos-ota's Cinnamon trigger (`cinnamon_patches`) treats them as applied too. Design 4.4 now says on which machines it stops, and Task 11 of `plan-phase-4a-engine.md` does it, before 2d's patches;
 - branch stamping prepends a `~test` entry to the two changelogs and changes nothing else;
 - a bad signature on Mint's `Release` (detached `Release.gpg`; Mint publishes no `InRelease`) turns the daily patch check red without an issue, like a failed download;
 - piuparts runs as its own path-filtered workflow, on per-edition bases that already hold the Mint desktop;

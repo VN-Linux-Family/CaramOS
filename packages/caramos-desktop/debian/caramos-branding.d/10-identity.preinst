@@ -7,42 +7,22 @@
 # identity writer runs. A source that is missing, empty, a link that leads nowhere or unreadable is passed over with a
 # log line and never stops the script: installing the package is what repairs an /etc/issue.net that an administrator
 # deleted, or an /etc/caramos that somebody deleted.
-# A person's own /etc/issue or /etc/issue.net (neither base-files' text nor one CaramOS wrote) is copied as well, also
-# over an older own file: the postinst keeps it next to the path (10-identity.postinst).
+# A person's own /etc/issue or /etc/issue.net (caramos_login_text, lib/identity.sh) is copied as well, also over an
+# older own file: the postinst keeps it next to the path (10-identity.postinst).
 # Target paths are written without their first /, so that tests/dpkg_root_lint.py does not take them for paths of the
 # running system; every one goes through $DPKG_ROOT.
 case "$1" in
     install | upgrade)
-        # Whether FILE, on disk, is a text that CaramOS wrote: one line that starts with the name, at most blank lines
-        # after it (caramos-ota's writer at every release of 1.x, the overlay and the ISO hooks before it, the stand-in
-        # below).
-        identity_caramos_text() {
-            LC_ALL=C awk 'NR == 1 { ours = /^CaramOS( |$)/ } NR > 1 && /[^[:space:]]/ { ours = 0 } END { exit !ours }' \
-                "$1" 2> /dev/null
-        }
-        # Whether TARGET (of NAME) is a person's own login text: a regular file, neither as base-files shipped it nor a
-        # text of CaramOS. Without dpkg's record nobody knows, and it counts as a person's: a copy too many is no harm.
-        identity_persons() {
-            local file recorded md5
-            case "$1" in
-                issue | issue.net) ;;
-                *) return 1 ;;
-            esac
-            file=$DPKG_ROOT$2
-            if [ -L "$file" ] || [ ! -f "$file" ] || [ ! -s "$file" ] || identity_caramos_text "$file"; then
-                return 1
-            fi
-            recorded=$(caramos_recorded_md5 base-files "$2") || return 1
-            md5=$(caramos_md5 "$file") || return 1 # it cannot be read: nothing to keep
-            [ "$md5" != "$recorded" ]
-        }
         # identity_fill NAME TARGET STAND-IN, TARGET without its first /
         identity_fill() {
             local path own source file
             path=/$2
             own=$DPKG_ROOT/etc/caramos/identity/$1
-            if [ -f "$own" ] && [ ! -L "$own" ] && [ -s "$own" ] && ! identity_persons "$1" "$path"; then
-                return 0
+            if [ -f "$own" ] && [ ! -L "$own" ] && [ -s "$own" ]; then
+                case "$1" in
+                    issue | issue.net) caramos_login_text "$path" "$DPKG_ROOT$path" || return 0 ;;
+                    *) return 0 ;;
+                esac
             fi
             for source in "$path" "$path.distrib"; do
                 if [ "$source" != "$path" ] &&
@@ -51,9 +31,8 @@ case "$1" in
                 fi
                 file=$(caramos_real "$source") || return
                 rm -f -- "$own.caramos-new" || return
-                # Copies of a person's file are closed to others before the first byte; the mode comes before the
-                # rename.
-                if [ -f "$file" ] && [ -s "$file" ] && (umask 077 && cp -T -- "$file" "$own.caramos-new") 2> /dev/null &&
+                # Every program reads the own files, so each is 0644, before it gets its name.
+                if [ -f "$file" ] && [ -s "$file" ] && cp -T -- "$file" "$own.caramos-new" 2> /dev/null &&
                     [ -s "$own.caramos-new" ]; then
                     chmod 0644 "$own.caramos-new" || return
                     caramos_settle "$own.caramos-new" "$own" || return

@@ -127,11 +127,12 @@ jobs:
         # tests unpack it first, because caramos-settings-common's postinst runs its caramos-package-helper.
         # patch: the patches on files of other packages. dconf, gsettings, D-Bus and xfconf: what the per-user steps
         # read and write. systemd-zram-generator: test_system.py reads which zram settings count from its generator.
+        # apparmor: its parser reads the rule that caramos-branding ships.
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends build-essential debhelper dpkg-dev fakeroot strace \
             patch dconf-cli dconf-gsettings-backend libglib2.0-bin dbus xfconf libxfconf-0-3 \
-            systemd-zram-generator
+            systemd-zram-generator apparmor
           sudo apt-get build-dep -y -qq --no-install-recommends ./packages/caramos-ota/
       - name: Install and purge in a fake root, seed the ledger, DPKG_ROOT lint (make test)
         # As the runner user, without sudo: a write outside the fake root fails as well as showing up under strace.

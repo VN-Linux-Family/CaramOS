@@ -86,6 +86,8 @@ copies each file of `lib/` whose functions a script uses into it, because a prei
 | `caramos_real PATH` | Where the path is on disk, `$DPKG_ROOT` included, a link followed inside the root. |
 | `caramos_copy FROM TO`, `caramos_settle TEMPORARY FINAL` | A copy, or a file the fragment wrote, that survives a power cut whole. Paths on disk. |
 | `caramos_md5 FILE`, `caramos_sha256 FILE` | The checksum of a file on disk. |
+| `caramos_login_text PATH FILE` | Whether FILE, on disk, holds a person's own text for `/etc/issue` or `/etc/issue.net` (`lib/identity.sh`). |
+| `caramos_divert_old FILE` | A free name next to FILE, on disk, for a file set aside: `<file>.dpkg-old`, or the first free `<file>.<n>.dpkg-old`. |
 
 "On disk" means written with `$DPKG_ROOT`; every other path argument is a target path, without it. `$caramos_event` is
 dpkg's first argument, for a function: there `$1` is its own.
@@ -124,7 +126,8 @@ next start. No script runs it: a running Cinnamon crashes under it.
 ```sh
 make -C packages/caramos-desktop lp-build   # HEAD built like Launchpad (no network) + lintian, .deb files in dist/
 make -C packages/caramos-desktop build      # .deb files from this folder (dpkg-buildpackage -us -uc -b)
-make -C packages/caramos-desktop test       # .deb files into dist/, then the tests in tests/
+make -C packages/caramos-desktop test-debs  # .deb files into dist/, caramos-ota's into dist/ota/
+make -C packages/caramos-desktop test       # the same, then the tests in tests/
 make -C packages/caramos-desktop source     # source package for the PPA (dpkg-buildpackage -S -us -uc -d)
 make -C packages/caramos-desktop upload-test N=1  # HEAD as <v>~test1-0caramos1 to the main PPA (docs/release-process.md)
 make -C packages/caramos-desktop clean
@@ -195,7 +198,9 @@ the name waits.
 `lib/patches.sh` that changes a file, and let each of them fail, over installs, updates and removals: 18 and 9 such
 sweeps. `make test` runs seven and three of them. `CARAMOS_SWEEPS=all` runs them all, which takes more than half an hour
 of processor time; the workflow `diversion-sweeps.yml` does that when the libraries or their tests change, and fails
-when one is skipped.
+when one is skipped. `tests/test_identity.py` does the same with the built `caramos-branding` and `caramos-ota`: after
+every kill the files with the system's name are read. Three of its sweeps are in `make test`; the others need the
+packages first (`make test-debs`).
 
 The tests refuse to run as root (`sudo make test`): dpkg runs the maintainer scripts outside a chroot there, so a path
 without `$DPKG_ROOT` would change the real system. The scripts get a minimal environment (`PATH`, `LANG`, `LC_ALL`,

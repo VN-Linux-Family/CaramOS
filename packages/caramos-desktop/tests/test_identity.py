@@ -10,24 +10,32 @@ written outside them.
 
 The sweeps kill dpkg before every command that changes a file, in an install, an upgrade, a removal, a purge and an
 update of base-files, and make each of them fail at the points fakepkg knows; after every point the five paths, and
-/etc/os-release, read as files with content.
+/etc/os-release, read as files with content. `make test` runs the failing points and three sweeps, one of each kind:
+the first install, the removal of a version that was only unpacked, the update of base-files. CARAMOS_SWEEPS=all runs
+them for every call (.github/workflows/diversion-sweeps.yml).
 """
 
 from __future__ import annotations
 
+import fnmatch
 import hashlib
 import json
+import multiprocessing
 import os
 import re
 import shutil
+import stat
 import subprocess
 import tempfile
 import unittest
 from collections.abc import Callable
+from concurrent.futures import ProcessPoolExecutor
+from contextlib import nullcontext
 from pathlib import Path
+from unittest import mock
 
 from fakepkg import failpoints, make_deb
-from harness import KILLED, FakeRoot, debs, ota_deb, require_tools
+from harness import KILLED, PATH, FakeRoot, debs, ota_deb, require_tools
 
 BRANDING = "caramos-branding"
 COMMON = "caramos-settings-common"
@@ -49,6 +57,14 @@ EDITIONS = {
 # The release of the 1.x machines in these tests: not the one of the caramos-ota under test.
 OLD_VERSION = "1.5.4.11"
 LEDGER = "var/lib/caramos-ota/migrations.json"
+ALL_SWEEPS = os.environ.get("CARAMOS_SWEEPS") == "all"
+LIB = Path(__file__).resolve().parents[1] / "lib"
+PAYLOAD = Path(__file__).resolve().parents[1] / "payload/caramos-branding"
+TMPFILES = "usr/lib/tmpfiles.d/caramos-branding.conf"
+APPARMOR = "etc/apparmor.d/abstractions/base.d/caramos-branding"
+# Each script writes down what it syncs, in TMPDIR (inside the root).
+SYNCS = "caramos-qa-syncs"
+COUNT_SYNCS = f'''sync() {{ printf '%s\\n' "$*" >> "$TMPDIR/{SYNCS}"; command sync "$@"; }}\n'''
 
 # caramos-ota itself, run from the copy unpacked under the root given as the first argument (-I: neither the host's
 # PYTHONPATH nor the current folder; -B: no __pycache__ in the root).
@@ -95,8 +111,17 @@ def run_ota(base: Path, *args: str) -> dict:
     return json.loads(result.stdout)
 
 
-def repack(deb: Path, folder: Path, label: str, *, version: str | None = None, without: str | None = None) -> Path:
-    """The same package with another Version, or without one relation of its Depends."""
+def repack(
+    deb: Path,
+    folder: Path,
+    label: str,
+    *,
+    version: str | None = None,
+    without: str | None = None,
+    prelude: str | None = None,
+) -> Path:
+    """The same package with another Version, without one relation of its Depends, or with lines at the start of its
+    preinst and postinst."""
     tree = folder / f"{deb.stem}-{label}-tree"
     subprocess.run(["dpkg-deb", "-R", str(deb), str(tree)], check=True)
     control = tree / "DEBIAN/control"
@@ -109,6 +134,10 @@ def repack(deb: Path, folder: Path, label: str, *, version: str | None = None, w
             raise AssertionError(f"{deb.name} does not depend on {without}")
         text = changed
     control.write_text(text, encoding="utf-8")
+    for script in ("preinst", "postinst") if prelude is not None else ():
+        path = tree / "DEBIAN" / script
+        first, _, rest = path.read_text(encoding="utf-8").partition("\n")
+        path.write_text(f"{first}\n{prelude}{rest}", encoding="utf-8")
     target = folder / f"{deb.stem}-{label}.deb"
     subprocess.run(["dpkg-deb", "--root-owner-group", "-b", str(tree), str(target)], check=True, capture_output=True)
     shutil.rmtree(tree)
@@ -238,11 +267,13 @@ class IdentityCase(unittest.TestCase):
         return root._on_disk(path)
 
     def assert_whole(self, root: FakeRoot, label: str) -> None:
-        """Each of the five paths, and /etc/os-release, reads as a regular file with content: no link leads nowhere."""
+        """Each of the five paths, and /etc/os-release, reads as a regular file with content, for every account: no link
+        leads nowhere."""
         for path in [*TARGETS.values(), "/etc/os-release"]:
             file = self.on_disk(root, path)
             self.assertTrue(file.is_file() and not file.is_symlink(), f"{label}: {path} leads to no file ({file})")
             self.assertGreater(file.stat().st_size, 0, f"{label}: {path} is empty")
+            self.assertEqual(stat.S_IMODE(file.stat().st_mode), 0o644, f"{label}: the mode of {path}")
 
     def assert_caramos(self, root: FakeRoot, edition: str = "Cinnamon", label: str = "") -> None:
         """CaramOS's text at the five paths, each a relative link to its own file, Mint's originals beside them."""
@@ -282,9 +313,13 @@ class IdentityCase(unittest.TestCase):
                 return sum_
         raise AssertionError(f"dpkg records no md5 for {path} of {owner}")
 
+    def diverted(self, root: FakeRoot) -> dict[str, str]:
+        """Our package's diversions: target -> new path. caramos-settings-common has some of its own."""
+        return {path: renamed for path, (renamed, package) in root.diversions().items() if package == BRANDING}
+
     def assert_given_back(self, root: FakeRoot, texts: dict[str, str | None], label: str = "") -> None:
-        """No diversion, no .distrib, nothing of /etc/caramos; each path holds the text given, or is missing (None)."""
-        self.assertEqual(root.diversions(), {}, label)
+        """No diversion of ours, no .distrib, nothing of /etc/caramos; each path holds the text given, or is missing (None)."""
+        self.assertEqual(self.diverted(root), {}, label)
         self.assertFalse((root.base / "etc/caramos").exists(), label)
         for name, path in TARGETS.items():
             with self.subTest(label=label, path=path):
@@ -309,10 +344,9 @@ class IdentityCase(unittest.TestCase):
         def copy() -> FakeRoot:
             if not made:
                 made.append(build())
-            cls = type(self)
-            cls.count += 1
-            target = self.fast / f"root{cls.count}"
-            subprocess.run(["cp", "-a", "--", str(made[0].base), str(target)], check=True)
+            # Not counted: the processes of a sweep each make their own.
+            target = Path(tempfile.mkdtemp(prefix="copy-", dir=self.fast))
+            subprocess.run(["cp", "-a", "-T", "--", str(made[0].base), str(target)], check=True)
             self.addCleanup(shutil.rmtree, target, ignore_errors=True)
             root = FakeRoot(target)
             self.addCleanup(root.close)
@@ -381,8 +415,14 @@ class IdentityTests(IdentityCase):
         for machine in ("Mint", "1.x"):
             root = self.root(machine, traced=True)
             root.install(self.branding)
+            root.write("/etc/caramos/theirs", "not of this package\n")
+            root.write(f"{IDENTITY}/theirs", "not of this package\n")
             self.ok(root.dpkg("--purge", BRANDING))
             self.assertEqual(root.status(BRANDING), "")
+            # What is not of this package stays, and with it the folders; only its own files go.
+            left = sorted(path.relative_to(root.base).as_posix() for path in (root.base / "etc/caramos").rglob("*"))
+            self.assertEqual(left, ["etc/caramos/identity", "etc/caramos/identity/theirs", "etc/caramos/theirs"])
+            shutil.rmtree(root.base / "etc/caramos")
             # Mint's files, also on a 1.x machine: the originals were put back.
             self.assert_given_back(root, self.mint_texts(), machine)
             self.assertEqual(root.read("/etc/os-release"), original("os-release"))
@@ -394,7 +434,14 @@ class IdentityTests(IdentityCase):
             self.assertFalse((root.base / "etc/caramos").exists())
 
     def test_missing_identity_file(self) -> None:
-        for machine in ("Mint", "1.x"):
+        self.missing_identity_file("Mint")
+
+    @unittest.skipUnless(ALL_SWEEPS, "CARAMOS_SWEEPS=all")
+    def test_missing_identity_file_1x(self) -> None:
+        self.missing_identity_file("1.x")
+
+    def missing_identity_file(self, *machines: str) -> None:
+        for machine in machines:
             for name, path in TARGETS.items():
                 for how in ("deleted", "empty"):
                     label = f"{machine}, {path} {how}"
@@ -412,7 +459,7 @@ class IdentityTests(IdentityCase):
                         expected = self.mint_texts()
                         if how == "deleted":
                             expected[name] = None  # as it was
-                        self.assertEqual(root.diversions(), {}, label)
+                        self.assertEqual(self.diverted(root), {}, label)
                         for other, text in expected.items():
                             file = root.base / TARGETS[other].lstrip("/")
                             if text is None:
@@ -432,13 +479,16 @@ class IdentityTests(IdentityCase):
                         self.assert_originals(root, label=label)
 
     def test_identity_folder_deleted(self) -> None:
-        failing = failpoints(self.branding, self.folder())
+        # An administrator whose new files are closed to others: every program has to read these all the same.
+        closed = repack(self.branding, self.folder(), "umask", prelude="umask 077\n")
+        failing = failpoints(closed, self.folder())
         for machine in ("Mint", "1.x"):
             root = self.root(machine)
             root.install(self.branding)
             # Between the preinst and caramos-ota's writer the links lead to Mint's originals, not to a stand-in.
             shutil.rmtree(root.base / "etc/caramos")
             self.assertNotEqual(root.dpkg("--install", str(failing), fail_at="postinst").returncode, 0)
+            self.assert_whole(root, machine)
             self.assertEqual({name: root.read(path) for name, path in TARGETS.items()}, self.mint_texts(), machine)
             for deb in (self.branding, self.branding_2):
                 shutil.rmtree(root.base / "etc/caramos")
@@ -502,6 +552,228 @@ class IdentityTests(IdentityCase):
         self.assertEqual(root.read("/etc/issue.dpkg-old"), "Phòng máy 4 \\n \\l\n")
         self.assertEqual(root.read("/etc/issue.net.dpkg-old"), mine["issue.net"])
 
+    def test_persons_login_text_edited_twice(self) -> None:
+        # Twice in a row a person puts a text of their own in the place of our link: lib/divert.sh keeps each at a name
+        # of its own, and this package neither deletes the first nor keeps the second again.
+        root = self.root()
+        root.install(self.branding)
+        texts = ("Phòng máy A \\n \\l\n", "Phòng máy B \\n \\l\n")
+        kept = ("/etc/issue.dpkg-old", "/etc/issue.1.dpkg-old")
+        for text, deb, name in zip(texts, (self.branding_2, self.branding), kept, strict=True):
+            (root.base / "etc/issue").unlink()
+            root.write("/etc/issue", text)
+            result = self.ok(root.dpkg("--install", str(deb)))
+            self.assertEqual(root.read(name), text)
+            self.assertNotIn("a person's own text", result.stdout)
+            self.assert_caramos(root, label=name)
+        self.assertEqual(root.read(kept[0]), texts[0])
+        self.assertEqual(self.kept(root), list(map(os.path.basename, reversed(kept))))
+
+    def test_persons_login_text_next_to_an_older_one(self) -> None:
+        # The names a person's older files have stay theirs: the new one takes the first free name, and the log says it.
+        root = self.root()
+        root.install(self.branding)
+        self.ok(root.dpkg("--remove", BRANDING))
+        root.write("/etc/issue", "Phòng máy C \\n \\l\n")
+        self.assertNotEqual(root.dpkg("--install", str(failpoints(self.branding, self.folder())),
+                                      fail_at="postinst").returncode, 0)
+        for name in ("issue.dpkg-old", "issue.distrib.dpkg-old"):
+            root.write(f"/etc/{name}", f"older, {name}\n")
+        result = self.ok(root.dpkg("--install", str(self.branding)))
+        self.assertIn("identity: /etc/issue was a person's own text, it stays as /etc/issue.1.dpkg-old", result.stdout)
+        self.assertEqual(root.read("/etc/issue.1.dpkg-old"), "Phòng máy C \\n \\l\n")
+        self.assertEqual({root.read(f"/etc/{name}") for name in self.kept(root)},
+                         {"older, issue.dpkg-old\n", "older, issue.distrib.dpkg-old\n", "Phòng máy C \\n \\l\n"})
+
+    def test_persons_login_text_with_a_local_diversion(self) -> None:
+        # An administrator diverts /usr/lib/os-release, so caramos-ota writes in its direct mode: through our link into
+        # the own file, in place. The person's text is a file of its own by then.
+        root = self.root()
+        root.write("/etc/issue", "Phòng máy 3 \\n \\l\n")
+        divert = ["dpkg-divert", f"--admindir={root.admindir}", f"--instdir={root.base}", "--local", "--no-rename"]
+        divert += ["--divert", "/usr/lib/os-release.admin", "--add", "/usr/lib/os-release"]
+        subprocess.run(divert, check=True, capture_output=True, env=root.env())
+        result = self.ok(root.dpkg("--install", str(self.branding)))
+        self.assertIn("identity: direct, ", result.stdout)
+        self.assertIn("identity: /etc/issue was a person's own text, it stays as /etc/issue.dpkg-old", result.stdout)
+        self.assertEqual(root.read("/etc/issue"), self.contents["Cinnamon"]["issue"])
+        self.assertEqual(root.read("/etc/issue.dpkg-old"), "Phòng máy 3 \\n \\l\n")
+        self.assertEqual((root.base / "etc/issue.dpkg-old").stat().st_nlink, 1)
+        self.assertEqual(root.diversions()["/usr/lib/os-release"], ("/usr/lib/os-release.admin", "LOCAL"))
+
+    def test_mint_text_of_the_version_before(self) -> None:
+        # base-files updated in the same dpkg run: what the preinst copied is no longer what dpkg records.
+        root = self.root()
+        result = self.ok(root.dpkg("--install", str(self.base_files_2), str(self.branding)))
+        self.assertEqual(root.read("/etc/issue.distrib"), self.files_2["issue"])
+        self.assertNotIn("a person's own text", result.stdout)
+        self.assertEqual(self.kept(root), [])
+        self.assert_caramos(root)
+
+    def test_whose_login_text(self) -> None:
+        # caramos_login_text, asked by the preinst and the postinst (lib/identity.sh).
+        folder = self.folder()
+        (folder / "dpkg").mkdir()
+        (folder / "dpkg/status").touch()
+        files = {
+            True: (
+                "CaramOS phong may 3, goi 0123 khi hong \\n \\l\n",
+                "CaramOS 3 \\n \\l\n",
+                "CaramOS 1.7.0 phong 3\n",
+                "CaramOS 1.7.0 \\n \\l\nGọi 0123 khi máy hỏng\n",
+                "CaramOS1.7.0\n",
+                "\nCaramOS 1.7.0\n",
+                "Phòng máy 3\n",
+                "Phòng máy 3",
+                b"Ph\xf2ng m\xe1y 3\n",
+            ),
+            False: (
+                "CaramOS\n",  # the stand-in of the preinst
+                "CaramOS 0.1 \\n \\l\n",  # the overlay
+                "CaramOS 22.3\n",  # the first ISO hook
+                "CaramOS 1.5.4.12 \\n \\l\n",
+                "CaramOS 1.5.4.12\n",
+                "CaramOS 1.5.4.12 \\n \\l\n\n",
+                "CaramOS 1.7.0~test0-0caramos1 \\n \\l\n",
+                "CaramOS 1.5.2.1+test3\n",
+                self.contents["Cinnamon"]["issue"],
+                original("issue"),
+                "",
+            ),
+        }
+        script = '. "$1/common.sh"; . "$1/identity.sh"; caramos_login_text /etc/issue "$2"'
+        env = {"PATH": PATH, "DPKG_ROOT": str(folder), "DPKG_ADMINDIR": str(folder / "dpkg")}
+        copy = folder / "usr/share/caramos/originals/22.3/etc/issue"
+        copy.parent.mkdir(parents=True)
+        copy.write_text(original("issue"), encoding="utf-8")
+        for persons, texts in files.items():
+            for text in texts:
+                with self.subTest(text):
+                    file = folder / "text"
+                    file.write_bytes(text if isinstance(text, bytes) else text.encode())
+                    result = subprocess.run(["sh", "-c", script, "sh", str(LIB), str(file)], env=env, text=True,
+                                            capture_output=True, check=False)
+                    self.assertEqual((result.returncode == 0, result.stderr), (persons, ""))
+
+    def test_synced_before_it_has_its_name(self) -> None:
+        # A file that is renamed before it is on the disk can come back from a power cut empty, behind a link.
+        root = self.root()
+        root.write("/etc/issue", "Phòng máy 3 \\n \\l\n")
+        root.install(repack(self.branding, self.folder(), "syncs", prelude=COUNT_SYNCS))
+        folder = f"{root.base}{IDENTITY}"
+        synced = (root.base / "tmp" / SYNCS).read_text(encoding="utf-8").splitlines()
+        expected = [line for name in TARGETS for line in (f"-- {folder}/{name}.caramos-new", f"-- {folder}")]
+        self.assertEqual([line for line in synced if folder in line], expected)
+        self.assertEqual(synced.count(f"-- {root.base}/etc/issue.dpkg-old.caramos-new"), 1)
+
+    def test_helper_gets_a_root_on_a_real_computer(self) -> None:
+        # $DPKG_ROOT is empty there, and the helper refuses an empty --root. No fake root can show it.
+        control = self.folder()
+        subprocess.run(["dpkg-deb", "-e", str(self.branding), str(control)], check=True)
+        calls = [line.strip() for line in (control / "postinst").read_text(encoding="utf-8").splitlines()
+                 if re.search(r"caramos-package-helper\" ", line) and "[" not in line]
+        self.assertEqual(
+            calls, ['"$DPKG_ROOT/usr/lib/caramos-ota/caramos-package-helper" identity --root "${DPKG_ROOT:-/}"']
+        )
+
+    def test_apparmor_rule(self) -> None:
+        # Every profile with abstractions/base reads this file: a mistake in it would switch all of them off.
+        require_tools("apparmor_parser")
+        rules = [line for line in (PAYLOAD / APPARMOR).read_text(encoding="utf-8").splitlines()
+                 if not line.startswith("#")]
+        self.assertEqual(len(rules), 1)
+        path, permissions = rules[0].removesuffix(",").split()
+        self.assertEqual(permissions, "r")
+        for name in TARGETS:
+            self.assertTrue(fnmatch.fnmatchcase(f"{IDENTITY}/{name}", path), name)
+        profile = self.folder() / "profile"
+        text = f'profile caramos-qa /caramos-qa {{\n  include "{PAYLOAD / APPARMOR}"\n}}\n'
+        profile.write_text(text, encoding="utf-8")
+        result = subprocess.run(["apparmor_parser", "-Q", "-K", str(profile)], capture_output=True, text=True,
+                                env={"PATH": PATH}, check=False)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def tmpfiles(self, root: FakeRoot) -> None:
+        """What systemd does at every start."""
+        command = ["systemd-tmpfiles", f"--root={root.base}", "--create", os.path.basename(TMPFILES)]
+        result = subprocess.run(command, capture_output=True, text=True, env={"PATH": PATH}, check=False)
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "", ""))
+
+    @staticmethod
+    def entries(root: FakeRoot) -> dict[str, tuple]:
+        """Every entry of the root, with what a write or a chmod would change."""
+        found = {}
+        for path in root.base.rglob("*"):
+            info = path.lstat()
+            content = os.readlink(path) if path.is_symlink() else md5(path.read_bytes()) if path.is_file() else None
+            found[str(path)] = (info.st_ino, info.st_mode, info.st_mtime_ns, content)
+        return found
+
+    def test_tmpfiles_changes_nothing_on_a_whole_system(self) -> None:
+        # A new image, unpacked and then configured; then what a person changed there.
+        require_tools("systemd-tmpfiles")
+        root = self.root()
+        self.ok(root.dpkg("--unpack", str(self.branding)))
+        before = self.entries(root)
+        self.tmpfiles(root)
+        self.assertEqual(self.entries(root), before)
+        self.ok(root.dpkg("--configure", BRANDING))
+        victim = root.base / "home/victim"
+        victim.parent.mkdir()
+        folder = root.base / IDENTITY.lstrip("/")
+        for change in ("nothing", "own text", "an empty file", "a closed folder", "a link", "a link to nowhere"):
+            with self.subTest(change):
+                own = folder / "issue"
+                if change == "own text":
+                    own.write_text("Phòng máy 3\n", encoding="utf-8")
+                elif change == "an empty file":
+                    own.write_bytes(b"")
+                elif change == "a closed folder":
+                    folder.chmod(0o700)
+                elif change.startswith("a link"):
+                    own.unlink()
+                    own.symlink_to(victim)
+                    if change == "a link":
+                        victim.write_text("keep\n", encoding="utf-8")
+                        victim.chmod(0o600)  # the mode of what a link leads to is not set either
+                    else:
+                        victim.unlink()
+                before = self.entries(root)
+                self.tmpfiles(root)
+                self.assertEqual(self.entries(root), before)
+
+    def test_tmpfiles_brings_the_name_back(self) -> None:
+        require_tools("systemd-tmpfiles")
+        root = self.root()
+        snapshot = self.folder() / "etc"
+        subprocess.run(["cp", "-a", "--", str(root.base / "etc"), str(snapshot)], check=True)
+        root.install(self.branding)
+        with self.subTest("/etc/caramos deleted"):
+            shutil.rmtree(root.base / "etc/caramos")
+            self.tmpfiles(root)
+            self.assert_whole(root, "/etc/caramos deleted")
+            self.assertEqual({name: root.read(path) for name, path in TARGETS.items()}, self.mint_texts())
+        with self.subTest("a file that only root may read"):
+            root._on_disk("/etc/os-release").chmod(0o600)
+            self.tmpfiles(root)
+            self.assert_whole(root, "0600")
+        with self.subTest("/etc restored alone"):
+            shutil.rmtree(root.base / "etc")
+            subprocess.run(["cp", "-a", "--", str(snapshot), str(root.base / "etc")], check=True)
+            self.tmpfiles(root)
+            # The other four are the snapshot's own files, and their originals are gone: nothing to bring back.
+            self.assert_whole(root, "/etc restored")
+            self.assertEqual(root.read("/etc/os-release"), original("os-release"))
+            self.assertEqual(os.listdir(root.base / IDENTITY.lstrip("/")), ["os-release"])
+        # CaramOS's own text comes with the next update.
+        self.ok(root.dpkg("--install", str(self.branding_2)))
+        self.assert_caramos(root)
+        self.assert_originals(root)
+
+    def kept(self, root: FakeRoot) -> list[str]:
+        """The files kept next to the login texts."""
+        return sorted(path.name for path in (root.base / "etc").glob("issue*") if path.name.endswith(".dpkg-old"))
+
     def test_no_copy_of_mint_or_caramos_text(self) -> None:
         for machine in ("Mint", "1.x"):
             root = self.root(machine)
@@ -526,6 +798,18 @@ class IdentityTests(IdentityCase):
             self.assert_given_back(root, self.mint_texts(), machine)
 
 
+REMOVE = ("--remove", BRANDING)
+PURGE = ("--purge", "--force-remove-reinstreq", BRANDING)
+
+
+# What a sweep does at one point: a function of the test that runs, which the forked processes find here.
+point_of_sweep: Callable[[int], bool]
+
+
+def at_point(number: int) -> bool:
+    return point_of_sweep(number)
+
+
 class EveryMomentTests(IdentityCase):
     """TC-MS-20: no moment in which one of the five paths is missing or leads nowhere."""
 
@@ -536,22 +820,33 @@ class EveryMomentTests(IdentityCase):
         finish: Callable[[FakeRoot, str], None],
         label: str,
     ) -> None:
-        """Kill the call before each command that changes a file, then finish what it was doing."""
-        killed = 0
-        number = 1
-        while True:
+        """Kill the call before each command that changes a file, then finish what it was doing. Four points at a time:
+        a root in memory is about 40 MB."""
+
+        def point(number: int) -> bool:
             root = prepare()
             result = root.dpkg(*args, kill_at=number)
-            point = f"{label}, kill_at={number}"
-            self.assert_whole(root, point)
-            finish(root, point)
+            where = f"{label}, kill_at={number}"
+            # A failed subTest is recorded in this process, where nobody reads it: here it has to raise.
+            with mock.patch.object(self, "subTest", lambda *_, **__: nullcontext()):
+                self.assert_whole(root, where)
+                finish(root, where)
+                if result.returncode != KILLED:
+                    self.ok(result)
             self.drop(root)
-            if result.returncode != KILLED:
-                self.ok(result)
-                break
-            killed += 1
-            number += 1
-        self.assertGreater(killed, 0, f"{label}: no call was killed")
+            return result.returncode == KILLED
+
+        global point_of_sweep
+        point_of_sweep = point
+        self.drop(prepare())  # the root that the processes copy
+        workers = min(4, len(os.sched_getaffinity(0)))
+        killed: list[bool] = []
+        with ProcessPoolExecutor(workers, mp_context=multiprocessing.get_context("fork")) as pool:
+            while not killed or killed[-1]:
+                killed += pool.map(at_point, range(len(killed) + 1, len(killed) + workers + 1))
+        number = killed.index(False)
+        self.assertGreater(number, 0, f"{label}: no call was killed")
+        self.assertNotIn(True, killed[number:], f"{label}: killed after a call that ended by itself")
 
     def failures(
         self,
@@ -583,7 +878,7 @@ class EveryMomentTests(IdentityCase):
             if "--purge" in args:
                 self.assert_given_back(root, self.mint_texts(), point)
             else:
-                self.assertEqual(root.diversions(), {}, point)
+                self.assertEqual(self.diverted(root), {}, point)
                 for name, path in TARGETS.items():
                     self.assertEqual(root.read(path), original(name), point)
 
@@ -594,49 +889,90 @@ class EveryMomentTests(IdentityCase):
         root.install(deb)
         return root
 
-    def test_ms20_install_and_upgrade(self) -> None:
+    def points(self) -> tuple[Path, Path]:
+        """This version and the next one, with failure points."""
         folder = self.folder()
-        fp_1 = failpoints(self.branding, folder)
-        fp_2 = failpoints(self.branding_2, folder)
+        return failpoints(self.branding, folder), failpoints(self.branding_2, folder)
+
+    def test_ms20_install_and_upgrade_fail(self) -> None:
+        fp_1, fp_2 = self.points()
         for machine in ("Mint", "1.x"):
             fresh = self.copies(lambda machine=machine: self.root(machine))
             installed = self.copies(lambda machine=machine: self.installed(machine, fp_1))
             self.failures(fresh, fp_1, self.finish_install(fp_1), f"{machine} install")
-            self.sweep(fresh, ("--install", str(fp_1)), self.finish_install(fp_1), f"{machine} install")
             self.failures(installed, fp_2, self.finish_install(fp_2), f"{machine} upgrade")
+
+    def install_killed(self, machine: str) -> None:
+        fp_1, _ = self.points()
+        fresh = self.copies(lambda: self.root(machine))
+        self.sweep(fresh, ("--install", str(fp_1)), self.finish_install(fp_1), f"{machine} install")
+
+    def test_ms20_install_killed(self) -> None:
+        self.install_killed("Mint")
+
+    @unittest.skipUnless(ALL_SWEEPS, "CARAMOS_SWEEPS=all")
+    def test_ms20_install_killed_1x(self) -> None:
+        self.install_killed("1.x")
+
+    @unittest.skipUnless(ALL_SWEEPS, "CARAMOS_SWEEPS=all")
+    def test_ms20_upgrade_killed(self) -> None:
+        fp_1, fp_2 = self.points()
+        for machine in ("Mint", "1.x"):
+            installed = self.copies(lambda machine=machine: self.installed(machine, fp_1))
             self.sweep(installed, ("--install", str(fp_2)), self.finish_install(fp_2), f"{machine} upgrade")
 
-    def test_ms20_removal_and_purge(self) -> None:
-        folder = self.folder()
-        fp_1 = failpoints(self.branding, folder)
-        fp_2 = failpoints(self.branding_2, folder)
-        remove = ("--remove", BRANDING)
-        purge = ("--purge", "--force-remove-reinstreq", BRANDING)
+    def unpacked_goes(self, machine: str, *args: str) -> None:
+        """The next version unpacked, not configured: the links of the last one are there, and dpkg runs no prerm for
+        such a package, so the postrm undoes the diversions and must not take their files first."""
+        fp_1, fp_2 = self.points()
+
+        def unpacked() -> FakeRoot:
+            root = self.installed(machine, fp_1)
+            self.ok(root.dpkg("--unpack", str(fp_2)))
+            self.assertEqual(root.status(BRANDING), "iU")
+            self.assertTrue((root.base / "etc/issue").is_symlink())
+            return root
+
+        label = f"{machine} {args[0]} of the unpacked next version"
+        self.sweep(self.copies(unpacked), args, self.finish_removal(*args), label)
+
+    def test_ms20_removal_of_an_unpacked_version_killed(self) -> None:
+        self.unpacked_goes("Mint", *REMOVE)
+
+    @unittest.skipUnless(ALL_SWEEPS, "CARAMOS_SWEEPS=all")
+    def test_ms20_removal_of_an_unpacked_version_killed_1x(self) -> None:
+        self.unpacked_goes("1.x", *REMOVE)
+
+    @unittest.skipUnless(ALL_SWEEPS, "CARAMOS_SWEEPS=all")
+    def test_ms20_purge_of_an_unpacked_version_killed(self) -> None:
         for machine in ("Mint", "1.x"):
+            self.unpacked_goes(machine, *PURGE)
 
-            def unpacked(machine: str = machine) -> FakeRoot:
-                # The next version unpacked, not configured: the links of the last one are there, and dpkg runs no
-                # prerm for such a package, so the postrm undoes the diversions and must not take their files first.
-                root = self.installed(machine, fp_1)
-                self.ok(root.dpkg("--unpack", str(fp_2)))
-                self.assertEqual(root.status(BRANDING), "iU")
-                self.assertTrue((root.base / "etc/issue").is_symlink())
-                return root
-
-            half = self.copies(unpacked)
-            self.sweep(half, remove, self.finish_removal(*remove), f"{machine} removal of the unpacked next version")
-            self.sweep(half, purge, self.finish_removal(*purge), f"{machine} purge of the unpacked next version")
-
+    def installed_goes(self, *args: str) -> None:
+        fp_1, _ = self.points()
+        for machine in ("Mint", "1.x"):
             installed = self.copies(lambda machine=machine: self.installed(machine, fp_1))
+            self.sweep(installed, args, self.finish_removal(*args), f"{machine} {args[0]}")
+
+    @unittest.skipUnless(ALL_SWEEPS, "CARAMOS_SWEEPS=all")
+    def test_ms20_removal_killed(self) -> None:
+        self.installed_goes(*REMOVE)
+
+    @unittest.skipUnless(ALL_SWEEPS, "CARAMOS_SWEEPS=all")
+    def test_ms20_purge_killed(self) -> None:
+        self.installed_goes(*PURGE)
+
+    @unittest.skipUnless(ALL_SWEEPS, "CARAMOS_SWEEPS=all")
+    def test_ms20_purge_after_the_removal_killed(self) -> None:
+        fp_1, _ = self.points()
+        for machine in ("Mint", "1.x"):
 
             def removed(machine: str = machine) -> FakeRoot:
                 root = self.installed(machine, fp_1)
-                self.ok(root.dpkg(*remove))
+                self.ok(root.dpkg(*REMOVE))
                 return root
 
-            self.sweep(installed, remove, self.finish_removal(*remove), f"{machine} removal")
-            self.sweep(installed, purge, self.finish_removal(*purge), f"{machine} purge")
-            self.sweep(self.copies(removed), purge, self.finish_removal(*purge), f"{machine} purge after the removal")
+            self.sweep(self.copies(removed), PURGE, self.finish_removal(*PURGE), f"{machine} purge after the removal")
 
     def test_ms20_base_files_update(self) -> None:
         folder = self.folder()
@@ -658,6 +994,7 @@ class EveryMomentTests(IdentityCase):
             finish,
             "base-files and caramos-branding",
         )
+
 
 if __name__ == "__main__":
     unittest.main()

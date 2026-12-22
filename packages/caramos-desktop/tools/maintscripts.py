@@ -98,6 +98,8 @@ FRAGMENT_FUNCTIONS = (
     "caramos_recorded_md5",
     "caramos_put_back",
     "caramos_line_back",
+    "caramos_login_text",
+    "caramos_divert_old",
 )
 DECLARED_FUNCTIONS = {
     "caramos_hide": "write the line in <area>.hide",

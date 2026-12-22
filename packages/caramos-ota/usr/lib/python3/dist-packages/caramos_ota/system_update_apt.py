@@ -7,6 +7,7 @@ importing this module costs nothing and tests need no apt.
 from __future__ import annotations
 
 import re
+from collections import defaultdict
 from collections.abc import Iterable
 from typing import Any
 
@@ -28,6 +29,10 @@ KERNEL_META = "linux-image-generic-hwe-24.04"
 KERNEL_IMAGE = re.compile(r"^linux-image-(?:unsigned-)?(\d+\.\d+\.\d+-\d+-generic)$")
 NVIDIA_DKMS = re.compile(r"^nvidia-dkms-(\d+)")
 NVIDIA_MODULES = "linux-modules-nvidia-"
+
+# The CaramOS PPA, and its test PPA with "-test" at the end, as APT names their origin.
+PPA_SITE = "ppa.launchpadcontent.net"
+PPA_ORIGIN = "LP-PPA-vietnamlinuxfamily-caram-os"
 
 # Shown in Pkg.removes when the upgrade leaves broken dependencies (a conflict): such a package is not installable.
 BROKEN_DEPENDENCIES = "(broken dependencies)"
@@ -111,40 +116,108 @@ def _has_prebuilt(pkg: Any, prebuilt: set[str]) -> bool:
     return found is not None and any(name.startswith(f"{NVIDIA_MODULES}{found.group(1)}-") for name in prebuilt)
 
 
+def from_caramos_ppa(version: Any) -> bool:
+    """The version is in the CaramOS PPA or in its test PPA, also when Ubuntu has the very same version (as
+    own_apps.candidate_from_ppa)."""
+
+    return any(origin.site == PPA_SITE and origin.origin.startswith(PPA_ORIGIN) for origin in version.origins)
+
+
+def _pulled_from_ppa(cache: Any, asked: Iterable[Any]) -> list[str]:
+    """The packages of the CaramOS PPA that the marks of these upgrades (none of them the PPA's) install or upgrade."""
+
+    names = {pkg.name for pkg in asked}
+    return sorted(item.name for item in cache.get_changes()
+                  if item.name not in names and not item.marked_delete and from_caramos_ppa(item.candidate))
+
+
 def _removes(cache: Any, pkg: Any) -> tuple[str, ...]:
     """The packages APT removes to upgrade this one alone.
 
     An upgrade that cannot be resolved, or that leaves broken dependencies (a conflict), counts as removing: it
-    could not be installed (apt-get install --no-remove would fail with exit 100 every day).
+    could not be installed (apt-get install --no-remove would fail with exit 100 every day). So does one that brings
+    in a package of the CaramOS PPA, which is the OTA path's to upgrade.
     """
 
     try:
         pkg.mark_install(auto_fix=False, from_user=True)
         if cache.broken_count > 0:
             return (BROKEN_DEPENDENCIES,)
-        return tuple(sorted(item.name for item in cache.get_changes() if item.marked_delete))
+        removed = tuple(sorted(item.name for item in cache.get_changes() if item.marked_delete))
+        return removed or tuple(f"(needs {name} from the CaramOS PPA)" for name in _pulled_from_ppa(cache, [pkg]))
     except SystemError:
         return (f"(cannot resolve {pkg.name})",)
     finally:
         cache.clear()
 
 
-def _all_remove_nothing(cache: Any, pkgs: list[Any]) -> bool:
-    """The upgrades marked all together leave nothing broken and remove nothing: then none of them alone does either,
-    and the slow one-by-one check (_removes: a cache.clear() each, about a second) is not needed. Measured on a 2 GB
-    test VM with 523 waiting upgrades: 8 minutes one by one."""
+def _bringing(cache: Any, wanted: Iterable[str]) -> set[str]:
+    """The marked packages that bring in one of these. APT marks what an upgrade needs and no installed version
+    satisfies, the upgrade of an installed version that it breaks, and all the packages of its source together."""
+
+    brought_by: dict[str, set[str]] = defaultdict(set)
+    source: dict[str, str] = {}
+    of_source: dict[str, set[str]] = defaultdict(set)
+    for item in cache.get_changes():
+        if item.marked_delete:
+            continue
+        candidate = item.candidate
+        source[item.name] = candidate.source_name
+        of_source[candidate.source_name].add(item.name)
+        brought = [version for dependency in candidate.get_dependencies("PreDepends", "Depends", "Recommends")
+                   if not dependency.installed_target_versions for version in dependency.target_versions]
+        brought += [version for dependency in candidate.get_dependencies("Breaks", "Conflicts")
+                    for version in dependency.installed_target_versions]
+        for version in brought:
+            brought_by[version.package.name].add(item.name)
+    found: set[str] = set()
+    waiting = list(wanted)
+    while waiting:
+        name = waiting.pop()
+        new = (brought_by[name] | of_source[source[name]]) - found
+        found |= new
+        waiting.extend(new)
+    return found
+
+
+def _mark_together(cache: Any, pkgs: list[Any]) -> tuple[bool, set[str]]:
+    """Mark the upgrades all together, then unmark them: (they leave nothing broken, remove nothing and bring in no
+    package of the CaramOS PPA; the names of those that bring one in)."""
 
     if not pkgs:
-        return True
+        return True, set()
     try:
         with cache.actiongroup():
             for pkg in pkgs:
                 pkg.mark_install(auto_fix=False, from_user=True)
-        return cache.broken_count == 0 and not any(item.marked_delete for item in cache.get_changes())
+        pulled = _pulled_from_ppa(cache, pkgs)
+        clean = (not pulled and cache.broken_count == 0
+                 and not any(item.marked_delete for item in cache.get_changes()))
+        return clean, _bringing(cache, pulled) & {pkg.name for pkg in pkgs} if pulled else set()
     except SystemError:
-        return False
+        return False, set()
     finally:
         cache.clear()
+
+
+def _all_remove_nothing(cache: Any, pkgs: list[Any]) -> bool:
+    """The upgrades marked all together leave nothing broken, remove nothing and bring in no package of the CaramOS
+    PPA: then none of them alone does either, and the slow one-by-one check (_removes: a cache.clear() each, about a
+    second) is not needed. Measured on a 2 GB test VM with 523 waiting upgrades: 8 minutes one by one."""
+
+    return _mark_together(cache, pkgs)[0]
+
+
+def _to_check_alone(cache: Any, pkgs: list[Any]) -> set[str]:
+    """The names of the upgrades that need the slow one-by-one check: none when all together are clean; only those
+    that bring in a package of the CaramOS PPA when the others together are clean; else all of them."""
+
+    clean, pullers = _mark_together(cache, pkgs)
+    if clean:
+        return set()
+    if pullers and _all_remove_nothing(cache, [pkg for pkg in pkgs if pkg.name not in pullers]):
+        return pullers
+    return {pkg.name for pkg in pkgs}
 
 
 def build_packages(cache: Any = None) -> list[Pkg]:
@@ -152,7 +225,8 @@ def build_packages(cache: Any = None) -> list[Pkg]:
 
     The upgrades are first marked all together; only when that removes or breaks something is each one tried
     alone (mark, read what APT would remove, unmark), which takes minutes for the hundreds of packages of a new
-    computer.
+    computer. The CaramOS PPA's own packages are in none of these checks: they never install here. When an upgrade
+    brings one of them in, only that upgrade is tried alone, if the others together are clean (_to_check_alone).
     """
 
     import apt
@@ -170,10 +244,10 @@ def build_packages(cache: Any = None) -> list[Pkg]:
         upgradable = candidate is not None and candidate.version != pkg.installed.version
         dkms = _is_dkms(pkg)
         if upgradable or dkms:
-            found.append((pkg, candidate, upgradable, dkms))
-    clean = _all_remove_nothing(cache, [pkg for pkg, _candidate, upgradable, _dkms in found if upgradable])
+            found.append((pkg, candidate, upgradable, dkms, candidate is not None and from_caramos_ppa(candidate)))
+    alone = _to_check_alone(cache, [pkg for pkg, _candidate, upgradable, _dkms, ppa in found if upgradable and not ppa])
     packages: list[Pkg] = []
-    for pkg, candidate, upgradable, dkms in found:
+    for pkg, candidate, upgradable, dkms, ppa in found:
         packages.append(Pkg(
             name=pkg.name,
             installed=pkg.installed.version,
@@ -183,6 +257,7 @@ def build_packages(cache: Any = None) -> list[Pkg]:
             held=pkg._pkg.selected_state == apt_pkg.SELSTATE_HOLD,
             is_dkms=dkms,
             has_prebuilt_modules_for_candidate_kernel=_has_prebuilt(pkg, prebuilt),
-            removes=_removes(cache, pkg) if upgradable and not clean else (),
+            removes=_removes(cache, pkg) if pkg.name in alone else (),
+            from_caramos_ppa=ppa,
         ))
     return packages

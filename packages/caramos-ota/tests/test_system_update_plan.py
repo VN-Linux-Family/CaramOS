@@ -3,13 +3,17 @@
 import sys
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from caramos_ota import system_update_apt  # noqa: E402
 from caramos_ota.system_update_apt import (  # noqa: E402
-    BROKEN_DEPENDENCIES, _is_dkms, _removes, auto_installed, command, restore_auto_command)
+    BROKEN_DEPENDENCIES, _all_remove_nothing, _is_dkms, _removes, auto_installed, build_packages, command,
+    from_caramos_ppa, restore_auto_command)
 from caramos_ota.system_update_plan import (  # noqa: E402
-    DKMS_NO_PREBUILT, GROUP_BLOCKED, HELD, PROTECTED, WOULD_REMOVE, Pkg, Plan, is_kernel_package, plan)
+    CARAMOS_PPA, DKMS_NO_PREBUILT, GROUP_BLOCKED, HELD, PROTECTED, WOULD_REMOVE, Pkg, Plan, is_kernel_package, plan)
 
 RUNNING = "6.14.0-37-generic"
 SECURITY = ("noble-security",)
@@ -28,8 +32,8 @@ KERNEL_MEMBERS = (
 
 
 def pkg(name, *, installed="1", candidate="2", origins=UPDATES, held=False, is_dkms=False, prebuilt=False,
-        removes=()):
-    return Pkg(name, installed, candidate, origins, held, is_dkms, prebuilt, removes)
+        removes=(), ppa=False):
+    return Pkg(name, installed, candidate, origins, held, is_dkms, prebuilt, removes, ppa)
 
 
 def run(packages, phase="rest", **kwargs):
@@ -128,6 +132,28 @@ class NeverTests(unittest.TestCase):
     def test_linux_modules_nvidia_does_not_go_alone_when_the_group_is_blocked(self):
         result = run([pkg("linux-modules-nvidia-580-6.14.0-37-generic", held=True)])
         self.assertEqual(result.skipped, {"linux-modules-nvidia-580-6.14.0-37-generic": HELD})
+
+
+class CaramosPpaTests(unittest.TestCase):
+    def test_ppa_packages_are_left_to_the_ota(self):
+        # TC-ROL-10, TC-OTA-06: the OTA path upgrades them, at the percentage of their release.
+        for phase, origins in (("security", SECURITY), ("rest", UPDATES)):
+            with self.subTest(phase=phase):
+                result = run([pkg("fcitx5", origins=origins, ppa=True), pkg("firefox", origins=origins)], phase=phase)
+                self.assertEqual(result.install, ["firefox"])
+                self.assertEqual(result.skipped, {"fcitx5": CARAMOS_PPA})
+
+    def test_the_reason_comes_right_after_protected(self):
+        result = run([pkg("caramos-ota", ppa=True), pkg("opensc", held=True, removes=("x",), ppa=True)])
+        self.assertEqual(result.skipped, {"caramos-ota": PROTECTED, "opensc": CARAMOS_PPA})
+
+    def test_a_kernel_from_the_ppa_blocks_the_kernel_group(self):
+        group = kernel_group()
+        group[3] = pkg("linux-image-6.14.0-37-generic", ppa=True)
+        result = run(group)
+        self.assertEqual(result.install, [])
+        self.assertEqual(result.skipped["linux-image-6.14.0-37-generic"], CARAMOS_PPA)
+        self.assertEqual(result.skipped["linux-generic-hwe-24.04"], GROUP_BLOCKED)
 
 
 class RemovesTests(unittest.TestCase):
@@ -398,9 +424,10 @@ class FakeTarget:
 
 
 class FakeChange:
-    def __init__(self, name, marked_delete):
+    def __init__(self, name, marked_delete, origins=()):
         self.name = name
         self.marked_delete = marked_delete
+        self.candidate = SimpleNamespace(origins=origins)
 
 
 class FakeCache:
@@ -482,7 +509,6 @@ class GroupCache(FakeCache):
 
 class AllRemoveNothingTests(unittest.TestCase):
     def test_clean_set_skips_the_one_by_one_check(self):
-        from caramos_ota.system_update_apt import _all_remove_nothing
         cache = GroupCache(changes=[FakeChange("a", False)])
         targets = [FakeTarget("a"), FakeTarget("b")]
         self.assertTrue(_all_remove_nothing(cache, targets))
@@ -490,19 +516,248 @@ class AllRemoveNothingTests(unittest.TestCase):
         self.assertEqual(cache.cleared, 1)
 
     def test_a_removal_in_the_set_needs_the_one_by_one_check(self):
-        from caramos_ota.system_update_apt import _all_remove_nothing
         self.assertFalse(_all_remove_nothing(GroupCache(changes=[FakeChange("old", True)]), [FakeTarget("a")]))
 
     def test_broken_set_needs_the_one_by_one_check(self):
-        from caramos_ota.system_update_apt import _all_remove_nothing
         self.assertFalse(_all_remove_nothing(GroupCache(broken_count=1), [FakeTarget("a")]))
 
     def test_unresolvable_set_needs_the_one_by_one_check(self):
-        from caramos_ota.system_update_apt import _all_remove_nothing
         cache = GroupCache()
         self.assertFalse(_all_remove_nothing(cache, [FakeTarget("a", error=SystemError("x"))]))
         self.assertEqual(cache.cleared, 1)
 
     def test_no_upgrades(self):
-        from caramos_ota.system_update_apt import _all_remove_nothing
         self.assertTrue(_all_remove_nothing(GroupCache(), []))
+
+
+# What python3-apt says of the two PPAs, another PPA, Ubuntu, and a repository without a host name (a local directory).
+MAIN_PPA = SimpleNamespace(site="ppa.launchpadcontent.net", origin="LP-PPA-vietnamlinuxfamily-caram-os",
+                           archive="noble")
+TEST_PPA = SimpleNamespace(site="ppa.launchpadcontent.net", origin="LP-PPA-vietnamlinuxfamily-caram-os-test",
+                           archive="noble")
+OTHER_PPA = SimpleNamespace(site="ppa.launchpadcontent.net", origin="LP-PPA-mozillateam", archive="noble")
+UBUNTU = SimpleNamespace(site="archive.ubuntu.com", origin="Ubuntu", archive="noble-updates")
+NO_SITE = SimpleNamespace(site="", origin="LP-PPA-vietnamlinuxfamily-caram-os", archive="noble")
+
+
+class FromCaramosPpaTests(unittest.TestCase):
+    def test_both_ppas_and_no_other(self):
+        for origins, expected in (([MAIN_PPA], True), ([TEST_PPA], True), ([OTHER_PPA], False), ([UBUNTU], False),
+                                  ([NO_SITE], False), ([], False)):
+            with self.subTest(origins=origins):
+                self.assertIs(from_caramos_ppa(SimpleNamespace(origins=origins)), expected)
+
+    def test_a_version_that_ubuntu_has_too_is_the_ppas(self):
+        self.assertTrue(from_caramos_ppa(SimpleNamespace(origins=[UBUNTU, MAIN_PPA])))
+
+
+class SystemDependency:
+    """What a version says of `name` (python3-apt's Dependency): it needs that version or a later one, or, for a
+    Breaks, it breaks the earlier ones."""
+
+    def __init__(self, cache, name, version, breaks=False):
+        self.cache, self.name, self.version, self.breaks = cache, name, version, breaks
+
+    @property
+    def target_versions(self):
+        package = self.cache.packages[self.name]
+        return [version for version in (package.installed, package.candidate)
+                if version is not None and (version.version < self.version) == self.breaks]
+
+    @property
+    def installed_target_versions(self):
+        return [version for version in self.target_versions if version is version.package.installed]
+
+
+class SystemVersion:
+    def __init__(self, package, version, *, origins=(), source="", depends=(), breaks=()):
+        self.package, self.version, self.origins = package, version, origins
+        self.source_name = source or package.name
+        self.depends = [SystemDependency(package.cache, *wanted) for wanted in depends]
+        self.breaks = [SystemDependency(package.cache, *broken, breaks=True) for broken in breaks]
+
+    def get_dependencies(self, *types):
+        return (self.depends if "Depends" in types else []) + (self.breaks if "Breaks" in types else [])
+
+
+class SystemPackage:
+    def __init__(self, cache, name, installed, conflicts):
+        self.cache, self.name, self.conflicts = cache, name, conflicts
+        self.installed = SystemVersion(self, installed) if installed else None
+        self.marked_delete = False
+        self._pkg = SimpleNamespace(selected_state="install")
+
+    def mark_install(self, **_kwargs):
+        if self in self.cache.marked:
+            return
+        self.cache.marked.append(self)
+        for wanted in self.candidate.depends:
+            if not wanted.installed_target_versions:
+                self.cache.packages[wanted.name].mark_install()
+        for broken in self.candidate.breaks:
+            if broken.installed_target_versions:
+                self.cache.packages[broken.name].mark_install()
+        for package in self.cache:
+            if package.installed and package.candidate.source_name == self.candidate.source_name:
+                package.mark_install()
+
+
+class SystemCache:
+    """A small APT cache. As in libapt, marking an upgrade also marks what its unmet dependencies need, the upgrade of
+    what it breaks, and those of the other packages of its source (APT::Get::Upgrade-By-Source-Package)."""
+
+    def __init__(self):
+        self.packages = {}
+        self.marked = []
+
+    def add(self, name, *, installed="1", origins=(UBUNTU,), conflicts=False, **candidate):
+        """The package has version 2 waiting; candidate: what that version says (SystemVersion)."""
+
+        package = self.packages[name] = SystemPackage(self, name, installed, conflicts)
+        package.candidate = SystemVersion(package, "2", origins=origins, **candidate)
+
+    def __iter__(self):
+        return iter(list(self.packages.values()))
+
+    def __getitem__(self, name):
+        return self.packages[name]
+
+    @property
+    def broken_count(self):
+        return sum(package.conflicts for package in self.marked)
+
+    def actiongroup(self):
+        return _Group()
+
+    def get_changes(self):
+        return list(self.marked)
+
+    def clear(self):
+        self.marked = []
+
+
+class PpaInTheCacheTests(unittest.TestCase):
+    """build_packages() on a cache with packages of the PPA."""
+
+    def read(self, cache):
+        """({name: Pkg}, the names that were checked alone)"""
+
+        apt_pkg = SimpleNamespace(SELSTATE_HOLD="hold")
+        with mock.patch.dict(sys.modules, {"apt": SimpleNamespace(), "apt_pkg": apt_pkg}), \
+                mock.patch.object(system_update_apt, "_removes", wraps=_removes) as alone:
+            packages = {package.name: package for package in build_packages(cache)}
+        self.assertEqual(cache.marked, [])
+        return packages, [call.args[1].name for call in alone.call_args_list]
+
+    def test_the_ppas_packages_are_marked(self):
+        cache = SystemCache()
+        cache.add("fcitx5", origins=(MAIN_PPA,))
+        cache.add("caramos-ota", origins=(TEST_PPA,))
+        cache.add("firefox")
+        packages, _alone = self.read(cache)
+        self.assertEqual({name: package.from_caramos_ppa for name, package in packages.items()},
+                         {"fcitx5": True, "caramos-ota": True, "firefox": False})
+
+    def test_an_ubuntu_upgrade_that_pulls_a_ppa_package_waits(self):
+        cache = SystemCache()
+        cache.add("opensc", origins=(MAIN_PPA,))
+        cache.add("openssl-tools", depends=(("opensc", "2"),))
+        cache.add("fine", depends=(("opensc", "1"),))   # the installed opensc is enough
+        packages, _alone = self.read(cache)
+        self.assertEqual(packages["openssl-tools"].removes, ("(needs opensc from the CaramOS PPA)",))
+        result = run(packages.values())
+        self.assertEqual(result.install, ["fine"])
+        self.assertEqual(result.skipped, {"opensc": CARAMOS_PPA, "openssl-tools": WOULD_REMOVE})
+
+    def test_a_ppa_package_that_is_not_installed_is_pulled_too(self):
+        cache = SystemCache()
+        cache.add("fastfetch", installed=None, origins=(MAIN_PPA,))
+        cache.add("tools", depends=(("fastfetch", "1"),))
+        packages, _alone = self.read(cache)
+        self.assertEqual(packages["tools"].removes, ("(needs fastfetch from the CaramOS PPA)",))
+        self.assertNotIn("fastfetch", packages)
+
+    def test_a_pulled_ppa_package_is_not_clean(self):
+        cache = SystemCache()
+        cache.add("opensc", origins=(MAIN_PPA,))
+        cache.add("openssl-tools", depends=(("opensc", "2"),))
+        self.assertFalse(_all_remove_nothing(cache, [cache["openssl-tools"]]))
+        self.assertEqual(cache.marked, [])
+
+    def test_ppa_packages_do_not_slow_the_check(self):
+        cache = SystemCache()
+        cache.add("veyon-service", origins=(MAIN_PPA,), conflicts=True)
+        cache.add("a")
+        cache.add("b")
+        packages, alone = self.read(cache)
+        self.assertEqual(alone, [])
+        self.assertEqual(run(packages.values()).install, ["a", "b"])
+
+    def test_one_puller_does_not_slow_the_others(self):
+        cache = SystemCache()
+        cache.add("opensc", origins=(MAIN_PPA,))
+        for number in range(399):
+            cache.add(f"p{number:03d}")
+        cache.add("openssl-tools", depends=(("opensc", "2"),))
+        packages, alone = self.read(cache)
+        self.assertEqual(alone, ["openssl-tools"])
+        result = run(packages.values(), max_packages=1000)
+        self.assertEqual(len(result.install), 399)
+        self.assertEqual(result.skipped, {"opensc": CARAMOS_PPA, "openssl-tools": WOULD_REMOVE})
+
+    def test_the_ppas_packages_are_never_checked(self):
+        # The PPA's own packages need each other too (opensc and opensc-pkcs11).
+        cache = SystemCache()
+        cache.add("opensc", origins=(MAIN_PPA,), depends=(("opensc-pkcs11", "2"),))
+        cache.add("opensc-pkcs11", origins=(MAIN_PPA,))
+        cache.add("openssl-tools", depends=(("opensc", "2"),))
+        packages, alone = self.read(cache)
+        self.assertEqual(alone, ["openssl-tools"])
+        self.assertEqual(packages["openssl-tools"].removes, ("(needs opensc from the CaramOS PPA)",
+                                                             "(needs opensc-pkcs11 from the CaramOS PPA)"))
+
+    def test_what_needs_the_puller_is_taken_out_with_it(self):
+        # gui pulls the new library, which pulls the PPA's; theme does through a package that is not installed yet.
+        cache = SystemCache()
+        cache.add("opensc", origins=(MAIN_PPA,))
+        cache.add("gui", depends=(("library", "2"),))
+        cache.add("library", depends=(("opensc", "2"),))
+        cache.add("theme", depends=(("gui-extra", "2"),))
+        cache.add("gui-extra", installed=None, depends=(("opensc", "2"),))
+        cache.add("a")
+        cache.add("b", depends=(("a", "2"),))
+        packages, alone = self.read(cache)
+        self.assertEqual(sorted(alone), ["gui", "library", "theme"])
+        self.assertEqual(run(packages.values()).install, ["a", "b"])
+
+    def test_an_upgrade_that_breaks_the_installed_ppa_package_waits(self):
+        # APT upgrades what an upgrade breaks (in noble: cloud-init Breaks python3-minimal << 3.12.3-0ubuntu2~).
+        cache = SystemCache()
+        cache.add("xfdesktop4", origins=(MAIN_PPA,))
+        cache.add("thunar", breaks=(("xfdesktop4", "2"),))
+        cache.add("a")
+        packages, alone = self.read(cache)
+        self.assertEqual(alone, ["thunar"])
+        self.assertEqual(run(packages.values()).skipped, {"xfdesktop4": CARAMOS_PPA, "thunar": WOULD_REMOVE})
+
+    def test_the_other_packages_of_the_pullers_source_are_taken_out_too(self):
+        # APT upgrades the packages of one source together: upgrading samba-libs brings libwbclient0 along.
+        cache = SystemCache()
+        cache.add("opensc", origins=(MAIN_PPA,))
+        cache.add("libwbclient0", source="samba", depends=(("opensc", "2"),))
+        cache.add("samba-libs", source="samba", depends=(("libwbclient0", "1"),))
+        cache.add("a")
+        packages, alone = self.read(cache)
+        self.assertEqual(sorted(alone), ["libwbclient0", "samba-libs"])
+        self.assertEqual(run(packages.values()).install, ["a"])
+
+    def test_another_conflict_still_needs_the_one_by_one_check(self):
+        cache = SystemCache()
+        cache.add("opensc", origins=(MAIN_PPA,))
+        cache.add("openssl-tools", depends=(("opensc", "2"),))
+        cache.add("a", conflicts=True)
+        cache.add("b")
+        packages, alone = self.read(cache)
+        self.assertEqual(sorted(alone), ["a", "b", "openssl-tools"])
+        self.assertEqual(run(packages.values()).install, ["b"])
+        self.assertEqual(packages["a"].removes, (BROKEN_DEPENDENCIES,))

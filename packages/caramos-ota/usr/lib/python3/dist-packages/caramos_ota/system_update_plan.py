@@ -10,9 +10,11 @@ What plan() decides
 
 What never installs here
     Held packages (apt-mark hold); caramos-ota and caramos-app-center (the OTA path updates them); the NVIDIA
-    driver packages (nvidia-*, libnvidia-*, xserver-xorg-video-nvidia*: Driver Check looks after them). Any package
-    whose upgrade would remove another one, or cannot be installed (broken dependencies): unlike apt's
-    dist-upgrade, this run removes nothing.
+    driver packages (nvidia-*, libnvidia-*, xserver-xorg-video-nvidia*: Driver Check looks after them). Every package
+    whose candidate comes from the CaramOS PPA: the OTA path upgrades it (own_apps), at the percentage of its release,
+    and this run must not go around that. An Ubuntu or Mint upgrade that would bring one of them in through its
+    dependencies waits too, until the OTA path has upgraded it. Any package whose upgrade would remove another one,
+    or cannot be installed (broken dependencies): unlike apt's dist-upgrade, this run removes nothing.
 
 The kernel group
     The kernel meta packages, linux-image-*, linux-modules-* (with linux-modules-nvidia-*, the prebuilt NVIDIA
@@ -46,7 +48,8 @@ MAX_PACKAGES = 150
 # Why a package is not in the plan (Plan.skipped); the log and the Update Center word each one.
 HELD = "held"
 PROTECTED = "protected"
-WOULD_REMOVE = "would-remove"
+CARAMOS_PPA = "caramos-ppa"       # the OTA path upgrades it
+WOULD_REMOVE = "would-remove"     # it would remove a package, bring in one of the CaramOS PPA, or break
 DKMS_NO_PREBUILT = "dkms-no-prebuilt"
 GROUP_BLOCKED = "group-blocked"   # another package of the kernel group is held or would remove something
 
@@ -67,7 +70,8 @@ class Pkg:
 
     installed is None when the package is not installed (it is no upgrade then, and no DKMS package that counts).
     origins are the archives the candidate version is in ("noble-security", "noble-updates"...). removes are the
-    packages APT would remove to upgrade this one. is_dkms is true only for an NVIDIA DKMS driver (nvidia-dkms-*).
+    packages APT would remove to upgrade this one, or why this run cannot install it (see system_update_apt). is_dkms
+    is true only for an NVIDIA DKMS driver (nvidia-dkms-*). from_caramos_ppa: the candidate is the CaramOS PPA's.
     """
 
     name: str
@@ -78,6 +82,7 @@ class Pkg:
     is_dkms: bool
     has_prebuilt_modules_for_candidate_kernel: bool
     removes: tuple[str, ...]
+    from_caramos_ppa: bool = False
 
 
 @dataclass
@@ -115,6 +120,8 @@ def _blocker(pkg: Pkg) -> str | None:
 
     if is_protected(pkg.name):
         return PROTECTED
+    if pkg.from_caramos_ppa:
+        return CARAMOS_PPA
     if pkg.held:
         return HELD
     if pkg.removes:

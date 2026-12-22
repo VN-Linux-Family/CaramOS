@@ -456,7 +456,7 @@ def make_seed(tree: Path, paths: Iterable[str], *, release: str, edition: str, i
             elif name in files:
                 contents[posixpath.join(here, name)] = path
     owners = _owners(tree / ADMINDIR[1:], contents)
-    index: dict[str, dict[str, str | None]] = {}
+    index: dict[str, dict[str, str | bool | None]] = {}
     for path, file in sorted(contents.items()):
         content = file.read_bytes()
         records = owners.get(path, [(None, None)])
@@ -464,7 +464,7 @@ def make_seed(tree: Path, paths: Iterable[str], *, release: str, edition: str, i
         owner, recorded = next((record for record in records if record[1] == md5), records[0])
         index[path] = {
             "sha256": hashlib.sha256(content).hexdigest(), "mode": f"{stat.S_IMODE(file.stat().st_mode):04o}",
-            "owner": owner, "recorded_md5": recorded,
+            "owner": owner, "recorded_md5": recorded, "text": seed_pack.is_text(path, content),
         }
     named = {path.rstrip("/") for path in paths}
     return seed_pack.Seed(
@@ -548,6 +548,10 @@ def _store(pack: Path, tree: Path, paths: list[str], **about: object) -> str:
                    f"{sum(added.by_pattern.values())} of them in no other seed; look at those:")
         for path, is_new in sorted(added.by_pattern.items(), key=lambda each: (not each[1], each[0])):
             report += f"\n  {'new' if is_new else '   '}  {path}"
+    if added.lacking:
+        report += f"\n{rows} allows a content now that these seeds lack; add them again:"
+        for key, missing in added.lacking.items():
+            report += f"\n  {key}: {' '.join(missing)}"
     return report
 
 

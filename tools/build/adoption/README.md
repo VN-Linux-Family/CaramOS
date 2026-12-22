@@ -56,8 +56,9 @@ folder is reported.
   applet's code and icons), where dpkg overwrites whatever is there. There a path is taken only when a migration or a
   leftovers list names it, and only that path: a folder that is named there is noted, without its content.
 
-In the index a seed (`Seed` in `seed_pack.py`) has `files` (path → `sha256`, `mode`, and dpkg's `owner` and
-`recorded_md5` when a package put the file there), `links`, `dirs` (folders to create although nothing in them is
+In the index a seed (`Seed` in `seed_pack.py`) has `files` (path → `sha256`, `mode`, dpkg's `owner` and
+`recorded_md5` when a package put the file there, and `text`, false for what no row can bring in: a large file, a
+picture, a program), `links`, `dirs` (folders to create although nothing in them is
 kept) and `packages` (name → version). A path is where the file lies: `/usr/lib/x`, also where dpkg says `/lib/x`; a
 diverted file counts at the name it was moved to.
 
@@ -81,6 +82,9 @@ else keeps its checksum only, and `add` prints what had no row; that is how a pa
 up. Then read its copyright file, and add a row or leave it. `add` also prints **every file that only a row with a `*`
 let in**, those that no other seed has first, marked `new`: nobody may have looked at them, so look at those before the
 pack is committed. A row with `-` keeps a content out, also where the same bytes lie at a path that another row allows.
+A content that stayed out is not in the pack, so a new row does not bring it back by itself: `add` names the seeds that
+lack a content they may have now, and those have to be extracted again. So settle the rows for a set of ISOs before you
+delete what was fetched.
 The contents are configuration, menu entries, settings schemas and scripts of Ubuntu's and Mint's packages under the
 licence of each (full notices: `/usr/share/doc/<package>/copyright` of the version in the index), CaramOS's own files
 (GPL-3+), Cinnamenu and Blur Overview (GPL-3), the texts of the weather applet (MIT), three Nemo actions (GPL-2) and the

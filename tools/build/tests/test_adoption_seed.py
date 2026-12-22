@@ -277,11 +277,12 @@ class ExtractTests(ImageTestCase):
         seed = self.extract(["/etc/default/", "/usr/lib/good/tool"])
         self.assertEqual(seed.files["/etc/default/good"], {
             "sha256": sha256("edited\n"), "mode": "0640",
-            "owner": "good", "recorded_md5": md5("as shipped\n"),
+            "owner": "good", "recorded_md5": md5("as shipped\n"), "text": True,
         })
         # From md5sums, where dpkg still says /lib for what lies in /usr/lib.
         self.assertEqual(seed.files["/usr/lib/good/tool"], {
             "sha256": sha256("tool\n"), "mode": "0755", "owner": "good", "recorded_md5": md5("tool as shipped"),
+            "text": True,
         })
         self.assertEqual(seed.files["/etc/default/name with spaces"]["owner"], None)
         self.assertEqual(seed.files["/etc/default/name with spaces"]["recorded_md5"], None)
@@ -694,6 +695,37 @@ class PackTests(TempDirTestCase):
         self.assertNotEqual(self.pack.read_bytes(), old)
         self.assertEqual(seed_pack.unpack(self.pack, "1.0-xfce", self.work / "out"), [])
 
+    def test_a_pack_cut_short_is_an_error(self) -> None:
+        # Wherever the cut falls, also between two members, where a reader could take it for the end of the archive.
+        tree = self.tree("one", {f"etc/{number:03}": sha256(str(number)) * 40 for number in range(120)})
+        seed_pack.add(self.pack, self.seed(tree), tree)
+        whole = self.pack.read_bytes()
+        cut = self.work / "cut.tar.xz"
+        for length in [*range(len(whole) // 40, len(whole), len(whole) // 40), len(whole) - 1]:
+            with self.subTest(length=length, of=len(whole)):
+                cut.write_bytes(whole[:length])
+                with self.assertRaises((EOFError, tarfile.ReadError)):
+                    seed_pack.unpack(cut, "1.0-cinnamon", self.work / "out")
+
+    def test_a_new_licence_row_names_the_seeds_to_add_again(self) -> None:
+        # The pack does not have such a content any more: only another extraction brings it back.
+        opened, private, new = (f"/etc/{folder}/*\t{licence}\tsomebody\n" for folder, licence in (
+            ("open", "MIT"), ("private", "-"), ("new", "MIT")))
+        one = self.tree("one", {"etc/open/copy": "ids\n", "etc/private/ids": "ids\n", "etc/new/a": "a\n",
+                                "etc/new/prog": b"\x7fELF", "etc/new/logo.png": "", "etc/unknown": "x\n"})
+        two, same = self.tree("two", {"etc/open/b": "b\n"}), self.tree("same", {"etc/open/a": "a\n"})
+
+        def add(tree: Path, edition: str, rows: str) -> dict[str, list[str]]:
+            (self.work / "licences.tsv").write_text(rows)
+            return seed_pack.add(self.pack, self.seed(tree, edition), tree).lacking
+
+        self.assertEqual(add(one, "cinnamon", opened + private), {})
+        # Not the program and the picture: no row brings those in.
+        self.assertEqual(add(two, "xfce", opened + private + new), {"1.0-cinnamon": ["/etc/new/a"]})
+        self.assertEqual(add(same, "mate", opened + private + new), {})  # another seed has the same bytes
+        self.assertEqual(add(two, "xfce", opened + new), {"1.0-cinnamon": ["/etc/open/copy"]})
+        self.assertEqual(add(one, "cinnamon", opened + new), {})
+
     def test_a_killed_add_leaves_nothing(self) -> None:
         # What it was writing goes with the next one, and git does not see it until then.
         tree = self.tree("one", {"etc/a": "a\n"})
@@ -813,6 +845,20 @@ class CommandTests(ImageTestCase):
         self.assertEqual((seed.iso_bytes, seed.source, seed.fetched_bytes), (image.stat().st_size, "local", 0))
         self.assertIn("/usr/share/x/y.conf", seed.files)
         self.assertEqual([name for name in seed.files if name.startswith(f"/{DPKG}")], [])
+
+    def test_add_names_the_seeds_a_new_row_changes(self) -> None:
+        pack, image, licences = self.work / "seeds.tar.xz", self.image(), self.work / "licences.tsv"
+        write(self.tree, {"etc/default/good": "another content\n"})
+        other = self.image("other.iso")
+        with mock.patch.object(iso_seed, "history_tree", return_value=self.work):
+            for iso, edition, rows in ((image, "xfce", "/etc/x\tMIT\tsomebody\n"), (other, "cinnamon", "good\tMIT\n")):
+                licences.write_text(rows)
+                with mock.patch.object(seed_pack, "LICENCES", licences):
+                    status, out, err = self.main("add", "--iso", str(iso), "--release", "1.0", "--edition", edition,
+                                                 "--pack", str(pack))
+                self.assertEqual((status, err), (0, ""))
+        self.assertIn("licences.tsv allows a content now that these seeds lack; add them again:\n"
+                      "  1.0-xfce: /etc/default/good", out)
 
     def test_fetch(self) -> None:
         # Without a server here: which address is read, and what the index says about it.

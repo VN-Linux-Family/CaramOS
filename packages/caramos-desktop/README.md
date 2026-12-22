@@ -168,13 +168,29 @@ diverted names): the owner's series first, then older ones, newest first; a file
 bytes through the name's patches or `.1x-` diffs taken back, else the name waits (`patch: waiting for <name>, ...`). The
 files of a name are written in the order of the lines and given back in the reverse order. Only `patch`'s exit status 0
 with some content counts; 1 means "does not fit", and the owner's files are used (`patch: skipped <name>, using
-upstream`); anything else, or a file of the name that another package or a person holds, leaves the files of that name as
-they are (`patch: <name> failed, its files stay as they are`). dpkg always goes on.
+upstream`), as they are when the owner ships one of them as a link or no longer at all. dpkg always goes on, whatever
+happens to a name:
 
-`tests/test_divert.py` kills dpkg before every command of `lib/divert.sh` that changes a file, and lets each of them
-fail, over installs, upgrades and removals. `make test` runs seven of these sweeps. `CARAMOS_SWEEPS=all` runs all 21,
-which take about a quarter of an hour of processor time; the workflow `diversion-sweeps.yml` does that when the library
-or its tests change.
+- **Something fails** (a full disk, no `patch`): the owner's files are tried once (`patch: <name> failed, using
+  upstream`). When that fails too, or one of them is not as its owner shipped it, the files stay as they are
+  (`patch: <name> failed, its files stay as they are`) until the next update of the owner or of ours.
+- **A file is not ours to change**: somebody else diverts it, a person froze it (`chattr +i`), or it is a folder. All
+  files of a name are asked for before the first is diverted, so nothing changes, and the `divert:` line above says
+  which file it is. If the others were patched before, they go back to their owner and follow its updates. Only next to
+  a patched file that is frozen they stay patched, all of the same old version, until the person takes the lock away.
+- **A diverted file is damaged**, by a power cut (`patch: waiting for <name>, <file> is damaged`): all files of the name
+  keep their content, also when our package is removed, because one that goes back alone could leave the others calling
+  what it no longer has. The owner's next update brings clean files.
+
+A patched file is ours: what a person changes in it does not last. It is gone, without a log line, when the owner's or
+our next update builds the file again, or when our package is removed. An edit made before our package came is kept, and
+the name waits.
+
+`tests/test_divert.py` and `tests/test_patches.py` kill dpkg before every command of `lib/divert.sh` and
+`lib/patches.sh` that changes a file, and let each of them fail, over installs, updates and removals: 18 and 6 such
+sweeps. `make test` runs seven and two of them. `CARAMOS_SWEEPS=all` runs them all, which takes about half an hour of
+processor time; the workflow `diversion-sweeps.yml` does that when the libraries or their tests change, and fails when
+one is skipped.
 
 The tests refuse to run as root (`sudo make test`): dpkg runs the maintainer scripts outside a chroot there, so a path
 without `$DPKG_ROOT` would change the real system. The scripts get a minimal environment (`PATH`, `LANG`, `LC_ALL`,

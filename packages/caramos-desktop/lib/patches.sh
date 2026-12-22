@@ -2,46 +2,60 @@
 # installs /usr/share/caramos/patches/<binary>/manifest, one line per target: <name>TAB<target path>TAB<owner>TAB<suffix>
 # TAB<local or empty>, and next to it <name>/<series>/<file name>.patch and <file name>.1x-<id>.patch. It writes the
 # calls of caramos_patches_apply (configure, triggered, abort-*) and of caramos_patches_release (before the diversions
-# go). It needs lib/divert.sh, of which it uses caramos_divert, caramos_undivert and caramos_divert_damaged.
+# go). It needs lib/divert.sh, of which it uses caramos_divert, caramos_undivert and several of its questions.
 #
 # A name is a group of targets that call each other: they are patched together or not at all, the first line is the one
 # that the others call. They are written in the order of the lines and given back in the reverse order, so that at no
 # moment does a file call something that the other one lacks. Nothing here ever stops dpkg: this runs in the middle of
-# a person's update, often with nobody there. What fails is logged, and the files of that group stay as they are.
+# a person's update, often with nobody there. When something fails, the owner's files are tried once, and when that
+# fails too, or they are not the owner's any more, the files of that group stay as they are. The log says which.
 #
 # Every step says `|| return`: caramos_patches_apply runs each group in a subshell with `set -e`, but behind `if`, `!`,
 # && or || sh ignores it.
 
 # caramos_patches_apply: every group of the package's manifest.
 caramos_patches_apply() {
-    local errexit folder name names status
+    local folder name names
     folder=$DPKG_ROOT/usr/share/caramos/patches/$DPKG_MAINTSCRIPT_PACKAGE
     if [ ! -f "$folder/manifest" ]; then
         return 0
     fi
     names=$(awk -F '\t' '!seen[$1]++ { print $1 }' "$folder/manifest") || names=
-    errexit=
-    case $- in
-        *e*) errexit=yes ;;
-    esac
     for name in $names; do
-        # The status in a statement of its own: a subshell behind || would ignore its own `set -e`.
-        set +e
-        (
-            set -e
-            umask 077
-            caramos_patches_group "$folder" "$name"
-        )
-        status=$?
-        if [ -n "$errexit" ]; then
-            set -e
+        caramos_patches_alone caramos_patches_group "$folder" "$name"
+        if [ "$caramos_patches_status" = 0 ]; then
+            continue
         fi
-        if [ "$status" != 0 ]; then
+        caramos_patches_tidy "$folder" "$name" || true
+        caramos_patches_alone caramos_patches_retreat "$folder" "$name"
+        if [ "$caramos_patches_status" = 0 ]; then
+            caramos_log "patch: $name failed, using upstream"
+        else
             caramos_patches_tidy "$folder" "$name" || true
             caramos_log "patch: $name failed, its files stay as they are"
         fi
     done
     return 0
+}
+
+# caramos_patches_alone FUNCTION ARGUMENT...: run it in a subshell with `set -e`; caramos_patches_status is its status.
+caramos_patches_alone() {
+    local errexit
+    errexit=
+    case $- in
+        *e*) errexit=yes ;;
+    esac
+    # The status in a statement of its own: a subshell behind || would ignore its own `set -e`.
+    set +e
+    (
+        set -e
+        umask 077
+        "$@"
+    )
+    caramos_patches_status=$?
+    if [ -n "$errexit" ]; then
+        set -e
+    fi
 }
 
 # caramos_patches_release NAME PATH...: the diversions of a group are about to go (prerm remove, postrm). When the
@@ -76,7 +90,7 @@ caramos_patches_release() {
         by=$(dpkg-divert --listpackage "$path") || return
         diverted=$(dpkg-divert --truename "$path") || return
         if [ "$by" = "$DPKG_MAINTSCRIPT_PACKAGE" ] && [ "$diverted" != "$damaged" ] &&
-            caramos_patches_plain "$DPKG_ROOT$path"; then
+            caramos_divert_plain "$DPKG_ROOT$path"; then
             rm -f -- "$DPKG_ROOT$diverted" || return
         fi
     done
@@ -84,40 +98,41 @@ caramos_patches_release() {
 
 # caramos_patches_group FOLDER NAME: FOLDER holds the manifest. The steps of TC-MS-08, 09 and 10.
 caramos_patches_group() {
-    local back file held line lines missing owner present record records status suffix target
-    lines=$(awk -F '\t' -v name="$2" '$1 == name { print $2 "|" $4 "|" $5 "|" $3 }' "$1/manifest") || return
-    records=
+    local back file held other owner present record records suffix target
+    records=$(caramos_patches_records "$1" "$2") || return
     back=
-    for line in $lines; do
-        records="${records:+$records }$line"
-        back="$line${back:+ $back}"
+    for record in $records; do
+        back="$record${back:+ $back}"
     done
-    # 1. Divert every target. One that this package does not hold is never touched, nor are the others.
+    # 1. Ask for every target, and only then divert them. One that this package may not change is never touched.
+    caramos_patches_ask "$records" || return
+    if [ -n "$caramos_patches_refused" ]; then
+        caramos_patches_leave "$2" "$back" || return
+        return 0
+    fi
     for record in $records; do
         caramos_patches_fields "$record"
-        status=0
-        caramos_divert "$target" "$suffix" "$owner" "$held" || status=$?
-        case $status in
-            0) ;;
-            1)
-                caramos_log "patch: $2 failed, its files stay as they are"
-                return 0
-                ;;
-            *) return "$status" ;;
-        esac
+        caramos_divert "$target" "$suffix" "$owner" "$held" || return
     done
-    # 2. No file of the owner: it is not installed, or no longer ships it. What it had there goes.
-    missing=
+    # 2. The owner has no such file: it is not installed, or no longer ships it. What it had there goes. Or it is no
+    # plain file, such as a link of the owner's new version, or one that a person had made: it is used as it is. (But a
+    # folder cannot take the place of a file.)
+    other=
     present=
     for record in $records; do
         caramos_patches_fields "$record"
-        if caramos_patches_plain "$DPKG_ROOT$target$suffix"; then
+        file=$DPKG_ROOT$target$suffix
+        if caramos_patches_folder "$file"; then
+            return 1
+        fi
+        if caramos_divert_there "$file"; then
             present=yes
-        else
-            missing=yes
+        fi
+        if ! caramos_divert_plain "$file"; then
+            other=yes
         fi
     done
-    if [ -n "$missing" ]; then
+    if [ -n "$other" ]; then
         caramos_patches_upstream "$back" || return
         if [ -n "$present" ]; then
             caramos_log "patch: skipped $2, using upstream"
@@ -148,6 +163,135 @@ caramos_patches_group() {
     fi
 }
 
+# caramos_patches_ask RECORDS: may this package divert and change every target? caramos_patches_refused holds those
+# that it may not, each between two spaces, with a log line for each. caramos_patches_frozen says that a person froze
+# one of them that is not as its owner ships it, so it may call what a patch adds to another.
+caramos_patches_ask() {
+    local by diverted file held owner record recorded status suffix target
+    caramos_patches_refused=
+    caramos_patches_frozen=
+    for record in $1; do
+        caramos_patches_fields "$record"
+        file=$DPKG_ROOT$target
+        status=0
+        caramos_divert_allowed "$target" "$suffix" "$held" || status=$?
+        case $status in
+            0)
+                if caramos_patches_folder "$file"; then
+                    caramos_log "divert: $target cannot be changed, left alone"
+                    caramos_patches_refused="${caramos_patches_refused:- }$target "
+                fi
+                continue
+                ;;
+            1) caramos_patches_refused="${caramos_patches_refused:- }$target " ;;
+            *) return "$status" ;;
+        esac
+        by=$(dpkg-divert --listpackage "$target") || return
+        if [ "$by" = "$DPKG_MAINTSCRIPT_PACKAGE" ]; then
+            diverted=$(dpkg-divert --truename "$target") || return
+            if ! caramos_divert_same "$DPKG_ROOT$diverted" "$file"; then
+                caramos_patches_frozen=yes
+            fi
+        elif [ -z "$by" ]; then
+            recorded=$(caramos_recorded_md5 "$owner" "$target") || return
+            if ! caramos_divert_is "$file" "$recorded"; then
+                caramos_patches_frozen=yes
+            fi
+        fi
+    done
+}
+
+# caramos_patches_leave NAME RECORDS, the last line first, after caramos_patches_ask has refused a target: undo our
+# diversions of the others, so that they follow their owner again. But next to a patched file that a person froze the
+# patched ones stay, until the person takes the lock away: dpkg alone could not have updated that file either.
+caramos_patches_leave() {
+    local by diverted held others owner patched record status suffix target
+    others=
+    patched=
+    for record in $2; do
+        caramos_patches_fields "$record"
+        by=$(dpkg-divert --listpackage "$target") || return
+        if [ "$by" != "$DPKG_MAINTSCRIPT_PACKAGE" ]; then
+            continue
+        fi
+        diverted=$(dpkg-divert --truename "$target") || return
+        if caramos_divert_there "$DPKG_ROOT$target" &&
+            ! caramos_divert_same "$DPKG_ROOT$diverted" "$DPKG_ROOT$target"; then
+            patched=yes
+        fi
+        case "$caramos_patches_refused" in
+            *" $target "*) continue ;;
+        esac
+        others="$others $target"
+        status=0
+        caramos_divert_damaged "$target" || status=$?
+        case $status in
+            0)
+                # Nothing to give back before the owner's next update.
+                caramos_log "patch: waiting for $1, $diverted is damaged"
+                return 0
+                ;;
+            1) ;;
+            *) return "$status" ;;
+        esac
+    done
+    if [ -n "$patched" ] && [ -n "$caramos_patches_frozen" ]; then
+        others=
+    fi
+    for target in $others; do
+        caramos_undivert "$target" patched || return
+    done
+    if [ -n "$patched" ] && [ -n "$others" ]; then
+        caramos_log "patch: $1 failed, using upstream"
+    else
+        caramos_log "patch: $1 failed, its files stay as they are"
+    fi
+}
+
+# caramos_patches_retreat FOLDER NAME: something failed; the owner's files, for the targets that this package diverts.
+# Only when every one of the group is as its owner ships it: a diverted file that is damaged, or edited before the
+# packages came, is no better than the patched file, and an older form of ours may call what another one lacks.
+caramos_patches_retreat() {
+    local back by diverted file held owner owners record records recorded suffix target
+    records=$(caramos_patches_records "$1" "$2") || return
+    back=
+    for record in $records; do
+        caramos_patches_fields "$record"
+        by=$(dpkg-divert --listpackage "$target") || return
+        diverted=$(dpkg-divert --truename "$target") || return
+        file=$DPKG_ROOT$target
+        if [ "$by" = "$DPKG_MAINTSCRIPT_PACKAGE" ]; then
+            if [ "$diverted" != "$target$suffix" ]; then
+                return 1
+            fi
+            file=$DPKG_ROOT$diverted
+            back="$record${back:+ $back}"
+        fi
+        if caramos_divert_plain "$file"; then
+            recorded=$(caramos_recorded_md5 "$owner" "$target") || return
+            if [ -n "$recorded" ]; then
+                caramos_divert_is "$file" "$recorded" || return
+            elif [ ! -s "$file" ]; then
+                return 1
+            fi
+        elif caramos_patches_folder "$file"; then
+            return 1
+        elif ! caramos_divert_there "$file"; then
+            # The target goes, unless it is the original: a run was cut before that was copied to its diverted name.
+            owners=$(caramos_divert_owners "$target") || return
+            if [ -n "$owners" ]; then
+                return 1
+            fi
+        fi
+    done
+    caramos_patches_upstream "$back"
+}
+
+# caramos_patches_records FOLDER NAME: print the lines of a group, each as caramos_patches_fields reads it.
+caramos_patches_records() {
+    awk -F '\t' -v name="$2" '$1 == name { print $2 "|" $4 "|" $5 "|" $3 }' "$1/manifest"
+}
+
 # caramos_patches_fields RECORD: set target, suffix, held (`local` or empty) and owner from
 # <target>|<suffix>|<local or empty>|<owner>, for the function that calls it.
 caramos_patches_fields() {
@@ -159,8 +303,8 @@ caramos_patches_fields() {
     held=${held%%|*}
 }
 
-# caramos_patches_upstream RECORDS, the last line first: each target becomes a copy of its owner's file, or goes when
-# there is none.
+# caramos_patches_upstream RECORDS, the last line first: each target becomes a copy of what its owner has at the
+# diverted name, a link too, or goes when there is nothing.
 caramos_patches_upstream() {
     local diverted file held owner record suffix target
     for record in $1; do
@@ -168,11 +312,11 @@ caramos_patches_upstream() {
         file=$DPKG_ROOT$target
         diverted=$file$suffix
         rm -f -- "$file.caramos-new" || return
-        if caramos_patches_plain "$diverted"; then
+        if caramos_divert_there "$diverted"; then
             if ! caramos_patches_same "$diverted" "$file"; then
                 caramos_copy "$diverted" "$file" || return
             fi
-        elif [ -e "$file" ] || [ -L "$file" ]; then
+        elif caramos_divert_there "$file"; then
             rm -f -- "$file" || return
             caramos_patches_rmdir "$(dirname -- "$target")" || return
         fi
@@ -359,10 +503,12 @@ caramos_patches_tidy() {
     done
 }
 
-# caramos_patches_plain FILE, on disk: a regular file, not a link. caramos_patches_same FILE FILE: both, and equal.
-caramos_patches_plain() {
-    [ -f "$1" ] && [ ! -L "$1" ]
+# caramos_patches_folder FILE, on disk: a folder, not a link to one.
+caramos_patches_folder() {
+    [ -d "$1" ] && [ ! -L "$1" ]
 }
+
+# caramos_patches_same FILE FILE, both on disk: equal, and with the same mode. (Every link has the same.)
 caramos_patches_same() {
-    caramos_patches_plain "$1" && caramos_patches_plain "$2" && cmp -s -- "$1" "$2"
+    caramos_divert_same "$1" "$2" && [ "$(stat -c %a -- "$1")" = "$(stat -c %a -- "$2")" ]
 }

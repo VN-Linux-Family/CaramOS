@@ -9,7 +9,8 @@
 #
 # OURS says what of this package may stand at PATH: `patched` for a file that lib/patches.sh made, the path of our own
 # file for a link to it, or nothing for a hidden file and when nobody knows. Any other file is somebody's. It stays, or
-# goes to .dpkg-old next to it, with a log line (caramos_divert_aside): nothing of a person disappears without a word.
+# goes to .dpkg-old next to it, with a log line (caramos_divert_aside). Only a `patched` file is always taken for ours:
+# what a person changed in it since is gone, without a line, when it is built again or goes back to its owner.
 #
 # Every step that can fail says `|| return`: in a function that is called behind `if`, `!`, && or ||, and in all that it
 # calls, sh ignores `set -e`.

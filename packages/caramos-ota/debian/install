@@ -197,6 +197,10 @@ etc/xdg/autostart/caramos-customize-first-run.desktop etc/xdg/autostart/
 etc/xdg/autostart/caramos-look-login.desktop etc/xdg/autostart/
 usr/share/caramos-ota/look-system usr/share/caramos-ota/
 usr/share/plymouth/themes/caramos-khe usr/share/plymouth/themes/
+usr/lib/caramos-ota/boot-cover usr/lib/caramos-ota/
+usr/lib/caramos-ota/boot-cover-start usr/lib/caramos-ota/
+usr/share/caramos-ota/boot-cover.z usr/share/caramos-ota/
+usr/share/lightdm/lightdm.conf.d/60-caramos-boot-cover.conf usr/share/lightdm/lightdm.conf.d/
 etc/skel/.config/caramos/look/first-run etc/skel/.config/caramos/look/
 usr/share/nemo/actions/caramos-customize.nemo_action usr/share/nemo/actions/
 usr/share/caramos-ota/customize/extension/caramos-look@caramos usr/share/cinnamon/extensions/

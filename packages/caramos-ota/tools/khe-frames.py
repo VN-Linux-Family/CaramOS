@@ -13,9 +13,16 @@ Writes throbber-0001.png ... throbber-0060.png (Plymouth's two-step loops the th
 a second, so 60 frames show each one once) and animation-0001.png, the logo still: two-step takes a theme's
 throbber-* frames for its end animation, and drops the throbber, when the theme has no animation-* frames. --check
 draws every petal lit into OUT_DIR/check-*.png and prints how far it is from BASE.png. Needs Pillow (python3-pil).
+
+Two more files show the same logo before and after Plymouth, so the frames go on without a gap:
+  usr/share/caramos-ota/boot-cover.z  the 60 frames on black, 32 bits, blue first, zlib: usr/lib/caramos-ota/boot-cover
+                                      shows them from Xorg's start until the desktop is drawn;
+  assets/grub/loading.png             the logo in the middle of 1920 x 1080: the USB's GRUB shows it while it reads the
+                                      kernel (scripts/boot_config.sh).
 """
 import math
 import sys
+import zlib
 from pathlib import Path
 
 from PIL import Image, ImageChops, ImageDraw
@@ -84,6 +91,12 @@ def save(im, path):
     im.quantize(colors=COLOURS, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE).save(path, optimize=True)
 
 
+def on_black(im):
+    out = Image.new("RGBA", im.size, (0, 0, 0, 255))
+    out.alpha_composite(im.convert("RGBA"))
+    return out
+
+
 def main(argv):
     here = Path(__file__).resolve().parent.parent
     paths = [a for a in argv if not a.startswith("--")]
@@ -105,6 +118,13 @@ def main(argv):
         t = f / FRAMES
         save(logo([light(k, t) for k in range(5)], base), out / f"throbber-{f + 1:04d}.png")
     save(logo([1.0] * 5, base), out / "animation-0001.png")
+    if len(paths) < 2:
+        cover = b"".join(on_black(Image.open(p)).tobytes("raw", "BGRA") for p in sorted(out.glob("throbber-*.png")))
+        (here / "usr/share/caramos-ota/boot-cover.z").write_bytes(zlib.compress(cover, 9))
+        # The first frame, as Plymouth starts with it.
+        screen = Image.new("RGB", (1920, 1080))
+        screen.paste(on_black(Image.open(out / "throbber-0001.png")).convert("RGB"), ((1920 - SIZE) // 2, (1080 - SIZE) // 2))
+        screen.save(here.parent.parent / "assets/grub/loading.png", optimize=True)
 
 
 if __name__ == "__main__":

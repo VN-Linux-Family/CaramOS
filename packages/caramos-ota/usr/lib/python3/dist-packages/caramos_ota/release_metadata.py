@@ -25,6 +25,7 @@ RELEASE_HISTORY: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], .
             "vào ứng dụng để ghim hoặc bỏ ghim.",
             "CaramOS Looks đang là bản beta. Thấy lỗi hay chỗ chưa ưng, bấm dấu hỏi ở góc phải thanh tác vụ rồi chọn "
             "Góp ý.",
+            "Lúc bật máy, logo CaramOS chạy liền một mạch tới khi vào desktop, không còn chớp đen nhiều lần.",
             "Control Center: danh sách Wi-Fi và Bluetooth mở mượt hơn.",
             "Bảng Super+V (những gì đã sao chép) tối hoặc sáng theo giao diện của máy, và không còn để biểu tượng cây kéo "
             "ở khay.",
@@ -41,6 +42,8 @@ RELEASE_HISTORY: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], .
             "app to pin or unpin it.",
             "CaramOS Looks is in beta. If something is broken or feels wrong, click the question mark at the right end "
             "of the taskbar, then Send feedback.",
+            "At start-up the CaramOS logo keeps moving until the desktop is there; the screen no longer goes black "
+            "again and again.",
             "Control Center: the Wi-Fi and Bluetooth lists open smoothly.",
             "The Super+V clipboard menu follows the desktop's light or dark, and its scissors icon no longer sits in the "
             "tray.",

@@ -379,13 +379,14 @@ var Launcher = class Launcher {
         let height = this._maxHeight;
         if (!(this._rest || this._restId)) {
             this.panel.height = -1;
-            // A widget made just now has no margins until its style is read (the lines': 16 px): read it first, or the
-            // bubble came out that much short, with a scroll bar.
+            // A widget made just now has no margins, padding or spacing until its style is read (a line's 16 px, the
+            // body's 4): read them all first, or the bubble came out that much short, with a scroll bar. The tiles have
+            // a height of their own.
             const styled = actor => {
                 if (actor.ensure_style) actor.ensure_style();
-                actor.get_children().forEach(styled);
+                if (!(actor instanceof St.Button)) actor.get_children().forEach(styled);
             };
-            this.body.get_children().filter(c => c === this.top || c.height < px(40)).forEach(styled);
+            styled(this.panel);
             const [, natural] = this.panel.get_preferred_height(this._width);
             height = Math.min(this._maxHeight, Math.max(Math.ceil(natural), px(MIN_HEIGHT)));
         }

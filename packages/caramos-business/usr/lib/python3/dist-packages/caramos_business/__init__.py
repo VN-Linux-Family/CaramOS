@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-VERSION = "0.4.2"
+VERSION = "0.4.3"
 
 ETC = Path("/etc/caramos-business")
 ROLE_FILE = ETC / "role"

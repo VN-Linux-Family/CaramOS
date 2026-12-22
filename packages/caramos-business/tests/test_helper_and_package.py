@@ -751,8 +751,18 @@ class PackageTests(unittest.TestCase):
         self.assertRegex(depends, r"avahi-utils\s*\|\s*cups-ipp-utils")
 
     def test_version(self) -> None:
+        # UNRELEASED until the release: "No unfinished entry" of plan-phase-4a-release.md gives it its series.
         changelog = (ROOT / "debian/changelog").read_text().splitlines()[0]
-        self.assertEqual(f"caramos-business ({caramos_business.VERSION}) noble; urgency=medium", changelog)
+        version = re.escape(caramos_business.VERSION)
+        self.assertRegex(changelog, rf"^caramos-business \({version}\) (noble|UNRELEASED); urgency=medium$")
+        self.assertIn(f'name = "caramos-business-agent"\nversion = "{caramos_business.VERSION}"\n',
+                      (ROOT / "agent/Cargo.toml").read_text())
+
+    def test_the_settings_hear_of_this_version(self) -> None:
+        # caramos-settings-common 1.7 adds CaramOS's Firefox entries when 0.4.3 is configured, however late that is.
+        lines = (ROOT / "debian/triggers").read_text().splitlines()
+        self.assertIn("activate-noawait /usr/lib/caramos-business/caramos-business-agent", lines)
+        self.assertIn("/usr/lib/caramos-business/caramos-business-agent", (ROOT / "debian/rules").read_text())
 
     def test_translations_complete(self) -> None:
         def entries(path: Path) -> dict[str, list[str]]:

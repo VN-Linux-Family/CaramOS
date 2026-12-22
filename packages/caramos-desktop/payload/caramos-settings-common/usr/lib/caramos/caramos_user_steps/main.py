@@ -1,0 +1,322 @@
+"""The runner (design 4.3), started by /etc/X11/Xsession.d/97caramos-user-steps before the desktop, as the person.
+
+`user-steps <desktop>`: decides what this account needs (decide.py) and runs the steps of this desktop that are newer
+than its stamp, in number order. It never keeps anybody from the desktop: every error ends in exit 0, the snippet
+stops it after 60 seconds, a step's output goes nowhere, and a full or read-only home just leaves the stamp as it was.
+
+Before a step starts, its number and try count go into the stamp, so a step that the time limit kills counts as a
+try. A step that raises stops the run and is tried again at the next login; one that was started three times without
+finishing is given up, with a log line, and the next one runs. The stamp moves after each finished step. No step
+starts after START_STEPS_UNTIL seconds: it would be killed through no fault of its own; the next login carries on.
+The log, `user-steps.log` next to the stamp, is the person's own (0600) and keeps the last 200 lines.
+"""
+
+from __future__ import annotations
+
+import fcntl
+import os
+import pwd
+import stat
+import sys
+import time
+from collections.abc import Mapping
+from contextlib import redirect_stderr, redirect_stdout
+from datetime import datetime, timezone
+from pathlib import Path
+
+from .accounts import ACCOUNTS, Accounts, AccountsError, read_accounts, reference_date, system_ready
+from .decide import CONVERT, RUN, STAMP, WAIT, Account, decide
+from .old_defaults import PATH as OLD_DEFAULTS, OldDefaults
+from .session import Session
+from .stamp import (
+    LOCK_NAME,
+    LOG_NAME,
+    STAMP_NAME,
+    Line,
+    Stamp,
+    read_regular,
+    read_stamp,
+    state_folder,
+    write_file,
+    write_stamp,
+)
+from .steps import Step, find_steps, latest, load
+
+DESKTOPS = ("cinnamon", "xfce")
+STEPS = Path("usr/share/caramos/user-steps")
+MAX_TRIES = 3
+LOG_LINES = 200
+LOG_MAX_BYTES = 16 * 1024 * 1024
+# A second login of the same account (another seat, a second session) waits this long for the first one's run.
+LOCK_WAIT = 20.0
+# The snippet stops the runner after 60 seconds, start-up and lock wait included; no step starts after this.
+START_STEPS_UNTIL = 40.0
+USAGE = "usage: user-steps cinnamon|xfce\n"
+
+
+def main(argv: list[str], *, root: Path = Path("/"), environ: Mapping[str, str] | None = None) -> int:
+    """Exit 2 on wrong arguments, else always 0."""
+    if len(argv) != 1 or argv[0] not in DESKTOPS:
+        sys.stderr.write(USAGE)
+        return 2
+    started = time.monotonic()
+    environ = dict(os.environ if environ is None else environ)
+    with open(os.devnull, "w", encoding="utf-8") as quiet, redirect_stdout(quiet), redirect_stderr(quiet):
+        try:
+            _Run(argv[0], Path(root), environ, started).go()
+        except Exception:  # noqa: BLE001 - nothing may keep the person from the desktop
+            pass
+    return 0
+
+
+def home_older(home: Path, root: Path, environ: Mapping[str, str]) -> bool:
+    """Whether the home holds CaramOS state dated before the handover's done marker (or the seeding): dconf's user
+    database or caramos-ota's queue of login actions, found where dconf (GLib) and caramos-ota look for them."""
+    reference = reference_date(root)
+    if reference is None:
+        return False
+    config = environ.get("XDG_CONFIG_HOME") or str(home / ".config")
+    state = environ.get("XDG_STATE_HOME") or str(home / ".local/state")
+    for path in (Path(config, "dconf/user"), Path(state, "caramos/login-actions.json")):
+        try:
+            when = datetime.fromtimestamp(os.stat(path).st_mtime, timezone.utc)
+        except (OSError, ValueError, OverflowError):
+            continue
+        if when < reference:
+            return True
+    return False
+
+
+class _Run:
+    def __init__(self, desktop: str, root: Path, environ: dict[str, str], started: float) -> None:
+        self.desktop = desktop
+        self.root = root
+        self.environ = environ
+        self.started = started
+        self.log_path: Path | None = None
+        self.stamp_path: Path | None = None
+        self.written = ""
+
+    # --- log -----------------------------------------------------------------------------------------------------
+
+    def log(self, message: str) -> None:
+        if self.log_path is None:
+            return
+        line = " ".join(message.split()) + "\n"
+        try:
+            descriptor = os.open(
+                self.log_path,
+                os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC,
+                0o600,
+            )
+        except OSError:
+            return
+        try:
+            opened = os.fstat(descriptor)
+            if not stat.S_ISREG(opened.st_mode):
+                return
+            if opened.st_mode & 0o077:
+                os.fchmod(descriptor, 0o600)
+            os.write(descriptor, line.encode("utf-8", "replace"))
+        except OSError:
+            pass
+        finally:
+            os.close(descriptor)
+
+    def _trim_log(self) -> None:
+        if self.log_path is None:
+            return
+        try:
+            lines = read_regular(self.log_path, LOG_MAX_BYTES, follow=False).splitlines(keepends=True)
+            if len(lines) > LOG_LINES:
+                write_file(self.log_path, b"".join(lines[-LOG_LINES:]))
+        except OSError:
+            pass
+
+    # --- the run -------------------------------------------------------------------------------------------------
+
+    def go(self) -> None:
+        uid = os.getuid()
+        if uid == 0:
+            return
+        home = self._home(uid)
+        if home is None:
+            return
+        folder = state_folder(home, self.environ)
+        try:
+            folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+        except OSError:
+            return
+        self.log_path = folder / LOG_NAME
+        self.stamp_path = folder / STAMP_NAME
+        now = datetime.now().astimezone().isoformat(timespec="seconds")
+        self.log(f"user-steps: login at {now}, {self.desktop}")
+        try:
+            lock = self._lock(folder)
+            if lock is False:
+                self.log("user-steps: another login of this account is running the steps")
+                return
+            try:
+                self._decide_and_act(uid, home)
+            finally:
+                if isinstance(lock, int):
+                    os.close(lock)
+        except Exception as error:  # noqa: BLE001
+            self.log(f"user-steps: stopped: {type(error).__name__}: {str(error)[:200]}")
+        finally:
+            self.log(f"user-steps: finished in {round((time.monotonic() - self.started) * 1000)} ms")
+            self._trim_log()
+
+    def _home(self, uid: int) -> Path | None:
+        value = self.environ.get("HOME", "")
+        if not value.startswith("/"):
+            try:
+                value = pwd.getpwuid(uid).pw_dir
+            except KeyError:
+                return None
+        home = Path(value)
+        if home == Path("/") or not home.is_dir():
+            return None
+        return home
+
+    def _user(self, uid: int) -> str:
+        try:
+            return pwd.getpwuid(uid).pw_name
+        except KeyError:
+            return self.environ.get("USER") or self.environ.get("LOGNAME") or ""
+
+    def _lock(self, folder: Path) -> int | bool | None:
+        """A descriptor that holds the lock; False when another run holds it for longer than LOCK_WAIT; None when
+        the home cannot lock (some network shares): the run goes on without."""
+        try:
+            descriptor = os.open(folder / LOCK_NAME, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
+        except OSError:
+            return None
+        deadline = time.monotonic() + LOCK_WAIT
+        while True:
+            try:
+                fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                return descriptor
+            except BlockingIOError:
+                if time.monotonic() >= deadline:
+                    os.close(descriptor)
+                    return False
+                time.sleep(0.1)
+            except OSError:
+                os.close(descriptor)
+                return None
+
+    def _decide_and_act(self, uid: int, home: Path) -> None:
+        assert self.stamp_path is not None
+        user = self._user(uid)
+        folder = self.root / STEPS
+        steps = find_steps(folder, self.desktop)
+        newest = max((step.number for step in steps), default=0)
+        stamp = read_stamp(self.stamp_path)
+        self.written = stamp.text()
+        accounts: Accounts | AccountsError | None
+        try:
+            accounts = read_accounts(self.root / ACCOUNTS)
+        except AccountsError as error:
+            accounts = error
+        decision = decide(
+            stamp=stamp,
+            latest=newest,
+            account=Account(uid, user, self.desktop),
+            home_older=home_older(home, self.root, self.environ),
+            accounts=accounts,
+            ready=system_ready(self.root),
+        )
+        self.log(f"user-steps: {decision.why}")
+        if decision.action == WAIT:
+            return
+        valid = accounts if isinstance(accounts, Accounts) else None
+        session = Session(
+            desktop=self.desktop,
+            home=home,
+            user=user,
+            uid=uid,
+            environ=self.environ,
+            log=self.log,
+            old_defaults=OldDefaults.load(self.root / OLD_DEFAULTS),
+            root=self.root,
+        )
+        if decision.action == CONVERT:
+            assert valid is not None
+            self._convert(session, stamp, valid, folder)
+            return
+        if valid is not None:
+            stamp.accounts = valid.id
+        if decision.action == STAMP:
+            stamp.desktops[self.desktop] = Line(newest)
+            self._save(stamp)
+            self.log(f"user-steps: stamped at {newest}")
+            return
+        assert decision.action == RUN
+        if self.desktop not in stamp.desktops:
+            # Rule 4 or 5: from the baseline. The other desktop gets its line at its own baseline too: once this
+            # desktop's steps rewrite dconf/user, rule 5 could no longer tell that the home is old.
+            for desktop in DESKTOPS:
+                if desktop != self.desktop and desktop not in stamp.desktops:
+                    stamp.desktops[desktop] = Line(valid.baseline.get(desktop, 0) if valid is not None else 0)
+        self._run_steps(session, stamp, decision.start, steps)
+
+    def _save(self, stamp: Stamp) -> None:
+        assert self.stamp_path is not None
+        text = stamp.text()
+        if text == self.written:
+            return
+        write_stamp(self.stamp_path, stamp)
+        self.written = text
+
+    def _run_steps(self, session: Session, stamp: Stamp, start: int, steps: list[Step]) -> None:
+        line = stamp.desktops.get(self.desktop)
+        failed, tries = (line.failed, line.tries) if line is not None else (None, 0)
+        current = start
+        stamp.desktops[self.desktop] = Line(current, failed, tries) if failed is not None else Line(current)
+        for step in steps:
+            if step.number <= current:
+                continue
+            before = tries if failed == step.number else 0
+            if before >= MAX_TRIES:
+                self.log(f"user-steps: gave up {step.label} after {before} tries")
+                current, failed, tries = step.number, None, 0
+                stamp.desktops[self.desktop] = Line(current)
+                self._save(stamp)
+                continue
+            if time.monotonic() - self.started >= START_STEPS_UNTIL:
+                self.log(f"user-steps: no time left for {step.label}, it runs at the next login")
+                break
+            failed, tries = step.number, before + 1
+            stamp.desktops[self.desktop] = Line(current, failed, tries)
+            # Written before the step starts: a step the time limit kills still counts as a try.
+            self._save(stamp)
+            try:
+                run = getattr(load(step), "run")
+                run(session)
+            except (Exception, SystemExit) as error:  # noqa: BLE001
+                self.log(
+                    f"user-steps: {step.label} failed (try {tries} of {MAX_TRIES}): "
+                    f"{type(error).__name__}: {str(error)[:200]}"
+                )
+                return
+            current, failed, tries = step.number, None, 0
+            stamp.desktops[self.desktop] = Line(current)
+            self._save(stamp)
+            self.log(f"user-steps: ran {step.label}")
+        self._save(stamp)
+
+    def _convert(self, session: Session, stamp: Stamp, accounts: Accounts, folder: Path) -> None:
+        """Task 11's conversion mode (convert.py), then both desktops stamped at their latest step and the
+        `accounts` line written; nothing is written when the conversion is not there or does not finish."""
+        try:
+            from .convert import convert
+        except ImportError:
+            self.log("user-steps: the conversion mode is not installed, waiting")
+            return
+        convert(session, accounts.id, root=self.root)
+        for desktop in DESKTOPS:
+            stamp.desktops[desktop] = Line(latest(folder, desktop))
+        stamp.accounts = accounts.id
+        self._save(stamp)
+        self.log("user-steps: converted")

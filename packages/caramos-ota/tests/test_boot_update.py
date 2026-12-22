@@ -14,7 +14,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 from caramos_ota import auto_update, cli, manifest
-from caramos_ota.constants import EXIT_APT, EXIT_LATER, EXIT_REPO
+from caramos_ota.constants import EXIT_APT, EXIT_LATER, EXIT_PENDING, EXIT_REPO
 from caramos_ota.models import ReleaseInfo
 from caramos_ota_update import cli as update_cli
 from caramos_ota_update import runner as runner_module
@@ -217,6 +217,33 @@ class BootRunTests(StateCase):
             self.assertEqual(1, auto_update.boot_run())
         self.assertEqual(auto_update.FAILED, self.result()["outcome"])
         self.assertIsNone(self.flag())
+
+    def test_a_pending_step_at_start_leaves_no_flag(self) -> None:
+        # The flag counts starts. One left by a step that only waits would show the update screen at every start and
+        # end in "gave up" after three (design 4.5); the next daily check leaves a new one when it is time.
+        for reason in (auto_update.ROLLOUT, auto_update.APT_BUSY):
+            self.state["transactions"] = [{"id": "t", "status": "pending", "pending": [
+                {"id": "20270101100000_handover", "reason": reason, "detail": ""}]}]
+            for start in range(1, 5):
+                with self.subTest(reason=reason, start=start):
+                    auto_update.skip_reason.return_value = (auto_update.IN_USE, "x")
+                    self.assertEqual(0, auto_update.run())   # the daily check, while someone works
+                    self.assertEqual(0, self.flag()["tries"])
+                    auto_update.skip_reason.return_value = None
+                    with mock.patch.object(auto_update, "run_upgrade", return_value=(EXIT_PENDING, "")) as upgrade:
+                        self.assertEqual(0, auto_update.boot_run())
+                        upgrade.assert_called_once()
+                        self.assertIsNone(self.flag())
+                        # The start after it: no flag, so no update and no screen.
+                        self.messages.clear()
+                        self.assertEqual(0, auto_update.boot_run())
+                        upgrade.assert_called_once()
+                    self.assertEqual([], self.messages)
+                    self.assertFalse((self.tmp / "boot-update-gave-up").exists())
+                    self.assertEqual((auto_update.SKIPPED, reason), (self.last_try()["outcome"],
+                                                                     self.last_try()["reason"]))
+                    self.assertFalse((self.tmp / "auto-update.json").exists())
+        auto_update.log_error.assert_not_called()
 
     def test_three_starts_without_the_update_finished_give_it_up(self) -> None:
         self.leave_flag(tries=auto_update.BOOT_TRIES)

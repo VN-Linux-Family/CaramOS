@@ -68,8 +68,20 @@ def mark_transaction_stopped(*, transaction_id: str, message: str) -> None:
 
     state = load_state()
     transaction = _selected_transaction(state, transaction_id)
+    transaction["current_migration"] = None
     transaction["message"] = message
     update_transaction_status(state, transaction_id, "stopped", now_iso())
+
+
+def mark_transaction_pending(*, transaction_id: str, pending: list[dict[str, str]]) -> None:
+    """The plan ended, but these migrations wait (id, reason, detail; caramos_ota_update.pending) and run again with
+    the next update. caramos_ota.auto_update.pending_reason reads why."""
+
+    state = load_state()
+    transaction = _selected_transaction(state, transaction_id)
+    transaction["current_migration"] = None
+    transaction["pending"] = pending
+    update_transaction_status(state, transaction_id, "pending", now_iso())
 
 
 def mark_transaction_failed(*, transaction_id: str, migration_id: str, message: str) -> None:

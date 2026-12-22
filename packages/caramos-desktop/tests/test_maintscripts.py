@@ -343,6 +343,18 @@ class ComposeTests(SourceCase):
         without = self.compose(self.source({}, shipped={"/etc/a": "a"}))
         self.assertNotIn("dconf-update-pending", "".join(without.values()))
 
+    def test_fragment_takes_the_dconf_flag_back(self) -> None:
+        # 40-session.postrm of caramos-settings-cinnamon, when nothing is left to compile: it runs after the flag.
+        area = 'if [ "$1" = purge ]; then rm -- "$DPKG_ROOT/var/lib/caramos-ota/dconf-update-pending"; fi\n'
+        script = self.compose(self.source({"40-a.postrm": area}, shipped={"/etc/dconf/db/local.d/50-x": "k"}))["postrm"]
+        state = self.tmp / "root/var/lib/caramos-ota"
+        state.mkdir(parents=True)
+        for event, left in (("remove", True), ("purge", False)):
+            with self.subTest(event):
+                result = run_script(script, event, DPKG_ROOT=str(self.tmp / "root"))
+                self.assertEqual((result.returncode, result.stderr), (0, ""))
+                self.assertEqual((state / "dconf-update-pending").exists(), left)
+
     def test_origin_of_every_part(self) -> None:
         # Somebody who reads an installed script finds the line of the source without a search.
         areas = {

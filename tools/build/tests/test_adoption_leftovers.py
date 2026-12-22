@@ -141,7 +141,13 @@ class ListTests(unittest.TestCase):
                    for path in binary.rglob("*") if not path.is_dir()}
         shipped = links | payload
         shipped |= {folder for path in shipped for folder in parents(path)}
-        self.assertEqual(sorted(paths & shipped), [])
+        # caramos-settings-cinnamon ships these three; the list names them for computers without Cinnamon only (its
+        # comment, test_the_conditions_are_written_down). Where the package is, it owns them, and 4b deletes no path that
+        # a package owns.
+        autostart = "/etc/xdg/xdg-cinnamon/autostart"
+        self.assertEqual(sorted(paths & shipped), [
+            f"{autostart}/mintupdate.desktop", f"{autostart}/org.gnome.Evolution-alarm-notify.desktop",
+            f"{autostart}/print-applet.desktop"])
 
     def test_nothing_that_others_write(self) -> None:
         # A listed folder brings the content of every file in it into the table, as CaramOS's. desktop-file-utils writes

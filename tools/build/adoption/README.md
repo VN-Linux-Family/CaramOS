@@ -1,0 +1,161 @@
+# adoption: which contents CaramOS itself ever wrote
+
+A 1.x machine holds files that the ISO and the OTA migrations wrote in `/etc`, in `/usr/local` and into other
+packages' files. The 1.7 packages may replace one only while its content is still CaramOS's own (design 4.5,
+[design.md](../../../docs/caramos-1.7-packages/design.md)). This folder finds every such content: from the **seed** of
+each released ISO, on which every released migration is then run again. Nothing here runs on users' machines.
+
+| File | What it is |
+|---|---|
+| `iso_seed.py` | takes a seed out of an ISO, on disk or on a server; lists what CaramOS put into an image that no list names |
+| `seed_pack.py` | the pack: `add`, `load`, `unpack`. Standard library only, and nothing else of this folder, so that it runs inside the container of the replay |
+| `iso-seeds.tar.xz` | the seeds: `index.json` and `blobs/<sha256>` |
+| `licences.tsv` | whose content the pack may hold, and under which licence |
+| `ignored-paths.txt` | files that no package owns and that need no owner, each with the reason |
+| `range/` | the container that reads an ISO on a web server through HTTP ranges |
+
+Needs Python 3.12, `xorriso`, `unsquashfs` 4.6 (`squashfs-tools`) and `git`; `fetch` needs Docker too.
+
+## Use
+
+```bash
+# From a local ISO. Mint's originals are mint22.3-cinnamon and mint22.3-xfce.
+python3 -I tools/build/adoption/iso_seed.py add --iso CaramOS-1.5.4-xfce-amd64.iso --release 1.5.4 --edition xfce
+python3 -I tools/build/adoption/iso_seed.py add --iso linuxmint-22.3-xfce-64bit.iso --release mint22.3 --edition xfce
+# From a server that has <base-url>/v<V>/CaramOS-<V>-<E>-amd64.iso; without --base-url, the project's SourceForge page.
+python3 -I tools/build/adoption/iso_seed.py fetch --release V --edition E [--base-url URL]
+# Exit 1 and one path per line when an image holds a file that no list names.
+python3 -I tools/build/adoption/iso_seed.py unlisted --iso CaramOS-1.5.4-xfce-amd64.iso --mint linuxmint-22.3-xfce-64bit.iso
+```
+
+Adding a seed again replaces it. Several `add` and `fetch` may run at the same time: each waits for the others before it
+reads the pack, and holds it until the new one is in place. A new release gets its seed as soon as its ISO exists (Task
+9 of [plan-phase-2b.md](../../../docs/caramos-1.7-packages/plan-phase-2b.md)). **`fetch` without `--base-url` reads from
+SourceForge: that run waits for the owner's OK**, and until then it has only met a server on 127.0.0.1.
+
+`unlisted` compares the image with Mint's of the same edition. Each path it prints goes into
+[takeover-paths.txt](../../../docs/caramos-1.7-packages/research/takeover-paths.txt) with what writes it, or into
+`ignored-paths.txt` with the reason. A folder in the first list says nothing about the files in it, so that a new file
+there still shows up; a folder in the second one covers its content, but where the ISO build downloaded it (`fetched:`),
+a file with a CaramOS name in it is reported all the same. Byte code (`__pycache__`) is left out by the tool. The replay
+asks `is_ignored(path, ignored, replay=True)`, for which nothing is fetched: whatever a migration changes in such a
+folder is reported.
+
+## What a seed holds
+
+`seed_paths()` puts the list together:
+
+- `SEED_DIRS`, whole;
+- every path of `takeover-paths.txt`, a folder with all its content;
+- every path of `packages/caramos-desktop/data/leftovers/*.txt`, wherever it lies. What the handover may delete needs
+  its checksum, a picture's too;
+- every absolute path that a migration, or a module next to them, writes as a string or joins from strings
+  (`SHARE / "x"`). They come from **every version in the history of `HEAD`**, which is more than all releases ever had.
+  So a replay does not skip a migration because the seed lacks a file. A folder that is named this way is only noted;
+- not below `BULK` (icon themes, wallpapers, Plymouth, fonts, the installer's slides, Mint's own catalogs, the weather
+  applet's code and icons), where dpkg overwrites whatever is there. There a path is taken only when a migration or a
+  leftovers list names it, and only that path: a folder that is named there is noted, without its content.
+
+In the index a seed (`Seed` in `seed_pack.py`) has `files` (path → `sha256`, `mode`, and dpkg's `owner` and
+`recorded_md5` when a package put the file there), `links`, `dirs` (folders to create although nothing in them is
+kept) and `packages` (name → version). A path is where the file lies: `/usr/lib/x`, also where dpkg says `/lib/x`; a
+diverted file counts at the name it was moved to.
+
+**Only a checksum** is kept of files over 1 MiB, of pictures and `.gresource`, and of programs (ELF): migrations ask
+whether they are there, and never read them. The same goes for every content without a licence (below). `unpack()`
+returns their names and writes a stand-in for each, the one line `caramos-seed-stand-in <sha256>` with the original's
+checksum: never an empty file, because some real files are empty. A program that is already there stays, so a container
+keeps its own `msgfmt` and `python3`: at a path that `unpack()` returned, a file that is no stand-in is the container's,
+and nothing to record.
+
+The same seeds give the same bytes, in whatever order they were added (with the same version of liblzma). A seed goes in
+only after its extraction ended without an error and brought every file it asked for; the new pack is written next to
+the old one, synced and renamed. What a killed `add` was writing (`.iso-seeds.tar.xz.*`, ignored by git) goes with the
+next `add`.
+
+## Whose content the pack holds
+
+The repository is public, so passing a file on needs a licence that allows it. **`add` keeps a content only when
+`licences.tsv` names one:** a row for the package that owns the file, or for the path when no package does. Everything
+else keeps its checksum only, and `add` prints what had no row; that is how a package that only an older ISO has comes
+up. Then read its copyright file, and add a row or leave it. `add` also prints **every file that only a row with a `*`
+let in**, those that no other seed has first, marked `new`: nobody may have looked at them, so look at those before the
+pack is committed. A row with `-` keeps a content out, also where the same bytes lie at a path that another row allows.
+The contents are configuration, menu entries, settings schemas and scripts of Ubuntu's and Mint's packages under the
+licence of each (full notices: `/usr/share/doc/<package>/copyright` of the version in the index), CaramOS's own files
+(GPL-3+), Cinnamenu and Blur Overview (GPL-3), the texts of the weather applet (MIT), three Nemo actions (GPL-2) and the
+style sheet of Cinnamon-Delight (GPL-3). No picture is in it.
+
+## What never leaves an image
+
+`DENIED`: the account files and their backups, the machine id, `/etc/ssh`, saved networks, Veyon's keys. They are not
+filtered out of a result. `unsquashfs` is started in one function, `_unpack()`, with a list of names of files, no folder
+and no pattern, and that function stops when one of them is denied. Every run also compares what came out with that
+list.
+
+The pack was read again after it was made (`CommittedPackTests` in `tools/build/tests/test_adoption_seed.py`, in every
+CI run): no denied path in the index, nothing from `/home` or `/root`, and in no content a private or public ssh key, a
+Wi-Fi password, a password hash, or somebody's home folder (three upstream files name an example, such as `/home/joe`).
+
+## Reading an ISO on a server
+
+`extract_remote()` asks for one byte first: it follows the redirects, learns the size, and refuses a server without
+range requests, which would send the whole ISO for every read. Then nbdkit's curl plugin and nbdfuse show the ISO as a
+file inside the container, and the same `extract()` runs on it, as your own user. The container gets `/dev/fuse`,
+`SYS_ADMIN` and no AppArmor profile, because Docker's refuses every mount. A read that fails is tried five times more.
+
+`CARAMOS_RANGE_TEST=1` runs the tests of this; with `CARAMOS_RANGE_ISO=<file>` they use a real ISO:
+
+```bash
+CARAMOS_RANGE_TEST=1 CARAMOS_RANGE_ISO=$PWD/CaramOS-1.5.4-cinnamon-amd64.iso \
+    python3 -B -m unittest discover -s tools/build/tests -t tools/build -p 'test_adoption*' -k remote_equals -v
+```
+
+Measured on 22/12/2026 with the 1.5.4 Cinnamon ISO (2,991,894,528 bytes) behind such a server on 127.0.0.1: the two
+trees were equal, and **35,848,193 bytes** were fetched in 476 requests. So about 1.1 GB for the 30 older ISOs, more
+where the squashfs has blocks of 1 MiB.
+
+## The seeds in the pack
+
+| Seed | Files | of them owned by a package | with their content | Links | Packages | Source |
+|---|---|---|---|---|---|---|
+| `1.5.4-cinnamon` | 1,358 | 857 | 1,200 | 140 | 2,066 | local ISO |
+| `1.5.4-xfce` | 1,073 | 862 | 1,001 | 131 | 2,042 | local ISO |
+| `mint22.3-cinnamon` | 832 | 815 | 754 | 123 | 2,005 | local ISO |
+| `mint22.3-xfce` | 816 | 800 | 760 | 120 | 1,965 | local ISO |
+
+2,235,604 bytes for the four, 1,860,868 of them for the first one; the second CaramOS edition added 281,952, Mint's two
+92,784. Over 10 MB in all, stop and trim `SEED_DIRS` (`test_small_enough_for_git`).
+
+The 30 released ISOs that are not in it yet, with the size that the 2b plan's survey recorded on 22/12/2026. A fetched
+one must have it (`iso_bytes`). They are read once `data/leftovers/` is filled (Task 12 of
+[plan-phase-2d.md](../../../docs/caramos-1.7-packages/plan-phase-2d.md)): a picture's checksum is taken only when a list
+names the picture, and the other way round every ISO would be read twice.
+
+| Release | Cinnamon, bytes | Xfce, bytes |
+|---|---|---|
+| 1.0.1 | 3982929920 | — |
+| 1.0.10 | 3981750272 | — |
+| 1.0.11 | 3981750272 | — |
+| 1.0.12 | 3986829312 | — |
+| 1.0.16 | 3999641600 | — |
+| 1.0.18 | 4011388928 | — |
+| 1.0.19 | 4011388928 | — |
+| 1.0.20 | 4011388928 | — |
+| 1.3.0 | 2846535680 | — |
+| 1.3.1 | 2846535680 | — |
+| 1.3.2 | 2846535680 | — |
+| 1.3.3 | 2846535680 | — |
+| 1.3.4 | 2846535680 | — |
+| 1.3.5 | 2846535680 | — |
+| 1.3.6 | 2846535680 | — |
+| 1.3.7 | 2849320960 | — |
+| 1.3.8 | 2846535680 | — |
+| 1.3.9 | 2846535680 | — |
+| 1.3.10 | 2846535680 | — |
+| 1.3.11 | 2846535680 | — |
+| 1.4.0 | 2849320960 | 2732224512 |
+| 1.5.0 | 2854891520 | 2737565696 |
+| 1.5.1 | 2854891520 | 2740236288 |
+| 1.5.2 | 2854891520 | 2740236288 |
+| 1.5.3.1 | 2991894528 | 2874454016 |

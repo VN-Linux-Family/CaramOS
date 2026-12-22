@@ -2,6 +2,8 @@
 build/
 # tools/build/ is source (stamp_test_build.py), not build output.
 !/tools/build/
+# What a killed iso_seed.py was writing; the next one removes it.
+/tools/build/adoption/.iso-seeds.tar.xz.*
 CaramOS-*.iso
 *.log
 

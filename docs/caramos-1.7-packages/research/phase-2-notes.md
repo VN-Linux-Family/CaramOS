@@ -31,6 +31,12 @@ stay as Task 3 made them, consistent with each other. Phase 2 has to add these p
 - `mintinstall.desktop` on the desktop of new accounts: ship it, or drop it if the Software Manager stays hidden
   (migration 20261215140000).
 
+**22/12 (2b, Task 6):** `/etc/skel/.local/share/locale` is in takeover-paths.txt and in file-owners.md now, with five
+more paths that `tools/build/adoption/iso_seed.py unlisted` found on the 1.5.4 ISOs: two backups that migration
+20260803120000 leaves next to the Cinnamon files it patches, `goa.monitor.distrib`, and the two icons in Cinnamenu's
+`5.8` folder that hook 0170-b replaces by the logo. The other two paths of the table are on neither image, so they come
+with the replay of 2b's Task 7.
+
 To find more of the same kind: every string literal of every migration, compared with takeover-paths.txt without
 counting a listed parent folder as cover (Task 3's scan), restricted this time to the D-, E- and H-only rows.
 

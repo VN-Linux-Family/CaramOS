@@ -45,6 +45,7 @@ CHECKSUMS = "data/known-checksums.tsv"
 OLD_DEFAULTS = "data/old-defaults.json"
 LEFTOVERS = "data/leftovers"
 PATCHES_DIR = "usr/share/caramos/patches"
+DCONF_DB = "/etc/dconf/db/"
 
 SCRIPTS = ("preinst", "postinst", "prerm", "postrm")
 # The kinds that name a file of another package, with their columns.
@@ -102,6 +103,7 @@ DECLARED_FUNCTIONS = {
     "caramos_hide": "write the line in <area>.hide",
     "caramos_replace": "write the line in <area>.replace",
     "caramos_patches_apply": "write the line in <area>.patches",
+    "caramos_patches_release": "write the line in <area>.patches",
     "caramos_adopt_preinst": "ship the file at its old path under /etc, nothing more",
     "caramos_adopt_postinst": "ship the file at its old path under /etc, nothing more",
     "caramos_adopt_postrm": "ship the file at its old path under /etc, nothing more",
@@ -396,6 +398,15 @@ class _Package:
             return
         if not self._names_target(place, target) or not self._is_owner(place, owner):
             return
+        if target.startswith(DCONF_DB):
+            # A person's file there goes to .dpkg-old, and the original to .distrib or .real: dconf compiles every file
+            # of the folder, whatever its name, so their keys would still apply.
+            self.mistake(
+                place,
+                f"{target} is under {DCONF_DB}, where dconf reads every file whatever its name: ship a keyfile of"
+                " your own there instead",
+            )
+            return
         if kind == "replace":
             if not self._is_path(place, own_file):
                 return
@@ -598,13 +609,17 @@ class _Package:
         # In the order in which they are made; undone the other way round, so that no file is ever left calling another
         # one that has already gone back.
         declared = [line for kind in ("hide", "replace", "patches") for line in self.diversions[kind]]
+        patches = self.diversions["patches"]
+        groups = {line.group: [other.target for other in patches if other.group == line.group] for line in patches}
         undivert = [
+            # A patched file whose diverted one is damaged stays, and so do the others of its group (lib/patches.sh).
+            *_origins(line.place for line in patches),
+            *(f"caramos_patches_release {_words(group, *targets)}" for group, targets in groups.items()),
             *_origins(line.place for line in reversed(declared)),
             " ".join(["caramos_undivert_all", *(line.undivert_arguments for line in reversed(declared))]),
         ]
-        patches = self.diversions["patches"]
         flag = []
-        if any(target.startswith("/etc/dconf/db/") for target in adopted):
+        if any(target.startswith(DCONF_DB) for target in adopted):
             # caramos-ota's service then runs `dconf update` at the next start: under it a running Cinnamon crashes.
             state = '"$DPKG_ROOT/var/lib/caramos-ota'
             flag = [f"if [ -d {state}\" ]; then echo 'dconf update' > {state}/dconf-update-pending\"; fi"]

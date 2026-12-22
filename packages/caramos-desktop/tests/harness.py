@@ -64,7 +64,7 @@ ROOT_REFUSED = (
 
 TRACED = (
     "openat,creat,mkdir,mkdirat,rename,renameat,renameat2,unlink,unlinkat,symlink,symlinkat,link,linkat,chmod,fchmodat,"
-    "rmdir,truncate,ftruncate,fchownat,chown,lchown"
+    "rmdir,truncate,ftruncate,fchownat,chown,lchown,fchown,fchmod,fchmodat2,utimensat"
 )
 TRACED_CALLS = frozenset(TRACED.split(","))
 # Traced as well, to tell the processes of host dpkg hooks apart (hook_processes) and to follow each process's
@@ -181,7 +181,7 @@ def hook_processes(trace: str, hooks: frozenset[str]) -> frozenset[str]:
 
 def call_paths(args: str, cwd: str) -> list[str]:
     """The paths a call names, made absolute: a string after a descriptor is relative to the descriptor's path, any
-    other string to `cwd`, and a descriptor with no string after it (ftruncate) is the path itself."""
+    other string to `cwd`, and a descriptor with no string after it (ftruncate, fchown, fchmod) is the path itself."""
     paths: list[str] = []
     directory: str | None = None
     for match in ARGUMENT_RE.finditer(args):

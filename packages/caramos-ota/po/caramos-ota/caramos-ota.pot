@@ -3235,8 +3235,8 @@ msgstr ""
 #: usr/bin/caramos-clipboard:98
 msgid ""
 "From now on, what you copy is kept, also after a restart: Super+V pastes it "
-"again. CopyQ, the scissors in the system tray, keeps it; its Preferences can "
-"turn this off."
+"again. To turn this off, open CopyQ from the start menu, then its "
+"Preferences."
 msgstr ""
 
 #: usr/bin/caramos-clipboard:101

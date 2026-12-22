@@ -1,0 +1,51 @@
+Files: patches/whiskermenu-in-panel/*
+Copyright: 2013 Graeme Gott <graeme@gottcode.org>
+           2026 Vietnam Linux Family (the added line)
+License: GPL-2+ and GPL-3+
+Comment: CaramOS's change to a file of the package xfce4-whiskermenu-plugin. The line that the patch removes is the
+ plugin's, GPL-2+; the one that it adds is CaramOS's, GPL-3+.
+ https://gitlab.xfce.org/panel-plugins/xfce4-whiskermenu-plugin
+
+Files: patches/docklike-in-panel/*
+Copyright: 2003-2023 The Xfce development team
+           2019-2023 Nicolas Szabo <nszabo@vivaldi.net>
+           2020-2023 David Keogh <davidtkeogh@gmail.com>
+           2026 Vietnam Linux Family (the added line)
+License: GPL-3 and GPL-3+
+Comment: CaramOS's change to a file of the package xfce4-docklike-plugin. The line that the patch removes is the
+ plugin's, GPL-3; the one that it adds is CaramOS's, GPL-3+.
+ https://gitlab.xfce.org/panel-plugins/xfce4-docklike-plugin
+
+Files: patches/systray-in-panel/*
+Copyright: 2005-2007 Jasper Huijsmans <jasper@xfce.org>
+           2007-2010 Nick Schermer <nick@xfce.org>
+           2026 Vietnam Linux Family (the added line)
+License: GPL-2+ and GPL-3+
+Comment: CaramOS's change to a file of the package xfce4-panel. The line that the patch removes is the panel's, GPL-2+;
+ the one that it adds is CaramOS's, GPL-3+.
+ https://gitlab.xfce.org/xfce/xfce4-panel
+
+Files: tests/data/noble-xfce/xfce4-whiskermenu-plugin/*
+Copyright: 2013 Graeme Gott <graeme@gottcode.org>
+License: GPL-2+
+Comment: Unchanged file of the package xfce4-whiskermenu-plugin, which the tests patch.
+
+Files: tests/data/noble-xfce/xfce4-docklike-plugin/*
+Copyright: 2003-2023 The Xfce development team
+           2019-2023 Nicolas Szabo <nszabo@vivaldi.net>
+           2020-2023 David Keogh <davidtkeogh@gmail.com>
+License: GPL-3
+Comment: Unchanged file of the package xfce4-docklike-plugin, which the tests patch.
+
+Files: tests/data/noble-xfce/xfce4-panel/*
+Copyright: 2005-2007 Jasper Huijsmans <jasper@xfce.org>
+           2007-2010 Nick Schermer <nick@xfce.org>
+License: GPL-2+
+Comment: Unchanged file of the package xfce4-panel, which the tests patch.
+
+Files: tests/data/noble-xfce/gvfs-backends/*
+Copyright: 2001-2004, 2006-2007 Red Hat, Inc.
+           2002-2003 CodeFactory AB
+           2007 David Zeuthen
+License: LGPL-2.0+
+Comment: Unchanged file of the package gvfs-backends, which the tests hide.

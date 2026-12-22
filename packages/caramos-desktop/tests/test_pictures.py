@@ -2,7 +2,8 @@
 (TC-PKG-14; plan-phase-2c.md, Task 4).
 
 PayloadTests read payload/caramos-branding/; DebTests read the built caramos-branding .deb and install it in a fake root;
-UnconfirmedTests run tools/unconfirmed_copyright.py on the repository's copyright files and on copies of them.
+UnconfirmedTests run tools/unconfirmed_copyright.py on the repository's copyright files and on copies of them;
+CreditsTests look for folders of caramos-ota with a CREDITS or COPYING and no stanza of their own.
 """
 
 from __future__ import annotations
@@ -53,15 +54,32 @@ BACKGROUNDS = "usr/share/backgrounds"
 # (an account may still show one).
 OLD_PICTURES = ("wallpaper.jpg", "wallpaper2.png", "default.jpg", "caramos-wallpaper.png", "caramos-dark.png",
                 "caramos-light.png", "elegant-lotus-drawing-stockcake.jpg")
-# The pictures nobody has confirmed the source of today: the five wallpapers, in caramos-branding and in caramos-ota's
-# migration 20260804223346, and the USB boot menu's background.
+# The files nobody has confirmed the source of today: the five wallpapers, in caramos-branding and in caramos-ota's
+# migration 20260804223346, the screenshots of CaramOS Looks that show two of them, eight of its pictures for the Start
+# button, the logos of other companies and the background in the installer's slides, the calculation of the lunar
+# calendar, and the USB boot menu's background.
 OTA_WALLPAPERS = ("usr/lib/python3/dist-packages/caramos_ota_update/migrations/20260804223346_change_default_wallpaper/"
                   "payload")
+PREVIEWS = tuple(f"usr/share/caramos-ota/customize/previews/{folder}{look}-{half}.jpg" for folder in ("", "xfce/")
+                 for look in ("caramos", "caramos-classic", "mac") for half in ("dark", "light"))
+START_BUTTONS = tuple(f"usr/share/caramos-ota/customize/start/{name}" for name in (
+    "glass-1.png", "glass-2.png", "glass-3.png", "square-1.svg", "square-2.svg", "square-3.svg", "square-dark-1.svg",
+    "square-dark-2.svg"))
+LUNAR = ("usr/lib/python3/dist-packages/caramos_ota_update/migrations/20261120100200_lunar_calendar/migration.py",
+         "usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/lunar.py")
+SLIDES = tuple(f"usr/share/caramos-ota/slideshow/slides/{name}" for name in (
+    "icons-app/Facebook_Logo_(2019).png", "icons-app/Icon_of_Zalo.svg.png", "icons-app/github.png",
+    "icons-app/google-chrome-web-browser-logo-computer-icons-chrome.jpg", "icons-app/onlyoffice.png",
+    "icons-app/wps.png", "icons-app/splash.png", "screenshots/bg.png", "screenshots/splash.png"))
 UNCONFIRMED = {
     *(f"packages/caramos-desktop/debian/copyright.d/40-pictures: {BACKGROUNDS}/caramos/{name}" for name in WALLPAPERS),
     *(f"packages/caramos-ota/debian/copyright: {OTA_WALLPAPERS}/{name}" for name in WALLPAPERS),
+    *(f"packages/caramos-ota/debian/copyright: {name}" for name in (*PREVIEWS, *START_BUTTONS, *LUNAR, *SLIDES)),
     "assets/grub/copyright: background.png",
 }
+OTA = TOP / "packages/caramos-ota"
+# A file that says whose work a folder holds. credits.json is CaramOS Looks' list.
+NOTE_RE = re.compile(r"(?:credits|copying|licen[cs]e|notice|authors)(?:[-.](?!py$).*)?", re.IGNORECASE)
 
 
 def default_copyright(top: Path = TOP) -> list[str]:
@@ -91,6 +109,32 @@ def overwrite_lines(path: Path) -> list[list[str]]:
 def glob_regex(pattern: str) -> re.Pattern[str]:
     """glob.glob's meaning of a pattern of mint-adjust.py: * never crosses a /."""
     return re.compile("".join("[^/]*" if char == "*" else re.escape(char) for char in pattern))
+
+
+def stanza_of(text: str, path: str) -> str | None:
+    """The pattern of a DEP-5 text that decides about path: the last one that matches (its * crosses a /)."""
+    found = None
+    for field in re.findall(r"^Files:(.*(?:\n[ \t].*)*)", text, re.MULTILINE):
+        for pattern in field.split():
+            regex = "".join({"*": ".*", "?": "."}.get(char, re.escape(char)) for char in pattern)
+            if re.fullmatch(regex, path, re.DOTALL):
+                found = pattern
+    return found
+
+
+def without_stanza(package: Path) -> list[str]:
+    """The folders of a package with a CREDITS, COPYING or the like that no stanza of debian/copyright is about: every
+    file in them must belong to a stanza that names the folder or something in it, not one of its parents."""
+    text = (package / "debian/copyright").read_text(encoding="utf-8")
+    missing = []
+    for note in sorted(package.rglob("*")):
+        folder = note.parent.relative_to(package).as_posix()
+        if not note.is_file() or not NOTE_RE.fullmatch(note.name) or folder.split("/")[0] in (".", "debian"):
+            continue
+        files = [path.relative_to(package).as_posix() for path in note.parent.rglob("*") if path.is_file()]
+        if folder not in missing and not all((stanza_of(text, name) or "").startswith(f"{folder}/") for name in files):
+            missing.append(folder)
+    return missing
 
 
 def run_tool(*args: str, cwd: Path | None = None, tool: Path = TOOL) -> subprocess.CompletedProcess[str]:
@@ -306,6 +350,35 @@ class DebTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(root.status("caramos-branding"), "ii")
         self.assertFalse(marker.exists())
+
+
+class CreditsTests(unittest.TestCase):
+    """Somebody else's work that comes with its CREDITS or COPYING gets a stanza in caramos-ota's debian/copyright."""
+
+    def test_every_folder_with_credits_has_a_stanza(self) -> None:
+        self.assertEqual(without_stanza(OTA), [], "folders with CREDITS or COPYING and no stanza of their own in "
+                                                  "packages/caramos-ota/debian/copyright")
+
+    def test_the_check_sees_a_missing_stanza(self) -> None:
+        everything = "Files: *\nCopyright: me\nLicense: GPL-3+\n"
+        cases = ((everything, ["usr/share/themes/x"]),
+                 (f"{everything}\nFiles: usr/share/themes/*\nCopyright: y\nLicense: GPL-3\n", ["usr/share/themes/x"]),
+                 (f"{everything}\nFiles: usr/share/themes/x/COPYING\nCopyright: y\nLicense: GPL-3\n",
+                  ["usr/share/themes/x"]),
+                 (f"Files: usr/share/themes/x/*\nCopyright: y\nLicense: GPL-3\n\n{everything}",
+                  ["usr/share/themes/x"]),
+                 (f"{everything}\nFiles: usr/share/a/*\n usr/share/themes/x/*\nCopyright: y\nLicense: GPL-3\n", []))
+        for note in ("CREDITS", "COPYING", "CREDITS-THEME", "LICENSE.md", "credits.json"):
+            for text, missing in cases:
+                with self.subTest(note=note, text=text), tempfile.TemporaryDirectory(prefix="caramos-credits-") as tmp:
+                    package = Path(tmp)
+                    theme = package / "usr/share/themes/x"
+                    (theme / "gtk-3.0").mkdir(parents=True)
+                    (package / "debian").mkdir()
+                    (package / "debian/copyright").write_text(text, encoding="utf-8")
+                    (theme / note).write_text("by y\n", encoding="utf-8")
+                    (theme / "gtk-3.0/gtk.css").write_text("", encoding="utf-8")
+                    self.assertEqual(without_stanza(package), missing)
 
 
 class UnconfirmedTests(unittest.TestCase):

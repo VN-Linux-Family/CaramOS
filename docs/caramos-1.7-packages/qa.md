@@ -345,7 +345,7 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
   - Mong đợi: Launchpad dựng xong, gói Published, cài được trên VM. VM đã đọc PPA chính; từ GĐ2a nó thêm PPA thử làm nguồn thứ hai, để có caramos-ota đạt mức sàn `(>= 1.7.0~)` (2.7). Khi PPA chính đã có một `caramos-desktop` không có `~test`, lệnh từ chối và từ đó cần PPA thử.
 - **TC-PKG-09** (P0 · VM · GĐ2) Purge mọi gói CaramOS.
   - Mong đợi: các file Cinnamon mà CaramOS từng vá là bản của Mint, kể cả sau khi trigger của caramos-ota đã chạy (thiết kế 4.4, 22/12/2026); `dpkg-divert --list` không còn mục nào của CaramOS, `os-release` là bản Mint gốc, máy khởi động và đăng nhập được như Mint thường.
-  - Thêm ngày 22/12/2026 (kế hoạch 2c): logo của Mint trở lại; các dịch vụ gói đã tắt sẵn được bật lại; không còn `gtk.css` của màn đăng nhập, không còn mục của CaramOS trong `policies.json` của Firefox (mục của người khác vẫn còn); nút Gỡ cài đặt trong menu Start chạy thẳng chương trình của Mint.
+  - Thêm ngày 22/12/2026 (kế hoạch 2c): logo của Mint trở lại; các dịch vụ gói đã tắt sẵn được bật lại; không còn `gtk.css` của màn đăng nhập, không còn mục của CaramOS trong `policies.json` của Firefox (mục của người khác vẫn còn); nút Gỡ cài đặt trong menu Start chạy thẳng chương trình của Mint; menu GRUB được ghi lại, không còn theme và tên CaramOS, và màn hình khởi động là của Mint. Cài lại các gói sau khi gỡ thì mọi thứ trở lại như lần cài đầu.
 - **TC-PKG-10** (P0 · CI · GĐ2) caramos-ota độc lập.
   - Mong đợi: `caramos-ota` không có `Depends` hay `Recommends` vào `caramos-desktop*`. Gỡ meta xong, `caramos-ota --check` vẫn chạy.
 - **TC-PKG-11** (P0 · CI · GĐ2) Không trùng file hay tên lệnh với caramos-ota.
@@ -357,8 +357,9 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
   - Bước: job `ota` chạy `packages/caramos-ota/tests/test_upload_refuses_test_versions.py` và `test_upload_test.py`.
   - Mong đợi: `make upload` từ chối mọi số có `~`, ở changelog hay chỉ ở file `.changes`. `make upload-test N=<n>` chỉ tải lên `ppa:vietnamlinuxfamily/caram-os-test`, bỏ qua `PPA=` trên dòng lệnh và trong biến môi trường, và từ chối khi: N sai, số gốc lấy từ changelog của `caramos-desktop` có `~` hay không đọc được, file `.changes` không có `~test`, gói nguồn không phải caramos-ota, PPA thử chưa có, Launchpad không trả lời. Hai trường hợp cuối bị từ chối trước khi ký.
 - **TC-PKG-14** (P0 · CI · GĐ2) Hình chưa rõ nguồn không vào bản phát hành (22/12/2026).
-  - Bước: chạy `tools/unconfirmed_copyright.py` của `caramos-desktop`, rồi `make source` với một số không có `~test`.
-  - Mong đợi: khi `debian/copyright` còn mục `License: unconfirmed` (năm hình nền, tới khi anh cho biết nguồn), công cụ in từng đường dẫn và `make source` dừng. Bản thử `~test` vẫn dựng được. Hết mục đó thì `make source` chạy bình thường.
+  - Vì sao: ISO phát hành dựng từ tag, trước khi có gì lên PPA, và không gọi `make source`. Chỉ kiểm ở `make source` thì hình đã ra công chúng rồi mới bị chặn.
+  - Bước: chạy `tools/unconfirmed_copyright.py` của `caramos-desktop`. Rồi làm theo các bước phát hành 1.7.x trong `docs/release-process.md` với một số không có `~test`: `check-release`; bước kiểm trong `build.yml` của tag `v*`; `make source`.
+  - Mong đợi: khi còn mục `License: unconfirmed` (năm hình nền, và hình hoa sen của menu khởi động từ USB trong `assets/grub/`, tới khi anh cho biết nguồn), công cụ in mỗi hình một dòng và thoát với mã 1. Cả ba chỗ đều dừng; chỗ đầu nằm trước bước gắn tag, và trong `build.yml` bước kiểm đứng trước bước dựng ISO và mọi bước tải lên. Bản thử `~test`, ISO của nhánh và CI của PR vẫn dựng được. Hết các mục đó thì cả ba chạy bình thường.
 
 ### 5.2 MS – Script của gói (chạy bằng ms-harness)
 
@@ -415,6 +416,7 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
   - Bước: cài `caramos-branding`.
   - Mong đợi: `/etc/issue.distrib` có md5 đúng bằng md5 dpkg ghi trong Conffiles của gói giả; `/etc/issue` là symlink tới `/etc/caramos/identity/issue`. Nâng gói giả lên bản mới (conffile đổi) với dpkg không có `--force-confold`: không có câu hỏi nào. Lặp lại với một bản gốc mà không bản tham chiếu nào khớp: file giữ nguyên, có log, không lỗi.
   - Lặp lại cho file của gói khác (thiết kế 4.1.1, bảng cuối; anh quyết 21/12): gói giả `mint-artwork` có `/etc/lightdm/lightdm-gtk-greeter.conf.d/99_linuxmint.conf` đã bị sửa như hook 0100, gói giả `ubuntu-system-adjustments` có `50_linuxmint.cfg` như hook 0200, và gói giả `systemd-zram-generator` có `zram-generator.conf` như migration v1_0_3 ghi. Sau khi cài `caramos-branding` và `caramos-settings-common`: file thêm vào (`60_caramos.cfg`, `50-caramos.conf` của zram; riêng `99_linuxmint.conf` không có file thêm vào, 22/12/2026) đã có trước khi file gốc được trả; file gốc có md5 đúng bằng md5 dpkg ghi; nâng gói giả lên bản có conffile mới thì không có câu hỏi. File có checksum không phải của CaramOS (người dùng đã sửa) thì giữ nguyên, có log.
+  - Cài đặt zram của người dùng phải còn tác dụng, không chỉ còn file (22/12/2026). Chạy `zram-generator` trên thư mục gốc giả rồi xem kết quả: file của Mint hay của CaramOS thì có swap bằng nửa RAM; file người dùng đã tắt zram, hoặc đã xóa, thì không có swap; file đặt 512 MB, ưu tiên 5 thì đúng 512 MB, ưu tiên 5. Gỡ gói thì không còn symlink nào trong `/etc/systemd/zram-generator.conf.d/`.
   - `/etc/default/grub` (22/12/2026): chỉ dòng `GRUB_DISTRIBUTOR="CaramOS"` được đổi lại thành dòng của Mint. Thử với bốn nội dung: file của ISO 1.5.4 (md5 sau đó là `2dd326fda84206926add7d39ebbf6c24`), file của máy cài song song Windows (`GRUB_TIMEOUT=10`), file có `nomodeset`, file có tên do người dùng tự đặt (giữ nguyên hết).
 - **TC-MS-19** (P0 · CI · GĐ1) `$DPKG_ROOT`.
   - Mong đợi: mọi đường dẫn tuyệt đối trong script của gói đều đi qua `$DPKG_ROOT` (kiểm bằng script lint). Chạy cả bộ MS trong thư mục gốc giả không chạm file nào ngoài thư mục đó (kiểm bằng `strace -e trace=file` hoặc so mtime của `/etc` thật).
@@ -422,6 +424,7 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
   - Điều kiện trước: hai thư mục gốc giả, một giống máy 1.x (5 file nhận diện đã mang nội dung CaramOS), một giống máy Mint mới (file của Mint).
   - Bước: cài `caramos-branding`, cho hủy ở từng thời điểm: sau preinst, giữa lúc giải nén, trước postinst (`QA_FAIL_AT`). Các symlink nhận diện do postinst đặt (22/12/2026), nên giết dpkg cả ở từng bước của postinst.
   - Bước thêm (22/12/2026): giải nén `caramos-branding` và `caramos-settings-common`, rồi cấu hình cả hai, gõ tên theo cả hai thứ tự. Mong đợi: lần nào máy cũng có sổ migration ghi là tạo từ gói.
+  - Bước thêm (22/12/2026): xóa hoặc làm rỗng từng file trong `os-release`, `lsb-release`, `issue`, `issue.net` rồi mới cài gói; và cài gói xong thì xóa cả `/etc/caramos`, rồi cài lại đúng bản đó, hoặc cài bản sau. Mong đợi: lần nào cũng cài thành công, và cả 5 đường dẫn đọc ra nội dung CaramOS.
   - Mong đợi: ở mọi thời điểm, cả 5 đường dẫn đều đọc ra một file có nội dung, không có symlink nào trỏ vào chỗ trống, và `/etc/caramos/identity/*` có trước khi symlink xuất hiện. Sau `dpkg --configure -a` hoặc cài lại, nội dung là của CaramOS.
 - **TC-MS-21** (P0 · CI · GĐ2) Nguồn Lotus không bị trùng.
   - Điều kiện trước: chroot noble có `/etc/apt/sources.list.d/fcitx5-lotus.list` và `/etc/apt/keyrings/fcitx5-lotus.gpg` y như hook 0150 ghi.
@@ -436,7 +439,7 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
 
 - **TC-DEF-01** (P0 · VM · GĐ2) Mặc định gsettings thắng file của Mint.
   - Bước: trên VM sạch đã cài gói, dùng tài khoản mới, đọc các khóa CaramOS đặt (theme, font, hình nền...).
-  - Mong đợi: đúng giá trị CaramOS, không phải giá trị của `mint-artwork`.
+  - Mong đợi: đúng giá trị CaramOS, không phải giá trị của `mint-artwork`. Trên bản Xfce, `gsettings get` không in cảnh báo dconf nào (22/12/2026: không gói nào của Xfce có file trong `/etc/dconf/db/local.d`, nên gói chung phải mang thư mục trống đó).
 - **TC-DEF-02** (P0 · VM · GĐ2) Mục riêng cho từng desktop.
   - Mong đợi: khóa đặt cho Cinnamon không ảnh hưởng phiên Xfce, và ngược lại (QA-BOTH).
 - **TC-DEF-03** (P0 · VM · GĐ4b) Cơ sở dữ liệu dconf hệ thống.
@@ -461,8 +464,8 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
   - Mong đợi: logo CaramOS hiện trong mọi bộ icon. Sau khi chạy `mintsystem` lại, logo vẫn là của CaramOS.
   - Đọc icon sau khi khởi động lại máy, không phải ngay sau khi cài (22/12/2026): hôm nay máy nào cũng mất icon `start-here` của CaramOS ở lần khởi động đầu. Kiểm `start-here.png` cỡ 48 của hicolor, Yaru và HighContrast.
 - **TC-DEF-09** (P0 · CI, VM · GĐ2) Dịch vụ tắt sẵn (22/12/2026, thiết kế 4.2).
-  - Mong đợi: máy cài từ ISO mới có `cups-browsed`, `kerneloops`, `fwupd-refresh.timer` tắt; `ModemManager` tắt trên Xfce, bật trên Cinnamon; `earlyoom` và dịch vụ Lotus bật. Gói gốc lên bản mới thì vẫn tắt. Người dùng bật lại một dịch vụ thì bản CaramOS sau không tắt nó.
-  - Ở GĐ4b: máy 1.x đã bật lại `cups-browsed` rồi mới bàn giao thì vẫn bật.
+  - Mong đợi: máy cài từ ISO mới có `cups-browsed`, `kerneloops`, `fwupd-refresh.timer` tắt; `ModemManager` tắt trên Xfce, bật trên Cinnamon; `earlyoom` và dịch vụ Lotus bật. Gói gốc lên bản mới thì vẫn tắt. Người dùng bật lại một dịch vụ thì bản CaramOS sau không tắt nó. Gỡ gói thì các dịch vụ bật lại, cài lại thì lại tắt.
+  - Ở GĐ4b: máy 1.x đã bật lại `cups-browsed` rồi mới bàn giao thì vẫn bật; máy 1.x đã tắt dịch vụ của Lotus thì vẫn tắt.
 - **TC-DEF-10** (P0 · VM · GĐ2) Màn đăng nhập (22/12/2026, thiết kế 4.1.1).
   - Mong đợi: máy cài từ ISO mới không có `/etc/lightdm/slick-greeter.conf`, và màn đăng nhập giống ảnh chụp trên ISO cũ: hình nền Sage Mist, theme, font, con trỏ, tên các tài khoản đọc được, có nút quay lại cạnh danh sách phiên. `gtk.css` trong nhà của tài khoản `lightdm` là symlink tới `/usr/share/caramos/greeter/gtk.css`.
   - Đổi hình nền trong phần cài đặt Màn đăng nhập của Mint: hình mới hiện ra, và cập nhật gói xong vẫn còn.

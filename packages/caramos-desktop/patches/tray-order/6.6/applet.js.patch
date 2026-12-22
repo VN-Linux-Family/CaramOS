@@ -1,0 +1,26 @@
+--- a/usr/share/cinnamon/applets/systray@cinnamon.org/applet.js
++++ b/usr/share/cinnamon/applets/systray@cinnamon.org/applet.js
+@@ -175,7 +175,22 @@
+                 return GLib.SOURCE_REMOVE;
+             });
+ 
+-            this.button_box.insert_child_at_index(button, 0);
++            // CARAMOS_TRAY_ORDER_START (ticket H-1211): each new icon used to go first, so the order was the order
++            // in which programs made their icons, and an icon jumped to the front when its program made it again (a
++            // theme change, a restart). Other programs' icons come first, by name; then these, next to the clock.
++            const caramosOrder = ["tray.py", "mintupdate.py", "copyq", "fcitx", "fcitx5", "flameshot"];
++            const caramosKey = (name) => [caramosOrder.indexOf(name), name];
++            button._caramosRole = String(role).toLowerCase();
++            const [caramosRank, caramosName] = caramosKey(button._caramosRole);
++            let caramosIndex = 0;
++            for (const other of this.button_box.get_children()) {
++                const [rank, name] = caramosKey(other._caramosRole || "");
++                if (rank > caramosRank || (rank === caramosRank && name > caramosName))
++                    break;
++                caramosIndex++;
++            }
++            this.button_box.insert_child_at_index(button, caramosIndex);
++            // CARAMOS_TRAY_ORDER_END
+         } catch (e) {
+             global.logError(e);
+         }

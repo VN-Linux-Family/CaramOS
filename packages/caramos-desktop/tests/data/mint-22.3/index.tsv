@@ -1,0 +1,18 @@
+# Files of Linux Mint 22.3's packages, unchanged: read from the root file system of linuxmint-22.3-cinnamon-64bit.iso.
+# Their licences, as each package's /usr/share/doc/<package>/copyright gives them for these files ("Files: *"):
+# cinnamon-common and nemo-data GPL-2+, mintreport and mint-artwork GPL-3+.
+# The path of a file here is <package>/<path>. md5: from the package's md5sums in dpkg's database on that ISO.
+# path	package	version	md5	patch	sha256 after the patch
+/usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/appGroup.js	cinnamon-common	6.6.4+zena	dd3203496b4d0edac4a39ada118b83a8	running-dot	413b18bfcd6fa2e116414f7b1cb3e575f44db22df6b912927fa804611774a6e6
+/usr/share/cinnamon/cinnamon-settings/modules/cs_backgrounds.py	cinnamon-common	6.6.4+zena	37f2c14a2dc2c49946f66d1247eb2776	wallpaper-collection	556020217a19cad14b6c2bb8fdd035958d34a66641bb77ef546e71f85d0db98a
+/usr/share/cinnamon/applets/calendar@cinnamon.org/calendar.js	cinnamon-common	6.6.4+zena	5670c3b3ed23530f4689a202f3d750e0	lunar	0364260d50c9fb549fbcac6e22f09e422c098448c883c6d84ed7252e2003a03b
+/usr/share/cinnamon/applets/calendar@cinnamon.org/applet.js	cinnamon-common	6.6.4+zena	13d3c6237041adcaca6f8b4b4ed4be2f	lunar	b5942de451e7c71b7ef88eba09a5d16d0a694fc9bbc283ef0a1998a74cec1e26
+/usr/share/cinnamon/js/misc/inputMethod.js	cinnamon-common	6.6.4+zena	f487670bb38cbe8601e988bbc20ca1c1	hidden-password	04875ca0aa40141b67f64867dcd9319537a69077fa10ba2efdd45530900f7651
+/usr/share/cinnamon/applets/systray@cinnamon.org/applet.js	cinnamon-common	6.6.4+zena	4159a55a3012a908d8098d3f40729327	tray-order	093dcc0e902d2f1fb5ecf1a2f358c2d185b02fbc138d79aefaf91c5733581581
+/usr/share/cinnamon/js/ui/panel.js	cinnamon-common	6.6.4+zena	919959ce53f020d868309ccd08110c56	taskbar-room	2c2d49ddf5ee5e1409f04ed5016782a288b9bd68f5b460cc73438f064342bbbd
+/usr/share/nemo/actions/change-background.nemo_action	nemo-data	6.6.3+zena	ace58b3570a85bce472537fb41a1a860	nemo-menu-spaces	92e949c6790e054b5489f8a6f5363bbd25a63046e48040a8166a0817e9212b2e
+/usr/share/linuxmint/mintreport/mintreport.ui	mintreport	1.6.0	79274dc80f9cfc6dd396a47a75822ce2	mintreport-look	0fd2dfac51926480012caf9cd05e38d3d2aab01ff580be33945b5cf63ce564a3
+/usr/lib/linuxmint/mintreport/app.py	mintreport	1.6.0	54b60e1107ef1b611d69fdf016dae60d	mintreport-look	c4dc2106aa4038dec6f25fb1c110eae3d7e264d086ff3a280ed4df913daedea6
+/usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/settings-schema.json	cinnamon-common	6.6.4+zena	3df0dfb46c743f29a6405292b645807a	-	-
+/usr/share/cinnamon/applets/sound@cinnamon.org/settings-schema.json	cinnamon-common	6.6.4+zena	ceea7709f6c96376c9f83b9b8ddce0b5	-	-
+/usr/share/cinnamon-background-properties/linuxmint.xml	mint-artwork	1.9.3	bff26f2e0981af54adaa4050f38cb153	-	-

@@ -1,0 +1,3 @@
+# The login screen of the Cinnamon edition (2c Task 7). The folder belongs to lightdm.
+
+/etc/lightdm/slick-greeter.conf  # its values are the defaults of x.dm.slick-greeter in zz_caramos.gschema.override; the file would beat them

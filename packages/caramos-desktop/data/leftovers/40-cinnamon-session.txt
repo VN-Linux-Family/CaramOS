@@ -1,0 +1,23 @@
+# The Cinnamon session (2d Task 6). Not listed: /etc/dconf/db/local.d, /etc/skel/.config/autostart and
+# /etc/xdg/xdg-cinnamon, where caramos-settings-cinnamon ships files of its own.
+
+/etc/dconf/db/local.d/01-caramos-task17-panel  # its values are in zz_caramos.gschema.override; the file would beat them
+/etc/dconf/db/local.d/02-caramos-screenshot-keys  # in 01-caramos-shortcuts and zz_caramos.gschema.override; the file would beat them
+/etc/dconf/db/local.d/03-caramos-clipboard-key  # in 01-caramos-shortcuts and zz_caramos.gschema.override; the file would beat them
+
+/etc/xdg/autostart/caramos-theme.desktop  # ran caramos-theme-apply at the first login
+/usr/bin/caramos-theme-apply  # wrote settings that are defaults now, in zz_caramos.gschema.override
+
+/etc/skel/.config/autostart/flameshot.desktop  # an entry that was switched off; new accounts need none
+/etc/skel/.config/cinnamon/spices/sound@cinnamon.org/sound@cinnamon.org.json  # its values are defaults of the package now
+/etc/skel/.config/cinnamon/.gitkeep  # an empty file of the ISO build
+/etc/skel/.config/cinnamon/spices/sound@cinnamon.org/  # made for the file above
+/etc/skel/.config/cinnamon/spices/  # made for the file above
+/etc/skel/.config/cinnamon/  # made for the files above
+
+# Xfce machines only, which got these from migrations for both editions. On a Cinnamon machine
+# caramos-settings-cinnamon ships the three files and owns them, so they stay. The first one names a wrapper in
+# /usr/local/libexec (50-menu.txt), which would otherwise stay for good.
+/etc/xdg/xdg-cinnamon/autostart/org.gnome.Evolution-alarm-notify.desktop  # of no use without Cinnamon
+/etc/xdg/xdg-cinnamon/autostart/print-applet.desktop  # of no use without Cinnamon
+/etc/xdg/xdg-cinnamon/autostart/mintupdate.desktop  # of no use without Cinnamon

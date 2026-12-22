@@ -11,4 +11,7 @@ wrote (../known-checksums.tsv) and no package owns it, so every path needs a row
 `tools/build/adoption/adoption_tables.py --write` in the same pull request. List the paths of both editions:
 migrations wrote each edition's files on the other one too.
 
+List a folder only when nobody but CaramOS 1.x puts files there: no Mint or Ubuntu package, and no package of ours.
+Every file in a listed folder goes into the table as CaramOS's.
+
 Being in known-checksums.tsv is not enough to be deleted: /etc/default/grub is there, and must stay.

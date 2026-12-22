@@ -1,0 +1,44 @@
+# The menu, the login entries and the Nemo actions (2c Task 12). A login entry that somebody edited is kept, and still
+# names the old wrapper: each of the two wrappers goes only when no file under /etc/xdg names it any more.
+
+/usr/local/libexec/caramos-blueman-applet  # in /usr/libexec/caramos; only when no file under /etc/xdg names this one
+/usr/local/libexec/caramos-evolution-alarm-notify  # in /usr/libexec/caramos; only when no file under /etc/xdg names this one
+/usr/local/libexec/  # made for the two wrappers
+
+/usr/local/share/applications/mintupdate.desktop  # an entry that hides the program in the menu; in /usr/share/{cinnamon,cinnamon2d,xfce4}/applications
+/usr/local/share/applications/mintinstall.desktop  # an entry that hides the program in the menu; in /usr/share/{cinnamon,cinnamon2d,xfce4}/applications
+/usr/local/share/applications/org.fcitx.Fcitx5.desktop  # an entry that hides the program in the menu; in /usr/share/{cinnamon,cinnamon2d,xfce4}/applications
+/usr/local/share/applications/org.fcitx.fcitx5-migrator.desktop  # an entry that hides the program in the menu; in /usr/share/{cinnamon,cinnamon2d,xfce4}/applications
+/usr/local/share/applications/kbd-layout-viewer5.desktop  # an entry that hides the program in the menu; in /usr/share/{cinnamon,cinnamon2d,xfce4}/applications
+# Their folder is not listed: a person puts entries of their own there, and desktop-file-utils writes its
+# mimeinfo.cache into it, so that it is never empty.
+
+/usr/local/share/dbus-1/services/org.flameshot.Flameshot.service  # hid Flameshot's own; nothing takes its place
+/usr/local/share/dbus-1/services/  # made for that file
+/usr/local/share/dbus-1/  # made for that file
+
+/etc/skel/.local/share/locale/bg_BG/LC_MESSAGES/create-desktop-shortcut@anaximeno.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/ca/LC_MESSAGES/create-desktop-shortcut@anaximeno.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/cs/LC_MESSAGES/create-desktop-shortcut@anaximeno.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/da/LC_MESSAGES/create-desktop-shortcut@anaximeno.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/de/LC_MESSAGES/create-desktop-shortcut@anaximeno.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/es/LC_MESSAGES/create-desktop-shortcut@anaximeno.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/eu/LC_MESSAGES/create-desktop-shortcut@anaximeno.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/fi/LC_MESSAGES/create-desktop-shortcut@anaximeno.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/fr/LC_MESSAGES/create-desktop-shortcut@anaximeno.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/hr/LC_MESSAGES/create-desktop-shortcut@anaximeno.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/hu/LC_MESSAGES/create-desktop-shortcut@anaximeno.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/it/LC_MESSAGES/create-desktop-shortcut@anaximeno.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/ja/LC_MESSAGES/create-desktop-shortcut@anaximeno.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/nl/LC_MESSAGES/create-desktop-shortcut@anaximeno.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/pt/LC_MESSAGES/create-desktop-shortcut@anaximeno.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/pt_BR/LC_MESSAGES/create-desktop-shortcut@anaximeno.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/ru/LC_MESSAGES/create-desktop-shortcut@anaximeno.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/tr/LC_MESSAGES/create-desktop-shortcut@anaximeno.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/uk/LC_MESSAGES/create-desktop-shortcut@anaximeno.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/vi/LC_MESSAGES/create-desktop-shortcut@anaximeno.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/zh_CN/LC_MESSAGES/create-desktop-shortcut@anaximeno.mo  # in /usr/share/locale
+
+# The folders of the other languages are in 30-cinnamon-spices.txt. That of vi stays: caramos-settings-cinnamon ships it.
+/etc/skel/.local/share/locale/bg_BG/LC_MESSAGES/  # made for these catalogs
+/etc/skel/.local/share/locale/bg_BG/  # made for these catalogs

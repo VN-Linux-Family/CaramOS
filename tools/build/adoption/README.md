@@ -268,12 +268,12 @@ in a list without a row is a gap of the generator: give the path its row, never 
 
 | Seed | Files | of them owned by a package | with their content | Links | Packages | Source |
 |---|---|---|---|---|---|---|
-| `1.5.4-cinnamon` | 1,365 | 864 | 1,206 | 140 | 2,066 | local ISO |
-| `1.5.4-xfce` | 1,080 | 869 | 1,007 | 131 | 2,042 | local ISO |
+| `1.5.4-cinnamon` | 1,508 | 864 | 1,206 | 140 | 2,066 | local ISO |
+| `1.5.4-xfce` | 1,223 | 869 | 1,007 | 131 | 2,042 | local ISO |
 | `mint22.3-cinnamon` | 837 | 820 | 758 | 123 | 2,005 | local ISO |
 | `mint22.3-xfce` | 821 | 805 | 764 | 120 | 1,965 | local ISO |
 
-2,235,844 bytes for the four, about 1.86 million of them for the first one; the second CaramOS edition added 0.28 million,
+2,238,440 bytes for the four, about 1.86 million of them for the first one; the second CaramOS edition added 0.28 million,
 Mint's two 0.09 million. Over 10 MB in all, stop and trim `SEED_DIRS` (`test_small_enough_for_git`).
 
 The 30 released ISOs that are not in it yet, with the size that the 2b plan's survey recorded on 22/12/2026. A fetched

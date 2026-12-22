@@ -22,6 +22,14 @@ version:
 | `caramos-settings-xfce` | Xfce defaults. |
 | `caramos-branding` | Name, boot splash, wallpapers, logos, fonts and themes. |
 
+## Xfce's defaults and what an administrator changed
+
+`caramos-settings-xfce` ships Xfce's defaults in `/usr/share/caramos/xfce`. The folder `/etc/xdg/caramos-xfce`, where
+CaramOS 1.x wrote them, stays in front of it while it exists. A changed xfconf file wins value by value (a value that the
+file does not name comes from the package, also one that a person removed from the file), and so does a login entry in
+`autostart/`, key by key: an own entry that should switch a hidden one on needs `Hidden=false`. `whiskermenu-1.rc` is read
+whole by Whisker, and the first file in the folder order wins.
+
 ## How content gets into a package
 
 An area is one task's share of a package: input method, boot screen, Cinnamon session. Its files are

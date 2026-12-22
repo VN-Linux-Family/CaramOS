@@ -1,5 +1,9 @@
 xfce4-caramos-plugin (2.20.0) UNRELEASED; urgency=medium
 
+  * Launcher (launcher-6): "Pinned" heads the groups' column and is what the
+    launcher opens on when CaramOS Looks gives pins, as on Cinnamon (owner
+    22/12). The bubble is as tall as its home view (320 px at least), no
+    longer 656 px with nothing under the last row.
   * Hot corner (hot-corner-1): caramos-hot-corner, CaramOS Looks' "Hot
     corner" on Xfce, as on Cinnamon: the pointer in the corner picked shows
     the desktop, or opens xfdashboard (Recommends) at its windows and

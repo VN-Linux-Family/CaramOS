@@ -632,6 +632,50 @@ test_sidebar (Fixture *f, gconstpointer data)
   g_assert_cmpstr (tile_id (f, 0), ==, ((LnApp *) ((LnFolder *) f->model->folders->pdata[0])->apps->pdata[0])->id);
 }
 
+/* pins with groups = sidebar (launcher-6, owner 22/12): "Đã ghim" heads the column and is what every opening shows, the
+ * apps the menu has in the pins' order, the first alternative it has; the bubble is as tall as that. */
+static void
+test_sidebar_pinned (Fixture *f, gconstpointer data)
+{
+  g_autoptr (GList) buttons = NULL;
+  int height;
+
+  apply (f, "groups", "sidebar", 0);
+  apply (f, "pins", "missing.desktop,missing.desktop|nemo.desktop,calc.desktop", 0);
+  open_it (f);
+  buttons = gtk_container_get_children (GTK_CONTAINER (ln_window_get_sidebar (f->window)));
+  g_assert_cmpuint (g_list_length (buttons), ==, 2 + f->model->folders->len);
+  g_assert_cmpstr (gtk_button_get_label (GTK_BUTTON (buttons->data)), ==, "Pinned");
+  g_assert_cmpstr (gtk_button_get_label (GTK_BUTTON (buttons->next->data)), ==, "Recently opened");
+  g_assert_true (has_class (buttons->data, "selected"));
+  g_assert_cmpuint (ln_window_get_tiles (f->window)->len, ==, 2);
+  g_assert_cmpstr (tile_id (f, 0), ==, "nemo.desktop");
+  g_assert_cmpstr (tile_id (f, 1), ==, "calc.desktop");
+  gtk_window_get_size (GTK_WINDOW (ln_window_get_widget (f->window)), NULL, &height);
+  g_assert_cmpint (height, >=, LN_MIN_HEIGHT);
+  g_assert_cmpint (height, <, LN_HEIGHT);
+
+  /* Another group, a search and back; the next opening is on the pins again. */
+  gtk_button_clicked (GTK_BUTTON (g_list_nth_data (buttons, 2)));
+  flush ();
+  g_assert_false (has_class (buttons->data, "selected"));
+  type (f, "tep");
+  type (f, "");
+  g_assert_true (has_class (g_list_nth_data (buttons, 2), "selected"));
+  ln_window_hide (f->window);
+  open_it (f);
+  g_assert_true (has_class (buttons->data, "selected"));
+  g_assert_cmpstr (tile_id (f, 0), ==, "nemo.desktop");
+  ln_window_hide (f->window);
+
+  /* No pin on the computer, then none given: no such group. */
+  apply (f, "pins", "missing.desktop", 0);
+  open_it (f);
+  g_list_free (g_steal_pointer (&buttons));
+  buttons = gtk_container_get_children (GTK_CONTAINER (ln_window_get_sidebar (f->window)));
+  g_assert_cmpstr (gtk_button_get_label (GTK_BUTTON (buttons->data)), ==, "Recently opened");
+}
+
 /* groups = sidebar with show-recent = false from the start (CaramOS Looks writes both before the first opening): the
  * first group shows its apps, and again when chosen after another group. */
 static void
@@ -1223,6 +1267,7 @@ main (int argc, char **argv)
   ADD ("list", test_list);
   ADD ("sidebar", test_sidebar);
   ADD ("sidebar-without-recent", test_sidebar_without_recent);
+  ADD ("sidebar-pinned", test_sidebar_pinned);
   ADD ("list-one-column", test_list_one_column);
   ADD ("cinnamenu", test_cinnamenu);
   ADD ("flat", test_flat);

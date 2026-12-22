@@ -397,6 +397,19 @@ ln_layout_compute (const LnSettings *s, const GdkRectangle *geometry, const GdkR
   layout->folder_icon = MAX ((int) lround (layout->icon * (double) LN_FOLDER_ICON / LN_ICON), 4);
 }
 
+void
+ln_layout_fit (const LnSettings *s, gboolean at_top, int natural, LnLayout *layout)
+{
+  int height = MIN (MAX (natural, LN_MIN_HEIGHT), layout->height);
+  int less = layout->height - height;
+
+  layout->height = height;
+  if (s->place == LN_PLACE_CENTER)
+    layout->y += less / 2;
+  else if (!at_top)
+    layout->y += less;
+}
+
 /* ---- groups ---- */
 
 static void
@@ -443,5 +456,23 @@ ln_groups_arrange (LnModel *model, LnGroups groups)
 
       g_ptr_array_add (result, group_new (folder->id, folder->name, folder->icon, folder->apps));
     }
+  return result;
+}
+
+GPtrArray *
+ln_groups_pinned (LnModel *model, const char *const *ids)
+{
+  GPtrArray *result = g_ptr_array_new_with_free_func (group_free);
+  g_autoptr (GPtrArray) apps = g_ptr_array_new ();
+
+  for (guint i = 0; model != NULL && ids != NULL && ids[i] != NULL; i++)
+    {
+      LnApp *app = ln_model_lookup (model, ids[i]);
+
+      if (app != NULL)
+        g_ptr_array_add (apps, app);
+    }
+  if (apps->len > 0)
+    g_ptr_array_add (result, group_new ("pinned", "", NULL, apps));
   return result;
 }

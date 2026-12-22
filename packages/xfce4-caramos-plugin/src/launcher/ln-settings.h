@@ -108,7 +108,8 @@ typedef struct
   guint pin_rows;    /* pin-rows: rows of pinned apps, 1-3; 3 */
   guint recommended; /* recommended: recent files under "Recommended", 0, 2, 4 or 6; 6 */
   char pins[LN_SETTINGS_PATH_MAX]; /* pins: the pinned apps' ids, comma separated, alternatives split by '|'; "": the
-                                    * built-in list (ln_winstart_pins) */
+                                    * built-in list (ln_winstart_pins). With groups = sidebar (launcher-6): "Đã ghim"
+                                    * heads the column and is what it opens on; "": no such group */
 } LnSettings;
 
 #define LN_SETTINGS_COLUMNS_DEFAULT 5      /* a grid's */
@@ -164,12 +165,22 @@ typedef struct
 void ln_layout_compute (const LnSettings *settings, const GdkRectangle *geometry, const GdkRectangle *shelf,
                         gboolean at_top, int button_x, LnLayout *layout);
 
+#define LN_MIN_HEIGHT 320 /* the bubble as its home view sets it is never lower */
+
+/* LAYOUT as tall as its home view needs, NATURAL px: never more than it was, LN_MIN_HEIGHT at least, as launcher.js
+ * (_fitHeight). It stays against the shelf (under a top bar: AT_TOP), or in the middle. */
+void ln_layout_fit (const LnSettings *settings, gboolean at_top, int natural, LnLayout *layout);
+
 /* ---- groups ---- */
 
 /* The groups the home view shows, in order: MODEL's folders (CaramOS's first) for folders and sidebar, one group of
  * every app by name (id "all") for flat. A new array of new LnFolder (their apps arrays are new too, the LnApp
  * borrowed from MODEL), which frees them. */
 GPtrArray *ln_groups_arrange (LnModel *model, LnGroups groups);
+
+/* "Đã ghim" (launcher-6): one group without a name, the apps of IDS (NULL-terminated) that MODEL has, in their order.
+ * Freed as those of ln_groups_arrange. */
+GPtrArray *ln_groups_pinned (LnModel *model, const char *const *ids);
 
 G_END_DECLS
 

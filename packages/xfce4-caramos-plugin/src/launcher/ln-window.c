@@ -33,6 +33,8 @@
 /* The sidebar's buttons that are no group of the menu (groups = sidebar). */
 #define GROUP_RECENT -1 /* "Mở gần đây" */
 #define GROUP_ALL -2    /* "Tất cả ứng dụng" (start-group = all, launcher-3) */
+#define GROUP_PINNED -3 /* "Đã ghim" (pins, launcher-6) */
+#define PINNED_MAX 24
 #define GROUP_ICON 20   /* group-icons: the groups' icons */
 #define GROUP_NONE -100 /* groups_box shows no group (groups_shown) */
 
@@ -82,6 +84,7 @@ struct _LnWindow
   GtkCssProvider *looks; /* launcher-2 (select, border, select-color, font): for the screen, above launcher.css */
   GtkWidget *sidebar_scroll; /* groups = sidebar: the groups' column, left of the list */
   GtkWidget *sidebar;
+  GtkWidget *middle; /* the column and the list: what the bubble's height follows */
   GtkWidget *groups_box; /* the groups of a list, of flat and of the sidebar's chosen one: a title and a grid each */
   GPtrArray *groups;     /* ln_groups_arrange: what the home view shows */
   GPtrArray *group_tiles; /* tiles of a list's groups and of flat, a reference each: an app can be in two groups */
@@ -90,6 +93,7 @@ struct _LnWindow
   int chosen;                 /* the sidebar's chosen button */
   int groups_shown;           /* the group groups_box holds, all its tiles in it; GROUP_NONE when not sure */
   GPtrArray *all;             /* start-group = all: one group of every app (ln_groups_arrange flat), or NULL */
+  GPtrArray *pinned; /* "Đã ghim": one group (ln_groups_pinned), none when no pin is on the computer */
 
   /* power-buttons (launcher-3): the row under the apps, and the question before shutting down or logging out. */
   GtkWidget *power;
@@ -539,7 +543,15 @@ sidebar_mode (LnWindow *w)
   return w->settings.groups == LN_GROUPS_SIDEBAR;
 }
 
-/* The sidebar's chosen group: GROUP_RECENT for "Mở gần đây", GROUP_ALL for "Tất cả ứng dụng". */
+/* Whether "Đã ghim" heads the sidebar: pins given, and one of them on the computer. */
+static gboolean
+has_pinned (LnWindow *w)
+{
+  return w->pinned != NULL && w->pinned->len > 0;
+}
+
+/* The sidebar's chosen group: GROUP_RECENT for "Mở gần đây", GROUP_ALL for "Tất cả ứng dụng", GROUP_PINNED for "Đã
+ * ghim". */
 static int
 chosen_group (LnWindow *w)
 {
@@ -674,9 +686,11 @@ choose (LnWindow *w, int index)
     }
   else if (group == GROUP_ALL && w->all != NULL)
     fill_groups (w, w->all, FALSE);
+  else if (group == GROUP_PINNED && has_pinned (w))
+    fill_groups (w, w->pinned, FALSE);
   else
     clear_groups (w);
-  if (group >= 0 || (group == GROUP_ALL && w->all != NULL))
+  if (group >= 0 || (group == GROUP_ALL && w->all != NULL) || group == GROUP_PINNED)
     w->groups_shown = group;
   update_recent_visible (w);
 }
@@ -768,6 +782,15 @@ build_home (LnWindow *w)
     {
       clear_container (w->sidebar);
       g_ptr_array_set_size (w->sidebar_buttons, 0);
+      /* "Đã ghim" (launcher-6): the pinned apps head the column, as launcher.js. */
+      if (w->pinned == NULL && w->settings.pins[0] != '\0')
+        {
+          g_auto (GStrv) ids = ln_winstart_pins (w->model, w->settings.pins, PINNED_MAX);
+
+          w->pinned = ln_groups_pinned (w->model, (const char *const *) ids);
+        }
+      if (has_pinned (w))
+        sidebar_add (w, _("Pinned"), "view-pin-symbolic", GROUP_PINNED);
       /* start-group = all: every app heads the column, as Cinnamon's menu opens on it (launcher-3). */
       if (w->settings.start_group == LN_START_ALL)
         {
@@ -1614,6 +1637,35 @@ start_anim (LnWindow *w, gboolean closing)
   w->anim_id = gtk_widget_add_tick_callback (w->window, anim_tick, w, NULL);
 }
 
+/* The height the bubble needs for its home view as it is now: everything around the list, and the taller of the list
+ * and the groups' column (both in scrolled boxes, whose own height says nothing). */
+static int
+home_height (LnWindow *w)
+{
+  GtkStyleContext *context = gtk_widget_get_style_context (w->card);
+  GtkStateFlags state = gtk_style_context_get_state (context);
+  g_autoptr (GList) children = gtk_container_get_children (GTK_CONTAINER (w->card));
+  GtkBorder border, padding;
+  int total, list = 0, column = 0;
+
+  gtk_style_context_get_border (context, state, &border);
+  gtk_style_context_get_padding (context, state, &padding);
+  total = border.top + border.bottom + padding.top + padding.bottom;
+  for (GList *l = children; l != NULL; l = l->next)
+    {
+      int natural = 0;
+
+      if (l->data == (gpointer) w->middle || !gtk_widget_get_visible (l->data))
+        continue;
+      gtk_widget_get_preferred_height (l->data, NULL, &natural);
+      total += natural;
+    }
+  gtk_widget_get_preferred_height (w->body, NULL, &list);
+  if (sidebar_mode (w))
+    gtk_widget_get_preferred_height (w->sidebar, NULL, &column);
+  return total + MAX (list, column);
+}
+
 void
 ln_window_show (LnWindow *w, const GdkRectangle *shelf, guint32 time)
 {
@@ -1683,8 +1735,9 @@ ln_window_show_at (LnWindow *w, const GdkRectangle *shelf, int button_x, guint32
       reset_content (w);
     }
   /* At the top of the list, nothing chosen, "Mở gần đây" as it is now; start-group = all: every app again, as
-   * Cinnamon's menu opens (launcher-3). Otherwise the sidebar's group chosen last. */
-  if (sidebar_mode (w) && w->settings.start_group == LN_START_ALL)
+   * Cinnamon's menu opens (launcher-3); pins: "Đã ghim" again (launcher-6). Otherwise the sidebar's group chosen
+   * last. */
+  if (sidebar_mode (w) && (w->settings.start_group == LN_START_ALL || w->settings.pins[0] != '\0'))
     w->chosen = 0;
   if (w->model != NULL)
     set_view_home (w);
@@ -1692,6 +1745,9 @@ ln_window_show_at (LnWindow *w, const GdkRectangle *shelf, int button_x, guint32
   /* The bubble's size for this screen and bar, as launcher.js: 624 x 656 at most (size), 8 px from everything; by
    * the Start button or in the middle (place). */
   ln_layout_compute (&w->settings, &geometry, shelf, at_top, button_x, &place);
+  /* As tall as what it opens on ("Co theo nội dung", owner 19/12); a search, a folder or another group scrolls in it. */
+  if (w->model != NULL)
+    ln_layout_fit (&w->settings, at_top, home_height (w), &place);
   width = place.width;
   height = place.height;
   x = place.x;
@@ -1887,6 +1943,7 @@ ln_window_new (void)
     gtk_box_pack_start (GTK_BOX (middle), w->sidebar_scroll, FALSE, FALSE, 0);
     gtk_box_pack_start (GTK_BOX (middle), w->scroll, TRUE, TRUE, 0);
     gtk_box_pack_start (GTK_BOX (w->card), middle, TRUE, TRUE, 0);
+    w->middle = middle;
   }
   w->power = power_row_new (w);
   gtk_box_pack_start (GTK_BOX (w->card), w->power, FALSE, FALSE, 0);
@@ -2006,6 +2063,7 @@ ln_window_free (LnWindow *w)
   g_ptr_array_unref (w->sidebar_buttons);
   g_clear_pointer (&w->groups, g_ptr_array_unref);
   g_clear_pointer (&w->all, g_ptr_array_unref);
+  g_clear_pointer (&w->pinned, g_ptr_array_unref);
   g_clear_object (&w->alpha);
   g_clear_pointer (&w->glass_key, g_free);
   g_clear_object (&w->plate);
@@ -2085,6 +2143,7 @@ rebuild (LnWindow *w)
   g_ptr_array_set_size (w->sidebar_buttons, 0);
   g_clear_pointer (&w->groups, g_ptr_array_unref);
   g_clear_pointer (&w->all, g_ptr_array_unref);
+  g_clear_pointer (&w->pinned, g_ptr_array_unref);
   g_clear_pointer (&w->recent_key, g_free);
   g_ptr_array_set_size (w->rows, 0);
   w->selected = -1;
@@ -2273,10 +2332,11 @@ ln_window_set_settings (LnWindow *w, const LnSettings *settings)
   before.pad_columns = settings->pad_columns;
   before.pad_rows = settings->pad_rows;
   memcpy (before.pad_background, settings->pad_background, sizeof before.pad_background);
-  /* The Windows 11 Start's own (launcher-5). */
+  /* The Windows 11 Start's own (launcher-5); the pins are the sidebar's too (launcher-6). */
   before.pin_rows = settings->pin_rows;
   before.recommended = settings->recommended;
-  memcpy (before.pins, settings->pins, sizeof before.pins);
+  if (settings->groups != LN_GROUPS_SIDEBAR)
+    memcpy (before.pins, settings->pins, sizeof before.pins);
   same_views = ln_settings_equal (&before, settings);
   if (!same_views)
     rebuild (w);

@@ -225,6 +225,12 @@ Từ bản 2.20.0. `layout = win11`: nút Start mở menu Windows 11 của Caram
 - CSS: cỡ ở `data/winstart.css` (USER + 1, không có màu), màu ở `data/winstart-colors.css` (FALLBACK). CaramOS Looks
   ghi màu của kiểu vào `gtk.css` (`start-menu/win11/xfce.css`).
 
+### "Đã ghim" trong cột nhóm (`launcher-6`)
+
+Từ bản 2.20.0. `groups = sidebar` cùng `pins` (cú pháp như trên): "Đã ghim" đứng đầu cột nhóm và là mục mỗi lần mở bảng
+hiện ra, đúng thứ tự ghim, bỏ qua ứng dụng máy không có. Không có `pins` thì cột như trước (Menu CaramOS). Mọi kiểu bảng
+nổi cao vừa trang đầu của nó, từ 320 px tới cỡ của `size`; tìm, mở thư mục hay chọn nhóm khác thì cuộn trong đó.
+
 ### Tìm tệp trong thư mục nhà
 
 Từ bản 2.20.0, ô tìm của mọi kiểu (bảng ứng dụng, Launchpad, Start kiểu Windows 11) tìm cả tệp và thư mục trong thư mục

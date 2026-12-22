@@ -2,15 +2,16 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Tóm tắt cho anh.** caramos-ota 1.7.0 là bản cuối cùng tới mọi máy cùng một lúc. Từ bản sau, mình cho 5% số máy cập nhật trước, ổn thì lên 25%, rồi 100%, và dừng được giữa chừng. Muốn vậy, phần máy móc bên trong bản 1.7.0 phải đúng ngay từ đầu. Kế hoạch này làm phần đó, gồm 14 việc:
+**Tóm tắt cho anh.** caramos-ota 1.7.0 là bản cuối cùng tới mọi máy cùng một lúc. Từ bản sau, mình cho 5% số máy cập nhật trước, ổn thì lên 25%, rồi 100%, và dừng được giữa chừng. Muốn vậy, phần máy móc bên trong bản 1.7.0 phải đúng ngay từ đầu. Kế hoạch này làm phần đó, gồm 15 việc:
 
 - Trước khi tự cập nhật, máy hỏi trang CaramOS xem bản mới đang mở cho bao nhiêu phần trăm. Chưa tới lượt thì máy đợi, không báo gì cho người dùng.
 - Trang CaramOS không trả lời, hay trả lời sai, thì máy cũng đợi, nhưng không quá 14 ngày, dù trong lúc đó mình ra thêm bao nhiêu bản. Riêng bản mà mình đã dừng thì máy đợi hẳn, tới khi có bản sửa. Còn nếu chính phần hỏi lượt trên máy bị hỏng, caramos-ota vẫn tự cập nhật được, để mình luôn gửi được bản sửa.
 - Các gói khác của CaramOS (fcitx5, Veyon, plugin Xfce...) chỉ lên tới đúng số ghi trong bản caramos-ota đang cài. Cập nhật hệ thống chạy nền không còn đụng tới chúng.
 - Migration có thêm kết quả "chờ": chưa làm được thì lần kiểm sau làm lại, không tính là lỗi.
+- Đang cài một gói CaramOS mà mất điện thì lần kiểm sau máy tự cài lại gói đó cho trọn, kể cả khi chưa có mạng.
 - Phòng máy nhân bản từ một ổ đĩa: mỗi máy có lượt riêng và được đếm riêng.
 
-Mười một việc đầu làm được ngay, phần lớn chạy song song theo năm nhóm, không phải đợi các phần 2b tới 2e. Ba việc cuối là chạy thử cả chuỗi, chạy trên VM, và nối vào trang CaramOS thật. Lúc làm, tôi chỉ dùng một máy chủ giả. Nối vào trang thật là việc cuối cùng, chờ anh đồng ý.
+Mười hai việc làm được ngay, phần lớn chạy song song theo năm nhóm, không phải đợi các phần 2b tới 2e. Ba việc cuối là chạy thử cả chuỗi, chạy trên VM, và nối vào trang CaramOS thật. Lúc làm, tôi chỉ dùng một máy chủ giả. Nối vào trang thật là việc cuối cùng, chờ anh đồng ý.
 
 Không việc nào tới máy người dùng: mọi thứ nằm trên nhánh `caramos-1.7-packages` tới khi phát hành 1.7.0. Các chỗ tôi đã tự chọn ghi ở mục "Cần anh quyết", anh không phải trả lời ngay.
 
@@ -30,10 +31,10 @@ Copied from the spec or from the program's rules; binding for every task.
 - **Fail open, only here** (4.1.3): "an error in the part of the gate that runs on the machine (computing the bucket, reading or writing the gate's state file) lets caramos-ota's self-update through at once (fail open). The other gated updates and the handover wait instead." One exception: "when the server answers 0%, the self-update waits even if the bucket or the state file is broken".
 - **No usable answer** (4.1.3): "a network error, an HTTP status other than 200, or a body that cannot be read or does not have the expected form". It is never a reason to let an update through at once.
 - **14 days** (4.1.3): a machine goes ahead without an answer "once 14 days have passed since the first request that got no usable answer after the last usable one". caramos-ota's self-update counts them "across releases", so a newer release never starts its count again. Only a release whose last answer was 0% waits longer: "until it hears another answer for that release, or another release comes".
-- **The engine starts without its new modules** (review I3): nothing that `caramos_ota/cli.py` loads when it starts may import `rollout`, `release_packages` or `machine` at module level; type names go under `TYPE_CHECKING`. A broken one of them must never stop the self-update that brings its fix.
+- **The engine starts without its new modules** (review I3): nothing that `caramos_ota/cli.py` loads when it starts may import `rollout`, `release_packages`, `machine` or `unfinished` at module level; type names go under `TYPE_CHECKING`. A broken one of them must never stop the self-update that brings its fix.
 - **Never sent** (A12): the bucket, `/etc/machine-id` and the MAC address leave the machine in no request, and are never written to a log or a state file (help requests attach the OTA log).
 - **The list** (4.1.3): "The OTA path upgrades a PPA package only up to the version that the installed caramos-ota lists. It reads the list after caramos-ota has updated itself."
-- **OTA path** (4.1.3): "it never installs a package that is not there, skips held packages and those dpkg has not finished, and a failure never fails the check".
+- **OTA path** (4.1.3): "it never installs a package that is not there, skips held packages, and a failure never fails the check". A package dpkg has not finished "is repaired first".
 - **Pending** (4.5): "the migration is not marked applied; the release version is not bumped; the automatic update does not count it as a failure or notify the user; the next check runs it again; the migrations after it in the plan still run: a failure stops the plan, pending does not."
 - **Codes** (4.5): the new ones are exactly `rollout`, `rollout-unreachable`, `not-published`, `not-downloaded`, `ppa-disabled`, `held`. `stats.py` gains no new field (A13).
 - **A mock only, no real integration** (owner, 22/12). For security and third parties, build and test against a fake server. Every task but 14 runs against `FakeLanding`; `rollout.URL` stays empty until Task 14, which waits for the owner's agreement. No task sends a report to the real statistics.
@@ -56,7 +57,7 @@ Copied from the spec or from the program's rules; binding for every task.
 
 ## What this plan fixed in the design
 
-The code or a worked example showed the design wrong or silent in ten places. The fixes went into `design.md`, `design.vi.md` and `qa.md` with this plan, marked 22/12/2026, so executors and the 4a gate read one rule. The last column says what goes back if one is refused. "Review I1", "C1" and the like are the findings of this plan's independent review (22/12/2026).
+The code or a worked example showed the design wrong or silent in eleven places. The fixes went into `design.md`, `design.vi.md` and `qa.md` with this plan, marked 22/12/2026, so executors and the 4a gate read one rule. The last column says what goes back if one is refused. "Review I1", "C1" and the like are the findings of this plan's independent review (22/12/2026).
 
 | # | Design before | Now | Why | To go back |
 |---|---|---|---|---|
@@ -70,6 +71,7 @@ The code or a worked example showed the design wrong or silent in ten places. Th
 | D8 (4.1.3) | background updates leave out packages "whose candidate comes from the CaramOS PPA" | They also leave out an Ubuntu upgrade that would pull such a package in | Otherwise a dependency goes around the rollout | Task 7 |
 | D9 (4.4) | silent | caramos-ota makes none of its seven Cinnamon changes when `caramos-settings-cinnamon` diverts one of their files, or on a machine that runs on packages | Otherwise it patches Mint's files again on a machine whose user removed CaramOS's package (review I9) | Task 11 |
 | D10 (4.1.3, 4.10) | silent; read per release | The self-update counts its 14 days across releases, and the packages of a release follow a self-update that went ahead this way. The handover counts for its own release only | Launchpad keeps only the newest caramos-ota. With releases less than 14 days apart, a count per release never ends: a machine that cannot reach the landing would stop updating, and if 1.7.0 had a bug in the request, no fix could reach anyone (review C1) | `self_update_unanswered_since`, `let_through` |
+| D11 (4.1.3, 4.5) | the OTA path skips a package dpkg has not finished; an interrupted handover is resumed by `dpkg --configure -a` and the meta's install | Each check first installs a half-installed CaramOS package again | `dpkg --configure -a` does nothing for it, and `apt-get install` of it or of the meta does not reinstall it either: the machine stays broken (tried with noble's apt and dpkg) | Task 15 |
 
 ## HTTP contract with the landing
 
@@ -116,6 +118,7 @@ Checked on 22/12: `/api/rollout` answers 404 with an HTML page today, which the 
 | Lab cloned from one disk | the MAC address gives each machine its own bucket and its own daily id | same | T2, T3 |
 | State file broken, bucket cannot be computed, bug in the gate | goes ahead (except at 0%) | waits | T3, T4, T12 |
 | 100% | goes ahead without looking at the bucket or the state file | goes ahead | T3, T12 |
+| Power cut while a CaramOS package is unpacked | runs after the repair; if only caramos-ota's next version can finish the repair, it does not wait for its turn, except at 0% | the package is installed again before anything else, without asking the gate | T15, T12 |
 | The PPA has a newer package than the list | not concerned | stays, and says so in the log | T6, T12 |
 
 Known limits, not fixed here:
@@ -132,7 +135,7 @@ TC-ROL-08's emergency procedure says all four, and its last step is to replace t
 |---|---|---|---|
 | first, alone | 0. Names | 1 | the codes, exit code 11, their words. Small: merge it before the streams start |
 | in parallel | A. Gate | 2 → 3 → 4 | new `caramos_ota/machine.py`, `caramos_ota/rollout.py`; `caramos_ota/stats.py`, `caramos_ota/cli.py`; new `tests/fake_landing.py`, `tests/landing_contract.py` |
-| in parallel | B. Packages | 5 → 6 (6 after 3) | new `caramos_ota/release_packages.py`, `caramos_ota/ppa_packages.json`, `packages/caramos-ota/tools/ppa-packages.py`; `caramos_ota/own_apps.py` |
+| in parallel | B. Packages | 5 → 6 (6 after 3) → 15 (15 after 4) | new `caramos_ota/release_packages.py`, `caramos_ota/ppa_packages.json`, `packages/caramos-ota/tools/ppa-packages.py`, `caramos_ota/unfinished.py`; `caramos_ota/own_apps.py`, `caramos_ota/apt.py`, `caramos_ota/app_center.py`; `caramos_ota/cli.py` once Task 4 is merged |
 | in parallel | C. System updates | 7 | `caramos_ota/system_update_plan.py`, `caramos_ota/system_update_apt.py` |
 | in parallel | D. Runner | 8 → 9 → 10 (10 after 11) | `caramos_ota_update/{runner,state,cli,registry,ledger,desktop}.py`, new `caramos_ota_update/pending.py`; `caramos_ota/auto_update.py`; `caramos_ota_notifier/{app,ui,constants}.py` and `po/`; `MIGRATIONS.md` |
 | in parallel | E. Cinnamon trigger | 11 | `caramos_ota_update/cinnamon_patches.py`, `caramos_ota_update/seed.py` |
@@ -140,8 +143,9 @@ TC-ROL-08's emergency procedure says all four, and its last step is to replace t
 | after 12 | VM | 13 | `docs/caramos-1.7-packages/qa-runs/phase-4a.md` |
 | last | Connect | 14 | one constant in `rollout.py` |
 
-- **Two links between parallel streams.** B's Task 6 calls `rollout.decide` of A's Task 3; D's Task 10 calls `seed.runs_on_packages` of E's Task 11. Both interfaces are fixed in this plan, so the callers can be written at once; they are merged after what they call. Everything else is disjoint, `tests/` included: each test file belongs to the stream whose task names it.
-- **Merge now:** 1 to 12. None of them reads what 2b to 2e produce. On test VMs they change this from the day they are merged: PPA packages follow the list, background updates leave them alone, a cloned VM counts by itself. No percentage is asked while `rollout.URL` is empty, so test builds still reach the VMs of 2b to 2e at once.
+- **Three links between parallel streams.** B's Task 6 calls `rollout.decide` of A's Task 3; B's Task 15 changes `cli.py` after A's Task 4; D's Task 10 calls `seed.runs_on_packages` of E's Task 11. Both interfaces are fixed in this plan, so the callers can be written at once; they are merged after what they call. Everything else is disjoint, `tests/` included: each test file belongs to the stream whose task names it.
+- **Task 15** was added last and keeps its number, so that nothing already started changes its own. It comes after 4 and 6, and before 12.
+- **Merge now:** 1 to 12, and 15. None of them reads what 2b to 2e produce. On test VMs they change this from the day they are merged: PPA packages follow the list, background updates leave them alone, a cloned VM counts by itself. No percentage is asked while `rollout.URL` is empty, so test builds still reach the VMs of 2b to 2e at once.
 - **Before 2d:** Task 11 is merged before the first 2d PR that diverts a Cinnamon file, or caramos-ota's trigger could patch the original that the package has just put aside. Until 2d lands, a Cinnamon system built from packages would show Mint's own taskbar; none exists before the ISO of 2e.
 - **For whoever uploads test builds in 2b to 2e:** from Task 6 on, upload `caramos-desktop` and caramos-ota with the same N each time. A `caramos-desktop` with a higher N than the installed caramos-ota waits, by the list.
 - **Wait:** 13 for two rounds of test uploads by the controller; 14 for the owner and the landing.
@@ -235,7 +239,7 @@ TC-ROL-08's emergency procedure says all four, and its last step is to replace t
 - `ask(release: str, *, opener=None) -> int | None`: the percentage, or `None` for no usable answer. Never raises. It logs one line per request: `Rollout <release>: <n>%`, or `Rollout <release>: no usable answer (<cause>)`, where the cause is one of `HTTP <status>`, `not JSON`, `not the expected form`, `another release`, `too long`, `no reply`. The request runs in a daemon thread that is waited for `TOTAL_SECONDS`, so a slow name server or an endless body cannot hold the check. The opener refuses redirects (their status is the cause). `type(percent) is int` (JSON `true` is a `bool`). Any exception is `None`, `RecursionError` from nested brackets included.
 - `bucket(machine_id: str | None = None, mac: str | None = None) -> int`: `int.from_bytes(sha256(f"caramos-rollout:{machine_id}:{mac}".encode()).digest()[:8], "big") % 100`. `GateError` when both are empty. Never saved: a cloned disk would carry it along.
 - `SELF_UPDATE = "self-update"`, `PACKAGES = "packages"`, `HANDOVER = "handover"`: who asks.
-- `decide(version: str, *, asker: str, manual: bool = False, answer=ask, bucket=bucket, state_file: Path | None = None, now: int | None = None) -> Decision`. Never raises. `version` is a Debian version or a release. `manual`: the person asked for this update (4b's handover from the Update Center). It asks `address()` first, and logs `Rollout <release>: goes` or `waits (<reason>)` with its `why` for every outcome; at 100% the `why` says that the computer's group is not looked at.
+- `decide(version: str, *, asker: str, manual: bool = False, answer=ask, bucket=bucket, state_file: Path | None = None, now: int | None = None) -> Decision`. Never raises. `version` is a Debian version or a release. `manual`: this machine does not wait for its turn, only for a stop: the person asked for the update (4b's handover from the Update Center), or a half-installed package needs it (Task 15). It asks `address()` first, and logs `Rollout <release>: goes` or `waits (<reason>)` with its `why` for every outcome; at 100% the `why` says that the computer's group is not looked at.
 - `remember_wait(release: str, reason: str, *, state_file: Path | None = None) -> None`, `forget_wait(*, state_file: Path | None = None) -> None`, `waiting(*, state_file: Path | None = None) -> tuple[str, str] | None`: what the self-update waits for, for `stats.py` and `--status`. `up_to_date(*, state_file: Path | None = None) -> None`: caramos-ota is at the newest version; removes `waiting` and `self_update_unanswered_since`. None of them raises.
 - State file, mode 0644, written to a temporary file and renamed: `{"schema": 1, "self_update_unanswered_since": 1766457600, "releases": {"1.7.0.2": {"asked": 1766371200, "percent": 5, "unanswered_since": 1766457600, "let_through": true}}, "waiting": {"release": "1.7.0.2", "reason": "rollout"}}`; times are seconds since the epoch, every field but `schema` and `releases` may be absent.
   - Per release: `asked` is the last request; `percent` the last usable answer; `unanswered_since` the first request without a usable answer after it, whoever asked; `let_through` is set when the self-update goes ahead with that release by row 8.
@@ -325,7 +329,7 @@ The state is brought up to date before the rows that need it (rows 2 and 3: best
   - `test_wait_installs_nothing_and_the_check_goes_on` (no install, no `execv`, the App Center step ran, `waiting()` gives `("1.7.0.2", "rollout")`, no `SystemExit`);
   - `test_wait_still_repairs` (Lotus unfinished → `["fcitx5-lotus"]`; another package unfinished → `repair_dpkg`);
   - `test_a_gate_that_raises_lets_the_update_through` (each of `decide`, `forget_wait`, `up_to_date` and `release_of` raising in turn → the command is `["caramos-ota=1.7.0.2-0caramos1"]`);
-  - `test_the_engine_starts_without_its_new_modules`: a fresh `python3` in which importing `caramos_ota.rollout`, `.release_packages` or `.machine` raises `SyntaxError`, one at a time and all together; `import caramos_ota.cli` works, the self-update installs `caramos-ota=1.7.0.2-0caramos1`, `do_status` and `stats.waiting` do not raise. The three names are in the test from the start, also while a module does not exist yet, so Task 6 cannot break the rule unnoticed;
+  - `test_the_engine_starts_without_its_new_modules`: a fresh `python3` in which importing `caramos_ota.rollout`, `.release_packages`, `.machine` or `.unfinished` raises `SyntaxError`, one at a time and all together; `import caramos_ota.cli` works, the self-update installs `caramos-ota=1.7.0.2-0caramos1`, `do_status` and `stats.waiting` do not raise. The four names are in the test from the start, also while a module does not exist yet, so Tasks 6 and 15 cannot break the rule unnoticed;
   - `test_the_update_center_and_the_timer_ask_the_same` (`main(["--check"])` and `main(["--upgrade", "--yes"])` both reach the gate with `asker="self-update"`, no `manual`);
   - `test_a_hold_keeps_the_failed_try` (state.json has a failed try of 1.7.0.1; the self-update of 1.7.0.2 is held → `state["auto_update"]` unchanged, `auto_update.skip_reason` still says `failed-before`, `stats.waiting` says `failed`).
   - `test_daily_count.py`: `test_a_version_that_waits_its_turn` (`rollout`, `rollout-unreachable` in the report; nothing once `/etc/caramos-release` has reached the release; `1.7.0~test5` counts as newer than `1.5.4.12`; a broken `rollout.json` → no `wait`).
@@ -376,6 +380,63 @@ Merged after Tasks 3 and 5.
   - `test_one_bad_package_does_not_stop_the_others`; `test_simulation_is_read` (the lines above, a `:i386` name, a new package without `[old]`); a broken list → `[]`, one error line; the existing tests on held, unfinished, absent and automatic packages stay green with `Upgrade`; `test_the_self_update_leaves_them_to_the_new_engine` replaces `cli.candidate_version` too.
 - [ ] **Step 2: Run and see them fail. Step 3: Implement**; the module docstring replaces "Phase 4a adds the per-release list" by the rules.
 - [ ] **Step 4: Run** the unit suite. **Step 5: Commit, PR, merge when green.** `[build] caramos-ota: PPA packages follow the release's list and its rollout; named removals`.
+
+### Task 15: A half-installed CaramOS package is installed again (M, stream B)
+
+Merged after Tasks 4 and 6, before Task 12. A power cut or a killed dpkg leaves the package it was unpacking half-installed, `iHR` in `dpkg-query`'s `${db:Status-Abbrev}`. Its files are a mix of two versions, and a configuration file may exist only as `<file>.caramos-adopt` (plan-phase-2b, Task 2).
+
+**What happens today**, tried on 22/12 with noble's apt 2.8.3 and dpkg, on small packages in a container:
+
+| State | `dpkg --configure -a` | Any `apt-get install` | caramos-ota today |
+|---|---|---|---|
+| `iHR`, half-installed | clears dpkg's journal, exits 0, changes nothing | the package itself: "already the newest version", nothing done, unless `--reinstall` is given. Another package: works while the recorded version is offered. When only a newer one is offered, apt takes that along by itself, and when that one cannot be installed, or none is offered, **every** `apt-get install` fails, caramos-ota's own update and system updates included | `own_apps` skips it for good; `finish_interrupted_dpkg` runs only `--configure -a`; nobody repairs it |
+| `iU`, unpacked | configures it | configures it on the way | finished by the next install, or by `--configure -a` when dpkg's journal is there; `own_apps` skips it until then |
+| `iF`, its script failed | runs the script again | runs it again; exit code 100 while it fails, though the other package went in | the same; and `own_apps` skips it for good, so **a fixed newer version never reaches it** |
+| `iW`, `it`, triggers waiting | runs them | runs them | finished by the next install |
+
+A package that is on no PPA fares worst: a power cut while the **App Center** unpacks leaves apt unable to install anything, and caramos-ota's self-update stops before the step that could repair it. That is so on every 1.x machine today.
+
+**Files:**
+- Create: `caramos_ota/unfinished.py`, `tests/test_unfinished.py`
+- Modify: `caramos_ota/apt.py` (`install_packages`), `caramos_ota/own_apps.py`, `caramos_ota/app_center.py` (`update_app_center`), `caramos_ota/cli.py`; `tests/test_ppa_packages.py`, `tests/test_self_update_gate.py`
+- Create, once plan-phase-2b's Task 2 is merged too: `packages/caramos-desktop/tests/test_half_installed_repair.py` (its own PR if this task is merged first)
+
+**Interfaces (consumes):** `own_apps.ppa_package_names`, `candidate_from_ppa`, `simulate`, `refusal`, `auto_installed`, `mark_auto` (Task 6); `release_packages.load`; `apt.finish_interrupted_dpkg`, `repair_dpkg`; `cli.self_update_gate` (Task 4).
+
+**Interfaces (produces):**
+- `apt.install_packages(packages, *, no_remove=False, reinstall=False, downloaded_only=False)`: adds `--reinstall` and `--no-download`. Without them the command is today's.
+- `own_apps.simulate(specs, *, reinstall=False, downloaded_only=False)`, the same two options. `own_apps.refusal(..., free: frozenset[str] = frozenset())`: names that may be above their listed version.
+- `unfinished.states() -> dict[str, tuple[str, str]]`: package → (abbreviation, recorded version), from one `dpkg-query`, only for packages whose second letter is one of `HUFWt` or whose third is `R`. The recorded version of a half-installed package is the one it had before.
+- `unfinished.repair(*, downloaded_only: bool) -> list[str]`: the CaramOS packages that still need reinstalling afterwards. Never raises. Nothing unfinished: one `dpkg-query` and `[]`. Otherwise:
+  1. `finish_interrupted_dpkg()`: apt refuses everything while dpkg's journal is there. Then, with `downloaded_only` (the first call of a check), `repair_dpkg()` once for what is unpacked, unconfigured or waiting for triggers.
+  2. Each package with `R` that the PPA's lists name, not held, in the version the PPA offers (`candidate_from_ppa`): simulate with `reinstall=True`, ask `refusal` with `free={name}`, then `install_packages([spec], no_remove=True, reinstall=True, downloaded_only=...)`. The auto mark is put back. It worked when dpkg says `ii`.
+  3. The App Center with `R`, not with `downloaded_only`: `app_center.update_app_center(reinstall=True)`, which installs the signed release again also when it is not newer than the recorded version.
+  4. caramos-ota with `R` is only reported: the self-update repairs it.
+  A held package, one that Ubuntu offers in a newer version, and one whose desired state is removal (`rH`) are left alone, with a log line.
+- Which version, and why the gate is not asked:
+  - The listed version is offered: that one, at once. No request goes to the landing: the machine had already begun with it, and half a package is worse than its turn coming early. This holds for a release stopped at 0% too: what was there before cannot be had back.
+  - The PPA has moved on past the list: the offered version, when the transaction changes nothing else above the list. apt would take it along itself with the next install of anything.
+  - It needs more than that, as a rule caramos-ota's next version: it stays, logged as `<name> is half installed; <version> cannot be installed now: <why>`, and goes in with that version. Until then apt can install nothing else, so the self-update asks with `manual=True`: it does not wait for its turn, but a stop still holds it.
+  - Nobody offers it any more: apt refuses every install until the package is back or removed. The log says so in one line. A package is therefore never deleted from the PPA while machines have it (release tooling plan).
+- Without network: the first call works from what apt has already downloaded, with the package lists as they are. After a power cut the `.deb` is still in `/var/cache/apt/archives` (tried). When it is not there, the package waits for the network, and `apt_update` stops the check as today.
+- `cli.repair_unfinished(*, downloaded_only: bool) -> list[str]`: imports `unfinished` inside, holds SIGTERM (`finishing_before_stopping`), and gives `[]` on any exception. Called three times in `--check` and `--upgrade`, never in a dry run: before `verify_repo()` and `apt_update()` with `downloaded_only=True`; at the start of the self-update; and at the start of `update_own_apps()`, where the new caramos-ota's list counts.
+- `cli.self_update_gate(installed, *, repair: bool = False)`: passes `manual=repair` to `decide`; `repair` is true when `repair_unfinished` returned something. With caramos-ota itself half-installed and nothing newer offered, the command is today's with `reinstall=True`.
+- `own_apps.upgradable_own_apps` also takes a package in state `iU` or `iF` when the PPA offers a newer listed version, as an upgrade like any other, gate included: the way a release repairs its own broken script. Which packages went in is read from dpkg, not from apt's exit code, which is 100 as soon as any package on the machine is unconfigured.
+
+- [ ] **Step 1: Write the failing tests.**
+  - `test_unfinished.py`, every command injected, with the outputs of the table above:
+    - `test_nothing_unfinished_costs_one_query`; `test_states_are_read` (`iHR`, `hHR`, `rH`, `iU`, `iF`, `iW`, `it`, an `:i386` name; `ii` is left out);
+    - `test_a_half_installed_package_is_installed_again` (recorded 1, listed and offered 2 → `--reinstall --no-remove -- p=2`, the auto mark back, `[]`); `test_the_same_version_needs_reinstall` (recorded, listed and offered 1);
+    - `test_the_repair_asks_no_gate` (`rollout.decide` and `ask` are never called, also with a row of 0%);
+    - `test_without_network` (`downloaded_only`: `--no-download` in both commands; the `.deb` missing → the package is returned, no exception, the check goes on to `apt_update`);
+    - `test_the_ppa_has_moved_on` (offered 3, listed 2, nothing else changes → 3); `test_it_needs_the_next_engine` (the simulation fails, or names `caramos-ota` → not installed, returned, the log line); `test_nobody_offers_it` (one log line, returned);
+    - `test_the_journal_comes_first`; `test_held_removed_and_ubuntus_are_left_alone`; `test_two_packages_one_fails`; `test_a_repair_that_raises_is_no_error_of_the_check`;
+    - `test_a_half_installed_app_center` (`reinstall=True` → the signed release is installed though its version is the recorded one; not tried with `downloaded_only`).
+  - `test_self_update_gate.py`: `test_a_half_installed_package_does_not_wait_its_turn` (still broken after the repair, 5%, bucket 50 → go; 0% → wait); `test_a_half_installed_engine` (newer offered → go; the same version → `--reinstall`); `test_the_repair_runs_before_the_self_update` (order: repair without network, `apt_update`, repair, self-update).
+  - `test_ppa_packages.py`: `test_a_package_whose_script_fails_takes_the_fixed_version` (`iF`, newer and listed → in the set; the gate says wait → not); `test_what_went_in_is_read_from_dpkg` (exit code 100, dpkg says `ii` at the new version → reported as updated).
+- [ ] **Step 2: Run and see them fail. Step 3: Implement.**
+- [ ] **Step 4: The real states.** `test_half_installed_repair.py`, with the fake-root harness: a small package that adopts `/etc/t.conf` is killed in its preinst (SIGKILL to dpkg, 2b's `fail_at="kill"`): `states()` on that root says `iHR`, `t.conf` is missing and `t.conf.caramos-adopt` is there; `--configure -a` changes nothing; the install that `repair` asks for (`dpkg --install` of the same file: the harness has no apt) ends `ii`, with `t.conf` and without `.caramos-adopt`. Killed on an upgrade as well.
+- [ ] **Step 5: Run** both suites. **Step 6: Commit, PR, merge when green.** `[build] caramos-ota installs a half-installed CaramOS package again, with or without network (design 4.1.3)`.
 
 ### Task 7: Background system updates leave CaramOS packages alone (S, stream C)
 
@@ -486,14 +547,14 @@ Merged after Task 11.
 - [ ] **Step 2: Run and see them fail. Step 3: Implement.** The module's docstring gets the rule.
 - [ ] **Step 4: Run** the unit suite: the tests that call `restore` on a 1.x machine stay as they are. **Step 5: Commit, PR, merge when green.** `[build] caramos-ota makes no Cinnamon change where caramos-settings-cinnamon does (design 4.4)`.
 
-### Task 12: The whole daily check, end to end (L, after 1–11)
+### Task 12: The whole daily check, end to end (L, after 1–11 and 15)
 
 **Files:**
 - Create: `tests/engine_world.py`, `tests/test_engine_chain.py`
 - Modify: `README.md`, `README_EN.md` (the daily check, the rollout, the list, `rollout.json`, the two test variables)
 
 **Interfaces:** `engine_world.World`, a context manager: a temp root, installed packages, a PPA and an Ubuntu archive as dicts (version, depends), the package list each engine version carries, a clock, a bucket, and a real `FakeLanding` reached over loopback. `World.check()` runs `cli.main(["--check"])` and returns the exit code; `World.publish(package, version, depends=())`; `World.days(n)`. It replaces, and nothing else reaches the host:
-- commands: `apt.run_command`, `own_apps.run_command` (dpkg-query, apt-cache, apt-get, apt-mark, apt-helper), `apt._apt_get_update` (it calls `subprocess.run` itself), `caramos_ota_update.desktop.installed`, `seed.runs_on_packages`, `auto_update.apt_busy`. The only real process is `dpkg --compare-versions`;
+- commands: `run_command` of `apt`, `own_apps` and `unfinished` (dpkg-query, apt-cache, apt-get, apt-mark, apt-helper), `apt._apt_get_update` (it calls `subprocess.run` itself), `caramos_ota_update.desktop.installed`, `seed.runs_on_packages`, `auto_update.apt_busy`. The only real process is `dpkg --compare-versions`;
 - steps of the check with their own network or files: `cli.verify_repo`, `cli.update_installed_app_center`, `cli.mend_package_scripts`, `cli.zalo_update.resume_in_background`, `cli.require_root`, `cli.acquire_lock`, `cli.init_log`;
 - paths, by their module constants: `apt.APT_SOURCES_LIST`, `APT_SOURCES_DIR`, `DPKG_UPDATES`; `own_apps.APT_LISTS_DIR` (Task 6); `release.RELEASE_FILE`; `state.STATE_DIR`, `STATE_FILE`; `ledger.MIGRATION_LEDGER_FILE` (Task 8); `stats.LAST_FILE`, `UPDATE_STATE`, `MACHINE_ID`, `SETTINGS_FILE`, and `stats.place`; `auto_update.PROC_CMDLINE`; `machine.permanent_mac` (a made-up address); `rollout.STATE_FILE`; `release_packages.LIST_FILE` (Task 5);
 - the process: `os.geteuid`, `os.execv` (runs `cli.main` again with the new engine's list), `CARAMOS_OTA_DESKTOP`, the clock of `rollout`;
@@ -507,6 +568,7 @@ Merged after Task 11.
   - `test_the_first_check_that_brings_1_7` (an engine without a gate installs this one and restarts it with `--check --skip-self-update`: the packages follow the list, no gate is asked for the engine);
   - `test_off_for_three_months` (two releases behind, the landing answers: straight to the newest, one request per release asked about); `test_a_lab_after_the_holidays` (5% heard, 20 days off, the release stopped meanwhile, the first request fails: nothing is installed; the next day it hears 0%; TC-ROL-14 case 3);
   - `test_the_day_its_turn_comes` (5%, then 25%: the wait is gone from `waiting()`, the report of that day still says `rollout`, the next day's says nothing);
+  - `test_a_power_cut_in_the_middle` (a package made half-installed: repaired from the downloaded file before the network is asked, at 5% and bucket 50, no request for it; the same with the file gone; the same with the PPA one release further, where the package needs the new engine: both go in, in one check; TC-OTA-12);
   - `test_not_connected_is_as_before` (`URL` empty: nothing is asked, everything installs).
 - [ ] **Step 2: Run.** A scenario that fails is a bug in an earlier task: fix it there, with a unit test, in this PR.
 - [ ] **Step 3: Docs.** The two READMEs, in their own words, not one translated from the other.
@@ -520,7 +582,7 @@ An early run, so that the 4a gate does not see the engine for the first time. Th
 
 - [ ] **Step 1: Two test builds.** The controller uploads N and N+1 of `caramos-desktop` (main PPA) and caramos-ota (test PPA), the second when Step 2 is ready, `caramos-desktop` first and Published each time. A higher number is enough: no content has to change.
 - [ ] **Step 2: Prepare** `caram2a` and `caramxfce2a` (qa-runs/phase-2.md, 2a) from their snapshot `first-login`, under their locks: test PPA added, caramos-ota at N, `caramos-desktop-<edition>` installed on `caramxfce2a` only. `fake_landing.py` runs inside the VM as a systemd unit on `127.0.0.1:8017`; a drop-in for `caramos-ota-check`, `-auto-update`, `-boot-update` and `-system-update` sets `CARAMOS_OTA_ROLLOUT_URL`, `CARAMOS_OTA_STATS_URL` and `CARAMOS_OTA_ROLLOUT_BUCKET=50`; `STATS=yes` only while the stats variable is set. Start units with `systemctl start`, never the command by hand: the variables live in the units.
-- [ ] **Step 3: Run**, a snapshot between cases: TC-ROL-04, 05, 07, 09, 10, 11 (garbage in `rollout.json`), 12 (`CARAMOS_OTA_ROLLOUT_BUCKET=x`, 100%), 13 (`caramxfce2a`: `caramos-settings-common` needs caramos-ota), 14 (cases 1 and 2: the unit stopped, one check, then the clock moved 14 days with time synchronisation off; case 3: 5% heard, the VM off, the clock moved 20 days, the unit stopped, one check; case 4 with N+1 and a third upload if there is one, else in CI only), 16, 17; TC-OTA-05, 06, 07 (a test migration dropped into the migrations folder that raises `MigrationPending("rollout")`, three checks); TC-REP-01 (the codes of the gate), 02, 04.
+- [ ] **Step 3: Run**, a snapshot between cases: TC-ROL-04, 05, 07, 09, 10, 11 (garbage in `rollout.json`), 12 (`CARAMOS_OTA_ROLLOUT_BUCKET=x`, 100%), 13 (`caramxfce2a`: `caramos-settings-common` needs caramos-ota), 14 (cases 1 and 2: the unit stopped, one check, then the clock moved 14 days with time synchronisation off; case 3: 5% heard, the VM off, the clock moved 20 days, the unit stopped, one check; case 4 with N+1 and a third upload if there is one, else in CI only), 16, 17; TC-OTA-12 on `caramxfce2a` (`virsh destroy` while a preinst waits, with and without network); TC-OTA-05, 06, 07 (a test migration dropped into the migrations folder that raises `MigrationPending("rollout")`, three checks); TC-REP-01 (the codes of the gate), 02, 04.
 - [ ] **Step 4: Two clones** (also the first check of the card's address on a virtio card). `virt-clone` `caram2a` twice after setting the made-up machine id of `rollout_macs.json`, with the two `clones` addresses and no forced bucket: at 50% one machine updates (bucket 1) and the other waits (66), and the two reports have different ids (TC-ROL-03, TC-REP-05, TC-LAB-04). Delete the clones.
 - [ ] **Step 5: Not run here, and why**, written into the record: TC-ROL-15 on a VM (needs a test upload of `caramos-business`), TC-ROL-06 with a real USB card, TC-OTA-10 with a rebuilt `fcitx5`. Task 12 covers them in CI; the gate decides.
 - [ ] **Step 6: Record** results and logs without machine ids, addresses or buckets of real machines; locks removed, VMs back at `first-login`. `[docs] 1.7 phase 4a: the rollout engine on two VMs`.
@@ -542,12 +604,13 @@ Until then `test_a_release_is_connected` (Task 3) keeps a 1.7.0 without an addre
 
 ## Later plans, not here
 
-- **Release tooling** (4a item 3): `prepare-release` calls `packages/caramos-ota/tools/ppa-packages.py --write` (TC-PKG-05), and `check-release` runs its `--check` and refuses an old list: an old list freezes every PPA package without a sound; `caramos-desktop`'s `upload-test` to the test PPA and its release upload command; the 5% row before a handover upload (TC-ROL-18); order of uploads (TC-REL-02); the emergency stop in `release-process.md` (TC-ROL-08), with the four limits under "How the engine behaves".
+- **Release tooling** (4a item 3): `prepare-release` calls `packages/caramos-ota/tools/ppa-packages.py --write` (TC-PKG-05), and `check-release` runs its `--check` and refuses an old list: an old list freezes every PPA package without a sound; `caramos-desktop`'s `upload-test` to the test PPA and its release upload command; the 5% row before a handover upload (TC-ROL-18); order of uploads (TC-REL-02); the emergency stop in `release-process.md` (TC-ROL-08), with the four limits under "How the engine behaves"; and the rule that a package is never deleted from the PPA while machines have it (Task 15).
 - **The landing side** (4a item 2), in its own repository.
 - **The release gate and 1.7.0 itself** (4a items 4, 5): the VM matrix (OTA-01..03, 05..07, 09..11, all P0 of ROL and REP, MINT, LAB, APP, PERF, REG), the ISO, `caramos-real`, TC-REL-04.
 - **Phase 4b, the handover (1.7.0.n).** It uses `decide(HANDOVER_RELEASE, asker="handover", manual=not context.unattended)`, `MigrationPending` and `HANDOVER_DONE`. It still has to add:
   - before the automatic update leaves its flag for the next start, a question to the step whether it is ready (rollout, disk, packages downloaded), so that a waiting machine records `rollout` and not `in-use`, and does not show the update screen at its next start;
   - the notices for `ppa-disabled` and `held`, and Task 9's page worded per reason;
+  - a handover cut while a package was unpacked calls `unfinished.repair` before it installs the meta: `apt-get install` of the meta alone leaves the half-installed package as it is and fails (tried);
   - a stopped handover is fixed under a new `HANDOVER_RELEASE`, with its own row (design 4.5);
   - how a volunteer goes early (`sudo apt install caramos-ota`, then "Cập nhật ngay"; A14, TC-HO-12);
   - on test builds the gate asks about `1.7.0.n~testN` and the step about `1.7.0.n`: the fake landing needs a row for both.
@@ -576,6 +639,7 @@ Until then `test_a_release_is_connected` (Task 3) keeps a 1.7.0 without an addre
 | — `wait` codes, cloned-lab id | 1, 2, 4 |
 | "Superseded by package", both readers (phase-2-notes 12, design 4.4) | 10, 11 |
 | Named removals (2a Task 5's note) | 5, 6 |
+| A package left unfinished (4.1.3; review of the 2b plan, design fix 4); TC-OTA-12 | 15, 12 (CI), 13 (VM) |
 | 4.10, the machine's side; the landing's side as a contract and a list | 3, 14 |
 | TC-ROL-01, 02, 03 (CI part), 05, 06 | 2, 3 |
 | TC-ROL-04, 07, 09..17, TC-OTA-10 | 3, 4, 6, 7, 12 (CI), 13 (VM) |

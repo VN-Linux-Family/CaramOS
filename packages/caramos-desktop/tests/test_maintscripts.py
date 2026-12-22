@@ -299,6 +299,61 @@ class ComposeTests(SourceCase):
         without = self.compose(self.source({}, shipped={"/etc/a": "a"}))
         self.assertNotIn("dconf", "".join(without.values()))
 
+    def test_origin_of_every_part(self) -> None:
+        # Somebody who reads an installed script finds the line of the source without a search.
+        areas = {
+            "20-a.hide": "# two\n/usr/h1 oo\n\n/usr/h2 oo\n",
+            "20-a.replace": "/etc/r oo /etc/own\n",
+            "30-b.hide": "/usr/h3 oo\n",
+            "30-b.originals": "/etc/o oo\n",
+            "30-b.line-back": "/etc/g\ta\tb\n",
+            "30-b.patches": "x /usr/b.js oo\nx /usr/c.js oo\n",
+            "30-b.postinst": "caramos_log hello\n",
+        }
+        folder = self.source(areas, patch_files={"x/6.6/b.js.patch": "x\n", "x/6.6/c.js.patch": "x\n"})
+        scripts = self.compose(folder)
+        d = "debian/p.d"
+        postinst = [line.strip() for line in scripts["postinst"].splitlines()]
+        for origin, call in (
+            (f"# {d}/20-a.hide:2, 4", "caramos_hide /usr/h1 oo ''"),
+            (f"# {d}/30-b.hide:1", "caramos_hide /usr/h3 oo ''"),
+            (f"# {d}/20-a.replace:1", "caramos_replace /etc/r oo /etc/own ''"),
+            (f"# {d}/20-a.replace:1", "caramos_put_back /etc/r oo .distrib"),
+            (f"# {d}/30-b.originals:1", "caramos_put_back /etc/o oo -"),
+            (f"# {d}/30-b.line-back:1", 'if [ -z "$2" ]; then caramos_line_back /etc/g a b; fi'),
+            (f"# {d}/30-b.patches:1, 2", "caramos_patches_apply"),
+            (f"# {d}/30-b.postinst", "("),
+        ):
+            with self.subTest(call=call):
+                self.assertEqual(postinst[postinst.index(call) - 1] if call != "(" else origin, origin)
+                self.assertIn(origin, postinst)
+        self.assertEqual(postinst[postinst.index("caramos_hide /usr/h2 oo ''") - 1], "caramos_hide /usr/h1 oo ''")
+        # The lines that the undoing takes back, in its order.
+        origins = [f"{d}/30-b.patches:2, 1", f"{d}/20-a.replace:1", f"{d}/30-b.hide:1", f"{d}/20-a.hide:4, 2"]
+        for script in ("prerm", "postrm"):
+            lines = [line.strip() for line in scripts[script].splitlines()]
+            index = next(n for n, line in enumerate(lines) if line.startswith("caramos_undivert_all "))
+            self.assertEqual(lines[index - 4 : index], [f"# {origin}" for origin in origins])
+        # Every function stands below the name of its library.
+        for name, text in scripts.items():
+            library = ""
+            for line in text.splitlines():
+                if line.startswith("# lib/"):
+                    library = line.removeprefix("# ")
+                elif match := re.match(r"(caramos_\w+)\(\)", line):
+                    source = (LIB.parent / library).read_text(encoding="utf-8")
+                    self.assertIn(f"\n{match[1]}()", f"\n{source}", name)
+        # The same on every machine and on every run: no time, no absolute path of the build.
+        self.assertEqual(self.compose(folder), scripts)
+        self.assertNotIn(str(self.tmp), "".join(scripts.values()))
+
+    def test_empty_fragment(self) -> None:
+        for fragment in ("", "\n", "# nothing to do yet\n"):
+            with self.subTest(fragment=fragment):
+                script = self.compose(self.source({"20-a.postinst": fragment}))["postinst"]
+                result = run_script(script, "configure")
+                self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "", ""))
+
     def test_old_diversions_undone_without_a_line(self) -> None:
         # Version 2 declares no diversion any more: what version 1 diverted must still go, at the upgrade and at the
         # removal, so every package has these calls.
@@ -652,6 +707,12 @@ class BadLinesTests(SourceCase):
                 ("Syntax error",),
             ),
             "open here-document": ({"20-a.postinst": "cat <<X\nx\n"}, {}, f"{d}/20-a.postinst:2: ", ("here-document",)),
+            "last line goes on": (
+                {"20-a.postinst": "true\necho a \\\n"},
+                {},
+                f"{d}/20-a.postinst:2: ",
+                ("\\ at the end",),
+            ),
             "unknown function": (
                 {"20-a.postinst": 'if true; then caramos_putback /etc/x o; fi\n'},
                 {},
@@ -668,6 +729,33 @@ class BadLinesTests(SourceCase):
         for wrong, (areas, patch_files, where, says) in cases.items():
             with self.subTest(wrong=wrong):
                 self.assert_refused(self.source(areas, patch_files=patch_files), where, *says)
+
+    def test_backslash_at_the_end_that_joins_nothing(self) -> None:
+        for fragment in ("echo a\\\\\n", "true # a \\\n", "# a \\\n"):
+            with self.subTest(fragment=fragment):
+                result = self.run_tool(self.source({"20-a.postinst": fragment}))
+                self.assertEqual((result.returncode, result.stderr), (0, ""))
+
+    def test_files_that_cannot_be_read(self) -> None:
+        d = f"debian/{self.BINARY}.d"
+        for name in (f"{d}/20-a.hide", f"{d}/20-a.postinst", "lib/x.sh"):
+            with self.subTest(name=name):
+                folder = self.source({"10-z.hide": "bad\n"}, lib={})
+                path = folder / name
+                path.parent.mkdir(exist_ok=True)
+                path.write_bytes(b"# fine\n# caf\xe9\n")
+                self.assert_refused(folder, f"{name}:2: ", "UTF-8")
+                # The other mistakes are not hidden by it.
+                self.assert_refused(folder, f"{d}/10-z.hide:1: ")
+        for name in ("20-a.hide", "20-a.postinst"):
+            with self.subTest(folder=name):
+                folder = self.source({})
+                (folder / d / name).mkdir(parents=True)
+                self.assert_refused(folder, f"{d}/{name}:1: ", "folder", "file")
+        folder = self.source({})
+        (folder / "debian/copyright.d").mkdir()
+        (folder / "debian/copyright.d/20-a").write_bytes(b"Files: x\nCopyright: Andr\xe9\n")
+        self.assert_refused(folder, "debian/copyright.d/20-a:2: ", "UTF-8")
 
     def test_shipped_at_a_target(self) -> None:
         d = f"debian/{self.BINARY}.d"
@@ -773,6 +861,14 @@ class PayloadTests(SourceCase):
         )
         for name in ("known-checksums.tsv", "old-defaults.json"):
             self.assertEqual((shipped / name).read_bytes(), (folder / "data" / name).read_bytes())
+        (folder / "data/old-defaults.json").unlink()
+        (leftovers / "40-c.txt").write_text("bad\n", encoding="utf-8")
+        with self.assertRaises(maintscripts.MaintscriptError) as caught:
+            maintscripts.payload(folder, self.BINARY, self.tree(folder))
+        mistakes = str(caught.exception).splitlines()
+        self.assertEqual(len(mistakes), 2, mistakes)
+        self.assertTrue(mistakes[0].startswith("data/old-defaults.json:1: "), mistakes)
+        self.assertTrue(mistakes[1].startswith("data/leftovers/40-c.txt:1: "), mistakes)
         # Only this package has them.
         maintscripts.payload(folder, "caramos-branding", folder / "debian/caramos-branding")
         self.assertFalse((folder / "debian/caramos-branding").exists())
@@ -783,6 +879,7 @@ class PayloadTests(SourceCase):
             ("a.txt", "/etc/a  # x\n", "<NN>-<area>.txt"),
         ):
             with self.subTest(text=text):
+                (folder / "data/old-defaults.json").write_text("{}\n", encoding="utf-8")
                 for path in leftovers.iterdir():
                     path.unlink()
                 (leftovers / name).write_text(text, encoding="utf-8")

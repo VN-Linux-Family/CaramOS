@@ -26,6 +26,7 @@ import subprocess
 import sys
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
+from itertools import groupby
 from pathlib import Path
 
 # The Linux Mint editions each package may be installed on (caramos_edition_guard). A new binary package needs a line.
@@ -124,6 +125,25 @@ class Place:
 
 
 @dataclass(frozen=True)
+class Original:
+    """One line of an .originals file."""
+
+    target: str
+    owner: str
+    place: Place
+
+
+@dataclass(frozen=True)
+class LineBack:
+    """One line of a .line-back file."""
+
+    target: str
+    now: str
+    to_write: str
+    place: Place
+
+
+@dataclass(frozen=True)
 class Diversion:
     """One line of a .hide, .replace or .patches file."""
 
@@ -149,6 +169,23 @@ def _words(*arguments: str) -> str:
     return " ".join(shlex.quote(argument) for argument in arguments)
 
 
+def _origins(places: Iterable[Place]) -> list[str]:
+    """Comment lines that say which lines of the source the next command comes from: `# <file>:<line>, <line>...`."""
+    return [
+        f"# {file}:{', '.join(str(place.line) for place in lines)}"
+        for file, lines in groupby(places, key=lambda place: place.file)
+    ]
+
+
+def _calls(calls: Iterable[tuple[Place, str]]) -> list[str]:
+    """The commands, each group from one file below the comment that names its lines."""
+    lines = []
+    for _, group in groupby(calls, key=lambda call: call[0].file):
+        places, commands = zip(*group)
+        lines += [*_origins(places), *commands]
+    return lines
+
+
 def _on(events: str, commands: Iterable[str]) -> list[str]:
     """The commands, run only for these events (`install|upgrade`)."""
     commands = list(commands)
@@ -167,6 +204,23 @@ def _lines(text: str) -> Iterator[tuple[int, str]]:
     for number, line in enumerate(text.split("\n"), start=1):
         if line.strip() and not line.startswith("#"):
             yield number, line
+
+
+def _text(package_dir: Path, path: Path) -> str:
+    """The content of a file of the source; MaintscriptError when there is nothing to read."""
+    file = path.relative_to(package_dir).as_posix()
+    if path.is_dir():
+        raise MaintscriptError(f"{Place(file)}: this is a folder: write one file per area and kind")
+    if not path.exists():
+        raise MaintscriptError(f"{Place(file)}: the file is missing")
+    data = path.read_bytes()
+    try:
+        return data.decode("utf-8").replace("\r\n", "\n")
+    except UnicodeDecodeError as error:
+        line = data.count(b"\n", 0, error.start) + 1
+        raise MaintscriptError(
+            f"{Place(file, line)}: save the file as UTF-8, the byte {data[error.start]:#04x} is none"
+        ) from None
 
 
 def _area_files(folder: Path) -> list[Path]:
@@ -197,16 +251,14 @@ class _Package:
         self.tree = tree
         self.mistakes: list[str] = []
         self.diversions: dict[str, list[Diversion]] = {"hide": [], "replace": [], "patches": []}
-        self.originals: list[tuple[str, str]] = []
-        self.lines_back: list[tuple[str, str, str]] = []
+        self.originals: list[Original] = []
+        self.lines_back: list[LineBack] = []
         self.relations: dict[str, list[str]] = {"depends": [], "recommends": []}
         self.triggers: list[str] = []
         self.overrides: list[str] = []
         self.fragments: dict[str, list[tuple[str, str]]] = {script: [] for script in SCRIPTS}
         self.named: dict[str, Place] = {}
-        self.libraries = {
-            path.name: path.read_text(encoding="utf-8") for path in sorted((package_dir / "lib").glob("*.sh"))
-        }
+        self.libraries = {path.name: self._read(path) for path in sorted((package_dir / "lib").glob("*.sh"))}
         self.functions = {name for text in self.libraries.values() for name in DEFINITION_RE.findall(text)}
 
         self.editions = editions or EDITIONS.get(binary, "")
@@ -220,6 +272,7 @@ class _Package:
         self._read_areas()
         self._check_shipped()
         self.checksums = self._read_checksums()
+        self.copyright = self._read_copyright()
         if self.mistakes:
             raise MaintscriptError("\n".join(self.mistakes))
 
@@ -227,6 +280,14 @@ class _Package:
         self.mistakes.append(f"{place}: {reason}")
 
     # --- reading ---------------------------------------------------------------------------------------------------
+
+    def _read(self, path: Path) -> str:
+        """The content of a file; "" and a mistake when it cannot be read."""
+        try:
+            return _text(self.package_dir, path)
+        except MaintscriptError as error:
+            self.mistakes.append(str(error))
+            return ""
 
     def _refuse_whole_scripts(self) -> None:
         for script in SCRIPTS:
@@ -252,10 +313,10 @@ class _Package:
             elif match["kind"] not in KINDS:
                 self.mistake(Place(file), f"there is no kind {match['kind']!r}; write one of: {', '.join(KINDS)}")
             elif match["kind"] in SCRIPTS:
-                self._read_fragment(file, match["kind"], path.read_text(encoding="utf-8"))
+                self._read_fragment(file, match["kind"], self._read(path))
             else:
                 mistakes = len(self.mistakes)
-                for number, line in _lines(path.read_text(encoding="utf-8")):
+                for number, line in _lines(self._read(path)):
                     self._read_line(match["kind"], Place(file, number), line)
                 if match["kind"] == "patches" and len(self.mistakes) > mistakes:
                     complete = False
@@ -270,7 +331,7 @@ class _Package:
             if len(columns) != 2:
                 self._malformed(kind, place, line)
             elif self._names_target(place, columns[0]) and self._is_owner(place, columns[1]):
-                self.originals.append((columns[0], columns[1]))
+                self.originals.append(Original(columns[0], columns[1], place))
         elif kind == "line-back":
             columns = line.split("\t")
             if len(columns) != 3 or not columns[1]:
@@ -278,7 +339,7 @@ class _Package:
             elif columns[1] == columns[2]:
                 self.mistake(place, "the line now and the line to write are the same: take this one out")
             elif self._names_target(place, columns[0]):
-                self.lines_back.append((columns[0], columns[1], columns[2]))
+                self.lines_back.append(LineBack(columns[0], columns[1], columns[2], place))
         elif kind in self.relations:
             relation = line.strip()
             if "," in relation:
@@ -377,8 +438,8 @@ class _Package:
             if "#DEBHELPER#" in line:
                 self.mistake(Place(file, number), "take #DEBHELPER# out: the tool adds debhelper's part itself")
         mistakes = len(self.mistakes)
-        # Alone first, so that a stray ) cannot close the subshell it goes into.
-        for before, after in (("", ""), ("(\n", ")\n")):
+        # Alone first, so that a stray ) cannot close the subshell it goes into (_fragments).
+        for before, after in (("", ""), ("(\n", ":\n)\n")):
             error = self._syntax_error(before + text + after)
             if error is None:
                 continue
@@ -388,6 +449,10 @@ class _Package:
                 message = f"something is open at the end of the fragment, such as a here-document (sh -n: {message})"
             self.mistake(Place(file, number), message)
             break
+        else:
+            # `then` is a syntax error at the start of a line, and a plain word when the line before goes on.
+            if self._syntax_error(f"{text}then\n") is None:
+                self.mistake(Place(file, len(lines)), "take the \\ at the end out: it joins the next line to this one")
         if len(self.mistakes) == mistakes:
             self._check_calls(file, lines)
         self.fragments[script].append((file, text))
@@ -493,7 +558,7 @@ class _Package:
         if not path.is_file():
             self.mistake(Place(CHECKSUMS), "the table is missing: without it no old file is taken over")
             return table
-        for number, line in _lines(path.read_text(encoding="utf-8")):
+        for number, line in _lines(self._read(path)):
             columns = line.split("\t")
             if len(columns) < 2 or not columns[0].startswith("/") or SHA256_RE.fullmatch(columns[1]) is None:
                 self.mistake(
@@ -504,6 +569,17 @@ class _Package:
             table.setdefault(columns[0], []).append(columns[1])
         return table
 
+    def _read_copyright(self) -> list[str]:
+        """The DEP-5 stanzas of debian/copyright.d/, each file after a blank line."""
+        stanzas = []
+        for path in _area_files(self.package_dir / "debian/copyright.d"):
+            if re.fullmatch(AREA, path.name) is None:
+                place = Place(path.relative_to(self.package_dir).as_posix())
+                self.mistake(place, "write the name as <NN>-<area>, such as 40-fonts, without an ending")
+            else:
+                stanzas.append("\n" + self._read(path).strip("\n") + "\n")
+        return stanzas
+
     # --- composing -------------------------------------------------------------------------------------------------
 
     def scripts(self) -> dict[str, str]:
@@ -512,9 +588,13 @@ class _Package:
         # In the order in which they are made; undone the other way round, so that no file is ever left calling another
         # one that has already gone back.
         declared = [line for kind in ("hide", "replace", "patches") for line in self.diversions[kind]]
-        undivert = " ".join(
-            ["caramos_undivert_all", *(_words(line.target, line.suffix, line.owner) for line in reversed(declared))]
-        )
+        undivert = [
+            *_origins(line.place for line in reversed(declared)),
+            " ".join(
+                ["caramos_undivert_all", *(_words(line.target, line.suffix, line.owner) for line in reversed(declared))]
+            ),
+        ]
+        patches = self.diversions["patches"]
         flag = []
         if any(target.startswith("/etc/dconf/db/") for target in adopted):
             # caramos-ota's service then runs `dconf update` at the next start: under it a running Cinnamon crashes.
@@ -534,16 +614,19 @@ class _Package:
                 "configure|abort-remove",
                 [
                     " ".join(["caramos_diversions_keep", *(_words(line.target) for line in declared)]),
-                    *(
-                        f"caramos_hide {_words(line.target, line.owner, line.local_argument)}"
+                    *_calls(
+                        (line.place, f"caramos_hide {_words(line.target, line.owner, line.local_argument)}")
                         for line in self.diversions["hide"]
                     ),
-                    *(
-                        f"caramos_replace {_words(line.target, line.owner, line.own_file, line.local_argument)}"
+                    *_calls(
+                        (
+                            line.place,
+                            f"caramos_replace {_words(line.target, line.owner, line.own_file, line.local_argument)}",
+                        )
                         for line in self.diversions["replace"]
                     ),
-                    *(
-                        f"caramos_put_back {_words(line.target, line.owner, line.suffix)}"
+                    *_calls(
+                        (line.place, f"caramos_put_back {_words(line.target, line.owner, line.suffix)}")
                         for line in self.diversions["replace"]
                     ),
                 ],
@@ -551,24 +634,28 @@ class _Package:
             *_on(
                 "configure",
                 [
-                    *(
-                        f"caramos_put_back {_words(target, owner, '-', *self.checksums.get(target, []))}"
-                        for target, owner in self.originals
+                    *_calls(
+                        (
+                            line.place,
+                            f"caramos_put_back {_words(line.target, line.owner, '-', *self._known(line.target))}",
+                        )
+                        for line in self.originals
                     ),
                     # Only on the first install: a line that a person writes later is theirs.
-                    *(f'if [ -z "$2" ]; then caramos_line_back {_words(*line)}; fi' for line in self.lines_back),
+                    *_calls(
+                        (line.place, f'if [ -z "$2" ]; then {self._line_back(line)}; fi') for line in self.lines_back
+                    ),
                     *flag,
                 ],
             ),
             *_on(
                 "configure|triggered|abort-remove|abort-deconfigure|abort-upgrade",
-                ["caramos_patches_apply"] if self.diversions["patches"] else [],
+                [*_origins(line.place for line in patches), "caramos_patches_apply"] if patches else [],
             ),
             *self._fragments("postinst"),
             *self._debhelper_part("postinst"),
         ]
-        prerm = [*self._debhelper_part("prerm"), *self._fragments("prerm"), *_on("remove", [undivert])]
-        temporary = [target for target, _ in self.originals] + [line[0] for line in self.lines_back]
+        prerm = [*self._debhelper_part("prerm"), *self._fragments("prerm"), *_on("remove", undivert)]
         postrm = [
             *self._debhelper_part("postrm"),
             *self._fragments("postrm"),
@@ -578,7 +665,13 @@ class _Package:
             # The diversions once more: dpkg runs no prerm for a package that was never configured.
             *_on(
                 "remove|purge|abort-install",
-                [*(f'rm -f -- "$DPKG_ROOT{target}.caramos-new"' for target in temporary), undivert],
+                [
+                    *_calls(
+                        (line.place, f'rm -f -- "$DPKG_ROOT{line.target}.caramos-new"')
+                        for line in (*self.originals, *self.lines_back)
+                    ),
+                    *undivert,
+                ],
             ),
             *_on("remove|purge", flag),
         ]
@@ -591,8 +684,16 @@ class _Package:
         for path in sorted((self.tree / "etc").rglob("*")):
             if path.is_file() and not path.is_symlink():
                 target = "/" + path.relative_to(self.tree).as_posix()
-                adopted[target] = sorted({*self.checksums.get(target, []), _sha256(path)})
+                adopted[target] = sorted({*self._known(target), _sha256(path)})
         return adopted
+
+    @staticmethod
+    def _line_back(line: LineBack) -> str:
+        return f"caramos_line_back {_words(line.target, line.now, line.to_write)}"
+
+    def _known(self, target: str) -> list[str]:
+        """The contents that CaramOS is known to have written there."""
+        return self.checksums.get(target, [])
 
     def _fragments(self, script: str) -> list[str]:
         """Each in a subshell, so that its variables and an `exit 0` stay inside. `set -e` holds there too, so a failed
@@ -638,7 +739,7 @@ class _Package:
             found = [name for name in contents if name not in used and defines[name] & named]
             used += found
             waiting = [line for name in found for line in contents[name]]
-        return [line for name in sorted(used) for line in contents[name]]
+        return [line for name in sorted(used) for line in (f"# lib/{name}", *contents[name])]
 
     # --- writing ---------------------------------------------------------------------------------------------------
 
@@ -662,7 +763,7 @@ class _Package:
         if overrides:
             path = self.tree / "usr/share/lintian/overrides" / self.binary
             _write(path, "".join(f"{line}\n" for line in overrides), append=True)
-        for stanzas in _copyright_areas(self.package_dir):
+        for stanzas in self.copyright:
             _write(self.tree / "usr/share/doc" / self.binary / "copyright", stanzas, append=True)
         self._write_substvars()
 
@@ -696,17 +797,6 @@ def _library_lines(text: str) -> list[str]:
     return [line for line in text.split("\n") if line.strip() and not line.lstrip().startswith("#")]
 
 
-def _copyright_areas(package_dir: Path) -> list[str]:
-    """The DEP-5 stanzas of debian/copyright.d/, each file after a blank line."""
-    stanzas = []
-    for path in _area_files(package_dir / "debian/copyright.d"):
-        if re.fullmatch(AREA, path.name) is None:
-            place = Place(path.relative_to(package_dir).as_posix())
-            raise MaintscriptError(f"{place}: write the name as <NN>-<area>, such as 40-fonts, without an ending")
-        stanzas.append("\n" + path.read_text(encoding="utf-8").strip("\n") + "\n")
-    return stanzas
-
-
 def _leftovers(package_dir: Path) -> str:
     """The lists of data/leftovers/ in one."""
     mistakes, lines = [], []
@@ -715,15 +805,35 @@ def _leftovers(package_dir: Path) -> str:
         if re.fullmatch(rf"{AREA}\.txt", path.name) is None:
             mistakes.append(f"{Place(file)}: write the name as <NN>-<area>.txt, such as 40-menu.txt")
             continue
-        for number, line in _lines(path.read_text(encoding="utf-8")):
+        try:
+            text = _text(package_dir, path)
+        except MaintscriptError as error:
+            mistakes.append(str(error))
+            continue
+        for number, line in _lines(text):
             if LEFTOVER_RE.fullmatch(line) is None:
-                mistakes.append(
-                    f"{Place(file, number)}: write <target path>, two spaces, # and a reason, not {line!r}"
-                )
+                mistakes.append(f"{Place(file, number)}: write <target path>, two spaces, # and a reason, not {line!r}")
             lines.append(f"{line}\n")
     if mistakes:
         raise MaintscriptError("\n".join(mistakes))
     return "".join(lines)
+
+
+def _adoption_tables(package_dir: Path) -> dict[str, str]:
+    """File name -> content of what ADOPTION_PACKAGE ships in ADOPTION_DIR."""
+    tables, mistakes = {}, []
+    for name, read in (
+        ("known-checksums.tsv", lambda: _text(package_dir, package_dir / CHECKSUMS)),
+        ("old-defaults.json", lambda: _text(package_dir, package_dir / OLD_DEFAULTS)),
+        ("leftovers.txt", lambda: _leftovers(package_dir)),
+    ):
+        try:
+            tables[name] = read()
+        except MaintscriptError as error:
+            mistakes.append(str(error))
+    if mistakes:
+        raise MaintscriptError("\n".join(mistakes))
+    return tables
 
 
 def compose(package_dir: Path, binary: str, tree: Path, *, editions: str | None = None) -> dict[str, str]:
@@ -762,9 +872,8 @@ def payload(package_dir: Path, binary: str, tree: Path) -> None:
             target.unlink(missing_ok=True)
             shutil.copy2(path, target, follow_symlinks=False)
         if binary == ADOPTION_PACKAGE:
-            for name in (CHECKSUMS, OLD_DEFAULTS):
-                _write(tree / ADOPTION_DIR / Path(name).name, (package_dir / name).read_text(encoding="utf-8"))
-            _write(tree / ADOPTION_DIR / "leftovers.txt", _leftovers(package_dir))
+            for name, text in _adoption_tables(package_dir).items():
+                _write(tree / ADOPTION_DIR / name, text)
     finally:
         os.umask(umask)
 

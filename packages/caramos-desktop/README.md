@@ -67,6 +67,13 @@ copies each file of `lib/` whose functions a script uses into it, because a prei
 "On disk" means written with `$DPKG_ROOT`; every other path argument is a target path, without it. `$caramos_event` is
 dpkg's first argument, for a function: there `$1` is its own.
 
+To walk over a list of target paths, write them without the first `/` and add it in the call:
+`for t in etc/issue usr/lib/os-release; do f=$(caramos_real "/$t"); ...`. `tests/dpkg_root_lint.py` reports a system
+path that stands in a variable or a list, because there it cannot tell a target path from one of the host.
+
+An installed script says where each part comes from: `# debian/<binary>.d/10-identity.replace:1, 2` stands above the
+calls made from those lines, `# lib/<name>.sh` above the functions of a library.
+
 ### What the scripts do, in this order
 
 | Script | `$1` | Runs |
@@ -83,7 +90,7 @@ dpkg's first argument, for a function: there `$1` is its own.
 | | `remove` | undoing every diversion, the last line first |
 | postrm | any | debhelper's part, then the fragments |
 | | `remove`, `purge`, `abort-install`, `abort-upgrade` | putting an adopted file back that was not replaced |
-| | `remove`, `purge`, `abort-install` | the diversions once more: dpkg runs no prerm for a package that was never configured |
+| | `remove`, `purge`, `abort-install` | deleting the `.caramos-new` that a kill can leave next to a target of `.originals` or `.line-back`; the diversions once more: dpkg runs no prerm for a package that was never configured |
 | | `remove`, `purge` | the dconf flag |
 
 The dconf flag, for a package with files under `/etc/dconf/db/`, asks caramos-ota's service to run `dconf update` at the
@@ -131,7 +138,8 @@ that need it skip when it is unset, except in CI, where they fail.
 `tests/fakepkg.py` makes small packages for a test: `make_deb` with scripts as given, `composed_deb` with scripts that
 the real tool composed from the real `lib/`, and `failpoints`, a copy of a package that can fail
 (`FakeRoot.dpkg(..., fail_at="preinst")`, `"unpack"`, `"postinst"`) or be killed as in a power cut (`fail_at="kill"`,
-`kill_at=n`: before the n-th command that changes a file). No released script has a failure point.
+`kill_at=n`: before the n-th command that changes a file). A call in which no script has the failure point it asks for is
+an error, so a forgotten `failpoints` never gives a green test. No released script has a failure point.
 
 The tests refuse to run as root (`sudo make test`): dpkg runs the maintainer scripts outside a chroot there, so a path
 without `$DPKG_ROOT` would change the real system. The scripts get a minimal environment (`PATH`, `LANG`, `LC_ALL`,

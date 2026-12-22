@@ -13,7 +13,7 @@ from pathlib import Path
 from unittest import mock
 
 import harness
-from fakepkg import COUNT_FILE, failpoints, make_deb
+from fakepkg import COUNT_FILE, composed_deb, failpoints, make_deb
 from harness import NEEDRESTART_HOOK, FakeRoot, dpkg_hook_commands, hook_processes, written_paths
 
 # caramos-ota's test of caramos-package-helper runs it under strace with a copy of this harness's write list and parser
@@ -359,6 +359,95 @@ class FailurePointTests(unittest.TestCase):
                 root.install(deb)
                 self.assertEqual(root.status("p"), "ii")
 
+    def test_points_that_nothing_would_reach_are_refused(self) -> None:
+        # A sweep ends when dpkg ends by itself. Without a failure point in any script that is its first round, and the
+        # test would be green and have proved nothing.
+        folder = self.tmp / "plain"
+        folder.mkdir()
+        composed = str(composed_deb(folder, "p", {"etc/p.conf": "p"}))
+        by_hand = str(make_deb(folder, "q", postinst="#!/bin/sh\nmv /nowhere /x\n"))
+        root = self.root()
+        cases: list[tuple[str, tuple[str, ...], dict[str, object]]] = [
+            ("no value of fail_at", ("--install", composed), {"fail_at": "pre-inst"}),
+            ("no value of fail_at", ("--install", composed), {"fail_at": "prerm"}),
+            ("kill_at counts from 1", ("--install", composed), {"kill_at": 0}),
+            ("kill_at counts from 1", ("--install", composed), {"kill_at": -1}),
+            ("not both", ("--install", str(self.deb())), {"fail_at": "unpack", "kill_at": 1}),
+            *[
+                ("failpoints", ("--install", deb), points)
+                for deb in (composed, by_hand)
+                for points in (
+                    *({"fail_at": point} for point in ("preinst", "kill", "unpack", "postinst")),
+                    {"kill_at": 1},
+                )
+            ],
+        ]
+        for says, args, points in cases:
+            with self.subTest(args=args[1].rpartition("/")[2], points=points):
+                with self.assertRaisesRegex(ValueError, says):
+                    root.dpkg(*args, **points)
+        self.assertEqual(root.status("p"), "")
+        self.assertEqual(root.status("caramos-qa-blocker"), "")
+
+    def test_points_are_looked_for_in_the_installed_scripts(self) -> None:
+        # Calls without a .deb run the scripts of dpkg's info folder.
+        calls = (
+            ("--configure", "p"),
+            ("--configure", "-a"),
+            ("--triggers-only", "-a"),
+            ("--remove", "p"),
+            ("--purge", "p"),
+        )
+        folder = self.tmp / "plain"
+        folder.mkdir()
+        composed = composed_deb(folder, "p", {"etc/p.conf": "p"})
+        root = self.root()
+        root.mint()
+        root.dpkg("--unpack", str(composed))
+        for args in calls:
+            with self.subTest(args=args):
+                with self.assertRaisesRegex(ValueError, "failpoints"):
+                    root.dpkg(*args, kill_at=1)
+        with self.assertRaisesRegex(ValueError, "failpoints"):
+            root.dpkg("--configure", "-a", fail_at="postinst")
+
+        root = self.root()
+        root.mint()
+        root.dpkg("--unpack", str(failpoints(composed, folder)))
+        self.assertNotEqual(root.dpkg("--configure", "-a", fail_at="postinst").returncode, 0)
+        self.assertEqual(root.status("p"), "iF")
+        for args in calls:
+            with self.subTest(args=args):
+                self.assertEqual(root.dpkg(*args, kill_at=1000).returncode, 0)
+        # Only an unpack runs a preinst.
+        for point in ("preinst", "kill"):
+            with self.assertRaisesRegex(ValueError, "a .deb"):
+                root.dpkg("--configure", "-a", fail_at=point)
+
+    def test_points_and_other_packages_in_one_call(self) -> None:
+        folder = self.tmp / "plain"
+        folder.mkdir()
+        composed = [composed_deb(folder, "p", {"etc/p.conf": v}, version=v) for v in "12"]
+        listener = 'if [ "$1" = triggered ]; then mv "$DPKG_ROOT/a1" "$DPKG_ROOT/b1"; fi'
+        owner = [make_deb(folder, "owner", {"usr/share/x/f": v}, version=v) for v in "12"]
+        root = self.root()
+        root.mint()
+        # The owner of a patched file has no failure points; the trigger that it fires runs a script that has them.
+        fake = make_deb(
+            folder, "q", postinst=f"#!/bin/sh\nset -e\n{listener}\n", triggers="interest-noawait /usr/share/x/f\n"
+        )
+        root.install(failpoints(fake, folder), owner[0])
+        self.assertEqual(self.moved(root), "")
+        self.assertEqual(root.dpkg("--install", str(owner[1]), kill_at=1).returncode, harness.KILLED)
+        # One of ours without them is a forgotten one, whatever else is in the call or on the machine.
+        with self.assertRaisesRegex(ValueError, r"\bp\b.*failpoints"):
+            root.dpkg("--install", str(composed[0]), str(failpoints(owner[1], folder)), kill_at=1)
+        root = self.root()
+        root.mint()
+        root.install(failpoints(composed[0], folder))
+        with self.assertRaisesRegex(ValueError, r"\bp\b.*failpoints"):
+            root.dpkg("--install", str(composed[1]), kill_at=1)
+
     def kill_in_a_postinst(self, postinst: str, kill_at: int) -> tuple[int, str]:
         """The exit status of dpkg, and which files were moved."""
         root = self.root()
@@ -492,11 +581,7 @@ class TracedTests(unittest.TestCase):
     def test_failed_call_is_traced_too(self) -> None:
         # The abort tests of phase 2 make a script fail on purpose; what it wrote before failing is still checked.
         target = self.outside / "written-by-preinst"
-        deb = build_deb(
-            self.debs,
-            "caramos-abort-writer",
-            {"preinst": f'touch "{target}"\nif [ "$QA_FAIL_AT" = preinst ]; then exit 1; fi'},
-        )
+        deb = failpoints(build_deb(self.debs, "caramos-abort-writer", {"preinst": f'touch "{target}"'}), self.debs)
         with self.assertRaisesRegex(AssertionError, "written-by-preinst"):
             self.root.dpkg("--install", str(deb), fail_at="preinst")
 

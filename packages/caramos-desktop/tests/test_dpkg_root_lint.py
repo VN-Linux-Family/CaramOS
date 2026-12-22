@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from dpkg_root_lint import find_unrooted_paths
+from dpkg_root_lint import TARGET_PATH_FUNCTIONS, find_unrooted_paths
 
 TESTS = Path(__file__).resolve().parent
 LINT = TESTS / "dpkg_root_lint.py"
@@ -87,8 +87,44 @@ class FindUnrootedPathsTests(unittest.TestCase):
         script = 'case "$1" in\n    /etc/dconf/db/*) : ;;\n    /etc/a|/etc/b) : ;;\nesac\n'
         self.assertEqual(find_unrooted_paths(script), [])
         self.assertEqual(find_unrooted_paths('case "$1" in /etc/dconf/db/*) rm /etc/x ;; esac\n'), [(1, "/etc/x")])
+        self.assertEqual(find_unrooted_paths('case "$1" in (/etc/a | /etc/b) : ;; x) : ;; /etc/c) : ;; esac\n'), [])
         # A ) that closes a ( or a $( ends a command, not a pattern.
         self.assertEqual(find_unrooted_paths("(rm /etc/x)\nx=$(cat /etc/y)\n"), [(1, "/etc/x"), (2, "/etc/y")])
+
+    def test_end_of_an_earlier_line_is_no_case_pattern(self) -> None:
+        # A read of the host's file: strace looks at writes only, so nothing else finds it.
+        for script, found in (
+            ('x=$(sed p "$DPKG_ROOT/etc/a" |\n    grep -vf /etc/passwd)\n', [(2, "/etc/passwd")]),
+            ('(\n    cd "$DPKG_ROOT/" && rm -f /etc/caramos-x)\n', [(2, "/etc/caramos-x")]),
+            ("x=$(\n    /usr/bin/foo)\n", [(2, "/usr/bin/foo")]),
+            ("case x in\n    /etc/a) : ;;\nesac\n(\n    /etc/b)\n", [(5, "/etc/b")]),
+            ("case x in\n    y) z=$(cat a |\n        grep -f /etc/a) ;;\nesac\n", [(3, "/etc/a")]),
+        ):
+            with self.subTest(script=script):
+                self.assertEqual(find_unrooted_paths(script), found)
+
+    def test_only_the_library_functions_that_take_target_paths(self) -> None:
+        own = 'caramos_boot() { rm -f "$1"; }\ncaramos_boot /boot/grub/x\n'
+        self.assertEqual(find_unrooted_paths(own), [(2, "/boot/grub/x")])
+        lib = "".join(path.read_text(encoding="utf-8") for path in sorted((TESTS.parent / "lib").glob("*.sh")))
+        for name in TARGET_PATH_FUNCTIONS:
+            self.assertRegex(lib, rf"(?m)^{name}\(\)")
+
+    def test_file_of_a_redirection_is_no_argument(self) -> None:
+        for script, path in (
+            ("caramos_recorded_md5 a /etc/b > /etc/c\n", "/etc/c"),
+            ('caramos_recorded_md5 a /etc/b >> "/etc/c"\n', "/etc/c"),
+            ("caramos_log x 2>/etc/c\n", "/etc/c"),
+            ("dpkg-divert --list < /etc/c\n", "/etc/c"),
+        ):
+            with self.subTest(script=script):
+                self.assertEqual(find_unrooted_paths(script), [(1, path)])
+        self.assertEqual(find_unrooted_paths("caramos_put_back /etc/a owner - >/dev/null 2>&1\n"), [])
+
+    def test_list_of_paths(self) -> None:
+        # The way the README names for a fragment that walks over target paths.
+        script = 'for t in etc/issue usr/lib/os-release; do\n    f=$(caramos_real "/$t")\ndone\n'
+        self.assertEqual(find_unrooted_paths(script), [])
 
     def test_separator_in_a_quoted_argument(self) -> None:
         # The line caramos_line_back writes into /etc/default/grub: a command for update-grub, not for this script.

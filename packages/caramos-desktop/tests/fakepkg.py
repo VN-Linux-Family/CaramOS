@@ -25,6 +25,10 @@ Content = str | bytes | tuple[str] | tuple[str | bytes, int]
 # The commands that QA_KILL_AT counts, apart from dpkg-divert --add and --remove.
 COUNTED = ("mv", "cp", "rm", "ln", "patch")
 COUNT_FILE = "caramos-qa-count"
+SCRIPTS = maintscripts.SCRIPTS
+# In every script with failure points, and in every script that tools/maintscripts.py composed.
+FAILPOINT = "caramos_qa_point"
+COMPOSED = "caramos_event="
 
 # What failpoints() puts at the start of each script. Nothing here acts unless a variable says so.
 #   caramos_qa_point: the n-th call kills dpkg, the script and the process that would run the command, with every
@@ -99,7 +103,7 @@ def _build(tree: Path, deb: Path, version: str, depends: str = "", recommends: s
     sums = {path: hashlib.md5(file.read_bytes()).hexdigest() for path, file in paths.items() if path not in conffiles}
     (control / "md5sums").write_text("".join(f"{md5}  {path}\n" for path, md5 in sums.items()), encoding="utf-8")
     for path in control.iterdir():
-        path.chmod(0o755 if path.name in maintscripts.SCRIPTS else 0o644)
+        path.chmod(0o755 if path.name in SCRIPTS else 0o644)
     command = ["dpkg-deb", "--root-owner-group", "-b", str(tree), str(deb)]
     result = subprocess.run(command, capture_output=True, text=True, check=False)
     if result.returncode != 0:
@@ -176,12 +180,16 @@ def failpoints(deb: Path, folder: Path) -> Path:
     on `configure`), or kill_at=n (dpkg and the script are killed before the n-th mv, cp, rm, ln, patch or
     dpkg-divert --add or --remove of all its scripts). Without them it behaves like `deb`. No released script has any
     of this.
+
+    What kill_at does not do: only dpkg, the script and the processes between it and the command die, so the other side
+    of a pipe goes on, and with it its next command; and a command that sh does not run by its bare name is not
+    counted (find -exec, xargs, sh -c, /bin/mv, `command dpkg-divert`, a program that changes files itself).
     """
     tree = folder / f"{deb.stem}-failpoints-tree"
     subprocess.run(["dpkg-deb", "-R", str(deb), str(tree)], check=True)
     control = tree / "DEBIAN"
     package = re.search(r"^Package: (.*)$", (control / "control").read_text(encoding="utf-8"), re.MULTILINE)[1]
-    for script in maintscripts.SCRIPTS:
+    for script in SCRIPTS:
         path = control / script
         text = path.read_text(encoding="utf-8") if path.exists() else "#!/bin/sh\nset -e\n"
         first, _, rest = text.partition("\n")

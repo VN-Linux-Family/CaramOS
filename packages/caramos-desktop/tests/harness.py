@@ -44,7 +44,7 @@ import weakref
 from collections.abc import Callable
 from pathlib import Path
 
-from fakepkg import COUNT_FILE, make_deb
+from fakepkg import COMPOSED, COUNT_FILE, FAILPOINT, SCRIPTS, make_deb
 
 DEBS_VARIABLE = "CARAMOS_DESKTOP_DEBS"
 # The caramos-ota .deb that caramos-settings-common's postinst needs (its caramos-package-helper): `make test` builds a
@@ -65,6 +65,9 @@ LOCALE = "C.UTF-8"
 # What FakeRoot makes itself: dpkg's database and log, and TMPDIR. Anything else left after a purge is a leftover.
 ADMINDIR = "var/lib/dpkg"
 SKELETON = frozenset(("var", "var/lib", ADMINDIR, "var/log", "var/log/dpkg.log", "tmp"))
+# The values of fail_at. The first three act in the preinst or the unpack of a .deb.
+FAIL_AT_A_DEB = ("preinst", "kill", "unpack")
+FAIL_AT = (*FAIL_AT_A_DEB, "postinst")
 # How caramos-ota and unattended-upgrades call dpkg: a person's own conffile stays, and nobody is asked.
 UNATTENDED = ("--force-confdef", "--force-confold")
 # The exit status of a dpkg call that kill_at or fail_at="kill" ended: fakeroot's, for a child ended by SIGKILL.
@@ -357,6 +360,16 @@ def ota_deb() -> Path:
     return deb
 
 
+def deb_scripts(deb: str) -> tuple[str, str]:
+    """The package name of a .deb, and the text of its maintainer scripts, one after the other."""
+    with tempfile.TemporaryDirectory(prefix="caramos-desktop-control-") as tmp:
+        subprocess.run(["dpkg-deb", "-e", deb, tmp], capture_output=True, check=True)
+        control = Path(tmp)
+        package = re.search(r"^Package: (.*)$", (control / "control").read_text(encoding="utf-8"), re.MULTILINE)[1]
+        files = [control / name for name in SCRIPTS if (control / name).exists()]
+        return package, "".join(path.read_text(encoding="utf-8", errors="replace") for path in files)
+
+
 def dpkg_hook_commands(home: Path, config_dir: Path = DPKG_CONFIG_DIR) -> frozenset[str]:
     """The hook commands (pre-invoke, post-invoke, status-logger) of dpkg's configuration files.
 
@@ -458,7 +471,11 @@ class FakeRoot:
         killing dpkg. kill_at=n: dpkg and the script die before the n-th command that changes a file (fakepkg.COUNTED,
         and dpkg-divert --add and --remove), counted over all scripts of the call; with an n above their number the
         call ends by itself. The exit status of a killed call is KILLED.
+
+        A point that no script of the call has is a ValueError (_check_points): the call would end by itself, and the
+        test that waits for a failure or sweeps over kill_at would be green without having tested anything.
         """
+        self._check_points(args, fail_at, kill_at)
         run = self._traced if self.traced else self._untraced
         self._provide_dependencies([arg for arg in args if arg.endswith(".deb")])
         if fail_at == "unpack":
@@ -608,19 +625,44 @@ class FakeRoot:
         path.write_text("\n".join([*others, stanza]) + "\n", encoding="utf-8")
         (self.admindir / "info" / f"{PROVIDER}.list").write_text("/.\n", encoding="utf-8")
 
+    def _check_points(self, args: tuple[str, ...], fail_at: str | None, kill_at: int | None) -> None:
+        """Refuse a failure point that cannot act. The scripts of a call are those of its .deb files, and for a kill
+        also the installed ones (a trigger, the old version's prerm). One of them must have failure points, and every
+        package that tools/maintscripts.py composed and the call names must have them: without them it is one that
+        nobody passed through fakepkg.failpoints. Another package may go without: the owner of a patched file, whose
+        update fires the trigger of ours."""
+        if fail_at is None and kill_at is None:
+            return
+        if fail_at is not None and fail_at not in FAIL_AT:
+            raise ValueError(f"{fail_at!r} is no value of fail_at: write one of {', '.join(FAIL_AT)}")
+        if kill_at is not None and kill_at < 1:
+            raise ValueError(f"kill_at counts from 1, not {kill_at}")
+        if fail_at == "unpack" and kill_at is not None:
+            raise ValueError('fail_at="unpack" or kill_at, not both')
+        call = f"dpkg {' '.join(args)}"
+        given = dict(deb_scripts(arg) for arg in args if arg.endswith(".deb"))
+        if fail_at in FAIL_AT_A_DEB and not given:
+            raise ValueError(f'fail_at="{fail_at}" needs a .deb to unpack: {call}')
+        installed: dict[str, str] = {}
+        for path in sorted((self.admindir / "info").iterdir()):
+            package, _, name = path.name.rpartition(".")
+            if name in SCRIPTS:
+                installed[package] = installed.get(package, "") + path.read_text(encoding="utf-8", errors="replace")
+        scripts = installed | given if kill_at is not None or not given else given
+        named = given or [arg for arg in args if arg in installed]
+        plain = [name for name in named if COMPOSED in scripts[name] and FAILPOINT not in scripts[name]]
+        if not plain and any(FAILPOINT in text for text in scripts.values()):
+            return
+        without = f"no failure points in {', '.join(plain or named)}" if named else "no script here has failure points"
+        raise ValueError(f"{without}: pass the .deb through fakepkg.failpoints ({call})")
+
     def _with_blocker(
         self,
         args: tuple[str, ...],
         run: Callable[[tuple[str, ...], dict[str, str]], subprocess.CompletedProcess[str]],
     ) -> subprocess.CompletedProcess[str]:
         """Run dpkg while a fake package owns usr/share/caramos-qa/<package> of every .deb in the command."""
-        names = []
-        for arg in args:
-            if arg.endswith(".deb"):
-                command = ["dpkg-deb", "-f", arg, "Package"]
-                names.append(subprocess.run(command, capture_output=True, text=True, check=True).stdout.strip())
-        if not names:
-            raise ValueError(f'fail_at="unpack" needs a .deb to unpack: dpkg {" ".join(args)}')
+        names = [deb_scripts(arg)[0] for arg in args if arg.endswith(".deb")]
         with tempfile.TemporaryDirectory(prefix="caramos-desktop-blocker-") as folder:
             deb = make_deb(Path(folder), BLOCKER, {f"usr/share/caramos-qa/{name}": "blocker\n" for name in names})
             # An installed older version of the package can own the file already.

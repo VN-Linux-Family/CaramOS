@@ -657,6 +657,14 @@ Mọi test HO chạy qua đường OTA tự động trên VM, trừ khi ghi khá
   - Môi trường: QA-C-152, QA-X-152, QA-C-160, QA-X-160 ở 1.6.x mới nhất.
   - Bước: lên caramos-ota 1.7.0 từ PPA thử qua đường OTA thật, không có người bấm.
   - Mong đợi: các migration còn chờ chạy như cũ; không gói nào của `caramos-desktop` được cài; không có bước bàn giao; báo cáo gửi `version` 1.7.0; `/etc/os-release`, `/etc/lsb-release` và `/etc/issue` ghi 1.7.0, và `/etc/os-release` vẫn là symlink của base-files tới `../usr/lib/os-release` (thiết kế 4.1.1, cách ghi khi chưa có chuyển hướng; rà soát vòng 5); `qa-golden diff` so với lúc trước chỉ có khác biệt trong danh sách cho phép; REG-01..17 qua.
+- **TC-OTA-12** (P0 · VM · GĐ4a) Mất điện lúc đang giải nén một gói CaramOS (thiết kế 4.1.3, 22/12/2026).
+  - Môi trường: máy cài từ ISO 1.7.0, ở nhóm 50. Bản thử R của `caramos-settings-common` có preinst dừng lại chờ 60 giây khi có file `/run/qa-hold`, và có đổi một file trong `/etc`.
+  - Bước: tạo `/run/qa-hold`, cho nâng lên R, đợi preinst đang chờ thì `virsh destroy`, rồi bật máy lên. Mỗi trường hợp chạy từ một bản chụp của máy lúc này (`dpkg-query` ghi `iHR`):
+    1. không có mạng;
+    2. có mạng, đã xóa file tải về (`apt-get clean`), dòng tỷ lệ của R đặt ở 5%;
+    3. có mạng, PPA thử đã lên bản R' cho cả `caramos-settings-common` (cần caramos-ota R') lẫn caramos-ota, dòng của R' ở 5%.
+  - Bước thêm: làm y như vậy với App Center (`virsh destroy` lúc đang cài lại App Center), rồi chạy lần kiểm khi có một caramos-ota mới ở 100%.
+  - Mong đợi: sau một lần kiểm, gói ở trạng thái `ii`, `dpkg --audit` rỗng, file trong `/etc` có đủ, không còn file `*.caramos-adopt`, và mọi `apt-get install` khác chạy bình thường. Trường hợp 1: không có dòng tải nào trong log apt. Trường hợp 2: gói được cài lại dù chưa tới lượt, và log không có dòng hỏi tỷ lệ nào cho việc sửa. Trường hợp 3: caramos-ota lên R' cùng lần kiểm dù máy ngoài nhóm 5%; làm lại với dòng của R' ở 0% thì không gói nào lên R', log ghi rõ gói nào đang dở và vì sao. App Center: được cài lại, rồi caramos-ota tự nâng trong cùng lần kiểm.
 
 ### 5.9 ROL – Phát dần
 
@@ -868,7 +876,7 @@ Chạy trên máy cài từ ISO mới (GĐ2), trên máy 1.x đã lên caramos-o
 | GĐ1 | Có `ms-harness` (3.2) chạy trong CI; PKG-01, PKG-03..05, PKG-08 (lần đầu lên PPA chính dưới dạng bản `~test`, 2.7), CIN-01, MS-19, REL-01; `pr-checks.yml` chạy cho PR vào `caramos-1.7-packages` | Gói gần rỗng nhưng dựng được, lint qua và lên được PPA chính dưới dạng bản thử. |
 | GĐ2 | Mọi P0 của PKG (kể cả PKG-13), MS (trừ MS-22), ID (trừ ID-05), CIN; PKG-12; DEF-01/02/05..08; RUN-01/09/10/15; mọi ISO; OTA-05; PERF-01; APP-01; REG (trên ISO mới); REL-05, và chạy lại REL-01 (danh sách 1.7.x phải ngắn hơn 1.6.x); mọi P1 của giai đoạn này qua hoặc có anh đồng ý bỏ qua | ISO mới chỉ tới người dùng ở 1.7.0 (GĐ4a). Chỉ ký khi đã merge vào nhánh một `main` có caramos-ota 1.6.0, vì PKG-04 cần bản 1.6.x thật (anh quyết 21/12). |
 | GĐ3 | Mọi P0 của CONV, MS-22, RUN-11, RUN-12, OTA-09, BOOT-04; mọi P1 của giai đoạn này qua hoặc có anh đồng ý bỏ qua | `caramos-convert` chưa công bố công khai trước khi anh duyệt. |
-| GĐ4a (phát hành 1.7.0) | Có `qa-report-sniff` và `qa-rollout-sim` (3.3, 3.4); REP-07, tức phía landing đã lên trước; mọi P0 của ROL và REP; OTA-01..03 (tới 1.7.0), OTA-05..07, OTA-09..11; MINT-01..06, LAB-01, LAB-02, LAB-04, APP-02..05, PERF-02 và REG-01..17 trên máy cài từ ISO 1.7.0 và trên máy 1.x đã lên caramos-ota 1.7.0; PERF-03 và REG-01..17 trên `caramos-real` (anh cho phép từng lần cài); REL-02, REL-04, và chạy lại REL-01; phần "Từ GĐ4a" của PKG-05; chạy lại mọi P0 của GĐ2 và GĐ3 trên bản dựng từ PPA thử; mọi P1 qua hoặc có anh đồng ý bỏ qua | Chỉ khi đó mới gộp nhánh vào `main` và gắn tag v1.7.0 (REL-04). |
+| GĐ4a (phát hành 1.7.0) | Có `qa-report-sniff` và `qa-rollout-sim` (3.3, 3.4); REP-07, tức phía landing đã lên trước; mọi P0 của ROL và REP; OTA-01..03 (tới 1.7.0), OTA-05..07, OTA-09..12; MINT-01..06, LAB-01, LAB-02, LAB-04, APP-02..05, PERF-02 và REG-01..17 trên máy cài từ ISO 1.7.0 và trên máy 1.x đã lên caramos-ota 1.7.0; PERF-03 và REG-01..17 trên `caramos-real` (anh cho phép từng lần cài); REL-02, REL-04, và chạy lại REL-01; phần "Từ GĐ4a" của PKG-05; chạy lại mọi P0 của GĐ2 và GĐ3 trên bản dựng từ PPA thử; mọi P1 qua hoặc có anh đồng ý bỏ qua | Chỉ khi đó mới gộp nhánh vào `main` và gắn tag v1.7.0 (REL-04). |
 | GĐ4b trước 5% | Mọi P0 của HO; DEF-03/04; ID-05; RUN-02..08, RUN-13, RUN-14; OTA-01..04 (tới 1.7.0.n), OTA-06, OTA-07; phần bàn giao của ROL-07, ROL-11 và REP-01; HO-30 (bản sửa nóng giữa lúc phát dần); MINT-01..06, LAB-01..03, APP-02..05, BOOT-01..03, BOOT-05, PERF-02 và REG-01..17 trên máy đã bàn giao; REL-02; mọi P1 qua hoặc có anh đồng ý bỏ qua | Ở nấc 5% chạy A14, LAB-05 và PERF-03. |
 | GĐ4b 25% → 100% | REL-03 ghi số liệu mỗi nấc. Không có lỗi S1/S2 ở nấc trước, mọi báo cáo `failed` đều rõ nguyên nhân, ít nhất 3 ngày mỗi nấc | Anh có thể đổi nhịp. Bàn giao xong 100% thì ngừng viết migration. |
 
@@ -884,7 +892,7 @@ Chạy trên máy cài từ ISO mới (GĐ2), trên máy 1.x đã lên caramos-o
 |---|---|
 | M1 | PKG-05, PKG-08, REL-01..05 |
 | M2 | HO-01, HO-15, HO-16, HO-18, HO-20, HO-21, HO-23..26, HO-28, HO-29, DEF-03, DEF-04, ID-05, MS-15, RUN-13, OTA-01..03, OTA-11, REG-01..17, BOOT-01..03, BOOT-05 |
-| M3 | HO-02, HO-04..14, HO-19, HO-22, HO-27, OTA-04..07, OTA-10, OTA-11, MS-04..06, MS-20, MS-21, RUN-15, PKG-04, PKG-13 |
+| M3 | HO-02, HO-04..14, HO-19, HO-22, HO-27, OTA-04..07, OTA-10..12, MS-04..06, MS-20, MS-21, RUN-15, PKG-04, PKG-13 |
 | M4 | CONV-01..09, CONV-11..15, RUN-11, RUN-12, MS-11, MS-22, ID-04, OTA-09, BOOT-04 |
 | M5 | ISO-01..09, PKG-07, HO-03, HO-20 (phần 1.6.x trong gói), ID-01..03, ID-06, DEF-01, DEF-02, DEF-05..08 |
 | A1 | OTA-01, OTA-02, HO-17, HO-21 |
@@ -897,7 +905,7 @@ Chạy trên máy cài từ ISO mới (GĐ2), trên máy 1.x đã lên caramos-o
 | A8 | LAB-01..05, ROL-03, REP-05 |
 | A9 | APP-01..05 |
 | A10 | PKG-12 (không làm khó 2.0); phần Mint 27 ở nhánh `caramos-2.0` |
-| A11 | HO-14, ROL-07, ROL-11, PKG-10 |
+| A11 | HO-14, OTA-12, ROL-07, ROL-11, PKG-10 |
 | A12 | ROL-01..18, OTA-10, HO-05, HO-30 |
 | A13 | REP-01..07 |
 | A14 | LAB-05, PERF-03, nấc 5% của GĐ4b |

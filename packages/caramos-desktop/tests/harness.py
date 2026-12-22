@@ -504,8 +504,8 @@ class FakeRoot:
         fail_at="preinst" or "postinst": that script fails; "unpack": another package owns one of its files, so dpkg
         stops in the middle of the unpack and calls postrm abort-install or abort-upgrade; "kill": the preinst ends by
         killing dpkg. kill_at=n: dpkg and the script die before the n-th command that changes a file (fakepkg.COUNTED,
-        and dpkg-divert --add and --remove), counted over all scripts of the call; with an n above their number the
-        call ends by itself. The exit status of a killed call is KILLED.
+        deb-systemd-helper, and dpkg-divert --add and --remove), counted over all scripts of the call; with an n above
+        their number the call ends by itself. The exit status of a killed call is KILLED.
 
         A point that no script of the call has is a ValueError (_check_points): the call would end by itself, and the
         test that waits for a failure or sweeps over kill_at would be green without having tested anything.

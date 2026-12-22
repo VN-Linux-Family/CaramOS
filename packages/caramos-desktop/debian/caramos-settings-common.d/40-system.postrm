@@ -1,7 +1,18 @@
 # The way back of 40-system.postinst: the link that takes our zram drop-in out goes, and the units that CaramOS switched
 # off are on again. `purge` makes deb-systemd-helper forget that the unit was off, `enable` then does what the first
 # install of its package did. For a package that is gone there is only the forgetting, so that its unit is on when it
-# comes back. The list goes last: a removal that was cut starts again from it.
+# comes back; a unit that a person masked stays masked, and `enable` would only print an error.
+#
+# A removal can be cut anywhere, and then another removal or an install follows. Until the list is gone the removal is
+# not done, and an install brings back what was before it: the units off, as on a new system, or as the person set them.
+# So before the first unit goes on, "# removing" takes the place of "# done" in the list, and a unit that is on, which
+# only a person can have done, leaves it. The list goes last; an install after that is a first one.
+
+# caramos_system_unit VERB UNIT: deb-systemd-helper does it. What fails is in the log, and the removal goes on.
+caramos_system_unit() {
+    deb-systemd-helper "$1" "$2" > /dev/null || caramos_log "units: deb-systemd-helper $1 $2 failed"
+}
+
 case "$1" in
     remove)
         folder=$DPKG_ROOT/etc/systemd/zram-generator.conf.d
@@ -14,10 +25,28 @@ case "$1" in
 
         state=$DPKG_ROOT/var/lib/caramos/units-switched-off
         if [ -f "$state" ]; then
+            if [ "$(tail -n 1 -- "$state")" = "# done" ]; then
+                rm -f -- "$state.caramos-new" # after a kill; never written through
+                for unit in $(sed '/^#/d' "$state"); do
+                    if [ -f "$DPKG_ROOT/usr/lib/systemd/system/$unit" ] &&
+                        deb-systemd-helper --quiet was-enabled "$unit"; then
+                        # Its links stay, and deb-systemd-helper knows them again. `purge` would delete them first.
+                        caramos_system_unit enable "$unit"
+                    else
+                        printf '%s\n' "$unit" >> "$state.caramos-new"
+                    fi
+                done
+                printf '%s\n' "# removing" >> "$state.caramos-new"
+                caramos_settle "$state.caramos-new" "$state"
+            fi
             for unit in $(sed '/^#/d' "$state"); do
-                deb-systemd-helper purge "$unit" > /dev/null || true
+                caramos_system_unit purge "$unit"
+                mask=$DPKG_ROOT/etc/systemd/system/$unit
+                if [ -L "$mask" ] && [ "$(readlink -- "$mask")" = /dev/null ]; then
+                    continue
+                fi
                 if [ -f "$DPKG_ROOT/usr/lib/systemd/system/$unit" ]; then
-                    deb-systemd-helper enable "$unit" > /dev/null || true
+                    caramos_system_unit enable "$unit"
                 fi
             done
         fi

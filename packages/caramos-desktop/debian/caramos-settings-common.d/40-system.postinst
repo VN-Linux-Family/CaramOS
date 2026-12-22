@@ -4,18 +4,21 @@
 # person has settings of their own in /etc/systemd/zram-generator.conf, or deleted it (no zram), a link to /dev/null
 # takes our drop-in out, systemd's own way. Back to CaramOS's values: the package's file, and the link deleted. This
 # runs after 40-system.originals put a file of CaramOS's back; the sha256 is the text of migration v1_0_3, for one that
-# could not go back.
+# could not go back. Without systemd-zram-generator (only recommended: who removed it has no zram) there is no record of
+# that file, and nothing to do.
 #
 # Units: on a system built from packages (a seeded ledger, 10-seed) the units of other packages below go off, once. On
 # a 1.x machine the migrations did it, and a person may have switched one on since. units-switched-off has the name of
 # each unit before it goes off, so that the removal (40-system.postrm) can switch on all that went off, wherever a kill
-# came; its last line "# done" says that no later version looks at the units again. They stop at the next start.
+# came; its last line "# done" says that no later version looks at the units again. They stop at the next start. The last
+# line "# removing" is a removal that was cut: the units in the list go off again, and no other, because one that was on
+# when it began is on by a person's wish.
 
-# caramos_system_note STATE LINE: STATE, on disk, with one more line.
+# caramos_system_note STATE LINE: STATE, on disk, with one more line, and without an earlier # line.
 caramos_system_note() {
     rm -f -- "$1.caramos-new" || return # after a kill; never written through
     if [ -e "$1" ]; then
-        cp -T -- "$1" "$1.caramos-new" || return
+        sed '/^#/d' "$1" > "$1.caramos-new" || return
     else
         : > "$1.caramos-new" || return
     fi
@@ -47,8 +50,8 @@ case "$1" in
         fi
 
         state=$DPKG_ROOT/var/lib/caramos/units-switched-off
-        if grep -qs '"seeded":' "$DPKG_ROOT/var/lib/caramos-ota/migrations.json" &&
-            [ "$(tail -n 1 -- "$state" 2>/dev/null)" != "# done" ]; then
+        last=$(tail -n 1 -- "$state" 2>/dev/null) || last=
+        if grep -qs '"seeded":' "$DPKG_ROOT/var/lib/caramos-ota/migrations.json" && [ "$last" != "# done" ]; then
             units="cups-browsed.service kerneloops.service fwupd-refresh.timer"
             if grep -Eqs '^EDITION="?Xfce"?$' "$(caramos_real /etc/linuxmint/info)"; then
                 units="$units ModemManager.service"
@@ -59,7 +62,7 @@ case "$1" in
                     continue
                 fi
                 if ! grep -qsxF -e "$unit" -- "$state"; then
-                    if ! deb-systemd-helper --quiet was-enabled "$unit"; then
+                    if [ "$last" = "# removing" ] || ! deb-systemd-helper --quiet was-enabled "$unit"; then
                         continue
                     fi
                     caramos_system_note "$state" "$unit"

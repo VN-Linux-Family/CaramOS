@@ -22,7 +22,9 @@ from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from itertools import repeat
 from pathlib import Path
+from unittest import mock
 
+import harness
 from fakepkg import PACKAGE_DIR, composed_deb, failpoints, make_deb
 from harness import KILLED, FakeRoot, debs, ota_deb, require_tools
 
@@ -39,7 +41,8 @@ ADMIN = "/etc/systemd/zram-generator.conf.d"
 LINK = f"{ADMIN}/00-caramos.conf"
 COPY = f"/usr/share/caramos/originals/22.3{CONF}"
 EARLYOOM = "/usr/lib/systemd/system/earlyoom.service.d/caramos.conf"
-# _ZRAM_CONFIG of migration v1_0_3, EARLYOOM_DROPIN_CONFIG of 20261010120100, and Ubuntu's zram-generator.conf.
+# _ZRAM_CONFIG of migration v1_0_3 (our drop-in without its comment), EARLYOOM_DROPIN_CONFIG of 20261010120100, and
+# Ubuntu's zram-generator.conf.
 ZRAM_SHA256 = "26a91d3eff236064bf774af09bea3256d47020096f387b89189c67d4512cad7c"
 EARLYOOM_SHA256 = "558251221d48c61fddbfc284596128da33f92f5a10cfcb0510a7672452b4b064"
 MINT_MD5 = "17ba994a9438397a60ce41f5655dc061"
@@ -74,6 +77,7 @@ LINKS = {
 }
 ALL_LINKS = {link: f"{UNITS}/{unit}" for unit, links in LINKS.items() for link in links}
 MODEM_LINKS = {link: f"{UNITS}/ModemManager.service" for link in LINKS["ModemManager.service"]}
+MASK = {"kerneloops.service": "/dev/null"}  # what `systemctl mask kerneloops` makes
 CUPS_LINK = {"multi-user.target.wants/cups-browsed.service": f"{UNITS}/cups-browsed.service"}
 SEEDED = json.dumps({"schema_version": 1, "seeded": {"at": "2027-01-10", "by": PACKAGE}, "migrations": []}, indent=2)
 OF_1X = json.dumps({"schema_version": 1, "migrations": [{"id": "v1_0_3", "source": "legacy"}]}, indent=2)
@@ -105,6 +109,12 @@ def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def text_of_1x() -> str:
+    """What v1_0_3 wrote into the main file: our drop-in without its comment."""
+    lines = (PAYLOAD / DROPIN.lstrip("/")).read_text(encoding="utf-8").splitlines(keepends=True)
+    return "".join(line for line in lines if not line.startswith("#"))
+
+
 def owner_deb(folder: Path, unit: str, version: str = "1") -> Path:
     name, install = OWNERS[unit]
     text = f"[Unit]\nDescription=fake {version}\n[Service]\nExecStart=/bin/true\n[Install]\n{install}"
@@ -124,6 +134,7 @@ class Cut:
 
     number: int
     killed: bool
+    listed: bool  # the state file was still there after the first call
     problems: str  # the output of a call that failed
     links: dict[str, str]
     state: list[str] | None
@@ -136,12 +147,13 @@ def cut_at(start: Path, base: Path, call: tuple[str, ...], number: int, then: tu
     root = FakeRoot(base)
     results = [root.dpkg(*call, kill_at=number)]
     killed = results[0].returncode == KILLED
+    state = root.base / STATE.lstrip("/")
+    listed = state.exists()
     results = [root.dpkg(*later) for later in then] if killed else results
     problems = "".join(result.stdout + result.stderr for result in results if result.returncode != 0)
-    state = root.base / STATE.lstrip("/")
     left = [path for path in ("/var/lib/caramos", ADMIN) if os.path.lexists(root.base / path.lstrip("/"))]
     lines = state.read_text(encoding="utf-8").splitlines() if state.exists() else None
-    cut = Cut(number, killed, problems, links_of(root), lines, left)
+    cut = Cut(number, killed, listed, problems, links_of(root), lines, left)
     root.close()
     shutil.rmtree(base)
     return cut
@@ -302,6 +314,45 @@ class ServiceTests(SystemCase):
             self.assert_ok(root.dpkg("--remove", PACKAGE))
             self.assertEqual(links_of(root), ALL_LINKS)
 
+    def test_removed_with_a_choice(self) -> None:
+        # A unit that the person switched on again stays on, a masked one masked, and nothing of ours is left.
+        root = self.with_owners("Xfce")
+        before = root.leftovers()
+        root.install(self.v1)
+        self.switch_on(root, "cups-browsed.service")
+        self.assert_ok(root.dpkg("--remove", PACKAGE))
+        self.assertEqual(links_of(root), ALL_LINKS)
+        self.assertEqual(root.leftovers(), before)
+
+    def removed_with_failing_systemctl(self, *, masked: bool) -> tuple[subprocess.CompletedProcess[str], FakeRoot]:
+        """The removal on a root that has a systemctl, which refuses every `preset`, as it does for a masked unit."""
+        root = self.new_root()
+        root.install(self.owners["kerneloops.service"])
+        root.install(self.v1)
+        if masked:
+            (root.base / "etc/systemd/system/kerneloops.service").symlink_to("/dev/null")
+        root.write("/usr/bin/systemctl", "", 0o755)  # deb-systemd-helper looks for it here, and runs the one in PATH
+        folder = tempfile.TemporaryDirectory(prefix="caramos-system-systemctl-")
+        self.addCleanup(folder.cleanup)
+        program = Path(folder.name, "systemctl")
+        program.write_text('#!/bin/sh\necho "refused: $*" >&2\nexit 1\n', encoding="utf-8")
+        program.chmod(0o755)
+        with mock.patch.object(harness, "PATH", f"{folder.name}:{harness.PATH}"):
+            result = root.dpkg("--remove", PACKAGE)
+        self.assert_ok(result)
+        self.assertFalse(self.exists(root, STATE))
+        return result, root
+
+    def test_removed_with_a_masked_unit(self) -> None:
+        result, root = self.removed_with_failing_systemctl(masked=True)
+        self.assertEqual((links_of(root), result.stderr), (MASK, ""))
+        self.assertNotIn("units:", result.stdout)
+
+    def test_removal_says_what_failed(self) -> None:
+        result, _ = self.removed_with_failing_systemctl(masked=False)
+        self.assertRegex(result.stderr, r"refused: .*\bpreset kerneloops\.service\n")
+        self.assertIn("units: deb-systemd-helper enable kerneloops.service failed\n", result.stdout)
+
     def sweep(self, start: FakeRoot, call: tuple[str, ...], then: tuple[tuple[str, ...], ...]) -> list[Cut]:
         """The call killed before each command that changes a file, each time on a copy of `start`, and what the calls
         of `then` make of it. The copies are independent, so a few run at a time."""
@@ -350,7 +401,44 @@ class ServiceTests(SystemCase):
         cuts = self.sweep(start, ("--remove", PACKAGE), (("--purge", PACKAGE),))
         for cut in cuts:
             self.assertEqual((cut.problems, cut.links, cut.left), ("", ALL_LINKS, []), f"killed at {cut.number}")
-        self.assertGreater(len(cuts), 0)
+        self.assertGreater(len(cuts), len(OWNERS))
+
+    def test_killed_while_removed_then_installed(self) -> None:
+        # Until the list is gone the removal is not done, and an install brings back what was before it. After that it
+        # is an install like the first one.
+        def as_new(start: FakeRoot) -> None:
+            start.install(self.f1)
+
+        def install_was_cut(start: FakeRoot) -> None:
+            start.install(self.f1)
+            for unit in ("fwupd-refresh.timer", "ModemManager.service"):
+                self.helper(start, "purge", unit)
+                self.helper(start, "enable", unit)
+            start.write(STATE, "cups-browsed.service\nkerneloops.service\n")
+
+        def with_choices(start: FakeRoot) -> None:
+            # Switched on again, masked, and a unit whose package came after ours.
+            self.assert_ok(start.dpkg("--purge", "modemmanager"))
+            start.install(self.f1)
+            start.install(self.owners["ModemManager.service"])
+            self.switch_on(start, "cups-browsed.service")
+            (start.base / "etc/systemd/system/kerneloops.service").symlink_to("/dev/null")
+
+        choices = CUPS_LINK | MODEM_LINKS | MASK
+        for prepare, kept, new in ((as_new, {}, {}), (install_was_cut, {}, {}), (with_choices, choices, MASK)):
+            with self.subTest(prepare.__name__):
+                start = self.with_owners("Xfce")
+                prepare(start)
+                before = links_of(start)
+                if prepare is not install_was_cut:
+                    self.assertEqual(before, kept)
+                cuts = self.sweep(start, ("--remove", PACKAGE), (("--install", str(self.f1)),))
+                for cut in cuts:
+                    expected = kept if cut.listed else new
+                    self.assertEqual((cut.problems, cut.links), ("", expected), f"killed at {cut.number}")
+                    self.assertEqual(cut.state[-1], "# done", f"killed at {cut.number}")
+                    self.assertEqual([line for line in cut.state if line.startswith("#")], ["# done"])
+                self.assertGreater(sum(cut.listed for cut in cuts), len(OWNERS))
 
 
 class ZramTests(SystemCase):
@@ -358,7 +446,7 @@ class ZramTests(SystemCase):
     def setUpClass(cls) -> None:
         super().setUpClass()
         cls.mint = (PAYLOAD / COPY.lstrip("/")).read_bytes().decode()
-        cls.caramos = (PAYLOAD / DROPIN.lstrip("/")).read_bytes().decode()
+        cls.caramos = text_of_1x()
         cls.next = cls.mint.replace("4GiB", "8GiB")
         cls.owner_1, cls.owner_2 = (
             make_deb(cls.debs, "systemd-zram-generator", {CONF: text}, version=version)
@@ -403,15 +491,16 @@ class ZramTests(SystemCase):
             return int(created[1]), int(re.search(r"^Priority=(\d+)$", swap.read_text(encoding="utf-8"), re.M)[1])
 
     def test_files(self) -> None:
-        for path, expected in ((DROPIN, ZRAM_SHA256), (EARLYOOM, EARLYOOM_SHA256)):
-            self.assertEqual(sha256((PAYLOAD / path.lstrip("/")).read_bytes()), expected, path)
+        self.assertEqual(sha256(text_of_1x().encode()), ZRAM_SHA256)
+        self.assertEqual(sha256((PAYLOAD / EARLYOOM.lstrip("/")).read_bytes()), EARLYOOM_SHA256)
 
     def test_ms18_zram(self) -> None:
         root = self.zram_root(self.caramos, traced=True)
         f1 = failpoints(self.v1, self.debs)
         self.assertNotEqual(root.dpkg("--install", str(f1), fail_at="postinst").returncode, 0)
         # CaramOS's values are in force from the drop-in before the owner's file goes back.
-        self.assertEqual((root.read(DROPIN), root.read(CONF)), (self.caramos, self.caramos))
+        self.assertIn(self.caramos, root.read(DROPIN))
+        self.assertEqual(root.read(CONF), self.caramos)
         result = root.dpkg("--configure", "-a")
         self.assert_ok(result)
         self.assertIn(PUT_BACK, result.stdout)
@@ -462,17 +551,50 @@ class ZramTests(SystemCase):
         self.assertEqual((root.read(CONF), self.exists(root, LINK)), (self.caramos, False))
 
     def test_what_a_person_put_there_stays(self) -> None:
-        # A file of the administrator's with the drop-in's name already takes it out, and is theirs at the removal too.
-        root = self.zram_root(OWN_512)
-        root.write(LINK, OWN_512)
-        self.assertNotIn(LEFT_OUT, root.install(self.v1).stdout)
-        self.assert_ok(root.dpkg("--purge", PACKAGE))
-        self.assertEqual(root.read(LINK), OWN_512)
+        # A file or a link of the administrator's with the drop-in's name already takes it out, and is theirs at the
+        # removal too.
+        for name in ("file", "link"):
+            with self.subTest(name):
+                root = self.zram_root(OWN_512)
+                if name == "link":
+                    root.write("/srv/lab-zram.conf", OWN_512)
+                    link = root.base / LINK.lstrip("/")
+                    link.parent.mkdir()
+                    link.symlink_to("/srv/lab-zram.conf")
+                else:
+                    root.write(LINK, OWN_512)
+                self.assertNotIn(LEFT_OUT, root.install(self.v1).stdout)
+                self.assert_ok(root.dpkg("--purge", PACKAGE))
+                self.assertEqual(root.read(LINK), OWN_512)
+                self.assertEqual((root.base / LINK.lstrip("/")).is_symlink(), name == "link")
 
     def test_without_the_owner(self) -> None:
         root = self.new_root()
         self.assertNotIn("zram", root.install(self.v1).stdout)
         self.assertFalse(self.exists(root, ADMIN))
+
+    def test_generator_removed(self) -> None:
+        # Whoever removed systemd-zram-generator on 1.x has no zram, and our package neither asks for it nor fails. With
+        # --remove dpkg keeps their zram-generator.conf, which counts again when the program is back.
+        for option in ("--remove", "--purge"):
+            with self.subTest(option):
+                root = self.zram_root(OWN_512, traced=True)
+                self.assert_ok(root.dpkg(option, "systemd-zram-generator"))
+                for deb in (self.v1, self.v2):
+                    result = root.install(deb)
+                    self.assertEqual((result.stderr, self.exists(root, ADMIN)), ("", False))
+                    self.assertNotIn(LEFT_OUT, result.stdout)
+                self.assertEqual(self.exists(root, CONF), option == "--remove")
+                root.install(self.owner_1)
+                self.assertEqual(root.install(self.v2).stdout.count(LEFT_OUT), int(option == "--remove"))
+                self.assertEqual(self.exists(root, LINK), option == "--remove")
+                # The program goes again: the link stays at our update, and goes with our package.
+                self.assert_ok(root.dpkg(option, "systemd-zram-generator"))
+                root.install(self.v2)
+                self.assertEqual(self.exists(root, LINK), option == "--remove")
+                result = root.dpkg("--purge", PACKAGE)
+                self.assert_ok(result)
+                self.assertEqual((result.stderr, self.exists(root, ADMIN)), ("", False))
 
     def test_own_zram_settings_win(self) -> None:
         half, own = (RAM_MB // 2, 100), (512, 5)
@@ -522,8 +644,10 @@ class RealPackageTests(unittest.TestCase):
         fields = subprocess.run(
             ["dpkg-deb", "-f", str(found[0]), "Depends", "Recommends"], capture_output=True, text=True, check=True
         ).stdout
-        self.assertRegex(fields, r"(?m)^Depends: .*\bsystemd-zram-generator\b")
-        self.assertRegex(fields, r"(?m)^Recommends: .*\bearlyoom\b")
+        # Not Depends: whoever removed one of them on 1.x would get it back.
+        self.assertNotRegex(fields, r"(?m)^Depends: .*\b(systemd-zram-generator|earlyoom)\b")
+        for program in ("systemd-zram-generator", "earlyoom"):
+            self.assertRegex(fields, rf"(?m)^Recommends: .*\b{program}\b")
         tmp = tempfile.TemporaryDirectory(prefix="caramos-system-real-")
         self.addCleanup(tmp.cleanup)
         folder = Path(tmp.name)
@@ -535,13 +659,13 @@ class RealPackageTests(unittest.TestCase):
         root.install(
             *(owner_deb(folder, unit) for unit in OWNERS), make_deb(folder, "systemd-zram-generator", owner_files)
         )
-        root.write(CONF, (PAYLOAD / DROPIN.lstrip("/")).read_bytes())
+        root.write(CONF, text_of_1x())
         root.install(found[0])
         self.assertEqual(root.read(STATE).splitlines(), [*OWNERS, "# done"])
         self.assertEqual([path for path in (root.base / "etc/systemd/system").rglob("*") if path.is_symlink()], [])
         self.assertEqual(hashlib.md5(root.read(CONF).encode()).hexdigest(), MINT_MD5)
-        for path, expected in ((DROPIN, ZRAM_SHA256), (EARLYOOM, EARLYOOM_SHA256)):
-            self.assertEqual(sha256(root.read(path).encode()), expected, path)
+        for path in (DROPIN, EARLYOOM):
+            self.assertEqual(root.read(path), (PAYLOAD / path.lstrip("/")).read_text(encoding="utf-8"), path)
             self.assertEqual((root.base / path.lstrip("/")).stat().st_mode & 0o7777, 0o644)
 
 

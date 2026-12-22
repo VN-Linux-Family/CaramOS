@@ -1,0 +1,39 @@
+# The name of the system (design 4.1.1). By now the five paths of 10-identity.replace are links to
+# /etc/caramos/identity/<name>, and Mint's originals are whole at <path>.distrib. caramos-ota's identity writer, the
+# only code that writes CaramOS's text (TC-ID-01), replaces all five own files: each a new file renamed over the old
+# one, never written through a link. It writes /etc/caramos-release too, which is why caramos-settings-common, whose
+# seed looks at that file, is configured first (its Depends in debian/control).
+# Before that, a person's own login text that the preinst found at /etc/issue or /etc/issue.net (neither base-files'
+# text nor one that CaramOS wrote) stays as <path>.dpkg-old, like a conffile that dpkg replaces: a second name of the
+# same file, which the writer's rename leaves alone. (2b's divert.sh moves a <path>.dpkg-old that is there when it
+# first diverts the path to <path>.distrib.dpkg-old; this one comes after that.)
+# The helper comes with caramos-ota (>= 1.7.0~), the floor in debian/control. Without it (dpkg -i with an older
+# caramos-ota) this script fails, as 10-seed does, and the links keep the text the preinst gave them.
+# Only on configure: the other events change no file of the name.
+case "$1" in
+    configure)
+        for name in issue issue.net; do
+            own=$DPKG_ROOT/etc/caramos/identity/$name
+            old=$DPKG_ROOT/etc/$name.dpkg-old
+            if [ -L "$own" ] || [ ! -f "$own" ] || [ ! -s "$own" ] ||
+                LC_ALL=C awk 'NR == 1 { ours = /^CaramOS( |$)/ } NR > 1 && /[^[:space:]]/ { ours = 0 }
+                    END { exit !ours }' "$own" 2> /dev/null; then
+                continue
+            fi
+            recorded=$(caramos_recorded_md5 base-files "/etc/$name")
+            md5=$(caramos_md5 "$own") || continue # it cannot be read: nothing to keep
+            if [ "$md5" = "$recorded" ]; then
+                continue
+            fi
+            rm -f -- "$old"
+            ln -T -- "$own" "$old"
+            caramos_log "identity: /etc/$name was a person's own text, it stays as /etc/$name.dpkg-old"
+        done
+        if [ ! -x "$DPKG_ROOT/usr/lib/caramos-ota/caramos-package-helper" ]; then
+            echo "caramos-branding: $DPKG_ROOT/usr/lib/caramos-ota/caramos-package-helper is missing:" \
+                "install caramos-ota (>= 1.7.0~) first" >&2
+            exit 1
+        fi
+        "$DPKG_ROOT/usr/lib/caramos-ota/caramos-package-helper" identity --root "${DPKG_ROOT:-/}"
+        ;;
+esac

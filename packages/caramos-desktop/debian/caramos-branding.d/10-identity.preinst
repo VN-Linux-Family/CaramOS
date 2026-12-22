@@ -1,0 +1,77 @@
+# The name of the system (design 4.1.1). The postinst turns the five paths of 10-identity.replace into links to
+# /etc/caramos/identity/<name>, and caramos-ota's identity writer fills those files right after it. Almost every
+# program reads one of these files, some at start-up, so not for one moment may a link lead nowhere. Before anything is
+# unpacked, each own file that is missing or empty gets a content from the first of these that is a regular file with
+# content, links followed inside the root: the path itself (Mint's text, or the one of 1.x); Mint's original at
+# <path>.distrib, when this package diverts the path already; else one line of its own, which stands only until the
+# identity writer runs. A source that is missing, empty, a link that leads nowhere or unreadable is passed over with a
+# log line and never stops the script: installing the package is what repairs an /etc/issue.net that an administrator
+# deleted, or an /etc/caramos that somebody deleted.
+# A person's own /etc/issue or /etc/issue.net (neither base-files' text nor one CaramOS wrote) is copied as well, also
+# over an older own file: the postinst keeps it next to the path (10-identity.postinst).
+# Target paths are written without their first /, so that tests/dpkg_root_lint.py does not take them for paths of the
+# running system; every one goes through $DPKG_ROOT.
+case "$1" in
+    install | upgrade)
+        # Whether FILE, on disk, is a text that CaramOS wrote: one line that starts with the name, at most blank lines
+        # after it (caramos-ota's writer at every release of 1.x, the overlay and the ISO hooks before it, the stand-in
+        # below).
+        identity_caramos_text() {
+            LC_ALL=C awk 'NR == 1 { ours = /^CaramOS( |$)/ } NR > 1 && /[^[:space:]]/ { ours = 0 } END { exit !ours }' \
+                "$1" 2> /dev/null
+        }
+        # Whether TARGET (of NAME) is a person's own login text: a regular file, neither as base-files shipped it nor a
+        # text of CaramOS. Without dpkg's record nobody knows, and it counts as a person's: a copy too many is no harm.
+        identity_persons() {
+            local file recorded md5
+            case "$1" in
+                issue | issue.net) ;;
+                *) return 1 ;;
+            esac
+            file=$DPKG_ROOT$2
+            if [ -L "$file" ] || [ ! -f "$file" ] || [ ! -s "$file" ] || identity_caramos_text "$file"; then
+                return 1
+            fi
+            recorded=$(caramos_recorded_md5 base-files "$2") || return 1
+            md5=$(caramos_md5 "$file") || return 1 # it cannot be read: nothing to keep
+            [ "$md5" != "$recorded" ]
+        }
+        # identity_fill NAME TARGET STAND-IN, TARGET without its first /
+        identity_fill() {
+            local path own source file
+            path=/$2
+            own=$DPKG_ROOT/etc/caramos/identity/$1
+            if [ -f "$own" ] && [ ! -L "$own" ] && [ -s "$own" ] && ! identity_persons "$1" "$path"; then
+                return 0
+            fi
+            for source in "$path" "$path.distrib"; do
+                if [ "$source" != "$path" ] &&
+                    [ "$(dpkg-divert --listpackage "$path")" != "$DPKG_MAINTSCRIPT_PACKAGE" ]; then
+                    continue # a file of that name that is not the original
+                fi
+                file=$(caramos_real "$source") || return
+                rm -f -- "$own.caramos-new" || return
+                # Copies of a person's file are closed to others before the first byte; the mode comes before the
+                # rename.
+                if [ -f "$file" ] && [ -s "$file" ] && (umask 077 && cp -T -- "$file" "$own.caramos-new") 2> /dev/null &&
+                    [ -s "$own.caramos-new" ]; then
+                    chmod 0644 "$own.caramos-new" || return
+                    caramos_settle "$own.caramos-new" "$own" || return
+                    return 0
+                fi
+                rm -f -- "$own.caramos-new" || return
+                caramos_log "identity: $source is missing, empty or unreadable, passed over"
+            done
+            printf '%s\n' "$3" > "$own.caramos-new" || return
+            chmod 0644 "$own.caramos-new" || return
+            caramos_settle "$own.caramos-new" "$own" || return
+            caramos_log "identity: $path says only \"$3\" until caramos-ota writes it"
+        }
+        (cd -- "$DPKG_ROOT/" && mkdir -p -- etc/caramos/identity)
+        identity_fill os-release usr/lib/os-release 'NAME="CaramOS"'
+        identity_fill lsb-release etc/lsb-release DISTRIB_ID=CaramOS
+        identity_fill issue etc/issue CaramOS
+        identity_fill issue.net etc/issue.net CaramOS
+        identity_fill info etc/linuxmint/info 'RELEASE="CaramOS"'
+        ;;
+esac

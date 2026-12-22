@@ -6,6 +6,7 @@ import argparse
 import os
 import subprocess
 import sys
+import threading
 from typing import Any
 
 from .apt import (
@@ -25,6 +26,7 @@ from .apt import (
     repair_apt,
     repair_dpkg,
     repairable_packages,
+    version_ge,
 )
 from caramos_ota_update import zalo_update
 
@@ -75,42 +77,157 @@ def show_updates(updates: list[UpdatePackage]) -> None:
     print(f"\nTarget release: {updates[-1].available_version}")
 
 
-def self_update_ota_if_needed(*, skip_self_update: bool, reexec_args: list[str]) -> None:
-    """Upgrade caramos-ota first and re-exec into the new code when changed."""
+# How long a question to the rollout gate may take. The request to the site ends after 20 seconds (rollout.py); the rest
+# is for a slow disk, because a stop that arrives too late does not hold.
+GATE_SECONDS = 180
+GATE_THREAD = "caramos-ota-gate"
+
+
+def gate(name: str, *args: Any, default: Any, **kwargs: Any) -> Any:
+    """What this function of caramos_ota.rollout says, or default when the gate is broken in any way: it cannot be
+    loaded, it raises, or it does not end within GATE_SECONDS. Never raises.
+
+    Nothing else here may use that module: an error in it must never stop the self-update that brings its fix. The
+    question runs in a thread of its own because the check has no time limit: one that never ends would keep every later
+    check from starting. While one still runs, the next ones get their default at once. (A thread that hangs inside the
+    kernel, as on a dead disk, still keeps this program from ending, though not from updating caramos-ota.)"""
+
+    said: list[Any] = []
+    broken: list[str] = []
+
+    def ask() -> None:
+        try:
+            from . import rollout
+
+            said.append(getattr(rollout, name)(*args, **kwargs))
+        except BaseException as error:   # noqa: BLE001 - SystemExit too
+            # Not the words of the error: they could hold something that must not be in the log.
+            broken.append(type(error).__name__)
+
+    if any(thread.name == GATE_THREAD for thread in threading.enumerate()):
+        log_warn(f"Rollout: {name} was not asked (an earlier question has no answer yet)")
+        return default
+    try:
+        thread = threading.Thread(target=ask, name=GATE_THREAD, daemon=True)
+        thread.start()
+        thread.join(GATE_SECONDS)
+    except RuntimeError as error:   # no thread can be started
+        broken.append(type(error).__name__)
+    if said:
+        return said[0]
+    log_warn(f"Rollout: {name} failed ({broken[0] if broken else 'no answer in time'})")
+    return default
+
+
+def self_update_gate(installed: str) -> tuple[str, bool, str]:
+    """(the version of caramos-ota to install, whether to install it now, why not). No version when there is nothing
+    newer than the installed one. Only a gate that says wait holds it: one that cannot answer lets it through."""
+
+    candidate = candidate_version("caramos-ota")
+    if candidate in ("", "(none)"):
+        return "", True, ""    # APT could not say: what the gate remembers stays
+    if version_ge(installed, candidate):
+        gate("up_to_date", default=None)    # the version that waited was installed by hand, or taken off the PPA
+        return "", True, ""
+    decision = gate("decide", candidate, asker="self-update", default=None)
+    go = getattr(decision, "go", None)
+    if go is False:
+        return candidate, False, str(getattr(decision, "reason", ""))
+    if go is not True:
+        log_warn(f"Rollout: no answer about caramos-ota {candidate}, so it is installed")
+    return candidate, True, ""
+
+
+def self_update_waits(candidate: str, reason: str) -> None:
+    """The check of a computer whose turn for this caramos-ota has not come. What installing it did on the way is done
+    without it: a package that dpkg left unfinished is finished, or every later install would fail."""
+
+    release = gate("release_of", candidate, default=candidate)
+    gate("remember_wait", release, reason, default=None)
+    print(f"CaramOS {release} goes out in stages; this computer waits ({reason}).")
+    with finishing_before_stopping("finishing an unfinished install"):
+        finish_interrupted_dpkg()
+        repairs = repairable_packages()
+        if repairs:
+            log_info(f"Installing {', '.join(repairs)}: dpkg could not finish its installed version")
+            if not install_packages(repairs):
+                log_warn(f"Could not repair {', '.join(repairs)}; the next check tries again")
+        elif broken_packages():
+            repair_dpkg()
+        update_installed_app_center()
+
+
+def install_ota(decided: str, *, second_look: bool) -> str:
+    """apt-get install of caramos-ota in the version the gate decided on ("": whatever APT has), and of the packages
+    that only a newer version repairs. The caller keeps a shutdown waiting meanwhile.
+
+    "" when that worked. When the decided version is gone from the PPA, the one that is there now, for a second look;
+    in the second look, and whatever else goes wrong, the program ends."""
+
+    repairs = repairable_packages()
+    if repairs:
+        log_info(f"Also installing {', '.join(repairs)}: dpkg could not finish its installed version")
+    # The version by name, whatever another program does to APT's lists meanwhile.
+    if install_packages([f"caramos-ota={decided}" if decided else "caramos-ota", *repairs]):
+        return ""
+    # apt-get also configures every package dpkg left unfinished; one that keeps failing (a driver whose
+    # module does not build) fails each install, though caramos-ota itself was installed.
+    offered = candidate_version("caramos-ota")
+    candidate = decided or offered
+    if candidate not in ("", "(none)") and is_installed("caramos-ota", candidate):
+        broken = ", ".join(broken_packages()) or "?"
+        log_warn(f"caramos-ota is up to date, but dpkg could not finish these packages: {broken}")
+        print(f"Warning: these packages are not fully installed and need a repair: {broken}")
+        return ""
+    if auto_update.apt_busy():
+        # Another program kept dpkg's lock longer than apt waited for it (ticket H-1272).
+        apt_busy_exit()
+    if decided and not second_look and offered not in ("", "(none)", decided):
+        return offered
+    log_error("OTA self-update failed")
+    print("Error: Failed to update caramos-ota before checking/running migrations.")
+    print(f"Log: {current_log_file()}")
+    raise SystemExit(EXIT_APT)
+
+
+def self_update_ota_if_needed(*, skip_self_update: bool, reexec_args: list[str], running: str | None = None) -> None:
+    """Upgrade caramos-ota first and re-exec into the new code when changed, once its turn in the rollout has come.
+
+    running: only for the second look, when the version that was decided is gone from the PPA: the version this program
+    was started from. Another program may have installed the new one meanwhile."""
 
     if skip_self_update:
         log_info("Skipping OTA self-update because --skip-self-update is set")
         return
 
-    before = installed_version("caramos-ota")
+    installed = installed_version("caramos-ota")
+    before = installed if running is None else running
     print("Updating CaramOS OTA engine first...")
-    log_info(f"OTA self-update before version: {before or '(not installed)'}")
+    log_info(f"OTA self-update before version: {installed or '(not installed)'}")
+    decided, go, reason = self_update_gate(installed)
+    if not go:
+        self_update_waits(decided, reason)
+        return
+    if decided:
+        gate("forget_wait", default=None)
     # A shutdown now waits for apt and dpkg to finish (stopping.py); dpkg left half-way by an earlier one, or by a
     # power cut, is finished first, or APT would refuse this install and every later one (tickets H-1218, H-1221).
     with finishing_before_stopping("installing the update engine"):
         finish_interrupted_dpkg()
-        repairs = repairable_packages()
-        if repairs:
-            log_info(f"Also installing {', '.join(repairs)}: dpkg could not finish its installed version")
-        if not install_packages(["caramos-ota", *repairs]):
-            # apt-get also configures every package dpkg left unfinished; one that keeps failing (a driver whose
-            # module does not build) fails each install, though caramos-ota itself was installed.
-            candidate = candidate_version("caramos-ota")
-            if candidate in ("", "(none)") or not is_installed("caramos-ota", candidate):
-                if auto_update.apt_busy():
-                    # Another program kept dpkg's lock longer than apt waited for it (ticket H-1272).
-                    apt_busy_exit()
-                log_error("OTA self-update failed")
-                print("Error: Failed to update caramos-ota before checking/running migrations.")
-                print(f"Log: {current_log_file()}")
-                raise SystemExit(EXIT_APT)
-            broken = ", ".join(broken_packages()) or "?"
-            log_warn(f"caramos-ota is up to date, but dpkg could not finish these packages: {broken}")
-            print(f"Warning: these packages are not fully installed and need a repair: {broken}")
-
-        update_installed_app_center()
+        replacement = install_ota(decided, second_look=running is not None)
+        if not replacement:
+            update_installed_app_center()
+    if replacement:
+        # The PPA keeps one version of caramos-ota. While apt-get waited for dpkg's lock, the program that held it
+        # (Linux Mint's Update Manager) fetched the lists again, and they have another version now: a new question for
+        # the gate. Out here a shutdown can stop it.
+        log_info(f"caramos-ota {decided} is gone from the PPA, which has {replacement} now")
+        self_update_ota_if_needed(skip_self_update=False, reexec_args=reexec_args, running=before)
+        return
     after = installed_version("caramos-ota")
     log_info(f"OTA self-update after version: {after or '(not installed)'}")
+    if decided and after == decided:
+        gate("up_to_date", default=None)
     if before == after:
         print("CaramOS OTA engine is already up to date.")
         return
@@ -208,6 +325,9 @@ def do_status(release_info: ReleaseInfo, state: dict[str, Any]) -> None:
     print("──────────────────")
     print(f"CaramOS version:      {release_info.version}")
     print(f"OTA tool version:     {TOOL_VERSION}")
+    held = gate("waiting", default=None)
+    if held:
+        print(f"Next version:         {held[0]} waits ({held[1]})")
     print(f"Last check:           {state_field(state, 'last_check')}")
     print(f"Last upgrade:         {state_field(state, 'last_successful_upgrade')}")
     print(f"Installed release:    {state_field(state, 'installed_release')}")
@@ -370,7 +490,9 @@ Exit codes:
         "--stats",
         choices=("on", "off"),
         help="Turn the daily count of CaramOS computers in use on or off (on, the default: the daily check sends a "
-             "number that changes every day, the CaramOS version and the edition, nothing else)",
+             "number that changes every day, the CaramOS version, the edition, whether the computer is in a Computer "
+             "Lab or in CaramOS Business, its role there and a group number that also changes every day, and why a "
+             "newer version is not installed yet; nothing else)",
     )
     parser.add_argument(
         "--auto-upgrade",

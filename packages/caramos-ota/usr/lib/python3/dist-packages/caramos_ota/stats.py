@@ -23,7 +23,8 @@ What is sent
       install it, one of the codes of auto_update.REASONS ("no-network": the start had no network, "in-use": someone
       was logged in, "battery", "gave-up", ...) or "failed". Computers that report an old version day after day (1.0.16
       on 2026-12-04) can then be told apart by the reason, which the counts could not show. From 1.7.0 also "rollout",
-      "rollout-unreachable", "not-published", "not-downloaded", "ppa-disabled" and "held": a step of the update waits.
+      "rollout-unreachable", "not-published", "not-downloaded", "ppa-disabled" and "held": a step of the update waits,
+      or caramos-ota itself does (its turn in the rollout has not come).
     Nothing else: no host name, user, network address or hardware. The site answers 204 (or 200).
 
 When
@@ -46,6 +47,7 @@ import json
 import os
 import re
 import tempfile
+import threading
 import urllib.error
 import urllib.request
 from collections.abc import Callable
@@ -95,6 +97,7 @@ UPDATE_STATE = STATE_DIR / "state.json"   # caramos_ota.state's file, only read 
 MACHINE_ID = Path("/etc/machine-id")
 SALT = "caramos-active"
 TIMEOUT_SECONDS = 5
+COUNT_SECONDS = 120        # the longest that the whole count may hold the daily check
 EDITIONS = ("cinnamon", "xfce")
 
 # Where the computer is used (relative to the root, so that tests give a folder of their own).
@@ -256,15 +259,22 @@ def place(root: Path | None = None) -> tuple[str, str | None, str | None]:
 def org_id(setting: str, group: str, day: str) -> str:
     """The id the computers of one place share on one day; the next day's is another. A lab's group is its pairing code,
     six digits: whoever tries the million codes finds the one behind a lab's number and can link the lab's days. A
-    business's group is the fingerprint of its admin's key, 64 bits, too many to try: only someone who knows it can link
-    the business's days."""
+    business's group is the fingerprint of its admin's key, 64 bits, too many to try: by this number, only someone who
+    knows it (anyone on the company's network can) links the business's days."""
 
     return hashlib.sha256(f"{setting}:{group}:{day}:{ORG_SALT}".encode("utf-8")).hexdigest()[:16]
 
 
-def waiting(version: str, path: Path | None = None) -> str | None:
-    """Why the newest update waits: the reason of the last automatic try (auto_update.record), or "failed", while
-    the version it was for is newer than this computer's; None when nothing waits or it cannot be read."""
+def waiting(version: str, path: Path | None = None, rollout_file: Path | None = None) -> str | None:
+    """Why the newest update waits: what the last automatic try says, else what caramos-ota's own update waits for;
+    None when nothing newer than this computer's version waits or it cannot be read."""
+
+    return _last_try(version, path) or _turn(version, rollout_file)
+
+
+def _last_try(version: str, path: Path | None) -> str | None:
+    """The reason of the last automatic try (auto_update.record), or "failed", while the version it was for is newer
+    than this computer's."""
 
     from .auto_update import FAILED as TRY_FAILED, REASONS, SKIPPED, STATUS_KEY
     from .notices import version_key
@@ -283,6 +293,25 @@ def waiting(version: str, path: Path | None = None) -> str | None:
         return TRY_FAILED
     reason = last.get("reason")
     return reason if last.get("outcome") == SKIPPED and reason in REASONS else None
+
+
+def _turn(version: str, rollout_file: Path | None) -> str | None:
+    """What the rollout gate holds caramos-ota for, while that version is newer than this computer's. The gate is
+    imported here: a broken one hides neither the last automatic try nor the count."""
+
+    from .auto_update import REASONS
+    from .notices import version_key
+
+    try:
+        from .rollout import waiting as held
+
+        release, reason = held(state_file=rollout_file) or ("", "")
+    except Exception:   # noqa: BLE001 - nothing to report
+        return None
+    target, current = version_key(release.split("~")[0]), version_key(version)
+    if target is None or current is None or target <= current:
+        return None    # installed since
+    return reason if reason in REASONS else None
 
 
 def body(machine: str, day: str, version: str, edition: str,
@@ -348,7 +377,7 @@ def post(address: str, data: bytes, timeout: float) -> int:
 def daily(version: str, edition: str, *, now: datetime | None = None, sender: Post | None = None,
           settings: Path | None = None, last: Path | None = None, machine: Path | None = None,
           live: Callable[[], bool] | None = None, root: Path | None = None, update_state: Path | None = None,
-          mac: Callable[[], str] | None = None) -> str:
+          rollout_file: Path | None = None, mac: Callable[[], str] | None = None) -> str:
     """Count this computer for today, once (the daily check): how it ended (SENT, ALREADY, OFF, FAILED...)."""
 
     if not is_enabled(settings):
@@ -377,7 +406,7 @@ def daily(version: str, edition: str, *, now: datetime | None = None, sender: Po
     except Exception:   # noqa: BLE001 - a file that cannot be read never stops the count
         where = None
     try:
-        wait = waiting(version, update_state)
+        wait = waiting(version, update_state, rollout_file)
     except Exception:   # noqa: BLE001 - the reason is a detail: the count goes without it
         wait = None
     try:
@@ -397,9 +426,21 @@ def daily(version: str, edition: str, *, now: datetime | None = None, sender: Po
 
 
 def run_from_check(version: str) -> None:
-    """daily() for `caramos-ota --check`: never stops the check. First the words of the settings file, also when the
-    count is off: they say what turning it on would send."""
+    """daily() for `caramos-ota --check`: never stops the check, nor holds it longer than COUNT_SECONDS. The check has
+    no time limit of its own and updates caramos-ota after this: a count that hangs would keep out its own fix. First
+    the words of the settings file, also when the count is off: they say what turning it on would send."""
 
+    thread = threading.Thread(target=_count, args=(version,), name="caramos-ota-count", daemon=True)
+    try:
+        thread.start()
+        thread.join(COUNT_SECONDS)
+        if thread.is_alive():
+            log_info(f"Daily count: not done after {COUNT_SECONDS} seconds; the check goes on")
+    except RuntimeError as exc:   # no thread can be started
+        log_info(f"Daily count: skipped ({exc.__class__.__name__})")
+
+
+def _count(version: str) -> None:
     try:
         refresh_settings_text()
     except Exception as exc:   # noqa: BLE001 - only words: neither the count nor the check waits for them
@@ -408,7 +449,7 @@ def run_from_check(version: str) -> None:
         from caramos_ota_update.desktop import current_desktop
 
         daily(version, current_desktop())
-    except Exception as exc:   # noqa: BLE001 - counting must never cost the check
+    except BaseException as exc:   # noqa: BLE001 - counting must never cost the check; SystemExit too
         log_info(f"Daily count: skipped ({exc.__class__.__name__})")
 
 

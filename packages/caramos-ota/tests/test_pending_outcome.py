@@ -97,12 +97,12 @@ class PendingOutcomeTests(unittest.TestCase):
         for migration_id, body in ((FIRST, first), (SECOND, second), (THIRD, third)):
             self.migration(migration_id, body)
 
-    def update(self) -> int:
-        """caramos-ota-update to TARGET: its exit code; what it printed is in self.output."""
+    def update(self, target: str = TARGET) -> int:
+        """caramos-ota-update to `target`: its exit code; what it printed is in self.output."""
 
         output = io.StringIO()
         with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
-            code = update_cli.main(["--from", self.version, "--to", TARGET, "--lock-fd", "9"])
+            code = update_cli.main(["--from", self.version, "--to", target, "--lock-fd", "9"])
         self.output = output.getvalue()
         return code
 
@@ -118,8 +118,11 @@ class PendingOutcomeTests(unittest.TestCase):
 
         return [item["id"] for item in json.loads(self.ledger_file.read_text(encoding="utf-8"))["applied_migrations"]]
 
+    def history(self) -> list[dict]:
+        return ota_state.load_state()["transactions"]
+
     def transaction(self) -> dict:
-        return ota_state.load_state()["transactions"][-1]
+        return self.history()[-1]
 
     def test_the_ledger_is_the_one_of_the_moment(self) -> None:
         # The path is read when a function is called, so that a test (and the chain test of the engine) can move it.
@@ -221,6 +224,54 @@ class PendingOutcomeTests(unittest.TestCase):
         self.assertTrue(transaction["finished_at"])
         # What the automatic update records and the statistics report.
         self.assertEqual("not-published", auto_update.pending_reason())
+
+    def test_a_detail_that_is_not_text(self) -> None:
+        # An exception as the detail is an easy slip: state.json could not take it, and the wait became a failure.
+        self.three(second='raise MigrationPending("not-published", OSError("no caramos-branding 1.7.0.1"))')
+        self.assertEqual(EXIT_PENDING, self.update())
+        self.assertEqual([{"id": SECOND, "reason": "not-published", "detail": "no caramos-branding 1.7.0.1"}],
+                         self.transaction()["pending"])
+        self.assertEqual([], self.errors)
+
+    def test_waiting_for_weeks_keeps_one_transaction(self) -> None:
+        # The history is short: one transaction for each check that waits would push the last success and the failures
+        # out of `caramos-ota --status` and of the help requests within three weeks.
+        self.three(second=waits("rollout"))
+        self.update()
+        self.update()
+        first, wait = self.history()
+        self.assertEqual([FIRST, THIRD], first["completed_migrations"])
+        self.assertEqual(([SECOND], wait["started_at"]), (wait["planned_migrations"], wait["waiting_since"]))
+        self.migration(SECOND, waits("held"))
+        for _check in range(3):
+            self.assertEqual(EXIT_PENDING, self.update())
+        self.assertEqual(first, self.history()[0])
+        self.assertEqual(2, len(self.history()))
+        # The newest check, with the reason of today, and when the wait began.
+        latest = self.transaction()
+        self.assertNotEqual(wait["id"], latest["id"])
+        self.assertGreater(latest["started_at"], wait["finished_at"])
+        self.assertEqual(wait["started_at"], latest["waiting_since"])
+        self.assertEqual(latest, ota_state.load_state()["transaction"])
+        self.assertEqual("held", auto_update.pending_reason())
+        # What ends the wait is a transaction of its own.
+        self.migration(SECOND, WORKS)
+        self.assertEqual(EXIT_OK, self.update())
+        self.assertEqual(["pending", "pending", "success"], [item["status"] for item in self.history()])
+
+    def test_only_a_wait_for_the_same_plan_is_replaced(self) -> None:
+        self.three(second=waits("rollout"))
+        self.update()
+        self.update()
+        self.migration(SECOND, FAILS)
+        self.update()
+        self.migration(SECOND, waits("rollout"))
+        self.update()   # after a failure
+        self.update("1.7.0.1")   # a newer release
+        self.assertEqual([("pending", TARGET), ("pending", TARGET), ("failed", TARGET), ("pending", TARGET),
+                          ("pending", "1.7.0.1")],
+                         [(item["status"], item["target_version"]) for item in self.history()])
+        self.assertEqual(self.transaction()["started_at"], self.transaction()["waiting_since"])
 
     def test_exit_code_eleven(self) -> None:
         self.three(second=waits("rollout", "an error in the detail stays in the log"), third=waits("apt-busy"))

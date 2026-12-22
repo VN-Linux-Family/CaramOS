@@ -11,8 +11,8 @@ from __future__ import annotations
 
 class MigrationPending(Exception):
     """This migration waits. reason: a code of caramos_ota.auto_update.REASONS, which the Update Center words and the
-    daily count reports; any other is a bug (ValueError, so the migration fails). detail: for the OTA log and
-    state.json, never shown."""
+    daily count reports; any other is a bug (ValueError, so the migration fails). detail: text or an exception, for
+    the OTA log and state.json, never shown."""
 
     def __init__(self, reason: str, detail: str = "") -> None:
         # Imported here: the runner's package is also loaded at logins and by package scripts, which never need it.
@@ -20,6 +20,6 @@ class MigrationPending(Exception):
 
         if reason not in REASONS:
             raise ValueError(f"unknown reason to wait: {reason!r} (known: {', '.join(REASONS)})")
-        super().__init__(f"{reason}: {detail}" if detail else reason)
         self.reason = reason
-        self.detail = detail
+        self.detail = str(detail)
+        super().__init__(f"{reason}: {self.detail}" if self.detail else reason)

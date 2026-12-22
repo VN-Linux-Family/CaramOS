@@ -198,6 +198,8 @@ Sau đó:
 - Migration đó không được ghi vào ledger. Các migration sau nó vẫn chạy và được ghi là xong như thường. Vì vậy
   migration viết sau một bước có thể chờ không được coi là bước đó đã chạy.
 - Phiên bản CaramOS của máy chưa tăng, cho tới khi không còn bước nào chờ.
+- Một bước có thể chờ nhiều tuần, mà `state.json` chỉ giữ 20 lần chạy gần nhất. Vì vậy các lần chạy liền nhau cùng chờ
+  một kế hoạch chỉ giữ lại lần mới nhất, với `waiting_since` là lúc bắt đầu chờ.
 - Runner in `Waiting: <ID>: <mã>` cho từng bước chờ và thoát với mã 11 (`EXIT_PENDING`). Nếu một migration sau đó lỗi,
   hoặc hết giờ của lần cập nhật lúc khởi động, thì kết quả là lỗi hoặc hết giờ, không phải chờ.
 - Tự động cập nhật ghi lần thử là `skipped` kèm mã của bước chờ đầu tiên. Nó không tính là lỗi, không có thông báo, và

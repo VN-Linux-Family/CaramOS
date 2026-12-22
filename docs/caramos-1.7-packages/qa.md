@@ -220,7 +220,7 @@ Viết bằng `unittest` của Python, như test của caramos-ota, để máy d
 4. Cài gói thật bằng `fakeroot dpkg --root`.
 5. Kiểm kết quả.
 
-Có thể chèn lỗi giữa chừng (biến môi trường `QA_FAIL_AT=preinst|unpack|postinst`) để test đường hủy (abort).
+Có thể chèn lỗi giữa chừng (biến môi trường `QA_FAIL_AT=preinst|unpack|postinst`) để test đường hủy (abort), hoặc giết dpkg ngay trước lệnh đổi file thứ n (`QA_KILL_AT=<n>`, 22/12/2026) để test mất điện.
 
 ### 3.3 `qa-report-sniff` – xem báo cáo gửi đi
 
@@ -334,7 +334,7 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
   - Bước: `make upload-test` tải bản `~test` của `caramos-desktop` lên PPA chính, lần đầu ở GĐ1, rồi mỗi khi có bản mới, tới 1.7.0.
   - Mong đợi: Launchpad dựng xong, gói Published, cài được trên VM. VM đã đọc PPA chính; từ GĐ2a nó thêm PPA thử làm nguồn thứ hai, để có caramos-ota đạt mức sàn `(>= 1.7.0~)` (2.7). Khi PPA chính đã có một `caramos-desktop` không có `~test`, lệnh từ chối và từ đó cần PPA thử.
 - **TC-PKG-09** (P0 · VM · GĐ2) Purge mọi gói CaramOS.
-  - Mong đợi: `dpkg-divert --list` không còn mục nào của CaramOS, `os-release` là bản Mint gốc, máy khởi động và đăng nhập được như Mint thường.
+  - Mong đợi: `dpkg-divert --list` không còn mục nào của CaramOS, `os-release` là bản Mint gốc, máy khởi động và đăng nhập được như Mint thường. Các file Cinnamon mà CaramOS từng vá là file của Mint, trừ file còn ở dạng vá chưa biết trên máy 1.x (MS-10).
 - **TC-PKG-10** (P0 · CI · GĐ2) caramos-ota độc lập.
   - Mong đợi: `caramos-ota` không có `Depends` hay `Recommends` vào `caramos-desktop*`. Gỡ meta xong, `caramos-ota --check` vẫn chạy.
 - **TC-PKG-11** (P0 · CI · GĐ2) Không trùng file hay tên lệnh với caramos-ota.
@@ -356,11 +356,13 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
   - Mong đợi: sau khi cài, file là bản của gói, không có `.dpkg-dist`, không có `.caramos-adopt`, không có câu hỏi nào khi chạy với `--force-confdef --force-confold`.
 - **TC-MS-03** (P0 · CI · GĐ2) File trong `/etc` người dùng đã sửa.
   - Điều kiện trước: checksum không có trong bảng.
-  - Mong đợi: file người dùng giữ nguyên, có `.dpkg-dist`, có một dòng log `adopt: kept user file <đường dẫn>`, không có câu hỏi.
+  - Mong đợi: file người dùng giữ nguyên, có `.dpkg-dist`, có một dòng log `adopt: kept user file <đường dẫn>`, không có câu hỏi. Đường dẫn không có trong bảng cũng có dòng log này.
+  - File dconf (`/etc/dconf/db/local.d/50-caramos-*`) sửa tay rồi nâng gói lên bản mới: biên dịch cả thư mục thì giá trị sửa tay vẫn thắng. Bản của gói nằm trong `/var/lib/caramos/set-aside/`, không nằm cạnh file (22/12/2026).
 - **TC-MS-04** (P0 · CI · GĐ2) Hủy lúc preinst (`QA_FAIL_AT=preinst`).
   - Mong đợi: file cũ vẫn ở đúng chỗ, nội dung không đổi.
 - **TC-MS-05** (P0 · CI · GĐ2) Hủy giữa lúc giải nén.
   - Mong đợi: `postrm abort-install` trả file cũ về chỗ. Chạy `dpkg --configure -a` rồi cài lại thì thành công.
+  - Mất điện sau preinst (giết dpkg, 22/12/2026): file cũ còn ở `.caramos-adopt`; `dpkg --configure -a` không làm nốt được; cài lại thì thành công, không mất gì.
 - **TC-MS-06** (P0 · CI · GĐ2) Hủy lúc postinst.
   - Mong đợi: gói ở trạng thái `half-configured`. `dpkg --configure -a` hoàn tất, không mất file.
 - **TC-MS-07** (P0 · CI · GĐ2) Thư mục `xdg-cinnamon` có sẵn.
@@ -369,16 +371,18 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
   - Mong đợi: cài thành công; hai đường dẫn vẫn là thư mục; các file đó giờ thuộc gói (`dpkg -S`), không có `.dpkg-dist`. Gói không đặt symlink nào ở chỗ mà máy cũ có thư mục thật, và symlink nào gói đặt trong `/etc` cũng không phải conffile (`dpkg-query -W -f '${Conffiles}'`).
 - **TC-MS-08** (P0 · CI · GĐ2) Chuyển hướng file và trigger.
   - Bước: cài gói giả làm chủ một file JS, cài `caramos-settings-cinnamon`, rồi nâng gói giả lên bản mới.
-  - Mong đợi: `dpkg-divert --list` có mục chuyển hướng. Sau khi nâng, trigger áp lại bản vá vào file mới.
+  - Mong đợi: `dpkg-divert --list` có mục chuyển hướng. Sau khi nâng, trigger áp lại bản vá vào file mới, kể cả khi hai gói được nâng trong cùng một lượt dpkg.
+  - Lặp lại trên file đã bị vá sẵn như máy 1.x (22/12/2026): dạng đã biết thì về đúng md5 dpkg ghi rồi mới vá; dạng chưa biết thì để nguyên, có log `patch: waiting for <tên>, <đường dẫn> was edited before`, và được vá ở lần gói giả cập nhật sau. Đường dẫn có chuyển hướng nội bộ do migration tạo: gói nhận lại. Đường dẫn do gói khác hay quản trị máy chuyển hướng: không đụng tới, có log.
 - **TC-MS-09** (P0 · CI · GĐ2) Bản vá không khớp.
   - Bước: nâng gói giả lên bản có nội dung làm bản vá không khớp.
-  - Mong đợi: file đích là file gốc chưa vá, có log `patch: skipped <tên>, using upstream`, dpkg không lỗi.
+  - Mong đợi: file đích là file gốc chưa vá, có log `patch: skipped <tên>, using upstream`, dpkg không lỗi. Bản vá gồm nhiều file thì cùng áp hoặc không áp file nào.
 - **TC-MS-10** (P0 · CI · GĐ2) Gỡ và purge.
-  - Mong đợi: không còn chuyển hướng, file gốc trở về tên gốc, không còn file nào của CaramOS trong các thư mục của gói.
+  - Mong đợi: không còn chuyển hướng, file gốc trở về tên gốc, không còn file nào của CaramOS trong các thư mục của gói. Kết quả như vậy cả khi gỡ một gói mới giải nén, chưa cấu hình. Riêng file của gói khác còn ở dạng vá chưa biết (MS-08) thì trở về đúng dạng đó (22/12/2026).
+  - Giết dpkg ngay trước từng lệnh đổi file, lần lượt hết các lệnh, lúc cài, nâng cấp và gỡ: file ở đường dẫn gốc lúc nào cũng đọc được; làm lại thì sạch; purge thẳng thì không còn chuyển hướng.
 - **TC-MS-11** (P0 · CI · GĐ2) Lớp chặn cuối khi cài nhầm bản.
   - Điều kiện trước: `/etc/linuxmint/info` có `EDITION="MATE"`.
   - Bước: cài thẳng từng gói CaramOS (meta, các gói cấu hình, `caramos-branding`) bằng `dpkg -i`, bỏ qua bước kiểm trước apt.
-  - Mong đợi: preinst của mỗi gói thoát lỗi với thông báo rõ, không gói nào được giải nén, không có chuyển hướng nào. Đường chính, kiểm trước khi gọi apt, được test ở CONV-04 và HO-26.
+  - Mong đợi: preinst của mỗi gói thoát lỗi với thông báo rõ, không gói nào được giải nén, không có chuyển hướng nào. Đường chính, kiểm trước khi gọi apt, được test ở CONV-04 và HO-26. Nâng cấp một gói đã cài thì không bao giờ bị chặn (22/12/2026).
 - **TC-MS-12** (P0 · CI · GĐ2) Tạo sổ migration.
   - Điều kiện trước: không có `migrations.json`, không có `/etc/caramos-release`.
   - Mong đợi: sau khi cài `caramos-settings-common`, cả hai file đều có. Mọi migration trong sổ được đánh dấu "đã có gói thay", và sổ ghi máy được tạo bằng gói (dòng mà bước bàn giao đọc, HO-03). Các hàm caramos-ota đọc sổ (`parse_key_value_file`, `bootstrap_ledger`, `resolve_plan`) chạy trên thư mục gốc giả: không báo lỗi sổ, không còn migration nào phải chạy. Phần `caramos-ota --check` chạy trên VM cài từ ISO của GĐ2 (TC-ISO-08), vì `caramos-ota` đọc đường dẫn tuyệt đối, không chạy được trong thư mục gốc giả.
@@ -392,7 +396,7 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
   - Mong đợi: khi các gói mới đã cài, các file `Xsession.d` 85, 90 và 96 của caramos-ota vẫn chạy y như cũ, không có điều kiện nào dựa vào gói mới. `97caramos-user-steps` của `caramos-settings-common` đứng sau `96caramos-login-actions` theo thứ tự tên file, nên chạy sau. Khóa nào có trong cả `zz_caramos-ota.gschema.override` lẫn `zz_caramos.gschema.override` thì giá trị của `zz_caramos` thắng (`gsettings get` trên schema đã biên dịch). Phần chạy thật trên máy được kiểm ở REG-16, REG-17 và LAB-02.
 - **TC-MS-16** (P0 · CI · GĐ2) Bảng checksum và danh sách mặc định cũ đủ.
   - Bước: chạy lại script sinh bảng trên mọi ISO đã phát hành (1.0.x, 1.3.x, 1.4.0, 1.5.x, 1.6.x), ISO 1.7.0 và mọi migration, so với bảng trong gói.
-  - Mong đợi: với mỗi file `/etc` mà gói nhận, kể cả nguồn Lotus, mọi checksum lịch sử đều có trong bảng. Danh sách "mặc định cũ" có mọi giá trị mà migration đặt, tới bản bàn giao: các migration của 1.6.x và các migration viết trong lúc chờ bàn giao.
+  - Mong đợi: với mỗi file `/etc` mà gói nhận, kể cả nguồn Lotus, mọi checksum lịch sử đều có trong bảng. Danh sách "mặc định cũ" có mọi giá trị mà migration đặt, tới bản bàn giao: các migration của 1.6.x và các migration viết trong lúc chờ bàn giao. Danh sách này không có mặc định của chính Mint (so với ISO Mint 22.3). Migration ghi vào một đường dẫn chưa có trong danh sách theo dõi thì lần chạy báo lỗi, kèm đường dẫn (22/12/2026).
 - **TC-MS-17** (P0 · CI · GĐ2) piuparts.
   - Bước: install/purge trên chroot noble, có `--extra-repo` của Mint, kho Lotus và kho cục bộ chứa caramos-ota vừa dựng với số `~testN` (2.6, 2.7).
   - Mong đợi: qua. Sau purge không còn diversion.
@@ -526,12 +530,12 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
   - Bước: theo dõi tiến trình suốt lúc đăng nhập (`auditctl` hoặc `execsnoop`).
   - Mong đợi: không có lần chạy `dconf update` nào.
 - **TC-RUN-10** (P1 · VM · GĐ2) Tốc độ.
-  - Mong đợi: khi đã cập nhật đủ, bộ chạy xong dưới 200 ms, đo trong log của nó.
+  - Mong đợi: khi đã cập nhật đủ, file `97caramos-user-steps` xong dưới 200 ms và không gọi Python, đo thời gian chạy chính file đó (22/12/2026; lúc này bộ chạy không được gọi, nên không có log để đo). Lần có bước mới thì đo trong log của bộ chạy.
 - **TC-RUN-11** (P0 · VM · GĐ3) Chế độ chuyển máy Mint.
   - Mong đợi: `accounts.json` có các uid của máy Mint với chế độ `converted`. Lần đăng nhập đầu của mỗi tài khoản cũ: bản sao được ghi trước, gồm cả `~/.config/cinnamon/spices/` và `~/.config/xfce4/panel/`; rồi các khóa và kênh xfconf mà CaramOS đặt mặc định bị đặt lại và hai thư mục kia được dời đi, nên tài khoản mang giao diện CaramOS, kể cả app ghim trên panel. Tài liệu và dữ liệu app không đổi (so sha256 của `~/Documents`, `~/.mozilla`). Lần đăng nhập sau không áp lại.
 - **TC-RUN-12** (P1 · VM · GĐ3) Trả lại giao diện Mint.
   - Bước: chạy `caramos-restore-mint-look` bằng tài khoản đó, đăng xuất rồi đăng nhập lại.
-  - Mong đợi: `dconf dump /`, các kênh Xfce và hai thư mục `spices`, `panel` khớp với lúc trước khi chuyển (trừ các khóa Mint tự đổi khi đăng nhập, liệt kê trong danh sách cho phép). Lệnh `caramos-restore-look` của caramos-ota trên Xfce vẫn làm đúng việc cũ của nó.
+  - Mong đợi: các giá trị dconf của riêng tài khoản, các kênh Xfce và hai thư mục `spices`, `panel` khớp với lúc trước khi chuyển (trừ các khóa Mint tự đổi khi đăng nhập, liệt kê trong danh sách cho phép). Lệnh `caramos-restore-look` của caramos-ota trên Xfce vẫn làm đúng việc cũ của nó.
 - **TC-RUN-13** (P0 · VM · GĐ4b) Root không ghi gì vào thư mục nhà.
   - Bước: tạo file mốc thời gian, bàn giao, rồi `find /home -newer <mốc> -user root`.
   - Mong đợi: không có kết quả nào.
@@ -741,7 +745,7 @@ Mọi test HO chạy qua đường OTA tự động trên VM, trừ khi ghi khá
 - **TC-CONV-09** (P1 · VM · GĐ3) Mất mạng giữa chừng.
   - Mong đợi: báo lỗi rõ. Chạy lại khi có mạng thì xong. Không để máy nửa Mint nửa CaramOS mà không chạy được.
 - **TC-CONV-11** (P0 · VM · GĐ3) Bản sao cài đặt Mint.
-  - Mong đợi: mỗi tài khoản có `~/.local/share/caramos/before-caramos/` với `dconf dump /`, các kênh xfconf, bản sao của `~/.config/cinnamon/spices/` và `~/.config/xfce4/panel/`, chủ sở hữu đúng uid. Bản sao được ghi trước khi bất kỳ giá trị CaramOS nào được áp (so thời gian ghi và log). Tài khoản chưa từng đăng nhập không có bản sao, nhận thẳng giao diện CaramOS. Trả lại từ bản sao (RUN-12) khớp.
+  - Mong đợi: mỗi tài khoản có `~/.local/share/caramos/before-caramos/` với các giá trị dconf của riêng tài khoản (không có giá trị của hệ thống), các kênh xfconf, bản sao của `~/.config/cinnamon/spices/` và `~/.config/xfce4/panel/`, chủ sở hữu đúng uid. Bản sao được ghi trước khi bất kỳ giá trị CaramOS nào được áp (so thời gian ghi và log). Tài khoản chưa từng đăng nhập không có bản sao, nhận thẳng giao diện CaramOS. Trả lại từ bản sao (RUN-12) khớp.
 - **TC-CONV-12** (P0 · VM · GĐ3) Không đụng `mint-meta`.
   - Mong đợi: `apt-get -s dist-upgrade` không gỡ `mint-meta-*`. Không gói CaramOS nào `Conflicts` với một gói mà `mint-meta` phụ thuộc (kiểm bằng script đọc `Depends` của `mint-meta`).
 - **TC-CONV-13** (P0 · VM · GĐ3) Cách `caramos-convert` chạy.

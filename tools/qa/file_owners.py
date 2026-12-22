@@ -71,13 +71,17 @@ class ExtractionError(RuntimeError):
 
 
 def _tool(cmd: list[str], run: Callable[..., Any] = subprocess.run) -> str:
-    """Run osirrox or unsquashfs and return its stdout; when it fails, say why with the end of its stderr."""
+    """Run osirrox or unsquashfs and return its stdout; when it fails, say why with the end of its stderr. What
+    unsquashfs warns about while it succeeds goes to this script's stderr; osirrox prints progress there."""
     try:
-        return run(cmd, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="replace").stdout
+        result = run(cmd, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="replace")
     except subprocess.CalledProcessError as error:
         lines = [line.rstrip() for line in (error.stderr or "").splitlines() if line.strip()][-STDERR_LINES:]
         reason = "\n".join(["", *(f"  {line}" for line in lines)]) if lines else " (nothing on stderr)"
         raise ExtractionError(f"{cmd[0]} exited {error.returncode}:{reason}") from error
+    if cmd[0] == "unsquashfs" and result.stderr:
+        sys.stderr.write(result.stderr)
+    return result.stdout
 
 
 def parse_listing(text: str) -> tuple[dict[str, str], dict[str, str]]:

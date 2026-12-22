@@ -278,6 +278,17 @@ class ExtractionFailureTest(unittest.TestCase):
             self.run_main(), (1, "", "file-owners: unsquashfs exited 1:\n  FATAL ERROR: no valid SQUASHFS superblock\n")
         )
 
+    def test_warnings_of_a_good_extraction_are_shown(self) -> None:
+        # unsquashfs can leave something out and still exit 0. osirrox's own ten lines of progress are not shown.
+        self.fake_tool("osirrox", 'echo progress >&2; for last; do :; done; echo image > "${last}"')
+        self.fake_tool("unsquashfs", """case "$*" in
+  *-lls*) echo '-rw-r--r-- root/root 26 2025-12-01 10:00 squashfs-root/etc/issue' ;;
+  *) while [ "$1" != -d ]; do shift; done; mkdir -p "$2/var/lib/dpkg/info"; echo 'write_xattr: skipped' >&2 ;;
+esac""")
+        status, out, err = self.run_main()
+        self.assertEqual((status, err), (0, "write_xattr: skipped\n"))
+        self.assertEqual(out.splitlines()[1:], ["/etc/issue\tf\t-\tno\t-"])
+
     def test_failed_listing_says_why(self) -> None:
         self.fake_tool("unsquashfs", "echo 'FATAL ERROR: corrupt table' >&2; exit 2")
         with mock.patch.dict(os.environ, {"PATH": f"{self.base / 'bin'}:/usr/bin:/bin"}):

@@ -360,9 +360,8 @@ class FakeLaunchpad(http.server.BaseHTTPRequestHandler):
             time.sleep(self.delay)
         status, headers, body = self.answers.get(self.path, (404, {}, b'{"error": "Not Found"}'))
         self.send_response(status)
-        for name, value in headers.items():
+        for name, value in {"Content-Length": str(len(body)), **headers}.items():
             self.send_header(name, value)
-        self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         with contextlib.suppress(ConnectionError):  # the slow-server test's client is gone by now
             self.wfile.write(body)
@@ -442,6 +441,13 @@ class TestPpaExistsTests(unittest.TestCase):
             with self.subTest(body=body):
                 code, stderr = self.check("/odd", (200, {}, body))
                 self.assertEqual(code, 2, stderr)
+
+    def test_an_answer_cut_short_is_no_answer(self) -> None:
+        # The connection closes in the middle of the body (http.client.IncompleteRead, not an OSError). A traceback
+        # would exit 1, which the Makefile reads as "the PPA does not exist yet".
+        code, stderr = self.check(answer=(200, {"Content-Length": "9999"}, b'{"name": "caram'))
+        self.assertEqual(code, 2, stderr)
+        self.assertRegex(stderr, r"^test-ppa-exists: .*IncompleteRead")
 
     def test_no_server_is_no_answer(self) -> None:
         with socket_closed_port() as port:

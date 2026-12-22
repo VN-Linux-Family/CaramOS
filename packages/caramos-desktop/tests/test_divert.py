@@ -71,7 +71,7 @@ def snapshot(root: FakeRoot) -> Snapshot:
             elif path.is_dir():
                 found[f"/{relative}"] = ("folder", 0, "")
             else:
-                found[f"/{relative}"] = ("file", mode, path.read_text(encoding="utf-8"))
+                found[f"/{relative}"] = ("file", mode, path.read_text(encoding="utf-8", errors="surrogateescape"))
     return found
 
 

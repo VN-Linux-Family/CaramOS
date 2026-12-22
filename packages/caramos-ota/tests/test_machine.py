@@ -1,6 +1,7 @@
 """What tells two computers cloned from one disk apart (caramos_ota.machine): the permanent address of a network card.
 The same card answers after a dock or a USB adapter is plugged in, after the interfaces are renamed and with a random
-Wi-Fi address. A made-up /sys in a temporary folder and made-up addresses: no test reads this computer's cards."""
+Wi-Fi address, also when the computer's only card is a USB one soldered inside. A made-up /sys in a temporary folder
+and made-up addresses: no test reads this computer's cards."""
 
 from __future__ import annotations
 
@@ -22,8 +23,13 @@ RANDOM = "02:00:00:00:00:01"     # what NetworkManager may give a Wi-Fi card ins
 PCI = "devices/pci0000:00"
 BUILT_IN = f"{PCI}/0000:00:1c.0/0000:02:00.0"
 BUILT_IN_TWO = f"{PCI}/0000:00:1f.6"
-USB = f"{PCI}/0000:00:14.0/usb1/1-2/1-2:1.0"
-USB_TWO = f"{PCI}/0000:00:14.0/usb2/2-1/2-1:1.0"
+USB_PORT = f"{PCI}/0000:00:14.0/usb1"    # the computer's own ports: the kernel says "unknown" of them
+USB_CARD = f"{USB_PORT}/1-2"             # what the kernel says of a USB card is here, not at its interface 1-2:1.0
+USB = f"{USB_CARD}/1-2:1.0"
+USB_TWO = f"{USB_PORT}/1-3/1-3:1.0"
+USB_HUB = f"{USB_PORT}/1-4"
+USB_IN_HUB_CARD = f"{USB_HUB}/1-4.1"
+USB_IN_HUB = f"{USB_IN_HUB_CARD}/1-4.1:1.0"
 DOCK_PORT = f"{PCI}/0000:00:07.0/0000:05:00.0"
 DOCK = f"{DOCK_PORT}/0000:06:01.0/0000:3a:00.0"
 
@@ -97,6 +103,41 @@ class PermanentMacTests(Computer):
         self.assertEqual(WIFI, self.mac())
         self.card("enx5254004a0010", LOWER, USB_TWO)
         self.assertEqual(LOWER, self.mac(), "two of them: the lowest, too")
+
+    def test_a_usb_card_soldered_inside_comes_before_an_adapter(self) -> None:
+        """Some laptops have their Wi-Fi card on USB, inside: the kernel says "fixed" of it. "removable" is an adapter,
+        and "unknown" (or no word) may be one."""
+
+        self.removable(USB_PORT, "unknown")
+        self.card("wlx5254004a0050", WIFI, USB)
+        self.card("enx5254004a0010", LOWER, USB_TWO)
+        for value, expected in (("fixed", WIFI), ("removable", LOWER), ("unknown", LOWER)):
+            with self.subTest(value=value):
+                self.removable(USB_CARD, value)
+                self.assertEqual(expected, self.mac())
+        self.removable(USB_CARD, "fixed")
+        self.removable(f"{USB_PORT}/1-3", "fixed")
+        self.assertEqual(LOWER, self.mac(), "both inside: the lowest")
+
+    def test_the_card_of_a_usb_dock_is_not_inside(self) -> None:
+        """A dock's hub says "fixed" of the card in it, which cannot be taken out of the dock; the dock can go."""
+
+        self.removable(USB_CARD, "fixed")
+        self.card("wlx5254004a0050", WIFI, USB)
+        self.removable(USB_IN_HUB_CARD, "fixed")
+        self.card("enx5254004a0010", LOWER, USB_IN_HUB)
+        for value, expected in (("removable", WIFI), ("unknown", WIFI), ("fixed", LOWER)):    # fixed: a hub inside
+            with self.subTest(hub=value):
+                self.removable(USB_HUB, value)
+                self.assertEqual(expected, self.mac())
+
+    def test_a_card_on_pci_comes_before_any_usb_card(self) -> None:
+        """Firmware can call an outside port "fixed": an adapter there never takes the place of the built-in card."""
+
+        self.card("eno1", WIFI)
+        self.removable(USB_CARD, "fixed")
+        self.card("wlx5254004a0010", LOWER, USB)
+        self.assertEqual(WIFI, self.mac())
 
     def test_two_cards_give_the_lowest(self) -> None:
         self.card("eno1", WIFI)

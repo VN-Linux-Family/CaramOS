@@ -58,9 +58,10 @@ SETTING = "STATS"
 SETTINGS_TEXT = """\
 # CaramOS counts the computers in use each day: the daily check sends a number that changes every day (made from this
 # computer's id and the address of a network card; neither can be read back from it), the CaramOS version, the
-# edition, whether the computer is in a Computer Lab or in CaramOS Business with a group number that also changes
-# every day, and in one word why a newer version is not installed yet: rollout, rollout-unreachable, not-published,
-# not-downloaded, ppa-disabled, held, disk, battery, metered, in-use, no-network, failed and the like. Nothing else.
+# edition, whether the computer is in a Computer Lab or in CaramOS Business, its role there and a group number that
+# also changes every day, and in one word why a newer version is not installed yet: rollout, rollout-unreachable,
+# not-published, not-downloaded, ppa-disabled, held, disk, battery, metered, in-use, no-network, failed and the like.
+# Nothing else.
 # no: this count is not sent. Change it with: sudo caramos-ota --stats on|off
 {key}={value}
 """
@@ -280,7 +281,8 @@ def waiting(version: str, path: Path | None = None) -> str | None:
 
 def body(machine: str, day: str, version: str, edition: str,
          where: tuple[str, str | None, str | None] | None = None, wait: str | None = None) -> bytes:
-    """The report; without where (it could not be read), the site counts the computer with an unknown setting."""
+    """The report; without where (it could not be read), the site counts the computer with an unknown setting. Every
+    field has its words in SETTINGS_TEXT."""
 
     data = {"id": daily_id(machine, day), "version": version, "edition": edition}
     if wait:

@@ -6,7 +6,9 @@ and never this computer's network cards: a made-up address."""
 
 from __future__ import annotations
 
+import ast
 import hashlib
+import inspect
 import json
 import os
 import tempfile
@@ -239,6 +241,37 @@ class SettingsFileTests(Folder):
         self.settings.parent.mkdir(parents=True, exist_ok=True)
         self.settings.write_text(written, encoding="utf-8")
         return written
+
+    # Every field of the report and the words that name it: a field without words makes "Nothing else" untrue.
+    FIELD_WORDS = {
+        "id": "a number that changes every day",
+        "version": "the CaramOS version",
+        "edition": "the edition",
+        "setting": "whether the computer is in a Computer Lab or in CaramOS Business",
+        "role": "its role there",
+        "org": "a group number that also changes every day",
+        "wait": "why a newer version is not installed yet"}
+
+    def test_the_settings_text_names_every_field(self) -> None:
+        """The fields are read from the code of stats.body, so that one sent only at times counts too, and from the
+        fullest report there is, in case body fills one in another way."""
+
+        in_code = set()
+        for node in ast.walk(ast.parse(inspect.getsource(stats.body))):
+            keys = node.keys if isinstance(node, ast.Dict) else [node.slice] if isinstance(node, ast.Subscript) and \
+                isinstance(node.ctx, ast.Store) else []
+            in_code.update(ast.literal_eval(key) for key in keys)
+        report = json.loads(stats.body(MACHINE, "2026-12-22", "1.7.0", "cinnamon", ("school", "student", "123456"),
+                                       "rollout"))
+        words = " ".join(line.removeprefix("# ") for line in stats.SETTINGS_TEXT.splitlines())
+        self.assertIn(" Nothing else.", words)
+        for fields in (in_code, set(report)):
+            self.assertEqual(set(self.FIELD_WORDS), fields,
+                             "name a new field in stats.SETTINGS_TEXT (the text it replaces joins OLD_SETTINGS_TEXTS), "
+                             "in the docstring of stats.py and in `caramos-ota --help`, then add it here")
+        for field, name in self.FIELD_WORDS.items():
+            with self.subTest(field=field):
+                self.assertIn(name, words)
 
     def test_the_settings_text_names_every_new_code(self) -> None:
         listed = stats.SETTINGS_TEXT.replace("\n#", "").split("not installed yet: ")[1].split(" and the like")[0]

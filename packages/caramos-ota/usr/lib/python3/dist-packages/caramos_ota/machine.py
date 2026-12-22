@@ -4,9 +4,9 @@ A school lab is often installed from one disk image, so all its computers have t
 the maker gave a network card differs. The daily count (stats.py) and the rollout's bucket hash both together. The
 address itself is never sent, logged or saved.
 
-Which card: one inside the computer before one in a dock or on USB, then the lowest address, so that the answer stays
-the same when a dock or an adapter comes and goes. Interface names do not decide: wlp2s0 can become wlp3s0 when a card
-is added. Nor does /sys/class/net/*/address, the address in use, which NetworkManager may have made up for a Wi-Fi
+Which card: one inside the computer before one in a dock or a USB adapter, then the lowest address, so that the answer
+stays the same when a dock or an adapter comes and goes. Interface names do not decide: wlp2s0 can become wlp3s0 when a
+card is added. Nor does /sys/class/net/*/address, the address in use, which NetworkManager may have made up for a Wi-Fi
 network: the kernel is asked for the permanent one, as `ethtool -P` does.
 
 stats.py imports this module where it uses it, not at the top: caramos_ota.cli loads stats.py at start, and an error
@@ -31,6 +31,10 @@ ETHTOOL_GPERMADDR = 0x20     # linux/ethtool.h: the one ethtool question used he
 MAX_ADDR_LEN = 32            # linux/netdevice.h: the longest address a card can have
 ADDRESS = re.compile(r"[0-9a-f]{2}(:[0-9a-f]{2}){5}")
 NO_ADDRESS = ("00:00:00:00:00:00", "ff:ff:ff:ff:ff:ff")   # the card has no permanent address
+USB_DEVICE = re.compile(r"[0-9]+-[0-9]+(\.[0-9]+)*")       # 1-2, or 1-2.1 behind a hub; not usb1, nor 1-2:1.0
+
+# Where a card is, the first choice first.
+INSIDE, INSIDE_ON_USB, OUTSIDE = range(3)
 
 
 def ethtool_address(name: str) -> str:
@@ -50,19 +54,28 @@ def ethtool_address(name: str) -> str:
     return answer[8:8 + length].tobytes().hex(":")
 
 
-def _external(device: Path) -> bool:
-    """Whether a card (its device in /sys/devices) sits on USB, or in something the kernel calls removable: the card of
-    a Thunderbolt dock is on PCI, like one inside the computer."""
+def _removable(device: Path) -> str:
+    """What the kernel says of a USB or PCI device: "removable", "fixed" or "unknown"; "" when it says nothing."""
 
-    if "/usb" in str(device):
-        return True
-    for folder in (device, *device.parents):
-        try:
-            if (folder / "removable").read_text(encoding="ascii").strip() == "removable":
-                return True
-        except (OSError, UnicodeDecodeError):
-            continue
-    return False
+    try:
+        return (device / "removable").read_text(encoding="ascii").strip()
+    except (OSError, UnicodeDecodeError):
+        return ""
+
+
+def _where(device: Path) -> int:
+    """Where a card is (its device in /sys/devices). Outside when it, or anything it is plugged into, is removable: the
+    card of a Thunderbolt dock is on PCI, like one inside. A USB card is inside only when the kernel calls every USB
+    device from the card up to the computer's own port fixed: it also says so of the card in a USB dock, but not of the
+    dock. The kernel has this from the firmware, which can be wrong about a port, so a card on PCI comes first."""
+
+    chain = [(folder.name, _removable(folder)) for folder in (device, *device.parents)]
+    if any(said == "removable" for _, said in chain):
+        return OUTSIDE
+    if "/usb" not in str(device):
+        return INSIDE
+    on_usb = {said for name, said in chain if USB_DEVICE.fullmatch(name)}
+    return INSIDE_ON_USB if on_usb == {"fixed"} else OUTSIDE
 
 
 def permanent_mac(net: Path = NET, read: Callable[[str], str] = ethtool_address) -> str:
@@ -82,5 +95,5 @@ def permanent_mac(net: Path = NET, read: Callable[[str], str] = ethtool_address)
         except (OSError, UnicodeDecodeError):    # unplugged meanwhile
             continue
         if ADDRESS.fullmatch(address) and address not in NO_ADDRESS:
-            cards.append((_external(device), address))
+            cards.append((_where(device), address))
     return min(cards)[1] if cards else ""

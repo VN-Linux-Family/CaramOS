@@ -1,5 +1,5 @@
 {"schema": 1,
- "seeds_sha256": "0aa3dc36c4e41355d5eed83977456726a796385be67b2a07ca14bb8a8cad4304",
+ "seeds_sha256": "df660ab5fba568153031b156633767b3de3acda6641676fe3cbf1d239b0e88ec",
  "seeds": [
   {"release": "1.5.4", "edition": "cinnamon", "iso_bytes": 2991894528, "source": "local"},
   {"release": "1.5.4", "edition": "xfce", "iso_bytes": 2874454016, "source": "local"},

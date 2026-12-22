@@ -247,7 +247,9 @@ run, before users' machines lose it (CIN-01, TC-CIN-01). It needs the network.
   --reject-file=- --output=<tmp>` on a temporary copy, only exit status 0 counting, the series chosen by the owner's
   version (its own major.minor, then the older series, newest first; newer series are never tried), and the files of
   one name together or not at all. The diffs to older forms, `<file name>.1x-<id>.patch`, are not checked here.
-  A patch on a file of another package (the Xfce plugins, Ubuntu's packages) gets a line `not checked here: <name>`.
+  Whose file a patch changes is what the `.patches` line in `packages/caramos-desktop/debian/<binary>.d/` says; a patch
+  that no line names is an error. One on a file of another package (the Xfce plugins, Ubuntu's packages) gets a line
+  `not checked here: <name>`.
 - **caramos-ota's functions** (`FUNCTIONS`), for the eight files that `cinnamon_patches.restore()` still changes on
   1.x machines after a Cinnamon update: each must still apply to Mint's new file, and give the same bytes as the
   patch. The two `mintreport` files have no function: the one-time migration `v1_0_4` made those changes. `FUNCTIONS`

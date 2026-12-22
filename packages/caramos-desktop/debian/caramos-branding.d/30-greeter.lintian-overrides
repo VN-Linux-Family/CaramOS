@@ -1,0 +1,3 @@
+# getent asks the running system, never the one in $DPKG_ROOT. The question is about lightdm's own local account, which
+# its postinst makes with adduser.
+maintainer-script-should-not-parse-etc-passwd-or-group *grep*lightdm*DPKG_ROOT* [postrm:*]

@@ -15,7 +15,14 @@ from unittest import mock
 
 import harness
 from fakepkg import composed_deb, failpoints, make_deb
-from harness import NEEDRESTART_HOOK, FakeRoot, dpkg_hook_commands, hook_processes, written_paths
+from harness import (
+    NEEDRESTART_HOOK,
+    FakeRoot,
+    dpkg_hook_commands,
+    hook_processes,
+    without_mkdir_above,
+    written_paths,
+)
 
 # caramos-ota's test of caramos-package-helper runs it under strace with a copy of this harness's write list and parser
 # (the Launchpad-like build of caramos-ota sees only packages/caramos-ota).
@@ -945,6 +952,21 @@ class WrittenPathsTests(unittest.TestCase):
             written_paths(trace),
             ["/h/cwd/a", "/h/dir/b", '/h/we\\76ird \\"d/c', "/h/e", "/r/f", "/h/links/g"],
         )
+
+    def test_mkdir_above_the_root_makes_nothing(self) -> None:
+        # Such a folder exists. Anything else done to it counts, and so does a mkdir next to the root.
+        trace = """\
+12 mkdirat(AT_FDCWD</x>, "/", 0755) = -1 EEXIST (File exists)
+12 mkdirat(AT_FDCWD</x>, "/tmp", 0755) = -1 EEXIST (File exists)
+12 mkdir("/tmp", 0755 <unfinished ...>
+12 <... mkdir resumed>) = -1 EEXIST (File exists)
+12 mkdirat(AT_FDCWD</x>, "/tmp/r/var", 0755) = 0
+12 mkdirat(AT_FDCWD</x>, "/tmp/other", 0755) = -1 EEXIST (File exists)
+12 chmod("/tmp", 0755) = -1 EPERM (Operation not permitted)
+"""
+        self.assertEqual(written_paths(trace)[:3], ["/", "/tmp", "/tmp"])
+        kept = without_mkdir_above(trace, Path("/tmp/r"))
+        self.assertEqual(written_paths(kept), ["/tmp/r/var", "/tmp/other", "/tmp"])
 
     def test_cwd_is_followed_per_pid(self) -> None:
         trace = "\n".join(

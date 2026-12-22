@@ -303,6 +303,20 @@ def written_paths(trace: str, ignored: frozenset[str] = frozenset(), cwd: str = 
     return paths
 
 
+def without_mkdir_above(trace: str, root: Path) -> str:
+    """The trace without each mkdir of a folder that `root` lies in: that folder exists, so the call makes nothing.
+    systemd-tmpfiles --root tries every folder from / on down to the one it needs."""
+    above = {str(path) for path in root.parents}
+
+    def makes_nothing(line: str) -> bool:
+        entry = parse_line(line)
+        if entry is None or entry[1] not in ("mkdir", "mkdirat") or entry[3]:
+            return False
+        return above.issuperset(call_paths(entry[2], str(root)))
+
+    return "".join(line for line in trace.splitlines(keepends=True) if not makes_nothing(line))
+
+
 def ptrace_blocked() -> str | None:
     """Why strace cannot run here, or None when it can."""
     if shutil.which("strace", path=PATH) is None:
@@ -831,7 +845,7 @@ class FakeRoot:
             result = self._run(command + self.argv(*args), env)
             self.trace = log.read_text(encoding="utf-8", errors="replace")
         hooks = hook_processes(self.trace, dpkg_hook_commands(self.home))
-        self.writes = written_paths(self.trace, hooks, cwd=str(self.base))
+        self.writes = written_paths(without_mkdir_above(self.trace, self.base), hooks, cwd=str(self.base))
         call = " ".join(args)
         if not self.writes:
             raise AssertionError(

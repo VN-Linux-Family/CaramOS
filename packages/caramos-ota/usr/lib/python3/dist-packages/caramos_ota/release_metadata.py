@@ -21,6 +21,8 @@ RELEASE_HISTORY: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], .
             "và Unity. Mở CaramOS Looks trong menu Start để chọn, rồi chỉnh thêm thanh tác vụ, biểu tượng, hình nền.",
             "Máy của bạn giữ nguyên giao diện đang dùng. Lần đăng nhập sau có một lời mời dùng thử, không thích thì "
             "bỏ qua.",
+            "Giao diện CaramOS mới có menu Start ghim sẵn các ứng dụng hay dùng, phần còn lại xếp theo nhóm. Chuột phải "
+            "vào ứng dụng để ghim hoặc bỏ ghim.",
             "CaramOS Looks đang là bản beta. Thấy lỗi hay chỗ chưa ưng, bấm dấu hỏi ở góc phải thanh tác vụ rồi chọn "
             "Góp ý.",
             "Control Center: danh sách Wi-Fi và Bluetooth mở mượt hơn.",
@@ -35,6 +37,8 @@ RELEASE_HISTORY: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], .
             "macOS, Hyprland and Unity styles. Open it from the Start menu, pick one, then adjust the taskbar, icons "
             "or wallpaper.",
             "Your computer keeps the look it has. The next login offers the new one once; skip it if you like.",
+            "The new CaramOS look's Start menu has everyday apps pinned at the top and the rest in groups. Right-click an "
+            "app to pin or unpin it.",
             "CaramOS Looks is in beta. If something is broken or feels wrong, click the question mark at the right end "
             "of the taskbar, then Send feedback.",
             "Control Center: the Wi-Fi and Bluetooth lists open smoothly.",

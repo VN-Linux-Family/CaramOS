@@ -2246,7 +2246,7 @@ XFCE_NO_STYLES = ()
 # An option or a choice marked "xfce": "<feature>" instead of false comes to Xfce with that feature (xfce_off), one of:
 XFCE_FEATURES = ("clock-1", "appname-1", "launcher-1", "cc-tiles", "launcher-2", "status-2", "today-2",
                  "launchpad-1", "launcher-3", "appname-2", "start-hidden-1", "launcher-4",
-                 "launcher-5", "start-spin-1", "feedback-1", "hot-corner-1")
+                 "launcher-5", "launcher-6", "start-spin-1", "feedback-1", "hot-corner-1")
 
 
 def plugin_features():
@@ -2626,6 +2626,25 @@ LN_DEFAULTS = {"view": "grid", "columns": 5, "icon-size": None, "place": "corner
                "show-recent": True, "groups": "folders", "opacity": 100}
 
 
+# "Ghim ứng dụng hay dùng": the apps under "Đã ghim" at the top of the launcher, above the groups' folders (owner, 22/12:
+# the square groups stay, "một số app tiêu biểu thì mình pin lên"); two rows of them there, all of them as the first
+# group of "Cột nhóm bên trái". As WIN11_PINS: after a bar the app Xfce has instead; the ones not on the computer are
+# left out.
+LAUNCHER_PINS = (
+    "nemo.desktop|thunar.desktop", "firefox.desktop|google-chrome.desktop|com.google.Chrome.desktop",
+    "caramos-app-center.desktop", "cinnamon-settings.desktop|xfce-settings-manager.desktop",
+    "onlyoffice-desktopeditors.desktop|org.onlyoffice.desktopeditors.desktop|libreoffice-startcenter.desktop",
+    "xreader.desktop|org.gnome.Evince.desktop", "org.gnome.Calculator.desktop|galculator.desktop",
+    "org.gnome.Calendar.desktop",
+    "xviewer.desktop|org.xfce.ristretto.desktop",
+    "org.gnome.Screenshot.desktop|org.xfce.screenshooter.desktop|xfce4-screenshooter.desktop",
+    "caramos-customize.desktop", "caramos-driver-check.desktop", "caramos-update-center.desktop",
+    "org.x.editor.desktop|org.xfce.mousepad.desktop",
+    "io.github.celluloid_player.Celluloid.desktop|celluloid.desktop|parole.desktop",
+    "caramos-help.desktop",
+)
+
+
 def start_label(sel):
     """The words of "Chữ trên nút" on the Start button (start-button option label), in the language of the desktop;
     None for none."""
@@ -2645,18 +2664,22 @@ def launcher_options(sel):
     if sm["use"] != "launcher":
         return {}
     view = "list" if sm.get("view") == "list" else "grid"
+    pinned = bool(sm.get("pinned")) and not sm.get("flat")
     icon = sm.get("icon_size", "system")
     icon = None if icon in ("system", "auto") else 0 if icon == "none" else LN_ICON[view][icon] if icon in \
         LN_ICON[view] else int(icon)
     out = {"view": view, "columns": max(LN_COLUMNS[0], min(LN_COLUMNS[1], int(sm.get("columns", 5)))),
            "icon-size": icon, "place": sm.get("place", "corner"),
            "size": "normal" if sm.get("size", "system") == "system" else sm["size"],
-           "show-recent": sm.get("recent", "system") != "hide",
+           # With the pinned apps over the folders "Mở gần đây" shows only when picked: they take its place.
+           "show-recent": sm.get("recent", "system") != "hide" and not (
+               pinned and sm.get("recent", "system") == "system" and sm.get("groups", "folders") == "folders"),
            "groups": "flat" if sm.get("flat") else sm.get("groups", "folders"),
            "opacity": 100 - int(sm.get("transparency", 0))}
     # A list: its columns always, as many as picked (1 unless picked, module.json's default_by): launcher-1's plugin
     # takes 5 when none is written, as a grid has.
-    return {k: v for k, v in out.items() if v != LN_DEFAULTS[k] or (k == "columns" and out["view"] == "list")}
+    pins = {"pins": ",".join(LAUNCHER_PINS)} if pinned else {}
+    return pins | {k: v for k, v in out.items() if v != LN_DEFAULTS[k] or (k == "columns" and out["view"] == "list")}
 
 
 def launcher2_options(mods, sel, variant):

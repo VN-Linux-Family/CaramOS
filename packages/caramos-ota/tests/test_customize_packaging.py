@@ -93,7 +93,7 @@ class CustomizePackagingTests(unittest.TestCase):
         wanted = download.wanted_by_part(mods, engine.resolve(mods, preset["modules"], preset["variant"]))
         keys = sorted({k for ks in wanted.values() for k in ks})
         # Since caramos-looks #341 (21/12) the CaramOS look uses the Windows look's cursors.
-        self.assertEqual(["icons/caramos-fluent-cursors", "themes/caramos-dark", "themes/caramos-light"], keys)
+        self.assertEqual(["icons/caramos-windows-cursors", "themes/caramos-dark", "themes/caramos-light"], keys)
         install = (ROOT / "debian/install").read_text(encoding="utf-8")
         parts = {"themes": ("index.theme", "gtk-3.0/gtk.css", "gtk-4.0/gtk.css", "cinnamon/cinnamon.css",
                             "xfwm4/themerc", "metacity-1/metacity-theme-2.xml", "CREDITS"),

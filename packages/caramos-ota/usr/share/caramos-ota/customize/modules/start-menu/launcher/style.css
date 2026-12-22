@@ -65,6 +65,16 @@ StEntry.caramos-ln-search StLabel.hint-text { color: @SUBTEXT@; }
 .caramos-ln-tile-box StIcon { margin-bottom: 8px; }
 .caramos-ln-label { font-size: 9.5pt; color: @TEXT@; }
 .caramos-ln-empty { padding: 32px 0; color: @SUBTEXT@; }
+/* A right click on an app: "Bỏ ghim" or "Ghim lên đầu menu". */
+.caramos-ln-menu {
+  padding: 10px 16px;
+  border: 1px solid @LINE@;
+  border-radius: 12px;
+  background-color: @LNSEARCH@;
+  color: @TEXT@;
+  font-size: 10pt;
+}
+.caramos-ln-menu:hover { background-color: @SEL@; }
 /* Folders: the classic menu's groups (CaramOS first), four icons on a 48 px round plate; opened in the launcher
    under its name and a back button (Esc goes back too). */
 .caramos-ln-folder {
@@ -98,7 +108,7 @@ StEntry.caramos-ln-search StLabel.hint-text { color: @SUBTEXT@; }
 /*@end@*/
 /*@if groups == 'sidebar' and not flat@*/
 /* "Cột nhóm bên trái": the groups in a column, the chosen one marked as a chosen tile. */
-.caramos-ln-side-scroll { padding: 0 0 12px 12px; }
+.caramos-ln-side-scroll { padding: 12px 0 12px 12px; }
 .caramos-ln-sidebar { spacing: 2px; }
 .caramos-ln-group {
   height: 36px;

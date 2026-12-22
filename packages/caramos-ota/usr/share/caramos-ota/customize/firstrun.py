@@ -30,13 +30,14 @@ OPEN_MARK = engine.OPEN_MARK  # $XDG_RUNTIME_DIR/caramos-look-first-run
 # FAMILY-light.jpg and FAMILY-dark.jpg (tools/build.py), in xfce/ as the Xfce edition shows them.
 PREVIEWS = HERE / "previews" / ("xfce" if engine.desktop() == "xfce" else "")
 # The looks of the chooser (design 7.5): the family of their presets, name, line. caramos is CaramOS's look since
-# 1.6.0; caramos-classic (engine.CLASSIC) the one before, the desktop's own settings. Hyprland since 21/12 (owner).
+# 1.6.0; caramos-classic (engine.CLASSIC) the one before, the desktop's own settings. Hyprland since 21/12, the
+# classic one last since 22/12 (owner).
 LOOKS = (
     ("caramos", "CaramOS", tr("Thanh tác vụ nổi, có lịch âm")),
-    ("caramos-classic", tr("CaramOS cổ điển"), tr("Giao diện CaramOS trước đây")),
     ("win", "Windows", tr("Giống Windows 11, Start ở giữa")),
     ("mac", "macOS", tr("Giống macOS, Dock ở dưới")),
     ("hypr", "Hyprland", tr("Tối giản, các thanh nổi tách rời")),
+    ("caramos-classic", tr("CaramOS cổ điển"), tr("Giao diện CaramOS trước đây")),
 )
 COLUMNS = 3  # owner 21/12: a grid, not one long row
 CLASSIC = engine.CLASSIC
@@ -78,18 +79,23 @@ def screens():
 
 def first_pick():
     """(the look on screen, the card picked, the half picked or None for the one on screen) when the chooser opens. A
-    new account (no active.json) has the desktop's own settings on screen and gets the new CaramOS look in dark, put on
-    the screen at once: it is CaramOS's look since 1.6.0. An account on the old look (a restore record) keeps CaramOS
-    cổ điển; one on a look of this chooser keeps it, in the half on screen."""
+    look of this chooser on screen stays picked, in its half. Else CaramOS's look since 1.6.0 is picked, in dark (owner,
+    22/12: "mặc định sẽ là cái mới nhất"): a new account (no active.json) gets it at once, one that had CaramOS cổ điển
+    before only with Xong (offered)."""
     try:
         a = engine.classic(json.loads(engine.ACTIVE.read_text(encoding="utf-8")))
-    except FileNotFoundError:  # an account from before 1.6.0 invited by an update keeps its look until it picks one
-        return (CLASSIC, CLASSIC, None) if engine.invited() else (CLASSIC, "caramos", "dark")
     except (OSError, ValueError):
-        return CLASSIC, CLASSIC, None
+        a = None
     fam = engine.family(a) if isinstance(a, dict) else CLASSIC
-    fam = fam if any(fam == f for f, _n, _l in LOOKS) else CLASSIC
-    return fam, fam, None
+    if fam != CLASSIC and any(fam == f for f, _n, _l in LOOKS):
+        return fam, fam, None
+    return CLASSIC, "caramos", "dark"
+
+
+def offered():
+    """Whether the picked look waits for Xong: the account had the old look before (invited by an update, or a record
+    of its own). A new account's is put on the screen as the chooser opens."""
+    return engine.invited() or engine.ACTIVE.exists()
 
 
 def on_screen_half(dark_mode):
@@ -127,6 +133,7 @@ class ChooserPage(Gtk.Box):
         half = on_screen_half(is_dark())
         self.on_screen = (on, half)
         self.want = (pick, picked_half or half)
+        self.offer = self.want[0] != on and offered()  # picked, and not on the screen before Xong
         self.view = "dark"  # owner 21/12: the chooser always opens on Tối and its pictures; the screen waits for a pick
         self.busy = False
         self.closing = False
@@ -137,10 +144,10 @@ class ChooserPage(Gtk.Box):
         invite = engine.invited()  # an update's invitation to the new look: the look on screen stays until a pick
         self.append(Gtk.Label(label=tr("CaramOS có giao diện mới") if invite else tr("Chọn giao diện quen thuộc"),
                               css_classes=["title-1"], margin_top=6))
-        self.append(Gtk.Label(label=tr("Bấm vào CaramOS để dùng thử giao diện mới, hoặc giữ giao diện đang dùng. Bạn có "
-                                       "thể tùy chỉnh lại sau trong CaramOS Looks (bản beta).") if invite else
+        self.append(Gtk.Label(label=tr("Bấm Xong để dùng giao diện mới, hoặc Để sau để giữ giao diện đang dùng. Bạn có thể "
+                                       "tùy chỉnh lại sau trong CaramOS Looks (beta).") if self.offer else
                               tr("Bấm vào một giao diện để dùng ngay. Bạn có thể tùy chỉnh lại sau trong CaramOS Looks "
-                                 "(bản beta)."),
+                                 "(beta)."),
                               css_classes=["dim-label"], wrap=True, justify=Gtk.Justification.CENTER))
         # A grid of COLUMNS: full rows, the last one in the middle.
         grid = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, halign=Gtk.Align.CENTER, margin_top=12)
@@ -198,8 +205,14 @@ class ChooserPage(Gtk.Box):
 
     def start(self):
         """Once on the screen: a new account's picked CaramOS look goes on the desktop."""
-        if not self.untouched:
+        if not self.untouched and not self.offer:
             GLib.idle_add(self._first)
+
+    def accept(self):
+        """Xong with the look only offered: it goes on the desktop now (finish waits for it)."""
+        if self.offer:
+            self.offer = False
+            self._run()
 
     def _first(self):
         if not self.busy and not self.closing:
@@ -219,11 +232,16 @@ class ChooserPage(Gtk.Box):
 
     def _on_half(self, button):
         self.view = "light" if button.get_active() else "dark"
+        if self.offer:  # still only offered: its pictures, and the half Xong puts on
+            self.want = (self.want[0], self.view)
+            self._show()
+            return
         self._choose(half=self.view)
 
     def _choose(self, family=None, half=None):
         if self.closing:
             return
+        self.offer = False
         self.want = (family or self.want[0], half or self.want[1])
         self._show()
         if not self.busy:
@@ -363,7 +381,7 @@ class Chooser(Adw.ApplicationWindow):
         self.later = Gtk.Button(label=tr("Để sau"))
         self.later.connect("clicked", lambda _b: self.close())
         self.done = Gtk.Button(label=tr("Xong"), css_classes=["suggested-action"], width_request=96)
-        self.done.connect("clicked", lambda _b: self.close())
+        self.done.connect("clicked", self._on_done)
         bottom.append(self.later)
         bottom.append(self.done)
         self.page = ChooserPage(on_change=self._changed, pic_size=(pic_width, pic_height))
@@ -379,9 +397,13 @@ class Chooser(Adw.ApplicationWindow):
         page = getattr(self, "page", None)
         if page is None:
             return
-        self.later.set_visible(page.untouched)
+        self.later.set_visible(page.untouched or page.offer)
         for widget in (self.later, self.done):
             widget.set_sensitive(not page.closing)
+
+    def _on_done(self, _button):
+        self.page.accept()
+        self.close()
 
     def _on_close(self, _win):
         """Xong, Để sau and the window's close button: the chooser is done. Still changing: finish that first, with

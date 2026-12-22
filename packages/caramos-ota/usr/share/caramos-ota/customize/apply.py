@@ -2835,6 +2835,8 @@ def apply(look):
     gset(i, "gtk-theme", theme)
     user_gtk4(None if look.get("keep-theme") else look.get("app-buttons"))  # the one picked by hand: its own
     gset(i, "icon-theme", look["icons"])
+    import download  # not at login, where only what is on the disk is read
+    download.reach_cursor(look["cursor"])
     gset(i, "cursor-theme", look["cursor"])
     if look.get("cursor-size"):
         gset(i, "cursor-size", look["cursor-size"])

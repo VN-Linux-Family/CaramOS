@@ -27,4 +27,15 @@ function recentRow(used, fill, count, idOf) {
     return out;
 }
 
-module.exports = {everyday, recentRow, FILES, APP_CENTER, BROWSER, SETTINGS};
+// "Đã ghim", edited by a right click on an app (Bỏ ghim, Ghim lên đầu menu): ~/.config/caramos/menu-pins, an app's id
+// on each line, read by caramos-launcher on Xfce too (ln_pins_read). None: the look's own list (engine.LAUNCHER_PINS).
+function parsePins(text) {
+    return [...new Set(String(text).split('\n').map(line => line.trim()).filter(id => /^[\w.@+-]+\.desktop$/.test(id)))];
+}
+
+// The list with the app put at its end, or taken out when it is there.
+function togglePin(ids, id) {
+    return ids.includes(id) ? ids.filter(other => other !== id) : [...ids, id];
+}
+
+module.exports = {everyday, recentRow, parsePins, togglePin, FILES, APP_CENTER, BROWSER, SETTINGS};

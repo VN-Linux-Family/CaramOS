@@ -28,7 +28,7 @@
       "use": "fluent"
     },
     "cursor": {
-      "use": "fluent"
+      "use": "win11"
     },
     "taskbar": {
       "use": "blocks",

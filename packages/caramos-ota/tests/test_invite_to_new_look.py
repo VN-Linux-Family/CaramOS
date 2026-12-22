@@ -105,8 +105,9 @@ class InviteTests(unittest.TestCase):
         self.assertIn('INVITE = "invite"', engine)
         self.assertEqual("invite\n", migration.INVITE)
         firstrun = (APP / "firstrun.py").read_text(encoding="utf-8")
-        self.assertIn("return (CLASSIC, CLASSIC, None) if engine.invited() else (CLASSIC, \"caramos\", \"dark\")",
-                      firstrun)
+        # The new look is picked on the page, and goes on the screen only with Xong (owner, 22/12).
+        self.assertIn('return CLASSIC, "caramos", "dark"', firstrun)
+        self.assertIn("return engine.invited() or engine.ACTIVE.exists()", firstrun)
         self.assertEqual(Path("/usr/share/caramos-ota/customize/firstrun.py"), migration.CHOOSER)
 
     def test_a_link_is_never_followed(self) -> None:

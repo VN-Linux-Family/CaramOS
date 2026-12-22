@@ -268,6 +268,16 @@
       ]
     },
     {
+      "key": "pinned",
+      "type": "switch",
+      "label": {
+        "vi": "Ghim ứng dụng hay dùng",
+        "en": "Pin everyday apps"
+      },
+      "default": false,
+      "xfce": "launcher-6"
+    },
+    {
       "key": "groups",
       "type": "choice",
       "label": {

@@ -17,7 +17,7 @@ const Pango = imports.gi.Pango;
 const St = imports.gi.St;
 const Main = imports.ui.main;
 const {menuGroups} = require('./menugroups');
-const {everyday, recentRow} = require('./recent');
+const {everyday, recentRow, parsePins, togglePin} = require('./recent');
 const caramosSearch = require('./caramosSearch');
 // Files of the home folder for the search, found while typing pauses (owner 20/12: "2026" found no picture).
 const homesearch = require('./homesearch');
@@ -26,6 +26,8 @@ const WIDTH = 624;
 const HEIGHT = 656;
 const GAP = 8;                                  // from the screen edge and from the shelf
 const RECENT = 5;
+const PINNED_ROWS = 2;                          // of the look's pinned apps over the folders; all of one's own
+const PINS = GLib.build_filenamev([GLib.get_user_config_dir(), 'caramos', 'menu-pins']);
 const PAD = 12;                                 // the grid's inset from the bubble's sides
 const SIDE = 176;
 const MIN_HEIGHT = 320;                         // the home view's height never under this (owner 19/12: as tall as it is)                               // the groups' column ("Cột nhóm bên trái")
@@ -369,15 +371,21 @@ var Launcher = class Launcher {
     // Columns, cells and icons for a bubble this wide ("Cỡ bảng", not cut down to a small screen: it scrolls), as
     // xfce4-caramos-plugin's ln_layout_compute(): "Số cột", "Cỡ biểu tượng", and the groups' column.
     // The home view sets the bubble's height (owner 19/12: 220 px of nothing under the groups at Full HD): its natural
-    // height, at most "Cỡ bảng" and the screen, at least MIN_HEIGHT. A search or a folder keeps it and scrolls. Kept
-    // tall while rows wait to be built (they are longer than it) and with the groups' column (it has no height of its
-    // own). The bubble stays on the side it opens from: its bottom over a shelf below, its middle in the middle.
+    // height, at most "Cỡ bảng" and the screen, at least MIN_HEIGHT. A search, a folder or another group of the column
+    // keeps it and scrolls. Kept tall while rows wait to be built (they are longer than it). The bubble stays on the side it opens from: its bottom over a shelf below, its middle in the middle.
     _fitHeight() {
         if (!this.panel || !this._maxHeight) return;
         const shade = px(SHADE);
         let height = this._maxHeight;
-        if (!this.side && !(this._rest || this._restId)) {
+        if (!(this._rest || this._restId)) {
             this.panel.height = -1;
+            // A widget made just now has no margins until its style is read (the lines': 16 px): read it first, or the
+            // bubble came out that much short, with a scroll bar.
+            const styled = actor => {
+                if (actor.ensure_style) actor.ensure_style();
+                actor.get_children().forEach(styled);
+            };
+            this.body.get_children().filter(c => c === this.top || c.height < px(40)).forEach(styled);
             const [, natural] = this.panel.get_preferred_height(this._width);
             height = Math.min(this._maxHeight, Math.max(Math.ceil(natural), px(MIN_HEIGHT)));
         }
@@ -498,6 +506,13 @@ var Launcher = class Launcher {
         const release = type === Clutter.EventType.BUTTON_RELEASE || type === Clutter.EventType.TOUCH_END;
         if (!press && !release && type !== Clutter.EventType.SCROLL) return Clutter.EVENT_PROPAGATE;
         const source = event.get_source();
+        if (this._menu) {   // the pin menu: a press anywhere else only closes it
+            if (source && (source === this._menu || this._menu.contains(source))) return Clutter.EVENT_PROPAGATE;
+            if (!release) {
+                this._closePinMenu();
+                return Clutter.EVENT_STOP;
+            }
+        }
         if (source && this.panel.contains(source)) return Clutter.EVENT_PROPAGATE;
         if (press) this._pressed = true;
         else if (release && this._pressed) {
@@ -517,6 +532,7 @@ var Launcher = class Launcher {
 
     close() {
         if (!this.isOpen) return;
+        this._closePinMenu();
         if (this._restId) {
             GLib.source_remove(this._restId);
             this._restId = 0;
@@ -567,6 +583,7 @@ var Launcher = class Launcher {
             this._restId = 0;
         }
         this._rest = null;
+        this._closePinMenu();
         this.body.destroy_all_children();
         this.rows = [];
         this._fit = [];
@@ -600,11 +617,80 @@ var Launcher = class Launcher {
         }
     }
 
-    // "Cột nhóm bên trái": "Mở gần đây" and the groups in the column, the chosen one's apps beside it.
+    // "Đã ghim": pins of LN_OPTIONS (engine.LAUNCHER_PINS), comma separated, each one id or alternatives split by
+    // "|", the first one the computer has; the others are left out.
+    // The account's own list (PINS) once it has pinned or unpinned an app.
+    _pinned() {
+        if (!this.o.pins) return [];
+        const sys = Cinnamon.AppSystem.get_default();
+        const own = this._ownPins();
+        if (own) return own.map(id => sys.lookup_app(id)).filter(app => app);
+        const apps = String(this.o.pins).split(',')
+            .map(entry => entry.split('|').map(id => (id ? sys.lookup_app(id) : null)).find(app => app && shown(app)))
+            .filter(app => app);
+        return this.side ? apps : apps.slice(0, PINNED_ROWS * this.cols);
+    }
+
+    _ownPins() {
+        try {
+            const [ok, bytes] = GLib.file_get_contents(PINS);
+            return ok ? parsePins(imports.byteArray.toString(bytes)) : null;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    _togglePin(id) {
+        const ids = togglePin(this._ownPins() || this._pinned().map(app => app.get_id()), id);
+        try {
+            GLib.mkdir_with_parents(GLib.path_get_dirname(PINS), 0o755);
+            GLib.file_set_contents(PINS, ids.map(one => `${one}\n`).join(''));
+        } catch (e) {
+            global.logError(`caramos launcher: ${e}`);
+            return;
+        }
+        if (this.view !== 'home') return;   // going home builds it again
+        if (this.side) this._sidebar();
+        else this._fillRecent(this._recent());
+    }
+
+    // A right click on an app (or the Menu key): "Bỏ ghim" or "Ghim lên đầu menu" by the pointer, inside the bubble.
+    _pinMenu(app, x, y) {
+        this._closePinMenu();
+        const id = app.get_id && app.get_id();
+        if (!this.o.pins || !id || !Cinnamon.AppSystem.get_default().lookup_app(id)) return;
+        const pinned = this._pinned().some(one => one.get_id() === id);
+        const menu = new St.Button({style_class: 'caramos-ln-menu', reactive: true, track_hover: true,
+                                    label: pinned ? tr('Bỏ ghim', 'Unpin') : tr('Ghim lên đầu menu', 'Pin to the top')});
+        menu.connect('clicked', () => {
+            this._closePinMenu();
+            this._togglePin(id);
+        });
+        this.bubble.add_child(menu);
+        this._menu = menu;
+        const [left, top] = this.bubble.get_transformed_position(), edge = px(SHADE) + px(GAP);
+        const [, width] = menu.get_preferred_width(-1), [, height] = menu.get_preferred_height(-1);
+        const within = (at, size, all) => Math.round(Math.max(edge, Math.min(at, all - edge - size)));
+        menu.set_position(within(x - left, width, this.bubble.width), within(y - top, height, this.bubble.height));
+    }
+
+    _closePinMenu() {
+        if (this._menu) this._menu.destroy();
+        this._menu = null;
+    }
+
+    _onRightClick(app, event) {
+        if (event.get_button() !== 3) return Clutter.EVENT_PROPAGATE;
+        this._pinMenu(app, ...event.get_coords());
+        return Clutter.EVENT_STOP;
+    }
+
+    // "Cột nhóm bên trái": "Đã ghim", "Mở gần đây" and the groups in the column, the chosen one's apps beside it.
     _sidebar() {
-        const recent = this._recent();
+        const recent = this._recent(), pinned = this._pinned();
         this._recentKey = recent.map(a => a.get_id()).join(' ');
-        const entries = (recent.length ? [{name: tr('Mở gần đây', 'Recently opened'), apps: recent, recent: true}] : [])
+        const entries = (pinned.length ? [{name: tr('Đã ghim', 'Pinned'), apps: pinned}] : [])
+            .concat(recent.length ? [{name: tr('Mở gần đây', 'Recently opened'), apps: recent, recent: true}] : [])
             .concat(this.groups || []);
         this.side.destroy_all_children();
         this._sideButtons = entries.map((entry, i) => {
@@ -671,12 +757,20 @@ var Launcher = class Launcher {
         this._gridSoon(group.apps);
     }
 
-    // "Mở gần đây": its tiles are the first of this.rows.
+    // "Đã ghim" (two rows) and "Mở gần đây", over the groups: their tiles are the first of this.rows.
     _fillRecent(recent) {
         this._recentKey = recent.map(a => a.get_id()).join(' ');
         this.top.destroy_all_children();
         const rest = this.rows.slice(this._nRecent);
         this.rows = [];
+        const pinned = this._pinned();
+        if (pinned.length) {
+            this.top.add(new St.Label({style_class: 'caramos-ln-title', text: tr('Đã ghim', 'Pinned')}),
+                         {x_fill: false, x_align: St.Align.START});
+            this._grid(pinned, this.top);
+            this.top.add(new St.Widget({style_class: 'caramos-ln-line'}), {x_fill: true});
+            this._fitLabels();
+        }
         if (recent.length) {
             this.top.add(new St.Label({style_class: 'caramos-ln-title', text: tr('Mở gần đây', 'Recently opened')}),
                          {x_fill: false, x_align: St.Align.START});
@@ -695,6 +789,8 @@ var Launcher = class Launcher {
         if (recent.map(a => a.get_id()).join(' ') !== this._recentKey) {
             if (this.side) this._sidebar();
             else this._fillRecent(recent);
+        } else if (this.side && this._chosen !== 0) {
+            this._showGroup(0);     // each opening starts at the head of the column
         }
         const bar = this.scroll.get_vscroll_bar();
         const adj = bar && bar.get_adjustment();
@@ -737,6 +833,7 @@ var Launcher = class Launcher {
     // own title ("any desk", "zalo", "photoshop"). A weak match among the apps gives way to a strong suggestion.
     _results(q) {
         this.view = 'search';
+        (this._sideButtons || []).forEach(b => b.remove_style_pseudo_class('checked'));  // no group while searching
         this._clear();
         const entries = this.pool.map(e => caramosSearch.entryFor(e.app));  // each kept on its app
         let found = caramosSearch.rank(q, entries).map(({entry, score}) => ({app: entry.app, score}));
@@ -800,6 +897,8 @@ var Launcher = class Launcher {
         this._fit.push({lines, text: app.get_name()});
         button.set_child(box);
         button.connect('clicked', () => this._launch(app));
+        button.connect('button-press-event', (b, event) => this._onRightClick(app, event));
+        button._app = app;
         button._activate = () => this._launch(app);
         this.rows.push(button);
         return button;
@@ -816,6 +915,8 @@ var Launcher = class Launcher {
         box.add(label, {expand: true, x_fill: true, y_fill: false, y_align: St.Align.MIDDLE});
         button.set_child(box);
         button.connect('clicked', () => this._launch(app));
+        button.connect('button-press-event', (b, event) => this._onRightClick(app, event));
+        button._app = app;
         button._activate = () => this._launch(app);
         this.rows.push(button);
         return button;
@@ -986,6 +1087,15 @@ var Launcher = class Launcher {
 
     _onKey(event) {
         const sym = event.get_key_symbol();
+        if (sym === Clutter.KEY_Escape && this._menu) {
+            this._closePinMenu();
+            return Clutter.EVENT_STOP;
+        }
+        if (sym === Clutter.KEY_Menu && this.selected >= 0 && this.rows[this.selected]._app) {
+            const tile = this.rows[this.selected], [x, y] = tile.get_transformed_position();
+            this._pinMenu(tile._app, x + tile.width / 2, y + tile.height / 2);
+            return Clutter.EVENT_STOP;
+        }
         if (sym === Clutter.KEY_Escape) {
             if (this.search.get_text() || this._preedit) this._clearSearch();
             else if (this.view === 'folder') this._home();

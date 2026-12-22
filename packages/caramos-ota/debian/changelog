@@ -7,6 +7,9 @@ caramos-ota (1.6.0-0caramos1) noble; urgency=medium
       the Welcome window: Driver Check, then the choice of a look, then the
       App Center. Accounts that exist keep their look; migration
       20261216100000 invites them once.
+    - The CaramOS look's Start menu: pinned apps over the groups, pinned and
+      unpinned by a right click; the Windows 11 pointer drawn by CaramOS
+      (icons/caramos-windows-cursors, in this package).
     - The Xfce edition needs xfce4-caramos-plugin 2.20.0, which caramos-ota's
       own-apps step upgrades. Icon sets, window themes, fonts and wallpapers
       of a look come from the signed release of caramos-looks.

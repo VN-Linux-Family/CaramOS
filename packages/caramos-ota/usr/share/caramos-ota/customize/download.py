@@ -42,8 +42,8 @@ URL = os.environ.get("CARAMOS_LOOKS_RELEASE",
 FOLDERS = {"icons": HOME / ".local/share/icons", "themes": HOME / ".local/share/themes",
            "wallpapers": HOME / ".local/share/caramos/look",  # apply.WALLPAPERS is the set in there
            "fonts": HOME / ".local/share/fonts"}  # no sudo: fontconfig reads it for the account
-# For every account (design 7.18). /usr/share and not /usr/local/share: cursors are looked for in ~/.icons,
-# ~/.local/share/icons and /usr/share/icons only (libXcursor). apply.SYSTEM_WALLPAPERS is the set in the last one.
+# For every account (design 7.18). /usr/share and not /usr/local/share: cursors are looked for in ~/.icons and
+# /usr/share/icons only (libXcursor; reach_cursor for an account's own). apply.SYSTEM_WALLPAPERS is the set in the last one.
 SYSTEM_FOLDERS = {"icons": pathlib.Path("/usr/share/icons"), "themes": pathlib.Path("/usr/share/themes"),
                   "wallpapers": pathlib.Path("/usr/share/caramos/look"), "fonts": pathlib.Path("/usr/local/share/fonts")}
 CACHE = HOME / ".cache/caramos/look"  # the last manifest that checked out, for the sizes CaramOS Looks shows offline
@@ -317,6 +317,24 @@ def update(keys, sets, progress=None, system=False):
     return list(keys)
 
 
+def reach_cursor(name, home=None):
+    """Links a pointer set of ~/.local/share/icons from ~/.icons: Ubuntu 24.04's libXcursor looks only there and in
+    /usr/share/icons, and the screen showed X11's own rough arrow with a downloaded set (22/12/2026)."""
+    home = home or HOME
+    link = home / ".icons" / str(name)
+    if not SET.match(f"icons/{name}") or not (home / ".local/share/icons" / name / "cursors").is_dir():
+        return
+    if link.exists() or (SYSTEM_FOLDERS["icons"] / name / "cursors").is_dir():
+        return
+    try:
+        link.parent.mkdir(exist_ok=True)
+        if link.is_symlink():  # to a set that is gone
+            link.unlink()
+        link.symlink_to(pathlib.Path("../.local/share/icons") / name)
+    except OSError as e:
+        print(f"{link}: {e}", file=sys.stderr)
+
+
 def remove(key, system=False):
     """Delete a downloaded set: renamed out of the way first, so what is left of a failed delete is never taken for
     the set. -> whether there was one."""
@@ -329,6 +347,9 @@ def remove(key, system=False):
         d.rename(tmp / name)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+    link = HOME / ".icons" / name
+    if key.startswith("icons/") and link.is_symlink() and not link.exists():  # reach_cursor's
+        link.unlink(missing_ok=True)
     return True
 
 

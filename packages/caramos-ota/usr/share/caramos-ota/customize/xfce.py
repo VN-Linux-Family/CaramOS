@@ -810,6 +810,8 @@ def apply(look, orig):
     put("xsettings", "/Net/ThemeName", "string", name)
     # /Gtk/FontName stays the user's own (Cài đặt > Giao diện > Phông chữ), as on Cinnamon, unless the look picks one
     # (after the window titles, below).
+    import download  # not at login, where only what is on the disk is read
+    download.reach_cursor(look.get("cursor"))
     for prop, key in (("/Net/IconThemeName", "icons"), ("/Gtk/CursorThemeName", "cursor")):
         if look.get(key):
             put("xsettings", prop, "string", look[key])

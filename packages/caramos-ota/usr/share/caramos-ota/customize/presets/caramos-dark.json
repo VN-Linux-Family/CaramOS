@@ -34,7 +34,7 @@
       "title": "Be Vietnam Pro 9.5"
     },
     "cursor": {
-      "use": "fluent"
+      "use": "win11"
     },
     "taskbar": {
       "use": "blocks",
@@ -59,8 +59,10 @@
     },
     "start-menu": {
       "use": "launcher",
+      "groups": "folders",
+      "pinned": true,
       "transparency": 30,
-      "flat": true,
+      "flat": false,
       "view": "grid"
     },
     "control-center": {

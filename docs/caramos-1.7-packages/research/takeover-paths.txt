@@ -49,11 +49,17 @@
 /etc/skel/.themes/.gitkeep  # overlay
 /etc/skel/.xinputrc  # overlay; hook 0150-c
 /etc/skel/Desktop/nemo.desktop  # overlay; migration 20261210180000
+/etc/systemd/system/multi-user.target.wants/caramos-live-english.service  # overlay: link
 /etc/timezone  # overlay; hook 0100-d, 0200-a
 /etc/xdg/autostart/caramos-theme.desktop  # overlay; migration 20261212160000
 /etc/xdg/autostart/org.fcitx.Fcitx5.desktop  # overlay; hook 0150-d: overwrites the fcitx5 package's file
 /usr/bin/caramos-theme-apply  # overlay; migrations 20261124140000, 20261215130000, v1_0_10
+/usr/lib/caramos  # overlay: directory
+/usr/lib/caramos/live-english  # overlay
+/usr/lib/caramos/typing-off.sh  # overlay
+/usr/lib/systemd/system/caramos-live-english.service  # overlay
 /usr/lib/ubiquity/target-config/50caramos_root_label  # overlay
+/usr/lib/ubiquity/target-config/60caramos_language  # overlay; it deletes itself from the installed system
 /usr/share/applications/ubiquity.desktop  # overlay
 /usr/share/backgrounds/caramos  # overlay: directory
 /usr/share/backgrounds/caramos/.gitkeep  # overlay
@@ -317,6 +323,11 @@
 /usr/share/themes/CaramOS-Light/cinnamon/thumbnail.png  # overlay
 /usr/share/ubiquity-slideshow/slides/apps.html  # overlay; migration v1_0_6
 /usr/share/ubiquity-slideshow/slides/community.html  # overlay; migration v1_0_6
+/usr/share/ubiquity-slideshow/slides/en/apps.html  # overlay
+/usr/share/ubiquity-slideshow/slides/en/community.html  # overlay
+/usr/share/ubiquity-slideshow/slides/en/updates.html  # overlay
+/usr/share/ubiquity-slideshow/slides/en/welcome.html  # overlay
+/usr/share/ubiquity-slideshow/slides/en/windows_apps.html  # overlay
 /usr/share/ubiquity-slideshow/slides/icons-app/Facebook_Logo_(2019).png  # overlay; migration v1_0_6
 /usr/share/ubiquity-slideshow/slides/icons-app/Icon_of_Zalo.svg.png  # overlay; migration v1_0_6
 /usr/share/ubiquity-slideshow/slides/icons-app/animation-0036.png  # overlay; migration v1_0_6
@@ -328,6 +339,7 @@
 /usr/share/ubiquity-slideshow/slides/icons-app/splash.png  # overlay; migration v1_0_6
 /usr/share/ubiquity-slideshow/slides/icons-app/wps.png  # overlay; migration v1_0_6
 /usr/share/ubiquity-slideshow/slides/index.html  # overlay; migration v1_0_6
+/usr/share/ubiquity-slideshow/slides/l10n/vi/README  # overlay
 /usr/share/ubiquity-slideshow/slides/link/slideshow.css  # overlay; migration v1_0_6
 /usr/share/ubiquity-slideshow/slides/screenshots/bg.png  # overlay; migration v1_0_6
 /usr/share/ubiquity-slideshow/slides/screenshots/caramos-logo.png  # overlay; migration v1_0_6
@@ -348,7 +360,7 @@
 /etc/xdg/caramos-xfce/xfce4/panel  # overlay (Xfce): directory
 /etc/xdg/caramos-xfce/xfce4/panel/default.xml  # overlay (Xfce); migration 20261203110000
 /etc/xdg/caramos-xfce/xfce4/panel/docklike.rc  # overlay (Xfce)
-/etc/xdg/caramos-xfce/xfce4/panel/whiskermenu-1.rc  # overlay (Xfce); migration 20261120100500
+/etc/xdg/caramos-xfce/xfce4/panel/whiskermenu-1.rc  # overlay (Xfce); migrations 20261120100500, 20261216100200
 /etc/xdg/caramos-xfce/xfce4/xfconf  # overlay (Xfce): directory
 /etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml  # overlay (Xfce): directory
 /etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml  # overlay (Xfce); migration 20261124140000
@@ -407,8 +419,9 @@
 /usr/share/cinnamon/applets/Cinnamenu@json/4.0/settings-schema.json  # hook 0170-b: defaults and icon forced to CaramOS
 /usr/share/cinnamon/applets/Cinnamenu@json/5.8/settings-schema.json  # hook 0170-b: defaults and icon forced to CaramOS
 /usr/share/cinnamon/applets/Cinnamenu@json/3.2/applet.js  # migration 20260803120000 (an older Cinnamenu)
-/usr/share/cinnamon/applets/Cinnamenu@json/5.8/applet.js  # migrations 20261105120100, 20261105120200, 20261203100000 (each version folder that matches)
+/usr/share/cinnamon/applets/Cinnamenu@json/5.8/applet.js  # migrations 20261105120100, 20261105120200, 20261203100000, 20261216100100 (each version folder that matches)
 /usr/share/cinnamon/applets/Cinnamenu@json/5.8/appsview.js  # migration 20261111090000
+/usr/share/cinnamon/applets/Cinnamenu@json/5.8/categoriesview.js  # migration 20261216100100
 /usr/share/cinnamon/applets/Cinnamenu@json/5.8/display.js  # migration 20261105120100
 /usr/share/cinnamon/applets/Cinnamenu@json/5.8/utils.js  # migration 20261203100000
 /usr/share/cinnamon/applets/Cinnamenu@json/5.8/caramosSearch.js  # migration 20261203100000
@@ -434,8 +447,8 @@
 # --- Hook 0900 (Plymouth theme) -----------------------------------------------------------------------------------
 /usr/share/plymouth/themes/caramos  # hook 0900
 /usr/share/plymouth/themes/caramos/caramos.plymouth  # hook 0900
-/usr/share/plymouth/themes/default.plymouth  # hook 0900: replaced by a symlink
-/etc/alternatives/default.plymouth  # hook 0900: update-alternatives --set
+/usr/share/plymouth/themes/default.plymouth  # hook 0900: replaced by a symlink; migration 20261210100000 (update-alternatives)
+/etc/alternatives/default.plymouth  # hook 0900 and migration 20261210100000: update-alternatives --set
 
 # --- Migrations, kinds A, B, C, G (inventory section 3) -----------------------------------------------------------
 /etc/dconf/db/local.d/90-caramos-three-dock-taskbar  # migration 20260803120000

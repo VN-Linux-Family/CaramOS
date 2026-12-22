@@ -23,7 +23,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from fakepkg import PACKAGE_DIR, composed_deb, failpoints
+from fakepkg import PACKAGE_DIR, composed_deb, failpoints, make_deb
 from harness import KILLED, FakeRoot, debs, ota_deb, require_strace, require_tools
 
 PACKAGE = "caramos-settings-common"
@@ -31,6 +31,7 @@ PAYLOAD = PACKAGE_DIR / "payload" / PACKAGE
 PROGRAM = PAYLOAD / "usr/libexec/caramos/firefox-policies"
 SHIPPED = PAYLOAD / "usr/share/caramos/firefox/policies.json"
 AREA = PACKAGE_DIR / "debian" / f"{PACKAGE}.d"
+BUSINESS_TRIGGERS = PACKAGE_DIR.parent / "caramos-business/debian/triggers"
 OTA_PACKAGES = PACKAGE_DIR.parent / "caramos-ota/usr/lib/python3/dist-packages"
 
 POLICIES = "/etc/firefox/policies/policies.json"
@@ -724,6 +725,156 @@ class PackageTests(PackageCase):
         root.install(self.v1)
         agent(root, leave=True)
         assert_both(root, shipped_entries(), company_there=False)
+
+
+class OldAgentTests(PackageCase):
+    """caramos-business before 0.4.3: every five minutes its agent writes the policies file back as it was before the
+    company's settings, without what others added since. CaramOS's entries, once merged, would be lost for good: the
+    list of merged entries says that somebody took them out. So the merge waits until dpkg has configured 0.4.3, which
+    starts the new agent, or the package is gone. There is no Breaks: test_apt_never_removes_the_agent."""
+
+    # The agent that runs: its version. What the old one writes back.
+    RUNNING, BEFORE = "/run/caramos-business-agent", "/var/lib/caramos-business/before.json"
+    # One round of the running agent. The new one leaves the entries of others alone.
+    ROUND = f"""\
+#!/bin/sh
+set -e
+if [ "$(cat "$DPKG_ROOT{RUNNING}" 2>/dev/null)" = 0.4.2 ]; then
+    cp "$DPKG_ROOT{BEFORE}" "$DPKG_ROOT{POLICIES}"
+fi
+"""
+    WAITS = "firefox: CaramOS's entries wait for caramos-business 0.4.3\n"
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        super().setUpClass()
+        cls.old, cls.new = cls.business("0.4.2"), cls.business("0.4.3")
+
+    @classmethod
+    def business(cls, version: str, folder: Path | None = None, **scripts: str) -> Path:
+        # The latest moment for the old agent: its last round comes when its package is configured, or removed.
+        running = f'"$DPKG_ROOT{cls.RUNNING}"'
+        return make_deb(
+            folder or cls.debs,
+            "caramos-business",
+            {"/usr/lib/caramos-business/caramos-business-agent": (version, 0o755)},
+            version=version,
+            postinst=f'{cls.ROUND}mkdir -p "$DPKG_ROOT/run"\necho {version} > {running}\n',
+            prerm=f'#!/bin/sh\n[ "$1" = remove ] || exit 0\n{cls.ROUND}rm {running}\n',
+            postrm="#!/bin/sh\n",  # so that a removal leaves the package known, as the real one does
+            **scripts,
+        )
+
+    def company(self) -> FakeRoot:
+        """An employee machine with the old agent."""
+        root = self.new_root(policies=COMPANY)
+        root.write(self.BEFORE, COMPANY)
+        root.install(self.old)
+        return root
+
+    def dpkg(self, root: FakeRoot, *args: Path | str) -> str:
+        """A dpkg call, and the next round of the agent that runs then."""
+        result = root.dpkg(*map(str, args))
+        self.assert_ok(result)
+        if self.read(root, self.RUNNING) == "0.4.2\n":
+            root.write(POLICIES, root.read(self.BEFORE))
+        return result.stdout
+
+    def assert_merged(self, root: FakeRoot, agent: str = "ii") -> None:
+        self.assertEqual((root.status("caramos-business"), root.status(PACKAGE)), (agent, "ii"))
+        self.assertEqual((root.read(POLICIES), self.read(root, STATE)), (with_ours(COMPANY), state_of()))
+
+    def assert_waits(self, root: FakeRoot, output: str) -> None:
+        self.assertEqual((root.status("caramos-business"), root.status(PACKAGE)), ("ii", "ii"))
+        self.assertEqual((root.read(POLICIES), self.read(root, STATE)), (COMPANY, None))
+        self.assertEqual(output.count(self.WAITS), 1, output)
+
+    def test_both_in_one_call(self) -> None:
+        names = {"caramos-business": self.new, PACKAGE: self.v1}
+        for first, second in itertools.permutations(names):
+            unpack = ("--unpack", names[first], names[second])
+            # What dpkg -i does; one that a power cut stopped after the unpack; apt, which leaves the triggers for a
+            # last call of its own.
+            for calls in (
+                [("--install", names[first], names[second])],
+                [unpack, ("--configure", "-a")],
+                [unpack, ("--no-triggers", "--configure", first, second), ("--configure", "--pending")],
+                [
+                    ("--no-triggers", "--unpack", names[first]),
+                    ("--no-triggers", "--configure", first),
+                    ("--no-triggers", "--unpack", names[second]),
+                    ("--no-triggers", "--configure", second),
+                    ("--configure", "--pending"),
+                ],
+            ):
+                with self.subTest(first=first, calls=len(calls)):
+                    root = self.company()
+                    for call in calls:
+                        self.dpkg(root, *call)
+                    self.assert_merged(root)
+
+    def test_one_after_the_other(self) -> None:
+        # The second: apt's unpack, which handles no triggers, then a power cut.
+        for calls in ([("--install", self.new)], [("--no-triggers", "--unpack", self.new), ("--configure", "-a")]):
+            with self.subTest(calls=len(calls)):
+                root = self.company()
+                self.assert_waits(root, self.dpkg(root, "--install", self.v1))
+                # Nothing newer of the agent, held or not offered: every version of ours installs, and says so.
+                self.assert_waits(root, self.dpkg(root, "--install", self.v2))
+                for call in calls:
+                    self.dpkg(root, *call)
+                self.assert_merged(root)
+        # The other way round, and an entry that an administrator takes out stays out when the agent is updated again.
+        root = self.company()
+        self.dpkg(root, "--install", self.new)
+        self.assertNotIn(self.WAITS, self.dpkg(root, "--install", self.v1))
+        self.assert_merged(root)
+        root.write(POLICIES, COMPANY)
+        self.dpkg(root, "--install", self.new)
+        self.assertEqual(root.read(POLICIES), COMPANY)
+
+    def test_agent_configured_later(self) -> None:
+        # Unpacked with the triggers handled, configured by a later call: after a first try that failed, or after
+        # `dpkg --unpack`. Our trigger on the file is over by then; debian/triggers of caramos-business fires again.
+        triggers = BUSINESS_TRIGGERS.read_text(encoding="utf-8")
+        for named, merged in ((triggers, True), ("", False)):
+            with self.subTest(triggers=named):
+                folder = self.debs / f"later-{merged}"
+                folder.mkdir()
+                new = self.business("0.4.3", folder, **({"triggers": named} if named else {}))
+                root = self.company()
+                self.assert_waits(root, self.dpkg(root, "--install", self.v1))
+                self.dpkg(root, "--unpack", new)
+                self.assertEqual((root.read(POLICIES), self.read(root, STATE)), (COMPANY, None))
+                self.dpkg(root, "--configure", "-a")
+                if merged:
+                    self.assert_merged(root)
+                else:
+                    self.assertEqual((root.read(POLICIES), self.read(root, STATE)), (COMPANY, None))
+
+    def test_agent_removed(self) -> None:
+        for action, state in (("--remove", "rc"), ("--purge", "")):
+            with self.subTest(action=action):
+                root = self.company()
+                self.dpkg(root, "--install", self.v1)
+                self.dpkg(root, action, "caramos-business")
+                self.assert_merged(root, agent=state)
+
+    def test_we_go_first(self) -> None:
+        root = self.company()
+        self.dpkg(root, "--install", self.v1)
+        self.dpkg(root, "--purge", PACKAGE)
+        self.assertEqual(root.read(POLICIES), COMPANY)
+        self.assertFalse(self.exists(root, "/var/lib/caramos"))
+
+    def test_apt_never_removes_the_agent(self) -> None:
+        # With `Breaks: caramos-business (<< 0.4.3~)` apt-get install takes a caramos-business away for which no 0.4.3
+        # is offered, and with --no-remove, or when it is held, CaramOS's packages stay back for ever.
+        for deb in debs():
+            for field in ("Breaks", "Conflicts", "Replaces"):
+                with self.subTest(deb=deb.name, field=field):
+                    result = subprocess.run(["dpkg-deb", "-f", deb, field], capture_output=True, text=True, check=True)
+                    self.assertNotIn("caramos-business", result.stdout)
 
 
 class FailureTests(PackageCase):

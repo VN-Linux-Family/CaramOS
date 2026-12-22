@@ -1,0 +1,115 @@
+"""The boot animation from Xorg's start to the drawn desktop: usr/lib/caramos-ota/boot-cover and boot-cover-start."""
+
+from __future__ import annotations
+
+import importlib.machinery
+import importlib.util
+import os
+import subprocess
+import tempfile
+import unittest
+import zlib
+from pathlib import Path
+
+ROOT = Path(__file__).parents[1]
+COVER = ROOT / "usr/lib/caramos-ota/boot-cover"
+START = ROOT / "usr/lib/caramos-ota/boot-cover-start"
+FRAMES = ROOT / "usr/share/caramos-ota/boot-cover.z"
+CONF = ROOT / "usr/share/lightdm/lightdm.conf.d/60-caramos-boot-cover.conf"
+LIVE_ONLY = ROOT / "usr/lib/systemd/system/casper-md5check.service.d/caramos-live-only.conf"
+
+
+def load():
+    loader = importlib.machinery.SourceFileLoader("boot_cover_test", str(COVER))
+    module = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
+    loader.exec_module(module)
+    return module
+
+
+cover = load()
+DESKTOP, DOCK = "_NET_WM_WINDOW_TYPE_DESKTOP", "_NET_WM_WINDOW_TYPE_DOCK"
+
+
+class CoverTests(unittest.TestCase):
+    def test_the_frames_are_the_boot_screens(self):
+        raw = zlib.decompress(FRAMES.read_bytes())
+        frames = len(list((ROOT / "usr/share/plymouth/themes/caramos-khe").glob("throbber-*.png")))
+        self.assertEqual(len(raw), frames * cover.SIZE * cover.SIZE * 4)
+        self.assertEqual(raw[:3], b"\0\0\0")  # on black, as Plymouth's ground
+
+    def test_the_desktop_is_there_with_its_window_and_on_xfce_the_taskbar(self):
+        self.assertTrue(cover.desktop_ready({DESKTOP}, "Mutter (Muffin)"))
+        self.assertFalse(cover.desktop_ready({DESKTOP}, "Xfwm4"))
+        self.assertFalse(cover.desktop_ready({DOCK}, "Xfwm4"))
+        self.assertTrue(cover.desktop_ready({DESKTOP, DOCK}, "Xfwm4"))
+
+    def test_it_always_goes_away(self):
+        none = dict(started=0, wm_since=None, bar_since=None, ready_since=None, greeter=False)
+        self.assertFalse(cover.finished(10, **none))
+        self.assertTrue(cover.finished(cover.LIMIT + 1, **none))
+        self.assertTrue(cover.finished(1, **{**none, "greeter": True}))
+        self.assertFalse(cover.finished(20, **{**none, "ready_since": 19.9}))
+        self.assertTrue(cover.finished(20, **{**none, "ready_since": 19}))
+        self.assertTrue(cover.finished(20, **{**none, "bar_since": 20 - cover.BAR_LIMIT - 1}))
+        self.assertTrue(cover.finished(50, **{**none, "wm_since": 50 - cover.WM_LIMIT - 1}))
+        self.assertLessEqual(cover.LIMIT, 60)
+
+    def test_a_key_or_a_click_ends_it(self):
+        self.assertIn("in (2, 4):  # KeyPress, ButtonPress", COVER.read_text(encoding="utf-8"))
+
+
+class StartTests(unittest.TestCase):
+    """LightDM gives the screen up when its script fails: whatever is missing, the script succeeds."""
+
+    def test_lightdm_runs_it(self):
+        self.assertIn("display-setup-script=/usr/lib/caramos-ota/boot-cover-start", CONF.read_text(encoding="utf-8"))
+        for path in (COVER, START):
+            self.assertTrue(os.access(path, os.X_OK), path)
+
+    def run_in(self, cmdline: str, theme: str, frames: bool = True, cover_script: str = "touch {}/ran\n"):
+        """Run the script with every path of it inside a temporary folder; -> (exit code, whether the cover ran)."""
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "cmdline").write_text(cmdline, encoding="utf-8")
+            target = root / "themes" / theme / f"{theme}.plymouth"
+            target.parent.mkdir(parents=True)
+            target.touch()
+            (root / "default.plymouth").symlink_to(target)
+            if frames:
+                (root / "frames.z").touch()
+            program = root / "cover"
+            program.write_text("#!/bin/sh\n" + cover_script.format(folder), encoding="utf-8")
+            program.chmod(0o755)
+            text = START.read_text(encoding="utf-8")
+            for old, new in (("/usr/share/caramos-ota/boot-cover.z", "frames.z"), ("/proc/cmdline", "cmdline"),
+                             ("/usr/share/plymouth/themes/default.plymouth", "default.plymouth"),
+                             ("/usr/lib/caramos-ota/boot-cover", "cover")):
+                self.assertIn(old, text)
+                text = text.replace(old, str(root / new))
+            text = text.replace("&\nexit 0", "&\nwait\nexit 0")  # the test looks at what the cover did
+            done = subprocess.run(["sh", "-c", text], check=False, timeout=20)
+            return done.returncode, (root / "ran").exists()
+
+    def test_it_starts_the_cover_on_caramos_boot_screen_only(self):
+        self.assertEqual(self.run_in("ro quiet splash", "caramos-khe"), (0, True))
+        self.assertEqual(self.run_in("ro quiet splash", "bgrt"), (0, False))
+        self.assertEqual(self.run_in("ro nosplash nomodeset", "caramos-khe"), (0, False))
+
+    def test_it_succeeds_whatever_fails(self):
+        self.assertEqual(self.run_in("quiet splash", "caramos-khe", frames=False), (0, False))
+        self.assertEqual(self.run_in("quiet splash", "caramos-khe", cover_script="exit 7\n"), (0, False))
+
+
+class PackageTests(unittest.TestCase):
+    def test_the_package_has_every_file(self):
+        install = (ROOT / "debian/install").read_text(encoding="utf-8")
+        for path in (COVER, START, FRAMES, CONF, LIVE_ONLY):
+            self.assertIn(f"{path.relative_to(ROOT)} ", install)
+
+    def test_the_check_of_the_live_usb_stays_off_an_installed_system(self):
+        # It failed there at every start, and systemd wrote a red FAILED line between the logo and the desktop.
+        self.assertIn("\n[Unit]\nConditionPathExists=/cdrom/md5sum.txt\n", LIVE_ONLY.read_text(encoding="utf-8"))
+
+
+if __name__ == "__main__":
+    unittest.main()

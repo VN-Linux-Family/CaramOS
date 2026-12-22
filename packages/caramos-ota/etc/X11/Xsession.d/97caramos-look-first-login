@@ -1,0 +1,32 @@
+# This file is sourced by Xsession(5), not executed.
+# CaramOS Looks: a new account's first session opens in CaramOS's look (in dark) instead of the classic desktop that
+# changed to it a few seconds in, once "Bạn quen dùng máy nào?" had come up. The skeleton gives a new account the mark
+# ~/.config/caramos/look/first-run; at its first login, before Cinnamon or xfce4-panel starts, CaramOS's classic
+# settings go in first (caramos-theme-apply on Cinnamon, which the autostart entry would run later; then the look's
+# "CaramOS cổ điển" is those), then `engine.py first-login` sets the look offline from CaramOS's own sets. The chooser
+# still opens once in the session, with that look picked. An update's invitation ("invite" in the mark), an account
+# with a look already or a computer with a look for every account is left to the session.
+# After 95dbus_update-activation-env, like 97caramos-look-refresh: dconf and xfconfd, started through D-Bus from here,
+# get this session's environment (/etc/xdg/caramos-xfce for the Xfce panel's defaults). A step that hangs is stopped
+# and the login goes on.
+if [ -e "$HOME/.config/caramos/look/first-run" ] && [ ! -e "$HOME/.config/caramos/look/active.json" ] && \
+    [ -e /usr/share/caramos-ota/customize/engine.py ]; then
+  # LightDM sets XDG_CURRENT_DESKTOP for Xfce here, but Cinnamon's comes later from cinnamon-session: the session's
+  # name says which desktop starts.
+  caramos_desktop=${XDG_CURRENT_DESKTOP:-}
+  if [ -z "$caramos_desktop" ]; then
+    case "${DESKTOP_SESSION:-}" in
+      cinnamon*) caramos_desktop=X-Cinnamon ;;
+      xfce*) caramos_desktop=XFCE ;;
+    esac
+  fi
+  case ":$caramos_desktop:" in
+    *:X-Cinnamon:*)
+      if [ -x /usr/bin/caramos-theme-apply ]; then
+        timeout 20 /usr/bin/caramos-theme-apply </dev/null >/dev/null 2>&1 || true
+      fi ;;
+  esac
+  XDG_CURRENT_DESKTOP=$caramos_desktop timeout 45 python3 -I /usr/share/caramos-ota/customize/engine.py first-login \
+    </dev/null || true
+  unset caramos_desktop
+fi

@@ -120,6 +120,13 @@ msgstr "Tìm ứng dụng, cài đặt và tệp"
 msgid "Pinned"
 msgstr "Đã ghim"
 
+#. A right click on an app of the launcher (ln-window.c, launcher-6), as launcher.js on Cinnamon.
+msgid "Unpin"
+msgstr "Bỏ ghim"
+
+msgid "Pin to the top"
+msgstr "Ghim lên đầu menu"
+
 msgid "All"
 msgstr "Tất cả"
 

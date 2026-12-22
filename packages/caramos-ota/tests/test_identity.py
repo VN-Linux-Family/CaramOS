@@ -10,6 +10,8 @@ Mint's fields come from caramos-ota's own table, and the Ubuntu base is named in
 from __future__ import annotations
 
 import ast
+import contextlib
+import errno
 import io
 import os
 import re
@@ -205,6 +207,83 @@ class DirectModeTests(IdentityTestCase):
         with self.assertRaises(IdentityPathError):
             write_identity(VERSION, root=self.root, edition="Cinnamon")
         self.assertEqual([], self.files_outside())
+
+
+class UnchangeableFileTests(IdentityTestCase):
+    """A file that a person made unchangeable: `chattr +i` needs root, so os.open answers as the kernel does then."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.make_1x_root()
+
+    def refusing(self, path: str, error: int):
+        real = os.open
+        refused = str(self.root / path)
+
+        def refusing_open(name, flags, *args, **kwargs):
+            if os.fspath(name) == refused and flags & (os.O_WRONLY | os.O_RDWR):
+                raise OSError(error, os.strerror(error), refused)
+            return real(name, flags, *args, **kwargs)
+
+        return mock.patch("os.open", refusing_open)
+
+    def test_left_alone_with_a_line_and_the_others_written(self) -> None:
+        for error in (errno.EPERM, errno.EROFS):
+            for name, relative in identity.DIRECT_FILES:
+                with self.subTest(name=name, error=errno.errorcode[error]):
+                    write(self.root / IDENTITY_FILES[name], "mine\n")
+                    others = [path for other, path in identity.DIRECT_FILES if other != name]
+                    for other in others:
+                        write(self.root / other, "old\n")
+                    stderr = io.StringIO()
+                    with self.refusing(IDENTITY_FILES[name], error), contextlib.redirect_stderr(stderr):
+                        changed = write_identity(VERSION, root=self.root, edition="Cinnamon")
+                    self.assertEqual("mine\n", (self.root / relative).read_text(encoding="utf-8"))
+                    self.assertLessEqual({self.root / other for other in others}, set(changed))
+                    self.assertNotIn(self.root / relative, changed)
+                    for other in others:
+                        self.assertIn(VERSION, (self.root / other).read_text(encoding="utf-8"))
+                    self.assertEqual(1, len(stderr.getvalue().splitlines()), stderr.getvalue())
+                    line = (f"[WARN] identity: {self.root / relative} "
+                            f"cannot be changed ({os.strerror(error)}), left as it is")
+                    self.assertIn(line, stderr.getvalue())
+
+    def test_a_folder_that_cannot_be_made(self) -> None:
+        subprocess.run(["rm", "-rf", str(self.root / "etc/linuxmint")], check=True)
+        real = Path.mkdir
+
+        def refusing_mkdir(path, *args, **kwargs):
+            if path == self.root / "etc/linuxmint":
+                raise OSError(errno.EPERM, os.strerror(errno.EPERM), str(path))
+            return real(path, *args, **kwargs)
+
+        with mock.patch.object(Path, "mkdir", refusing_mkdir), contextlib.redirect_stderr(io.StringIO()):
+            changed = write_identity(VERSION, root=self.root, edition="Cinnamon")
+        self.assertNotIn(self.root / "etc/linuxmint/info", changed)
+        self.assertEqual(version_metadata.issue_net_content(VERSION),
+                         (self.root / "etc/issue.net").read_text(encoding="utf-8"))
+
+    def test_every_other_failure_is_one(self) -> None:
+        for error in (errno.EACCES, errno.ENOSPC, errno.EIO):
+            with self.subTest(errno.errorcode[error]), self.refusing("etc/issue", error), \
+                    self.assertRaises(OSError) as caught:
+                write_identity(VERSION, root=self.root, edition="Cinnamon")
+            self.assertEqual(error, caught.exception.errno)
+
+    def test_the_release_file_is_a_failure(self) -> None:
+        # CaramOS's own record of the release: an update that could not write it is not done.
+        with self.refusing("etc/.caramos-release.caramos-ota", errno.EPERM), self.assertRaises(PermissionError):
+            write_identity(VERSION, root=self.root, edition="Cinnamon")
+
+    def test_diverted_mode_fails(self) -> None:
+        self.make_diverted_root_over_1x()
+        with self.refusing(f"{IDENTITY_DIR}/.issue.caramos-ota", errno.EPERM), self.assertRaises(PermissionError):
+            write_identity(VERSION, root=self.root, edition="Cinnamon")
+
+    def make_diverted_root_over_1x(self) -> None:
+        for path in list(self.root.iterdir()):
+            subprocess.run(["rm", "-rf", str(path)], check=True)
+        self.make_diverted_root()
 
 
 class ModeTests(IdentityTestCase):

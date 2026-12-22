@@ -109,13 +109,16 @@ class FetchTest(unittest.TestCase):
 
 DESKTOP = Path(cinnamon_patch_check.__file__).resolve().parents[2] / "packages/caramos-desktop"
 MINT = DESKTOP / "tests/data/mint-22.3"
+XFCE = DESKTOP / "tests/data/noble-xfce"
+# The patches on files of packages that are not Mint's: the plugins of Xfce's panel.
+NOT_CHECKED = [f"not checked here: {name}-in-panel" for name in ("docklike", "systray", "whiskermenu")]
 CALENDAR = "usr/share/cinnamon/applets/calendar@cinnamon.org/calendar.js"
 CALENDAR_APPLET = "usr/share/cinnamon/applets/calendar@cinnamon.org/applet.js"
 NEMO_ACTION = "usr/share/nemo/actions/change-background.nemo_action"
 
 
-def _mint_index() -> list[list[str]]:
-    lines = (MINT / "index.tsv").read_text(encoding="utf-8").splitlines()
+def _mint_index(folder: Path = MINT) -> list[list[str]]:
+    lines = (folder / "index.tsv").read_text(encoding="utf-8").splitlines()
     return [line.split("\t") for line in lines if line and not line.startswith("#")]
 
 
@@ -162,18 +165,6 @@ def _copy_patches(folder: Path) -> Path:
     return patches
 
 
-def _xfce_patches(folder: Path) -> Path:
-    """A copy of the patches with one more, on a file of an Xfce plugin: a package that is not Mint's."""
-
-    patches = _copy_patches(folder)
-    target = "usr/share/xfce4/panel/plugins/whiskermenu.desktop"
-    _write(patches, "whiskermenu-in-panel/4.18/whiskermenu.desktop.patch",
-           f"--- a/{target}\n+++ b/{target}\n@@ -1 +1 @@\n-a\n+b\n")
-    _write(folder, "debian/caramos-settings-xfce.d/20-plugins.patches",
-           f"whiskermenu-in-panel /{target} xfce4-whiskermenu-plugin local:.distrib\n")
-    return patches
-
-
 class PatchFilesTest(unittest.TestCase):
     """check() on Mint 22.3's own files (packages/caramos-desktop/tests/data/mint-22.3), changed as a new Mint would."""
 
@@ -187,7 +178,8 @@ class PatchFilesTest(unittest.TestCase):
         return cinnamon_patch_check.check(self.roots, VERSIONS, cinnamon_patch_check.load_patches(folder))
 
     def test_load_patches(self) -> None:
-        patches = cinnamon_patch_check.load_patches(cinnamon_patch_check.PATCHES)
+        patches = [patch for patch in cinnamon_patch_check.load_patches(cinnamon_patch_check.PATCHES)
+                   if patch.owner in cinnamon_patch_check.PACKAGES]
         self.assertEqual({patch.path: patch.name for patch in patches}, PATCHED)
         for patch in patches:
             with self.subTest(path=patch.path):
@@ -241,7 +233,7 @@ class PatchFilesTest(unittest.TestCase):
         # lunar/ gone: the two calendar files would leave the comparison, and the run would stay green.
         patches = _copy_patches(self.temp)
         shutil.rmtree(patches / "lunar")
-        self.assertEqual(len(cinnamon_patch_check.load_patches(patches)), 8)
+        self.assertEqual(len(cinnamon_patch_check.load_patches(patches)), 8 + len(NOT_CHECKED))
         message = f"no patch file for caramos-ota's change of {CALENDAR_APPLET}, {CALENDAR}"
         with self.assertRaisesRegex(ValueError, f"^{re.escape(message)}$"):
             cinnamon_patch_check.patches_to_check(patches)
@@ -258,13 +250,16 @@ class PatchFilesTest(unittest.TestCase):
         # Not a guess from the path: a file of Cinnamon's folder that another package ships is not Mint's to check.
         owners = {patch.path: patch.owner for patch in
                   cinnamon_patch_check.load_patches(cinnamon_patch_check.PATCHES)}
-        self.assertEqual(owners, {row[0].lstrip("/"): row[1] for row in _mint_index() if row[4] != "-"})
+        rows = _mint_index() + _mint_index(XFCE)
+        self.assertEqual(owners, {row[0].lstrip("/"): row[1] for row in rows if row[4] != "-"})
         patches = _copy_patches(self.temp)
         lines = self.temp / "debian/caramos-settings-cinnamon.d/20-code.patches"
         text = lines.read_text(encoding="utf-8")
         lines.write_text(text.replace("panel.js cinnamon-common", "panel.js another-package"), encoding="utf-8")
         loaded = cinnamon_patch_check.load_patches(patches)
-        self.assertEqual(cinnamon_patch_check.not_checked(loaded), ["not checked here: taskbar-room"])
+        self.assertEqual(
+            cinnamon_patch_check.not_checked(loaded), sorted([*NOT_CHECKED, "not checked here: taskbar-room"])
+        )
 
     def test_a_patch_without_a_line_is_refused(self) -> None:
         patches = _copy_patches(self.temp)
@@ -389,11 +384,9 @@ class PatchFilesTest(unittest.TestCase):
                 self.assertIn(f"tray-order: {SYSTRAY}", self.check())
 
     def test_xfce_patches_are_named_not_checked(self) -> None:
-        loaded = cinnamon_patch_check.load_patches(_xfce_patches(self.temp))
-        self.assertEqual(cinnamon_patch_check.not_checked(loaded), ["not checked here: whiskermenu-in-panel"])
+        loaded = cinnamon_patch_check.load_patches(cinnamon_patch_check.PATCHES)
+        self.assertEqual(cinnamon_patch_check.not_checked(loaded), NOT_CHECKED)
         self.assertEqual(cinnamon_patch_check.check(self.roots, VERSIONS, loaded), [])
-        today = cinnamon_patch_check.load_patches(cinnamon_patch_check.PATCHES)
-        self.assertEqual(cinnamon_patch_check.not_checked(today), [])
 
 
 class SeriesTest(unittest.TestCase):
@@ -530,6 +523,7 @@ class WholeRunTest(unittest.TestCase):
                 0,
                 [
                     "Release signed by FINGERPRINT",
+                    *NOT_CHECKED,
                     f"10 patched files apply to {versions}; 8 equal caramos-ota's changes",
                 ],
             ),
@@ -570,13 +564,8 @@ class WholeRunTest(unittest.TestCase):
                     patch.write_text(text.replace(plus, plus + " more"), encoding="utf-8")
                 status, lines = self.run_main(patches)
                 self.assertEqual(status, 1, lines)
-                self.assertEqual(lines[1:-1], [expected])
+                self.assertEqual(lines[1:-1], [*NOT_CHECKED, expected])
                 self.assertRegex(lines[-1], r"^0 of 10 patched files do not apply to .*; 7 of 8 equal caramos-ota's")
-
-    def test_xfce_patch_is_named(self) -> None:
-        status, lines = self.run_main(_xfce_patches(self.temp))
-        self.assertEqual(status, 0, lines)
-        self.assertEqual(lines[1], "not checked here: whiskermenu-in-panel")
 
     def test_a_mirror_that_is_down_exits_2_without_an_issue(self) -> None:
         # The workflow opens an issue only for exit 1; exit 2 turns the run red.

@@ -41,10 +41,10 @@ every kind but the script fragments. `debian/rules` runs the tool twice; a wrong
 | Put another package's original back | `<area>.originals`: `<target path> <owner>`, and reference copies at `/usr/share/caramos/originals/<Mint release>/<target path>` | Done by the postinst, when the drop-ins that replace the edit are in place. |
 | Take back one line CaramOS wrote into a file that a person or the installer may have edited | `<area>.line-back`: `<target path>TAB<the line now>TAB<the line to write>` | Only on the first install, and only when the file has exactly one such line. |
 | Fix a value in existing accounts | `payload/caramos-settings-common/usr/share/caramos/user-steps/<NNNN>-<scope>-<name>.py`, `<scope>` one of `all`, `cinnamon`, `xfce`; the number unique in the whole source | Run once per account. Every step ships in `caramos-settings-common`, so that a machine with both desktops runs both. |
-| Own script code | `<area>.preinst`, `.postinst`, `.prerm`, `.postrm`: plain sh, `$1` and `$2` as dpkg gives them, no `#!` line | Each fragment runs in a subshell of its own, so its variables and an `exit 0` stay inside; a failed command fails the script. It does nothing for an argument it does not know: a package with a patch also gets `triggered`. |
+| Own script code | `<area>.preinst`, `.postinst`, `.prerm`, `.postrm`: plain sh, `$1` and `$2` as dpkg gives them, no `#!` line | Each fragment runs in a subshell of its own, so its variables and an `exit 0` stay inside; a failed command fails the script. It does nothing for an argument it does not know: a package with a patch or a trigger also gets `triggered`. |
 | A dependency | `<area>.depends`, `<area>.recommends`: one relation per line | Joined into `${caramos:Depends}` and `${caramos:Recommends}`, which every stanza of `debian/control` holds. |
 | A trigger, a lintian override | `<area>.triggers`, `<area>.lintian-overrides` | Added to what debhelper wrote. |
-| A default of a setting with a schema (`gsettings`) | `gschema/<NN>-<name>.override`: `[schema]` or `[schema:DESKTOP]`, then `key=value`; and a row for each key and each desktop where it changes something in `tests/data/effective-defaults/<NN>-<name>.tsv` | `tools/join_schemas.py` joins the fragments into `zz_caramos.gschema.override` of `caramos-settings-common`, which wins over Mint's. A key that two fragments set stops the build. |
+| A default of a setting with a schema (`gsettings`) | `gschema/<NN>-<name>.override`: `[schema]` or `[schema:DESKTOP]`, then `key=value`; and a row for each key and each desktop where it changes something in `tests/data/effective-defaults/<NN>-<name>.tsv` | `tools/join_schemas.py` joins the fragments into `zz_caramos.gschema.override` of `caramos-settings-common`, which wins over Mint's. A key that two fragments set stops the build, and `tests/test_names_exist.py` is red when a theme, picture, font, logo or program that a fragment names does not exist. |
 | Vendored files | `debian/copyright.d/<NN>-<area>`: DEP-5 stanzas | Added to the `copyright` file of every binary package. |
 | Say which old files may be deleted | `data/leftovers/<NN>-<area>.txt`: `<target path>`, two spaces, `#` and the reason | [data/leftovers/README](data/leftovers/README). |
 
@@ -54,7 +54,8 @@ A file that has to be made at build time comes from a build step: an executable 
 
 `debian/rules` has no systemd snippets (an empty `override_dh_installsystemd`): a unit in `payload/` is shipped and nothing
 else happens, so the area that ships a unit with an `[Install]` section enables it in its own postinst (and purges it in its
-postrm). A test fails when a built package ships such a unit that its postinst does not name.
+postrm). A test fails when a built package ships such a unit that its postinst does not give to
+`deb-systemd-helper`.
 
 `<owner>` may name alternatives where it depends on the edition, `mint-info-cinnamon|mint-info-xfce`, but not in
 `.patches`. The owner need not be installed: the line takes effect when it comes. `local:.distrib` marks a path that a
@@ -86,6 +87,8 @@ copies each file of `lib/` whose functions a script uses into it, because a prei
 | `caramos_real PATH` | Where the path is on disk, `$DPKG_ROOT` included, a link followed inside the root. |
 | `caramos_copy FROM TO`, `caramos_settle TEMPORARY FINAL` | A copy, or a file the fragment wrote, that survives a power cut whole. Paths on disk. |
 | `caramos_md5 FILE`, `caramos_sha256 FILE` | The checksum of a file on disk. |
+| `caramos_login_text PATH FILE` | Whether FILE, on disk, holds a person's own text for `/etc/issue` or `/etc/issue.net` (`lib/identity.sh`). |
+| `caramos_divert_old FILE` | A free name next to FILE, on disk, for a file set aside: `<file>.dpkg-old`, or the first free `<file>.<n>.dpkg-old`. |
 
 "On disk" means written with `$DPKG_ROOT`; every other path argument is a target path, without it. `$caramos_event` is
 dpkg's first argument, for a function: there `$1` is its own.
@@ -111,20 +114,24 @@ calls made from those lines, `# lib/<name>.sh` above the functions of a library.
 | | any | the fragments, then debhelper's part |
 | prerm | any | debhelper's part, then the fragments |
 | | `remove` | for each `.patches` name, keeping its files together when one of them has to stay patched; undoing every diversion, the last line first |
-| postrm | any | debhelper's part, then the fragments |
+| postrm | any | debhelper's part |
+| | `remove`, `purge` | the dconf flag |
+| | any | the fragments |
 | | `remove`, `purge`, `abort-install`, `abort-upgrade` | putting an adopted file back that was not replaced |
 | | `remove`, `purge`, `abort-install` | deleting the `.caramos-new` that a kill can leave next to a target of `.originals` or `.line-back`; the diversions once more: dpkg runs no prerm for a package that was never configured |
-| | `remove`, `purge` | the dconf flag |
 
 The dconf flag, for a package with files under `/etc/dconf/db/`, asks caramos-ota's service to run `dconf update` at the
-next start. No script runs it: a running Cinnamon crashes under it.
+next start. No script runs it: a running Cinnamon crashes under it. The compiled database `/etc/dconf/db/local` belongs to
+no package. The package that is purged last deletes it, and the flag with it when nothing is left to compile:
+`30-defaults.postrm` of `caramos-settings-common`, or `40-session.postrm` of `caramos-settings-cinnamon`.
 
 ## Commands
 
 ```sh
 make -C packages/caramos-desktop lp-build   # HEAD built like Launchpad (no network) + lintian, .deb files in dist/
 make -C packages/caramos-desktop build      # .deb files from this folder (dpkg-buildpackage -us -uc -b)
-make -C packages/caramos-desktop test       # .deb files into dist/, then the tests in tests/
+make -C packages/caramos-desktop test-debs  # .deb files into dist/, caramos-ota's into dist/ota/
+make -C packages/caramos-desktop test       # the same, then the tests in tests/
 make -C packages/caramos-desktop source     # source package for the PPA (dpkg-buildpackage -S -us -uc -d)
 make -C packages/caramos-desktop upload-test N=1  # HEAD as <v>~test1-0caramos1 to the main PPA (docs/release-process.md)
 make -C packages/caramos-desktop clean
@@ -195,7 +202,27 @@ the name waits.
 `lib/patches.sh` that changes a file, and let each of them fail, over installs, updates and removals: 18 and 9 such
 sweeps. `make test` runs seven and three of them. `CARAMOS_SWEEPS=all` runs them all, which takes more than half an hour
 of processor time; the workflow `diversion-sweeps.yml` does that when the libraries or their tests change, and fails
-when one is skipped.
+when one is skipped. `tests/test_identity.py` does the same with the built `caramos-branding` and `caramos-ota`: after
+every kill the files with the system's name are read. Three of its sweeps are in `make test`; the others need the
+packages first (`make test-debs`).
+
+`tests/test_apt_repair.py` runs caramos-ota's daily check against the real `apt-get` and dpkg on a computer whose power
+went off in the middle of an install, without root and without network (`tests/apt_root.py`: apt's requests to any host
+but 127.0.0.1 are refused). Which part runs where:
+
+| | Cases |
+|---|---|
+| `make test`, the PR check `desktop-scripts`, on every pull request | seven states: the set cut in `caramos-settings-common` (the PPA then has the next release) and between two packages (the same release); the meta cut, with a repair that fails; `pkexec` new and its library old; caramos-ota on hold, with the set cut; `caramos-business` cut in its first install; no network. And caramos-ota's frozen `Depends` |
+| the workflow `apt-repair.yml`, when caramos-ota's update code, the libraries or these tests change, and by hand (`workflow_dispatch`) before each release | all of them, about 45 states, with `CARAMOS_SWEEPS=all`; it fails when one is skipped |
+
+To run all of them here (about five minutes of processor time):
+
+```sh
+make -C packages/caramos-desktop test-debs
+cd packages/caramos-desktop/tests
+CARAMOS_SWEEPS=all CARAMOS_DESKTOP_DEBS=../dist CARAMOS_OTA_DEB=$(echo ../dist/ota/*.deb) \
+  python3 -B -m unittest -v test_apt_repair
+```
 
 The tests refuse to run as root (`sudo make test`): dpkg runs the maintainer scripts outside a chroot there, so a path
 without `$DPKG_ROOT` would change the real system. The scripts get a minimal environment (`PATH`, `LANG`, `LC_ALL`,

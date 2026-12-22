@@ -1,8 +1,9 @@
 # Owners of every file the 1.7 packages take over (phase 0, item 4)
 
-Checked on 2026-12-20, and again on 2026-12-22 with thirteen more paths, in the root file systems of the two released
+Checked on 2026-12-20, and again with thirteen more paths on 2026-12-22 and with thirteen on 2026-12-23 (those of
+CaramOS 1.6.0, which these images do not have yet but for one), in the root file systems of the two released
 1.5.4 ISOs, `CaramOS-1.5.4-cinnamon-amd64.iso` and `CaramOS-1.5.4-xfce-amd64.iso`. The paths are those of
-[takeover-paths.txt](takeover-paths.txt) (502 paths; its header says where they come from and what is left out). For
+[takeover-paths.txt](takeover-paths.txt) (515 paths; its header says where they come from and what is left out). For
 each path and ISO:
 
 - **kind**: `f` file, `d` directory, `l` symlink, `-` absent from the image;
@@ -28,9 +29,9 @@ the adoption tables of design 4.5 still need the checksums of every old ISO and 
 
 | Class | Cinnamon | Xfce | What phase 2 does with it |
 |---|---|---|---|
-| Paths listed | 502 | 502 | |
-| Absent from the image | 96 | 92 | nothing to adopt on these images: the other edition's files; files of later migrations; paths design 4.1 adds; files a hook or a migration removes or moves away where it finds them (`/etc/xdg/autostart/ibus*.desktop`; `/etc/xdg/autostart-disabled/` is made only when there is one to move, and these images had none); files only other machines have: older installs (`Cinnamenu@json/3.2/applet.js`, the `/usr/local/bin/caramos-fcitx5-*` that v1_0_9 removes) or a set-up lab (`/etc/veyon/keys`); what the build lost (the 16 Tela-circle logos, `Watermark@germanfr`) |
-| **Owned by no package** (present) | 364 | 373 | adopt by checksum or ship as is (design 4.5, step 3) |
+| Paths listed | 515 | 515 | |
+| Absent from the image | 108 | 105 | nothing to adopt on these images: the other edition's files; files of later migrations; the English live session that 1.6.0 brought; paths design 4.1 adds; files a hook or a migration removes or moves away where it finds them (`/etc/xdg/autostart/ibus*.desktop`; `/etc/xdg/autostart-disabled/` is made only when there is one to move, and these images had none); files only other machines have: older installs (`Cinnamenu@json/3.2/applet.js`, the `/usr/local/bin/caramos-fcitx5-*` that v1_0_9 removes) or a set-up lab (`/etc/veyon/keys`); what the build lost (the 16 Tela-circle logos, `Watermark@germanfr`) |
+| **Owned by no package** (present) | 365 | 373 | adopt by checksum or ship as is (design 4.5, step 3) |
 | — of them regular files under `/etc` | 43 | 62 | become conffiles once a package ships them: `.caramos-adopt` (design 4.5) |
 | **Owned by a Mint or Ubuntu package** | 40 | 35 | divert or leave (design 4.2, B); listed below |
 | Owned by caramos-ota | 2 | 2 | leave in caramos-ota (design 4.1.4); listed below |
@@ -239,11 +240,17 @@ Each path with its owners and the ISOs where the class applies.
 | `/etc/skel/.themes/.gitkeep` | f | — |  | f | — |  |
 | `/etc/skel/.xinputrc` | f | — |  | f | — |  |
 | `/etc/skel/Desktop/nemo.desktop` | f | — |  | f | — |  |
+| `/etc/systemd/system/multi-user.target.wants/caramos-live-english.service` | - |  |  | - |  |  |
 | `/etc/timezone` | f | — |  | f | — |  |
 | `/etc/xdg/autostart/caramos-theme.desktop` | f | — |  | f | — |  |
 | `/etc/xdg/autostart/org.fcitx.Fcitx5.desktop` | f | — |  | f | — |  |
 | `/usr/bin/caramos-theme-apply` | f | — |  | f | — |  |
+| `/usr/lib/caramos` | - |  |  | - |  |  |
+| `/usr/lib/caramos/live-english` | - |  |  | - |  |  |
+| `/usr/lib/caramos/typing-off.sh` | - |  |  | - |  |  |
+| `/usr/lib/systemd/system/caramos-live-english.service` | - |  |  | - |  |  |
 | `/usr/lib/ubiquity/target-config/50caramos_root_label` | f | — |  | f | — |  |
+| `/usr/lib/ubiquity/target-config/60caramos_language` | - |  |  | - |  |  |
 | `/usr/share/applications/ubiquity.desktop` | f | ubiquity-frontend-gtk |  | f | ubiquity-frontend-gtk |  |
 | `/usr/share/backgrounds/caramos` | d | — |  | d | — |  |
 | `/usr/share/backgrounds/caramos/.gitkeep` | f | — |  | f | — |  |
@@ -507,6 +514,11 @@ Each path with its owners and the ISOs where the class applies.
 | `/usr/share/themes/CaramOS-Light/cinnamon/thumbnail.png` | f | — |  | f | — |  |
 | `/usr/share/ubiquity-slideshow/slides/apps.html` | f | — |  | f | — |  |
 | `/usr/share/ubiquity-slideshow/slides/community.html` | f | — |  | f | — |  |
+| `/usr/share/ubiquity-slideshow/slides/en/apps.html` | - |  |  | - |  |  |
+| `/usr/share/ubiquity-slideshow/slides/en/community.html` | - |  |  | - |  |  |
+| `/usr/share/ubiquity-slideshow/slides/en/updates.html` | - |  |  | - |  |  |
+| `/usr/share/ubiquity-slideshow/slides/en/welcome.html` | - |  |  | - |  |  |
+| `/usr/share/ubiquity-slideshow/slides/en/windows_apps.html` | - |  |  | - |  |  |
 | `/usr/share/ubiquity-slideshow/slides/icons-app/Facebook_Logo_(2019).png` | f | — |  | f | — |  |
 | `/usr/share/ubiquity-slideshow/slides/icons-app/Icon_of_Zalo.svg.png` | f | — |  | f | — |  |
 | `/usr/share/ubiquity-slideshow/slides/icons-app/animation-0036.png` | f | — |  | f | — |  |
@@ -518,6 +530,7 @@ Each path with its owners and the ISOs where the class applies.
 | `/usr/share/ubiquity-slideshow/slides/icons-app/splash.png` | f | — |  | f | — |  |
 | `/usr/share/ubiquity-slideshow/slides/icons-app/wps.png` | f | — |  | f | — |  |
 | `/usr/share/ubiquity-slideshow/slides/index.html` | f | ubiquity-slideshow-mint |  | f | ubiquity-slideshow-mint |  |
+| `/usr/share/ubiquity-slideshow/slides/l10n/vi/README` | - |  |  | - |  |  |
 | `/usr/share/ubiquity-slideshow/slides/link/slideshow.css` | f | — |  | f | — |  |
 | `/usr/share/ubiquity-slideshow/slides/screenshots/bg.png` | f | — |  | f | — |  |
 | `/usr/share/ubiquity-slideshow/slides/screenshots/caramos-logo.png` | f | — |  | f | — |  |
@@ -593,6 +606,7 @@ Each path with its owners and the ISOs where the class applies.
 | `/usr/share/cinnamon/applets/Cinnamenu@json/3.2/applet.js` | - |  |  | - |  |  |
 | `/usr/share/cinnamon/applets/Cinnamenu@json/5.8/applet.js` | f | — |  | - |  |  |
 | `/usr/share/cinnamon/applets/Cinnamenu@json/5.8/appsview.js` | f | — |  | - |  |  |
+| `/usr/share/cinnamon/applets/Cinnamenu@json/5.8/categoriesview.js` | f | — |  | - |  |  |
 | `/usr/share/cinnamon/applets/Cinnamenu@json/5.8/display.js` | f | — |  | - |  |  |
 | `/usr/share/cinnamon/applets/Cinnamenu@json/5.8/utils.js` | f | — |  | - |  |  |
 | `/usr/share/cinnamon/applets/Cinnamenu@json/5.8/caramosSearch.js` | f | — |  | - |  |  |
@@ -640,6 +654,7 @@ Each path with its owners and the ISOs where the class applies.
 | `/etc/systemd/system/fcitx5-lotus-server@.service` | - |  |  | - |  |  |
 | `/usr/local/sbin/caramos-fcitx5-lotus-system-enable` | f | — |  | f | — |  |
 | `/etc/skel/Desktop/caramos-app-center.desktop` | f | — |  | f | — |  |
+| `/etc/skel/Desktop/mintinstall.desktop` | - |  |  | - |  |  |
 | `/etc/X11/Xsession.d/60caramos-prime-gtk-visuals` | f | — |  | f | — |  |
 | `/etc/xdg/fcitx5/conf/classicui.conf` | f | — |  | f | — |  |
 | `/etc/systemd/system/earlyoom.service.d/caramos.conf` | f | — |  | f | — |  |
@@ -668,14 +683,19 @@ Each path with its owners and the ISOs where the class applies.
 | `/usr/share/icons/Tela-circle-dark/symbolic/status/fcitx-lotus-emoji-default-black.svg` | l | — |  | l | — |  |
 | `/etc/veyon/keys` | - |  |  | - |  |  |
 | `/etc/firefox/policies/policies.json` | f | — |  | f | — |  |
+| `/var/lib/lightdm/.config/gtk-3.0/gtk.css` | - |  |  | - |  |  |
 | `/usr/share/nemo/actions/change-background.nemo_action` | f | nemo-data |  | f | nemo-data |  |
 | `/etc/xdg/xdg-cinnamon/autostart/mintupdate.desktop` | - |  |  | - |  |  |
 | `/usr/local/share/applications/mintupdate.desktop` | - |  |  | - |  |  |
 | `/usr/share/xfce4/panel/plugins/whiskermenu.desktop` | - |  |  | f | xfce4-whiskermenu-plugin |  |
+| `/usr/share/xfce4/panel/plugins/whiskermenu.desktop.distrib` | - |  |  | - |  |  |
 | `/usr/share/xfce4/panel/plugins/docklike.desktop` | - |  |  | f | xfce4-docklike-plugin |  |
+| `/usr/share/xfce4/panel/plugins/docklike.desktop.distrib` | - |  |  | - |  |  |
 | `/usr/share/xfce4/panel/plugins/systray.desktop` | - |  |  | f | xfce4-panel |  |
+| `/usr/share/xfce4/panel/plugins/systray.desktop.distrib` | - |  |  | - |  |  |
 | `/usr/share/cinnamon/js/ui/panel.js` | f | cinnamon-common |  | - |  |  |
 | `/usr/bin/mint-remove-application` | f | mint-common |  | f | mint-common |  |
+| `/usr/bin/mint-remove-application.distrib` | - |  |  | - |  |  |
 | `/usr/local/share/applications/org.fcitx.Fcitx5.desktop` | - |  |  | - |  |  |
 | `/usr/local/share/applications/org.fcitx.fcitx5-migrator.desktop` | - |  |  | - |  |  |
 | `/usr/local/share/applications/kbd-layout-viewer5.desktop` | - |  |  | - |  |  |

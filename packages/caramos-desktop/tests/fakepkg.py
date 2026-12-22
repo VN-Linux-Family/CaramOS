@@ -1,5 +1,6 @@
 """Fake packages for the tests: make_deb (files and scripts as given), composed_deb (scripts made by the real
-tools/maintscripts.py with the real lib/) and failpoints (a copy that fails or is killed where a test says).
+tools/maintscripts.py with the real lib/) and failpoints (a copy that fails or is killed where a test says). Also
+whole_source and buildpackage: a small source package that dpkg-buildpackage builds.
 
 Paths in `files` are those of the installed system, with or without the first /. A content is text or bytes;
 ("target",) is a symlink, and (content, 0o755) a file with that mode instead of 0644.
@@ -8,6 +9,7 @@ Paths in `files` are those of the installed system, with or without the first /.
 from __future__ import annotations
 
 import hashlib
+import os
 import re
 import shutil
 import subprocess
@@ -151,6 +153,62 @@ def write_source(
     table = "# test\n" + "".join(f"{path}\t{sha256}\tota:test\n" for path, sha256 in rows)
     write_files(folder, {maintscripts.CHECKSUMS: table})
     (folder / "lib").symlink_to(LIB)
+
+
+# A unit that a small source package ships.
+UNIT = "[Unit]\nDescription=x\n[Service]\nExecStart=/bin/true\n[Install]\nWantedBy=multi-user.target\n"
+SOURCE_FILES = {
+    "control": """\
+Source: caramos-qa
+Section: misc
+Priority: optional
+Maintainer: Test <test@example.org>
+Standards-Version: 4.6.2
+Build-Depends: debhelper-compat (= 13)
+Rules-Requires-Root: no
+
+Package: BINARY
+Architecture: all
+Depends: ${misc:Depends}, ${caramos:Depends}
+Recommends: ${caramos:Recommends}
+Description: fake
+""",
+    "changelog": """\
+caramos-qa (1) UNRELEASED; urgency=medium
+
+  * Test.
+
+ -- Test <test@example.org>  Sun, 20 Dec 2026 10:00:00 +0700
+""",
+    "copyright": "Files: *\nCopyright: C\nLicense: GPL-3+\n",
+    "source/format": "3.0 (native)\n",
+}
+
+
+def whole_source(
+    folder: Path,
+    binary: str,
+    *,
+    areas: dict[str, str],
+    patch_files: dict[str, str] | None = None,
+    payload: dict[str, Content] | None = None,
+) -> None:
+    """A source package of one binary, version 1, with the real lib/, tools/ and debian/rules."""
+    write_source(folder, binary, areas=areas, patch_files=patch_files)
+    (folder / "lib").unlink()
+    for name in ("lib", "tools"):
+        shutil.copytree(PACKAGE_DIR / name, folder / name)
+    write_files(folder / "payload" / binary, payload)
+    write_files(folder / "debian", {name: text.replace("BINARY", binary) for name, text in SOURCE_FILES.items()})
+    shutil.copy(PACKAGE_DIR / "debian/rules", folder / "debian/rules")
+    (folder / "debian/rules").chmod(0o755)
+
+
+def buildpackage(folder: Path) -> subprocess.CompletedProcess[str]:
+    """dpkg-buildpackage as on Launchpad's builder, which has no home folder; the .deb files come next to `folder`."""
+    env = {"PATH": os.environ["PATH"], "HOME": "/sbuild-nonexistent", "LANG": "C.UTF-8", "LC_ALL": "C.UTF-8"}
+    command = ["dpkg-buildpackage", "-us", "-uc", "-b"]
+    return subprocess.run(command, cwd=folder, env=env, capture_output=True, text=True, check=False)
 
 
 def composed_deb(

@@ -270,6 +270,9 @@ class SelfUpdateTests(unittest.TestCase):
                 mock.patch.object(cli.auto_update, "apt_busy", return_value=apt_busy), \
                 mock.patch.object(cli, "finish_interrupted_dpkg", side_effect=lambda: installed.append("repair")), \
                 mock.patch.object(apt, "package_status", side_effect=package_status), \
+                mock.patch.object(cli, "package_status", side_effect=package_status), \
+                mock.patch.object(cli, "held_packages", return_value=set()), \
+                mock.patch.object(cli, "install_alone", return_value=False), \
                 mock.patch.object(cli, "candidate_version", side_effect=lambda name: candidates.get(name, "")), \
                 mock.patch.object(apt, "candidate_version", side_effect=lambda name: candidates.get(name, "")), \
                 mock.patch.object(cli, "broken_packages", return_value=["nvidia-dkms-470"]), \

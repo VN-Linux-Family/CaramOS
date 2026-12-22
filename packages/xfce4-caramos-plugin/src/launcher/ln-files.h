@@ -83,6 +83,7 @@ gboolean ln_files_is_for (LnFiles *files, const char *query);
 void ln_files_set_root (LnFiles *files, const char *path);
 guint ln_files_get_kept (LnFiles *files);
 guint ln_files_get_folders (LnFiles *files);
+guint ln_files_get_names (LnFiles *files);
 gboolean ln_files_is_walking (LnFiles *files);
 
 /* Opens URI with the program the account opens it with, on WIDGET's display (may be NULL). */

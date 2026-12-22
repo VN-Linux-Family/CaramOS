@@ -1,0 +1,288 @@
+#!/usr/bin/python3 -IS
+"""boot-cover FRAMES: CaramOS's boot animation goes on until the desktop is drawn.
+
+Plymouth stops when Xorg starts, and the desktop is drawn some seconds later: the screen was black in between. LightDM
+runs this (boot-cover-start, display-setup-script) as soon as Xorg is up. A black window over the whole screen shows
+the same logo, at the same place, with the same frames, until one of these:
+
+  - the login screen has its window;
+  - the desktop is there: its desktop window, and on Xfce the taskbar too, both with a picture in them (on a weak
+    computer they are open for seconds before anything is drawn), plus a moment for the rest;
+  - on Cinnamon, the taskbar has its place but no desktop window comes (desktop icons off): BAR_LIMIT seconds later;
+  - the window manager has run for WM_LIMIT seconds, or LIMIT seconds have passed;
+  - a key or a click.
+
+Only Python's own library, libX11 and libXinerama: it must be on the screen in a tenth of a second.
+"""
+import ctypes as C
+import os
+import select
+import sys
+import time
+import zlib
+
+SIZE = 240  # the frames are SIZE x SIZE, 32 bits, blue first, on black (tools/khe-frames.py --cover)
+FPS = 30
+LIMIT = 60.0
+WM_LIMIT = 25.0  # a weak computer needs 15 s from its window manager to its desktop
+BAR_LIMIT = 8.0
+REOPEN = (0.3, 2.0)  # xfwm4 never draws a window that was open before its compositor: open it again after
+DRAW_LIMIT = 6.0  # a black wallpaper never looks drawn
+SETTLE = 0.8
+NOBODY = 65534
+L, U, I, P = C.c_long, C.c_ulong, C.c_int, C.c_void_p
+
+
+class Screen(C.Structure):
+    _fields_ = [("number", I), ("x", C.c_short), ("y", C.c_short), ("w", C.c_short), ("h", C.c_short)]
+
+
+class Attributes(C.Structure):  # XWindowAttributes
+    _fields_ = [("x", I), ("y", I), ("width", I), ("height", I), ("border", I), ("depth", I), ("visual", P),
+                ("root", U), ("c_class", I), ("bit_gravity", I), ("win_gravity", I), ("backing_store", I),
+                ("backing_planes", U), ("backing_pixel", U), ("save_under", I), ("colormap", U),
+                ("map_installed", I), ("map_state", I), ("all_event_masks", L), ("your_event_mask", L),
+                ("do_not_propagate_mask", L), ("override_redirect", I), ("screen", P)]
+
+
+class SetAttributes(C.Structure):  # XSetWindowAttributes
+    _fields_ = [("background_pixmap", U), ("background_pixel", U), ("border_pixmap", U), ("border_pixel", U),
+                ("bit_gravity", I), ("win_gravity", I), ("backing_store", I), ("backing_planes", U),
+                ("backing_pixel", U), ("save_under", I), ("event_mask", L), ("do_not_propagate_mask", L),
+                ("override_redirect", I), ("colormap", U), ("cursor", U)]
+
+
+def finished(now, started, wm_since, bar_since, ready_since, greeter):
+    """Whether the cover goes away: the login screen is there, the desktop had its moment, or the time is up."""
+    if greeter or now - started > LIMIT:
+        return True
+    if ready_since is not None and now - ready_since >= SETTLE:
+        return True
+    if bar_since is not None and now - bar_since > BAR_LIMIT:
+        return True
+    return wm_since is not None and now - wm_since > WM_LIMIT
+
+
+def desktop_ready(types, wm_name):
+    """types: the _NET_WM_WINDOW_TYPE names of the managed windows. Cinnamon draws its taskbar itself, so its desktop
+    window is enough; elsewhere (Xfce) the taskbar is a window of its own and must be there too."""
+    if "_NET_WM_WINDOW_TYPE_DESKTOP" not in types:
+        return False
+    return "muffin" in wm_name.lower() or "_NET_WM_WINDOW_TYPE_DOCK" in types
+
+
+class Cover:
+    def __init__(self, frames):
+        x = self.x = C.CDLL("libX11.so.6")
+        for name, result, args in (
+                ("XOpenDisplay", P, [C.c_char_p]), ("XDefaultRootWindow", U, [P]), ("XDefaultScreen", I, [P]),
+                ("XDefaultDepth", I, [P, I]), ("XDefaultVisual", P, [P, I]), ("XDefaultGC", P, [P, I]),
+                ("XCreateWindow", U, [P, U, I, I, C.c_uint, C.c_uint, C.c_uint, I, C.c_uint, P, U, P]),
+                ("XCreatePixmap", U, [P, U, C.c_uint, C.c_uint, C.c_uint]),
+                ("XCreateImage", P, [P, P, C.c_uint, I, I, C.c_char_p, C.c_uint, C.c_uint, I, I]),
+                ("XPutImage", I, [P, U, P, P, I, I, I, I, C.c_uint, C.c_uint]),
+                ("XCopyArea", I, [P, U, U, P, I, I, C.c_uint, C.c_uint, I, I]),
+                ("XCreateBitmapFromData", U, [P, U, C.c_char_p, C.c_uint, C.c_uint]),
+                ("XCreatePixmapCursor", U, [P, U, U, P, P, C.c_uint, C.c_uint]),
+                ("XMapRaised", I, [P, U]), ("XDestroyWindow", I, [P, U]),
+                ("XGetSelectionOwner", U, [P, U]), ("XRaiseWindow", I, [P, U]), ("XClearWindow", I, [P, U]),
+                ("XMoveResizeWindow", I, [P, U, I, I, C.c_uint, C.c_uint]), ("XSync", I, [P, I]), ("XFlush", I, [P]),
+                ("XPending", I, [P]), ("XNextEvent", I, [P, P]), ("XConnectionNumber", I, [P]),
+                ("XInternAtom", U, [P, C.c_char_p, I]), ("XGetAtomName", P, [P, U]), ("XFree", I, [P]),
+                ("XGetWindowAttributes", I, [P, U, P]), ("XSelectInput", I, [P, U, L]),
+                ("XGetImage", P, [P, U, I, I, C.c_uint, C.c_uint, U, I]),
+                ("XQueryTree", I, [P, U, P, P, P, P]),
+                ("XGetWindowProperty", I, [P, U, U, L, L, I, U, P, P, P, P, P]), ("XCloseDisplay", I, [P])):
+            f = getattr(x, name)
+            f.restype, f.argtypes = result, args
+        # A window that went away between two questions is an X error: ignore it (the default handler exits).
+        self.handler = C.CFUNCTYPE(I, P, P)(lambda *_: 0)
+        x.XSetErrorHandler(self.handler)
+        self.d = x.XOpenDisplay(None)
+        if not self.d:
+            raise SystemExit("boot-cover: no display")
+        n = x.XDefaultScreen(self.d)
+        self.root, self.gc, self.depth = x.XDefaultRootWindow(self.d), x.XDefaultGC(self.d, n), x.XDefaultDepth(self.d, n)
+        if self.depth != 24:
+            raise SystemExit("boot-cover: not a 24-bit screen")
+        self.size = self.root_size()
+        dot, colour = x.XCreateBitmapFromData(self.d, self.root, b"\0", 1, 1), (C.c_ubyte * 64)()
+        self.cursor = x.XCreatePixmapCursor(self.d, dot, dot, colour, colour, 0, 0)  # none to be seen
+        self.w = self.window()
+        x.XSelectInput(self.d, self.root, 1 << 17)  # StructureNotify: the screen changes size
+        self.frames = []
+        visual, step = x.XDefaultVisual(self.d, n), SIZE * SIZE * 4
+        for at in range(0, len(frames), step):
+            data = C.create_string_buffer(frames[at:at + step], step)
+            image = x.XCreateImage(self.d, visual, self.depth, 2, 0, C.cast(data, C.c_char_p), SIZE, SIZE, 32, SIZE * 4)
+            pixmap = x.XCreatePixmap(self.d, self.root, SIZE, SIZE, self.depth)
+            x.XPutImage(self.d, pixmap, self.gc, image, 0, 0, 0, 0, SIZE, SIZE)
+            self.frames.append(pixmap)
+            if len(self.frames) == 1:
+                self.places = self.screens()
+                x.XMapRaised(self.d, self.w)
+                self.draw(0)
+        x.XSync(self.d, 0)
+
+    def window(self):
+        a = SetAttributes(background_pixel=0, override_redirect=1, event_mask=(1 << 0) | (1 << 2) | (1 << 15),
+                          cursor=self.cursor)
+        # CWBackPixel | CWOverrideRedirect | CWEventMask | CWCursor
+        return self.x.XCreateWindow(self.d, self.root, 0, 0, *self.size, 0, 0, 1, None,
+                                    (1 << 1) | (1 << 9) | (1 << 11) | (1 << 14), C.byref(a))
+
+    def root_size(self):
+        a = Attributes()
+        self.x.XGetWindowAttributes(self.d, self.root, C.byref(a))
+        return a.width, a.height
+
+    def screens(self):
+        """Where the logo goes: the middle of every monitor, as Plymouth draws it."""
+        try:
+            lib = C.CDLL("libXinerama.so.1")
+            lib.XineramaQueryScreens.restype = C.POINTER(Screen)
+            lib.XineramaQueryScreens.argtypes = [P, C.POINTER(I)]
+            count = I()
+            found = lib.XineramaQueryScreens(self.d, C.byref(count))
+            places = {(s.x + (s.w - SIZE) // 2, s.y + (s.h - SIZE) // 2) for s in found[:count.value]}
+        except (OSError, ValueError):
+            places = set()
+        return places or {((self.size[0] - SIZE) // 2, (self.size[1] - SIZE) // 2)}
+
+    def draw(self, n):
+        self.last = n
+        for x, y in self.places:
+            self.x.XCopyArea(self.d, self.frames[n % len(self.frames)], self.w, self.gc, 0, 0, SIZE, SIZE, x, y)
+        self.x.XFlush(self.d)
+
+    def prop(self, window, name, longs=True):
+        """A property's values: numbers, or bytes. Empty when it is not there."""
+        kind, form, count, left, data = U(), I(), U(), U(), P()
+        atom = self.x.XInternAtom(self.d, name, 0)
+        if self.x.XGetWindowProperty(self.d, window, atom, 0, 1024, 0, 0, C.byref(kind), C.byref(form),
+                                     C.byref(count), C.byref(left), C.byref(data)) or not data.value:
+            return [] if longs else b""
+        try:
+            if longs:
+                return list(C.cast(data, C.POINTER(U))[:count.value]) if form.value == 32 else []
+            return C.string_at(data, count.value) if form.value == 8 else b""
+        finally:
+            self.x.XFree(data)
+
+    def viewable(self, window):
+        a = Attributes()
+        return bool(self.x.XGetWindowAttributes(self.d, window, C.byref(a))) and a.map_state == 2
+
+    def window_manager(self):
+        check = self.prop(self.root, b"_NET_SUPPORTING_WM_CHECK")
+        return self.prop(check[0], b"_NET_WM_NAME", False).decode("utf-8", "replace") if check else None
+
+    def composited(self):
+        return bool(self.x.XGetSelectionOwner(self.d, self.x.XInternAtom(self.d, b"_NET_WM_CM_S0", 0)))
+
+    def reopen(self):
+        """A new window in the old one's place: opening the old one again does not make xfwm4 draw it."""
+        old, self.w = self.w, self.window()
+        self.x.XMapRaised(self.d, self.w)
+        self.draw(self.last)
+        self.x.XDestroyWindow(self.d, old)
+
+    def drawn(self, window):
+        """Whether the window's middle row has anything but black."""
+        a = Attributes()
+        if not self.x.XGetWindowAttributes(self.d, window, C.byref(a)) or a.map_state != 2:
+            return False
+        image = self.x.XGetImage(self.d, window, 0, a.height // 2, a.width, 1, 0xFFFFFFFF, 2)
+        if not image:
+            return False
+        data = C.cast(image + 16, C.POINTER(P))[0]  # XImage: four ints, then the pixels
+        row = C.string_at(data, a.width * 4)
+        self.x.XFree(data)
+        self.x.XFree(image)
+        return any(max(row[n::4]) > 16 for n in range(3))
+
+    def types(self):
+        """The managed windows on the screen: {type name: [window, ...]}."""
+        names = {}
+        for window in self.prop(self.root, b"_NET_CLIENT_LIST"):
+            if self.viewable(window):
+                for atom in self.prop(window, b"_NET_WM_WINDOW_TYPE"):
+                    text = self.x.XGetAtomName(self.d, atom)
+                    if text:
+                        names.setdefault(C.string_at(text).decode(), []).append(window)
+                        self.x.XFree(text)
+        return names
+
+    def pictures(self, types, wm_name):
+        """Cinnamon's desktop window is see-through over the wallpaper: there it is enough that it is open."""
+        return "muffin" in wm_name.lower() or all(
+            any(self.drawn(w) for w in types[kind]) for kind in ("_NET_WM_WINDOW_TYPE_DESKTOP", "_NET_WM_WINDOW_TYPE_DOCK"))
+
+    def taskbar(self):
+        """Whether a taskbar has its place: the work area is smaller than the screen."""
+        area = self.prop(self.root, b"_NET_WORKAREA")[:4]
+        return len(area) == 4 and 0 < area[2] * area[3] < self.size[0] * self.size[1]
+
+    def greeter(self):
+        root, parent, children, count = U(), U(), P(), C.c_uint()
+        if not self.x.XQueryTree(self.d, self.root, C.byref(root), C.byref(parent), C.byref(children), C.byref(count)):
+            return False
+        windows = list(C.cast(children, C.POINTER(U))[:count.value]) if children.value else []
+        if children.value:
+            self.x.XFree(children)
+        return any(b"greeter" in self.prop(w, b"WM_CLASS", False).lower() and self.viewable(w)
+                   for w in windows if w != self.w)
+
+    def run(self):
+        x, event = self.x, (L * 24)()
+        started = asked = time.monotonic()
+        wm_since = drawing_since = bar_since = open_since = ready_since = None
+        again = list(REOPEN)
+        while True:
+            now = time.monotonic()
+            while x.XPending(self.d):
+                x.XNextEvent(self.d, event)
+                if (C.cast(event, C.POINTER(I))[0] & 0x7F) in (2, 4):  # KeyPress, ButtonPress
+                    return
+            if now - asked >= 0.2:
+                asked = now
+                if self.root_size() != self.size:
+                    self.size, self.places = self.root_size(), self.screens()
+                    x.XMoveResizeWindow(self.d, self.w, 0, 0, *self.size)
+                    x.XClearWindow(self.d, self.w)
+                name = self.window_manager()
+                if name is not None and wm_since is None:
+                    wm_since = now
+                if ready_since is None and name is not None:
+                    types = self.types()
+                    if desktop_ready(types, name):
+                        open_since = open_since or now
+                        if now - open_since > DRAW_LIMIT or self.pictures(types, name):
+                            ready_since = now
+                if name is not None and "muffin" not in name.lower() and self.composited():
+                    drawing_since = drawing_since or now
+                    if again and now - drawing_since >= again[0]:
+                        again.pop(0)
+                        self.reopen()
+                if bar_since is None and name is not None and "muffin" in name.lower() and self.taskbar():
+                    bar_since = now
+                if finished(now, started, wm_since, bar_since, ready_since, name is None and self.greeter()):
+                    return
+                x.XRaiseWindow(self.d, self.w)
+            self.draw(int((now - started) * FPS))
+            select.select([x.XConnectionNumber(self.d)], [], [], 1 / FPS)
+
+
+def main(argv):
+    with open(argv[1], "rb") as f:
+        cover = Cover(zlib.decompress(f.read()))
+    if os.getuid() == 0:  # the display is open: nothing here needs root any more
+        os.setgroups([])
+        os.setgid(NOBODY)
+        os.setuid(NOBODY)
+    cover.run()
+    cover.x.XCloseDisplay(cover.d)
+
+
+if __name__ == "__main__":
+    main(sys.argv)

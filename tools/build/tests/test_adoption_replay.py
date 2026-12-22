@@ -692,12 +692,13 @@ class ReplayTests(TempDirTestCase):
 
     def test_what_a_migration_says_it_wrote_is_checked(self) -> None:
         # Such a line needs no row, because the program saw the file change; also one in a home, and through a link.
+        # Each write has another length: two within one tick of the clock would look like none.
         self.add_seed({"etc/skel/link": "x\n"})
         self.release("1.1", {
             "a": runs("Path(ROOT, 'home/b c').write_text('x'); context.log(f'icon in Vietnamese: {ROOT}/home/b c')"),
             "b": runs("os.symlink('known.conf', ROOT + '/etc/link'); Path(ROOT, 'etc/known.conf').write_text('x'); "
                       "context.log(f'write {ROOT}/etc/link')"),
-            "c": runs("Path(ROOT, 'etc/known.conf').write_text('y'); context.log(f'write {ROOT}/etc/logo.png')"),
+            "c": runs("Path(ROOT, 'etc/known.conf').write_text('longer'); context.log(f'write {ROOT}/etc/logo.png')"),
         })
         (self.work / "ignored").write_text("/etc/link\tfor this test\n/etc/caramos-release\tcaramos-ota's own\n")
         lines = self.replay()[1]["states"][1]["lines"]

@@ -42,6 +42,10 @@ with the replay of 2b's Task 7.
 `dpkg-divert` makes: `whiskermenu.desktop.distrib`, `docklike.desktop.distrib`, `systray.desktop.distrib` and
 `mint-remove-application.distrib`. So 502 paths; none of the six is on the 1.5.4 images.
 
+**23/12 (merge of 1.6.0):** 515 paths. The thirteen new ones are the files of the "CaramOS (English)" live session and its
+installer (overlay; they stay in the ISO's overlay, 2e Task 8) and Cinnamenu's `5.8/categoriesview.js`, which migration
+20261216100100 patches. That one left `tools/build/adoption/ignored-paths.txt`.
+
 To find more of the same kind: every string literal of every migration, compared with takeover-paths.txt without
 counting a listed parent folder as cover (Task 3's scan), restricted this time to the D-, E- and H-only rows.
 
@@ -201,6 +205,11 @@ caramos-ota's real changelog, is skipped because caramos-ota has no 1.6.x yet (`
 run in `qa-runs/` and change PKG-04 to "đạt". This must be done before phase 2 is signed: phase 2 requires every P0
 of PKG.
 
+**Done 23/12 (merge of 1.6.0, `main` `aa7465f0`):** caramos-ota's changelog has `1.6.0-0caramos1` now, and
+`test_above_caramos_ota_1_6` ran and read `ok` in the full suite on the development computer. The run is in
+[qa-runs/phase-2.md](../qa-runs/phase-2.md). Open: the link to the `desktop-scripts` log of the merge PR, which exists
+only once that PR is open.
+
 
 ## 10. The daily Cinnamon check must stop checking out this branch (CIN-01)
 
@@ -220,6 +229,11 @@ that the next daily run's checkout step shows `main`.
 **Done 21/12 (this PR):** the first merge of `main` into this branch (main `621ac04`) removed `ref:
 caramos-1.7-packages`, its comment and the empty `with:` from the branch's copy of `cinnamon-patches.yml`. `main`'s
 copy still checks out this branch until 1.7.0; after 1.7.0, check that the next daily run's checkout step shows `main`.
+
+**The same for `rebuild-alerts.yml` (23/12, merge of 1.6.0):** `main` has its own copy of this workflow now, with `ref:
+caramos-1.7-packages`, because the report's code lives only here. Git met two new files with one name; the merge kept the
+branch's copy, which has no `ref:`. Only `main`'s copy is scheduled until 1.7.0, and the 1.7.0 merge carries the removal.
+After 1.7.0, look at the checkout step of its next daily run too.
 
 ## 11. Small items left from phases 0–1 (deferred minors)
 
@@ -333,9 +347,10 @@ Source: `reviews/2026-12-21-duyet-vong-5.md` and the owner's answers of 21/12 (d
 - `caramos-branding` ships a lightdm-gtk-greeter drop-in, `99_zz-caramos.conf`, which sorts after `99_linuxmint.conf`
   (`99_caramos.conf` would sort before it).
 - `caramos-branding` also ships `/etc/default/grub.d/60_caramos.cfg`, which sorts after `50_linuxmint.cfg`.
-- `caramos-settings-common` ships a `zram-generator.conf.d/` drop-in with migration v1_0_3's values and depends on
-  systemd-zram-generator. The postinst of each puts the original back when the file's checksum is a known CaramOS
-  version (adoption tables of design 4.5); a user's edit stays and is logged.
+- `caramos-settings-common` ships a `zram-generator.conf.d/` drop-in with migration v1_0_3's values and recommends
+  systemd-zram-generator (a `Depends` would bring it back to a person who removed it to have no zram). The postinst of
+  each puts the original back when the file's checksum is a known CaramOS version (adoption tables of design 4.5); a
+  user's edit stays and is logged.
 - `/etc/skel/.bashrc` and `.profile`: hook 0100's `sed` of `mint` changes nothing on noble's bash 5.2.21-2ubuntu4
   (checked 21/12 on a noble system: no word `mint`, md5 equal to dpkg's record), so no drop-in. ID-05 confirms on the
   1.x VMs; a mismatch there means a drop-in after all.

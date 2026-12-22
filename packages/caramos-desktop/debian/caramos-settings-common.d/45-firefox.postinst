@@ -6,8 +6,31 @@
 # are a line in the log and a new try at the next configure: three entries never hold an upgrade up. Only a fault of the
 # program fails the script.
 # On abort-remove too: the prerm's removal deleted that list first, so the entries come back.
+#
+# The agent of caramos-business before 0.4.3 writes the file back every five minutes without what others added since,
+# and what is taken out stays out. So the merge waits until dpkg has configured 0.4.3, which starts the new agent, or
+# the package is gone; 45-firefox.triggers then runs this again. No Breaks instead: where no 0.4.3 is offered, or
+# caramos-business is held, a Breaks takes caramos-business away or holds CaramOS's packages back for ever.
 case "$1" in
-    configure | abort-remove)
+    configure | abort-remove | triggered)
+        business=$(dpkg-query -W -f '${db:Status-Status} ${Version}' caramos-business 2>/dev/null) || business=
+        case "$business" in
+            '' | 'not-installed '* | 'config-files '*) ;;
+            'installed '* | 'triggers-'*)
+                if dpkg --compare-versions "${business#* }" lt 0.4.3~; then
+                    caramos_log "firefox: CaramOS's entries wait for caramos-business 0.4.3"
+                    exit 0
+                fi
+                ;;
+            *)
+                # Unpacked, and configured after us: its files came before we could be told. Ask for our trigger, which
+                # dpkg handles when everything of the call is configured.
+                if [ "$1" != triggered ]; then
+                    dpkg-trigger --no-await /usr/lib/caramos-business/caramos-business-agent || true
+                fi
+                exit 0
+                ;;
+        esac
         status=0
         "$DPKG_ROOT/usr/libexec/caramos/firefox-policies" merge --root "${DPKG_ROOT:-/}" || status=$?
         case "$status" in

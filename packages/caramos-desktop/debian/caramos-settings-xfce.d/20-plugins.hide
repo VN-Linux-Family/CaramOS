@@ -1,0 +1,4 @@
+# The Xfce edition has nowhere to add an online account, but gvfs starts GNOME Online Accounts in every session (three
+# processes, about 10 MB) to watch for their drives. Migration 20261119100200 diverted the same file on 1.x machines.
+# gvfs reads only *.monitor.
+/usr/share/gvfs/remote-volume-monitors/goa.monitor gvfs-backends local:.distrib

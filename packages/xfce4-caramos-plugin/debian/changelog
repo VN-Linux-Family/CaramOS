@@ -1,9 +1,50 @@
-xfce4-caramos-plugin (2.20.0) UNRELEASED; urgency=medium
+xfce4-caramos-plugin (2.21.0) UNRELEASED; urgency=medium
 
   * caramos-launcher --use: the panel it restarts finds CaramOS's Xfce defaults in
     /usr/share/caramos/xfce too, in the order /etc/xdg/caramos-xfce,
     /usr/share/caramos/xfce, the rest (each only where it exists); machines
     with only the old folder get the order they had.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Wed, 23 Dec 2026 01:45:00 +0700
+
+xfce4-caramos-plugin (2.20.0) noble; urgency=medium
+
+  * Launcher (launcher-6): with pins from CaramOS Looks, two rows of pinned
+    apps over the groups' folders, as on Cinnamon (owner 22/12); with the
+    groups' column they are its first group and what it opens on. A right
+    click on an app pins or unpins it (~/.config/caramos/menu-pins, the
+    same file on both editions). The search
+    box has no ground of its own, as there. The bubble is as tall as its home view (320 px at least), no
+    longer 656 px with nothing under the last row.
+  * Hot corner (hot-corner-1): caramos-hot-corner, CaramOS Looks' "Hot
+    corner" on Xfce, as on Cinnamon: the pointer in the corner picked shows
+    the desktop, or opens xfdashboard (Recommends) at its windows and
+    workspaces; xfdashboard runs only while open. It waits on XInput 2 raw
+    motion: nothing wakes it while the pointer stays still.
+  * Feedback & Help (feedback-1): the caramos-feedback plugin, as CaramOS
+    Cinnamon's applet: the question mark opens its menu (ask for help,
+    report a bug, send feedback, Driver Check, the requests VNLF accepted).
+    Its button is as wide as its icon and CSS, not a square as wide as the
+    panel is high as the launcher it replaces was (X8 of caramos-looks).
+  * Control Center: Power mode falls back to power-profile-balanced-symbolic
+    under a theme without preferences-system-power-symbolic, as the
+    Cinnamon applet now does (under Unity's Humanity it drew a colour
+    icon).
+  * Control Center: a tile's icon in the middle of its two lines, as the
+    Cinnamon applet's, not of the whole tile (1 px lower).
+  * Control Center: the sliders' track and value where the Cinnamon
+    applet's are (21/12: the track ran 5 px further left and 12 px further
+    right, the value sat 4 px nearer the arrow).
+  * Control Center (cc-icons-1): the icons at the sizes of the Cinnamon
+    applet's layout, drawn at that size (tiles 16, quick settings 20,
+    "Kính kiểu macOS" 18; round buttons 15, 16, 22), and centred in their
+    slot. Before, CaramOS Looks scaled 16 px icons, blurred, and the icon
+    theme drew another picture (MacTahoe's settings button: a gear where
+    Cinnamon has switches); under "Kính kiểu macOS" each tile's icon sat
+    on the left of its round badge (owner 21/12). The popup stands on the
+    screen's edge as the applet's (the quick settings 8 px off it, as
+    there; CaramOS's card and Windows 11's were 4 px off), and the Tahoe
+    sliders' parts are 8 px apart.
   * App name: the name's box (#caramos-appname) takes :hover while the
     pointer is over the plugin, so CaramOS Looks lights it as Cinnamon's
     applet; GTK gives :hover only to a widget with a window (owner 21/12:
@@ -91,7 +132,7 @@ xfce4-caramos-plugin (2.20.0) UNRELEASED; urgency=medium
     the wallpaper's shapes show through); else Launchpad's (the release
     set's blur/ copy, <name>-blur.jpg), blurred 36 px.
 
- -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 20 Dec 2026 10:00:00 +0700
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Tue, 22 Dec 2026 20:16:20 +0700
 
 xfce4-caramos-plugin (2.19.0) UNRELEASED; urgency=medium
 

@@ -5,8 +5,11 @@ which patch of patches/ changes each and what comes out. tests/data/forms-1.x/in
 have besides Mint's file and today's patched one; the files themselves are not kept, only the diffs from Mint's file to
 the form, in patches/ next to the patch, where the package needs them to get back to Mint's bytes (design 4.4).
 
-In both indexes a path is the absolute path on an installed system, "-" stands for no patch, and lines that start with
-"#" are comments.
+tests/data/noble-xfce/ holds, in the same form, the files of the Xfce edition's packages that caramos-settings-xfce
+patches or hides.
+
+In all three indexes a path is the absolute path on an installed system, "-" stands for no patch, and lines that start
+with "#" are comments.
 """
 
 from __future__ import annotations
@@ -21,6 +24,7 @@ from typing import NamedTuple
 TESTS = Path(__file__).resolve().parent
 PATCHES = TESTS.parent / "patches"
 MINT = TESTS / "data/mint-22.3"
+XFCE = TESTS / "data/noble-xfce"
 FORMS_INDEX = TESTS / "data/forms-1.x/index.tsv"
 # The options the packages call patch with, on a temporary copy. --batch alone would take a patch out again when the
 # file already has it, and exit 0; with --forward it exits 1. --fuzz=0: a patch applies exactly or not at all.
@@ -38,7 +42,7 @@ class MintFile(NamedTuple):
     md5: str  # as dpkg records it in the package's md5sums
     patch: str | None  # the name of the patch, a folder of patches/
     patched_sha256: str | None
-    file: Path  # Mint's file in tests/data/mint-22.3
+    file: Path  # the package's file in tests/data/mint-22.3 or tests/data/noble-xfce
 
     @property
     def patch_file(self) -> Path:
@@ -61,8 +65,10 @@ def _rows(index: Path) -> list[list[str]]:
     return [line.split("\t") for line in lines if line and not line.startswith("#")]
 
 
-def _mint_file(path: str, package: str, version: str, md5: str, patch: str, patched_sha256: str) -> MintFile:
-    file = MINT / package / path.lstrip("/")
+def _mint_file(
+    folder: Path, path: str, package: str, version: str, md5: str, patch: str, patched_sha256: str
+) -> MintFile:
+    file = folder / package / path.lstrip("/")
     if patch == "-":
         return MintFile(path, package, version, md5, None, None, file)
     return MintFile(path, package, version, md5, patch, patched_sha256, file)
@@ -72,7 +78,8 @@ def _form(path: str, sha256: str, where: str, diff: str) -> Form:
     return Form(path, sha256, where, PATCHES / diff)
 
 
-PRISTINE: list[MintFile] = [_mint_file(*row) for row in _rows(MINT / "index.tsv")]
+PRISTINE: list[MintFile] = [_mint_file(MINT, *row) for row in _rows(MINT / "index.tsv")]
+PRISTINE_XFCE: list[MintFile] = [_mint_file(XFCE, *row) for row in _rows(XFCE / "index.tsv")]
 FORMS: list[Form] = [_form(*row) for row in _rows(FORMS_INDEX)]
 
 

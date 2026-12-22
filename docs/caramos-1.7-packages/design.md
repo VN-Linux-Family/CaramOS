@@ -358,10 +358,10 @@ The ISO build becomes:
 
 1. Change the package source.
 2. Bump the version with one script: caramos-ota and `caramos-desktop` take the release number. From phase 4a the script also records the version of every other PPA package in the release's list (4.1.3).
-3. Open a PR. CI runs unit tests, lintian, piuparts and the Launchpad-like build. The patch check runs daily instead (4.4, owner decision 21/12): before each upload, its latest run must be green and its issue closed ([release-process.md](../release-process.md), 1.7.x step 5).
+3. Open a PR. CI runs unit tests, lintian, piuparts and the Launchpad-like build. The patch check runs daily instead (4.4, owner decision 21/12): before each upload, its latest run must be green and its issue closed ([release-process.md](../release-process.md), 1.7.x step 4).
 4. Merge.
 5. Upload to the test PPA (`ppa:vietnamlinuxfamily/caram-os-test`) as `~testN` builds (4.8), caramos-desktop before caramos-ota, and check on VMs that use it.
-6. Tag, once the two ISO builds of `main` are green on the commit to tag: `ota-x.y.z.n` for a hotfix, `vx.y.z` for a release with an ISO, whose workflow builds the ISO from the packages (4.7). The ISO comes from a local repository of the freshly built `.deb` files, so it does not wait for the PPA. Same order as [release-process.md](../release-process.md) (1.7.x steps 9 and 10) and TC-REL-04 (review round 5: this list used to end with "build an ISO when needed").
+6. Tag, once the two ISO builds of `main` are green on the commit to tag: `ota-x.y.z.n` for a hotfix, `vx.y.z` for a release with an ISO, whose workflow builds the ISO from the packages (4.7). The ISO comes from a local repository of the freshly built `.deb` files, so it does not wait for the PPA. Same order as [release-process.md](../release-process.md) (1.7.x steps 8 and 9) and TC-REL-04 (review round 5: this list used to end with "build an ISO when needed").
 7. Upload to the PPA in the same order. No VM re-check afterwards (owner, 21/12): the same source was checked on VMs from the test PPA in step 5, and from phase 4a any release can be stopped on `/quan-tri`.
 8. Handover releases only: raise the rollout percentage, 5% → 25% → 100% (4.10).
 
@@ -479,7 +479,7 @@ Phase 2 is signed only after `main` has been merged in with caramos-ota 1.6.0 on
    - the `wait` codes (A13) and the cloned-lab fix of the stats id.
 2. The landing side (4.10), deployed and checked first.
 3. Release tooling (owner, 21/12):
-   - `caramos-desktop`'s `upload-test` moves to the test PPA. The release gate runs the whole chain there (TC-REL-04), and after 1.7.0 its main-PPA target refuses anyway, because a released caramos-desktop is there ([release-process.md](../release-process.md), 1.7.x step 6);
+   - `caramos-desktop`'s `upload-test` moves to the test PPA. The release gate runs the whole chain there (TC-REL-04), and after 1.7.0 its main-PPA target refuses anyway, because a released caramos-desktop is there ([release-process.md](../release-process.md), 1.7.x step 5);
    - `caramos-desktop` gets its release upload command, which refuses a version with a `~`, like caramos-ota's `make upload` (review round 5);
    - the upload command creates the 5% row of a handover release before it uploads, and stops if it cannot (4.10).
 4. The release gate, from the test PPA:
@@ -536,8 +536,8 @@ Phase 2 is signed only after `main` has been merged in with caramos-ota 1.6.0 on
 - **C1 → (b) (20/12).** 1.7.0 merges the branch: packages, the ISO built from packages, `caramos-convert`, caramos-ota with the engine. The handover of 1.x machines comes after, in an OTA-only 1.7.0.n, phased. The branch rule stays: everything here reaches `main` in one merge. The owner accepted the costs written in section 6.
 - **C2 → yes (20/12).** A test PPA, `ppa:vietnamlinuxfamily/caram-os-test`, created by the owner. Every build goes there and through the VMs before the main PPA (4.9).
   - **Changed (owner decision 20/12):** the test PPA is not created yet. Until 1.7.0, `caramos-desktop` test builds (`~test`) go to the main PPA: no machine has a caramos-desktop package, so apt never pulls one onto a user's machine. `make upload-test` uploads only `caramos-desktop` and refuses once any caramos-desktop without `~test` is on the main PPA. The test PPA is still needed for any test build of caramos-ota (on every machine), for the phase that tries caramos-ota 1.7.0 and the handover, and for anything after 1.7.0.
-- **`RELEASE_HISTORY` → phase 2 (21/12).** The caramos-ota `RELEASE_HISTORY` entry is generated in phase 2 (section 6, item 5) instead of written by hand. Why: M1 item 2 asks for a 1.7.x release list shorter than 1.6.x's; today both have 15 steps, and dropping the hand-written entry (1.7.x step 4) brings 1.7.x to 14 ([release-process.md](../release-process.md), "So hai danh sách").
-- **Cinnamon patch check daily (21/12).** The patch check of 4.4 (CIN-01) leaves the pull request checks: a Mint mirror outage turned every pull request red. It runs once a day from `main`'s `.github/workflows/cinnamon-patches.yml` (PR #265; removed from `pr-checks.yml` in #266), and a patch that no longer applies opens an issue. Before each upload the release steps check the latest daily run ([release-process.md](../release-process.md), 1.7.x step 5).
+- **`RELEASE_HISTORY` → phase 2 (21/12).** The caramos-ota `RELEASE_HISTORY` entry is generated in phase 2 (section 6, item 5) instead of written by hand. Why: M1 item 2 asks for a 1.7.x release list shorter than 1.6.x's; today both have 15 steps, and dropping the hand-written entry (1.6.x step 7) brings 1.7.x to 14 ([release-process.md](../release-process.md), "So hai danh sách").
+- **Cinnamon patch check daily (21/12).** The patch check of 4.4 (CIN-01) leaves the pull request checks: a Mint mirror outage turned every pull request red. It runs once a day from `main`'s `.github/workflows/cinnamon-patches.yml` (PR #265; removed from `pr-checks.yml` in #266), and a patch that no longer applies opens an issue. Before each upload the release steps check the latest daily run ([release-process.md](../release-process.md), 1.7.x step 4).
 
 Answers to review round 5 (21/12, `reviews/2026-12-21-duyet-vong-5.md`):
 - **caramos-ota test builds → the test PPA only (B1).** caramos-ota updates itself on every machine within a day, and a `~test` build sorts above every 1.6.x, so one that reached the main PPA could not be taken back. So:

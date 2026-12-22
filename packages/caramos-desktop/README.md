@@ -6,7 +6,7 @@ them over, so a machine becomes CaramOS by installing one package and stays Cara
 
 The design, the plan and the tests are in [docs/caramos-1.7-packages/](../../docs/caramos-1.7-packages/).
 
-This is the skeleton of phase 1: the packages build and pass lintian, and phase 2 fills them.
+The packages build and pass lintian, and phase 2 fills them; "How content gets into a package" below says how.
 
 ## Packages
 
@@ -21,6 +21,73 @@ version:
 | `caramos-settings-cinnamon` | Cinnamon defaults. |
 | `caramos-settings-xfce` | Xfce defaults. |
 | `caramos-branding` | Name, boot splash, wallpapers, logos, fonts and themes. |
+
+## How content gets into a package
+
+An area is one task's share of a package: input method, boot screen, Cinnamon session. Its files are
+`debian/<binary>.d/<NN>-<area>.<kind>`, two digits, then `[a-z0-9-]+`, and `tools/maintscripts.py` reads them in the
+byte order of their names, so two people never edit the same file. A line that is blank or starts with `#` is ignored, in
+every kind but the script fragments. `debian/rules` runs the tool twice; a wrong line stops the build with
+`<file>:<line>: <reason>` and what to write instead. `<owner>` is the package that ships the file (`dpkg -S`).
+
+| To do this | Write this | What happens |
+| --- | --- | --- |
+| Ship a file | `payload/<binary>/<target path>` | Installed as it is, with its mode. |
+| Take over an old file in `/etc` | Nothing more: ship the file at its old path | Every regular file a package ships under `/etc` is adopted: a content CaramOS once wrote (`data/known-checksums.tsv`) is replaced, any other stays, with a log line. |
+| Patch another package's file | `<area>.patches`: `<name> <target path> <owner> [local:.distrib]`, and `patches/<name>/<series>/<file name>.patch`, `<series>` the major.minor of the owner's version (`6.6`) | The original moves to `<target path>.real` (or keeps the `.distrib` of an old local diversion), and the patched file is built again at every update of the owner. Lines with the same `<name>` are applied together or not at all and have one owner, without alternatives; list first the file that the others call. `Depends: patch` and the triggers are added by the tool. |
+| Undo older forms of a patch on 1.x machines | Next to the patch: `<file name>.1x-<id>.patch`, a diff from the owner's file to the form found | The file goes back to the owner's bytes, checked against dpkg's record, before it is patched. |
+| Make another package's file disappear | `<area>.hide`: `<target path> <owner> [local:.distrib]` | Moved to `<target path>.distrib`, with nothing in its place, also after the owner's updates. |
+| Put an own file in the place of another package's | `<area>.replace`: `<target path> <owner> <path of the own file> [local:.distrib]`; ship the own file at a path of its own, which stays the same in every later version | The original moves to `<target path>.distrib` and gets its owner's content back; the target becomes a relative link to the own file. If the own file does not exist, nothing changes. |
+| Put another package's original back | `<area>.originals`: `<target path> <owner>`, and reference copies at `/usr/share/caramos/originals/<Mint release>/<target path>` | Done by the postinst, when the drop-ins that replace the edit are in place. |
+| Take back one line CaramOS wrote into a file that a person or the installer may have edited | `<area>.line-back`: `<target path>TAB<the line now>TAB<the line to write>` | Only on the first install, and only when the file has exactly one such line. |
+| Fix a value in existing accounts | `payload/caramos-settings-common/usr/share/caramos/user-steps/<NNNN>-<scope>-<name>.py`, `<scope>` one of `all`, `cinnamon`, `xfce`; the number unique in the whole source | Run once per account. Every step ships in `caramos-settings-common`, so that a machine with both desktops runs both. |
+| Own script code | `<area>.preinst`, `.postinst`, `.prerm`, `.postrm`: plain sh, `$1` and `$2` as dpkg gives them, no `#!` line | Each fragment runs in a subshell of its own, so its variables and an `exit 0` stay inside; a failed command fails the script. It does nothing for an argument it does not know: a package with a patch also gets `triggered`. |
+| A dependency | `<area>.depends`, `<area>.recommends`: one relation per line | Joined into `${caramos:Depends}` and `${caramos:Recommends}`, which every stanza of `debian/control` holds. |
+| A trigger, a lintian override | `<area>.triggers`, `<area>.lintian-overrides` | Added to what debhelper wrote. |
+| Vendored files | `debian/copyright.d/<NN>-<area>`: DEP-5 stanzas | Added to the `copyright` file of every binary package. |
+| Say which old files may be deleted | `data/leftovers/<NN>-<area>.txt`: `<target path>`, two spaces, `#` and the reason | [data/leftovers/README](data/leftovers/README). |
+
+`<owner>` may name alternatives where it depends on the edition, `mint-info-cinnamon|mint-info-xfce`, but not in
+`.patches`. The owner need not be installed: the line takes effect when it comes. `local:.distrib` marks a path that a
+migration of caramos-ota diverted: the diversion changes hands, and no file moves. A package never ships a file at a path
+that one of its lines names.
+
+A fragment may call these functions of `lib/`; the tool writes the calls of all others from the lines above. The tool
+copies each file of `lib/` whose functions a script uses into it, because a preinst runs before its package is unpacked.
+
+| Function | Meaning |
+| --- | --- |
+| `caramos_log MESSAGE` | On the terminal, and in the journal under `caramos-packages`. |
+| `caramos_put_back PATH OWNER SUFFIX SHA256...`, `caramos_line_back PATH OLD NEW` | What `.originals` and `.line-back` do. |
+| `caramos_recorded_md5 OWNER PATH` | The md5 dpkg records for the file; nothing when there is none. |
+| `caramos_real PATH` | Where the path is on disk, `$DPKG_ROOT` included, a link followed inside the root. |
+| `caramos_copy FROM TO`, `caramos_settle TEMPORARY FINAL` | A copy, or a file the fragment wrote, that survives a power cut whole. Paths on disk. |
+| `caramos_md5 FILE`, `caramos_sha256 FILE` | The checksum of a file on disk. |
+
+"On disk" means written with `$DPKG_ROOT`; every other path argument is a target path, without it. `$caramos_event` is
+dpkg's first argument, for a function: there `$1` is its own.
+
+### What the scripts do, in this order
+
+| Script | `$1` | Runs |
+| --- | --- | --- |
+| preinst | `install` | the edition guard (`EDITIONS` in the tool) |
+| | `install`, `upgrade` | adoption of each shipped `/etc` file |
+| | any | the fragments, then debhelper's part |
+| postinst | `configure` | the end of the adoption |
+| | `configure`, `abort-remove` | undoing diversions that no line names any more, then `.hide` and `.replace` |
+| | `configure` | `.originals`, `.line-back`, the dconf flag |
+| | `configure`, `triggered`, `abort-remove`, `abort-deconfigure`, `abort-upgrade` | `.patches` |
+| | any | the fragments, then debhelper's part |
+| prerm | any | debhelper's part, then the fragments |
+| | `remove` | undoing every diversion, the last line first |
+| postrm | any | debhelper's part, then the fragments |
+| | `remove`, `purge`, `abort-install`, `abort-upgrade` | putting an adopted file back that was not replaced |
+| | `remove`, `purge`, `abort-install` | the diversions once more: dpkg runs no prerm for a package that was never configured |
+| | `remove`, `purge` | the dconf flag |
+
+The dconf flag, for a package with files under `/etc/dconf/db/`, asks caramos-ota's service to run `dconf update` at the
+next start. No script runs it: a running Cinnamon crashes under it.
 
 ## Commands
 
@@ -60,6 +127,11 @@ the fake root first (`dpkg-deb -x`: caramos-ota's own maintainer scripts never r
 in the same stamped copy, without its tests, into `dist/ota/`, so it needs caramos-ota's build dependencies too
 (`gettext`, `python3`). To use another one, set `CARAMOS_OTA_DEB` to its absolute path, outside `dist/`. The tests
 that need it skip when it is unset, except in CI, where they fail.
+
+`tests/fakepkg.py` makes small packages for a test: `make_deb` with scripts as given, `composed_deb` with scripts that
+the real tool composed from the real `lib/`, and `failpoints`, a copy of a package that can fail
+(`FakeRoot.dpkg(..., fail_at="preinst")`, `"unpack"`, `"postinst"`) or be killed as in a power cut (`fail_at="kill"`,
+`kill_at=n`: before the n-th command that changes a file). No released script has a failure point.
 
 The tests refuse to run as root (`sudo make test`): dpkg runs the maintainer scripts outside a chroot there, so a path
 without `$DPKG_ROOT` would change the real system. The scripts get a minimal environment (`PATH`, `LANG`, `LC_ALL`,

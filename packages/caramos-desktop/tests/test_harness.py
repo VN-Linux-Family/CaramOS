@@ -13,6 +13,7 @@ from pathlib import Path
 from unittest import mock
 
 import harness
+from fakepkg import COUNT_FILE, failpoints, make_deb
 from harness import NEEDRESTART_HOOK, FakeRoot, dpkg_hook_commands, hook_processes, written_paths
 
 # caramos-ota's test of caramos-package-helper runs it under strace with a copy of this harness's write list and parser
@@ -105,9 +106,12 @@ class IsolationTests(unittest.TestCase):
         with mock.patch.dict(os.environ, HOST_SESSION):
             env = root.env()
             failing = root.env("postinst")
+            killing = root.env(kill_at=3)
         self.assertEqual(set(env), ALLOWED_ENV)
         self.assertEqual(set(failing), ALLOWED_ENV | {"QA_FAIL_AT"})
         self.assertEqual(failing["QA_FAIL_AT"], "postinst")
+        self.assertEqual(set(killing), ALLOWED_ENV | {"QA_KILL_AT"})
+        self.assertEqual(killing["QA_KILL_AT"], "3")
         self.assertEqual(env["TMPDIR"], str(root.base / "tmp"))
 
     def test_path_include_given(self) -> None:
@@ -144,6 +148,295 @@ class IsolationTests(unittest.TestCase):
         self.assertEqual(added, ["usr", "usr/lib", "usr/lib/caramos-unpacked", "usr/lib/caramos-unpacked/tool"])
         self.assertFalse((root.base / "postinst-ran").exists())
         self.assertEqual(root.status("caramos-unpacked"), "")
+
+
+class TargetPathTests(unittest.TestCase):
+    """write, read, mint and diversions: a test names files as they are called on an installed system."""
+
+    def setUp(self) -> None:
+        needs_dpkg_tools()
+        tmp = tempfile.TemporaryDirectory(prefix="caramos-desktop-root-")
+        self.addCleanup(tmp.cleanup)
+        self.root = FakeRoot(Path(tmp.name) / "root")
+        self.addCleanup(self.root.close)
+        self.debs = Path(tmp.name) / "debs"
+        self.debs.mkdir()
+
+    def test_write_and_read(self) -> None:
+        self.root.write("/etc/x/a.conf", "tiếng Việt\r\n", mode=0o600)
+        path = self.root.base / "etc/x/a.conf"
+        self.assertEqual(path.read_bytes(), "tiếng Việt\r\n".encode())
+        self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(self.root.read("/etc/x/a.conf"), "tiếng Việt\r\n")
+        # Bytes that are no UTF-8 come back as they were.
+        self.root.write("/b", b"\xff\x00")
+        self.root.write("/c", self.root.read("/b"))
+        self.assertEqual((self.root.base / "c").read_bytes(), b"\xff\x00")
+
+    def test_links_stay_inside_the_root(self) -> None:
+        # An absolute link in the fake root names a file of the fake root, never the host's.
+        (self.root.base / "etc").mkdir()
+        for name, target in (("abs", "/usr/x"), ("rel", "../usr/x"), ("up", "../../../../../usr/x"), ("two", "abs")):
+            with self.subTest(target=target):
+                (self.root.base / "etc" / name).symlink_to(target)
+                self.root.write("/usr/x", name)
+                self.assertEqual(self.root.read(f"/etc/{name}"), name)
+                self.root.write(f"/etc/{name}", "through the link")
+                self.assertEqual(self.root.read("/usr/x"), "through the link")
+                self.assertTrue((self.root.base / "etc" / name).is_symlink())
+        (self.root.base / "etc/hostname").symlink_to("/etc/hostname-of-nobody")
+        with self.assertRaises(FileNotFoundError):
+            self.root.read("/etc/hostname")
+        with self.assertRaisesRegex(ValueError, "/etc/passwd"):
+            self.root.read("etc/passwd")
+
+    def test_mint(self) -> None:
+        self.root.mint()
+        info = self.root.read("/etc/linuxmint/info")
+        self.assertIn('\nEDITION="Cinnamon"\n', info)
+        self.assertIn("RELEASE=22.3\n", info)
+        self.assertTrue(info.endswith("GRUB_TITLE=Linux Mint 22.3 Cinnamon\n"))
+        self.root.mint("MATE")
+        self.assertIn('\nEDITION="MATE"\n', self.root.read("/etc/linuxmint/info"))
+
+    def test_diversions(self) -> None:
+        self.assertEqual(self.root.diversions(), {})
+        divert = (
+            "dpkg-divert --quiet --package p --no-rename --divert /usr/a.real --add /usr/a\n"
+            "dpkg-divert --quiet --local --no-rename --divert /usr/b.distrib --add /usr/b"
+        )
+        self.root.install(build_deb(self.debs, "p", {"postinst": divert}))
+        self.assertEqual(
+            self.root.diversions(), {"/usr/a": ("/usr/a.real", "p"), "/usr/b": ("/usr/b.distrib", "LOCAL")}
+        )
+
+    def test_trigger_of_a_package_with_missing_dependencies(self) -> None:
+        # Real packages depend on mint-meta-cinnamon, patch and others, which no fake root has. dpkg would leave their
+        # triggers pending without a word, and `--configure -a` would end with "triggers looping".
+        depends = "patch, caramos-x (>= 1.7.0~), caramos-y (= 3) | nobody, caramos-z (>> 1), given"
+        listener = make_deb(
+            self.debs,
+            "listener",
+            depends=depends,
+            postinst='#!/bin/sh\necho "listener $1"\n',
+            triggers="interest-noawait /usr/share/x/f\n",
+        )
+        result = self.root.install(listener, make_deb(self.debs, "given"))
+        self.assertNotIn("dependency problems", result.stderr)
+        for version in ("1", "2"):
+            result = self.root.install(make_deb(self.debs, "owner", {"usr/share/x/f": version}, version=version))
+            self.assertIn("listener triggered\n", result.stdout)
+        self.assertEqual((self.root.status("listener"), self.root.status("patch")), ("ii", "un"))
+        # The stand-in has no files, and the real package can still come later, as a new one.
+        preinst = '#!/bin/sh\necho "patch $1"\n'
+        real = make_deb(self.debs, "patch", {"usr/bin/patch": "x"}, preinst=preinst, depends="more")
+        self.assertIn("patch install\n", self.root.install(real).stdout)
+        self.root.purge("listener", "owner", "given", "patch")
+        self.assertEqual(self.root.leftovers(), [])
+
+    def test_unattended_keeps_the_persons_file(self) -> None:
+        # Without UNATTENDED dpkg asks, and a test never waits for the terminal it was started from.
+        for version, content in (("1", "one"), ("2", "two")):
+            deb = make_deb(self.debs, "p", {"etc/p.conf": content}, version=version)
+            if version == "1":
+                self.root.install(deb)
+                self.root.write("/etc/p.conf", "mine")
+        result = self.root.dpkg("--install", str(deb))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("end of file on stdin", result.stderr)
+        self.root.install(*FakeRoot.UNATTENDED, deb)
+        self.assertEqual(self.root.read("/etc/p.conf"), "mine")
+        self.assertEqual(self.root.read("/etc/p.conf.dpkg-dist"), "two")
+
+
+class FailurePointTests(unittest.TestCase):
+    """fakepkg.failpoints, and dpkg(fail_at=..., kill_at=...)."""
+
+    # A script that does something before and after its failure points, in the way the composed scripts do.
+    MOVES = 'for n in 1 2 3; do mv "$DPKG_ROOT/a$n" "$DPKG_ROOT/b$n"; done'
+
+    def setUp(self) -> None:
+        needs_dpkg_tools()
+        tmp = tempfile.TemporaryDirectory(prefix="caramos-desktop-root-")
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name)
+        self.count = 0
+
+    def root(self, **options: bool) -> FakeRoot:
+        self.count += 1
+        root = FakeRoot(self.tmp / f"root{self.count}", **options)
+        self.addCleanup(root.close)
+        for n in "123":
+            root.write(f"/a{n}", n)
+        return root
+
+    def deb(self, **scripts: str) -> Path:
+        self.count += 1
+        folder = self.tmp / f"debs{self.count}"
+        folder.mkdir()
+        texts = {name: f"#!/bin/sh\nset -e\n{body}\n" for name, body in scripts.items()}
+        return failpoints(make_deb(folder, "p", {"usr/share/p": "p"}, **texts), folder)
+
+    def moved(self, root: FakeRoot) -> str:
+        return "".join(n for n in "123" if (root.base / f"b{n}").exists())
+
+    def test_failpoints_need_the_variable(self) -> None:
+        root = self.root()
+        postinst = self.MOVES + '\necho in-postinst "$1"'
+        deb = self.deb(preinst="echo in-preinst", postinst=postinst, prerm="echo in-prerm")
+        result = root.install(deb)
+        self.assertIn("in-preinst\n", result.stdout)
+        self.assertIn("in-postinst configure\n", result.stdout)
+        self.assertEqual(root.status("p"), "ii")
+        self.assertEqual(self.moved(root), "123")
+        self.assertIn("in-prerm\n", root.purge("p").stdout)
+        self.assertEqual(root.leftovers(), ["b1", "b2", "b3"])
+
+    def test_every_script_has_failure_points(self) -> None:
+        # Also a package without any script can fail at each point.
+        root = self.root()
+        deb = self.deb()
+        for point, status in (("preinst", ""), ("unpack", ""), ("postinst", "iF")):
+            with self.subTest(point=point):
+                self.assertNotEqual(root.dpkg("--install", str(deb), fail_at=point).returncode, 0)
+                self.assertEqual(root.status("p").removeprefix("un").removeprefix("in"), status)
+
+    def test_fail_at_preinst(self) -> None:
+        # Its last command: what the preinst does is done, and postrm abort-install has to undo it.
+        for end in ("", "\nexit 0"):
+            with self.subTest(end=end):
+                root = self.root()
+                deb = self.deb(preinst=self.MOVES + end, postrm='echo "postrm $1"')
+                result = root.dpkg("--install", str(deb), fail_at="preinst")
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(self.moved(root), "123")
+                self.assertIn("postrm abort-install\n", result.stdout)
+                self.assertFalse((root.base / "usr/share/p").exists())
+
+    def test_fail_at_unpack(self) -> None:
+        root = self.root()
+        deb = self.deb(preinst="echo in-preinst", postrm='echo "postrm $1"')
+        result = root.dpkg("--install", str(deb), fail_at="unpack")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("trying to overwrite", result.stderr)
+        self.assertIn("in-preinst\n", result.stdout)
+        self.assertIn("postrm abort-install\n", result.stdout)
+        self.assertEqual(root.status("caramos-qa-blocker"), "")
+        self.assertEqual(root.leftovers(), ["a1", "a2", "a3"])
+        # The same on an upgrade, where version 1 already owns the file of the conflict.
+        root.install(deb)
+        result = root.dpkg("--install", str(deb), fail_at="unpack")
+        self.assertIn("trying to overwrite", result.stderr)
+        self.assertIn("postrm abort-upgrade\n", result.stdout)
+        self.assertEqual(root.status("p"), "ii")
+        self.assertEqual(root.status("caramos-qa-blocker"), "")
+        with self.assertRaisesRegex(ValueError, "unpack"):
+            root.dpkg("--configure", "-a", fail_at="unpack")
+
+    def test_fail_at_postinst(self) -> None:
+        root = self.root()
+        deb = self.deb(postinst=self.MOVES)
+        self.assertNotEqual(root.dpkg("--install", str(deb), fail_at="postinst").returncode, 0)
+        self.assertEqual(root.status("p"), "iF")
+        self.assertEqual(self.moved(root), "")
+        self.assertEqual(root.dpkg("--configure", "-a").returncode, 0)
+        self.assertEqual((root.status("p"), self.moved(root)), ("ii", "123"))
+
+    def test_kill(self) -> None:
+        for end in ("", "\nexit 0"):
+            with self.subTest(end=end):
+                root = self.root()
+                deb = self.deb(preinst=self.MOVES + end, postrm='echo "postrm $1"')
+                result = root.dpkg("--install", str(deb), fail_at="kill")
+                self.assertEqual(result.returncode, harness.KILLED)
+                self.assertEqual(self.moved(root), "123")
+                self.assertNotIn("postrm", result.stdout)
+                self.assertTrue(root.status("p").startswith("iH"), root.status("p"))
+                # A machine that comes back after a power cut.
+                self.assertEqual(root.dpkg("--configure", "-a").returncode, 0)
+                for n in "123":
+                    root.write(f"/a{n}", n)
+                root.install(deb)
+                self.assertEqual(root.status("p"), "ii")
+
+    def kill_in_a_postinst(self, postinst: str, kill_at: int) -> tuple[int, str]:
+        """The exit status of dpkg, and which files were moved."""
+        root = self.root()
+        result = root.dpkg("--install", str(self.deb(postinst=postinst)), kill_at=kill_at)
+        self.assertFalse(list((root.base / "tmp").iterdir()))
+        return result.returncode, self.moved(root)
+
+    def test_kill_at_counts(self) -> None:
+        for kill_at, expected in ((1, (harness.KILLED, "")), (2, (harness.KILLED, "1")), (4, (0, "123"))):
+            with self.subTest(kill_at=kill_at):
+                self.assertEqual(self.kill_in_a_postinst(self.MOVES, kill_at), expected)
+
+    def test_kill_at_counts_every_command(self) -> None:
+        # The commands that change a file of another package, in the order below; reading a diversion does not count.
+        postinst = """
+            cd "$DPKG_ROOT/"
+            step() { echo "$1" >> steps; }
+            step start
+            cp a1 c1; step cp
+            ln -s a1 l1; step ln
+            rm a3; step rm
+            patch --version > /dev/null; step patch
+            LC_ALL=C dpkg-divert --list > /dev/null
+            if dpkg-divert --listpackage /usr/z > /dev/null; then :; fi
+            x=$(dpkg-divert --truename /usr/z)
+            dpkg-divert --quiet --package p --no-rename --divert /usr/z.real --add /usr/z; step add
+            dpkg-divert --quiet --package p --no-rename --remove /usr/z; step remove
+            echo "dpkg-divert --add is only a word here"
+        """
+        steps = ["start", "cp", "ln", "rm", "patch", "add", "remove"]
+        for kill_at in range(1, len(steps) + 1):
+            with self.subTest(kill_at=kill_at):
+                root = self.root()
+                result = root.dpkg("--install", str(self.deb(postinst=postinst)), kill_at=kill_at)
+                self.assertEqual(result.returncode, 0 if kill_at == len(steps) else harness.KILLED, result.stderr)
+                self.assertEqual(root.read("/steps").split(), steps[:kill_at])
+
+    def assert_nothing_lives_on(self, postinst: str) -> None:
+        """Killed at the second move, the postinst has moved one file, and no part of it goes on.
+
+        Under dpkg first. Then without fakeroot, below a shell in the place of dpkg: a process that lives on after dpkg
+        is dead loses fakeroot's server too, and its next command fails or not, depending on which is faster, so under
+        dpkg a kill that misses a process is seen most of the time, not always.
+        """
+        root = self.root()
+        deb = self.deb(postinst=postinst)
+        result = root.dpkg("--install", str(deb), kill_at=2)
+        self.assertEqual((result.returncode, self.moved(root)), (harness.KILLED, "1"))
+
+        root = self.root()
+        control = self.tmp / f"control{self.count}"
+        subprocess.run(["dpkg-deb", "-e", str(deb), str(control)], check=True)
+        env = {"PATH": harness.PATH, "DPKG_ROOT": str(root.base), "TMPDIR": str(self.tmp), "QA_KILL_AT": "2"}
+        (self.tmp / COUNT_FILE).unlink(missing_ok=True)
+        command = ["sh", "-c", '"$1" configure; echo "dpkg lives on"', "dpkg", str(control / "postinst")]
+        result = subprocess.run(command, env=env, capture_output=True, text=True, check=False)
+        self.assertEqual((result.returncode, result.stdout, self.moved(root)), (-9, "", "1"))
+
+    def test_kill_at_reaches_a_subshell(self) -> None:
+        # In a subshell $$ is the script's number: killing dpkg and $$ alone lets the subshell run on to its end.
+        self.assert_nothing_lives_on(f"( {self.MOVES} )\necho after")
+
+    def test_kill_at_reaches_nested_subshells(self) -> None:
+        # A fragment runs in a subshell already, so its own $( ), pipe or ( ) is one level more: killing the process
+        # that would run the command, dpkg and $$ would let the level between them run on.
+        for postinst in (
+            f"( ( {self.MOVES} ) || true; echo outer )\necho after",
+            f"( x=$( {self.MOVES} ) || true; echo outer )\necho after",
+            f"( echo x | while read -r _; do {self.MOVES}; done || true; echo outer )\necho after",
+        ):
+            with self.subTest(postinst=postinst):
+                self.assert_nothing_lives_on(postinst)
+
+    def test_kill_at_under_strace(self) -> None:
+        root = self.root(traced=True)
+        result = root.dpkg("--install", str(self.deb(postinst=f"( {self.MOVES} )\necho after")), kill_at=2)
+        self.assertEqual((result.returncode, self.moved(root)), (harness.KILLED, "1"))
+        self.assertEqual(root.outside(root.writes), [])
 
 
 class LeftoversTests(unittest.TestCase):

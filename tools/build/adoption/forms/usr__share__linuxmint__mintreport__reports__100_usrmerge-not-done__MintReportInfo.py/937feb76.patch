@@ -1,0 +1,11 @@
+--- a/usr/share/linuxmint/mintreport/reports/100_usrmerge-not-done/MintReportInfo.py
++++ b/usr/share/linuxmint/mintreport/reports/100_usrmerge-not-done/MintReportInfo.py
+@@ -37,7 +37,7 @@
+         # Return the descriptions
+         descriptions = []
+         descriptions.append(_("We recommend you convert your system with usrmerge."))
+-        descriptions.append(_("This is done already for new installations of Linux Mint."))
++        descriptions.append(_("This is done already for new installations of CaramOS."))
+         descriptions.append(_("To convert your system, open a terminal and type:"))
+         descriptions.append("\n<span font_family='monospace'>apt install usrmerge</span>\n")
+         descriptions.append(_("You should reboot the computer once this completes."))

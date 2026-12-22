@@ -6,3 +6,4 @@ packages/caramos-desktop/tests/data/** -text -whitespace
 packages/caramos-desktop/vendor/** -text -whitespace
 packages/caramos-artwork/files/** -text -whitespace
 packages/caramos-desktop/payload/*/usr/share/caramos/originals/** -text -whitespace
+tools/build/adoption/forms/** -text -whitespace

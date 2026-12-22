@@ -1,0 +1,11 @@
+--- a/usr/share/linuxmint/mintupdate/main.ui
++++ b/usr/share/linuxmint/mintupdate/main.ui
+@@ -425,7 +425,7 @@
+                                       <object class="GtkLabel">
+                                         <property name="visible">True</property>
+                                         <property name="can-focus">False</property>
+-                                        <property name="label" translatable="yes">Linux Mint recommends to set up automated system snapshots and to apply all available updates. This way, your computer is always secure and you can go back in time and recover from any potential regression.</property>
++                                        <property name="label" translatable="yes">CaramOS recommends to set up automated system snapshots and to apply all available updates. This way, your computer is always secure and you can go back in time and recover from any potential regression.</property>
+                                         <property name="wrap">True</property>
+                                       </object>
+                                       <packing>

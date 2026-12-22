@@ -17,6 +17,8 @@ each released ISO, on which every released migration is then run again. Nothing 
 | `replay.py`, `replay_inside.py`, `Dockerfile` | the replay: the releases over a seed, in a container |
 | `explained-lines.tsv` | what migrations say that they left out, each with the reason why that is right |
 | `observe.py` | what a system holds: checksums of the listed files, settings of the accounts and of the system |
+| `adoption_tables.py` | the tables S3 and S4 out of the replay of every seed, and the check of the committed ones |
+| `forms/` | generated: each CaramOS form of another package's file, as a diff against its original |
 
 Needs Python 3.12, `xorriso`, `unsquashfs` 4.6 (`squashfs-tools`) and `git`; `fetch` and the replay need Docker too.
 
@@ -205,6 +207,54 @@ What a replay does not see:
 
 `releases.py` names the tagged releases that the history of `HEAD` does not have: merge `main` before you write the list
 after a release.
+
+## The tables
+
+```bash
+# Replay every seed of the pack (Docker), then write the tables and the forms.
+python3 -I tools/build/adoption/adoption_tables.py --write --jobs 2
+# The same into a temporary folder; exit 1 with a diff when a committed file differs.
+python3 -I tools/build/adoption/adoption_tables.py --check --jobs 2
+# No Docker, seconds: exit 1 naming each migration, release or pack that is new or changed since the last --write.
+python3 -I tools/build/adoption/adoption_tables.py --check-inputs
+```
+
+Exit status: 0; 1 when a file differs, when the inputs changed, or when the replay found a path or a line that nobody
+explained (then nothing is written); 2 when something did not work; 130 and 143 when it was stopped. The workflow
+`adoption-tables.yml` runs `--check` and the tests of this folder on every pull request that touches the migrations,
+the data of caramos-desktop or this folder.
+
+| File | What it holds |
+|---|---|
+| `packages/caramos-desktop/data/known-checksums.tsv` (S3) | `<path>\t<sha256>\t<sources>`: every content that a released ISO or a released update put at a path of takeover-paths.txt outside `BULK`, or of the leftovers lists. A link: of its target text |
+| `packages/caramos-desktop/data/old-defaults.json` (S4) | every setting value that CaramOS set: in the accounts' own files and in force on the system |
+| `packages/caramos-desktop/data/adoption-inputs.json` | the checksums of the migrations, the releases and the pack that the tables were written from |
+| `tools/build/adoption/forms/` | `<path, with / as __>/<sha256[:8]>.patch`: a CaramOS form of another package's file as a diff against that package's original; `index.tsv` lists them, `README.md` says whose files and under which licence |
+
+What goes into S3:
+
+- the contents of each state of the replay: what the seed held, and what each migration wrote (`changed[...].by`, not
+  only the end state: a content that the next migration replaced is a default all the same);
+- with its sources, sorted: `iso:<release>-<edition>` for what a seed held, `ota:<release>` for what an update wrote, and
+  `ota:<version>+` for what the caramos-ota of the branch writes (its changelog version, not yet released);
+- never a package's own original (its md5 in dpkg's list), never what a migration made from a stand-in, and a picture
+  only when its bytes are in a seed or in a release's tree.
+
+What goes into S4:
+
+- an account value when it differs from Mint's value of the same key, or when a migration changed it (the state before
+  had the key with another value); the parts that Cinnamon and Xfce write themselves at the first login (`spices`, and
+  the Xfce channel `xfce4-keyboard-shortcuts`) count only in these two cases;
+- a system value when Mint's seed of the same edition does not have it (`spices`: no Mint seed has it).
+
+Nothing in these files comes from an installed machine: only from the seeds of released ISOs and from the released
+migrations run over them. A new release, a changed migration or a new seed makes `--check-inputs` fail until someone runs
+`--write` and commits the result.
+
+The leftovers lists (`data/leftovers/`, phase 2d Task 12) may name a file only when it has a row in S3 (a folder ends
+in `/`), and never the boot settings of the machine, a path named in `debian/*.d/`, a file that caramos-ota ships, or one
+that a package of caramos-desktop ships which both editions install (`test_adoption_tables.py`, `LeftoverTests`). A path
+in a list without a row is a gap of the generator: give the path its row, never take it out of the list for that reason.
 
 ## The seeds in the pack
 

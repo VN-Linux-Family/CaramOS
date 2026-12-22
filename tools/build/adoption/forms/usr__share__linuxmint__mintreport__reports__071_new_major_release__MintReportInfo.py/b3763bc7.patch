@@ -1,0 +1,11 @@
+--- a/usr/share/linuxmint/mintreport/reports/071_new_major_release/MintReportInfo.py
++++ b/usr/share/linuxmint/mintreport/reports/071_new_major_release/MintReportInfo.py
+@@ -14,7 +14,7 @@
+ 
+         gettext.install("mintreport", "/usr/share/locale", names="ngettext")
+ 
+-        self.title = _("A new version of Linux Mint is available")
++        self.title = _("A new version of CaramOS is available")
+         self.icon = "mintupdate-type-package-symbolic"
+         self.has_ignore_button = True
+ 

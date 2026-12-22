@@ -31,6 +31,7 @@ PAYLOAD = PACKAGE_DIR / "payload" / PACKAGE
 PROGRAM = PAYLOAD / "usr/libexec/caramos/firefox-policies"
 SHIPPED = PAYLOAD / "usr/share/caramos/firefox/policies.json"
 AREA = PACKAGE_DIR / "debian" / f"{PACKAGE}.d"
+BUSINESS_TRIGGERS = PACKAGE_DIR.parent / "caramos-business/debian/triggers"
 OTA_PACKAGES = PACKAGE_DIR.parent / "caramos-ota/usr/lib/python3/dist-packages"
 
 POLICIES = "/etc/firefox/policies/policies.json"
@@ -750,17 +751,18 @@ fi
         cls.old, cls.new = cls.business("0.4.2"), cls.business("0.4.3")
 
     @classmethod
-    def business(cls, version: str) -> Path:
+    def business(cls, version: str, folder: Path | None = None, **scripts: str) -> Path:
         # The latest moment for the old agent: its last round comes when its package is configured, or removed.
         running = f'"$DPKG_ROOT{cls.RUNNING}"'
         return make_deb(
-            cls.debs,
+            folder or cls.debs,
             "caramos-business",
             {"/usr/lib/caramos-business/caramos-business-agent": (version, 0o755)},
             version=version,
             postinst=f'{cls.ROUND}mkdir -p "$DPKG_ROOT/run"\necho {version} > {running}\n',
             prerm=f'#!/bin/sh\n[ "$1" = remove ] || exit 0\n{cls.ROUND}rm {running}\n',
             postrm="#!/bin/sh\n",  # so that a removal leaves the package known, as the real one does
+            **scripts,
         )
 
     def company(self) -> FakeRoot:
@@ -830,6 +832,25 @@ fi
         root.write(POLICIES, COMPANY)
         self.dpkg(root, "--install", self.new)
         self.assertEqual(root.read(POLICIES), COMPANY)
+
+    def test_agent_configured_later(self) -> None:
+        # Unpacked with the triggers handled, configured by a later call: after a first try that failed, or after
+        # `dpkg --unpack`. Our trigger on the file is over by then; debian/triggers of caramos-business fires again.
+        triggers = BUSINESS_TRIGGERS.read_text(encoding="utf-8")
+        for named, merged in ((triggers, True), ("", False)):
+            with self.subTest(triggers=named):
+                folder = self.debs / f"later-{merged}"
+                folder.mkdir()
+                new = self.business("0.4.3", folder, **({"triggers": named} if named else {}))
+                root = self.company()
+                self.assert_waits(root, self.dpkg(root, "--install", self.v1))
+                self.dpkg(root, "--unpack", new)
+                self.assertEqual((root.read(POLICIES), self.read(root, STATE)), (COMPANY, None))
+                self.dpkg(root, "--configure", "-a")
+                if merged:
+                    self.assert_merged(root)
+                else:
+                    self.assertEqual((root.read(POLICIES), self.read(root, STATE)), (COMPANY, None))
 
     def test_agent_removed(self) -> None:
         for action, state in (("--remove", "rc"), ("--purge", "")):

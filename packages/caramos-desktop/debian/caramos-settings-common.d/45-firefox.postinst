@@ -1,36 +1,18 @@
-# Firefox opens CaramOS's links without asking (plan-phase-2c Task 11): three entries of
-# /usr/share/caramos/firefox/policies.json are merged into /etc/firefox/policies/policies.json, which an administrator
-# and CaramOS Doanh nghiệp write too, so it is neither a conffile nor a diversion.
-# The merge runs when the state file does not hold the sha256 of the shipped file: at the first install, after a
-# removal, and when the entries change. An entry an administrator took out in between stays out. Exit 3 of the program
-# (the file is a link, or not JSON) leaves it alone and writes no state, so the next version tries again; any other
-# failure fails the script, and `dpkg --configure -a` goes on from there.
-# On abort-remove too: the prerm deleted the state file first, so a removal that failed puts the entries back.
+# Firefox opens CaramOS's links without asking (plan-phase-2c Task 11): the entries of
+# /usr/share/caramos/firefox/policies.json are merged into /etc/firefox/policies/policies.json, which an
+# administrator and CaramOS Doanh nghiệp write too, so it is neither a conffile nor a diversion. The program keeps
+# the merged entries in /var/lib/caramos/firefox-policies: a new version adds only its new ones, takes out those it
+# dropped, and one an administrator took out stays out. Exit 3 (not a policies file) and 4 (a full or read-only disk)
+# are a line in the log and a new try at the next configure: three entries never hold an upgrade up. Only a fault of the
+# program fails the script.
+# On abort-remove too: the prerm's removal deleted that list first, so the entries come back.
 case "$1" in
     configure | abort-remove)
-        shipped="$DPKG_ROOT/usr/share/caramos/firefox/policies.json"
-        state="$DPKG_ROOT/var/lib/caramos/firefox-policies"
-        want=$(caramos_sha256 "$shipped")
-        have=
-        if [ -f "$state" ] && [ ! -L "$state" ]; then
-            have=$(cat -- "$state") || have=
-        fi
-        if [ "$have" = "$want" ]; then
-            exit 0
-        fi
         status=0
         "$DPKG_ROOT/usr/libexec/caramos/firefox-policies" merge --root "${DPKG_ROOT:-/}" || status=$?
         case "$status" in
-            0) ;;
-            3) exit 0 ;;
+            0 | 3 | 4) ;;
             *) exit "$status" ;;
         esac
-        # No mkdir -p: it tries every folder on the way, also those outside the root.
-        if [ ! -d "$DPKG_ROOT/var/lib/caramos" ]; then
-            mkdir "$DPKG_ROOT/var/lib/caramos"
-        fi
-        rm -f "$state.caramos-new"
-        printf '%s\n' "$want" > "$state.caramos-new"
-        caramos_settle "$state.caramos-new" "$state"
         ;;
 esac

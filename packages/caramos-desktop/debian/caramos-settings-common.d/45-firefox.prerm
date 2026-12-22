@@ -1,17 +1,13 @@
 # CaramOS's entries go out of /etc/firefox/policies/policies.json (45-firefox.postinst); everything else in it stays.
-# The state file goes first: a removal cut after it merges again at `dpkg --configure -a` (or abort-remove), one cut
-# before it finds the entries where they were. Exit 3 of the program (a link, not JSON) leaves the file alone.
+# The program deletes its list /var/lib/caramos/firefox-policies first, then the entries, then the empty folders.
+# Exit 3 (not a policies file) and 4 (a full or read-only disk) leave the file as it is; the removal goes on.
 case "$1" in
     remove)
-        rm -f "$DPKG_ROOT/var/lib/caramos/firefox-policies" "$DPKG_ROOT/var/lib/caramos/firefox-policies.caramos-new"
         status=0
         "$DPKG_ROOT/usr/libexec/caramos/firefox-policies" remove --root "${DPKG_ROOT:-/}" || status=$?
         case "$status" in
-            0 | 3) ;;
+            0 | 3 | 4) ;;
             *) exit "$status" ;;
         esac
-        if [ -d "$DPKG_ROOT/var/lib/caramos" ] && [ -z "$(ls -A "$DPKG_ROOT/var/lib/caramos")" ]; then
-            rmdir "$DPKG_ROOT/var/lib/caramos"
-        fi
         ;;
 esac

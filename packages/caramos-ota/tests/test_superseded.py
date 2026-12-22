@@ -33,16 +33,22 @@ from caramos_ota_update.runner import DEADLINE_ENV
 SEEDED_UP_TO = "20261220120000_lunar_mark_orange"
 # How many timestamp migrations have no field. It also finds one written before SEEDED_UP_TO and added later: its id is
 # old, but no seed has it, so without the field it would run on systems built from packages.
-WITHOUT_THE_FIELD = 94
+WITHOUT_THE_FIELD = 99
 # Each pull request that merges main into caramos-1.7-packages raises both, to main's newest migration and by the
 # number of main's new ones, until 1.7.0 is released. After that neither moves.
 
-# The newest migration of CaramOS 1.5.4.12, and those that computers with it still have to run.
+# The newest migration of CaramOS 1.5.4.12, and those that computers with it still have to run. The first two have an older
+# id than the newest one: they were written before it and came with CaramOS Looks in 1.6.0.
 NEWEST_OF_1_5_4_12 = "20261215140000_hide_software_manager"
 AFTER_1_5_4_12 = [
+    "20261210100000_boot_screen_khe",
+    "20261211160000_look_extension_for_everyone",
     "20261215150000_cinnamon_no_firmware_refresh",
     "20261215210000_lighten_cinnamon_session",
     "20261215220000_bluetooth_waits_flameshot_dbus",
+    "20261216100000_invite_to_new_look",
+    "20261216100100_start_menu_caramos_first",
+    "20261216100200_whisker_caramos_first",
     "20261218100000_app_center_desktop_icon",
     "20261220120000_lunar_mark_orange",
 ]
@@ -405,11 +411,12 @@ class BundledMigrationsTests(unittest.TestCase):
         folders = {path.name for path in registry.migration_root().iterdir() if path.is_dir()}
         timestamps = sorted(name for name in folders if re.match(r"\d{14}_", name))
         installed = {name for name in folders if name.startswith("v")}
-        installed |= {name for name in timestamps if name <= NEWEST_OF_1_5_4_12}
+        later = [name for name in timestamps if name > NEWEST_OF_1_5_4_12 or name in AFTER_1_5_4_12]
+        installed |= set(timestamps) - set(later)
         plan = registry.resolve_plan("1.5.4.12", applied_ids=installed, target_version=INSTALLED,
                                      descriptors=registry.discover_migrations())
         ids = [item.migration_id for item in plan.migrations]
-        self.assertEqual([name for name in timestamps if name > NEWEST_OF_1_5_4_12], ids)
+        self.assertEqual(later, ids)
         self.assertEqual(AFTER_1_5_4_12, [name for name in ids if name in AFTER_1_5_4_12])
 
 

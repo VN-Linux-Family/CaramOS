@@ -21,10 +21,11 @@ from pathlib import Path
 from fakepkg import LIB, PACKAGE_DIR, composed_deb, failpoints, maintscripts, make_deb
 from harness import KILLED, FakeRoot, debs, require_tools
 
-CONF, TAKEN = "/etc/t.conf", "/etc/taken.conf"
+CONF, TAKEN, THEIRS = "/etc/t.conf", "/etc/taken.conf", "/etc/theirs.conf"
 # What CaramOS wrote there, what the package ships in its versions 1 and 2, and a person's content.
 OLD, NEW, NEW_2, MINE = "old\n", "new\n", "new 2\n", "mine\n"
 KEYS = "/etc/dconf/db/local.d/01-shortcuts"
+SKEL = "/etc/skel/Desktop/nemo.desktop"
 SET_ASIDE = "/var/lib/caramos/set-aside"
 # More than any call here has commands: a sweep over kill_at that gets there has gone wrong.
 SWEEP_END = 40
@@ -109,8 +110,8 @@ class AdoptTests(RootCase):
     def ours(
         cls, files: dict[str, str], *, name: str = "p", version: str = "1", known: tuple[str, ...] = (OLD,)
     ) -> Path:
-        """A package of ours; `known` is what the table says that CaramOS wrote to CONF."""
-        checksums = {CONF: [sha256(content) for content in known]}
+        """A package of ours; `known` is what the table says that CaramOS wrote to CONF and SKEL."""
+        checksums = {path: [sha256(content) for content in known] for path in (CONF, SKEL)}
         return composed_deb(cls.debs, name, files, version=version, checksums=checksums)
 
     @classmethod
@@ -297,16 +298,30 @@ class AdoptTests(RootCase):
     def test_file_moves_between_packages(self) -> None:
         # dpkg compares the file with the record of the package that had it. If it were gone, dpkg would take it for
         # deleted by a person, and ask, although the table knows the content by then.
-        for content, after, beside in ((NEW, NEW_2, {}), (MINE, MINE, {".dpkg-dist": NEW_2})):
+        kept = [f"adopt: kept user file {CONF}"]
+        for content, after, beside, lines in ((NEW, NEW_2, {}, []), (MINE, MINE, {".dpkg-dist": NEW_2}, kept)):
             with self.subTest(content):
                 root = self.new_root()
                 root.install(self.ours_1)
                 root.write(CONF, content)
                 self.install(root, self.ours_none)
                 options = () if content == NEW else FakeRoot.UNATTENDED
-                self.assertEqual(said(self.install(root, self.mover, options)), [])
+                self.assertEqual(said(self.install(root, self.mover, options)), lines)
                 self.assertEqual((root.status("mover"), root.read(CONF)), ("ii", after))
                 self.assertEqual(self.beside(root), beside)
+
+    def test_record_of_a_removed_package(self) -> None:
+        # dpkg compares the file with what the removed package had there: it stays, although the table knows it, and
+        # without the options dpkg would ask. The log says at least which file it is about.
+        root = self.new_root()
+        root.install(make_deb(self.debs, "foreign", {CONF: "foreign\n"}))
+        self.assert_succeeded(root.dpkg("--remove", "foreign"))
+        self.assertEqual(root.status("foreign"), "rc")
+        root.write(CONF, OLD)
+        self.assertEqual(said(self.install(root, self.ours_1)), [f"adopt: kept user file {CONF}"])
+        self.assertEqual((root.read(CONF), self.beside(root)), (OLD, {".dpkg-dist": NEW}))
+        # From now on dpkg has a record of ours.
+        self.assertEqual(said(self.install(root, self.ours_2)), [])
 
     def test_symlink_left_alone(self) -> None:
         # Even when the text behind it is one of CaramOS's: a person made the link.
@@ -383,6 +398,47 @@ class AdoptTests(RootCase):
         self.assertEqual(root.read("/srv/keys"), keyfile("mine"))
         self.assertEqual(root.read(f"{SET_ASIDE}{KEYS}.dpkg-new"), keyfile("package 1"))
 
+    def new_account(self, root: FakeRoot) -> dict[str, str]:
+        """What `useradd -m`, which the Users window of Cinnamon calls, puts into a new home: path -> content."""
+        for name in ("passwd", "group"):
+            root.write(f"/etc/{name}", "")
+        (root.base / "home").mkdir(exist_ok=True)
+        command = ["fakeroot", "/usr/sbin/useradd", "--prefix", root.base, "--no-log-init", "--create-home"]
+        subprocess.run([*command, "--skel", root.base / "etc/skel", "lan"], check=True)
+        home = root.base / "home/lan"
+        files = {path.relative_to(home).as_posix(): path.read_text(encoding="utf-8") for path in home.rglob("*.*")}
+        shutil.rmtree(home)
+        return files
+
+    def test_new_account_gets_no_second_version(self) -> None:
+        # useradd copies every file of the skeleton, whatever its ending.
+        launcher = SKEL.removeprefix("/etc/skel/")
+        ours_1, ours_2, ours_3 = (
+            self.ours({SKEL: f"package {version}\n"}, name="skel", version=version) for version in "123"
+        )
+        root = self.new_root()
+        root.write(SKEL, MINE)
+        lines = [f"adopt: kept user file {SKEL}", f"adopt: set aside {SKEL}.dpkg-dist"]
+        self.assertEqual(said(self.install(root, ours_1)), lines)
+        self.assertEqual(self.new_account(root), {launcher: MINE})
+        self.assertEqual(root.read(f"{SET_ASIDE}{SKEL}.dpkg-dist"), "package 1\n")
+        result = self.install(root, ours_2, ("--force-confnew",))
+        self.assertEqual(said(result), [f"adopt: set aside {SKEL}.dpkg-old"])
+        self.assertEqual(self.new_account(root), {launcher: "package 2\n"})
+        self.assertEqual(root.read(f"{SET_ASIDE}{SKEL}.dpkg-old"), MINE)
+        # A link: dpkg leaves its .dpkg-new. It has a record by now, so there is no other line.
+        on_disk = root.base / SKEL[1:]
+        root.write("/etc/lan.desktop", MINE)
+        on_disk.unlink()
+        on_disk.symlink_to("../../lan.desktop")
+        self.assertEqual(said(self.install(root, ours_3)), [f"adopt: set aside {SKEL}.dpkg-new"])
+        self.assertEqual([path.name for path in on_disk.parent.iterdir()], [on_disk.name])
+        for name in ("etc/passwd", "etc/passwd-", "etc/group", "etc/lan.desktop", SKEL[1:]):
+            (root.base / name).unlink(missing_ok=True)
+        (root.base / "home").rmdir()
+        root.purge("skel")
+        self.assertEqual(root.leftovers(), [])
+
     def test_purge_leaves_nothing(self) -> None:
         for content in (None, OLD, MINE):
             with self.subTest(content):
@@ -408,7 +464,8 @@ class AdoptTests(RootCase):
         # Every moment of an install, first or as an update: the old file is whole or replaced, a person's stay as they
         # are, and the next install ends as if nothing had happened.
         mine = "/etc/mine.conf"
-        files = {CONF: NEW, mine: NEW, KEYS: keyfile("package 1")}
+        profile = "/etc/skel/.config/fcitx5/profile"
+        files = {CONF: NEW, mine: NEW, KEYS: keyfile("package 1"), SKEL: NEW, profile: NEW}
         before = self.that_fails(self.ours({"/usr/share/caramos/x": "x"}, name="cut", version="0"))
         deb = self.that_fails(self.ours(files, name="cut"))
         for update in (False, True):
@@ -420,6 +477,8 @@ class AdoptTests(RootCase):
                     root.write(CONF, OLD, mode=0o600)
                     root.write(mine, MINE, mode=0o640)
                     root.write(KEYS, keyfile("mine"))
+                    root.write(SKEL, OLD)
+                    root.write(profile, MINE)
                     result = root.dpkg(*FakeRoot.UNATTENDED, "--install", str(deb), kill_at=kill_at)
                     there = [path for path in (CONF, f"{CONF}.caramos-adopt") if (root.base / path[1:]).exists()]
                     self.assertTrue(there)
@@ -432,6 +491,9 @@ class AdoptTests(RootCase):
                     self.assertEqual((root.read(mine), self.mode(root, mine)), (MINE, 0o640))
                     self.assertEqual((self.beside(root), self.beside(root, mine)), ({}, {".dpkg-dist": NEW}))
                     self.assertEqual((self.dconf(root), self.beside(root, KEYS)), ("mine", {}))
+                    skeleton = [path for path in (root.base / "etc/skel").rglob("*") if path.is_file()]
+                    texts = {f"/{path.relative_to(root.base)}": path.read_text(encoding="utf-8") for path in skeleton}
+                    self.assertEqual(texts, {SKEL: NEW, profile: MINE})
                     root.purge("cut")
                     self.assertEqual(root.leftovers(), [])
                 if result.returncode != KILLED:
@@ -545,6 +607,15 @@ class FunctionTests(RootCase):
         status.write_text(text.replace("Conffiles:\n", f"Conffiles:\n{line}"), encoding="utf-8")
         self.root.write(path, content)
 
+    def record_of_another(self, path: str) -> None:
+        """Let dpkg have a record of a removed package, before ours in the database. Read as a number its md5 is 0, which
+        awk takes for false."""
+        status = self.root.admindir / "status"
+        stanza = "Package: a\nStatus: deinstall ok config-files\nMaintainer: test <test@example.org>\nVersion: 1\n"
+        md5 = "0e462097431906509019562988736854"
+        stanza += f"Architecture: all\nConffiles:\n {path} {md5}\nDescription: fake\n\n"
+        status.write_text(stanza + status.read_text(encoding="utf-8"), encoding="utf-8")
+
     def test_nothing_there(self) -> None:
         self.assertEqual(self.preinst(), "")
         self.assertFalse(self.on_disk(CONF).exists())
@@ -593,11 +664,29 @@ class FunctionTests(RootCase):
         self.assertEqual(self.sh('caramos_adopt_postinst "/etc/a b"'), "")
         self.assertEqual((self.root.read("/etc/a b"), self.beside(self.root, "/etc/a b")), (NEW, {}))
 
+    def test_only_the_own_record_counts_in_the_postinst(self) -> None:
+        # Another package's says nothing about the file that dpkg has just put there.
+        self.record(CONF, NEW)
+        self.record_of_another(CONF)
+        self.root.write(f"{CONF}.caramos-adopt", OLD, mode=0o600)
+        self.sh(f"caramos_adopt_postinst {CONF}")
+        self.assertEqual((self.mode(self.root), self.beside(self.root)), (0o600, {}))
+        # And the preinst leaves a file with a record of ours to dpkg.
+        self.root.write(CONF, MINE)
+        self.assertEqual(self.preinst(), "")
+
     def test_owner_stays(self) -> None:
         self.record(CONF, NEW)
         self.root.write(f"{CONF}.caramos-adopt", OLD, mode=0o640)
         code = f'chown 12:34 "$1.caramos-adopt"\ncaramos_adopt_postinst {CONF}\nstat -c "%a %u:%g" "$1"'
         self.assertEqual(self.sh(code, str(self.on_disk(CONF)), fakeroot=True), "640 12:34\n")
+
+    def test_rights_to_change_it_do_not_stay(self) -> None:
+        # The content is CaramOS's again, and root runs what lies in /etc/profile.d.
+        self.record(CONF, NEW)
+        self.root.write(f"{CONF}.caramos-adopt", OLD, mode=0o6776)
+        self.sh(f"caramos_adopt_postinst {CONF}")
+        self.assertEqual((self.root.read(CONF), oct(self.mode(self.root))), (NEW, "0o754"))
 
     def test_new_file_is_on_the_disk_first(self) -> None:
         # dpkg gives a configuration file its name without a sync: after a power cut it can be empty.
@@ -617,6 +706,7 @@ class FunctionTests(RootCase):
         aside = f"{SET_ASIDE}{KEYS}.dpkg-dist"
         return [
             ("install", f"caramos_adopt_preinst {TAKEN} {sha256(OLD)}", {TAKEN: OLD}, {f"{TAKEN}.caramos-adopt": OLD}),
+            ("install", f"caramos_adopt_preinst {THEIRS} {sha256(OLD)}", {THEIRS: OLD}, {THEIRS: OLD}),
             ("configure", f"caramos_adopt_postinst {CONF}", {CONF: NEW, old: OLD}, {CONF: NEW}),
             ("configure", f"caramos_adopt_postinst {CONF}", {old: OLD}, {CONF: OLD}),
             ("configure", f"caramos_adopt_postinst {KEYS}", {f"{KEYS}.dpkg-dist": NEW}, {aside: NEW}),
@@ -634,14 +724,16 @@ class FunctionTests(RootCase):
         # A full disk, a disk that breaks: nothing is lost, the call fails, nothing says that it was done, and the next
         # try finishes. Also in a condition, where sh ignores `set -e` in the function and in all that it calls.
         self.record(CONF, NEW)
-        take, replace, back, aside, abort, remove, purge = self.changes()
+        self.record_of_another(THEIRS)
+        take, leave, replace, back, aside, abort, remove, purge = self.changes()
         after_copy = f'case $3 in *.caramos-new) exec {shutil.which("rm")} "$@" ;; esac\nexit 1'
         for name, programs, cases in (
             ("dpkg's record not read", {"dpkg-query": "exit 2"}, (take, replace)),
             ("dpkg's record not read, awk", {"awk": "exit 2"}, (take, replace)),
             ("file not read, sha256", {"sha256sum": "exit 1"}, (take,)),
-            ("file not read, md5", {"md5sum": "exit 1"}, (replace,)),
+            ("file not read, md5", {"md5sum": "exit 1"}, (leave, replace)),
             ("rights or copy", {"cp": "exit 1"}, (replace, aside)),
+            ("rights to change it", {"chmod": "exit 1"}, (replace,)),
             ("half a copy", {"cp": 'for to; do :; done\nprintf n > "$to"\nexit 1'}, (aside,)),
             ("sync", {"sync": "exit 1"}, (replace, aside)),
             ("rename", {"mv": "exit 1"}, (take, back, aside, abort)),

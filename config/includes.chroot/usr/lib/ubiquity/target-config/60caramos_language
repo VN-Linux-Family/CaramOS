@@ -1,0 +1,34 @@
+#!/bin/sh
+# Fits the new system to a person who does not use Vietnamese (owner 2026-12-22). How Ubiquity runs this, and why the
+# messages go to stderr: 50caramos_root_label. By now the language, the time zone and the account are on /target
+# (plugininstall.py, configure_locale and configure_plugins come before run_target_config_hooks).
+#
+# - LANGUAGE=vi_VN:vi comes with the Cinnamon image; left in place it wins over the LANG the person chose, so it goes
+#   when that is not Vietnamese.
+# - The Vietnamese input method starts switched off (Ctrl+Shift turns it on) when the "CaramOS (English)" boot entry was
+#   chosen, or when neither the language nor the time zone is Vietnamese. English in Vietnam keeps it on: the Xfce edition
+#   is in English for school labs, and pupils type Vietnamese.
+
+TARGET=${CARAMOS_TARGET:-/target}
+CMDLINE=${CARAMOS_CMDLINE:-/proc/cmdline}
+. "${CARAMOS_LIB:-/usr/lib/caramos}/typing-off.sh"
+
+rm -f "$TARGET/usr/lib/ubiquity/target-config/60caramos_language"
+
+locale=$TARGET/etc/default/locale
+[ -f "$locale" ] || exit 0
+lang=$(sed -n 's/^LANG=//p' "$locale" | tr -d '"' | tail -n 1)
+case "$lang" in vi*|'') exit 0 ;; esac
+
+# --follow-symlinks: /etc/default/locale is a link to /etc/locale.conf on Mint.
+if grep -q '^LANGUAGE="\{0,1\}vi' "$locale"; then
+    sed -i --follow-symlinks '/^LANGUAGE=/d' "$locale" && echo "CaramOS: LANGUAGE=vi removed, the language is $lang" >&2
+fi
+
+zone=$(cat "$TARGET/etc/timezone" 2>/dev/null)
+english=no
+grep -qw 'caramos\.language=en' "$CMDLINE" && english=yes
+case "$zone" in Asia/Ho_Chi_Minh|Asia/Saigon|Asia/Hanoi|'') [ "$english" = yes ] || exit 0 ;; esac
+typing_off "$TARGET"
+echo "CaramOS: Vietnamese typing starts off ($lang, $zone, English boot entry: $english)" >&2
+exit 0

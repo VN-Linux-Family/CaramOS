@@ -6,6 +6,50 @@
 #
 # Chạy SAU step_extract, TRƯỚC step_customize.
 
+# Mục "CaramOS (English)" ngay dưới mục đầu, cho người không dùng tiếng Việt (chủ dự án chốt 2026-12-22): bản sao của mục
+# đầu, thêm caramos.language=en, từ đó /usr/lib/caramos/live-english đổi phiên chạy thử sang tiếng Anh và tắt sẵn bộ gõ.
+# Chạy sau khi các mục đã sửa xong; xoá bản cũ trước, vì make quick chạy lại trên cùng work tree.
+add_english_entry() {
+    local cfg="$1" kind="$2"
+    sed -i '/^# CaramOS English entry: begin$/,/^# CaramOS English entry: end$/d' "$cfg"
+    awk -v kind="$kind" -v brand="$BRAND_NAME" '
+        function english(line) {
+            gsub(/debian-installer\/locale\?=[A-Za-z_]+\.UTF-8/, "debian-installer/locale?=en_US.UTF-8", line)
+            sub(/boot=casper/, "boot=casper caramos.language=en", line)
+            return line
+        }
+        function flush_copy() {
+            if (!copying) return
+            printf "# CaramOS English entry: begin\n%s# CaramOS English entry: end\n", copy
+            copying = 0; done = 1
+        }
+        kind == "grub" {
+            print
+            if (!done && !copying && /^menuentry /) {
+                copying = 1
+                copy = "menuentry \"" brand " (English)\" --class linuxmint {\n"
+                next
+            }
+            if (copying) {
+                if ($1 == "echo") sub(/echo .*/, "echo -e \047\\n  Loading " brand ", this can take half a minute...\047")
+                copy = copy english($0) "\n"
+                if (/^}/) flush_copy()
+            }
+            next
+        }
+        # isolinux: mục "label live" kéo tới "label" kế tiếp.
+        tolower($1) == "label" {
+            flush_copy()
+            if (!done && $2 == "live") { copying = 1; copy = "label live-en\n\tmenu label " brand " (English)\n"; print; next }
+        }
+        { print }
+        copying && tolower($1) != "menu" && NF { copy = copy english($0) "\n" }
+        END { flush_copy() }
+    ' "$cfg" > "$cfg.english"
+    cat "$cfg.english" > "$cfg"
+    rm -f "$cfg.english"
+}
+
 step_boot_config() {
     local ISO_DIR="$WORK_DIR/custom"
 
@@ -78,6 +122,11 @@ step_boot_config() {
                         s/[[:space:]]*--/ quiet splash --/
                     }
                 }' "$cfg"
+            fi
+
+            if [ "$(basename "$cfg")" = live.cfg ]; then
+                add_english_entry "$cfg" isolinux
+                sed -i 's/^MENU ROWS 6$/MENU ROWS 7/' "$cfg"   # thêm một mục mà mục cuối vẫn hiện
             fi
 
             ok "    Đã sửa: $(basename "$cfg")"
@@ -173,6 +222,8 @@ step_boot_config() {
             if $IS_DEBUG; then
                 sed -i '/^[[:space:]]*linux/s/\bquiet\b//g; /^[[:space:]]*linux/s/\bsplash\b//g' "$cfg"
             fi
+
+            if [ "$cfg" = "$ISO_DIR/boot/grub/grub.cfg" ]; then add_english_entry "$cfg" grub; fi
 
             ok "    Đã sửa: $(basename "$cfg")"
         done

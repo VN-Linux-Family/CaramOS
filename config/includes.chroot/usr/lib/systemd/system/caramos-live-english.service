@@ -1,0 +1,13 @@
+[Unit]
+Description=CaramOS live session in English (USB boot menu)
+ConditionKernelCommandLine=caramos.language=en
+ConditionKernelCommandLine=boot=casper
+DefaultDependencies=yes
+Before=display-manager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/caramos/live-english
+
+[Install]
+WantedBy=multi-user.target

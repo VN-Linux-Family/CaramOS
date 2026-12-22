@@ -163,7 +163,7 @@ class ProgramTests(unittest.TestCase):
 
     def test_program_is_executable_python(self) -> None:
         self.assertEqual(PROGRAM.read_text(encoding="utf-8").split("\n", 1)[0], "#!/usr/bin/python3 -IB")
-        self.assertEqual(PROGRAM.stat().st_mode & 0o777, 0o755)
+        self.assertEqual(PROGRAM.stat().st_mode & 0o755, 0o755)  # git keeps no more: a checkout may have 0775
         self.assertEqual(sha256(SHIPPED.read_bytes()), TODAY_SHA256)
 
     def test_new_file(self) -> None:
@@ -259,6 +259,7 @@ class ProgramTests(unittest.TestCase):
             ("trailing comma", BROKEN),
             ("not an object", "[1, 2]"),
             ("NaN", '{"policies": {"X": NaN}}'),
+            ("a number that would be written as Infinity", '{"policies": {"X": 1e999}}'),
             ("not UTF-8", b'{"policies": {"X": "\xff"}}'),
             ("empty", ""),
             ("deeply nested", '{"policies": {"X": ' + "[" * 100000 + "]" * 100000 + "}}"),
@@ -344,19 +345,45 @@ class ProgramTests(unittest.TestCase):
                 self.assert_ran(root.run("merge"))
                 self.assertEqual(root.text(), with_ours(start) if start else SHIPPED.read_text(encoding="utf-8"))
 
+    def test_log_on_the_full_disk(self) -> None:
+        # What the program did counts, not whether its line could be written: 1 or 120 would fail the script.
+        for action, before, after, status in (
+            ("merge", COMPANY, with_ours(COMPANY), 0),
+            ("remove", with_ours(COMPANY), COMPANY, 0),
+            ("merge", BROKEN, BROKEN, NOT_OURS),
+        ):
+            with self.subTest(action=action, status=status), open("/dev/full", "w", encoding="utf-8") as full:
+                root = Root(self)
+                root.put(POLICIES, before)
+                result = subprocess.run([str(PROGRAM), action, "--root", str(root.path)], stdout=full,
+                                        stderr=subprocess.PIPE, text=True, check=False)
+                self.assertEqual((result.returncode, result.stderr), (status, ""))
+                self.assertEqual(root.text(), after)
+
+    def test_link_at_the_place_of_the_list(self) -> None:
+        root = Root(self)
+        outside = root.outside / "list"
+        outside.write_text("", encoding="utf-8")
+        root.on_disk(STATE).parent.mkdir(parents=True)
+        root.on_disk(STATE).symlink_to(outside)
+        self.assert_ran(root.run("merge"))
+        self.assertEqual(root.text(STATE), state_of())
+        self.assertEqual(root.on_disk(STATE).lstat().st_mode, 0o100644)
+        self.assertEqual(outside.read_text(encoding="utf-8"), "")
+
     def test_killed_at_any_system_call(self) -> None:
         # SIGKILL on entering the n-th call of each kind that changes something: the file is the old one or the whole
         # new one at every moment. A cut merge is finished by the next merge; a cut removal by the merge of
         # `dpkg --configure -a` or abort-remove (the state file and the entries agree), then by the next removal.
         require_strace()
-        calls = ("write", "rename", "renameat", "renameat2", "linkat", "unlinkat")
+        calls = ("write", "rename", "link", "unlink")
         situations = (
             ("merge", COMPANY, with_ours(COMPANY)),
             ("merge", None, SHIPPED.read_text(encoding="utf-8")),
             ("remove", with_ours(COMPANY), COMPANY),
             ("remove", SHIPPED.read_text(encoding="utf-8"), None),
         )
-        kills = 0
+        kills = dict.fromkeys(calls, 0)
         for (action, before, after), call in itertools.product(situations, calls):
             for when in itertools.count(1):
                 with self.subTest(action=action, before=before is not None, call=call, when=when):
@@ -385,8 +412,9 @@ class ProgramTests(unittest.TestCase):
                         self.assertFalse(root.on_disk("/var/lib/caramos").exists())
                 if not killed:
                     break
-                kills += 1
-        self.assertGreater(kills, 10)
+                kills[call] += 1
+        # No call of the list is a name that the program does not use: such a one would kill nothing.
+        self.assertNotIn(0, kills.values(), kills)
 
     def test_replaced_between_reading_and_writing(self) -> None:
         # An administrator puts a new file in place while the program works: it is not overwritten with what was read

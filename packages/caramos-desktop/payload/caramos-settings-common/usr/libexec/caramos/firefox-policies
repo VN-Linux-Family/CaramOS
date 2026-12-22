@@ -15,7 +15,8 @@ Exit status: 0 done; 3 the file is a link or no regular file, or no JSON object 
 it either): left as it is, no list written; 4 it could not be written (a full or read-only disk, or it changed while it
 was written): tried again at the next run; 2 usage; 1 a fault of this program.
 Limits: the file is replaced (temporary file, rename), so another hard link keeps the old content and ACLs and xattrs
-are not copied; the form becomes json.dumps(indent=2); remove also deletes a file that was {"policies": {}} before.
+are not copied; the form becomes json.dumps(indent=2); remove also deletes a file that was {"policies": {}} before; a
+removal that is cut or given up makes the next merge add every pair, one that an administrator took out too.
 """
 
 import errno
@@ -38,10 +39,6 @@ SAME = ("st_dev", "st_ino", "st_size", "st_mtime_ns", "st_ctime_ns", "st_mode")
 
 class NotPolicies(Exception):
     """The file is not one this program may change."""
-
-
-def _reject(name: str):
-    raise ValueError(f"{name} is not JSON")
 
 
 def pairs(entries) -> set:
@@ -171,7 +168,9 @@ def write(path: str, data: bytes, before) -> None:
             file.flush()
             if before is not None:
                 os.fchown(fd, before.st_uid, before.st_gid)
-            os.fchmod(fd, stat.S_IMODE(before.st_mode) if before is not None else 0o644)
+            # The list's place can hold a link, whose mode is 0777.
+            keep = before is not None and stat.S_ISREG(before.st_mode)
+            os.fchmod(fd, stat.S_IMODE(before.st_mode) if keep else 0o644)
             os.fsync(fd)
         if not same(path, before):
             raise OSError(errno.EAGAIN, "it changed while it was written")
@@ -196,7 +195,9 @@ def text_of(document, bom: bool) -> bytes:
 
 def parse(data: bytes):
     try:
-        return json.loads(data.decode("utf-8-sig"), parse_constant=_reject)
+        document = json.loads(data.decode("utf-8-sig"))
+        json.dumps(document, allow_nan=False)  # NaN, and 1e999, which would be written as Infinity
+        return document
     except ValueError:  # UnicodeDecodeError and JSONDecodeError too
         raise NotPolicies from None
 
@@ -279,6 +280,14 @@ def remove(root: str, entries) -> str | None:
                 pass
 
 
+def say(line: str) -> None:
+    """Print the line; a log on the full disk is no fault, now or when Python flushes at exit."""
+    try:
+        print(line, flush=True)
+    except OSError:
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+
+
 def main(argv: list) -> int:
     if len(argv) != 3 or argv[0] not in ("merge", "remove") or argv[1] != "--root" or not argv[2]:
         print("usage: firefox-policies merge|remove --root DIR", file=sys.stderr)
@@ -289,13 +298,13 @@ def main(argv: list) -> int:
     try:
         message = (merge if action == "merge" else remove)(root, entries)
     except (NotPolicies, RecursionError):
-        print(f"firefox: /{POLICIES} is not a policies file, left as it is", flush=True)
+        say(f"firefox: /{POLICIES} is not a policies file, left as it is")
         return 3
     except OSError as error:
-        print(f"firefox: /{POLICIES} could not be written, tried again at the next run: {error}", flush=True)
+        say(f"firefox: /{POLICIES} could not be written, tried again at the next run: {error}")
         return 4
     if message:
-        print(message, flush=True)
+        say(message)
     return 0
 
 

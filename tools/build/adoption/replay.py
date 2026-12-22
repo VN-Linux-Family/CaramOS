@@ -24,7 +24,7 @@ import subprocess
 import sys
 import tempfile
 import threading
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import ThreadPoolExecutor, as_completed, wait
 from pathlib import Path
 from typing import Any
 
@@ -48,6 +48,10 @@ class ReplayError(RuntimeError):
     """A container did not finish."""
 
 
+class Stopped(ReplayError):
+    """A container that ended because another one failed or somebody stopped the replay: not a failure of its own."""
+
+
 class Containers:
     """The `docker run` commands at work. One that fails, or stop(), ends them all, and none starts afterwards."""
 
@@ -65,6 +69,8 @@ class Containers:
             container.terminate()
         status = container.wait()
         self.running.discard(container)
+        if status and self.stopped.is_set():
+            raise Stopped(f"exit {status}: stopped")
         if status:
             self.stop()
         return status
@@ -185,9 +191,14 @@ def replay(seeds: list[str], chain: str | None, out: Path, *, pack: Path, jobs: 
             try:
                 for each in as_completed(replays):
                     each.result()
-            except BaseException:  # one that failed, or somebody who has had enough: neither waits for the others
+            except BaseException as error:  # one that failed, or somebody who has had enough: no waiting for the others
                 pool.shutdown(wait=False, cancel_futures=True)
                 containers.stop()
+                if isinstance(error, Stopped):  # what it stopped may be done before the one that failed: name that one
+                    wait(replays)
+                    raise next((each.exception() for each in replays if not each.cancelled()
+                                and isinstance(each.exception(), ReplayError)
+                                and not isinstance(each.exception(), Stopped)), error) from None
                 raise
     found = []
     for name in plans:

@@ -20,6 +20,7 @@ import subprocess
 import sys
 import tempfile
 import textwrap
+import threading
 import time
 import unittest
 from collections.abc import Collection, Iterator
@@ -953,6 +954,33 @@ class ReplayTests(TempDirTestCase):
         result = json.loads((self.out / "mint22.3-cinnamon-look.json").read_text())
         self.assertEqual([state["release"] for state in result["states"]], [""])
 
+    def test_the_failure_is_reported_not_what_it_stopped(self) -> None:
+        # The container that failed ends first, but its replay reads its log afterwards: the one that it stopped is done
+        # before it. Under load on 22/12/2026, the replay reported the stopped one's exit 143 instead.
+        def run(name: str, pack: Path, trees: Path, out: Path, containers: replay.Containers) -> None:
+            if name.endswith("-each"):
+                time.sleep(0.3)  # the other one is at work by now
+                status = containers.run(["sh", "-c", "exit 9"])
+                time.sleep(1)
+            else:
+                status = containers.run(["sh", "-c", "trap 'exit 143' TERM; sleep 30 & wait"])
+            if status:
+                raise replay.ReplayError(f"{name}: exit {status}")
+
+        self.release("1.1", {})
+        with mock.patch.object(replay, "run_container", run), no_log(), \
+                self.assertRaisesRegex(replay.ReplayError, "1.0-cinnamon-each: exit 9"):
+            replay.replay(["1.0-cinnamon"], None, self.out, pack=self.pack, jobs=2, repo=self.repository.folder,
+                          known=releases.from_git(self.repository.folder))
+
+    def test_a_container_that_was_stopped_did_not_fail(self) -> None:
+        containers = replay.Containers()
+        stopper = threading.Timer(0.5, containers.stop)
+        stopper.start()
+        self.addCleanup(stopper.cancel)
+        with self.assertRaises(replay.Stopped):
+            containers.run(["sh", "-c", "trap 'exit 143' TERM; sleep 30 & wait"])
+
     def test_an_unknown_seed(self) -> None:
         with self.assertRaisesRegex(replay.ReplayError, "9.9-xfce"):
             replay.replay(["9.9-xfce"], None, self.out, pack=self.pack, known=[])
@@ -966,7 +994,9 @@ class StopTests(TempDirTestCase):
         #!/bin/sh
         [ "$1" = run ] || exit 0
         for plan; do :; done
-        trap 'echo "stopped $plan" >> "$LOG"; exit 143' TERM INT  # first: a signal may follow the next line at once
+        # First: a signal may follow the next line at once. Once: Ctrl+C reaches the whole group, and the replay sends
+        # TERM as well; a second signal while the trap runs wrote a second line on 22/12/2026.
+        trap 'trap "" TERM INT; echo "stopped $plan" >> "$LOG"; exit 143' TERM INT
         echo "started $plan" >> "$LOG"
         case "$plan" in *"$FAILS"*)
             while [ "$(grep -c started "$LOG")" -lt 2 ]; do sleep 0.05; done

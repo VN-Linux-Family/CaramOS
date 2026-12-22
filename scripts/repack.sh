@@ -60,8 +60,31 @@ step_repack_squashfs() {
     fi
 }
 
+# Đặt OUTPUT_ISO theo phiên bản caramos-ota trong ảnh. Bản dựng từ nhánh có ~test<N> trong phiên bản
+# (tools/build/stamp_test_build.py) và mang -test<N> trong tên, để không ai nhầm nó với ISO phát hành cùng số.
+name_output_iso() {
+    local version test_part=""
+    version=$(dpkg-query --admindir="$WORK_DIR/squashfs/var/lib/dpkg" -W -f '${Version}' caramos-ota) || version=""
+    if [ -z "$version" ]; then
+        error "Ảnh trong $WORK_DIR/squashfs chưa có gói caramos-ota nên chưa phải CaramOS. Chạy make customize-only trước."
+    fi
+    if [[ "$version" =~ ~test([0-9]+) ]]; then
+        test_part="-test${BASH_REMATCH[1]}"
+    fi
+    OUTPUT_ISO="CaramOS-${CARAMOS_VERSION}${test_part}-${MINT_EDITION}-amd64.iso"
+}
+
+# ISO dùng isolinux mà thiếu mã MBR thì vẫn boot được từ đĩa và máy ảo, nhưng ghi ra USB thì máy BIOS không khởi động được.
+check_usb_boot_code() {
+    if [ -f "$WORK_DIR/custom/isolinux/isolinux.bin" ] && [ ! -f "$ISOHYBRID_MBR" ]; then
+        error "Thiếu $ISOHYBRID_MBR: ISO ghi ra USB sẽ không boot được trên máy BIOS. Cài gói isolinux rồi chạy lại: sudo apt install isolinux"
+    fi
+}
+
 step_repack_iso() {
     ensure_work_tree
+    name_output_iso
+    check_usb_boot_code
 
     # Cập nhật md5sum. Bỏ isolinux.bin và boot.cat như Mint: xorriso sửa
     # isolinux.bin (-boot-info-table) và tạo lại boot.cat sau khi hash.
@@ -126,8 +149,8 @@ step_repack_iso() {
     fi
 
     # Isohybrid (cho ghi USB)
-    if [ -f "isolinux/isolinux.bin" ] && [ -f /usr/lib/ISOLINUX/isohdpfx.bin ]; then
-        XORRISO_ARGS+=(-isohybrid-mbr /usr/lib/ISOLINUX/isohdpfx.bin)
+    if [ -f "isolinux/isolinux.bin" ]; then
+        XORRISO_ARGS+=(-isohybrid-mbr "$ISOHYBRID_MBR")
     fi
 
     XORRISO_ARGS+=(-output "$SCRIPT_DIR/$OUTPUT_ISO" .)
@@ -139,6 +162,10 @@ step_repack_iso() {
 
 step_repack() {
     info "[7/7] Đóng gói ISO..."
+    # step_repack_iso cũng kiểm tra hai điều này, nhưng khi đó đã mất nhiều phút nén squashfs.
+    ensure_work_tree
+    name_output_iso
+    check_usb_boot_code
     step_repack_squashfs
     step_repack_iso
 }

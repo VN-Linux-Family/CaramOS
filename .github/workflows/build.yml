@@ -13,7 +13,28 @@ on:
     # filters to tag pushes).
     paths-ignore:
       - '**.md'
+  # The two inputs. A push has none and gets no defaults either, so the file reads them only as
+  # `inputs.<name> || '<default>'`. A release tag is always compressed with xz.
   workflow_dispatch:
+    inputs:
+      test_n:
+        description: "Test number N: the packages of this commit are built as <version>~testN, 0 when nothing was uploaded"
+        type: string
+        default: '0'
+      compression:
+        description: "lz4: fast, large ISO; xz: like a release (build.sh --release)"
+        type: choice
+        options: [lz4, xz]
+        default: lz4
+  # iso-branch.yml calls this file.
+  workflow_call:
+    inputs:
+      test_n:
+        type: string
+        default: '0'
+      compression:
+        type: string
+        default: lz4
 
 permissions:
   contents: write
@@ -22,6 +43,9 @@ jobs:
   build:
     name: Build ISO ${{ matrix.edition }} (${{ startsWith(github.ref, 'refs/tags/v') && 'release' || 'dev' }})
     runs-on: ubuntu-24.04
+    # A dev build takes 13 to 18 minutes and a release build up to 30, plus up to 20 when the caramos-artwork .deb is not
+    # in the cache; a mirror that hangs must not hold the job for 6 hours.
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       # Release builds one edition after the other, so only one of them creates the GitHub Release.
@@ -31,10 +55,18 @@ jobs:
         edition: [cinnamon, xfce]
     env:
       MINT_EDITION: ${{ matrix.edition }}
+      CARAMOS_TEST_N: ${{ inputs.test_n || '0' }}
+      COMPRESSION: ${{ inputs.compression || 'lz4' }}
       # Cinnamon keeps the SHA256SUMS name that the README and the landing link to.
       CHECKSUMS: ${{ matrix.edition == 'cinnamon' && 'SHA256SUMS' || format('SHA256SUMS-{0}', matrix.edition) }}
 
     steps:
+      - name: Test number and compression are valid
+        run: |
+          [[ "${CARAMOS_TEST_N}" =~ ^(0|[1-9][0-9]*)$ ]] ||
+            { echo "::error::test_n must be a whole number without a leading zero"; exit 1; }
+          [[ "${COMPRESSION}" =~ ^(lz4|xz)$ ]] || { echo "::error::compression must be lz4 or xz"; exit 1; }
+
       - name: Checkout
         uses: actions/checkout@v7
         with:
@@ -60,13 +92,27 @@ jobs:
         # caramos-package-helper, and fail in CI without strace.
         run: |
           sudo apt-get update
-          sudo apt-get install -y squashfs-tools xorriso rsync wget isolinux syslinux-utils build-essential debhelper gettext strace
+          sudo apt-get install -y squashfs-tools xorriso rsync wget isolinux syslinux-utils build-essential debhelper \
+            gettext strace python3 dpkg-dev fakeroot patch
 
-      - name: Cache Mint ISO
-        uses: actions/cache@v5
+      - name: Hash of Mint's ISO
+        id: mint-hash
+        run: |
+          source scripts/config.sh
+          echo "sha256=${MINT_ISO_SHA256:0:12}" >> "${GITHUB_OUTPUT}"
+
+      # build.sh stops on an ISO with another hash than the one in scripts/config.sh. The key ends in that hash: with a
+      # new hash the old file is not asked for again.
+      - name: Restore Mint's ISO
+        id: mint-iso
+        uses: actions/cache/restore@v5
         with:
           path: linuxmint-22.3-${{ matrix.edition }}-64bit.iso
-          key: mint-iso-22.3-${{ matrix.edition }}
+          key: mint-iso-22.3-${{ matrix.edition }}-${{ steps.mint-hash.outputs.sha256 }}
+          # The two copies that main saved before the key had a hash; both are the right file. They take 6 GB of the 10 GB
+          # that GitHub keeps for the repository: a second pair would push them out, and the bases of
+          # desktop-piuparts.yml with them. This line can go once those copies are gone.
+          restore-keys: mint-iso-22.3-${{ matrix.edition }}
 
       - name: Verify release tag matches source version
         if: startsWith(github.ref, 'refs/tags/v')
@@ -86,15 +132,38 @@ jobs:
         if: matrix.edition == 'xfce'
         run: make -C packages/xfce4-caramos-plugin deb
 
+      - name: The caramos-artwork .deb of this commit
+        id: artwork
+        uses: ./.github/actions/artwork-deb
+
       - name: Build CaramOS ISO
+        # sudo -E hands build.sh MINT_EDITION, CARAMOS_TEST_N and CARAMOS_ARTWORK_DEB.
+        env:
+          ARTWORK: ${{ steps.artwork.outputs.dir }}
         run: |
+          artwork=("${ARTWORK}"/caramos-artwork_*_all.deb)
+          export CARAMOS_ARTWORK_DEB="${artwork[0]}"
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             echo "Building release from tag ${GITHUB_REF_NAME}"
+            sudo -E ./build.sh --release
+            # An ISO of ~test packages has another name (scripts/repack.sh, name_output_iso). None is ever released.
+            test -f "CaramOS-${GITHUB_REF_NAME#v}-${MINT_EDITION}-amd64.iso" ||
+              { printf "%s\n" CaramOS-*.iso; echo "::error::this is not the ISO of release ${GITHUB_REF_NAME}"; exit 1; }
+          elif [ "${COMPRESSION}" = xz ]; then
+            echo "Building dev ISO, compressed like a release"
             sudo -E ./build.sh --release
           else
             echo "Building dev ISO"
             sudo -E ./build.sh
           fi
+
+      # After the build, which checked the file's hash. A restored copy, also one with the old key, is not saved again.
+      - name: Save Mint's ISO
+        if: steps.mint-iso.outputs.cache-matched-key == ''
+        uses: actions/cache/save@v5
+        with:
+          path: linuxmint-22.3-${{ matrix.edition }}-64bit.iso
+          key: ${{ steps.mint-iso.outputs.cache-primary-key }}
 
       - name: Generate checksums
         run: sha256sum CaramOS-*.iso > "${CHECKSUMS}"

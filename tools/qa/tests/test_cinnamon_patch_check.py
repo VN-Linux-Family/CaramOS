@@ -1,4 +1,5 @@
-"""Tests for cinnamon_patch_check: the newest package across Packages files, and every patch against a root."""
+"""Tests for cinnamon_patch_check: the newest package across Packages files, and the patch files of caramos-desktop
+and caramos-ota's functions on Mint's files."""
 
 from __future__ import annotations
 
@@ -77,41 +78,6 @@ class LatestTest(unittest.TestCase):
         )
 
 
-class ChangesMatchRestoreTest(unittest.TestCase):
-    """CHANGES is written by hand: it must name the migrations restore() runs, in the order it runs them."""
-
-    @staticmethod
-    def migrations_used(call) -> list[str]:
-        used: list[str] = []
-
-        def record(name: str) -> mock.MagicMock:
-            used.append(name)
-            return mock.MagicMock()
-
-        call(record)
-        return list(dict.fromkeys(used))
-
-    def test_same_migrations_in_the_same_order(self) -> None:
-        def run_restore(record) -> None:
-            with mock.patch.object(cinnamon_patches, "_migration", side_effect=record):
-                cinnamon_patches.restore(mock.MagicMock())
-
-        restored = self.migrations_used(run_restore)
-        self.assertEqual(len(restored), 7, restored)
-        checked = list(dict.fromkeys(change.migration for change in cinnamon_patch_check.CHANGES))
-        self.assertEqual(checked, restored)
-
-    def test_each_change_runs_its_own_migration(self) -> None:
-        for change in cinnamon_patch_check.CHANGES:
-            with self.subTest(change=change.name):
-
-                def run_change(record, change=change) -> None:
-                    with mock.patch.object(cinnamon_patch_check, "_migration", side_effect=record):
-                        change.apply("")
-
-                self.assertEqual(self.migrations_used(run_change), [change.migration])
-
-
 class FetchTest(unittest.TestCase):
     @staticmethod
     def response(data: bytes) -> mock.MagicMock:
@@ -140,69 +106,306 @@ class FetchTest(unittest.TestCase):
         self.assertEqual(urlopen.call_count, 2)
 
 
-class CheckTest(unittest.TestCase):
+DESKTOP = Path(cinnamon_patch_check.__file__).resolve().parents[2] / "packages/caramos-desktop"
+MINT = DESKTOP / "tests/data/mint-22.3"
+CALENDAR = "usr/share/cinnamon/applets/calendar@cinnamon.org/calendar.js"
+CALENDAR_APPLET = "usr/share/cinnamon/applets/calendar@cinnamon.org/applet.js"
+NEMO_ACTION = "usr/share/nemo/actions/change-background.nemo_action"
+
+
+def _mint_index() -> list[list[str]]:
+    lines = (MINT / "index.tsv").read_text(encoding="utf-8").splitlines()
+    return [line.split("\t") for line in lines if line and not line.startswith("#")]
+
+
+# Mint 22.3's versions of the three packages, as tests/data/mint-22.3/index.tsv records them.
+VERSIONS = {row[1]: row[2] for row in _mint_index() if row[1] in cinnamon_patch_check.PACKAGES}
+# path -> patch name for every patched file of the three packages: ten, eight of them in caramos-ota's restore().
+PATCHED = {row[0].lstrip("/"): row[4] for row in _mint_index() if row[4] != "-" and row[1] in VERSIONS}
+
+
+def _mint_roots(folder: Path) -> dict[str, Path]:
+    """A copy of Mint's files of the three packages, as unpacked packages: package -> root."""
+
+    roots = {}
+    for package in cinnamon_patch_check.PACKAGES:
+        roots[package] = folder / package
+        shutil.copytree(MINT / package, roots[package])
+    return roots
+
+
+def _first_context_line(patch: Path) -> str:
+    """The first line the patch expects unchanged (a context line), without its leading space."""
+
+    lines = patch.read_text(encoding="utf-8").splitlines(keepends=True)
+    start = next(index for index, line in enumerate(lines) if line.startswith("@@"))
+    return next(line[1:] for line in lines[start + 1:] if line.startswith(" ") and line.strip())
+
+
+def _change_line(root: Path, path: str, line: str) -> None:
+    """Mint's next version, as far as the test cares: line, which must be in the file once, gets a word more."""
+
+    file = root / path
+    text = file.read_text(encoding="utf-8")
+    assert text.count(line) == 1, (path, line)
+    file.write_text(text.replace(line, line.rstrip("\n") + " changed\n"), encoding="utf-8")
+
+
+def _copy_patches(folder: Path) -> Path:
+    patches = folder / "patches"
+    shutil.copytree(cinnamon_patch_check.PATCHES, patches)
+    return patches
+
+
+class PatchFilesTest(unittest.TestCase):
+    """check() on Mint 22.3's own files (packages/caramos-desktop/tests/data/mint-22.3), changed as a new Mint would."""
+
     def setUp(self) -> None:
-        temp = tempfile.TemporaryDirectory()
-        self.addCleanup(temp.cleanup)
-        self.roots = {"cinnamon-common": Path(temp.name, "cinnamon"), "nemo-data": Path(temp.name, "nemo")}
-        for root in self.roots.values():
-            root.mkdir()
+        require_tools("patch")
+        self.temp = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.roots = _mint_roots(self.temp)
 
-    def test_unknown_file_fails_with_name(self) -> None:
-        _write(self.roots["cinnamon-common"], PANEL, "// a panel.js without the line the patch goes before\n")
-        self.assertIn(f"taskbar-room: {PANEL}", cinnamon_patch_check.check(self.roots))
+    def check(self, patches: Path | None = None) -> list[str]:
+        folder = cinnamon_patch_check.PATCHES if patches is None else patches
+        return cinnamon_patch_check.check(self.roots, VERSIONS, cinnamon_patch_check.load_patches(folder))
 
-    def test_missing_file_fails(self) -> None:
-        self.assertIn(f"hidden-password: {INPUT_METHOD}", cinnamon_patch_check.check(self.roots))
+    def test_load_patches(self) -> None:
+        patches = cinnamon_patch_check.load_patches(cinnamon_patch_check.PATCHES)
+        self.assertEqual({patch.path: patch.name for patch in patches}, PATCHED)
+        for patch in patches:
+            with self.subTest(path=patch.path):
+                series = "1.6" if patch.name == "mintreport-look" else "6.6"
+                self.assertEqual(list(patch.files), [series])  # the .1x- forms are not patches to check
+                self.assertEqual(patch.files[series].name, f"{Path(patch.path).name}.patch")
 
-    def test_native_full_height_tray_is_fine(self) -> None:
-        _write(self.roots["cinnamon-common"], SYSTRAY, "// tray\n" + cinnamon_patches.NATIVE_FULL_HEIGHT_TRAY)
-        failures = cinnamon_patch_check.check(self.roots)
-        self.assertNotIn(f"tray-hover: {SYSTRAY}", failures)
-        self.assertFalse([line for line in failures if line.startswith("tray-hover:")], failures)
+    def test_a_broken_patch_folder_is_refused(self) -> None:
+        # A bug of the checkout, never a report about Mint: main() lets it out as a traceback, exit 2.
+        cases = {
+            "x/6.6/a.patch": "--- a/../etc/a\n+++ b/../etc/a\n",
+            "y/6.6/b.patch": "--- a/usr/b\n+++ b/usr/b\n--- a/usr/c\n+++ b/usr/c\n",
+            "z/latest/c.patch": "--- a/usr/c\n+++ b/usr/c\n",
+        }
+        for path, text in cases.items():
+            with self.subTest(path=path):
+                folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+                _write(folder, path, text)
+                with self.assertRaises(ValueError):
+                    cinnamon_patch_check.load_patches(folder)
+
+    def test_all_apply_to_mints_files(self) -> None:
+        self.assertEqual(len(PATCHED), 10)
+        self.assertEqual(self.check(), [])
+
+    def test_a_patched_file_is_refused(self) -> None:
+        # As on machines: patch --forward exits 1 on a file that has the patch already, and leaves an empty output.
+        patch = cinnamon_patch_check.PATCHES / "taskbar-room/6.6/panel.js.patch"
+        patched = cinnamon_patch_check.apply(patch, (self.roots["cinnamon-common"] / PANEL).read_text(encoding="utf-8"))
+        self.assertIsNotNone(patched)
+        self.assertIsNone(cinnamon_patch_check.apply(patch, patched))
+        (self.roots["cinnamon-common"] / PANEL).write_text(patched, encoding="utf-8")
+        self.assertEqual(self.check(), [f"taskbar-room: {PANEL}"])  # the function leaves its own result as it is
+
+    def test_a_changed_line_is_reported(self) -> None:
+        panel_patch = cinnamon_patch_check.PATCHES / "taskbar-room/6.6/panel.js.patch"
+        _change_line(self.roots["cinnamon-common"], PANEL, _first_context_line(panel_patch))
+        failures = self.check()
+        self.assertIn(f"taskbar-room: {PANEL}", failures)
+        self.assertEqual([line for line in failures if not line.startswith("taskbar-room:")], [])
+
+    def test_a_group_is_reported_together(self) -> None:
+        calendar_patch = cinnamon_patch_check.PATCHES / "lunar/6.6/calendar.js.patch"
+        _change_line(self.roots["cinnamon-common"], CALENDAR, _first_context_line(calendar_patch))
+        failures = self.check()
+        # applet.js alone still takes its patch, but it calls what the patch of calendar.js adds: both are named.
+        self.assertIn(f"lunar: {CALENDAR}", failures)
+        self.assertIn(f"lunar: {CALENDAR_APPLET}", failures)
+        self.assertEqual([line for line in failures if not line.startswith("lunar:")], [])
+
+    def test_only_the_function_fails(self) -> None:
+        # Mint writes the line taskbar-room's function looks for a second time, far from the patch's place: the patch
+        # still applies, the function finds two places and changes nothing.
+        anchor = "            if (totalCenteredNaturalWidth < allocWidth) {\n"
+        with (self.roots["cinnamon-common"] / PANEL).open("a", encoding="utf-8") as panel:
+            panel.write(f"function another() {{\n{anchor}            }}\n}}\n")
+        self.assertEqual(self.check(), [f"taskbar-room: caramos-ota's change does not apply: {PANEL}"])
+
+    def test_different_bytes_are_reported(self) -> None:
+        patches = _copy_patches(self.temp)
+        patch = patches / "nemo-menu-spaces/6.6/change-background.nemo_action.patch"
+        lines = patch.read_text(encoding="utf-8").splitlines(keepends=True)
+        added = next(index for index, line in enumerate(lines) if line.startswith("+") and not line.startswith("+++"))
+        lines[added] = lines[added].rstrip("\n") + " more\n"
+        patch.write_text("".join(lines), encoding="utf-8")
+        self.assertEqual(
+            self.check(patches), [f"nemo-menu-spaces: the patch and caramos-ota's change differ: {NEMO_ACTION}"]
+        )
+
+    def test_missing_file_is_reported(self) -> None:
+        (self.roots["cinnamon-common"] / INPUT_METHOD).unlink()
+        self.assertEqual(
+            self.check(),
+            [
+                f"hidden-password: {INPUT_METHOD}",
+                f"hidden-password: caramos-ota's change does not apply: {INPUT_METHOD}",
+            ],
+        )
+
+    def test_mintreport_is_checked(self) -> None:
+        # mintreport is no part of restore(): only its patches are checked, and nothing compares them.
+        app = "usr/lib/linuxmint/mintreport/app.py"
+        _change_line(self.roots["mintreport"], app, "            .logo-box {\n")
+        self.assertEqual(self.check(), [])  # a -U0 patch: a changed neighbour does not stop it
+        text = (self.roots["mintreport"] / app).read_text(encoding="utf-8")
+        (self.roots["mintreport"] / app).write_text(text.replace("#86be43", "#86be44"), encoding="utf-8")
+        # Its two files are one group, as for every name.
+        ui = "usr/share/linuxmint/mintreport/mintreport.ui"
+        self.assertEqual(self.check(), [f"mintreport-look: {app}", f"mintreport-look: {ui}"])
 
     def test_symlinked_file_or_parent_is_refused(self) -> None:
         # A path that goes through a symlink of the package may lead out of it: it is never read.
         outside = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        text = "// tray\n" + cinnamon_patches.NATIVE_FULL_HEIGHT_TRAY  # what tray-hover accepts
         root = self.roots["cinnamon-common"]
+        text = (root / SYSTRAY).read_text(encoding="utf-8")
         parts = SYSTRAY.split("/")
         for depth in range(1, len(parts) + 1):
             link, below = "/".join(parts[:depth]), "/".join(parts[depth:])
             with self.subTest(link=link):
+                shutil.rmtree(root)
+                shutil.copytree(MINT / "cinnamon-common", root)
                 target = outside / str(depth)
                 if below:
                     _write(target, below, text)
                 else:
                     target.write_text(text, encoding="utf-8")
-                shutil.rmtree(root)
-                (root / link).parent.mkdir(parents=True)
+                shutil.rmtree(root / link) if (root / link).is_dir() else (root / link).unlink()
                 (root / link).symlink_to(target)
                 self.assertEqual((root / SYSTRAY).read_text(encoding="utf-8"), text)  # the link does lead there
-                self.assertIn(f"tray-hover: {SYSTRAY}", cinnamon_patch_check.check(self.roots))
+                self.assertIn(f"tray-order: {SYSTRAY}", self.check())
+
+    def test_xfce_patches_are_named_not_checked(self) -> None:
+        patches = _copy_patches(self.temp)
+        target = "usr/share/xfce4/panel/plugins/whiskermenu.desktop"
+        _write(patches, "whiskermenu-in-panel/4.18/whiskermenu.desktop.patch",
+               f"--- a/{target}\n+++ b/{target}\n@@ -1 +1 @@\n-a\n+b\n")
+        loaded = cinnamon_patch_check.load_patches(patches)
+        self.assertEqual(cinnamon_patch_check.not_checked(loaded), ["not checked here: whiskermenu-in-panel"])
+        self.assertEqual(cinnamon_patch_check.check(self.roots, VERSIONS, loaded), [])
+        today = cinnamon_patch_check.load_patches(cinnamon_patch_check.PATCHES)
+        self.assertEqual(cinnamon_patch_check.not_checked(today), [])
+
+
+
+class SeriesTest(unittest.TestCase):
+    """B-PATCHCMD's rule: the owner's own major.minor, then the older series, newest first, compared as versions."""
+
+    FILES = {"6.6": Path("6.6/a.patch"), "6.8": Path("6.8/a.patch"), "6.10": Path("6.10/a.patch")}
+
+    def test_newer_series_wins_and_older_is_tried(self) -> None:
+        pick, candidates = cinnamon_patch_check.pick, cinnamon_patch_check.candidates
+        self.assertEqual(pick(self.FILES, "6.10.1+zena"), self.FILES["6.10"])
+        self.assertEqual(pick(self.FILES, "7.0"), self.FILES["6.10"])
+        self.assertEqual(pick(self.FILES, "6.9.2"), self.FILES["6.8"])  # 6.10 is newer than Cinnamon 6.9: never tried
+        self.assertEqual(pick(self.FILES, "1:6.6.4+zena"), self.FILES["6.6"])  # an epoch is no part of the series
+        self.assertIsNone(pick(self.FILES, "6.4.8"))
+        self.assertIsNone(pick(self.FILES, "unknown"))
+        self.assertEqual(candidates(self.FILES, "7.0"), [self.FILES["6.10"], self.FILES["6.8"], self.FILES["6.6"]])
+        self.assertEqual(candidates(self.FILES, "6.8.3"), [self.FILES["6.8"], self.FILES["6.6"]])
+
+    def test_check_tries_the_older_series(self) -> None:
+        require_tools("patch")
+        temp = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        roots, patches = _mint_roots(temp), _copy_patches(temp)
+        newer = patches / "taskbar-room/6.10/panel.js.patch"
+        newer.parent.mkdir()
+        older = (patches / "taskbar-room/6.6/panel.js.patch").read_text(encoding="utf-8")
+        context = _first_context_line(patches / "taskbar-room/6.6/panel.js.patch")
+        versions = dict(VERSIONS, **{"cinnamon-common": "6.10.1+zena"})
+        # A 6.10 patch that does not fit Mint's file: 6.6's is tried next, and fits.
+        newer.write_text(older.replace(f" {context}", f" {context.rstrip()} 6.10\n", 1), encoding="utf-8")
+        self.assertEqual(cinnamon_patch_check.check(roots, versions, cinnamon_patch_check.load_patches(patches)), [])
+        # A 6.10 patch that fits but gives other bytes wins over 6.6's: the newest that fits is the one used.
+        newer.write_text(older.replace("caramosGap = Math.round(8", "caramosGap = Math.round(9"), encoding="utf-8")
+        self.assertEqual(
+            cinnamon_patch_check.check(roots, versions, cinnamon_patch_check.load_patches(patches)),
+            [f"taskbar-room: the patch and caramos-ota's change differ: {PANEL}"],
+        )
+
+
+class FunctionsMatchRestoreTest(unittest.TestCase):
+    """FUNCTIONS is written by hand: it must name the migrations restore() runs, in the order it runs them, for the
+    files restore() changes."""
+
+    @staticmethod
+    def migrations_used(call) -> list[str]:
+        used: list[str] = []
+
+        def record(name: str) -> mock.MagicMock:
+            used.append(name)
+            return mock.MagicMock()
+
+        call(record)
+        return list(dict.fromkeys(used))
+
+    def test_functions_cover_restore(self) -> None:
+        def run_restore(record) -> None:
+            with mock.patch.object(cinnamon_patches, "_migration", side_effect=record):
+                cinnamon_patches.restore(mock.MagicMock())
+
+        def run_functions(record) -> None:
+            with mock.patch.object(cinnamon_patch_check, "_migration", side_effect=record):
+                for function in cinnamon_patch_check.FUNCTIONS.values():
+                    function("")
+
+        restored = self.migrations_used(run_restore)
+        self.assertEqual(len(restored), 7, restored)
+        self.assertEqual(self.migrations_used(run_functions), restored)
+        self.assertEqual(set(cinnamon_patch_check.FUNCTIONS), {path.lstrip("/") for path in cinnamon_patches.TARGETS})
+
+    def test_each_file_has_its_own_migration(self) -> None:
+        expected = {
+            "running-dot": cinnamon_patches.TASKBAR_MIGRATION,
+            "wallpaper-collection": cinnamon_patches.WALLPAPER_MIGRATION,
+            "lunar": cinnamon_patches.LUNAR_MIGRATION,
+            "hidden-password": cinnamon_patches.PASSWORD_MIGRATION,
+            "tray-order": cinnamon_patches.TRAY_ORDER_MIGRATION,
+            "nemo-menu-spaces": cinnamon_patches.NEMO_SPACES_MIGRATION,
+            "taskbar-room": cinnamon_patches.TASKBAR_ROOM_MIGRATION,
+        }
+        for path, function in cinnamon_patch_check.FUNCTIONS.items():
+            with self.subTest(path=path):
+
+                def run_function(record, function=function) -> None:
+                    with mock.patch.object(cinnamon_patch_check, "_migration", side_effect=record):
+                        function("")
+
+                self.assertEqual(self.migrations_used(run_function), [expected[PATCHED[path]]])
 
 
 class WholeRunTest(unittest.TestCase):
-    """main() on packages built here, served by a fake mirror; the signature check is ReleaseSignatureTest's."""
+    """main() on packages built from Mint's files, served by a fake mirror; the signature check is
+    ReleaseSignatureTest's."""
 
     def setUp(self) -> None:
-        require_tools("dpkg", "dpkg-deb")
+        require_tools("dpkg", "dpkg-deb", "patch")
         self.temp = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.roots = _mint_roots(self.temp / "trees")
 
-    def deb(self, package: str, files: dict[str, str]) -> bytes:
-        tree = self.temp / package
-        control = f"Package: {package}\nVersion: 1\nArchitecture: all\nMaintainer: x <x@example.org>\nDescription: x\n"
-        for path, text in {"DEBIAN/control": control, **files}.items():
-            _write(tree, path, text)
-        subprocess.run(["dpkg-deb", "--root-owner-group", "-b", tree, tree.with_suffix(".deb")], check=True,
-                       capture_output=True)
-        return tree.with_suffix(".deb").read_bytes()
+    def deb(self, package: str) -> bytes:
+        tree = self.roots[package]
+        control = (
+            f"Package: {package}\nVersion: {VERSIONS[package]}\nArchitecture: all\nMaintainer: x <x@example.org>\n"
+            "Description: x\n"
+        )
+        _write(tree, "DEBIAN/control", control)
+        deb = self.temp / f"{package}.deb"
+        subprocess.run(["dpkg-deb", "--root-owner-group", "-b", tree, deb], check=True, capture_output=True)
+        return deb.read_bytes()
 
-    def run_main(self, changes: tuple[cinnamon_patch_check.Change, ...]) -> tuple[int, list[str]]:
-        contents = {"cinnamon-common": {PANEL: "old panel\n"}, "nemo-data": {}}
-        debs = {name: self.deb(name, files) for name, files in contents.items()}
+    def run_main(self, patches: Path | None = None) -> tuple[int, list[str]]:
+        debs = {name: self.deb(name) for name in cinnamon_patch_check.PACKAGES}
         index = "\n".join(
-            f"Package: {name}\nVersion: 1\nFilename: pool/{name}.deb\nSHA256: {hashlib.sha256(data).hexdigest()}\n"
+            f"Package: {name}\nVersion: {VERSIONS[name]}\nFilename: pool/{name}.deb\n"
+            f"SHA256: {hashlib.sha256(data).hexdigest()}\n"
             for name, data in debs.items()
         )
         packages = {f"{name}/binary-amd64/Packages.gz": gzip.compress(b"") for name in cinnamon_patch_check.COMPONENTS}
@@ -211,39 +414,127 @@ class WholeRunTest(unittest.TestCase):
         files |= {f"{DIST_URL}/{path}": data for path, data in packages.items()}
         files |= {f"{DIST_URL}/Release": _release(packages), f"{DIST_URL}/Release.gpg": b"signature"}
         out = io.StringIO()
-        with redirect_stdout(out), redirect_stderr(out), mock.patch.object(cinnamon_patch_check, "CHANGES", changes):
+        folder = cinnamon_patch_check.PATCHES if patches is None else patches
+        with redirect_stdout(out), redirect_stderr(out), mock.patch.object(cinnamon_patch_check, "PATCHES", folder):
             status = cinnamon_patch_check.main(
                 ["--mirror", MIRROR], fetch=files.__getitem__, verify=lambda release, signature, keyring: "FINGERPRINT"
             )
         return status, out.getvalue().splitlines()
 
-    @staticmethod
-    def change(name: str, before: str, after: str) -> cinnamon_patch_check.Change:
-        """A change that replaces before in the panel, or does not apply without it."""
-        return cinnamon_patch_check.Change(
-            name, "cinnamon-common", PANEL, lambda text: text.replace(before, after) if before in text else None, "none"
-        )
-
-    def test_a_change_that_applies_prints_no_line(self) -> None:
-        first, second = self.change("first", "old", "new"), self.change("second", "new", "newer")
+    def test_a_good_run(self) -> None:
+        versions = ", ".join(f"{name} {VERSIONS[name]}" for name in cinnamon_patch_check.PACKAGES)
         self.assertEqual(
-            self.run_main((first, second)),
-            (0, ["Release signed by FINGERPRINT", "2 changes apply to cinnamon-common 1, nemo-data 1"]),
-        )
-
-    def test_only_the_change_that_does_not_apply_has_a_line(self) -> None:
-        changes = (self.change("first", "old", "new"), self.change("lost", "old", "x"), self.change("last", "new", "x"))
-        self.assertEqual(
-            self.run_main(changes),
+            self.run_main(),
             (
-                1,
+                0,
                 [
                     "Release signed by FINGERPRINT",
-                    f"lost: {PANEL}",
-                    "1 of 3 changes do not apply to cinnamon-common 1, nemo-data 1",
+                    f"10 patched files apply to {versions}; 8 equal caramos-ota's changes",
                 ],
             ),
         )
+
+    def test_a_changed_line_exits_1(self) -> None:
+        panel_patch = cinnamon_patch_check.PATCHES / "taskbar-room/6.6/panel.js.patch"
+        _change_line(self.roots["cinnamon-common"], PANEL, _first_context_line(panel_patch))
+        versions = ", ".join(f"{name} {VERSIONS[name]}" for name in cinnamon_patch_check.PACKAGES)
+        status, lines = self.run_main()
+        self.assertEqual(status, 1, lines)
+        self.assertEqual(lines[0], "Release signed by FINGERPRINT")
+        self.assertIn(f"taskbar-room: {PANEL}", lines)
+        self.assertEqual(
+            lines[-1], f"1 of 10 patched files do not apply to {versions}; 7 of 8 equal caramos-ota's changes"
+        )
+
+    def test_each_kind_of_line_exits_1(self) -> None:
+        cases = {
+            "function": f"taskbar-room: caramos-ota's change does not apply: {PANEL}",
+            "differ": f"nemo-menu-spaces: the patch and caramos-ota's change differ: {NEMO_ACTION}",
+        }
+        for kind, expected in cases.items():
+            with self.subTest(kind=kind):
+                shutil.rmtree(self.temp)
+                self.temp.mkdir()
+                self.roots = _mint_roots(self.temp / "trees")
+                patches = _copy_patches(self.temp)
+                if kind == "function":
+                    with (self.roots["cinnamon-common"] / PANEL).open("a", encoding="utf-8") as panel:
+                        panel.write("            if (totalCenteredNaturalWidth < allocWidth) {\n")
+                else:
+                    patch = patches / "nemo-menu-spaces/6.6/change-background.nemo_action.patch"
+                    text = patch.read_text(encoding="utf-8")
+                    plus = next(
+                        line for line in text.splitlines() if line.startswith("+") and not line.startswith("+++")
+                    )
+                    patch.write_text(text.replace(plus, plus + " more"), encoding="utf-8")
+                status, lines = self.run_main(patches)
+                self.assertEqual(status, 1, lines)
+                self.assertEqual(lines[1:-1], [expected])
+                self.assertRegex(lines[-1], r"^0 of 10 patched files do not apply to .*; 7 of 8 equal caramos-ota's")
+
+    def test_xfce_patch_is_named(self) -> None:
+        patches = _copy_patches(self.temp)
+        target = "usr/share/xfce4/panel/plugins/whiskermenu.desktop"
+        _write(patches, "whiskermenu-in-panel/4.18/whiskermenu.desktop.patch",
+               f"--- a/{target}\n+++ b/{target}\n@@ -1 +1 @@\n-a\n+b\n")
+        status, lines = self.run_main(patches)
+        self.assertEqual(status, 0, lines)
+        self.assertEqual(lines[1], "not checked here: whiskermenu-in-panel")
+
+    def test_a_mirror_that_is_down_exits_2_without_an_issue(self) -> None:
+        # The workflow opens an issue only for exit 1; exit 2 turns the run red.
+        def fetch(url: str) -> bytes:
+            raise urllib.error.URLError(ConnectionRefusedError(111, "Connection refused"))
+
+        out = io.StringIO()
+        with redirect_stdout(out), redirect_stderr(out):
+            status = cinnamon_patch_check.main(["--mirror", MIRROR], fetch=fetch)
+        self.assertEqual(status, 2, out.getvalue())
+        self.assertEqual(out.getvalue().splitlines(), ["error: <urlopen error [Errno 111] Connection refused>"])
+
+
+class ScriptTest(unittest.TestCase):
+    """The file run as the daily workflow runs it, from the checkout: plain python3 with PYTHONPATH, as today, or
+    python3 -I, which ignores PYTHONPATH and does not put the script's folder on sys.path."""
+
+    SCRIPT = Path(cinnamon_patch_check.__file__).resolve()
+
+    def run_script(self, *python: str, env: dict[str, str]) -> subprocess.CompletedProcess[str]:
+        # A mirror that does not answer: nothing listens on port 9 of this machine (the discard port).
+        return subprocess.run(
+            [sys.executable, *python, str(self.SCRIPT), "--mirror", "http://127.0.0.1:9"],
+            capture_output=True, text=True, check=False, cwd=self.SCRIPT.parents[2],
+            env={"PATH": os.environ.get("PATH", "/usr/bin:/bin"), **env},
+        )
+
+    def test_a_mirror_that_is_down_exits_2(self) -> None:
+        runs = {
+            "today": ((), {"PYTHONPATH": "packages/caramos-ota/usr/lib/python3/dist-packages"}),
+            "isolated": (("-I",), {}),
+        }
+        for name, (python, env) in runs.items():
+            with self.subTest(run=name):
+                result = self.run_script(*python, env=env)
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertEqual(result.stdout, "")
+                self.assertNotIn("Traceback", result.stderr)
+                self.assertRegex(result.stderr, r"^error: <urlopen error \[Errno 111\] Connection refused>\n$")
+
+    def test_isolated_run_uses_the_checkouts_caramos_ota(self) -> None:
+        code = (
+            "import runpy, sys; sys.argv = [sys.argv[1], '--help']; "
+            "runpy.run_path(sys.argv[0], run_name='__main__')"
+        )
+        probe = (
+            "import sys, atexit; atexit.register(lambda: print(sys.modules['caramos_ota_update'].__file__))"
+        )
+        result = subprocess.run(
+            [sys.executable, "-I", "-c", f"{probe}; {code}", str(self.SCRIPT)],
+            capture_output=True, text=True, check=False, env={"PATH": os.environ.get("PATH", "/usr/bin:/bin")},
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        expected = self.SCRIPT.parents[2] / "packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota_update"
+        self.assertEqual(Path(result.stdout.splitlines()[-1]).parent, expected)
 
 
 def _gpg(home: Path, *args: str, data: bytes | None = None) -> bytes:

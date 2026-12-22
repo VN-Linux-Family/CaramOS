@@ -153,6 +153,8 @@ Về dòng skel: bash của Ubuntu noble (5.2.21-2ubuntu4, tôi kiểm ngày 21/
 - đánh dấu mọi migration là "đã có gói thay", và ghi vào sổ rằng máy được dựng bằng gói. Bước bàn giao đọc dòng này để biết máy không cần bàn giao (4.5);
 - rồi mới ghi `/etc/caramos-release`. Theo thứ tự này, nếu bị ngắt giữa hai lần ghi thì chạy lại postinst (`dpkg --configure -a`) là xong: hàm thấy sổ do chính nó tạo và ghi nốt file còn thiếu.
 
+**Gỡ sạch thì quên hết** (23/12/2026). Trên máy chạy bằng gói, dù được dựng bằng gói hay đã bàn giao từ 1.x (4.5), `postrm purge` của caramos-ota xóa `/etc/caramos-release` và dấu bàn giao `/var/lib/caramos/handover-done`, rồi mới xóa sổ migration. Nếu không, lần cài lại sẽ thấy file phiên bản mà không thấy sổ, nên không tạo sổ mới và chạy lại toàn bộ migration cũ. Máy 1.x chưa bàn giao thì vẫn giữ file phiên bản, như hôm nay.
+
 ISO dựng bằng gói không chạy migration nữa.
 
 **Không đổi:**
@@ -321,9 +323,10 @@ Hôm nay 42 migration ghi cài đặt theo người dùng: bố cục panel, gi�
 
 1. Giải nén ISO Mint.
 2. Thêm kho gói vừa dựng, cùng nguồn và khóa của Lotus (đúng hai file mà `caramos-settings-common` mang, gói sẽ nhận lại chúng) và nguồn, khóa của PPA CaramOS, lấy từ chính caramos-ota (23/12/2026: caramos-ota tự mang hai file này, nhưng lúc nó được cài thì apt đã cần PPA rồi).
-3. Cài gói meta, không kèm gói khuyên cài, rồi cài các app khuyên cài của chính gói meta theo tên (22/12/2026: cài kèm hết thì các gói phụ thuộc kéo theo bộ từ điển tiếng Trung và Qt WebEngine mà hook 0150 đang tránh).
+3. Cài gói meta, không kèm gói khuyên cài, rồi cài theo tên những gì các gói của CaramOS khuyên cài: app của gói meta, và cả những gói mà gói cấu hình, caramos-ota và plugin Xfce nêu tên (22/12/2026: cài kèm hết thì các gói phụ thuộc kéo theo bộ từ điển tiếng Trung và Qt WebEngine mà hook 0150 đang tránh; 23/12/2026: tính mọi gói của CaramOS, không riêng gói meta). Vài gói có sẵn trong ISO Mint được nâng lên bản mới theo tên, trong đó có ca-certificates và curl: hook 0100 vẫn lặng lẽ làm việc này, còn apt thì không tự nâng một gói phụ thuộc đã có sẵn (23/12/2026).
 4. Chép các file chỉ dùng cho phiên live, sau khi cài gói để không gói nào ghi đè lên (23/12/2026), rồi làm các bước chỉ dành cho ISO:
    - menu khởi động, phiên live, squashfs 128K. File `.disk/info` giữ của Mint: tên CaramOS trong trình cài đặt đến từ bản vá `misc.py` (23/12/2026);
+   - tài khoản của phiên live đặt ở dòng khởi động. Casper không cần thiết lập nào của CaramOS: lệnh `sed` vào `casper.conf` của hook 0200 không đổi gì trên 22.3 nên bỏ (23/12/2026);
    - kiểm để không gói nào CaramOS cần lại nằm trong danh sách trình cài đặt sẽ gỡ (`filesystem.manifest-remove`); nếu có thì cài xong máy mất luôn gói giao diện CaramOS (23/12/2026);
    - bản vá trình cài đặt;
    - gỡ app Mint;

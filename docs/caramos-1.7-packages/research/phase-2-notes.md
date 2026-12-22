@@ -43,7 +43,7 @@ with the replay of 2b's Task 7.
 `mint-remove-application.distrib`. So 502 paths; none of the six is on the 1.5.4 images.
 
 **23/12 (merge of 1.6.0):** 515 paths. The thirteen new ones are the files of the "CaramOS (English)" live session and its
-installer (overlay; they stay in the ISO's overlay, 2e Task 16) and Cinnamenu's `5.8/categoriesview.js`, which migration
+installer (overlay; they stay in the ISO's overlay, 2e Task 8) and Cinnamenu's `5.8/categoriesview.js`, which migration
 20261216100100 patches. That one left `tools/build/adoption/ignored-paths.txt`.
 
 To find more of the same kind: every string literal of every migration, compared with takeover-paths.txt without

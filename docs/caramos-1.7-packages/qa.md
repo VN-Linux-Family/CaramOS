@@ -346,7 +346,7 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
 - **TC-PKG-09** (P0 · VM · GĐ2) Purge mọi gói CaramOS.
   - Mong đợi: các file Cinnamon mà CaramOS từng vá là bản của Mint, kể cả sau khi trigger của caramos-ota đã chạy (thiết kế 4.4, 22/12/2026), trừ file còn ở dạng vá chưa biết trên máy 1.x (MS-10); `dpkg-divert --list` không còn mục nào của CaramOS, `os-release` là bản Mint gốc, máy khởi động và đăng nhập được như Mint thường.
   - Thêm ngày 22/12/2026 (kế hoạch 2c): logo của Mint trở lại; các dịch vụ gói đã tắt sẵn được bật lại; không còn `gtk.css` của màn đăng nhập, không còn mục của CaramOS trong `policies.json` của Firefox (mục của người khác vẫn còn); nút Gỡ cài đặt trong menu Start chạy thẳng chương trình của Mint; menu GRUB được ghi lại, không còn theme và tên CaramOS, và màn hình khởi động là của Mint. Cài lại các gói sau khi gỡ thì mọi thứ trở lại như lần cài đầu.
-  - Thêm ngày 23/12/2026 (kế hoạch 2e): trên máy được tạo bằng gói, `/etc/caramos-release` cũng mất theo, để lần cài sau tạo lại sổ migration. `/var/log/caramos-ota` thì ở lại, để hỗ trợ còn xem được.
+  - Thêm ngày 23/12/2026 (kế hoạch 2e): trên máy chạy bằng gói (được tạo bằng gói, hoặc đã bàn giao từ 1.x), `/etc/caramos-release` và `/var/lib/caramos/handover-done` cũng mất theo, để lần cài sau tạo lại sổ migration. `/var/log/caramos-ota` thì ở lại, để hỗ trợ còn xem được.
 - **TC-PKG-10** (P0 · CI · GĐ2) caramos-ota độc lập.
   - Mong đợi: `caramos-ota` không có `Depends` hay `Recommends` vào `caramos-desktop*`. Gỡ meta xong, `caramos-ota --check` vẫn chạy.
 - **TC-PKG-11** (P0 · CI · GĐ2) Không trùng file hay tên lệnh với caramos-ota.
@@ -818,12 +818,13 @@ Mọi test HO chạy qua đường OTA tự động trên VM, trừ khi ghi khá
 - **TC-ISO-01** (P0 · CI · GĐ2) Dựng ISO Cinnamon và Xfce từ gói. Mong đợi: thành công, có log từng bước.
 - **TC-ISO-02** (P0 · VM · GĐ2) Khởi động BIOS, UEFI và UEFI + Secure Boot. Mong đợi: lên desktop live.
 - **TC-ISO-03** (P0 · VM · GĐ2) Cài không có mạng (VM không có card mạng). Mong đợi: cài xong, khởi động vào máy đã cài, đăng nhập đúng giao diện.
-- **TC-ISO-04** (P0 · VM · GĐ2) So golden giữa ISO mới và ISO dựng kiểu cũ cùng bản, cài rồi chụp. Mong đợi: đạt M5 mục 4.
+- **TC-ISO-04** (P0 · VM · GĐ2) So golden giữa ISO mới và ISO dựng kiểu cũ cùng bản. Trước hết so từng file của hai ISO, cả phần ngoài lẫn trong image (`iso_image.py files`, `changes`): không còn khác biệt nào chưa ghi lý do, không gói nào cũ hơn (23/12/2026). Rồi cài cả hai và chụp. Mong đợi: đạt M5 mục 4.
 - **TC-ISO-05** (P0 · VM · GĐ2) Trình cài đặt.
   - Mong đợi: hiện tên CaramOS (không phải Linux Mint), slideshow của CaramOS, gõ được tiếng Việt, bấm Thoát không crash.
+  - Thêm ngày 23/12/2026: trên desktop live, trước khi mở trình cài đặt, gõ được tiếng Việt trong Firefox và trình soạn thảo. Mục khởi động "CaramOS (English)": desktop live và slideshow bằng tiếng Anh, mới vào thì chưa bật gõ tiếng Việt; máy cài xong bằng tiếng Anh, tài khoản tạo sau cũng chưa bật, và người dùng bật lên thì lần đăng nhập sau vẫn bật.
 - **TC-ISO-06** (P1 · CI · GĐ2) Thông số ISO.
   - Mong đợi: khối squashfs là 128K. Có `vi_VN` biên dịch sẵn. `filesystem.manifest-remove` có trình cài đặt. Các app Mint bị gỡ không có trong ISO. `casper/filesystem.manifest` được dựng lại từ image: có `caramos-ota` và `caramos-desktop-<bản>`, không có `rhythmbox` hay `thunderbird` (so đúng cả tên gói: `thunderbird-locale-*` vẫn còn, trình cài đặt sẽ gỡ). `filesystem.size` khớp với image. Không gói nào CaramOS cần nằm trong `filesystem.manifest-remove` (23/12/2026).
-- **TC-ISO-07** (P1 · CI · GĐ2) Kích thước ISO không tăng quá 3%.
+- **TC-ISO-07** (P1 · CI · GĐ2) Kích thước ISO không tăng quá 3% so với ISO 1.6.0 đã phát hành, Cinnamon so với Cinnamon, Xfce so với Xfce (23/12/2026).
 - **TC-ISO-08** (P0 · VM · GĐ2) Máy vừa cài: `caramos-ota --check` thành công, sổ migration đã có, không migration nào chạy, `apt-mark showmanual` có các gói settings, branding và caramos-ota. `/etc/caramos-release` mang đúng số `PRODUCT_VERSION` của commit dựng ISO (23/12/2026).
 - **TC-ISO-09** (P2 · VM · GĐ2) Thời gian khởi động phiên live trên VM 2 GB không chậm hơn ISO kiểu cũ quá 5 giây.
 

@@ -195,7 +195,7 @@ Mỗi công cụ xong trước test đầu tiên cần nó: `qa-golden` ở GĐ0
   - chương trình và công cụ: `/usr/bin/caramos*`, `/usr/bin/mint-remove-application*`, `/usr/lib/linuxmint`, `/usr/share/linuxmint`;
   - desktop: `/usr/share/caramos*`, `/usr/share/cinnamon` (các file JS đã vá), `/usr/share/cinnamon2d`, `/usr/share/applications`, `/usr/share/nemo/actions`, `/usr/share/xfce4/helpers`, `/usr/share/xfce4/panel/plugins`, `/usr/share/glib-2.0/schemas/*.override`;
   - giao diện: hình nền CaramOS và hai thư mục `*-background-properties`, theme `CaramOS-Light` và `Cinnamon-Delight`, con trỏ `Bibata-Modern-Classic`, font `be-vietnam-pro`, `/usr/share/pixmaps`, và trong bộ icon `hicolor` chỉ các tên CaramOS ghi;
-  - bốn bộ icon tải về (`Tela-circle`, `-light`, `-dark`, `Cinnamon-Delight-Icons`, khoảng 55.000 mục): mỗi thư mục một mã băm chung cho mọi mục trong đó;
+  - bốn bộ icon tải về (`Tela-circle`, `-light`, `-dark`, `Cinnamon-Delight-Icons`, khoảng 55.000 mục): mỗi thư mục một mã băm chung cho các mục trong đó, còn các tên CaramOS ghi (`caramos*`, `start-here*`, `linuxmint-logo-ring-symbolic*`, `fcitx-lotus*`) thì mỗi mục một dòng riêng;
   - khởi động và bộ cài: `/boot/grub/themes/caramos`, `/usr/share/plymouth/themes`, `/usr/share/ubiquity-slideshow`, `/usr/lib/ubiquity/target-config`, CSS của màn đăng nhập (`/var/lib/lightdm/.config/gtk-3.0`);
   - các chỗ khác CaramOS sửa: `/usr/share/distro-info`, `/usr/share/gvfs/remote-volume-monitors`, `/usr/share/package-data-downloads*`;
   - các cây này phủ mọi đường dẫn mà gói 1.7 sẽ nhận (`research/takeover-paths.txt`); một test của `tools/qa` báo lỗi khi có đường dẫn nằm ngoài.

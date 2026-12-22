@@ -401,6 +401,35 @@ class CaptureTest(unittest.TestCase):
             self.assertEqual(table[f"/{ICON_THEME}/scalable/apps/vlc.svg"][0], "!error Permission denied")
             self.assertRegex(table[f"/{ICON_THEME}/scalable/apps"][0], " of 2 entries$")
 
+    def test_caramos_icons_in_an_icon_theme_have_their_own_line(self) -> None:
+        apps = self.root / ICON_THEME / "scalable/apps"
+        own = ("caramos-logo.svg", "fcitx-lotus-default.svg", "linuxmint-logo-ring-symbolic.svg", "start-here.svg")
+        for name in own:
+            write(apps / name, f"<svg>{name}</svg>\n")
+        first = qa_golden.capture("a", self.tmp / "out", root=self.root, run=fake_run)
+        table = files_table(first)
+        folder = f"/{ICON_THEME}/scalable/apps"
+        self.assertRegex(table[folder][0], " of 3 entries$")  # vlc.svg, mpv.svg and player.svg
+        for name in own:
+            self.assertRegex(table[f"{folder}/{name}"][0], "^[0-9a-f]{64}$")
+
+        def not_allowed(capture: str, *rules: str) -> list[str]:
+            later = qa_golden.capture(capture, self.tmp / "out", root=self.root, run=fake_run)
+            allow = [AllowRule(rule, "changed on purpose") for rule in rules]
+            return [f"{item.kind}:{item.key}" for item in qa_golden.diff(first, later, allow)[0]]
+
+        write(apps / "start-here.svg", "<svg>new</svg>\n")
+        one_logo = f"files:{folder}/start-here.svg"
+        self.assertEqual(not_allowed("b"), [one_logo])  # the folder's digest does not change with it
+        self.assertEqual(not_allowed("c", one_logo), [])
+        # The rule for one logo hides neither the loss of another nor a change in the rest of the folder,
+        (apps / "caramos-logo.svg").unlink()
+        self.assertEqual(not_allowed("d", one_logo), [f"files:{folder}/caramos-logo.svg"])
+        (apps / "vlc.svg").unlink()
+        self.assertEqual(not_allowed("e", one_logo), [f"files:{folder}", f"files:{folder}/caramos-logo.svg"])
+        # and a rule for the folder does not hide a logo.
+        self.assertEqual(not_allowed("f", one_logo, f"files:{folder}"), [f"files:{folder}/caramos-logo.svg"])
+
     def test_capture_finds_wildcards_in_the_middle_of_a_path(self) -> None:
         for name in ("48x48/apps/caramos-logo.png", "scalable/places/start-here.svg", "48x48/apps/vlc.png"):
             write(self.root / "usr/share/icons/hicolor" / name, "x")
@@ -747,15 +776,10 @@ class TakeoverPathsTest(unittest.TestCase):
         capture = qa_golden.capture("a", tmp / "out", root=root, run=fake_run)
         table = files_table(capture)
 
-        def captured(path: str) -> bool:
-            folder = table.get(str(Path(path).parent), [""])[0]
-            return (
-                path in table
-                or folder.endswith(" entries")  # its folder's digest covers it
-                or (capture / "identity" / path.lstrip("/")).is_file()
-            )
-
-        missing = [path for path in paths if not captured(path)]
+        # A line of its own for each: a folder's digest would not say which path changed.
+        missing = [
+            path for path in paths if path not in table and not (capture / "identity" / path.lstrip("/")).is_file()
+        ]
         self.assertEqual(missing, sorted(NOT_CAPTURED), "add a tree to qa_golden.py and qa.md 3.1, or a reason here")
 
 

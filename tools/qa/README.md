@@ -106,12 +106,13 @@ added to that list needs a tree here (and in qa.md 3.1).
 
 - The four icon themes that the ISO build fetches (`Tela-circle`, `-light`, `-dark`, `Cinnamon-Delight-Icons`) hold
   about 55,000 files and links. Each of their folders has one line, `dir <sha256> of <n> entries`, with a digest of the
-  name, content, mode and owner of its entries. A change shows as a difference of the folder it is in; look inside both
-  machines for the file. `icon-theme.cache`, which each machine makes, has a line of its own.
+  name, content, mode and owner of its entries. A change shows as a difference of the folder it is in. The names CaramOS
+  writes there (`caramos*`, `start-here*`, `linuxmint-logo-ring-symbolic*`, `fcitx-lotus*`) and `icon-theme.cache`,
+  which each machine makes, have a line of their own and are not in the digest.
 - In `/usr/share/icons/hicolor`, where every app puts its icons, only the names CaramOS writes are captured.
 - Of `/var/lib/lightdm` only the greeter's CSS folder: the rest holds an X cookie.
 
-On the 1.5.4 ISOs, `files.tsv` is about 9,400 lines, 1.1 MB (Cinnamon) and 8,200 lines, 1.0 MB (Xfce).
+On the 1.5.4 ISOs, `files.tsv` is about 9,500 lines, 1.1 MB (Cinnamon) and 8,300 lines, 1.0 MB (Xfce).
 
 **Format.** `meta.json` holds the format's number, `CAPTURE_FORMAT` in `qa_golden.py`, now 2 (22/12/2026). It goes up
 when the same state is written in another way. `diff` compares only captures of its own format and refuses any other,
@@ -210,6 +211,13 @@ difference has a kind and a key:
 compared. A rule for the thing itself does not cover it, it needs a rule of its own that says why this machine cannot
 have it, such as `efibootmgr` on a BIOS VM below. On the first capture of a VM, expect no `not-captured` in
 `xfconf:<user>`.
+
+**A folder digest that differs** (`dir <sha256> of <n> entries`) does not say which file changed, and a rule for the
+folder allows every change in it. Before writing one, run `diff -r` on that folder from both ISOs, and put the names of
+the files that differ into the rule's reason.
+
+**`boot:efibootmgr -v`** always differs between two UEFI machines, because it prints each disk's partition GUID. It is
+one record, so the rule that allows it also covers an entry that was renamed, added or lost: read both outputs by eye.
 
 ### Allow file
 

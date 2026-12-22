@@ -108,8 +108,16 @@ DIGESTED_TREES = (
     "/usr/share/icons/Tela-circle-dark",
     "/usr/share/icons/Tela-circle-light",
 )
-# Made on the machine (gtk-update-icon-cache), so it differs between two installs: a line of its own, not in a digest.
-ICON_CACHE = "icon-theme.cache"
+# Entries of a digested tree with a line of their own, left out of their folder's digest: a rule that allows one of them
+# then allows nothing else, and a rule for the folder does not cover them.
+OWN_LINE = (
+    "icon-theme.cache",  # made on the machine (gtk-update-icon-cache), so it differs between two installs
+    # The names CaramOS writes.
+    "caramos*",
+    "fcitx-lotus*",
+    "linuxmint-logo-ring-symbolic*",
+    "start-here*",
+)
 IDENTITY_FILES = (
     "/etc/os-release",
     "/usr/lib/os-release",
@@ -389,11 +397,12 @@ class _FileTable:
             dirnames[:] = [name for name in dirnames if not skip(self.name(here / name))]
 
     def _add_digest(self, folder: Path, entries: list[str]) -> None:
+        """folder's line with a digest of its entries, and a line for each OWN_LINE or unreadable one."""
         summed = hashlib.sha256()
         count = 0
         for name in entries:
             fields = self._fields(folder / name)
-            if name == ICON_CACHE or fields.startswith("!error"):
+            if fields.startswith("!error") or any(fnmatch.fnmatchcase(name, own) for own in OWN_LINE):
                 self.lines[self.name(folder / name)] = fields
                 continue
             summed.update(f"{_escape(name)}\t{fields}\n".encode(errors="surrogateescape"))

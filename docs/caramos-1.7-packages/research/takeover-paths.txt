@@ -346,18 +346,18 @@
 /etc/xdg/caramos-xfce/xfce4  # overlay (Xfce): directory
 /etc/xdg/caramos-xfce/xfce4/helpers.rc  # overlay (Xfce)
 /etc/xdg/caramos-xfce/xfce4/panel  # overlay (Xfce): directory
-/etc/xdg/caramos-xfce/xfce4/panel/default.xml  # overlay (Xfce)
+/etc/xdg/caramos-xfce/xfce4/panel/default.xml  # overlay (Xfce); migration 20261203110000
 /etc/xdg/caramos-xfce/xfce4/panel/docklike.rc  # overlay (Xfce)
-/etc/xdg/caramos-xfce/xfce4/panel/whiskermenu-1.rc  # overlay (Xfce)
+/etc/xdg/caramos-xfce/xfce4/panel/whiskermenu-1.rc  # overlay (Xfce); migration 20261120100500
 /etc/xdg/caramos-xfce/xfce4/xfconf  # overlay (Xfce): directory
 /etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml  # overlay (Xfce): directory
-/etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml  # overlay (Xfce)
-/etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-keyboard-shortcuts.xml  # overlay (Xfce)
-/etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml  # overlay (Xfce)
-/etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-power-manager.xml  # overlay (Xfce)
-/etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml  # overlay (Xfce)
-/etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml  # overlay (Xfce)
-/etc/xdg/xfce4/panel/whiskermenu-1.rc  # overlay (Xfce)
+/etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml  # overlay (Xfce); migration 20261124140000
+/etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-keyboard-shortcuts.xml  # overlay (Xfce); migrations 20261120100000, 20261124100100, 20261124100200, 20261205100200
+/etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml  # overlay (Xfce); migrations 20261120100400, 20261124100000
+/etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-power-manager.xml  # overlay (Xfce); migration 20261125130000
+/etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml  # overlay (Xfce); migrations 20261119100200, 20261213200000
+/etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml  # overlay (Xfce); migrations 20261124100300, 20261215130000
+/etc/xdg/xfce4/panel/whiskermenu-1.rc  # overlay (Xfce); migration 20261210200000
 /usr/local/share/applications/thunar.desktop  # overlay (Xfce)
 /usr/share/xfce4/helpers/nemo.desktop  # overlay (Xfce)
 

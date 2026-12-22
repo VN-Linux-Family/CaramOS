@@ -28,7 +28,7 @@ the adoption tables of design 4.5 still need the checksums of every old ISO and 
 | Class | Cinnamon | Xfce | What phase 2 does with it |
 |---|---|---|---|
 | Paths listed | 489 | 489 | |
-| Absent from the image | 88 | 82 | nothing to adopt; the other edition's files, files of later migrations, paths design 4.1 adds |
+| Absent from the image | 88 | 82 | nothing to adopt on these images: the other edition's files; files of later migrations; paths design 4.1 adds; files a hook or a migration removes or moves away where it finds them (`/etc/xdg/autostart/ibus*.desktop`; `/etc/xdg/autostart-disabled/` is made only when there is one to move, and these images had none); files only older installs have (`Cinnamenu@json/3.2/applet.js`, v1_0_9's `/usr/local/bin/caramos-fcitx5-*`); what the build lost (the 16 Tela-circle logos, `Watermark@germanfr`) |
 | **Owned by no package** (present) | 359 | 370 | adopt by checksum or ship as is (design 4.5, step 3) |
 | — of them regular files under `/etc` | 43 | 61 | become conffiles once a package ships them: `.caramos-adopt` (design 4.5) |
 | **Owned by a Mint or Ubuntu package** | 40 | 35 | divert or leave (design 4.2, B); listed below |

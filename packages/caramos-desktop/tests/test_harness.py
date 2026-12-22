@@ -709,9 +709,12 @@ class NeedrestartLinesTests(unittest.TestCase):
                 self.assertEqual(self.stderr(NEEDRESTART_HOOK, lines, **options), [*self.OTHER_LINES, "end"])
 
     def test_without_the_hook_every_line_stays(self) -> None:
-        # Whatever hooks this computer has.
+        # On a computer that has the real hook, as GitHub's runners do, its own lines come on top.
         with mock.patch.object(harness, "dpkg_hook_commands", return_value=frozenset()):
-            self.assertEqual(self.stderr(None, self.HOOK_LINES), list(self.HOOK_LINES))
+            lines = self.stderr(None, self.HOOK_LINES)
+        for line in self.HOOK_LINES:
+            with self.subTest(line=line):
+                self.assertIn(line, lines)
 
 
 class LeftoversTests(unittest.TestCase):

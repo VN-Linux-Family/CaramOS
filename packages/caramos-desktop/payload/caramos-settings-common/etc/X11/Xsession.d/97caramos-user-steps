@@ -8,8 +8,8 @@
 # desktop (the names of /usr/share/caramos/user-steps/NNNN-<all|desktop>-*.py) is compared with the person's stamp
 # (~/.local/state/caramos/user-steps), and the id of /var/lib/caramos/accounts.json with the stamp's "accounts" line,
 # with the shell's own globbing and read only. Xsession runs under set -e: nothing here may fail or change $@.
-# A runner that fails or hangs is stopped and the login goes on. Without the package (this file outlives a removal:
-# it is a conffile) nothing happens.
+# A runner that fails or hangs is stopped, and killed 5 seconds later if it ignores that; the login goes on.
+# Without the package (this file outlives a removal: it is a conffile) nothing happens.
 _caramos_us_runner=/usr/lib/caramos/user-steps
 _caramos_us_steps=/usr/share/caramos/user-steps
 _caramos_us_accounts=/var/lib/caramos/accounts.json
@@ -20,19 +20,13 @@ if [ -x "$_caramos_us_runner" ]; then
     *) _caramos_us_desktop= ;;
   esac
   if [ -n "$_caramos_us_desktop" ]; then
-    # The newest step of this desktop. Leading zeros go, so 0010 is ten and not an octal number.
+    # The newest step of this desktop. test(1) reads 0010 as ten: only $(( )) would read it as an octal number.
     _caramos_us_latest=0
     for _caramos_us_step in "$_caramos_us_steps"/[0-9][0-9][0-9][0-9]-all-*.py \
         "$_caramos_us_steps"/[0-9][0-9][0-9][0-9]-"$_caramos_us_desktop"-*.py; do
       if [ -f "$_caramos_us_step" ]; then
         _caramos_us_n=${_caramos_us_step##*/}
         _caramos_us_n=${_caramos_us_n%%-*}
-        while :; do
-          case $_caramos_us_n in
-            0?*) _caramos_us_n=${_caramos_us_n#0} ;;
-            *) break ;;
-          esac
-        done
         if [ "$_caramos_us_n" -gt "$_caramos_us_latest" ]; then
           _caramos_us_latest=$_caramos_us_n
         fi
@@ -58,14 +52,6 @@ if [ -x "$_caramos_us_runner" ]; then
     fi
     case $_caramos_us_done in
       '' | *[!0-9]* | ??????????*) _caramos_us_done= ;;
-      *)
-        while :; do
-          case $_caramos_us_done in
-            0?*) _caramos_us_done=${_caramos_us_done#0} ;;
-            *) break ;;
-          esac
-        done
-        ;;
     esac
     # The id of accounts.json: its line ` "id": "<id>",`, the first one there is.
     _caramos_us_id=
@@ -88,7 +74,7 @@ if [ -x "$_caramos_us_runner" ]; then
       _caramos_us_go=1
     fi
     if [ -n "$_caramos_us_go" ]; then
-      timeout 60 "$_caramos_us_runner" "$_caramos_us_desktop" </dev/null || true
+      timeout -k 5 60 "$_caramos_us_runner" "$_caramos_us_desktop" </dev/null || true
     fi
   fi
 fi

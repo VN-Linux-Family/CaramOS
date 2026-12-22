@@ -6,7 +6,8 @@ stops it after 60 seconds, a step's output goes nowhere, and a full or read-only
 
 Before a step starts, its number and try count go into the stamp, so a step that the time limit kills counts as a
 try. A step that raises stops the run and is tried again at the next login; one that was started three times without
-finishing is given up, with a log line, and the next one runs. The stamp moves after each finished step.
+finishing is given up, with a log line, and the next one runs. The stamp moves after each finished step. No step
+starts after START_STEPS_UNTIL seconds: it would be killed through no fault of its own; the next login carries on.
 The log, `user-steps.log` next to the stamp, is the person's own (0600) and keeps the last 200 lines.
 """
 
@@ -15,6 +16,7 @@ from __future__ import annotations
 import fcntl
 import os
 import pwd
+import stat
 import sys
 import time
 from collections.abc import Mapping
@@ -32,6 +34,7 @@ from .stamp import (
     STAMP_NAME,
     Line,
     Stamp,
+    read_regular,
     read_stamp,
     state_folder,
     write_file,
@@ -43,10 +46,11 @@ DESKTOPS = ("cinnamon", "xfce")
 STEPS = Path("usr/share/caramos/user-steps")
 MAX_TRIES = 3
 LOG_LINES = 200
+LOG_MAX_BYTES = 16 * 1024 * 1024
 # A second login of the same account (another seat, a second session) waits this long for the first one's run.
 LOCK_WAIT = 20.0
-# CaramOS state that a home had before the handover or the seeding (design 4.3, rule 5 of decide.py).
-OLD_STATE = (Path(".config/dconf/user"), Path(".local/state/caramos/login-actions.json"))
+# The snippet stops the runner after 60 seconds, start-up and lock wait included; no step starts after this.
+START_STEPS_UNTIL = 40.0
 USAGE = "usage: user-steps cinnamon|xfce\n"
 
 
@@ -65,14 +69,17 @@ def main(argv: list[str], *, root: Path = Path("/"), environ: Mapping[str, str] 
     return 0
 
 
-def home_older(home: Path, root: Path) -> bool:
-    """Whether the home holds CaramOS state dated before the handover's done marker (or the seeding)."""
+def home_older(home: Path, root: Path, environ: Mapping[str, str]) -> bool:
+    """Whether the home holds CaramOS state dated before the handover's done marker (or the seeding): dconf's user
+    database or caramos-ota's queue of login actions, found where dconf (GLib) and caramos-ota look for them."""
     reference = reference_date(root)
     if reference is None:
         return False
-    for relative in OLD_STATE:
+    config = environ.get("XDG_CONFIG_HOME") or str(home / ".config")
+    state = environ.get("XDG_STATE_HOME") or str(home / ".local/state")
+    for path in (Path(config, "dconf/user"), Path(state, "caramos/login-actions.json")):
         try:
-            when = datetime.fromtimestamp(os.stat(home / relative).st_mtime, timezone.utc)
+            when = datetime.fromtimestamp(os.stat(path).st_mtime, timezone.utc)
         except (OSError, ValueError, OverflowError):
             continue
         if when < reference:
@@ -98,12 +105,17 @@ class _Run:
         line = " ".join(message.split()) + "\n"
         try:
             descriptor = os.open(
-                self.log_path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600
+                self.log_path,
+                os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC,
+                0o600,
             )
         except OSError:
             return
         try:
-            if os.fstat(descriptor).st_mode & 0o077:
+            opened = os.fstat(descriptor)
+            if not stat.S_ISREG(opened.st_mode):
+                return
+            if opened.st_mode & 0o077:
                 os.fchmod(descriptor, 0o600)
             os.write(descriptor, line.encode("utf-8", "replace"))
         except OSError:
@@ -115,8 +127,7 @@ class _Run:
         if self.log_path is None:
             return
         try:
-            with open(self.log_path, "rb") as stream:
-                lines = stream.read().splitlines(keepends=True)
+            lines = read_regular(self.log_path, LOG_MAX_BYTES, follow=False).splitlines(keepends=True)
             if len(lines) > LOG_LINES:
                 write_file(self.log_path, b"".join(lines[-LOG_LINES:]))
         except OSError:
@@ -212,7 +223,7 @@ class _Run:
             stamp=stamp,
             latest=newest,
             account=Account(uid, user, self.desktop),
-            home_older=home_older(home, self.root),
+            home_older=home_older(home, self.root, self.environ),
             accounts=accounts,
             ready=system_ready(self.root),
         )
@@ -242,6 +253,12 @@ class _Run:
             self.log(f"user-steps: stamped at {newest}")
             return
         assert decision.action == RUN
+        if self.desktop not in stamp.desktops:
+            # Rule 4 or 5: from the baseline. The other desktop gets its line at its own baseline too: once this
+            # desktop's steps rewrite dconf/user, rule 5 could no longer tell that the home is old.
+            for desktop in DESKTOPS:
+                if desktop != self.desktop and desktop not in stamp.desktops:
+                    stamp.desktops[desktop] = Line(valid.baseline.get(desktop, 0) if valid is not None else 0)
         self._run_steps(session, stamp, decision.start, steps)
 
     def _save(self, stamp: Stamp) -> None:
@@ -267,6 +284,9 @@ class _Run:
                 stamp.desktops[self.desktop] = Line(current)
                 self._save(stamp)
                 continue
+            if time.monotonic() - self.started >= START_STEPS_UNTIL:
+                self.log(f"user-steps: no time left for {step.label}, it runs at the next login")
+                break
             failed, tries = step.number, before + 1
             stamp.desktops[self.desktop] = Line(current, failed, tries)
             # Written before the step starts: a step the time limit kills still counts as a try.

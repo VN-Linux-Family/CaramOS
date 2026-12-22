@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from .old_defaults import OldDefaults
-from .stamp import sync_folder
+from .stamp import read_regular, sync_folder, write_file
 
 USER_ONLY_PROFILE = Path("usr/share/caramos/user-steps/user-only.dconf-profile")
 LOOK_ACTIVE = Path("caramos/look/active.json")
@@ -101,7 +101,12 @@ class Session:
         value = self.dconf_read(path)
         if not value or not self.old_defaults.has_dconf(path, value):
             return False
-        self.dconf_reset(path)
+        try:
+            self.dconf_reset(path)
+        except StepCommandError:
+            # A locked key (a system lock or a kiosk setting) is not the step's failure.
+            self.log(f"follow: dconf refused to reset {path}, left as it is")
+            return False
         self.log(f"follow: reset dconf {path}")
         return True
 
@@ -137,7 +142,11 @@ class Session:
         value = self.xfconf_read(channel, property)
         if value is None or not self.old_defaults.has_xfconf(channel, property, value):
             return False
-        self.xfconf_reset(channel, property)
+        try:
+            self.xfconf_reset(channel, property)
+        except StepCommandError:
+            self.log(f"follow: xfconf refused to reset {channel} {property}, left as it is")
+            return False
         self.log(f"follow: reset xfconf {channel} {property}")
         return True
 
@@ -145,7 +154,8 @@ class Session:
 
     def follow_file(self, relative: str, source: Path | None, *, look: bool = True) -> bool:
         """Replace `~/<relative>` by `source`, or remove it when `source` is None, while its content is an old CaramOS
-        default. A link, or anything but a regular file, stays. Whether it changed something."""
+        default. A link, anything but a regular file, and a file behind a linked folder (dotfiles kept elsewhere) stay.
+        Whether it changed something."""
         parts = Path(relative).parts
         if not parts or Path(relative).is_absolute() or ".." in parts:
             raise ValueError(f"not a path inside the home folder: {relative}")
@@ -157,6 +167,9 @@ class Session:
         except FileNotFoundError:
             return False
         if not stat.S_ISREG(before.st_mode):
+            return False
+        if Path(os.path.realpath(path.parent)) != Path(os.path.realpath(self.home)).joinpath(*parts[:-1]):
+            self.log(f"follow: ~/{relative} is behind a linked folder, left as it is")
             return False
         try:
             descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK)
@@ -178,31 +191,7 @@ class Session:
             sync_folder(path.parent)
             self.log(f"follow: removed ~/{relative}")
             return True
-        data = Path(source).read_bytes()
-        temporary = path.with_name(f".{path.name}.caramos-new-{os.getpid()}")
-        try:
-            os.unlink(temporary)
-        except FileNotFoundError:
-            pass
-        # Made 0600 before the first byte; the old file's mode once it is complete.
-        out = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
-        try:
-            try:
-                view = memoryview(data)
-                while view:
-                    view = view[os.write(out, view):]
-                os.fchmod(out, stat.S_IMODE(before.st_mode))
-                os.fsync(out)
-            finally:
-                os.close(out)
-            os.replace(temporary, path)
-        except BaseException:
-            try:
-                os.unlink(temporary)
-            except OSError:
-                pass
-            raise
-        sync_folder(path.parent)
+        write_file(path, Path(source).read_bytes(), stat.S_IMODE(before.st_mode))
         self.log(f"follow: replaced ~/{relative}")
         return True
 
@@ -210,8 +199,7 @@ class Session:
 def _xfconf_from_file(path: Path, prop: str) -> list | None:
     """The value of `prop` (`/a/b/c`) in an xfconf channel file, in the form of S4."""
     try:
-        with open(path, "rb") as stream:
-            root = ElementTree.fromstring(stream.read(MAX_FILE_BYTES))
+        root = ElementTree.fromstring(read_regular(path, MAX_FILE_BYTES))
     except (OSError, ElementTree.ParseError):
         return None
     node = root

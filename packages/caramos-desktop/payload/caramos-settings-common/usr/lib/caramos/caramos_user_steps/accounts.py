@@ -103,17 +103,15 @@ def _parse(data: object) -> Accounts:
     return Accounts(ident, system, recorded_at, baseline, accounts)
 
 
-def _seeded_at(root: Path) -> datetime | None:
-    """The time of the seeding record of the migration ledger (a system built from packages), or None."""
+def _seeded(root: Path) -> dict | None:
+    """The seeding record of the migration ledger (a system built from packages), or None."""
     try:
         with open(root / LEDGER, "rb") as stream:
             ledger = json.loads(stream.read(MAX_BYTES).decode("utf-8"))
     except (OSError, UnicodeDecodeError, ValueError):
         return None
     seeded = ledger.get("seeded") if isinstance(ledger, dict) else None
-    if not isinstance(seeded, dict):
-        return None
-    return _parse_time(seeded.get("at"))
+    return seeded if isinstance(seeded, dict) else None
 
 
 def _parse_time(text: object) -> datetime | None:
@@ -135,16 +133,10 @@ def reference_date(root: Path) -> datetime | None:
         return datetime.fromtimestamp(os.stat(root / HANDOVER_DONE).st_mtime, timezone.utc)
     except (OSError, ValueError, OverflowError):
         pass
-    return _seeded_at(root)
+    seeded = _seeded(root)
+    return _parse_time(seeded.get("at")) if seeded is not None else None
 
 
 def system_ready(root: Path) -> bool:
     """Whether the system can tell old accounts from new ones: accounts.json, the done marker or a seeded ledger."""
-    if os.path.lexists(root / ACCOUNTS) or os.path.lexists(root / HANDOVER_DONE):
-        return True
-    try:
-        with open(root / LEDGER, "rb") as stream:
-            ledger = json.loads(stream.read(MAX_BYTES).decode("utf-8"))
-    except (OSError, UnicodeDecodeError, ValueError):
-        return False
-    return isinstance(ledger, dict) and isinstance(ledger.get("seeded"), dict)
+    return os.path.lexists(root / ACCOUNTS) or os.path.lexists(root / HANDOVER_DONE) or _seeded(root) is not None

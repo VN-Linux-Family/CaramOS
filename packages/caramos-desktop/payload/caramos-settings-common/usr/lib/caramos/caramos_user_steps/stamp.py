@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import os
 import re
+import stat
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -80,11 +81,28 @@ def parse_stamp(text: str) -> Stamp:
     return stamp
 
 
+def read_regular(path: Path, limit: int, *, follow: bool = True) -> bytes:
+    """At most `limit` bytes of the regular file at `path`. A FIFO, a device or a folder there raises OSError at
+    once instead of blocking or being read; with `follow=False` so does a link."""
+    flags = os.O_RDONLY | os.O_NONBLOCK | os.O_CLOEXEC | (0 if follow else os.O_NOFOLLOW)
+    descriptor = os.open(path, flags)
+    try:
+        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+            raise OSError(f"not a regular file: {path}")
+        chunks = []
+        size = 0
+        while size < limit and (chunk := os.read(descriptor, min(1 << 16, limit - size))):
+            chunks.append(chunk)
+            size += len(chunk)
+        return b"".join(chunks)
+    finally:
+        os.close(descriptor)
+
+
 def read_stamp(path: Path) -> Stamp:
     """The stamp at `path`; an empty one when there is none or it cannot be read."""
     try:
-        with open(path, "rb") as stream:
-            raw = stream.read(MAX_BYTES)
+        raw = read_regular(path, MAX_BYTES)
     except OSError:
         return Stamp()
     return parse_stamp(raw.decode("utf-8", "replace"))
@@ -100,19 +118,27 @@ def sync_folder(folder: Path) -> None:
 
 def write_file(path: Path, data: bytes, mode: int = 0o600) -> None:
     """`data` at `path`: a temporary file next to it, made with `mode` (never wider than 0600 while it is written),
-    synced, renamed, and the folder synced. An OSError leaves the old file as it was."""
-    temporary = path.with_name(f".{path.name}.new-{os.getpid()}")
+    synced, renamed, and the folder synced. An OSError leaves the old file as it was. A temporary file that an earlier
+    run left behind (killed before its rename) goes first."""
+    prefix = f".{path.name}.caramos-new-"
     try:
-        os.unlink(temporary)
-    except FileNotFoundError:
-        pass
+        with os.scandir(path.parent) as entries:
+            leftovers = [entry.path for entry in entries
+                         if entry.name.startswith(prefix) and entry.name[len(prefix):].isdigit()]
+    except OSError:
+        leftovers = []
+    for leftover in leftovers:
+        try:
+            os.unlink(leftover)
+        except OSError:
+            pass
+    temporary = path.with_name(f"{prefix}{os.getpid()}")
     descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
     try:
         try:
             view = memoryview(data)
             while view:
-                written = os.write(descriptor, view)
-                view = view[written:]
+                view = view[os.write(descriptor, view):]
             if mode != 0o600:
                 os.fchmod(descriptor, mode)
             os.fsync(descriptor)

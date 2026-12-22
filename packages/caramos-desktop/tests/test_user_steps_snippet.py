@@ -10,8 +10,10 @@ from __future__ import annotations
 
 import json
 import os
+import shlex
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 import unittest
@@ -194,6 +196,33 @@ class SnippetTests(SnippetCase):
         self.login()
         self.assertEqual(["cinnamon"], self.runner_calls())
 
+    def test_first_id_line_counts(self) -> None:
+        # The id is the first `"id": "` line; a later one (deeper in the file) is not the file's id.
+        self.add_step("0001-all-a.py")
+        self.stamp(f"cinnamon 1\naccounts {ID}\n")
+        self.write_accounts(dict(SAMPLE, note={"id": "later-id"}))
+        self.assertIn('"id": "later-id"', self.accounts.read_text(encoding="utf-8"))
+        self.login()
+        self.assertEqual([], self.runner_calls())
+
+    def test_real_runner_writes_the_new_id(self) -> None:
+        # The real runner, then the snippet (A7): a stamped account with no newer step gets the id of a new
+        # accounts.json into its stamp, so the next login starts no process.
+        library = PACKAGE_DIR / "payload/caramos-settings-common/usr/lib/caramos"
+        code = ("import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); "
+                "from caramos_user_steps.main import main; sys.exit(main(sys.argv[3:], root=Path(sys.argv[2])))")
+        self.make_runner(f'exec {shlex.quote(sys.executable)} -IB -c {shlex.quote(code)} '
+                         f'{shlex.quote(str(library))} {shlex.quote(str(self.root))} "$@"')
+        self.add_step("0001-all-a.py")
+        self.write_accounts()
+        self.stamp("cinnamon 1\naccounts 7d1b2a44-0000-4c3e-8f00-111122223333\n")
+        self.login()
+        self.assertEqual(["cinnamon"], self.runner_calls())
+        self.assertEqual(f"cinnamon 1\naccounts {ID}\n",
+                         (self.home / ".local/state/caramos/user-steps").read_text(encoding="utf-8"))
+        self.login()
+        self.assertEqual([], self.runner_calls())
+
     def test_removed_package(self) -> None:
         # The snippet is a conffile: it stays after a removal, and then does nothing.
         self.runner.unlink()
@@ -252,9 +281,14 @@ class SnippetTests(SnippetCase):
         self.login()
         # A runner that hangs is stopped by the time limit (60 s in the file, 1 s in this copy).
         text = self.snippet.read_text(encoding="utf-8")
-        self.assertEqual(1, text.count('timeout 60 "$_caramos_us_runner"'))
-        self.snippet.write_text(text.replace("timeout 60 ", "timeout 1 "), encoding="utf-8")
+        self.assertEqual(1, text.count('timeout -k 5 60 "$_caramos_us_runner"'))
+        self.snippet.write_text(text.replace("timeout -k 5 60 ", "timeout -k 1 1 "), encoding="utf-8")
         self.make_runner("sleep 30")
+        started = time.monotonic()
+        self.login()
+        self.assertLess(time.monotonic() - started, 25)
+        # One that ignores the stop signal (a step installed a handler) is killed a moment later.
+        self.make_runner("trap '' TERM\nwhile :; do sleep 1; done")
         started = time.monotonic()
         self.login()
         self.assertLess(time.monotonic() - started, 25)

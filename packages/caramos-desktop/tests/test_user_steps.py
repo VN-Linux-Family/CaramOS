@@ -68,6 +68,8 @@ if command == "read":
 elif command == "write":
     user[args[0]] = args[1]
 elif command == "reset":
+    if args[0] in os.environ.get("FAKE_LOCKED", "").split(","):
+        sys.exit(1)
     user.pop(args[0], None)
 else:
     sys.exit(1)
@@ -98,6 +100,8 @@ for name in names[:-1]:
     node = child
 leaf = next((c for c in node.findall("property") if c.get("name") == names[-1]), None)
 if "-r" in args:
+    if prop in os.environ.get("FAKE_LOCKED", "").split(","):
+        sys.exit(1)
     if leaf is not None:
         node.remove(leaf)
 elif "-s" in args:
@@ -250,9 +254,21 @@ class RunnerCase(unittest.TestCase):
         self.assertTrue(lines and re.fullmatch(r"user-steps: finished in \d+ ms", lines[-1]), lines[-3:])
         return code
 
-    def session(self) -> Session:
+    def login_in_child(self, desktop: str = "cinnamon", timeout: float = 60) -> None:
+        """One login in a process of its own, so a run that blocks or hangs fails the test instead of hanging it."""
+        code = ("import sys, json; from pathlib import Path; sys.path.insert(0, sys.argv[1]); "
+                "from caramos_user_steps.main import main; "
+                "sys.exit(main([sys.argv[4]], root=Path(sys.argv[2]), environ=json.loads(sys.argv[3])))")
+        try:
+            result = subprocess.run([sys.executable, "-IB", "-c", code, str(LIBRARY), str(self.root),
+                                     json.dumps(self.environ), desktop], timeout=timeout)
+        except subprocess.TimeoutExpired:
+            self.fail(f"the login did not end within {timeout} s")
+        self.assertEqual(0, result.returncode)
+
+    def session(self, log: list[str] | None = None) -> Session:
         return Session(desktop="cinnamon", home=self.home, user=USER, uid=UID, environ=self.environ,
-                       log=lambda message: None,
+                       log=(log.append if log is not None else lambda message: None),
                        old_defaults=OldDefaults.load(self.root / "usr/share/caramos/adoption/old-defaults.json"),
                        root=self.root)
 
@@ -285,7 +301,7 @@ class DecisionTests(RunnerCase):
         self.write_accounts(baseline={"cinnamon": 4}, listed={str(UID): {"user": USER, "mode": "handover"}})
         self.login()
         self.assertEqual(["0005-all-fix.py", "0006-all-fix.py"], self.ran())
-        self.assertEqual(f"cinnamon 6\naccounts {ID}\n", self.stamp())
+        self.assertEqual(f"cinnamon 6\nxfce 0\naccounts {ID}\n", self.stamp())
 
     def test_listed_without_a_baseline_starts_at_0(self) -> None:
         self.add_step(1)
@@ -327,7 +343,7 @@ class DecisionTests(RunnerCase):
         self.home_file(".config/dconf/user", when=OLD_TIME)
         self.login()
         self.assertEqual(["0001-all-fix.py", "0002-all-fix.py"], self.ran())
-        self.assertEqual("cinnamon 2\n", self.stamp())
+        self.assertEqual("cinnamon 2\nxfce 0\n", self.stamp())
         self.assertIn("user-steps: old home, no accounts.json", self.log_lines())
 
     def test_new_home_on_a_seeded_system(self) -> None:
@@ -439,6 +455,64 @@ class DecisionTests(RunnerCase):
                 self.assertEqual(1, len(convert.calls))
                 self.assertEqual({"/org/test/key": "'mine'"}, self.user_dconf())
 
+    def test_old_home_on_a_converted_system_converted_once(self) -> None:
+        # Rule 5 on a converted system: once the stamp holds this id, the conversion is done. A desktop without a
+        # line of its own runs from the baseline and is not converted a second time.
+        self.add_step(1, "xfce")
+        self.handover_done()
+        self.write_accounts(system="converted", baseline={"cinnamon": 0, "xfce": 0})
+        self.home_file(".config/dconf/user", when=MARKER_TIME - 86400)
+        convert = self.fake_convert()
+        self.write_stamp(f"cinnamon 0\naccounts {ID}\n")
+        self.login("xfce")
+        self.assertEqual([], convert.calls)
+        self.assertEqual(["0001-xfce-fix.py"], self.ran())
+
+    def test_old_home_stamps_the_other_desktop_at_its_baseline(self) -> None:
+        # Both desktops on one machine: an unlisted old home runs its Cinnamon steps, which rewrite dconf/user. Its
+        # first Xfce login still runs the Xfce steps from the baseline, not as a new account.
+        self.add_step(5, "cinnamon")
+        self.add_step(6, "xfce")
+        self.handover_done()
+        self.write_accounts(baseline={"cinnamon": 4, "xfce": 3})
+        self.home_file(".config/dconf/user", when=MARKER_TIME - 86400)
+        self.login("cinnamon")
+        self.assertEqual(f"cinnamon 5\nxfce 3\naccounts {ID}\n", self.stamp())
+        self.home_file(".config/dconf/user", when=time.time())
+        self.login("xfce")
+        self.assertEqual(["0005-cinnamon-fix.py", "0006-xfce-fix.py"], self.ran())
+        # A listed account too; and a line the stamp already has stays as it is.
+        self.write_stamp("cinnamon 5\n")
+        self.write_accounts(baseline={"cinnamon": 4, "xfce": 3},
+                            listed={str(UID): {"user": USER, "mode": "handover"}})
+        self.stamp_path.unlink()
+        self.login("xfce")
+        self.assertEqual(f"cinnamon 4\nxfce 6\naccounts {ID}\n", self.stamp())
+        self.write_stamp("cinnamon 5\n")
+        self.login("xfce")
+        self.assertEqual(f"cinnamon 5\nxfce 6\naccounts {ID}\n", self.stamp())
+
+    def test_old_state_in_the_xdg_folders(self) -> None:
+        # dconf keeps its user database under XDG_CONFIG_HOME, caramos-ota its queue under XDG_STATE_HOME: old state
+        # there counts as old state.
+        self.add_step(1)
+        self.handover_done()
+        self.write_accounts(baseline={"cinnamon": 0})
+        cases = (("XDG_CONFIG_HOME", self.tmp / "xdg-config", "dconf/user"),
+                 ("XDG_STATE_HOME", self.tmp / "xdg-state", "caramos/login-actions.json"))
+        for variable, folder, relative in cases:
+            with self.subTest(variable=variable):
+                self.environ.pop("XDG_CONFIG_HOME", None)
+                self.environ.pop("XDG_STATE_HOME", None)
+                (self.home / "ran").unlink(missing_ok=True)
+                self.environ[variable] = str(folder)
+                path = folder / relative
+                path.parent.mkdir(parents=True)
+                path.write_text("x", encoding="utf-8")
+                os.utime(path, (OLD_TIME, OLD_TIME))
+                self.assertEqual(0, main(["cinnamon"], root=self.root, environ=self.environ))
+                self.assertEqual(["0001-all-fix.py"], self.ran())
+
     def fake_convert(self, *, fail: bool = False) -> types.ModuleType:
         """Task 11's convert.py, as a module that records its calls and resets one dconf key."""
         module = types.ModuleType("caramos_user_steps.convert")
@@ -518,6 +592,52 @@ class DecisionTests(RunnerCase):
         self.login()
         self.assertEqual(0o600, log.stat().st_mode & 0o777)
         self.assertEqual("an older line", self.log_lines()[0])
+
+    def test_log_never_follows_a_link(self) -> None:
+        self.write_accounts()
+        target = self.home_file("elsewhere", "kept\n")
+        log = self.home / ".local/state/caramos/user-steps.log"
+        log.parent.mkdir(parents=True)
+        log.symlink_to(target)
+        self.assertEqual(0, main(["cinnamon"], root=self.root, environ=self.environ))
+        self.assertEqual("kept\n", target.read_text(encoding="utf-8"))
+        self.assertTrue(log.is_symlink())
+
+    def test_fifo_folder_or_device_never_blocks(self) -> None:
+        # Something else than a regular file in place of the stamp, the log or a channel file: the run neither waits
+        # on it nor reads it, and the login goes on at once.
+        self.add_step(1, body="""
+            def run(session):
+                session.follow_xfconf("xfce4-panel", "/size")
+                (session.home / "ran").write_text("0001\\n")
+            """)
+        self.write_accounts()
+        state = self.home / ".local/state/caramos"
+        channel = self.home / ".config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml"
+        channel.parent.mkdir(parents=True)
+        for case in ("stamp fifo", "log fifo", "log folder", "channel fifo", "channel device"):
+            with self.subTest(case=case):
+                shutil.rmtree(state, ignore_errors=True)
+                state.mkdir(parents=True)
+                if channel.is_dir() and not channel.is_symlink():
+                    channel.rmdir()
+                channel.unlink(missing_ok=True)
+                (self.home / "ran").unlink(missing_ok=True)
+                what, kind = case.split()
+                path = {"stamp": self.stamp_path, "log": state / "user-steps.log", "channel": channel}[what]
+                if what != "stamp":
+                    self.write_stamp("cinnamon 0\n")
+                if kind == "fifo":
+                    os.mkfifo(path)
+                elif kind == "folder":
+                    path.mkdir()
+                else:
+                    path.symlink_to("/dev/zero")
+                self.login_in_child(timeout=30)
+                if what == "stamp":
+                    self.assertEqual(f"cinnamon 1\naccounts {ID}\n", self.stamp())
+                else:
+                    self.assertEqual(["0001"], self.ran())
 
     def test_unexpected_error_is_logged(self) -> None:
         # The stamp cannot be replaced (a folder is in its place): the run stops with a log line, the login goes on.
@@ -642,7 +762,7 @@ class StepTests(RunnerCase):
                 process.kill()
                 process.wait()
             self.assertEqual(f"cinnamon 0 1 {attempt}\naccounts {ID}\n", self.stamp())
-        self.login()
+        self.login_in_child(timeout=60)
         self.assertEqual(["0002-all-fix.py"], self.ran())
         self.assertIn("user-steps: gave up 0001-all-fix.py after 3 tries", self.log_lines())
         self.assertEqual(f"cinnamon 2\naccounts {ID}\n", self.stamp())
@@ -667,6 +787,33 @@ class StepTests(RunnerCase):
                 self.assertEqual([], self.ran())
         self.home.chmod(0o755)
 
+    def test_no_step_starts_late(self) -> None:
+        # The snippet stops the runner at 60 s: after START_STEPS_UNTIL no new step starts, and a step that did not
+        # start keeps its count of tries. The next login carries on.
+        from unittest import mock
+
+        self.add_step(1, body="""
+            import time
+            def run(session):
+                time.sleep(3.5)
+                (session.home / "ran").write_text("0001\\n")
+            """)
+        self.add_step(2)
+        self.write_accounts()
+        self.write_stamp("cinnamon 0\n")
+        with mock.patch("caramos_user_steps.main.START_STEPS_UNTIL", 3.0):
+            self.login()
+        self.assertEqual(["0001"], self.ran())
+        self.assertEqual(f"cinnamon 1\naccounts {ID}\n", self.stamp())
+        self.assertIn("user-steps: no time left for 0002-all-fix.py, it runs at the next login", self.log_lines())
+        self.write_stamp(f"cinnamon 1 2 2\naccounts {ID}\n")
+        with mock.patch("caramos_user_steps.main.START_STEPS_UNTIL", 0):
+            self.login()
+        self.assertEqual(f"cinnamon 1 2 2\naccounts {ID}\n", self.stamp())
+        self.login()
+        self.assertEqual(["0001", "0002-all-fix.py"], self.ran())
+        self.assertEqual(f"cinnamon 2\naccounts {ID}\n", self.stamp())
+
     def test_stamp_above_latest(self) -> None:
         # An older package than the one that stamped the account: nothing runs, the stamp stays.
         self.add_step(1)
@@ -677,6 +824,28 @@ class StepTests(RunnerCase):
         self.assertEqual([], self.ran())
         self.assertEqual(f"cinnamon 9\naccounts {ID}\n", self.stamp())
         self.assertEqual(before.st_ino, self.stamp_path.stat().st_ino)
+
+    def test_second_login_waits_for_the_lock(self) -> None:
+        import fcntl
+        import threading
+        from unittest import mock
+
+        self.add_step(1)
+        self.write_accounts()
+        self.write_stamp("cinnamon 0\n")
+        descriptor = os.open(self.stamp_path.parent / "user-steps.lock", os.O_RDWR | os.O_CREAT, 0o600)
+        self.addCleanup(os.close, descriptor)
+        fcntl.flock(descriptor, fcntl.LOCK_EX)
+        with mock.patch("caramos_user_steps.main.LOCK_WAIT", 0.3):
+            self.login()
+        self.assertEqual([], self.ran())
+        self.assertIn("user-steps: another login of this account is running the steps", self.log_lines())
+        # Held for a second: the login waits for it, then runs the step.
+        release = threading.Timer(1.0, fcntl.flock, (descriptor, fcntl.LOCK_UN))
+        release.start()
+        self.addCleanup(release.cancel)
+        self.login()
+        self.assertEqual(["0001-all-fix.py"], self.ran())
 
     def test_unique_numbers(self) -> None:
         numbers: dict[int, str] = {}
@@ -828,6 +997,77 @@ class ValueTests(RunnerCase):
         with self.assertRaises(ValueError):
             self.session().follow_file("../x", None)
 
+    def test_follow_file_behind_a_linked_folder(self) -> None:
+        # ~/.config is a link into a dotfiles folder: the file there is not the home's to change; a log line says so.
+        source = self.tmp / "new-profile"
+        source.write_text("new profile\n", encoding="utf-8")
+        dotfiles = self.tmp / "dotfiles/config"
+        (dotfiles / "fcitx5").mkdir(parents=True)
+        (dotfiles / "fcitx5/profile").write_text("caramos profile\n", encoding="utf-8")
+        (self.home / ".config").symlink_to(dotfiles)
+        log: list[str] = []
+        self.assertFalse(self.session(log).follow_file(".config/fcitx5/profile", source))
+        self.assertFalse(self.session(log).follow_file(".config/fcitx5/profile", None))
+        self.assertEqual("caramos profile\n", (dotfiles / "fcitx5/profile").read_text(encoding="utf-8"))
+        self.assertEqual(["follow: ~/.config/fcitx5/profile is behind a linked folder, left as it is"] * 2, log)
+        # A home reached through a link of its own is still the home.
+        (self.home / ".config").unlink()
+        profile = self.home_file(".config/fcitx5/profile", "caramos profile\n")
+        linked_home = self.tmp / "home-link"
+        linked_home.symlink_to(self.home)
+        session = Session(desktop="cinnamon", home=linked_home, user=USER, uid=UID, environ=self.environ,
+                          log=log.append, old_defaults=self.session().old_defaults, root=self.root)
+        self.assertTrue(session.follow_file(".config/fcitx5/profile", source))
+        self.assertEqual("new profile\n", profile.read_text(encoding="utf-8"))
+
+    def test_refused_reset_is_not_a_change(self) -> None:
+        # A locked dconf key or a kiosk xfconf property cannot be reset: "not changed", a log line, and the step
+        # goes on with its other values.
+        self.add_step(1, body="""
+            def run(session):
+                results = [session.follow_dconf("/org/cinnamon/panels-height"), session.follow_dconf("/org/test/key"),
+                           session.follow_xfconf("xfce4-panel", "/panels/panel-1/size")]
+                (session.home / "results").write_text(repr(results))
+            """)
+        self.write_accounts()
+        self.write_stamp("cinnamon 0\n")
+        self.dconf_values(user={"/org/cinnamon/panels-height": "['1:48']", "/org/test/key": "'old'"})
+        self.home_file(".config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml", textwrap.dedent("""\
+            <?xml version="1.0" encoding="UTF-8"?>
+            <channel name="xfce4-panel" version="1.0">
+              <property name="panels" type="empty">
+                <property name="panel-1" type="empty">
+                  <property name="size" type="int" value="40"/>
+                </property>
+              </property>
+            </channel>
+            """))
+        self.environ["FAKE_LOCKED"] = "/org/cinnamon/panels-height,/panels/panel-1/size"
+        self.login()
+        self.assertEqual("[False, True, False]", (self.home / "results").read_text(encoding="utf-8"))
+        self.assertEqual({"/org/cinnamon/panels-height": "['1:48']"}, self.user_dconf())
+        self.assertIn("follow: dconf refused to reset /org/cinnamon/panels-height, left as it is", self.log_lines())
+        self.assertIn("follow: xfconf refused to reset xfce4-panel /panels/panel-1/size, left as it is",
+                      self.log_lines())
+        self.assertEqual(f"cinnamon 1\naccounts {ID}\n", self.stamp())
+
+    def test_leftover_temporary_files_removed(self) -> None:
+        # A run killed between writing a temporary file and renaming it left that file behind; the next write of the
+        # same file removes it. Other files of the folder stay.
+        source = self.tmp / "new-profile"
+        source.write_text("new profile\n", encoding="utf-8")
+        self.write_accounts()
+        state = self.home / ".local/state/caramos"
+        state.mkdir(parents=True)
+        (state / ".user-steps.caramos-new-99999999").write_text("half", encoding="utf-8")
+        profile = self.home_file(".config/fcitx5/profile", "caramos profile\n")
+        (profile.parent / ".profile.caramos-new-99999999").write_text("half", encoding="utf-8")
+        self.home_file(".config/fcitx5/.profile.caramos-new-mine", "the person's")
+        self.login()
+        self.assertEqual(["user-steps", "user-steps.lock", "user-steps.log"], sorted(p.name for p in state.iterdir()))
+        self.assertTrue(self.session().follow_file(".config/fcitx5/profile", source))
+        self.assertEqual([".profile.caramos-new-mine", "profile"], sorted(p.name for p in profile.parent.iterdir()))
+
     def test_wrong_clock_changes_no_choice(self) -> None:
         # Review Focus 4: an old home, a clock in 1970: the account runs every step, and still no value the person
         # chose changes.
@@ -867,7 +1107,7 @@ class ValueTests(RunnerCase):
         path = self.tmp / "od.json"
         path.write_text(json.dumps({
             "schema": 1, "dconf": {"/a": ["1"]}, "xfconf": {"c": {"/p": [["array", [["int", "1"], ["int", "2"]]]]}},
-            "spices": {"menu@x": {"size": ["48", "\"big\""]}},
+            "spices": {"menu@x": {"size": ["48", "\"big\""], "flag": ["true"], "one": ["1"], "list": ["[1]"]}},
             "ini": {".config/w.rc": {"": {"k": ["v"]}}}, "files": {"f": ["a" * 64]}}), encoding="utf-8")
         defaults = OldDefaults.load(path)
         self.assertTrue(defaults.has_dconf("/a", "1"))
@@ -876,6 +1116,13 @@ class ValueTests(RunnerCase):
         self.assertTrue(defaults.has_spice("menu@x", "size", 48))
         self.assertTrue(defaults.has_spice("menu@x", "size", "big"))
         self.assertFalse(defaults.has_spice("menu@x", "size", "48"))
+        self.assertFalse(defaults.has_spice("menu@x", "size", 48.0))
+        self.assertTrue(defaults.has_spice("menu@x", "flag", True))
+        self.assertFalse(defaults.has_spice("menu@x", "flag", 1))
+        self.assertFalse(defaults.has_spice("menu@x", "one", True))
+        self.assertTrue(defaults.has_spice("menu@x", "one", 1))
+        self.assertFalse(defaults.has_spice("menu@x", "list", [True]))
+        self.assertTrue(defaults.has_spice("menu@x", "list", [1]))
         self.assertTrue(defaults.has_ini(".config/w.rc", "", "k", "v"))
         self.assertFalse(defaults.has_ini(".config/w.rc", "s", "k", "v"))
         self.assertTrue(defaults.has_file("f", "a" * 64))
@@ -952,7 +1199,8 @@ class StaticTests(unittest.TestCase):
 
     def test_runner_mode_and_interpreter(self) -> None:
         runner = LIBRARY / "user-steps"
-        self.assertEqual(0o755, runner.stat().st_mode & 0o777)
+        # Executable by everyone; the group bit for writing depends on the umask of the checkout (the package sets 0755).
+        self.assertEqual(0o755, runner.stat().st_mode & 0o755)
         self.assertEqual("#!/usr/bin/python3 -IB", runner.read_text(encoding="utf-8").splitlines()[0])
 
     def test_runner_script_runs(self) -> None:

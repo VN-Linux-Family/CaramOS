@@ -7,6 +7,8 @@
 # Each stand-in adds a line to /tmp/caramos-boot-calls, `<name> [<DPKG_MAINTSCRIPT_PACKAGE>] <arguments>`, and fails like
 # on a full /boot while /tmp/caramos-boot-fails names it. Like the real ones, update-grub -o writes the menu to that
 # file, and update-initramfs leaves the work to a trigger, and says it went well, when a package's script calls it.
+# A failing update-grub leaves half a menu only when CaramOS calls it (an empty variable): plymouth-theme-spinner, which
+# goes with our package, calls a plain update-grub in its postrm, and the half menu would be taken for our doing.
 set -e
 mkdir -p /boot/grub
 echo '# a boot menu without a theme' > /boot/grub/grub.cfg
@@ -25,7 +27,7 @@ while [ $# -gt 0 ]; do
   shift
 done
 if grep -qx "${name}" /tmp/caramos-boot-fails 2>/dev/null; then
-  if [ "${name}" = update-grub ]; then printf '#' > "${menu}"; fi
+  if [ "${name}" = update-grub ] && [ -z "${DPKG_MAINTSCRIPT_PACKAGE}" ]; then printf '#' > "${menu}"; fi
   echo "${name}: No space left on device" >&2
   exit 1
 fi

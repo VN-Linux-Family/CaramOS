@@ -2,7 +2,7 @@
 # the moving one stay, they are caramos-ota's; the choice goes with this package, which made it.
 case "$1" in
     remove)
-        caramos_boot_writable || exit 1 # as in the preinst: dpkg could not delete the theme of the boot menu
+        caramos_boot_writable "$1" || exit 1 # as in the preinst: dpkg could not delete the theme of the boot menu
         update-alternatives --remove default.plymouth /usr/share/plymouth/themes/caramos-khe/caramos-khe.plymouth ||
             caramos_log "boot: the moving boot screen is still registered"
         update-alternatives --remove default.plymouth /usr/share/plymouth/themes/caramos/caramos.plymouth ||

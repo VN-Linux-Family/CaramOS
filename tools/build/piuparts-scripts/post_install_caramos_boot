@@ -39,9 +39,12 @@ for name in update-grub update-initramfs; do
     [ "$(cat "${menu}")" = '# the old menu' ] || fail "a failed update-grub changed the boot menu"
   fi
   rm "${fails}"
+  echo '# the old menu' > "${menu}"
   configure
   called update-grub && called update-initramfs || fail "not both commands ran again after ${name} had failed"
   [ -s "${state}" ] || fail "no ${state} once ${name} worked again"
+  # Only our script ran, so this is our update-grub; at the install the spinner's own has written a menu too.
+  [ "$(cat "${menu}")" = '# a new boot menu without a theme' ] || fail "our update-grub did not write the boot menu"
 done
 [ "$(ls /boot/grub/grub.cfg*)" = "${menu}" ] || fail "something is left next to ${menu}"
 

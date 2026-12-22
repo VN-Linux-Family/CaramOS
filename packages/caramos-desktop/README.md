@@ -86,7 +86,7 @@ copies each file of `lib/` whose functions a script uses into it, because a prei
 | `caramos_real PATH` | Where the path is on disk, `$DPKG_ROOT` included, a link followed inside the root. |
 | `caramos_copy FROM TO`, `caramos_settle TEMPORARY FINAL` | A copy, or a file the fragment wrote, that survives a power cut whole. Paths on disk. |
 | `caramos_md5 FILE`, `caramos_sha256 FILE` | The checksum of a file on disk. |
-| `caramos_boot_writable` | Status 1 and a log line when `/boot` is read-only: a preinst or prerm of a package with files there ends then, before dpkg leaves the package broken. |
+| `caramos_boot_writable EVENT` | Status 1 and a log line with the way out when `/boot` is read-only: a preinst or prerm (`EVENT`: its `$1`) of a package with files there ends then, before dpkg leaves the package broken. |
 | `caramos_boot_menu`, `caramos_boot_initrd` | `update-grub` and `update-initramfs -u`, in a way that leaves the old menu or initrd when it fails: status 1 and a log line, for which a script must not fail. Slow: only when the menu or the boot screen changes. |
 
 "On disk" means written with `$DPKG_ROOT`; every other path argument is a target path, without it. `$caramos_event` is

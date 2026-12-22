@@ -365,23 +365,25 @@ class DebTests(BootCase):
         boot = root.base / "boot"
         self.addCleanup(boot.chmod, 0o755)
 
-        def refused(status: str, *args: str) -> None:
+        def refused(status: str, repair: str, *args: str) -> None:
             boot.chmod(0o555)
             result = root.dpkg(*args)
             boot.chmod(0o755)
             self.assertNotEqual(result.returncode, 0)
-            self.assertIn("boot: /boot is read-only", result.stdout)
+            self.assertRegex(result.stdout, f"(?m)^boot: /boot is read-only.* /boot\\), then run {repair}$")
             self.assertEqual(root.status("caramos-branding"), status, result.stdout + result.stderr)
             audit = subprocess.run(["dpkg", f"--admindir={root.admindir}", "--audit"], capture_output=True, text=True,
                                    check=True, env=root.env())
             self.assertNotIn("caramos-branding", audit.stdout)
 
         before = root.leftovers()
-        refused("in", "--install", str(self.branding))
+        again, fix_broken = "the same command again", "sudo apt --fix-broken install, and the same command again"
+        refused("in", again, "--install", str(self.branding))
         self.assertEqual(root.leftovers(), before)
         self.call(root, "--install", self.branding)
-        refused("ii", "--install", str(self.repacked("9")))
-        refused("ri", "--remove", "caramos-branding")
+        # apt goes on with caramos-settings-common, whose new version the old caramos-branding does not accept.
+        refused("ii", fix_broken, "--install", str(self.repacked("9")))
+        refused("ri", again, "--remove", "caramos-branding")
         self.assertEqual(self.screen(root), ("auto", OURS))
         self.call(root, "--install", self.repacked("9"))
         self.call(root, "--purge", "caramos-branding")
@@ -476,6 +478,20 @@ class FragmentTests(BootCase):
                 self.assertEqual(self.run_fragment(root, "postinst", "configure"), both)
                 self.assertTrue(state.exists())
                 self.assertEqual(self.run_fragment(root, "postinst", "configure"), [])
+
+    def test_the_state_never_names_an_older_initrd(self) -> None:
+        # Another picture comes, its initrd is built, but the menu fails; then the first picture comes back. The initrd
+        # holds the other one, so the state file must not say that nothing is to do.
+        both = ["caramos_boot_menu", "caramos_boot_initrd"]
+        root = self.machine()
+        self.run_fragment(root, "postinst", "configure")
+        picture = root / SPLASH.lstrip("/") / "lock.png"
+        first = picture.read_bytes()
+        picture.write_bytes(b"another picture")
+        self.assertEqual(self.run_fragment(root, "postinst", "configure", "caramos_boot_menu"), both)
+        self.assertFalse((root / STATE.lstrip("/")).exists())
+        picture.write_bytes(first)
+        self.assertEqual(self.run_fragment(root, "postinst", "configure"), both)
 
     def test_no_initrd_without_the_boot_screen(self) -> None:
         root = self.machine()

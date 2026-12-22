@@ -5,6 +5,8 @@
 # Then the boot menu and the initrd, which holds the boot screen's files: only when these are not the ones this
 # machine's initrd was built with. No version number tells that; the state file does, and the removal deletes it. The
 # six are named one by one, because a 1.x machine has old pictures and a dangling link in the same folder.
+# A new picture in caramos-khe alone does not come here: caramos-ota's scripts do not call this one, so a caramos-ota that
+# changes it needs a new caramos-branding in the same release, or the old picture stays until the next kernel.
 # The state file knows nothing of the menu. Whoever changes 60_caramos.cfg, 60_caramos-theme.cfg or the menu's theme in
 # a later version adds that file to this check, with caramos_boot_menu behind it; otherwise it waits for the next kernel.
 #
@@ -37,6 +39,8 @@ fi
 if [ "$(cat "$state" 2>/dev/null)" = "$now" ]; then
     exit 0
 fi
+# From here on the initrd may be another one than the state file says, also when the menu fails after it was built.
+rm -f "$state" || true
 ok=yes
 # The menu of a 1.x machine has the theme, and the name with it. An ISO build has no menu yet.
 if [ -f "$menu" ] && ! grep -q 'themes/caramos/theme\.txt' "$menu"; then

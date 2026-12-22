@@ -81,7 +81,7 @@
 /usr/share/nemo/actions/create-desktop-shortcut@anaximeno*	GPL-2	anaximeno (the same)
 /usr/share/nemo/actions/send-with-kdeconnect@rcalixte*	GPL-2	rcalixte (the same)
 /usr/share/pixmaps/.gitkeep	GPL-3+	CaramOS
-/usr/share/plymouth/themes/caramos/caramos.plymouth	GPL-3+	CaramOS
+/usr/share/plymouth/themes/caramos/caramos.plymouth	GPL-2+	Red Hat, Inc., Ray Strode (spinner.plymouth of plymouth-theme-spinner), changed by CaramOS
 /usr/share/themes/Cinnamon-Delight/*	GPL-3	DrMcC0y (README.md of the theme), changed by CaramOS
 /usr/share/xfce4/helpers/nemo.desktop	GPL-3+	CaramOS
 /var/lib/caramos-ota/*	GPL-3+	CaramOS: caramos-ota's records

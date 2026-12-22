@@ -20,6 +20,24 @@ License: GPL-3
 Comment: The busy cursors are made from Bibata Modern Classic 2.0.6, which is under
  the GNU GPL version 3; see README.md in the theme folder.
 
+Files: usr/share/plymouth/themes/caramos-khe/caramos-khe.plymouth
+Copyright: 2006-2008 Red Hat, Inc.
+           2007-2008 Ray Strode <halfline@gmail.com>
+           2026 Vietnam Linux Family (the changes)
+License: GPL-2+
+ This program is free software; you can redistribute it and/or modify it under
+ the terms of the GNU General Public License as published by the Free Software
+ Foundation; either version 2 of the License, or (at your option) any later
+ version.
+ .
+ On Debian systems, the complete text of the GNU General Public License version
+ 2 can be found in /usr/share/common-licenses/GPL-2.
+Comment: Made from spinner.plymouth of Plymouth (Ubuntu 24.04's package
+ plymouth-theme-spinner), like caramos.plymouth of caramos-branding: another
+ name, description and picture folder, two alignments, without the translated
+ names, one SubTitle line and the section [system-reset]. The holders and the
+ licence are those of that package's copyright file.
+
 Files: usr/lib/python3/dist-packages/caramos_ota_update/migrations/20260804223346_change_default_wallpaper/payload/01-paper-dawn-2k.jpg
        usr/lib/python3/dist-packages/caramos_ota_update/migrations/20260804223346_change_default_wallpaper/payload/02-indigo-night-2k.jpg
        usr/lib/python3/dist-packages/caramos_ota_update/migrations/20260804223346_change_default_wallpaper/payload/03-sage-mist-2k.jpg

@@ -5,13 +5,21 @@
 # The two return 1 then, with the reason in the log, and a caller never fails its script for it: a full /boot
 # must not leave dpkg half configured. In a fake root ($DPKG_ROOT) the command is only named, on a line the tests read.
 
-# caramos_boot_writable: 1, with a line in the log, when /boot is mounted read-only, by a person or by the kernel after an
-# error on that disk. The package has files there. dpkg cannot clean up after an unpack that fails on them, and calls the
-# package broken ("must be reinstalled"), after which apt refuses everything else too. A preinst or prerm that ends first
-# leaves the package as it was.
+# caramos_boot_writable EVENT: 1, with a line in the log, when /boot is mounted read-only, by a person or by the kernel
+# after an error on that disk. EVENT is the script's first argument. The package has files there. dpkg cannot clean up
+# after an unpack that fails on them, and calls the package broken ("must be reinstalled"). A preinst or prerm that ends
+# first leaves this package as it was, whole.
+# That is not all: at an upgrade apt goes on with caramos-settings-common, whose new version does not fit the old
+# caramos-branding, and then refuses every other call until `apt --fix-broken install` has run with a /boot that can be
+# written. A first installation and a removal leave nothing behind, and the same command does it.
 caramos_boot_writable() {
+    local next
     if [ -d "$DPKG_ROOT/boot" ] && [ ! -w "$DPKG_ROOT/boot" ]; then
-        caramos_log "boot: /boot is read-only, nothing is changed; once it can be written, run the same command again"
+        next="the same command again"
+        if [ "$1" = upgrade ]; then
+            next="sudo apt --fix-broken install, and $next"
+        fi
+        caramos_log "boot: /boot is read-only, nothing is changed; make it writable (sudo mount -o remount,rw /boot), then run $next"
         return 1
     fi
 }

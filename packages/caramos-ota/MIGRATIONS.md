@@ -154,6 +154,60 @@ trong `packages/caramos-app-center`). Vì vậy, migration không được coi m
   `/var/log/apt/history.log`, để xếp gói vào "Có sẵn trong CaramOS" thay vì "Bạn tự cài". Gói nằm trong danh sách này
   cũng không bị đưa vào tệp danh sách ứng dụng mà người dùng xuất ra.
 
+## Bước chưa làm được: kết quả chờ
+
+Từ 1.7, một timestamp migration có ba kết quả: xong, lỗi, hoặc chờ (design 4.5 trong
+`docs/caramos-1.7-packages/design.md`). Chờ nghĩa là lúc này chưa làm được nhưng không có gì hỏng, ví dụ máy chưa tới
+lượt nhận bản mới, gói chưa có trên PPA, ổ đĩa sắp đầy. Migration báo chờ bằng cách raise trong `run()`:
+
+```python
+from caramos_ota_update.pending import MigrationPending
+
+raise MigrationPending("disk", "/: cần 1536 MiB, còn 512 MiB")
+```
+
+Khi nào báo chờ:
+
+- Trước khi đổi bất cứ thứ gì, hoặc ở chỗ mà chạy lại từ đầu vẫn an toàn. Lần sau `run()` chạy lại từ đầu.
+- Lỗi thật thì cứ để nó lỗi. Bước chờ không báo lỗi cho ai, nên một lỗi giấu dưới kết quả chờ sẽ không ai biết.
+- `MigrationPending` là một `Exception`: đừng raise nó bên trong một khối `try ... except Exception` của migration.
+- Migration legacy không được báo chờ. Mỗi bản legacy đi tiếp từ bản ngay trước nó, không bỏ qua bước nào được, nên
+  runner coi đó là lỗi.
+
+Tham số đầu là mã lý do, phải có trong `auto_update.REASONS`. Mã lạ là lỗi lập trình (`ValueError`) và migration lỗi.
+Trung tâm cập nhật có sẵn câu giải thích cho từng mã, và báo cáo hằng ngày gửi mã đó.
+
+| Mã | Khi nào |
+|---|---|
+| `rollout` | Bản này đang phát dần, chưa tới lượt máy này. |
+| `rollout-unreachable` | Không hỏi được trang CaramOS xem đã tới lượt chưa. |
+| `not-published` | Gói chưa có trên PPA. |
+| `not-downloaded` | Gói chưa tải xong. |
+| `ppa-disabled` | Nguồn phần mềm của CaramOS bị tắt hoặc không còn. |
+| `held` | Có gói đang bị giữ ở bản cũ (`apt-mark hold`). |
+| `disk` | Ổ đĩa không đủ chỗ. |
+| `apt-busy`, `ota-busy` | APT, dpkg hoặc một lần chạy caramos-ota khác đang bận. |
+| `overlayroot` | Ổ hệ thống đang bị đóng băng. |
+
+Tham số thứ hai, `detail`, nói rõ hơn cho người đọc nhật ký. Nó chỉ nằm trong nhật ký và `state.json`, không hiện ra
+màn hình. Nhật ký được gửi kèm khi người dùng nhờ giúp đỡ, nên không ghi vào đó machine-id, địa chỉ MAC hay nhóm phát
+dần của máy.
+
+Sau đó:
+
+- Migration đó không được ghi vào ledger. Các migration sau nó vẫn chạy và được ghi là xong như thường. Vì vậy
+  migration viết sau một bước có thể chờ không được coi là bước đó đã chạy.
+- Phiên bản CaramOS của máy chưa tăng, cho tới khi không còn bước nào chờ.
+- Một bước có thể chờ nhiều tuần, mà `state.json` chỉ giữ 20 lần chạy gần nhất. Vì vậy các lần chạy liền nhau cùng chờ
+  một kế hoạch chỉ giữ lại lần mới nhất, với `waiting_since` là lúc bắt đầu chờ.
+- Runner in `Waiting: <ID>: <mã>` cho từng bước chờ và thoát với mã 11 (`EXIT_PENDING`). Nếu một migration sau đó lỗi,
+  hoặc hết giờ của lần cập nhật lúc khởi động, thì kết quả là lỗi hoặc hết giờ, không phải chờ.
+- Tự động cập nhật ghi lần thử là `skipped` kèm mã của bước chờ đầu tiên. Nó không tính là lỗi, không có thông báo, và
+  lần kiểm tra hằng ngày sau chạy lại bước đó (`apt-busy`, `ota-busy`: 15 phút sau). Riêng `disk`, `ppa-disabled` và
+  `held` thì người dùng phải tự xử lý, nên Trung tâm cập nhật mở ra ở lần đăng nhập sau.
+- Nếu bước đó chạy lúc khởi động thì cờ `boot-update-pending` được xóa. Cờ này đếm số lần khởi động: để lại thì lần khởi
+  động nào cũng hiện màn hình cập nhật, và sau ba lần máy sẽ thôi không tự cập nhật bản đó nữa.
+
 ## Ledger
 
 Runner dùng ledger để biết timestamp migration nào đã chạy thành công.
@@ -161,8 +215,8 @@ Runner dùng ledger để biết timestamp migration nào đã chạy thành cô
 Quy tắc:
 
 - Migration chỉ được ghi vào ledger sau khi chạy thành công.
-- Nếu migration fail, ID không được ghi vào ledger.
-- Lần chạy sau tiếp tục từ timestamp chưa apply đầu tiên.
+- Nếu migration fail hoặc báo chờ, ID không được ghi vào ledger.
+- Lần chạy sau chạy mọi timestamp chưa có trong ledger, kể cả bước đã báo chờ nằm trước những bước đã xong.
 - Thứ tự chạy là lexical theo ID timestamp, không theo product version.
 - Timestamp ID và ledger là đủ để xác định migration chưa apply.
 
@@ -238,6 +292,7 @@ Không hardcode target release vào manifest, docs test local, hoặc script val
       `context.unattended` là `True`.
 - [ ] Không thêm cơ chế chọn migration theo product version.
 - [ ] Migration idempotent hoặc có guard rõ.
+- [ ] Migration chỉ báo chờ (`MigrationPending`) khi chưa đổi gì hoặc chạy lại vẫn an toàn, và không báo chờ cho lỗi thật.
 - [ ] Mọi gói migration đụng tới đều có thể đã bị gỡ. Migration kiểm tra trước, rồi cài lại hoặc bỏ qua, và không lỗi.
 - [ ] Gói mới mà migration cài thêm có tên trong `caramos_update_added` của App Center.
 - [ ] `dry-run` không sửa hệ thống.

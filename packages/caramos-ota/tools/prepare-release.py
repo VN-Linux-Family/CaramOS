@@ -12,9 +12,11 @@ from datetime import datetime
 from email.utils import format_datetime
 from pathlib import Path
 
+# The numbers that the rollout gate can read (caramos_ota.rollout.RELEASE; a test keeps the two the same). A release
+# with any other has no rollout and no stop: every computer takes it at once.
 # No "~" anywhere: a ~testN version goes to the test PPA from a copy (make upload-test) and is never stamped or
 # committed (docs/caramos-1.7-packages/qa.md 2.7).
-VERSION_RE = re.compile(r"^\d+(?:\.\d+){1,3}(?:[-+][A-Za-z0-9.+:_-]+)?$")
+VERSION_RE = re.compile(r"[0-9]{1,3}(\.[0-9]{1,3}){1,3}")
 PACKAGE_REVISION = "0caramos1"
 
 PKG_DIR = Path(__file__).resolve().parents[1]

@@ -5,10 +5,13 @@ from __future__ import annotations
 import contextlib
 import importlib.util
 import io
+import re
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
+
+from caramos_ota import rollout
 
 ROOT = Path(__file__).parents[1]
 SCRIPT = ROOT / "tools/prepare-release.py"
@@ -101,6 +104,30 @@ class PrepareReleaseTests(unittest.TestCase):
                             prepare_release.prepare(version, check=True)
             atomic_write.assert_not_called()
             self.assertEqual(snapshot(root), before)
+
+    def test_takes_no_number_that_the_rollout_gate_cannot_read(self) -> None:
+        """Such a release would have no rollout and no stop: every computer would take it at its next check, whatever
+        the CaramOS site says (caramos_ota.rollout, rule 6)."""
+
+        self.assertEqual(rollout.RELEASE.pattern, prepare_release.VERSION_RE.pattern + r"(~test[0-9]{1,4})?",
+                         "the gate reads what is released here, and its test builds")
+        for version in ("1.7.0.3+fix1", "1.7.0.3-rc1", "1.7.1000", "1.7.0.3.1", "1", "1.7.0\n", "١.٧"):
+            with self.subTest(version), mock.patch.object(prepare_release, "CONFIG", Path("/nonexistent/config.sh")), \
+                    self.assertRaisesRegex(ValueError, "invalid CaramOS release version"):
+                prepare_release.prepare(version, check=False)
+
+    def test_every_number_so_far_is_one_that_the_gate_reads(self) -> None:
+        changelog = (ROOT / "debian/changelog").read_text(encoding="utf-8")
+        versions = re.findall(r"^caramos-ota \((.+)\) ", changelog, re.MULTILINE)
+        self.assertGreater(len(versions), 60)
+        self.assertIn("1.0.2-0caramos1", versions)
+        for version in versions:
+            with self.subTest(version):
+                release = rollout.release_of(version)
+                stamped = release.partition("~")[0]         # a branch build puts its ~testN on top, in a copy
+                self.assertTrue(prepare_release.VERSION_RE.fullmatch(stamped))
+                for test_build in (f"{stamped}~test0", f"{stamped}~test12"):
+                    self.assertEqual(test_build, rollout.release_of(f"{test_build}-0caramos1"))
 
     def test_stamps_only_release_metadata_files(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:

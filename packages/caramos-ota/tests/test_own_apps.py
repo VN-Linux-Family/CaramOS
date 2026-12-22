@@ -9,6 +9,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 from caramos_ota import cli, own_apps
+from test_ppa_packages import Machine
 
 # The packages of the old fixed list (OWN_APPS up to 1.6.x), as the PPA's lists name them.
 FORMER_OWN_APPS = ("caramos-business", "caramos-ky-so", "xfce4-caramos-plugin", "xfdesktop4", "xfdesktop4-data")
@@ -25,9 +26,9 @@ def finder(status: dict[str, tuple[str, str]], candidates: dict[str, str], holds
     def newer(left: str, right: str) -> bool:
         return tuple(int(part) for part in left.split(".")) > tuple(int(part) for part in right.split("."))
 
-    return lambda: own_apps.upgradable_own_apps(status=lambda name: status.get(name, ("", "")),
-                                                candidate=lambda name: candidates.get(name),
-                                                newer=newer, held=held, names=lambda: PPA_NAMES)
+    return lambda: [upgrade.name for upgrade in own_apps.upgradable_own_apps(
+        status=lambda name: status.get(name, ("", "")), candidate=candidates.get, newer=newer, held=held,
+        names=lambda: PPA_NAMES, allowed=candidates.get)]
 
 
 class OwnAppsTests(unittest.TestCase):
@@ -67,10 +68,10 @@ class OwnAppsTests(unittest.TestCase):
         rebuild = {"xfdesktop4": "4.18.1-1build3+caramos1", "xfdesktop4-data": "4.18.1-1build3+caramos1"}
 
         def find(status: dict[str, tuple[str, str]], candidates: dict[str, str]) -> list[str]:
-            return own_apps.upgradable_own_apps(
-                status=lambda name: status.get(name, ("", "")), candidate=lambda name: candidates.get(name),
+            return [upgrade.name for upgrade in own_apps.upgradable_own_apps(
+                status=lambda name: status.get(name, ("", "")), candidate=candidates.get,
                 newer=lambda left, right: left != right and left.startswith(right + "+caramos"), held=set,
-                names=lambda: PPA_NAMES)
+                names=lambda: PPA_NAMES, allowed=candidates.get)]
 
         self.assertEqual(["xfdesktop4", "xfdesktop4-data"], find(installed, rebuild),
                          "both together: xfdesktop4 depends on xfdesktop4-data of the same version")
@@ -79,42 +80,34 @@ class OwnAppsTests(unittest.TestCase):
                          "nothing until the PPA has the rebuild")
 
     def test_xfdesktop_goes_to_apt_in_one_command(self) -> None:
-        install = mock.Mock(return_value=True)
-        own_apps.update_installed_own_apps(install=install, find=lambda: ["xfdesktop4", "xfdesktop4-data"],
-                                           is_root=lambda: True, auto=lambda names: set(), mark_auto=mock.Mock())
-        install.assert_called_once_with(["xfdesktop4", "xfdesktop4-data"])
+        machine = Machine({"xfdesktop4": "4.19", "xfdesktop4-data": "4.19"})
+        machine.update()
+        self.assertEqual([("install", "xfdesktop4=4.19", "xfdesktop4-data=4.19")], machine.ran("install"))
 
     def test_update_installs_what_it_found(self) -> None:
-        install = mock.Mock(return_value=True)
-        updated = own_apps.update_installed_own_apps(install=install, find=lambda: ["caramos-business"],
-                                                     is_root=lambda: True, auto=lambda names: set(),
-                                                     mark_auto=mock.Mock())
-        self.assertEqual(["caramos-business"], updated)
-        install.assert_called_once_with(["caramos-business"])
+        machine = Machine({"caramos-business": "0.4.3"})
+        self.assertEqual(["caramos-business"], machine.update())
+        self.assertEqual([("install", "caramos-business=0.4.3")], machine.ran("install"))
 
     def test_a_failure_never_stops_the_check(self) -> None:
-        self.assertEqual([], own_apps.update_installed_own_apps(install=lambda packages: False,
-                                                                find=lambda: ["caramos-business"],
-                                                                is_root=lambda: True, auto=lambda names: set(),
-                                                                mark_auto=mock.Mock()))
+        self.assertEqual([], Machine({"caramos-business": "0.4.3"}, install=lambda names: False).update())
 
-        def broken() -> list[str]:
+        def broken(allowed: object) -> list[own_apps.Upgrade]:
             raise OSError("apt-cache is missing")
 
-        self.assertEqual([], own_apps.update_installed_own_apps(install=mock.Mock(), find=broken,
-                                                                is_root=lambda: True, auto=mock.Mock(),
-                                                                mark_auto=mock.Mock()))
+        self.assertEqual([], Machine({}).update(find=broken))
 
     def test_not_root_does_nothing(self) -> None:
-        install, find, auto, mark_auto = mock.Mock(), mock.Mock(), mock.Mock(), mock.Mock()
-        self.assertEqual([], own_apps.update_installed_own_apps(install=install, find=find, is_root=lambda: False,
-                                                                auto=auto, mark_auto=mark_auto))
-        for call in (find, install, auto, mark_auto):
-            call.assert_not_called()
+        machine, find = Machine({"caramos-business": "0.4.3"}), mock.Mock()
+        self.assertEqual([], machine.update(is_root=lambda: False, find=find))
+        find.assert_not_called()
+        machine.decide.assert_not_called()
+        self.assertEqual([], machine.calls)
 
     def test_the_self_update_leaves_them_to_the_new_engine(self) -> None:
         order: list[str] = []
         with mock.patch.object(cli, "installed_version", side_effect=["1.5.3.1-0caramos1", "1.5.4-0caramos1"]), \
+                mock.patch.object(cli, "candidate_version", return_value="1.5.4-0caramos1"), \
                 mock.patch.object(cli, "finish_interrupted_dpkg"), \
                 mock.patch.object(cli, "repairable_packages", return_value=[]), \
                 mock.patch.object(cli, "install_packages", side_effect=lambda packages: order.append("ota") or True), \

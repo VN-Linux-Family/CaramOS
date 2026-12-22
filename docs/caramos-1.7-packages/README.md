@@ -41,7 +41,7 @@ Ngày 21/12/2026, sau rà soát vòng 5, anh quyết thêm 8 việc (thiết k�
 |---|---|
 | `design.vi.md` | Bản thiết kế tiếng Việt, để đọc và duyệt. |
 | `design.md` | Bản thiết kế tiếng Anh, bản gốc kỹ thuật. Đã qua 5 vòng soát. |
-| `qa.md` | Tiêu chí nghiệm thu và bộ test QA: 197 test case, 17 test hồi quy, môi trường test, công cụ test, điều kiện xong từng giai đoạn, bảng truy vết. |
+| `qa.md` | Tiêu chí nghiệm thu và bộ test QA: 199 test case, 17 test hồi quy, môi trường test, công cụ test, điều kiện xong từng giai đoạn, bảng truy vết. |
 | `plan-phase-0-1.md` | Kế hoạch làm giai đoạn 0 và 1: 12 task, mỗi task một PR vào nhánh này. Viết bằng tiếng Anh cho người làm, có tóm tắt tiếng Việt ở đầu. |
 | `plan-phase-2.md` | Kế hoạch tổng của giai đoạn 2: chia làm 5 phần (2a tới 2e), thứ tự, phần nào phủ việc nào của thiết kế và test nào của cổng GĐ2, các việc cần anh quyết. |
 | `plan-phase-2a.md` | Kế hoạch đầy đủ của phần 2a (nền móng): caramos-ota cho máy dựng từ gói, số bản thử, CI, `RELEASE_HISTORY` tự tạo, cảnh báo bản mới, bản thử đầu tiên lên PPA thử. |
@@ -52,6 +52,7 @@ Ngày 21/12/2026, sau rà soát vòng 5, anh quyết thêm 8 việc (thiết k�
 | `plan-phase-3.md` | Kế hoạch đầy đủ của giai đoạn 3: gói `caramos-convert` biến máy Linux Mint 22 thành CaramOS, và lệnh trả lại giao diện Mint kèm bộ gõ cũ. 14 việc. |
 | `plan-phase-4a-engine.md` | Kế hoạch phần máy móc bên trong caramos-ota của giai đoạn 4a: phát dần và dừng khẩn, kết quả "chờ" của migration, danh sách gói theo từng bản. 15 việc, 12 việc làm song song với 2b tới 2e được; nối vào trang CaramOS thật là việc cuối, chờ anh đồng ý. |
 | `plan-phase-4a-release.md` | Kế hoạch phần phát hành của giai đoạn 4a: các lệnh tải lên và gắn tag tự kiểm mọi thứ máy kiểm được, danh sách 12 bước, cách dừng khẩn, đợt kiểm trên máy trước khi phát hành, và thứ tự ngày gộp nhánh và ra 1.7.0, kèm cách quay lại ở từng lúc. 16 việc, 5 việc làm ngay được. |
+| `plan-phase-4b.md` | Kế hoạch đầy đủ của giai đoạn 4b: đưa các máy 1.x đang dùng sang gói ở bản 1.7.0.n. 19 việc, 5 việc làm được ngay; có bảng ghi rõ mất điện, mất mạng, đầy ổ, tắt máy cả năm thì máy làm gì, thứ tự chạy thử trên VM, và cách phát 5%, 25%, 100%. |
 | `reviews/2026-12-20-duyet-vong-4.md` | Vòng soát 4 (20/12): các chỗ chưa ổn tìm ra, cách sửa, và câu trả lời của anh. Phần G là lần soát lại sau khi sửa. |
 | `reviews/2026-12-21-duyet-vong-5.md` | Vòng soát 5 (21/12): rà độc lập cả bộ tài liệu với code, 23 phát hiện. Câu trả lời của anh ghi ở mục 8 của thiết kế. |
 | `research/inventory.md` | Kiểm kê 228 mục tùy biến CaramOS hiện có (hook, overlay, migration, gói PPA), xếp theo loại. |

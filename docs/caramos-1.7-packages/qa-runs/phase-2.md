@@ -54,7 +54,7 @@ Hai VM được giữ cho 2b–2e, xóa khi ký xong 2e. Khi xóa, dùng `virsh 
 
 ### Kiểm trên VM
 
-Script `vm-check.sh <cinnamon|xfce>` chạy trong VM. Lần chạy nào cũng bắt đầu từ snapshot `first-login`. Script, log và các file dựng VM nằm ở `/home/dungleviet/caramos-dev/qa-2a/` trên máy dev, không vào repo.
+Script `vm-check.sh <cinnamon|xfce>` chạy trong VM. Lần chạy nào cũng bắt đầu từ snapshot `first-login`. Script, log và các file dựng VM nằm ở `~/caramos-dev/qa-2a/` trên máy dev, không vào repo.
 
 Script làm theo thứ tự:
 1. dừng timer kiểm và timer cập nhật nền, mask các service kiểm, tự cập nhật và cập nhật nền, chỉ trong lần khởi động này;
@@ -158,7 +158,7 @@ Từng test case, PR chứng minh nó, và dòng thấy trong log CI. Tên job l
 | TC-PKG-07 | #295 | `test_no_network_in_the_build`, `test_vendored_files_have_a_copyright_stanza` và 6 test ngược | `... ok`. Hôm nay gói chưa có file đóng sẵn nào, nên phần `debian/copyright` chưa có gì thật để kiểm; nó có việc từ 2c |
 | TC-PKG-10 | #295 | `test_caramos_ota_control_names_no_desktop_package`, `test_built_caramos_ota_names_no_desktop_package` và 3 test ngược | `... ok`. Phần VM ở trên |
 | TC-PKG-11 | #295 | `test_nothing_is_shared_with_caramos_ota` và 8 test ngược (đường dẫn chung, lệnh chung, nguồn PPA và keyring, `caramos-restore-look`, symlink `etc/xdg/caramos-xfce`) | `... ok` |
-| TC-PKG-12 | #295 (hàm `ubuntu_codename()` và bảng `MINT_BASES` từ #291) | 5 test của `Pkg12Tests`, trong đó có `test_version_metadata_is_the_only_place_naming_the_codename`, và 13 test ngược | `... ok` |
+| TC-PKG-12 | #295 (hàm `ubuntu_codename()` và bảng `MINT_BASES` từ #291) | 5 test của `Pkg12Tests`, trong đó có `test_version_metadata_is_the_only_place_naming_the_codename`, và 12 test ngược | `... ok` |
 | TC-REL-05 | #301 | `test_generated_equals_hand_written` (mọi mục, không chỉ 3 mục mới nhất) và `test_stamped_tree_in_sync`, job `ota`; `test_main_entries_kept` (cả lịch sử của `main`), job `qa-tools` | cả ba `... ok`. Job `ota`: 2853 test, `OK (skipped=49)` |
 | TC-ID-03, phần unit | #291 | `test_diverted_mode_atomic`, job `ota`: mỗi file nhận diện có inode mới, symlink giữ nguyên, không còn file tạm | `... ok`; 2798 test, `OK (skipped=49)` |
 | TC-ID-07, phần unit | #291 | `test_diverted_mode_never_reads_distrib`: với bảng Mint giả `zara`, `info` và `lsb-release` ghi `zara`, không output nào có chữ `poison` của file `.distrib` | `... ok` |
@@ -203,7 +203,7 @@ Lúc viết (00:00 UTC ngày 22/12), chưa tới giờ chạy theo lịch đầu
    - Bước kiểm ISO-08 ở 2e phải mong đợi số này, trừ khi lúc đó có quyết định khác.
 4. **Đã sửa: purge caramos-ota để sót `__pycache__`** (Task 9, #300). piuparts tìm ra lỗi này. Prerm của caramos-ota nay xóa `__pycache__` trong các thư mục module mà gói mang, cả dưới `dist-packages` lẫn `/usr/share/caramos-ota`, theo `$DPKG_ROOT`. Bản sửa nằm trên nhánh, tới máy người dùng cùng 1.7.0.
 5. **Sau purge còn `/etc/caramos-release` và `/var/log/caramos-ota/`.** piuparts bỏ qua hai chỗ này có chủ ý: file thứ nhất là của caramos-ota, còn postrm của caramos-ota giữ log để hỗ trợ. Purge hết mọi gói CaramOS thì có xóa hai chỗ này không là việc của TC-PKG-09 ở 2e.
-6. **Log của 2a không nằm trong repo.** Chúng ở `/home/dungleviet/caramos-dev/qa-2a/`: hai log kiểm (`caram2a-check.log`, `caramxfce2a-check.log`), log lần đầu lỗi (`caram2a-check-run1-usepty0.log`), log nâng lên 1.5.4.12 và log dựng VM.
+6. **Log của 2a không nằm trong repo.** Chúng ở `~/caramos-dev/qa-2a/`: hai log kiểm (`caram2a-check.log`, `caramxfce2a-check.log`), log lần đầu lỗi (`caram2a-check-run1-usepty0.log`), log nâng lên 1.5.4.12 và log dựng VM.
 
 ### Để lại cho 2e
 

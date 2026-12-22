@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """Check CaramOS's patches to Cinnamon's, Nemo's and mintreport's files against Mint's newest packages (CIN-01).
 
-The package caramos-settings-cinnamon patches files of the Mint packages cinnamon-common, nemo-data and mintreport with
-the patch files in packages/caramos-desktop/patches, again after each update of those packages, and uses Mint's file
-as it is when a patch no longer fits (design 4.4). Until every 1.x machine is handed over to the packages, caramos-ota's
-caramos_ota_update.cinnamon_patches makes the same changes on those machines with its own functions, and skips a change
-whose lines are no longer in Mint's new file. This check downloads the newest three packages of a Mint dist, unpacks
-them, applies every patch file to their files exactly as the packages do, and runs caramos-ota's function for each of
-the eight files restore() changes, so CI shows a change that no longer fits, or a patch and a function that no longer
-give the same file, before users' machines lose it.
+The packages caramos-settings-cinnamon (cinnamon-common, nemo-data) and caramos-settings-common (mintreport) patch files
+of these Mint packages with the patch files in packages/caramos-desktop/patches, again after each update of them, and
+use Mint's file as it is when a patch no longer fits (design 4.4). Until every 1.x machine is handed over to the
+packages, caramos-ota's caramos_ota_update.cinnamon_patches makes the same changes on those machines with its own
+functions, and skips a change whose lines are no longer in Mint's new file. This check downloads the newest three
+packages of a Mint dist, unpacks them, applies every patch file to their files exactly as the packages do, and runs
+caramos-ota's function for each of the eight files restore() changes, so CI shows a change that no longer fits, or a
+patch and a function that no longer give the same file, before users' machines lose it.
 
 The packages are only taken from a signed index (mint_archive.py). The dist's Release is checked against its detached
 Release.gpg with gpgv and Mint's repository key committed in keys/linuxmint-archive.gpg (keys/README.md says how that
@@ -83,9 +83,6 @@ from caramos_ota_update import cinnamon_patches  # noqa: E402
 from mint_archive import BROKEN_DOWNLOAD, COMPONENTS, MINT_KEYRING, ReleaseError, gpgv, release_hashes  # noqa: E402, F401
 
 PACKAGES = ("cinnamon-common", "nemo-data", "mintreport")
-# The patches of a name that no .patches line of the packages names yet, and their owner. Task 4 of plan-phase-2d.md
-# writes the lines of this one and deletes it here: a test says so.
-UNDECLARED = {"mintreport-look": "mintreport"}
 USER_AGENT = "cinnamon-patch-check/1"
 # The options the packages call patch with (B-PATCHCMD, plan-phase-2b.md Task 13), on a temporary copy. With
 # --forward a file that already has the patch is refused (exit 1); --fuzz=0: a patch applies exactly or not at all.
@@ -178,7 +175,7 @@ def load_patches(folder: Path) -> list[Patch]:
     owners = {(line.name, line.path): line.owner for line in load_lines(folder.parent / "debian")}
     patches = []
     for (name, path), files in sorted(found.items()):
-        package = owners.get((name, path), UNDECLARED.get(name))
+        package = owners.get((name, path))
         if package is None:
             raise ValueError(f"{folder / name}: no .patches line names {path}, so no package applies its patch")
         patches.append(Patch(name, path, package, files))

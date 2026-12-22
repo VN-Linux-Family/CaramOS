@@ -1,0 +1,312 @@
+# What `apt-get -s install` prints: apt 2.8.3, Ubuntu 24.04, in Docker as root with LC_ALL=C.UTF-8, on 22/12/2026.
+# test_ppa_packages.py reads this file; the outputs are unchanged. The first four cases use the real CaramOS PPA and
+# Ubuntu's archive. The others use small packages made for this, in local repositories with the PPA's label ("CaramOS
+# Packages") and Ubuntu's; "no-label" is a repository without a Release file, "strange-label" one whose label looks
+# like apt's own output, "purge" has APT::Get::Purge set in apt.conf, each package of "conflicting-pair" conflicts with
+# the other's old version, and in the last two caramos-branding is newer than the packages that need its version.
+
+## ppa-upgrade
+$ apt-get -s install --yes -- fcitx5=5.1.7-1build3+caramos2
+Reading package lists...
+Building dependency tree...
+Reading state information...
+The following additional packages will be installed:
+  fcitx5-data fcitx5-modules libfcitx5config6 libfcitx5core7 libfcitx5utils2
+Suggested packages:
+  fcitx5-chinese-addons kde-config-fcitx5
+Recommended packages:
+  fcitx5-config-qt fcitx5-frontend-all im-config
+The following packages will be upgraded:
+  fcitx5 fcitx5-data fcitx5-modules libfcitx5config6 libfcitx5core7
+  libfcitx5utils2
+6 upgraded, 0 newly installed, 0 to remove and 20 not upgraded.
+Inst fcitx5 [5.1.7-1build3] (5.1.7-1build3+caramos2 CaramOS Packages:24.04/noble [amd64]) []
+Inst libfcitx5utils2 [5.1.7-1build3] (5.1.7-1build3+caramos2 CaramOS Packages:24.04/noble [amd64]) []
+Inst libfcitx5config6 [5.1.7-1build3] (5.1.7-1build3+caramos2 CaramOS Packages:24.04/noble [amd64]) []
+Inst libfcitx5core7 [5.1.7-1build3] (5.1.7-1build3+caramos2 CaramOS Packages:24.04/noble [amd64]) []
+Inst fcitx5-modules [5.1.7-1build3] (5.1.7-1build3+caramos2 CaramOS Packages:24.04/noble [amd64]) []
+Inst fcitx5-data [5.1.7-1build3] (5.1.7-1build3+caramos2 CaramOS Packages:24.04/noble [all])
+Conf fcitx5 (5.1.7-1build3+caramos2 CaramOS Packages:24.04/noble [amd64])
+Conf libfcitx5utils2 (5.1.7-1build3+caramos2 CaramOS Packages:24.04/noble [amd64])
+Conf libfcitx5config6 (5.1.7-1build3+caramos2 CaramOS Packages:24.04/noble [amd64])
+Conf libfcitx5core7 (5.1.7-1build3+caramos2 CaramOS Packages:24.04/noble [amd64])
+Conf fcitx5-modules (5.1.7-1build3+caramos2 CaramOS Packages:24.04/noble [amd64])
+Conf fcitx5-data (5.1.7-1build3+caramos2 CaramOS Packages:24.04/noble [all])
+## stderr
+## exit 0
+
+## version-gone
+$ apt-get -s install --yes -- fcitx5=5.1.7-1build3+caramos1
+Reading package lists...
+Building dependency tree...
+Reading state information...
+Package fcitx5 is not available, but is referred to by another package.
+This may mean that the package is missing, has been obsoleted, or
+is only available from another source
+
+## stderr
+E: Version '5.1.7-1build3+caramos1' for 'fcitx5' was not found
+## exit 100
+
+## held-dependency
+$ apt-get -s install --yes -- fcitx5=5.1.7-1build3+caramos2
+Reading package lists...
+Building dependency tree...
+Reading state information...
+Some packages could not be installed. This may mean that you have
+requested an impossible situation or if you are using the unstable
+distribution that some required packages have not yet been created
+or been moved out of Incoming.
+The following information may help to resolve the situation:
+
+The following packages have unmet dependencies:
+ fcitx5 : Depends: libfcitx5core7 (= 5.1.7-1build3+caramos2) but 5.1.7-1build3 is to be installed
+          Recommends: fcitx5-config-qt but it is not going to be installed
+          Recommends: fcitx5-frontend-all but it is not going to be installed
+          Recommends: im-config (>= 0.44) but it is not going to be installed
+## stderr
+E: Unable to correct problems, you have held broken packages.
+## exit 100
+
+## new-i386-package
+$ apt-get -s install --yes -- libpcsclite1:i386
+Reading package lists...
+Building dependency tree...
+Reading state information...
+The following additional packages will be installed:
+  gcc-14-base gcc-14-base:i386 libc-bin libc6 libc6:i386 libgcc-s1
+  libgcc-s1:i386 libidn2-0:i386 libstdc++6 libunistring5:i386
+Suggested packages:
+  manpages glibc-doc locales libnss-nis libnss-nisplus glibc-doc:i386
+  locales:i386 libnss-nis:i386 libnss-nisplus:i386 pcscd:i386
+The following NEW packages will be installed:
+  gcc-14-base:i386 libc6:i386 libgcc-s1:i386 libidn2-0:i386 libpcsclite1:i386
+  libunistring5:i386
+The following packages will be upgraded:
+  gcc-14-base libc-bin libc6 libgcc-s1 libstdc++6
+5 upgraded, 6 newly installed, 0 to remove and 21 not upgraded.
+Inst gcc-14-base [14.2.0-4ubuntu2~24.04.1] (14.2.0-4ubuntu2~24.04.2 Ubuntu:24.04/noble-updates, Ubuntu:24.04/noble-security [amd64]) [libstdc++6:amd64 libgcc-s1:amd64 ]
+Inst gcc-14-base:i386 (14.2.0-4ubuntu2~24.04.2 Ubuntu:24.04/noble-updates, Ubuntu:24.04/noble-security [i386]) [libstdc++6:amd64 libgcc-s1:amd64 ]
+Conf gcc-14-base (14.2.0-4ubuntu2~24.04.2 Ubuntu:24.04/noble-updates, Ubuntu:24.04/noble-security [amd64]) [libstdc++6:amd64 libgcc-s1:amd64 ]
+Inst libgcc-s1 [14.2.0-4ubuntu2~24.04.1] (14.2.0-4ubuntu2~24.04.2 Ubuntu:24.04/noble-updates, Ubuntu:24.04/noble-security [amd64]) [libstdc++6:amd64 ]
+Inst libgcc-s1:i386 (14.2.0-4ubuntu2~24.04.2 Ubuntu:24.04/noble-updates, Ubuntu:24.04/noble-security [i386]) [libstdc++6:amd64 ]
+Conf libgcc-s1 (14.2.0-4ubuntu2~24.04.2 Ubuntu:24.04/noble-updates, Ubuntu:24.04/noble-security [amd64]) [libstdc++6:amd64 ]
+Inst libstdc++6 [14.2.0-4ubuntu2~24.04.1] (14.2.0-4ubuntu2~24.04.2 Ubuntu:24.04/noble-updates, Ubuntu:24.04/noble-security [amd64]) []
+Conf libstdc++6 (14.2.0-4ubuntu2~24.04.2 Ubuntu:24.04/noble-updates, Ubuntu:24.04/noble-security [amd64]) []
+Inst libc6 [2.39-0ubuntu8.9] (2.39-0ubuntu8.13 Ubuntu:24.04/noble-updates, Ubuntu:24.04/noble-security [amd64]) []
+Inst libc6:i386 (2.39-0ubuntu8.13 Ubuntu:24.04/noble-updates, Ubuntu:24.04/noble-security [i386])
+Conf libc6 (2.39-0ubuntu8.13 Ubuntu:24.04/noble-updates, Ubuntu:24.04/noble-security [amd64])
+Inst libc-bin [2.39-0ubuntu8.9] (2.39-0ubuntu8.13 Ubuntu:24.04/noble-updates, Ubuntu:24.04/noble-security [amd64])
+Conf libc-bin (2.39-0ubuntu8.13 Ubuntu:24.04/noble-updates, Ubuntu:24.04/noble-security [amd64])
+Inst libunistring5:i386 (1.1-2build1.1 Ubuntu:24.04/noble-updates [i386])
+Inst libidn2-0:i386 (2.3.7-2build1.1 Ubuntu:24.04/noble-updates [i386])
+Inst libpcsclite1:i386 (2.0.3-1build1 Ubuntu:24.04/noble [i386])
+Conf gcc-14-base:i386 (14.2.0-4ubuntu2~24.04.2 Ubuntu:24.04/noble-updates, Ubuntu:24.04/noble-security [i386])
+Conf libgcc-s1:i386 (14.2.0-4ubuntu2~24.04.2 Ubuntu:24.04/noble-updates, Ubuntu:24.04/noble-security [i386])
+Conf libc6:i386 (2.39-0ubuntu8.13 Ubuntu:24.04/noble-updates, Ubuntu:24.04/noble-security [i386])
+Conf libunistring5:i386 (1.1-2build1.1 Ubuntu:24.04/noble-updates [i386])
+Conf libidn2-0:i386 (2.3.7-2build1.1 Ubuntu:24.04/noble-updates [i386])
+Conf libpcsclite1:i386 (2.0.3-1build1 Ubuntu:24.04/noble [i386])
+## stderr
+## exit 0
+
+## held-package-asked
+$ apt-get -s install --yes -- caramos-settings-common=1.7.0.1-0caramos1
+Reading package lists...
+Building dependency tree...
+Reading state information...
+The following additional packages will be installed:
+  caramos-branding caramos-desktop-xfce
+The following held packages will be changed:
+  caramos-settings-common
+The following packages will be upgraded:
+  caramos-branding caramos-desktop-xfce caramos-settings-common
+3 upgraded, 0 newly installed, 0 to remove and 8 not upgraded.
+## stderr
+E: Held packages were changed and -y was used without --allow-change-held-packages.
+## exit 100
+
+## named-removal
+$ apt-get -s install --yes -- xfce4-caramos-plugin=2.1.0
+Reading package lists...
+Building dependency tree...
+Reading state information...
+The following packages will be REMOVED:
+  old-plugin
+The following packages will be upgraded:
+  xfce4-caramos-plugin
+1 upgraded, 0 newly installed, 1 to remove and 10 not upgraded.
+Remv old-plugin [1.0]
+Inst xfce4-caramos-plugin [2.0.0] (2.1.0 CaramOS Packages:24.04/noble [amd64])
+Conf xfce4-caramos-plugin (2.1.0 CaramOS Packages:24.04/noble [amd64])
+## stderr
+## exit 0
+
+## purge
+$ apt-get -s install --yes -- xfce4-caramos-plugin=2.1.0
+Reading package lists...
+Building dependency tree...
+Reading state information...
+The following packages will be REMOVED:
+  old-plugin*
+The following packages will be upgraded:
+  xfce4-caramos-plugin
+1 upgraded, 0 newly installed, 1 to remove and 10 not upgraded.
+Purg old-plugin [1.0]
+Inst xfce4-caramos-plugin [2.0.0] (2.1.0 CaramOS Packages:24.04/noble [amd64])
+Conf xfce4-caramos-plugin (2.1.0 CaramOS Packages:24.04/noble [amd64])
+## stderr
+## exit 0
+
+## new-dependency
+$ apt-get -s install --yes -- caramos-business=0.4.3
+Reading package lists...
+Building dependency tree...
+Reading state information...
+The following additional packages will be installed:
+  python3-smbc
+The following NEW packages will be installed:
+  python3-smbc
+The following packages will be upgraded:
+  caramos-business
+1 upgraded, 1 newly installed, 0 to remove and 10 not upgraded.
+Inst python3-smbc (1.0.25.1-1build4 Ubuntu:24.04/noble [amd64])
+Inst caramos-business [0.4.2] (0.4.3 CaramOS Packages:24.04/noble [all])
+Conf python3-smbc (1.0.25.1-1build4 Ubuntu:24.04/noble [amd64])
+Conf caramos-business (0.4.3 CaramOS Packages:24.04/noble [all])
+## stderr
+## exit 0
+
+## engine-pulled-in
+$ apt-get -s install --yes -- fastfetch=2.72.0-0caramos1
+Reading package lists...
+Building dependency tree...
+Reading state information...
+The following additional packages will be installed:
+  caramos-ota
+The following packages will be upgraded:
+  caramos-ota fastfetch
+2 upgraded, 0 newly installed, 0 to remove and 9 not upgraded.
+Inst caramos-ota [1.7.0-0caramos1] (1.7.0.2-0caramos1 CaramOS Packages:24.04/noble [all])
+Inst fastfetch [2.71.0-0caramos1] (2.72.0-0caramos1 CaramOS Packages:24.04/noble [amd64])
+Conf caramos-ota (1.7.0.2-0caramos1 CaramOS Packages:24.04/noble [all])
+Conf fastfetch (2.72.0-0caramos1 CaramOS Packages:24.04/noble [amd64])
+## stderr
+## exit 0
+
+## both-architectures
+$ apt-get -s install --yes -- libveyon=1:4.11.8-0caramos1
+Reading package lists...
+Building dependency tree...
+Reading state information...
+The following additional packages will be installed:
+  libveyon:i386
+The following packages will be upgraded:
+  libveyon:i386 libveyon
+2 upgraded, 0 newly installed, 0 to remove and 9 not upgraded.
+Inst libveyon:i386 [1:4.11.7-0caramos1] (1:4.11.8-0caramos1 CaramOS Packages:24.04/noble [i386]) [libveyon:i386 on libveyon:amd64] [libveyon:amd64 on libveyon:i386] [libveyon:amd64 ]
+Inst libveyon [1:4.11.7-0caramos1] (1:4.11.8-0caramos1 CaramOS Packages:24.04/noble [amd64])
+Conf libveyon:i386 (1:4.11.8-0caramos1 CaramOS Packages:24.04/noble [i386])
+Conf libveyon (1:4.11.8-0caramos1 CaramOS Packages:24.04/noble [amd64])
+## stderr
+## exit 0
+
+## nothing-to-do
+$ apt-get -s install --yes -- caramos-business=0.4.2
+Reading package lists...
+Building dependency tree...
+Reading state information...
+caramos-business is already the newest version (0.4.2).
+0 upgraded, 0 newly installed, 0 to remove and 10 not upgraded.
+## stderr
+## exit 0
+
+## no-label
+$ apt-get -s install --yes -- nolabel-app=2.0
+Reading package lists...
+Building dependency tree...
+Reading state information...
+The following packages will be upgraded:
+  nolabel-app
+1 upgraded, 0 newly installed, 0 to remove and 10 not upgraded.
+Inst nolabel-app [1.0] (2.0 localhost [all])
+Conf nolabel-app (2.0 localhost [all])
+## stderr
+## exit 0
+
+## strange-label
+$ apt-get -s install --yes -- hostile-app=2.0
+Reading package lists...
+Building dependency tree...
+Reading state information...
+The following packages will be upgraded:
+  hostile-app
+1 upgraded, 0 newly installed, 0 to remove and 10 not upgraded.
+Inst hostile-app [1.0] (2.0 CaramOS [0.1]) (9.9 x) Remv caramos-ota [1]:24.04/noble [all])
+Conf hostile-app (2.0 CaramOS [0.1]) (9.9 x) Remv caramos-ota [1]:24.04/noble [all])
+## stderr
+## exit 0
+
+## conflicting-pair
+$ apt-get -s install --yes -o APT::Get::AutomaticRemove=false -- caramos-dock=2 caramos-panel=2
+Reading package lists...
+Building dependency tree...
+Reading state information...
+The following packages will be upgraded:
+  caramos-dock caramos-panel
+2 upgraded, 0 newly installed, 0 to remove and 2 not upgraded.
+Remv caramos-dock [1]
+Inst caramos-panel [1] (2 CaramOS Packages:24.04/noble [all])
+Inst caramos-dock [1] (2 CaramOS Packages:24.04/noble [all])
+Conf caramos-panel (2 CaramOS Packages:24.04/noble [all])
+Conf caramos-dock (2 CaramOS Packages:24.04/noble [all])
+## stderr
+## exit 0
+
+## other-architecture-goes
+$ apt-get -s install --yes -o APT::Get::AutomaticRemove=false -- caramos-ink=2
+Reading package lists...
+Building dependency tree...
+Reading state information...
+The following packages will be REMOVED:
+  caramos-ink:i386
+The following packages will be upgraded:
+  caramos-ink
+1 upgraded, 0 newly installed, 1 to remove and 3 not upgraded.
+Remv caramos-ink:i386 [1]
+Inst caramos-ink [1] (2 CaramOS Packages:24.04/noble [amd64])
+Conf caramos-ink (2 CaramOS Packages:24.04/noble [amd64])
+## stderr
+## exit 0
+
+## unmet-dependencies
+$ apt-get -s install --yes -- caramos-business=0.4.3
+Reading package lists...
+Building dependency tree...
+Reading state information...
+You might want to run 'apt --fix-broken install' to correct these.
+The following packages have unmet dependencies:
+ caramos-business : Depends: python3-smbc (>= 1.0) but it is not going to be installed
+ caramos-desktop-xfce : Depends: caramos-branding (= 1.7.0-0caramos1) but 1.7.0.1-0caramos1 is to be installed
+ caramos-settings-common : Depends: caramos-branding (= 1.7.0-0caramos1) but 1.7.0.1-0caramos1 is to be installed
+## stderr
+E: Unmet dependencies. Try 'apt --fix-broken install' with no packages (or specify a solution).
+## exit 100
+
+## fix-broken
+$ apt-get -s --fix-broken install --yes
+Reading package lists...
+Building dependency tree...
+Reading state information...
+Correcting dependencies... Done
+The following additional packages will be installed:
+  caramos-desktop-xfce caramos-settings-common
+The following packages will be upgraded:
+  caramos-desktop-xfce caramos-settings-common
+2 upgraded, 0 newly installed, 0 to remove and 8 not upgraded.
+Inst caramos-desktop-xfce [1.7.0-0caramos1] (1.7.0.1-0caramos1 CaramOS Packages:24.04/noble [all]) [caramos-settings-common:amd64 ]
+Inst caramos-settings-common [1.7.0-0caramos1] (1.7.0.1-0caramos1 CaramOS Packages:24.04/noble [all])
+Conf caramos-desktop-xfce (1.7.0.1-0caramos1 CaramOS Packages:24.04/noble [all])
+Conf caramos-settings-common (1.7.0.1-0caramos1 CaramOS Packages:24.04/noble [all])
+## stderr
+## exit 0

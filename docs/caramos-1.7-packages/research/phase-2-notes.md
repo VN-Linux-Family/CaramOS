@@ -92,8 +92,12 @@ Source: Task 1, Task 1b and Task 2 reports.
 - **Captures made before Task 1b cannot be compared with newer ones**: they hold `<<UNSUPPORTED>>` for every xfconf
   array and only the last stderr line in `!error` lines (the golden trial of [phase-0-checks.md](phase-0-checks.md)).
   Capture both sides of a phase 2 comparison with the same `qa_golden.py`.
-  **Done 22/12 (2b tool fixes):** a capture holds its format in `meta.json` (now 2), and `diff` refuses two captures of
-  different formats, or a folder without `meta.json`. Captures without a number count as format 1.
+  **Done 22/12 (2b tool fixes):** a capture holds its format in `meta.json` (now 2; without a number, 1), and `diff`
+  compares only captures of its own format.
+- **Found by the review of the 2b tool fixes (22/12), and closed there:** the same `!error` on both sides read as "no
+  difference" (now a `not-captured` difference with a rule of its own); folders' modes and owners, and empty folders,
+  were not captured; 341 of the 489 takeover paths lay outside the captured trees (the trees cover them all now, and a
+  test keeps it so); an unreadable user stamp read as `absent`; the GRUB menu held each machine's own UUIDs.
 
 ## 5. File owners (Task 3, file-owners.md)
 
@@ -245,7 +249,11 @@ with the task or review it comes from.
   its last record silently; it is refused now, as dpkg does.
 - [takeover-paths.txt](takeover-paths.txt): some rows marked `# overlay (Xfce)` name only the overlay, not the
   migrations that also write those files (Task 3).
-  **Done 22/12 (2b tool fixes):** nine rows name their migrations.
+  **Done 22/12 (2b tool fixes):** every row was compared with the migrations' code. 40 rows lacked a migration that
+  writes the file (9 Xfce rows, 22 of the installer's slideshow, 9 others such as the gschema override and
+  `caramos-theme-apply`). One path was missing, `org.gnome.Evolution-alarm-notify.desktop` in
+  `/etc/xdg/caramos-xfce/autostart` (migration 20261119100200): the only unowned file of the two 1.5.4 ISOs that lies
+  below a folder whose files are listed one by one.
 - [file-owners.md](file-owners.md), row "Absent from the image": its explanation (the other edition, later
   migrations, paths design 4.1 adds) does not cover rows such as `/etc/xdg/autostart-disabled/` and
   `/etc/xdg/autostart/ibus*.desktop` (Task 3).

@@ -18,7 +18,7 @@
 
 # --- Identity files (design 4.1.1) --------------------------------------------------------------------------------
 /etc/os-release  # identity (design 4.1.1); base-files symlink to /usr/lib/os-release; overlay
-/usr/lib/os-release  # identity (design 4.1.1); hook 0100-e, 0200-a, version_metadata.py
+/usr/lib/os-release  # identity (design 4.1.1); hook 0100-e, 0200-a, version_metadata.py; migration 20261004120000 (through /etc/os-release)
 /etc/lsb-release  # identity (design 4.1.1); hook 0100-e, 0200-a, migration 20261004120000; overlay
 /etc/issue  # identity (design 4.1.1); hook 0100-e, 0200-a; overlay
 /etc/issue.net  # identity (design 4.1.1); hook 0100-e, 0200-a; overlay
@@ -27,8 +27,8 @@
 # --- Overlay: config/includes.chroot and config/includes.chroot.xfce ---------------------------------------------
 /etc/caramos-app-center  # overlay: directory
 /etc/caramos-app-center/first-run  # overlay
-/etc/dconf/db/local.d/00-caramos-theme  # overlay; hook 0100-h; migrations 20260803120000, 20261215130000, v1_0_10
-/etc/dconf/db/local.d/01-caramos-task17-panel  # overlay; hook 0170-c; migrations 20260715090258, 20260803120000, 20261012180000, 20261205100100, v1_0_7
+/etc/dconf/db/local.d/00-caramos-theme  # overlay; hook 0100-h; migrations 20260803120000, 20260805111120, 20261018120000, 20261215130000, v1_0_10
+/etc/dconf/db/local.d/01-caramos-task17-panel  # overlay; hook 0170-c; migrations 20260715090258, 20260803120000, 20260805111120, 20261012180000, 20261018120000, 20261124100000, 20261205100100, v1_0_7
 /etc/dconf/db/local.d/02-caramos-screenshot-keys  # overlay; migrations 20261112100000, 20261124100200
 /etc/dconf/db/local.d/03-caramos-clipboard-key  # overlay; migration 20261120100000
 /etc/dconf/profile/user  # overlay; hook 0100-h
@@ -48,11 +48,11 @@
 /etc/skel/.linuxmint/mintwelcome/norun.flag  # overlay
 /etc/skel/.themes/.gitkeep  # overlay
 /etc/skel/.xinputrc  # overlay; hook 0150-c
-/etc/skel/Desktop/nemo.desktop  # overlay
+/etc/skel/Desktop/nemo.desktop  # overlay; migration 20261210180000
 /etc/timezone  # overlay; hook 0100-d, 0200-a
-/etc/xdg/autostart/caramos-theme.desktop  # overlay
+/etc/xdg/autostart/caramos-theme.desktop  # overlay; migration 20261212160000
 /etc/xdg/autostart/org.fcitx.Fcitx5.desktop  # overlay; hook 0150-d: overwrites the fcitx5 package's file
-/usr/bin/caramos-theme-apply  # overlay
+/usr/bin/caramos-theme-apply  # overlay; migrations 20261124140000, 20261215130000, v1_0_10
 /usr/lib/ubiquity/target-config/50caramos_root_label  # overlay
 /usr/share/applications/ubiquity.desktop  # overlay
 /usr/share/backgrounds/caramos  # overlay: directory
@@ -98,7 +98,7 @@
 /usr/share/backgrounds/caramos/caramos-light.png  # overlay
 /usr/share/backgrounds/caramos/caramos-wallpaper.png  # overlay
 /usr/share/backgrounds/caramos/default.jpg  # overlay
-/usr/share/backgrounds/caramos/default.png  # overlay
+/usr/share/backgrounds/caramos/default.png  # overlay; migrations 20260804223346, 20261118090100 (link to the default)
 /usr/share/backgrounds/caramos/elegant-lotus-drawing-stockcake.jpg  # overlay
 /usr/share/backgrounds/caramos/entry.png  # overlay
 /usr/share/backgrounds/caramos/lock.png  # overlay
@@ -142,7 +142,7 @@
 /usr/share/caramos/ascii-logo-color.ansi  # overlay
 /usr/share/caramos/ascii-logo.txt  # overlay
 /usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/settings-schema.json  # overlay
-/usr/share/glib-2.0/schemas/99_caramos.gschema.override  # overlay
+/usr/share/glib-2.0/schemas/99_caramos.gschema.override  # overlay; migrations 20261120100000, 20261120100700, 20261124140000, 20261125130000, 20261215130000
 /usr/share/icons/Tela-circle/scalable/apps/caramos-logo-symbolic.svg  # overlay
 /usr/share/icons/Tela-circle/scalable/apps/caramos-logo.svg  # overlay
 /usr/share/icons/Tela-circle/scalable/apps/linuxmint-logo-ring-symbolic.svg  # overlay
@@ -315,28 +315,28 @@
 /usr/share/themes/CaramOS-Light/cinnamon/light-assets/switch/switch-off.svg  # overlay
 /usr/share/themes/CaramOS-Light/cinnamon/light-assets/switch/switch-on.svg  # overlay
 /usr/share/themes/CaramOS-Light/cinnamon/thumbnail.png  # overlay
-/usr/share/ubiquity-slideshow/slides/apps.html  # overlay
-/usr/share/ubiquity-slideshow/slides/community.html  # overlay
-/usr/share/ubiquity-slideshow/slides/icons-app/Facebook_Logo_(2019).png  # overlay
-/usr/share/ubiquity-slideshow/slides/icons-app/Icon_of_Zalo.svg.png  # overlay
-/usr/share/ubiquity-slideshow/slides/icons-app/animation-0036.png  # overlay
-/usr/share/ubiquity-slideshow/slides/icons-app/caramos-logo.png  # overlay
-/usr/share/ubiquity-slideshow/slides/icons-app/fcitx-lotus-README.svg  # overlay
-/usr/share/ubiquity-slideshow/slides/icons-app/github.png  # overlay
-/usr/share/ubiquity-slideshow/slides/icons-app/google-chrome-web-browser-logo-computer-icons-chrome.jpg  # overlay
-/usr/share/ubiquity-slideshow/slides/icons-app/onlyoffice.png  # overlay
-/usr/share/ubiquity-slideshow/slides/icons-app/splash.png  # overlay
-/usr/share/ubiquity-slideshow/slides/icons-app/wps.png  # overlay
-/usr/share/ubiquity-slideshow/slides/index.html  # overlay
-/usr/share/ubiquity-slideshow/slides/link/slideshow.css  # overlay
-/usr/share/ubiquity-slideshow/slides/screenshots/bg.png  # overlay
-/usr/share/ubiquity-slideshow/slides/screenshots/caramos-logo.png  # overlay
-/usr/share/ubiquity-slideshow/slides/screenshots/splash.png  # overlay
-/usr/share/ubiquity-slideshow/slides/updates.html  # overlay
-/usr/share/ubiquity-slideshow/slides/vietnamese.html  # overlay
-/usr/share/ubiquity-slideshow/slides/welcome.html  # overlay
-/usr/share/ubiquity-slideshow/slides/windows_apps.html  # overlay
-/usr/share/ubiquity-slideshow/slideshow.conf  # overlay
+/usr/share/ubiquity-slideshow/slides/apps.html  # overlay; migration v1_0_6
+/usr/share/ubiquity-slideshow/slides/community.html  # overlay; migration v1_0_6
+/usr/share/ubiquity-slideshow/slides/icons-app/Facebook_Logo_(2019).png  # overlay; migration v1_0_6
+/usr/share/ubiquity-slideshow/slides/icons-app/Icon_of_Zalo.svg.png  # overlay; migration v1_0_6
+/usr/share/ubiquity-slideshow/slides/icons-app/animation-0036.png  # overlay; migration v1_0_6
+/usr/share/ubiquity-slideshow/slides/icons-app/caramos-logo.png  # overlay; migration v1_0_6
+/usr/share/ubiquity-slideshow/slides/icons-app/fcitx-lotus-README.svg  # overlay; migration v1_0_6
+/usr/share/ubiquity-slideshow/slides/icons-app/github.png  # overlay; migration v1_0_6
+/usr/share/ubiquity-slideshow/slides/icons-app/google-chrome-web-browser-logo-computer-icons-chrome.jpg  # overlay; migration v1_0_6
+/usr/share/ubiquity-slideshow/slides/icons-app/onlyoffice.png  # overlay; migration v1_0_6
+/usr/share/ubiquity-slideshow/slides/icons-app/splash.png  # overlay; migration v1_0_6
+/usr/share/ubiquity-slideshow/slides/icons-app/wps.png  # overlay; migration v1_0_6
+/usr/share/ubiquity-slideshow/slides/index.html  # overlay; migration v1_0_6
+/usr/share/ubiquity-slideshow/slides/link/slideshow.css  # overlay; migration v1_0_6
+/usr/share/ubiquity-slideshow/slides/screenshots/bg.png  # overlay; migration v1_0_6
+/usr/share/ubiquity-slideshow/slides/screenshots/caramos-logo.png  # overlay; migration v1_0_6
+/usr/share/ubiquity-slideshow/slides/screenshots/splash.png  # overlay; migration v1_0_6
+/usr/share/ubiquity-slideshow/slides/updates.html  # overlay; migration v1_0_6
+/usr/share/ubiquity-slideshow/slides/vietnamese.html  # overlay; migration v1_0_6
+/usr/share/ubiquity-slideshow/slides/welcome.html  # overlay; migration v1_0_6
+/usr/share/ubiquity-slideshow/slides/windows_apps.html  # overlay; migration v1_0_6
+/usr/share/ubiquity-slideshow/slideshow.conf  # overlay; migration v1_0_6
 /etc/X11/Xsession.d/61caramos-xfce  # overlay (Xfce)
 /etc/dconf/db/local.d/03-caramos-xfce-nm-applet  # overlay (Xfce)
 /etc/xdg/caramos-xfce  # overlay (Xfce): directory
@@ -352,7 +352,7 @@
 /etc/xdg/caramos-xfce/xfce4/xfconf  # overlay (Xfce): directory
 /etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml  # overlay (Xfce): directory
 /etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml  # overlay (Xfce); migration 20261124140000
-/etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-keyboard-shortcuts.xml  # overlay (Xfce); migrations 20261120100000, 20261124100100, 20261124100200, 20261205100200
+/etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-keyboard-shortcuts.xml  # overlay (Xfce); migrations 20261120100000, 20261120100700, 20261124100100, 20261124100200, 20261205100200
 /etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml  # overlay (Xfce); migrations 20261120100400, 20261124100000
 /etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-power-manager.xml  # overlay (Xfce); migration 20261125130000
 /etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml  # overlay (Xfce); migrations 20261119100200, 20261213200000
@@ -448,7 +448,7 @@
 /usr/share/cinnamon-background-properties/linuxmint-wallpapers.xml  # migration 20260804223346
 /usr/share/gnome-background-properties/linuxmint-wallpapers.xml  # migration 20260804223346
 /usr/share/cinnamon/cinnamon-settings/modules/cs_backgrounds.py  # migration 20260804223346 (cinnamon_patches)
-/etc/skel/Desktop  # migrations 20260805111120 (stock launchers removed), 20261009120000, 20261210180000
+/etc/skel/Desktop  # migrations 20260805111120 (stock launchers removed), 20261009120000, 20261210180000, 20261218100000, v1_0_8
 /usr/local/bin/Zalo.AppImage  # migration 20261005110000 (obsolete: App Center installs Zalo)
 /usr/share/applications/zalo.desktop  # migration 20261005110000 (obsolete)
 /boot/grub/themes/caramos  # migration 20261005190000
@@ -468,6 +468,7 @@
 /etc/xdg/caramos-xfce/autostart/mintreport.desktop  # migration 20261119100200
 /etc/xdg/caramos-xfce/autostart/print-applet.desktop  # migration 20261119100200
 /etc/xdg/caramos-xfce/autostart/xiccd.desktop  # migration 20261119100200
+/etc/xdg/caramos-xfce/autostart/org.gnome.Evolution-alarm-notify.desktop  # migration 20261119100200 (1.5.4 Xfce ISO)
 /etc/xdg/caramos-xfce/autostart/mintupdate.desktop  # migration 20261213170000
 /usr/local/libexec/caramos-blueman-applet  # migrations 20261119100200, 20261215210000, 20261215220000
 /usr/share/gvfs/remote-volume-monitors/goa.monitor  # migration 20261119100200: dpkg-divert

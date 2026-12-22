@@ -347,9 +347,10 @@ Source: `reviews/2026-12-21-duyet-vong-5.md` and the owner's answers of 21/12 (d
 - `caramos-branding` ships a lightdm-gtk-greeter drop-in, `99_zz-caramos.conf`, which sorts after `99_linuxmint.conf`
   (`99_caramos.conf` would sort before it).
 - `caramos-branding` also ships `/etc/default/grub.d/60_caramos.cfg`, which sorts after `50_linuxmint.cfg`.
-- `caramos-settings-common` ships a `zram-generator.conf.d/` drop-in with migration v1_0_3's values and depends on
-  systemd-zram-generator. The postinst of each puts the original back when the file's checksum is a known CaramOS
-  version (adoption tables of design 4.5); a user's edit stays and is logged.
+- `caramos-settings-common` ships a `zram-generator.conf.d/` drop-in with migration v1_0_3's values and recommends
+  systemd-zram-generator (a `Depends` would bring it back to a person who removed it to have no zram). The postinst of
+  each puts the original back when the file's checksum is a known CaramOS version (adoption tables of design 4.5); a
+  user's edit stays and is logged.
 - `/etc/skel/.bashrc` and `.profile`: hook 0100's `sed` of `mint` changes nothing on noble's bash 5.2.21-2ubuntu4
   (checked 21/12 on a noble system: no word `mint`, md5 equal to dpkg's record), so no drop-in. ID-05 confirms on the
   1.x VMs; a mismatch there means a drop-in after all.

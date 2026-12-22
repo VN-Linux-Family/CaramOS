@@ -290,8 +290,11 @@ Exit 2 with one `error: ...` line when the packages cannot be fetched or are not
 download (a mirror that does not answer, a dropped connection, `IncompleteRead`, a truncated or corrupt gzip stream;
 each download is tried twice), a bad or missing signature, or one by a revoked or expired key (`Release: bad signature
 (signer <key id>: <gpgv status>)`, `Release: no signature`), or a hash that differs. A bug exits 2 too, with its
-traceback. Exit 2 never opens an issue. When Mint changes its repository key, every run exits 2 naming the new key id
-until the new key is committed, by the chain in `keys/README.md`.
+traceback, before anything is downloaded when the checkout's patch folder is missing or empty, has a name or
+series folder without a patch, a patch whose file name is not its target's, or no patch for a file of `FUNCTIONS`: a
+check that looked at nothing never passes. Files are compared as UTF-8 text, so a Mint file that is not UTF-8 is such a
+traceback too, not a line of the report. Exit 2 never opens an issue. When Mint changes its repository key, every
+run exits 2 naming the new key id until the new key is committed, by the chain in `keys/README.md`.
 
 **A patch for a new Cinnamon series.** When Mint's `cinnamon-common` moves to a new major.minor (say 6.8) and a patch
 no longer applies, add `patches/<name>/6.8/<file name>.patch` next to the `6.6` one, made as Task 1 of

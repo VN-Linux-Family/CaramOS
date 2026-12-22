@@ -32,8 +32,9 @@ mintreport <v>; 8 equal caramos-ota's changes" and exits 0. Otherwise it prints 
 It exits 2, with one "error: ..." line, when the packages cannot be fetched or are not the signed ones: a failed or
 broken download (each download is tried twice), a bad or missing signature, or one by a revoked or expired key
 ("Release: bad signature (signer <key id>: <gpgv status>)", "Release: no signature"), or a hash that differs. Any other
-error is a bug, and it exits 2 as well, with its traceback. Exit 2 turns the daily run red without opening an issue;
-exit 1 opens one.
+error is a bug, and it exits 2 as well, with its traceback: among them a patch folder that is missing or empty, a file
+of FUNCTIONS without a patch, and a file of Mint's that is not UTF-8. Exit 2 turns the daily run red without opening
+an issue; exit 1 opens one.
 """
 
 from __future__ import annotations
@@ -114,30 +115,50 @@ def _target(patch: Path) -> str:
     return path
 
 
+def _is_patch(file: Path) -> bool:
+    """A patch to check: not one of the diffs to older forms, <file name>.1x-<id>.patch, which are the package's way
+    back to Mint's file."""
+
+    return file.name.endswith(".patch") and ".1x-" not in file.name and file.is_file()
+
+
 def load_patches(folder: Path) -> list[Patch]:
-    """Every patch of folder (<name>/<series>/<file name>.patch), one Patch per target, by name, then path. The diffs
-    to older forms, <file name>.1x-<id>.patch, are the package's way back to Mint's file, not patches to check."""
+    """Every patch of folder (<name>/<series>/<file name>.patch), one Patch per target, by name, then path. A folder
+    that holds none, a name folder without a series folder and a series folder without a patch are refused: a check
+    that looked at nothing must never pass."""
+
+    names = sorted(entry for entry in folder.iterdir() if entry.is_dir()) if folder.is_dir() else []
+    if not names:
+        raise ValueError(f"{folder}: no patch file")
+    for name_folder in names:
+        series_folders = sorted(entry for entry in name_folder.iterdir() if entry.is_dir())
+        if not series_folders:
+            raise ValueError(f"{name_folder}: no series folder")
+        for series_folder in series_folders:
+            if not any(_is_patch(file) for file in series_folder.iterdir()):
+                raise ValueError(f"{series_folder}: no patch file")
 
     found: dict[tuple[str, str], dict[str, Path]] = {}
     for file in sorted(folder.glob("*/*/*.patch")):
-        if ".1x-" in file.name:
+        if not _is_patch(file):
             continue
         series = file.parent.name
         if not SERIES.match(series):
             raise ValueError(f"{file}: {series} is no series (major.minor)")
-        name = file.parent.parent.name
-        files = found.setdefault((name, _target(file)), {})
+        name, target = file.parent.parent.name, _target(file)
+        if file.name != f"{Path(target).name}.patch":  # machines pick the file by the target's name
+            raise ValueError(f"{file}: the patch of {target} must be named {Path(target).name}.patch")
+        files = found.setdefault((name, target), {})
         if series in files:
             raise ValueError(f"{file}: a second patch for the same target in series {series}")
         files[series] = file
     return [Patch(name, path, files) for (name, path), files in sorted(found.items())]
 
 
-def _series_key(series: str) -> tuple[int, int]:
-    match = SERIES.match(series)
-    if match is None:
-        raise ValueError(f"{series} is no series (major.minor)")
-    return int(match.group(1)), int(match.group(2))
+def _series_key(series: str) -> tuple[int, ...]:
+    """A series as numbers, so that 6.10 sorts above 6.8 (load_patches() lets only major.minor through)."""
+
+    return tuple(int(part) for part in series.split("."))
 
 
 def candidates(files: dict[str, Path], version: str) -> list[Path]:
@@ -337,10 +358,29 @@ def compare(roots: dict[str, Path], versions: dict[str, str], patches: list[Patc
     return Result(lines, files, applied, compared, equal)
 
 
+def _require_functions(patches: list[Patch]) -> None:
+    """Refuse patches that leave a file of FUNCTIONS without a patch: its caramos-ota change would go unchecked."""
+
+    missing = sorted(set(FUNCTIONS) - {patch.path for patch in patches})
+    if missing:
+        raise ValueError(f"no patch file for caramos-ota's change of {', '.join(missing)}")
+
+
+def patches_to_check(folder: Path) -> list[Patch]:
+    """load_patches(folder), refused (ValueError) when a file of FUNCTIONS has no patch in it."""
+
+    patches = load_patches(folder)
+    _require_functions(patches)
+    return patches
+
+
 def check(roots: dict[str, Path], versions: dict[str, str], patches: list[Patch] | None = None) -> list[str]:
     """One line per problem (see the module's text) of the patches, PATCHES by default, on the unpacked packages."""
 
-    return compare(roots, versions, load_patches(PATCHES) if patches is None else patches).lines
+    if patches is None:
+        return compare(roots, versions, patches_to_check(PATCHES)).lines
+    _require_functions(patches)
+    return compare(roots, versions, patches).lines
 
 
 def _fetch(url: str) -> bytes:
@@ -387,7 +427,8 @@ def main(
     args = parser.parse_args(argv)
     mirror = args.mirror.rstrip("/")
 
-    patches = load_patches(PATCHES)  # a broken patch folder is a bug of the checkout: a traceback, exit 2
+    # A broken, missing or empty patch folder is a bug of the checkout: a traceback naming it, exit 2, no download.
+    patches = patches_to_check(PATCHES)
     with tempfile.TemporaryDirectory(prefix="cinnamon-patch-check-") as temp:
         try:
             signer, packages_files = _packages_files(mirror, args.dist, fetch, keyring, verify)

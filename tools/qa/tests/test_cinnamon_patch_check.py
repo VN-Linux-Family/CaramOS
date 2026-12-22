@@ -16,6 +16,7 @@ import tempfile
 import unittest
 import urllib.error
 import zlib
+from collections.abc import Callable
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
@@ -157,6 +158,16 @@ def _copy_patches(folder: Path) -> Path:
     return patches
 
 
+def _xfce_patches(folder: Path) -> Path:
+    """A copy of the patches with one more, on a file of an Xfce plugin: a package that is not Mint's."""
+
+    patches = _copy_patches(folder)
+    target = "usr/share/xfce4/panel/plugins/whiskermenu.desktop"
+    _write(patches, "whiskermenu-in-panel/4.18/whiskermenu.desktop.patch",
+           f"--- a/{target}\n+++ b/{target}\n@@ -1 +1 @@\n-a\n+b\n")
+    return patches
+
+
 class PatchFilesTest(unittest.TestCase):
     """check() on Mint 22.3's own files (packages/caramos-desktop/tests/data/mint-22.3), changed as a new Mint would."""
 
@@ -191,6 +202,60 @@ class PatchFilesTest(unittest.TestCase):
                 _write(folder, path, text)
                 with self.assertRaises(ValueError):
                     cinnamon_patch_check.load_patches(folder)
+
+    def test_a_missing_or_empty_patch_folder_is_refused(self) -> None:
+        # A check that looked at nothing never says that all is well: each case is a bug of the checkout, exit 2.
+        def remove_patches(folder: Path) -> None:
+            for file in folder.glob("*.patch"):
+                file.unlink()
+
+        cases: dict[str, tuple[Callable[[Path], None], str]] = {
+            "patches/ missing": (shutil.rmtree, "patches: no patch file"),
+            "patches/ empty": (
+                lambda patches: [shutil.rmtree(name) for name in patches.iterdir() if name.is_dir()],
+                "patches: no patch file",
+            ),
+            "a name without a series": (
+                lambda patches: shutil.rmtree(patches / "running-dot/6.6"), "running-dot: no series folder"
+            ),
+            "an empty series": (lambda patches: remove_patches(patches / "taskbar-room/6.6"),
+                                "taskbar-room/6.6: no patch file"),
+            "a series with only a diff to an older form": (
+                lambda patches: (patches / "tray-order/6.6/applet.js.patch").unlink(), "tray-order/6.6: no patch file"
+            ),
+        }
+        for case, (spoil, message) in cases.items():
+            with self.subTest(case=case):
+                patches = _copy_patches(Path(self.enterContext(tempfile.TemporaryDirectory())))
+                spoil(patches)
+                with self.assertRaisesRegex(ValueError, re.escape(message)):
+                    cinnamon_patch_check.patches_to_check(patches)
+
+    def test_a_function_without_a_patch_is_refused(self) -> None:
+        # lunar/ gone: the two calendar files would leave the comparison, and the run would stay green.
+        patches = _copy_patches(self.temp)
+        shutil.rmtree(patches / "lunar")
+        self.assertEqual(len(cinnamon_patch_check.load_patches(patches)), 8)
+        message = f"no patch file for caramos-ota's change of {CALENDAR_APPLET}, {CALENDAR}"
+        with self.assertRaisesRegex(ValueError, f"^{re.escape(message)}$"):
+            cinnamon_patch_check.patches_to_check(patches)
+        with self.assertRaisesRegex(ValueError, re.escape(message)):
+            cinnamon_patch_check.check(self.roots, VERSIONS, cinnamon_patch_check.load_patches(patches))
+
+        def fetch(url: str) -> bytes:
+            raise AssertionError(f"nothing is downloaded for a broken checkout: {url}")
+
+        with mock.patch.object(cinnamon_patch_check, "PATCHES", patches), self.assertRaisesRegex(ValueError, CALENDAR):
+            cinnamon_patch_check.main(["--mirror", MIRROR], fetch=fetch)
+
+    def test_file_name_and_target_agree(self) -> None:
+        patches = _copy_patches(self.temp)
+        patch = patches / "hidden-password/6.6/inputMethod.js.patch"
+        patch.write_text(patch.read_text(encoding="utf-8").replace("misc/inputMethod.js", "misc/other.js"),
+                         encoding="utf-8")
+        message = "inputMethod.js.patch: the patch of usr/share/cinnamon/js/misc/other.js"
+        with self.assertRaisesRegex(ValueError, re.escape(message)):
+            cinnamon_patch_check.load_patches(patches)
 
     def test_all_apply_to_mints_files(self) -> None:
         self.assertEqual(len(PATCHED), 10)
@@ -277,22 +342,20 @@ class PatchFilesTest(unittest.TestCase):
                     _write(target, below, text)
                 else:
                     target.write_text(text, encoding="utf-8")
-                shutil.rmtree(root / link) if (root / link).is_dir() else (root / link).unlink()
+                if (root / link).is_dir():
+                    shutil.rmtree(root / link)
+                else:
+                    (root / link).unlink()
                 (root / link).symlink_to(target)
                 self.assertEqual((root / SYSTRAY).read_text(encoding="utf-8"), text)  # the link does lead there
                 self.assertIn(f"tray-order: {SYSTRAY}", self.check())
 
     def test_xfce_patches_are_named_not_checked(self) -> None:
-        patches = _copy_patches(self.temp)
-        target = "usr/share/xfce4/panel/plugins/whiskermenu.desktop"
-        _write(patches, "whiskermenu-in-panel/4.18/whiskermenu.desktop.patch",
-               f"--- a/{target}\n+++ b/{target}\n@@ -1 +1 @@\n-a\n+b\n")
-        loaded = cinnamon_patch_check.load_patches(patches)
+        loaded = cinnamon_patch_check.load_patches(_xfce_patches(self.temp))
         self.assertEqual(cinnamon_patch_check.not_checked(loaded), ["not checked here: whiskermenu-in-panel"])
         self.assertEqual(cinnamon_patch_check.check(self.roots, VERSIONS, loaded), [])
         today = cinnamon_patch_check.load_patches(cinnamon_patch_check.PATCHES)
         self.assertEqual(cinnamon_patch_check.not_checked(today), [])
-
 
 
 class SeriesTest(unittest.TestCase):
@@ -473,11 +536,7 @@ class WholeRunTest(unittest.TestCase):
                 self.assertRegex(lines[-1], r"^0 of 10 patched files do not apply to .*; 7 of 8 equal caramos-ota's")
 
     def test_xfce_patch_is_named(self) -> None:
-        patches = _copy_patches(self.temp)
-        target = "usr/share/xfce4/panel/plugins/whiskermenu.desktop"
-        _write(patches, "whiskermenu-in-panel/4.18/whiskermenu.desktop.patch",
-               f"--- a/{target}\n+++ b/{target}\n@@ -1 +1 @@\n-a\n+b\n")
-        status, lines = self.run_main(patches)
+        status, lines = self.run_main(_xfce_patches(self.temp))
         self.assertEqual(status, 0, lines)
         self.assertEqual(lines[1], "not checked here: whiskermenu-in-panel")
 
@@ -782,11 +841,18 @@ runpy.run_path(script, run_name="__main__")
 class CrashTest(unittest.TestCase):
     """Run as the daily workflow runs it, anything unexpected exits 2 (a red run, no issue), never 1 (an issue)."""
 
-    def run_copy(self, mint_archive_text: str, modules: Path) -> subprocess.CompletedProcess[str]:
-        """Run a copy of cinnamon_patch_check.py next to mint_archive_text, with caramos_ota_update from modules."""
+    def run_copy(
+        self, mint_archive_text: str, modules: Path, patches: bool = True
+    ) -> subprocess.CompletedProcess[str]:
+        """Run a copy of cinnamon_patch_check.py next to mint_archive_text, with caramos_ota_update from modules, in a
+        checkout of its own that has a copy of the patches, or none."""
 
-        temp = Path(tempfile.mkdtemp(prefix="cinnamon-patch-check-crash-"))
-        self.addCleanup(shutil.rmtree, temp, True)
+        checkout = Path(tempfile.mkdtemp(prefix="cinnamon-patch-check-crash-"))
+        self.addCleanup(shutil.rmtree, checkout, True)
+        temp = checkout / "tools/qa"
+        temp.mkdir(parents=True)
+        if patches:
+            shutil.copytree(cinnamon_patch_check.PATCHES, checkout / "packages/caramos-desktop/patches")
         (temp / "cinnamon_patch_check.py").write_bytes(Path(cinnamon_patch_check.__file__).read_bytes())
         (temp / "mint_archive.py").write_text(mint_archive_text, encoding="utf-8")
         script = str(temp / "cinnamon_patch_check.py")
@@ -807,6 +873,15 @@ class CrashTest(unittest.TestCase):
         result = self.run_copy(crashing, Path(cinnamon_patches.__file__).resolve().parents[1])
         self.assertEqual(result.returncode, 2, result.stderr)
         self.assertIn("RuntimeError: a bug in fetch", result.stderr)
+
+    def test_a_missing_patch_folder_exits_2(self) -> None:
+        # Before anything is downloaded: fetch would fail the run differently.
+        real = Path(cinnamon_patch_check.mint_archive.__file__).read_text(encoding="utf-8")
+        crashing = real + "\n\ndef fetch(url, user_agent):\n    raise RuntimeError('a bug in fetch')\n"
+        result = self.run_copy(crashing, Path(cinnamon_patches.__file__).resolve().parents[1], patches=False)
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertRegex(result.stderr, r"ValueError: \S*/packages/caramos-desktop/patches: no patch file\n$")
+        self.assertNotIn("a bug in fetch", result.stderr)
 
     def test_crash_at_import_exits_2(self) -> None:
         # A caramos_ota_update whose cinnamon_patches fails to import, as a refactor in 2d could make it.

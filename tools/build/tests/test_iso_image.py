@@ -325,6 +325,49 @@ class CheckRootTests(Tmp):
         write(root, "usr/lib/ubiquity/ubiquity/misc.py", GET_RELEASE.format(v="1.6.0"))
         self.assertEqual(len(only(check(root), "names")), 1)
 
+    # ---- fix round 1 -------------------------------------------------------------------------------------
+
+    def test_traces_of_the_local_repository_are_seen_by_name_target_and_content(self) -> None:
+        import local_repo
+        for rel, content, link in (
+            ("etc/apt/preferences.d/zz-caramos-local.pref", local_repo.pin_text() if hasattr(local_repo, "pin_text") else "Pin: release o=CaramOS-local\n", None),
+            ("var/lib/apt/lists/_tmp_caramos-local_._Packages", "", "/tmp/caramos-local/Packages"),
+            ("var/lib/apt/lists/_tmp_caramos-local_._Release", "Origin: CaramOS-local\n", None),
+            ("etc/apt/sources.list.d/other.list", "deb file:///tmp/CARAMOS-LOCAL ./\n", None),
+            ("etc/apt/odd.conf", "# o=CaramOS-local\n", None),
+        ):
+            with self.subTest(rel):
+                root = good_root(self.dir / rel.replace("/", "_"))
+                path = root / rel
+                path.parent.mkdir(parents=True, exist_ok=True)
+                if link:
+                    os.symlink(link, path)
+                else:
+                    path.write_text(content)
+                self.assertEqual(len(only(check(root), "paths")), 1, only(check(root), "paths"))
+
+    def test_an_empty_or_dangling_generated_file_fails(self) -> None:
+        root = good_root(self.dir)
+        write(root, "etc/dconf/db/local", "")
+        self.assertEqual(len(only(check(root), "paths")), 1)
+        (root / "etc/dconf/db/local").unlink()
+        os.symlink("/nowhere", root / "etc/dconf/db/local")
+        self.assertEqual(len(only(check(root), "paths")), 1)
+
+    @unittest.skipIf(os.geteuid() == 0, "root reads every file")
+    def test_a_file_that_cannot_be_read_is_exit_2(self) -> None:
+        root = good_root(self.dir)
+        hidden = write(root, "etc/apt/hidden.list", "deb caramos-local\n", 0)
+        self.addCleanup(hidden.chmod, 0o600)
+        with self.assertRaises(iso_image.IsoError):
+            check(root)
+        hidden.chmod(0o600)
+        extended = root / "var/lib/apt/extended_states"
+        extended.chmod(0)
+        self.addCleanup(extended.chmod, 0o600)
+        with self.assertRaises(iso_image.IsoError):
+            check(root)
+
 
 def squashfs_header(block: int) -> bytes:
     return b"hsqs" + struct.pack("<II", 0, 0) + struct.pack("<I", block) + b"\0" * 80
@@ -346,9 +389,11 @@ class CheckMediumTests(Tmp):
         # the files of ROOT changed after the size above was taken: take it again
         total = sum(os.lstat(p).st_blocks * 512 for p in [root, *root.rglob("*")])
         write(medium, "casper/filesystem.size", str(total))
+        import hashlib
         write(medium, "md5sum.txt", "".join(
-            f"0  ./casper/{n}\n" for n in ("filesystem.squashfs", "filesystem.manifest", "filesystem.size",
-                                          "filesystem.manifest-remove", "initrd.lz")))
+            f"{hashlib.md5((medium / 'casper' / n).read_bytes()).hexdigest()}  ./casper/{n}\n"
+            for n in ("filesystem.squashfs", "filesystem.manifest", "filesystem.size",
+                      "filesystem.manifest-remove", "initrd.lz")))
         return medium, root
 
     def test_a_good_medium_passes(self) -> None:
@@ -374,11 +419,26 @@ class CheckMediumTests(Tmp):
                          "initrd.lz is not initrd.img-6.8.0-10-generic", "no line for casper/initrd.lz"):
             self.assertIn(fragment, text)
 
+    def test_the_hashes_of_md5sum_are_checked(self) -> None:
+        import hashlib
+        medium, root = self.medium()
+        names = ["casper/filesystem.squashfs", "casper/filesystem.manifest", "casper/filesystem.size",
+                 "casper/filesystem.manifest-remove", "casper/initrd.lz"]
+        lines = "".join(f"{hashlib.md5((medium / n).read_bytes()).hexdigest()}  ./{n}\n" for n in names)
+        (medium / "md5sum.txt").write_text(lines)
+        self.assertEqual(iso_image.check_medium(medium, root, "cinnamon"), [])
+        (medium / "casper/initrd.lz").write_bytes(b"new")
+        (medium / "md5sum.txt").write_text(lines.replace(lines.splitlines()[4].split()[0], "0" * 32))
+        text = "\n".join(iso_image.check_medium(medium, root, "cinnamon"))
+        self.assertIn("md5sum.txt has the wrong hash for casper/initrd.lz", text)
+        (medium / "md5sum.txt").write_text(lines + "00000000000000000000000000000000  ./gone\n")
+        self.assertIn("md5sum.txt names gone", "\n".join(iso_image.check_medium(medium, root, "cinnamon")))
+
     def test_size_within_one_percent(self) -> None:
         medium, root = self.medium()
         total = int((medium / "casper/filesystem.size").read_text())
         (medium / "casper/filesystem.size").write_text(str(total + total // 200))
-        self.assertEqual(iso_image.check_medium(medium, root, "cinnamon"), [])
+        self.assertEqual([ln for ln in iso_image.check_medium(medium, root, "cinnamon") if "filesystem.size is" in ln], [])
 
 
 class ChangesTests(Tmp):
@@ -437,6 +497,21 @@ class ChangesTests(Tmp):
                     self.assertEqual(lt, 0)
         self.assertEqual(iso_image.compare_versions("1.0", "1.0"), 0)
 
+    def test_a_name_with_an_architecture_matches_a_row_without_it(self) -> None:
+        expected = self.expected("both\t-\tlibqt5quick5\tgone\nboth\t+\tnew-lib\tcame\n")
+        old = "libqt5quick5:amd64\t5\nlibc6:amd64\t2\nlibc6:i386\t2\n"
+        new = "new-lib:amd64\t1\nlibc6:amd64\t2\nlibc6:i386\t2\n"
+        self.assertEqual(iso_image.package_changes(old, new, "xfce", expected), [])
+        # with two architectures the full name is the key
+        two = self.expected("both\t-\tlibc6\tgone\n")
+        self.assertEqual(len(iso_image.package_changes(old, "new-lib:amd64\t1\n", "xfce", two)), 5)
+
+    def test_rules_have_no_architecture(self) -> None:
+        lines = iso_image.package_changes("libcurl4t64:amd64\t1\nwget\t1\n", "libcurl4t64:amd64\t2\nwget\t2\n", "xfce",
+                                          self.expected(""))
+        self.assertEqual([r.split("  # ")[0] for r in iso_image.rules_of(lines)],
+                         ["packages:libcurl4t64", "packages:wget"])
+
     def test_command_rules_and_exit_codes(self) -> None:
         old = write(self.dir, "old", "curl\t1\n")
         new = write(self.dir, "new", "curl\t2\n")
@@ -486,7 +561,7 @@ class CommittedExpectationTests(unittest.TestCase):
         for edition, area, kind, path, _ in files:
             self.assertIn(edition, ("both", "cinnamon", "xfce"))
             self.assertIn(area, ("medium", "image"))
-            self.assertIn(kind, ("+", "-", "type", "mode", "owner", "link", "content"))
+            self.assertIn(kind, iso_image.ROW_KINDS)
             for each in (("cinnamon", "xfce") if edition == "both" else (edition,)):
                 key = (each, area, kind, path)
                 self.assertNotIn(key, seen, f"{key} is in expected-files.tsv twice")
@@ -494,6 +569,10 @@ class CommittedExpectationTests(unittest.TestCase):
 
 
 # ------------------------------------------------------------------------------------------ whole ISOs
+
+
+NONE = "explained by dpkg: 0 paths (+ 0, - 0, content 0)"
+ONE = "explained by dpkg: 1 paths (+ 0, - 0, content 1)"
 
 
 class IsoTests(Tmp):
@@ -518,7 +597,7 @@ class IsoTests(Tmp):
         return root
 
     def iso(self, name: str, root: Path, label: str = "CaramOS Test", medium: dict[str, str] | None = None,
-            uid: int = 0) -> Path:
+            uid: int = 0, args: list[str] | None = None, links: dict[str, str] | None = None) -> Path:
         stage = self.dir / f"stage-{name}"
         (stage / "casper").mkdir(parents=True)
         subprocess.run(["mksquashfs", str(root), str(stage / "casper/filesystem.squashfs"), "-noappend", "-quiet",
@@ -528,9 +607,11 @@ class IsoTests(Tmp):
         write(stage, "boot/grub/grub.cfg", "set timeout=5\n")
         for rel, content in (medium or {}).items():
             write(stage, rel, content)
+        for rel, target in (links or {}).items():
+            os.symlink(target, stage / rel)
         out = self.dir / f"{name}.iso"
-        subprocess.run(["xorriso", "-as", "mkisofs", "-quiet", "-V", label, "-o", str(out), str(stage)], check=True,
-                       capture_output=True)
+        subprocess.run(["xorriso", "-as", "mkisofs", "-quiet", "-V", label, *(args or []), "-o", str(out), str(stage)],
+                       check=True, capture_output=True)
         return out
 
     def expected(self, text: str = "") -> Path:
@@ -546,7 +627,7 @@ class IsoTests(Tmp):
     def test_files_equal(self) -> None:
         a = self.iso("a", self.tree("a"))
         b = self.iso("b", self.tree("b"))
-        self.assertEqual(self.files(a, b), ["explained by dpkg: 0 paths"])
+        self.assertEqual(self.files(a, b), [NONE])
         self.assertEqual(run_cli("files", str(a), str(b), "--edition", "cinnamon", "--expected", str(self.expected()))[0], 0)
 
     def test_extra_file_is_named(self) -> None:
@@ -555,7 +636,7 @@ class IsoTests(Tmp):
         self.assertTrue(any("image + opt/extra/leak.txt" in line for line in lines), lines)
         self.assertTrue(any("image + opt/extra:" in line for line in lines), "the folder is a new path too")
         rows = "cinnamon\timage\t+\topt/**\tthe test adds it\n"
-        self.assertEqual(self.files(a, b, rows), ["explained by dpkg: 0 paths"])
+        self.assertEqual(self.files(a, b, rows), [NONE])
         self.assertEqual(run_cli("files", str(a), str(b), "--edition", "cinnamon", "--expected", str(self.expected()))[0], 1)
 
     def test_lost_file(self) -> None:
@@ -603,7 +684,7 @@ class IsoTests(Tmp):
                               "fresh": "/usr/share\n/usr/share/new\n/usr/share/new/f\n"})
         new = self.iso("b", new_tree)
         lines = self.files(old, new)
-        self.assertEqual(lines, ["explained by dpkg: 5 paths"], lines)  # lib.so content, lib2.so, new, new/f ... see below
+        self.assertEqual(lines, ["explained by dpkg: 5 paths (+ 4, - 0, content 1)"], lines)
         broken = self.tree("c", {"usr/lib/lib.so": "v2"}, [stanza("base", "1"), stanza("lib", "2")],
                            {"base": "/usr/bin/tool\n", "lib": "/usr/lib/lib.so\n"})
         (broken / "usr/lib/lib.so").chmod(0o777)
@@ -621,18 +702,18 @@ class IsoTests(Tmp):
         lists = {"base": "/usr/bin/tool\n", "caramos-ota": "/opt/ota.py\n"}
         old = self.iso("a", self.tree("a", {"opt/ota.py": "1"}, pkgs, lists))
         new = self.iso("b", self.tree("b", {"opt/ota.py": "2"}, pkgs, lists))
-        self.assertEqual(self.files(old, new), ["explained by dpkg: 1 paths"])
+        self.assertEqual(self.files(old, new), [ONE])
 
     def test_a_diverted_path(self) -> None:
         # /usr/bin/tool is diverted by `diverter` to /usr/bin/tool.real: the file `real` lists for /usr/bin/tool lives
         # at the new place; `diverter`'s own file stays at the old one
         diversions = "/usr/bin/tool\n/usr/bin/tool.real\ndiverter\n"
         pkgs = [stanza("base", "1"), stanza("real", "1")]
-        lists = {"base": "/usr/bin/other\n", "real": "/usr/bin/tool\n"}
+        lists = {"base": "/usr/bin/tool\n", "real": "/usr/bin/tool\n"}
         old = self.iso("a", self.tree("a", {"usr/bin/tool.real": "1"}, pkgs, lists, diversions))
         pkgs_b = [stanza("base", "1"), stanza("real", "2")]
         new = self.iso("b", self.tree("b", {"usr/bin/tool.real": "2"}, pkgs_b, lists, diversions))
-        self.assertEqual(self.files(old, new), ["explained by dpkg: 1 paths"])
+        self.assertEqual(self.files(old, new), [ONE])
         # without the diversion the same difference is nobody's
         old = self.iso("c", self.tree("c", {"usr/bin/tool.real": "1"}, pkgs, lists, ""))
         new = self.iso("d", self.tree("d", {"usr/bin/tool.real": "2"}, pkgs_b, lists, ""))
@@ -643,14 +724,14 @@ class IsoTests(Tmp):
         lists = {"base": "/usr/bin/tool\n", "sh": "/bin/ls\n"}
         old = self.iso("a", self.tree("a", {"usr/bin/ls": "1"}, pkgs, lists))
         new = self.iso("b", self.tree("b", {"usr/bin/ls": "2"}, [stanza("base", "1"), stanza("sh", "2")], lists))
-        self.assertEqual(self.files(old, new), ["explained by dpkg: 1 paths"])
+        self.assertEqual(self.files(old, new), [ONE])
 
     def test_scratch_and_generated_files(self) -> None:
         a = self.iso("a", self.tree("a", {"var/log/x": "1", "usr/lib/p/__pycache__/m.pyc": "1", "etc/ld.so.cache": "1",
                                           "usr/share/icons/t/icon-theme.cache": "1"}))
         b = self.iso("b", self.tree("b", {"var/log/x": "2", "usr/lib/p/__pycache__/m.pyc": "2", "etc/ld.so.cache": "2",
                                           "usr/share/icons/t/icon-theme.cache": "2"}))
-        self.assertEqual(self.files(a, b), ["explained by dpkg: 0 paths"])
+        self.assertEqual(self.files(a, b), [NONE])
         c = self.tree("c", {"etc/ld.so.cache": "2"})
         (c / "etc/ld.so.cache").chmod(0o600)
         lines = self.files(self.iso("a2", self.tree("a2", {"etc/ld.so.cache": "1"})), self.iso("c", c))
@@ -701,6 +782,184 @@ class IsoTests(Tmp):
     def test_not_an_iso_is_exit_2(self) -> None:
         bad = write(self.dir, "bad.iso", "not an iso")
         self.assertEqual(run_cli("files", str(bad), str(bad), "--edition", "xfce", "--expected", str(self.expected()))[0], 2)
+
+    # ---- fix round 1 -------------------------------------------------------------------------------------
+
+    def fails(self, lines: list[str]) -> list[str]:
+        return [ln for ln in lines if ln.startswith("FAIL")]
+
+    def c1_pair(self, package: str, old_v: str, new_v: str, in_new_list: bool = True, new_has_file: bool = False,
+                old_has_file: bool = True, new_extra_package: str | None = None) -> list[str]:
+        base = stanza("base", "1")
+        lists_old = {"base": "/usr/bin/tool\n", package: "/opt\n/opt/x\n/opt/x/f\n"}
+        lists_new = {"base": "/usr/bin/tool\n", package: "/opt\n/opt/x\n/opt/x/f\n" if in_new_list else ""}
+        old = self.iso("a", self.tree("a", {"opt/x/f": "a"} if old_has_file else {"opt/x/g": "g"},
+                                      [base, stanza(package, old_v)], lists_old))
+        files = {"opt/x/f": "b"} if new_has_file else {}
+        new = self.iso("b", self.tree("b", files, [base, stanza(package, new_v)], lists_new))
+        return self.files(old, new)
+
+    def test_a_lost_file_that_the_second_list_still_names_fails(self) -> None:
+        lines = self.c1_pair("pkg", "1", "2", in_new_list=True)
+        self.assertTrue(any("image - opt/x/f" in ln for ln in self.fails(lines)), lines)
+
+    def test_a_lost_file_of_ours_at_the_same_version_fails(self) -> None:
+        lines = self.c1_pair("caramos-ota", "1", "1", in_new_list=True)
+        self.assertTrue(any("image - opt/x/f" in ln for ln in self.fails(lines)), lines)
+
+    def test_a_file_of_ours_that_no_package_brings_any_more_fails(self) -> None:
+        lines = self.c1_pair("caramos-ota", "1", "2", in_new_list=False)
+        self.assertTrue(any("image - opt/x/f" in ln for ln in self.fails(lines)), lines)
+
+    def test_a_lost_file_of_another_package_is_explained_when_no_list_names_it(self) -> None:
+        lines = self.c1_pair("pkg", "1", "2", in_new_list=False)
+        self.assertEqual(self.fails(lines), [], lines)
+        self.assertIn("- 3", lines[-1])
+
+    def test_a_file_that_the_first_list_names_and_the_first_image_lacked_fails(self) -> None:
+        lines = self.c1_pair("pkg", "1", "2", in_new_list=True, new_has_file=True, old_has_file=False)
+        self.assertTrue(any("image + opt/x/f" in ln for ln in self.fails(lines)), lines)
+
+    def test_a_listed_file_that_the_image_lacks_fails_and_takes_a_row(self) -> None:
+        a = self.iso("a", self.tree("a"))
+        b = self.iso("b", self.tree("b", {}, [stanza("base", "1"), stanza("newpkg", "1")],
+                                    {"base": "/usr/bin/tool\n/etc/plain.conf\n", "newpkg": "/usr/share/np/f\n"}))
+        lines = self.files(a, b)
+        self.assertTrue(any("image missing usr/share/np/f: listed by newpkg" in ln for ln in lines), lines)
+        rows = "cinnamon\timage\tmissing\tusr/share/np/f\tMint's own image lacks it\n"
+        self.assertFalse([ln for ln in self.files(a, b, rows) if "usr/share/np/f" in ln])
+        # a diverted file is at its new place, and a left-out folder is no fault
+        div = self.iso("c", self.tree("c", {"usr/bin/t.real": "x"}, [stanza("base", "1"), stanza("real", "1")],
+                                      {"base": "/usr/bin/tool\n", "real": "/usr/bin/t\n/var/log/x\n"},
+                                      "/usr/bin/t\n/usr/bin/t.real\ndiverter\n"))
+        self.assertEqual([ln for ln in self.files(a, div) if "missing" in ln], [])
+
+    def test_the_folders_that_are_left_out_are_compared_themselves(self) -> None:
+        a = self.iso("a", self.tree("a", {"tmp/keep": "x", "var/log/x": "1"}))
+        old_tmp = self.tree("b", {})
+        (old_tmp / "tmp").mkdir()
+        (old_tmp / "tmp").chmod(0o755)
+        write(old_tmp, "var/log/x", "")
+        shutil.rmtree(old_tmp / "var/log")
+        b = self.iso("b", old_tmp)
+        text = "\n".join(self.files(a, b))
+        self.assertIn("image - var/log", text)
+        self.assertNotIn("tmp/keep", text)
+        c = self.tree("c", {"tmp/keep": "x"})
+        (c / "tmp").chmod(0o1777)
+        self.assertTrue(any("image mode tmp: 775 then 1777" in ln for ln in self.files(a, self.iso("c", c))))
+
+    def test_a_package_without_a_state_does_not_explain(self) -> None:
+        old = self.iso("a", self.tree("a", {"usr/lib/lib.so": "1"}, [stanza("base", "1"), stanza("lib", "1")],
+                                      {"base": "/usr/bin/tool\n", "lib": "/usr/lib/lib.so\n"}))
+        stuck = self.tree("b", {"usr/lib/lib.so": "2"},
+                          [stanza("base", "1"), stanza("lib", "2", status="install ok triggers-awaited")],
+                          {"base": "/usr/bin/tool\n", "lib": "/usr/lib/lib.so\n"})
+        lines = self.files(old, self.iso("b", stuck))
+        self.assertTrue(any("image content usr/lib/lib.so" in ln for ln in lines), lines)
+
+    def test_an_image_without_dpkg_state_is_exit_2(self) -> None:
+        a = self.iso("a", self.tree("a"))
+        root = self.tree("b")
+        (root / "var/lib/dpkg/status").unlink()
+        b = self.iso("b", root)
+        self.assertEqual(run_cli("files", str(a), str(b), "--edition", "xfce", "--expected", str(self.expected()))[0], 2)
+
+    def test_a_hard_link_whose_first_name_is_left_out(self) -> None:
+        def make(name: str, text: str) -> Path:
+            root = self.tree(name, {"run/one": text})
+            os.link(root / "run/one", root / "usr/bin/linked")
+            return self.iso(name, root)
+        lines = self.files(make("a", "one"), make("b", "two"))
+        self.assertTrue(any("image content usr/bin/linked" in ln for ln in lines), lines)
+
+    def test_stderr_of_unsquashfs_cannot_block_it(self) -> None:
+        import signal
+        bin_dir = self.dir / "bin"
+        bin_dir.mkdir()
+        stream = write(self.dir, "stream", "/ D 0 755 0 0\n#\n# START OF DATA - DO NOT MODIFY\n#\n")
+        fake = write(bin_dir, "unsquashfs", f"#!/bin/sh\nhead -c 400000 /dev/zero >&2\ncat {stream}\n", 0o755)
+        self.assertTrue(fake.exists())
+        old = os.environ["PATH"]
+        os.environ["PATH"] = f"{bin_dir}:{old}"
+        signal.signal(signal.SIGALRM, lambda *_: (_ for _ in ()).throw(AssertionError("read_image hangs")))
+        signal.alarm(20)
+        try:
+            with self.assertRaises(iso_image.IsoError) as stop:  # it ends, and says that the image has no dpkg
+                iso_image.read_image(self.dir / "none.iso", 0)
+        finally:
+            signal.alarm(0)
+            os.environ["PATH"] = old
+        self.assertIn("no readable dpkg", str(stop.exception))
+
+    def test_device_numbers_are_compared(self) -> None:
+        def records(minor: str) -> dict:
+            text = f"null C 0 666 0 0 1 {minor}\\n#\\n# START OF DATA - DO NOT MODIFY\\n#\\n"
+            return iso_image.parse_stream(io.BytesIO(text.encode().decode("unicode_escape").encode())).records
+        lines = iso_image._compare_records(records("3"), records("8"))
+        self.assertEqual([(d[1], d[2]) for d in lines], [("content", "null")])
+
+    def test_links_and_folders_of_the_medium(self) -> None:
+        a = self.iso("a", self.tree("a"), links={"dists-stable": "buster"}, medium={"pool/main/f": "x"})
+        b = self.iso("b", self.tree("b"), medium={"pool/main/f": "x"})
+        text = "\n".join(self.files(a, b))
+        self.assertIn("medium - dists-stable", text)
+        c = self.iso("c", self.tree("c"), links={"dists-stable": "bookworm"}, medium={"pool/main/f": "x"})
+        self.assertIn("medium content dists-stable", "\n".join(self.files(a, c)))
+        d = self.iso("d", self.tree("d"), medium={"pool/main/f": "x", "empty/placeholder": "x"})
+        e = self.tree("e")
+        stage_dir = self.iso("e", e, medium={"pool/main/f": "x"})
+        self.assertIn("medium + empty", "\n".join(self.files(stage_dir, d)))
+
+    def test_an_apostrophe_in_a_name_of_the_medium(self) -> None:
+        a = self.iso("a", self.tree("a"), medium={"it's here": "1"})
+        b = self.iso("b", self.tree("b"), medium={"it's here": "2"})
+        self.assertIn("medium content it's here", "\n".join(self.files(a, b)))
+
+    def test_the_last_line_counts_the_kinds_and_the_paths_can_be_shown(self) -> None:
+        old = self.iso("a", self.tree("a", {"usr/lib/lib.so": "1"}, [stanza("base", "1"), stanza("lib", "1")],
+                                      {"base": "/usr/bin/tool\n", "lib": "/usr/lib/lib.so\n"}))
+        new = self.iso("b", self.tree("b", {"usr/lib/lib.so": "2"}, [stanza("base", "1"), stanza("lib", "2")],
+                                      {"base": "/usr/bin/tool\n", "lib": "/usr/lib/lib.so\n"}))
+        lines = iso_image.file_changes(old, new, "cinnamon", self.expected(), show_explained=True)
+        self.assertEqual(lines[0], "explained content usr/lib/lib.so lib")
+        self.assertEqual(lines[-1], ONE)
+        code, out = run_cli("files", str(old), str(new), "--edition", "cinnamon", "--expected", str(self.expected()),
+                            "--show-explained")
+        self.assertEqual((code, out.splitlines()[0]), (0, "explained content usr/lib/lib.so lib"))
+
+    def test_an_empty_generated_file_is_a_difference(self) -> None:
+        a = self.iso("a", self.tree("a", {"etc/ld.so.cache": "1"}))
+        b = self.iso("b", self.tree("b", {"etc/ld.so.cache": ""}))
+        self.assertTrue(any("image content etc/ld.so.cache" in ln for ln in self.files(a, b)))
+
+    # ---- the parts of a USB stick -------------------------------------------------------------------------
+
+    def stick(self, name: str, mbr: bytes | None = b"\x11" * 446, efi: bytes | None = b"\x22" * 4096) -> Path:
+        args = []
+        if mbr is not None:
+            write(self.dir, f"{name}.mbr", mbr)
+            args += ["-G", str(self.dir / f"{name}.mbr"), "-partition_offset", "16"]
+        if efi is not None:
+            write(self.dir, f"{name}.efi", efi)
+            args += ["-append_partition", "2", "0xef", str(self.dir / f"{name}.efi")]
+        return self.iso(name, self.tree(name), args=args)
+
+    def test_the_system_area_and_the_efi_partition_are_compared(self) -> None:
+        full = self.stick("full")
+        same = self.stick("same")
+        self.assertEqual(self.files(full, same), [NONE])
+        for name, kwargs, fragment in (("nombr", {"mbr": None, "efi": None}, "medium - system-area"),
+                                       ("noefi", {"efi": None}, "medium - efi-partition"),
+                                       ("zero", {"mbr": b"\0" * 446, "efi": b"\0" * 4096}, "medium content efi-partition"),
+                                       ("zmbr", {"mbr": b"\0" * 446}, "medium content system-area")):
+            with self.subTest(name):
+                text = "\n".join(self.files(full, self.stick(name, **kwargs)))
+                self.assertIn(fragment, text)
+        self.assertTrue(any("system-area" in ln for ln in self.files(full, self.stick("nombr2", None, None))))
+        self.assertTrue(any("efi-partition" in ln for ln in self.files(full, self.stick("efi2", efi=b"\x33" * 4096))))
+        rows = "cinnamon\tmedium\t-\tsystem-area\tthe test\ncinnamon\tmedium\t-\tefi-partition\tthe test\n"
+        self.assertEqual(self.files(full, self.stick("nombr3", None, None), rows), [NONE])
 
 
 class Misc(unittest.TestCase):

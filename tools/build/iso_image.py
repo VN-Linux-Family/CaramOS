@@ -29,8 +29,9 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
-from typing import BinaryIO, Iterable
+from typing import BinaryIO, Iterable, Iterator
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
@@ -73,6 +74,7 @@ MEDIUM_LEFT_OUT = (
     "isolinux/isolinux.bin",
     "isolinux/boot.cat",
 )
+ROW_KINDS = ("+", "-", "type", "mode", "owner", "link", "content", "missing")
 DPKG_INFO = "var/lib/dpkg/info/"
 DPKG_STATUS = "var/lib/dpkg/status"
 DPKG_DIVERSIONS = "var/lib/dpkg/diversions"
@@ -163,8 +165,8 @@ def _read_text(root: Path, rel: str) -> str | None:
     path = _resolve(root, rel)
     try:
         return path.read_text(encoding="utf-8", errors="replace") if path.is_file() else None
-    except OSError:
-        return None
+    except OSError as error:  # a file that is there and cannot be read must not count as good
+        raise IsoError(f"cannot read {path}: {error.strerror}") from error
 
 
 def _lexists(root: Path, rel: str) -> bool:
@@ -172,16 +174,27 @@ def _lexists(root: Path, rel: str) -> bool:
 
 
 def _file_contains(path: Path, needle: bytes) -> bool:
+    """Whether the file names `needle` in any case (needle in lower case)."""
     try:
         with open(path, "rb") as handle:
             tail = b""
             while chunk := handle.read(1 << 20):
+                chunk = chunk.lower()
                 if needle in tail + chunk:
                     return True
                 tail = chunk[-len(needle):]
-    except OSError:
-        pass
+    except OSError as error:
+        raise IsoError(f"cannot read {path}: {error.strerror}") from error
     return False
+
+
+def _walk(folder: Path) -> Iterator[tuple[str, list[str], list[str]]]:
+    def stop(error: OSError) -> None:
+        if isinstance(error, FileNotFoundError):
+            return
+        raise IsoError(f"cannot read {error.filename}: {error.strerror}")
+
+    return os.walk(folder, onerror=stop)
 
 
 def paragraphs(text: str) -> list[dict[str, str]]:
@@ -403,9 +416,13 @@ def _check_paths(root: Path, edition: str) -> list[str]:
     for rel in there:
         if not _lexists(root, rel):
             fails.append(f"FAIL paths: {rel} is not there")
+    for rel in ("etc/dconf/db/local", "usr/lib/locale/locale-archive"):  # generated: there, and not empty
+        place = _resolve(root, rel)
+        if _lexists(root, rel) and not (place.is_file() and place.stat().st_size > 0):
+            fails.append(f"FAIL paths: {rel} is empty or leads nowhere")
     if edition == "cinnamon":
         applet = _resolve(root, "usr/share/cinnamon/applets/Cinnamenu@json")
-        if not any(f == "settings-schema.json" for _, _, files in os.walk(applet) for f in files):
+        if not any(f == "settings-schema.json" for _, _, files in _walk(applet) for f in files):
             fails.append("FAIL paths: no settings-schema.json under usr/share/cinnamon/applets/Cinnamenu@json")
     if not (_lexists(root, "usr/lib/locale/locale-archive") or _lexists(root, "usr/lib/locale/vi_VN.utf8")):
         fails.append("FAIL paths: neither usr/lib/locale/locale-archive nor usr/lib/locale/vi_VN.utf8 is there")
@@ -415,16 +432,22 @@ def _check_paths(root: Path, edition: str) -> list[str]:
         fails.append(f"FAIL paths: {default} is not there")
     elif _resolve(root, default) != _resolve(root, target) or not _resolve(root, target).is_file():
         fails.append(f"FAIL paths: {default} does not lead to {target}")
-    for rel in ("etc/caramos-customized", "etc/xdg/caramos-xfce", "etc/apt/apt.conf.d/99caramos-build-retries"):
+    for rel in ("etc/caramos-customized", "etc/xdg/caramos-xfce", "etc/apt/apt.conf.d/99caramos-build-retries",
+                "tmp/caramos-local"):
         if _lexists(root, rel):
             fails.append(f"FAIL paths: {rel} is there")
     for folder in ("etc/apt", "var/lib/apt/lists"):
-        for here, _, files in os.walk(_resolve(root, folder)):
-            for name in sorted(files):
+        for here, dirs, files in _walk(_resolve(root, folder)):
+            for name in sorted([*dirs, *files]):
                 path = Path(here) / name
-                if path.is_file() and not path.is_symlink() and _file_contains(path, b"caramos-local"):
-                    fails.append(f"FAIL paths: {path.relative_to(top)} names caramos-local")
-    for here, _, files in os.walk(_resolve(root, "etc")):
+                shown = path.relative_to(top)
+                if path.is_symlink():  # apt makes a link of the list of a file: source
+                    named = "caramos-local" in (name + " " + os.readlink(path)).lower()
+                else:
+                    named = "caramos-local" in name.lower() or (path.is_file() and _file_contains(path, b"caramos-local"))
+                if named:
+                    fails.append(f"FAIL paths: {shown} names caramos-local")
+    for here, _, files in _walk(_resolve(root, "etc")):
         for name in sorted(files):
             if name.endswith((".dpkg-new", ".dpkg-dist", ".caramos-adopt")):
                 fails.append(f"FAIL paths: {(Path(here) / name).relative_to(top)} is left over")
@@ -531,7 +554,21 @@ def check_medium(medium: Path, root: Path, edition: str, kernel_block: int = 131
     except OSError:
         fails.append("FAIL medium: md5sum.txt is not there")
     else:
-        listed = {parts[1].lstrip("*").removeprefix("./") for line in lines if len(parts := line.split(None, 1)) == 2}
+        listed = {}
+        for line in lines:
+            if len(parts := line.split(None, 1)) == 2:
+                listed[parts[1].strip().lstrip("*").removeprefix("./")] = parts[0]
+        for rel, wanted in sorted(listed.items()):
+            path = medium / rel
+            if not path.is_file():
+                fails.append(f"FAIL medium: md5sum.txt names {rel}, which is not there")
+                continue
+            digest = hashlib.md5()
+            with open(path, "rb") as handle:
+                while chunk := handle.read(1 << 20):
+                    digest.update(chunk)
+            if digest.hexdigest() != wanted.lower():
+                fails.append(f"FAIL medium: md5sum.txt has the wrong hash for {rel}")
         for rel in ("filesystem.squashfs", "filesystem.manifest", "filesystem.size", "filesystem.manifest-remove",
                     "initrd.lz"):
             if f"casper/{rel}" not in listed:
@@ -566,12 +603,17 @@ def _package_rows(expected: Path, edition: str) -> list[tuple[str, str]]:
 
 
 def _manifest_versions(text: str) -> dict[str, str]:
-    out = {}
+    """Version by name; the `:<arch>` of a name is left out when only one architecture of it is in the manifest, as
+    qa_golden.py and the rows of expected-packages.tsv name packages."""
+    pairs = []
     for line in text.splitlines():
         if line.strip():
-            name, _, version = line.partition("\t")
-            out[name] = version.strip()
-    return out
+            label, _, version = line.partition("\t")
+            pairs.append((label, version.strip()))
+    count: dict[str, int] = {}
+    for label, _ in pairs:
+        count[label.split(":")[0]] = count.get(label.split(":")[0], 0) + 1
+    return {(label.split(":")[0] if count[label.split(":")[0]] == 1 else label): version for label, version in pairs}
 
 
 def package_changes(old: str, new: str, edition: str, expected: Path) -> list[str]:
@@ -650,9 +692,8 @@ def _read_line(stream: BinaryIO) -> str | None:
 
 
 def _scratch(path: str) -> bool:
-    if "__pycache__" in path.split("/"):
-        return True
-    return any(path == p or path.startswith(p + "/") for p in SCRATCH_PREFIXES)
+    """Below a left-out folder (the folder itself is compared) or in a __pycache__."""
+    return "__pycache__" in path.split("/") or any(path.startswith(p + "/") for p in SCRATCH_PREFIXES)
 
 
 def _dpkg_file(path: str) -> bool:
@@ -663,7 +704,8 @@ class Image:
     """What one squashfs gives: a record for each path, and the files of dpkg."""
 
     def __init__(self) -> None:
-        # path -> (type, mode, uid, gid, size, extra); extra: link target of a link, sha256 (bytes) of a file
+        # path -> (type, mode, uid, gid, size, extra); extra: link target of a link, "major minor" of a device node,
+        # sha256 (bytes) of a file
         self.records: dict[str, tuple] = {}
         self.status = b""
         self.diversions = b""
@@ -673,12 +715,16 @@ class Image:
         stanzas = paragraphs(self.status.decode("utf-8", "replace"))
         return {name: p.get("Version", "") for name, p in _installed_of(stanzas).items()}
 
+    def require_dpkg(self, where: str) -> None:
+        if not self.status.strip() or not self.lists or DPKG_DIVERSIONS not in self.records:
+            raise IsoError(f"{where}: the image has no readable dpkg status, file lists or diversions")
+
 
 def parse_stream(stream: BinaryIO) -> Image:
     """Read what `unsquashfs -pf -` prints: a line for every path, then the data of the files, by place."""
     image = Image()
     files: list[tuple[str, str, str, str, int, int]] = []  # path, mode, uid, gid, size, place
-    hard: list[tuple[str, str]] = []
+    links: dict[str, list[str]] = {}  # the target of hard links -> their names
     while True:
         line = _read_line(stream)
         if line is None:
@@ -688,13 +734,13 @@ def parse_stream(stream: BinaryIO) -> Image:
                 raise IsoError("the line after START OF DATA is not `#`")
             break
         if line == "" or line == "#" or line.startswith("# "):
-            # A path that starts with `#` has its next space escaped, so it is no comment. An empty line is one entry
-            # of Tela-circle that unsquashfs prints as nothing (a symlink, not a file: its data would not fit).
+            # A path that starts with `#` has its next space escaped, so it is no comment. An empty line comes from a
+            # symlink whose target ends in a newline (Tela-circle's CherryStudio.svg): it is the rest of that line.
             continue
         path, rest = _unescape(line)
         kind, _, rest = rest.partition(" ")
         if kind == "L":
-            hard.append((path, _unescape(rest)[0]))
+            links.setdefault(_unescape(rest)[0], []).append(path)
             continue
         fields = rest.split(" ", 4)  # mtime mode uid gid, then what the type adds
         if len(fields) < 4:
@@ -704,17 +750,20 @@ def parse_stream(stream: BinaryIO) -> Image:
             numbers = extra.split(" ")
             files.append((path, fields[1], fields[2], fields[3], int(numbers[0]), int(numbers[1])))
         elif not _scratch(path):
-            image.records[path] = (kind, fields[1], fields[2], fields[3], 0, extra if kind == "S" else "")
+            image.records[path] = (kind, fields[1], fields[2], fields[3], 0, extra if kind in ("S", "B", "C") else "")
     # The data comes in the order of the places; two paths can name the same place.
     groups: dict[tuple[int, int], list[tuple]] = {}
     for entry in files:
         groups.setdefault((entry[5], entry[4]), []).append(entry)
     position = 0
+    held: dict[str, tuple] = {}  # a file below a left-out folder that a hard link outside it names
     for (place, size), group in sorted(groups.items()):
+        names = [e[0] for e in group] + [n for e in group for n in links.get(e[0], [])]
         wanted = [e for e in group if not _scratch(e[0]) or _dpkg_file(e[0])]
+        counts = any(not _scratch(n) for n in names)
         if size and place != position:
             raise IsoError(f"data at {place}, expected {position}")
-        hasher = hashlib.sha256() if wanted else None
+        hasher = hashlib.sha256() if counts or wanted else None
         keep = bytearray() if any(_dpkg_file(e[0]) for e in wanted) else None
         left = size
         while left:
@@ -728,37 +777,45 @@ def parse_stream(stream: BinaryIO) -> Image:
             left -= len(chunk)
         position += size
         digest = hasher.digest() if hasher else b""
-        for path, mode, uid, gid, size_, _ in wanted:
-            image.records[path] = ("R", mode, uid, gid, size_, digest)
+        for path, mode, uid, gid, size_, _ in group:
+            record = ("R", mode, uid, gid, size_, digest)
+            if path in (e[0] for e in wanted):
+                image.records[path] = record
+            elif counts:
+                held[path] = record
             if path == DPKG_STATUS:
                 image.status = bytes(keep)
             elif path == DPKG_DIVERSIONS:
                 image.diversions = bytes(keep)
             elif _dpkg_file(path):
                 image.lists[path[len(DPKG_INFO):-5].split(":")[0]] = bytes(keep)
-    for path, target in hard:
-        if target in image.records and not _scratch(path):
-            image.records[path] = image.records[target]
+    for target, names in links.items():
+        record = image.records.get(target) or held.get(target)
+        for path in names:
+            if record is not None and not _scratch(path):
+                image.records[path] = record
     return image
 
 
 def read_image(iso: Path, offset: int, processors: int = 4) -> Image:
     command = ["unsquashfs", "-no-xattrs", "-processors", str(processors), "-o", str(offset), "-pf", "-", str(iso)]
-    process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    try:
-        image = parse_stream(process.stdout)
-        while process.stdout.read(1 << 20):
-            pass
-    except IsoError:
-        process.kill()
-        raise
-    finally:
-        process.stdout.close()
-        error = process.stderr.read().decode("utf-8", "replace")
-        process.stderr.close()
-        code = process.wait()
+    with tempfile.TemporaryFile() as errors:  # a pipe that nobody reads would stop unsquashfs
+        process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=errors)
+        try:
+            image = parse_stream(process.stdout)
+            while process.stdout.read(1 << 20):
+                pass
+        except IsoError:
+            process.kill()
+            raise
+        finally:
+            process.stdout.close()
+            code = process.wait()
+        errors.seek(0)
+        error = errors.read().decode("utf-8", "replace")
     if code != 0:
         raise IsoError(f"unsquashfs failed on {iso}: {error.strip()[-300:]}")
+    image.require_dpkg(str(iso))
     return image
 
 
@@ -769,8 +826,13 @@ def _run(command: list[str]) -> str:
     return result.stdout
 
 
+def _unquote(text: str) -> str:
+    """A path as xorriso quotes it: '...' with each apostrophe written as '"'"'."""
+    return text.replace("'\"'\"'", "'")
+
+
 class Medium:
-    """The files of an ISO outside the squashfs, its label and its boot lines."""
+    """The files of an ISO outside the squashfs, its label, boot lines and the parts of a USB stick."""
 
     def __init__(self, iso: Path) -> None:
         self.iso = iso
@@ -779,10 +841,17 @@ class Medium:
         for line in listing.splitlines():
             match = re.match(r"File data lba:\s*\d+ ,\s*(\d+) ,\s*\d+ ,\s*(\d+) , '(.*)'$", line)
             if match:
-                path = match.group(3).replace("'\\''", "'").lstrip("/")
-                self.places[path] = (int(match.group(1)), int(match.group(2)))
+                self.places[_unquote(match.group(3)).lstrip("/")] = (int(match.group(1)), int(match.group(2)))
         if "casper/filesystem.squashfs" not in self.places:
             raise IsoError(f"{iso}: there is no casper/filesystem.squashfs")
+        self.links: dict[str, str] = {}
+        for line in _run(["xorriso", "-indev", str(iso), "-find", "/", "-type", "l", "-exec", "lsdl"]).splitlines():
+            match = re.search(r" '(.*)' -> '(.*)'$", line)
+            if match:
+                self.links[_unquote(match.group(1)).lstrip("/")] = _unquote(match.group(2))
+        self.folders = {_unquote(m.group(1)).lstrip("/") for line in
+                        _run(["xorriso", "-indev", str(iso), "-find", "/", "-type", "d"]).splitlines()
+                        if (m := re.fullmatch(r"'(.*)'", line)) and m.group(1) != "/"}
         info = _run(["xorriso", "-indev", str(iso), "-pvd_info"]).splitlines()
         self.label = next((ln.split(":", 1)[1].strip() for ln in info if ln.startswith("Volume Id")), "")
         self.volume_info = [ln for ln in info if re.match(
@@ -795,27 +864,49 @@ class Medium:
                 line = "El Torito catalog : " + line.split()[-1]
             if line.startswith("El Torito"):
                 self.boot.append(line)
+        # What a USB stick starts from lies outside the file tree: the MBR and the appended partitions.
+        self.system_area, self.partitions = [], []
+        for line in _run(["xorriso", "-indev", str(iso), "-report_system_area", "plain"]).splitlines():
+            if line.startswith(("System area options", "System area summary")):
+                self.system_area.append(line)
+            elif match := re.match(r"MBR partition\s*:\s*(\d+)\s+(0x\w+)\s+(0x\w+)\s+(\d+)\s+(\d+)", line):
+                self.system_area.append(f"partition {match[1]} status {match[2]} type {match[3]}")
+                if match[3] == "0xef":
+                    self.partitions.append((int(match[4]), int(match[5])))
 
     def squashfs_offset(self) -> int:
         return self.places["casper/filesystem.squashfs"][0] * 2048
 
+    def _hash(self, handle: BinaryIO, start: int, size: int) -> bytes:
+        hasher = hashlib.sha256()
+        handle.seek(start)
+        left = size
+        while left:
+            chunk = handle.read(min(left, 1 << 20))
+            if not chunk:
+                raise IsoError(f"{self.iso} is cut short")
+            hasher.update(chunk)
+            left -= len(chunk)
+        return hasher.digest()
+
     def digests(self) -> dict[str, tuple[int, bytes]]:
-        """Size and sha256 of every file, less the ones that check-medium or the image's comparison have."""
-        out = {}
+        """Size and sha256 of every file, less the ones that check-medium or the image's comparison have; folders and
+        links (their target), the system area (the first 432 bytes of the MBR) and the EFI partition."""
+        out: dict[str, tuple[int, bytes]] = {}
         with open(self.iso, "rb") as handle:
             for path, (block, size) in sorted(self.places.items()):
-                if path in MEDIUM_LEFT_OUT:
-                    continue
-                hasher = hashlib.sha256()
-                handle.seek(block * 2048)
-                left = size
-                while left:
-                    chunk = handle.read(min(left, 1 << 20))
-                    if not chunk:
-                        raise IsoError(f"{self.iso}: {path} is cut short")
-                    hasher.update(chunk)
-                    left -= len(chunk)
-                out[path] = (size, hasher.digest())
+                if path not in MEDIUM_LEFT_OUT:
+                    out[path] = (size, self._hash(handle, block * 2048, size))
+            for index, (start, blocks) in enumerate(self.partitions):
+                out["efi-partition" if index == 0 else f"efi-partition-{index + 1}"] = (
+                    blocks * 512, self._hash(handle, start * 512, blocks * 512))
+            if self.system_area:
+                out["system-area"] = (432, self._hash(handle, 0, 432) + hashlib.sha256(
+                    "\n".join(self.system_area).encode()).digest())
+        for path, target in self.links.items():
+            out[path] = (len(target), b"link:" + target.encode())
+        for path in self.folders:
+            out.setdefault(path, (0, b"folder"))
         return out
 
 
@@ -845,8 +936,14 @@ def _compare_records(old: dict[str, tuple], new: dict[str, tuple]) -> list[Diffe
                 out.append(("image", "owner", path, f"{a[2]}:{a[3]} then {b[2]}:{b[3]}"))
             if a[0] == "S" and a[5] != b[5]:
                 out.append(("image", "link", path, f"{a[5]} then {b[5]}"))
-            if a[0] == "R" and not _generated(path) and a[4:] != b[4:]:
-                out.append(("image", "content", path, f"size {a[4]} then {b[4]}"))
+            if a[0] in ("B", "C") and a[5] != b[5]:
+                out.append(("image", "content", path, f"device {a[5]} then {b[5]}"))
+            if a[0] == "R":
+                if _generated(path):
+                    if (a[4] == 0) != (b[4] == 0):
+                        out.append(("image", "content", path, f"size {a[4]} then {b[4]}"))
+                elif a[4:] != b[4:]:
+                    out.append(("image", "content", path, f"size {a[4]} then {b[4]}"))
     return out
 
 
@@ -859,63 +956,91 @@ def _normal(path: str) -> str:
     return path
 
 
-def _owners(image: Image, wanted: set[str]) -> dict[str, set[str]]:
-    """For each wanted path the packages whose file lists give it; a diverted file counts at its new place."""
+def _each_listed_path(image: Image) -> Iterator[tuple[str, str]]:
+    """(path, package) for every path that the file list of an installed package names; a diverted file at its
+    new place."""
     diverted: dict[str, tuple[str, str]] = {}
     lines = image.diversions.decode("utf-8", "replace").splitlines()
     for i in range(0, len(lines) - 2, 3):
         diverted[_normal(lines[i])] = (_normal(lines[i + 1]), lines[i + 2])
-    out: dict[str, set[str]] = {}
+    installed_names = image.versions().keys()
     for package, blob in image.lists.items():
+        if package not in installed_names:
+            continue
         for raw in blob.decode("utf-8", "replace").splitlines():
             path = _normal(raw)
             moved = diverted.get(path)
             if moved and moved[1] != package:
                 path = moved[0]
-            if path in wanted:
-                out.setdefault(path, set()).add(package)
+            yield path, package
+
+
+def _owners(image: Image, wanted: set[str]) -> dict[str, set[str]]:
+    """For each wanted path the installed packages whose file lists give it."""
+    out: dict[str, set[str]] = {}
+    for path, package in _each_listed_path(image):
+        if path in wanted:
+            out.setdefault(path, set()).add(package)
     return out
 
 
-def _explain(differences: list[Difference], old: Image, new: Image) -> tuple[list[Difference], int]:
-    """Take the differences away that the package files of dpkg explain. Mode and owner are never explained.
+def _missing(new: Image) -> list[Difference]:
+    """Every path that an installed package of the second image lists and the image lacks (a file of a new package
+    that is missing shows in no difference), unless it is left out."""
+    out = []
+    seen = set()
+    for path, package in _each_listed_path(new):
+        if path in ("", ".") or path in seen or _scratch(path) or path in new.records:
+            continue
+        seen.add(path)
+        parts = path.split("/")
+        if any(new.records.get("/".join(parts[:i]), ("",))[0] == "S" for i in range(1, len(parts))):
+            continue  # below a link: the file is where the link leads
+        if not any(path == p for p in SCRATCH_PREFIXES):
+            out.append(("image", "missing", path, f"listed by {package}"))
+    return sorted(out, key=lambda d: d[2])
 
-    A path is new or lost with a package that only one of the images has, or whose version differs between them (or
-    caramos-ota, caramos-app-center, which move on between two builds); its content differs with the same package
-    in both."""
+
+def _explain(differences: list[Difference], old: Image, new: Image) -> tuple[list[Difference], list[tuple[str, str, str]]]:
+    """Take away the presence and content differences that the file lists of dpkg explain, and say which. Mode, owner,
+    type and link are never explained.
+
+    - a new path: its package only in the second image, or in both with another version (or caramos-ota,
+      caramos-app-center, which move on between two builds), and no list of the first image names the path;
+    - a lost path: the same for the first image's lists, and no list of the second image names it, and no package of
+      ours that the second image still has;
+    - other content of a path: such a package in the lists of both."""
     wanted = {path for area, kind, path, _ in differences if area == "image" and kind in ("+", "-", "content")}
-    if not wanted:
-        return differences, 0
     old_versions, new_versions = old.versions(), new.versions()
     old_owners, new_owners = _owners(old, wanted), _owners(new, wanted)
 
     def moves(package: str) -> bool:
         return package in MOVING_PACKAGES or old_versions.get(package) != new_versions.get(package)
 
-    kept, count = [], 0
+    kept, explained = [], []
     for difference in differences:
         _, kind, path, _ = difference
-        if kind == "+":
+        owners: set[str] = set()
+        if kind == "+" and path not in old_owners:
             owners = new_owners.get(path, set())
-        elif kind == "-":
-            owners = old_owners.get(path, set())
+        elif kind == "-" and path not in new_owners:
+            owners = {p for p in old_owners.get(path, set()) if not is_ours(p) or p not in new_versions}
         elif kind == "content":
             owners = old_owners.get(path, set()) & new_owners.get(path, set())
-        else:
-            owners = set()
-        if difference[0] == "image" and any(moves(p) for p in owners):
-            count += 1
+        why = sorted(p for p in owners if moves(p))
+        if difference[0] == "image" and why:
+            explained.append((kind, path, why[0]))
         else:
             kept.append(difference)
-    return kept, count
+    return kept, explained
 
 
 def _file_rows(expected: Path, edition: str) -> list[list]:
-    shape = "<both|cinnamon|xfce> TAB <medium|image> TAB <+|-|type|mode|owner|link|content> TAB <path> TAB <reason>"
+    shape = "<both|cinnamon|xfce> TAB <medium|image> TAB <+|-|type|mode|owner|link|content|missing> TAB <path> TAB <reason>"
     rows = []
     for number, fields in _tsv_rows(expected, 5, shape):
         if (fields[0] not in ("both", *EDITIONS) or fields[1] not in ("medium", "image")
-                or fields[2] not in ("+", "-", "type", "mode", "owner", "link", "content")):
+                or fields[2] not in ROW_KINDS):
             raise IsoError(f"{expected}:{number}: want {shape}")
         if fields[0] in ("both", edition):
             rows.append([fields[1], fields[2], fields[3], "\t".join(fields), False])
@@ -929,8 +1054,9 @@ def _row_matches(pattern: str, path: str) -> bool:
     return path == pattern
 
 
-def file_changes(old_iso: Path, new_iso: Path, edition: str, expected: Path) -> list[str]:
-    """Every difference between two ISOs that no row of the rule file and no package of dpkg explains."""
+def file_changes(old_iso: Path, new_iso: Path, edition: str, expected: Path, show_explained: bool = False) -> list[str]:
+    """Every difference between two ISOs that no row of the rule file and no package of dpkg explains. The last line
+    counts what dpkg explained, by kind; with `show_explained` each of those paths comes first, with its package."""
     rows = _file_rows(expected, edition)
     media = [Medium(old_iso), Medium(new_iso)]
     differences: list[Difference] = []
@@ -952,7 +1078,8 @@ def file_changes(old_iso: Path, new_iso: Path, edition: str, expected: Path) -> 
     new = read_image(new_iso, media[1].squashfs_offset())
     differences += _compare_records(old.records, new.records)
     differences, explained = _explain(differences, old, new)
-    out = []
+    differences += _missing(new)
+    out = [f"explained {kind} {path} {package}" for kind, path, package in explained] if show_explained else []
     for area, kind, path, detail in differences:
         matching = [r for r in rows if r[0] == area and r[1] == kind and _row_matches(r[2], path)]
         for row in matching:
@@ -960,7 +1087,9 @@ def file_changes(old_iso: Path, new_iso: Path, edition: str, expected: Path) -> 
         if not matching:
             out.append(f"FAIL files: {area} {kind} {path}: {detail}, and no row in {expected.name}")
     out += [f"FAIL files: this row matches nothing: {row[3]}" for row in rows if not row[4]]
-    out.append(f"explained by dpkg: {explained} paths")
+    by_kind = {kind: sum(1 for k, _, _ in explained if k == kind) for kind in ("+", "-", "content")}
+    out.append(f"explained by dpkg: {len(explained)} paths (+ {by_kind['+']}, - {by_kind['-']}, "
+               f"content {by_kind['content']})")
     return out
 
 
@@ -1002,6 +1131,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("new", type=Path)
     p.add_argument("--edition", required=True, choices=EDITIONS)
     p.add_argument("--expected", type=Path, default=EXPECTED_FILES)
+    p.add_argument("--show-explained", action="store_true", help="print each path that dpkg explains, with its package")
     return parser
 
 
@@ -1027,7 +1157,7 @@ def main(argv: list[str] | None = None) -> int:
                     print(rule)
                 return _emit((line for line in lines if line.startswith("FAIL")), sys.stderr)
             return _emit(lines)
-        return _emit(file_changes(args.old, args.new, args.edition, args.expected))
+        return _emit(file_changes(args.old, args.new, args.edition, args.expected, args.show_explained))
     except (IsoError, OSError) as error:
         print(f"iso_image.py: {error}", file=sys.stderr)
         return 2

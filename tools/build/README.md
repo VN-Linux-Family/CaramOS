@@ -273,33 +273,50 @@ so a new line in any `.recommends` file needs no change here. `manifest` writes 
 order dpkg gives (by name, `:<arch>` only for `Multi-Arch: same`); `casper/filesystem.manifest` of Mint's ISO is Mint's
 and says nothing about the packages that hooks and migrations added.
 
-- **`changes`** compares two manifests with `expected-packages.tsv`: `<both|cinnamon|xfce> TAB <+|-|<> TAB <package>
+- **`changes`** compares two manifests (a name is taken without its `:<arch>` when only one architecture of it is in the
+  manifest, as the rows and `qa_golden.py` name packages) with `expected-packages.tsv`: `<both|cinnamon|xfce> TAB <+|-|<> TAB <package>
   TAB <reason>`. `+` must be new in the second ISO, `-` must be lost; a name that comes or goes without a row fails,
   and so does a row that is not true. A **lower** version in the second ISO fails with both versions, unless a `<` row
   accepts it with its reason. A higher one is printed as `newer <package> <old> <new>`, no fault, because two ISOs are
   not built on the same day; `--rules` prints those as `packages:<package>  # <reason>` for `qa_golden.py diff --allow`
   (FAIL lines go to stderr then).
-- **`files`** compares two whole ISOs, 80 seconds and 0.6 GB of Python for two ISOs of 2.9 GB (the same again for the
+- **`files`** compares two whole ISOs, 90 to 120 seconds and 0.6 GB of Python for two ISOs of 2.9 GB (the same again for the
   two `unsquashfs` processes, one at a time). On the medium it takes the place and size of every file from
   `xorriso -find / -type f -exec report_lba` and reads the content from the ISO file at that place: presence, size,
   sha256, the volume label and the El Torito lines (block numbers left out). `casper/filesystem.{squashfs,manifest,size}`,
-  `casper/initrd.lz`, `md5sum.txt` and `isolinux/{isolinux.bin,boot.cat}` are for `check-medium` and the image's
+  `casper/initrd.lz`, `md5sum.txt` and `isolinux/{isolinux.bin,boot.cat}` are for `check-medium` (which also checks that
+  every hash of `md5sum.txt` is right: casper reads them at every start) and the image's
   comparison. In the image it reads `unsquashfs -no-xattrs -o <place> -pf - ISO` as a stream (a line for every path,
   then the data after the line `#` that follows `# START OF DATA`) and compares presence, type, mode, owner, link
   target, size and sha256. Left out: everything under `var/cache`, `var/log`, `var/lib/apt`, `var/lib/dpkg`, `tmp`,
   `run` and any `__pycache__`. Of the files a program generates (`GENERATED` in the tool, each with its reason) only
   presence, type, mode and owner count. Extended attributes are not read: unsquashfs 4.6.1 stops on them.
-  - *Explained by dpkg* (counted in the last line, not listed): a new or lost path that the file lists of dpkg give to
-    a package which only one of the images has, or whose version differs, or that is `caramos-ota` or
-    `caramos-app-center` (they move on between two builds); and other content of a path that both images give to such
-    a package. Merged `/usr` (`/bin`, `/sbin`, `/lib*`) and `diversions` are read. Mode, owner, type and link of a path
-    are never explained.
+  - *Explained by dpkg* (counted in the last line by kind, `+`, `-` and `content`; `--show-explained` prints each path
+    first with its package): only what the file lists (`var/lib/dpkg/info/*.list`, of installed packages, merged `/usr`
+    and `diversions` read) of the two images allow.
+    - A **new** path: its package is only in the second image, or has another version there (or is `caramos-ota` or
+      `caramos-app-center`, which move on between two builds), and no list of the **first** image names the path.
+    - A **lost** path: the same for the first image's lists, and no list of the **second** image names it (dpkg would
+      say the file should be there), and the package is not one of ours that the second image still has.
+    - **Other content** of a path that both images' lists give to such a package.
+    - Mode, owner, type and link of a path are never explained. An image without dpkg status, lists or diversions, or
+      a package that is not installed (`triggers-awaited`, `config-files`), explains nothing: exit 2 or a difference.
+  - *Missing:* every path that an installed package of the **second** image lists and the image lacks (unless it is
+    diverted, below a left-out folder or below a link) is a difference of kind `missing`: a file of a new package
+    that no ISO has shows in no other difference. It needs a row like the others (three rows exist: `apparmor`'s
+    `etc/apparmor.d/disable` and `libc6`'s `lib64.usr-is-merged`, which Mint's own image lacks too, and
+    `mint-artwork`'s `linuxmint.xml`, which CaramOS's build removes).
+  - *Also compared on the medium:* folders and links (with their target), the system area of a USB stick (the
+    options, the summary and number, status and type of each MBR partition, and the first 432 bytes of the MBR: pseudo
+    path `system-area`) and the EFI partition (type 0xef, its content: `efi-partition`). A build that leaves out the MBR
+    or the partition gives a stick that does not start. Device numbers of `C` and `B` nodes count as `content`.
+    An empty generated file (`etc/ld.so.cache`, ...) against a non-empty one is a `content` difference.
   - Everything else needs a row of `expected-files.tsv`: `<both|cinnamon|xfce> TAB <medium|image> TAB
-    <+|-|type|mode|owner|link|content> TAB <path, ** at the end for a folder> TAB <reason>`. A line without a row
+    <+|-|type|mode|owner|link|content|missing> TAB <path, ** at the end for a folder> TAB <reason>`. A line without a row
     fails, and so does a row that matches nothing. The label, the volume descriptor and the boot lines are the paths
     `volume-label`, `volume-info` and `el-torito` of the medium.
   - *Real run, 23/12/2026:* the released 1.6.0 Cinnamon ISO against the reference ISO built from the same sources
-    (iso/reference of the 1.7.0 work): 9 lines, all build stamps (`etc/caramos-customized`, `etc/mdadm/mdadm.conf`,
+    (iso/reference of the 1.7.0 work), with the three rows above: 9 lines on Cinnamon, 10 on Xfce, all build stamps (`etc/caramos-customized`, `etc/mdadm/mdadm.conf`,
     the ownership backup of caramos-ota named by its time, `migrations.json`, `state.json`, the command-not-found
     index and the `tIME` chunk of two PNGs of the installer's slides).
 

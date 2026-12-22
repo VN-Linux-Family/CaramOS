@@ -1,0 +1,530 @@
+"""Xfce's defaults of CaramOS in /usr/share/caramos/xfce (2d Task 7; TC-DEF-06, TC-DEF-02): what caramos-settings-xfce
+ships there, the file of Xsession.d that puts the folder in front of Linux Mint's, and the folder that CaramOS 1.x used,
+/etc/xdg/caramos-xfce, which stays in front of both while it is there: an administrator's changes are in it.
+
+The files and the values come from the built .deb files ($CARAMOS_DESKTOP_DEBS; `make test` sets it). What a session
+gets is asked from the real xfconfd, on a session bus of its own; everything lies in a temporary root.
+
+data/xfce-session/ holds three files of the CaramOS 1.5.4 Xfce ISO: x11-common's 60x11-common_xdg_path, and CaramOS's
+own 61caramos-xfce and xfwm4.xml.
+"""
+
+from __future__ import annotations
+
+import configparser
+import hashlib
+import os
+import re
+import shutil
+import stat
+import subprocess
+import tempfile
+import unittest
+import xml.etree.ElementTree as ElementTree
+from pathlib import Path
+
+from fakepkg import make_deb
+from harness import FakeRoot, debs, require_tools
+from test_defaults import DATA, rows
+
+PACKAGE_DIR = Path(__file__).resolve().parents[1]
+OVERLAY = PACKAGE_DIR.parents[1] / "config/includes.chroot.xfce"
+SESSION_DATA = DATA / "xfce-session"
+PACKAGE = "caramos-settings-xfce"
+
+OURS = "/usr/share/caramos/xfce"
+OLD = "/etc/xdg/caramos-xfce"
+MINT = "/etc/xdg/xdg-xfce"
+CHANNELS = "xfce4/xfconf/xfce-perchannel-xml"
+SNIPPET = "/etc/X11/Xsession.d/62caramos-xfce-defaults"
+FALLBACK = "/etc/xdg/xfce4/panel/whiskermenu-1.rc"
+
+# Path below OURS -> sha256: the overlay's files (the first group, compared with it while it exists), and what the
+# migrations of caramos-ota wrote on 1.x machines (the 1.5.4 Xfce ISO; mintupdate.desktop: 20261213170000).
+FROM_OVERLAY = {
+    f"{CHANNELS}/xfce4-desktop.xml": "c49b5521a0433d491c1ea425788e6bafd8527e232c3c66af9e365acc1d95580a",
+    f"{CHANNELS}/xfce4-keyboard-shortcuts.xml": "de86cbf20d7abb05b7d180f7ae90579074c5af1ab9a2cd679e2b27974f94edc7",
+    f"{CHANNELS}/xfce4-panel.xml": "6b6705b4602ca9af696cb2c34cc0b6d81b4238ee170dfbf91a75949184f99d4b",
+    f"{CHANNELS}/xfce4-power-manager.xml": "c587b9829d142be8620e65995cbcd38e8567f2e3551616342ae1c7e731fdb074",
+    f"{CHANNELS}/xfwm4.xml": "cf5c51d4f5924c1372c3570c2f88b2ec7b4d2062bd944622a183a4d92f01c661",
+    f"{CHANNELS}/xsettings.xml": "ca3b74f96b98f44376ba87fa57dd0cea5b537dd61a0e8ee4458097d99f388349",
+    "autostart/org.fcitx.Fcitx5.desktop": "7471252d168baf8e8e3b6a6b77e318d337df8543f520fe46cde2592fc979d029",
+    "xfce-mimeapps.list": "aee10ebf969be7f562cffe3bebcc213093e0e251c0ec2a56d4ae276b24f16517",
+    "xfce4/helpers.rc": "5c4b570770f471f37f0b5eda45f5ae38c8987fb26b3ec5f93733cb99287c236e",
+    "xfce4/panel/docklike.rc": "b8660d5d4697bc7b0664f98158f804cb858ea5da0fee02bf0699aee859c1634f",
+    "xfce4/panel/whiskermenu-1.rc": "d5843409b2360ece40af9917fca0360e97f59b21d0d99a23e8931c9e556aa91a",
+}
+FROM_MIGRATIONS = {
+    f"{CHANNELS}/xfce4-notifyd.xml": "b361c775fd8eaacea754c40141d04e1c0660a04c1b9d0bcea8ef55eaabffa90a",
+    "autostart/mintreport.desktop": "14343710d392d4f9fb88ab6b6707a89275419c91c81560956c9d7053c9a669f4",
+    "autostart/mintupdate.desktop": "ee85a0d29321940112772a29fb63a91f632dc43b3f93afe8ffa8df592a5994d0",
+    "autostart/print-applet.desktop": "9f7bb7e169619e6bf6b6aec9b87679d73ed36eada56f22ac22a455bb4754fa79",
+    "autostart/xiccd.desktop": "c0299212ba33817f79f6e56548402deb3962432c11e7714372f5e43e9fc6db8c",
+}
+# The 1.x entry with only the wrapper's folder changed: entry -> (its wrapper, sha256 of the 1.x entry).
+OLD_WRAPPERS, WRAPPERS = "/usr/local/libexec/", "/usr/libexec/caramos/"
+WRAPPED = {
+    "autostart/blueman.desktop": (
+        "caramos-blueman-applet", "a4681aa0dd4ac647c958a4263b46fdc0b28c9e842dbbc5a6120d9db536f4792e"),
+    "autostart/org.gnome.Evolution-alarm-notify.desktop": (
+        "caramos-evolution-alarm-notify", "0fd587fd07d2c33b93e657a4d0f810bacd019833242008b62cb0f7aa22aaeb6d"),
+}
+LINKS = {"xfce4/panel/default.xml": "../xfconf/xfce-perchannel-xml/xfce4-panel.xml"}
+# Path of the package -> (its path in the overlay, sha256).
+ELSEWHERE = {
+    FALLBACK: (FALLBACK, "6536cc47a2c2910e07ea10584d4e855efbadc668f244aea9bafcaf95d01187c1"),
+    "/usr/share/xfce4/helpers/nemo.desktop": (
+        "/usr/share/xfce4/helpers/nemo.desktop",
+        "f8b50eeb8db958575e2742f296f42974f2622d60206acfbd8e21117461f6390b"),
+    "/usr/share/xfce4/applications/thunar.desktop": (
+        "/usr/local/share/applications/thunar.desktop",
+        "1a4f70dd3f82e92b9cf75ebb07835b17e4e9f1d16d6fd6cc0829f05f164a0265"),
+}
+
+NEMO_ACTION = "/usr/share/nemo/actions/change-background.nemo_action"
+
+
+def sha256(content: bytes) -> str:
+    return hashlib.sha256(content).hexdigest()
+
+
+def files_below(folder: Path) -> dict[str, Path]:
+    """Every file and link below the folder, by its path from there."""
+    return {
+        path.relative_to(folder).as_posix(): path
+        for path in folder.rglob("*")
+        if path.is_symlink() or not path.is_dir()
+    }
+
+
+class XfceCase(unittest.TestCase):
+    """The files of the built packages, each unpacked once into `trees`, and a folder for each test."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        require_tools("dpkg-deb", "fakeroot")
+        cls.debs = {deb.name.split("_", 1)[0]: deb for deb in debs()}
+        shared = Path(cls.enterClassContext(tempfile.TemporaryDirectory(prefix="caramos-xfce-")))
+        cls.trees = {}
+        for package, deb in cls.debs.items():
+            cls.trees[package] = shared / package
+            subprocess.run(["dpkg-deb", "-x", str(deb), str(cls.trees[package])], check=True)
+        cls.tree = cls.trees[PACKAGE]
+
+    def setUp(self) -> None:
+        self.tmp = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="caramos-xfce-test-")))
+
+    def fake_root(self) -> FakeRoot:
+        base = Path(tempfile.mkdtemp(prefix="root-", dir=self.tmp))
+        root = FakeRoot(base)
+        self.addCleanup(root.close)
+        root.mint("Xfce")
+        return root
+
+    def unattended(self, root: FakeRoot, deb: Path) -> str:
+        result = root.dpkg(*FakeRoot.UNATTENDED, "--install", str(deb))
+        output = result.stdout + result.stderr
+        self.assertEqual(result.returncode, 0, output)
+        return output
+
+
+class FilesTests(XfceCase):
+    def test_equal_to_the_overlay(self) -> None:
+        if not OVERLAY.is_dir():
+            self.skipTest("2e deleted the overlay")
+        old = files_below(OVERLAY / OLD[1:])
+        self.assertEqual(sorted(old), sorted([*FROM_OVERLAY, *LINKS]))
+        for name, path in old.items():
+            with self.subTest(name):
+                ours = self.tree / OURS[1:] / name
+                self.assertEqual(ours.is_symlink(), path.is_symlink())
+                if path.is_symlink():
+                    self.assertEqual(os.readlink(ours), os.readlink(path))
+                else:
+                    self.assertEqual(ours.read_bytes(), path.read_bytes())
+        for name, (path, _) in ELSEWHERE.items():
+            with self.subTest(name):
+                self.assertEqual((self.tree / name[1:]).read_bytes(), (OVERLAY / path[1:]).read_bytes())
+
+    def test_the_rest_by_checksum(self) -> None:
+        wanted = {**FROM_OVERLAY, **FROM_MIGRATIONS}
+        found = files_below(self.tree / OURS[1:])
+        self.assertEqual(sorted(found), sorted([*wanted, *WRAPPED, *LINKS]))
+        for name, target in LINKS.items():
+            self.assertEqual(os.readlink(found[name]), target)
+            self.assertTrue(found[name].is_file())
+        for name, expected in wanted.items():
+            with self.subTest(name):
+                self.assertEqual(sha256(found[name].read_bytes()), expected)
+        for name, (_, expected) in ELSEWHERE.items():
+            with self.subTest(name):
+                self.assertEqual(sha256((self.tree / name[1:]).read_bytes()), expected)
+        for path in files_below(self.tree).values():
+            if not path.is_symlink():
+                self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o644, path)
+
+    def test_wrapped_login_entries(self) -> None:
+        for name, (wrapper, expected) in WRAPPED.items():
+            with self.subTest(name):
+                content = (self.tree / OURS[1:] / name).read_bytes()
+                self.assertNotIn(OLD_WRAPPERS.encode(), content)
+                path = WRAPPERS + wrapper
+                self.assertEqual(sha256(content.replace(path.encode(), (OLD_WRAPPERS + wrapper).encode())), expected)
+                self.assertIn(f"\nExec={path}\n", content.decode())
+                # 2c Task 12 ships the wrappers.
+                self.assertTrue(os.access(self.trees["caramos-settings-common"] / path[1:], os.X_OK), path)
+
+    def test_the_other_login_entries_are_off(self) -> None:
+        entries = {name for name in files_below(self.tree / OURS[1:]) if name.startswith("autostart/")}
+        for name in sorted(entries - WRAPPED.keys()):
+            with self.subTest(name):
+                parser = configparser.RawConfigParser(strict=True, delimiters=("=",), comment_prefixes=("#",))
+                parser.optionxform = str
+                parser.read(self.tree / OURS[1:] / name, encoding="utf-8")
+                self.assertEqual(parser["Desktop Entry"].get("Hidden"), "true")
+
+    def test_files_in_etc(self) -> None:
+        # dpkg puts a conffile that somebody deleted on a 1.x machine back at the first installation. For these two that
+        # is right: the first is new, and nothing reads the second while a folder of CaramOS's is in front. A third
+        # one has to be thought about.
+        self.assertEqual(sorted(files_below(self.tree / "etc")), sorted([SNIPPET[5:], FALLBACK[5:]]))
+
+    def test_no_old_folder_shipped(self) -> None:
+        for package, tree in self.trees.items():
+            with self.subTest(package):
+                self.assertFalse(os.path.lexists(tree / OLD[1:]))
+                self.assertFalse(os.path.lexists(tree / "etc/X11/Xsession.d/61caramos-xfce"))
+                self.assertFalse(os.path.lexists(tree / "usr/local"))
+
+    def test_panel_contract(self) -> None:
+        # caramos-ota's panel-islands.css names these ids, and draws for this size and background.
+        channel = ElementTree.parse(self.tree / OURS[1:] / CHANNELS / "xfce4-panel.xml").getroot()
+        self.assertEqual(channel.get("name"), "xfce4-panel")
+        panels = channel.findall("property[@name='panels']/property[@type='empty']")
+        self.assertEqual([panel.get("name") for panel in panels], ["panel-1", "panel-2", "panel-3"])
+        ids = []
+        for panel in panels:
+            values = {item.get("name"): item.get("value") for item in panel}
+            self.assertEqual((values["size"], values["background-style"]), ("48", "1"))
+            colour = [float(value.get("value")) for value in panel.findall("property[@name='background-rgba']/value")]
+            self.assertEqual(colour[3], 0)
+            ids += [value.get("value") for value in panel.findall("property[@name='plugin-ids']/value")]
+        self.assertEqual(ids, ["1", "2", "3", "5", "6", "15"])
+        plugins = {item.get("name"): item.get("value") for item in channel.findall("property[@name='plugins']/*")}
+        self.assertEqual(plugins, {
+            "plugin-1": "whiskermenu", "plugin-2": "docklike", "plugin-3": "systray",
+            "plugin-5": "caramos-control-center", "plugin-6": "launcher", "plugin-15": "caramos-show-desktop",
+        })
+
+    def test_network_icon_hidden_on_xfce_only(self) -> None:
+        # test_defaults.py compiles the fragment, and wants Mint's value for each desktop without a row.
+        table = rows(DATA / "effective-defaults/60-xfce.tsv")
+        self.assertEqual(table, [("XFCE", "org.gnome.nm-applet", "show-applet", "false")])
+
+
+class SessionCase(XfceCase):
+    """Folders of a system below a root, and what the files of Xsession.d make of them."""
+
+    def moved(self, text: str, root: Path) -> str:
+        """A file of Xsession.d that looks in `root` instead of /."""
+        for folder in ("/usr/share/caramos/", "/etc/xdg"):
+            text = text.replace(folder, f"{root}{folder}")
+        return text
+
+    def session_files(self, root: Path, *, old_snippet: bool) -> list[Path]:
+        """Xsession.d of `root` in the order of run-parts, which Xsession(5) asks, and which leaves out a file whose
+        name it does not like."""
+        folder = root / "etc/X11/Xsession.d"
+        folder.mkdir(parents=True, exist_ok=True)
+        files = [SESSION_DATA / "60x11-common_xdg_path", self.tree / SNIPPET[1:]]
+        if old_snippet:
+            files.append(SESSION_DATA / "61caramos-xfce")
+        for path in files:
+            (folder / path.name).write_text(self.moved(path.read_text(encoding="utf-8"), root), encoding="utf-8")
+        listed = subprocess.run(["run-parts", "--list", str(folder)], capture_output=True, text=True, check=True)
+        found = [Path(line) for line in listed.stdout.splitlines()]
+        self.assertEqual([path.name for path in found], sorted(path.name for path in files))
+        return found
+
+    def source(
+        self, files: list[Path], *shell: str, before: str = "", **variables: str
+    ) -> subprocess.CompletedProcess[str]:
+        """Source the files as Xsession does, in a shell with these variables only, and print what a program of the
+        session gets, then what is left of the caller's arguments."""
+        lines = [before, "set -- 'first one' second", *(f". '{path}'" for path in files),
+                 "sh -c 'printf \"%s\\n\" \"${XDG_CONFIG_DIRS-unset}\"'", 'printf "%s\\n" "$#" "$1" "$2"']
+        return subprocess.run(
+            [*(shell or ("sh", "-e")), "-c", "\n".join(lines)],
+            env={"PATH": "/usr/bin:/bin", **variables}, capture_output=True, text=True, check=False,
+        )
+
+    def config_dirs(self, files: list[Path], root: Path, *shell: str, **variables: str) -> str:
+        """$XDG_CONFIG_DIRS after the files, with the paths of an installed system."""
+        result = self.source(files, *shell, **variables)
+        self.assertEqual((result.returncode, result.stderr), (0, ""))
+        dirs, *arguments = result.stdout.splitlines()
+        self.assertEqual(arguments, ["2", "first one", "second"])
+        return dirs.replace(str(root), "")
+
+
+class SnippetTests(SessionCase):
+    SHELLS = (("sh", "-e"), ("bash", "-e"))
+
+    def system(self, *folders: str) -> Path:
+        root = Path(tempfile.mkdtemp(prefix="system-", dir=self.tmp))
+        for folder in folders:
+            (root / folder[1:]).mkdir(parents=True)
+        return root
+
+    def test_order_of_folders(self) -> None:
+        both = f"{OLD}:{OURS}:{MINT}:/etc/xdg"
+        for shell in self.SHELLS:
+            for name, folders, old_snippet, expected in (
+                ("new machine", (OURS,), False, f"{OURS}:{MINT}:/etc/xdg"),
+                ("the administrator's folder", (OURS, OLD), False, both),
+                ("the same, with 1.x's file", (OURS, OLD), True, both),
+                ("1.x's file without its folder", (OURS,), True, f"{OURS}:{MINT}:/etc/xdg"),
+                # Removed, not purged: the file of Xsession.d is a conffile and stays, the folder is gone.
+                ("package removed", (), False, f"{MINT}:/etc/xdg"),
+                ("package removed, 1.x's file", (OLD,), True, f"{OLD}:{MINT}:/etc/xdg"),
+            ):
+                with self.subTest(name, shell=shell[0]):
+                    root = self.system(*folders)
+                    files = self.session_files(root, old_snippet=old_snippet)
+                    for session in ("xfce", "xubuntu", "default"):
+                        self.assertEqual(self.config_dirs(files, root, *shell, DESKTOP_SESSION=session),
+                                         expected.replace("xdg-xfce", f"xdg-{session}"))
+
+    def test_other_sessions_unchanged(self) -> None:
+        root = self.system(OURS, OLD)
+        files = self.session_files(root, old_snippet=True)
+        for session in ("cinnamon", "cinnamon2d", "xfce-other", "gnome"):
+            with self.subTest(session):
+                self.assertEqual(self.config_dirs(files, root, DESKTOP_SESSION=session),
+                                 f"/etc/xdg/xdg-{session}:/etc/xdg")
+        self.assertEqual(self.config_dirs(files, root), "unset")
+        self.assertEqual(self.config_dirs(files, root, DESKTOP_SESSION=""), "unset")
+
+    def test_folders_that_are_there_already_stay(self) -> None:
+        root = self.system(OURS, OLD)
+        files = self.session_files(root, old_snippet=False)
+        self.assertEqual(self.config_dirs(files, root, DESKTOP_SESSION="xfce", XDG_CONFIG_DIRS="/lab/x y:/lab/*"),
+                         f"{OLD}:{OURS}:{MINT}:/lab/x y:/lab/*")
+
+    def test_never_ends_a_session(self) -> None:
+        # Every Xfce login runs it inside `sh -e`: a command that fails there sends the person back to the login screen.
+        # Alone, so with variables that nobody set, and with -u, which 60x11-common_xdg_path itself does not survive.
+        name = SNIPPET.rpartition("/")[2]
+        for shell in (*self.SHELLS, ("sh", "-eu"), ("bash", "-eu"), ("bash", "--posix", "-euo", "pipefail")):
+            for folders in ((), (OLD,), (OURS,), (OLD, OURS)):
+                root = self.system(*folders)
+                file = [path for path in self.session_files(root, old_snippet=False) if path.name == name]
+                ours = ":".join([*(folder for folder in folders), "/etc/xdg"])
+                for variables in ({}, {"DESKTOP_SESSION": ""}, {"DESKTOP_SESSION": "xfce"},
+                                  {"DESKTOP_SESSION": "xfce", "XDG_CONFIG_DIRS": ""}, {"DESKTOP_SESSION": "cinnamon"}):
+                    with self.subTest(shell=shell, folders=folders, variables=variables):
+                        inherited = variables.get("XDG_CONFIG_DIRS", "unset")
+                        changed = OURS in folders and variables.get("DESKTOP_SESSION") == "xfce"
+                        self.assertEqual(self.config_dirs(file, root, *shell, **variables),
+                                         ours if changed else inherited)
+
+    def test_leaves_no_variable_behind(self) -> None:
+        root = self.system(OLD, OURS)
+        files = self.session_files(root, old_snippet=False)
+        script = "\n".join([f". '{files[0]}'", "set > \"$OUT/before\"", f". '{files[1]}'", "set > \"$OUT/after\""])
+        result = subprocess.run(["sh", "-e", "-c", script], capture_output=True, text=True, check=False,
+                                env={"PATH": "/usr/bin:/bin", "OUT": str(self.tmp), "DESKTOP_SESSION": "xfce"})
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "", ""))
+        before, after = ((self.tmp / name).read_text(encoding="utf-8").splitlines() for name in ("before", "after"))
+        self.assertEqual({line.partition("=")[0] for line in set(before) ^ set(after)}, {"XDG_CONFIG_DIRS"})
+
+    def test_folder_that_nobody_may_read(self) -> None:
+        for closed, expected in (
+            (OLD, f"{OLD}:{OURS}:{MINT}:/etc/xdg"),
+            (OURS, f"{OLD}:{OURS}:{MINT}:/etc/xdg"),
+            # What is in /usr/share/caramos cannot be seen: as if it were not there.
+            ("/usr/share/caramos", f"{MINT}:/etc/xdg"),
+        ):
+            for shell in self.SHELLS:
+                with self.subTest(closed=closed, shell=shell[0]):
+                    root = self.system(OLD, OURS)
+                    files = self.session_files(root, old_snippet=False)
+                    folder = root / closed[1:]
+                    folder.chmod(0)
+                    try:
+                        self.assertEqual(self.config_dirs(files, root, *shell, DESKTOP_SESSION="xfce"), expected)
+                    finally:
+                        folder.chmod(0o755)
+
+
+class ValuesTests(SessionCase):
+    """What a new account gets, from the real xfconfd, in the order that the files of Xsession.d give."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        super().setUpClass()
+        require_tools("dbus-run-session", "xfconf-query")
+
+    def channel(self, root: FakeRoot, name: str) -> dict[str, str]:
+        """Property -> value of a channel, as xfconf-query lists them."""
+        files = self.session_files(root.base, old_snippet=False)
+        dirs = self.source(files, DESKTOP_SESSION="xfce").stdout.splitlines()[0]
+        home = Path(tempfile.mkdtemp(prefix="home-", dir=self.tmp))
+        result = subprocess.run(
+            ["dbus-run-session", "--", "xfconf-query", "-c", name, "-l", "-v"],
+            env={"PATH": "/usr/bin:/bin", "LC_ALL": "C.UTF-8", "HOME": str(home), "XDG_RUNTIME_DIR": str(home),
+                 "XDG_CONFIG_DIRS": dirs, "XDG_CONFIG_HOME": str(home / ".config"),
+                 "DBUS_SYSTEM_BUS_ADDRESS": f"unix:path={home}/no-bus"},
+            capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        found = dict(re.split(r"\s+", line, maxsplit=1) for line in result.stdout.splitlines() if line.strip())
+        self.assertTrue(found, result.stderr)
+        return found
+
+    def next_version(self) -> Path:
+        """The package after a later update of CaramOS, which changes two values of xfwm4 and one of the panel."""
+        tree = self.tmp / "next"
+        subprocess.run(["dpkg-deb", "-R", str(self.debs[PACKAGE]), str(tree)], check=True)
+        control = tree / "DEBIAN/control"
+        text, count = re.subn(r"^(Version: .*)$", r"\1+next", control.read_text(encoding="utf-8"), flags=re.MULTILINE)
+        self.assertEqual(count, 1)
+        control.write_text(text, encoding="utf-8")
+        for name, old, new in (
+            ("xfwm4.xml", 'name="snap_width" type="int" value="10"', 'name="snap_width" type="int" value="33"'),
+            ("xfwm4.xml", 'name="focus_delay" type="int" value="250"', 'name="focus_delay" type="int" value="99"'),
+            ("xfce4-panel.xml", 'name="icon-size" type="int" value="20"', 'name="icon-size" type="int" value="21"'),
+        ):
+            path = tree / OURS[1:] / CHANNELS / name
+            text = path.read_text(encoding="utf-8")
+            self.assertEqual(text.count(old), 1)
+            path.write_text(text.replace(old, new), encoding="utf-8")
+        deb = self.tmp / f"{PACKAGE}_next.deb"
+        subprocess.run(["dpkg-deb", "--root-owner-group", "-b", str(tree), str(deb)], check=True, capture_output=True)
+        return deb
+
+    def file_values(self, text: str) -> dict[str, str]:
+        """Property -> value of a channel file, as `channel` gives them, without the lists."""
+        found = {}
+
+        def walk(element: ElementTree.Element, path: str) -> None:
+            for item in element.findall("property"):
+                name = f"{path}/{item.get('name')}"
+                if item.get("value") is not None:
+                    found[name] = item.get("value")
+                walk(item, name)
+
+        walk(ElementTree.fromstring(text.encode()), "")
+        return found
+
+    def assert_holds(self, values: dict[str, str], wanted: dict[str, str]) -> None:
+        self.assertTrue(wanted)
+        self.assertEqual({name: values.get(name) for name in wanted}, wanted)
+
+    def test_new_account(self) -> None:
+        root = self.fake_root()
+        # Mint's folder: a value that CaramOS has too, and one that it leaves to Mint.
+        root.write(f"{MINT}/{CHANNELS}/xfwm4.xml", '<?xml version="1.0"?>\n<channel name="xfwm4" version="1.0">\n'
+                   '<property name="general" type="empty"><property name="theme" type="string" value="Mint-Y"/>'
+                   '<property name="only_mint" type="int" value="7"/></property></channel>\n')
+        root.install(self.debs[PACKAGE])
+        for path in sorted((self.tree / OURS[1:] / CHANNELS).iterdir()):
+            with self.subTest(path.name):
+                values = self.channel(root, path.stem)
+                self.assert_holds(values, self.file_values(path.read_text(encoding="utf-8")))
+                if path.stem == "xfwm4":
+                    self.assertEqual(values["/general/only_mint"], "7")
+
+    def test_edited_file_keeps_winning(self) -> None:
+        whole = (SESSION_DATA / "xfwm4-1.5.4.xml").read_text(encoding="utf-8")
+        edited = whole.replace('name="workspace_count" type="int" value="4"', 'name="workspace_count" type="int" value="2"')
+        self.assertNotEqual(edited, whole)
+        one = ('<?xml version="1.0" encoding="UTF-8"?>\n<channel name="xfwm4" version="1.0">\n  <property name="general" '
+               'type="empty">\n    <property name="workspace_count" type="int" value="2"/>\n  </property>\n</channel>\n')
+        path = f"{OLD}/{CHANNELS}/xfwm4.xml"
+        next_version = self.next_version()
+        shipped = self.file_values((self.tree / OURS[1:] / CHANNELS / "xfwm4.xml").read_text(encoding="utf-8"))
+        # All that the file holds stays, also what CaramOS changes later: 1.5.4 has 20 where the package has 100.
+        self.assertEqual((self.file_values(edited)["/general/placement_ratio"], shipped["/general/placement_ratio"]),
+                         ("20", "100"))
+        for name, text in (("the whole file, one value edited", edited), ("one value alone", one)):
+            root = self.fake_root()
+            root.write(path, text)
+            for version, deb, changed, icon_size in (
+                ("first", self.debs[PACKAGE], {}, "20"),
+                ("next", next_version, {"/general/snap_width": "33", "/general/focus_delay": "99"}, "21"),
+            ):
+                with self.subTest(name, version=version):
+                    self.unattended(root, deb)
+                    self.assertEqual(root.read(path), text)
+                    values = self.channel(root, "xfwm4")
+                    self.assert_holds(values, {**shipped, **changed, **self.file_values(text)})
+                    self.assertEqual(values["/general/workspace_count"], "2")
+                    self.assertEqual(values["/general/snap_width"], "10" if text == edited or not changed else "33")
+                    panel = self.channel(root, "xfce4-panel")
+                    self.assertEqual(panel["/plugins/plugin-3/icon-size"], icon_size)
+                    self.assertEqual(panel["/plugins/plugin-1"], "whiskermenu")
+
+    def test_folder_that_nobody_may_read(self) -> None:
+        # A closed old folder costs its own values, not CaramOS's.
+        root = self.fake_root()
+        root.write(f"{OLD}/{CHANNELS}/xfwm4.xml", "<channel/>\n")
+        root.install(self.debs[PACKAGE])
+        folder = root.base / OLD[1:]
+        folder.chmod(0)
+        self.addCleanup(folder.chmod, 0o755)
+        self.assertEqual(self.channel(root, "xfwm4")["/general/theme"], "Cinnamon-Delight")
+
+
+class AdoptionTests(XfceCase):
+    def test_whisker_fallback_adopted(self) -> None:
+        ours = (self.tree / FALLBACK[1:]).read_text(encoding="utf-8")
+        own = "favorites=firefox.desktop\n"
+        for before in (None, ours, own):  # `ours` is what 1.5.4.12 has there
+            with self.subTest(before=before and before[:20]):
+                root = self.fake_root()
+                if before is not None:
+                    root.write(FALLBACK, before)
+                output = self.unattended(root, self.debs[PACKAGE])
+                self.assertEqual(root.read(FALLBACK), before or ours)
+                beside = sorted(path.name for path in (root.base / FALLBACK[1:]).parent.iterdir())
+                name = FALLBACK.rpartition("/")[2]
+                self.assertEqual(beside, [name, f"{name}.dpkg-dist"] if before == own else [name])
+                self.assertEqual(f"adopt: kept user file {FALLBACK}" in output, before == own)
+                owner = subprocess.run(["dpkg-query", f"--admindir={root.admindir}", "-S", FALLBACK], env=root.env(),
+                                       capture_output=True, text=True, check=True)
+                self.assertEqual(owner.stdout, f"{PACKAGE}: {FALLBACK}\n")
+
+    def test_old_folder_untouched(self) -> None:
+        # caramos-ota deletes what CaramOS wrote there, after the handover (data/leftovers/40-xfce-defaults.txt).
+        root = self.fake_root()
+        root.write(f"{OLD}/xfce4/helpers.rc", "FileManager=thunar\n")
+        self.unattended(root, self.debs[PACKAGE])
+        self.assertEqual(list(files_below(root.base / OLD[1:])), ["xfce4/helpers.rc"])
+        root.purge(PACKAGE)
+        self.assertEqual(root.read(f"{OLD}/xfce4/helpers.rc"), "FileManager=thunar\n")
+        self.assertFalse(os.path.lexists(root.base / SNIPPET[1:]))
+        self.assertFalse(os.path.lexists(root.base / OURS[1:]))
+
+    def test_nemo_action_put_back(self) -> None:
+        # caramos-ota 1.5.4.11 and later changed Nemo's entry on Xfce too, where nobody ever sees it.
+        mints = (DATA / "mint-22.3/nemo-data" / NEMO_ACTION[1:]).read_bytes()
+        patch = PACKAGE_DIR / "patches/nemo-menu-spaces/6.6/change-background.nemo_action.patch"
+        file = self.tmp / "action"
+        file.write_bytes(mints)
+        subprocess.run(["patch", "--silent", str(file), str(patch)], check=True)
+        changed = file.read_bytes()
+        self.assertNotEqual(changed, mints)
+        own = changed + b"# mine\n"
+        nemo = make_deb(self.tmp, "nemo-data", {NEMO_ACTION: mints})
+        for before, after in ((changed, mints), (mints, mints), (own, own)):
+            with self.subTest(before=sha256(before)[:8]):
+                root = self.fake_root()
+                root.install(nemo)
+                root.write(NEMO_ACTION, before)
+                self.unattended(root, self.debs[PACKAGE])
+                self.assertEqual((root.base / NEMO_ACTION[1:]).read_bytes(), after)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,18 @@
+# This file is sourced by Xsession(5), not executed.
+# CaramOS Xfce: CaramOS's defaults (/usr/share/caramos/xfce: panel, menu, theme, shortcuts, Nemo as the file manager)
+# come before Linux Mint's, which 60x11-common_xdg_path put first. /etc/xdg/caramos-xfce, where they were up to 1.6,
+# stays ahead when it is still there: it holds what the administrator of this computer changed, and caramos-ota's
+# order of the menu.
+# Every Xfce login runs this inside `sh -e`: a command that fails here keeps everybody out of the session.
+case "${DESKTOP_SESSION-}" in
+  xfce|xubuntu|default)
+    if [ -d /usr/share/caramos/xfce ]; then
+      XDG_CONFIG_DIRS="${XDG_CONFIG_DIRS:-/etc/xdg}"
+      XDG_CONFIG_DIRS="/usr/share/caramos/xfce:${XDG_CONFIG_DIRS#/etc/xdg/caramos-xfce:}"  # 61caramos-xfce of 1.x
+      if [ -d /etc/xdg/caramos-xfce ]; then
+        XDG_CONFIG_DIRS="/etc/xdg/caramos-xfce:$XDG_CONFIG_DIRS"
+      fi
+      export XDG_CONFIG_DIRS
+    fi
+    ;;
+esac

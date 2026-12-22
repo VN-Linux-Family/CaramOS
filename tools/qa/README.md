@@ -341,7 +341,7 @@ carries it.
 
 # original-copies-check: CaramOS's reference copies against Mint's and Ubuntu's files
 
-CaramOS puts the original of ten files of other packages back (`/etc/issue`, `os-release`, Mint's GRUB file, the zram
+CaramOS puts the original of eleven files of other packages back (`/etc/issue`, `os-release`, Mint's GRUB file, the zram
 settings, ...; design 4.1.1). It takes the reference copy whose md5 is the one dpkg recorded, from
 `packages/caramos-desktop/payload/<package>/usr/share/caramos/originals/<release>/<path>`. Without such a copy the
 machine only gets a log line and the file stays as it is. `original_copies_check.py` reads those files from the newest

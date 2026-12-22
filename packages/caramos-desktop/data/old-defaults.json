@@ -133,6 +133,9 @@
   "['panel1:left:0:Cinnamenu@json:0', 'panel1:center:0:grouped-window-list@cinnamon.org:1', 'panel1:right:0:systray@cinnamon.org:2', 'panel1:right:1:notifications@cinnamon.org:5', 'panel1:right:2:calendar@cinnamon.org:7', 'panel1:right:3:caramos-control-center@caramos:0', 'panel1:right:4:caramos-help@caramos:8', 'panel1:right:5:cornerbar@cinnamon.org:9']",
   "['panel1:left:0:Cinnamenu@json:0', 'panel1:center:0:grouped-window-list@cinnamon.org:1', 'panel1:right:0:systray@cinnamon.org:2', 'panel1:right:3:notifications@cinnamon.org:5', 'panel1:right:5:calendar@cinnamon.org:7', 'panel1:right:6:caramos-control-center@caramos:0', 'panel1:right:7:caramos-help@caramos:8', 'panel1:right:8:cornerbar@cinnamon.org:9']"
  ],
+ "/org/cinnamon/enabled-extensions": [
+  "['caramos-look@caramos']"
+ ],
  "/org/cinnamon/favorite-apps": [
   "@as []"
  ],
@@ -1342,6 +1345,9 @@
    ],
    "menu-opacity": [
     "99"
+   ],
+   "sort-categories": [
+    "false"
    ]
   }
  }
@@ -1356,6 +1362,13 @@
   "acfeba10bdb5b7f4b38c3d6a6046d7edcebc2ea586210ce72d9c883a932d8975"
  ],
  ".config/caramos-theme-applied": [
+  "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+ ],
+ ".config/caramos/look/first-run": [
+  "84788cd8c2cc8ab0a4420ff5ad22e1781e9c29c451ad28fb28813b9f7cbc0d72",
+  "a0dea9017fa40c4501552fdef931eb59a56eaaf0aaded50b74ced186f01ffff0"
+ ],
+ ".config/caramos/look/invited": [
   "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
  ],
  ".config/cinnamon/.gitkeep": [

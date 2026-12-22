@@ -1,0 +1,9 @@
+# Vietnamese typing (2c Task 9). First the unit, then systemctl daemon-reload, and the two programs last, after the files
+# of all lists. A login entry or a unit that somebody edited is kept, and still names the old program: each of the two
+# goes only when no file under /etc/xdg or /etc/systemd/system, and no login entry of an account
+# (~/.config/autostart), names it any more.
+
+/etc/systemd/system/caramos-fcitx5-lotus-system-enable.service  # in /usr/lib/systemd/system; this one stands in front of it
+
+/usr/local/bin/caramos-fcitx5-lotus-enable  # in /usr/libexec/caramos; only when no file under /etc/xdg, /etc/systemd/system or an account's ~/.config/autostart names this one
+/usr/local/sbin/caramos-fcitx5-lotus-system-enable  # in /usr/libexec/caramos; only when no file under /etc/xdg, /etc/systemd/system or an account's ~/.config/autostart names this one

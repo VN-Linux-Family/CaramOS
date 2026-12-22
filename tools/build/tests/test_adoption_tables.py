@@ -180,6 +180,63 @@ class BuildTests(TablesTestCase):
         self.assertEqual(defaults["dconf"], {"/a/font": ["'Ubuntu Medium 10'"], "/a/height": ["['1:48']"]})
         self.assertEqual(defaults["spices"], {"app@x": {"m": ["false", "true"]}})
 
+    def test_a_default_of_the_other_edition_is_mints_too(self) -> None:
+        # Mint's Xfce image has no Nemo: only its Cinnamon image shows that these defaults are Mint's. S4 names no
+        # edition, so the value would count on Cinnamon as well, where it is what somebody chose who wants the icons.
+        mint = self.result("mint22.3-cinnamon", state(settings={"dconf": {"/org/nemo/volumes": ["true"]}}))
+        caramos = {f"1.5.4-{edition}": seed("1.5.4", edition) for edition in ("cinnamon", "xfce")}
+        observations = [mint, self.result("mint22.3-xfce", state()),
+                        self.result("1.5.4-xfce", state(settings={"dconf": {"/org/nemo/volumes": ["true"]}})),
+                        self.result("1.5.4-cinnamon", state(settings={"dconf": {"/org/nemo/volumes": ["false"]}}))]
+        self.assertEqual(self.tables(observations, caramos)[1]["dconf"], {"/org/nemo/volumes": ["false"]})
+
+    def test_a_file_of_mints_skeleton_left_out(self) -> None:
+        # Of the account's files only what CaramOS wrote: another content than Mint's, one that its overlay or a hook
+        # put there, one that a migration wrote. The other edition's Mint image counts as well.
+        def account(**files: str) -> dict[str, Any]:
+            names = {"bashrc": ".bashrc", "own": ".xinputrc", "overlay": ".config/overlay", "back": ".config/back",
+                     "other": ".other", "new": ".new"}
+            return {"files": {names[key]: [sha256(text)] for key, text in files.items()},
+                    "ini": {names[key]: {"s": {"k": [text]}} for key, text in files.items()}}
+
+        def values(*expected: tuple[str, str]) -> tuple[dict[str, Any], dict[str, Any]]:
+            files: dict[str, list[str]] = {}
+            for name, text in expected:
+                files.setdefault(name, []).append(text)
+            return ({name: sorted(map(sha256, texts)) for name, texts in files.items()},
+                    {name: {"s": {"k": sorted(texts)}} for name, texts in files.items()})
+
+        mint = [self.result("mint22.3-cinnamon", state(account=account(
+                    bashrc="mint", own="mint", overlay="mint", back="mint", new="mint"))),
+                self.result("mint22.3-xfce", state(account=account(other="mint")))]
+        caramos = {"1.5.4-cinnamon": seed("1.5.4", "cinnamon")}
+        observations = [*mint, self.result(
+            "1.5.4-cinnamon",
+            state(account=account(bashrc="mint", own="caramos", overlay="mint", back="caramos", other="mint")),
+            state("1.5.4.1", account=account(bashrc="mint", own="caramos", overlay="mint", back="mint", other="mint",
+                                             new="mint")))]
+        _, defaults = self.tables(observations, caramos, skeletons={"1.5.4-cinnamon": {".config/overlay"}})
+        self.assertEqual((defaults["files"], defaults["ini"]), values(
+            (".xinputrc", "caramos"), (".config/overlay", "mint"), (".config/back", "caramos"), (".config/back", "mint"),
+            (".new", "mint")))
+
+    def test_what_a_release_put_into_the_skeleton(self) -> None:
+        require_tools("git")
+        written = adoption_tables.skeleton(REPO, "1.5.4")
+        self.assertLessEqual({".config/mimeapps.list", ".xinputrc", ".config/cinnamon/.gitkeep"}, written)  # overlay
+        self.assertIn("Desktop/ubiquity.desktop", written)  # hook 0200 alone
+        self.assertFalse({".bashrc", ".profile", ".gtkrc-2.0"} & written)
+        with self.assertRaisesRegex(adoption_tables.TableError, "v9.9.9"):
+            adoption_tables.skeleton(REPO, "9.9.9")
+
+    def test_a_link_of_mints_left_out(self) -> None:
+        links = {"/etc/os-release": "../usr/lib/os-release", "/etc/own": "caramos"}
+        self.mint["mint22.3-xfce"] = seed("mint22.3", "xfce", links={**links, "/etc/own": "mint"})
+        caramos = {"1.5.4-cinnamon": seed("1.5.4", "cinnamon", links=links)}
+        rows, _ = self.tables([*self.looks(), self.result("1.5.4-cinnamon", state(system={
+            path: sha256(target) for path, target in links.items()}))], caramos)
+        self.assertEqual(rows, {"/etc/own": {sha256("caramos")}})
+
     def test_xfce_shortcuts_count_like_applets(self) -> None:
         # Xfce copies its default shortcuts into an account at the first login: Mint's own are no default of CaramOS's.
         mint = self.result("mint22.3-xfce", state(account={"xfconf": {"xfce4-keyboard-shortcuts": {
@@ -196,8 +253,11 @@ class BuildTests(TablesTestCase):
 
     def test_a_mint_seed_is_needed(self) -> None:
         caramos = {"1.5.4-xfce": seed("1.5.4", "xfce")}
-        with self.assertRaisesRegex(adoption_tables.TableError, "Mint seed of the xfce edition"):
-            adoption_tables.build_tables([self.result("1.5.4-xfce", state())], caramos)
+        for edition, there in (("xfce", "cinnamon"), ("cinnamon", "xfce")):
+            with self.subTest(missing=edition), \
+                    self.assertRaisesRegex(adoption_tables.TableError, f"Mint seed of the {edition} edition"):
+                adoption_tables.build_tables([self.result("1.5.4-xfce", state()), self.result(
+                    f"mint22.3-{there}", state())], {**caramos, f"mint22.3-{there}": self.mint[f"mint22.3-{there}"]})
 
     def test_form_diff_reverses(self) -> None:
         require_tools("diff", "patch")
@@ -208,13 +268,19 @@ class BuildTests(TablesTestCase):
         self.mint["mint22.3-cinnamon"] = seed("mint22.3", "cinnamon", {path: (original, "good", original)})
         licences = self.work / "licences.tsv"
         licences.write_text("good\tGPL-2+\n")
+        holders = self.work / "holders.tsv"
+        holders.write_text("# comment\ngood\t2011 Some Body\thttps://example.org/good\n")
         observations = [*self.looks(), self.result(
             "1.5.4-cinnamon", state(system={path: sha256(forms["patched"]), "/etc/other": sha256("x\n")}),
             state("1.5.4.1", system={path: sha256(forms["cut"])}),
             texts={path: {sha256(text): text.decode() for text in forms.values()}, "/etc/other": {sha256("x\n"): "x\n"}})]
-        with mock.patch.object(seed_pack, "LICENCES", licences):
+        with mock.patch.object(seed_pack, "LICENCES", licences), \
+                mock.patch.object(adoption_tables, "HOLDERS", holders):
             files = adoption_tables.build_forms(observations, {**self.mint, **caramos}, branch="1.5.4.12+",
                                                 blobs={sha256(original): original})
+            holders.write_text("other\tnobody\tnowhere\n")
+            with self.assertRaisesRegex(adoption_tables.TableError, "holders.tsv .* good"):
+                adoption_tables.build_forms(observations, {**self.mint, **caramos}, blobs={sha256(original): original})
         for name, text in forms.items():
             patch = adoption_tables.form_name(path, sha256(text))
             self.assertEqual(patch, f"usr__share__good__patched.js/{sha256(text)[:8]}.patch")
@@ -230,7 +296,7 @@ class BuildTests(TablesTestCase):
                       adoption_tables.form_name(path, sha256(forms["patched"]))],
                      [path, "good", sha256(forms["cut"]), "ota:1.5.4.1",
                       adoption_tables.form_name(path, sha256(forms["cut"]))]], key=lambda row: row[2])])
-        self.assertIn("| good | GPL-2+ | `/usr/share/good/patched.js` |", files["README.md"])
+        self.assertIn("| good | 2011 Some Body | GPL-2+ | https://example.org/good | `/usr/share/good/patched.js` |", files["README.md"])
         self.assertNotIn("/etc/other", files["README.md"])
 
     def test_no_stand_in_in_a_table(self) -> None:
@@ -357,6 +423,65 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(adoption_tables.stale_inputs({**written, "seeds_sha256": "y"}, written),
                          [f"the pack of seeds changed: {iso_seed.PACK.name}"])
 
+    def test_a_version_with_two_commits(self) -> None:
+        # Nobody knows which of the two was uploaded, so both are in the list, and both count.
+        both = [{"version": "1.0.13", "commit": "a"}, {"version": "1.0.13", "commit": "b"}]
+        written, now = ({"seeds_sha256": "x", "migrations": {}, "releases": each} for each in (both[1:], both))
+        self.assertEqual(adoption_tables.stale_inputs(written, now), ["changed release: 1.0.13"])
+        self.assertEqual(adoption_tables.stale_inputs(now, written), ["changed release: 1.0.13"])
+        self.assertEqual(adoption_tables.stale_inputs(now, now), [])
+
+    def test_the_message_names_what_is_enough(self) -> None:
+        # In a repository of its own with one release: after a new release, and after a new migration, the command that
+        # --check-inputs names makes it green, and --check reports a releases.json that is behind.
+        require_tools("git")
+        repo = self.work / "repo"
+
+        def run_git(*arguments: str) -> None:
+            subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.org", *arguments],
+                           check=True, capture_output=True)
+
+        def release(version: str) -> None:
+            changelog = repo / adoption_tables.OTA / "debian/changelog"
+            changelog.parent.mkdir(parents=True, exist_ok=True)
+            changelog.write_text(f"caramos-ota ({version}-0caramos1) noble; urgency=medium\n")
+            run_git("add", "."), run_git("commit", "-m", version), run_git("tag", f"ota-{version}")
+
+        def migration(name: str) -> None:
+            (repo / adoption_tables.MIGRATIONS / name).mkdir(parents=True)
+            (repo / adoption_tables.MIGRATIONS / name / "migration.py").write_text(f"# {name}\n")
+
+        def replayed(seeds: list[str], chain: None, out: Path, **options: Any) -> int:
+            ran.append([each.version for each in options["known"]])
+            return 0
+
+        ran: list[list[str]] = []
+        repo.mkdir()
+        run_git("init", "--quiet")
+        migration("20260101000000_one")
+        release("1.0")
+        with mock.patch.object(adoption_tables, "REPO", repo), \
+                mock.patch.object(adoption_tables.replay, "replay", replayed):
+            self.assertEqual(self.run_main("--write")[0], 0)
+            self.assertEqual(self.run_main("--check"), (0, ""))
+            for what, change in (("new release: 1.1", lambda: release("1.1")),
+                                 ("new migration: 20260102000000_two", lambda: migration("20260102000000_two"))):
+                with self.subTest(what=what):
+                    change()
+                    status, printed = self.run_main("--check-inputs")
+                    self.assertEqual((status, len(printed.splitlines())), (1, 1), printed)
+                    found, _, command = printed.strip().rpartition(": run ")
+                    self.assertEqual(found, what)
+                    status, printed = self.run_main("--check")
+                    self.assertEqual(status, 1)
+                    self.assertEqual(f"+++ generated/{adoption_tables.RELEASES}" in printed, "release" in what)
+                    program, *arguments = command.split()
+                    self.assertEqual(REPO / program, Path(adoption_tables.__file__).resolve())
+                    self.assertEqual(self.run_main(*arguments)[0], 0)
+                    self.assertEqual(adoption_tables.check_inputs(repo), [])
+        self.assertEqual(ran[-1], ["1.0", "1.1"])
+        self.assertEqual([each.version for each in releases.read(repo / adoption_tables.RELEASES)], ["1.0", "1.1"])
+
     def test_adoption_inputs_current(self) -> None:
         require_tools("git")
         self.assertEqual(adoption_tables.check_inputs(REPO), [], "run tools/build/adoption/adoption_tables.py --write")
@@ -368,6 +493,19 @@ class CommandTests(unittest.TestCase):
         self.assertEqual({f"{each['release']}-{each['edition']}" for each in written["seeds"]},
                          set(seed_pack.load(iso_seed.PACK)))
         self.assertTrue(all(set(each) == {"release", "edition", "iso_bytes", "source"} for each in written["seeds"]))
+
+
+class WorkflowTests(unittest.TestCase):
+    def test_it_runs_for_everything_the_replay_reads(self) -> None:
+        text = (REPO / ".github/workflows/adoption-tables.yml").read_text()
+        lists = [re.findall(r'^      - "([^"]+)"$', block, re.MULTILINE) for block in text.split("    paths:\n")[1:]]
+        self.assertEqual(len(lists), 2)
+        self.assertEqual(lists[0], lists[1], "pull requests and pushes")
+        self.assertLessEqual({"packages/caramos-ota/**", "tools/qa/file_owners.py", "tools/build/adoption/**",
+                              "packages/caramos-desktop/data/**",
+                              "docs/caramos-1.7-packages/research/takeover-paths.txt"}, set(lists[0]))
+        # A later pattern wins: the exception has to come after what it is taken from.
+        self.assertGreater(lists[0].index("!packages/caramos-ota/tests/**"), lists[0].index("packages/caramos-ota/**"))
 
 
 class LeftoverTests(unittest.TestCase):
@@ -446,6 +584,24 @@ class MS16Tests(unittest.TestCase):
                              set(dconf["/org/cinnamon/desktop/interface/cursor-theme"]))
         self.assertNotIn("'Ubuntu Medium 10'", dconf.get("/org/cinnamon/desktop/wm/preferences/titlebar-font", []))
         self.assertIn("'Be Vietnam Pro Bold 10'", dconf["/org/cinnamon/desktop/wm/preferences/titlebar-font"])
+
+    def test_ms16_nothing_of_mints(self) -> None:
+        # The defaults of Mint's Nemo and Cinnamon (nemo.gschema.xml, mint-artwork.gschema.override), which came in
+        # through the Xfce edition, and the skeleton files of bash and Mint. What CaramOS wrote stays, also when it is
+        # Mint's value as well.
+        table = json.loads(DEFAULTS.read_text())
+        for key, value in (("desktop/volumes-visible", "true"), ("desktop/trash-icon-visible", "false"),
+                           ("desktop/font", "'Ubuntu 10'"), ("preferences/show-hidden-files", "false"),
+                           ("preferences/default-folder-viewer", "'icon-view'")):
+            self.assertNotIn(value, table["dconf"].get(f"/org/nemo/{key}", []), key)
+        self.assertIn("false", table["dconf"]["/org/nemo/desktop/volumes-visible"])  # caramos-theme-apply
+        self.assertIn("':minimize,maximize,close'",
+                      table["dconf"]["/org/cinnamon/desktop/wm/preferences/button-layout"])
+        for name in (".bashrc", ".profile", ".bash_logout", ".gtkrc-2.0", ".gtkrc-xfce", ".config/caja/desktop-metadata"):
+            self.assertNotIn(name, table["files"])
+            self.assertNotIn(name, table["ini"])
+        self.assertIn(".xinputrc", table["files"])
+        self.assertFalse({"/etc/os-release", "/usr/share/linuxmint/mintlocale/data/pkg_depends"} & set(table_rows()))
 
     def test_ms16_known_forms(self) -> None:
         index = [line.split("\t") for line in (FORMS / "index.tsv").read_text().splitlines()

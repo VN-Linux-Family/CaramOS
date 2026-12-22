@@ -8,8 +8,11 @@ name: adoption tables
 on:
   pull_request:
     branches: [caramos-1.7-packages]
+    # The whole package: a replay installs it by its debian/install, runs its postinst and names it by its changelog.
     paths:
-      - "packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota_update/**"
+      - "packages/caramos-ota/**"
+      - "!packages/caramos-ota/tests/**"
+      - "tools/qa/file_owners.py"
       - "packages/caramos-desktop/data/**"
       - "tools/build/adoption/**"
       - "tools/build/tests/test_adoption_*.py"
@@ -18,7 +21,9 @@ on:
   push:
     branches: [caramos-1.7-packages]
     paths:
-      - "packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota_update/**"
+      - "packages/caramos-ota/**"
+      - "!packages/caramos-ota/tests/**"
+      - "tools/qa/file_owners.py"
       - "packages/caramos-desktop/data/**"
       - "tools/build/adoption/**"
       - "tools/build/tests/test_adoption_*.py"

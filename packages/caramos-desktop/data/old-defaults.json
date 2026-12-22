@@ -148,9 +148,6 @@
  "/org/cinnamon/panel-zone-symbolic-icon-sizes": [
   "'[{\"panelId\": 1, \"left\": 20, \"center\": 20, \"right\": 16}]'"
  ],
- "/org/cinnamon/panel-zone-text-sizes": [
-  "'[{\"panelId\": 1, \"left\":0.0, \"center\":0.0, \"right\":0.0}]'"
- ],
  "/org/cinnamon/panels-height": [
   "['1:48']"
  ],
@@ -212,9 +209,6 @@
  "/org/nemo/desktop/computer-icon-visible": [
   "false"
  ],
- "/org/nemo/desktop/font": [
-  "'Ubuntu 10'"
- ],
  "/org/nemo/desktop/home-icon-visible": [
   "false"
  ],
@@ -222,33 +216,16 @@
   "false"
  ],
  "/org/nemo/desktop/trash-icon-visible": [
-  "false",
   "true"
  ],
  "/org/nemo/desktop/volumes-visible": [
-  "false",
-  "true"
- ],
- "/org/nemo/preferences/bulk-rename-tool": [
-  "b'bulky'"
- ],
- "/org/nemo/preferences/default-folder-viewer": [
-  "'icon-view'"
- ],
- "/org/nemo/preferences/show-hidden-files": [
   "false"
  ],
  "/org/nemo/preferences/show-image-thumbnails": [
   "'always'"
  ],
- "/org/nemo/preferences/thumbnail-limit": [
-  "uint64 34359738368"
- ],
  "/org/nemo/window-state/side-pane-view": [
   "'tree'"
- ],
- "/org/nemo/window-state/start-with-status-bar": [
-  "true"
  ],
  "/x/dm/slick-greeter/background": [
   "'/usr/share/backgrounds/caramos/default.png'"
@@ -1123,38 +1100,6 @@
  }
 },
  "ini": {
- ".config/caja/desktop-metadata": {
-  "computer": {
-   "caja-icon-position": [
-    "64,22"
-   ],
-   "caja-icon-position-timestamp": [
-    "1367965585"
-   ],
-   "icon-scale": [
-    "1"
-   ]
-  },
-  "directory": {
-   "caja-icon-view-keep-aligned": [
-    "true"
-   ],
-   "caja-icon-view-layout-timestamp": [
-    "1367965585"
-   ]
-  },
-  "home": {
-   "caja-icon-position": [
-    "64,102"
-   ],
-   "caja-icon-position-timestamp": [
-    "1367965585"
-   ],
-   "icon-scale": [
-    "1"
-   ]
-  }
- },
  ".config/environment.d/90-fcitx5-lotus.conf": {
   "": {
    "CLUTTER_IM_MODULE": [
@@ -1402,12 +1347,6 @@
  }
 },
  "files": {
- ".bash_logout": [
-  "26882b79471c25f945c970f8233d8ce29d54e9d5eedcd2884f88affa84a18f56"
- ],
- ".bashrc": [
-  "342099da4dd28c394d3f8782d90d7465cb2eaa611193f8f378d6918261cb9bb8"
- ],
  ".config/autostart/flameshot.desktop": [
   "3748f12367c0905f6569e3c9d6fc8f3f84259a36edd5d00fd1f81e4809012ec9",
   "3b5535ce1d55f75bbe492201df38c0148c9482d302de21c039c995f9255d444f",
@@ -1415,9 +1354,6 @@
  ],
  ".config/autostart/mintreport.desktop": [
   "acfeba10bdb5b7f4b38c3d6a6046d7edcebc2ea586210ce72d9c883a932d8975"
- ],
- ".config/caja/desktop-metadata": [
-  "828b6cae96cc57bcef9e986cfc7e4b71fc9f24d90e923b7b2906de5905840428"
  ],
  ".config/caramos-theme-applied": [
   "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
@@ -1440,32 +1376,11 @@
  ".config/mimeapps.list": [
   "5e5798b64963c0732872836714e7a169f8afadabc82b191a003ceae22a8a56d7"
  ],
- ".gtkrc-2.0": [
-  "0aa9c1e8c5f69c7945458def32c6f0a3d319f4fe4e62608322a7ee2533ecd4dd"
- ],
- ".gtkrc-xfce": [
-  "5fb65a81529df6552da965fb9008474677998f1f1de57141e2599e97199e6c6c"
- ],
  ".icons/.gitkeep": [
   "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
  ],
  ".linuxmint/mintwelcome/norun.flag": [
   "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
- ],
- ".local/share/applications/webapp-OnlineChat4519.desktop": [
-  "3e88bb05bd742b3e6d691d5dc44cd247d9acc7f559426eed519d587c68db4604"
- ],
- ".local/share/ice/firefox/OnlineChat4519/chrome/userChrome.css": [
-  "86ed815079cb828deefacbc6d11016a104088ff2518dc1330206864841d8e26f"
- ],
- ".local/share/ice/firefox/OnlineChat4519/permissions.sqlite": [
-  "8eee05a9a009e55e9de52aab7234dbf6ce68c3b7abc3a559a3584f861fda2db6"
- ],
- ".local/share/ice/firefox/OnlineChat4519/prefs.js": [
-  "e0bcd1a0a3a60922c522aa4d347bd9e78e20ea69105a0ba93edf599a0d16beed"
- ],
- ".local/share/ice/firefox/OnlineChat4519/user.js": [
-  "8f99fc43d90feeea0d8a1a980dc4c95282da2b203115943494d4b35c3ab5571e"
  ],
  ".local/share/locale/ar/LC_MESSAGES/Cinnamenu@json.mo": [
   "fddc7d47d4b16185e567cf4a04c6fbcb1c0ef592ca9b05ebaf5883aa74a819a4"
@@ -1859,9 +1774,6 @@
  ],
  ".local/share/locale/zh_TW/LC_MESSAGES/weather@mockturtl.mo": [
   "26b10caf8a0a7b34a012f265389e47acbd5e0b0e436f7942189557c71addd9a5"
- ],
- ".profile": [
-  "28b4a453b68dde64f814e94bab14ee651f4f162e15dd9920490aa1d49f05d2a4"
  ],
  ".themes/.gitkeep": [
   "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"

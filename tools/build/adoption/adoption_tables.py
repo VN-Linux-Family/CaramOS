@@ -8,10 +8,11 @@ Task 8; README.md here).
   adoption_tables.py --check-inputs       no Docker, seconds: exit 1 naming each migration, release or pack that is new
                                           or changed since the tables were written
 
-It writes packages/caramos-desktop/data/known-checksums.tsv (S3), data/old-defaults.json (S4), data/adoption-inputs.json
-and tools/build/adoption/forms/. Nothing in them comes from an installed machine: only from the seeds of released ISOs
-and from the released migrations run over them. Exit status: 0; 1 when a file differs or the replay found a path or a
-line that nobody explained; 2 when something did not work.
+It writes packages/caramos-desktop/data/known-checksums.tsv (S3), data/old-defaults.json (S4), data/adoption-inputs.json,
+tools/build/adoption/forms/ and releases.json, which it brings up to date from git before the replay. Nothing in them
+comes from an installed machine: only from the seeds of released ISOs and from the released migrations run over them.
+Exit status: 0; 1 when a file differs or the replay found a path or a line that nobody explained; 2 when something did
+not work.
 """
 
 from __future__ import annotations
@@ -42,6 +43,8 @@ CHECKSUMS = DATA / "known-checksums.tsv"
 OLD_DEFAULTS = DATA / "old-defaults.json"
 INPUTS = DATA / "adoption-inputs.json"
 FORMS = Path("tools/build/adoption/forms")
+RELEASES = Path("tools/build/adoption/releases.json")
+HOLDERS = HERE / "holders.tsv"
 OTA = Path("packages/caramos-ota")
 MIGRATIONS = OTA / "usr/lib/python3/dist-packages/caramos_ota_update/migrations"
 DESKTOP = Path("packages/caramos-desktop")
@@ -50,6 +53,7 @@ PICTURES = (".png", ".jpg", ".jpeg", ".svg", ".gif", ".ico")
 # What the desktop makes in an account from the defaults at a login, as the replay does (replay_inside.log_in): the
 # applets' settings files, and Xfce's shortcuts. Such a value is CaramOS's only when Mint's own image does not have it
 # for the same key, or a migration set it.
+# (An account's `files` and `ini` never are: nothing but a migration makes one of them after the ISO.)
 MADE_AT_LOGIN = (("spices",), ("xfconf", replay_inside.SHORTCUTS))
 PARTS = ("dconf", "xfconf", "spices", "ini", "files")
 NO_ORIGINAL = "no original here"
@@ -129,6 +133,8 @@ class Known:
         # A link's content is its target text (S3); a link in a release's tree is a blob of that text already.
         self.indexed |= {hashlib.sha256(os.fsencode(target)).hexdigest() for seed in seeds.values()
                          for target in seed.links.values()}
+        self.mint_links = {(path, hashlib.sha256(os.fsencode(target)).hexdigest()) for seed in seeds.values()
+                           if _is_mint(seed) for path, target in seed.links.items()}
         self.stand_ins = {hashlib.sha256(f"{seed_pack.STAND_IN}{entry['sha256']}\n".encode()).hexdigest()
                           for seed in seeds.values() for entry in seed.files.values()}
 
@@ -145,7 +151,10 @@ class Known:
             raise TableError(f"{path}: {sha} is the checksum of a stand-in of the pack, not of a content")
 
     def is_original(self, seed: seed_pack.Seed, path: str, sha: str, result: dict[str, Any]) -> bool:
-        """Whether a content is the one that dpkg records for the package that owns the path."""
+        """Whether a content is the one that dpkg records for the package that owns the path, or a link the one that
+        Mint's image has there: dpkg records no content of a link."""
+        if (path, sha) in self.mint_links:
+            return True
         entry = seed.files.get(path) or {}
         if not entry.get("owner") or not entry.get("recorded_md5"):
             return False
@@ -225,33 +234,57 @@ def _put(into: dict[str, Any], keys: tuple[str, ...], value: Any) -> None:
         into[keys[-1]].append(value)
 
 
-def _mint_settings(seeds: Mapping[str, seed_pack.Seed], results: list[dict[str, Any]], edition: str) -> dict[str, Any]:
-    """Every value that the Mint seeds of an edition have, in their accounts or their systems, together. The applets'
-    of every Mint seed: they are Cinnamon's, and an Xfce seed has some of their schemas only because a migration names
-    them, while Mint's Xfce image has none to compare with."""
-    def parts(which: Callable[[seed_pack.Seed], bool]) -> list[dict[str, Any]]:
-        return [state["settings"][part] for result in results if _is_mint(seeds[result["seed"]])
-                and which(seeds[result["seed"]]) for state in result["states"] for part in ("account", "system")]
-
-    found = parts(lambda seed: seed.edition == edition)
-    if not found:
-        raise TableError(f"no replay of a Mint seed of the {edition} edition: without it Mint's own defaults would "
-                         "count as CaramOS's")
-    return {**observe.merged(*found), "spices": observe.merged(*(each["spices"] for each in parts(lambda seed: True)))}
+def _mint_settings(seeds: Mapping[str, seed_pack.Seed], results: list[dict[str, Any]]) -> dict[str, Any]:
+    """Every value that Mint's images have, in their accounts or their systems, of both editions together. S4 names no
+    edition, and one edition's CaramOS has settings that only the other's Mint shows to be Mint's own: Mint's Xfce image
+    has no Nemo and no Cinnamon."""
+    looks = {seeds[result["seed"]].edition: result for result in results if _is_mint(seeds[result["seed"]])}
+    for edition in ("cinnamon", "xfce"):
+        if edition not in looks:
+            raise TableError(f"no replay of a Mint seed of the {edition} edition: without it Mint's own defaults would "
+                             "count as CaramOS's")
+    return observe.merged(*(state["settings"][part] for result in results if _is_mint(seeds[result["seed"]])
+                            for state in result["states"] for part in ("account", "system")))
 
 
-def old_defaults(observations: Iterable[Path], seeds: Mapping[str, seed_pack.Seed], known: Known) -> dict[str, Any]:
-    """S4: every value that CaramOS set. An account's value, but where the desktop made it from the defaults at a login
-    (MADE_AT_LOGIN) only when Mint's image has another one for that key or a migration changed it (the state before had
-    the key with another value). A system's value only when Mint's image of the same edition has another one for that
-    key."""
+def skeleton(repo: Path, release: str) -> set[str]:
+    """What the build of an ISO wrote into /etc/skel, by its names in an account: the files of the overlays at the
+    release's tag, and every path there that a hook names."""
+    tag, found = f"v{release}", set()
+    if subprocess.run(["git", "-C", str(repo), "rev-parse", "--quiet", "--verify", f"{tag}^{{commit}}"],
+                      capture_output=True).returncode:
+        raise TableError(f"no tag {tag}: without it nobody knows what the build of that ISO wrote into /etc/skel")
+    overlays = [f"config/includes.chroot{edition}/etc/skel/" for edition in ("", ".xfce")]
+    listing = subprocess.run(["git", "-C", str(repo), "ls-tree", "-r", "-z", "--name-only", tag, "--", *overlays],
+                             capture_output=True, check=True).stdout.decode()
+    for name in filter(None, listing.split("\0")):
+        found.add(name.partition("/etc/skel/")[2])
+    hooks = subprocess.run(["git", "-C", str(repo), "grep", "-h", "-I", "-F", "/etc/skel/", tag, "--", "config/hooks"],
+                           capture_output=True, text=True)
+    if hooks.returncode > 1:  # 1: no line has it
+        raise TableError(f"git grep in the hooks of {tag}: {hooks.stderr.strip()}")
+    for line in hooks.stdout.splitlines():
+        if not line.lstrip().startswith("#"):
+            found |= set(re.findall(r"/etc/skel/([^\s\"';|&)$`]+)", line))
+    return found
+
+
+def old_defaults(observations: Iterable[Path], seeds: Mapping[str, seed_pack.Seed], known: Known,
+                 skeletons: Mapping[str, Collection[str]]) -> dict[str, Any]:
+    """S4: every value that CaramOS set, never one that is only Mint's own (_mint_settings). A system's value counts when
+    Mint does not have it. So does an account's; one that Mint has too counts only when CaramOS wrote it: in dconf and
+    xfconf every value of an account; what the desktop made from the defaults at a login (MADE_AT_LOGIN), when a
+    migration changed it (the state before had the key with another value); a file, and the values in it, when a
+    migration wrote it or the build of the ISO did (`skeletons`: seed -> the names of those files)."""
     results = _results(observations)
     values: dict[str, Any] = {part: {} for part in PARTS}
+    mint: dict[str, Any] | None = None
     for result in results:
         seed = seeds[result["seed"]]
         if _is_mint(seed):
             continue
-        mint = _mint_settings(seeds, results, seed.edition)
+        mint = _mint_settings(seeds, results) if mint is None else mint
+        written = skeletons.get(seed.key, ())
         before: dict[str, Any] | None = None
         for state in result["states"]:
             account, system = state["settings"]["account"], state["settings"]["system"]
@@ -260,11 +293,13 @@ def old_defaults(observations: Iterable[Path], seeds: Mapping[str, seed_pack.See
                 for value in found:
                     if keys[0] == "files":
                         known.refuse_stand_in(f"~/{keys[1]}", value)
-                    # A key that the last state had with another value: a key that only now appears is a file the
-                    # desktop made at this login.
                     earlier = _leaf(before, keys) if before is not None else []
-                    set_by_a_migration = bool(earlier) and value not in earlier
-                    if not made_at_login or value not in _leaf(mint, keys) or set_by_a_migration:
+                    if keys[0] in ("files", "ini"):
+                        by_caramos = keys[1] in written or (before is not None and value not in earlier)
+                    else:
+                        # A key of these parts that only now appears is a file the desktop made at this login.
+                        by_caramos = not made_at_login or (bool(earlier) and value not in earlier)
+                    if by_caramos or value not in _leaf(mint, keys):
                         _put(values, keys, value)
             for keys, found in _leaves(system):
                 for value in found:
@@ -282,12 +317,14 @@ def old_defaults_text(table: Mapping[str, Any]) -> str:
 
 def build_tables(observations: list[Path], seeds: Mapping[str, seed_pack.Seed], *,
                  blobs: Mapping[str, bytes] | None = None, trees: Mapping[str, bytes] | None = None,
-                 branch: str = "branch+", leftovers: Collection[str] = ()) -> tuple[str, dict[str, Any]]:
+                 branch: str = "branch+", leftovers: Collection[str] = (),
+                 skeletons: Mapping[str, Collection[str]] | None = None) -> tuple[str, dict[str, Any]]:
     """S3 as text and S4 from the union of all states of the replays. `blobs`: the contents of the pack; `trees`: those
-    of the releases' trees, both by sha256. `leftovers`: the paths of data/leftovers/."""
+    of the releases' trees, both by sha256. `leftovers`: the paths of data/leftovers/. `skeletons`: seed -> what the
+    build of its ISO wrote into the accounts' skeleton."""
     known = Known(seeds, blobs, trees)
     rows = checksum_rows(observations, seeds, known, branch=branch, leftovers=leftovers)
-    return checksums_text(rows), old_defaults(observations, seeds, known)
+    return checksums_text(rows), old_defaults(observations, seeds, known, skeletons or {})
 
 
 # --- forms ------------------------------------------------------------------------------------------------------
@@ -310,6 +347,19 @@ def _diff(path: str, original: bytes, form: bytes) -> str:
     if result.returncode != 1:
         raise TableError(f"diff of {path}: exit {result.returncode}: {result.stderr.decode(errors='replace').strip()}")
     return result.stdout.decode("utf-8", "surrogateescape")
+
+
+def read_holders(file: Path) -> dict[str, tuple[str, str]]:
+    """holders.tsv: package -> (copyright, source)."""
+    holders = {}
+    for number, line in enumerate(file.read_text(encoding="utf-8").splitlines(), 1):
+        if line.strip() and not line.startswith("#"):
+            columns = line.split("\t")
+            if len(columns) != 3 or not all(column.strip() for column in columns) or columns[0] in holders:
+                raise TableError(f"{file.name}, line {number}: not <package>TAB<copyright>TAB<source>, or a package a "
+                                 f"second time: {line}")
+            holders[columns[0]] = (columns[1], columns[2])
+    return holders
 
 
 def build_forms(observations: list[Path], seeds: Mapping[str, seed_pack.Seed], *,
@@ -355,6 +405,9 @@ def build_forms(observations: list[Path], seeds: Mapping[str, seed_pack.Seed], *
 
 
 def _forms_readme(owners: Mapping[str, tuple[str, set[str]]]) -> str:
+    holders = read_holders(HOLDERS)
+    if missing := sorted({name for owner in owners for name in owner.split("|")} - set(holders)):
+        raise TableError(f"{HOLDERS.name} does not say whose the files are of {', '.join(missing)}")
     lines = [
         "# forms: older forms of other packages' files\n",
         "\n",
@@ -364,15 +417,17 @@ def _forms_readme(owners: Mapping[str, tuple[str, set[str]]]) -> str:
         " package's file back.\n2d copies the ones its patches need as `<file name>.1x-<id>.patch`.\n",
         "\n",
         "**Whose files they are.** Each diff holds lines of the package's own file, which the pack of seeds keeps",
-        " under the\nlicence that `../licences.tsv` names for that package (full notices:",
-        " `/usr/share/doc/<package>/copyright`). A diff is\nwritten only where the pack holds that file; for every other",
-        " form `index.tsv` says `no original here`.\n",
+        " under the\nlicence that `../licences.tsv` names for that package. The copyright below is that of",
+        " `../holders.tsv`, taken from the\npackage's own copyright file. A diff is written only where the pack holds that",
+        " file; for every other form `index.tsv`\nsays `no original here`.\n",
         "\n",
-        "| Package | Licence | Files |\n",
-        "|---|---|---|\n",
+        "| Package | Copyright | Licence | Source | Files |\n",
+        "|---|---|---|---|---|\n",
     ]
     for owner, (licence, paths) in sorted(owners.items()):
-        lines.append(f"| {owner} | {licence} | {', '.join(f'`{path}`' for path in sorted(paths))} |\n")
+        copyright, source = (" / ".join(dict.fromkeys(holders[name][column] for name in owner.split("|")))
+                             for column in (0, 1))
+        lines.append(f"| {owner} | {copyright} | {licence} | {source} | {', '.join(f'`{path}`' for path in sorted(paths))} |\n")
     return "".join(lines)
 
 
@@ -420,8 +475,10 @@ def stale_inputs(written: Mapping[str, Any], now: Mapping[str, Any]) -> list[str
     found += [f"new migration: {name}" for name in new if name not in old]
     found += [f"changed migration: {name}" for name in new if name in old and old[name] != new[name]]
     found += [f"migration gone: {name}" for name in old if name not in new]
-    before = {each["version"]: each["commit"] for each in written.get("releases", [])}
-    after = {each["version"]: each["commit"] for each in now["releases"]}
+    before, after = {}, {}  # version -> its commits: an untagged one can have two
+    for commits, listed in ((before, written.get("releases", [])), (after, now["releases"])):
+        for each in listed:
+            commits.setdefault(each["version"], []).append(each["commit"])
     found += [f"new release: {version}" for version in after if version not in before]
     found += [f"changed release: {version}" for version in after if version in before and before[version] != after[version]]
     found += [f"release gone: {version}" for version in before if version not in after]
@@ -530,7 +587,7 @@ def _head_contents(repo: Path) -> dict[str, bytes]:
 
 def generate(*, jobs: int = 1, repo: Path = REPO, pack: Path = iso_seed.PACK) -> dict[str, str] | list[str]:
     """Repository path -> text of every file the tables consist of; or what the replay found that nobody explained."""
-    known_releases = releases.read()
+    known_releases = releases.from_git(repo)
     with tempfile.TemporaryDirectory(prefix="adoption-tables-") as folder:
         found = []
         with _printed_to(found):
@@ -542,10 +599,14 @@ def generate(*, jobs: int = 1, repo: Path = REPO, pack: Path = iso_seed.PACK) ->
         trees = release_contents(repo, sorted({each.commit for each in known_releases})) | _head_contents(repo)
         leftovers = read_leftovers(repo / DATA / "leftovers")
         options = {"blobs": blobs, "trees": trees, "branch": branch_label(repo), "leftovers": leftovers}
-        checksums, defaults = build_tables(observations, seeds, **options)
+        skeletons = {key: skeleton(repo, seeds[key].release) for key in
+                     {json.loads(each.read_text(encoding="utf-8"))["seed"] for each in observations}
+                     if not _is_mint(seeds[key])}
+        checksums, defaults = build_tables(observations, seeds, skeletons=skeletons, **options)
         forms = build_forms(observations, seeds, **options)
     files = {str(CHECKSUMS): checksums, str(OLD_DEFAULTS): old_defaults_text(defaults),
-             str(INPUTS): inputs_text(inputs(repo, pack, known_releases))}
+             str(INPUTS): inputs_text(inputs(repo, pack, known_releases)),
+             str(RELEASES): releases.as_text(known_releases)}
     files |= {str(FORMS / name): text for name, text in forms.items()}
     return files
 
@@ -573,7 +634,7 @@ class _printed_to:
 def committed(repo: Path = REPO) -> dict[str, str]:
     """The same files as they are in the checkout."""
     files = {}
-    for name in (CHECKSUMS, OLD_DEFAULTS, INPUTS):
+    for name in (CHECKSUMS, OLD_DEFAULTS, INPUTS, RELEASES):
         if (repo / name).is_file():
             files[str(name)] = (repo / name).read_text(encoding="utf-8")
     for file in sorted((repo / FORMS).rglob("*")) if (repo / FORMS).is_dir() else ():

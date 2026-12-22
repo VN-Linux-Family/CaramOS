@@ -11,6 +11,7 @@ each released ISO, on which every released migration is then run again. Nothing 
 | `seed_pack.py` | the pack: `add`, `load`, `unpack`. Standard library only, and nothing else of this folder, so that it runs inside the container of the replay |
 | `iso-seeds.tar.xz` | the seeds: `index.json` and `blobs/<sha256>` |
 | `licences.tsv` | whose content the pack may hold, and under which licence |
+| `holders.tsv` | the copyright and the source of each package whose files the diffs of `forms/` hold lines of |
 | `ignored-paths.txt` | files that no package owns and that need no owner, each with the reason |
 | `range/` | the container that reads an ISO on a web server through HTTP ranges |
 | `releases.py`, `releases.json` | every released caramos-ota in the history of `HEAD`, with its commit |
@@ -130,7 +131,6 @@ where the squashfs has blocks of 1 MiB.
 ## The replay
 
 ```bash
-python3 -I tools/build/adoption/releases.py --write        # after a release: its tag, in releases.json
 python3 -I tools/build/adoption/replay.py --out DIR [--seed 1.5.4-xfce] [--chain each|jump] [--jobs 2]
 ```
 
@@ -205,13 +205,13 @@ What a replay does not see:
   another way: they write the same. 1.0.5.1 and 1.0.5.2 were published too, and are in no commit. 1.0.13 and 1.0.21 are in
   the list because the changelog has them, but were never published.
 
-`releases.py` names the tagged releases that the history of `HEAD` does not have: merge `main` before you write the list
-after a release.
+The list of the releases, `releases.json`, is written by `adoption_tables.py --write` (below). `releases.py` alone prints
+it, and names the tagged releases that the history of `HEAD` does not have: after a release, merge `main` first.
 
 ## The tables
 
 ```bash
-# Replay every seed of the pack (Docker), then write the tables and the forms.
+# Bring releases.json up to date from git, replay every seed of the pack (Docker), then write the tables and the forms.
 python3 -I tools/build/adoption/adoption_tables.py --write --jobs 2
 # The same into a temporary folder; exit 1 with a diff when a committed file differs.
 python3 -I tools/build/adoption/adoption_tables.py --check --jobs 2
@@ -221,15 +221,16 @@ python3 -I tools/build/adoption/adoption_tables.py --check-inputs
 
 Exit status: 0; 1 when a file differs, when the inputs changed, or when the replay found a path or a line that nobody
 explained (then nothing is written); 2 when something did not work; 130 and 143 when it was stopped. The workflow
-`adoption-tables.yml` runs `--check` and the tests of this folder on every pull request that touches the migrations,
-the data of caramos-desktop or this folder.
+`adoption-tables.yml` runs `--check` and the tests of this folder on every pull request that touches caramos-ota (but its
+tests), the data of caramos-desktop, this folder or what it reads.
 
 | File | What it holds |
 |---|---|
 | `packages/caramos-desktop/data/known-checksums.tsv` (S3) | `<path>\t<sha256>\t<sources>`: every content that a released ISO or a released update put at a path of takeover-paths.txt outside `BULK`, or of the leftovers lists. A link: of its target text |
 | `packages/caramos-desktop/data/old-defaults.json` (S4) | every setting value that CaramOS set: in the accounts' own files and in force on the system |
 | `packages/caramos-desktop/data/adoption-inputs.json` | the checksums of the migrations, the releases and the pack that the tables were written from |
-| `tools/build/adoption/forms/` | `<path, with / as __>/<sha256[:8]>.patch`: a CaramOS form of another package's file as a diff against that package's original; `index.tsv` lists them, `README.md` says whose files and under which licence |
+| `tools/build/adoption/forms/` | `<path, with / as __>/<sha256[:8]>.patch`: a CaramOS form of another package's file as a diff against that package's original; `index.tsv` lists them, `README.md` says whose files and under which licence (from `holders.tsv` and `licences.tsv`) |
+| `tools/build/adoption/releases.json` | the releases in the history of `HEAD`, from git |
 
 What goes into S3:
 
@@ -237,19 +238,26 @@ What goes into S3:
   only the end state: a content that the next migration replaced is a default all the same);
 - with its sources, sorted: `iso:<release>-<edition>` for what a seed held, `ota:<release>` for what an update wrote, and
   `ota:<version>+` for what the caramos-ota of the branch writes (its changelog version, not yet released);
-- never a package's own original (its md5 in dpkg's list), never what a migration made from a stand-in, and a picture
-  only when its bytes are in a seed or in a release's tree.
+- never a package's own original (its md5 in dpkg's list), nor a link that Mint's image has the same, never what a
+  migration made from a stand-in, and a picture only when its bytes are in a seed or in a release's tree.
 
-What goes into S4:
+What goes into S4 is what CaramOS set, never what is only Mint's own. Mint's own is every value that one of Mint's two
+images has: S4 names no edition, and Mint's Xfce image has no Nemo and no Cinnamon to compare with.
 
-- an account value when it differs from Mint's value of the same key, or when a migration changed it (the state before
-  had the key with another value); the parts that Cinnamon and Xfce write themselves at the first login (`spices`, and
-  the Xfce channel `xfce4-keyboard-shortcuts`) count only in these two cases;
-- a system value when Mint's seed of the same edition does not have it (`spices`: no Mint seed has it).
+- A system value, when Mint does not have it.
+- An account value, when Mint does not have it, or when CaramOS wrote it: then it stays also where it equals Mint's, as
+  `button-layout` does. How the generator knows that CaramOS wrote it:
+  - `dconf`, `xfconf`: always. A new account of Mint's has none of its own; what is stored there, `caramos-theme-apply`
+    or a migration wrote;
+  - `spices` and the Xfce channel `xfce4-keyboard-shortcuts`, which Cinnamon and Xfce write themselves at the first
+    login: only when a migration changed it (the state before had the key with another value);
+  - `files` and `ini`: when a migration wrote it (the state before did not have it), or the build of the ISO did: the
+    file is in an overlay at the release's tag, or a hook there names it. So `.bashrc` and Mint's own skeleton files are
+    not in S4.
 
 Nothing in these files comes from an installed machine: only from the seeds of released ISOs and from the released
-migrations run over them. A new release, a changed migration or a new seed makes `--check-inputs` fail until someone runs
-`--write` and commits the result.
+migrations run over them. A new release, a new or changed migration or a new seed makes `--check-inputs` fail until
+someone runs `--write` and commits the result; that one command is enough for each of them.
 
 The leftovers lists (`data/leftovers/`, phase 2d Task 12) may name a file only when it has a row in S3 (a folder ends
 in `/`), and never the boot settings of the machine, a path named in `debian/*.d/`, a file that caramos-ota ships, or one

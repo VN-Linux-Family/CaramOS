@@ -51,7 +51,7 @@ Ngày 21/12/2026, sau rà soát vòng 5, anh quyết thêm 8 việc (thiết k�
 | `research/file-owners.md`, `research/takeover-paths.txt` | Gói nào sở hữu từng file mà các gói mới sẽ nhận lại, và file nào là file cấu hình của gói khác, trên cả hai ISO 1.5.4 (giai đoạn 0, việc 4). |
 | `research/phase-0-checks.md` | Kết quả kiểm tra giai đoạn 0: thư mục phiên Cinnamon, chạy thử `qa-golden` trên hai VM 1.5.4, phân bố phiên bản trên máy thật. |
 | `research/phase-2-notes.md` | Những việc còn để lại cho giai đoạn 2 từ giai đoạn 0 và 1, mỗi việc kèm nguồn và lý do. |
-| `qa-runs/` | Kết quả các lần chạy test. `phase-0.md`: biên bản ký xong giai đoạn 0. `phase-1.md`: chạy thử bấm giờ phát hành và biên bản ký xong giai đoạn 1. |
+| `qa-runs/` | Kết quả các lần chạy test. `phase-0.md`: biên bản ký xong giai đoạn 0. `phase-1.md`: chạy thử bấm giờ phát hành và biên bản ký xong giai đoạn 1. `phase-2.md`: các lần chạy của giai đoạn 2, mỗi phần một mục; mục 2a là bản thử caramos-ota đầu tiên trên PPA thử, kiểm trên hai VM, và CI của các task 2a. |
 | `../../packages/caramos-desktop/` | Gói nguồn `caramos-desktop` (6 gói nhị phân, còn là gói khung) và test của gói, cách dùng trong `README.md` của thư mục đó. |
 | `../release-process.md` | Các bước phát hành, cho 1.6.x và cho 1.7.x (task 11). |
 | `../../tools/qa/` | Công cụ test: `qa_golden.py` (chụp và so trạng thái máy), `file_owners.py` (gói nào sở hữu file nào trong ISO), `cinnamon_patch_check.py` (kiểm tra mọi chỗ CaramOS sửa trong Cinnamon còn áp được lên Cinnamon mới nhất của Mint). Cách dùng trong `tools/qa/README.md`. |

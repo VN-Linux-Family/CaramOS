@@ -1,0 +1,220 @@
+# Kết quả QA giai đoạn 2 (GĐ2)
+
+Ghi lại các lần chạy test của GĐ2 theo [qa.md](../qa.md). GĐ2 chia làm 5 phần, từ 2a tới 2e ([plan-phase-2.md](../plan-phase-2.md)). Mỗi phần có một mục ở đây. Biên bản ký xong GĐ2 nằm ở mục 2e.
+
+## 2a: bản thử caramos-ota đầu tiên lên PPA thử, kiểm trên VM
+
+Ngày 21/12/2026. Giờ ghi theo UTC. Lần chạy tay đầu tiên của `rebuild-alerts` là lúc 23:57 UTC cùng ngày, tức 06:57 sáng 22/12 giờ VN. Làm theo [plan-phase-2a.md](../plan-phase-2a.md), Task 12.
+
+Đầu nhánh lúc viết: `caramos-1.7-packages` ở `726a09e2` (merge #302). Task 1 tới Task 11 đều đã merge, mỗi task một PR, và mọi check đều xanh trước khi merge.
+
+### Bản thử số 3 trên Launchpad
+
+- **N = 3.** Đây là số nhỏ nhất mà chưa gói `caramos-desktop` nào trên PPA chính dùng. GĐ1 đã dùng `~test1` và `~test2`. caramos-ota dùng cùng số.
+- **Dựng từ `ef58b49f`** (merge #301). Sau commit này nhánh chỉ có thêm #302, và #302 không sửa gì trong `packages/` hay `scripts/`. Vì vậy gói trên PPA giống hệt gói dựng từ đầu nhánh.
+- **Lệnh:** `make -C packages/caramos-desktop upload-test N=3` tải lên PPA chính. `make -C packages/caramos-ota upload-test N=3` tải lên PPA thử.
+
+| PPA | Gói | Số | Published (UTC) |
+|---|---|---|---|
+| PPA chính, [`caram-os`](https://launchpad.net/~vietnamlinuxfamily/+archive/ubuntu/caram-os/+packages) | gói nguồn `caramos-desktop` và 6 gói nhị phân: `caramos-desktop-cinnamon`, `caramos-desktop-xfce`, `caramos-settings-common`, `caramos-settings-cinnamon`, `caramos-settings-xfce`, `caramos-branding` | `1.7.0~test3-0caramos1` | 17:12:02 |
+| PPA thử, [`caram-os-test`](https://launchpad.net/~vietnamlinuxfamily/+archive/ubuntu/caram-os-test/+packages) | `caramos-ota` | `1.7.0~test3-0caramos1` | 17:13:04 |
+
+- caramos-ota trên PPA chính vẫn là `1.5.4.12-0caramos1`, bản đã phát hành (Published 15/12, 21:27 UTC). Không có số `~test` nào của caramos-ota lên PPA chính.
+- Tôi đọc lại bằng `getPublishedSources` của Launchpad lúc 00:00 UTC ngày 22/12. Cả ba vẫn như bảng trên. `~test1` và `~test2` của `caramos-desktop` nay là Superseded.
+- Lúc 16:42 chưa có gì của test3. Khoảng 17:02 các gói nhị phân đang Pending. Tới 17:12–17:13 thì Published, lúc VM thứ hai còn đang dựng. Nên bước kiểm trên VM không phải chờ Launchpad.
+
+### Hai VM thử: `caram2a` và `caramxfce2a`
+
+Trước khi tạo VM, máy chủ còn 87 GB trống. Tạo xong hai VM và snapshot thì còn 73 GB. RAM trống khoảng 10 GB, đủ chạy từng VM một, nên phần Xfce không phải để lại cho 2e.
+
+| | `caram2a` (Cinnamon) | `caramxfce2a` (Xfce) |
+|---|---|---|
+| ISO | `CaramOS-1.5.4-cinnamon-amd64.iso` chính thức | `CaramOS-1.5.4-xfce-amd64.iso` chính thức |
+| RAM, vCPU | 4096 MB, 4 | 2048 MB, 2 |
+| Đĩa | qcow2 40 GB, khởi động BIOS | như bên trái |
+| Preseed | `tools/vm-install-preseed.cfg` (tiếng Việt), thêm một dòng (xem dưới) | bản preseed Xfce tiếng Anh, thêm cùng dòng |
+| Từ lúc tạo tới snapshot | khoảng 34 phút, trong đó cài mất 975 giây | khoảng 28 phút, trong đó cài mất 892 giây |
+| Snapshot | `first-login`, chỉ một snapshot | `first-login`, chỉ một snapshot |
+
+**Cách dựng.** Cài từ ISO bằng luồng `vm154.sh` và `vm154x.sh`. Mỗi VM có khóa riêng trong lúc dùng. Cài xong, máy ở 1.5.4 với caramos-ota `1.5.4-0caramos1` từ ISO. Sau đó tôi chạy `caramos-ota --upgrade --yes` thật để lên caramos-ota 1.5.4.12 từ PPA chính. Lệnh thoát 0, mất 49 giây trên Cinnamon và 47 giây trên Xfce.
+
+**Đếm máy tắt ngay từ lúc cài xong.** Máy 1.5.4 vừa cài chạy lần kiểm đầu 10–20 phút sau lần khởi động đầu tiên, mà bước chuẩn bị VM lâu hơn thế.
+- Vì vậy dòng thêm vào preseed (`ubiquity/success_command`) ghi `STATS=no` vào `/etc/caramos-ota/stats.conf`. Nó cũng mask bốn unit: `caramos-ota-check.timer`, `caramos-ota-check.service`, `caramos-ota-system-update.timer` và `caramos-ota-auto-update.service`.
+- Trước khi nâng caramos-ota, cả bốn unit đều `masked`, journal không có lần kiểm nào, và không có `stats.json`.
+- Nâng xong thì bỏ mask. Postinst của caramos-ota không bật được `caramos-ota-system-update.timer` khi unit còn bị mask, nên tôi bật tay, đúng như postinst làm.
+- Phiên live không bị đếm, vì `stats.py` bỏ qua USB live.
+
+**Snapshot `first-login`** của cả hai VM có:
+- caramos-ota `1.5.4.12-0caramos1` từ PPA chính, và `/etc/caramos-release` ghi `VERSION="1.5.4.12"`;
+- `STATS=no`. `caramos-ota --stats off` trả lời "The daily count of this computer is off.". Không có `/var/lib/caramos-ota/stats.json`, tức máy chưa bao giờ được đếm;
+- `dpkg --audit` trống, `/etc/os-release` trỏ tới `../usr/lib/os-release`;
+- các timer OTA vẫn bật như postinst để lại. Trong lần khởi động đang lưu ở snapshot thì chúng đã dừng. Khởi động lại thật thì chúng chạy lại.
+
+Hai VM được giữ cho 2b–2e, xóa khi ký xong 2e. Khi xóa, dùng `virsh undefine <vm> --snapshots-metadata --storage vda`, không dùng `--remove-all-storage`.
+
+### Kiểm trên VM
+
+Script `vm-check.sh <cinnamon|xfce>` chạy trong VM. Lần chạy nào cũng bắt đầu từ snapshot `first-login`. Script, log và các file dựng VM nằm ở `/home/dungleviet/caramos-dev/qa-2a/` trên máy dev, không vào repo.
+
+Script làm theo thứ tự:
+1. dừng timer kiểm và timer cập nhật nền, mask các service kiểm, tự cập nhật và cập nhật nền, chỉ trong lần khởi động này;
+2. ghi sha256 của sổ `/var/lib/caramos-ota/migrations.json` và của `/etc/caramos-release`, và `readlink /etc/os-release`;
+3. thêm PPA thử (`add-apt-repository -y ppa:vietnamlinuxfamily/caram-os-test`), chạy `apt-get update`, rồi `apt-get install -y caramos-desktop-<bản>`;
+4. so từng mong đợi của Step 6, mỗi mong đợi in một dòng `PASS` hay `FAIL`;
+5. chạy một lần ghi phiên bản: `/usr/lib/caramos-ota/caramos-package-helper identity`;
+6. gỡ bốn gói (`apt-get remove -y caramos-desktop-<bản> caramos-settings-common caramos-settings-<bản> caramos-branding`), rồi chạy lại `caramos-ota --check`.
+
+Chạy xong lần nào thì đưa VM về `first-login` lần đó. Log không in mật khẩu, machine-id, khóa hay dấu vân tay SSH. Tôi đã grep lại các log được giữ để chắc chắn.
+
+**Lần chạy đầu trên `caram2a` lỗi. Lỗi do script, không do gói.**
+- Lần đầu (17:46:35), script truyền `-o Dpkg::Use-Pty=0` cho apt. Không có pty thì apt không ghi output của maintainer script vào `/var/log/apt/term.log`. Phần mới của file chỉ có hai dòng "Log started" và "Log ended".
+- Vì vậy mong đợi về dòng seed báo `FAIL: term.log of this install has the seed line -- no such line in the new part of /var/log/apt/term.log`. Thật ra output của `apt-get install` vẫn có dòng `seed: ledger exists, nothing to do` từ postinst của `caramos-settings-common`.
+- Mọi mong đợi khác của lần đầu đều PASS.
+- Tôi bỏ tùy chọn đó, để apt dùng Use-Pty mặc định. Rồi đưa VM về `first-login` và chạy lại: qua hết. Log lần đầu được giữ ở `caram2a-check-run1-usepty0.log`.
+
+#### `caram2a` (Cinnamon), lần chạy thứ hai, 17:48:42, 82 giây
+
+| Mong đợi | Kết quả | Bằng chứng |
+|---|---|---|
+| Đếm máy tắt trước mọi lần kiểm | PASS | `STATS=no` |
+| `apt-get install -y caramos-desktop-cinnamon` thành công | PASS | thoát 0; `1 upgraded, 4 newly installed, 0 to remove` |
+| caramos-ota `1.7.0~test3-0caramos1` từ PPA thử | PASS | `*** 1.7.0~test3-0caramos1 500` từ `caram-os-test`. Bản `1.5.4.12-0caramos1` của PPA chính không được chọn |
+| `caramos-desktop-cinnamon` `1.7.0~test3-0caramos1` từ PPA chính | PASS | nguồn duy nhất là `caram-os` |
+| `caramos-settings-common`, cùng số, từ PPA chính | PASS | như trên |
+| `caramos-settings-cinnamon`, cùng số, từ PPA chính | PASS | như trên |
+| `caramos-branding`, cùng số, từ PPA chính | PASS | như trên |
+| `term.log` của lần cài có dòng seed | PASS | `seed: ledger exists, nothing to do` |
+| sha256 của sổ migration không đổi | PASS | `d674daf8…705406` trước và sau; vẫn vậy tới cuối lần chạy |
+| `/etc/os-release` vẫn là symlink | PASS | `../usr/lib/os-release` |
+| `dpkg --audit` trống | PASS | không in gì |
+| `caramos-ota --check` thoát 0, đếm máy đã tắt | PASS | thoát 0 |
+| Lần ghi phiên bản báo `identity: direct` | PASS | `identity: direct, 0 files written` |
+| `/etc/os-release` vẫn là symlink sau lần ghi | PASS | `../usr/lib/os-release` |
+| Gỡ bốn gói thành công | PASS | thoát 0; caramos-ota vẫn ở `1.7.0~test3-0caramos1` |
+| `caramos-ota --check` thoát 0 sau khi gỡ | PASS | thoát 0 |
+
+Script kết luận: `RESULT cinnamon: PASS (all expectations)`.
+
+#### `caramxfce2a` (Xfce), 17:51:01, 79 giây
+
+| Mong đợi | Kết quả | Bằng chứng |
+|---|---|---|
+| Đếm máy tắt trước mọi lần kiểm | PASS | `STATS=no` |
+| `apt-get install -y caramos-desktop-xfce` thành công | PASS | thoát 0; `1 upgraded, 4 newly installed, 0 to remove` |
+| caramos-ota `1.7.0~test3-0caramos1` từ PPA thử | PASS | `*** 1.7.0~test3-0caramos1 500` từ `caram-os-test`. Bản `1.5.4.12-0caramos1` của PPA chính không được chọn |
+| `caramos-desktop-xfce` `1.7.0~test3-0caramos1` từ PPA chính | PASS | nguồn duy nhất là `caram-os` |
+| `caramos-settings-common`, cùng số, từ PPA chính | PASS | như trên |
+| `caramos-settings-xfce`, cùng số, từ PPA chính | PASS | như trên |
+| `caramos-branding`, cùng số, từ PPA chính | PASS | như trên |
+| `term.log` của lần cài có dòng seed | PASS | `seed: ledger exists, nothing to do` |
+| sha256 của sổ migration không đổi | PASS | `d9233a80…1457c4` trước và sau; vẫn vậy tới cuối lần chạy |
+| `/etc/os-release` vẫn là symlink | PASS | `../usr/lib/os-release` |
+| `dpkg --audit` trống | PASS | không in gì |
+| `caramos-ota --check` thoát 0, đếm máy đã tắt | PASS | thoát 0 |
+| Lần ghi phiên bản báo `identity: direct` | PASS | `identity: direct, 0 files written` |
+| `/etc/os-release` vẫn là symlink sau lần ghi | PASS | `../usr/lib/os-release` |
+| Gỡ bốn gói thành công | PASS | thoát 0; caramos-ota vẫn ở `1.7.0~test3-0caramos1` |
+| `caramos-ota --check` thoát 0 sau khi gỡ | PASS | thoát 0 |
+
+Script kết luận: `RESULT xfce: PASS (all expectations)`.
+
+Trên cả hai VM, `/etc/caramos-release` giữ nguyên từng byte qua lần cài và lần ghi phiên bản (sha256 `d872c8b0…042d6e`, `VERSION="1.5.4.12"`).
+
+**Phần VM này phủ gì:**
+- **TC-PKG-08, phần của 2a:** VM đọc PPA chính và thêm PPA thử làm nguồn thứ hai. Gói cài được. apt tự lấy caramos-ota của PPA thử để đạt mức sàn `caramos-ota (>= 1.7.0~)`. Đây cũng là mức sàn của PKG-06, lần này qua apt thật.
+- **TC-MS-13 trên máy thật:** máy 1.5.4.12 đã có sổ, nên bước seed không ghi gì. Sổ và `/etc/caramos-release` giữ nguyên từng byte.
+- **TC-PKG-10, phần VM:** gỡ bốn gói xong, caramos-ota vẫn còn và `caramos-ota --check` vẫn chạy.
+- **Luật ghi tên hệ điều hành của OTA-11, phần VM:** máy chưa có chuyển hướng thì chạy chế độ `direct`, và symlink giữ nguyên. Lần ghi không ghi file nào, vì máy đã ở 1.5.4.12, đúng số mà caramos-ota ghi (xem phát hiện 3). Nên lần này chưa thấy một lần ghi thật đổi nội dung file. Phần đó thuộc OTA-11, ở 4a.
+
+### CI của Task 1–11
+
+Mỗi PR dưới đây chạy `pr-checks.yml` trên commit đầu của PR. Task 9 và Task 10 chạy thêm `desktop-piuparts.yml`. Tôi đọc link bằng `gh api repos/VN-Linux-Family/CaramOS/commits/<sha>/check-runs` và `gh api repos/VN-Linux-Family/CaramOS/pulls/<n>`. PR #285 tới #302 vào `caramos-1.7-packages`; #303 vào `main`.
+
+| Task | PR | Commit đầu PR | Merge | Lần chạy | Check xanh |
+|---|---|---|---|---|---|
+| 1. Harness và lint sẵn cho maintainer script thật | #285 | `118deab4` | `cf45bdc8` | [50764646473](https://github.com/VN-Linux-Family/CaramOS/actions/runs/50764646473) | 11/11 |
+| 2. Mọi bản dựng từ nhánh là bản thử | #287 | `35b5d5ff` | `622fe5b9` | [50775143896](https://github.com/VN-Linux-Family/CaramOS/actions/runs/50775143896) | 11/11 |
+| 3. caramos-ota tạo sổ migration trên máy dựng từ gói | #289 | `9ac10288` | `d9c5462a` | [50782882053](https://github.com/VN-Linux-Family/CaramOS/actions/runs/50782882053) | 11/11 |
+| 4. Bộ ghi tên hệ điều hành hai chế độ | #291 | `29deb1fb` | `dff76379` | [50788892772](https://github.com/VN-Linux-Family/CaramOS/actions/runs/50788892772) | 11/11 |
+| 5. Đường OTA nâng mọi gói của PPA CaramOS | #292 | `c5d19e0b` | `15fe74ca` | [50794836776](https://github.com/VN-Linux-Family/CaramOS/actions/runs/50794836776) | 11/11 |
+| 6. `caramos-settings-common` tạo sổ qua caramos-ota; mức sàn | #294 | `c2b06ac1` | `35351b2b` | [50801449055](https://github.com/VN-Linux-Family/CaramOS/actions/runs/50801449055) | 11/11 |
+| 7. Luật gói trong CI | #295 | `c40d8c6f` | `6457b2dd` | [50806279270](https://github.com/VN-Linux-Family/CaramOS/actions/runs/50806279270) | 11/11 |
+| 8. Khóa kho Mint, kiểm chữ ký `Release` | #296 | `5bc93f43` | `08238e49` | [50813070366](https://github.com/VN-Linux-Family/CaramOS/actions/runs/50813070366) | 11/11 |
+| 9. Kho gói cục bộ, piuparts, kiểm phụ thuộc | #300 | `4370dbad` | `e7fd9af8` | [50838358772](https://github.com/VN-Linux-Family/CaramOS/actions/runs/50838358772), piuparts [50838358997](https://github.com/VN-Linux-Family/CaramOS/actions/runs/50838358997) | 12/12 |
+| 10. `RELEASE_HISTORY` sinh từ changelog | #301 | `ec0d1754` | `ef58b49f` | [50845381541](https://github.com/VN-Linux-Family/CaramOS/actions/runs/50845381541), piuparts [50845381473](https://github.com/VN-Linux-Family/CaramOS/actions/runs/50845381473) | 12/12 |
+| 11. Báo gói dựng lại có bản mới | #302 | `c7a8e493` | `726a09e2` | [50849701491](https://github.com/VN-Linux-Family/CaramOS/actions/runs/50849701491) | 11/11 |
+| 11. Lịch chạy hằng ngày trên `main` | #303 | `6a80c50e` | `1b5565e3` | [50852505361](https://github.com/VN-Linux-Family/CaramOS/actions/runs/50852505361) | 8/8 |
+
+Từng test case, PR chứng minh nó, và dòng thấy trong log CI. Tên job là tên trong [pr-checks.yml](../../../.github/workflows/pr-checks.yml): `ota` là "caramos-ota tests + .deb (as root, like the ISO build)", `desktop-scripts` là "caramos-desktop packages in a fake root, without root", `qa-tools` là "tools/qa tests".
+
+| Test | PR | Test hay job | Thấy trong log |
+|---|---|---|---|
+| TC-MS-12 | #294 (helper từ #289) | `test_ms12_seed_on_empty_system`, job `desktop-scripts`. caramos-ota bản thử được giải nén vào gốc giả, nên helper seed chạy thật ở đó | `... ok`; 80 test, qua hết, 1 bỏ qua (`test_above_caramos_ota_1_6`, PKG-04, đã biết từ GĐ1). Phần `caramos-ota --check` trên máy vừa cài là ISO-08 ở 2e |
+| TC-MS-13 | #289, #294 | #289: `test_seed_skips_existing_ledger`, `test_seed_skips_existing_release_file`, `test_seed_skips_existing_ledger_with_release_file`, `test_cut_after_ledger_resumes`, job `ota`. #294: `test_ms13_existing_ledger_unchanged`, sổ giống máy 1.5.4, trong gốc giả | cả năm `... ok`. Job `ota` của #289: 2770 test, `OK (skipped=49)`. Không test nào của 2a bị bỏ qua: 49 test bỏ qua là test giao diện thiếu GTK, Pillow, ffmpeg hay test không chạy bằng root |
+| TC-MS-14 | #295 | `test_no_package_script_calls_apt` và 5 test ngược: bắt `apt-get`, bắt `apt` và `apt-mark`, bắt đường dẫn tuyệt đối, bắt trong file `triggers`, và không báo nhầm thư mục `apt` hay chữ khác. Job `desktop-scripts` | `... ok`; 125 test, qua hết, 1 bỏ qua (như trên) |
+| TC-MS-17 | #300 (chạy lại ở #301) | `desktop-piuparts.yml`: piuparts install/purge trên nền noble của từng bản, có kho gói cục bộ chứa caramos-ota `~test0` | `INFO: PASS: All tests.` cho cả Cinnamon và Xfce. Sau purge, `post_purge_caramos_diversions` in `dpkg-divert --list` và không có mục nào của CaramOS. Job mất 10 phút (dựng nền 3,5 phút khi không có cache, mỗi bản khoảng 1 phút) |
+| TC-PKG-06, phần tĩnh | #294 (số `~test0` từ #287) | `test_pkg06_floor`, job `desktop-scripts`: bốn gói có `caramos-ota (>= 1.7.0~)`; `1.7.0~test1` và `1.7.0~test0` đạt sàn, `1.6.9-0caramos1` không đạt; không app nào nằm ở `Depends` | `... ok` |
+| TC-PKG-06, `apt-get -s` | #300 | `apt-get -s install caramos-desktop-<bản>` trong nền noble đầy đủ, cùng workflow | `Inst caramos-ota (1.7.0~test0-0caramos1 CaramOS-local:local [all])` cho cả hai bản, kèm 4 gói của bản đó; không có "dependency loop" |
+| TC-PKG-07 | #295 | `test_no_network_in_the_build`, `test_vendored_files_have_a_copyright_stanza` và 6 test ngược | `... ok`. Hôm nay gói chưa có file đóng sẵn nào, nên phần `debian/copyright` chưa có gì thật để kiểm; nó có việc từ 2c |
+| TC-PKG-10 | #295 | `test_caramos_ota_control_names_no_desktop_package`, `test_built_caramos_ota_names_no_desktop_package` và 3 test ngược | `... ok`. Phần VM ở trên |
+| TC-PKG-11 | #295 | `test_nothing_is_shared_with_caramos_ota` và 8 test ngược (đường dẫn chung, lệnh chung, nguồn PPA và keyring, `caramos-restore-look`, symlink `etc/xdg/caramos-xfce`) | `... ok` |
+| TC-PKG-12 | #295 (hàm `ubuntu_codename()` và bảng `MINT_BASES` từ #291) | 5 test của `Pkg12Tests`, trong đó có `test_version_metadata_is_the_only_place_naming_the_codename`, và 13 test ngược | `... ok` |
+| TC-REL-05 | #301 | `test_generated_equals_hand_written` (mọi mục, không chỉ 3 mục mới nhất) và `test_stamped_tree_in_sync`, job `ota`; `test_main_entries_kept` (cả lịch sử của `main`), job `qa-tools` | cả ba `... ok`. Job `ota`: 2853 test, `OK (skipped=49)` |
+| TC-ID-03, phần unit | #291 | `test_diverted_mode_atomic`, job `ota`: mỗi file nhận diện có inode mới, symlink giữ nguyên, không còn file tạm | `... ok`; 2798 test, `OK (skipped=49)` |
+| TC-ID-07, phần unit | #291 | `test_diverted_mode_never_reads_distrib`: với bảng Mint giả `zara`, `info` và `lsb-release` ghi `zara`, không output nào có chữ `poison` của file `.distrib` | `... ok` |
+| TC-OTA-11, phần unit | #291 | `test_direct_mode_keeps_os_release_symlink`: ghi xong, `/etc/os-release` vẫn trỏ tới `../usr/lib/os-release` | `... ok`. Phần VM ở trên |
+| TC-CIN-01 | #296 | 9 test của `ReleaseSignatureTest`, job `qa-tools`: chữ ký đúng; chữ ký sai, không có chữ ký, `Release` bị sửa, mã băm sai, `Packages` thiếu trong `Release`, khóa hết hạn, khóa bị thu hồi đều thoát 2 | `... ok`. Kiểm `Release` cùng `Release.gpg` tách rời, vì kho Mint không có `InRelease`. Lần chạy hằng ngày ở mục dưới |
+
+Bốn PR còn lại không có test case riêng trong danh sách của Step 7. Log cho thấy chúng làm đúng việc của mình:
+- **#285 (Task 1):** các test `TracedTests` chạy dưới `strace` (`test_purge_is_traced`, `test_failed_call_is_traced_too`), và `test_fails_without_strace_in_ci` qua. Harness có thể nói chắc "không ghi gì ra ngoài gốc giả" cho MS-12 nhờ phần này.
+- **#287 (Task 2):** job `ota` dựng `caramos-ota_1.7.0~test0-0caramos1_all.deb`. Job dựng `caramos-desktop` như Launchpad ra đủ 6 gói `1.7.0~test0-0caramos1`.
+- **#292 (Task 5):** 15 test `test_own_apps` qua, trong đó có `test_every_former_own_app_is_still_upgraded`, `test_held_and_half_installed_apps_stay`, `test_a_failure_never_stops_the_check`. Đây là phần unit của OTA-05; phần VM ở 2e.
+- **#302 (Task 11):** 20 test của bản báo gói dựng lại, job `qa-tools`: `Ran 83 tests`, `OK`, so với 63 test trước PR.
+
+### Hai lần chạy hằng ngày
+
+Cả hai workflow nằm trên `main`, vì GitHub chỉ chạy lịch từ nhánh mặc định. Chúng lấy code từ nhánh bằng `ref: caramos-1.7-packages`.
+
+| Workflow | Lịch (giờ VN) | Lần chạy tay | Commit của nhánh đã kiểm | Kết quả |
+|---|---|---|---|---|
+| `cinnamon-patches.yml` (CIN-01) | 08:23 | [50815824283](https://github.com/VN-Linux-Family/CaramOS/actions/runs/50815824283), 21/12 13:54 UTC | `08238e49` (merge #296) | xanh. `Release signed by 302F0738F465C1535761F965A6616109451BBBF2`, `9 changes apply to cinnamon-common 6.6.9+zena, nemo-data 6.6.3+zena` |
+| `rebuild-alerts.yml` (lần chạy đầu tiên) | 08:37 | [50930252825](https://github.com/VN-Linux-Family/CaramOS/actions/runs/50930252825), 21/12 23:57 UTC | `726a09e2` (merge #302) | xanh. `Mint zena Release signed by 302F0738F465C1535761F965A6616109451BBBF2`, `Ubuntu noble and Mint zena: nothing newer that would replace opensc 0.25.0~rc1-1ubuntu0.2, xfdesktop4 4.18.1-1build3, veyon 4.11.7+repack1-0caramos1` |
+
+Lúc viết (00:00 UTC ngày 22/12), chưa tới giờ chạy theo lịch đầu tiên của `rebuild-alerts`.
+
+### Phát hiện cần mang theo
+
+1. **caramos-ota bản thử đưa ra 5 migration chưa chạy, ở cùng số 1.5.4.12.**
+   - Cài caramos-ota `1.7.0~test3` xong, `caramos-ota --check` báo `5 update(s) available`. `state.json` ghi cập nhật từ 1.5.4.12 lên 1.5.4.12, với các migration:
+     - `20261215150000_cinnamon_no_firmware_refresh`
+     - `20261215210000_lighten_cinnamon_session`
+     - `20261215220000_bluetooth_waits_flameshot_dbus`
+     - `20261218100000_app_center_desktop_icon`
+     - `20261220120000_lunar_mark_orange`
+   - Đây là migration của `main`, chưa phát hành, vào nhánh qua lần đồng bộ với `main`. Chúng sẽ đi cùng 1.6.0 trên `main`.
+   - Ai cài caramos-ota từ PPA thử cũng nhận 5 migration này. Máy có tự cập nhật sẽ chạy chúng sau một lần kiểm.
+   - Trên hai VM, dịch vụ tự cập nhật bị mask trong lúc thử, nên không migration nào chạy: sha256 của sổ không đổi tới cuối mỗi lần chạy.
+   - Xfce cũng thấy đủ 5 migration, kể cả hai cái có chữ "cinnamon" trong tên. Tôi chưa kiểm chúng có tự bỏ qua trên Xfce không.
+   - Ở 2e, OTA-05 tải bản N+1 và theo dõi lần kiểm hằng ngày. Khi đọc khác biệt lúc đó, nhớ rằng mọi migration từ `main` sẽ chạy trên VM dựng từ gói, tới khi bộ chạy biết "đã có gói thay" ([plan-phase-2.md](../plan-phase-2.md), 2e).
+2. **Postinst của `caramos-branding` không in dòng `identity:` nào.** `caramos-branding` hôm nay chưa có script. Việc cho postinst của nó gọi `caramos-package-helper identity` thuộc 2c ([plan-phase-2.md](../plan-phase-2.md), mục 2c). Phần chạy trên máy 1.x chưa bàn giao là OTA-11, ở 4a.
+3. **Trên bản dựng từ nhánh, số caramos-ota ghi ra vẫn là 1.5.4.12.**
+   - `PRODUCT_VERSION` vẫn là `1.5.4.12`, và bước đóng số bản thử không sửa nó. Vì vậy seed trên máy mới ghi `VERSION="1.5.4.12"`, không ghi `1.7.0~test<N>`. Lần ghi tên hệ điều hành cũng ghi theo số đó.
+   - Trên VM, dòng tiêu đề của `--check` vẫn ghi `CaramOS OTA Updater v1.5.4.12-0caramos1`, dù đã cài `1.7.0~test3`.
+   - Bước kiểm ISO-08 ở 2e phải mong đợi số này, trừ khi lúc đó có quyết định khác.
+4. **Đã sửa: purge caramos-ota để sót `__pycache__`** (Task 9, #300). piuparts tìm ra lỗi này. Prerm của caramos-ota nay xóa `__pycache__` trong các thư mục module mà gói mang, cả dưới `dist-packages` lẫn `/usr/share/caramos-ota`, theo `$DPKG_ROOT`. Bản sửa nằm trên nhánh, tới máy người dùng cùng 1.7.0.
+5. **Sau purge còn `/etc/caramos-release` và `/var/log/caramos-ota/`.** piuparts bỏ qua hai chỗ này có chủ ý: file thứ nhất là của caramos-ota, còn postrm của caramos-ota giữ log để hỗ trợ. Purge hết mọi gói CaramOS thì có xóa hai chỗ này không là việc của TC-PKG-09 ở 2e.
+6. **Log của 2a không nằm trong repo.** Chúng ở `/home/dungleviet/caramos-dev/qa-2a/`: hai log kiểm (`caram2a-check.log`, `caramxfce2a-check.log`), log lần đầu lỗi (`caram2a-check-run1-usepty0.log`), log nâng lên 1.5.4.12 và log dựng VM.
+
+### Để lại cho 2e
+
+- **TC-MS-12, phần `caramos-ota --check`** trên máy vừa cài từ ISO dựng bằng gói (ISO-08). Hai VM của 2a đã có sổ từ trước, nên seed trên máy trống chưa chạy trên VM nào. Lúc đó mong đợi `VERSION="1.5.4.12"` (phát hiện 3).
+- **TC-ID-03 và TC-ID-07 trên VM.** Cần các chuyển hướng của `caramos-branding`, có từ 2c.
+- **TC-PKG-10, phần VM**, chạy lại trên VM cài từ ISO mới.
+- **TC-OTA-05 trên VM:** tải bản N+1 và theo dõi lần kiểm hằng ngày (phát hiện 1).
+- **TC-PKG-09:** purge mọi gói CaramOS, cùng câu hỏi ở phát hiện 5.
+- **Link CI** của MS-12, MS-13, MS-14, MS-17, PKG-06, PKG-07, PKG-10, PKG-11, PKG-12 và REL-05 trên đầu nhánh lúc ký. Những luật này lớn dần theo 2c và 2d.
+- **TC-CIN-01 và bản báo gói dựng lại:** lần chạy hằng ngày mới nhất phải xanh lúc ký.
+- **TC-PKG-04:** `test_above_caramos_ota_1_6` phải chạy và qua sau khi nhánh merge `main` có 1.6.0.
+- **TC-REL-01:** chạy lại bấm giờ với danh sách 1.7.x đã bớt bước 4.
+- **Hai VM** `caram2a` và `caramxfce2a`, ở snapshot `first-login`, dùng tiếp cho 2b–2e. Xóa khi ký xong 2e.
+- **TC-OTA-11** không thuộc GĐ2. Nó chạy ở 4a, trên máy 1.x thật.

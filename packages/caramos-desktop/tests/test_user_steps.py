@@ -412,22 +412,11 @@ class DecisionTests(RunnerCase):
                 else:
                     self.assertEqual(f"cinnamon 1\naccounts {ID}\n", self.stamp())
 
-    def test_conversion_mode_not_installed_waits(self) -> None:
-        # Before Task 11's convert.py: nothing changes and nothing is stamped, so the conversion still happens later.
-        self.add_step(1)
-        self.write_accounts(system="converted", listed={str(UID): {"user": USER, "mode": "converted"}})
-        self.write_stamp("cinnamon 0\n")
-        sys.modules.pop("caramos_user_steps.convert", None)
-        self.login()
-        self.assertEqual([], self.ran())
-        self.assertEqual("cinnamon 0\n", self.stamp())
-        self.assertIn("user-steps: the conversion mode is not installed, waiting", self.log_lines())
-
-    def test_failed_conversion_writes_nothing(self) -> None:
+    def test_failed_conversion_is_not_stamped(self) -> None:
         self.write_accounts(system="converted", listed={str(UID): {"user": USER, "mode": "converted"}})
         self.fake_convert(fail=True)
         self.login()
-        self.assertIsNone(self.stamp())
+        self.assertEqual(f"convert {ID} 1\n", self.stamp())
 
     def test_converted_once_with_a_wrong_clock(self) -> None:
         # Review Focus 4: the clock says 1970, every file of the home is from 1970, accounts.json and the seeding
@@ -514,19 +503,29 @@ class DecisionTests(RunnerCase):
                 self.assertEqual(["0001-all-fix.py"], self.ran())
 
     def fake_convert(self, *, fail: bool = False) -> types.ModuleType:
-        """Task 11's convert.py, as a module that records its calls and resets one dconf key."""
+        """In place of convert.py, a module that records its calls and resets one dconf key."""
         module = types.ModuleType("caramos_user_steps.convert")
         module.calls = []
 
-        def convert(session: Session, accounts_id: str, *, root: Path) -> None:
+        def convert(session: Session, accounts_id: str, *, root: Path, deadline: float) -> None:
             module.calls.append(accounts_id)
             if fail:
                 raise RuntimeError("cut")
             session.dconf_reset("/org/test/key")
 
         module.convert = convert
+        # Put the real module back afterwards: popping it would make the next import load a second copy of convert.py,
+        # and a test that patches the copy it imported first (test_user_steps_convert) would patch the wrong one.
+        real = sys.modules.get(module.__name__)
         sys.modules[module.__name__] = module
-        self.addCleanup(sys.modules.pop, module.__name__, None)
+
+        def restore() -> None:
+            if real is None:
+                sys.modules.pop(module.__name__, None)
+            else:
+                sys.modules[module.__name__] = real
+
+        self.addCleanup(restore)
         return module
 
     def test_root_does_nothing(self) -> None:

@@ -8,6 +8,7 @@ Before a step starts, its number and try count go into the stamp, so a step that
 try. A step that raises stops the run and is tried again at the next login; one that was started three times without
 finishing is given up, with a log line, and the next one runs. The stamp moves after each finished step. No step
 starts after START_STEPS_UNTIL seconds: it would be killed through no fault of its own; the next login carries on.
+The conversion of a Mint account (convert.py) follows the same rules, and never runs in a home that cannot be locked.
 The log, `user-steps.log` next to the stamp, is the person's own (0600) and keeps the last 200 lines.
 """
 
@@ -157,7 +158,7 @@ class _Run:
                 self.log("user-steps: another login of this account is running the steps")
                 return
             try:
-                self._decide_and_act(uid, home)
+                self._decide_and_act(uid, home, locked=lock is not None)
             finally:
                 if isinstance(lock, int):
                     os.close(lock)
@@ -187,7 +188,7 @@ class _Run:
 
     def _lock(self, folder: Path) -> int | bool | None:
         """A descriptor that holds the lock; False when another run holds it for longer than LOCK_WAIT; None when
-        the home cannot lock (some network shares): the run goes on without."""
+        the home cannot lock (some network shares): the steps run without, a conversion does not."""
         try:
             descriptor = os.open(folder / LOCK_NAME, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
         except OSError:
@@ -206,7 +207,7 @@ class _Run:
                 os.close(descriptor)
                 return None
 
-    def _decide_and_act(self, uid: int, home: Path) -> None:
+    def _decide_and_act(self, uid: int, home: Path, *, locked: bool) -> None:
         assert self.stamp_path is not None
         user = self._user(uid)
         folder = self.root / STEPS
@@ -243,7 +244,7 @@ class _Run:
         )
         if decision.action == CONVERT:
             assert valid is not None
-            self._convert(session, stamp, valid, folder)
+            self._convert(session, stamp, valid, folder, locked=locked)
             return
         if valid is not None:
             stamp.accounts = valid.id
@@ -306,17 +307,46 @@ class _Run:
             self.log(f"user-steps: ran {step.label}")
         self._save(stamp)
 
-    def _convert(self, session: Session, stamp: Stamp, accounts: Accounts, folder: Path) -> None:
-        """Task 11's conversion mode (convert.py), then both desktops stamped at their latest step and the
-        `accounts` line written; nothing is written when the conversion is not there or does not finish."""
-        try:
-            from .convert import convert
-        except ImportError:
-            self.log("user-steps: the conversion mode is not installed, waiting")
+    def _convert(self, session: Session, stamp: Stamp, accounts: Accounts, folder: Path, *, locked: bool) -> None:
+        """The conversion mode (convert.py), then both desktops stamped at their latest step and the `accounts` line
+        written. As a step it has MAX_TRIES tries, counted before it starts. After that it is given up: the account
+        gets the same lines, so that no login waits for it again, and keeps the `convert` line, which says so. A new
+        id in accounts.json tries it again.
+
+        Two conversions at once would take each other's half copy for a finished one and reset what is in none. So a
+        home that cannot be locked is not converted: the try counts, and the account stays as Mint made it."""
+        tries = stamp.convert[1] if stamp.convert is not None and stamp.convert[0] == accounts.id else 0
+        given_up = tries >= MAX_TRIES
+        if given_up:
+            self.log(f"user-steps: gave up the conversion after {tries} tries, what is not reset yet stays as it is")
+        elif time.monotonic() - self.started >= START_STEPS_UNTIL:
+            self.log("user-steps: no time left for the conversion, it runs at the next login")
             return
-        convert(session, accounts.id, root=self.root)
+        else:
+            stamp.convert = (accounts.id, tries + 1)
+            # Written before it starts: a conversion the time limit kills still counts as a try.
+            self._save(stamp)
+            if not locked:
+                self.log(
+                    f"user-steps: this home folder cannot be locked, so the account is not converted and its settings "
+                    f"stay as they are (try {tries + 1} of {MAX_TRIES})"
+                )
+                return
+            try:
+                from .convert import convert
+
+                convert(session, accounts.id, root=self.root, deadline=self.started + START_STEPS_UNTIL)
+            except Exception as error:  # noqa: BLE001
+                self.log(
+                    f"user-steps: conversion failed (try {tries + 1} of {MAX_TRIES}): "
+                    f"{type(error).__name__}: {str(error)[:200]}"
+                )
+                return
+            stamp.convert = None
         for desktop in DESKTOPS:
-            stamp.desktops[desktop] = Line(latest(folder, desktop))
+            if not given_up or desktop not in stamp.desktops:
+                stamp.desktops[desktop] = Line(latest(folder, desktop))
         stamp.accounts = accounts.id
         self._save(stamp)
-        self.log("user-steps: converted")
+        if not given_up:
+            self.log("user-steps: converted")

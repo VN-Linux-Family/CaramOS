@@ -981,6 +981,38 @@ class ReplayTests(TempDirTestCase):
         with self.assertRaises(replay.Stopped):
             containers.run(["sh", "-c", "trap 'exit 143' TERM; sleep 30 & wait"])
 
+    def test_a_container_that_never_began_did_not_fail(self) -> None:
+        # A replay that waits in the queue and gets its turn after another one failed: that one's failure is the news.
+        containers = replay.Containers()
+        containers.stop()
+        with self.assertRaises(replay.Stopped):
+            containers.run(["false"])
+
+    def test_a_kill_while_the_replays_are_handed_out(self) -> None:
+        # The first one is at work already, and the last one not in the queue yet. On 22/12/2026, under load, a TERM at
+        # that moment stopped nothing, and the replay went on for as long as its containers did.
+        at_work, ended = threading.Event(), []
+
+        def run(name: str, pack: Path, trees: Path, out: Path, containers: replay.Containers) -> None:
+            threading.Timer(0.3, at_work.set).start()
+            try:
+                ended.append(containers.run(["sleep", "3"]))
+            except replay.Stopped:
+                ended.append("stopped")
+
+        class Pool(replay.ThreadPoolExecutor):
+            def submit(self, *args: Any, **options: Any) -> Any:
+                if at_work.wait(0 if not self._threads else 30):
+                    raise SystemExit(143)
+                return super().submit(*args, **options)
+
+        self.release("1.1", {})
+        with mock.patch.object(replay, "run_container", run), mock.patch.object(replay, "ThreadPoolExecutor", Pool), \
+                no_log(), self.assertRaises(SystemExit):
+            replay.replay(["1.0-cinnamon"], None, self.out, pack=self.pack, jobs=2, repo=self.repository.folder,
+                          known=releases.from_git(self.repository.folder))
+        self.assertEqual(ended, ["stopped"])
+
     def test_an_unknown_seed(self) -> None:
         with self.assertRaisesRegex(replay.ReplayError, "9.9-xfce"):
             replay.replay(["9.9-xfce"], None, self.out, pack=self.pack, known=[])

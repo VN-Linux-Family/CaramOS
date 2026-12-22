@@ -49,7 +49,8 @@ class ReplayError(RuntimeError):
 
 
 class Stopped(ReplayError):
-    """A container that ended because another one failed or somebody stopped the replay: not a failure of its own."""
+    """A container that ended, or never began, because another one failed or somebody stopped the replay: not a failure
+    of its own."""
 
 
 class Containers:
@@ -62,7 +63,7 @@ class Containers:
     def run(self, command: list[str], **options: Any) -> int:
         """The exit status of a container, once it has ended."""
         if self.stopped.is_set():
-            raise ReplayError("stopped before it began")
+            raise Stopped("stopped before it began")
         container = subprocess.Popen(command, stdin=subprocess.DEVNULL, **options)
         self.running.add(container)
         if self.stopped.is_set():  # since the question above
@@ -187,8 +188,9 @@ def replay(seeds: list[str], chain: str | None, out: Path, *, pack: Path, jobs: 
             (trees / f"{name}.json").write_text(json.dumps(each), encoding="utf-8")
         containers = Containers()
         with ThreadPoolExecutor(max_workers=jobs) as pool:
-            replays = [pool.submit(run_container, name, pack, trees, out, containers) for name in plans]
-            try:
+            replays = []
+            try:  # from the first one on: somebody may stop the replay while they are handed out
+                replays += [pool.submit(run_container, name, pack, trees, out, containers) for name in plans]
                 for each in as_completed(replays):
                     each.result()
             except BaseException as error:  # one that failed, or somebody who has had enough: no waiting for the others

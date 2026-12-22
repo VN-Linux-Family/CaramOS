@@ -196,8 +196,8 @@ def named_paths(line: str) -> list[str]:
 
 def holds(row: Row, line: str, heard: Collection[str], changed: Collection[str], did_something: bool) -> bool:
     """Whether a row that covers a line holds in this update. A row stands only for what it cites: the line it `needs`
-    must have been said (a line is no reason for itself), and a `done` row needs a change, of the path its line names (or of something below it) when it
-    names one."""
+    must have been said (a line is no reason for itself), and a `done` row needs a change, of the path its line names
+    (or of something below it) when it names one."""
     if row.needs and not any(covers(row.needs, each) for each in heard if each != line):
         return False
     if row.reason != DONE:

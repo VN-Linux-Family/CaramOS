@@ -8,8 +8,8 @@ CaramOS's. `<file name>.1x-<id>.patch` is a diff from the same file to an older 
 
 The context lines and the removed lines come from Linux Mint's packages and keep their licence. The added lines are
 CaramOS's: 2026 Vietnam Linux Family, GPL-3+. The unchanged files in `tests/data/mint-22.3/<package>/` are Mint's alone.
-`debian/copyright` still has one entry for the whole source; it gets what is written here together with the first
-package that uses these patches (Task 3 of [the plan](../../../docs/caramos-1.7-packages/plan-phase-2d.md)).
+[`debian/copyright.d/60-cinnamon-code`](../debian/copyright.d/60-cinnamon-code) says the same in every package's
+copyright file; change both together.
 
 | Mint package | Patches | Licence of Mint's lines |
 | --- | --- | --- |

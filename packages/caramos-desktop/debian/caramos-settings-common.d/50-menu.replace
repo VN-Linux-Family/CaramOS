@@ -1,0 +1,3 @@
+# The Start menu's "Uninstall": first caramos-ota's check, then Linux Mint's program. Migration 20261215120000 diverted
+# the same path on 1.x machines.
+/usr/bin/mint-remove-application mint-common /usr/libexec/caramos/mint-remove-application local:.distrib

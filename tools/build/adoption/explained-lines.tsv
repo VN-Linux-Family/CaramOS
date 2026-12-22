@@ -2,25 +2,28 @@
 # why each is right. A replay (replay.py) reports every such line, and one that no row here covers fails the run, like a
 # changed path that no list names. So do a migration that changed nothing, a command in it that failed (exit N: ...), a
 # migration that failed (failed: ...) and one that read a stand-in of the pack. One line each:
-#   <seeds>TAB<who>TAB<line>TAB<reason>
-# with * for any characters in the first three. Seeds: 1.5.4-xfce, *-cinnamon, * for all. Who: the id of a migration,
-# "the postinst", or "the whole update" when it refused to begin.
+#   <seeds>TAB<who>TAB<line>TAB<reason>[TAB<needs>]
+# with * for any characters in all but the reason. Seeds: 1.5.4-xfce, *-cinnamon, * for all. Who: the id of a migration,
+# "the postinst", or "the whole update" when it refused to begin. Needs: a line that the same migration must have said
+# in the same update, or the row does not hold, also one that needs no row itself (run: ...). A row for "changed
+# nothing" always names the line that says why nothing changed.
 #
 # Write a row only after you know that the line is right on every such machine. If the seed lacks a file that machines
 # have, add the path to SEED_FILES (iso_seed.py) and the seeds again. Do not make a row wider than its reason: a * in
 # the place of a path can cover the gap that this list is there to show. The reason "done" is for a line that only says
-# what was done; it counts only when the migration changed something.
+# what was done; it counts only when the migration changed something, and when the line names a path, only when that
+# path, or something below it, changed.
 
 # --- Packages: a migration that only installs or upgrades one. apt-get is a stub, and no file of CaramOS's changes.
 *	*_computer_lab_veyon_4_11*	libveyon-core is not installed (no Veyon here); nothing to change	Veyon is on no ISO: only Computer Lab installs it
 *	*_computer_lab_veyon_4_11*	exit 1: dpkg-query -W '-f=${db:Status-Abbrev}${Version}' libveyon-core	the question behind the line above
-*	*_computer_lab_veyon_4_11*	changed nothing	it only upgrades the Veyon that is there
+*	*_computer_lab_veyon_4_11*	changed nothing	it only upgrades the Veyon that is there	libveyon-core is not installed (no Veyon here); nothing to change
 *-cinnamon	20261209200000_fcitx5_no_freeze_at_theme_change	warning: fcitx5-modules is 5.1.7-1build3*, older than 5.1.7-1build3+caramos2; the CaramOS PPA may not have it yet	apt-get is a stub, so the version stays that of the ISO
-*-cinnamon	20261209200000_fcitx5_no_freeze_at_theme_change	changed nothing	it only upgrades packages
+*-cinnamon	20261209200000_fcitx5_no_freeze_at_theme_change	changed nothing	it only upgrades packages	warning: fcitx5-modules is 5.1.7-1build3*, older than 5.1.7-1build3+caramos2; the CaramOS PPA may not have it yet
 *	20261215120000_start_menu_keeps_typing	nothing to mark: fcitx5 not installed or already manual	apt-mark is a stub and names no package; the mark is in apt's own records
 
 # --- Units: systemctl is a stub, and the links that it makes for a package's units are nobody's to take over.
-*-cinnamon	20261215150000_cinnamon_no_firmware_refresh	changed nothing	it only switches fwupd-refresh.timer off
+*-cinnamon	20261215150000_cinnamon_no_firmware_refresh	changed nothing	it only switches fwupd-refresh.timer off	run: systemctl disable fwupd-refresh.timer
 
 # --- Accounts: qa has no value of its own where it never chose one, so the new default reaches it by itself.
 *-cinnamon	20261205100100_print_queue	the printers applet is on the panel of qa already, or it has no Feedback & Help	qa follows the panel defaults, which the migration has just written (a line above, and a changed file)
@@ -30,13 +33,13 @@
 *-xfce	20261205100200_xfce_timed_screenshot	<Primary>Print takes a timed screenshot for qa	done
 *-xfce	20261211140000_xfce_file_dialogs_fit	file dialogs of qa: the system's default	qa has no size of its own to take back
 *-xfce	20261211140000_xfce_file_dialogs_fit	Open and Save dialogs open at 880x560 on Xfce unless an account has a size of its own that fits	the default is in caramos-ota's own gschema override
-*-xfce	20261211140000_xfce_file_dialogs_fit	changed nothing	both lines above
+*-xfce	20261211140000_xfce_file_dialogs_fit	changed nothing	qa has no size of its own to take back	file dialogs of qa: the system's default
 *-xfce	20261213200000_xfce_windows_open_centred	windows of qa: the system default, in the middle	qa has no xfwm4.xml of its own, and follows the default that the migration has just written
 
 # --- What is for the other edition, within a migration for both.
 *-cinnamon	20261215130000_smooth_busy_cursor	no /etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml	a file of the Xfce edition
 *-xfce	20261205100100_print_queue	desktop xfce: Print Queue is in the menu; no panel applet to add	the applet is Cinnamon's
-*-xfce	20261205100100_print_queue	changed nothing	the line above
+*-xfce	20261205100100_print_queue	changed nothing	the line above	desktop xfce: Print Queue is in the menu; no panel applet to add
 
 # --- What was done, by lines that name no file.
 *	20261210190000_login_names_readable	make /var/lib/lightdm/.config	done

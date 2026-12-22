@@ -1,6 +1,1792 @@
 {"schema": 1,
- "dconf": {},
- "xfconf": {},
- "spices": {},
- "ini": {},
- "files": {}}
+ "dconf": {
+ "/apps/light-locker/lock-after-screensaver": [
+  "uint32 900"
+ ],
+ "/com/linuxmint/report/automonitor-seconds": [
+  "60"
+ ],
+ "/com/linuxmint/updates/show-welcome-page": [
+  "false"
+ ],
+ "/org/blueman/general/plugin-list": [
+  "['!ShowConnected', '!StatusIcon']"
+ ],
+ "/org/cinnamon/app-menu-icon-name": [
+  "'caramos-logo-symbolic'"
+ ],
+ "/org/cinnamon/applets/grouped-window-list/group-apps": [
+  "true"
+ ],
+ "/org/cinnamon/applets/grouped-window-list/number-display": [
+  "false"
+ ],
+ "/org/cinnamon/applets/grouped-window-list/pinned-apps": [
+  "['firefox.desktop', 'nemo.desktop', 'caramos-app-center.desktop', 'cinnamon-settings.desktop']",
+  "['mintinstall.desktop', 'cinnamon-settings.desktop']"
+ ],
+ "/org/cinnamon/applets/grouped-window-list/title-display": [
+  "1"
+ ],
+ "/org/cinnamon/desktop/applications/terminal/exec": [
+  "'xfce4-terminal'"
+ ],
+ "/org/cinnamon/desktop/applications/terminal/exec-arg": [
+  "'-x'"
+ ],
+ "/org/cinnamon/desktop/background/picture-uri": [
+  "'file:///usr/share/backgrounds/caramos/default.png'"
+ ],
+ "/org/cinnamon/desktop/interface/clock-show-date": [
+  "true"
+ ],
+ "/org/cinnamon/desktop/interface/cursor-theme": [
+  "'Bibata-Modern-Classic'",
+  "'Bibata-Modern-Classic-CaramOS'"
+ ],
+ "/org/cinnamon/desktop/interface/font-name": [
+  "'Be Vietnam Pro 10'"
+ ],
+ "/org/cinnamon/desktop/interface/gtk-theme": [
+  "'Cinnamon-Delight'"
+ ],
+ "/org/cinnamon/desktop/interface/icon-theme": [
+  "'Tela-circle-light'"
+ ],
+ "/org/cinnamon/desktop/keybindings/custom-keybindings/custom0/binding": [
+  "['<Super><Shift>s']"
+ ],
+ "/org/cinnamon/desktop/keybindings/custom-keybindings/custom0/command": [
+  "'flameshot gui'"
+ ],
+ "/org/cinnamon/desktop/keybindings/custom-keybindings/custom0/name": [
+  "'Flameshot'"
+ ],
+ "/org/cinnamon/desktop/keybindings/custom-keybindings/custom1/binding": [
+  "['Print']"
+ ],
+ "/org/cinnamon/desktop/keybindings/custom-keybindings/custom1/command": [
+  "'caramos-print-screen'"
+ ],
+ "/org/cinnamon/desktop/keybindings/custom-keybindings/custom1/name": [
+  "'Screenshot to clipboard'"
+ ],
+ "/org/cinnamon/desktop/keybindings/custom-keybindings/custom2/binding": [
+  "['<Super>v']"
+ ],
+ "/org/cinnamon/desktop/keybindings/custom-keybindings/custom2/command": [
+  "'caramos-clipboard'"
+ ],
+ "/org/cinnamon/desktop/keybindings/custom-keybindings/custom2/name": [
+  "'CopyQ'"
+ ],
+ "/org/cinnamon/desktop/keybindings/custom-list": [
+  "['custom0', 'custom1', 'custom2']"
+ ],
+ "/org/cinnamon/desktop/keybindings/looking-glass-keybinding": [
+  "@as []"
+ ],
+ "/org/cinnamon/desktop/keybindings/media-keys/area-screenshot": [
+  "@as []"
+ ],
+ "/org/cinnamon/desktop/keybindings/media-keys/area-screenshot-clip": [
+  "@as []"
+ ],
+ "/org/cinnamon/desktop/keybindings/media-keys/screensaver": [
+  "['<Control><Alt>l', '<Super>l', 'XF86ScreenSaver']"
+ ],
+ "/org/cinnamon/desktop/keybindings/media-keys/screenshot": [
+  "@as []"
+ ],
+ "/org/cinnamon/desktop/keybindings/media-keys/screenshot-clip": [
+  "@as []"
+ ],
+ "/org/cinnamon/desktop/keybindings/media-keys/window-screenshot": [
+  "@as []"
+ ],
+ "/org/cinnamon/desktop/keybindings/media-keys/window-screenshot-clip": [
+  "@as []"
+ ],
+ "/org/cinnamon/desktop/screensaver/font-date": [
+  "'Be Vietnam Pro 24'"
+ ],
+ "/org/cinnamon/desktop/screensaver/font-message": [
+  "'Be Vietnam Pro 14'"
+ ],
+ "/org/cinnamon/desktop/screensaver/font-time": [
+  "'Be Vietnam Pro 64'"
+ ],
+ "/org/cinnamon/desktop/screensaver/lock-delay": [
+  "uint32 600"
+ ],
+ "/org/cinnamon/desktop/wm/preferences/button-layout": [
+  "':minimize,maximize,close'"
+ ],
+ "/org/cinnamon/desktop/wm/preferences/theme": [
+  "'Cinnamon-Delight'"
+ ],
+ "/org/cinnamon/desktop/wm/preferences/titlebar-font": [
+  "'Be Vietnam Pro Bold 10'"
+ ],
+ "/org/cinnamon/enabled-applets": [
+  "['panel1:left:0:Cinnamenu@json:0', 'panel1:center:0:grouped-window-list@cinnamon.org:1', 'panel1:right:0:systray@cinnamon.org:2', 'panel1:right:1:caramos-printers@caramos:10', 'panel1:right:3:notifications@cinnamon.org:5', 'panel1:right:5:calendar@cinnamon.org:7', 'panel1:right:6:caramos-control-center@caramos:0', 'panel1:right:7:caramos-help@caramos:8', 'panel1:right:8:cornerbar@cinnamon.org:9']",
+  "['panel1:left:0:Cinnamenu@json:0', 'panel1:center:0:grouped-window-list@cinnamon.org:1', 'panel1:right:0:systray@cinnamon.org:2', 'panel1:right:1:notifications@cinnamon.org:5', 'panel1:right:2:calendar@cinnamon.org:7', 'panel1:right:3:caramos-control-center@caramos:0', 'panel1:right:4:caramos-help@caramos:8', 'panel1:right:5:cornerbar@cinnamon.org:9']",
+  "['panel1:left:0:Cinnamenu@json:0', 'panel1:center:0:grouped-window-list@cinnamon.org:1', 'panel1:right:0:systray@cinnamon.org:2', 'panel1:right:3:notifications@cinnamon.org:5', 'panel1:right:5:calendar@cinnamon.org:7', 'panel1:right:6:caramos-control-center@caramos:0', 'panel1:right:7:caramos-help@caramos:8', 'panel1:right:8:cornerbar@cinnamon.org:9']"
+ ],
+ "/org/cinnamon/favorite-apps": [
+  "@as []"
+ ],
+ "/org/cinnamon/next-applet-id": [
+  "11"
+ ],
+ "/org/cinnamon/panel-scale-text-icons": [
+  "false"
+ ],
+ "/org/cinnamon/panel-zone-icon-sizes": [
+  "'[{\"panelId\": 1, \"left\": 32, \"center\": 32, \"right\": 18}]'"
+ ],
+ "/org/cinnamon/panel-zone-symbolic-icon-sizes": [
+  "'[{\"panelId\": 1, \"left\": 20, \"center\": 20, \"right\": 16}]'"
+ ],
+ "/org/cinnamon/panels-height": [
+  "['1:48']"
+ ],
+ "/org/cinnamon/settings-daemon/plugins/power/lid-close-ac-action": [
+  "'nothing'"
+ ],
+ "/org/cinnamon/settings-daemon/plugins/power/sleep-inactive-battery-timeout": [
+  "900"
+ ],
+ "/org/cinnamon/system-icon": [
+  "'caramos-logo-symbolic'"
+ ],
+ "/org/cinnamon/theme/name": [
+  "'Cinnamon-Delight'"
+ ],
+ "/org/gnome/calculator/show-thousands": [
+  "true"
+ ],
+ "/org/gnome/desktop/background/picture-uri": [
+  "'file:///usr/share/backgrounds/caramos/default.png'"
+ ],
+ "/org/gnome/desktop/interface/cursor-theme": [
+  "'Bibata-Modern-Classic'",
+  "'Bibata-Modern-Classic-CaramOS'"
+ ],
+ "/org/gnome/desktop/interface/font-name": [
+  "'Be Vietnam Pro 10'"
+ ],
+ "/org/gnome/desktop/interface/gtk-theme": [
+  "'Cinnamon-Delight'"
+ ],
+ "/org/gnome/desktop/interface/icon-theme": [
+  "'Tela-circle-light'"
+ ],
+ "/org/gnome/desktop/wm/preferences/theme": [
+  "'Cinnamon-Delight'"
+ ],
+ "/org/gnome/gnome-system-monitor/graph-data-points": [
+  "30"
+ ],
+ "/org/gnome/gnome-system-monitor/graph-update-interval": [
+  "200"
+ ],
+ "/org/gnome/nm-applet/show-applet": [
+  "false"
+ ],
+ "/org/gtk/settings/file-chooser/window-size": [
+  "(880, 560)"
+ ],
+ "/org/mate/desktop/background/picture-filename": [
+  "'/usr/share/backgrounds/caramos/default.png'"
+ ],
+ "/org/mate/desktop/interface/gtk-theme": [
+  "'Cinnamon-Delight'"
+ ],
+ "/org/mate/desktop/interface/icon-theme": [
+  "'Tela-circle-light'"
+ ],
+ "/org/nemo/desktop/computer-icon-visible": [
+  "false"
+ ],
+ "/org/nemo/desktop/home-icon-visible": [
+  "false"
+ ],
+ "/org/nemo/desktop/network-icon-visible": [
+  "false"
+ ],
+ "/org/nemo/desktop/trash-icon-visible": [
+  "true"
+ ],
+ "/org/nemo/desktop/volumes-visible": [
+  "false"
+ ],
+ "/org/nemo/preferences/show-image-thumbnails": [
+  "'always'"
+ ],
+ "/org/nemo/window-state/side-pane-view": [
+  "'tree'"
+ ],
+ "/x/dm/slick-greeter/background": [
+  "'/usr/share/backgrounds/caramos/default.png'"
+ ],
+ "/x/dm/slick-greeter/font-name": [
+  "'Be Vietnam Pro 11'"
+ ],
+ "/x/dm/slick-greeter/icon-theme-name": [
+  "'Tela-circle-light'"
+ ],
+ "/x/dm/slick-greeter/theme-name": [
+  "'Cinnamon-Delight'"
+ ]
+},
+ "xfconf": {
+ "xfce4-desktop": {
+  "/backdrop/screen0/monitor0/image-path": [
+   [
+    "string",
+    "/usr/share/backgrounds/CaramOS/03-sage-mist-2k.jpg"
+   ]
+  ],
+  "/backdrop/screen0/monitor0/last-image": [
+   [
+    "string",
+    "/usr/share/backgrounds/CaramOS/03-sage-mist-2k.jpg"
+   ]
+  ],
+  "/backdrop/screen0/monitor0/last-single-image": [
+   [
+    "string",
+    "/usr/share/backgrounds/CaramOS/03-sage-mist-2k.jpg"
+   ]
+  ],
+  "/backdrop/screen0/monitor1/image-path": [
+   [
+    "string",
+    "/usr/share/backgrounds/CaramOS/03-sage-mist-2k.jpg"
+   ]
+  ],
+  "/backdrop/screen0/monitor1/last-image": [
+   [
+    "string",
+    "/usr/share/backgrounds/CaramOS/03-sage-mist-2k.jpg"
+   ]
+  ],
+  "/backdrop/screen0/monitor1/last-single-image": [
+   [
+    "string",
+    "/usr/share/backgrounds/CaramOS/03-sage-mist-2k.jpg"
+   ]
+  ],
+  "/backdrop/screen0/monitor2/image-path": [
+   [
+    "string",
+    "/usr/share/backgrounds/CaramOS/03-sage-mist-2k.jpg"
+   ]
+  ],
+  "/backdrop/screen0/monitor2/last-image": [
+   [
+    "string",
+    "/usr/share/backgrounds/CaramOS/03-sage-mist-2k.jpg"
+   ]
+  ],
+  "/backdrop/screen0/monitor2/last-single-image": [
+   [
+    "string",
+    "/usr/share/backgrounds/CaramOS/03-sage-mist-2k.jpg"
+   ]
+  ],
+  "/desktop-icons/file-icons/show-trash": [
+   [
+    "bool",
+    "true"
+   ]
+  ]
+ },
+ "xfce4-keyboard-shortcuts": {
+  "/commands/custom/<Alt>F1": [
+   [
+    "string",
+    "xfce4-popup-whiskermenu"
+   ]
+  ],
+  "/commands/custom/<Primary><Alt>Delete": [
+   [
+    "string",
+    "xfce4-session-logout"
+   ]
+  ],
+  "/commands/custom/<Primary>Print": [
+   [
+    "string",
+    "caramos-print-screen --delay 5"
+   ]
+  ],
+  "/commands/custom/<Shift><Super>s": [
+   [
+    "string",
+    "flameshot gui"
+   ]
+  ],
+  "/commands/custom/<Super>e": [
+   [
+    "string",
+    "exo-open --launch FileManager"
+   ]
+  ],
+  "/commands/custom/<Super>l": [
+   [
+    "string",
+    "xflock4"
+   ]
+  ],
+  "/commands/custom/<Super>v": [
+   [
+    "string",
+    "caramos-clipboard"
+   ]
+  ],
+  "/commands/custom/Print": [
+   [
+    "string",
+    "caramos-print-screen"
+   ]
+  ],
+  "/commands/custom/XF86AudioLowerVolume": [
+   [
+    "string",
+    "/usr/share/caramos-ota/xfce/caramos-volume down"
+   ]
+  ],
+  "/commands/custom/XF86AudioMicMute": [
+   [
+    "string",
+    "/usr/share/caramos-ota/xfce/caramos-volume mic-mute"
+   ]
+  ],
+  "/commands/custom/XF86AudioMute": [
+   [
+    "string",
+    "/usr/share/caramos-ota/xfce/caramos-volume mute"
+   ]
+  ],
+  "/commands/custom/XF86AudioRaiseVolume": [
+   [
+    "string",
+    "/usr/share/caramos-ota/xfce/caramos-volume up"
+   ]
+  ],
+  "/commands/default/<Alt>F1": [
+   [
+    "string",
+    "xfce4-popup-whiskermenu"
+   ]
+  ],
+  "/commands/default/<Primary><Alt>Delete": [
+   [
+    "string",
+    "xfce4-session-logout"
+   ]
+  ],
+  "/commands/default/<Primary>Print": [
+   [
+    "string",
+    "caramos-print-screen --delay 5"
+   ]
+  ],
+  "/commands/default/<Shift><Super>s": [
+   [
+    "string",
+    "flameshot gui"
+   ]
+  ],
+  "/commands/default/<Super>e": [
+   [
+    "string",
+    "exo-open --launch FileManager"
+   ]
+  ],
+  "/commands/default/<Super>l": [
+   [
+    "string",
+    "xflock4"
+   ]
+  ],
+  "/commands/default/<Super>v": [
+   [
+    "string",
+    "caramos-clipboard"
+   ]
+  ],
+  "/commands/default/Print": [
+   [
+    "string",
+    "caramos-print-screen"
+   ]
+  ],
+  "/commands/default/XF86AudioLowerVolume": [
+   [
+    "string",
+    "/usr/share/caramos-ota/xfce/caramos-volume down"
+   ]
+  ],
+  "/commands/default/XF86AudioMicMute": [
+   [
+    "string",
+    "/usr/share/caramos-ota/xfce/caramos-volume mic-mute"
+   ]
+  ],
+  "/commands/default/XF86AudioMute": [
+   [
+    "string",
+    "/usr/share/caramos-ota/xfce/caramos-volume mute"
+   ]
+  ],
+  "/commands/default/XF86AudioRaiseVolume": [
+   [
+    "string",
+    "/usr/share/caramos-ota/xfce/caramos-volume up"
+   ]
+  ],
+  "/xfwm4/custom/<Super>d": [
+   [
+    "string",
+    "show_desktop_key"
+   ]
+  ],
+  "/xfwm4/default/<Super>d": [
+   [
+    "string",
+    "show_desktop_key"
+   ]
+  ]
+ },
+ "xfce4-notifyd": {
+  "/notify-location": [
+   [
+    "string",
+    "bottom-right"
+   ]
+  ]
+ },
+ "xfce4-panel": {
+  "/panels": [
+   [
+    "array",
+    [
+     [
+      "int",
+      "1"
+     ],
+     [
+      "int",
+      "2"
+     ],
+     [
+      "int",
+      "3"
+     ]
+    ]
+   ]
+  ],
+  "/panels/dark-mode": [
+   [
+    "bool",
+    "false"
+   ]
+  ],
+  "/panels/panel-1/background-rgba": [
+   [
+    "array",
+    [
+     [
+      "double",
+      "0.000000"
+     ],
+     [
+      "double",
+      "0.000000"
+     ],
+     [
+      "double",
+      "0.000000"
+     ],
+     [
+      "double",
+      "0.000000"
+     ]
+    ]
+   ]
+  ],
+  "/panels/panel-1/background-style": [
+   [
+    "uint",
+    "1"
+   ]
+  ],
+  "/panels/panel-1/icon-size": [
+   [
+    "uint",
+    "32"
+   ]
+  ],
+  "/panels/panel-1/length": [
+   [
+    "uint",
+    "1"
+   ]
+  ],
+  "/panels/panel-1/length-adjust": [
+   [
+    "bool",
+    "true"
+   ]
+  ],
+  "/panels/panel-1/plugin-ids": [
+   [
+    "array",
+    [
+     [
+      "int",
+      "1"
+     ]
+    ]
+   ]
+  ],
+  "/panels/panel-1/position": [
+   [
+    "string",
+    "p=8;x=0;y=0"
+   ]
+  ],
+  "/panels/panel-1/size": [
+   [
+    "uint",
+    "48"
+   ]
+  ],
+  "/panels/panel-2/background-rgba": [
+   [
+    "array",
+    [
+     [
+      "double",
+      "0.000000"
+     ],
+     [
+      "double",
+      "0.000000"
+     ],
+     [
+      "double",
+      "0.000000"
+     ],
+     [
+      "double",
+      "0.000000"
+     ]
+    ]
+   ]
+  ],
+  "/panels/panel-2/background-style": [
+   [
+    "uint",
+    "1"
+   ]
+  ],
+  "/panels/panel-2/icon-size": [
+   [
+    "uint",
+    "32"
+   ]
+  ],
+  "/panels/panel-2/length": [
+   [
+    "uint",
+    "1"
+   ]
+  ],
+  "/panels/panel-2/length-adjust": [
+   [
+    "bool",
+    "true"
+   ]
+  ],
+  "/panels/panel-2/plugin-ids": [
+   [
+    "array",
+    [
+     [
+      "int",
+      "2"
+     ]
+    ]
+   ]
+  ],
+  "/panels/panel-2/position": [
+   [
+    "string",
+    "p=10;x=0;y=0"
+   ]
+  ],
+  "/panels/panel-2/position-locked": [
+   [
+    "bool",
+    "true"
+   ]
+  ],
+  "/panels/panel-2/size": [
+   [
+    "uint",
+    "48"
+   ]
+  ],
+  "/panels/panel-3/background-rgba": [
+   [
+    "array",
+    [
+     [
+      "double",
+      "0.000000"
+     ],
+     [
+      "double",
+      "0.000000"
+     ],
+     [
+      "double",
+      "0.000000"
+     ],
+     [
+      "double",
+      "0.000000"
+     ]
+    ]
+   ]
+  ],
+  "/panels/panel-3/background-style": [
+   [
+    "uint",
+    "1"
+   ]
+  ],
+  "/panels/panel-3/icon-size": [
+   [
+    "uint",
+    "16"
+   ]
+  ],
+  "/panels/panel-3/length": [
+   [
+    "uint",
+    "1"
+   ]
+  ],
+  "/panels/panel-3/length-adjust": [
+   [
+    "bool",
+    "true"
+   ]
+  ],
+  "/panels/panel-3/plugin-ids": [
+   [
+    "array",
+    [
+     [
+      "int",
+      "3"
+     ],
+     [
+      "int",
+      "5"
+     ],
+     [
+      "int",
+      "6"
+     ],
+     [
+      "int",
+      "15"
+     ]
+    ]
+   ]
+  ],
+  "/panels/panel-3/position": [
+   [
+    "string",
+    "p=4;x=0;y=0"
+   ]
+  ],
+  "/panels/panel-3/position-locked": [
+   [
+    "bool",
+    "true"
+   ]
+  ],
+  "/panels/panel-3/size": [
+   [
+    "uint",
+    "48"
+   ]
+  ],
+  "/plugins/plugin-15": [
+   [
+    "string",
+    "caramos-show-desktop"
+   ]
+  ],
+  "/plugins/plugin-2": [
+   [
+    "string",
+    "docklike"
+   ]
+  ],
+  "/plugins/plugin-3": [
+   [
+    "string",
+    "systray"
+   ]
+  ],
+  "/plugins/plugin-3/icon-size": [
+   [
+    "int",
+    "20"
+   ]
+  ],
+  "/plugins/plugin-3/names-visible": [
+   [
+    "array",
+    [
+     [
+      "string",
+      "networkmanager applet"
+     ]
+    ]
+   ]
+  ],
+  "/plugins/plugin-3/show-frame": [
+   [
+    "bool",
+    "false"
+   ]
+  ],
+  "/plugins/plugin-3/single-row": [
+   [
+    "bool",
+    "true"
+   ]
+  ],
+  "/plugins/plugin-3/square-icons": [
+   [
+    "bool",
+    "false"
+   ]
+  ],
+  "/plugins/plugin-3/symbolic-icons": [
+   [
+    "bool",
+    "true"
+   ]
+  ],
+  "/plugins/plugin-5": [
+   [
+    "string",
+    "caramos-control-center"
+   ]
+  ],
+  "/plugins/plugin-6": [
+   [
+    "string",
+    "launcher"
+   ]
+  ],
+  "/plugins/plugin-6/items": [
+   [
+    "array",
+    [
+     [
+      "string",
+      "/usr/share/caramos-ota/xfce/caramos-help-panel.desktop"
+     ]
+    ]
+   ]
+  ]
+ },
+ "xfce4-power-manager": {
+  "/xfce4-power-manager/blank-on-ac": [
+   [
+    "int",
+    "15"
+   ]
+  ],
+  "/xfce4-power-manager/blank-on-battery": [
+   [
+    "int",
+    "15"
+   ]
+  ]
+ },
+ "xfwm4": {
+  "/general/placement_ratio": [
+   [
+    "int",
+    "100"
+   ]
+  ],
+  "/general/show_dock_shadow": [
+   [
+    "bool",
+    "false"
+   ]
+  ],
+  "/general/theme": [
+   [
+    "string",
+    "Cinnamon-Delight"
+   ]
+  ],
+  "/general/title_font": [
+   [
+    "string",
+    "Be Vietnam Pro Bold 10"
+   ]
+  ],
+  "/general/vblank_mode": [
+   [
+    "string",
+    "xpresent"
+   ]
+  ]
+ },
+ "xsettings": {
+  "/Gtk/CursorThemeName": [
+   [
+    "string",
+    "Bibata-Modern-Classic-CaramOS"
+   ]
+  ],
+  "/Gtk/FontName": [
+   [
+    "string",
+    "Be Vietnam Pro 10"
+   ]
+  ],
+  "/Net/IconThemeName": [
+   [
+    "string",
+    "Tela-circle-light"
+   ]
+  ],
+  "/Net/SoundThemeName": [
+   [
+    "string",
+    "freedesktop"
+   ]
+  ],
+  "/Net/ThemeName": [
+   [
+    "string",
+    "Cinnamon-Delight"
+   ]
+  ]
+ }
+},
+ "spices": {
+ "Cinnamenu@json": {
+  "activate-on-hover": [
+   "false"
+  ],
+  "all-apps-old-style": [
+   "false"
+  ],
+  "applications-view-mode": [
+   "1"
+  ],
+  "apps-grid-icon-size": [
+   "64"
+  ],
+  "apps-list-icon-size": [
+   "24"
+  ],
+  "categories": [
+   "[]"
+  ],
+  "category-click": [
+   "true"
+  ],
+  "category-icon-size": [
+   "24"
+  ],
+  "custom-menu-height": [
+   "530"
+  ],
+  "custom-menu-width": [
+   "800"
+  ],
+  "description-placement": [
+   "0"
+  ],
+  "enable-animation": [
+   "false"
+  ],
+  "enable-autoscroll": [
+   "true"
+  ],
+  "enable-emoji-search": [
+   "true"
+  ],
+  "enable-home-folder-search": [
+   "true"
+  ],
+  "enable-web-bookmarks-search": [
+   "false"
+  ],
+  "enable-web-history-search": [
+   "false"
+  ],
+  "folder-categories": [
+   "[]"
+  ],
+  "hover-delay": [
+   "50"
+  ],
+  "menu-icon": [
+   "\"/usr/share/pixmaps/caramos-logo.png\""
+  ],
+  "menu-icon-custom": [
+   "true"
+  ],
+  "menu-icon-size": [
+   "24"
+  ],
+  "menu-icon-size-custom": [
+   "false"
+  ],
+  "menu-label": [
+   "\"\""
+  ],
+  "open-on-category": [
+   "0"
+  ],
+  "overlay-key": [
+   "\"Super_L::Super_R\""
+  ],
+  "recent-apps": [
+   "[]"
+  ],
+  "search-start-folder": [
+   "\"\""
+  ],
+  "show-categories": [
+   "true"
+  ],
+  "show-emoji-category": [
+   "true"
+  ],
+  "show-favorite-apps-category": [
+   "false"
+  ],
+  "show-hidden-files": [
+   "false"
+  ],
+  "show-home-folder-category": [
+   "true"
+  ],
+  "show-places-category": [
+   "true"
+  ],
+  "show-recents-category": [
+   "true"
+  ],
+  "show-sidebar": [
+   "true"
+  ],
+  "sidebar-favorites": [
+   "3"
+  ],
+  "sidebar-icon-size": [
+   "32"
+  ],
+  "sidebar-placement": [
+   "1"
+  ],
+  "use-box-style": [
+   "false"
+  ],
+  "use-tile-style": [
+   "false"
+  ],
+  "web-search-custom-url": [
+   "\"https://my-custom-search?q=\""
+  ],
+  "web-search-option": [
+   "1"
+  ],
+  "web-suggestions": [
+   "false"
+  ]
+ },
+ "blur-overview@nailfarmer.nailfarmer.com": {
+  "blendColor": [
+   "\"rgb(0,0,0)\""
+  ],
+  "blurType": [
+   "2"
+  ],
+  "colorBlend": [
+   "false"
+  ],
+  "opacity": [
+   "50"
+  ],
+  "radius": [
+   "10"
+  ]
+ },
+ "grouped-window-list@cinnamon.org": {
+  "number-display": [
+   "true"
+  ],
+  "pinned-apps": [
+   "[\"firefox.desktop\", \"nemo.desktop\", \"caramos-app-center.desktop\", \"cinnamon-settings.desktop\"]"
+  ]
+ },
+ "sound@cinnamon.org": {
+  "_knownPlayers": [
+   "[\"banshee\", \"vlc\", \"rhythmbox\"]"
+  ],
+  "alwaysShowMuteInput": [
+   "false"
+  ],
+  "extendedPlayerControl": [
+   "false"
+  ],
+  "hideSystray": [
+   "true"
+  ],
+  "horizontalScroll": [
+   "false"
+  ],
+  "keyOpen": [
+   "\"::\""
+  ],
+  "middleClickAction": [
+   "\"mute\""
+  ],
+  "middleShiftClickAction": [
+   "\"in_mute\""
+  ],
+  "playerControl": [
+   "true"
+  ],
+  "showalbum": [
+   "false"
+  ],
+  "showtrack": [
+   "false"
+  ],
+  "tooltipShowArtistTitle": [
+   "true"
+  ],
+  "tooltipShowPlayer": [
+   "true"
+  ],
+  "tooltipShowVolume": [
+   "true"
+  ],
+  "truncatetext": [
+   "30"
+  ]
+ }
+},
+ "ini": {
+ ".config/environment.d/90-fcitx5-lotus.conf": {
+  "": {
+   "CLUTTER_IM_MODULE": [
+    "fcitx"
+   ],
+   "GLFW_IM_MODULE": [
+    "ibus"
+   ],
+   "GTK_IM_MODULE": [
+    "fcitx"
+   ],
+   "QT_IM_MODULE": [
+    "fcitx"
+   ],
+   "SDL_IM_MODULE": [
+    "fcitx"
+   ],
+   "XMODIFIERS": [
+    "@im=fcitx"
+   ]
+  }
+ },
+ ".config/fcitx5/conf/lotus.conf": {
+  "": {
+   "InputMethod": [
+    "\"Telex\""
+   ],
+   "Mode": [
+    "\"Preedit\""
+   ],
+   "ModeMenuKey": [
+    "\"grave\""
+   ],
+   "OutputCharset": [
+    "\"Unicode\""
+   ],
+   "ShowModePreedit": [
+    "True"
+   ]
+  }
+ },
+ ".config/fcitx5/config": {
+  "Behavior": {
+   "ActiveByDefault": [
+    "True"
+   ],
+   "AllowInputMethodForPassword": [
+    "False"
+   ],
+   "AutoSavePeriod": [
+    "30"
+   ],
+   "CompactInputMethodInformation": [
+    "True"
+   ],
+   "CustomXkbOption": [
+    ""
+   ],
+   "DefaultPageSize": [
+    "5"
+   ],
+   "DisabledAddons": [
+    ""
+   ],
+   "EnabledAddons": [
+    ""
+   ],
+   "OverrideXkbOption": [
+    "False"
+   ],
+   "PreeditEnabledByDefault": [
+    "True"
+   ],
+   "PreloadInputMethod": [
+    "True"
+   ],
+   "ShareInputState": [
+    "All"
+   ],
+   "ShowFirstInputMethodInformation": [
+    "True"
+   ],
+   "ShowInputMethodInformation": [
+    "True"
+   ],
+   "ShowPreeditForPassword": [
+    "False"
+   ],
+   "resetStateWhenFocusIn": [
+    "No"
+   ],
+   "showInputMethodInformationWhenFocusIn": [
+    "False"
+   ]
+  },
+  "Hotkey": {
+   "ActivateKeys": [
+    ""
+   ],
+   "AltTriggerKeys": [
+    ""
+   ],
+   "DeactivateKeys": [
+    ""
+   ],
+   "EnumerateBackwardKeys": [
+    ""
+   ],
+   "EnumerateForwardKeys": [
+    ""
+   ],
+   "EnumerateSkipFirst": [
+    "False"
+   ],
+   "EnumerateWithTriggerKeys": [
+    "True"
+   ],
+   "ModifierOnlyKeyTimeout": [
+    "500"
+   ]
+  },
+  "Hotkey/TriggerKeys": {
+   "0": [
+    "Control+Shift_L"
+   ],
+   "1": [
+    "Control+Shift_R"
+   ]
+  }
+ },
+ ".config/mimeapps.list": {
+  "Default Applications": {
+   "application/pdf": [
+    "xreader.desktop"
+   ],
+   "audio/mpeg": [
+    "celluloid.desktop"
+   ],
+   "image/gif": [
+    "xviewer.desktop"
+   ],
+   "image/jpeg": [
+    "xviewer.desktop"
+   ],
+   "image/png": [
+    "xviewer.desktop"
+   ],
+   "image/svg+xml": [
+    "xviewer.desktop"
+   ],
+   "text/html": [
+    "google-chrome.desktop"
+   ],
+   "text/plain": [
+    "xed.desktop"
+   ],
+   "video/mp4": [
+    "celluloid.desktop"
+   ],
+   "video/webm": [
+    "celluloid.desktop"
+   ],
+   "video/x-matroska": [
+    "celluloid.desktop"
+   ],
+   "x-scheme-handler/about": [
+    "google-chrome.desktop"
+   ],
+   "x-scheme-handler/http": [
+    "google-chrome.desktop"
+   ],
+   "x-scheme-handler/https": [
+    "google-chrome.desktop"
+   ],
+   "x-scheme-handler/unknown": [
+    "google-chrome.desktop"
+   ]
+  }
+ },
+ ".config/xfce4/helpers.rc": {
+  "": {
+   "FileManager": [
+    "nemo"
+   ]
+  }
+ },
+ ".config/xfce4/panel/docklike.rc": {
+  "user": {
+   "forceIconSize": [
+    "true"
+   ],
+   "iconSize": [
+    "32"
+   ],
+   "inactiveColor": [
+    "rgb(31,158,222)"
+   ],
+   "inactiveIndicatorStyle": [
+    "1"
+   ],
+   "indicatorColor": [
+    "rgb(31,158,222)"
+   ],
+   "indicatorColorFromTheme": [
+    "false"
+   ],
+   "indicatorOrientation": [
+    "1"
+   ],
+   "indicatorStyle": [
+    "1"
+   ],
+   "middleButtonBehavior": [
+    "1"
+   ],
+   "onlyDisplayScreen": [
+    "false"
+   ],
+   "onlyDisplayVisible": [
+    "false"
+   ],
+   "pinned": [
+    "firefox;nemo;caramos-app-center;xfce-settings-manager;"
+   ],
+   "showPreviews": [
+    "false"
+   ],
+   "showWindowCount": [
+    "false"
+   ]
+  }
+ },
+ ".config/xfce4/panel/whiskermenu-1.rc": {
+  "": {
+   "button-icon": [
+    "/usr/share/pixmaps/caramos-logo.png"
+   ],
+   "favorites": [
+    "firefox.desktop,nemo.desktop,caramos-app-center.desktop,caramos-lab.desktop,caramos-update-center.desktop,caramos-driver-check.desktop,xfce4-terminal.desktop,xfce-settings-manager.desktop"
+   ],
+   "menu-opacity": [
+    "99"
+   ]
+  }
+ }
+},
+ "files": {
+ ".config/autostart/flameshot.desktop": [
+  "3748f12367c0905f6569e3c9d6fc8f3f84259a36edd5d00fd1f81e4809012ec9",
+  "3b5535ce1d55f75bbe492201df38c0148c9482d302de21c039c995f9255d444f",
+  "94b24e01f2ba8c1890ba21441c80415ef00017fe604d319df806ab2ac0d47f03"
+ ],
+ ".config/autostart/mintreport.desktop": [
+  "acfeba10bdb5b7f4b38c3d6a6046d7edcebc2ea586210ce72d9c883a932d8975"
+ ],
+ ".config/caramos-theme-applied": [
+  "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+ ],
+ ".config/cinnamon/.gitkeep": [
+  "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+ ],
+ ".config/environment.d/90-fcitx5-lotus.conf": [
+  "4575fe69f8f7efe16c5dc3bdf6d4dc7edd4be14adc110c98f02bed2842a56a89"
+ ],
+ ".config/fcitx5/conf/lotus.conf": [
+  "fc0153998e087a1ab93b7e5dc73c1b2035c1c909da6cec83d78fcea80b8eb00e"
+ ],
+ ".config/fcitx5/config": [
+  "dfef1ddbb74ff9f72be19bd99efc2eff22e130041b8d531d473bc2ba3af4f622"
+ ],
+ ".config/fcitx5/profile": [
+  "e1f8848e8310e4b90a771c5acfae76c0b2116e7adf16c5560e37d35d9ad57b09"
+ ],
+ ".config/mimeapps.list": [
+  "5e5798b64963c0732872836714e7a169f8afadabc82b191a003ceae22a8a56d7"
+ ],
+ ".icons/.gitkeep": [
+  "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+ ],
+ ".linuxmint/mintwelcome/norun.flag": [
+  "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+ ],
+ ".local/share/locale/ar/LC_MESSAGES/Cinnamenu@json.mo": [
+  "fddc7d47d4b16185e567cf4a04c6fbcb1c0ef592ca9b05ebaf5883aa74a819a4"
+ ],
+ ".local/share/locale/ar/LC_MESSAGES/weather@mockturtl.mo": [
+  "b56c06a0cc5a862e13b184b65cb5795f1123ad51ab7bf98ce558e79e4101ea26"
+ ],
+ ".local/share/locale/be/LC_MESSAGES/weather@mockturtl.mo": [
+  "44a120fa87485e776757c3244bd2ede98f9f0d6bff64ef08200d9b985b19461a"
+ ],
+ ".local/share/locale/bg/LC_MESSAGES/Cinnamenu@json.mo": [
+  "05a743693da89858eb04110f28478a44471ad182d0748bcee27d89199b13e0dc"
+ ],
+ ".local/share/locale/bg/LC_MESSAGES/weather@mockturtl.mo": [
+  "f0f6b414c91b4c1121dc24d1593f34c5904c43f6685532ef755309a2e9105f22"
+ ],
+ ".local/share/locale/bg_BG/LC_MESSAGES/create-desktop-shortcut@anaximeno.mo": [
+  "011d8f97a39754f281040d726b583236727992da51eba09a4ec1cd615caf4c4e"
+ ],
+ ".local/share/locale/bn/LC_MESSAGES/Cinnamenu@json.mo": [
+  "3a3fc58d014937c15b7565f3e7dca5c779f04e42f79ba22ba7dcc0618dfcaf4c"
+ ],
+ ".local/share/locale/ca/LC_MESSAGES/Cinnamenu@json.mo": [
+  "648a26f6d2c88e8eabcc996a2d73786dff4d2841f6d3e0709f8736f8cdeea29f"
+ ],
+ ".local/share/locale/ca/LC_MESSAGES/blur-overview@nailfarmer.nailfarmer.com.mo": [
+  "79b409340f613d224b9b38f0219f2c6ac42d5aa3ba8282e541319e6ef6835fe1"
+ ],
+ ".local/share/locale/ca/LC_MESSAGES/cinnamon-dynamic-wallpaper@TobiZog.mo": [
+  "857f625439216b4a3d6f5964b9d382678184d486f2945e79b5e199de5afeaa42"
+ ],
+ ".local/share/locale/ca/LC_MESSAGES/create-desktop-shortcut@anaximeno.mo": [
+  "5cbe62a8d7aea9c18df390d6f0fd3532aebe0631bc89305246642154b418fdb6"
+ ],
+ ".local/share/locale/ca/LC_MESSAGES/weather@mockturtl.mo": [
+  "ab0fcb9b513624a5aa9b0973d936b959f7ceb3507d39c3209177b9607aa45f27"
+ ],
+ ".local/share/locale/cs/LC_MESSAGES/Cinnamenu@json.mo": [
+  "10c406e8fcc229604c08bc224011e5941096eb48a96c985346032ba814cee5f4"
+ ],
+ ".local/share/locale/cs/LC_MESSAGES/create-desktop-shortcut@anaximeno.mo": [
+  "5c9795f544a6a801b5c8df9e59fa60d8f0570e1208a21a4793ef8fd1e027c23f"
+ ],
+ ".local/share/locale/cs/LC_MESSAGES/weather@mockturtl.mo": [
+  "a78e8567d9c9460eff05f70cf9155fa6f2ef9429d969d840c250206da98f9fe3"
+ ],
+ ".local/share/locale/da/LC_MESSAGES/Cinnamenu@json.mo": [
+  "c2071e764e0e1e5066ce95021e01bf114fe6e9902bc9bb64a8d7628eb3d229d2"
+ ],
+ ".local/share/locale/da/LC_MESSAGES/blur-overview@nailfarmer.nailfarmer.com.mo": [
+  "8f7f75c9f7f6c1ad6315ea796232ccb99b1ee453922353da3746238ae700573b"
+ ],
+ ".local/share/locale/da/LC_MESSAGES/cinnamon-dynamic-wallpaper@TobiZog.mo": [
+  "5efd411e0655b65937f2e28cb07962f2440b7fb26197b6165492b2e6a8a7bb4e"
+ ],
+ ".local/share/locale/da/LC_MESSAGES/create-desktop-shortcut@anaximeno.mo": [
+  "ce89c1730d442fbd67a868351d146f4007e20af470f2fc6fc7afb13b667f2901"
+ ],
+ ".local/share/locale/da/LC_MESSAGES/weather@mockturtl.mo": [
+  "427bf9765f120adc9c32d4378c25398c545ab12c1c539218bb48db9e36ff4335"
+ ],
+ ".local/share/locale/de/LC_MESSAGES/Cinnamenu@json.mo": [
+  "16d2728bc0fef3dae201617de0928a00502865ae09fb13b8ec3464b645eff478"
+ ],
+ ".local/share/locale/de/LC_MESSAGES/blur-overview@nailfarmer.nailfarmer.com.mo": [
+  "8153ce386457a2bf123d3ae888f666dc7085defb417c6549b2f33257321f3d70"
+ ],
+ ".local/share/locale/de/LC_MESSAGES/cinnamon-dynamic-wallpaper@TobiZog.mo": [
+  "b9c2a996793ab525ec007280a46e6ab63877728dad03977f10e1b562446501d6"
+ ],
+ ".local/share/locale/de/LC_MESSAGES/create-desktop-shortcut@anaximeno.mo": [
+  "de4c4963988283d57c9380eb20a1150c78f110fe24d13f8fc35a29149b8fdf9d"
+ ],
+ ".local/share/locale/de/LC_MESSAGES/weather@mockturtl.mo": [
+  "aa0eec10de15bcb84b5e92805029a5bc525fe1d656e7348b7ef1ec308f00106a"
+ ],
+ ".local/share/locale/el/LC_MESSAGES/Cinnamenu@json.mo": [
+  "3e1f3ba28823e19bb98f59e9a7044257b04a59df0979287ec3a05726a37092c1"
+ ],
+ ".local/share/locale/el/LC_MESSAGES/weather@mockturtl.mo": [
+  "cd825937d29576daad1f90e60f828a10dd713bbafa0e90a0692274c451b408ef"
+ ],
+ ".local/share/locale/es/LC_MESSAGES/Cinnamenu@json.mo": [
+  "4bbb6ef9628416d0c029293dbe6d704392ebad13b6096ce6c5a369339c675432"
+ ],
+ ".local/share/locale/es/LC_MESSAGES/blur-overview@nailfarmer.nailfarmer.com.mo": [
+  "56fa4329a131cefacce492a67bc4a331d50a17fe70e4f58e0982a788886ace2d"
+ ],
+ ".local/share/locale/es/LC_MESSAGES/cinnamon-dynamic-wallpaper@TobiZog.mo": [
+  "6965de44c03a66fd9168a56e4d7050c3c5ffd4bf8fa4abe32f5d3eb0512d87dd"
+ ],
+ ".local/share/locale/es/LC_MESSAGES/create-desktop-shortcut@anaximeno.mo": [
+  "91d4e7c1258b67637ae4c9d3bff040e5d5eeef32c0ca0e026220dea33b36bb8f"
+ ],
+ ".local/share/locale/es/LC_MESSAGES/weather@mockturtl.mo": [
+  "cdcc5e3b943ed0672cba3689bc58958f5381294e64eb1af03853d7384de5df99"
+ ],
+ ".local/share/locale/et/LC_MESSAGES/Cinnamenu@json.mo": [
+  "f0fe323c427db507989e5e34d30615bb985d7f1759a41bf10ebf855b36ea7575"
+ ],
+ ".local/share/locale/eu/LC_MESSAGES/Cinnamenu@json.mo": [
+  "b6cbb3d78bea973abb641bf24ff3dce6c01a7d1c8fe3bd4c9154798aa3f9b545"
+ ],
+ ".local/share/locale/eu/LC_MESSAGES/blur-overview@nailfarmer.nailfarmer.com.mo": [
+  "8a6896aec93ff8d523fad047f5472bd59875d5ebfbf230999cd67e94960656f0"
+ ],
+ ".local/share/locale/eu/LC_MESSAGES/cinnamon-dynamic-wallpaper@TobiZog.mo": [
+  "2d62751a735fd1bc07186bfd15719bebe75b0a5170b773092aa3433e859920d6"
+ ],
+ ".local/share/locale/eu/LC_MESSAGES/create-desktop-shortcut@anaximeno.mo": [
+  "63fa358f4c934c81bbbb788b655a53ae07a0adc0b3f2da6407144f357b751693"
+ ],
+ ".local/share/locale/eu/LC_MESSAGES/weather@mockturtl.mo": [
+  "48ff4ea764f5b1a202fd617c0acb26633fff5dce6b7c0641d7af489e630ec7d7"
+ ],
+ ".local/share/locale/fa/LC_MESSAGES/Cinnamenu@json.mo": [
+  "1e909321dbcbb2d7d4a07815e3cd41b098e686b50bc4ba9c43d0d770af6c8597"
+ ],
+ ".local/share/locale/fi/LC_MESSAGES/Cinnamenu@json.mo": [
+  "754ca55c2780ab418ab45e102812e4fc8935d3305ccd447a49a26b18e29fcc8a"
+ ],
+ ".local/share/locale/fi/LC_MESSAGES/blur-overview@nailfarmer.nailfarmer.com.mo": [
+  "991db523f79d4eb245ba287586509ae03bfe2668f398aa503341bc727acb1366"
+ ],
+ ".local/share/locale/fi/LC_MESSAGES/cinnamon-dynamic-wallpaper@TobiZog.mo": [
+  "e84ccbcf4977b74801cfcd1c4d33675e176c00665a4dc2bb2c8038383030b35e"
+ ],
+ ".local/share/locale/fi/LC_MESSAGES/create-desktop-shortcut@anaximeno.mo": [
+  "28af4b7cdbb6e7b4a869556faeb8f86495006073d5dde92c55b140113ace1832"
+ ],
+ ".local/share/locale/fi/LC_MESSAGES/weather@mockturtl.mo": [
+  "a16c0dcc81b27513fd633b8352ada1a0d9dbd1e5ffb2177c54bf5d5299427650"
+ ],
+ ".local/share/locale/fr/LC_MESSAGES/Cinnamenu@json.mo": [
+  "8afa9c282766e82e060d4d5d36fc5e64de911d599dad94b191f9d588c3ee7417"
+ ],
+ ".local/share/locale/fr/LC_MESSAGES/blur-overview@nailfarmer.nailfarmer.com.mo": [
+  "d9a0a68fa12bd74568acf1d533723afbff98c7bae9eaa75eddfb55e7b2bafce3"
+ ],
+ ".local/share/locale/fr/LC_MESSAGES/cinnamon-dynamic-wallpaper@TobiZog.mo": [
+  "c496f9f4c4ae842798a0a0fab16a46ebd13f8b28dbef5b6b1c1300f48a55de48"
+ ],
+ ".local/share/locale/fr/LC_MESSAGES/create-desktop-shortcut@anaximeno.mo": [
+  "be826d227711a082b9855bcf678b340f4836adcacb5fe89dcebc7d75645ba893"
+ ],
+ ".local/share/locale/fr/LC_MESSAGES/weather@mockturtl.mo": [
+  "8f026d19f0c68c2f5dcbc63b70cd85222bcce5d6e52a30663c899cc60913c502"
+ ],
+ ".local/share/locale/he/LC_MESSAGES/Cinnamenu@json.mo": [
+  "fc9be7cb21369832aa5759bad90e1b27a4f7f1258668067c79f26aad275e9918"
+ ],
+ ".local/share/locale/he/LC_MESSAGES/weather@mockturtl.mo": [
+  "0f0ad3eaf73c77b9cde275b1e45697b50f54699dce780a9466718e96375e53a5"
+ ],
+ ".local/share/locale/hi/LC_MESSAGES/Cinnamenu@json.mo": [
+  "66c3abf790727f037ae75172ab841aee4faefb2157d343ab32ceede0b8dcac01"
+ ],
+ ".local/share/locale/hr/LC_MESSAGES/Cinnamenu@json.mo": [
+  "f8dbc2055ee1b1d2c9d2f355039756cc2487c9565c9f28e92397423f39e02ba3"
+ ],
+ ".local/share/locale/hr/LC_MESSAGES/create-desktop-shortcut@anaximeno.mo": [
+  "406528e9ad27a967e936d13430768be8fd3e4fb844eb01700bf6b8d2ce2b3e06"
+ ],
+ ".local/share/locale/hr/LC_MESSAGES/weather@mockturtl.mo": [
+  "05b46f3813ecf763fea2e3770d0efe98f6f04280194e60b085333736a5251de3"
+ ],
+ ".local/share/locale/hu/LC_MESSAGES/Cinnamenu@json.mo": [
+  "86d7ab00b7e4760171ee84cd628e8f6c113afc2c1bc5c6fc43ee182f1af05986"
+ ],
+ ".local/share/locale/hu/LC_MESSAGES/blur-overview@nailfarmer.nailfarmer.com.mo": [
+  "49e7d9e3406f227922d337fed5a63f37dd5b7c921913bc36fc6bdb6c1705db76"
+ ],
+ ".local/share/locale/hu/LC_MESSAGES/cinnamon-dynamic-wallpaper@TobiZog.mo": [
+  "c9fa96f30dea27e87b09f136cfa3cd7cb904d2653c80ca7140a5657aba6dc1f9"
+ ],
+ ".local/share/locale/hu/LC_MESSAGES/create-desktop-shortcut@anaximeno.mo": [
+  "de9c03335b52e58688c73c4886ae5be3fbc215f0937abe364587e19048c89b9f"
+ ],
+ ".local/share/locale/hu/LC_MESSAGES/weather@mockturtl.mo": [
+  "e2c20f6a76d64bd51b23e17272bea0ab9008a183dfd3cac9aac21ef6a859b140"
+ ],
+ ".local/share/locale/id/LC_MESSAGES/Cinnamenu@json.mo": [
+  "704190db019b5379f3f672bc868e8c005493dd76ce617fcec0eff5d519f03242"
+ ],
+ ".local/share/locale/id/LC_MESSAGES/weather@mockturtl.mo": [
+  "24823a30638b287ee8762bb7dd7d99f2a50a47465bed7412ab869e9dc0fe8611"
+ ],
+ ".local/share/locale/is/LC_MESSAGES/Cinnamenu@json.mo": [
+  "912b64883f79775c54181406896d5dda0a90dcb01560181bfc1e887ee3088ca1"
+ ],
+ ".local/share/locale/is/LC_MESSAGES/weather@mockturtl.mo": [
+  "af35dfdcc5687f156ea5a1a4ff95f9b52e133c1dc442cf88f523170166e46049"
+ ],
+ ".local/share/locale/it/LC_MESSAGES/Cinnamenu@json.mo": [
+  "a5442d3a51217e28da849631102d4148e6ebe2efd219947083df6cadaf92d884"
+ ],
+ ".local/share/locale/it/LC_MESSAGES/blur-overview@nailfarmer.nailfarmer.com.mo": [
+  "44dd3536244e87ac1ad9fad994e6330ca08ef21ae287d5401502fb163365c5ce"
+ ],
+ ".local/share/locale/it/LC_MESSAGES/cinnamon-dynamic-wallpaper@TobiZog.mo": [
+  "7e85bdb1b34622b6756750b229c972d442730fd25e4dbb63bb0e08620f7c24f8"
+ ],
+ ".local/share/locale/it/LC_MESSAGES/create-desktop-shortcut@anaximeno.mo": [
+  "e6e1b322e04f763e7dadc74320ef4fd68304ed463ef9dee77ec045c591d50591"
+ ],
+ ".local/share/locale/it/LC_MESSAGES/weather@mockturtl.mo": [
+  "9c578cdbb473973e55cfbcb2edddc04aff02abd67463aa71320d31b440471261"
+ ],
+ ".local/share/locale/ja/LC_MESSAGES/Cinnamenu@json.mo": [
+  "da2d33e79a8cdee75ec566de4152447bce64ec7f30c8a8eb7607c78a0efec6f0"
+ ],
+ ".local/share/locale/ja/LC_MESSAGES/create-desktop-shortcut@anaximeno.mo": [
+  "69ea0545ad484717eee543558501ea5733484186761afc30108adf3e5ec8bf35"
+ ],
+ ".local/share/locale/ja/LC_MESSAGES/weather@mockturtl.mo": [
+  "5d182120762fb5f0218b93c7434daf8e82e012efeee350c9f859faa1f950a716"
+ ],
+ ".local/share/locale/ko/LC_MESSAGES/weather@mockturtl.mo": [
+  "16c370c707d2264c393f9c0414a0dec439ee645347fab5a1fef5e8dca32645a6"
+ ],
+ ".local/share/locale/lt/LC_MESSAGES/Cinnamenu@json.mo": [
+  "b7ac8bec6644eff7fcdab2ba0193aabb8f62c6ae7490ce1140dbd5786e48aabd"
+ ],
+ ".local/share/locale/lt/LC_MESSAGES/weather@mockturtl.mo": [
+  "1c3485405b416145c84b5089d4fe2d5452372eff18688a57e12e7dd5d0b8c22b"
+ ],
+ ".local/share/locale/lv/LC_MESSAGES/Cinnamenu@json.mo": [
+  "2393848e0068f16d1fc7a31588a539d44852b2780dba83eba1f10667fcc7c819"
+ ],
+ ".local/share/locale/lv/LC_MESSAGES/weather@mockturtl.mo": [
+  "3f89b23ef261e6685cc411c5c0031533df9caf84ff977de4bd529728a8884711"
+ ],
+ ".local/share/locale/nb/LC_MESSAGES/Cinnamenu@json.mo": [
+  "2713148ae5b6e896acfbd8a485aee48e5daeaad8d885796455b05724da5d1821"
+ ],
+ ".local/share/locale/nb/LC_MESSAGES/weather@mockturtl.mo": [
+  "2074ec17676dcd4d0fb33177641b1180875df4f98ac87f7a9375717261baf9f7"
+ ],
+ ".local/share/locale/nl/LC_MESSAGES/Cinnamenu@json.mo": [
+  "c42fbad6177d222c8c73155a42c0e0b0db1265c8b40ca38f31232f0053be361d"
+ ],
+ ".local/share/locale/nl/LC_MESSAGES/blur-overview@nailfarmer.nailfarmer.com.mo": [
+  "60646ce653cb16eca15471e2c697482ba0bf0546f0aeb465863c268b853949cc"
+ ],
+ ".local/share/locale/nl/LC_MESSAGES/cinnamon-dynamic-wallpaper@TobiZog.mo": [
+  "43a8b62023a813ff9d9086b28c6a66500c15182a52df45f1e2c9a35f48ee6848"
+ ],
+ ".local/share/locale/nl/LC_MESSAGES/create-desktop-shortcut@anaximeno.mo": [
+  "2dc0aeb724c502c723676986d4b8b730de9053206185bccd343574184632fb48"
+ ],
+ ".local/share/locale/nl/LC_MESSAGES/weather@mockturtl.mo": [
+  "ac05805cf2424e7051092224173aca6e23cb12c41397299b3fa8ab5622fecf55"
+ ],
+ ".local/share/locale/oc/LC_MESSAGES/Cinnamenu@json.mo": [
+  "3f943fcdf88f69b644d43b4ddeea3ad3ec613aef5ed4f9622847f48178a9afe0"
+ ],
+ ".local/share/locale/pl/LC_MESSAGES/Cinnamenu@json.mo": [
+  "f274b3b2e8070c4a8a1f5245e66fc12651151680b96ef9dbf7bf332df3a77936"
+ ],
+ ".local/share/locale/pl/LC_MESSAGES/weather@mockturtl.mo": [
+  "eb3aef311ce53197f19a948f72b683d0c4268f4702b08b18cf1efb3c6beb67dc"
+ ],
+ ".local/share/locale/pt/LC_MESSAGES/Cinnamenu@json.mo": [
+  "3f9d323540f1444a8a897203f5704253b28a4ceb01a4bd947ef07373380d517e"
+ ],
+ ".local/share/locale/pt/LC_MESSAGES/create-desktop-shortcut@anaximeno.mo": [
+  "a058e477074dedfce59ad075b9b6580e04fd9ed2920a718d687ddc1e45b5c6da"
+ ],
+ ".local/share/locale/pt/LC_MESSAGES/weather@mockturtl.mo": [
+  "e1e3406a54763debdddc7816495034d11aa68549e1678eebd2794df00c607a63"
+ ],
+ ".local/share/locale/pt_BR/LC_MESSAGES/Cinnamenu@json.mo": [
+  "6b4c5350be4e06d2ecb3b03306c072b3a3648c06014298390746bf7885c316ce"
+ ],
+ ".local/share/locale/pt_BR/LC_MESSAGES/blur-overview@nailfarmer.nailfarmer.com.mo": [
+  "5e1bd7c053b431ec62096355fa552c53191c77efa0a27ecaaaa6f895e714990d"
+ ],
+ ".local/share/locale/pt_BR/LC_MESSAGES/create-desktop-shortcut@anaximeno.mo": [
+  "2a0f060151406def6eb430bb45ac35ddf25ec2b64fffc5d7cf0a3c3ad17f419c"
+ ],
+ ".local/share/locale/pt_BR/LC_MESSAGES/weather@mockturtl.mo": [
+  "afdf7e391636f021d495758eae06ddc7e15545c340d38a662a83808a31334edd"
+ ],
+ ".local/share/locale/ro/LC_MESSAGES/Cinnamenu@json.mo": [
+  "b423b1fa8636aa51f7dbb47ba794e787c69b6fb3b6936428e5915bd26c9d80dc"
+ ],
+ ".local/share/locale/ro/LC_MESSAGES/blur-overview@nailfarmer.nailfarmer.com.mo": [
+  "c428bcf99c79dfb125c197e00c1f077c8b555f72627ea7ddc4f68acc150e1c28"
+ ],
+ ".local/share/locale/ro/LC_MESSAGES/weather@mockturtl.mo": [
+  "b87dce22be30cf93881c2ff3f7c6bcffc3a66cb7ebb526d3531c8fbf5611ef14"
+ ],
+ ".local/share/locale/ru/LC_MESSAGES/Cinnamenu@json.mo": [
+  "a85db5a85e53408eb46310aa72ad4a9b24e5199ee4a9d0b70f4b6aca53255d60"
+ ],
+ ".local/share/locale/ru/LC_MESSAGES/blur-overview@nailfarmer.nailfarmer.com.mo": [
+  "3ae63655b6e1e1594c0d4d933b5de7ba3e073861bc40e4120dfb4d0a61f168c3"
+ ],
+ ".local/share/locale/ru/LC_MESSAGES/cinnamon-dynamic-wallpaper@TobiZog.mo": [
+  "f29abc83af6f3b17b91d9f63763b0d7d44a6d444c32b3af63db16ee0c29db11b"
+ ],
+ ".local/share/locale/ru/LC_MESSAGES/create-desktop-shortcut@anaximeno.mo": [
+  "72b0601bdc358387a2588b6e63cc9d65ff88816478169a1ba95073da748ee8c2"
+ ],
+ ".local/share/locale/ru/LC_MESSAGES/weather@mockturtl.mo": [
+  "b8537390a207667c037684046d4a4d45d27b709471a7b85d7298130918aa70c3"
+ ],
+ ".local/share/locale/sk/LC_MESSAGES/Cinnamenu@json.mo": [
+  "915f8c56a02b9495c29cfa4dcf89ff2af6c368d9f0d0c2e04905b0e33b2261e3"
+ ],
+ ".local/share/locale/sk/LC_MESSAGES/weather@mockturtl.mo": [
+  "db3a4c4c9b81062a4b15a73899ab1ab735b5b281011ca5e165142328d23c3526"
+ ],
+ ".local/share/locale/sl/LC_MESSAGES/weather@mockturtl.mo": [
+  "291e46d7206621761bd8e2f80ec800f25250d8bdc4f6d370a7a73d57eb5dd366"
+ ],
+ ".local/share/locale/sr/LC_MESSAGES/Cinnamenu@json.mo": [
+  "d26cbc70e91f197e55073e45835062a265ef69f8cdf5af9d22e567ef5abb3dfc"
+ ],
+ ".local/share/locale/sr/LC_MESSAGES/weather@mockturtl.mo": [
+  "f0535e1f48bd66138d6ca7361b4bbcc47cfbff649cafb10826fa332826c1f1c2"
+ ],
+ ".local/share/locale/sv/LC_MESSAGES/Cinnamenu@json.mo": [
+  "0ca6e8229dc705e62179e79727ae32df09759d279eb90f04477f097bdae1b4d0"
+ ],
+ ".local/share/locale/sv/LC_MESSAGES/weather@mockturtl.mo": [
+  "254888f05c3110b8333a5d2edf6a01f98a70ff37203e96b5e50192e654b29346"
+ ],
+ ".local/share/locale/sw/LC_MESSAGES/Cinnamenu@json.mo": [
+  "0603430b1e6caa5a635d819d04979fcd04496dd272aa0d0853ea8ec82665b8ff"
+ ],
+ ".local/share/locale/tr/LC_MESSAGES/Cinnamenu@json.mo": [
+  "5b0fa4981e219af230b19c54c7ad365fc1b5e488f4fa2215960f3f5a1ea66da2"
+ ],
+ ".local/share/locale/tr/LC_MESSAGES/blur-overview@nailfarmer.nailfarmer.com.mo": [
+  "9f11e4ffa1806765400fbcc3ea882f595bb6d5e1aed636b1063c92011632ca8f"
+ ],
+ ".local/share/locale/tr/LC_MESSAGES/create-desktop-shortcut@anaximeno.mo": [
+  "f1fc4fe1d1650168d0f5886f92ddf91bfa41773eac3b48dbeacaf37213eb667a"
+ ],
+ ".local/share/locale/tr/LC_MESSAGES/weather@mockturtl.mo": [
+  "acc540dd805a18af2134133247ca048ffa7cac2c8de2cc8592fa066bbfd0cb1d"
+ ],
+ ".local/share/locale/uk/LC_MESSAGES/Cinnamenu@json.mo": [
+  "c807418f6413ecdb5bcad5d2a3f26da5f8b7ac32c6391288ad98c0fbda32879a"
+ ],
+ ".local/share/locale/uk/LC_MESSAGES/create-desktop-shortcut@anaximeno.mo": [
+  "6dd175498fa371ee1029f46bae25b8121a0ed097e009c6dd50e220d149d5e88d"
+ ],
+ ".local/share/locale/uk/LC_MESSAGES/weather@mockturtl.mo": [
+  "90c9e452b6eeb15c890ec89e80e4614a42e86854fd5328c08ef91f64cd10d3c9"
+ ],
+ ".local/share/locale/ur/LC_MESSAGES/Cinnamenu@json.mo": [
+  "36624225446bb844545fbd9114554632a277dfc40fd3ab9362049f92514bebbc"
+ ],
+ ".local/share/locale/vi/LC_MESSAGES/Cinnamenu@json.mo": [
+  "eb8b6cc586dfcacd61b9334d466d6b1e8d16bfe86706820acb7d9482ecfff2d7"
+ ],
+ ".local/share/locale/vi/LC_MESSAGES/blur-overview@nailfarmer.nailfarmer.com.mo": [
+  "3ec65719aad942c7afea85ee5decb9d1b7289ff01173b81a009fb9be364f2e9e"
+ ],
+ ".local/share/locale/vi/LC_MESSAGES/cinnamon-dynamic-wallpaper@TobiZog.mo": [
+  "552de2c288002b0cdbb4dbc975100d7b8043a23cbfc617887679d81a7b613eba"
+ ],
+ ".local/share/locale/vi/LC_MESSAGES/create-desktop-shortcut@anaximeno.mo": [
+  "4971fe76c002f78f6e6fe1d71a5cfd50f145c0e5d792e3cee57e67c89fe9620d"
+ ],
+ ".local/share/locale/vi/LC_MESSAGES/weather@mockturtl.mo": [
+  "e93e4ac776977b1013c721e9ba73f7979f6b17465ba1fbbcf6559268c76eff6e"
+ ],
+ ".local/share/locale/zh_CN/LC_MESSAGES/Cinnamenu@json.mo": [
+  "7ed4b83c5e59e089a987c06f93cc92b1dda832ad6bbbedd0adf4e31071e0b2e5"
+ ],
+ ".local/share/locale/zh_CN/LC_MESSAGES/blur-overview@nailfarmer.nailfarmer.com.mo": [
+  "606bc4430aa7ec4d368974619e81da12fac46121f65c824f26c2591d2c3bdde2"
+ ],
+ ".local/share/locale/zh_CN/LC_MESSAGES/cinnamon-dynamic-wallpaper@TobiZog.mo": [
+  "2c68e98dff2ce03af720388d6e7d85974c3548e4aa5b60925a5ba4ab6e878ba2"
+ ],
+ ".local/share/locale/zh_CN/LC_MESSAGES/create-desktop-shortcut@anaximeno.mo": [
+  "fcfbb8cbc622691f2b01664c8a9d8939e5286d0b33534e26af91873bcdf42820"
+ ],
+ ".local/share/locale/zh_CN/LC_MESSAGES/weather@mockturtl.mo": [
+  "4963c6ca694002c8ce9eecb74466b27f58ffc48a4ae92fef06723b2c50d8d703"
+ ],
+ ".local/share/locale/zh_TW/LC_MESSAGES/Cinnamenu@json.mo": [
+  "92062b1fafc10d3ef7a273fd701613cb66f5e2ae985c6cb01b495a0542528e51"
+ ],
+ ".local/share/locale/zh_TW/LC_MESSAGES/cinnamon-dynamic-wallpaper@TobiZog.mo": [
+  "5595b0c3e08ba4d460d9eb97292d36358c20f4aa82fadc5511b820e3b1536d11"
+ ],
+ ".local/share/locale/zh_TW/LC_MESSAGES/weather@mockturtl.mo": [
+  "26b10caf8a0a7b34a012f265389e47acbd5e0b0e436f7942189557c71addd9a5"
+ ],
+ ".themes/.gitkeep": [
+  "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+ ],
+ ".xinputrc": [
+  "29b905231d020c86f1ec58403f5325e2d968b5727fa6a8f9a79222313859c040"
+ ],
+ "Desktop/caramos-app-center.desktop": [
+  "f2d2d34ebaf8afa94664d7e88b7708902e77a42a9dfb586b03bd1563ac402767",
+  "fc839740670c27c2d09970bc850095f7467ea6870f08123126a6949eb597bfed"
+ ],
+ "Desktop/nemo.desktop": [
+  "62e0c1e2f8605c3603c95a86d6061bb15a857990b26fc969561556a1045e4b54",
+  "ac51300154e0ac9607ff61b6572f2c9a5ecfdf962d65f837fb29fc3b0e15391c"
+ ]
+}}

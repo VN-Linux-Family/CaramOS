@@ -1,0 +1,29 @@
+--- a/usr/share/linuxmint/mintchat/mintchat.ui
++++ b/usr/share/linuxmint/mintchat/mintchat.ui
+@@ -73,7 +73,7 @@
+             <property name="halign">start</property>
+             <property name="margin-left">12</property>
+             <property name="margin-start">12</property>
+-            <property name="label" translatable="yes">It is primarily used by Linux Mint users to ask questions and help each other.</property>
++            <property name="label" translatable="yes">It is primarily used by CaramOS users to ask questions and help each other.</property>
+           </object>
+           <packing>
+             <property name="expand">False</property>
+@@ -121,7 +121,7 @@
+             <property name="halign">start</property>
+             <property name="margin-left">12</property>
+             <property name="margin-start">12</property>
+-            <property name="label" translatable="yes">You will then be connected to the Linux Mint space on Matrix.</property>
++            <property name="label" translatable="yes">You will then be connected to the CaramOS space on Matrix.</property>
+           </object>
+           <packing>
+             <property name="expand">False</property>
+@@ -151,7 +151,7 @@
+             <property name="halign">start</property>
+             <property name="margin-left">12</property>
+             <property name="margin-start">12</property>
+-            <property name="label" translatable="yes">The main room "Linux Mint" is dedicated to help and support.</property>
++            <property name="label" translatable="yes">The main room "CaramOS" is dedicated to help and support.</property>
+           </object>
+           <packing>
+             <property name="expand">False</property>

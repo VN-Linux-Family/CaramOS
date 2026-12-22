@@ -8,6 +8,8 @@ import importlib.machinery
 import importlib.util
 import json
 import os
+import shutil
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -193,6 +195,28 @@ class HelperTests(unittest.TestCase):
         self.assertEqual([mock.call(self.desktop, uri) for uri in uris], make_launcher.call_args_list)
         run_spice.assert_not_called()
         tell.assert_called_once()
+
+    def test_message_in_the_persons_language(self) -> None:
+        """The catalog of the home folder (1.x) first, then the system's (caramos-settings-common, from 1.7.0 on)."""
+        if shutil.which("msgfmt") is None:
+            self.skipTest("msgfmt (gettext) is unavailable")
+        home, system = self.desktop / "home", self.desktop / "system"
+        asked = "Couldn't create all shortcuts!"
+
+        def catalog(folder: Path, answer: str) -> None:
+            target = folder / "vi/LC_MESSAGES" / f"{SPICE}.mo"
+            target.parent.mkdir(parents=True)
+            po = ('msgid ""\nmsgstr "Content-Type: text/plain; charset=UTF-8\\n"\n\n'
+                  f'msgid "{asked}"\nmsgstr "{answer}"\n')
+            subprocess.run(["msgfmt", "-o", str(target), "-"], input=po, text=True, check=True)
+
+        environ = {"HOME": str(home), "LANGUAGE": "vi", "LANG": "C.UTF-8"}
+        with mock.patch.dict(os.environ, environ), mock.patch.object(helper, "SYSTEM_LOCALE", str(system)):
+            self.assertEqual(asked, helper.spice_translation().gettext(asked))
+            catalog(system, "của máy")
+            self.assertEqual("của máy", helper.spice_translation().gettext(asked))
+            catalog(home / ".local/share/locale", "của tài khoản")
+            self.assertEqual("của tài khoản", helper.spice_translation().gettext(asked))
 
     @unittest.skipUnless(HAVE_GI, "PyGObject is unavailable")
     def test_place(self) -> None:

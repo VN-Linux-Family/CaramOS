@@ -1,8 +1,8 @@
 # Every way to cut a dpkg call short while CaramOS's packages divert files of other packages
-# (packages/caramos-desktop/lib/divert.sh): dpkg killed before each command, and each command failing, for every call
-# that dpkg can make of the scripts, with what a person or the next update may do after it. `make test` in pr-checks.yml
-# runs seven of these sweeps for every pull request; all of them take too long for that, so they run only when something
-# that they test changes.
+# (packages/caramos-desktop/lib/divert.sh) and patch them (lib/patches.sh): dpkg killed before each command, and each
+# command failing, for every call that dpkg can make of the scripts, with what a person or the next update may do after
+# it. `make test` in pr-checks.yml runs ten of these sweeps for every pull request (seven of test_divert, three of
+# test_patches); all of them take too long for that, so they run only when something that they test changes.
 name: diversion sweeps
 
 on:
@@ -14,9 +14,12 @@ on:
       - packages/caramos-desktop/lib/divert.sh
       - packages/caramos-desktop/lib/originals.sh   # divert.sh asks it which file a person has fixed
       - packages/caramos-desktop/lib/patches.sh
+      - packages/caramos-desktop/tools/maintscripts.py   # writes the calls that the sweeps' packages run
       - packages/caramos-desktop/tests/fakepkg.py
       - packages/caramos-desktop/tests/harness.py
       - packages/caramos-desktop/tests/test_divert.py
+      - packages/caramos-desktop/tests/test_patches.py
+      - packages/caramos-desktop/tests/realfiles.py
   push:
     branches: [main, caramos-1.7-packages]
     paths:
@@ -25,9 +28,12 @@ on:
       - packages/caramos-desktop/lib/divert.sh
       - packages/caramos-desktop/lib/originals.sh
       - packages/caramos-desktop/lib/patches.sh
+      - packages/caramos-desktop/tools/maintscripts.py
       - packages/caramos-desktop/tests/fakepkg.py
       - packages/caramos-desktop/tests/harness.py
       - packages/caramos-desktop/tests/test_divert.py
+      - packages/caramos-desktop/tests/test_patches.py
+      - packages/caramos-desktop/tests/realfiles.py
   workflow_dispatch:
 
 permissions:
@@ -55,4 +61,12 @@ jobs:
         working-directory: packages/caramos-desktop/tests
         env:
           CARAMOS_SWEEPS: all
-        run: python3 -B -m unittest -v test_divert.KilledAnywhereTests
+        shell: bash
+        # unittest is content with skipped tests. Here a skipped sweep is a mistake, for example in CARAMOS_SWEEPS.
+        run: |
+          python3 -B -m unittest -v test_divert.KilledAnywhereTests test_patches.KilledAnywhereTests 2>&1 |
+            tee "$RUNNER_TEMP/sweeps.log"
+          if ! grep -qx OK "$RUNNER_TEMP/sweeps.log"; then
+            echo '::error::a sweep was skipped: all of them have to run here'
+            exit 1
+          fi

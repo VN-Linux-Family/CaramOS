@@ -1,0 +1,88 @@
+--- a/usr/share/glib-2.0/schemas/mint-artwork.gschema.override
++++ b/usr/share/glib-2.0/schemas/mint-artwork.gschema.override
+@@ -1,8 +1,8 @@
+ [x.dm.slick-greeter]
+-theme-name='Mint-Y-Aqua'
+-icon-theme-name='Mint-Y-Sand'
++theme-name='Cinnamon-Delight'
++icon-theme-name='Tela-circle-light'
+ font-name='Ubuntu 11'
+-background='/usr/share/backgrounds/linuxmint/default_background.jpg'
++background='/usr/share/backgrounds/caramos/default.png'
+ draw-user-backgrounds=true
+ cursor-theme-name='Bibata-Modern-Classic'
+ cursor-theme-size=24
+@@ -23,15 +23,15 @@
+ document-font-name="Sans 10"
+ font-name="Ubuntu 10"
+ gtk-key-theme='Default'
+-gtk-theme='Mint-Y-Aqua'
+-icon-theme='Mint-Y-Sand'
++gtk-theme='Cinnamon-Delight'
++icon-theme='Tela-circle-light'
+ monospace-font-name="DejaVu Sans Mono 10"
+ toolkit-accessibility=false
+ 
+ [org.gnome.desktop.background]
+ color-shading-type="solid"
+ picture-options="zoom"
+-picture-uri='file:///usr/share/backgrounds/linuxmint/default_background.jpg'
++picture-uri='file:///usr/share/backgrounds/caramos/default.png'
+ primary-color="#000000"
+ secondary-color="#000000"
+ show-desktop-icons=false
+@@ -57,8 +57,8 @@
+ [org.cinnamon.desktop.interface]
+ cursor-theme='Bibata-Modern-Classic'
+ gtk-key-theme='Default'
+-gtk-theme='Mint-Y-Aqua'
+-icon-theme='Mint-Y-Sand'
++gtk-theme='Cinnamon-Delight'
++icon-theme='Tela-circle-light'
+ menus-have-icons=true
+ toolkit-accessibility=false
+ font-name="Ubuntu 10"
+@@ -73,7 +73,7 @@
+ primary-color="#000000"
+ secondary-color="#000000"
+ color-shading-type="solid"
+-picture-uri='file:///usr/share/backgrounds/linuxmint/default_background.jpg'
++picture-uri='file:///usr/share/backgrounds/caramos/default.png'
+ picture-options="zoom"
+ 
+ [org.cinnamon.desktop.wm.preferences]
+@@ -92,13 +92,13 @@
+ lock-on-suspend=true
+ 
+ [org.cinnamon.theme]
+-name='Mint-Y-Dark-Aqua'
++name='Cinnamon-Delight'
+ 
+ [org.cinnamon]
+ panel-scale-text-icons=true
+ workspace-expo-view-as-grid=true
+-app-menu-icon-name="linuxmint-logo-ring-symbolic"
+-system-icon="linuxmint-logo-ring-symbolic"
++app-menu-icon-name="caramos-logo-symbolic"
++system-icon="caramos-logo-symbolic"
+ 
+ [org.cinnamon.sounds]
+ close-file="/usr/share/mint-artwork/sounds/close.oga"
+@@ -160,14 +160,14 @@
+ document-font-name="Sans 10"
+ enable-animations=false
+ font-name="Ubuntu 10"
+-gtk-theme="Mint-Y-Aqua"
+-icon-theme="Mint-Y-Sand"
++gtk-theme="Cinnamon-Delight"
++icon-theme="Tela-circle-light"
+ menus-have-icons=true
+ monospace-font-name="Monospace 10"
+ 
+ [org.mate.background]
+ color-shading-type="solid"
+-picture-filename="/usr/share/backgrounds/linuxmint/default_background.jpg"
++picture-filename="/usr/share/backgrounds/caramos/default.png"
+ picture-options="zoom"
+ primary-color="#000000000000"
+ secondary-color="#000000000000"

@@ -118,6 +118,7 @@ RECORDING_LIB = {
             "caramos_put_back",
             "caramos_line_back",
             "caramos_patches_apply",
+            "caramos_patches_release",
         )
     )
 }
@@ -205,6 +206,7 @@ class ComposeTests(SourceCase):
         adopt_postrm = ["caramos_adopt_postrm /etc/a", "caramos_adopt_postrm /etc/dconf/db/local.d/50-x"]
         originals = [f"caramos_put_back /etc/o1 owner-o - {SHA_X}"]
         patches = ["caramos_patches_apply "]
+        release = "caramos_patches_release clock /usr/share/x/b.js /usr/share/x/c.js"
 
         def fragments(script: str, *args: str) -> list[str]:
             event = f"{args[0]} {args[1] if len(args) > 1 else ''}"
@@ -243,13 +245,13 @@ class ComposeTests(SourceCase):
                 ("postinst", (event, "x"), [*patches, *before("postinst", event, "x")])
                 for event in ("triggered", "abort-deconfigure", "abort-upgrade")
             ],
-            ("prerm", ("remove",), [*after("prerm", "remove"), undivert]),
+            ("prerm", ("remove",), [*after("prerm", "remove"), release, undivert]),
             *[
                 ("prerm", (event, "2"), after("prerm", event, "2"))
                 for event in ("upgrade", "failed-upgrade", "deconfigure")
             ],
             *[
-                ("postrm", (event,), [*after("postrm", event), *adopt_postrm, undivert])
+                ("postrm", (event,), [*after("postrm", event), *adopt_postrm, release, undivert])
                 for event in ("remove", "purge", "abort-install")
             ],
             ("postrm", ("abort-upgrade", "2"), [*after("postrm", "abort-upgrade", "2"), *adopt_postrm]),
@@ -280,6 +282,8 @@ class ComposeTests(SourceCase):
             ("caramos_put_back", "postinst", ("configure",)),
             ("caramos_line_back", "postinst", ("configure",)),
             ("caramos_patches_apply", "postinst", ("triggered", "x")),
+            ("caramos_patches_release", "prerm", ("remove",)),
+            ("caramos_patches_release", "postrm", ("purge",)),
             ("caramos_undivert_all", "prerm", ("remove",)),
             ("caramos_adopt_postrm", "postrm", ("abort-upgrade", "2")),
             ("caramos_undivert_all", "postrm", ("purge",)),
@@ -337,7 +341,7 @@ class ComposeTests(SourceCase):
                 self.assertEqual((result.returncode, result.stderr), (0, ""))
                 self.assertFalse(state.exists())
         without = self.compose(self.source({}, shipped={"/etc/a": "a"}))
-        self.assertNotIn("dconf", "".join(without.values()))
+        self.assertNotIn("dconf-update-pending", "".join(without.values()))
 
     def test_origin_of_every_part(self) -> None:
         # Somebody who reads an installed script finds the line of the source without a search.
@@ -687,6 +691,24 @@ class BadLinesTests(SourceCase):
                 ok,
                 f"{d}/30-b.patches:1: ",
                 ("clock", "owner", "other", f"{d}/20-a.patches:1"),
+            ),
+            "hidden keyfile of dconf": (
+                {"20-a.hide": "/etc/dconf/db/local.d/50-x owner\n"},
+                {},
+                f"{d}/20-a.hide:1: ",
+                ("/etc/dconf/db/local.d/50-x", "dconf reads every file"),
+            ),
+            "replaced keyfile of dconf": (
+                {"20-a.replace": "/etc/dconf/db/local.d/50-x owner /usr/share/x/50-x\n"},
+                {},
+                f"{d}/20-a.replace:1: ",
+                ("/etc/dconf/db/", "dconf reads every file"),
+            ),
+            "patched keyfile of dconf": (
+                {"20-a.patches": "clock /etc/dconf/db/local.d/b.js owner\n"},
+                {"clock/6.6/b.js.patch": "x\n"},
+                f"{d}/20-a.patches:1: ",
+                ("/etc/dconf/db/", "dconf reads every file"),
             ),
             "owner with alternatives in .patches": (
                 {"20-a.patches": "clock /usr/x/b.js a|b\n"},

@@ -1,0 +1,25 @@
+{
+  "policies": {
+    "AutoLaunchProtocolsFromOrigins": [
+      {
+        "protocol": "com.googleusercontent.apps.44438659992-7kgjeitenc16ssihbtdjbgguch7ju55s",
+        "allowed_origins": [
+          "https://accounts.google.com"
+        ]
+      },
+      {
+        "protocol": "goa-oauth2",
+        "allowed_origins": [
+          "https://login.microsoftonline.com",
+          "https://login.live.com"
+        ]
+      },
+      {
+        "protocol": "caramos-app",
+        "allowed_origins": [
+          "https://apps.vietnamlinuxfamily.net"
+        ]
+      }
+    ]
+  }
+}

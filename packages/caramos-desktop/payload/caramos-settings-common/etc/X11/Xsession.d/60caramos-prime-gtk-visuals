@@ -1,0 +1,6 @@
+# CaramOS (caramos-ota): fill GTK 3's cache of OpenGL visuals, the GDK_VISUALS property of the root
+# window, before cinnamon-session starts its GTK daemons. Without it, after an automatic login each of
+# them probes OpenGL at the same time and keeps Mesa and LLVM loaded (~13 MiB per process).
+if [ -n "$DISPLAY" ] && [ -x /usr/bin/python3 ]; then
+    (/usr/bin/python3 -c 'import gi; gi.require_version("Gdk", "3.0"); from gi.repository import Gdk; Gdk.Display.open(None)' >/dev/null 2>&1 &)
+fi

@@ -1,0 +1,28 @@
+# Our link in lightdm's home goes, then its two folders when they are empty. A person's css or link stays, and nothing
+# is deleted through a link that lightdm put in the place of a folder (30-greeter.postinst says how).
+case "$1" in
+    remove)
+        home=$(caramos_real /var/lib/lightdm)
+        cd -P "$home" 2>/dev/null || exit 0
+        home=$(pwd -P)
+        if cd -P ./.config/gtk-3.0 2>/dev/null && [ "$(pwd -P)" = "$home/.config/gtk-3.0" ] && [ -L gtk.css ]; then
+            case "$(readlink -- gtk.css)" in
+                /usr/share/caramos/greeter/gtk.css)
+                    rm -f -- gtk.css ||
+                        caramos_log "greeter: could not remove the link /var/lib/lightdm/.config/gtk-3.0/gtk.css"
+                    ;;
+            esac
+        fi
+        # rmdir removes no link, only a folder that is empty.
+        if cd -P "$home/.config" 2>/dev/null && [ "$(pwd -P)" = "$home/.config" ]; then
+            rmdir -- gtk-3.0 2>/dev/null || true
+        fi
+        cd -P "$home" || exit 0
+        rmdir -- .config 2>/dev/null || true
+        # Without the account, systemd-tmpfiles made the home too, for the link. With it, the home is lightdm's.
+        if ! grep -qs '^lightdm:' "$DPKG_ROOT/etc/passwd"; then
+            cd -P .. || exit 0
+            rmdir -- "$home" 2>/dev/null || true
+        fi
+        ;;
+esac

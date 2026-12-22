@@ -9,7 +9,8 @@
 #
 # OURS says what of this package may stand at PATH: `patched` for a file that lib/patches.sh made, the path of our own
 # file for a link to it, or nothing for a hidden file and when nobody knows. Any other file is somebody's. It stays, or
-# goes to .dpkg-old next to it, with a log line (caramos_divert_aside): nothing of a person disappears without a word.
+# goes to .dpkg-old next to it, with a log line (caramos_divert_aside). Only a `patched` file is always taken for ours:
+# what a person changed in it since is gone, without a line, when it is built again or goes back to its owner.
 #
 # Every step that can fail says `|| return`: in a function that is called behind `if`, `!`, && or ||, and in all that it
 # calls, sh ignores `set -e`.
@@ -185,7 +186,7 @@ caramos_undivert() {
             fi
         fi
         caramos_divert_waiting "$diverted" "$file" || return
-        caramos_divert_kept "$diverted" "$file" || return
+        caramos_divert_kept "$diverted" "$file" back || return
     fi
     dpkg-divert --quiet --package "$DPKG_MAINTSCRIPT_PACKAGE" --no-rename --remove "$1" || return
     if ! caramos_original_fixed "$diverted"; then
@@ -304,10 +305,17 @@ caramos_divert_finish() {
         return 0
     fi
     rm -f -- "$diverted.dpkg-new" || return
-    if ! caramos_divert_there "$diverted" || caramos_original_fixed "$file"; then
+    if ! caramos_divert_there "$diverted"; then
         return 0
     fi
     recorded=$(caramos_recorded_md5 "$3" "$1") || return
+    if caramos_original_fixed "$file"; then
+        # Next to a patched file that a person froze: caramos_undivert deletes it only after the diversion.
+        if [ "$5" = patched ] && caramos_divert_is "$diverted" "$recorded"; then
+            rm -f -- "$diverted" || return
+        fi
+        return 0
+    fi
     if caramos_divert_same "$diverted" "$file"; then
         rm -f -- "$diverted" || return
     elif [ -L "$file" ] && caramos_divert_ours "$1" "$5"; then
@@ -321,17 +329,38 @@ caramos_divert_finish() {
 }
 
 # caramos_divert_aside PATH: something is about to take the place of a file that is not ours: it stays as PATH.dpkg-old,
-# like a conffile that dpkg replaces. Until then it has both names, so that PATH is never missing.
+# like a conffile that dpkg replaces. Until then it has both names, so that PATH is never missing. Another file that has
+# that name already stays too, and this one gets the next free name (caramos_divert_old).
 caramos_divert_aside() {
-    local file
+    local file old
     file=$DPKG_ROOT$1
     caramos_log "divert: replaced $1, which was not ours"
-    if [ -d "$file" ] && [ ! -L "$file" ]; then
-        mv -f -T -- "$file" "$file.dpkg-old" || return
-    else
-        rm -f -- "$file.dpkg-old" || return
-        ln -T -- "$file" "$file.dpkg-old" || return
+    if caramos_divert_same "$file" "$file.dpkg-old"; then
+        return 0 # a run that was cut has kept it already
     fi
+    old=$(caramos_divert_old "$file") || return
+    if [ "$old" != "$file.dpkg-old" ]; then
+        caramos_log "divert: kept $1 as ${old#"$DPKG_ROOT"}"
+    fi
+    if [ -d "$file" ] && [ ! -L "$file" ]; then
+        mv -f -T -- "$file" "$old" || return
+    else
+        ln -T -- "$file" "$old" || return
+    fi
+}
+
+# caramos_divert_old FILE, on disk: print the name for a file set aside next to FILE: FILE.dpkg-old, or when something
+# has that name, the first free FILE.<n>.dpkg-old. Both end like dpkg's own name, which programs skip when they read a
+# folder.
+caramos_divert_old() {
+    local n old
+    old=$1.dpkg-old
+    n=1
+    while caramos_divert_there "$old"; do
+        old=$1.$n.dpkg-old
+        n=$((n + 1))
+    done
+    printf '%s\n' "$old"
 }
 
 # caramos_divert_ours PATH OURS: is what stands at PATH of this package's making (OURS: above)? A link that is not the
@@ -399,14 +428,24 @@ caramos_divert_waiting() {
     fi
 }
 
-# caramos_divert_kept FROM TO, both on disk: the versions of a conffile that dpkg keeps next to it go with it, because
-# that is where dpkg writes the next ones. A person may want the old one (.dpkg-old): it never replaces another.
+# caramos_divert_kept FROM TO [back], both on disk: the versions of a conffile that dpkg keeps next to it go with it,
+# because that is where dpkg writes the next ones. A person may want the old one (.dpkg-old): it never replaces another.
+# On the way to the diverted name it waits where it is when that name is taken; on the way `back` it gets the next free
+# name, with a line, so that nothing stays at a diverted name that no diversion explains any more.
 caramos_divert_kept() {
+    local old
     if caramos_divert_there "$1.dpkg-dist"; then
         mv -f -T -- "$1.dpkg-dist" "$2.dpkg-dist" || return
     fi
-    if caramos_divert_there "$1.dpkg-old" && ! caramos_divert_there "$2.dpkg-old"; then
+    if ! caramos_divert_there "$1.dpkg-old"; then
+        return 0
+    fi
+    if ! caramos_divert_there "$2.dpkg-old"; then
         mv -f -T -- "$1.dpkg-old" "$2.dpkg-old" || return
+    elif [ "${3:-}" = back ]; then
+        old=$(caramos_divert_old "$2") || return
+        caramos_log "divert: kept ${1#"$DPKG_ROOT"}.dpkg-old as ${old#"$DPKG_ROOT"}"
+        mv -f -T -- "$1.dpkg-old" "$old" || return
     fi
 }
 

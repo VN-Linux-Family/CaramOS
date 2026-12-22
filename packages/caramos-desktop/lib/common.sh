@@ -11,9 +11,10 @@
 # without it a function goes on after a failed step and reports the success of the last one.
 
 # caramos_log MESSAGE: on the terminal, which apt keeps in term.log, and in the journal. In a fake root or an image
-# build ($DPKG_ROOT is set) the journal is the host's, so nothing goes there.
+# build ($DPKG_ROOT is set) the journal is the host's, so nothing goes there. A line that cannot be written, as when the
+# output goes to a file on a full disk, never fails the script.
 caramos_log() {
-    printf '%s\n' "$*"
+    printf '%s\n' "$*" || true
     if [ -z "$DPKG_ROOT" ] && command -v logger >/dev/null 2>&1; then
         logger -t caramos-packages -- "$*" || true
     fi

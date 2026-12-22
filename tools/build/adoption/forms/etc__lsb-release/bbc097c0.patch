@@ -1,0 +1,10 @@
+--- a/etc/lsb-release
++++ b/etc/lsb-release
+@@ -1,4 +1,4 @@
+-DISTRIB_ID=LinuxMint
+-DISTRIB_RELEASE=22.3
++DISTRIB_ID=CaramOS
++DISTRIB_RELEASE=1.5.4
+ DISTRIB_CODENAME=zena
+-DISTRIB_DESCRIPTION="Linux Mint 22.3 Zena"
++DISTRIB_DESCRIPTION="CaramOS 1.5.4 Cinnamon"

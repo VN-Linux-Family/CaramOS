@@ -247,7 +247,9 @@ run, before users' machines lose it (CIN-01, TC-CIN-01). It needs the network.
   --reject-file=- --output=<tmp>` on a temporary copy, only exit status 0 counting, the series chosen by the owner's
   version (its own major.minor, then the older series, newest first; newer series are never tried), and the files of
   one name together or not at all. The diffs to older forms, `<file name>.1x-<id>.patch`, are not checked here.
-  A patch on a file of another package (the Xfce plugins, Ubuntu's packages) gets a line `not checked here: <name>`.
+  Whose file a patch changes is what the `.patches` line in `packages/caramos-desktop/debian/<binary>.d/` says; a patch
+  that no line names is an error. One on a file of another package (the Xfce plugins, Ubuntu's packages) gets a line
+  `not checked here: <name>`.
 - **caramos-ota's functions** (`FUNCTIONS`), for the eight files that `cinnamon_patches.restore()` still changes on
   1.x machines after a Cinnamon update: each must still apply to Mint's new file, and give the same bytes as the
   patch. The two `mintreport` files have no function: the one-time migration `v1_0_4` made those changes. `FUNCTIONS`
@@ -343,9 +345,11 @@ CaramOS puts the original of ten files of other packages back (`/etc/issue`, `os
 settings, ...; design 4.1.1). It takes the reference copy whose md5 is the one dpkg recorded, from
 `packages/caramos-desktop/payload/<package>/usr/share/caramos/originals/<release>/<path>`. Without such a copy the
 machine only gets a log line and the file stays as it is. `original_copies_check.py` reads those files from the newest
-packages of Mint and Ubuntu and names each one that has no copy yet (TC-ID-08). It also looks at three things CaramOS
+packages of Mint and Ubuntu and names each one that has no copy yet (TC-ID-08). It also looks at four things CaramOS
 counts on: `.bashrc` and `.profile` of bash do not hold the word `mint`, GRUB's template has the `GRUB_DISTRIBUTOR` line
-that `caramos-branding` writes back, and Mint's logo list has the 17 destinations that `20-caramos.overwrite` repeats.
+that `caramos-branding` writes back, Mint's logo list has the 17 destinations that `20-caramos.overwrite` repeats, and
+mint-common has `/usr/bin/mint-remove-application` with `cinnamon-remove-application` as a link to it, so that
+"Uninstall" in the Start menu goes through CaramOS's check (`50-menu.replace` of `caramos-settings-common`).
 It needs the network; the tests do not.
 
 It runs once a day (08:51 in Vietnam) from `.github/workflows/original-copies.yml` on `main`, which checks out

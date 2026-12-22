@@ -32,9 +32,9 @@ mintreport <v>; 8 equal caramos-ota's changes" and exits 0. Otherwise it prints 
 It exits 2, with one "error: ..." line, when the packages cannot be fetched or are not the signed ones: a failed or
 broken download (each download is tried twice), a bad or missing signature, or one by a revoked or expired key
 ("Release: bad signature (signer <key id>: <gpgv status>)", "Release: no signature"), or a hash that differs. Any other
-error is a bug, and it exits 2 as well, with its traceback: among them a patch folder that is missing or empty, a file
-of FUNCTIONS without a patch, and a file of Mint's that is not UTF-8. Exit 2 turns the daily run red without opening
-an issue; exit 1 opens one.
+error is a bug, and it exits 2 as well, with its traceback: among them a patch folder that is missing or empty, a patch
+that no .patches line of the packages names, a file of FUNCTIONS without a patch, and a file of Mint's that is not
+UTF-8. Exit 2 turns the daily run red without opening an issue; exit 1 opens one.
 """
 
 from __future__ import annotations
@@ -83,12 +83,9 @@ from caramos_ota_update import cinnamon_patches  # noqa: E402
 from mint_archive import BROKEN_DOWNLOAD, COMPONENTS, MINT_KEYRING, ReleaseError, gpgv, release_hashes  # noqa: E402, F401
 
 PACKAGES = ("cinnamon-common", "nemo-data", "mintreport")
-# Where the files of each package lie; a patch on a path of none of them is another package's (Xfce: Ubuntu's).
-PACKAGE_FOLDERS = {
-    "cinnamon-common": ("usr/share/cinnamon/",),
-    "nemo-data": ("usr/share/nemo/",),
-    "mintreport": ("usr/share/linuxmint/mintreport/", "usr/lib/linuxmint/mintreport/"),
-}
+# The patches of a name that no .patches line of the packages names yet, and their owner. Task 4 of plan-phase-2d.md
+# writes the lines of this one and deletes it here: a test says so.
+UNDECLARED = {"mintreport-look": "mintreport"}
 USER_AGENT = "cinnamon-patch-check/1"
 # The options the packages call patch with (B-PATCHCMD, plan-phase-2b.md Task 13), on a temporary copy. With
 # --forward a file that already has the patch is refused (exit 1); --fuzz=0: a patch applies exactly or not at all.
@@ -96,10 +93,35 @@ PATCH_COMMAND = ("patch", "--batch", "--forward", "--fuzz=0", "--silent", "--rej
 SERIES = re.compile(r"^(\d+)\.(\d+)$")
 
 
+class Line(NamedTuple):
+    """One line of a debian/<binary>.d/<NN>-<area>.patches file: <name> <target path> <owner> [local:.distrib]."""
+
+    name: str
+    path: str  # the target, without its first /
+    owner: str  # the package whose file it is
+    local: bool  # a migration diverted the file, it did not change it in place
+
+
 class Patch(NamedTuple):
     name: str  # the folder under patches/; the files of one name are applied together or not at all
     path: str  # the target, relative to the root of the package, as the patch's own "---" line names it
+    owner: str  # the package whose file it is, as the .patches line says
     files: dict[str, Path]  # series (major.minor of the owner's version) -> patch file
+
+
+def load_lines(debian: Path) -> list[Line]:
+    """The .patches lines of every package of the source folder with this debian/."""
+
+    lines = []
+    for file in sorted(debian.glob("*.d/*.patches")):
+        for text in file.read_text(encoding="utf-8").splitlines():
+            columns = text.split()
+            if not columns or columns[0].startswith("#"):
+                continue
+            if len(columns) not in (3, 4) or not columns[1].startswith("/"):
+                raise ValueError(f"{file}: <name> <target path> <owner> [local:.distrib] is wanted, not {text!r}")
+            lines.append(Line(columns[0], columns[1].lstrip("/"), columns[2], len(columns) == 4))
+    return lines
 
 
 def _target(patch: Path) -> str:
@@ -125,7 +147,8 @@ def _is_patch(file: Path) -> bool:
 def load_patches(folder: Path) -> list[Patch]:
     """Every patch of folder (<name>/<series>/<file name>.patch), one Patch per target, by name, then path. A folder
     that holds none, a name folder without a series folder and a series folder without a patch are refused: a check
-    that looked at nothing must never pass."""
+    that looked at nothing must never pass. The owner of each target comes from the .patches lines of debian/ next to
+    folder, which the packages apply the patches by; a patch that no line names is refused as well."""
 
     names = sorted(entry for entry in folder.iterdir() if entry.is_dir()) if folder.is_dir() else []
     if not names:
@@ -152,7 +175,14 @@ def load_patches(folder: Path) -> list[Patch]:
         if series in files:
             raise ValueError(f"{file}: a second patch for the same target in series {series}")
         files[series] = file
-    return [Patch(name, path, files) for (name, path), files in sorted(found.items())]
+    owners = {(line.name, line.path): line.owner for line in load_lines(folder.parent / "debian")}
+    patches = []
+    for (name, path), files in sorted(found.items()):
+        package = owners.get((name, path), UNDECLARED.get(name))
+        if package is None:
+            raise ValueError(f"{folder / name}: no .patches line names {path}, so no package applies its patch")
+        patches.append(Patch(name, path, package, files))
+    return patches
 
 
 def _series_key(series: str) -> tuple[int, ...]:
@@ -196,16 +226,10 @@ def apply(patch: Path, text: str) -> str | None:
         return result.read_bytes().decode("utf-8") if done.returncode == 0 else None
 
 
-def owner(path: str) -> str | None:
-    """The package of the three whose file path is, or None."""
-
-    return next((package for package, folders in PACKAGE_FOLDERS.items() if path.startswith(folders)), None)
-
-
 def not_checked(patches: list[Patch]) -> list[str]:
     """One line per patch name whose files belong to none of the three packages."""
 
-    names = dict.fromkeys(patch.name for patch in patches if owner(patch.path) is None)
+    names = dict.fromkeys(patch.name for patch in patches if patch.owner not in PACKAGES)
     return [f"not checked here: {name}" for name in names]
 
 
@@ -326,13 +350,13 @@ def compare(roots: dict[str, Path], versions: dict[str, str], patches: list[Patc
     files = applied = compared = equal = 0
     groups: dict[str, list[Patch]] = {}
     for patch in patches:
-        if owner(patch.path) is not None:
+        if patch.owner in PACKAGES:
             groups.setdefault(patch.name, []).append(patch)
     for name, group in groups.items():
-        package = owner(group[0].path)
+        package = group[0].owner
         texts: dict[str, str | None] = {}
         for patch in group:
-            if owner(patch.path) != package:
+            if patch.owner != package:
                 raise ValueError(f"{name}: one group, files of two packages")
             file = _packaged_file(roots[package], patch.path) if package in roots else None
             texts[patch.path] = None if file is None else file.read_bytes().decode("utf-8")

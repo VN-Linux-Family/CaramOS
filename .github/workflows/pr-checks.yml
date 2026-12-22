@@ -124,11 +124,12 @@ jobs:
         # make test builds a stamped caramos-ota .deb too (without its tests, which the ota job runs): the fake-root
         # tests unpack it first, because caramos-settings-common's postinst runs its caramos-package-helper.
         # patch: the patches on files of other packages. dconf, gsettings, D-Bus and xfconf: what the per-user steps
-        # read and write.
+        # read and write. systemd-zram-generator: test_system.py reads which zram settings count from its generator.
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends build-essential debhelper dpkg-dev fakeroot strace \
-            patch dconf-cli dconf-gsettings-backend libglib2.0-bin dbus xfconf libxfconf-0-3
+            patch dconf-cli dconf-gsettings-backend libglib2.0-bin dbus xfconf libxfconf-0-3 \
+            systemd-zram-generator
           sudo apt-get build-dep -y -qq --no-install-recommends ./packages/caramos-ota/
       - name: Install and purge in a fake root, seed the ledger, DPKG_ROOT lint (make test)
         # As the runner user, without sudo: a write outside the fake root fails as well as showing up under strace.

@@ -1,0 +1,29 @@
+# The way back of 40-system.postinst: the link that takes our zram drop-in out goes, and the units that CaramOS switched
+# off are on again. `purge` makes deb-systemd-helper forget that the unit was off, `enable` then does what the first
+# install of its package did. For a package that is gone there is only the forgetting, so that its unit is on when it
+# comes back. The list goes last: a removal that was cut starts again from it.
+case "$1" in
+    remove)
+        folder=$DPKG_ROOT/etc/systemd/zram-generator.conf.d
+        if [ -L "$folder/00-caramos.conf" ] && [ "$(readlink -- "$folder/00-caramos.conf")" = /dev/null ]; then
+            rm -f -- "$folder/00-caramos.conf"
+        fi
+        if [ -d "$folder" ] && [ ! -L "$folder" ]; then
+            rmdir --ignore-fail-on-non-empty -- "$folder"
+        fi
+
+        state=$DPKG_ROOT/var/lib/caramos/units-switched-off
+        if [ -f "$state" ]; then
+            for unit in $(sed '/^#/d' "$state"); do
+                deb-systemd-helper purge "$unit" > /dev/null || true
+                if [ -f "$DPKG_ROOT/usr/lib/systemd/system/$unit" ]; then
+                    deb-systemd-helper enable "$unit" > /dev/null || true
+                fi
+            done
+        fi
+        rm -f -- "$state" "$state.caramos-new"
+        if [ -d "$DPKG_ROOT/var/lib/caramos" ]; then
+            rmdir --ignore-fail-on-non-empty -- "$DPKG_ROOT/var/lib/caramos"
+        fi
+        ;;
+esac

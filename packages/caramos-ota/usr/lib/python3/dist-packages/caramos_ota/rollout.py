@@ -35,7 +35,10 @@ switched off does not count. How they are counted depends on who asks:
 - The packages go in with the release that the self-update let through this way ("let_through"), else 14 days after the
   first request about their release. Counted alone they would stay behind for good, for the same reason.
 - The handover counts for its own release only: the riskiest step always waits its full 14 days.
-A stored time later than now counts as now: a clock that was ahead makes nobody wait longer than 14 days.
+A stored time later than now counts as now: a clock that was ahead makes nobody wait longer than 14 days. The wait can
+end early, though, on a computer whose clock is wrong: when it jumps ahead, and when it was behind for one request
+without an answer and is then right again, because the times stored meanwhile are the old ones. A stop holds all the
+same.
 
 The state file (STATE_FILE) remembers this:
     {"schema": 1, "self_update_unanswered_since": 1766457600,
@@ -84,6 +87,7 @@ TIMEOUT_SECONDS = 10                             # without a byte
 TOTAL_SECONDS = 20                               # for the whole request, the name server included
 MAX_BYTES = 4096
 KEEP_RELEASES = 50
+# tools/prepare-release.py stamps no other number: one that cannot be read here has no rollout and no stop (rule 6).
 RELEASE = re.compile(r"[0-9]{1,3}(\.[0-9]{1,3}){1,3}(~test[0-9]{1,4})?")
 
 # Who asks.
@@ -263,6 +267,10 @@ def _fits(value: Any, fields: dict[str, Callable[[Any], bool]]) -> bool:
     return isinstance(value, dict) and all(right(value[name]) for name, right in fields.items() if name in value)
 
 
+def _is_ours(state: Any) -> bool:
+    return _fits(state, FIELDS) and _is_schema(state.get("schema")) and "releases" in state
+
+
 def _fresh() -> dict[str, Any]:
     return {"schema": SCHEMA, "releases": {}}
 
@@ -273,7 +281,7 @@ def _load(path: Path, *, move_aside: bool = True) -> dict[str, Any]:
 
     try:
         state = json.loads(path.read_bytes())
-        if _fits(state, FIELDS) and _is_schema(state.get("schema")) and "releases" in state:
+        if _is_ours(state):
             return state
     except FileNotFoundError:
         return _fresh()
@@ -293,6 +301,8 @@ def _save(path: Path, state: dict[str, Any]) -> None:
     """Write the state, readable by everyone (the Update Center runs as the user). GateError when it cannot be written:
     what was there then stays whole."""
 
+    if not _is_ours(state):    # _load would throw it all away, a stop that was heard included
+        raise GateError(f"{path.name} was not written: this would not be its form")
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         fd, staging = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)

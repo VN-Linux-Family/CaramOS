@@ -1,13 +1,20 @@
 """Does a CaramOS site answer as caramos-ota needs it to? Checks a site against "HTTP contract with the landing" in
 docs/caramos-1.7-packages/plan-phase-4a-engine.md. For the author of the site too: one file, only Python's own modules.
 
-    python3 landing_contract.py BASE_URL RELEASE PERCENT [--reports]
-    python3 landing_contract.py https://a-preview.example 1.7.0.2 5 --reports
+    python3 landing_contract.py BASE_URL RELEASE PERCENT [--reports [--own-database]]
+    python3 landing_contract.py https://a-preview.example 1.7.0.2 5
 
 RELEASE must have a row with PERCENT there. It prints one line for each broken rule and ends with status 1, or says
-that the site keeps the contract. --reports also sends one daily report per code of 1.7. Each counts as one computer, so
-it is refused for the site that counts the real ones. A site takes a code it does not know as well and stores it as
-"other": whether each code is stored under its own name shows only on the statistics page.
+that the site keeps the contract.
+
+--reports also sends one daily report per code of 1.7, and the site counts each as a computer in use. It is refused for
+the real site. A preview is no safer by itself: its address is another one, but it may be bound to the same database,
+and the made-up computers would then be in the real count. So check first which database the preview writes to (the
+bindings of previews in the site's Cloudflare settings and in its wrangler file), and only when it has one of its own,
+say so with --own-database. Without that word nothing is sent to any address but 127.0.0.1.
+
+A site takes a code it does not know as well and stores it as "other": whether each code is stored under its own name
+shows only on the statistics page.
 """
 
 from __future__ import annotations
@@ -25,6 +32,7 @@ from typing import Any
 from urllib.parse import quote, urlsplit
 
 REAL_SITE = "caramos.vietnamlinuxfamily.net"
+THIS_COMPUTER = "127.0.0.1"
 MAX_BYTES = 4096
 SECONDS = 3                                   # the whole answer, by the contract
 NO_ROW = "999.999.999.999~test9999"           # nobody makes a row for this one
@@ -103,14 +111,17 @@ def _answer(base: str, release: str, percent: int, what: str) -> list[str]:
     return wrong
 
 
-def problems(base_url: str, row: tuple[str, int], *, reports: bool) -> list[str]:
-    """One line per broken rule; row is a release that the site has, with its percentage. ValueError for reports to the
-    real site."""
+def problems(base_url: str, row: tuple[str, int], *, reports: bool, own_database: bool = False) -> list[str]:
+    """One line per broken rule; row is a release that the site has, with its percentage. ValueError, before anything is
+    sent, for reports to the real site, and to another computer unless own_database says that someone has looked."""
 
     base = base_url.rstrip("/")
     host = (urlsplit(base).hostname or "").rstrip(".").lower()
     if reports and (host == REAL_SITE or host.endswith("." + REAL_SITE)):
         raise ValueError(f"no reports to {REAL_SITE}: they would count as computers in use")
+    if reports and host != THIS_COMPUTER and not own_database:
+        raise ValueError(f"no reports to {host} yet: check first which database it writes to, they may end up in the "
+                         "real count. If it has one of its own, add --own-database")
     wrong: list[str] = []
     try:
         what = f"the release {row[0]}"
@@ -140,10 +151,15 @@ def main(arguments: list[str] | None = None) -> int:
     parser.add_argument("base_url", metavar="BASE_URL", help="https://a-preview.example")
     parser.add_argument("release", metavar="RELEASE", help="a release that has a row there, for example 1.7.0.2")
     parser.add_argument("percent", metavar="PERCENT", type=int, help="the percentage of that row")
-    parser.add_argument("--reports", action="store_true", help=f"also send one report per code (never to {REAL_SITE})")
+    parser.add_argument("--reports", action="store_true", help=(
+        "also send one report per code. Each counts as a computer in use, and a preview may share the database of the "
+        f"real site: check first which database this address writes to. Never sent to {REAL_SITE}"))
+    parser.add_argument("--own-database", action="store_true", help=(
+        f"you have checked that this address has a database of its own; --reports needs it, except on {THIS_COMPUTER}"))
     options = parser.parse_args(arguments)
     try:
-        wrong = problems(options.base_url, (options.release, options.percent), reports=options.reports)
+        wrong = problems(options.base_url, (options.release, options.percent), reports=options.reports,
+                         own_database=options.own_database)
     except ValueError as error:
         parser.error(str(error))
     for line in wrong:

@@ -71,6 +71,35 @@ class ContractTests(Contract):
             self.assertEqual(2, end.exception.code)
             self.assertIn("no reports to caramos.vietnamlinuxfamily.net", said.getvalue())
 
+    def test_reports_to_another_address_need_a_second_word(self) -> None:
+        """A preview may write into the database of the real site: someone has to look first."""
+
+        preview = "https://a-preview.example"
+        with mock.patch.object(landing_contract, "_fetch", side_effect=AssertionError("a request")):
+            for url in (preview, "http://localhost:8787", "https://127.0.0.1.example", "http://127.0.0.2"):
+                with self.subTest(url), self.assertRaisesRegex(ValueError, "database"):
+                    landing_contract.problems(url, ROW, reports=True)
+            with self.assertRaisesRegex(ValueError, "no reports to caramos.vietnamlinuxfamily.net"):
+                landing_contract.problems("https://" + landing_contract.REAL_SITE, ROW, reports=True, own_database=True)
+            with redirect_stderr(io.StringIO()) as said, self.assertRaises(SystemExit) as end:
+                landing_contract.main([preview, "1.7.0.2", "5", "--reports"])
+            self.assertEqual(2, end.exception.code)
+            self.assertIn("--own-database", said.getvalue())
+
+        with mock.patch.object(landing_contract, "_fetch", return_value=(204, {}, b"")) as fetch, \
+                redirect_stdout(io.StringIO()):
+            landing_contract.main([preview, "1.7.0.2", "5"])
+            self.assertNotIn("/api/active", str(fetch.call_args_list))
+            landing_contract.main([preview, "1.7.0.2", "5", "--reports", "--own-database"])
+            self.assertEqual(6, str(fetch.call_args_list).count("/api/active"))
+
+    def test_the_help_says_to_look_at_the_database_first(self) -> None:
+        with redirect_stdout(io.StringIO()) as said, self.assertRaises(SystemExit):
+            landing_contract.main(["--help"])
+        words = " ".join(said.getvalue().split())
+        self.assertIn("check first which database this address writes to", words)
+        self.assertIn("check first which database", " ".join(landing_contract.__doc__.split()))
+
     def test_as_a_program(self) -> None:
         with FakeLanding(dict([ROW])) as landing, redirect_stdout(io.StringIO()) as said:
             self.assertEqual(0, landing_contract.main([landing.url, "1.7.0.2", "5", "--reports"]))

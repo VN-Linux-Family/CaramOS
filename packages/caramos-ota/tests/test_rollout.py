@@ -268,10 +268,33 @@ class AskTests(Gate):
     def test_the_whole_request_has_an_end(self) -> None:
         """A byte now and then never reaches the time without one, and a name server is not under it at all."""
 
-        end = threading.Event()
+        end, threads = threading.Event(), []
         self.addCleanup(end.set)
+
+        def opener(_request: Any, timeout: float) -> None:
+            threads.append(threading.current_thread())
+            end.wait(60)
+
         with mock.patch.object(rollout, "TOTAL_SECONDS", 0.1):
-            self.gives_up(NOWHERE, opener=lambda _request, timeout: end.wait(60))
+            self.gives_up(NOWHERE, opener=opener)
+        self.assertTrue(threads[0].daemon, "caramos-ota would not end before its request does")
+
+    def test_a_body_without_an_end_is_not_read_to_the_end(self) -> None:
+        read = []
+
+        class Endless(contextlib.nullcontext):
+            status = 200
+
+            def __enter__(self) -> Endless:
+                return self
+
+            def read(self, size: int = -1) -> bytes:
+                read.append(size)
+                return b"x" * size if size >= 0 else b""
+
+        self.assertEqual((None, "Rollout 1.7.0.2: no usable answer (too long)"),
+                         self.ask(NOWHERE, opener=lambda _request, timeout: Endless()))
+        self.assertEqual([rollout.MAX_BYTES + 1], read)
 
     def test_the_request_says_nothing_about_the_computer(self) -> None:
         with FakeLanding({R: 5}) as landing, mock.patch.dict(os.environ, {rollout.URL_ENV: landing.rollout_url}), \
@@ -305,7 +328,8 @@ class AskTests(Gate):
                 self.assertEqual("https://site.example/api/rollout", rollout.address())
 
     def test_a_release_is_connected(self) -> None:
-        """Without an address every decision is "go", silently. From 1.7.0 on this must not be built."""
+        """Without an address, or with a number that the gate cannot read, every decision is "go", also for a stopped
+        release. From 1.7.0 on such a caramos-ota must not be built."""
 
         def needs_an_address(version: str) -> bool:
             return subprocess.run(["dpkg", "--compare-versions", version, "ge", "1.7.0-0caramos1"]).returncode == 0
@@ -317,6 +341,7 @@ class AskTests(Gate):
             version = re.fullmatch(r"caramos-ota \((.+)\) .*\n", changelog.readline())[1]
         if needs_an_address(version):
             self.assertTrue(rollout.URL, f"caramos-ota {version} asks nobody about a rollout: rollout.URL is empty")
+            rollout.release_of(version)
 
 
 # The table ---------------------------------------------------------------------------------------------------------
@@ -491,6 +516,17 @@ class TimeTests(Gate):
         self.expect(WAIT, SELF_UPDATE, None, day=1)
         self.expect(GO, SELF_UPDATE, 100, day=2)
         self.expect(GO, SELF_UPDATE, None, day=3)
+
+    @each_asker
+    def test_a_clock_that_was_behind(self, asker: str) -> None:
+        """A known limit: the wait looks over once the clock is right again. A stop holds."""
+
+        self.expect(UNREACHABLE, asker, None, day=-60)
+        self.expect(GO, asker, None, day=0)
+        self.fresh()
+        self.expect(WAIT, asker, 0, day=0)
+        self.expect(WAIT, asker, None, day=-60)
+        self.expect(WAIT, asker, None, day=0)
 
     @each_asker
     def test_a_clock_that_was_ahead(self, asker: str) -> None:
@@ -786,6 +822,17 @@ class FileTests(Gate):
         rollout.remember_wait(R, "rollout", state_file=self.path)
         rollout.up_to_date(state_file=self.path)
         self.assertEqual({"schema": 1, "releases": {R: {"asked": NOW, "unanswered_since": NOW}}}, self.state())
+
+    def test_it_never_writes_a_file_that_it_would_call_damaged(self) -> None:
+        """A caller's mistake must not cost what the computer has heard: a 0% least of all."""
+
+        self.expect(WAIT, SELF_UPDATE, 0)
+        before = self.state()
+        for release, reason in ((R, None), (None, "rollout"), (R, 5)):
+            rollout.remember_wait(release, reason, state_file=self.path)
+            self.assertIn("rollout.json was not written", self.warned[-1])
+            self.assertEqual(before, self.state())
+        self.expect(WAIT, SELF_UPDATE, None, day=1)
 
     def test_reading_the_wait_leaves_a_broken_file_to_the_gate(self) -> None:
         """The daily count reads it before the self-update asks: the gate must still see that the file was broken."""

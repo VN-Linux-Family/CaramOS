@@ -627,10 +627,14 @@ class FakeRoot:
 
     def _check_points(self, args: tuple[str, ...], fail_at: str | None, kill_at: int | None) -> None:
         """Refuse a failure point that cannot act. The scripts of a call are those of its .deb files, and for a kill
-        also the installed ones (a trigger, the old version's prerm). One of them must have failure points, and every
-        package that tools/maintscripts.py composed and the call names must have them: without them it is one that
-        nobody passed through fakepkg.failpoints. Another package may go without: the owner of a patched file, whose
-        update fires the trigger of ours."""
+        also the installed ones (a trigger, the old version's prerm and postrm on an upgrade). One of them must have
+        failure points, and so must every package of ours, one that tools/maintscripts.py composed: those the call
+        names, or every installed one when it names none. Without them it is one that nobody passed through
+        fakepkg.failpoints. Another package may go without: the owner of a patched file, whose update fires the
+        trigger of ours.
+
+        What this cannot see: scripts with failure points in which no counted command runs. A sweep has to assert that
+        it killed something."""
         if fail_at is None and kill_at is None:
             return
         if fail_at is not None and fail_at not in FAIL_AT:
@@ -648,13 +652,22 @@ class FakeRoot:
             package, _, name = path.name.rpartition(".")
             if name in SCRIPTS:
                 installed[package] = installed.get(package, "") + path.read_text(encoding="utf-8", errors="replace")
-        scripts = installed | given if kill_at is not None or not given else given
-        named = given or [arg for arg in args if arg in installed]
-        plain = [name for name in named if COMPOSED in scripts[name] and FAILPOINT not in scripts[name]]
-        if not plain and any(FAILPOINT in text for text in scripts.values()):
-            return
-        without = f"no failure points in {', '.join(plain or named)}" if named else "no script here has failure points"
-        raise ValueError(f"{without}: pass the .deb through fakepkg.failpoints ({call})")
+        # (package, what a message calls it, its scripts); on an upgrade both versions.
+        scripts = [(name, name, text) for name, text in given.items()]
+        if kill_at is not None or not given:
+            scripts += [(name, f"the installed {name}", text) for name, text in installed.items()]
+        ours = [script for script in scripts if COMPOSED in script[2]]
+        named = [script for script in ours if script[0] in {*given, *args}]
+        plain = [label for _, label, text in named or ours if FAILPOINT not in text]
+        if plain:
+            raise ValueError(
+                f"no failure points in {', '.join(plain)}: pass its .deb through fakepkg.failpoints ({call})"
+            )
+        if not any(FAILPOINT in text for _, _, text in scripts):
+            raise ValueError(
+                "no script of this call has failure points: pass the .deb of the package under test through"
+                f" fakepkg.failpoints ({call})"
+            )
 
     def _with_blocker(
         self,

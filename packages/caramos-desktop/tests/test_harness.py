@@ -448,6 +448,61 @@ class FailurePointTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, r"\bp\b.*failpoints"):
             root.dpkg("--install", str(composed[1]), kill_at=1)
 
+    def test_sweep_over_an_owners_update(self) -> None:
+        # The call names only the owner of a patched file; the script that is to die is ours, run by the trigger.
+        folder = self.tmp / "plain"
+        folder.mkdir()
+        moves = f'if [ "$1" = triggered ]; then {self.MOVES}; fi\n'
+        areas = {"20-a.postinst": moves, "20-a.triggers": "interest-noawait /usr/share/x/f\n"}
+        ours = composed_deb(folder, "ours", areas=areas)
+        other = composed_deb(folder, "other")
+        owner = [make_deb(folder, "owner", {"usr/share/x/f": v}, version=v) for v in "12"]
+
+        kills = 0
+        while True:
+            root = self.root()
+            root.mint()
+            root.install(failpoints(ours, folder), owner[0])
+            result = root.dpkg("--install", str(owner[1]), kill_at=kills + 1)
+            self.assertEqual(self.moved(root), "123"[:kills])
+            if result.returncode != harness.KILLED:
+                break
+            kills += 1
+        self.assertEqual((result.returncode, kills), (0, 3))
+
+        # Ours went without failpoints(): the points of another package do not make up for it, and the message names
+        # ours, not the owner, whose points would change nothing.
+        for name, installed, update in (
+            ("nobody has points", (ours,), owner[1]),
+            ("the owner has points", (ours,), failpoints(owner[1], folder)),
+            ("another one of ours has points", (ours, failpoints(other, folder)), owner[1]),
+        ):
+            with self.subTest(name):
+                root = self.root()
+                root.mint()
+                root.install(*installed, owner[0])
+                with self.assertRaisesRegex(ValueError, r"failure points in the installed ours: .*failpoints"):
+                    root.dpkg("--install", str(update), kill_at=1)
+
+    def test_an_upgrade_runs_scripts_of_both_versions(self) -> None:
+        # prerm upgrade and postrm upgrade are the old version's: without points a kill in them is not counted.
+        folder = self.tmp / "plain"
+        folder.mkdir()
+        areas = {"20-a.prerm": f'if [ "$1" = upgrade ]; then {self.MOVES}; fi\n'}
+        old, new = (composed_deb(folder, "p", version=v, areas=areas) for v in "12")
+        root = self.root()
+        root.mint()
+        root.install(old)
+        with self.assertRaisesRegex(ValueError, r"failure points in the installed p: .*failpoints"):
+            root.dpkg("--install", str(failpoints(new, folder)), kill_at=1)
+        # A failure in the new preinst or postinst asks nothing of the old version.
+        self.assertNotEqual(root.dpkg("--install", str(failpoints(new, folder)), fail_at="preinst").returncode, 0)
+        root = self.root()
+        root.mint()
+        root.install(failpoints(old, folder))
+        result = root.dpkg("--install", str(failpoints(new, folder)), kill_at=2)
+        self.assertEqual((result.returncode, self.moved(root)), (harness.KILLED, "1"))
+
     def kill_in_a_postinst(self, postinst: str, kill_at: int) -> tuple[int, str]:
         """The exit status of dpkg, and which files were moved."""
         root = self.root()

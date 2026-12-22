@@ -103,6 +103,7 @@ DECLARED_FUNCTIONS = {
     "caramos_hide": "write the line in <area>.hide",
     "caramos_replace": "write the line in <area>.replace",
     "caramos_patches_apply": "write the line in <area>.patches",
+    "caramos_patches_release": "write the line in <area>.patches",
     "caramos_adopt_preinst": "ship the file at its old path under /etc, nothing more",
     "caramos_adopt_postinst": "ship the file at its old path under /etc, nothing more",
     "caramos_adopt_postrm": "ship the file at its old path under /etc, nothing more",
@@ -608,11 +609,15 @@ class _Package:
         # In the order in which they are made; undone the other way round, so that no file is ever left calling another
         # one that has already gone back.
         declared = [line for kind in ("hide", "replace", "patches") for line in self.diversions[kind]]
+        patches = self.diversions["patches"]
+        groups = {line.group: [other.target for other in patches if other.group == line.group] for line in patches}
         undivert = [
+            # A patched file whose diverted one is damaged stays, and so do the others of its group (lib/patches.sh).
+            *_origins(line.place for line in patches),
+            *(f"caramos_patches_release {_words(group, *targets)}" for group, targets in groups.items()),
             *_origins(line.place for line in reversed(declared)),
             " ".join(["caramos_undivert_all", *(line.undivert_arguments for line in reversed(declared))]),
         ]
-        patches = self.diversions["patches"]
         flag = []
         if any(target.startswith(DCONF_DB) for target in adopted):
             # caramos-ota's service then runs `dconf update` at the next start: under it a running Cinnamon crashes.

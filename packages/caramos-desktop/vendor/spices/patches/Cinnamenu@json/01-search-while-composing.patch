@@ -1,0 +1,42 @@
+--- a/5.8/applet.js
++++ b/5.8/applet.js
+@@ -1026,8 +1026,20 @@
+         }
+     }
+ //==============search==============
++    // CaramOS: the word an input method is still composing (the Lotus preedit) belongs to the search too.
++    _withPreedit(text) {
++        const entry = this.display.searchView.searchEntryText;
++        const preedit = Main.inputMethod && entry.has_preedit() ? Main.inputMethod._preeditStr || '' : '';
++        if (!preedit) {
++            return text;
++        }
++        const position = entry.get_cursor_position();
++        const at = position < 0 ? text.length : position;
++        return text.slice(0, at) + preedit + text.slice(at);
++    }
++
+     _onSearchTextChanged() {
+-        const searchText = this.display.searchView.searchEntryText.get_text();
++        const searchText = this._withPreedit(this.display.searchView.searchEntryText.get_text());
+ 
+         if (searchText.length === 0) { // search text deleted, cancel search mode
+             if (!this.searchActive) { // search mode already ended
+--- a/5.8/display.js
++++ b/5.8/display.js
+@@ -37,6 +37,15 @@
+             'text-changed',
+             (...args) => this.applet._onSearchTextChanged(...args)
+         );
++        // CaramOS: an input method changes its preedit (a word still being composed) without text-changed.
++        let composing = false;
++        this.displaySignals.connect(this.searchView.searchEntryText, 'cursor-changed', () => {
++            const now = this.searchView.searchEntryText.has_preedit();
++            if (now || composing) {
++                this.applet._onSearchTextChanged();
++            }
++            composing = now;
++        });
+         this.displaySignals.connect(
+             this.searchView.searchEntryText,
+             'key-press-event',

@@ -1,0 +1,19 @@
+{
+   "header": {
+      "type": "header",
+      "description": "Blur Overview (window selection screen) settings"
+   },
+    "opacity" : {
+        "type": "scale",
+        "description": "Dim Background (percentage)",
+        "min": 0,
+        "max": 100,
+        "default": 50,
+        "step": 1
+    },
+    "blur" : {
+        "type": "switch",
+        "description": "Blur Background",
+        "default": true
+    }
+}

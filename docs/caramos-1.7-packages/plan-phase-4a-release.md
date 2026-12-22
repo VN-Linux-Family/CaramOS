@@ -299,7 +299,7 @@ Last in its stream: 1.7.0 has no handover. It has to be merged before Task 10b i
 
 **Files:** Create: `packages/caramos-desktop/tests/test_half_release.py`; Modify: `.github/workflows/apt-repair.yml` (from engine Task 15: runs this file too; its paths get the file, `debian/control` and `debian/*.d/*.depends` of `caramos-desktop`)
 
-**Interfaces, consumes** (from engine Task 15, `packages/caramos-desktop/tests/apt_root.py`): `Packages.caramos(name, release, revision=, needs=)`, `.empty(name, version, depends)`, `.business(release)`, `Repo.publish(debs)`, `AptRoot.apt_get(…)`, `.states()`, `Engine.check(…)`; `version(release, revision)`. The set is made of the real `.deb` files of `make -C packages/caramos-desktop debs`.
+**Interfaces, consumes** (from engine Task 15, `packages/caramos-desktop/tests/apt_root.py`): `Packages.caramos(name, release, revision=, needs=)`, `.empty(name, version, depends)`, `.business(release)`, `Repo.publish(debs)`, `AptRoot.apt_get(…)`, `.states()`, `Engine.check(…)`; `version(release, revision)`. The set is made of the real `.deb` files of `make -C packages/caramos-desktop test-debs`.
 
 **The states.** PPA at release 1; release 2 arrives in the chain's order; after each prefix (nothing, single packages, + artwork, + desktop, + caramos-ota):
 

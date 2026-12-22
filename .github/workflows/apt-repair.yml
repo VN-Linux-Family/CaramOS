@@ -9,7 +9,7 @@ on:
     branches: [main, caramos-1.7-packages]
     paths:
       - .github/workflows/apt-repair.yml
-      - packages/caramos-desktop/Makefile   # make debs
+      - packages/caramos-desktop/Makefile   # make test-debs
       - packages/caramos-desktop/debian/control
       - packages/caramos-desktop/lib/**
       - packages/caramos-desktop/tests/apt_root.py
@@ -79,8 +79,8 @@ jobs:
           sudo apt-get install -y -qq --no-install-recommends build-essential debhelper dpkg-dev fakeroot strace \
             patch dconf-cli dconf-gsettings-backend libglib2.0-bin dbus xfconf libxfconf-0-3
           sudo apt-get build-dep -y -qq --no-install-recommends ./packages/caramos-ota/ ./packages/caramos-desktop/
-      - name: Build the packages (make debs)
-        run: make -C packages/caramos-desktop debs
+      - name: Build the packages (make test-debs)
+        run: make -C packages/caramos-desktop test-debs
       - name: All cases
         # As the runner user, without sudo. Nothing here may need the network: apt's requests to any other host than
         # 127.0.0.1 are refused (tests/apt_root.py).

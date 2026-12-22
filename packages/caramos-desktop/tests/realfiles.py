@@ -76,17 +76,22 @@ PRISTINE: list[MintFile] = [_mint_file(*row) for row in _rows(MINT / "index.tsv"
 FORMS: list[Form] = [_form(*row) for row in _rows(FORMS_INDEX)]
 
 
+def run_patch(patch: Path, source: Path, result: Path, *, reverse: bool = False) -> bool:
+    """Write source with the patch applied, or taken out with reverse, to result; False when it does not fit (patch
+    exits 1). patch writes result in that case too: only the answer counts."""
+    command = [*PATCH_COMMAND, *(["--reverse"] if reverse else []), f"--output={result}", str(source), str(patch)]
+    done = subprocess.run(command, capture_output=True, text=True, env=dict(os.environ, LC_ALL="C"), check=False)
+    if done.returncode not in (0, 1):
+        raise PatchError(f"{patch}: patch exits {done.returncode}: {(done.stderr or done.stdout).strip()}")
+    return done.returncode == 0
+
+
 def apply_patch(patch: Path, content: bytes, *, reverse: bool = False) -> bytes | None:
-    """content with the patch applied, or taken out with reverse; None when it does not fit (patch exits 1)."""
+    """content with the patch applied, or taken out with reverse; None when it does not fit."""
     with tempfile.TemporaryDirectory(prefix="caramos-patch-") as folder:
         source, result = Path(folder, "source"), Path(folder, "result")
         source.write_bytes(content)
-        command = [*PATCH_COMMAND, *(["--reverse"] if reverse else []), f"--output={result}", str(source), str(patch)]
-        done = subprocess.run(command, capture_output=True, text=True, env=dict(os.environ, LC_ALL="C"), check=False)
-        if done.returncode not in (0, 1):
-            raise PatchError(f"{patch}: patch exits {done.returncode}: {(done.stderr or done.stdout).strip()}")
-        # patch writes its output file also when a hunk fails: only the exit status counts.
-        return result.read_bytes() if done.returncode == 0 else None
+        return result.read_bytes() if run_patch(patch, source, result, reverse=reverse) else None
 
 
 def form_bytes(form: Form) -> bytes:

@@ -11,11 +11,12 @@ from __future__ import annotations
 import ast
 import hashlib
 import re
+import tempfile
 import unittest
 from pathlib import Path
 
 import realfiles
-from realfiles import FORMS, MINT, PATCHES, PRISTINE, MintFile, apply_patch, form_bytes
+from realfiles import FORMS, MINT, PATCHES, PRISTINE, MintFile, apply_patch, form_bytes, run_patch
 
 PATCHED = [item for item in PRISTINE if item.patch is not None]
 APPLETS = "/usr/share/cinnamon/applets"
@@ -73,10 +74,14 @@ class PatchFilesTest(unittest.TestCase):
                 self.assertEqual(sha256(patched(item)), item.patched_sha256)
 
     def test_a_patched_file_is_refused(self) -> None:
-        """patch exits 1 on a file that has the patch already: it is never taken out by mistake."""
+        """patch exits 1 on a file that has the patch already and leaves it as it is, never takes the patch out."""
         for item in PATCHED:
-            with self.subTest(patch=item.patch, path=item.path):
-                self.assertIsNone(apply_patch(item.patch_file, patched(item)))
+            with self.subTest(patch=item.patch, path=item.path), tempfile.TemporaryDirectory() as folder:
+                content, source = patched(item), Path(folder, "source")
+                source.write_bytes(content)
+                self.assertFalse(run_patch(item.patch_file, source, Path(folder, "result")))
+                self.assertEqual(source.read_bytes(), content)
+                self.assertIsNone(apply_patch(item.patch_file, content))
 
     def test_one_target_per_file(self) -> None:
         targets: dict[str, str] = {}

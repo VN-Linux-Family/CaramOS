@@ -1,0 +1,5 @@
+--- a/usr/lib/linuxmint/mintreport/app.py
++++ b/usr/lib/linuxmint/mintreport/app.py
+@@ -177 +177 @@
+-                background-color: #86be43;
++                background-color: shade(@theme_bg_color, 0.96);

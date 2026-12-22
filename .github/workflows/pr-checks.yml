@@ -79,6 +79,8 @@ jobs:
   desktop-launchpad:
     name: caramos-desktop source package, built like Launchpad + lintian
     runs-on: ubuntu-24.04
+    # A whole run takes a few minutes; a docker pull or an apt mirror that hangs must not hold it for 6 hours.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - name: Build from the source package without network, then lintian (no error, every warning overridden)
@@ -114,14 +116,19 @@ jobs:
   desktop-scripts:
     name: caramos-desktop packages in a fake root, without root
     runs-on: ubuntu-24.04
+    # A whole run takes a few minutes; a test or an apt mirror that hangs must not hold the job for 6 hours.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - name: Install build tools, and caramos-ota's build dependencies
         # make test builds a stamped caramos-ota .deb too (without its tests, which the ota job runs): the fake-root
         # tests unpack it first, because caramos-settings-common's postinst runs its caramos-package-helper.
+        # patch: the patches on files of other packages. dconf, gsettings, D-Bus and xfconf: what the per-user steps
+        # read and write.
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends build-essential debhelper dpkg-dev fakeroot strace
+          sudo apt-get install -y -qq --no-install-recommends build-essential debhelper dpkg-dev fakeroot strace \
+            patch dconf-cli dconf-gsettings-backend libglib2.0-bin dbus xfconf libxfconf-0-3
           sudo apt-get build-dep -y -qq --no-install-recommends ./packages/caramos-ota/
       - name: Install and purge in a fake root, seed the ledger, DPKG_ROOT lint (make test)
         # As the runner user, without sudo: a write outside the fake root fails as well as showing up under strace.
@@ -196,10 +203,11 @@ jobs:
           fetch-depth: 0
       - name: Install PIL (screenshot comparison in qa_golden) and dpkg-dev (dpkg-parsechangelog in tools/build/tests)
         # gpg, gpgv and gpg-agent: the CIN-01 signature tests fail in CI without them, so they are installed here
-        # rather than taken from the runner image.
+        # rather than taken from the runner image. squashfs-tools and xorriso: the adoption tests read a small ISO.
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends python3-pil dpkg-dev gpg gpgv gpg-agent
+          sudo apt-get install -y -qq --no-install-recommends python3-pil dpkg-dev gpg gpgv gpg-agent \
+            squashfs-tools xorriso
       - name: Tests
         run: python3 -m unittest discover -s tools/qa/tests -t tools/qa -v
       - name: tools/build tests

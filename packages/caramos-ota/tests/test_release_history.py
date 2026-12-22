@@ -8,11 +8,14 @@ test_release_history_hand_written.py, branch only until the 1.7.0 merge.
 from __future__ import annotations
 
 import importlib.util
+import re
 import subprocess
 import sys
 import tempfile
+import types
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import test_prepare_release as prepare_fixture
 
@@ -96,6 +99,19 @@ class ReleaseHistoryTests(unittest.TestCase):
         from caramos_ota import release_metadata
 
         self.assertEqual(caramos_ota.RELEASE_HISTORY, release_metadata.RELEASE_HISTORY)
+
+    def test_without_the_module_there_are_no_notes(self) -> None:
+        """It loads when caramos-ota starts: a broken one costs the notes, not the update that brings its fix."""
+
+        path = MODULE.with_name("release_metadata.py")
+        own = (re.search(r'^PRODUCT_VERSION = "(.+)"$', path.read_text(encoding="utf-8"), re.M).group(1), "Có", "Some")
+        wrong = (None, ((),), (own,), ((*own, None, None),), ((*own, ("Một.",), None),))
+        for broken in (None, types.ModuleType("empty"),
+                       *(types.SimpleNamespace(RELEASE_HISTORY=history) for history in wrong)):
+            with self.subTest(broken=broken), mock.patch.dict(sys.modules, {"caramos_ota.release_history": broken}):
+                metadata = load("caramos_ota.release_metadata", path)
+                self.assertEqual(((), "", ()), (metadata.RELEASE_HISTORY, metadata.RELEASE_TITLE_VI,
+                                                metadata.RELEASE_NOTES_VI))
 
     def test_check_reports_stale_module(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

@@ -1,0 +1,9 @@
+Copyright of files that CaramOS did not write.
+
+One file per area, <NN>-<area> (no ending), holding only DEP-5 stanzas: `Files:`, `Copyright:`, `License:`, a blank line
+between two stanzas, and no `Format:` header. tools/maintscripts.py appends them, in the order of their names, to
+the copyright file of every binary package. The text of a licence that debian/copyright does not have yet goes into a
+`License:` stanza of its own, once in all the files.
+
+A `Files:` pattern names the path in the source folder, such as payload/caramos-branding/usr/share/fonts/x/*, or a tail
+of it. tests/test_package_rules.py (PKG-07) wants a stanza for every font, icon and theme that a package ships.

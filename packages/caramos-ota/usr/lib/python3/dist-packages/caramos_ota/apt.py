@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import os
 import re
 import shutil
@@ -26,12 +27,11 @@ from .state import save_state
 def run_command(args: list[str], *, capture: bool = False, allow_fail: bool = False,
                 env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
     log_info("Running: " + " ".join(args))
-    stderr_target: Any = subprocess.PIPE if capture else None
     stdout_target: Any = subprocess.PIPE if capture else None
-    active_log = current_log_file()
-    with (active_log.open("a", encoding="utf-8") if active_log and not capture else open(os.devnull, "a", encoding="utf-8")) as log_handle:
-        if not capture:
-            stderr_target = log_handle
+    active_log = None if capture else current_log_file()
+    # What the command says on stderr goes into the log; without one, where this program's own errors go (the journal).
+    with active_log.open("a", encoding="utf-8") if active_log else contextlib.nullcontext() as log_handle:
+        stderr_target: Any = subprocess.PIPE if capture else log_handle
         result = subprocess.run(args, check=False, text=True, stdout=stdout_target, stderr=stderr_target, env=env)
     if result.returncode != 0 and not allow_fail:
         raise subprocess.CalledProcessError(result.returncode, args, output=result.stdout, stderr=result.stderr)
@@ -128,7 +128,7 @@ def source_files_mentioning(uri: str) -> list[str]:
 def _append_to_log(text: str) -> None:
     log_file = current_log_file()
     if log_file is not None and text.strip():
-        with log_file.open("a", encoding="utf-8") as handle:
+        with contextlib.suppress(OSError), log_file.open("a", encoding="utf-8") as handle:
             handle.write(text if text.endswith("\n") else text + "\n")
 
 

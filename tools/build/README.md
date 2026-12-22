@@ -144,15 +144,18 @@ own `--mirror` (review round 2 P27):
   (`mintsources` 2.3.8 on that ISO) writes it, not `mintsystem`, so it cannot be taken from a package. It is
   committed because the runner has no ISO; it changes only when Mint changes its pins.
 
-`apt-get update --error-on=any` then reads every source, so a key or a source that fails stops the base, not
-piuparts. With an edition, `mint-meta-<edition>`, `fcitx5` and `fcitx5-lotus` are installed in the chroot too, without
-recommends as piuparts installs (review round 1 P5): piuparts then installs and purges only the CaramOS packages and
-caramos-ota, Mint's and Ubuntu's own leftovers never show up as CaramOS failures, and whether Mint's maintainer
-scripts run in a chroot is settled once, here. They do: on 21/12/2026 both edition bases built with every package
-configured and no `policy-rc.d` or diversion. The messages they print in a chroot (`Running in chroot, ignoring
+`apt-get update --error-on=any` then reads every source, so a key or a source that fails stops the base, not piuparts.
+With an edition, `mint-meta-<edition>`, `mint-info-<edition>`, `fcitx5` and `fcitx5-lotus` are installed in the chroot
+too, without recommends as piuparts installs (review round 1 P5): piuparts then installs and purges only the CaramOS
+packages and caramos-ota, Mint's and Ubuntu's own leftovers never show up as CaramOS failures, and whether Mint's
+maintainer scripts run in a chroot is settled once, here. They do: on 21/12/2026 both edition bases built with every
+package configured and no `policy-rc.d` or diversion. The messages they print in a chroot (`Running in chroot, ignoring
 request.`, `invoke-rc.d: initscript dbus, action "reload" failed.`, `Could not create NMClient object`) do not fail
 them, so no fallback applies. Should one ever fail, the edition base gets that package with its script skipped (a
 `policy-rc.d`, or a diversion of the failing helper, written down here with the reason), never a CaramOS package.
+`mint-info-<edition>` is named because `mint-meta-core` depends only on the virtual `mint-info`, which every edition's
+`mint-info-*` provides, so apt could pick another edition's; every CaramOS package's preinst refuses a machine that is
+neither that edition by `/etc/linuxmint/info` nor has its `mint-info-<edition>` (`lib/edition.sh`, TC-MS-11).
 
 The bases hold the release pocket of noble only (`noble`, not `noble-updates` or `noble-security`), as piuparts'
 `--mirror` does: Ubuntu's packages there are older than on machines (`fcitx5 5.1.7-1build3`, `libc6
@@ -250,4 +253,7 @@ about 7.2 GB; last week's bases are then the least recently used and go first.
 In Docker on a workstation, 21/12/2026, two runs: caramos-ota build and tests 2 min 5 s, the six caramos-desktop
 packages 16 s, the three bases built at once 12 min 6 s and 15 min 53 s (the first run: plain 3 min 42 s, xfce 13 min
 8 s, cinnamon 15 min 53 s), the dependency check 41 s and 1 min 3 s, piuparts 3 to 5 min per edition. The runner's
-times are in the pull request's run.
+times are in the pull request's run. With caramos-artwork (2c Task 3), on GitHub's runner, 22/12/2026, run 51059042456
+with the bases from the cache: 7 min in all, of which caramos-ota 2 min 15 s, the six caramos-desktop packages 22 s,
+the caramos-artwork `.deb` 17 s, the dependency check 12 s and piuparts 2 min 45 s for both editions. A change to
+`piuparts-base.sh` builds the bases anew in that run (on the workstation 12 to 16 minutes, above).

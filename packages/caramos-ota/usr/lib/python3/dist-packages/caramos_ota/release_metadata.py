@@ -19,10 +19,11 @@ PRODUCT_VERSION = "1.5.4.12"
 try:
     from .release_history import RELEASE_HISTORY
 
-    _OWN = next((entry for entry in RELEASE_HISTORY if entry[0] == PRODUCT_VERSION), None)
+    _, RELEASE_TITLE_VI, RELEASE_TITLE_EN, _VI, _EN = next(
+        (entry for entry in RELEASE_HISTORY if entry[0] == PRODUCT_VERSION), (PRODUCT_VERSION, "", "", (), ()))
+    RELEASE_NOTES_VI: tuple[str, ...] = tuple(_VI)
+    RELEASE_NOTES_EN: tuple[str, ...] = tuple(_EN)
 except (Exception, SystemExit):   # noqa: BLE001
-    RELEASE_HISTORY, _OWN = (), None
-RELEASE_TITLE_VI = _OWN[1] if _OWN else ""
-RELEASE_TITLE_EN = _OWN[2] if _OWN else ""
-RELEASE_NOTES_VI: tuple[str, ...] = tuple(_OWN[3]) if _OWN else ()
-RELEASE_NOTES_EN: tuple[str, ...] = tuple(_OWN[4]) if _OWN else ()
+    RELEASE_HISTORY = ()
+    RELEASE_TITLE_VI = RELEASE_TITLE_EN = ""
+    RELEASE_NOTES_VI = RELEASE_NOTES_EN = ()

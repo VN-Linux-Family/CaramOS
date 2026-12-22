@@ -8,6 +8,7 @@ test_release_history_hand_written.py, branch only until the 1.7.0 merge.
 from __future__ import annotations
 
 import importlib.util
+import re
 import subprocess
 import sys
 import tempfile
@@ -103,7 +104,10 @@ class ReleaseHistoryTests(unittest.TestCase):
         """It loads when caramos-ota starts: a broken one costs the notes, not the update that brings its fix."""
 
         path = MODULE.with_name("release_metadata.py")
-        for broken in (None, types.ModuleType("empty"), types.SimpleNamespace(RELEASE_HISTORY=None)):
+        own = (re.search(r'^PRODUCT_VERSION = "(.+)"$', path.read_text(encoding="utf-8"), re.M).group(1), "Có", "Some")
+        wrong = (None, ((),), (own,), ((*own, None, None),), ((*own, ("Một.",), None),))
+        for broken in (None, types.ModuleType("empty"),
+                       *(types.SimpleNamespace(RELEASE_HISTORY=history) for history in wrong)):
             with self.subTest(broken=broken), mock.patch.dict(sys.modules, {"caramos_ota.release_history": broken}):
                 metadata = load("caramos_ota.release_metadata", path)
                 self.assertEqual(((), "", ()), (metadata.RELEASE_HISTORY, metadata.RELEASE_TITLE_VI,

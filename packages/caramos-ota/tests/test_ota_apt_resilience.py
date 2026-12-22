@@ -9,7 +9,9 @@
 from __future__ import annotations
 
 import io
+import os
 import subprocess
+import sys
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
@@ -204,6 +206,26 @@ class LogTests(unittest.TestCase):
                 apt._append_to_log("what apt-get said")
                 self.assertTrue(apt.run_command(["true"]))
                 self.assertIn("still in the journal", err.getvalue())
+
+    def test_a_command_can_always_say_what_is_wrong(self) -> None:
+        """What dpkg and apt-get say on stderr goes into the log. On a full disk the script of a package that wrote a
+        line there failed, and dpkg with it; and without a log apt's "E:" lines were thrown away. They go to the journal
+        then, where caramos-ota's own errors go."""
+
+        script = ("import sys\nfrom pathlib import Path\nfrom caramos_ota import apt, logging_utils\n"
+                  "logging_utils._log_file = Path(sys.argv[1]) if sys.argv[1] else None\n"
+                  "print(apt.run_command(['sh', '-c', 'echo E: said >&2'], allow_fail=True).returncode)\n"
+                  "print(logging_utils.current_log_file())\n")
+        with tempfile.TemporaryDirectory() as folder:
+            log = Path(folder) / "ota.log"
+            for log_file, in_journal, kept in (("/dev/full", True, None), ("", True, None), (str(log), False, log)):
+                with self.subTest(log_file=log_file):
+                    result = subprocess.run([sys.executable, "-c", script, log_file], capture_output=True, text=True,
+                                            env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)}, check=True)
+                    self.assertEqual(f"0\n{kept}\n", result.stdout)
+                    self.assertEqual(in_journal, "E: said" in result.stderr)
+                    self.assertEqual(log_file == "/dev/full", "No log: /dev/full cannot be written" in result.stderr)
+            self.assertIn("E: said", log.read_text(encoding="utf-8"))
 
 
 class CandidateVersionTests(unittest.TestCase):

@@ -390,6 +390,18 @@ class BrokenGateTests(Computer):
         self.assertIn("OSError", self.err.getvalue())
         self.assertNotIn("52:54", self.err.getvalue())
 
+    def test_no_word_can_be_written(self) -> None:
+        """stderr is a file on a full disk."""
+
+        self.decide(RuntimeError("bug"))
+        with contextlib.suppress(OSError), open("/dev/full", "w", buffering=1, encoding="utf-8") as full:
+            with mock.patch.object(sys, "stderr", full):
+                try:
+                    said = cli.gate("decide", NEW, default="nothing")
+                except OSError as error:
+                    said = error
+        self.assertEqual("nothing", said)    # closing the file fails once more, for the words that are still in it
+
     def test_a_wait_that_cannot_be_written_down_still_waits(self) -> None:
         self.decide(WAIT)
         with mock.patch.object(rollout, "release_of", side_effect=RuntimeError("bug")), \
@@ -552,7 +564,7 @@ with mock.patch("caramos_ota_update.desktop.current_desktop", return_value="cinn
     assert cli.main(["--check"]) == 0
 cli.do_status(release, {})
 sys.stdout.flush()
-print(json.dumps([commands, len(restarts), len(reports), loaded[0]]), file=sys.__stderr__)
+print(json.dumps([commands, len(restarts), len(reports), loaded[-1]]), file=sys.__stderr__)
 '''
 
 
@@ -577,7 +589,7 @@ class StartTests(unittest.TestCase):
 
     def check(self, names: tuple[str, ...], how: str = "missing") -> list:
         """What a whole check did in a fresh Python where these modules are broken: the install commands, the restarts,
-        the reports of the daily count, and the modules that were loaded when the self-update began."""
+        the reports of the daily count, and the modules that were loaded when the new caramos-ota was in."""
 
         with tempfile.TemporaryDirectory() as folder:
             environment = {**os.environ, "PYTHONPATH": str(LIBRARY), "PYTHONDONTWRITEBYTECODE": "1",
@@ -605,6 +617,9 @@ class StartTests(unittest.TestCase):
                     self.assertEqual(([["caramos-ota=1.7.0.2-0caramos1"]], 1), (commands, restarts))
 
     def test_every_module_that_loads_before_the_self_update_is_known(self) -> None:
+        """Also what the gate and the install load on the way. Not seen: what the functions that CHECK replaces import
+        inside, and what an install that fails needs."""
+
         loaded = set(self.check(())[3])
         self.assertEqual(set(), loaded - self.OF_1_6 - set(self.NEW),
                          "a new module loads before caramos-ota can update itself. When it is broken, its fix cannot "

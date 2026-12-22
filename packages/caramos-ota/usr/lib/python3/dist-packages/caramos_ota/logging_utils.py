@@ -23,15 +23,14 @@ def init_log() -> None:
     no update may end because of its log."""
 
     global _log_file
+    _log_file = None
     path = LOG_DIR / f"{datetime.now().strftime('%Y-%m-%d')}.log"
     try:
         LOG_DIR.mkdir(parents=True, exist_ok=True)
         path.open("a", encoding="utf-8").close()
+        _log_file = path
     except OSError as error:
-        _log_file = None
         log_warn(f"No log: {path} cannot be written ({error.strerror})")
-        return
-    _log_file = path
 
 
 def current_log_file() -> Path | None:
@@ -41,14 +40,22 @@ def current_log_file() -> Path | None:
 
 
 def log(level: str, message: str) -> None:
-    """Write one OTA log line and mirror warnings/errors to stderr. A log that cannot be written is no error."""
+    """Write one OTA log line and mirror warnings/errors to stderr. A file that cannot be written is no error: the log
+    is given up for the rest of the run, so that no command gets it as its stderr (apt.run_command)."""
 
+    global _log_file
     line = f"{now_iso()} [{level}] {message}"
-    if _log_file is not None:
-        with contextlib.suppress(OSError), _log_file.open("a", encoding="utf-8") as handle:
-            handle.write(line + "\n")
+    path = _log_file
+    if path is not None:
+        try:
+            with path.open("a", encoding="utf-8") as handle:
+                handle.write(line + "\n")
+        except OSError as error:
+            _log_file = None
+            log_warn(f"No log: {path} cannot be written ({error.strerror})")
     if level in {"ERROR", "WARN"}:
-        print(line, file=sys.stderr)
+        with contextlib.suppress(OSError):
+            print(line, file=sys.stderr)
 
 
 def log_info(message: str) -> None:

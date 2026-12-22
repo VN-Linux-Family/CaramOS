@@ -392,7 +392,7 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
 - **TC-MS-11** (P0 · CI · GĐ2) Lớp chặn cuối khi cài nhầm bản.
   - Điều kiện trước: `/etc/linuxmint/info` có `EDITION="MATE"`.
   - Bước: cài thẳng từng gói CaramOS (meta, các gói cấu hình, `caramos-branding`) bằng `dpkg -i`, bỏ qua bước kiểm trước apt.
-  - Mong đợi: preinst của mỗi gói thoát lỗi với thông báo rõ, không gói nào được giải nén, không có chuyển hướng nào. Đường chính, kiểm trước khi gọi apt, được test ở CONV-04 và HO-26. Nâng cấp một gói đã cài thì không bao giờ bị chặn (22/12/2026).
+  - Mong đợi: preinst của mỗi gói thoát lỗi với thông báo rõ, không gói nào được giải nén, không có chuyển hướng nào. Đường chính, kiểm trước khi gọi apt, được test ở CONV-04 và HO-26. Nâng cấp một gói đã cài thì không bao giờ bị chặn. File `/etc/linuxmint/info` bị xóa thì lấy bản theo gói `mint-info-cinnamon` hay `mint-info-xfce` đang cài; không có cả hai thì từ chối (22/12/2026).
 - **TC-MS-12** (P0 · CI · GĐ2) Tạo sổ migration.
   - Điều kiện trước: không có `migrations.json`, không có `/etc/caramos-release`.
   - Mong đợi: sau khi cài `caramos-settings-common`, cả hai file đều có. Mọi migration trong sổ được đánh dấu "đã có gói thay", và sổ ghi máy được tạo bằng gói (dòng mà bước bàn giao đọc, HO-03). Các hàm caramos-ota đọc sổ (`parse_key_value_file`, `bootstrap_ledger`, `resolve_plan`) chạy trên thư mục gốc giả: không báo lỗi sổ, không còn migration nào phải chạy. Phần `caramos-ota --check` chạy trên VM cài từ ISO của GĐ2 (TC-ISO-08), vì `caramos-ota` đọc đường dẫn tuyệt đối, không chạy được trong thư mục gốc giả.

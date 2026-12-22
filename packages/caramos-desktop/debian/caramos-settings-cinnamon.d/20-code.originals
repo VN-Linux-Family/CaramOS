@@ -1,0 +1,3 @@
+# The overlay of the ISO put an old whole copy of this file in the place of Mint's. Only a machine whose Cinnamon was
+# never updated since still has it, so the copy of Mint 22.3 is the only one that is ever needed.
+/usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/settings-schema.json cinnamon-common

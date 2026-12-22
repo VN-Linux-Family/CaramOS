@@ -73,7 +73,8 @@ jobs:
             echo "- \`has the word mint\`: file mẫu cho tài khoản mới nay có chữ Mint. Xem dòng \`/etc/skel\` ở mục 4.1.1 của \`docs/caramos-1.7-packages/design.vi.md\`."
             echo "- \`GRUB_DISTRIBUTOR\`: chép dòng mới vào \`debian/caramos-branding.d/20-boot.line-back\` và vào \`GRUB_LINE\` của công cụ."
             echo "- \`new destination\` hoặc \`is gone\`: sửa danh sách logo trong \`20-caramos.overwrite\` của \`caramos-branding\` và \`LOGO_DESTINATIONS\` của công cụ."
-            echo "- \`not a file of this package any more\`: tìm gói nào giữ file đó, rồi sửa \`COPIES\` của công cụ và dòng khai báo của file trong \`debian/*.d/\`. Không gói nào giữ nữa thì bỏ cả hai."
+            echo "- Dòng của \`mint-common\`: lệnh gỡ ứng dụng từ menu Start đã đổi chỗ, nên có thể không còn qua bước kiểm tra của CaramOS. Sửa đường dẫn trong \`debian/caramos-settings-common.d/50-menu.replace\`, rồi sửa \`UNINSTALL\` và \`MENU_UNINSTALL\` của công cụ."
+            echo "- \`not a file of this package any more\` ở các gói khác: tìm gói nào giữ file đó, rồi sửa \`COPIES\` của công cụ và dòng khai báo của file trong \`debian/*.d/\`. Không gói nào giữ nữa thì bỏ cả hai."
             echo
             echo "Đọc thêm ở mục \"original-copies-check\" trong \`tools/qa/README.md\`. Sửa xong thì đóng issue này."
             echo

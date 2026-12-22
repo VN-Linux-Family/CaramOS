@@ -632,7 +632,85 @@ test_sidebar (Fixture *f, gconstpointer data)
   g_assert_cmpstr (tile_id (f, 0), ==, ((LnApp *) ((LnFolder *) f->model->folders->pdata[0])->apps->pdata[0])->id);
 }
 
-/* pins with groups = sidebar (launcher-6, owner 22/12): "Đã ghim" heads the column and is what every opening shows, the
+/* pins over the folders (launcher-6, owner 22/12: the square groups, and well-known apps pinned over them): two rows at
+ * most, the apps the menu has in the pins' order, then the folders; an app may be in "Mở gần đây" too. */
+static void
+test_pinned (Fixture *f, gconstpointer data)
+{
+  LnSettings s = *ln_window_get_settings (f->window);
+
+  g_strlcpy (s.pins, "missing.desktop,missing.desktop|nemo.desktop,calc.desktop", sizeof s.pins);
+  s.show_recent = FALSE;
+  ln_window_set_settings (f->window, &s);
+  open_it (f);
+  g_assert_cmpuint (ln_window_get_tiles (f->window)->len, ==, 2 + f->model->folders->len);
+  g_assert_cmpstr (tile_id (f, 0), ==, "nemo.desktop");
+  g_assert_cmpstr (tile_id (f, 1), ==, "calc.desktop");
+  g_assert_cmpstr (tile_id (f, 2), ==, "caramos");
+  /* A folder and back, a search and back: the pins are still there. */
+  type (f, "tep");
+  type (f, "");
+  g_assert_cmpstr (tile_id (f, 0), ==, "nemo.desktop");
+  g_assert_nonnull (gtk_bin_get_child (GTK_BIN (tile (f, 0))));
+  ln_window_hide (f->window);
+
+  s.show_recent = TRUE;
+  s.columns = 1;
+  ln_window_set_settings (f->window, &s);
+  open_it (f);
+  g_assert_cmpstr (tile_id (f, 1), ==, "calc.desktop"); /* two rows of one */
+  g_assert_cmpstr (tile_id (f, 2), ==, "calc.desktop"); /* "Mở gần đây" */
+  ln_window_hide (f->window);
+
+  s.pins[0] = '\0';
+  ln_window_set_settings (f->window, &s);
+  open_it (f);
+  g_assert_cmpstr (tile_id (f, 0), ==, "calc.desktop");
+  g_assert_cmpstr (tile_id (f, 1), ==, "nemo.desktop"); /* "Mở gần đây" alone */
+}
+
+/* A right click's "Unpin" and "Pin to the top": the account's own list from then on, kept in a file, at the next opening
+ * too; every app of it shows, however many rows. */
+static void
+test_pin_menu (Fixture *f, gconstpointer data)
+{
+  LnSettings s = *ln_window_get_settings (f->window);
+  g_autofree char *path = g_build_filename (g_get_user_config_dir (), "caramos", "menu-pins", NULL);
+  g_autofree char *text = NULL;
+
+  g_unlink (path);
+  g_strlcpy (s.pins, "nemo.desktop,calc.desktop", sizeof s.pins);
+  s.show_recent = FALSE;
+  ln_window_set_settings (f->window, &s);
+  open_it (f);
+  g_assert_true (ln_window_is_pinned (f->window, "calc.desktop"));
+  ln_window_toggle_pin (f->window, "calc.desktop");
+  flush ();
+  g_assert_false (ln_window_is_pinned (f->window, "calc.desktop"));
+  g_assert_cmpstr (tile_id (f, 0), ==, "nemo.desktop");
+  g_assert_cmpstr (tile_id (f, 1), ==, "caramos");
+  ln_window_toggle_pin (f->window, "caramos-app-center.desktop");
+  flush ();
+  g_assert_cmpstr (tile_id (f, 1), ==, "caramos-app-center.desktop");
+  g_assert_true (g_file_get_contents (path, &text, NULL, NULL));
+  g_assert_cmpstr (text, ==, "nemo.desktop\ncaramos-app-center.desktop\n");
+  ln_window_hide (f->window);
+
+  /* One column: the look's list would stop at two; the account's shows whole. An empty one leaves no section. */
+  ln_window_toggle_pin (f->window, "calc.desktop");
+  s.columns = 1;
+  ln_window_set_settings (f->window, &s);
+  open_it (f);
+  g_assert_cmpstr (tile_id (f, 2), ==, "calc.desktop");
+  ln_window_toggle_pin (f->window, "nemo.desktop");
+  ln_window_toggle_pin (f->window, "caramos-app-center.desktop");
+  ln_window_toggle_pin (f->window, "calc.desktop");
+  flush ();
+  g_assert_cmpstr (tile_id (f, 0), ==, "caramos");
+  g_assert_cmpint (g_unlink (path), ==, 0);
+}
+
+/* pins with groups = sidebar (launcher-6): "Đã ghim" heads the column and is what every opening shows, the
  * apps the menu has in the pins' order, the first alternative it has; the bubble is as tall as that. */
 static void
 test_sidebar_pinned (Fixture *f, gconstpointer data)
@@ -1268,6 +1346,8 @@ main (int argc, char **argv)
   ADD ("sidebar", test_sidebar);
   ADD ("sidebar-without-recent", test_sidebar_without_recent);
   ADD ("sidebar-pinned", test_sidebar_pinned);
+  ADD ("pinned", test_pinned);
+  ADD ("pin-menu", test_pin_menu);
   ADD ("list-one-column", test_list_one_column);
   ADD ("cinnamenu", test_cinnamenu);
   ADD ("flat", test_flat);

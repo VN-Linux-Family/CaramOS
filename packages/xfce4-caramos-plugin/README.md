@@ -225,11 +225,14 @@ Từ bản 2.20.0. `layout = win11`: nút Start mở menu Windows 11 của Caram
 - CSS: cỡ ở `data/winstart.css` (USER + 1, không có màu), màu ở `data/winstart-colors.css` (FALLBACK). CaramOS Looks
   ghi màu của kiểu vào `gtk.css` (`start-menu/win11/xfce.css`).
 
-### "Đã ghim" trong cột nhóm (`launcher-6`)
+### "Đã ghim" trong bảng ứng dụng (`launcher-6`)
 
-Từ bản 2.20.0. `groups = sidebar` cùng `pins` (cú pháp như trên): "Đã ghim" đứng đầu cột nhóm và là mục mỗi lần mở bảng
-hiện ra, đúng thứ tự ghim, bỏ qua ứng dụng máy không có. Không có `pins` thì cột như trước (Menu CaramOS). Mọi kiểu bảng
-nổi cao vừa trang đầu của nó, từ 320 px tới cỡ của `size`; tìm, mở thư mục hay chọn nhóm khác thì cuộn trong đó.
+Từ bản 2.20.0. Có `pins` (cú pháp như trên) thì bảng nổi có mục "Đã ghim": hai hàng ứng dụng ở trên các nhóm, đúng thứ
+tự ghim, bỏ qua ứng dụng máy không có. Với `groups = sidebar`, mục này đứng đầu cột nhóm, có đủ ứng dụng ghim, và là mục
+mỗi lần mở bảng hiện ra. Không có `pins` thì bảng như trước. Bảng
+có mục này cho chuột phải vào ứng dụng (hay phím Menu) để "Bỏ ghim" hoặc "Ghim lên đầu menu"; danh sách của người
+dùng nằm ở `~/.config/caramos/menu-pins`, mỗi dòng một mã, dùng chung với bản Cinnamon. Mọi kiểu bảng nổi cao vừa trang
+đầu của nó, từ 320 px tới cỡ của `size`; tìm, mở thư mục hay chọn nhóm khác thì cuộn trong đó.
 
 ### Tìm tệp trong thư mục nhà
 

@@ -108,8 +108,9 @@ typedef struct
   guint pin_rows;    /* pin-rows: rows of pinned apps, 1-3; 3 */
   guint recommended; /* recommended: recent files under "Recommended", 0, 2, 4 or 6; 6 */
   char pins[LN_SETTINGS_PATH_MAX]; /* pins: the pinned apps' ids, comma separated, alternatives split by '|'; "": the
-                                    * built-in list (ln_winstart_pins). With groups = sidebar (launcher-6): "Đã ghim"
-                                    * heads the column and is what it opens on; "": no such group */
+                                    * built-in list (ln_winstart_pins). In the bubble (launcher-6): "Đã ghim", two
+                                    * rows over the folders, or the first group of the sidebar and what it opens on;
+                                    * "": none */
 } LnSettings;
 
 #define LN_SETTINGS_COLUMNS_DEFAULT 5      /* a grid's */
@@ -181,6 +182,13 @@ GPtrArray *ln_groups_arrange (LnModel *model, LnGroups groups);
 /* "Đã ghim" (launcher-6): one group without a name, the apps of IDS (NULL-terminated) that MODEL has, in their order.
  * Freed as those of ln_groups_arrange. */
 GPtrArray *ln_groups_pinned (LnModel *model, const char *const *ids);
+
+/* "Đã ghim" edited by a right click on an app: ~/.config/caramos/menu-pins, an app's id on each line, the same file as
+ * launcher.js on Cinnamon (recent.js, parsePins). NULL when there is none: CaramOS Looks' list (pins). */
+char **ln_pins_read (void);
+/* IDS with ID at its end, or without it when it is there; a new array. */
+char **ln_pins_toggle (const char *const *ids, const char *id);
+gboolean ln_pins_write (const char *const *ids, GError **error);
 
 G_END_DECLS
 

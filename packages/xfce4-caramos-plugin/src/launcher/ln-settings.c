@@ -476,3 +476,76 @@ ln_groups_pinned (LnModel *model, const char *const *ids)
     g_ptr_array_add (result, group_new ("pinned", "", NULL, apps));
   return result;
 }
+
+static char *
+pins_path (void)
+{
+  return g_build_filename (g_get_user_config_dir (), "caramos", "menu-pins", NULL);
+}
+
+/* An app's id as launcher.js takes it: letters, digits and "_.@+-", ending in .desktop. */
+static gboolean
+is_app_id (const char *id)
+{
+  if (!g_str_has_suffix (id, ".desktop") || strlen (id) == strlen (".desktop"))
+    return FALSE;
+  for (const char *c = id; *c != '\0'; c++)
+    if (!g_ascii_isalnum (*c) && strchr ("_.@+-", *c) == NULL)
+      return FALSE;
+  return TRUE;
+}
+
+char **
+ln_pins_read (void)
+{
+  g_autofree char *path = pins_path ();
+  g_autofree char *text = NULL;
+  g_auto (GStrv) lines = NULL;
+  GPtrArray *ids;
+
+  if (!g_file_get_contents (path, &text, NULL, NULL))
+    return NULL;
+  ids = g_ptr_array_new ();
+  lines = g_strsplit (text, "\n", -1);
+  for (guint i = 0; lines[i] != NULL; i++)
+    {
+      const char *id = g_strstrip (lines[i]);
+
+      if (is_app_id (id) && !g_ptr_array_find_with_equal_func (ids, id, g_str_equal, NULL))
+        g_ptr_array_add (ids, g_strdup (id));
+    }
+  g_ptr_array_add (ids, NULL);
+  return (char **) g_ptr_array_free (ids, FALSE);
+}
+
+char **
+ln_pins_toggle (const char *const *ids, const char *id)
+{
+  GPtrArray *out = g_ptr_array_new ();
+  gboolean there = FALSE;
+
+  for (guint i = 0; ids != NULL && ids[i] != NULL; i++)
+    {
+      if (g_str_equal (ids[i], id))
+        there = TRUE;
+      else
+        g_ptr_array_add (out, g_strdup (ids[i]));
+    }
+  if (!there)
+    g_ptr_array_add (out, g_strdup (id));
+  g_ptr_array_add (out, NULL);
+  return (char **) g_ptr_array_free (out, FALSE);
+}
+
+gboolean
+ln_pins_write (const char *const *ids, GError **error)
+{
+  g_autofree char *path = pins_path ();
+  g_autofree char *folder = g_path_get_dirname (path);
+  g_autoptr (GString) text = g_string_new (NULL);
+
+  for (guint i = 0; ids[i] != NULL; i++)
+    g_string_append_printf (text, "%s\n", ids[i]);
+  g_mkdir_with_parents (folder, 0755);
+  return g_file_set_contents (path, text->str, (gssize) text->len, error);
+}

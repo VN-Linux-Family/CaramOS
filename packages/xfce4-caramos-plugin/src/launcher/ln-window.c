@@ -35,6 +35,7 @@
 #define GROUP_ALL -2    /* "Tất cả ứng dụng" (start-group = all, launcher-3) */
 #define GROUP_PINNED -3 /* "Đã ghim" (pins, launcher-6) */
 #define PINNED_MAX 24
+#define PINNED_ROWS 2   /* of them over the folders */
 #define GROUP_ICON 20   /* group-icons: the groups' icons */
 #define GROUP_NONE -100 /* groups_box shows no group (groups_shown) */
 
@@ -56,6 +57,9 @@ struct _LnWindow
   GtkWidget *body;
 
   GtkWidget *home;
+  GtkWidget *pin_menu;   /* "Unpin" or "Pin to the top", while it is open */
+  GtkWidget *pinned_box; /* "Đã ghim" over the folders: title, grid, line (launcher-6) */
+  GtkWidget *pinned_grid;
   GtkWidget *recent_box; /* title, grid, line: hidden while there is no app to show */
   GtkWidget *recent_grid;
   GtkWidget *folder_grid;
@@ -108,6 +112,7 @@ struct _LnWindow
   LnView view;
   gboolean home_built;
   GHashTable *app_tiles;    /* LnApp -> tile, a reference each: shared by the folders and the search */
+  GHashTable *pinned_tiles; /* the same for "Đã ghim" */
   GHashTable *recent_tiles; /* the same for "Mở gần đây", which stays in the home view while a folder is open */
   GPtrArray *folder_tiles;  /* one per folder of the model */
   char *recent_key;         /* the ids shown in "Mở gần đây" */
@@ -299,6 +304,9 @@ tile_new (LnWindow *w, GtkWidget *top, const char *name)
   return g_object_ref_sink (button);
 }
 
+static gboolean on_tile_press (GtkWidget *tile, GdkEventButton *event, gpointer user_data);
+static void close_pin_menu (LnWindow *w);
+
 static GtkWidget *
 app_tile_new (LnWindow *w, LnApp *app)
 {
@@ -306,6 +314,7 @@ app_tile_new (LnWindow *w, LnApp *app)
   GtkWidget *tile = tile_new (w, icon, app->name);
 
   g_object_set_data (G_OBJECT (tile), "ln-app", app);
+  g_signal_connect (tile, "button-press-event", G_CALLBACK (on_tile_press), w);
   return tile;
 }
 
@@ -423,6 +432,7 @@ scroll_top (LnWindow *w)
 static void
 show_only (LnWindow *w, GtkWidget *view)
 {
+  close_pin_menu (w);
   gtk_widget_set_visible (w->home, view == w->home);
   gtk_widget_set_visible (w->folder, view == w->folder);
   gtk_widget_set_visible (w->search, view == w->search);
@@ -590,6 +600,40 @@ fill_recent (LnWindow *w)
   update_recent_visible (w);
 }
 
+/* The pinned apps the menu has: the account's own list once it pinned or unpinned one (ln_pins_read), else CaramOS
+ * Looks' (pins), PINNED_ROWS rows of it over the folders. Read once for a menu and its settings. */
+static void
+read_pinned (LnWindow *w)
+{
+  g_auto (GStrv) ids = NULL;
+
+  if (w->pinned != NULL || w->settings.pins[0] == '\0')
+    return;
+  ids = ln_pins_read ();
+  if (ids == NULL)
+    ids = ln_winstart_pins (w->model, w->settings.pins,
+                            sidebar_mode (w) ? PINNED_MAX : (guint) (PINNED_ROWS * w->layout.columns));
+  w->pinned = ln_groups_pinned (w->model, (const char *const *) ids);
+}
+
+/* "Đã ghim" over the folders (or the lists). The groups' column has them as its first group instead. */
+static void
+fill_pinned (LnWindow *w)
+{
+  g_autoptr (GPtrArray) tiles = g_ptr_array_new ();
+
+  read_pinned (w);
+  if (has_pinned (w) && !sidebar_mode (w))
+    {
+      GPtrArray *apps = ((LnFolder *) w->pinned->pdata[0])->apps;
+
+      for (guint i = 0; i < apps->len; i++)
+        g_ptr_array_add (tiles, cached_tile (w, w->pinned_tiles, apps->pdata[i]));
+    }
+  fill_grid (w, w->pinned_grid, tiles);
+  gtk_widget_set_visible (w->pinned_box, tiles->len > 0);
+}
+
 /* Empties groups_box. Its grids lend the cached tiles (app_tiles): they are taken out of them first, as a grid that
  * goes destroys what is still in it, which left the tiles empty buttons the next time they were shown (the sidebar's
  * group chosen again, or its first group with show-recent = false). */
@@ -643,19 +687,21 @@ fill_groups (LnWindow *w, GPtrArray *groups, gboolean own)
   gtk_widget_show_all (w->groups_box);
 }
 
-/* The home view's tiles in keyboard order: "Mở gần đây", then the folders or the groups' grids. */
+/* The home view's tiles in keyboard order: "Đã ghim", "Mở gần đây", then the folders or the groups' grids. */
 static void
 home_rows (LnWindow *w)
 {
   g_ptr_array_set_size (w->rows, 0);
   w->selected = -1;
+  if (gtk_widget_get_visible (w->pinned_box))
+    rows_from (w, w->pinned_grid, 0);
   if (gtk_widget_get_visible (w->recent_box))
-    rows_from (w, w->recent_grid, 0);
+    rows_from (w, w->recent_grid, 1);
   if (folder_tiles_mode (w))
-    rows_from (w, w->folder_grid, 1);
+    rows_from (w, w->folder_grid, 2);
   else
     for (guint i = 0; i < w->group_grids->len; i++)
-      rows_from (w, w->group_grids->pdata[i], 1 + (int) i);
+      rows_from (w, w->group_grids->pdata[i], 2 + (int) i);
   for (guint i = 0; i < w->rows->len; i++)
     set_class (w->rows->pdata[i], "selected", FALSE);
 }
@@ -783,12 +829,7 @@ build_home (LnWindow *w)
       clear_container (w->sidebar);
       g_ptr_array_set_size (w->sidebar_buttons, 0);
       /* "Đã ghim" (launcher-6): the pinned apps head the column, as launcher.js. */
-      if (w->pinned == NULL && w->settings.pins[0] != '\0')
-        {
-          g_auto (GStrv) ids = ln_winstart_pins (w->model, w->settings.pins, PINNED_MAX);
-
-          w->pinned = ln_groups_pinned (w->model, (const char *const *) ids);
-        }
+      read_pinned (w);
       if (has_pinned (w))
         sidebar_add (w, _("Pinned"), "view-pin-symbolic", GROUP_PINNED);
       /* start-group = all: every app heads the column, as Cinnamon's menu opens on it (launcher-3). */
@@ -810,6 +851,7 @@ build_home (LnWindow *w)
     }
   else
     fill_groups (w, w->groups, TRUE);
+  fill_pinned (w);
   g_clear_pointer (&w->recent_key, g_free);
   fill_recent (w);
   update_recent_visible (w);
@@ -1154,6 +1196,120 @@ activate (LnWindow *w, GtkWidget *tile)
     }
 }
 
+gboolean
+ln_window_is_pinned (LnWindow *w, const char *id)
+{
+  LnFolder *group;
+
+  read_pinned (w);
+  if (!has_pinned (w))
+    return FALSE;
+  group = w->pinned->pdata[0];
+  for (guint i = 0; i < group->apps->len; i++)
+    if (g_str_equal (((LnApp *) group->apps->pdata[i])->id, id))
+      return TRUE;
+  return FALSE;
+}
+
+void
+ln_window_toggle_pin (LnWindow *w, const char *id)
+{
+  g_autofree char *app = g_strdup (id); /* the tile it comes from goes */
+  g_auto (GStrv) before = NULL, after = NULL;
+  g_autoptr (GError) error = NULL;
+
+  read_pinned (w);
+  before = ln_pins_read ();
+  if (before == NULL)
+    {
+      /* The first change: the list as it shows. */
+      GPtrArray *apps = has_pinned (w) ? ((LnFolder *) w->pinned->pdata[0])->apps : NULL;
+      GPtrArray *ids = g_ptr_array_new ();
+
+      for (guint i = 0; apps != NULL && i < apps->len; i++)
+        g_ptr_array_add (ids, g_strdup (((LnApp *) apps->pdata[i])->id));
+      g_ptr_array_add (ids, NULL);
+      before = (char **) g_ptr_array_free (ids, FALSE);
+    }
+  after = ln_pins_toggle ((const char *const *) before, app);
+  if (!ln_pins_write ((const char *const *) after, &error))
+    {
+      g_warning ("launcher: %s", error->message);
+      return;
+    }
+  g_clear_pointer (&w->pinned, g_ptr_array_unref);
+  if (w->groups_shown == GROUP_PINNED)
+    w->groups_shown = GROUP_NONE;
+  w->home_built = FALSE; /* the next home view has the new list, the groups' column maybe one group more */
+  if (w->view == LN_VIEW_HOME)
+    set_view_home (w);
+}
+
+static void
+on_pin_clicked (GtkButton *button, gpointer user_data)
+{
+  LnWindow *w = user_data;
+  g_autofree char *id = g_strdup (g_object_get_data (G_OBJECT (button), "ln-id"));
+
+  close_pin_menu (w);
+  ln_window_toggle_pin (w, id);
+}
+
+/* The pin menu goes, with the click on it still under way (its button is kept until that is over). */
+static void
+close_pin_menu (LnWindow *w)
+{
+  GtkWidget *menu = w->pin_menu;
+
+  if (menu == NULL)
+    return;
+  w->pin_menu = NULL;
+  gtk_widget_hide (menu);
+  gtk_popover_set_relative_to (GTK_POPOVER (menu), NULL);
+  g_object_unref (menu);
+}
+
+/* "Unpin" or "Pin to the top" by TILE's app, over the bubble (as launcher.js, _pinMenu); only where CaramOS Looks
+ * gives pins. A press anywhere else closes it. */
+static void
+open_pin_menu (LnWindow *w, GtkWidget *tile, const GdkRectangle *at)
+{
+  LnApp *app = g_object_get_data (G_OBJECT (tile), "ln-app");
+  GtkWidget *button;
+
+  close_pin_menu (w);
+  if (app == NULL || w->settings.pins[0] == '\0' || ln_model_lookup (w->model, app->id) == NULL)
+    return;
+  button = styled (gtk_button_new_with_label (ln_window_is_pinned (w, app->id) ? _("Unpin") : _("Pin to the top")),
+                   "caramos-ln-menu-item");
+  gtk_button_set_relief (GTK_BUTTON (button), GTK_RELIEF_NONE);
+  gtk_widget_set_can_focus (button, FALSE);
+  g_object_set_data_full (G_OBJECT (button), "ln-id", g_strdup (app->id), g_free);
+  g_signal_connect (button, "clicked", G_CALLBACK (on_pin_clicked), w);
+  w->pin_menu = g_object_ref_sink (styled (gtk_popover_new (tile), "caramos-ln-menu"));
+  if (at != NULL)
+    gtk_popover_set_pointing_to (GTK_POPOVER (w->pin_menu), at);
+  gtk_popover_set_modal (GTK_POPOVER (w->pin_menu), FALSE); /* the search box keeps the keyboard */
+  gtk_container_add (GTK_CONTAINER (w->pin_menu), button);
+  gtk_widget_show_all (w->pin_menu);
+}
+
+static gboolean
+on_tile_press (GtkWidget *tile, GdkEventButton *event, gpointer user_data)
+{
+  GdkRectangle at = { (int) event->x, (int) event->y, 1, 1 };
+
+  if (event->type == GDK_BUTTON_PRESS && event->button == GDK_BUTTON_SECONDARY)
+    {
+      open_pin_menu (user_data, tile, &at);
+      return TRUE;
+    }
+  if (((LnWindow *) user_data)->pin_menu == NULL)
+    return FALSE;
+  close_pin_menu (user_data);
+  return TRUE;
+}
+
 static void
 on_tile_clicked (GtkButton *button, gpointer user_data)
 {
@@ -1178,8 +1334,14 @@ on_key_press (GtkWidget *widget, GdkEventKey *event, gpointer user_data)
 
   switch (event->keyval)
     {
+    case GDK_KEY_Menu:
+      if (w->selected >= 0 && w->selected < n)
+        open_pin_menu (w, w->rows->pdata[w->selected], NULL);
+      return TRUE;
     case GDK_KEY_Escape:
-      if (power_asking (w))
+      if (w->pin_menu != NULL)
+        close_pin_menu (w);
+      else if (power_asking (w))
         power_ask (w, -1);
       else if (gtk_entry_get_text (GTK_ENTRY (w->entry))[0] != '\0' || (w->preedit != NULL && w->preedit[0] != '\0'))
         clear_search (w);
@@ -1497,7 +1659,10 @@ on_button_press (GtkWidget *widget, GdkEventButton *event, gpointer user_data)
   width = gdk_window_get_width (window);
   height = gdk_window_get_height (window);
   if (event->x_root >= x && event->x_root < x + width && event->y_root >= y && event->y_root < y + height)
-    return FALSE;
+    {
+      close_pin_menu (w);
+      return FALSE;
+    }
   ln_window_hide (w);
   return TRUE;
 }
@@ -1817,6 +1982,7 @@ ln_window_hide (LnWindow *w)
   ln_pad_hide (w->pad);
   ln_winstart_hide (w->ws);
   ln_files_stop (w->files);
+  close_pin_menu (w);
   if (!w->open)
     return;
   w->open = FALSE;
@@ -1950,6 +2116,15 @@ ln_window_new (void)
 
   /* Home: "Mở gần đây", a line, the folders. */
   w->home = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
+  w->pinned_box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
+  title = styled (gtk_label_new (_("Pinned")), "caramos-ln-title");
+  gtk_label_set_xalign (GTK_LABEL (title), 0);
+  gtk_widget_set_halign (title, GTK_ALIGN_START);
+  w->pinned_grid = grid_new ();
+  gtk_box_pack_start (GTK_BOX (w->pinned_box), title, FALSE, FALSE, 0);
+  gtk_box_pack_start (GTK_BOX (w->pinned_box), w->pinned_grid, FALSE, FALSE, 0);
+  gtk_box_pack_start (GTK_BOX (w->pinned_box), line_new (NULL), FALSE, FALSE, 0);
+  gtk_box_pack_start (GTK_BOX (w->home), w->pinned_box, FALSE, FALSE, 0);
   w->recent_box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
   title = styled (gtk_label_new (_("Recently opened")), "caramos-ln-title");
   gtk_label_set_xalign (GTK_LABEL (title), 0);
@@ -2017,11 +2192,13 @@ ln_window_new (void)
   gtk_widget_show_all (w->card);
   gtk_widget_hide (w->folder);
   gtk_widget_hide (w->search);
+  gtk_widget_hide (w->pinned_box);
   gtk_widget_hide (w->recent_box);
   gtk_widget_hide (w->sidebar_scroll);
   gtk_widget_hide (w->power);
 
   w->app_tiles = g_hash_table_new_full (NULL, NULL, NULL, g_object_unref);
+  w->pinned_tiles = g_hash_table_new_full (NULL, NULL, NULL, g_object_unref);
   w->recent_tiles = g_hash_table_new_full (NULL, NULL, NULL, g_object_unref);
   w->rows = g_ptr_array_new ();
   w->group_tiles = g_ptr_array_new_with_free_func (g_object_unref);
@@ -2053,6 +2230,7 @@ ln_window_free (LnWindow *w)
   g_clear_object (&w->looks);
   gtk_widget_destroy (w->window);
   g_hash_table_unref (w->app_tiles);
+  g_hash_table_unref (w->pinned_tiles);
   g_hash_table_unref (w->recent_tiles);
   if (w->folder_tiles != NULL)
     g_ptr_array_unref (w->folder_tiles);
@@ -2127,6 +2305,8 @@ static void
 rebuild (LnWindow *w)
 {
   /* The tiles belong to the old apps and settings. */
+  close_pin_menu (w);
+  clear_container (w->pinned_grid);
   clear_container (w->recent_grid);
   clear_container (w->folder_grid);
   clear_container (w->folder_apps);
@@ -2137,6 +2317,7 @@ rebuild (LnWindow *w)
   clear_groups (w);
   clear_container (w->sidebar);
   g_hash_table_remove_all (w->app_tiles);
+  g_hash_table_remove_all (w->pinned_tiles);
   g_hash_table_remove_all (w->recent_tiles);
   g_clear_pointer (&w->folder_tiles, g_ptr_array_unref);
   g_ptr_array_set_size (w->group_tiles, 0);
@@ -2156,6 +2337,7 @@ rebuild (LnWindow *w)
   power_ask (w, -1);
   gtk_widget_set_visible (w->folder_grid, folder_tiles_mode (w));
   gtk_widget_set_visible (w->groups_box, !folder_tiles_mode (w));
+  gtk_widget_hide (w->pinned_box);
   gtk_widget_hide (w->recent_box);
   w->home_built = FALSE;
   w->view = LN_VIEW_NONE;
@@ -2332,11 +2514,9 @@ ln_window_set_settings (LnWindow *w, const LnSettings *settings)
   before.pad_columns = settings->pad_columns;
   before.pad_rows = settings->pad_rows;
   memcpy (before.pad_background, settings->pad_background, sizeof before.pad_background);
-  /* The Windows 11 Start's own (launcher-5); the pins are the sidebar's too (launcher-6). */
+  /* The Windows 11 Start's own (launcher-5); the pins are the bubble's too (launcher-6). */
   before.pin_rows = settings->pin_rows;
   before.recommended = settings->recommended;
-  if (settings->groups != LN_GROUPS_SIDEBAR)
-    memcpy (before.pins, settings->pins, sizeof before.pins);
   same_views = ln_settings_equal (&before, settings);
   if (!same_views)
     rebuild (w);

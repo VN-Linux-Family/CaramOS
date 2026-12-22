@@ -116,18 +116,20 @@ pub struct FirefoxBefore {
 impl FirefoxBefore {
     /// The state once it is known which of the keys in `writing` reached the file, `document` now. A key that holds the
     /// company's value was written, and its recorded earlier value counts. Any other value is the person's, whether the
-    /// company's never came into the file or they changed it since: that newer one counts. None when no key was written
-    /// at all: the file is as if the agent had never been there.
+    /// company's never came into the file or they changed it since: the key is forgotten, and a round that still wants
+    /// it records it afresh. (Kept here it would count as managed, and after a second write that fails, a newer value
+    /// of the person's as an edit of the company's.) None when no key is left: the file is as if the agent had never
+    /// been there.
     fn settled(mut self, document: &Value) -> Option<FirefoxBefore> {
         let mut not_written = 0;
         for (key, ours) in std::mem::take(&mut self.writing) {
             let now = document["policies"].get(&key);
             if now != Some(&ours) {
-                self.earlier.get_or_insert_default().insert(key, now.cloned());
+                self.earlier.get_or_insert_default().remove(&key);
                 not_written += 1;
             }
         }
-        (not_written == 0 || self.earlier.as_ref().is_some_and(|earlier| earlier.len() > not_written)).then_some(self)
+        (not_written == 0 || self.earlier.as_ref().is_some_and(|earlier| !earlier.is_empty())).then_some(self)
     }
 
     /// The state in today's form: of the old one's whole file only the earlier values of the agent's keys are taken,
@@ -1034,6 +1036,44 @@ mod tests {
         fs::remove_dir(&temp).unwrap();
         round(&system, None, &mut managed).unwrap();
         assert_eq!(policies(&system), theirs);
+    }
+
+    #[test]
+    fn firefox_writes_that_fail_make_no_key_a_managed_one() {
+        let dns_only = Browser { homepage: None, bookmarks: vec![], ..browser(None) };
+        for managed_before in [false, true] {
+            for failed_rounds in 1..=3 {
+                for wanted_after in [false, true] {
+                    let case = format!("{managed_before} {failed_rounds} {wanted_after}");
+                    let root = TempDir::new("firefox-writes-fail");
+                    let system = system_in(&root);
+                    let mut managed = Managed::default();
+                    let mut theirs = json!({"policies": {"Homepage": homepage("https://old.example")}});
+                    put(&system, FIREFOX_POLICIES, &theirs.to_string());
+                    if managed_before {
+                        round(&system, Some(&dns_only), &mut managed).unwrap();
+                    }
+                    // A folder where the temporary file goes: the write fails, for root too.
+                    let temp = system.path(FIREFOX_POLICIES).with_file_name(format!(".policies.json.{}.tmp", std::process::id()));
+                    fs::create_dir(&temp).unwrap();
+                    for _ in 0..failed_rounds {
+                        assert!(round(&system, Some(&browser(None)), &mut managed).unwrap_err().starts_with("Firefox: "), "{case}");
+                    }
+                    fs::remove_dir(&temp).unwrap();
+                    edit(&system, |policies| {
+                        policies.insert("Homepage".into(), homepage("https://newer.example"));
+                    });
+                    theirs["policies"]["Homepage"] = homepage("https://newer.example");
+                    if wanted_after {
+                        round(&system, Some(&browser(None)), &mut managed).unwrap();
+                        assert_eq!(policies(&system)["policies"]["Homepage"]["URL"], "https://amis.misa.vn", "{case}");
+                    }
+                    round(&system, None, &mut managed).unwrap();
+                    assert_eq!(policies(&system), theirs, "{case}");
+                    assert_eq!(managed.firefox, None, "{case}");
+                }
+            }
+        }
     }
 
     #[test]

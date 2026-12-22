@@ -447,7 +447,7 @@ the user's sections (wallpaper, folders, shares, screen_lock) from `effective.js
     newly managed keys), then the policies file, then `managed.json` again, without `writing` and without the keys given
     back. The policies file is not written when the first save fails. After a stop in between, a key in `writing` that
     holds the company's value was written, and its recorded earlier value counts. If it holds anything else, that value is
-    the person's own, newer one: it counts as the earlier value instead of the recorded one.
+    the person's own: the key is forgotten, and a round that still wants it records that value as the earlier one.
 
     A new file that a person puts in the place of the old one between two rounds counts as an edit: it gets our keys, and
     in the end the old file's values of those keys. Only a file that is missing in a round starts afresh.

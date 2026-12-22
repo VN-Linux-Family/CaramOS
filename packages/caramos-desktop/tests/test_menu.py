@@ -20,7 +20,7 @@ import unittest
 from pathlib import Path
 
 from fakepkg import make_deb
-from harness import FakeRoot, debs, ota_deb, require_tools
+from harness import UNATTENDED, FakeRoot, debs, ota_deb, require_tools
 
 PACKAGE_DIR = Path(__file__).resolve().parents[1]
 APP_CENTER = PACKAGE_DIR.parent / "caramos-app-center"
@@ -112,8 +112,16 @@ SAME_AS_1X = {
     f"{ACTIONS}/{KDE_CONNECT}/metadata.json": ("28ad06a692b2e7f0", 0o644),
     f"{ACTIONS}/{KDE_CONNECT}/send-with-kdeconnect@rcalixte.sh": ("019f1ed575b501fc", 0o755),
     "etc/skel/Desktop/nemo.desktop": ("62e0c1e2f8605c36", 0o755),
-    "etc/skel/.config/mimeapps.list": ("5e5798b64963c073", 0o644),
     "etc/skel/.linuxmint/mintwelcome/norun.flag": (EMPTY[:16], 0o644),
+}
+# The default apps of a new account. In 1.x three of its five programs existed on neither ISO: Celluloid and the text
+# editor had a wrong name, and the browser was Chrome, which a person may install later.
+DEFAULT_APPS = ".config/mimeapps.list"
+OLD_DEFAULT_APPS = "5e5798b64963c0732872836714e7a169f8afadabc82b191a003ceae22a8a56d7"
+OLD_NAMES = {
+    "firefox.desktop": "google-chrome.desktop",
+    "io.github.celluloid_player.Celluloid.desktop": "celluloid.desktop",
+    "org.x.editor.desktop": "xed.desktop",
 }
 # text.py is the one file of the actions that CaramOS changes: where its translations are.
 CHANGED = f"{ACTIONS}/{SHORTCUT}/text.py"
@@ -154,7 +162,7 @@ class DebCase(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        require_tools("dpkg-deb", "fakeroot")
+        require_tools("dpkg-deb", "fakeroot", "gio")
         [cls.deb] = [deb for deb in debs() if deb.name.startswith(f"{PACKAGE}_")]
         cls.tree = Path(cls.enterClassContext(tempfile.TemporaryDirectory(prefix="caramos-menu-")))
         subprocess.run(["dpkg-deb", "-x", str(cls.deb), str(cls.tree)], check=True)
@@ -350,6 +358,53 @@ class NewHomeTests(DebCase):
         found = self.files_below("etc/skel")
         self.assertEqual(found - INPUT_METHOD_SKELETON, SKELETON)
         self.assertIn(found & INPUT_METHOD_SKELETON, (set(), INPUT_METHOD_SKELETON))
+
+    def defaults(self) -> dict[str, str]:
+        parser = configparser.RawConfigParser(strict=True, delimiters=("=",))
+        parser.optionxform = str
+        parser.read_string((self.tree / "etc/skel" / DEFAULT_APPS).read_text(encoding="utf-8"))
+        return dict(parser["Default Applications"])
+
+    def test_default_apps_with_chrome_installed(self) -> None:
+        """What GLib opens in a new account when the programs of the ISO, Chrome and another one that opens everything
+        are there. test_names_exist.py has the names of the ISO's programs."""
+        defaults = self.defaults()
+        self.assertEqual({kind for kind, name in defaults.items() if name == "firefox.desktop"},
+                         {"text/html", *(f"x-scheme-handler/{name}" for name in ("http", "https", "about", "unknown"))})
+        with tempfile.TemporaryDirectory(prefix="caramos-default-apps-") as folder:
+            apps = Path(folder) / "applications"
+            apps.mkdir()
+            for name in {*defaults.values(), "google-chrome.desktop", "aaa.desktop"}:
+                (apps / name).write_text(f"[Desktop Entry]\nType=Application\nName={name}\nExec=/bin/true\n"
+                                         f"MimeType={';'.join(defaults)};\n", encoding="utf-8")
+            env = {"PATH": "/usr/bin:/bin", "LC_ALL": "C.UTF-8", "HOME": folder, "XDG_DATA_HOME": f"{folder}/none",
+                   "XDG_DATA_DIRS": folder, "XDG_CONFIG_HOME": str(self.tree / "etc/skel/.config"),
+                   "XDG_CONFIG_DIRS": f"{folder}/none"}
+            for kind, name in defaults.items():
+                with self.subTest(kind=kind):
+                    result = subprocess.run(["gio", "mime", kind], env=env, capture_output=True, text=True, check=True)
+                    self.assertTrue(result.stdout.splitlines()[0].endswith(f": {name}"), result.stdout)
+
+    def test_default_apps_of_1x_are_replaced(self) -> None:
+        """The skeleton's list of 1.x becomes the new one; a list that a person or a school wrote stays, and so does
+        the one in every home."""
+        old = (self.tree / "etc/skel" / DEFAULT_APPS).read_text(encoding="utf-8")
+        for new_name, old_name in OLD_NAMES.items():
+            old = old.replace(f"={new_name}", f"={old_name}")
+        self.assertEqual(hashlib.sha256(old.encode()).hexdigest(), OLD_DEFAULT_APPS)
+        for name, before in {"1.x": old, "own": old + "text/csv=org.x.editor.desktop\n"}.items():
+            with self.subTest(list=name), tempfile.TemporaryDirectory(prefix="caramos-default-apps-") as folder:
+                root = FakeRoot(Path(folder))
+                self.addCleanup(root.close)
+                root.mint()
+                root.extract(ota_deb())
+                root.write(f"/etc/skel/{DEFAULT_APPS}", before)
+                root.write(f"/home/an/{DEFAULT_APPS}", old)
+                result = root.dpkg(*UNATTENDED, "--install", str(self.deb))
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                shipped = (self.tree / "etc/skel" / DEFAULT_APPS).read_text(encoding="utf-8")
+                self.assertEqual(root.read(f"/etc/skel/{DEFAULT_APPS}"), shipped if name == "1.x" else before)
+                self.assertEqual(root.read(f"/home/an/{DEFAULT_APPS}"), old)
 
     def test_desktop_launcher_is_the_app_centers(self) -> None:
         """When this is red, the App Center has a new entry: copy it to payload/, as the message says."""

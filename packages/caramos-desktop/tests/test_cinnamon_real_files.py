@@ -236,9 +236,13 @@ class CinnamonCase(unittest.TestCase):
                 self.assertEqual(sha256(self.content(root, path)), item.patched_sha256, path)
                 self.assertEqual(md5(self.content(root, f"{path}.real")), item.md5, path)
 
+    def diverted(self, root: FakeRoot) -> dict[str, str]:
+        """Our package's diversions: target -> new path. caramos-settings-common has some of its own."""
+        return {path: renamed for path, (renamed, package) in root.diversions().items() if package == PACKAGE}
+
     def assertDiverts(self, root: FakeRoot) -> None:
-        expected = {path: (f"{path}.real", PACKAGE) for path in TARGETS}
-        self.assertEqual(root.diversions(), expected | {MINT_XML: (f"{MINT_XML}.distrib", PACKAGE)})
+        expected = {path: f"{path}.real" for path in TARGETS}
+        self.assertEqual(self.diverted(root), expected | {MINT_XML: f"{MINT_XML}.distrib"})
 
     def assertBothInstalled(self, root: FakeRoot, *packages: str) -> None:
         for package in (PACKAGE, *packages):
@@ -268,7 +272,7 @@ class RealFilesTests(CinnamonCase):
         self.install(root, self.owner("cinnamon-common", "6.6.9+zena"))
         self.assertPatched(root)
         root.purge(PACKAGE)
-        self.assertEqual(root.diversions(), {})
+        self.assertEqual(self.diverted(root), {})
 
     def test_owner_update_is_patched_again(self) -> None:
         root, _ = self.installed("new")
@@ -352,7 +356,7 @@ class RealFilesTests(CinnamonCase):
                         continue
                     expected = STATES[state][path] if path in stay else content
                     self.assertEqual(sha256(self.content(root, path)), sha256(expected), path)
-                self.assertEqual(root.diversions(), {})
+                self.assertEqual(self.diverted(root), {})
                 if state == "new":
                     for path in CONTENTS:
                         self.assertEqual((root.base / path.lstrip("/")).stat().st_mode & 0o777, MODES[path], path)

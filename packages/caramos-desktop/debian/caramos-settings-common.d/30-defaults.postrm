@@ -1,0 +1,9 @@
+# The compiled database belongs to no package: it goes with the last keyfile. While somebody else's is still in local.d,
+# a lab's locks included, it stays.
+case "$1" in
+    purge)
+        if [ -z "$(find "$DPKG_ROOT/etc/dconf/db/local.d" ! -type d 2>/dev/null)" ]; then
+            rm -f "$DPKG_ROOT/etc/dconf/db/local"
+        fi
+        ;;
+esac

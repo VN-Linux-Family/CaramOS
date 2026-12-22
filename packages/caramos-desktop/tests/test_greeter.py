@@ -12,6 +12,7 @@ built package. BuiltPackageTests install the built one (`make test`).
 
 from __future__ import annotations
 
+import errno
 import hashlib
 import json
 import os
@@ -22,7 +23,9 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
+import harness
 from fakepkg import PACKAGE_DIR, composed_deb, failpoints, make_deb
 from harness import KILLED, FakeRoot, debs, ota_deb, require_tools
 
@@ -175,6 +178,45 @@ class GreeterTests(GreeterCase):
         self.assertIn(f"greeter: could not remove the old {CSS}\n", result.stdout)
         self.assertEqual(root.status(PACKAGE), "ii")
 
+    def test_link_that_cannot_go_never_stops_dpkg(self) -> None:
+        root = self.root()
+        root.install(self.deb)
+        self.disk(root, FOLDER).chmod(0o500)
+        result = root.dpkg("--remove", PACKAGE)
+        self.disk(root, FOLDER).chmod(0o700)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn(f"greeter: could not remove the link {CSS}\n", result.stdout)
+        self.assert_link(root)
+
+    def test_link_stays_during_an_upgrade(self) -> None:
+        # Unpacked and not configured yet: the old postrm has run, the new postinst has not.
+        root = self.root()
+        root.install(self.deb)
+        result = root.dpkg("--unpack", str(self.deb))
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(root.status(PACKAGE), "iU")
+        self.assert_link(root)
+
+    def test_moved_home(self) -> None:
+        # An administrator moved the home to another disk, whose own place can be a link too.
+        for home, links in {
+            "/data/lightdm": {HOME: "/data/lightdm"},
+            "/disk/lightdm": {HOME: "/data/v/lightdm", "/data/v": "../disk"},
+        }.items():
+            with self.subTest(home=home):
+                root = self.root()
+                self.disk(root, HOME).rmdir()
+                self.disk(root, home).mkdir(parents=True)
+                for place, target in links.items():
+                    self.disk(root, place).parent.mkdir(parents=True, exist_ok=True)
+                    self.disk(root, place).symlink_to(target)
+                root.write(CSS, self.forms["20261215100100_login_back_button_visible"])
+                root.install(self.deb)
+                self.assertTrue(self.disk(root, home + CSS.removeprefix(HOME)).is_symlink(), "the old css stayed")
+                self.remove(root)
+                self.assertEqual(sorted(self.disk(root, home).iterdir()), [])
+                self.assertTrue(self.disk(root, HOME).is_symlink())
+
     def test_ms18_mints_greeter_file_back(self) -> None:
         mint = (PAYLOAD / MINT_COPY).read_text(encoding="utf-8")
         ours = mint.replace("/usr/share/backgrounds/linuxmint/default_background.jpg",
@@ -322,6 +364,111 @@ class LinksOfTheAccountTests(GreeterCase):
         self.remove(root)
         self.assertEqual(self.state(root), before)
         self.assertTrue(self.disk(root, CSS).is_symlink())
+
+
+    def stand_in(self, root: FakeRoot, name: str, argument: str, commands: str, run: str = 'exec "$real" "$@"') -> Path:
+        """Put a program before /usr/bin/<name> in the scripts' PATH: what lightdm does while root's script runs. At the
+        first call with the argument it runs the commands, then `run`. The file returned is there once it has."""
+        folder = root.base.parent / f"{root.base.name}-bin"
+        folder.mkdir()
+        self.addCleanup(shutil.rmtree, folder)
+        done = folder / "done"
+        script = f"""#!/bin/sh
+real=/usr/bin/{name}
+for last; do :; done
+if [ "$last" = '{argument}' ] && [ ! -e '{done}' ]; then
+    ( set -e; {commands}; : > '{done}' ) && {run}
+fi
+exec "$real" "$@"
+"""
+        (folder / name).write_text(script, encoding="utf-8")
+        (folder / name).chmod(0o755)
+        patch = mock.patch.object(harness, "PATH", f"{folder}:{harness.PATH}")
+        patch.start()
+        self.addCleanup(patch.stop)
+        return done
+
+    def swap(self, root: FakeRoot, place: str, target: str) -> str:
+        """Commands that put a link to target in the place of a folder, which goes aside as <place>.aside."""
+        path = self.disk(root, place)
+        link = os.path.relpath(self.disk(root, target), path.parent)
+        return f"mv '{path}' '{path}.aside'; ln -s '{link}' '{path}'"
+
+    def test_folder_swapped_while_the_css_is_read(self) -> None:
+        for place, target in self.PLACES.items():
+            with self.subTest(place=place):
+                root = self.root()
+                before = self.victim(root)
+                root.write(CSS, self.forms["20261215100100_login_back_button_visible"])
+                done = self.stand_in(root, "sha256sum", "gtk.css", self.swap(root, place, target))
+                root.install(self.deb)
+                self.assertTrue(done.exists(), "nothing was swapped")
+                self.assertEqual(self.state(root), before)
+                # The old css of the folder that the script stood in went.
+                self.assertFalse(self.disk(root, CSS.replace(place, f"{place}.aside")).exists())
+
+    def test_folder_swapped_during_the_removal(self) -> None:
+        # While the link is read, and while the empty gtk-3.0 goes.
+        for name, argument, place in (
+            ("readlink", "gtk.css", FOLDER),
+            ("readlink", "gtk.css", CONFIG),
+            ("rmdir", "gtk-3.0", CONFIG),
+        ):
+            with self.subTest(command=name, place=place):
+                root = self.root()
+                root.install(self.deb)
+                folder = self.disk(root, self.VICTIM) / "gtk-3.0"
+                folder.mkdir(parents=True)
+                if name == "readlink":
+                    (folder / "gtk.css").symlink_to(SHIPPED)
+                before = self.state(root)
+                done = self.stand_in(root, name, argument, self.swap(root, place, self.PLACES[place]))
+                self.remove(root)
+                self.assertTrue(done.exists(), "nothing was swapped")
+                self.assertEqual(self.state(root), before)
+                self.assertFalse(os.path.lexists(self.disk(root, CSS.replace(place, f"{place}.aside"))))
+
+    # What the log says of a css that takes too long, and a limit for a call that has none: far above ours of 10 s.
+    UNREAD = f"greeter: could not read {CSS} within 10 seconds, left as it is\n"
+    HANGS = 60
+
+    def test_endless_css_never_holds_dpkg(self) -> None:
+        # A regular file, terabytes long and without content: reading it takes hours. As long as the disk allows.
+        root = self.root()
+        root.write(CSS, "")
+        for power in range(43, 34, -1):
+            try:
+                os.truncate(self.disk(root, CSS), 2**power)
+                break
+            except OSError as error:
+                if error.errno != errno.EFBIG:
+                    raise
+        size = self.disk(root, CSS).stat().st_size
+        self.assertGreaterEqual(size, 2**40, "this disk allows no file that takes long enough")
+        with mock.patch.object(harness, "CALL_LIMIT", self.HANGS):
+            result = root.install(self.deb)
+        self.assertIn(self.UNREAD, result.stdout)
+        self.assertEqual(self.disk(root, CSS).stat().st_size, size)
+        self.assertFalse(self.disk(root, CSS).is_symlink())
+
+    def test_fifo_never_holds_dpkg(self) -> None:
+        # There from the start it is no css of ours, and nobody opens it.
+        root = self.root()
+        self.disk(root, FOLDER).mkdir(parents=True)
+        os.mkfifo(self.disk(root, CSS))
+        with mock.patch.object(harness, "CALL_LIMIT", self.HANGS):
+            self.assertNotIn("greeter:", root.install(self.deb).stdout)
+        self.assertTrue(self.disk(root, CSS).is_fifo())
+        # In the place of the css after the checks, just before it is opened. One second of the real limit is enough.
+        root = self.root()
+        root.write(CSS, self.forms["20261215100100_login_back_button_visible"])
+        shorter = '{ shift; exec "$real" 1 "$@"; }'
+        done = self.stand_in(root, "timeout", "gtk.css", "rm gtk.css; mkfifo gtk.css", shorter)
+        with mock.patch.object(harness, "CALL_LIMIT", self.HANGS):
+            result = root.install(self.deb)
+        self.assertTrue(done.exists(), "nothing was swapped")
+        self.assertIn(self.UNREAD, result.stdout)
+        self.assertTrue(self.disk(root, CSS).is_fifo())
 
 
 class BuiltPackageTests(unittest.TestCase):

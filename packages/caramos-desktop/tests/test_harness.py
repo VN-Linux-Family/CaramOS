@@ -675,6 +675,45 @@ class NoCallWaitsForEverTests(unittest.TestCase):
                     self.assert_nothing_left(root)
 
 
+class NeedrestartLinesTests(unittest.TestCase):
+    """needrestart's hook cannot write in /run on GitHub's runners and says so on dpkg's stderr."""
+
+    HOOK_LINES = (
+        "mkdir: cannot create directory '/run/needrestart': Permission denied",
+        "touch: cannot touch '/run/needrestart/unpacked': Permission denied",
+        "touch: cannot touch '/run/needrestart/errored': No such file or directory",
+    )
+    OTHER_LINES = (
+        "touch: cannot touch '/run/needrestart.conf': Permission denied",
+        "touch: cannot touch '/run/other/unpacked': Permission denied",
+        "rm: cannot remove '/run/needrestart/unpacked': Permission denied",
+        "p: touch: cannot touch '/run/needrestart/unpacked': Permission denied",
+    )
+
+    def stderr(self, hook: str | None, lines: tuple[str, ...], **options: bool) -> list[str]:
+        """dpkg's stderr as a test gets it, when a postinst writes the lines; `hook` is a status-logger of the host."""
+        needs_dpkg_tools()
+        with tempfile.TemporaryDirectory(prefix="caramos-desktop-root-") as tmp:
+            root = FakeRoot(Path(tmp) / "root", **options)
+            self.addCleanup(root.close)
+            if hook is not None:
+                (root.home / ".dpkg.cfg").write_text(f"status-logger={hook}\n", encoding="utf-8")
+            text = "\n".join(lines)
+            deb = build_deb(Path(tmp), "p", {"postinst": f"cat >&2 <<'END'\n{text}\nEND"})
+            return root.install(deb).stderr.splitlines()
+
+    def test_only_the_hooks_own_lines_are_left_out(self) -> None:
+        lines = tuple(line for pair in zip(self.OTHER_LINES, (*self.HOOK_LINES, "end"), strict=True) for line in pair)
+        for options in ({}, {"traced": True}):
+            with self.subTest(**options):
+                self.assertEqual(self.stderr(NEEDRESTART_HOOK, lines, **options), [*self.OTHER_LINES, "end"])
+
+    def test_without_the_hook_every_line_stays(self) -> None:
+        # Whatever hooks this computer has.
+        with mock.patch.object(harness, "dpkg_hook_commands", return_value=frozenset()):
+            self.assertEqual(self.stderr(None, self.HOOK_LINES), list(self.HOOK_LINES))
+
+
 class LeftoversTests(unittest.TestCase):
     def test_lists_links_directories_and_home(self) -> None:
         with tempfile.TemporaryDirectory(prefix="caramos-desktop-root-") as tmp:
@@ -967,6 +1006,9 @@ class WrittenPathsTests(unittest.TestCase):
         self.assertEqual(written_paths(trace)[:3], ["/", "/tmp", "/tmp"])
         kept = without_mkdir_above(trace, Path("/tmp/r"))
         self.assertEqual(written_paths(kept), ["/tmp/r/var", "/tmp/other", "/tmp"])
+        # A relative name is one of the process's own folder, never of the root.
+        escape = '12 chdir("/else/a/b") = 0\n12 mkdir("../../mid", 0777) = 0\n'
+        self.assertEqual(written_paths(without_mkdir_above(escape, Path("/tmp/mid/r"))), ["/else/mid"])
 
     def test_cwd_is_followed_per_pid(self) -> None:
         trace = "\n".join(

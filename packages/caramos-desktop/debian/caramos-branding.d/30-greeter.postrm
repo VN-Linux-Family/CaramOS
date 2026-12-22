@@ -7,7 +7,10 @@ case "$1" in
         home=$(pwd -P)
         if cd -P ./.config/gtk-3.0 2>/dev/null && [ "$(pwd -P)" = "$home/.config/gtk-3.0" ] && [ -L gtk.css ]; then
             case "$(readlink -- gtk.css)" in
-                /usr/share/caramos/greeter/gtk.css) rm -f -- gtk.css || true ;;
+                /usr/share/caramos/greeter/gtk.css)
+                    rm -f -- gtk.css ||
+                        caramos_log "greeter: could not remove the link /var/lib/lightdm/.config/gtk-3.0/gtk.css"
+                    ;;
             esac
         fi
         # rmdir removes no link, only a folder that is empty.

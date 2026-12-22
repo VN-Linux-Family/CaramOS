@@ -34,11 +34,24 @@ panel_running() {
 
 start_panel() {
   # As CaramOS Looks starts it: with CaramOS's Xfce defaults first in XDG_CONFIG_DIRS, which a terminal may lack.
-  dirs=${XDG_CONFIG_DIRS:-/etc/xdg}
-  case ":$dirs:" in
-    *:/etc/xdg/caramos-xfce:*) ;;
-    *) [ -d /etc/xdg/caramos-xfce ] && dirs=/etc/xdg/caramos-xfce:$dirs ;;
-  esac
+  # The order is always: /etc/xdg/caramos-xfce (where it exists), /usr/share/caramos/xfce (where it exists), the rest.
+  # Both are taken out of the list wherever they stand (a trailing slash or an empty entry does not hide them).
+  rest=
+  todo=${XDG_CONFIG_DIRS:-/etc/xdg}:
+  while [ -n "$todo" ]; do
+    entry=${todo%%:*}
+    todo=${todo#*:}
+    bare=$entry
+    while [ "$bare" != "${bare%/}" ]; do bare=${bare%/}; done
+    case $bare in
+      "" | "/etc/xdg/caramos-xfce" | "/usr/share/caramos/xfce") ;;
+      *) rest=${rest:+$rest:}$entry ;;
+    esac
+  done
+  [ -n "$rest" ] || rest=/etc/xdg
+  dirs=$rest
+  [ -d "/usr/share/caramos/xfce" ] && dirs="/usr/share/caramos/xfce:$dirs"
+  [ -d "/etc/xdg/caramos-xfce" ] && dirs="/etc/xdg/caramos-xfce:$dirs"
   XDG_CONFIG_DIRS=$dirs setsid xfce4-panel </dev/null >/dev/null 2>&1 &
 }
 

@@ -1,8 +1,8 @@
 # Owners of every file the 1.7 packages take over (phase 0, item 4)
 
-Checked on 2026-12-20, and again on 2026-12-22 with one more path, in the root file systems of the two released
+Checked on 2026-12-20, and again on 2026-12-22 with seven more paths, in the root file systems of the two released
 1.5.4 ISOs, `CaramOS-1.5.4-cinnamon-amd64.iso` and `CaramOS-1.5.4-xfce-amd64.iso`. The paths are those of
-[takeover-paths.txt](takeover-paths.txt) (490 paths; its header says where they come from and what is left out). For
+[takeover-paths.txt](takeover-paths.txt) (496 paths; its header says where they come from and what is left out). For
 each path and ISO:
 
 - **kind**: `f` file, `d` directory, `l` symlink, `-` absent from the image;
@@ -28,15 +28,15 @@ the adoption tables of design 4.5 still need the checksums of every old ISO and 
 
 | Class | Cinnamon | Xfce | What phase 2 does with it |
 |---|---|---|---|
-| Paths listed | 490 | 490 | |
-| Absent from the image | 89 | 82 | nothing to adopt on these images: the other edition's files; files of later migrations; paths design 4.1 adds; files a hook or a migration removes or moves away where it finds them (`/etc/xdg/autostart/ibus*.desktop`; `/etc/xdg/autostart-disabled/` is made only when there is one to move, and these images had none); files only other machines have: older installs (`Cinnamenu@json/3.2/applet.js`, the `/usr/local/bin/caramos-fcitx5-*` that v1_0_9 removes) or a set-up lab (`/etc/veyon/keys`); what the build lost (the 16 Tela-circle logos, `Watermark@germanfr`) |
-| **Owned by no package** (present) | 359 | 371 | adopt by checksum or ship as is (design 4.5, step 3) |
+| Paths listed | 496 | 496 | |
+| Absent from the image | 90 | 86 | nothing to adopt on these images: the other edition's files; files of later migrations; paths design 4.1 adds; files a hook or a migration removes or moves away where it finds them (`/etc/xdg/autostart/ibus*.desktop`; `/etc/xdg/autostart-disabled/` is made only when there is one to move, and these images had none); files only other machines have: older installs (`Cinnamenu@json/3.2/applet.js`, the `/usr/local/bin/caramos-fcitx5-*` that v1_0_9 removes) or a set-up lab (`/etc/veyon/keys`); what the build lost (the 16 Tela-circle logos, `Watermark@germanfr`) |
+| **Owned by no package** (present) | 364 | 373 | adopt by checksum or ship as is (design 4.5, step 3) |
 | — of them regular files under `/etc` | 43 | 62 | become conffiles once a package ships them: `.caramos-adopt` (design 4.5) |
 | **Owned by a Mint or Ubuntu package** | 40 | 35 | divert or leave (design 4.2, B); listed below |
 | Owned by caramos-ota | 2 | 2 | leave in caramos-ota (design 4.1.4); listed below |
 | **Conffiles of another package** | 9 | 9 | divert and put the pristine copy back, or leave (design 4.1.1, 4.5); listed below |
-| **Real directories** | 37 | 40 | must never become symlinks (design 4.2); listed below |
-| — of them owned by no package | 33 | 36 | |
+| **Real directories** | 38 | 41 | must never become symlinks (design 4.2); listed below |
+| — of them owned by no package | 34 | 37 | |
 | Symlinks | 13 | 14 | dpkg does not treat a symlink as a conffile |
 | Diverted | 0 | 1 | `goa.monitor` (local diversion by migration 20261119100200) |
 
@@ -187,6 +187,7 @@ Each path with its owners and the ISOs where the class applies.
 - `/usr/share/plymouth/themes`: plymouth, plymouth-theme-spinner, plymouth-theme-ubuntu-text, ubuntu-system-adjustments (Cinnamon and Xfce)
 - `/usr/share/plymouth/themes/caramos`: no package (Cinnamon and Xfce)
 - `/etc/skel/Desktop`: no package (Cinnamon and Xfce)
+- `/etc/skel/.local/share/locale`: no package (Cinnamon and Xfce)
 - `/boot/grub/themes/caramos`: no package (Cinnamon and Xfce)
 - `/usr/share/backgrounds/CaramOS`: no package (Xfce)
 - `/usr/share/linuxmint`: mint-artwork, mint-common, mint-translations, mintbackup, mintchat, mintdrivers, mintinstall, mintlocale, mintmenu, mintreport, mintsystem, mintupdate, mintwelcome, ubuntu-system-adjustments (Cinnamon), mint-artwork, mint-common, mint-translations, mintbackup, mintchat, mintdesktop, mintdrivers, mintinstall, mintlocale, mintreport, mintsystem, mintupdate, mintwelcome, ubuntu-system-adjustments (Xfce)
@@ -585,6 +586,8 @@ Each path with its owners and the ISOs where the class applies.
 | `/usr/share/cinnamon/applets/Cinnamenu@json` | d | — |  | - |  |  |
 | `/usr/share/cinnamon/applets/Cinnamenu@json/icon.png` | f | — |  | - |  |  |
 | `/usr/share/cinnamon/applets/Cinnamenu@json/icon-symbolic.png` | f | — |  | - |  |  |
+| `/usr/share/cinnamon/applets/Cinnamenu@json/5.8/icon.png` | f | — |  | - |  |  |
+| `/usr/share/cinnamon/applets/Cinnamenu@json/5.8/icon-symbolic.png` | f | — |  | - |  |  |
 | `/usr/share/cinnamon/applets/Cinnamenu@json/4.0/settings-schema.json` | f | — |  | - |  |  |
 | `/usr/share/cinnamon/applets/Cinnamenu@json/5.8/settings-schema.json` | f | — |  | - |  |  |
 | `/usr/share/cinnamon/applets/Cinnamenu@json/3.2/applet.js` | - |  |  | - |  |  |
@@ -615,6 +618,8 @@ Each path with its owners and the ISOs where the class applies.
 | `/etc/alternatives/default.plymouth` | l | — |  | l | — |  |
 | `/etc/dconf/db/local.d/90-caramos-three-dock-taskbar` | - |  |  | - |  |  |
 | `/usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/appGroup.js` | f | cinnamon-common |  | - |  |  |
+| `/usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/appGroup.js.caramos-running-dot-backup` | f | — |  | - |  |  |
+| `/usr/share/cinnamon/applets/systray@cinnamon.org/applet.js.caramos-hover-backup` | f | — |  | - |  |  |
 | `/usr/share/backgrounds/caramos/01-paper-dawn-2k.jpg` | f | — |  | - |  |  |
 | `/usr/share/backgrounds/caramos/02-indigo-night-2k.jpg` | f | — |  | - |  |  |
 | `/usr/share/backgrounds/caramos/03-sage-mist-2k.jpg` | f | — |  | - |  |  |
@@ -640,6 +645,7 @@ Each path with its owners and the ISOs where the class applies.
 | `/etc/systemd/system/earlyoom.service.d/caramos.conf` | f | — |  | f | — |  |
 | `/usr/local/libexec/caramos-evolution-alarm-notify` | f | — |  | f | — |  |
 | `/etc/skel/.config/autostart/copyq.desktop` | - |  |  | - |  |  |
+| `/etc/skel/.local/share/locale` | d | — |  | d | — |  |
 | `/usr/share/backgrounds/CaramOS` | - |  |  | d | — |  |
 | `/etc/xdg/caramos-xfce/autostart/blueman.desktop` | - |  |  | f | — |  |
 | `/etc/xdg/caramos-xfce/autostart/mintreport.desktop` | - |  |  | f | — |  |
@@ -649,6 +655,7 @@ Each path with its owners and the ISOs where the class applies.
 | `/etc/xdg/caramos-xfce/autostart/mintupdate.desktop` | - |  |  | - |  |  |
 | `/usr/local/libexec/caramos-blueman-applet` | - |  |  | f | — |  |
 | `/usr/share/gvfs/remote-volume-monitors/goa.monitor` | f | gvfs-backends |  | - | gvfs-backends (diverted: local) |  |
+| `/usr/share/gvfs/remote-volume-monitors/goa.monitor.distrib` | - |  |  | f | — |  |
 | `/etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-notifyd.xml` | - |  |  | f | — |  |
 | `/usr/share/cinnamon/applets/calendar@cinnamon.org/applet.js` | f | cinnamon-common |  | - |  |  |
 | `/usr/share/cinnamon/applets/calendar@cinnamon.org/calendar.js` | f | cinnamon-common |  | - |  |  |

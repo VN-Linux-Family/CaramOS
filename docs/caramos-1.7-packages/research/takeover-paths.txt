@@ -402,6 +402,8 @@
 /usr/share/cinnamon/applets/Cinnamenu@json  # hook 0170-b; patched by Cinnamenu migrations (20261105120100 ...)
 /usr/share/cinnamon/applets/Cinnamenu@json/icon.png  # hook 0170-b: replaced by the CaramOS logo
 /usr/share/cinnamon/applets/Cinnamenu@json/icon-symbolic.png  # hook 0170-b: replaced by the CaramOS logo
+/usr/share/cinnamon/applets/Cinnamenu@json/5.8/icon.png  # hook 0170-b: replaced by the CaramOS logo
+/usr/share/cinnamon/applets/Cinnamenu@json/5.8/icon-symbolic.png  # hook 0170-b: replaced by the CaramOS logo
 /usr/share/cinnamon/applets/Cinnamenu@json/4.0/settings-schema.json  # hook 0170-b: defaults and icon forced to CaramOS
 /usr/share/cinnamon/applets/Cinnamenu@json/5.8/settings-schema.json  # hook 0170-b: defaults and icon forced to CaramOS
 /usr/share/cinnamon/applets/Cinnamenu@json/3.2/applet.js  # migration 20260803120000 (an older Cinnamenu)
@@ -438,6 +440,8 @@
 # --- Migrations, kinds A, B, C, G (inventory section 3) -----------------------------------------------------------
 /etc/dconf/db/local.d/90-caramos-three-dock-taskbar  # migration 20260803120000
 /usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/appGroup.js  # migration 20260803120000 (cinnamon_patches)
+/usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/appGroup.js.caramos-running-dot-backup  # migration 20260803120000: the file as it was before the patch (1.5.4 Cinnamon ISO)
+/usr/share/cinnamon/applets/systray@cinnamon.org/applet.js.caramos-hover-backup  # migration 20260803120000: the file as it was before the patch (1.5.4 Cinnamon ISO)
 /usr/share/backgrounds/caramos/01-paper-dawn-2k.jpg  # migration 20260804223346
 /usr/share/backgrounds/caramos/02-indigo-night-2k.jpg  # migration 20260804223346
 /usr/share/backgrounds/caramos/03-sage-mist-2k.jpg  # migration 20260804223346
@@ -463,6 +467,7 @@
 /etc/systemd/system/earlyoom.service.d/caramos.conf  # migration 20261010120100
 /usr/local/libexec/caramos-evolution-alarm-notify  # migration 20261010120100
 /etc/skel/.config/autostart/copyq.desktop  # migration 20261014120000
+/etc/skel/.local/share/locale  # migrations 20261016220000 (fetched spices), 20261117100100 (Nemo actions): <language>/LC_MESSAGES/<uuid>.mo
 /usr/share/backgrounds/CaramOS  # migration 20261118090100 (Xfce wallpapers)
 /etc/xdg/caramos-xfce/autostart/blueman.desktop  # migration 20261119100200
 /etc/xdg/caramos-xfce/autostart/mintreport.desktop  # migration 20261119100200
@@ -472,6 +477,7 @@
 /etc/xdg/caramos-xfce/autostart/mintupdate.desktop  # migration 20261213170000
 /usr/local/libexec/caramos-blueman-applet  # migrations 20261119100200, 20261215210000, 20261215220000
 /usr/share/gvfs/remote-volume-monitors/goa.monitor  # migration 20261119100200: dpkg-divert
+/usr/share/gvfs/remote-volume-monitors/goa.monitor.distrib  # migration 20261119100200: where dpkg-divert moved goa.monitor (1.5.4 Xfce ISO)
 /etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-notifyd.xml  # migration 20261126200100
 /usr/share/cinnamon/applets/calendar@cinnamon.org/applet.js  # migration 20261120100200 (cinnamon_patches)
 /usr/share/cinnamon/applets/calendar@cinnamon.org/calendar.js  # migrations 20261120100200 (cinnamon_patches), 20261220120000

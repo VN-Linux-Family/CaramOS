@@ -172,9 +172,9 @@ fn fold(c: char) -> char {
 /// What the daemon changed on the system, so that it can put it back: `managed.json`, 0600 root.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Managed {
-    /// Set once the agent wrote Firefox's policies: what was there before.
+    /// Set once the agent wrote Firefox's policies: what its keys held before.
     #[serde(default)]
-    pub firefox: Option<Before>,
+    pub firefox: Option<browser::FirefoxBefore>,
     /// The Chromium-family policy files the agent wrote.
     #[serde(default)]
     pub chromium: Vec<String>,

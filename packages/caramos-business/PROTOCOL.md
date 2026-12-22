@@ -425,16 +425,22 @@ the user's sections (wallpaper, folders, shares, screen_lock) from `effective.js
     not be ready), then every 5 minutes; it is reported as failed from its second failure in a row.
   - The lines it added are remembered in `~/.config/caramos-business/state.json`, and only those are removed.
 - **`browser`:**
-  - **Firefox:** `/etc/firefox/policies/policies.json`. Firefox reads only one policies file, so this one starts as a
-    copy of `/usr/lib/firefox/distribution/policies.json` (Mint's, when it exists), with our keys added:
+  - **Firefox:** `/etc/firefox/policies/policies.json`. Firefox reads only one policies file, and administrators and
+    CaramOS write it too. Every round starts from the file as it is, sets only our keys and writes only when something
+    changes; a missing file starts as a copy of `/usr/lib/firefox/distribution/policies.json` (Mint's, when it exists).
+    Our keys:
     - `Homepage` (`{"URL", "Locked": false, "StartPage": "homepage"}`);
     - `ManagedBookmarks` and `DisplayBookmarksToolbar: "always"` when there are bookmarks;
     - `DNSOverHTTPS: {"Enabled": false, "Locked": true}` (needed for the blocking below);
     - `SearchEngines` is not touched.
 
-    When the section goes away, the file goes away if the agent made it, or goes back to its earlier contents (the
-    empty `/etc/firefox/policies` folder stays). Firefox shows its own first-run page on its first launch, not the
-    homepage; `OverrideFirstRunPage` is not set.
+    `managed.json` keeps what each of our keys held before. A key the company gives up, or all of them when the section
+    goes away, gets that value back, or goes when it had none; the rest of the file is never touched. A file the agent
+    made goes away when nothing else came into it (the empty `/etc/firefox/policies` folder stays). A file that is not
+    a JSON object of policies, or is a link, is left as it is, and the section reports `failed: Firefox: …`. States of
+    0.4.2 and earlier, which hold the whole earlier file, are read for the earlier values of our keys only.
+
+    Firefox shows its own first-run page on its first launch, not the homepage; `OverrideFirstRunPage` is not set.
   - **Chromium family:** `caramos-business.json` in the managed policy folder of each browser that is installed:
     - Chrome: `/etc/opt/chrome/policies/managed`;
     - Chromium: `/etc/chromium/policies/managed`;
@@ -739,10 +745,10 @@ still holds.
   daemon puts into `health.applied`.
 - **`caramos-business-agent leave`**, run as root by the helper first when the machine leaves (without the network):
   1. stops `caramos-business-agent.service`, so that no round applies the policy again meanwhile;
-  2. puts back what the daemon changed, from `managed.json`: Firefox's policies file removed or its earlier contents
-     back, the Chromium-family files removed, the hosts block removed; the `caramos-*` queues it made; the USB rules
-     and any `usb_unlock`; the `caramos-business-*` Wi-Fi profiles; wake-on-lan and the wake alarm; ufw as it was
-     before the agent first changed it;
+  2. puts back what the daemon changed, from `managed.json`: the earlier values of our keys in Firefox's policies
+     file (removed if the agent made it and nothing else is in it), the Chromium-family files removed, the hosts block
+     removed; the `caramos-*` queues it made; the USB rules and any `usb_unlock`; the `caramos-business-*` Wi-Fi
+     profiles; wake-on-lan and the wake alarm; ufw as it was before the agent first changed it;
   3. removes `effective.json`, `commands.json`, `clone.json` and the inboxes; each user's session part then puts
      back their part within 2 s (bookmarks, Desktop and Documents in user-dirs.dirs, screen lock) and stops prompts
      and remote help;
@@ -865,7 +871,7 @@ machines.
 | `/etc/caramos-business/agent-box.key` | 0600 |
 | `/var/lib/caramos-business/agent/effective.json` | 0644: this machine's effective settings, for the session parts and the window |
 | `/var/lib/caramos-business/agent/commands.json` | 0600: `{"machine_id", "last_seq", "done": [ids]}` |
-| `/var/lib/caramos-business/agent/managed.json` | 0600: what the daemon changed, so it can put it back: the earlier Firefox policies, queues, rules, profiles, ufw |
+| `/var/lib/caramos-business/agent/managed.json` | 0600: what the daemon changed, so it can put it back: the earlier values of our keys in Firefox's policies, queues, rules, profiles, ufw |
 | `/var/lib/caramos-business/agent/clone.json` | 0644, only on a cloned disk: `{"paired_on", "this_machine"}` |
 | `/etc/caramos-business/agent.json` | gains `machine_id_os`, the `/etc/machine-id` at pairing |
 | `/run/caramos-business/inbox/<uid>/` | the relay's inbox (root's) |

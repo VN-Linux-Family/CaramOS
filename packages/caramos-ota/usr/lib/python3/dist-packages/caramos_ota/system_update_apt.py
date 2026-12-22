@@ -33,6 +33,15 @@ NVIDIA_MODULES = "linux-modules-nvidia-"
 
 # Shown in Pkg.removes when the upgrade leaves broken dependencies (a conflict): such a package is not installable.
 BROKEN_DEPENDENCIES = "(broken dependencies)"
+# Also in Pkg.removes: it goes in alone, but APT leaves it out when all the upgrades are marked together.
+LEFT_OUT = "(does not go in with the other upgrades)"
+
+# APT's option (apt.conf) to treat packages on hold like all others.
+IGNORE_HOLD = "APT::Ignore-Hold"
+
+# The fields of what a package needs. APT also brings in what it newly recommends, but goes on without it.
+NEEDS = ("PreDepends", "Depends")
+BRINGS = (*NEEDS, "Recommends")
 
 
 def command(plan: Plan) -> list[str]:
@@ -113,6 +122,14 @@ def _has_prebuilt(pkg: Any, prebuilt: set[str]) -> bool:
     return found is not None and any(name.startswith(f"{NVIDIA_MODULES}{found.group(1)}-") for name in prebuilt)
 
 
+def _on_hold(pkg: Any) -> bool:
+    """apt-mark hold: it sets the dpkg selection to hold, also of a package that is not installed."""
+
+    import apt_pkg
+
+    return pkg._pkg.selected_state == apt_pkg.SELSTATE_HOLD
+
+
 def from_caramos_ppa(version: Any) -> bool:
     """The version is in the CaramOS PPA or in its test PPA, also when Ubuntu has the very same version. The rule is
     the OTA path's (own_apps.candidate_from_ppa), an address with PPA_PATTERN in it, so the two agree behind an apt
@@ -137,15 +154,17 @@ def _removes(cache: Any, pkg: Any) -> tuple[str, ...]:
     """The packages APT removes to upgrade this one alone.
 
     An upgrade that cannot be resolved, or that leaves broken dependencies (a conflict), counts as removing: it
-    could not be installed (apt-get install --no-remove would fail with exit 100 every day). So does one that upgrades
-    an installed package of the CaramOS PPA, which is the OTA path's to upgrade.
+    could not be installed (apt-get install --no-remove would fail with exit 100 every day). So does one that APT does
+    not mark at all: it says nothing then, and nothing is broken. And one that upgrades an installed package of the
+    CaramOS PPA, which is the OTA path's to upgrade.
     """
 
     try:
         pkg.mark_install(auto_fix=False, from_user=True)
-        if cache.broken_count > 0:
+        changes = cache.get_changes()
+        if cache.broken_count > 0 or pkg.name not in {item.name for item in changes}:
             return (BROKEN_DEPENDENCIES,)
-        removed = tuple(sorted(item.name for item in cache.get_changes() if item.marked_delete))
+        removed = tuple(sorted(item.name for item in changes if item.marked_delete))
         pulled = ", ".join(_pulled_from_ppa(cache, [pkg]))
         return removed or ((f"(needs {pulled} from the CaramOS PPA)",) if pulled else ())
     except SystemError:
@@ -154,20 +173,21 @@ def _removes(cache: Any, pkg: Any) -> tuple[str, ...]:
         cache.clear()
 
 
-def _bringing(cache: Any, wanted: Iterable[str]) -> set[str]:
+def _bringing(cache: Any, wanted: Iterable[str], fields: tuple[str, ...] = BRINGS) -> set[str]:
     """The marked packages that bring in one of these. APT marks what an upgrade needs and no installed version
-    satisfies, the upgrade of an installed version that it breaks, and all the packages of its source together."""
+    satisfies, the upgrade of an installed version that it breaks or that needs it as it was, and all the packages of
+    its source together."""
 
     brought_by: dict[str, set[str]] = defaultdict(set)
-    source: dict[str, str] = {}
+    marked: dict[str, Any] = {}
     of_source: dict[str, set[str]] = defaultdict(set)
     for item in cache.get_changes():
         if item.marked_delete:
             continue
         candidate = item.candidate
-        source[item.name] = candidate.source_name
+        marked[item.name] = candidate
         of_source[candidate.source_name].add(item.name)
-        brought = [version for dependency in candidate.get_dependencies("PreDepends", "Depends", "Recommends")
+        brought = [version for dependency in candidate.get_dependencies(*fields)
                    if not dependency.installed_target_versions for version in dependency.target_versions]
         brought += [version for dependency in candidate.get_dependencies("Breaks", "Conflicts")
                     for version in dependency.installed_target_versions]
@@ -177,50 +197,149 @@ def _bringing(cache: Any, wanted: Iterable[str]) -> set[str]:
     waiting = list(wanted)
     while waiting:
         name = waiting.pop()
-        new = (brought_by[name] | of_source[source[name]]) - found
+        new = (brought_by[name] | of_source[marked[name].source_name] | _outgrown(cache[name], marked)) - found
         found |= new
         waiting.extend(new)
     return found
 
 
-def _mark_together(cache: Any, pkgs: list[Any]) -> tuple[bool, set[str]]:
-    """Mark the upgrades all together, then unmark them: (they leave nothing broken, remove nothing and upgrade no
-    package of the CaramOS PPA; the names of those that upgrade one)."""
+def _outgrown(pkg: Any, marked: dict[str, Any]) -> set[str]:
+    """The marked packages whose old version the installed version of this one needs."""
+
+    found: set[str] = set()
+    for dependency in pkg.installed.get_dependencies(*NEEDS) if pkg.installed is not None else ():
+        old = {version.package.name for version in dependency.installed_target_versions}
+        if old and old <= marked.keys() and not any(marked.get(version.package.name) == version
+                                                    for version in dependency.target_versions):
+            found |= old
+    return found
+
+
+def _of_the_same_source(cache: Any, pkgs: list[Any], names: Iterable[str]) -> set[str]:
+    """The names of these upgrades whose source is that of one of `names`: APT tries to bring all of them along."""
+
+    sources = {cache[name].candidate.source_name for name in names}
+    return {pkg.name for pkg in pkgs if pkg.candidate.source_name in sources}
+
+
+def _mark_all(cache: Any, pkgs: list[Any]) -> set[str]:
+    """Mark the upgrades all together; the names of the packages that APT would install or upgrade then."""
+
+    with cache.actiongroup():
+        for pkg in pkgs:
+            pkg.mark_install(auto_fix=False, from_user=True)
+    return {item.name for item in cache.get_changes() if not item.marked_delete}
+
+
+def _mark_together(cache: Any, pkgs: list[Any], left_out: Iterable[str] = (),
+                   holds: bool = False) -> tuple[bool, set[str], set[str]]:
+    """Mark the upgrades all together, then unmark them: (all of them are marked, leave nothing broken, remove nothing
+    and upgrade no package of the CaramOS PPA; the names of those that cannot go in with the others; the names of those
+    that upgrade a package of the PPA).
+
+    left_out: the upgrades that were already found not to go in; what brings one of them back cannot go in either.
+    holds: some package is on hold, and what is broken may be its doing. Then APT itself takes away as many marks as it
+    must until nothing is broken or removed, as in apt-get upgrade, and what it takes away cannot go in.
+    """
 
     if not pkgs:
-        return True, set()
+        return True, set(), set()
+    asked = {pkg.name for pkg in pkgs}
     try:
-        with cache.actiongroup():
-            for pkg in pkgs:
-                pkg.mark_install(auto_fix=False, from_user=True)
+        marked = _mark_all(cache, pkgs)
         pulled = _pulled_from_ppa(cache, pkgs)
-        clean = (not pulled and cache.broken_count == 0
-                 and not any(item.marked_delete for item in cache.get_changes()))
-        return clean, _bringing(cache, pulled) & {pkg.name for pkg in pkgs} if pulled else set()
+        removed = [item for item in cache.get_changes() if item.marked_delete]
+        out = asked - marked
+        if not (out or pulled or removed or cache.broken_count > 0):
+            return True, set(), set()
+        pullers = _bringing(cache, pulled) & asked if pulled else set()
+        if back := marked.intersection(left_out):
+            # Its source first: _bringing reads what every upgrade needs, which takes seconds.
+            out |= _of_the_same_source(cache, pkgs, back) or _bringing(cache, back, NEEDS) & asked
+        if holds and (removed or cache.broken_count > 0):
+            import apt
+
+            for item in removed:
+                item.mark_keep()
+            apt.ProblemResolver(cache).resolve_by_keep()
+            out |= asked - {item.name for item in cache.get_changes()}
+        return False, out, pullers - out
     except SystemError:
-        return False, set()
+        return False, set(), set()
     finally:
         cache.clear()
 
 
 def _all_remove_nothing(cache: Any, pkgs: list[Any]) -> bool:
-    """The upgrades marked all together leave nothing broken, remove nothing and upgrade no package of the CaramOS
-    PPA: then none of them alone does either, and the slow one-by-one check (_removes: a cache.clear() each, about a
-    second) is not needed. Measured on a 2 GB test VM with 523 waiting upgrades: 8 minutes one by one."""
+    """The upgrades marked all together are all marked, leave nothing broken, remove nothing and upgrade no package of
+    the CaramOS PPA: then none of them alone does either, and the slow one-by-one check (_removes: a cache.clear()
+    each, about a second) is not needed. Measured on a 2 GB test VM with 523 waiting upgrades: 8 minutes one by one."""
 
     return _mark_together(cache, pkgs)[0]
 
 
-def _to_check_alone(cache: Any, pkgs: list[Any]) -> set[str]:
-    """The names of the upgrades that need the slow one-by-one check: none when all together are clean; only those
-    that upgrade a package of the CaramOS PPA when the others together are clean; else all of them."""
+def _sort_out(cache: Any, pkgs: list[Any], holds: bool) -> tuple[set[str], set[str]]:
+    """(the names of the upgrades that cannot go in with the others, the names of those that need the slow one-by-one
+    check). What cannot go in, and what upgrades a package of the CaramOS PPA, is taken out until the others together
+    are clean. When they are not and nothing says which of them it is, all of them need the check."""
 
-    clean, pullers = _mark_together(cache, pkgs)
-    if clean:
-        return set()
-    if pullers and _all_remove_nothing(cache, [pkg for pkg in pkgs if pkg.name not in pullers]):
-        return pullers
-    return {pkg.name for pkg in pkgs}
+    left_out: set[str] = set()
+    alone: set[str] = set()
+    rest = pkgs
+    while True:
+        clean, out, pullers = _mark_together(cache, rest, left_out, holds)
+        if clean:
+            return left_out, alone
+        if not out and not pullers:
+            # APT tries to bring along what was left out with the rest of its source, and may give it up only after it
+            # has removed something for it (Mesa in noble, with libdrm-amdgpu1 on hold). Alone, each one shows it.
+            pullers = _of_the_same_source(cache, rest, left_out)
+        if not out and not pullers:
+            return left_out, {pkg.name for pkg in pkgs} - left_out
+        left_out |= out
+        alone |= pullers
+        rest = [pkg for pkg in rest if pkg.name not in left_out and pkg.name not in alone]
+
+
+def _held_in_the_way(cache: Any, pkgs: list[Any]) -> dict[str, tuple[str, ...]]:
+    """{name: the packages on hold that this upgrade would change}, of the upgrades that go in when APT ignores every
+    hold."""
+
+    import apt_pkg
+
+    before = apt_pkg.config.find(IGNORE_HOLD)
+    apt_pkg.config.set(IGNORE_HOLD, "true")
+    try:
+        marked = _mark_all(cache, pkgs)
+        going_in = {pkg.name for pkg in pkgs if pkg.name in marked and not pkg.is_inst_broken}
+        found: dict[str, tuple[str, ...]] = {}
+        for held in sorted(name for name in marked if _on_hold(cache[name])):
+            for name in _bringing(cache, [held], NEEDS) & going_in:
+                found[name] = (*found.get(name, ()), held)
+        return found
+    except SystemError:
+        return {}
+    finally:
+        apt_pkg.config.set(IGNORE_HOLD, before)
+        cache.clear()
+
+
+def _why_they_wait(cache: Any, pkgs: list[Any], holds: bool) -> tuple[dict[str, tuple[str, ...]],
+                                                                      dict[str, tuple[str, ...]]]:
+    """(Pkg.removes, Pkg.needs_held) by name, of the upgrades that cannot install. An upgrade that APT leaves out for a
+    package on hold is not tried alone: a held library that 40 others need would take a minute."""
+
+    left_out, alone = _sort_out(cache, pkgs, holds)
+    waiting = [pkg for pkg in pkgs if pkg.name in left_out or pkg.name in alone]
+    needs_held = _held_in_the_way(cache, waiting) if waiting and holds else {}
+    removes = {}
+    for pkg in waiting:
+        if pkg.name in left_out and pkg.name in needs_held:
+            continue
+        removes[pkg.name] = _removes(cache, pkg) or ((LEFT_OUT,) if pkg.name in left_out else ())
+        if removes[pkg.name] != (BROKEN_DEPENDENCIES,):
+            needs_held.pop(pkg.name, None)   # it does go in, or waits for something else
+    return removes, needs_held
 
 
 def build_packages(cache: Any = None) -> list[Pkg]:
@@ -228,40 +347,42 @@ def build_packages(cache: Any = None) -> list[Pkg]:
 
     The upgrades are first marked all together; only when that removes or breaks something is each one tried
     alone (mark, read what APT would remove, unmark), which takes minutes for the hundreds of packages of a new
-    computer. The CaramOS PPA's own upgrades are in none of these checks: they never install here. When another
-    upgrade brings one of them along, only that one is tried alone, if the others together are clean
-    (_to_check_alone).
+    computer. The CaramOS PPA's own upgrades and the held packages are in none of these checks: they never install
+    here. When another upgrade brings one of the PPA's along, only that one is tried alone, if the others together are
+    clean; and one that cannot go in, for a package on hold most of the time, is left out of the plan without keeping
+    the others from it (_sort_out).
     """
 
-    import apt
-    import apt_pkg
-
     if cache is None:
+        import apt
+
         cache = apt.Cache()
     release = candidate_kernel_release(cache)
     prebuilt = prebuilt_module_packages(cache, release)
     found = []
+    holds = False
     for pkg in cache:
+        held = _on_hold(pkg)
+        holds = holds or held
         if pkg.installed is None:
             continue
         candidate = pkg.candidate
         upgradable = candidate is not None and candidate.version != pkg.installed.version
         dkms = _is_dkms(pkg)
         if upgradable or dkms:
-            found.append((pkg, candidate, upgradable, dkms, candidate is not None and from_caramos_ppa(candidate)))
-    alone = _to_check_alone(cache, [pkg for pkg, _candidate, upgradable, _dkms, ppa in found if upgradable and not ppa])
-    packages: list[Pkg] = []
-    for pkg, candidate, upgradable, dkms, ppa in found:
-        packages.append(Pkg(
-            name=pkg.name,
-            installed=pkg.installed.version,
-            candidate=candidate.version if candidate is not None else None,
-            origins=tuple(origin.archive for origin in candidate.origins) if candidate is not None else (),
-            # apt-mark hold sets the dpkg selection to hold.
-            held=pkg._pkg.selected_state == apt_pkg.SELSTATE_HOLD,
-            is_dkms=dkms,
-            has_prebuilt_modules_for_candidate_kernel=_has_prebuilt(pkg, prebuilt),
-            removes=_removes(cache, pkg) if pkg.name in alone else (),
-            from_caramos_ppa=ppa,
-        ))
-    return packages
+            ppa = candidate is not None and from_caramos_ppa(candidate)
+            found.append((pkg, candidate, upgradable, dkms, held, ppa))
+    asked = [pkg for pkg, _candidate, upgradable, _dkms, held, ppa in found if upgradable and not (held or ppa)]
+    removes, needs_held = _why_they_wait(cache, asked, holds)
+    return [Pkg(
+        name=pkg.name,
+        installed=pkg.installed.version,
+        candidate=candidate.version if candidate is not None else None,
+        origins=tuple(origin.archive for origin in candidate.origins) if candidate is not None else (),
+        held=held,
+        is_dkms=dkms,
+        has_prebuilt_modules_for_candidate_kernel=_has_prebuilt(pkg, prebuilt),
+        removes=removes.get(pkg.name, ()),
+        from_caramos_ppa=ppa,
+        needs_held=needs_held.get(pkg.name, ()),
+    ) for pkg, candidate, upgradable, dkms, held, ppa in found]

@@ -1,0 +1,312 @@
+#!/usr/bin/python3 -IB
+"""firefox-policies merge|remove --root DIR: CaramOS's entries in Firefox's /etc/firefox/policies/policies.json.
+
+The entries (/usr/share/caramos/firefox/policies.json) let Firefox open three kinds of links without asking: Google's
+and Microsoft's sign-in for Online Accounts, and the apps website's caramos-app links. An administrator and CaramOS
+Doanh nghiệp write the same file, so the entries are merged into what is there, and everything else stays.
+
+merge   adds the (protocol, origin) pairs that /var/lib/caramos/firefox-policies does not list yet, with caramos-ota's
+        rule (firefox_policies.merged); takes out the listed pairs that the shipped file no longer has; then lists the
+        shipped pairs there. So a pair an administrator took out stays out. Without the file it starts from Mint's
+        /usr/lib/firefox/distribution/policies.json, else from {}.
+remove  deletes that list first, then takes the listed and the shipped pairs out; an entry, our policy, the file and
+        the folders go when nothing else is left in them.
+Exit status: 0 done; 3 the file is a link or no regular file, or no JSON object of policies (Firefox would not read
+it either): left as it is, no list written; 4 it could not be written (a full or read-only disk, or it changed while it
+was written): tried again at the next run; 2 usage; 1 a fault of this program.
+Limits: the file is replaced (temporary file, rename), so another hard link keeps the old content and ACLs and xattrs
+are not copied; the form becomes json.dumps(indent=2); remove also deletes a file that was {"policies": {}} before; a
+removal that is cut or given up makes the next merge add every pair, one that an administrator took out too.
+"""
+
+import errno
+import json
+import os
+import stat
+import sys
+
+POLICIES = "etc/firefox/policies/policies.json"
+DISTRIBUTION = "usr/lib/firefox/distribution/policies.json"
+SHIPPED = "usr/share/caramos/firefox/policies.json"
+STATE = "var/lib/caramos/firefox-policies"
+# Removed by remove when empty, in this order.
+FOLDERS = ("etc/firefox/policies", "etc/firefox", "var/lib/caramos")
+KEY = "AutoLaunchProtocolsFromOrigins"
+TEMPORARY = ".caramos-new"
+BOM = b"\xef\xbb\xbf"
+SAME = ("st_dev", "st_ino", "st_size", "st_mtime_ns", "st_ctime_ns", "st_mode")
+
+
+class NotPolicies(Exception):
+    """The file is not one this program may change."""
+
+
+def pairs(entries) -> set:
+    return {(entry["protocol"], origin) for entry in entries for origin in entry["allowed_origins"]}
+
+
+def add(document, entries, wanted: set) -> None:
+    """Add the wanted pairs of the shipped entries: a missing entry is added, a missing origin goes to the first entry
+    of its protocol. NotPolicies when the policies or our policy are of another kind: nothing of theirs is lost."""
+    if not isinstance(document, dict):
+        raise NotPolicies
+    if not wanted:
+        return
+    policies = document.setdefault("policies", {})
+    if not isinstance(policies, dict):
+        raise NotPolicies
+    current = policies.setdefault(KEY, [])
+    if not isinstance(current, list):
+        raise NotPolicies
+    for wanted_entry in entries:
+        protocol = wanted_entry["protocol"]
+        origins = [origin for origin in wanted_entry["allowed_origins"] if (protocol, origin) in wanted]
+        if not origins:
+            continue
+        same = [entry for entry in current if isinstance(entry, dict) and entry.get("protocol") == protocol]
+        if not same:
+            current.append({"protocol": protocol, "allowed_origins": origins})
+            continue
+        have = same[0].setdefault("allowed_origins", [])
+        if isinstance(have, list):
+            have.extend(origin for origin in origins if origin not in have)
+
+
+def take_out(document, unwanted: set) -> None:
+    """Take the pairs out; an entry left without origins goes, then our policy when it is left empty."""
+    if not isinstance(document, dict):
+        raise NotPolicies
+    policies = document.get("policies")
+    current = policies.get(KEY) if isinstance(policies, dict) else None
+    if not isinstance(current, list):
+        return
+    kept = []
+    for entry in current:
+        protocol = entry.get("protocol") if isinstance(entry, dict) else None
+        origins = entry.get("allowed_origins") if isinstance(protocol, str) else None
+        if isinstance(origins, list):
+            left = [origin for origin in origins if not (isinstance(origin, str) and (protocol, origin) in unwanted)]
+            if len(left) < len(origins):
+                origins[:] = left
+                if not left:
+                    continue
+        kept.append(entry)
+    if len(kept) < len(current) and not kept:
+        del policies[KEY]
+    else:
+        current[:] = kept
+
+
+def read_regular(path: str):
+    """(bytes, stat) of the regular file at path, not through a link; None when there is none; NotPolicies for
+    anything else at that place."""
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_NOCTTY | os.O_CLOEXEC)
+    except FileNotFoundError:
+        return None
+    except OSError as error:
+        if error.errno in (errno.ELOOP, errno.EISDIR, errno.ENOTDIR, errno.ENXIO):
+            raise NotPolicies from None
+        raise
+    status = os.fstat(fd)
+    if not stat.S_ISREG(status.st_mode):
+        os.close(fd)
+        raise NotPolicies
+    with os.fdopen(fd, "rb") as file:
+        return file.read(), status
+
+
+def same(path: str, before) -> bool:
+    """Whether the file at path is still the one read (or still missing)."""
+    try:
+        now = os.lstat(path)
+    except FileNotFoundError:
+        return before is None
+    return before is not None and all(getattr(now, field) == getattr(before, field) for field in SAME)
+
+
+def unlink(path: str) -> None:
+    try:
+        os.unlink(path)
+    except FileNotFoundError:
+        pass
+
+
+def sync_folder(path: str) -> None:
+    fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def make_folders(root: str, folder: str) -> None:
+    """Make the missing folders of the path below root; 0755, set only on those this run made."""
+    path = root
+    for name in folder.split("/"):
+        path = os.path.join(path, name)
+        try:
+            os.mkdir(path, 0o755)
+        except FileExistsError:
+            continue
+        os.chmod(path, 0o755)
+
+
+def write(path: str, data: bytes, before) -> None:
+    """Put the data at path: a temporary file beside it with the old owner and mode (0644 for a new file), synced,
+    then renamed over the file, or linked to the name, which never overwrites a file that came meanwhile."""
+    temporary = path + TEMPORARY
+    unlink(temporary)
+    umask = os.umask(0o077)
+    try:
+        fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
+    finally:
+        os.umask(umask)
+    try:
+        with os.fdopen(fd, "wb") as file:
+            file.write(data)
+            file.flush()
+            if before is not None:
+                os.fchown(fd, before.st_uid, before.st_gid)
+            # The list's place can hold a link, whose mode is 0777.
+            keep = before is not None and stat.S_ISREG(before.st_mode)
+            os.fchmod(fd, stat.S_IMODE(before.st_mode) if keep else 0o644)
+            os.fsync(fd)
+        if not same(path, before):
+            raise OSError(errno.EAGAIN, "it changed while it was written")
+        if before is not None:
+            os.rename(temporary, path)
+        else:
+            os.link(temporary, path)
+            os.unlink(temporary)
+        sync_folder(os.path.dirname(path))
+    except BaseException:
+        unlink(temporary)
+        raise
+
+
+def text_of(document, bom: bool) -> bytes:
+    try:
+        data = (json.dumps(document, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+    except UnicodeEncodeError:  # a lone surrogate, which only an escape can write
+        data = (json.dumps(document, indent=2) + "\n").encode("ascii")
+    return (BOM if bom else b"") + data
+
+
+def parse(data: bytes):
+    try:
+        document = json.loads(data.decode("utf-8-sig"))
+        json.dumps(document, allow_nan=False)  # NaN, and 1e999, which would be written as Infinity
+        return document
+    except ValueError:  # UnicodeDecodeError and JSONDecodeError too
+        raise NotPolicies from None
+
+
+def start(root: str, entries) -> dict:
+    """What a missing file starts from: Mint's distribution file when the entries can go into it, else {}."""
+    try:
+        with open(os.path.join(root, DISTRIBUTION), "rb") as file:
+            document = parse(file.read())
+        add(json.loads(json.dumps(document)), entries, pairs(entries))
+        return document
+    except (OSError, NotPolicies, RecursionError):
+        return {}
+
+
+def read_state(root: str) -> set:
+    """The (protocol, origin) pairs merged before, one "protocol origin" line each."""
+    try:
+        with open(os.path.join(root, STATE), encoding="utf-8") as file:
+            return {tuple(line.split(" ", 1)) for line in file.read().splitlines() if " " in line}
+    except (FileNotFoundError, ValueError):  # none, or not text: every pair is merged again
+        return set()
+
+
+def merge(root: str, entries) -> str | None:
+    path, state = os.path.join(root, POLICIES), os.path.join(root, STATE)
+    unlink(path + TEMPORARY)
+    unlink(state + TEMPORARY)
+    listed, shipped = read_state(root), pairs(entries)
+    found = read_regular(path)
+    if found is None:
+        document, bom, before = start(root, entries), False, None
+    else:
+        document, bom, before = parse(found[0]), found[0].startswith(BOM), found[1]
+    old = json.dumps(document)
+    take_out(document, listed - shipped)
+    add(document, entries, shipped - listed)
+    message = None
+    if json.dumps(document) != old:
+        make_folders(root, os.path.dirname(POLICIES))
+        write(path, text_of(document, bom), before)
+        message = f"firefox: CaramOS's entries are in /{POLICIES}"
+    if listed != shipped or not os.path.lexists(state):
+        make_folders(root, os.path.dirname(STATE))
+        lines = "".join(f"{protocol} {origin}\n" for protocol, origin in sorted(shipped))
+        write(state, lines.encode("utf-8"), os.lstat(state) if os.path.lexists(state) else None)
+    return message
+
+
+def remove(root: str, entries) -> str | None:
+    path, state = os.path.join(root, POLICIES), os.path.join(root, STATE)
+    unlink(path + TEMPORARY)
+    unlink(state + TEMPORARY)
+    try:
+        unwanted = read_state(root) | pairs(entries)
+        # The list goes first: a removal cut after this merges everything again at the next configure.
+        if os.path.lexists(state):
+            os.unlink(state)
+            sync_folder(os.path.dirname(state))
+        found = read_regular(path)
+        if found is None:
+            return None
+        document = parse(found[0])
+        old = json.dumps(document)
+        take_out(document, unwanted)
+        if json.dumps(document) == old:
+            return None
+        if document == {"policies": {}}:
+            if not same(path, found[1]):
+                raise OSError(errno.EAGAIN, "it changed while it was written")
+            os.unlink(path)
+            return f"firefox: /{POLICIES} held only CaramOS's entries and is removed"
+        write(path, text_of(document, found[0].startswith(BOM)), found[1])
+        return f"firefox: CaramOS's entries are out of /{POLICIES}"
+    finally:
+        for folder in FOLDERS:
+            try:
+                os.rmdir(os.path.join(root, folder))
+            except OSError:
+                pass
+
+
+def say(line: str) -> None:
+    """Print the line; a log on the full disk is no fault, now or when Python flushes at exit."""
+    try:
+        print(line, flush=True)
+    except OSError:
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+
+
+def main(argv: list) -> int:
+    if len(argv) != 3 or argv[0] not in ("merge", "remove") or argv[1] != "--root" or not argv[2]:
+        print("usage: firefox-policies merge|remove --root DIR", file=sys.stderr)
+        return 2
+    action, root = argv[0], argv[2]
+    with open(os.path.join(root, SHIPPED), encoding="utf-8") as file:
+        entries = json.load(file)["policies"][KEY]
+    try:
+        message = (merge if action == "merge" else remove)(root, entries)
+    except (NotPolicies, RecursionError):
+        say(f"firefox: /{POLICIES} is not a policies file, left as it is")
+        return 3
+    except OSError as error:
+        say(f"firefox: /{POLICIES} could not be written, tried again at the next run: {error}")
+        return 4
+    if message:
+        say(message)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

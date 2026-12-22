@@ -251,6 +251,18 @@ def waiting_text(reason: str) -> str:
         system_auto_update.GAVE_UP: _("The last three starts did not finish this update. Click Update to install it."),
         system_auto_update.FAILED_BEFORE: _("The last automatic try did not work. Click Update to try again."),
         system_auto_update.LIVE: _("The computer runs from a USB stick, so it does not update by itself."),
+        system_auto_update.ROLLOUT: _("This version goes out to groups of computers in turn. Yours updates by itself "
+                                      "when its turn comes."),
+        system_auto_update.ROLLOUT_UNREACHABLE: _("Your computer could not ask the CaramOS site whether its turn has "
+                                                  "come. It asks again tomorrow."),
+        system_auto_update.NOT_PUBLISHED: _("This version is not ready to download yet. Your computer tries "
+                                            "again tomorrow."),
+        system_auto_update.NOT_DOWNLOADED: _("This version is not fully downloaded yet. The next check goes on with "
+                                             "it."),
+        system_auto_update.PPA_DISABLED: _("The CaramOS software source is turned off on this computer, so it cannot "
+                                           "get new versions."),
+        system_auto_update.HELD: _("Some software is held at its old version (apt-mark hold), so this update "
+                                   "cannot install."),
         system_auto_update.OVERLAY: _("The system drive is frozen, so the computer does not update by itself."),
     }
     return texts.get(reason, "")

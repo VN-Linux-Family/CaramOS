@@ -17,7 +17,7 @@ import os
 from pathlib import Path
 from typing import Any
 
-from .ledger import load_ledger, replace_file, save_ledger
+from .ledger import MigrationLedgerError, load_ledger, replace_file, save_ledger
 from .registry import MigrationDescriptor
 from .version_metadata import caramos_release_content
 
@@ -25,6 +25,8 @@ SEED_SOURCE = "superseded-by-package"
 # Relative to the root the helper is given (/, or $DPKG_ROOT).
 LEDGER_PATH = Path("var/lib/caramos-ota/migrations.json")
 RELEASE_PATH = Path("etc/caramos-release")
+# Written last by the handover of a 1.x machine to the packages (design 4.5, step 5).
+HANDOVER_DONE = Path("var/lib/caramos/handover-done")
 
 SEEDED = "seeded"
 RESUMED = "resumed"
@@ -36,6 +38,24 @@ def is_seeded(ledger: dict[str, Any]) -> bool:
     """Whether the ledger was seeded on a system built from packages."""
 
     return isinstance(ledger.get("seeded"), dict)
+
+
+def runs_on_packages(ledger: dict[str, Any] | None = None, root: Path = Path("/")) -> bool:
+    """Whether the CaramOS packages, not the migrations, look after the machine under `root` (design 4.4, 4.5): its
+    ledger was seeded, or the handover wrote its done marker.
+
+    Without `ledger`, the one under `root` is read, and one that cannot be read counts as not seeded. Having the
+    packages installed is not the test: a handover cut before its marker has them, and still has steps to run.
+    """
+
+    if ledger is None:
+        try:
+            ledger = load_ledger(root / LEDGER_PATH)
+        except (MigrationLedgerError, OSError):
+            ledger = None
+    if ledger is not None and is_seeded(ledger):
+        return True
+    return os.path.exists(root / HANDOVER_DONE)
 
 
 def seed_ledger(

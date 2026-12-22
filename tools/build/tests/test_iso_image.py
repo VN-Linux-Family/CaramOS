@@ -579,6 +579,7 @@ class IsoTests(Tmp):
     @classmethod
     def setUpClass(cls) -> None:
         require_tools("mksquashfs", "unsquashfs", "xorriso")
+        cls.addClassCleanup(os.umask, os.umask(0o022))  # the modes of the made-up trees are compared
 
     def tree(self, name: str, files: dict[str, str | bytes] | None = None, packages: list[str] | None = None,
              lists: dict[str, str] | None = None, diversions: str = "") -> Path:
@@ -847,7 +848,7 @@ class IsoTests(Tmp):
         self.assertNotIn("tmp/keep", text)
         c = self.tree("c", {"tmp/keep": "x"})
         (c / "tmp").chmod(0o1777)
-        self.assertTrue(any("image mode tmp: 775 then 1777" in ln for ln in self.files(a, self.iso("c", c))))
+        self.assertTrue(any("image mode tmp: 755 then 1777" in ln for ln in self.files(a, self.iso("c", c))))
 
     def test_a_package_without_a_state_does_not_explain(self) -> None:
         old = self.iso("a", self.tree("a", {"usr/lib/lib.so": "1"}, [stanza("base", "1"), stanza("lib", "1")],

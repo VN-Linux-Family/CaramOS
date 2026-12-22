@@ -607,6 +607,7 @@ Mọi test HO chạy qua đường OTA tự động trên VM, trừ khi ghi khá
 - **TC-HO-07b** (P0 · VM · GĐ4b) Thiếu chỗ, dọn không đủ (QA-DISK với file lớn trong thư mục người dùng).
   - Mong đợi: "chờ", lý do `disk`. Update Center báo rõ cần giải phóng bao nhiêu MB. Xóa file đi thì lần kiểm sau bàn giao xong.
   - Riêng `/boot` nằm ở phân vùng riêng, còn trống hơn 32 MB nhưng không đủ cho một initrd (22/12/2026): bàn giao xong, không báo lỗi, không gói nào dở dang, log ghi nguyên nhân, máy khởi động lại bình thường bằng initrd cũ.
+  - `/boot` ở phân vùng riêng và chỉ đọc (`mount -o remount,ro /boot`, thêm `ro` vào `/etc/fstab`; 23/12/2026): "chờ", lý do `disk`, Update Center nói `/boot` đang bị khóa ghi và mời bấm "Nhờ hỗ trợ". Không gói nào được cài, không báo lỗi. Cho ghi lại thì lần kiểm sau bàn giao xong.
 - **TC-HO-08** (P0 · VM · GĐ4b) PPA bị tắt (QA-PPA-OFF).
   - Mong đợi (máy đã có bản caramos-ota mới, rồi PPA mới bị tắt): "chờ", lý do `ppa-disabled`. Update Center có thông báo và nút "Bật lại nguồn cập nhật CaramOS". Bấm nút, nhập mật khẩu, thì nguồn được bật, lần kiểm sau bàn giao xong.
   - Thêm (23/12/2026): trên một bản sao khác, xóa hẳn file nguồn của PPA. Kết quả phải giống hệt.
@@ -648,7 +649,7 @@ Mọi test HO chạy qua đường OTA tự động trên VM, trừ khi ghi khá
   - Bước: đưa lên một bản thử có một migration mới hơn bước bàn giao, được đánh dấu "đã có gói thay".
   - Mong đợi: trên máy đã bàn giao, migration đó không chạy. Nếu gói có bước theo người dùng làm cùng việc đó, bước này chạy ở lần đăng nhập sau của tài khoản đã có (`baseline` trong `accounts.json` nhỏ hơn số của bước, 23/12/2026). Trên máy đang chờ bàn giao (như HO-04), migration đó vẫn chạy, bước bàn giao vẫn chờ, và phiên bản không tăng.
 - **TC-HO-20** (P0 · VM · GĐ4b) Máy bàn giao giống máy cài mới.
-  - Bước: bàn giao QA-C-152, QA-X-152, QA-C-154 (trước khi áp bộ "đã chỉnh"), QA-X-154 (trước khi áp bộ "đã chỉnh"), rồi `qa-golden diff` với máy cài từ ISO 1.7.0 đã cập nhật lên cùng bản.
+  - Bước: bàn giao QA-C-152, QA-X-152, QA-C-154 (trước khi áp bộ "đã chỉnh"), QA-X-154 (trước khi áp bộ "đã chỉnh"), QA-C-160, QA-X-160 (23/12/2026), rồi `qa-golden diff` với máy cài từ ISO 1.7.0 đã cập nhật lên cùng bản.
   - Mong đợi: không có khác biệt ngoài danh sách cho phép. Kiểm cả phần giao diện của 1.6.x.
 - **TC-HO-21** (P0 · VM · GĐ4b) Không có file bị coi nhầm là người dùng sửa.
   - Môi trường: QA-C-1012, QA-C-133, QA-C-140, QA-C-152, QA-X-152, QA-C-160, QA-X-160 sạch. Hai máy 1.6.0 cài từ đúng ISO đã phát hành (23/12/2026).
@@ -686,7 +687,7 @@ Mọi test HO chạy qua đường OTA tự động trên VM, trừ khi ghi khá
   - Bước: chụp ảnh từng tài khoản, bàn giao, đăng nhập lại từng tài khoản, rồi tạo một tài khoản mới.
   - Mong đợi:
     - Ảnh trước và sau giống nhau ở cả ba tài khoản, thanh tác vụ và menu Start chạy được. `~/.config/caramos/look` không đổi. `enabled-extensions` vẫn có `caramos-look@caramos` và mọi mục khác từng có.
-    - Không tài khoản cũ nào bị hỏi lại "Bạn quen dùng máy nào?" hay được mời lần nữa. Tài khoản mới được hỏi đúng một lần.
+    - Không tài khoản cũ nào bị hỏi lại "Chọn giao diện quen thuộc" hay được mời lần nữa. Tài khoản mới được hỏi đúng một lần.
     - Màn đăng nhập của QA-X-160 giữ đồng hồ và lời nhắn (log ghi `slick-greeter.conf` được giữ). Trên bản sao có giao diện chung, `/etc/caramos/look` không đổi và tài khoản mới vào thẳng giao diện chung.
 - **TC-HO-32** (P0 · VM · GĐ4b) Mất điện rồi khởi động lại lúc điều kiện xấu (23/12/2026, thiết kế 4.5).
   - Môi trường: bản sao của QA-C-154 và QA-X-154.

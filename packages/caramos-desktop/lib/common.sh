@@ -6,6 +6,9 @@
 # says "on disk". A function returns 0; an unexpected error, such as a full disk, fails the script (set -e), and
 # `dpkg --configure -a` or the next install goes on from there. In a composed script $caramos_event is the argument dpkg
 # gave it (configure, purge...): inside a function $1 is the function's own.
+#
+# Every step that can fail ends with `|| return`. Behind `||`, `&&`, `if` or `!` sh ignores set -e in the whole call, so
+# without it a function goes on after a failed step and reports the success of the last one.
 
 # caramos_log MESSAGE: on the terminal, which apt keeps in term.log, and in the journal. In a fake root or an image
 # build ($DPKG_ROOT is set) the journal is the host's, so nothing goes there.
@@ -23,12 +26,12 @@ caramos_real() {
     path=$1
     count=0
     while [ -L "$DPKG_ROOT$path" ] && [ "$count" -lt 20 ]; do
-        target=$(readlink -- "$DPKG_ROOT$path")
+        target=$(readlink -- "$DPKG_ROOT$path") || return
         case "$target" in
             /*) path=$target ;;
-            *) path=$(dirname -- "$path")/$target ;;
+            *) path=$(dirname -- "$path")/$target || return ;;
         esac
-        path=$(realpath -m -s -- "$path")
+        path=$(realpath -m -s -- "$path") || return
         count=$((count + 1))
     done
     printf '%s\n' "$DPKG_ROOT$path"
@@ -39,26 +42,31 @@ caramos_real() {
 # gets its name here. (sync follows a link, so a link itself is left to the sync of the folder.)
 caramos_settle() {
     if [ ! -L "$1" ]; then
-        sync -- "$1"
+        sync -- "$1" || return
     fi
-    mv -f -T -- "$1" "$2"
-    sync -- "$(dirname -- "$2")"
+    mv -f -T -- "$1" "$2" || return
+    sync -- "$(dirname -- "$2")" || return
 }
 
 # caramos_copy FROM TO, both on disk: a copy with mode and owner; TO is the old file or the whole new one at every
 # moment. An old temporary file is removed, never written through: after a kill it can be a link.
 caramos_copy() {
-    rm -f -- "$2.caramos-new"
-    cp -a -T -- "$1" "$2.caramos-new"
-    caramos_settle "$2.caramos-new" "$2"
+    rm -f -- "$2.caramos-new" || return
+    cp -a -T -- "$1" "$2.caramos-new" || return
+    caramos_settle "$2.caramos-new" "$2" || return
 }
 
-# caramos_md5 FILE, caramos_sha256 FILE, on disk: print the checksum of its content.
+# caramos_md5 FILE, caramos_sha256 FILE, on disk: print the checksum of its content. No pipe: its status would be that
+# of the last command, not of the one that reads the file.
 caramos_md5() {
-    md5sum < "$1" | cut -d ' ' -f 1
+    local sum
+    sum=$(md5sum < "$1") || return
+    printf '%s\n' "${sum%% *}"
 }
 caramos_sha256() {
-    sha256sum < "$1" | cut -d ' ' -f 1
+    local sum
+    sum=$(sha256sum < "$1") || return
+    printf '%s\n' "${sum%% *}"
 }
 
 # caramos_recorded_md5 OWNER PATH: print the md5 dpkg records for PATH as OWNER shipped it: its Conffiles entry, else
@@ -73,7 +81,7 @@ caramos_recorded_md5() {
                     NR == 1 && ($1 == "config-files" || $1 == "not-installed") { print "gone"; exit }
                     $1 == path && length($2) == 32 { print $2; exit }
                 '
-        )
+        ) || return
         if [ "$md5" = gone ]; then
             continue
         fi
@@ -81,7 +89,7 @@ caramos_recorded_md5() {
             md5=$(
                 dpkg-query --control-show "$owner" md5sums 2>/dev/null |
                     awk -v path="${2#/}" '$2 == path { print $1; exit }'
-            )
+            ) || return
         fi
         if [ -n "$md5" ]; then
             printf '%s\n' "$md5"

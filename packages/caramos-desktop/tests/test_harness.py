@@ -6,6 +6,7 @@ from __future__ import annotations
 import ast
 import os
 import shutil
+import signal
 import subprocess
 import tempfile
 import unittest
@@ -13,7 +14,7 @@ from pathlib import Path
 from unittest import mock
 
 import harness
-from fakepkg import COUNT_FILE, composed_deb, failpoints, make_deb
+from fakepkg import composed_deb, failpoints, make_deb
 from harness import NEEDRESTART_HOOK, FakeRoot, dpkg_hook_commands, hook_processes, written_paths
 
 # caramos-ota's test of caramos-package-helper runs it under strace with a copy of this harness's write list and parser
@@ -541,25 +542,12 @@ class FailurePointTests(unittest.TestCase):
                 self.assertEqual(root.read("/steps").split(), steps[:kill_at])
 
     def assert_nothing_lives_on(self, postinst: str) -> None:
-        """Killed at the second move, the postinst has moved one file, and no part of it goes on.
-
-        Under dpkg first. Then without fakeroot, below a shell in the place of dpkg: a process that lives on after dpkg
-        is dead loses fakeroot's server too, and its next command fails or not, depending on which is faster, so under
-        dpkg a kill that misses a process is seen most of the time, not always.
-        """
+        """Killed at the second move, the postinst has moved one file, and no part of it goes on. The call ends only
+        when every process of it has (WAIT_FOR_ALL), so what a part that lives on would do is done by then."""
         root = self.root()
-        deb = self.deb(postinst=postinst)
-        result = root.dpkg("--install", str(deb), kill_at=2)
+        result = root.dpkg("--install", str(self.deb(postinst=postinst)), kill_at=2)
         self.assertEqual((result.returncode, self.moved(root)), (harness.KILLED, "1"))
-
-        root = self.root()
-        control = self.tmp / f"control{self.count}"
-        subprocess.run(["dpkg-deb", "-e", str(deb), str(control)], check=True)
-        env = {"PATH": harness.PATH, "DPKG_ROOT": str(root.base), "TMPDIR": str(self.tmp), "QA_KILL_AT": "2"}
-        (self.tmp / COUNT_FILE).unlink(missing_ok=True)
-        command = ["sh", "-c", '"$1" configure; echo "dpkg lives on"', "dpkg", str(control / "postinst")]
-        result = subprocess.run(command, env=env, capture_output=True, text=True, check=False)
-        self.assertEqual((result.returncode, result.stdout, self.moved(root)), (-9, "", "1"))
+        self.assertNotRegex(result.stdout, "outer|after")
 
     def test_kill_at_reaches_a_subshell(self) -> None:
         # In a subshell $$ is the script's number: killing dpkg and $$ alone lets the subshell run on to its end.
@@ -581,6 +569,103 @@ class FailurePointTests(unittest.TestCase):
         result = root.dpkg("--install", str(self.deb(postinst=f"( {self.MOVES} )\necho after")), kill_at=2)
         self.assertEqual((result.returncode, self.moved(root)), (harness.KILLED, "1"))
         self.assertEqual(root.outside(root.writes), [])
+
+
+class NoCallWaitsForEverTests(unittest.TestCase):
+    """fakeroot ends its server as soon as its command ends. A program that starts after that makes the server's message
+    queues and semaphore anew and waits for an answer for ever; with dpkg's stderr still open the call never ended. On
+    GitHub's runners that program was needrestart's status-logger, which dpkg starts and does not wait for."""
+
+    # Under fakeroot: the key of the server's queues, to look for them after the call.
+    WRITE_KEY = 'echo "$FAKEROOTKEY" > "$DPKG_ROOT/tmp/key"'
+
+    def setUp(self) -> None:
+        needs_dpkg_tools()
+        tmp = tempfile.TemporaryDirectory(prefix="caramos-desktop-root-")
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name)
+
+    def root(self, name: str, **options: bool) -> FakeRoot:
+        root = FakeRoot(self.tmp / name, **options)
+        self.addCleanup(root.close)
+        return root
+
+    def assert_nothing_left(self, root: FakeRoot) -> None:
+        self.assertEqual(root.processes(), [])
+        key = int(root.read("/tmp/key"))
+        self.assertEqual(harness.ipc_keys() & set(harness.fakeroot_ipc_keys(key)), set())
+
+    def test_a_hook_that_outlives_dpkg_is_waited_for(self) -> None:
+        # The hook of the runner, slowed down: it goes on when dpkg closes its pipe, and then starts a program.
+        for options in ({}, {"traced": True}):
+            with self.subTest(**options):
+                root = self.root(f"hook{len(options)}", **options)
+                late = (
+                    "import sys, time, os; sys.stdin.buffer.read(); time.sleep(1); "
+                    f'os.execv("/bin/sh", ["sh", "-c", "touch {root.base}/tmp/late"])'
+                )
+                (root.home / ".dpkg.cfg").write_text(f"status-logger=exec python3 -c '{late}'\n", encoding="utf-8")
+                deb = build_deb(self.tmp, f"p{len(options)}", {"postinst": f"{self.WRITE_KEY}\nsleep 1"})
+                with mock.patch.object(harness, "CALL_LIMIT", 30):
+                    root.install(deb)
+                self.assertTrue((root.base / "tmp/late").exists())
+                self.assert_nothing_left(root)
+
+    def test_a_call_that_does_not_end_is_ended(self) -> None:
+        for options in ({}, {"traced": True}):
+            with self.subTest(**options):
+                root = self.root(f"stuck{len(options)}", **options)
+                stuck = f"{self.WRITE_KEY}\nsleep 1000 > /dev/null 2>&1 &\nsleep 2000"
+                deb = build_deb(self.tmp, f"stuck{len(options)}", {"postinst": stuck})
+                with mock.patch.object(harness, "CALL_LIMIT", 8 if options else 4):
+                    with self.assertRaises(AssertionError) as caught:
+                        root.install(deb)
+                message = str(caught.exception)
+                self.assertRegex(message, r"did not end within [48] s")
+                self.assertIn(f"--install {deb}", message)
+                for command in ("dpkg", "sleep 1000", "sleep 2000", "faked"):
+                    self.assertRegex(message, rf"(?m)^ +\d+ .*{command}")
+                self.assert_nothing_left(root)
+                # The root can be used again.
+                self.assertEqual(root.dpkg("--configure", "--pending", "--no-act").returncode, 0)
+
+    def test_a_process_without_the_environment_is_ended_too(self) -> None:
+        root = self.root("bare-environment")
+        deb = build_deb(self.tmp, "bare", {"postinst": f"{self.WRITE_KEY}\nenv -i sleep 1000 &\nsleep 2000"})
+        with mock.patch.object(harness, "CALL_LIMIT", 4):
+            with self.assertRaisesRegex(AssertionError, r"sleep 1000(?s:.*)sleep 2000"):
+                root.install(deb)
+        self.assert_nothing_left(root)
+
+    def test_an_interrupted_call_leaves_nothing(self) -> None:
+        # Ctrl+C, while dpkg runs.
+        def interrupt(*_: object) -> None:
+            raise KeyboardInterrupt
+
+        self.addCleanup(signal.signal, signal.SIGALRM, signal.signal(signal.SIGALRM, interrupt))
+        root = self.root("interrupted")
+        deb = build_deb(self.tmp, "interrupted", {"postinst": f"{self.WRITE_KEY}\nsleep 1000"})
+        signal.alarm(4)
+        with self.assertRaises(KeyboardInterrupt):
+            root.install(deb)
+        self.assert_nothing_left(root)
+
+    def test_nothing_is_left_after_a_call(self) -> None:
+        moves = 'cd "$DPKG_ROOT/tmp"; touch a b; mv a c; ( mv b d; ls > /dev/null ); ls > /dev/null'
+        scripts = {name: f"{self.WRITE_KEY}\n{moves}" for name in ("preinst", "postinst", "prerm")}
+        deb = failpoints(build_deb(self.tmp, "p", scripts), self.tmp)
+        for name, points, ends in (
+            ("whole", {}, 0),
+            ("failed", {"fail_at": "postinst"}, 1),
+            ("killed-in-preinst", {"fail_at": "kill"}, harness.KILLED),
+            ("killed", {"kill_at": 1}, harness.KILLED),
+            ("killed-in-a-subshell", {"kill_at": 2}, harness.KILLED),
+        ):
+            for traced in (False, True):
+                with self.subTest(name, traced=traced):
+                    root = self.root(f"{name}-{traced}", traced=traced)
+                    self.assertEqual(root.dpkg("--install", str(deb), **points).returncode, ends)
+                    self.assert_nothing_left(root)
 
 
 class LeftoversTests(unittest.TestCase):

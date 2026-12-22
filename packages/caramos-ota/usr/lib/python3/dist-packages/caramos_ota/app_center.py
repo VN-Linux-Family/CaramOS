@@ -21,7 +21,7 @@ import urllib.request
 from collections.abc import Callable
 from pathlib import Path
 
-from .apt import installed_version, run_command
+from .apt import install_file, installed_version, run_command
 from .logging_utils import log_error, log_info
 
 PACKAGE = "caramos-app-center"
@@ -90,12 +90,18 @@ def _newer(candidate: str, installed: str) -> bool:
     return run_command(["dpkg", "--compare-versions", candidate, "gt", installed], allow_fail=True).returncode == 0
 
 
-def update_app_center(*, install_missing: bool = False, keyring: Path = KEYRING, fetch: Fetch = download) -> str:
+def update_app_center(*, install_missing: bool = False, reinstall: bool = False, keyring: Path = KEYRING,
+                      fetch: Fetch = download) -> str:
     """Install the latest App Center release when it is newer than the installed one.
 
     Returns "not-installed" (and does nothing) when the App Center is absent and install_missing is
     false, "up-to-date", "updated" or "installed". Raises AppCenterUpdateError when the release cannot
     be fetched or verified, or apt fails.
+
+    reinstall: dpkg left the App Center half-installed (a power cut, unfinished.py). No repository offers it, so apt
+    refuses every install until it is whole again ("needs to be reinstalled, but I can't find an archive for it"). The
+    signed release then goes in also when it is the recorded version (never an older one), with dpkg alone
+    (apt.install_file), which works while apt refuses.
     """
 
     installed = installed_version(PACKAGE)
@@ -107,7 +113,10 @@ def update_app_center(*, install_missing: bool = False, keyring: Path = KEYRING,
         fetch(MANIFEST_URL, manifest, MANIFEST_LIMIT)
         fetch(f"{MANIFEST_URL}.sig", signature, SIGNATURE_LIMIT)
         release = read_manifest(manifest, signature, keyring)
-        if installed and not _newer(release["version"], installed):
+        if reinstall and installed and _newer(installed, release["version"]):
+            raise AppCenterUpdateError(f"the latest release {release['version']} is older than the recorded "
+                                       f"App Center {installed}")
+        if installed and not reinstall and not _newer(release["version"], installed):
             log_info(f"App Center {installed} is up to date (latest release {release['version']})")
             return "up-to-date"
 
@@ -116,6 +125,10 @@ def update_app_center(*, install_missing: bool = False, keyring: Path = KEYRING,
         if hashlib.sha256(deb.read_bytes()).hexdigest() != release["sha256"]:
             raise AppCenterUpdateError(f"{release['file']} does not match the signed checksum")
         log_info(f"Installing App Center {release['version']} (was {installed or 'not installed'})")
+        if reinstall:
+            if not install_file(deb, PACKAGE, release["version"]):
+                raise AppCenterUpdateError(f"dpkg could not install {release['file']}")
+            return "updated"
         try:
             run_command(["apt-get", "install", "--yes", "--", str(deb)])
         except subprocess.CalledProcessError as exc:

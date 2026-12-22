@@ -1,0 +1,16 @@
+[Desktop Entry]
+Name=Print Queue Applet
+Comment=System tray icon for managing print jobs
+Exec=system-config-printer-applet
+Terminal=false
+Type=Application
+Icon=printer
+NotShowIn=KDE;GNOME;Cinnamon;LXDE;Unity;
+StartupNotify=false
+X-GNOME-Autostart-Delay=30
+X-Ubuntu-Gettext-Domain=system-config-printer
+X-Desktop-File-Install-Version=0.27
+Categories=System;Monitor;GTK;
+# CaramOS Xfce (caramos-ota): a copy of /etc/xdg/autostart/print-applet.desktop. The print queue icon (~21 MiB)
+# does not start at login; Printers in the menu shows the queues. Session and Startup can turn it on again.
+Hidden=true

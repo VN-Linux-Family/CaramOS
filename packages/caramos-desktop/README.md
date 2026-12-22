@@ -22,6 +22,14 @@ version:
 | `caramos-settings-xfce` | Xfce defaults. |
 | `caramos-branding` | Name, boot splash, wallpapers, logos, fonts and themes. |
 
+## Xfce's defaults and what an administrator changed
+
+`caramos-settings-xfce` ships Xfce's defaults in `/usr/share/caramos/xfce`. The folder `/etc/xdg/caramos-xfce`, where
+CaramOS 1.x wrote them, stays in front of it while it exists. A changed xfconf file wins value by value (a value that the
+file does not name comes from the package, also one that a person removed from the file), and so does a login entry in
+`autostart/`, key by key: an own entry that should switch a hidden one on needs `Hidden=false`. `whiskermenu-1.rc` is read
+whole by Whisker, and the first file in the folder order wins.
+
 ## How content gets into a package
 
 An area is one task's share of a package: input method, boot screen, Cinnamon session. Its files are
@@ -44,7 +52,7 @@ every kind but the script fragments. `debian/rules` runs the tool twice; a wrong
 | Own script code | `<area>.preinst`, `.postinst`, `.prerm`, `.postrm`: plain sh, `$1` and `$2` as dpkg gives them, no `#!` line | Each fragment runs in a subshell of its own, so its variables and an `exit 0` stay inside; a failed command fails the script. It does nothing for an argument it does not know: a package with a patch or a trigger also gets `triggered`. |
 | A dependency | `<area>.depends`, `<area>.recommends`: one relation per line | Joined into `${caramos:Depends}` and `${caramos:Recommends}`, which every stanza of `debian/control` holds. |
 | A trigger, a lintian override | `<area>.triggers`, `<area>.lintian-overrides` | Added to what debhelper wrote. |
-| A default of a setting with a schema (`gsettings`) | `gschema/<NN>-<name>.override`: `[schema]` or `[schema:DESKTOP]`, then `key=value`; and a row for each key and each desktop where it changes something in `tests/data/effective-defaults/<NN>-<name>.tsv` | `tools/join_schemas.py` joins the fragments into `zz_caramos.gschema.override` of `caramos-settings-common`, which wins over Mint's. A key that two fragments set stops the build, and `tests/test_names_exist.py` is red when a theme, picture, font, logo or program that a fragment names does not exist. |
+| A default of a setting with a schema (`gsettings`) | `gschema/<NN>-<name>.override`: `[schema]` or `[schema:DESKTOP]`, then `key=value`; and a row for each key and each desktop where it changes something in `tests/data/effective-defaults/<NN>-<name>.tsv` | `tools/join_schemas.py` joins the fragments into `zz_caramos.gschema.override` of `caramos-settings-common`, which wins over Mint's. A key that two fragments set stops the build, and `tests/test_names_exist.py` is red when a theme, picture, font, logo or program that a fragment names does not exist. When a Linux Mint account is converted, each key counts as shipped on every desktop, also one in a `[schema:DESKTOP]` group: the person's own value is saved and reset there too. |
 | Vendored files | `debian/copyright.d/<NN>-<area>`: DEP-5 stanzas | Added to the `copyright` file of every binary package. |
 | Say which old files may be deleted | `data/leftovers/<NN>-<area>.txt`: `<target path>`, two spaces, `#` and the reason | [data/leftovers/README](data/leftovers/README). |
 
@@ -87,6 +95,8 @@ copies each file of `lib/` whose functions a script uses into it, because a prei
 | `caramos_real PATH` | Where the path is on disk, `$DPKG_ROOT` included, a link followed inside the root. |
 | `caramos_copy FROM TO`, `caramos_settle TEMPORARY FINAL` | A copy, or a file the fragment wrote, that survives a power cut whole. Paths on disk. |
 | `caramos_md5 FILE`, `caramos_sha256 FILE` | The checksum of a file on disk. |
+| `caramos_boot_writable EVENT` | Status 1 and a log line with the way out when `/boot` is read-only: a preinst or prerm (`EVENT`: its `$1`) of a package with files there ends then, before dpkg leaves the package broken. |
+| `caramos_boot_menu`, `caramos_boot_initrd` | `update-grub` and `update-initramfs -u`, in a way that leaves the old menu or initrd when it fails: status 1 and a log line, for which a script must not fail. Slow: only when the menu or the boot screen changes. |
 | `caramos_login_text PATH FILE` | Whether FILE, on disk, holds a person's own text for `/etc/issue` or `/etc/issue.net` (`lib/identity.sh`). |
 | `caramos_divert_old FILE` | A free name next to FILE, on disk, for a file set aside: `<file>.dpkg-old`, or the first free `<file>.<n>.dpkg-old`. |
 

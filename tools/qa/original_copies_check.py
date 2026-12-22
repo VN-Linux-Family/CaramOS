@@ -1,8 +1,8 @@
 #!/usr/bin/python3 -I
 """Do CaramOS's reference copies still match the files Mint and Ubuntu ship today? (TC-ID-08, design 4.1.1 and 7)
 
-caramos-branding and caramos-settings-common put the original of other packages' files back (/etc/issue, os-release,
-Mint's GRUB file, ...). They look for a copy whose md5 is the one dpkg has recorded, in
+caramos-branding, caramos-settings-common and caramos-settings-xfce put the original of other packages' files back
+(/etc/issue, os-release, Mint's GRUB file, ...). They look for a copy whose md5 is the one dpkg has recorded, in
 /usr/share/caramos/originals/<Mint release>/<path>, and without one they only write a log line. So each new content of
 such a file needs a new copy. This check reads the newest packages of Mint and Ubuntu and names every file that has no
 copy yet (COPIES). It also looks at six files that have no copy, but that CaramOS counts on (EXAMINED).
@@ -91,7 +91,7 @@ class Copy(NamedTuple):
     edition: str = ""  # ending of the release folder, for a path with another content on each edition
 
 
-BRANDING, COMMON = "caramos-branding", "caramos-settings-common"
+BRANDING, COMMON, XFCE = "caramos-branding", "caramos-settings-common", "caramos-settings-xfce"
 RING_LOGO = "/usr/share/icons/hicolor/scalable/apps/linuxmint-logo-ring-symbolic.svg"
 COPIES: tuple[Copy, ...] = (
     Copy("base-files", "/usr/lib/os-release", BRANDING),
@@ -104,6 +104,7 @@ COPIES: tuple[Copy, ...] = (
     Copy("mint-artwork", "/etc/lightdm/lightdm-gtk-greeter.conf.d/99_linuxmint.conf", BRANDING),
     Copy("mint-artwork", RING_LOGO, BRANDING),
     Copy("systemd-zram-generator", "/etc/systemd/zram-generator.conf", COMMON),
+    Copy("nemo-data", "/usr/share/nemo/actions/change-background.nemo_action", XFCE),
 )
 
 # The line caramos-branding writes back into /etc/default/grub (debian/caramos-branding.d/20-boot.line-back).

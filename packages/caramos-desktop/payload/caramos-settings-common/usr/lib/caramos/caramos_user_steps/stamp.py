@@ -1,13 +1,15 @@
 """The stamp (S8): how far this account is, per desktop, and which accounts.json it has been through.
 
 `${XDG_STATE_HOME:-$HOME/.local/state}/caramos/user-steps`, one line per desktop, `<desktop> <number>[ <failed step>
-<tries>]`, and `accounts <id>`. The login snippet reads it with the shell's `read`, so the format stays this simple.
+<tries>]`, `accounts <id>`, and, for a conversion that has been started and not finished, `convert <id> <tries>`. The
+login snippet reads it with the shell's `read`, so the format stays this simple; it passes over the `convert` line.
 It is written to a temporary file, synced and renamed, and the folder synced: an empty stamp after a power cut would
 make a converted account look unconverted.
 """
 
 from __future__ import annotations
 
+import errno
 import os
 import re
 import stat
@@ -44,11 +46,15 @@ class Line:
 class Stamp:
     desktops: dict[str, Line] = field(default_factory=dict)
     accounts: str | None = None
+    # The conversion for this accounts.json id has been started that many times without finishing.
+    convert: tuple[str, int] | None = None
 
     def text(self) -> str:
         lines = [self.desktops[desktop].text(desktop) for desktop in sorted(self.desktops)]
         if self.accounts is not None:
             lines.append(f"accounts {self.accounts}")
+        if self.convert is not None:
+            lines.append(f"convert {self.convert[0]} {self.convert[1]}")
         return "".join(line + "\n" for line in lines)
 
 
@@ -68,6 +74,10 @@ def parse_stamp(text: str) -> Stamp:
         if len(words) == 2 and words[0] == "accounts":
             if ID_RE.match(words[1]):
                 stamp.accounts = words[1]
+            continue
+        if len(words) == 3 and words[0] == "convert":
+            if ID_RE.match(words[1]) and NUMBER_RE.match(words[2]):
+                stamp.convert = (words[1], int(words[2]))
             continue
         if len(words) not in (2, 4) or not WORD_RE.match(words[0]):
             continue
@@ -112,28 +122,19 @@ def sync_folder(folder: Path) -> None:
     descriptor = os.open(folder, os.O_RDONLY | os.O_DIRECTORY)
     try:
         os.fsync(descriptor)
+    except OSError as error:
+        # EINVAL: this file system has no sync for a folder (fsync(2)), and no later login would get another answer. The
+        # names in it are then as safe as the file system makes them; the files themselves are synced all the same.
+        if error.errno != errno.EINVAL:
+            raise
     finally:
         os.close(descriptor)
 
 
-def write_file(path: Path, data: bytes, mode: int = 0o600) -> None:
-    """`data` at `path`: a temporary file next to it, made with `mode` (never wider than 0600 while it is written),
-    synced, renamed, and the folder synced. An OSError leaves the old file as it was. A temporary file that an earlier
-    run left behind (killed before its rename) goes first."""
-    prefix = f".{path.name}.caramos-new-"
-    try:
-        with os.scandir(path.parent) as entries:
-            leftovers = [entry.path for entry in entries
-                         if entry.name.startswith(prefix) and entry.name[len(prefix):].isdigit()]
-    except OSError:
-        leftovers = []
-    for leftover in leftovers:
-        try:
-            os.unlink(leftover)
-        except OSError:
-            pass
-    temporary = path.with_name(f"{prefix}{os.getpid()}")
-    descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
+def write_new(path: Path, data: bytes, mode: int = 0o600) -> None:
+    """`data` in a new file at `path`, synced (its folder is not), made with `mode` and never wider than 0600 while it is
+    written. On an error nothing is left of it."""
+    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
     try:
         try:
             view = memoryview(data)
@@ -144,12 +145,36 @@ def write_file(path: Path, data: bytes, mode: int = 0o600) -> None:
             os.fsync(descriptor)
         finally:
             os.close(descriptor)
+    except BaseException:
+        _unlink(path)
+        raise
+
+
+def _unlink(path: Path | str) -> None:
+    try:
+        os.unlink(path)
+    except OSError:
+        pass
+
+
+def write_file(path: Path, data: bytes, mode: int = 0o600) -> None:
+    """`data` at `path`: a temporary file next to it (write_new), renamed, and the folder synced. An OSError leaves the
+    old file as it was. A temporary file that an earlier run left behind (killed before its rename) goes first."""
+    prefix = f".{path.name}.caramos-new-"
+    try:
+        with os.scandir(path.parent) as entries:
+            leftovers = [entry.path for entry in entries
+                         if entry.name.startswith(prefix) and entry.name[len(prefix):].isdigit()]
+    except OSError:
+        leftovers = []
+    for leftover in leftovers:
+        _unlink(leftover)
+    temporary = path.with_name(f"{prefix}{os.getpid()}")
+    write_new(temporary, data, mode)
+    try:
         os.replace(temporary, path)
     except BaseException:
-        try:
-            os.unlink(temporary)
-        except OSError:
-            pass
+        _unlink(temporary)
         raise
     sync_folder(path.parent)
 

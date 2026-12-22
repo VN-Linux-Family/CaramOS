@@ -1,0 +1,106 @@
+Files: payload/caramos-settings-xfce/usr/share/caramos/xfce/xfce4/xfconf/*
+       tests/data/xfce-session/xfwm4-1.5.4.xml
+Copyright: 2012-2018 Linux Mint <root@linuxmint.com>
+           2026 Vietnam Linux Family (the changes)
+License: GPL-3+
+Comment: Settings of Linux Mint's package mint-artwork (/usr/share/mint-artwork/xfce), changed by CaramOS.
+
+Files: payload/caramos-settings-xfce/usr/share/caramos/xfce/autostart/blueman.desktop
+Copyright: 2008 Valmantas Paliksa
+           2008 Tadas Dailyda
+           2008-2020 blueman project
+           2026 Vietnam Linux Family (the comment and the Exec line)
+License: GPL-3+
+Comment: The login entry of the package blueman, changed. https://github.com/blueman-project/blueman
+
+Files: payload/caramos-settings-xfce/usr/share/caramos/xfce/autostart/mintreport.desktop
+Copyright: 2017 Linux Mint
+           2026 Vietnam Linux Family (the comment and the last line)
+License: GPL-3+
+Comment: The login entry of Linux Mint's package mintreport, changed. https://github.com/linuxmint/mintreport
+
+Files: payload/caramos-settings-xfce/usr/share/caramos/xfce/autostart/org.gnome.Evolution-alarm-notify.desktop
+Copyright: 1999-2004 Ximian, Inc.
+           1999-2008, 2011 Novell, Inc.
+           2011-2019 Red Hat, Inc.
+           2026 Vietnam Linux Family (the comment and the Exec line)
+License: LGPL-2.0+
+Comment: The login entry of the package evolution-data-server, changed.
+ https://gitlab.gnome.org/GNOME/evolution-data-server
+
+Files: payload/caramos-settings-xfce/usr/share/caramos/xfce/autostart/print-applet.desktop
+Copyright: 2002-2015 Red Hat, Inc.
+           2006-2007 Florian Festi
+           2008-2013 Novell, Inc.
+           2008-2014 Tim Waugh
+           2010 Jiri Popelka
+           2026 Vietnam Linux Family (the comment and the last line)
+License: GPL-2+
+Comment: The login entry of the package system-config-printer, changed.
+ https://github.com/OpenPrinting/system-config-printer
+
+Files: payload/caramos-settings-xfce/usr/share/caramos/xfce/autostart/xiccd.desktop
+Copyright: 2013-2019 Alexey Galakhov
+           2026 Vietnam Linux Family (the comment and the last line)
+License: GPL-3+
+Comment: The login entry of the package xiccd, changed. https://github.com/agalakhov/xiccd
+
+Files: payload/caramos-settings-xfce/usr/share/caramos/originals/*/usr/share/nemo/actions/change-background.nemo_action
+Copyright: 1999-2000, 2004 Red Hat, Inc.
+           1999-2000, 2008 Free Software Foundation, Inc.
+           1999-2001 Eazel, Inc.
+           2001 Maciej Stachowiak
+           2002 Anders Carlsson
+           2002 Bent Spoon Software
+           2002 Christophe Fergeau
+           2002 Darin Adler
+           2002 Sun Microsystems, Inc.
+           2003-2004 Marco Pesenti Gritti
+           2003-2005 Christian Persch
+           2004 James Willcox
+           2005 Mr Jamie McCracken
+           2005 Vincent Untz
+           2006 Paolo Borelli
+           2007 Martin Wehner
+           2007 Novell, Inc.
+           2007-2011 Amos Brocco
+           2008-2010 Cosimo Cecchi
+           2009 Alexander Larsson
+License: GPL-2+
+Comment: Unchanged file of Linux Mint's package nemo-data, which caramos-settings-xfce puts back.
+
+Files: tests/data/xfce-session/60x11-common_xdg_path
+Copyright: 1996 Stephen Early
+           1996-2002 Software in the Public Interest, Inc.
+           1997 Mark Eichin
+           1998-2007 Branden Robinson
+           2000, 2003, 2004 Progeny Linux Systems, Inc.
+           2004-2005 Canonical Ltd.
+           2005 David Nusinow
+License: GPL-2+ and MIT
+Comment: Unchanged file of Ubuntu's package x11-common, for the tests. That package's copyright file gives these holders
+ and these two licences for the scripts of the package, and does not say which is whose.
+
+License: MIT
+ Permission is hereby granted, free of charge, to any person obtaining a copy of
+ this software and associated documentation files (the "Software"), to deal in
+ the Software without restriction, including without limitation the rights to
+ use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies
+ of the Software, and to permit persons to whom the Software is furnished to do
+ so, subject to the following conditions:
+ .
+ The above copyright notice and this permission notice shall be included in all
+ copies or substantial portions of the Software.
+ .
+ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL
+ SOFTWARE IN THE PUBLIC INTEREST, INC. BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ SOFTWARE.
+ .
+ Except as contained in this notice, the name of Software in the Public
+ Interest, Inc. and of Canonical Ltd. shall not be used in advertising or
+ otherwise to promote the sale, use or other dealings in this Software without
+ prior written authorization from the one whose name it is.

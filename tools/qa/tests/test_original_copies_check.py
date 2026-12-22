@@ -67,6 +67,10 @@ RECORDED = {
         "17ba994a9438397a60ce41f5655dc061",
         "9e7db953169fa802b55d69a830eb28eccb0ffbc5d40ed257408ac08554fbe932",
     ),
+    "caramos-settings-xfce 22.3/usr/share/nemo/actions/change-background.nemo_action": (
+        "ace58b3570a85bce472537fb41a1a860",
+        "cfcd631e8190b886ea823f69ac4c0334a7d7b1d41bbd24c815469cbf2cfcb1dd",
+    ),
 }
 # Files of .originals and .replace lines without a row in COPIES, each with its reason. Every other one needs a row.
 NEVER_EDITED = {

@@ -1,0 +1,4 @@
+# CaramOS Xfce: nm-applet keeps running, because it asks for Wi-Fi and VPN passwords, but shows no icon: the network is
+# in the Control Center's button. For Xfce alone: other desktops keep the default.
+[org.gnome.nm-applet:XFCE]
+show-applet=false

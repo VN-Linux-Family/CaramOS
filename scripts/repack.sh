@@ -66,7 +66,7 @@ name_output_iso() {
     local version test_part=""
     version=$(dpkg-query --admindir="$WORK_DIR/squashfs/var/lib/dpkg" -W -f '${Version}' caramos-ota) || version=""
     if [ -z "$version" ]; then
-        error "Ảnh trong $WORK_DIR/squashfs chưa có gói caramos-ota nên chưa phải CaramOS. Chạy make customize-only trước."
+        error "Hệ thống trong $WORK_DIR/squashfs chưa phải CaramOS (chưa có gói caramos-ota). Chạy make quick: lệnh này tùy biến hệ thống rồi đóng gói ISO."
     fi
     if [[ "$version" =~ ~test([0-9]+) ]]; then
         test_part="-test${BASH_REMATCH[1]}"
@@ -81,9 +81,18 @@ check_usb_boot_code() {
     fi
 }
 
+# extract.sh không chép filesystem.squashfs của Mint sang build/custom, chỉ step_repack_squashfs tạo ra tệp này. Thiếu nó
+# thì ISO vẫn đóng gói được nhưng bên trong không có hệ thống nào để chạy hay để cài.
+check_squashfs() {
+    if [ ! -f "$WORK_DIR/custom/casper/filesystem.squashfs" ]; then
+        error "Chưa có $WORK_DIR/custom/casper/filesystem.squashfs, tức là ISO sẽ không có hệ thống bên trong. Chạy make repack: lệnh này nén hệ thống rồi đóng gói ISO."
+    fi
+}
+
 step_repack_iso() {
     ensure_work_tree
     name_output_iso
+    check_squashfs
     check_usb_boot_code
 
     # Cập nhật md5sum. Bỏ isolinux.bin và boot.cat như Mint: xorriso sửa
@@ -162,7 +171,7 @@ step_repack_iso() {
 
 step_repack() {
     info "[7/7] Đóng gói ISO..."
-    # step_repack_iso cũng kiểm tra hai điều này, nhưng khi đó đã mất nhiều phút nén squashfs.
+    # step_repack_iso cũng làm hai bước này, nhưng khi đó đã mất nhiều phút nén squashfs.
     ensure_work_tree
     name_output_iso
     check_usb_boot_code

@@ -187,7 +187,8 @@ make docker-release
 | Bạn sửa gì | Nên chạy gì |
 |---|---|
 | Overlay/asset nền ISO | `make overlay && make quick` |
-| Boot menu/Plymouth | `make boot-only && make iso-only` |
+| Boot menu | lần đầu `make quick`; các lần sau, khi `build/` vẫn còn, chỉ cần `make boot-only && make iso-only` |
+| Plymouth | `make build` |
 | OTA migration/package | test trong `packages/caramos-ota`, rồi `make customize-only` hoặc `make build` |
 | Version release | sửa `scripts/config.sh`, cập nhật docs/landing theo `docs/release-version-tracking.md` |
 

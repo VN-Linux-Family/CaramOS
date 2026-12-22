@@ -88,6 +88,24 @@ class MintIsoTests(ScriptTests):
         self.assertNotIn("MINT_ISO=", result.stdout)
         self.assertIn("scripts/config.sh", result.stdout)  # where the hash is missing
 
+    def test_nothing_is_downloaded_without_a_hash(self) -> None:
+        # An edition that config.sh does not know, and a new MINT_VERSION whose hashes nobody has entered yet.
+        (self.folder / "served").write_bytes(ISO)
+        config = (REPO / "scripts/config.sh").read_text(encoding="utf-8")
+        newer = self.folder / "config.sh"
+        newer.write_text(config.replace('MINT_VERSION="22.3"', 'MINT_VERSION="22.9"'), encoding="utf-8")
+        script = f'{self.WGET}\n[ -z "$NEWER" ] || source "$NEWER"\nresolve_iso ""\necho "MINT_ISO=$MINT_ISO"'
+        for case in ({"edition": "mate"}, {"NEWER": str(newer)}):
+            with self.subTest(**case):
+                result = self.bash(script, **case)
+                self.assertNotEqual(result.returncode, 0, result.stdout)
+                self.assertIn("MINT_ISO_SHA256", result.stdout)
+                self.assertEqual(self.calls(), 0)
+                result = self.bash(script, CARAMOS_ISO_ANY="1", **case)
+                self.assertEqual(result.returncode, 0, result.stdout)
+                self.assertEqual(self.calls(), 1)
+                (self.folder / "calls").unlink()
+
     def test_right_iso_passes(self) -> None:
         for args, name in ((("mine.iso",), "mine.iso"), ((), NAME)):
             with self.subTest(given=args):
@@ -188,7 +206,8 @@ class IsoNameTests(ScriptTests):
     def setUp(self) -> None:
         super().setUp()
         (self.folder / "isohdpfx.bin").write_bytes(b"MBR")
-        for name in ("squashfs/boot/initrd.img-6.14", "custom/casper/initrd.lz", "custom/isolinux/isolinux.bin"):
+        for name in ("squashfs/boot/initrd.img-6.14", "custom/casper/initrd.lz", "custom/casper/filesystem.squashfs",
+                     "custom/isolinux/isolinux.bin"):
             path = self.folder / "build" / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text("x\n", encoding="utf-8")
@@ -236,6 +255,7 @@ class IsoNameTests(ScriptTests):
                 (self.folder / "xorriso.args").unlink()
 
     def test_image_without_caramos_ota_stops(self) -> None:
+        # What `make boot-only` leaves of a fresh tree. `make quick` customises it and packs the ISO.
         self.image(None)
         for step in ("step_repack", "step_repack_iso"):
             with self.subTest(step=step):
@@ -243,7 +263,21 @@ class IsoNameTests(ScriptTests):
                 self.assertNotEqual(result.returncode, 0, result.stdout)
                 self.assertNotIn("went on", result.stdout)
                 self.assertIn("caramos-ota", result.stdout)
+                self.assertIn("make quick", result.stdout)
                 self.assertEqual(sorted(self.folder.glob("*.args")), [])
+
+    def test_no_iso_without_the_system(self) -> None:
+        # extract.sh leaves Mint's squashfs out of build/custom, so there is none after `make customize-only`.
+        (self.folder / "build/custom/casper/filesystem.squashfs").unlink()
+        result = self.bash(f"{self.TOOLS}\nstep_repack_iso\necho went on")
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertNotIn("went on", result.stdout)
+        self.assertIn("filesystem.squashfs", result.stdout)
+        self.assertIn("make repack", result.stdout)
+        self.assertFalse((self.folder / "xorriso.args").exists())
+        result = self.bash(f"{self.TOOLS}\nstep_repack")  # which is `make repack`
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertTrue((self.folder / "xorriso.args").exists())
 
     def test_no_iso_that_a_usb_stick_cannot_boot(self) -> None:
         # Without the MBR code of package isolinux, a BIOS computer does not start from a USB stick with this ISO.
@@ -269,6 +303,14 @@ class IsoNameTests(ScriptTests):
         self.assertNotIn("apt-get", self.bash(script).stdout)
         (self.folder / "isohdpfx.bin").unlink()
         self.assertRegex(self.bash(script).stdout, r"(?m)^apt-get install .*\bisolinux\b")
+        # Without a network apt fails: the last line says what to install, not only apt's own errors.
+        for fails in ("update", "install"):
+            with self.subTest(fails=fails):
+                offline = f'apt() {{ echo "E: apt $1"; [ "$1" != {fails} ]; }}\n' + script.replace("(echo apt-get)", "(apt)")
+                result = self.bash(offline + "\necho went on")
+                self.assertNotEqual(result.returncode, 0, result.stdout)
+                self.assertNotIn("went on", result.stdout)
+                self.assertRegex(result.stdout.splitlines()[-1], r"ERROR.*apt install .*\bisolinux\b")
 
     def test_block_size_is_128k(self) -> None:
         result = self.bash(f"{self.TOOLS}\nstep_repack")
@@ -282,6 +324,23 @@ class IsoNameTests(ScriptTests):
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertIn("mint.iso", result.stdout)
         self.assertNotIn("Output", result.stdout)
+
+
+class CleanTests(ScriptTests):
+    def test_clean_takes_a_download_that_was_cut(self) -> None:
+        # `make clean`, without root, in the test's folder: build.sh works in the folder it is started from.
+        tools = self.folder / "bin"
+        tools.mkdir()
+        for name in ("sync", "umount", "gum"):  # sync waits for the whole computer; umount and gum have nothing to do
+            (tools / name).write_text('#!/bin/sh\n[ "${0##*/}" != gum ] || echo "$@"\n', encoding="utf-8")
+            (tools / name).chmod(0o755)
+        for name in (NAME, PART, "CaramOS-1.7.0-test0-cinnamon-amd64.iso", "mine.iso"):
+            (self.folder / name).write_bytes(ISO)
+        result = subprocess.run(["bash", str(REPO / "build.sh"), "--clean"], cwd=self.folder, text=True, check=False,
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+                                env={"PATH": f"{tools}:{os.environ['PATH']}", "LC_ALL": "C.UTF-8"})
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(sorted(path.name for path in self.folder.glob("*.iso*")), [NAME, "mine.iso"])
 
 
 class WorkflowTests(unittest.TestCase):
@@ -323,13 +382,40 @@ class WorkflowTests(unittest.TestCase):
                 self.assertIn("::error::", result.stdout)
 
     def test_cached_iso_goes_with_its_hash(self) -> None:
-        # A wrong ISO in the cache would stop every build until somebody deletes it by hand.
         for edition, value in MINT_HASHES.items():
             with self.subTest(edition=edition), tempfile.NamedTemporaryFile() as output:
-                result = self.run_step("Hash of Mint's ISO", MINT_EDITION=edition, GITHUB_OUTPUT=output.name)
+                result = self.run_step("Name and hash of Mint's ISO", MINT_EDITION=edition, GITHUB_OUTPUT=output.name)
                 self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertEqual(Path(output.name).read_text(), f"sha256={value[:12]}\n")
-        self.assertRegex(self.text, r"\n +key: mint-iso-\S.*-\$\{\{ steps\.mint-hash\.outputs\.sha256 \}\}\n")
+                self.assertEqual(Path(output.name).read_text(), f"file=linuxmint-22.3-{edition}-64bit.iso\n"
+                                                                f"key=mint-iso-22.3-{edition}\nsha256={value[:12]}\n")
+        self.assertIn("\n          key: ${{ steps.mint.outputs.key }}-${{ steps.mint.outputs.sha256 }}\n", self.text)
+
+    def test_wrong_iso_from_the_cache_is_downloaded_instead(self) -> None:
+        # build.sh takes a file that lies there for a person's own, stops on a wrong one and keeps it.
+        config = (REPO / "scripts/config.sh").read_text(encoding="utf-8")
+        with tempfile.TemporaryDirectory(prefix="caramos-cached-iso-") as temporary:
+            folder = Path(temporary)
+            (folder / "scripts").mkdir()
+            (folder / "scripts/config.sh").write_text(config.replace(MINT_HASHES["cinnamon"], sha256(ISO)), encoding="utf-8")
+            for cached, kept in ((ISO, "yes"), (OTHER, "no"), (None, "no")):
+                with self.subTest(cached=cached and cached[:12]):
+                    (folder / NAME).unlink(missing_ok=True)
+                    (folder / "output").write_text("", encoding="utf-8")
+                    if cached is not None:
+                        (folder / NAME).write_bytes(cached)
+                    result = subprocess.run(["bash", "-e", "-c", self.step("Drop a wrong ISO from the cache")], cwd=folder,
+                                            capture_output=True, text=True, check=False,
+                                            env={"PATH": os.environ["PATH"], "GITHUB_OUTPUT": str(folder / "output")})
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual((folder / NAME).exists(), kept == "yes")
+                    self.assertEqual((folder / "output").read_text(), f"kept={kept}\n")
+                    self.assertEqual("::warning::" in result.stdout, cached == OTHER)
+        # Restored, looked at, built, and only a downloaded one saved.
+        names = re.findall(r"\n      - name: (.*)", self.text)
+        order = [names.index(name) for name in ("Restore Mint's ISO", "Drop a wrong ISO from the cache",
+                                                "Build CaramOS ISO", "Save Mint's ISO")]
+        self.assertEqual(order, sorted(order))
+        self.assertIn("\n      - name: Save Mint's ISO\n        if: steps.mint-iso-check.outputs.kept == 'no'\n", self.text)
 
     def build_step(self, ref: str, compression: str = "lz4", iso: str = "") -> subprocess.CompletedProcess[str]:
         """The build step, with a stand-in for sudo that says what it was told and makes the file ISO."""

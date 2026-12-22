@@ -7,12 +7,12 @@ MINT_VERSION="22.3"
 MINT_EDITION="${MINT_EDITION:-cinnamon}"
 MINT_ARCH="64bit"
 MINT_ISO_NAME="linuxmint-${MINT_VERSION}-${MINT_EDITION}-${MINT_ARCH}.iso"
-# SHA-256 của ISO gốc, lấy từ sha256sum.txt của Mint. Đổi MINT_VERSION thì đổi cả hai: resolve_iso (utils.sh) dừng khi
-# tệp ISO có SHA-256 khác, và khi phiên bản Mint không có dòng nào ở đây.
-case "$MINT_EDITION" in
-    cinnamon) MINT_ISO_SHA256="a081ab202cfda17f6924128dbd2de8b63518ac0531bcfe3f1a1b88097c459bd4" ;;
-    xfce)     MINT_ISO_SHA256="45a835b5dddaf40e84d776549e0b19b3fbd49673b6cc6434ebddbfcd217df776" ;;
-    *)        MINT_ISO_SHA256="" ;;
+# SHA-256 của ISO gốc, lấy từ sha256sum.txt của Mint. Đổi MINT_VERSION thì thay cả hai dòng: resolve_iso (utils.sh) dừng
+# khi tệp ISO có SHA-256 khác, và không tải gì khi phiên bản Mint chưa có dòng nào ở đây.
+case "${MINT_VERSION}-${MINT_EDITION}" in
+    22.3-cinnamon) MINT_ISO_SHA256="a081ab202cfda17f6924128dbd2de8b63518ac0531bcfe3f1a1b88097c459bd4" ;;
+    22.3-xfce)     MINT_ISO_SHA256="45a835b5dddaf40e84d776549e0b19b3fbd49673b6cc6434ebddbfcd217df776" ;;
+    *)             MINT_ISO_SHA256="" ;;
 esac
 if [ "$GITHUB_ACTIONS" = "true" ]; then
     MINT_MIRROR="https://mirrors.kernel.org/linuxmint/stable/${MINT_VERSION}/${MINT_ISO_NAME}"

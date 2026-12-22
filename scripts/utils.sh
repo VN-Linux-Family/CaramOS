@@ -136,8 +136,8 @@ install_deps() {
     if [ -n "$MISSING" ]; then
         preseed_noninteractive_packages
         info "Cài công cụ build..."
-        "${APT_GET[@]}" update -qq
-        "${APT_GET[@]}" install -y $DEPS
+        { "${APT_GET[@]}" update -qq && "${APT_GET[@]}" install -y $DEPS; } ||
+            error "Máy còn thiếu công cụ build mà apt không cài được. Kiểm tra mạng, rồi chạy lại hoặc tự cài: sudo apt install $DEPS"
         ok "Đã cài xong công cụ."
     fi
 }
@@ -181,6 +181,9 @@ wrong_iso() {
 # build sau tải tiếp từ đó; tệp mang tên $MINT_ISO_NAME luôn là ISO hoàn chỉnh hoặc tệp người dùng tự đặt vào.
 download_mint_iso() {
     local part="$MINT_ISO_NAME.part" wrong=0 try
+    if [ -z "$MINT_ISO_SHA256" ] && [ "${CARAMOS_ISO_ANY:-}" != 1 ]; then
+        error "Chưa tải ISO: scripts/config.sh chưa có MINT_ISO_SHA256 cho Linux Mint ${MINT_VERSION} ${MINT_EDITION}, nên tải về cũng không kiểm tra được. Lấy giá trị này trong sha256sum.txt của Mint."
+    fi
     info "Tải Linux Mint ${MINT_VERSION} ${MINT_EDITION} (~3 GB)..."
     # Up to 5 tries, resuming (-c): one "Unable to establish SSL connection" from the mirror failed the 1.4.0
     # release build of the Xfce edition, whose ISO was not in GitHub's cache yet.

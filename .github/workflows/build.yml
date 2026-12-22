@@ -95,24 +95,44 @@ jobs:
           sudo apt-get install -y squashfs-tools xorriso rsync wget isolinux syslinux-utils build-essential debhelper \
             gettext strace python3 dpkg-dev fakeroot patch
 
-      - name: Hash of Mint's ISO
-        id: mint-hash
+      # From scripts/config.sh: a new MINT_VERSION or a new hash changes nothing here.
+      - name: Name and hash of Mint's ISO
+        id: mint
         run: |
           source scripts/config.sh
-          echo "sha256=${MINT_ISO_SHA256:0:12}" >> "${GITHUB_OUTPUT}"
+          {
+            echo "file=${MINT_ISO_NAME}"
+            echo "key=mint-iso-${MINT_VERSION}-${MINT_EDITION}"
+            echo "sha256=${MINT_ISO_SHA256:0:12}"
+          } >> "${GITHUB_OUTPUT}"
 
-      # build.sh stops on an ISO with another hash than the one in scripts/config.sh. The key ends in that hash: with a
-      # new hash the old file is not asked for again.
       - name: Restore Mint's ISO
         id: mint-iso
         uses: actions/cache/restore@v5
         with:
-          path: linuxmint-22.3-${{ matrix.edition }}-64bit.iso
-          key: mint-iso-22.3-${{ matrix.edition }}-${{ steps.mint-hash.outputs.sha256 }}
-          # The two copies that main saved before the key had a hash; both are the right file. They take 6 GB of the 10 GB
-          # that GitHub keeps for the repository: a second pair would push them out, and the bases of
-          # desktop-piuparts.yml with them. This line can go once those copies are gone.
-          restore-keys: mint-iso-22.3-${{ matrix.edition }}
+          path: ${{ steps.mint.outputs.file }}
+          key: ${{ steps.mint.outputs.key }}-${{ steps.mint.outputs.sha256 }}
+          # The two copies that main saved before the key had a hash. They take 6 GB of the 10 GB that GitHub keeps for
+          # the repository: a second pair would push them out, and the bases of desktop-piuparts.yml with them. A prefix
+          # also finds a copy with another hash; the next step drops that one. This line can go once main's two are gone.
+          restore-keys: ${{ steps.mint.outputs.key }}
+
+      # build.sh would take the wrong file for somebody's own, stop, and keep it: every build would fail until the cache is
+      # deleted by hand. Without the file it downloads the right one, which is saved below.
+      - name: Drop a wrong ISO from the cache
+        id: mint-iso-check
+        run: |
+          source scripts/config.sh
+          kept=no
+          if [ -f "${MINT_ISO_NAME}" ]; then
+            if sha256sum --check --status <<<"${MINT_ISO_SHA256}  ${MINT_ISO_NAME}"; then
+              kept=yes
+            else
+              echo "::warning::the cached ${MINT_ISO_NAME} is not the one of scripts/config.sh: it is downloaded again"
+              rm -f "${MINT_ISO_NAME}"
+            fi
+          fi
+          echo "kept=${kept}" >> "${GITHUB_OUTPUT}"
 
       - name: Verify release tag matches source version
         if: startsWith(github.ref, 'refs/tags/v')
@@ -157,12 +177,12 @@ jobs:
             sudo -E ./build.sh
           fi
 
-      # After the build, which checked the file's hash. A restored copy, also one with the old key, is not saved again.
+      # Only one that build.sh downloaded, and checked. A copy with the old key is not saved a second time.
       - name: Save Mint's ISO
-        if: steps.mint-iso.outputs.cache-matched-key == ''
+        if: steps.mint-iso-check.outputs.kept == 'no'
         uses: actions/cache/save@v5
         with:
-          path: linuxmint-22.3-${{ matrix.edition }}-64bit.iso
+          path: ${{ steps.mint.outputs.file }}
           key: ${{ steps.mint-iso.outputs.cache-primary-key }}
 
       - name: Generate checksums

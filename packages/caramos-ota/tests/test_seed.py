@@ -330,8 +330,8 @@ class SeedTests(SeedTestCase):
         self.assertEqual([], [item.migration_id for item in plan.migrations if not item.legacy])
 
     def test_new_migration_after_seed_is_pending(self) -> None:
-        # Today's behaviour, until the runner honours "superseded by package" (design 4.5): a migration added after the
-        # seed (a merge from main) still runs on a seeded system.
+        # The plan has a migration added after the seed, whatever it says about packages: the runner decides whether it
+        # runs on a seeded system or is only recorded (test_superseded.py).
         self.seed()
         ledger = load_ledger(self.ledger_path)
         assert ledger is not None

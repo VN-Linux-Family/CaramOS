@@ -76,6 +76,13 @@ class RootCase(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         root = FakeRoot(Path(tmp.name), traced=traced)
         self.addCleanup(root.close)
+        # The preinst refuses a machine that is no Linux Mint of the package's editions (caramos_edition_guard). An
+        # installed mint-info-cinnamon without files tells the edition and leaves nothing in root.leftovers().
+        with (root.admindir / "status").open("a", encoding="utf-8") as status:
+            status.write(
+                "Package: mint-info-cinnamon\nStatus: install ok installed\nMaintainer: test <test@example.org>\n"
+                "Architecture: all\nVersion: 1\nDescription: fake\n\n"
+            )
         return root
 
     def assert_succeeded(self, result: subprocess.CompletedProcess[str]) -> None:

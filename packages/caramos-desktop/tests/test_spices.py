@@ -729,6 +729,7 @@ class DebTest(unittest.TestCase):
         root = FakeRoot(self.folder / "root")
         self.addCleanup(root.close)
         root.extract(ota_deb())
+        root.mint()  # caramos_edition_guard refuses a machine without the edition
         for folder in FOLDERS.values():
             for name in files(BUILT / folder):
                 old = root.base / folder / name

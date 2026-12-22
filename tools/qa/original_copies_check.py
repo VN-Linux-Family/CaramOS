@@ -22,16 +22,19 @@ Packages.gz against Release), then each .deb against the SHA256 in Packages. Ubu
 settings of its own in an empty temporary folder, so neither the lists nor the settings of the machine it runs on count
 (ubuntu_debs()). The packages are never unpacked or run: their files are read from the archive in memory.
 
-Exit 0: every file has a copy, or is as expected. Exit 1: one line per file that is not, "<package> <version> <path>:
-md5 <md5>, no reference copy" or another reason, then where --add would write the copies. Exit 2, with one "error: ..."
-line: a package could not be fetched or read (a failed download, a bad signature, a wrong checksum, an index that is too
-old). Any other error is a bug, and it exits 2 as well, with its traceback. Exit 2 turns the daily run red and opens no
-issue.
+The report starts with one "Index: ..." line per index read, with its date. Exit 0: every file has a copy, or is as
+expected. Exit 1: one line per file that is not, "<package> <version> <path>: md5 <md5>, no reference copy" or another
+reason, then where --add would write the copies. Exit 2, with one "error: ..." line: a package could not be fetched or
+read (a failed download, a bad signature, a wrong checksum, an index of Mint, or of Ubuntu's -updates or -security, that
+is too old). Any other error is a bug, and it exits 2 as well, with its traceback. Exit 2 turns the daily run red and
+opens no issue.
 """
 
 from __future__ import annotations
 
 import argparse
+import datetime
+import email.utils
 import hashlib
 import io
 import itertools
@@ -69,9 +72,14 @@ PACKAGE_DIR = HERE.parents[1] / "packages/caramos-desktop"
 ORIGINALS = "usr/share/caramos/originals"  # below payload/<CaramOS package>/
 USER_AGENT = "original-copies-check/1"
 UBUNTU_KEYRING = Path("/usr/share/keyrings/ubuntu-archive-keyring.gpg")  # of the package ubuntu-keyring
-# Ubuntu signs new indexes of -updates and -security almost every day, but writes no expiry date into them. Older ones
-# are refused, or a mirror that stands still would say "nothing changed" for ever.
+# Neither archive writes an expiry date into its indexes. Older ones than these are refused, or a mirror that stands
+# still would say "nothing changed" for ever. Ubuntu signs -updates and -security again almost every day.
 UPDATES_MAX_AGE_DAYS = 30
+# Mint signs the indexes of all its supported releases again in one run, whenever it adds a package to one of them. From
+# 2019 to 22/12/2026 the days on which its pool got a new .deb (8,395 files) are at most 61 days apart (11/02 to
+# 13/04/2026). For zena's own packages alone the longest gap is 128 days, counted too long: files that Mint has replaced
+# since are not in the index any more.
+MINT_MAX_AGE_DAYS = 180
 
 
 class Copy(NamedTuple):
@@ -164,14 +172,28 @@ def _run(command: list[str], **options) -> bytes:
 Item = TypeVar("Item")
 
 
+def _newer(left: str, right: str) -> bool:
+    result = subprocess.run(["dpkg", "--compare-versions", left, "gt", right], capture_output=True, check=False)
+    if result.returncode not in (0, 1):
+        raise CheckError(f"dpkg cannot compare the versions {left} and {right}")
+    return result.returncode == 0
+
+
 def _newest(items: Iterable[tuple[str, Item]]) -> tuple[str, Item] | None:
     """The (version, item) with the highest version, as dpkg orders them."""
 
     best = None
     for item in items:
-        if best is None or subprocess.run(["dpkg", "--compare-versions", item[0], "gt", best[0]]).returncode == 0:
+        if best is None or _newer(item[0], best[0]):
             best = item
     return best
+
+
+def _print_index(archive: str, suite: str, date: str, more: str = "") -> None:
+    """One line of the report on the index of suite. The workflow leaves these lines out when it asks whether a report
+    is new, by their first word, because the dates change almost every day."""
+
+    print(f"Index: {archive} {suite}, {date}{more}", flush=True)
 
 
 def mint_debs(
@@ -180,13 +202,21 @@ def mint_debs(
     name: str,
     fetch: Callable[[str], bytes],
     verify: Callable[[bytes, bytes, Path], str],
-) -> tuple[str, list[str]]:
-    """Write the newest .deb of each of PACKAGES that Mint's signed dist name carries to folder. Returns the signer
-    and the packages Mint does not carry.
+) -> list[str]:
+    """Write the newest .deb of each of PACKAGES that Mint's signed dist name carries to folder. Returns the packages
+    Mint does not carry. Prints the date of the index, and refuses one that is older than MINT_MAX_AGE_DAYS.
 
     A package of UBUNTU is taken from Mint when Mint has one: Mint only builds an Ubuntu package again to replace it."""
 
     signed = mint_archive.dist(mirror, name, fetch, verify=verify)
+    date = signed.fields.get("Date", "")
+    try:
+        age = datetime.datetime.now(datetime.timezone.utc) - email.utils.parsedate_to_datetime(date)
+    except (TypeError, ValueError) as exc:  # no date, or one without a time zone
+        raise CheckError(f"Mint's {name} index has no date that can be read: {date!r}") from exc
+    _print_index("Mint", name, date, f", signed by {signed.signer}")
+    if age > datetime.timedelta(days=MINT_MAX_AGE_DAYS):
+        raise CheckError(f"Mint's {name} index is of {date}, more than {MINT_MAX_AGE_DAYS} days ago")
     stanzas = [stanza for text in signed.packages.values() for stanza in mint_archive.stanzas(text)]
     missing = []
     for package in PACKAGES:
@@ -203,7 +233,7 @@ def mint_debs(
     lost = [package for package in missing if package not in UBUNTU]
     if lost:
         raise CheckError(f"{', '.join(lost)} is in none of Mint's Packages files")
-    return signed.signer, missing
+    return missing
 
 
 def ubuntu_debs(folder: Path, packages: list[str], mirror: str, series: str, keyring: Path) -> None:
@@ -213,7 +243,7 @@ def ubuntu_debs(folder: Path, packages: list[str], mirror: str, series: str, key
     It works in an empty folder of its own (APT_CONFIG), where it first fetches the lists. So it needs no root, and the
     machine's own lists (none, or old ones), sources, pins and installed packages change nothing. An archive that is
     unsigned, signed by another key, damaged or out of reach is an error, not a warning, and so is an index of -updates
-    or -security older than UPDATES_MAX_AGE_DAYS."""
+    or -security older than UPDATES_MAX_AGE_DAYS. The dates of the indexes are printed."""
 
     with tempfile.TemporaryDirectory(prefix="original-copies-apt-") as temp:
         root = Path(temp)
@@ -243,6 +273,10 @@ def ubuntu_debs(folder: Path, packages: list[str], mirror: str, series: str, key
         )
         env = dict(os.environ, APT_CONFIG=str(root / "apt.conf"), LC_ALL="C")
         _run(["apt-get", "update"], cwd=folder, env=env)
+        indexes = [path.read_text(encoding="utf-8") for path in (root / "var/lib/apt/lists").glob("*_InRelease")]
+        fields = [dict(re.findall(r"^(Suite|Date): (.*)$", index, re.MULTILINE)) for index in indexes]
+        for index in sorted(fields, key=lambda index: index["Suite"]):
+            _print_index("Ubuntu", index["Suite"], index["Date"])
         _run(["apt-get", "download", *packages], cwd=folder, env=env)
 
 
@@ -331,13 +365,11 @@ def main(
     args = parser.parse_args(argv)
     fetch = fetch or (lambda url: mint_archive.fetch(url, USER_AGENT))
 
-    signed = ""
     with tempfile.TemporaryDirectory(prefix="original-copies-") as temp:
         folder = args.packages or Path(temp)
         try:
             if not args.packages:
-                signer, from_ubuntu = mint_debs(folder, args.mirror.rstrip("/"), args.dist, fetch, verify)
-                signed = f"Mint {args.dist} Release signed by {signer}\n"
+                from_ubuntu = mint_debs(folder, args.mirror.rstrip("/"), args.dist, fetch, verify)
                 if from_ubuntu:
                     ubuntu_debs(folder, from_ubuntu, args.ubuntu_mirror, args.series, ubuntu_keyring)
             debs = newest_debs(folder)
@@ -350,7 +382,6 @@ def main(
             print(f"error: {str(exc) or type(exc).__name__}", file=sys.stderr)
             return 2
 
-    print(signed, end="")
     if args.add:
         for place, content in missing.items():
             target = package_dir / place

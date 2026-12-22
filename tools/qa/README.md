@@ -333,11 +333,18 @@ its own, run `--dist <codename> --add` once and change the default of `--dist`.
 `.deb` is checked against the SHA256 in `Packages`. Ubuntu comes through `apt-get update` and `apt-get download`, run in
 an empty temporary folder with settings of their own, without root. apt checks `InRelease` against
 `/usr/share/keyrings/ubuntu-archive-keyring.gpg` (package `ubuntu-keyring`) and no other key, each `Packages` against
-`InRelease`, and each `.deb` against `Packages`. The machine's own lists, sources and pins are never read, so it does not
-matter whether it has none or old ones. Ubuntu writes no expiry date into its indexes: one of `noble-updates` or
-`noble-security` that is more than 30 days old is refused, because a mirror that stands still would say "nothing changed"
-for ever. An Ubuntu package that Mint builds itself one day is read from Mint, as machines would get it. The packages are
-never unpacked or run: Python's `tarfile` reads their files in memory.
+`InRelease`, and each `.deb` against `Packages`. The machine's own lists, sources and pins are never read, so it does
+not matter whether it has none or old ones. An Ubuntu package that Mint builds itself one day is read from Mint, as
+machines would get it. The packages are never unpacked or run: Python's `tarfile` reads their files in memory.
+
+**Old indexes.** Neither archive writes an expiry date into its indexes, and a mirror that stands still would say
+"nothing changed" for ever. So the report starts with the date of each index (`Index: Mint zena, <date>, ...`), and one
+that is too old is refused: `noble-updates` and `noble-security` after 30 days, because Ubuntu signs them again almost
+every day, and Mint's after 180. Mint signs the indexes of all its supported releases in one run whenever it adds a
+package to one of them (on 18/12/2026 also that of `faye`, which had got nothing new since June). The days on which its
+pool got a new `.deb` are at most 61 apart from 2019 to 22/12/2026 (11/02 to 13/04/2026), and 128 at most when only
+zena's own packages count. `noble` itself is from April 2024 and never changes. The workflow leaves the `Index:` lines
+out when it asks whether a report is new.
 
 Exit 0 when every file has a copy and the others are as expected. Exit 1 with one line per file that is not,
 `<package> <version> <path>: md5 <md5>, no reference copy` or another reason, then the places where `--add` would write.
@@ -346,9 +353,9 @@ signature, a checksum that differs, an index that is too old, a package that is 
 issue. `--packages DIR` reads the `.deb` files of a folder instead of the archives.
 
 The table of files is `COPIES`. A CaramOS package that puts back one more file (`debian/*.d/*.originals`, `*.replace`)
-needs a copy, which `tests/test_original_copies_check.py` checks, and a row there when its owner may still change it.
-The copies are other people's files: `packages/caramos-desktop/debian/copyright.d/20-originals` names their holders and
-licences.
+needs a copy and a row there; `tests/test_original_copies_check.py` checks both and holds the few files without a row,
+each with its reason. The copies are other people's files: `packages/caramos-desktop/debian/copyright.d/20-originals`
+names their holders and licences.
 
 # file-owners: who owns each path in an ISO
 

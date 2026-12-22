@@ -68,9 +68,18 @@ RECORDED = {
         "9e7db953169fa802b55d69a830eb28eccb0ffbc5d40ed257408ac08554fbe932",
     ),
 }
-# Diverted by a CaramOS package, but never edited: nothing has to be put back (plan 2c, Task 13).
-NEVER_EDITED = ("/usr/bin/mint-remove-application",)
+# Files of .originals and .replace lines without a row in COPIES, each with its reason. Every other one needs a row.
+NEVER_EDITED = {
+    "/usr/bin/mint-remove-application": "CaramOS only diverts it and never edited it, so it needs no copy either",
+}
+NOT_COMPARED = {
+    "/usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/settings-schema.json": (
+        "only a machine whose Cinnamon was never updated since the ISO has CaramOS's old file, so the copy of 22.3 is "
+        "the only one ever needed (plan-phase-2d.md, Task 3)"
+    ),
+}
 MIRROR = "http://mirror.invalid"
+NOW = datetime.datetime.now(datetime.timezone.utc)
 CONTROL = "Architecture: all\nMaintainer: x <x@example.org>\nDescription: x\n"  # of every fake package
 
 
@@ -349,9 +358,9 @@ class CommittedCopiesTest(unittest.TestCase):
         self.assertLessEqual(set(RECORDED), checked)
 
     def test_every_put_back_has_a_copy(self) -> None:
-        self.assertEqual(without_copy(PACKAGE_DIR), [])
+        self.assertEqual(not_covered(PACKAGE_DIR), [])
 
-    def test_a_put_back_without_a_copy_is_seen(self) -> None:
+    def test_a_put_back_without_a_copy_or_a_row_is_seen(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             package_dir = Path(temp)
             area = package_dir / "debian/caramos-branding.d"
@@ -361,16 +370,30 @@ class CommittedCopiesTest(unittest.TestCase):
                 "/etc/linuxmint/info mint-info-cinnamon|mint-info-xfce /etc/caramos/identity/info\n"
                 "/usr/bin/mint-remove-application mint-common /usr/libexec/caramos/x local:.distrib\n"
             )
-            (area / "20-boot.originals").write_text("/etc/default/grub.d/50_linuxmint.cfg ubuntu-system-adjustments\n")
-            originals = package_dir / "payload/caramos-branding" / ORIGINALS
-            for path in ("22.3/etc/issue", "22.3-xfce/etc/linuxmint/info"):
-                (originals / path).parent.mkdir(parents=True, exist_ok=True)
-                (originals / path).write_text("x")
+            (area / "20-boot.originals").write_text(
+                "/etc/default/grub.d/50_linuxmint.cfg ubuntu-system-adjustments\n/etc/motd base-files\n"
+            )
+            cinnamon = package_dir / "debian/caramos-settings-cinnamon.d"
+            cinnamon.mkdir()
+            window_list = next(iter(NOT_COMPARED))
+            # A row of COPIES belongs to one CaramOS package: this one has none for /etc/issue.
+            (cinnamon / "20-code.originals").write_text(f"{window_list} cinnamon-common\n/etc/issue base-files\n")
+            for place in (
+                f"caramos-branding/{ORIGINALS}/22.3/etc/issue",
+                f"caramos-branding/{ORIGINALS}/22.3-xfce/etc/linuxmint/info",
+                f"caramos-branding/{ORIGINALS}/22.3/etc/motd",
+                f"caramos-settings-cinnamon/{ORIGINALS}/22.3{window_list}",
+                f"caramos-settings-cinnamon/{ORIGINALS}/22.3/etc/issue",
+            ):
+                (package_dir / "payload" / place).parent.mkdir(parents=True, exist_ok=True)
+                (package_dir / "payload" / place).write_text("x")
             self.assertEqual(
-                without_copy(package_dir),
+                not_covered(package_dir),
                 [
                     "10-identity.replace: /etc/linuxmint/info has 1 of 2 copies",
                     "20-boot.originals: /etc/default/grub.d/50_linuxmint.cfg has 0 of 1 copies",
+                    "20-boot.originals: /etc/motd of base-files has no row in COPIES",
+                    "20-code.originals: /etc/issue of base-files has no row in COPIES",
                 ],
             )
 
@@ -391,42 +414,68 @@ class CommittedCopiesTest(unittest.TestCase):
             self.assertTrue(named, f"{path}: no Files: stanza")
 
 
-def without_copy(package_dir: Path) -> list[str]:
+def not_covered(package_dir: Path) -> list[str]:
     """One line per file that a CaramOS package puts back (.originals and .replace of debian/<binary>.d/) and that has
-    fewer reference copies in that package than it has owners."""
+    fewer reference copies in that package than it has owners, or an owner without a row in COPIES."""
+    rows = {(copy.package, copy.path, copy.binary) for copy in COPIES}
     found = []
     for area in sorted(package_dir.glob("debian/*.d/*")):
         if area.suffix not in (".originals", ".replace"):
             continue
-        payload = package_dir / "payload" / area.parent.name.removesuffix(".d")
+        binary = area.parent.name.removesuffix(".d")
         for line in area.read_text(encoding="utf-8").splitlines():
             if not line.strip() or line.startswith("#"):
                 continue
-            path, owners = line.split()[:2]
-            copies, wanted = len(list(payload.glob(f"{ORIGINALS}/*{path}"))), len(owners.split("|"))
-            if path not in NEVER_EDITED and copies < wanted:
-                found.append(f"{area.name}: {path} has {copies} of {wanted} copies")
+            path, owners = line.split()[0], line.split()[1].split("|")
+            if path in NEVER_EDITED:
+                continue
+            copies = len(list((package_dir / "payload" / binary).glob(f"{ORIGINALS}/*{path}")))
+            if copies < len(owners):
+                found.append(f"{area.name}: {path} has {copies} of {len(owners)} copies")
+            if path not in NOT_COMPARED:
+                missing = [owner for owner in owners if (owner, path, binary) not in rows]
+                found += [f"{area.name}: {path} of {owner} has no row in COPIES" for owner in missing]
     return found
 
 
 class SameAsThePackageTest(unittest.TestCase):
-    """What the check expects of GRUB's file and of Mint's logo list is what caramos-branding writes (Tasks 4, 6)."""
+    """What the check expects of GRUB's file and of Mint's logo list is what caramos-branding writes. Two later tasks of
+    plan-phase-2c.md bring that. Each test skips only until its task has brought any of its files; from then on a file
+    that is missing, or has another name, fails."""
 
-    def read(self, path: str) -> str:
-        file = PACKAGE_DIR / path
-        if not file.is_file():
-            self.skipTest(f"{path} is not there yet")
-        return file.read_text(encoding="utf-8")
+    def read(self, path: str, task: str, *brought: str) -> str:
+        """The text of path; brought: patterns of the files that say the task is done."""
+        if not any(any(PACKAGE_DIR.glob(pattern)) for pattern in brought):
+            self.skipTest(f"waits for {task} of plan-phase-2c.md, which brings {path}")
+        self.assertTrue((PACKAGE_DIR / path).is_file(), f"{task} is there, but {path} is not")
+        return (PACKAGE_DIR / path).read_text(encoding="utf-8")
 
     def test_grub_line(self) -> None:
-        lines = self.read("debian/caramos-branding.d/20-boot.line-back").splitlines()
+        lines = self.read(
+            "debian/caramos-branding.d/20-boot.line-back",
+            "Task 6 (Boot menu and boot screen)",
+            "debian/caramos-branding.d/*boot*",
+            "payload/caramos-branding/boot/*",
+            "payload/caramos-branding/etc/default/*",
+        ).splitlines()
         rows = [line.split("\t") for line in lines if line.strip() and not line.startswith("#")]
         self.assertEqual([row[2] for row in rows if row[0] == "/etc/default/grub"], [GRUB_LINE])
 
     def test_logo_destinations(self) -> None:
-        lines = self.read("payload/caramos-branding/usr/share/linuxmint/adjustments/20-caramos.overwrite").splitlines()
+        lines = self.read(
+            "payload/caramos-branding/usr/share/linuxmint/adjustments/20-caramos.overwrite",
+            "Task 4 (Logos and wallpapers)",
+            "debian/caramos-branding.d/*pictures*",
+            "payload/caramos-branding/usr/share/linuxmint/*",
+            "payload/caramos-branding/usr/share/backgrounds/*",
+        ).splitlines()
         ours = [line.split()[1] for line in lines if len(line.split()) == 2]
         self.assertEqual(tuple(ours[: len(LOGO_DESTINATIONS)]), LOGO_DESTINATIONS)
+
+
+def _date(days_old: float) -> str:
+    """The Date field of a Release signed days_old days ago."""
+    return email.utils.format_datetime(NOW - datetime.timedelta(days=days_old), usegmt=True)
 
 
 def _hashes(files: dict[str, bytes]) -> str:
@@ -481,7 +530,6 @@ class ArchivesTest(TempCase):
         shutil.rmtree(self.archive, ignore_errors=True)
         (self.archive / "pool").mkdir(parents=True)
         release = [deb for deb in self.debs.glob("*_1_*.deb") if deb.name.split("_")[0] in UBUNTU]
-        now = datetime.datetime.now(datetime.timezone.utc)
         for suite, debs in (("noble", release), ("noble-updates", updates or []), ("noble-security", [])):
             index = ""
             for deb in debs:
@@ -489,11 +537,11 @@ class ArchivesTest(TempCase):
                 phased = "Phased-Update-Percentage: 0\n" if suite == "noble-updates" else ""
                 index += _stanza(deb, deb.read_bytes()) + phased + "\n"
             # noble's own Release is from the day of the release, 2024, as in the real archive.
-            date = now - datetime.timedelta(days=900 if suite == "noble" else days_old)
+            date = _date(900 if suite == "noble" else days_old)
             files = {"main/binary-amd64/Packages": index.encode(), "universe/binary-amd64/Packages": b""}
             text = (
                 f"Origin: Ubuntu\nLabel: Ubuntu\nSuite: {suite}\nCodename: noble\n"
-                f"Date: {email.utils.format_datetime(date.replace(microsecond=0), usegmt=True)}\n"
+                f"Date: {date}\n"
                 f"Architectures: amd64\nComponents: main universe\n{_hashes(files)}"
             )
             folder = self.archive / "dists" / suite
@@ -503,16 +551,18 @@ class ArchivesTest(TempCase):
             signed = _gpg(self.keys / signer, "--clearsign", "--output", "-", data=text.encode())
             (folder / "InRelease").write_bytes(signed)
 
-    def serve_mint(self, *more: Path) -> None:
-        """Mint's mirror with the packages that are not Ubuntu's, and more."""
+    def serve_mint(self, *more: Path, date: str | None = None, stanza: str = "") -> None:
+        """Mint's mirror with the packages that are not Ubuntu's, and more; date: Release's Date field, else now's;
+        stanza: one more in the index."""
         debs = [deb for deb in self.debs.glob("*_1_*.deb") if deb.name.split("_")[0] not in UBUNTU]
-        index = "\n".join(_stanza(deb, deb.read_bytes()) for deb in [*debs, *more])
+        index = "\n".join([*(_stanza(deb, deb.read_bytes()) for deb in [*debs, *more]), stanza])
         packages = {f"{name}/binary-amd64/Packages.gz": gzip.compress(b"") for name in mint_archive.COMPONENTS}
         packages["main/binary-amd64/Packages.gz"] = gzip.compress(index.encode())
         dist = f"{MIRROR}/dists/zena"
         self.mint_files = {f"{MIRROR}/pool/{deb.name}": deb.read_bytes() for deb in [*debs, *more]}
         self.mint_files |= {f"{dist}/{path}": data for path, data in packages.items()}
-        self.mint_files |= {f"{dist}/Release": _hashes(packages).encode(), f"{dist}/Release.gpg": b"signature"}
+        release = f"Origin: linuxmint\nSuite: zena\nDate: {_date(0) if date is None else date}\n{_hashes(packages)}"
+        self.mint_files |= {f"{dist}/Release": release.encode(), f"{dist}/Release.gpg": b"signature"}
 
     def run_whole(
         self, verify=lambda release, signature, keyring: "FINGERPRINT", ubuntu_mirror: str = ""
@@ -529,9 +579,37 @@ class ArchivesTest(TempCase):
         self.assertRegex(output, rf"(?m)^error: .*{expected}")
 
     def test_both_archives_are_read(self) -> None:
+        self.serve_mint(date=_date(40))
+        self.sign_ubuntu(days_old=2)
         status, output = self.run_whole()
         self.assertEqual(status, 0, output)
-        self.assertIn("Mint zena Release signed by FINGERPRINT", output)
+        # The date of each index, for whoever reads the report.
+        self.assertEqual(
+            output.splitlines()[:-1],
+            [
+                f"Index: Mint zena, {_date(40)}, signed by FINGERPRINT",
+                f"Index: Ubuntu noble, {_date(900)}",
+                f"Index: Ubuntu noble-security, {_date(2)}",
+                f"Index: Ubuntu noble-updates, {_date(2)}",
+            ],
+        )
+
+    def test_a_new_index_date_is_no_new_report(self) -> None:
+        # The indexes change almost every day. The workflow's marker leaves their lines out, or an open issue would get
+        # the same report again each time.
+        self.build({"mint-artwork": {"/etc/lightdm/lightdm-gtk-greeter.conf.d/99_linuxmint.conf": b"new\n"}})
+        reports = []
+        for days_old in (3, 1):
+            self.serve_mint(self.debs / "mint-artwork_2_all.deb", date=_date(days_old))
+            self.sign_ubuntu(days_old=days_old)
+            status, output = self.run_whole()
+            self.assertEqual(status, 1, output)
+            reports.append(output.splitlines())
+        self.assertNotEqual(*reports)
+        without = [[line for line in report if not line.startswith("Index: ")] for report in reports]
+        self.assertEqual(*without)
+        workflow = original_copies_check.HERE.parents[1] / ".github/workflows/original-copies.yml"
+        self.assertIn("$(grep -v '^Index: ' report.txt | sha256sum", workflow.read_text(encoding="utf-8"))
 
     def test_newest_version_of_the_updates_is_read(self) -> None:
         deb = make_deb(self.temp, "bash", {"/etc/skel/.bashrc": b"mint\n", "/etc/skel/.profile": b""}, version="1.10")
@@ -593,6 +671,22 @@ class ArchivesTest(TempCase):
             raise mint_archive.ReleaseError("Release: bad signature (signer 0123456789ABCDEF: BADSIG)")
 
         self.assert_red("Release: bad signature", verify=refuse)
+
+    def test_mint_index_that_stopped_moving_is_red(self) -> None:
+        self.serve_mint(date=_date(original_copies_check.MINT_MAX_AGE_DAYS + 1))
+        self.assert_red("Mint's zena index is of .*, more than 180 days ago")
+        self.serve_mint(date=_date(original_copies_check.MINT_MAX_AGE_DAYS - 1))
+        self.assertEqual(self.run_whole()[0], 0)
+
+    def test_mint_index_without_a_date_is_red(self) -> None:
+        for date in ("", "soon"):
+            with self.subTest(date):
+                self.serve_mint(date=date)
+                self.assert_red("Mint's zena index has no date")
+
+    def test_version_that_dpkg_cannot_compare_is_red(self) -> None:
+        self.serve_mint(stanza="Package: base-files\nVersion: x:2\nFilename: pool/x.deb\nSHA256: 00\n")
+        self.assert_red("dpkg cannot compare the versions x:2 and 1")
 
     def test_mint_package_that_is_not_the_listed_one_is_red(self) -> None:
         self.mint_files[f"{MIRROR}/pool/base-files_1_all.deb"] += b"x"

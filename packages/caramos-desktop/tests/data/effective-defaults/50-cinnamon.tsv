@@ -1,0 +1,37 @@
+X-Cinnamon	org.cinnamon	enabled-applets	['panel1:left:0:Cinnamenu@json:0', 'panel1:center:0:grouped-window-list@cinnamon.org:1', 'panel1:right:0:systray@cinnamon.org:2', 'panel1:right:1:caramos-printers@caramos:10', 'panel1:right:2:notifications@cinnamon.org:5', 'panel1:right:3:calendar@cinnamon.org:7', 'panel1:right:4:caramos-control-center@caramos:0', 'panel1:right:5:caramos-help@caramos:8', 'panel1:right:6:cornerbar@cinnamon.org:9']
+X-Cinnamon	org.cinnamon	favorite-apps	@as []
+X-Cinnamon	org.cinnamon	next-applet-id	11
+X-Cinnamon	org.cinnamon	panel-scale-text-icons	false
+X-Cinnamon	org.cinnamon	panel-zone-icon-sizes	'[{"panelId": 1, "left": 32, "center": 32, "right": 18}]'
+X-Cinnamon	org.cinnamon	panel-zone-symbolic-icon-sizes	'[{"panelId": 1, "left": 20, "center": 20, "right": 16}]'
+X-Cinnamon	org.cinnamon	panels-height	['1:48']
+X-Cinnamon	org.cinnamon.desktop.interface	clock-show-date	true
+X-Cinnamon	org.cinnamon.desktop.keybindings	custom-list	['custom0', 'custom1', 'custom2']
+X-Cinnamon	org.cinnamon.desktop.keybindings	looking-glass-keybinding	@as []
+X-Cinnamon	org.cinnamon.desktop.keybindings.media-keys	area-screenshot	@as []
+X-Cinnamon	org.cinnamon.desktop.keybindings.media-keys	area-screenshot-clip	@as []
+X-Cinnamon	org.cinnamon.desktop.keybindings.media-keys	screensaver	['<Control><Alt>l', '<Super>l', 'XF86ScreenSaver']
+X-Cinnamon	org.cinnamon.desktop.keybindings.media-keys	screenshot	@as []
+X-Cinnamon	org.cinnamon.desktop.keybindings.media-keys	screenshot-clip	@as []
+X-Cinnamon	org.cinnamon.desktop.keybindings.media-keys	window-screenshot	@as []
+X-Cinnamon	org.cinnamon.desktop.keybindings.media-keys	window-screenshot-clip	@as []
+X-Cinnamon	org.cinnamon.desktop.screensaver	lock-delay	uint32 600
+X-Cinnamon	org.cinnamon.desktop.wm.preferences	titlebar-font	'Be Vietnam Pro Bold 10'
+X-Cinnamon	org.cinnamon.settings-daemon.plugins.power	lid-close-ac-action	'nothing'
+X-Cinnamon	org.cinnamon.settings-daemon.plugins.power	sleep-inactive-battery-timeout	900
+X-Cinnamon	org.nemo.desktop	trash-icon-visible	true
+X-Cinnamon	org.nemo.desktop	volumes-visible	false
+XFCE	org.cinnamon.desktop.interface	clock-show-date	true
+XFCE	org.cinnamon.desktop.keybindings	custom-list	['custom0', 'custom1', 'custom2']
+XFCE	org.cinnamon.desktop.keybindings	looking-glass-keybinding	@as []
+XFCE	org.cinnamon.desktop.keybindings.media-keys	area-screenshot	@as []
+XFCE	org.cinnamon.desktop.keybindings.media-keys	area-screenshot-clip	@as []
+XFCE	org.cinnamon.desktop.keybindings.media-keys	screensaver	['<Control><Alt>l', '<Super>l', 'XF86ScreenSaver']
+XFCE	org.cinnamon.desktop.keybindings.media-keys	screenshot	@as []
+XFCE	org.cinnamon.desktop.keybindings.media-keys	screenshot-clip	@as []
+XFCE	org.cinnamon.desktop.keybindings.media-keys	window-screenshot	@as []
+XFCE	org.cinnamon.desktop.keybindings.media-keys	window-screenshot-clip	@as []
+XFCE	org.cinnamon.desktop.screensaver	lock-delay	uint32 600
+XFCE	org.cinnamon.desktop.wm.preferences	titlebar-font	'Be Vietnam Pro Bold 10'
+XFCE	org.nemo.desktop	trash-icon-visible	true
+XFCE	org.nemo.desktop	volumes-visible	false

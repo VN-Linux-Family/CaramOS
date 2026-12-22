@@ -681,6 +681,8 @@ class _Package:
         prerm = [*self._debhelper_part("prerm"), *self._fragments("prerm"), *_on("remove", undivert)]
         postrm = [
             *self._debhelper_part("postrm"),
+            # Before the fragments: one takes it back when nothing is left to compile.
+            *_on("remove|purge", flag),
             *self._fragments("postrm"),
             *_on(
                 "remove|purge|abort-install|abort-upgrade", (f"caramos_adopt_postrm {_words(path)}" for path in adopted)
@@ -696,7 +698,6 @@ class _Package:
                     *undivert,
                 ],
             ),
-            *_on("remove|purge", flag),
         ]
         bodies = {"preinst": preinst, "postinst": postinst, "prerm": prerm, "postrm": postrm}
         return {script: self._script(body) for script, body in bodies.items()}

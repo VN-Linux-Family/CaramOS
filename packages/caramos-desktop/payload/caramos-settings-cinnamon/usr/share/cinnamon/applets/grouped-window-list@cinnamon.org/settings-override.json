@@ -1,0 +1,6 @@
+{
+    "pinned-apps": {
+        "default": ["firefox.desktop", "nemo.desktop", "caramos-app-center.desktop", "cinnamon-settings.desktop"],
+        "override-props": true
+    }
+}

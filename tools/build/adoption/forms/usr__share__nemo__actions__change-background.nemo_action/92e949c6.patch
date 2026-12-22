@@ -1,0 +1,11 @@
+--- a/usr/share/nemo/actions/change-background.nemo_action
++++ b/usr/share/nemo/actions/change-background.nemo_action
+@@ -84,7 +84,7 @@
+ Name[uk]=Змінити т_ло Робочого стола
+ Name[ur]=ڈیسک ٹاپ کا _پس منظر بدلیں
+ Name[uz]=_Ish stoli fonini o‘zgartirish
+-Name[vi]=Thay đổi hình nền_màn hình chính
++Name[vi]=Thay đổi hình nền _màn hình chính
+ Name[zh_CN]=更改桌面背景(_B)
+ Name[zh_HK]=變更桌面背景(_B)
+ Name[zh_TW]=變更桌面背景(_B)

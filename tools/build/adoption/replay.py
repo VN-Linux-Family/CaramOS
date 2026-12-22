@@ -9,8 +9,9 @@
 <seed>-<chain>.json and the log beside it.
 
 Exit status: 0; 1 when a release changed a file that no list names, or said something that explained-lines.tsv does not
-explain (each is printed with the migration that did it); 2 when something did not work. Needs Docker. The containers
-have no network, and see the pack and the releases, read-only.
+explain (each is printed with the migration that did it); 2 when something did not work; 130 and 143 when it was stopped
+(nothing is left but the logs of the replays that had begun). Needs Docker. The containers have no network, and see the
+pack and the releases, read-only.
 """
 
 from __future__ import annotations
@@ -23,7 +24,7 @@ import subprocess
 import sys
 import tempfile
 import threading
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import ThreadPoolExecutor, as_completed, wait
 from pathlib import Path
 from typing import Any
 
@@ -33,7 +34,7 @@ for folder in (HERE.parent, HERE.parents[1] / "qa"):
         sys.path.insert(0, str(folder))  # python3 -I leaves the script's own directory out of sys.path
 
 import file_owners  # noqa: E402
-from adoption import iso_seed, releases, seed_pack  # noqa: E402
+from adoption import iso_seed, releases, replay_inside, seed_pack  # noqa: E402
 
 IMAGE = "caramos-adoption-replay"
 EXPLAINED = HERE / "explained-lines.tsv"
@@ -47,6 +48,11 @@ class ReplayError(RuntimeError):
     """A container did not finish."""
 
 
+class Stopped(ReplayError):
+    """A container that ended, or never began, because another one failed or somebody stopped the replay: not a failure
+    of its own."""
+
+
 class Containers:
     """The `docker run` commands at work. One that fails, or stop(), ends them all, and none starts afterwards."""
 
@@ -57,13 +63,15 @@ class Containers:
     def run(self, command: list[str], **options: Any) -> int:
         """The exit status of a container, once it has ended."""
         if self.stopped.is_set():
-            raise ReplayError("stopped before it began")
+            raise Stopped("stopped before it began")
         container = subprocess.Popen(command, stdin=subprocess.DEVNULL, **options)
         self.running.add(container)
         if self.stopped.is_set():  # since the question above
             container.terminate()
         status = container.wait()
         self.running.discard(container)
+        if status and self.stopped.is_set():
+            raise Stopped(f"exit {status}: stopped")
         if status:
             self.stop()
         return status
@@ -75,14 +83,19 @@ class Containers:
 
 
 def read_explained(file: Path) -> list[list[str]]:
-    """explained-lines.tsv: seeds, who, line and reason (the columns of replay_inside.Row) of each row."""
+    """explained-lines.tsv: seeds, who, line, reason and the line it needs (the columns of replay_inside.Row) of each
+    row. A row for `changed nothing` has to name the line it needs."""
     rows = []
     for number, line in enumerate(file.read_text(encoding="utf-8").splitlines(), 1):
         if not line.strip() or line.startswith("#"):
             continue
         columns = line.split("\t")
-        if len(columns) != 4 or not all(column.strip() for column in columns) or not columns[2].strip("* "):
-            raise ValueError(f"{file.name}, line {number}: not <seeds>TAB<who>TAB<line>TAB<reason>: {line}")
+        if len(columns) not in (4, 5) or not all(column.strip() for column in columns) \
+                or not all(column.strip("* ") for column in (columns[2], *columns[4:])):
+            raise ValueError(f"{file.name}, line {number}: not <seeds>TAB<who>TAB<line>TAB<reason>[TAB<needs>]: {line}")
+        if len(columns) == 4 and columns[2] == replay_inside.NOTHING:
+            raise ValueError(f"{file.name}, line {number}: a row for {replay_inside.NOTHING!r} names the line it needs,"
+                             f" in a fifth column: {line}")
         rows.append(columns)
     return rows
 
@@ -175,13 +188,19 @@ def replay(seeds: list[str], chain: str | None, out: Path, *, pack: Path, jobs: 
             (trees / f"{name}.json").write_text(json.dumps(each), encoding="utf-8")
         containers = Containers()
         with ThreadPoolExecutor(max_workers=jobs) as pool:
-            replays = [pool.submit(run_container, name, pack, trees, out, containers) for name in plans]
-            try:
+            replays = []
+            try:  # from the first one on: somebody may stop the replay while they are handed out
+                replays += [pool.submit(run_container, name, pack, trees, out, containers) for name in plans]
                 for each in as_completed(replays):
                     each.result()
-            except BaseException:  # one that failed, or somebody who has had enough: neither waits for the others
+            except BaseException as error:  # one that failed, or somebody who has had enough: no waiting for the others
                 pool.shutdown(wait=False, cancel_futures=True)
                 containers.stop()
+                if isinstance(error, Stopped):  # what it stopped may be done before the one that failed: name that one
+                    wait(replays)
+                    raise next((each.exception() for each in replays if not each.cancelled()
+                                and isinstance(each.exception(), ReplayError)
+                                and not isinstance(each.exception(), Stopped)), error) from None
                 raise
     found = []
     for name in plans:

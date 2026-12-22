@@ -1,0 +1,92 @@
+--- a/usr/share/linuxmint/mintwelcome/mintwelcome.ui
++++ b/usr/share/linuxmint/mintwelcome/mintwelcome.ui
+@@ -149,7 +149,7 @@
+                   <object class="GtkLabel">
+                     <property name="visible">True</property>
+                     <property name="can-focus">False</property>
+-                    <property name="label" translatable="yes">Linux Mint is a great project. It is open to anyone who wants to participate. There are many ways to help. Click the button below to see how you can get involved.</property>
++                    <property name="label" translatable="yes">CaramOS is a great project. It is open to anyone who wants to participate. There are many ways to help. Click the button below to see how you can get involved.</property>
+                     <property name="wrap">True</property>
+                     <property name="xalign">0</property>
+                   </object>
+@@ -291,7 +291,7 @@
+                                   <object class="GtkLabel">
+                                     <property name="visible">True</property>
+                                     <property name="can-focus">False</property>
+-                                    <property name="label" translatable="yes">The Linux Mint documentation consists of a collection of guides, available in PDF, ePUB and HTML and available in many languages. Click the button below to see which guides are available.</property>
++                                    <property name="label" translatable="yes">The CaramOS documentation consists of a collection of guides, available in PDF, ePUB and HTML and available in many languages. Click the button below to see which guides are available.</property>
+                                     <property name="wrap">True</property>
+                                     <property name="xalign">0</property>
+                                   </object>
+@@ -396,7 +396,7 @@
+                                   <object class="GtkLabel">
+                                     <property name="visible">True</property>
+                                     <property name="can-focus">False</property>
+-                                    <property name="label" translatable="yes">Click the button below to discover the new features introduced in this version of Linux Mint.</property>
++                                    <property name="label" translatable="yes">Click the button below to discover the new features introduced in this version of CaramOS.</property>
+                                     <property name="wrap">True</property>
+                                     <property name="xalign">0</property>
+                                   </object>
+@@ -501,7 +501,7 @@
+                                   <object class="GtkLabel">
+                                     <property name="visible">True</property>
+                                     <property name="can-focus">False</property>
+-                                    <property name="label" translatable="yes">Click the button below to read about known bugs, limitations and workarounds for this version of Linux Mint.</property>
++                                    <property name="label" translatable="yes">Click the button below to read about known bugs, limitations and workarounds for this version of CaramOS.</property>
+                                     <property name="wrap">True</property>
+                                     <property name="xalign">0</property>
+                                   </object>
+@@ -1272,7 +1272,7 @@
+                           <object class="GtkLabel">
+                             <property name="visible">True</property>
+                             <property name="can-focus">False</property>
+-                            <property name="label" translatable="yes">There are about 60,000 applications available. Linux Mint comes with the bare minimum to get you started. The Software Manager is there if you're looking for more.</property>
++                            <property name="label" translatable="yes">There are about 60,000 applications available. CaramOS comes with the bare minimum to get you started. The Software Manager is there if you're looking for more.</property>
+                             <property name="wrap">True</property>
+                             <property name="xalign">0</property>
+                           </object>
+@@ -1514,7 +1514,7 @@
+                           <object class="GtkLabel">
+                             <property name="visible">True</property>
+                             <property name="can-focus">False</property>
+-                            <property name="label" translatable="yes">The Linux Mint forums are the best place to find help. Join thousands of users, search topics and threads and find solutions to your problems.</property>
++                            <property name="label" translatable="yes">The CaramOS forums are the best place to find help. Join thousands of users, search topics and threads and find solutions to your problems.</property>
+                             <property name="wrap">True</property>
+                             <property name="xalign">0</property>
+                           </object>
+@@ -1667,7 +1667,7 @@
+                   <object class="GtkLabel">
+                     <property name="visible">True</property>
+                     <property name="can-focus">False</property>
+-                    <property name="label" translatable="yes">Linux Mint has a great community. Many users will welcome you with open arms and be delighted to help you. Make sure to be patient and respectful with them. Keep a happy and positive attitude and provide accurate information when someone helps you.</property>
++                    <property name="label" translatable="yes">CaramOS has a great community. Many users will welcome you with open arms and be delighted to help you. Make sure to be patient and respectful with them. Keep a happy and positive attitude and provide accurate information when someone helps you.</property>
+                     <property name="wrap">True</property>
+                     <property name="xalign">0</property>
+                   </object>
+@@ -1743,7 +1743,7 @@
+                               <object class="GtkLabel">
+                                 <property name="visible">True</property>
+                                 <property name="can-focus">False</property>
+-                                <property name="label" translatable="yes">Welcome to Linux Mint</property>
++                                <property name="label" translatable="yes">Welcome to CaramOS</property>
+                                 <property name="xalign">0</property>
+                                 <attributes>
+                                   <attribute name="weight" value="bold"/>
+@@ -1801,7 +1801,7 @@
+                       <object class="GtkLabel">
+                         <property name="visible">True</property>
+                         <property name="can-focus">False</property>
+-                        <property name="label" translatable="yes">This welcome screen will guide you through your first steps, show you how to find help and where to get more information about Linux Mint.</property>
++                        <property name="label" translatable="yes">This welcome screen will guide you through your first steps, show you how to find help and where to get more information about CaramOS.</property>
+                         <property name="wrap">True</property>
+                         <property name="xalign">0</property>
+                       </object>
+@@ -1815,7 +1815,7 @@
+                       <object class="GtkLabel">
+                         <property name="visible">True</property>
+                         <property name="can-focus">False</property>
+-                        <property name="label" translatable="yes">On behalf of the development team and everyone involved in the project, we'd like to thank you for choosing Linux Mint. We hope you'll enjoy using it as much as we enjoy working on it.</property>
++                        <property name="label" translatable="yes">On behalf of the development team and everyone involved in the project, we'd like to thank you for choosing CaramOS. We hope you'll enjoy using it as much as we enjoy working on it.</property>
+                         <property name="wrap">True</property>
+                         <property name="xalign">0</property>
+                       </object>

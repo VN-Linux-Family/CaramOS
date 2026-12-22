@@ -1,0 +1,38 @@
+--- a/usr/lib/linuxmint/mintSources/mintSources.py
++++ b/usr/lib/linuxmint/mintSources/mintSources.py
+@@ -374,7 +374,7 @@
+                             self.name = subparts[-2].capitalize()
+                         else:
+                             self.name = subparts[-3].capitalize()
+-                    self.name = self.name.replace("Linuxmint", "Linux Mint")
++                    self.name = self.name.replace("Linuxmint", "CaramOS")
+                     self.name = self.name.replace("01", "Intel")
+                     self.name = self.name.replace("Steampowered", "Steam")
+             except:
+@@ -441,7 +441,7 @@
+ 
+         if widget.get_active() and os.path.exists("/etc/linuxmint/info"):
+             if self.component.name == "romeo":
+-                if self.application.show_confirmation_dialog(_("Linux Mint uses Romeo to publish packages which are not tested. Once these packages are tested, they are then moved to the official repositories. Unless you are participating in beta-testing, you should not enable this repository. Are you sure you want to enable Romeo?"), yes_no=True):
++                if self.application.show_confirmation_dialog(_("CaramOS uses Romeo to publish packages which are not tested. Once these packages are tested, they are then moved to the official repositories. Unless you are participating in beta-testing, you should not enable this repository. Are you sure you want to enable Romeo?"), yes_no=True):
+                     self.component.selected = widget.get_active()
+                     self.application.apply_official_sources()
+                 else:
+@@ -822,7 +822,7 @@
+ 
+         self.os_codename = os_codename
+ 
+-        parser = argparse.ArgumentParser(description="Software sources for Linux Mint")
++        parser = argparse.ArgumentParser(description="Software sources for CaramOS")
+         parser.add_argument("-n", "--no-update", action="store_true", help="Disable cache refresh prompting")
+         args = parser.parse_known_args()
+ 
+@@ -1894,7 +1894,7 @@
+         print ("OS codename: '%s'." % os_codename)
+         if os.path.exists("/etc/linuxmint/info"):
+             print ("Version of base-files: '%s'." % subprocess.getoutput("dpkg-query -f '${Version}' -W base-files"))
+-            print ("Your OS codename isn't a valid Linux Mint codename.")
++            print ("Your OS codename isn't a valid CaramOS codename.")
+         else:
+             print ("This codename isn't currently supported.")
+         print ("Please check your OS release information with \"cat /etc/os-release\" (identified as VERSION_CODENAME).")

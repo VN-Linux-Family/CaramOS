@@ -8,7 +8,8 @@ License: GPL-3+
 
 Files: agent/vendor/*
 Copyright: the authors of each crate (see its Cargo.toml)
-License: MIT or Apache-2.0 (each crate's own license, see its Cargo.toml)
+License: MIT or Apache-2.0
+Comment: Each crate's own licence, see its Cargo.toml.
 
 License: GPL-3+
  This program is free software: you can redistribute it and/or modify it under

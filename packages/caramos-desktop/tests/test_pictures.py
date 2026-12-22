@@ -53,15 +53,23 @@ BACKGROUNDS = "usr/share/backgrounds"
 # (an account may still show one).
 OLD_PICTURES = ("wallpaper.jpg", "wallpaper2.png", "default.jpg", "caramos-wallpaper.png", "caramos-dark.png",
                 "caramos-light.png", "elegant-lotus-drawing-stockcake.jpg")
-# The six pictures nobody has confirmed the source of today: the five wallpapers and the USB boot menu's background.
+# The pictures nobody has confirmed the source of today: the five wallpapers, in caramos-branding and in caramos-ota's
+# migration 20260804223346, and the USB boot menu's background.
+OTA_WALLPAPERS = ("usr/lib/python3/dist-packages/caramos_ota_update/migrations/20260804223346_change_default_wallpaper/"
+                  "payload")
 UNCONFIRMED = {
-    *(f"packages/caramos-desktop/debian/copyright.d/40-pictures: payload/caramos-branding/{BACKGROUNDS}/caramos/{name}"
-      for name in WALLPAPERS),
+    *(f"packages/caramos-desktop/debian/copyright.d/40-pictures: {BACKGROUNDS}/caramos/{name}" for name in WALLPAPERS),
+    *(f"packages/caramos-ota/debian/copyright: {OTA_WALLPAPERS}/{name}" for name in WALLPAPERS),
     "assets/grub/copyright: background.png",
 }
-DEFAULT_COPYRIGHT = ("packages/caramos-desktop/debian/copyright", "packages/caramos-desktop/debian/copyright.d/40-pictures",
-                     "assets/grub/copyright")
 
+
+def default_copyright(top: Path = TOP) -> list[str]:
+    """What the tool reads without arguments: every package's copyright file and copyright.d stanzas, and the USB
+    boot menu's."""
+    names = [path for pattern in ("packages/*/debian/copyright", "packages/*/*/debian/copyright",
+                                  "packages/*/debian/copyright.d/[0-9][0-9]-*") for path in top.glob(pattern)]
+    return sorted(path.relative_to(top).as_posix() for path in names) + ["assets/grub/copyright"]
 
 def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
@@ -100,7 +108,46 @@ class PayloadTests(unittest.TestCase):
         self.assertEqual(sorted(found), sorted(expected))
         for path in sorted(expected):
             with self.subTest(path=path):
-                self.assertTrue((PAYLOAD / path).is_file() and not (PAYLOAD / path).is_symlink())
+                self.assertTrue((PAYLOAD / path).is_file())
+
+    def test_one_file_per_picture(self) -> None:
+        # Review M6: one regular file per drawing in each folder of sizes, the other names are relative links to it
+        # inside that folder (gtk-update-icon-cache, GTK and Xfce follow links). The places Mint's adjustments copy a
+        # file over stay regular files, since `cp` onto a link would write through it into our own picture, and so do
+        # the sources of our lines in 20-caramos.overwrite.
+        mint_destinations = [glob_regex(line[1]) for line in overwrite_lines(MINT_LOGOS)]
+        sources = {line[0].lstrip("/") for line in overwrite_lines(PAYLOAD / ADJUSTMENTS / OURS)}
+        seen: dict[tuple[str, str], str] = {}
+        regular: list[tuple[str, tuple[str, str]]] = []
+        links = 0
+        for folder in ("usr/share/icons", "usr/share/pixmaps"):
+            for path in sorted((PAYLOAD / folder).rglob("*")):
+                name = path.relative_to(PAYLOAD).as_posix()
+                if path.is_dir():
+                    continue
+                destination = any(pattern.fullmatch(f"/{name}") for pattern in mint_destinations)
+                with self.subTest(path=name):
+                    if path.is_symlink():
+                        links += 1
+                        target = path.readlink()
+                        self.assertFalse(target.is_absolute())
+                        resolved = (path.parent / target).resolve()
+                        self.assertTrue(resolved.is_file() and not resolved.is_symlink())
+                        group = (path.parent.parent if folder == "usr/share/icons" else path.parent).resolve()
+                        self.assertTrue(resolved.is_relative_to(group), "outside its own folder of sizes")
+                        self.assertFalse(destination, "a place Mint's adjustments copy a file over is a link")
+                        continue
+                    group = path.parent.parent.name if folder == "usr/share/icons" else folder
+                    checksum = (group, sha256(path))
+                    if destination or name in sources:
+                        seen.setdefault(checksum, name)
+                    else:
+                        regular.append((name, checksum))
+        for name, checksum in regular:
+            with self.subTest(path=name):
+                self.assertNotIn(checksum, seen, f"the same bytes as {seen.get(checksum)}: make it a link")
+                seen[checksum] = name
+        self.assertGreater(links, 60)
 
     def test_icons_have_the_size_of_their_folder(self) -> None:
         pictures = sorted((PAYLOAD / HICOLOR).glob("*x*/*/*.png"))
@@ -279,7 +326,7 @@ class UnconfirmedTests(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory(prefix="caramos-unconfirmed-")
         self.addCleanup(tmp.cleanup)
         copies = []
-        for name in DEFAULT_COPYRIGHT:
+        for name in default_copyright():
             text = (TOP / name).read_text(encoding="utf-8")
             copy = Path(tmp.name) / name.replace("/", "_")
             copy.write_text(re.sub(r"^(License|Copyright): unconfirmed$", r"\1: GPL-3+", text, flags=re.MULTILINE),
@@ -343,38 +390,143 @@ class UnconfirmedTests(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
         self.assertEqual(len(self.lines(result)), 1)
 
-    def test_default_files_must_be_there(self) -> None:
-        # In a copy of the tool and the files it reads, without one of them, or with no stanza file in copyright.d.
+    def test_unknown_licence_names_stop(self) -> None:
+        # Only names somebody has vetted pass (KNOWN_LICENCES): a typo of `unconfirmed`, an unknown word, two names
+        # glued together or a name with an invisible character in it is an error, not a pass.
+        for licence in ("unknown", "not-confirmed", "unconfirmd", "unconfirmed.", "GPL-3+/unconfirmed",
+                        "GPL-3+;unconfirmed", "GPL-3+ or Proprietary", "MIT (each crate's own)", "GPL-3+ with X exception"):
+            with self.subTest(licence=licence):
+                result = run_tool(str(self.copy(f"Files: a.png\nCopyright: me\nLicense: {licence}\n text\n")))
+                self.assertEqual((result.returncode, result.stdout), (2, ""), result.stderr)
+        for hidden in ("un\u00adconfirmed", "unconfirmed\u200b", "GPL\u20603+"):
+            with self.subTest(hidden=hidden.encode("unicode_escape")):
+                result = run_tool(str(self.copy(f"Files: a.png\nCopyright: me\nLicense: {hidden}\n")))
+                self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+                self.assertIn("invisible character", result.stderr)
+
+    def test_known_names_pass(self) -> None:
+        for licence in ("GPL-3+", "gpl-3+", "Expat and BSD-2-clause", "(MIT or Apache-2.0), GPL-2+", "OFL-1.1"):
+            with self.subTest(licence=licence):
+                result = run_tool(str(self.copy(f"Files: a.png\nCopyright: me\nLicense: {licence}\n")))
+                self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "", ""))
+
+    def test_byte_order_mark(self) -> None:
+        result = run_tool(str(self.copy("\ufeffFiles: a.png\nCopyright: me\nLicense: unconfirmed\n")))
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertIn("byte order mark", result.stderr)
+
+    def test_unknown_fields_stop(self) -> None:
+        for text in ("File: a.png\nCopyright: me\nLicense: unconfirmed\n",
+                     "Flies: a.png\nCopyright: me\nLicense: unconfirmed\n",
+                     "Files: a.png\nCopyright: me\nLicense: GPL-3+\nLicence: unconfirmed\n",
+                     "Files: a.png\nCopyright: me\nLicense: GPL-3+\nX-Source: somewhere\n",
+                     "Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/\nLicence: x\n\n"
+                     "Files: *\nCopyright: me\nLicense: GPL-3+\n",
+                     "License: GPL-3+\nFiles-Excluded: a.png\n text\n"):
+            with self.subTest(text=text):
+                result = run_tool(str(self.copy(text)))
+                self.assertEqual((result.returncode, result.stdout), (2, ""), result.stderr)
+
+    def test_paragraph_kinds(self) -> None:
+        files = "Files: *\nCopyright: me\nLicense: GPL-3+\n"
+        header = "Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/\nUpstream-Name: x\n"
+        for text in (f"{files}\n{header}",  # a header that is not the first paragraph
+                     f"{files}\nComment: a paragraph of nothing\n",
+                     f"{files}\nUpstream-Name: x\nSource: y\n",  # a header without Format:
+                     f"{files}\nLicense: not-a-licence\n Its text.\n",
+                     f"{files}\nLicense: GPL-3+ or MIT\n Two texts in one.\n"):
+            with self.subTest(text=text):
+                self.assertEqual(run_tool(str(self.copy(text))).returncode, 2)
+        good = f"{header}\n{files}\nLicense: GPL-3+\n Its text.\nComment: The text.\n"
+        self.assertEqual(run_tool(str(self.copy(good))).returncode, 0)
+        # A stand-alone licence called `unconfirmed`, and a header that says it, are reported too.
+        for text in (f"{files}\nLicense: unconfirmed\n Nobody knows.\n",
+                     f"{header}License: unconfirmed\n\n{files}", f"{header}Copyright: unconfirmed\n\n{files}"):
+            with self.subTest(text=text):
+                result = run_tool(str(self.copy(text)))
+                self.assertEqual((result.returncode, len(self.lines(result))), (1, 1), result.stderr)
+
+    def test_unconfirmed_holder(self) -> None:
+        # The owner may know the licence and still not the holder: that stops as well.
+        for holder in ("unconfirmed", "Unconfirmed (drawn by somebody)", "2026 X\n           unconfirmed"):
+            with self.subTest(holder=holder):
+                result = run_tool(str(self.copy(f"Files: a.png b.png\nCopyright: {holder}\nLicense: CC0-1.0\n")))
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertEqual(len(self.lines(result)), 2)
+        for text in ("Files: a.png\nCopyright:\nLicense: GPL-3+\n", "Files: a.png\nLicense: GPL-3+\n"):
+            with self.subTest(text=text):
+                self.assertEqual(run_tool(str(self.copy(text))).returncode, 2)
+
+    def test_repository_files_parse(self) -> None:
+        # Every copyright file the tool reads is one it can vouch for: the only output is the list of reports.
+        result = run_tool()
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertNotIn("Error: packages", result.stderr)
+        self.assertNotIn("Error: assets", result.stderr)
+
+    def test_caramos_ota_ships_the_same_wallpapers(self) -> None:
+        for name, checksum in WALLPAPERS.items():
+            with self.subTest(name=name):
+                self.assertEqual(sha256(TOP / "packages/caramos-ota" / OTA_WALLPAPERS / name), checksum)
+
+    def tree(self) -> tuple[Path, Path]:
+        """A copy of the tool and of every file it reads; (top, tool)."""
         tmp = tempfile.TemporaryDirectory(prefix="caramos-unconfirmed-tree-")
         self.addCleanup(tmp.cleanup)
         tree = Path(tmp.name)
         (tree / "tools").mkdir()
         shutil.copy2(TOOL, tree / "tools")
-        for name in DEFAULT_COPYRIGHT:
+        for name in default_copyright():
             (tree / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(TOP / name, tree / name)
-        tool = tree / "tools" / TOOL.name
+        return tree, tree / "tools" / TOOL.name
+
+    def test_default_files_must_be_there(self) -> None:
+        tree, tool = self.tree()
+        self.assertEqual(default_copyright(tree), default_copyright())
         self.assertEqual(run_tool(tool=tool).returncode, 1)
-        for name in DEFAULT_COPYRIGHT:
+        # A stanza file of copyright.d is found by its name; the copyright files must be there.
+        for name in (name for name in default_copyright() if "/copyright.d/" not in name):
             with self.subTest(missing=name):
                 moved = (tree / name).rename(tree / "aside")
                 result = run_tool(tool=tool)
                 moved.rename(tree / name)
                 self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
-                # Without 40-pictures this copy's copyright.d has no stanza file left: the folder is named.
-                self.assertIn(name.removesuffix("/40-pictures"), result.stderr)
-        # caramos-artwork (2c Task 2): once its folder is there, its copyright file must be too.
-        (tree / "packages/caramos-artwork/debian").mkdir(parents=True)
+                self.assertIn(f"{name}: missing", result.stderr)
+        # Without any stanza file left, copyright.d is named.
+        stanzas = tree / "packages/caramos-desktop/debian/copyright.d"
+        for path in stanzas.iterdir():
+            path.unlink()
         result = run_tool(tool=tool)
-        self.assertEqual(result.returncode, 2)
-        self.assertIn("packages/caramos-artwork/debian/copyright", result.stderr)
-        (tree / "packages/caramos-artwork/debian/copyright").write_text(
-            "Files: icons/x.png\nCopyright: unconfirmed\nLicense: unconfirmed\n", encoding="utf-8")
-        result = run_tool(tool=tool)
-        self.assertEqual(result.returncode, 1)
-        self.assertIn("packages/caramos-artwork/debian/copyright: icons/x.png: source not confirmed",
-                      self.lines(result))
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertIn("packages/caramos-desktop/debian/copyright.d", result.stderr)
 
+    def test_every_package_is_read(self) -> None:
+        # A package nobody lists is read all the same: packages/<name>/debian and packages/<name>/<v>/debian.
+        tree, tool = self.tree()
+        for folder in ("packages/new-package/debian", "packages/new-package/2.0/debian"):
+            with self.subTest(folder=folder):
+                (tree / folder).mkdir(parents=True)
+                result = run_tool(tool=tool)
+                self.assertEqual(result.returncode, 2)
+                self.assertIn(f"{folder}/copyright: missing", result.stderr)
+                (tree / folder / "copyright").write_text(
+                    "Files: icons/x.png\nCopyright: unconfirmed\nLicense: unconfirmed\n", encoding="utf-8")
+                result = run_tool(tool=tool)
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertIn(f"{folder}/copyright: icons/x.png: source not confirmed", self.lines(result))
+                (tree / folder / "copyright").write_text("Files: *\nCopyright: me\nLicense: GPL-3+\n",
+                                                          encoding="utf-8")
+        # Its copyright.d too, and an empty one is an error.
+        stanzas = tree / "packages/new-package/debian/copyright.d"
+        stanzas.mkdir()
+        self.assertIn("packages/new-package/debian/copyright.d", run_tool(tool=tool).stderr)
+        (stanzas / "10-x").write_text("Files: y.png\nCopyright: me\nLicense: unconfirmed\n", encoding="utf-8")
+        self.assertIn("packages/new-package/debian/copyright.d/10-x: y.png: source not confirmed",
+                      self.lines(run_tool(tool=tool)))
+        # A folder of patches over somebody else's source (fcitx5, opensc) has no debian/ and is not read.
+        (tree / "packages/patches-only").mkdir()
+        self.assertEqual(run_tool(tool=tool).returncode, 1)
 
 if __name__ == "__main__":
     unittest.main()

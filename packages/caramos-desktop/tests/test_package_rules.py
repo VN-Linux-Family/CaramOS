@@ -45,7 +45,8 @@ OTHERS_CODE = ("vendor", "spices", "upstream")
 
 NETWORK_RE = re.compile(r"\b(?:curl|wget)\b|\bgit\s+clone\b")
 BUILD_TARGETS = ("build", "lp-build", "test")
-VENDORED_DIRS = ("usr/share/fonts/", "usr/share/icons/", "usr/share/themes/")
+VENDORED_DIRS = ("usr/share/backgrounds/", "usr/share/fonts/", "usr/share/icons/", "usr/share/pixmaps/",
+                 "usr/share/themes/")
 DESKTOP_NAME_RE = re.compile(r"^(?:caramos-desktop(?:-[\w.+-]+)?|caramos-settings-[\w.+-]+|caramos-branding)$")
 RELATION_FIELDS = ("Depends", "Pre-Depends", "Recommends", "Suggests")
 RELEASE_RE = re.compile(r"noble|24\.04", re.IGNORECASE)
@@ -169,13 +170,13 @@ def deb_copyright(deb: Path) -> str:
 
 
 def pkg07_vendored(deb_paths: list[Path]) -> list[str]:
-    """A payload file under usr/share/{fonts,icons,themes} needs a Files: stanza of its own in the package's copyright
-    file (the catch-all `Files: *` does not count), matched against the payload path or any tail of it, because a Files:
-    line names the source tree."""
+    """A payload file under usr/share/{backgrounds,fonts,icons,pixmaps,themes} needs a Files: stanza of its own in the
+    package's copyright file (the catch-all `Files: *` does not count), matched against the payload path or any tail of
+    it, because a Files: line names the source tree. A link holds no content of its own: the file it points to counts."""
     found = []
     for deb in deb_paths:
         patterns = [p for p in copyright_patterns(deb_copyright(deb)) if p.strip("*/") != ""]
-        for path in sorted(deb_files(deb)):
+        for path in sorted(path for kind, path, _ in deb_entries(deb) if kind == "-"):
             if not path.startswith(VENDORED_DIRS):
                 continue
             parts = path.split("/")
@@ -424,6 +425,23 @@ class Pkg07NegativeTests(TempFolderCase):
             "Files: fonts/truetype/x/*\nCopyright: X authors\nLicense: OFL-1.1\n"
         )
         files = {"usr/share/fonts/truetype/x/X.ttf": "font", "usr/share/doc/fake/copyright": text}
+        self.assertEqual(pkg07_vendored([make_deb(self.tmp, "fake", files)]), [])
+
+    def test_pkg07_catches_a_picture_without_a_stanza(self) -> None:
+        # caramos-branding's wallpapers and logos (plan-phase-2c.md, Task 4): `Files: *` would call them CaramOS's own.
+        require_tools("dpkg-deb")
+        text = "Files: *\nCopyright: 2026 VNLF\nLicense: GPL-3+\n"
+        files = {"usr/share/backgrounds/x/a.jpg": "picture", "usr/share/pixmaps/b.png": "picture",
+                 "usr/share/doc/fake/copyright": text}
+        self.assertEqual(len(pkg07_vendored([make_deb(self.tmp, "fake", files)])), 2)
+
+    def test_pkg07_leaves_links_alone(self) -> None:
+        # A link holds no picture of its own; the file it points to is checked.
+        require_tools("dpkg-deb")
+        text = ("Files: *\nCopyright: 2026 VNLF\nLicense: GPL-3+\n\n"
+                "Files: usr/share/backgrounds/x/a.jpg\nCopyright: X\nLicense: CC0-1.0\n")
+        files = {"usr/share/backgrounds/x/a.jpg": "picture", "usr/share/backgrounds/y/a.jpg": ("../x/a.jpg",),
+                 "usr/share/doc/fake/copyright": text}
         self.assertEqual(pkg07_vendored([make_deb(self.tmp, "fake", files)]), [])
 
 

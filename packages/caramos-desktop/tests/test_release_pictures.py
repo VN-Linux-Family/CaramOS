@@ -3,8 +3,9 @@ release steps of docs/release-process.md cannot get past tools/unconfirmed_copyr
 
 A release is public in two ways, the ISO and the PPA. The tool runs as the first command of caramos-ota's
 `check-release` (step 3 of 1.7.x, before the pull request; `make release` and `make docker-release` of the repository
-run it too), in build.yml before the ISO of a tag is built or uploaded (step 8), and in `make source` of
-caramos-desktop unless the version is a ~test one (step 9).
+run it too), in build.yml before the ISO of a tag is built or uploaded (step 8), in `make source` of
+caramos-desktop unless the version is a ~test one, and in `make source` of caramos-ota, which ships the same five
+wallpapers, unless the version has a ~ (step 9; for a hotfix the only stop besides check-release).
 
 The make tests run in a copy of the files they need, taken from the working tree (in CI that is the commit), and
 write a licence into the copy's entries where they need one: they stay as they are on the day the sources are
@@ -20,16 +21,17 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from test_pictures import UNCONFIRMED
+from test_pictures import UNCONFIRMED, default_copyright
 
 PACKAGE_DIR = Path(__file__).resolve().parents[1]
 TOP = PACKAGE_DIR.parents[1]
 TOOL = "tools/unconfirmed_copyright.py"
 RELEASE_PROCESS = TOP / "docs/release-process.md"
 BUILD = TOP / ".github/workflows/build.yml"
-# What the make targets of the test read: the tool, the copyright files and the two Makefiles with what they run.
+# What the make targets of the test read: the tool, every copyright file it reads, and the two Makefiles with what
+# they run.
 COPIED = (TOOL, "packages/caramos-ota/Makefile", "packages/caramos-ota/debian/changelog", "packages/caramos-desktop",
-          "assets/grub/copyright", "packages/caramos-artwork/debian/copyright")
+          *default_copyright())
 RELEASE = "9.9.9"
 STEP_RE = re.compile(r"^(\d+)\. ")
 
@@ -78,7 +80,8 @@ class ReleaseStepsTests(unittest.TestCase):
 
 
 class MakeTests(unittest.TestCase):
-    def tree(self, *, confirmed: bool = False, desktop_version: str | None = None) -> Path:
+    def tree(self, *, confirmed: bool = False, desktop_version: str | None = None,
+             ota_version: str | None = None) -> Path:
         tmp = tempfile.TemporaryDirectory(prefix="caramos-release-pictures-")
         self.addCleanup(tmp.cleanup)
         tree = Path(tmp.name)
@@ -92,16 +95,17 @@ class MakeTests(unittest.TestCase):
             shutil.copy2(source, target, follow_symlinks=False)
         self.assertTrue((tree / TOOL).is_file())
         if confirmed:
-            for name in COPIED[4:] + ("packages/caramos-desktop/debian/copyright.d",):
-                for path in [tree / name] if (tree / name).is_file() else sorted((tree / name).glob("*")):
-                    text = path.read_text(encoding="utf-8")
-                    path.write_text(re.sub(r"^(License|Copyright): unconfirmed$", r"\1: GPL-3+", text,
-                                           flags=re.MULTILINE), encoding="utf-8")
-        if desktop_version:
-            changelog = tree / "packages/caramos-desktop/debian/changelog"
-            entry = (f"caramos-desktop ({desktop_version}) noble; urgency=medium\n\n  * Release.\n\n"
-                     " -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Mon, 21 Dec 2026 10:00:00 +0700\n\n")
-            changelog.write_text(entry + changelog.read_text(encoding="utf-8"), encoding="utf-8")
+            for name in default_copyright(tree):
+                path = tree / name
+                text = path.read_text(encoding="utf-8")
+                path.write_text(re.sub(r"^(License|Copyright): unconfirmed$", r"\1: GPL-3+", text,
+                                       flags=re.MULTILINE), encoding="utf-8")
+        for package, version in (("caramos-desktop", desktop_version), ("caramos-ota", ota_version)):
+            if version:
+                changelog = tree / f"packages/{package}/debian/changelog"
+                entry = (f"{package} ({version}) noble; urgency=medium\n\n  * Release.\n\n"
+                         " -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Mon, 21 Dec 2026 10:00:00 +0700\n\n")
+                changelog.write_text(entry + changelog.read_text(encoding="utf-8"), encoding="utf-8")
         return tree
 
     def make(self, tree: Path, folder: str, *args: str) -> subprocess.CompletedProcess[str]:
@@ -150,6 +154,23 @@ class MakeTests(unittest.TestCase):
         release = self.make(self.tree(desktop_version=f"{RELEASE}-0caramos1"), "packages/caramos-desktop", "-n",
                             "source")
         self.assertIn(TOOL, release.stdout)
+
+    def test_caramos_ota_source(self) -> None:
+        # caramos-ota ships the same five wallpapers: its upload (step 9, also for a hotfix, which no tag build
+        # checks) stops too, unless the version is a test one (a ~ in it). The check comes before the build.
+        for version, runs in ((f"{RELEASE}-0caramos1", True), (f"{RELEASE}.1-0caramos1", True),
+                              (f"{RELEASE}~test1-0caramos1", False), (f"{RELEASE}~rc1-0caramos1", False)):
+            with self.subTest(version=version):
+                result = self.make(self.tree(ota_version=version), "packages/caramos-ota", "-n", "source")
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                lines = result.stdout.splitlines()
+                build = [index for index, line in enumerate(lines) if "caramos-ota-testkit.sh build-source" in line]
+                check = [index for index, line in enumerate(lines) if TOOL in line]
+                self.assertEqual(len(build), 1, result.stdout)
+                self.assertEqual(bool(check), runs, result.stdout)
+                if runs:
+                    self.assertLess(check[0], build[0])
+                    self.assertTrue(lines[check[0]].startswith("python3 -I "), lines[check[0]])
 
 
 if __name__ == "__main__":

@@ -86,7 +86,13 @@ validate:
 build release-deb: clean compile validate
 	./tools/caramos-ota-testkit.sh build-deb
 
+# A release (a version without ~) is not built while a picture's source is not confirmed (TC-PKG-14). The version
+# is read when the recipe is expanded, so `make -n source` shows whether the check runs; a version that cannot be read
+# counts as a release.
+CHANGELOG_VERSION = $(shell dpkg-parsechangelog -S Version 2>/dev/null)
+
 source release-source: clean compile validate
+	$(if $(findstring ~,$(CHANGELOG_VERSION)),,python3 -I '$(TOP)/tools/unconfirmed_copyright.py')
 	./tools/caramos-ota-testkit.sh build-source
 
 inspect: build

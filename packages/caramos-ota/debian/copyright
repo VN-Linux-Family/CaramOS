@@ -20,6 +20,25 @@ License: GPL-3
 Comment: The busy cursors are made from Bibata Modern Classic 2.0.6, which is under
  the GNU GPL version 3; see README.md in the theme folder.
 
+Files: usr/lib/python3/dist-packages/caramos_ota_update/migrations/20260804223346_change_default_wallpaper/payload/01-paper-dawn-2k.jpg
+       usr/lib/python3/dist-packages/caramos_ota_update/migrations/20260804223346_change_default_wallpaper/payload/02-indigo-night-2k.jpg
+       usr/lib/python3/dist-packages/caramos_ota_update/migrations/20260804223346_change_default_wallpaper/payload/03-sage-mist-2k.jpg
+       usr/lib/python3/dist-packages/caramos_ota_update/migrations/20260804223346_change_default_wallpaper/payload/04-terracotta-cutout-2k.jpg
+       usr/lib/python3/dist-packages/caramos_ota_update/migrations/20260804223346_change_default_wallpaper/payload/05-glass-aurora-2k.jpg
+Copyright: unconfirmed
+License: unconfirmed
+ Nobody has confirmed yet where these five wallpapers come from, who holds their
+ copyright, or under which licence they may be shared. They were first committed
+ on 2026-08-06 by mrd9999, in commit fd7139f7, as the payload of this migration;
+ no source or licence was written down, and the files hold no metadata that
+ names an author or a licence. caramos-branding ships the same five pictures
+ (packages/caramos-desktop/debian/copyright.d/40-pictures).
+ .
+ tools/unconfirmed_copyright.py stops every release (make check-release, make
+ source of caramos-ota and caramos-desktop, the ISO build of a tag) while a
+ stanza says "unconfirmed". Once the source is known, its holder and licence
+ replace both lines above, and this text goes.
+
 License: GPL-3+
  This program is free software: you can redistribute it and/or modify it under
  the terms of the GNU General Public License as published by the Free Software

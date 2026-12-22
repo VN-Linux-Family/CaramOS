@@ -116,8 +116,9 @@ jobs:
   desktop-scripts:
     name: caramos-desktop packages in a fake root, without root
     runs-on: ubuntu-24.04
-    # A whole run takes a few minutes; a test or an apt mirror that hangs must not hold the job for 6 hours.
-    timeout-minutes: 20
+    # A run takes 10 to 19 minutes, depending on the runner; a test or an apt mirror that hangs must not hold the job
+    # for 6 hours.
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v7
         with:

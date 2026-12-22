@@ -190,19 +190,26 @@ Mỗi công cụ xong trước test đầu tiên cần nó: `qa-golden` ở GĐ0
   - `apt-mark showmanual` / `showhold`;
   - `dpkg-divert --list`.
 - **File hệ thống:**
-  - sha256 của mọi file trong `/etc` (trừ `shadow`, `gshadow`, `machine-id`, khóa ssh, `NetworkManager/system-connections`);
-  - sha256 của mọi file trong `/usr/share/caramos*`, `/usr/share/glib-2.0/schemas/*.override`, `/usr/share/cinnamon` (các file JS đã vá), `/usr/share/linuxmint/adjustments`, `/etc/xdg`, `/usr/share/applications`, `/usr/local/share/applications`.
+  - mọi file, liên kết và thư mục (cả thư mục rỗng) trong các cây dưới đây: sha256 của file, đích của liên kết, quyền và chủ của từng mục;
+  - `/etc` (trừ nội dung của `shadow`, `gshadow`, `machine-id`, khóa ssh, `NetworkManager/system-connections`) và `/usr/local`;
+  - chương trình và công cụ: `/usr/bin/caramos*`, `/usr/bin/mint-remove-application*`, `/usr/lib/linuxmint`, `/usr/share/linuxmint`;
+  - desktop: `/usr/share/caramos*`, `/usr/share/cinnamon` (các file JS đã vá), `/usr/share/cinnamon2d`, `/usr/share/applications`, `/usr/share/nemo/actions`, `/usr/share/xfce4/helpers`, `/usr/share/xfce4/panel/plugins`, `/usr/share/glib-2.0/schemas/*.override`;
+  - giao diện: hình nền CaramOS và hai thư mục `*-background-properties`, theme `CaramOS-Light` và `Cinnamon-Delight`, con trỏ `Bibata-Modern-Classic`, font `be-vietnam-pro`, `/usr/share/pixmaps`, và trong bộ icon `hicolor` chỉ các tên CaramOS ghi;
+  - bốn bộ icon tải về (`Tela-circle`, `-light`, `-dark`, `Cinnamon-Delight-Icons`, khoảng 55.000 mục): mỗi thư mục một mã băm chung cho các mục trong đó, còn các tên CaramOS ghi (`caramos*`, `start-here*`, `linuxmint-logo-ring-symbolic*`, `fcitx-lotus*`) thì mỗi mục một dòng riêng;
+  - khởi động và bộ cài: `/boot/grub/themes/caramos`, `/usr/share/plymouth/themes`, `/usr/share/ubiquity-slideshow`, `/usr/lib/ubiquity/target-config`, CSS của màn đăng nhập (`/var/lib/lightdm/.config/gtk-3.0`);
+  - các chỗ khác CaramOS sửa: `/usr/share/distro-info`, `/usr/share/gvfs/remote-volume-monitors`, `/usr/share/package-data-downloads*`;
+  - các cây này phủ mọi đường dẫn mà gói 1.7 sẽ nhận (`research/takeover-paths.txt`); một test của `tools/qa` báo lỗi khi có đường dẫn nằm ngoài.
 - **Nhận diện:** `/etc/os-release`, `/usr/lib/os-release`, `/etc/lsb-release`, `/etc/linuxmint/info`, `/etc/caramos-release`, `/etc/issue`, `/etc/issue.net`, `/etc/default/grub` và `grub.d`.
 - **Dịch vụ:** `systemctl list-unit-files --state=enabled`, user units, các file autostart.
 - **Từng người dùng:**
   - `dconf dump /`;
-  - mọi kênh xfconf (`xfconf-query -c <kênh> -lv`);
+  - mọi kênh xfconf, mỗi giá trị kèm kiểu của nó (`int`, `string`...), từng phần tử của mảng cũng vậy;
   - `~/.config/mimeapps.list`, `~/.config/autostart/`, `~/.config/fcitx5/profile`;
   - danh sách applet Cinnamon và cấu hình của chúng (`~/.config/cinnamon/spices`);
   - cấu hình panel Xfce nằm ngoài xfconf (`~/.config/xfce4/panel/`);
   - stamp của bộ chạy theo người dùng.
 - **Ảnh chụp:** màn hình sau đăng nhập 30 giây, ở 1366x768 và 1920x1080.
-- **Khởi động:** `efibootmgr -v`, `os-prober`, `grub.cfg` (chỉ các dòng menuentry).
+- **Khởi động:** `efibootmgr -v`, `os-prober`, `grub.cfg` (chỉ các dòng menuentry, UUID thay bằng số thứ tự vì mỗi máy một khác).
 - **Đo đạc** (không nằm trong thư mục chụp: đo rồi ghi vào PR hay biên bản test, xem `tools/qa/README.md`): RAM theo cách đo đã thống nhất (MemTotal − MemAvailable, 60 giây sau đăng nhập), thời gian khởi động (`systemd-analyze` và thời điểm desktop hiện lên).
 
 **Lệnh `qa-golden diff <a> <b> --allow <file>`** so hai lần chụp:
@@ -210,6 +217,8 @@ Mỗi công cụ xong trước test đầu tiên cần nó: `qa-golden` ở GĐ0
 - Danh sách cho phép được commit cùng PR, mỗi dòng có lý do.
 - Khác biệt người dùng nhìn thấy được thì cần anh OK.
 - So ảnh chụp: tính tỷ lệ điểm ảnh khác. Trên 0,5% thì đưa người xem.
+- Chỗ nào một bên hay cả hai bên không đọc được thì cũng là một khác biệt, loại `not-captured`, kể cả khi hai bên lỗi giống hệt nhau, và cần dòng cho phép riêng. Ví dụ: `efibootmgr` trên VM BIOS.
+- Mỗi lần chụp ghi số định dạng trong `meta.json`. Lệnh chỉ so các lần chụp đúng định dạng của nó, còn lại thì từ chối (mã thoát 2): chụp lại cả hai bên bằng cùng một `qa_golden.py`.
 
 ### 3.2 `ms-harness` – test script gói không cần root
 

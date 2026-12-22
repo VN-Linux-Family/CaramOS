@@ -22,14 +22,15 @@ from unittest import mock
 import cinnamon_patch_check
 from caramos_ota_update import cinnamon_patches
 
+# 6.6.10 is newer than 6.6.4, but sorts below it as text.
 BACKPORT = (
     "Package: cinnamon\n"
-    "Version: 6.6.9+zena\n"
-    "Filename: pool/backport/c/cinnamon/cinnamon_6.6.9+zena_amd64.deb\n"
+    "Version: 6.6.10+zena\n"
+    "Filename: pool/backport/c/cinnamon/cinnamon_6.6.10+zena_amd64.deb\n"
     "\n"
     "Package: cinnamon-common\n"
-    "Version: 6.6.9+zena\n"
-    "Filename: pool/backport/c/cinnamon/cinnamon-common_6.6.9+zena_all.deb\n"
+    "Version: 6.6.10+zena\n"
+    "Filename: pool/backport/c/cinnamon/cinnamon-common_6.6.10+zena_all.deb\n"
     "SHA256: 00\n"
     "Description: Innovative and comfortable desktop\n"
     " Cinnamon is a modern Linux desktop.\n"
@@ -47,13 +48,13 @@ SYSTRAY = "usr/share/cinnamon/applets/systray@cinnamon.org/applet.js"
 
 def require_tools(*tools: str) -> None:
     """Skip the calling test or class when one of the tools is not installed; fail it in CI, where a skip would drop
-    the only tests of the signature check (TC-CIN-01) behind a green job."""
+    the only tests of the signature check or of a whole run (TC-CIN-01) behind a green job."""
     missing = [tool for tool in tools if shutil.which(tool) is None]
     if not missing:
         return
     message = f"not installed: {', '.join(missing)}"
     if os.environ.get("CI"):
-        raise AssertionError(f"{message}: the signature tests (TC-CIN-01) must run in CI")
+        raise AssertionError(f"{message}: these tests of TC-CIN-01 must run in CI")
     raise unittest.SkipTest(message)
 
 
@@ -68,7 +69,11 @@ class LatestTest(unittest.TestCase):
         packages = {"main": MAIN, "upstream": "", "backport": BACKPORT}
         self.assertEqual(
             cinnamon_patch_check.latest(packages, "cinnamon-common"),
-            ("6.6.9+zena", "pool/backport/c/cinnamon/cinnamon-common_6.6.9+zena_all.deb"),
+            ("6.6.10+zena", "pool/backport/c/cinnamon/cinnamon-common_6.6.10+zena_all.deb"),
+        )
+        # The same whatever the order of the components.
+        self.assertEqual(
+            cinnamon_patch_check.latest(dict(reversed(packages.items())), "cinnamon-common")[0], "6.6.10+zena"
         )
 
 
@@ -155,6 +160,90 @@ class CheckTest(unittest.TestCase):
         failures = cinnamon_patch_check.check(self.roots)
         self.assertNotIn(f"tray-hover: {SYSTRAY}", failures)
         self.assertFalse([line for line in failures if line.startswith("tray-hover:")], failures)
+
+    def test_symlinked_file_or_parent_is_refused(self) -> None:
+        # A path that goes through a symlink of the package may lead out of it: it is never read.
+        outside = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        text = "// tray\n" + cinnamon_patches.NATIVE_FULL_HEIGHT_TRAY  # what tray-hover accepts
+        root = self.roots["cinnamon-common"]
+        parts = SYSTRAY.split("/")
+        for depth in range(1, len(parts) + 1):
+            link, below = "/".join(parts[:depth]), "/".join(parts[depth:])
+            with self.subTest(link=link):
+                target = outside / str(depth)
+                if below:
+                    _write(target, below, text)
+                else:
+                    target.write_text(text, encoding="utf-8")
+                shutil.rmtree(root)
+                (root / link).parent.mkdir(parents=True)
+                (root / link).symlink_to(target)
+                self.assertEqual((root / SYSTRAY).read_text(encoding="utf-8"), text)  # the link does lead there
+                self.assertIn(f"tray-hover: {SYSTRAY}", cinnamon_patch_check.check(self.roots))
+
+
+class WholeRunTest(unittest.TestCase):
+    """main() on packages built here, served by a fake mirror; the signature check is ReleaseSignatureTest's."""
+
+    def setUp(self) -> None:
+        require_tools("dpkg", "dpkg-deb")
+        self.temp = Path(self.enterContext(tempfile.TemporaryDirectory()))
+
+    def deb(self, package: str, files: dict[str, str]) -> bytes:
+        tree = self.temp / package
+        control = f"Package: {package}\nVersion: 1\nArchitecture: all\nMaintainer: x <x@example.org>\nDescription: x\n"
+        for path, text in {"DEBIAN/control": control, **files}.items():
+            _write(tree, path, text)
+        subprocess.run(["dpkg-deb", "--root-owner-group", "-b", tree, tree.with_suffix(".deb")], check=True,
+                       capture_output=True)
+        return tree.with_suffix(".deb").read_bytes()
+
+    def run_main(self, changes: tuple[cinnamon_patch_check.Change, ...]) -> tuple[int, list[str]]:
+        contents = {"cinnamon-common": {PANEL: "old panel\n"}, "nemo-data": {}}
+        debs = {name: self.deb(name, files) for name, files in contents.items()}
+        index = "\n".join(
+            f"Package: {name}\nVersion: 1\nFilename: pool/{name}.deb\nSHA256: {hashlib.sha256(data).hexdigest()}\n"
+            for name, data in debs.items()
+        )
+        packages = {f"{name}/binary-amd64/Packages.gz": gzip.compress(b"") for name in cinnamon_patch_check.COMPONENTS}
+        packages["main/binary-amd64/Packages.gz"] = gzip.compress(index.encode())
+        files = {f"{MIRROR}/pool/{name}.deb": data for name, data in debs.items()}
+        files |= {f"{DIST_URL}/{path}": data for path, data in packages.items()}
+        files |= {f"{DIST_URL}/Release": _release(packages), f"{DIST_URL}/Release.gpg": b"signature"}
+        out = io.StringIO()
+        with redirect_stdout(out), redirect_stderr(out), mock.patch.object(cinnamon_patch_check, "CHANGES", changes):
+            status = cinnamon_patch_check.main(
+                ["--mirror", MIRROR], fetch=files.__getitem__, verify=lambda release, signature, keyring: "FINGERPRINT"
+            )
+        return status, out.getvalue().splitlines()
+
+    @staticmethod
+    def change(name: str, before: str, after: str) -> cinnamon_patch_check.Change:
+        """A change that replaces before in the panel, or does not apply without it."""
+        return cinnamon_patch_check.Change(
+            name, "cinnamon-common", PANEL, lambda text: text.replace(before, after) if before in text else None, "none"
+        )
+
+    def test_a_change_that_applies_prints_no_line(self) -> None:
+        first, second = self.change("first", "old", "new"), self.change("second", "new", "newer")
+        self.assertEqual(
+            self.run_main((first, second)),
+            (0, ["Release signed by FINGERPRINT", "2 changes apply to cinnamon-common 1, nemo-data 1"]),
+        )
+
+    def test_only_the_change_that_does_not_apply_has_a_line(self) -> None:
+        changes = (self.change("first", "old", "new"), self.change("lost", "old", "x"), self.change("last", "new", "x"))
+        self.assertEqual(
+            self.run_main(changes),
+            (
+                1,
+                [
+                    "Release signed by FINGERPRINT",
+                    f"lost: {PANEL}",
+                    "1 of 3 changes do not apply to cinnamon-common 1, nemo-data 1",
+                ],
+            ),
+        )
 
 
 def _gpg(home: Path, *args: str, data: bytes | None = None) -> bytes:
@@ -388,24 +477,43 @@ class BrokenDownloadTest(unittest.TestCase):
         self.assertEqual(urlopen.call_count, 2)
 
 
+# Runs argv[1] as a script with argv[2:] in front of sys.path. With -I and -S the interpreter has nothing else to
+# import from but the standard library: no environment, no user site, and not the host's dist-packages, where a CaramOS
+# or a developer's machine has a caramos_ota_update of its own.
+RUN_ISOLATED = """
+import runpy, sys
+script, sys.path[:0] = sys.argv[1], sys.argv[2:]
+sys.argv = [script]
+runpy.run_path(script, run_name="__main__")
+"""
+
+
 class CrashTest(unittest.TestCase):
     """Run as the daily workflow runs it, anything unexpected exits 2 (a red run, no issue), never 1 (an issue)."""
 
-    def run_copy(self, mint_archive_text: str, pythonpath: str) -> subprocess.CompletedProcess[str]:
-        """Run a copy of cinnamon_patch_check.py next to mint_archive_text, with that PYTHONPATH."""
+    def run_copy(self, mint_archive_text: str, modules: Path) -> subprocess.CompletedProcess[str]:
+        """Run a copy of cinnamon_patch_check.py next to mint_archive_text, with caramos_ota_update from modules."""
 
         temp = Path(tempfile.mkdtemp(prefix="cinnamon-patch-check-crash-"))
         self.addCleanup(shutil.rmtree, temp, True)
         (temp / "cinnamon_patch_check.py").write_bytes(Path(cinnamon_patch_check.__file__).read_bytes())
         (temp / "mint_archive.py").write_text(mint_archive_text, encoding="utf-8")
-        env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "PYTHONDONTWRITEBYTECODE": "1", "PYTHONPATH": pythonpath}
-        command = [sys.executable, str(temp / "cinnamon_patch_check.py")]
-        return subprocess.run(command, capture_output=True, text=True, check=False, env=env)
+        script = str(temp / "cinnamon_patch_check.py")
+        return subprocess.run(
+            [sys.executable, "-I", "-S", "-B", "-c", RUN_ISOLATED, script, str(temp), str(modules)],
+            capture_output=True, text=True, check=False, env={"PATH": os.environ.get("PATH", "/usr/bin:/bin")},
+        )
+
+    def test_the_copy_never_uses_the_hosts_caramos_ota(self) -> None:
+        real = Path(cinnamon_patch_check.mint_archive.__file__).read_text(encoding="utf-8")
+        result = self.run_copy(real, Path("/nonexistent"))
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("No module named 'caramos_ota_update'", result.stderr)
 
     def test_crash_in_main_exits_2(self) -> None:
         real = Path(cinnamon_patch_check.mint_archive.__file__).read_text(encoding="utf-8")
         crashing = real + "\n\ndef fetch(url, user_agent):\n    raise RuntimeError('a bug in fetch')\n"
-        result = self.run_copy(crashing, str(Path(cinnamon_patches.__file__).resolve().parents[1]))
+        result = self.run_copy(crashing, Path(cinnamon_patches.__file__).resolve().parents[1])
         self.assertEqual(result.returncode, 2, result.stderr)
         self.assertIn("RuntimeError: a bug in fetch", result.stderr)
 
@@ -419,7 +527,7 @@ class CrashTest(unittest.TestCase):
             "raise RuntimeError('a bug in cinnamon_patches')\n", encoding="utf-8"
         )
         real = Path(cinnamon_patch_check.mint_archive.__file__).read_text(encoding="utf-8")
-        result = self.run_copy(real, str(stub))
+        result = self.run_copy(real, stub)
         self.assertEqual(result.returncode, 2, result.stderr)
         self.assertIn("RuntimeError: a bug in cinnamon_patches", result.stderr)
 

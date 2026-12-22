@@ -1,7 +1,7 @@
 """stamp_test_build: every build from caramos-1.7-packages is a test build (design 4.8).
 
 Changelogs live in temporary trees laid out like the repository. dpkg-parsechangelog and dpkg --compare-versions are
-the real ones (dpkg and dpkg-dev are on the runner); the tests that need them skip without them.
+the real ones (dpkg and dpkg-dev are on the runner); the tests that need them skip without them, and fail in CI.
 """
 
 from __future__ import annotations
@@ -16,13 +16,13 @@ from pathlib import Path
 
 import stamp_test_build as stamp
 
+from .support import require_tools
+
 REPO = Path(__file__).resolve().parents[3]
 TOOL = REPO / "tools" / "build" / "stamp_test_build.py"
 OTA = "packages/caramos-ota/debian/changelog"
 DESKTOP = "packages/caramos-desktop/debian/changelog"
 MAINTAINER = "Vietnam Linux Family <developer@vietnamlinuxfamily.net>"
-NO_DPKG = "dpkg is not installed"
-NO_DPKG_DEV = "dpkg-parsechangelog is not installed (dpkg-dev)"
 
 
 def changelog(package: str, *versions: str) -> str:
@@ -85,8 +85,8 @@ class VersionTests(TreeTestCase):
         self.assertEqual(stamp.read_version(path), "1.7.0~test0-0caramos1")
         self.assertEqual(stamp.real_version(path), "1.7.0-0caramos1")
 
-    @unittest.skipUnless(shutil.which("dpkg"), NO_DPKG)
     def test_should_stamp(self) -> None:
+        require_tools("dpkg")
         self.assertTrue(stamp.should_stamp("1.5.4.12-0caramos1", "1.7.0"))
         self.assertTrue(stamp.should_stamp("1.6.3.1-0caramos1", "1.7.0"))
         self.assertFalse(stamp.should_stamp("1.7.0-0caramos1", "1.7.0"))
@@ -101,8 +101,8 @@ class StampTests(TreeTestCase):
         self.ota = self.write(OTA, self.ota_text)
         self.desktop = self.write(DESKTOP, self.desktop_text)
 
-    @unittest.skipUnless(shutil.which("dpkg-parsechangelog"), NO_DPKG_DEV)
     def test_stamp_prepends_and_keeps_bytes(self) -> None:
+        require_tools("dpkg-parsechangelog")
         self.assertEqual(stamp.stamp_tree(self.tree, 4, auto=False),
                          {"caramos-ota": "1.7.0~test4-0caramos1", "caramos-desktop": "1.7.0~test4-0caramos1"})
         for path, package, old in ((self.ota, "caramos-ota", self.ota_text),
@@ -141,8 +141,8 @@ class StampTests(TreeTestCase):
             stamp.stamp_tree(self.tree, 1, auto=False)
         self.assertEqual(self.desktop.read_text(encoding="utf-8"), self.desktop_text)
 
-    @unittest.skipUnless(shutil.which("dpkg"), NO_DPKG)
     def test_auto_stamps_on_branch(self) -> None:
+        require_tools("dpkg")
         result = self.run_tool("--tree", str(self.tree), "--auto")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.splitlines(),
@@ -150,8 +150,8 @@ class StampTests(TreeTestCase):
         self.assertEqual(stamp.read_version(self.ota), "1.7.0~test0-0caramos1")
         self.assertEqual(stamp.read_version(self.desktop), "1.7.0~test0-0caramos1")
 
-    @unittest.skipUnless(shutil.which("dpkg"), NO_DPKG)
     def test_auto_stops_after_release(self) -> None:
+        require_tools("dpkg")
         for version in ("1.7.0-0caramos1", "1.7.0.1-0caramos1"):
             with self.subTest(version=version):
                 ota_text = changelog("caramos-ota", version, "1.5.4.12-0caramos1")
@@ -171,8 +171,8 @@ class StampTests(TreeTestCase):
             stamp.stamp_tree(self.tree, 0, auto=True)
         self.assertEqual(self.desktop.read_text(encoding="utf-8"), self.desktop_text)
 
-    @unittest.skipUnless(shutil.which("dpkg"), NO_DPKG)
     def test_auto_reads_env(self) -> None:
+        require_tools("dpkg")
         result = self.run_tool("--tree", str(self.tree), "--auto", env={"CARAMOS_TEST_N": "3"})
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("caramos-ota 1.7.0~test3-0caramos1", result.stdout)
@@ -282,8 +282,8 @@ class StampedTreeTests(TreeTestCase):
         with self.assertRaises(ValueError):
             stamp.make_stamped_tree(repo, self.tree / "full", ("caramos-ota",))
 
-    @unittest.skipUnless(shutil.which("dpkg"), NO_DPKG)
     def test_cli_repo_out(self) -> None:
+        require_tools("dpkg")
         repo = self.make_repo()
         out = self.tree / "out"
         out.mkdir()  # mktemp -d gives an empty folder
@@ -310,8 +310,10 @@ class StampedTreeTests(TreeTestCase):
         self.assertTrue((out / DESKTOP).is_file() and not (out / DESKTOP).is_symlink())
 
 
-@unittest.skipUnless(shutil.which("make"), "make is not installed")
 class UploadTestGuardTests(unittest.TestCase):
+    def setUp(self) -> None:
+        require_tools("make")
+
     def test_upload_test_refuses_n0(self) -> None:
         # ~test0 is the number of builds that are never uploaded: neither upload-test takes it, not even with -n.
         for package in ("caramos-ota", "caramos-desktop"):

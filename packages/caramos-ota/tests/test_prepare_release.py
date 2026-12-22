@@ -212,6 +212,57 @@ class PrepareReleaseTests(unittest.TestCase):
             self.assertNotIn("packages/caramos-ota/debian/changelog", message)
             self.assertNotIn("scripts/config.sh", message)
 
+    def test_unexpected_changelog_header_names_the_file(self) -> None:
+        # Both changelogs are debian/changelog of a package in this repository: the message says which file to open.
+        for package, other in (("caramos-ota", "caramos-desktop"), ("caramos-desktop", "caramos-ota")):
+            for text in (VERSION_FILES[f"packages/{other}/debian/changelog"], "", "\n"):
+                with self.subTest(package=package, text=text[:20]), tempfile.TemporaryDirectory() as temp_dir:
+                    root = Path(temp_dir)
+                    write_release_tree(root)
+                    changelog = root / f"packages/{package}/debian/changelog"
+                    changelog.write_text(text, encoding="utf-8")
+                    before = snapshot(root)
+                    with patch_release_paths(root):
+                        for check in (False, True):
+                            with self.assertRaises(RuntimeError) as raised:
+                                prepare_release.prepare("1.7.0", check=check)
+                            self.assertIn(str(changelog), str(raised.exception))
+                            self.assertIn(f"{package} (", str(raised.exception))
+                    self.assertEqual(snapshot(root), before)
+
+    def test_missing_desktop_changelog_changes_nothing(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            write_release_tree(root)
+            desktop_changelog = root / "packages/caramos-desktop/debian/changelog"
+            desktop_changelog.unlink()
+            before = snapshot(root)
+            with patch_release_paths(root):
+                for check in (False, True):
+                    with self.assertRaises(FileNotFoundError) as raised:
+                        prepare_release.prepare("1.7.0", check=check)
+                    self.assertEqual(raised.exception.filename, str(desktop_changelog))
+            self.assertEqual(snapshot(root), before)
+
+    def test_caramos_ota_entry_byte_for_byte(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            write_release_tree(root)
+            with patch_release_paths(root):
+                prepare_release.prepare("1.7.0", check=False, timestamp="Sun, 20 Dec 2026 10:00:00 +0700")
+            self.assertEqual(
+                (root / "packages/caramos-ota/debian/changelog").read_bytes(),
+                (
+                    "caramos-ota (1.7.0-0caramos1) noble; urgency=medium\n"
+                    "\n"
+                    "  * Release CaramOS 1.7.0.\n"
+                    "  * Run all pending timestamp migrations by migration ID ledger.\n"
+                    "\n"
+                    " -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 20 Dec 2026 10:00:00 +0700\n"
+                    "\n" + VERSION_FILES["packages/caramos-ota/debian/changelog"]
+                ).encode(),
+            )
+
     def test_touches_only_version_files(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)

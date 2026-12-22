@@ -349,6 +349,9 @@ def at_login() -> dict[str, Any] | None:
 TRIES_AGAIN_BY_ITSELF = frozenset({auto_update.METERED, auto_update.BATTERY, auto_update.APT_BUSY,
                                    auto_update.OTA_BUSY, auto_update.IN_USE, auto_update.NO_NETWORK,
                                    auto_update.TIME_LIMIT})
+# Waiting for its turn in the rollout, or for packages that are not ready: also by itself, and never worth a notice.
+WAITS_ITS_TURN = frozenset({auto_update.ROLLOUT, auto_update.ROLLOUT_UNREACHABLE, auto_update.NOT_PUBLISHED,
+                            auto_update.NOT_DOWNLOADED})
 WAITING_NOTICE_DAYS = 3
 LOGIN_SILENT = "silent"
 LOGIN_NOTICE = "notice"
@@ -399,6 +402,8 @@ def login_choice(update_info: dict[str, Any], state: dict[str, Any] | None = Non
         return LOGIN_SILENT   # installing it now; its notification comes when it is done
     state = read_state() if state is None else state
     reason = waiting_reason(update_info, state)
+    if reason in WAITS_ITS_TURN:
+        return LOGIN_SILENT
     if reason and reason not in TRIES_AGAIN_BY_ITSELF:
         return LOGIN_WINDOW
     now = now or datetime.now().astimezone()

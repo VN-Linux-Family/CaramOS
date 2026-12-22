@@ -31,7 +31,7 @@ from caramos_ota_update import zalo_update
 from . import auto_update, stats, system_update
 from .app_center import update_installed_app_center
 from .own_apps import update_installed_own_apps
-from .constants import EXIT_APT, EXIT_CANCEL, EXIT_ERROR, EXIT_LATER, EXIT_OK, TOOL_NAME, TOOL_VERSION
+from .constants import EXIT_APT, EXIT_CANCEL, EXIT_ERROR, EXIT_LATER, EXIT_OK, EXIT_PENDING, TOOL_NAME, TOOL_VERSION
 from .errors import OtaError
 from .logging_utils import current_log_file, init_log, log_error, log_info, log_warn, now_iso
 from .manifest import validate_package_name
@@ -164,6 +164,11 @@ def run_migration_update(target_version: str, *, dry_run: bool, unattended: bool
         log_info("caramos-ota-update stopped at the time limit; the rest runs at the next start")
         print("The rest of the update runs at the next start.")
         raise SystemExit(EXIT_LATER)
+    if result.returncode == EXIT_PENDING:
+        # A step waits (rollout, packages not ready): not a failure; the next check runs it again.
+        log_info("caramos-ota-update: part of the update waits; the next check tries again")
+        print("Part of this update waits; CaramOS tries again by itself.")
+        raise SystemExit(EXIT_PENDING)
     if result.returncode != 0:
         log_error(f"caramos-ota-update failed with exit code {result.returncode}")
         print("Error: Migration update failed.")
@@ -339,7 +344,9 @@ Exit codes:
   6  Manifest/state error
   7  Another operation is running
   8  User cancelled
-  9  Time limit of the update at start-up: the rest runs at the next start""",
+  9  Time limit of the update at start-up: the rest runs at the next start
+  10 APT or dpkg is busy with another program
+  11 Part of the update waits (not its turn yet, packages not ready): the next check tries again""",
     )
     parser.add_argument("--check", action="store_true", help="Check for updates only (do not install)")
     parser.add_argument("--upgrade", action="store_true", help="Explicitly upgrade (same as default)")

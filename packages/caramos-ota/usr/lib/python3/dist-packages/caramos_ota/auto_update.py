@@ -149,8 +149,17 @@ IN_USE = "in-use"
 NO_NETWORK = "no-network"
 TIME_LIMIT = "time-limit"
 GAVE_UP = "gave-up"
+# A step of the update waits (exit code 11): its turn in the rollout has not come, the server could not be asked, the
+# packages are not all published or not all downloaded yet. The next check tries again by itself.
+ROLLOUT = "rollout"
+ROLLOUT_UNREACHABLE = "rollout-unreachable"
+NOT_PUBLISHED = "not-published"
+NOT_DOWNLOADED = "not-downloaded"
+# These two need the person: the CaramOS software source is turned off, or a package is held at its old version.
+PPA_DISABLED = "ppa-disabled"
+HELD = "held"
 REASONS = (LIVE, OVERLAY, METERED, BATTERY, DISK, APT_BUSY, OTA_BUSY, FAILED_BEFORE, IN_USE, NO_NETWORK, TIME_LIMIT,
-           GAVE_UP)
+           GAVE_UP, ROLLOUT, ROLLOUT_UNREACHABLE, NOT_PUBLISHED, NOT_DOWNLOADED, PPA_DISABLED, HELD)
 RETRY = frozenset({APT_BUSY, OTA_BUSY})
 
 # How a try ended (state.json and RESULT_FILE).

@@ -1,0 +1,209 @@
+"""Fake packages for the tests: make_deb (files and scripts as given), composed_deb (scripts made by the real
+tools/maintscripts.py with the real lib/) and failpoints (a copy that fails or is killed where a test says).
+
+Paths in `files` are those of the installed system, with or without the first /. A content is text or bytes;
+("target",) is a symlink, and (content, 0o755) a file with that mode instead of 0644.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+PACKAGE_DIR = Path(__file__).resolve().parents[1]
+LIB = PACKAGE_DIR / "lib"
+TOOL = PACKAGE_DIR / "tools/maintscripts.py"
+sys.path.insert(0, str(TOOL.parent))
+
+import maintscripts  # noqa: E402 (tools/ is on no path by itself)
+
+Content = str | bytes | tuple[str] | tuple[str | bytes, int]
+# The commands that QA_KILL_AT counts, apart from dpkg-divert --add and --remove.
+COUNTED = ("mv", "cp", "rm", "ln", "patch")
+COUNT_FILE = "caramos-qa-count"
+SCRIPTS = maintscripts.SCRIPTS
+# In every script with failure points, and in every script that tools/maintscripts.py composed.
+FAILPOINT = "caramos_qa_point"
+COMPOSED = "caramos_event="
+
+# What failpoints() puts at the start of each script. Nothing here acts unless a variable says so.
+#   caramos_qa_point: the n-th call kills dpkg, the script and the process that would run the command, with every
+#   subshell between them: in a subshell $$ is the script's number, so that killing $$ alone would let it run on.
+#   An alias, because a function of sh cannot be called dpkg-divert; sh replaces it only where a command stands.
+FAILPOINTS = (
+    """\
+caramos_qa_point() {
+    [ -n "${QA_KILL_AT:-}" ] || return 0
+    qa_count=0
+    if [ -e "$TMPDIR/COUNT_FILE" ]; then read -r qa_count < "$TMPDIR/COUNT_FILE"; fi
+    qa_count=$((qa_count + 1))
+    echo "$qa_count" > "$TMPDIR/COUNT_FILE"
+    [ "$qa_count" = "$QA_KILL_AT" ] || return 0
+    qa_inner=
+    read -r qa_pid _ < /proc/self/stat
+    while [ "$qa_pid" != "$$" ]; do
+        qa_inner="$qa_pid $qa_inner"
+        read -r _ _ _ qa_pid _ < "/proc/$qa_pid/stat"
+    done
+    kill -9 "$PPID" "$$" $qa_inner
+}
+caramos_qa_divert() {
+    case " $* " in *" --add "* | *" --remove "*) caramos_qa_point ;; esac
+    command dpkg-divert "$@"
+}
+alias dpkg-divert=caramos_qa_divert
+""".replace("COUNT_FILE", COUNT_FILE)
+    + "".join(f'{name}() {{ caramos_qa_point; command {name} "$@"; }}\n' for name in COUNTED)
+)
+# As the last thing the script does, whatever way it ends.
+PREINST_POINTS = """\
+case "${QA_FAIL_AT:-}" in
+    preinst) trap 'exit 1' EXIT ;;
+    kill) trap 'kill -9 "$PPID"' EXIT ;;
+esac
+"""
+POSTINST_POINT = """\
+if [ "${QA_FAIL_AT:-}" = postinst ] && [ "$1" = configure ]; then exit 1; fi
+"""
+
+
+def write_files(tree: Path, files: dict[str, Content] | None) -> None:
+    for path, content in (files or {}).items():
+        target = tree / path.lstrip("/")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if isinstance(content, tuple) and len(content) == 1:
+            target.symlink_to(content[0])
+            continue
+        text, mode = content if isinstance(content, tuple) else (content, 0o644)
+        target.write_bytes(text if isinstance(text, bytes) else text.encode())
+        target.chmod(mode)
+
+
+def _build(tree: Path, deb: Path, version: str, depends: str = "", recommends: str = "") -> Path:
+    """Pack the tree, with a control file, and conffiles and md5sums as debhelper writes them."""
+    name = deb.name.partition("_")[0]
+    control = tree / "DEBIAN"
+    control.mkdir(parents=True, exist_ok=True)
+    fields = [f"Package: {name}", f"Version: {version}", "Architecture: all", "Maintainer: test <test@example.org>"]
+    fields += [f"{field}: {value}" for field, value in (("Depends", depends), ("Recommends", recommends)) if value]
+    (control / "control").write_text("\n".join([*fields, "Description: fake"]) + "\n", encoding="utf-8")
+    # dpkg removes a package whose only files another package also has.
+    copyright_file = tree / "usr/share/doc" / name / "copyright"
+    if not copyright_file.exists():
+        write_files(copyright_file.parent, {"copyright": "fake\n"})
+    regular = sorted(path for path in tree.rglob("*") if path.is_file() and not path.is_symlink())
+    paths = {path.relative_to(tree).as_posix(): path for path in regular if control not in path.parents}
+    conffiles = [path for path in paths if path.startswith("etc/")]
+    if conffiles and not (control / "conffiles").exists():
+        (control / "conffiles").write_text("".join(f"/{path}\n" for path in conffiles), encoding="utf-8")
+    sums = {path: hashlib.md5(file.read_bytes()).hexdigest() for path, file in paths.items() if path not in conffiles}
+    (control / "md5sums").write_text("".join(f"{md5}  {path}\n" for path, md5 in sums.items()), encoding="utf-8")
+    for path in control.iterdir():
+        path.chmod(0o755 if path.name in SCRIPTS else 0o644)
+    command = ["dpkg-deb", "--root-owner-group", "-b", str(tree), str(deb)]
+    result = subprocess.run(command, capture_output=True, text=True, check=False)
+    if result.returncode != 0:
+        raise AssertionError(f"dpkg-deb -b {deb.name} failed:\n{result.stdout}{result.stderr}")
+    return deb
+
+
+def make_deb(
+    folder: Path,
+    name: str,
+    files: dict[str, Content] | None = None,
+    *,
+    version: str = "1",
+    depends: str = "",
+    **scripts: str,
+) -> Path:
+    """<name>_<version>.deb in `folder`. `scripts` maps a control file (postinst, triggers...) to its whole text, the
+    #! line of a script included."""
+    tree = folder / f"{name}_{version}-tree"
+    write_files(tree, files)
+    write_files(tree / "DEBIAN", scripts)
+    return _build(tree, folder / f"{name}_{version}.deb", version, depends)
+
+
+def write_source(
+    folder: Path,
+    binary: str,
+    *,
+    areas: dict[str, str] | None = None,
+    patch_files: dict[str, str] | None = None,
+    checksums: dict[str, list[str]] | None = None,
+) -> None:
+    """The part of a source folder that tools/maintscripts.py reads: debian/<binary>.d/, patches/, data/ and lib/."""
+    (folder / "debian" / binary).mkdir(parents=True)
+    write_files(folder / "debian" / f"{binary}.d", areas)
+    write_files(folder / "patches", patch_files)
+    rows = sorted((path, sha256) for path, known in (checksums or {}).items() for sha256 in known)
+    table = "# test\n" + "".join(f"{path}\t{sha256}\tota:test\n" for path, sha256 in rows)
+    write_files(folder, {maintscripts.CHECKSUMS: table})
+    (folder / "lib").symlink_to(LIB)
+
+
+def composed_deb(
+    folder: Path,
+    name: str,
+    files: dict[str, Content] | None = None,
+    *,
+    version: str = "1",
+    checksums: dict[str, list[str]] | None = None,
+    areas: dict[str, str] | None = None,
+    patch_files: dict[str, str] | None = None,
+    editions: str = "Cinnamon Xfce",
+) -> Path:
+    """<name>_<version>.deb whose scripts tools/maintscripts.py composed from the real lib/.
+
+    `checksums` is its known-checksums.tsv (target path -> sha256 values); `areas` maps `20-x.patches`,
+    `20-x.postinst`... to their text; `patch_files` maps `<name>/<series>/<file name>.patch` to its text.
+    """
+    source = folder / f"{name}_{version}-source"
+    write_source(source, name, areas=areas, patch_files=patch_files, checksums=checksums)
+    tree = source / "debian" / name
+    write_files(tree, files)
+    maintscripts.install(source, name, tree, editions=editions)
+    substvars = (source / f"debian/{name}.substvars").read_text(encoding="utf-8")
+    relations = dict(re.findall(r"^caramos:(\w+)=(.*)$", substvars, re.MULTILINE))
+    return _build(tree, folder / f"{name}_{version}.deb", version, relations["Depends"], relations["Recommends"])
+
+
+def failpoints(deb: Path, folder: Path) -> Path:
+    """The same package, as <name>_<version>-failpoints.deb in `folder`, that can fail or be killed at a chosen point.
+
+    FakeRoot.dpkg chooses it: fail_at="preinst" (the last thing the preinst does is to fail), "kill" (it kills dpkg
+    instead: a power cut), "unpack" (dpkg stops in the middle of the unpack), "postinst" (it fails before anything else
+    on `configure`), or kill_at=n (dpkg and the script are killed before the n-th mv, cp, rm, ln, patch or
+    dpkg-divert --add or --remove of all its scripts). Without them it behaves like `deb`. No released script has any
+    of this.
+
+    What kill_at does not do: only dpkg, the script and the processes between it and the command die, so the other side
+    of a pipe goes on, and with it its next command; and a command that sh does not run by its bare name is not
+    counted (find -exec, xargs, sh -c, /bin/mv, `command dpkg-divert`, a program that changes files itself).
+    """
+    tree = folder / f"{deb.stem}-failpoints-tree"
+    subprocess.run(["dpkg-deb", "-R", str(deb), str(tree)], check=True)
+    control = tree / "DEBIAN"
+    package = re.search(r"^Package: (.*)$", (control / "control").read_text(encoding="utf-8"), re.MULTILINE)[1]
+    for script in SCRIPTS:
+        path = control / script
+        text = path.read_text(encoding="utf-8") if path.exists() else "#!/bin/sh\nset -e\n"
+        first, _, rest = text.partition("\n")
+        if first != "#!/bin/sh":
+            raise ValueError(f"{deb.name}: {script} starts with {first!r}: failpoints() knows only #!/bin/sh")
+        points = {"preinst": PREINST_POINTS, "postinst": POSTINST_POINT}.get(script, "")
+        path.write_text(f"{first}\n{points}{FAILPOINTS}{rest}", encoding="utf-8")
+        path.chmod(0o755)
+    # For fail_at="unpack": dpkg finds the same file in another package.
+    qa_file = f"usr/share/caramos-qa/{package}"
+    write_files(tree, {qa_file: "x\n"})
+    with (control / "md5sums").open("a", encoding="utf-8") as md5sums:
+        md5sums.write(f"{hashlib.md5((tree / qa_file).read_bytes()).hexdigest()}  {qa_file}\n")
+    target = folder / f"{deb.stem}-failpoints.deb"
+    subprocess.run(["dpkg-deb", "--root-owner-group", "-b", str(tree), str(target)], check=True, capture_output=True)
+    shutil.rmtree(tree)
+    return target

@@ -1,0 +1,140 @@
+# Files that the 1.7 packages do not take over, although no package owns them and Mint's image has none, or another
+# one. `iso_seed.py unlisted` reports every other file that takeover-paths.txt does not name. One line each:
+# <path>TAB<reason>, or <folder/>TAB<reason> for everything below a folder. A path that CaramOS writes for its own
+# sake does not belong here: it goes into docs/caramos-1.7-packages/research/takeover-paths.txt, with its writer.
+#
+# A reason that begins with "fetched:" is about what the ISO build downloads. It covers no file in that folder with a
+# name that CaramOS gives (caramos, fcitx-lotus). In a replay (Task 7) it covers nothing: a replay downloads nothing.
+
+# --- The content of CaramOS's own folders that takeover-paths.txt lists as a whole
+/boot/grub/themes/caramos/	content of the listed folder, CaramOS's own (migration 20261005190000)
+/etc/skel/.local/share/locale/	content of the listed folder, compiled catalogs (migrations 20261016220000, 20261117100100)
+/usr/share/backgrounds/CaramOS/	content of the listed folder, CaramOS's own wallpapers (migration 20261118090100)
+/usr/share/plymouth/themes/caramos/	content of the listed folder, copies of /usr/share/backgrounds/caramos (hook 0900)
+
+# --- What the hooks of the ISO build download, into folders that takeover-paths.txt lists
+/usr/share/cinnamon/applets/Cinnamenu@json/4.0/	stays on 1.x machines as it is, also what the hook and migrations changed in it: Cinnamon 6.6 never loads it (plan-phase-2b.md, "What 2c and 2d asked for")
+/usr/share/cinnamon/applets/Cinnamenu@json/5.8/CREDITS	fetched: hook 0170-b
+/usr/share/cinnamon/applets/Cinnamenu@json/5.8/browserBookmarks.js	fetched: hook 0170-b
+/usr/share/cinnamon/applets/Cinnamenu@json/5.8/browserHistory.js	fetched: hook 0170-b
+/usr/share/cinnamon/applets/Cinnamenu@json/5.8/categoriesview.js	fetched: hook 0170-b
+/usr/share/cinnamon/applets/Cinnamenu@json/5.8/contextmenu.js	fetched: hook 0170-b
+/usr/share/cinnamon/applets/Cinnamenu@json/5.8/emoji.js	fetched: hook 0170-b
+/usr/share/cinnamon/applets/Cinnamenu@json/5.8/getFavicons.py	fetched: hook 0170-b
+/usr/share/cinnamon/applets/Cinnamenu@json/5.8/rar.sh	fetched: hook 0170-b
+/usr/share/cinnamon/applets/Cinnamenu@json/5.8/search.py	fetched: hook 0170-b
+/usr/share/cinnamon/applets/Cinnamenu@json/5.8/searchHistory.py	fetched: hook 0170-b
+/usr/share/cinnamon/applets/Cinnamenu@json/5.8/sidebar.js	fetched: hook 0170-b
+/usr/share/cinnamon/applets/Cinnamenu@json/5.8/stylesheet.css	fetched: hook 0170-b
+/usr/share/cinnamon/applets/Cinnamenu@json/5.8/suggestions.js	fetched: hook 0170-b
+/usr/share/cinnamon/applets/Cinnamenu@json/icon.svg	fetched: hook 0170-b
+/usr/share/cinnamon/applets/Cinnamenu@json/icons/	fetched: hook 0170-b
+/usr/share/cinnamon/applets/Cinnamenu@json/metadata.json	fetched: hook 0170-b
+/usr/share/cinnamon/applets/Cinnamenu@json/po/	fetched: hook 0170-b
+/usr/share/cinnamon/applets/weather@mockturtl/	fetched: hook 0170-b
+/usr/share/cinnamon/extensions/blur-overview@nailfarmer.nailfarmer.com/	fetched: hook 0170-b
+/usr/share/cinnamon/extensions/cinnamon-dynamic-wallpaper@TobiZog/	fetched: hook 0170-b
+/usr/share/fonts/truetype/be-vietnam-pro/	fetched: hook 0100-c
+/usr/share/icons/Cinnamon-Delight-Icons/	fetched: hook 0170-a
+/usr/share/icons/Tela-circle-dark/	fetched: hook 0100-c
+/usr/share/icons/Tela-circle-light/	fetched: hook 0100-c
+/usr/share/icons/Tela-circle/	fetched: hook 0100-c
+/usr/share/nemo/actions/copy-path-to-clipboard@claudiux/	fetched: hook 0170-b
+/usr/share/nemo/actions/create-desktop-shortcut@anaximeno/	fetched: hook 0170-b
+/usr/share/nemo/actions/send-with-kdeconnect@rcalixte/	fetched: hook 0170-b
+/usr/share/themes/Cinnamon-Delight/	fetched: hook 0170-a
+/usr/share/themes/Cinnamon-Delight/cinnamon/cinnamon.css.caramos-dock-shell-backup	a copy that migration 20260803120000 leaves; it stays on purpose (plan-phase-2d.md, Task 12)
+
+# --- What stays in caramos-ota (design 4.1.2, 4.1.4)
+/etc/caramos-release	written by caramos-ota at each release (version_metadata.py)
+/var/lib/caramos-ota/	caramos-ota's own state and backups
+/etc/systemd/system/multi-user.target.wants/caramos-ota-boot-update.service	enables a unit of caramos-ota
+/etc/systemd/system/multi-user.target.wants/caramos-ota-dconf-update.service	enables a unit of caramos-ota
+/etc/systemd/system/timers.target.wants/caramos-boot-success.timer	enables a unit of caramos-ota
+/etc/systemd/system/timers.target.wants/caramos-ota-check.timer	enables a unit of caramos-ota
+/etc/systemd/user/default.target.wants/caramos-ota-auto-update-notify.path	enables a unit of caramos-ota
+/etc/systemd/user/pipewire-pulse.service.wants/caramos-sound-level.service	enables a unit of caramos-ota
+/etc/systemd/user/timers.target.wants/caramos-daily-wallpaper.timer	enables a unit of caramos-ota
+/etc/systemd/user/timers.target.wants/caramos-ota-notices.timer	enables a unit of caramos-ota
+/etc/systemd/user/timers.target.wants/caramos-templates.timer	enables a unit of caramos-ota
+
+# --- Written by the build, with Mint's content
+/etc/apt/sources.list	Mint's content with a new time: scripts/customize.sh changes the mirror for the build and back
+/root/.bashrc	Mint's content with a new time: hook 0100-i's sed finds nothing in it
+/root/.profile	Mint's content with a new time: hook 0100-i's sed finds nothing in it
+
+# --- Accounts and settings that Ubuntu packages make when they are installed
+/etc/group	system accounts of the packages; never read out of an image
+/etc/group-	system accounts of the packages; never read out of an image
+/etc/gshadow	system accounts of the packages; never read out of an image
+/etc/gshadow-	system accounts of the packages; never read out of an image
+/etc/passwd	system accounts of the packages; never read out of an image
+/etc/passwd-	system accounts of the packages; never read out of an image
+/etc/shadow	system accounts of the packages; never read out of an image
+/etc/shadow-	system accounts of the packages; never read out of an image
+/etc/ca-certificates.conf	ca-certificates' postinst
+/etc/ca-certificates.conf.dpkg-old	ca-certificates' postinst
+/etc/mdadm/mdadm.conf	mdadm's postinst
+/etc/rc0.d/	update-rc.d, for the init scripts of packages
+/etc/rc1.d/	update-rc.d, for the init scripts of packages
+/etc/rc2.d/	update-rc.d, for the init scripts of packages
+/etc/rc3.d/	update-rc.d, for the init scripts of packages
+/etc/rc4.d/	update-rc.d, for the init scripts of packages
+/etc/rc5.d/	update-rc.d, for the init scripts of packages
+/etc/rc6.d/	update-rc.d, for the init scripts of packages
+/etc/systemd/system/multi-user.target.wants/earlyoom.service	enables a unit of earlyoom
+/etc/systemd/system/multi-user.target.wants/smartd.service	enables a unit of smartmontools
+/etc/systemd/system/multi-user.target.wants/smartmontools.service	enables a unit of smartmontools
+/etc/systemd/system/smartd.service	enables a unit of smartmontools: the unit's other name
+/usr/share/plymouth/themes/ubuntu-text/ubuntu-text.plymouth	plymouth-theme-ubuntu-text's postinst, from its .in file
+
+# --- Caches and indexes, made again whenever a package changes what they are made from
+/boot/initrd.img-6.14.0-37-generic	update-initramfs
+/etc/dconf/db/ibus	dconf update, from ibus.d
+/etc/dconf/db/local	dconf update, from local.d
+/etc/ld.so.cache	ldconfig
+/etc/mailcap	update-mime
+/etc/ssl/certs/	update-ca-certificates
+/usr/lib/locale/locale-archive	locale-gen, from /etc/locale.gen
+/usr/lib/x86_64-linux-gnu/gtk-2.0/2.10.0/immodules.cache	GTK's list of input methods
+/usr/lib/x86_64-linux-gnu/gtk-3.0/3.0.0/immodules.cache	GTK's list of input methods
+/usr/lib/x86_64-linux-gnu/gtk-4.0/4.0.0/printbackends/giomodule.cache	GTK's list of print backends
+/usr/local/share/applications/mimeinfo.cache	update-desktop-database
+/usr/share/applications/mimeinfo.cache	update-desktop-database
+/usr/share/glib-2.0/schemas/gschemas.compiled	glib-compile-schemas
+/usr/share/icons/hicolor/icon-theme.cache	gtk-update-icon-cache
+/usr/share/info/dir	install-info
+/usr/share/info/dir.old	install-info
+/usr/share/mime/XMLnamespaces	update-mime-database, from packages/
+/usr/share/mime/aliases	update-mime-database, from packages/
+/usr/share/mime/application/	update-mime-database, from packages/
+/usr/share/mime/audio/	update-mime-database, from packages/
+/usr/share/mime/chemical/	update-mime-database, from packages/
+/usr/share/mime/font/	update-mime-database, from packages/
+/usr/share/mime/generic-icons	update-mime-database, from packages/
+/usr/share/mime/globs	update-mime-database, from packages/
+/usr/share/mime/globs2	update-mime-database, from packages/
+/usr/share/mime/icons	update-mime-database, from packages/
+/usr/share/mime/image/	update-mime-database, from packages/
+/usr/share/mime/inode/	update-mime-database, from packages/
+/usr/share/mime/magic	update-mime-database, from packages/
+/usr/share/mime/message/	update-mime-database, from packages/
+/usr/share/mime/mime.cache	update-mime-database, from packages/
+/usr/share/mime/model/	update-mime-database, from packages/
+/usr/share/mime/multipart/	update-mime-database, from packages/
+/usr/share/mime/subclasses	update-mime-database, from packages/
+/usr/share/mime/text/	update-mime-database, from packages/
+/usr/share/mime/treemagic	update-mime-database, from packages/
+/usr/share/mime/types	update-mime-database, from packages/
+/usr/share/mime/version	update-mime-database, from packages/
+/usr/share/mime/video/	update-mime-database, from packages/
+/usr/share/mime/x-content/	update-mime-database, from packages/
+/usr/share/mime/x-epoc/	update-mime-database, from packages/
+/var/cache/	caches
+/var/lib/apt/	apt's own state
+/var/lib/command-not-found/	command-not-found's index of packages
+/var/lib/dpkg/	dpkg's own state
+/var/lib/smartmontools/	smartmontools' list of drives
+/var/lib/systemd/	systemd's own state
+/var/lib/ucf/	ucf's own state
+/var/log/	logs of the build

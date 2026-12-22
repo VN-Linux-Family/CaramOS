@@ -98,6 +98,7 @@ class SeedInFakeRootTests(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.root = FakeRoot(Path(tmp.name), traced=True)
         self.addCleanup(self.root.close)
+        self.root.mint()
         self.ledger = self.root.base / LEDGER
         self.release_file = self.root.base / RELEASE_FILE
 

@@ -1,6 +1,8 @@
-# Patch files, the files they are tested on and vendored sources stay as they are, byte for byte: tests compare their
-# checksums, and a patch can have a context line of nothing but spaces that a whitespace fix would break.
+# Patch files, the files they are tested on, vendored sources and the reference copies of other packages' files stay as
+# they are, byte for byte: tests and dpkg compare their checksums, and a patch can have a context line of nothing but
+# spaces that a whitespace fix would break.
 packages/caramos-desktop/patches/** -text -whitespace
 packages/caramos-desktop/tests/data/** -text -whitespace
 packages/caramos-desktop/vendor/** -text -whitespace
 packages/caramos-artwork/files/** -text -whitespace
+packages/caramos-desktop/payload/*/usr/share/caramos/originals/** -text -whitespace

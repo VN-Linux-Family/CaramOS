@@ -3,7 +3,7 @@ Section: misc
 Priority: optional
 Maintainer: Vietnam Linux Family <developer@vietnamlinuxfamily.net>
 Standards-Version: 4.6.2
-Build-Depends: debhelper-compat (= 13)
+Build-Depends: debhelper-compat (= 13), python3:any, gettext, patch
 Rules-Requires-Root: no
 
 Package: caramos-desktop-cinnamon
@@ -16,7 +16,9 @@ Depends: ${misc:Depends},
  caramos-branding (= ${binary:Version}),
  caramos-ota (>= 1.7.0~),
  fcitx5,
- fcitx5-lotus
+ fcitx5-lotus,
+ ${caramos:Depends}
+Recommends: ${caramos:Recommends}
 Description: CaramOS Cinnamon desktop (metapackage)
  Installing this package turns a Linux Mint Cinnamon system into CaramOS
  Cinnamon. It depends on what CaramOS cannot work without: the Mint
@@ -33,7 +35,9 @@ Depends: ${misc:Depends},
  caramos-branding (= ${binary:Version}),
  caramos-ota (>= 1.7.0~),
  fcitx5,
- fcitx5-lotus
+ fcitx5-lotus,
+ ${caramos:Depends}
+Recommends: ${caramos:Recommends}
 Description: CaramOS Xfce desktop (metapackage)
  Installing this package turns a Linux Mint Xfce system into CaramOS
  Xfce. It depends on what CaramOS cannot work without: the Mint Xfce
@@ -43,7 +47,11 @@ Description: CaramOS Xfce desktop (metapackage)
 Package: caramos-settings-common
 Architecture: all
 Depends: ${misc:Depends},
- caramos-ota (>= 1.7.0~)
+ caramos-ota (>= 1.7.0~),
+ python3,
+ dconf-cli,
+ ${caramos:Depends}
+Recommends: ${caramos:Recommends}
 Description: CaramOS system settings shared by every edition
  System files that CaramOS owns on both the Cinnamon and the Xfce
  edition: configuration drop-ins, default applications and the
@@ -52,7 +60,9 @@ Description: CaramOS system settings shared by every edition
 Package: caramos-settings-cinnamon
 Architecture: all
 Depends: ${misc:Depends},
- caramos-settings-common (= ${binary:Version})
+ caramos-settings-common (= ${binary:Version}),
+ ${caramos:Depends}
+Recommends: ${caramos:Recommends}
 Description: CaramOS default settings for Cinnamon
  The Cinnamon defaults of CaramOS: panel layout, applets and desktop
  settings for the Cinnamon edition.
@@ -60,7 +70,9 @@ Description: CaramOS default settings for Cinnamon
 Package: caramos-settings-xfce
 Architecture: all
 Depends: ${misc:Depends},
- caramos-settings-common (= ${binary:Version})
+ caramos-settings-common (= ${binary:Version}),
+ ${caramos:Depends}
+Recommends: ${caramos:Recommends}
 Description: CaramOS default settings for Xfce
  The Xfce defaults of CaramOS: panel layout, menu, file manager actions
  and desktop settings for the Xfce edition.
@@ -68,7 +80,10 @@ Description: CaramOS default settings for Xfce
 Package: caramos-branding
 Architecture: all
 Depends: ${misc:Depends},
- caramos-ota (>= 1.7.0~)
+ caramos-settings-common (= ${binary:Version}),
+ caramos-ota (>= 1.7.0~),
+ ${caramos:Depends}
+Recommends: ${caramos:Recommends}
 Description: CaramOS name, logos and artwork
- The CaramOS identity: boot splash, boot menu name, wallpapers, logos,
- fonts, themes and the look of the login screen.
+ The CaramOS identity: name, logos, wallpapers, boot menu, boot splash and
+ the look of the login screen.

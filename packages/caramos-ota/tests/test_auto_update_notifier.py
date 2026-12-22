@@ -84,6 +84,26 @@ class SwitchTests(unittest.TestCase):
         with mock.patch.object(notifier, "enabled", return_value=False):
             self.assertEqual("", notifier.waiting_reason(UPDATE, {system.STATUS_KEY: last}))
 
+    def test_a_failed_try_is_not_current_once_a_later_run_got_further(self) -> None:
+        # The automatic try failed, then "Update now" installed that step and another one waits (exit code 11).
+        failed_at = datetime(2026, 11, 23, 3, 0).astimezone().isoformat()
+        later = datetime(2026, 11, 23, 9, 0).astimezone().isoformat()
+        earlier = datetime(2026, 11, 23, 1, 0).astimezone().isoformat()
+        failed = {"at": failed_at, "outcome": system.FAILED, "reason": "", "update": system.update_key(UPDATE)}
+        with mock.patch.object(notifier, "enabled", return_value=True):
+            for status, finished, expected in (("pending", later, ""), ("pending", earlier, system.FAILED_BEFORE),
+                                               ("failed", later, system.FAILED_BEFORE),
+                                               ("pending", "garbage", system.FAILED_BEFORE)):
+                with self.subTest(status=status, finished=finished):
+                    state = {system.STATUS_KEY: failed,
+                             "transaction": {"status": status, "finished_at": finished}}
+                    self.assertEqual(expected, notifier.waiting_reason(UPDATE, state))
+        stale = {"outcome": system.FAILED, "finished_at": failed_at, "update_key": system.update_key(UPDATE)}
+        state = {"available_update": UPDATE, "transaction": {"status": "pending", "finished_at": later}}
+        self.assertFalse(notifier.relevant(dict(stale, finished_at=failed_at), state, datetime(2026, 11, 23, 12, 0).astimezone()))
+        state["transaction"]["finished_at"] = earlier
+        self.assertTrue(notifier.relevant(stale, state, datetime(2026, 11, 23, 12, 0).astimezone()))
+
     def test_every_reason_has_a_sentence(self) -> None:
         for reason in system.REASONS:
             with self.subTest(reason=reason):

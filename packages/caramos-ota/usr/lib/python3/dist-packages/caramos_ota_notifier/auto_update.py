@@ -99,16 +99,30 @@ def read_state(path: Path = STATE_FILE) -> dict[str, Any]:
     return state if isinstance(state, dict) else {}
 
 
+def superseded(failed_at: Any, state: dict[str, Any]) -> bool:
+    """A later run of the updater ended with a step that waits: it got past what failed, so the failure is no longer
+    how things stand (exit code 11 after "Update now" followed a failed automatic try)."""
+
+    latest = state.get("transaction")
+    if not isinstance(latest, dict) or latest.get("status") != "pending":
+        return False
+    try:
+        return datetime.fromisoformat(str(latest.get("finished_at"))) > datetime.fromisoformat(str(failed_at))
+    except (TypeError, ValueError):
+        return False
+
+
 def waiting_reason(update_info: dict[str, Any] | None, state: dict[str, Any] | None = None) -> str:
     """Why automatic updates did not install this update (auto_update.REASONS); "" when they are off or did not try."""
 
     if not update_info or not enabled():
         return ""
-    last = (read_state() if state is None else state).get(auto_update.STATUS_KEY)
+    state = read_state() if state is None else state
+    last = state.get(auto_update.STATUS_KEY)
     if not isinstance(last, dict) or last.get("update") != auto_update.update_key(update_info):
         return ""
     if last.get("outcome") == auto_update.FAILED:
-        return auto_update.FAILED_BEFORE
+        return "" if superseded(last.get("at"), state) else auto_update.FAILED_BEFORE
     reason = str(last.get("reason") or "")
     return reason if last.get("outcome") == auto_update.SKIPPED and reason in auto_update.REASONS else ""
 
@@ -181,7 +195,8 @@ def relevant(result: dict[str, Any] | None, state: dict[str, Any], now: datetime
         return False
     if result.get("outcome") == auto_update.FAILED:
         waiting = state.get("available_update")
-        return isinstance(waiting, dict) and auto_update.update_key(waiting) == result.get("update_key")
+        return (isinstance(waiting, dict) and auto_update.update_key(waiting) == result.get("update_key")
+                and not superseded(result.get("finished_at"), state))
     return result.get("outcome") == auto_update.DONE
 
 

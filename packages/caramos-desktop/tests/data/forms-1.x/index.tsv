@@ -1,7 +1,6 @@
 # The forms of the files of ../mint-22.3 that CaramOS 1.x left on machines, besides today's patched one.
 # The diffs hold lines of Mint's packages: cinnamon-common GPL-2+, mintreport GPL-3+. The added lines are CaramOS's
-# (2026 Vietnam Linux Family, GPL-3+). patches/README.md names the holders; debian/copyright gets the same in Task 3 of
-# docs/caramos-1.7-packages/plan-phase-2d.md.
+# (2026 Vietnam Linux Family, GPL-3+). patches/README.md and debian/copyright.d/60-cinnamon-code name the holders.
 # path	sha256	where it is found	diff from Mint's file, in patches/
 /usr/share/cinnamon/applets/systray@cinnamon.org/applet.js	a0b92d13050773962a2eb1ab5a6a94fe72d708464d4431dfab01f04121635261	installed from the 1.5.4 ISO, until the first Cinnamon update: hook 0170's cap of 16 px and centred icon too	tray-order/6.6/applet.js.1x-a0b92d13.patch
 /usr/share/cinnamon/applets/calendar@cinnamon.org/calendar.js	a62b1b2387e8bddf83aae32309cb5ae166c778fbb0c1f27f323db32c96d32142	1.5.0 to 1.5.4.12: the lunar mark is red	lunar/6.6/calendar.js.1x-a62b1b23.patch

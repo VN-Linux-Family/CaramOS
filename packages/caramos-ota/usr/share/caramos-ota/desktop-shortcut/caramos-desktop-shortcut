@@ -32,6 +32,7 @@ from urllib.parse import quote
 
 SPICE = "create-desktop-shortcut@anaximeno"
 SPICE_SCRIPT = Path("/usr/share/nemo/actions") / SPICE / "action.py"
+SYSTEM_LOCALE = "/usr/share/locale"
 TRUST_KEY = "metadata::xfce-exe-checksum"  # Xfce 4.18: a launcher outside the system folders runs when it matches
 REMOTE_FOLDER_ICON = "folder-remote"
 MAX_NAME_BYTES = 200  # a file name has 255 bytes at most; this leaves room for " (99).desktop"
@@ -202,10 +203,20 @@ def desktop_folder() -> Path | None:
     return None
 
 
-def tell_not_created() -> None:
-    """The spice's own message, in its translation (migration 20261117100100 puts it in ~/.local/share/locale)."""
+def spice_translation() -> gettext.NullTranslations:
+    """The spice's texts in the person's language: from ~/.local/share/locale, where migration 20261117100100 puts
+    them, or else from the system's folder, where caramos-settings-common has them from 1.7.0 on."""
 
-    translation = gettext.translation(SPICE, localedir=os.path.expanduser("~/.local/share/locale"), fallback=True)
+    for folder in (os.path.expanduser("~/.local/share/locale"), SYSTEM_LOCALE):
+        if gettext.find(SPICE, folder):
+            return gettext.translation(SPICE, folder)
+    return gettext.NullTranslations()
+
+
+def tell_not_created() -> None:
+    """The spice's own message, in its translation."""
+
+    translation = spice_translation()
     try:
         import gi
 

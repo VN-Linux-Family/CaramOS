@@ -1,0 +1,8 @@
+[Desktop Entry]
+# CaramOS: hides /usr/share/applications/kbd-layout-viewer5.desktop from the menu: it only draws the keys of a layout.
+Type=Application
+Name=Keyboard layout viewer
+Exec=kbd-layout-viewer5
+Icon=input-keyboard
+Categories=Qt;KDE;Utility;
+NoDisplay=true

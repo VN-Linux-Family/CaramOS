@@ -305,10 +305,17 @@ caramos_divert_finish() {
         return 0
     fi
     rm -f -- "$diverted.dpkg-new" || return
-    if ! caramos_divert_there "$diverted" || caramos_original_fixed "$file"; then
+    if ! caramos_divert_there "$diverted"; then
         return 0
     fi
     recorded=$(caramos_recorded_md5 "$3" "$1") || return
+    if caramos_original_fixed "$file"; then
+        # Next to a patched file that a person froze: caramos_undivert deletes it only after the diversion.
+        if [ "$5" = patched ] && caramos_divert_is "$diverted" "$recorded"; then
+            rm -f -- "$diverted" || return
+        fi
+        return 0
+    fi
     if caramos_divert_same "$diverted" "$file"; then
         rm -f -- "$diverted" || return
     elif [ -L "$file" ] && caramos_divert_ours "$1" "$5"; then

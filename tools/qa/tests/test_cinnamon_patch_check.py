@@ -153,8 +153,12 @@ def _change_line(root: Path, path: str, line: str) -> None:
 
 
 def _copy_patches(folder: Path) -> Path:
+    """A copy of patches/, with the .patches lines of debian/ next to it."""
+
     patches = folder / "patches"
     shutil.copytree(cinnamon_patch_check.PATCHES, patches)
+    for file in (DESKTOP / "debian").glob("*.d/*.patches"):
+        _write(folder, file.relative_to(DESKTOP).as_posix(), file.read_text(encoding="utf-8"))
     return patches
 
 
@@ -165,6 +169,8 @@ def _xfce_patches(folder: Path) -> Path:
     target = "usr/share/xfce4/panel/plugins/whiskermenu.desktop"
     _write(patches, "whiskermenu-in-panel/4.18/whiskermenu.desktop.patch",
            f"--- a/{target}\n+++ b/{target}\n@@ -1 +1 @@\n-a\n+b\n")
+    _write(folder, "debian/caramos-settings-xfce.d/20-plugins.patches",
+           f"whiskermenu-in-panel /{target} xfce4-whiskermenu-plugin local:.distrib\n")
     return patches
 
 
@@ -247,6 +253,39 @@ class PatchFilesTest(unittest.TestCase):
 
         with mock.patch.object(cinnamon_patch_check, "PATCHES", patches), self.assertRaisesRegex(ValueError, CALENDAR):
             cinnamon_patch_check.main(["--mirror", MIRROR], fetch=fetch)
+
+    def test_the_owner_is_the_one_of_the_line(self) -> None:
+        # Not a guess from the path: a file of Cinnamon's folder that another package ships is not Mint's to check.
+        owners = {patch.path: patch.owner for patch in
+                  cinnamon_patch_check.load_patches(cinnamon_patch_check.PATCHES)}
+        self.assertEqual(owners, {row[0].lstrip("/"): row[1] for row in _mint_index() if row[4] != "-"})
+        patches = _copy_patches(self.temp)
+        lines = self.temp / "debian/caramos-settings-cinnamon.d/20-code.patches"
+        text = lines.read_text(encoding="utf-8")
+        lines.write_text(text.replace("panel.js cinnamon-common", "panel.js another-package"), encoding="utf-8")
+        loaded = cinnamon_patch_check.load_patches(patches)
+        self.assertEqual(cinnamon_patch_check.not_checked(loaded), ["not checked here: taskbar-room"])
+
+    def test_a_patch_without_a_line_is_refused(self) -> None:
+        patches = _copy_patches(self.temp)
+        lines = self.temp / "debian/caramos-settings-cinnamon.d/20-code.patches"
+        text = lines.read_text(encoding="utf-8")
+        for case, new in (
+            ("no line", "".join(line for line in text.splitlines(True) if not line.startswith("taskbar-room "))),
+            ("another name", text.replace("taskbar-room /", "tray-order /")),
+        ):
+            with self.subTest(case):
+                lines.write_text(new, encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, f"taskbar-room: no .patches line names {re.escape(PANEL)}"):
+                    cinnamon_patch_check.patches_to_check(patches)
+        lines.write_text("taskbar-room panel.js\n", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "20-code.patches: <name> <target path> <owner>"):
+            cinnamon_patch_check.load_patches(patches)
+
+    def test_undeclared_patches_have_no_line_yet(self) -> None:
+        declared = {line.name for line in cinnamon_patch_check.load_lines(DESKTOP / "debian")}
+        both = sorted(declared & set(cinnamon_patch_check.UNDECLARED))
+        self.assertEqual(both, [], "they have a .patches line now: delete them from UNDECLARED")
 
     def test_file_name_and_target_agree(self) -> None:
         patches = _copy_patches(self.temp)
@@ -852,7 +891,7 @@ class CrashTest(unittest.TestCase):
         temp = checkout / "tools/qa"
         temp.mkdir(parents=True)
         if patches:
-            shutil.copytree(cinnamon_patch_check.PATCHES, checkout / "packages/caramos-desktop/patches")
+            _copy_patches(checkout / "packages/caramos-desktop")
         (temp / "cinnamon_patch_check.py").write_bytes(Path(cinnamon_patch_check.__file__).read_bytes())
         (temp / "mint_archive.py").write_text(mint_archive_text, encoding="utf-8")
         script = str(temp / "cinnamon_patch_check.py")

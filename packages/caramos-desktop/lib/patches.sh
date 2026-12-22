@@ -58,42 +58,71 @@ caramos_patches_alone() {
     fi
 }
 
-# caramos_patches_release NAME PATH...: the diversions of a group are about to go (prerm remove, postrm). When the
-# diverted file of one of them is damaged, its patched file stays (caramos_undivert), so the others stay too: their
-# diverted files go, and the owner's next update brings clean files for all of them.
+# caramos_patches_release NAME PATH...: the diversions of a group are about to go (prerm remove, postrm). When one of
+# its patched files stays, because its diverted file is damaged or gone, or because a person froze it, the others stay
+# too: their diverted files go, so that caramos_undivert keeps them, and the owner's next update brings clean files.
 caramos_patches_release() {
-    local by damaged diverted name path status
+    local by diverted kept name path
     name=$1
     shift
-    damaged=
+    kept=
     for path in "$@"; do
         by=$(dpkg-divert --listpackage "$path") || return
         if [ "$by" != "$DPKG_MAINTSCRIPT_PACKAGE" ]; then
             continue
         fi
-        status=0
-        caramos_divert_damaged "$path" || status=$?
-        case $status in
-            0)
-                damaged=$(dpkg-divert --truename "$path") || return
-                break
-                ;;
-            1) ;;
-            *) return "$status" ;;
-        esac
+        caramos_patches_stays "$name" "$path" || return
+        if [ -n "$caramos_patches_kept" ]; then
+            kept=$path
+            break
+        fi
     done
-    if [ -z "$damaged" ]; then
+    if [ -z "$kept" ]; then
         return 0
     fi
-    caramos_log "patch: waiting for $name, $damaged is damaged"
     for path in "$@"; do
         by=$(dpkg-divert --listpackage "$path") || return
         diverted=$(dpkg-divert --truename "$path") || return
-        if [ "$by" = "$DPKG_MAINTSCRIPT_PACKAGE" ] && [ "$diverted" != "$damaged" ] &&
+        if [ "$by" = "$DPKG_MAINTSCRIPT_PACKAGE" ] && [ "$path" != "$kept" ] &&
             caramos_divert_plain "$DPKG_ROOT$path"; then
             rm -f -- "$DPKG_ROOT$diverted" || return
         fi
     done
+}
+
+# caramos_patches_stays NAME PATH: will caramos_undivert leave the patched file at PATH, which this package diverts?
+# caramos_patches_kept says so, with a log line. A file whose owner is gone goes, and nobody calls it any more.
+caramos_patches_stays() {
+    local diverted file owners recorded status
+    caramos_patches_kept=
+    file=$DPKG_ROOT$2
+    diverted=$(dpkg-divert --truename "$2") || return
+    status=0
+    caramos_divert_damaged "$2" || status=$?
+    case $status in
+        0)
+            caramos_log "patch: waiting for $1, $diverted is damaged"
+            caramos_patches_kept=yes
+            return 0
+            ;;
+        1) ;;
+        *) return "$status" ;;
+    esac
+    owners=$(caramos_divert_owners "$2") || return
+    if [ -z "$owners" ] || ! caramos_divert_plain "$file"; then
+        return 0
+    fi
+    if ! caramos_divert_there "$DPKG_ROOT$diverted"; then
+        # Somebody deleted it. But when a removal was cut, it is the original that is at PATH already.
+        recorded=$(caramos_recorded_md5 "$owners" "$2") || return
+        if [ -n "$recorded" ] && ! caramos_divert_is "$file" "$recorded"; then
+            caramos_log "patch: waiting for $1, $diverted is damaged"
+            caramos_patches_kept=yes
+        fi
+    elif caramos_original_fixed "$file" && ! caramos_divert_same "$DPKG_ROOT$diverted" "$file"; then
+        caramos_log "patch: $1 stays patched, $2 cannot be changed"
+        caramos_patches_kept=yes
+    fi
 }
 
 # caramos_patches_group FOLDER NAME: FOLDER holds the manifest. The steps of TC-MS-08, 09 and 10.

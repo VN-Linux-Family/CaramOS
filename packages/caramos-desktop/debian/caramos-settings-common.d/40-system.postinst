@@ -1,0 +1,78 @@
+# Memory, and the services CaramOS switches off (plan-phase-2c Task 10; design 4.1.1, 4.2 G).
+#
+# zram: /usr/lib/systemd/zram-generator.conf.d/00-caramos.conf beats the main file, whoever wrote that one. So when a
+# person has settings of their own in /etc/systemd/zram-generator.conf, or deleted it (no zram), a link to /dev/null
+# takes our drop-in out, systemd's own way. Back to CaramOS's values: the package's file, and the link deleted. This
+# runs after 40-system.originals put a file of CaramOS's back; the sha256 is the text of migration v1_0_3, for one that
+# could not go back. Without systemd-zram-generator (only recommended: who removed it has no zram) there is no record of
+# that file, and nothing to do.
+#
+# Units: on a system built from packages (a seeded ledger, 10-seed) the units of other packages below go off, once. On
+# a 1.x machine the migrations did it, and a person may have switched one on since. units-switched-off has the name of
+# each unit before it goes off, so that the removal (40-system.postrm) can switch on all that went off, wherever a kill
+# came; its last line "# done" says that no later version looks at the units again. They stop at the next start. The last
+# line "# removing" is a removal that was cut: the units in the list go off again, and no other, because one that was on
+# when it began is on by a person's wish.
+
+# caramos_system_note STATE LINE: STATE, on disk, with one more line, and without an earlier # line.
+caramos_system_note() {
+    rm -f -- "$1.caramos-new" || return # after a kill; never written through
+    if [ -e "$1" ]; then
+        sed '/^#/d' "$1" > "$1.caramos-new" || return
+    else
+        : > "$1.caramos-new" || return
+    fi
+    printf '%s\n' "$2" >> "$1.caramos-new" || return
+    caramos_settle "$1.caramos-new" "$1" || return
+}
+
+case "$1" in
+    configure)
+        link=$DPKG_ROOT/etc/systemd/zram-generator.conf.d/00-caramos.conf
+        recorded=$(caramos_recorded_md5 systemd-zram-generator /etc/systemd/zram-generator.conf)
+        if [ -n "$recorded" ] && [ ! -e "$link" ] && [ ! -L "$link" ]; then
+            file=$(caramos_real /etc/systemd/zram-generator.conf)
+            own=yes
+            if [ -f "$file" ]; then
+                md5=$(caramos_md5 "$file")
+                sha256=$(caramos_sha256 "$file")
+                if [ "$md5" = "$recorded" ] ||
+                    [ "$sha256" = 26a91d3eff236064bf774af09bea3256d47020096f387b89189c67d4512cad7c ]; then
+                    own=no
+                fi
+            fi
+            if [ "$own" = yes ]; then
+                # From inside the root, here and below: mkdir -p tries every folder of a path that it is given.
+                (cd -- "$DPKG_ROOT/" && mkdir -p -- ./etc/systemd/zram-generator.conf.d)
+                ln -s -T -- /dev/null "$link"
+                caramos_log "zram: /etc/systemd/zram-generator.conf has settings of its own, CaramOS's are left out"
+            fi
+        fi
+
+        state=$DPKG_ROOT/var/lib/caramos/units-switched-off
+        last=$(tail -n 1 -- "$state" 2>/dev/null) || last=
+        if grep -qs '"seeded":' "$DPKG_ROOT/var/lib/caramos-ota/migrations.json" && [ "$last" != "# done" ]; then
+            units="cups-browsed.service kerneloops.service fwupd-refresh.timer"
+            if grep -Eqs '^EDITION="?Xfce"?$' "$(caramos_real /etc/linuxmint/info)"; then
+                units="$units ModemManager.service"
+            fi
+            (cd -- "$DPKG_ROOT/" && mkdir -p -- ./var/lib/caramos)
+            for unit in $units; do
+                if [ ! -f "$DPKG_ROOT/usr/lib/systemd/system/$unit" ]; then
+                    continue
+                fi
+                if ! grep -qsxF -e "$unit" -- "$state"; then
+                    if [ "$last" = "# removing" ] || ! deb-systemd-helper --quiet was-enabled "$unit"; then
+                        continue
+                    fi
+                    caramos_system_note "$state" "$unit"
+                fi
+                deb-systemd-helper disable "$unit" > /dev/null
+                # A package that is unpacked and not configured yet has no record of its unit: without one its own
+                # script would switch the unit on after us.
+                deb-systemd-helper update-state "$unit" > /dev/null
+            done
+            caramos_system_note "$state" "# done"
+        fi
+        ;;
+esac

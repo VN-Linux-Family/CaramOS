@@ -1,0 +1,9 @@
+[Desktop Entry]
+# CaramOS: hides /usr/share/applications/mintupdate.desktop from the menu: CaramOS's Update Center brings the updates.
+Type=Application
+Name=Update Manager
+Name[vi]=Trình Quản lý Cập nhật
+Exec=mintupdate
+Icon=mintupdate
+Categories=Application;System;Settings;XFCE;X-XFCE-SettingsDialog;X-XFCE-SystemSettings;
+NoDisplay=true

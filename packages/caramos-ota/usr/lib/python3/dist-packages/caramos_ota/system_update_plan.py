@@ -9,14 +9,16 @@ What plan() decides
     waiting, so the security ones go first and the rest follows in later runs, a part each time.
 
 What never installs here
-    Held packages (apt-mark hold); caramos-ota and caramos-app-center (the OTA path updates them); the NVIDIA
-    driver packages (nvidia-*, libnvidia-*, xserver-xorg-video-nvidia*: Driver Check looks after them). Every package
-    whose candidate comes from the CaramOS PPA: the OTA path upgrades it (own_apps), at the percentage of its release,
-    and this run must not go around that. An Ubuntu or Mint upgrade that would upgrade one of them along with it waits
-    too, until the OTA path has done it. A package of the PPA that is not installed yet holds nothing back and comes in
-    with the upgrade that needs it: the OTA path never installs a new one, so the wait, a security fix's too, would
-    never end. Any package whose upgrade would remove another one, or cannot be installed (broken dependencies): unlike
-    apt's dist-upgrade, this run removes nothing.
+    Held packages (apt-mark hold). An upgrade that needs another version of a held package, or that a held one does
+    not go with, waits too, and the log names the held one; the others go in without it. caramos-ota and
+    caramos-app-center (the OTA path updates them); the NVIDIA driver packages (nvidia-*, libnvidia-*,
+    xserver-xorg-video-nvidia*: Driver Check looks after them). Every package whose candidate comes from the CaramOS
+    PPA: the OTA path upgrades it (own_apps), at the percentage of its release, and this run must not go around that.
+    An Ubuntu or Mint upgrade that would upgrade one of them along with it waits too, until the OTA path has done it. A
+    package of the PPA that is not installed yet holds nothing back and comes in with the upgrade that needs it: the
+    OTA path never installs a new one, so the wait, a security fix's too, would never end. Any package whose upgrade
+    would remove another one, or cannot be installed (broken dependencies): unlike apt's dist-upgrade, this run removes
+    nothing.
 
 The kernel group
     The kernel meta packages, linux-image-*, linux-modules-* (with linux-modules-nvidia-*, the prebuilt NVIDIA
@@ -49,6 +51,7 @@ MAX_PACKAGES = 150
 
 # Why a package is not in the plan (Plan.skipped); the log names each one (system_update).
 HELD = "held"
+NEEDS_HELD = "needs-held"         # it cannot go in without a change of held packages: "needs-held: libcurl4t64"
 PROTECTED = "protected"
 CARAMOS_PPA = "caramos-ppa"       # the OTA path upgrades it
 WOULD_REMOVE = "would-remove"     # it would remove a package, upgrade one of the CaramOS PPA's, or break (Pkg.removes)
@@ -74,6 +77,7 @@ class Pkg:
     origins are the archives the candidate version is in ("noble-security", "noble-updates"...). removes are the
     packages APT would remove to upgrade this one, or why this run cannot install it (see system_update_apt). is_dkms
     is true only for an NVIDIA DKMS driver (nvidia-dkms-*). from_caramos_ppa: the candidate is the CaramOS PPA's.
+    needs_held: the held packages in the way of this upgrade.
     """
 
     name: str
@@ -85,6 +89,7 @@ class Pkg:
     has_prebuilt_modules_for_candidate_kernel: bool
     removes: tuple[str, ...]
     from_caramos_ppa: bool = False
+    needs_held: tuple[str, ...] = ()
 
 
 @dataclass
@@ -128,6 +133,8 @@ def _blocker(pkg: Pkg) -> str | None:
         return CARAMOS_PPA
     if pkg.held:
         return HELD
+    if pkg.needs_held:
+        return f"{NEEDS_HELD}: {', '.join(pkg.needs_held)}"
     if pkg.removes:
         return WOULD_REMOVE
     return None

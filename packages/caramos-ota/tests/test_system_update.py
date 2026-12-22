@@ -23,8 +23,8 @@ NOW = datetime(2026, 12, 13, 12, 0, tzinfo=timezone.utc)
 BUSY = "E: Could not get lock /var/lib/dpkg/lock-frontend. It is held by process 4242 (apt-get)"
 
 
-def pkg(name, origins=UPDATES, *, removes=(), ppa=False):
-    return Pkg(name, "1", "2", origins, False, False, False, removes, ppa)
+def pkg(name, origins=UPDATES, *, removes=(), ppa=False, needs_held=()):
+    return Pkg(name, "1", "2", origins, False, False, False, removes, ppa, needs_held)
 
 
 class FakeRunner:
@@ -274,6 +274,13 @@ class SkippedLogTests(RunTestCase):
                          pkg("fcitx5", ppa=True), pkg("nvidia-driver-580", removes=("x",)), pkg("a")),
             ["info: System update skipped: bar (would-remove: broken dependencies), fcitx5 (caramos-ppa), "
              "foo (would-remove: removes old-lib, old-tool), nvidia-driver-580 (protected)"])
+
+    def test_an_upgrade_that_needs_a_held_package_names_it(self):
+        self.assertEqual(
+            self.skipped(pkg("a", SECURITY), pkg("curl", SECURITY, needs_held=("libcurl4t64",)),
+                         pkg("tools", SECURITY, needs_held=("libcurl4t64", "libssl3t64"))),
+            ["info: System update skipped: curl [security] (needs-held: libcurl4t64), "
+             "tools [security] (needs-held: libcurl4t64, libssl3t64)"])
 
     def test_only_the_member_that_waits_has_a_detail_in_the_kernel_group(self):
         lines = self.skipped(pkg(KERNEL_MEMBERS[0], SECURITY, removes=("(needs opensc from the CaramOS PPA)",)),

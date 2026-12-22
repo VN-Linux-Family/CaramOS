@@ -65,7 +65,9 @@ SYSTEM_TREES = (
     "/usr/local",
     "/usr/bin/caramos*",
     "/usr/bin/mint-remove-application*",
+    "/usr/lib/caramos",
     "/usr/lib/linuxmint",
+    "/usr/lib/systemd/system/caramos-live-english.service",  # not caramos-ota's own units, which come with it
     "/usr/lib/ubiquity/target-config",
     "/usr/share/applications",
     "/usr/share/backgrounds/CaramOS",

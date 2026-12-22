@@ -395,6 +395,37 @@ test_place (void)
   g_assert_cmpint (l.y, ==, 32 + (1080 - 32 - 656) / 2);
 }
 
+/* As tall as the home view, between LN_MIN_HEIGHT and what the screen gives; against the shelf, under a top bar or in
+ * the middle. */
+static void
+test_fit (void)
+{
+  LnSettings s;
+  LnLayout l;
+  GdkRectangle screen = { 0, 0, 1920, 1080 };
+  GdkRectangle bottom = { 0, 1032, 1920, 48 };
+  GdkRectangle top = { 0, 0, 1920, 32 };
+
+  ln_settings_init (&s);
+  ln_layout_compute (&s, &screen, &bottom, FALSE, -1, &l);
+  ln_layout_fit (&s, FALSE, 540, &l);
+  g_assert_cmpint (l.height, ==, 540);
+  g_assert_cmpint (l.y + l.height, ==, 1032 - 8);
+  ln_layout_fit (&s, FALSE, 100, &l);
+  g_assert_cmpint (l.height, ==, LN_MIN_HEIGHT);
+  g_assert_cmpint (l.y + l.height, ==, 1032 - 8);
+  ln_layout_compute (&s, &screen, &bottom, FALSE, -1, &l);
+  ln_layout_fit (&s, FALSE, 3000, &l);
+  g_assert_cmpint (l.height, ==, 656);
+  ln_layout_compute (&s, &screen, &top, TRUE, -1, &l);
+  ln_layout_fit (&s, TRUE, 540, &l);
+  g_assert_cmpint (l.y, ==, 32 + 8);
+  set_string (&s, "place", "center");
+  ln_layout_compute (&s, &screen, &bottom, FALSE, -1, &l);
+  ln_layout_fit (&s, FALSE, 540, &l);
+  g_assert_cmpint (l.y, ==, (1032 - 540) / 2);
+}
+
 /* folders and sidebar: the menu's folders, CaramOS's first; flat: one group of every app by name. */
 static void
 test_groups (void)
@@ -457,6 +488,7 @@ main (int argc, char **argv)
   g_test_add_func ("/launcher-settings/css-square", test_css_square);
   g_test_add_func ("/launcher-settings/sizes", test_sizes);
   g_test_add_func ("/launcher-settings/place", test_place);
+  g_test_add_func ("/launcher-settings/fit", test_fit);
   g_test_add_func ("/launcher-settings/groups", test_groups);
   return g_test_run ();
 }

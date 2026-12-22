@@ -1,0 +1,82 @@
+/* Xfce's calendar (in the Control Center's card) as Cinnamon's (style.css), in the user's gtk.css: the plugin's own
+   CSS ranks over a theme's. The days 28 px wide and 2 px round each, round, the card as wide as Cinnamon's popup
+   (xfce4-caramos-plugin 2.20.0 takes its 296 px from style.css); the same words and colours. The Control Center's
+   "Màu nhấn" colours the rest of its card. */
+.caramos-cc-calendar {
+  min-width: 0;
+  padding-left: 17px;
+  padding-right: 17px;
+}
+.caramos-cc-cal-day {
+  min-width: 28px;
+  min-height: 37px;
+  margin: 2px;
+  padding: 0;
+  border-radius: 9999px;
+  font-weight: normal;
+}
+.caramos-cc-cal-weekend {
+  font-weight: bold;
+}
+/* The rows as Cinnamon's: the month 40 px under the lunar date, the days of the week 24 px under the month, the first
+   week 35 px under them; "Cài đặt Ngày và Giờ" with no line over it, 51 px under the last week, as large as Cinnamon's,
+   19 px in from the card's side, 30 px over its bottom. */
+.caramos-cc-calendar {
+  padding-bottom: 7px;
+}
+.caramos-cc-calendar .caramos-cc-cal-lunar {
+  padding-bottom: 3px;
+}
+.caramos-cc-cal-heading {
+  padding: 0 0 12px 0;
+  margin-top: -3px;
+}
+.caramos-cc-calendar .caramos-cc-expand-separator {
+  min-height: 0;
+  margin: 0;
+  opacity: 0;
+}
+/* Under the pointer as a line of Cinnamon's menus in every look: a soft glow, 10 px round (engine.SOFT_HOVER, GLOW). */
+.caramos-cc-calendar .caramos-cc-cal-footer {
+  margin: -3px -11px 0 -11px;
+  padding: 10px 13px;
+  border-radius: 10px;
+}
+.caramos-cc-calendar .caramos-cc-cal-footer:hover {
+/*@if VARIANT == 'dark'@*/
+  background-color: rgba(255, 255, 255, 0.08);
+/*@else@*/
+  background-color: rgba(0, 0, 0, 0.06);
+/*@end@*/
+}
+.caramos-cc-calendar .caramos-cc-cal-footer-label {
+  font-size: 1em;
+}
+.caramos-cc-cal-weekday {
+  color: @TEXT@;
+}
+.caramos-cc-cal-date {
+  color: @SUBTEXT@;
+}
+.caramos-cc-cal-day-number {
+  color: @SUBTEXT@;
+}
+.caramos-cc-cal-weekend .caramos-cc-cal-day-number {
+  color: @TEXT@;
+}
+.caramos-cc-cal-other-month .caramos-cc-cal-day-number {
+/*@if VARIANT == 'dark'@*/
+  color: rgba(255, 255, 255, 0.32);
+/*@else@*/
+  color: rgba(0, 0, 0, 0.32);
+/*@end@*/
+}
+/* Today with the look's accent, as on Cinnamon: last, over the weekend's and the other months' colours. */
+.caramos-cc-cal-today,
+.caramos-cc-cal-today:hover {
+  background-color: @ACCENT@;
+}
+.caramos-cc-cal-today .caramos-cc-cal-day-number,
+.caramos-cc-cal-today .caramos-cc-cal-day-lunar {
+  color: @ONACCENT@;
+}

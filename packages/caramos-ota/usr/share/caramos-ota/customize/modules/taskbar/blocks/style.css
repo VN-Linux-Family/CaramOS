@@ -1,0 +1,336 @@
+/* Taskbar in blocks (docs/superpowers/specs/2026-12-17-taskbar-blocks-design.md): the bar as a whole. Each block
+   (Start, the apps, the tray) is drawn by block.css, once for each zone of the panel that holds one (engine.compose):
+   blocks sharing a zone share its background, the first one's (Start, the apps, the tray), and every box of a zone
+   carries the ink that reads on it (the tray takes its icons' colour from the panel it first lived in, and the themes
+   give a hovered applet a colour of its own). Owner (17/12): "mỗi cái là 1 cục riêng, mỗi cái cài như nhau thôi". */
+
+/* Nothing of the theme's own: CaramOS's themes draw the classic islands on these boxes, the other themes a bar. */
+#panel.panel-@POS@,
+.panel-@POS@ .panelLeft,
+.panel-@POS@ .panelCenter,
+.panel-@POS@ .panelRight,
+.panel-@POS@ .grouped-window-list-box,
+.panel-@POS@ .panelLeft .applet-box,
+.panel-@POS@ .panelRight .applet-box {
+  background-color: transparent;
+  background-gradient-direction: none;
+  background-image: none;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+#panel.panel-@POS@ {
+  -caramos-tip-gap: 6px;  /* an icon's name over its middle, 6 px from the bar (the extension reads it) */
+}
+
+/*@if joined and STRIP@*/
+/* "Liền một thanh", off the screen's edges or in glass: the bar is a picture (strip.svg: its fill, its line, a soft
+   shadow, the glass), cut in nine so it stretches to any width; a see-through border of "Cách mép màn hình" keeps it
+   off the edges and the icons inside it. */
+#panel.panel-@POS@ {
+  border: @float@px solid transparent;
+  border-image: url("file://@ASSETS@/strip.svg") @{ float + max(BAR_R, 2) }@ @{ float + max(BAR_R, 2) }@ @{ float + max(BAR_R, 2) }@ @{ float + max(BAR_R, 2) }@;
+}
+/*@end@*/
+/*@if not joined and float and not VERT@*/
+/* Islands off the screen's edge ("Cách mép màn hình"): as far from its sides as from its bottom or top (owner 19/12:
+   the Hyprland look's first island stood against the left edge). */
+#panel.panel-@POS@ {
+  padding-left: @float@px;
+  padding-right: @float@px;
+}
+/*@end@*/
+/*@if joined and not STRIP@*/
+/* "Liền một thanh": one bar along the edge, its line on the side of the screen's middle. */
+#panel.panel-@POS@ {
+  background-color: @{ rgba(BAR, BALPHA) }@;
+/*@if POS == 'bottom'@*/
+  border-radius: @BAR_R@px;  /* all four (owner 18/12: the corners at the screen's edge too) */
+/*@end@*/
+/*@if POS == 'top'@*/
+  border-radius: @BAR_R@px;
+/*@end@*/
+/*@if BLINE != 'none' and POS == 'bottom'@*/
+  border-top: 1px solid @BLINE@;
+/*@end@*/
+/*@if BLINE != 'none' and POS == 'top'@*/
+  border-bottom: 1px solid @BLINE@;
+/*@end@*/
+/*@if BLINE != 'none' and POS == 'left'@*/
+  border-right: 1px solid @BLINE@;
+/*@end@*/
+}
+/*@end@*/
+
+/* The apps. The taskbar's copy makes a button the icon and -caramos-gap wide ("Khoảng cách giữa biểu tượng",
+   apply.GWL_GAP) and -caramos-tile high, so the plates and marks (h-*.svg, v-*.svg) fit inside it. */
+/*@if not VERT@*/
+.panel-@POS@ .grouped-window-list-box {
+  -caramos-tile: @T@px;
+}
+/*@end@*/
+.panel-@POS@ .grouped-window-list-item-box {
+  border: none;
+  border-width: 0;
+  border-radius: 0;
+  margin: 0;
+/*@if not VERT@*/
+  -caramos-gap: @apps_gap@px;
+/*@end@*/
+  background-color: transparent;
+  background-gradient-direction: none;
+  background-image: url("file://@ASSETS@/@{ 'v' if VERT else 'h' }@-n.svg");
+  box-shadow: none;
+/*@if VERT@*/
+  padding: @{ apps_gap // 2 }@px 0;
+/*@end@*/
+}
+.panel-@POS@ .grouped-window-list-item-box:hover {
+  background-color: transparent;
+  background-image: url("file://@ASSETS@/@{ 'v' if VERT else 'h' }@-h.svg");
+  transition-duration: 0;
+}
+.panel-@POS@ .grouped-window-list-item-box:active {
+  background-color: transparent;
+  background-image: url("file://@ASSETS@/@{ 'v' if VERT else 'h' }@-r.svg");
+}
+.panel-@POS@ .grouped-window-list-item-box:active:hover {
+  background-image: url("file://@ASSETS@/@{ 'v' if VERT else 'h' }@-rh.svg");
+}
+.panel-@POS@ .grouped-window-list-item-box:focus {
+  background-color: transparent;
+  background-image: url("file://@ASSETS@/@{ 'v' if VERT else 'h' }@-f.svg");
+}
+.panel-@POS@ .grouped-window-list-item-box:focus:hover {
+  background-image: url("file://@ASSETS@/@{ 'v' if VERT else 'h' }@-fh.svg");
+}
+.panel-@POS@ .caramos-running-dot {
+  width: 0;
+  height: 0;
+}
+/*@if apps_labels@*/
+/* "Hiện tên cửa sổ": the window's name after its icon, as in Windows 7 and 10 (the taskbar's own label, cut at
+   150 px a button). */
+.panel-@POS@ .grouped-window-list-button-label {
+  padding-left: 6px;
+}
+/*@end@*/
+/*@if apps_trash@*/
+/* "Thùng rác ở cuối": the trash after a thin line, as on the Dock. */
+.panel-@POS@ .applet-separator {
+  padding: @{ (apps_icon // 4 + 1) if not VERT else 6 }@px @{ 6 if not VERT else (apps_icon // 4 + 1) }@px;
+}
+.panel-@POS@ .applet-separator-line {
+  width: 1px;
+  background: @{ rgba('#000000', 0.16) if light(APPS_REF) else rgba('#ffffff', 0.22) }@;
+}
+.panel-@POS@ .launcher,
+.panel-@POS@ .panel-launchers .launcher {
+/*@if VERT@*/
+  padding: @{ apps_gap // 2 }@px 0;
+/*@else@*/
+  padding: 0 @{ apps_gap // 2 - 2 }@px;
+/*@end@*/
+  border-radius: @{ min(PLATE_R, 14) }@px;
+}
+/*@if not VERT@*/
+/* No padding of the theme's round the trash's applet (MacTahoe: 8 px each side): the trash as far after the line as
+   the last app before it (apps_gap / 2 + 10 px, 18 on the macOS Dock), and as far from the bar's end as the first app
+   from its start (QA 20/12: 26 and 24 px beside 18 and 16). Xfce: dock/xfce.css. */
+.panel-@POS@ .applet-box.panel-launchers-cinnamon-org-applet {
+  padding: 0;
+}
+/*@end@*/
+.panel-@POS@ .launcher:hover {
+  background-color: @{ APPS_HOVER if PLATES else 'transparent' }@;
+  box-shadow: none;
+}
+/*@end@*/
+/*@if VERT and apps_tile@*/
+/* The bar down the side (Unity): the Start button and the trash lit in the apps' tile's shape (v-h.svg: the icon and
+   3 px round it, 5 px off the screen's edge, as round), not across the bar's whole width (B1, B3, B6; QA 20/12: 63 x 54
+   px from the screen's edge, 6 px round, and 63 x 58 px, 14 px round, beside the apps' 54 x 54 px, 11 px round). The
+   space they take stays as it was. Xfce: taskbar/unity/xfce.css. */
+.panel-@POS@ .applet-box.cinnamenu-json-applet,
+.panel-@POS@ .applet-box.menu-cinnamon-org-applet {
+  margin-left: 5px;
+  margin-right: @{ H - (0 if BLINE == 'none' else 1) - 5 - (apps_icon + 6) }@px;
+  padding: 3px 0;
+  border-radius: @{ round((apps_icon + 6) * 0.2) }@px;
+}
+/* over the tray's corners when lit (.applet-box:hover, below) */
+.panel-@POS@ .applet-box.cinnamenu-json-applet:hover,
+.panel-@POS@ .applet-box.cinnamenu-json-applet:checked,
+.panel-@POS@ .applet-box.menu-cinnamon-org-applet:hover,
+.panel-@POS@ .applet-box.menu-cinnamon-org-applet:checked {
+  border-radius: @{ round((apps_icon + 6) * 0.2) }@px;
+}
+/*@if apps_trash@*/
+.panel-@POS@ .launcher,
+.panel-@POS@ .panel-launchers .launcher {
+  margin: @{ max(0, apps_gap // 2 - 3) }@px @{ H - (0 if BLINE == 'none' else 1) - 5 - (apps_icon + 6) }@px @{ max(0, apps_gap // 2 - 3) }@px 5px;
+  padding: 3px 0;
+  border-radius: @{ round((apps_icon + 6) * 0.2) }@px;
+}
+/*@end@*/
+/*@end@*/
+
+/* The tray: its applets, and the date and status pills (their applets add .caramos-pill). Lit in the theme's hover
+   colour as the bar's own colour takes it (engine.hover_on, TRAY_HOVER and APPS_HOVER; Xfce the same). */
+.panel-@POS@ .applet-box {
+  border-radius: @{ min(TRAY_R, 16) }@px;
+}
+.panel-@POS@ .applet-box:hover,
+.panel-@POS@ .applet-box:checked,
+.panel-@POS@ .systray .applet-box:hover,
+.panel-@POS@ .systray .applet-box:checked {
+  background-color: @TRAY_HOVER@;
+  background-image: none;
+  border-radius: @{ min(TRAY_R, 16) }@px;
+  box-shadow: none;
+}
+/*@if not VERT@*/
+/*@if tray_show_desktop@*/
+/* Show desktop (cornerbar@cinnamon.org): lit when pointed at, its 1 px line at its left edge as tall (B15). Before,
+   caramos-help's stylesheet showed only the line, 23 px tall mid-box. Xfce: bar/xfce.css, as wide. */
+.panel-@POS@ .panelRight > .applet-cornerbar-box {
+  padding: 0 7px 0 0;
+}
+.panel-@POS@ .panelRight > .applet-cornerbar-box:hover {
+  background-color: @TRAY_HOVER@;
+}
+.panel-@POS@ .panelRight > .applet-cornerbar-box:hover > .applet-cornerbar {
+  background-color: @LINE@;
+}
+/*@end@*/
+.panel-@POS@ .@TRAY_ZONE@ .applet-box {
+  margin: @TRAY_MARGIN@px 1px;
+  padding: 0 8px;
+}
+/*@end@*/
+/*@if tray_clock == 'center'@*/
+/* The clock alone in the bar's middle ("Đồng hồ ở giữa thanh", the Hyprland look): lit as the tray's items, as tall,
+   as far off its island's top and bottom as off its sides (QA 20/12: it lit the island's whole height, 42 px beside
+   the tray's 30). Xfce: taskbar/islands/xfce.css, the box in the clock's button. */
+.panel-@POS@ .panelCenter .applet-box.calendar-cinnamon-org-applet {
+  margin: @TRAY_MARGIN@px @{ max(0, TRAY_MARGIN - 4) }@px;
+  padding: 0 8px;
+}
+/*@end@*/
+/* "Hôm nay" lit as the tray's items: as tall, as far off the bar's long edges (owner 19-20/12: it lit the bar's whole
+   height on Cinnamon, an inset patch on Xfce). Its padding: today/today/style.css. */
+.panel-@POS@ .applet-box.caramos-today {
+  margin-top: @TRAY_MARGIN@px;
+  margin-bottom: @TRAY_MARGIN@px;
+}
+/*@if START_WITH_APPS and not VERT@*/
+/* The Start button among the apps (the Windows look): lit as an app's tile, h-h.svg (owner 20/12, "xfce PHẢI GIỐNG
+   CINNAMON": it lit the bar's whole height). The tile, T px, in the middle of the bar under its line; its patch the
+   tile's middle T - 6 px, round the icon in the middle of it, the running app's mark under it; 4 px either side of
+   the icon. In the bar's middle, as much room before it as an app's button has round its tile, (apps_gap - 8) / 2:
+   the group in the middle of the screen (QA 20/12: 2 px left of it, its last tile had that room and the Start not). */
+.panel-@POS@ .applet-box.cinnamenu-json-applet,
+.panel-@POS@ .applet-box.menu-cinnamon-org-applet {
+  margin: @{ (H - (0 if BLINE == 'none' else 1) - T) // 2 + 3 }@px 0 @{ H - (0 if BLINE == 'none' else 1) - (H - (0 if BLINE == 'none' else 1) - T) // 2 - 3 - (T - 6) }@px @{ max(0, (apps_gap - 8) // 2) if START_MID else 0 }@px;
+  padding: 0 4px;
+  border-radius: @{ min(PLATE_R, (T - 6) // 2) }@px;
+}
+/*@end@*/
+/*@if joined and not START_WITH_APPS and not VERT@*/
+/* The Start button alone at the end of a joined bar (the CaramOS look): a circle round the khế when pointed at or
+   open, 44 px, as on Xfce (taskbar/shelf/xfce.css: a ring round the plate). Not the bar's whole height in a square
+   patch (52 x 48: the owner, 15/12, "no square patch"; 20/12, "xfce PHẢI GIỐNG CINNAMON"). */
+.panel-@POS@ .applet-box.cinnamenu-json-applet,
+.panel-@POS@ .applet-box.menu-cinnamon-org-applet {
+  margin: @{ max(0, (H - 44) // 2) }@px 4px;
+  padding: 0 4px;  /* the khế's 36 px box and 4 px: a 44 px circle */
+  border-radius: 999px;
+}
+/*@end@*/
+/*@if tray_pill_color != 'none'@*/
+.panel-@POS@ .applet-box.caramos-pill {
+  background-color: @{ rgba(auto(tray_pill_color, PILL_PALE if light(TRAY_REF) else PILL_DEEP), PILL_PALE_ALPHA if light(TRAY_REF) else PILL_DEEP_ALPHA) }@;
+  padding: 0 12px;
+}
+.panel-@POS@ .applet-box.caramos-pill:hover,
+.panel-@POS@ .applet-box.caramos-pill:checked {
+  background-color: @{ auto(tray_pill_color, PILL_PALE_HOVER if light(TRAY_REF) else PILL_DEEP_HOVER) }@;
+}
+/*@if tray_pill_color != 'auto' and fg == 'auto'@*/
+/* A pill colour of the person's own: the text on the pills reads on it. */
+.panel-@POS@ .applet-box.caramos-pill,
+.panel-@POS@ .applet-box.caramos-pill .applet-label,
+.panel-@POS@ .applet-box.caramos-pill:hover .applet-label,
+.panel-@POS@ .applet-box.caramos-pill:checked .applet-label {
+  color: @{ '#1b1b1b' if light(tray_pill_color) else '#ffffff' }@;
+}
+/*@end@*/
+/*@end@*/
+.panel-@POS@ .applet-label {
+  font-weight: normal;  /* owner 19/12: regular in every look */
+/*@if VERT@*/
+  text-align: center;  /* a bar down the side: the clock's lines (time over date) centred in its width */
+/*@end@*/
+}
+
+/*@if workspaces != 'none'@*/
+/* "Không gian làm việc": Cinnamon's workspace switcher as buttons (apply.WS). The applet makes each button as tall as
+   the panel, so the dot or the number's pill is the label inside it; the one in use is longer or filled. "Chấm to"
+   (the Hyprland look, owner 19/12): 16 px dots, the one in use a 28 px pill in the apps' mark colour. */
+.panel-@POS@ .workspace-switcher {
+  padding: 0 @{ 6 if workspaces_style == 'big' else 4 }@px;
+}
+.panel-@POS@ .workspace-button {
+  background-color: transparent;
+  background-gradient-direction: none;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+  width: @{ 14 if workspaces_style == 'dots' else 24 if workspaces_style == 'big' else 28 }@px;
+}
+/*@if workspaces_style != 'numbers'@*/
+.panel-@POS@ .workspace-button:outlined {
+  width: @{ 36 if workspaces_style == 'big' else 26 }@px;
+}
+/*@end@*/
+.panel-@POS@ .workspace-button StLabel {
+/*@if workspaces_style != 'numbers'@*/
+  width: @{ 16 if workspaces_style == 'big' else 8 }@px;
+  height: @{ 16 if workspaces_style == 'big' else 8 }@px;
+  border-radius: @{ 8 if workspaces_style == 'big' else 4 }@px;
+  background-color: @{ rgba(APPS_INK, 0.35) }@;
+  color: transparent;
+  font-size: 1px;
+/*@else@*/
+  padding: 2px 8px;
+  border-radius: 999px;
+  background-color: @{ rgba(APPS_INK, 0.08) }@;
+  color: @APPS_INK@;
+  font-size: 0.85em;
+  font-weight: normal;
+/*@end@*/
+}
+.panel-@POS@ .workspace-button:hover StLabel {
+  background-color: @{ rgba(APPS_INK, 0.16 if workspaces_style == 'numbers' else 0.55) }@;
+}
+.panel-@POS@ .workspace-button:outlined StLabel {
+/*@if workspaces_style != 'numbers'@*/
+  width: @{ 28 if workspaces_style == 'big' else 20 }@px;
+/*@end@*/
+  background-color: @{ MARKC if workspaces_style == 'big' else APPS_INK }@;
+  color: @{ 'transparent' if workspaces_style != 'numbers' else ('#1b1b1b' if light(APPS_INK) else '#ffffff') }@;
+}
+/*@end@*/
+
+/* Owner 19/12: the battery's per cent as regular as the other words of the tray (the Control Center's own is bold). */
+.panel-@POS@ .caramos-cc-panel-battery {
+  font-weight: normal;
+}
+
+/*@if tray_split == 'one'@*/
+/* Owner 19/12 (the Windows look): the Control Center's icons as far apart as the tray's (about 22 px between the
+   drawings at 1920x1080, measured on the real machine), not 13. */
+.panel-@POS@ .caramos-cc-indicator {
+  spacing: 16px;
+}
+/*@end@*/

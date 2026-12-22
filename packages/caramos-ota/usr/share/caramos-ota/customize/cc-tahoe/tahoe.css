@@ -1,0 +1,463 @@
+/* ===== CaramOS looks: macOS Tahoe Control Center (light) =====
+   Appended to the applet's own stylesheet in the look's copy, so these rules come last; every selector starts with
+   four classes (the popup, the Tahoe layout, light or dark) to outrank the applet's rules and the theme's. */
+
+/* No panel of its own: the glass modules float over the desktop, as in Tahoe. */
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-light,
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-light.top,
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-light.bottom,
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-light.left,
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-light.right {
+  background-color: transparent;
+  background-image: none;
+  border: none;
+  border-image: none;
+  box-shadow: none;
+  border-radius: 0;
+  /* Apple leaves a few pixels below the menu bar and at the screen edge. */
+  padding: 6px 8px 8px 8px;
+  color: #1d1d1f;
+}
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-light .popup-menu-content {
+  background-color: transparent;
+  background-image: none;
+  border: none;
+  border-image: none;
+  box-shadow: none;
+  padding: 0;
+}
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-light .caramos-cc-popup-box { padding: 0; }
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-light .caramos-cc-container {
+  padding: 0;
+  min-width: 384px;
+  spacing: 12px;
+}
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-light .caramos-cc-grid-row { spacing: 12px; }
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-light .caramos-cc-expanded-panel { padding: 0; }
+
+/* Toggles: glass capsules, 64 px high, a 36 px round badge inside (Apple: 120 and 68 at 2x). */
+/* Columns of 186 px, wider than Apple's, for the longer Vietnamese names ("Không làm phiền"). */
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-light .caramos-cc-grid-row .caramos-cc-split-wrapper {
+  width: 186px;
+  min-width: 186px;
+  max-width: 186px;
+  min-height: 64px;
+  spacing: 0;
+}
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-light .caramos-cc-grid-row .caramos-cc-split-tile,
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-light .caramos-cc-grid-row .caramos-cc-split-tile.caramos-cc-tile-active {
+  width: 186px;
+  min-width: 186px;
+  max-width: 186px;
+}
+/* A simple tile is a button: its width leaves out the padding, 160 + 14 + 12 = 186. */
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-light .caramos-cc-grid-row .caramos-cc-simple-tile,
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-light .caramos-cc-grid-row .caramos-cc-simple-tile.caramos-cc-tile-active {
+  width: 160px;
+  min-width: 160px;
+  max-width: 160px;
+  padding: 0 12px 0 14px;
+}
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-light .caramos-cc-grid-row .caramos-cc-split-tile,
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-light .caramos-cc-grid-row .caramos-cc-simple-tile,
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-light .caramos-cc-grid-row .caramos-cc-split-tile.caramos-cc-tile-active,
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-light .caramos-cc-grid-row .caramos-cc-simple-tile.caramos-cc-tile-active {
+  min-height: 64px;
+  background-color: transparent;
+  background-image: none;
+  border: none;
+  border-radius: 32px;
+  border-image: url("glass/capsule-light.svg") 32 32 32 32;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.10);
+  color: #1d1d1f;
+}
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-light .caramos-cc-grid-row .caramos-cc-simple-tile:hover,
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-light .caramos-cc-grid-row .caramos-cc-simple-tile.caramos-cc-tile-active:hover {
+  background-color: transparent;
+  border-image: url("glass/capsule-light-hover.svg") 32 32 32 32;
+}
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-light .caramos-cc-grid-row .caramos-cc-split-main,
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-light .caramos-cc-grid-row .caramos-cc-tile-active .caramos-cc-split-main {
+  min-height: 64px;
+  padding: 0 12px 0 14px;
+  border-radius: 32px;
+  background-color: transparent;
+}
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-light .caramos-cc-grid-row .caramos-cc-split-main:hover,
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-light .caramos-cc-grid-row .caramos-cc-tile-active .caramos-cc-split-main:hover {
+  background-color: rgba(0, 0, 0, 0.04);
+}
+/* The badge: a glass circle when off; on, white with a blue glyph on dark glass (Apple's Wi-Fi, Bluetooth, AirDrop),
+   blue with a white glyph on light glass, where a white circle would not show. */
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-light .caramos-cc-grid-row .caramos-cc-tile-icon-slot {
+  width: 34px;
+  min-width: 34px;
+  max-width: 34px;
+  height: 34px;
+  min-height: 34px;
+  padding: 0;
+  margin-right: 10px;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.70);
+  background-color: rgba(0, 0, 0, 0.06);
+}
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-light .caramos-cc-grid-row .caramos-cc-tile-toggle {
+  padding: 0;
+  margin-right: 10px;
+  border-radius: 18px;
+}
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-light .caramos-cc-grid-row .caramos-cc-tile-toggle .caramos-cc-tile-icon-slot { margin-right: 0; }
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-light .caramos-cc-grid-row .caramos-cc-tile-toggle:hover .caramos-cc-tile-icon-slot { background-color: rgba(0, 0, 0, 0.11); }
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-light .caramos-cc-grid-row .caramos-cc-tile-active .caramos-cc-tile-icon-slot,
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-light .caramos-cc-grid-row .caramos-cc-tile-active .caramos-cc-tile-toggle:hover .caramos-cc-tile-icon-slot {
+  background-color: #0088ff;
+  border-color: rgba(0, 0, 0, 0.04);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.16);
+}
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-light .caramos-cc-grid-row .caramos-cc-tile-icon {
+  icon-size: 18px;
+  color: #1d1d1f;
+}
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-light .caramos-cc-grid-row .caramos-cc-tile-active .caramos-cc-tile-icon { color: #ffffff; }
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-light .caramos-cc-grid-row .caramos-cc-tile-title,
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-light .caramos-cc-grid-row .caramos-cc-tile-active .caramos-cc-tile-title {
+  font-weight: 600;
+  font-size: 1em;
+  color: #1d1d1f;
+}
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-light .caramos-cc-grid-row .caramos-cc-tile-subtitle,
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-light .caramos-cc-grid-row .caramos-cc-tile-active .caramos-cc-tile-subtitle {
+  font-size: 0.86em;
+  color: rgba(29, 29, 31, 0.62);
+  opacity: 1;
+}
+
+/* Sliders: one glass module each, its name on top, a thin track with no knob, icons at both ends. */
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-light .caramos-cc-module {
+  padding: 12px 14px 13px 16px;
+  spacing: 7px;
+  border-radius: 22px;
+  background-color: transparent;
+  border-image: url("glass/module-light.svg") 22 22 22 22;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.10);
+}
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-light .caramos-cc-module .caramos-cc-module-title {
+  font-weight: 600;
+  color: #1d1d1f;
+}
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-light .caramos-cc-module .caramos-cc-slider-row {
+  spacing: 8px;
+  padding: 0;
+}
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-light .caramos-cc-module .caramos-cc-slider-icon-button,
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-light .caramos-cc-module .caramos-cc-slider-icon-button:hover {
+  padding: 0;
+  background-color: transparent;
+}
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-light .caramos-cc-module .caramos-cc-slider-icon,
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-light .caramos-cc-module .caramos-cc-slider-end-icon {
+  icon-size: 16px;
+  min-width: 18px;
+  color: #1d1d1f;
+}
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-light .caramos-cc-module .caramos-cc-slider-row .caramos-cc-slider-item,
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-light .caramos-cc-module .caramos-cc-slider-row .caramos-cc-slider-item .popup-slider-menu-item {
+  -slider-height: 4px;
+  -slider-handle-radius: 0;
+  -slider-background-color: rgba(0, 0, 0, 0.13);
+  -slider-active-background-color: rgba(29, 29, 31, 0.82);
+  -slider-border-color: transparent;
+  -slider-active-border-color: transparent;
+  -slider-border-width: 0;
+  color: rgba(29, 29, 31, 0.82);
+  padding-left: 2px;
+  padding-right: 2px;
+}
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-light .caramos-cc-module .caramos-cc-audio-disclosure {
+  width: 28px;
+  min-width: 28px;
+  max-width: 28px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0;
+  border-radius: 14px;
+  background-color: rgba(0, 0, 0, 0.06);
+}
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-light .caramos-cc-module .caramos-cc-audio-disclosure:hover { background-color: rgba(0, 0, 0, 0.11); }
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-light .caramos-cc-module .caramos-cc-audio-disclosure-icon {
+  icon-size: 14px;
+  color: #1d1d1f;
+}
+
+/* The round buttons go last, as Tahoe's row of round controls. */
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-light .caramos-cc-header {
+  spacing: 42px;
+  padding: 0;
+}
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-light .caramos-cc-round-button,
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-light .caramos-cc-round-button:focus {
+  width: 64px;
+  min-width: 64px;
+  height: 64px;
+  min-height: 64px;
+  padding: 0;
+  border: none;
+  border-radius: 32px;
+  background-color: transparent;
+  border-image: url("glass/circle-light.svg") 32 32 32 32;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.10);
+}
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-light .caramos-cc-round-button:hover {
+  background-color: transparent;
+  border-image: url("glass/circle-light-hover.svg") 32 32 32 32;
+}
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-light .caramos-cc-round-icon {
+  icon-size: 22px;
+  color: #1d1d1f;
+}
+
+/* Lists and dialogs opened from the modules: the same glass, nearly opaque so long lists stay readable. */
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-light .caramos-cc-inline-card,
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-light .caramos-cc-overlay-card {
+  background-color: rgba(248, 248, 250, 0.96);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 22px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.10);
+}
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-light .caramos-cc-inline-card {
+  width: 354px;
+  max-width: 354px;
+  padding: 12px 14px;
+}
+
+/* ===== CaramOS looks: macOS Tahoe Control Center (dark) =====
+   Appended to the applet's own stylesheet in the look's copy, so these rules come last; every selector starts with
+   four classes (the popup, the Tahoe layout, light or dark) to outrank the applet's rules and the theme's. */
+
+/* No panel of its own: the glass modules float over the desktop, as in Tahoe. */
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-dark,
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-dark.top,
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-dark.bottom,
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-dark.left,
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-dark.right {
+  background-color: transparent;
+  background-image: none;
+  border: none;
+  border-image: none;
+  box-shadow: none;
+  border-radius: 0;
+  /* Apple leaves a few pixels below the menu bar and at the screen edge. */
+  padding: 6px 8px 8px 8px;
+  color: #ffffff;
+}
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-dark .popup-menu-content {
+  background-color: transparent;
+  background-image: none;
+  border: none;
+  border-image: none;
+  box-shadow: none;
+  padding: 0;
+}
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-dark .caramos-cc-popup-box { padding: 0; }
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-dark .caramos-cc-container {
+  padding: 0;
+  min-width: 384px;
+  spacing: 12px;
+}
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-dark .caramos-cc-grid-row { spacing: 12px; }
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-dark .caramos-cc-expanded-panel { padding: 0; }
+
+/* Toggles: glass capsules, 64 px high, a 36 px round badge inside (Apple: 120 and 68 at 2x). */
+/* Columns of 186 px, wider than Apple's, for the longer Vietnamese names ("Không làm phiền"). */
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-dark .caramos-cc-grid-row .caramos-cc-split-wrapper {
+  width: 186px;
+  min-width: 186px;
+  max-width: 186px;
+  min-height: 64px;
+  spacing: 0;
+}
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-dark .caramos-cc-grid-row .caramos-cc-split-tile,
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-dark .caramos-cc-grid-row .caramos-cc-split-tile.caramos-cc-tile-active {
+  width: 186px;
+  min-width: 186px;
+  max-width: 186px;
+}
+/* A simple tile is a button: its width leaves out the padding, 160 + 14 + 12 = 186. */
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-dark .caramos-cc-grid-row .caramos-cc-simple-tile,
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-dark .caramos-cc-grid-row .caramos-cc-simple-tile.caramos-cc-tile-active {
+  width: 160px;
+  min-width: 160px;
+  max-width: 160px;
+  padding: 0 12px 0 14px;
+}
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-dark .caramos-cc-grid-row .caramos-cc-split-tile,
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-dark .caramos-cc-grid-row .caramos-cc-simple-tile,
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-dark .caramos-cc-grid-row .caramos-cc-split-tile.caramos-cc-tile-active,
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-dark .caramos-cc-grid-row .caramos-cc-simple-tile.caramos-cc-tile-active {
+  min-height: 64px;
+  background-color: transparent;
+  background-image: none;
+  border: none;
+  border-radius: 32px;
+  border-image: url("glass/capsule-dark.svg") 32 32 32 32;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+  color: #ffffff;
+}
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-dark .caramos-cc-grid-row .caramos-cc-simple-tile:hover,
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-dark .caramos-cc-grid-row .caramos-cc-simple-tile.caramos-cc-tile-active:hover {
+  background-color: transparent;
+  border-image: url("glass/capsule-dark-hover.svg") 32 32 32 32;
+}
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-dark .caramos-cc-grid-row .caramos-cc-split-main,
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-dark .caramos-cc-grid-row .caramos-cc-tile-active .caramos-cc-split-main {
+  min-height: 64px;
+  padding: 0 12px 0 14px;
+  border-radius: 32px;
+  background-color: transparent;
+}
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-dark .caramos-cc-grid-row .caramos-cc-split-main:hover,
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-dark .caramos-cc-grid-row .caramos-cc-tile-active .caramos-cc-split-main:hover {
+  background-color: rgba(255, 255, 255, 0.07);
+}
+/* The badge: a glass circle when off; on, white with a blue glyph on dark glass (Apple's Wi-Fi, Bluetooth, AirDrop),
+   blue with a white glyph on light glass, where a white circle would not show. */
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-dark .caramos-cc-grid-row .caramos-cc-tile-icon-slot {
+  width: 34px;
+  min-width: 34px;
+  max-width: 34px;
+  height: 34px;
+  min-height: 34px;
+  padding: 0;
+  margin-right: 10px;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.20);
+  background-color: rgba(255, 255, 255, 0.16);
+}
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-dark .caramos-cc-grid-row .caramos-cc-tile-toggle {
+  padding: 0;
+  margin-right: 10px;
+  border-radius: 18px;
+}
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-dark .caramos-cc-grid-row .caramos-cc-tile-toggle .caramos-cc-tile-icon-slot { margin-right: 0; }
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-dark .caramos-cc-grid-row .caramos-cc-tile-toggle:hover .caramos-cc-tile-icon-slot { background-color: rgba(255, 255, 255, 0.26); }
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-dark .caramos-cc-grid-row .caramos-cc-tile-active .caramos-cc-tile-icon-slot,
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-dark .caramos-cc-grid-row .caramos-cc-tile-active .caramos-cc-tile-toggle:hover .caramos-cc-tile-icon-slot {
+  background-color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.16);
+}
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-dark .caramos-cc-grid-row .caramos-cc-tile-icon {
+  icon-size: 18px;
+  color: #ffffff;
+}
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-dark .caramos-cc-grid-row .caramos-cc-tile-active .caramos-cc-tile-icon { color: #0088ff; }
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-dark .caramos-cc-grid-row .caramos-cc-tile-title,
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-dark .caramos-cc-grid-row .caramos-cc-tile-active .caramos-cc-tile-title {
+  font-weight: 600;
+  font-size: 1em;
+  color: #ffffff;
+}
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-dark .caramos-cc-grid-row .caramos-cc-tile-subtitle,
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-dark .caramos-cc-grid-row .caramos-cc-tile-active .caramos-cc-tile-subtitle {
+  font-size: 0.86em;
+  color: rgba(255, 255, 255, 0.68);
+  opacity: 1;
+}
+
+/* Sliders: one glass module each, its name on top, a thin track with no knob, icons at both ends. */
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-dark .caramos-cc-module {
+  padding: 12px 14px 13px 16px;
+  spacing: 7px;
+  border-radius: 22px;
+  background-color: transparent;
+  border-image: url("glass/module-dark.svg") 22 22 22 22;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+}
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-dark .caramos-cc-module .caramos-cc-module-title {
+  font-weight: 600;
+  color: #ffffff;
+}
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-dark .caramos-cc-module .caramos-cc-slider-row {
+  spacing: 8px;
+  padding: 0;
+}
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-dark .caramos-cc-module .caramos-cc-slider-icon-button,
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-dark .caramos-cc-module .caramos-cc-slider-icon-button:hover {
+  padding: 0;
+  background-color: transparent;
+}
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-dark .caramos-cc-module .caramos-cc-slider-icon,
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-dark .caramos-cc-module .caramos-cc-slider-end-icon {
+  icon-size: 16px;
+  min-width: 18px;
+  color: #ffffff;
+}
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-dark .caramos-cc-module .caramos-cc-slider-row .caramos-cc-slider-item,
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-dark .caramos-cc-module .caramos-cc-slider-row .caramos-cc-slider-item .popup-slider-menu-item {
+  -slider-height: 4px;
+  -slider-handle-radius: 0;
+  -slider-background-color: rgba(255, 255, 255, 0.22);
+  -slider-active-background-color: #ffffff;
+  -slider-border-color: transparent;
+  -slider-active-border-color: transparent;
+  -slider-border-width: 0;
+  color: #ffffff;
+  padding-left: 2px;
+  padding-right: 2px;
+}
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-dark .caramos-cc-module .caramos-cc-audio-disclosure {
+  width: 28px;
+  min-width: 28px;
+  max-width: 28px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0;
+  border-radius: 14px;
+  background-color: rgba(255, 255, 255, 0.16);
+}
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-dark .caramos-cc-module .caramos-cc-audio-disclosure:hover { background-color: rgba(255, 255, 255, 0.26); }
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-dark .caramos-cc-module .caramos-cc-audio-disclosure-icon {
+  icon-size: 14px;
+  color: #ffffff;
+}
+
+/* The round buttons go last, as Tahoe's row of round controls. */
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-dark .caramos-cc-header {
+  spacing: 42px;
+  padding: 0;
+}
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-dark .caramos-cc-round-button,
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-dark .caramos-cc-round-button:focus {
+  width: 64px;
+  min-width: 64px;
+  height: 64px;
+  min-height: 64px;
+  padding: 0;
+  border: none;
+  border-radius: 32px;
+  background-color: transparent;
+  border-image: url("glass/circle-dark.svg") 32 32 32 32;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+}
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-dark .caramos-cc-round-button:hover {
+  background-color: transparent;
+  border-image: url("glass/circle-dark-hover.svg") 32 32 32 32;
+}
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-dark .caramos-cc-round-icon {
+  icon-size: 22px;
+  color: #ffffff;
+}
+
+/* Lists and dialogs opened from the modules: the same glass, nearly opaque so long lists stay readable. */
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-dark .caramos-cc-inline-card,
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-dark .caramos-cc-overlay-card {
+  background-color: rgba(40, 40, 42, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 22px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+}
+.menu.caramos-cc-popup.caramos-cc-tahoe.caramos-cc-dark .caramos-cc-inline-card {
+  width: 354px;
+  max-width: 354px;
+  padding: 12px 14px;
+}

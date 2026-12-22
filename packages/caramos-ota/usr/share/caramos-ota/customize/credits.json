@@ -1,0 +1,58 @@
+[
+ {
+  "id": "chromeos-gtk",
+  "kind": "themes",
+  "name": "ChromeOS-theme",
+  "author": "vinceliuice",
+  "license": "GPL-3.0",
+  "upstream": "https://github.com/vinceliuice/ChromeOS-theme"
+ },
+ {
+  "id": "fluent-gtk",
+  "kind": "themes",
+  "name": "Fluent",
+  "author": "vinceliuice",
+  "license": "GPL-3.0",
+  "upstream": "https://github.com/vinceliuice/Fluent-gtk-theme"
+ },
+ {
+  "id": "fluent-icons",
+  "kind": "icons",
+  "name": "Fluent",
+  "author": "vinceliuice",
+  "license": "GPL-3.0",
+  "upstream": "https://github.com/vinceliuice/Fluent-icon-theme"
+ },
+ {
+  "id": "ibm-plex-mono",
+  "kind": "fonts",
+  "name": "IBM Plex Mono",
+  "author": "IBM",
+  "license": "OFL-1.1",
+  "upstream": "https://github.com/IBM/plex"
+ },
+ {
+  "id": "jetbrains-mono",
+  "kind": "fonts",
+  "name": "JetBrains Mono",
+  "author": "JetBrains",
+  "license": "Apache-2.0",
+  "upstream": "https://github.com/JetBrains/JetBrainsMono"
+ },
+ {
+  "id": "mactahoe-gtk",
+  "kind": "themes",
+  "name": "MacTahoe",
+  "author": "vinceliuice",
+  "license": "MIT",
+  "upstream": "https://github.com/vinceliuice/MacTahoe-gtk-theme"
+ },
+ {
+  "id": "mactahoe-icons",
+  "kind": "icons",
+  "name": "MacTahoe",
+  "author": "vinceliuice",
+  "license": "GPL-3.0",
+  "upstream": "https://github.com/vinceliuice/MacTahoe-icon-theme"
+ }
+]

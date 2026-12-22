@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="-128 -128 256 256">
+  <defs>
+    <path id="m" d="M 0,0 Q 50,-35 0,-100 -50,-35 0,0"/>
+    <path id="h" d="m 0,-50 q 10,20 0,40 -10,-20 0,-40"/>
+    <mask id="cut" maskUnits="userSpaceOnUse" x="-128" y="-128" width="256" height="256">
+      <rect x="-128" y="-128" width="256" height="256" fill="#fff"/>
+      <g fill="#000"><use href="#h"/><use href="#h" transform="rotate(72)"/><use href="#h" transform="rotate(144)"/><use href="#h" transform="rotate(216)"/><use href="#h" transform="rotate(288)"/></g>
+    </mask>
+  </defs>
+  <g mask="url(#cut)">
+    <g transform="scale(1.12)" fill="#1d1d1f" stroke="#1d1d1f" stroke-width="6" stroke-linejoin="round">
+      <use href="#m"/><use href="#m" transform="rotate(72)"/><use href="#m" transform="rotate(144)"/><use href="#m" transform="rotate(216)"/><use href="#m" transform="rotate(288)"/>
+    </g>
+  </g>
+</svg>

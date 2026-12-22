@@ -48,8 +48,9 @@ Overview's five single files are the ISO's too.
 
 ## The Start menu
 
-Patches 01 to 04 are what caramos-ota's migrations 20261105120100, 20261105120200, 20261111090000 and 20261203100000
-do on a 1.x machine; `tools/qa/tests/test_spice_patches_match_migrations.py` compares the two.
+Patches 01 to 04 and 07 are what caramos-ota's migrations 20261105120100, 20261105120200, 20261111090000,
+20261203100000 and 20261216100100 do on a 1.x machine; `tools/qa/tests/test_spice_patches_match_migrations.py` compares
+the two.
 
 **`files/Cinnamenu@json/5.8/settings-schema.json` must keep its bytes**, also its spaces. Cinnamon keeps the md5 of
 this file in every account's settings of the Start menu. When one byte changes, it rebuilds those settings, and a

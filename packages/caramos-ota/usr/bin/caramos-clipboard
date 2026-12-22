@@ -11,6 +11,12 @@ the next login, and a notification says so. Someone who then turns that off in C
 startup applications keeps it off: later presses only start CopyQ for the session. CopyQ keeps only what is copied
 while it runs, so the text copied before it starts goes in first.
 
+CopyQ shows no icon in the tray and no window in the taskbar (owner, 22/12/2026): Super+V is the way to it, and the
+start menu opens its window. For a CopyQ that Super+V brought before that, /etc/X11/Xsession.d/86caramos-clipboard-icon
+runs this with --hide-icon at the next login, once. A CopyQ the user runs without Super+V keeps its icon.
+
+The menu follows the desktop's light or dark (CopyQ's own is always white), unless the user picked a CopyQ theme.
+
 Cinnamon's custom shortcut and Xfce's keyboard shortcut run this (ISO defaults, migration 20261120100000).
 """
 
@@ -21,7 +27,7 @@ import os
 import shutil
 import subprocess
 import sys
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 _ = gettext.translation("caramos-ota", localedir=os.environ.get("CARAMOS_OTA_LOCALEDIR", "/usr/share/locale"),
@@ -39,6 +45,7 @@ MENU = ('var name = str(config("clipboard_tab"));'
 # copied before goes in first, unless it is there already.
 STORE = ('var text = str(clipboard()); if (text) { var name = str(config("clipboard_tab"));'
          ' if (name) { tab(name); if (size() == 0 || str(read(0)) != text) add(text); } }')
+THEMES = Path(os.environ.get("CARAMOS_COPYQ_THEMES", "/usr/share/caramos-ota/copyq"))
 TIMEOUT = 30  # seconds; CopyQ's first start on an old computer with a hard disk takes a few
 QUIET = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
 
@@ -61,12 +68,108 @@ def copyq(*args: str, output: bool = False) -> tuple[bool, str]:
     return result.returncode == 0, result.stdout or ""
 
 
-def start() -> None:
+def desktop_theme() -> str:
+    """"dark" or "light", as the desktop is now: its preference for dark, or a dark GTK theme (Xfce has no preference, but
+    for the one CaramOS Looks sets)."""
+
+    def value(*command: str) -> str:
+        try:
+            return subprocess.run(command, check=False, text=True, timeout=5, stdin=subprocess.DEVNULL,
+                                  stdout=subprocess.PIPE, stderr=subprocess.DEVNULL).stdout.strip().strip("'").lower()
+        except (OSError, subprocess.TimeoutExpired):
+            return ""
+
+    if "xfce" in os.environ.get("XDG_CURRENT_DESKTOP", "").lower():
+        theme = value("xfconf-query", "-c", "xsettings", "-p", "/Net/ThemeName")
+        if not theme.startswith("caramos-look-"):   # CaramOS Looks: a name for both, and the preference below
+            return "dark" if "dark" in theme else "light"
+    preference = value("gsettings", "get", "org.gnome.desktop.interface", "color-scheme")
+    return "dark" if preference == "prefer-dark" else "light"
+
+
+def background(text: str) -> str:
+    """The background colour in a CopyQ theme, or in the [Theme] group of its settings; "" when it has none."""
+
+    group = ""
+    for line in text.splitlines():
+        if line.startswith("["):
+            group = line.strip()
+        elif group in ("[General]", "[Theme]") and line.startswith("bg="):
+            return line[3:].strip().lower()
+    return ""
+
+
+def follow_desktop(environ: Mapping[str, str] = os.environ) -> None:
+    """Gives CopyQ the light or dark colours of the desktop. Colours that are not CaramOS's are the user's: they stay."""
+
+    config = Path(environ.get("XDG_CONFIG_HOME") or Path(environ.get("HOME") or Path.home()) / ".config")
+    try:
+        ours = {name: background((THEMES / f"caramos-{name}.ini").read_text(encoding="utf-8"))
+                for name in ("dark", "light")}
+    except OSError:
+        return
+    try:
+        now = background((config / "copyq/copyq.conf").read_text(encoding="utf-8", errors="replace"))
+    except OSError:
+        now = ""   # CopyQ never kept a setting: its own colours
+    wanted = desktop_theme()
+    if now == ours[wanted] or (now and now not in ours.values()):
+        return
+    theme = THEMES / f"caramos-{wanted}.ini"
+    copyq("eval", "--", f'loadTheme("{theme}")')
+
+
+def running() -> bool:
+    return subprocess.run(["pgrep", "-u", str(os.getuid()), "-x", COPYQ], check=False, **QUIET).returncode == 0
+
+
+def without_icon(text: str) -> str:
+    """CopyQ's settings with its tray icon off; as they are when they say something about the icon."""
+
+    lines = text.splitlines(keepends=True)
+    if any(line.startswith("disable_tray=") for line in lines):
+        return text
+    at = next((i + 1 for i, line in enumerate(lines) if line.strip() == "[Options]"), 0)
+    # Without its icon CopyQ would keep its window, minimized, in the taskbar.
+    ours = "disable_tray=true\nhide_main_window=true\n"
+    return "".join(lines[:at]) + ("" if at else "[Options]\n") + ours + ("\n" if lines and not at else "") \
+        + "".join(lines[at:])
+
+
+def hide_icon(up: bool, environ: Mapping[str, str] = os.environ) -> None:
+    """Takes CopyQ's icon off the tray, once: one the user turns on again stays, and so does the icon of a CopyQ that
+    ran before the first Super+V, which is the user's own."""
+
+    done = marker(environ).with_name("clipboard-no-icon")
+    if done.exists():
+        return
+    try:
+        if not up:
+            config = Path(environ.get("XDG_CONFIG_HOME") or Path(environ.get("HOME") or Path.home()) / ".config")
+            path = config / "copyq/copyq.conf"
+            old = path.read_text(encoding="utf-8") if path.exists() else ""
+            new = without_icon(old)
+            if new != old:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                staging = path.with_name(path.name + ".caramos")
+                staging.write_text(new, encoding="utf-8")
+                staging.replace(path)
+        elif marker(environ).exists():
+            for name in ("hide_main_window", "disable_tray"):
+                if not copyq("config", name, "true")[0]:
+                    return
+        done.parent.mkdir(parents=True, exist_ok=True)
+        done.touch()
+    except (OSError, UnicodeDecodeError) as error:
+        print(f"CopyQ's tray icon stays: {error}", file=sys.stderr)
+
+
+def start(up: bool) -> None:
     """Starts CopyQ when it is not running, with the text copied before it. The command that starts it gives CopyQ its
     output, which CopyQ keeps open as long as it runs: so it goes nowhere here, and the menu's command, which reads
     its output, starts nothing."""
 
-    if subprocess.run(["pgrep", "-u", str(os.getuid()), "-x", COPYQ], check=False, **QUIET).returncode != 0:
+    if not up:
         copyq("--start-server", "eval", "--", STORE)
 
 
@@ -77,12 +180,19 @@ def notify(title: str, body: str) -> None:
         print(f"{title}: {body}", file=sys.stderr)
 
 
-def main() -> int:
+def main(argv: Sequence[str] = ()) -> int:
+    if "--hide-icon" in argv:   # at login, before CopyQ starts
+        if marker().exists():
+            hide_icon(running())
+        return 0
     if not shutil.which(COPYQ):
         notify(_("Clipboard history needs CopyQ"),
                _("Install it, then press Super+V again: sudo apt install copyq"))
         return 1
-    start()
+    up = running()
+    hide_icon(up)
+    start(up)
+    follow_desktop()
     shown, printed = copyq("eval", "--", MENU, output=True)
     if not shown:
         shown, _printed = copyq("--start-server", "menu")
@@ -95,12 +205,12 @@ def main() -> int:
             pass
         # Also what an empty history needs to say the first time.
         notify(_("Clipboard history is on"),
-               _("From now on, what you copy is kept, also after a restart: Super+V pastes it again. CopyQ, the "
-                 "scissors in the system tray, keeps it; its Preferences can turn this off."))
+               _("From now on, what you copy is kept, also after a restart: Super+V pastes it again. To turn this off, "
+                 "open CopyQ from the start menu, then its Preferences."))
     elif shown and printed.strip() == EMPTY:
         notify(_("Nothing copied yet"), _("Copy some text or a picture (Ctrl+C), then press Super+V again."))
     return 0 if shown else 1
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(main(sys.argv[1:]))

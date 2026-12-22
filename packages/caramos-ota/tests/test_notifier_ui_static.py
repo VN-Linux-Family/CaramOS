@@ -142,7 +142,7 @@ class PageStructureTests(unittest.TestCase):
         self.assertNotIn("set_title(", (DIST / "caramos_ota_notifier/app.py").read_text(encoding="utf-8"))
 
     def test_the_look_is_libadwaita_with_the_system_accent(self) -> None:
-        # The owner's model is Customize (caramos-looks, 2026-12-11): libadwaita's own widgets, the accent the person
+        # The owner's model is CaramOS Looks (caramos-looks, 2026-12-11): libadwaita's own widgets, the accent the person
         # chose, no colour or font of the Update Center's own (caramos_ota.adw_style has CaramOS's shared rules).
         source = UI.read_text(encoding="utf-8")
         for widget in ("Adw.ToolbarView(", "Adw.HeaderBar(", "Adw.PreferencesGroup(", "Adw.ActionRow(",

@@ -1,0 +1,259 @@
+/* No CaramOS islands on this panel. */
+#panel.panel-top {
+  background-color: transparent;
+}
+.panel-top .panelLeft,
+.panel-top .panelCenter,
+.panel-top .panelRight,
+.panel-top .grouped-window-list-box,
+.panel-top .panelLeft .applet-box,
+.panel-top .panelRight .applet-box {
+  background-color: transparent;
+  box-shadow: none;
+}
+/* Square zones; the applets' patches keep their 6 px corners (.panel-top .applet-box): this rule, more specific, made
+   every patch of the top bar square on Cinnamon, round on Xfce (docs/design-system.md, mục 3). */
+.panel-top .panelLeft,
+.panel-top .panelCenter,
+.panel-top .panelRight,
+.panel-top .grouped-window-list-box {
+  border-radius: 0;
+}
+
+/* patch.gap: 2 px between two patches, their own 1 px margins. The theme puts 4 px between the left zone's applets:
+   Start's patch and the app name's stood 6 px apart, 2 on Xfce (QA 21/12). The theme's rule is on the id
+   (#panelLeft { spacing: 4px }): this one too. */
+.panel-top #panelLeft {
+  spacing: 0;
+}
+
+/* Every panel box carries the bar's text colour: the tray takes its icon colour from the panel it first lived in. */
+#panel,
+#panel #panelLeft,
+#panel #panelCenter,
+#panel #panelRight {
+  color: @fg@;
+}
+
+/* Top bar: see-through like macOS Tahoe, no line under it; the app name is the only bold text. */
+#panel.panel-top {
+/*@if style == 'strip' and not (gap or corners)@*/
+  background-color: @{ rgba(color, 1 - transparency / 100) }@;
+/*@else@*/
+  background-color: transparent;
+/*@end@*/
+  color: @fg@;
+  box-shadow: none;
+  border: none;
+}
+/*@if style == 'islands'@*/
+/* "Hai đảo": the left zone (Start, the app name) and the right one (tray, Control Center, clock) each a pill @gap@ px
+   off the screen's edge; the bar between them is see-through. An island all see-through ("Độ trong suốt" 100, the
+   strip's macOS default) would not be seen: it is then 85 % opaque. */
+.panel-top .panelLeft,
+/*@if clock_place == 'center'@*/
+.panel-top .panelCenter,
+/*@end@*/
+.panel-top .panelRight {
+  background-color: @{ rgba(color, 0.85 if transparency == 100 else 1 - transparency / 100) }@;
+  border-radius: @{ min(corners, height // 2) }@px;  /* "Bo góc" (owner 18/12: never greyed by the shape) */
+  box-shadow: inset 0 0 0 1px @LINE@;  /* a hairline round it: a light island on a light wallpaper (seen on the VM) */
+  margin: @gap@px;
+  padding: 0 @{ height // 4 }@px;
+}
+/*@end@*/
+/*@if style != 'islands'@*/
+/* The zones as tall as the bar, nothing round them: CaramOS's own Cinnamon theme (the Unity look's windows) draws its
+   islands on them, 4 px off the bar's edges, and every patch of the top bar sat 4 px low, cut off at the bar's bottom
+   (QA 20/12: 20 px at 6-26 where the macOS look's are 22 px at 2-24). */
+.panel-top .panelLeft,
+.panel-top .panelCenter,
+.panel-top .panelRight {
+  margin: 0;
+  padding: 0;
+}
+/* The first patch (the Start button) off the screen's left edge as the last one is off its right (owner 20/12, "xfce PHẢI
+   GIỐNG CINNAMON": it touched the edge on Cinnamon, not on Xfce). */
+.panel-top .panelLeft {
+  padding-left: 8px;
+}
+/*@end@*/
+/*@if style == 'floating' or (style == 'strip' and (gap or corners))@*/
+/* "Một dải nổi": the strip is a picture (strip.svg: fill, hairline, soft shadow), cut in nine, inside a see-through
+   border of @gap@ px, as the Windows bar floats; 85 % opaque when the strip's own would be all see-through. "Một dải
+   liền" the same once off the screen's edges or round (owner 18/12, "Cách mép màn hình", "Bo góc"), as see-through
+   as it is set. */
+#panel.panel-top {
+  border: @gap@px solid transparent;
+  border-image: url("file://@ASSETS@/strip.svg") @{ gap + max(corners, 2) }@ @{ gap + max(corners, 2) }@ @{ gap + max(corners, 2) }@ @{ gap + max(corners, 2) }@;
+}
+/*@end@*/
+.panel-top .applet-box,
+.panel-top .applet-label,
+.panel-top .applet-icon {
+  color: @fg@;
+  font-weight: normal;
+}
+/* Owner (19/12): the words at the right (the date, the time) as heavy as the solid icons and the battery's per cent
+   beside them, not thinner. */
+.panel-top .panelRight .applet-label,
+.panel-top .caramos-cc-panel-time,
+.panel-top .caramos-cc-panel-battery {
+  font-weight: normal;  /* owner 19/12: regular, as on the Xfce top bar (was bold since 19/12 morning) */
+}
+/* Owner (19/12): "khoảng cách không đều". Every icon and word at the right stands 16 px from the next, as two applet
+   boxes' padding (8 + 8) puts them: the Control Center's own icons too (8 px in its stylesheet). */
+.panel-top .caramos-cc-indicator {
+  spacing: 16px;
+}
+.panel-top .applet-box {
+  border-radius: 6px;
+  padding: 0 8px;
+  margin: @{ max(1, (height - icon - 6) // 2) }@px 1px;  /* 2 px between two patches, as on the taskbar and Xfce */
+}
+/* The colour too: MacTahoe's .applet-box:checked:hover, as specific as the plain rule, is white on this light bar.
+   The bar's text colour at 10 %, as on Xfce (xfce.css), so it shows on a dark bar too; and the tray's icons as the
+   rest: CaramOS's own theme (the Unity look's windows) lit them in its islands' white pills, round (QA 20/12:
+   .panelRight > .systray .applet-box:hover, more specific than the plain rule). */
+.panel-top .applet-box:hover,
+.panel-top .applet-box:checked,
+.panel-top .panelRight > .systray .applet-box:hover,
+.panel-top .panelRight > .systray .applet-box:checked {
+  background-color: @{ rgba(fg, 0.1) }@;
+  border-radius: 6px;
+  color: @fg@;
+}
+/* The themes give a pressed or hovered applet their own text colour (white in MacTahoe light, on this light bar). */
+.panel-top .applet-box:checked .applet-label,
+.panel-top .applet-box:hover .applet-label,
+.panel-top .applet-box:checked .applet-icon,
+.panel-top .applet-box:hover .applet-icon {
+  color: @fg@;
+}
+.panel-top .caramos-appname .applet-label {
+  font-weight: bold;
+}
+/*@if icon != 16@*/
+/* "Cỡ biểu tượng": Cinnamon's tray keeps its icons at 16 px whatever the bar's; the look's extension (trayCap) gives
+   them the size named here. */
+.panel-top .systray {
+  -caramos-tray-icon: @icon@px;
+}
+/*@end@*/
+/*@if not bold@*/
+.panel-top .caramos-appname .applet-label { font-weight: normal; }
+/*@end@*/
+/*@if max_titleless@*/
+/* "Ẩn thanh tiêu đề khi phóng to": the maximised window's buttons before the app name (caramos-appname@caramos), round,
+   a patch in the bar's text colour when pointed at; closing red, as the window's own close button. */
+.panel-top .caramos-appname-buttons {
+  spacing: 2px;
+  padding-right: 6px;
+}
+.panel-top .caramos-appname-btn {
+  padding: 3px;
+  border-radius: 999px;
+}
+.panel-top .caramos-appname-btn .applet-icon {
+  icon-size: 14px;
+  color: @fg@;
+}
+.panel-top .caramos-appname-btn:hover {
+  background-color: @{ rgba(fg, 0.12) }@;
+}
+.panel-top .caramos-appname-btn-close:hover {
+  background-color: #e5484d;
+}
+.panel-top .caramos-appname-btn-close:hover .applet-icon {
+  color: #ffffff;
+}
+/*@if max_buttons == 'dots'@*/
+/* "Ba chấm màu": macOS's red, yellow and green dots, as on MacTahoe's windows; the sign shows when pointed at. The dot
+   is the icon itself: the button is as tall as the bar, the icon keeps its own size, so it stays round. */
+.panel-top .caramos-appname-buttons {
+  spacing: 6px;
+  padding-left: 4px;
+}
+.panel-top .caramos-appname-btn,
+.panel-top .caramos-appname-btn:hover,
+.panel-top .caramos-appname-btn-close:hover {
+  padding: 0;
+  background-color: transparent;
+}
+.panel-top .caramos-appname-btn .applet-icon,
+.panel-top .caramos-appname-btn-close:hover .applet-icon {
+  icon-size: 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  color: transparent;
+}
+.panel-top .caramos-appname-btn:hover .applet-icon,
+.panel-top .caramos-appname-btn-close:hover .applet-icon {
+  color: rgba(0, 0, 0, 0.6);
+}
+.panel-top .caramos-appname-btn-close .applet-icon { background-color: #ff5f57; }
+.panel-top .caramos-appname-btn-min .applet-icon { background-color: #febc2e; }
+.panel-top .caramos-appname-btn-max .applet-icon { background-color: #28c840; }
+/*@end@*/
+/*@end@*/
+/*@if workspaces_place != 'none'@*/
+/* "Không gian làm việc": Cinnamon's workspace switcher as buttons (apply.WS). The applet makes each button as tall as
+   the panel, so the dot or the number's pill is the label inside it; the one in use is longer or filled. */
+.panel-top .workspace-switcher {
+  padding: 0 4px;
+}
+.panel-top .workspace-button {
+  background-color: transparent;
+  background-gradient-direction: none;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+  width: @{ 14 if workspaces == 'dots' else 28 }@px;
+}
+/*@if workspaces == 'dots'@*/
+.panel-top .workspace-button:outlined {
+  width: 26px;
+}
+/*@end@*/
+.panel-top .workspace-button StLabel {
+/*@if workspaces == 'dots'@*/
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+  background-color: @{ rgba(fg, 0.35) }@;
+  color: transparent;
+  font-size: 1px;
+/*@else@*/
+  padding: 2px 8px;
+  border-radius: 999px;
+  background-color: @{ rgba(fg, 0.08) }@;
+  color: @{ fg }@;
+  font-size: 0.85em;
+  font-weight: normal;
+/*@end@*/
+}
+.panel-top .workspace-button:hover StLabel {
+  background-color: @{ rgba(fg, 0.55 if workspaces == 'dots' else 0.16) }@;
+}
+.panel-top .workspace-button:outlined StLabel {
+/*@if workspaces == 'dots'@*/
+  width: 20px;
+/*@end@*/
+  background-color: @{ fg }@;
+  color: @{ 'transparent' if workspaces == 'dots' else ('#1b1b1b' if light(fg) else '#ffffff') }@;
+}
+/*@end@*/
+/*@if style == 'strip' and transparency >= 60 and light(fg)@*/
+/* White on the see-through strip in both modes, as on a Mac (engine.white_on_see_through): a soft shadow keeps the
+   words and icons readable on a light picture, with no film behind them (owner 18/12: none at 100). */
+#panel.panel-top .applet-label,
+#panel.panel-top .caramos-appname,
+#panel.panel-top StLabel {
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+}
+#panel.panel-top .applet-icon,
+#panel.panel-top .system-status-icon,
+#panel.panel-top StIcon {
+  icon-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+}
+/*@end@*/

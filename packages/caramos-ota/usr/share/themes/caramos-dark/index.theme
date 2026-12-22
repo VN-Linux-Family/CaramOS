@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=X-GNOME-Metatheme
+Name=Dark (CaramOS)
+Encoding=UTF-8
+
+[X-GNOME-Metatheme]
+GtkTheme=caramos-dark
+MetacityTheme=caramos-dark
+IconTheme=Tela-circle-dark
+CursorTheme=Bibata-Modern-Classic

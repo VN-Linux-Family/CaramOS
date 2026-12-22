@@ -1,0 +1,46 @@
+# The files under /etc that a person deleted on a 1.x machine. For dpkg they are new at the first install, so it would
+# put them there again. Which ones must not come back is written down here, and 40-session.postinst deletes them again;
+# dpkg takes that for a person's wish, at every later version too.
+#
+# - The three entries that switch a program off stay deleted: deleting one is how a person switches the program on for
+#   every account, and the entry of cinnamon-killer-daemon says so itself. The same for System Reports in new accounts.
+# - The entries of Bluetooth and the calendar come back: they start the same program, only not before it has work.
+# - The three shortcuts come back, in a file with a new name. Whoever deletes that one afterwards is rid of them.
+#
+# The ledger of caramos-ota tells a deleted file from one that was never there: the migration that wrote it has a record
+# with its own manifest. A system made from packages has no such record (the seed names no manifest). After the handover
+# the ledger tells nothing any more, because the handover itself deletes these files on a computer without Cinnamon.
+#
+# After a kill the same runs once more: an old file can then be at <path>.caramos-adopt only, and is not deleted.
+case "$1" in
+    install | upgrade)
+        ledger=$DPKG_ROOT/var/lib/caramos-ota/migrations.json
+        list=$DPKG_ROOT/var/lib/caramos/session-deleted
+        for entry in 20261010120100:etc/xdg/xdg-cinnamon/autostart/print-applet.desktop \
+            20261213170000:etc/xdg/xdg-cinnamon/autostart/mintupdate.desktop \
+            20261215210000:etc/xdg/xdg-cinnamon/autostart/cinnamon-killer-daemon.desktop \
+            20261215210000:etc/xdg/xdg-cinnamon2d/autostart/cinnamon-killer-daemon.desktop \
+            20261215210000:etc/skel/.config/autostart/mintreport.desktop; do
+            path=${entry#*:}
+            file=$DPKG_ROOT/$path
+            if [ -e "$DPKG_ROOT/var/lib/caramos/handover-done" ] || [ -e "$file" ] || [ -L "$file" ] ||
+                [ -e "$file.caramos-adopt" ] ||
+                ! grep -qs "\"source\": \"[^\"]*/${entry%%:*}_[^/\"]*/manifest\.json\"" -- "$ledger"; then
+                continue
+            fi
+            # Once the package was configured, dpkg knows by itself what a person deleted.
+            recorded=$(caramos_recorded_md5 caramos-settings-cinnamon "/$path")
+            if [ -n "$recorded" ]; then
+                continue
+            fi
+            # From inside the root: mkdir -p tries every folder of a path that it is given.
+            (cd -- "$DPKG_ROOT/" && mkdir -p -- ./var/lib/caramos)
+            rm -f -- "$list.caramos-new" # after a kill; never written through
+            if [ -e "$list" ]; then
+                cp -- "$list" "$list.caramos-new"
+            fi
+            printf '%s\n' "$path" >> "$list.caramos-new"
+            caramos_settle "$list.caramos-new" "$list"
+        done
+        ;;
+esac

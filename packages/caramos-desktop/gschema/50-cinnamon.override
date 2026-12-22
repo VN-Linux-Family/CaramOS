@@ -1,0 +1,47 @@
+# The Cinnamon session: panel, shortcuts, lock, power and the icons on the desktop. A machine with 1.x has most of these
+# values from /etc/dconf/db/local.d/00-caramos-theme, 01-caramos-task17-panel and 99_caramos.gschema.override. Xfce has
+# some of the schemas too, but no program there reads the keys, so no section is for one desktop only.
+
+# The pinned apps of the taskbar are not here: they are a setting of the applet, in its settings-override.json.
+[org.cinnamon]
+enabled-applets=['panel1:left:0:Cinnamenu@json:0', 'panel1:center:0:grouped-window-list@cinnamon.org:1', 'panel1:right:0:systray@cinnamon.org:2', 'panel1:right:1:caramos-printers@caramos:10', 'panel1:right:2:notifications@cinnamon.org:5', 'panel1:right:3:calendar@cinnamon.org:7', 'panel1:right:4:caramos-control-center@caramos:0', 'panel1:right:5:caramos-help@caramos:8', 'panel1:right:6:cornerbar@cinnamon.org:9']
+next-applet-id=11
+panels-height=['1:48']
+panel-scale-text-icons=false
+panel-zone-icon-sizes='[{"panelId": 1, "left": 32, "center": 32, "right": 18}]'
+panel-zone-symbolic-icon-sizes='[{"panelId": 1, "left": 20, "center": 20, "right": 16}]'
+favorite-apps=@as []
+
+[org.cinnamon.desktop.interface]
+clock-show-date=true
+
+# custom0 to custom2 are in /etc/dconf/db/local.d/01-caramos-shortcuts: Super+Shift+S, Print Screen and Super+V.
+[org.cinnamon.desktop.keybindings]
+custom-list=['custom0', 'custom1', 'custom2']
+looking-glass-keybinding=@as []
+
+# Cinnamon's own screenshot keys make room for those of the list above. Super+L locks the screen, as on Windows.
+[org.cinnamon.desktop.keybindings.media-keys]
+area-screenshot=@as []
+area-screenshot-clip=@as []
+screenshot=@as []
+screenshot-clip=@as []
+window-screenshot=@as []
+window-screenshot-clip=@as []
+screensaver=['<Control><Alt>l', '<Super>l', 'XF86ScreenSaver']
+
+# The screen turns dark after 15 minutes without use and locks 10 minutes later.
+[org.cinnamon.desktop.screensaver]
+lock-delay=uint32 600
+
+[org.cinnamon.desktop.wm.preferences]
+titlebar-font='Be Vietnam Pro Bold 10'
+
+[org.cinnamon.settings-daemon.plugins.power]
+lid-close-ac-action='nothing'
+sleep-inactive-battery-timeout=900
+
+# Only the Recycle Bin is on the desktop, as on Windows (ticket H-1210).
+[org.nemo.desktop]
+trash-icon-visible=true
+volumes-visible=false

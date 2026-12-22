@@ -12,6 +12,7 @@ from __future__ import annotations
 import ast
 import fnmatch
 import os
+import posixpath
 import re
 import subprocess
 import tempfile
@@ -172,13 +173,16 @@ def deb_copyright(deb: Path) -> str:
 def pkg07_vendored(deb_paths: list[Path]) -> list[str]:
     """A payload file under usr/share/{backgrounds,fonts,icons,pixmaps,themes} needs a Files: stanza of its own in the
     package's copyright file (the catch-all `Files: *` does not count), matched against the payload path or any tail of
-    it, because a Files: line names the source tree. A link holds no content of its own: the file it points to counts."""
+    it, because a Files: line names the source tree. A link holds no content of its own: it needs no stanza when it points
+    to a file of the same package that this rule looks at."""
     found = []
     for deb in deb_paths:
         patterns = [p for p in copyright_patterns(deb_copyright(deb)) if p.strip("*/") != ""]
-        for path in sorted(path for kind, path, _ in deb_entries(deb) if kind == "-"):
-            if not path.startswith(VENDORED_DIRS):
-                continue
+        entries = deb_entries(deb)
+        checked = {path for kind, path, _ in entries if kind == "-" and path.startswith(VENDORED_DIRS)}
+        links = {path for kind, path, target in entries if kind == "l" and path.startswith(VENDORED_DIRS)
+                 and posixpath.normpath(posixpath.join("/", posixpath.dirname(path), target))[1:] not in checked}
+        for path in sorted(checked | links):
             parts = path.split("/")
             tails = ["/".join(parts[index:]) for index in range(len(parts))]
             if not any(fnmatch.fnmatchcase(tail, pattern) for tail in tails for pattern in patterns):
@@ -443,6 +447,17 @@ class Pkg07NegativeTests(TempFolderCase):
         files = {"usr/share/backgrounds/x/a.jpg": "picture", "usr/share/backgrounds/y/a.jpg": ("../x/a.jpg",),
                  "usr/share/doc/fake/copyright": text}
         self.assertEqual(pkg07_vendored([make_deb(self.tmp, "fake", files)]), [])
+
+    def test_pkg07_catches_a_link_to_a_picture_nobody_checks(self) -> None:
+        # The picture lies in a folder of no interest, or in another package.
+        require_tools("dpkg-deb")
+        text = "Files: *\nCopyright: 2026 VNLF\nLicense: GPL-3+\n"
+        files = {"usr/share/caramos/a.jpg": "picture", "usr/share/backgrounds/x/a.jpg": ("../../caramos/a.jpg",),
+                 "usr/share/backgrounds/x/b.jpg": ("/usr/share/caramos/a.jpg",),
+                 "usr/share/icons/x/c.png": ("../y/c.png",), "usr/share/doc/fake/copyright": text}
+        found = pkg07_vendored([make_deb(self.tmp, "fake", files)])
+        self.assertEqual([line.split()[1] for line in found],
+                         ["usr/share/backgrounds/x/a.jpg", "usr/share/backgrounds/x/b.jpg", "usr/share/icons/x/c.png"])
 
 
 class Pkg07Tests(unittest.TestCase):

@@ -66,10 +66,12 @@ UNCONFIRMED = {
 
 def default_copyright(top: Path = TOP) -> list[str]:
     """What the tool reads without arguments: every package's copyright file and copyright.d stanzas, and the USB
-    boot menu's."""
+    boot menu's. Not the submodules': they have a repository and releases of their own."""
     names = [path for pattern in ("packages/*/debian/copyright", "packages/*/*/debian/copyright",
-                                  "packages/*/debian/copyright.d/[0-9][0-9]-*") for path in top.glob(pattern)]
+                                  "packages/*/debian/copyright.d/[0-9][0-9]-*") for path in top.glob(pattern)
+             if not path.is_relative_to(top / "packages/caramos-app-center")]
     return sorted(path.relative_to(top).as_posix() for path in names) + ["assets/grub/copyright"]
+
 
 def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
@@ -448,11 +450,15 @@ class UnconfirmedTests(unittest.TestCase):
 
     def test_unconfirmed_holder(self) -> None:
         # The owner may know the licence and still not the holder: that stops as well.
-        for holder in ("unconfirmed", "Unconfirmed (drawn by somebody)", "2026 X\n           unconfirmed"):
+        for holder in ("unconfirmed", "Unconfirmed (drawn by somebody)", "2026 X\n           unconfirmed", "unconfirmd",
+                       "unknown", "2026 Unknown", "not confirmed yet", "TODO", "?"):
             with self.subTest(holder=holder):
                 result = run_tool(str(self.copy(f"Files: a.png b.png\nCopyright: {holder}\nLicense: CC0-1.0\n")))
                 self.assertEqual(result.returncode, 1, result.stderr)
                 self.assertEqual(len(self.lines(result)), 2)
+        # A note behind a name is no missing holder.
+        noted = "Files: a.png\nCopyright: 2026 X (not confirmed whether that is Y)\nLicense: CC0-1.0\n"
+        self.assertEqual(run_tool(str(self.copy(noted))).returncode, 0)
         for text in ("Files: a.png\nCopyright:\nLicense: GPL-3+\n", "Files: a.png\nLicense: GPL-3+\n"):
             with self.subTest(text=text):
                 self.assertEqual(run_tool(str(self.copy(text))).returncode, 2)
@@ -527,6 +533,24 @@ class UnconfirmedTests(unittest.TestCase):
         # A folder of patches over somebody else's source (fcitx5, opensc) has no debian/ and is not read.
         (tree / "packages/patches-only").mkdir()
         self.assertEqual(run_tool(tool=tool).returncode, 1)
+
+    def test_the_answer_does_not_depend_on_the_submodule(self) -> None:
+        # The ISO build of a tag checks the App Center's submodule out, a plain clone does not: a licence name that this
+        # repository does not know would stop every tag, and nobody would have seen it before.
+        listed = subprocess.run(["git", "config", "-f", str(TOP / ".gitmodules"), "--get-regexp", r"\.path$"],
+                                capture_output=True, text=True, check=True).stdout
+        self.assertEqual([line.split()[1] for line in listed.splitlines()], ["packages/caramos-app-center"])
+        tree, tool = self.tree()
+        before = run_tool(tool=tool)
+        debian = tree / "packages/caramos-app-center/debian"
+        debian.mkdir(parents=True)
+        for text in (None, "Files: icons/*\nCopyright: their projects\nLicense: other\n"):
+            with self.subTest(text=text):
+                if text is not None:
+                    (debian / "copyright").write_text(text, encoding="utf-8")
+                after = run_tool(tool=tool)
+                self.assertEqual((after.returncode, after.stdout), (before.returncode, before.stdout), after.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

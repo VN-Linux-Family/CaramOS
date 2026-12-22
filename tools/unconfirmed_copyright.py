@@ -4,7 +4,8 @@
   tools/unconfirmed_copyright.py [FILE...]
 
 Reads DEP-5 copyright files and prints one line `<copyright file>: <path>: source not confirmed` for every path that a
-`Files:` stanza names when its licence or its holder is `unconfirmed`, also when one field names several paths.
+`Files:` stanza names when its licence is `unconfirmed`, or its holder is or is another word for "nobody knows"
+(UNKNOWN_HOLDER_RE), also when one field names several paths.
 
 It fails closed: a stanza passes only when every licence name in it is one of KNOWN_LICENCES, the free licences the
 repository's copyright files use. A name that is not in the list (a typo of `unconfirmed`, `unknown`, `GPL-3+/x`, a
@@ -16,7 +17,8 @@ somebody has read it.
 Without FILE it reads, from the top of the repository, every packages/<name>/debian/copyright and
 packages/<name>/<version>/debian/copyright (a package folder with a debian/ folder and no copyright file is an
 error, so a new package cannot be forgotten), the stanza files of every debian/copyright.d/ there, and
-assets/grub/copyright.
+assets/grub/copyright. Not the submodules (OTHER_REPOSITORIES): the App Center has a repository and releases of its own,
+and the answer may not depend on whether somebody has checked it out, as the ISO build of a tag does.
 
 Exit status: 0 when no path is reported; 1 when one is; 2 when a file is missing or cannot be read, when a
 copyright.d has no stanza file, or when a file is not DEP-5 text this tool can vouch for (see above; also a line that
@@ -38,6 +40,7 @@ import unicodedata
 from pathlib import Path
 
 TOP = Path(__file__).resolve().parents[1]
+OTHER_REPOSITORIES = ("caramos-app-center",)
 # The names tools/maintscripts.py appends to the packages' copyright files (debian/copyright.d/README).
 STANZA_FILE_RE = re.compile(r"[0-9]{2}-[a-z0-9-]+")
 FIELD_RE = re.compile(r"(?P<name>[A-Za-z][A-Za-z0-9-]*):(?P<value>.*)")
@@ -50,6 +53,11 @@ KNOWN_LICENCES = frozenset(name.lower() for name in (
     "MIT", "MIT-CMU", "OFL-1.1", "pnmcolormap", "public-certificates", "public-domain", "PublicDomain",
 ))
 OPERATORS = ("and", "or")
+# A holder cannot be checked against a list as a licence can: these are the words of a careless text, `unconfirmed`
+# anywhere and the others where the name should be, after the years. A note behind a name says less: "Gr3q (not
+# confirmed whether that is ...)" names a holder.
+UNKNOWN_HOLDER_RE = re.compile(r"\bunconfirm|^[\d\s,-]*(?:(?:not confirmed|unknown|todo|tbd|fixme|nobody)\b|\?)",
+                               re.IGNORECASE)
 LICENCE_WORD_RE = re.compile(r"[^\s(),]+")
 # The fields of each kind of paragraph (copyright-format 1.0).
 HEADER_FIELDS = {"format", "upstream-name", "upstream-contact", "source", "disclaimer", "comment", "license",
@@ -65,7 +73,7 @@ class CopyrightError(Exception):
 def package_folders(top: Path) -> list[Path]:
     """The debian/ folders of the repository's packages: packages/<name>/debian and packages/<name>/<v>/debian."""
     return sorted(path for pattern in ("packages/*/debian", "packages/*/*/debian") for path in top.glob(pattern)
-                  if path.is_dir())
+                  if path.is_dir() and path.relative_to(top).parts[1] not in OTHER_REPOSITORIES)
 
 
 def default_files() -> list[tuple[Path, str]]:
@@ -132,7 +140,7 @@ def licence_names(expression: str, number: int) -> list[str]:
 
 
 def says_unconfirmed(lines: list[str]) -> bool:
-    return any(UNCONFIRMED in word for line in lines for word in LICENCE_WORD_RE.findall(line.lower()))
+    return any(UNKNOWN_HOLDER_RE.search(line) for line in lines)
 
 
 def unconfirmed(text: str) -> list[str]:

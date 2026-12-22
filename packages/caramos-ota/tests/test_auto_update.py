@@ -528,6 +528,29 @@ class CliTests(unittest.TestCase):
             cli.run_migration_update("1.4.1", dry_run=False)
             self.assertNotIn("--unattended", run.call_args.args[0])
 
+    def test_the_codes_of_design_4_5(self) -> None:
+        codes = ("rollout", "rollout-unreachable", "not-published", "not-downloaded", "ppa-disabled", "held")
+        constants = (auto_update.ROLLOUT, auto_update.ROLLOUT_UNREACHABLE, auto_update.NOT_PUBLISHED,
+                     auto_update.NOT_DOWNLOADED, auto_update.PPA_DISABLED, auto_update.HELD)
+        self.assertEqual(codes, constants)
+        for code in codes:
+            self.assertIn(code, auto_update.REASONS)
+        self.assertEqual(len(auto_update.REASONS), len(set(auto_update.REASONS)))
+        self.assertFalse(auto_update.RETRY & set(codes))
+
+    def test_a_waiting_step_is_no_failure(self) -> None:
+        with mock.patch.object(cli, "current_lock_fd", return_value=9), \
+                mock.patch.object(cli.subprocess, "run", return_value=SimpleNamespace(returncode=11)), \
+                mock.patch.object(cli, "log_info"), mock.patch.object(cli, "log_error") as log_error, \
+                mock.patch("builtins.print") as printed:
+            with self.assertRaises(SystemExit) as stopped:
+                cli.run_migration_update("1.7.0", dry_run=False, unattended=True)
+        self.assertEqual(11, stopped.exception.code)
+        log_error.assert_not_called()
+        said = " ".join(str(call.args[0]) for call in printed.call_args_list)
+        self.assertIn("Part of this update waits; CaramOS tries again by itself.", said)
+        self.assertNotIn("Update complete", said)
+
     def test_the_restart_after_the_self_update_keeps_unattended(self) -> None:
         release = SimpleNamespace(version="1.4.0")
         with mock.patch.object(cli, "require_root"), mock.patch.object(cli, "init_log"), \

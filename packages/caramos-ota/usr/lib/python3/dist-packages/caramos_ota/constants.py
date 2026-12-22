@@ -47,3 +47,6 @@ EXIT_LATER = 9
 # through AptKit), the App Center, Driver Check, CaramOS's own system updates, apt in a terminal. Nothing went wrong:
 # the Update Center says so and offers Try again; automatic updates try again later (ticket H-1272).
 EXIT_APT_BUSY = 10
+# A step of the update waits (its turn in the rollout has not come, packages are not published or not downloaded yet):
+# nothing went wrong, the next check tries again.
+EXIT_PENDING = 11

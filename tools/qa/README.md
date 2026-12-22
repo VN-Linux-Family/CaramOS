@@ -237,17 +237,31 @@ The allow file is committed with the PR. A difference people can see on screen a
 
 # cinnamon-patch-check: CaramOS's Cinnamon changes against Mint's newest Cinnamon
 
-`cinnamon_patch_check.py` downloads the newest `cinnamon-common` and `nemo-data` of a Mint dist, unpacks them and runs
-every change that caramos-ota's `cinnamon_patches.restore()` makes again after a Cinnamon update, in the same order,
-so a change that no longer applies shows up, as an issue from the daily run, before users' machines skip it silently (CIN-01). It needs the network.
+`cinnamon_patch_check.py` downloads the newest `cinnamon-common`, `nemo-data` and `mintreport` of a Mint dist, unpacks
+them and checks two things on their files, so that a change that no longer fits shows up, as an issue from the daily
+run, before users' machines lose it (CIN-01, TC-CIN-01). It needs the network.
+
+- **The patch files** of `packages/caramos-desktop/patches/<name>/<series>/<file name>.patch`, which the package
+  `caramos-settings-cinnamon` applies after every update of Mint's package and leaves out when they no longer fit
+  (design 4.4). They are applied exactly as the packages apply them: `patch --batch --forward --fuzz=0 --silent
+  --reject-file=- --output=<tmp>` on a temporary copy, only exit status 0 counting, the series chosen by the owner's
+  version (its own major.minor, then the older series, newest first; newer series are never tried), and the files of
+  one name together or not at all. The diffs to older forms, `<file name>.1x-<id>.patch`, are not checked here.
+  A patch on a file of another package (the Xfce plugins, Ubuntu's packages) gets a line `not checked here: <name>`.
+- **caramos-ota's functions** (`FUNCTIONS`), for the eight files that `cinnamon_patches.restore()` still changes on
+  1.x machines after a Cinnamon update: each must still apply to Mint's new file, and give the same bytes as the
+  patch. The two `mintreport` files have no function: the one-time migration `v1_0_4` made those changes. `FUNCTIONS`
+  is written by hand; a test checks that it covers the files and migrations `restore()` covers, in the same order.
+  The table and this comparison are deleted with `cinnamon_patches` when the handover has reached every machine
+  (phase 4b); from then on only the patch files are checked.
 
 It runs once a day (08:23 in Vietnam) from `.github/workflows/cinnamon-patches.yml` on `main`, which checks out
-`caramos-1.7-packages`, and can be started by hand there (Run workflow). A change that does not apply opens an issue
-titled "Bản vá Cinnamon không còn áp được lên Cinnamon mới của Mint", or comments on the open one; a fetch failure
-fails the run without an issue. Until owner decision 21/12 it ran on every pull request, where a Mint mirror outage
-turned every pull request red. GitHub runs a schedule only from the default branch, so until 1.7.0 the workflow lives
-on `main` with `ref: caramos-1.7-packages`. The first merge of `main` into `caramos-1.7-packages` (PR #276, 21/12)
-deleted that `ref:` in the branch's copy, so the 1.7.0 merge makes the run check `main`
+`caramos-1.7-packages`, and can be started by hand there (Run workflow). A problem opens an issue titled "Bản vá
+Cinnamon không còn áp được lên Cinnamon mới của Mint", or comments on the open one when the report is new; a fetch
+failure fails the run without an issue. Until owner decision 21/12 it ran on every pull request, where a Mint mirror
+outage turned every pull request red. GitHub runs a schedule only from the default branch, so until 1.7.0 the workflow
+lives on `main` with `ref: caramos-1.7-packages`. The first merge of `main` into `caramos-1.7-packages` (PR #276,
+21/12) deleted that `ref:` in the branch's copy, so the 1.7.0 merge makes the run check `main`
 (docs/caramos-1.7-packages/research/phase-2-notes.md, item 10).
 
 ```bash
@@ -255,19 +269,40 @@ PYTHONPATH=packages/caramos-ota/usr/lib/python3/dist-packages \
     python3 tools/qa/cinnamon_patch_check.py [--mirror http://packages.linuxmint.com] [--dist zena]
 ```
 
+`python3 -I tools/qa/cinnamon_patch_check.py` works too, from a checkout: it then takes `mint_archive.py` from its own
+folder and caramos-ota from that checkout, never the one a CaramOS machine has installed. `patch` must be installed.
+
 It reads only signed data. The dist's `Release` is checked against its detached `Release.gpg` with `gpgv` and Mint's
 repository key committed in `keys/linuxmint-archive.gpg` (Mint publishes no `InRelease`; `keys/README.md` gives the
 key's fingerprint and how it was checked), each `Packages.gz` against the SHA256 and size in `Release`, and each `.deb`
-against the SHA256 in `Packages`. A good run prints `Release signed by <fingerprint>` first.
+against the SHA256 in `Packages`. A good run prints `Release signed by <fingerprint>` first, and last
+`10 patched files apply to cinnamon-common <v>, nemo-data <v>, mintreport <v>; 8 equal caramos-ota's changes`.
 
-Exit 0 when every change applies, 1 with one `<name>: <path>` line per change that does not, 2 with one `error: ...`
-line when the packages cannot be fetched or are not the signed ones: a failed or broken download (a dropped
-connection, `IncompleteRead`, a truncated or corrupt gzip stream; each download is tried twice), a bad or missing
-signature, or one by a revoked or expired key (`Release: bad signature (signer <key id>: <gpgv status>)`,
-`Release: no signature`), or a hash that differs. Exit 2 never
-opens an issue. When Mint changes its repository key, every run exits 2 naming the new key id until the new key is
-committed, by the chain in `keys/README.md`. Its list of changes, `CHANGES`, is written by hand; a test checks that it
-names the migrations `restore()` runs, in the same order.
+Exit 0 when all of that holds. Exit 1 with one line per problem, and a count at the end:
+
+| Line | Means | What to do |
+| --- | --- | --- |
+| `<name>: <path>` | the patch does not apply to Mint's new file; every file of the group is named. Machines on the packages use Mint's files, without the change | a patch for the new series, see below |
+| `<name>: caramos-ota's change does not apply: <path>` | 1.x machines lose the change at their next Cinnamon update | fix the migration's function in caramos-ota |
+| `<name>: the patch and caramos-ota's change differ: <path>` | both apply, but a machine on the packages and a 1.x machine end up with different files | make the two the same again |
+
+Exit 2 with one `error: ...` line when the packages cannot be fetched or are not the signed ones: a failed or broken
+download (a mirror that does not answer, a dropped connection, `IncompleteRead`, a truncated or corrupt gzip stream;
+each download is tried twice), a bad or missing signature, or one by a revoked or expired key (`Release: bad signature
+(signer <key id>: <gpgv status>)`, `Release: no signature`), or a hash that differs. A bug exits 2 too, with its
+traceback, before anything is downloaded when the checkout's patch folder is missing or empty, has a name or
+series folder without a patch, a patch whose file name is not its target's, or no patch for a file of `FUNCTIONS`: a
+check that looked at nothing never passes. Files are compared as UTF-8 text, so a Mint file that is not UTF-8 is such a
+traceback too, not a line of the report. Exit 2 never opens an issue. When Mint changes its repository key, every
+run exits 2 naming the new key id until the new key is committed, by the chain in `keys/README.md`.
+
+**A patch for a new Cinnamon series.** When Mint's `cinnamon-common` moves to a new major.minor (say 6.8) and a patch
+no longer applies, add `patches/<name>/6.8/<file name>.patch` next to the `6.6` one, made as Task 1 of
+`docs/caramos-1.7-packages/plan-phase-2d.md` made it: `diff -u` with the labels `a/<path>` and `b/<path>` from Mint's
+new file to the changed one (`-U0` where the patch replaces single lines among translations). Keep the old series:
+machines that still have 6.6 use it, and a machine with 6.8 tries 6.8 first, then 6.6. Until phase 4b, change
+caramos-ota's function in the same PR so that both give the same file; the tests in `tests/test_cinnamon_patch_check.py`
+run every patch on Mint 22.3's files in `packages/caramos-desktop/tests/data/mint-22.3`.
 
 # rebuild-alerts: Ubuntu's and Mint's versions of the packages CaramOS rebuilds
 

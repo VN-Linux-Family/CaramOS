@@ -1,0 +1,4 @@
+# New accounts get three links, to the Vietnamese catalogs of the Start menu, Weather and Blur Overview: Cinnamon's
+# About window, its keyboard settings and the applets' menu look for them in the home folder only. Accounts are made
+# from this folder.
+package-contains-file-in-etc-skel [etc/skel/.local/*]

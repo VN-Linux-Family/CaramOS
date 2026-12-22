@@ -76,6 +76,7 @@
 /usr/share/cinnamon/extensions/blur-overview@nailfarmer.nailfarmer.com/*	GPL-3	nailfarmer, klangman (LICENSE beside it)
 /usr/share/glib-2.0/schemas/99_caramos.gschema.override	GPL-3+	CaramOS
 /usr/share/glib-2.0/schemas/gschemas.compiled	GPL-3+	compiled by glib-compile-schemas from the schemas beside it, of the packages below
+/usr/share/icons/Bibata-Modern-Classic/*	-	a cursor, which is a picture; a migration only asks whether it is there
 /usr/share/nemo/actions/copy-path-to-clipboard@claudiux*	GPL-2	claudiux (COPYING of linuxmint/cinnamon-spices-actions; plan-phase-2c.md, Task 12)
 /usr/share/nemo/actions/create-desktop-shortcut@anaximeno*	GPL-2	anaximeno (the same)
 /usr/share/nemo/actions/send-with-kdeconnect@rcalixte*	GPL-2	rcalixte (the same)
@@ -118,6 +119,7 @@ compton	Expat
 copyq	GPL-3+
 cron	Paul Vixie's licence, GPL-2+, ISC
 cryptsetup	GPL-2+ with OpenSSL exception
+cups-browsed	Apache-2.0 with GPL-2 and LGPL-2 exception
 dbus	GPL-2+ or AFL-2.1, and Expat and Tcl-BSDish
 dbus-user-session	GPL-2+ or AFL-2.1, and Expat and Tcl-BSDish
 dbus-x11	GPL-2+ or AFL-2.1, and Expat and Tcl-BSDish
@@ -136,6 +138,7 @@ file-roller	GPL-2+
 fingwit	GPL-3+
 flameshot	GPL-3+
 flatpak	LGPL-2+ and LGPL-2.1+
+fwupd	LGPL-2.1+
 gcr	LGPL-2.1+
 geoclue-2.0	GPL-2+
 gkbd-capplet	LGPL-2+
@@ -219,6 +222,7 @@ mintsysadm	GPL-3+
 mintsystem	GPL-2+
 mintupdate	GPL-3+
 mintwelcome	GPL-3+
+modemmanager	GPL-2+
 mousetweaks	GPL-3+
 muffin	Expat, GPL-2+, LGPL-2+, LGPL-2.1+, NTP-BSD-variant, SGI-B-2.0
 muffin-common	Expat, GPL-2+, LGPL-2+, LGPL-2.1+, NTP-BSD-variant, SGI-B-2.0

@@ -13,8 +13,12 @@ each released ISO, on which every released migration is then run again. Nothing 
 | `licences.tsv` | whose content the pack may hold, and under which licence |
 | `ignored-paths.txt` | files that no package owns and that need no owner, each with the reason |
 | `range/` | the container that reads an ISO on a web server through HTTP ranges |
+| `releases.py`, `releases.json` | every released caramos-ota in the history of `HEAD`, with its commit |
+| `replay.py`, `replay_inside.py`, `Dockerfile` | the replay: the releases over a seed, in a container |
+| `explained-lines.tsv` | what migrations say that they left out, each with the reason why that is right |
+| `observe.py` | what a system holds: checksums of the listed files, settings of the accounts and of the system |
 
-Needs Python 3.12, `xorriso`, `unsquashfs` 4.6 (`squashfs-tools`) and `git`; `fetch` needs Docker too.
+Needs Python 3.12, `xorriso`, `unsquashfs` 4.6 (`squashfs-tools`) and `git`; `fetch` and the replay need Docker too.
 
 ## Use
 
@@ -49,6 +53,8 @@ folder is reported.
 - every path of `takeover-paths.txt`, a folder with all its content;
 - every path of `packages/caramos-desktop/data/leftovers/*.txt`, wherever it lies. What the handover may delete needs
   its checksum, a picture's too;
+- `SEED_FILES`: `caramos-theme-apply`, caramos-ota's records, and what migrations look for by a path that the next item
+  does not find (the replay reported each of them);
 - every absolute path that a migration, or a module next to them, writes as a string or joins from strings
   (`SHARE / "x"`). They come from **every version in the history of `HEAD`**, which is more than all releases ever had.
   So a replay does not skip a migration because the seed lacks a file. A folder that is named this way is only noted;
@@ -56,10 +62,11 @@ folder is reported.
   applet's code and icons), where dpkg overwrites whatever is there. There a path is taken only when a migration or a
   leftovers list names it, and only that path: a folder that is named there is noted, without its content.
 
-In the index a seed (`Seed` in `seed_pack.py`) has `files` (path → `sha256`, `mode`, and dpkg's `owner` and
-`recorded_md5` when a package put the file there), `links`, `dirs` (folders to create although nothing in them is
-kept) and `packages` (name → version). A path is where the file lies: `/usr/lib/x`, also where dpkg says `/lib/x`; a
-diverted file counts at the name it was moved to.
+In the index a seed (`Seed` in `seed_pack.py`) has `files` (path → `sha256`, `mode`, dpkg's `owner` and
+`recorded_md5` when a package put the file there, and `text`, false for what no row can bring in: a large file, a
+picture, a program), `links`, `dirs` (folders to create although nothing in them is kept) and `packages` (name →
+version). A path is where the file lies: `/usr/lib/x`, also where dpkg says `/lib/x`; a diverted file counts at the name
+it was moved to.
 
 **Only a checksum** is kept of files over 1 MiB, of pictures and `.gresource`, and of programs (ELF): migrations ask
 whether they are there, and never read them. The same goes for every content without a licence (below). `unpack()`
@@ -81,6 +88,9 @@ else keeps its checksum only, and `add` prints what had no row; that is how a pa
 up. Then read its copyright file, and add a row or leave it. `add` also prints **every file that only a row with a `*`
 let in**, those that no other seed has first, marked `new`: nobody may have looked at them, so look at those before the
 pack is committed. A row with `-` keeps a content out, also where the same bytes lie at a path that another row allows.
+A content that stayed out is not in the pack, so a new row does not bring it back by itself: `add` names the seeds that
+lack a content they may have now, and those have to be extracted again. So settle the rows for a set of ISOs before you
+delete what was fetched.
 The contents are configuration, menu entries, settings schemas and scripts of Ubuntu's and Mint's packages under the
 licence of each (full notices: `/usr/share/doc/<package>/copyright` of the version in the index), CaramOS's own files
 (GPL-3+), Cinnamenu and Blur Overview (GPL-3), the texts of the weather applet (MIT), three Nemo actions (GPL-2) and the
@@ -115,17 +125,89 @@ Measured on 22/12/2026 with the 1.5.4 Cinnamon ISO (2,991,894,528 bytes) behind 
 trees were equal, and **35,848,193 bytes** were fetched in 476 requests. So about 1.1 GB for the 30 older ISOs, more
 where the squashfs has blocks of 1 MiB.
 
+## The replay
+
+```bash
+python3 -I tools/build/adoption/releases.py --write        # after a release: its tag, in releases.json
+python3 -I tools/build/adoption/replay.py --out DIR [--seed 1.5.4-xfce] [--chain each|jump] [--jobs 2]
+```
+
+A 1.x machine got its files from its ISO and from every update since. `replay.py` does the same to a seed: **`each`**
+runs every later release in turn and then the caramos-ota of this checkout, **`jump`** the checkout's at once, as on a
+machine that was off for a year. Mint's two originals are only looked at (`look`). `DIR` gets `<seed>-<chain>.json` and
+the log of the migrations.
+
+**It runs old code as root, so only in its container:** no network, `--rm`, and of the host nothing but the pack and the
+releases, read-only. The result comes back on the standard output. The container first becomes the machine of the seed:
+its files, dpkg's status with the packages of the image, the account `qa` and the greeter's `lightdm`. For what would
+reach outside or does not exist there (`apt-get`, `systemctl`, `update-grub` ...) it has stubs that log the call. A
+release is installed by its `debian/install`, then its postinst and its own `MigrationRunner` run. A migration that fails
+does not stop the others; the next release tries it again, as on a machine.
+
+Before every release `qa` logs in once: `caramos-theme-apply` runs at its first login, Cinnamon makes the settings files
+of the applets in use, Xfce copies the default shortcuts to the account's own. An account's settings are recorded together
+with those of a new account, made at that moment from the skeleton of then.
+
+**What changed is found, not looked up.** After each migration every file of `/etc`, `/usr`, `/boot/grub` and
+`/var/lib/lightdm` is compared with before. A changed path is `takeover` (in takeover-paths.txt), `package`
+(caramos-ota's own), `form` (another package's file, by the seed's index) or `ignored` (in `ignored-paths.txt`).
+Anything else is `unlisted`: it is printed with the migration that wrote it, and the exit status is 1. Such a path goes
+into one of the two lists, as with `iso_seed.py unlisted`.
+
+**What was left out is found in the same way.** A migration that misses a file says so in its own words, or not at all.
+So every line that a migration prints, or a command in it, goes into the result, and the postinst's too. A line needs no
+explanation when it ends with the path of a file that really changed, or names a command that is run. The program adds
+lines of its own: `changed nothing`, for a migration that changed no watched file and nothing in the account; `exit N`, for
+a command or a postinst that failed; `failed: ...`; and `read a stand-in: <path>`, because what a migration makes of a
+content that the pack does not have is not what it does on a machine. **Every other line needs a row with a reason in
+`explained-lines.tsv`; without one it is printed as `unexplained`, with the migration, and the exit status is 1.** Then
+either the line is right on every such machine, and gets its row, or the seed has a gap: add the path to `SEED_FILES`,
+and the seeds again.
+
+The result, `{"schema": 1, "seed", "states": [...], "texts": {path: {sha256: text}}}`, has one state for the seed
+(`"release": ""`) and one after each release (its version and commit; `"branch"` for the checkout):
+
+| Key | What |
+|---|---|
+| `system` | path → sha256 of every file and link of takeover-paths.txt outside `BULK`, and of the leftovers lists wherever they lie. A link: of its target text. A stand-in: its original's. Without the installer's own files and the container's own programs |
+| `settings` | `account`: what is stored in the accounts' own files. `system`: what is in force without them. Both in the form of `data/old-defaults.json`, each value as a list |
+| `migrations` | id → `ok`, `failed: ...`, `skipped: ...` with the lines whose reason is not `done`, `other edition` |
+| `lines` | who → line → its reason, `null` without one |
+| `changed` | path → `as` (above) and `by`: migration → sha256 after it; `null` when it took the file away, or made it from a stand-in. A content that the next migration of the same update replaced is only here |
+| `unlisted` | the paths nobody knows about |
+
+`texts` has the contents of other packages' files that a release changed, to write the diffs from. What was made from a
+stand-in is in neither: its checksum would be nobody's.
+
+What a replay does not see:
+
+- files of the packages that a migration installs or upgrades (`apt-get` is a stub);
+- a later Cinnamon under CaramOS's patches: a seed has the version of its ISO;
+- what an update leaves for the next login or the next start while an account is in use, and what the migrations of 1.0.x
+  change only in an open session;
+- what another CaramOS package changed meanwhile, but for the one case in `BESIDE` (`replay_inside.py`): the App Center
+  updates itself, and a migration copies the icon of its menu entry;
+- a change of the mode or the owner alone, and what the preinst, prerm and postrm of caramos-ota do: they write nothing
+  that a list names;
+- 1.0.5 to 1.0.9, which are not in the history of `HEAD`. Their commits are on `origin/feature/caramos-ota` (7aad676e,
+  06d5e826, d6f188e3, 7fbb39d5, 24ed6e24), and their migrations are those of 1.0.10, but that v1_0_9 restarts Fcitx in
+  another way: they write the same. 1.0.5.1 and 1.0.5.2 were published too, and are in no commit. 1.0.13 and 1.0.21 are in
+  the list because the changelog has them, but were never published.
+
+`releases.py` names the tagged releases that the history of `HEAD` does not have: merge `main` before you write the list
+after a release.
+
 ## The seeds in the pack
 
 | Seed | Files | of them owned by a package | with their content | Links | Packages | Source |
 |---|---|---|---|---|---|---|
-| `1.5.4-cinnamon` | 1,358 | 857 | 1,200 | 140 | 2,066 | local ISO |
-| `1.5.4-xfce` | 1,073 | 862 | 1,001 | 131 | 2,042 | local ISO |
-| `mint22.3-cinnamon` | 832 | 815 | 754 | 123 | 2,005 | local ISO |
-| `mint22.3-xfce` | 816 | 800 | 760 | 120 | 1,965 | local ISO |
+| `1.5.4-cinnamon` | 1,365 | 864 | 1,206 | 140 | 2,066 | local ISO |
+| `1.5.4-xfce` | 1,080 | 869 | 1,007 | 131 | 2,042 | local ISO |
+| `mint22.3-cinnamon` | 837 | 820 | 758 | 123 | 2,005 | local ISO |
+| `mint22.3-xfce` | 821 | 805 | 764 | 120 | 1,965 | local ISO |
 
-2,235,604 bytes for the four, 1,860,868 of them for the first one; the second CaramOS edition added 281,952, Mint's two
-92,784. Over 10 MB in all, stop and trim `SEED_DIRS` (`test_small_enough_for_git`).
+2,235,844 bytes for the four, about 1.86 million of them for the first one; the second CaramOS edition added 0.28 million,
+Mint's two 0.09 million. Over 10 MB in all, stop and trim `SEED_DIRS` (`test_small_enough_for_git`).
 
 The 30 released ISOs that are not in it yet, with the size that the 2b plan's survey recorded on 22/12/2026. A fetched
 one must have it (`iso_bytes`). They are read once `data/leftovers/` is filled (Task 12 of

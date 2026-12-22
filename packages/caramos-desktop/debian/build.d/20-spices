@@ -1,0 +1,4 @@
+#!/bin/sh
+# The Start menu (Cinnamenu), Weather and Blur Overview, from vendor/spices/, into the package's tree.
+set -e
+exec python3 -I tools/spices.py build debian/caramos-settings-cinnamon

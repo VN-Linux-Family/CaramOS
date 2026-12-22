@@ -1,0 +1,7 @@
+/dist/
+/debian/.debhelper/
+/debian/caramos-artwork/
+/debian/debhelper-build-stamp
+/debian/files
+/debian/*.substvars
+/debian/*.debhelper

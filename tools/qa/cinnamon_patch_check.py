@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
-"""Check every CaramOS change to Cinnamon's and Nemo's own files against Mint's newest packages (CIN-01).
+"""Check CaramOS's patches to Cinnamon's, Nemo's and mintreport's files against Mint's newest packages (CIN-01).
 
-caramos-ota changes files of the Mint packages cinnamon-common and nemo-data, and
-caramos_ota_update.cinnamon_patches makes those changes again after each Mint update. A change whose lines are no
-longer in Mint's new file is skipped silently on users' machines. This check downloads the newest cinnamon-common
-and nemo-data of a Mint dist, unpacks them and runs every change on their files, in the order
-cinnamon_patches.restore() runs them, so CI shows such a change before users do.
+The package caramos-settings-cinnamon patches files of the Mint packages cinnamon-common, nemo-data and mintreport with
+the patch files in packages/caramos-desktop/patches, again after each update of those packages, and uses Mint's file
+as it is when a patch no longer fits (design 4.4). Until every 1.x machine is handed over to the packages, caramos-ota's
+caramos_ota_update.cinnamon_patches makes the same changes on those machines with its own functions, and skips a change
+whose lines are no longer in Mint's new file. This check downloads the newest three packages of a Mint dist, unpacks
+them, applies every patch file to their files exactly as the packages do, and runs caramos-ota's function for each of
+the eight files restore() changes, so CI shows a change that no longer fits, or a patch and a function that no longer
+give the same file, before users' machines lose it.
 
 The packages are only taken from a signed index (mint_archive.py). The dist's Release is checked against its detached
 Release.gpg with gpgv and Mint's repository key committed in keys/linuxmint-archive.gpg (keys/README.md says how that
@@ -15,15 +18,23 @@ against the SHA256 in Packages.
     PYTHONPATH=packages/caramos-ota/usr/lib/python3/dist-packages \\
         python3 tools/qa/cinnamon_patch_check.py [--mirror http://packages.linuxmint.com] [--dist zena]
 
-It prints "Release signed by <fingerprint>", then "<n> changes apply to cinnamon-common <v>, nemo-data <v>" and exits
-0, or one line "<name>: <path>" per change that does not apply and exits 1. It exits 2, with one "error: ..." line,
-when the packages cannot be fetched or are not the signed ones: a failed or broken download (each download is tried
-twice), a bad or missing signature, or one by a revoked or expired key ("Release: bad signature (signer <key id>:
-<gpgv status>)", "Release: no signature"), or a hash that differs. Any other error is a bug, and it exits 2 as well,
-with its traceback. Exit 2 turns the daily run red without opening an issue; exit 1 opens one.
+It also runs as `python3 -I tools/qa/cinnamon_patch_check.py` from a checkout: it then takes mint_archive from its own
+folder and caramos-ota from the checkout it lies in.
 
-In phase 2 of 1.7.0 the changes move into the caramos-settings-cinnamon package as patch files (design 4.4), and
-this check switches to them.
+It prints "Release signed by <fingerprint>", one line "not checked here: <name>" per patch of a package that is not
+Mint's (the Xfce plugins: Ubuntu's packages), then "10 patched files apply to cinnamon-common <v>, nemo-data <v>,
+mintreport <v>; 8 equal caramos-ota's changes" and exits 0. Otherwise it prints one line per problem and exits 1:
+
+    <name>: <path>                                          the patch does not apply (each file of its group is named)
+    <name>: caramos-ota's change does not apply: <path>     1.x machines would lose the change
+    <name>: the patch and caramos-ota's change differ: <path>
+
+It exits 2, with one "error: ..." line, when the packages cannot be fetched or are not the signed ones: a failed or
+broken download (each download is tried twice), a bad or missing signature, or one by a revoked or expired key
+("Release: bad signature (signer <key id>: <gpgv status>)", "Release: no signature"), or a hash that differs. Any other
+error is a bug, and it exits 2 as well, with its traceback: among them a patch folder that is missing or empty, a file
+of FUNCTIONS without a patch, and a file of Mint's that is not UTF-8. Exit 2 turns the daily run red without opening
+an issue; exit 1 opens one.
 """
 
 from __future__ import annotations
@@ -32,6 +43,7 @@ import argparse
 import hashlib
 import importlib
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -42,6 +54,11 @@ from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType
 from typing import NamedTuple
+
+HERE = Path(__file__).resolve().parent
+REPOSITORY = HERE.parents[1]
+PATCHES = REPOSITORY / "packages/caramos-desktop/patches"
+CHECKOUT_OTA = REPOSITORY / "packages/caramos-ota/usr/lib/python3/dist-packages"
 
 
 def _exit_red(kind: type[BaseException], value: BaseException, tb: object) -> None:
@@ -55,21 +72,141 @@ def _exit_red(kind: type[BaseException], value: BaseException, tb: object) -> No
 
 if __name__ == "__main__":
     sys.excepthook = _exit_red  # set before the imports below, so that a crash while importing exits 2 too
+    # python3 -I puts neither PYTHONPATH nor the script's folder on sys.path, and a CaramOS machine has a caramos-ota of
+    # its own in dist-packages: the checkout's is the one to compare, as PYTHONPATH gives it in a plain run.
+    for _folder in (CHECKOUT_OTA, HERE):
+        if _folder.is_dir() and str(_folder) not in sys.path:
+            sys.path.insert(0, str(_folder))
 
 import mint_archive  # noqa: E402
 from caramos_ota_update import cinnamon_patches  # noqa: E402
 from mint_archive import BROKEN_DOWNLOAD, COMPONENTS, MINT_KEYRING, ReleaseError, gpgv, release_hashes  # noqa: E402, F401
 
-PACKAGES = ("cinnamon-common", "nemo-data")
+PACKAGES = ("cinnamon-common", "nemo-data", "mintreport")
+# Where the files of each package lie; a patch on a path of none of them is another package's (Xfce: Ubuntu's).
+PACKAGE_FOLDERS = {
+    "cinnamon-common": ("usr/share/cinnamon/",),
+    "nemo-data": ("usr/share/nemo/",),
+    "mintreport": ("usr/share/linuxmint/mintreport/", "usr/lib/linuxmint/mintreport/"),
+}
 USER_AGENT = "cinnamon-patch-check/1"
+# The options the packages call patch with (B-PATCHCMD, plan-phase-2b.md Task 13), on a temporary copy. With
+# --forward a file that already has the patch is refused (exit 1); --fuzz=0: a patch applies exactly or not at all.
+PATCH_COMMAND = ("patch", "--batch", "--forward", "--fuzz=0", "--silent", "--reject-file=-")
+SERIES = re.compile(r"^(\d+)\.(\d+)$")
 
 
-class Change(NamedTuple):
-    name: str
-    package: str
-    path: str
-    apply: Callable[[str], str | None]
-    migration: str  # the migration whose code apply() runs, as cinnamon_patches names it
+class Patch(NamedTuple):
+    name: str  # the folder under patches/; the files of one name are applied together or not at all
+    path: str  # the target, relative to the root of the package, as the patch's own "---" line names it
+    files: dict[str, Path]  # series (major.minor of the owner's version) -> patch file
+
+
+def _target(patch: Path) -> str:
+    """The path of the patch's only "---" line, without its "a/"."""
+
+    targets = {line[4:].split("\t")[0].rstrip("\n") for line in patch.read_text(encoding="utf-8").splitlines()
+               if line.startswith("--- ")}
+    if len(targets) != 1 or not next(iter(targets)).startswith("a/"):
+        raise ValueError(f"{patch}: one target \"--- a/<path>\" is wanted, not {sorted(targets)}")
+    path = next(iter(targets))[2:]
+    if path.startswith("/") or ".." in Path(path).parts:
+        raise ValueError(f"{patch}: {path} does not stay inside the package")
+    return path
+
+
+def _is_patch(file: Path) -> bool:
+    """A patch to check: not one of the diffs to older forms, <file name>.1x-<id>.patch, which are the package's way
+    back to Mint's file."""
+
+    return file.name.endswith(".patch") and ".1x-" not in file.name and file.is_file()
+
+
+def load_patches(folder: Path) -> list[Patch]:
+    """Every patch of folder (<name>/<series>/<file name>.patch), one Patch per target, by name, then path. A folder
+    that holds none, a name folder without a series folder and a series folder without a patch are refused: a check
+    that looked at nothing must never pass."""
+
+    names = sorted(entry for entry in folder.iterdir() if entry.is_dir()) if folder.is_dir() else []
+    if not names:
+        raise ValueError(f"{folder}: no patch file")
+    for name_folder in names:
+        series_folders = sorted(entry for entry in name_folder.iterdir() if entry.is_dir())
+        if not series_folders:
+            raise ValueError(f"{name_folder}: no series folder")
+        for series_folder in series_folders:
+            if not any(_is_patch(file) for file in series_folder.iterdir()):
+                raise ValueError(f"{series_folder}: no patch file")
+
+    found: dict[tuple[str, str], dict[str, Path]] = {}
+    for file in sorted(folder.glob("*/*/*.patch")):
+        if not _is_patch(file):
+            continue
+        series = file.parent.name
+        if not SERIES.match(series):
+            raise ValueError(f"{file}: {series} is no series (major.minor)")
+        name, target = file.parent.parent.name, _target(file)
+        if file.name != f"{Path(target).name}.patch":  # machines pick the file by the target's name
+            raise ValueError(f"{file}: the patch of {target} must be named {Path(target).name}.patch")
+        files = found.setdefault((name, target), {})
+        if series in files:
+            raise ValueError(f"{file}: a second patch for the same target in series {series}")
+        files[series] = file
+    return [Patch(name, path, files) for (name, path), files in sorted(found.items())]
+
+
+def _series_key(series: str) -> tuple[int, ...]:
+    """A series as numbers, so that 6.10 sorts above 6.8 (load_patches() lets only major.minor through)."""
+
+    return tuple(int(part) for part in series.split("."))
+
+
+def candidates(files: dict[str, Path], version: str) -> list[Path]:
+    """The patch files in the order the packages try them for an owner of this version: its own series (major.minor
+    without the epoch), then the older ones, newest first. Newer series are never tried."""
+
+    match = re.match(r"^(?:\d+:)?(\d+)\.(\d+)", version)
+    if match is None:
+        return []
+    own = (int(match.group(1)), int(match.group(2)))
+    older = [series for series in files if _series_key(series) <= own]
+    return [files[series] for series in sorted(older, key=_series_key, reverse=True)]
+
+
+def pick(files: dict[str, Path], version: str) -> Path | None:
+    """The patch file the packages try first for an owner of this version, or None when no series is that old."""
+
+    tried = candidates(files, version)
+    return tried[0] if tried else None
+
+
+def apply(patch: Path, text: str) -> str | None:
+    """text with the patch applied as the packages apply it, or None when it does not apply. patch writes its output
+    even when it fails (an empty file for a refused one): only its exit status counts."""
+
+    with tempfile.TemporaryDirectory(prefix="cinnamon-patch-") as folder:
+        source, result = Path(folder, "source"), Path(folder, "result")
+        source.write_bytes(text.encode("utf-8"))
+        done = subprocess.run(
+            [*PATCH_COMMAND, f"--output={result}", str(source), str(patch)],
+            capture_output=True, text=True, env=dict(os.environ, LC_ALL="C"), check=False,
+        )
+        if done.returncode not in (0, 1):
+            raise RuntimeError(f"{patch}: patch exits {done.returncode}: {(done.stderr or done.stdout).strip()}")
+        return result.read_bytes().decode("utf-8") if done.returncode == 0 else None
+
+
+def owner(path: str) -> str | None:
+    """The package of the three whose file path is, or None."""
+
+    return next((package for package, folders in PACKAGE_FOLDERS.items() if path.startswith(folders)), None)
+
+
+def not_checked(patches: list[Patch]) -> list[str]:
+    """One line per patch name whose files belong to none of the three packages."""
+
+    names = dict.fromkeys(patch.name for patch in patches if owner(patch.path) is None)
+    return [f"not checked here: {name}" for name in names]
 
 
 def _migration(name: str) -> ModuleType:
@@ -80,13 +217,6 @@ def _running_dot(text: str) -> str | None:
     return _migration(cinnamon_patches.TASKBAR_MIGRATION)._build_app_group_with_running_dot(text)
 
 
-def _tray_hover(text: str) -> str | None:
-    patched = _migration(cinnamon_patches.TASKBAR_MIGRATION)._build_systray_hover(text)
-    if patched is None and cinnamon_patches.NATIVE_FULL_HEIGHT_TRAY in text:
-        return text  # restore_taskbar() leaves a tray Cinnamon already makes full height as it is
-    return patched
-
-
 def _wallpaper_collection(text: str) -> str | None:
     try:
         return _migration(cinnamon_patches.WALLPAPER_MIGRATION)._patched_cinnamon_source(text)
@@ -95,7 +225,7 @@ def _wallpaper_collection(text: str) -> str | None:
 
 
 def _known(patched: Callable[[str], str]) -> Callable[[str], str | None]:
-    """A patched() of the newer migrations, which returns "" for a file it does not know, as a Change.apply."""
+    """A patched() of the newer migrations, which returns "" for a file it does not know, as a FUNCTIONS entry."""
 
     return lambda text: patched(text) or None
 
@@ -109,67 +239,20 @@ def _patched_of(migration: str) -> Callable[[str], str | None]:
 
 
 APPLETS = "usr/share/cinnamon/applets"
-TASKBAR = cinnamon_patches.TASKBAR_MIGRATION
-# In the order cinnamon_patches.restore() runs the migrations; tests/test_cinnamon_patch_check.py checks that.
-CHANGES: tuple[Change, ...] = (
-    Change(
-        "running-dot",
-        "cinnamon-common",
-        f"{APPLETS}/grouped-window-list@cinnamon.org/appGroup.js",
-        _running_dot,
-        TASKBAR,
-    ),
-    Change("tray-hover", "cinnamon-common", f"{APPLETS}/systray@cinnamon.org/applet.js", _tray_hover, TASKBAR),
-    Change(
-        "wallpaper-collection",
-        "cinnamon-common",
-        "usr/share/cinnamon/cinnamon-settings/modules/cs_backgrounds.py",
-        _wallpaper_collection,
-        cinnamon_patches.WALLPAPER_MIGRATION,
-    ),
-    Change(
-        "lunar-calendar",
-        "cinnamon-common",
-        f"{APPLETS}/calendar@cinnamon.org/calendar.js",
-        _lunar("calendar.js"),
-        cinnamon_patches.LUNAR_MIGRATION,
-    ),
-    Change(
-        "lunar-applet",
-        "cinnamon-common",
-        f"{APPLETS}/calendar@cinnamon.org/applet.js",
-        _lunar("applet.js"),
-        cinnamon_patches.LUNAR_MIGRATION,
-    ),
-    Change(
-        "hidden-password",
-        "cinnamon-common",
-        "usr/share/cinnamon/js/misc/inputMethod.js",
-        _patched_of(cinnamon_patches.PASSWORD_MIGRATION),
-        cinnamon_patches.PASSWORD_MIGRATION,
-    ),
-    Change(
-        "tray-order",
-        "cinnamon-common",
-        f"{APPLETS}/systray@cinnamon.org/applet.js",
-        _patched_of(cinnamon_patches.TRAY_ORDER_MIGRATION),
-        cinnamon_patches.TRAY_ORDER_MIGRATION,
-    ),
-    Change(
-        "nemo-menu-spaces",
-        "nemo-data",
-        "usr/share/nemo/actions/change-background.nemo_action",
-        _patched_of(cinnamon_patches.NEMO_SPACES_MIGRATION),
-        cinnamon_patches.NEMO_SPACES_MIGRATION,
-    ),
-    Change(
-        "taskbar-room",
-        "cinnamon-common",
-        "usr/share/cinnamon/js/ui/panel.js",
-        _patched_of(cinnamon_patches.TASKBAR_ROOM_MIGRATION),
-        cinnamon_patches.TASKBAR_ROOM_MIGRATION,
-    ),
-)
+# Target -> the function of caramos-ota that changes it on 1.x machines (cinnamon_patches.restore()), in the order
+# restore() runs their migrations; a test compares the two. The tray's hover change of the taskbar migration has no
+# entry: on Mint's file it changes nothing. This table and the comparison go when the handover reaches every machine
+# (phase 4b), with cinnamon_patches itself.
+FUNCTIONS: dict[str, Callable[[str], str | None]] = {
+    f"{APPLETS}/grouped-window-list@cinnamon.org/appGroup.js": _running_dot,
+    "usr/share/cinnamon/cinnamon-settings/modules/cs_backgrounds.py": _wallpaper_collection,
+    f"{APPLETS}/calendar@cinnamon.org/calendar.js": _lunar("calendar.js"),
+    f"{APPLETS}/calendar@cinnamon.org/applet.js": _lunar("applet.js"),
+    "usr/share/cinnamon/js/misc/inputMethod.js": _patched_of(cinnamon_patches.PASSWORD_MIGRATION),
+    f"{APPLETS}/systray@cinnamon.org/applet.js": _patched_of(cinnamon_patches.TRAY_ORDER_MIGRATION),
+    "usr/share/nemo/actions/change-background.nemo_action": _patched_of(cinnamon_patches.NEMO_SPACES_MIGRATION),
+    "usr/share/cinnamon/js/ui/panel.js": _patched_of(cinnamon_patches.TASKBAR_ROOM_MIGRATION),
+}
 
 
 def _newer(left: str, right: str) -> bool:
@@ -211,25 +294,93 @@ def _packaged_file(root: Path, path: str) -> Path | None:
     return file if file.is_file() else None
 
 
-def check(roots: dict[str, Path]) -> list[str]:
-    """One line "<name>: <path>" per change that does not apply to the unpacked packages (package -> root)."""
+class Result(NamedTuple):
+    lines: list[str]  # one per problem, as check() returns them
+    files: int  # patched files of the three packages
+    applied: int  # of them, the ones whose group of patches applies
+    compared: int  # files that caramos-ota changes too (FUNCTIONS)
+    equal: int  # of them, the ones where the patch gives the function's bytes
 
-    failures = []
-    texts: dict[tuple[str, str], str] = {}
-    for change in CHANGES:
-        key = (change.package, change.path)
-        if key not in texts:
-            file = _packaged_file(roots[change.package], change.path) if change.package in roots else None
-            if file is None:
-                failures.append(f"{change.name}: {change.path}")
-                continue
-            texts[key] = file.read_text(encoding="utf-8")
-        patched = change.apply(texts[key])
-        if patched is None:
-            failures.append(f"{change.name}: {change.path}")
+
+def _apply_group(group: list[Patch], texts: dict[str, str | None], version: str) -> dict[str, str] | None:
+    """path -> patched text for every file of the group, from the first series in which all of them apply, in the
+    order of candidates(); None when there is none. A file that is not there fits no series."""
+
+    if any(text is None for text in texts.values()):
+        return None
+    every_series = {series: Path(series) for patch in group for series in patch.files}
+    for series in (path.name for path in candidates(every_series, version)):
+        if any(series not in patch.files for patch in group):
             continue
-        texts[key] = patched  # the next change to the same file works on this one's result, as on a machine
-    return failures
+        patched = {patch.path: apply(patch.files[series], texts[patch.path] or "") for patch in group}
+        if all(text is not None for text in patched.values()):
+            return patched  # type: ignore[return-value]
+    return None
+
+
+def compare(roots: dict[str, Path], versions: dict[str, str], patches: list[Patch]) -> Result:
+    """Every patch of the three packages on their unpacked files (package -> root), with the owner's version
+    (package -> version) choosing the series, and caramos-ota's function on the same file."""
+
+    lines: list[str] = []
+    files = applied = compared = equal = 0
+    groups: dict[str, list[Patch]] = {}
+    for patch in patches:
+        if owner(patch.path) is not None:
+            groups.setdefault(patch.name, []).append(patch)
+    for name, group in groups.items():
+        package = owner(group[0].path)
+        texts: dict[str, str | None] = {}
+        for patch in group:
+            if owner(patch.path) != package:
+                raise ValueError(f"{name}: one group, files of two packages")
+            file = _packaged_file(roots[package], patch.path) if package in roots else None
+            texts[patch.path] = None if file is None else file.read_bytes().decode("utf-8")
+        patched = _apply_group(group, texts, versions.get(package, ""))
+        files += len(group)
+        if patched is None:
+            lines += [f"{name}: {patch.path}" for patch in group]
+        else:
+            applied += len(group)
+        for patch in group:
+            function = FUNCTIONS.get(patch.path)
+            if function is None:
+                continue
+            compared += 1
+            text = texts[patch.path]
+            changed = None if text is None else function(text)
+            if changed is None:
+                lines.append(f"{name}: caramos-ota's change does not apply: {patch.path}")
+            elif patched is not None and changed != patched[patch.path]:
+                lines.append(f"{name}: the patch and caramos-ota's change differ: {patch.path}")
+            elif patched is not None:
+                equal += 1
+    return Result(lines, files, applied, compared, equal)
+
+
+def _require_functions(patches: list[Patch]) -> None:
+    """Refuse patches that leave a file of FUNCTIONS without a patch: its caramos-ota change would go unchecked."""
+
+    missing = sorted(set(FUNCTIONS) - {patch.path for patch in patches})
+    if missing:
+        raise ValueError(f"no patch file for caramos-ota's change of {', '.join(missing)}")
+
+
+def patches_to_check(folder: Path) -> list[Patch]:
+    """load_patches(folder), refused (ValueError) when a file of FUNCTIONS has no patch in it."""
+
+    patches = load_patches(folder)
+    _require_functions(patches)
+    return patches
+
+
+def check(roots: dict[str, Path], versions: dict[str, str], patches: list[Patch] | None = None) -> list[str]:
+    """One line per problem (see the module's text) of the patches, PATCHES by default, on the unpacked packages."""
+
+    if patches is None:
+        return compare(roots, versions, patches_to_check(PATCHES)).lines
+    _require_functions(patches)
+    return compare(roots, versions, patches).lines
 
 
 def _fetch(url: str) -> bytes:
@@ -276,6 +427,8 @@ def main(
     args = parser.parse_args(argv)
     mirror = args.mirror.rstrip("/")
 
+    # A broken, missing or empty patch folder is a bug of the checkout: a traceback naming it, exit 2, no download.
+    patches = patches_to_check(PATCHES)
     with tempfile.TemporaryDirectory(prefix="cinnamon-patch-check-") as temp:
         try:
             signer, packages_files = _packages_files(mirror, args.dist, fetch, keyring, verify)
@@ -288,17 +441,24 @@ def main(
         except (*BROKEN_DOWNLOAD, ReleaseError, LookupError, ValueError, subprocess.CalledProcessError) as exc:
             print(f"error: {str(exc) or type(exc).__name__}", file=sys.stderr)
             return 2
-        failures = check(roots)
+        result = compare(roots, {package: stanza["Version"] for package, stanza in stanzas.items()}, patches)
+    if result.files == 0:  # a check of nothing would pass every day
+        raise RuntimeError(f"no patch of {', '.join(PACKAGES)} in {PATCHES}")
 
     print(f"Release signed by {signer}")
+    for line in not_checked(patches):
+        print(line)
 
     versions = ", ".join(f"{package} {stanza['Version']}" for package, stanza in stanzas.items())
-    if failures:
-        for line in failures:
+    if result.lines:
+        for line in result.lines:
             print(line)
-        print(f"{len(failures)} of {len(CHANGES)} changes do not apply to {versions}")
+        print(
+            f"{result.files - result.applied} of {result.files} patched files do not apply to {versions}; "
+            f"{result.equal} of {result.compared} equal caramos-ota's changes"
+        )
         return 1
-    print(f"{len(CHANGES)} changes apply to {versions}")
+    print(f"{result.files} patched files apply to {versions}; {result.equal} equal caramos-ota's changes")
     return 0
 
 

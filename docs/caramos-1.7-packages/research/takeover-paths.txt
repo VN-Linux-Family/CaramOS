@@ -462,6 +462,7 @@
 /etc/systemd/system/fcitx5-lotus-server@.service  # migrations 20261006090100, 20261010120100, 20261130120100, v1_0_12
 /usr/local/sbin/caramos-fcitx5-lotus-system-enable  # migrations 20261006090100, 20261010120100, 20261130120100, v1_0_12
 /etc/skel/Desktop/caramos-app-center.desktop  # migrations 20261009120000, 20261218100000
+/etc/skel/Desktop/mintinstall.desktop  # migration v1_0_8; taken away again by 20260805111120 (replay of a 1.0.1 machine)
 /etc/X11/Xsession.d/60caramos-prime-gtk-visuals  # migration 20261010120100
 /etc/xdg/fcitx5/conf/classicui.conf  # migration 20261010120100
 /etc/systemd/system/earlyoom.service.d/caramos.conf  # migration 20261010120100
@@ -490,14 +491,19 @@
 /usr/share/icons/Tela-circle-dark/symbolic/status/fcitx-lotus-emoji-default-black.svg  # migration 20261124170000: link
 /etc/veyon/keys  # migration 20261125120000
 /etc/firefox/policies/policies.json  # migrations 20261125130200, 20261125130300 (firefox_policies.py)
+/var/lib/lightdm/.config/gtk-3.0/gtk.css  # migrations 20261210190000, 20261213200100, 20261215100100: the login screen (replay, 1.5.4.6)
 /usr/share/nemo/actions/change-background.nemo_action  # migration 20261210120000 (cinnamon_patches)
 /etc/xdg/xdg-cinnamon/autostart/mintupdate.desktop  # migration 20261213170000
 /usr/local/share/applications/mintupdate.desktop  # migration 20261213170000
 /usr/share/xfce4/panel/plugins/whiskermenu.desktop  # migration 20261214100000: dpkg-divert
+/usr/share/xfce4/panel/plugins/whiskermenu.desktop.distrib  # migration 20261214100000: where dpkg-divert moved it (replay, 1.5.4.10)
 /usr/share/xfce4/panel/plugins/docklike.desktop  # migration 20261214100000: dpkg-divert
+/usr/share/xfce4/panel/plugins/docklike.desktop.distrib  # migration 20261214100000: where dpkg-divert moved it (replay, 1.5.4.10)
 /usr/share/xfce4/panel/plugins/systray.desktop  # migration 20261214100000: dpkg-divert
+/usr/share/xfce4/panel/plugins/systray.desktop.distrib  # migration 20261214100000: where dpkg-divert moved it (replay, 1.5.4.10)
 /usr/share/cinnamon/js/ui/panel.js  # migration 20261215100000 (cinnamon_patches)
 /usr/bin/mint-remove-application  # migration 20261215120000: dpkg-divert
+/usr/bin/mint-remove-application.distrib  # migration 20261215120000: where dpkg-divert moved it (replay, 1.5.4.12)
 /usr/local/share/applications/org.fcitx.Fcitx5.desktop  # migration 20261215120000
 /usr/local/share/applications/org.fcitx.fcitx5-migrator.desktop  # migration 20261215120000
 /usr/local/share/applications/kbd-layout-viewer5.desktop  # migration 20261215120000

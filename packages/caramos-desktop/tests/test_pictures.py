@@ -54,13 +54,19 @@ BACKGROUNDS = "usr/share/backgrounds"
 # (an account may still show one).
 OLD_PICTURES = ("wallpaper.jpg", "wallpaper2.png", "default.jpg", "caramos-wallpaper.png", "caramos-dark.png",
                 "caramos-light.png", "elegant-lotus-drawing-stockcake.jpg")
-# The pictures nobody has confirmed the source of today: the five wallpapers, in caramos-branding and in caramos-ota's
-# migration 20260804223346, the screenshots of CaramOS Looks that show two of them, the logos of other companies and
-# the background in the installer's slides, and the USB boot menu's background.
+# The files nobody has confirmed the source of today: the five wallpapers, in caramos-branding and in caramos-ota's
+# migration 20260804223346, the screenshots of CaramOS Looks that show two of them, eight of its pictures for the Start
+# button, the logos of other companies and the background in the installer's slides, the calculation of the lunar
+# calendar, and the USB boot menu's background.
 OTA_WALLPAPERS = ("usr/lib/python3/dist-packages/caramos_ota_update/migrations/20260804223346_change_default_wallpaper/"
                   "payload")
 PREVIEWS = tuple(f"usr/share/caramos-ota/customize/previews/{folder}{look}-{half}.jpg" for folder in ("", "xfce/")
                  for look in ("caramos", "caramos-classic", "mac") for half in ("dark", "light"))
+START_BUTTONS = tuple(f"usr/share/caramos-ota/customize/start/{name}" for name in (
+    "glass-1.png", "glass-2.png", "glass-3.png", "square-1.svg", "square-2.svg", "square-3.svg", "square-dark-1.svg",
+    "square-dark-2.svg"))
+LUNAR = ("usr/lib/python3/dist-packages/caramos_ota_update/migrations/20261120100200_lunar_calendar/migration.py",
+         "usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/lunar.py")
 SLIDES = tuple(f"usr/share/caramos-ota/slideshow/slides/{name}" for name in (
     "icons-app/Facebook_Logo_(2019).png", "icons-app/Icon_of_Zalo.svg.png", "icons-app/github.png",
     "icons-app/google-chrome-web-browser-logo-computer-icons-chrome.jpg", "icons-app/onlyoffice.png",
@@ -68,7 +74,7 @@ SLIDES = tuple(f"usr/share/caramos-ota/slideshow/slides/{name}" for name in (
 UNCONFIRMED = {
     *(f"packages/caramos-desktop/debian/copyright.d/40-pictures: {BACKGROUNDS}/caramos/{name}" for name in WALLPAPERS),
     *(f"packages/caramos-ota/debian/copyright: {OTA_WALLPAPERS}/{name}" for name in WALLPAPERS),
-    *(f"packages/caramos-ota/debian/copyright: {name}" for name in (*PREVIEWS, *SLIDES)),
+    *(f"packages/caramos-ota/debian/copyright: {name}" for name in (*PREVIEWS, *START_BUTTONS, *LUNAR, *SLIDES)),
     "assets/grub/copyright: background.png",
 }
 OTA = TOP / "packages/caramos-ota"

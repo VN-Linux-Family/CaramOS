@@ -1,0 +1,525 @@
+# CaramOS 1.7 packages, phase 3 (a plain Linux Mint 22.x computer becomes CaramOS): Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. The streams of "Parallel streams" run at the same time, each in its own worktree.
+
+**Tóm tắt cho anh.** Phần này làm gói `caramos-convert`: người đang dùng Linux Mint 22 tải một file về, bấm mở, nhập mật khẩu một lần, máy của họ thành CaramOS. Có 13 việc.
+
+- **Chưa bấm "Bắt đầu" thì máy chưa đổi gì.** Bấm mở file xong, một cửa sổ hiện ra: máy sẽ đổi những gì, giữ lại những gì, phải tải bao nhiêu, lấy lại Mint bằng cách nào. Bản thiết kế cũ thêm kho phần mềm của CaramOS ngay lúc mở file; tôi đã sửa chỗ này.
+- **Giữ nguyên** tài liệu, app đang có, kho phần mềm riêng và Flatpak. Giao diện của mọi tài khoản đổi sang CaramOS, cài đặt cũ được cất lại.
+- **Kiểm trước, tải đủ, rồi mới cài.** Mất mạng lúc đang tải thì máy vẫn là Mint như cũ. Mất điện lúc đang cài thì lần bật sau máy tự làm nốt, không cần mạng.
+- **Mint 22, 22.1, 22.2** được nâng lên 22.3 trước, theo đúng các bước của Mint, nên phải tải nhiều hơn. Mint MATE, LMDE, Mint 21 và Mint 27 bị từ chối, máy không đổi gì.
+- **Quay lại:** có lệnh trả giao diện Mint cho từng tài khoản. Muốn cả máy về như cũ thì dùng bản sao lưu Timeshift, chương trình sẽ hỏi để tạo trước khi đổi.
+
+Làm được ngay: việc 1, rồi 2, 3 và 6. Hai việc sửa bộ chạy lúc đăng nhập chờ việc 11 của phần 2b. Chạy thử trên máy ảo chờ phần 2e xong. **Chỉ đưa cho người dùng sau bản 1.7.0 và khi anh đồng ý** (việc 13). Các chỗ tôi đã chọn thay anh nằm ở "Cần anh quyết" cuối file.
+
+**Goal:** One small package, `caramos-convert`, turns a Mint 22.0 to 22.3 computer (Cinnamon or Xfce) into CaramOS 1.7 after one password and one "yes", survives a cut at any moment, and leaves a way back.
+
+**Architecture:** The package holds a root engine, started by a systemd unit after dpkg is free, and a GTK 3 window that the engine starts as the logged-in person and talks to through a pipe. The engine prepares everything in a private apt view (own sources, lists and cache folder), so `/etc` and apt's own state stay untouched until the person says yes and every file is downloaded. From then on a journal, `/var/lib/caramos/converting`, says how far it is; a boot unit finishes a cut conversion from the cache. The accounts are changed by 2b's step runner at their next login, never by root.
+
+**Tech Stack:** Python 3.12 (stdlib, `python3-gi` with GTK 3, `python3-apt` for one read-only list), POSIX sh for the maintainer scripts, systemd units, debhelper-compat 13; tests with `unittest` and 2b's harness (`FakeRoot`, `fakepkg`).
+
+**Spec:** `design.md` 4.6, and 4.1 to 4.1.3, 4.3, 4.5, 4.8, M4, Q1, phase 3; `qa.md` M4, 2.3, 5.2 (TC-MS-22), 5.6 (TC-RUN-11, 12), 5.8 (TC-OTA-09), 5.11 (CONV), 5.17 (TC-BOOT-04), 6 (row GĐ3); `plan-phase-2b.md` Tasks 10, 11 and "Shared interfaces" (S5 to S10); `DESIGN.md` (words and look of CaramOS's windows).
+
+## Global Constraints
+
+Copied from the spec and from the rules of the parallel wave (22/12/2026); binding.
+
+- **Nothing reaches a user's computer before the owner says so.** No release, tag or upload in any task without a step "owner's OK". `caramos-convert` "goes public only after the owner's OK" (design 6), and after 1.7.0 is Published. Test uploads go only to `ppa:vietnamlinuxfamily/caram-os-test`.
+- "Its preinst refuses an unsupported release or edition before anything is written." Supported: "every Mint 22.x (all on noble), Cinnamon and Xfce. Anything else is refused with a clear message" (4.6). Mint 27: "CaramOS 2.0 will support it".
+- **Until the person says yes, nothing outside `/var/cache/caramos-convert`, `/run/caramos-convert` and the package's own files changes** (this plan, below).
+- "Root never writes into the homes" (4.3). "A postinst never runs `dconf update` inside a session" (4.2). Maintainer scripts never contain `apt`, `apt-get`, `apt-mark` (TC-MS-14).
+- "CaramOS never uses `Conflicts` against a package that `mint-meta-<edition>` depends on." The apps the user has stay installed. mintupgrade, Software Sources and Driver Manager keep working.
+- Every dpkg call keeps `--force-confdef --force-confold`.
+- The meta is installed without recommends, then CaramOS's own recommended apps by name (4.7 step 3); the installer of the meta marks the settings packages, `caramos-branding` and `caramos-ota` as manual (4.1).
+- `accounts.json` is synced and in place **before** the CaramOS packages are configured (S7). `/var/lib/caramos` is 0755, its files 0644, and `before-caramos/` 0711 with `before-caramos/apt/` 0700 in it: a person's source file may hold a password, the page about the way back is for everyone.
+- **No secrets, no telemetry of its own.** The engine talks to the package repositories of the machine, CaramOS's PPA and Lotus's repository, and to nothing else. Its log holds no address with a user name or password.
+- **Vietnamese first:** texts for people are written in Vietnamese and in English, each on its own, never translated; "bạn"/"mình", no emoji, buttons that say what happens (`DESIGN.md`).
+- No path, package name or new code names the Ubuntu release, except the table of Mint releases (the exception TC-PKG-12 allows) and the copied source files, which name the suite.
+- **Tests never reach a real server** and never touch the host: `file:` repositories and fake roots only. The job `desktop-scripts` has 20 minutes and is at about 15: this package has its own job, long sweeps go into a path-filtered workflow.
+- **VMs:** one at a time, at most 4 GB, only ones made for this plan or `caram2a`/`caramxfce2a`; never a VM of another session. `caramos-real` only with the owner's OK for each run.
+- **Branches:** every task is a branch from the latest `caramos-1.7-packages` and one PR into it, never stacked. The controller pushes and merges. PR bodies start with a Vietnamese summary. Commits: prefix `[build]`, `[config]` or `[docs]`, and the trailer `Co-Authored-By: Claude Code <noreply@anthropic.com>`; no session links.
+- **Decisions while working** (owner, 22/12): take the clearly better option, go on, add it to "Cần anh quyết".
+
+## Review Focus
+
+1. **Somebody logs in while the packages are half there**, or right after a power cut. `accounts.json` exists by then, so the runner would convert the account with only a part of the defaults and stamp it as done, for good. The account must wait and be converted once, completely (Task 7 `test_waits_while_converting`; Task 9 `test_login_at_every_cut`).
+2. **The person opens the file, reads, and closes the window.** Everything must be as before: no CaramOS source for Update Manager to offer packages from, no service, no change at the next start (Task 2 `test_prepare_changes_nothing`; Task 4 `test_later_leaves_nothing`).
+3. **The computer had CaramOS packages, or the old installer script, before.** A left-over `/etc/caramos-release` makes caramos-ota skip its seed, and then it runs 1.x migrations over the packages (Task 4 `test_leftover_release_file`).
+4. **The person's own sources.** The same repository under another file name and another key breaks `apt update` for everything; a dead third-party source must not stop the conversion (Task 2 `test_same_repository_other_key`, `test_dead_foreign_source`; Task 4 `test_sources_back_after_refusal`).
+5. **The power goes out in the middle and there is no network at the next start**, on a slow disk. The boot unit has to finish from the cache and must not be stopped by a time limit: unpacking `caramos-artwork` alone takes 7 to 9 minutes at 120 IOPS (Task 9 `test_every_cut_finishes_offline`; Task 12 on a VM).
+
+## What this plan changes in the design
+
+The second commit of this plan's PR makes these changes in `design.md`, `design.vi.md` and `qa.md`.
+
+| Was | Is | Why |
+|---|---|---|
+| — (qa.md) | TC-CONV-16, the way back of the whole computer | "What one does to go back" had a test for one account's look only |
+| `caramos-convert` ships the PPA's and Lotus's sources and keys at their final places in `/etc/apt`; caramos-ota and `caramos-settings-common` take them over with `Replaces: caramos-convert` | It ships copies under `/usr/share/caramos-convert/apt/`, used through a private apt view. The four files arrive in `/etc` with the packages that own them. No `Replaces` anywhere | Opening the file is not yet a yes. With the sources in `/etc`, a person who then chose "later" would get CaramOS's rebuilt packages (xfdesktop4, fcitx5, opensc) from Update Manager. It also removes four files that change owner in the middle of an install |
+| The preinst moves other Lotus sources aside, the postrm puts them back | The engine does it, after the yes, right before the install, for Lotus and for CaramOS's PPA, and undoes it when the install is refused or fails before anything is unpacked | Same reason; and a second entry for the PPA breaks `apt update` in the same way as one for Lotus |
+| A Lotus line in `/etc/apt/sources.list` makes the preinst refuse | The engine refuses before the yes, names the line, and offers to check again | The person has a window that explains it instead of an error inside a package installer. The machine is unchanged in both cases |
+| A failure leaves plain Mint plus the two sources | A failure before the first unpack leaves plain Mint. After it, the conversion is finished later, by itself at the next start or with "Thử lại" | There is no half state that should stay |
+| — | The runner waits while `/var/lib/caramos/converting` exists (4.3) | Review Focus 1 |
+
+## Facts checked on 22 and 23/12/2026
+
+Read in Mint 22.3's Cinnamon ISO, in Mint's repositories, or tried on noble (apt 2.8) with small local repositories.
+
+| Fact | Used by |
+|---|---|
+| With `Dir::Etc::SourceList=/dev/null` and private `Dir::Etc::SourceParts`, `Dir::State::Lists` and `Dir::Cache`, `apt-get update`, `-s install` and `install --print-uris` work as usual and leave `/var/lib/apt/lists` and `/var/cache/apt` untouched. dpkg's status, `extended_states`, the pins and the holds stay the machine's own | 2, 4 |
+| Mint opens a `.deb` with Captain, which installs it through aptkit after one password. What a preinst prints when it refuses is only in the dialog's folded "details". The same version again gives a "Reinstall" button | 1, 3, 11 |
+| On 22.3's ISO: `python3-gi`, `gir1.2-gtk-3.0`, `python3-apt`, `pkexec`, `libnotify-bin`, `timeshift`. For 22.0 to 22.2 this was not read from the ISOs; Task 10 checks it on the first machine of each. Mint's upgrade data brings `captain` and takes `gdebi` away, so 22.0 and 22.1 probably open the file with gdebi | 1, 3, 10 |
+| Mint's point upgrade (`/usr/lib/linuxmint/mintUpdate/rel_upgrade_root.py`): deletes `official-source-repositories.list`, copies the new `official-package-repositories.list` (so a chosen mirror is reset), updates, upgrades only packages whose new version comes from origin `linuxmint` (not component `romeo`, not a source in `blacklist`, not `linux-kernel-generic`), installs `additions`, removes `removals`, runs `update-grub` and `adjust-grub-title` | 5 |
+| Its data is in `mint-upgrade-info`. Version 1.2.9 (22.3's ISO) leads to 22.2; 1.3.0, offered on wilma, xia, zara and zena today, has one folder `wilma` (`xia` and `zara` are links to it) with `target_codename = zena`, additions `xapp-ora-thumbnailer power-profiles-daemon mint-backgrounds-wallpapers captain fingwit`, removals `synaptic apturl apturl-common gdebi gdebi-core caribou`, blacklist `linux-kernel bcmwl ubuntu-drivers-common virtualbox` | 5 |
+| Timeshift that nobody has set up has an empty `backup_device_uuid` in `/etc/timeshift/timeshift.json` (or only `/etc/timeshift/default.json` exists). Homes are left out of its snapshots by default | 6 |
+| `caramos_ota_update/seed.py` seeds only when neither its ledger nor `/etc/caramos-release` exists. A purge of all CaramOS packages leaves `/etc/caramos-release` | 4 |
+| The packages' own edition guard accepts a machine whose info names Cinnamon **or** that has `mint-info-cinnamon`. LMDE 7's info says `EDITION="Cinnamon"`. So only `caramos-convert`'s own check can tell LMDE | 1 |
+| A `GSETTINGS_SCHEMA_DIR` with schemas compiled without CaramOS's override gives Mint's default for a key, on a machine that has the override | 8 |
+| `accounts.json` with an entry `converted` and a new id makes the runner convert before it asks whether the system is ready (rule 1 of `decide.py`) | 7 |
+
+## Interfaces this plan builds on
+
+| Key | What | From | Used in |
+|---|---|---|---|
+| **R-RUN** | `/usr/lib/caramos/caramos_user_steps/`: `decide(...)`, `Session`, `write_file`, `read_regular`, `sync_folder`; the snippet `/etc/X11/Xsession.d/97caramos-user-steps` | 2b Task 10, merged (PR #342) | 7, 8 |
+| **R-CONV** | `convert(session, accounts_id, *, root, deadline)`, `default_keys(root, *, run) -> DefaultKeys(dconf, channels)`, `_save`; saved parts in `~/.local/share/caramos/before-caramos/`: `dconf.ini`, `xfconf/`, `spices/`, `panel/`, `info.json`; three tries, then given up | from 2b Task 11 (being written) | 7, 8 |
+| **R-ACC** | S7, `accounts.json`: `schema` 1, `id` (new UUID) on a line of its own (`json.dumps(…, indent=1)`), `system`/`mode` `converted`, `recorded_at`, `baseline`, `accounts` | 2b, merged | 4 |
+| **D-FLAG** | `/var/lib/caramos-ota/dconf-update-pending`, handled before the login of the next start | caramos-ota, merged | 4 |
+| **D-SEED** | caramos-ota's postinst seeds the ledger and writes the identity on a machine without ledger and release file | 2a, merged | 4, 9 |
+| **D-SRC** | the four apt files: `caramos-ppa.sources` and `/usr/share/keyrings/caramos-archive-keyring.gpg` in `packages/caramos-ota`; `/etc/apt/sources.list.d/fcitx5-lotus.list` and `/etc/apt/keyrings/fcitx5-lotus.gpg` in `caramos-settings-common` | first two merged; the Lotus pair from 2c Task 9 | 1, 4 |
+| **D-META** | `caramos-desktop-{cinnamon,xfce}`, and `Recommends` built from the `.recommends` files | merged; lists grow in 2c, 2d | 2, 4 |
+| **D-XFCE** | `/etc/X11/Xsession.d/62caramos-xfce-defaults` and `/usr/share/caramos/xfce/` | from 2d Task 7 | 8 |
+| **T-FAKE** | S10: `FakeRoot`, `fakepkg.make_deb`, `failpoints`, `dpkg(…, kill_at=n)`, `KILLED` (137); a sweep asserts at least one kill | 2b Task 1, merged | 1, 9 |
+| **T-VM** | `tools/qa/qa_golden.py capture|diff`; an ISO of 1.7 built from packages to compare with | merged; the ISO from 2e | 10 to 12 |
+
+## File map
+
+`packages/caramos-convert/` (a native source, version `1.0.0`, `Architecture: all`; not part of the `caramos-desktop` source, because it is never installed on a CaramOS machine and never goes to the PPA):
+
+| File | Responsibility | Task |
+|---|---|---|
+| `Makefile`, `debian/{control,changelog,rules,copyright,source/format}` | `make tree`, `make deb`, `make test`, as `caramos-gtk-trim` | 1 |
+| `debian/{preinst,postinst,prerm,postrm}` | refuse; start the unit; block a removal in the middle; clean up | 1, 4 |
+| `support/support.sh` | the one support check: put into the preinst at build time, installed at `/usr/lib/caramos-convert/support.sh` for the engine | 1 |
+| `apt/{caramos-ppa.sources,caramos-archive-keyring.gpg,fcitx5-lotus.list,fcitx5-lotus.gpg}` → `/usr/share/caramos-convert/apt/` | the copies for the private view | 1 |
+| `src/caramos_convert/view.py` | the private apt view | 2 |
+| `src/caramos_convert/checks.py`, `offer.py` | the checks before the yes; what the window shows | 2 |
+| `src/caramos_convert/texts.py`, `window.py`, `cli.py`, `person.py` | texts vi/en; the window; the text form; finding and starting the person's session | 3 |
+| `src/caramos_convert/journal.py`, `sources.py`, `accounts.py`, `install.py`, `engine.py` | the journal; moving sources; `accounts.json`; the transaction; the order of everything | 4 |
+| `src/caramos_convert/mint_upgrade.py` | 22.0 to 22.2 → 22.3 | 5 |
+| `src/caramos_convert/timeshift.py`, `data/cach-quay-lai.txt` | the restore point; the way back in words | 6 |
+| `data/{caramos-convert.service,caramos-convert-resume.service,caramos-convert.desktop,caramos-convert-autostart.desktop,com.caramos.convert.policy}` | units, menu entry, reminder after a failure, one polkit action | 1, 3, 4 |
+
+In `packages/caramos-desktop/payload/caramos-settings-common/`: `usr/lib/caramos/caramos_user_steps/{decide,main,convert,restore}.py`, the 97 snippet, `usr/bin/caramos-restore-mint-look` (Tasks 7, 8).
+
+## Parallel streams
+
+| Stream | Tasks, in order | Owns | Waits for |
+|---|---|---|---|
+| **P, package and engine** | 1, 2, 4, 5, 9 | `packages/caramos-convert/` except the files of U and T; the job and the workflow | 1: nothing (Lotus's two files come from hook 0150 until 2c Task 9 is in). 4: Tasks 2, 3. 9: Tasks 4, 5, 7 |
+| **U, window** | 3 | `texts.py`, `window.py`, `cli.py`, `person.py`, the desktop files and the policy, their tests | Task 1 |
+| **T, way back** | 6 | `timeshift.py`, `data/cach-quay-lai.txt`, their tests | Task 1 |
+| **R, runner** | 7, 8 | the runner's files named above, `tests/test_user_steps_{converting,restore}.py` | 7: 2b Task 11. 8: Task 7, 2d Task 7 |
+| **V, VMs** | 10, 11, 12 | `tools/qa/convert/`, `qa-runs/phase-3.md` | 10: nothing. 11, 12: Tasks 1 to 9, 2e's ISO and its gate, packages on the test PPA |
+| **G, going public** | 13 | `docs/release-process.md` (one section), `packages/README.md` (one row) | the texts: Task 4. The publishing: the gate GĐ3, 1.7.0 Published, the owner's OK |
+
+## The order of a conversion
+
+Every task refers to these stages by name.
+
+| Stage | What happens | Cut here |
+|---|---|---|
+| `look` | support check; private view: sources, `update`, simulation; checks; the offer | nothing changed; the unit is not started again |
+| `ask` | the window: "Bắt đầu" or "Để sau" | the same |
+| `fetch` | every `.deb` into the private cache | the same; the files are kept and used again |
+| `snapshot` | Timeshift, when wanted | the same |
+| `mint` | journal written; Mint's point upgrade (only below 22.3) | the boot unit finishes this stage; then Mint 22.3 with a journal that says "caramos" |
+| `caramos` | sources moved, release file moved, `accounts.json`, the packages, `apt-mark manual` | the boot unit finishes it |
+| `finish` | check of the result, journal removed, own package purged, invitation to restart | the boot unit repeats it |
+
+---
+
+## Tasks
+
+### Task 1: The package, and who may convert (stream P, size M; TC-CONV-04, TC-CONV-08)
+
+**Files:**
+- Create: `packages/caramos-convert/{Makefile,README.md}`, `debian/{control,changelog,rules,copyright,source/format,preinst,postinst,prerm,postrm}`, `support/support.sh`, `apt/` (four files), `data/caramos-convert.service`, `tests/{test_support,test_package}.py`
+- Modify: `.github/workflows/pr-checks.yml` (`caramos-convert` in the matrix of the job `package`, and a new job `convert`: `make -C packages/caramos-convert test`, `timeout-minutes: 15`), `packages/README.md`, `packages/caramos-desktop/tests/test_package_rules.py` (only if its lists of allowed names need the four copies)
+
+**Interfaces:**
+- `support.sh` defines `caramos_convert_support ROOT ARCH`: prints one line `<code> <edition or ->` and returns 0 only for `ok`. Reads `ROOT/etc/linuxmint/info`, `ROOT/etc/os-release`, `ROOT/var/lib/dpkg/status`, nothing else. It never sources a file: values are read with `sed`, quotes removed.
+
+| Code, in this order | When |
+|---|---|
+| `ok` | `ROOT/var/lib/caramos/converting` exists: a conversion that was cut may always go on (edition from the info file) |
+| `arch` | `ARCH` is not `amd64` |
+| `caramos` | `caramos-ota`, `caramos-settings-common` or a `caramos-desktop-*` is in dpkg's status in a state other than `not-installed` or `config-files` |
+| `not-mint` | no `/etc/linuxmint/info` |
+| `lmde` | os-release has no `UBUNTU_CODENAME` |
+| `mint-old` | `UBUNTU_CODENAME` is `focal` or `jammy` |
+| `mint-27` | `RELEASE` begins with `27` or `UBUNTU_CODENAME` is `resolute` |
+| `mint-new` | anything but `noble` with one of `22 wilma`, `22.0 wilma`, `22.1 xia`, `22.2 zara`, `22.3 zena` |
+| `mate`, `edition` | `EDITION` is MATE; is neither Cinnamon nor Xfce (case ignored) |
+| `ok cinnamon`, `ok xfce` | the rest |
+
+- `caramos_convert_refusal CODE` prints the text, Vietnamese and then English, two sentences each at most: what this machine is, what it can do. `mint-27`: "Máy này đang chạy Linux Mint 27. CaramOS 2.0 sẽ hỗ trợ bản này, còn CaramOS 1.7 chỉ chuyển được máy Mint 22." `caramos`: "Máy này đã là CaramOS rồi, không cần chuyển nữa."
+- `debian/control`: `Depends: python3, python3-gi, gir1.2-gtk-3.0, python3-apt, pkexec, systemd`; nothing that a Mint 22 ISO lacks, so opening the file needs no network. No `Conflicts`, no `Replaces`.
+
+**Decisions:**
+- **Where tests run:** they use `packages/caramos-desktop/tests/{harness,fakepkg}.py`, which a built source tree does not have. So `override_dh_auto_test` is empty, and every test runs from the checkout with `make test`, which sets the path to that folder.
+- **preinst** (`install` and `upgrade`): refuses with the text on stderr and exit 1. Because Captain hides it under "details", the preinst also tries `notify-send` as the person of the active session on seat0 (`loginctl show-seat seat0 -p ActiveSession --value`, `runuser -u`), at most 3 seconds, any failure ignored, not when `DPKG_ROOT` is set.
+- **postinst** `configure`: writes the uid that asked (`PKEXEC_UID`, else `SUDO_UID`, else nothing) to `/run/caramos-convert/asked-by`, then `systemctl --no-block restart caramos-convert.service`, except when `/var/lib/caramos/converting` exists and the unit is active. Never fails because of systemctl. Nothing with `DPKG_ROOT` set or without `/run/systemd/system`.
+- **prerm** `remove`: refuses while the journal exists and its stage is not `finish`, with the text "Máy đang chuyển dở sang CaramOS. Bạn mở “Chuyển sang CaramOS” trong menu để làm nốt." It never stops the unit: the engine purges its own package. `rules` therefore has an empty `override_dh_installsystemd`.
+- **postrm:** `systemctl daemon-reload`; `purge` removes `/var/cache/caramos-convert`. It leaves `/var/lib/caramos/before-caramos/` and the log `/var/log/caramos-convert.log`.
+- `caramos-convert.service`: `Type=oneshot`, `ExecStart=/usr/lib/caramos-convert/engine`, `KillMode=mixed`, `TimeoutStartSec=infinity`, `TimeoutStopSec=15min`; not enabled. In this task the engine is a stub that logs the support line and exits 0.
+
+- [ ] **Step 1: Write the failing tests.** `test_support.py`, a table over small roots, each with the real info and os-release text of the release: `test_every_supported_release` (22, 22.1, 22.2, 22.3 × Cinnamon, Xfce → `ok <edition>`), `test_refusals` (21.3 → `mint-old`; 27 → `mint-27`; 22.4 → `mint-new`; LMDE 7, whose info says Cinnamon → `lmde`; MATE → `mate`; MATE with `mint-info-cinnamon` installed → `mate`; Ubuntu → `not-mint`; arm64 → `arch`), `test_caramos_already` (installed, unpacked, half-installed → `caramos`; only config files left → `ok`), `test_cut_conversion_may_go_on`, `test_info_file_is_not_executed` (`RELEASE=$(touch x)` → `mint-new`, no file `x`), `test_every_code_has_both_languages`. `test_package.py` with `FakeRoot`: `test_refused_install_leaves_nothing` (tree and dpkg status compared before and after, for every refusal), `test_install_writes_only_own_files` (nothing under `/etc` but what `dpkg -L` lists, and no file under `/etc/apt`), `test_removal_refused_in_the_middle`, `test_purge_keeps_way_back`, `test_scripts_never_call_apt`, `test_apt_copies_are_the_shipped_ones`: the two PPA files are byte for byte those in `packages/caramos-ota`, the two Lotus files those in `payload/caramos-settings-common/` when they are there, else what hook 0150 writes (source line; the key's fingerprint as the hook checks it).
+- [ ] **Step 2: Run** `make -C packages/caramos-convert test` → fails, no `support.sh`.
+- [ ] **Step 3: Implement.** The Lotus key is taken from the branch, never downloaded by a build. If 2c Task 9 is not merged yet, take the key file from its branch through the controller; do not fetch it.
+- [ ] **Step 4: Run** the tests → pass; `make -C packages/caramos-convert deb` in a container → lintian without errors, the `.deb` under 200 kB.
+- [ ] **Step 5: Commit.** `[build] caramos-convert: the package, refuses what CaramOS cannot convert (design 4.6; TC-CONV-04)`.
+
+### Task 2: The private view, the checks and the offer (stream P, size L; TC-CONV-06, 09, 12, 15)
+
+**Files:**
+- Create: `src/caramos_convert/{__init__,view,checks,offer}.py`, `tests/{aptrepo,test_view,test_checks,test_offer}.py`
+
+**Interfaces:**
+- Consumes: `support.sh`, the four copies (Task 1).
+- Produces:
+
+```python
+class View:                       # view.py
+    def __init__(self, root: Path = Path("/"), work: Path = Path("/var/cache/caramos-convert")): ...
+    def prepare(self, *, release: str) -> list[Duplicate]          # writes work/sources.list.d, returns moved-aside candidates
+    def update(self) -> UpdateResult                               # .failed: list[str], one URI each
+    def simulate(self, names: list[str], *, purge: bool = False) -> Simulation
+    def fetch(self, names: list[str], progress: Callable[[int, int], None]) -> None
+    def install_command(self, names: list[str]) -> list[str]       # adds --no-download
+@dataclass(frozen=True)
+class Duplicate:  path: Path; repository: str; line: int | None    # repository: "lotus" | "caramos"
+@dataclass(frozen=True)
+class Simulation: installs: tuple[str, ...]; upgrades: tuple[str, ...]; removals: tuple[str, ...]; \
+                  download_bytes: int; disk_bytes: int; error: str
+def run_checks(view: View, edition: str, root: Path = Path("/")) -> list[Problem]   # checks.py
+@dataclass(frozen=True)
+class Problem:    code: str; detail: str; stops: bool
+@dataclass(frozen=True)
+class Offer:      edition: str; release: str; upgrade_first: bool; download_bytes: int; disk_bytes: int; \
+                  adds: tuple[str, ...]; removes: tuple[str, ...]; skipped: tuple[str, ...]; \
+                  problems: tuple[Problem, ...]; timeshift: str     # offer.py
+def packages(view: View, edition: str) -> tuple[list[str], list[str]]               # (names, skipped recommends)
+```
+
+**Decisions:**
+- **The view:** `work/sources.list.d` gets a copy of `/etc/apt/sources.list` (as `00-sources.list`) and of every `.list` and `.sources` file, minus duplicates of CaramOS's PPA and Lotus, plus our two with `Signed-By` pointing at the copies in `/usr/share/caramos-convert/apt/`. Relative things of the machine (keys in `/etc/apt/keyrings`, `auth.conf.d`, proxy, preferences) stay in use. Options on every call: those of "Facts", `Dir::Etc::SourceList=/dev/null`, `DPkg::Lock::Timeout=600`, `Acquire::Retries=3`, `LC_ALL=C.UTF-8`. `/etc/caramos-convert.d/*.sources`, only when owned by root and not writable by others, are added too: this is how a VM gets the test PPA. No option on the command line does this.
+- **A duplicate** is an enabled entry whose URI, without scheme and trailing slash, is `fcitx5-lotus.pages.dev/apt…`, or ends in `/vietnamlinuxfamily/caram-os/ubuntu` on `ppa.launchpadcontent.net` or `ppa.launchpad.net`. In a file of its own it is a candidate for moving; in `/etc/apt/sources.list` itself it is the problem `source-line` with file and line number. A file that also holds other repositories counts as `source-line` too: it is not ours to split.
+- **What is installed** (`packages`): `caramos-desktop-<edition>`, and by name the `Recommends` of the candidates of the meta, `caramos-settings-common`, `caramos-settings-<edition>`, `caramos-branding` and `caramos-ota`; of `a | b` the installed one, else the first. Always `--no-install-recommends`. A recommended package that is unknown, that makes the simulation fail or that removes something is left out and listed in `skipped`; the test for that adds them one at a time only after the joint simulation failed.
+- **Sizes:** the lines "Need to get" and "of additional disk space" of `apt-get install --assume-no`. Files that are in the cache already are not counted again.
+- **The checks,** all of them, so that the person sees everything at once. `stops` means: no "Bắt đầu" button.
+
+| Code | Stops | When, and what `detail` holds |
+|---|---|---|
+| `live` | yes | `/run/live`, `/cdrom/casper` in use, or an overlay as `/` |
+| `dpkg-broken` | yes | `dpkg --audit` prints something, or a package is half-installed, half-configured, unpacked or awaiting triggers; names. The text gives `sudo dpkg --configure -a` and `sudo apt --fix-broken install`; we do not run them: it was broken before us |
+| `held` | yes | a held package that the simulation would have to change; names, and `sudo apt-mark unhold …` |
+| `removes` | yes | the simulation removes anything other than Mint's own list of Task 5; names |
+| `no-meta` | yes | `mint-meta-<edition>` is not installed and cannot be installed without a removal; if it can, it is added to the names |
+| `source-line` | yes | see above |
+| `offline` | yes | no source could be read |
+| `source` | yes | an `update` error of CaramOS's PPA, of Lotus, or of a repository that is Mint's or Ubuntu's |
+| `foreign-source` | no | an `update` error of any other source; named, left as it is |
+| `disk` | yes | see below |
+| `solver` | yes | the simulation fails for another reason; apt's own words |
+| `battery` | no | on battery and under 50 % |
+| `metered` | no | NetworkManager says metered |
+| `busy` | — | apt or dpkg is locked: the window says it waits; never a problem in the list |
+
+- **Disk:** on the file system of `/`, `/var` and `/usr`: download + installed size + 1024 MiB, added up where they share one. On `/boot`: 32 MiB, plus the size of the largest `initrd.img-*`, because the boot splash changes and a new initrd is written beside the old one.
+- Nothing here asks for `mint-meta` to be touched: `test_mint_meta_stays` runs `dist-upgrade` in the simulation after the names.
+
+- [ ] **Step 1: Write the failing tests.** `aptrepo.py` makes `file:` repositories from `fakepkg.make_deb` and an apt configuration whose `Dir` is a temp root, so the host's apt is never read. `test_prepare_changes_nothing` (Review Focus 2: every path outside `work` with size, mtime and sha256 before and after `prepare`, `update`, `simulate`, `fetch`), `test_same_repository_other_key` (Review Focus 4: PPA in `.list` form with another `signed-by` under another name; the view updates without the "Signed-By" conflict), `test_lotus_line_in_sources_list_is_named` (file and line), `test_mixed_file_is_named`, `test_disabled_entry_is_no_duplicate` (`#deb`, `Enabled: no`), `test_dead_foreign_source` (→ `foreign-source`, the rest goes on), `test_dead_own_source_stops`, `test_extra_sources_only_from_root`, `test_recommends_by_name`, `test_bad_recommend_is_skipped`, `test_removal_stops` (and `test_mint_meta_stays`), `test_held_package_named`, `test_broken_package_named_not_repaired` (dpkg status unchanged), `test_disk_on_one_and_on_three_file_systems`, `test_boot_needs_room_for_initrd`, `test_fetch_resumes`, `test_no_credentials_in_log` (a source with `user:secret@`).
+- [ ] **Step 2: Run, see them fail. Step 3: Implement. Step 4: Run** `make -C packages/caramos-convert test` → pass, under one minute.
+- [ ] **Step 5: Commit.** `[build] caramos-convert: private apt view, checks and sizes before anything changes (design 4.6; TC-CONV-06, 09, 12)`.
+
+### Task 3: The window and the text form (stream U, size L; TC-CONV-01, 03, 13)
+
+**Files:**
+- Create: `src/caramos_convert/{texts,window,cli,person}.py`, `data/{caramos-convert.desktop,caramos-convert-autostart.desktop,com.caramos.convert.policy}`, `tests/{test_texts,test_window,test_cli,test_person}.py`, `tests/render_window.py`
+
+**Interfaces:**
+- **The pipe,** one JSON object per line. Engine → window: `{"type":"wait"}`, `{"type":"looking"}`, `{"type":"offer", …Offer}`, `{"type":"progress","stage":str,"done":int,"total":int}`, `{"type":"ask","code":"snapshot-failed"}`, `{"type":"result","ok":bool,"code":str,"detail":str}`. Window → engine: `{"answer":"start","snapshot":bool}`, `{"answer":"later"}`, `{"answer":"check"}`, `{"answer":"continue"}`, `{"answer":"stop"}`, `{"answer":"retry"}`. A line that is none of these, or longer than 64 KiB, is ignored and logged. The end of the pipe before `start` is `later`; after it, it means nothing: the engine goes on.
+- `/run/caramos-convert/status.json` (0644): always the last message of the engine. A second window reads it once a second and has no buttons that act.
+- `person.find(asked_by: int | None) -> Person | None` (`uid, name, environment`): the active session on seat0, `Class=user`, `Type` `x11` or `wayland`; none when `asked_by` is set and is somebody else, so that an install over ssh does not put a window on another person's screen.
+- `person.open_window(person) -> subprocess.Popen`: `runuser -u <name> -- env -i … python3 -I /usr/lib/caramos-convert/window`, with only `DISPLAY WAYLAND_DISPLAY XAUTHORITY XDG_RUNTIME_DIR DBUS_SESSION_BUS_ADDRESS XDG_CURRENT_DESKTOP XDG_DATA_DIRS LANG LANGUAGE LC_ALL HOME USER PATH`, taken from `systemctl --user -M <name>@ show-environment`.
+- `caramos-convert` (`/usr/bin`, `cli.main(argv) -> int`): without an argument as root in a terminal, the text form of the same dialogue; `--check` (offer and problems, changes nothing; exit 0 can convert, 3 cannot), `--yes` (for tests and labs; refuses with a stopping problem), `--status`. As a normal user it calls itself through `pkexec`. With `--window` (menu entry) it starts the unit, or shows the status when it is running.
+- The window's "Khởi động lại" runs `systemctl reboot` as the person.
+
+**The words on the offer page** (exact; numbers from the offer; English written separately in `texts.py`):
+
+> **Chuyển máy này sang CaramOS**
+> Linux Mint trên máy sẽ thành CaramOS 1.7. Bạn không phải cài lại máy.
+>
+> **Vẫn giữ nguyên:** tài liệu, ảnh và mọi thứ trong thư mục của bạn; các ứng dụng đang có, kể cả Flatpak; kho phần mềm bạn tự thêm.
+> **Sẽ đổi:** giao diện của mọi tài khoản trên máy (thanh tác vụ, menu, hình nền, phím tắt), bộ gõ tiếng Việt, và cách máy nhận bản cập nhật. Cài đặt giao diện cũ được cất lại, sau này lấy ra được.
+> **Cần tải** khoảng 850 MB, **cần trống** khoảng 2,9 GB. Xong thì máy cần khởi động lại.
+
+Below 22.3, before "Cần tải": "**Máy sẽ lên Linux Mint 22.3 trước,** đúng các bước nâng cấp của Mint. Máy chủ tải phần mềm trở về mặc định của Mint." and, when some are installed, "Bản nâng cấp này gỡ: synaptic, gdebi." The Timeshift row: a ticked box "Tạo bản sao lưu bằng Timeshift trước khi đổi", or, when nobody has set it up, "Máy chưa bật sao lưu Timeshift. Nếu không có bản sao lưu, muốn quay về Mint như cũ thì phải cài lại." with the button "Mở Timeshift". Buttons: "Để sau", "Bắt đầu"; with a stopping problem only "Đóng" and "Kiểm tra lại", and each problem as one sentence plus the command to copy.
+
+Result pages: "Máy đã là CaramOS" / "Bạn khởi động lại để bắt đầu dùng. Mỗi tài khoản nhận giao diện mới ở lần đăng nhập tới." / "Khởi động lại", "Để lát nữa". Failure before the install: "Chưa chuyển được, máy vẫn là Linux Mint như cũ", the reason, "Thử lại". Failure in the install: "Chưa chuyển xong", "Máy vẫn dùng được. Bạn bấm Thử lại, hoặc khởi động lại, máy sẽ tự làm nốt.", "Chi tiết" with the last 40 lines of the log.
+
+**Decisions:** GTK 3, the system's theme and accent, no colours or cards of its own (`DESIGN.md`); 640 px wide, fits 768 px high at 125 % text. All modules and icons are loaded before the first message, because the package's files are gone at the end. During the work the window holds a GTK `IDLE` inhibitor, and closing it asks nothing: a line says "Bạn đóng cửa sổ này cũng được, máy vẫn làm tiếp." Progress is one bar for the whole, with the stage in words. The autostart entry starts `caramos-convert --reminder`, which leaves at once unless the journal exists.
+
+- [ ] **Step 1: Write the failing tests.** `test_texts.py`: every code of Tasks 1, 2, 4, 5, 6 has a Vietnamese and an English text; no "vui lòng", no emoji, no unfilled `{`. `test_person.py` (a stub `loginctl`): `test_active_seat_session`, `test_greeter_and_ssh_are_nobody`, `test_other_person_asked`, `test_environment_is_a_short_list` (an `LD_PRELOAD` in the person's environment does not arrive). `test_window.py` under `xvfb-run`: `test_start_and_later_lines`, `test_close_before_start_is_later`, `test_close_during_work_sends_nothing`, `test_stopping_problem_has_no_start`, `test_names_are_text_not_markup` (a package name with `<b>`), `test_works_after_files_are_gone` (the module folder deleted after the first message → result page still opens). `test_cli.py`: the exit codes; `--check` on a machine that cannot convert.
+- [ ] **Step 2: Run, see them fail. Step 3: Implement. Step 4: Run** → pass. `tests/render_window.py --out DIR` makes the PNGs of every page, vi and en, light and dark, at 1366×768 and 1920×1080; look at each one, and put them in the PR.
+- [ ] **Step 5: Commit.** `[build] caramos-convert: the window that asks first, and the text form (design 4.6; TC-CONV-13)`.
+
+### Task 4: The conversion itself (stream P, size L; TC-CONV-01, 02, 05, 08, 09, 13, 15, TC-MS-22)
+
+**Files:**
+- Create: `src/caramos_convert/{journal,sources,accounts,install,engine}.py`, `data/caramos-convert-resume.service`, `tests/{test_journal,test_sources,test_accounts,test_install,test_engine}.py`
+- Modify: `debian/prerm` (reads the stage), `data/caramos-convert.service`
+
+**Interfaces:**
+- Consumes: `View`, `run_checks`, `packages`, `Offer` (Task 2); the pipe and `person` (Task 3); `timeshift.state/create` (Task 6) and `mint_upgrade.plan/run` (Task 5), both behind a call that this task tests with stubs.
+- Produces: the journal `/var/lib/caramos/converting`, whose **existence** is what Tasks 7 and 8 and `support.sh` ask for:
+
+```json
+{"schema": 1, "id": "<uuid>", "stage": "mint|caramos|finish", "edition": "cinnamon", "names": ["…"],
+ "starts": 0, "moved": [{"from": "/etc/apt/sources.list.d/lotus.list", "to": "before-caramos/apt/lotus.list"}]}
+```
+- `journal.write(root, Journal)`: temporary file, `fsync`, rename, `fsync` of the folder. `id` is the id of `accounts.json`.
+
+**From the yes to the first change:** after `fetch` and `snapshot` the engine runs the checks and the simulation once more. If the answer differs from the offer (a package held, a removal, less room), it sends a new offer and changes nothing.
+
+**Decisions, stage `caramos`, in this order:**
+1. Journal with stage `caramos` and the names.
+2. Move the duplicates of Task 2 to `/var/lib/caramos/before-caramos/apt/` (each written in the journal first), and `/etc/caramos-release` to `before-caramos/caramos-release` when `caramos-ota` is not installed: otherwise caramos-ota would not seed.
+3. `accounts.json` (S7): every account of `/etc/passwd` with uid 1000 to 59999 and a home folder that exists, mode `converted`, `system` `converted`, `baseline` `{}`, the journal's `id`. An existing file is replaced only when its `id` is not the journal's. Accounts from a directory service are not in it; rule 5 of the runner takes them by their old home.
+4. `apt-get install --no-download --no-install-recommends -y` with the view's options and the names, `DEBIAN_FRONTEND=noninteractive`, `NEEDRESTART_SUSPEND=1`, `--force-confdef`, `--force-confold`, `APT::Status-Fd` for the bar. A logind inhibitor (`shutdown:sleep`) is held for the stages `mint` and `caramos`. On SIGTERM the engine lets the running apt call end and then stops.
+5. If it fails: `dpkg --configure -a`, `apt-get -f install --no-download`, half-installed packages again with `--reinstall`, then step 4 once more. If it fails again and **no** CaramOS package is in dpkg's status: undo, i.e. put the moved files back, remove `accounts.json` and the journal; the machine is Mint. If one is there: keep the journal; result `half`.
+6. `apt-mark manual caramos-settings-common caramos-settings-<edition> caramos-branding caramos-ota`.
+
+**Stage `finish`:** check that the names of the meta's dependencies are `ii`, that the ledger exists, that `/etc/os-release` says `ID` as caramos-ota's identity writes it, and that `apt-get check` passes; leave D-FLAG (`touch`, if no postinst did); write the way back (Task 6); remove the journal; send the result; `dpkg --purge caramos-convert`; `update` of the real lists, so that the machine knows its new sources; empty the private cache. A failure after the journal is gone is logged, not shown. No `dconf update`, ever.
+
+**The boot unit** `caramos-convert-resume.service`: `ConditionPathExists=/var/lib/caramos/converting`, `After=local-fs.target dbus.service`, `Before=display-manager.service systemd-user-sessions.service`, no dependency on the network, `TimeoutStartSec=infinity`; it is there through a link that the package ships in `/usr/lib/systemd/system/multi-user.target.wants/`. It counts `starts` up before it works, repeats the stage of the journal from the cache, and says on the boot screen "CaramOS đang hoàn tất việc cài đặt, đừng tắt máy." (no letter with a hook above: Plymouth shows those as boxes). After three starts without success it exits at once, the login comes, and the reminder window offers "Thử lại", which sets `starts` to 0 and may use the network.
+
+- [ ] **Step 1: Write the failing tests.** `test_journal.py`: `test_synced_before_renamed`, `test_broken_journal_is_stage_caramos` (unreadable → the safe reading: go on with the packages). `test_sources.py`: `test_moved_and_put_back_byte_for_byte` (mode and owner too), `test_modes_of_the_folders` (0711, `apt/` 0700), `test_name_taken_gets_a_number`. `test_accounts.py`: `test_form_of_s7` (read back with the runner's own `read_accounts`), `test_who_is_listed` (uid 999, 1000, 59999, 60000, a missing home), `test_same_id_is_not_written_again`. `test_install.py` with stub `apt-get`/`dpkg`: `test_order` (journal, sources, `accounts.json`, apt), `test_leftover_release_file` (Review Focus 3), `test_sources_back_after_refusal` (Review Focus 4), `test_second_failure_with_packages_keeps_journal`, `test_sigterm_waits_for_apt`, `test_marked_manual`. `test_engine.py`: `test_later_leaves_nothing` (Review Focus 2), `test_nobody_logged_in_changes_nothing`, `test_boot_text_has_no_hook_above` (NFD, no U+0309), `test_changed_machine_is_checked_again` (a package held between offer and start → a new offer, no install), `test_no_dconf_update`, `test_fourth_start_lets_the_login_come`, `test_purge_is_last`.
+- [ ] **Step 2: Run, see them fail. Step 3: Implement. Step 4: Run** → pass; `systemd-analyze verify` on both units → no output.
+- [ ] **Step 5: Commit.** `[build] caramos-convert: the conversion, with a journal that a power cut cannot lose (design 4.6; TC-CONV-01, 09, 13)`.
+
+### Task 5: Mint 22.0, 22.1 and 22.2 go to 22.3 first (stream P, size M; TC-CONV-03)
+
+**Files:**
+- Create: `src/caramos_convert/mint_upgrade.py`, `tests/test_mint_upgrade.py`, `tests/data/mint-upgrade-info/` (the four text files and `info` of 1.3.0, GPL, named in `debian/copyright`)
+- Modify: `view.py` (`prepare(release=…)`), `offer.py`, `engine.py`
+
+**Interfaces:**
+- `plan(view: View, codename: str) -> MintUpgrade` (`upgrades, additions, removals: tuple[str, ...]`, `sources: str`); `run(upgrade, view, root, progress) -> None`; raises `MintUpgradeError(code)`.
+
+**Decisions:**
+- **Our own steps with Mint's data,** not Mint's program: that one needs a window, its own daemon and the network in the middle, and says nothing when a step fails. The steps, their order and the filter are those of "Facts", and the module's docstring names Mint's file and version they were read from.
+- The data comes from the newest `mint-upgrade-info` in the view: downloaded there (apt checks the signature), unpacked with `dpkg-deb -x` into a new folder, nothing installed. The folder of the machine's codename must exist and its `info` must say `target_codename = zena`; else `mint-target`, which stops: Mint has moved on to a release CaramOS does not know.
+- **The view for such a machine** has Mint's new `official-package-repositories.list` in place of the old one. So the offer's simulation is the joint one (upgrades, additions, meta, recommends), and `fetch` gets everything for both stages. `removals` that are installed go into `Offer.removes` and are the only removals allowed.
+- The upgrade list comes from `python3-apt` with the same calls as Mint's program, in a child process with the view's configuration (`python3 -I -m caramos_convert.mint_upgrade --list`), because an apt cache opened once keeps its configuration.
+- **`run`:** journal stage `mint`; the old `official-package-repositories.list` to `before-caramos/apt/`; the new one in place; `official-source-repositories.list` moved there too, not deleted; upgrade and additions in one apt call from the cache; removals in a second; `update-grub` and `adjust-grub-title` (a failure is logged). Success is `RELEASE=22.3` and `CODENAME=zena` in `/etc/linuxmint/info`, and `cinnamon` 6.6 on Cinnamon. Then the stage becomes `caramos`, and the simulation runs once more: a removal or an error now ends with `upgraded-only`: "Máy đã lên Linux Mint 22.3 nhưng chưa chuyển sang CaramOS", journal removed, plain Mint 22.3.
+- **A failure in the stage `mint`** is repaired as in step 5 of Task 4. If that fails too, the journal stays and the result is `half`, unless no package has changed yet: then the source files go back, the journal goes, and the machine is what it was.
+
+- [ ] **Step 1: Write the failing tests:** `test_data_leads_to_zena` (1.3.0's folder through the `xia` and `zara` links), `test_older_data_stops` (1.2.9's `target_codename = zara` → `mint-target`), `test_filter_is_mints` (six packages in two `file:` repositories with `Origin: linuxmint` and `Origin: Ubuntu`; romeo, blacklist and kernel left out), `test_mirror_file_kept_aside`, `test_removals_only_mints`, `test_fetch_covers_both_stages` (after `fetch` both stages run with the repositories deleted), `test_cut_between_stages_is_plain_22_3`, `test_failure_before_any_package_puts_sources_back`, `test_info_must_change` (`/etc/linuxmint/info` still old → error, not success), `test_kernel_untouched`.
+- [ ] **Step 2: Run, see them fail. Step 3: Implement. Step 4: Run** → pass.
+- [ ] **Step 5: Commit.** `[build] caramos-convert: Mint 22.0 to 22.2 go to 22.3 first, with Mint's own data (design 4.6; TC-CONV-03)`.
+
+### Task 6: A restore point, and the way back in words (stream T, size S; TC-CONV-16)
+
+**Files:**
+- Create: `src/caramos_convert/timeshift.py`, `data/cach-quay-lai.txt`, `tests/test_timeshift.py`
+
+**Interfaces:**
+- `state(root=Path("/")) -> str`: `ready` (a `backup_device_uuid` in `/etc/timeshift/timeshift.json`), `off` (installed, not set up), `missing`.
+- `create(log) -> None`: `timeshift --create --comments "Trước khi chuyển sang CaramOS" --tags O --scripted`; `TimeshiftError` with its last line when it exits with another status than 0 or prints no snapshot name.
+- `cach-quay-lai.txt` → copied by `finish` to `/var/lib/caramos/before-caramos/CACH-QUAY-LAI.txt` (0644, in the folder that is 0711), Vietnamese, then English.
+
+**Decisions:** we never set Timeshift up: where the copies go is the person's choice. A failed snapshot is the question `snapshot-failed` ("Làm tiếp không cần bản sao lưu" / "Dừng lại"). The text file has three ways, in this order: (1) only the look: `caramos-restore-mint-look`, log out, log in; (2) the whole computer: first (1) in every account, then restore the Timeshift copy named "Trước khi chuyển sang CaramOS"; (3) without a copy: first (1), then `sudo apt purge 'caramos-*'` and `sudo mv` of the files in `before-caramos/apt/` back to `/etc/apt/sources.list.d/`, with the honest line that fcitx5 and other packages that CaramOS rebuilt stay until Mint has newer ones. A last part gives the commands for somebody who did (2) before (1): `dconf load / < ~/.local/share/caramos/before-caramos/dconf.ini`, and copying `spices`, `panel` and `xfconf` back.
+
+- [ ] **Step 1: Write the failing tests:** `test_state` (the three, and a broken JSON → `off`), `test_create_command`, `test_failure_is_an_error` (exit 0 without a snapshot counts as failure), `test_text_names_real_commands` (every command in the text exists: ours in the payloads, the others in a fixed list), `test_text_readable_by_everyone`.
+- [ ] **Step 2: Run, see them fail. Step 3: Implement. Step 4: Run** → pass.
+- [ ] **Step 5: Commit.** `[build] caramos-convert: a Timeshift copy before the change, and how to go back (TC-CONV-16)`.
+
+### Task 7: The runner waits for the conversion (stream R, size S; TC-RUN-11; after 2b Task 11)
+
+**Files:**
+- Modify: `payload/caramos-settings-common/usr/lib/caramos/caramos_user_steps/{decide,main,convert}.py`, `payload/caramos-settings-common/etc/X11/Xsession.d/97caramos-user-steps`
+- Create: `tests/test_user_steps_converting.py`
+
+**Interfaces:**
+- `accounts.CONVERTING = Path("var/lib/caramos/converting")`; `decide(…, converting: bool)`: a new rule 0, before every other: `Decision(WAIT, 0, "waiting: the conversion is not finished")`.
+- In the snippet: when `/var/lib/caramos/converting` exists, the runner is not started at all (no Python, no stamp).
+- `convert` makes no `before-caramos/` when the account has nothing to save: no dconf database, no channel file, neither of the two folders (qa.md TC-CONV-11: an account that never logged in has no copy).
+
+- [ ] **Step 1: Write the failing tests:** `test_waits_while_converting` (Review Focus 1: `accounts.json` lists the account, journal there → no stamp, no copy, home unchanged; journal gone → converted), `test_wait_beats_a_stamp`, `test_snippet_starts_nothing_while_converting` (a runner that writes a file; under `set -e`), `test_account_without_settings_has_no_copy`, `test_account_with_only_xfconf_has_one`. The table of `test_user_steps.py` gets the new argument.
+- [ ] **Step 2: Run, see them fail. Step 3: Implement. Step 4: Run** `make -C packages/caramos-desktop test` → pass; TC-RUN-10's limit still holds (the snippet does one more `[ -e ]`).
+- [ ] **Step 5: Commit.** `[build] caramos-settings-common: no account is converted before the packages are complete (design 4.3; TC-RUN-11)`.
+
+### Task 8: `caramos-restore-mint-look` (stream R, size M; TC-RUN-12, TC-CONV-14)
+
+**Files:**
+- Create: `payload/caramos-settings-common/usr/bin/caramos-restore-mint-look`, `…/caramos_user_steps/restore.py`, `tests/test_user_steps_restore.py`
+- Modify: `…/caramos_user_steps/main.py`, the 97 snippet, `payload/caramos-settings-xfce/etc/X11/Xsession.d/62caramos-xfce-defaults`
+
+**Interfaces:**
+- The command, as the person, not root: without a saved copy "Tài khoản này không có cài đặt Mint nào được cất lại.", exit 1; else it asks once in the terminal (`--yes` skips it), writes the request `~/.local/state/caramos/restore-mint-look` (the copy's id) and says "Bạn đăng xuất rồi đăng nhập lại, giao diện Mint sẽ trở lại." `--cancel` removes the request. Nothing else happens in the running session: Cinnamon would write its own values back.
+- The snippet starts the runner when the request exists, also when the stamps are up to date; `main` calls `restore(session, saved: Path, *, root, deadline)` before `decide`, and removes the request when it is done. Three tries, counted in the request file, then it is given up with a log line.
+
+**Decisions, in `restore`:**
+1. The settings of now are saved first, with `_save`, into `before-mint-look/`, so that a change of mind loses nothing. A CaramOS Look in use (`~/.config/caramos/look/active.json`) goes into that folder.
+2. **dconf:** reset the keys of the dump of now, load `dconf.ini` with the profile that holds only the account's database.
+3. **Mint's defaults for what the person never changed:** the CaramOS packages are still installed, so such a key would show CaramOS's default. For every key of `default_keys(root).dconf` that has a schema and is not in the saved dump, write Mint's value: `gsettings get` with `GSETTINGS_SCHEMA_DIR` at a temporary folder with all schemas and overrides except `zz_caramos*`, compiled by `/usr/lib/<multiarch>/glib-2.0/glib-compile-schemas` (part of `libglib2.0-0t64`), and `GSETTINGS_BACKEND=memory`. Paths without a schema need nothing: the lists that lead to them are Mint's again.
+4. **Xfce:** the saved channel files replace the ones of now, `spices` and `panel` too. The file `~/.config/caramos/mint-look` makes `62caramos-xfce-defaults` leave `XDG_CONFIG_DIRS` as Mint sets it for this account, so the channels fall back to Mint's defaults and not to CaramOS's.
+5. The stamp stays as it is: later steps still run, and they only touch values that are old CaramOS defaults.
+
+- [ ] **Step 1: Write the failing tests:** `test_saved_values_come_back` (real dconf in `dbus-run-session`: the dump after equals `dconf.ini` plus the keys of point 3), `test_untouched_key_shows_mints_default` (a schema with a Mint override and `zz_caramos`), `test_present_settings_saved_first`, `test_cut_in_the_middle_runs_again`, `test_no_copy_says_so`, `test_root_is_refused`, `test_xfce_defaults_off_for_this_account_only` (the 62 snippet under `sh`, two homes), `test_not_converted_again_at_the_next_login`, `test_name_differs_from_caramos_restore_look` (TC-PKG-05's list).
+- [ ] **Step 2: Run, see them fail. Step 3: Implement. Step 4: Run** → pass.
+- [ ] **Step 5: Commit.** `[build] caramos-restore-mint-look: Mint's look back for one account (design 4.3; TC-RUN-12)`.
+
+### Task 9: The whole way in a fake root, and every cut (stream P, size L; TC-MS-22, TC-CONV-09)
+
+**Files:**
+- Create: `packages/caramos-convert/tests/{test_whole,test_cuts}.py`, `.github/workflows/convert-cuts.yml` (paths: `packages/caramos-convert/**`, `packages/caramos-ota/debian/**`, `packages/caramos-desktop/{debian,lib}/**`, `packages/caramos-desktop/payload/caramos-settings-common/usr/lib/caramos/**`, the workflow itself; `timeout-minutes: 60`)
+- Modify: `packages/caramos-convert/Makefile` (`test-cuts`)
+
+**Interfaces:** `FakeRoot` with the engine's `root`; the real `caramos-convert`, `caramos-ota` and the real `caramos-desktop` debs of this checkout, stamped as `pr-checks.yml` does; Mint's, fcitx5's and Lotus's packages from `fakepkg`, in a `file:` repository. Where apt itself cannot install into a root without being root, the wrapper `tests/apt-in-root` takes the order from `apt-get -s` and calls the harness's dpkg; that is the only stand-in, and its README line says so.
+
+- [ ] **Step 1: Write the tests.** `test_whole.py`: `test_both_editions` (all `ii`; ledger seeded, os-release CaramOS's, `accounts.json` readable, dconf flag there, `caramos-convert` gone; no `.dpkg-dist`), `test_apt_files_have_one_owner` (TC-MS-22: `dpkg -S` of the four files; the person's `lotus.list` in `before-caramos/apt/`, not in `sources.list.d`; no Lotus or PPA entry twice), `test_from_22_1_xfce`, `test_other_ppa_untouched` (byte for byte), `test_apps_stay` (LibreOffice stands in for all: installed and manual before and after), `test_second_run_refused` (TC-CONV-08), `test_after_a_purge_it_converts_again`. `test_cuts.py`: `test_every_cut_finishes_offline` (Review Focus 5: kill at every counted command of the stages `mint`, `caramos` and `finish`; repository deleted; the boot unit's entry point runs until it is through; the end state equals the uncut one, files and dpkg status; at least one kill per stage), `test_login_at_every_cut` (Review Focus 1: at each cut the runner is asked for one account; it is never stamped before the journal is gone, and converted once after), `test_cut_before_the_first_unpack_is_mint` (the whole root equal to the start, once the engine has undone it).
+- [ ] **Step 2: Run** `make -C packages/caramos-convert test` (without the sweep, under 4 minutes) and `make -C packages/caramos-convert test-cuts` → pass. A fault found here is fixed in this PR, in the file of the task it belongs to, and named in its text.
+- [ ] **Step 3: Commit.** `[build] caramos-convert: the whole conversion and a cut at every point, in a fake root (TC-MS-22, TC-CONV-09)`.
+
+### Task 10: Mint machines for the VM runs (stream V, size M; no product code)
+
+**Files:**
+- Create: `tools/qa/convert/{README.md,make-vm.sh,drive.py,seed-person.sh,serve.py}`, `tools/qa/tests/test_convert_tools.py`
+
+**Decisions:**
+- **ISOs** from Mint's mirrors, each checked against a sha256 pinned in `make-vm.sh`, which was compared with Mint's signed `sha256sum.txt`: 22, 22.1, 22.2 and 22.3 Cinnamon and Xfce as needed, 22.3 MATE, LMDE 7, 21.3, 27. About 30 GB: fetched one at a time and deleted after the base disk is made. Before the first download, ask the controller for the place on the disk.
+- **Machines:** `caramconv-<name>`, 4 GB, 2 CPUs, a 30 GB qcow2 on a base disk; made with an unattended install (preseed), then a snapshot `clean`. Only names with this prefix are ever touched by the scripts (`test_only_own_domains`). One runs at a time (`make-vm.sh start` refuses when another of them runs).
+- **`seed-person.sh`:** qa.md 2.4's "đã chỉnh" list for Mint, a third-party PPA, a Flatpak, a second account, documents with a sha256 list.
+- **`serve.py`:** the test page on the VM network, so "download and open" is what a person does; the packages come from the test PPA through `/etc/caramos-convert.d/test.sources`.
+- **`drive.py`:** opens the `.deb` with the machine's own program (Captain, or gdebi), clicks through by AT-SPI, takes a picture of each page.
+- **On the first machine of each release:** compare `dpkg-query -W` with the `Depends` of Task 1. A package that is missing there goes to Task 1's owner before Task 11 starts.
+
+- [ ] **Step 1: Write the test** `test_only_own_domains`, `test_every_iso_is_pinned`, `test_no_real_server_in_serve`. **Step 2: Implement; make** `caramconv-m223c` and convert nothing yet: Captain opens the package of Task 1, the window or the refusal appears.
+- [ ] **Step 3: Commit.** `[build] QA: Mint machines for the conversion runs (qa.md 2.3)`.
+
+### Task 11: The supported machines (stream V, size L; VMs; TC-CONV-01 to 03, 05 to 08, 11 to 15, TC-RUN-11, 12, TC-OTA-09)
+
+**Files:** Modify: `docs/caramos-1.7-packages/qa-runs/phase-3.md` (new), `tools/qa/convert/golden-allow.txt`
+
+Needs the packages of 1.7.0 on the test PPA (`make upload-test`, the owner's OK as for every upload) and an ISO of 1.7 from packages as the thing to compare with. Order, one machine at a time:
+
+| Run | Machine | Cases |
+|---|---|---|
+| 1 | QA-M223-C, customised | CONV-01, 05, 06, 07, 08, 11, 12, 13, 14; RUN-11, 12; OTA-09 (a next test build arrives by OTA) |
+| 2 | QA-M223-X, two accounts | CONV-02, 11, 14, 15 (no Lotus before); the real xfconfd reads the restored channels; `xfconf-query -r` |
+| 3 | copies of run 1's base | CONV-15: `lotus.list` under another name; a line in `sources.list` |
+| 4 | QA-M220-C, QA-M221-X, QA-M222-C | CONV-03 |
+| 5 | run 2's machine | an account with an encrypted home (ecryptfs) that is logged out during the conversion; an account logged in twice by fast switching; an xrdp login and a guest session as the first login after it; an account that never logged in |
+| 6 | run 1's machine, before and after | CONV-16: look back, then packages purged, own sources back, `apt update` clean; and the Timeshift way |
+
+- [ ] **Step 1:** Runs 1 to 6. For each: `qa_golden.py capture` before and after, the pictures, `/var/log/caramos-convert.log`, minutes and MB for the record. The minutes of the install and the sizes go into the texts of Task 3 if they differ by more than a third.
+- [ ] **Step 2:** Compare with a machine from the ISO (M4 item 2); every difference is fixed or gets a line with its reason in `golden-allow.txt`.
+- [ ] **Step 3: Record** in `qa-runs/phase-3.md`. A failed case is a bug: fixed in a PR of its own, the case repeated from the snapshot.
+- [ ] **Step 4: Commit.** `[docs] 1.7 phase 3: conversion runs on Mint 22.0 to 22.3`.
+
+### Task 12: Refusals, cuts and the boot (stream V, size M; VMs; TC-CONV-04, 09, TC-BOOT-04)
+
+- [ ] **Step 1: Refusals:** MATE 22.3, LMDE 7, 21.3, 27: the package opened with the machine's own installer; the words a person sees without opening "details"; `qa_golden.py diff` empty. If the notification does not appear on one of them, record it; the refusal itself must hold.
+- [ ] **Step 2: Cuts,** on QA-M223-C and QA-M221-X, `virsh destroy` of our own domain: during the download; in the unpacking of `caramos-artwork` with the disk limited to 120 IOPS; in a postinst; during `mint`; and the network cable out from the second cut on. After each start: finished without a person, the account converted once. The network out during the download (CONV-09): clear words, "Thử lại" finishes.
+- [ ] **Step 3: Full disk:** under the limit (stops before anything); filled up by another program during the install (journal kept; room made; "Thử lại" finishes).
+- [ ] **Step 4: TC-BOOT-04** on QA-M223-UEFI: UEFI, Secure Boot, a second system beside it. Windows 10 needs an image the owner provides; without one, a second EFI entry with Windows's own path stands in, and the case is recorded as partial.
+- [ ] **Step 5: `caramos-real` is not converted:** it is CaramOS already. Python's start time at login on that machine is measured with the controller and the owner's OK, read only.
+- [ ] **Step 6: Record and commit.** `[docs] 1.7 phase 3: refusals, power cuts and Secure Boot`.
+
+### Task 13: The way to the public (stream G, size S; waits for the owner)
+
+**Files:**
+- Modify: `docs/release-process.md` (section "caramos-convert"), `packages/README.md`, `packages/caramos-convert/README.md`
+
+- [ ] **Step 1: Write the section** (can be done after Task 4): built with `make deb` from the tag's commit; the one file `caramos-convert_<version>_all.deb`, its sha256 on the page; where it lies is the site's job (R2, as the ISOs). For the terminal the page shows three lines that hide nothing: `wget <address>`, `sha256sum caramos-convert_<version>_all.deb`, `sudo apt install ./caramos-convert_<version>_all.deb`. Never `curl … | sudo bash`. A new version when Mint has a new 22.x or the PPA's key changes. `install-caramos-ota.sh` at the top of the repository gets a line that it is for CaramOS machines only.
+- [ ] **Step 2: Named for the others, no work here.** *Site:* a page "Đang dùng Linux Mint?" with who can convert, the sizes, the way back, the file with its sum, and no link to it from anywhere before the owner's OK. *App Center:* nothing; it is not on a Mint machine, and on CaramOS the package is refused. *caramos-ota:* nothing.
+- [ ] **Step 3: Commit.** `[docs] caramos-convert: how it goes public`.
+- [ ] **Step 4: Owner's OK.** The gate GĐ3 of qa.md 6 is recorded, 1.7.0 is Published on the PPA, and one last run of Task 11's run 1 used the real PPA. Then the controller asks the owner. **Nothing below happens without a yes.**
+- [ ] **Step 5:** The file and the page go up. The file is fetched back from the public address and its sha256 compared.
+
+---
+
+## Coverage
+
+| Design and QA | Tasks |
+|---|---|
+| 4.6 one action, one password | 1, 3, 11 |
+| 4.6 refusal before anything is written; TC-CONV-04 | 1, 12 |
+| 4.6 sources, one Lotus source; TC-MS-22, TC-CONV-15 | 2, 4, 9, 11 |
+| 4.6 unit, progress, result; TC-CONV-13 | 3, 4, 11 |
+| 4.6 failure and retry; TC-CONV-09 | 4, 9, 12 |
+| 4.6 22.0 to 22.2 first; TC-CONV-03 | 5, 9, 11 |
+| 4.6 removals, `mint-meta`; TC-CONV-05, 12 | 2, 9, 11 |
+| 4.6 other PPAs, Flatpak, Mint's tools; TC-CONV-06, 07 | 2, 9, 11 |
+| 4.6 restart, no `dconf update`; TC-CONV-01 | 3, 4, 11 |
+| 4.1 manual marks, edition before apt; 4.1.1, 4.1.2 seed and identity | 1, 4, 9 |
+| 4.1.3 unfinished sets | 4, 9, 12 |
+| 4.3 conversion mode, Q1; TC-RUN-11, TC-CONV-02, 11 | 4, 7, 11 |
+| 4.3 `caramos-restore-mint-look`; TC-RUN-12, TC-CONV-14 | 8, 11 |
+| 4.5 disk, `/boot` | 2, 12 |
+| 4.7 step 3, recommended apps by name | 2, 4 |
+| Way back of the whole machine; TC-CONV-16 (new) | 6, 11 |
+| Second run; TC-CONV-08 | 1, 9, 11 |
+| TC-OTA-09 | 11; again in 4a with the phased share |
+| Risk "UEFI boot entry", TC-BOOT-04 | 12 |
+| M4 items 1 to 6 | 11, 12 |
+| Gate GĐ3, going public | 13 |
+
+**What can be tested where.** Fake root and CI: the support table, the view and the checks, the journal, the order, every cut between two commands, who owns which file, the runner. Only on a VM: Captain and the password, the window in a real session, the boot unit before the login, real apt with real downloads, Cinnamon and xfconfd reading the restored settings, encrypted homes, Secure Boot, the golden comparison.
+
+## What this plan needs from outside
+
+- **Can start at once:** Task 1, and Task 10 up to the first machine; after Task 1: 2, 3 and 6 side by side; then 4, 5.
+- **Other plans:** Task 7: 2b Task 11. Task 8: 2d Task 7. Tasks 11, 12: 2e.
+- **A VM:** 10, 11, 12. **The owner:** the test uploads for 11 (once, with the controller), a Windows 10 image for 12, the yes in 13. **A release:** 13 (1.7.0 Published). **1.6.0 on `main` and in the branch:** 11 and 12, through 2e.
+
+## Ledger notes for this phase
+
+| Note | Where |
+|---|---|
+| Only one set of originals, 22.3's | 5 (22.3 first) |
+| The edition guard lets LMDE 7 and some MATE machines through | 1 |
+| Unpacking `caramos-artwork` takes minutes on a slow disk | 4 (no time limit), 12 |
+| `systemd-zram-generator` and others are `Recommends` | 2 (by name) |
+| Real xfconfd, `xfconf-query -r`, xrdp and guest sessions | 11, runs 2 and 5 |
+| Python's start time on the HD 520 machine | 12 step 5 |
+| `/var/lib/caramos` 0755 | 4, 6 |
+| A person's own `/etc/issue` stays as `.dpkg-old` | 11: a line in `golden-allow.txt` |
+| The seed of a later conversion has migrations with an empty field | not here: 4a's ledger reader handles it; 9 checks that the seed is made |
+| `/etc/caramos-release` stays after a purge | 4 (moved aside); whether the purge should delete it is TC-PKG-09, phase 2e |
+
+## Decisions taken in this plan
+
+- **One window started by root through a pipe, no D-Bus service.** One password, no polkit rule that a program could use, nothing left on the machine.
+- **GTK 3.** GTK 4 with libadwaita is not on every Mint 22 ISO; needing it would make the file ask for the network before it can say anything.
+- **Two apt calls for 22.0 to 22.2, not one.** A stop between them is a sound Mint 22.3.
+- **We repair nothing that was broken before.** The person gets the two commands.
+- **No converting back to Mint by a program.** The rebuilt packages and Mint's own upgrade cannot be undone reliably; a Timeshift copy can.
+- **Labs:** `sudo caramos-convert --yes` over ssh works machine by machine; a mass conversion is not part of 1.7.
+
+## Cần anh quyết
+
+Cả sáu mục đã làm theo phương án tôi chọn, không ai phải chờ. Anh chọn khác thì sửa theo cột cuối.
+
+| Việc | Các cách | Đã chọn, vì sao | Nếu anh chọn khác |
+|---|---|---|---|
+| **1. Lúc nào máy bắt đầu đổi** | **A.** Sau khi bấm "Bắt đầu" trong cửa sổ. **B.** Ngay khi mở file và nhập mật khẩu. | **A.** Thêm một lần bấm, nhưng người ta được đọc trước và có thể đổi ý. | **B:** bỏ trang hỏi, chỉ còn trang tiến trình (việc 3, 4). |
+| **2. Máy chưa bật sao lưu Timeshift** | **A.** Nói rõ là không có đường quay về cả máy, có nút mở Timeshift, vẫn cho làm tiếp. **B.** Bắt buộc có bản sao lưu. **C.** Tự bật giúp. | **A.** Bản sao lưu chiếm nhiều chỗ và phải chọn ổ, nên để chủ máy tự quyết. | **B:** thêm một điều kiện chặn (việc 2). **C:** phải chọn ổ thay người dùng, tôi không khuyên. |
+| **3. Máy chủ tải phần mềm khi lên Mint 22.3** | **A.** Về mặc định, như bản nâng cấp của Mint. **B.** Giữ máy chủ người dùng đã chọn. | **A.** Máy chủ tự chọn có thể chưa có bản 22.3. File cũ được cất lại, và cửa sổ có báo trước. | **B:** thử máy chủ cũ trước, không được mới về mặc định (việc 5). |
+| **4. App CaramOS khuyên dùng** (chụp màn hình Flameshot, CopyQ...) | **A.** Cài thêm cho máy Mint. **B.** Chỉ cài phần bắt buộc. | **A.** Để máy giống CaramOS cài từ ISO, đúng ý "đổi là đổi". App nào không cài được thì bỏ qua, không dừng cả việc chuyển. | **B:** bớt danh sách ở việc 2, tải nhẹ hơn. |
+| **5. Đưa file cho người dùng ở đâu** | **A.** Một file trên trang CaramOS, kèm mã kiểm tra. **B.** Thêm cả vào kho PPA. | **A.** Máy Mint chưa có kho của mình nên để trong kho cũng không ai thấy. | **B:** thêm một gói vào mỗi lần phát hành. |
+| **6. Khi nào công bố** | **A.** Sau 1.7.0, khi anh đồng ý. **B.** Cùng ngày với 1.7.0. | **A.** Bản 1.7.0 ổn rồi mới mời người dùng Mint, đỡ dồn hai việc lớn vào một ngày. | **B:** việc 11 và 12 phải xong trước ngày phát hành. |

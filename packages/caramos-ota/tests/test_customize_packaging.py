@@ -86,7 +86,7 @@ class CustomizePackagingTests(unittest.TestCase):
         window theme is in the package (usr/share/themes, from tools/sync-customize.sh), so that works on a fresh
         install with no network; marked "packaged", CaramOS Looks never downloads it again."""
         firstrun = (APP / "firstrun.py").read_text(encoding="utf-8")
-        self.assertIn('else (CLASSIC, "caramos", "dark")', firstrun)
+        self.assertIn('return CLASSIC, "caramos", "dark"', firstrun)
         download, engine = vendored("download"), vendored("engine")
         mods = engine.load_modules()
         preset = engine.load_preset("caramos-dark")

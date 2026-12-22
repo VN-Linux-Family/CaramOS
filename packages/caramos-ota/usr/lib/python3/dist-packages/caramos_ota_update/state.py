@@ -68,8 +68,34 @@ def mark_transaction_stopped(*, transaction_id: str, message: str) -> None:
 
     state = load_state()
     transaction = _selected_transaction(state, transaction_id)
+    transaction["current_migration"] = None
     transaction["message"] = message
     update_transaction_status(state, transaction_id, "stopped", now_iso())
+
+
+def mark_transaction_pending(*, transaction_id: str, pending: list[dict[str, str]]) -> None:
+    """The plan ended, but these migrations wait (id, reason, detail; caramos_ota_update.pending) and run again with
+    the next update. caramos_ota.auto_update.pending_reason reads why.
+
+    A wait can last weeks, with a check each day: when the transaction before this one waited with the same plan, this
+    one replaces it (nothing was done in it, or the plans would differ) and keeps its "waiting_since": when this
+    plan was first found waiting. The step may have waited longer: the first check that met it mostly had other steps to
+    run too, so its plan was another one, and its transaction stays as the entry before this one.
+    """
+
+    state = load_state()
+    transaction = _selected_transaction(state, transaction_id)
+    transaction["current_migration"] = None
+    transaction["pending"] = pending
+    transaction["waiting_since"] = transaction.get("started_at")
+    transactions = state["transactions"]
+    index = transactions.index(transaction)
+    before = transactions[index - 1] if index else None
+    if (isinstance(before, dict) and before.get("status") == "pending"
+            and all(before.get(key) == transaction.get(key) for key in ("target_version", "planned_migrations"))):
+        transaction["waiting_since"] = before.get("waiting_since")
+        del transactions[index - 1]
+    update_transaction_status(state, transaction_id, "pending", now_iso())
 
 
 def mark_transaction_failed(*, transaction_id: str, migration_id: str, message: str) -> None:

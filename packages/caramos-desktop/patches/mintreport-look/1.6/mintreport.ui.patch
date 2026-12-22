@@ -1,0 +1,5 @@
+--- a/usr/share/linuxmint/mintreport/mintreport.ui
++++ b/usr/share/linuxmint/mintreport/mintreport.ui
+@@ -76 +76 @@
+-                                <property name="icon-name">linuxmint-logo-filled-ring</property>
++                                <property name="icon-name">caramos</property>

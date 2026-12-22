@@ -84,6 +84,26 @@ class SwitchTests(unittest.TestCase):
         with mock.patch.object(notifier, "enabled", return_value=False):
             self.assertEqual("", notifier.waiting_reason(UPDATE, {system.STATUS_KEY: last}))
 
+    def test_a_failed_try_is_not_current_once_a_later_run_got_further(self) -> None:
+        # The automatic try failed, then "Update now" installed that step and another one waits (exit code 11).
+        failed_at = datetime(2026, 11, 23, 3, 0).astimezone().isoformat()
+        later = datetime(2026, 11, 23, 9, 0).astimezone().isoformat()
+        earlier = datetime(2026, 11, 23, 1, 0).astimezone().isoformat()
+        failed = {"at": failed_at, "outcome": system.FAILED, "reason": "", "update": system.update_key(UPDATE)}
+        with mock.patch.object(notifier, "enabled", return_value=True):
+            for status, finished, expected in (("pending", later, ""), ("pending", earlier, system.FAILED_BEFORE),
+                                               ("failed", later, system.FAILED_BEFORE),
+                                               ("pending", "garbage", system.FAILED_BEFORE)):
+                with self.subTest(status=status, finished=finished):
+                    state = {system.STATUS_KEY: failed,
+                             "transaction": {"status": status, "finished_at": finished}}
+                    self.assertEqual(expected, notifier.waiting_reason(UPDATE, state))
+        stale = {"outcome": system.FAILED, "finished_at": failed_at, "update_key": system.update_key(UPDATE)}
+        state = {"available_update": UPDATE, "transaction": {"status": "pending", "finished_at": later}}
+        self.assertFalse(notifier.relevant(dict(stale, finished_at=failed_at), state, datetime(2026, 11, 23, 12, 0).astimezone()))
+        state["transaction"]["finished_at"] = earlier
+        self.assertTrue(notifier.relevant(stale, state, datetime(2026, 11, 23, 12, 0).astimezone()))
+
     def test_every_reason_has_a_sentence(self) -> None:
         for reason in system.REASONS:
             with self.subTest(reason=reason):
@@ -526,8 +546,21 @@ class LoginChoiceTests(unittest.TestCase):
         self.assertEqual(notifier.LOGIN_WINDOW, self.choose(self.state(outcome=system.FAILED)))
 
     def test_every_reason_is_sorted(self) -> None:
-        needs_user = set(system.REASONS) - notifier.TRIES_AGAIN_BY_ITSELF
-        self.assertEqual({system.LIVE, system.OVERLAY, system.DISK, system.FAILED_BEFORE, system.GAVE_UP}, needs_user)
+        needs_user = set(system.REASONS) - notifier.TRIES_AGAIN_BY_ITSELF - notifier.WAITS_ITS_TURN
+        self.assertEqual({system.LIVE, system.OVERLAY, system.DISK, system.FAILED_BEFORE, system.GAVE_UP,
+                          system.PPA_DISABLED, system.HELD}, needs_user)
+
+    def test_waiting_its_turn_says_nothing_for_weeks(self) -> None:
+        self.assertEqual({system.ROLLOUT, system.ROLLOUT_UNREACHABLE, system.NOT_PUBLISHED, system.NOT_DOWNLOADED},
+                         notifier.WAITS_ITS_TURN)
+        for reason in sorted(notifier.WAITS_ITS_TURN):
+            with self.subTest(reason=reason):
+                self.seen.unlink(missing_ok=True)
+                state = self.state(reason)
+                self.assertEqual(notifier.LOGIN_SILENT, self.choose(state))
+                self.assertEqual(notifier.LOGIN_SILENT, self.choose(state, NOW + timedelta(days=3)))
+                self.assertEqual(notifier.LOGIN_SILENT, self.choose(state, NOW + timedelta(days=30)))
+                self.assertFalse(self.seen.exists())
 
     def test_a_notice_after_three_days_then_once_a_day(self) -> None:
         state = self.state(system.NO_NETWORK)

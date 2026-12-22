@@ -23,7 +23,7 @@ from typing import Any
 from caramos_ota import auto_update as system_auto_update
 from caramos_ota.i18n import _, localized, ngettext
 
-from .constants import APT_BUSY, BUSY, CANCELLED, DONE, FAILED, NO_AGENT, OFFLINE
+from .constants import APT_BUSY, BUSY, CANCELLED, DONE, FAILED, NO_AGENT, OFFLINE, PENDING
 from .state import RELEASE_METADATA_NAME, change_rows, format_value, size_parts, update_versions, version_text
 
 # The window's icon, the Update Center's own in the icon theme; the CaramOS flower where an older theme lacks it.
@@ -47,6 +47,7 @@ STATUS_ICONS = {
     NO_AGENT: "dialog-password-symbolic",
     BUSY: "emblem-synchronizing-symbolic",
     APT_BUSY: "emblem-synchronizing-symbolic",
+    PENDING: "emblem-synchronizing-symbolic",
     FAILED: "dialog-warning-symbolic",
 }
 UP_TO_DATE_ICON = "emblem-ok-symbolic"
@@ -209,6 +210,12 @@ def result_texts(outcome: str, update_info: dict[str, Any] | None, *, can_ask_fo
             _("Another program, such as the App Center or Update Manager, is installing software on this computer."),
             _("When it has finished, click Try again."),
         ))
+    if outcome == PENDING:
+        # Nothing about what happens next: that depends on why (4b words each reason). The reason is under Details.
+        return _("Part of this update has to wait"), "\n".join((
+            _("The rest cannot install right now."),
+            _("Open Details to see why."),
+        ))
     advice = (_("Click Ask for help to ask VNLF, with this update's log attached.") if can_ask_for_help
               else _("Open the Update Center again later to try once more."))
     return _("Could not update"), "\n".join((_("The update stopped because of an error."), advice))
@@ -251,6 +258,18 @@ def waiting_text(reason: str) -> str:
         system_auto_update.GAVE_UP: _("The last three starts did not finish this update. Click Update to install it."),
         system_auto_update.FAILED_BEFORE: _("The last automatic try did not work. Click Update to try again."),
         system_auto_update.LIVE: _("The computer runs from a USB stick, so it does not update by itself."),
+        system_auto_update.ROLLOUT: _("This version goes out to groups of computers in turn. Yours updates by itself "
+                                      "when its turn comes."),
+        system_auto_update.ROLLOUT_UNREACHABLE: _("Your computer could not ask the CaramOS site whether its turn has "
+                                                  "come. It asks again tomorrow."),
+        system_auto_update.NOT_PUBLISHED: _("This version is not ready to download yet. Your computer tries "
+                                            "again tomorrow."),
+        system_auto_update.NOT_DOWNLOADED: _("This version is not fully downloaded yet. The next check goes on with "
+                                             "it."),
+        system_auto_update.PPA_DISABLED: _("The CaramOS software source is turned off on this computer, so it cannot "
+                                           "get new versions."),
+        system_auto_update.HELD: _("Some software is held at its old version (apt-mark hold), so this update "
+                                   "cannot install."),
         system_auto_update.OVERLAY: _("The system drive is frozen, so the computer does not update by itself."),
     }
     return texts.get(reason, "")
@@ -694,7 +713,7 @@ def build_progress_page(update_info: dict[str, Any] | None = None):
 
 def build_result_page(outcome: str, detail: str, on_close, on_help=None, on_retry=None, *,
                       update_info: dict[str, Any] | None = None):
-    """Build the status page shown after an update run (outcome: DONE, FAILED, CANCELLED, BUSY or APT_BUSY).
+    """Build the status page shown after an update run (outcome: DONE, FAILED, CANCELLED, BUSY, APT_BUSY or PENDING).
 
     on_help: after a failure, ask VNLF for help with the log. on_retry: run the update again, offered when
     no password was given or another update was running.

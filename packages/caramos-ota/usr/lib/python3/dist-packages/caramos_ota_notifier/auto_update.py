@@ -99,16 +99,30 @@ def read_state(path: Path = STATE_FILE) -> dict[str, Any]:
     return state if isinstance(state, dict) else {}
 
 
+def superseded(failed_at: Any, state: dict[str, Any]) -> bool:
+    """A later run of the updater ended with a step that waits: it got past what failed, so the failure is no longer
+    how things stand (exit code 11 after "Update now" followed a failed automatic try)."""
+
+    latest = state.get("transaction")
+    if not isinstance(latest, dict) or latest.get("status") != "pending":
+        return False
+    try:
+        return datetime.fromisoformat(str(latest.get("finished_at"))) > datetime.fromisoformat(str(failed_at))
+    except (TypeError, ValueError):
+        return False
+
+
 def waiting_reason(update_info: dict[str, Any] | None, state: dict[str, Any] | None = None) -> str:
     """Why automatic updates did not install this update (auto_update.REASONS); "" when they are off or did not try."""
 
     if not update_info or not enabled():
         return ""
-    last = (read_state() if state is None else state).get(auto_update.STATUS_KEY)
+    state = read_state() if state is None else state
+    last = state.get(auto_update.STATUS_KEY)
     if not isinstance(last, dict) or last.get("update") != auto_update.update_key(update_info):
         return ""
     if last.get("outcome") == auto_update.FAILED:
-        return auto_update.FAILED_BEFORE
+        return "" if superseded(last.get("at"), state) else auto_update.FAILED_BEFORE
     reason = str(last.get("reason") or "")
     return reason if last.get("outcome") == auto_update.SKIPPED and reason in auto_update.REASONS else ""
 
@@ -181,7 +195,8 @@ def relevant(result: dict[str, Any] | None, state: dict[str, Any], now: datetime
         return False
     if result.get("outcome") == auto_update.FAILED:
         waiting = state.get("available_update")
-        return isinstance(waiting, dict) and auto_update.update_key(waiting) == result.get("update_key")
+        return (isinstance(waiting, dict) and auto_update.update_key(waiting) == result.get("update_key")
+                and not superseded(result.get("finished_at"), state))
     return result.get("outcome") == auto_update.DONE
 
 
@@ -349,6 +364,9 @@ def at_login() -> dict[str, Any] | None:
 TRIES_AGAIN_BY_ITSELF = frozenset({auto_update.METERED, auto_update.BATTERY, auto_update.APT_BUSY,
                                    auto_update.OTA_BUSY, auto_update.IN_USE, auto_update.NO_NETWORK,
                                    auto_update.TIME_LIMIT})
+# Waiting for its turn in the rollout, or for packages that are not ready: also by itself, and never worth a notice.
+WAITS_ITS_TURN = frozenset({auto_update.ROLLOUT, auto_update.ROLLOUT_UNREACHABLE, auto_update.NOT_PUBLISHED,
+                            auto_update.NOT_DOWNLOADED})
 WAITING_NOTICE_DAYS = 3
 LOGIN_SILENT = "silent"
 LOGIN_NOTICE = "notice"
@@ -399,6 +417,8 @@ def login_choice(update_info: dict[str, Any], state: dict[str, Any] | None = Non
         return LOGIN_SILENT   # installing it now; its notification comes when it is done
     state = read_state() if state is None else state
     reason = waiting_reason(update_info, state)
+    if reason in WAITS_ITS_TURN:
+        return LOGIN_SILENT
     if reason and reason not in TRIES_AGAIN_BY_ITSELF:
         return LOGIN_WINDOW
     now = now or datetime.now().astimezone()

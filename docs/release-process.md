@@ -197,8 +197,8 @@ Ba điều cần biết trước:
 
    Kiểm mọi bản vá Cinnamon với Cinnamon mới nhất của Mint (CIN-01) không còn chạy trên PR (anh quyết 21/12). Nó chạy mỗi ngày vào khoảng 08:23 (GitHub có thể chạy lịch trễ) bằng `cinnamon-patches.yml` trên `main`. Trước mỗi lần tải lên (bước 5 và bước 9):
    - xem lần chạy mới nhất: `gh run list -R VN-Linux-Family/CaramOS --workflow cinnamon-patches.yml -L 1 --json createdAt,conclusion`;
-   - lần chạy đó phải là `success` và của hôm nay. Nếu không, bấm Run workflow (`gh workflow run cinnamon-patches.yml -R VN-Linux-Family/CaramOS`) rồi đợi kết quả;
-   - còn issue "Bản vá Cinnamon không còn áp được lên Cinnamon mới của Mint" đang mở thì sửa bản vá trước, chưa tải lên.
+   - lần chạy đó phải là `success`, của hôm nay, và bắt đầu sau khi commit sắp tải lên được merge (`createdAt` là giờ UTC): lần chạy sớm hơn chưa kiểm commit đó. Nếu không, bấm Run workflow (`gh workflow run cinnamon-patches.yml -R VN-Linux-Family/CaramOS`) rồi đợi kết quả;
+   - `success` chỉ có nghĩa là đã kiểm xong, lần chạy đó vẫn có thể vừa mở issue mới. Vì vậy luôn xem thêm issue: còn issue "Bản vá Cinnamon không còn áp được lên Cinnamon mới của Mint" đang mở thì sửa bản vá trước, chưa tải lên.
 
 ### Thử trên PPA thử
 
@@ -213,8 +213,8 @@ Ngày 21/12 anh quyết thêm, cho caramos-ota: gói này có trên mọi máy, 
    make -C packages/caramos-desktop upload-test N=<n>
    ```
 
-   - `upload-test` lấy HEAD bằng `git archive` và đổi số trong bản sao thành `x.y.z.n~test<n>-0caramos1`. Số thử không bao giờ được commit. Sau đó lệnh dựng gói nguồn, ký, và `dput ppa:vietnamlinuxfamily/caram-os`.
-   - Tên PPA ghi cứng trong lệnh, không lấy từ biến. Lệnh từ chối file `.changes` nào không có `~test` hoặc không phải gói nguồn `caramos-desktop`.
+   - `upload-test` lấy HEAD bằng `git archive` và đổi số trong bản sao thành `x.y.z.n~test<n>-0caramos1`. Số thử không bao giờ được commit. Sau đó lệnh dựng gói nguồn, ký, và `dput -c /etc/dput.cf ppa:vietnamlinuxfamily/caram-os`. Có `-c` thì `dput` chỉ đọc cấu hình của hệ thống, nên file `~/.dput.cf` của người chạy không đổi được nơi nhận.
+   - Tên PPA ghi cứng trong lệnh, không lấy từ biến. Lệnh từ chối file `.changes` nào không mang đúng số `~test<n>-0caramos1` của lần chạy này, hoặc không phải gói nguồn `caramos-desktop`.
    - Trước khi ký, `tools/released-on-ppa.py` hỏi API của Launchpad mọi bản `caramos-desktop` trên PPA chính. Có một bản không có `~test`, hoặc Launchpad không trả lời, thì lệnh từ chối: lúc đó phải có PPA thử.
    - Bản thử caramos-ota chỉ lên PPA thử (anh quyết 21/12): `make -C packages/caramos-ota upload-test N=<n>`. Lệnh đổi số trong bản sao thành `<bản 1.7>~test<n>-0caramos1` và chỉ tải lên `ppa:vietnamlinuxfamily/caram-os-test`, ghi cứng trong lệnh. PPA thử chưa có thì lệnh từ chối trước khi ký (anh đã tạo PPA thử ngày 21/12).
    - Chạy lệnh đó khi bản thử `caramos-desktop` cùng số đã Published (chờ như bước 6). Hôm nay người làm tự xem trạng thái này; từ GĐ4a, script tải lên tự kiểm trước khi tải caramos-ota (TC-REL-02).

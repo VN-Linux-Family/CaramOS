@@ -49,6 +49,7 @@ help:
 	@printf '%s\n' '  make source          Build source package for PPA upload'
 	@printf '%s\n' '  make upload          Upload latest source changes to Launchpad PPA (refuses ~ test versions)'
 	@printf '%s\n' '  make upload-test N=<n>  Sign HEAD as <1.7 version>~test<n>-0caramos1, upload it to the test PPA only'
+	@printf '%s\n' '                       (the last commit: uncommitted changes are left out)'
 	@printf '%s\n' '  make release-history Regenerate RELEASE_HISTORY from the Release notes in debian/changelog'
 	@printf '%s\n' '  make setup-gpg       Configure local GPG agent/pinentry for release signing'
 	@printf '%s\n' '  make release VERSION=x  Stamp version, test, build, sign, and upload'
@@ -232,12 +233,13 @@ upload:
 # decision 21/12). caramos-ota is on every machine and updates itself from the main PPA every day; a ~test version
 # sorts above every 1.5.x/1.6.x, so on the main PPA a test build would reach almost every machine within a day and
 # could not be taken back. Hence a PPA of its own, written out literally in the dput line: not $(PPA) or any variable
-# that the command line or the environment can change. <v> is the 1.7 version of packages/caramos-desktop/debian/
-# changelog at HEAD, which the archive takes too. The version changes only in the copy: test versions are never
-# stamped or committed (prepare-release.py refuses a ~). tools/build/stamp_test_build.py stamps it, the one stamping
-# implementation of every branch build (tools/build/README.md): it prepends a ~test entry, and refuses (exit 2) a
-# base that has a ~ or cannot be read. Before signing, the .changes must be a ~test build of the source caramos-ota,
-# and tools/test-ppa-exists.py must find the test PPA on Launchpad (the owner creates it first).
+# that the command line or the environment can change, and dput reads only the system's /etc/dput.cf, because a [ppa]
+# stanza in the person's own ~/.dput.cf would decide where "ppa:" uploads go. <v> is the 1.7 version of
+# packages/caramos-desktop/debian/changelog at HEAD, which the archive takes too. The version changes only in the
+# copy: test versions are never stamped or committed (prepare-release.py refuses a ~). tools/build/stamp_test_build.py
+# stamps it, the one stamping implementation of every branch build (tools/build/README.md): it prepends a ~test entry,
+# and refuses (exit 2) a base that has a ~ or cannot be read. Before signing, the .changes must be a ~test build of
+# the source caramos-ota, and tools/test-ppa-exists.py must find the test PPA on Launchpad (the owner creates it first).
 upload-test:
 	$(if $(TEST_N_VALID),,$(error Usage: make upload-test N=<n> with <n> a positive integer: version <v>~test<n>-0caramos1))
 	@tree=$$(mktemp -d) && trap 'rm -rf "$$tree"' EXIT && \
@@ -268,7 +270,7 @@ upload-test:
 	  echo "Signing $$changes with $(GPG_KEY)" && \
 	  debsign -k'$(GPG_KEY)' "$$changes" && \
 	  echo "Uploading $$changes to ppa:vietnamlinuxfamily/caram-os-test" && \
-	  dput ppa:vietnamlinuxfamily/caram-os-test "$$changes"
+	  dput -c /etc/dput.cf ppa:vietnamlinuxfamily/caram-os-test "$$changes"
 
 release:
 	@test -n '$(VERSION)' || { echo 'Usage: make release VERSION=1.0.17' >&2; exit 2; }

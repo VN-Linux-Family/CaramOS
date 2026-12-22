@@ -26,6 +26,14 @@ Run that way, a change is made again only when the migration that first made it 
 computer that never had the CaramOS taskbar keeps Cinnamon as it is. Each change checks the code it edits
 and leaves a file it does not recognise alone, so a Cinnamon that changed those lines keeps working as is.
 The changes show from the next login.
+
+Since 1.7 the package caramos-settings-cinnamon ships these seven changes as patch files, and hides Mint's originals
+with dpkg-divert (design 4.4). Two makers of the same changes must never meet, so none of the seven is made here:
+- when that package diverts any of the files above (TARGETS), also for a restore() without a list. This covers a
+  handover cut before its done marker. Its diversions of other files do not count;
+- on a machine that runs on packages (seed.runs_on_packages). There the package may be gone because the user removed
+  it, and Mint's files then stay as Mint made them.
+A 1.x machine that has not been handed over gets all its changes after each update, as always.
 """
 
 from __future__ import annotations
@@ -41,7 +49,12 @@ from types import ModuleType
 from caramos_ota.logging_utils import init_log, log_error
 
 from .context import MigrationContext
+from .identity import diverted_by
 from .ledger import MigrationLedgerError, applied_ids, load_ledger
+from .seed import LEDGER_PATH, runs_on_packages
+
+# The package that ships the seven changes as patch files and diverts Mint's originals (design 4.4).
+SETTINGS_CINNAMON = "caramos-settings-cinnamon"
 
 TASKBAR_MIGRATION = "20260803120000_apply_three_dock_taskbar"
 WALLPAPER_MIGRATION = "20260804223346_change_default_wallpaper"
@@ -50,8 +63,22 @@ PASSWORD_MIGRATION = "20261123120000_hidden_password_typing"
 TRAY_ORDER_MIGRATION = "20261124180000_tray_icons_keep_their_place"
 NEMO_SPACES_MIGRATION = "20261210120000_nemo_menu_spaces"
 TASKBAR_ROOM_MIGRATION = "20261215100000_taskbar_apps_keep_their_room"
-# Since 6.6.9 Cinnamon itself makes tray buttons as high as the panel, which is what the hover change did.
+# Cinnamon's own applet.js already makes tray buttons as high as the panel, in 6.6.4 and 6.6.9 alike (the same file),
+# which is all the hover change does. The CENTER lines that change looks for are not Cinnamon's: the ISO hook
+# 0170-cinnamon-task17-spices writes them, so only a tray as the ISO installed it has them.
 NATIVE_FULL_HEIGHT_TRAY = "            button.set_y_align(Clutter.ActorAlign.FILL);\n"
+# Every file the seven changes touch, as dpkg names it. Written out, not read from the migrations: loading those here
+# would let one damaged migration stop all seven changes before the OTA log is open. A test compares the two.
+TARGETS: tuple[str, ...] = (
+    "/usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/appGroup.js",
+    "/usr/share/cinnamon/applets/systray@cinnamon.org/applet.js",
+    "/usr/share/cinnamon/cinnamon-settings/modules/cs_backgrounds.py",
+    "/usr/share/cinnamon/applets/calendar@cinnamon.org/calendar.js",
+    "/usr/share/cinnamon/applets/calendar@cinnamon.org/applet.js",
+    "/usr/share/cinnamon/js/misc/inputMethod.js",
+    "/usr/share/nemo/actions/change-background.nemo_action",
+    "/usr/share/cinnamon/js/ui/panel.js",
+)
 
 
 def _migration(name: str) -> ModuleType:
@@ -103,9 +130,21 @@ def restore_wallpaper_collection_name(context: MigrationContext) -> None:
         _write_atomic(module, patched, module.stat().st_mode & 0o777)
 
 
-def restore(context: MigrationContext, applied: Collection[str] | None = None) -> None:
-    """Make the changes again; with applied, only those of the migrations in it."""
+def restore(
+    context: MigrationContext,
+    applied: Collection[str] | None = None,
+    root: Path = Path("/"),
+) -> None:
+    """Make the changes again; with applied, only those of the migrations in it.
 
+    Makes none of them when caramos-settings-cinnamon diverts any of TARGETS. `root` is only where dpkg's diversions
+    are read: the changes themselves are always made to the files of TARGETS on this machine.
+    """
+
+    diverted = next((path for path in TARGETS if diverted_by(root, path) == SETTINGS_CINNAMON), None)
+    if diverted is not None:
+        context.log(f"{SETTINGS_CINNAMON} makes the CaramOS changes to Cinnamon ({diverted} is diverted)")
+        return
     if applied is None or TASKBAR_MIGRATION in applied:
         restore_taskbar(context)
     if applied is None or WALLPAPER_MIGRATION in applied:
@@ -122,21 +161,29 @@ def restore(context: MigrationContext, applied: Collection[str] | None = None) -
         _migration(TASKBAR_ROOM_MIGRATION).restore(context)
 
 
-def main() -> int:
+def main(root: Path = Path("/")) -> int:
+    """Make the changes of the migrations in the ledger again, unless the packages look after Cinnamon here.
+
+    The ledger, the handover's marker and the diversions are read under `root`; see restore() for the changes.
+    """
+
     if os.geteuid() != 0:
         print("caramos_ota_update.cinnamon_patches must run as root", file=sys.stderr)
         return 2
     init_log()
     try:
-        ledger = load_ledger()
+        ledger = load_ledger(root / LEDGER_PATH)
     except MigrationLedgerError as exc:
         log_error(f"Cinnamon changes not restored: {exc}")
         return 1
     if ledger is None:
         print("no CaramOS migration ledger: Cinnamon stays as it is")
         return 0
+    if runs_on_packages(ledger, root):
+        print("this machine runs on the CaramOS packages: they look after Cinnamon")
+        return 0
     try:
-        restore(MigrationContext(), applied_ids(ledger))
+        restore(MigrationContext(), applied_ids(ledger), root)
     except Exception as exc:  # the package manager must finish the Cinnamon update regardless
         log_error(f"Cinnamon changes not restored: {exc}")
         return 1

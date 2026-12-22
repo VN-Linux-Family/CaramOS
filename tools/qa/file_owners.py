@@ -8,7 +8,8 @@ it is a conffile (info/*.conffiles) and which package diverts it (the diversions
 `dpkg-divert --local`). A path below a symlinked directory is looked up where the link leads, as the kernel would.
 No root is needed.
 
-PATHS_FILE holds one absolute path per line; `#` starts a comment, blank lines are skipped. Without --work the
+PATHS_FILE holds one absolute path per line; `#` at the start of a line or after a blank starts a comment, blank
+lines are skipped. Without --work the
 copied image goes into a temporary directory that is removed at the end; with --work it stays there, and the next
 run on the same ISO (same path, size and time) reuses it. Another ISO, or a copy that was cut short, is extracted
 again.
@@ -31,6 +32,7 @@ import tempfile
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 SQUASHFS_IN_ISO = "/casper/filesystem.squashfs"
 LISTING_ROOT = "squashfs-root"
@@ -43,8 +45,12 @@ KIND_BY_MODE = {"-": "f", "d": "d", "l": "l"}
 MERGED_USR = ("/bin", "/sbin", "/lib", "/lib32", "/lib64", "/libx32")
 # Symlinked directories followed before giving up on a path (as the kernel's limit for one lookup).
 MAX_LINK_HOPS = 40
+# How much of a failed tool's stderr is shown: osirrox prints about ten lines, the reason last.
+STDERR_LINES = 12
 # Written into --work after a complete extraction: which ISO the copy comes from.
 STAMP = "source.json"
+# In PATHS_FILE: a "#" inside a path is part of the path.
+COMMENT = re.compile(r"(?:^|\s)#")
 TSV_HEADER = ("path", "kind", "owners", "conffile", "diverted_by")
 
 
@@ -58,6 +64,24 @@ class Row:
 
 
 # --- reading the image ------------------------------------------------------------------------------------------
+
+
+class ExtractionError(RuntimeError):
+    """osirrox or unsquashfs failed; the message ends with its stderr."""
+
+
+def _tool(cmd: list[str], run: Callable[..., Any] = subprocess.run) -> str:
+    """Run osirrox or unsquashfs and return its stdout; when it fails, say why with the end of its stderr. What
+    unsquashfs warns about while it succeeds goes to this script's stderr; osirrox prints progress there."""
+    try:
+        result = run(cmd, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="replace")
+    except subprocess.CalledProcessError as error:
+        lines = [line.rstrip() for line in (error.stderr or "").splitlines() if line.strip()][-STDERR_LINES:]
+        reason = "\n".join(["", *(f"  {line}" for line in lines)]) if lines else " (nothing on stderr)"
+        raise ExtractionError(f"{cmd[0]} exited {error.returncode}:{reason}") from error
+    if cmd[0] == "unsquashfs" and result.stderr:
+        sys.stderr.write(result.stderr)
+    return result.stdout
 
 
 def parse_listing(text: str) -> tuple[dict[str, str], dict[str, str]]:
@@ -82,10 +106,7 @@ def parse_listing(text: str) -> tuple[dict[str, str], dict[str, str]]:
 
 def list_tree(squashfs: Path) -> tuple[dict[str, str], dict[str, str]]:
     """Path -> kind for every entry of a squashfs image, and link -> target for its symlinks."""
-    result = subprocess.run(
-        ["unsquashfs", "-lls", "-d", LISTING_ROOT, str(squashfs)], capture_output=True, text=True, check=True
-    )
-    return parse_listing(result.stdout)
+    return parse_listing(_tool(["unsquashfs", "-lls", "-d", LISTING_ROOT, str(squashfs)]))
 
 
 def tree_listing(squashfs: Path) -> dict[str, str]:
@@ -123,12 +144,15 @@ def dpkg_conffiles(admindir: Path) -> set[str]:
 
 
 def dpkg_diversions(admindir: Path) -> dict[str, tuple[str, str]]:
-    """Diverted path -> (divert-to, package), from the three-line records of the diversions file."""
+    """Diverted path -> (divert-to, package), from the three-line records of the diversions file. ValueError for a
+    file that ends in the middle of a record, as dpkg refuses it."""
     path = admindir / "diversions"
     if not path.exists():
         return {}
     lines = path.read_text(errors="replace").splitlines()
-    return {lines[i]: (lines[i + 1], lines[i + 2]) for i in range(0, len(lines) - 2, 3)}
+    if len(lines) % 3:
+        raise ValueError(f"{path}: {len(lines)} lines, not three per diversion: the file is cut short")
+    return {lines[i]: (lines[i + 1], lines[i + 2]) for i in range(0, len(lines), 3)}
 
 
 def _diverter(package: str) -> str:
@@ -207,7 +231,7 @@ def read_paths(path: Path) -> list[str]:
     """Absolute paths of PATHS_FILE in order, without comments, blank lines or repeats."""
     paths: dict[str, None] = {}
     for number, line in enumerate(path.read_text().splitlines(), 1):
-        entry = line.split("#", 1)[0].strip()
+        entry = COMMENT.split(line, maxsplit=1)[0].strip()
         if not entry:
             continue
         if not entry.startswith("/"):
@@ -226,20 +250,20 @@ def _image_stamp(iso: Path) -> dict[str, object]:
 
 
 def _remove(path: Path) -> None:
-    """Delete a file or a tree, read-only entries included (osirrox and unsquashfs keep the image's modes)."""
-    def make_writable(function: Callable[..., object], name: str, _: BaseException) -> None:
-        os.chmod(name, stat.S_IRWXU)
-        function(name)
-
+    """Delete a file or a tree, whatever the modes of its folders (osirrox and unsquashfs keep the image's)."""
     if path.is_symlink() or path.is_file():
         path.unlink()
     elif path.is_dir():
-        for directory, _, _ in os.walk(path):
-            os.chmod(directory, stat.S_IRWXU)
-        shutil.rmtree(path, onexc=make_writable)
+        os.chmod(path, stat.S_IRWXU)
+        for directory, names, _ in os.walk(path):
+            for name in names:  # before os.walk opens them
+                folder = os.path.join(directory, name)
+                if not os.path.islink(folder):
+                    os.chmod(folder, stat.S_IRWXU)
+        shutil.rmtree(path)
 
 
-def _extract_image(iso: Path, work: Path, run: Callable[..., object] = subprocess.run) -> tuple[Path, Path]:
+def _extract_image(iso: Path, work: Path, run: Callable[..., Any] = subprocess.run) -> tuple[Path, Path]:
     """Copy the squashfs out of the ISO and unpack its dpkg database, unless the work directory already holds them
     for this very ISO (same path, size and time, recorded in STAMP after both steps succeeded)."""
     squashfs, root, stamp_file = work / "filesystem.squashfs", work / "root", work / STAMP
@@ -256,11 +280,9 @@ def _extract_image(iso: Path, work: Path, run: Callable[..., object] = subproces
     work.mkdir(parents=True, exist_ok=True)
     for leftover in (stamp_file, squashfs, root, partial, partial_root):
         _remove(leftover)
-    run(["osirrox", "-indev", str(iso), "-extract", SQUASHFS_IN_ISO, str(partial)],
-        check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    _tool(["osirrox", "-indev", str(iso), "-extract", SQUASHFS_IN_ISO, str(partial)], run)
     partial.rename(squashfs)
-    run(["unsquashfs", "-q", "-no-xattrs", "-d", str(partial_root), str(squashfs), "var/lib/dpkg"],
-        check=True, stdout=subprocess.DEVNULL)
+    _tool(["unsquashfs", "-q", "-no-xattrs", "-d", str(partial_root), str(squashfs), "var/lib/dpkg"], run)
     partial_root.rename(root)
     stamp_file.write_text(json.dumps(stamp) + "\n")
     return squashfs, admindir
@@ -293,7 +315,7 @@ def main(argv: list[str] | None = None) -> int:
         else:
             with tempfile.TemporaryDirectory(prefix="file-owners-") as work:
                 output = _run(args.iso, args.paths_file, Path(work))
-    except (OSError, ValueError, subprocess.CalledProcessError) as error:
+    except (OSError, ValueError, ExtractionError) as error:
         print(f"file-owners: {error}", file=sys.stderr)
         return 1
     sys.stdout.write(output)

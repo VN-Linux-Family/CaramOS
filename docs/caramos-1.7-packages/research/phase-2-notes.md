@@ -50,14 +50,18 @@ does not see:
 - **Relative and dirfd writes.** `written_paths` keeps only absolute paths. A script that `cd`s and writes `x`, or a
   call on a directory descriptor (`openat(3, "x", ...)`), is not seen. `strace -y` prints the path behind each
   descriptor and would close this.
+  **Done 21/12 (2a, 118deab4, PR #285):** strace runs with `-y`, and `written_paths` follows each process's working
+  directory.
 - **`rmdir`, `truncate` and `fchownat` are not traced**, so a script that removes a host folder, empties a host file
   or changes its owner passes. Add them to `TRACED`.
+  **Done 21/12 (2a, 118deab4, PR #285):** all three, and the calls like them, are in `TRACED`.
 - **pid reuse.** `hook_processes` follows pids through `clone`/`fork`; a pid the kernel reuses during one dpkg call
   could carry the "host hook" mark to an unrelated process. Unlikely in a short call, but possible.
 - **A host `path-exclude` still applies.** dpkg reads the host's `/etc/dpkg/dpkg.cfg.d/` whatever `--root` says. On
   a minimized image (Ubuntu's `excludes` file drops `/usr/share/doc`, man pages, locales) the fake root would miss
   those files. If phase 2 runs the harness on such an image and checks unpacked files, add `--path-include=*` to
   `FakeRoot.argv`: options on the command line come after the configuration files.
+  **Done 21/12 (2a, 118deab4, PR #285):** `--path-include=*` is in `FakeRoot.argv`.
 - **Host hooks still run** during fake-root dpkg calls (needrestart's status-logger on GitHub's runners). Their
   writes are only set apart from the packages' writes, not prevented.
 
@@ -70,18 +74,30 @@ Source: Task 8 report and review. False negatives to fix before phase 2 writes t
   that command;
 - `/lib64`, `/run` and `/tmp` are not among the checked prefixes.
 
+**Done 21/12 (2a, 118deab4, PR #285):** all three, with tests in `test_dpkg_root_lint.py`.
+
 ## 4. qa-golden (tools/qa/qa_golden.py)
 
 Source: Task 1, Task 1b and Task 2 reports.
 
 - **Item types of xfconf arrays are lost.** An array is recorded as a JSON list of its items as text, so `["1"]`
   as an int and as a string read the same. A type change in a panel array would not show.
+  **Done 22/12 (2b tool fixes):** every xfconf value is recorded with its type (`[int 1, string "3"]`, `uint 32`), read
+  from xfconfd through `busctl`.
 - **A command's own GLib warnings keep their pid and time.** The `!error` lines drop the pid and time only from the
   private D-Bus session's lines (`dbus-daemon`, `xfconfd`). A failing command that prints `(process:1234): GLib-...`
   itself gives a different line in every capture.
+  **Done 22/12 (2b tool fixes):** the pid and time that GLib puts in front of a line are removed for every program; the
+  message stays as it is.
 - **Captures made before Task 1b cannot be compared with newer ones**: they hold `<<UNSUPPORTED>>` for every xfconf
   array and only the last stderr line in `!error` lines (the golden trial of [phase-0-checks.md](phase-0-checks.md)).
   Capture both sides of a phase 2 comparison with the same `qa_golden.py`.
+  **Done 22/12 (2b tool fixes):** a capture holds its format in `meta.json` (now 2; without a number, 1), and `diff`
+  compares only captures of its own format.
+- **Found by the review of the 2b tool fixes (22/12), and closed there:** the same `!error` on both sides read as "no
+  difference" (now a `not-captured` difference with a rule of its own); folders' modes and owners, and empty folders,
+  were not captured; 341 of the 489 takeover paths lay outside the captured trees (the trees cover them all now, and a
+  test keeps it so); an unreadable user stamp read as `absent`; the GRUB menu held each machine's own UUIDs.
 
 ## 5. File owners (Task 3, file-owners.md)
 
@@ -123,11 +139,16 @@ Source: Task 9 report and review.
   Phase 2 task: compare the key's fingerprint with the one Mint publishes before
   committing it. A bad signature must never read as "every change applies"; whether it fails the run or opens the
   issue is phase 2's choice. TC-CIN-01 says so.
+  **Done 21/12 (2a, PR #296):** the signed `Release` is checked with the committed key; a bad signature exits 2, which
+  fails the run and opens no issue.
 - **tray-hover can drift from `restore()`** when a tray has both Cinnamon's native full-height line and the anchors
   the hover patch looks for. The check then applies the hover patch (it falls back to the native line only when the
   patch does not apply), while `restore_taskbar()` skips the patch as soon as the native line is there and the
   CaramOS marker is not. Both agree on 6.6.9; a future Cinnamon with both could make the check test a change that
   machines no longer make.
+  **Settled 22/12/2026** (design 4.4, `plan-phase-2d.md`, Tasks 1 and 2): there is no hover patch. The anchors are not
+  Cinnamon's text, hook 0170 wrote them, and on Mint's file the change is empty. The check drops it with the switch to
+  the patch files.
 
 Since the final fixes, a test checks that `CHANGES` names the migrations `restore()` runs, in its order, and each
 download is tried twice. In phase 2 the patches move into `caramos-settings-cinnamon` as patch files (design 4.4) and
@@ -145,6 +166,8 @@ Source: Task 11 report and review.
 - **Automating `RELEASE_HISTORY` is phase 2's** (owner decision 2026-12-21; design section 6, phase 2 item 5): the
   entry is generated from the changelog, so 1.7.x step 4 goes and the 1.7.x list drops to 14 steps against 1.6.x's 15
   (M1 item 2, REL-01 of [phase-1.md](../qa-runs/phase-1.md)).
+  **Done 21/12 (2a, PR #301):** `RELEASE_HISTORY` is generated from the release notes in the changelog; the step is
+  gone.
 - No caramos-ota test-PPA upload: done 21/12 (this PR), `make -C packages/caramos-ota upload-test N=<n>` uploads
   only to `ppa:vietnamlinuxfamily/caram-os-test`. The owner still has to create that PPA; until then the command
   refuses before signing.
@@ -196,63 +219,100 @@ with the task or review it comes from.
 **qa-golden (tools/qa/qa_golden.py)**
 - A corrupt or truncated PNG stops `diff` with a traceback: only `ImportError` (no PIL) is caught around
   `image_diff_ratio` (Task 1).
+  **Done 22/12 (2b tool fixes):** a picture PIL cannot decode is a `shots` difference that says which side is broken
+  and why.
 - A capture that crashes leaves `out/<name>` behind, and the next `capture` with that name refuses ("already holds a
   capture") until the folder is removed by hand (Task 1).
+  **Done 22/12 (2b tool fixes):** a capture is written to `out/.<name>.partial` and renamed when whole; a failed one
+  removes it, a killed one leaves it for the next to remove.
 - `os.walk` runs without `onerror`, so a folder it cannot read is left out of the capture without a trace (Task 1).
+  **Done 22/12 (2b tool fixes):** it has a line `!error <reason>`; the folders of the wildcard paths too, which
+  `Path.glob` skipped silently.
 - A failed `xfconf-query -c <channel> -lv` is recorded under the key `/<channel>!error …` with an empty value, not as
   an `!error` value (Task 1).
+  **Done 22/12 (2b tool fixes):** the value `!error ...` under the key `/<channel>`.
 - A scalar property whose value is literally `<<UNSUPPORTED>>` is read as an array and recorded as `!error` (Task 1b).
+  **Done 22/12 (2b tool fixes):** recorded as the string it is; the type tells an array from a string.
 - `!error` text: when only benign bus lines are left, the fallback keeps the requester's pid; the GLib time pattern is
   not anchored (Task 1b).
+  **Done 22/12 (2b tool fixes):** both.
 - Not covered by tests: the `runuser … dbus-run-session` argv for a named user, the `systemctl` output normalisation,
   the `shadow-`/`gshadow-` backups, and that the order of the input does not matter (Task 1).
+  **Done 22/12 (2b tool fixes):** a test for each.
 
 **File owners (tools/qa/file_owners.py, file-owners.md, takeover-paths.txt)**
 - osirrox and unsquashfs stderr is discarded, so a failed extraction does not say why (Task 3).
+  **Done 22/12 (2b tool fixes):** the error shows the last lines of the tool's stderr.
 - A `#` inside a path of the paths file starts a comment (Task 3).
+  **Done 22/12 (2b tool fixes):** only at the start of a line or after a blank.
 - Not covered by tests: `_remove` on read-only entries, a remove-on-upgrade diversion, a truncated diversion record
   (Task 3).
+  **Done 22/12 (2b tool fixes):** a test for each (the flag `remove-on-upgrade` is a conffile's, not a diversion's).
+  They showed two bugs, fixed: `_remove` crashed on a folder with no permissions, and a truncated diversions file lost
+  its last record silently; it is refused now, as dpkg does.
 - [takeover-paths.txt](takeover-paths.txt): some rows marked `# overlay (Xfce)` name only the overlay, not the
   migrations that also write those files (Task 3).
+  **Done 22/12 (2b tool fixes):** every row was compared with the migrations' code. 40 rows lacked a migration that
+  writes the file (9 Xfce rows, 22 of the installer's slideshow, 9 others such as the gschema override and
+  `caramos-theme-apply`). One path was missing, `org.gnome.Evolution-alarm-notify.desktop` in
+  `/etc/xdg/caramos-xfce/autostart` (migration 20261119100200): the only unowned file of the two 1.5.4 ISOs that lies
+  below a folder whose files are listed one by one.
 - [file-owners.md](file-owners.md), row "Absent from the image": its explanation (the other edition, later
   migrations, paths design 4.1 adds) does not cover rows such as `/etc/xdg/autostart-disabled/` and
   `/etc/xdg/autostart/ibus*.desktop` (Task 3).
+  **Done 22/12 (2b tool fixes):** the explanation covers every row of that class.
 
 **Fake-root harness (packages/caramos-desktop/tests/harness.py)**
 - When fakeroot is missing, the traced tests are skipped instead of failing; `FakeRootInstallTests` still fails, so
   CI still goes red (final review re-check).
+  **Done 21/12 (2a, 118deab4, PR #285):** they fail in CI (`FakerootAvailabilityTests`).
 - When dpkg fails before any write, the "trace is not working" assertion hides dpkg's own stderr (final review
   re-check).
+  **Done 21/12 (2a, 118deab4, PR #285):** the message ends with dpkg's stdout and stderr.
 
 **Launchpad-like build and CI (.github/, AGENTS.md)**
 - The `desktop-launchpad` step of `pr-checks.yml` is one `&&` chain, so its log does not show which command failed
   (Task 6).
+  **Done 21/12 (2a, 35b5d5ff, PR #287):** one command per line.
 - A build cut short can leave root-owned files from the container behind (Task 6).
+  **Done 22/12 (2b tool fixes):** the caller makes the output folders, so the script's own cleanup can empty them
+  (reproduced and checked with docker).
 - AGENTS.md's CI section does not name this branch's jobs (`desktop-launchpad`, `desktop-scripts`, `qa-tools`) or
   that `pr-checks.yml` also runs for pull requests into `caramos-1.7-packages` (Task 6).
+  **Open (22/12):** AGENTS.md holds the instructions agents work by, so its text is changed only with the owner's word;
+  the 2b tool-fix report proposes the lines.
 
 **Release tools (prepare-release, make upload-test, released-on-ppa.py)**
 - `prepare-release`: an unexpected changelog header names the package, not the file; no test for a wrong
   `caramos-desktop` header or a missing `caramos-desktop` changelog; no byte-for-byte test of the caramos-ota entry
   (Task 7).
+  **Done 22/12 (2b tool fixes):** the message names the file, and the three tests exist.
 - `make upload-test`: the help does not say that uncommitted changes are left out (it builds `git archive HEAD`); the
   guard checks `~test`, not `~test<N>`; no `GPG_TTY`, so signing relies on `gpg-unlock` first; a `[ppa]` stanza in
   `~/.dput.cf` could redirect the upload, as for caramos-ota (Task 10).
+  **Done 22/12 (2b tool fixes):** the help says so (both packages); the guard wants exactly `~test<N>-0caramos1`;
+  GPG_TTY is set; `dput -c /etc/dput.cf` in both `upload-test` targets, so the person's own file is not read.
 - `released-on-ppa.py` does not catch `http.client.HTTPException` (`IncompleteRead`): it still fails closed, with a
   traceback and exit 1 (Task 10b review).
+  **Done 22/12 (2b tool fixes):** exit 2, like any other failed query.
 
 **Cinnamon patch check (tools/qa/cinnamon_patch_check.py, cinnamon-patches.yml on main)**
 - `EOFError`, `zlib.error` and `http.client.HTTPException` (`IncompleteRead`) from a broken download exit 1, like a
   change that does not apply, instead of 2; the daily run then opens the "does not apply" issue with a traceback
   instead of failing. `_fetch` retries only `OSError` (Task 9, final review re-check, CIN daily review).
+  **Done 21/12 (2a, 64dbae15, PR #296):** `BROKEN_DOWNLOAD` in `mint_archive.py` is retried once, then exits 2.
 - A symlinked parent folder inside an extracted .deb is not refused; only the file itself is checked (Task 9).
+  **Done 22/12 (2b tool fixes):** any symlink on the way is refused.
 - Tests: `test_latest_across_components` cannot catch a string compare instead of a dpkg version compare; no test
   that a change that applies prints no line (Task 9).
-- [release-process.md](../../release-process.md), 1.7.x step 5: a `success` run can still have opened a new issue
+  **Done 22/12 (2b tool fixes):** 6.6.10 against 6.6.4, and whole runs of `main()` on packages built in the test.
+- [release-process.md](../../release-process.md), 1.7.x step 4: a `success` run can still have opened a new issue
   (the next line, "issue đang mở", covers it), and "của hôm nay" does not say the run must come after the commit
   being uploaded (CIN daily review).
+  **Done 22/12 (2b tool fixes):** the step says both.
 - `cinnamon-patches.yml`: small shell and checkout nits (a `| head` that can end its writer with SIGPIPE,
   `persist-credentials` left at its default) (CIN daily review).
+  **Open (22/12):** the daily run uses `main`'s copy, so the change is a PR into `main`, not into this branch.
 
 ## 12. Review round 5 (21/12): what phase 2 has to do
 
@@ -291,6 +351,8 @@ the PPA's. Phase 2 adds the missing alerts, like `fcitx5-ubuntu.yml`. The criter
 5): Ubuntu's archive and the PPA are both at priority 500, so for an Ubuntu package the alert is "a newer version";
 Mint's `official-package-repositories.pref` pins `o=linuxmint,c=upstream` at 700, so for that component the alert is
 "Mint's repository has the package at all", whatever its version (distro-research.md 1.1.1, 2.5).
+**Done 21/12 (2a, PR #302; the schedule on `main`, PR #303):** `tools/qa/rebuild_alerts.py`; which packages have a
+row is in [rebuild-alerts.md](rebuild-alerts.md).
 
 **caramos-ota test builds (B1, owner decision).** Done before phase 2 (PRs #275, #277; section 8). The owner
 created `ppa:vietnamlinuxfamily/caram-os-test` on 21/12, and TC-PKG-13 names the two CI tests that guard it.
@@ -302,6 +364,7 @@ built. Phase 2 task, before the floor `caramos-ota (>= 1.7.0~)` goes in: `script
 (`desktop-scripts`, piuparts of TC-MS-17, the ISO build) stamp the number. A build with no
 upload (a pull request's CI run, a local ISO) uses N=0, `~test0` (settled, review round 5, controller): `upload-test`
 refuses N=0, so such a number can never be uploaded, and it sorts below every uploaded test build.
+**Done 21/12 (2a, PR #287):** `tools/build/stamp_test_build.py`, used by every build from the branch.
 
 **caramos-branding and the identity writer (B4, review round 5).** Design 4.1.1: the writer has two modes (no
 diversions: write through the symlink as today, never replace it; diversions: `/etc/caramos/identity/*` by temporary
@@ -322,15 +385,18 @@ The command knows the handover release by the constant `HANDOVER_RELEASE` in the
 handover step always checks that release's row, also inside a later hotfix that has no row (design 4.1.3, 4.5;
 TC-HO-30; review round 5).
 
-**Open point for the 4a plan: "superseded by package" in caramos-ota 1.7.0** (phase 2 plan review, round 1). Design 4.5
+**"Superseded by package" in caramos-ota 1.7.0** (phase 2 plan review, round 1). Design 4.5
 says migrations written until the handover is at 100% are marked "superseded by package" and never run on
 package-built machines, "from 1.7.0 on"; section 6 lists the marking under phase 4b. 1.7.0 ships package-built
 machines (new ISO, conversions), so a caramos-ota hotfix between 1.7.0 and 1.7.0.n that carries a 1.x migration would
-run it there unless the runner of caramos-ota 1.7.0 already honours the marking. Settle it in the 4a plan (likely:
-the runner skips a migration marked "superseded by package" on a seeded system, from 1.7.0). Until then, seeded test
-systems of phase 2 run migrations merged from `main` after their seed; 2e's OTA-05 run reads its diff with that in
-mind.
+run it there unless the runner of caramos-ota 1.7.0 already honours the marking.
+**Settled 22/12/2026** (4a plan, Task 10): it does. On a machine that runs on packages (`seed.runs_on_packages`), the
+runner records a migration whose manifest names a package in `superseded_by_package` and does not run it
+(`packages/caramos-ota/MIGRATIONS.md`). Migrations merged from `main` before 1.7.0 do not have the field, so a test
+system of phase 2 still runs those that came after its seed; 2e's OTA-05 run reads its diff with that in mind.
 The runner is not the only reader of the seeded records (final review of 2a, I1): caramos-ota's Cinnamon trigger,
-`cinnamon_patches.restore`, counts every `superseded-by-package` record as applied and re-applies the seven Cinnamon
-changes. That is right until 2d; once `caramos-settings-cinnamon` ships them as patch files, the trigger must skip
-those records (requirement in the 2d outline of `plan-phase-2.md`), and the 4a plan settles both readers together.
+`cinnamon_patches`, counted every `superseded-by-package` record as applied and made its seven changes to Mint's files
+again. **Settled 22/12/2026** (design 4.4; 4a plan, Task 11, PR #311): it does not look at the `source` of a record. It
+makes none of the seven when `caramos-settings-cinnamon` diverts any of their files (`cinnamon_patches.TARGETS`), or when
+the machine runs on packages (`seed.runs_on_packages`: a seeded ledger, or the handover's done marker). The first
+diversion stops all seven, so 2d ships them in one pull request (`plan-phase-2d.md`, Task 3).

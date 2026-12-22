@@ -119,8 +119,9 @@ def update_app_center(*, install_missing: bool = False, reinstall: bool = False,
                                        f"App Center {installed}")
         held = reinstall and package_status(PACKAGE)[0].startswith("h")
         if held and release["version"] != installed:
-            log_info(f"The App Center is on hold at {installed} and the latest release is {release['version']}: "
-                     "not installed again")
+            log_warn(f"The App Center is half-installed and on hold at {installed}, the latest release is "
+                     f"{release['version']}: not installed again. apt refuses every install until then; after "
+                     f"`sudo apt-mark unhold {PACKAGE}` the next check repairs it")
             return "held"
         if installed and not reinstall and not _newer(release["version"], installed):
             log_info(f"App Center {installed} is up to date (latest release {release['version']})")

@@ -17,7 +17,8 @@ versions counts. It may
 - reinstall the App Center from its signed release (app_center.py), with dpkg alone, which works while apt refuses.
 It never removes a package, never changes caramos-ota or the App Center through apt, never goes above the list, never
 changes anything outside the PPA while a package of someone else is broken too (that repair is not CaramOS's to
-decide), never undoes a removal, and does nothing while another program installs. No rollout gate is asked up to the
+decide), never undoes a removal (but for an App Center that dpkg itself wants installed again before it can go: apt
+refuses everything until then), and does nothing while another program installs. No rollout gate is asked up to the
 listed version: the computer had begun with that release, and the old version is no longer on the PPA.
 
 What it may not do is left as it is, with one line in the log. When the next release can repair it (everything the
@@ -134,7 +135,9 @@ def _repair(downloaded_only: bool) -> tuple[bool, dict[str, str]]:
     finish_interrupted_dpkg()
     seen = states()
     app_center_broken = app_center.PACKAGE in seen and needs_reinstall(seen[app_center.PACKAGE][0])
-    if app_center_broken and _to_be_removed(seen[app_center.PACKAGE][0]):
+    if app_center_broken and _to_be_removed(seen[app_center.PACKAGE][0]) and seen[app_center.PACKAGE][0][2:3] != "R":
+        # apt finishes this removal itself. With R it cannot: dpkg refuses the removal until the package is installed
+        # again, apt finds no archive for it and refuses everything else, so then it does go in again.
         _not_repaired([app_center.PACKAGE], "it is to be removed")
         app_center_broken = False
     if app_center_broken and not downloaded_only:

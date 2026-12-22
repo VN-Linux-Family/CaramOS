@@ -611,14 +611,15 @@ class WholeCheckTests(Computer):
                                            side_effect=lambda downloaded_only: steps.append(("repair", downloaded_only))
                                            or (found, {})), \
                             mock.patch.object(cli, "update_installed_own_apps",
-                                              side_effect=lambda: steps.append("packages")):
+                                              side_effect=lambda: steps.append("packages")), \
+                            mock.patch.object(cli, "update_look_sets", side_effect=lambda: steps.append("look sets")):
                         self.main(argv, own_apps=False,
                                   record=lambda name: (lambda *_a, **_k: steps.append(name)))
                     expected = [("repair", True), "verify repo", "apt update"]
                     expected += [("repair", False)] if found else []
                     expected += ["self-update"]
                     expected += [("repair", False)] if found else []
-                    expected += ["packages"]
+                    expected += ["packages", "look sets"]
                     self.assertEqual(expected, steps)
         with mock.patch.object(cli, "repair_unfinished", side_effect=AssertionError("repaired")):
             self.main(["--dry-run"])

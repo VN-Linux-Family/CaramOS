@@ -506,10 +506,16 @@ class ReinstallTests(Machine):
                 with self.subTest(name=name, abbreviation=abbreviation):
                     self.dpkg[name] = (abbreviation, "0.5.0")
                     self.repair()
-                    self.assertEqual([], [step for step in self.changes() if step[0] in ("install", "App Center")])
-                    self.assertEqual((abbreviation, "0.5.0"), self.dpkg[name])
-                    self.assertEqual([f"CaramOS packages are broken ({name}); not repaired now: it is to be removed"],
-                                     self.warnings())
+                    changes = [step for step in self.changes() if step[0] in ("install", "App Center")]
+                    if name == "caramos-app-center" and abbreviation.endswith("R"):
+                        # dpkg removes it only after a reinstall, and apt refuses everything until then.
+                        self.assertEqual([("App Center", {"reinstall": True})], changes)
+                        self.assertEqual("ii", self.dpkg[name][0])
+                    else:
+                        self.assertEqual([], changes)
+                        self.assertEqual((abbreviation, "0.5.0"), self.dpkg[name])
+                        self.assertEqual([f"CaramOS packages are broken ({name}); not repaired now: it is to be "
+                                          "removed"], self.warnings())
                     del self.dpkg[name]
 
     def test_a_hold_that_only_dpkg_tells(self) -> None:
@@ -578,7 +584,7 @@ class AppCenterTests(unittest.TestCase):
                                   side_effect=lambda deb, name, version: calls.append((deb.name, name, version))
                                   or dpkg_works), \
                 mock.patch.object(app_center, "package_status", return_value=(state, installed)), \
-                mock.patch.object(app_center, "log_info", side_effect=lambda text: self.lines.append(text)), \
+                mock.patch.object(app_center, "log_warn", side_effect=lambda text: self.lines.append(text)), \
                 mock.patch.object(app_center, "run_command", side_effect=lambda args, **_options: calls.append(args)
                                   or subprocess.CompletedProcess(args, 0, "", "")):
             return app_center.update_app_center(reinstall=True, fetch=fetch), calls
@@ -598,8 +604,9 @@ class AppCenterTests(unittest.TestCase):
         self.assertEqual([file, hold], self.calls)
         self.lines.clear()
         self.assertEqual(("held", []), self.run_update("1.4.3", "1.5.0", state="hHR"))
-        self.assertEqual(["The App Center is on hold at 1.4.3 and the latest release is 1.5.0: not installed again"],
-                         self.lines)
+        self.assertEqual(["The App Center is half-installed and on hold at 1.4.3, the latest release is 1.5.0: not "
+                          "installed again. apt refuses every install until then; after `sudo apt-mark unhold "
+                          "caramos-app-center` the next check repairs it"], self.lines)
 
     def test_the_recorded_version_goes_in_again(self) -> None:
         self.assertEqual(("updated", [("caramos-app-center_1.4.3_all.deb", "caramos-app-center", "1.4.3")]),

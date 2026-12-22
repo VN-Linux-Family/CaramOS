@@ -335,18 +335,23 @@ class WhateverTheRestTests(Case):
     def test_a_half_installed_app_center(self) -> None:
         """No repository offers the App Center: apt refuses everything while it is `R`. Its signed release (faked:
         the file and its checked fields) goes in with dpkg; with the repair raising, caramos-ota goes in anyway. On
-        hold, it stays on hold."""
+        hold, it stays on hold. After a `dpkg --purge` that dpkg refused ("reinstall it before attempting a removal")
+        it goes in too."""
 
         made = self.world.packages
-        for repair_raises, held in ((True, False), (False, False), (False, True)):
-            with self.subTest(repair_raises=repair_raises, held=held):
+        for repair_raises, held, purged in ((True, False, False), (False, False, False), (False, True, False),
+                                            (False, False, True)):
+            with self.subTest(repair_raises=repair_raises, held=held, purged=purged):
                 root = self.computer()
                 root.command("dpkg", "--install", str(made.app_center()))
                 root.command("dpkg", "--install", str(made.empty(APP_CENTER, "1.4.3", kill=True)), check=False,
                              QA_FAIL_AT="kill")
                 if held:
                     root.command("apt-mark", "hold", APP_CENTER)
-                self.assertEqual(("hHR" if held else "iHR", "1.4.3"), root.states()[APP_CENTER])
+                if purged:
+                    self.assertNotEqual(0, root.command("dpkg", "--purge", APP_CENTER, check=False).returncode)
+                before = "hHR" if held else "pHR" if purged else "iHR"
+                self.assertEqual((before, "1.4.3"), root.states()[APP_CENTER])
                 self.offer(False)
                 root.apt_get("update")
                 self.assertTrue(self.new_ota_refused(root, False))

@@ -113,13 +113,16 @@ calls made from those lines, `# lib/<name>.sh` above the functions of a library.
 | | any | the fragments, then debhelper's part |
 | prerm | any | debhelper's part, then the fragments |
 | | `remove` | for each `.patches` name, keeping its files together when one of them has to stay patched; undoing every diversion, the last line first |
-| postrm | any | debhelper's part, then the fragments |
+| postrm | any | debhelper's part |
+| | `remove`, `purge` | the dconf flag |
+| | any | the fragments |
 | | `remove`, `purge`, `abort-install`, `abort-upgrade` | putting an adopted file back that was not replaced |
 | | `remove`, `purge`, `abort-install` | deleting the `.caramos-new` that a kill can leave next to a target of `.originals` or `.line-back`; the diversions once more: dpkg runs no prerm for a package that was never configured |
-| | `remove`, `purge` | the dconf flag |
 
 The dconf flag, for a package with files under `/etc/dconf/db/`, asks caramos-ota's service to run `dconf update` at the
-next start. No script runs it: a running Cinnamon crashes under it.
+next start. No script runs it: a running Cinnamon crashes under it. The compiled database `/etc/dconf/db/local` belongs to
+no package. The package that is purged last deletes it, and the flag with it when nothing is left to compile:
+`30-defaults.postrm` of `caramos-settings-common`, or `40-session.postrm` of `caramos-settings-cinnamon`.
 
 ## Commands
 

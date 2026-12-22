@@ -5,13 +5,38 @@ Source: https://github.com/VN-Linux-Family/CaramOS
 Files: *
 Copyright: 2026 Vietnam Linux Family
 License: GPL-3+
+Comment: The migrations, caramos_ota_update/cinnamon_patches.py and CaramOS Looks change files of Cinnamon (GPL-2+),
+ Cinnamenu (GPL-3) and Nemo (GPL-2+) on the machine. To find the place they quote lines of those files.
+ .
+ daily-wallpaper/photos.json holds no picture: it names, for each photograph that caramos-daily-wallpaper downloads,
+ its author, its licence and its page on Wikimedia Commons.
+
+Files: usr/share/icons/hicolor/*
+       usr/share/pixmaps/caramos-logo.png
+       usr/share/plymouth/themes/caramos-khe/*
+       usr/share/caramos-ota/boot-cover.z
+       usr/share/caramos-ota/slideshow/slides/icons-app/caramos-logo.png
+       usr/share/caramos-ota/slideshow/slides/icons-app/animation-0036.png
+       usr/share/caramos-ota/slideshow/slides/screenshots/caramos-logo.png
+       usr/lib/python3/dist-packages/caramos_ota_update/migrations/20261005190000_install_grub_theme/payload/background.png
+Copyright: 2026 Vietnam Linux Family
+License: GPL-3+
+Comment: The CaramOS logo (assets/Logo/CaramOS_only_icon.svg), the frames that tools/khe-frames.py draws from it, and
+ the icons of the CaramOS apps (assets/app-icons/make.py).
 
 Files: usr/share/themes/Cinnamon-Delight-Dark/*
 Copyright: DrMcC0y (Mint-Relaxed, Cinnamon-Delight)
+           The Linux Mint project (Mint-Y-Dark-Aqua, the theme Mint-Relaxed is based on)
+           2018-2019 Purism SPC and the other authors of libhandy (a part of gtk-3.0/gtk.css)
            2026 Vietnam Linux Family (the dark re-tint, tools/build-delight-dark-theme.py)
-License: GPL-3+
+License: GPL-3
 Comment: Made from Mint-Relaxed, which is under the GNU GPL version 3; see
- README.Mint-Relaxed.md in the theme folder.
+ README.Mint-Relaxed.md in the theme folder. Source: https://github.com/DrMcC0y/Mint-Relaxed, commit
+ 01c6cb9dc1679b9ecd76fdca27ab6ed99da6dffa, and tools/build-delight-dark-theme.py.
+ .
+ gtk-3.0/gtk.css says that one part of it is "Based on _Adwaita-base.scss from libhandy",
+ https://gitlab.gnome.org/GNOME/libhandy, which is under the GNU LGPL version 2.1 or later. That licence allows
+ taking it into a work under the GNU GPL version 3.
 
 Files: usr/share/icons/Bibata-Modern-Classic-CaramOS/*
 Copyright: Abdulkaiz Khatri (Bibata Cursor, https://github.com/ful1e5/Bibata_Cursor)
@@ -57,6 +82,243 @@ License: unconfirmed
  stanza says "unconfirmed". Once the source is known, its holder and licence
  replace both lines above, and this text goes.
 
+Files: usr/share/themes/caramos-dark/*
+       usr/share/themes/caramos-light/*
+Copyright: vinceliuice (ChromeOS-theme; Fluent, the Cinnamon theme and the window frames)
+           nana-4 (materia-theme, on which ChromeOS-theme is based)
+           ScionicSpectre (Bridge) and GNOME (Adwaita), on which gtk-2.0/gtkrc is based
+           2026 Vietnam Linux Family (the changes)
+License: GPL-3
+Comment: Made from https://github.com/vinceliuice/ChromeOS-theme and https://github.com/vinceliuice/Fluent-gtk-theme,
+ both under the GNU GPL version 3 (COPYING in each theme folder). CREDITS and CREDITS-THEME there say what CaramOS
+ changed: its own colours, windows rounded to 12 px, parts for other desktops and apps left out.
+ .
+ Two pictures in each theme, cinnamon/assets/add-workspace.svg and cinnamon/assets/add-workspace-hover.svg, name another
+ licence in their metadata: Creative Commons Attribution-ShareAlike 4.0 International
+ (http://creativecommons.org/licenses/by-sa/4.0/). They name no author, and are unchanged from the fork below. That
+ licence allows taking them into a work under the GNU GPL version 3.
+ .
+ Source: https://github.com/VN-Linux-Family/ChromeOS-theme, commit 4cf002333b7a07f7a13aa09948b1b1673be0951f, which
+ also holds the recoloured parts of Fluent (its commit 7a49a464b0188c340101c52965c18190b1c694cf), and tools/packs.py of
+ https://github.com/VN-Linux-Family/caramos-looks at the commit in usr/share/caramos-ota/customize/SOURCE.
+
+Files: usr/share/icons/caramos-windows-cursors/*
+Copyright: vinceliuice (the cursors of Fluent-icon-theme)
+           keeferrourke (capitaine-cursors, on which those are based)
+           2026 Vietnam Linux Family (the arrow, the hand and the other shapes drawn anew)
+License: GPL-3
+Comment: Made from https://github.com/vinceliuice/Fluent-icon-theme, under the GNU GPL version 3 (COPYING in the folder;
+ cursors/LICENSE upstream). CREDITS says what CaramOS changed: the busy ring and a few rare shapes are Fluent's, the
+ others are drawn by CaramOS. That Fluent's cursors are based on capitaine-cursors is in their README.md.
+ .
+ Source: https://github.com/VN-Linux-Family/Fluent-icon-theme, commit cc65439ab2c8c746e1b410c800afd415e3fd0995, and
+ tools/win_cursors.py of https://github.com/VN-Linux-Family/caramos-looks at the commit in
+ usr/share/caramos-ota/customize/SOURCE.
+
+Files: usr/share/caramos-ota/customize/*
+Copyright: 2026 Vietnam Linux Family
+License: GPL-3
+Comment: CaramOS Looks, built from https://github.com/VN-Linux-Family/caramos-looks at the commit in SOURCE
+ (tools/sync-customize.sh). Its LICENSE is the GNU GPL version 3. Its README.md says that the khế logo and the
+ wallpapers (the small copies are the .jpg files of the folder "Hình nền giao diện") belong to the CaramOS project,
+ under the same licence. credits.json names the themes, icons, cursors and fonts that the program downloads: they are not in this
+ package, except as the pictures below.
+
+Files: usr/share/caramos-ota/customize/start/glass-1.png
+       usr/share/caramos-ota/customize/start/glass-2.png
+       usr/share/caramos-ota/customize/start/glass-3.png
+       usr/share/caramos-ota/customize/start/square-1.svg
+       usr/share/caramos-ota/customize/start/square-2.svg
+       usr/share/caramos-ota/customize/start/square-3.svg
+       usr/share/caramos-ota/customize/start/square-dark-1.svg
+       usr/share/caramos-ota/customize/start/square-dark-2.svg
+Copyright: unconfirmed
+License: unconfirmed
+ Eight pictures of the khế for the Start button. tools/build.py of caramos-looks makes them from the pictures in its
+ assets/start-src; each square-*.svg holds one of those as a JPEG. The metadata (C2PA, signed by Google) of three of
+ them, win-start-1.png (glass-1), mac-light-1.png (square-1) and mac-dark-1.png (square-dark-1), says that they were
+ made with a generative model of Google; the other five have no such metadata. Who made the eight for CaramOS, and under
+ which licence they may be shared, is not written down. They were first committed to caramos-looks on 2026-12-09, in
+ commit c4a3f68, and here on 2026-12-10 by mrd9999, in commit 8a982cad. The README.md of caramos-looks says that
+ the khế logo belongs to the CaramOS project, but nothing about how these pictures were made.
+ .
+ The outline of the rounded square in square-*.svg is vinceliuice's, from the app icons of MacTahoe, GPL-3
+ (https://github.com/vinceliuice/MacTahoe-icon-theme; assets/logo/khe-squircle.svg of caramos-looks says so). Once the
+ pictures are confirmed, that holder stays for the five square files.
+
+Files: usr/share/caramos-ota/customize/previews/win-*.jpg
+       usr/share/caramos-ota/customize/previews/xfce/win-*.jpg
+Copyright: 2026 Vietnam Linux Family
+           vinceliuice (Fluent, the window theme and the icons that the screenshots show)
+License: GPL-3
+
+Files: usr/share/caramos-ota/customize/modules/icons/fluent/preview/*
+Copyright: vinceliuice (Fluent-icon-theme)
+           The authors of numix-icon-theme-circle, papirus-icon-theme and paper-icon-theme, its sources
+License: GPL-3
+Comment: Small pictures of icons of https://github.com/vinceliuice/Fluent-icon-theme, drawn by tools/previews.py of
+ caramos-looks. The sources are those of its AUTHORS file, which does not say which icon comes from where. Fork and
+ commit: as for caramos-windows-cursors.
+
+Files: usr/share/caramos-ota/customize/modules/icons/mactahoe/preview/*
+       usr/share/caramos-ota/customize/modules/cursor/mactahoe/preview/*
+Copyright: vinceliuice (MacTahoe-icon-theme; WhiteSur-icon-theme, its source)
+License: GPL-3
+Comment: Small pictures of icons and pointers of https://github.com/vinceliuice/MacTahoe-icon-theme, drawn by
+ tools/previews.py of caramos-looks from https://github.com/VN-Linux-Family/MacTahoe-icon-theme, commit
+ 8ca826fdfa937f715f82b04e82c5beceaf4cf8f3.
+
+Files: usr/share/caramos-ota/customize/modules/cursor/fluent/preview/*
+       usr/share/caramos-ota/customize/modules/cursor/win11/preview/*
+Copyright: vinceliuice (the cursors of Fluent-icon-theme)
+           keeferrourke (capitaine-cursors, on which those are based)
+           2026 Vietnam Linux Family (win11: all but the busy ring)
+License: GPL-3
+Comment: Small pictures of pointers, drawn by tools/previews.py of caramos-looks. win11 is caramos-windows-cursors, above.
+
+Files: usr/share/caramos-ota/customize/previews/caramos-dark.jpg
+       usr/share/caramos-ota/customize/previews/caramos-light.jpg
+       usr/share/caramos-ota/customize/previews/caramos-classic-dark.jpg
+       usr/share/caramos-ota/customize/previews/caramos-classic-light.jpg
+       usr/share/caramos-ota/customize/previews/mac-dark.jpg
+       usr/share/caramos-ota/customize/previews/mac-light.jpg
+       usr/share/caramos-ota/customize/previews/xfce/caramos-dark.jpg
+       usr/share/caramos-ota/customize/previews/xfce/caramos-light.jpg
+       usr/share/caramos-ota/customize/previews/xfce/caramos-classic-dark.jpg
+       usr/share/caramos-ota/customize/previews/xfce/caramos-classic-light.jpg
+       usr/share/caramos-ota/customize/previews/xfce/mac-dark.jpg
+       usr/share/caramos-ota/customize/previews/xfce/mac-light.jpg
+Copyright: unconfirmed
+License: unconfirmed
+ CaramOS made these screenshots of its own looks (caramos-looks, assets/previews; first committed here on 2026-12-10
+ by mrd9999, in commits 6240dbcf and acf8d3f8, the caramos-classic ones on 2026-12-15). But the desktop in them shows
+ 02-indigo-night-2k.jpg (dark) or 03-sage-mist-2k.jpg (light), two of the wallpapers whose source nobody has confirmed
+ (the stanza of migration 20260804223346 in this file).
+ .
+ Once those two are confirmed, their holder and licence go in here next to "2026 Vietnam Linux Family", GPL-3. If they
+ are replaced instead, these screenshots have to be made again.
+
+Files: usr/share/caramos-ota/slideshow/slides/icons-app/fcitx-lotus-README.svg
+Copyright: 2022 CSSlayer <wengxt@gmail.com>
+           2025 Vo Ngo Hoang Thanh <thanhpy2009@gmail.com>
+           2026 Nguyen Hoang Ky <nhktmdzhg@gmail.com>
+License: GPL-3+
+Comment: The logo of Lotus, https://github.com/LotusInputMethod/fcitx5-lotus: the same drawing as fcitx-lotus.svg of its
+ package fcitx5-lotus. The holders and the licence are those of "Files: *" in that package's copyright file.
+
+Files: usr/share/caramos-ota/slideshow/slides/icons-app/Facebook_Logo_(2019).png
+       usr/share/caramos-ota/slideshow/slides/icons-app/Icon_of_Zalo.svg.png
+       usr/share/caramos-ota/slideshow/slides/icons-app/github.png
+       usr/share/caramos-ota/slideshow/slides/icons-app/google-chrome-web-browser-logo-computer-icons-chrome.jpg
+       usr/share/caramos-ota/slideshow/slides/icons-app/onlyoffice.png
+       usr/share/caramos-ota/slideshow/slides/icons-app/wps.png
+Copyright: unconfirmed
+License: unconfirmed
+ The logos of Facebook, Zalo, GitHub, Google Chrome, ONLYOFFICE and WPS Office in the slides of the installer. Nobody
+ wrote down where the files come from or under which licence they may be shared, and the files name no author or
+ licence. Such logos are also trademarks of their companies. onlyoffice.png was first committed on 2026-10-06 by
+ mrd9999, in commit 6619a1e4, the others on 2026-06-26 by MrD, in commit 35d3a2b8. No slide shows wps.png.
+
+Files: usr/share/caramos-ota/slideshow/slides/screenshots/bg.png
+       usr/share/caramos-ota/slideshow/slides/screenshots/splash.png
+       usr/share/caramos-ota/slideshow/slides/icons-app/splash.png
+Copyright: unconfirmed
+License: unconfirmed
+ The background of the installer's slides, and the same picture with the CaramOS logo. The metadata of bg.png (C2PA,
+ signed by Google) says that it was made with a generative model of Google. Who made it for CaramOS, and under which
+ licence it may be shared, is not written down. bg.png was first committed on 2026-06-26 by MrD, in commit
+ 35d3a2b8; splash.png on 2026-05-15 by mrd, in commit 96a07684. No slide shows the two files splash.png.
+
+Files: usr/share/caramos-ota/desktop-directories/cinnamon-*.directory
+Copyright: 1989-1991 Free Software Foundation, Inc.
+           1997-2000 The Free Software Foundation
+           1999-2001 Eazel, Inc.
+           2000 Helix Code, Inc.
+           2001 George Lebl
+           2002 Sun Microsystems Inc.
+           2006-2008 OpenedHand Ltd
+           2007-2011 Red Hat, Inc.
+           2008 Intel Corp
+           2008-2011 Red Hat, Inc.
+           2009 Marcelo Jorge Vieira (metal)
+           2011 Giovanni Campagna
+           2013-2014 Jonas Kümmerlin
+           2026 Vietnam Linux Family (the Vietnamese names)
+License: GPL-2+
+Comment: Copies of files of Linux Mint 22.3's package cinnamon-common, https://github.com/linuxmint/cinnamon, with
+ another Vietnamese name. The holders are those of "Files: *" in its copyright file.
+
+Files: usr/share/caramos-ota/desktop-directories/xfce-*.directory
+Copyright: 2006-2010 Jannis Pohlmann <jannis@xfce.org>
+           2009-2010 Nick Schermer <nick@xfce.org>
+           2026 Vietnam Linux Family (the Vietnamese names)
+License: LGPL-2.0+
+Comment: Copies of files of Ubuntu 24.04's package libgarcon-common (garcon, of Xfce), with a Vietnamese name. Its
+ copyright file lists only the files of the library's code; the holders and the licence here are those of the library.
+
+Files: usr/lib/python3/dist-packages/caramos_ota_update/migrations/20261117100100_nemo_actions_in_menu/migration.py
+Copyright: claudiux (copy-path-to-clipboard)
+           anaximeno (create-desktop-shortcut)
+           rcalixte (send-with-kdeconnect)
+           2026 Vietnam Linux Family (everything but the three templates)
+License: GPL-3+ and GPL-2
+Comment: TEMPLATES holds three action files of https://github.com/linuxmint/cinnamon-spices-actions, as they were on
+ 2026-11-17. That repository's COPYING is the GNU GPL version 2; the authors are those its metadata.json files name.
+ .
+ The GNU GPL version 2 alone and version 3 or later do not combine in one work. The templates are data that the
+ migration reads and writes out as action files; they are better kept in data files of their own, which is still to
+ be done.
+
+Files: usr/lib/python3/dist-packages/caramos_ota_update/migrations/20261120100200_lunar_calendar/migration.py
+       usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/lunar.py
+Copyright: unconfirmed
+License: unconfirmed
+ The source of this calculation is not written down; it is being written anew. Both files were first committed on
+ 2026-11-23, in commit 2c9b2908.
+
+Files: po/xdg-desktop-portal-gtk/*
+Copyright: 2008-2019 Red Hat, Inc
+           2016-2018 Free Software Foundation, Inc.
+           2016 Christian Kirbach
+           2016 Mario Sanchez Prada
+           2016 Piotr Drag
+           2016 Aviary.pl
+           2017 Jan Alexander Steffens
+           2018 Igalia S.L.
+           2019 Alberto Fanjul
+           2022 Matthew Leeds
+           2026 Vietnam Linux Family (the Vietnamese words)
+License: GPL-2+ and LGPL-2.0+
+Comment: The English words of xdg-desktop-portal-gtk 1.15.1, https://github.com/flatpak/xdg-desktop-portal-gtk, taken
+ from its sources with xgettext (po/README.md), and their translation. The package ships the translation as
+ usr/share/locale/vi/LC_MESSAGES/xdg-desktop-portal-gtk.mo. The holders and the licence are those of "Files: *" in the
+ copyright file of Ubuntu 24.04's package.
+
+Files: tests/data/nemo-6.6.3/*
+Copyright: 1999-2000, 2004 Red Hat, Inc.
+           1999-2000, 2008 Free Software Foundation, Inc.
+           1999-2001 Eazel, Inc.
+           2001 Maciej Stachowiak
+           2002 Anders Carlsson
+           2002 Bent Spoon Software
+           2002 Christophe Fergeau
+           2002 Darin Adler
+           2002 Sun Microsystems, Inc.
+           2003-2004 Marco Pesenti Gritti
+           2003-2005 Christian Persch
+           2004 James Willcox
+           2005 Mr Jamie McCracken
+           2005 Vincent Untz
+           2006 Paolo Borelli
+           2007 Martin Wehner
+           2007 Novell, Inc.
+           2007-2011 Amos Brocco
+           2008-2010 Cosimo Cecchi
+           2009 Alexander Larsson
+License: GPL-2+
+Comment: Unchanged files of Nemo 6.6.3, https://github.com/linuxmint/nemo, for the tests (README there). The package does
+ not ship them.
+
 License: GPL-3+
  This program is free software: you can redistribute it and/or modify it under
  the terms of the GNU General Public License as published by the Free Software
@@ -81,3 +343,41 @@ License: GPL-3
  .
  On Debian systems, the complete text of the GNU General Public License version
  3 can be found in "/usr/share/common-licenses/GPL-3".
+
+License: GPL-2
+ This program is free software; you can redistribute it and/or modify it under
+ the terms of the GNU General Public License as published by the Free Software
+ Foundation; version 2 of the License.
+ .
+ This program is distributed in the hope that it will be useful, but WITHOUT ANY
+ WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+ PARTICULAR PURPOSE. See the GNU General Public License for more details.
+ .
+ On Debian systems, the complete text of the GNU General Public License version
+ 2 can be found in /usr/share/common-licenses/GPL-2.
+
+License: GPL-2+
+ This program is free software; you can redistribute it and/or modify it under
+ the terms of the GNU General Public License as published by the Free Software
+ Foundation; either version 2 of the License, or (at your option) any later
+ version.
+ .
+ This program is distributed in the hope that it will be useful, but WITHOUT ANY
+ WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+ PARTICULAR PURPOSE. See the GNU General Public License for more details.
+ .
+ On Debian systems, the complete text of the GNU General Public License version
+ 2 can be found in /usr/share/common-licenses/GPL-2.
+
+License: LGPL-2.0+
+ This library is free software; you can redistribute it and/or modify it under
+ the terms of the GNU Library General Public License as published by the Free
+ Software Foundation; either version 2 of the License, or (at your option) any
+ later version.
+ .
+ This library is distributed in the hope that it will be useful, but WITHOUT ANY
+ WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+ PARTICULAR PURPOSE. See the GNU Library General Public License for more details.
+ .
+ On Debian systems, the complete text of the GNU Library General Public License
+ version 2 can be found in /usr/share/common-licenses/LGPL-2.

@@ -1,0 +1,10 @@
+[Desktop Entry]
+# CaramOS (caramos-ota): cinnamon-killer-daemon (~17 MiB, Ctrl+Alt+Esc restarts Cinnamon) does not start. It is a
+# required component of cinnamon.session, and cinnamon-session reads this file before the cinnamon package's
+# /usr/share/applications/cinnamon-killer-daemon.desktop; it skips a hidden one without waiting for it. Remove this
+# file to have Ctrl+Alt+Esc again.
+Type=Application
+Name=Cinnamon Killer Daemon
+Exec=cinnamon-killer-daemon
+NoDisplay=true
+Hidden=true

@@ -17,6 +17,7 @@ import harness
 from fakepkg import composed_deb, failpoints, make_deb
 from harness import (
     NEEDRESTART_HOOK,
+    NEEDRESTART_PROGRAM,
     FakeRoot,
     dpkg_hook_commands,
     hook_processes,
@@ -676,7 +677,14 @@ class NoCallWaitsForEverTests(unittest.TestCase):
 
 
 class NeedrestartLinesTests(unittest.TestCase):
-    """needrestart's hook cannot write in /run on GitHub's runners and says so on dpkg's stderr."""
+    """needrestart's hook cannot write in /run on GitHub's runners and says so on dpkg's stderr.
+
+    A runner has the real hook, and it runs in these tests too, next to dpkg. Its touch writes a message in several
+    pieces, so two programs that speak at once give one mixed line, which no filter knows. So the hook never runs twice,
+    and the postinst speaks after it."""
+
+    # The hook says all it has to say when it starts and when the package is unpacked, before the postinst runs.
+    HOOK_WAIT = f"if [ -x {NEEDRESTART_PROGRAM} ]; then sleep 2; fi"
 
     HOOK_LINES = (
         "mkdir: cannot create directory '/run/needrestart': Permission denied",
@@ -696,10 +704,10 @@ class NeedrestartLinesTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="caramos-desktop-root-") as tmp:
             root = FakeRoot(Path(tmp) / "root", **options)
             self.addCleanup(root.close)
-            if hook is not None:
+            if hook is not None and hook not in dpkg_hook_commands(root.home):
                 (root.home / ".dpkg.cfg").write_text(f"status-logger={hook}\n", encoding="utf-8")
             text = "\n".join(lines)
-            deb = build_deb(Path(tmp), "p", {"postinst": f"cat >&2 <<'END'\n{text}\nEND"})
+            deb = build_deb(Path(tmp), "p", {"postinst": f"{self.HOOK_WAIT}\ncat >&2 <<'END'\n{text}\nEND"})
             return root.install(deb).stderr.splitlines()
 
     def test_only_the_hooks_own_lines_are_left_out(self) -> None:

@@ -46,9 +46,11 @@ STANZA_FILE_RE = re.compile(r"[0-9]{2}-[a-z0-9-]+")
 FIELD_RE = re.compile(r"(?P<name>[A-Za-z][A-Za-z0-9-]*):(?P<value>.*)")
 UNCONFIRMED = "unconfirmed"
 # The free licences of the repository's copyright files, in lower case (DEP-5 short names are matched without
-# regard to case). Each one allows sharing what it covers.
+# regard to case). Each one allows sharing what it covers. Bitstream-Vera (DejaVu, assets/grub) lets anybody copy,
+# change and pass on the fonts, also sold as part of a larger work; changed fonts may not be called Bitstream or Vera.
 KNOWN_LICENCES = frozenset(name.lower() for name in (
-    "Apache-2.0", "BSD-2-clause", "BSD-3-clause", "CC-BY-SA-3.0", "CC-BY-SA-4.0", "CC0-1.0", "CDDL-1.0", "Expat",
+    "Apache-2.0", "Bitstream-Vera", "BSD-2-clause", "BSD-3-clause", "CC-BY-SA-3.0", "CC-BY-SA-4.0", "CC0-1.0",
+    "CDDL-1.0", "Expat",
     "GPL-2", "GPL-2+", "GPL-2.0+", "GPL-2+~with-OpenSSL-Exception", "GPL-3", "GPL-3+", "LGPL-2.0+", "LGPL-2.1+",
     "LGPL-3", "MIT", "MIT-CMU", "OFL-1.1", "pnmcolormap", "public-certificates", "public-domain", "PublicDomain",
 ))

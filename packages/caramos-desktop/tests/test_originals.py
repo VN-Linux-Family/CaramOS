@@ -425,6 +425,14 @@ class FunctionTests(RootCase):
                 self.assertEqual(printed.splitlines()[-1], "600 12:34")
                 self.assertNotEqual(self.root.read(path), content)
 
+    def test_new_file_is_never_wider(self) -> None:
+        # Its mode is there before the first byte. An umask would not do: a default ACL of the folder overrides it.
+        self.root.write(GRUB, "A=1\n", mode=0o640)
+        seen = Path(self.root.home, "mode")
+        look = f"case $1 in [0-9]*) stat -L -c %a /proc/self/fd/3 3>&1 > {seen} ;; esac"
+        self.sh(f"caramos_line_back {GRUB} A=1 A=2", path=self.programs(sed=f'{look}\nexec {shutil.which("sed")} "$@"'))
+        self.assertEqual((seen.read_text(encoding="utf-8"), self.root.read(GRUB)), ("640\n", "A=2\n"))
+
     def test_diversion_of_somebody_else(self) -> None:
         # .distrib is the name dpkg-divert itself takes, so an administrator's diversion can have it too, or a file of
         # theirs without any diversion. What this package does not hold, it never touches.
@@ -484,13 +492,10 @@ class FunctionTests(RootCase):
         self.assertEqual(self.root.read(CONF), MINT)
 
     def test_nothing_listed_nothing_changed(self) -> None:
-        # The table has no row for the path: every content is a person's, also one that cannot be read.
+        # The table has no row for the path: every content is a person's.
         self.root.write(CONF, OLD)
-        for name, path in (("read", ""), ("unreadable", self.programs(sha256sum="exit 1"))):
-            with self.subTest(name):
-                printed = self.sh(f"caramos_put_back {CONF} owner -", path=path)
-                self.assertEqual(printed, f"original: kept user file {CONF}\n")
-                self.assertEqual(self.root.read(CONF), OLD)
+        self.assertEqual(self.put_back("-"), f"original: kept user file {CONF}\n")
+        self.assertEqual(self.root.read(CONF), OLD)
 
     def test_old_temporary_file(self) -> None:
         # After a kill it can hold half a text, or be a link: never written through, never left there.
@@ -521,11 +526,16 @@ class FunctionTests(RootCase):
         cp = shutil.which("cp")
         half = f'case $1 in --attributes-only) exec {cp} "$@" ;; esac\nfor to; do :; done\nprintf mi > "$to"\nexit 1'
         attributes = f'case $1 in --attributes-only) exit 1 ;; esac\nexec {cp} "$@"'
+        # The copy is the only file with this text here.
+        no_copy = f'text=$(cat)\n[ "$text" != {MINT} ] || exit 1\nprintf %s "$text" | {shutil.which("md5sum")}'
         for name, programs, files in (
+            ("file not read, md5", {"md5sum": "exit 1"}, (CONF,)),
+            ("file not read, sha256", {"sha256sum": "exit 1"}, (CONF,)),
+            ("copy not read", {"md5sum": no_copy}, (CONF,)),
             ("half a copy", {"cp": half}, (CONF,)),
             ("half a line", {"sed": "printf A=\nexit 1"}, (GRUB,)),
             ("no line to write", {"sed": f'case $1 in s*) exit 1 ;; esac\nexec {shutil.which("sed")} "$@"'}, (GRUB,)),
-            ("file not read", {"grep": "exit 2"}, (GRUB,)),
+            ("file not read, grep", {"grep": "exit 2"}, (GRUB,)),
             ("attributes", {"cp": attributes}, (CONF, GRUB)),
             ("sync", {"sync": "exit 1"}, (CONF, GRUB)),
             ("rename", {"mv": "exit 1"}, (CONF, GRUB)),
@@ -553,7 +563,7 @@ class FunctionTests(RootCase):
             for name, programs in (
                 ("chattr +i", {"lsattr": lsattr.format(on_disk, "i")}),
                 ("chattr +a", {"lsattr": lsattr.format(on_disk, "a")}),
-                ("chattr +i on the folder", {"lsattr": lsattr.format(on_disk.parent, "i")}),
+                ("chattr +i on the folder", {"lsattr": lsattr.format(f"{on_disk.parent}/.", "i")}),
                 ("mounted", {"mountpoint": f'for f; do :; done\n[ "$f" = {on_disk} ]'}),
             ):
                 with self.subTest(name, file=file):

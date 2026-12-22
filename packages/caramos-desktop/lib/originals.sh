@@ -9,7 +9,7 @@
 # diversion of this package added to the name of PATH: nobody reads that file, so whatever is there goes back. Without
 # such a diversion the file is somebody else's.
 caramos_put_back() {
-    local path owner suffix by file recorded sha256 replace copy
+    local path owner suffix by file recorded md5 sha256 replace copy
     path=$1
     owner=$2
     suffix=${3#-}
@@ -33,12 +33,13 @@ caramos_put_back() {
     # Whether what is there may go. Not a link in use, nor a folder: a person made it.
     replace=no
     if [ -f "$file" ] && [ ! -L "$file" ]; then
-        if [ "$(caramos_md5 "$file")" = "$recorded" ]; then
+        md5=$(caramos_md5 "$file") || return
+        if [ "$md5" = "$recorded" ]; then
             return 0
         fi
-        sha256=$(caramos_sha256 "$file")
+        sha256=$(caramos_sha256 "$file") || return
         case " $* " in
-            *" ${sha256:-unreadable} "*) replace=yes ;;
+            *" $sha256 "*) replace=yes ;;
         esac
     fi
     if [ -n "$suffix" ] && { [ -f "$file" ] || [ -L "$file" ]; }; then
@@ -49,12 +50,20 @@ caramos_put_back() {
         return 0
     fi
     for copy in "$DPKG_ROOT"/usr/share/caramos/originals/*"$path"; do
-        if [ -f "$copy" ] && [ "$(caramos_md5 "$copy")" = "$recorded" ]; then
-            cp --preserve=mode -T -- "$copy" "$file.caramos-new" || return
-            caramos_original_settle "$file" || return
-            caramos_log "original: put back $path"
-            return 0
+        if [ ! -f "$copy" ]; then
+            continue
         fi
+        md5=$(caramos_md5 "$copy") || return
+        if [ "$md5" != "$recorded" ]; then
+            continue
+        fi
+        cp --preserve=mode -T -- "$copy" "$file.caramos-new" || return
+        if [ ! -L "$file" ]; then # else it keeps the mode of the copy
+            cp --attributes-only --preserve=mode,ownership -T -- "$file" "$file.caramos-new" || return
+        fi
+        caramos_settle "$file.caramos-new" "$file" || return
+        caramos_log "original: put back $path"
+        return 0
     done
     caramos_log "original: no copy of $path matches $recorded, left as it is"
 }
@@ -80,23 +89,12 @@ caramos_line_back() {
         return 0
     fi
     new=$(printf '%s\n' "$3" | LC_ALL=C sed 's/[\\&/]/\\&/g') || return
-    # sed, not awk: it adds no line end to a last line that has none. Closed to everybody else until it has the mode of
-    # the file, which a person may have closed.
-    (
-        umask 077
-        LC_ALL=C sed "${number}s/.*/$new/" < "$file" > "$file.caramos-new"
-    ) || return
-    caramos_original_settle "$file" || return
+    # Mode and owner before the first byte: a person may have closed the file to others.
+    cp --attributes-only --preserve=mode,ownership -T -- "$file" "$file.caramos-new" || return
+    # sed, not awk: it adds no line end to a last line that has none.
+    LC_ALL=C sed "${number}s/.*/$new/" < "$file" > "$file.caramos-new" || return
+    caramos_settle "$file.caramos-new" "$file" || return
     caramos_log "original: put back one line of $1"
-}
-
-# caramos_original_settle FILE, on disk: FILE.caramos-new holds the new content; it gets FILE's mode and owner, then its
-# name. In the place of a link it keeps its own.
-caramos_original_settle() {
-    if [ ! -L "$1" ]; then
-        cp --attributes-only --preserve=mode,ownership -T -- "$1" "$1.caramos-new" || return
-    fi
-    caramos_settle "$1.caramos-new" "$1"
 }
 
 # caramos_original_fixed FILE, on disk: whether no rename can replace FILE because a person wanted it so: it or its
@@ -106,5 +104,5 @@ caramos_original_fixed() {
     if [ ! -L "$1" ] && mountpoint -q -- "$1"; then
         return 0
     fi
-    lsattr -d -- "$1" "$(dirname -- "$1")" 2>/dev/null | grep -q '^[^ ]*[ai]'
+    lsattr -d -- "$1" "$(dirname -- "$1")/." 2>/dev/null | grep -q '^[^ ]*[ai]' # /. follows a folder that is a link
 }

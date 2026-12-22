@@ -1,0 +1,2 @@
+# Linux Mint's own file, which starts with "#! /bin/sh" and is not executable there either. The copy must not differ.
+script-not-executable [usr/share/caramos/originals/*/etc/default/grub.d/50_linuxmint.cfg]

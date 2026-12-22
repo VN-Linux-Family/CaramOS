@@ -19,7 +19,7 @@ import lzma
 import os
 import tarfile
 import tempfile
-from collections.abc import Iterator
+from collections.abc import Collection, Iterator
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from pathlib import Path, PurePosixPath
@@ -38,15 +38,16 @@ STAND_IN = "caramos-seed-stand-in "
 
 @dataclass(frozen=True)
 class Seed:
-    """What one image held. `files`: path -> sha256, mode (octal text), and dpkg's owner and recorded md5, None when
-    no package owns the file. `links`: path -> target. `dirs`: folders to create although no file of them is here."""
+    """What one image held. `files`: path -> sha256, mode (octal text), dpkg's owner and recorded md5, None when no
+    package owns the file, and text, whether a migration could want to read it (is_text). `links`: path -> target.
+    `dirs`: folders to create although no file of them is here."""
 
     release: str
     edition: str
     iso_bytes: int
     source: str
     fetched_bytes: int
-    files: dict[str, dict[str, str | None]]
+    files: dict[str, dict[str, str | bool | None]]
     links: dict[str, str]
     dirs: list[str]
     packages: dict[str, str]
@@ -56,13 +57,20 @@ class Seed:
         return f"{self.release}-{self.edition}"
 
 
+class SeedError(RuntimeError):
+    """An image, a tool or the pack did not give what a seed needs."""
+
+
 class Added(NamedTuple):
     """What a person has to look at after add(). `unknown`: the packages, and the files of no package, whose content
     stays out only because licences.tsv has no row for them. `by_pattern`: the files whose content came in by a row with
-    a * and by no other, which nobody may have looked at; True when no other seed has this content at this path."""
+    a * and by no other, which nobody may have looked at; True when no other seed has this content at this path.
+    `lacking`: seed -> files whose content stayed out when it was added and may come in now, because licences.tsv or
+    another seed changed. The pack does not have them, so those seeds have to be extracted again."""
 
     unknown: list[str]
     by_pattern: dict[str, bool]
+    lacking: dict[str, list[str]]
 
 
 def as_json(seed: Seed) -> dict[str, object]:
@@ -109,7 +117,7 @@ def is_text(path: str, content: bytes) -> bool:
     return len(content) <= MAX_CONTENT and not path.endswith(WITHOUT_CONTENT) and not content.startswith(ELF)
 
 
-def keeps_content(path: str, entry: dict[str, str | None], content: bytes, licences: dict[str, str]) -> bool:
+def keeps_content(path: str, entry: dict[str, str | bool | None], content: bytes, licences: dict[str, str]) -> bool:
     return is_text(path, content) and licence(path, entry["owner"], licences) not in (None, "-")
 
 
@@ -150,23 +158,36 @@ def _write(pack: Path, seeds: dict[str, Seed], blobs: dict[str, bytes]) -> None:
         raise
 
 
+@contextmanager
+def _whole(pack: Path) -> Iterator[None]:
+    """What Python's modules say of a pack that is cut short or damaged, as an error that names it."""
+    try:
+        yield
+    except (EOFError, lzma.LZMAError, tarfile.TarError, json.JSONDecodeError) as error:
+        raise SeedError(f"{pack}: cut short, or no pack of seeds: {error or type(error).__name__}") from error
+
+
 def _index(pack: Path, archive: tarfile.TarFile) -> dict[str, Seed]:
     first = archive.next()  # written first, so the contents need not be read
     if first is None or first.name != INDEX:
-        raise ValueError(f"{pack}: does not begin with {INDEX}")
+        raise SeedError(f"{pack}: does not begin with {INDEX}")
     return {key: Seed(**fields) for key, fields in json.load(archive.extractfile(first)).items()}
 
 
 def _read(pack: Path) -> tuple[dict[str, Seed], dict[str, bytes]]:
     """The index and the contents, from one open file: a writer may put another pack in its place meanwhile."""
-    with tarfile.open(pack, "r|xz") as archive:
+    # Not tarfile's stream mode "r|xz": when a pack is cut between two members, that takes the cut for the end.
+    with _whole(pack), pack.open("rb") as raw, lzma.open(raw) as packed, \
+            tarfile.open(fileobj=packed, mode="r:") as archive:
         seeds = _index(pack, archive)
-        members = iter(archive.next, None)  # those after the index; the archive cannot be read a second time
-        return seeds, {member.name.removeprefix(BLOBS): archive.extractfile(member).read() for member in members}
+        members = iter(archive.next, None)  # those after the index
+        blobs = {member.name.removeprefix(BLOBS): archive.extractfile(member).read() for member in members}
+        packed.read()  # to the end of the xz stream: EOFError when the last bytes of the pack are not there
+        return seeds, blobs
 
 
 def load(pack: Path) -> dict[str, Seed]:
-    with tarfile.open(pack, "r|xz") as archive:
+    with _whole(pack), tarfile.open(pack, "r|xz") as archive:
         return _index(pack, archive)
 
 
@@ -218,10 +239,17 @@ def add(pack: Path, seed: Seed, tree: Path) -> Added:
         if entry["sha256"] in needed and keeps_content(path, entry, blobs[entry["sha256"]], licences)
         and "*" in _row(path, entry["owner"], licences)
     }
-    return Added(sorted(unknown), by_pattern)
+    lacking = {
+        key: paths for key, each in sorted(seeds.items()) if (paths := sorted(
+            path for path, entry in each.files.items()
+            if entry["text"] and entry["sha256"] not in needed | barred
+            and licence(path, entry["owner"], licences) not in (None, "-")
+        ))
+    }
+    return Added(sorted(unknown), by_pattern, lacking)
 
 
-def _is_program(file: Path) -> bool:
+def is_program(file: Path) -> bool:
     """An executable file that is no stand-in of another seed."""
     if not file.is_file() or not file.stat().st_mode & 0o111:
         return False
@@ -229,22 +257,25 @@ def _is_program(file: Path) -> bool:
         return start.read(len(STAND_IN)) != STAND_IN.encode()
 
 
-def unpack(pack: Path, key: str, out: Path) -> list[str]:
+def unpack(pack: Path, key: str, out: Path, *, leave: Collection[str] = ()) -> list[str]:
     """Write a seed below `out`, which may already hold a system. Returns the files the pack has only a checksum of.
     For each it writes a stand-in, the line `caramos-seed-stand-in <sha256>`; never an empty file, because some real
-    files are empty. A program that is there already stays, so that a container keeps its own."""
+    files are empty. A program that is there already stays, so that a container keeps its own; so do the paths in
+    `leave`, which Docker mounts into it and nobody can replace."""
     seeds, blobs = _read(pack)
     seed = seeds[key]
     without_content = []
     for path in seed.dirs:
         _inside(out, path).mkdir(parents=True, exist_ok=True)
     for path, entry in sorted(seed.files.items()):
+        if path in leave:
+            continue
         target = _inside(out, path)
         target.parent.mkdir(parents=True, exist_ok=True)
         content = blobs.get(entry["sha256"])
         if content is None:
             without_content.append(path)
-            if _is_program(target):
+            if is_program(target):
                 continue
             content = f"{STAND_IN}{entry['sha256']}\n".encode()
         target.unlink(missing_ok=True)  # never written through a link

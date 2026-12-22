@@ -37,6 +37,11 @@ more paths that `tools/build/adoption/iso_seed.py unlisted` found on the 1.5.4 I
 `5.8` folder that hook 0170-b replaces by the logo. The other two paths of the table are on neither image, so they come
 with the replay of 2b's Task 7.
 
+**22/12 (2b, Task 7):** both are listed now. The replay of the 1.5.4 images reports the greeter's `gtk.css`, and that of a
+1.0.1 machine `mintinstall.desktop`, which migration 20260805111120 takes away again. It also found four files that
+`dpkg-divert` makes: `whiskermenu.desktop.distrib`, `docklike.desktop.distrib`, `systray.desktop.distrib` and
+`mint-remove-application.distrib`. So 502 paths; none of the six is on the 1.5.4 images.
+
 To find more of the same kind: every string literal of every migration, compared with takeover-paths.txt without
 counting a listed parent folder as cover (Task 3's scan), restricted this time to the D-, E- and H-only rows.
 

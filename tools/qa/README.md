@@ -302,6 +302,61 @@ never opens an issue. `--probe` prints what noble's pockets and Mint's four comp
 CaramOS rebuilds or builds itself; run it when a package is added to `packages/`, and add a row if noble or Mint
 carries it.
 
+# original-copies-check: CaramOS's reference copies against Mint's and Ubuntu's files
+
+CaramOS puts the original of ten files of other packages back (`/etc/issue`, `os-release`, Mint's GRUB file, the zram
+settings, ...; design 4.1.1). It takes the reference copy whose md5 is the one dpkg recorded, from
+`packages/caramos-desktop/payload/<package>/usr/share/caramos/originals/<release>/<path>`. Without such a copy the
+machine only gets a log line and the file stays as it is. `original_copies_check.py` reads those files from the newest
+packages of Mint and Ubuntu and names each one that has no copy yet (TC-ID-08). It also looks at three things CaramOS
+counts on: `.bashrc` and `.profile` of bash do not hold the word `mint`, GRUB's template has the `GRUB_DISTRIBUTOR` line
+that `caramos-branding` writes back, and Mint's logo list has the 17 destinations that `20-caramos.overwrite` repeats.
+It needs the network; the tests do not.
+
+It runs once a day (08:51 in Vietnam) from `.github/workflows/original-copies.yml` on `main`, which checks out
+`caramos-1.7-packages` (the same arrangement as cinnamon-patch-check above), and can be started by hand there (Run
+workflow). A file without a copy opens an issue titled "Bản gốc của file Mint hoặc Ubuntu đã đổi, CaramOS cần bản tham
+chiếu mới", or comments on the open one when the report is new; a read failure fails the run without an issue.
+
+```bash
+python3 -I tools/qa/original_copies_check.py [--add] [--packages DIR] [--dist zena] [--series noble]
+```
+
+**A new copy.** `--add` writes each file without a copy to its place, from the packages it has just checked. The folder
+is the number in Mint's `os-release` (`22.3`), or the next free one of `22.3.1`, `22.3.2`, ... when that release has an
+older copy of the file; `/etc/linuxmint/info`, which differs per edition, goes to `22.3-cinnamon` and `22.3-xfce`. Old
+copies stay: a machine that has not taken the update still needs them. Compare the new file with the old one
+(`git diff --no-index OLD NEW`) and commit it. When CaramOS moves machines to a new Mint release, which has a codename of
+its own, run `--dist <codename> --add` once and change the default of `--dist`.
+
+**Signatures.** Mint comes only from its signed index, read by `mint_archive.py` as for the two checks above, and each
+`.deb` is checked against the SHA256 in `Packages`. Ubuntu comes through `apt-get update` and `apt-get download`, run in
+an empty temporary folder with settings of their own, without root. apt checks `InRelease` against
+`/usr/share/keyrings/ubuntu-archive-keyring.gpg` (package `ubuntu-keyring`) and no other key, each `Packages` against
+`InRelease`, and each `.deb` against `Packages`. The machine's own lists, sources and pins are never read, so it does
+not matter whether it has none or old ones. An Ubuntu package that Mint builds itself one day is read from Mint, as
+machines would get it. The packages are never unpacked or run: Python's `tarfile` reads their files in memory.
+
+**Old indexes.** Neither archive writes an expiry date into its indexes, and a mirror that stands still would say
+"nothing changed" for ever. So the report starts with the date of each index (`Index: Mint zena, <date>, ...`), and one
+that is too old is refused: `noble-updates` and `noble-security` after 30 days, because Ubuntu signs them again almost
+every day, and Mint's after 180. Mint signs the indexes of all its supported releases in one run whenever it adds a
+package to one of them (on 18/12/2026 also that of `faye`, which had got nothing new since June). The days on which its
+pool got a new `.deb` are at most 61 apart from 2019 to 22/12/2026 (11/02 to 13/04/2026), and 128 at most when only
+zena's own packages count. `noble` itself is from April 2024 and never changes. The workflow leaves the `Index:` lines
+out when it asks whether a report is new.
+
+Exit 0 when every file has a copy and the others are as expected. Exit 1 with one line per file that is not,
+`<package> <version> <path>: md5 <md5>, no reference copy` or another reason, then the places where `--add` would write.
+Exit 2 with one `error: ...` line when a package cannot be fetched or read: a failed or broken download, a bad or missing
+signature, a checksum that differs, an index that is too old, a package that is in neither archive. Exit 2 never opens an
+issue. `--packages DIR` reads the `.deb` files of a folder instead of the archives.
+
+The table of files is `COPIES`. A CaramOS package that puts back one more file (`debian/*.d/*.originals`, `*.replace`)
+needs a copy and a row there; `tests/test_original_copies_check.py` checks both and holds the few files without a row,
+each with its reason. The copies are other people's files: `packages/caramos-desktop/debian/copyright.d/20-originals`
+names their holders and licences.
+
 # file-owners: who owns each path in an ISO
 
 `file_owners.py` tells, for a list of paths, which Debian package owns each one in an ISO's root file system,

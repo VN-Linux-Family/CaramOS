@@ -292,10 +292,14 @@ def few_file_descriptors() -> None:
 
 
 def debs() -> list[Path]:
-    """The .deb files in $CARAMOS_DESKTOP_DEBS (`make test` sets it); the calling test skips when it is unset."""
+    """The .deb files in $CARAMOS_DESKTOP_DEBS (`make test` sets it); the calling test skips when it is unset, and
+    fails in CI, where a skip would hide the package tests behind a green job."""
     folder = os.environ.get(DEBS_VARIABLE)
     if not folder:
-        raise unittest.SkipTest(f"{DEBS_VARIABLE} is not set: run `make test`, which builds the .deb files")
+        unset = f"{DEBS_VARIABLE} is not set: run `make test`, which builds the .deb files"
+        if os.environ.get("CI"):
+            raise AssertionError(f"{unset}: the tests of the built packages must run in CI")
+        raise unittest.SkipTest(unset)
     found = sorted(Path(folder).resolve().glob("*.deb"))
     if not found:
         raise FileNotFoundError(f"no .deb file in {DEBS_VARIABLE}={folder}")

@@ -328,6 +328,31 @@ class FakerootAvailabilityTests(unittest.TestCase):
                 FakeRoot(self.base, traced=True)
 
 
+class BuiltDebsAvailabilityTests(unittest.TestCase):
+    """debs() and ota_deb() skip when `make test` did not give the .deb files, and fail in CI instead."""
+
+    def test_skip_on_a_workstation(self) -> None:
+        for find in (harness.debs, harness.ota_deb):
+            with self.subTest(find=find.__name__), mock.patch.dict(os.environ):
+                for name in ("CI", harness.DEBS_VARIABLE, harness.OTA_DEB_VARIABLE):
+                    os.environ.pop(name, None)
+                with self.assertRaises(unittest.SkipTest):
+                    find()
+
+    def test_fail_in_ci(self) -> None:
+        for find, variable in ((harness.debs, harness.DEBS_VARIABLE), (harness.ota_deb, harness.OTA_DEB_VARIABLE)):
+            with self.subTest(find=find.__name__), mock.patch.dict(os.environ, {"CI": "true"}):
+                os.environ.pop(variable, None)
+                try:
+                    find()
+                except unittest.SkipTest as skip:  # caught here, or the subtest would only be counted as skipped
+                    self.fail(f"skipped in CI: {skip}")
+                except AssertionError as error:
+                    self.assertIn(f"{variable} is not set", str(error))
+                else:
+                    self.fail(f"{find.__name__}() returned without {variable}")
+
+
 class WrittenPathsTests(unittest.TestCase):
     def test_link_targets_and_sources_are_not_written(self) -> None:
         trace = "\n".join(

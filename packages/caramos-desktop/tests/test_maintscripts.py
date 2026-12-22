@@ -183,10 +183,16 @@ class ComposeTests(SourceCase):
             "caramos_replace /etc/r1 owner-1|owner-2 /etc/own/r1 ",
             "caramos_put_back /etc/r1 owner-1|owner-2 .distrib",
         ]
-        # The last one first, so that no file is left calling another that has already gone back.
-        undivert = (
-            "caramos_undivert_all /usr/share/x/c.js .real owner-p /usr/share/x/b.js .real owner-p "
-            "/etc/r1 .distrib owner-1|owner-2 /usr/share/h2 .distrib owner-h /usr/share/h1 .distrib owner-h"
+        # The last one first, so that no file is left calling another that has already gone back. Of each: whether it was
+        # a migration's local diversion, and what of ours is at the path: a patched file, a link to our file, or nothing.
+        undivert = "caramos_undivert_all " + " ".join(
+            (
+                "/usr/share/x/c.js .real owner-p  patched",
+                "/usr/share/x/b.js .real owner-p  patched",
+                "/etc/r1 .distrib owner-1|owner-2  /etc/own/r1",
+                "/usr/share/h2 .distrib owner-h local ",
+                "/usr/share/h1 .distrib owner-h  ",
+            )
         )
         line_back = (
             "caramos_line_back /etc/default/g NAME=\"Old\" NAME=`( . /etc/x; echo ${N:-U} ) 2>/dev/null || echo 'U'`"
@@ -440,15 +446,17 @@ class ComposeTests(SourceCase):
         self.assertTrue(real["edition.sh"] <= defined(scripts["preinst"]))
         for name in ("adopt.sh", "divert.sh", "originals.sh", "patches.sh"):
             self.assertFalse(real[name] & defined(scripts["preinst"]), name)
-        for name in ("adopt.sh", "edition.sh", "originals.sh", "patches.sh"):
+        for name in ("adopt.sh", "edition.sh", "patches.sh"):
             self.assertFalse(real[name] & defined(scripts["postinst"]), name)
-        # A function that a fragment calls, and only in the script of that fragment.
-        scripts = self.compose(self.source({"20-a.prerm": "caramos_put_back /etc/x owner - \n"}))
-        self.assertTrue(real["originals.sh"] <= defined(scripts["prerm"]))
-        self.assertNotIn("caramos_put_back", defined(scripts["postinst"]))
+        # Diversions are in every other script, and divert.sh needs a function of originals.sh.
+        for script in ("postinst", "prerm", "postrm"):
+            self.assertTrue(real["divert.sh"] | real["originals.sh"] <= defined(scripts[script]), script)
+        # A function that a fragment calls.
+        scripts = self.compose(self.source({"20-a.preinst": "caramos_put_back /etc/x owner - \n"}))
+        self.assertTrue(real["originals.sh"] <= defined(scripts["preinst"]))
         # A comment is no call.
-        scripts = self.compose(self.source({"20-a.prerm": "# like caramos_put_back\ntrue\n"}))
-        self.assertNotIn("caramos_put_back", defined(scripts["prerm"]))
+        scripts = self.compose(self.source({"20-a.preinst": "# like caramos_put_back\ntrue\n"}))
+        self.assertNotIn("caramos_put_back", defined(scripts["preinst"]))
 
     def test_libraries_bring_what_they_use(self) -> None:
         lib = RECORDING_LIB | {
@@ -927,7 +935,8 @@ UNIT = "[Unit]\nDescription=x\n[Service]\nExecStart=/bin/true\n[Install]\nWanted
 
 
 class BuiltWithDebhelperTests(unittest.TestCase):
-    """A small source package with the real debian/rules, tools/ and lib/, built by dpkg-buildpackage."""
+    """A small source package with the real tools/ and lib/ and debian/rules but for its empty override of
+    dh_installsystemd, built by dpkg-buildpackage (test_order_and_apps.BuildStepTests builds with the rules as they are)."""
 
     PACKAGE = "caramos-settings-xfce"
 
@@ -955,7 +964,12 @@ class BuiltWithDebhelperTests(unittest.TestCase):
         (source / "lib").unlink()
         for folder in ("lib", "tools"):
             shutil.copytree(PACKAGE_DIR / folder, source / folder)
-        shutil.copy(PACKAGE_DIR / "debian/rules", source / "debian/rules")
+        # The real rules, but for the empty override of dh_installsystemd (no snippets, 2c Task 1): this test wants
+        # debhelper's part in the scripts, to see that ours keep it.
+        rules = (PACKAGE_DIR / "debian/rules").read_text(encoding="utf-8")
+        assert "\noverride_dh_installsystemd:\n" in rules, "debian/rules lost its empty override of dh_installsystemd"
+        (source / "debian/rules").write_text(rules.replace("\noverride_dh_installsystemd:\n", "\n"), encoding="utf-8")
+        (source / "debian/rules").chmod(0o755)
         payload = source / "payload" / cls.PACKAGE
         for path, text in (
             ("usr/lib/systemd/system/caramos-x.service", UNIT),

@@ -1,0 +1,13 @@
+--- a/5.8/applet.js
++++ b/5.8/applet.js
+@@ -1315,8 +1315,8 @@
+                             'https://www.qwant.com/?q=',
+                             this.settings.webSearchCustomURL][this.settings.webSearchOption - 1];
+ 
+-            const gicon = new Gio.FileIcon({
+-                file: Gio.file_new_for_path(this.metadata.path + '/../icons/' + iconName)
++            const gicon = new Gio.ThemedIcon({
++                name: 'edit-find-symbolic'
+             });
+ 
+             otherResults.push({

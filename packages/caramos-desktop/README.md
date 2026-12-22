@@ -47,10 +47,28 @@ every kind but the script fragments. `debian/rules` runs the tool twice; a wrong
 | Vendored files | `debian/copyright.d/<NN>-<area>`: DEP-5 stanzas | Added to the `copyright` file of every binary package. |
 | Say which old files may be deleted | `data/leftovers/<NN>-<area>.txt`: `<target path>`, two spaces, `#` and the reason | [data/leftovers/README](data/leftovers/README). |
 
+A file that has to be made at build time comes from a build step: an executable `debian/build.d/<NN>-<name>` that
+`debian/rules` runs in the package folder, before `dh_install`, in the order of the names. It writes into
+`debian/<binary>/`; a step that is not executable, or that fails, fails the build (`debian/build.d/README`).
+
+`debian/rules` has no systemd snippets (an empty `override_dh_installsystemd`): a unit in `payload/` is shipped and nothing
+else happens, so the area that ships a unit with an `[Install]` section enables it in its own postinst (and purges it in its
+postrm). A test fails when a built package ships such a unit that its postinst does not name.
+
 `<owner>` may name alternatives where it depends on the edition, `mint-info-cinnamon|mint-info-xfce`, but not in
 `.patches`. The owner need not be installed: the line takes effect when it comes. `local:.distrib` marks a path that a
 migration of caramos-ota diverted: the diversion changes hands, and no file moves. A package never ships a file at a path
 that one of its lines names.
+
+Two rules for a later version of a `.replace` line, and one for every diverted path:
+
+- **Ship the own file one version longer than its line.** dpkg deletes the files that the new version no longer has when
+  it unpacks it, and the scripts take the link away only when it is configured. In between, and for as long as that
+  fails, the link of a file that went together with its line leads nowhere.
+- **A line that moves to another of our packages needs a new version of the receiving one** after the giving one has let
+  go. Until then the receiving one logs `divert: <path> is already diverted by <the old package>, left alone`.
+- What a person puts at a hidden path or in the place of our link, or had at `<target path>.distrib`, goes to
+  `.dpkg-old` next to it, with the log line `divert: replaced <path>, which was not ours`.
 
 A fragment may call these functions of `lib/`; the tool writes the calls of all others from the lines above. The tool
 copies each file of `lib/` whose functions a script uses into it, because a preinst runs before its package is unpacked.
@@ -140,6 +158,11 @@ the real tool composed from the real `lib/`, and `failpoints`, a copy of a packa
 (`FakeRoot.dpkg(..., fail_at="preinst")`, `"unpack"`, `"postinst"`) or be killed as in a power cut (`fail_at="kill"`,
 `kill_at=n`: before the n-th command that changes a file). A call in which no script has the failure point it asks for is
 an error, so a forgotten `failpoints` never gives a green test. No released script has a failure point.
+
+`tests/test_divert.py` kills dpkg before every command of `lib/divert.sh` that changes a file, and lets each of them
+fail, over installs, upgrades and removals. `make test` runs seven of these sweeps. `CARAMOS_SWEEPS=all` runs all 21,
+which take about a quarter of an hour of processor time; the workflow `diversion-sweeps.yml` does that when the library
+or its tests change.
 
 The tests refuse to run as root (`sudo make test`): dpkg runs the maintainer scripts outside a chroot there, so a path
 without `$DPKG_ROOT` would change the real system. The scripts get a minimal environment (`PATH`, `LANG`, `LC_ALL`,

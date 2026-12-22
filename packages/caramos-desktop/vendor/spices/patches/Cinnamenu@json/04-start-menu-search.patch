@@ -1,0 +1,100 @@
+--- a/5.8/applet.js
++++ b/5.8/applet.js
+@@ -20,6 +20,8 @@
+ const Mainloop = imports.mainloop;
+ 
+ const {_, graphemeBaseChars, searchStr} = require('./utils');
++// CaramOS: the Start Menu search (caramosSearch.js, from caramos-ota): CaramOS's ranking and the App Center's apps.
++const caramosSearch = require('./caramosSearch');
+ const {Display} = require('./display');
+ const {getWebBookmarksAsync} = require('./browserBookmarks');
+ const {searchBrowserHistory} = require('./browserHistory');
+@@ -1123,10 +1125,12 @@
+         let previousResultsStr = "";
+         let calculatorMode = false;
+         let applicationResults = [];
++        let caramosAppCenter = {title: '', results: []};
+         let fileResults = [];
+         let otherResults = [];
+         if (!PREFIX_USED) {
+-            applicationResults = this.apps.searchApplications(pattern);
++            applicationResults = caramosSearch.searchApps(this, pattern_raw);
++            caramosAppCenter = caramosSearch.appCenterResults(this, pattern_raw, applicationResults);
+             fileResults = this.searchFavoriteFiles(pattern)
+                         .concat(this.recentsEnabled ? this.searchRecent(pattern) : []);
+             otherResults = this.settings.showPlaces ? this.searchPlaces(pattern) : [];
+@@ -1175,6 +1179,7 @@
+ 
+             let resultsStr = "";
+             applicationResults.forEach(result => resultsStr += result.name);
++            caramosAppCenter.results.forEach(result => resultsStr += result.name);
+             fileResults.forEach(result => resultsStr += result.name);
+             otherResults.forEach(result => resultsStr += result.name);
+             webBookmarksResults.forEach(result => resultsStr += result.name);
+@@ -1200,6 +1205,9 @@
+             if (applicationResults.length > 0) {
+                 this.display.appsView.populate_add(applicationResults, _('Applications'));
+             }
++            if (caramosAppCenter.results.length > 0) {
++                this.display.appsView.populate_add(caramosAppCenter.results, caramosAppCenter.title);
++            }
+             if (fileResults.length > 0) {
+                 this.display.appsView.populate_add(fileResults, _('Files'));
+             }
+@@ -1396,7 +1404,8 @@
+         }
+ 
+         //---emoji search------
+-        if (pattern.length > 2 && this.settings.enableEmojiSearch && !PREFIX_USED ||
++        // CaramOS: emoji only after "e "; at every key they filled the results and cost the most time.
++        if (false && this.settings.enableEmojiSearch ||
+                                                     EMOJI_PREFIX && pattern.length >= 4) {
+             let epattern = pattern;
+             if (EMOJI_PREFIX) {
+@@ -1420,15 +1429,16 @@
+                 }
+             });
+ 
+-            emojiResults.sort((a, b) => a.score < b.score);
++            emojiResults.sort((a, b) => b.score - a.score);
+             if (emojiResults.length > 36) {
+                 emojiResults.length = 36;
+             }
+         }
+ 
+         //----home folder search--------
+-        Meta.later_add(Meta.LaterType.IDLE, () => {
+-            if (!(pattern.length > 1 && this.settings.searchHomeFolder && !PREFIX_USED ||
++        // CaramOS: from the third letter, once typing pauses, so the keys do not wait for the disk.
++        GLib.timeout_add(GLib.PRIORITY_DEFAULT, 300, () => {
++            if (!(pattern.length > 2 && this.settings.searchHomeFolder && !PREFIX_USED ||
+                                                 FILE_PREFIX && pattern.length >= 3)) {
+                 return;
+             }
+--- a/5.8/utils.js
++++ b/5.8/utils.js
+@@ -22,7 +22,8 @@
+ const graphemeBaseChars = s =>
+ //decompose and remove discritics (blocks: Combining Diacritical Marks,
+ //Combining Diacritical Marks Extended and Combining Diacritical Marks Supplement)
+-            s.normalize('NFKD').replace(/[\u0300-\u036F\u1AB0-\u1AFF\u1DC0-\u1DFF]/g, "");
++            s.normalize('NFKD').replace(/[\u0300-\u036F\u1AB0-\u1AFF\u1DC0-\u1DFF]/g, "")
++                .replace(/đ/g, 'd').replace(/Đ/g, 'D'); // CaramOS: đ is d without its stroke
+ 
+ function escapeRegExp(str) {
+     // from: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Regular_Expressions
+@@ -190,7 +191,13 @@
+     return score;
+ };
+ 
+-const searchStr = (q, str, noFuzzySearch = false, noSubStringSearch = false) => {
++// CaramOS: searchStr matches the way the Start Menu's apps do (caramosSearch.js, from caramos-ota).
++let caramosSearchModule = null;
++const searchStr = (q, str, noFuzzySearch = false, noSubStringSearch = false) =>
++    (caramosSearchModule = caramosSearchModule || require('./caramosSearch'))
++        .textScore(q, str, noFuzzySearch, noSubStringSearch);
++
++const cinnamenuSearchStr = (q, str, noFuzzySearch = false, noSubStringSearch = false) => {
+     const separatorIndex = q.indexOf(" ");
+     if (separatorIndex < 1) {
+         return searchStrPart(q, str, noFuzzySearch, noSubStringSearch);

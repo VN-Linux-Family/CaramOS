@@ -1,0 +1,131 @@
+--- a/5.8/appsview.js
++++ b/5.8/appsview.js
+@@ -514,6 +514,9 @@
+         this.applicationsScrollBox.set_clip_to_allocation(true);
+         this.applicationsScrollBox.set_auto_scrolling(this.applet.settings.enableAutoScroll);
+         this.applicationsScrollBox.set_mouse_scrolling(true);
++        // CaramOS: Ctrl + mouse wheel over the apps changes the size of their icons.
++        this.appsViewSignals.connect(this.applicationsScrollBox, 'scroll-event',
++                                        (actor, event) => this._caramosCtrlScroll(event));
+         this.appsViewSignals.connect(this.applicationsScrollBox, 'button-release-event',
+             (actor, event) => {
+                 if (event.get_button() === Clutter.BUTTON_SECONDARY  &&
+@@ -676,9 +679,106 @@
+         this.currentGridViewColumnCount = newcolumnCount;
+     }
+ 
++    // CaramOS: Ctrl + mouse wheel over the apps changes the size of their icons, a step per notch, as on Windows.
++    // Notches are counted from the up and down scroll events, like Cinnamon's window switcher does: X11 reports
++    // every wheel notch that way, next to smooth scroll events whose first one after the pointer moves carries no
++    // delta. The smooth events are swallowed, so the list does not scroll meanwhile.
++    _caramosCtrlScroll(event) {
++        if ((event.get_state() & Clutter.ModifierType.CONTROL_MASK) === 0) {
++            return Clutter.EVENT_PROPAGATE;
++        }
++        const direction = event.get_scroll_direction();
++        let step;
++        if (direction === Clutter.ScrollDirection.UP) {
++            step = 1;
++        } else if (direction === Clutter.ScrollDirection.DOWN) {
++            step = -1;
++        } else if (direction === Clutter.ScrollDirection.SMOOTH) {
++            return Clutter.EVENT_STOP;
++        } else {
++            return Clutter.EVENT_PROPAGATE;
++        }
++        const isList = this.applet.settings.applicationsViewMode === ApplicationsViewMode.LIST;
++        const sizes = isList ? [16, 20, 24, 28, 32, 40, 48, 56, 64]
++                             : [24, 28, 32, 36, 40, 44, 48, 54, 60, 64, 72, 80, 88, 96, 108, 120, 128];
++        const current = this._caramosTargetSize ||
++            (isList ? this.applet.settings.appsListIconSize : this.applet.settings.appsGridIconSize);
++        const next = step > 0 ? sizes.find(size => size > current)
++                              : sizes.slice().reverse().find(size => size < current);
++        if (next === undefined) {
++            return Clutter.EVENT_STOP;
++        }
++        this._caramosTargetSize = next;
++        if (!this._caramosResizeLater) {
++            // Once per frame: a fast roll grows the icons step by step without piling up work.
++            this._caramosResizeLater = imports.gi.Meta.later_add(imports.gi.Meta.LaterType.BEFORE_REDRAW, () => {
++                this._caramosResizeLater = 0;
++                const size = this._caramosTargetSize;
++                this._caramosTargetSize = 0;
++                // The binding saves the size without calling the settings callback, which rebuilds the whole menu
++                // and closes it.
++                this.applet.settings[isList ? 'appsListIconSize' : 'appsGridIconSize'] = size;
++                this._caramosResizeIcons(size, isList);
++                return false;
++            });
++        }
++        return Clutter.EVENT_STOP;
++    }
++
++    // Resize the icons of the buttons in place and lay the grid out again: creating the buttons again takes
++    // about twice as long, too long for every notch.
++    _caramosResizeIcons(size, isList) {
++        const adjustment = this.applicationsScrollBox.vscroll.adjustment;
++        const room = adjustment.upper - adjustment.page_size;
++        const ratio = room > 0 ? adjustment.value / room : 0;
++        let other = false;
++        this.buttonStore.forEach(button => {
++            const icon = button ? button.icon : null;
++            if (icon instanceof St.Icon) {
++                icon.set_icon_size(size);
++            } else if (icon instanceof St.Label) { // an emoji
++                icon.set_style('color: white; font-size: ' + Math.round(size * 0.85) + 'px;');
++            } else if (icon) {
++                other = true;
++            }
++        });
++        if (other) {
++            this._caramosRecreateButtons();
++            return;
++        }
++        if (!isList) {
++            this.resizeGrid();
++        }
++        imports.gi.Meta.later_add(imports.gi.Meta.LaterType.IDLE, () => {
++            adjustment.set_value(Math.max(0, ratio * (adjustment.upper - adjustment.page_size)));
++            return false;
++        });
++    }
++
++    _caramosRecreateButtons() {
++        const adjustment = this.applicationsScrollBox.vscroll.adjustment;
++        const room = adjustment.upper - adjustment.page_size;
++        const ratio = room > 0 ? adjustment.value / room : 0;
++        this.clearAppsView();
++        this.buttonStore.forEach(button => { if (button) button.destroy(); });
++        this.buttonStore = [];
++        if (this.applet.searchActive) {
++            this.applet.previousSearchPattern = '';
++            this.applet._onSearchTextChanged();
++        } else {
++            this.applet.setActiveCategory(this.applet.currentCategory);
++        }
++        imports.gi.Meta.later_add(imports.gi.Meta.LaterType.IDLE, () => {
++            adjustment.set_value(Math.max(0, ratio * (adjustment.upper - adjustment.page_size)));
++            return false;
++        });
++    }
++
+     getGridValues() {
+         const gridBoxUsableWidth = this.applet.display.currentGridBoxUsableWidth;
+-        const minColumnWidth = Math.max(140, this.applet.settings.appsGridIconSize * 1.2);
++        // CaramOS: the columns follow the icon size, so smaller icons fit more apps in a row and bigger ones
++        // fewer. 64 px, the default, keeps Cinnamenu's 140 px columns; 24 px gives 82 px and 128 px 233 px.
++        const minColumnWidth = Math.round(140 * (Math.max(24, this.applet.settings.appsGridIconSize) + 32) / 96);
+         const columns = Math.floor(gridBoxUsableWidth / (minColumnWidth * global.ui_scale));
+         const columnWidth = Math.floor(gridBoxUsableWidth / columns);
+ 
+@@ -731,6 +831,10 @@
+ 
+     destroy() {
+         this.appsViewSignals.disconnectAllSignals();
++        if (this._caramosResizeLater) {
++            imports.gi.Meta.later_remove(this._caramosResizeLater);
++            this._caramosResizeLater = 0;
++        }
+         this.headerText.destroy();
+         this.applicationsListBox.destroy();
+         this.applicationsGridBox.destroy();

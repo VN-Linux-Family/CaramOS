@@ -1,0 +1,58 @@
+# Every way to cut a dpkg call short while CaramOS's packages divert files of other packages
+# (packages/caramos-desktop/lib/divert.sh): dpkg killed before each command, and each command failing, for every call
+# that dpkg can make of the scripts, with what a person or the next update may do after it. `make test` in pr-checks.yml
+# runs seven of these sweeps for every pull request; all of them take too long for that, so they run only when something
+# that they test changes.
+name: diversion sweeps
+
+on:
+  pull_request:
+    branches: [main, caramos-1.7-packages]
+    paths:
+      - .github/workflows/diversion-sweeps.yml
+      - packages/caramos-desktop/lib/common.sh
+      - packages/caramos-desktop/lib/divert.sh
+      - packages/caramos-desktop/lib/originals.sh   # divert.sh asks it which file a person has fixed
+      - packages/caramos-desktop/lib/patches.sh
+      - packages/caramos-desktop/tests/fakepkg.py
+      - packages/caramos-desktop/tests/harness.py
+      - packages/caramos-desktop/tests/test_divert.py
+  push:
+    branches: [main, caramos-1.7-packages]
+    paths:
+      - .github/workflows/diversion-sweeps.yml
+      - packages/caramos-desktop/lib/common.sh
+      - packages/caramos-desktop/lib/divert.sh
+      - packages/caramos-desktop/lib/originals.sh
+      - packages/caramos-desktop/lib/patches.sh
+      - packages/caramos-desktop/tests/fakepkg.py
+      - packages/caramos-desktop/tests/harness.py
+      - packages/caramos-desktop/tests/test_divert.py
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new push to the same pull request cancels the run of the previous one.
+concurrency:
+  group: diversion-sweeps-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  sweeps:
+    name: dpkg cut short at every command, all sweeps
+    runs-on: ubuntu-24.04
+    # About 15 minutes of processor time on four cores; a call that hangs must not hold the job for 6 hours.
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install fakeroot
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends dpkg-dev fakeroot
+      - name: All sweeps
+        # They build their own small packages, so nothing has to be built before.
+        working-directory: packages/caramos-desktop/tests
+        env:
+          CARAMOS_SWEEPS: all
+        run: python3 -B -m unittest -v test_divert.KilledAnywhereTests

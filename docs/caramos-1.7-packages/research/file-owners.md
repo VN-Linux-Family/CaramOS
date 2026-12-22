@@ -1,8 +1,8 @@
 # Owners of every file the 1.7 packages take over (phase 0, item 4)
 
-Checked on 2026-12-20, and again on 2026-12-22 with seven more paths, in the root file systems of the two released
+Checked on 2026-12-20, and again on 2026-12-22 with thirteen more paths, in the root file systems of the two released
 1.5.4 ISOs, `CaramOS-1.5.4-cinnamon-amd64.iso` and `CaramOS-1.5.4-xfce-amd64.iso`. The paths are those of
-[takeover-paths.txt](takeover-paths.txt) (496 paths; its header says where they come from and what is left out). For
+[takeover-paths.txt](takeover-paths.txt) (502 paths; its header says where they come from and what is left out). For
 each path and ISO:
 
 - **kind**: `f` file, `d` directory, `l` symlink, `-` absent from the image;
@@ -28,8 +28,8 @@ the adoption tables of design 4.5 still need the checksums of every old ISO and 
 
 | Class | Cinnamon | Xfce | What phase 2 does with it |
 |---|---|---|---|
-| Paths listed | 496 | 496 | |
-| Absent from the image | 90 | 86 | nothing to adopt on these images: the other edition's files; files of later migrations; paths design 4.1 adds; files a hook or a migration removes or moves away where it finds them (`/etc/xdg/autostart/ibus*.desktop`; `/etc/xdg/autostart-disabled/` is made only when there is one to move, and these images had none); files only other machines have: older installs (`Cinnamenu@json/3.2/applet.js`, the `/usr/local/bin/caramos-fcitx5-*` that v1_0_9 removes) or a set-up lab (`/etc/veyon/keys`); what the build lost (the 16 Tela-circle logos, `Watermark@germanfr`) |
+| Paths listed | 502 | 502 | |
+| Absent from the image | 96 | 92 | nothing to adopt on these images: the other edition's files; files of later migrations; paths design 4.1 adds; files a hook or a migration removes or moves away where it finds them (`/etc/xdg/autostart/ibus*.desktop`; `/etc/xdg/autostart-disabled/` is made only when there is one to move, and these images had none); files only other machines have: older installs (`Cinnamenu@json/3.2/applet.js`, the `/usr/local/bin/caramos-fcitx5-*` that v1_0_9 removes) or a set-up lab (`/etc/veyon/keys`); what the build lost (the 16 Tela-circle logos, `Watermark@germanfr`) |
 | **Owned by no package** (present) | 364 | 373 | adopt by checksum or ship as is (design 4.5, step 3) |
 | — of them regular files under `/etc` | 43 | 62 | become conffiles once a package ships them: `.caramos-adopt` (design 4.5) |
 | **Owned by a Mint or Ubuntu package** | 40 | 35 | divert or leave (design 4.2, B); listed below |

@@ -164,6 +164,16 @@ class Diversion:
     def local_argument(self) -> str:
         return "local" if self.local else ""
 
+    @property
+    def ours(self) -> str:
+        """What of this package is at the target: a patched file, a link to the own file, or nothing. The scripts tell
+        a person's file from it."""
+        return "patched" if self.kind == "patches" else self.own_file
+
+    @property
+    def undivert_arguments(self) -> str:
+        return _words(self.target, self.suffix, self.owner, self.local_argument, self.ours)
+
 
 def _words(*arguments: str) -> str:
     return " ".join(shlex.quote(argument) for argument in arguments)
@@ -590,9 +600,7 @@ class _Package:
         declared = [line for kind in ("hide", "replace", "patches") for line in self.diversions[kind]]
         undivert = [
             *_origins(line.place for line in reversed(declared)),
-            " ".join(
-                ["caramos_undivert_all", *(_words(line.target, line.suffix, line.owner) for line in reversed(declared))]
-            ),
+            " ".join(["caramos_undivert_all", *(line.undivert_arguments for line in reversed(declared))]),
         ]
         patches = self.diversions["patches"]
         flag = []

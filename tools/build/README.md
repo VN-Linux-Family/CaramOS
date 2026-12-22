@@ -83,9 +83,9 @@ pull requests into, and pushes to, `caramos-1.7-packages` that change `packages/
 (`tools/qa/keys/**`) and the scripts its build steps call (`.github/scripts/launchpad-like-build.sh`,
 `scripts/config.sh`, `scripts/utils.sh`, `scripts/ota_bootstrap.sh`). caramos-ota's tests also read `config/` and the
 App Center submodule; those stay out, as `pr-checks.yml` runs the tests on every pull request. Other pull requests get
-no entry at all, because a skipped job would block the merge gate. Its one job, `caramos-desktop dependencies and piuparts install/purge (Cinnamon,
-Xfce)`, is an extra required check on the package pull requests. It is its own workflow, not a job of `pr-checks.yml`,
-so the few-minute PR checks stay as they are (design 4.9 step 3).
+no entry at all, because a skipped job would block the merge gate. Its one job, `caramos-desktop dependencies and
+piuparts install/purge (Cinnamon, Xfce)`, is an extra required check on the package pull requests. It is its own
+workflow, not a job of `pr-checks.yml`, so the few-minute PR checks stay as they are (design 4.9 step 3).
 
 The steps:
 
@@ -165,12 +165,38 @@ oracular on, and the package of the newer series needs `libjs-sphinxdoc (>= 8.2)
 workflow runs Debian 13's piuparts (1.6.0) in a privileged `debian:trixie` container, against the noble chroot of the
 edition base; `--bindmount` puts the local repository at the same path in the chroot.
 
+The command the workflow runs, from the top of the checkout. `<bases>` is the folder of the edition bases, `<repo>`
+the local repository and `<logs>` a folder for the logs, all absolute paths:
+
 ```bash
-piuparts --basetgz=<edition base> --distribution=noble --mirror "http://archive.ubuntu.com/ubuntu main universe" \
-  --bindmount=<repo> --extra-repo="<sources_line>" --no-upgrade-test \
-  --scriptsdir=tools/build/piuparts-scripts --ignore=/etc/caramos-release --warn-on-debsums-errors \
+docker build --quiet --tag caramos-piuparts - <<'EOF'
+FROM debian:trixie
+RUN export DEBIAN_FRONTEND=noninteractive \
+ && apt-get update -qq \
+ && apt-get install -y -qq --no-install-recommends piuparts >/dev/null \
+ && rm -rf /var/lib/apt/lists/*
+EOF
+sources=$(python3 -I tools/build/local_repo.py sources <repo>)
+mkdir -p <logs>
+docker run --rm --privileged \
+  -v "<bases>:<bases>" -v "<repo>:<repo>" -v "<logs>:<logs>" -v "${PWD}:${PWD}:ro" -w "${PWD}" \
+  caramos-piuparts piuparts \
+  --basetgz=<bases>/<edition>.tgz \
+  --distribution=noble \
+  --mirror "http://archive.ubuntu.com/ubuntu main universe" \
+  --bindmount=<repo> \
+  --extra-repo="${sources}" \
+  --no-upgrade-test \
+  --scriptsdir="${PWD}/tools/build/piuparts-scripts" \
+  --ignore=/etc/caramos-release \
+  --ignore=/var/log/caramos-ota/ \
+  --ignore-regex='/var/log/caramos-ota/.*' \
+  --warn-on-debsums-errors \
+  --log-file=<logs>/<edition>.log \
   --apt caramos-desktop-<edition>
 ```
+
+The workflow mounts all of `${RUNNER_TEMP}`, which holds the bases, the repository and the logs, with one `-v`.
 
 - `--ignore=/etc/caramos-release`: caramos-ota's helper writes it (it is caramos-ota's file, not
   `caramos-settings-common`'s), and no package owns it. `/var/lib/caramos-ota/` goes with caramos-ota's own purge.

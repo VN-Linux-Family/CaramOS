@@ -1,42 +1,50 @@
 # Put back what CaramOS changed in the files of other packages (design 4.1.1). What a person changed there stays.
 #
-# A step whose failure would put half a text in place says `|| return`: in `caramos_put_back ... || true` the shell
-# ignores `set -e`, also inside the function.
+# Every step that can fail says `|| return`: when the call stands in a condition (`caramos_put_back ... || true`, `if`)
+# sh ignores `set -e` in the function too, and the next step would go on with half a file.
 
 # caramos_put_back PATH OWNER SUFFIX SHA256...: give OWNER's file its original content, the reference copy with the md5
 # that dpkg records. dpkg then no longer takes the file for edited, and asks nobody about it at OWNER's next update.
 # SUFFIX is `-` for a file in use: only a content that CaramOS wrote (SHA256...) goes back. Otherwise it is what a
-# diversion added to the name of PATH: nobody reads that file, so whatever is there goes back.
+# diversion of this package added to the name of PATH: nobody reads that file, so whatever is there goes back. Without
+# such a diversion the file is somebody else's.
 caramos_put_back() {
-    local path owner suffix file recorded sha256 known copy
+    local path owner suffix by file recorded sha256 replace copy
     path=$1
     owner=$2
     suffix=${3#-}
     shift 3
+    if [ -n "$suffix" ]; then
+        by=$(dpkg-divert --listpackage "$path") || return
+        if [ -z "$by" ] || [ "$by" != "$DPKG_MAINTSCRIPT_PACKAGE" ]; then
+            return 0
+        fi
+    fi
     file=$DPKG_ROOT$path$suffix
-    rm -f -- "$file.caramos-new"
+    rm -f -- "$file.caramos-new" || return
     if [ ! -e "$file" ] && [ ! -L "$file" ]; then
         return 0
     fi
-    recorded=$(caramos_recorded_md5 "$owner" "$path")
+    recorded=$(caramos_recorded_md5 "$owner" "$path") || return
     if [ -z "$recorded" ]; then
         caramos_log "original: no record of $path, left as it is"
         return 0
     fi
-    known=
-    if [ -L "$file" ]; then
-        known=$suffix
-    elif [ -f "$file" ]; then
+    # Whether what is there may go. Not a link in use, nor a folder: a person made it.
+    replace=no
+    if [ -f "$file" ] && [ ! -L "$file" ]; then
         if [ "$(caramos_md5 "$file")" = "$recorded" ]; then
             return 0
         fi
         sha256=$(caramos_sha256 "$file")
         case " $* " in
-            *" ${sha256:-unreadable} "*) known=yes ;;
-            *) known=$suffix ;;
+            *" ${sha256:-unreadable} "*) replace=yes ;;
         esac
     fi
-    if [ -z "$known" ]; then
+    if [ -n "$suffix" ] && { [ -f "$file" ] || [ -L "$file" ]; }; then
+        replace=yes
+    fi
+    if [ "$replace" = no ] || caramos_original_fixed "$file"; then
         caramos_log "original: kept user file $path"
         return 0
     fi
@@ -56,18 +64,28 @@ caramos_put_back() {
 caramos_line_back() {
     local file number new
     file=$DPKG_ROOT$1
-    rm -f -- "$file.caramos-new"
+    rm -f -- "$file.caramos-new" || return
     if [ ! -f "$file" ] || [ -L "$file" ]; then
         return 0
     fi
-    # LC_ALL=C and -a: the file may hold bytes that are no text in the language of the system.
-    number=$(LC_ALL=C grep -naxF -e "$2" -- "$file" | cut -d : -f 1)
+    # LC_ALL=C and -a: the file may hold bytes that are no text in the language of the system. grep exits 1 when there
+    # is no such line, and 2 when it could not read the file.
+    number=$(LC_ALL=C grep -naxF -e "$2" -- "$file") || [ "$?" = 1 ] || return
+    number=$(printf '%s\n' "$number" | cut -d : -f 1) || return
     case "$number" in
         '' | *[!0-9]*) return 0 ;; # none, or one number per line: several
     esac
-    new=$(printf '%s\n' "$3" | LC_ALL=C sed 's/[\\&/]/\\&/g')
-    # sed, not awk: it adds no line end to a last line that has none.
-    LC_ALL=C sed "${number}s/.*/$new/" < "$file" > "$file.caramos-new" || return
+    if caramos_original_fixed "$file"; then
+        caramos_log "original: kept user file $1"
+        return 0
+    fi
+    new=$(printf '%s\n' "$3" | LC_ALL=C sed 's/[\\&/]/\\&/g') || return
+    # sed, not awk: it adds no line end to a last line that has none. Closed to everybody else until it has the mode of
+    # the file, which a person may have closed.
+    (
+        umask 077
+        LC_ALL=C sed "${number}s/.*/$new/" < "$file" > "$file.caramos-new"
+    ) || return
     caramos_original_settle "$file" || return
     caramos_log "original: put back one line of $1"
 }
@@ -79,4 +97,14 @@ caramos_original_settle() {
         cp --attributes-only --preserve=mode,ownership -T -- "$1" "$1.caramos-new" || return
     fi
     caramos_settle "$1.caramos-new" "$1"
+}
+
+# caramos_original_fixed FILE, on disk: whether no rename can replace FILE because a person wanted it so: it or its
+# folder has the attribute i or a (chattr), or something is mounted over it. That is no failure, which would stop apt at
+# every try. A full or a read-only disk is one.
+caramos_original_fixed() {
+    if [ ! -L "$1" ] && mountpoint -q -- "$1"; then
+        return 0
+    fi
+    lsattr -d -- "$1" "$(dirname -- "$1")" 2>/dev/null | grep -q '^[^ ]*[ai]'
 }

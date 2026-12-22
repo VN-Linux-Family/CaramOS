@@ -234,7 +234,8 @@ class OriginalsTests(RootCase):
     def test_reinstall_changes_nothing(self) -> None:
         root = self.new_root(self.owner_1)
         root.write(CONF, OLD)
-        root.install(self.ours_1)
+        self.assertEqual(said(root.install(self.ours_1)), [f"original: put back {CONF}"])
+        self.assertEqual(root.read(CONF), MINT)
         before = identity(root.base / "etc/o.conf")
         self.assertEqual(said(root.install(self.ours_1)), [])
         self.assertEqual(identity(root.base / "etc/o.conf"), before)
@@ -273,15 +274,19 @@ caramos_put_back {CONF} owner .distrib
 
     def test_killed_anywhere(self) -> None:
         # Every moment of an install: both files are whole, and `--configure -a`, or a purge, leaves nothing half done.
+        # A person closed the second one, and nobody else can read what is written next to it either.
         deb = failpoints(self.with_line_back("cut"), self.debs)
-        kills = 0
+        kills = halves = 0
         for kill_at in itertools.count(1):
             with self.subTest(kill_at=kill_at):
                 roots = [self.new_root(self.owner_1), self.new_root(self.owner_1)]
                 for root in roots:
                     root.write(CONF, OLD)
-                    root.write(GRUB, grub_file(GRUB_NOW))
+                    root.write(GRUB, grub_file(GRUB_NOW), mode=0o600)
                     result = root.dpkg("--install", str(deb), kill_at=kill_at)
+                    for half in (root.base / "etc/default").glob("grub.*"):
+                        halves += 1
+                        self.assertEqual(half.stat().st_mode & 0o777, 0o600)
                     self.assertIn(root.read(CONF), (OLD, MINT))
                     self.assertIn(root.read(GRUB), (grub_file(GRUB_NOW), grub_file(GRUB_BACK)))
                 again, purged = roots
@@ -292,6 +297,7 @@ caramos_put_back {CONF} owner .distrib
                 self.assert_succeeded(purged.dpkg("--purge", "cut"))
                 self.assertIn(purged.read(CONF), (OLD, MINT))
                 for root in roots:
+                    self.assertEqual((root.base / GRUB.lstrip("/")).stat().st_mode & 0o777, 0o600)
                     self.assert_nothing_beside(root)
                     self.assert_nothing_beside(root, GRUB)
             if result.returncode != KILLED:
@@ -299,6 +305,7 @@ caramos_put_back {CONF} owner .distrib
                 break
             kills += 1
         self.assertGreater(kills, 0)
+        self.assertGreater(halves, 0)
 
 
 class FunctionTests(RootCase):
@@ -310,21 +317,42 @@ class FunctionTests(RootCase):
             self.root.write(f"/{COPIES}/{release}{CONF}", content)
 
     def sh(self, code: str, *args: str, path: str = "", command: tuple[str, ...] = ()) -> str:
-        """Run the code after the two libraries; return what it printed. `command` runs the shell."""
-        result = subprocess.run(
+        """Run the code after the two libraries, in a script of the package p; return what it printed. `command` runs
+        the shell."""
+        result = self.run_sh(code, *args, path=path, command=command)
+        self.assertEqual((result.returncode, result.stderr), (0, ""))
+        return result.stdout
+
+    def run_sh(
+        self, code: str, *args: str, path: str = "", command: tuple[str, ...] = ()
+    ) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
             [*command, "sh", "-c", f'set -e\n. "{LIB}/common.sh"\n. "{LIB}/originals.sh"\n{code}', "test", *args],
             env={
                 "PATH": path + os.environ["PATH"],
                 "LC_ALL": "C.UTF-8",
                 "DPKG_ROOT": str(self.root.base),
                 "DPKG_ADMINDIR": str(self.root.admindir),
+                "DPKG_MAINTSCRIPT_PACKAGE": "p",
             },
             capture_output=True,
             text=True,
             check=False,
         )
-        self.assertEqual((result.returncode, result.stderr), (0, ""))
-        return result.stdout
+
+    def programs(self, **scripts: str) -> str:
+        """A folder with these programs, to put before $PATH."""
+        tmp = tempfile.TemporaryDirectory(prefix="caramos-originals-bin-")
+        self.addCleanup(tmp.cleanup)
+        for name, script in scripts.items():
+            program = Path(tmp.name, name)
+            program.write_text(f"#!/bin/sh\n{script}\n", encoding="utf-8")
+            program.chmod(0o755)
+        return f"{tmp.name}:"
+
+    def divert(self, *by: str, to: str = f"{CONF}.distrib") -> None:
+        """Record a diversion of the file. No file moves."""
+        self.sh('dpkg-divert --quiet --no-rename --divert "$@" --add ' + CONF, to, *by)
 
     def put_back(self, suffix: str, *known: str) -> str:
         return self.sh('caramos_put_back "$@"', CONF, "owner", suffix, *known)
@@ -397,7 +425,27 @@ class FunctionTests(RootCase):
                 self.assertEqual(printed.splitlines()[-1], "600 12:34")
                 self.assertNotEqual(self.root.read(path), content)
 
+    def test_diversion_of_somebody_else(self) -> None:
+        # .distrib is the name dpkg-divert itself takes, so an administrator's diversion can have it too, or a file of
+        # theirs without any diversion. What this package does not hold, it never touches.
+        for name, by, to in (
+            ("the administrator's", ("--local",), f"{CONF}.distrib"),
+            ("the administrator's, to another name", ("--local",), f"{CONF}.mine"),
+            ("another package's", ("--package", "other"), f"{CONF}.distrib"),
+            ("none", (), ""),
+        ):
+            with self.subTest(name):
+                (self.root.admindir / "diversions").unlink(missing_ok=True)
+                if by:
+                    self.divert(*by, to=to)
+                for path in (f"{CONF}.distrib", f"{CONF}.distrib.caramos-new"):
+                    self.root.write(path, MINE)
+                self.assertEqual(self.put_back(".distrib"), "")
+                for path in (f"{CONF}.distrib", f"{CONF}.distrib.caramos-new"):
+                    self.assertEqual(self.root.read(path), MINE)
+
     def test_diverted_original_in_every_form(self) -> None:
+        self.divert("--package", "p")
         diverted = f"{CONF}.distrib"
         file = self.root.base / diverted.lstrip("/")
         back = f"original: put back {CONF}\n"
@@ -438,15 +486,11 @@ class FunctionTests(RootCase):
     def test_nothing_listed_nothing_changed(self) -> None:
         # The table has no row for the path: every content is a person's, also one that cannot be read.
         self.root.write(CONF, OLD)
-        with tempfile.TemporaryDirectory() as folder:
-            program = Path(folder, "sha256sum")
-            program.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
-            program.chmod(0o755)
-            for name, path in (("read", ""), ("unreadable", f"{folder}:")):
-                with self.subTest(name):
-                    printed = self.sh(f"caramos_put_back {CONF} owner -", path=path)
-                    self.assertEqual(printed, f"original: kept user file {CONF}\n")
-                    self.assertEqual(self.root.read(CONF), OLD)
+        for name, path in (("read", ""), ("unreadable", self.programs(sha256sum="exit 1"))):
+            with self.subTest(name):
+                printed = self.sh(f"caramos_put_back {CONF} owner -", path=path)
+                self.assertEqual(printed, f"original: kept user file {CONF}\n")
+                self.assertEqual(self.root.read(CONF), OLD)
 
     def test_old_temporary_file(self) -> None:
         # After a kill it can hold half a text, or be a link: never written through, never left there.
@@ -464,25 +508,61 @@ class FunctionTests(RootCase):
             self.line_back()
             self.assertEqual((self.root.read(GRUB), self.root.read("/etc/lan.conf")), (f"{GRUB_BACK}\n", MINE))
 
-    def test_half_a_copy_never_gets_the_name(self) -> None:
-        # The disk is full. A fragment that writes `caramos_put_back ... || true` turns `set -e` off inside the function
-        # too, so that the function would go on with what there is.
-        half = f"""\
-case $1 in --attributes-only) exec {shutil.which("cp")} "$@" ;; esac
-for to; do :; done
-printf mi > "$to\""""
-        for command, script, call, path, content in (
-            ("cp", half, f"caramos_put_back {CONF} owner - {sha256(OLD)}", CONF, OLD),
-            ("sed", "printf A=", f"caramos_line_back {GRUB} A=1 A=2", GRUB, "A=1\nB=1\n"),
+    def changes(self) -> list[tuple[str, str, str, str]]:
+        """(file, content before, the call that changes it, content after)."""
+        return [
+            (CONF, OLD, f"caramos_put_back {CONF} owner - {sha256(OLD)}", MINT),
+            (GRUB, "A=1\nB=1\n", f"caramos_line_back {GRUB} A=1 A=2", "A=2\nB=1\n"),
+        ]
+
+    def test_failed_step(self) -> None:
+        # A full disk, a disk that breaks: the old file stays whole, the call fails, and nothing says "put back". Also
+        # in a condition, where sh ignores `set -e` in the function and in all that it calls. The next try finishes.
+        cp = shutil.which("cp")
+        half = f'case $1 in --attributes-only) exec {cp} "$@" ;; esac\nfor to; do :; done\nprintf mi > "$to"\nexit 1'
+        attributes = f'case $1 in --attributes-only) exit 1 ;; esac\nexec {cp} "$@"'
+        for name, programs, files in (
+            ("half a copy", {"cp": half}, (CONF,)),
+            ("half a line", {"sed": "printf A=\nexit 1"}, (GRUB,)),
+            ("no line to write", {"sed": f'case $1 in s*) exit 1 ;; esac\nexec {shutil.which("sed")} "$@"'}, (GRUB,)),
+            ("file not read", {"grep": "exit 2"}, (GRUB,)),
+            ("attributes", {"cp": attributes}, (CONF, GRUB)),
+            ("sync", {"sync": "exit 1"}, (CONF, GRUB)),
+            ("rename", {"mv": "exit 1"}, (CONF, GRUB)),
         ):
-            with self.subTest(command), tempfile.TemporaryDirectory() as folder:
-                program = Path(folder, command)
-                program.write_text(f"#!/bin/sh\n{script}\nexit 1\n", encoding="utf-8")
-                program.chmod(0o755)
-                self.root.write(path, content)
-                code = f'code=0\n{call} || code=$?\necho "failed: $code"'
-                self.assertEqual(self.sh(code, path=f"{folder}:"), "failed: 1\n")
-                self.assertEqual(self.root.read(path), content)
+            path = self.programs(**programs)
+            for file, before, call, after in self.changes():
+                if file not in files:
+                    continue
+                for code in (call, f"code=0\n{call} || code=$?\nexit $code", f"if {call}; then exit 0; fi\nexit 1"):
+                    with self.subTest(name, file=file, code=code):
+                        self.root.write(file, before)
+                        result = self.run_sh(code, path=path)
+                        self.assertEqual((result.returncode, result.stdout), (1, ""))
+                        self.assertEqual(self.root.read(file), before)
+                        self.sh(call)
+                        self.assertEqual(self.root.read(file), after)
+                        self.assert_nothing_beside(self.root, file)
+
+    def test_file_that_a_person_made_fixed(self) -> None:
+        # `chattr +i` or `+a`, on the file or its folder, or something mounted over the file: a rename cannot replace
+        # it. Failing would stop apt at every try, until somebody finds out why.
+        for file, before, call, _ in self.changes():
+            on_disk = self.root.base / file.lstrip("/")
+            lsattr = 'for f; do case $f in {}) echo "----{}----e--- $f" ;; /*) echo "---------e--- $f" ;; esac; done'
+            for name, programs in (
+                ("chattr +i", {"lsattr": lsattr.format(on_disk, "i")}),
+                ("chattr +a", {"lsattr": lsattr.format(on_disk, "a")}),
+                ("chattr +i on the folder", {"lsattr": lsattr.format(on_disk.parent, "i")}),
+                ("mounted", {"mountpoint": f'for f; do :; done\n[ "$f" = {on_disk} ]'}),
+            ):
+                with self.subTest(name, file=file):
+                    self.root.write(file, before)
+                    unchanged = identity(on_disk)
+                    printed = self.sh(call, path=self.programs(**programs))
+                    self.assertEqual(printed, f"original: kept user file {file}\n")
+                    self.assertEqual(identity(on_disk), unchanged)
+                    self.assert_nothing_beside(self.root, file)
 
 
 if __name__ == "__main__":

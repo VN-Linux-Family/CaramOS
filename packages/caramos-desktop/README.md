@@ -60,7 +60,7 @@ postrm). A test fails when a built package ships such a unit that its postinst d
 migration of caramos-ota diverted: the diversion changes hands, and no file moves. A package never ships a file at a path
 that one of its lines names.
 
-Two rules for a later version of a `.replace` line, and one for every diverted path:
+Two rules for a later version of a `.replace` line, and two for every diverted path:
 
 - **Ship the own file one version longer than its line.** dpkg deletes the files that the new version no longer has when
   it unpacks it, and the scripts take the link away only when it is configured. In between, and for as long as that
@@ -68,7 +68,11 @@ Two rules for a later version of a `.replace` line, and one for every diverted p
 - **A line that moves to another of our packages needs a new version of the receiving one** after the giving one has let
   go. Until then the receiving one logs `divert: <path> is already diverted by <the old package>, left alone`.
 - What a person puts at a hidden path or in the place of our link, or had at `<target path>.distrib`, goes to
-  `.dpkg-old` next to it, with the log line `divert: replaced <path>, which was not ours`.
+  `.dpkg-old` next to it, with the log line `divert: replaced <path>, which was not ours`. When something has that
+  name already, both stay: the new one gets the first free `<path>.<n>.dpkg-old`, and the line
+  `divert: kept <path> as <name>` says which. dpkg's own kept conffile comes back the same way after the removal.
+- No line names a path under `/etc/dconf/db/`: dconf compiles every file of such a folder, whatever its name, so a
+  file kept as `.dpkg-old`, `.distrib` or `.real` there would still apply. The tool refuses it.
 
 A fragment may call these functions of `lib/`; the tool writes the calls of all others from the lines above. The tool
 copies each file of `lib/` whose functions a script uses into it, because a preinst runs before its package is unpacked.
@@ -105,7 +109,7 @@ calls made from those lines, `# lib/<name>.sh` above the functions of a library.
 | | `configure`, `triggered`, `abort-remove`, `abort-deconfigure`, `abort-upgrade` | `.patches` |
 | | any | the fragments, then debhelper's part |
 | prerm | any | debhelper's part, then the fragments |
-| | `remove` | undoing every diversion, the last line first |
+| | `remove` | for each `.patches` name, keeping its files together when one diverted file is damaged; undoing every diversion, the last line first |
 | postrm | any | debhelper's part, then the fragments |
 | | `remove`, `purge`, `abort-install`, `abort-upgrade` | putting an adopted file back that was not replaced |
 | | `remove`, `purge`, `abort-install` | deleting the `.caramos-new` that a kill can leave next to a target of `.originals` or `.line-back`; the diversions once more: dpkg runs no prerm for a package that was never configured |
@@ -159,10 +163,34 @@ the real tool composed from the real `lib/`, and `failpoints`, a copy of a packa
 `kill_at=n`: before the n-th command that changes a file). A call in which no script has the failure point it asks for is
 an error, so a forgotten `failpoints` never gives a green test. No released script has a failure point.
 
-`tests/test_divert.py` kills dpkg before every command of `lib/divert.sh` that changes a file, and lets each of them
-fail, over installs, upgrades and removals. `make test` runs seven of these sweeps. `CARAMOS_SWEEPS=all` runs all 21,
-which take about a quarter of an hour of processor time; the workflow `diversion-sweeps.yml` does that when the library
-or its tests change.
+`lib/patches.sh` applies a name's patches at `configure` and whenever the owner's files change (a trigger on the
+diverted names): the owner's series first, then older ones, newest first; a file that 1.x edited goes back to the owner's
+bytes through the name's patches or `.1x-` diffs taken back, else the name waits (`patch: waiting for <name>, ...`). The
+files of a name are written in the order of the lines and given back in the reverse order. Only `patch`'s exit status 0
+with some content counts; 1 means "does not fit", and the owner's files are used (`patch: skipped <name>, using
+upstream`), as they are when the owner ships one of them as a link or no longer at all. dpkg always goes on, whatever
+happens to a name:
+
+- **Something fails** (a full disk, no `patch`): the owner's files are tried once (`patch: <name> failed, using
+  upstream`). When that fails too, or one of them is not as its owner shipped it, the files stay as they are
+  (`patch: <name> failed, its files stay as they are`) until the next update of the owner or of ours.
+- **A file is not ours to change**: somebody else diverts it, a person froze it (`chattr +i`), or it is a folder. All
+  files of a name are asked for before the first is diverted, so nothing changes, and the `divert:` line above says
+  which file it is. If the others were patched before, they go back to their owner and follow its updates. Only next to
+  a patched file that is frozen they stay patched, all of the same old version, until the person takes the lock away.
+- **A diverted file is damaged**, by a power cut (`patch: waiting for <name>, <file> is damaged`): all files of the name
+  keep their content, also when our package is removed, because one that goes back alone could leave the others calling
+  what it no longer has. The owner's next update brings clean files.
+
+A patched file is ours: what a person changes in it does not last. It is gone, without a log line, when the owner's or
+our next update builds the file again, or when our package is removed. An edit made before our package came is kept, and
+the name waits.
+
+`tests/test_divert.py` and `tests/test_patches.py` kill dpkg before every command of `lib/divert.sh` and
+`lib/patches.sh` that changes a file, and let each of them fail, over installs, updates and removals: 18 and 6 such
+sweeps. `make test` runs seven and two of them. `CARAMOS_SWEEPS=all` runs them all, which takes about half an hour of
+processor time; the workflow `diversion-sweeps.yml` does that when the libraries or their tests change, and fails when
+one is skipped.
 
 The tests refuse to run as root (`sudo make test`): dpkg runs the maintainer scripts outside a chroot there, so a path
 without `$DPKG_ROOT` would change the real system. The scripts get a minimal environment (`PATH`, `LANG`, `LC_ALL`,

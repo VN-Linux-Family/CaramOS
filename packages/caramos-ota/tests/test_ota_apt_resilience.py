@@ -16,7 +16,7 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
 
-from caramos_ota import apt, cli
+from caramos_ota import apt, cli, rollout
 
 GITHUB_IO_FAILURE = """E: Failed to fetch https://github.io/./InRelease  Clearsigned file is not valid, got 'NOSPLIT' (does the network require authentication?)
 E: The repository 'https://github.io ./ InRelease' is not signed.
@@ -201,6 +201,16 @@ class CandidateVersionTests(unittest.TestCase):
 
 
 class SelfUpdateTests(unittest.TestCase):
+    """Without a rollout (rollout.URL is empty): tests/test_self_update_gate.py has the ones that wait."""
+
+    def setUp(self) -> None:
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        for patcher in (mock.patch.object(rollout, "STATE_FILE", Path(folder.name) / "rollout.json"),
+                        mock.patch.dict(apt.os.environ, {rollout.URL_ENV: ""})):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
     def run_self_update(self, *, install_ok: bool, status: dict[str, tuple[str, str]], candidates: dict[str, str],
                         apt_busy: bool = False):
         installed = []
@@ -238,8 +248,9 @@ class SelfUpdateTests(unittest.TestCase):
         self.assertIn("nvidia-dkms-470", out)
 
     def test_not_installed_still_stops(self) -> None:
-        _installed, exit_code, out, _execv = self.run_self_update(
+        installed, exit_code, out, _execv = self.run_self_update(
             install_ok=False, status={"caramos-ota": ("ii", "1.3.3-0caramos1")}, candidates={"caramos-ota": "1.3.4-0caramos1"})
+        self.assertEqual(["repair", ["caramos-ota=1.3.4-0caramos1"]], installed)
         self.assertEqual(apt.EXIT_APT, exit_code)
         self.assertIn("Failed to update caramos-ota", out)
 
@@ -252,8 +263,9 @@ class SelfUpdateTests(unittest.TestCase):
         self.assertIn("Another program is installing or updating software", out)
 
     def test_without_a_known_candidate_a_failed_install_stops(self) -> None:
-        _installed, exit_code, _out, _execv = self.run_self_update(
+        installed, exit_code, _out, _execv = self.run_self_update(
             install_ok=False, status={"caramos-ota": ("ii", "1.3.3-0caramos1")}, candidates={})
+        self.assertEqual(["repair", ["caramos-ota"]], installed)
         self.assertEqual(apt.EXIT_APT, exit_code)
 
     def test_a_broken_lotus_is_upgraded_with_the_engine(self) -> None:

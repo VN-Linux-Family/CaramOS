@@ -15,21 +15,26 @@ CaramOS release would write all of them again on every machine.
 | `vendor/*.tar.xz` | The four trees with their final paths, as upstream made them |
 | `vendor/SOURCES.tsv` | Upstream address, commit or release, licence, sha256, and where the bytes were read from |
 | `files/` | CaramOS's own changes, copied over the trees: the six Lotus tray links, the pointer's two theme files, two css files of the theme |
-| `debian/content-history` | One line per version: the number and the sum of everything it installs |
-| `debian/copyright` | The licences; for Tela, what is not settled about its licence |
+| `debian/content-history` | One line per version: the number and the sum of everything a person gets with it |
+| `debian/copyright` | Holders and licences; for Tela, what is not settled about them |
 
 The pointer is called `Bibata-Modern-Classic-CaramOS-base`, because Mint's `mint-cursor-themes` owns
 `Bibata-Modern-Classic` with another drawing.
 
 ## The version names the content
 
-`0.1`, then the next number whenever a shipped byte changes. It is not the CaramOS number and never gets `~test`, so a
-test build and a release are the same package, and a machine unpacks it again only when a picture changed. To change
-something:
+`0.1`, then the next number whenever something changes that a person gets: a picture, the licence text
+(`debian/copyright`) or a field of the package (`debian/control`). It is not the CaramOS number and never gets `~test`,
+so a test build and a release are the same package, and a CaramOS release does not write the pictures again on every
+machine. Going back to an earlier content takes a new number too: two versions may have the same sum.
 
-1. change `files/`, or a pin in `vendor/SOURCES.tsv` and the tarballs (below);
+To change something:
+
+1. change `files/`, `debian/copyright`, `debian/control`, or a pin in `vendor/SOURCES.tsv` and the tarballs (below);
 2. give `debian/changelog` the next number;
-3. run `python3 -I tools/vendor.py check vendor` and add the number and the sum it prints to `debian/content-history`.
+3. run `python3 -I tools/vendor.py check vendor` and add the number and the sum it prints at the end of
+   `debian/content-history`. The lines that are there stay as they are, because their versions may be on a PPA already:
+   `tools/history_check.py` stops a pull request that changes one.
    When a tree is no longer the one of the 1.5.4 ISOs on purpose, its sum changes in `tools/vendor.py` and in
    `tests/test_artwork.py` too.
 
@@ -41,7 +46,8 @@ make -C packages/caramos-artwork lp-build     # HEAD built like Launchpad (no ne
 make -C packages/caramos-artwork upload-test  # HEAD to ppa:vietnamlinuxfamily/caram-os-test, never the main PPA
 ```
 
-`.github/workflows/artwork.yml` runs the build, lintian and the tests, only for changes in this folder.
+`.github/workflows/artwork.yml` runs the build, lintian, the tests and the check of `content-history`, only for changes
+in this folder and in the build script.
 
 ## Prove the pinned commits
 

@@ -20,6 +20,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import urllib.request
 from pathlib import Path
@@ -62,6 +63,7 @@ RUN export DEBIAN_FRONTEND=noninteractive \\
  && rm -rf /var/lib/apt/lists/*
 """
 INSTALL_TELA = f"""\
+trap 'chown -R "$OWNER" /out' EXIT
 cp -r /src /tmp/tela
 cd /tmp/tela
 ./install.sh standard
@@ -69,7 +71,6 @@ mkdir -p /out/usr/share/icons
 cd /usr/share/icons
 rm -f {" ".join(f"{name}/{tree_sum.CACHE}" for name in TELA_FOLDERS)}
 cp -a {" ".join(TELA_FOLDERS)} /out/usr/share/icons/
-chown -R "$OWNER" /out/usr
 """
 
 
@@ -173,7 +174,8 @@ def build(folder: Path) -> None:
         if not source.exists():
             raise VendorError(f"{source}: missing, run `vendor.py fetch` first")
     for tarball, source in found.items():
-        with tempfile.TemporaryDirectory(prefix="caramos-artwork-") as temporary:
+        # A file that cannot be deleted must not hide why the build failed.
+        with tempfile.TemporaryDirectory(prefix="caramos-artwork-", ignore_cleanup_errors=True) as temporary:
             tree = Path(temporary)
             makers[tarball](source, tree)
             pack(tree, folder / tarball)
@@ -189,6 +191,15 @@ def _expected_content() -> tuple[str, str | None]:
     return version, dict(line.split() for line in history.splitlines()).get(version)
 
 
+def _unpack(tarball: Path, root: Path) -> None:
+    """Python's data filter refuses what would leave ROOT, a link too, so nothing after this writes outside it."""
+    try:
+        with tarfile.open(tarball) as tar:
+            tar.extractall(root, filter="data")
+    except tarfile.TarError as error:
+        raise VendorError(f"{tarball.name}: {error}") from error
+
+
 def check(folder: Path) -> list[str]:
     """What differs, one line each; nothing when the tarballs hold what the package should."""
     for tarball in TARBALLS:
@@ -196,10 +207,10 @@ def check(folder: Path) -> list[str]:
             raise VendorError(f"{folder / tarball}: missing")
     differences = []
     with tempfile.TemporaryDirectory(prefix="caramos-artwork-") as temporary:
-        for tarball in TARBALLS:
-            _run("tar", "-xf", folder / tarball, "-C", temporary)
-        shutil.copytree(FILES, temporary, symlinks=True, dirs_exist_ok=True)
         root = Path(temporary)
+        for tarball in TARBALLS:
+            _unpack(folder / tarball, root)
+        shutil.copytree(FILES, root, symlinks=True, dirs_exist_ok=True)
         for name, expected in TREES.items():
             found = tree_sum.tree_sum(root, name)
             if found != expected:

@@ -4,7 +4,7 @@
 # (config/hooks/live/0100 and 0170); the Xfce ISO of 1.5.4 holds the same. For the theme git's own checksums prove the
 # commit. For the other three it takes the downloads: README.md, "Prove the pinned commits".
 tarball	sha256	upstream	pin	licence	read_from
-tela-circle.tar.xz	28b80a81964d52b555a26d2e6e870b2e23583a5d0288c4584629aa8356ae049e	https://github.com/vinceliuice/Tela-circle-icon-theme	commit:ee3cf47bcb05c3d99a0860b54254d2ff3d1d2c69	GPL-3	ISO: usr/share/icons/Tela-circle, Tela-circle-light and Tela-circle-dark, as `install.sh standard` left them
+tela-circle.tar.xz	28b80a81964d52b555a26d2e6e870b2e23583a5d0288c4584629aa8356ae049e	https://github.com/vinceliuice/Tela-circle-icon-theme	commit:ee3cf47bcb05c3d99a0860b54254d2ff3d1d2c69	GPL-3 and LGPL-3 and CC-BY-SA-3.0 and CC-BY-SA-4.0	ISO: usr/share/icons/Tela-circle, Tela-circle-light and Tela-circle-dark, as `install.sh standard` left them
 bibata.tar.xz	27874cd1e377d46ca1948f3bc35ed2ffdbe287396ed89fe5bb893d576b5c5b65	https://github.com/ful1e5/Bibata_Cursor/releases/download/v2.0.6/Bibata-Modern-Classic.tar.xz	sha256:4cfe5256374d7a465e05d6590dbc10745dc9d362bf955eaa2ac79b4070b0f3aa	GPL-3	ISO: usr/share/icons/Bibata-Modern-Classic
 be-vietnam-pro.tar.xz	fef763ec4d8ce69bdaae9c1e95fbce023aba8ff98b44bbb2d111e6870b84976c	https://github.com/bettergui/BeVietnamPro	commit:804e62d81abbbcdcce5686069c69b41b8c245192	OFL-1.1	ISO: usr/share/fonts/truetype/be-vietnam-pro
 cinnamon-delight.tar.xz	c5be508f3467888635983a02e18a0d7cde3646d89b3831ef025704225a97c27b	https://github.com/DrMcC0y/Cinnamon-Delight	commit:85f5d21e53662213f2dc83d1a86672883ae50aa5	GPL-3	ISO: the git objects of that commit in usr/share/themes/Cinnamon-Delight/.git

@@ -3,3 +3,4 @@
 packages/caramos-desktop/patches/** -text -whitespace
 packages/caramos-desktop/tests/data/** -text -whitespace
 packages/caramos-desktop/vendor/** -text -whitespace
+packages/caramos-artwork/files/** -text -whitespace

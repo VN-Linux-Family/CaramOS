@@ -6,15 +6,17 @@ name: caramos-artwork
 # requests that change it. The version names the content and is never stamped ~test (design 4.8).
 on:
   pull_request:
-    branches: [caramos-1.7-packages]
+    branches: [main, caramos-1.7-packages]
     paths:
       - 'packages/caramos-artwork/**'
       - '.github/workflows/artwork.yml'
+      - '.github/scripts/launchpad-like-build.sh'
   push:
-    branches: [caramos-1.7-packages]
+    branches: [main, caramos-1.7-packages]
     paths:
       - 'packages/caramos-artwork/**'
       - '.github/workflows/artwork.yml'
+      - '.github/scripts/launchpad-like-build.sh'
 
 permissions:
   contents: read
@@ -30,6 +32,11 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
+        with:
+          # The commit under test and its parents: HEAD^1 is the base branch, for the check of content-history.
+          fetch-depth: 2
+      - name: No line of debian/content-history that is on the base branch changed
+        run: python3 -I packages/caramos-artwork/tools/history_check.py HEAD^1
       - name: Build from the source package without network, then lintian (no error, every warning overridden)
         run: make -C packages/caramos-artwork lp-build
       - name: Tests, on that .deb

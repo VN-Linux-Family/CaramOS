@@ -147,10 +147,9 @@ class ArtworkTest(unittest.TestCase):
         history = [line.split() for line in (PACKAGE_DIR / "debian/content-history").read_text().splitlines()]
         versions = [version for version, _ in history]
         self.assertEqual(len(versions), len(set(versions)), "a version stands twice")
-        self.assertEqual(len(history), len({digest for _, digest in history}), "two versions, one content")
         content = tree_sum.content_sum(self.root)
         self.assertEqual(dict(history).get(self.version), content,
-                         "a shipped byte changed: give debian/changelog the next number and debian/content-history "
+                         "a shipped byte, the licence text or debian/control changed: give debian/changelog the next number and debian/content-history "
                          f"the line `<that number> {content}`")
 
     def test_a_changed_lotus_link_changes_the_content(self) -> None:
@@ -167,6 +166,23 @@ class ArtworkTest(unittest.TestCase):
             (copies[1] / name).symlink_to("/usr/share/icons/hicolor/scalable/status/another.svg")
             self.assertNotEqual(*(tree_sum.content_sum(copy) for copy in copies))
 
+    def test_every_project_an_icon_names_is_in_the_copyright_file(self) -> None:
+        named: dict[str, set[str]] = {}
+        for name in self.shipped:
+            path = self.root / name
+            if name.endswith(".svg") and not path.is_symlink():
+                title = re.search(rb"<title>\s*(\w+) Symbolic Icon", path.read_bytes())
+                if title:
+                    named.setdefault(title[1].decode(), set()).add(name)
+        self.assertEqual({project: len(names) for project, names in named.items()}, {"Gnome": 26, "Paper": 4})
+        text = (PACKAGE_DIR / "debian/copyright").read_text(encoding="utf-8")
+        listed = {}
+        for project, heading in (("Gnome", "GNOME Project"), ("Paper", "Sam Hewitt")):
+            block = re.search(rf"^ {heading}: .*?^ Files:\n(.*?)^ \.$", text, re.MULTILINE | re.DOTALL)[1]
+            listed[project] = {f"{ICONS}/{folder}/symbolic/{line.strip()}" for line in block.splitlines()
+                               for folder in ("Tela-circle", "Tela-circle-dark")}
+        self.assertEqual(listed, named)
+
     def test_licences(self) -> None:
         text = (self.root / "usr/share/doc/caramos-artwork/copyright").read_text(encoding="utf-8")
         self.assertEqual(text, (PACKAGE_DIR / "debian/copyright").read_text(encoding="utf-8"))
@@ -182,6 +198,7 @@ class ArtworkTest(unittest.TestCase):
                 self.assertEqual(stanza["License"], row["licence"])
                 self.assertTrue(stanza["Copyright"])
                 self.assertEqual(vendor.sha256(PACKAGE_DIR / "vendor" / row["tarball"]), row["sha256"])
+                self.assertIn(row["upstream"].split("/releases/")[0], stanza["Comment"])
         self.assertIn("2023-07-30", stanzas["vendor/tela-circle.tar.xz"]["Comment"])
 
 

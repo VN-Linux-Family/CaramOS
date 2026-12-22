@@ -3,7 +3,9 @@
 
   tree_sum.py ROOT FOLDER          the sum of ROOT/FOLDER, as in vendor.py's table
   tree_sum.py --all ROOT [FOLDER]  the Lotus links too; without FOLDER: the content sum of the package unpacked in
-                                   ROOT, the one debian/content-history has per version
+                                   ROOT, the one debian/content-history has per version. It counts everything a
+                                   person gets: fonts, icons, themes, and debian/copyright and debian/control of
+                                   this source package
 
 The sum is the sha256 of one line per file, `f <sha256> <path>`, and per link, `l <target> <path>`, sorted by the bytes
 of the path, each ending in a newline. Paths are relative to ROOT. A link's target is resolved in text to an absolute
@@ -22,7 +24,9 @@ from pathlib import Path
 
 CACHE = "icon-theme.cache"
 LOTUS = re.compile(r"(^|/)Tela-circle(-light|-dark)?/(.*/)?fcitx-lotus[^/]*$")
-CONTENT = ("usr/share/fonts", "usr/share/icons", "usr/share/themes")  # everything the package ships but its papers
+DEBIAN = Path(__file__).resolve().parents[1] / "debian"
+CONTENT = ("usr/share/fonts", "usr/share/icons", "usr/share/themes")  # what the package installs, but for its papers
+PAPERS = ("control", "copyright")  # in the .deb, control also has the version, so both are read from debian/
 
 
 def _lines(root: Path, folder: str, everything: bool) -> list[tuple[bytes, bytes]]:
@@ -54,8 +58,12 @@ def tree_sum(root: Path, folder: str, *, everything: bool = False) -> str:
     return _digest(_lines(root, folder, everything))
 
 
-def content_sum(root: Path) -> str:
-    return _digest([line for folder in CONTENT for line in _lines(root, folder, True)])
+def content_sum(root: Path, debian: Path = DEBIAN) -> str:
+    lines = [line for folder in CONTENT for line in _lines(root, folder, True)]
+    for name in PAPERS:
+        path = f"debian/{name}"
+        lines.append((path.encode(), f"f {hashlib.sha256((debian / name).read_bytes()).hexdigest()} {path}\n".encode()))
+    return _digest(lines)
 
 
 def main() -> int:

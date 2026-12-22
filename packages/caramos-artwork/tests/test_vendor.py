@@ -1,4 +1,4 @@
-"""tools/tree_sum.py and tools/vendor.py on small trees: no network, no Docker, no real system path.
+"""tools/tree_sum.py, tools/vendor.py and tools/history_check.py on small trees: no network, no Docker, no real system path.
 
 vendor.py's downloads are tried with file:// addresses, and its container with a stand-in called `docker`. What only the
 network and Docker can show is in README.md, "Prove the pinned commits".
@@ -19,6 +19,7 @@ from unittest import mock
 PACKAGE_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PACKAGE_DIR / "tools"))
 
+import history_check  # noqa: E402
 import tree_sum  # noqa: E402
 import vendor  # noqa: E402
 
@@ -84,6 +85,60 @@ class TreeSumTest(TempDirTest):
     def test_a_missing_folder_is_an_error(self) -> None:
         with self.assertRaises(FileNotFoundError):
             tree_sum.tree_sum(self.dir, "usr/share/icons")
+
+
+class ContentSumTest(TempDirTest):
+    def test_licence_and_control_count_too(self) -> None:
+        for folder in tree_sum.CONTENT:
+            write(self.dir / "root" / folder / "a")
+        for name in tree_sum.PAPERS:
+            write(self.dir / "debian" / name, b"as it was")
+        sums = {tree_sum.content_sum(self.dir / "root", self.dir / "debian")}
+        for name in tree_sum.PAPERS:
+            write(self.dir / "debian" / name, b"another text")
+            sums.add(tree_sum.content_sum(self.dir / "root", self.dir / "debian"))
+        self.assertEqual(len(sums), 3)
+
+
+class HistoryTest(TempDirTest):
+    """A line of debian/content-history that is on the base branch stays: its version may be on a PPA."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.package = self.dir / "packages/caramos-artwork"
+        write(self.package / "README.md")
+        self.git("init", "-q", ".")
+        self.commit()
+        self.history("0.1 aaa\n")
+        self.commit()
+
+    def git(self, *args: str) -> None:
+        subprocess.run([*GIT, *args], cwd=self.dir, check=True)
+
+    def commit(self) -> None:
+        self.git("add", ".")
+        self.git("commit", "-q", "-m", "x")
+
+    def history(self, text: str) -> None:
+        write(self.package / "debian/content-history", text.encode())
+
+    def test_new_lines_may_follow(self) -> None:
+        self.assertEqual(history_check.changed_lines(self.package, "HEAD"), [])
+        self.history("0.1 aaa\n0.2 bbb\n0.3 aaa\n")  # 0.3 goes back to the content of 0.1
+        self.assertEqual(history_check.changed_lines(self.package, "HEAD"), [])
+
+    def test_a_line_that_is_there_stays(self) -> None:
+        for text in ("0.1 bbb\n", "0.2 bbb\n", "", "0.2 bbb\n0.1 aaa\n"):
+            with self.subTest(text):
+                self.history(text)
+                self.assertEqual(history_check.changed_lines(self.package, "HEAD"), ["0.1 aaa"])
+
+    def test_a_base_without_the_file_has_no_line_to_keep(self) -> None:
+        self.assertEqual(history_check.changed_lines(self.package, "HEAD~1"), [])
+
+    def test_an_unknown_base_is_an_error(self) -> None:
+        with self.assertRaises(subprocess.CalledProcessError):
+            history_check.changed_lines(self.package, "no-such-branch")
 
 
 class PackTest(TempDirTest):
@@ -159,6 +214,7 @@ FAKE_DOCKER = r"""#!/bin/bash
 set -euo pipefail
 printf '%s\n' "$*" >> "$FAKE_LOG"
 [ "$1" = run ] || { cat >/dev/null; exit 0; }
+[ -z "${FAKE_FAIL:-}" ] || exit 7
 for word; do case $word in *:/out) out=${word%:/out} ;; esac; done
 for v in '' -light -dark; do
   mkdir -p "$out/usr/share/icons/Tela-circle$v/16"; echo "tela$v" > "$out/usr/share/icons/Tela-circle$v/16/a.svg"
@@ -216,6 +272,28 @@ class BuildTest(TempDirTest):
         self.assertIn("--network none", run)
         self.assertNotIn("DESKTOP_SESSION", run)
 
+    def test_a_failing_script_is_what_is_reported(self) -> None:
+        with mock.patch.dict(os.environ, FAKE_FAIL="1"), self.assertRaisesRegex(vendor.VendorError, "docker exited 7"):
+            vendor.build(self.sources)
+
+    def test_the_containers_files_are_the_callers_also_when_it_fails(self) -> None:
+        # The container's script here, with its folders replaced: install.sh works, a copy after it does not.
+        out, icons = self.dir / "out", self.dir / "icons"
+        out.mkdir()
+        source = self.dir / "tela"
+        write(source / "install.sh", f"#!/bin/sh\nmkdir -p '{icons}/Tela-circle'\n".encode()).chmod(0o755)
+        programs = self.dir / "chown-bin"
+        write(programs / "chown", b'#!/bin/sh\necho "$@" > "$CHOWN_LOG"\n').chmod(0o755)
+        script = vendor.INSTALL_TELA
+        for path, here in (("/usr/share/icons\n", f"{icons}\n"), ("/src", source), ("/out", out),
+                           ("/tmp/tela", self.dir / "copy")):
+            script = script.replace(path, str(here))
+        run = subprocess.run(["bash", "-euo", "pipefail", "-c", script], capture_output=True, check=False,
+                             env={"PATH": f"{programs}:/usr/bin:/bin", "OWNER": "1000:1000",
+                                  "CHOWN_LOG": str(self.dir / "chown.log")})
+        self.assertNotEqual(run.returncode, 0)
+        self.assertEqual((self.dir / "chown.log").read_text(), f"-R 1000:1000 {out}\n")
+
     def test_a_missing_download_is_named(self) -> None:
         (self.sources / "Bibata-Modern-Classic.tar.xz").unlink()
         with self.assertRaisesRegex(vendor.VendorError, "Bibata-Modern-Classic.tar.xz"):
@@ -223,6 +301,23 @@ class BuildTest(TempDirTest):
 
 
 class CheckTest(TempDirTest):
+    def test_check_writes_nothing_outside_its_own_folder(self) -> None:
+        outside = write(self.dir / "home/gtk.css", b"a person's own file").parent
+        for number, target in enumerate((str(outside), "../" * 40 + str(outside)[1:])):
+            with self.subTest(target):
+                tarballs = self.dir / str(number)
+                tarballs.mkdir()
+                for name in vendor.TARBALLS:
+                    tree = self.dir / "trees" / str(number) / name
+                    write(tree / "usr/share/a")
+                    if name == vendor.DELIGHT:
+                        link(tree / vendor.THEME / "gtk-3.0", target)
+                    vendor.pack(tree, tarballs / name)
+                with self.assertRaisesRegex(vendor.VendorError, f"{vendor.DELIGHT}: .*gtk-3.0"):
+                    vendor.check(tarballs)
+                self.assertEqual({path.name: path.read_bytes() for path in outside.iterdir()},
+                                 {"gtk.css": b"a person's own file"})
+
     def test_check_wants_all_four(self) -> None:
         with self.assertRaisesRegex(vendor.VendorError, "tela-circle.tar.xz"):
             vendor.check(self.dir)

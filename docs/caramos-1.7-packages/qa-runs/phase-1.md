@@ -109,6 +109,8 @@ Ghi thêm cho phần chạy thử ở đầu file: giờ "Published 15:30:00" �
 
 Ghi thêm ngày 21/12 (rà soát vòng 5): ở dòng TC-REL-01, `release-process.md` được viết ở #250 và sửa ở #254 (sau đó ở #266, #267); #262 chỉ thêm phần chạy thử bấm giờ vào file này. Ở mục "Còn mở", dòng "GĐ0 chưa ký" không còn đúng: biên bản GĐ0 đã merge ở PR #256 ngày 21/12. Bảng giữ nguyên như lúc ký.
 
+Ghi thêm ngày 23/12: **TC-PKG-04 nay đạt trọn.** Nhánh đã merge `main` có caramos-ota 1.6.0, nên `test_above_caramos_ota_1_6` không còn bị bỏ qua: nó đọc `1.6.0-0caramos1` trong changelog thật của caramos-ota và báo `ok`. Lần chạy ghi ở [phase-2.md](phase-2.md). Bảng và dòng tổng ở trên giữ nguyên như lúc ký.
+
 ### Còn mở
 
 - Những việc để lại cho GĐ2 từ GĐ0 và GĐ1 (harness, lint `$DPKG_ROOT`, `qa-golden`, các đường dẫn chưa có trong `takeover-paths.txt`) ghi ở [phase-2-notes.md](../research/phase-2-notes.md).

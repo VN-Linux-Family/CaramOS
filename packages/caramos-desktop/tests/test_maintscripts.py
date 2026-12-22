@@ -341,7 +341,7 @@ class ComposeTests(SourceCase):
                 self.assertEqual((result.returncode, result.stderr), (0, ""))
                 self.assertFalse(state.exists())
         without = self.compose(self.source({}, shipped={"/etc/a": "a"}))
-        self.assertNotIn("dconf", "".join(without.values()))
+        self.assertNotIn("dconf-update-pending", "".join(without.values()))
 
     def test_origin_of_every_part(self) -> None:
         # Somebody who reads an installed script finds the line of the source without a search.

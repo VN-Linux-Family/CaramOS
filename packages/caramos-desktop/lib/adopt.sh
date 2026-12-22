@@ -1,7 +1,188 @@
-# Take over the files that CaramOS wrote into /etc before it had packages, known by their checksums (design 4.5).
-# caramos_adopt_preinst PATH SHA256...
-caramos_adopt_preinst() { :; }
-# caramos_adopt_postinst PATH
-caramos_adopt_postinst() { :; }
-# caramos_adopt_postrm PATH
-caramos_adopt_postrm() { :; }
+# Take over the files that CaramOS wrote into /etc before it had packages (design 4.5). dpkg takes every file that is
+# there already for a person's: it asks about it, and keeps it when nobody answers. So a file whose content is, by its
+# checksum, one that CaramOS wrote gets out of the way before the unpack, and is deleted when the package's own is in
+# its place. Any other content is a person's: it stays, and dpkg leaves the package's version next to it (.dpkg-dist).
+#
+# tools/maintscripts.py writes one call of each function for every file that a package ships in /etc. After a kill the
+# old file can be at PATH.caramos-adopt only. dpkg then wants the package installed again, and that goes on from there;
+# it calls the preinst with `upgrade` for it, so the functions never ask whether this is the first install.
+
+# caramos_adopt_preinst PATH SHA256...: SHA256 are the contents that CaramOS is known to have written to PATH, and the
+# one that the package ships.
+caramos_adopt_preinst() {
+    local file md5 path recorded sha256
+    path=$1
+    file=$DPKG_ROOT$path
+    shift
+    if [ ! -e "$file" ] && [ ! -L "$file" ]; then
+        return 0
+    fi
+    caramos_adopt_ask || return
+    recorded=$(caramos_adopt_recorded "$path") || return
+    case "$recorded" in
+        'own '*) return 0 ;; # dpkg can tell by itself whether a person changed it
+    esac
+    if [ -n "$recorded" ] && [ -f "$file" ] && [ ! -L "$file" ]; then
+        # dpkg compares it with what another package had there, one of ours before the file moved, or a removed one. If
+        # it were gone, dpkg would take it for deleted by a person.
+        md5=$(caramos_md5 "$file") || caramos_adopt_unreadable "$path" || return
+        if [ "other $md5" = "$recorded" ]; then
+            return 0
+        fi
+    elif [ -f "$file" ] && [ ! -L "$file" ]; then
+        sha256=$(caramos_sha256 "$file") || caramos_adopt_unreadable "$path" || return
+        case " $* " in
+            *" $sha256 "*)
+                if ! caramos_adopt_fixed "$file"; then
+                    mv -f -T -- "$file" "$file.caramos-adopt" || return
+                    caramos_log "adopt: took over $path"
+                    return 0
+                fi
+                ;;
+        esac
+    fi
+    caramos_log "adopt: kept user file $path"
+}
+
+# caramos_adopt_postinst PATH: dpkg has put the package's file in its place by now.
+caramos_adopt_postinst() {
+    local file md5 recorded
+    file=$DPKG_ROOT$1
+    if [ -e "$file.caramos-adopt" ]; then
+        if [ ! -e "$file" ] && [ ! -L "$file" ]; then
+            # The package's file is not here: an administrator diverted PATH. The old one is still in use.
+            caramos_adopt_put_back "$1" || return
+        else
+            if [ -f "$file" ] && [ ! -L "$file" ]; then
+                caramos_adopt_ask || return
+                recorded=$(caramos_adopt_recorded "$1") || return
+                md5=$(caramos_md5 "$file") || caramos_adopt_unreadable "$1" || return
+                # Another content is a file that a person made after a kill, with rights of its own.
+                if [ "own $md5" = "$recorded" ]; then
+                    # dpkg gives the next version of a configuration file the rights of the installed one, but it could
+                    # not see this one. A person may have closed it: chmod 600 switches an autostart entry off. Only
+                    # what would let others change CaramOS's content goes: root runs some of these files.
+                    chmod go-w,ug-s -- "$file.caramos-adopt" || return
+                    cp --attributes-only --preserve=mode,ownership -T -- "$file.caramos-adopt" "$file" || return
+                    # dpkg does not sync a configuration file: after a power cut the new one could be empty.
+                    sync -- "$file" "$(dirname -- "$file")" || return
+                fi
+            fi
+            rm -f -- "$file.caramos-adopt" || return
+        fi
+    fi
+    if caramos_adopt_alone "$1"; then
+        caramos_adopt_set_aside "$1" || return
+    fi
+}
+
+# caramos_adopt_postrm PATH: the package goes, or its unpack failed.
+caramos_adopt_postrm() {
+    local file
+    file=$DPKG_ROOT$1
+    if [ -e "$file.caramos-adopt" ]; then
+        if [ -e "$file" ] || [ -L "$file" ]; then
+            rm -f -- "$file.caramos-adopt" || return
+        else
+            caramos_adopt_put_back "$1" || return
+        fi
+    fi
+    if [ "$caramos_event" = purge ] && caramos_adopt_alone "$1"; then
+        caramos_adopt_forget "$1" || return
+    fi
+}
+
+# caramos_adopt_put_back PATH: the old file gets its name again.
+caramos_adopt_put_back() {
+    mv -f -T -- "$DPKG_ROOT$1.caramos-adopt" "$DPKG_ROOT$1" || return
+    caramos_log "adopt: put back $1"
+}
+
+# caramos_adopt_unreadable PATH: say which file it is, because sha256sum and md5sum do not, and fail.
+caramos_adopt_unreadable() {
+    caramos_log "adopt: cannot read $1" >&2
+    return 1
+}
+
+# caramos_adopt_alone PATH: whether PATH is in a folder of which every file is used, whatever its ending, so that no
+# other version may lie next to it. dconf reads all of them, and the last name wins; useradd copies all of /etc/skel
+# into a new home.
+caramos_adopt_alone() {
+    case "$1" in
+        /etc/dconf/db/* | /etc/skel/*) return 0 ;;
+    esac
+    return 1
+}
+
+# caramos_adopt_set_aside PATH: move what dpkg leaves next to the version in use: .dpkg-dist next to a person's,
+# .dpkg-old next to the package's that a person chose, .dpkg-new next to a link, which dpkg never replaces. They go
+# where only root can look, because .dpkg-old is a person's file.
+caramos_adopt_set_aside() {
+    local aside file kind
+    aside=var/lib/caramos/set-aside
+    for kind in dpkg-dist dpkg-new dpkg-old; do
+        file=$DPKG_ROOT$1.$kind
+        if [ ! -e "$file" ] && [ ! -L "$file" ]; then
+            continue
+        fi
+        if caramos_adopt_fixed "$file"; then
+            caramos_log "adopt: kept user file $1.$kind"
+            continue
+        fi
+        # From inside the root: mkdir -p tries every folder of a path that it is given.
+        (cd -- "$DPKG_ROOT/" && mkdir -p -m 700 -- "$aside" && mkdir -p -- "$aside$(dirname -- "$1")") || return
+        # A copy, because /var can be another disk.
+        caramos_copy "$file" "$DPKG_ROOT/$aside$1.$kind" || return
+        rm -f -- "$file" || return
+        caramos_log "adopt: set aside $1.$kind"
+    done
+}
+
+# caramos_adopt_forget PATH: delete what caramos_adopt_set_aside kept, and the folders that nothing else needs.
+caramos_adopt_forget() {
+    local aside kind
+    aside=$DPKG_ROOT/var/lib/caramos/set-aside
+    for kind in dpkg-dist dpkg-new dpkg-old; do
+        rm -f -- "$aside$1.$kind" "$aside$1.$kind.caramos-new" || return
+    done
+    if [ -d "$aside" ]; then
+        find "$aside" -depth -type d -empty -delete || return
+    fi
+    if [ -d "${aside%/*}" ]; then
+        rmdir --ignore-fail-on-non-empty -- "${aside%/*}" || return
+    fi
+}
+
+# caramos_adopt_ask: read what dpkg records of the configuration files of all packages. Once per script, because
+# dpkg-query reads its whole database each time.
+caramos_adopt_ask() {
+    if [ -z "$caramos_adopt_conffiles" ]; then
+        caramos_adopt_conffiles=$(dpkg-query -W -f '${Package}\n${Conffiles}\n') || return
+    fi
+}
+
+# caramos_adopt_recorded PATH, after caramos_adopt_ask: print `own` and the md5 of the content that dpkg last put there
+# for this package, else `other` and that of another package. dpkg compares the file with either. There is none before
+# the first configuration, nor when PATH is a link.
+caramos_adopt_recorded() {
+    # A path can hold spaces, so it is not simply the first word. A package's name stands before its lines.
+    printf '%s\n' "$caramos_adopt_conffiles" | path=$1 awk '
+        !/^ / { package = $0 }
+        index($0, " " ENVIRON["path"] " ") == 1 {
+            split(substr($0, length(ENVIRON["path"]) + 3), words, " ")
+            if (length(words[1]) != 32) { next }
+            if (package == ENVIRON["DPKG_MAINTSCRIPT_PACKAGE"]) { own = words[1] } else { other = words[1] }
+        }
+        END { if (own != "") { print "own " own } else if (other != "") { print "other " other } }
+    '
+}
+
+# caramos_adopt_fixed FILE, on disk: whether no rename can replace FILE because a person wanted it so: it or its folder
+# has the attribute i or a (chattr), or something is mounted over it. That is no failure, which would stop apt at every
+# try. A full or a read-only disk is one.
+caramos_adopt_fixed() {
+    if [ ! -L "$1" ] && mountpoint -q -- "$1"; then
+        return 0
+    fi
+    lsattr -d -- "$1" "$(dirname -- "$1")/." 2>/dev/null | grep -q '^[^ ]*[ai]' # /. follows a folder that is a link
+}

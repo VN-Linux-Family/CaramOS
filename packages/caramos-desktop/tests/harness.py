@@ -28,6 +28,13 @@ does not have, as provided by a package without files (PROVIDER).
 FakeRoot.dpkg can make a package of fakepkg.failpoints fail (fail_at), or be killed like in a power cut (fail_at="kill",
 kill_at=n). dpkg's standard input is always closed: a question about a conffile is an error, never a wait. UNATTENDED
 holds the options of an unattended update, which asks nothing.
+
+A call ends when the last process it started has ended, not when dpkg has. dpkg does not wait for a status-logger, such
+as needrestart's on GitHub's runners, while fakeroot ends its server (faked) as soon as its command ends. A program that
+starts after that finds no server, makes the server's message queues and semaphore anew (libfakeroot does, when it is
+loaded) and waits on them for ever; it held dpkg's stderr, so the call never ended either. So fakeroot runs dpkg below a
+shell that waits for all of them (WAIT_FOR_ALL). A call that still takes longer than CALL_LIMIT is ended, with all its
+processes and queues, and fails with the list of them.
 """
 
 from __future__ import annotations
@@ -37,8 +44,10 @@ import posixpath
 import re
 import resource
 import shutil
+import signal
 import subprocess
 import tempfile
+import time
 import unittest
 import weakref
 from collections.abc import Callable
@@ -72,6 +81,12 @@ FAIL_AT = (*FAIL_AT_A_DEB, "postinst")
 UNATTENDED = ("--force-confdef", "--force-confold")
 # The exit status of a dpkg call that kill_at or fail_at="kill" ended: fakeroot's, for a child ended by SIGKILL.
 KILLED = 128 + 9
+# A call that takes longer hangs: in seconds, far above the slowest honest one (a traced install of an edition's four
+# packages, about a second on GitHub's runners).
+CALL_LIMIT = 300
+# Runs its arguments and ends with their exit status, but not before every process they started has closed descriptor 8,
+# which each of them inherits: the shell reads the other end until then.
+WAIT_FOR_ALL = 'exec 3>&1; status=$("$@" 8>&1 >&3 3>&-; echo $?); exit "$status"'
 # The package that owns the file of a conflict (fail_at="unpack").
 BLOCKER = "caramos-qa-blocker"
 # The package that stands in for missing dependencies, in dpkg's database only.
@@ -330,6 +345,20 @@ def few_file_descriptors() -> None:
 # --- the fake root ---------------------------------------------------------------------------------------------
 
 
+def ipc_keys() -> set[int]:
+    """The keys of all message queues, shared memory and semaphores of this machine."""
+    keys = set()
+    for kind in ("msg", "shm", "sem"):
+        lines = Path("/proc/sysvipc", kind).read_text(encoding="ascii").splitlines()[1:]
+        keys |= {int(line.split()[0]) & 0xFFFFFFFF for line in lines}
+    return keys
+
+
+def fakeroot_ipc_keys(key: int) -> tuple[int, int, int]:
+    """The keys of what a fakeroot with FAKEROOTKEY=key uses: two message queues and a semaphore (libfakeroot 1.33)."""
+    return key, key + 1, key + 2
+
+
 def debs() -> list[Path]:
     """The .deb files in $CARAMOS_DESKTOP_DEBS (`make test` sets it); the calling test skips when it is unset, and
     fails in CI, where a skip would hide the package tests behind a green job."""
@@ -416,6 +445,8 @@ class FakeRoot:
         self.admindir = self.base / ADMINDIR
         self.traced = traced
         self.trace = ""
+        # The session of the dpkg call that runs now: the pid of its first process.
+        self._session = 0
         self.writes: list[str] = []
         # dpkg reads ~/.dpkg.cfg, so the person's own file stays out; outside base, so writes there count.
         self.home = Path(tempfile.mkdtemp(prefix=f"{self.base.name}-home-", dir=self.base.parent))
@@ -435,6 +466,10 @@ class FakeRoot:
         """The dpkg command line."""
         return [
             "fakeroot",
+            "sh",
+            "-c",
+            WAIT_FOR_ALL,
+            "dpkg",
             "dpkg",
             f"--root={self.base}",
             f"--admindir={self.admindir}",
@@ -695,16 +730,96 @@ class FakeRoot:
         return self._run(self.argv(*args), env)
 
     def _run(self, command: list[str], env: dict[str, str]) -> subprocess.CompletedProcess[str]:
-        return subprocess.run(
+        process = subprocess.Popen(
             command,
             cwd=self.base,
             env=env,
             stdin=subprocess.DEVNULL,
-            capture_output=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
             text=True,
-            check=False,
             preexec_fn=few_file_descriptors,
+            start_new_session=True,
         )
+        self._session = process.pid
+        try:
+            stdout, stderr = process.communicate(timeout=CALL_LIMIT)
+        except BaseException as error:  # also Ctrl+C, which does not reach the new session
+            stuck = "\n".join(self.processes())
+            self._end_processes()
+            try:
+                output = "".join(process.communicate(timeout=10))
+            except subprocess.TimeoutExpired:
+                output = "(no output: a process that left the session and dropped its environment still holds it)"
+            if not isinstance(error, subprocess.TimeoutExpired):
+                raise
+            raise AssertionError(
+                f"{' '.join(command)}\ndid not end within {CALL_LIMIT} s. Its processes, now ended:\n{stuck}\n"
+                + output
+            ) from None
+        finally:
+            self._session = 0
+        return subprocess.CompletedProcess(command, process.returncode, stdout, stderr)
+
+    def _environments(self) -> dict[int, dict[str, str]]:
+        """pid -> environment of every process of this root's calls: those with its TMPDIR (faked starts a session of
+        its own), and those in the session of the call that runs now, whatever their environment."""
+        found = {}
+        for folder in Path("/proc").glob("[0-9]*"):
+            try:
+                variables = os.fsdecode((folder / "environ").read_bytes()).split("\0")
+                state, session = _stat_fields(int(folder.name), "state", "session")
+            except OSError:  # it has ended, or belongs to somebody else
+                continue
+            if state == "Z":
+                continue
+            environment = dict(variable.split("=", 1) for variable in variables if "=" in variable)
+            if environment.get("TMPDIR") == self.env()["TMPDIR"] or int(session) == self._session:
+                found[int(folder.name)] = environment
+        return found
+
+    def processes(self) -> list[str]:
+        """What still runs of this root's calls, one line each, children below their parents: pid, state, the kernel
+        function it waits in, command line."""
+        rows: dict[int, tuple[int, str]] = {}
+        for pid in self._environments():
+            folder = Path("/proc", str(pid))
+            try:
+                command = os.fsdecode((folder / "cmdline").read_bytes()).replace("\0", " ").strip()
+                state, parent = _stat_fields(pid, "state", "ppid")
+                rows[pid] = (int(parent), f"{pid} {state} {(folder / 'wchan').read_text() or '-'} {command}")
+            except OSError:
+                continue
+
+        def below(parent: int, depth: int) -> list[str]:
+            lines = []
+            for pid in sorted(rows):
+                if rows[pid][0] == parent:
+                    lines += ["  " * depth + rows[pid][1], *below(pid, depth + 1)]
+            return lines
+
+        tops = sorted({parent for parent, _ in rows.values() if parent not in rows})
+        return [line for parent in tops for line in below(parent, 1)]
+
+    def _end_processes(self) -> None:
+        """End every process of this root's calls, faked last, and remove the queues and semaphores of their fakeroots.
+        Only theirs, found by TMPDIR and FAKEROOTKEY: others on this machine belong to tests that still run."""
+        keys = set()
+        for attempt in range(50):
+            running = self._environments()
+            if not running:
+                break
+            keys |= {int(env["FAKEROOTKEY"]) for env in running.values() if env.get("FAKEROOTKEY", "").isdigit()}
+            servers = [pid for pid in running if _command_name(pid).startswith("faked")]
+            for pid in [pid for pid in running if pid not in servers] or servers:
+                # faked removes its queues itself on SIGTERM.
+                _kill(pid, signal.SIGTERM if pid in servers and attempt < 40 else signal.SIGKILL)
+            time.sleep(0.1)
+        for key in keys:
+            queue, answers, semaphore = fakeroot_ipc_keys(key)
+            for option, value in (("-Q", queue), ("-Q", answers), ("-S", semaphore)):
+                # Fails when faked has removed it.
+                subprocess.run(["ipcrm", option, str(value)], capture_output=True, check=False)
 
     def _traced(self, args: tuple[str, ...], env: dict[str, str]) -> subprocess.CompletedProcess[str]:
         with tempfile.TemporaryDirectory(prefix="caramos-desktop-strace-") as logdir:
@@ -737,6 +852,26 @@ class FakeRoot:
         if result.returncode != 0:
             raise AssertionError(f"dpkg {' '.join(args)} failed ({result.returncode}):\n{result.stdout}{result.stderr}")
         return result
+
+
+def _stat_fields(pid: int, *names: str) -> list[str]:
+    """Fields of /proc/<pid>/stat after the command name, which can hold anything (proc_pid_stat(5))."""
+    fields = Path("/proc", str(pid), "stat").read_text(encoding="utf-8", errors="replace").rpartition(")")[2].split()
+    return [fields[("state", "ppid", "pgrp", "session").index(name)] for name in names]
+
+
+def _command_name(pid: int) -> str:
+    try:
+        return Path("/proc", str(pid), "comm").read_text(encoding="utf-8", errors="replace").strip()
+    except OSError:
+        return ""
+
+
+def _kill(pid: int, number: int) -> None:
+    try:
+        os.kill(pid, number)
+    except ProcessLookupError:
+        pass
 
 
 def _tree(top: Path) -> list[str]:

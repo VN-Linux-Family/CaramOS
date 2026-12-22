@@ -19,7 +19,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from fakepkg import LIB, failpoints, make_deb, write_files
-from harness import KILLED, FakeRoot, debs
+from harness import KILLED, FakeRoot, debs, ota_deb
 from test_originals import GRUB_BACK, GRUB_NOW, grub_file
 
 PACKAGE_DIR = Path(__file__).resolve().parents[1]
@@ -47,6 +47,8 @@ MENU = "set theme=($root)/boot/grub/themes/caramos/theme.txt\n"
 # "Khế động" of caramos-ota 1.6.0. Its migration 20261210100000, which a package-built system does not run, chose it.
 KHE_SCREEN = f"{THEMES}/caramos-khe/caramos-khe.plymouth"
 KHE_FILES = {KHE_SCREEN: "khe\n", f"{THEMES}/caramos-khe/throbber-0001.png": "a frame\n"}
+# caramos-ota's own file: its helper writes it in our postinst, and only the purge of caramos-ota deletes it.
+RELEASE = "etc/caramos-release"
 UPDATE_GRUB, UPDATE_INITRAMFS = "update-grub", "update-initramfs -u"
 
 
@@ -102,6 +104,10 @@ class DebTests(BootCase):
     def mint_root(self, *, menu: str | None = "# Mint's menu\n") -> FakeRoot:
         root = FakeRoot(self.folder("root"))
         self.addCleanup(root.close)
+        # caramos-branding's postinst writes the name of the system with caramos-ota's helper. Its moving boot screen
+        # goes away again: each test says itself whether the machine has one.
+        root.extract(ota_deb())
+        shutil.rmtree(root.base / KHE_SCREEN.lstrip("/").rsplit("/", 1)[0])
         root.mint()
         root.install(self.mint)
         if menu is not None:
@@ -387,7 +393,7 @@ class DebTests(BootCase):
         self.assertEqual(self.screen(root), ("auto", OURS))
         self.call(root, "--install", self.repacked("9"))
         self.call(root, "--purge", "caramos-branding")
-        self.assertEqual(root.leftovers(), before)
+        self.assertEqual(root.leftovers(), sorted([*before, RELEASE]))
 
     def test_install_killed_anywhere(self) -> None:
         def check(root: FakeRoot) -> None:
@@ -438,7 +444,7 @@ class DebTests(BootCase):
         self.assertEqual(self.screen(root), ("auto", MINTS))
         # etc/alternatives and its log are dpkg's own, and Mint's boot screen made them before.
         self.assertIn("var/log/alternatives.log", before)
-        self.assertEqual(root.leftovers(), before)
+        self.assertEqual(root.leftovers(), sorted([*before, RELEASE]))
 
 
 class FragmentTests(BootCase):

@@ -893,7 +893,8 @@ UNIT = "[Unit]\nDescription=x\n[Service]\nExecStart=/bin/true\n[Install]\nWanted
 
 
 class BuiltWithDebhelperTests(unittest.TestCase):
-    """A small source package with the real debian/rules, tools/ and lib/, built by dpkg-buildpackage."""
+    """A small source package with the real tools/ and lib/ and debian/rules but for its empty override of
+    dh_installsystemd, built by dpkg-buildpackage (test_order_and_apps.BuildStepTests builds with the rules as they are)."""
 
     PACKAGE = "caramos-settings-xfce"
 
@@ -924,7 +925,7 @@ class BuiltWithDebhelperTests(unittest.TestCase):
         # The real rules, but for the empty override of dh_installsystemd (no snippets, 2c Task 1): this test wants
         # debhelper's part in the scripts, to see that ours keep it.
         rules = (PACKAGE_DIR / "debian/rules").read_text(encoding="utf-8")
-        assert "\noverride_dh_installsystemd:\n" in rules
+        assert "\noverride_dh_installsystemd:\n" in rules, "debian/rules lost its empty override of dh_installsystemd"
         (source / "debian/rules").write_text(rules.replace("\noverride_dh_installsystemd:\n", "\n"), encoding="utf-8")
         (source / "debian/rules").chmod(0o755)
         payload = source / "payload" / cls.PACKAGE

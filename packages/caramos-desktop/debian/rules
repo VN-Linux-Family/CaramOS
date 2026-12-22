@@ -4,8 +4,8 @@
 %:
 	dh $@ --buildsystem=none
 
-# payload/<binary>/ into the packages. It comes before dh_installsystemd, dh_fixperms and the conffiles of
-# dh_installdeb, so the files are treated like any others.
+# payload/<binary>/ into the packages. It comes before dh_fixperms and the conffiles of dh_installdeb, so the files
+# are treated like any others.
 execute_after_dh_install:
 	python3 -IB tools/maintscripts.py payload $(shell dh_listpackages)
 
@@ -15,9 +15,14 @@ execute_after_dh_installdeb:
 	python3 -IB tools/maintscripts.py compose $(shell dh_listpackages)
 
 # An area that has to make files does it in an executable debian/build.d/<NN>-<name>, run here in the package folder.
+# A step that is not executable, or that fails, fails the build.
 # The only recipe for this target: with a second one, make would run that one instead and only print a warning.
 execute_before_dh_install:
-	set -e; for step in debian/build.d/[0-9][0-9]-*; do [ ! -x "$$step" ] || "$$step"; done
+	set -e; for step in debian/build.d/[0-9][0-9]-*; do \
+	  [ -e "$$step" ] || continue; \
+	  [ -x "$$step" ] || { echo "$$step is not executable: chmod +x it" >&2; exit 1; }; \
+	  "$$step"; \
+	done
 
 # No snippets: dh_installsystemd's look at the running machine's /run and call its systemctl, also in a fake root.
 # The unit of caramos-settings-common is enabled by its own fragment (35-input-method) and starts at the next boot.

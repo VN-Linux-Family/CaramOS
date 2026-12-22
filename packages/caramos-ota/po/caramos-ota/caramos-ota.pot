@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: caramos-ota\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-15 09:37+0700\n"
+"POT-Creation-Date: 2026-12-22 09:52+0700\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -18,329 +18,379 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:137
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:138
 #, python-format
 msgid "You are using %s."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:140
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:141
 #, python-format
 msgid "This update has %d change for the version you have."
 msgid_plural "This update has %d changes for the version you have."
 msgstr[0] ""
 msgstr[1] ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:145
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:146
 #, python-format
 msgid "An update for CaramOS %s"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:146
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:147
 msgid "A new CaramOS update is available"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:162
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:163
 msgid "Size"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:165
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:166
 msgid "Update channel"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:172
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:173
 #, python-format
 msgid "Updating to CaramOS %s"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:173
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:174
 msgid "Updating CaramOS"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:179
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:180
 #, python-format
 msgid "Updated to CaramOS %s"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:180
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:211
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:181
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:212
 msgid "CaramOS was updated"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:190
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:264
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:212
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:191
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:282
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:213
 msgid "Some changes show after you log in again."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:192
-msgid "Not updated yet"
-msgstr ""
-
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:193
-msgid "Updating needs the password of an administrator account."
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:311
+msgid "The password window did not open"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:194
-msgid "Click Try again and type it when asked."
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:312
+msgid "This session cannot ask for the administrator password right now."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:197
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:275
-msgid "Another update is running"
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:195
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:313
+msgid "Log out and log in again, then click Try again."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:198
+msgid "Not updated yet"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:199
+msgid "Updating needs the password of an administrator account."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:200
+msgid "Click Try again and type it when asked."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:203
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:293
+msgid "Another update is running"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:204
 msgid ""
 "CaramOS is already updating, in another Update Center window or in the "
 "background."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:199
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:205
 msgid "Wait until it finishes, then click Try again."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:202
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:281
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:208
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:299
 msgid "Another program is installing software"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:203
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:282
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:209
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:300
 msgid ""
 "Another program, such as the App Center or Update Manager, is installing "
 "software on this computer."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:204
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:283
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:210
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:301
 msgid "When it has finished, click Try again."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:206
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:212
 msgid "Click Ask for help to ask VNLF, with this update's log attached."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:207
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:298
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:213
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:321
 msgid "Open the Update Center again later to try once more."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:208
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:214
 msgid "Could not update"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:208
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:214
 msgid "The update stopped because of an error."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:214
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:220
 msgid "Automatic updates"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:214
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:220
 msgid ""
 "New versions of CaramOS install by themselves, and you are told when they "
 "are done."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:221
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:227
 msgid "Install system fixes automatically"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:222
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:228
 msgid ""
 "Security and bug fixes for Ubuntu, Firefox and the kernel, installed in the "
 "background while the computer is plugged in."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:231
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:237
 msgid "It did not update by itself this time: the connection is metered."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:232
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:238
 msgid ""
 "It did not update by itself this time: the battery is low and the charger is "
 "not plugged in."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:234
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:240
 msgid "It did not update by itself this time: the disk is almost full."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:235
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:241
 msgid ""
 "It did not update by itself this time: another program was installing "
 "software."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:237
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:243
 msgid "It did not update by itself this time: another update was running."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:238
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:244
 msgid ""
 "This update changes the desktop, so it installs by itself at the next start, "
 "before the login screen. This happens only once. Click Update to install it "
 "now."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:241
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:247
 msgid ""
 "It did not update by itself at the start: there was no network, or the "
 "CaramOS servers could not be reached. It tries again at the next start."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:243
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:249
 msgid ""
 "Part of this update installed at the start; the rest installs at the next "
 "start. Click Update to finish it now."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:245
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:251
 msgid ""
 "The last three starts did not finish this update. Click Update to install it."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:246
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:252
 msgid "The last automatic try did not work. Click Update to try again."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:247
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:253
 msgid "The computer runs from a USB stick, so it does not update by itself."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:248
-msgid "The system drive is frozen, so the computer does not update by itself."
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:254
+msgid ""
+"This version goes out to groups of computers in turn. Yours updates by "
+"itself when its turn comes."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:256
+msgid ""
+"Your computer could not ask the CaramOS site whether its turn has come. It "
+"asks again tomorrow."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:258
+msgid ""
+"This version is not ready to download yet. Your computer tries again "
+"tomorrow."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:260
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:212
-msgid "Restart to finish."
+msgid ""
+"This version is not fully downloaded yet. The next check goes on with it."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:262
+msgid ""
+"The CaramOS software source is turned off on this computer, so it cannot get "
+"new versions."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:264
+msgid ""
+"Some software is held at its old version (apt-mark hold), so this update "
+"cannot install."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:266
+msgid "The system drive is frozen, so the computer does not update by itself."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:278
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:213
+msgid "Restart to finish."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:280
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:175
 msgid "Save your work first."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:265
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:283
 msgid "CaramOS installed this update by itself."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:276
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:294
 msgid ""
 "CaramOS is already checking or updating, in another window or in the "
 "background."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:277
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:295
 msgid "Wait a moment, then click Try again."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:286
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:293
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:299
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:304
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:316
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:322
 msgid "Could not check for updates"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:287
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:305
 msgid "The computer could not reach the CaramOS update server."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:288
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:306
 msgid "Check the internet connection, then click Try again."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:289
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:307
 msgid ""
 "On a company network, ask its administrator to allow the CaramOS update "
 "server: its address is under Details."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:294
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:317
 msgid "This account may not check for updates on this computer."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:295
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:318
 msgid "Ask the computer's administrator to open the Update Center."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:297
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:320
 msgid "Click Ask for help to ask VNLF, with the check's log attached."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:299
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:322
 msgid "Checking stopped because of an error."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:304
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:327
 #, python-format
 msgid "You are using the latest version, %s."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:304
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:327
 msgid "You are using the latest version."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:305
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:328
 msgid "The computer checks for new versions every day."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:376
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:391
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:399
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:414
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/common.py:331
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:346
 msgid "Details"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:617
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:619
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:579
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:270
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:640
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:642
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:588
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:271
 msgid "Update Center"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:634
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:657
 msgid "Security update"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:634
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:657
 msgid "It fixes a security problem. Update soon."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:640
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:752
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:663
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:775
 msgid "What's new"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:642
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:756
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:665
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:779
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:174
 msgid "Later"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:643
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:666
 msgid "Update"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:647
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:670
 msgid "You can keep using the computer while it updates."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:670
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:431
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:693
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:440
 msgid "Getting ready…"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:675
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:698
 msgid "Do not turn off the computer until it finishes."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:695
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:710
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:719
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:734
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:759
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:718
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:733
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:742
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:757
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:782
 #: usr/lib/python3/dist-packages/caramos_ota_audit/ui.py:74
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help_window.py:92
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help_window.py:95
@@ -348,20 +398,20 @@ msgstr ""
 msgid "Close"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:697
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:721
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:720
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:744
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/analysis.py:174
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:77
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:81
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:719
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:182
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:111
-#: usr/share/caramos-ota/applets/caramos-help@caramos/applet.js:167
+#: usr/share/caramos-ota/applets/caramos-help@caramos/applet.js:168
 msgid "Ask for help"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:699
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:723
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:722
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:746
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:590
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:617
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:690
@@ -370,91 +420,91 @@ msgstr ""
 msgid "Try again"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:708
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:731
 msgid "Checking for updates…"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:709
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:732
 msgid "The Update Center is asking the CaramOS update server for new versions."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:733
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:756
 msgid "CaramOS is up to date"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:757
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:780
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/analysis.py:171
 msgid "Restart"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:77
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:79
 msgid "Waiting for another program that is installing software…"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:79
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:81
 msgid "Downloading the list of software…"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:81
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:83
 msgid "Checking the update source…"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:83
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:85
 msgid "Preparing the changes…"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:85
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:87
 msgid "Applying the changes…"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:87
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:89
 msgid "Saving the new version number…"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:89
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:91
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:21
 msgid "Finishing…"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:91
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:93
 msgid "The update ran into an error."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:92
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:94
 msgid "Updating…"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:145
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:150
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:154
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:159
 msgid "The update timed out (10 minutes)."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:152
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:190
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:161
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:199
 msgid "The pkexec command was not found."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:188
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:197
 msgid "Checking for updates took too long."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:519
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:528
 msgid "Updated."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:519
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:528
 msgid "Not updated."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:519
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:528
 msgid "Another update is running."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:520
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:529
 msgid "Another program is installing software."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:521
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:530
 msgid "Could not update."
 msgstr ""
 
@@ -493,44 +543,44 @@ msgstr ""
 msgid "The Update Center could not install the update."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:208
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:209
 msgid "CaramOS could not update itself"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:209
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:210
 msgid "Open the Update Center to see what went wrong and to ask for help."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:209
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:210
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/notify.py:45
 msgid "View details"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:211
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:212
 #, python-format
 msgid "CaramOS updated to %s"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:213
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:214
 msgid "See what's new"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:423
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:429
 #, python-format
 msgid "CaramOS %s is waiting to install"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:423
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:429
 msgid "A CaramOS update is waiting to install"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:424
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:430
 msgid ""
 "It installs by itself when the computer can, for example at the next start "
 "with a network. Click Update now to install it now."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:426
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:432
 msgid "Update now"
 msgstr ""
 
@@ -1313,7 +1363,7 @@ msgstr ""
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:64
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/scan.py:53
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/window.py:36
-#: usr/share/caramos-ota/applets/caramos-help@caramos/applet.js:173
+#: usr/share/caramos-ota/applets/caramos-help@caramos/applet.js:174
 msgid "Driver Check"
 msgstr ""
 
@@ -1468,8 +1518,8 @@ msgstr ""
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/notify.py:70
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help_window.py:22
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help_window.py:89
-#: usr/share/caramos-ota/applets/caramos-help@caramos/applet.js:157
-#: usr/share/caramos-ota/applets/caramos-help@caramos/applet.js:252
+#: usr/share/caramos-ota/applets/caramos-help@caramos/applet.js:158
+#: usr/share/caramos-ota/applets/caramos-help@caramos/applet.js:274
 msgid "Feedback & Help"
 msgstr ""
 
@@ -1775,7 +1825,7 @@ msgstr ""
 
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:77
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:81
-#: usr/share/caramos-ota/applets/caramos-help@caramos/applet.js:168
+#: usr/share/caramos-ota/applets/caramos-help@caramos/applet.js:169
 msgid "Something does not work and you need advice"
 msgstr ""
 
@@ -1797,12 +1847,12 @@ msgid ""
 msgstr ""
 
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:85
-#: usr/share/caramos-ota/applets/caramos-help@caramos/applet.js:169
+#: usr/share/caramos-ota/applets/caramos-help@caramos/applet.js:170
 msgid "Report a bug"
 msgstr ""
 
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:85
-#: usr/share/caramos-ota/applets/caramos-help@caramos/applet.js:170
+#: usr/share/caramos-ota/applets/caramos-help@caramos/applet.js:171
 msgid "CaramOS or one of its apps does something wrong"
 msgstr ""
 
@@ -1817,12 +1867,12 @@ msgid ""
 msgstr ""
 
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:90
-#: usr/share/caramos-ota/applets/caramos-help@caramos/applet.js:171
+#: usr/share/caramos-ota/applets/caramos-help@caramos/applet.js:172
 msgid "Send feedback"
 msgstr ""
 
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:90
-#: usr/share/caramos-ota/applets/caramos-help@caramos/applet.js:172
+#: usr/share/caramos-ota/applets/caramos-help@caramos/applet.js:173
 msgid "An idea or a wish for CaramOS"
 msgstr ""
 
@@ -1837,7 +1887,7 @@ msgid ""
 msgstr ""
 
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:156
-#: usr/share/caramos-ota/applets/caramos-help@caramos/applet.js:253
+#: usr/share/caramos-ota/applets/caramos-help@caramos/applet.js:275
 msgid "Write to the Vietnam Linux Family community"
 msgstr ""
 
@@ -1930,7 +1980,7 @@ msgstr ""
 
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:270
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/requests.py:75
-#: usr/share/caramos-ota/applets/caramos-help@caramos/applet.js:302
+#: usr/share/caramos-ota/applets/caramos-help@caramos/applet.js:324
 msgid "Your requests"
 msgstr ""
 
@@ -2394,52 +2444,52 @@ msgid "Not finished"
 msgstr ""
 
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/requests.py:45
-#: usr/share/caramos-ota/applets/caramos-help@caramos/applet.js:58
+#: usr/share/caramos-ota/applets/caramos-help@caramos/applet.js:59
 msgid "Driver help"
 msgstr ""
 
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/requests.py:45
-#: usr/share/caramos-ota/applets/caramos-help@caramos/applet.js:59
+#: usr/share/caramos-ota/applets/caramos-help@caramos/applet.js:60
 msgid "Bug report"
 msgstr ""
 
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/requests.py:45
-#: usr/share/caramos-ota/applets/caramos-help@caramos/applet.js:60
+#: usr/share/caramos-ota/applets/caramos-help@caramos/applet.js:61
 msgid "Feedback"
 msgstr ""
 
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/requests.py:45
-#: usr/share/caramos-ota/applets/caramos-help@caramos/applet.js:61
+#: usr/share/caramos-ota/applets/caramos-help@caramos/applet.js:62
 msgid "Help"
 msgstr ""
 
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/requests.py:54
-#: usr/share/caramos-ota/applets/caramos-help@caramos/applet.js:88
+#: usr/share/caramos-ota/applets/caramos-help@caramos/applet.js:89
 msgid "No longer on VNLF"
 msgstr ""
 
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/requests.py:56
-#: usr/share/caramos-ota/applets/caramos-help@caramos/applet.js:89
+#: usr/share/caramos-ota/applets/caramos-help@caramos/applet.js:90
 msgid "VNLF answered"
 msgstr ""
 
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/requests.py:58
-#: usr/share/caramos-ota/applets/caramos-help@caramos/applet.js:91
+#: usr/share/caramos-ota/applets/caramos-help@caramos/applet.js:92
 msgid "VNLF is looking at it"
 msgstr ""
 
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/requests.py:59
-#: usr/share/caramos-ota/applets/caramos-help@caramos/applet.js:92
+#: usr/share/caramos-ota/applets/caramos-help@caramos/applet.js:93
 msgid "Resolved"
 msgstr ""
 
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/requests.py:60
-#: usr/share/caramos-ota/applets/caramos-help@caramos/applet.js:93
+#: usr/share/caramos-ota/applets/caramos-help@caramos/applet.js:94
 msgid "Closed"
 msgstr ""
 
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/requests.py:110
-#: usr/share/caramos-ota/applets/caramos-help@caramos/applet.js:131
+#: usr/share/caramos-ota/applets/caramos-help@caramos/applet.js:132
 #, python-format, javascript-format
 msgid "%d answer from the community"
 msgid_plural "%d answers from the community"
@@ -2447,7 +2497,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/requests.py:114
-#: usr/share/caramos-ota/applets/caramos-help@caramos/applet.js:135
+#: usr/share/caramos-ota/applets/caramos-help@caramos/applet.js:136
 msgid "Shared with the community"
 msgstr ""
 
@@ -3220,6 +3270,24 @@ msgstr ""
 msgid "Could not open “%(file)s” with %(app)s."
 msgstr ""
 
+#: usr/share/caramos-ota/remove-application/caramos_remove_application.py:168
+msgid ""
+"It is the Vietnamese input method of CaramOS: without it, you cannot type "
+"Vietnamese any more."
+msgstr ""
+
+#: usr/share/caramos-ota/remove-application/caramos_remove_application.py:169
+msgid "It is part of CaramOS: the computer needs it to work properly."
+msgstr ""
+
+#: usr/share/caramos-ota/remove-application/caramos_remove_application.py:179
+msgid "This app cannot be uninstalled"
+msgstr ""
+
+#: usr/share/caramos-ota/remove-application/caramos_remove_application.py:181
+msgid "Uninstall"
+msgstr ""
+
 #: usr/bin/caramos-clipboard:82
 msgid "Clipboard history needs CopyQ"
 msgstr ""
@@ -3275,7 +3343,7 @@ msgid "Press Ctrl+V to paste it."
 msgstr ""
 
 #: usr/bin/caramos-print-queue:63
-#: usr/share/caramos-ota/applets/caramos-printers@caramos/applet.js:120
+#: usr/share/caramos-ota/applets/caramos-printers@caramos/applet.js:143
 msgid "Print Queue"
 msgstr ""
 
@@ -3911,21 +3979,22 @@ msgstr ""
 msgid "Bookmarks"
 msgstr ""
 
-#: usr/share/caramos-ota/applets/caramos-help@caramos/applet.js:174
+#: usr/share/caramos-ota/applets/caramos-help@caramos/applet.js:175
 msgid "See which drivers this computer is missing"
 msgstr ""
 
-#: usr/share/caramos-ota/applets/caramos-help@caramos/applet.js:323
+#: usr/share/caramos-ota/applets/caramos-help@caramos/applet.js:345
 #, javascript-format
 msgid "See all %d requests"
 msgstr ""
 
-#: usr/share/caramos-ota/applets/caramos-printers@caramos/applet.js:118
+#: usr/share/caramos-ota/applets/caramos-printers@caramos/applet.js:141
 #, javascript-format
 msgid "%d print job is waiting. Click to see it or cancel it."
 msgid_plural "%d print jobs are waiting. Click to see them or cancel them."
 msgstr[0] ""
 msgstr[1] ""
+
 
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/reboot_notice.py:30
 msgid "System updates installed"
@@ -3933,29 +4002,4 @@ msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/reboot_notice.py:31
 msgid "Restart the computer when convenient to use the new kernel."
-msgstr ""
-
-#: usr/share/caramos-ota/remove-application/caramos_remove_application.py
-msgid "It is the Vietnamese input method of CaramOS: without it, you cannot type Vietnamese any more."
-msgstr ""
-
-#: usr/share/caramos-ota/remove-application/caramos_remove_application.py
-msgid "It is part of CaramOS: the computer needs it to work properly."
-msgstr ""
-
-#: usr/share/caramos-ota/remove-application/caramos_remove_application.py
-msgid "This app cannot be uninstalled"
-msgstr ""
-
-#: usr/share/caramos-ota/remove-application/caramos_remove_application.py
-msgid "Uninstall"
-msgstr ""
-
-msgid "The password window did not open"
-msgstr ""
-
-msgid "This session cannot ask for the administrator password right now."
-msgstr ""
-
-msgid "Log out and log in again, then click Try again."
 msgstr ""

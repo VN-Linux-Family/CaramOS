@@ -219,19 +219,20 @@ class RecipeTests(unittest.TestCase):
         self.assertEqual(calls[2], f"python3 -I {self.fixture.ota / 'tools' / HELPER.name}")
         changes = "../caramos-ota_1.7.0~test3-0caramos1_source.changes"
         self.assertEqual(calls[3], f"debsign -kledungb11@gmail.com {changes}")
-        self.assertEqual(calls[4], f"dput {TEST_PPA} {changes}")
+        # Only the system's dput.cf: a [ppa] stanza in the person's own ~/.dput.cf would decide where "ppa:" goes.
+        self.assertEqual(calls[4], f"dput -c /etc/dput.cf {TEST_PPA} {changes}")
         self.assertNotIn(MAIN_PPA + " ", "\n".join(calls))
         self.assert_untouched()
 
     def test_n_is_the_test_number(self) -> None:
         result, calls = self.run_recipe("N=12")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(calls[-1], f"dput {TEST_PPA} ../caramos-ota_1.7.0~test12-0caramos1_source.changes")
+        self.assertEqual(calls[-1], f"dput -c /etc/dput.cf {TEST_PPA} ../caramos-ota_1.7.0~test12-0caramos1_source.changes")
 
     def test_base_comes_from_the_caramos_desktop_changelog(self) -> None:
         result, calls = self.run_recipe("N=1", fixture=Fixture(self.folder / "f", desktop_version="1.7.2-0caramos1"))
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(calls[-1], f"dput {TEST_PPA} ../caramos-ota_1.7.2~test1-0caramos1_source.changes")
+        self.assertEqual(calls[-1], f"dput -c /etc/dput.cf {TEST_PPA} ../caramos-ota_1.7.2~test1-0caramos1_source.changes")
 
     def test_ppa_on_the_command_line_is_ignored(self) -> None:
         fixture = Fixture(self.folder / "f")
@@ -241,12 +242,12 @@ class RecipeTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
                 uploads = [call for call in calls if call.startswith("dput ")]
                 self.assertEqual(len(uploads), 1, calls)
-                self.assertEqual(uploads[0].split()[1], TEST_PPA)
+                self.assertEqual(uploads[0].split()[3], TEST_PPA)
 
     def test_ppa_in_the_environment_is_ignored(self) -> None:
         result, calls = self.run_recipe("N=1", extra_env={"PPA": MAIN_PPA})
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(calls[-1].split()[:2], ["dput", TEST_PPA])
+        self.assertEqual(calls[-1].split()[:4], ["dput", "-c", "/etc/dput.cf", TEST_PPA])
 
     # --- refusals before signing --------------------------------------------------------------------------------------
 
@@ -326,7 +327,7 @@ class RealSourceBuildTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         calls = log.read_text().splitlines()
         self.assertEqual([call.split()[0] for call in calls], ["python3", "python3", "debsign", "dput"])
-        self.assertEqual(calls[-1], f"dput {TEST_PPA} ../caramos-ota_1.7.0~test2-0caramos1_source.changes")
+        self.assertEqual(calls[-1], f"dput -c /etc/dput.cf {TEST_PPA} ../caramos-ota_1.7.0~test2-0caramos1_source.changes")
         self.assertEqual((fixture.ota / "debian" / "changelog").read_text(), OTA_CHANGELOG)
 
 
@@ -359,9 +360,8 @@ class FakeLaunchpad(http.server.BaseHTTPRequestHandler):
             time.sleep(self.delay)
         status, headers, body = self.answers.get(self.path, (404, {}, b'{"error": "Not Found"}'))
         self.send_response(status)
-        for name, value in headers.items():
+        for name, value in {"Content-Length": str(len(body)), **headers}.items():
             self.send_header(name, value)
-        self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         with contextlib.suppress(ConnectionError):  # the slow-server test's client is gone by now
             self.wfile.write(body)
@@ -441,6 +441,13 @@ class TestPpaExistsTests(unittest.TestCase):
             with self.subTest(body=body):
                 code, stderr = self.check("/odd", (200, {}, body))
                 self.assertEqual(code, 2, stderr)
+
+    def test_an_answer_cut_short_is_no_answer(self) -> None:
+        # The connection closes in the middle of the body (http.client.IncompleteRead, not an OSError). A traceback
+        # would exit 1, which the Makefile reads as "the PPA does not exist yet".
+        code, stderr = self.check(answer=(200, {"Content-Length": "9999"}, b'{"name": "caram'))
+        self.assertEqual(code, 2, stderr)
+        self.assertRegex(stderr, r"^test-ppa-exists: .*IncompleteRead")
 
     def test_no_server_is_no_answer(self) -> None:
         with socket_closed_port() as port:

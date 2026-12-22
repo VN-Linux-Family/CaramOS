@@ -1,7 +1,7 @@
 """local_repo: a local apt repository of the freshly built .deb files (design 4.8, TC-MS-17, TC-PKG-06).
 
 The fake packages are real .deb files built by dpkg-deb, and the index is the one dpkg-scanpackages writes (both from
-dpkg-dev, which the runner has); the tests that need them skip without them.
+dpkg-dev, which the runner has); the tests that need them skip without them, and fail in CI.
 """
 
 from __future__ import annotations
@@ -16,8 +16,7 @@ from pathlib import Path
 
 import local_repo
 
-NO_DPKG_DEV = "dpkg-deb or dpkg-scanpackages is not installed (dpkg-dev)"
-HAVE_DPKG_DEV = bool(shutil.which("dpkg-deb") and shutil.which("dpkg-scanpackages"))
+from .support import require_tools
 
 
 def fake_deb(where: Path, package: str, version: str) -> Path:
@@ -56,8 +55,11 @@ class LocalRepoTestCase(unittest.TestCase):
         self.out = self.work / "repo"
 
 
-@unittest.skipUnless(HAVE_DPKG_DEV, NO_DPKG_DEV)
 class WriteRepoTests(LocalRepoTestCase):
+    def setUp(self) -> None:
+        require_tools("dpkg-deb", "dpkg-scanpackages")
+        super().setUp()
+
     def test_repo_lists_every_deb(self) -> None:
         first = fake_deb(self.debs, "caramos-ota", "1.7.0~test0-0caramos1")
         second = fake_deb(self.debs, "caramos-settings-common", "1.7.0~test0-0caramos1")

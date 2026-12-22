@@ -526,8 +526,21 @@ class LoginChoiceTests(unittest.TestCase):
         self.assertEqual(notifier.LOGIN_WINDOW, self.choose(self.state(outcome=system.FAILED)))
 
     def test_every_reason_is_sorted(self) -> None:
-        needs_user = set(system.REASONS) - notifier.TRIES_AGAIN_BY_ITSELF
-        self.assertEqual({system.LIVE, system.OVERLAY, system.DISK, system.FAILED_BEFORE, system.GAVE_UP}, needs_user)
+        needs_user = set(system.REASONS) - notifier.TRIES_AGAIN_BY_ITSELF - notifier.WAITS_ITS_TURN
+        self.assertEqual({system.LIVE, system.OVERLAY, system.DISK, system.FAILED_BEFORE, system.GAVE_UP,
+                          system.PPA_DISABLED, system.HELD}, needs_user)
+
+    def test_waiting_its_turn_says_nothing_for_weeks(self) -> None:
+        self.assertEqual({system.ROLLOUT, system.ROLLOUT_UNREACHABLE, system.NOT_PUBLISHED, system.NOT_DOWNLOADED},
+                         notifier.WAITS_ITS_TURN)
+        for reason in sorted(notifier.WAITS_ITS_TURN):
+            with self.subTest(reason=reason):
+                self.seen.unlink(missing_ok=True)
+                state = self.state(reason)
+                self.assertEqual(notifier.LOGIN_SILENT, self.choose(state))
+                self.assertEqual(notifier.LOGIN_SILENT, self.choose(state, NOW + timedelta(days=3)))
+                self.assertEqual(notifier.LOGIN_SILENT, self.choose(state, NOW + timedelta(days=30)))
+                self.assertFalse(self.seen.exists())
 
     def test_a_notice_after_three_days_then_once_a_day(self) -> None:
         state = self.state(system.NO_NETWORK)

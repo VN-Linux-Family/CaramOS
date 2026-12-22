@@ -40,11 +40,12 @@ Ngày 21/12/2026, sau rà soát vòng 5, anh quyết thêm 8 việc (thiết k�
 |---|---|
 | `design.vi.md` | Bản thiết kế tiếng Việt, để đọc và duyệt. |
 | `design.md` | Bản thiết kế tiếng Anh, bản gốc kỹ thuật. Đã qua 5 vòng soát. |
-| `qa.md` | Tiêu chí nghiệm thu và bộ test QA: 193 test case, 17 test hồi quy, môi trường test, công cụ test, điều kiện xong từng giai đoạn, bảng truy vết. |
+| `qa.md` | Tiêu chí nghiệm thu và bộ test QA: 194 test case, 17 test hồi quy, môi trường test, công cụ test, điều kiện xong từng giai đoạn, bảng truy vết. |
 | `plan-phase-0-1.md` | Kế hoạch làm giai đoạn 0 và 1: 12 task, mỗi task một PR vào nhánh này. Viết bằng tiếng Anh cho người làm, có tóm tắt tiếng Việt ở đầu. |
 | `plan-phase-2.md` | Kế hoạch tổng của giai đoạn 2: chia làm 5 phần (2a tới 2e), thứ tự, phần nào phủ việc nào của thiết kế và test nào của cổng GĐ2, các việc cần anh quyết. |
 | `plan-phase-2a.md` | Kế hoạch đầy đủ của phần 2a (nền móng): caramos-ota cho máy dựng từ gói, số bản thử, CI, `RELEASE_HISTORY` tự tạo, cảnh báo bản mới, bản thử đầu tiên lên PPA thử. |
 | `plan-phase-2c.md` | Kế hoạch đầy đủ của phần 2c: nội dung của `caramos-branding`, gói mới `caramos-artwork` (icon, font, con trỏ, theme) và `caramos-settings-common`. 14 việc, 5 việc làm ngay được, 6 việc chạy cùng lúc khi 2b xong phần đầu. Có danh sách chỗ ISO mới khác ISO cũ, và các việc đã chọn thay anh. |
+| `plan-phase-4a-engine.md` | Kế hoạch phần máy móc bên trong caramos-ota của giai đoạn 4a: phát dần và dừng khẩn, kết quả "chờ" của migration, danh sách gói theo từng bản. 15 việc, 12 việc làm song song với 2b tới 2e được; nối vào trang CaramOS thật là việc cuối, chờ anh đồng ý. |
 | `reviews/2026-12-20-duyet-vong-4.md` | Vòng soát 4 (20/12): các chỗ chưa ổn tìm ra, cách sửa, và câu trả lời của anh. Phần G là lần soát lại sau khi sửa. |
 | `reviews/2026-12-21-duyet-vong-5.md` | Vòng soát 5 (21/12): rà độc lập cả bộ tài liệu với code, 23 phát hiện. Câu trả lời của anh ghi ở mục 8 của thiết kế. |
 | `research/inventory.md` | Kiểm kê 219 mục tùy biến CaramOS hiện có (hook, overlay, migration, gói PPA), xếp theo loại. |

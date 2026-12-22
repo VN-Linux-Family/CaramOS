@@ -56,7 +56,7 @@ OPERATORS = ("and", "or")
 # A holder cannot be checked against a list as a licence can: these are the words of a careless text, `unconfirmed`
 # anywhere and the others where the name should be, after the years. A note behind a name says less: "Gr3q (not
 # confirmed whether that is ...)" names a holder.
-UNKNOWN_HOLDER_RE = re.compile(r"\bunconfirm|^[\d\s,-]*(?:(?:not confirmed|unknown|todo|tbd|fixme|nobody)\b|\?)",
+UNKNOWN_HOLDER_RE = re.compile(r"unconfirm|^[\d\s,-]*(?:(?:not confirmed|unknown|todo|tbd|fixme|nobody)\b|\?)",
                                re.IGNORECASE)
 LICENCE_WORD_RE = re.compile(r"[^\s(),]+")
 # The fields of each kind of paragraph (copyright-format 1.0).

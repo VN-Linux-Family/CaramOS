@@ -179,7 +179,7 @@ def pkg07_vendored(deb_paths: list[Path]) -> list[str]:
     for deb in deb_paths:
         patterns = [p for p in copyright_patterns(deb_copyright(deb)) if p.strip("*/") != ""]
         entries = deb_entries(deb)
-        checked = {path for kind, path, _ in entries if kind == "-" and path.startswith(VENDORED_DIRS)}
+        checked = {path for kind, path, _ in entries if kind in "-h" and path.startswith(VENDORED_DIRS)}
         links = {path for kind, path, target in entries if kind == "l" and path.startswith(VENDORED_DIRS)
                  and posixpath.normpath(posixpath.join("/", posixpath.dirname(path), target))[1:] not in checked}
         for path in sorted(checked | links):
@@ -447,6 +447,19 @@ class Pkg07NegativeTests(TempFolderCase):
         files = {"usr/share/backgrounds/x/a.jpg": "picture", "usr/share/backgrounds/y/a.jpg": ("../x/a.jpg",),
                  "usr/share/doc/fake/copyright": text}
         self.assertEqual(pkg07_vendored([make_deb(self.tmp, "fake", files)]), [])
+
+    def test_pkg07_catches_a_hard_link(self) -> None:
+        # The second name of a file in a folder of no interest: the archive has it as a link, the machine as a picture.
+        require_tools("dpkg-deb")
+        text = "Files: *\nCopyright: 2026 VNLF\nLicense: GPL-3+\n"
+        deb = make_deb(self.tmp, "fake", {"usr/share/aaa/a.jpg": "picture", "usr/share/doc/fake/copyright": text})
+        tree = self.tmp / "tree"
+        subprocess.run(["dpkg-deb", "-R", str(deb), str(tree)], check=True)
+        (tree / "usr/share/backgrounds").mkdir()
+        os.link(tree / "usr/share/aaa/a.jpg", tree / "usr/share/backgrounds/a.jpg")
+        subprocess.run(["dpkg-deb", "--root-owner-group", "-b", str(tree), str(deb)], check=True, capture_output=True)
+        self.assertIn(("h", "usr/share/backgrounds/a.jpg"), [entry[:2] for entry in deb_entries(deb)])
+        self.assertEqual(len(pkg07_vendored([deb])), 1)
 
     def test_pkg07_catches_a_link_to_a_picture_nobody_checks(self) -> None:
         # The picture lies in a folder of no interest, or in another package.

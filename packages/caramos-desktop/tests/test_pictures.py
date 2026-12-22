@@ -451,6 +451,7 @@ class UnconfirmedTests(unittest.TestCase):
     def test_unconfirmed_holder(self) -> None:
         # The owner may know the licence and still not the holder: that stops as well.
         for holder in ("unconfirmed", "Unconfirmed (drawn by somebody)", "2026 X\n           unconfirmed", "unconfirmd",
+                       "2026unconfirmed",
                        "unknown", "2026 Unknown", "not confirmed yet", "TODO", "?"):
             with self.subTest(holder=holder):
                 result = run_tool(str(self.copy(f"Files: a.png b.png\nCopyright: {holder}\nLicense: CC0-1.0\n")))

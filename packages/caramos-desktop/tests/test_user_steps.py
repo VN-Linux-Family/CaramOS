@@ -514,8 +514,18 @@ class DecisionTests(RunnerCase):
             session.dconf_reset("/org/test/key")
 
         module.convert = convert
+        # Put the real module back afterwards: popping it would make the next import load a second copy of convert.py,
+        # and a test that patches the copy it imported first (test_user_steps_convert) would patch the wrong one.
+        real = sys.modules.get(module.__name__)
         sys.modules[module.__name__] = module
-        self.addCleanup(sys.modules.pop, module.__name__, None)
+
+        def restore() -> None:
+            if real is None:
+                sys.modules.pop(module.__name__, None)
+            else:
+                sys.modules[module.__name__] = real
+
+        self.addCleanup(restore)
         return module
 
     def test_root_does_nothing(self) -> None:

@@ -125,6 +125,10 @@ def package_files() -> dict[str, dict[str, bytes | tuple[str]]]:
     files["mint-artwork"]["/usr/share/linuxmint/adjustments/15-mint-logos.overwrite"] = "".join(
         f"/usr/share/mint-artwork/logos/x.png {destination}\n" for destination in LOGO_DESTINATIONS
     ).encode()
+    files["mint-common"] = {
+        "/usr/bin/mint-remove-application": b"#!/usr/bin/python3\n",
+        "/usr/bin/cinnamon-remove-application": ("mint-remove-application",),
+    }
     return files
 
 
@@ -264,6 +268,25 @@ class CheckTest(TempCase):
         self.assert_only_line(f"mint-artwork 2 {path}: destination {LOGO_DESTINATIONS[0]} is gone", output)
         # Another order changes nothing: mint-adjust.py keeps one source per destination.
         self.build({"mint-artwork": {path: b"".join(reversed(lines))}})
+        self.assertEqual(self.run_check()[0], 0)
+
+    def test_other_uninstall_program_is_reported(self) -> None:
+        # The Start menu runs the second name. When it leads past the first, CaramOS's check is no longer asked.
+        program, menu = "/usr/bin/mint-remove-application", "/usr/bin/cinnamon-remove-application"
+        past = f'no link to {program} any more, so "Uninstall" in the Start menu goes past CaramOS\'s check'
+        for path, content, reason in (
+            (program, None, "not a file of this package any more"),
+            (program, ("mint-uninstall",), "not a file of this package any more"),
+            (menu, None, "not a file of this package any more"),
+            (menu, ("mint-uninstall",), past),
+            (menu, b"#!/usr/bin/python3\n", past),
+        ):
+            with self.subTest(path=path, content=content):
+                self.build({"mint-common": {path: content}})
+                status, output = self.run_check()
+                self.assertEqual(status, 1, output)
+                self.assert_only_line(f"mint-common 2 {path}: {reason}", output)
+        self.build({"mint-common": {menu: (program,)}})  # the same link, written with its whole path
         self.assertEqual(self.run_check()[0], 0)
 
     def test_missing_package_is_red_not_an_issue(self) -> None:

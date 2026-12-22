@@ -359,7 +359,7 @@ Các phần tải từ GitHub của hook 0100 (Tela, Bibata, Be Vietnam Pro) và
 3. Mở PR, CI chạy hết. Riêng bước kiểm bản vá Cinnamon chạy mỗi ngày (4.4, anh quyết 21/12): trước mỗi lần tải lên, lần chạy mới nhất phải xanh và không còn issue đang mở ([release-process.md](../release-process.md), bước 4 của 1.7.x).
 4. Merge.
 5. Đưa lên PPA thử dưới dạng bản `~testN` (4.8), `caramos-desktop` trước caramos-ota, rồi kiểm trên các VM có dùng PPA thử. `caramos-artwork` lên đầu tiên, giữ số của nó, và chỉ khi gói có thay đổi (22/12/2026).
-6. Gắn tag khi hai bản dựng ISO của `main` đã xanh trên đúng commit sẽ gắn: `ota-x.y.z.n` cho bản sửa nóng, `vx.y.z` cho bản có ISO, và workflow của tag này dựng ISO từ gói (4.7). ISO dựng từ kho cục bộ chứa các `.deb` vừa dựng, nên không phải chờ PPA. Thứ tự này giống [release-process.md](../release-process.md) (bước 8 và 9 của 1.7.x) và TC-REL-04 (rà soát vòng 5: trước đây danh sách này để "dựng ISO khi cần" ở cuối).
+6. Gắn tag khi hai bản dựng ISO của `main` đã xanh trên đúng commit sẽ gắn: `ota-x.y.z.n` cho bản sửa nóng, `vx.y.z` cho bản có ISO, và workflow của tag này dựng ISO từ gói (4.7). ISO dựng từ kho cục bộ chứa các `.deb` vừa dựng, nên không phải chờ PPA. Thứ tự này giống [release-process.md](../release-process.md) (bước 8 và 9 của 1.7.x) và TC-REL-04 (rà soát vòng 5: trước đây danh sách này để "dựng ISO khi cần" ở cuối). Gắn tag xong thì ghi lại ngay bảng nhận dạng file cũ (4.5) để có thêm bản vừa gắn, trong một PR riêng; PR đó chưa vào thì CI báo đỏ mọi PR khác (23/12/2026).
 7. Đưa lên PPA chính theo đúng thứ tự đó. Không kiểm lại trên VM sau đó (anh quyết 21/12): cùng mã nguồn đã được kiểm trên VM từ PPA thử ở bước 5, và từ giai đoạn 4a bản nào cũng dừng được: trên `/quan-tri` với máy đã có 1.7.0 trở lên, và bằng cách gỡ caramos-ota khỏi PPA với mọi máy chưa cập nhật (4.10). Lệnh tải lên so mã nguồn với bản đã thử, khác thì từ chối (23/12/2026).
 8. Chỉ bản bàn giao: tăng dần tỷ lệ phát, 5% → 25% → 100% (4.10).
 
@@ -369,7 +369,7 @@ Các phần tải từ GitHub của hook 0100 (Tela, Bibata, Be Vietnam Pro) và
 
 **Riêng 1.7.0** tới mọi máy đang dùng trong khoảng một ngày. Số 0% không tới được các máy này, vì caramos-ota cũ hơn 1.7.0 không có cổng phát dần. Muốn dừng thì gỡ caramos-ota 1.7.0 khỏi PPA, khi anh đồng ý (4.10): máy chưa cập nhật ở lại 1.6.x và vẫn chạy bình thường, máy đã cập nhật thì cần 1.7.0.1. Khi 1.7.0 còn trên PPA thì bản sửa 1.6.x không tới được máy nào, nên nhánh `caramos-1.6` chỉ giữ tới khi 1.7.0 đã ở đó được hai ngày.
 
-**ISO trên R2:** giữ hai bản phát hành gần nhất, để nút tải trên trang không bao giờ dẫn tới file đã xóa, và muốn quay lại ISO cũ thì chỉ cần đổi số bản trên trang. Số này luôn đổi sau cùng (23/12/2026).
+**ISO trên R2:** giữ hai bản phát hành gần nhất và bản mà trang đang cho tải. Nhờ vậy nút tải trên trang không bao giờ dẫn tới file đã xóa, kể cả khi 1.7.0 lỗi và 1.7.0.1 ra lúc nút còn trỏ tới 1.6.x. Muốn quay lại ISO cũ thì chỉ cần đổi số bản trên trang. Số này luôn đổi sau cùng (23/12/2026).
 
 **Vì sao cần PPA thử** (anh quyết, 20/12): PPA chính không phải chỗ để thử. Bản caramos-ota nào lên đó cũng tới mọi máy trong vòng một ngày, và bản mới của bất kỳ gói nào máy đã có cũng vậy. Trên PPA thử thì thử được bản dựng thật của Launchpad, thứ tự đưa gói lên và mã chờ `not-published`, mà không tới máy của ai. Chỉ các VM thử mới thêm PPA thử làm nguồn thứ hai; máy người dùng thì không bao giờ.
 
@@ -556,7 +556,7 @@ Câu trả lời cho rà soát vòng 5 (21/12, `reviews/2026-12-21-duyet-vong-5.
 **Các chỗ tôi chọn thay anh ngày 22/12/2026,** theo cách làm anh đặt ra hôm đó (phương án nào rõ ràng tốt hơn thì làm luôn, xong hỏi một lần). Anh chọn khác thì sửa:
 - **14 ngày đếm từ lúc nào** (4.1.3): từ lần hỏi hụt đầu tiên sau câu trả lời dùng được gần nhất, riêng caramos-ota thì đếm liền qua các bản, và bản bị dừng ở 0% thì dừng hẳn. Cách kia: từ lần đầu máy thấy bản đó.
 - **Mở Update Center ra không được đi trước lượt** (4.5): lần kiểm và lần cập nhật ở đó cũng hỏi cổng như lần kiểm hằng ngày. Cách kia: ai mở ra thì nhận caramos-ota mới luôn.
-- **Dừng khẩn không tới máy đã có caramos-ota mới** (4.10). Cách kia: máy hỏi lại một lần nữa ngay trước khi cài các thay đổi. Riêng bước bàn giao thì lúc nào cũng tự hỏi lại.
+- **Dừng khẩn không tới máy đã có caramos-ota mới** (4.10), dù đặt 0% hay gỡ gói khỏi PPA. Cách kia: máy hỏi lại một lần nữa ngay trước khi cài các thay đổi. Riêng bước bàn giao thì lúc nào cũng tự hỏi lại.
 - **Chỉ nối vào trang landing thật khi anh đồng ý.** Trước đó, bộ máy được làm và test với máy chủ giả.
 
 ## 9. Để người làm tự quyết

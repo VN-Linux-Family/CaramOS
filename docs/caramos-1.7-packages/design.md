@@ -390,7 +390,7 @@ The ISO build becomes:
 3. Open a PR. CI runs unit tests, lintian, piuparts and the Launchpad-like build. The patch check runs daily instead (4.4, owner decision 21/12): before each upload, its latest run must be green and its issue closed ([release-process.md](../release-process.md), 1.7.x step 4).
 4. Merge.
 5. Upload to the test PPA (`ppa:vietnamlinuxfamily/caram-os-test`) as `~testN` builds (4.8), caramos-desktop before caramos-ota, and check on VMs that use it. `caramos-artwork` goes first, with its own number, and only when it changed (22/12/2026).
-6. Tag, once the two ISO builds of `main` are green on the commit to tag: `ota-x.y.z.n` for a hotfix, `vx.y.z` for a release with an ISO, whose workflow builds the ISO from the packages (4.7). The ISO comes from a local repository of the freshly built `.deb` files, so it does not wait for the PPA. Same order as [release-process.md](../release-process.md) (1.7.x steps 8 and 9) and TC-REL-04 (review round 5: this list used to end with "build an ISO when needed").
+6. Tag, once the two ISO builds of `main` are green on the commit to tag: `ota-x.y.z.n` for a hotfix, `vx.y.z` for a release with an ISO, whose workflow builds the ISO from the packages (4.7). The ISO comes from a local repository of the freshly built `.deb` files, so it does not wait for the PPA. Same order as [release-process.md](../release-process.md) (1.7.x steps 8 and 9) and TC-REL-04 (review round 5: this list used to end with "build an ISO when needed"). Right after the tag the adoption tables (4.5) are written again with the new release, in a pull request of its own; until it is merged, CI is red for every other one (23/12/2026).
 7. Upload to the PPA in the same order. No VM re-check afterwards (owner, 21/12): the same source was checked on VMs from the test PPA in step 5, and from phase 4a any release can be stopped: on `/quan-tri` for machines that run 1.7.0 or later, and by taking caramos-ota off the PPA for all that have not updated yet (4.10). The upload command compares the source with the one tested and refuses when it differs (23/12/2026).
 8. Handover releases only: raise the rollout percentage, 5% → 25% → 100% (4.10).
 
@@ -400,7 +400,7 @@ The ISO build becomes:
 
 **1.7.0 itself** reaches every machine in use within about a day. The 0% does not reach these machines, because caramos-ota below 1.7.0 has no gate. What stops it is taking caramos-ota 1.7.0 off the PPA, on the owner's word (4.10): machines that have not updated yet stay on 1.6.x and are well; those that have it need 1.7.0.1. While 1.7.0 is on the PPA a 1.6.x hotfix reaches nobody, so the branch `caramos-1.6` lives only until 1.7.0 has stood there for two days.
 
-**ISOs on R2:** the last two releases stay, so the site's button never leads to a deleted file, and going back to the old ISO is only a change of the site's release number, which changes last (23/12/2026).
+**ISOs on R2:** the last two releases and the one the site offers stay, so the site's button never leads to a deleted file, also when 1.7.0 is bad and 1.7.0.1 comes while the button is still on 1.6.x. Going back to the old ISO is only a change of the site's release number, which changes last (23/12/2026).
 
 No migrations to write, no hook + migration duplicates, no manual RELEASE_HISTORY sync beyond the changelog (generated in phase 2, owner decision 21/12).
 

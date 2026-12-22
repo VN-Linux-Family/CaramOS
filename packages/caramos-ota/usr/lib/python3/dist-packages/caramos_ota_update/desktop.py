@@ -7,6 +7,9 @@ on every edition.
 
 A migration for some computers only says so with "if_installed" (Phòng máy's Veyon upgrades: ["libveyon-core"]):
 where none of those packages is installed it is no update and the Update Center does not list it (applies_here).
+
+A migration whose change a CaramOS package carries too names it in "superseded_by_package": a computer that runs on
+packages does not run it (superseded_here).
 """
 
 from __future__ import annotations
@@ -14,6 +17,7 @@ from __future__ import annotations
 import os
 import subprocess
 from pathlib import Path
+from typing import Any
 
 CINNAMON = "cinnamon"
 XFCE = "xfce"
@@ -58,15 +62,30 @@ def installed(package: str) -> bool:
     return result.returncode == 0 and result.stdout.startswith("ii")
 
 
+def superseded_here(migration, ledger: dict[str, Any] | None = None) -> bool:
+    """Whether a package already makes this migration's change here: it names one ("superseded_by_package"), and this
+    computer runs on packages (seed.runs_on_packages; `ledger` as there). A 1.x computer still runs it, also while its
+    handover to the packages waits.
+    """
+
+    if not getattr(migration, "superseded_by", ""):
+        return False
+    # Not above: seed imports registry, which imports this module.
+    from .seed import runs_on_packages
+
+    return runs_on_packages(ledger)
+
+
 def applies_here(migration, desktop: str | None = None) -> bool:
     """Whether a pending migration changes something on this computer, so that it is an update here and the Update
-    Center lists it: it is for this desktop (applies), and one of the packages in its "if_installed" is installed.
+    Center lists it: it is for this desktop (applies), no package has made its change already (superseded_here), and one
+    of the packages in its "if_installed" is installed.
 
     Before 1.5.4.8 every computer listed Phòng máy's Veyon upgrades ("Veyon 4.11.7 (khoảng 2 MB)"), though only the
     lab computers that have Veyon change; on the Xfce edition that was all the 1.5.4.8 update had to show.
     """
 
-    if not applies(migration.desktops, desktop):
+    if not applies(migration.desktops, desktop) or superseded_here(migration):
         return False
     packages = getattr(migration, "if_installed", ())
     return not packages or any(installed(package) for package in packages)

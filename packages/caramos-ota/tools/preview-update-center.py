@@ -11,7 +11,7 @@ usr/share/locale (a copy made for a VM) uses those.
     tools/preview-update-center.py same-version     changes that keep the version (1.4.0 to 1.4.0)
     tools/preview-update-center.py version-only     only the version number changes (1.4.0 to 1.4.1)
     tools/preview-update-center.py progress         the update half done, with its log
-    tools/preview-update-center.py done | failed | cancelled | busy
+    tools/preview-update-center.py done | failed | cancelled | busy | pending
     tools/preview-update-center.py none             nothing new
     tools/preview-update-center.py waited           the update an automatic update left for later (metered)
     tools/preview-update-center.py auto-updated     what an automatic update installed (auto-restart: with a restart)
@@ -40,7 +40,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "usr/lib/python3/dist-packages"
 PO = ROOT / "po/caramos-ota/vi.po"
-PAGES = ("update", "security", "same-version", "version-only", "progress", "done", "failed", "cancelled", "busy",
+PAGES = ("update", "security", "same-version", "version-only", "progress", "done", "failed", "cancelled", "busy", "pending",
          "none", "waited", "auto-updated", "auto-restart", "auto-failed", "demo")
 OUTCOMES = ("done", "failed", "cancelled", "busy")
 
@@ -235,12 +235,15 @@ def main(argv: list[str] | None = None) -> int:
             page = ui.build_no_update_page({"current_version": "1.4.0", "latest_version": "1.4.0"}, close,
                                            auto_update=switch)
         else:
-            outcome = {"done": app.DONE, "failed": app.FAILED, "cancelled": app.CANCELLED, "busy": app.BUSY}[args.page]
+            outcome = {"done": app.DONE, "failed": app.FAILED, "cancelled": app.CANCELLED, "busy": app.BUSY,
+                   "pending": app.PENDING}[args.page]
             detail = "\n".join(log_text(update, failed=outcome == app.FAILED))
             if outcome == app.CANCELLED:
                 detail = "Error executing command as another user: Request dismissed"
             elif outcome == app.BUSY:
                 detail = "Error: Another CaramOS OTA operation is already running."
+            elif outcome == app.PENDING:
+                detail = "Waits: held (the package is held with apt-mark hold)."
             page = ui.build_result_page(
                 outcome, detail, close,
                 on_help=(lambda: print("Ask for help pressed")) if outcome == app.FAILED else None,

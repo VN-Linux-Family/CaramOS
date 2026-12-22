@@ -29,9 +29,13 @@ from caramos_ota_update.registry import ANYTIME, NOBODY_LOGGED_IN, MigrationDesc
 from caramos_ota_update.runner import DEADLINE_ENV
 
 # The newest migration that the packages of 1.7.0 already carry, marked or not: a system built from them has it, and
-# all before it, in its seed. Each pull request that merges main into caramos-1.7-packages raises it to main's newest
-# migration, until 1.7.0 is released. After that it never moves: every newer migration must have the field.
+# all before it, in its seed. Every newer migration must have the field.
 SEEDED_UP_TO = "20261220120000_lunar_mark_orange"
+# How many timestamp migrations have no field. It also finds one written before SEEDED_UP_TO and added later: its id is
+# old, but no seed has it, so without the field it would run on systems built from packages.
+WITHOUT_THE_FIELD = 94
+# Each pull request that merges main into caramos-1.7-packages raises both, to main's newest migration and by the
+# number of main's new ones, until 1.7.0 is released. After that neither moves.
 
 # The newest migration of CaramOS 1.5.4.12, and those that computers with it still have to run.
 NEWEST_OF_1_5_4_12 = "20261215140000_hide_software_manager"
@@ -57,8 +61,8 @@ LEGACY = "v1_0_2"
 WORKS = "pass"
 
 
-def without_the_field(catalog: list[MigrationDescriptor], newest_seeded: str) -> list[str]:
-    """The migrations after this one that do not say whether a package has their change."""
+def without_the_field(catalog: list[MigrationDescriptor], newest_seeded: str = "") -> list[str]:
+    """The timestamp migrations that do not say whether a package has their change: those after this one, or all."""
 
     return [item.migration_id for item in catalog
             if not item.legacy and item.migration_id > newest_seeded
@@ -389,9 +393,13 @@ class BundledMigrationsTests(unittest.TestCase):
     def test_new_migrations_say_whether_a_package_has_them(self) -> None:
         catalog = registry.discover_migrations()
         self.assertIn(SEEDED_UP_TO, [item.migration_id for item in catalog])
-        self.assertEqual([], without_the_field(catalog, SEEDED_UP_TO),
-                         f'add "{FIELD}" to its manifest.json: the caramos-desktop package with the same change, or '
-                         "null (MIGRATIONS.md). In a pull request that merges main before 1.7.0: raise SEEDED_UP_TO")
+        what_to_do = (f'Add "{FIELD}" to the manifest.json of each migration you add, also when its id is old: the '
+                      "caramos-desktop package with the same change, or null when every computer must run it "
+                      "(MIGRATIONS.md). Only a pull request that merges main before 1.7.0 raises SEEDED_UP_TO and "
+                      "WITHOUT_THE_FIELD instead.")
+        self.assertEqual([], without_the_field(catalog, SEEDED_UP_TO), what_to_do)
+        self.assertEqual(WITHOUT_THE_FIELD, len(without_the_field(catalog)),
+                         f"the number of migrations without the field changed. {what_to_do}")
 
     def test_unmarked_old_migrations_are_unchanged(self) -> None:
         folders = {path.name for path in registry.migration_root().iterdir() if path.is_dir()}
@@ -412,6 +420,7 @@ class NewMigrationsCheckTests(SupersededTestCase):
         self.marked()
         self.migration(EVERYWHERE)
         self.assertEqual([EVERYWHERE], without_the_field(self.catalog(), BEFORE))
+        self.assertEqual([BEFORE, EVERYWHERE], without_the_field(self.catalog()))
 
 
 if __name__ == "__main__":

@@ -283,9 +283,15 @@ Máy 1.x chưa bàn giao chạy cả hai loại như trước, kể cả khi bư
 migration, nên khi bàn giao vừa xong thì những migration có tên gói đứng sau nó, trong cùng lần cập nhật, cũng được bỏ
 qua.
 
-Migration nào mới hơn `SEEDED_UP_TO` trong `tests/test_superseded.py` mà thiếu trường này thì test báo lỗi. Migration cũ
-hơn không cần: chúng đã nằm trong seed của 1.7.0. Trước khi phát hành 1.7.0, PR merge `main` nâng `SEEDED_UP_TO` lên
-migration mới nhất của `main`. Từ 1.7.0 trở đi thì không đổi nó nữa.
+Chỉ những migration có sẵn trong 1.7.0 mới được thiếu trường này, vì seed của 1.7.0 đã có chúng. Migration nào thêm vào
+sau cũng phải có trường, kể cả khi ID của nó cũ, tức là viết trước 1.7.0 mà sau đó mới merge: không seed nào của 1.7.0
+có nó, nên nếu thiếu trường thì máy dựng từ gói cũng chạy nó. `tests/test_superseded.py` kiểm bằng hai mốc:
+
+- `SEEDED_UP_TO`: migration nào mới hơn mốc này mà thiếu trường thì test nêu tên nó.
+- `WITHOUT_THE_FIELD`: số migration không có trường. Thêm một migration mang ID cũ mà quên trường thì số này lệch.
+
+Test báo lỗi thì thêm trường vào manifest. Riêng PR merge `main` trước khi phát hành 1.7.0 thì nâng cả hai mốc theo các
+migration mới của `main`. Từ 1.7.0 trở đi, không đổi hai mốc này nữa.
 
 ## Build và validate
 

@@ -357,7 +357,7 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
 - **TC-MS-03** (P0 · CI · GĐ2) File trong `/etc` người dùng đã sửa.
   - Điều kiện trước: checksum không có trong bảng.
   - Mong đợi: file người dùng giữ nguyên, có `.dpkg-dist`, có một dòng log `adopt: kept user file <đường dẫn>`, không có câu hỏi. Đường dẫn không có trong bảng cũng có dòng log này.
-  - File dconf (`/etc/dconf/db/local.d/50-caramos-*`) sửa tay rồi nâng gói lên bản mới: biên dịch cả thư mục thì giá trị sửa tay vẫn thắng. Bản của gói nằm trong `/var/lib/caramos/set-aside/`, không nằm cạnh file (22/12/2026).
+  - File dconf của gói (trong `/etc/dconf/db/local.d/`) sửa tay rồi nâng gói lên bản mới: biên dịch cả thư mục thì giá trị sửa tay vẫn thắng. Bản của gói nằm trong `/var/lib/caramos/set-aside/`, không nằm cạnh file (22/12/2026).
 - **TC-MS-04** (P0 · CI · GĐ2) Hủy lúc preinst (`QA_FAIL_AT=preinst`).
   - Mong đợi: file cũ vẫn ở đúng chỗ, nội dung không đổi.
 - **TC-MS-05** (P0 · CI · GĐ2) Hủy giữa lúc giải nén.
@@ -378,7 +378,8 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
   - Mong đợi: file đích là file gốc chưa vá, có log `patch: skipped <tên>, using upstream`, dpkg không lỗi. Bản vá gồm nhiều file thì cùng áp hoặc không áp file nào.
 - **TC-MS-10** (P0 · CI · GĐ2) Gỡ và purge.
   - Mong đợi: không còn chuyển hướng, file gốc trở về tên gốc, không còn file nào của CaramOS trong các thư mục của gói. Kết quả như vậy cả khi gỡ một gói mới giải nén, chưa cấu hình. Riêng file của gói khác còn ở dạng vá chưa biết (MS-08) thì trở về đúng dạng đó (22/12/2026).
-  - Giết dpkg ngay trước từng lệnh đổi file, lần lượt hết các lệnh, lúc cài, nâng cấp và gỡ: file ở đường dẫn gốc lúc nào cũng đọc được; làm lại thì sạch; purge thẳng thì không còn chuyển hướng.
+  - Giết dpkg ngay trước từng lệnh đổi file, lần lượt hết các lệnh, lúc cài, nâng cấp và gỡ: file ở đường dẫn gốc lúc nào cũng đọc được; làm lại thì sạch; purge thẳng thì không còn chuyển hướng. Lệnh giết phải tới cả tiến trình con đang vá file.
+  - Bản cất riêng (`.real`) bị rỗng hay bị cụt như sau khi mất điện: nâng gói hay purge thì file đang dùng vẫn giữ nguyên nội dung, có log nêu file hỏng; gói chủ cập nhật thì trở lại bình thường.
 - **TC-MS-11** (P0 · CI · GĐ2) Lớp chặn cuối khi cài nhầm bản.
   - Điều kiện trước: `/etc/linuxmint/info` có `EDITION="MATE"`.
   - Bước: cài thẳng từng gói CaramOS (meta, các gói cấu hình, `caramos-branding`) bằng `dpkg -i`, bỏ qua bước kiểm trước apt.
@@ -532,7 +533,7 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
 - **TC-RUN-10** (P1 · VM · GĐ2) Tốc độ.
   - Mong đợi: khi đã cập nhật đủ, file `97caramos-user-steps` xong dưới 200 ms và không gọi Python, đo thời gian chạy chính file đó (22/12/2026; lúc này bộ chạy không được gọi, nên không có log để đo). Lần có bước mới thì đo trong log của bộ chạy.
 - **TC-RUN-11** (P0 · VM · GĐ3) Chế độ chuyển máy Mint.
-  - Mong đợi: `accounts.json` có các uid của máy Mint với chế độ `converted`. Lần đăng nhập đầu của mỗi tài khoản cũ: bản sao được ghi trước, gồm cả `~/.config/cinnamon/spices/` và `~/.config/xfce4/panel/`; rồi các khóa và kênh xfconf mà CaramOS đặt mặc định bị đặt lại và hai thư mục kia được dời đi, nên tài khoản mang giao diện CaramOS, kể cả app ghim trên panel. Tài liệu và dữ liệu app không đổi (so sha256 của `~/Documents`, `~/.mozilla`). Lần đăng nhập sau không áp lại.
+  - Mong đợi: `accounts.json` có các uid của máy Mint với chế độ `converted`. Lần đăng nhập đầu của mỗi tài khoản cũ: bản sao được ghi trước, gồm cả `~/.config/cinnamon/spices/` và `~/.config/xfce4/panel/`; rồi các khóa và kênh xfconf mà CaramOS đặt mặc định bị đặt lại và hai thư mục kia được dời đi, nên tài khoản mang giao diện CaramOS, kể cả app ghim trên panel. Tài liệu và dữ liệu app không đổi (so sha256 của `~/Documents`, `~/.mozilla`). Lần đăng nhập sau không áp lại, kể cả khi đồng hồ máy chạy chậm hơn lúc chuyển. Thư mục nhà đã qua một lần chuyển máy trước (mã khác trong mốc và trong bản sao): tài khoản được chuyển, cài đặt Mint hiện tại được lưu vào bản sao mới, bản sao cũ còn nguyên dưới tên khác (22/12/2026).
 - **TC-RUN-12** (P1 · VM · GĐ3) Trả lại giao diện Mint.
   - Bước: chạy `caramos-restore-mint-look` bằng tài khoản đó, đăng xuất rồi đăng nhập lại.
   - Mong đợi: các giá trị dconf của riêng tài khoản, các kênh Xfce và hai thư mục `spices`, `panel` khớp với lúc trước khi chuyển (trừ các khóa Mint tự đổi khi đăng nhập, liệt kê trong danh sách cho phép). Lệnh `caramos-restore-look` của caramos-ota trên Xfce vẫn làm đúng việc cũ của nó.

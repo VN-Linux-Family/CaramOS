@@ -1,0 +1,9 @@
+# 20-caramos.overwrite has Mint's tool copy our logo over mint-artwork's ring logo. Once our file is gone nothing
+# does it again, so Mint's own logo goes back now: only over our content, never over a person's (lib/originals.sh).
+# Task 13's reference copy is still on disk in the prerm.
+case "$1" in
+    remove)
+        caramos_put_back /usr/share/icons/hicolor/scalable/apps/linuxmint-logo-ring-symbolic.svg mint-artwork - \
+            223c465b0b9deff4604a57024d215ebdebc1174e3b04bd3418d4b38caf3b65dd
+        ;;
+esac

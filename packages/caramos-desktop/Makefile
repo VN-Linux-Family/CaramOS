@@ -66,8 +66,14 @@ test:
 
 # The source package of this folder: dist/ (the .deb files of `make test` and `make lp-build`) must not end up in it,
 # and no tar-ignore pattern can name only this dist/ (an unanchored one drops every folder named dist).
+# A release (a version without ~test) is not built while a picture's source is not confirmed (TC-PKG-14). The version
+# is read when the recipe is expanded, so `make -n source` shows whether the check runs; a version that cannot be read
+# counts as a release.
+CHANGELOG_VERSION = $(shell dpkg-parsechangelog -S Version 2>/dev/null)
+
 source:
 	$(if $(wildcard dist),$(error dist/ exists: run `make clean` first, so its .deb files stay out of the source package))
+	$(if $(findstring ~test,$(CHANGELOG_VERSION)),,python3 -I '$(TOP)/tools/unconfirmed_copyright.py')
 	dpkg-buildpackage -S -us -uc -d
 
 # HEAD, as `git archive` gives it, uploaded to the main PPA as <v>~test<N>-0caramos1 (owner decision 20/12: no test

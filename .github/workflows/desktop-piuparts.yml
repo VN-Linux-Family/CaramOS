@@ -265,6 +265,8 @@ jobs:
             # purge should leave a machine without Lotus's updates is TC-PKG-09 too; Task 9 adds a check of its own.
             # --ignore=/var/log/caramos-ota/ and the files in it: caramos-ota's debian/postrm keeps its logs on purge on
             # purpose, for support; what purging every CaramOS package should leave is TC-PKG-09 too.
+            # --ignore=/var/log/mintsystem.log: Mint's own log, which its mint-adjust.py writes anew at every run, and
+            # caramos-branding's trigger runs it (2c Task 4).
             # --warn-on-debsums-errors: the edition base already holds files Mint changed after dpkg installed them, so
             # piuparts' debsums check fails on every run; the pre_test_, post_install_ and post_purge_caramos_modified_files
             # scripts fail instead on any file changed after the test began.
@@ -283,6 +285,7 @@ jobs:
                 --ignore=/etc/apt/keyrings/fcitx5-lotus.gpg \
                 --ignore=/var/log/caramos-ota/ \
                 --ignore-regex='/var/log/caramos-ota/.*' \
+                --ignore=/var/log/mintsystem.log \
                 --warn-on-debsums-errors \
                 --log-file="${RUNNER_TEMP}/piuparts-logs/${edition}.log" \
                 --apt "caramos-desktop-${edition}"; then

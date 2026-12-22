@@ -191,6 +191,7 @@ docker run --rm --privileged \
   --ignore=/etc/caramos-release \
   --ignore=/var/log/caramos-ota/ \
   --ignore-regex='/var/log/caramos-ota/.*' \
+  --ignore=/var/log/mintsystem.log \
   --warn-on-debsums-errors \
   --log-file=<logs>/<edition>.log \
   --apt caramos-desktop-<edition>
@@ -205,6 +206,9 @@ The workflow mounts all of `${RUNNER_TEMP}`, which holds the bases, the reposito
   exact name with the trailing `/`, and a pattern against the whole path, so the logs in it need the second):
   caramos-ota's `debian/postrm` keeps its logs on purge on purpose, for support. What purging every CaramOS package
   should leave goes with TC-PKG-09 in phase 2e, like `/etc/caramos-release`.
+- `--ignore=/var/log/mintsystem.log`: Mint's own log, no package's file. Mint's `mint-adjust.py` writes it anew at every
+  run, and `caramos-branding`'s trigger on `/usr/share/icons` runs that program; piuparts sees it only when the size
+  changes.
 - caramos-ota's `debian/prerm` removes the `__pycache__` folders Python writes next to its modules when root runs them
   without `-B`, under dist-packages and under `/usr/share/caramos-ota`: piuparts found them left after purge. They come
   from caramos-ota's own `postinst` (`python3 -I -m caramos_ota_update.cinnamon_patches`, `caramos_ota.opengl_apps`,

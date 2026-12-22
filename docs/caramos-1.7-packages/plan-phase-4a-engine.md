@@ -133,8 +133,9 @@ Known limits, not fixed here:
 - Migrations install the PPA's newest version, not the listed one (`context.apt_install`: fastfetch, `xfce4-caramos-plugin`), and so does everything else that calls apt itself: a person's `apt upgrade`, Mint's Update Manager, the App Center.
 - On a machine whose CaramOS set is broken and needs the stopped release to be repaired, apt refuses everything until the fixed release is there, security updates included.
 - A package that stands alone (`caramos-business`) and was left half-installed takes the PPA's newer version along with any install, also when that version belongs to a stopped release. Nothing can hold it: apt does it by itself.
+- A machine that heard the 0% and lost it takes the stopped release when the site then gives no usable answer: at once when the gate's state file (`rollout.json`) was damaged; after 14 days without an answer when the file was deleted; and when the disk was full on the day of the 0%, by what the file still says from before, or at once while the disk is still full. As soon as the site answers again, the 0% holds.
 
-TC-ROL-08's emergency procedure says all six, and its last step is to replace the stopped release on the PPA, with a new number, as soon as possible: there is no safe number of days to wait.
+TC-ROL-08's emergency procedure says all seven, and its last step is to replace the stopped release on the PPA, with a new number, as soon as possible: there is no safe number of days to wait.
 
 ## Parallel streams
 
@@ -284,7 +285,7 @@ The state is brought up to date before the rows that need it (rows 2 and 3: best
 
 **The fake landing** (`tests/fake_landing.py`, stdlib, one file): `FakeLanding(rows: dict[str, int] | None = None, mode: str = "ok")`, a context manager on `127.0.0.1` with a free port; `.url` (base), `.rollout_url`, `.stats_url`, `.rows`, `.mode`, `.requests` (paths and headers), `.reports` (the JSON bodies POSTed to `/api/active`). `MODES`: `ok`, `html` (200, an error page), `error` (500), `not-found`, `missing` (JSON without `percent`), `wrong-type` (`"percent": "5"`), `other-release`, `redirect`, `big` (5 MB), `slow` (a byte every 2 seconds), `silent` (accepts, never answers). As a program for VMs: `python3 -I fake_landing.py --port 8017 --rows FILE --log FILE`; it reads `FILE` (`{"mode": "ok", "rows": {"1.7.0~test5": 5}}`) again at each request and appends each report to the log. It is qa.md's `qa-rollout-sim` and `qa-report-sniff` in one.
 
-**The contract check** (`tests/landing_contract.py`): `problems(base_url: str, row: tuple[str, int], *, reports: bool) -> list[str]`, one line per broken rule of "HTTP contract" (row and no-row answers, a bad release gives 400, no redirect, `no-store`; with `reports`, each new code is accepted). CLI with the same arguments, exit 1 on problems. `--reports` is refused for `caramos.vietnamlinuxfamily.net`: it would add machines to the real count. It cannot see a missing code, because the landing stores one it does not know as `other` without an error; the tool prints that only the statistics page shows it.
+**The contract check** (`tests/landing_contract.py`): `problems(base_url: str, row: tuple[str, int], *, reports: bool, own_database: bool = False) -> list[str]`, one line per broken rule of "HTTP contract" (row and no-row answers, a bad release gives 400, no redirect, `no-store`; with `reports`, each new code is accepted). CLI with the same arguments, exit 1 on problems. `--reports` is refused for `caramos.vietnamlinuxfamily.net`: it would add machines to the real count. A preview may write to the same database, so any address but 127.0.0.1 also needs `--own-database`: someone has checked that it has one of its own. It cannot see a missing code, because the landing stores one it does not know as `other` without an error; the tool prints that only the statistics page shows it.
 
 `tests/data/rollout_macs.json`: `{"machine_id": "c4a7a05000004a1e8f0e0123456789ab", "macs": ["52:54:00:4a:00:01", ..., "52:54:00:4a:00:14"], "clones": ["52:54:00:4a:00:01", "52:54:00:4a:00:02"]}`. Invented values. Computed with the formula above: the 20 addresses fall into 18 buckets, the two clones into 1 and 66.
 
@@ -631,7 +632,7 @@ An early run, so that the 4a gate does not see the engine for the first time. Th
 
 **Files:** Modify: `caramos_ota/rollout.py` (`URL`); Test: `tests/test_rollout.py`
 
-- [ ] **Step 1: Check the landing.** `landing_contract.py` against its preview with `--reports`, then against the live site without it: no problems. The tool cannot see a code the landing does not know: look at the preview's statistics page for each of the six (TC-REP-07).
+- [ ] **Step 1: Check the landing.** First look which database the preview is bound to: with the real one, its reports would be in the real count. Only when it has one of its own, `landing_contract.py` against it with `--reports --own-database`, else without both; then against the live site without it: no problems. The tool cannot see a code the landing does not know: look at the preview's statistics page for each of the six (TC-REP-07).
 - [ ] **Step 2: Failing test.** `test_the_address`: `URL == "https://caramos.vietnamlinuxfamily.net/api/rollout"`.
 - [ ] **Step 3: Set it.** From here a branch build asks the real site unless a test machine's variable says otherwise.
 - [ ] **Step 4: Run** the unit suite; one real `--check` on a test VM (`STATS=no`): the log says 100%. **Step 5: Commit, PR, merge when green.** `[build] caramos-ota asks the CaramOS site for its rollout percentage`.
@@ -642,7 +643,7 @@ Until then `test_a_release_is_connected` (Task 3) keeps a 1.7.0 without an addre
 
 ## Later plans, not here
 
-- **Release tooling** (4a item 3): `prepare-release` calls `packages/caramos-ota/tools/ppa-packages.py --write` (TC-PKG-05), and `check-release` runs its `--check` and refuses an old list: an old list freezes every PPA package without a sound; `caramos-desktop`'s `upload-test` to the test PPA and its release upload command; the 5% row before a handover upload (TC-ROL-18); order of uploads (TC-REL-02); the emergency stop in `release-process.md` (TC-ROL-08), with the six limits under "How the engine behaves"; the rule that a package is never deleted from the PPA while machines have it, and the one that caramos-ota's `Depends` stay as they are (Task 15).
+- **Release tooling** (4a item 3): `prepare-release` calls `packages/caramos-ota/tools/ppa-packages.py --write` (TC-PKG-05), and `check-release` runs its `--check` and refuses an old list: an old list freezes every PPA package without a sound; `caramos-desktop`'s `upload-test` to the test PPA and its release upload command; the 5% row before a handover upload (TC-ROL-18); order of uploads (TC-REL-02); the emergency stop in `release-process.md` (TC-ROL-08), with the seven limits under "How the engine behaves"; the rule that a package is never deleted from the PPA while machines have it, and the one that caramos-ota's `Depends` stay as they are (Task 15).
 - **The landing side** (4a item 2), in its own repository.
 - **The release gate and 1.7.0 itself** (4a items 4, 5): the VM matrix (OTA-01..03, 05..07, 09..12, all P0 of ROL and REP, MINT, LAB, APP, PERF, REG), the ISO, `caramos-real`, TC-REL-04.
 - **Phase 4b, the handover (1.7.0.n).** It uses `decide(HANDOVER_RELEASE, asker="handover", manual=not context.unattended)`, `MigrationPending` and `HANDOVER_DONE`. It still has to add:

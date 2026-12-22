@@ -10,7 +10,9 @@ or FILE (plain or gzip) for tests. The index is untrusted data: names and versio
   list: it is skipped (and said on stderr), so a name that has only test builds is left out of the list.
 - It leaves out caramos-ota, caramos-app-center and the packages of caramos-desktop (the list's `with_this_release`).
 - `--set NAME=VERSION` wins over the index: for a package that is not Published yet.
-- `may_remove` is read from the existing list and kept as it is.
+- `may_remove` is read from the existing list and kept as it is. It is written by hand: old package → the listed
+  package whose upgrade needs it gone. That has to be a package the computers already have, never a new dependency
+  that replaces the old one: the removal would never be allowed, and the upgrade would wait for good.
 - `--write` writes the list (sorted keys). `--check` writes nothing and exits 1 with one line per difference.
 
 Exit status: 0 = done / no difference, 1 = `--check` found differences, 2 = no usable index, bad argument or list.

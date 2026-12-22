@@ -305,7 +305,7 @@ If true rollback is required, each migration needs its own tested `rollback(cont
 - Log every migration step.
 - Keep migrations rerunnable as much as possible.
 - Package installation must go through APT/PPA.
-- Write ledger entries only after successful migration completion.
+- Write a ledger entry only after the migration succeeded, or when this computer does not need it (`desktops`, `superseded_by_package`).
 
 ---
 
@@ -314,6 +314,7 @@ If true rollback is required, each migration needs its own tested `rollback(cont
 - [ ] `/usr/bin/*` entrypoints are thin wrappers.
 - [ ] New migration uses a lexical timestamp ID.
 - [ ] Schema 2 manifest has no `release`, `version`, `from_version`, or `to_version`.
+- [ ] The manifest has `superseded_by_package`: the `caramos-desktop` package with the same change, or `null` (see `MIGRATIONS.md`).
 - [ ] Do not add product-version-based migration selection.
 - [ ] Legacy `v1_0_2..v1_0_12` remains untouched unless a required migration-fix exists.
 - [ ] Migration supports dry-run or uses a dry-run-aware context.

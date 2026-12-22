@@ -10,7 +10,7 @@ from types import ModuleType
 from caramos_ota.logging_utils import log_error, log_info
 
 from .context import MigrationContext
-from .desktop import applies, current_desktop
+from .desktop import applies, current_desktop, superseded_here
 from .ledger import applied_ids, bootstrap_ledger, mark_applied
 from .pending import MigrationPending
 from .registry import (
@@ -173,8 +173,12 @@ class MigrationRunner:
 
         waiting: list[dict[str, str]] = []
         for index, migration in enumerate(plan.migrations):
-            # Past the limit, only a migration with something to run waits; the other edition's are recorded below.
-            if limit is not None and time.time() >= limit and applies(migration.desktops, desktop):
+            # Asked before each one: the handover may be a step of this plan, and the packages do what comes after it.
+            superseded = superseded_here(migration, ledger)
+            # Past the limit, only a migration with something to run waits; the others (for the other edition, or done
+            # by a package) are recorded below.
+            if (limit is not None and time.time() >= limit and applies(migration.desktops, desktop)
+                    and not superseded):
                 left = len(plan.migrations) - index
                 message = f"time limit reached; {left} migration(s) left for the next run"
                 self.context.log(f"Stopping before {migration.migration_id}: {message}")
@@ -182,11 +186,18 @@ class MigrationRunner:
                 raise MigrationsLeftForLater(message)
             mark_migration_running(transaction_id=transaction_id, migration_id=migration.migration_id)
             try:
-                self._run_one(migration)
-                if migration.legacy and migration.release is not None:
-                    self.context.update_release_file(migration.release)
-                    cursor = migration.release
-                mark_applied(ledger, migration)
+                if superseded:
+                    # Here, like boot_guard above: the engine starts without it.
+                    from .seed import SEED_SOURCE
+
+                    log_info(f"Skipping migration {migration.migration_id}: {migration.superseded_by} does it")
+                    mark_applied(ledger, migration, source=SEED_SOURCE)
+                else:
+                    self._run_one(migration)
+                    if migration.legacy and migration.release is not None:
+                        self.context.update_release_file(migration.release)
+                        cursor = migration.release
+                    mark_applied(ledger, migration)
                 mark_migration_complete(transaction_id=transaction_id, migration_id=migration.migration_id)
             except MigrationPending as exc:
                 # Not in the ledger, so that the next update runs it again.

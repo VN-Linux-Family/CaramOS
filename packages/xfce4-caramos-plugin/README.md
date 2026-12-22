@@ -571,7 +571,10 @@ Vì vậy, khi phát hành bản đầu tiên có Xfce, phải đưa gói lên P
 ## Cấu hình liên quan
 
 - Vị trí trên thanh tác vụ:
-  `config/includes.chroot.xfce/etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml` (plugin-5).
+  `config/includes.chroot.xfce/etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml` (plugin-5); từ 1.7.0 các
+  mặc định Xfce của CaramOS còn nằm ở `/usr/share/caramos/xfce/` (gói `caramos-settings-xfce`), cùng cấu trúc thư mục.
+  `caramos-launcher --use` khởi động lại thanh tác vụ với cả hai thư mục ở đầu `XDG_CONFIG_DIRS`: `/etc/xdg/caramos-xfce`,
+  rồi `/usr/share/caramos/xfce`, rồi phần còn lại (mỗi thư mục chỉ khi nó có).
 - Hình dáng nút trong đảo phải: `#caramos-cc-indicator` trong
   `packages/caramos-ota/usr/share/caramos-ota/xfce/panel-islands.css`.
 - Phím âm lượng chạy `caramos-volume` (đổi âm lượng bằng `wpctl`, rồi nhờ Control Center hiện mức âm lượng):

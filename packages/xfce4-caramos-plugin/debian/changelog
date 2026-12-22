@@ -1,5 +1,9 @@
 xfce4-caramos-plugin (2.20.0) UNRELEASED; urgency=medium
 
+  * caramos-launcher --use: the panel it restarts finds CaramOS's Xfce defaults in
+    /usr/share/caramos/xfce too, in the order /etc/xdg/caramos-xfce,
+    /usr/share/caramos/xfce, the rest (each only where it exists); machines
+    with only the old folder get the order they had.
   * App name: the name's box (#caramos-appname) takes :hover while the
     pointer is over the plugin, so CaramOS Looks lights it as Cinnamon's
     applet; GTK gives :hover only to a widget with a window (owner 21/12:

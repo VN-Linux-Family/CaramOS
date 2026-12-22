@@ -1,0 +1,19 @@
+--- a/usr/share/cinnamon/js/misc/inputMethod.js
++++ b/usr/share/cinnamon/js/misc/inputMethod.js
+@@ -228,6 +228,16 @@
+     }
+ 
+     vfunc_update_content_purpose(purpose) {
++        // CARAMOS_PASSWORD_PURPOSE_START (ticket H-1200): Cinnamon's password boxes (St.PasswordEntry: polkit,
++        // keyring, network secrets) hide their text but leave its purpose NORMAL, so Fcitx5 let Lotus compose there
++        // and the word being composed showed in clear. Sent as a password, Fcitx5 types plain letters there.
++        if (purpose == Clutter.InputContentPurpose.NORMAL) {
++            let caramosFocus = global.stage.get_key_focus();
++            if (caramosFocus instanceof Clutter.Text &&
++                (caramosFocus.password_char || caramosFocus.get_parent() instanceof imports.gi.St.PasswordEntry))
++                purpose = Clutter.InputContentPurpose.PASSWORD;
++        }
++        // CARAMOS_PASSWORD_PURPOSE_END
+         let ibusPurpose = 0;
+         if (purpose == Clutter.InputContentPurpose.NORMAL)
+             ibusPurpose = IBus.InputPurpose.FREE_FORM;

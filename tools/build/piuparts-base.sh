@@ -8,9 +8,10 @@
 # so Mint's `upstream` wins as on machines. Each source is its own file under /etc/apt/sources.list.d/: piuparts writes
 # /etc/apt/sources.list from its own --mirror and keeps those (review round 2 P27).
 # Without EDITION this is the plain base, where `apt-get -s install` resolves the whole dependency set. With EDITION
-# (cinnamon or xfce), mint-meta-<edition>, fcitx5 and fcitx5-lotus are installed in it too (review round 1 P5), so
-# piuparts installs and purges only the CaramOS packages and caramos-ota, and Mint's and Ubuntu's own leftovers never
-# show up as CaramOS failures.
+# (cinnamon or xfce), mint-meta-<edition>, mint-info-<edition>, fcitx5 and fcitx5-lotus are installed in it too (review
+# round 1 P5), so piuparts installs and purges only the CaramOS packages and caramos-ota, and Mint's and Ubuntu's own
+# leftovers never show up as CaramOS failures. mint-info-<edition> by name: mint-meta-core depends on the virtual
+# mint-info, which every edition's package provides, and the CaramOS packages refuse a machine of another edition.
 # Runs as root (debootstrap, chroot, mount); needs debootstrap, curl and gpg. Exit 0, or 2 on a bad argument.
 set -euo pipefail
 
@@ -80,8 +81,8 @@ install -m 0644 "${mint_pref}" "${root}/etc/apt/preferences.d/official-package-r
 in_root apt-get -q update --error-on=any
 if [ -n "${edition}" ]; then
   # Without recommends, as piuparts installs.
-  in_root apt-get -q install -y --no-install-recommends "mint-meta-${edition}" fcitx5 fcitx5-lotus
-  in_root dpkg-query -W "mint-meta-${edition}" fcitx5 fcitx5-lotus
+  in_root apt-get -q install -y --no-install-recommends "mint-meta-${edition}" "mint-info-${edition}" fcitx5 fcitx5-lotus
+  in_root dpkg-query -W "mint-meta-${edition}" "mint-info-${edition}" fcitx5 fcitx5-lotus
 fi
 in_root apt-get clean
 rm -rf "${root}"/var/lib/apt/lists/*

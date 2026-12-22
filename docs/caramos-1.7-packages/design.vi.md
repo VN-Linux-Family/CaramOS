@@ -320,10 +320,11 @@ Hôm nay 42 migration ghi cài đặt theo người dùng: bố cục panel, gi�
 ### 4.7 Dựng ISO
 
 1. Giải nén ISO Mint.
-2. Thêm kho gói vừa dựng, cùng nguồn và khóa của Lotus (đúng hai file mà `caramos-settings-common` mang, gói sẽ nhận lại chúng).
+2. Thêm kho gói vừa dựng, cùng nguồn và khóa của Lotus (đúng hai file mà `caramos-settings-common` mang, gói sẽ nhận lại chúng) và nguồn, khóa của PPA CaramOS, lấy từ chính caramos-ota (23/12/2026: caramos-ota tự mang hai file này, nhưng lúc nó được cài thì apt đã cần PPA rồi).
 3. Cài gói meta, không kèm gói khuyên cài, rồi cài các app khuyên cài của chính gói meta theo tên (22/12/2026: cài kèm hết thì các gói phụ thuộc kéo theo bộ từ điển tiếng Trung và Qt WebEngine mà hook 0150 đang tránh).
-4. Làm các bước chỉ dành cho ISO:
-   - menu khởi động, phiên live, squashfs 128K;
+4. Chép các file chỉ dùng cho phiên live, sau khi cài gói để không gói nào ghi đè lên (23/12/2026), rồi làm các bước chỉ dành cho ISO:
+   - menu khởi động, phiên live, squashfs 128K. File `.disk/info` giữ của Mint: tên CaramOS trong trình cài đặt đến từ bản vá `misc.py` (23/12/2026);
+   - kiểm để không gói nào CaramOS cần lại nằm trong danh sách trình cài đặt sẽ gỡ (`filesystem.manifest-remove`); nếu có thì cài xong máy mất luôn gói giao diện CaramOS (23/12/2026);
    - bản vá trình cài đặt;
    - gỡ app Mint;
    - locale, biên dịch sẵn `vi_VN`;

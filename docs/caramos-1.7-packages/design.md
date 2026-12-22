@@ -338,16 +338,16 @@ Mint 22.0, 22.1 and 22.2 run Cinnamon 6.2 and 6.4, checked in Mint's repositorie
 
 The ISO build becomes:
 1. Extract the Mint ISO.
-2. Add a local repository made of the freshly built `.deb` files, and the Lotus source and key (the same files `caramos-settings-common` ships, which then adopts them). The PPA is used only for packages that are already Published.
+2. Add a local repository made of the freshly built `.deb` files, and the Lotus source and key (the same files `caramos-settings-common` ships, which then adopts them), and the CaramOS PPA source and key, from caramos-ota's own files: caramos-ota puts them there itself, but only once it is unpacked, too late for the apt run that needs the PPA (23/12/2026). The PPA is used only for packages that are already Published.
 3. `apt install caramos-desktop-<edition>` without recommended packages, then the meta's own recommended apps by name (22/12/2026: with them, the packages it depends on would bring the Chinese dictionaries and Qt WebEngine that hook 0150 keeps out).
-4. Run the image-only steps.
+4. Copy the live-only files, after the packages so that no package overwrites them (23/12/2026), and run the image-only steps.
 5. Repack.
 
 **Image-only steps:**
-- boot menus on the medium, `.disk/info` and the volume label;
-- casper options and the live user;
+- boot menus on the medium and the volume label. `.disk/info` stays Mint's: the installer's name comes from the patch in `misc.py`, and GRUB only looks whether the file exists (23/12/2026);
+- the live user, set on the boot line; casper needs no option of CaramOS's: hook 0200's `sed` in `casper.conf` changes nothing on 22.3 and goes (23/12/2026);
 - squashfs settings (128K blocks);
-- `filesystem.manifest-remove`;
+- `filesystem.manifest-remove`, and a check that no package CaramOS depends on is in it: the installer removes those after copying the image, and would take the CaramOS desktop package with them (23/12/2026);
 - the ubiquity patches and installer branding (hooks 0200 §4b and 0250; they only matter on the live medium);
 - the Mint app removals listed in 4.6;
 - locale, timezone and hostname (the distro-info csv `sed` changes nothing on 22.3 and goes; 22/12/2026);

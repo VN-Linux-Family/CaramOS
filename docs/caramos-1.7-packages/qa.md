@@ -346,6 +346,7 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
 - **TC-PKG-09** (P0 · VM · GĐ2) Purge mọi gói CaramOS.
   - Mong đợi: các file Cinnamon mà CaramOS từng vá là bản của Mint, kể cả sau khi trigger của caramos-ota đã chạy (thiết kế 4.4, 22/12/2026), trừ file còn ở dạng vá chưa biết trên máy 1.x (MS-10); `dpkg-divert --list` không còn mục nào của CaramOS, `os-release` là bản Mint gốc, máy khởi động và đăng nhập được như Mint thường.
   - Thêm ngày 22/12/2026 (kế hoạch 2c): logo của Mint trở lại; các dịch vụ gói đã tắt sẵn được bật lại; không còn `gtk.css` của màn đăng nhập, không còn mục của CaramOS trong `policies.json` của Firefox (mục của người khác vẫn còn); nút Gỡ cài đặt trong menu Start chạy thẳng chương trình của Mint; menu GRUB được ghi lại, không còn theme và tên CaramOS, và màn hình khởi động là của Mint. Cài lại các gói sau khi gỡ thì mọi thứ trở lại như lần cài đầu.
+  - Thêm ngày 23/12/2026 (kế hoạch 2e): trên máy được tạo bằng gói, `/etc/caramos-release` cũng mất theo, để lần cài sau tạo lại sổ migration. `/var/log/caramos-ota` thì ở lại, để hỗ trợ còn xem được.
 - **TC-PKG-10** (P0 · CI · GĐ2) caramos-ota độc lập.
   - Mong đợi: `caramos-ota` không có `Depends` hay `Recommends` vào `caramos-desktop*`. Gỡ meta xong, `caramos-ota --check` vẫn chạy.
 - **TC-PKG-11** (P0 · CI · GĐ2) Không trùng file hay tên lệnh với caramos-ota.
@@ -359,7 +360,7 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
 - **TC-PKG-14** (P0 · CI · GĐ2) Hình chưa rõ nguồn không vào bản phát hành (22/12/2026).
   - Vì sao: ISO phát hành dựng từ tag, trước khi có gì lên PPA, và không gọi `make source`. Chỉ kiểm ở `make source` thì hình đã ra công chúng rồi mới bị chặn.
   - Bước: chạy `tools/unconfirmed_copyright.py` của `caramos-desktop`. Rồi làm theo các bước phát hành 1.7.x trong `docs/release-process.md` với một số không có `~test`: `check-release`; bước kiểm trong `build.yml` của tag `v*`; `make source`.
-  - Mong đợi: khi còn mục `License: unconfirmed` (năm hình nền, và hình hoa sen của menu khởi động từ USB trong `assets/grub/`, tới khi anh cho biết nguồn), công cụ in mỗi hình một dòng và thoát với mã 1. Cả ba chỗ đều dừng; chỗ đầu nằm trước bước gắn tag, và trong `build.yml` bước kiểm đứng trước bước dựng ISO và mọi bước tải lên. Bản thử `~test`, ISO của nhánh và CI của PR vẫn dựng được. Hết các mục đó thì cả ba chạy bình thường.
+  - Mong đợi: khi còn mục `License: unconfirmed` (năm hình nền, hình hoa sen của menu khởi động từ USB trong `assets/grub/`, và từ 23/12/2026 thêm hình nền slideshow của trình cài đặt, tới khi anh cho biết nguồn), công cụ in mỗi hình một dòng và thoát với mã 1. Cả ba chỗ đều dừng; chỗ đầu nằm trước bước gắn tag, và trong `build.yml` bước kiểm đứng trước bước dựng ISO và mọi bước tải lên. Bản thử `~test`, ISO của nhánh và CI của PR vẫn dựng được. Hết các mục đó thì cả ba chạy bình thường.
 
 ### 5.2 MS – Script của gói (chạy bằng ms-harness)
 
@@ -821,9 +822,9 @@ Mọi test HO chạy qua đường OTA tự động trên VM, trừ khi ghi khá
 - **TC-ISO-05** (P0 · VM · GĐ2) Trình cài đặt.
   - Mong đợi: hiện tên CaramOS (không phải Linux Mint), slideshow của CaramOS, gõ được tiếng Việt, bấm Thoát không crash.
 - **TC-ISO-06** (P1 · CI · GĐ2) Thông số ISO.
-  - Mong đợi: khối squashfs là 128K. Có `vi_VN` biên dịch sẵn. `filesystem.manifest-remove` có trình cài đặt. Các app Mint bị gỡ không có trong ISO. `casper/filesystem.manifest` được dựng lại từ image: có `caramos-ota` và `caramos-desktop-<bản>`, không có `rhythmbox` hay `thunderbird`. `filesystem.size` khớp với image.
+  - Mong đợi: khối squashfs là 128K. Có `vi_VN` biên dịch sẵn. `filesystem.manifest-remove` có trình cài đặt. Các app Mint bị gỡ không có trong ISO. `casper/filesystem.manifest` được dựng lại từ image: có `caramos-ota` và `caramos-desktop-<bản>`, không có `rhythmbox` hay `thunderbird` (so đúng cả tên gói: `thunderbird-locale-*` vẫn còn, trình cài đặt sẽ gỡ). `filesystem.size` khớp với image. Không gói nào CaramOS cần nằm trong `filesystem.manifest-remove` (23/12/2026).
 - **TC-ISO-07** (P1 · CI · GĐ2) Kích thước ISO không tăng quá 3%.
-- **TC-ISO-08** (P0 · VM · GĐ2) Máy vừa cài: `caramos-ota --check` thành công, sổ migration đã có, không migration nào chạy, `apt-mark showmanual` có các gói settings, branding và caramos-ota.
+- **TC-ISO-08** (P0 · VM · GĐ2) Máy vừa cài: `caramos-ota --check` thành công, sổ migration đã có, không migration nào chạy, `apt-mark showmanual` có các gói settings, branding và caramos-ota. `/etc/caramos-release` mang đúng số `PRODUCT_VERSION` của commit dựng ISO (23/12/2026).
 - **TC-ISO-09** (P2 · VM · GĐ2) Thời gian khởi động phiên live trên VM 2 GB không chậm hơn ISO kiểu cũ quá 5 giây.
 
 ### 5.13 MINT – Mint cập nhật

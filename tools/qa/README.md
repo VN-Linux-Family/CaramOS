@@ -6,7 +6,7 @@ built from packages ends up like today's (docs/caramos-1.7-packages/qa.md, secti
 only, never on users' machines.
 
 Python 3.12, standard library only. Comparing screenshots needs PIL (`python3-pil`); without it, two different
-screenshots are reported as different bytes with no pixel ratio.
+screenshots are reported as different bytes with no pixel ratio. Reading xfconf needs `busctl` (systemd).
 
 ## Tests
 
@@ -43,6 +43,9 @@ account's commands run as that account in a private D-Bus session (`runuser -u <
 so the account does not need to be logged in. `--root` only changes where files are read from; the commands
 (`dpkg-query`, `systemctl`, ...) always describe the running system, so it is meant for tests.
 
+`DIR/NAME/` appears only when the capture is whole. Until then its files are in `DIR/.NAME.partial/`: a capture that
+fails removes that folder, and one that was killed leaves it for the next capture of the same name to remove.
+
 Commands in a VM always go through a script file, never through the ssh command line (see
 `packages/caramos-ota/VM_DEV_WORKFLOW.md`). Keep a small script outside the repository, for example
 `capture.sh`:
@@ -76,10 +79,10 @@ What `captures/NAME/` holds:
 | `services.txt`, `user-units.txt` | `systemctl list-unit-files --state=enabled`, the same with `--global` |
 | `boot.txt` | `efibootmgr -v`, `os-prober`, the `menuentry`/`submenu` lines of `/boot/grub/grub.cfg` |
 | `users/<name>/dconf.ini` | `dconf dump /`, sections and keys sorted |
-| `users/<name>/xfconf/<channel>.txt` | `xfconf-query -c <channel> -lv` for every channel, one `property<TAB>value` line each; an array (which `-lv` shows as `<<UNSUPPORTED>>`) is read with `xfconf-query -c <channel> -p <property>` and recorded as a JSON list (ASCII, `\uXXXX` escapes) of its items in order, e.g. `["1", "100", "3"]`, or `!error ...` when that read fails; nothing when `/usr/bin/xfconf-query` is absent (Cinnamon); `!channels.txt` with the error when `xfconf-query -l` fails |
+| `users/<name>/xfconf/<channel>.txt` | every property of every channel that `xfconf-query -l` names, one `property<TAB>value` line each. A value is its type and the value in JSON (ASCII, `\uXXXX` escapes): `int 32`, `bool true`, `string "Default"`; an array is its items in order, `[int 1, int 100, string "3"]`. The types come from xfconfd's own D-Bus answer (`busctl --user --json=short call org.xfce.Xfconf ... GetAllProperties`), because `xfconf-query` prints none. One `!error ...` line when that call fails; nothing when `/usr/bin/xfconf-query` is absent (Cinnamon); `!channels.txt` with the error when `xfconf-query -l` fails |
 | `users/<name>/files.tsv` | `~/.config/mimeapps.list`, `~/.config/autostart/`, `~/.config/fcitx5/profile`, `~/.config/cinnamon/spices/`, `~/.config/xfce4/panel/` |
 | `users/<name>/stamp.txt` | `~/.local/state/caramos/user-steps`, or `absent` |
-| `meta.json` | name, time, root, accounts; never compared |
+| `meta.json` | name, format, time, root, accounts; `diff` reads only the format |
 | `shots/*.png` | screenshots taken from the host (step 3) |
 
 Autostart files are covered by `files.tsv` (`/etc/xdg/autostart`) and each account's `files.tsv`.
@@ -88,13 +91,18 @@ Secrets are never read: `/etc/shadow`, `/etc/gshadow` (and their `-` backups), `
 `/etc/ssh/ssh_host_*` and `/etc/NetworkManager/system-connections/` are skipped. A command that fails leaves one
 `!error ...` line in its file, so a missing tool (`efibootmgr` on a BIOS VM) shows up instead of stopping the
 capture. The line holds the command's whole stderr, joined by ` | ` and cut at 300 characters. The command's own
-lines come first, then the lines of the private D-Bus session (`dbus-daemon: ...`, `xfconfd: ...`, without pids
-and times). The bus messages of every run that went well (service activated, xfconfd exiting) are left out, unless
-nothing else is there. Every list is sorted, so two captures of an unchanged VM are identical except `meta.json`.
+lines come first, then the lines of the private D-Bus session (`dbus-daemon: ...`, `xfconfd: ...`). The bus messages
+of every run that went well (service activated, xfconfd exiting) are left out, unless nothing else is there. The pid
+and the time that GLib and dbus-daemon put in front of a message are removed; the message is kept as it is. A file or
+a folder that cannot be read has `!error <reason>` instead of the hash in `files.tsv` (a folder has a line only then),
+or as its content under `identity/`. Every list is sorted, so two captures of an unchanged VM are identical except
+`meta.json`.
 
-Captures made before qa-golden read xfconf arrays hold `<<UNSUPPORTED>>` for every array and only the last
-stderr line in `!error` lines. Comparing such a capture with a newer one is not supported: capture both sides
-with the same `qa_golden.py`.
+**Format.** `meta.json` holds the format's number, `CAPTURE_FORMAT` in `qa_golden.py`, now 2 (22/12/2026). It goes up
+when the same state is written in another way, and `diff` then refuses to compare an old capture with a new one:
+capture both sides with the same `qa_golden.py`. Captures from before 22/12 have no number and count as format 1; the
+first of them (before xfconf arrays were read, 20/12) hold `<<UNSUPPORTED>>` for every array, and are not comparable with
+later ones of format 1 either.
 
 ## 3. Screenshots
 
@@ -142,7 +150,8 @@ The shots land in `/home/dungleviet/caramos-dev/vm154n/` (or `vm154x/<domain>/`)
 them to `captures/NAME/shots/` as `1366x768.png` and `1920x1080.png`: `diff` pairs screenshots by file name, and
 reports a `shot-size` difference when a shot named `<width>x<height>.png` is another size, so a shot taken without
 setting the mode does not pass for the other size. A pair counts as different when more than 0.5% of the pixels
-differ; look at those pictures yourself.
+differ; look at those pictures yourself. A picture that cannot be decoded (cut short, empty) is a `shots` difference
+that says which side is broken and why.
 
 ## 4. RAM and boot time
 
@@ -161,8 +170,8 @@ Run these through a script with `vm154n.sh run` too.
 qa_golden.py diff A B [--allow FILE]
 ```
 
-Exit 0 when every difference is allowed, 1 when one is not, 2 when the allow file is bad. Each difference has a
-kind and a key:
+Exit 0 when every difference is allowed, 1 when one is not, 2 when the allow file is bad, the two captures are of
+different formats, or one is not a whole capture (no `meta.json`). Each difference has a kind and a key:
 
 | Kind | Key |
 | --- | --- |
@@ -174,7 +183,7 @@ kind and a key:
 | `services`, `user-units` | unit name |
 | `boot` | `efibootmgr -v`, `os-prober` or `grub.cfg menuentry` |
 | `dconf:<user>` | `/org/cinnamon/desktop/background/picture-uri` |
-| `xfconf:<user>` | `/<channel><property>`, e.g. `/xfce4-panel/panels/panel-1/size` or `/xfce4-panel/panels/panel-1/plugin-ids` (an array: a reorder, an added or a removed item is one difference); `!channels` when the listing failed |
+| `xfconf:<user>` | `/<channel><property>`, e.g. `/xfce4-panel/panels/panel-1/size` or `/xfce4-panel/panels/panel-1/plugin-ids` (an array: a reorder, an added item, a removed one or a changed type is one difference); `/<channel>` when the channel could not be read; `!channels` when the listing failed |
 | `files:<user>` | `~/.config/...` |
 | `stamp:<user>` | `~/.local/state/caramos/user-steps` |
 | `shots` | file name |

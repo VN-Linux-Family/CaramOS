@@ -196,7 +196,7 @@ Mỗi công cụ xong trước test đầu tiên cần nó: `qa-golden` ở GĐ0
 - **Dịch vụ:** `systemctl list-unit-files --state=enabled`, user units, các file autostart.
 - **Từng người dùng:**
   - `dconf dump /`;
-  - mọi kênh xfconf (`xfconf-query -c <kênh> -lv`);
+  - mọi kênh xfconf, mỗi giá trị kèm kiểu của nó (`int`, `string`...), từng phần tử của mảng cũng vậy;
   - `~/.config/mimeapps.list`, `~/.config/autostart/`, `~/.config/fcitx5/profile`;
   - danh sách applet Cinnamon và cấu hình của chúng (`~/.config/cinnamon/spices`);
   - cấu hình panel Xfce nằm ngoài xfconf (`~/.config/xfce4/panel/`);
@@ -210,6 +210,7 @@ Mỗi công cụ xong trước test đầu tiên cần nó: `qa-golden` ở GĐ0
 - Danh sách cho phép được commit cùng PR, mỗi dòng có lý do.
 - Khác biệt người dùng nhìn thấy được thì cần anh OK.
 - So ảnh chụp: tính tỷ lệ điểm ảnh khác. Trên 0,5% thì đưa người xem.
+- Mỗi lần chụp ghi số định dạng trong `meta.json`. Hai lần chụp khác định dạng thì lệnh từ chối so (mã thoát 2): chụp lại cả hai bên bằng cùng một `qa_golden.py`.
 
 ### 3.2 `ms-harness` – test script gói không cần root
 

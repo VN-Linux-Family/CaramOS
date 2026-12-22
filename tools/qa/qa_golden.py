@@ -5,11 +5,13 @@
 CaramOS touches, the identity files, the enabled services, the boot entries and, for every account, the dconf
 database, every xfconf channel, the desktop config files and the per-user stamp, under DIR/NAME/. Every list is
 sorted, so two captures of an unchanged machine are byte-identical except meta.json. Secrets are never read:
-no shadow files, machine-id, ssh host keys or NetworkManager connections.
+no shadow files, machine-id, ssh host keys or NetworkManager connections. DIR/NAME/ appears only once the capture is
+whole; until then it is DIR/.NAME.partial/, which the next capture of that name removes.
 
 `diff A B [--allow FILE]` compares two captures. Each difference has a kind (the file stem: `packages`, `files`,
 `dconf:<user>`, ...) and a key (a package, a path, a dconf key). A difference is allowed when a rule of the allow
-file matches "kind:key"; every other one is an error (exit 1).
+file matches "kind:key"; every other one is an error (exit 1). Two captures of different formats (meta.json, "format")
+are refused (exit 2): the same state is written differently in each.
 
 Nothing here runs on users' machines.
 """
@@ -24,6 +26,7 @@ import json
 import os
 import pwd
 import re
+import shutil
 import stat
 import subprocess
 import sys
@@ -31,8 +34,14 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any
 
 Runner = Callable[[list[str], str | None], str]
+
+# Raise this whenever the same machine state is written in another way: `diff` refuses two captures of different
+# formats, whose differences would be the tool's. 1 (no "format" in meta.json): xfconf values without their type,
+# unreadable folders left out, pids and times in some `!error` lines. 2: 22/12/2026.
+CAPTURE_FORMAT = 2
 
 # Accounts of people, as Debian allots them (adduser.conf FIRST_UID..LAST_UID).
 FIRST_UID = 1000
@@ -83,18 +92,34 @@ USER_TREES = (
 USER_STAMP = "~/.local/state/caramos/user-steps"
 XFCONF_QUERY = "/usr/bin/xfconf-query"
 XFCONF_LIST_ERROR = "!channels.txt"  # cannot clash with a channel file: "!" is not in xfconf channel names
-XFCONF_ARRAY = "<<UNSUPPORTED>>"  # what `xfconf-query -lv` prints as the value of an array property
-XFCONF_ARRAY_HEADER = re.compile(r"Value is an array with (\d+) items:")
+# Every property of a channel (add the channel and the first property, "/"). xfconf-query prints no types, and hides
+# arrays behind `<<UNSUPPORTED>>`; xfconfd's own D-Bus answer has both, and systemd's busctl prints it as JSON.
+XFCONF_PROPERTIES = [
+    "busctl", "--user", "--json=short", "call",
+    "org.xfce.Xfconf", "/org/xfce/Xfconf", "org.xfce.Xfconf", "GetAllProperties", "ss",
+]
+# D-Bus type -> xfconf's name for it (`xfconf-query -t`). Another type keeps its D-Bus signature.
+XFCONF_TYPES = {"s": "string", "b": "bool", "i": "int", "u": "uint", "x": "int64", "t": "uint64", "d": "double"}
 
 # A failed command's error keeps its whole stderr, on one line and at most this long.
 ERROR_REASON_MAX = 300
-# Lines that the private D-Bus session of a user command (dbus-daemon, and the xfconfd it starts) adds to the
-# command's stderr. Their prefix holds a pid, so the prefix is shortened to the program's name.
-BUS_PREFIX = re.compile(r"(?:(?P<bus>dbus-daemon)\[\d+\]|\((?P<xfconfd>xfconfd):\d+\)): ")
-# Parts of a bus line that change from run to run: the session's uid and pid, and GLib's time of day.
+# The lines that the private D-Bus session of a user command adds to its stderr come from dbus-daemon and from the
+# xfconfd it starts. The prefix holds a pid, so it is shortened to the program's name.
+BUS_PREFIX = re.compile(r"dbus-daemon\[\d+\]: ")
+# Parts of a dbus-daemon line that change from run to run: the session's uid and pid, and the pid of the client that
+# asked for a service.
 BUS_VOLATILE = (
-    (re.compile(r"\[session uid=\d+ pid=\d+\]"), "[session]"),
-    (re.compile(r"(\*\*: )[\d:.]+: "), r"\1"),
+    (re.compile(r"^\[session uid=\d+ pid=\d+\]"), "[session]"),
+    (re.compile(r"(\(uid=\d+) pid=\d+(?= comm=)"), r"\1"),
+)
+# How GLib starts a line it logs, for any program: "(<program>:<pid>): <domain>-WARNING **: 16:39:22.396: ", with "** "
+# in front when there is no domain, and no program for a message ("Gtk-Message: 16:39:22.396: "). Only this prefix
+# is changed (the pid and the time go); the message after it stays as it is.
+GLIB_PREFIX = re.compile(
+    r"(?P<stars>\*\* )?(?:\((?P<program>[^()]*):\d+\): )?"
+    r"(?P<level>(?:\S+-)?"
+    r"(?:(?:ERROR|CRITICAL|WARNING)(?: \(recursed\))? \*\*|(?:Message|INFO|DEBUG)(?: \(recursed\))?): )"
+    r"(?:\d\d:\d\d:\d\d\.\d{3}: )?"
 )
 # Bus messages of every run that went well (seen on the Xfce 1.5.4 VM), after normalising. They would push the
 # command's own reason past ERROR_REASON_MAX and say nothing about the failure, so they are dropped. Every other
@@ -111,6 +136,10 @@ ENABLED_USER_UNITS = ["systemctl", "--global", "list-unit-files", "--state=enabl
 
 class CommandError(RuntimeError):
     """A command could not run or exited with an error."""
+
+
+class CaptureError(ValueError):
+    """A folder is not a whole capture, or two captures are of different formats."""
 
 
 @dataclass(frozen=True)
@@ -148,15 +177,19 @@ def run_command(cmd: list[str], user: str | None) -> str:
     return result.stdout
 
 
-def _normalise_bus_line(line: str) -> str | None:
-    """A bus line without its pids and times, or None when line is not from the bus."""
-    prefix = BUS_PREFIX.match(line)
-    if not prefix:
-        return None
-    text = line[prefix.end():]
-    for pattern, replacement in BUS_VOLATILE:
-        text = pattern.sub(replacement, text, count=1)
-    return f"{prefix.group('bus') or prefix.group('xfconfd')}: {text}"
+def _normalise_error_line(line: str) -> tuple[str, bool]:
+    """The line without the pids and times that change from run to run, and whether the D-Bus session wrote it."""
+    bus = BUS_PREFIX.match(line)
+    if bus:
+        text = line[bus.end():]
+        for pattern, replacement in BUS_VOLATILE:
+            text = pattern.sub(replacement, text)
+        return f"dbus-daemon: {text}", True
+    glib = GLIB_PREFIX.match(line)
+    if not glib:
+        return line, False
+    program = f"{glib['program']}: " if glib["program"] is not None else ""
+    return f"{glib['stars'] or ''}{program}{glib['level']}{line[glib.end():]}", glib["program"] == "xfconfd"
 
 
 def error_reason(stderr: str) -> str:
@@ -168,9 +201,9 @@ def error_reason(stderr: str) -> str:
     for line in (line.strip() for line in stderr.splitlines()):
         if not line:
             continue
-        normalised = _normalise_bus_line(line)
-        if normalised is None:
-            own.append(line)
+        normalised, from_bus = _normalise_error_line(line)
+        if not from_bus:
+            own.append(normalised)
         else:
             (benign if BUS_BENIGN.match(normalised) else bus).append(normalised)
     reason = " | ".join(own + bus or benign) or "(no message)"
@@ -193,13 +226,22 @@ def _inside(root: Path, path: str) -> Path:
     return root / path.lstrip("/")
 
 
-def _expand(root: Path, pattern: str) -> list[Path]:
-    """Paths under root matching an absolute glob pattern of the captured system, sorted."""
-    relative = pattern.lstrip("/")
-    if not any(char in relative for char in "*?["):
+def _expand(root: Path, pattern: str, unreadable: Callable[[Path, OSError], None]) -> list[Path]:
+    """Paths under root matching an absolute glob pattern of the captured system, sorted. Only the last part of a
+    pattern has wildcards. A folder that cannot be listed goes to unreadable (Path.glob would skip it silently)."""
+    relative = Path(pattern.lstrip("/"))
+    if not any(char in pattern for char in "*?["):
         candidate = root / relative
         return [candidate] if candidate.exists() or candidate.is_symlink() else []
-    return sorted(root.glob(relative))
+    folder = root / relative.parent
+    try:
+        names = os.listdir(folder)
+    except (FileNotFoundError, NotADirectoryError):
+        return []
+    except OSError as error:
+        unreadable(folder, error)
+        return []
+    return sorted(folder / name for name in names if fnmatch.fnmatchcase(name, relative.name))
 
 
 def _read_ids(path: Path) -> dict[int, str]:
@@ -232,7 +274,8 @@ def _sha256(path: Path) -> str:
 
 
 class _FileTable:
-    """Collects `path<TAB>sha256<TAB>mode<TAB>owner:group` lines (`-> target` instead of the hash for a link)."""
+    """Collects `path<TAB>sha256<TAB>mode<TAB>owner:group` lines (`-> target` instead of the hash for a link,
+    `!error <reason>` for a file or a folder that cannot be read)."""
 
     def __init__(self, root: Path, base: Path, prefix: str) -> None:
         self.base = base
@@ -253,6 +296,13 @@ class _FileTable:
             content = _sha256(path)
         else:
             return
+        self._record(path, content, info)
+
+    def add_unreadable(self, folder: Path, error: OSError) -> None:
+        """A folder whose files are missing from the capture, because it cannot be listed."""
+        self._record(folder, f"!error {error.strerror}", folder.lstat())
+
+    def _record(self, path: Path, content: str, info: os.stat_result) -> None:
         owner = f"{self.users.get(info.st_uid, info.st_uid)}:{self.groups.get(info.st_gid, info.st_gid)}"
         name = self.name(path)
         self.lines[name] = f"{_escape(name)}\t{content}\t{stat.S_IMODE(info.st_mode):04o}\t{owner}"
@@ -262,7 +312,9 @@ class _FileTable:
             if top.exists() or top.is_symlink():
                 self.add(top)
             return
-        for directory, dirnames, filenames in os.walk(top):
+        for directory, dirnames, filenames in os.walk(
+            top, onerror=lambda error: self.add_unreadable(Path(error.filename), error)
+        ):
             here = Path(directory)
             dirnames[:] = [name for name in dirnames if not skip(self.name(here / name))]
             for name in dirnames:
@@ -308,14 +360,17 @@ def _capture_packages(run: Runner, dest: Path) -> None:
 def _capture_system_files(root: Path, dest: Path) -> None:
     table = _FileTable(root, root, "/")
     for pattern in SYSTEM_TREES:
-        for top in _expand(root, pattern):
+        for top in _expand(root, pattern, table.add_unreadable):
             table.add_tree(top, _etc_excluded)
     _write(dest / "files.tsv", table.text())
 
 
 def _capture_identity(root: Path, dest: Path) -> None:
+    def unreadable(folder: Path, error: OSError) -> None:
+        _write(dest / "identity" / folder.relative_to(root), f"!error {error.strerror}\n")
+
     for pattern in IDENTITY_FILES:
-        for path in _expand(root, pattern):
+        for path in _expand(root, pattern, unreadable):
             target = dest / "identity" / path.relative_to(root)
             if path.is_symlink():
                 _write(target, f"-> {os.readlink(path)}\n")
@@ -384,47 +439,36 @@ def _capture_xfconf(run: Runner, root: Path, out: Path, user: str) -> None:
         _write(out / "xfconf" / XFCONF_LIST_ERROR, f"!error {error}\n")
         return
     for channel in sorted({line.strip() for line in listing.splitlines()[1:] if line.strip()}):
-        text = _output(run, ["xfconf-query", "-c", channel, "-lv"], user)
-        _write(out / "xfconf" / f"{channel.replace('/', '_')}.txt", _xfconf_properties(run, user, channel, text))
+        text = _output(run, [*XFCONF_PROPERTIES, channel, "/"], user)
+        _write(out / "xfconf" / f"{channel.replace('/', '_')}.txt", _xfconf_properties(text))
 
 
-def _xfconf_properties(run: Runner, user: str, channel: str, text: str) -> str:
-    """`property<TAB>value` lines, sorted. `-lv` hides every array behind XFCONF_ARRAY, so each array is read on
-    its own with `-p`."""
+def _xfconf_properties(text: str) -> str:
+    """`property<TAB>value` lines, sorted, from busctl's JSON answer to GetAllProperties; one `!error` line when the
+    call failed or answered something else."""
     if text.startswith("!error"):
         return text
-    rows = []
-    for line in text.splitlines():
-        parts = line.split(None, 1)
-        if not parts:
-            continue
-        value = parts[1].strip() if len(parts) > 1 else ""
-        if value == XFCONF_ARRAY:
-            value = _xfconf_array(run, user, channel, parts[0])
-        rows.append(parts[0] + "\t" + value)
-    return "".join(row + "\n" for row in sorted(rows))
-
-
-def _xfconf_array(run: Runner, user: str, channel: str, prop: str) -> str:
-    """The array's items as a JSON list, or an `!error` value.
-
-    `xfconf-query -p` prints `Value is an array with N items:`, a blank line, then one item per line, in order and
-    without types (an int array prints its numbers). One JSON list per property keeps the file format and the
-    diff key of a scalar property: a reorder, an added item or a removed item is one difference on that property,
-    and an allow rule on the property covers it. JSON keeps items with spaces and empty items unambiguous and
-    the value on one line.
-    """
     try:
-        text = run(["xfconf-query", "-c", channel, "-p", prop], user)
-    except CommandError as error:
-        return f"!error {error}"
-    lines = text.removesuffix("\n").split("\n")
-    header = XFCONF_ARRAY_HEADER.fullmatch(lines[0].strip())
-    items = lines[2:]
-    if not header or int(header.group(1)) != len(items) or (len(lines) > 1 and lines[1]):
-        return f"!error xfconf-query -p printed no array: {error_reason(text) if text.strip() else '(empty output)'}"
-    # ASCII only: no item can bring a character that splitlines() reads as a line break (U+2028, U+0085, ...).
-    return json.dumps(items)
+        answer = json.loads(text)
+        if answer["type"] != "a{sv}":
+            raise ValueError(f"type {answer['type']}")
+        rows = [f"{prop}\t{_xfconf_value(value)}\n" for prop, value in answer["data"][0].items()]
+    except (ValueError, LookupError, TypeError, AttributeError) as error:
+        return f"!error busctl printed no property list: {type(error).__name__}: {error}\n"
+    return "".join(sorted(rows))
+
+
+def _xfconf_value(variant: dict[str, Any]) -> str:
+    """`int 32`, `string "a b"`, or `[int 1, int 100, string "3"]` for an array, its items in order.
+
+    The value is JSON in ASCII, so it stays on one line and no string can be taken for another value or for two items.
+    An array is one value: a reorder, an added item or a removed one is one difference on its property, and an allow
+    rule on the property covers it.
+    """
+    kind, data = variant["type"], variant["data"]
+    if kind == "av":
+        return "[" + ", ".join(_xfconf_value(item) for item in data) + "]"
+    return f"{XFCONF_TYPES.get(kind, kind)} {json.dumps(data)}"
 
 
 def _read_stamp(root: Path, home: str) -> str:
@@ -470,7 +514,10 @@ def capture(
     users: list[str] | None = None,
     run: Runner = run_command,
 ) -> Path:
-    """Capture the system under root into out/name and return that directory."""
+    """Capture the system under root into out/name and return that directory.
+
+    Everything is written to out/.name.partial first, which becomes out/name at the end: a capture that is cut short
+    leaves no out/name to block the next one, or to be compared as if it were whole."""
     dest = out / name
     if dest.exists() and any(dest.iterdir()):
         raise FileExistsError(f"{dest} already holds a capture")
@@ -480,22 +527,35 @@ def capture(
         if unknown:
             raise ValueError(f"no such account with a home: {', '.join(unknown)}")
         accounts = {user: accounts[user] for user in users}
-    dest.mkdir(parents=True, exist_ok=True)
+    partial = dest.with_name(f".{dest.name}.partial")
+    if partial.exists():
+        shutil.rmtree(partial)  # of a capture that was killed
+    partial.mkdir(parents=True)
+    try:
+        _capture_system(run, root, partial)
+        for user in sorted(accounts):
+            _capture_user(run, root, partial, user, accounts[user])
+        meta = {
+            "name": name,
+            "format": CAPTURE_FORMAT,
+            "captured_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "root": str(root),
+            "users": sorted(accounts),
+        }
+        _write(partial / "meta.json", json.dumps(meta, indent=2) + "\n")
+        partial.rename(dest)
+    except BaseException:
+        shutil.rmtree(partial, ignore_errors=True)
+        raise
+    return dest
+
+
+def _capture_system(run: Runner, root: Path, dest: Path) -> None:
     _capture_packages(run, dest)
     _capture_system_files(root, dest)
     _capture_identity(root, dest)
     _capture_services(run, dest)
     _capture_boot(run, root, dest)
-    for user in sorted(accounts):
-        _capture_user(run, root, dest, user, accounts[user])
-    meta = {
-        "name": name,
-        "captured_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "root": str(root),
-        "users": sorted(accounts),
-    }
-    _write(dest / "meta.json", json.dumps(meta, indent=2) + "\n")
-    return dest
 
 
 # --- diff -------------------------------------------------------------------------------------------------------
@@ -561,6 +621,8 @@ def _load_file(records: Records, folder: Path, path: Path) -> None:
             channel = path.stem
             if path.name == XFCONF_LIST_ERROR:
                 _add(records, f"xfconf:{user}", channel, text.strip())
+            elif text.startswith("!error"):
+                _add(records, f"xfconf:{user}", f"/{channel}", text.strip())
             else:
                 for line in text.splitlines():
                     prop, _, value = line.partition("\t")
@@ -589,6 +651,20 @@ _TOP_LEVEL: dict[str, Callable[[Records, str, str], None]] = {
 }
 
 
+def capture_format(folder: Path) -> int:
+    """The format of a capture, from its meta.json; 1 when it names none (before 22/12/2026)."""
+    try:
+        meta = json.loads((folder / "meta.json").read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        raise CaptureError(f"{folder}: no meta.json, so it is not a whole capture") from None
+    except ValueError as error:
+        raise CaptureError(f"{folder / 'meta.json'}: {error}") from error
+    number = meta.get("format", 1) if isinstance(meta, dict) else None
+    if type(number) is not int:
+        raise CaptureError(f"{folder / 'meta.json'}: no format number")
+    return number
+
+
 def _load(folder: Path) -> tuple[Records, dict[str, Path]]:
     """Records (kind, key) -> value of a capture, and its screenshots by name."""
     records: Records = {}
@@ -612,6 +688,10 @@ def _shot_differences(before: dict[str, Path], after: dict[str, Path]) -> list[D
             differences.append(Difference("shots", name, None, "present"))
         elif before[name].read_bytes() != after[name].read_bytes():
             try:
+                broken = [image_error(shots[name]) for shots in (before, after)]
+                if any(broken):
+                    differences.append(Difference("shots", name, *(error or "readable" for error in broken)))
+                    continue
                 ratio = image_diff_ratio(before[name], after[name])
             except ImportError:
                 differences.append(Difference("shots", name, "bytes", "other bytes (PIL missing, no ratio)"))
@@ -651,7 +731,14 @@ def find_rule(difference: Difference, allow: Iterable[AllowRule]) -> AllowRule |
 
 
 def diff(a: Path, b: Path, allow: list[AllowRule]) -> tuple[list[Difference], list[Difference]]:
-    """Differences between captures a and b: (not allowed, allowed), each sorted by kind and key."""
+    """Differences between captures a and b: (not allowed, allowed), each sorted by kind and key. CaptureError when
+    one is not a whole capture or their formats differ."""
+    formats = capture_format(a), capture_format(b)
+    if formats[0] != formats[1]:
+        raise CaptureError(
+            f"{a} is format {formats[0]}, {b} is format {formats[1]}: they cannot be compared; "
+            "capture both sides with the same qa_golden.py"
+        )
     before, before_shots = _load(a)
     after, after_shots = _load(b)
     differences = [
@@ -680,12 +767,31 @@ def load_allow(path: Path) -> list[AllowRule]:
     return rules
 
 
+def _pixels(path: Path) -> Any:
+    """The whole image, decoded. Needs PIL."""
+    from PIL import Image
+
+    with Image.open(path) as image:
+        return image.convert("RGBA")
+
+
+def image_error(path: Path) -> str | None:
+    """Why PIL cannot decode the image, or None when it can. Needs PIL."""
+    try:
+        _pixels(path)
+    except ImportError:
+        raise
+    except Exception as error:  # OSError, SyntaxError, ValueError, zlib.error, struct.error...: PIL names no base class
+        reason = str(error).replace(str(path), path.name)
+        return f"cannot be read: {type(error).__name__}: {reason}"
+    return None
+
+
 def image_diff_ratio(a: Path, b: Path) -> float:
     """Fraction of pixels that differ between two images (1.0 when the sizes differ). Needs PIL."""
-    from PIL import Image, ImageChops
+    from PIL import ImageChops
 
-    with Image.open(a) as first, Image.open(b) as second:
-        left, right = first.convert("RGBA"), second.convert("RGBA")
+    left, right = _pixels(a), _pixels(b)
     if left.size != right.size:
         return 1.0
     channels = ImageChops.difference(left, right).split()
@@ -745,7 +851,11 @@ def _main_diff(args: argparse.Namespace) -> int:
     except (OSError, ValueError) as error:
         print(f"qa-golden diff: bad allow file: {error}", file=sys.stderr)
         return 2
-    not_allowed, allowed = diff(Path(args.a), Path(args.b), allow)
+    try:
+        not_allowed, allowed = diff(Path(args.a), Path(args.b), allow)
+    except CaptureError as error:
+        print(f"qa-golden diff: {error}", file=sys.stderr)
+        return 2
     _print_differences("Not allowed", not_allowed, allow)
     _print_differences("Allowed", allowed, allow)
     return 1 if not_allowed else 0

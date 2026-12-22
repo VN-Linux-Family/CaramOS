@@ -47,6 +47,7 @@
 
 # --- What stays in caramos-ota (design 4.1.2, 4.1.4)
 /etc/caramos-release	written by caramos-ota at each release (version_metadata.py)
+/usr/share/cinnamon/applets/caramos-control-center@caramos/	caramos-ota ships it since 1.0.18; before that, migration 20260715090258 copied it there
 /var/lib/caramos-ota/	caramos-ota's own state and backups
 /etc/systemd/system/multi-user.target.wants/caramos-ota-boot-update.service	enables a unit of caramos-ota
 /etc/systemd/system/multi-user.target.wants/caramos-ota-dconf-update.service	enables a unit of caramos-ota

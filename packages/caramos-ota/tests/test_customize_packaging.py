@@ -111,6 +111,14 @@ class CustomizePackagingTests(unittest.TestCase):
         self.assertIn('engine.load_preset("caramos-dark")', sync)
         self.assertIn("download.PACKAGED", sync)
 
+    def test_the_packaged_themes_are_the_light_ones(self) -> None:
+        """Without the rules for apps CaramOS does not ship (caramos-looks tools/packs.py, lean_gtk): a sync that forgets
+        that step makes every GTK 3 app read 9,000 more lines (22/12/2026)."""
+
+        for css in sorted((ROOT / "usr/share/themes").glob("caramos-*/gtk-3.0/*.css")):
+            with self.subTest(css.parent.parent.name + "/" + css.name):
+                self.assertNotIn(".gedit-search-slider", css.read_text(encoding="utf-8"))
+
     def test_command_loads_the_app_from_usr_share(self) -> None:
         text = (ROOT / "usr/bin/caramos-customize").read_text(encoding="utf-8")
         self.assertIn('sys.path.insert(0, "/usr/share/caramos-ota/customize")', text)

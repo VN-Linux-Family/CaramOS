@@ -50,7 +50,11 @@ out.mkdir(parents=True)
 for entry in packs.catalog():
     if {k.split("/", 1)[1] for k in keys} & set(entry["provides"]):
         fork = packs.fetch(entry)
-        packs.credits(packs.RECIPES[entry["recipe"]](fork), entry, fork)
+        made = packs.RECIPES[entry["recipe"]](fork)
+        if entry["kind"] == "themes":   # as packs.main() does: lighter for every GTK 3 app
+            for theme in made:
+                packs.lean_gtk(theme)
+        packs.credits(made, entry, fork)
 bad = packs.check(out)
 assert not bad, bad[:20]
 for k in keys:

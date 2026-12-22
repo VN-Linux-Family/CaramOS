@@ -54,7 +54,8 @@ CSS = b"""
 # bigger on a Full HD screen or larger. The pictures are 512 x 288 (build.py), shot at 1920 x 1080.
 SIZES = (
     ((1600, 1000), (1440, 900, 336, 189)),
-    ((0, 0), (1120, 680, 224, 126)),
+    # 224 x 126 pictures were 34 px too tall for it: the buttons at the bottom were cut at 1280 x 800 (22/12/2026).
+    ((0, 0), (1120, 690, 192, 108)),
 )
 
 

@@ -11,9 +11,22 @@ Copyright: anaximeno
            2026 Vietnam Linux Family (text.py: where the translations are)
 License: GPL-2
 
+Files: */create-desktop-shortcut@anaximeno/aui.py
+Copyright: 2024 Anaxímeno Brito
+License: Expat
+Comment: As the head of the file says. It is version 0.7 of https://github.com/anaximeno/aui.
+
 Files: */send-with-kdeconnect@rcalixte*
 Copyright: rcalixte
 License: GPL-2
+
+Files: */send-with-kdeconnect@rcalixte/icon.png
+Copyright: rcalixte
+           KDE (the logo on the two devices)
+License: GPL-2
+Comment: The picture shows a phone and a tablet with KDE's logo. The files of the action name rcalixte as their only
+ author and say nothing about the picture: who drew the devices, and which licence KDE's logo came with, is not
+ confirmed. The licence here is the one of the repository.
 
 Files: */etc/skel/Desktop/nemo.desktop
 Copyright: The authors of Nemo, https://github.com/linuxmint/nemo

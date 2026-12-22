@@ -75,6 +75,10 @@ ENTRIES = {
 }
 
 UNINSTALL = "/usr/bin/mint-remove-application"
+# The package that ships each target of 50-menu.replace: `dpkg -S` in both CaramOS 1.5.4 ISOs
+# (docs/caramos-1.7-packages/research/file-owners.md) and mint-common 2.5.1 of Linux Mint's zena, whose newest version
+# tools/qa/original_copies_check.py looks at every day.
+TARGET_OWNERS = {UNINSTALL: "mint-common"}
 OWN_UNINSTALL = "/usr/libexec/caramos/mint-remove-application"
 CHECK = "/usr/share/caramos-ota/remove-application/caramos-remove-application"
 MINTS_PROGRAM = '#!/bin/sh\necho "Mint removes: $*"\n'
@@ -243,6 +247,12 @@ class UninstallTests(DebCase):
                          (before.st_ino, before.st_mtime_ns, before.st_mode))
         self.assertEqual(root.read(UNINSTALL), root.read(OWN_UNINSTALL))
 
+    def test_owner_is_the_package_that_ships_the_target(self) -> None:
+        """The fake mint-common of the other tests has the right name whatever the .replace line says."""
+        lines = (PACKAGE_DIR / f"debian/{PACKAGE}.d/50-menu.replace").read_text(encoding="utf-8").splitlines()
+        rows = [line.split()[:2] for line in lines if line.strip() and not line.startswith("#")]
+        self.assertEqual(dict(rows), TARGET_OWNERS)
+
     def test_removed(self) -> None:
         root = self.root()
         root.install(self.deb)
@@ -323,6 +333,16 @@ class FilesTests(DebCase):
         name = f"LC_MESSAGES/{SHORTCUT}.mo"
         found = {path.split("/", 1)[0] for path in self.files_below("usr/share/locale") if path.endswith(name)}
         self.assertEqual(sorted(found), sorted(LANGUAGES))
+
+    def test_caramos_ota_reads_the_same_catalogs(self) -> None:
+        """caramos-desktop-shortcut of caramos-ota takes its message from the folder that has the catalogs here."""
+        program = "usr/share/caramos-ota/desktop-shortcut/caramos-desktop-shortcut"
+        with tempfile.TemporaryDirectory() as tmp:
+            subprocess.run(["dpkg-deb", "-x", str(ota_deb()), tmp], check=True)
+            text = (Path(tmp) / program).read_text(encoding="utf-8")
+        [folder] = re.findall(r'^SYSTEM_LOCALE = "/(.+)"$', text, re.MULTILINE)
+        for language in LANGUAGES:
+            self.assertTrue((self.tree / folder / language / f"LC_MESSAGES/{SHORTCUT}.mo").is_file(), language)
 
 
 class NewHomeTests(DebCase):

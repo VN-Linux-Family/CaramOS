@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import os
 import re
 import shutil
@@ -128,7 +129,7 @@ def source_files_mentioning(uri: str) -> list[str]:
 def _append_to_log(text: str) -> None:
     log_file = current_log_file()
     if log_file is not None and text.strip():
-        with log_file.open("a", encoding="utf-8") as handle:
+        with contextlib.suppress(OSError), log_file.open("a", encoding="utf-8") as handle:
             handle.write(text if text.endswith("\n") else text + "\n")
 
 

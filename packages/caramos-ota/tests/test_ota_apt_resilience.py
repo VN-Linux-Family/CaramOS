@@ -12,11 +12,11 @@ import io
 import subprocess
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
-from caramos_ota import apt, cli, rollout
+from caramos_ota import apt, cli, logging_utils, rollout
 
 GITHUB_IO_FAILURE = """E: Failed to fetch https://github.io/./InRelease  Clearsigned file is not valid, got 'NOSPLIT' (does the network require authentication?)
 E: The repository 'https://github.io ./ InRelease' is not signed.
@@ -182,6 +182,28 @@ class ListsLockTests(unittest.TestCase):
 
     def test_apt_waits_as_long_for_the_lists_as_for_dpkg(self) -> None:
         self.assertEqual(apt.DPKG_LOCK_TIMEOUT_SECONDS, apt.LISTS_LOCK_WAIT_SECONDS)
+
+
+class LogTests(unittest.TestCase):
+    """A log that cannot be written, on a full disk or in a folder that is read-only, never ends an update."""
+
+    def test_a_full_disk_and_a_folder_that_cannot_be_written(self) -> None:
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        (Path(folder.name) / "file").write_text("", encoding="utf-8")
+        for log_dir, log_file in ((Path(folder.name) / "file/caramos-ota", None), (None, Path("/dev/full"))):
+            with self.subTest(log_dir=log_dir, log_file=log_file), \
+                    mock.patch.object(logging_utils, "_log_file", log_file), redirect_stderr(io.StringIO()) as err:
+                if log_dir:
+                    with mock.patch.object(logging_utils, "LOG_DIR", log_dir):
+                        logging_utils.init_log()
+                    self.assertIsNone(apt.current_log_file())
+                    self.assertIn("No log", err.getvalue())
+                logging_utils.log_info("installing")
+                logging_utils.log_warn("still in the journal")
+                apt._append_to_log("what apt-get said")
+                self.assertTrue(apt.run_command(["true"]))
+                self.assertIn("still in the journal", err.getvalue())
 
 
 class CandidateVersionTests(unittest.TestCase):

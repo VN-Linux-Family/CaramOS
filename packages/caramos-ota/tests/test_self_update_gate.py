@@ -368,6 +368,8 @@ class ReplacedVersionTests(Computer):
 class BrokenGateTests(Computer):
     """Only "wait" holds the update."""
 
+    GOES_AHEAD = f"Rollout: no answer about caramos-ota {NEW}, so it is installed"
+
     def test_a_gate_that_raises_lets_the_update_through(self) -> None:
         for error in (RuntimeError("bug"), SystemExit(3), RecursionError(), MemoryError()):
             for name in ("decide", "forget_wait", "up_to_date", "release_of", "remember_wait", "waiting"):
@@ -378,6 +380,7 @@ class BrokenGateTests(Computer):
                     self.assert_updated()
                     self.assertEqual(name in ("decide", "forget_wait", "up_to_date"),
                                      f"{name} failed ({type(error).__name__})" in self.err.getvalue())
+                    self.assertEqual(name == "decide", self.GOES_AHEAD in self.err.getvalue())
 
     def test_an_error_is_logged_without_its_words(self) -> None:
         """They could hold the machine-id or the address of the network card, and help requests attach the log."""
@@ -394,6 +397,8 @@ class BrokenGateTests(Computer):
             self.assertIsNone(self.update())
         self.assertEqual(["finish dpkg", "App Center"], self.done)
         self.assertIn(f"CaramOS {NEW} goes out in stages", self.out.getvalue())
+        self.assertIn("remember_wait failed (RuntimeError)", self.err.getvalue())
+        self.assertNotIn(self.GOES_AHEAD, self.err.getvalue())
 
     def test_an_answer_that_is_none_lets_the_update_through(self) -> None:
         for answer in (None, 0, "", False, "wait", (False, "rollout"), SimpleNamespace(), rollout.Decision(None)):
@@ -402,6 +407,7 @@ class BrokenGateTests(Computer):
                 self.decide(answer)
                 self.assertIsNone(self.update())
                 self.assert_updated()
+                self.assertIn(self.GOES_AHEAD, self.err.getvalue())
 
     def test_a_gate_that_hangs_lets_the_update_through(self) -> None:
         """The check has no time limit of its own: a gate that never ends would keep every later check from starting.
@@ -420,6 +426,8 @@ class BrokenGateTests(Computer):
                 hangs.assert_called_once()
                 self.assert_updated()
                 self.assertIn(f"{names[0]} failed (no answer in time)", self.err.getvalue())
+                for name in names[1:]:
+                    self.assertIn(f"{name} was not asked (an earlier question has no answer yet)", self.err.getvalue())
             for thread in threading.enumerate():
                 if thread.name == cli.GATE_THREAD:
                     thread.join()
@@ -508,7 +516,14 @@ from caramos_ota import constants
 constants.STATE_DIR = Path(folder)
 
 from caramos_ota import auto_update, cli, stats
-assert not set(names) & set(sys.modules), "cli.py loads one of them when it starts"
+
+loaded = []
+
+
+def installed(_name):
+    loaded.append([name for name in sys.modules if name.startswith("caramos")])
+    return next(versions)
+
 
 cli.GATE_SECONDS = stats.COUNT_SECONDS = 0.3
 versions = iter(["1.7.0.1-0caramos1", "1.7.0.2-0caramos1"])
@@ -518,7 +533,7 @@ for target, name, new in (
         (cli, "require_root", lambda: None), (cli, "init_log", lambda: None), (cli, "acquire_lock", lambda: None),
         (cli, "load_state", dict), (cli, "save_state", lambda _state: None), (cli, "detect_caramos", lambda: release),
         (cli, "verify_repo", lambda: None), (cli, "apt_update", lambda: None),
-        (cli, "installed_version", lambda _name: next(versions)),
+        (cli, "installed_version", installed),
         (cli, "candidate_version", lambda _name: "1.7.0.2-0caramos1"),
         (cli, "install_packages", lambda packages: commands.append(packages) or True),
         (cli, "finish_interrupted_dpkg", lambda: True), (cli, "repairable_packages", list),
@@ -537,15 +552,32 @@ with mock.patch("caramos_ota_update.desktop.current_desktop", return_value="cinn
     assert cli.main(["--check"]) == 0
 cli.do_status(release, {})
 sys.stdout.flush()
-print(json.dumps([commands, len(restarts), len(reports)]), file=sys.__stderr__)
+print(json.dumps([commands, len(restarts), len(reports), loaded[0]]), file=sys.__stderr__)
 '''
 
 
 class StartTests(unittest.TestCase):
-    MODULES = tuple(f"caramos_ota.{name}" for name in ("rollout", "release_packages", "machine", "unfinished"))
+    """caramos-ota must be able to install its next version whatever state its other files are in. A module that came
+    after 1.6 has never met a computer, so the engine starts, and updates itself, also when it is broken."""
 
-    def check(self, names: tuple[str, ...], how: str) -> list:
-        """What a whole check did in a fresh Python where these modules are broken."""
+    # The modules of 1.6 that load before the self-update: the start of cli.py, and `notices` in the daily count.
+    OF_1_6 = {"caramos_ota", *(f"caramos_ota.{name}" for name in (
+                  "app_center", "apt", "auto_update", "cli", "constants", "diskspace", "errors", "logging_utils",
+                  "manifest", "models", "notices", "own_apps", "package_scripts", "privilege", "release",
+                  "release_metadata", "repo", "state", "stats", "stopping", "system_update", "system_update_apt",
+                  "system_update_plan")),
+              "caramos_ota_update", *(f"caramos_ota_update.{name}" for name in (
+                  "context", "desktop", "ledger", "registry", "runner", "state", "version_metadata", "zalo_update"))}
+    # The newer ones that the engine uses, broken one by one below. The first four are here from the start, also while
+    # one does not exist yet.
+    IN_A_THREAD = ("caramos_ota.rollout", "caramos_ota.machine")
+    AFTER_THE_START = ("caramos_ota.release_packages", "caramos_ota.unfinished")
+    IN_THE_RUNNER = ("caramos_ota.release_history", "caramos_ota_update.pending")
+    NEW = (*IN_A_THREAD, *AFTER_THE_START, *IN_THE_RUNNER)
+
+    def check(self, names: tuple[str, ...], how: str = "missing") -> list:
+        """What a whole check did in a fresh Python where these modules are broken: the install commands, the restarts,
+        the reports of the daily count, and the modules that were loaded when the self-update began."""
 
         with tempfile.TemporaryDirectory() as folder:
             environment = {**os.environ, "PYTHONPATH": str(LIBRARY), "PYTHONDONTWRITEBYTECODE": "1",
@@ -557,21 +589,27 @@ class StartTests(unittest.TestCase):
         return json.loads(result.stderr.splitlines()[-1])
 
     def test_the_engine_starts_without_its_new_modules(self) -> None:
-        """A module of 1.7 that cannot be loaded stops neither the start nor the self-update, which brings its fix. The
-        four names are here from the start, also of a module that does not exist yet."""
-
-        for names in (*((name,) for name in self.MODULES), self.MODULES):
+        for names in (*((name,) for name in self.NEW), self.NEW):
             with self.subTest(names=names):
-                self.assertEqual([[["caramos-ota=1.7.0.2-0caramos1"]], 1, 1], self.check(names, "a syntax error"))
+                self.assertEqual([[["caramos-ota=1.7.0.2-0caramos1"]], 1, 1], self.check(names, "a syntax error")[:3])
 
     def test_however_they_are_broken(self) -> None:
         """A module that hangs costs the daily count, never the self-update."""
 
         for how in ("missing", "empty", "raises", "ends the program", "hangs"):
-            for names in (("caramos_ota.rollout",), ("caramos_ota.machine",)):
+            # release_history is data that loads at the start: nothing could stop it if it hung, but it has no code.
+            both = self.IN_THE_RUNNER if how != "hangs" else ("caramos_ota_update.pending",)
+            for names in (*((name,) for name in self.IN_A_THREAD), both):
                 with self.subTest(how=how, names=names):
-                    commands, restarts, _reports = self.check(names, how)
+                    commands, restarts, _reports, _loaded = self.check(names, how)
                     self.assertEqual(([["caramos-ota=1.7.0.2-0caramos1"]], 1), (commands, restarts))
+
+    def test_every_module_that_loads_before_the_self_update_is_known(self) -> None:
+        loaded = set(self.check(())[3])
+        self.assertEqual(set(), loaded - self.OF_1_6 - set(self.NEW),
+                         "a new module loads before caramos-ota can update itself. When it is broken, its fix cannot "
+                         "come: import it where it is used and guard that, then add it to NEW, which breaks it here")
+        self.assertEqual(set(), self.OF_1_6 - loaded, "no longer loaded before the self-update: take it off the list")
 
 
 if __name__ == "__main__":

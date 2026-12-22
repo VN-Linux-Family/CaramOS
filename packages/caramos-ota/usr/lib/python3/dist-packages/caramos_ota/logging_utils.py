@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -18,11 +19,19 @@ def now_iso() -> str:
 
 
 def init_log() -> None:
-    """Initialize the daily OTA log file."""
+    """Initialize the daily OTA log file. Where it cannot be written (a full disk, a read-only folder) there is none:
+    no update may end because of its log."""
 
     global _log_file
-    LOG_DIR.mkdir(parents=True, exist_ok=True)
-    _log_file = LOG_DIR / f"{datetime.now().strftime('%Y-%m-%d')}.log"
+    path = LOG_DIR / f"{datetime.now().strftime('%Y-%m-%d')}.log"
+    try:
+        LOG_DIR.mkdir(parents=True, exist_ok=True)
+        path.open("a", encoding="utf-8").close()
+    except OSError as error:
+        _log_file = None
+        log_warn(f"No log: {path} cannot be written ({error.strerror})")
+        return
+    _log_file = path
 
 
 def current_log_file() -> Path | None:
@@ -32,11 +41,11 @@ def current_log_file() -> Path | None:
 
 
 def log(level: str, message: str) -> None:
-    """Write one OTA log line and mirror warnings/errors to stderr."""
+    """Write one OTA log line and mirror warnings/errors to stderr. A log that cannot be written is no error."""
 
     line = f"{now_iso()} [{level}] {message}"
     if _log_file is not None:
-        with _log_file.open("a", encoding="utf-8") as handle:
+        with contextlib.suppress(OSError), _log_file.open("a", encoding="utf-8") as handle:
             handle.write(line + "\n")
     if level in {"ERROR", "WARN"}:
         print(line, file=sys.stderr)

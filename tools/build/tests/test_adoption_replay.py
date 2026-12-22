@@ -717,18 +717,53 @@ class ReplayTests(TempDirTestCase):
                                  {"a_long_name": {"no /x; left": None if expected else "why"}})
                 self.assertEqual(result["states"][1]["migrations"], {"a_long_name": "skipped: no /x; left"})
 
-    def test_a_row_has_four_columns(self) -> None:
+    def test_a_row_has_four_or_five_columns(self) -> None:
         self.release("1.1", {})
-        for row in ("*\ta\tline", "*\ta\tline\t", "\ta\tline\twhy", "*\ta\t*\twhy", "*\ta\tline\twhy\tmore"):
+        for row in ("*\ta\tline", "*\ta\tline\t", "\ta\tline\twhy", "*\ta\t*\twhy", "*\ta\tline\twhy\tmore\tmore",
+                    "*\ta\tline\twhy\t", "*\ta\tline\twhy\t*", "*\ta\tchanged nothing\twhy"):
             with self.subTest(row=row):
                 self.explain("# a comment", row)
                 with self.assertRaisesRegex(ValueError, "explained, line 2"):
                     self.replay()
 
+    def test_a_row_holds_only_for_the_line_it_needs(self) -> None:
+        # A row for "changed nothing" stops covering its migration once the line that says why is gone; a line does
+        # not cite itself.
+        self.release("1.1", {"a": says("no Veyon here"), "b": says("something else")})
+        self.explain("*\t*\tno Veyon here\tVeyon is on no ISO", "*\t*\tsomething else\tfor this test",
+                     "*\t*\tchanged nothing\tit only upgrades Veyon\tno Veyon *",
+                     "*\tb\tchanged nothing\tnot itself\tchanged nothing")
+        status, result, printed = self.replay()
+        self.assertEqual((status, printed), (1, "1.0-cinnamon-each: 1.1: unexplained: b: changed nothing\n"))
+        self.assertEqual(result["states"][1]["lines"]["a"],
+                         {"no Veyon here": "Veyon is on no ISO", "changed nothing": "it only upgrades Veyon"})
+
+    def test_a_row_may_need_a_command(self) -> None:
+        # As context.run_command says it; such a line needs no row itself.
+        self.release("1.1", {"a": runs("print('run: true'); subprocess.run(['true'])"), "b": runs("print('run: false')")})
+        self.explain("*\t*\tchanged nothing\tit only switches a unit off\trun: true")
+        status, _, printed = self.replay()
+        self.assertEqual(status, 1)
+        self.assertNotIn(": a: ", printed)
+        self.assertIn("1.1: unexplained: b: changed nothing\n", printed)
+
+    def test_done_needs_a_change_of_the_path_it_names(self) -> None:
+        self.release("1.1", {
+            "a": writes("/etc/known.conf", "x\n") + "    context.log('/etc/known.conf: out of the menu')\n",
+            "b": writes("/etc/logo.png", "x\n") + "    context.log('/etc/known.conf: out of the menu')\n",
+            "c": writes("/etc/known.conf", "y\n") + "    context.log('make /etc: out of the menu')\n",
+        })
+        self.explain("*\t*\t* out of the menu\tdone")
+        status, result, printed = self.replay()
+        self.assertEqual((status, printed),
+                         (1, "1.0-cinnamon-each: 1.1: unexplained: b: /etc/known.conf: out of the menu\n"))
+        self.assertEqual(result["states"][1]["migrations"], {"a": "ok", "b": "skipped: /etc/known.conf: out of the menu",
+                                                             "c": "ok"})
+
     def test_done_needs_a_change(self) -> None:
         self.release("1.1", {"a": writes("/etc/known.conf", "x\n") + "    context.log('out of the menu')\n",
                              "b": says("out of the menu")})
-        self.explain("*\t*\tout of the menu\tdone", "*\tb\tchanged nothing\twhy")
+        self.explain("*\t*\tout of the menu\tdone", "*\tb\tchanged nothing\twhy\tout of the menu")
         status, result, printed = self.replay()
         self.assertEqual((status, printed), (1, "1.0-cinnamon-each: 1.1: unexplained: b: out of the menu\n"))
         self.assertEqual(result["states"][1]["migrations"],
@@ -799,16 +834,16 @@ class ReplayTests(TempDirTestCase):
 
     def test_a_migration_that_reads_a_stand_in_is_reported(self) -> None:
         # What it made of the line in the place of the content is not what it does on a machine.
-        reads = runs("Path(ROOT, 'etc/logo.png').read_text()")
-        self.release("1.1", {"a": reads, "b": runs("os.path.getsize(ROOT + '/etc/logo.png')"),
+        reads = runs("Path(ROOT, 'etc/logo.png').read_text(); print('text known')")
+        self.release("1.1", {"a": reads, "b": runs("os.path.getsize(ROOT + '/etc/logo.png'); print('size known')"),
                              "c": runs("Path(ROOT, 'etc/logo.png').write_text('new')"), "d": reads})
-        self.explain("*\t*\tchanged nothing\tfor this test")
+        self.explain("*\t*\t* known\tfor this test", "*\t*\tchanged nothing\tfor this test\t* known")
         status, result, printed = self.replay()
         self.assertEqual((status, printed),
                          (1, "1.0-cinnamon-each: 1.1: unexplained: a: read a stand-in: /etc/logo.png\n"))
         self.assertEqual(result["states"][1]["migrations"], {
-            "a": "skipped: read a stand-in: /etc/logo.png | changed nothing", "b": "skipped: changed nothing",
-            "c": "ok", "d": "skipped: changed nothing"})
+            "a": "skipped: text known | read a stand-in: /etc/logo.png | changed nothing",
+            "b": "skipped: size known | changed nothing", "c": "ok", "d": "skipped: text known | changed nothing"})
 
     def test_what_was_made_from_a_stand_in_is_no_content_of_caramos(self) -> None:
         # A program that edits the file in place opens it where nobody watches. And a stand-in copied over a file of
@@ -823,10 +858,17 @@ class ReplayTests(TempDirTestCase):
         self.assertEqual(status, 1)
         for who, path in (("a", "/etc/logo.png"), ("b", "/usr/share/good/patched.js")):
             self.assertIn(f"1.1: unexplained: {who}: read a stand-in: {path}\n", printed)
-            self.assertEqual(states[1]["changed"][path], {"as": "takeover", "by": {who: None}})
+            self.assertEqual(states[1]["changed"][path], {"as": "takeover", "by": {who: "stand-in"}})
             self.assertNotIn(path, states[1]["system"])
         self.assertEqual(states[2]["system"]["/etc/logo.png"], sha256("whole\n"))
         self.assertEqual(result["texts"], {})
+
+    def test_a_file_taken_away_is_null(self) -> None:
+        # Not "stand-in": Task 8 reads the two apart.
+        self.release("1.1", {"a": runs("os.unlink(ROOT + '/etc/known.conf')")})
+        states = self.replay()[1]["states"]
+        self.assertEqual(states[1]["changed"]["/etc/known.conf"], {"as": "takeover", "by": {"a": None}})
+        self.assertNotIn("/etc/known.conf", states[1]["system"])
 
     def test_a_copied_stand_in_has_no_text(self) -> None:
         self.release("1.1", {"a": runs("shutil.copy(ROOT + '/etc/logo.png', ROOT + '/usr/share/good/patched.js')")})

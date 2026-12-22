@@ -9,8 +9,9 @@
 <seed>-<chain>.json and the log beside it.
 
 Exit status: 0; 1 when a release changed a file that no list names, or said something that explained-lines.tsv does not
-explain (each is printed with the migration that did it); 2 when something did not work. Needs Docker. The containers
-have no network, and see the pack and the releases, read-only.
+explain (each is printed with the migration that did it); 2 when something did not work; 130 and 143 when it was stopped
+(nothing is left but the logs of the replays that had begun). Needs Docker. The containers have no network, and see the
+pack and the releases, read-only.
 """
 
 from __future__ import annotations
@@ -33,7 +34,7 @@ for folder in (HERE.parent, HERE.parents[1] / "qa"):
         sys.path.insert(0, str(folder))  # python3 -I leaves the script's own directory out of sys.path
 
 import file_owners  # noqa: E402
-from adoption import iso_seed, releases, seed_pack  # noqa: E402
+from adoption import iso_seed, releases, replay_inside, seed_pack  # noqa: E402
 
 IMAGE = "caramos-adoption-replay"
 EXPLAINED = HERE / "explained-lines.tsv"
@@ -75,14 +76,19 @@ class Containers:
 
 
 def read_explained(file: Path) -> list[list[str]]:
-    """explained-lines.tsv: seeds, who, line and reason (the columns of replay_inside.Row) of each row."""
+    """explained-lines.tsv: seeds, who, line, reason and the line it needs (the columns of replay_inside.Row) of each
+    row. A row for `changed nothing` has to name the line it needs."""
     rows = []
     for number, line in enumerate(file.read_text(encoding="utf-8").splitlines(), 1):
         if not line.strip() or line.startswith("#"):
             continue
         columns = line.split("\t")
-        if len(columns) != 4 or not all(column.strip() for column in columns) or not columns[2].strip("* "):
-            raise ValueError(f"{file.name}, line {number}: not <seeds>TAB<who>TAB<line>TAB<reason>: {line}")
+        if len(columns) not in (4, 5) or not all(column.strip() for column in columns) \
+                or not all(column.strip("* ") for column in (columns[2], *columns[4:])):
+            raise ValueError(f"{file.name}, line {number}: not <seeds>TAB<who>TAB<line>TAB<reason>[TAB<needs>]: {line}")
+        if len(columns) == 4 and columns[2] == replay_inside.NOTHING:
+            raise ValueError(f"{file.name}, line {number}: a row for {replay_inside.NOTHING!r} names the line it needs,"
+                             f" in a fifth column: {line}")
         rows.append(columns)
     return rows
 

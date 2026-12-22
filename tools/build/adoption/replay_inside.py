@@ -60,6 +60,11 @@ AFTER_THE_MIGRATIONS = "the end of the update"
 # In the place of a migration's id, when an update refuses to begin, as it does on a machine.
 WHOLE_UPDATE = "the whole update"
 FAILED, OTHER_EDITION = "failed: ", "other edition"
+# In `changed[path].by`, for a file that a migration made from a stand-in: its checksum would be nobody's. (A file that
+# a migration took away has None.)
+MADE_FROM_A_STAND_IN = "stand-in"
+# A path in a line: from a slash at its start or after a space, to the next space, without the marks that end a phrase.
+PATH_IN_A_LINE = re.compile(r"(?:^|\s)(/[^\s]+?)[:;,.]*(?=\s|$)")
 # What another CaramOS package, which updates by itself and is not replayed, had changed on machines when a migration
 # came that reads it: migration -> the file, its line in the older ISOs, its line then.
 BESIDE = {
@@ -79,12 +84,15 @@ STUB = '#!/bin/sh\n{ echo "stub: ${0##*/} $*" > /proc/1/fd/2; } 2> /dev/null\nex
 
 class Row(NamedTuple):
     """An explained line: in the replay of which seeds, of which migration, which line, and why it is right. The first
-    three with * for any characters."""
+    three with * for any characters. `needs`: a line that the same migration must have said in the same update, also one
+    that needs no explanation itself (`run: ...`), or the row does not hold; "" for none. A row for `changed nothing`
+    always has one: the line that says why nothing changed."""
 
     seeds: str
     who: str
     line: str
     reason: str
+    needs: str = ""
 
 
 class Tree(NamedTuple):
@@ -179,6 +187,25 @@ def is_applied(line: str, changed: Collection[str], root: Path = Path("/")) -> b
 
 def covers(pattern: str, text: str) -> bool:
     return re.fullmatch(".*".join(re.escape(part) for part in pattern.split("*")), text) is not None
+
+
+def named_paths(line: str) -> list[str]:
+    """The paths that a line names."""
+    return PATH_IN_A_LINE.findall(line)
+
+
+def holds(row: Row, line: str, heard: Collection[str], changed: Collection[str], did_something: bool) -> bool:
+    """Whether a row that covers a line holds in this update. A row stands only for what it cites: the line it `needs`
+    must have been said (a line is no reason for itself), and a `done` row needs a change, of the path its line names (or of something below it) when it
+    names one."""
+    if row.needs and not any(covers(row.needs, each) for each in heard if each != line):
+        return False
+    if row.reason != DONE:
+        return True
+    paths = named_paths(line)
+    if not paths:
+        return did_something
+    return any(each == path or each.startswith(path.rstrip("/") + "/") for path in paths for each in changed)
 
 
 # --- the package --------------------------------------------------------------------------------------------------
@@ -298,13 +325,15 @@ def make_shortcuts(home: Path, root: Path) -> None:
 class Ran(NamedTuple):
     """What a release did. `migrations`: id -> whether it changed something, None when it is for the other edition.
     `lines`: who -> what it said and is_applied() does not know; the postinst's too. `wrote`: path -> migration ->
-    checksum after it, None when it took the file away or made it from a stand-in. `texts`: path -> checksum ->
-    content, of files that a package owns."""
+    checksum after it, None when it took the file away, MADE_FROM_A_STAND_IN when it made it from a stand-in. `texts`:
+    path -> checksum -> content, of files that a package owns. `heard`: who -> every line it said, for the rows that
+    need one."""
 
     migrations: dict[str, bool | None]
     lines: dict[str, list[str]]
     wrote: dict[str, dict[str, str | None]]
     texts: dict[str, dict[str, str]]
+    heard: dict[str, list[str]]
 
 
 class Replay:
@@ -399,11 +428,12 @@ class Replay:
         """Each migration's outcome, and who -> line -> the reason that the list has for it, None without one."""
         lines: dict[str, dict[str, str | None]] = {}
         for who, said in ran.lines.items():
-            did_something = ran.migrations.get(who, True)
+            changed = {path for path, by in ran.wrote.items() if who in by}
+            did_something = bool(ran.migrations[who]) if who in ran.migrations else bool(changed)
             for line in said:
                 reasons = [row.reason for row in self.explained if covers(row.seeds, self.seed.key)
                            and covers(row.who, who) and covers(row.line, line)
-                           and (did_something or row.reason != DONE)]
+                           and holds(row, line, ran.heard.get(who, ()), changed, did_something)]
                 lines.setdefault(who, {})[line] = reasons[0] if reasons else None
         outcomes = {}
         for name, changed in ran.migrations.items():
@@ -492,7 +522,7 @@ class Replay:
         from caramos_ota_update import runner as engine
         from caramos_ota_update.context import MigrationContext
 
-        ran, read, failures, not_here = Ran({}, {}, {}, {}), [], [], []
+        ran, read, failures, not_here = Ran({}, {}, {}, {}, {}), [], [], []
         run_one, run, log_info = engine.MigrationRunner._run_one, subprocess.run, engine.log_info
 
         def look(who: str) -> tuple[set[str], list[str]]:
@@ -502,7 +532,8 @@ class Replay:
                 file = self.root / path[1:]
                 if content and observe.made_from_a_stand_in(file):
                     made.append(path)
-                    content = None
+                    ran.wrote.setdefault(path, {})[who] = MADE_FROM_A_STAND_IN
+                    continue
                 ran.wrote.setdefault(path, {})[who] = content
                 if content and self._owner(path) and not file.is_symlink() and not observe.is_stand_in(file):
                     text = file.read_bytes().decode("utf-8", "surrogateescape")
@@ -526,6 +557,7 @@ class Replay:
             log_info(message)
 
         def keep(who: str, said: list[str], changed: Collection[str]) -> None:
+            ran.heard[who] = list(dict.fromkeys(said))
             lines = [line for line in dict.fromkeys(said) if not is_applied(line, changed, self.root)]
             if lines:
                 ran.lines[who] = lines

@@ -164,6 +164,15 @@ content that the pack does not have is not what it does on a machine. **Every ot
 either the line is right on every such machine, and gets its row, or the seed has a gap: add the path to `SEED_FILES`,
 and the seeds again.
 
+A row holds only for what it cites. Its fifth column, when it has one, is a line that the same migration must have said
+in the same update (`run: ...` too): a row for `changed nothing` always names the line that says why, so that it stops
+covering the migration once that line is gone. A row with the reason `done` counts only when the migration changed
+something, and when its line names a path, only when that path or a file below it changed.
+
+Exit status: **0**; **1** when a path is `unlisted` or a line `unexplained`; **2** when a tool, the pack or a container did
+not work; **130** and **143** when it was stopped (Ctrl+C, `kill`): the containers at work are stopped, the waiting ones
+never start, and nothing is left behind but the `.log` files of the replays that had begun.
+
 The result, `{"schema": 1, "seed", "states": [...], "texts": {path: {sha256: text}}}`, has one state for the seed
 (`"release": ""`) and one after each release (its version and commit; `"branch"` for the checkout):
 
@@ -173,7 +182,7 @@ The result, `{"schema": 1, "seed", "states": [...], "texts": {path: {sha256: tex
 | `settings` | `account`: what is stored in the accounts' own files. `system`: what is in force without them. Both in the form of `data/old-defaults.json`, each value as a list |
 | `migrations` | id → `ok`, `failed: ...`, `skipped: ...` with the lines whose reason is not `done`, `other edition` |
 | `lines` | who → line → its reason, `null` without one |
-| `changed` | path → `as` (above) and `by`: migration → sha256 after it; `null` when it took the file away, or made it from a stand-in. A content that the next migration of the same update replaced is only here |
+| `changed` | path → `as` (above) and `by`: migration → sha256 after it; `null` when it took the file away, `"stand-in"` when it made it from a stand-in. A content that the next migration of the same update replaced is only here |
 | `unlisted` | the paths nobody knows about |
 
 `texts` has the contents of other packages' files that a release changed, to write the diffs from. What was made from a

@@ -3,7 +3,8 @@
 # come before Linux Mint's, which 60x11-common_xdg_path put first. /etc/xdg/caramos-xfce, where they were up to 1.6,
 # stays ahead when it is still there: it holds what the administrator of this computer changed, and caramos-ota's
 # order of the menu.
-# Every Xfce login runs this inside `sh -e`: a command that fails here keeps everybody out of the session.
+# LightDM, which CaramOS logs in through, sources this in bash without -e (lightdm-session). Xsession of another display
+# manager may run it under a shell with -e, where a failing command would end the session: nothing here may fail.
 case "${DESKTOP_SESSION-}" in
   xfce|xubuntu|default)
     if [ -d /usr/share/caramos/xfce ]; then

@@ -268,7 +268,9 @@ class SessionCase(XfceCase):
 
 
 class SnippetTests(SessionCase):
-    SHELLS = (("sh", "-e"), ("bash", "-e"))
+    # LightDM's lightdm-session is bash without -e and sources the files itself; Xsession (other display managers) runs
+    # them under the shell of its #! line. A good file survives all of them.
+    SHELLS = (("sh", "-e"), ("bash", "-e"), ("bash",))
 
     def system(self, *folders: str) -> Path:
         root = Path(tempfile.mkdtemp(prefix="system-", dir=self.tmp))
@@ -312,8 +314,9 @@ class SnippetTests(SessionCase):
                          f"{OLD}:{OURS}:{MINT}:/lab/x y:/lab/*")
 
     def test_never_ends_a_session(self) -> None:
-        # Every Xfce login runs it inside `sh -e`: a command that fails there sends the person back to the login screen.
-        # Alone, so with variables that nobody set, and with -u, which 60x11-common_xdg_path itself does not survive.
+        # LightDM sources it in bash without -e, Xsession in a shell that may have -e: a command that fails under -e
+        # would end the session there, so none may. Alone, so with variables that nobody set, and with -u, which
+        # 60x11-common_xdg_path itself does not survive.
         name = SNIPPET.rpartition("/")[2]
         for shell in (*self.SHELLS, ("sh", "-eu"), ("bash", "-eu"), ("bash", "--posix", "-euo", "pipefail")):
             for folders in ((), (OLD,), (OURS,), (OLD, OURS)):
@@ -435,7 +438,7 @@ class ValuesTests(SessionCase):
                 if path.stem == "xfwm4":
                     self.assertEqual(values["/general/only_mint"], "7")
 
-    def test_edited_file_keeps_winning(self) -> None:
+    def test_edited_values_keep_winning(self) -> None:
         whole = (SESSION_DATA / "xfwm4-1.5.4.xml").read_text(encoding="utf-8")
         edited = whole.replace('name="workspace_count" type="int" value="4"', 'name="workspace_count" type="int" value="2"')
         self.assertNotEqual(edited, whole)
@@ -464,6 +467,60 @@ class ValuesTests(SessionCase):
                     panel = self.channel(root, "xfce4-panel")
                     self.assertEqual(panel["/plugins/plugin-3/icon-size"], icon_size)
                     self.assertEqual(panel["/plugins/plugin-1"], "whiskermenu")
+
+    def test_removed_line_comes_back(self) -> None:
+        """What a person who took a line out of a 1.x file gets: the line of the next file, here CaramOS's own. xfconfd
+        merges the files of one name value by value, and a file that lacks a property has no say about it. A property
+        that the old file names with `type="empty"` does hold: it hides the value of the next file. Phase 4b's handover
+        can write that for a line that somebody took out."""
+        shortcuts = f"{CHANNELS}/xfce4-keyboard-shortcuts.xml"
+        mint = ('<?xml version="1.0" encoding="UTF-8"?>\n<channel name="xfce4-keyboard-shortcuts" version="1.0">\n'
+                '  <property name="commands" type="empty"><property name="default" type="empty">\n'
+                '    <property name="Print" type="string" value="xfce4-screenshooter"/>\n'
+                '  </property></property>\n</channel>\n')
+        # 1.x's file as an administrator may have left it: without <Super>l and without Print, with a value of their own.
+        shipped = (self.tree / OURS[1:] / shortcuts).read_text(encoding="utf-8")
+        kept = [line for line in shipped.splitlines(keepends=True)
+                if 'name="&lt;Super&gt;l"' not in line and 'name="Print"' not in line]
+        self.assertEqual(len(kept), len(shipped.splitlines()) - 2)
+        old = "".join(kept)
+        marked = old.replace('<property name="XF86Mail" type="string" value="exo-open --launch MailReader"/>',
+                             '<property name="XF86Mail" type="string" value="own-mail-reader"/>')
+        self.assertNotEqual(marked, old)
+        emptied = marked.replace('<property name="&lt;Primary&gt;&lt;Alt&gt;l" type="string" value="xflock4"/>',
+                                 '<property name="&lt;Primary&gt;&lt;Alt&gt;l" type="empty"/>')
+        self.assertNotEqual(emptied, marked)
+        for name, text, wanted in (
+            ("removed lines", marked, {"/commands/default/<Super>l": "xflock4",
+                                       "/commands/default/Print": "caramos-print-screen",
+                                       "/commands/default/XF86Mail": "own-mail-reader"}),
+            ("an empty property", emptied, {"/commands/default/<Primary><Alt>l": None}),
+        ):
+            with self.subTest(name):
+                root = self.fake_root()
+                root.write(f"{MINT}/{shortcuts}", mint)
+                root.write(f"{OLD}/{shortcuts}", text)
+                root.install(self.debs[PACKAGE])
+                self.assert_holds(self.channel(root, "xfce4-keyboard-shortcuts"), wanted)
+
+    def test_removed_hidden_line_comes_back(self) -> None:
+        """A login entry in /etc/xdg/caramos-xfce/autostart: xfce4-session takes each key from the first file that has
+        it (seen in a real session; modelled here), so an own file without `Hidden` leaves our `Hidden=true` in force,
+        and only `Hidden=false` in the own file switches the entry on."""
+        ours = (self.tree / OURS[1:] / "autostart/mintupdate.desktop").read_text(encoding="utf-8")
+
+        def hidden(*files: str) -> str:
+            for text in (*files, ours):
+                parser = configparser.ConfigParser(interpolation=None)
+                parser.read_string(text)
+                if "Hidden" in parser["Desktop Entry"]:
+                    return parser["Desktop Entry"]["Hidden"]
+            return "false"
+
+        mint = "[Desktop Entry]\nType=Application\nName=Update Manager\nExec=mintupdate-launcher\n"
+        self.assertEqual(hidden(), "true")
+        self.assertEqual(hidden(mint), "true")  # a copy of Mint's entry: no Hidden line, so ours holds
+        self.assertEqual(hidden(mint + "Hidden=false\n"), "false")
 
     def test_folder_that_nobody_may_read(self) -> None:
         # A closed old folder costs its own values, not CaramOS's.

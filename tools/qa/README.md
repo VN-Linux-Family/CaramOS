@@ -6,7 +6,7 @@ built from packages ends up like today's (docs/caramos-1.7-packages/qa.md, secti
 only, never on users' machines.
 
 Python 3.12, standard library only. Comparing screenshots needs PIL (`python3-pil`); without it, two different
-screenshots are reported as different bytes with no pixel ratio.
+screenshots are reported as different bytes with no pixel ratio. Reading xfconf needs `busctl` (systemd).
 
 ## Tests
 
@@ -43,6 +43,9 @@ account's commands run as that account in a private D-Bus session (`runuser -u <
 so the account does not need to be logged in. `--root` only changes where files are read from; the commands
 (`dpkg-query`, `systemctl`, ...) always describe the running system, so it is meant for tests.
 
+`DIR/NAME/` appears only when the capture is whole. Until then its files are in `DIR/.NAME.partial/`: a capture that
+fails removes that folder, and one that was killed leaves it for the next capture of the same name to remove.
+
 Commands in a VM always go through a script file, never through the ssh command line (see
 `packages/caramos-ota/VM_DEV_WORKFLOW.md`). Keep a small script outside the repository, for example
 `capture.sh`:
@@ -71,30 +74,50 @@ What `captures/NAME/` holds:
 | `packages.txt` | `dpkg-query -W -f '${Package} ${Version} ${Status}\n'` |
 | `manual.txt`, `hold.txt` | `apt-mark showmanual`, `apt-mark showhold` |
 | `diversions.txt` | `dpkg-divert --list` |
-| `files.tsv` | `path<TAB>sha256<TAB>mode<TAB>owner:group` (`-> target` instead of the hash for a symlink) for every file in `/etc`, `/usr/share/caramos*`, `/usr/share/glib-2.0/schemas/*.override`, `/usr/share/cinnamon`, `/usr/share/linuxmint/adjustments`, `/usr/share/applications`, `/usr/local/share/applications`, and the greeter account's `/var/lib/lightdm/.config/gtk-3.0` (its login-screen CSS; not the rest of `/var/lib/lightdm`, which holds an X cookie) |
+| `files.tsv` | one line per file, link and folder of the trees below: `path<TAB>content<TAB>mode<TAB>owner:group`. The content is a file's sha256, `-> target` for a symlink, `dir` for a folder, another word for the other types (`fifo`, `socket`) |
 | `identity/<path>` | `/etc/os-release`, `/usr/lib/os-release`, `/etc/lsb-release`, `/etc/linuxmint/info`, `/etc/caramos-release`, `/etc/issue`, `/etc/issue.net`, `/etc/default/grub`, `/etc/default/grub.d/*` |
 | `services.txt`, `user-units.txt` | `systemctl list-unit-files --state=enabled`, the same with `--global` |
 | `boot.txt` | `efibootmgr -v`, `os-prober`, the `menuentry`/`submenu` lines of `/boot/grub/grub.cfg` |
 | `users/<name>/dconf.ini` | `dconf dump /`, sections and keys sorted |
-| `users/<name>/xfconf/<channel>.txt` | `xfconf-query -c <channel> -lv` for every channel, one `property<TAB>value` line each; an array (which `-lv` shows as `<<UNSUPPORTED>>`) is read with `xfconf-query -c <channel> -p <property>` and recorded as a JSON list (ASCII, `\uXXXX` escapes) of its items in order, e.g. `["1", "100", "3"]`, or `!error ...` when that read fails; nothing when `/usr/bin/xfconf-query` is absent (Cinnamon); `!channels.txt` with the error when `xfconf-query -l` fails |
+| `users/<name>/xfconf/<channel>.txt` | every property of every channel that `xfconf-query -l` names, one `property<TAB>value` line each. A value is its type and the value in JSON (ASCII, `\uXXXX` escapes): `int 32`, `bool true`, `string "Default"`; an array is its items in order, `[int 1, int 100, string "3"]`. The types come from xfconfd's own D-Bus answer (`busctl --user --json=short call org.xfce.Xfconf ... GetAllProperties`), because `xfconf-query` prints none. One `!error ...` line when that call fails; nothing when `/usr/bin/xfconf-query` is absent (Cinnamon); `!channels.txt` with the error when `xfconf-query -l` fails |
 | `users/<name>/files.tsv` | `~/.config/mimeapps.list`, `~/.config/autostart/`, `~/.config/fcitx5/profile`, `~/.config/cinnamon/spices/`, `~/.config/xfce4/panel/` |
 | `users/<name>/stamp.txt` | `~/.local/state/caramos/user-steps`, or `absent` |
-| `meta.json` | name, time, root, accounts; never compared |
+| `meta.json` | name, format, time, root, accounts; `diff` reads only the format |
 | `shots/*.png` | screenshots taken from the host (step 3) |
 
 Autostart files are covered by `files.tsv` (`/etc/xdg/autostart`) and each account's `files.tsv`.
 
 Secrets are never read: `/etc/shadow`, `/etc/gshadow` (and their `-` backups), `/etc/machine-id`,
-`/etc/ssh/ssh_host_*` and `/etc/NetworkManager/system-connections/` are skipped. A command that fails leaves one
-`!error ...` line in its file, so a missing tool (`efibootmgr` on a BIOS VM) shows up instead of stopping the
-capture. The line holds the command's whole stderr, joined by ` | ` and cut at 300 characters. The command's own
-lines come first, then the lines of the private D-Bus session (`dbus-daemon: ...`, `xfconfd: ...`, without pids
-and times). The bus messages of every run that went well (service activated, xfconfd exiting) are left out, unless
-nothing else is there. Every list is sorted, so two captures of an unchanged VM are identical except `meta.json`.
+`/etc/ssh/ssh_host_*` and the files of `/etc/NetworkManager/system-connections/` are skipped. A command that fails
+leaves one `!error ...` line in its file, so a missing tool (`efibootmgr` on a BIOS VM) shows up instead of stopping
+the capture. The line holds the command's whole stderr, joined by ` | ` and cut at 300 characters. The command's own
+lines come first, then the lines of the private D-Bus session (`dbus-daemon: ...`, `xfconfd: ...`). The bus messages
+of every run that went well (service activated, xfconfd exiting) are left out, unless nothing else is there. The pid
+and the time that GLib and dbus-daemon put in front of a message are removed; the message is kept as it is. A file or
+a folder that cannot be read has `!error <reason>` as its content in `files.tsv`, under `identity/` and in `stamp.txt`.
+In `boot.txt`, the UUIDs of the GRUB menu, which are every machine's own, are `<uuid1>`, `<uuid2>` in the order of the
+menu. Every list is sorted, so two captures of an unchanged VM are identical except `meta.json`.
 
-Captures made before qa-golden read xfconf arrays hold `<<UNSUPPORTED>>` for every array and only the last
-stderr line in `!error` lines. Comparing such a capture with a newer one is not supported: capture both sides
-with the same `qa_golden.py`.
+**The trees of `files.tsv`.** They are `SYSTEM_TREES` and `DIGESTED_TREES` in `qa_golden.py`: `/etc`, `/usr/local`, and
+the folders and files under `/usr`, `/boot` and `/var/lib/lightdm` where CaramOS writes. They cover every path the 1.7
+packages take over: `tests/test_qa_golden.py` captures a root made of
+`docs/caramos-1.7-packages/research/takeover-paths.txt` and fails when a path is missing from the capture, so a path
+added to that list needs a tree here (and in qa.md 3.1).
+
+- The four icon themes that the ISO build fetches (`Tela-circle`, `-light`, `-dark`, `Cinnamon-Delight-Icons`) hold
+  about 55,000 files and links. Each of their folders has one line, `dir <sha256> of <n> entries`, with a digest of the
+  name, content, mode and owner of its entries. A change shows as a difference of the folder it is in. The names CaramOS
+  writes there (`caramos*`, `start-here*`, `linuxmint-logo-ring-symbolic*`, `fcitx-lotus*`) and `icon-theme.cache`,
+  which each machine makes, have a line of their own and are not in the digest.
+- In `/usr/share/icons/hicolor`, where every app puts its icons, only the names CaramOS writes are captured.
+- Of `/var/lib/lightdm` only the greeter's CSS folder: the rest holds an X cookie.
+
+On the 1.5.4 ISOs, `files.tsv` is about 9,500 lines, 1.1 MB (Cinnamon) and 8,300 lines, 1.0 MB (Xfce).
+
+**Format.** `meta.json` holds the format's number, `CAPTURE_FORMAT` in `qa_golden.py`, now 2 (22/12/2026). It goes up
+when the same state is written in another way. `diff` compares only captures of its own format and refuses any other,
+also when both sides have the same one: format 1, the captures without a number, hides folders, value types and
+unreadable folders on both sides. Capture both sides with the same `qa_golden.py`.
 
 ## 3. Screenshots
 
@@ -142,7 +165,8 @@ The shots land in `/home/dungleviet/caramos-dev/vm154n/` (or `vm154x/<domain>/`)
 them to `captures/NAME/shots/` as `1366x768.png` and `1920x1080.png`: `diff` pairs screenshots by file name, and
 reports a `shot-size` difference when a shot named `<width>x<height>.png` is another size, so a shot taken without
 setting the mode does not pass for the other size. A pair counts as different when more than 0.5% of the pixels
-differ; look at those pictures yourself.
+differ; look at those pictures yourself. A picture that cannot be decoded (cut short, empty) is a `shots` difference
+that says which side is broken and why.
 
 ## 4. RAM and boot time
 
@@ -161,8 +185,10 @@ Run these through a script with `vm154n.sh run` too.
 qa_golden.py diff A B [--allow FILE]
 ```
 
-Exit 0 when every difference is allowed, 1 when one is not, 2 when the allow file is bad. Each difference has a
-kind and a key:
+Exit 0 when every difference is allowed, 1 when one is not, 2 when the allow file is bad, a capture is of another
+format than the script's, or one is not a whole capture (no `meta.json`). The first two lines say how many records,
+accounts and screenshots each capture holds: a side without any account or screenshot was not compared there. Each
+difference has a kind and a key:
 
 | Kind | Key |
 | --- | --- |
@@ -174,11 +200,24 @@ kind and a key:
 | `services`, `user-units` | unit name |
 | `boot` | `efibootmgr -v`, `os-prober` or `grub.cfg menuentry` |
 | `dconf:<user>` | `/org/cinnamon/desktop/background/picture-uri` |
-| `xfconf:<user>` | `/<channel><property>`, e.g. `/xfce4-panel/panels/panel-1/size` or `/xfce4-panel/panels/panel-1/plugin-ids` (an array: a reorder, an added or a removed item is one difference); `!channels` when the listing failed |
+| `xfconf:<user>` | `/<channel><property>`, e.g. `/xfce4-panel/panels/panel-1/size` or `/xfce4-panel/panels/panel-1/plugin-ids` (an array: a reorder, an added item, a removed one or a changed type is one difference); `/<channel>` when the channel could not be read; `!channels` when the listing failed |
 | `files:<user>` | `~/.config/...` |
 | `stamp:<user>` | `~/.local/state/caramos/user-steps` |
+| `not-captured` | `<kind>:<key>` of something that one side or both could not read (`!error ...`) |
 | `shots` | file name |
 | `shot-size` | file name `<width>x<height>.png`; the values are each side's real pixel size |
+
+**`not-captured`** is a difference even when both captures failed in the same way: they are equal, but nothing was
+compared. A rule for the thing itself does not cover it, it needs a rule of its own that says why this machine cannot
+have it, such as `efibootmgr` on a BIOS VM below. On the first capture of a VM, expect no `not-captured` in
+`xfconf:<user>`.
+
+**A folder digest that differs** (`dir <sha256> of <n> entries`) does not say which file changed, and a rule for the
+folder allows every change in it. Before writing one, run `diff -r` on that folder from both ISOs, and put the names of
+the files that differ into the rule's reason.
+
+**`boot:efibootmgr -v`** always differs between two UEFI machines, because it prints each disk's partition GUID. It is
+one record, so the rule that allows it also covers an entry that was renamed, added or lost: read both outputs by eye.
 
 ### Allow file
 
@@ -191,6 +230,7 @@ skipped.
 dconf:*:/org/cinnamon/desktop/background/*  # the test picked another wallpaper
 files:/etc/hostname  # each VM has its own name
 packages:caramos-*  # new package versions
+not-captured:boot:efibootmgr -v  # BIOS VMs: no EFI variables to read
 ```
 
 The allow file is committed with the PR. A difference people can see on screen also needs the owner's OK.
@@ -274,13 +314,15 @@ python3 -I tools/qa/file_owners.py CaramOS-1.5.4-cinnamon-amd64.iso \
     docs/caramos-1.7-packages/research/takeover-paths.txt [--work DIR] > cinnamon.tsv
 ```
 
-The paths file holds one absolute path per line; `#` starts a comment. The output is a TSV:
+The paths file holds one absolute path per line; `#` at the start of a line or after a blank starts a comment. The
+output is a TSV:
 `path kind owners conffile diverted_by`, where kind is `f`, `d`, `l` or `-` (absent), owners are comma-separated
 (`-` for none) and `diverted_by` is the diverting package, `local` for `dpkg-divert --local`, or `-`. A path below a
 symlinked directory is looked up where the link leads. The image (about 2.5 GB) goes to a temporary directory
 that is removed at the end. With `--work DIR` it stays in DIR, with `source.json` naming the ISO (path, size,
 time) once both extraction steps have finished; the next run reuses the copy only for that same ISO, and extracts
-again for another ISO or after a run that was cut short. Delete DIR when done.
+again for another ISO or after a run that was cut short. Delete DIR when done. When `osirrox` or `unsquashfs` fails,
+the error shows the end of its own stderr.
 
 The list of paths the 1.7 packages take over and the results for the 1.5.4 ISOs are in
 `docs/caramos-1.7-packages/research/takeover-paths.txt` and `file-owners.md`.

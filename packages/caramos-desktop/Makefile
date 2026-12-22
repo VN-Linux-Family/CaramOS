@@ -22,7 +22,8 @@ help:
 	  '  make test      Build the .deb files into dist/, then run tests/ (fake-root install, DPKG_ROOT lint)' \
 	  '  make source    Build the source package for the PPA (../*.dsc, ../*_source.changes)' \
 	  '  make upload-test N=<n>  Sign HEAD as <v>~test<n>-0caramos1 and upload it to the main PPA (caramos-desktop' \
-	  '                         only, while no released caramos-desktop is there: until 1.7.0)' \
+	  '                         only, while no released caramos-desktop is there: until 1.7.0). It builds the' \
+	  '                         last commit: uncommitted changes are left out' \
 	  '  make clean     Remove dist/ and the build output'
 
 # The source package of HEAD, as `git archive` gives it, built the way Launchpad's builder does.
@@ -76,7 +77,11 @@ source:
 # has a caramos-desktop package, so apt never pulls a test build onto one. So the recipe uploads no source but
 # caramos-desktop (written out, not $(PACKAGE), which the command line can change), and before signing
 # tools/released-on-ppa.py refuses once any caramos-desktop without ~test is on the main PPA, or when Launchpad does
-# not answer: from then on test builds need the test PPA. The PPA is written out here, not taken from a variable.
+# not answer: from then on test builds need the test PPA. The PPA is written out here, not taken from a variable, and
+# dput reads only the system's /etc/dput.cf: a [ppa] stanza in the person's own ~/.dput.cf would decide where "ppa:"
+# uploads go. The .changes must be of exactly this N. GPG_TTY lets gpg ask for the passphrase in this terminal when
+# `make -C packages/caramos-ota gpg-unlock` did not run first.
+upload-test: export GPG_TTY ?= $(shell tty -s && tty)
 upload-test:
 	$(if $(TEST_N_VALID),,$(error Usage: make upload-test N=<n> with <n> a positive integer: version <v>~test<n>-0caramos1))
 	tree=$$(mktemp -d) && trap 'rm -rf "$$tree"' EXIT && \
@@ -86,7 +91,8 @@ upload-test:
 	  dpkg-buildpackage -S -us -uc -d && \
 	  changes=$$(printf '%s\n' ../$(PACKAGE)_*_source.changes) && \
 	  version=$$(sed -n 's/^Version: //p' "$$changes") && \
-	  if [[ "$$version" != *~test* ]]; then echo "Error: $$changes is version $$version, without ~test" >&2; exit 1; fi && \
+	  if [[ "$$version" != *'~test$(TEST_N)-0caramos1' ]]; then \
+	    echo "Error: $$changes is version $$version, not ~test$(TEST_N)-0caramos1" >&2; exit 1; fi && \
 	  source=$$(sed -n 's/^Source: //p' "$$changes") && \
 	  if [[ "$$source" != caramos-desktop ]]; then \
 	    echo "Error: $$changes is the source $$source: only caramos-desktop tests go to the main PPA" >&2; exit 1; fi && \
@@ -94,7 +100,7 @@ upload-test:
 	    echo "Error: released caramos-desktop on the main PPA, or no answer: test builds need the test PPA now" >&2; \
 	    exit 1; fi && \
 	  debsign -k'$(GPG_KEY)' "$$changes" && \
-	  dput ppa:vietnamlinuxfamily/caram-os "$$changes"
+	  dput -c /etc/dput.cf ppa:vietnamlinuxfamily/caram-os "$$changes"
 
 clean:
 	rm -rf dist

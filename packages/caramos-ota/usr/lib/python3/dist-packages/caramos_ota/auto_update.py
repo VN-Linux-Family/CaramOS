@@ -27,6 +27,12 @@ When it waits (skip_reason)
     that pass by themselves the login says nothing, and a notification after three days (caramos_ota_notifier,
     since 1.5.2.8). On the live USB and a frozen drive nothing opens by itself.
 
+    A step of the update can wait too, for a reason only it knows (caramos_ota_update.pending: its turn in the rollout
+    has not come, its packages are not published yet). The other steps install, the update ends with EXIT_PENDING, and
+    the try is recorded as skipped with that step's reason (pending_reason): no failure, no result for the users, and
+    the next daily check tries again (when APT is busy, 15 minutes later). At a start BOOT_FLAG is removed: it counts
+    starts, so each would show the update screen, and three that only waited would give the update up.
+
 Open desktops
     A migration that would change what someone sees on an open desktop (the panel rebuilt, the wallpaper, Fcitx
     restarted, `dconf update`, which Cinnamon 6.6 does not survive) has "unattended": "nobody-logged-in" in its
@@ -78,8 +84,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from .constants import (EXIT_APT, EXIT_APT_BUSY, EXIT_ERROR, EXIT_LATER, EXIT_LOCK, EXIT_OK, EXIT_REPO, LOCK_FILE,
-                        STATE_DIR)
+from .constants import (EXIT_APT, EXIT_APT_BUSY, EXIT_ERROR, EXIT_LATER, EXIT_LOCK, EXIT_OK, EXIT_PENDING, EXIT_REPO,
+                        LOCK_FILE, STATE_DIR)
 from .diskspace import MIB, Needs, Shortage, shortages
 from .logging_utils import log_error, log_info, log_warn, now_iso
 
@@ -149,8 +155,17 @@ IN_USE = "in-use"
 NO_NETWORK = "no-network"
 TIME_LIMIT = "time-limit"
 GAVE_UP = "gave-up"
+# A step of the update waits (exit code 11): its turn in the rollout has not come, the server could not be asked, the
+# packages are not all published or not all downloaded yet. The next check tries again by itself.
+ROLLOUT = "rollout"
+ROLLOUT_UNREACHABLE = "rollout-unreachable"
+NOT_PUBLISHED = "not-published"
+NOT_DOWNLOADED = "not-downloaded"
+# These two need the person: the CaramOS software source is turned off, or a package is held at its old version.
+PPA_DISABLED = "ppa-disabled"
+HELD = "held"
 REASONS = (LIVE, OVERLAY, METERED, BATTERY, DISK, APT_BUSY, OTA_BUSY, FAILED_BEFORE, IN_USE, NO_NETWORK, TIME_LIMIT,
-           GAVE_UP)
+           GAVE_UP, ROLLOUT, ROLLOUT_UNREACHABLE, NOT_PUBLISHED, NOT_DOWNLOADED, PPA_DISABLED, HELD)
 RETRY = frozenset({APT_BUSY, OTA_BUSY})
 
 # How a try ended (state.json and RESULT_FILE).
@@ -537,6 +552,20 @@ def record(outcome: str, update: dict[str, Any], reason: str = "") -> None:
     save_state(state)
 
 
+def pending_reason() -> str:
+    """Why the update that ended with EXIT_PENDING waits: the reason of the first waiting step of the newest
+    transaction (caramos_ota_update.state.mark_transaction_pending); "" without one, or for a code not in REASONS."""
+
+    from .state import load_state
+
+    transactions = load_state().get("transactions") or [None]
+    newest = transactions[-1]
+    waiting = newest.get("pending") if isinstance(newest, dict) else None
+    first = waiting[0] if isinstance(waiting, list) and waiting else None
+    reason = first.get("reason") if isinstance(first, dict) else None
+    return reason if reason in REASONS else ""
+
+
 def system_language(path: Path | None = None) -> str:
     """"vi" or "en": the language of LANG in /etc/default/locale (the system's, as the service has no session)."""
 
@@ -824,6 +853,15 @@ def install(update: dict[str, Any], plan, release_info, *, at_start: bool = Fals
             return EXIT_OK
         log_info("Automatic update waits: another program is installing software; trying again in 15 minutes")
         return EXIT_RETRY
+    if code == EXIT_PENDING:
+        # The other steps ran and one waits: neither a failure nor a finished update, so nothing for the users.
+        reason = pending_reason()
+        record(SKIPPED, update, reason)
+        clear_boot_flag()
+        retry = reason in RETRY and not at_start
+        log_info(f"{who} to {update.get('release')}: part of it waits ({reason or 'no reason known'}); "
+                 + ("trying again in 15 minutes" if retry else "the next daily check tries again"))
+        return EXIT_RETRY if retry else EXIT_OK
     if at_start and code == EXIT_LATER:
         record(SKIPPED, update, TIME_LIMIT)
         log_info(f"{who}: the time limit came first ({BOOT_MINUTES} minutes); the rest runs at the next start")

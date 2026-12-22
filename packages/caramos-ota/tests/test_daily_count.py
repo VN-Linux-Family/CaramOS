@@ -1,11 +1,14 @@
 """The daily count of CaramOS computers in use (caramos_ota.stats): once a day the daily check sends an id that changes
-every day, the version, the edition and where the computer is used (home, a Computer Lab or CaramOS Business, with a
-group id that changes every day), nothing else; off with /etc/caramos-ota/stats.conf STATS=no or
-`caramos-ota --stats off`. Never the real address in these tests: a fake sender, or a server on 127.0.0.1."""
+every day, the version, the edition, where the computer is used (home, a Computer Lab or CaramOS Business, with a
+group id that changes every day) and why a newer version waits, nothing else; off with /etc/caramos-ota/stats.conf
+STATS=no or `caramos-ota --stats off`. Never the real address in these tests: a fake sender, or a server on 127.0.0.1;
+and never this computer's network cards: a made-up address."""
 
 from __future__ import annotations
 
+import ast
 import hashlib
+import inspect
 import json
 import os
 import tempfile
@@ -17,9 +20,10 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from caramos_ota import cli, stats
+from caramos_ota import auto_update, cli, machine, stats
 
 MACHINE = "0123456789abcdef0123456789abcdef"
+MAC = "52:54:00:00:00:01"
 ICT = timezone(timedelta(hours=7))
 
 
@@ -52,11 +56,12 @@ class Folder(unittest.TestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
 
-    def daily(self, sender: Sender, now: datetime, edition: str = "cinnamon", live: bool = False) -> str:
-        with mock.patch.object(stats, "log_info"):
+    def daily(self, sender: Sender, now: datetime, edition: str = "cinnamon", live: bool = False,
+              mac=lambda: MAC) -> str:
+        with mock.patch.object(stats, "log_info") as self.log:
             return stats.daily("1.5.2", edition, now=now, sender=sender, settings=self.settings, last=self.last,
                                machine=self.machine, live=lambda: live, root=self.root,
-                               update_state=self.root / "var/lib/caramos-ota/state.json")
+                               update_state=self.root / "var/lib/caramos-ota/state.json", mac=mac)
 
     def last_try(self, **entry) -> None:
         """state.json with the last automatic try, as auto_update.record writes it."""
@@ -75,10 +80,52 @@ class CountTests(Folder):
         self.assertEqual(stats.SENT, self.daily(sender, self.NOW))
         address, data, timeout = sender.calls[0]
         self.assertEqual("https://caramos.vietnamlinuxfamily.net/api/active", address)
-        expected = hashlib.sha256(f"{MACHINE}:2026-11-25:caramos-active".encode()).hexdigest()
+        expected = hashlib.sha256(f"{MACHINE}:{MAC}:2026-11-25:caramos-active".encode()).hexdigest()
         self.assertEqual({"id": expected, "version": "1.5.2", "edition": "cinnamon", "setting": "home"}, data)
         self.assertLessEqual(timeout, 10)
         self.assertEqual({"last_sent": "2026-11-25"}, json.loads(self.last.read_text(encoding="utf-8")))
+
+    def test_two_clones_send_two_ids(self) -> None:
+        """A lab installed from one disk image has one machine-id: the network card tells its computers apart, on every
+        day, and each keeps its id through that day."""
+
+        ids = []
+        for mac in ("52:54:00:00:00:01", "52:54:00:00:00:02", "52:54:00:00:00:01"):
+            self.last.unlink(missing_ok=True)
+            sender = Sender()
+            with mock.patch.object(machine, "permanent_mac", return_value=mac):    # where the address comes from
+                self.assertEqual(stats.SENT, self.daily(sender, self.NOW, mac=None))
+            ids.append(sender.calls[0][1]["id"])
+        self.assertNotEqual(ids[0], ids[1])
+        self.assertEqual(ids[0], ids[2])
+
+    def test_a_card_that_cannot_be_read_still_counts(self) -> None:
+        """No card, or an error while reading it: the machine-id alone, as a computer without a card has it."""
+
+        expected = hashlib.sha256(f"{MACHINE}::2026-11-25:caramos-active".encode()).hexdigest()
+        for mac in (mock.Mock(return_value=""), mock.Mock(side_effect=RuntimeError("bug"))):
+            with self.subTest(mac=mac):
+                self.last.unlink(missing_ok=True)
+                sender = Sender()
+                self.assertEqual(stats.SENT, self.daily(sender, self.NOW, mac=mac))
+                self.assertEqual(expected, sender.calls[0][1]["id"])
+
+    def test_no_address_and_no_machine_id_in_the_report(self) -> None:
+        """Nor in the log, which help requests attach, nor in the file that keeps the day."""
+
+        broken = mock.Mock(side_effect=OSError(f"{MAC} {MACHINE}"))
+        for sender, mac in ((Sender(), lambda: MAC), (Sender(status=500), lambda: MAC),
+                            (Sender(error=OSError(f"{MAC} {MACHINE}")), lambda: MAC), (Sender(), broken)):
+            with self.subTest(status=sender.status, error=sender.error, mac=mac):
+                self.last.unlink(missing_ok=True)
+                self.last_try(outcome="skipped", reason="disk", release="1.5.4.1")
+                self.daily(sender, self.NOW, mac=mac)
+                self.assertTrue(self.log.called)
+                left = json.dumps(sender.calls[0][:2]) + repr(self.log.call_args_list)
+                left += self.last.read_text(encoding="utf-8") if self.last.exists() else ""
+                for text in (MACHINE, MAC, MAC.replace(":", ""), MAC.replace(":", "-")):
+                    self.assertNotIn(text, left.lower())
+                self.assertEqual({"id", "version", "edition", "setting", "wait"}, set(sender.calls[0][1]))
 
     def test_a_waiting_update_says_why(self) -> None:
         """1.0.16 computers reported their old version every day (2026-12-04): the reason of the last automatic try
@@ -174,6 +221,110 @@ class CountTests(Folder):
         with mock.patch.dict(os.environ, {"CARAMOS_OTA_STATS_URL": "http://192.168.122.1:8765/api/active"}):
             self.assertEqual("http://192.168.122.1:8765/api/active", stats.url())
         self.assertEqual(stats.URL, stats.url())
+
+
+class SettingsFileTests(Folder):
+    """/etc/caramos-ota/stats.conf says in words what is sent: they are the ones of this version, also in a file that an
+    earlier version wrote."""
+
+    # SHA-256 of the file as 1.5.2 (407f2c74), 1.5.4.1 (bb6c2801) and 1.5.4.2 (8969bc09) wrote it, with yes and with no.
+    WRITTEN_BEFORE = (
+        ("cea45ddf7b079005191d2822a04e27fe8985b8ca5ea0c755d72bc45d2ee5ce7a",
+         "6a58dc33a42613fa92ca4a7803620d56a4a56abb8be54f46bcc8c8e7cea398dc"),
+        ("24c1e8171e3bfb5ae0fdc6dbffe0370249ec508587c46d99719474aba4726f80",
+         "9898ce5fd818a2923feb2b327b86289454613f6619ecc4857c1daf3662bed436"),
+        ("27ca869e07e3884a9e93f5d5ac67723784fe769b7c44e135f9d9a50398dee23c",
+         "b48667dcf84113c95815571c504c3fc12be9fc59eac06e70d59d95b048b36ceb"))
+
+    def old_file(self, text: str, value: str) -> str:
+        written = text.format(key="STATS", value=value)
+        self.settings.parent.mkdir(parents=True, exist_ok=True)
+        self.settings.write_text(written, encoding="utf-8")
+        return written
+
+    # Every field of the report and the words that name it: a field without words makes "Nothing else" untrue.
+    FIELD_WORDS = {
+        "id": "a number that changes every day",
+        "version": "the CaramOS version",
+        "edition": "the edition",
+        "setting": "whether the computer is in a Computer Lab or in CaramOS Business",
+        "role": "its role there",
+        "org": "a group number that also changes every day",
+        "wait": "why a newer version is not installed yet"}
+
+    def test_the_settings_text_names_every_field(self) -> None:
+        """The fields are read from the code of stats.body, so that one sent only at times counts too, and from the
+        fullest report there is, in case body fills one in another way."""
+
+        in_code = set()
+        for node in ast.walk(ast.parse(inspect.getsource(stats.body))):
+            keys = node.keys if isinstance(node, ast.Dict) else [node.slice] if isinstance(node, ast.Subscript) and \
+                isinstance(node.ctx, ast.Store) else []
+            in_code.update(ast.literal_eval(key) for key in keys)
+        report = json.loads(stats.body(MACHINE, "2026-12-22", "1.7.0", "cinnamon", ("school", "student", "123456"),
+                                       "rollout"))
+        words = " ".join(line.removeprefix("# ") for line in stats.SETTINGS_TEXT.splitlines())
+        self.assertIn(" Nothing else.", words)
+        self.assertIn("the address of a network card; neither can be read back from the number alone", words)
+        for fields in (in_code, set(report)):
+            self.assertEqual(set(self.FIELD_WORDS), fields,
+                             "name a new field in stats.SETTINGS_TEXT (the text it replaces joins OLD_SETTINGS_TEXTS), "
+                             "in the docstring of stats.py and in `caramos-ota --help`, then add it here")
+        for field, name in self.FIELD_WORDS.items():
+            with self.subTest(field=field):
+                self.assertIn(name, words)
+
+    def test_the_settings_text_names_every_new_code(self) -> None:
+        listed = stats.SETTINGS_TEXT.replace("\n#", "").split("not installed yet: ")[1].split(" and the like")[0]
+        codes = listed.split(", ")
+        new = {"rollout", "rollout-unreachable", "not-published", "not-downloaded", "ppa-disabled", "held"}
+        self.assertLessEqual(new, set(codes))
+        self.assertLessEqual(set(codes) - new, {*auto_update.REASONS, auto_update.FAILED}, "words the count can send")
+
+    def test_off_still_turns_it_off(self) -> None:
+        for enabled in (False, True):
+            stats.set_enabled(enabled, self.settings)
+            self.assertIs(enabled, stats.read_setting(self.settings))
+
+    def test_an_untouched_settings_file_gets_the_new_words(self) -> None:
+        self.assertEqual(3, len(stats.OLD_SETTINGS_TEXTS))
+        for text, hashes in zip(stats.OLD_SETTINGS_TEXTS, self.WRITTEN_BEFORE):
+            for value, expected in zip(("yes", "no"), hashes):
+                with self.subTest(sha256=expected):
+                    written = self.old_file(text, value)
+                    self.assertEqual(expected, hashlib.sha256(written.encode()).hexdigest())
+                    self.assertTrue(stats.refresh_settings_text(self.settings))
+                    self.assertEqual(stats.SETTINGS_TEXT.format(key="STATS", value=value),
+                                     self.settings.read_text(encoding="utf-8"))
+                    self.assertIs(value == "yes", stats.read_setting(self.settings))
+                    self.assertFalse(stats.refresh_settings_text(self.settings), "once")
+
+    def test_an_edited_settings_file_stays(self) -> None:
+        self.assertFalse(stats.refresh_settings_text(self.settings))
+        self.assertFalse(self.settings.exists(), "no file, none made")
+        last = stats.OLD_SETTINGS_TEXTS[-1]
+        for text in ("STATS=no\n", last.format(key="STATS", value="off"), last.format(key="STATS", value="no") + "\n",
+                     last.format(key="STATS", value="no").replace("\n", "\r\n"), "# mine\n" + last, ""):
+            with self.subTest(text=text):
+                self.settings.parent.mkdir(parents=True, exist_ok=True)
+                self.settings.write_bytes(text.encode())
+                self.assertFalse(stats.refresh_settings_text(self.settings))
+                self.assertEqual(text.encode(), self.settings.read_bytes())
+
+    def test_the_check_renews_the_words_also_when_the_count_is_off(self) -> None:
+        self.old_file(stats.OLD_SETTINGS_TEXTS[0], "no")
+        with mock.patch.object(stats, "SETTINGS_FILE", self.settings), mock.patch.object(stats, "post") as post:
+            stats.run_from_check("1.5.2")
+        post.assert_not_called()
+        self.assertEqual(stats.SETTINGS_TEXT.format(key="STATS", value="no"),
+                         self.settings.read_text(encoding="utf-8"))
+
+    def test_words_that_cannot_be_renewed_stop_neither_the_check_nor_the_count(self) -> None:
+        with mock.patch.object(stats, "refresh_settings_text", side_effect=PermissionError("read-only")), \
+                mock.patch.object(stats, "daily") as daily, mock.patch.object(stats, "log_info") as log:
+            stats.run_from_check("1.5.2")
+        daily.assert_called_once()
+        self.assertIn("PermissionError", log.call_args.args[0])
 
 
 class Server:
@@ -332,6 +483,7 @@ class CliTests(unittest.TestCase):
 
     def test_counting_never_stops_the_check(self) -> None:
         with mock.patch.object(stats, "daily", side_effect=RuntimeError("bug")), \
+                mock.patch.object(stats, "refresh_settings_text", return_value=False), \
                 mock.patch.object(stats, "log_info") as log:
             stats.run_from_check("1.5.2")
         self.assertIn("skipped", log.call_args.args[0])

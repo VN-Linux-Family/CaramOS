@@ -42,10 +42,12 @@ RUN export DEBIAN_FRONTEND=noninteractive \
 EOF
 fi
 
-# The source package and the .deb files come out here, owned by the caller and readable by lintian's user.
+# The source package and the .deb files come out here, owned by the caller and readable by lintian's user. The caller
+# makes both folders: root's files in them can then be removed even when the build is cut short before the chown.
 work=$(mktemp -d)
 trap 'rm -rf "${work}"' EXIT
 chmod 0755 "${work}"
+mkdir -m 0755 "${work}/source" "${work}/debs"
 
 docker run --rm --network none -v "${src}:/src:ro" -v "${work}:/work" \
   -e PKG="${pkg}" -e WORK_OWNER="$(id -u):$(id -g)" \
@@ -73,7 +75,6 @@ docker run --rm --network none -v "${src}:/src:ro" -v "${work}:/work" \
     "
   ls -l "/build/${PKG}-Q2xk7a/"*.deb
 
-  mkdir /work/source /work/debs
   cp /pkg/"${PKG}_${version}".* /work/source/
   cp "/build/${PKG}-Q2xk7a/"*.deb /work/debs/
   chown -R "${WORK_OWNER}" /work/source /work/debs

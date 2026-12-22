@@ -197,8 +197,8 @@ Ba điều cần biết trước:
 
    Kiểm mọi bản vá Cinnamon với Cinnamon mới nhất của Mint (CIN-01) không còn chạy trên PR (anh quyết 21/12). Nó chạy mỗi ngày vào khoảng 08:23 (GitHub có thể chạy lịch trễ) bằng `cinnamon-patches.yml` trên `main`. Trước mỗi lần tải lên (bước 5 và bước 9):
    - xem lần chạy mới nhất: `gh run list -R VN-Linux-Family/CaramOS --workflow cinnamon-patches.yml -L 1 --json createdAt,conclusion`;
-   - lần chạy đó phải là `success` và của hôm nay. Nếu không, bấm Run workflow (`gh workflow run cinnamon-patches.yml -R VN-Linux-Family/CaramOS`) rồi đợi kết quả;
-   - còn issue "Bản vá Cinnamon không còn áp được lên Cinnamon mới của Mint" đang mở thì sửa bản vá trước, chưa tải lên.
+   - lần chạy đó phải là `success`, của hôm nay, và bắt đầu sau khi commit sắp tải lên được merge (`createdAt` là giờ UTC): lần chạy sớm hơn chưa kiểm commit đó. Nếu không, bấm Run workflow (`gh workflow run cinnamon-patches.yml -R VN-Linux-Family/CaramOS`) rồi đợi kết quả;
+   - `success` chỉ có nghĩa là đã kiểm xong, lần chạy đó vẫn có thể vừa mở issue mới. Vì vậy luôn xem thêm issue: còn issue "Bản vá Cinnamon không còn áp được lên Cinnamon mới của Mint" đang mở thì sửa bản vá trước, chưa tải lên.
 
 ### Thử trên PPA thử
 

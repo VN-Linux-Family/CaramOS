@@ -330,3 +330,7 @@ run it there unless the runner of caramos-ota 1.7.0 already honours the marking.
 the runner skips a migration marked "superseded by package" on a seeded system, from 1.7.0). Until then, seeded test
 systems of phase 2 run migrations merged from `main` after their seed; 2e's OTA-05 run reads its diff with that in
 mind.
+The runner is not the only reader of the seeded records (final review of 2a, I1): caramos-ota's Cinnamon trigger,
+`cinnamon_patches.restore`, counts every `superseded-by-package` record as applied and re-applies the seven Cinnamon
+changes. That is right until 2d; once `caramos-settings-cinnamon` ships them as patch files, the trigger must skip
+those records (requirement in the 2d outline of `plan-phase-2.md`), and the 4a plan settles both readers together.

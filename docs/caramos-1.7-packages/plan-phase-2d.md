@@ -150,7 +150,7 @@ There is **no `tray-hover` patch**: on Mint's file caramos-ota's hover change is
 
 A fifth changed file is no patch target: the window list's `settings-schema.json`, `2c0ca9ce7556…`, a whole-file copy from the overlay (Task 3 puts Mint's back).
 
-The first two and the last are read from the 1.5.4 Cinnamon ISO; the third is `run()` of 20261220120000 on the second. 2b's Task 8 writes every form that its replay finds into `tools/build/adoption/forms/`. Task 3 copies in the ones that are missing here, and its test `test_every_known_form_has_a_diff` turns red whenever a later run finds a new one (2b's Task 9 reads 30 older ISOs, after 2d is done).
+The first two and the last are read from the 1.5.4 Cinnamon ISO; the third is `run()` of 20261220120000 on the second. 2b's Task 8 writes every form that its replay finds into `tools/build/adoption/forms/`. Task 3 copies in the ones that are missing here, and its test `test_every_known_form_has_a_diff` turns red whenever a later run finds a new one: 2b's Task 9 reads the 30 older ISOs after Task 12, before or after Task 3. A form found there goes into the same PR as the table that names it.
 
 **Interfaces:**
 - `tests/realfiles.py`: `PRISTINE: list[MintFile(path, package, version, md5, patch, patched_sha256, file: Path)]`, `FORMS: list[Form(path, sha256, where, diff: Path)]`, `form_bytes(form) -> bytes` (applies the diff to Mint's file and checks the sha256), `apply_patch(patch: Path, content: bytes, *, reverse=False) -> bytes | None` (B-PATCHCMD in a temp folder).

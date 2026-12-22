@@ -1,11 +1,14 @@
 """How many CaramOS computers are in use each day, and where: once a day, the daily check tells the CaramOS site that
-this computer is on. The id it sends changes every day, so the days of one computer cannot be linked, and no computer
-can be told apart from another.
+this computer is on. The id it sends changes every day, so the days of one computer cannot be linked, and no id says
+which computer sent it.
 
 What is sent
     POST URL with the JSON {"id": ..., "version": "1.5.4.1", "edition": "cinnamon" | "xfce", "setting": ...,
     "role": ..., "org": ...}:
-    - id is the hex SHA-256 of /etc/machine-id + ":" + the day (YYYY-MM-DD, UTC) + ":caramos-active";
+    - id is the hex SHA-256 of /etc/machine-id + ":" + the permanent address of a network card (machine.py; empty
+      without one) + ":" + the day (YYYY-MM-DD, UTC) + ":caramos-active". The address is in it from 1.7.0: the computers
+      of a lab installed from one disk image have one machine-id, and counted as one until then. Neither the
+      machine-id nor the address can be read back from the id, and neither is sent, logged or saved;
     - version is the CaramOS version, edition the desktop;
     - setting (from 1.5.4.1) says where the computer is used: "school" in a Computer Lab (caramos-lab's state, role
       "teacher" or "student"), "business" in CaramOS Business (/etc/caramos-business/role, "admin" or "employee"),
@@ -16,8 +19,9 @@ What is sent
     - wait (from 1.5.4.2), only while a newer CaramOS version waits to install: why the last automatic try did not
       install it, one of the codes of auto_update.REASONS ("no-network": the start had no network, "in-use": someone
       was logged in, "battery", "gave-up", ...) or "failed". Computers that report an old version day after day (1.0.16
-      on 2026-12-04) can then be told apart by the reason, which the counts could not show.
-    Nothing else: no host name, user, address or hardware. The site answers 204 (or 200).
+      on 2026-12-04) can then be told apart by the reason, which the counts could not show. From 1.7.0 also "rollout",
+      "rollout-unreachable", "not-published", "not-downloaded", "ppa-disabled" and "held": a step of the update waits.
+    Nothing else: no host name, user, network address or hardware. The site answers 204 (or 200).
 
 When
     `caramos-ota --check`, which caramos-ota-check.service runs every day as root (and the Update Center when someone
@@ -28,7 +32,8 @@ When
 The setting
     SETTINGS_FILE (/etc/caramos-ota/stats.conf) with STATS=no turns it off; `sudo caramos-ota --stats on|off` writes it,
     as `--auto-update on|off` writes /etc/caramos-ota/auto-update.conf. Without the file, or with a value it cannot
-    read: on.
+    read: on. The file says in words what is sent; one that an earlier version wrote and nobody edited gets the words
+    of this version at the next check (refresh_settings_text).
 """
 
 from __future__ import annotations
@@ -51,12 +56,36 @@ URL = "https://caramos.vietnamlinuxfamily.net/api/active"
 SETTINGS_FILE = Path("/etc/caramos-ota/stats.conf")
 SETTING = "STATS"
 SETTINGS_TEXT = """\
+# CaramOS counts the computers in use each day: the daily check sends a number that changes every day (made from this
+# computer's id and the address of a network card; neither can be read back from it), the CaramOS version, the
+# edition, whether the computer is in a Computer Lab or in CaramOS Business with a group number that also changes
+# every day, and in one word why a newer version is not installed yet: rollout, rollout-unreachable, not-published,
+# not-downloaded, ppa-disabled, held, disk, battery, metered, in-use, no-network, failed and the like. Nothing else.
+# no: this count is not sent. Change it with: sudo caramos-ota --stats on|off
+{key}={value}
+"""
+# What 1.5.2, 1.5.4.1 and 1.5.4.2 wrote, byte for byte: a file with one of them gets the text above. When that text
+# changes again, the one it replaces joins them.
+OLD_SETTINGS_TEXTS = (
+    """\
+# CaramOS counts the computers in use each day: the daily check sends a number that changes every day, the CaramOS
+# version and the edition, nothing else. no: send nothing. Change it with: sudo caramos-ota --stats on|off
+{key}={value}
+""",
+    """\
+# CaramOS counts the computers in use each day: the daily check sends a number that changes every day, the CaramOS
+# version, the edition, and whether the computer is in a Computer Lab or in CaramOS Business with a group number that
+# also changes every day, nothing else. no: send nothing. Change it with: sudo caramos-ota --stats on|off
+{key}={value}
+""",
+    """\
 # CaramOS counts the computers in use each day: the daily check sends a number that changes every day, the CaramOS
 # version, the edition, whether the computer is in a Computer Lab or in CaramOS Business with a group number that
 # also changes every day, and why a waiting update did not install, nothing else. no: send nothing.
 # Change it with: sudo caramos-ota --stats on|off
 {key}={value}
-"""
+""",
+)
 LAST_FILE = STATE_DIR / "stats.json"
 UPDATE_STATE = STATE_DIR / "state.json"   # caramos_ota.state's file, only read here
 MACHINE_ID = Path("/etc/machine-id")
@@ -129,6 +158,21 @@ def set_enabled(enabled: bool, path: Path | None = None) -> None:
     except BaseException:
         Path(staging).unlink(missing_ok=True)
         raise
+
+
+def refresh_settings_text(path: Path | None = None) -> bool:
+    """Write a settings file that an earlier version wrote again with this version's words and the same value: True when
+    it was one. A file that someone edited stays, and none is made."""
+
+    try:
+        written = (path or SETTINGS_FILE).read_bytes()
+    except FileNotFoundError:
+        return False
+    for enabled, value in ((True, "yes"), (False, "no")):
+        if any(written == text.format(key=SETTING, value=value).encode("utf-8") for text in OLD_SETTINGS_TEXTS):
+            set_enabled(enabled, path)
+            return True
+    return False
 
 
 def change_setting(enabled: bool, by: str, path: Path | None = None) -> None:
@@ -295,7 +339,8 @@ def post(address: str, data: bytes, timeout: float) -> int:
 
 def daily(version: str, edition: str, *, now: datetime | None = None, sender: Post | None = None,
           settings: Path | None = None, last: Path | None = None, machine: Path | None = None,
-          live: Callable[[], bool] | None = None, root: Path | None = None, update_state: Path | None = None) -> str:
+          live: Callable[[], bool] | None = None, root: Path | None = None, update_state: Path | None = None,
+          mac: Callable[[], str] | None = None) -> str:
     """Count this computer for today, once (the daily check): how it ended (SENT, ALREADY, OFF, FAILED...)."""
 
     if not is_enabled(settings):
@@ -313,6 +358,13 @@ def daily(version: str, edition: str, *, now: datetime | None = None, sender: Po
     if not identity:
         return NO_ID
     try:
+        if mac is None:
+            from .machine import permanent_mac as mac
+        card = mac()
+    except Exception:   # noqa: BLE001 - without the card's address the computer still counts, by its machine-id
+        card = ""
+    computer = f"{identity}:{card}"
+    try:
         where = place(root)
     except Exception:   # noqa: BLE001 - a file that cannot be read never stops the count
         where = None
@@ -321,7 +373,7 @@ def daily(version: str, edition: str, *, now: datetime | None = None, sender: Po
     except Exception:   # noqa: BLE001 - the reason is a detail: the count goes without it
         wait = None
     try:
-        status = (sender or post)(url(), body(identity, day, version, edition, where, wait), TIMEOUT_SECONDS)
+        status = (sender or post)(url(), body(computer, day, version, edition, where, wait), TIMEOUT_SECONDS)
     except Exception as exc:   # noqa: BLE001 - no network, a timeout, a broken answer: the next check tries again
         log_info(f"Daily count: not sent ({exc.__class__.__name__}); the next check tries again")
         return FAILED
@@ -337,8 +389,13 @@ def daily(version: str, edition: str, *, now: datetime | None = None, sender: Po
 
 
 def run_from_check(version: str) -> None:
-    """daily() for `caramos-ota --check`: never stops the check."""
+    """daily() for `caramos-ota --check`: never stops the check. First the words of the settings file, also when the
+    count is off: they say what turning it on would send."""
 
+    try:
+        refresh_settings_text()
+    except Exception as exc:   # noqa: BLE001 - only words: neither the count nor the check waits for them
+        log_info(f"Daily count: the text of its settings file was not renewed ({exc.__class__.__name__})")
     try:
         from caramos_ota_update.desktop import current_desktop
 

@@ -1,0 +1,86 @@
+"""What tells two computers cloned from one disk apart: the permanent address of a network card.
+
+A school lab is often installed from one disk image, so all its computers have the same /etc/machine-id. The address
+the maker gave a network card differs. The daily count (stats.py) and the rollout's bucket hash both together. The
+address itself is never sent, logged or saved.
+
+Which card: one inside the computer before one in a dock or on USB, then the lowest address, so that the answer stays
+the same when a dock or an adapter comes and goes. Interface names do not decide: wlp2s0 can become wlp3s0 when a card
+is added. Nor does /sys/class/net/*/address, the address in use, which NetworkManager may have made up for a Wi-Fi
+network: the kernel is asked for the permanent one, as `ethtool -P` does.
+
+stats.py imports this module where it uses it, not at the top: caramos_ota.cli loads stats.py at start, and an error
+here must never stop the self-update that brings its fix.
+"""
+
+from __future__ import annotations
+
+import array
+import fcntl
+import os
+import re
+import socket
+import struct
+from collections.abc import Callable
+from pathlib import Path
+
+NET = Path("/sys/class/net")
+ARPHRD_ETHER = "1"           # /sys/class/net/*/type of wired and Wi-Fi cards (linux/if_arp.h)
+SIOCETHTOOL = 0x8946         # linux/sockios.h
+ETHTOOL_GPERMADDR = 0x20     # linux/ethtool.h: the one ethtool question used here, which needs no root
+MAX_ADDR_LEN = 32            # linux/netdevice.h: the longest address a card can have
+ADDRESS = re.compile(r"[0-9a-f]{2}(:[0-9a-f]{2}){5}")
+NO_ADDRESS = ("00:00:00:00:00:00", "ff:ff:ff:ff:ff:ff")   # the card has no permanent address
+
+
+def ethtool_address(name: str) -> str:
+    """The permanent address of a card, as the kernel has it ("aa:bb:cc:dd:ee:ff"; other kinds of card have shorter or
+    longer ones); "" when it cannot be asked."""
+
+    # struct ethtool_perm_addr: the command, the room for the address (the kernel answers its length), the address.
+    answer = array.array("B", struct.pack("=II", ETHTOOL_GPERMADDR, MAX_ADDR_LEN) + bytes(MAX_ADDR_LEN))
+    # struct ifreq, 40 bytes: the name and a pointer to the above.
+    request = struct.pack("16sP16x", os.fsencode(name), answer.buffer_info()[0])
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            fcntl.ioctl(sock.fileno(), SIOCETHTOOL, request)
+    except OSError:
+        return ""
+    length = struct.unpack_from("=II", answer)[1]
+    return answer[8:8 + length].tobytes().hex(":")
+
+
+def _external(device: Path) -> bool:
+    """Whether a card (its device in /sys/devices) sits on USB, or in something the kernel calls removable: the card of
+    a Thunderbolt dock is on PCI, like one inside the computer."""
+
+    if "/usb" in str(device):
+        return True
+    for folder in (device, *device.parents):
+        try:
+            if (folder / "removable").read_text(encoding="ascii").strip() == "removable":
+                return True
+        except (OSError, UnicodeDecodeError):
+            continue
+    return False
+
+
+def permanent_mac(net: Path = NET, read: Callable[[str], str] = ethtool_address) -> str:
+    """The permanent address of this computer's own network card, in lower case; "" without a card that has one."""
+
+    try:
+        entries = list(net.iterdir())
+    except OSError:
+        return ""
+    cards = []
+    for card in entries:
+        try:
+            device = (card / "device").resolve(strict=True)    # lo, docker0, veth* and tun* have none
+            if (card / "type").read_text(encoding="ascii").strip() != ARPHRD_ETHER:
+                continue
+            address = read(card.name).lower()
+        except (OSError, UnicodeDecodeError):    # unplugged meanwhile
+            continue
+        if ADDRESS.fullmatch(address) and address not in NO_ADDRESS:
+            cards.append((_external(device), address))
+    return min(cards)[1] if cards else ""

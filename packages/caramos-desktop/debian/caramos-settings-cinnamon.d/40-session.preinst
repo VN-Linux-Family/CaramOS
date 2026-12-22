@@ -10,6 +10,9 @@
 # The ledger of caramos-ota tells a deleted file from one that was never there: the migration that wrote it has a record
 # with its own manifest. A system made from packages has no such record (the seed names no manifest). After the handover
 # the ledger tells nothing any more, because the handover itself deletes these files on a computer without Cinnamon.
+# Two rare states count as "deleted" although nobody deleted anything, both only before the handover: a migration for
+# Cinnamon alone is recorded in the same way on an Xfce computer that got Cinnamon later, and so are all of them after a
+# purge of this package. The programs then start as they do on 1.x.
 #
 # After a kill the same runs once more: an old file can then be at <path>.caramos-adopt only, and is not deleted.
 case "$1" in

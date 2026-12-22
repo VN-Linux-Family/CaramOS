@@ -2,8 +2,8 @@
 # shows the clipboard history, as Win+V does on Windows. The list of the three (custom-list) and Cinnamon's own
 # screenshot keys, emptied, are defaults in zz_caramos.gschema.override. The three themselves are at relocatable paths,
 # whose defaults gschema overrides cannot set: dconf sets them here.
-# This file comes first on purpose: dconf takes the last file that has a key, so any other file of this folder wins over
-# it. To change a shortcut for every account, write a file of your own, such as 10-lab, and run `sudo dconf update` when
+# This file comes first on purpose: dconf takes the last file that has a key, so a file whose name sorts after this one
+# wins over it. To change a shortcut for every account, write a file of your own, such as 10-lab, and run `sudo dconf update` when
 # nobody is logged in to Cinnamon.
 
 [org/cinnamon/desktop/keybindings/custom-keybindings/custom0]

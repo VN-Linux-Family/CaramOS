@@ -1,3 +1,5 @@
+# migration: none
+# (Not 20260804223346: it changed only the accounts that were logged in, so this step has to run in all of them.)
 """An account whose wallpaper collection is Linux Mint's gets CaramOS's.
 
 caramos-settings-cinnamon hides Mint's list of wallpapers (20-code.hide). An account that had chosen that collection in

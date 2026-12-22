@@ -1,0 +1,5 @@
+--- a/usr/share/xfce4/panel/plugins/systray.desktop
++++ b/usr/share/xfce4/panel/plugins/systray.desktop
+@@ -85 +85 @@
+-X-XFCE-Internal=FALSE
++X-XFCE-Internal=true

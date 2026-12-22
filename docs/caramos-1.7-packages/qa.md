@@ -373,10 +373,10 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
 - **TC-MS-06** (P0 · CI · GĐ2) Hủy lúc postinst.
   - Mong đợi: gói ở trạng thái `half-configured`. `dpkg --configure -a` hoàn tất, không mất file.
 - **TC-MS-07** (P0 · CI · GĐ2) Thư mục `xdg-cinnamon` có sẵn.
-  - Điều kiện trước: thư mục gốc giả có `/etc/xdg/xdg-cinnamon/autostart/` và `/etc/xdg/xdg-cinnamon2d/autostart/` là thư mục thật, chứa các file mà migration đã ghi (checksum đã biết).
+  - Điều kiện trước: thư mục gốc giả có `/etc/xdg/xdg-cinnamon/autostart/` và `/etc/xdg/xdg-cinnamon2d/autostart/` là thư mục thật, chứa các file mà migration đã ghi (checksum đã biết). Làm với ba trạng thái (22/12/2026): ISO 1.5.4 (2 file), 1.5.4.12 (3 file), và sau migration 20261215210000 (5 file ở thư mục đầu, 2 file ở thư mục sau).
   - Bước: cài `caramos-settings-cinnamon`.
-  - Mong đợi: cài thành công; hai đường dẫn vẫn là thư mục; các file đó giờ thuộc gói (`dpkg -S`), không có `.dpkg-dist`. Gói không đặt symlink nào ở chỗ mà máy cũ có thư mục thật, và symlink nào gói đặt trong `/etc` cũng không phải conffile (`dpkg-query -W -f '${Conffiles}'`).
-- **TC-MS-08** (P0 · CI · GĐ2) Chuyển hướng file và trigger.
+  - Mong đợi: cài thành công; hai đường dẫn vẫn là thư mục; các file đó giờ thuộc gói (`dpkg -S`), không có `.dpkg-dist`, và cả hai thư mục có đủ 5 mục giống nhau. Gói không đặt symlink nào ở chỗ mà máy cũ có thư mục thật, và symlink nào gói đặt trong `/etc` cũng không phải conffile (`dpkg-query -W -f '${Conffiles}'`).
+- **TC-MS-08** (P0 · CI · GĐ2) Chuyển hướng file và trigger. Từ 22/12/2026, MS-08, MS-09 và MS-10 chạy hai lượt: với gói giả (kế hoạch 2b), và với file thật (kế hoạch 2d) ở từng trạng thái có trên máy 1.x: 8 file của `cinnamon-common` và `nemo-data` trong Mint 22.3, và 3 file plugin của panel Xfce, trong đó file của Whisker, Docklike và khay không lúc nào mất.
   - Bước: cài gói giả làm chủ một file JS, cài `caramos-settings-cinnamon`, rồi nâng gói giả lên bản mới.
   - Mong đợi: `dpkg-divert --list` có mục chuyển hướng. Sau khi nâng, trigger áp lại bản vá vào file mới.
 - **TC-MS-09** (P0 · CI · GĐ2) Bản vá không khớp.
@@ -435,18 +435,21 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
 - **TC-DEF-03** (P0 · VM · GĐ4b) Cơ sở dữ liệu dconf hệ thống.
   - Bước: bàn giao trên QA-C-154 (bàn giao tự động, nên chạy lúc khởi động).
   - Mong đợi:
-    - các file `local.d/00–03` của CaramOS không còn; có các file mới `local.d/50-caramos-*` thuộc gói;
+    - các file `local.d/00–03` của CaramOS không còn; có file mới `local.d/01-caramos-shortcuts` thuộc `caramos-settings-cinnamon` (đổi tên 22/12/2026, thiết kế 4.2);
     - phím tắt tùy chỉnh `custom0..2` vẫn có trong hệ thống: PrtSc, Super+Shift+S và phím clipboard chạy ở tài khoản mới và tài khoản cũ;
     - các khóa có schema giờ đến từ `zz_caramos.gschema.override` (`gsettings get` trả đúng giá trị ở tài khoản mới);
     - `dconf update` đã chạy trong lúc bàn giao, không có phiên nào mở (journal).
-  - Lặp lại với một keyfile `00–03` đã sửa tay: file đó giữ nguyên, có log `adopt: kept user file`.
+  - Lặp lại với một keyfile `00–03` đã sửa tay: file đó giữ nguyên, có log `adopt: kept user file`. Với `02-caramos-screenshot-keys` sửa lệnh của `custom0`: ở tài khoản mới, Super+Shift+S chạy lệnh đã sửa, hai phím kia vẫn như của CaramOS (22/12/2026).
 - **TC-DEF-04** (P0 · VM · GĐ4b) Không chạy `dconf update` trong phiên đang mở.
   - Bước: chạy bàn giao tay từ Update Center lúc đang đăng nhập Cinnamon (bàn giao tự động không bao giờ chạy trong phiên, HO-24).
   - Mong đợi: Cinnamon không crash (journal không có lỗi của cinnamon), `dconf update` chỉ chạy ở lần khởi động sau.
 - **TC-DEF-05** (P0 · VM · GĐ2) Thư mục cấu hình Cinnamon.
   - Mong đợi: trong phiên Cinnamon, `XDG_DATA_DIRS` bắt đầu bằng `/usr/share/cinnamon`, và `XDG_CONFIG_DIRS` có `/etc/xdg/xdg-cinnamon`. Trong phiên cinnamon2d (QA-2D), hai thư mục đó là `/usr/share/cinnamon2d` và `/etc/xdg/xdg-cinnamon2d`. Ở cả hai phiên, các file `.desktop` thay thế và các mục tự khởi động của CaramOS đều có hiệu lực (so danh sách app trong menu và các tiến trình tự khởi động).
 - **TC-DEF-06** (P0 · VM · GĐ2) Thư mục cấu hình Xfce.
-  - Mong đợi: trên máy cài từ ISO mới, `XDG_CONFIG_DIRS` bắt đầu bằng `/usr/share/caramos/xfce`, rồi tới `/etc/xdg/xdg-xfce`. Trên máy 1.x đã bàn giao còn sót `/etc/xdg/caramos-xfce` (file đã sửa tay), thứ tự là `/usr/share/caramos/xfce`, `/etc/xdg/caramos-xfce`, `/etc/xdg/xdg-xfce`. Tài khoản mới nhận panel, Whisker và Thunar của CaramOS.
+  - Đổi 22/12/2026 (kế hoạch 2d, thiết kế 4.1): file đã sửa tay trong `/etc/xdg/caramos-xfce` phải tiếp tục có tác dụng.
+  - Mong đợi: máy không có `/etc/xdg/caramos-xfce` thì `XDG_CONFIG_DIRS` bắt đầu bằng `/usr/share/caramos/xfce`, rồi tới `/etc/xdg/xdg-xfce`. Máy có thư mục đó (máy 1.x còn file đã sửa tay, và mọi máy từ khi caramos-ota 1.6.0 đặt `caramos-order.menu` vào đó) thì thứ tự là `/etc/xdg/caramos-xfce`, `/usr/share/caramos/xfce`, `/etc/xdg/xdg-xfce`.
+  - Mong đợi: tài khoản mới nhận panel, Whisker và Docklike của CaramOS; thư mục mở bằng Nemo; Thunar không có trong menu.
+  - Bước: đặt vào `/etc/xdg/caramos-xfce` một `xfce4-notifyd.xml` đã sửa thành góc trên bên trái, rồi đăng nhập một tài khoản mới. Mong đợi: thông báo hiện ở góc trên bên trái, mọi mặc định khác vẫn là của CaramOS. Ở GĐ4b làm lại trên máy 1.x, sửa file trước khi bàn giao.
 - **TC-DEF-07** (P1 · VM · GĐ2) File `.desktop` thay thế.
   - Mong đợi: các mục menu CaramOS ẩn hoặc đổi tên vẫn đúng, đọc từ thư mục thay thế chứ không sửa file của gói khác (kiểm bằng `debsums` của gói gốc: không có file bị đổi).
 - **TC-DEF-08** (P1 · VM · GĐ2) Logo theo cơ chế adjustments của Mint.
@@ -492,11 +495,12 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
 - **TC-CIN-01** (P0 · CI hằng ngày · GĐ1) Áp thử mọi bản vá.
   - Bước: tải gói `cinnamon` mới nhất từ kho Mint (zena), áp mọi bản vá. Chạy mỗi ngày bằng `cinnamon-patches.yml` trên `main`, không chạy trên PR (anh quyết 21/12).
   - Mong đợi: mọi bản vá khớp. Bản nào không khớp thì lần chạy hằng ngày mở issue (hoặc thêm bình luận vào issue đang mở), kèm tên bản vá. Không tải được gói từ kho Mint thì lần chạy đỏ, không mở issue.
+  - Từ kế hoạch 2d (22/12/2026): bước kiểm áp chính các file vá trong gói, bằng đúng lệnh `patch` mà gói dùng, vào `cinnamon-common`, `nemo-data` và `mintreport` mới nhất. Chừng nào máy 1.x còn dùng các hàm vá của caramos-ota, nó so thêm: file vá và hàm phải cho ra cùng một nội dung; khác nhau, hoặc chỉ một bên áp được, thì cũng mở issue.
   - Từ GĐ2 (anh quyết 21/12): bước kiểm dùng khóa công khai của kho Mint có trong repo để kiểm chữ ký của file `Release` (chữ ký nằm trong `Release.gpg`; Mint không có `InRelease`), rồi so từng `Packages.gz` với mã băm ghi trong `Release`. Khóa đã so dấu vân tay với dấu Mint công bố. Chữ ký sai không bao giờ được tính là "mọi bản vá khớp".
 - **TC-CIN-02** (P0 · VM · GĐ2) Bản vá có tác dụng.
   - Mong đợi: mỗi bản vá có một kiểm đo được, chạy bằng script trong VM qua `org.Cinnamon.Eval` hoặc ảnh chụp:
     - taskbar 3 vùng: icon app ghim cỡ 32 px, app đang chạy có chấm bên dưới (đọc kích thước actor);
-    - khay hệ thống: thứ tự icon đúng danh sách của CaramOS (đọc thứ tự actor);
+    - khay hệ thống: thứ tự icon đúng danh sách của CaramOS (đọc thứ tự actor), icon cỡ 18 px (22/12/2026);
     - lịch âm: ô ngày 1/1 âm lịch của tháng hiện có chữ âm lịch đúng;
     - hình nền: trang Hình nền hiện tên CaramOS thay vì tên file;
     - mật khẩu (H-1200): gõ vào ô mật khẩu bằng Lotus, chuỗi preedit không hiện chữ rõ;
@@ -504,11 +508,12 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
 - **TC-CIN-03** (P0 · VM · GĐ2) Cinnamon cập nhật.
   - Bước: cài một bản `cinnamon` mới hơn (dựng lại từ nguồn với số phiên bản tăng).
   - Mong đợi: trigger áp lại bản vá, Cinnamon khởi động bình thường, CIN-02 vẫn qua.
+  - Trong lúc apt đang cập nhật, các file đã vá vẫn là của bản cũ cho tới khi trigger chạy ở cuối. Trong cùng loạt 6.6 thì không sao, vì 8 file này không đổi. Khi CaramOS chuyển sang một loạt Cinnamon mới, thêm một lần thử: tắt máy ảo (`virsh destroy`) giữa lúc cập nhật, rồi khởi động lại và chạy `dpkg --configure -a`; Cinnamon phải lên được (22/12/2026).
 - **TC-CIN-04** (P0 · VM · GĐ2) Bản vá không khớp trên máy thật.
   - Bước: cài một `cinnamon` có file đã đổi làm bản vá không khớp.
   - Mong đợi: Cinnamon chạy với file gốc (không màn hình đen), journal có log bỏ qua bản vá.
 - **TC-CIN-05** (P1 · VM · GĐ2) Applet của CaramOS (Cinnamenu, các applet Task17).
-  - Mong đợi: chạy đúng, không phụ thuộc mạng lúc cài, không ghi vào thư mục applet của Mint.
+  - Mong đợi: chạy đúng, không phụ thuộc mạng lúc cài. Gói không ghi đè file nào trong thư mục applet của Mint; thứ duy nhất nó thêm vào đó là `settings-override.json` của danh sách cửa sổ và của applet âm thanh (22/12/2026). Tài khoản mới dùng tiếng Việt thấy "Tất cả ứng dụng" trong menu Start dù thư mục của tài khoản không có `~/.local/share/locale`; cửa sổ "Tìm tập tin..." của menu Start và các cửa sổ của applet Thời tiết cũng là tiếng Việt. Ở GĐ4b, trên máy cài từ ISO 1.3.4 trở đi: file cài đặt menu Start của tài khoản cũ giữ nguyên từng byte, kể cả khi người dùng đã tắt icon nhóm (cỡ 0).
 
 ### 5.6 RUN – Bộ chạy theo người dùng
 

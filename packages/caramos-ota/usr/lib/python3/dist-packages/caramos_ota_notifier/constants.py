@@ -1,6 +1,6 @@
 """Desktop notifier constants."""
 
-from caramos_ota.constants import EXIT_APT_BUSY, EXIT_LOCK, STATE_FILE
+from caramos_ota.constants import EXIT_APT_BUSY, EXIT_LOCK, EXIT_PENDING, STATE_FILE
 
 OTA_COMMAND = "/usr/bin/caramos-ota"
 PKEXEC_COMMAND = "pkexec"
@@ -18,6 +18,9 @@ CANCELLED = "cancelled"   # pkexec: the password window was closed, or the accou
 BUSY = "busy"             # another caramos-ota run holds the lock: another Update Center window, the daily check
 # Another program holds APT's lock: Mint's Update Manager, the App Center, the system updates (ticket H-1272).
 APT_BUSY = "apt-busy"
+# The update ran, and part of it has to wait (a step whose turn has not come, a held package, a source turned off):
+# caramos-ota ended with EXIT_PENDING. Nothing went wrong, so no failure page, no help button.
+PENDING = "pending"
 CHECKED = "checked"       # a check for new versions worked (app.run_check)
 OFFLINE = "offline"       # a check could not reach the CaramOS update server
 PKEXEC_REFUSED = (126, 127)
@@ -27,3 +30,4 @@ NO_AGENT = "no-agent"
 NO_AGENT_MARKERS = ("authentication agent",)
 OTA_BUSY = EXIT_LOCK
 APT_LOCKED = EXIT_APT_BUSY
+UPDATE_PENDING = EXIT_PENDING

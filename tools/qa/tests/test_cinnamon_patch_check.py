@@ -45,6 +45,18 @@ INPUT_METHOD = "usr/share/cinnamon/js/misc/inputMethod.js"
 SYSTRAY = "usr/share/cinnamon/applets/systray@cinnamon.org/applet.js"
 
 
+def require_tools(*tools: str) -> None:
+    """Skip the calling test or class when one of the tools is not installed; fail it in CI, where a skip would drop
+    the only tests of the signature check (TC-CIN-01) behind a green job."""
+    missing = [tool for tool in tools if shutil.which(tool) is None]
+    if not missing:
+        return
+    message = f"not installed: {', '.join(missing)}"
+    if os.environ.get("CI"):
+        raise AssertionError(f"{message}: the signature tests (TC-CIN-01) must run in CI")
+    raise unittest.SkipTest(message)
+
+
 def _write(root: Path, path: str, text: str) -> None:
     target = root / path
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -179,14 +191,31 @@ def _run_main(fetch, keyring: Path) -> tuple[int, str]:
     return status, out.getvalue()
 
 
-@unittest.skipUnless(
-    shutil.which("gpg") and shutil.which("gpgv") and shutil.which("gpg-agent"), "gpg, gpgv and gpg-agent are needed"
-)
+class RequireToolsTest(unittest.TestCase):
+    """The signature tests skip without gpg on a workstation, and fail in CI instead."""
+
+    def test_skip_on_a_workstation(self) -> None:
+        with mock.patch.object(shutil, "which", return_value=None), mock.patch.dict(os.environ):
+            os.environ.pop("CI", None)
+            with self.assertRaisesRegex(unittest.SkipTest, "not installed: gpg, gpgv"):
+                require_tools("gpg", "gpgv")
+
+    def test_fail_in_ci(self) -> None:
+        with mock.patch.object(shutil, "which", return_value=None), mock.patch.dict(os.environ, {"CI": "true"}):
+            with self.assertRaisesRegex(AssertionError, "not installed: gpg-agent"):
+                require_tools("gpg-agent")
+
+    def test_nothing_missing(self) -> None:
+        with mock.patch.object(shutil, "which", return_value="/usr/bin/gpg"), mock.patch.dict(os.environ, {"CI": "1"}):
+            require_tools("gpg")
+
+
 class ReleaseSignatureTest(unittest.TestCase):
     """Release is checked with gpgv against a keyring, then each Packages.gz against Release's SHA256 field."""
 
     @classmethod
     def setUpClass(cls) -> None:
+        require_tools("gpg", "gpgv", "gpg-agent")
         cls._tmp = tempfile.TemporaryDirectory()
         root = Path(cls._tmp.name)
         cls.homes: dict[str, Path] = {}
@@ -314,8 +343,11 @@ class ReleaseSignatureTest(unittest.TestCase):
         self.assertIn("upstream/binary-amd64/Packages.gz: not in Release", output)
 
 
-@unittest.skipUnless(shutil.which("gpg"), "gpg is needed")
 class CommittedKeyTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        require_tools("gpg")
+
     def test_committed_key_fingerprint(self) -> None:
         readme = (Path(cinnamon_patch_check.__file__).parent / "keys/README.md").read_text(encoding="utf-8")
         written = re.findall(r"^Fingerprint of the committed key: `([0-9A-F]{40})`$", readme, re.MULTILINE)

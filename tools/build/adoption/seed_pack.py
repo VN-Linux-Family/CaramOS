@@ -19,7 +19,7 @@ import lzma
 import os
 import tarfile
 import tempfile
-from collections.abc import Iterator
+from collections.abc import Collection, Iterator
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from pathlib import Path, PurePosixPath
@@ -228,14 +228,14 @@ def add(pack: Path, seed: Seed, tree: Path) -> Added:
     lacking = {
         key: paths for key, each in sorted(seeds.items()) if (paths := sorted(
             path for path, entry in each.files.items()
-            if entry.get("text") and entry["sha256"] not in needed | barred
+            if entry["text"] and entry["sha256"] not in needed | barred
             and licence(path, entry["owner"], licences) not in (None, "-")
         ))
     }
     return Added(sorted(unknown), by_pattern, lacking)
 
 
-def _is_program(file: Path) -> bool:
+def is_program(file: Path) -> bool:
     """An executable file that is no stand-in of another seed."""
     if not file.is_file() or not file.stat().st_mode & 0o111:
         return False
@@ -243,22 +243,25 @@ def _is_program(file: Path) -> bool:
         return start.read(len(STAND_IN)) != STAND_IN.encode()
 
 
-def unpack(pack: Path, key: str, out: Path) -> list[str]:
+def unpack(pack: Path, key: str, out: Path, *, leave: Collection[str] = ()) -> list[str]:
     """Write a seed below `out`, which may already hold a system. Returns the files the pack has only a checksum of.
     For each it writes a stand-in, the line `caramos-seed-stand-in <sha256>`; never an empty file, because some real
-    files are empty. A program that is there already stays, so that a container keeps its own."""
+    files are empty. A program that is there already stays, so that a container keeps its own; so do the paths in
+    `leave`, which Docker mounts into it and nobody can replace."""
     seeds, blobs = _read(pack)
     seed = seeds[key]
     without_content = []
     for path in seed.dirs:
         _inside(out, path).mkdir(parents=True, exist_ok=True)
     for path, entry in sorted(seed.files.items()):
+        if path in leave:
+            continue
         target = _inside(out, path)
         target.parent.mkdir(parents=True, exist_ok=True)
         content = blobs.get(entry["sha256"])
         if content is None:
             without_content.append(path)
-            if _is_program(target):
+            if is_program(target):
                 continue
             content = f"{STAND_IN}{entry['sha256']}\n".encode()
         target.unlink(missing_ok=True)  # never written through a link

@@ -1,0 +1,578 @@
+#!/usr/bin/env python3
+"""replay-inside: one replay, inside its container (docs/caramos-1.7-packages/plan-phase-2b.md, Task 7; README.md).
+
+It makes the container look like the machine that a seed was taken from, runs each release's own migrations on it in
+turn, and writes what CaramOS had written after each one, as JSON on the standard output. What the migrations print
+goes to the standard error. It replaces the system it runs in: only for the container of replay.py. The class Replay
+works on any root and changes nothing outside it, so the tests can use a folder.
+"""
+
+from __future__ import annotations
+
+import argparse
+import ast
+import hashlib
+import importlib
+import json
+import os
+import pwd
+import re
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+import traceback
+import xml.etree.ElementTree as ElementTree
+from collections.abc import Collection, Iterable
+from pathlib import Path
+from typing import Any, NamedTuple
+
+if str(Path(__file__).resolve().parents[1]) not in sys.path:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from adoption import iso_seed, observe, seed_pack  # noqa: E402
+
+INSIDE = Path("/replay/tools/build/adoption")  # where the Dockerfile puts this file
+WATCHED = ("etc", "usr", "boot/grub", "var/lib/lightdm")
+MODULES = "usr/lib/python3/dist-packages"
+LEDGER = "var/lib/caramos-ota/migrations.json"
+RELEASE_FILE = "etc/caramos-release"
+THEME_ENTRY = "etc/xdg/autostart/caramos-theme.desktop"
+ACCOUNT, GREETER, GREETER_HOME = "qa", "lightdm", "var/lib/lightdm"
+SHORTCUTS = "xfce4-keyboard-shortcuts"
+# How a migration's log says that it left something out, or that something did not work.
+LEFT_OUT = re.compile(r"missing|not installed|no readable|not as expected|could not|warning")
+# What debian/rules builds and a tree from git does not have: the catalogs of caramos-ota's own programs.
+BUILT = ("usr/share/locale",)
+# Who wrote something, where it was no migration: the package's own script before them, which makes CaramOS's changes to
+# Cinnamon again; the update itself after them, which writes the release's name into the identity files.
+POSTINST = "the postinst"
+AFTER_THE_MIGRATIONS = "the end of the update"
+# In the place of a migration's id, when an update refuses to begin, as it does on a machine.
+WHOLE_UPDATE = "the whole update"
+# What another CaramOS package, which updates by itself and is not replayed, had changed on machines when a migration
+# came that reads it: migration -> the file, its line in the older ISOs, its line then.
+BESIDE = {
+    "20261218100000_app_center_desktop_icon": (  # the App Center since 1.4.0 (13/12/2026)
+        "/usr/share/applications/caramos-app-center.desktop", "Icon=caramos-logo", "Icon=caramos-app-center"),
+}
+# Docker's own mounts, which nobody can replace, and none of which a migration writes.
+MOUNTED = ("/etc/hostname", "/etc/hosts", "/etc/resolv.conf")
+# What a migration starts and the container must not do or does not have. Each call succeeds, and goes into the log: to
+# the container's own standard error, because most migrations keep that of the command.
+STUBS = {
+    "/usr/bin": ("apt", "apt-get", "apt-mark", "gtk-update-icon-cache", "loginctl", "systemctl"),
+    "/usr/sbin": ("update-grub", "update-initramfs"),
+}
+STUB = '#!/bin/sh\n{ echo "stub: ${0##*/} $*" > /proc/1/fd/2; } 2> /dev/null\nexit 0\n'
+
+
+class Tree(NamedTuple):
+    """A release to run: `folder` holds its packages/caramos-ota."""
+
+    release: str
+    commit: str | None
+    folder: Path
+
+
+# --- what changed -------------------------------------------------------------------------------------------------
+
+
+class Watch:
+    """Which files of a system changed since the last look. Found by looking at every one: first at its size, time and
+    inode, then at its checksum."""
+
+    def __init__(self, root: Path) -> None:
+        self.root = root
+        self.seen: dict[str, tuple[tuple[int, ...], str]] = {}
+        self.changed()
+
+    def changed(self) -> dict[str, str | None]:
+        """Path -> checksum of each file and link that is new or has another content now; None for one that is gone."""
+        before, now = self.seen, {}
+        for top in WATCHED:
+            for folder, below, files in os.walk(self.root / top):
+                if "__pycache__" in below:
+                    below.remove("__pycache__")
+                for name in (*files, *below):
+                    path = Path(folder, name)
+                    info = path.lstat()
+                    if not (stat.S_ISREG(info.st_mode) or stat.S_ISLNK(info.st_mode)):
+                        continue
+                    signs = (info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+                    known = before.get(str(path))
+                    now[str(path)] = known if known and known[0] == signs else (signs, observe.checksum(path))
+        self.seen = now
+        found: dict[str, str | None] = {path: None for path in before if path not in now}
+        found |= {path: seen[1] for path, seen in now.items() if path not in before or before[path][1] != seen[1]}
+        return {f"/{Path(path).relative_to(self.root)}": content for path, content in sorted(found.items())}
+
+
+# --- the package --------------------------------------------------------------------------------------------------
+
+
+def package_files(tree: Path) -> dict[str, Path]:
+    """Path on the system -> file of the tree, by its debian/install."""
+    files = {}
+    for line in (tree / "debian/install").read_text(encoding="utf-8").splitlines():
+        if not line.strip() or line.startswith("#"):
+            continue
+        *patterns, destination = line.split()
+        for pattern in patterns:
+            found = sorted(tree.glob(pattern))
+            if not found and pattern not in BUILT:
+                raise FileNotFoundError(f"debian/install: nothing at {pattern}")
+            for source in found:
+                base = f"/{destination.strip('/')}/{source.name}"
+                each = [source] if source.is_symlink() or not source.is_dir() else sorted(
+                    path for path in source.rglob("*") if path.is_symlink() or path.is_file())
+                files.update({iso_seed.on_disk(os.path.normpath(f"{base}/{path.relative_to(source)}")): path
+                              for path in each if iso_seed.BYTE_CODE not in str(path)})
+    return files
+
+
+def install(root: Path, files: dict[str, Path], before: Collection[str]) -> None:
+    """Put a release's files in place, and take away those that only the release before it had, as dpkg does."""
+    for path in before:
+        if path not in files:
+            (root / path[1:]).unlink(missing_ok=True)
+    for path, source in files.items():
+        target = root / path[1:]
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.unlink(missing_ok=True)  # never written through a link
+        shutil.copy(source, target, follow_symlinks=False)
+
+
+# --- a login ------------------------------------------------------------------------------------------------------
+
+
+def spice_file(folder: Path, instance: str | None) -> str:
+    """The name of a spice's settings file: the number of its instance when it may have several, else its own."""
+    metadata = folder / "metadata.json"
+    parents = [metadata, folder.parent / "metadata.json"]
+    about = next((json.loads(file.read_text(encoding="utf-8")) for file in parents if file.is_file()
+                  and not observe.is_stand_in(file)), {})
+    uuid = folder.name if "@" in folder.name else folder.parent.name
+    return f"{instance if instance and str(about.get('max-instances', 1)) != '1' else uuid}.json"
+
+
+def spice_settings(schema: dict[str, Any], text: bytes, old: dict[str, Any]) -> dict[str, Any]:
+    """The settings file that Cinnamon makes from a schema (js/ui/settings.js): the schema with a value beside each
+    default. A key that is in the old file keeps its value."""
+    settings = json.loads(json.dumps(schema))
+    for key, entry in settings.items():
+        if isinstance(entry, dict) and {"type", "default"} <= set(entry):
+            kept = old.get(key)
+            entry["value"] = kept["value"] if isinstance(kept, dict) and "value" in kept else entry["default"]
+    settings["__md5__"] = hashlib.md5(text, usedforsecurity=False).hexdigest()
+    return settings
+
+
+def enabled_spices(applets: str, *others: str) -> list[tuple[str, str | None]]:
+    """(uuid, number of the instance) from the texts of enabled-applets, enabled-desklets and enabled-extensions."""
+    found = []
+    for value in (applets, *others):
+        for entry in ast.literal_eval(value.strip().removeprefix("@as ")):
+            parts = entry.removeprefix("!").split(":")  # panel1:left:0:<uuid>:<instance>, or the uuid alone
+            for index, part in enumerate(parts):
+                if "@" in part:
+                    found.append((part, parts[index + 1] if len(parts) > index + 1 else None))
+    return found
+
+
+def make_spices(home: Path, folders: dict[str, Path], enabled: Iterable[tuple[str, str | None]]) -> None:
+    """What Cinnamon does at a login: the settings file of each spice in use, made or brought up to its schema."""
+    for uuid, instance in enabled:
+        schema = observe.spice_schema(folders[uuid]) if uuid in folders else {}
+        if not schema:
+            continue
+        file = home / ".config/cinnamon/spices" / uuid / spice_file(folders[uuid], instance)
+        text = (folders[uuid] / "settings-schema.json").read_bytes()
+        old = json.loads(file.read_text(encoding="utf-8")) if file.is_file() else {}
+        if old.get("__md5__") != hashlib.md5(text, usedforsecurity=False).hexdigest():
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_text(json.dumps(spice_settings(schema, text, old), indent=4, ensure_ascii=False))
+
+
+def make_shortcuts(home: Path, root: Path) -> None:
+    """What Xfce does at an account's first login: the default shortcuts become the account's own (/commands/default ->
+    /commands/custom, and the window manager's), and later changes of the defaults do not reach it any more."""
+    file = home / ".config" / observe.CHANNELS / f"{SHORTCUTS}.xml"
+    defaults = observe.channel_defaults(root).get(SHORTCUTS, {})
+    if file.exists() or not defaults:
+        return
+    values = {"/commands/custom/override": ["bool", "true"], "/xfwm4/custom/override": ["bool", "true"]}
+    values |= {name.replace("/default/", "/custom/", 1): value for name, value in defaults.items()
+               if name.startswith(("/commands/default/", "/xfwm4/default/"))}
+    channel = ElementTree.Element("channel", name=SHORTCUTS, version="1.0")
+    nodes = {"": channel}
+    for name, (kind, value) in sorted(values.items()):  # /a before /a/b, which goes into it
+        parts = name.split("/")[1:]
+        for depth in range(1, len(parts) + 1):
+            path = "/".join(parts[:depth])
+            if path not in nodes:
+                nodes[path] = ElementTree.SubElement(nodes["/".join(parts[:depth - 1])], "property",
+                                                     name=parts[depth - 1], type="empty")
+        nodes[path].attrib |= {"type": kind, "value": value}
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_text('<?xml version="1.0" encoding="UTF-8"?>\n\n' + ElementTree.tostring(channel, "unicode") + "\n",
+                    encoding="utf-8")
+
+
+# --- a release ----------------------------------------------------------------------------------------------------
+
+
+class Ran(NamedTuple):
+    """What a release did. `migrations`: id -> ok, failed: <message> or skipped: <what it left out>. `wrote`: path ->
+    migration -> checksum after it, None when it took the file away. `texts`: path -> checksum -> content, of files
+    that a package owns."""
+
+    migrations: dict[str, str]
+    wrote: dict[str, dict[str, str | None]]
+    texts: dict[str, dict[str, str]]
+
+
+class Replay:
+    """A machine that starts as a seed and is updated release by release. `kept`: the container's own programs."""
+
+    def __init__(self, root: Path, seed: seed_pack.Seed, *, takeover: Collection[str], leftovers: Collection[str],
+                 ignored: dict[str, str], account: observe.Account, kept: dict[str, str] | None = None) -> None:
+        self.root, self.seed, self.account = root, seed, account
+        self.takeover, self.leftovers, self.ignored, self.kept = takeover, leftovers, ignored, kept or {}
+        self.cinnamon = seed.packages.get("cinnamon", "")
+        self.installed: Collection[str] = ()
+        self.version = self._version()
+        self.texts: dict[str, dict[str, str]] = {}
+        self.states: list[dict[str, Any]] = []
+        self.stand_ins = {str(path) for path in (root / each[1:] for each in seed.files)
+                          if path.is_file() and observe.is_stand_in(path)}
+        self.watch = Watch(root)
+
+    def _version(self) -> str:
+        """The CaramOS version the machine says it has; an image from before /etc/caramos-release has the release's."""
+        file = self.root / RELEASE_FILE
+        found = re.search(r'^VERSION="?([^"\n]+)', file.read_text(encoding="utf-8"), re.MULTILINE) \
+            if file.is_file() else None
+        return found[1] if found else self.seed.release
+
+    def _as_account(self, command: list[str], account: observe.Account) -> str:
+        """The stdout of a command in a session of the account, on this edition's desktop."""
+        environment = {
+            "PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL": "C.UTF-8", "HOME": str(account.home),
+            "XDG_CURRENT_DESKTOP": "XFCE" if self.seed.edition == "xfce" else "X-Cinnamon",
+        }
+        prefix = ["runuser", "-u", account.user, "--"] if account.user else []
+        result = subprocess.run([*prefix, "dbus-run-session", "--", *command], env=environment, text=True, cwd="/",
+                                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=sys.stderr)
+        if result.returncode:
+            raise RuntimeError(f"{' '.join(command)}: exit {result.returncode}")
+        return result.stdout
+
+    def log_in(self, account: observe.Account) -> None:
+        """What a login on this edition's desktop writes into the account, as far as CaramOS's values are in it: the
+        theme script, once, and the files that the desktop makes from its defaults."""
+        entry, script = self.root / THEME_ENTRY, self.root / "usr/bin/caramos-theme-apply"
+        if entry.is_file() and script.is_file():
+            only = re.search(r"^OnlyShowIn=(.*)$", entry.read_text(encoding="utf-8"), re.MULTILINE)
+            here = "XFCE" if self.seed.edition == "xfce" else "X-Cinnamon"
+            if not only or here in only[1].split(";"):
+                self._as_account([str(script)], account)
+        if self.seed.edition == "xfce":
+            make_shortcuts(account.home, self.root)
+        elif self.cinnamon:
+            values = [self._as_account(["gsettings", "get", "org.cinnamon", f"enabled-{kind}"], account)
+                      for kind in observe.SPICE_KINDS]
+            make_spices(account.home, observe.spice_folders(self.cinnamon, self.root), enabled_spices(*values))
+        give(account.home, account.user)
+
+    def _settings(self) -> observe.Settings:
+        """Of the account, together with one that is made at this moment: it has the skeleton and the theme script as
+        they are now. And of the system."""
+        with tempfile.TemporaryDirectory(prefix="new-account-") as folder:
+            os.chmod(folder, 0o755)
+            new = observe.Account(Path(folder, "home"), self.account.user)
+            skeleton = self.root / "etc/skel"
+            shutil.copytree(skeleton, new.home, symlinks=True) if skeleton.is_dir() else new.home.mkdir()
+            give(new.home, new.user)
+            self.log_in(new)
+            return observe.settings_state([self.account, new], self.cinnamon, root=self.root,
+                                          every_key=self.seed.release.startswith("mint"))
+
+    def record(self, release: str, commit: str | None = None, ran: Ran | None = None) -> None:
+        """Add the state of the machine as it is now."""
+        listed = self._listed()
+        changed, unlisted = {}, []
+        for path, by in sorted(ran.wrote.items() if ran else ()):
+            reason = self._reason(path, listed)
+            changed[path] = {"as": reason, "by": by}
+            if reason == "unlisted":
+                unlisted.append(path)
+        self.states.append({
+            "release": release, "commit": commit, "migrations": ran.migrations if ran else {}, "changed": changed,
+            "unlisted": unlisted, "settings": self._settings()._asdict(),
+            "system": observe.system_state(self.takeover, self.leftovers, root=self.root, kept=self.kept),
+        })
+        for path, texts in (ran.texts if ran else {}).items():
+            self.texts.setdefault(path, {}).update(texts)
+
+    def _listed(self) -> set[str]:
+        """The paths of takeover-paths.txt, by their own names and where the links of their folders lead."""
+        listed = {path.rstrip("/") for path in self.takeover}
+        for path in list(listed):
+            folder = os.path.realpath(self.root / path[1:].rpartition("/")[0])
+            listed.add(f"/{os.path.relpath(folder, self.root)}/{path.rpartition('/')[2]}")
+        return listed
+
+    def _owner(self, path: str) -> str | None:
+        return self.seed.files.get(path, {}).get("owner")
+
+    def _reason(self, path: str, listed: set[str]) -> str:
+        """Why somebody knows about a path that a release changed."""
+        if path in listed:
+            return "takeover"
+        if path in self.installed:
+            return "package"
+        if self._owner(path):
+            return "form"
+        return "ignored" if iso_seed.is_ignored(path, self.ignored, replay=True) else "unlisted"
+
+    def update(self, tree: Tree) -> None:
+        """Install a release and run its migrations."""
+        files = package_files(tree.folder)
+        install(self.root, files, self.installed)
+        self.installed = files
+        for migration, (path, old, new) in BESIDE.items():
+            if any(f"/{migration}/" in each for each in files) and (self.root / path[1:]).is_file():
+                lines = (self.root / path[1:]).read_text(encoding="utf-8").split("\n")
+                (self.root / path[1:]).write_text("\n".join(new if line == old else line for line in lines))
+        compile_schemas(self.root)
+        self.watch.changed()  # all of this is no migration's work
+        ran = self._in_a_child(tree)
+        self.watch.changed()
+        self.version = self._version()
+        self.record(tree.release, tree.commit, ran)
+
+    def _in_a_child(self, tree: Tree) -> Ran:
+        """Run the migrations in a process of their own: every release brings modules of the same names."""
+        reading, writing = os.pipe()
+        sys.stdout.flush()
+        sys.stderr.flush()
+        child = os.fork()
+        if child == 0:
+            status = 1
+            try:
+                os.close(reading)
+                os.dup2(2, 1)
+                ran = self._migrate(tree)
+                sys.stdout.flush()
+                with os.fdopen(writing, "w", encoding="utf-8") as answer:
+                    json.dump(ran, answer)
+                status = 0
+            except BaseException:
+                traceback.print_exc()
+            finally:
+                sys.stderr.flush()
+                os._exit(status)
+        os.close(writing)
+        with os.fdopen(reading, encoding="utf-8") as answer:
+            text = answer.read()
+        if os.waitstatus_to_exitcode(os.waitpid(child, 0)[1]):
+            raise RuntimeError(f"{tree.release}: its update stopped, see the log")
+        return Ran(*json.loads(text))
+
+    def _migrate(self, tree: Tree) -> Ran:
+        """The release's own MigrationRunner, with a look at the system after each migration. A migration that fails
+        does not stop the others here. As on a machine, the next release tries it again."""
+        sys.path.insert(0, str(self.root / MODULES))
+        importlib.invalidate_caches()
+        for name in [name for name in sys.modules if name.partition(".")[0].startswith("caramos_ota")]:
+            del sys.modules[name]
+        os.environ.update(PYTHONDONTWRITEBYTECODE="1", LC_ALL="C.UTF-8", HOME="/root")
+        sys.dont_write_bytecode = True
+        from caramos_ota_update.context import MigrationContext
+        from caramos_ota_update.runner import MigrationRunner
+
+        ran, lines, read = Ran({}, {}, {}), [], []
+        run_one, log = MigrationRunner._run_one, MigrationContext.log
+
+        def look(who: str) -> None:
+            for path, content in self.watch.changed().items():
+                ran.wrote.setdefault(path, {})[who] = content
+                if content and self._owner(path) and not (self.root / path[1:]).is_symlink():
+                    text = (self.root / path[1:]).read_bytes().decode("utf-8", "surrogateescape")
+                    ran.texts.setdefault(path, {})[content] = text
+
+        def opened(event: str, arguments: tuple[Any, ...]) -> None:
+            if event == "open" and str(arguments[0]) in self.stand_ins and not arguments[2] & os.O_ACCMODE:
+                read.append(f"read a stand-in: /{Path(arguments[0]).relative_to(self.root)}")
+
+        def logged(context: Any, message: str) -> None:
+            lines.extend(str(message).splitlines())
+            log(context, message)
+
+        def observed(runner: Any, migration: Any) -> None:
+            name = getattr(migration, "migration_id", None) or migration.name
+            self.stand_ins = {path for path in self.stand_ins
+                              if Path(path).is_file() and observe.is_stand_in(Path(path))}
+            lines.clear()
+            read.clear()
+            try:
+                run_one(runner, migration)
+                left_out = [line for line in lines if LEFT_OUT.search(line) and not line.startswith("run: ")]
+                left_out += dict.fromkeys(read)
+                ran.migrations[name] = f"skipped: {' | '.join(left_out)}" if left_out else "ok"
+            except Exception as error:
+                if type(error).__name__ == "MigrationPending":  # "not yet": the runner goes on by itself
+                    ran.migrations[name] = f"skipped: {error}"
+                    raise
+                message = str(error).removeprefix(f"migration {name} failed: ")
+                ran.migrations[name] = f"failed: {message}"
+            finally:
+                look(name)
+
+        postinst = tree.folder / "debian/postinst"
+        if self.root == Path("/") and postinst.is_file():  # it knows no other root
+            subprocess.run(["sh", str(postinst), "configure", ""], check=False, stdin=subprocess.DEVNULL)
+            look(POSTINST)
+        MigrationRunner._run_one, MigrationContext.log = observed, logged
+        sys.addaudithook(opened)
+        try:
+            target = importlib.import_module("caramos_ota.release_metadata").PRODUCT_VERSION
+        except ModuleNotFoundError:  # before 1.0.16
+            target = tree.release
+        try:
+            MigrationRunner(context=MigrationContext()).run(current_version=self.version, target_version=target)
+        except Exception as error:
+            if type(error).__name__ != "MigrationsPending":
+                ran.migrations[WHOLE_UPDATE] = f"failed: {error}"
+        look(AFTER_THE_MIGRATIONS)
+        self._forget([name for name, outcome in ran.migrations.items() if outcome.startswith("failed: ")])
+        return ran
+
+    def _forget(self, failed: list[str]) -> None:
+        file = self.root / LEDGER
+        if failed and file.is_file():
+            ledger = json.loads(file.read_text(encoding="utf-8"))
+            ledger["applied_migrations"] = [
+                entry for entry in ledger["applied_migrations"] if entry["id"] not in failed]
+            file.write_text(json.dumps(ledger, indent=2))
+
+    def run(self, trees: Iterable[Tree]) -> dict[str, Any]:
+        """The state after the seed and after each release, and the texts of other packages' files that changed."""
+        self.log_in(self.account)
+        self.record("")
+        for tree in trees:
+            print(f"=== {tree.release}", file=sys.stderr, flush=True)
+            self.log_in(self.account)
+            self.update(tree)
+        return {"schema": 1, "seed": self.seed.key, "states": self.states, "texts": dict(sorted(self.texts.items()))}
+
+
+def replay(root: Path, pack: Path, plan: dict[str, Any], folder: Path, *, account: observe.Account,
+           kept: dict[str, str] | None = None) -> dict[str, Any]:
+    """Run a plan of replay.py on a machine that has the seed already; the trees lie in `folder`."""
+    machine = Replay(root, seed_pack.load(pack)[plan["seed"]], takeover=plan["takeover"], leftovers=plan["leftovers"],
+                     ignored=plan["ignored"], account=account, kept=kept)
+    return machine.run(Tree(each["release"], each["commit"], folder / each["folder"]) for each in plan["trees"])
+
+
+def give(folder: Path, user: str | None) -> None:
+    """Make a folder and everything in it the user's own."""
+    if user:
+        entry = pwd.getpwnam(user)
+        for path in (folder, *folder.rglob("*")):
+            os.lchown(path, entry.pw_uid, entry.pw_gid)
+
+
+def compile_schemas(root: Path) -> None:
+    """What libglib2.0's dpkg trigger does. A schema that is only a stand-in does not stop the others."""
+    if (root / observe.SCHEMAS).is_dir():
+        subprocess.run(["glib-compile-schemas", str(root / observe.SCHEMAS)], check=False, stdout=sys.stderr)
+
+
+# --- the container ------------------------------------------------------------------------------------------------
+
+
+def clear(root: Path, folders: Iterable[str], paths: Iterable[str]) -> None:
+    """Take away what the container's own packages have where a seed speaks for the whole folder, or for the path. Not a
+    program: the container needs its own."""
+    for name in {*folders, *(path.rstrip("/") for path in paths)}:
+        path = root / name[1:]
+        if name in MOUNTED:
+            continue
+        if path.is_dir() and not path.is_symlink():
+            shutil.rmtree(path)
+        elif not seed_pack.is_program(path):
+            path.unlink(missing_ok=True)
+
+
+def write_dpkg_records(root: Path, seed: seed_pack.Seed) -> None:
+    """dpkg's status as the image had it, and which package owns the files of the seed."""
+    admin = root / iso_seed.ADMINDIR[1:]
+    (admin / "status").write_text("".join(
+        f"Package: {name}\nStatus: install ok installed\nMaintainer: seed\nArchitecture: amd64\n"
+        f"Version: {version}\nDescription: {name} of {seed.key}\n\n" for name, version in seed.packages.items()))
+    shutil.rmtree(admin / "info", ignore_errors=True)
+    (admin / "info").mkdir()
+    (admin / "info/format").write_text("1\n")
+    owned: dict[str, list[str]] = {name: [] for name in seed.packages}
+    for path, entry in seed.files.items():
+        if entry["owner"] in owned:
+            owned[entry["owner"]].append(path)
+    for name, paths in owned.items():
+        (admin / "info" / f"{name}.list").write_text("".join(f"{path}\n" for path in ["/.", *paths]))
+
+
+def prepare(root: Path, pack: Path, key: str, takeover: Collection[str], leftovers: Collection[str]) -> dict[str, str]:
+    """Turn the container into the machine of a seed. Returns the programs that stay the container's own."""
+    clear(root, iso_seed.SEED_DIRS, (*takeover, *leftovers))
+    without_content = seed_pack.unpack(pack, key, root, leave=MOUNTED)
+    kept = {path: observe.checksum(root / path[1:]) for path in without_content
+            if not observe.is_stand_in(root / path[1:])}
+    write_dpkg_records(root, seed_pack.load(pack)[key])
+    # The compiled forms are the image's own, where the pack has them.
+    schemas = root / observe.SCHEMAS
+    for compiled, command in ((schemas / "gschemas.compiled", ["glib-compile-schemas", str(schemas)]),
+                              (root / observe.DCONF_DATABASES / "local", ["dconf", "update"])):
+        if compiled.parent.is_dir() and (not compiled.is_file() or observe.is_stand_in(compiled)):
+            compiled.unlink(missing_ok=True)
+            subprocess.run(command, check=False, stdout=sys.stderr)
+    for folder, names in STUBS.items():
+        for name in names:
+            stub = root / folder[1:] / name
+            stub.unlink(missing_ok=True)
+            stub.write_text(STUB)
+            stub.chmod(0o755)
+    subprocess.run(["userdel", "--remove", "ubuntu"], check=False, stderr=subprocess.DEVNULL)  # of the base image
+    subprocess.run(["useradd", "--create-home", "--uid", "1000", "--shell", "/bin/bash", ACCOUNT], check=True)
+    subprocess.run(["useradd", "--system", "--home-dir", f"/{GREETER_HOME}", "--shell", "/bin/false", GREETER],
+                   check=True)
+    (root / GREETER_HOME).mkdir(parents=True, exist_ok=True)
+    give(root / GREETER_HOME, GREETER)
+    return kept
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="replay-inside", description=__doc__,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--pack", type=Path, required=True)
+    parser.add_argument("--plan", type=Path, required=True, help="the JSON that replay.py writes, beside the trees")
+    args = parser.parse_args(argv)
+    if not Path("/.dockerenv").exists() or Path(__file__).resolve().parent != INSIDE:
+        parser.error("this replaces the system it runs in; replay.py starts it in a container")
+    answer = os.fdopen(os.dup(1), "w", encoding="utf-8")
+    os.dup2(2, 1)  # whatever else is printed goes to the log
+    plan = json.loads(args.plan.read_text(encoding="utf-8"))
+    root = Path("/")
+    kept = prepare(root, args.pack, plan["seed"], plan["takeover"], plan["leftovers"])
+    account = observe.Account(root / "home" / ACCOUNT, ACCOUNT)
+    result = replay(root, args.pack, plan, args.plan.parent, account=account, kept=kept)
+    with answer:
+        json.dump(result, answer, separators=(",", ":"), sort_keys=True)
+        answer.write("\n")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

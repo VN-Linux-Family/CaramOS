@@ -780,6 +780,10 @@ class PackTests(TempDirTestCase):
         self.assertEqual((out / "etc/a").read_text(), "seed\n")
         self.assertEqual((out / "etc/elsewhere").read_text(), "stays\n")
         self.assertEqual(os.readlink(out / "etc/link"), "a")
+        # What Docker mounts into it cannot be replaced.
+        write(out, {"etc/a": "mounted\n"})
+        seed_pack.unpack(self.pack, "1.0-cinnamon", out, leave=["/etc/a"])
+        self.assertEqual((out / "etc/a").read_text(), "mounted\n")
 
     def test_unpack_stays_inside(self) -> None:
         tree = self.tree("one", {"etc/a": "a\n"})

@@ -65,6 +65,13 @@ SEED_DIRS = (
 )
 SEED_FILES = (
     "/usr/bin/caramos-theme-apply", "/var/lib/caramos-ota/migrations.json", "/var/lib/caramos-ota/state.json",
+    # What migrations look for by a path that they put together from parts, where literal_paths() does not see it. The
+    # replay (Task 7) found each of them: the migration left its work out.
+    "/usr/share/icons/Bibata-Modern-Classic/cursors/left_ptr",  # 20261215130000
+    "/usr/share/dbus-1/services/org.flameshot.Flameshot.service",  # 20261215220000
+    *(f"/usr/lib/systemd/system/{unit}" for unit in (  # 20261010120100, 20261119100200, 20261215150000
+        "cups-browsed.service", "earlyoom.service", "fwupd-refresh.timer", "kerneloops.service", "ModemManager.service",
+    )),
 )
 # Where dpkg overwrites whatever is there: never taken whole, only a path below that somebody named. After the first
 # line, large folders that nobody asks for: Mint's own catalogs, which the 1.7 packages leave as Mint ships them; the
@@ -116,12 +123,12 @@ class Entry(NamedTuple):
 # --- which paths ------------------------------------------------------------------------------------------------
 
 
-def _below(path: str, folders: Iterable[str]) -> bool:
+def is_below(path: str, folders: Iterable[str]) -> bool:
     return any(path == folder or path.startswith(folder + "/") for folder in folders)
 
 
 def denied(path: str) -> bool:
-    return _below(path, DENIED)
+    return is_below(path, DENIED)
 
 
 def _absolute(text: str) -> str | None:
@@ -181,7 +188,7 @@ def seed_paths(trees: list[Path]) -> list[str]:
 
     `trees`: folders that hold released caramos-ota code. Every path its migrations name is taken, so that a replay
     does not skip a migration because the seed lacks a file."""
-    listed = {path for path in file_owners.read_paths(TAKEOVER) if not _below(path, BULK)}
+    listed = {path for path in file_owners.read_paths(TAKEOVER) if not is_below(path, BULK)}
     leftovers = {
         path.rstrip("/") for file in LEFTOVERS.glob("*.txt") for path in file_owners.read_paths(file)
     }
@@ -189,7 +196,7 @@ def seed_paths(trees: list[Path]) -> list[str]:
     for tree in trees:
         for file in tree.rglob(f"{MIGRATIONS}/**/*.py"):
             named |= literal_paths(file.read_text(encoding="utf-8"))
-    whole = {*SEED_DIRS, *listed, *(path for path in leftovers if not _below(path, BULK))}
+    whole = {*SEED_DIRS, *listed, *(path for path in leftovers if not is_below(path, BULK))}
     return sorted(
         path for path in {*named, *(f"{folder}/" for folder in whole)} if not denied(path.rstrip("/"))
     )
@@ -284,7 +291,7 @@ def _select(listing: dict[str, Entry], paths: Iterable[str]) -> tuple[set[str], 
             for index in range(bisect_left(names, prefix), len(names)):
                 if not names[index].startswith(prefix):
                     break
-                if not _below(names[index], BULK) and BYTE_CODE not in f"{names[index]}/":
+                if not is_below(names[index], BULK) and BYTE_CODE not in f"{names[index]}/":
                     found.append(names[index])
         for each in found:
             kind = listing[each].kind
@@ -384,9 +391,9 @@ def extract_remote(url: str, out: Path, paths: list[str]) -> int:
 # --- describing what was read -----------------------------------------------------------------------------------
 
 
-def _merged(path: str) -> str:
+def on_disk(path: str) -> str:
     """The path as it lies on disk: dpkg still says /lib/x for some files of /usr/lib/x."""
-    return f"/usr{path}" if _below(path, file_owners.MERGED_USR) else path
+    return f"/usr{path}" if is_below(path, file_owners.MERGED_USR) else path
 
 
 def _packages(admindir: Path) -> tuple[dict[str, str], dict[tuple[str, str], str]]:
@@ -415,7 +422,7 @@ def _owners(admindir: Path, files: Iterable[str]) -> dict[str, list[tuple[str, s
     wanted = set(files)
     _, conffiles = _packages(admindir)
     diversions = {
-        _merged(path): (_merged(moved), package)
+        on_disk(path): (on_disk(moved), package)
         for path, (moved, package) in file_owners.dpkg_diversions(admindir).items()
     }
     owners: dict[str, list[tuple[str, str | None]]] = {}
@@ -423,7 +430,7 @@ def _owners(admindir: Path, files: Iterable[str]) -> dict[str, list[tuple[str, s
         package = listed.stem.split(":")[0]  # libfoo:amd64.list, of a package that several architectures share
         sums = None
         for recorded in listed.read_text(encoding="utf-8", errors="surrogateescape").splitlines():
-            path = _merged(recorded)
+            path = on_disk(recorded)
             moved, diverter = diversions.get(path, (path, package))
             path = path if diverter == package else moved
             if path not in wanted:
@@ -524,7 +531,7 @@ def unlisted(caramos: Path, mint: Path) -> list[str]:
     with tempfile.TemporaryDirectory(prefix="iso-seed-") as work:
         lists = [path for path in here if path.startswith(f"{ADMINDIR}/info/") and path.endswith(".list")]
         _unpack(caramos, Path(work, "root"), here, lists)
-        owned = {_merged(path) for path in file_owners.dpkg_owners(Path(work, "root", ADMINDIR[1:]))}
+        owned = {on_disk(path) for path in file_owners.dpkg_owners(Path(work, "root", ADMINDIR[1:]))}
     return sorted(
         path for path, entry in here.items()
         if entry.kind != "d" and entry != there.get(path) and path not in owned and BYTE_CODE not in path

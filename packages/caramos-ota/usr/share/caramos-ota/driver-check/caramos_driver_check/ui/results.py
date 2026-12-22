@@ -231,9 +231,10 @@ class ResultsView(Gtk.Box):
             texts.append(secondary(notes_text(finding.notes), "paragraph"))
 
         # A flow box: in a narrow window, or in a column of a large one, the link goes under the button instead of
-        # making the page wider than the window.
+        # making the page wider than the window. It takes the whole line: aligned to the start, GTK measured its height
+        # for one width and placed it at a smaller one, so the buttons wrapped out of the card, over the next heading.
         buttons = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, column_spacing=8, row_spacing=8,
-                              max_children_per_line=4, halign=Gtk.Align.START)
+                              max_children_per_line=4, halign=Gtk.Align.FILL)
         buttons.set_margin_top(8)
         first = True
         for action in finding.actions:

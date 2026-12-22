@@ -1,0 +1,408 @@
+{
+  "schema": 1,
+  "slot": "windows",
+  "id": "chromeos",
+  "name": {
+    "vi": "CaramOS",
+    "en": "CaramOS"
+  },
+  "description": {
+    "vi": "Cửa sổ bo tròn, nút mảnh bên phải, màu xanh của CaramOS",
+    "en": "Rounded windows, thin buttons on the right, CaramOS green"
+  },
+  "options": [
+    {
+      "key": "buttons",
+      "type": "choice",
+      "label": {
+        "vi": "Nút đóng, thu nhỏ",
+        "en": "Close and minimize buttons"
+      },
+      "default": "right",
+      "choices": [
+        {
+          "value": "right",
+          "label": {
+            "vi": "Bên phải",
+            "en": "On the right"
+          }
+        },
+        {
+          "value": "left",
+          "label": {
+            "vi": "Bên trái",
+            "en": "On the left"
+          }
+        }
+      ]
+    },
+    {
+      "key": "title_buttons",
+      "type": "choice",
+      "label": {
+        "vi": "Nút trên thanh tiêu đề",
+        "en": "Title bar buttons"
+      },
+      "default": "all",
+      "choices": [
+        {
+          "value": "all",
+          "label": {
+            "vi": "Thu nhỏ, phóng to, đóng",
+            "en": "Minimize, maximize, close"
+          }
+        },
+        {
+          "value": "min_close",
+          "label": {
+            "vi": "Thu nhỏ và đóng",
+            "en": "Minimize and close"
+          }
+        },
+        {
+          "value": "close",
+          "label": {
+            "vi": "Chỉ nút đóng",
+            "en": "Close only"
+          }
+        }
+      ]
+    },
+    {
+      "key": "shadow",
+      "type": "choice",
+      "label": {
+        "vi": "Bóng cửa sổ",
+        "en": "Window shadow"
+      },
+      "default": "caramos",
+      "choices": [
+        {
+          "value": "caramos",
+          "label": {
+            "vi": "Như CaramOS",
+            "en": "As in CaramOS"
+          }
+        },
+        {
+          "value": "soft",
+          "label": {
+            "vi": "Lớn và mềm",
+            "en": "Large and soft"
+          }
+        },
+        {
+          "value": "medium",
+          "label": {
+            "vi": "Vừa",
+            "en": "Medium"
+          }
+        }
+      ]
+    },
+    {
+      "key": "frame",
+      "type": "choice",
+      "label": {
+        "vi": "Viền cửa sổ",
+        "en": "Window border"
+      },
+      "default": "theme",
+      "choices": [
+        {
+          "value": "theme",
+          "label": {
+            "vi": "Như kiểu này",
+            "en": "As this style"
+          }
+        },
+        {
+          "value": "line",
+          "label": {
+            "vi": "Viền màu",
+            "en": "Coloured line"
+          }
+        }
+      ]
+    },
+    {
+      "key": "frame_width",
+      "type": "int",
+      "label": {
+        "vi": "Độ dày viền màu",
+        "en": "Coloured line width"
+      },
+      "default": 1,
+      "min": 1,
+      "max": 4,
+      "step": 1,
+      "unit": "px",
+      "applies": {
+        "frame": [
+          "line"
+        ]
+      }
+    },
+    {
+      "key": "frame_color",
+      "type": "color",
+      "label": {
+        "vi": "Màu viền",
+        "en": "Line colour"
+      },
+      "default": "auto",
+      "auto": true,
+      "swatches": "marks",
+      "applies": {
+        "frame": [
+          "line"
+        ]
+      }
+    },
+    {
+      "key": "corner",
+      "type": "choice",
+      "label": {
+        "vi": "Góc cửa sổ",
+        "en": "Window corners"
+      },
+      "default": "theme",
+      "choices": [
+        {
+          "value": "theme",
+          "label": {
+            "vi": "Như kiểu này",
+            "en": "As this style"
+          }
+        },
+        {
+          "value": "square",
+          "label": {
+            "vi": "Vuông",
+            "en": "Square"
+          }
+        },
+        {
+          "value": "round",
+          "label": {
+            "vi": "Bo vừa",
+            "en": "Round"
+          }
+        },
+        {
+          "value": "rounder",
+          "label": {
+            "vi": "Bo nhiều",
+            "en": "Rounder"
+          }
+        }
+      ]
+    },
+    {
+      "key": "titlebar",
+      "type": "choice",
+      "label": {
+        "vi": "Thanh tiêu đề",
+        "en": "Title bar"
+      },
+      "default": "on",
+      "choices": [
+        {
+          "value": "on",
+          "label": {
+            "vi": "Như kiểu này",
+            "en": "As this style"
+          }
+        },
+        {
+          "value": "thin",
+          "label": {
+            "vi": "Thấp",
+            "en": "Low"
+          }
+        }
+      ]
+    },
+    {
+      "key": "scrollbars",
+      "type": "choice",
+      "label": {
+        "vi": "Thanh cuộn",
+        "en": "Scroll bars"
+      },
+      "default": "system",
+      "choices": [
+        {
+          "value": "system",
+          "label": {
+            "vi": "Mặc định của máy",
+            "en": "System default"
+          }
+        },
+        {
+          "value": "overlay",
+          "label": {
+            "vi": "Chỉ hiện khi cuộn",
+            "en": "Only while scrolling"
+          }
+        },
+        {
+          "value": "always",
+          "label": {
+            "vi": "Luôn hiện",
+            "en": "Always"
+          }
+        }
+      ]
+    },
+    {
+      "key": "hot_corner",
+      "type": "choice",
+      "label": {
+        "vi": "Góc nóng",
+        "en": "Hot corner"
+      },
+      "description": {
+        "vi": "Đưa chuột vào góc màn hình để mở nhanh",
+        "en": "Move the pointer into a corner of the screen"
+      },
+      "default": "system",
+      "xfce": "hot-corner-1",
+      "choices": [
+        {
+          "value": "system",
+          "label": {
+            "vi": "Mặc định của máy",
+            "en": "System default"
+          }
+        },
+        {
+          "value": "none",
+          "label": {
+            "vi": "Tắt",
+            "en": "Off"
+          }
+        },
+        {
+          "value": "scale",
+          "label": {
+            "vi": "Xem mọi cửa sổ",
+            "en": "All windows"
+          }
+        },
+        {
+          "value": "expo",
+          "label": {
+            "vi": "Xem mọi không gian làm việc",
+            "en": "All workspaces"
+          }
+        },
+        {
+          "value": "desktop",
+          "label": {
+            "vi": "Hiện màn hình nền",
+            "en": "Show the desktop"
+          }
+        }
+      ]
+    },
+    {
+      "key": "hot_corner_place",
+      "type": "choice",
+      "label": {
+        "vi": "Ở góc",
+        "en": "In the corner"
+      },
+      "default": "top-left",
+      "xfce": "hot-corner-1",
+      "applies": {
+        "hot_corner": [
+          "scale",
+          "expo",
+          "desktop"
+        ]
+      },
+      "choices": [
+        {
+          "value": "top-left",
+          "label": {
+            "vi": "Trên bên trái",
+            "en": "Top left"
+          }
+        },
+        {
+          "value": "top-right",
+          "label": {
+            "vi": "Trên bên phải",
+            "en": "Top right"
+          }
+        },
+        {
+          "value": "bottom-left",
+          "label": {
+            "vi": "Dưới bên trái",
+            "en": "Bottom left"
+          }
+        },
+        {
+          "value": "bottom-right",
+          "label": {
+            "vi": "Dưới bên phải",
+            "en": "Bottom right"
+          }
+        }
+      ]
+    }
+  ],
+  "moved": {
+    "title": "fonts",
+    "font": "fonts",
+    "font_size": "fonts",
+    "mono_font": "fonts"
+  },
+  "set": {
+    "light": {
+      "theme": "caramos-light"
+    },
+    "dark": {
+      "theme": "caramos-dark"
+    }
+  },
+  "palette": {
+    "light": {
+      "TEXT": "#1a1f1b",
+      "SUBTEXT": "#5a645d",
+      "HOVER": "rgba(0, 0, 0, 0.05)",
+      "SEL": "#d6eadc",
+      "FOCUS": "rgba(0, 0, 0, 0.04)",
+      "ACCENT": "#2b6a44",
+      "ONACCENT": "#ffffff",
+      "MENUBG": "rgba(247, 249, 247, 0.94)",
+      "MENULINE": "rgba(0, 0, 0, 0.08)",
+      "MENUSHADOW": "0.18",
+      "LINE": "rgba(0, 0, 0, 0.08)"
+    },
+    "dark": {
+      "TEXT": "#e9eee9",
+      "SUBTEXT": "#a6b0a8",
+      "HOVER": "rgba(255, 255, 255, 0.06)",
+      "SEL": "#244331",
+      "FOCUS": "rgba(255, 255, 255, 0.05)",
+      "ACCENT": "#327a50",
+      "ONACCENT": "#ffffff",
+      "MENUBG": "rgba(30, 35, 32, 0.94)",
+      "MENULINE": "rgba(255, 255, 255, 0.08)",
+      "MENUSHADOW": "0.45",
+      "LINE": "rgba(255, 255, 255, 0.08)"
+    }
+  },
+  "css": "style.css",
+  "vars": {
+    "light": {
+      "ONSEL": "#12402a"
+    },
+    "dark": {
+      "ONSEL": "#cfe9d8"
+    }
+  }
+}

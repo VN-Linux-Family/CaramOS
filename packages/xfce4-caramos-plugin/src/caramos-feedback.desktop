@@ -1,0 +1,11 @@
+[Xfce Panel]
+Type=X-XFCE-PanelPlugin
+Name=Feedback & Help (CaramOS)
+Name[vi]=Góp ý & hỗ trợ (CaramOS)
+Comment=Ask the VNLF community for help, report a bug or send feedback about CaramOS, and see your requests
+Comment[vi]=Nhờ cộng đồng VNLF giúp đỡ, báo lỗi hoặc góp ý cho CaramOS, và xem các yêu cầu đã gửi
+Icon=dialog-question-symbolic
+X-XFCE-Module=caramos-feedback
+X-XFCE-Internal=true
+X-XFCE-Unique=true
+X-XFCE-API=2.0

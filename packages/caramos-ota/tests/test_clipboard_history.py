@@ -435,7 +435,7 @@ class ClipboardCommandTests(unittest.TestCase):
             notes.append(list(args))
             return mock.Mock()
 
-        with mock.patch.dict(os.environ, {"XDG_STATE_HOME": str(self.state)}), \
+        with mock.patch.dict(os.environ, {"XDG_STATE_HOME": str(self.state), "XDG_CONFIG_HOME": str(self.state)}), \
                 mock.patch.object(self.clipboard.shutil, "which", return_value="/usr/bin/copyq" if installed else None), \
                 mock.patch.object(self.clipboard.subprocess, "run", side_effect=run), \
                 mock.patch.object(self.clipboard.subprocess, "Popen", side_effect=popen):
@@ -458,6 +458,70 @@ class ClipboardCommandTests(unittest.TestCase):
         self.assertEqual(["copyq", "--start-server", "eval", "--", self.clipboard.STORE], runs[1],
                          "with the text copied before CopyQ started")
         self.assertEqual(self.menu, runs[2])
+
+    # CopyQ without its icon in the tray, as Flameshot (owner, 22/12/2026: "tốn diện tích dã man").
+
+    def settings(self, text: str | None = None) -> str:
+        path = self.state / "copyq/copyq.conf"
+        if text is not None:
+            path.parent.mkdir(exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+        return path.read_text(encoding="utf-8") if path.exists() else ""
+
+    def at_login(self) -> list[list[str]]:
+        runs: list[list[str]] = []
+        with mock.patch.dict(os.environ, {"XDG_STATE_HOME": str(self.state), "XDG_CONFIG_HOME": str(self.state)}), \
+                mock.patch.object(self.clipboard.subprocess, "run", side_effect=lambda args, **_: runs.append(list(args))
+                                  or subprocess.CompletedProcess(args, 1)):
+            self.assertEqual(0, self.clipboard.main(["--hide-icon"]))
+        return runs
+
+    def test_copyq_starts_without_its_icon(self) -> None:
+        self.press(running=False)
+        self.assertEqual("[Options]\ndisable_tray=true\nhide_main_window=true\n", self.settings())
+
+    def test_the_icon_of_a_copyq_the_user_runs_stays(self) -> None:
+        runs, _notes = self.press()
+        runs += self.press()[0]
+        self.assertFalse([run for run in runs if "disable_tray" in run])
+        self.assertEqual("", self.settings())
+
+    def test_the_icon_super_v_brought_before_goes_once(self) -> None:
+        (self.state / "caramos").mkdir()
+        (self.state / "caramos/clipboard-history").touch()
+        runs, _notes = self.press()
+        # The window first: without its icon CopyQ would leave it in the taskbar.
+        self.assertEqual([["copyq", "config", "hide_main_window", "true"], ["copyq", "config", "disable_tray", "true"]],
+                         [run for run in runs if "config" in run])
+        runs, _notes = self.press()
+        self.assertFalse([run for run in runs if "config" in run], "an icon the user turns on again stays")
+
+    def test_the_icon_goes_at_the_next_login(self) -> None:
+        self.settings("[Options]\nautostart=true\ntabs=&clipboard\n\n[Theme]\nbg=#fff\n")
+        self.at_login()
+        self.assertNotIn("disable_tray", self.settings(), "Super+V never used: CopyQ is the user's own")
+        (self.state / "caramos").mkdir()
+        (self.state / "caramos/clipboard-history").touch()
+        self.at_login()
+        self.assertEqual("[Options]\ndisable_tray=true\nhide_main_window=true\nautostart=true\ntabs=&clipboard\n\n"
+                         "[Theme]\nbg=#fff\n", self.settings())
+        self.settings("[Options]\nautostart=true\n")
+        self.at_login()
+        self.assertNotIn("disable_tray", self.settings(), "once")
+
+    def test_an_icon_the_user_chose_stays(self) -> None:
+        (self.state / "caramos").mkdir()
+        (self.state / "caramos/clipboard-history").touch()
+        self.settings("[Options]\ndisable_tray=false\n")
+        self.at_login()
+        self.assertEqual("[Options]\ndisable_tray=false\n", self.settings())
+
+    def test_the_login_step_is_shipped(self) -> None:
+        step = "etc/X11/Xsession.d/86caramos-clipboard-icon"
+        self.assertIn(f"{step} etc/X11/Xsession.d/", (ROOT / "debian/install").read_text(encoding="utf-8"))
+        text = (ROOT / step).read_text(encoding="utf-8")
+        self.assertIn("caramos-clipboard --hide-icon", text)
+        self.assertEqual(0, subprocess.run(["sh", "-n", str(ROOT / step)], check=False).returncode)
 
     def test_later_presses_only_show_the_list(self) -> None:
         self.press()

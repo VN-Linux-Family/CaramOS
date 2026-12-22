@@ -15,6 +15,7 @@
 
 #include "cc-i18n.h"
 #include "cc-text.h"
+#include "cc-tooltips.h"
 #include "cc-widgets.h"
 
 /* ---- small helpers ---- */
@@ -131,6 +132,12 @@ cc_round_button (const char *icon_name, const char *tooltip, GCallback on_click,
   if (on_click != NULL)
     g_signal_connect (button, "clicked", on_click, data);
   return button;
+}
+
+void
+cc_round_button_set_icon_size (GtkWidget *button, int pixel_size)
+{
+  gtk_image_set_pixel_size (GTK_IMAGE (gtk_bin_get_child (GTK_BIN (button))), pixel_size);
 }
 
 GtkWidget *
@@ -330,7 +337,11 @@ cc_slider_row_set_value (GtkWidget *widget, double value)
 void
 cc_slider_row_set_icon_name (GtkWidget *widget, const char *icon)
 {
-  cc_icon_set (slider_row (widget)->image, CC_ICON (icon));
+  SliderRow *row = slider_row (widget);
+
+  cc_icon_set (row->image, CC_ICON (icon));
+  /* The Tahoe layout's icon after the track is the same one: muted, louder, quieter as it is. */
+  cc_icon_set (row->end_icon, CC_ICON (icon));
 }
 
 void
@@ -358,6 +369,7 @@ cc_slider_row_set_tahoe (GtkWidget *widget, gboolean tahoe)
 
   gtk_widget_set_visible (row->value_label, !tahoe);
   gtk_widget_set_visible (row->end_icon, tahoe);
+  gtk_box_set_spacing (GTK_BOX (widget), tahoe ? 8 : 6); /* Cinnamon's tahoe.css */
 }
 
 gboolean
@@ -453,9 +465,13 @@ cc_tile_new (const char *const *icon_names, const char *title, const char *subti
   tile->main = gtk_button_new ();
   gtk_widget_set_size_request (slot, 22, 22);
   tile->image = cc_icon_new (icon_names, 16, "caramos-cc-tile-icon");
-  gtk_box_pack_start (GTK_BOX (slot), tile->image, FALSE, FALSE, 0);
+  /* In the middle of the slot: "Kính kiểu macOS" makes it a 34 px badge (owner 21/12: the icon was at its left). */
+  gtk_box_set_center_widget (GTK_BOX (slot), tile->image);
   gtk_box_pack_start (GTK_BOX (content), slot, FALSE, FALSE, 0);
   gtk_box_set_spacing (GTK_BOX (content), 6);
+  /* The icon and the two lines in the middle of the tile together, the icon in the middle of the lines' height, as the
+   * Cinnamon applet lays them out: the icon was 1 px lower in the middle of the whole tile. */
+  gtk_widget_set_valign (content, GTK_ALIGN_CENTER);
   gtk_widget_set_valign (labels, GTK_ALIGN_CENTER);
   title_label = cc_label_new (title, "caramos-cc-tile-title", TRUE);
   tile->subtitle = cc_label_new (subtitle, "caramos-cc-tile-subtitle", TRUE);
@@ -535,6 +551,8 @@ cc_tile_set_badge (GtkWidget *widget, gboolean badge)
       g_free (tooltip);
       g_signal_connect (tile->toggle, "clicked", G_CALLBACK (tile_toggle_clicked), tile);
       g_object_set_data_full (G_OBJECT (widget), "cc-tile-toggle", tile->toggle, g_object_unref);
+      /* A tile already switched off (cc_tile_set_enabled) stays off: the badge switches it too. */
+      gtk_widget_set_sensitive (tile->toggle, gtk_widget_get_sensitive (tile->main));
     }
   g_object_ref (tile->slot);
   gtk_container_remove (GTK_CONTAINER (gtk_widget_get_parent (tile->slot)), tile->slot);
@@ -580,6 +598,12 @@ cc_tile_set_enabled (GtkWidget *widget, gboolean enabled)
   if (tile->arrow != NULL)
     gtk_widget_set_sensitive (tile->arrow, enabled);
   cc_set_class (tile->target, "caramos-cc-disabled", !enabled);
+}
+
+void
+cc_tile_set_icon_size (GtkWidget *widget, int pixel_size)
+{
+  gtk_image_set_pixel_size (GTK_IMAGE (tile_of (widget)->image), pixel_size);
 }
 
 void
@@ -787,6 +811,9 @@ cc_style_load (const char *accent, const char *trough)
   loaded_trough = g_strdup (trough);
   if (style_provider == NULL)
     {
+      path = data_path ("tooltips.css");
+      cc_tooltips_install (path);
+      g_free (path);
       style_provider = gtk_css_provider_new ();
       reset_provider = gtk_css_provider_new ();
       gtk_style_context_add_provider_for_screen (screen, GTK_STYLE_PROVIDER (style_provider),

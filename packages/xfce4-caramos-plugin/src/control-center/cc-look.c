@@ -322,10 +322,14 @@ cc_look_accent (CcLook *self)
   return self->active ? self->accent : NULL;
 }
 
+/* Cinnamon keeps the menus of a look's panel 7 px from the screen's edge (the Windows look's calendar, measured at
+ * 1920x1080 on 21/12): 6 px here, plus the card's 1 px border. CaramOS cổ điển (no look) keeps 4 px. */
 int
 cc_look_popup_edge (CcLook *self)
 {
-  return cc_look_quick (self) ? CC_LOOK_QUICK_EDGE : 4;
+  if (cc_look_quick (self))
+    return CC_LOOK_QUICK_EDGE;
+  return self->active ? 6 : 4;
 }
 
 int

@@ -75,6 +75,7 @@ struct _LnWinStart
   gboolean dark, opaque;
   View view;
   int selected;
+  gboolean picked; /* the selection moved by the keys since the query was typed: it follows its file (on_files_found) */
   char *preedit;
   guint search_id;
   LnFiles *files;      /* the files of the home folder for the search (ln-files.h) */
@@ -341,14 +342,20 @@ static GList *
 recent_files (guint limit)
 {
   GList *all = gtk_recent_manager_get_items (gtk_recent_manager_get_default ()), *out = NULL;
-  g_autoptr (GPtrArray) keep = g_ptr_array_new ();
+  g_autoptr (GPtrArray) sorted = g_ptr_array_new ();
+  guint kept = 0;
 
   for (GList *l = all; l != NULL; l = l->next)
-    if (gtk_recent_info_exists (l->data))
-      g_ptr_array_add (keep, l->data);
-  g_ptr_array_sort (keep, newer_first);
-  for (guint i = 0; i < keep->len && i < limit; i++)
-    out = g_list_prepend (out, gtk_recent_info_ref (keep->pdata[i]));
+    g_ptr_array_add (sorted, l->data);
+  g_ptr_array_sort (sorted, newer_first);
+  /* Sorted first, so the disk is read for the files shown and the missing ones before them, not the whole history
+   * (each exists() is a stat on the panel's thread, slow on a network folder). */
+  for (guint i = 0; i < sorted->len && kept < limit; i++)
+    if (gtk_recent_info_exists (sorted->pdata[i]))
+      {
+        out = g_list_prepend (out, gtk_recent_info_ref (sorted->pdata[i]));
+        kept++;
+      }
   g_list_free_full (all, (GDestroyNotify) gtk_recent_info_unref);
   return g_list_reverse (out);
 }
@@ -368,10 +375,12 @@ run (LnWinStart *ws, const char *const *argv)
 }
 
 static void
-open_uri (LnWinStart *ws, const char *uri)
+open_uri (LnWinStart *ws, const char *row_uri)
 {
   g_autoptr (GError) error = NULL;
   g_autoptr (GdkAppLaunchContext) context = NULL;
+  /* The row's: closing without the slide (no animations, no compositor) destroys the row, and its URI with it. */
+  g_autofree char *uri = g_strdup (row_uri);
 
   ln_winstart_hide (ws);
   if (ws->uri_hook != NULL && ws->uri_hook (uri, ws->uri_hook_data))
@@ -404,11 +413,16 @@ select_row (LnWinStart *ws, int index)
     {
       GtkAdjustment *adj = gtk_scrolled_window_get_vadjustment (GTK_SCROLLED_WINDOW (ws->scroll));
       GtkWidget *row = ws->rows->pdata[ws->selected];
+      /* The row's place in the content (the box in the viewport), as the adjustment counts: in the viewport it is
+       * already moved by the scroll, and each scroll after the first fell short by as much. */
+      GtkWidget *content = gtk_bin_get_child (GTK_BIN (ws->scroll));
       GtkAllocation a;
       int y = 0;
 
+      if (GTK_IS_VIEWPORT (content) && gtk_bin_get_child (GTK_BIN (content)) != NULL)
+        content = gtk_bin_get_child (GTK_BIN (content));
       gtk_widget_get_allocation (row, &a);
-      if (gtk_widget_translate_coordinates (row, gtk_bin_get_child (GTK_BIN (ws->scroll)), 0, 0, NULL, &y))
+      if (gtk_widget_translate_coordinates (row, content, 0, 0, NULL, &y))
         {
           if (y < gtk_adjustment_get_value (adj))
             gtk_adjustment_set_value (adj, y);
@@ -608,23 +622,31 @@ go_home (LnWinStart *ws)
 {
   int rows = ws->settings.pin_rows, recs = ws->settings.recommended;
   g_auto (GStrv) ids = NULL;
-  GtkWidget *grid;
+  GtkWidget *grid, *scroll, *home;
 
   ws->view = VIEW_HOME;
   clear_body (ws);
-  gtk_box_pack_start (GTK_BOX (ws->body), header_new (ws, _("Pinned"), _("All"), go_all, FALSE), FALSE, FALSE, 0);
+  /* In a scrolled box, the menu's height (place): on a short screen (1024 x 600) 3 rows of pins and 3 of files are
+   * taller than the menu, which then went past the screen's edge. */
+  scroll = styled (gtk_scrolled_window_new (NULL, NULL), "caramos-ws-scroll");
+  gtk_scrolled_window_set_policy (GTK_SCROLLED_WINDOW (scroll), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
+  home = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
+  gtk_container_add (GTK_CONTAINER (scroll), home);
+  gtk_box_pack_start (GTK_BOX (ws->body), scroll, TRUE, TRUE, 0);
+  ws->scroll = scroll;
+  gtk_box_pack_start (GTK_BOX (home), header_new (ws, _("Pinned"), _("All"), go_all, FALSE), FALSE, FALSE, 0);
   ids = ln_winstart_pins (ws->model, ws->settings.pins, LN_WS_COLUMNS * rows);
   grid = styled (gtk_grid_new (), "caramos-ws-grid");
   for (guint i = 0; ids[i] != NULL; i++)
     gtk_grid_attach (GTK_GRID (grid), tile_new (ws, ln_model_lookup (ws->model, ids[i])), i % LN_WS_COLUMNS,
                      i / LN_WS_COLUMNS, 1, 1);
-  gtk_box_pack_start (GTK_BOX (ws->body), grid, FALSE, FALSE, 0);
+  gtk_box_pack_start (GTK_BOX (home), grid, FALSE, FALSE, 0);
   if (recs > 0)
     {
       GList *recent = recent_files (recs);
 
-      gtk_box_pack_start (GTK_BOX (ws->body), header_new (ws, _("Recommended"), _("More"), go_more, FALSE), FALSE,
-                          FALSE, 0);
+      gtk_box_pack_start (GTK_BOX (home), header_new (ws, _("Recommended"), _("More"), go_more, FALSE), FALSE, FALSE,
+                          0);
       if (recent != NULL)
         {
           GtkWidget *box = styled (gtk_grid_new (), "caramos-ws-recs");
@@ -633,10 +655,10 @@ go_home (LnWinStart *ws)
           for (GList *l = recent; l != NULL; l = l->next, i++)
             gtk_grid_attach (GTK_GRID (box), rec_new (ws, l->data, (LN_WS_WIDTH - 2 * LN_WS_PAD) / 2), i % 2, i / 2, 1,
                              1);
-          gtk_box_pack_start (GTK_BOX (ws->body), box, FALSE, FALSE, 0);
+          gtk_box_pack_start (GTK_BOX (home), box, FALSE, FALSE, 0);
         }
       else
-        gtk_box_pack_start (GTK_BOX (ws->body), empty_new (_("Files you open will show up here.")), FALSE, FALSE, 0);
+        gtk_box_pack_start (GTK_BOX (home), empty_new (_("Files you open will show up here.")), FALSE, FALSE, 0);
       g_list_free_full (recent, (GDestroyNotify) gtk_recent_info_unref);
     }
   gtk_widget_show_all (ws->body);
@@ -854,6 +876,7 @@ ln_winstart_flush_search (LnWinStart *ws)
   g_autofree char *query = query_now (ws);
 
   g_clear_handle_id (&ws->search_id, g_source_remove);
+  ws->picked = FALSE;
   if (!ws->open)
     return;
   close_flyout (ws);
@@ -925,19 +948,30 @@ clear_search (LnWinStart *ws)
     go_home (ws);
 }
 
-/* Files found for the search shown: its "Tệp" group drawn again, the chosen row kept (files come last). */
+/* Files found for the search shown: its "Tệp" group drawn again, the chosen row kept (files come last). A file chosen
+ * with the keys stays chosen where the newer list puts it (the files are sorted again as the walk goes), else the same
+ * place: the first row chosen by the search itself stays the first, the best match. */
 static void
 on_files_found (GPtrArray *items, gboolean done, gpointer data)
 {
   LnWinStart *ws = data;
   g_autofree char *query = NULL;
+  g_autofree char *chosen = NULL;
 
   if (!ws->open || ws->view != VIEW_SEARCH)
     return;
   query = query_now (ws);
   if (!ln_files_is_for (ws->files, query))
     return;
+  if (ws->picked && ws->selected >= 0 && ws->selected < (int) ws->rows->len)
+    chosen = g_strdup (g_object_get_data (G_OBJECT (ws->rows->pdata[ws->selected]), "ln-uri"));
   go_search (ws, query, MAX (ws->selected, 0));
+  for (guint i = 0; chosen != NULL && i < ws->rows->len; i++)
+    if (g_strcmp0 (g_object_get_data (G_OBJECT (ws->rows->pdata[i]), "ln-uri"), chosen) == 0)
+      {
+        select_row (ws, (int) i);
+        break;
+      }
 }
 
 /* ---- the account and power menus ---- */
@@ -1224,10 +1258,15 @@ ln_winstart_key (LnWinStart *ws, guint keyval, GdkModifierType state)
     }
   if (n > 0)
     {
-      int from = ws->selected < 0 ? (move > 0 ? -1 : n) : ws->selected, to = from + move;
+      /* Nothing chosen yet: the first item going forward, the last going back (a whole row from nothing was the 6th
+       * tile, or none with fewer than 6 pins). */
+      int to = ws->selected < 0 ? (move > 0 ? 0 : n - 1) : ws->selected + move;
 
       if (to >= 0 && to < n)
-        select_row (ws, to);
+        {
+          select_row (ws, to);
+          ws->picked = TRUE;
+        }
     }
   return TRUE;
 }
@@ -1472,6 +1511,7 @@ gone (LnWinStart *ws)
     }
   /* Nothing kept while it is closed, as winstart.js. */
   ws->view = VIEW_HOME;
+  ws->picked = FALSE;
   clear_body (ws);
 }
 
@@ -1528,8 +1568,14 @@ place (LnWinStart *ws)
   ws->full = ln_winstart_height (ws->monitor.height, ws->bar, 0);
   if (ws->settings.pin_rows != 3 || ws->settings.recommended != 6)
     {
+      /* The home's scrolled box as tall as what it shows, for this measure only: the window takes its natural
+       * height (it is not resizable), so after it the box asks for no more than the menu gives it. */
+      if (ws->scroll != NULL)
+        gtk_scrolled_window_set_propagate_natural_height (GTK_SCROLLED_WINDOW (ws->scroll), TRUE);
       gtk_widget_set_size_request (ws->card, LN_WS_WIDTH, -1);
       gtk_widget_get_preferred_height_for_width (ws->card, LN_WS_WIDTH, NULL, &natural);
+      if (ws->scroll != NULL)
+        gtk_scrolled_window_set_propagate_natural_height (GTK_SCROLLED_WINDOW (ws->scroll), FALSE);
     }
   height = ln_winstart_height (ws->monitor.height, ws->bar, natural);
   gtk_widget_set_size_request (ws->card, LN_WS_WIDTH, height);
@@ -1558,6 +1604,8 @@ ln_winstart_show (LnWinStart *ws, const GdkRectangle *monitor, const GdkRectangl
       gone (ws);
     }
   ws->monitor = *monitor;
+  /* SHELF is what the menu sits on: the panel, or for a panel at a side what ln_window_show_at gives instead (the
+   * panel itself is as tall as the screen: the menu was 1 px high, above the screen). */
   ws->bar = shelf != NULL ? shelf->height : 48;
   ws->at_top = at_top;
   go_home (ws);

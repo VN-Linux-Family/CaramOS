@@ -192,11 +192,11 @@ Mỗi công cụ xong trước test đầu tiên cần nó: `qa-golden` ở GĐ0
 - **File hệ thống:**
   - mọi file, liên kết và thư mục (cả thư mục rỗng) trong các cây dưới đây: sha256 của file, đích của liên kết, quyền và chủ của từng mục;
   - `/etc` (trừ nội dung của `shadow`, `gshadow`, `machine-id`, khóa ssh, `NetworkManager/system-connections`) và `/usr/local`;
-  - chương trình và công cụ: `/usr/bin/caramos*`, `/usr/bin/mint-remove-application*`, `/usr/lib/linuxmint`, `/usr/share/linuxmint`;
+  - chương trình và công cụ: `/usr/bin/caramos*`, `/usr/bin/mint-remove-application*`, `/usr/lib/caramos`, `/usr/lib/linuxmint`, `/usr/share/linuxmint`;
   - desktop: `/usr/share/caramos*`, `/usr/share/cinnamon` (các file JS đã vá), `/usr/share/cinnamon2d`, `/usr/share/applications`, `/usr/share/nemo/actions`, `/usr/share/xfce4/helpers`, `/usr/share/xfce4/panel/plugins`, `/usr/share/glib-2.0/schemas/*.override`;
   - giao diện: hình nền CaramOS và hai thư mục `*-background-properties`, theme `CaramOS-Light` và `Cinnamon-Delight`, con trỏ `Bibata-Modern-Classic`, font `be-vietnam-pro`, `/usr/share/pixmaps`, và trong bộ icon `hicolor` chỉ các tên CaramOS ghi;
   - bốn bộ icon tải về (`Tela-circle`, `-light`, `-dark`, `Cinnamon-Delight-Icons`, khoảng 55.000 mục): mỗi thư mục một mã băm chung cho các mục trong đó, còn các tên CaramOS ghi (`caramos*`, `start-here*`, `linuxmint-logo-ring-symbolic*`, `fcitx-lotus*`) thì mỗi mục một dòng riêng;
-  - khởi động và bộ cài: `/boot/grub/themes/caramos`, `/usr/share/plymouth/themes`, `/usr/share/ubiquity-slideshow`, `/usr/lib/ubiquity/target-config`, CSS của màn đăng nhập (`/var/lib/lightdm/.config/gtk-3.0`);
+  - khởi động và bộ cài: `/boot/grub/themes/caramos`, `/usr/share/plymouth/themes`, `/usr/share/ubiquity-slideshow`, `/usr/lib/ubiquity/target-config`, phiên chạy thử tiếng Anh (`/usr/lib/systemd/system/caramos-live-english.service`), CSS của màn đăng nhập (`/var/lib/lightdm/.config/gtk-3.0`);
   - các chỗ khác CaramOS sửa: `/usr/share/distro-info`, `/usr/share/gvfs/remote-volume-monitors`, `/usr/share/package-data-downloads*`;
   - các cây này phủ mọi đường dẫn mà gói 1.7 sẽ nhận (`research/takeover-paths.txt`); một test của `tools/qa` báo lỗi khi có đường dẫn nằm ngoài.
 - **Nhận diện:** `/etc/os-release`, `/usr/lib/os-release`, `/etc/lsb-release`, `/etc/linuxmint/info`, `/etc/caramos-release`, `/etc/issue`, `/etc/issue.net`, `/etc/default/grub` và `grub.d`.

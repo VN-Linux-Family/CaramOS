@@ -1,0 +1,14 @@
+CaramOS colours for ChromeOS-theme
+
+This branch (caramos) of VN-Linux-Family/ChromeOS-theme recolours vinceliuice's ChromeOS-theme
+(https://github.com/vinceliuice/ChromeOS-theme, GPL-3.0) for CaramOS's default look: the green accent #2b6a44 / #327a50
+and green-grey surfaces in src/_sass/_colors.scss, windows rounded to 12 px, the CSS compiled again, the blue GTK 2
+pictures turned green (src/caramos/recolour.py).
+
+src/caramos/light and src/caramos/dark hold the Cinnamon shell theme, metacity-1 and xfwm4 window frames of
+vinceliuice's Fluent theme (https://github.com/vinceliuice/Fluent-gtk-theme, GPL-3.0, commit
+7a49a464b0188c340101c52965c18190b1c694cf, through its fork VN-Linux-Family/Fluent-gtk-theme), recoloured the same way.
+Both themes stay under the GNU General Public License version 3 (COPYING).
+
+No Google fonts, logos or wallpapers are used. CaramOS Looks (https://github.com/VN-Linux-Family/caramos-looks)
+builds the packs caramos-light and caramos-dark from these files.

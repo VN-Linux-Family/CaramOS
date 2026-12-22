@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: caramos-ota\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-22 11:12+0700\n"
+"POT-Creation-Date: 2026-12-23 01:39+0700\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -751,6 +751,42 @@ msgstr ""
 msgid "Got it"
 msgstr ""
 
+#: usr/lib/python3/dist-packages/caramos_ota/welcome.py:179
+msgid "Your computer"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ota/welcome.py:179
+msgid "Look"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ota/welcome.py:179
+msgid "Apps"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ota/welcome.py:184
+msgid "Welcome to CaramOS"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ota/welcome.py:213
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:588
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:615
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:689
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:722
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:179
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/report.py:124
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:396
+#: usr/share/caramos-ota/windows-transfer/caramos_transfer/app.py:225
+msgid "Back"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ota/welcome.py:275
+msgid "Next"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ota/welcome.py:275
+msgid "Finish"
+msgstr ""
+
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/analysis.py:67
 msgid "Wi-Fi"
 msgstr ""
@@ -1378,7 +1414,7 @@ msgstr ""
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/notify.py:45
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:64
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/scan.py:53
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/window.py:36
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/window.py:362
 #: usr/share/caramos-ota/applets/caramos-help@caramos/applet.js:174
 msgid "Driver Check"
 msgstr ""
@@ -1469,7 +1505,7 @@ msgid "{count} things need attention; everything else works."
 msgstr ""
 
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/export.py:144
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:155
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:157
 msgid "CaramOS found drivers for all the hardware it checked."
 msgstr ""
 
@@ -1505,7 +1541,7 @@ msgid "Suggestions"
 msgstr ""
 
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/export.py:165
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:279
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:282
 msgid "Hardware on this computer"
 msgstr ""
 
@@ -2090,17 +2126,6 @@ msgstr ""
 msgid "Not sent yet"
 msgstr ""
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:588
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:615
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:689
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:722
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:179
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/report.py:124
-#: usr/share/caramos-ota/lab/caramos_lab/app.py:396
-#: usr/share/caramos-ota/windows-transfer/caramos_transfer/app.py:225
-msgid "Back"
-msgstr ""
-
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:589
 msgid "Send without it"
 msgstr ""
@@ -2250,7 +2275,7 @@ msgid "Back to Driver Check"
 msgstr ""
 
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help_window.py:111
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/window.py:295
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/window.py:348
 msgid "Please wait until it finishes."
 msgstr ""
 
@@ -2594,111 +2619,111 @@ msgid_plural "Install %d drivers"
 msgstr[0] ""
 msgstr[1] ""
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:127
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:143
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:129
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:145
 msgid "This computer cannot get online yet"
 msgstr ""
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:130
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:148
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:132
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:150
 #, python-format
 msgid "%d thing needs your attention"
 msgid_plural "%d things need your attention"
 msgstr[0] ""
 msgstr[1] ""
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:131
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:154
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:133
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:156
 msgid "All drivers are installed"
 msgstr ""
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:135
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:137
 #, python-format
 msgid "Checked at %s"
 msgstr ""
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:144
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:146
 msgid ""
 "Without a working network card it cannot download drivers. Get online one of "
 "the ways below, then install the driver."
 msgstr ""
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:149
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:151
 msgid ""
 "Everything else works. Follow the steps below to finish setting up this "
 "computer."
 msgstr ""
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:151
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:153
 msgid "This computer works well with CaramOS"
 msgstr ""
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:152
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:154
 msgid ""
 "CaramOS found drivers for all the hardware it checked. You can install it "
 "with confidence."
 msgstr ""
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:157
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:159
 #, python-format
 msgid ""
 "Checked %(kinds)d kinds of hardware; this computer has %(found)d of them."
 msgstr ""
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:160
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:162
 msgid ""
 "You are trying CaramOS from the USB stick. After installing CaramOS, Driver "
 "Check runs again at the first login."
 msgstr ""
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:163
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:165
 msgid "This is a virtual machine: graphics are not checked."
 msgstr ""
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:170
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:172
 msgid "You are online now. Follow the steps below."
 msgstr ""
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:183
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:185
 msgid "Plug a network cable into the computer's network port."
 msgstr ""
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:185
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:187
 msgid ""
 "Use your phone's internet: connect the phone with a USB cable and turn on "
 "USB tethering. Android: Settings → Hotspot & tethering → USB tethering. "
 "iPhone: turn on Personal Hotspot, connect the cable and tap Trust."
 msgstr ""
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:190
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:192
 msgid ""
 "No way to get online? Plug in the CaramOS USB stick: the Broadcom driver "
 "installs from it."
 msgstr ""
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:203
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:205
 msgid "Waiting for a connection… This page updates by itself."
 msgstr ""
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:205
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:207
 msgid "How to get online"
 msgstr ""
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:246
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:249
 msgid "Needs internet"
 msgstr ""
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:252
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:255
 msgid "This device on linux-hardware.org"
 msgstr ""
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:300
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:303
 msgid ""
 "A Canon laser printer on the office network that needs Canon's driver, such "
 "as the LBP6300dn?"
 msgstr ""
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:304
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:307
 msgid "Add printer…"
 msgstr ""
 
@@ -2738,51 +2763,51 @@ msgstr[1] ""
 msgid "No extra driver needed"
 msgstr ""
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/window.py:54
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/window.py:77
 #, python-format
 msgid ""
 "Demo: made-up hardware (%s) to show the app. This is NOT a check of this "
 "computer."
 msgstr ""
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/window.py:58
-msgid "Driver Check (demo)"
-msgstr ""
-
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/window.py:166
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/window.py:210
 msgid "Save the hardware report"
 msgstr ""
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/window.py:168
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/window.py:212
 msgid "Web page"
 msgstr ""
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/window.py:184
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/window.py:228
 #, python-brace-format
 msgid "The report could not be saved: {error}"
 msgstr ""
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/window.py:186
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/window.py:230
 #, python-brace-format
 msgid "Report saved as “{name}”."
 msgstr ""
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/window.py:200
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/window.py:244
 msgid "This tool is not installed on this computer."
 msgstr ""
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/window.py:219
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/window.py:263
 #, python-format
 msgid "Set up the Canon printer at %s"
 msgstr ""
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/window.py:235
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/window.py:279
 msgid "Not installed: the password was not entered."
 msgstr ""
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/window.py:250
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/window.py:294
 #, python-format
 msgid "Driver Check could not install %s."
+msgstr ""
+
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/window.py:366
+msgid "Driver Check (demo)"
 msgstr ""
 
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:45
@@ -3286,48 +3311,48 @@ msgstr ""
 msgid "Could not open “%(file)s” with %(app)s."
 msgstr ""
 
-#: usr/share/caramos-ota/remove-application/caramos_remove_application.py:168
+#: usr/share/caramos-ota/remove-application/caramos_remove_application.py:185
 msgid ""
 "It is the Vietnamese input method of CaramOS: without it, you cannot type "
 "Vietnamese any more."
 msgstr ""
 
-#: usr/share/caramos-ota/remove-application/caramos_remove_application.py:169
+#: usr/share/caramos-ota/remove-application/caramos_remove_application.py:186
 msgid "It is part of CaramOS: the computer needs it to work properly."
 msgstr ""
 
-#: usr/share/caramos-ota/remove-application/caramos_remove_application.py:179
+#: usr/share/caramos-ota/remove-application/caramos_remove_application.py:196
 msgid "This app cannot be uninstalled"
 msgstr ""
 
-#: usr/share/caramos-ota/remove-application/caramos_remove_application.py:181
+#: usr/share/caramos-ota/remove-application/caramos_remove_application.py:198
 msgid "Uninstall"
 msgstr ""
 
-#: usr/bin/caramos-clipboard:82
+#: usr/bin/caramos-clipboard:189
 msgid "Clipboard history needs CopyQ"
 msgstr ""
 
-#: usr/bin/caramos-clipboard:83
+#: usr/bin/caramos-clipboard:190
 msgid "Install it, then press Super+V again: sudo apt install copyq"
 msgstr ""
 
-#: usr/bin/caramos-clipboard:97
+#: usr/bin/caramos-clipboard:207
 msgid "Clipboard history is on"
 msgstr ""
 
-#: usr/bin/caramos-clipboard:98
+#: usr/bin/caramos-clipboard:208
 msgid ""
 "From now on, what you copy is kept, also after a restart: Super+V pastes it "
-"again. CopyQ, the scissors in the system tray, keeps it; its Preferences can "
-"turn this off."
+"again. To turn this off, open CopyQ from the start menu, then its "
+"Preferences."
 msgstr ""
 
-#: usr/bin/caramos-clipboard:101
+#: usr/bin/caramos-clipboard:211
 msgid "Nothing copied yet"
 msgstr ""
 
-#: usr/bin/caramos-clipboard:101
+#: usr/bin/caramos-clipboard:211
 msgid "Copy some text or a picture (Ctrl+C), then press Super+V again."
 msgstr ""
 

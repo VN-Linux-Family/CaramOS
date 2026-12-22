@@ -1,0 +1,10 @@
+# This file is sourced by Xsession(5), not executed.
+# CaramOS: CopyQ, which keeps what Super+V shows, without its icon in the tray. Once for each user whose Super+V turned
+# CopyQ on before that (caramos-clipboard hides the icon by itself since), before CopyQ starts.
+
+CARAMOS_CLIPBOARD_STATE="${XDG_STATE_HOME:-$HOME/.local/state}/caramos"
+if [ -e "$CARAMOS_CLIPBOARD_STATE/clipboard-history" ] && [ ! -e "$CARAMOS_CLIPBOARD_STATE/clipboard-no-icon" ] && \
+    [ -x /usr/bin/caramos-clipboard ]; then
+  timeout 10 /usr/bin/caramos-clipboard --hide-icon </dev/null || true
+fi
+unset CARAMOS_CLIPBOARD_STATE

@@ -37,9 +37,12 @@ class MigrationRunnerTests(unittest.TestCase):
             patch("caramos_ota_update.runner.mark_migration_complete"),
             patch("caramos_ota_update.runner.mark_applied"),
             patch.object(runner, "_run_one") as run_one,
+            patch("caramos_ota_update.runner.look_sources_changed") as look_sources_changed,
         ):
             runner.run(current_version="1.0.15", target_version="1.0.16")
 
+        # CaramOS Looks' applet copies are made again at the next login (tests/test_customize_packaging.py).
+        look_sources_changed.assert_called_once_with()
         start.assert_called_once_with(
             target_version="1.0.16",
             migration_ids=[
@@ -113,11 +116,13 @@ class MigrationRunnerTests(unittest.TestCase):
                 "20261205100100_print_queue",
                 "20261205100200_xfce_timed_screenshot",
                 "20261209200000_fcitx5_no_freeze_at_theme_change",
+                "20261210100000_boot_screen_khe",
                 "20261210120000_nemo_menu_spaces",
                 "20261210180000_vietnamese_dates_and_files_icon",
                 "20261210190000_login_names_readable",
                 "20261210200000_whisker_favourites_fallback",
                 "20261211140000_xfce_file_dialogs_fit",
+                "20261211160000_look_extension_for_everyone",
                 "20261212120000_computer_lab_veyon_4_11_7",
                 "20261212160000_theme_setup_first_login_only",
                 "20261213170000_hide_mint_update",
@@ -132,11 +137,14 @@ class MigrationRunnerTests(unittest.TestCase):
                 "20261215150000_cinnamon_no_firmware_refresh",
                 "20261215210000_lighten_cinnamon_session",
                 "20261215220000_bluetooth_waits_flameshot_dbus",
+                "20261216100000_invite_to_new_look",
+                "20261216100100_start_menu_caramos_first",
+                "20261216100200_whisker_caramos_first",
                 "20261218100000_app_center_desktop_icon",
                 "20261220120000_lunar_mark_orange",
             ],
         )
-        self.assertEqual(91, run_one.call_count)
+        self.assertEqual(96, run_one.call_count)
         self.assertEqual(
             [
                 "20260805111120_update_taskbar_pins_cleanup_desktop",
@@ -209,11 +217,13 @@ class MigrationRunnerTests(unittest.TestCase):
                 "20261205100100_print_queue",
                 "20261205100200_xfce_timed_screenshot",
                 "20261209200000_fcitx5_no_freeze_at_theme_change",
+                "20261210100000_boot_screen_khe",
                 "20261210120000_nemo_menu_spaces",
                 "20261210180000_vietnamese_dates_and_files_icon",
                 "20261210190000_login_names_readable",
                 "20261210200000_whisker_favourites_fallback",
                 "20261211140000_xfce_file_dialogs_fit",
+                "20261211160000_look_extension_for_everyone",
                 "20261212120000_computer_lab_veyon_4_11_7",
                 "20261212160000_theme_setup_first_login_only",
                 "20261213170000_hide_mint_update",
@@ -228,6 +238,9 @@ class MigrationRunnerTests(unittest.TestCase):
                 "20261215150000_cinnamon_no_firmware_refresh",
                 "20261215210000_lighten_cinnamon_session",
                 "20261215220000_bluetooth_waits_flameshot_dbus",
+                "20261216100000_invite_to_new_look",
+                "20261216100100_start_menu_caramos_first",
+                "20261216100200_whisker_caramos_first",
                 "20261218100000_app_center_desktop_icon",
                 "20261220120000_lunar_mark_orange",
             ],

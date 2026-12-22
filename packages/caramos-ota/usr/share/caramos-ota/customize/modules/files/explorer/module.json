@@ -1,0 +1,158 @@
+{
+  "schema": 1,
+  "slot": "files",
+  "id": "explorer",
+  "name": {
+    "vi": "Kiểu Explorer",
+    "en": "Explorer style"
+  },
+  "description": {
+    "vi": "Thanh bên có dòng cao, mục đang chọn tô xám nhẹ",
+    "en": "Tall sidebar rows, light grey selection"
+  },
+  "gtk": "gtk.css",
+  "options": [
+    {
+      "key": "view",
+      "type": "choice",
+      "label": {
+        "vi": "Cách xem",
+        "en": "View"
+      },
+      "default": "system",
+      "choices": [
+        {
+          "value": "system",
+          "label": {
+            "vi": "Mặc định của máy",
+            "en": "System default"
+          }
+        },
+        {
+          "value": "icon",
+          "label": {
+            "vi": "Biểu tượng",
+            "en": "Icons"
+          }
+        },
+        {
+          "value": "list",
+          "label": {
+            "vi": "Danh sách",
+            "en": "List"
+          }
+        },
+        {
+          "value": "compact",
+          "label": {
+            "vi": "Gọn",
+            "en": "Compact"
+          }
+        }
+      ]
+    },
+    {
+      "key": "icon_size",
+      "type": "choice",
+      "label": {
+        "vi": "Cỡ biểu tượng",
+        "en": "Icon size"
+      },
+      "default": "system",
+      "choices": [
+        {
+          "value": "system",
+          "label": {
+            "vi": "Mặc định của máy",
+            "en": "System default"
+          }
+        },
+        {
+          "value": "small",
+          "label": {
+            "vi": "Nhỏ",
+            "en": "Small"
+          }
+        },
+        {
+          "value": "normal",
+          "label": {
+            "vi": "Vừa",
+            "en": "Medium"
+          }
+        },
+        {
+          "value": "large",
+          "label": {
+            "vi": "Lớn",
+            "en": "Large"
+          }
+        }
+      ]
+    },
+    {
+      "key": "sidebar",
+      "type": "choice",
+      "label": {
+        "vi": "Thanh bên",
+        "en": "Sidebar"
+      },
+      "default": "system",
+      "choices": [
+        {
+          "value": "system",
+          "label": {
+            "vi": "Mặc định của máy",
+            "en": "System default"
+          }
+        },
+        {
+          "value": "show",
+          "label": {
+            "vi": "Hiện",
+            "en": "Shown"
+          }
+        },
+        {
+          "value": "hide",
+          "label": {
+            "vi": "Ẩn",
+            "en": "Hidden"
+          }
+        }
+      ]
+    },
+    {
+      "key": "path",
+      "type": "choice",
+      "label": {
+        "vi": "Đường dẫn",
+        "en": "Path"
+      },
+      "default": "system",
+      "choices": [
+        {
+          "value": "system",
+          "label": {
+            "vi": "Mặc định của máy",
+            "en": "System default"
+          }
+        },
+        {
+          "value": "buttons",
+          "label": {
+            "vi": "Nút bấm",
+            "en": "Buttons"
+          }
+        },
+        {
+          "value": "entry",
+          "label": {
+            "vi": "Ô gõ địa chỉ",
+            "en": "Address box"
+          }
+        }
+      ]
+    }
+  ]
+}

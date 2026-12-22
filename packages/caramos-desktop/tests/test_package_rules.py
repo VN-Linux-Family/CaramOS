@@ -348,6 +348,10 @@ def desktop_source_files(package_dir: Path) -> list[Path]:
 # --- MS-14: no apt in a package script -------------------------------------------------------------------------------
 
 
+# Lines that only tell a person what to type (lib/boot.sh): the whole line, so that nothing can run beside the words.
+MS14_ADVICE = ('next="sudo apt --fix-broken install, and $next"',)
+
+
 def ms14_apt(deb_paths: list[Path]) -> list[str]:
     found = []
     for deb in deb_paths:
@@ -358,7 +362,7 @@ def ms14_apt(deb_paths: list[Path]) -> list[str]:
                 if script.name not in SCRIPT_NAMES:
                     continue
                 for number, line in enumerate(script.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
-                    if APT_RE.search(line):
+                    if APT_RE.search(line) and line.strip() not in MS14_ADVICE:
                         found.append(f"{deb.name}: {script.name}:{number}: {line.strip()}")
     return found
 
@@ -718,6 +722,14 @@ class Ms14NegativeTests(TempFolderCase):
         )
         deb = make_deb(self.tmp, "fake", postinst=script)
         self.assertEqual(len(ms14_apt([deb])), 3)
+
+    def test_ms14_leaves_the_advice_alone_and_nothing_beside_it(self) -> None:
+        advice = MS14_ADVICE[0]
+        self.assertEqual(ms14_apt([make_deb(self.tmp, "advice", postinst=f"#!/bin/sh\n    {advice}\n")]), [])
+        for number, line in enumerate((f"{advice}; apt install x", "sudo apt --fix-broken install")):
+            deb = make_deb(self.tmp, f"beside{number}", postinst=f"#!/bin/sh\n{line}\n")
+            with self.subTest(line=line):
+                self.assertEqual(len(ms14_apt([deb])), 1)
 
     def test_ms14_leaves_apt_folders_and_other_words_alone(self) -> None:
         deb = make_deb(

@@ -1,0 +1,530 @@
+#!/usr/bin/python3 -IB
+"""firefox-policies merge|remove --root DIR: CaramOS's entries in Firefox's policies of the system in DIR.
+
+Firefox asks "Allow … to open the … link with …?" before it hands a link of another program to that program. The
+policy AutoLaunchProtocolsFromOrigins skips the question for one scheme, and only when the link comes from the listed
+sites. CaramOS lists three: Google's and Microsoft's sign-in pages for Online Accounts, and the apps website's
+caramos-app links (/usr/share/caramos/firefox/policies.json, the file of the 1.5.4 ISO).
+
+Firefox reads one file, /etc/firefox/policies/policies.json, and others write it too: an administrator, and CaramOS
+Doanh nghiệp (caramos-business agent/src/sections/browser.rs). So it is neither a conffile nor a diversion: the entries
+are merged into whatever is there, and taken out again at removal.
+
+merge   caramos-ota's rule (caramos_ota_update.firefox_policies.merged): every other key, entry and origin stays; a
+        missing entry is added, a missing origin is added to the first entry of its scheme. Without the file it starts
+        from Mint's /usr/lib/firefox/distribution/policies.json, which Firefox no longer reads once /etc has one, else
+        from {}.
+remove  takes our origins out of the entries of our schemes; an entry left without origins goes, then an empty policy,
+        then a file without a policy, then the empty folders /etc/firefox/policies and /etc/firefox.
+
+The file is written only when something changes: through a temporary file that is synced and renamed, with the mode
+and owner of the old file (0644 for a new one). A file that changed while the program worked is read again. Everything
+that is not ours keeps its meaning: duplicate keys stay (Firefox, like Python, takes the last), numbers keep their
+text, a BOM stays. What can change is the form: two spaces of indentation, one key or entry per line, non-ASCII
+characters as they are instead of \\u escapes (except lone surrogates), "\\/" written "/".
+
+Exit status: 0 done, or nothing to do; 3 the file is not a regular file, or not a JSON object of policies (a link, a
+trailing comma...): "firefox: <path> is not a policies file, left as it is", nothing written; 2 wrong arguments;
+1 anything else, such as a full disk.
+
+DIR is the root, as in a chroot: a link at the place of a folder is followed inside DIR, an absolute target starts at
+DIR, no .. leads out of it; a link at the place of the file itself is not followed.
+"""
+
+from __future__ import annotations
+
+import errno
+import json
+import os
+import re
+import stat
+import sys
+
+POLICIES = "/etc/firefox/policies/policies.json"
+DISTRIBUTION = "/usr/lib/firefox/distribution/policies.json"
+SHIPPED = "/usr/share/caramos/firefox/policies.json"
+KEY = "AutoLaunchProtocolsFromOrigins"
+TEMPORARY = ".caramos-new"
+BOM = "\ufeff"
+NOT_OURS = 3
+USAGE = "usage: firefox-policies merge|remove --root DIR"
+# Folders that merge makes: those of POLICIES below /etc.
+MADE_FOLDERS = ("/etc/firefox/policies", "/etc/firefox")
+# Tries when the file changes under the program's hands, each time read again.
+TRIES = 5
+DIRECTORY = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
+SURROGATE_RE = re.compile("[\ud800-\udfff]")
+
+
+class NotPolicies(Exception):
+    """The file is not one this program may change."""
+
+
+class Changed(Exception):
+    """The file changed between reading and writing."""
+
+
+# --- JSON that keeps what is not ours -------------------------------------------------------------------------------
+
+
+class Object(list):
+    """A JSON object as the list of its [key, value] pairs, duplicates and order kept. A key's value is its last one,
+    as for Firefox's parser and Python's."""
+
+    def get(self, key: str, default=None):
+        for name, value in reversed(self):
+            if name == key:
+                return value
+        return default
+
+    def count(self, key: str) -> int:  # type: ignore[override]
+        return sum(1 for name, _ in self if name == key)
+
+    def set(self, key: str, value) -> None:
+        """The last pair of this key gets the value; a new key goes at the end."""
+        for pair in reversed(self):
+            if pair[0] == key:
+                pair[1] = value
+                return
+        self.append([key, value])
+
+    def delete(self, key: str) -> None:
+        self[:] = [pair for pair in self if pair[0] != key]
+
+
+class Number:
+    """A JSON number with the text it was written with: 1.0, 1e3 and 12345678901234567890 stay as they are."""
+
+    def __init__(self, text: str) -> None:
+        self.text = text
+
+
+def _reject(name: str):
+    raise ValueError(f"{name} is not JSON")
+
+
+def parse(data: bytes) -> tuple[bool, object]:
+    """(whether a UTF-8 BOM was there, the document). ValueError when it is not JSON in UTF-8."""
+    text = data.decode("utf-8")
+    bom = text.startswith(BOM)
+    document = json.loads(
+        text[1:] if bom else text,
+        object_pairs_hook=lambda pairs: Object([key, value] for key, value in pairs),
+        parse_int=Number,
+        parse_float=Number,
+        parse_constant=_reject,
+    )
+    return bom, document
+
+
+def _string(text: str) -> str:
+    quoted = json.dumps(text, ensure_ascii=False)
+    # A lone surrogate (written \ud800 in the file) cannot be UTF-8: it stays an escape.
+    return SURROGATE_RE.sub(lambda match: f"\\u{ord(match[0]):04x}", quoted)
+
+
+def dump(value, depth: int = 0) -> str:
+    """The value as Python's json.dumps(indent=2, ensure_ascii=False) writes it, numbers with their own text."""
+    inner = "  " * (depth + 1)
+    if isinstance(value, Object):
+        if not value:
+            return "{}"
+        items = [f"{inner}{_string(key)}: {dump(item, depth + 1)}" for key, item in value]
+    elif isinstance(value, list):
+        if not value:
+            return "[]"
+        items = [f"{inner}{dump(item, depth + 1)}" for item in value]
+    elif isinstance(value, Number):
+        return value.text
+    elif isinstance(value, str):
+        return _string(value)
+    else:
+        return json.dumps(value)  # true, false, null
+    opening, closing = ("{", "}") if isinstance(value, Object) else ("[", "]")
+    return opening + "\n" + ",\n".join(items) + "\n" + "  " * depth + closing
+
+
+def text_of(bom: bool, document: Object) -> bytes:
+    return ((BOM if bom else "") + dump(document) + "\n").encode("utf-8")
+
+
+def _array(value) -> bool:
+    """A JSON array; an Object is a list too, but not an array."""
+    return isinstance(value, list) and not isinstance(value, Object)
+
+
+# --- The rules ------------------------------------------------------------------------------------------------------
+
+
+def merge(document, entries: list[dict]) -> bool:
+    """Add the entries to the document, in place; True when something changed. NotPolicies for a document that is no
+    object, or whose policies or whose list of our policy are of another kind: Firefox would not read them, and
+    nothing of theirs may be lost."""
+    if not isinstance(document, Object):
+        raise NotPolicies
+    changed = False
+    policies = document.get("policies")
+    if policies is None and document.count("policies") == 0:
+        policies = Object()
+        document.set("policies", policies)
+        changed = True
+    if not isinstance(policies, Object):
+        raise NotPolicies
+    current = policies.get(KEY)
+    if current is None and policies.count(KEY) == 0:
+        current = []
+        policies.set(KEY, current)
+        changed = True
+    if not _array(current):
+        raise NotPolicies
+    for wanted in entries:
+        same = [entry for entry in current if isinstance(entry, Object) and entry.get("protocol") == wanted["protocol"]]
+        if not same:
+            origins = list(wanted["allowed_origins"])
+            current.append(Object([["protocol", wanted["protocol"]], ["allowed_origins", origins]]))
+            changed = True
+            continue
+        if same[0].count("allowed_origins") == 0:
+            same[0].set("allowed_origins", [])
+            changed = True
+        origins = same[0].get("allowed_origins")
+        if _array(origins):
+            for origin in wanted["allowed_origins"]:
+                if origin not in [item for item in origins if isinstance(item, str)]:
+                    origins.append(origin)
+                    changed = True
+    return changed
+
+
+def remove(document, entries: list[dict]) -> tuple[bool, bool]:
+    """Take our origins out of the document, in place: (whether something changed, whether nothing is left in it, so
+    the file goes). NotPolicies for a document that is no object."""
+    if not isinstance(document, Object):
+        raise NotPolicies
+    policies = document.get("policies")
+    if not isinstance(policies, Object):
+        return False, False
+    current = policies.get(KEY)
+    if not _array(current):
+        return False, False
+    ours: dict[str, set[str]] = {}
+    for entry in entries:
+        ours.setdefault(entry["protocol"], set()).update(entry["allowed_origins"])
+    changed = False
+    kept = []
+    for entry in current:
+        protocol = entry.get("protocol") if isinstance(entry, Object) else None
+        origins = entry.get("allowed_origins") if isinstance(entry, Object) else None
+        if not isinstance(protocol, str) or protocol not in ours or not _array(origins):
+            kept.append(entry)
+            continue
+        left = [origin for origin in origins if not (isinstance(origin, str) and origin in ours[protocol])]
+        if len(left) == len(origins):
+            kept.append(entry)
+            continue
+        changed = True
+        if left:
+            origins[:] = left
+            kept.append(entry)
+    if not changed:
+        return False, False
+    current[:] = kept
+    # A key that is there more than once stays: without the last one, an earlier one would count.
+    if not current and policies.count(KEY) == 1:
+        policies.delete(KEY)
+    empty = not policies and document.count("policies") == 1 and len(document) == 1
+    return True, empty
+
+
+# --- Files inside the root ------------------------------------------------------------------------------------------
+
+
+class Root:
+    """DIR, with paths resolved as in a chroot through descriptors, so no link leads out of it."""
+
+    def __init__(self, path: str) -> None:
+        self.fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
+
+    def folder(self, path: str, *, make: bool = False) -> int | None:
+        """A descriptor of the folder at the target path, links followed inside the root; None when it is not there.
+        With make, missing folders of the path itself are made (0755), never at a place that a link names. NotPolicies
+        when something on the way is no folder, or a link names a place the root does not have and make is set."""
+        waiting = [(name, False) for name in reversed(path.split("/"))]
+        found: list[str] = []
+        fd = os.dup(self.fd)
+        links = 0
+        try:
+            while waiting:
+                name, from_link = waiting.pop()
+                if name in ("", "."):
+                    continue
+                if name == "..":
+                    found = found[:-1]
+                    os.close(fd)
+                    fd = self._walk(found)
+                    continue
+                try:
+                    inner = os.open(name, DIRECTORY, dir_fd=fd)
+                except FileNotFoundError:
+                    if not make:
+                        return None
+                    if from_link:
+                        raise NotPolicies from None
+                    try:
+                        os.mkdir(name, 0o755, dir_fd=fd)
+                    except FileExistsError:
+                        pass
+                    inner = os.open(name, DIRECTORY, dir_fd=fd)
+                    os.fchmod(inner, 0o755)
+                except OSError as error:
+                    if error.errno not in (errno.ELOOP, errno.ENOTDIR):
+                        raise
+                    try:
+                        target = os.readlink(name, dir_fd=fd)
+                    except OSError:
+                        raise NotPolicies from None  # a file, not a link
+                    links += 1
+                    if links > 40:
+                        raise NotPolicies from None
+                    if target.startswith("/"):
+                        found = []
+                        os.close(fd)
+                        fd = os.dup(self.fd)
+                    waiting += [(part, True) for part in reversed(target.split("/"))]
+                    continue
+                os.close(fd)
+                fd = inner
+                found.append(name)
+            result, fd = fd, -1
+            return result
+        finally:
+            if fd >= 0:
+                os.close(fd)
+
+    def _walk(self, names: list[str]) -> int:
+        fd = os.dup(self.fd)
+        for name in names:
+            inner = os.open(name, DIRECTORY, dir_fd=fd)
+            os.close(fd)
+            fd = inner
+        return fd
+
+    def read_any(self, path: str) -> bytes | None:
+        """The bytes of a file that is only read, links followed inside the root; None when it cannot be read."""
+        for _ in range(40):
+            folder_path, name = os.path.split(path)
+            try:
+                folder = self.folder(folder_path)
+            except (OSError, NotPolicies):
+                return None
+            if folder is None:
+                return None
+            try:
+                try:
+                    found = _read_regular(folder, name)
+                    return found[0] if found is not None else None
+                except NotPolicies:
+                    target = os.readlink(name, dir_fd=folder)
+            except OSError:
+                return None
+            finally:
+                os.close(folder)
+            # A .. above the root stays at the root, as in a chroot.
+            path = os.path.normpath(os.path.join(folder_path, target))
+        return None
+
+    def remove_empty_folders(self) -> None:
+        """rmdir /etc/firefox/policies, then /etc/firefox, when empty and real folders (not links)."""
+        for path in MADE_FOLDERS:
+            parent, name = os.path.split(path)
+            try:
+                fd = self._walk([part for part in parent.split("/") if part])
+            except OSError:
+                continue
+            try:
+                os.rmdir(name, dir_fd=fd)
+                os.fsync(fd)
+            except OSError:
+                pass
+            finally:
+                os.close(fd)
+
+
+def _read_regular(folder: int, name: str) -> tuple[bytes, os.stat_result] | None:
+    """(bytes, stat) of the regular file `name` in the folder; None when there is none; NotPolicies for anything else
+    at that place, a link included."""
+    try:
+        fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC | os.O_NOCTTY, dir_fd=folder)
+    except FileNotFoundError:
+        return None
+    except OSError as error:
+        if error.errno in (errno.ELOOP, errno.EISDIR, errno.ENXIO):
+            raise NotPolicies from None
+        raise
+    try:
+        status = os.fstat(fd)
+        if not stat.S_ISREG(status.st_mode):
+            raise NotPolicies
+        chunks = []
+        while chunk := os.read(fd, 1 << 16):
+            chunks.append(chunk)
+        return b"".join(chunks), status
+    finally:
+        os.close(fd)
+
+
+def _same(folder: int, name: str, before: os.stat_result | None) -> bool:
+    """Whether the file at the name is still the one read (or still missing)."""
+    try:
+        now = os.stat(name, dir_fd=folder, follow_symlinks=False)
+    except FileNotFoundError:
+        return before is None
+    if before is None:
+        return False
+    fields = ("st_dev", "st_ino", "st_size", "st_mtime_ns", "st_ctime_ns", "st_mode")
+    return all(getattr(now, field) == getattr(before, field) for field in fields)
+
+
+def _remove_temporary(folder: int, name: str) -> None:
+    """A temporary file left by a killed run goes; it is never written through, as it may be a link now."""
+    try:
+        os.unlink(name + TEMPORARY, dir_fd=folder)
+    except FileNotFoundError:
+        pass
+
+
+def _write(folder: int, name: str, data: bytes, before: os.stat_result | None) -> None:
+    """Put the data at the name: a temporary file with its final mode and owner, synced, then renamed over the old
+    file (or linked to the name, which fails when a file came meanwhile), and the folder synced. Changed when the file
+    is no longer the one read."""
+    temporary = name + TEMPORARY
+    _remove_temporary(folder, name)
+    old_umask = os.umask(0o077)
+    try:
+        fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600,
+                     dir_fd=folder)
+    finally:
+        os.umask(old_umask)
+    try:
+        try:
+            view = memoryview(data)
+            while view:
+                view = view[os.write(fd, view):]
+            if before is not None:
+                os.fchown(fd, before.st_uid, before.st_gid)
+                os.fchmod(fd, stat.S_IMODE(before.st_mode))
+            else:
+                os.fchmod(fd, 0o644)
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+        if not _same(folder, name, before):
+            raise Changed
+        if before is not None:
+            os.rename(temporary, name, src_dir_fd=folder, dst_dir_fd=folder)
+        else:
+            try:
+                os.link(temporary, name, src_dir_fd=folder, dst_dir_fd=folder, follow_symlinks=False)
+            except FileExistsError:
+                raise Changed from None
+            os.unlink(temporary, dir_fd=folder)
+        os.fsync(folder)
+    except BaseException:
+        _remove_temporary(folder, name)
+        raise
+
+
+def _delete(folder: int, name: str, before: os.stat_result) -> None:
+    if not _same(folder, name, before):
+        raise Changed
+    os.unlink(name, dir_fd=folder)
+    os.fsync(folder)
+
+
+def _entries(root: Root) -> list[dict]:
+    data = root.read_any(SHIPPED)
+    if data is None:
+        raise OSError(f"{SHIPPED} cannot be read")
+    return json.loads(data.decode("utf-8"))["policies"][KEY]
+
+
+def _start(root: Root, entries: list[dict]) -> tuple[bool, Object, None]:
+    """What a missing file starts from: Mint's distribution file when it is one the merge can take, else {}."""
+    data = root.read_any(DISTRIBUTION)
+    if data is not None:
+        try:
+            bom, document = parse(data)
+            merge(document, entries)  # NotPolicies when it cannot take them; merged again below, which adds nothing
+            return bom, document, None
+        except (ValueError, NotPolicies):
+            pass
+    return False, Object(), None
+
+
+def _once(root: Root, action: str, entries: list[dict]) -> str | None:
+    """One try of the action; the message to print, if any."""
+    folder_path, name = os.path.split(POLICIES)
+    folder = root.folder(folder_path, make=action == "merge")
+    if folder is None:  # remove, and no folder: what is left of a removal that was cut
+        root.remove_empty_folders()
+        return None
+    try:
+        _remove_temporary(folder, name)
+        found = _read_regular(folder, name)
+        if found is None and action == "remove":
+            root.remove_empty_folders()
+            return None
+        if found is None:
+            bom, document, before = _start(root, entries)
+        else:
+            data, before = found
+            try:
+                bom, document = parse(data)
+            except ValueError:
+                raise NotPolicies from None
+        if action == "merge":
+            if not merge(document, entries) and before is not None:
+                return None
+            _write(folder, name, text_of(bom, document), before)
+            return f"firefox: CaramOS's entries are in {POLICIES}"
+        changed, empty = remove(document, entries)
+        if not changed:
+            return None
+        if empty:
+            _delete(folder, name, before)
+            root.remove_empty_folders()
+            return f"firefox: {POLICIES} held only CaramOS's entries and is removed"
+        _write(folder, name, text_of(bom, document), before)
+        return f"firefox: CaramOS's entries are out of {POLICIES}"
+    finally:
+        os.close(folder)
+
+
+def main(argv: list[str]) -> int:
+    if len(argv) != 3 or argv[0] not in ("merge", "remove") or argv[1] != "--root" or not argv[2]:
+        print(USAGE, file=sys.stderr)
+        return 2
+    action = argv[0]
+    try:
+        root = Root(argv[2])
+        entries = _entries(root)
+        for _ in range(TRIES):
+            try:
+                message = _once(root, action, entries)
+            except Changed:
+                continue
+            if message:
+                print(message, flush=True)
+            return 0
+        print(f"firefox: {POLICIES} kept changing while it was written, left as it is", file=sys.stderr)
+        return 1
+    except NotPolicies:
+        print(f"firefox: {POLICIES} is not a policies file, left as it is", flush=True)
+        return NOT_OURS
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        print(f"firefox: {action} failed: {error}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

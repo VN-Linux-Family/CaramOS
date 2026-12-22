@@ -1,0 +1,9 @@
+[Desktop Entry]
+# CaramOS: hides /usr/share/applications/org.fcitx.Fcitx5.desktop from the menu: the input method starts at login by itself.
+Type=Application
+Name=Fcitx 5
+Name[vi]=Fcitx 5
+Exec=/usr/bin/fcitx5
+Icon=fcitx
+Categories=System;Utility;
+NoDisplay=true

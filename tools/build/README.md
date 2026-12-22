@@ -205,10 +205,12 @@ The workflow mounts all of `${RUNNER_TEMP}`, which holds the bases, the reposito
   exact name with the trailing `/`, and a pattern against the whole path, so the logs in it need the second):
   caramos-ota's `debian/postrm` keeps its logs on purge on purpose, for support. What purging every CaramOS package
   should leave goes with TC-PKG-09 in phase 2e, like `/etc/caramos-release`.
-- caramos-ota's `debian/prerm` removes the `__pycache__` folders Python writes next to its modules when root runs them,
-  under dist-packages and under `/usr/share/caramos-ota` (`caramos-settings-common`'s postinst runs
-  `caramos-package-helper`; services and polkit helpers run Driver Check and the lab): piuparts found them left after
-  purge.
+- caramos-ota's `debian/prerm` removes the `__pycache__` folders Python writes next to its modules when root runs them
+  without `-B`, under dist-packages and under `/usr/share/caramos-ota`: piuparts found them left after purge. They come
+  from caramos-ota's own `postinst` (`python3 -I -m caramos_ota_update.cinnamon_patches`, `caramos_ota.opengl_apps`,
+  `caramos_ota.control_center_restart`) and from root services; services and polkit helpers run Driver Check and the
+  lab from `/usr/share/caramos-ota`. `caramos-package-helper`, which `caramos-settings-common`'s postinst runs, starts
+  with `python3 -IB` and writes none.
 - `--warn-on-debsums-errors`: the edition bases already hold files that Mint changed after dpkg installed them (Xfce:
   five `.desktop` files of thunar, xfce4-settings and others; Cinnamon: `mate-color-select.desktop` and two
   freedesktop sounds), and piuparts' debsums check reads the whole chroot, so it fails on every run. The scripts

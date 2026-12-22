@@ -15,6 +15,7 @@ urlopen: no test uses the network.
 from __future__ import annotations
 
 import contextlib
+import http.client
 import importlib.util
 import io
 import json
@@ -42,7 +43,7 @@ QUERY = (
 )
 NO_MAKE = "make is not installed"
 # The only real tools on the PATH of RecipeRunTests: debsign and dput can never be the real ones.
-REAL_TOOLS = ("bash", "git", "tar", "mktemp", "rm", "sed", "cat")
+REAL_TOOLS = ("bash", "git", "tar", "mktemp", "rm", "sed", "cat", "tty")
 
 
 def make_dry_run(*args: str, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
@@ -90,9 +91,10 @@ class UploadTestTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         uploads = command_arguments(result.stdout, "dput")
         self.assertEqual(len(uploads), 1, result.stdout)
-        # dput <host> <changes>: the host is the PPA.
-        self.assertEqual(len(uploads[0]), 2, uploads[0])
-        self.assertEqual(uploads[0][0], MAIN_PPA)
+        # dput -c <config> <host> <changes>: the host is the PPA. Only the system's config: a [ppa] stanza in the
+        # person's own ~/.dput.cf would decide where "ppa:..." goes.
+        self.assertEqual(uploads[0][:3], ["-c", "/etc/dput.cf", MAIN_PPA], uploads[0])
+        self.assertEqual(len(uploads[0]), 4, uploads[0])
         self.assertNotIn(TEST_PPA_NAME, result.stdout)
 
     def test_refuses_without_n(self) -> None:
@@ -119,7 +121,7 @@ class UploadTestTests(unittest.TestCase):
         sign = line_index(output, "debsign")
         self.assertLess(sign, line_index(output, "dput"))
         self.assertLess(line_index(output, STAMP_CALL), line_index(output, "dpkg-buildpackage -S"))
-        self.assertLess(line_index(output, "*~test*"), sign)
+        self.assertLess(line_index(output, "*'~test1-0caramos1'"), sign)
         self.assertLess(line_index(output, "!= caramos-desktop ]]"), sign)
         self.assertLess(line_index(output, f"python3 -I '{HELPER}'"), sign)
         self.assertIn(f"if ! python3 -I '{HELPER}'; then", output)
@@ -128,15 +130,23 @@ class UploadTestTests(unittest.TestCase):
         # PACKAGE set on the command line changes the archived folder, not the source the recipe accepts.
         output = make_dry_run("N=1", "PACKAGE=caramos-ota").stdout
         self.assertIn('[[ "$source" != caramos-desktop ]]', output)
-        self.assertEqual(command_arguments(output, "dput")[0][0], MAIN_PPA)
+        self.assertEqual(command_arguments(output, "dput")[0][2], MAIN_PPA)
+
+    def test_help_says_uncommitted_changes_are_left_out(self) -> None:
+        result = subprocess.run(["make", "--no-print-directory", "-C", str(PACKAGE_DIR), "help"],
+                                capture_output=True, text=True, check=True)
+        text = " ".join(result.stdout.split("make upload-test", 1)[1].split("make clean", 1)[0].split())
+        self.assertIn("uncommitted changes are left out", text)
 
 
 STAND_IN = """#!/bin/bash
 printf '%s\\n' "${0##*/} $*" >> "$STAND_IN_LOG"
 """
+DEBSIGN = STAND_IN + """printf '%s' "${GPG_TTY-unset}" > "$STAND_IN_LOG.gpg-tty"
+"""
 DPKG_BUILDPACKAGE = (
     STAND_IN
-    + """version=$(sed -n '1s/^[^ ]* (\\(.*\\)).*/\\1/p' debian/changelog)
+    + """version=${STAND_IN_VERSION:-$(sed -n '1s/^[^ ]* (\\(.*\\)).*/\\1/p' debian/changelog)}
 printf 'Source: %s\\nVersion: %s\\n' "$STAND_IN_SOURCE" "$version" > "../caramos-desktop_${version}_source.changes"
 """
 )
@@ -168,7 +178,7 @@ class RecipeRunTests(unittest.TestCase):
         for name, script in (
             ("dpkg-buildpackage", DPKG_BUILDPACKAGE),
             ("python3", PYTHON3),
-            ("debsign", STAND_IN),
+            ("debsign", DEBSIGN),
             ("dput", STAND_IN),
         ):
             (stand_ins / name).write_text(script)
@@ -180,21 +190,27 @@ class RecipeRunTests(unittest.TestCase):
         for tool in ("dput", "debsign", "python3", "dpkg-buildpackage"):
             self.assertEqual(shutil.which(tool, path=self.path), str(stand_ins / tool))
 
-    def run_recipe(self, source: str = "caramos-desktop", helper_exit: int = 0) -> tuple[int, str, list[str]]:
+    def run_recipe(self, source: str = "caramos-desktop", helper_exit: int = 0, version: str = "",
+                   stdin: int = subprocess.DEVNULL,
+                   extra_env: dict[str, str] | None = None) -> tuple[int, str, list[str]]:
+        """The recipe with N=3; version: what the .changes file says instead of the stamped version."""
         env = {
             name: value
             for name, value in os.environ.items()
-            if name not in ("MAKEFLAGS", "MFLAGS", "MAKELEVEL", "MAKEOVERRIDES")
+            if name not in ("MAKEFLAGS", "MFLAGS", "MAKELEVEL", "MAKEOVERRIDES", "GPG_TTY")
         }
         env.update(
             PATH=self.path,
             STAND_IN_LOG=str(self.log),
             STAND_IN_SOURCE=source,
             STAND_IN_HELPER_EXIT=str(helper_exit),
+            STAND_IN_VERSION=version,
             REAL_PYTHON3=sys.executable,
+            **(extra_env or {}),
         )
         result = subprocess.run(
             [shutil.which("make"), "--no-print-directory", "-s", "-C", str(PACKAGE_DIR), "upload-test", "N=3"],
+            stdin=stdin,
             capture_output=True,
             text=True,
             env=env,
@@ -211,7 +227,10 @@ class RecipeRunTests(unittest.TestCase):
         self.assertRegex(calls[0], rf"^python3 -I {re.escape(str(STAMP))} --tree /\S+ --n 3$")
         self.assertEqual(calls[2], f"python3 -I {HELPER}")
         base = re.escape(changelog_base())
-        self.assertRegex(calls[4], rf"^dput ppa:vietnamlinuxfamily/caram-os \.\./caramos-desktop_{base}~test3-0caramos1_")
+        self.assertRegex(
+            calls[4],
+            rf"^dput -c /etc/dput\.cf ppa:vietnamlinuxfamily/caram-os \.\./caramos-desktop_{base}~test3-0caramos1_",
+        )
 
     def test_refuses_when_released_or_unknown(self) -> None:
         for helper_exit in (1, 2):
@@ -221,6 +240,33 @@ class RecipeRunTests(unittest.TestCase):
                 self.assertNotEqual(code, 0)
                 self.assertIn("test PPA", stderr)
                 self.assertEqual([call.split()[0] for call in calls], ["python3", "dpkg-buildpackage", "python3"])
+
+    def test_refuses_another_test_number(self) -> None:
+        # The .changes must be the build this N asked for, not any test build, nor N as the start of a longer number.
+        for version in ("1.7.0-0caramos1", "1.7.0~test1-0caramos1", "1.7.0~test31-0caramos1", "1.7.0~test3-0caramos2"):
+            with self.subTest(version=version):
+                self.log.unlink(missing_ok=True)
+                code, stderr, calls = self.run_recipe(version=version)
+                self.assertNotEqual(code, 0, calls)
+                self.assertIn(f"is version {version}, not ~test3-0caramos1", stderr)
+                self.assertEqual([call.split()[0] for call in calls], ["python3", "dpkg-buildpackage"])
+
+    def gpg_tty(self) -> str:
+        return Path(f"{self.log}.gpg-tty").read_text()
+
+    def test_debsign_knows_the_terminal(self) -> None:
+        # gpg asks for the passphrase on $GPG_TTY; without it a locked key fails with "Inappropriate ioctl for device".
+        leader, terminal = os.openpty()
+        self.addCleanup(os.close, leader)
+        self.addCleanup(os.close, terminal)
+        code, stderr, _calls = self.run_recipe(stdin=terminal)
+        self.assertEqual(code, 0, stderr)
+        self.assertEqual(self.gpg_tty(), os.ttyname(terminal))
+        # The person's own GPG_TTY wins, and without a terminal there is none (not tty's "not a tty").
+        self.run_recipe(stdin=terminal, extra_env={"GPG_TTY": "/dev/pts/999"})
+        self.assertEqual(self.gpg_tty(), "/dev/pts/999")
+        self.run_recipe()
+        self.assertEqual(self.gpg_tty(), "")
 
     def test_refuses_another_source(self) -> None:
         code, stderr, calls = self.run_recipe(source="caramos-ota")
@@ -316,11 +362,23 @@ class ReleasedOnPpaTests(unittest.TestCase):
             urllib.error.HTTPError(url, 404, "Not Found", {}, None),
             urllib.error.URLError("Name or service not known"),
             TimeoutError("timed out"),
+            http.client.RemoteDisconnected("Remote end closed connection without response"),
+            http.client.BadStatusLine("x"),
         ):
             with self.subTest(error=error):
                 code, stderr = self.run_helper(error)
                 self.assertEqual(code, 2, stderr)
                 self.assertIn("could not ask Launchpad", stderr)
+
+    def test_an_answer_cut_short_is_refused(self) -> None:
+        # The connection closes in the middle of the body: read() raises, not urlopen().
+        response = FakeResponse(b"")
+        response.read = mock.Mock(side_effect=http.client.IncompleteRead(b'{"entries"', 100))
+        stderr = io.StringIO()
+        with mock.patch.object(self.helper.urllib.request, "urlopen", return_value=response), \
+                contextlib.redirect_stderr(stderr):
+            self.assertEqual(self.helper.main(), 2)
+        self.assertRegex(stderr.getvalue(), r"^released-on-ppa: could not ask Launchpad: .*IncompleteRead")
 
     def test_an_answer_that_does_not_parse_is_refused(self) -> None:
         for body in (

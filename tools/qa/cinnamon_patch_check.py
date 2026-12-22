@@ -7,10 +7,10 @@ longer in Mint's new file is skipped silently on users' machines. This check dow
 and nemo-data of a Mint dist, unpacks them and runs every change on their files, in the order
 cinnamon_patches.restore() runs them, so CI shows such a change before users do.
 
-The packages are only taken from a signed index (mint_archive.py). The dist's Release is checked against its detached Release.gpg with
-gpgv and Mint's repository key committed in keys/linuxmint-archive.gpg (keys/README.md says how that key was checked;
-Mint publishes no InRelease), each Packages.gz against the SHA256 and size in Release, and each .deb against the
-SHA256 in Packages.
+The packages are only taken from a signed index (mint_archive.py). The dist's Release is checked against its detached
+Release.gpg with gpgv and Mint's repository key committed in keys/linuxmint-archive.gpg (keys/README.md says how that
+key was checked; Mint publishes no InRelease), each Packages.gz against the SHA256 and size in Release, and each .deb
+against the SHA256 in Packages.
 
     PYTHONPATH=packages/caramos-ota/usr/lib/python3/dist-packages \\
         python3 tools/qa/cinnamon_patch_check.py [--mirror http://packages.linuxmint.com] [--dist zena]
@@ -199,6 +199,18 @@ def latest(packages_files: dict[str, str], package: str) -> tuple[str, str]:
     return stanza["Version"], stanza["Filename"]
 
 
+def _packaged_file(root: Path, path: str) -> Path | None:
+    """The regular file path of an unpacked package, or None when it is absent or reached through a symlink (its own or
+    a parent folder's), which could lead out of the package."""
+
+    file = root
+    for part in Path(path).parts:
+        file = file / part
+        if file.is_symlink():
+            return None
+    return file if file.is_file() else None
+
+
 def check(roots: dict[str, Path]) -> list[str]:
     """One line "<name>: <path>" per change that does not apply to the unpacked packages (package -> root)."""
 
@@ -207,8 +219,8 @@ def check(roots: dict[str, Path]) -> list[str]:
     for change in CHANGES:
         key = (change.package, change.path)
         if key not in texts:
-            file = roots[change.package] / change.path if change.package in roots else None
-            if file is None or file.is_symlink() or not file.is_file():
+            file = _packaged_file(roots[change.package], change.path) if change.package in roots else None
+            if file is None:
                 failures.append(f"{change.name}: {change.path}")
                 continue
             texts[key] = file.read_text(encoding="utf-8")

@@ -3,7 +3,7 @@
 
 caramos-ota test builds (<1.7 version>~test<n>-0caramos1) go only to ppa:vietnamlinuxfamily/caram-os-test (round-5
 review B1, owner decision 21/12), which the owner creates before the first one. Until then dput would fail after the
-signature, or a ~/.dput.cf entry of that name could send the build somewhere else: refuse before signing.
+signature: refuse before signing.
 
 One anonymous, read-only GET to Launchpad's API for that PPA, with a timeout. A redirect is not followed, so the
 answer comes from api.launchpad.net only.
@@ -16,6 +16,7 @@ Run with `python3 -I`; stdlib only.
 
 from __future__ import annotations
 
+import http.client
 import json
 import sys
 import urllib.error
@@ -53,8 +54,9 @@ def check(url: str = URL) -> int:
             return MISSING
         say(f"{url}: HTTP {error.code}")
         return NO_ANSWER
-    except (urllib.error.URLError, OSError, ValueError) as error:
-        say(f"{url}: {error}")
+    except (urllib.error.URLError, OSError, ValueError, http.client.HTTPException) as error:
+        # HTTPException: a connection closed in the middle of the answer (IncompleteRead) is not an OSError.
+        say(f"{url}: {type(error).__name__}: {error}")
         return NO_ANSWER
     try:
         archive = json.loads(body)

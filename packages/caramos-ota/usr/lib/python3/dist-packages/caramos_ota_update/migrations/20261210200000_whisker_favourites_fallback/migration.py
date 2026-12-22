@@ -10,7 +10,7 @@ for good, also once the session is right again.
 Whisker looks for its plugin's rc (xfce4/panel/whiskermenu-1.rc) in each folder of XDG_CONFIG_DIRS and takes the
 first, and /etc/xdg is always among them. CaramOS's favourites in /etc/xdg/xfce4/panel/whiskermenu-1.rc (the same list
 as CaramOS's file) are then what a panel without /etc/xdg/caramos-xfce shows, so nothing is dropped; with it, CaramOS's
-file comes first and this one is not read. Whisker is plugin 1 in CaramOS's panels and in every layout of Tùy biến,
+file comes first and this one is not read. Whisker is plugin 1 in CaramOS's panels and in every layout of CaramOS Looks,
 which keeps CaramOS's plugin numbers; Xfce's own default panel has no Whisker. No package owns the file (Whisker's
 xfce4/whiskermenu/defaults.rc is a conffile of xfce4-whiskermenu-plugin, so it is left alone). Only the favourites:
 they are what Whisker saves; the rest of a menu started that way is Whisker's own until the panel starts right again.

@@ -82,6 +82,23 @@ class XfceLanguageTests(unittest.TestCase):
             self.assertEqual(once, twice, name)
             self.assertNotIn(" locale=", once, name)
 
+    def test_the_boot_menu_names_the_caramos_version_on_both_editions(self) -> None:
+        # The Xfce menu said "Start CaramOS 22.3 Xfce": the patterns only knew Mint's Cinnamon title (22/12).
+        import subprocess
+        script = BOOT_CONFIG.read_text(encoding="utf-8")
+        programs = re.findall(r'-e "(s/[^"]*Linux Mint[^"]*)"', script.split("GRUB_FILES=", 1)[1])
+        for edition in ("Cinnamon", "Xfce"):
+            values = {"${BRAND_TITLE}": f"CaramOS 1.6.0 {edition} 64-bit", "${BRAND_NAME}": "CaramOS",
+                      "${BRAND_VERSION}": "1.6.0"}
+            command = ["sed"]
+            for expression in programs:
+                for name, value in values.items():
+                    expression = expression.replace(name, value)
+                command += ["-e", expression]
+            menu = f'menuentry "Start Linux Mint 22.3 {edition} 64-bit (compatibility mode)" {{'
+            result = subprocess.run(command, input=menu, text=True, capture_output=True, check=True).stdout
+            self.assertEqual(f'menuentry "Start CaramOS 1.6.0 {edition} 64-bit (compatibility mode)" {{', result)
+
 
 if __name__ == "__main__":
     unittest.main()

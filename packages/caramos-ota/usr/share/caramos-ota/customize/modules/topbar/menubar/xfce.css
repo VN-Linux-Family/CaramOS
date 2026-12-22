@@ -1,0 +1,458 @@
+/* Top bar on Xfce: one panel along the top (engine.xfce_layout), painted by xfce4-panel in the bar's colour
+   ("background": "color"); see-through like macOS Tahoe. Xfce has no app name in a panel: the bar holds the Start
+   button, the tray, Feedback & Help and the Control Center with its clock, when they are on it (HAS_*). */
+/*@if HAS_START@*/
+#whiskermenu-1 button,
+#caramos-launcher-1 button {
+  margin: @{ max(1, (height - icon - 6) // 2) + (gap if style != 'islands' else 0) }@px 4px;
+  padding: 0 8px;
+  min-width: 0;
+  min-height: 0;
+  border: none;
+  border-radius: 6px;
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+  color: @fg@;
+}
+
+#whiskermenu-1 button:hover,
+#caramos-launcher-1 button:hover,
+#whiskermenu-1 button:checked,
+#caramos-launcher-1 button:checked {
+  background-color: @{ rgba(fg, 0.1) }@;
+}
+/*@if style != 'islands'@*/
+
+/* caramos-launcher lit as Cinnamon's Start on this bar (style.css: .panel-top .applet-box): a patch 6 px round, 8 px
+   either side of the icon as Cinnamon draws it (START_SIZE: 18 px in the macOS look, where Xfce gives it 16 and draws
+   it bigger), 9 px off the screen's edge (.panelLeft's 8 and the patch's 1). Its own round patch,
+   at the application's priority, is off in ~/.config/gtk-3.0/gtk.css (topbar/menubar/gtk.css): the patch is the box
+   inside the button (QA 20/12: a 16 px circle round the khế, Cinnamon's 34 x 22). */
+#caramos-launcher-1 #caramos-launcher-button {
+  margin: 0;
+}
+
+#caramos-launcher-1 #caramos-launcher-button > box {
+  margin: @{ max(1, (height - icon - 6) // 2) + gap }@px 1px @{ max(1, (height - icon - 6) // 2) + gap }@px 9px;
+  padding: 0 @{ 8 + max(0, START_SIZE - START_ICON) // 2 }@px;
+  border-radius: 6px;
+}
+
+#caramos-launcher-1 #caramos-launcher-button:hover > box,
+#caramos-launcher-1 #caramos-launcher-button:checked > box {
+  background-color: @{ rgba(fg, 0.1) }@;
+}
+/*@end@*/
+/*@end@*/
+
+/*@if HAS_APPNAME@*/
+/* "Tên ứng dụng đang dùng" all the same, once xfce4-caramos-plugin has appname-1: its caramos-appname
+   (engine.XFCE_APPNAME), the colour the bar's. The plugin bolds the name itself ("bold"), but the theme's panel labels
+   may be bold already: the weight is written here too. */
+#caramos-appname label {
+  margin: 0;
+  color: @fg@;
+  font-weight: @{ 'bold' if bold else 'normal' }@;
+}
+
+/* The name is a patch as Cinnamon's applet (.panel-top .applet-box): 8 px either side of it, 9 px off the screen's
+   edge when it starts the bar (.panelLeft's 8 and the patch's 1), 1 px after Start's, lit when pointed at. The plugin
+   gives its box :hover (xfce4-caramos-plugin an_patch_follow_pointer; before, nothing lit: QA 21/12). */
+#caramos-appname {
+  margin: @{ max(1, (height - icon - 6) // 2) + (gap if style != 'islands' else 0) }@px 1px @{ max(1, (height - icon - 6) // 2) + (gap if style != 'islands' else 0) }@px @{ 1 if HAS_START else 9 }@px;
+  padding: 0 8px;
+  border-radius: 6px;
+}
+
+#caramos-appname:hover {
+  background-color: @{ rgba(fg, 0.1) }@;
+}
+/*@if max_titleless@*/
+
+/* "Ẩn thanh tiêu đề khi phóng to": the maximised window's buttons before the name (appname-2, caramos-appname-button
+   nodes, their look below the theme), as on Cinnamon: the bar's text colour, a patch of it when pointed at, closing
+   red. */
+#caramos-appname .caramos-appname-btn {
+  color: @fg@;
+  border-radius: 999px;
+}
+
+#caramos-appname .caramos-appname-btn:hover {
+  background-color: @{ rgba(fg, 0.12) }@;
+}
+
+#caramos-appname .caramos-appname-close:hover {
+  background-color: #e5484d;
+  color: #ffffff;
+}
+/*@if max_buttons == 'dots'@*/
+/* "Ba chấm màu": macOS's red, yellow and green dots, as on Cinnamon (style.css); the sign shows when pointed at. The
+   plugin's icon is 16 px wide, so the button is wider than a 12 px dot: the dot is drawn in its middle. */
+#caramos-appname .caramos-appname-btn,
+#caramos-appname .caramos-appname-btn:hover,
+#caramos-appname .caramos-appname-close:hover {
+  padding: 0 1px;
+  border: none;
+  box-shadow: none;
+  background-color: transparent;
+  color: transparent;
+  -gtk-icon-transform: scale(0.6);
+}
+#caramos-appname .caramos-appname-btn:hover,
+#caramos-appname .caramos-appname-close:hover {
+  color: rgba(0, 0, 0, 0.6);
+}
+#caramos-appname .caramos-appname-close,
+#caramos-appname .caramos-appname-close:hover {
+  background-image: radial-gradient(circle 6px at center, #ff5f57 5.2px, rgba(0, 0, 0, 0.18) 5.6px, transparent 6.2px);
+}
+#caramos-appname .caramos-appname-min,
+#caramos-appname .caramos-appname-min:hover {
+  background-image: radial-gradient(circle 6px at center, #febc2e 5.2px, rgba(0, 0, 0, 0.18) 5.6px, transparent 6.2px);
+}
+#caramos-appname .caramos-appname-max,
+#caramos-appname .caramos-appname-max:hover {
+  background-image: radial-gradient(circle 6px at center, #28c840 5.2px, rgba(0, 0, 0, 0.18) 5.6px, transparent 6.2px);
+}
+/*@end@*/
+/*@end@*/
+
+/*@end@*/
+/*@if HAS_TRAY or HAS_HELP@*/
+#systray-3,
+#launcher-6 {
+  color: @fg@;
+}
+
+#systray-3 button,
+#launcher-6 button {
+  margin: @{ max(1, (height - icon - 6) // 2) + (gap if style != 'islands' else 0) }@px 1px;
+  padding: 0 4px;
+  min-width: 0;
+  min-height: 0;
+  border: none;
+  border-radius: 6px;
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+  color: @fg@;
+}
+
+#systray-3 button:hover,
+#launcher-6 button:hover {
+  background-color: @{ rgba(fg, 0.1) }@;
+}
+/*@end@*/
+
+/*@if HAS_CLOCK@*/
+/* The clock and the Control Center button take the bar's height and light a rounded patch inside when pointed at;
+   the engine paints them the bar's colour (XFCE_CC_FILL). */
+#caramos-cc-indicator,
+#clock-button {
+  margin: 0;
+  padding: 0 1px;
+  min-width: 0;
+  min-height: 0;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+#caramos-cc-indicator > box,
+#clock-button label {
+  margin: @{ max(1, (height - icon - 6) // 2) + (gap if style != 'islands' else 0) }@px 0;
+  padding: 0 8px;
+  border-radius: 6px;
+}
+
+#caramos-cc-indicator:hover > box,
+#caramos-cc-indicator:active > box,
+#caramos-cc-indicator:checked > box,
+#clock-button:hover label,
+#clock-button:checked label {
+  background-color: @{ rgba(fg, 0.1) }@;
+}
+/*@if style != 'islands'@*/
+
+/* Pointed at, pressed or open, nothing over the whole button: the base theme's own patch, more specific than the
+   Control Center's fill (XFCE_CC_FILL), lit the bar's whole height round the box's (QA 20/12, the macOS look: a faint
+   70 x 26 px square round the 68 x 22 px patch). */
+#caramos-cc-indicator:hover,
+#caramos-cc-indicator:active,
+#caramos-cc-indicator:checked,
+#clock-button:hover,
+#clock-button:checked {
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+}
+/*@end@*/
+
+#caramos-cc-indicator image,
+#caramos-cc-indicator label,
+#clock-button label {
+  color: @fg@;
+  font-weight: normal;
+}
+/*@if icon != 16@*/
+
+/* "Cỡ biểu tượng": the Control Center draws its status icons at 16 px whatever the panel's; drawn to the size picked,
+   with room round them for it. */
+#caramos-cc-indicator image {
+  -gtk-icon-transform: scale(@{ icon / 16 }@);
+  margin: 0 @{ max(0, (icon - 16) // 2) }@px;
+}
+/*@end@*/
+/*@end@*/
+/*@if style != 'islands'@*/
+/* Every item at the right end lit as on Cinnamon (style.css: .panel-top .applet-box; docs/design-system.md, mục 3):
+   8 px from what it shows to either side of its patch (owner 19/12, "khoảng cách các icon thì lại lệch nhau"; 20/12:
+   the Control Center's patch had room on its left only, Lotus none round it, Feedback & Help's patch ran into the
+   screen's edge; "xfce PHẢI GIỐNG CINNAMON").
+   - The tray's StatusNotifier buttons (Lotus, most apps): xfce4-panel's sn-button.c puts "padding: 0" on them at the
+     application's priority, over this layer's; their min-width gives them Cinnamon's patch, the icon in its middle.
+     The first one stays away from the old XEmbed icons before it, whose spacing is the plugin's own.
+   - The Control Center: its box's own 8 px between two parts (cc-indicator.c) and 4 px either side of each: 16 px
+     between two icons, as Cinnamon's spacing on the top bar.
+   - Feedback & Help: xfce4-panel's launcher is a square as tall as the bar (26 px), its button no narrower, and its
+     padding xfce4-panel's 1 px at the application's priority (docs/system-design.md, X8): the icon's margins make
+     Cinnamon's 34 px patch (1 + 8 + 16 + 8 + 1), the button's margin its 8 px from the screen's edge (caramos-help's
+     own 8 px on Cinnamon; QA 20/12: 22 px, 3 px from the edge). */
+#systray-3 button {
+  min-width: @{ TRAY_ICON + 16 }@px;
+  padding: 0;
+  margin-left: 1px;
+  margin-right: 1px;
+}
+#systray-3 button:first-child {
+  margin-left: 8px;
+}
+#caramos-cc-indicator > box {
+  padding: 0 4px;
+}
+#caramos-cc-indicator > box > * {
+  margin: 0 4px;
+}
+#caramos-cc-indicator > box > image {
+  margin: 0 5px;  /* 1 px more each side, as Cinnamon's status icons (taskbar/bar/xfce.css) */
+}
+#caramos-cc-indicator > box > box > image {
+  margin: 0 1px;
+}
+#launcher-6 button {
+  padding: 0 1px;
+  margin-left: 1px;
+  margin-right: 8px;
+}
+#launcher-6 button image {
+  margin: 0 8px;
+  padding: 0;
+}
+#clock-button label {
+  padding: 0 8px;
+}
+/*@end@*/
+/*@if style == 'islands'@*/
+
+/* "Hai đảo": two panels, one in each top corner (engine.xfce_layout, "islands"), see-through, @{ height + 2 * gap }@ px
+   high; each draws its plugins as one round island @gap@ px off the screen's edge, as CaramOS's panel-islands.css
+   draws its own (xfce4-panel paints no box round its plugins). The Start button is the left island; the tray, the
+   Control Center and Feedback & Help together the right one, round at its two ends. An island all see-through ("Độ
+   trong suốt" 100, the strip's macOS default) would not be seen: it is then 85 % opaque, as on Cinnamon. */
+#whiskermenu-1 button,
+#caramos-launcher-1 button {
+  margin: @gap@px;  /* off the screen's side as well */
+  padding: 0 @{ height // 2 - 2 }@px;
+  border-radius: @{ height // 2 }@px;
+  background-color: @{ rgba(color, 0.85 if transparency == 100 else 1 - transparency / 100) }@;
+  background-image: none;
+  box-shadow: inset 0 0 0 1px @LINE@;
+}
+
+/* The tray places its icons from the panel's height, and margins would move them: its box keeps the panel's height
+   and its piece is painted, a half circle and a band, with the outline on top (as panel-islands.css). */
+#systray-3 > box {
+  background-color: transparent;
+  background-image:
+    radial-gradient(circle @{ height // 2 }@px at @{ height // 2 }@px @{ gap + height // 2 }@px, transparent @{ height // 2 - 1.4 }@px,
+                    @LINE@ @{ height // 2 - 0.9 }@px, @LINE@ @{ height // 2 - 0.3 }@px, transparent @{ height // 2 + 0.2 }@px),
+    radial-gradient(circle @{ height // 2 }@px at @{ height // 2 }@px @{ gap + height // 2 }@px, @{ rgba(color, 0.85 if transparency == 100 else 1 - transparency / 100) }@ @{ height // 2 - 0.4 }@px,
+                    transparent @{ height // 2 + 0.2 }@px),
+    linear-gradient(to bottom, transparent @gap@px, @LINE@ @gap@px, @LINE@ @{ gap + 1 }@px, transparent @{ gap + 1 }@px,
+                    transparent @{ gap + height - 1 }@px, @LINE@ @{ gap + height - 1 }@px, @LINE@ @{ gap + height }@px,
+                    transparent @{ gap + height }@px),
+    linear-gradient(to bottom, transparent @gap@px, @{ rgba(color, 0.85 if transparency == 100 else 1 - transparency / 100) }@ @gap@px, @{ rgba(color, 0.85 if transparency == 100 else 1 - transparency / 100) }@ @{ gap + height }@px,
+                    transparent @{ gap + height }@px);
+  background-size: @{ height // 2 }@px @{ height + 2 * gap }@px, @{ height // 2 }@px @{ height + 2 * gap }@px,
+                   100% @{ height + 2 * gap }@px, 100% @{ height + 2 * gap }@px;
+  background-position: 0 0, 0 0, @{ height // 2 }@px 0, @{ height // 2 }@px 0;
+  background-repeat: no-repeat;
+}
+
+/* Room between the round end and the first icon. */
+#systray-3 > box > :first-child {
+  padding-left: @{ height // 4 + 2 }@px;
+}
+
+#caramos-cc-indicator,
+#clock-button,
+#launcher-6 button {
+  margin: @gap@px 0;
+  min-height: 0;
+  border-radius: 0;
+  background-color: @{ rgba(color, 0.85 if transparency == 100 else 1 - transparency / 100) }@;
+  background-image: none;
+  box-shadow: inset 0 1px 0 0 @LINE@, inset 0 -1px 0 0 @LINE@;
+}
+
+/* Feedback & Help ends the island, round. */
+#launcher-6 button {
+  margin-right: @gap@px;
+  padding: 0 @{ height // 4 }@px 0 4px;
+  border-radius: 0 @{ height // 2 }@px @{ height // 2 }@px 0;
+  box-shadow: inset 0 1px 0 0 @LINE@, inset 0 -1px 0 0 @LINE@, inset -1px 0 0 0 @LINE@;
+}
+
+/* Pointed at or open: a patch over the island's colour, not in place of it. */
+#whiskermenu-1 button:hover,
+#caramos-launcher-1 button:hover,
+#whiskermenu-1 button:checked,
+#caramos-launcher-1 button:checked,
+#launcher-6 button:hover {
+  background-color: @{ rgba(color, 0.85 if transparency == 100 else 1 - transparency / 100) }@;
+  background-image: linear-gradient(@{ rgba(fg, 0.1) }@, @{ rgba(fg, 0.1) }@);
+}
+/*@end@*/
+/*@if HAS_MIDDLE_CLOCK@*/
+
+/* "Đồng hồ ở giữa thanh": the clock (engine.xfce_center_clock) alone in the middle (engine.XFCE_CLOCK): over the strip, or an island of its
+   own as the two others. */
+@MC_BUTTON@ {
+  margin: @gap@px 0;
+  padding: 0 @{ height // 4 if style == 'islands' else 8 }@px;
+  border-radius: @{ height // 2 if style == 'islands' else 6 }@px;
+/*@if style == 'islands'@*/
+  background-color: @{ rgba(color, 0.85 if transparency == 100 else 1 - transparency / 100) }@;
+  box-shadow: inset 0 0 0 1px @LINE@;
+/*@else@*/
+  background-color: transparent;
+  box-shadow: none;
+/*@end@*/
+  background-image: none;
+}
+
+@MC_BUTTON@:hover,
+@MC_BUTTON@:checked {
+  background-color: @{ rgba(fg, 0.1) }@;
+}
+
+@MC_LABEL@ {
+  color: @fg@;
+}
+/*@if MC_KIND == 'caramos-clock'@*/
+
+/* caramos-clock's time as heavy as Cinnamon's clock on this bar (normal), the date of "Ngày và âm lịch" bold as there:
+   the plugin's font for it is below the theme since css-fallback (its own bold before). */
+#caramos-clock-240 .caramos-cc-clock-label {
+  font-weight: normal;  /* owner 19/12: regular in every look, the lunar date lighter only */
+}
+
+/* caramos-clock's lunar date ("Ngày và âm lịch"): lighter than the time, 62 % as Cinnamon's (its Pango alpha, the
+   calendar copy of apply.CAL_APPLET) and the Control Center's date pill; mùng 1 and rằm orange. */
+#caramos-clock-240 .caramos-cc-clock-lunar {
+  margin-left: 0;
+  font-weight: normal;
+  opacity: 0.62;
+}
+
+#caramos-clock-240 #clock-button label.caramos-cc-clock-lunar-mark {
+  color: #e8930c;
+  opacity: 1;
+}
+/*@end@*/
+/*@end@*/
+/*@if workspaces_place != 'none'@*/
+/*@if WS_ITEM@*/
+
+/* "Không gian làm việc" with xfce4-caramos-plugin's caramos-workspaces (workspaces-1, in the pager's place,
+   engine.XFCE_PAGER): the plugin draws Cinnamon's switcher itself (at the application's priority before the plugin 2.17.0, below the
+   theme since, css-fallback):
+   dots of its text colour (currentColor), the one in use longer and filled, or numbers in small pills. The look gives
+   it the bar's text colour. A workspace with no window is as dark as the others, as on Cinnamon, whose switcher
+   cannot tell (QA 20/12: half as dark on Xfce only; the plugin marks it caramos-ws-empty). */
+#caramos-workspaces .caramos-ws-mark {
+  color: @{ fg }@;
+}
+
+/*@if CSS_FALLBACK and workspaces != 'dots'@*/
+
+/* The plugin's look below the theme (css-fallback): the number in use filled with the bar's text colour, as on
+   Cinnamon, not the theme's selection colours. Its buttons are caramos-ws-button nodes (class caramos-ws). */
+#caramos-workspaces .caramos-ws:checked .caramos-ws-mark {
+  background-color: @{ fg }@;
+  color: @{ '#1b1b1b' if light(fg) else '#ffffff' }@;
+}
+/*@end@*/
+/*@else@*/
+
+/* "Không gian làm việc": Xfce's pager (engine.XFCE_PAGER) as Cinnamon draws its switcher: dots, the one in use filled
+   (not longer: the pager lays its buttons out all as wide as the widest), or numbers in small pills (the look names
+   the workspaces "1", "2"..., xfce.write_workspace_names). */
+#pager-250 button {
+  border: none;
+  box-shadow: none;
+  background-image: none;
+  padding: 0;
+/*@if workspaces == 'dots'@*/
+  min-width: 8px;
+  min-height: 8px;
+  margin: @{ max(0, (height - 8) // 2 - 2) + (gap if style != 'islands' else 0) }@px 3px;
+  border-radius: 4px;
+  background-color: @{ rgba(fg, 0.35) }@;
+/*@else@*/
+  min-width: 22px;
+  min-height: 18px;
+  margin: @{ max(0, (height - 18) // 2 - 2) + (gap if style != 'islands' else 0) }@px 2px;
+  border-radius: 9px;
+  background-color: @{ rgba(fg, 0.08) }@;
+/*@end@*/
+}
+
+#pager-250 button label {
+/*@if workspaces == 'dots'@*/
+  font-size: 1px;
+  color: transparent;
+/*@else@*/
+  color: @{ fg }@;
+/*@end@*/
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+#pager-250 button:hover {
+  background-color: @{ rgba(fg, 0.55 if workspaces == 'dots' else 0.16) }@;
+}
+
+#pager-250 button:checked {
+  background-color: @{ fg }@;
+}
+/*@if workspaces == 'numbers'@*/
+
+#pager-250 button:checked label {
+  color: @{ '#1b1b1b' if light(fg) else '#ffffff' }@;
+}
+/*@end@*/
+/*@end@*/
+/*@end@*/
+/*@if style == 'strip' and transparency >= 60 and light(fg)@*/
+/* White on the see-through strip in both modes, as on a Mac (engine.white_on_see_through): a soft shadow keeps the
+   words and icons readable on a light picture, with no film behind them (owner 18/12: none at 100). */
+#caramos-launcher-1 button, #caramos-appname label, #clock-button label, #launcher-6 button,
+#caramos-clock-240 .caramos-cc-clock-label, #systray-3, #pager-250 button label, #caramos-cc-indicator image,
+#caramos-cc-indicator label {
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+  -gtk-icon-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+}
+/*@end@*/

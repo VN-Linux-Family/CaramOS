@@ -1,0 +1,26 @@
+{
+  "schema": 2,
+  "unattended": "anytime",
+  "desktops": [
+    "cinnamon"
+  ],
+  "codename": "noble",
+  "channel": "stable",
+  "severity": "normal",
+  "size": "Nút Start (dưới 1 MB)",
+  "size_en": "Start button (under 1 MB)",
+  "title": "Logo khế ở nút Start xoay nhẹ khi rê chuột",
+  "summary": "Rê chuột vào hay bấm nút Start thì logo khế xoay nhẹ một vòng cánh rồi đứng lại.",
+  "title_en": "The star fruit on the Start button turns a little on hover",
+  "summary_en": "Point at the Start button or click it, and its star fruit logo turns a little, then stops.",
+  "release_notes_vi": [
+    "Rê chuột vào hay bấm nút Start thì logo khế xoay nhẹ một cánh rồi đứng lại, cho mọi tài khoản trên máy.",
+    "Máy tắt hiệu ứng chuyển động thì khế đứng yên. Ai đã đổi logo nút Start sang ảnh khác thì giữ nguyên ảnh đó.",
+    "Có hiệu lực từ lần đăng nhập sau."
+  ],
+  "release_notes_en": [
+    "Point at the Start button or click it, and its star fruit logo turns a little, then stops, for every account on the computer.",
+    "With animations off the logo stands still. A Start button with another picture keeps it.",
+    "Works from the next login."
+  ]
+}

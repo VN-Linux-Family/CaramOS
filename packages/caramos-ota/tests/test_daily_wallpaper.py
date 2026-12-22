@@ -188,6 +188,20 @@ class RunTests(unittest.TestCase):
         self.assertEqual("file:///home/caram/Pictures/mine.jpg", self.settings[key])
         self.assertEqual(3, len(list(self.folder.glob("2026-*"))), "the photos keep arriving in the folder")
 
+    def test_caramos_looks_hears_of_each_new_photo_on_screen(self) -> None:
+        """CaramOS Looks colours the see-through top bar's text by the picture: told when the day's photo comes, it
+        takes the text the new photo needs (engine.py daily-photo)."""
+        told = []
+        with mock.patch.object(cli, "tell_looks", lambda: told.append(1)):
+            self.run_day(DAY)
+            self.assertEqual([], told, "the user's own wallpaper stays: nothing to tell")
+            self.settings[("org.cinnamon.desktop.background", "picture-uri")] = core.file_uri(
+                next(self.folder.glob("2026-*")))
+            self.run_day(DAY + dt.timedelta(days=1))
+            self.assertEqual([1], told)
+            self.run_day(DAY + dt.timedelta(days=1))
+            self.assertEqual([1], told, "the same photo again: nothing to tell")
+
     def test_a_slideshow_of_the_folder_is_left_to_cinnamon(self) -> None:
         self.run_day(DAY)
         self.settings[("org.cinnamon.desktop.background.slideshow", "slideshow-enabled")] = "true"
@@ -335,6 +349,14 @@ class XfceRunTests(unittest.TestCase):
         self.run_day(DAY + dt.timedelta(days=2))
         self.assertEqual("/home/caram/Pictures/mine.jpg", self.images[self.WORKSPACE])
 
+    def test_caramos_looks_hears_of_the_new_photo_on_xfce_too(self) -> None:
+        told = []
+        with mock.patch.object(cli, "tell_looks", lambda: told.append(1)):
+            self.run_day(DAY)
+            self.images[self.WORKSPACE] = str(next(self.folder.glob("2026-*")))
+            self.run_day(DAY + dt.timedelta(days=1))
+        self.assertEqual([1], told)
+
     def test_removing_the_bookmark_turns_it_off_for_good(self) -> None:
         self.run_day(DAY)
         self.bookmarks.write_text("file:///home/caram/T%C3%A0i%20li%E1%BB%87u\n", encoding="utf-8")
@@ -419,6 +441,15 @@ class ListTests(unittest.TestCase):
 
 
 class UnitTests(unittest.TestCase):
+    def test_looks_is_told_only_when_it_is_there(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(cli.subprocess, "run") as run:
+            with mock.patch.object(cli, "LOOKS_ENGINE", Path(tmp) / "engine.py"):
+                cli.tell_looks()
+                run.assert_not_called()
+                (Path(tmp) / "engine.py").write_text("")
+                cli.tell_looks()
+            self.assertEqual(["python3", "-I", str(Path(tmp) / "engine.py"), "daily-photo"], run.call_args[0][0])
+
     def test_user_timer(self) -> None:
         timer = configparser.ConfigParser(interpolation=None)
         timer.read_string((UNITS / "caramos-daily-wallpaper.timer").read_text(encoding="utf-8"))

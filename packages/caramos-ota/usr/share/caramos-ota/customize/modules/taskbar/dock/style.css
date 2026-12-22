@@ -1,0 +1,101 @@
+/* No CaramOS islands on this panel. */
+#panel.panel-@{ position }@ {
+  background-color: transparent;
+}
+.panel-@{ position }@ .panelLeft,
+.panel-@{ position }@ .panelCenter,
+.panel-@{ position }@ .panelRight,
+.panel-@{ position }@ .grouped-window-list-box,
+.panel-@{ position }@ .panelLeft .applet-box,
+.panel-@{ position }@ .panelRight .applet-box {
+  background-color: transparent;
+  box-shadow: none;
+  border-radius: 0;
+}
+/* Taskbar "Dock": see-through panel, the apps in a floating rounded glass shelf in the middle, like macOS. Each
+   icon's name over its middle, 6 px from the dock (the look's extension reads -caramos-tip-gap). */
+#panel.panel-@{ position }@ {
+  -caramos-tip-gap: 6px;
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+  border: none;
+}
+.panel-@{ position }@ #panelCenter {
+/*@if glass != 'none'@*/
+  background-color: transparent;
+  border-width: 0;
+  border-image: url("file://@ASSETS@/dock.svg") @{ max(radius, 2) + 2 }@ @{ max(radius, 2) + 2 }@ @{ max(radius, 2) + 2 }@ @{ max(radius, 2) + 2 }@;
+/*@else@*/
+  background-color: @{ rgba(color, 1 - transparency / 100) }@;
+  border: 1px solid @{ rgba('#ffffff', 0 if transparency >= 100 else 0.6 if VARIANT == 'light' else 0.14) }@;
+/*@end@*/
+  border-radius: @radius@px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, @{ 0 if transparency >= 100 else 0.18 if VARIANT == 'light' else 0.35 }@);
+  margin-top: @{ 4 if position == 'bottom' else float }@px;
+  margin-bottom: @{ float if position == 'bottom' else 4 }@px;
+  padding: 0 8px;
+  spacing: 0;
+}
+/*@if position != 'bottom'@*/
+/* On top the bar's text stands on the wallpaper as at the bottom: the themes give their top bar its own text colour
+   (white in MacTahoe light, seen on the VM). Every panel box carries it: the tray takes its icons' colour from there. */
+#panel.panel-@{ position }@,
+#panel.panel-@{ position }@ #panelLeft,
+#panel.panel-@{ position }@ #panelCenter,
+#panel.panel-@{ position }@ #panelRight,
+.panel-@{ position }@ .applet-box,
+.panel-@{ position }@ .applet-label,
+.panel-@{ position }@ .applet-icon,
+.panel-@{ position }@ .system-status-icon {
+  color: @TEXT@;
+}
+/*@end@*/
+/* Trash after a thin line, like the Dock. */
+.panel-@{ position }@ .applet-separator {
+  padding: @{ icon // 4 + 1 }@px 6px;
+}
+.panel-@{ position }@ .applet-separator-line {
+  width: 1px;
+  background: @{ rgba('#000000', 0.16) if VARIANT == 'light' else rgba('#ffffff', 0.22) }@;
+}
+.panel-@{ position }@ .launcher {
+  padding: 0 @{ gap // 2 - 2 }@px;
+  border-radius: @{ min(radius, 14) }@px;
+}
+/* The taskbar sets its buttons' padding itself (none); its copy makes a button the icon and -caramos-gap wide
+   ("Khoảng cách giữa icon", apply.GWL_GAP). */
+.panel-@{ position }@ .grouped-window-list-item-box {
+  border: none;
+  border-radius: @{ min(radius, 14) }@px;
+  margin: 0;
+  -caramos-gap: @gap@px;
+  background-color: transparent;
+}
+/* No plate under the icon the mouse is on, as macOS: its name shows, nothing is drawn again (owner, 17/12). */
+.panel-@{ position }@ .launcher:hover,
+.panel-@{ position }@ .grouped-window-list-item-box:hover {
+  background-color: transparent;
+  background-gradient-direction: none;
+  box-shadow: none;
+  transition-duration: 0;
+}
+.panel-@{ position }@ .grouped-window-list-item-box:active,
+.panel-@{ position }@ .grouped-window-list-item-box:focus {
+  background-color: transparent;
+/*@if indicator == 'dot'@*/
+  background-image: url("file://@ASSETS@/dot.svg");
+  background-position: @{ icon // 2 + gap // 2 - 3 }@px @{ icon + 4 if position == 'bottom' else 3 }@px;
+/*@end@*/
+}
+/*@if active_color != 'auto' or (mark_color != 'auto' and indicator == 'dot')@*/
+/* The app in use, in the colours the person picked: a tile behind it, its own dot. */
+.panel-@{ position }@ .grouped-window-list-item-box:focus {
+/*@if active_color != 'auto'@*/
+  background-color: @{ rgba(active_color, 0.7) }@;
+/*@end@*/
+/*@if mark_color != 'auto' and indicator == 'dot'@*/
+  background-image: url("file://@ASSETS@/dot-focus.svg");
+/*@end@*/
+}
+/*@end@*/

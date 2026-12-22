@@ -153,6 +153,7 @@ typedef struct
   gboolean have_device;
   guint32 device;
   guint folders;
+  guint names; /* read from the folders */
   GPtrArray *found; /* LnFile, as found */
   guint shown;      /* found->len at the last report */
   GFileEnumerator *en;
@@ -168,7 +169,7 @@ struct _LnFiles
   GPtrArray *found;
   guint timer;
   Walk *walk;
-  guint kept, folders; /* what the last walk did, for the tests */
+  guint kept, folders, names; /* what the last walk did, for the tests */
 };
 
 static void
@@ -211,6 +212,7 @@ walk_report (Walk *w, gboolean done)
     return;
   f->kept = w->found->len;
   f->folders = w->folders;
+  f->names = w->names;
   if (!done && w->found->len == w->shown)
     return;
   w->shown = w->found->len;
@@ -241,6 +243,16 @@ skipped (const char *name)
   return g_strv_contains (SKIP, name);
 }
 
+/* The open folder read (or no longer needed): what it found on the screen, then the next one. */
+static void
+folder_over (Walk *w)
+{
+  g_file_enumerator_close_async (w->en, G_PRIORITY_LOW, NULL, NULL, NULL);
+  g_clear_object (&w->en);
+  walk_report (w, FALSE); /* a folder at a time on the screen */
+  walk_next (w);
+}
+
 static void
 on_files (GObject *source, GAsyncResult *result, gpointer data)
 {
@@ -250,10 +262,7 @@ on_files (GObject *source, GAsyncResult *result, gpointer data)
   if (infos == NULL || walk_over (w))
     {
       g_list_free_full (infos, g_object_unref);
-      g_file_enumerator_close_async (w->en, G_PRIORITY_LOW, NULL, NULL, NULL);
-      g_clear_object (&w->en);
-      walk_report (w, FALSE); /* a folder at a time on the screen */
-      walk_next (w);
+      folder_over (w);
       return;
     }
   for (GList *l = infos; l != NULL; l = l->next)
@@ -264,6 +273,7 @@ on_files (GObject *source, GAsyncResult *result, gpointer data)
       g_autoptr (GFile) child = NULL;
       g_autofree char *folded = NULL;
 
+      w->names++;
       if (name == NULL || g_file_info_get_is_hidden (info) || g_file_info_get_is_backup (info) || name[0] == '.')
         continue;
       folder = g_file_info_get_file_type (info) == G_FILE_TYPE_DIRECTORY;
@@ -292,6 +302,12 @@ on_files (GObject *source, GAsyncResult *result, gpointer data)
         }
     }
   g_list_free_full (infos, g_object_unref);
+  /* Enough kept: the rest of a big folder is not read (walk_next ends the walk). */
+  if (w->found->len >= LN_FILES_KEEP)
+    {
+      folder_over (w);
+      return;
+    }
   g_file_enumerator_next_files_async (w->en, LN_FILES_BATCH, G_PRIORITY_LOW, w->cancel, on_files, w);
 }
 
@@ -365,7 +381,7 @@ start_walk (gpointer data)
   top->depth = 0;
   g_queue_push_tail (&w->todo, top);
   f->walk = w;
-  f->kept = f->folders = 0;
+  f->kept = f->folders = f->names = 0;
   g_file_query_info_async (w->root, G_FILE_ATTRIBUTE_UNIX_DEVICE, G_FILE_QUERY_INFO_NONE, G_PRIORITY_LOW, w->cancel,
                            on_device, w);
   return G_SOURCE_REMOVE;
@@ -469,6 +485,12 @@ guint
 ln_files_get_folders (LnFiles *f)
 {
   return f->folders;
+}
+
+guint
+ln_files_get_names (LnFiles *f)
+{
+  return f->names;
 }
 
 gboolean

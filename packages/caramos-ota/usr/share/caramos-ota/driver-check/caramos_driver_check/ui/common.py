@@ -63,7 +63,7 @@ def level_label(level: str) -> Gtk.Label:
 
 def load_css() -> None:
     display = Gdk.Display.get_default()
-    # Icons the icon theme does not have: the bug of bug reports.
+    # Icons the icon theme does not have: the bug of bug reports. In hicolor/, or GTK does not recolour them.
     Gtk.IconTheme.get_for_display(display).add_search_path(str(APP_DIR / "icons"))
     base = Gtk.CssProvider()
     base.load_from_path(str(APP_DIR / "style.css"))

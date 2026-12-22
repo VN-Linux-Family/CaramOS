@@ -32,6 +32,7 @@ from caramos_ota_update import zalo_update
 
 from . import auto_update, stats, system_update
 from .app_center import update_installed_app_center
+from .look_sets import update_look_sets
 from .own_apps import update_installed_own_apps
 from .constants import EXIT_APT, EXIT_CANCEL, EXIT_ERROR, EXIT_LATER, EXIT_OK, EXIT_PENDING, TOOL_NAME, TOOL_VERSION
 from .errors import OtaError
@@ -243,7 +244,8 @@ def self_update_ota_if_needed(*, skip_self_update: bool, reexec_args: list[str],
 
 
 def update_own_apps() -> None:
-    """Every installed package whose newer version comes from the CaramOS PPA updates with CaramOS (own_apps.py).
+    """Every installed package whose newer version comes from the CaramOS PPA updates with CaramOS (own_apps.py); so do
+    CaramOS Looks' sets installed for every account (look_sets.py).
 
     Called after self_update_ota_if_needed, not inside it, so that it runs in the engine the self-update just
     installed: the one before 1.5.4 re-execs into it with --skip-self-update and has no such step, so the first check
@@ -251,6 +253,7 @@ def update_own_apps() -> None:
 
     with finishing_before_stopping("updating the CaramOS packages"):
         update_installed_own_apps()
+    update_look_sets()
 
 
 def finish_outside_packages() -> None:

@@ -2,3 +2,4 @@ build/
 src/*.so
 src/*.o
 src/*.d
+src/caramos-hot-corner

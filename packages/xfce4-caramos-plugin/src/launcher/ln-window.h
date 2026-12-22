@@ -63,6 +63,9 @@ void ln_window_show (LnWindow *window, const GdkRectangle *shelf, guint32 time);
 /* The same, the Start button's left edge at BUTTON_X on the screen (-1: unknown): in the corner the bubble starts
  * there (ln_layout_compute). */
 void ln_window_show_at (LnWindow *window, const GdkRectangle *shelf, int button_x, guint32 time);
+/* Whether the panel is at a side of the screen (its mode is not horizontal): the Windows 11 Start then opens above the
+ * bottom of the monitor's work area, not above the panel. */
+void ln_window_set_side_bar (LnWindow *window, gboolean side);
 void ln_window_hide (LnWindow *window);
 gboolean ln_window_is_open (LnWindow *window);
 /* TRUE in the 300 ms after it closed: the click that closed it (a click outside, on its own button) must not open it
@@ -86,6 +89,11 @@ void ln_style_load (void);
  * buttons, the card (.caramos-ln). */
 int ln_window_get_columns (LnWindow *window);
 GtkWidget *ln_window_get_sidebar (LnWindow *window);
+
+/* "Đã ghim" (pins, launcher-6): whether the app ID is in it, and ID put at its end or taken out, as its right-click menu
+ * does. The account's list from then on (ln_pins_read). */
+gboolean ln_window_is_pinned (LnWindow *window, const char *id);
+void ln_window_toggle_pin (LnWindow *window, const char *id);
 GtkWidget *ln_window_get_card (LnWindow *window);
 
 /* The CSS of the bubble's glass (owner, 20/12): a blurred picture (URI, WIDTH x HEIGHT; NULL for none) over MONITOR as a

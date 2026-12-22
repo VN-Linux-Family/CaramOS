@@ -833,6 +833,8 @@ class PackagingTests(unittest.TestCase):
         # A shutdown during its install: SIGTERM to caramos-ota alone, which lets dpkg finish (stopping.py).
         self.assertEqual(["mixed"], check["KillMode"])
         self.assertEqual(["15min"], check["TimeoutStopSec"])
+        # A check that never ends would keep every later one from starting; when it is stopped, dpkg still finishes.
+        self.assertEqual(["12h"], check["TimeoutStartSec"])
         # The upgrade that check runs must not restart the check or its timer: that restart waited for the check's
         # own stop, and the stop for it (debian/rules).
         rules = (ROOT / "debian/rules").read_text(encoding="utf-8")

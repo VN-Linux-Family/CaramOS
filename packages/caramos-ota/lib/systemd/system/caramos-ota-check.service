@@ -22,6 +22,11 @@ RestartPreventExitStatus=2 3
 # refused every install with "dpkg was interrupted" (tickets H-1218, H-1221). The installs take a minute or two.
 KillMode=mixed
 TimeoutStopSec=15min
+# A check that never ends (a hung disk, a program that waits for ever) would keep every later check from starting: a
+# oneshot unit has no time limit of its own. After 12 hours systemd stops it like a shutdown does, so apt and dpkg still
+# finish first (KillMode, TimeoutStopSec above); the repair of a power cut and the rollout gate have their own, shorter
+# limits inside (caramos_ota/cli.py).
+TimeoutStartSec=12h
 PrivateTmp=true
 ProtectHome=true
 LockPersonality=true

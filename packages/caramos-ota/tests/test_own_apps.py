@@ -55,7 +55,7 @@ class OwnAppsTests(unittest.TestCase):
 
     def test_held_and_half_installed_apps_stay(self) -> None:
         calls: list[int] = []
-        find = finder({"caramos-business": ("hi", "0.3.1"), "caramos-ky-so": ("iU", "0.1.0"),
+        find = finder({"caramos-business": ("hi", "0.3.1"), "caramos-ky-so": ("iHR", "0.1.0"),
                        "xfce4-caramos-plugin": ("ii", "1.0.0")},
                       {"caramos-business": "0.4.0", "caramos-ky-so": "0.2.0", "xfce4-caramos-plugin": "1.1.0"},
                       holds={"xfce4-caramos-plugin"}, held_calls=calls)

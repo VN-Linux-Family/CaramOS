@@ -21,7 +21,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from caramos_ota import auto_update, cli, rollout, stats, stopping
+from caramos_ota import apt, auto_update, cli, rollout, stats, stopping
 from caramos_ota.constants import EXIT_APT, EXIT_APT_BUSY
 from fake_landing import FakeLanding
 
@@ -51,32 +51,45 @@ class Computer(unittest.TestCase):
         self.unfinished: list[str] = []        # broken_packages()
         self.apt_works = True
         self.apt_busy = False
+        self.engine_state = "ii"               # ${db:Status-Abbrev} of caramos-ota
+        self.held: set[str] = set()
+        self.auto: set[str] = set()            # apt-mark showauto
+        self.alone_works = False               # apt.install_alone
+        self.configured = ""
         self.before_install = lambda: None     # what another program does while apt-get waits for dpkg's lock
         for target, name, new in (
                 (rollout, "STATE_FILE", self.state_file),
                 (cli, "installed_version", lambda _name: self.installed),
                 (cli, "candidate_version", lambda _name: self.offered),
                 (cli, "install_packages", self.install),
+                (cli, "package_status", lambda _name: (self.engine_state, self.installed)),
+                (cli, "held_packages", lambda: self.held),
+                (cli, "install_alone", self.install_alone),
+                (cli, "auto_installed", lambda names: self.auto & set(names)),
+                (cli, "mark_auto", lambda names: self.done.append(("mark auto", *names))),
                 (cli, "is_installed", lambda _name, version="": self.installed == version),
                 (cli, "repairable_packages", lambda: self.repairs),
                 (cli, "broken_packages", lambda: self.unfinished),
                 (cli, "finish_interrupted_dpkg", lambda: self.done.append("finish dpkg") or True),
-                (cli, "repair_dpkg", lambda: self.done.append("repair dpkg") or True),
+                (apt, "repair_dpkg", lambda: self.done.append("repair dpkg") or True),
                 (cli, "update_installed_app_center", lambda: self.done.append("App Center")),
                 (cli.auto_update, "apt_busy", lambda: self.apt_busy),
                 (cli.os, "execv", lambda _path, arguments: self.done.append(("restart", arguments)))):
             self.patch(mock.patch.object(target, name, new))
-        self.patch(mock.patch.dict(os.environ, {rollout.URL_ENV: "", rollout.BUCKET_ENV: "50"}))
+        self.patch(mock.patch.dict(os.environ, {rollout.URL_ENV: "", rollout.BUCKET_ENV: "50",
+                                                apt.CONFIGURED_ENV: ""}))
 
     def patch(self, patcher):
         value = patcher.start()
         self.addCleanup(patcher.stop)
         return value
 
-    def install(self, packages: list[str]) -> bool:
-        """apt-get install: caramos-ota=X works while the PPA has X; without a version, whatever it has."""
+    def install(self, packages: list[str], **options: bool) -> bool:
+        """apt-get install: caramos-ota=X works while the PPA has X; without a version, whatever it has. The options
+        (no_remove, reinstall) are in self.options."""
 
         self.done.append(packages)
+        self.options = options
         self.before_install()
         for package in packages:
             name, _, version = package.partition("=")
@@ -86,19 +99,27 @@ class Computer(unittest.TestCase):
                 self.installed = version or self.offered or self.installed
         return self.apt_works
 
+    def install_alone(self, name: str, version: str) -> bool:
+        self.done.append(("alone", name, version))
+        if self.alone_works:
+            self.installed = version
+        return self.alone_works
+
     def decide(self, *answers) -> mock.Mock:
         """rollout.decide gives these, one after the other; an exception is raised."""
 
         return self.patch(mock.patch.object(rollout, "decide", side_effect=list(answers)))
 
-    def update(self) -> int | None:
-        """The self-update of one check: the exit code when it ends the check, else None."""
+    def update(self, **options: bool) -> int | None:
+        """The self-update of one check: the exit code when it ends the check, else None. self.configured: whether
+        dpkg --configure -a has run in this check already."""
 
         self.done.clear()
+        os.environ[apt.CONFIGURED_ENV] = self.configured
         self.out, self.err = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(self.out), contextlib.redirect_stderr(self.err):
             try:
-                cli.self_update_ota_if_needed(skip_self_update=False, reexec_args=RESTART)
+                cli.self_update_ota_if_needed(skip_self_update=False, reexec_args=RESTART, **options)
             except SystemExit as exit_:
                 return exit_.code
         return None
@@ -153,7 +174,7 @@ class SelfUpdateTests(Computer):
         decide = self.decide(GO)
         with mock.patch.object(rollout, "up_to_date", side_effect=lambda: self.done.append("up to date")):
             self.assertIsNone(self.update())
-        decide.assert_called_once_with(NEW, asker="self-update")
+        decide.assert_called_once_with(NEW, asker="self-update", manual=False)
         self.assertEqual(["finish dpkg", [f"caramos-ota={NEW}"], "App Center", "up to date", ("restart", RESTART)],
                          self.done)
         self.assertIsNone(rollout.waiting())
@@ -249,7 +270,7 @@ class WaitTests(Computer):
 
         self.unfinished = ["nvidia-dkms-470"]
         self.decide(WAIT)
-        with mock.patch.object(cli, "repair_dpkg", lambda: os.kill(os.getpid(), signal.SIGTERM)):
+        with mock.patch.object(apt, "repair_dpkg", lambda: os.kill(os.getpid(), signal.SIGTERM)):
             self.assertEqual(stopping.EXIT_STOPPED, self.update())
         self.assertEqual(["finish dpkg", "App Center"], self.done)
         self.assertEqual((RELEASE, "rollout"), rollout.waiting())
@@ -470,8 +491,93 @@ class BrokenGateTests(Computer):
             self.assertEqual([], self.commands)
 
 
+SET_NEXT = {"caramos-settings-common": "1.7.0.3-0caramos1", "caramos-desktop-cinnamon": "1.7.0.3-0caramos1",
+            "libnew1": "2.0-1"}
+
+
+class RepairTests(Computer):
+    """What a power cut broke and only caramos-ota's next version repairs (unfinished.repair's result) goes in with it,
+    and such a computer does not wait for its turn in the rollout; a stop holds it."""
+
+    def repaired(self, result: dict[str, str], **options: bool) -> int | None:
+        with mock.patch.object(cli, "repair_unfinished", return_value=(True, result)) as repair:
+            code = self.update(repair=True, **options)
+        repair.assert_called_once_with(downloaded_only=False)
+        return code
+
+    def test_a_broken_set_does_not_wait_its_turn(self) -> None:
+        self.auto = {"libnew1", "caramos-settings-common", "not-in-the-command"}
+        with FakeLanding({RELEASE: 5}) as landing:
+            os.environ[rollout.URL_ENV] = landing.rollout_url
+            self.assertIsNone(self.repaired(SET_NEXT))
+            self.assertEqual([[f"caramos-ota={NEW}", *(f"{name}={version}" for name, version in sorted(SET_NEXT.items()))]],
+                             self.commands)
+            self.assertEqual({"no_remove": True}, self.options)
+            self.assertIn(("mark auto", "caramos-settings-common", "libnew1"), self.done)
+            self.assertTrue(self.restarted)
+
+            self.installed = OLD
+            landing.rows[RELEASE] = 0          # stopped
+            self.assertIsNone(self.repaired(SET_NEXT))
+            self.assertEqual([], self.commands)
+            self.assertFalse(self.restarted)
+
+    def test_what_the_next_release_cannot_repair_waits_its_turn(self) -> None:
+        with FakeLanding({RELEASE: 5}) as landing:
+            os.environ[rollout.URL_ENV] = landing.rollout_url
+            self.assertIsNone(self.repaired({}))
+            self.assertEqual([], self.commands)
+            self.assertEqual((RELEASE, "rollout"), rollout.waiting())
+
+    def test_dpkg_configure_that_the_repair_ran_does_not_run_again_while_it_waits(self) -> None:
+        self.unfinished = ["fcitx5"]
+        for ran, expected in (("", 1), ("1", 0)):
+            with self.subTest(ran=ran):
+                self.configured = ran
+                self.decide(WAIT)
+                self.assertIsNone(self.update())
+                self.assertEqual(expected, self.done.count("repair dpkg"))
+
+    def test_without_the_repair_the_command_is_the_one_of_1_6(self) -> None:
+        self.decide(GO)
+        self.assertIsNone(self.update())
+        self.assertEqual([[f"caramos-ota={NEW}"]], self.commands)
+        self.assertEqual({}, self.options)
+
+    def test_nothing_newer_takes_no_set_along(self) -> None:
+        self.installed = NEW
+        self.assertIsNone(self.repaired(SET_NEXT))
+        self.assertEqual([["caramos-ota"]], self.commands)
+        self.assertEqual({}, self.options)
+
+    def test_a_half_installed_engine(self) -> None:
+        """A newer one is offered: it goes in, also at 5%. The same version: apt-get install --reinstall."""
+
+        with FakeLanding({RELEASE: 5}) as landing:
+            os.environ[rollout.URL_ENV] = landing.rollout_url
+            self.engine_state = "iHR"
+            self.assertIsNone(self.repaired({"caramos-ota": NEW}))
+            self.assertEqual([[f"caramos-ota={NEW}"]], self.commands)
+            self.assertEqual({}, self.options)
+        self.installed, self.engine_state = NEW, "iHR"
+        self.assertIsNone(self.repaired({}))
+        self.assertEqual([["caramos-ota"]], self.commands)
+        self.assertEqual({"reinstall": True}, self.options)
+
+    def test_the_last_way_in_when_apt_refuses(self) -> None:
+        self.apt_works, self.alone_works = False, True
+        self.decide(GO)
+        self.assertIsNone(self.update())
+        self.assertEqual([[f"caramos-ota={NEW}"], ("alone", "caramos-ota", NEW)],
+                         [step for step in self.done if isinstance(step, (list, tuple)) and step[0] != "restart"])
+        self.assertTrue(self.restarted)
+
+
 class WholeCheckTests(Computer):
-    def main(self, argv: list[str]) -> None:
+    def main(self, argv: list[str], *, own_apps: bool = True, record=None) -> None:
+        """cli.main with the rest of a check faked. own_apps=False: update_own_apps runs (update_installed_own_apps is
+        the caller's). record(name): what verify_repo and apt_update do instead."""
+
         with contextlib.ExitStack() as stack:
             for target, name, value in (
                     (cli, "require_root", None), (cli, "init_log", None), (cli, "acquire_lock", None),
@@ -479,10 +585,44 @@ class WholeCheckTests(Computer):
                     (cli, "apt_update", None), (cli, "finish_outside_packages", None), (cli, "update_own_apps", None),
                     (cli.zalo_update, "resume_in_background", None), (cli.stats, "run_from_check", None),
                     (cli, "detect_caramos", SimpleNamespace(version="1.7.0.1")),
+                    (cli, "run_migration_update", None),
                     (cli, "detect_updates", (SimpleNamespace(release="1.7.0.1"), []))):
+                if name == "update_own_apps" and not own_apps:
+                    continue
+                if record is not None and name in ("verify_repo", "apt_update"):
+                    stack.enter_context(mock.patch.object(target, name, record(name.replace("_", " "))))
+                    continue
                 stack.enter_context(mock.patch.object(target, name, return_value=value))
             stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
             self.assertEqual(0, cli.main(argv))
+
+    def test_the_order_of_a_check(self) -> None:
+        """The repair first without network, apt-get update, then again at the start of the self-update and of the
+        packages; only the first when nothing was broken. Never in a dry run."""
+
+        for found in (True, False):
+            for argv in (["--check"], ["--upgrade", "--yes"], []):
+                with self.subTest(found=found, argv=argv):
+                    steps: list = []
+                    self.installed = OLD
+                    self.before_install = lambda: steps.append("self-update")
+                    self.decide(GO)
+                    with mock.patch.object(cli, "repair_unfinished",
+                                           side_effect=lambda downloaded_only: steps.append(("repair", downloaded_only))
+                                           or (found, {})), \
+                            mock.patch.object(cli, "update_installed_own_apps",
+                                              side_effect=lambda: steps.append("packages")), \
+                            mock.patch.object(cli, "update_look_sets", side_effect=lambda: steps.append("look sets")):
+                        self.main(argv, own_apps=False,
+                                  record=lambda name: (lambda *_a, **_k: steps.append(name)))
+                    expected = [("repair", True), "verify repo", "apt update"]
+                    expected += [("repair", False)] if found else []
+                    expected += ["self-update"]
+                    expected += [("repair", False)] if found else []
+                    expected += ["packages", "look sets"]
+                    self.assertEqual(expected, steps)
+        with mock.patch.object(cli, "repair_unfinished", side_effect=AssertionError("repaired")):
+            self.main(["--dry-run"])
 
     def test_the_update_center_and_the_timer_ask_the_same(self) -> None:
         for argv in (["--check"], ["--upgrade", "--yes"], ["--upgrade", "--yes", "--unattended"], []):
@@ -490,7 +630,7 @@ class WholeCheckTests(Computer):
                 self.done.clear()
                 decide = self.decide(WAIT)
                 self.main(argv)
-                decide.assert_called_once_with(NEW, asker="self-update")
+                decide.assert_called_once_with(NEW, asker="self-update", manual=False)
                 self.assertEqual([], self.commands)
 
 
@@ -583,8 +723,8 @@ class StartTests(unittest.TestCase):
                   "context", "desktop", "ledger", "registry", "runner", "state", "version_metadata", "zalo_update"))}
     # The newer ones that the engine uses, broken one by one below. The first four are here from the start, also while
     # one does not exist yet.
-    IN_A_THREAD = ("caramos_ota.rollout", "caramos_ota.machine")
-    AFTER_THE_START = ("caramos_ota.release_packages", "caramos_ota.unfinished")
+    IN_A_THREAD = ("caramos_ota.rollout", "caramos_ota.machine", "caramos_ota.unfinished")
+    AFTER_THE_START = ("caramos_ota.release_packages",)
     IN_THE_RUNNER = ("caramos_ota.release_history", "caramos_ota_update.pending")
     NEW = (*IN_A_THREAD, *AFTER_THE_START, *IN_THE_RUNNER)
 

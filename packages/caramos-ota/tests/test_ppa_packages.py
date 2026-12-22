@@ -6,17 +6,20 @@ name. Every apt call is injected; what `apt-get -s` prints is real output (data/
 
 from __future__ import annotations
 
+import contextlib
 import inspect
 import os
 import re
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 from unittest import mock
 
-from caramos_ota import apt, own_apps, release_packages, rollout
+import caramos_ota
+from caramos_ota import apt, cli, own_apps, release_packages, rollout
 from caramos_ota.own_apps import Simulation, Upgrade
 from caramos_ota.rollout import Decision
 from fake_landing import FakeLanding
@@ -131,7 +134,7 @@ class Machine:
         options = {"install": self.install, "find": lambda allowed: self.upgrades, "is_root": lambda: True,
                    "auto": self.auto, "mark_auto": self.mark_auto, "simulate": self.simulate,
                    "ppa": lambda names: {name: self.ppa[name] for name in names if name in self.ppa},
-                   "engine": lambda: ENGINE, **replaced}
+                   "engine": lambda: ENGINE, "went_in": lambda _name, _version: False, **replaced}
         with mock.patch.object(rollout, "decide", self.decide), \
                 mock.patch.object(release_packages, "load", self.load), \
                 mock.patch.object(own_apps, "version_gt", newer), \
@@ -275,10 +278,22 @@ class UpgradablePpaPackagesTests(unittest.TestCase):
         self.assertEqual([], find({"caramos-business"}, {}, {"caramos-business": "0.4"}))
 
     def test_unfinished_package_skipped(self) -> None:
-        for state in ("iU", "iF", "iH", "hi", "rc"):
+        """Half-installed is unfinished.py's: only a reinstall finishes it."""
+
+        for state in ("iH", "iHR", "iUR", "hi", "rc", "rH"):
             with self.subTest(state=state):
                 self.assertEqual([], find({"caramos-ky-so"}, {"caramos-ky-so": (state, "1.0")},
                                           {"caramos-ky-so": "2.0"}))
+
+    def test_a_package_whose_script_fails_takes_the_fixed_version(self) -> None:
+        """A release repairs its own script that failed: unpacked or half-configured, newer and listed → in the set."""
+
+        for state in ("iU", "iF"):
+            with self.subTest(state=state):
+                self.assertEqual(["fcitx5-lotus"], find({"fcitx5-lotus"}, {"fcitx5-lotus": (state, "3.5.6")},
+                                                        {"fcitx5-lotus": "3.5.7"}))
+                self.assertEqual([], find_upgrades({"fcitx5-lotus"}, {"fcitx5-lotus": (state, "3.5.6")},
+                                                   {"fcitx5-lotus": "3.5.7"}, listed={"fcitx5-lotus": "3.5.6"}))
 
     def test_held_package_skipped(self) -> None:
         self.assertEqual(["caramos-ky-so"],
@@ -557,15 +572,64 @@ class UpdateTests(unittest.TestCase):
                                            "computers)")], machine.logged)
 
     def test_a_broken_gate_holds_the_packages(self) -> None:
-        for name, module, words in (("it raises", rollout, "the gate broke"),
-                                    ("it cannot be imported", None, "caramos_ota.rollout")):
-            with self.subTest(name), mock.patch.dict(sys.modules, {"caramos_ota.rollout": module}):
+        """Asked with cli.gate's time limit: the import of rollout inside it, and a gate that ends the program or hangs
+        holds the packages as one that raises."""
+
+        release = threading.Event()
+
+        def hangs(*_args: object, **_kwargs: object) -> None:
+            release.wait(30)
+
+        def not_imported(module: object) -> contextlib.AbstractContextManager:
+            """`from . import rollout` takes the package's attribute before sys.modules."""
+
+            stack = contextlib.ExitStack()
+            stack.enter_context(mock.patch.dict(sys.modules, {"caramos_ota.rollout": module}))
+            if module is None:
+                stack.callback(setattr, caramos_ota, "rollout", rollout)
+                delattr(caramos_ota, "rollout")
+            return stack
+
+        for name, module, effect in (("it raises", rollout, RuntimeError("the gate broke")),
+                                     ("it cannot be imported", None, None),
+                                     ("it ends the program", rollout, SystemExit(3)),
+                                     ("it hangs", rollout, hangs)):
+            with self.subTest(name), not_imported(module), \
+                    mock.patch.object(cli, "GATE_SECONDS", 0.2), mock.patch.object(cli, "log_warn") as warned:
                 machine = Machine({"caramos-business": "0.4.3"})
-                machine.decide.side_effect = RuntimeError("the gate broke")
+                machine.decide.side_effect = effect
                 self.assertEqual([], machine.update())
                 self.assertEqual([], machine.calls)
-                self.assertEqual(1, len(machine.logged))
-                self.assertIn(words, machine.lines("error")[0])
+                self.assertEqual(["CaramOS packages not updated: the rollout gate did not answer"],
+                                 machine.lines("error"))
+                self.assertIn("Rollout: decide failed", warned.call_args.args[0])
+            release.set()
+            release = threading.Event()
+            for thread in threading.enumerate():
+                if thread.name == cli.GATE_THREAD:
+                    thread.join(30)
+
+    def test_a_module_that_ends_the_program_ends_only_this_step(self) -> None:
+        machine = Machine({"caramos-business": "0.4.3"})
+        machine.load = mock.Mock(side_effect=SystemExit(3))
+        self.assertEqual([], machine.update())
+        self.assertEqual(["CaramOS packages not updated: SystemExit"], machine.lines("error"))
+
+    def test_a_script_that_failed_waits_for_the_gate_too(self) -> None:
+        machine = Machine({"fcitx5-lotus": "3.5.7"}, decision=Decision(False, "rollout", "5%"))
+        self.assertEqual([], machine.update())
+        self.assertEqual([], machine.calls)
+
+    def test_what_went_in_is_read_from_dpkg(self) -> None:
+        """apt-get ends with 100 as soon as any package on the computer is unconfigured; dpkg says what went in."""
+
+        for installed, expected in (({"fcitx5": "5.1.8", "libfcitx5core7": "5.1.8"}, ["fcitx5", "libfcitx5core7"]),
+                                    ({"fcitx5": "5.1.8"}, ["fcitx5"])):
+            with self.subTest(installed=installed):
+                machine = Machine({"fcitx5": "5.1.8", "libfcitx5core7": "5.1.8"},
+                                  install=lambda names: False)
+                self.assertEqual(expected,
+                                 machine.update(went_in=lambda name, version: installed.get(name) == version))
 
     def test_the_gate_is_asked_about_the_installed_engine(self) -> None:
         # The package's version: PRODUCT_VERSION of a test build is the branch's.

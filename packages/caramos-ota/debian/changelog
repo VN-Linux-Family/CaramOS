@@ -12,7 +12,8 @@ caramos-ota (1.6.0-0caramos1) noble; urgency=medium
       of a look come from the signed release of caramos-looks.
     - Control Center: the Wi-Fi and Bluetooth lists no longer stutter (#232).
       The Xfce one draws as Cinnamon's (#259, #270, #274, #278, #280-#282).
-    - Super+V: CopyQ's menu follows the desktop's light or dark (#323).
+    - Super+V: CopyQ's menu follows the desktop's light or dark (#323, #331),
+      and CopyQ no longer shows its icon in the tray (#332).
     - Lunar calendar: the 1st and the 15th are orange everywhere (#249).
     - New icons for CaramOS's own apps (#224, #228).
     - Driver Check: the buttons of a finding stay in their card (#307).

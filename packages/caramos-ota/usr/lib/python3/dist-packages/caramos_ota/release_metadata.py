@@ -21,9 +21,11 @@ RELEASE_HISTORY: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], .
             "và Unity. Mở CaramOS Looks trong menu Start để chọn, rồi chỉnh thêm thanh tác vụ, biểu tượng, hình nền.",
             "Máy của bạn giữ nguyên giao diện đang dùng. Lần đăng nhập sau có một lời mời dùng thử, không thích thì "
             "bỏ qua.",
-            "CaramOS Looks đang là bản beta. Thấy lỗi hay chỗ chưa ưng, bấm Góp ý ngay trong ứng dụng.",
+            "CaramOS Looks đang là bản beta. Thấy lỗi hay chỗ chưa ưng, bấm dấu hỏi ở góc phải thanh tác vụ rồi chọn "
+            "Góp ý.",
             "Control Center: danh sách Wi-Fi và Bluetooth mở mượt hơn.",
-            "Bảng Super+V (những gì đã sao chép) tối hoặc sáng theo giao diện của máy.",
+            "Bảng Super+V (những gì đã sao chép) tối hoặc sáng theo giao diện của máy, và không còn để biểu tượng cây kéo "
+            "ở khay.",
             "Lịch âm: mùng một và ngày rằm có màu cam ở mọi chỗ.",
             "Các ứng dụng của CaramOS có biểu tượng mới.",
             "Kiểm tra driver: các nút không còn tràn ra ngoài khung khi thu nhỏ cửa sổ.",
@@ -33,9 +35,11 @@ RELEASE_HISTORY: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], .
             "macOS, Hyprland and Unity styles. Open it from the Start menu, pick one, then adjust the taskbar, icons "
             "or wallpaper.",
             "Your computer keeps the look it has. The next login offers the new one once; skip it if you like.",
-            "CaramOS Looks is in beta. If something is broken or feels wrong, click Send feedback in the app.",
+            "CaramOS Looks is in beta. If something is broken or feels wrong, click the question mark at the right end "
+            "of the taskbar, then Send feedback.",
             "Control Center: the Wi-Fi and Bluetooth lists open smoothly.",
-            "The Super+V clipboard menu follows the desktop's light or dark.",
+            "The Super+V clipboard menu follows the desktop's light or dark, and its scissors icon no longer sits in the "
+            "tray.",
             "Lunar calendar: the first and the fifteenth of the month are orange everywhere.",
             "New icons for CaramOS's own apps.",
             "Driver Check: buttons stay inside their card in a small window.",

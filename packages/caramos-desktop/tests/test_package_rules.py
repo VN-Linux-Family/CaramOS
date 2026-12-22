@@ -39,6 +39,9 @@ OTA_NEW_CODE = (
 CODE_SCAN_SKIP_DIRS = ("tests", "dist", "__pycache__")
 # PKG-12: the reference copies are other packages' own files (Mint's os-release has UBUNTU_CODENAME=), not code.
 REFERENCE_COPIES = "payload/*/usr/share/caramos/originals/*"
+# PKG-12: the code of others, as they published it: the Start menu's emoji.js has the word noble, and the drawings of
+# Weather's icons have the number 24.04. CaramOS's own files and patches next to it are read.
+OTHERS_CODE = ("vendor", "spices", "upstream")
 
 NETWORK_RE = re.compile(r"\b(?:curl|wget)\b|\bgit\s+clone\b")
 BUILD_TARGETS = ("build", "lp-build", "test")
@@ -326,7 +329,11 @@ def desktop_source_files(package_dir: Path) -> list[Path]:
     found = []
     for path in sorted(package_dir.rglob("*")):
         relative = path.relative_to(package_dir)
-        if relative.parts[0] in CODE_SCAN_SKIP_DIRS or fnmatch.fnmatchcase(relative.as_posix(), REFERENCE_COPIES):
+        if (
+            relative.parts[0] in CODE_SCAN_SKIP_DIRS
+            or fnmatch.fnmatchcase(relative.as_posix(), REFERENCE_COPIES)
+            or relative.parts[:3] == OTHERS_CODE
+        ):
             continue
         if path.is_file() and not path.is_symlink():
             found.append(path)
@@ -564,6 +571,15 @@ class Pkg12NegativeTests(TempFolderCase):
         program = self.write("payload/caramos-branding/usr/libexec/caramos/x", "grep UBUNTU_CODENAME /etc/os-release\n")
         self.write("payload/caramos-branding/usr/share/caramos/originals/22.3/usr/lib/os-release", "UBUNTU_CODENAME=x\n")
         self.assertEqual(desktop_source_files(self.tmp), [program])
+
+    def test_pkg12_reads_our_spice_files_but_not_upstream_code(self) -> None:
+        self.write("vendor/spices/upstream/Cinnamenu@json/5.8/emoji.js", "noble\n")
+        ours = [
+            self.write("vendor/spices/files/Cinnamenu@json/x.js", "x\n"),
+            self.write("vendor/spices/patches/Cinnamenu@json/01-x.patch", "x\n"),
+            self.write("vendor/spices/upstream.txt", "x\n"),
+        ]
+        self.assertEqual(desktop_source_files(self.tmp), sorted(ours))
 
     def test_pkg12_leaves_other_lsb_release_uses_alone(self) -> None:
         path = self.write("f", 'lsb_release_content(version, edition)\nlsb_release -d\nlsb_release -r\n')

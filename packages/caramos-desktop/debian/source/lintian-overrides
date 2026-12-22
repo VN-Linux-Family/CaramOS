@@ -5,3 +5,6 @@ malformed-debian-changelog-version
 # any changelog with two or more x.y.z[.n]-0caramos1 entries raises it: every branch test build (a ~test entry on top of
 # 1.7.0-0caramos1) and every release after 1.7.0. Keep it for good.
 odd-historical-debian-changelog-version
+# weather-applet.js is the file Weather's authors publish: webpack put their modules together in it, readable, not
+# minified. Their licence (Expat) does not ask for the TypeScript it was made from, and CaramOS patches this file.
+source-is-missing [vendor/spices/upstream/weather@mockturtl/3.8/weather-applet.js]

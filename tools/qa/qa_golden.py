@@ -9,9 +9,10 @@ no shadow files, machine-id, ssh host keys or NetworkManager connections. DIR/NA
 whole; until then it is DIR/.NAME.partial/, which the next capture of that name removes.
 
 `diff A B [--allow FILE]` compares two captures. Each difference has a kind (the file stem: `packages`, `files`,
-`dconf:<user>`, ...) and a key (a package, a path, a dconf key). A difference is allowed when a rule of the allow
-file matches "kind:key"; every other one is an error (exit 1). Two captures of different formats (meta.json, "format")
-are refused (exit 2): the same state is written differently in each.
+`dconf:<user>`, ...) and a key (a package, a path, a dconf key). What a capture could not read (`!error ...`) is a
+difference of the kind `not-captured`, even when it is the same on both sides: nothing was compared there. A
+difference is allowed when a rule of the allow file matches "kind:key"; every other one is an error (exit 1). A capture
+of another format (meta.json, "format") than this script's is refused (exit 2): the same state is written differently.
 
 Nothing here runs on users' machines.
 """
@@ -38,9 +39,10 @@ from typing import Any
 
 Runner = Callable[[list[str], str | None], str]
 
-# Raise this whenever the same machine state is written in another way: `diff` refuses two captures of different
-# formats, whose differences would be the tool's. 1 (no "format" in meta.json): xfconf values without their type,
-# unreadable folders left out, pids and times in some `!error` lines. 2: 22/12/2026.
+# Raise this whenever the same machine state is written in another way: `diff` compares only captures of this format,
+# because the differences between two formats are the tool's, and an older one hides some of the machine's. 1 (no
+# "format" in meta.json): xfconf values without their type, no folders, fewer trees, unreadable folders left out, pids
+# and times in some `!error` lines. 2: 22/12/2026.
 CAPTURE_FORMAT = 2
 
 # Accounts of people, as Debian allots them (adduser.conf FIRST_UID..LAST_UID).
@@ -53,23 +55,61 @@ SHOT_THRESHOLD = 0.005
 SHOT_NAME_RE = re.compile(r"(\d+)x(\d+)\.png")
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
-# qa.md 3.1: hash every file in /etc except these, and every file in the trees below.
+# qa.md 3.1: record every file and folder in /etc except these, and in the trees below. tests/test_qa_golden.py checks
+# that the trees cover every path the 1.7 packages take over (research/takeover-paths.txt).
 ETC_EXCLUDED = ("/etc/shadow", "/etc/shadow-", "/etc/gshadow", "/etc/gshadow-", "/etc/machine-id")
 ETC_EXCLUDED_GLOBS = ("/etc/ssh/ssh_host_*",)
 ETC_EXCLUDED_TREES = ("/etc/NetworkManager/system-connections",)
 SYSTEM_TREES = (
     "/etc",
-    "/usr/share/caramos*",
-    "/usr/share/glib-2.0/schemas/*.override",
-    "/usr/share/cinnamon",
-    "/usr/share/linuxmint/adjustments",
-    "/etc/xdg",
+    "/usr/local",
+    "/usr/bin/caramos*",
+    "/usr/bin/mint-remove-application*",
+    "/usr/lib/linuxmint",
+    "/usr/lib/ubiquity/target-config",
     "/usr/share/applications",
-    "/usr/local/share/applications",
+    "/usr/share/backgrounds/CaramOS",
+    "/usr/share/backgrounds/caramos",
+    "/usr/share/caramos*",
+    "/usr/share/cinnamon",
+    "/usr/share/cinnamon2d",
+    "/usr/share/cinnamon-background-properties",
+    "/usr/share/distro-info",
+    "/usr/share/fonts/truetype/be-vietnam-pro",
+    "/usr/share/glib-2.0/schemas/*.override",
+    "/usr/share/gnome-background-properties",
+    "/usr/share/gvfs/remote-volume-monitors",
+    "/usr/share/icons/Bibata-Modern-Classic",
+    # Only the names CaramOS writes: every app puts its icons here, and a rule for those would cover the logos too.
+    "/usr/share/icons/hicolor/*/*/caramos*",
+    "/usr/share/icons/hicolor/*/*/linuxmint-logo-ring-symbolic*",
+    "/usr/share/icons/hicolor/*/*/mintubiquity*",
+    "/usr/share/icons/hicolor/*/*/start-here*",
+    "/usr/share/linuxmint",
+    "/usr/share/nemo/actions",
+    "/usr/share/package-data-downloads*",
+    "/usr/share/pixmaps",
+    "/usr/share/plymouth/themes",
+    "/usr/share/themes/CaramOS-Light",
+    "/usr/share/themes/Cinnamon-Delight",
+    "/usr/share/ubiquity-slideshow",
+    "/usr/share/xfce4/helpers",
+    "/usr/share/xfce4/panel/plugins",
+    "/boot/grub/themes/caramos",
     # The greeter account's GTK CSS (migrations 20261210190000, 20261213200100, 20261215100100); not the rest of
     # /var/lib/lightdm, which holds the greeter's X cookie and changes at every boot.
     "/var/lib/lightdm/.config/gtk-3.0",
 )
+# The icon themes the ISO build fetches, about 55,000 files and links together: a line per folder with a digest of its
+# entries, not a line per entry. A change shows as a difference of the folder it is in.
+DIGESTED_TREES = (
+    "/usr/share/icons/Cinnamon-Delight-Icons",
+    "/usr/share/icons/Tela-circle",
+    "/usr/share/icons/Tela-circle-dark",
+    "/usr/share/icons/Tela-circle-light",
+)
+# Made on the machine (gtk-update-icon-cache), so it differs between two installs: a line of its own, not in a digest.
+ICON_CACHE = "icon-theme.cache"
 IDENTITY_FILES = (
     "/etc/os-release",
     "/usr/lib/os-release",
@@ -82,6 +122,7 @@ IDENTITY_FILES = (
     "/etc/default/grub.d/*",
 )
 GRUB_CFG = "/boot/grub/grub.cfg"
+UUID = re.compile(r"\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b", re.IGNORECASE)
 USER_TREES = (
     "~/.config/mimeapps.list",
     "~/.config/autostart",
@@ -227,21 +268,25 @@ def _inside(root: Path, path: str) -> Path:
 
 
 def _expand(root: Path, pattern: str, unreadable: Callable[[Path, OSError], None]) -> list[Path]:
-    """Paths under root matching an absolute glob pattern of the captured system, sorted. Only the last part of a
-    pattern has wildcards. A folder that cannot be listed goes to unreadable (Path.glob would skip it silently)."""
-    relative = Path(pattern.lstrip("/"))
-    if not any(char in pattern for char in "*?["):
-        candidate = root / relative
-        return [candidate] if candidate.exists() or candidate.is_symlink() else []
-    folder = root / relative.parent
-    try:
-        names = os.listdir(folder)
-    except (FileNotFoundError, NotADirectoryError):
-        return []
-    except OSError as error:
-        unreadable(folder, error)
-        return []
-    return sorted(folder / name for name in names if fnmatch.fnmatchcase(name, relative.name))
+    """Paths under root matching an absolute glob pattern of the captured system, sorted. A folder that cannot be
+    searched goes to unreadable (Path.glob would skip it silently)."""
+    found = [root]
+    for part in Path(pattern.lstrip("/")).parts:
+        wildcard = any(char in part for char in "*?[")
+        below = []
+        for folder in found:
+            try:
+                if wildcard:
+                    below += [folder / name for name in os.listdir(folder) if fnmatch.fnmatchcase(name, part)]
+                else:
+                    os.lstat(folder / part)
+                    below.append(folder / part)
+            except (FileNotFoundError, NotADirectoryError):
+                continue
+            except OSError as error:
+                unreadable(folder, error)
+        found = below
+    return sorted(found)
 
 
 def _read_ids(path: Path) -> dict[int, str]:
@@ -273,9 +318,20 @@ def _sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
+# What `files.tsv` says of an entry that is neither a file nor a link.
+_KINDS = {
+    stat.S_IFDIR: "dir",
+    stat.S_IFIFO: "fifo",
+    stat.S_IFSOCK: "socket",
+    stat.S_IFCHR: "character device",
+    stat.S_IFBLK: "block device",
+}
+
+
 class _FileTable:
-    """Collects `path<TAB>sha256<TAB>mode<TAB>owner:group` lines (`-> target` instead of the hash for a link,
-    `!error <reason>` for a file or a folder that cannot be read)."""
+    """Collects `path<TAB>content<TAB>mode<TAB>owner:group` lines. The content is a file's sha256, `-> target` for a
+    link, `dir` for a folder (`dir <sha256> of <n> entries` in a digested tree), another word for the other types, and
+    `!error <reason>` for a file or a folder that cannot be read."""
 
     def __init__(self, root: Path, base: Path, prefix: str) -> None:
         self.base = base
@@ -288,44 +344,64 @@ class _FileTable:
         relative = path.relative_to(self.base).as_posix()
         return self.prefix + relative if relative != "." else self.prefix.rstrip("/")
 
-    def add(self, path: Path) -> None:
+    def _fields(self, path: Path, content: str | None = None) -> str:
+        """`content<TAB>mode<TAB>owner:group` of path; content is read from it unless it is given."""
         info = path.lstat()
-        if stat.S_ISLNK(info.st_mode):
+        if content is None and stat.S_ISLNK(info.st_mode):
             content = "-> " + _escape(os.readlink(path))
-        elif stat.S_ISREG(info.st_mode):
+        elif content is None and stat.S_ISREG(info.st_mode):
             content = _sha256(path)
-        else:
-            return
-        self._record(path, content, info)
+        elif content is None:
+            content = _KINDS.get(stat.S_IFMT(info.st_mode), "unknown type")
+        owner = f"{self.users.get(info.st_uid, info.st_uid)}:{self.groups.get(info.st_gid, info.st_gid)}"
+        return f"{content}\t{stat.S_IMODE(info.st_mode):04o}\t{owner}"
+
+    def add(self, path: Path, content: str | None = None) -> None:
+        self.lines[self.name(path)] = self._fields(path, content)
 
     def add_unreadable(self, folder: Path, error: OSError) -> None:
-        """A folder whose files are missing from the capture, because it cannot be listed."""
-        self._record(folder, f"!error {error.strerror}", folder.lstat())
+        """A folder whose entries are missing from the capture, because it cannot be listed."""
+        self.add(folder, f"!error {error.strerror}")
 
-    def _record(self, path: Path, content: str, info: os.stat_result) -> None:
-        owner = f"{self.users.get(info.st_uid, info.st_uid)}:{self.groups.get(info.st_gid, info.st_gid)}"
-        name = self.name(path)
-        self.lines[name] = f"{_escape(name)}\t{content}\t{stat.S_IMODE(info.st_mode):04o}\t{owner}"
-
-    def add_tree(self, top: Path, skip: Callable[[str], bool] = lambda name: False) -> None:
+    def add_tree(self, top: Path, skip: Callable[[str], bool] = lambda name: False, digest: bool = False) -> None:
+        """top and everything below it. Of a folder that skip() names, only its own line. With digest, a folder's
+        line stands for its entries: only their digest is kept."""
         if top.is_symlink() or not top.is_dir():
             if top.exists() or top.is_symlink():
                 self.add(top)
             return
+        # os.walk does not yield a folder it cannot list: that folder keeps the line add_unreadable gives it.
         for directory, dirnames, filenames in os.walk(
             top, onerror=lambda error: self.add_unreadable(Path(error.filename), error)
         ):
             here = Path(directory)
-            dirnames[:] = [name for name in dirnames if not skip(self.name(here / name))]
+            links = [name for name in dirnames if (here / name).is_symlink()]
+            entries = [name for name in sorted(links + filenames) if not skip(self.name(here / name))]
+            if digest:
+                self._add_digest(here, entries)
+            else:
+                self.add(here)
+                for name in entries:
+                    self.add(here / name)
             for name in dirnames:
-                if (here / name).is_symlink():
+                if name not in links and skip(self.name(here / name)):
                     self.add(here / name)
-            for name in filenames:
-                if not skip(self.name(here / name)):
-                    self.add(here / name)
+            dirnames[:] = [name for name in dirnames if not skip(self.name(here / name))]
+
+    def _add_digest(self, folder: Path, entries: list[str]) -> None:
+        summed = hashlib.sha256()
+        count = 0
+        for name in entries:
+            fields = self._fields(folder / name)
+            if name == ICON_CACHE or fields.startswith("!error"):
+                self.lines[self.name(folder / name)] = fields
+                continue
+            summed.update(f"{_escape(name)}\t{fields}\n".encode(errors="surrogateescape"))
+            count += 1
+        self.add(folder, f"dir {summed.hexdigest()} of {count} entries")
 
     def text(self) -> str:
-        return "".join(self.lines[name] + "\n" for name in sorted(self.lines))
+        return "".join(f"{_escape(name)}\t{self.lines[name]}\n" for name in sorted(self.lines))
 
 
 def _etc_excluded(name: str) -> bool:
@@ -362,6 +438,9 @@ def _capture_system_files(root: Path, dest: Path) -> None:
     for pattern in SYSTEM_TREES:
         for top in _expand(root, pattern, table.add_unreadable):
             table.add_tree(top, _etc_excluded)
+    for pattern in DIGESTED_TREES:
+        for top in _expand(root, pattern, table.add_unreadable):
+            table.add_tree(top, digest=True)
     _write(dest / "files.tsv", table.text())
 
 
@@ -375,7 +454,12 @@ def _capture_identity(root: Path, dest: Path) -> None:
             if path.is_symlink():
                 _write(target, f"-> {os.readlink(path)}\n")
             elif path.is_file():
-                _write(target, path.read_text(encoding="utf-8", errors="replace"))
+                try:
+                    text = path.read_text(encoding="utf-8", errors="replace")
+                except OSError as error:
+                    unreadable(path, error)
+                    continue
+                _write(target, text)
 
 
 def _capture_services(run: Runner, dest: Path) -> None:
@@ -384,12 +468,15 @@ def _capture_services(run: Runner, dest: Path) -> None:
 
 
 def _grub_menu(root: Path) -> str:
+    """The entries of grub.cfg. Each file system UUID, which is every machine's own, becomes `<uuid1>`, `<uuid2>` in the
+    order of the menu, so entries that start the same system still do in the capture."""
     try:
         lines = _inside(root, GRUB_CFG).read_text(encoding="utf-8", errors="replace").splitlines()
     except OSError as error:
         return f"!error {error.strerror}\n"
-    menu = [line.strip() for line in lines if re.match(r"\s*(menuentry|submenu)\b", line)]
-    return "".join(line + "\n" for line in menu)
+    menu = "".join(line.strip() + "\n" for line in lines if re.match(r"\s*(menuentry|submenu)\b", line))
+    names: dict[str, str] = {}
+    return UUID.sub(lambda match: names.setdefault(match[0].lower(), f"<uuid{len(names) + 1}>"), menu)
 
 
 def _capture_boot(run: Runner, root: Path, dest: Path) -> None:
@@ -475,8 +562,10 @@ def _read_stamp(root: Path, home: str) -> str:
     path = _inside(root, home) / USER_STAMP.removeprefix("~/")
     try:
         return path.read_text(encoding="utf-8", errors="replace")
-    except OSError:
+    except FileNotFoundError:
         return "absent\n"
+    except OSError as error:
+        return f"!error {error.strerror}\n"
 
 
 def _capture_user(run: Runner, root: Path, dest: Path, user: str, home: str) -> None:
@@ -679,6 +768,17 @@ def _load(folder: Path) -> tuple[Records, dict[str, Path]]:
     return records, shots
 
 
+def _not_captured(before: Records, after: Records) -> list[Difference]:
+    """One "not-captured" difference per record that is an `!error` on either side, whatever the other side says. Two
+    captures that failed in the same way are equal, but nothing was compared."""
+    differences = []
+    for kind, key in sorted(before.keys() | after.keys()):
+        values = before.get((kind, key)), after.get((kind, key))
+        if key.startswith("!error") or any(value is not None and value.startswith("!error") for value in values):
+            differences.append(Difference("not-captured", f"{kind}:{key}", *values))
+    return differences
+
+
 def _shot_differences(before: dict[str, Path], after: dict[str, Path]) -> list[Difference]:
     differences = []
     for name in sorted(before.keys() | after.keys()):
@@ -732,12 +832,12 @@ def find_rule(difference: Difference, allow: Iterable[AllowRule]) -> AllowRule |
 
 def diff(a: Path, b: Path, allow: list[AllowRule]) -> tuple[list[Difference], list[Difference]]:
     """Differences between captures a and b: (not allowed, allowed), each sorted by kind and key. CaptureError when
-    one is not a whole capture or their formats differ."""
+    one is not a whole capture or not of this script's format."""
     formats = capture_format(a), capture_format(b)
-    if formats[0] != formats[1]:
+    if formats != (CAPTURE_FORMAT, CAPTURE_FORMAT):
         raise CaptureError(
-            f"{a} is format {formats[0]}, {b} is format {formats[1]}: they cannot be compared; "
-            "capture both sides with the same qa_golden.py"
+            f"{a} is format {formats[0]}, {b} is format {formats[1]}: this script compares only format "
+            f"{CAPTURE_FORMAT}; capture both sides with the same qa_golden.py"
         )
     before, before_shots = _load(a)
     after, after_shots = _load(b)
@@ -746,12 +846,21 @@ def diff(a: Path, b: Path, allow: list[AllowRule]) -> tuple[list[Difference], li
         for kind, key in sorted(before.keys() | after.keys())
         if before.get((kind, key)) != after.get((kind, key))
     ]
+    differences += _not_captured(before, after)
     differences += _shot_differences(before_shots, after_shots)
     differences += _shot_size_differences(before_shots, after_shots)
     differences.sort(key=lambda item: (item.kind, item.key))
     allowed = [item for item in differences if find_rule(item, allow)]
     not_allowed = [item for item in differences if not find_rule(item, allow)]
     return not_allowed, allowed
+
+
+def summary(folder: Path) -> str:
+    """How much a capture holds: one without accounts or screenshots compares as clean there."""
+    records, shots = _load(folder)
+    accounts = {kind.partition(":")[2] for kind, _ in records if ":" in kind}
+    counts = ((len(records), "record"), (len(accounts), "account"), (len(shots), "screenshot"))
+    return ", ".join(f"{count} {name}{'' if count == 1 else 's'}" for count, name in counts)
 
 
 def load_allow(path: Path) -> list[AllowRule]:
@@ -856,6 +965,8 @@ def _main_diff(args: argparse.Namespace) -> int:
     except CaptureError as error:
         print(f"qa-golden diff: {error}", file=sys.stderr)
         return 2
+    for path in (args.a, args.b):
+        print(f"{path}: {summary(Path(path))}")
     _print_differences("Not allowed", not_allowed, allow)
     _print_differences("Allowed", allowed, allow)
     return 1 if not_allowed else 0

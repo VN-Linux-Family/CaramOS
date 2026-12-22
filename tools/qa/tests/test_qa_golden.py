@@ -6,6 +6,7 @@ import importlib.util
 import io
 import json
 import os
+import socket
 import subprocess
 import sys
 import tempfile
@@ -14,6 +15,7 @@ from unittest import mock
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
+import file_owners
 import qa_golden
 from qa_golden import AllowRule, CommandError, Difference
 
@@ -118,9 +120,29 @@ def make_root(base: Path) -> Path:
     write(root / "var/lib/lightdm/.config/gtk-3.0/gtk.css", "/* CaramOS: the names on the login screen */\n")
     write(root / "var/lib/lightdm/.Xauthority", "secret cookie\n")
     write(root / "boot/grub/grub.cfg", "set default=0\nmenuentry 'CaramOS' {\n  linux /vmlinuz\n}\n")
+    write(root / ICON_THEME / "index.theme", "[Icon Theme]\n")
+    write(root / ICON_THEME / "scalable/apps/vlc.svg", "<svg/>\n")
+    write(root / ICON_THEME / "scalable/apps/mpv.svg", "<svg>mpv</svg>\n")
+    (root / ICON_THEME / "scalable/apps/player.svg").symlink_to("vlc.svg")
     write(root / "home/alice/.config/mimeapps.list", "[Default Applications]\n")
     write(root / "home/alice/.local/state/caramos/user-steps", "20270101000000\n")
     return root
+
+
+# A fetched icon theme: thousands of files, so its folders are captured, each with a digest of its entries.
+ICON_THEME = "usr/share/icons/Tela-circle"
+
+
+def owner() -> str:
+    """user:group of this process, as the fake root's passwd and group files name them."""
+    names = {0: "root", 1000: "alice"}
+    return f"{names.get(os.getuid(), os.getuid())}:{names.get(os.getgid(), os.getgid())}"
+
+
+def files_table(capture: Path, name: str = "files.tsv") -> dict[str, list[str]]:
+    """path -> [content, mode, owner] of a captured file table."""
+    rows = [line.split("\t") for line in (capture / name).read_text().splitlines()]
+    return {path: fields for path, *fields in rows}
 
 
 def files_in(capture: Path) -> dict[str, bytes]:
@@ -262,12 +284,10 @@ class CaptureTest(unittest.TestCase):
             folder.chmod(0o300)
             self.addCleanup(folder.chmod, 0o755)
         capture = qa_golden.capture("b", self.tmp / "out", root=self.root, run=fake_run)
-        names = {1000: "alice"}  # the fake root's passwd and group files
-        owner = f"{names.get(os.getuid(), os.getuid())}:{names.get(os.getgid(), os.getgid())}"
-        lines = (capture / "files.tsv").read_text().splitlines()
+        table = files_table(capture)
         for name in ("/etc/xdg/closed", "/etc/default/grub.d", "/usr/share"):
-            # The same columns as an unreadable file: the reason instead of the hash.
-            self.assertIn(f"{name}\t!error Permission denied\t0300\t{owner}", lines)
+            # The same columns as an unreadable file: the reason instead of the hash, never just "dir".
+            self.assertEqual(table[name], ["!error Permission denied", "0300", owner()])
         self.assertEqual((capture / "identity/etc/default/grub.d").read_text(), "!error Permission denied\n")
         not_allowed, _ = qa_golden.diff(good, capture, [])
         found = {(item.kind, item.key) for item in not_allowed}
@@ -290,6 +310,139 @@ class CaptureTest(unittest.TestCase):
             Difference("xfconf:alice", "!channels", None, "!error xfconf-query exited 1: cannot connect"),
             not_allowed,
         )
+
+    def recapture(self) -> list[Difference]:
+        """The differences of a second capture, after the test changed the root, from the first one."""
+        out = self.tmp / "out"
+        if not (out / "first").exists():
+            qa_golden.capture("first", out, root=self.root, run=fake_run)
+            return []
+        number = len(list(out.iterdir()))
+        later = qa_golden.capture(f"later{number}", out, root=self.root, run=fake_run)
+        not_allowed, allowed = qa_golden.diff(out / "first", later, [])
+        self.assertEqual(allowed, [])
+        return not_allowed
+
+    def test_capture_records_folders(self) -> None:
+        # dpkg and the overlay copy set a folder's mode and owner in different ways; a folder can also be empty.
+        (self.root / "etc/caramos").mkdir(mode=0o755)
+        (self.root / "etc/caramos").chmod(0o755)
+        self.assertEqual(self.recapture(), [])
+        (self.root / "etc/caramos").chmod(0o777)
+        (self.root / "etc/sudoers.d").mkdir()
+        (self.root / "etc/sudoers.d").chmod(0o750)
+        (self.root / "home/alice/.config/autostart").mkdir()
+        (self.root / "home/alice/.config/autostart").chmod(0o700)
+        self.assertEqual(
+            self.recapture(),
+            [
+                Difference("files", "/etc/caramos", f"dir\t0755\t{owner()}", f"dir\t0777\t{owner()}"),
+                Difference("files", "/etc/sudoers.d", None, f"dir\t0750\t{owner()}"),
+                Difference("files:alice", "~/.config/autostart", None, f"dir\t0700\t{owner()}"),
+            ],
+        )
+
+    def test_capture_records_the_folder_of_secrets_but_not_its_files(self) -> None:
+        (self.root / "etc/NetworkManager/system-connections").chmod(0o700)
+        table = files_table(qa_golden.capture("a", self.tmp / "out", root=self.root, run=fake_run))
+        self.assertEqual(table["/etc/NetworkManager/system-connections"], ["dir", "0700", owner()])
+        self.assertFalse([path for path in table if path.startswith("/etc/NetworkManager/system-connections/")])
+
+    def test_capture_names_what_is_neither_file_nor_folder(self) -> None:
+        os.mkfifo(self.root / "etc/pipe", 0o600)
+        with socket.socket(socket.AF_UNIX) as server:
+            server.bind(str(self.root / "etc/s"))
+            table = files_table(qa_golden.capture("a", self.tmp / "out", root=self.root, run=fake_run))
+        self.assertEqual(table["/etc/pipe"], ["fifo", "0600", owner()])
+        self.assertEqual(table["/etc/s"][0], "socket")
+
+    def test_icon_theme_folders_have_a_digest(self) -> None:
+        table = files_table(qa_golden.capture("a", self.tmp / "out", root=self.root, run=fake_run))
+        theme = {path: fields[0] for path, fields in table.items() if path.startswith("/" + ICON_THEME)}
+        self.assertEqual(
+            sorted(theme), [f"/{ICON_THEME}", f"/{ICON_THEME}/scalable", f"/{ICON_THEME}/scalable/apps"]
+        )
+        self.assertRegex(theme[f"/{ICON_THEME}/scalable/apps"], r"^dir [0-9a-f]{64} of 3 entries$")
+        self.assertRegex(theme[f"/{ICON_THEME}/scalable"], r"^dir [0-9a-f]{64} of 0 entries$")
+
+    def test_any_change_in_an_icon_theme_shows_on_its_folder(self) -> None:
+        apps = self.root / ICON_THEME / "scalable/apps"
+        self.assertEqual(self.recapture(), [])
+
+        def retarget() -> None:
+            (apps / "player.svg").unlink()
+            (apps / "player.svg").symlink_to("mpv.svg")
+
+        changes = {
+            "content": lambda: write(apps / "vlc.svg", "<svg>other</svg>\n"),
+            "link target": retarget,
+            "mode": lambda: (apps / "mpv.svg").chmod(0o600),
+            "removed": lambda: (apps / "vlc.svg").unlink(),
+            "renamed": lambda: (apps / "mpv.svg").rename(apps / "smplayer.svg"),
+        }
+        previous = None
+        for name, change in changes.items():
+            with self.subTest(name):
+                change()
+                (difference,) = self.recapture()
+                self.assertEqual((difference.kind, difference.key), ("files", f"/{ICON_THEME}/scalable/apps"))
+                self.assertNotEqual(difference.after, previous)  # not only different from the first capture
+                previous = difference.after
+
+    def test_icon_cache_and_unreadable_icons_have_their_own_line(self) -> None:
+        # The cache is made on the machine: were it in the digest, an allow rule for it would hide the folder.
+        self.assertEqual(self.recapture(), [])
+        write(self.root / ICON_THEME / "icon-theme.cache", "cache")
+        (cache,) = self.recapture()
+        self.assertEqual((cache.key, cache.before), (f"/{ICON_THEME}/icon-theme.cache", None))
+        if os.geteuid() != 0:  # root reads every file
+            (self.root / ICON_THEME / "scalable/apps/vlc.svg").chmod(0)
+            table = files_table(qa_golden.capture("b", self.tmp / "out", root=self.root, run=fake_run))
+            self.assertEqual(table[f"/{ICON_THEME}/scalable/apps/vlc.svg"][0], "!error Permission denied")
+            self.assertRegex(table[f"/{ICON_THEME}/scalable/apps"][0], " of 2 entries$")
+
+    def test_capture_finds_wildcards_in_the_middle_of_a_path(self) -> None:
+        for name in ("48x48/apps/caramos-logo.png", "scalable/places/start-here.svg", "48x48/apps/vlc.png"):
+            write(self.root / "usr/share/icons/hicolor" / name, "x")
+        table = files_table(qa_golden.capture("a", self.tmp / "out", root=self.root, run=fake_run))
+        self.assertEqual(
+            [path for path in table if "hicolor" in path],
+            ["/usr/share/icons/hicolor/48x48/apps/caramos-logo.png",
+             "/usr/share/icons/hicolor/scalable/places/start-here.svg"],
+        )
+
+    def test_grub_menu_has_no_uuid(self) -> None:
+        # Every installed machine has file systems of its own; a renamed or a moved entry must still show.
+        def menu(root_uuid: str, other_uuid: str, title: str = "CaramOS") -> str:
+            write(self.root / "boot/grub/grub.cfg",
+                  f"menuentry '{title}' --id 'gnulinux-simple-{root_uuid}' {{\n}}\n"
+                  f"submenu 'Advanced' 'gnulinux-advanced-{root_uuid}' {{\n}}\n"
+                  f"menuentry 'Debian' 'osprober-gnulinux-simple-{other_uuid}' {{\n}}\n")
+            name = f"menu{len(list((self.tmp / 'out').glob('*')))}"
+            return (qa_golden.capture(name, self.tmp / "out", root=self.root, run=fake_run) / "boot.txt").read_text()
+
+        first = menu("0a1b2c3d-1111-2222-3333-444455556666", "aaaaaaaa-1111-2222-3333-444455556666")
+        self.assertIn("menuentry 'CaramOS' --id 'gnulinux-simple-<uuid1>' {", first)
+        self.assertIn("submenu 'Advanced' 'gnulinux-advanced-<uuid1>' {", first)
+        self.assertIn("'osprober-gnulinux-simple-<uuid2>'", first)
+        self.assertEqual(menu("BBBBBBBB-1111-2222-3333-444455556666", "cccccccc-1111-2222-3333-444455556666"), first)
+        self.assertNotEqual(menu("0a1b2c3d-1111-2222-3333-444455556666", "0a1b2c3d-1111-2222-3333-444455556666"), first)
+        self.assertNotEqual(menu("0a1b2c3d-1111-2222-3333-444455556666", "aaaaaaaa-1111-2222-3333-444455556666",
+                                 "Mint"), first)
+
+    @unittest.skipIf(os.geteuid() == 0, "root reads every file")
+    def test_unreadable_stamp_and_identity_file_are_not_absent(self) -> None:
+        state = self.root / "home/alice/.local/state/caramos"
+        state.chmod(0)
+        self.addCleanup(state.chmod, 0o755)
+        (self.root / "etc/os-release").chmod(0)
+        capture = qa_golden.capture("a", self.tmp / "out", root=self.root, run=fake_run)
+        self.assertEqual((capture / "users/alice/stamp.txt").read_text(), "!error Permission denied\n")
+        self.assertEqual((capture / "identity/etc/os-release").read_text(), "!error Permission denied\n")
+        state.chmod(0o755)
+        (state / "user-steps").unlink()
+        capture = qa_golden.capture("b", self.tmp / "out", root=self.root, run=fake_run)
+        self.assertEqual((capture / "users/alice/stamp.txt").read_text(), "absent\n")
 
     def panel_file(self, name: str, panel: str | CommandError) -> tuple[Path, str]:
         capture = qa_golden.capture(name, self.tmp / "out", root=self.root, run=xfconf_runner(panel))
@@ -359,6 +512,7 @@ class CaptureTest(unittest.TestCase):
             qa_golden.diff(good, bad, []),
             (
                 [
+                    Difference("not-captured", "xfconf:alice:/xfce4-panel", None, f"!error {failure}"),
                     Difference("xfconf:alice", "/xfce4-panel", None, f"!error {failure}"),
                     Difference("xfconf:alice", "/xfce4-panel/size", "uint 32", None),
                 ],
@@ -470,12 +624,139 @@ class DiffTest(unittest.TestCase):
                     write(self.b / "meta.json", text)
                 self.assertRegex(self.refused(), r"qa-golden diff: .*/b(/meta\.json)?: ")
 
-    def test_two_captures_of_the_old_format_still_compare(self) -> None:
-        for capture in (self.a, self.b):
-            write(capture / "meta.json", json.dumps({"name": capture.name}))
-        write(self.a / "hold.txt", "")
+    def test_two_captures_of_another_format_are_refused(self) -> None:
+        # Format 1 hides types and unreadable folders on both sides; a format this script does not know may hide more.
+        for number in (None, 1, qa_golden.CAPTURE_FORMAT + 1):
+            with self.subTest(format=number):
+                for capture in (self.a, self.b):
+                    write(capture / "meta.json", json.dumps({} if number is None else {"format": number}))
+                self.assertRegex(self.refused(), rf"a is format {number or 1}, .*b is format {number or 1}")
+
+    def test_diff_says_what_it_compared(self) -> None:
+        # A capture without any account or screenshot compares as clean: the counts show it.
+        write(self.a / "hold.txt", "vlc\n")
         write(self.b / "hold.txt", "vlc\n")
-        self.assertEqual(qa_golden.diff(self.a, self.b, []), ([Difference("hold", "vlc", None, "listed")], []))
+        write(self.b / "users/alice/stamp.txt", "absent\n")
+        write(self.b / "users/bob/stamp.txt", "absent\n")
+        out = io.StringIO()
+        with redirect_stdout(out):
+            qa_golden.main(["diff", str(self.a), str(self.b)])
+        self.assertEqual(
+            out.getvalue().splitlines()[:2],
+            [f"{self.a}: 1 record, 0 accounts, 0 screenshots", f"{self.b}: 3 records, 2 accounts, 0 screenshots"],
+        )
+
+
+class NotCapturedTest(unittest.TestCase):
+    """What a capture could not read is a difference of its own, also when neither side could read it."""
+
+    def setUp(self) -> None:
+        self.tmp = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.root = make_root(self.tmp)
+
+    def capture(self, name: str, run) -> Path:
+        return qa_golden.capture(name, self.tmp / "out", root=self.root, run=run)
+
+    def test_the_same_failure_on_both_sides(self) -> None:
+        def failing(cmd: list[str], user: str | None) -> str:
+            raise CommandError(f"{cmd[0]} exited 1: broken")
+
+        (self.root / "boot/grub/grub.cfg").unlink()
+        first, second = self.capture("a", failing), self.capture("b", failing)
+        not_allowed, allowed = qa_golden.diff(first, second, [])
+        self.assertEqual(allowed, [])
+        self.assertEqual({item.kind for item in not_allowed}, {"not-captured"})
+        self.assertTrue(all(item.before == item.after for item in not_allowed))
+        self.assertEqual(
+            [item.key for item in not_allowed],
+            [
+                "boot:efibootmgr -v",
+                "boot:grub.cfg menuentry",
+                "boot:os-prober",
+                "dconf:alice:!error",
+                "diversions:!error dpkg-divert exited 1: broken",
+                "hold:!error apt-mark exited 1: broken",
+                "manual:!error apt-mark exited 1: broken",
+                "packages:!error",
+                "services:!error",
+                "user-units:!error",
+                "xfconf:alice:!channels",
+            ],
+        )
+
+    @unittest.skipIf(os.geteuid() == 0, "root reads every file")
+    def test_unreadable_files_on_both_sides(self) -> None:
+        for name in ("etc/hostname", "etc/os-release", "home/alice/.config/mimeapps.list",
+                     "home/alice/.local/state/caramos"):
+            path = self.root / name
+            self.addCleanup(path.chmod, path.stat().st_mode & 0o777)
+            path.chmod(0)
+        first, second = self.capture("a", fake_run), self.capture("b", fake_run)
+        self.assertEqual(
+            [f"{item.kind} {item.key}" for item in qa_golden.diff(first, second, [])[0]],
+            [
+                "not-captured files:/etc/hostname",
+                "not-captured files:/etc/os-release",
+                "not-captured files:alice:~/.config/mimeapps.list",
+                "not-captured identity:/etc/os-release",
+                "not-captured stamp:alice:~/.local/state/caramos/user-steps",
+            ],
+        )
+
+    def test_it_needs_a_rule_of_its_own(self) -> None:
+        def panel(answer: str | CommandError):
+            return xfconf_runner(answer)
+
+        good = self.capture("a", panel(properties(size=variant("u", 32))))
+        bad = self.capture("b", panel(CommandError("busctl exited 1: locked")))
+        broad = AllowRule("xfconf:*:/xfce4-panel*", "the panel changed on purpose")
+        not_allowed, allowed = qa_golden.diff(good, bad, [broad])
+        self.assertEqual(
+            [f"{item.kind} {item.key}" for item in not_allowed], ["not-captured xfconf:alice:/xfce4-panel"]
+        )
+        self.assertEqual(len(allowed), 2)
+        own = AllowRule("not-captured:xfconf:*:/xfce4-panel", "no panel on this VM")
+        self.assertEqual(qa_golden.diff(good, bad, [broad, own])[0], [])
+
+    def test_a_whole_capture_has_none(self) -> None:
+        first, second = self.capture("a", fake_run), self.capture("b", fake_run)
+        self.assertEqual(qa_golden.diff(first, second, []), ([], []))
+
+
+# Paths of takeover-paths.txt that no capture can hold, each with the reason. None today: even the installer's files
+# (ubiquity) are captured, as far as the installer leaves them on the machine.
+NOT_CAPTURED: dict[str, str] = {}
+TAKEOVER_PATHS = Path(__file__).resolve().parents[3] / "docs/caramos-1.7-packages/research/takeover-paths.txt"
+
+
+class TakeoverPathsTest(unittest.TestCase):
+    """Every path the 1.7 packages take over is in a capture, so that a file a package forgets shows in `diff`."""
+
+    def test_every_takeover_path_is_captured(self) -> None:
+        paths = file_owners.read_paths(TAKEOVER_PATHS)
+        self.assertGreater(len(paths), 400)
+        tmp = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        root = make_root(tmp)
+        folders = {str(parent) for path in paths for parent in Path(path).parents}
+        for path in paths:
+            target = root / path.lstrip("/")
+            if path in folders:
+                target.mkdir(parents=True, exist_ok=True)
+            else:
+                write(target, path)
+        capture = qa_golden.capture("a", tmp / "out", root=root, run=fake_run)
+        table = files_table(capture)
+
+        def captured(path: str) -> bool:
+            folder = table.get(str(Path(path).parent), [""])[0]
+            return (
+                path in table
+                or folder.endswith(" entries")  # its folder's digest covers it
+                or (capture / "identity" / path.lstrip("/")).is_file()
+            )
+
+        missing = [path for path in paths if not captured(path)]
+        self.assertEqual(missing, sorted(NOT_CAPTURED), "add a tree to qa_golden.py and qa.md 3.1, or a reason here")
 
 
 def png_header(width: int, height: int) -> bytes:

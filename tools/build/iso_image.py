@@ -1,0 +1,1037 @@
+#!/usr/bin/env python3
+"""iso_image.py: reads a CaramOS image (an unpacked root, or a whole ISO) and compares two of them.
+
+Standard library only, no root, nothing unpacked. Exit 0: all well. Exit 1: a check failed, one line
+`FAIL <check>: <what>` each. Exit 2: a bad argument, a bad rule file or an ISO that cannot be read.
+
+Commands (see `--help` of each):
+
+  recommended ROOT                       what the packages of ours recommend and the image lacks, one name a line
+  manifest ROOT                          the packages of ROOT in the format of casper/filesystem.manifest
+  check-root ROOT --edition E --version V --manifest-remove FILE
+  check-medium DIR ROOT --edition E      DIR is the medium (build/custom), ROOT its unpacked image
+  changes OLD NEW --edition E [--rules]  two manifests; `--rules` prints the newer packages as rules for qa_golden.py
+  files OLD.iso NEW.iso --edition E      two whole ISOs, file by file (needs xorriso and unsquashfs)
+
+ROOT only needs the files each command reads. A path of ROOT is read without following a link out of it.
+The rule files are expected-packages.tsv and expected-files.tsv beside this script (README.md of this folder).
+"""
+
+from __future__ import annotations
+
+import argparse
+import ast
+import fnmatch
+import functools
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+from typing import BinaryIO, Iterable
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parents[1]
+EXPECTED_PACKAGES = HERE / "expected-packages.tsv"
+EXPECTED_FILES = HERE / "expected-files.tsv"
+EDITIONS = ("cinnamon", "xfce")
+
+# The installer removes these by its own code (plugininstall.py, remove_extras), besides filesystem.manifest-remove.
+UBIQUITY_REMOVES = (
+    "grub",
+    "grub-efi",
+    "grub-efi-amd64",
+    "grub-efi-amd64-signed",
+    "shim-signed",
+    "mokutil",
+    "lilo",
+)
+UNWANTED = ("rhythmbox", "thunderbird", "hexchat", "drawing", "hypnotix")
+# Packages whose files move on between two builds although the version of dpkg may be the same one.
+MOVING_PACKAGES = ("caramos-ota", "caramos-app-center")
+
+SCRATCH_PREFIXES = ("var/cache", "var/log", "var/lib/apt", "var/lib/dpkg", "tmp", "run")
+# Files a program generates: only presence, type, mode and owner count. (pattern on the path, reason).
+GENERATED = (
+    ("boot/initrd.img-*", "update-initramfs builds it from the installed files"),
+    ("etc/ld.so.cache", "ldconfig builds it"),
+    ("etc/dconf/db/local", "dconf compile builds it"),
+    ("usr/lib/locale/locale-archive", "locale-gen builds it"),
+    ("*/icon-theme.cache", "gtk-update-icon-cache builds it"),
+    ("*/gschemas.compiled", "glib-compile-schemas builds it"),
+    ("*/mimeinfo.cache", "update-desktop-database builds it"),
+)
+# On the medium these are compared by check-medium or by the comparison of the image.
+MEDIUM_LEFT_OUT = (
+    "casper/filesystem.squashfs",
+    "casper/filesystem.manifest",
+    "casper/filesystem.size",
+    "casper/initrd.lz",
+    "md5sum.txt",
+    "isolinux/isolinux.bin",
+    "isolinux/boot.cat",
+)
+DPKG_INFO = "var/lib/dpkg/info/"
+DPKG_STATUS = "var/lib/dpkg/status"
+DPKG_DIVERSIONS = "var/lib/dpkg/diversions"
+
+
+class IsoError(Exception):
+    """An image that cannot be read, or a bad rule file: exit 2."""
+
+
+# ------------------------------------------------------------------------------------------ versions (dpkg)
+
+
+def _order(char: str) -> int:
+    if char == "~":
+        return -1
+    if char.isalpha():
+        return ord(char)
+    return ord(char) + 256
+
+
+def _compare_part(a: str, b: str) -> int:
+    while a or b:
+        while (a and not a[0].isdigit()) or (b and not b[0].isdigit()):
+            ca = _order(a[0]) if a and not a[0].isdigit() else 0
+            cb = _order(b[0]) if b and not b[0].isdigit() else 0
+            if ca != cb:
+                return -1 if ca < cb else 1
+            a = a[1:] if a and not a[0].isdigit() else a
+            b = b[1:] if b and not b[0].isdigit() else b
+        na = re.match(r"\d*", a).group()
+        nb = re.match(r"\d*", b).group()
+        a, b = a[len(na):], b[len(nb):]
+        if int(na or 0) != int(nb or 0):
+            return -1 if int(na or 0) < int(nb or 0) else 1
+    return 0
+
+
+def _split_version(version: str) -> tuple[int, str, str]:
+    epoch = 0
+    if ":" in version:
+        head, _, version = version.partition(":")
+        epoch = int(head) if head.isdigit() else 0
+    if "-" in version:
+        upstream, _, revision = version.rpartition("-")
+        return epoch, upstream, revision
+    return epoch, version, ""
+
+
+def compare_versions(a: str, b: str) -> int:
+    """-1, 0 or 1 as `dpkg --compare-versions` orders a and b."""
+    ea, ua, ra = _split_version(a)
+    eb, ub, rb = _split_version(b)
+    if ea != eb:
+        return -1 if ea < eb else 1
+    return _compare_part(ua, ub) or _compare_part(ra, rb)
+
+
+# ----------------------------------------------------------------------------------------- reading a root
+
+
+def _resolve(root: Path, rel: str, follow_last: bool = True) -> Path:
+    """The place of `rel` inside ROOT: every link on the way is read as if ROOT were `/`, so none leads out."""
+    root = Path(os.path.abspath(root))
+    parts = [p for p in rel.split("/") if p not in ("", ".")]
+    done: list[str] = []
+    hops = 0
+    while parts:
+        part = parts.pop(0)
+        if part == "..":
+            if done:
+                done.pop()
+            continue
+        here = root.joinpath(*done, part)
+        if os.path.islink(here) and (follow_last or parts):
+            hops += 1
+            if hops > 40:
+                raise IsoError(f"too many links at {rel}")
+            target = os.readlink(here)
+            if target.startswith("/"):
+                done = []
+            parts = [p for p in target.split("/") if p not in ("", ".")] + parts
+            continue
+        done.append(part)
+    return root.joinpath(*done)
+
+
+def _read_text(root: Path, rel: str) -> str | None:
+    path = _resolve(root, rel)
+    try:
+        return path.read_text(encoding="utf-8", errors="replace") if path.is_file() else None
+    except OSError:
+        return None
+
+
+def _lexists(root: Path, rel: str) -> bool:
+    return os.path.lexists(_resolve(root, rel, follow_last=False))
+
+
+def _file_contains(path: Path, needle: bytes) -> bool:
+    try:
+        with open(path, "rb") as handle:
+            tail = b""
+            while chunk := handle.read(1 << 20):
+                if needle in tail + chunk:
+                    return True
+                tail = chunk[-len(needle):]
+    except OSError:
+        pass
+    return False
+
+
+def paragraphs(text: str) -> list[dict[str, str]]:
+    """Control-file stanzas; a continuation line is joined to its field with a newline."""
+    out: list[dict[str, str]] = []
+    for block in re.split(r"\n\s*\n", text.strip("\n")):
+        fields: dict[str, str] = {}
+        last = None
+        for line in block.split("\n"):
+            if line[:1] in (" ", "\t") and last:
+                fields[last] += "\n" + line.strip()
+            elif ":" in line:
+                last, _, value = line.partition(":")
+                fields[last] = value.strip()
+        if fields:
+            out.append(fields)
+    return out
+
+
+def status_paragraphs(root: Path) -> list[dict[str, str]]:
+    text = _read_text(root, DPKG_STATUS)
+    if text is None:
+        raise IsoError(f"{root}: there is no {DPKG_STATUS}")
+    return paragraphs(text)
+
+
+def _installed_of(stanzas: Iterable[dict[str, str]]) -> dict[str, dict[str, str]]:
+    return {p["Package"]: p for p in stanzas if p.get("Status", "").endswith(" installed") and "Package" in p}
+
+
+def installed(root: Path) -> dict[str, dict[str, str]]:
+    """Fields of the packages whose Status ends in ` installed`, by name."""
+    return _installed_of(status_paragraphs(root))
+
+
+def is_ours(name: str) -> bool:
+    return name.startswith("caramos-") or name == "xfce4-caramos-plugin"
+
+
+def relations(value: str) -> list[list[str]]:
+    """`a | b (>= 1), c:any` as [[a, b], [c]]: names only, no version, architecture or profile."""
+    out = []
+    for relation in value.replace("\n", " ").split(","):
+        names = []
+        for alternative in relation.split("|"):
+            match = re.match(r"\s*([A-Za-z0-9][A-Za-z0-9.+-]*)", alternative)
+            if match:
+                names.append(match.group(1))
+        if names:
+            out.append(names)
+    return out
+
+
+def _providers(pkgs: dict[str, dict[str, str]]) -> dict[str, str]:
+    """A virtual name -> the first installed package (by name) that provides it."""
+    out: dict[str, str] = {}
+    for name in sorted(pkgs):
+        for relation in relations(pkgs[name].get("Provides", "")):
+            out.setdefault(relation[0], name)
+    return out
+
+
+def _present(name: str, pkgs: dict[str, dict[str, str]], providers: dict[str, str]) -> str | None:
+    return name if name in pkgs else providers.get(name)
+
+
+def recommended(root: Path) -> list[str]:
+    """The first alternative of each Recommends of each installed package of ours, when no alternative is installed."""
+    pkgs = installed(root)
+    providers = _providers(pkgs)
+    wanted = set()
+    for name, fields in pkgs.items():
+        if is_ours(name):
+            for alternatives in relations(fields.get("Recommends", "")):
+                if not any(_present(alt, pkgs, providers) for alt in alternatives):
+                    wanted.add(alternatives[0])
+    return sorted(wanted)
+
+
+def manifest(root: Path) -> str:
+    """The packages of ROOT as casper/filesystem.manifest: `<package>[:<arch>]<TAB><version>`, sorted by name."""
+    rows = []
+    for name, fields in installed(root).items():
+        arch = fields.get("Architecture", "")
+        shared = fields.get("Multi-Arch") == "same" and arch
+        rows.append((name, arch, f"{name}:{arch}" if shared else name, fields.get("Version", "")))
+    rows.sort(key=lambda row: row[:2])  # as dpkg-query does: by name, the `:arch` is no part of it
+    return "".join(f"{label}\t{version}\n" for _, _, label, version in rows)
+
+
+# ---------------------------------------------------------------------------------------------- check-root
+
+
+def plugin_version() -> str:
+    """The version on the first line of the Xfce plugin's changelog."""
+    path = REPO / "packages/xfce4-caramos-plugin/debian/changelog"
+    first = path.read_text(encoding="utf-8").splitlines()[0]
+    match = re.match(r"\S+ \(([^)]+)\)", first)
+    if not match:
+        raise IsoError(f"cannot read a version from the first line of {path}")
+    return match.group(1)
+
+
+def _names_of(path: Path) -> set[str]:
+    return {line.strip().split(":")[0] for line in path.read_text(encoding="utf-8").splitlines() if line.strip()}
+
+
+def _check_packages(root: Path, edition: str, pkgs: dict, stanzas: list[dict]) -> list[str]:
+    needed = (
+        f"caramos-desktop-{edition}",
+        f"caramos-settings-{edition}",
+        "caramos-settings-common",
+        "caramos-branding",
+        "caramos-artwork",
+        "caramos-ota",
+        "caramos-app-center",
+    )
+    fails = [f"FAIL packages: {name} is not installed" for name in needed if name not in pkgs]
+    fails += [f"FAIL packages: {name} is recommended by ours and not installed" for name in recommended(root)]
+    for fields in stanzas:
+        state = fields.get("Status", "").split(" ")[-1]
+        if state in ("half-installed", "unpacked", "half-configured", "triggers-awaited", "triggers-pending"):
+            fails.append(f"FAIL packages: {fields.get('Package', '?')} is {state}")
+    return fails
+
+
+def _check_versions(edition: str, pkgs: dict) -> list[str]:
+    fails = []
+
+    def at_least(name: str, minimum: str) -> None:
+        if name not in pkgs:
+            fails.append(f"FAIL versions: {name} is not installed")
+        elif compare_versions(pkgs[name]["Version"], minimum) < 0:
+            fails.append(f"FAIL versions: {name} is {pkgs[name]['Version']}, needs {minimum} or higher")
+
+    at_least("fcitx5-modules", "5.1.7-1build3+caramos2")
+    if "fastfetch" not in pkgs:
+        fails.append("FAIL versions: fastfetch is not installed")
+    elif "caramos" not in pkgs["fastfetch"]["Version"]:
+        fails.append(f"FAIL versions: fastfetch is {pkgs['fastfetch']['Version']}, not our build")
+    if edition == "xfce":
+        at_least("xfdesktop4", "4.18.1-1build3+caramos1")
+        at_least("xfdesktop4-data", "4.18.1-1build3+caramos1")
+        at_least("xfce4-caramos-plugin", plugin_version())
+        if "xfce4-docklike-plugin" not in pkgs:
+            fails.append("FAIL versions: xfce4-docklike-plugin is not installed")
+    return fails
+
+
+def _check_removed(pkgs: dict) -> list[str]:
+    return [
+        f"FAIL removed: {name} is installed"
+        for name in sorted(pkgs)
+        if name in UNWANTED or name.startswith("libreoffice")
+    ]
+
+
+def _check_installer(pkgs: dict, manifest_remove: Path) -> list[str]:
+    if "ubiquity" not in pkgs:
+        return ["FAIL installer: ubiquity is not installed"]
+    removed = _names_of(manifest_remove)
+    fails = []
+    if "ubiquity" not in removed:
+        fails.append(f"FAIL installer: ubiquity is not in {manifest_remove.name}")
+    removed |= set(UBIQUITY_REMOVES)
+    providers = _providers(pkgs)
+    parent: dict[str, str | None] = {n: None for n in sorted(pkgs) if is_ours(n)}
+    queue = list(parent)
+    while queue:
+        name = queue.pop(0)
+        if name in removed:
+            chain, link = [], name
+            while link is not None:
+                chain.append(link)
+                link = parent[link]
+            fails.append(f"FAIL installer: {' > '.join(reversed(chain))} is removed by the installer")
+            continue
+        for field in ("Pre-Depends", "Depends"):
+            for alternatives in relations(pkgs[name].get(field, "")):
+                reached = next((t for t in (_present(a, pkgs, providers) for a in alternatives) if t), None)
+                if reached and reached not in parent:
+                    parent[reached] = name
+                    queue.append(reached)
+    return fails
+
+
+def _check_seed(root: Path, version: str) -> list[str]:
+    fails = []
+    try:
+        ledger = json.loads(_read_text(root, "var/lib/caramos-ota/migrations.json") or "")
+    except ValueError:
+        ledger = None
+    seeded = ledger.get("seeded") if isinstance(ledger, dict) else None
+    if not isinstance(seeded, dict) or seeded.get("by") != "caramos-settings-common":
+        fails.append("FAIL seed: the ledger has no `seeded` record made by caramos-settings-common")
+    release = _read_text(root, "etc/caramos-release")
+    if release is None or not re.search(rf'^VERSION="{re.escape(version)}"$', release, re.M):
+        fails.append(f'FAIL seed: /etc/caramos-release has no VERSION="{version}"')
+    if _lexists(root, "var/lib/caramos-ota/dconf-update-pending"):
+        fails.append("FAIL seed: /var/lib/caramos-ota/dconf-update-pending is there")
+    return fails
+
+
+def _check_manual(root: Path, edition: str) -> list[str]:
+    auto = {p.get("Package") for p in paragraphs(_read_text(root, "var/lib/apt/extended_states") or "")
+            if p.get("Auto-Installed") == "1"}
+    names = (f"caramos-desktop-{edition}", f"caramos-settings-{edition}", "caramos-settings-common",
+             "caramos-branding", "caramos-ota", "fcitx5")
+    return [f"FAIL manual: {name} is marked automatic" for name in names if name in auto]
+
+
+def _check_paths(root: Path, edition: str) -> list[str]:
+    fails = []
+    top = Path(os.path.abspath(root))
+    there = ["etc/dconf/db/local", "etc/caramos-app-center/first-run", "etc/apt/sources.list.d/caramos-ppa.sources",
+             "etc/apt/sources.list.d/fcitx5-lotus.list", "usr/share/plymouth/themes/caramos/caramos.plymouth"]
+    if edition == "xfce":
+        there.append("usr/share/caramos/xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml")
+    for rel in there:
+        if not _lexists(root, rel):
+            fails.append(f"FAIL paths: {rel} is not there")
+    if edition == "cinnamon":
+        applet = _resolve(root, "usr/share/cinnamon/applets/Cinnamenu@json")
+        if not any(f == "settings-schema.json" for _, _, files in os.walk(applet) for f in files):
+            fails.append("FAIL paths: no settings-schema.json under usr/share/cinnamon/applets/Cinnamenu@json")
+    if not (_lexists(root, "usr/lib/locale/locale-archive") or _lexists(root, "usr/lib/locale/vi_VN.utf8")):
+        fails.append("FAIL paths: neither usr/lib/locale/locale-archive nor usr/lib/locale/vi_VN.utf8 is there")
+    target = "usr/share/plymouth/themes/caramos-khe/caramos-khe.plymouth"
+    default = "usr/share/plymouth/themes/default.plymouth"
+    if not _lexists(root, default):
+        fails.append(f"FAIL paths: {default} is not there")
+    elif _resolve(root, default) != _resolve(root, target) or not _resolve(root, target).is_file():
+        fails.append(f"FAIL paths: {default} does not lead to {target}")
+    for rel in ("etc/caramos-customized", "etc/xdg/caramos-xfce", "etc/apt/apt.conf.d/99caramos-build-retries"):
+        if _lexists(root, rel):
+            fails.append(f"FAIL paths: {rel} is there")
+    for folder in ("etc/apt", "var/lib/apt/lists"):
+        for here, _, files in os.walk(_resolve(root, folder)):
+            for name in sorted(files):
+                path = Path(here) / name
+                if path.is_file() and not path.is_symlink() and _file_contains(path, b"caramos-local"):
+                    fails.append(f"FAIL paths: {path.relative_to(top)} names caramos-local")
+    for here, _, files in os.walk(_resolve(root, "etc")):
+        for name in sorted(files):
+            if name.endswith((".dpkg-new", ".dpkg-dist", ".caramos-adopt")):
+                fails.append(f"FAIL paths: {(Path(here) / name).relative_to(top)} is left over")
+    return fails
+
+
+def _check_names(root: Path, version: str) -> list[str]:
+    text = _read_text(root, "usr/lib/ubiquity/ubiquity/misc.py")
+    if text is None:
+        return ["FAIL names: usr/lib/ubiquity/ubiquity/misc.py is not there"]
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        return ["FAIL names: misc.py of Ubiquity cannot be read"]
+    last = {n.name: n for n in tree.body if isinstance(n, ast.FunctionDef)}
+    code = ast.unparse(last["get_release"]) if "get_release" in last else ""
+    if "'CaramOS'" not in code or f"version='{version}'" not in code:
+        return [f"FAIL names: misc.py of Ubiquity does not end in our get_release with version='{version}'"]
+    return []
+
+
+def check_root(root: Path, edition: str, version: str, manifest_remove: Path) -> list[str]:
+    """One `FAIL <check>: <what>` line for each fault of an unpacked image."""
+    stanzas = status_paragraphs(root)
+    pkgs = _installed_of(stanzas)
+    return [
+        *_check_packages(root, edition, pkgs, stanzas),
+        *_check_versions(edition, pkgs),
+        *_check_removed(pkgs),
+        *_check_installer(pkgs, manifest_remove),
+        *_check_seed(root, version),
+        *_check_manual(root, edition),
+        *_check_paths(root, edition),
+        *_check_names(root, version),
+    ]
+
+
+# -------------------------------------------------------------------------------------------- check-medium
+
+
+def _newest_initrd(root: Path) -> Path | None:
+    boot = _resolve(root, "boot")
+    names = sorted(n for n in os.listdir(boot) if n.startswith("initrd.img-")) if boot.is_dir() else []
+    if not names:
+        return None
+    names.sort(key=functools.cmp_to_key(lambda a, b: compare_versions(a[11:], b[11:])))
+    return boot / names[-1]
+
+
+def _summed_blocks(root: Path) -> int:
+    """The blocks of every inode under ROOT once (hard links once), in bytes, as `du` counts them."""
+    seen = set()
+    total = 0
+    for here, dirs, files in os.walk(Path(os.path.abspath(root))):
+        for path in (Path(here), *(Path(here) / n for n in (*dirs, *files))):
+            info = os.lstat(path)
+            if (info.st_dev, info.st_ino) not in seen:
+                seen.add((info.st_dev, info.st_ino))
+                total += info.st_blocks * 512
+    return total
+
+
+def check_medium(medium: Path, root: Path, edition: str, kernel_block: int = 131072) -> list[str]:
+    fails = []
+    casper = medium / "casper"
+    try:
+        with open(casper / "filesystem.squashfs", "rb") as handle:
+            header = handle.read(16)
+        block = int.from_bytes(header[12:16], "little") if header[:4] == b"hsqs" else None
+    except OSError:
+        block = None
+    if block != kernel_block:
+        fails.append(f"FAIL medium: filesystem.squashfs has block size {block}, needs {kernel_block}")
+    try:
+        if (casper / "filesystem.manifest").read_text(encoding="utf-8") != manifest(root):
+            fails.append("FAIL medium: casper/filesystem.manifest is not the manifest of the image")
+    except OSError:
+        fails.append("FAIL medium: casper/filesystem.manifest is not there")
+    try:
+        size = (casper / "filesystem.size").read_text(encoding="utf-8")
+        if not (size.isascii() and size.isdigit()):
+            fails.append(f"FAIL medium: filesystem.size is not a whole number without a newline: {size!r}")
+        else:
+            summed = _summed_blocks(root)
+            if abs(int(size) - summed) > summed * 0.01:
+                fails.append(f"FAIL medium: filesystem.size is {size}, the files of ROOT sum to {summed}")
+    except OSError:
+        fails.append("FAIL medium: casper/filesystem.size is not there")
+    try:
+        if "ubiquity" not in _names_of(casper / "filesystem.manifest-remove"):
+            fails.append("FAIL medium: filesystem.manifest-remove does not name ubiquity")
+    except OSError:
+        fails.append("FAIL medium: casper/filesystem.manifest-remove is not there")
+    initrd = _newest_initrd(root)
+    try:
+        if initrd is None:
+            fails.append("FAIL medium: ROOT has no boot/initrd.img-*")
+        elif (casper / "initrd.lz").read_bytes() != initrd.read_bytes():
+            fails.append(f"FAIL medium: casper/initrd.lz is not {initrd.name}")
+    except OSError:
+        fails.append("FAIL medium: casper/initrd.lz is not there")
+    try:
+        lines = (medium / "md5sum.txt").read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        fails.append("FAIL medium: md5sum.txt is not there")
+    else:
+        listed = {parts[1].lstrip("*").removeprefix("./") for line in lines if len(parts := line.split(None, 1)) == 2}
+        for rel in ("filesystem.squashfs", "filesystem.manifest", "filesystem.size", "filesystem.manifest-remove",
+                    "initrd.lz"):
+            if f"casper/{rel}" not in listed:
+                fails.append(f"FAIL medium: md5sum.txt has no line for casper/{rel}")
+    return fails
+
+
+# ------------------------------------------------------------------------------------------------ changes
+
+
+def _tsv_rows(path: Path, width: int, shape: str) -> list[tuple[int, list[str]]]:
+    rows = []
+    for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+        if not line.strip() or line.startswith("#"):
+            continue
+        fields = line.split("\t")
+        if len(fields) != width or not all(f.strip() for f in fields):
+            raise IsoError(f"{path}:{number}: want {shape}")
+        rows.append((number, fields))
+    return rows
+
+
+def _package_rows(expected: Path, edition: str) -> list[tuple[str, str]]:
+    shape = "<both|cinnamon|xfce> TAB <+|-|<> TAB <package> TAB <reason>"
+    rows = []
+    for number, fields in _tsv_rows(expected, 4, shape):
+        if fields[0] not in ("both", *EDITIONS) or fields[1] not in ("+", "-", "<"):
+            raise IsoError(f"{expected}:{number}: want {shape}")
+        if fields[0] in ("both", edition):
+            rows.append((fields[1], fields[2]))
+    return rows
+
+
+def _manifest_versions(text: str) -> dict[str, str]:
+    out = {}
+    for line in text.splitlines():
+        if line.strip():
+            name, _, version = line.partition("\t")
+            out[name] = version.strip()
+    return out
+
+
+def package_changes(old: str, new: str, edition: str, expected: Path) -> list[str]:
+    """FAIL lines, and `newer <package> <old> <new>` lines that are no fault, for two manifests.
+
+    A row `<` in the rule file accepts a lower version of that package, with its reason."""
+    before, after = _manifest_versions(old), _manifest_versions(new)
+    rows = _package_rows(expected, edition)
+    plus = {name for sign, name in rows if sign == "+"}
+    minus = {name for sign, name in rows if sign == "-"}
+    lower_ok = {name for sign, name in rows if sign == "<"}
+    out: list[str] = []
+    added, lost = sorted(after.keys() - before.keys()), sorted(before.keys() - after.keys())
+    out += [f"FAIL changes: {n} {after[n]} is new and has no row in {expected.name}" for n in added if n not in plus]
+    out += [f"FAIL changes: {n} {before[n]} is lost and has no row in {expected.name}" for n in lost if n not in minus]
+    out += [f"FAIL changes: {n} should be new in the second ISO, and is not" for n in sorted(plus - set(added))]
+    out += [f"FAIL changes: {n} should be lost in the second ISO, and is not" for n in sorted(minus - set(lost))]
+    lowered = set()
+    for name in sorted(before.keys() & after.keys()):
+        order = compare_versions(before[name], after[name])
+        if order > 0:
+            lowered.add(name)
+            if name not in lower_ok:
+                out.append(f"FAIL changes: {name} is lower in the second ISO: {before[name]} then {after[name]}")
+        elif order < 0:
+            out.append(f"newer {name} {before[name]} {after[name]}")
+    out += [f"FAIL changes: {n} should be lower in the second ISO, and is not" for n in sorted(lower_ok - lowered)]
+    return out
+
+
+def rules_of(lines: Iterable[str]) -> list[str]:
+    """Each `newer` line as a rule of the allow file of qa_golden.py."""
+    out = []
+    for line in lines:
+        if line.startswith("newer "):
+            _, name, old, new = line.split(" ", 3)
+            out.append(f"packages:{name}  # newer because the second ISO was built later: {old} then {new}")
+    return out
+
+
+# ------------------------------------------------------------------------------------------------- files
+
+
+def _unescape(text: str) -> tuple[str, str]:
+    """The first word of an unsquashfs -pf line, its escapes undone, and the rest after the space."""
+    out = []
+    i = 0
+    while i < len(text):
+        c = text[i]
+        if c == "\\" and i + 1 < len(text):
+            out.append(text[i + 1])
+            i += 2
+        elif c == " ":
+            return "".join(out), text[i + 1:]
+        else:
+            out.append(c)
+            i += 1
+    return "".join(out), ""
+
+
+def _read_line(stream: BinaryIO) -> str | None:
+    """One line of the stream; a newline behind an odd number of backslashes belongs to the line."""
+    line = stream.readline()
+    if not line:
+        return None
+    while line.endswith(b"\n"):
+        body = line[:-1]
+        if (len(body) - len(body.rstrip(b"\\"))) % 2 == 0:
+            break
+        more = stream.readline()
+        if not more:
+            break
+        line += more
+    text = line.decode("utf-8", "surrogateescape")
+    return text[:-1] if text.endswith("\n") else text
+
+
+def _scratch(path: str) -> bool:
+    if "__pycache__" in path.split("/"):
+        return True
+    return any(path == p or path.startswith(p + "/") for p in SCRATCH_PREFIXES)
+
+
+def _dpkg_file(path: str) -> bool:
+    return path in (DPKG_STATUS, DPKG_DIVERSIONS) or (path.startswith(DPKG_INFO) and path.endswith(".list"))
+
+
+class Image:
+    """What one squashfs gives: a record for each path, and the files of dpkg."""
+
+    def __init__(self) -> None:
+        # path -> (type, mode, uid, gid, size, extra); extra: link target of a link, sha256 (bytes) of a file
+        self.records: dict[str, tuple] = {}
+        self.status = b""
+        self.diversions = b""
+        self.lists: dict[str, bytes] = {}
+
+    def versions(self) -> dict[str, str]:
+        stanzas = paragraphs(self.status.decode("utf-8", "replace"))
+        return {name: p.get("Version", "") for name, p in _installed_of(stanzas).items()}
+
+
+def parse_stream(stream: BinaryIO) -> Image:
+    """Read what `unsquashfs -pf -` prints: a line for every path, then the data of the files, by place."""
+    image = Image()
+    files: list[tuple[str, str, str, str, int, int]] = []  # path, mode, uid, gid, size, place
+    hard: list[tuple[str, str]] = []
+    while True:
+        line = _read_line(stream)
+        if line is None:
+            raise IsoError("the stream of unsquashfs ended before its data")
+        if line == "# START OF DATA - DO NOT MODIFY":
+            if _read_line(stream) != "#":
+                raise IsoError("the line after START OF DATA is not `#`")
+            break
+        if line == "" or line == "#" or line.startswith("# "):
+            # A path that starts with `#` has its next space escaped, so it is no comment. An empty line is one entry
+            # of Tela-circle that unsquashfs prints as nothing (a symlink, not a file: its data would not fit).
+            continue
+        path, rest = _unescape(line)
+        kind, _, rest = rest.partition(" ")
+        if kind == "L":
+            hard.append((path, _unescape(rest)[0]))
+            continue
+        fields = rest.split(" ", 4)  # mtime mode uid gid, then what the type adds
+        if len(fields) < 4:
+            raise IsoError(f"cannot read the line of {path!r}")
+        extra = fields[4] if len(fields) > 4 else ""
+        if kind == "R":
+            numbers = extra.split(" ")
+            files.append((path, fields[1], fields[2], fields[3], int(numbers[0]), int(numbers[1])))
+        elif not _scratch(path):
+            image.records[path] = (kind, fields[1], fields[2], fields[3], 0, extra if kind == "S" else "")
+    # The data comes in the order of the places; two paths can name the same place.
+    groups: dict[tuple[int, int], list[tuple]] = {}
+    for entry in files:
+        groups.setdefault((entry[5], entry[4]), []).append(entry)
+    position = 0
+    for (place, size), group in sorted(groups.items()):
+        wanted = [e for e in group if not _scratch(e[0]) or _dpkg_file(e[0])]
+        if size and place != position:
+            raise IsoError(f"data at {place}, expected {position}")
+        hasher = hashlib.sha256() if wanted else None
+        keep = bytearray() if any(_dpkg_file(e[0]) for e in wanted) else None
+        left = size
+        while left:
+            chunk = stream.read(min(left, 1 << 20))
+            if not chunk:
+                raise IsoError("the stream of unsquashfs ended inside the data")
+            if hasher is not None:
+                hasher.update(chunk)
+            if keep is not None:
+                keep += chunk
+            left -= len(chunk)
+        position += size
+        digest = hasher.digest() if hasher else b""
+        for path, mode, uid, gid, size_, _ in wanted:
+            image.records[path] = ("R", mode, uid, gid, size_, digest)
+            if path == DPKG_STATUS:
+                image.status = bytes(keep)
+            elif path == DPKG_DIVERSIONS:
+                image.diversions = bytes(keep)
+            elif _dpkg_file(path):
+                image.lists[path[len(DPKG_INFO):-5].split(":")[0]] = bytes(keep)
+    for path, target in hard:
+        if target in image.records and not _scratch(path):
+            image.records[path] = image.records[target]
+    return image
+
+
+def read_image(iso: Path, offset: int, processors: int = 4) -> Image:
+    command = ["unsquashfs", "-no-xattrs", "-processors", str(processors), "-o", str(offset), "-pf", "-", str(iso)]
+    process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    try:
+        image = parse_stream(process.stdout)
+        while process.stdout.read(1 << 20):
+            pass
+    except IsoError:
+        process.kill()
+        raise
+    finally:
+        process.stdout.close()
+        error = process.stderr.read().decode("utf-8", "replace")
+        process.stderr.close()
+        code = process.wait()
+    if code != 0:
+        raise IsoError(f"unsquashfs failed on {iso}: {error.strip()[-300:]}")
+    return image
+
+
+def _run(command: list[str]) -> str:
+    result = subprocess.run(command, capture_output=True, text=True, errors="replace")
+    if result.returncode != 0:
+        raise IsoError(f"{command[0]} failed: {result.stderr.strip()[-300:]}")
+    return result.stdout
+
+
+class Medium:
+    """The files of an ISO outside the squashfs, its label and its boot lines."""
+
+    def __init__(self, iso: Path) -> None:
+        self.iso = iso
+        self.places: dict[str, tuple[int, int]] = {}  # path -> (first block, size)
+        listing = _run(["xorriso", "-indev", str(iso), "-find", "/", "-type", "f", "-exec", "report_lba"])
+        for line in listing.splitlines():
+            match = re.match(r"File data lba:\s*\d+ ,\s*(\d+) ,\s*\d+ ,\s*(\d+) , '(.*)'$", line)
+            if match:
+                path = match.group(3).replace("'\\''", "'").lstrip("/")
+                self.places[path] = (int(match.group(1)), int(match.group(2)))
+        if "casper/filesystem.squashfs" not in self.places:
+            raise IsoError(f"{iso}: there is no casper/filesystem.squashfs")
+        info = _run(["xorriso", "-indev", str(iso), "-pvd_info"]).splitlines()
+        self.label = next((ln.split(":", 1)[1].strip() for ln in info if ln.startswith("Volume Id")), "")
+        self.volume_info = [ln for ln in info if re.match(
+            r"(Volume Set|Publisher|Preparer|App|System) Id|CopyrightFile|Abstract File|Biblio File", ln)]
+        self.boot = []
+        for line in _run(["xorriso", "-indev", str(iso), "-report_el_torito", "plain"]).splitlines():
+            if line.startswith("El Torito boot img"):
+                line = line.rsplit(None, 1)[0]  # the block number
+            elif line.startswith("El Torito catalog"):
+                line = "El Torito catalog : " + line.split()[-1]
+            if line.startswith("El Torito"):
+                self.boot.append(line)
+
+    def squashfs_offset(self) -> int:
+        return self.places["casper/filesystem.squashfs"][0] * 2048
+
+    def digests(self) -> dict[str, tuple[int, bytes]]:
+        """Size and sha256 of every file, less the ones that check-medium or the image's comparison have."""
+        out = {}
+        with open(self.iso, "rb") as handle:
+            for path, (block, size) in sorted(self.places.items()):
+                if path in MEDIUM_LEFT_OUT:
+                    continue
+                hasher = hashlib.sha256()
+                handle.seek(block * 2048)
+                left = size
+                while left:
+                    chunk = handle.read(min(left, 1 << 20))
+                    if not chunk:
+                        raise IsoError(f"{self.iso}: {path} is cut short")
+                    hasher.update(chunk)
+                    left -= len(chunk)
+                out[path] = (size, hasher.digest())
+        return out
+
+
+Difference = tuple[str, str, str, str]  # area, kind, path, detail
+
+
+def _generated(path: str) -> bool:
+    return any(fnmatch.fnmatchcase(path, pattern) for pattern, _ in GENERATED)
+
+
+def _compare_records(old: dict[str, tuple], new: dict[str, tuple]) -> list[Difference]:
+    out: list[Difference] = []
+    for path in sorted(old.keys() | new.keys()):
+        if _scratch(path):
+            continue
+        a, b = old.get(path), new.get(path)
+        if a is None:
+            out.append(("image", "+", path, b[0]))
+        elif b is None:
+            out.append(("image", "-", path, a[0]))
+        elif a[0] != b[0]:
+            out.append(("image", "type", path, f"{a[0]} then {b[0]}"))
+        else:
+            if a[1] != b[1]:
+                out.append(("image", "mode", path, f"{a[1]} then {b[1]}"))
+            if a[2:4] != b[2:4]:
+                out.append(("image", "owner", path, f"{a[2]}:{a[3]} then {b[2]}:{b[3]}"))
+            if a[0] == "S" and a[5] != b[5]:
+                out.append(("image", "link", path, f"{a[5]} then {b[5]}"))
+            if a[0] == "R" and not _generated(path) and a[4:] != b[4:]:
+                out.append(("image", "content", path, f"size {a[4]} then {b[4]}"))
+    return out
+
+
+def _normal(path: str) -> str:
+    """A path of a file list of dpkg as the image has it: merged /usr, no leading slash."""
+    path = path.strip().lstrip("/")
+    head, _, tail = path.partition("/")
+    if head in ("bin", "sbin", "lib", "lib32", "lib64", "libx32"):
+        return f"usr/{head}/{tail}" if tail else f"usr/{head}"
+    return path
+
+
+def _owners(image: Image, wanted: set[str]) -> dict[str, set[str]]:
+    """For each wanted path the packages whose file lists give it; a diverted file counts at its new place."""
+    diverted: dict[str, tuple[str, str]] = {}
+    lines = image.diversions.decode("utf-8", "replace").splitlines()
+    for i in range(0, len(lines) - 2, 3):
+        diverted[_normal(lines[i])] = (_normal(lines[i + 1]), lines[i + 2])
+    out: dict[str, set[str]] = {}
+    for package, blob in image.lists.items():
+        for raw in blob.decode("utf-8", "replace").splitlines():
+            path = _normal(raw)
+            moved = diverted.get(path)
+            if moved and moved[1] != package:
+                path = moved[0]
+            if path in wanted:
+                out.setdefault(path, set()).add(package)
+    return out
+
+
+def _explain(differences: list[Difference], old: Image, new: Image) -> tuple[list[Difference], int]:
+    """Take the differences away that the package files of dpkg explain. Mode and owner are never explained.
+
+    A path is new or lost with a package that only one of the images has, or whose version differs between them (or
+    caramos-ota, caramos-app-center, which move on between two builds); its content differs with the same package
+    in both."""
+    wanted = {path for area, kind, path, _ in differences if area == "image" and kind in ("+", "-", "content")}
+    if not wanted:
+        return differences, 0
+    old_versions, new_versions = old.versions(), new.versions()
+    old_owners, new_owners = _owners(old, wanted), _owners(new, wanted)
+
+    def moves(package: str) -> bool:
+        return package in MOVING_PACKAGES or old_versions.get(package) != new_versions.get(package)
+
+    kept, count = [], 0
+    for difference in differences:
+        _, kind, path, _ = difference
+        if kind == "+":
+            owners = new_owners.get(path, set())
+        elif kind == "-":
+            owners = old_owners.get(path, set())
+        elif kind == "content":
+            owners = old_owners.get(path, set()) & new_owners.get(path, set())
+        else:
+            owners = set()
+        if difference[0] == "image" and any(moves(p) for p in owners):
+            count += 1
+        else:
+            kept.append(difference)
+    return kept, count
+
+
+def _file_rows(expected: Path, edition: str) -> list[list]:
+    shape = "<both|cinnamon|xfce> TAB <medium|image> TAB <+|-|type|mode|owner|link|content> TAB <path> TAB <reason>"
+    rows = []
+    for number, fields in _tsv_rows(expected, 5, shape):
+        if (fields[0] not in ("both", *EDITIONS) or fields[1] not in ("medium", "image")
+                or fields[2] not in ("+", "-", "type", "mode", "owner", "link", "content")):
+            raise IsoError(f"{expected}:{number}: want {shape}")
+        if fields[0] in ("both", edition):
+            rows.append([fields[1], fields[2], fields[3], "\t".join(fields), False])
+    return rows
+
+
+def _row_matches(pattern: str, path: str) -> bool:
+    if pattern.endswith("**"):
+        base = pattern[:-2].rstrip("/")
+        return path == base or path.startswith(base + "/")
+    return path == pattern
+
+
+def file_changes(old_iso: Path, new_iso: Path, edition: str, expected: Path) -> list[str]:
+    """Every difference between two ISOs that no row of the rule file and no package of dpkg explains."""
+    rows = _file_rows(expected, edition)
+    media = [Medium(old_iso), Medium(new_iso)]
+    differences: list[Difference] = []
+    a, b = media[0].digests(), media[1].digests()
+    for path in sorted(a.keys() | b.keys()):
+        if path not in a:
+            differences.append(("medium", "+", path, f"size {b[path][0]}"))
+        elif path not in b:
+            differences.append(("medium", "-", path, f"size {a[path][0]}"))
+        elif a[path] != b[path]:
+            differences.append(("medium", "content", path, f"size {a[path][0]} then {b[path][0]}"))
+    if media[0].label != media[1].label:
+        differences.append(("medium", "content", "volume-label", f"{media[0].label!r} then {media[1].label!r}"))
+    if media[0].volume_info != media[1].volume_info:
+        differences.append(("medium", "content", "volume-info", "the volume descriptor differs"))
+    if media[0].boot != media[1].boot:
+        differences.append(("medium", "content", "el-torito", "the El Torito lines differ"))
+    old = read_image(old_iso, media[0].squashfs_offset())
+    new = read_image(new_iso, media[1].squashfs_offset())
+    differences += _compare_records(old.records, new.records)
+    differences, explained = _explain(differences, old, new)
+    out = []
+    for area, kind, path, detail in differences:
+        matching = [r for r in rows if r[0] == area and r[1] == kind and _row_matches(r[2], path)]
+        for row in matching:
+            row[4] = True
+        if not matching:
+            out.append(f"FAIL files: {area} {kind} {path}: {detail}, and no row in {expected.name}")
+    out += [f"FAIL files: this row matches nothing: {row[3]}" for row in rows if not row[4]]
+    out.append(f"explained by dpkg: {explained} paths")
+    return out
+
+
+# ----------------------------------------------------------------------------------------------------- CLI
+
+
+def _emit(lines: Iterable[str], stream=None) -> int:
+    failed = False
+    for line in lines:
+        print(line, file=stream or sys.stdout)
+        failed = failed or line.startswith("FAIL")
+    return 1 if failed else 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="iso_image.py", description=__doc__.split("\n\n")[0])
+    sub = parser.add_subparsers(dest="command", required=True)
+    p = sub.add_parser("recommended", help="what our packages recommend and the image lacks")
+    p.add_argument("root", type=Path)
+    p = sub.add_parser("manifest", help="the manifest of an unpacked image")
+    p.add_argument("root", type=Path)
+    p = sub.add_parser("check-root", help="the checks of an unpacked image")
+    p.add_argument("root", type=Path)
+    p.add_argument("--edition", required=True, choices=EDITIONS)
+    p.add_argument("--version", required=True)
+    p.add_argument("--manifest-remove", required=True, type=Path)
+    p = sub.add_parser("check-medium", help="the checks of a medium against its image")
+    p.add_argument("medium", type=Path)
+    p.add_argument("root", type=Path)
+    p.add_argument("--edition", required=True, choices=EDITIONS)
+    p = sub.add_parser("changes", help="the packages two manifests differ in")
+    p.add_argument("old", type=Path)
+    p.add_argument("new", type=Path)
+    p.add_argument("--edition", required=True, choices=EDITIONS)
+    p.add_argument("--expected", type=Path, default=EXPECTED_PACKAGES)
+    p.add_argument("--rules", action="store_true", help="print each newer package as a rule for qa_golden.py")
+    p = sub.add_parser("files", help="two whole ISOs, file by file")
+    p.add_argument("old", type=Path)
+    p.add_argument("new", type=Path)
+    p.add_argument("--edition", required=True, choices=EDITIONS)
+    p.add_argument("--expected", type=Path, default=EXPECTED_FILES)
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    try:
+        if args.command == "recommended":
+            for name in recommended(args.root):
+                print(name)
+            return 0
+        if args.command == "manifest":
+            sys.stdout.write(manifest(args.root))
+            return 0
+        if args.command == "check-root":
+            return _emit(check_root(args.root, args.edition, args.version, args.manifest_remove))
+        if args.command == "check-medium":
+            return _emit(check_medium(args.medium, args.root, args.edition))
+        if args.command == "changes":
+            lines = package_changes(args.old.read_text(encoding="utf-8"), args.new.read_text(encoding="utf-8"),
+                                    args.edition, args.expected)
+            if args.rules:
+                for rule in rules_of(lines):
+                    print(rule)
+                return _emit((line for line in lines if line.startswith("FAIL")), sys.stderr)
+            return _emit(lines)
+        return _emit(file_changes(args.old, args.new, args.edition, args.expected))
+    except (IsoError, OSError) as error:
+        print(f"iso_image.py: {error}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -31,7 +31,7 @@ FRONTENDS = (
     "im-config",
 )
 # Where the apps of 20261012120000, 20261117100100 and 20261124130000 come from (they have no list in config/).
-EXTRA_APPS = ("hw-probe", "xclip", "fastfetch")
+EXTRA_APPS = ("hw-probe", "xclip", "fastfetch", "copyq-plugins")
 NAME_RE = re.compile(r"\s*([a-z0-9][a-z0-9.+-]*)")
 CONFIGURE_RE = re.compile(r" configure ([^\s:]+)(?::\w+)? ")
 

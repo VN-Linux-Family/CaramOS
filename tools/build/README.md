@@ -248,6 +248,57 @@ GitHub keeps 10 GB of Actions cache per repository and drops the least recently 
 repository held 6.05 GB (the two Mint ISOs of `build.yml`, 2.84 GiB and 2.79 GiB), so one week of bases brings it to
 about 7.2 GB; last week's bases are then the least recently used and go first.
 
+## iso_image.py: read an image, compare two ISOs
+
+One tool for everything that is looked at in an image before a VM is started (design 4.7; TC-ISO-04, 06, 08). Python
+3.12, standard library only, no root, nothing unpacked. Exit 0 all well, 1 a check failed (one line
+`FAIL <check>: <what>` each), 2 a bad argument, a bad rule file or an ISO that cannot be read.
+
+```bash
+python3 -I tools/build/iso_image.py recommended ROOT                  # what ours recommend and the image lacks
+python3 -I tools/build/iso_image.py manifest ROOT > filesystem.manifest
+python3 -I tools/build/iso_image.py check-root ROOT --edition cinnamon --version 1.7.0 --manifest-remove FILE
+python3 -I tools/build/iso_image.py check-medium build/custom ROOT --edition cinnamon
+python3 -I tools/build/iso_image.py changes OLD.manifest NEW.manifest --edition xfce [--rules]
+python3 -I tools/build/iso_image.py files OLD.iso NEW.iso --edition cinnamon
+```
+
+ROOT is an unpacked image (`build/custom`), or any folder that has the files a command reads (`recommended` and
+`manifest` only need `var/lib/dpkg/status`). **Ours** is every package called `caramos-*` and `xfce4-caramos-plugin`,
+so a new line in any `.recommends` file needs no change here. `manifest` writes what `dpkg-query -W` would, in the
+order dpkg gives (by name, `:<arch>` only for `Multi-Arch: same`); `casper/filesystem.manifest` of Mint's ISO is Mint's
+and says nothing about the packages that hooks and migrations added.
+
+- **`changes`** compares two manifests with `expected-packages.tsv`: `<both|cinnamon|xfce> TAB <+|-|<> TAB <package>
+  TAB <reason>`. `+` must be new in the second ISO, `-` must be lost; a name that comes or goes without a row fails,
+  and so does a row that is not true. A **lower** version in the second ISO fails with both versions, unless a `<` row
+  accepts it with its reason. A higher one is printed as `newer <package> <old> <new>`, no fault, because two ISOs are
+  not built on the same day; `--rules` prints those as `packages:<package>  # <reason>` for `qa_golden.py diff --allow`
+  (FAIL lines go to stderr then).
+- **`files`** compares two whole ISOs, 80 seconds and 0.6 GB of Python for two ISOs of 2.9 GB (the same again for the
+  two `unsquashfs` processes, one at a time). On the medium it takes the place and size of every file from
+  `xorriso -find / -type f -exec report_lba` and reads the content from the ISO file at that place: presence, size,
+  sha256, the volume label and the El Torito lines (block numbers left out). `casper/filesystem.{squashfs,manifest,size}`,
+  `casper/initrd.lz`, `md5sum.txt` and `isolinux/{isolinux.bin,boot.cat}` are for `check-medium` and the image's
+  comparison. In the image it reads `unsquashfs -no-xattrs -o <place> -pf - ISO` as a stream (a line for every path,
+  then the data after the line `#` that follows `# START OF DATA`) and compares presence, type, mode, owner, link
+  target, size and sha256. Left out: everything under `var/cache`, `var/log`, `var/lib/apt`, `var/lib/dpkg`, `tmp`,
+  `run` and any `__pycache__`. Of the files a program generates (`GENERATED` in the tool, each with its reason) only
+  presence, type, mode and owner count. Extended attributes are not read: unsquashfs 4.6.1 stops on them.
+  - *Explained by dpkg* (counted in the last line, not listed): a new or lost path that the file lists of dpkg give to
+    a package which only one of the images has, or whose version differs, or that is `caramos-ota` or
+    `caramos-app-center` (they move on between two builds); and other content of a path that both images give to such
+    a package. Merged `/usr` (`/bin`, `/sbin`, `/lib*`) and `diversions` are read. Mode, owner, type and link of a path
+    are never explained.
+  - Everything else needs a row of `expected-files.tsv`: `<both|cinnamon|xfce> TAB <medium|image> TAB
+    <+|-|type|mode|owner|link|content> TAB <path, ** at the end for a folder> TAB <reason>`. A line without a row
+    fails, and so does a row that matches nothing. The label, the volume descriptor and the boot lines are the paths
+    `volume-label`, `volume-info` and `el-torito` of the medium.
+  - *Real run, 23/12/2026:* the released 1.6.0 Cinnamon ISO against the reference ISO built from the same sources
+    (iso/reference of the 1.7.0 work): 9 lines, all build stamps (`etc/caramos-customized`, `etc/mdadm/mdadm.conf`,
+    the ownership backup of caramos-ota named by its time, `migrations.json`, `state.json`, the command-not-found
+    index and the `tIME` chunk of two PNGs of the installer's slides).
+
 ## Times
 
 In Docker on a workstation, 21/12/2026, two runs: caramos-ota build and tests 2 min 5 s, the six caramos-desktop

@@ -1,0 +1,2 @@
+# <both|cinnamon|xfce> TAB <medium|image> TAB <+|-|type|mode|owner|link|content> TAB <path, ** at the end for a folder> TAB <reason>
+# Read by `iso_image.py files`; a difference without a row fails, and so does a row that matches nothing. Task 8 fills it.

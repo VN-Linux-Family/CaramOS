@@ -108,6 +108,7 @@ Paths without a leading folder are under `packages/caramos-desktop/`. "Target pa
 | `session.follow_*` for dconf and xfconf only | also `session.old_defaults` and `session.follow_file` (S9) |
 | Task 5 held diversions and patches | Task 5: diversions, `hide`, `replace`. Task 13: patches |
 | **Re-review, 22/12/2026** | no name of S1 changes. `replace` makes a **relative** link; the own file of a `replace` line keeps its path for good; an owner with alternatives is not allowed in `.patches`; the leftovers lists come as one task (2d's Task 12); S7 and S8 have an `id`; `caramos_settle` is new in S5; three new log lines in S6 |
+| **Task 1, 22/12/2026** | nothing renamed or changed. New: `caramos_md5`, `caramos_sha256` and `$caramos_event` in S5, and S10 for whoever writes tests, with one note about triggers |
 
 **S1. How content gets into a package.** An area is one task's share of a package. Its files are `debian/<binary>.d/<NN>-<area>.<kind>`, `<NN>` two digits, `<area>` `[a-z0-9-]+`; the tool reads them in the byte order of their names, so two tasks never edit the same file. Blank lines and lines that start with `#` are ignored, in every kind but the script fragments.
 
@@ -170,7 +171,7 @@ Example: `<owner>` may name alternatives where the owner depends on the edition:
 ```
 dconf values are the text `dconf read` prints. An xfconf array is `["array", [["int", "1"], ["int", "2"]]]`. File names are relative to the home folder.
 
-**S5. Shell functions** (POSIX sh; every path argument is a target path). A fragment may call the first seven; the build tool writes the calls of the others.
+**S5. Shell functions** (POSIX sh; every path argument is a target path). A fragment may call the first nine; the build tool writes the calls of the others, and refuses a fragment that calls one of them, or a `caramos_*` function that neither `lib/` nor the fragment has.
 
 | Function | File | Meaning |
 |---|---|---|
@@ -179,6 +180,7 @@ dconf values are the text `dconf read` prints. An xfconf array is `["array", [["
 | `caramos_copy FROM TO` | `common.sh` | both paths on disk: a copy with mode and owner under `TO.caramos-new`, put in place by `caramos_settle`. An old temporary file is removed first, never written through: after a kill it can be a link |
 | `caramos_settle TEMPORARY FINAL` | `common.sh` | both paths on disk: `sync` the temporary file, rename it, `sync` the folder. **Every file the library writes gets its name this way** (copies, patched files, originals put back, a line taken back): without the sync a power cut can bring it back empty |
 | `caramos_recorded_md5 OWNER PATH` | `common.sh` | prints the md5 dpkg records for PATH: the Conffiles entry, else the package's `md5sums`; OWNER may be `a\|b`; nothing when there is none |
+| `caramos_md5 FILE`, `caramos_sha256 FILE` | `common.sh` | a path on disk: prints the checksum of its content |
 | `caramos_put_back PATH OWNER SUFFIX SHA256...` | `originals.sh` | Task 3 |
 | `caramos_line_back PATH OLD NEW` | `originals.sh` | Task 3 |
 | `caramos_edition_guard "EDITION..."` | `edition.sh` | Task 4; exits 1 when `EDITION` in `/etc/linuxmint/info`, or the installed `mint-info-<edition>` when the file does not say, is not one of them |
@@ -187,6 +189,12 @@ dconf values are the text `dconf read` prints. An xfconf array is `["array", [["
 | `caramos_patches_apply` | `patches.sh` | Task 13 |
 
 In every case this plan names the functions return 0, except the guard. An unexpected error (a rename that fails on a full or read-only disk) fails the script, so dpkg stops there and `dpkg --configure -a` or the next install finishes it; only `caramos_patches_apply` logs it instead and never stops dpkg.
+
+**In a function that may be called in a condition every step needs its own `|| return`:** behind `||`, `&&`, `if` or `!` sh ignores `set -e` in the whole call, so a failed step goes unseen and the last one's success is reported.
+
+`$caramos_event`, set at the top of every composed script, is the argument dpkg gave it (`configure`, `purge`...). Inside a function `$1` is the function's own, so a library that does something more on one event asks this variable (Task 2: `caramos_adopt_postrm` on `purge`).
+
+**A helper that a library needs for itself gets a name with the library's own word in it** (`caramos_divert_pending`, `caramos_adopt_known`), never a general one. The build tool puts several libraries into one script, where the later of two functions with one name silently replaces the earlier; `test_no_function_defined_twice` turns red once both are merged, although each branch was green alone.
 
 **S6. Log lines** (exact text; `<...>` replaced):
 `adopt: took over <path>` · `adopt: kept user file <path>` · `adopt: put back <path>` · `adopt: set aside <path>` · `original: put back <path>` · `original: put back one line of <path>` · `original: kept user file <path>` · `original: no copy of <path> matches <md5>, left as it is` · `original: no record of <path>, left as it is` · `divert: <path> is already diverted by <package, or LOCAL>, left alone` · `divert: <own file> is missing, <path> stays as it is` · `divert: took over the local diversion of <path>` · `divert: <diverted file> is damaged, <path> stays as it is` · `patch: applied <name> (<series>)` · `patch: skipped <name>, using upstream` · `patch: waiting for <name>, <path> was edited before` · `patch: waiting for <name>, <diverted file> is damaged` · `patch: <name> failed, its files stay as they are`.
@@ -215,6 +223,14 @@ In every case this plan names the functions return 0, except the guard. An unexp
 - `old_defaults`: the lists themselves, for spices and ini files: `has_dconf(path, value)`, `has_xfconf(channel, property, value)`, `has_spice(uuid, key, value)`, `has_ini(file, section, key, value)`, `has_file(relative, sha256)`.
 
 With `look=True` (the value belongs to the look) the `follow_*` functions change nothing in an account that uses a CaramOS Look (`~/.config/caramos/look/active.json` exists), so a Looks pick that equals an old default stays (TC-RUN-04). They return whether they changed something. A step raises to say "try again at the next login".
+
+**S10. For tests** (`tests/harness.py`, `tests/fakepkg.py`; their functions are in Task 1). In addition to what Task 1 says:
+- `harness.KILLED` (137) is the exit status of a dpkg call that `kill_at` or `fail_at="kill"` ended. A sweep over `kill_at` = 1, 2, … ends at the first call that returns something else. A kill reaches every subshell between the script and the command, also a `$( )`, a pipe or a `( )` inside a fragment.
+- What a kill does not do: the other side of a pipe lives on, with its next command, and a command that sh does not run by its bare name is not counted (`find -exec`, `sh -c`, `command dpkg-divert`).
+- A failure point that nothing in the call has is a `ValueError`: a `fail_at` or `kill_at` that does not exist, or a package of ours that nobody passed through `failpoints` (on an upgrade both versions, its `prerm upgrade` is the old one's). The owner of a patched file may go without; its update fires the trigger of ours.
+- **A sweep asserts that at least one call was killed:** scripts that have failure points but run no counted command (a stub, a trigger that did not fire) end by themselves in the first round, just like a sweep that is through.
+- In `files` of `make_deb` and `composed_deb` a content is text or bytes, `("target",)` is a link, and `("text", 0o755)` a file with that mode instead of 0644.
+- **dpkg never processes a trigger of a package with a missing dependency,** whatever `--force-depends` says, and it does not say so: the package stays `it`, and `--configure -a` ends with `triggers looping`. Every package with a patch depends on `patch`, and the real ones on much more. So `FakeRoot.dpkg` records the dependencies of the .debs it is given, as far as neither the root nor the command has them, as provided by a package without files (`caramos-qa-provider`). `FakeRoot.status` of such a name is `un`, not `""`, and the real package can still be installed later, as a new one.
 
 **What 2c and 2d asked for, and where it is** (survey-2c 7.1, survey-2d 8a):
 

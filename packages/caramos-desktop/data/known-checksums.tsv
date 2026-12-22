@@ -1,0 +1,4 @@
+# Every content that CaramOS is known to have written to a file outside a package: ISOs and migrations before 1.7.0.
+# <target path> TAB <sha256 of the content, or of a symlink's target text> TAB <sources: iso:<release>-<edition>, ota:<release>>
+# Sorted by path, then checksum. Written by tools/build/adoption/, never by hand. It says "CaramOS wrote this", never
+# "this may be deleted": see leftovers/README.

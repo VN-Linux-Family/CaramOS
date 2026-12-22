@@ -18,6 +18,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from fakepkg import make_deb
 from harness import debs, ota_deb, require_tools
 
 PACKAGE_DIR = Path(__file__).resolve().parents[1]
@@ -142,20 +143,28 @@ def copyright_patterns(copyright_text: str) -> list[str]:
     return patterns
 
 
-def pkg07_vendored(deb_paths: list[Path], copyright_path: Path) -> list[str]:
-    """A payload file under usr/share/{fonts,icons,themes} needs a Files: stanza of its own in debian/copyright (the
-    catch-all `Files: *` does not count), matched against the payload path or any tail of it, because a Files: line
-    names the source tree."""
-    patterns = [p for p in copyright_patterns(copyright_path.read_text(encoding="utf-8")) if p.strip("*/") != ""]
+def deb_copyright(deb: Path) -> str:
+    """The copyright file inside the .deb: debian/copyright and the stanzas of debian/copyright.d/."""
+    path = f"./usr/share/doc/{deb_field(deb, 'Package')}/copyright"
+    tar = subprocess.run(["dpkg-deb", "--fsys-tarfile", str(deb)], capture_output=True, check=True).stdout
+    result = subprocess.run(["tar", "-xO", path], input=tar, capture_output=True, check=True)
+    return result.stdout.decode("utf-8")
+
+
+def pkg07_vendored(deb_paths: list[Path]) -> list[str]:
+    """A payload file under usr/share/{fonts,icons,themes} needs a Files: stanza of its own in the package's copyright
+    file (the catch-all `Files: *` does not count), matched against the payload path or any tail of it, because a Files:
+    line names the source tree."""
     found = []
     for deb in deb_paths:
+        patterns = [p for p in copyright_patterns(deb_copyright(deb)) if p.strip("*/") != ""]
         for path in sorted(deb_files(deb)):
             if not path.startswith(VENDORED_DIRS):
                 continue
             parts = path.split("/")
             tails = ["/".join(parts[index:]) for index in range(len(parts))]
             if not any(fnmatch.fnmatchcase(tail, pattern) for tail in tails for pattern in patterns):
-                found.append(f"{deb.name}: {path} has no Files: stanza in debian/copyright")
+                found.append(f"{deb.name}: {path} has no Files: stanza in its copyright file (debian/copyright.d/)")
     return found
 
 
@@ -331,30 +340,6 @@ def ms14_apt(deb_paths: list[Path]) -> list[str]:
 # --- fixtures --------------------------------------------------------------------------------------------------------
 
 
-def make_deb(folder: Path, name: str, files: dict[str, str | tuple[str]] | None = None, **scripts: str) -> Path:
-    """A fake .deb in folder: files maps a path to its text, or to ("target",) for a symlink; scripts maps a control
-    file name (postinst, triggers...) to its text."""
-    tree = folder / f"{name}-tree"
-    (tree / "DEBIAN").mkdir(parents=True)
-    (tree / "DEBIAN" / "control").write_text(
-        f"Package: {name}\nVersion: 1\nArchitecture: all\nMaintainer: test <test@example.org>\nDescription: fake\n",
-        encoding="utf-8",
-    )
-    for script, text in scripts.items():
-        (tree / "DEBIAN" / script).write_text(text, encoding="utf-8")
-        (tree / "DEBIAN" / script).chmod(0o755)
-    for path, content in (files or {}).items():
-        target = tree / path
-        target.parent.mkdir(parents=True, exist_ok=True)
-        if isinstance(content, tuple):
-            target.symlink_to(content[0])
-        else:
-            target.write_text(content, encoding="utf-8")
-    deb = folder / f"{name}.deb"
-    subprocess.run(["dpkg-deb", "--root-owner-group", "-b", str(tree), str(deb)], check=True, capture_output=True)
-    return deb
-
-
 class TempFolderCase(unittest.TestCase):
     def setUp(self) -> None:
         tmp = tempfile.TemporaryDirectory(prefix="caramos-rules-")
@@ -391,18 +376,18 @@ class Pkg07NegativeTests(TempFolderCase):
 
     def test_pkg07_catches_a_vendored_file_without_a_stanza(self) -> None:
         require_tools("dpkg-deb")
-        deb = make_deb(self.tmp, "fake", {"usr/share/fonts/truetype/x/X.ttf": "font"})
-        copyright_path = self.write("debian/copyright", "Files: *\nCopyright: 2026 VNLF\nLicense: GPL-3+\n")
-        self.assertEqual(len(pkg07_vendored([deb], copyright_path)), 1)
+        text = "Files: *\nCopyright: 2026 VNLF\nLicense: GPL-3+\n"
+        files = {"usr/share/fonts/truetype/x/X.ttf": "font", "usr/share/doc/fake/copyright": text}
+        self.assertEqual(len(pkg07_vendored([make_deb(self.tmp, "fake", files)])), 1)
 
     def test_pkg07_accepts_a_vendored_file_with_a_stanza(self) -> None:
         require_tools("dpkg-deb")
-        deb = make_deb(self.tmp, "fake", {"usr/share/fonts/truetype/x/X.ttf": "font"})
-        copyright_path = self.write(
-            "debian/copyright",
-            "Files: *\nCopyright: 2026 VNLF\nLicense: GPL-3+\n\nFiles: fonts/truetype/x/*\nCopyright: X authors\nLicense: OFL-1.1\n",
+        text = (
+            "Files: *\nCopyright: 2026 VNLF\nLicense: GPL-3+\n\n"
+            "Files: fonts/truetype/x/*\nCopyright: X authors\nLicense: OFL-1.1\n"
         )
-        self.assertEqual(pkg07_vendored([deb], copyright_path), [])
+        files = {"usr/share/fonts/truetype/x/X.ttf": "font", "usr/share/doc/fake/copyright": text}
+        self.assertEqual(pkg07_vendored([make_deb(self.tmp, "fake", files)]), [])
 
 
 class Pkg07Tests(unittest.TestCase):
@@ -410,7 +395,7 @@ class Pkg07Tests(unittest.TestCase):
         self.assertEqual(pkg07_network(PACKAGE_DIR), [])
 
     def test_vendored_files_have_a_copyright_stanza(self) -> None:
-        self.assertEqual(pkg07_vendored(debs(), PACKAGE_DIR / "debian" / "copyright"), [])
+        self.assertEqual(pkg07_vendored(debs()), [])
 
 
 # --- PKG-10 ----------------------------------------------------------------------------------------------------------
@@ -519,7 +504,7 @@ class Pkg12NegativeTests(TempFolderCase):
     def test_pkg12_catches_noble_package_name(self) -> None:
         require_tools("dpkg-deb")
         deb = make_deb(self.tmp, "fake-noble")
-        self.assertEqual(len(pkg12_names([deb])), 1)
+        self.assertIn(f"{deb.name}: package name fake-noble", pkg12_names([deb]))
 
     def test_pkg12_allows_the_allowlist(self) -> None:
         require_tools("dpkg-deb")

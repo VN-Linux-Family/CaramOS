@@ -20,6 +20,21 @@ too: strace -y gives the directory behind a descriptor, and written_paths follow
 
 FakeRoot.extract unpacks a .deb with `dpkg-deb -x`, outside dpkg: that is how caramos-ota ($CARAMOS_OTA_DEB, ota_deb)
 gets into the fake root, as its own maintainer scripts do not take their paths through $DPKG_ROOT.
+
+dpkg never processes the trigger of a package with a missing dependency, whatever --force-depends says: the package
+stays "triggers-pending" (dpkg 1.22.6). So FakeRoot.dpkg records what the .deb files it is given depend on, and the root
+does not have, as provided by a package without files (PROVIDER).
+
+FakeRoot.dpkg can make a package of fakepkg.failpoints fail (fail_at), or be killed like in a power cut (fail_at="kill",
+kill_at=n). dpkg's standard input is always closed: a question about a conffile is an error, never a wait. UNATTENDED
+holds the options of an unattended update, which asks nothing.
+
+A call ends when the last process it started has ended, not when dpkg has. dpkg does not wait for a status-logger, such
+as needrestart's on GitHub's runners, while fakeroot ends its server (faked) as soon as its command ends. A program that
+starts after that finds no server, makes the server's message queues and semaphore anew (libfakeroot does, when it is
+loaded) and waits on them for ever; it held dpkg's stderr, so the call never ended either. So fakeroot runs dpkg below a
+shell that waits for all of them (WAIT_FOR_ALL). A call that still takes longer than CALL_LIMIT is ended, with all its
+processes and queues, and fails with the list of them.
 """
 
 from __future__ import annotations
@@ -29,11 +44,16 @@ import posixpath
 import re
 import resource
 import shutil
+import signal
 import subprocess
 import tempfile
+import time
 import unittest
 import weakref
+from collections.abc import Callable
 from pathlib import Path
+
+from fakepkg import COMPOSED, COUNT_FILE, FAILPOINT, SCRIPTS, make_deb
 
 DEBS_VARIABLE = "CARAMOS_DESKTOP_DEBS"
 # The caramos-ota .deb that caramos-settings-common's postinst needs (its caramos-package-helper): `make test` builds a
@@ -54,6 +74,40 @@ LOCALE = "C.UTF-8"
 # What FakeRoot makes itself: dpkg's database and log, and TMPDIR. Anything else left after a purge is a leftover.
 ADMINDIR = "var/lib/dpkg"
 SKELETON = frozenset(("var", "var/lib", ADMINDIR, "var/log", "var/log/dpkg.log", "tmp"))
+# The values of fail_at. The first three act in the preinst or the unpack of a .deb.
+FAIL_AT_A_DEB = ("preinst", "kill", "unpack")
+FAIL_AT = (*FAIL_AT_A_DEB, "postinst")
+# How caramos-ota and unattended-upgrades call dpkg: a person's own conffile stays, and nobody is asked.
+UNATTENDED = ("--force-confdef", "--force-confold")
+# The exit status of a dpkg call that kill_at or fail_at="kill" ended: fakeroot's, for a child ended by SIGKILL.
+KILLED = 128 + 9
+# A call that takes longer hangs: in seconds, far above the slowest honest one (a traced install of an edition's four
+# packages, about a second on GitHub's runners).
+CALL_LIMIT = 300
+# Runs its arguments and ends with their exit status, but not before every process they started has closed descriptor 8,
+# which each of them inherits: the shell reads the other end until then.
+WAIT_FOR_ALL = 'exec 3>&1; status=$("$@" 8>&1 >&3 3>&-; echo $?); exit "$status"'
+# The package that owns the file of a conflict (fail_at="unpack").
+BLOCKER = "caramos-qa-blocker"
+# The package that stands in for missing dependencies, in dpkg's database only.
+PROVIDER = "caramos-qa-provider"
+# One relation of a Depends field: the first alternative, its operator and version.
+RELATION_RE = re.compile(
+    r"\s*(?P<name>[a-z0-9][a-z0-9.+-]*)(?::\w+)?\s*(?:\((?P<operator>[<=>]+)\s*(?P<version>[^)\s]+)\s*\))?"
+)
+# /etc/linuxmint/info of Linux Mint 22.3 (mint-info-cinnamon, mint-info-xfce), but for the edition.
+MINT_INFO = """\
+RELEASE=22.3
+CODENAME=zena
+EDITION="{edition}"
+DESCRIPTION="Linux Mint 22.3 Zena"
+DESKTOP=Gnome
+TOOLKIT=GTK
+NEW_FEATURES_URL=https://www.linuxmint.com/rel_zena_whatsnew.php
+RELEASE_NOTES_URL=https://www.linuxmint.com/rel_zena.php
+USER_GUIDE_URL=https://www.linuxmint.com/documentation.php
+GRUB_TITLE=Linux Mint 22.3 {edition}
+"""
 ROOT_REFUSED = (
     "FakeRoot refuses to run as root: dpkg runs the maintainer scripts outside a chroot "
     "(--force-script-chrootless), so a path without $DPKG_ROOT would change this machine. "
@@ -282,13 +336,27 @@ def require_tools(*tools: str) -> None:
 
 
 def few_file_descriptors() -> None:
-    """Lower the soft open-file limit in the traced process: faked closes every descriptor up to it when it starts,
-    and under strace that takes about 40 s with the limit of a desktop session (1048576)."""
+    """Lower the soft open-file limit of the dpkg process: faked closes every descriptor up to it when it starts, and
+    with the limit of a desktop session (1048576) that takes seconds, about 40 of them under strace."""
     hard = resource.getrlimit(resource.RLIMIT_NOFILE)[1]
     resource.setrlimit(resource.RLIMIT_NOFILE, (min(1024, hard), hard))
 
 
 # --- the fake root ---------------------------------------------------------------------------------------------
+
+
+def ipc_keys() -> set[int]:
+    """The keys of all message queues, shared memory and semaphores of this machine."""
+    keys = set()
+    for kind in ("msg", "shm", "sem"):
+        lines = Path("/proc/sysvipc", kind).read_text(encoding="ascii").splitlines()[1:]
+        keys |= {int(line.split()[0]) & 0xFFFFFFFF for line in lines}
+    return keys
+
+
+def fakeroot_ipc_keys(key: int) -> tuple[int, int, int]:
+    """The keys of what a fakeroot with FAKEROOTKEY=key uses: two message queues and a semaphore (libfakeroot 1.33)."""
+    return key, key + 1, key + 2
 
 
 def debs() -> list[Path]:
@@ -321,6 +389,16 @@ def ota_deb() -> Path:
     return deb
 
 
+def deb_scripts(deb: str) -> tuple[str, str]:
+    """The package name of a .deb, and the text of its maintainer scripts, one after the other."""
+    with tempfile.TemporaryDirectory(prefix="caramos-desktop-control-") as tmp:
+        subprocess.run(["dpkg-deb", "-e", deb, tmp], capture_output=True, check=True)
+        control = Path(tmp)
+        package = re.search(r"^Package: (.*)$", (control / "control").read_text(encoding="utf-8"), re.MULTILINE)[1]
+        files = [control / name for name in SCRIPTS if (control / name).exists()]
+        return package, "".join(path.read_text(encoding="utf-8", errors="replace") for path in files)
+
+
 def dpkg_hook_commands(home: Path, config_dir: Path = DPKG_CONFIG_DIR) -> frozenset[str]:
     """The hook commands (pre-invoke, post-invoke, status-logger) of dpkg's configuration files.
 
@@ -351,7 +429,11 @@ class FakeRoot:
 
     With traced=True every dpkg call runs under strace and raises AssertionError when anything was written outside
     `base`; `trace` and `writes` then hold the strace log and the written paths of the last call.
+
+    A "target path" is a path on the installed system, such as /etc/issue: `write`, `read` and `diversions` use them.
     """
+
+    UNATTENDED = UNATTENDED
 
     def __init__(self, base: Path, *, traced: bool = False) -> None:
         if os.geteuid() == 0:
@@ -363,6 +445,8 @@ class FakeRoot:
         self.admindir = self.base / ADMINDIR
         self.traced = traced
         self.trace = ""
+        # The session of the dpkg call that runs now: the pid of its first process.
+        self._session = 0
         self.writes: list[str] = []
         # dpkg reads ~/.dpkg.cfg, so the person's own file stays out; outside base, so writes there count.
         self.home = Path(tempfile.mkdtemp(prefix=f"{self.base.name}-home-", dir=self.base.parent))
@@ -382,6 +466,10 @@ class FakeRoot:
         """The dpkg command line."""
         return [
             "fakeroot",
+            "sh",
+            "-c",
+            WAIT_FOR_ALL,
+            "dpkg",
             "dpkg",
             f"--root={self.base}",
             f"--admindir={self.admindir}",
@@ -395,24 +483,47 @@ class FakeRoot:
             *args,
         ]
 
-    def env(self, fail_at: str | None = None) -> dict[str, str]:
-        """The whole environment dpkg runs with; QA_FAIL_AT makes a maintainer script fail on purpose (qa.md 3.2)."""
+    def env(self, fail_at: str | None = None, kill_at: int | None = None) -> dict[str, str]:
+        """The whole environment dpkg runs with; QA_FAIL_AT and QA_KILL_AT make a maintainer script fail or die on
+        purpose (qa.md 3.2)."""
         # Built from nothing, so FAKEROOTDONTTRYCHOWN in particular stays unset: fakeroot then tries the real chown
         # first, which is what makes a chown outside the root visible to strace.
         env = {"PATH": PATH, "LANG": LOCALE, "LC_ALL": LOCALE}
         env |= {"TMPDIR": str(self.base / "tmp"), "HOME": str(self.home)}
         if fail_at is not None:
             env["QA_FAIL_AT"] = fail_at
+        if kill_at is not None:
+            env["QA_KILL_AT"] = str(kill_at)
         return env
 
-    def dpkg(self, *args: str, fail_at: str | None = None) -> subprocess.CompletedProcess[str]:
-        if self.traced:
-            return self._traced(args, fail_at)
-        return subprocess.run(
-            self.argv(*args), cwd=self.base, env=self.env(fail_at), capture_output=True, text=True, check=False
-        )
+    def dpkg(
+        self, *args: str, fail_at: str | None = None, kill_at: int | None = None
+    ) -> subprocess.CompletedProcess[str]:
+        """Run dpkg. With a package of fakepkg.failpoints:
 
-    def install(self, *debs: Path) -> subprocess.CompletedProcess[str]:
+        fail_at="preinst" or "postinst": that script fails; "unpack": another package owns one of its files, so dpkg
+        stops in the middle of the unpack and calls postrm abort-install or abort-upgrade; "kill": the preinst ends by
+        killing dpkg. kill_at=n: dpkg and the script die before the n-th command that changes a file (fakepkg.COUNTED,
+        and dpkg-divert --add and --remove), counted over all scripts of the call; with an n above their number the
+        call ends by itself. The exit status of a killed call is KILLED.
+
+        A point that no script of the call has is a ValueError (_check_points): the call would end by itself, and the
+        test that waits for a failure or sweeps over kill_at would be green without having tested anything.
+        """
+        self._check_points(args, fail_at, kill_at)
+        run = self._traced if self.traced else self._untraced
+        self._provide_dependencies([arg for arg in args if arg.endswith(".deb")])
+        if fail_at == "unpack":
+            return self._with_blocker(args, run)
+        # In TMPDIR, inside the root: outside it the counter itself would be a write that the strace check reports.
+        count = self.base / "tmp" / COUNT_FILE
+        count.unlink(missing_ok=True)
+        try:
+            return run(args, self.env(fail_at, kill_at))
+        finally:
+            count.unlink(missing_ok=True)
+
+    def install(self, *debs: Path | str) -> subprocess.CompletedProcess[str]:
         return self._checked("--install", *map(str, debs))
 
     def extract(self, *debs: Path) -> list[str]:
@@ -445,6 +556,31 @@ class FakeRoot:
         )
         return result.stdout.rstrip() if result.returncode == 0 else ""
 
+    def write(self, path: str, content: str | bytes, mode: int = 0o644) -> None:
+        """Write a file at a target path, as a person or an old migration would: through a link at that path."""
+        target = self._on_disk(path)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(content if isinstance(content, bytes) else content.encode("utf-8", "surrogateescape"))
+        target.chmod(mode)
+
+    def read(self, path: str) -> str:
+        """The content of the file at a target path, links followed inside the root. Two files with equal texts have
+        equal bytes: nothing is replaced, neither line ends nor bytes that are no UTF-8."""
+        return self._on_disk(path).read_bytes().decode("utf-8", "surrogateescape")
+
+    def diversions(self) -> dict[str, tuple[str, str]]:
+        """Every diversion dpkg knows: target path -> (new path, package, or LOCAL for one without a package)."""
+        path = self.admindir / "diversions"
+        lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
+        return {
+            target: (renamed, "LOCAL" if package == ":" else package)
+            for target, renamed, package in zip(lines[::3], lines[1::3], lines[2::3], strict=True)
+        }
+
+    def mint(self, edition: str = "Cinnamon") -> None:
+        """Make the root a Linux Mint 22.3 of that edition, for the edition guard of the packages."""
+        self.write("/etc/linuxmint/info", MINT_INFO.format(edition=edition))
+
     def outside(self, paths: list[str]) -> list[str]:
         """The paths that are neither in the fake root nor devices."""
         inside = f"{self.base}/"
@@ -457,22 +593,242 @@ class FakeRoot:
         found += [f"~/{path}" for path in _tree(self.home)]
         return sorted(found)
 
-    def _traced(self, args: tuple[str, ...], fail_at: str | None) -> subprocess.CompletedProcess[str]:
+    def _on_disk(self, path: str) -> Path:
+        """Where a target path is on disk, every symlink followed as in a chroot: an absolute target starts at the
+        fake root, and no .. leads out of it, so a test never reads or writes a file of the host."""
+        if not path.startswith("/"):
+            raise ValueError(f"write a target path, such as /etc/passwd, not {path!r}")
+        waiting = path.split("/")[::-1]
+        found: list[str] = []
+        links = 0
+        while waiting:
+            name = waiting.pop()
+            if name == "..":
+                del found[-1:]
+            if name in ("", ".", ".."):
+                continue
+            entry = self.base.joinpath(*found, name)
+            if not entry.is_symlink():
+                found.append(name)
+                continue
+            links += 1
+            if links > 40:
+                raise OSError(f"too many symlinks at {path} in {self.base}")
+            target = os.readlink(entry)
+            if target.startswith("/"):
+                found = []
+            waiting += target.split("/")[::-1]
+        return self.base.joinpath(*found)
+
+    def _provide_dependencies(self, debs: list[str]) -> None:
+        """Let PROVIDER provide each dependency of the .deb files that neither the root nor the command has."""
+        given, relations = set(), []
+        for deb in debs:
+            command = ["dpkg-deb", "-W", "--showformat=${Package}\n${Depends}, ${Pre-Depends}", deb]
+            result = subprocess.run(command, capture_output=True, text=True, check=False)
+            if result.returncode != 0:
+                return  # dpkg itself says what is wrong with the file
+            name, _, depends = result.stdout.partition("\n")
+            given.add(name)
+            relations += depends.split(",")
+        path = self.admindir / "status"
+        stanzas = [stanza for stanza in path.read_text(encoding="utf-8").split("\n\n") if stanza.strip()]
+        provider = next((stanza for stanza in stanzas if stanza.startswith(f"Package: {PROVIDER}\n")), "")
+        provides = re.findall(r"^Provides: (.*)$", provider, re.MULTILINE)
+        provided = provides[0].split(", ") if provides else []
+        installed = {
+            stanza.split("\n", 1)[0].removeprefix("Package: ")
+            for stanza in stanzas
+            if re.search(r"^Status: \S+ \S+ (?!config-files|not-installed)", stanza, re.MULTILINE)
+        }
+        missing = []
+        for match in map(RELATION_RE.match, relations):
+            if match is None or match["name"] in given | installed:
+                continue
+            # A version that also satisfies << and >>.
+            version = {"<<": "0", ">>": f"{match['version']}+qa"}.get(match["operator"], match["version"])
+            entry = f"{match['name']} (= {version})" if version else match["name"]
+            if entry not in provided + missing:
+                missing.append(entry)
+        if not missing:
+            return
+        stanza = (
+            f"Package: {PROVIDER}\nStatus: install ok installed\nMaintainer: test <test@example.org>\n"
+            f"Architecture: all\nVersion: 1\nProvides: {', '.join(provided + missing)}\nDescription: fake\n"
+        )
+        others = [other.strip("\n") + "\n" for other in stanzas if other is not provider]
+        path.write_text("\n".join([*others, stanza]) + "\n", encoding="utf-8")
+        (self.admindir / "info" / f"{PROVIDER}.list").write_text("/.\n", encoding="utf-8")
+
+    def _check_points(self, args: tuple[str, ...], fail_at: str | None, kill_at: int | None) -> None:
+        """Refuse a failure point that cannot act. The scripts of a call are those of its .deb files, and for a kill
+        also the installed ones (a trigger, the old version's prerm and postrm on an upgrade). One of them must have
+        failure points, and so must every package of ours, one that tools/maintscripts.py composed: those the call
+        names, or every installed one when it names none. Without them it is one that nobody passed through
+        fakepkg.failpoints. Another package may go without: the owner of a patched file, whose update fires the
+        trigger of ours.
+
+        What this cannot see: scripts with failure points in which no counted command runs. A sweep has to assert that
+        it killed something."""
+        if fail_at is None and kill_at is None:
+            return
+        if fail_at is not None and fail_at not in FAIL_AT:
+            raise ValueError(f"{fail_at!r} is no value of fail_at: write one of {', '.join(FAIL_AT)}")
+        if kill_at is not None and kill_at < 1:
+            raise ValueError(f"kill_at counts from 1, not {kill_at}")
+        if fail_at == "unpack" and kill_at is not None:
+            raise ValueError('fail_at="unpack" or kill_at, not both')
+        call = f"dpkg {' '.join(args)}"
+        given = dict(deb_scripts(arg) for arg in args if arg.endswith(".deb"))
+        if fail_at in FAIL_AT_A_DEB and not given:
+            raise ValueError(f'fail_at="{fail_at}" needs a .deb to unpack: {call}')
+        installed: dict[str, str] = {}
+        for path in sorted((self.admindir / "info").iterdir()):
+            package, _, name = path.name.rpartition(".")
+            if name in SCRIPTS:
+                installed[package] = installed.get(package, "") + path.read_text(encoding="utf-8", errors="replace")
+        # (package, what a message calls it, its scripts); on an upgrade both versions.
+        scripts = [(name, name, text) for name, text in given.items()]
+        if kill_at is not None or not given:
+            scripts += [(name, f"the installed {name}", text) for name, text in installed.items()]
+        ours = [script for script in scripts if COMPOSED in script[2]]
+        named = [script for script in ours if script[0] in {*given, *args}]
+        plain = [label for _, label, text in named or ours if FAILPOINT not in text]
+        if plain:
+            raise ValueError(
+                f"no failure points in {', '.join(plain)}: pass its .deb through fakepkg.failpoints ({call})"
+            )
+        if not any(FAILPOINT in text for _, _, text in scripts):
+            raise ValueError(
+                "no script of this call has failure points: pass the .deb of the package under test through"
+                f" fakepkg.failpoints ({call})"
+            )
+
+    def _with_blocker(
+        self,
+        args: tuple[str, ...],
+        run: Callable[[tuple[str, ...], dict[str, str]], subprocess.CompletedProcess[str]],
+    ) -> subprocess.CompletedProcess[str]:
+        """Run dpkg while a fake package owns usr/share/caramos-qa/<package> of every .deb in the command."""
+        names = [deb_scripts(arg)[0] for arg in args if arg.endswith(".deb")]
+        with tempfile.TemporaryDirectory(prefix="caramos-desktop-blocker-") as folder:
+            deb = make_deb(Path(folder), BLOCKER, {f"usr/share/caramos-qa/{name}": "blocker\n" for name in names})
+            # An installed older version of the package can own the file already.
+            self._bare("--force-overwrite", "--install", str(deb))
+        try:
+            return run(args, self.env("unpack"))
+        finally:
+            self._bare("--purge", BLOCKER)
+
+    def _bare(self, *args: str) -> None:
+        """A dpkg call of the harness itself: `trace` and `writes` stay those of the test's own call."""
+        result = self._untraced(args, self.env())
+        if result.returncode != 0:
+            raise AssertionError(f"dpkg {' '.join(args)} failed ({result.returncode}):\n{result.stdout}{result.stderr}")
+
+    def _untraced(self, args: tuple[str, ...], env: dict[str, str]) -> subprocess.CompletedProcess[str]:
+        return self._run(self.argv(*args), env)
+
+    def _run(self, command: list[str], env: dict[str, str]) -> subprocess.CompletedProcess[str]:
+        process = subprocess.Popen(
+            command,
+            cwd=self.base,
+            env=env,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            preexec_fn=few_file_descriptors,
+            start_new_session=True,
+        )
+        self._session = process.pid
+        try:
+            stdout, stderr = process.communicate(timeout=CALL_LIMIT)
+        except BaseException as error:  # also Ctrl+C, which does not reach the new session
+            stuck = "\n".join(self.processes())
+            self._end_processes()
+            try:
+                output = "".join(process.communicate(timeout=10))
+            except subprocess.TimeoutExpired:
+                output = "(no output: a process that left the session and dropped its environment still holds it)"
+            if not isinstance(error, subprocess.TimeoutExpired):
+                raise
+            raise AssertionError(
+                f"{' '.join(command)}\ndid not end within {CALL_LIMIT} s. Its processes, now ended:\n{stuck}\n"
+                + output
+            ) from None
+        finally:
+            self._session = 0
+        return subprocess.CompletedProcess(command, process.returncode, stdout, stderr)
+
+    def _environments(self) -> dict[int, dict[str, str]]:
+        """pid -> environment of every process of this root's calls: those with its TMPDIR (faked starts a session of
+        its own), and those in the session of the call that runs now, whatever their environment."""
+        found = {}
+        for folder in Path("/proc").glob("[0-9]*"):
+            try:
+                variables = os.fsdecode((folder / "environ").read_bytes()).split("\0")
+                state, session = _stat_fields(int(folder.name), "state", "session")
+            except OSError:  # it has ended, or belongs to somebody else
+                continue
+            if state == "Z":
+                continue
+            environment = dict(variable.split("=", 1) for variable in variables if "=" in variable)
+            if environment.get("TMPDIR") == self.env()["TMPDIR"] or int(session) == self._session:
+                found[int(folder.name)] = environment
+        return found
+
+    def processes(self) -> list[str]:
+        """What still runs of this root's calls, one line each, children below their parents: pid, state, the kernel
+        function it waits in, command line."""
+        rows: dict[int, tuple[int, str]] = {}
+        for pid in self._environments():
+            folder = Path("/proc", str(pid))
+            try:
+                command = os.fsdecode((folder / "cmdline").read_bytes()).replace("\0", " ").strip()
+                state, parent = _stat_fields(pid, "state", "ppid")
+                rows[pid] = (int(parent), f"{pid} {state} {(folder / 'wchan').read_text() or '-'} {command}")
+            except OSError:
+                continue
+
+        def below(parent: int, depth: int) -> list[str]:
+            lines = []
+            for pid in sorted(rows):
+                if rows[pid][0] == parent:
+                    lines += ["  " * depth + rows[pid][1], *below(pid, depth + 1)]
+            return lines
+
+        tops = sorted({parent for parent, _ in rows.values() if parent not in rows})
+        return [line for parent in tops for line in below(parent, 1)]
+
+    def _end_processes(self) -> None:
+        """End every process of this root's calls, faked last, and remove the queues and semaphores of their fakeroots.
+        Only theirs, found by TMPDIR and FAKEROOTKEY: others on this machine belong to tests that still run."""
+        keys = set()
+        for attempt in range(50):
+            running = self._environments()
+            if not running:
+                break
+            keys |= {int(env["FAKEROOTKEY"]) for env in running.values() if env.get("FAKEROOTKEY", "").isdigit()}
+            servers = [pid for pid in running if _command_name(pid).startswith("faked")]
+            for pid in [pid for pid in running if pid not in servers] or servers:
+                # faked removes its queues itself on SIGTERM.
+                _kill(pid, signal.SIGTERM if pid in servers and attempt < 40 else signal.SIGKILL)
+            time.sleep(0.1)
+        for key in keys:
+            queue, answers, semaphore = fakeroot_ipc_keys(key)
+            for option, value in (("-Q", queue), ("-Q", answers), ("-S", semaphore)):
+                # Fails when faked has removed it.
+                subprocess.run(["ipcrm", option, str(value)], capture_output=True, check=False)
+
+    def _traced(self, args: tuple[str, ...], env: dict[str, str]) -> subprocess.CompletedProcess[str]:
         with tempfile.TemporaryDirectory(prefix="caramos-desktop-strace-") as logdir:
             log = Path(logdir) / "strace.log"
             # -s 4096: whole argv strings, so hook_processes can compare a hook's command. -y: the path behind each
             # descriptor, so written_paths can resolve the relative path of an *at call.
             command = ["strace", "-f", "-qq", "-y", "-s", "4096", "-o", str(log)]
             command += ["-e", f"trace={TRACED},{PROCESS_CALLS}"]
-            result = subprocess.run(
-                command + self.argv(*args),
-                cwd=self.base,
-                env=self.env(fail_at),
-                capture_output=True,
-                text=True,
-                check=False,
-                preexec_fn=few_file_descriptors,
-            )
+            result = self._run(command + self.argv(*args), env)
             self.trace = log.read_text(encoding="utf-8", errors="replace")
         hooks = hook_processes(self.trace, dpkg_hook_commands(self.home))
         self.writes = written_paths(self.trace, hooks, cwd=str(self.base))
@@ -496,6 +852,26 @@ class FakeRoot:
         if result.returncode != 0:
             raise AssertionError(f"dpkg {' '.join(args)} failed ({result.returncode}):\n{result.stdout}{result.stderr}")
         return result
+
+
+def _stat_fields(pid: int, *names: str) -> list[str]:
+    """Fields of /proc/<pid>/stat after the command name, which can hold anything (proc_pid_stat(5))."""
+    fields = Path("/proc", str(pid), "stat").read_text(encoding="utf-8", errors="replace").rpartition(")")[2].split()
+    return [fields[("state", "ppid", "pgrp", "session").index(name)] for name in names]
+
+
+def _command_name(pid: int) -> str:
+    try:
+        return Path("/proc", str(pid), "comm").read_text(encoding="utf-8", errors="replace").strip()
+    except OSError:
+        return ""
+
+
+def _kill(pid: int, number: int) -> None:
+    try:
+        os.kill(pid, number)
+    except ProcessLookupError:
+        pass
 
 
 def _tree(top: Path) -> list[str]:

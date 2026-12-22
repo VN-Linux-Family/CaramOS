@@ -1,0 +1,14 @@
+Which old files the move from CaramOS 1.x to the packages may delete.
+
+One file per area, <NN>-<area>.txt, read in the order of their names and joined into
+/usr/share/caramos/adoption/leftovers.txt. One path per line, two spaces, # and the reason:
+
+    /usr/local/bin/caramos-example  # ships in /usr/bin since 1.7.0
+    /etc/xdg/caramos-example/  # a folder, removed only when it is empty
+
+Lines that are empty or start with # are ignored. A listed path is deleted only when its content is one that CaramOS
+wrote (../known-checksums.tsv) and no package owns it, so every path needs a row there: run
+`tools/build/adoption/adoption_tables.py --write` in the same pull request. List the paths of both editions:
+migrations wrote each edition's files on the other one too.
+
+Being in known-checksums.tsv is not enough to be deleted: /etc/default/grub is there, and must stay.

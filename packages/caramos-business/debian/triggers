@@ -1,0 +1,3 @@
+# CaramOS's Firefox entries wait for this version (45-firefox.postinst of caramos-settings-common). Its own trigger on
+# this file fires when the file is unpacked; this one also when the package is configured, maybe by a later dpkg call.
+activate-noawait /usr/lib/caramos-business/caramos-business-agent

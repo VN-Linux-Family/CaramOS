@@ -25,14 +25,15 @@ from .state import save_state
 
 
 def run_command(args: list[str], *, capture: bool = False, allow_fail: bool = False,
-                env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
-    log_info("Running: " + " ".join(args))
+                env: dict[str, str] | None = None, cwd: Path | None = None) -> subprocess.CompletedProcess[str]:
+    log_info("Running: " + " ".join(args) + (f" (in {cwd})" if cwd is not None else ""))
     stdout_target: Any = subprocess.PIPE if capture else None
     active_log = None if capture else current_log_file()
     # What the command says on stderr goes into the log; without one, where this program's own errors go (the journal).
     with active_log.open("a", encoding="utf-8") if active_log else contextlib.nullcontext() as log_handle:
         stderr_target: Any = subprocess.PIPE if capture else log_handle
-        result = subprocess.run(args, check=False, text=True, stdout=stdout_target, stderr=stderr_target, env=env)
+        result = subprocess.run(args, check=False, text=True, stdout=stdout_target, stderr=stderr_target, env=env,
+                                cwd=cwd)
     if result.returncode != 0 and not allow_fail:
         raise subprocess.CalledProcessError(result.returncode, args, output=result.stdout, stderr=result.stderr)
     return result
@@ -81,7 +82,9 @@ def english_environment() -> dict[str, str]:
     environment.update(APT_ENV_OVERRIDES)
     return environment
 FAILED_FETCH_RE = re.compile(r"^[EW]: Failed to fetch (\S+)")
-REPOSITORY_RE = re.compile(r"^[EW]: The repository '(\S+)")
+# "The repository 'https://x noble Release' does not have a Release file", and "Repository 'https://x noble InRelease'
+# changed its 'Label' value from 'A' to 'B'": a source whose owner renamed it on Launchpad.
+REPOSITORY_RE = re.compile(r"^[EW]: (?:The repository|Repository) '(\S+)")
 # The end of a fetched URL: /dists/<suite>/..., or the file of a flat repository ("https://x ./").
 INDEX_PATH_RE = re.compile(r"(/dists/.*|(/\.)?/(In)?Release(\.gpg)?|(/\.)?/Packages(\.\w+)?)$")
 
@@ -160,8 +163,14 @@ def apt_busy_exit(output: str = "") -> None:
     raise SystemExit(EXIT_APT_BUSY)
 
 
+# A repository whose Label changed (its owner renamed a PPA on Launchpad) failed apt-get update as a whole, and with it
+# every CaramOS update, until someone answered apt's question by hand. Only the label: a change of Origin or Suite
+# still stops that repository, as apt means it to.
+ACCEPT_LABEL_CHANGE = ("-o", "Acquire::AllowReleaseInfoChange::Label=true")
+
+
 def _apt_get_update(extra: list[str], wait_seconds: float | None = None) -> subprocess.CompletedProcess[str]:
-    args = ["apt-get", "update", "-qq", *extra]
+    args = ["apt-get", "update", "-qq", *ACCEPT_LABEL_CHANGE, *extra]
     log_info("Running: " + " ".join(args))
     deadline = time.monotonic() + (LISTS_LOCK_WAIT_SECONDS if wait_seconds is None else wait_seconds)
     waiting = False
@@ -407,15 +416,113 @@ def apt_get(*arguments: str) -> list[str]:
     return ["apt-get", *APT_NONINTERACTIVE_OPTIONS, *arguments]
 
 
-def install_packages(packages: list[str], *, no_remove: bool = False, options: tuple[str, ...] = ()) -> bool:
-    """apt-get install; with no_remove, apt-get stops instead of removing a package. options: more of apt-get's own,
-    which win over those of apt_get() (own_apps.py's daily upgrade uses both)."""
+def install_packages(packages: list[str], *, no_remove: bool = False, reinstall: bool = False,
+                     downloaded_only: bool = False, fix_broken: bool = False, options: tuple[str, ...] = ()) -> bool:
+    """apt-get install; with no_remove, apt-get stops instead of removing a package. reinstall: also a package whose
+    version is the installed one (--reinstall); downloaded_only: only with the files apt already has (--no-download);
+    fix_broken: what apt-get --fix-broken does, and then `packages` is empty. options: more of apt-get's own, which win
+    over those of apt_get() (own_apps.py's daily upgrade uses both)."""
 
     flags = ["--yes", "--no-remove"] if no_remove else ["--yes"]
+    flags += [flag for flag, wanted in (("--reinstall", reinstall), ("--no-download", downloaded_only),
+                                        ("--fix-broken", fix_broken)) if wanted]
+    if fix_broken and packages:
+        raise ValueError("apt-get --fix-broken install is given no package")
     try:
         run_command(apt_get("install", *flags, *options, "--", *packages), env=noninteractive_environment())
         return True
     except subprocess.CalledProcessError:
+        return False
+
+
+# The last way in for caramos-ota (design 4.1.3): when apt refuses every install because other packages are broken,
+# its next version still has to go in, or the fix for them can never come. Nothing here uses the newer modules
+# (unfinished, rollout, release_packages): a mistake in them can still be corrected by an update.
+#
+# While dependencies are broken apt adds nothing that the command does not name, and dpkg --install of a file whose
+# dependency is unpacked but not configured leaves the file unpacked too. With --force-depends it goes in, which is
+# safe for what the installed version of the same package needs too: the version that runs lives with it. caramos-ota's
+# Depends are frozen from 1.7.0 (packages/caramos-desktop/tests/test_apt_repair.py), so nothing is new for it.
+CLAUSE_RE = re.compile(r"^(?P<name>[a-z0-9][a-z0-9+.-]*)(?::(?P<arch>[a-z0-9-]+))?"
+                       r"(?:\s*\(\s*(?P<operator><<|<=|=|>=|>>|<|>)\s*(?P<version>[^\s)]+)\s*\))?$")
+OPERATORS = {"<<": "lt", "<=": "le", "=": "eq", ">=": "ge", ">>": "gt", "<": "le", ">": "ge"}
+
+
+def relation_clauses(text: str) -> list[str]:
+    """The clauses of a Depends field, each with its spaces evened out: "a (>= 1) | b", "c"."""
+
+    clauses = []
+    for clause in text.split(","):
+        words = " ".join(clause.split())
+        words = words.replace("( ", "(").replace(" )", ")")
+        if words:
+            clauses.append(" | ".join(part.strip() for part in words.split("|")))
+    return clauses
+
+
+def _alternative_met(alternative: str) -> bool:
+    """A package of that name is fully installed ("ii") at a version that meets the relation. A name that another
+    package only provides does not count."""
+
+    match = CLAUSE_RE.match(alternative.strip())
+    if match is None:
+        return False
+    status, installed = package_status(match["name"])
+    if not status.startswith("ii") or not installed:
+        return False
+    if not match["operator"]:
+        return True
+    return run_command(["dpkg", "--compare-versions", installed, OPERATORS[match["operator"]], match["version"]],
+                       allow_fail=True).returncode == 0
+
+
+def install_file(deb: Path, name: str, version: str) -> bool:
+    """Install one .deb with dpkg when apt cannot; whether dpkg says it is installed ("ii") at `version` afterwards.
+
+    Only what the file needs and the installed version of the same package does not is looked at: each such clause of
+    its Pre-Depends and Depends must be met by a fully installed package, or nothing is done."""
+
+    fields = run_command(["dpkg-deb", "--showformat=${Pre-Depends}, ${Depends}", "-W", str(deb)], capture=True,
+                         allow_fail=True)
+    if fields.returncode != 0:
+        log_warn(f"{deb.name} cannot be read (dpkg-deb, exit code {fields.returncode})")
+        return False
+    has = run_command(["dpkg-query", "-W", "-f=${Pre-Depends}, ${Depends}", name], capture=True, allow_fail=True)
+    known = set(relation_clauses(has.stdout or "")) if has.returncode == 0 else set()
+    missing = [clause for clause in relation_clauses(fields.stdout or "")
+               if clause not in known and not any(_alternative_met(part) for part in clause.split("|"))]
+    if missing:
+        log_warn(f"{name} {version} not installed with dpkg: it needs {', '.join(missing)}")
+        return False
+    log_info(f"Installing {name} {version} with dpkg alone")
+    run_command(["dpkg", "--force-depends", *DPKG_NONINTERACTIVE_OPTIONS, "--install", str(deb)], allow_fail=True,
+                env=noninteractive_environment())
+    return is_installed(name, version)
+
+
+def deb_file_name(name: str, version: str) -> str:
+    """The name apt-get download gives the file: an epoch's colon is %3a."""
+
+    return f"{name}_{version.replace(':', '%3a')}_all.deb"
+
+
+def install_alone(name: str, version: str) -> bool:
+    """apt-get download of exactly that version, checked by apt against the PPA's signed lists, then install_file.
+    Whether it is installed afterwards."""
+
+    try:
+        with tempfile.TemporaryDirectory(prefix="caramos-ota-download.") as folder:
+            where = Path(folder)
+            result = run_command(["apt-get", "download", "--", f"{name}={version}"], allow_fail=True,
+                                 env=english_environment(), cwd=where)
+            deb = where / deb_file_name(name, version)
+            if result.returncode != 0 or not deb.is_file() or deb.is_symlink():
+                log_warn(f"apt-get download {name}={version} did not give {deb.name} "
+                         f"(exit code {result.returncode})")
+                return False
+            return install_file(deb, name, version)
+    except OSError as error:
+        log_warn(f"{name} {version} not installed with dpkg: {error}")
         return False
 
 
@@ -432,6 +539,22 @@ def downgrade_package(package: str, old_version: str) -> bool:
 def repair_dpkg() -> bool:
     return run_command(["dpkg", "--configure", "-a", *DPKG_NONINTERACTIVE_OPTIONS], allow_fail=True,
                        env=noninteractive_environment()).returncode == 0
+
+
+# Set once this check has run dpkg --configure -a: in the environment, because the restart after the self-update
+# (cli.py) goes on with the same check.
+CONFIGURED_ENV = "CARAMOS_OTA_DPKG_CONFIGURED"
+
+
+def configure_once() -> None:
+    """dpkg --configure -a, once in a check: it runs the script of every unconfigured package again, a driver that
+    builds for minutes and then fails among them."""
+
+    if os.environ.get(CONFIGURED_ENV):
+        log_info("dpkg --configure -a has run in this check already")
+        return
+    os.environ[CONFIGURED_ENV] = "1"
+    repair_dpkg()
 
 
 DPKG_UPDATES = Path("/var/lib/dpkg/updates")
@@ -459,6 +582,7 @@ def finish_interrupted_dpkg() -> bool:
     log_warn("dpkg was interrupted (the computer was turned off or shut down while it installed): "
              "finishing its work first with dpkg --configure -a")
     print("Finishing an install that was interrupted (dpkg --configure -a)...")
+    os.environ[CONFIGURED_ENV] = "1"
     if repair_dpkg() and not dpkg_interrupted():
         log_info("dpkg finished the interrupted work")
         return True

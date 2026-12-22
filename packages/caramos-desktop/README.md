@@ -214,6 +214,24 @@ when one is skipped. `tests/test_identity.py` does the same with the built `cara
 every kill the files with the system's name are read. Three of its sweeps are in `make test`; the others need the
 packages first (`make test-debs`).
 
+`tests/test_apt_repair.py` runs caramos-ota's daily check against the real `apt-get` and dpkg on a computer whose power
+went off in the middle of an install, without root and without network (`tests/apt_root.py`: apt's requests to any host
+but 127.0.0.1 are refused). Which part runs where:
+
+| | Cases |
+|---|---|
+| `make test`, the PR check `desktop-scripts`, on every pull request | seven states: the set cut in `caramos-settings-common` (the PPA then has the next release) and between two packages (the same release); the meta cut, with a repair that fails; `pkexec` new and its library old; caramos-ota on hold, with the set cut; `caramos-business` cut in its first install; no network. And caramos-ota's frozen `Depends` |
+| the workflow `apt-repair.yml`, when caramos-ota's update code, the libraries or these tests change, and by hand (`workflow_dispatch`) before each release | all of them, about 45 states, with `CARAMOS_SWEEPS=all`; it fails when one is skipped |
+
+To run all of them here (about five minutes of processor time):
+
+```sh
+make -C packages/caramos-desktop test-debs
+cd packages/caramos-desktop/tests
+CARAMOS_SWEEPS=all CARAMOS_DESKTOP_DEBS=../dist CARAMOS_OTA_DEB=$(echo ../dist/ota/*.deb) \
+  python3 -B -m unittest -v test_apt_repair
+```
+
 The tests refuse to run as root (`sudo make test`): dpkg runs the maintainer scripts outside a chroot there, so a path
 without `$DPKG_ROOT` would change the real system. The scripts get a minimal environment (`PATH`, `LANG`, `LC_ALL`,
 `TMPDIR`, `HOME`), and `HOME` is a folder next to the fake root, not inside it, so a write to `$HOME` counts as a write

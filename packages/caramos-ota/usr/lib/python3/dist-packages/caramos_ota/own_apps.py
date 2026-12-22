@@ -50,7 +50,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from .apt import english_environment, install_packages, installed_version, package_status, run_command
+from .apt import english_environment, install_packages, installed_version, is_installed, package_status, run_command
 from .constants import PPA_PATTERN
 from .logging_utils import log_error, log_info, log_warn
 
@@ -81,8 +81,11 @@ APT_WORDS_LENGTH = 1500
 KEEP_UNNEEDED = ("-o", "APT::Get::AutomaticRemove=false")
 # apt-get waits for dpkg's lock (apt.apt_get) and works out its transaction only then. What another program installed
 # meanwhile was not simulated, and without --no-remove it could be removed. So an install that may remove something
-# does not wait: when another program is busy, it fails, and the next check does it.
+# does not wait: when another program is busy, it fails, and the next check does it. Nor does a repair (unfinished.py):
+# --fix-broken names no package, so nothing ties it to what was simulated.
 DO_NOT_WAIT = ("-o", "DPkg::Lock::Timeout=0")
+# ${db:Status-Abbrev} of a package this step may upgrade: installed, unpacked, half-configured (and no "R").
+UPGRADABLE_STATES = frozenset({"ii", "iU", "iF"})
 
 
 @dataclass(frozen=True)
@@ -196,6 +199,8 @@ def installed_engine() -> str:
 
 
 def held_packages() -> set[str]:
+    """What apt-mark says; nothing when it fails, so who would overrule a hold asks dpkg too (package_status: "h")."""
+
     result = run_command(["apt-mark", "showhold"], capture=True, allow_fail=True)
     return set((result.stdout or "").split())
 
@@ -223,14 +228,18 @@ def upgradable_own_apps(status: Callable[[str], tuple[str, str]] = package_statu
                         held: Callable[[], Iterable[str]] = held_packages,
                         names: Callable[[], set[str]] = ppa_package_names,
                         *, allowed: Callable[[str], str | None]) -> list[Upgrade]:
-    """The PPA packages installed here (fully: "ii") whose PPA candidate is newer, not above the version that
-    allowed(name) gives (None: the release does not list it), and that nobody held; sorted by name."""
+    """The PPA packages installed here whose PPA candidate is newer, not above the version that allowed(name) gives
+    (None: the release does not list it), and that nobody held; sorted by name.
+
+    Installed means "ii", and also unpacked ("iU") or half-configured ("iF"): a newer version is how a release repairs
+    its own script that failed (fcitx5-lotus 3.5.6, ticket H-1100). A package dpkg left half-installed ("H", "R") is
+    unfinished.py's."""
 
     found: list[Upgrade] = []
     holds: set[str] | None = None
     for package in sorted(set(names()) - EXCLUDED):
         state, installed = status(package)
-        if not state.startswith("ii") or not installed:
+        if state.strip() not in UPGRADABLE_STATES or not installed:
             continue
         offered = candidate(package)
         if not offered or offered == "(none)" or not newer(offered, installed):
@@ -257,14 +266,18 @@ def _apt_words(stdout: str, stderr: str) -> str:
     return "; ".join(line for line in lines if line)[:APT_WORDS_LENGTH]
 
 
-def simulate(specs: list[str]) -> Simulation:
-    """What `apt-get install` of these packages (name=version) would do, changing nothing.
+def simulate(specs: list[str], *, reinstall: bool = False, downloaded_only: bool = False,
+             fix_broken: bool = False) -> Simulation:
+    """What `apt-get install` of these packages (name=version) would do, changing nothing. reinstall, downloaded_only
+    and fix_broken add --reinstall, --no-download and --fix-broken (then specs is empty), as apt.install_packages.
 
     Without --no-remove: with it, apt-get only says that something would have to go, not what. ok is false when
     apt-get refuses (a version that is gone, a conflict, a held package that would change), and also when it prints a
     line of a form this code does not know: what it would do is not known then."""
 
-    result = run_command(["apt-get", "-s", "install", "--yes", *KEEP_UNNEEDED, "--", *specs], capture=True,
+    flags = [flag for flag, wanted in (("--reinstall", reinstall), ("--no-download", downloaded_only),
+                                       ("--fix-broken", fix_broken)) if wanted]
+    result = run_command(["apt-get", "-s", "install", "--yes", *flags, *KEEP_UNNEEDED, "--", *specs], capture=True,
                          allow_fail=True, env=english_environment())
     refused = Simulation(False, {}, frozenset())
     if result.returncode != 0:
@@ -294,23 +307,26 @@ def simulate(specs: list[str]) -> Simulation:
 
 
 def refusal(simulation: Simulation, asked: set[str], packages: ReleasePackages, engine: str,
-            ppa: dict[str, str]) -> str:
+            ppa: dict[str, str], free: frozenset[str] = frozenset()) -> str:
     """Why this transaction may not run, in words for the log; "" when it may.
 
     asked: the packages it was asked for by name. engine: the installed version of caramos-ota. ppa: the PPA's
     candidate of each package that has one there (ppa_candidates); a package that goes in at another version comes from
-    Ubuntu or Mint, and those are free, except what was asked for: that is always the PPA's."""
+    Ubuntu or Mint, and those are free, except what was asked for: that is always the PPA's. free: names that may go
+    above their listed version (a repair, unfinished.py); caramos-ota may change only when it is one of them."""
 
     from .release_packages import listed
 
     if not simulation.ok:
         return "apt-get cannot do it"
     for name, version in sorted(simulation.installs.items()):
-        if name in EXCLUDED:
+        if name in EXCLUDED and name not in free:
             return f"it would bring in {name} {version}"
         if ppa.get(name) != version:
             if name in asked:
                 return f"{name} {version} is not what the PPA offers"
+            continue
+        if name in free:
             continue
         limit = listed(packages, name, engine)
         if limit is None:
@@ -325,9 +341,11 @@ def refusal(simulation: Simulation, asked: set[str], packages: ReleasePackages, 
 
 def install_if_allowed(upgrades: list[Upgrade], packages: ReleasePackages, engine: str, *,
                        simulate: Callable[[list[str]], Simulation], ppa: Callable[[Iterable[str]], dict[str, str]],
-                       install: Callable[..., bool]) -> str:
+                       install: Callable[..., bool],
+                       went_in: Callable[[str, str], bool] = lambda _name, _version: False) -> str:
     """Simulate these upgrades as one transaction, then install them unless it is refused; "" when they are in,
-    else why not."""
+    else why not. Whether they went in is dpkg's word (went_in: apt.is_installed at the version), not only apt-get's
+    exit code: that is 100 as soon as any package on the computer is left unconfigured, also when these went in."""
 
     specs = [upgrade.spec for upgrade in upgrades]
     simulation = simulate(specs)
@@ -339,6 +357,10 @@ def install_if_allowed(upgrades: list[Upgrade], packages: ReleasePackages, engin
         log_info(f"This removes {', '.join(sorted(simulation.removes))}, as this release's list allows")
         options += DO_NOT_WAIT
     done = install(specs, no_remove=not simulation.removes, options=options)
+    if not done and all(went_in(upgrade.name, upgrade.offered) for upgrade in upgrades):
+        log_warn(f"apt-get failed, but dpkg has {', '.join(upgrade.spec for upgrade in upgrades)}: another package "
+                 "is not fully installed")
+        done = True
     return "" if done else "apt-get could not install it"
 
 
@@ -355,6 +377,16 @@ def install_one_by_one(upgrades: list[Upgrade], put_in: Callable[[list[Upgrade]]
     return done
 
 
+def ask_gate(release: str) -> object:
+    """The rollout gate's decision about the packages of this release, with cli.gate's time limit; None when the gate
+    is broken in any way (it cannot be loaded, raises, ends the program or does not answer in time)."""
+
+    from .cli import gate
+
+    # rollout.PACKAGES, written out: rollout is imported inside the limited call only.
+    return gate("decide", release, asker="packages", default=None)
+
+
 def update_installed_own_apps(install: Callable[..., bool] = install_packages,
                               find: Callable[..., list[Upgrade]] = upgradable_own_apps,
                               is_root: Callable[[], bool] = lambda: os.geteuid() == 0,
@@ -362,10 +394,12 @@ def update_installed_own_apps(install: Callable[..., bool] = install_packages,
                               mark_auto: Callable[[list[str]], None] = mark_auto,
                               simulate: Callable[[list[str]], Simulation] = simulate,
                               ppa: Callable[[Iterable[str]], dict[str, str]] = ppa_candidates,
-                              engine: Callable[[], str] = installed_engine) -> list[str]:
+                              engine: Callable[[], str] = installed_engine,
+                              went_in: Callable[[str, str], bool] = is_installed,
+                              decide: Callable[[str], object] | None = None) -> list[str]:
     """Daily check: upgrade the installed PPA packages to the versions of this release, when the rollout gate says go,
     in one apt-get install, then one by one if that is refused or fails; the packages it upgraded. Never fails the OTA
-    run."""
+    run: not even a module of it that ends the program (SystemExit)."""
 
     if not is_root():
         return []
@@ -378,16 +412,18 @@ def update_installed_own_apps(install: Callable[..., bool] = install_packages,
         if not upgrades:
             return []
 
-        from .rollout import PACKAGES, decide
-
-        decision = decide(release, asker=PACKAGES)
-        if not decision.go:
-            log_info(f"CaramOS packages wait: {decision.reason} ({decision.why})")
+        decision = (decide or ask_gate)(release)
+        if decision is None:
+            log_error("CaramOS packages not updated: the rollout gate did not answer")
+            return []
+        if not getattr(decision, "go", False):
+            log_info(f"CaramOS packages wait: {getattr(decision, 'reason', '')} ({getattr(decision, 'why', '')})")
             return []
 
         def put_in(chosen: list[Upgrade]) -> str:
             try:
-                return install_if_allowed(chosen, packages, release, simulate=simulate, ppa=ppa, install=install)
+                return install_if_allowed(chosen, packages, release, simulate=simulate, ppa=ppa, install=install,
+                                          went_in=went_in)
             except Exception as exc:  # noqa: BLE001 - neither the set nor one package may stop the others
                 return str(exc) or type(exc).__name__
 
@@ -408,6 +444,6 @@ def update_installed_own_apps(install: Callable[..., bool] = install_packages,
                     mark_auto(was_auto)
                 except Exception as exc:  # noqa: BLE001 - the upgrade itself is done
                     log_error(f"Could not mark {', '.join(was_auto)} as automatically installed again: {exc}")
-    except Exception as exc:  # noqa: BLE001 - this step must never stop the update of CaramOS itself
-        log_error(f"CaramOS packages not updated: {exc}")
+    except (Exception, SystemExit) as exc:  # noqa: BLE001 - this step must never stop the update of CaramOS itself
+        log_error(f"CaramOS packages not updated: {exc if isinstance(exc, Exception) else type(exc).__name__}")
     return []

@@ -2,15 +2,15 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. The streams of "Parallel streams" run at the same time, each in its own worktree.
 
-**Tóm tắt cho anh.** Phần 2d bỏ nội dung vào hai gói theo bản: `caramos-settings-cinnamon` và `caramos-settings-xfce`. Nó gồm những gì tài khoản mới nhìn thấy: taskbar, menu Start, phím tắt, khay, và các chỗ CaramOS sửa trong code của Cinnamon. Có 11 việc, mỗi việc một PR vào `caramos-1.7-packages`:
+**Tóm tắt cho anh.** Phần 2d bỏ nội dung vào hai gói theo bản: `caramos-settings-cinnamon` và `caramos-settings-xfce`. Nó gồm những gì tài khoản mới nhìn thấy: taskbar, menu Start, phím tắt, khay, và các chỗ CaramOS sửa trong code của Cinnamon. Có 12 việc, mỗi việc một PR vào `caramos-1.7-packages`:
 
 - **Các chỗ sửa trong Cinnamon** thành 8 file vá: chấm dưới app đang chạy, lịch âm, thứ tự icon khay, ô mật khẩu... Mint cập nhật Cinnamon thì gói tự vá lại, không vá được thì chạy bản gốc của Mint. Tôi thử với đúng file của Mint và với đúng các file đang nằm trên máy 1.x, vì ở đó file đã bị sửa sẵn, có khi theo kiểu cũ.
 - **Menu Start (Cinnamenu)** và hai tiện ích nhẹ nằm sẵn trong gói, không còn tải từ GitHub lúc dựng ISO.
-- **Mặc định của Cinnamon và Xfce** chuyển vào gói. Tài khoản đang dùng không đổi gì.
+- **Mặc định của Cinnamon và Xfce** chuyển vào gói. Tài khoản đang dùng giữ nguyên những gì người dùng đã chọn. Riêng máy cài từ ISO 1.5.4 mà Cinnamon chưa cập nhật lần nào sẽ thấy hai chỗ khác sau khi chuyển sang gói: icon khay to hơn một chút (18 px thay vì 16 px), và icon app trên taskbar có thêm số cửa sổ và dấu báo thông báo. Các máy đã cập nhật Cinnamon thì có sẵn hai thứ này rồi.
 - **File Xfce mà quản trị phòng máy đã tự sửa vẫn có tác dụng** sau khi máy chuyển sang gói. Theo thiết kế cũ, file đó sẽ lặng lẽ mất tác dụng; tôi đã sửa thiết kế.
 - **Một bảng đối chiếu có test:** mọi file và mọi mặc định cũ của phần này đều có chỗ đến, CI báo ngay nếu thiếu.
 
-Bốn việc làm được ngay (1, 5, 9, và 2 sau việc 1). Các việc còn lại chạy song song thành 4 luồng khi 2b xong. Không việc nào tới máy người dùng. ISO mới sẽ khác ISO cũ vài chỗ anh nhìn thấy được, liệt kê ở mục "Golden differences". Các chỗ tôi đã chọn thay anh nằm ở "Cần anh quyết" cuối file, anh không phải trả lời ngay.
+Làm được ngay: việc 1, 9 và phần lớn việc 5; việc 2 sau việc 1. Việc 12, danh sách file cũ được phép dọn của cả 2c và 2d, làm ngay sau việc 8 của 2b. Các việc còn lại chạy song song thành 4 luồng khi các việc chúng cần ở 2b và 2c đã xong (bảng "Parallel streams"). Không việc nào tới máy người dùng. ISO mới sẽ khác ISO cũ vài chỗ anh nhìn thấy được, liệt kê ở mục "Golden differences". Các chỗ tôi đã chọn thay anh nằm ở "Cần anh quyết" cuối file, anh không phải trả lời ngay.
 
 **Goal:** `caramos-settings-cinnamon` and `caramos-settings-xfce` hold everything the Cinnamon and Xfce halves of today's overlay, hook 0170 and migrations put on a machine, for new accounts, on a system built from packages and on a 1.x machine that gets them.
 
@@ -27,7 +27,7 @@ Copied from the spec and from the rules of the parallel wave (22/12/2026); bindi
 - **Nothing reaches users' machines before 1.7.0** (design 6). 2d changes `caramos-desktop` (installed on no machine), test and QA tools, and one script of `xfce4-caramos-plugin` that ships with 1.7.0. "No rebuilt third-party package is uploaded in phase 2." No upload, no tag, no change on `main`, no VM.
 - **The seven changes caramos-ota makes to Mint's files ship in one PR** (Task 3), merged after Task 11 of the 4a plan: caramos-ota stops making all of them as soon as `caramos-settings-cinnamon` diverts one (design 4.4).
 - **Patches** (4.4): "divert + trigger in `caramos-settings-cinnamon`, with one patch file per Cinnamon series"; "uses the untouched copy when the patch does not apply". "In-place edits outside dpkg's knowledge are not allowed any more" (4.2, B).
-- **A user's choice wins** (4.2, 4.3, anti-goals of design 2): no task changes a value of an existing account; "the runner never switches an existing CaramOS account to a new look". 2d ships no user step: everything the timestamp migrations did is already in those accounts (4.3).
+- **A user's choice wins** (4.2, 4.3, anti-goals of design 2): no task changes a value of an existing account; "the runner never switches an existing CaramOS account to a new look". 2d ships no user step: everything the timestamp migrations did is already in those accounts (4.3). One rule of Cinnamon's own limits this: when the settings file of an applet changes by a single byte, Cinnamon rebuilds the account's copy, and a number that stands exactly at its lowest or highest value goes back to the default. So the Start menu's file keeps the bytes that machines have (Task 5); for the window list and the sound menu it cannot be avoided, and the plan names the values (Task 6).
 - **"Never `gsettings set` for a default"** (4.2, C). Keys with a schema go into the override; only relocatable paths stay in the system dconf database. "A postinst never runs `dconf update` inside a session."
 - **`/etc/xdg/caramos-xfce` is never shipped,** as a symlink or as files (TC-PKG-11), and stays ahead of the package's folder where it exists (design 4.1, changed 22/12).
 - **No file path or command name is shipped by both caramos-ota and a `caramos-desktop` package** (4.1.4). caramos-ota's Xfce files under `/usr/share/caramos-ota/xfce` stay there; the panel's plugin ids 1, 2, 3, 5, 6, 15, its 48 px and its background style are the interface of `panel-islands.css`.
@@ -44,9 +44,9 @@ Copied from the spec and from the rules of the parallel wave (22/12/2026); bindi
 
 1. **A 1.x Cinnamon machine whose files are already changed**, some in an older form (the lunar mark still red, the tray icons capped at 16 px), some perhaps in a form nobody has seen. A known form becomes Mint's file and then today's patch; an unknown one keeps working as it is until Mint's next update; the calendar is never half patched (Task 3 `test_1x_files_undone_then_patched`, `test_unknown_form_waits`, `test_calendar_both_or_neither`).
 2. **A 1.x Xfce machine with the migrations' own diversions.** Whisker, the dock and the tray must be there at every moment (Task 8 `test_local_diversions_taken_over`, `test_plugin_files_never_missing`).
-3. **A lab administrator edited one Xfce default by hand**, for example the pinned apps for every new account. It must keep working, and the other defaults must still follow the package (Task 7 `test_edited_file_wins_value_by_value`).
-4. **An account that pinned its own apps, or gave the sound menu a shortcut.** A new `settings-override.json` makes Cinnamon rebuild that account's settings file; the account's values must survive (Task 6 `test_existing_accounts_keep_their_values`).
-5. **A new Vietnamese account whose home has no translations.** The Start menu must say "Tất cả ứng dụng", and an English account must not get Vietnamese (Task 5 `test_start_menu_speaks_vietnamese`; on a VM in 2e, TC-CIN-05).
+3. **A lab administrator edited a default by hand:** an Xfce file under `/etc/xdg/caramos-xfce`, for example the pinned apps for every new account, or the shortcuts in `/etc/dconf/db/local.d/02-…`. The edited file must keep winning. Everything that file does not hold still follows the package (Task 7 `test_edited_file_keeps_winning`, Task 6 `test_edited_1x_keyfile_still_wins`).
+4. **An account with its own applet settings.** The Start menu's settings must not be touched at all, for example category icons switched off with size 0 (Task 5 `test_start_menu_settings_file_is_todays`). The window list and the sound menu are rebuilt by Cinnamon once: pinned apps and shortcuts survive (Task 6 `test_existing_accounts_keep_their_values`).
+5. **A new Vietnamese account whose home has no translations.** The Start menu must say "Tất cả ứng dụng", its "Find files…" window and Weather's windows must be Vietnamese too, and an English account must not get Vietnamese (Task 5 `test_no_program_looks_in_the_home`, `test_start_menu_speaks_vietnamese`; on a VM in 2e, TC-CIN-05).
 
 ## Facts checked on 22/12/2026
 
@@ -56,47 +56,56 @@ Read in Mint 22.3's ISO and the two CaramOS 1.5.4 ISOs, or run in a container fo
 |---|---|
 | The eight targets of Task 3 are byte-identical in Mint's 6.6.4 (ISO) and 6.6.9 (current), so one patch set, series `6.6`, serves both. Each pristine file has the md5 that dpkg records | 1, 2, 3 |
 | `patch --batch --forward --fuzz=0 --silent --reject-file=- --output=<tmp>` with every patch below gives exactly the bytes of caramos-ota's functions; run on an already patched file it exits 1. With `-R`, the patches and the older forms of Task 1 give Mint's bytes back | 1, 2, 3 |
-| Cinnamon reads `settings-override.json` next to a system applet's `settings-schema.json` (`js/ui/settings.js`, `_loadTemplate`); its checksum is part of the account's `__md5__`, so a new override makes `_doUpgrade` run, which keeps every value the account has. Mint uses the same file for its own menu applet | 6 |
-| Cinnamon binds the gettext domain of **every** applet's uuid to `~/.local/share/locale` after the applet starts (`js/ui/appletManager.js:617`). Settings windows also look in `/usr/share/locale` | 5 |
+| Cinnamon reads `settings-override.json` next to a system applet's `settings-schema.json` (`js/ui/settings.js`, `_loadTemplate`); Mint uses the same file for its own menu applet. The md5 of both files, taken over their bytes, is kept in the account's settings (`__md5__`). When it differs, `_doUpgrade` rebuilds them and keeps each value that passes `_checkSanity`; a `spinbutton` or `scale` passes only strictly between `min` and `max` | 5, 6 |
+| The 1.5.4 ISO's Start menu settings file is upstream's 5.7 file with four values changed, written again by hook 0170 (`json.dumps(indent=4, ensure_ascii=False)` and a newline): sha256 `f005719f497b…`, md5 `ae1f90da36a1…`. Upstream's file has not changed since 30/10/2026 and the hook's writer never did, so every ISO from 1.3.4 on has these bytes. ISOs up to 1.3.3 have Cinnamenu 5.4.14 or older | 5 |
+| Cinnamon binds the gettext domain of **every** applet's uuid to `~/.local/share/locale` after the applet starts (`js/ui/appletManager.js:617`). Settings windows also look in `/usr/share/locale`. Three programs of the applets bind their uuid to the home folder themselves: Cinnamenu's `search.py` (the window behind "Find files…"), Weather's `AlertsWindow.py` and `LogSaver.py` | 5 |
 | Cinnamenu's folder `5.8` at commit `6162ff71`, changed by the functions of migrations 20261105120100, 20261105120200, 20261111090000 and 20261203100000, equals the 1.5.4 ISO's byte for byte | 5 |
-| xfconfd merges a channel's files from all of `XDG_CONFIG_DIRS`, value by value, the first folder winning. `dconf update` follows a symlinked keyfile, sees a change of its target, and also reads `*.dpkg-dist` files in the folder | 6, 7 |
+| xfconfd merges a channel's files from all of `XDG_CONFIG_DIRS`, value by value, the first folder winning. `dconf update` follows a symlinked keyfile, sees a change of its target, and also reads `*.dpkg-dist` files in the folder. The last file name wins: over an edited `02-caramos-screenshot-keys`, a new `50-…` wins and a new `01-caramos-shortcuts` loses (tried with the ISO's files) | 6, 7 |
 | What `caramos-theme-apply` writes is today's default already, except `titlebar-font`, `trash-icon-visible` and `volumes-visible` | 6 |
 | `change-background.nemo_action` has `Conditions=desktop;dbus org.Cinnamon;`: it never shows on Xfce, so it belongs to the Cinnamon package | 3 |
 
 ## Interfaces this plan builds on
 
-Each is used only through its key, so a changed name is corrected here and in the task named last. "2b S1" is section S1 of `plan-phase-2b.md`, read after its review round 1 (22/12/2026).
+Each is used only through its key, so a changed name is corrected here and in the tasks of the last column. "2b S1" is section S1 of `plan-phase-2b.md`, at `c8dd1c5e` (22/12/2026). "2c" is `plan-phase-2c.md` at `ec3153ac`.
 
 | Key | What | From | Used in |
 |---|---|---|---|
 | **B-FILE** | `payload/<binary>/<target path>` is installed as it is; no `.install` file | 2b S1, Task 1 | 3–8 |
 | **B-ADOPT** | every file shipped under `/etc` is adopted: a content in `data/known-checksums.tsv` is replaced, any other stays with a log line. For keyfiles under `/etc/dconf/db/` the tool also leaves caramos-ota's dconf flag and keeps `.dpkg-dist` copies out of the folder | 2b S1, S2, S3, Tasks 2, 8 | 6, 7 |
-| **B-AREA** | one file per area and kind, `debian/<binary>.d/<NN>-<area>.<kind>`; 2d's areas are `20-code`, `30-spices`, `40-session` (Cinnamon), `20-plugins`, `40-defaults` (Xfce), `60-mintreport` (common). Kinds used here: `patches`, `hide`, `originals`, `depends`, `recommends` | 2b S1 | 3–8, 10 |
+| **B-AREA** | one file per area and kind, `debian/<binary>.d/<NN>-<area>.<kind>`; 2d's areas are `20-code`, `30-spices`, `40-session` (Cinnamon), `20-plugins`, `40-defaults` (Xfce), `60-mintreport` (common). Kinds used here: `patches`, `hide`, `originals`, `depends`, `recommends`, `lintian-overrides` | 2b S1 | 3–8, 10 |
 | **B-PATCH** | a `.patches` line `<name> <target path> <owner> [local:.distrib]`; patch files `patches/<name>/<series>/<file name>.patch`; next to them `<file name>.1x-<id>.patch`, diffs from the owner's file to older forms, undone first when dpkg's md5 confirms the result; lines with one name are applied together or not at all, the file that others call first. The owner's file is at `<target>.real`, or `<target>.distrib` for a `local:.distrib` line. The tool adds the triggers and `Depends: patch` | 2b S1, S5, Task 13 | 1, 3, 4, 8 |
 | **B-HIDE** | a `.hide` line `<target path> <owner> [local:.distrib]`: at `<target>.distrib`, nothing in its place, undone at removal | 2b S1, Task 5 | 3, 8 |
 | **B-ORIG** | an `.originals` line `<target path> <owner>` and a reference copy under `/usr/share/caramos/originals/22.3/`: the owner's file comes back when the content on disk is one CaramOS wrote | 2b S1, Task 3 | 3 |
 | **B-LOG** | `patch: applied <name> (<series>)`, `patch: skipped <name>, using upstream`, `patch: waiting for <name>, <path> was edited before`, `divert: <path> is already diverted by …, left alone`, `adopt: …` | 2b S6 | 3, 6, 8 |
 | **B-PATCHCMD** | the `patch` options above, and the series order: the owner's own (major.minor), then older ones, newest first, compared as versions | 2b Task 13 | 1, 2 |
 | **B-FAKE** | `fakepkg.make_deb`, `composed_deb`, `failpoints`; `FakeRoot.mint/write/read/diversions`, `dpkg(..., kill_at=n)`; `UNATTENDED` | 2b Task 1 | 3–8, 10 |
-| **B-LEFT** | `data/leftovers/<NN>-<area>.txt`, one path and its reason per line: what 4b may delete when the content is in the table and no package owns the file; a line that ends in `/` is a folder, removed when empty | 2b S1, S3, Task 8 | 3, 5, 6, 7 |
-| **B-COPY** | `debian/copyright.d/<NN>-<area>`, stanzas joined into each package's copyright file | 2b S1 | 5 |
-| **C-SCHEMA** | the folder of fragments that 2c's tool joins into `zz_caramos.gschema.override`, and its test of effective values | 2c | 6, 7 |
+| **B-LEFT** | `data/leftovers/<NN>-<area>.txt`, one path and its reason per line: what 4b may delete when the content is in `data/known-checksums.tsv` and no package owns the file; a line that ends in `/` is a folder, removed when empty. `test_leftovers_are_safe` wants a row for each path; `adoption_tables.py --write` makes the rows | 2b S1, S3, Task 8 | 12 |
+| **B-COPY** | `debian/copyright.d/<NN>-<area>`, stanzas joined into each package's copyright file | 2b S1 | 3, 5 |
+| **C-SCHEMA** | fragments `gschema/50-cinnamon.override` and `gschema/60-xfce.override`, joined by 2c's tool into `zz_caramos.gschema.override` of `caramos-settings-common`; a row in `tests/data/effective-defaults.tsv` for each key and each desktop where it changes something (`<X-Cinnamon or XFCE>TAB<schema>TAB<key>TAB<value>TAB<fragment>`) | 2c Task 8 | 6, 7 |
+| **C-BUILD** | an executable `debian/build.d/<NN>-<name>`, run in name order before `dh_install`; `Build-Depends: gettext, patch` | 2c Task 1 | 5 |
 | **C-WRAP** | the Bluetooth and calendar-reminder wrappers, `/usr/libexec/caramos/caramos-blueman-applet` and `/usr/libexec/caramos/caramos-evolution-alarm-notify` | 2c, `caramos-settings-common` | 6, 7 |
-| **C-SHADOW** | the five hidden menu entries in `/usr/share/cinnamon/applications`, `/usr/share/cinnamon2d/applications` and `/usr/share/xfce4/applications` | 2c, `caramos-settings-common` | 6 (TC-DEF-05) |
+| **C-SHADOW** | the six hidden menu entries in `/usr/share/cinnamon/applications`, `/usr/share/cinnamon2d/applications` and `/usr/share/xfce4/applications` | 2c, `caramos-settings-common` | 6 (TC-DEF-05) |
 | **C-ART** | wallpapers at `/usr/share/backgrounds/caramos/0[1-5]-*.jpg` and `…/CaramOS/`; theme `Cinnamon-Delight`, whose `cinnamon.css` styles `.caramos-running-dot`; icon `caramos` | 2c, `caramos-branding`, `caramos-artwork` | 3, 4, 7 |
-| **A-RULE** | `cinnamon_patches.TARGETS` and the rule that caramos-ota makes no change where the package diverts one | 4a Task 11 | 3 |
+| **A-RULE** | `cinnamon_patches.TARGETS` and the rule that caramos-ota makes no change where the package diverts one | 4a Task 11, merged (PR #311) | 3 |
 
 ## Parallel streams
 
 | Stream | Tasks | Owns (no other stream edits these) | Waits for |
 |---|---|---|---|
-| **K, code patches** | 1, 2, 3, 4 | `patches/{running-dot,wallpaper-collection,lunar,hidden-password,tray-order,taskbar-room,nemo-menu-spaces,mintreport-look}/`, `debian/caramos-settings-cinnamon.d/20-code.*`, `debian/caramos-settings-common.d/60-mintreport.*`, `payload/caramos-settings-cinnamon/usr/share/{cinnamon-background-properties,caramos/originals}/`, `data/leftovers/20-cinnamon-code.txt`, `tests/data/mint-22.3/`, `tests/data/forms-1.x/`, `tests/{realfiles,test_patch_files,test_cinnamon_real_files,test_mintreport_look}.py`, `tools/qa/cinnamon_patch_check.py`, `tools/qa/tests/{test_cinnamon_patch_check,test_patches_match_functions}.py`, `.gitattributes` | 1: nothing. 2: Task 1 and PR #308 (it edits the same file). 3: Task 1, 2b Tasks 1, 3, 5, 8 and 13, 4a Task 11. 4: Task 3 |
-| **S, spices** | 5 | `vendor/spices/`, `tools/spices.py`, `debian/caramos-settings-cinnamon.d/30-spices.*`, `debian/copyright.d/30-spices`, `data/leftovers/30-cinnamon-spices.txt`, one line each in `debian/rules` and `debian/control`, `tests/test_spices.py`, `tools/qa/tests/test_spice_patches_match_migrations.py` | nothing for the work; 2b Task 1 for the PR |
-| **N, Cinnamon session** | 6 | `payload/caramos-settings-cinnamon/{etc,usr/share/cinnamon/applets/*@cinnamon.org}/`, `debian/caramos-settings-cinnamon.d/40-session.*`, the Cinnamon schema fragment, `data/leftovers/40-cinnamon-session.txt`, `tests/test_cinnamon_session.py`, `tests/data/session-1.x/` | 2b Tasks 1, 2 and 8; 2c's schema tool and wrappers |
-| **X, Xfce** | 7, 8, 9 | `payload/caramos-settings-xfce/`, `debian/caramos-settings-xfce.d/{20-plugins,40-defaults}.*`, `patches/{whiskermenu,docklike,systray}-in-panel/`, the Xfce schema fragment, `data/leftovers/40-xfce-defaults.txt`, `tests/{test_xfce_defaults,test_xfce_plugins}.py`, `tests/data/noble-xfce/`, `packages/xfce4-caramos-plugin/src/caramos-launcher`, `packages/xfce4-caramos-plugin/tests/test-launcher-dirs.py` | 7: 2b Tasks 1, 2, 8; 2c's schema tool and wrappers. 8: 2b Tasks 1, 5, 13. 9: nothing |
-| **Z, finish** | 10, 11 | `tests/data/coverage-2d.tsv`, `tests/test_coverage_2d.py`, `docs/caramos-1.7-packages/{README.md,plan-phase-2.md,qa-runs/phase-2.md,golden-allow-2d.txt}`, one description in `debian/control` | 10: Tasks 1–9 and 2c merged. 11: `main` with 1.6.0 merged into the branch |
+| **K, code patches** | 1, 2, 3, 4 | `patches/{running-dot,wallpaper-collection,lunar,hidden-password,tray-order,taskbar-room,nemo-menu-spaces,mintreport-look}/`, `debian/caramos-settings-cinnamon.d/20-code.*`, `debian/caramos-settings-common.d/60-mintreport.*`, `debian/copyright.d/60-cinnamon-code`, `debian/caramos-settings-cinnamon.lintian-overrides`, `payload/caramos-settings-cinnamon/usr/share/{cinnamon-background-properties,caramos/originals}/`, `tests/data/mint-22.3/`, `tests/data/forms-1.x/`, `tests/{realfiles,test_patch_files,test_cinnamon_real_files,test_mintreport_look}.py`, `tools/qa/cinnamon_patch_check.py`, `tools/qa/tests/{test_cinnamon_patch_check,test_patches_match_functions,test_known_forms}.py`, the section "cinnamon-patch-check" of `tools/qa/README.md`, `.gitattributes` | 1: nothing. 2: Task 1. 3: Task 1; 2b Tasks 1, 3, 5, 8, 13. 4: Task 3 |
+| **S, spices** | 5 | `vendor/spices/`, `tools/spices.py`, `debian/build.d/20-spices`, `debian/caramos-settings-cinnamon.d/30-spices.*`, `debian/copyright.d/30-spices`, `tests/test_spices.py`, `tools/qa/tests/test_spice_patches_match_migrations.py` | nothing for the work; 2c Task 1 for the PR |
+| **N, Cinnamon session** | 6 | `payload/caramos-settings-cinnamon/{etc,usr/share/cinnamon/applets/*@cinnamon.org}/`, `debian/caramos-settings-cinnamon.d/40-session.*`, `gschema/50-cinnamon.override`, `tests/test_cinnamon_session.py`, `tests/data/session-1.x/` | 2b Tasks 1, 2 and 8; 2c Task 8 |
+| **X, Xfce** | 7, 8, 9 | `payload/caramos-settings-xfce/`, `debian/caramos-settings-xfce.d/{20-plugins,40-defaults}.*`, `debian/caramos-settings-xfce.lintian-overrides`, `patches/{whiskermenu,docklike,systray}-in-panel/`, `gschema/60-xfce.override`, `tests/{test_xfce_defaults,test_xfce_plugins}.py`, `tests/data/noble-xfce/`, `packages/xfce4-caramos-plugin/src/caramos-launcher`, `packages/xfce4-caramos-plugin/tests/test-launcher-dirs.py` | 7: 2b Tasks 1, 2, 8; 2c Task 8. 8: 2b Tasks 1, 5, 13. 9: nothing |
+| **L, leftovers** | 12 | `data/leftovers/*.txt`, and `data/{known-checksums.tsv,adoption-inputs.json}` and `tools/build/adoption/{iso-seeds.tar.xz,forms/**}` for this one PR (2b's stream C owns them otherwise) | 2b Task 8. 2b's Task 9 starts after it |
+| **Z, finish** | 10, 11 | `tests/data/coverage-2d.tsv`, `tests/test_coverage_2d.py`, `docs/caramos-1.7-packages/{README.md,plan-phase-2.md,qa-runs/phase-2.md,golden-allow-2d.txt}`, one description in `debian/control` | 10: Tasks 1–9, 12 and 2c merged. 11: `main` with 1.6.0 merged into the branch |
 
-Paths without a leading folder are under `packages/caramos-desktop/`. **Start now:** 1, 5 and 9, then 2 when Task 1 and PR #308 are merged. When 2b's Tasks 1, 2, 3, 5, 8 and 13 are merged, K (3, 4), N (6) and X (7, 8) run at once, with S's PR beside them; 8 needs none of 2c. Inside a stream the tasks run in order, except 9, which is free. Areas have files of their own, so two streams never edit the same line; `debian/control` and `debian/rules` are 2c's by then, and only Task 5 (two lines) and Task 10 (one description) touch them, through the controller.
+Paths without a leading folder are under `packages/caramos-desktop/`.
+
+- **Start now:** 1, 9, and the work of 5; then 2 (PR #308 is merged).
+- **When 2b's Task 8 is merged:** 12, one small PR. After it no other 2d or 2c task touches `data/`, so nobody has to write the generated tables again. 2b's Task 9 waits for it: with all lists in place the 30 older ISOs are read once.
+- **When 2b's Tasks 1, 2, 3, 5, 8 and 13 and 2c's Tasks 1 and 8 are merged:** K (3, 4), N (6), X (7, 8) and S's PR, at once. 8 needs nothing of 2c; 4a's Task 11, which 3 needs, is merged.
+- Inside a stream the tasks run in order, except 9, which is free.
+- Areas have files of their own, so two streams never edit the same line. One file is shared: 2c's `tests/data/effective-defaults.tsv`. Tasks 6 and 7 each add their rows as one block under a comment line with the fragment's name; the one that merges second rebases. `debian/control` and `debian/rules` are 2c's; only Task 10 changes one description there, through the controller.
 
 ---
 
@@ -141,7 +150,7 @@ There is **no `tray-hover` patch**: on Mint's file caramos-ota's hover change is
 
 A fifth changed file is no patch target: the window list's `settings-schema.json`, `2c0ca9ce7556…`, a whole-file copy from the overlay (Task 3 puts Mint's back).
 
-The first two and the last are read from the 1.5.4 Cinnamon ISO; the third is `run()` of 20261220120000 on the second. 2b's Task 8 writes every form that its replay finds into `tools/build/adoption/forms/`; one that is missing here is copied in and needs no code.
+The first two and the last are read from the 1.5.4 Cinnamon ISO; the third is `run()` of 20261220120000 on the second. 2b's Task 8 writes every form that its replay finds into `tools/build/adoption/forms/`. Task 3 copies in the ones that are missing here, and its test `test_every_known_form_has_a_diff` turns red whenever a later run finds a new one (2b's Task 9 reads 30 older ISOs, after 2d is done).
 
 **Interfaces:**
 - `tests/realfiles.py`: `PRISTINE: list[MintFile(path, package, version, md5, patch, patched_sha256, file: Path)]`, `FORMS: list[Form(path, sha256, where, diff: Path)]`, `form_bytes(form) -> bytes` (applies the diff to Mint's file and checks the sha256), `apply_patch(patch: Path, content: bytes, *, reverse=False) -> bytes | None` (B-PATCHCMD in a temp folder).
@@ -167,7 +176,7 @@ The first two and the last are read from the 1.5.4 Cinnamon ISO; the third is `r
 - Last line of a good run: `10 patched files apply to cinnamon-common <v>, nemo-data <v>, mintreport <v>; 8 equal caramos-ota's changes`. Exit codes, signature checks and downloads stay as they are; so does the issue the workflow opens.
 
 - [ ] **Step 1: Write the failing tests** (roots built from `tests/data/mint-22.3`): `test_all_apply_to_mints_files`; `test_a_changed_line_is_reported` (one context line of `panel.js` changed → `taskbar-room: usr/share/cinnamon/js/ui/panel.js`, exit 1); `test_a_group_is_reported_together` (`calendar.js` changed → both lines); `test_only_the_function_fails`; `test_different_bytes_are_reported` (a patch file with one more word); `test_newer_series_wins_and_older_is_tried` (`6.6`, `6.8`, `6.10`; version `6.10.1` → `6.10`; `7.0` → `6.10`); `test_xfce_patches_are_named_not_checked`; `test_functions_cover_restore` (the present test of `CHANGES`, on `FUNCTIONS`). The signature, download and crash tests stay unchanged and pass.
-- [ ] **Step 2: Run and see them fail. Step 3: Implement.** README: what is compared, when `FUNCTIONS` goes, how to add a patch for a new Cinnamon series.
+- [ ] **Step 2: Run and see them fail. Step 3: Implement.** README, only the section "cinnamon-patch-check" (2c's Task 13 adds one of its own): what is compared, when `FUNCTIONS` goes, how to add a patch for a new Cinnamon series.
 - [ ] **Step 4: Run** the QA tests, then the real check once: `PYTHONPATH=… python3 tools/qa/cinnamon_patch_check.py` → exit 0 with the line above; its output goes in the PR.
 - [ ] **Step 5: Commit.** `[build] Daily Cinnamon check: applies the packages' patch files and compares them with caramos-ota's functions (TC-CIN-01)`.
 
@@ -176,12 +185,14 @@ The first two and the last are read from the 1.5.4 Cinnamon ISO; the third is `r
 **Files:**
 - Create: `debian/caramos-settings-cinnamon.d/20-code.{patches,hide,originals}`
 - Create: `payload/caramos-settings-cinnamon/usr/share/cinnamon-background-properties/caramos.xml`, `payload/caramos-settings-cinnamon/usr/share/caramos/originals/22.3/usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/settings-schema.json`
-- Create: `data/leftovers/20-cinnamon-code.txt`, `tests/test_cinnamon_real_files.py`
+- Create: `debian/copyright.d/60-cinnamon-code`: the shipped patches and the reference copy hold text of Cinnamon and Nemo (GPL-2+) and of mintreport (GPL-3+), copyright as their packages say; the same stanzas name `tests/data/mint-22.3/`
+- Create: `tests/test_cinnamon_real_files.py`, `tools/qa/tests/test_known_forms.py`
+- Modify: `debian/caramos-settings-cinnamon.lintian-overrides` (without `empty-binary-package`: the package has content now); `patches/**/*.1x-*.patch`, `tests/data/forms-1.x/index.tsv` (Step 3)
 
 **Contents:**
 - `20-code.patches`: the seven targets of cinnamon-common and the one of nemo-data from Task 1's table, all in this file; `lunar` on two lines, `calendar.js` first. No `local:` column: migrations changed these files in place.
 - `20-code.hide`: `/usr/share/cinnamon-background-properties/linuxmint.xml mint-artwork`, so that System Settings > Backgrounds does not list Mint's own collection first (today a migration deletes the file, and every mint-artwork update brings it back).
-- `20-code.originals`: the window list's `settings-schema.json`, owner `cinnamon-common`. The overlay replaced it by an old whole-file copy; Mint's comes back (md5 as dpkg records it, sha256 `e0c5ffaff208…`), and CaramOS's pins move to Task 6's `settings-override.json`.
+- `20-code.originals`: the window list's `settings-schema.json`, owner `cinnamon-common`. The overlay replaced it by an old whole-file copy; Mint's comes back (md5 as dpkg records it, sha256 `e0c5ffaff208…`), and CaramOS's pins move to Task 6's `settings-override.json`. This copy is not part of 2c's daily comparison of reference copies: only a machine whose Cinnamon was never updated since the ISO still has the overlay's file, so the copy of 22.3 is the only one ever needed, and a daily row would raise an alarm at the first Cinnamon that changes the file.
 - `caramos.xml`: the 1,638 bytes of the 1.5.4 ISO, sha256 `11c8080f5387…` (= `_build_collection_xml()` of 20260804223346). It names the five wallpapers of C-ART.
 
 **What the package finds on a machine** (the fake root's states; built with `make_deb` from Task 1's data as `cinnamon-common` 6.6.4+zena, `nemo-data` 6.6.3+zena, `mint-artwork` 1.9.3, then overwritten on disk):
@@ -205,13 +216,16 @@ The first two and the last are read from the 1.5.4 Cinnamon ISO; the third is `r
   - `test_calendar_both_or_neither` (Review Focus 1): only `calendar.js` changed upstream → both calendar files are Mint's.
   - `test_remove_and_purge` (MS-10), in `new` and in each 1.x state but `unknown`: every file has dpkg's md5 again, no `.real`, no diversion, `leftovers()` holds only the owners' files and what the state had put there. In `unknown`: the calendar files are those from before the install.
   - `test_linuxmint_xml_hidden`: absent after the install in every state, also where it was missing before; still absent after `mint-artwork` 1.9.4; back after a removal in `new`.
-  - `test_same_targets_as_caramos_ota` (A-RULE): the targets of `20-code.patches` are exactly `cinnamon_patches.TARGETS`, read from the caramos-ota .deb unpacked in the fake root; with the package installed, `cinnamon_patches.restore(context, None, root)` changes no file.
+  - `test_same_targets_as_caramos_ota` (A-RULE): the targets of `20-code.patches` are exactly `cinnamon_patches.TARGETS`, read from the caramos-ota .deb unpacked in the fake root. With the package installed and the seven restore functions of that module replaced by ones that record a call: `restore(context, None, root)` calls none of them and logs `caramos-settings-cinnamon makes the CaramOS changes to Cinnamon (…)`; after the package is removed it calls all seven. (`root` is only where that function reads the diversions; its changes always go to the real `/usr`, so the test must not let it run them.)
   - `test_wallpaper_list`: sha256 of `caramos.xml`; its five `<filename>` are `/usr/share/backgrounds/caramos/0[1-5]-…-2k.jpg`.
-- [ ] **Step 2: Run and see them fail. Step 3: Add** the declarations and files. No own maintainer script.
-- [ ] **Step 4: Run** `make -C packages/caramos-desktop test` → pass; `make -C packages/caramos-desktop lp-build` → lintian clean; in the PR, `desktop-piuparts` is green (a real cinnamon-common is diverted and restored there).
+  - `tools/qa/tests/test_known_forms.py` (`qa-tools`), `test_every_known_form_has_a_diff`: for each row of `tools/build/adoption/forms/index.tsv` whose target is in a `debian/*.d/*.patches` line without `local:`, the sha256 is that of today's patched file, or `patches/<name>/<series>/<file name>.1x-<sha8>.patch` exists. A row marked `no original here` fails too, with the text "the owner's file of that version is missing". `test_a_missing_form_is_named`: a made-up row → the message names the target, the first 8 digits and the releases that have it.
+- [ ] **Step 2: Run and see them fail. Step 3: Add** the declarations and files. Then copy each form of 2b's `forms/` that the last test names to its place under `patches/`, with its row in `index.tsv`: 2b's diffs are already "from the owner's file to the form". No own maintainer script.
+- [ ] **Step 4: Run** `make -C packages/caramos-desktop test` and the `tools/qa` tests → pass; `make -C packages/caramos-desktop lp-build` → lintian clean; in the PR, `desktop-piuparts` is green (a real cinnamon-common is diverted and restored there).
 - [ ] **Step 5: Commit.** `[build] caramos-settings-cinnamon: CaramOS's changes to Cinnamon and Nemo as patches on diverted files (TC-MS-08..10)`.
 
-**For 4b:** `20-cinnamon-code.txt` lists the two backups that migration 20260803120000 left, `grouped-window-list@cinnamon.org/appGroup.js.caramos-running-dot-backup` and `systray@cinnamon.org/applet.js.caramos-hover-backup`. A machine whose log has `patch: waiting for` keeps its file until Mint's next Cinnamon update, or until 4b installs `cinnamon-common` or `nemo-data` again.
+**For 4b:** the two backups of migration 20260803120000 are in Task 12's list. A machine whose log has `patch: waiting for` keeps its file until Mint's next Cinnamon update, or until 4b installs `cinnamon-common` or `nemo-data` again.
+
+**While Cinnamon is being updated** the running files stay those of the old version until the triggers run at the end of apt's work; on 1.x the new ones came with the unpack. Inside 6.6 this is harmless, all eight files are the same in 6.6.4 and 6.6.9. When CaramOS moves to a new Cinnamon series, a power cut in that window would leave an old `panel.js` beside new code: the plan of that move has to test it (TC-CIN-03).
 
 ### Task 4: System Reports keeps CaramOS's logo on both editions (stream K, S)
 
@@ -225,9 +239,9 @@ Not named in the split of 2c and 2d: `mintreport` is on both editions, so neithe
 ### Task 5: The Start menu and two extras, vendored (stream S, L; TC-CIN-05, B-skel)
 
 **Files:**
-- Create: `vendor/spices/{README.md,sources.json}`, `debian/copyright.d/30-spices`, `debian/caramos-settings-cinnamon.d/30-spices.depends` (`python3`: five of the scripts are Python, and lintian reports an error without it, tried), `data/leftovers/30-cinnamon-spices.txt`, `vendor/spices/upstream/<uuid>/…`, `vendor/spices/patches/<uuid>/NN-<name>.patch`, `vendor/spices/files/<uuid>/…`
+- Create: `vendor/spices/{README.md,sources.json}`, `debian/copyright.d/30-spices`, `debian/caramos-settings-cinnamon.d/30-spices.depends` (`python3`: five of the scripts are Python, and lintian reports an error without it, tried), `vendor/spices/upstream/<uuid>/…`, `vendor/spices/patches/<uuid>/NN-<name>.patch`, `vendor/spices/files/<uuid>/…`
 - Create: `tools/spices.py`, `tests/test_spices.py`, `tools/qa/tests/test_spice_patches_match_migrations.py`
-- Modify: `debian/rules` (`execute_before_dh_install: python3 -I tools/spices.py build debian/caramos-settings-cinnamon`), `debian/control` (`Build-Depends: gettext, patch`)
+- Create: `debian/build.d/20-spices` (C-BUILD, executable: `python3 -I tools/spices.py build debian/caramos-settings-cinnamon`). It writes straight into the package's tree, because nothing copies a folder like `debian/spices` into a package. `debian/rules` gets no line: a second `execute_before_dh_install:` there would replace 2c's, and nothing would join the schema fragments any more
 
 **What is vendored,** unmodified, from the commits hook 0170 pins:
 
@@ -247,27 +261,28 @@ Not vendored: `cinnamon-dynamic-wallpaper@TobiZog` (decision 1), `Watermark@germ
 | `02-file-search-without-freeze` | 20261105120200 on `applet.js` | below, after 04 |
 | `03-ctrl-scroll-icon-size` | 20261111090000 on `appsview.js` | below, after 04 |
 | `04-start-menu-search` | 20261203100000 on `applet.js`, `utils.js`; its `caramosSearch.js` goes to `files/` unchanged (`86b9eb979d00…`) | after 01–04, equal to the 1.5.4 ISO: `applet.js` `1b046eb9b84b…`, `appsview.js` `2605be1369f4…`, `display.js` `d7e0882d78e3…`, `utils.js` `5e3a81448c9a…` |
-| `05-caramos-icon-and-label` | `5.8/settings-schema.json`, four values: `menu-icon-custom` default `true`; `menu-icon` default and `default_icon` `/usr/share/pixmaps/caramos-logo.png`; `menu-label` default `""` | parsed, equal to the ISO's file, which hook 0170 also re-indented |
-| `06-translations-from-the-system` | `utils.js`: `Gettext.bindtextdomain('caramos-cinnamenu', '/usr/share/locale')` and `Gettext.dgettext('caramos-cinnamenu', str)` | these two lines, nothing else |
-| Weather `01-translations-from-the-system` | `3.8/weather-applet.js` (`a4f69cf4d1ba…` before): the same two calls in `_()` and `main()`, domain `caramos-weather` | these two lines, nothing else |
+| `05-translations-from-the-system` | `utils.js`: `Gettext.bindtextdomain('caramos-cinnamenu', '/usr/share/locale')` and `Gettext.dgettext('caramos-cinnamenu', str)`; `search.py`: `gettext.install("Cinnamenu@json", "/usr/share/locale")` (a process of its own, so the uuid's domain works) | these three lines, nothing else |
+| Weather `01-translations-from-the-system` | `3.8/weather-applet.js` (`a4f69cf4d1ba…` before): the same two calls in `_()` and `main()`, domain `caramos-weather`; `3.8/AlertsWindow.py` and `3.8/LogSaver.py`: `gettext.install("weather@mockturtl", "/usr/share/locale")` | these four lines, nothing else |
 
-`files/`: Cinnamenu's `icon.png` and `icon-symbolic.png`, in the applet's folder and in `5.8`, are `packages/caramos-ota/usr/share/pixmaps/caramos-logo.png` (`881260054c28…`); Weather's four `custom-{up,down,left,right}-arrow-symbolic.svg`, which its `icons/licence.txt` credits to Roundicons on flaticon.com, are replaced by the set's own `direction-{up,down,left,right}-symbolic.svg` (OFL).
+`files/`, copied over the upstream files before the patches: Cinnamenu's `5.8/settings-schema.json`, **the bytes of the 1.5.4 ISO** (`f005719f497b…`: upstream's file with four values changed, `menu-icon-custom` default `true`, `menu-icon` default and `default_icon` `/usr/share/pixmaps/caramos-logo.png`, `menu-label` default `""`, written as hook 0170 writes it). One other byte, even an indentation, would make Cinnamon rebuild the Start menu's settings of every account. Then Cinnamenu's `icon.png` and `icon-symbolic.png`, in the applet's folder and in `5.8`, are `packages/caramos-ota/usr/share/pixmaps/caramos-logo.png` (`881260054c28…`); Weather's four `custom-{up,down,left,right}-arrow-symbolic.svg`, which its `icons/licence.txt` credits to Roundicons on flaticon.com, are replaced by the set's own `direction-{up,down,left,right}-symbolic.svg` (OFL).
 
 **Interfaces:**
 - `sources.json`: `[{"uuid", "kind", "repository", "commit", "folder", "keep": {"<entry>": "<git object id>"}, "domain": "caramos-cinnamenu" | null, "licence"}]`.
-- `spices.build(source: Path, out: Path) -> None` / `python3 -I tools/spices.py build OUT`: copies `upstream` and `files`, applies the patches (B-PATCHCMD, any failure exits 1 with the patch's name), compiles each `po/<lang>.po` with `msgfmt -c` to `OUT/usr/share/locale/<lang>/LC_MESSAGES/<uuid>.mo`, makes `<domain>.mo` a relative symlink to it, and leaves `po/`, `LICENSE` and `licence.txt` out of OUT. Same input, same bytes.
+- `spices.build(source: Path, out: Path) -> None` / `python3 -I tools/spices.py build OUT`: copies `upstream` and `files`, applies the patches (in the copied tree, `patch -p1 --batch --forward --fuzz=0`, because one patch can change several files; any failure exits 1 with the patch's name), compiles each `po/<lang>.po` with `msgfmt -c` to `OUT/usr/share/locale/<lang>/LC_MESSAGES/<uuid>.mo`, makes `<domain>.mo` a relative symlink to it, and leaves `po/`, `LICENSE` and `licence.txt` out of OUT. Modes are kept: the applets start `search.py`, `searchHistory.py`, `getFavicons.py`, `rar.sh`, `AlertsWindow.py` and `LogSaver.py` by path (0755). Same input, same bytes.
 - The settings windows read `<uuid>.mo`, the running applets `<domain>.mo`. Paths and uuids stay: every account's `enabled-applets`, `scripts/ota_bootstrap.sh` and CaramOS Looks name `/usr/share/cinnamon/applets/Cinnamenu@json`.
 - `debian/copyright.d/30-spices`: stanzas for the files as shipped: Cinnamenu GPL-3 (fredcw, jaszhix), Weather MIT (Attila Greguss, mockturtl) with weather-icons under OFL-1.1, Blur Overview GPL-3 (nailfarmer, klangman).
 
 - [ ] **Step 1: Write the failing tests.**
-  - `test_spices.py`: `test_upstream_is_the_pinned_commit` (git object ids of `upstream/` computed with `git hash-object` and `git mktree` equal `sources.json`; needs no network); `test_start_menu_is_what_machines_run` (the five sha256 after patch 04); `test_only_four_settings_changed` (the schema against upstream's, as JSON); `test_start_menu_speaks_vietnamese` (Review Focus 5: from the built tree, domain `caramos-cinnamenu`: `vi` gives "Tất cả ứng dụng" for "All applications", `en` gives the English text; the built `utils.js` and `weather-applet.js` hold no `~/.local/share/locale` and no `get_user_data_dir() + '/locale'`); `test_every_catalog_is_built` (42, 38 and 16 languages, no msgfmt warning lost); `test_no_unused_version_folder` (no `4.0`, no `3.0`); `test_no_roundicons`; `test_every_shipped_file_has_a_licence` (each path of the built tree matches a `Files:` pattern of `30-spices`); `test_build_is_reproducible`.
+  - `test_spices.py`: `test_upstream_is_the_pinned_commit` (git object ids of `upstream/` computed with `git hash-object` and `git mktree` equal `sources.json`; needs no network); `test_start_menu_is_what_machines_run` (the five sha256 after patch 04); `test_start_menu_settings_file_is_todays` (Review Focus 4: sha256 `f005719f497b…`; against upstream's, as JSON, only the four values differ; the hook's writer on upstream's file gives the same bytes); `test_start_menu_speaks_vietnamese` (Review Focus 5: from the built tree, domain `caramos-cinnamenu`: `vi` gives "Tất cả ứng dụng" for "All applications", `en` gives the English text; `search.py`'s catalog, opened as that line opens it with an empty `HOME`, gives "Dừng" for "Stop"); `test_no_program_looks_in_the_home` (Review Focus 5: no file of the built tree holds `.local/share/locale` or `get_user_data_dir() + '/locale'`); `test_programs_stay_executable` (the six above, in the .deb); `test_every_catalog_is_built` (42, 38 and 16 languages, no msgfmt warning lost); `test_no_unused_version_folder` (no `4.0`, no `3.0`); `test_no_roundicons`; `test_every_shipped_file_has_a_licence` (each path of the built tree matches a `Files:` pattern of `30-spices`); `test_build_is_reproducible`.
   - `test_spice_patches_match_migrations.py` (`qa-tools`): the four migrations' `patched()` chained on `upstream/Cinnamenu@json/5.8` give the bytes of patches 01–04; `caramosSearch.js` equals the migration's. It goes when 1.x machines no longer run these migrations.
   - On the real .deb: `test_shipped_paths` (nothing under `/etc/skel/.local`; the three folders; `Cinnamenu@json.mo` and `caramos-cinnamenu.mo` for `vi`); `test_old_copy_is_replaced`: a fake root with the 1.5.4 folder's file names and other content, then the install → the package's bytes, status `ii`.
 - [ ] **Step 2: Run and see them fail. Step 3: Vendor** (each repository fetched once into a new empty folder, `git fetch --depth 1 … <commit>`), write the patches and the tool.
 - [ ] **Step 4: Run** the tests; `make -C packages/caramos-desktop lp-build` → lintian clean, no network used; the .deb grows by about 0.9 MB.
 - [ ] **Step 5: Commit.** `[build] caramos-settings-cinnamon: Cinnamenu, Weather and Blur Overview vendored at the pinned commits, translations in /usr/share/locale (TC-CIN-05, B-skel)`.
 
-**For 4b:** `30-cinnamon-spices.txt` lists the catalogs of these three uuids in `/etc/skel/.local/share/locale/*/LC_MESSAGES/` and the folders above them. **Not listed:** `extensions/cinnamon-dynamic-wallpaper@TobiZog` and its catalogs, which a person may have switched on, and the old `Cinnamenu@json/{3.2,4.0,po}`, `weather@mockturtl/{3.0,po}` (Cinnamon never loads them, and 2b leaves them where they are).
+**Machines installed from an ISO up to 1.3.3** (before 30/10/2026) have Cinnamenu 5.4.14 or older, and this package brings 5.7, with another settings file. There Cinnamon rebuilds the Start menu's settings once, as at every new version of an applet: values are kept, except a number exactly at its limit (hover delay 0, an icon size of 0 or at the maximum) and the two Wikipedia settings that 5.7 no longer has. To avoid that too, a user step would have to rewrite the account's file before Cinnamon starts; it is not in this plan (see "Decisions").
+
+**For 4b:** the catalogs of these three uuids in `/etc/skel` are in Task 12's list. **Not listed:** `extensions/cinnamon-dynamic-wallpaper@TobiZog` and its catalogs, which a person may have switched on, and the old `Cinnamenu@json/{3.2,4.0,po}`, `weather@mockturtl/{3.0,po}` (Cinnamon never loads them, and 2b leaves them where they are).
 
 ### Task 6: The Cinnamon session's defaults (stream N, M; TC-MS-07, TC-DEF-01, 02, 05)
 
@@ -279,8 +294,8 @@ Not vendored: `cinnamon-dynamic-wallpaper@TobiZog` (decision 1), `Watermark@germ
 | `/etc/skel/.config/autostart/mintreport.desktop` | `switched_off()` of 20261215210000 on mintreport's entry, 5,389 bytes, `acfeba10bdb5…`. Per account on purpose: a system copy breaks the switch in Startup Applications (that migration's docstring) |
 | `/usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/settings-override.json` | `{"pinned-apps": {"default": ["firefox.desktop", "nemo.desktop", "caramos-app-center.desktop", "cinnamon-settings.desktop"], "override-props": true}}` |
 | `/usr/share/cinnamon/applets/sound@cinnamon.org/settings-override.json` | `{"keyOpen": {"default": "::", "override-props": true}}`: frees Super+Shift+S for the screenshot |
-| `/etc/dconf/db/local.d/50-caramos-cinnamon`, a conffile | the groups `custom0` (Flameshot, `flameshot gui`, `['<Super><Shift>s']`), `custom1` (`caramos-print-screen`, `['Print']`) and `custom2` (`caramos-clipboard`, `['<Super>v']`) of the overlay's `02-…` and `03-caramos-clipboard-key`, comments brought up to date. B-ADOPT leaves the dconf flag and keeps an administrator's edit in force |
-| the Cinnamon fragment of C-SCHEMA | below |
+| `/etc/dconf/db/local.d/01-caramos-shortcuts`, a conffile | the groups `custom0` (Flameshot, `flameshot gui`, `['<Super><Shift>s']`), `custom1` (`caramos-print-screen`, `['Print']`) and `custom2` (`caramos-clipboard`, `['<Super>v']`) of the overlay's `02-…` and `03-caramos-clipboard-key`, comments brought up to date. dconf takes the last file name, so this one sorts before `02-`: a `02-…` or `03-…` that an administrator edited and 4b leaves, or a keyfile of their own such as `10-lab`, still wins. B-ADOPT leaves the dconf flag and keeps later edits of this file in force |
+| `gschema/50-cinnamon.override` (C-SCHEMA) | below |
 
 The five login entries. `Hidden=true` ones are byte-identical to 1.x; the two that name a wrapper get C-WRAP's path in `Exec` and in the comment:
 
@@ -294,7 +309,7 @@ The five login entries. `Hidden=true` ones are byte-identical to 1.x; the two th
 
 The functions run on the packages' own entries in `/etc/xdg/autostart` of the 1.5.4 Cinnamon ISO give exactly these checksums; the shipped copies are static.
 
-The schema fragment (everything else that sets a look, fonts, logos and wallpaper is 2c's):
+`gschema/50-cinnamon.override` (everything else that sets a look, fonts, logos and wallpaper is 2c's):
 ```ini
 [org.cinnamon]
 enabled-applets=['panel1:left:0:Cinnamenu@json:0', 'panel1:center:0:grouped-window-list@cinnamon.org:1', 'panel1:right:0:systray@cinnamon.org:2', 'panel1:right:1:caramos-printers@caramos:10', 'panel1:right:2:notifications@cinnamon.org:5', 'panel1:right:3:calendar@cinnamon.org:7', 'panel1:right:4:caramos-control-center@caramos:0', 'panel1:right:5:caramos-help@caramos:8', 'panel1:right:6:cornerbar@cinnamon.org:9']
@@ -343,15 +358,17 @@ volumes-visible=false
   - `test_ms07_existing_folders`, a `subTest` for 1.5.4 (2 files), 1.5.4.12 (3) and after 20261215210000 (5 and 2), 1.x bytes from `tests/data/session-1.x/`: `ii`; both folders are folders; ten files with the package's bytes, `dpkg -S` names the package; no `.dpkg-dist`; no symlink of the package at a path that was a folder; `${Conffiles}` lists no symlink. The same with an edited `blueman.desktop` → it stays, `adopt: kept user file` once.
   - `test_same_entries_in_both_sessions`; `test_commands_exist` (each `Exec` of a visible entry is a file of `caramos-settings-common`, C-WRAP).
   - `test_pins_and_badges`: Cinnamon's merge rule (`_loadTemplate`, written out in the test) on Mint's `settings-schema.json` → the four pins; every other key equals Mint's, among them `enable-window-count-badges` and `enable-notification-badges` `true`; no `number-display`.
-  - `test_existing_accounts_keep_their_values` (Review Focus 4): `_doUpgrade`'s rule on an account's file with its own pins and `keyOpen` `<Super>m` → both kept; the same on a file made from the overlay's old schema.
+  - `test_existing_accounts_keep_their_values` (Review Focus 4): `_doUpgrade` with `_checkSanity`, both written out in the test, on an account's file with its own pins, `keyOpen` `<Super>m` and a thumbnail size → all kept; the same on a file made from the overlay's old schema. `test_values_at_the_limit`: the only values that go back are those Cinnamon itself refuses, and they are exactly these: window list `hover-peek-opacity` at 0 (→ 100; 100 is the default) and `show-apps-order-timeout` at 100 or 10000 (→ 2500), sound `truncatetext` at 5 or 512 (→ 30). A Cinnamon update that changes one of these two files does the same today.
+  - `test_edited_1x_keyfile_still_wins` (Review Focus 3): `dconf compile` over the 1.5.4 ISO's `02-caramos-screenshot-keys` with another command for `custom0` and the package's file → the edited command; `custom1` and `custom2` as shipped; the same with an own `10-lab`.
   - `test_sound_menu_has_no_shortcut` (`::`).
   - `test_theme_script_is_covered`: each `gsettings set` of `config/includes.chroot/usr/bin/caramos-theme-apply` is a value of the joined override or of this list of defaults Mint already has: `computer-icon-visible`, `home-icon-visible`, `network-icon-visible` `false`, `button-layout` `':minimize,maximize,close'`.
   - `test_shortcuts_equal_the_overlay` (the three groups, key by key), `test_dconf_flag`: after the install and after a purge caramos-ota's flag exists, and no script runs `dconf update`.
-  - The values of the fragment are added to the expected values of 2c's effective-value test, for `X-Cinnamon` (TC-DEF-01) and, as "unchanged", for `XFCE` (TC-DEF-02).
-- [ ] **Step 2: Run and see them fail. Step 3: Add** the files. **Step 4: Run** `make -C packages/caramos-desktop test` → pass; lintian clean.
+  - In 2c's `effective-defaults.tsv`: 23 rows for `X-Cinnamon`, all keys of the fragment (TC-DEF-01), and 14 for `XFCE`, the keys whose schemas Xfce has too: `clock-show-date`, `custom-list`, `looking-glass-keybinding`, seven media keys, `lock-delay`, `titlebar-font`, `trash-icon-visible`, `volumes-visible` (counted on Mint 22.3's schemas). The first eleven are what 1.5.4 Xfce has today. All 14 are read only by Cinnamon and by nemo-desktop, which do not run in an Xfce session, so TC-DEF-02 holds; no `:X-Cinnamon` sections for them.
+  - The two tests that read the overlay (`test_theme_script_is_covered`, `test_shortcuts_equal_the_overlay`) are skipped once 2e has deleted it.
+- [ ] **Step 2: Run and see them fail. Step 3: Add** the files, and `40-session.lintian-overrides`: `package-contains-file-in-etc-skel` for `etc/skel/.config/`, its `autostart/` and the file (per account on purpose, above). **Step 4: Run** `make -C packages/caramos-desktop test` → pass; lintian clean.
 - [ ] **Step 5: Commit.** `[config] caramos-settings-cinnamon: login entries, pinned apps, panel, shortcuts and the other session defaults (TC-MS-07)`.
 
-**For 4b,** `40-cinnamon-session.txt`: `/etc/dconf/db/local.d/{01-caramos-task17-panel,02-caramos-screenshot-keys,03-caramos-clipboard-key,90-caramos-three-dock-taskbar}`, `/etc/xdg/autostart/caramos-theme.desktop`, `/usr/bin/caramos-theme-apply`, `/etc/skel/.config/autostart/flameshot.desktop`, `/etc/skel/.config/cinnamon/{.gitkeep,spices/sound@cinnamon.org/sound@cinnamon.org.json}` with their folders, and, for **Xfce** machines, which got them from migrations without an edition limit, `/etc/xdg/xdg-cinnamon/autostart/{org.gnome.Evolution-alarm-notify,print-applet,mintupdate}.desktop` with their folders. These last three are files of `caramos-settings-cinnamon` on the other edition: 2b's `test_leftovers_are_safe` refuses any path under `payload/`, so it has to allow a file that only the other edition's package ships. 4b's own rule, "no package owns it", already protects Cinnamon machines. The stray `settings-schema.json` on Xfce machines stays: nothing reads it there.
+**For 4b:** the old paths are in Task 12's list. The stray `settings-schema.json` of the window list on Xfce machines stays: nothing reads it there. An edited `blueman.desktop` or calendar entry is kept with its `Exec` in `/usr/local/libexec`; Task 12 has the rule that keeps the old wrapper for it.
 
 ### Task 7: The Xfce defaults (stream X, M; TC-DEF-06)
 
@@ -371,7 +388,7 @@ volumes-visible=false
 | `/etc/xdg/xfce4/panel/whiskermenu-1.rc` | the overlay; a conffile at its old path, for a panel started without the session's folders (20261210200000) | `6536cc47a2c2…` |
 | `/usr/share/xfce4/helpers/nemo.desktop` | the overlay | `f8b50eeb8db9…` |
 | `/usr/share/xfce4/applications/thunar.desktop` | the overlay's `/usr/local/share/applications/thunar.desktop`; `/usr/share/xfce4` is first in an Xfce session's `XDG_DATA_DIRS` | `1a4f70dd3f82…` |
-| the Xfce fragment of C-SCHEMA | `[org.gnome.nm-applet:XFCE]`, `show-applet=false` (replaces the dconf file `03-caramos-xfce-nm-applet`, whose value beat every user of that schema on both desktops) | — |
+| `gschema/60-xfce.override` (C-SCHEMA) | `[org.gnome.nm-applet:XFCE]`, `show-applet=false` (replaces the dconf file `03-caramos-xfce-nm-applet`, whose value beat every user of that schema on both desktops) | — |
 
 While the overlay exists, the files taken from it stay byte-identical to it, stale comments included; 2e deletes the overlay and may then edit the comments. CaramOS has no Thunar settings of its own: Thunar's come from Mint.
 
@@ -397,20 +414,20 @@ esac
 - [ ] **Step 1: Write the failing tests** (`test_xfce_defaults.py`):
   - `test_order_of_folders`: `sh -e` sources copies of the ISO's `60x11-common_xdg_path` (`1df2f67a9322…`), optionally the old `61caramos-xfce`, and `62`, with paths moved into a temp root. No old folder → `/usr/share/caramos/xfce:/etc/xdg/xdg-xfce:/etc/xdg`; old folder, with and without `61` → `/etc/xdg/caramos-xfce:/usr/share/caramos/xfce:/etc/xdg/xdg-xfce:/etc/xdg`; a Cinnamon session → unchanged; package removed but not purged (the conffile stays, the folder is gone) → unchanged; `$#` and `$1` of the caller kept.
   - `test_equal_to_the_overlay`: every file of `config/includes.chroot.xfce/etc/xdg/caramos-xfce` byte for byte, the symlink's target too (skipped once 2e has deleted the overlay); `test_the_rest_by_checksum`: the table's other sha256, and for the two wrapper entries the 1.x bytes with only the path replaced.
-  - `test_edited_file_wins_value_by_value` (Review Focus 3; `xfconf` in `dbus-run-session`, as 2b's runner tests): the package's folder, and an old folder with an edited `xfce4-notifyd.xml` (`top-left`) and an `xfwm4.xml` that has only `theme` → `top-left`, the edited theme, and `vblank_mode` `xpresent` from the package. The same after the package is upgraded.
+  - `test_edited_file_keeps_winning` (Review Focus 3; `xfconf` in `dbus-run-session`, as 2b's runner tests), before and after an upgrade of the package. The usual case: an old folder with the whole `xfwm4.xml` of 1.5.4, one value edited → every value that file holds comes from it, the edited one included; the other channels come from the package. The small case: a file with one property → that one wins, the rest of the channel comes from the package. So an edited file keeps all its values, also those the administrator did not touch and that CaramOS changes later; that is what keeping a file means.
   - `test_whisker_fallback_adopted`: the 1.5.4.12 file at `/etc/xdg/xfce4/panel/whiskermenu-1.rc` → owned by the package, no `.dpkg-dist`; an edited one stays.
   - `test_no_old_folder_shipped`: no .deb has a path under `/etc/xdg/caramos-xfce`; `test_panel_contract`: plugin ids 1, 2, 3, 5, 6, 15, size 48 (caramos-ota's `test_xfce_panel_islands.py` keeps checking its CSS against the overlay until 2e points it here).
-  - `test_network_icon_hidden_on_xfce_only`: added to 2c's effective values: `XFCE` false, `X-Cinnamon` Mint's `true` (TC-DEF-02).
+  - `test_network_icon_hidden_on_xfce_only`: one row in 2c's `effective-defaults.tsv`, `XFCE` `org.gnome.nm-applet` `show-applet` `false`; none for `X-Cinnamon`, where 2c's test then demands Mint's `true` (TC-DEF-02).
 - [ ] **Step 2: Run and see them fail. Step 3: Add** the files. **Step 4: Run** the package's tests → pass; lintian clean.
 - [ ] **Step 5: Commit.** `[config] caramos-settings-xfce: Xfce's defaults in /usr/share/caramos/xfce, an administrator's old folder stays ahead (TC-DEF-06)`.
 
-**For 4b,** `40-xfce-defaults.txt`: the 19 files and links of the table above at their old place under `/etc/xdg/caramos-xfce`, with their folders (caramos-ota's `caramos-order.menu` stays, and keeps its folder); `/etc/X11/Xsession.d/61caramos-xfce` (`9bb02476e053…`), `/etc/dconf/db/local.d/03-caramos-xfce-nm-applet` (`0b50b95cec1a…`), `/usr/local/share/applications/thunar.desktop`. Cinnamon machines have one of them, `/etc/xdg/caramos-xfce/autostart/mintupdate.desktop`. Two contents that no ISO has and the replay must give: `xfce4-keyboard-shortcuts.xml` `375c47c78285…`, `xfwm4.xml` `637b80b852b9…` (1.5.4.12: the overlay's settings with another comment).
+**For 4b:** the old paths are in Task 12's list; caramos-ota's `caramos-order.menu` stays, and keeps its folder. Two contents that no ISO has and the replay must give: `xfce4-keyboard-shortcuts.xml` `375c47c78285…`, `xfwm4.xml` `637b80b852b9…` (1.5.4.12: the overlay's settings with another comment). **Before the handover reaches Xfce machines, 2b's Task 9 must have read the six Xfce ISOs** (1.4.0 to 1.5.4): with the old folder first, a CaramOS file whose content the table does not know is kept as if a person had edited it, and then beats the package for good. The overlay had three contents of `xfce4-panel.xml` in that time and two of `xfce4-power-manager.xml`.
 
 ### Task 8: Panel plugins inside the panel, and no Online Accounts monitor (stream X, M; TC-MS-08, 10)
 
 Migration 20261214100000 saves about 25 MB on a 2 GB machine by running Whisker, Docklike and the tray inside the panel; 20261119100200 moves gvfs's `goa.monitor` aside. Both use diversions of the kind `local`, which clash with a package's own.
 
-**Files:** Create: `patches/whiskermenu-in-panel/2.8/whiskermenu.desktop.patch`, `patches/docklike-in-panel/0.4/docklike.desktop.patch`, `patches/systray-in-panel/4.18/systray.desktop.patch`, `debian/caramos-settings-xfce.d/20-plugins.{patches,hide}`, `tests/data/noble-xfce/` (the four files from the 1.5.4 Xfce ISO: the three plugin files and `goa.monitor.distrib`), `tests/test_xfce_plugins.py`.
+**Files:** Create: `patches/whiskermenu-in-panel/2.8/whiskermenu.desktop.patch`, `patches/docklike-in-panel/0.4/docklike.desktop.patch`, `patches/systray-in-panel/4.18/systray.desktop.patch`, `debian/caramos-settings-xfce.d/20-plugins.{patches,hide}`, `tests/data/noble-xfce/` (the four files from the 1.5.4 Xfce ISO: the three plugin files and `goa.monitor.distrib`), `tests/test_xfce_plugins.py`. Modify: `debian/caramos-settings-xfce.lintian-overrides` (without `empty-binary-package`; whichever of 7 and 8 merges first does it).
 
 `20-plugins.patches`: `/usr/share/xfce4/panel/plugins/{whiskermenu,docklike,systray}.desktop`, owners `xfce4-whiskermenu-plugin`, `xfce4-docklike-plugin`, `xfce4-panel`, each with `local:.distrib`. `20-plugins.hide`: `/usr/share/gvfs/remote-volume-monitors/goa.monitor gvfs-backends local:.distrib`. With `local:.distrib` the owner's file is at `.distrib` on every machine, new ones too; the panel and gvfs read only `*.desktop` and `*.monitor`. The patches (`-U0`) set `X-XFCE-Internal=true` and add no comment line:
 
@@ -440,10 +457,10 @@ Docklike is CaramOS's own rebuild, so its package could say `true` itself. It is
 
 **Files:** Modify: `packages/xfce4-caramos-plugin/src/caramos-launcher` (`start_panel`), `packages/xfce4-caramos-plugin/README.md` (two paths), `packages/xfce4-docklike-plugin/README.md` (one path). Create: `packages/xfce4-caramos-plugin/tests/test-launcher-dirs.py`, run where `test-launcher.py` is run.
 
-- `start_panel`: for `/usr/share/caramos/xfce`, then `/etc/xdg/caramos-xfce`: put it in front when it exists and is not in the list yet. So the order is that of Task 7's snippet.
+- `start_panel`: take both folders out of the list, wherever they stand, then put `/usr/share/caramos/xfce` in front, and `/etc/xdg/caramos-xfce` in front of that, each only when it exists. So the order is always that of Task 7's snippet, also in a session that began before the package came.
 - No version bump: the changelog's `UNRELEASED` entry gets a line, and the 1.7.0 release (4a) numbers it. Until then 2e puts the locally built .deb on the ISO (`scripts/ota_bootstrap.sh` takes `packages/xfce4-caramos-plugin/build/*.deb` already).
 
-- [ ] **Step 1: Write the failing test:** the function, taken from the script with both paths moved to a temp folder and a stub `xfce4-panel` that writes its `XDG_CONFIG_DIRS` to a file: only the new folder → it is first; both → old, new, rest; both already listed → unchanged; neither → unchanged.
+- [ ] **Step 1: Write the failing test:** the function, taken from the script with both paths moved to a temp folder and a stub `xfce4-panel` that writes its `XDG_CONFIG_DIRS` to a file: only the new folder → it is first; both → old, new, rest; both already listed → unchanged; only the old one listed, both there → old, new, rest; neither there → the rest unchanged.
 - [ ] **Step 2: Run and see it fail. Step 3: Implement. Step 4: Run** the plugin's test target. **Step 5: Commit.** `[build] caramos-launcher: the panel starts with CaramOS's defaults from /usr/share/caramos/xfce too`.
 
 ### Task 10: Nothing forgotten: the coverage test and the record (stream Z, M)
@@ -456,14 +473,14 @@ Docklike is CaramOS's own rebuild, so its package could say `true` itself. It is
 **Contents:**
 - `caramos-settings-xfce`: `Depends: xfce4-whiskermenu-plugin`; `Recommends: xfce4-docklike-plugin, xfce4-caramos-plugin` (they are only on the CaramOS PPA, so a `Depends` would break the dependency check of CI; 2e installs them by name, as `install_xfce_panel_plugins` does today). Its description in `debian/control` loses "file manager actions".
 - `golden-allow-2d.txt`: one rule per invisible line of "Golden differences", in the format of `tools/qa/README.md` (`<pattern on kind:key>  # <reason>`); 2e joins it with 2c's.
-- `takeover-paths.txt` lacks `/etc/skel/.local/share/locale` and the Xfce entry of the calendar reminder today; 2b's Tasks 6 and 7 add them, and the `+` of the table goes then.
+- `takeover-paths.txt` lacks `/etc/skel/.local/share/locale` today; 2b's Task 6 adds it, and the `+` of the table goes then.
 
 - [ ] **Step 1: Write the failing tests** (`test_coverage_2d.py`, on the real .debs):
   - `test_every_path_has_one_row`: each path of `takeover-paths.txt` that matches `AREA` (below) matches exactly one row; each row matches at least one path or is marked `+` (a path the list lacked).
   - `test_every_per_user_migration_has_a_row`: the migrations of `inventory.md` with kind D or E, 42 today, are exactly those of the second block.
-  - `test_rows_are_true`: `ship` and `moved`: the target is in the named .deb; `patch` and `hide`: it is in that package's installed manifest; `override`: the joined override has the key; `dconf`; `applet`: the `settings-override.json` has the key; `drop`: no CaramOS .deb has the path; `2c`: `caramos-settings-common`, `caramos-branding` or `caramos-artwork` ships it.
-  - `test_nothing_unexplained`: every file of the two .debs is the target of a row, or below one.
-  - `test_replaced_paths_are_leftovers`: every row `moved`, `drop`, `override`, `dconf` or `applet` whose old path exists on a 1.5.4 ISO is in a leftovers file, or the row says why it stays.
+  - `test_rows_are_true`: `ship` and `moved`: the target is in the named .deb; `patch`: it is in that package's installed manifest; `hide`: the built postinst calls `caramos_hide` with it; `override`: the joined override has the key; `dconf`; `applet`: the `settings-override.json` has the key; `drop`: no CaramOS .deb has the path; `2c`: `caramos-settings-common`, `caramos-branding` or `caramos-artwork` ships it.
+  - `test_nothing_unexplained`: every file of the two .debs is the target of a row, below one, or in this list: `usr/share/doc`, `usr/share/lintian`, `usr/share/caramos/{patches,originals}`, `usr/share/locale/*/LC_MESSAGES/` with a name of Task 5's `sources.json`, `usr/share/cinnamon/applets/*@cinnamon.org/settings-override.json`.
+  - `test_replaced_paths_are_leftovers`: every row `moved`, `drop`, `override`, `dconf` or `applet` whose old path exists on a 1.5.4 ISO is in Task 12's lists, or the row says why it stays.
 - [ ] **Step 2: Run and see them fail. Step 3: Add** the table and the lines. A row that turns out false is corrected here and in the plan, with the reason in the PR.
 - [ ] **Step 4: Run** `make -C packages/caramos-desktop test`, `make lp-build`, `desktop-piuparts` for both editions.
 - [ ] **Step 5: Record** in `qa-runs/phase-2.md`, section "2d": TC-MS-07..10 (CI links), TC-CIN-01 (the first daily run on the patch files), the CI parts of TC-DEF-01, 02, 06 and TC-CIN-05; and for 2e, the VM parts: TC-DEF-01, 02, 05, 06, TC-CIN-02..05, that `cinnamon2d` starts with the three entries that are new for it, the tray at 18 px and the badges. README status, `plan-phase-2.md` (2d done).
@@ -473,13 +490,45 @@ Docklike is CaramOS's own rebuild, so its package could say `true` itself. It is
 
 Read in PR #131 (`7cb5e4ec`), which is still open; check every line against the merged code first.
 
-- Cinnamenu: patch `07` from migration 20261216100100 (`applet.js`, `categoriesview.js`), with its line in `test_spice_patches_match_migrations.py`.
+- Cinnamenu: patch `06` from migration 20261216100100 (`applet.js`, `categoriesview.js`), with its line in `test_spice_patches_match_migrations.py`.
 - Whisker: `sort-categories=false` in `whiskermenu-1.rc` (20261216100200). caramos-ota ships `/etc/xdg/caramos-xfce/menus/applications-merged/caramos-order.menu` itself; the old folder is in `XDG_CONFIG_DIRS` whenever it exists, so no copy is needed.
 - CaramOS Looks reads the old folder in `customize/xfce.py` (`CARAMOS_XDG`, `panel_env()`, `DOCKLIKE_DEFAULTS`): the package's folder too, in Task 7's order. `customize/` is a copy: the change goes to the `caramos-looks` repository first, then the copy is synced.
 - Looks makes its applet copies again when `/var/lib/caramos-ota/look-sources-changed` exists. Nothing sets it when the package updates Cinnamenu: caramos-ota's `debian/triggers` gets `interest-noawait /usr/share/cinnamon/applets/Cinnamenu@json`.
 - The coverage table and `test_every_per_user_migration_has_a_row` get the new migrations.
 
 - [ ] **Step 1:** a failing test per line, in the test file that owns it. **Steps 2–4:** see it fail, change, pass; `make -C packages/caramos-desktop test`, caramos-ota's unit suite, `qa-tools`. **Step 5: Commit** per package.
+
+### Task 12: What the handover may delete, for 2c and 2d together (stream L, S; right after 2b's Task 8, before its Task 9)
+
+2b's `test_leftovers_are_safe` runs on every PR and wants a row in `known-checksums.tsv` for each listed path, and the generator only looks at the lists that exist when it runs. With one list per content task, every one of those PRs would have to write the same generated tables again. The contents are all known now, so they go in once, before the content does, with the tables in the same PR. 2b's Task 9 comes after it, because the generator takes a picture's checksum from an ISO only when a list names the picture; the other way round, the 30 older ISOs would be read twice.
+
+The six lists of 2c are from `plan-phase-2c.md` at `ec3153ac`, compared with its coverage table (its list lacked `backgrounds/caramos/splash.png`, which its table moves). When 2c's plan changes one of these paths before this task starts, 2c's plan counts.
+
+**Files:** Create: the ten lists below in `data/leftovers/`. Modify, only by the tool: `data/known-checksums.tsv`, `data/adoption-inputs.json`, and `tools/build/adoption/{iso-seeds.tar.xz,forms/**}` when it changes them.
+
+One path per line, as B-LEFT says; `{a,b}` and ranges are written out in the files. Every folder that only these files made is listed too, with a `/` at the end, deepest first.
+
+| List | Paths |
+|---|---|
+| `20-boot.txt` (2c Task 6) | `/usr/share/plymouth/themes/caramos/`: `animation-0002.png` to `animation-0036.png`, `throbber-0002.png` to `throbber-0030.png`, `caramos-dark.png`, `caramos-light.png`, `caramos-wallpaper.png`, `plymouth-logo.png`, `splash.png`, `wallpaper2.png`, `watermark.png`. `/usr/share/backgrounds/caramos/`: `animation-0001.png` to `animation-0036.png`, `throbber-0001.png` to `throbber-0030.png`, `bullet.png`, `entry.png`, `lock.png`, `plymouth-logo.png`, `splash.png`, `watermark.png` |
+| `30-greeter.txt` (2c Task 7) | `/etc/lightdm/slick-greeter.conf` |
+| `30-defaults.txt` (2c Task 8) | `/usr/share/glib-2.0/schemas/99_caramos.gschema.override`, `/etc/dconf/db/local.d/00-caramos-theme` |
+| `35-input-method.txt` (2c Task 9) | `/usr/local/bin/caramos-fcitx5-lotus-enable`, `/usr/local/sbin/caramos-fcitx5-lotus-system-enable`, `/etc/systemd/system/caramos-fcitx5-lotus-system-enable.service` |
+| `40-system.txt` (2c Task 10) | `/etc/systemd/system/earlyoom.service.d/caramos.conf` |
+| `50-menu.txt` (2c Task 12) | `/usr/local/libexec/{caramos-blueman-applet,caramos-evolution-alarm-notify}`; `/usr/local/share/applications/{mintupdate,mintinstall,org.fcitx.Fcitx5,org.fcitx.fcitx5-migrator,kbd-layout-viewer5}.desktop`; `/usr/local/share/dbus-1/services/org.flameshot.Flameshot.service`; the 21 `/etc/skel/.local/share/locale/<lang>/LC_MESSAGES/create-desktop-shortcut@anaximeno.mo` |
+| `20-cinnamon-code.txt` (Task 3) | `/usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/appGroup.js.caramos-running-dot-backup`, `/usr/share/cinnamon/applets/systray@cinnamon.org/applet.js.caramos-hover-backup` |
+| `30-cinnamon-spices.txt` (Task 5) | the 42, 38 and 16 catalogs of `Cinnamenu@json`, `weather@mockturtl` and `blur-overview@nailfarmer.nailfarmer.com` in `/etc/skel/.local/share/locale/<lang>/LC_MESSAGES/`, and the folders up to `/etc/skel/.local/share/locale/` |
+| `40-cinnamon-session.txt` (Task 6) | `/etc/dconf/db/local.d/{01-caramos-task17-panel,02-caramos-screenshot-keys,03-caramos-clipboard-key}`; `/etc/xdg/autostart/caramos-theme.desktop`; `/usr/bin/caramos-theme-apply`; `/etc/skel/.config/autostart/flameshot.desktop`; `/etc/skel/.config/cinnamon/{.gitkeep,spices/sound@cinnamon.org/sound@cinnamon.org.json}`; for Xfce machines, which got them from migrations without an edition limit, `/etc/xdg/xdg-cinnamon/autostart/{org.gnome.Evolution-alarm-notify,print-applet,mintupdate}.desktop` |
+| `40-xfce-defaults.txt` (Task 7) | under `/etc/xdg/caramos-xfce/` the 19 files and links of Task 7's table at their old place; `/etc/X11/Xsession.d/61caramos-xfce`; `/etc/dconf/db/local.d/03-caramos-xfce-nm-applet`; `/usr/local/share/applications/thunar.desktop`. Cinnamon machines have one of them, `autostart/mintupdate.desktop` |
+
+**Not listed, and why:** `/etc/dconf/db/local.d/90-caramos-three-dock-taskbar` (on no image, no migration writes it, so it can have no row); the dangling link `default.png` in the Plymouth folder; the old pictures in `backgrounds/caramos` that an account may use (2c Task 4); Cinnamenu's and Weather's old version folders and the dynamic wallpaper extension (Task 5); `/usr/local/bin/neofetch` and `/etc/caramos-customized` (2c Task 12).
+
+- [ ] **Step 1: Write the lists** and run `python3 -B -m unittest discover -s tools/build/tests -t tools/build -p 'test_adoption*' -v` → `test_leftovers_are_safe` fails and names the paths without a row, among them the two backups and the pictures.
+- [ ] **Step 2: Add the four local images again** with 2b's `iso_seed.py add` (the seeds take a picture's checksum only when a list names it), then run `adoption_tables.py --write` (Docker, minutes) → the rows are there. A path that still has none is on no released system: it goes out of its list, with the reason in the PR.
+- [ ] **Step 3: Run** the same tests and `adoption_tables.py --check` → pass; `make -C packages/caramos-desktop test` → pass.
+- [ ] **Step 4: Commit.** `[build] caramos-desktop: every old CaramOS path the handover may delete, 2c's and 2d's, with their known contents`.
+
+**For 4b, one rule more than B-LEFT's:** `/usr/local/libexec/caramos-blueman-applet` and `…/caramos-evolution-alarm-notify` go only when no file under `/etc/xdg` names them. A login entry that somebody edited is kept with its old `Exec`, and without the wrapper Bluetooth's icon or the reminders would no longer start there.
 
 ---
 
@@ -493,8 +542,8 @@ Two blocks, tab-separated, copied by Task 10 into `tests/data/coverage-2d.tsv`. 
 # path	how	target or key in 1.7	task
 /etc/X11/Xsession.d/61caramos-xfce	moved	/etc/X11/Xsession.d/62caramos-xfce-defaults	7
 /etc/dconf/db/local.d/01-caramos-task17-panel	override	org.cinnamon enabled-applets	6
-/etc/dconf/db/local.d/02-caramos-screenshot-keys	dconf	/etc/dconf/db/local.d/50-caramos-cinnamon	6
-/etc/dconf/db/local.d/03-caramos-clipboard-key	dconf	/etc/dconf/db/local.d/50-caramos-cinnamon	6
+/etc/dconf/db/local.d/02-caramos-screenshot-keys	dconf	/etc/dconf/db/local.d/01-caramos-shortcuts	6
+/etc/dconf/db/local.d/03-caramos-clipboard-key	dconf	/etc/dconf/db/local.d/01-caramos-shortcuts	6
 /etc/dconf/db/local.d/03-caramos-xfce-nm-applet	override	org.gnome.nm-applet:XFCE show-applet	7
 /etc/dconf/db/local.d/90-caramos-three-dock-taskbar	drop	only ever deleted, on no image	6
 /etc/skel/.config/autostart/copyq.desktop	drop	gone since 1.3.0	6
@@ -606,31 +655,32 @@ print("missing:", sorted(want - set(have)), "extra:", sorted(set(have) - want), 
 EOF
 ```
 
-It prints no `path:` line, `88 paths, 42 migrations`, `missing: [] extra: [] twice: []`, and one row without a listed path, the one marked `+` (run on 22/12/2026). From Task 10 on, `test_coverage_2d.py` does the same in CI and compares the table with the built packages in both directions.
+It prints no `path:` line, `89 paths, 42 migrations`, `missing: [] extra: [] twice: []`, and one row without a listed path, the one marked `+` (run on 22/12/2026, after PR #308 added a path to the list). From Task 10 on, `test_coverage_2d.py` does the same in CI and compares the table with the built packages in both directions.
 
 ## What each task gives the handover (4b)
 
 | | From | What 4b does |
 |---|---|---|
 | Known checksums | 2b's generator, `data/known-checksums.tsv`; the checksums of Tasks 1, 6 and 7 are the check that the table is complete | nothing by itself |
-| Leftovers to delete | the four files of Tasks 3, 5, 6, 7 in `data/leftovers/`; both editions' paths, because two migrations wrote each edition's files on the other | deletes a listed path when its content is in the table and no package owns it, then the empty folders |
+| Leftovers to delete | Task 12: ten lists in `data/leftovers/`, 2c's and 2d's, both editions' paths, because migrations wrote each edition's files on the other | deletes a listed path when its content is in the table and no package owns it, then the empty folders; the two wrappers under Task 12's extra rule; Xfce machines only after 2b's Task 9 has read the six Xfce ISOs (Task 7) |
+| What changes on the screen | on a machine still in the 1.5.4 state: tray icons 18 px instead of 16, window counts and notification marks on the taskbar, also in existing accounts (decisions 3 and 4) | these two are allowed differences of the before/after comparison (M2) |
 | Local diversions | none left: Task 8 takes over the four of Xfce when the package is configured (`mint-remove-application` is 2c's) | checks that no `LOCAL` CaramOS diversion is left |
 | Files of Mint's packages | known 1.x forms go back to Mint's bytes and are patched (Tasks 3, 4) | only where the log has `patch: waiting for`: installs `cinnamon-common`, `nemo-data` or `mintreport` again, when that version is still offered; else the file waits for Mint's next update |
-| Defaults of existing accounts | nothing to do: accounts keep their values. An account that never had its own `enabled-applets` sees the same applets in the same order from the override | stamps the baseline (design 4.3) |
-| Conversion (phase 3) | the keys to reset are those of the joined override, `50-caramos-cinnamon` and the channel files of Task 7, all read from the packages (2b Task 11) | — |
+| Defaults of existing accounts | nothing to do: accounts keep their values, with the limit of Cinnamon's own rule (Tasks 5 and 6). An account that never had its own `enabled-applets` sees the same applets in the same order from the override | stamps the baseline (design 4.3) |
+| Conversion (phase 3) | the keys to reset are those of the joined override, `01-caramos-shortcuts` and the channel files of Task 7, all read from the packages (2b Task 11, whose `default_keys` still looks for `50-caramos-*`) | — |
 
 ## Golden differences
 
 What differs on the new ISO from an ISO built from `main` the old way (TC-ISO-04). **Bold** lines can be seen by a person and go to the owner with 2e's list; the others are for `golden-allow-2d.txt`.
 
-1. **Cinnamon: tray icons 18 px instead of 16.** Machines in use have 18 px since their first Cinnamon update.
-2. **Cinnamon: the taskbar shows the number of windows and a mark for notifications on an app's icon,** and the window list's settings have Mint's full set of options. The same as on machines in use after a Cinnamon update.
+1. **Cinnamon: tray icons 18 px instead of 16.** Machines in use have 18 px since their first Cinnamon update; one that never had an update changes at the handover.
+2. **Cinnamon: the taskbar shows the number of windows and a mark for notifications on an app's icon,** and the window list's settings have Mint's full set of options. The same as on machines in use after a Cinnamon update; on one that never had an update, existing accounts get them at the handover.
 3. **Cinnamon: "Cinnamon Dynamic Wallpaper" is no longer in the list of extensions.** It was never switched on.
 4. **Cinnamon: Startup Applications no longer lists a switched-off Flameshot.**
 5. **"Cinnamon (Software Rendering)" session:** no Update Manager icon and no print-queue icon in the tray, and the calendar reminder waits for a first event, as in the normal session.
-6. **Weather, for whoever adds it:** its texts in the account's language on every account, four arrows drawn differently.
+6. **Weather, for whoever adds it:** its texts and its two windows in the account's language on every account, four arrows drawn differently.
 7. A new home has no `~/.local/share/locale` (131 files, 2.4 MB), no `~/.config/cinnamon/spices/sound@cinnamon.org`, no `~/.config/autostart/flameshot.desktop` and no `~/.config/caramos-theme-applied`; its dconf does not hold copies of the theme and wallpaper defaults, so a later CaramOS default reaches it.
-8. `/etc/dconf/db/local.d/00`–`03` are gone, `50-caramos-cinnamon` is there; the values come from the gschema override. The keys under `/org/cinnamon/applets/grouped-window-list` are gone; nothing read them.
+8. `/etc/dconf/db/local.d/00`–`03`, `/usr/bin/caramos-theme-apply` and `/etc/xdg/autostart/caramos-theme.desktop` are gone, `local.d/01-caramos-shortcuts` is there; the values come from the gschema override. The keys under `/org/cinnamon/applets/grouped-window-list` are gone; nothing read them.
 9. `/etc/xdg/caramos-xfce` and `61caramos-xfce` → `/usr/share/caramos/xfce` and `62caramos-xfce-defaults`; `thunar.desktop` moves to `/usr/share/xfce4/applications`. The Xfce image no longer has Cinnamon's login entries and a stray Cinnamon file.
 10. `dpkg-divert --list`: nine more entries on Cinnamon, four on Xfce that were `LOCAL`, two for mintreport; `*.real` and `*.distrib` files next to them; `cinnamon-common`, `nemo-data` and `xfce4-panel` files are no longer "modified" for `dpkg --verify`.
 11. Cinnamenu without its `4.0` and `po` folders, Weather without `3.0` and `po`; two old backup files next to Mint's applets gone.
@@ -638,13 +688,15 @@ What differs on the new ISO from an ISO built from `main` the old way (TC-ISO-04
 ## Decisions taken in this plan
 
 - **The patches stay patches; none becomes an applet of CaramOS's own in 1.7.0** (design 9). An own applet has another uuid: every account's panel and applet settings would have to move, and Looks makes its copies from Mint's applets. `panel.js`, `inputMethod.js` and `cs_backgrounds.py` are not applets at all.
+- **No user step for the Start menu of machines from ISOs up to 1.3.3** (Task 5). Those get a newer Cinnamenu with the package, and Cinnamon rebuilds the settings once. A step could rewrite each account's file before Cinnamon starts and keep even the values at a limit; it would be code for a handful of values on the oldest machines, in the one place where a mistake reaches every account.
+- **No daily check of the reference copy of `settings-schema.json`** (Task 3): only the ISO's version ever needs it.
 - **The daily check covers Mint's packages only.** The three plugin files of Xfce belong to Ubuntu's noble and CaramOS; their patches replace one line each, and a miss costs memory, not a feature.
 - **Series folders:** when CaramOS moves to a new Cinnamon, `patches/<name>/<new series>/` is added; the old folder stays for machines that have not updated.
 
 ## What this plan leaves to others
 
-- **2b:** the interfaces of the table above; the rows of `data/known-checksums.tsv` for Tasks 3, 6 and 7; `test_leftovers_are_safe` letting through a path that only the other edition's package ships (Task 6).
-- **2c:** the schema tool and the common keys, the wrappers, the hidden menu entries in three folders, the three Nemo actions with their catalogs, the wallpapers and the theme with both `.caramos-running-dot` and the panel islands, `ModemManager` off on Xfce.
+- **2b:** the interfaces of the table above; the rows of `data/known-checksums.tsv` for Tasks 3, 6 and 7; `default_keys` of its Task 11 reading `01-caramos-shortcuts` (every keyfile our packages ship under `/etc/dconf/db/local.d/`, not the pattern `50-caramos-*`).
+- **2c:** the schema tool and the common keys, the wrappers, the hidden menu entries in three folders, the three Nemo actions with their catalogs, the wallpapers and the theme with both `.caramos-running-dot` and the panel islands, `ModemManager` off on Xfce. In its text: the folder of `20-spices` (`debian/caramos-settings-cinnamon`), the keyfile's name, `payload/caramos-settings-cinnamon/…/originals/` as Task 3's, and its lists in Task 12 instead of in its own tasks.
 - **2e:** deleting the overlay and hook 0170, pointing caramos-ota's and `build.sh`'s checks of `/etc/xdg/caramos-xfce` and `01-caramos-task17-panel` (`build.sh:112`, `scripts/customize.sh`) at the new paths, installing the locally built `xfce4-caramos-plugin`, the VM parts of TC-DEF-01/02/05/06 and TC-CIN-02..05.
 - **4b:** the table above.
 
@@ -655,6 +707,6 @@ Cả bốn mục đã làm theo phương án tôi khuyên, để không ai phả
 | Việc | Các cách | Đã chọn, vì sao | Nếu anh chọn khác |
 |---|---|---|---|
 | **1. Tiện ích "Hình nền động" của Cinnamon** (cài sẵn, chưa bật). Nặng 66 MB lúc tải, 12 bộ ảnh không ghi nguồn hay giấy phép. | **A.** Bỏ khỏi ISO mới, giữ Thời tiết và Blur Overview. **B.** Bỏ cả ba. **C.** Giữ cả ba, tách Hình nền động ra gói riêng. | **A.** Nằm trong gói thì mỗi bản CaramOS mới, máy nào cũng tải lại 66 MB. CaramOS đã có ảnh nền đổi theo ngày. Máy đang có thì vẫn giữ, ai cần thì cài lại từ Cài đặt hệ thống. | **B:** bớt hai dòng ở việc 5. **C:** thêm một gói và phải hỏi rõ giấy phép ảnh. |
-| **2. Phòng máy Xfce đã sửa tay file mặc định** trong `/etc/xdg/caramos-xfce`. | **A.** Bản đã sửa vẫn có tác dụng. **B.** Dùng mặc định của gói, chỉ ghi vào log. **C.** Như B, thêm thông báo trong Trung tâm cập nhật. | **A.** Người quản trị đã cố ý sửa thì không nên mất. Thiết kế 4.1 và TC-DEF-06 đã sửa theo. | **B, C:** đổi hai dòng trong file `62caramos-xfce-defaults`; C thêm một thông báo ở caramos-ota. |
-| **3. Cỡ icon khay của Cinnamon.** Máy mới cài từ ISO 1.5.4 vẽ 16 px, sau lần Cinnamon cập nhật đầu tiên thành 18 px. | **A.** 18 px. **B.** 16 px. | **A.** Giống máy đang dùng, và bớt một chỗ phải vá. | **B:** thêm giới hạn 16 px vào bản vá `tray-order`. |
-| **4. Số cửa sổ và dấu báo thông báo trên icon ở taskbar Cinnamon.** Tài khoản tạo ngay sau khi cài 1.5.4 không có, sau khi Cinnamon cập nhật thì có. | **A.** Có. **B.** Không. | **A.** Theo Mint và giống máy đang dùng. | **B:** thêm hai giá trị vào `settings-override.json` của danh sách cửa sổ. |
+| **2. Phòng máy Xfce đã sửa tay file mặc định** trong `/etc/xdg/caramos-xfce`. | **A.** Bản đã sửa vẫn có tác dụng. **B.** Dùng mặc định của gói, chỉ ghi vào log. **C.** Như B, thêm thông báo trong Trung tâm cập nhật. | **A.** Người quản trị đã cố ý sửa thì không nên mất. Cả file đó được giữ nguyên, nên các giá trị khác trong cùng file cũng đứng yên ở bản cũ. Muốn không nhầm file của CaramOS thành file đã sửa, phải đọc sáu ISO Xfce cũ trước khi chuyển máy Xfce sang gói (việc 9 của kế hoạch 2b, đang chờ anh đồng ý). Thiết kế 4.1 và TC-DEF-06 đã sửa theo. | **B, C:** đổi hai dòng trong file `62caramos-xfce-defaults`; C thêm một thông báo ở caramos-ota. |
+| **3. Cỡ icon khay của Cinnamon.** Máy mới cài từ ISO 1.5.4 vẽ 16 px, sau lần Cinnamon cập nhật đầu tiên thành 18 px. | **A.** 18 px. **B.** 16 px. | **A.** Giống máy đã cập nhật, và bớt một chỗ phải vá. Máy đang dùng mà Cinnamon chưa cập nhật lần nào cũng sẽ thấy icon khay to lên khi chuyển sang gói. | **B:** thêm giới hạn 16 px vào bản vá `tray-order`. |
+| **4. Số cửa sổ và dấu báo thông báo trên icon ở taskbar Cinnamon.** Tài khoản tạo ngay sau khi cài 1.5.4 không có, sau khi Cinnamon cập nhật thì có. | **A.** Có. **B.** Không. | **A.** Theo Mint và giống máy đã cập nhật. Máy đang dùng mà Cinnamon chưa cập nhật lần nào thì mọi tài khoản sẽ có thêm hai thứ này khi chuyển sang gói; ai không thích thì tắt được trong cài đặt của danh sách cửa sổ. | **B:** thêm hai giá trị vào `settings-override.json` của danh sách cửa sổ. |

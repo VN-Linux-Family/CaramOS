@@ -61,5 +61,6 @@
   {"version": "1.5.4.9", "commit": "2f836be236aae0e02f1546a6b3655b8aa6b0e261"},
   {"version": "1.5.4.10", "commit": "ac1a727ea41685268c3fba9a28015e904f6244ef"},
   {"version": "1.5.4.11", "commit": "64be5c1fdd05446606b8c1e6c1090435f5833a23"},
-  {"version": "1.5.4.12", "commit": "f5e0838e511819ab3d4e925d4eb3f4ef4e6f248c"}
+  {"version": "1.5.4.12", "commit": "f5e0838e511819ab3d4e925d4eb3f4ef4e6f248c"},
+  {"version": "1.6.0", "commit": "aa7465f0da43530157df76b0124d03bd8220788e"}
 ]

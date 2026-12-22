@@ -1,0 +1,458 @@
+{
+  "schema": 1,
+  "slot": "start-menu",
+  "id": "launcher",
+  "name": {
+    "vi": "Bảng ứng dụng CaramOS",
+    "en": "CaramOS launcher"
+  },
+  "description": {
+    "vi": "Bảng nổi ở góc trái: ô tìm, ứng dụng mở gần đây, mọi ứng dụng từ A đến Z",
+    "en": "A floating panel in the left corner: search, recently opened apps, every app A to Z"
+  },
+  "hooks": [
+    "launcher"
+  ],
+  "vars": {
+    "light": {
+      "LNSEARCH": "#e7eee9",
+      "LNBG_HEX": "#f7f9f7",
+      "LNMARK": "#2b6a44",
+      "HYBG": "#eff1f5",
+      "HYTEXT": "#4c4f69",
+      "HYSUB": "#6c6f85",
+      "HYLINE": "#7287fd",
+      "HYSEARCH": "#8c7ae6",
+      "HYICON": "#d20f39",
+      "HYHOVER": "#e6e9ef"
+    },
+    "dark": {
+      "LNSEARCH": "#2c332e",
+      "LNBG_HEX": "#1e2320",
+      "LNMARK": "#4f9a6c",
+      "HYBG": "#1e1e2e",
+      "HYTEXT": "#cdd6f4",
+      "HYSUB": "#a6adc8",
+      "HYLINE": "#b4befe",
+      "HYSEARCH": "#5b4a8a",
+      "HYICON": "#f38ba8",
+      "HYHOVER": "#28283b"
+    }
+  },
+  "css": "style.css",
+  "xfce": {
+    "css": "xfce.css"
+  },
+  "options": [
+    {
+      "key": "view",
+      "type": "choice",
+      "label": {
+        "vi": "Kiểu menu",
+        "en": "Layout"
+      },
+      "default": "system",
+      "choices": [
+        {
+          "value": "system",
+          "label": {
+            "vi": "Mặc định của menu",
+            "en": "The menu's own"
+          }
+        },
+        {
+          "value": "grid",
+          "label": {
+            "vi": "Lưới biểu tượng",
+            "en": "Icon grid"
+          }
+        },
+        {
+          "value": "list",
+          "label": {
+            "vi": "Danh sách",
+            "en": "List"
+          }
+        }
+      ],
+      "xfce": "launcher-1"
+    },
+    {
+      "key": "columns",
+      "type": "int",
+      "label": {
+        "vi": "Số cột",
+        "en": "Columns"
+      },
+      "default": 5,
+      "min": 1,
+      "max": 9,
+      "xfce": "launcher-1",
+      "default_by": {
+        "view": {
+          "list": 1
+        }
+      }
+    },
+    {
+      "key": "icon_size",
+      "type": "choice",
+      "label": {
+        "vi": "Cỡ biểu tượng",
+        "en": "Icon size"
+      },
+      "default": "system",
+      "choices": [
+        {
+          "value": "system",
+          "label": {
+            "vi": "Mặc định của menu",
+            "en": "The menu's own"
+          }
+        },
+        {
+          "value": "small",
+          "label": {
+            "vi": "Nhỏ",
+            "en": "Small"
+          }
+        },
+        {
+          "value": "normal",
+          "label": {
+            "vi": "Vừa",
+            "en": "Normal"
+          }
+        },
+        {
+          "value": "large",
+          "label": {
+            "vi": "Lớn",
+            "en": "Large"
+          }
+        },
+        {
+          "value": "none",
+          "label": {
+            "vi": "Không có (chỉ ở Danh sách)",
+            "en": "None (List only)"
+          }
+        }
+      ],
+      "retired": [
+        "auto",
+        "16",
+        "24",
+        "32",
+        "48",
+        "64"
+      ],
+      "xfce": "launcher-1"
+    },
+    {
+      "key": "size",
+      "type": "choice",
+      "label": {
+        "vi": "Cỡ menu",
+        "en": "Menu size"
+      },
+      "default": "system",
+      "choices": [
+        {
+          "value": "system",
+          "label": {
+            "vi": "Mặc định của menu",
+            "en": "The menu's own"
+          }
+        },
+        {
+          "value": "small",
+          "label": {
+            "vi": "Nhỏ",
+            "en": "Small"
+          }
+        },
+        {
+          "value": "normal",
+          "label": {
+            "vi": "Vừa",
+            "en": "Normal"
+          }
+        },
+        {
+          "value": "large",
+          "label": {
+            "vi": "Lớn",
+            "en": "Large"
+          }
+        }
+      ],
+      "xfce": "launcher-1"
+    },
+    {
+      "key": "recent",
+      "type": "choice",
+      "label": {
+        "vi": "Ứng dụng mở gần đây",
+        "en": "Recently opened apps"
+      },
+      "default": "system",
+      "choices": [
+        {
+          "value": "system",
+          "label": {
+            "vi": "Mặc định của menu",
+            "en": "The menu's own"
+          }
+        },
+        {
+          "value": "show",
+          "label": {
+            "vi": "Hiện",
+            "en": "Shown"
+          },
+          "was": [
+            true
+          ]
+        },
+        {
+          "value": "hide",
+          "label": {
+            "vi": "Ẩn",
+            "en": "Hidden"
+          },
+          "was": [
+            false
+          ]
+        }
+      ],
+      "xfce": "launcher-1"
+    },
+    {
+      "key": "transparency",
+      "type": "int",
+      "label": {
+        "vi": "Độ trong suốt",
+        "en": "Transparency"
+      },
+      "default": 0,
+      "min": 0,
+      "max": 40,
+      "unit": "%",
+      "xfce": "launcher-1"
+    },
+    {
+      "key": "place",
+      "type": "choice",
+      "label": {
+        "vi": "Chỗ mở",
+        "en": "Where it opens"
+      },
+      "default": "corner",
+      "xfce": "launcher-1",
+      "choices": [
+        {
+          "value": "corner",
+          "label": {
+            "vi": "Cạnh nút Start",
+            "en": "By the Start button"
+          }
+        },
+        {
+          "value": "center",
+          "label": {
+            "vi": "Giữa màn hình",
+            "en": "In the middle of the screen"
+          }
+        }
+      ]
+    },
+    {
+      "key": "pinned",
+      "type": "switch",
+      "label": {
+        "vi": "Ghim ứng dụng hay dùng",
+        "en": "Pin everyday apps"
+      },
+      "default": false,
+      "xfce": "launcher-6"
+    },
+    {
+      "key": "groups",
+      "type": "choice",
+      "label": {
+        "vi": "Nhóm ứng dụng",
+        "en": "App groups"
+      },
+      "default": "folders",
+      "xfce": "launcher-1",
+      "choices": [
+        {
+          "value": "folders",
+          "label": {
+            "vi": "Thư mục",
+            "en": "Folders"
+          }
+        },
+        {
+          "value": "sidebar",
+          "label": {
+            "vi": "Cột nhóm bên trái",
+            "en": "Groups in a column on the left"
+          }
+        }
+      ]
+    },
+    {
+      "key": "select",
+      "type": "choice",
+      "label": {
+        "vi": "Mục đang chọn",
+        "en": "Selected item"
+      },
+      "default": "fill",
+      "xfce": "launcher-2",
+      "choices": [
+        {
+          "value": "fill",
+          "label": {
+            "vi": "Tô nền",
+            "en": "Filled"
+          }
+        },
+        {
+          "value": "outline",
+          "label": {
+            "vi": "Viền xanh",
+            "en": "Green outline"
+          }
+        }
+      ]
+    },
+    {
+      "key": "frame",
+      "type": "choice",
+      "label": {
+        "vi": "Khung bảng",
+        "en": "Frame"
+      },
+      "default": "round",
+      "xfce": "launcher-4",
+      "choices": [
+        {
+          "value": "round",
+          "label": {
+            "vi": "Bo tròn",
+            "en": "Rounded"
+          }
+        },
+        {
+          "value": "square",
+          "label": {
+            "vi": "Vuông, viền tím (như Hyprland)",
+            "en": "Square, violet border (like Hyprland)"
+          }
+        }
+      ]
+    },
+    {
+      "key": "border",
+      "type": "choice",
+      "label": {
+        "vi": "Viền bảng",
+        "en": "Border"
+      },
+      "default": "hairline",
+      "xfce": "launcher-2",
+      "choices": [
+        {
+          "value": "none",
+          "label": {
+            "vi": "Không có",
+            "en": "None"
+          }
+        },
+        {
+          "value": "hairline",
+          "label": {
+            "vi": "Mảnh",
+            "en": "Hairline"
+          }
+        },
+        {
+          "value": "accent",
+          "label": {
+            "vi": "Xanh",
+            "en": "Green"
+          }
+        }
+      ]
+    },
+    {
+      "key": "flat",
+      "type": "switch",
+      "label": {
+        "vi": "Bỏ nhóm, mọi ứng dụng xếp theo tên",
+        "en": "No groups, every app by name"
+      },
+      "default": false,
+      "advanced": true,
+      "xfce": "launcher-1"
+    },
+    {
+      "key": "font",
+      "type": "choice",
+      "label": {
+        "vi": "Phông chữ",
+        "en": "Font"
+      },
+      "default": "system",
+      "advanced": true,
+      "xfce": "launcher-2",
+      "choices": [
+        {
+          "value": "system",
+          "label": {
+            "vi": "Mặc định của máy",
+            "en": "System default"
+          }
+        },
+        {
+          "value": "Be Vietnam Pro",
+          "label": {
+            "vi": "Be Vietnam Pro (của CaramOS)",
+            "en": "Be Vietnam Pro (CaramOS's)"
+          }
+        },
+        {
+          "value": "Noto Sans",
+          "label": {
+            "vi": "Noto Sans",
+            "en": "Noto Sans"
+          }
+        },
+        {
+          "value": "DejaVu Sans",
+          "label": {
+            "vi": "DejaVu Sans",
+            "en": "DejaVu Sans"
+          }
+        },
+        {
+          "value": "Liberation Sans",
+          "label": {
+            "vi": "Liberation Sans (như Arial)",
+            "en": "Liberation Sans (like Arial)"
+          }
+        },
+        {
+          "value": "Noto Sans Mono",
+          "label": {
+            "vi": "Noto Sans Mono (chữ kiểu Terminal)",
+            "en": "Noto Sans Mono (fixed width, like a terminal)"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -177,7 +177,7 @@ test_other_modules (void)
   g_assert_false (cc_look_date_lunar (look));
   g_assert_cmpstr (cc_look_control_center (look), ==, "win11");
   g_assert_cmpstr (cc_look_accent (look), ==, "blue");
-  g_assert_cmpint (cc_look_popup_edge (look), ==, 4);
+  g_assert_cmpint (cc_look_popup_edge (look), ==, 6); /* Cinnamon opens the Windows look's calendar 7 px from the edge: 6 + the card's border */
   g_assert_cmpint (cc_look_popup_gap (look), ==, 0);
   g_object_unref (look);
 

@@ -34,7 +34,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from caramos_ota_update import cinnamon_patches, deferred
+from caramos_ota_update import cinnamon_patches, deferred, look
 from caramos_ota_update.context import MigrationContext
 from caramos_ota_update.desktop import CINNAMON
 
@@ -200,6 +200,8 @@ def run(context: MigrationContext) -> None:
         else:
             context.run_command(["dconf", "update"], allow_fail=True)
     for username, uid, home in users:
+        if look.keeps_custom_look(context, username, home):
+            continue
         if deferred.wait_for_login(context, MIGRATION, LOGIN_STEP, username, uid):
             continue
         _update_user(context, username, uid, home)
@@ -214,4 +216,4 @@ def size_at_login(session: deferred.Session) -> None:
         size_for(lambda args: session.gsettings(*args), session.log, session.username)
 
 
-LOGIN_ACTIONS = {LOGIN_STEP: size_at_login}
+LOGIN_ACTIONS = {LOGIN_STEP: look.unless_custom_look(size_at_login)}

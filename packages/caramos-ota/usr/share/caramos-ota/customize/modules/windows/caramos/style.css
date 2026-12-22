@@ -1,0 +1,30 @@
+/* The calendar's month arrows (bấm đồng hồ): Cinnamon-Delight draws thin 16 px chevrons; every other look, and Xfce,
+   a 24 px round button with a solid triangle (caramos-light's calendar-arrow-*.svg). */
+.calendar-change-month-back,
+.calendar-change-month-forward {
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  padding: 0;
+  border-radius: 9999px;
+}
+.calendar-change-month-back:focus,
+.calendar-change-month-back:hover,
+.calendar-change-month-forward:focus,
+.calendar-change-month-forward:hover {
+/*@if VARIANT == 'dark'@*/
+  background-color: rgba(255, 255, 255, 0.1);
+/*@else@*/
+  background-color: rgba(0, 0, 0, 0.1);
+/*@end@*/
+}
+.calendar-change-month-back { background-image: url("file://@ASSETS@/calendar-arrow-left.svg"); }
+.calendar-change-month-forward { background-image: url("file://@ASSETS@/calendar-arrow-right.svg"); }
+
+/* Cinnamon-Delight's calendar frame is the menu's 1 px border, the month 13 px (1em) under it, where the other looks'
+   frames start lower (macOS: its menu.svg leaves 5 px clear above the frame): the rows as in the other looks and on
+   Xfce from the frame's top, and as much under "Cài đặt Ngày và Giờ". */
+.menu.calendar-background .popup-menu-content {
+  padding-top: 7px;
+  padding-bottom: 6px;
+}

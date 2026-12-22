@@ -153,6 +153,8 @@ Về dòng skel: bash của Ubuntu noble (5.2.21-2ubuntu4, tôi kiểm ngày 21/
 - đánh dấu mọi migration là "đã có gói thay", và ghi vào sổ rằng máy được dựng bằng gói. Bước bàn giao đọc dòng này để biết máy không cần bàn giao (4.5);
 - rồi mới ghi `/etc/caramos-release`. Theo thứ tự này, nếu bị ngắt giữa hai lần ghi thì chạy lại postinst (`dpkg --configure -a`) là xong: hàm thấy sổ do chính nó tạo và ghi nốt file còn thiếu.
 
+**Gỡ sạch thì quên hết** (23/12/2026). Trên máy chạy bằng gói, dù được dựng bằng gói hay đã bàn giao từ 1.x (4.5), `postrm purge` của caramos-ota xóa `/etc/caramos-release` và dấu bàn giao `/var/lib/caramos/handover-done`, rồi mới xóa sổ migration. Nếu không, lần cài lại sẽ thấy file phiên bản mà không thấy sổ, nên không tạo sổ mới và chạy lại toàn bộ migration cũ. Máy 1.x chưa bàn giao thì vẫn giữ file phiên bản, như hôm nay.
+
 ISO dựng bằng gói không chạy migration nữa.
 
 **Không đổi:**
@@ -326,10 +328,12 @@ Hôm nay 42 migration ghi cài đặt theo người dùng: bố cục panel, gi�
 ### 4.7 Dựng ISO
 
 1. Giải nén ISO Mint.
-2. Thêm kho gói vừa dựng, cùng nguồn và khóa của Lotus (đúng hai file mà `caramos-settings-common` mang, gói sẽ nhận lại chúng).
-3. Cài gói meta, không kèm gói khuyên cài, rồi cài các app khuyên cài của chính gói meta theo tên (22/12/2026: cài kèm hết thì các gói phụ thuộc kéo theo bộ từ điển tiếng Trung và Qt WebEngine mà hook 0150 đang tránh).
-4. Làm các bước chỉ dành cho ISO:
-   - menu khởi động, phiên live, squashfs 128K;
+2. Thêm kho gói vừa dựng, cùng nguồn và khóa của Lotus (đúng hai file mà `caramos-settings-common` mang, gói sẽ nhận lại chúng) và nguồn, khóa của PPA CaramOS, lấy từ chính caramos-ota (23/12/2026: caramos-ota tự mang hai file này, nhưng lúc nó được cài thì apt đã cần PPA rồi).
+3. Cài gói meta, không kèm gói khuyên cài, rồi cài theo tên những gì các gói của CaramOS khuyên cài: app của gói meta, và cả những gói mà gói cấu hình, caramos-ota và plugin Xfce nêu tên (22/12/2026: cài kèm hết thì các gói phụ thuộc kéo theo bộ từ điển tiếng Trung và Qt WebEngine mà hook 0150 đang tránh; 23/12/2026: tính mọi gói của CaramOS, không riêng gói meta). Vài gói có sẵn trong ISO Mint được nâng lên bản mới theo tên, trong đó có ca-certificates và curl: hook 0100 vẫn lặng lẽ làm việc này, còn apt thì không tự nâng một gói phụ thuộc đã có sẵn (23/12/2026).
+4. Chép các file chỉ dùng cho phiên live, sau khi cài gói để không gói nào ghi đè lên (23/12/2026), rồi làm các bước chỉ dành cho ISO:
+   - menu khởi động, phiên live, squashfs 128K. File `.disk/info` giữ của Mint: tên CaramOS trong trình cài đặt đến từ bản vá `misc.py` (23/12/2026);
+   - tài khoản của phiên live đặt ở dòng khởi động. Casper không cần thiết lập nào của CaramOS: lệnh `sed` vào `casper.conf` của hook 0200 không đổi gì trên 22.3 nên bỏ (23/12/2026);
+   - kiểm để không gói nào CaramOS cần lại nằm trong danh sách trình cài đặt sẽ gỡ (`filesystem.manifest-remove`); nếu có thì cài xong máy mất luôn gói giao diện CaramOS (23/12/2026);
    - bản vá trình cài đặt;
    - gỡ app Mint;
    - locale, biên dịch sẵn `vi_VN`;
@@ -356,6 +360,7 @@ Các phần tải từ GitHub của hook 0100 (Tela, Bibata, Be Vietnam Pro) và
   - code đọc tên nền Ubuntu qua một hàm, để 2.0 chỉ phải sửa một chỗ.
 
   Phần còn lại của cách dựng cho hai nền nằm ở nhánh `caramos-2.0`.
+- **Dựng lại gói** (`-0caramos2`, trên máy không đổi gì) giữ nguyên số bản phát hành. Các gói CaramOS đi theo số bản phát hành của caramos-ota, không theo cả phần đuôi, nên dựng lại `caramos-desktop` thì không cần caramos-ota mới. Hai changelog luôn mang cùng một số bản phát hành; khác nhau thì `check-release` và CI từ chối. Danh sách gói trong caramos-ota ghi rõ nó thuộc bản nào, và caramos-ota mang danh sách của bản khác thì không dựng được (4.1.3, 23/12/2026).
 
 ### 4.9 Phát hành sau này
 
@@ -364,9 +369,17 @@ Các phần tải từ GitHub của hook 0100 (Tela, Bibata, Be Vietnam Pro) và
 3. Mở PR, CI chạy hết. Riêng bước kiểm bản vá Cinnamon chạy mỗi ngày (4.4, anh quyết 21/12): trước mỗi lần tải lên, lần chạy mới nhất phải xanh và không còn issue đang mở ([release-process.md](../release-process.md), bước 4 của 1.7.x).
 4. Merge.
 5. Đưa lên PPA thử dưới dạng bản `~testN` (4.8), `caramos-desktop` trước caramos-ota, rồi kiểm trên các VM có dùng PPA thử. `caramos-artwork` lên đầu tiên, giữ số của nó, và chỉ khi gói có thay đổi (22/12/2026).
-6. Gắn tag khi hai bản dựng ISO của `main` đã xanh trên đúng commit sẽ gắn: `ota-x.y.z.n` cho bản sửa nóng, `vx.y.z` cho bản có ISO, và workflow của tag này dựng ISO từ gói (4.7). ISO dựng từ kho cục bộ chứa các `.deb` vừa dựng, nên không phải chờ PPA. Thứ tự này giống [release-process.md](../release-process.md) (bước 8 và 9 của 1.7.x) và TC-REL-04 (rà soát vòng 5: trước đây danh sách này để "dựng ISO khi cần" ở cuối).
-7. Đưa lên PPA chính theo đúng thứ tự đó. Không kiểm lại trên VM sau đó (anh quyết 21/12): cùng mã nguồn đã được kiểm trên VM từ PPA thử ở bước 5, và từ giai đoạn 4a bản nào cũng dừng được trên `/quan-tri`.
+6. Gắn tag khi hai bản dựng ISO của `main` đã xanh trên đúng commit sẽ gắn: `ota-x.y.z.n` cho bản sửa nóng, `vx.y.z` cho bản có ISO, và workflow của tag này dựng ISO từ gói (4.7). ISO dựng từ kho cục bộ chứa các `.deb` vừa dựng, nên không phải chờ PPA. Thứ tự này giống [release-process.md](../release-process.md) (bước 8 và 9 của 1.7.x) và TC-REL-04 (rà soát vòng 5: trước đây danh sách này để "dựng ISO khi cần" ở cuối). Gắn tag xong thì ghi lại ngay bảng nhận dạng file cũ (4.5) để có thêm bản vừa gắn, trong một PR riêng; PR đó chưa vào thì CI báo đỏ mọi PR khác (23/12/2026).
+7. Đưa lên PPA chính theo đúng thứ tự đó. Không kiểm lại trên VM sau đó (anh quyết 21/12): cùng mã nguồn đã được kiểm trên VM từ PPA thử ở bước 5, và từ giai đoạn 4a bản nào cũng dừng được: trên `/quan-tri` với máy đã có 1.7.0 trở lên, và bằng cách gỡ caramos-ota khỏi PPA với mọi máy chưa cập nhật (4.10). Lệnh tải lên so mã nguồn với bản đã thử, khác thì từ chối (23/12/2026).
 8. Chỉ bản bàn giao: tăng dần tỷ lệ phát, 5% → 25% → 100% (4.10).
+
+**Trước khi caramos-ota lên PPA chính,** lệnh hỏi lại một lần nữa, và chỉ cho đi trong những giờ ghi ở kế hoạch phát hành, để lúc máy bắt đầu nhận thì có người theo dõi. Bản sửa gấp thì đi được bất cứ giờ nào (23/12/2026).
+
+**Những việc lệnh tự làm** (23/12/2026, `plan-phase-4a-release.md`). Một lệnh tải cả chuỗi: các gói lẻ có số mới, `caramos-artwork` khi có thay đổi, `caramos-desktop`, rồi caramos-ota. Gói lẻ cũng phải qua PPA thử. Gói sau chỉ lên khi gói trước đã cài được trên máy: gói nguồn Published, mọi bản dựng xong, và file `Packages` của PPA có đủ các gói ở đúng số đó. Chỉ nhìn trạng thái gói nguồn là chưa đủ: ngày 22/12 có gói ghi `Published` nhiều giờ mà bản dựng duy nhất còn chưa bắt đầu. Giữa hai lần tải, không máy nào mất gói hay có nửa bộ gói: `Depends` giữ cả bộ đi cùng nhau, thiếu gói cần có thì apt giữ bản cũ, còn lần kiểm hằng ngày chỉ nâng tới danh sách của bản đang cài.
+
+**Riêng 1.7.0** tới mọi máy đang dùng trong khoảng một ngày. Số 0% không tới được các máy này, vì caramos-ota cũ hơn 1.7.0 không có cổng phát dần. Muốn dừng thì gỡ caramos-ota 1.7.0 khỏi PPA, khi anh đồng ý (4.10): máy chưa cập nhật ở lại 1.6.x và vẫn chạy bình thường, máy đã cập nhật thì cần 1.7.0.1. Khi 1.7.0 còn trên PPA thì bản sửa 1.6.x không tới được máy nào, nên nhánh `caramos-1.6` chỉ giữ tới khi 1.7.0 đã ở đó được hai ngày.
+
+**ISO trên R2:** giữ hai bản phát hành gần nhất và bản mà trang đang cho tải. Nhờ vậy nút tải trên trang không bao giờ dẫn tới file đã xóa, kể cả khi 1.7.0 lỗi và 1.7.0.1 ra lúc nút còn trỏ tới 1.6.x. Muốn quay lại ISO cũ thì chỉ cần đổi số bản trên trang. Số này luôn đổi sau cùng (23/12/2026).
 
 **Vì sao cần PPA thử** (anh quyết, 20/12): PPA chính không phải chỗ để thử. Bản caramos-ota nào lên đó cũng tới mọi máy trong vòng một ngày, và bản mới của bất kỳ gói nào máy đã có cũng vậy. Trên PPA thử thì thử được bản dựng thật của Launchpad, thứ tự đưa gói lên và mã chờ `not-published`, mà không tới máy của ai. Chỉ các VM thử mới thêm PPA thử làm nguồn thứ hai; máy người dùng thì không bao giờ.
 
@@ -378,7 +391,9 @@ A12 và A13 cần hai thay đổi trong repo `caramos-landing` (Cloudflare Pages
   - **Bản sửa nóng (`x.y.z.n`) và các bản khác không có dòng,** nên tới mọi máy ngay khi Published. Chỉ bản bàn giao mới phát dần 5% → 25% → 100%. Câu này không áp cho chính bản bàn giao, dù 1.7.0.n cũng có dạng `x.y.z.n` (rà soát vòng 5). Bản sửa nóng ra sau không có dòng riêng, còn bước bàn giao bên trong vẫn theo dòng của H_handover (4.1.3, 4.5).
   - **Lệnh tải lên tạo dòng 5% của bản bàn giao** trước khi tải gì lên, không tạo được thì dừng. Lệnh nhận ra bản bàn giao nhờ `HANDOVER_RELEASE` trong migration bàn giao (4.5): bản đang tải lên là bản bàn giao khi số của nó bằng hằng số đó. Việc này nằm trong lệnh tải lên của giai đoạn 4a, không thêm bước tay, nên bản bàn giao không bao giờ lên PPA mà thiếu dòng của nó.
   - **Đặt dòng 0% là dừng bất kỳ bản nào** (dừng khẩn). Lệnh dừng không tới được mọi máy (22/12/2026): caramos-ota cũ hơn 1.7.0 không có cổng, nên lấy ngay bản mới nhất; máy đã có bản bị dừng thì giữ bản đó và vẫn chạy migration của nó; máy không nghe được số 0% thì sẽ lấy bản đó khi đã hỏi hụt đủ 14 ngày, mà máy nào đang đếm dở thì có khi lấy ngay hôm bản đó ra (4.1.3); ai tự chạy apt hay Trình quản lý cập nhật của Mint thì nhận hết; và gói đứng riêng một mình đang nằm dở thì apt tự kéo lên bản mới trên PPA (4.1.3). Ngược lại, máy có bộ gói CaramOS đang hỏng thì trong lúc chờ bản sửa cũng không cài được gì khác. Vì vậy, bản nào dừng hẳn thì phải có bản sửa, mang số mới, thay nó trên PPA càng sớm càng tốt. Quy trình của TC-ROL-08 ghi đủ các điều này.
+  - **Cách cuối cùng: gỡ caramos-ota của bản đó khỏi PPA** (23/12/2026), chỉ khi có lỗi S1 và chỉ khi anh đồng ý. Khi đó `apt-get install caramos-ota` trả lời "already the newest version", nên máy nào chưa nhận thì giữ nguyên bản đang có, dù đang ở số nào và dù không nghe được số 0%. Với 1.7.0, đây là cách duy nhất dừng được các máy dưới 1.7.0. Luật chung vẫn là không xóa gói mà máy đang có, vì apt cần file đó trên PPA để sửa máy bị cắt ngang lúc đang giải nén gói. Ở đây chỉ vài máy bị cắt đúng lúc đang giải nén chính bản caramos-ota này chịu thiệt: apt trên các máy đó từ chối mọi lần cài cho tới khi có bản sửa, rồi bản sửa tự chữa được (đã thử bằng apt thật). Các gói `caramos-desktop` để nguyên, trừ khi lỗi nằm trong chính chúng; khi đó gỡ chúng sau caramos-ota. Số đã gỡ không dùng lại được, bản sửa mang số kế tiếp.
   - Làm vậy an toàn vì bản thử của caramos-ota không bao giờ lên PPA chính: `make upload` từ chối số có `~` (mục 8). Tới 1.7.0, bản thử `~test` của `caramos-desktop` vẫn lên đó (anh quyết 20/12), nhưng chưa máy nào có gói caramos-desktop, và lệnh tải bản thật của nó cũng từ chối số có `~` (mục 6, giai đoạn 4a việc 3).
+  - **Lệnh tải lên đăng nhập thế nào** (23/12/2026): `POST /api/rollout` với một mã riêng chỉ làm được một việc là tạo dòng 5% cho bản chưa có dòng. Mã này không sửa, không tăng, không dừng, không xóa được dòng nào. Quy ước nằm ở việc 5 của `plan-phase-4a-release.md`.
   - **Cách hỏi** (22/12/2026): `GET /api/rollout?release=<số bản>`, không kèm gì về máy. Trả lời là mã 200 và JSON `{"schema": 1, "release": "1.7.0.2", "percent": 5}`: nhắc lại đúng số bản được hỏi, `percent` là số nguyên từ 0 tới 100. Không lưu đệm (`Cache-Control: no-store`), không chuyển hướng; truy vấn D1 lỗi thì trả mã 5xx, không trả một con số tự đặt. Quy ước đầy đủ, kèm chương trình kiểm một trang landing theo quy ước đó, nằm trong `plan-phase-4a-engine.md`.
 - **Mã chờ mới.** `/api/active` (`server/active.js`) lưu mọi mã `wait` nằm ngoài tập `WAITS` cố định thành `other`. Các mã mới ở 4.5 được thêm vào đó, và trang thống kê hiện số máy theo từng mã.
 
@@ -483,14 +498,15 @@ Giai đoạn 2 chỉ ký sau khi đã merge vào nhánh một `main` có caramos
    - mã chờ trong báo cáo, và sửa mã máy cho phòng lab nhân bản.
 2. Phía landing (4.10) deploy và kiểm trước.
 3. Công cụ phát hành (anh quyết 21/12):
-   - `upload-test` của `caramos-desktop` chuyển sang PPA thử. Cổng phát hành chạy cả chuỗi trên đó (TC-REL-04), và sau 1.7.0 lệnh tải lên PPA chính sẽ từ chối, vì PPA chính đã có `caramos-desktop` thật ([release-process.md](../release-process.md), bước 5 của 1.7.x);
+   - `upload-test` của `caramos-desktop` chuyển sang PPA thử (kế hoạch 2e, việc 5, vì làm được ngay). Cổng phát hành chạy cả chuỗi trên đó (TC-REL-04), và sau 1.7.0 lệnh tải lên PPA chính sẽ từ chối, vì PPA chính đã có `caramos-desktop` thật ([release-process.md](../release-process.md), bước 5 của 1.7.x);
    - `caramos-desktop` có lệnh tải bản thật lên PPA chính, và lệnh này từ chối số có `~`, như `make upload` của caramos-ota (rà soát vòng 5);
    - lệnh tải lên tạo dòng 5% của bản bàn giao trước khi tải, không tạo được thì dừng (4.10).
-4. Cổng phát hành, chạy từ PPA thử:
+4. Cổng phát hành, chạy từ PPA thử (`plan-phase-4a-release.md`, Task 10b; phần của bộ phát dần ở `plan-phase-4a-engine.md`, Task 13):
    - caramos-ota 1.7.0 trên ma trận VM 1.x, chưa bàn giao (M2, M3, A1, A8, REG);
    - ISO dựng từ gói (M5);
    - chuyển máy Mint (M4);
-   - máy thật để test.
+   - máy thật để test;
+   - con đường của gần như mọi người dùng: máy 1.6.x đã phát hành tự nhận 1.7.0 qua lần kiểm hằng ngày, khởi động lại và chạy bình thường (23/12/2026).
 5. Gộp `caramos-1.7-packages` vào `main` và phát hành 1.7.0: tag, ISO, PPA. `caramos-convert` chỉ công bố khi anh đồng ý.
 
 **Giai đoạn 4b – Bàn giao (1.7.0.n):**
@@ -508,7 +524,8 @@ Giai đoạn 2 chỉ ký sau khi đã merge vào nhánh một `main` có caramos
 - **caramos-ota 1.7.0 tới mọi máy cùng lúc** (thứ tự phát hành anh chọn, 20/12). Cách giảm rủi ro:
   - bộ máy mới không đổi những gì migration làm. Trên máy 1.x, nó chỉ thêm cổng phát dần, để đường OTA lo các gói PPA, và gửi các mã chờ mới (giai đoạn 4a kiểm bằng nhóm test REG và OTA-11);
   - toàn bộ ma trận VM chạy với caramos-ota 1.7.0 từ PPA thử trước khi phát hành;
-  - cổng có hỏng cũng không chặn caramos-ota tự cập nhật, nên bộ máy có lỗi thì bản caramos-ota sau sửa được (4.1.3).
+  - cổng có hỏng cũng không chặn caramos-ota tự cập nhật, nên bộ máy có lỗi thì bản caramos-ota sau sửa được (4.1.3);
+  - gỡ caramos-ota 1.7.0 khỏi PPA thì các máy chưa cập nhật dừng lại ở bản cũ (4.10, 23/12/2026).
 - **Bản vá Cinnamon:** bước kiểm hằng ngày (4.4) báo trước khi phát.
 - **Bản tham chiếu của file gốc:** khi Mint hay Ubuntu đổi các file nhận diện thì cần bản tham chiếu mới. Một bước kiểm so các bản tham chiếu với gói hiện tại của Mint và Ubuntu. Nó chạy mỗi ngày như bước kiểm bản vá Cinnamon, và mở issue khi có bản không còn khớp; đây là việc của giai đoạn 2, test TC-ID-08 (rà soát vòng 5). Chưa có bản tham chiếu mới thì bước trả bản gốc chỉ ghi log và để nguyên file đó.
 - **Máy Mint UEFI chuyển sang có thêm mục khởi động "CaramOS".** Máy cài mới đã qua test này. Có một dòng máy HP đời 2015 từng bị lặp khởi động với mọi bản Linux. Vì vậy phần chuyển máy được test trên VM UEFI, và các lần chuyển đầu tiên trên laptop thật sẽ được theo dõi.
@@ -540,7 +557,7 @@ Câu trả lời cho rà soát vòng 5 (21/12, `reviews/2026-12-21-duyet-vong-5.
   - từ giai đoạn 4a, `upload-test` của `caramos-desktop` cũng tải lên PPA thử: sau 1.7.0, lệnh tải lên PPA chính sẽ từ chối (mục 6, giai đoạn 4a việc 3).
 - **1.7.x không kiểm lại trên VM sau khi lên PPA chính (B8),** như thiết kế 4.9: cùng mã nguồn đã được kiểm trên VM từ PPA thử, và từ giai đoạn 4a bản nào cũng dừng được trên `/quan-tri`, còn bản bàn giao chỉ tới 5% số máy trước. Khi `RELEASE_HISTORY` được tự tạo (giai đoạn 2), danh sách 1.7.x có 14 bước, 1.6.x có 15 ([release-process.md](../release-process.md)).
 - **File cấu hình của gói khác và `/etc/default/grub` (B5).** ISO mới để cấu hình CaramOS trong file thêm vào và không sửa các file đó. Bàn giao thì cài file thêm vào trước, rồi trả bản gốc, nên máy chạy y như cũ và apt không hỏi nữa. Tên GRUB vẫn là CaramOS. Bảng ở cuối 4.1.1.
-- **Merge `main` vào nhánh theo lịch (B9):** sau mỗi bản phát hành trên `main` và trước mỗi lần ký giai đoạn, do người làm giai đoạn đó merge. Lần đầu ngày 21/12 (PR #276, kèm check CI báo khi có migration chưa có dòng trong inventory). Ký giai đoạn 2 phải chờ 1.6.0, vì TC-PKG-04 cần một caramos-ota 1.6.x thật trên `main` (mục 6).
+- **Merge `main` vào nhánh theo lịch (B9):** sau mỗi bản phát hành trên `main` và trước mỗi lần ký giai đoạn, do người làm giai đoạn đó merge. Lần đầu ngày 21/12 (PR #276, kèm check CI báo khi có migration chưa có dòng trong inventory). Lần hai ngày 23/12, với bản 1.6.0. Ký giai đoạn 2 phải chờ bản này, vì TC-PKG-04 cần một caramos-ota 1.6.x thật trên `main` (mục 6).
 - **Bản không có dòng tỷ lệ là 100% (B7).** Landing trả 100 cho bản đó, nên máy nhận câu trả lời bình thường. Bản sửa nóng (`x.y.z.n`) lên thẳng 100%; chỉ bản bàn giao đi 5% → 25% → 100%, và lệnh tải lên tạo dòng 5% trước khi tải, không tạo được thì dừng (4.10, 4.1.3). Nói rõ thêm (rà soát vòng 5): bản sửa nóng ra sau, không có dòng, vẫn mang bước bàn giao, và bước đó theo dòng của chính bản bàn giao (H_handover, 4.5), nên bàn giao vẫn phát dần.
 - **Không ghim APT cho các gói dựng lại (B10).** Giữ như hôm nay: Ubuntu hay Mint có bản mới hơn thì bản đó thắng, và CI báo để CaramOS dựng lại kịp. Các cảnh báo còn thiếu là việc của giai đoạn 2 (4.1.2, mục 6).
 - **Bỏ 16 logo Tela-circle trong overlay.** Hôm nay chúng không tới máy nào; `caramos-branding` không mang chúng, nên người dùng không thấy gì khác ([research/phase-2-notes.md](research/phase-2-notes.md), mục 5).
@@ -549,7 +566,7 @@ Câu trả lời cho rà soát vòng 5 (21/12, `reviews/2026-12-21-duyet-vong-5.
 **Các chỗ tôi chọn thay anh ngày 22/12/2026,** theo cách làm anh đặt ra hôm đó (phương án nào rõ ràng tốt hơn thì làm luôn, xong hỏi một lần). Anh chọn khác thì sửa:
 - **14 ngày đếm từ lúc nào** (4.1.3): từ lần hỏi hụt đầu tiên sau câu trả lời dùng được gần nhất, riêng caramos-ota thì đếm liền qua các bản, và bản bị dừng ở 0% thì dừng hẳn. Cách kia: từ lần đầu máy thấy bản đó.
 - **Mở Update Center ra không được đi trước lượt** (4.5): lần kiểm và lần cập nhật ở đó cũng hỏi cổng như lần kiểm hằng ngày. Cách kia: ai mở ra thì nhận caramos-ota mới luôn.
-- **Dừng khẩn không tới máy đã có caramos-ota mới** (4.10). Cách kia: máy hỏi lại một lần nữa ngay trước khi cài các thay đổi. Riêng bước bàn giao thì lúc nào cũng tự hỏi lại.
+- **Dừng khẩn không tới máy đã có caramos-ota mới** (4.10), dù đặt 0% hay gỡ gói khỏi PPA. Cách kia: máy hỏi lại một lần nữa ngay trước khi cài các thay đổi. Riêng bước bàn giao thì lúc nào cũng tự hỏi lại.
 - **Chỉ nối vào trang landing thật khi anh đồng ý.** Trước đó, bộ máy được làm và test với máy chủ giả.
 
 ## 9. Để người làm tự quyết

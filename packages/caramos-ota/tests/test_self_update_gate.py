@@ -552,6 +552,7 @@ for target, name, new in (
         (cli, "update_installed_app_center", lambda: None),
         (cli.os, "execv", lambda _path, arguments: restarts.append(arguments)),
         (cli, "finish_outside_packages", lambda: None), (cli, "update_installed_own_apps", lambda: None),
+        (cli, "update_look_sets", lambda: None),
         (cli.zalo_update, "resume_in_background", lambda: None), (cli, "detect_updates", lambda *_: (None, [])),
         (auto_update, "SETTINGS_FILE", Path(folder, "none")), (auto_update, "live_session", lambda: False),
         (stats, "SETTINGS_FILE", Path(folder, "none")), (stats, "LAST_FILE", Path(folder, "stats.json")),
@@ -575,7 +576,7 @@ class StartTests(unittest.TestCase):
     # The modules of 1.6 that load before the self-update: the start of cli.py, and `notices` in the daily count.
     OF_1_6 = {"caramos_ota", *(f"caramos_ota.{name}" for name in (
                   "app_center", "apt", "auto_update", "cli", "constants", "diskspace", "errors", "logging_utils",
-                  "manifest", "models", "notices", "own_apps", "package_scripts", "privilege", "release",
+                  "look_sets", "manifest", "models", "notices", "own_apps", "package_scripts", "privilege", "release",
                   "release_metadata", "repo", "state", "stats", "stopping", "system_update", "system_update_apt",
                   "system_update_plan")),
               "caramos_ota_update", *(f"caramos_ota_update.{name}" for name in (

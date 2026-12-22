@@ -61,6 +61,16 @@ def open_url(url: str, popen=subprocess.Popen) -> bool:
     return True
 
 
+def open_app(command: str, popen=subprocess.Popen) -> bool:
+    """Start a CaramOS program in its own session (CaramOS's welcome opens Driver Check for a help request)."""
+    try:
+        popen([command], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+              start_new_session=True)
+    except OSError:
+        return False
+    return True
+
+
 def open_path(path: str, popen=subprocess.Popen) -> bool:
     return open_url(path, popen)
 

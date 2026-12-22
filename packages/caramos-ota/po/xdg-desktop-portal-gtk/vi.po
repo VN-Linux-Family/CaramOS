@@ -1,5 +1,5 @@
 # Vietnamese words of xdg-desktop-portal-gtk, the program that draws the Open and Save dialogs of Chrome, of GTK 4
-# apps (Tùy biến) and of Flatpak apps. Ubuntu has no Vietnamese catalog for it, and then GLib leaves out the
+# apps (CaramOS Looks) and of Flatpak apps. Ubuntu has no Vietnamese catalog for it, and then GLib leaves out the
 # translations of GTK too in that program (a program not translated into the language stays in one language), so
 # the whole dialog was English: Name, Home, Cancel, Open files read-only. This catalog makes GLib translate again,
 # and GTK's own words come from Ubuntu's gtk30 catalog. Template: xdg-desktop-portal-gtk.pot.

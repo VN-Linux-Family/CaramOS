@@ -632,6 +632,128 @@ test_sidebar (Fixture *f, gconstpointer data)
   g_assert_cmpstr (tile_id (f, 0), ==, ((LnApp *) ((LnFolder *) f->model->folders->pdata[0])->apps->pdata[0])->id);
 }
 
+/* pins over the folders (launcher-6, owner 22/12: the square groups, and well-known apps pinned over them): two rows at
+ * most, the apps the menu has in the pins' order, then the folders; an app may be in "Mở gần đây" too. */
+static void
+test_pinned (Fixture *f, gconstpointer data)
+{
+  LnSettings s = *ln_window_get_settings (f->window);
+
+  g_strlcpy (s.pins, "missing.desktop,missing.desktop|nemo.desktop,calc.desktop", sizeof s.pins);
+  s.show_recent = FALSE;
+  ln_window_set_settings (f->window, &s);
+  open_it (f);
+  g_assert_cmpuint (ln_window_get_tiles (f->window)->len, ==, 2 + f->model->folders->len);
+  g_assert_cmpstr (tile_id (f, 0), ==, "nemo.desktop");
+  g_assert_cmpstr (tile_id (f, 1), ==, "calc.desktop");
+  g_assert_cmpstr (tile_id (f, 2), ==, "caramos");
+  /* A folder and back, a search and back: the pins are still there. */
+  type (f, "tep");
+  type (f, "");
+  g_assert_cmpstr (tile_id (f, 0), ==, "nemo.desktop");
+  g_assert_nonnull (gtk_bin_get_child (GTK_BIN (tile (f, 0))));
+  ln_window_hide (f->window);
+
+  s.show_recent = TRUE;
+  s.columns = 1;
+  ln_window_set_settings (f->window, &s);
+  open_it (f);
+  g_assert_cmpstr (tile_id (f, 1), ==, "calc.desktop"); /* two rows of one */
+  g_assert_cmpstr (tile_id (f, 2), ==, "calc.desktop"); /* "Mở gần đây" */
+  ln_window_hide (f->window);
+
+  s.pins[0] = '\0';
+  ln_window_set_settings (f->window, &s);
+  open_it (f);
+  g_assert_cmpstr (tile_id (f, 0), ==, "calc.desktop");
+  g_assert_cmpstr (tile_id (f, 1), ==, "nemo.desktop"); /* "Mở gần đây" alone */
+}
+
+/* A right click's "Unpin" and "Pin to the top": the account's own list from then on, kept in a file, at the next opening
+ * too; every app of it shows, however many rows. */
+static void
+test_pin_menu (Fixture *f, gconstpointer data)
+{
+  LnSettings s = *ln_window_get_settings (f->window);
+  g_autofree char *path = g_build_filename (g_get_user_config_dir (), "caramos", "menu-pins", NULL);
+  g_autofree char *text = NULL;
+
+  g_unlink (path);
+  g_strlcpy (s.pins, "nemo.desktop,calc.desktop", sizeof s.pins);
+  s.show_recent = FALSE;
+  ln_window_set_settings (f->window, &s);
+  open_it (f);
+  g_assert_true (ln_window_is_pinned (f->window, "calc.desktop"));
+  ln_window_toggle_pin (f->window, "calc.desktop");
+  flush ();
+  g_assert_false (ln_window_is_pinned (f->window, "calc.desktop"));
+  g_assert_cmpstr (tile_id (f, 0), ==, "nemo.desktop");
+  g_assert_cmpstr (tile_id (f, 1), ==, "caramos");
+  ln_window_toggle_pin (f->window, "caramos-app-center.desktop");
+  flush ();
+  g_assert_cmpstr (tile_id (f, 1), ==, "caramos-app-center.desktop");
+  g_assert_true (g_file_get_contents (path, &text, NULL, NULL));
+  g_assert_cmpstr (text, ==, "nemo.desktop\ncaramos-app-center.desktop\n");
+  ln_window_hide (f->window);
+
+  /* One column: the look's list would stop at two; the account's shows whole. An empty one leaves no section. */
+  ln_window_toggle_pin (f->window, "calc.desktop");
+  s.columns = 1;
+  ln_window_set_settings (f->window, &s);
+  open_it (f);
+  g_assert_cmpstr (tile_id (f, 2), ==, "calc.desktop");
+  ln_window_toggle_pin (f->window, "nemo.desktop");
+  ln_window_toggle_pin (f->window, "caramos-app-center.desktop");
+  ln_window_toggle_pin (f->window, "calc.desktop");
+  flush ();
+  g_assert_cmpstr (tile_id (f, 0), ==, "caramos");
+  g_assert_cmpint (g_unlink (path), ==, 0);
+}
+
+/* pins with groups = sidebar (launcher-6): "Đã ghim" heads the column and is what every opening shows, the
+ * apps the menu has in the pins' order, the first alternative it has; the bubble is as tall as that. */
+static void
+test_sidebar_pinned (Fixture *f, gconstpointer data)
+{
+  g_autoptr (GList) buttons = NULL;
+  int height;
+
+  apply (f, "groups", "sidebar", 0);
+  apply (f, "pins", "missing.desktop,missing.desktop|nemo.desktop,calc.desktop", 0);
+  open_it (f);
+  buttons = gtk_container_get_children (GTK_CONTAINER (ln_window_get_sidebar (f->window)));
+  g_assert_cmpuint (g_list_length (buttons), ==, 2 + f->model->folders->len);
+  g_assert_cmpstr (gtk_button_get_label (GTK_BUTTON (buttons->data)), ==, "Pinned");
+  g_assert_cmpstr (gtk_button_get_label (GTK_BUTTON (buttons->next->data)), ==, "Recently opened");
+  g_assert_true (has_class (buttons->data, "selected"));
+  g_assert_cmpuint (ln_window_get_tiles (f->window)->len, ==, 2);
+  g_assert_cmpstr (tile_id (f, 0), ==, "nemo.desktop");
+  g_assert_cmpstr (tile_id (f, 1), ==, "calc.desktop");
+  gtk_window_get_size (GTK_WINDOW (ln_window_get_widget (f->window)), NULL, &height);
+  g_assert_cmpint (height, >=, LN_MIN_HEIGHT);
+  g_assert_cmpint (height, <, LN_HEIGHT);
+
+  /* Another group, a search and back; the next opening is on the pins again. */
+  gtk_button_clicked (GTK_BUTTON (g_list_nth_data (buttons, 2)));
+  flush ();
+  g_assert_false (has_class (buttons->data, "selected"));
+  type (f, "tep");
+  type (f, "");
+  g_assert_true (has_class (g_list_nth_data (buttons, 2), "selected"));
+  ln_window_hide (f->window);
+  open_it (f);
+  g_assert_true (has_class (buttons->data, "selected"));
+  g_assert_cmpstr (tile_id (f, 0), ==, "nemo.desktop");
+  ln_window_hide (f->window);
+
+  /* No pin on the computer, then none given: no such group. */
+  apply (f, "pins", "missing.desktop", 0);
+  open_it (f);
+  g_list_free (g_steal_pointer (&buttons));
+  buttons = gtk_container_get_children (GTK_CONTAINER (ln_window_get_sidebar (f->window)));
+  g_assert_cmpstr (gtk_button_get_label (GTK_BUTTON (buttons->data)), ==, "Recently opened");
+}
+
 /* groups = sidebar with show-recent = false from the start (CaramOS Looks writes both before the first opening): the
  * first group shows its apps, and again when chosen after another group. */
 static void
@@ -1223,6 +1345,9 @@ main (int argc, char **argv)
   ADD ("list", test_list);
   ADD ("sidebar", test_sidebar);
   ADD ("sidebar-without-recent", test_sidebar_without_recent);
+  ADD ("sidebar-pinned", test_sidebar_pinned);
+  ADD ("pinned", test_pinned);
+  ADD ("pin-menu", test_pin_menu);
   ADD ("list-one-column", test_list_one_column);
   ADD ("cinnamenu", test_cinnamenu);
   ADD ("flat", test_flat);

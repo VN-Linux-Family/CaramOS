@@ -1,0 +1,86 @@
+{
+  "schema": 1,
+  "id": "caramos",
+  "name": {
+    "vi": "CaramOS",
+    "en": "CaramOS"
+  },
+  "summary": {
+    "vi": "Thanh tác vụ nổi ở dưới, nút khế tròn, bảng cài đặt nhanh, có lịch âm",
+    "en": "Shelf at the bottom, round star fruit button, quick settings, lunar date"
+  },
+  "summary_xfce": {
+    "vi": "Thanh tác vụ nổi ở dưới, nút khế tròn, menu dạng lưới",
+    "en": "Shelf at the bottom, round star fruit button, grid menu"
+  },
+  "variant": "light",
+  "pins": [
+    "firefox.desktop",
+    "nemo.desktop",
+    "onlyoffice-desktopeditors.desktop",
+    "zalo.desktop",
+    "caramos-app-center.desktop",
+    "cinnamon-settings.desktop"
+  ],
+  "modules": {
+    "windows": {
+      "use": "chromeos"
+    },
+    "icons": {
+      "use": "caramos"
+    },
+    "fonts": {
+      "use": "fonts",
+      "title": "Be Vietnam Pro 9.5"
+    },
+    "cursor": {
+      "use": "win11"
+    },
+    "taskbar": {
+      "use": "blocks",
+      "joined": true,
+      "start_icon": 24,
+      "apps_color": "none",
+      "apps_radius": 12,
+      "apps_active_color": "#d8e3db",
+      "apps_mark_color": "#f9a825",
+      "bar_transparency": 65,
+      "tray_split": "groups",
+      "float": 4,
+      "bar_radius": 24
+    },
+    "topbar": {
+      "use": "none"
+    },
+    "start-button": {
+      "use": "khe",
+      "icon": "khe-spin",
+      "size": 36
+    },
+    "start-menu": {
+      "use": "launcher",
+      "groups": "folders",
+      "pinned": true,
+      "transparency": 30,
+      "flat": false,
+      "view": "grid"
+    },
+    "control-center": {
+      "use": "quick"
+    },
+    "today": {
+      "use": "none"
+    },
+    "clock": {
+      "use": "clock",
+      "format": "date"
+    },
+    "files": {
+      "use": "caramos"
+    },
+    "wallpaper": {
+      "use": "picture",
+      "file": "caramos"
+    }
+  }
+}

@@ -13,14 +13,14 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/VN-Linux-Family/CaramOS/releases/tag/v1.5.4"><img src="https://img.shields.io/github/v/release/VN-Linux-Family/CaramOS?style=for-the-badge&label=latest&color=F59F22" alt="Latest release"></a>
+  <a href="https://github.com/VN-Linux-Family/CaramOS/releases/tag/v1.6.0"><img src="https://img.shields.io/github/v/release/VN-Linux-Family/CaramOS?style=for-the-badge&label=latest&color=F59F22" alt="Latest release"></a>
   <img src="https://img.shields.io/badge/Linux%20Mint-22.3%20Cinnamon-87CF3E?style=for-the-badge&logo=linuxmint&logoColor=white" alt="Linux Mint 22.3 Cinnamon">
   <img src="https://img.shields.io/badge/Ubuntu-24.04%20LTS-E95420?style=for-the-badge&logo=ubuntu&logoColor=white" alt="Ubuntu 24.04 LTS">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-2F7048?style=for-the-badge" alt="GPL-3.0"></a>
 </p>
 
 <p align="center">
-  <a href="https://caramos.vietnamlinuxfamily.net/tai/cinnamon?from=github"><strong>Download CaramOS 1.5.4</strong></a> ·
+  <a href="https://caramos.vietnamlinuxfamily.net/tai/cinnamon?from=github"><strong>Download CaramOS 1.6.0</strong></a> ·
   <a href="https://caramos.vietnamlinuxfamily.net/tai/xfce?from=github">Xfce edition</a> ·
   <a href="https://caramos.vietnamlinuxfamily.net/?lang=en">Website</a> ·
   <a href="README.md">Tiếng Việt</a> ·
@@ -41,15 +41,15 @@ Vietnamese out of the box, typing that just works, a friendly desktop, and every
 away. Since 1.4.0 there is also a lighter **Xfce edition** for 2 GB computers and school computer labs.
 
 > [!IMPORTANT]
-> **CaramOS 1.5.4 is the latest release** of the official series that began with 1.3.0, after the 1.0.x
+> **CaramOS 1.6.0 is the latest release** of the official series that began with 1.3.0, after the 1.0.x
 > Open Beta releases.
 >
-> - **New install:** [download the 1.5.4 ISO](https://caramos.vietnamlinuxfamily.net/tai/cinnamon?from=github)
->   (3.0 GB) · [mirror](https://sourceforge.net/projects/caramos/files/v1.5.4/CaramOS-1.5.4-cinnamon-amd64.iso/download) · [SHA256SUMS](https://github.com/VN-Linux-Family/CaramOS/releases/download/v1.5.4/SHA256SUMS) ·
+> - **New install:** [download the 1.6.0 ISO](https://caramos.vietnamlinuxfamily.net/tai/cinnamon?from=github)
+>   (3.0 GB) · [mirror](https://sourceforge.net/projects/caramos/files/v1.6.0/CaramOS-1.6.0-cinnamon-amd64.iso/download) · [SHA256SUMS](https://github.com/VN-Linux-Family/CaramOS/releases/download/v1.6.0/SHA256SUMS) ·
 >   [release notes](https://caramos.vietnamlinuxfamily.net/?lang=en#release-notes)
-> - **2 GB computers, school labs:** [download the 1.5.4 Xfce edition](https://caramos.vietnamlinuxfamily.net/tai/xfce?from=github)
->   (2.9 GB) · [mirror](https://sourceforge.net/projects/caramos/files/v1.5.4/CaramOS-1.5.4-xfce-amd64.iso/download) · [SHA256SUMS-xfce](https://github.com/VN-Linux-Family/CaramOS/releases/download/v1.5.4/SHA256SUMS-xfce)
-> - **Already on CaramOS 1.0.2 or later:** no reinstall needed. The Update Center offers 1.5.4; click
+> - **2 GB computers, school labs:** [download the 1.6.0 Xfce edition](https://caramos.vietnamlinuxfamily.net/tai/xfce?from=github)
+>   (2.9 GB) · [mirror](https://sourceforge.net/projects/caramos/files/v1.6.0/CaramOS-1.6.0-xfce-amd64.iso/download) · [SHA256SUMS-xfce](https://github.com/VN-Linux-Family/CaramOS/releases/download/v1.6.0/SHA256SUMS-xfce)
+> - **Already on CaramOS 1.0.2 or later:** no reinstall needed. The Update Center offers 1.6.0; click
 >   **Update**. See [Upgrading from an earlier release](#upgrading-from-an-earlier-release).
 
 ## Highlights
@@ -145,6 +145,25 @@ reinstalling or losing data.
   as before, turn Automatic updates off in the Update Center.
 - What you changed yourself stays as it is: a wallpaper you picked, the icon colour you use, an applet
   you removed from the taskbar.
+
+### CaramOS Looks (beta): change how the whole desktop looks
+
+<table>
+  <tr>
+    <td align="center"><img src="assets/screenshots/looks-caramos-dark.webp" alt="The new CaramOS look in dark, with the Start menu open" width="420"></td>
+    <td align="center"><img src="assets/screenshots/looks-win-light.webp" alt="Windows style in light" width="420"></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="assets/screenshots/looks-mac-light.webp" alt="macOS style in light" width="420"></td>
+    <td align="center"><img src="assets/screenshots/looks-hypr-dark.webp" alt="Hyprland style in dark" width="420"></td>
+  </tr>
+</table>
+
+New in 1.6.0, on both the Cinnamon and Xfce editions. Open **CaramOS Looks** from the Start menu and pick one
+of six desktops: CaramOS, CaramOS classic, or a Windows, macOS, Hyprland or Unity style. Each has a light and a dark version.
+
+- The taskbar, Start menu, icons, fonts, pointer and wallpaper can also be changed one by one, with an **Undo** button.
+- New installs start on the new CaramOS look. Updated computers keep the look they have.
 
 ### Control Center — quick settings in one place
 
@@ -290,11 +309,11 @@ The CaramOS taskbar is split into three rounded, floating, evenly spaced islands
 
 ### 1. Download the ISO
 
-- [CaramOS-1.5.4-cinnamon-amd64.iso](https://caramos.vietnamlinuxfamily.net/tai/cinnamon?from=github)
-  (3.0 GB; [SourceForge mirror](https://sourceforge.net/projects/caramos/files/v1.5.4/CaramOS-1.5.4-cinnamon-amd64.iso/download)). The ISO is not on GitHub because GitHub limits the size of each release file.
-- The Xfce edition for 2 GB computers and school labs: [CaramOS-1.5.4-xfce-amd64.iso](https://caramos.vietnamlinuxfamily.net/tai/xfce?from=github)
-  (2.9 GB; [mirror](https://sourceforge.net/projects/caramos/files/v1.5.4/CaramOS-1.5.4-xfce-amd64.iso/download)), checked with [SHA256SUMS-xfce](https://github.com/VN-Linux-Family/CaramOS/releases/download/v1.5.4/SHA256SUMS-xfce).
-- [SHA256SUMS](https://github.com/VN-Linux-Family/CaramOS/releases/download/v1.5.4/SHA256SUMS) to check
+- [CaramOS-1.6.0-cinnamon-amd64.iso](https://caramos.vietnamlinuxfamily.net/tai/cinnamon?from=github)
+  (3.0 GB; [SourceForge mirror](https://sourceforge.net/projects/caramos/files/v1.6.0/CaramOS-1.6.0-cinnamon-amd64.iso/download)). The ISO is not on GitHub because GitHub limits the size of each release file.
+- The Xfce edition for 2 GB computers and school labs: [CaramOS-1.6.0-xfce-amd64.iso](https://caramos.vietnamlinuxfamily.net/tai/xfce?from=github)
+  (2.9 GB; [mirror](https://sourceforge.net/projects/caramos/files/v1.6.0/CaramOS-1.6.0-xfce-amd64.iso/download)), checked with [SHA256SUMS-xfce](https://github.com/VN-Linux-Family/CaramOS/releases/download/v1.6.0/SHA256SUMS-xfce).
+- [SHA256SUMS](https://github.com/VN-Linux-Family/CaramOS/releases/download/v1.6.0/SHA256SUMS) to check
   the download:
 
 ```bash
@@ -307,7 +326,7 @@ Use [balenaEtcher](https://etcher.balena.io), [Ventoy](https://www.ventoy.net) o
 Linux you can use `dd`:
 
 ```bash
-sudo dd if=CaramOS-1.5.4-cinnamon-amd64.iso of=/dev/sdX bs=4M status=progress oflag=sync
+sudo dd if=CaramOS-1.6.0-cinnamon-amd64.iso of=/dev/sdX bs=4M status=progress oflag=sync
 ```
 
 ### 3. Try it and install
@@ -322,7 +341,7 @@ sudo dd if=CaramOS-1.5.4-cinnamon-amd64.iso of=/dev/sdX bs=4M status=progress of
 
 Machines with CaramOS installed do not need the ISO again.
 
-- **From CaramOS 1.0.2 or later:** the Update Center checks every day and offers 1.5.4; click **Update
+- **From CaramOS 1.0.2 or later:** the Update Center checks every day and offers 1.6.0; click **Update
   now**. To upgrade right away, open a terminal and run:
 
   ```bash

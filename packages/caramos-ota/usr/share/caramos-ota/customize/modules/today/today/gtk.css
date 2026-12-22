@@ -1,0 +1,6 @@
+/* "Hôm nay" on Xfce: xfce4-caramos-plugin puts its padding above the theme (its style.css, 0 12px 0 8px, at the
+   application's priority); this file is the user's gtk.css, above that. 8 px either side of the moon and the two
+   lines, as on Cinnamon (style.css) and every other patch on the bar (docs/design-system.md, mục 3). */
+caramos-today-button.caramos-cc-today {
+  padding: 0 8px;
+}

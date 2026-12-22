@@ -12,12 +12,12 @@
   "title_en": "New windows open in the middle of the screen",
   "summary_en": "On the Xfce edition, new windows such as the text editor, folders or the App Center open in the middle of the screen, no longer in the top left corner.",
   "release_notes_vi": [
-    "Cửa sổ mới (trình soạn thảo, thư mục, App Center, Tùy biến…) giờ mở ở giữa màn hình. Trước đây chỉ cửa sổ rất nhỏ mới ra giữa, còn lại nằm dồn lên góc trên bên trái.",
+    "Cửa sổ mới (trình soạn thảo, thư mục, App Center, CaramOS Looks…) giờ mở ở giữa màn hình. Trước đây chỉ cửa sổ rất nhỏ mới ra giữa, còn lại nằm dồn lên góc trên bên trái.",
     "Ai đã tự đổi cách đặt cửa sổ thì giữ nguyên. Muốn đổi: Settings > Window Manager Tweaks > Placement.",
     "Có hiệu lực ngay, từ cửa sổ mở sau."
   ],
   "release_notes_en": [
-    "New windows (the text editor, folders, the App Center, Customize…) now open in the middle of the screen. Before, only very small windows did; the others were pushed to the top left corner.",
+    "New windows (the text editor, folders, the App Center, CaramOS Looks…) now open in the middle of the screen. Before, only very small windows did; the others were pushed to the top left corner.",
     "Anyone who changed where windows open keeps their choice. To change it: Settings > Window Manager Tweaks > Placement.",
     "Works at once, from the next window you open."
   ]

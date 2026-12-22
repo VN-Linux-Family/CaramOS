@@ -312,6 +312,7 @@ class SummaryTests(unittest.TestCase):
                 "update", "đã chụp bản lưu hệ thống; caramos-ota --check: ok; 321 security updates installed"))
             print(summaries.maintenance_text("cập nhật: caramos-ota --check: ok; no security updates; ứng dụng: xong"))
             print(summaries.audit_text({"action": "licences", "details": {"count": 1}}, str, str))
+            print(summaries.not_put_back_text({"not_put_back": ["a", "b"]}) + summaries.not_put_back_text({}))
         """
         with tempfile.TemporaryDirectory() as folder:
             mo = Path(folder) / "vi" / "LC_MESSAGES" / "caramos-business.mo"
@@ -330,7 +331,9 @@ class SummaryTests(unittest.TestCase):
                           "Đang khóa ke-toan-01.",
                           "Xong: đã chụp bản lưu hệ thống; đã kiểm tra bản cập nhật CaramOS; đã cài 321 bản vá bảo mật",
                           "đã kiểm tra bản cập nhật CaramOS; không có bản vá bảo mật; ứng dụng: xong",
-                          "Đã sửa danh sách bản quyền đã mua (1 mục)."], result.stdout.splitlines())
+                          "Đã sửa danh sách bản quyền đã mua (1 mục).",
+                          "Máy bạn đã rời công ty, nhưng một số thiết lập của công ty vẫn còn trên máy:", "a", "b",
+                          "Hãy đưa nội dung này cho bộ phận IT xem."], result.stdout.splitlines())
 
 
 if __name__ == "__main__":

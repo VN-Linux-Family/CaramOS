@@ -336,3 +336,13 @@ def audit_text(line: dict[str, Any], department_name: Callable[[str], str],
     except (KeyError, TypeError, AttributeError, ValueError):
         pass
     return str(line.get("summary", ""))
+
+
+def not_put_back_text(result: dict[str, Any]) -> str:
+    """What the helper's `leave` or `prepare-image` could not take off the machine, for the window; "" when all is off."""
+
+    problems = result.get("not_put_back") or []
+    if not problems:
+        return ""
+    return _("Your machine has left the company, but some of the company's settings are still on it:\n%s\n"
+             "Show this to your IT staff.") % "\n".join(problems)

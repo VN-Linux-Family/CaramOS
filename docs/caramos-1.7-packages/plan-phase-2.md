@@ -1,11 +1,11 @@
 # CaramOS 1.7 packages, phase 2: overview of the sub-plans
 
-> **For agentic workers:** this file is the map of phase 2. Each sub-plan is executed on its own with superpowers:subagent-driven-development (recommended) or superpowers:executing-plans. Only `plan-phase-2a.md` is written in full; the others are written when the one before them is done, from what it taught.
+> **For agentic workers:** this file is the map of phase 2. Each sub-plan is executed on its own with superpowers:subagent-driven-development (recommended) or superpowers:executing-plans. `plan-phase-2a.md` (done) and `plan-phase-2b.md` are written in full; the others are written when the one before them is done, from what it taught.
 
 **Tóm tắt cho anh.** Giai đoạn 2 là giai đoạn lớn nhất: chuyển hết 105 migration, 6 hook và phần overlay vào các gói, rồi dựng ISO từ gói. Một kế hoạch duy nhất thì quá dài để soát từng việc, nên tôi chia làm 5 phần:
 
 - **2a, nền móng** (đã viết đầy đủ, `plan-phase-2a.md`, 12 việc): caramos-ota biết chạy trên máy dựng từ gói (tạo sổ migration, ghi tên hệ điều hành theo hai cách, nâng mọi gói của PPA CaramOS đã cài); mọi bản dựng từ nhánh mang số `~test`; mức sàn `caramos-ota (>= 1.7.0~)`; piuparts; `RELEASE_HISTORY` tự tạo từ changelog; cảnh báo khi Ubuntu hay Mint có bản mới hơn gói CaramOS dựng lại; khóa của kho Mint; bản thử caramos-ota đầu tiên lên PPA thử.
-- **2b, bộ máy chung của script gói:** nhận file cũ theo checksum, chuyển hướng file kèm trigger, chặn cài nhầm bản, sinh bảng checksum và danh sách mặc định cũ, bộ chạy bước theo người dùng.
+- **2b, bộ máy chung của script gói** (đã viết đầy đủ, `plan-phase-2b.md`, 13 việc, 4 luồng chạy cùng lúc): nhận file cũ theo checksum, chuyển hướng file kèm trigger, chặn cài nhầm bản, sinh bảng checksum và danh sách mặc định cũ, bộ chạy bước theo người dùng.
 - **2c, nội dung gói branding và gói chung** (đã viết đầy đủ, `plan-phase-2c.md`, 14 việc): tên hệ điều hành, GRUB, màn đăng nhập, zram, theme, icon, font, hình nền, mặc định chung, nguồn Lotus.
 - **2d, nội dung gói Cinnamon và Xfce** (đã viết đầy đủ, `plan-phase-2d.md`, 12 việc): bản vá Cinnamon dạng file vá, applet, mặc định từng desktop.
 - **2e, ISO dựng từ gói và ký giai đoạn 2:** script dựng ISO mới, so golden với ISO kiểu cũ, chạy đủ cổng GĐ2 trên VM.
@@ -53,7 +53,7 @@ Phase 2 holds ten design items (section 6) and about a hundred test cases of the
 
 Twelve tasks: harness/lint gaps; branch build stamping; seeding helper; identity writer with two modes; OTA path for every installed PPA package; wiring the helper into `caramos-settings-common` and the floor; package-rules lint (PKG-07, 10, 11, 12, MS-14); Mint archive key and signed `Release` check; local repository, piuparts and the dependency check; RELEASE_HISTORY generated; rebuilt-package alerts; first test builds on the PPAs and a VM check.
 
-### 2b Shared maintainer-script machinery (outline)
+### 2b Shared maintainer-script machinery (full plan: `plan-phase-2b.md`, which replaces this outline where they differ)
 
 - **Adoption library** `packages/caramos-desktop/lib/adopt.sh` (sourced by preinst/postinst/postrm): known-checksum rename to `.caramos-adopt`, delete after configure, rename back in `postrm abort-install|abort-upgrade`, unknown checksum → keep, `.dpkg-dist`, log `adopt: kept user file <path>` (design 4.5). Tests MS-01..06 on fake packages in the harness.
 - **Edition guard** in every preinst: `/etc/linuxmint/info` `EDITION` must match the package; MS-11.

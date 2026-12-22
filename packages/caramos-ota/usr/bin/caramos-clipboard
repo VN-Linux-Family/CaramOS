@@ -11,6 +11,8 @@ the next login, and a notification says so. Someone who then turns that off in C
 startup applications keeps it off: later presses only start CopyQ for the session. CopyQ keeps only what is copied
 while it runs, so the text copied before it starts goes in first.
 
+The menu follows the desktop's light or dark (CopyQ's own is always white), unless the user picked a CopyQ theme.
+
 Cinnamon's custom shortcut and Xfce's keyboard shortcut run this (ISO defaults, migration 20261120100000).
 """
 
@@ -39,6 +41,7 @@ MENU = ('var name = str(config("clipboard_tab"));'
 # copied before goes in first, unless it is there already.
 STORE = ('var text = str(clipboard()); if (text) { var name = str(config("clipboard_tab"));'
          ' if (name) { tab(name); if (size() == 0 || str(read(0)) != text) add(text); } }')
+THEMES = Path(os.environ.get("CARAMOS_COPYQ_THEMES", "/usr/share/caramos-ota/copyq"))
 TIMEOUT = 30  # seconds; CopyQ's first start on an old computer with a hard disk takes a few
 QUIET = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
 
@@ -59,6 +62,54 @@ def copyq(*args: str, output: bool = False) -> tuple[bool, str]:
     except (OSError, subprocess.TimeoutExpired):
         return False, ""
     return result.returncode == 0, result.stdout or ""
+
+
+def desktop_theme() -> str:
+    """"dark" or "light", as the desktop is now: its preference for dark, or a dark GTK theme (Xfce has no preference)."""
+
+    def value(*command: str) -> str:
+        try:
+            return subprocess.run(command, check=False, text=True, timeout=5, stdin=subprocess.DEVNULL,
+                                  stdout=subprocess.PIPE, stderr=subprocess.DEVNULL).stdout.strip().strip("'").lower()
+        except (OSError, subprocess.TimeoutExpired):
+            return ""
+
+    if "xfce" in os.environ.get("XDG_CURRENT_DESKTOP", "").lower():
+        return "dark" if "dark" in value("xfconf-query", "-c", "xsettings", "-p", "/Net/ThemeName") else "light"
+    preference = value("gsettings", "get", "org.gnome.desktop.interface", "color-scheme")
+    return "dark" if preference == "prefer-dark" else "light"
+
+
+def background(text: str) -> str:
+    """The background colour in a CopyQ theme, or in the [Theme] group of its settings; "" when it has none."""
+
+    group = ""
+    for line in text.splitlines():
+        if line.startswith("["):
+            group = line.strip()
+        elif group in ("[General]", "[Theme]") and line.startswith("bg="):
+            return line[3:].strip().lower()
+    return ""
+
+
+def follow_desktop(environ: Mapping[str, str] = os.environ) -> None:
+    """Gives CopyQ the light or dark colours of the desktop. Colours that are not CaramOS's are the user's: they stay."""
+
+    config = Path(environ.get("XDG_CONFIG_HOME") or Path(environ.get("HOME") or Path.home()) / ".config")
+    try:
+        ours = {name: background((THEMES / f"caramos-{name}.ini").read_text(encoding="utf-8"))
+                for name in ("dark", "light")}
+    except OSError:
+        return
+    try:
+        now = background((config / "copyq/copyq.conf").read_text(encoding="utf-8", errors="replace"))
+    except OSError:
+        now = ""   # CopyQ never kept a setting: its own colours
+    wanted = desktop_theme()
+    if now == ours[wanted] or (now and now not in ours.values()):
+        return
+    theme = THEMES / f"caramos-{wanted}.ini"
+    copyq("eval", "--", f'loadTheme("{theme}")')
 
 
 def start() -> None:
@@ -83,6 +134,7 @@ def main() -> int:
                _("Install it, then press Super+V again: sudo apt install copyq"))
         return 1
     start()
+    follow_desktop()
     shown, printed = copyq("eval", "--", MENU, output=True)
     if not shown:
         shown, _printed = copyq("--start-server", "menu")

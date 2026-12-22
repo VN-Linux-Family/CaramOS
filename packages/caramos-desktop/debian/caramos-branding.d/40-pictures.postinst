@@ -1,0 +1,9 @@
+# Mint's tool copies our logo over the places of 20-caramos.overwrite. It works on / only: never in a fake root
+# ($DPKG_ROOT), and a failure of Mint's tool never stops dpkg.
+case "$1" in
+    triggered)
+        if [ -z "$DPKG_ROOT" ] && [ -e "$DPKG_ROOT/usr/lib/linuxmint/mintsystem/mint-adjust.py" ]; then
+            "$DPKG_ROOT/usr/lib/linuxmint/mintsystem/mint-adjust.py" || true
+        fi
+        ;;
+esac

@@ -1,0 +1,14 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Comment: The pictures of the live USB boot menu (scripts/boot_config.sh copies them into the ISO by name, so this
+ file does not go there). Read by tools/unconfirmed_copyright.py.
+
+Files: background.png
+Copyright: unconfirmed
+License: unconfirmed
+ Nobody has confirmed yet the source of this picture. make-background.py draws it from
+ config/includes.chroot/usr/share/backgrounds/caramos/elegant-lotus-drawing-stockcake.jpg, whose name points to
+ StockCake; no licence text or author was written down for that file. background.png was first committed on
+ 2026-12-02 by mrd9999 in commit 17108757.
+ .
+ tools/unconfirmed_copyright.py stops every release while a stanza says "unconfirmed". Once the source is known,
+ its holder and licence replace both lines above, and this text goes.

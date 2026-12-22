@@ -1,0 +1,22 @@
+#!/bin/sh
+# piuparts runs this in its chroot after the install, with Mint's real mint-adjust.py (TC-DEF-08, plan-phase-2c.md
+# Task 4). caramos-branding's 20-caramos.overwrite gives the places of Mint's 15-mint-logos.overwrite CaramOS's logo,
+# and its trigger on /usr/share/icons gives it back after an icon theme update, which brings Mint's logo with it.
+set -e
+yaru=/usr/share/icons/Yaru/48x48/places/start-here.png
+ours=/usr/share/icons/hicolor/48x48/apps/start-here.png
+ring=/usr/share/icons/hicolor/scalable/apps/linuxmint-logo-ring-symbolic.svg
+mint=/usr/share/mint-artwork/logos/48.png
+for file in "${yaru}" "${ours}" "${ring}" "${mint}"; do
+  [ -f "${file}" ] || { echo "FAIL: ${file} is missing" >&2; exit 1; }
+done
+cmp -s "${yaru}" "${ours}" || { echo "FAIL: ${yaru} is not CaramOS's logo after the install" >&2; exit 1; }
+cmp -s "${ring}" /usr/share/icons/hicolor/scalable/apps/caramos-logo-symbolic.svg ||
+  { echo "FAIL: ${ring} is not CaramOS's logo after the install" >&2; exit 1; }
+# What an update of yaru-theme-icon does to that file, and the trigger it fires.
+cp "${mint}" "${yaru}"
+cmp -s "${yaru}" "${ours}" && { echo "FAIL: Mint's logo is CaramOS's: this test shows nothing" >&2; exit 1; }
+dpkg-trigger --by-package=yaru-theme-icon /usr/share/icons
+dpkg --triggers-only -a
+cmp -s "${yaru}" "${ours}" || { echo "FAIL: Mint's logo stayed in ${yaru} after an icon theme update" >&2; exit 1; }
+echo "CaramOS's logo in Yaru and in Mint's ring logo, also after an icon theme update."

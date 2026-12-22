@@ -1,0 +1,31 @@
+Files: usr/share/icons/hicolor/*/caramos-logo*
+       usr/share/icons/hicolor/*/start-here.*
+       usr/share/icons/hicolor/*/linuxmint-logo-ring-symbolic.*
+       payload/caramos-branding/usr/share/pixmaps/*
+       payload/caramos-branding/usr/share/linuxmint/adjustments/20-caramos.overwrite
+Copyright: 2026 Vietnam Linux Family
+License: GPL-3+
+Comment: The CaramOS logo, drawn for CaramOS, at every size the menus ask for. The icons are named by the tail of
+ their path under payload/caramos-branding/ (debian/copyright.d/README), so that TC-PKG-07 finds them in the package.
+
+Files: tests/data/15-mint-logos.overwrite
+Copyright: 2012-2018 Linux Mint <root@linuxmint.com>
+License: GPL-3+
+Comment: Unchanged file of Linux Mint 22.3's package mint-artwork, which the tests compare
+ 20-caramos.overwrite with.
+
+Files: payload/caramos-branding/usr/share/backgrounds/caramos/01-paper-dawn-2k.jpg
+       payload/caramos-branding/usr/share/backgrounds/caramos/02-indigo-night-2k.jpg
+       payload/caramos-branding/usr/share/backgrounds/caramos/03-sage-mist-2k.jpg
+       payload/caramos-branding/usr/share/backgrounds/caramos/04-terracotta-cutout-2k.jpg
+       payload/caramos-branding/usr/share/backgrounds/caramos/05-glass-aurora-2k.jpg
+Copyright: unconfirmed
+License: unconfirmed
+ Nobody has confirmed yet where these five wallpapers come from, who holds their copyright, or under which
+ licence they may be shared. What the repository knows: they were first committed on 2026-08-06 by mrd9999, in
+ commit fd7139f7, as the payload of the caramos-ota migration 20260804223346; no source or licence was written
+ down, and the files hold no metadata that names an author or a licence.
+ .
+ tools/unconfirmed_copyright.py stops every release (make check-release, the ISO build of a tag, make source of
+ caramos-desktop) while a stanza says "unconfirmed". Once the source is known, its holder and licence replace
+ both lines above, and this text goes.

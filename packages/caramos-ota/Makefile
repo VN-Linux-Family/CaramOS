@@ -155,7 +155,10 @@ prepare-release:
 	@test -n '$(VERSION)' || { echo 'Usage: make prepare-release VERSION=1.0.17' >&2; exit 2; }
 	./tools/prepare-release.py '$(VERSION)'
 
+# The first command: no release while a picture's source is not confirmed (TC-PKG-14), before any version is looked at.
+# The repository's `make release` and `make docker-release` run this target too.
 check-release:
+	python3 -I '$(TOP)/tools/unconfirmed_copyright.py'
 	@test -n '$(VERSION)' || { echo 'Usage: make check-release VERSION=1.0.17' >&2; exit 2; }
 	./tools/prepare-release.py --check '$(VERSION)'
 	@version="$$(dpkg-parsechangelog -S Version)"; test "$$version" = '$(VERSION)-0caramos1' || { echo "Error: changelog version $$version does not match $(VERSION)-0caramos1" >&2; exit 1; }
@@ -273,6 +276,7 @@ upload-test:
 	  dput -c /etc/dput.cf ppa:vietnamlinuxfamily/caram-os-test "$$changes"
 
 release:
+	python3 -I '$(TOP)/tools/unconfirmed_copyright.py'
 	@test -n '$(VERSION)' || { echo 'Usage: make release VERSION=1.0.17' >&2; exit 2; }
 	./tools/prepare-release.py '$(VERSION)'
 	./tools/prepare-release.py --check '$(VERSION)'

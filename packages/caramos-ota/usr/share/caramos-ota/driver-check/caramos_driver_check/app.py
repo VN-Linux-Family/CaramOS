@@ -150,6 +150,16 @@ def autostart(hotplug: bool = False) -> int:
     present = {device.key for device in snapshot.devices}
     path = user_state.state_path()
     previous = user_state.load(path)
+    if not previous.first_check_done and not hotplug:
+        # CaramOS's welcome shows the first check as its step 1, then the look chooser (spec
+        # 2026-12-20-first-login-welcome-design.md): wait for it, then read the state again. Saved by the welcome:
+        # nothing more to show. Not saved (no welcome, it crashed, another desktop): this window, as before.
+        from caramos_ota import look_chooser
+
+        look_chooser.wait(need_mark=False)
+        previous = user_state.load(path)
+        if previous.first_check_done:
+            return 0
     decision = user_state.decide(report, previous, present)
     if hotplug and not decision.new:
         # Only news about what was plugged in; what got solved is for the login check to tell.

@@ -30,6 +30,8 @@ CINNAMON_ONLY = {
     "20261124120000_desktop_icon_labels",
     "20261203100000_start_menu_search",
     "20261210120000_nemo_menu_spaces",
+    "20261211160000_look_extension_for_everyone",
+    "20261216100100_start_menu_caramos_first",
     "20261212160000_theme_setup_first_login_only",
     "20261215150000_cinnamon_no_firmware_refresh",
     "20261215100000_taskbar_apps_keep_their_room",
@@ -43,9 +45,12 @@ XFCE_ONLY = {"20261118090100_xfce_wallpapers", "20261119100200_lighten_xfce_sess
              "20261124100300_xfce_event_sounds", "20261126200100_xfce_notifications_bottom_right",
              "20261203110000_xfce_panel_first_start", "20261205100200_xfce_timed_screenshot",
              "20261210200000_whisker_favourites_fallback", "20261211140000_xfce_file_dialogs_fit",
-             "20261213200000_xfce_windows_open_centred", "20261214100000_xfce_plugins_in_panel"}
+             "20261213200000_xfce_windows_open_centred", "20261214100000_xfce_plugins_in_panel",
+             "20261216100200_whisker_caramos_first"}
 # Migrations that run on both editions although their code talks about Cinnamon, and why that is right on Xfce.
 SHARED_ON_PURPOSE = {
+    "20261216100000_invite_to_new_look": "CaramOS Looks has the new look on both editions; it invites accounts on "
+                                         "Cinnamon and Xfce alike, and nowhere else",
     "20261213170000_hide_mint_update": "Update Manager starts on both; one autostart override per desktop's xdg folder",
     "20260808090000_restore_power_profiles_daemon": "power-profiles-daemon is a system service, not part of Cinnamon",
     "20261010120100_lighten_desktop_session": "its Cinnamon overrides go to /etc/xdg/xdg-cinnamon, which Xfce never reads",

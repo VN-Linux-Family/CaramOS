@@ -94,7 +94,7 @@ step_boot_config() {
                 -e "s/Welcome to Linux Mint [0-9.]* 64-bit/Welcome to ${BRAND_NAME} ${BRAND_VERSION} 64-bit/gI" \
                 -e "s/Start Linux Mint in compatibility mode/Start ${BRAND_NAME} in compatibility mode/gI" \
                 -e "s/Start Linux Mint/Start ${BRAND_NAME}/gI" \
-                -e "s/Linux Mint [0-9.]* Cinnamon 64-bit/${BRAND_TITLE}/gI" \
+                -e "s/Linux Mint [0-9.]* [A-Za-z]* 64-bit/${BRAND_TITLE}/gI" \
                 -e "s/Linux Mint/${BRAND_NAME}/gI" \
                 -e "s/username=mint/username=${LIVE_USER}/gI" \
                 -e "s/hostname=mint/hostname=${LIVE_HOST}/gI" \
@@ -159,16 +159,16 @@ step_boot_config() {
         if [ -f "$ISO_DIR/boot/grub/splash.png" ] && [ -f "$GRUB_ASSETS/live-theme.txt" ]; then
             mkdir -p "$ISO_DIR/boot/grub/live-theme"
             cp "$GRUB_ASSETS/live-theme.txt" "$GRUB_THEME_FILE"
-            cp "$GRUB_ASSETS/background.png" "$GRUB_ASSETS/select_c.png" "$GRUB_ASSETS/select_w.png" \
+            cp "$GRUB_ASSETS/background.png" "$GRUB_ASSETS/loading.png" "$GRUB_ASSETS/select_c.png" "$GRUB_ASSETS/select_w.png" \
                 "$GRUB_ASSETS/dejavu-sans-bold-24.pf2" "$GRUB_ASSETS/dejavu-sans-18.pf2" \
                 "$GRUB_ASSETS/dejavu-sans-mono-20.pf2" "$ISO_DIR/boot/grub/live-theme/"
         fi
 
         echo "$GRUB_FILES" | while IFS= read -r cfg; do
             sed -i \
-                -e "s/Start Linux Mint [0-9.]* Cinnamon 64-bit/Start ${BRAND_TITLE}/gI" \
+                -e "s/Start Linux Mint [0-9.]* [A-Za-z]* 64-bit/Start ${BRAND_TITLE}/gI" \
                 -e "s/Start Linux Mint/Start ${BRAND_NAME}/gI" \
-                -e "s/Linux Mint [0-9.]* Cinnamon 64-bit/${BRAND_TITLE}/gI" \
+                -e "s/Linux Mint [0-9.]* [A-Za-z]* 64-bit/${BRAND_TITLE}/gI" \
                 -e "s/Linux Mint/${BRAND_NAME}/gI" \
                 -e "s/username=mint/username=${LIVE_USER}/gI" \
                 -e "s/hostname=mint/hostname=${LIVE_HOST}/gI" \
@@ -210,13 +210,15 @@ step_boot_config() {
                 rm -f "$cfg.caramos"
             fi
 
-            # Từ lúc chọn mục tới lúc hiện logo khởi động, GRUB đọc vmlinuz và initrd (khoảng 100 MB, chừng nửa
-            # phút trên USB chậm) mà màn hình chỉ đen: một dòng báo trước khi đọc, để người dùng biết máy không treo.
-            # Xoá dòng cũ trước, vì make quick chạy lại trên cùng work tree.
+            # Từ lúc chọn mục tới lúc logo động chạy, GRUB đọc vmlinuz và initrd (khoảng 100 MB, chừng nửa phút trên
+            # USB chậm). Suốt lúc đó màn hình hiện logo đứng yên, đúng chỗ và đúng cỡ của khung đầu logo động
+            # (loading.png, dựng bằng packages/caramos-ota/tools/khe-frames.py); nhân Linux giữ nguyên hình này tới khi
+            # Plymouth vẽ tiếp. Xoá dòng cũ trước, vì make quick chạy lại trên cùng work tree.
             if [ "$cfg" = "$ISO_DIR/boot/grub/grub.cfg" ]; then
-                local LOADING_LINE="echo -e '\\\\n  Đang nạp ${BRAND_NAME}, có thể mất chừng nửa phút...'"
-                sed -i "/^[[:space:]]*echo -e '.*Đang nạp ${BRAND_NAME}, /d" "$cfg"
-                sed -i "s|^\([[:space:]]*\)\(linux[[:space:]]\+/casper/vmlinuz\)|\1${LOADING_LINE}\n\1\2|" "$cfg"
+                # clear và echo: GRUB chỉ vẽ hình nền mới ra màn hình khi có chữ được in.
+                local LOADING_LINE="background_image -m stretch /boot/grub/live-theme/loading.png; clear; echo"
+                sed -i -e "/^[[:space:]]*echo -e '.*Đang nạp ${BRAND_NAME}, /d" -e "/live-theme\/loading\.png/d" "$cfg"
+                sed -i "s#^\([[:space:]]*\)\(linux[[:space:]]\+/casper/vmlinuz\)#\1${LOADING_LINE}\n\1\2#" "$cfg"
             fi
 
             if $IS_DEBUG; then

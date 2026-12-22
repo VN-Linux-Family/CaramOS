@@ -1,0 +1,71 @@
+/* The calendar (bấm đồng hồ), as Xfce's (gtk.css) in every look, from the look's palette: the days 28 px wide and 2 px
+   round each, round, as the CaramOS theme draws them (Cinnamon-Delight, Unity, had square days of its own width);
+   the days of the week in the secondary colour, weekends in the text colour and bold, other months' days lighter;
+   today's weekday in the text colour, its date in the secondary one (the CaramOS theme's 38 % was hard to read). */
+/* Every look's month laid out as the reference theme's (caramos-light, its Fluent): the macOS theme pads the month
+   1.75em, Cinnamon-Delight (Unity) gives the main box .8em; the calendar is 260 px wide in all of them, as on Xfce
+   (docs/design-system.md, Lịch). The separator below: macOS's theme draws its line as a border. */
+.calendar-main-box { margin: 0 6px; }
+.calendar { padding: 6px 12px; }
+.calendar-day-base {
+  min-width: 28px;
+  width: 28px; /* Cinnamon-Delight: 2.2em, the columns 35 px apart */
+  height: 28px;
+  margin: 2px;
+  padding: 0;
+  border-radius: 9999px;
+}
+/* The days of the week: Cinnamon-Delight's 1.05em as the other themes' text; their 1em gap over the days stays off
+   (.calendar-day-base's margin, above, covers it in every look: the rows as on Xfce since #328). */
+.calendar-day-heading { font-size: 1em; }
+.calendar-month-label { margin: 0 2px; padding: 2px; }
+.calendar-today-home-button,
+.calendar-today-home-button-enabled { margin: 6px 0; padding: 6px; }
+.calendar-day {
+  color: @SUBTEXT@;
+  font-weight: normal;
+}
+.calendar-nonwork-day {
+  color: @TEXT@;
+  font-weight: bold;
+}
+.calendar-other-month-day {
+/*@if VARIANT == 'dark'@*/
+  color: rgba(255, 255, 255, 0.32);
+/*@else@*/
+  color: rgba(0, 0, 0, 0.32);
+/*@end@*/
+}
+.calendar-today-day-label {
+  color: @TEXT@;
+}
+.calendar-today-date-label {
+  color: @SUBTEXT@;
+}
+/* The last rows alike in every look and on Xfce: no line between the month and "Cài đặt Ngày và Giờ" (Cinnamon draws
+   its separator as a row of the look's menus: 38 px of space in CaramOS's, a line in macOS's and Unity's); the button
+   38 px tall, its words 19 px in from the card's side. */
+.calendar-background .popup-menu-item {
+  min-height: 0;
+  margin: 0 6px;
+  padding: 0 12px;
+}
+.calendar-background .popup-menu-item StLabel {
+  padding: 10px 0;
+}
+.calendar-background .popup-separator-menu-item {
+  height: 0;
+  -gradient-height: 0;
+  border: none;
+}
+/* Today (docs/acceptance.md, C5): filled with the look's accent, as on Xfce. Each look's Cinnamon theme drew its own:
+   Cinnamon-Delight (Unity) a faint grey square. Last: today is a weekend's day too. */
+.calendar-today,
+.calendar-today:hover,
+.calendar-today:focus,
+.calendar-today:active,
+.calendar-today:selected {
+  background-color: @ACCENT@;
+  color: @ONACCENT@;
+  font-weight: bold;
+}

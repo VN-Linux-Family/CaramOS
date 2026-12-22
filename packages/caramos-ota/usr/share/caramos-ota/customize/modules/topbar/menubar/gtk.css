@@ -1,0 +1,15 @@
+/* Xfce, at the user's level (~/.config/gtk-3.0/gtk.css): caramos-launcher gives its button a round patch at the
+   application's priority, over the theme (docs/system-design.md, mục 2). xfce4-panel reads this file once, when it
+   starts: nothing here changes with the mode; the patch and its colours are the theme's (topbar/menubar/xfce.css).
+   Cinnamon has none of these widgets. */
+/*@if start_here and style != 'islands'@*/
+
+/* The Start button on the top bar: lit as the bar's other items, by the theme, not as the plugin's round patch. */
+#caramos-launcher-1 #caramos-launcher-button,
+#caramos-launcher-1 #caramos-launcher-button:hover,
+#caramos-launcher-1 #caramos-launcher-button:active,
+#caramos-launcher-1 #caramos-launcher-button:checked {
+  padding: 0;
+  background-color: transparent;
+}
+/*@end@*/

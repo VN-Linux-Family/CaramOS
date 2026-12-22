@@ -112,6 +112,7 @@ FIXES = {
     "20261105120100_search_menu_while_composing": ("applet.js", "search while an input method composes a word"),
     "20261105120200_start_menu_file_search_without_freeze": ("applet.js", "file search without freezing the desktop"),
     "20261111090000_start_menu_ctrl_scroll_icon_size": ("appsview.js", "Ctrl + mouse wheel resizes the app icons"),
+    "20261216100100_start_menu_caramos_first": ("categoriesview.js", "the CaramOS folder first, also in a saved order"),
 }
 
 
@@ -153,7 +154,7 @@ PY
 # Nguồn PPA vào ISO cùng caramos-ota, nên bước này chạy sau.
 # Có .deb dựng sẵn (make -C packages/<thư mục> deb) thì cài bản đó, để dựng thử trước khi gói lên PPA.
 install_xfce_panel_plugins() {
-    local entry dir name arch deb
+    local entry dir name arch deb plugin_want plugin_have
     local -a local_debs=() from_ppa=()
     # <thư mục trong packages/>:<gói>:<kiến trúc trong tên .deb>
     for entry in xfce4-docklike-plugin:xfce4-docklike-plugin:amd64 xfce4-caramos-plugin:xfce4-caramos-plugin:amd64 \
@@ -188,6 +189,12 @@ CHROOT
     # xfce4-panel.xml của ISO có plugin Hiện màn hình nền (caramos-show-desktop, xfce4-caramos-plugin từ 1.1.0).
     chroot "$WORK_DIR/squashfs" test -f /usr/share/xfce4/panel/plugins/caramos-show-desktop.desktop \
         || error "xfce4-caramos-plugin cũ hơn 1.1.0: thanh tác vụ bản Xfce sẽ báo thiếu plugin Hiện màn hình nền."
+    # Launchpad nhận nguồn xong có khi vài giờ sau mới dựng, trong lúc đó PPA vẫn đưa bản cũ. Bản 1.6.0 dựng thử ngày
+    # 22/12 có plugin 2.0.0, nên menu Start và khay của CaramOS Looks không hiện: plugin trong ISO phải đủ mới.
+    plugin_want="$(sed -n '1s/.*(\(.*\)).*/\1/p' "$SCRIPT_DIR/packages/xfce4-caramos-plugin/debian/changelog")"
+    plugin_have="$(chroot "$WORK_DIR/squashfs" dpkg-query -W -f='${Version}' xfce4-caramos-plugin)"
+    dpkg --compare-versions "$plugin_have" ge "$plugin_want" \
+        || error "xfce4-caramos-plugin trong ISO là $plugin_have, cần $plugin_want. Đợi Launchpad dựng xong rồi chạy lại, hoặc dựng .deb (make -C packages/xfce4-caramos-plugin deb)."
     # Khi PPA chưa có xfdesktop4 của CaramOS, apt-get giữ bản của Ubuntu mà không báo lỗi: kiểm tra phiên bản.
     chroot "$WORK_DIR/squashfs" /bin/bash -c 'for p in xfdesktop4 xfdesktop4-data; do
             dpkg --compare-versions "$(dpkg-query -W -f="\${Version}" "$p")" ge 4.18.1-1build3+caramos1 || exit 1

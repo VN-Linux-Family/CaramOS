@@ -1,0 +1,52 @@
+{
+  "schema": 1,
+  "slot": "cursor",
+  "id": "win11",
+  "name": {
+    "vi": "Kiểu Windows 11",
+    "en": "Windows 11 style"
+  },
+  "set": "caramos-windows-cursors",
+  "preview_cursor": "caramos-windows-cursors",
+  "options": [
+    {
+      "key": "size",
+      "type": "choice",
+      "label": {
+        "vi": "Cỡ con trỏ",
+        "en": "Pointer size"
+      },
+      "default": "mouse",
+      "choices": [
+        {
+          "value": "mouse",
+          "label": {
+            "vi": "Mặc định của máy",
+            "en": "System default"
+          }
+        },
+        {
+          "value": "24",
+          "label": {
+            "vi": "Vừa (24)",
+            "en": "Medium (24)"
+          }
+        },
+        {
+          "value": "32",
+          "label": {
+            "vi": "Lớn (32)",
+            "en": "Large (32)"
+          }
+        },
+        {
+          "value": "48",
+          "label": {
+            "vi": "Rất lớn (48)",
+            "en": "Extra large (48)"
+          }
+        }
+      ]
+    }
+  ]
+}

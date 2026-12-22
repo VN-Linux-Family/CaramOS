@@ -1,0 +1,199 @@
+/* Taskbar "Đảo CaramOS" (CaramOS classic): three islands, the Start button's box, the window list's box and the right
+   zone, as CaramOS's theme draws them (Cinnamon-Delight, caramos-ota migration 20260803120000, and its dark copy).
+   Over that theme this sheet only writes what the person changed, so the classic look stays as the theme draws it.
+   Over another look's Cinnamon theme (the macOS look's MacTahoe) it draws the islands itself, with the same colours
+   (ISLAND, ILINE, IHOVER): that theme drew one bar across the screen and no island (owner, 17/12). */
+/*@if not OWN_THEME@*/
+#panel.panel-@{ position }@,
+.panel-@{ position }@ .panelLeft,
+.panel-@{ position }@ .panelCenter {
+  background-color: transparent;
+  background-gradient-direction: none;
+  background-image: none;
+  border: none;
+  box-shadow: none;
+}
+.panel-@{ position }@ .panelCenter {
+  padding-left: 0;
+  padding-right: 0;
+}
+.panel-@{ position }@ .panelLeft .applet-box,
+.panel-@{ position }@ .grouped-window-list-box,
+.panel-@{ position }@ .panelRight {
+  background-color: @{ rgba(auto(color, ISLAND), 1 - transparency / 100) }@;
+  background-gradient-direction: none;
+  background-image: none;
+  border: none;
+  border-radius: 999px;
+  margin-top: 4px;
+  margin-bottom: 4px;
+/*@if border == 'auto'@*/
+  box-shadow: @{ 'none' if transparency >= 100 else 'inset 0 0 0 1px ' + ILINE }@;
+/*@end@*/
+}
+.panel-@{ position }@ .grouped-window-list-box {
+  spacing: 0;
+}
+.panel-@{ position }@ .grouped-window-list-item-box {
+  margin-left: 0;
+}
+.panel-@{ position }@ .grouped-window-list-item-box:hover,
+.panel-@{ position }@ .grouped-window-list-item-box:focus {
+  border-radius: 999px;
+}
+.panel-@{ position }@ .panelRight > .applet-box:hover,
+.panel-@{ position }@ .panelRight > .applet-box:checked,
+.panel-@{ position }@ .panelRight > .systray .applet-box:hover,
+.panel-@{ position }@ .panelRight > .systray .applet-box:checked {
+  background-color: @IHOVER@;
+  border-radius: 999px;
+}
+/*@end@*/
+/*@if OWN_THEME and (color != 'auto' or transparency != TDEF)@*/
+.panel-@{ position }@ .panelLeft .applet-box,
+.panel-@{ position }@ .grouped-window-list-box,
+.panel-@{ position }@ .panelRight {
+  background-color: @{ rgba(auto(color, ISLAND), 1 - transparency / 100) }@;
+/*@if transparency >= 100 and border == 'auto'@*/
+  box-shadow: none;
+/*@end@*/
+}
+/*@end@*/
+/*@if border != 'auto'@*/
+.panel-@{ position }@ .panelLeft .applet-box,
+.panel-@{ position }@ .grouped-window-list-box,
+.panel-@{ position }@ .panelRight {
+/*@if border == 'none'@*/
+  box-shadow: none;
+/*@else@*/
+  box-shadow: inset 0 0 0 1px @{ LINE if border == 'hairline' else ACCENT if border == 'accent' else border_color if border == 'custom' else 'transparent' }@;
+/*@end@*/
+}
+/*@end@*/
+/*@if fg != 'auto'@*/
+#panel.panel-@{ position }@,
+.panel-@{ position }@ #panelLeft,
+.panel-@{ position }@ #panelCenter,
+.panel-@{ position }@ #panelRight,
+.panel-@{ position }@ .applet-box,
+.panel-@{ position }@ .applet-label,
+.panel-@{ position }@ .applet-icon,
+.panel-@{ position }@ .applet-box:hover,
+.panel-@{ position }@ .applet-box:checked,
+.panel-@{ position }@ .applet-box:hover .applet-label,
+.panel-@{ position }@ .applet-box:checked .applet-label,
+.panel-@{ position }@ .applet-box:hover .applet-icon,
+.panel-@{ position }@ .applet-box:checked .applet-icon {
+  color: @fg@;
+}
+/*@end@*/
+/*@if active_color != 'auto'@*/
+.panel-@{ position }@ .grouped-window-list-item-box:focus {
+  background-color: @active_color@;
+}
+/*@end@*/
+/*@if gap != 16@*/
+/* "Khoảng cách giữa icon": the taskbar's copy makes a button the icon and -caramos-gap wide (apply.GWL_GAP); 16 px,
+   as the theme has it, without it. */
+.panel-@{ position }@ .grouped-window-list-item-box {
+  -caramos-gap: @gap@px;
+}
+/*@end@*/
+/*@if clock_place == 'center' and CENTER_CLOCK@*/
+/* "Đồng hồ ở giữa thanh": the clock alone in the middle, an island as the theme draws the right one. */
+.panel-@{ position }@ .panelCenter {
+  background-color: @{ rgba(auto(color, ISLAND), 1 - transparency / 100) }@;
+  border-radius: 999px;
+/*@if border == 'none'@*/
+  box-shadow: none;
+/*@else@*/
+  box-shadow: inset 0 0 0 1px @{ LINE if border == 'auto' or border == 'hairline' else ACCENT if border == 'accent' else border_color }@;
+/*@end@*/
+  margin-top: 4px;
+  margin-bottom: 4px;
+  padding: 0 4px;
+}
+/*@end@*/
+/*@if workspaces_place != 'none'@*/
+/* "Không gian làm việc": Cinnamon's workspace switcher as buttons (apply.WS). The applet makes each button as tall as
+   the panel, so the dot or the number's pill is the label inside it; the one in use is longer or filled. */
+.panel-@{ position }@ .workspace-switcher {
+  padding: 0 4px;
+}
+.panel-@{ position }@ .workspace-button {
+  background-color: transparent;
+  background-gradient-direction: none;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+  width: @{ 14 if workspaces == 'dots' else 28 }@px;
+}
+/*@if workspaces == 'dots'@*/
+.panel-@{ position }@ .workspace-button:outlined {
+  width: 26px;
+}
+/*@end@*/
+.panel-@{ position }@ .workspace-button StLabel {
+/*@if workspaces == 'dots'@*/
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+  background-color: @{ rgba(auto(fg, TEXT), 0.35) }@;
+  color: transparent;
+  font-size: 1px;
+/*@else@*/
+  padding: 2px 8px;
+  border-radius: 999px;
+  background-color: @{ rgba(auto(fg, TEXT), 0.08) }@;
+  color: @{ auto(fg, TEXT) }@;
+  font-size: 0.85em;
+  font-weight: normal;
+/*@end@*/
+}
+.panel-@{ position }@ .workspace-button:hover StLabel {
+  background-color: @{ rgba(auto(fg, TEXT), 0.55 if workspaces == 'dots' else 0.16) }@;
+}
+.panel-@{ position }@ .workspace-button:outlined StLabel {
+/*@if workspaces == 'dots'@*/
+  width: 20px;
+/*@end@*/
+  background-color: @{ auto(fg, TEXT) }@;
+  color: @{ 'transparent' if workspaces == 'dots' else ('#1b1b1b' if light(auto(fg, TEXT)) else '#ffffff') }@;
+}
+/*@end@*/
+
+/* Owner (17/12): the clock under the pointer showed a grey square in its round island; every hover is a soft glow in
+   the island's own shape. The islands' colour is on panelCenter and panelRight, so a box there glows on its own; a
+   box of panelLeft is an island itself, so it keeps its colour and glows from inside.
+   At the theme's own layout the theme draws the hover, as before. */
+/*@if not OWN_THEME or clock_place != 'right' or right_split != 'one' or workspaces_place != 'none'@*/
+.panel-@{ position }@ .panelCenter .applet-box:hover,
+.panel-@{ position }@ .panelCenter .applet-box:checked,
+.panel-@{ position }@ .panelRight .applet-box:hover,
+.panel-@{ position }@ .panelRight .applet-box:checked {
+  background-color: @{ 'rgba(0, 0, 0, 0.06)' if VARIANT == 'light' else 'rgba(255, 255, 255, 0.08)' }@;
+  background-image: none;
+  border-radius: 999px;
+  box-shadow: none;
+}
+.panel-@{ position }@ .panelLeft .applet-box:hover,
+.panel-@{ position }@ .panelLeft .applet-box:checked {
+  background-color: @{ rgba(auto(color, ISLAND), 1 - transparency / 100) }@;
+  background-image: none;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 999px @{ 'rgba(0, 0, 0, 0.06)' if VARIANT == 'light' else 'rgba(255, 255, 255, 0.08)' }@;
+}
+/*@end@*/
+/*@if RIGHT_EMPTY@*/
+/* Nothing left at the right (the top bar took the tray, the clock and the Control Center): no island there, the
+   show-desktop corner alone. */
+.panel-@{ position }@ .panelRight {
+  background-color: transparent;
+  box-shadow: none;
+}
+/*@end@*/
+
+/* Owner 19/12: the battery's per cent as regular as the other words of the tray (the Control Center's own is bold). */
+.panel-@{ position }@ .caramos-cc-panel-battery {
+  font-weight: normal;
+}

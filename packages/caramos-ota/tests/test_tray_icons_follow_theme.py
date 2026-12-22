@@ -433,7 +433,7 @@ class XfceControlCenterTests(unittest.TestCase):
         return tray, ran, timeout_add
 
     def test_started_again_in_another_theme_draws_the_icons_again(self) -> None:
-        # Tùy biến turned the look dark and started the panel again: the new Control Center never saw the change.
+        # CaramOS Looks turned the look dark and started the panel again: the new Control Center never saw the change.
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / self.module.SEEN_FILE
             path.write_text("MacTahoe-Light\ncaramos-mactahoe-light\n", encoding="utf-8")

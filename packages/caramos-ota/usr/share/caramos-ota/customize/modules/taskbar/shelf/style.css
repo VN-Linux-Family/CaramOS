@@ -1,0 +1,249 @@
+/* Taskbar "Kệ CaramOS" (the new default look, design 3): a shelf along the bottom, 48 px with 32 px icons. "Kệ liền"
+   is one strip; "3 đảo" keeps CaramOS's three islands in the shelf's colours (Cinnamon-Delight's islands are not
+   under this look's window theme, so they are drawn here). See-through, no blur anywhere: Cinnamon has none, and
+   a blur would be drawn on the CPU of a computer without a graphics driver. */
+#panel.panel-@{ position }@ {
+/*@if style == 'shelf' and float@*/
+  /* "Kệ liền cách mép màn hình": the strip is a picture (strip.svg: fill, the "Viền" line, a soft shadow), cut in nine
+     so it stretches to any screen width; a see-through border of @float@ px keeps it off the screen edges and the
+     icons inside it (the panel is that much higher, module.json). */
+  background-color: transparent;
+  background-image: none;
+  border: @float@px solid transparent;
+  border-image: url("file://@ASSETS@/strip.svg") @{ float + max(radius, 2) }@ @{ float + max(radius, 2) }@ @{ float + max(radius, 2) }@ @{ float + max(radius, 2) }@;
+  border-radius: 0;
+  box-shadow: none;
+/*@else@*/
+/*@if style == 'shelf'@*/
+  background-color: @{ rgba(color, 1 - transparency / 100) }@;
+/*@else@*/
+  background-color: transparent;
+/*@end@*/
+  background-image: none;
+  border: none;
+/*@if style == 'shelf' and radius@*/
+/*@if position == 'bottom'@*/
+  border-radius: @radius@px @radius@px 0 0;  /* "Bo góc kệ liền": the top corners, the bottom ones meet the screen edge */
+/*@else@*/
+  border-radius: 0 0 @radius@px @radius@px;
+/*@end@*/
+/*@else@*/
+  border-radius: 0;
+/*@end@*/
+/*@if style == 'shelf' and border != 'auto' and border != 'none'@*/
+/*@if position == 'bottom'@*/
+  box-shadow: inset 0 1px 0 0 @{ LINE if border == 'hairline' or (border == 'auto' and style == 'islands') else ACCENT if border == 'accent' else border_color if border == 'custom' else 'transparent' }@;  /* "Viền": a line along the shelf's top edge */
+/*@else@*/
+  box-shadow: inset 0 -1px 0 0 @{ LINE if border == 'hairline' or (border == 'auto' and style == 'islands') else ACCENT if border == 'accent' else border_color if border == 'custom' else 'transparent' }@;  /* along its bottom edge */
+/*@end@*/
+/*@else@*/
+  box-shadow: none;
+/*@end@*/
+/*@end@*/
+}
+.panel-@{ position }@ .panelLeft,
+.panel-@{ position }@ .panelCenter,
+.panel-@{ position }@ .panelRight,
+.panel-@{ position }@ .grouped-window-list-box,
+.panel-@{ position }@ .panelLeft .applet-box {
+  background-color: transparent;
+  box-shadow: none;
+  border-radius: 0;
+}
+.panel-@{ position }@ .panelLeft {
+  padding-left: 8px;
+}
+.panel-@{ position }@ .panelRight {
+  padding-right: 8px;
+  spacing: 4px;
+}
+/*@if style == 'islands'@*/
+/* The middle island is the window list's own box, as CaramOS has it, the right one the right zone; 2 px from the
+   shelf's edges, so the marks fit under the icons inside the island. The taskbar's buttons are the icon and 14 px
+   high (its copy, apply.gwl_copy), taller than the island: its box keeps the shelf's height, and the island is a
+   picture inside it (island.svg, cut in nine to stretch along). */
+.panel-@{ position }@ .grouped-window-list-box {
+  background-color: transparent;
+  border-image: url("file://@ASSETS@/island.svg") @{ (icon + 16) // 2 }@ @{ (icon + 16) // 2 }@ @{ (icon + 16) // 2 }@ @{ (icon + 16) // 2 }@;
+  padding: 0 4px;
+}
+/*@if clock_place == 'center'@*/
+.panel-@{ position }@ .panelCenter,
+/*@end@*/
+.panel-@{ position }@ .panelRight {
+  background-color: @{ rgba(color, 1 - transparency / 100) }@;
+  border-radius: @{ (icon + 12) // 2 }@px;
+  box-shadow: inset 0 0 0 1px @{ LINE if border == 'hairline' or (border == 'auto' and style == 'islands') else ACCENT if border == 'accent' else border_color if border == 'custom' else 'transparent' }@;
+  margin-top: 2px;
+  margin-bottom: 2px;
+  margin-right: 4px;
+  padding-left: 4px;
+  padding-right: 4px;
+}
+/*@end@*/
+
+/* The round khế: its picture is the button (khe-circle), nothing drawn around it. */
+.panel-@{ position }@ .panelLeft .applet-box {
+  margin: 0;
+  padding: 0;
+}
+.panel-@{ position }@ .panelLeft .applet-box:hover,
+.panel-@{ position }@ .panelLeft .applet-box:checked {
+  background-color: transparent;
+}
+/* Pointed at, and while the launcher is open (launcher.js): a ring round the plate, as the other shelf buttons get a
+   patch; the button answers before the launcher's first frame. No blur: a blurred shadow is drawn on the CPU. */
+.panel-@{ position }@ .panelLeft .applet-box:hover,
+.panel-@{ position }@ .panelLeft .applet-box:checked {
+  border-radius: 999px;
+  box-shadow: 0 0 0 4px @PILL_HOVER@;
+}
+
+/* The right side: tray icons, the date and the status pills (their applets add .caramos-pill), Feedback & Help; a
+   32 px round patch when pointed at. */
+.panel-@{ position }@ .panelRight .applet-box {
+  margin: @{ (icon + (16 if style == 'shelf' else 12) - 32) // 2 }@px 0;
+  padding: 0 8px;
+  border-radius: 16px;
+}
+.panel-@{ position }@ .panelRight .applet-box.caramos-pill {
+  background-color: @{ rgba(auto(pill_color, PILL_PALE if light(color) else PILL_DEEP), PILL_PALE_ALPHA if light(color) else PILL_DEEP_ALPHA) }@;
+  padding: 0 12px;
+}
+.panel-@{ position }@ .panelRight .applet-box:hover,
+.panel-@{ position }@ .panelRight .applet-box:checked,
+.panel-@{ position }@ .systray .applet-box:hover,
+.panel-@{ position }@ .systray .applet-box:checked {
+  background-color: @HOVER@;
+  border-radius: 16px;
+}
+.panel-@{ position }@ .panelRight .applet-box.caramos-pill:hover,
+.panel-@{ position }@ .panelRight .applet-box.caramos-pill:checked {
+  background-color: @{ auto(pill_color, PILL_PALE_HOVER if light(color) else PILL_DEEP_HOVER) }@;
+}
+/*@if clock_place == 'center'@*/
+/* "Đồng hồ ở giữa thanh" (its island in "3 đảo", above): the date and its pill as at the right. */
+.panel-@{ position }@ .panelCenter .applet-box {
+  margin: @{ (icon + (16 if style == 'shelf' else 12) - 32) // 2 }@px 0;
+  padding: 0 8px;
+  border-radius: 16px;
+}
+.panel-@{ position }@ .panelCenter .applet-box.caramos-pill {
+  background-color: @{ rgba(auto(pill_color, PILL_PALE if light(color) else PILL_DEEP), PILL_PALE_ALPHA if light(color) else PILL_DEEP_ALPHA) }@;
+  padding: 0 12px;
+}
+.panel-@{ position }@ .panelCenter .applet-box:hover,
+.panel-@{ position }@ .panelCenter .applet-box:checked {
+  background-color: @HOVER@;
+}
+.panel-@{ position }@ .panelCenter .applet-box.caramos-pill:hover,
+.panel-@{ position }@ .panelCenter .applet-box.caramos-pill:checked {
+  background-color: @{ auto(pill_color, PILL_PALE_HOVER if light(color) else PILL_DEEP_HOVER) }@;
+}
+/*@end@*/
+.panel-@{ position }@ .applet-label {
+  font-weight: normal;  /* owner 19/12: regular in every look */
+}
+#panel.panel-@{ position }@,
+.panel-@{ position }@ #panelLeft,
+.panel-@{ position }@ #panelCenter,
+.panel-@{ position }@ #panelRight,
+.panel-@{ position }@ .applet-box,
+.panel-@{ position }@ .applet-label,
+.panel-@{ position }@ .applet-icon,
+.panel-@{ position }@ .applet-box:hover,
+.panel-@{ position }@ .applet-box:checked,
+.panel-@{ position }@ .applet-box:hover .applet-label,
+.panel-@{ position }@ .applet-box:checked .applet-label,
+.panel-@{ position }@ .applet-box:hover .applet-icon,
+.panel-@{ position }@ .applet-box:checked .applet-icon {
+  color: @{ auto(fg, TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff')) }@;
+}
+/*@if pill_color != 'auto' and fg == 'auto'@*/
+/* A pill colour of the person's own: the text on the pills reads on it. */
+.panel-@{ position }@ .panelRight .applet-box.caramos-pill,
+.panel-@{ position }@ .panelRight .applet-box.caramos-pill .applet-label,
+.panel-@{ position }@ .panelRight .applet-box.caramos-pill:hover .applet-label,
+.panel-@{ position }@ .panelRight .applet-box.caramos-pill:checked .applet-label {
+  color: @{ '#1b1b1b' if light(pill_color) else '#ffffff' }@;
+}
+/*@end@*/
+
+/* The apps: a button the shelf's height and the icon and -caramos-gap wide (the taskbar's copy, apply.GWL_GAP), so
+   the marks can sit under the 40 px plate: the plate and the marks are pictures, as tall as the shelf. */
+.panel-@{ position }@ .grouped-window-list-item-box {
+  border: none;
+  border-radius: 0;
+  margin: 0;
+  -caramos-gap: @gap@px;
+  background-color: transparent;
+  background-image: none;
+}
+.panel-@{ position }@ .grouped-window-list-item-box:hover {
+  background-color: transparent;
+  background-image: url("file://@ASSETS@/hover.svg");
+}
+.panel-@{ position }@ .grouped-window-list-item-box:active {
+  background-color: transparent;
+  background-image: url("file://@ASSETS@/run.svg");
+}
+.panel-@{ position }@ .grouped-window-list-item-box:active:hover {
+  background-image: url("file://@ASSETS@/run-hover.svg");
+}
+.panel-@{ position }@ .grouped-window-list-item-box:focus,
+.panel-@{ position }@ .grouped-window-list-item-box:focus:hover {
+  background-color: transparent;
+  background-image: url("file://@ASSETS@/focus.svg");
+}
+/*@if workspaces_place != 'none'@*/
+/* "Không gian làm việc": Cinnamon's workspace switcher as buttons (apply.WS). The applet makes each button as tall as
+   the panel, so the dot or the number's pill is the label inside it; the one in use is longer or filled. */
+.panel-@{ position }@ .workspace-switcher {
+  padding: 0 4px;
+}
+.panel-@{ position }@ .workspace-button {
+  background-color: transparent;
+  background-gradient-direction: none;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+  width: @{ 14 if workspaces == 'dots' else 28 }@px;
+}
+/*@if workspaces == 'dots'@*/
+.panel-@{ position }@ .workspace-button:outlined {
+  width: 26px;
+}
+/*@end@*/
+.panel-@{ position }@ .workspace-button StLabel {
+/*@if workspaces == 'dots'@*/
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+  background-color: @{ rgba(auto(fg, TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff')), 0.35) }@;
+  color: transparent;
+  font-size: 1px;
+/*@else@*/
+  padding: 2px 8px;
+  border-radius: 999px;
+  background-color: @{ rgba(auto(fg, TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff')), 0.08) }@;
+  color: @{ auto(fg, TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff')) }@;
+  font-size: 0.85em;
+  font-weight: normal;
+/*@end@*/
+}
+.panel-@{ position }@ .workspace-button:hover StLabel {
+  background-color: @{ rgba(auto(fg, TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff')), 0.55 if workspaces == 'dots' else 0.16) }@;
+}
+.panel-@{ position }@ .workspace-button:outlined StLabel {
+/*@if workspaces == 'dots'@*/
+  width: 20px;
+/*@end@*/
+  background-color: @{ auto(fg, TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff')) }@;
+  color: @{ 'transparent' if workspaces == 'dots' else ('#1b1b1b' if light(auto(fg, TEXT if light(color) == (VARIANT == 'light') else ('#1b1b1b' if light(color) else '#ffffff'))) else '#ffffff') }@;
+}
+/*@end@*/
+
+/* Owner 19/12: the battery's per cent as regular as the other words of the tray (the Control Center's own is bold). */
+.panel-@{ position }@ .caramos-cc-panel-battery {
+  font-weight: normal;
+}

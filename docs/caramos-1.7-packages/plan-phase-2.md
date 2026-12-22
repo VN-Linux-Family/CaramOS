@@ -41,7 +41,7 @@ Phase 2 holds ten design items (section 6) and about a hundred test cases of the
 
 - No phase-2 change reaches a 1.x user machine. The only ways something could: a caramos-ota or a rebuilt package on the main PPA, or a change on `main`.
   - caramos-ota test builds go only to `ppa:vietnamlinuxfamily/caram-os-test` (`make -C packages/caramos-ota upload-test N=<n>`, PR #277; created 21/12); `make upload` refuses any `~` (PR #275); TC-PKG-13 keeps both in CI.
-  - `caramos-desktop` test builds go to the main PPA until 1.7.0: no machine has a caramos-desktop package, and `upload-test` refuses once a released one is there.
+  - `caramos-desktop` test builds go to the main PPA until 1.7.0: no machine has a caramos-desktop package, and `upload-test` refuses once a released one is there. From `plan-phase-2e.md` Task 5 on they go to the test PPA too.
   - No rebuilt third-party package is uploaded in phase 2.
   - PRs go into `caramos-1.7-packages`. The only PRs into `main` are scheduled workflows that change nothing on machines (2a Task 11, 2c's ID-08 workflow), as design 6 item 10 requires for schedules.
 - Every build from the branch is a test build (`<base>~test<N>-0caramos1`, never committed, design 4.8); from 2a Task 2 on, the tools do this by themselves.
@@ -74,6 +74,8 @@ Twelve tasks: harness/lint gaps; branch build stamping; seeding helper; identity
 - `caramos-settings-xfce`: `62caramos-xfce-defaults`, `/usr/share/caramos/xfce` first in `XDG_CONFIG_DIRS` (DEF-06), channels, panel, Whisker, Thunar; never a symlink at `/etc/xdg/caramos-xfce` (PKG-11).
 
 ### 2e ISO from packages and the phase-2 gate (outline)
+
+The full plan is `plan-phase-2e.md` (23/12/2026); where the two differ, it holds.
 
 - `scripts/ota_bootstrap.sh` and `scripts/customize.sh`: local repository of the freshly built debs with the stamped caramos-ota (2a Task 9's `local_repo.py`), the Lotus source and key, `apt install caramos-desktop-<edition>`, then the image-only steps (design 4.7). Nothing may write `/etc/caramos-release` or a ledger before `caramos-settings-common` is configured, or the seed (2a Task 3) does nothing and ISO-08 fails; hooks 0100, 0200, 0250, 0900 shrink, 0150 and 0170 go; the overlay goes into packages except live-only files; on package-built images `ota_bootstrap.sh` no longer runs migrations (design 4.1.2); the ISO build marks the settings, branding and caramos-ota packages manually installed (design 4.1, ISO-08); AGENTS.md, CONTRIBUTING.md, Makefile targets updated. `build.yml` gets an optional `test_n` input for a branch ISO that goes with an upload (default 0).
 - Gate runs, recorded in `qa-runs/phase-2.md`: ISO-01..09, golden compare (ISO-04, M5) after the `qa-golden` fixes, REG-01..17 on the new ISO, PERF-01 and PERF-04, RUN-01/09/10/15, DEF-01/02/05..08, ID-01..04/06/07, CIN-02..05, PKG-09, OTA-05 (upload N+1 and watch the daily check; any migration merged from `main` since N runs on the package-built VM until the runner honours "superseded by package", so read the diff with that in mind), APP-01, MS-* in CI, PKG-04 `test_above_caramos_ota_1_6` reading ok after the 1.6.0 main merge, REL-01 re-run with the shorter 1.7.x list.

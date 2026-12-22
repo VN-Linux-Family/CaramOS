@@ -443,6 +443,34 @@ class HelperTests(HelperFixture):
             self.assertFalse((self.agent_state / name).exists(), name)
         self.assertTrue((self.agent_state / "files" / "picture.jpg").exists(), "the wallpaper keeps its picture")
 
+    def test_leave_says_what_was_not_put_back(self) -> None:
+        message = "browser: Firefox: /etc/firefox/policies/policies.json: a link; left as it is"
+        program = self.root / "agent-program"
+        program.write_text("")
+        for stderr, code, expected in ((f"{message}\n\nmanaged.json: full\n", 1, [message, "managed.json: full"]),
+                                       ("", 1, ["caramos-business-agent leave: 1"]),
+                                       ("", -9, ["caramos-business-agent leave: -9"]),
+                                       ("a warning\n", 0, None)):
+            with self.subTest(stderr=stderr, code=code), mock.patch.object(helper, "AGENT", str(program)), \
+                    mock.patch.object(helper.client, "pair", return_value=(agent_config(), "approved")):
+                helper.run(["pair", "192.168.1.5", "123456"])
+                managed = self.agent_state / "managed.json"
+                managed.write_text("{}")
+                done = subprocess.CompletedProcess([], code, "", stderr)
+                with mock.patch.object(helper.subprocess, "run", return_value=done):
+                    result = helper.run(["leave"])
+                self.assertEqual({"reboot": False, **({"not_put_back": expected} if expected else {})}, result)
+                self.assertFalse((self.etc / "agent.json").exists(), "it has left all the same")
+                self.assertTrue(managed.exists(), "what is still to be put back stays known")
+        # A model machine: said too, before its disk is copied.
+        with mock.patch.object(helper.client, "pair", return_value=(agent_config(), "approved")):
+            helper.run(["pair", "192.168.1.5", "123456"])
+        (self.etc / "machine-id").write_text("0123456789abcdef0123456789abcdef\n")
+        self.ssh.mkdir()
+        with mock.patch.object(helper, "leave", return_value={"reboot": False, "not_put_back": [message]}), \
+                mock.patch.object(helper.subprocess, "run"):
+            self.assertEqual({"enroll": False, "not_put_back": [message]}, helper.run(["prepare-image"]))
+
     def test_pair_with_a_file(self) -> None:
         data = enroll_file()
         path = self.root / "caramos-business-enroll.json"

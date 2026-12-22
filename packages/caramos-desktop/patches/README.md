@@ -2,25 +2,34 @@
 
 One patch per file: `<name>/<major.minor of the package>/<file name>.patch`, a diff from the package's own file to
 CaramOS's. `<file name>.1x-<id>.patch` is a diff from the same file to an older form that CaramOS 1.x left on machines.
-`tests/data/mint-22.3/index.tsv` lists the files and `tests/data/forms-1.x/index.tsv` the older forms.
+`tests/data/mint-22.3/index.tsv` and, for the Xfce edition, `tests/data/noble-xfce/index.tsv` list the files, and
+`tests/data/forms-1.x/index.tsv` the older forms.
 
 ## Licences
 
-The context lines and the removed lines come from Linux Mint's packages and keep their licence. The added lines are
-CaramOS's: 2026 Vietnam Linux Family, GPL-3+. The unchanged files in `tests/data/mint-22.3/<package>/` are Mint's alone.
-[`debian/copyright.d/60-cinnamon-code`](../debian/copyright.d/60-cinnamon-code) says the same in every package's
-copyright file; change both together.
+The context lines and the removed lines come from the packages and keep their licence. The added lines are CaramOS's:
+2026 Vietnam Linux Family, GPL-3+. The unchanged files in `tests/data/mint-22.3/<package>/` and
+`tests/data/noble-xfce/<package>/` are the packages' alone.
+[`debian/copyright.d/60-cinnamon-code`](../debian/copyright.d/60-cinnamon-code) and
+[`60-xfce-plugins`](../debian/copyright.d/60-xfce-plugins) say the same in every package's copyright file; change them
+and this file together.
 
-| Mint package | Patches | Licence of Mint's lines |
+| Package | Patches | Licence of its lines |
 | --- | --- | --- |
 | `cinnamon-common` (source `cinnamon`) | `running-dot`, `wallpaper-collection`, `lunar`, `hidden-password`, `tray-order`, `taskbar-room` | GPL-2+ |
 | `nemo-data` (source `nemo`) | `nemo-menu-spaces` | GPL-2+ |
 | `mintreport` | `mintreport-look` | GPL-3+ |
 | `mint-artwork` | none, only `linuxmint.xml` in the test data | GPL-3+ |
+| `xfce4-whiskermenu-plugin` | `whiskermenu-in-panel` | GPL-2+ |
+| `xfce4-docklike-plugin` | `docklike-in-panel` | GPL-3 |
+| `xfce4-panel` | `systray-in-panel` | GPL-2+ |
+| `gvfs-backends` (source `gvfs`) | none, only `goa.monitor` in the test data | LGPL-2+ |
 
 GPL-2+ is version 2 of the GNU General Public License or, at your option, any later version
-([text of version 2](https://www.gnu.org/licenses/old-licenses/gpl-2.0.txt)); GPL-3+ is version 3 or any later version
-([LICENSE](../../../LICENSE)). All of it comes without any warranty.
+([text of version 2](https://www.gnu.org/licenses/old-licenses/gpl-2.0.txt)); GPL-3 is version 3 alone, and GPL-3+
+version 3 or any later version ([LICENSE](../../../LICENSE)); LGPL-2+ is version 2 of the GNU Library General Public
+License or any later version ([text of version 2](https://www.gnu.org/licenses/old-licenses/lgpl-2.0.txt)). All of it
+comes without any warranty.
 
 Copyright holders, as each package's `/usr/share/doc/<package>/copyright` names them for these files (`Files: *`):
 
@@ -35,3 +44,10 @@ Copyright holders, as each package's `/usr/share/doc/<package>/copyright` names 
   Inc; 2006, Paolo Borelli; 1999-2000 and 2004, Red Hat, Inc; 2002, Sun Microsystems, Inc; 2005, Vincent Untz.
 - **`mintreport`**, <https://github.com/linuxmint/mintreport>: 2017, Linux Mint.
 - **`mint-artwork`**, <http://packages.linuxmint.com/pool/main/m/mint-artwork/>: 2012-2018, Linux Mint.
+- **`xfce4-whiskermenu-plugin`**, <https://gitlab.xfce.org/panel-plugins/xfce4-whiskermenu-plugin>: 2013, Graeme Gott.
+- **`xfce4-docklike-plugin`**, <https://gitlab.xfce.org/panel-plugins/xfce4-docklike-plugin>: 2019-2023, Nicolas Szabo;
+  2020-2023, David Keogh; 2003-2023, The Xfce development team.
+- **`xfce4-panel`**, <https://gitlab.xfce.org/xfce/xfce4-panel>, whose copyright file has no `Files: *`; the
+  holders of `plugins/systray/systray.c` are 2005-2007, Jasper Huijsmans; 2007-2010, Nick Schermer.
+- **`gvfs-backends`**, <https://gitlab.gnome.org/GNOME/gvfs>: 2002-2003, CodeFactory AB; 2001-2004 and 2006-2007, Red
+  Hat, Inc; 2007, David Zeuthen.

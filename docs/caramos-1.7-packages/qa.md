@@ -93,7 +93,7 @@ Mỗi VM dưới đây là bản sao của QA-C-154 hoặc QA-X-154, rồi đặ
 | VM | Tình huống | Cách tạo |
 |---|---|---|
 | QA-PPA-OFF | Nguồn PPA CaramOS bị tắt | Tắt trong Software Sources. |
-| QA-HOLD | Một gói cần thiết bị giữ | `apt-mark hold fcitx5` |
+| QA-HOLD | Một gói buộc phải nâng bị giữ | Cài `caramos-business` 0.4.2 rồi `apt-mark hold caramos-business`. Giữ `fcitx5` thì không chặn gì: gói meta không đòi phiên bản nào (đã thử, 23/12/2026). |
 | QA-DISK | Ổ còn dưới ngưỡng trống | Ghi một file lớn tới khi còn dưới ngưỡng `DISK` của OTA. |
 | QA-ECRYPT | Một tài khoản có thư mục nhà mã hóa (ecryptfs), không đăng nhập lúc bàn giao | `ecryptfs-migrate-home` cho tài khoản thứ hai. |
 | QA-MULTI | 5 tài khoản: 2 sạch, 2 đã chỉnh, 1 chưa đăng nhập lần nào | `adduser` |
@@ -589,7 +589,7 @@ Mọi test HO chạy qua đường OTA tự động trên VM, trừ khi ghi khá
   - Mong đợi: kết quả "xong", máy đạt M2, `qa-golden diff` sạch. Báo cáo hằng ngày gửi `version` là bản mới, không còn `wait`. `apt-mark showmanual` có các gói settings, branding và caramos-ota. Có dấu xong `/var/lib/caramos/handover-done`.
 - **TC-HO-02** (P0 · VM · GĐ4b) Đã xong thì không chạy lại, dở dang thì làm nốt.
   - Bước: sau bàn giao xong, ép chạy lại bước bàn giao. Trên một bản sao khác, cho bàn giao dừng ngay sau bước 3 (gói đã cài, chưa có dấu xong), rồi để lần kiểm sau chạy.
-  - Mong đợi: lần ép chạy lại thoát ngay, không gọi apt (log), kết quả "xong". Trên bản sao dừng giữa chừng, lần kiểm sau chạy lại bước 3 tới 5: các file dconf `00–03` cũ bị xóa, `accounts.json` có đủ tài khoản, có dấu xong, máy đạt M2. Việc có sẵn `caramos-settings-common` không làm bàn giao thoát sớm.
+  - Mong đợi: lần ép chạy lại thoát ngay, không gọi apt (log), kết quả "xong". Trên bản sao dừng giữa chừng, dù dòng của bản bàn giao đã về 0% (23/12/2026), lần kiểm sau chạy lại bước 3 tới 5: các file dconf `00–03` cũ bị xóa, `accounts.json` có đủ tài khoản, có dấu xong, máy đạt M2. Việc có sẵn `caramos-settings-common` không làm bàn giao thoát sớm.
 - **TC-HO-03** (P0 · VM · GĐ4b) Không chạy lúc dựng ISO, thoát ngay trên máy cài từ ISO.
   - Bước: dựng ISO từ gói với bản thử của caramos-ota có bước bàn giao, xem log của `ota_bootstrap`. Cài một máy từ ISO 1.7.0, rồi cho lên caramos-ota có bước bàn giao.
   - Mong đợi: `ota_bootstrap` không chạy migration nào. Trên máy đã cài, bước bàn giao đọc thấy sổ ghi máy được tạo bằng gói, thoát ngay, không gọi apt, không truy cập PPA, kết quả "xong".
@@ -608,11 +608,13 @@ Mọi test HO chạy qua đường OTA tự động trên VM, trừ khi ghi khá
   - Riêng `/boot` nằm ở phân vùng riêng, còn trống hơn 32 MB nhưng không đủ cho một initrd (22/12/2026): bàn giao xong, không báo lỗi, không gói nào dở dang, log ghi nguyên nhân, máy khởi động lại bình thường bằng initrd cũ.
 - **TC-HO-08** (P0 · VM · GĐ4b) PPA bị tắt (QA-PPA-OFF).
   - Mong đợi (máy đã có bản caramos-ota mới, rồi PPA mới bị tắt): "chờ", lý do `ppa-disabled`. Update Center có thông báo và nút "Bật lại nguồn cập nhật CaramOS". Bấm nút, nhập mật khẩu, thì nguồn được bật, lần kiểm sau bàn giao xong.
+  - Thêm (23/12/2026): trên một bản sao khác, xóa hẳn file nguồn của PPA. Kết quả phải giống hệt.
 - **TC-HO-08b** (P1 · VM · GĐ4b) PPA bị tắt từ trước, máy không nhận được bản caramos-ota mới.
   - Bước: đăng một thông báo thử trên kênh thông báo, nhắm các bản cũ hơn 1.7.0.
   - Mong đợi: máy hiện thông báo có link hướng dẫn bật lại nguồn. Bật lại theo hướng dẫn thì máy cập nhật và bàn giao bình thường.
 - **TC-HO-09** (P0 · VM · GĐ4b) Gói bị giữ (QA-HOLD).
-  - Mong đợi: "chờ", lý do `held`. Thông báo trong Update Center nêu đúng tên gói `fcitx5` và đúng lệnh `sudo apt-mark unhold fcitx5`. Chạy lệnh đó thì lần kiểm sau bàn giao xong.
+  - Mong đợi: "chờ", lý do `held`. Thông báo trong Update Center nêu đúng tên gói `caramos-business` và đúng lệnh `sudo apt-mark unhold caramos-business`. Chạy lệnh đó thì lần kiểm sau bàn giao xong.
+  - Thêm (23/12/2026): trên một bản sao khác chỉ giữ `fcitx5` ở bản cũ hơn, bàn giao xong, `fcitx5` vẫn bị giữ và vẫn ở phiên bản cũ.
 - **TC-HO-10** (P1 · VM · GĐ4b) Apt đang bận.
   - Bước: giữ khóa dpkg bằng một tiến trình khác lúc bàn giao.
   - Mong đợi: "chờ", lý do `apt-busy`, không thông báo.
@@ -632,6 +634,7 @@ Mọi test HO chạy qua đường OTA tự động trên VM, trừ khi ghi khá
 - **TC-HO-15** (P0 · VM · GĐ4b) App đã gỡ không quay lại.
   - Môi trường: QA-C-154, đã gỡ VLC.
   - Mong đợi: sau bàn giao, VLC vẫn không có. Bàn giao cài với `--no-install-recommends` (xem log apt).
+  - Thêm (23/12/2026): trên một bản sao đã gỡ một app nằm trong `mint-meta-cinnamon` (Lịch, `gnome-calendar`), app đó cũng không quay lại. Máy có `caramos-settings-common`, `caramos-settings-cinnamon` và `caramos-branding`, không có `caramos-desktop-cinnamon`, và log ghi lý do.
 - **TC-HO-16** (P0 · VM · GĐ4b) File `/etc` người dùng đã sửa (QA-ETC).
   - Mong đợi: file giữ nguyên, có `.dpkg-dist`, log có dòng `adopt: kept user file`, không có câu hỏi dpkg.
 - **TC-HO-17** (P0 · VM · GĐ4b) Máy tắt lâu (QA-OFFLINE).
@@ -640,7 +643,7 @@ Mọi test HO chạy qua đường OTA tự động trên VM, trừ khi ghi khá
   - Mong đợi: bàn giao không đụng tới các nguồn đó. Flatpak vẫn chạy.
 - **TC-HO-19** (P0 · VM · GĐ4b) Đánh dấu "đã có gói thay".
   - Bước: đưa lên một bản thử có một migration mới hơn bước bàn giao, được đánh dấu "đã có gói thay".
-  - Mong đợi: trên máy đã bàn giao, migration đó không chạy. Trên máy đang chờ bàn giao (như HO-04), migration đó vẫn chạy, bước bàn giao vẫn chờ, và phiên bản không tăng.
+  - Mong đợi: trên máy đã bàn giao, migration đó không chạy. Nếu gói có bước theo người dùng làm cùng việc đó, bước này chạy ở lần đăng nhập sau của tài khoản đã có (`baseline` trong `accounts.json` nhỏ hơn số của bước, 23/12/2026). Trên máy đang chờ bàn giao (như HO-04), migration đó vẫn chạy, bước bàn giao vẫn chờ, và phiên bản không tăng.
 - **TC-HO-20** (P0 · VM · GĐ4b) Máy bàn giao giống máy cài mới.
   - Bước: bàn giao QA-C-152, QA-X-152, QA-C-154 (trước khi áp bộ "đã chỉnh"), QA-X-154 (trước khi áp bộ "đã chỉnh"), rồi `qa-golden diff` với máy cài từ ISO 1.7.0 đã cập nhật lên cùng bản.
   - Mong đợi: không có khác biệt ngoài danh sách cho phép. Kiểm cả phần giao diện của 1.6.x.
@@ -660,9 +663,10 @@ Mọi test HO chạy qua đường OTA tự động trên VM, trừ khi ghi khá
 - **TC-HO-26** (P0 · VM · GĐ4b) Kiểm bản desktop trước khi gọi apt.
   - Môi trường: QA-BOTH (Cinnamon cài thêm Xfce); một bản sao của QA-C-154 có `EDITION` trong `/etc/linuxmint/info` sửa thành MATE.
   - Mong đợi: trên QA-BOTH, bàn giao cài `caramos-desktop-cinnamon` theo `/etc/linuxmint/info`, không cài gói meta Xfce. Trên bản sao MATE, bước bàn giao ghi lỗi rõ ràng vào log trước khi gọi apt: không gói nào được cài, không có chuyển hướng nào (`qa-golden diff` chỉ khác ở log).
+  - Thêm (23/12/2026): trên một bản sao của QA-X-154 chỉ có `mint-info-xfce` mà `EDITION` ghi Cinnamon, bàn giao cài `caramos-desktop-xfce`.
 - **TC-HO-27** (P0 · VM · GĐ4b) Thiếu gói lúc khởi động.
   - Bước: để lần kiểm ban ngày tải sẵn gói và hẹn bàn giao lúc khởi động; xóa các gói đã tải trong `/var/cache/apt/archives`; tắt mạng của VM; khởi động lại.
-  - Mong đợi: bàn giao trả về "chờ" với mã `not-downloaded` ngay, không chờ mạng; màn đăng nhập hiện trong thời gian bình thường (A7). Bật lại mạng thì lần kiểm sau tải lại, và lần khởi động sau đó bàn giao xong.
+  - Mong đợi: bàn giao trả về "chờ" với mã `not-downloaded` ngay, không chờ mạng, không hiện màn hình cập nhật; màn đăng nhập hiện trong thời gian bình thường (A7). Bật lại mạng thì lần kiểm sau tải lại, và lần khởi động sau đó bàn giao xong.
 - **TC-HO-28** (P0 · VM · GĐ4b) Nguồn Lotus trên máy 1.x.
   - Môi trường: QA-C-154, QA-X-154 (có `fcitx5-lotus.list` và khóa do hook 0150 ghi).
   - Mong đợi: sau bàn giao, hai file thuộc `caramos-settings-common` (`dpkg -S`), máy chỉ có một nguồn Lotus, `apt update` không báo lỗi, và Lotus vẫn nâng được từ kho của nó.

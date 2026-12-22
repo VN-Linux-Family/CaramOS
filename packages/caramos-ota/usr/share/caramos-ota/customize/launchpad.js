@@ -23,6 +23,10 @@ const homesearch = require('./homesearch');
 const VI = GLib.get_language_names()[0].startsWith('vi');
 const tr = (vi, en) => (VI ? vi : en);
 
+// Actors take real pixels, while St scales the stylesheet's lengths and the icons' sizes by the desktop's 100 % or
+// 200 %: every length given to an actor goes through px(), or the menu is half its size at 200 % (Mkt, 22/12).
+const px = n => n * (global.ui_scale || 1);
+
 // The grid's size and its groups: CaramOS Looks' options for Launchpad (Menu Start), written by the engine
 // (apply.LP_OPTIONS) with those not at their default only, read at each opening.
 const OPTIONS = GLib.build_filenamev([GLib.get_home_dir(), '.config', 'caramos', 'look', 'launchpad.json']);
@@ -93,14 +97,14 @@ function dimFor(blur) {
     try {
         // A 16 x 16 copy is enough for the mean, and JPEG decodes it scaled down, so it costs next to nothing.
         const pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(blur, 16, 16, false);
-        const px = pb.get_pixels();
+        const pixels = pb.get_pixels();
         const n = pb.get_n_channels();
         const stride = pb.get_rowstride();
         let sum = 0;
         for (let y = 0; y < pb.get_height(); y++) {
             for (let x = 0; x < pb.get_width(); x++) {
                 const i = y * stride + x * n;
-                sum += 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2];
+                sum += 0.2126 * pixels[i] + 0.7152 * pixels[i + 1] + 0.0722 * pixels[i + 2];
             }
         }
         return dimForLightness(sum / (pb.get_width() * pb.get_height()) / 255);
@@ -166,18 +170,18 @@ var Launchpad = class Launchpad {
         this.actor.add_child(dim);
 
         // Grid geometry: Launchpad keeps wide side margins and a 7 x 5 grid (COLS x ROWS: the look's options).
-        const gridW = Math.min(Math.round(mon.width * 0.76), 1500);
+        const gridW = Math.min(Math.round(mon.width * 0.76), px(1500));
         const gridH = Math.round(mon.height * 0.70);
         this.cellW = Math.floor(gridW / COLS);
         this.cellH = Math.floor(gridH / ROWS);
-        this.iconSize = Math.round(Math.min(96, this.cellH * 0.62, this.cellW * 0.52));
+        this.iconSize = Math.round(Math.min(96, this.cellH * 0.62 / px(1), this.cellW * 0.52 / px(1)));
         this.gridX = Math.round((mon.width - this.cellW * COLS) / 2);
         this.gridY = Math.round(mon.height * 0.135);
 
         this.search = new St.Entry({style_class: 'caramos-lp-search', hint_text: tr('Tìm kiếm', 'Search'), can_focus: true,
                                     track_hover: true});
         this.search.set_primary_icon(new St.Icon({icon_name: 'edit-find-symbolic', style_class: 'caramos-lp-search-icon'}));
-        const searchW = Math.max(240, Math.round(mon.width * 0.14));
+        const searchW = Math.max(px(240), Math.round(mon.width * 0.14));
         this.search.set_width(searchW);
         this.search.set_position(Math.round((mon.width - searchW) / 2), Math.round(mon.height * 0.055));
         this.actor.add_child(this.search);
@@ -279,7 +283,7 @@ var Launchpad = class Launchpad {
         if (this.shown.length === 0) {
             const none = new St.Label({style_class: 'caramos-lp-empty', text: tr('Không tìm thấy ứng dụng', 'No apps found')});
             this.pages.add_child(none);
-            none.set_position(Math.round(this.mon.width / 2 - 120), Math.round(this.mon.height * 0.4));
+            none.set_position(Math.round(this.mon.width / 2 - px(120)), Math.round(this.mon.height * 0.4));
         }
         if (pageCount > 1) {
             for (let p = 0; p < pageCount; p++) {
@@ -299,8 +303,8 @@ var Launchpad = class Launchpad {
     // A folder's icon: the first four icons of its apps, two by two, on a round plate the size of an app icon.
     _folderIcon(group) {
         const small = Math.round(this.iconSize * 0.36);
-        const plate = new St.BoxLayout({vertical: true, style_class: 'caramos-lp-folder', width: this.iconSize,
-                                        height: this.iconSize});
+        const plate = new St.BoxLayout({vertical: true, style_class: 'caramos-lp-folder', width: px(this.iconSize),
+                                        height: px(this.iconSize)});
         plate.style = `padding: ${Math.round(this.iconSize * 0.1)}px; spacing: ${Math.round(this.iconSize * 0.08)}px;`
             + ` border-radius: ${Math.round(this.iconSize * 0.24)}px;`;
         for (let r = 0; r < 2; r++) {
@@ -322,7 +326,7 @@ var Launchpad = class Launchpad {
         const label = new St.Label({style_class: 'caramos-lp-label', text: app.apps ? app.name : app.get_name(),
                                     x_align: Clutter.ActorAlign.CENTER});
         label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
-        label.set_width(this.cellW - 16);
+        label.set_width(this.cellW - px(16));
         label.clutter_text.set_line_alignment(Pango.Alignment.CENTER);
         box.add(label, {x_fill: true});
         button.set_child(box);

@@ -36,6 +36,9 @@ function readOptions() {
     ROWS = o['pin-rows'] >= 1 && o['pin-rows'] <= 3 ? o['pin-rows'] : 3;
     RECS = [0, 2, 4, 6].includes(o.recommended) ? o.recommended : 6;
 }
+// Actors take real pixels, while St scales the stylesheet's lengths and the icons' sizes by the desktop's 100 % or
+// 200 %: every length given to an actor goes through px(), or the menu is half its size at 200 % (Mkt, 22/12).
+const px = n => n * (global.ui_scale || 1);
 const WIDTH = 640;
 const PAD = 32;                                // content inset from the panel's sides
 const CELL_W = (WIDTH - 2 * PAD) / COLS;       // 96, as in Windows 11
@@ -174,11 +177,11 @@ var WinStart = class WinStart {
         this.actor = new St.Widget({style_class: 'caramos-ws-catcher', reactive: true, x: mon.x, y: mon.y,
                                     width: mon.width, height: mon.height});
         const barH = this._panelHeight();
-        const height = Math.min(720, mon.height - barH - 24);
+        const height = Math.min(px(720), mon.height - barH - px(24));
         this.panel = new St.BoxLayout({style_class: 'caramos-ws', vertical: true, reactive: true,
-                                       width: WIDTH, height});
-        this.panel.set_position(Math.round((mon.width - WIDTH) / 2),
-                                this._atTop() ? barH + 12 : mon.height - barH - 12 - height);
+                                       width: px(WIDTH), height});
+        this.panel.set_position(Math.round((mon.width - px(WIDTH)) / 2),
+                                this._atTop() ? barH + px(12) : mon.height - barH - px(12) - height);
         this.actor.add_child(this.panel);
 
         const top = new St.BoxLayout({style_class: 'caramos-ws-top'});
@@ -231,7 +234,7 @@ var WinStart = class WinStart {
 
         if (this._animate()) {
             this.panel.opacity = 0;
-            this.panel.translation_y = this._atTop() ? -48 : 48;
+            this.panel.translation_y = px(this._atTop() ? -48 : 48);
             this.panel.ease({opacity: 255, translation_y: 0, duration: 240, mode: Clutter.AnimationMode.EASE_OUT_CUBIC});
         }
     }
@@ -241,10 +244,10 @@ var WinStart = class WinStart {
     _fitHeight(barH, full) {
         if (ROWS === 3 && RECS === 6) return;
         this.panel.height = -1;
-        const [, natural] = this.panel.get_preferred_height(WIDTH);
-        const height = Math.min(full, Math.ceil(natural) + 24);  // the space under the last row, as above the first
+        const [, natural] = this.panel.get_preferred_height(px(WIDTH));
+        const height = Math.min(full, Math.ceil(natural) + px(24));  // the space under the last row, as above the first
         this.panel.height = height;
-        this.panel.y = this._atTop() ? barH + 12 : this.mon.height - barH - 12 - height;
+        this.panel.y = this._atTop() ? barH + px(12) : this.mon.height - barH - px(12) - height;
     }
 
     close() {
@@ -303,7 +306,7 @@ var WinStart = class WinStart {
             const rec = new St.BoxLayout({style_class: 'caramos-ws-recs', vertical: true});
             for (let r = 0; r * 2 < recent.length; r++) {
                 const row = new St.BoxLayout({});
-                recent.slice(r * 2, r * 2 + 2).forEach(info => row.add(this._recItem(info, (WIDTH - 2 * PAD) / 2)));
+                recent.slice(r * 2, r * 2 + 2).forEach(info => row.add(this._recItem(info, px(WIDTH - 2 * PAD) / 2)));
                 rec.add(row);
             }
             this.body.add(rec);
@@ -413,7 +416,7 @@ var WinStart = class WinStart {
 
     _tile(app) {
         const button = new St.Button({style_class: 'caramos-ws-tile', reactive: true, track_hover: true,
-                                      width: CELL_W, height: CELL_H});
+                                      width: px(CELL_W), height: px(CELL_H)});
         const box = new St.BoxLayout({vertical: true, style_class: 'caramos-ws-tile-box'});
         box.add(app.create_icon_texture(32), {x_fill: false, x_align: St.Align.MIDDLE, y_fill: false});
         const lines = [0, 1].map(() => {
@@ -434,7 +437,7 @@ var WinStart = class WinStart {
     // Windows 11 lets a pinned name take two lines: break it after the last word that fits the first line and
     // ellipsize the rest on the second. Measured once the labels are on stage, where the theme's font applies.
     _fitLabels() {
-        const max = CELL_W - 10;
+        const max = px(CELL_W - 10);
         for (const {lines, text} of this._fit) {
             const [first, second] = lines;
             // Pango measures directly: a label's preferred width stays cached until the next relayout.
@@ -607,7 +610,7 @@ var WinStart = class WinStart {
         const [, w] = fly.get_preferred_width(-1);
         const [, h] = fly.get_preferred_height(w);
         const x = alignRight ? ax + anchor.width - w : ax;
-        fly.set_position(Math.round(x - this.mon.x), Math.round(ay - this.mon.y - h - 6));
+        fly.set_position(Math.round(x - this.mon.x), Math.round(ay - this.mon.y - h - px(6)));
         this._fly = fly;
         this._flyAnchor = anchor;
     }

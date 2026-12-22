@@ -47,7 +47,8 @@ class TodayApplet extends Applet.Applet {
         this._days = this._options.weekday === 'short' ? SHORT_DAYS : DAYS;
         const box = new St.BoxLayout({ style_class: 'caramos-today-box' });
         // The moon as it is tonight, drawn from the lunar day, where Windows shows the weather.
-        const icon = new St.DrawingArea({ style_class: 'caramos-today-moon', width: 22, height: 22 });
+        const size = 22 * (global.ui_scale || 1);  // an actor's length: real pixels, twice as many at 200 %
+        const icon = new St.DrawingArea({ style_class: 'caramos-today-moon', width: size, height: size });
         icon.connect('repaint', area => this._drawMoon(area));
         this._moon = icon;
         icon.visible = this._options.moon !== false;  // "Hình trăng" off: the date alone

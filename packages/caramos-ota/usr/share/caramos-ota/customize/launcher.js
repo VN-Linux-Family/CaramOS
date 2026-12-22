@@ -110,6 +110,9 @@ function glassPicture() {
 }
 
 // How a name breaks over two lines, measured once per name for the session: [first line, second line, too wide].
+// Actors take real pixels, while St scales the stylesheet's lengths and the icons' sizes by the desktop's 100 % or
+// 200 %: every length given to an actor goes through px(), or the menu is half its size at 200 % (Mkt, 22/12).
+const px = n => n * (global.ui_scale || 1);
 const FITS = new Map();
 // Vietnamese as written, English for a session in any other language (as CaramOS Looks's words.py).
 const VI = GLib.get_language_names()[0].startsWith('vi');
@@ -277,31 +280,34 @@ var Launcher = class Launcher {
 
         // "Cỡ bảng": 0.85 or 1.2 times, never more than the screen less the shelf and 8 px around.
         const scale = {small: 0.85, large: 1.2}[this.o.size] || 1;
-        const height = Math.min(Math.round(HEIGHT * scale), mon.height - barH - 2 * GAP);
-        const width = Math.min(Math.round(WIDTH * scale), mon.width - 2 * GAP);
+        const gap = px(GAP), shade = px(SHADE);
+        if (this._ui !== px(1)) FITS.clear();   // the widths in it are of the other scale
+        this._ui = px(1);
+        const height = Math.min(Math.round(px(HEIGHT) * scale), mon.height - barH - 2 * gap);
+        const width = Math.min(Math.round(px(WIDTH) * scale), mon.width - 2 * gap);
         // "Chỗ mở": by the Start button (its left edge, kept 8 px inside the screen), or the middle of the screen less
         // the shelf.
         const area = mon.y + (this._atTop() ? barH : 0), free = mon.height - barH;
-        let x = mon.x + GAP, y = this._atTop() ? area + GAP : area + free - GAP - height;
+        let x = mon.x + gap, y = this._atTop() ? area + gap : area + free - gap - height;
         if (this.o.place === 'center') {
             x = mon.x + Math.round((mon.width - width) / 2);
             y = area + Math.round((free - height) / 2);
         } else if (this.applet.actor) {
             const [bx] = this.applet.actor.get_transformed_position();
-            x = Math.max(mon.x + GAP, Math.min(Math.round(bx), mon.x + mon.width - GAP - width));
+            x = Math.max(mon.x + gap, Math.min(Math.round(bx), mon.x + mon.width - gap - width));
         }
         // The bubble over its shadow, which is a picture (the theme's .caramos-ln-shade): neither the shadow nor the
         // holder takes clicks, so a click in the shadow is a click outside (_onCaptured). No layer over the whole
         // screen: showing one made every opening repaint all of it.
-        this.bubble = new St.Widget({width: width + 2 * SHADE, height: height + 2 * SHADE});
-        this.bubble.set_position(x - SHADE, y - SHADE);
-        this._shade = new St.Widget({style_class: 'caramos-ln-shade', width: width + 2 * SHADE,
-                                     height: height + 2 * SHADE});
+        this.bubble = new St.Widget({width: width + 2 * shade, height: height + 2 * shade});
+        this.bubble.set_position(x - shade, y - shade);
+        this._shade = new St.Widget({style_class: 'caramos-ln-shade', width: width + 2 * shade,
+                                     height: height + 2 * shade});
         this.bubble.add_child(this._shade);
         // The glass (glassPicture), as big as the bubble and under it: the bubble's colour, see-through by "Độ trong
         // suốt", lies on it.
         this._glass = new St.Widget({style_class: 'caramos-ln-glass', width, height});
-        this._glass.set_position(SHADE, SHADE);
+        this._glass.set_position(shade, shade);
         this.bubble.add_child(this._glass);
         // What _fitHeight needs to stand a shorter bubble where this one stands.
         this._maxHeight = height;
@@ -309,7 +315,7 @@ var Launcher = class Launcher {
         this._place = {y, bottom: y + height, middle: y + height / 2, x};
         this.panel = new St.BoxLayout({style_class: 'caramos-ln' + (this.list ? ' caramos-ln-list' : ''), vertical: true,
                                        reactive: true, width, height});
-        this.panel.set_position(SHADE, SHADE);
+        this.panel.set_position(shade, shade);
         this.bubble.add_child(this.panel);
         this.actor = this.bubble;
 
@@ -330,7 +336,7 @@ var Launcher = class Launcher {
         if (this.o.groups === 'sidebar') {
             // "Cột nhóm bên trái": the groups in a column, the chosen one's apps beside it.
             const mid = new St.BoxLayout({style_class: 'caramos-ln-mid'});
-            const sideScroll = new St.ScrollView({style_class: 'caramos-ln-side-scroll vfade', width: SIDE});
+            const sideScroll = new St.ScrollView({style_class: 'caramos-ln-side-scroll vfade', width: px(SIDE)});
             sideScroll.set_policy(St.PolicyType.NEVER, St.PolicyType.AUTOMATIC);
             sideScroll.overlay_scrollbars = true;  // the names get the column's whole width
             this.side = new St.BoxLayout({style_class: 'caramos-ln-sidebar', vertical: true});
@@ -357,7 +363,7 @@ var Launcher = class Launcher {
         const node = this.panel.get_theme_node();
         const frame = node.get_border_width(St.Side.LEFT) + node.get_border_width(St.Side.RIGHT);
         const [, bar] = this.scroll.vscroll.get_preferred_width(-1);
-        this._cells(Math.round(WIDTH * scale), frame, Math.ceil(bar));
+        this._cells(Math.round(px(WIDTH) * scale), frame, Math.ceil(bar));
     }
 
     // Columns, cells and icons for a bubble this wide ("Cỡ bảng", not cut down to a small screen: it scrolls), as
@@ -368,21 +374,22 @@ var Launcher = class Launcher {
     // own). The bubble stays on the side it opens from: its bottom over a shelf below, its middle in the middle.
     _fitHeight() {
         if (!this.panel || !this._maxHeight) return;
+        const shade = px(SHADE);
         let height = this._maxHeight;
         if (!this.side && !(this._rest || this._restId)) {
             this.panel.height = -1;
             const [, natural] = this.panel.get_preferred_height(this._width);
-            height = Math.min(this._maxHeight, Math.max(Math.ceil(natural), MIN_HEIGHT));
+            height = Math.min(this._maxHeight, Math.max(Math.ceil(natural), px(MIN_HEIGHT)));
         }
         this.panel.height = height;
-        this._shade.height = height + 2 * SHADE;
+        this._shade.height = height + 2 * shade;
         this._glass.height = height;
-        this.bubble.height = height + 2 * SHADE;
+        this.bubble.height = height + 2 * shade;
         const p = this._place;
         let y = p.y;
         if (this.o.place === 'center') y = Math.round(p.middle - height / 2);
         else if (!this._atTop()) y = p.bottom - height;
-        this.bubble.set_position(p.x - SHADE, y - SHADE);
+        this.bubble.set_position(p.x - shade, y - shade);
         // At each opening: the wallpaper may have changed while it was closed.
         const style = this._glassStyle(p.x, y);
         if (this._glass.style !== style) this._glass.style = style;
@@ -397,18 +404,19 @@ var Launcher = class Launcher {
         const scale = Math.max(mon.width / pic.width, mon.height / pic.height);
         const w = Math.ceil(pic.width * scale), h = Math.ceil(pic.height * scale);
         const left = Math.round((mon.width - w) / 2) - (x - mon.x), top = Math.round((mon.height - h) / 2) - (y - mon.y);
-        return `background-image: url("${pic.uri}"); background-size: ${w}px ${h}px; ` +
-            `background-position: ${left}px ${top}px;`;
+        const u = px(1);   // a style's lengths: St scales them
+        return `background-image: url("${pic.uri}"); background-size: ${w / u}px ${h / u}px; ` +
+            `background-position: ${left / u}px ${top / u}px;`;
     }
 
     _cells(width, frame, bar) {
         const o = this.o;
         this.cols = o.columns;
         this.icon = o['icon-size'] !== null ? o['icon-size'] : this.list ? 24 : 48;
-        const content = width - (o.groups === 'sidebar' ? SIDE : 0);
-        this.cellW = Math.floor((content - frame - 2 * PAD - bar) / this.cols);
+        const content = width - (o.groups === 'sidebar' ? px(SIDE) : 0);
+        this.cellW = Math.floor((content - frame - 2 * px(PAD) - bar) / this.cols);
         // A tile: the icon, then two lines of name (112 px for 48 px icons); a line of a list: one line of name.
-        this.cellH = this.list ? Math.max(this.icon, 20) + 12 : this.icon + 64;
+        this.cellH = px(this.list ? Math.max(this.icon, 20) + 12 : this.icon + 64);
         // A folder's plate is as big as an icon: its inset, gaps and corners scale with it, and its four icons fit.
         const k = this.icon / 48;
         this.plate = {pad: Math.round(3 * k), gap: Math.max(Math.round(2 * k), 1), radius: Math.round(16 * k)};
@@ -849,7 +857,7 @@ var Launcher = class Launcher {
     // syllables: "Trung tâm / cập nhật"); the rest ellipsized on the second. Measured once the labels have their
     // style, where the theme's font applies (as winstart.js).
     _fitLabels() {
-        const max = this.cellW - 12;
+        const max = this.cellW - px(12);
         for (const {lines, text} of this._fit) {
             const [first, second] = lines;
             const known = FITS.get(text);

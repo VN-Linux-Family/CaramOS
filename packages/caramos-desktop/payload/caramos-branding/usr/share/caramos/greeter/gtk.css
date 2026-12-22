@@ -1,0 +1,20 @@
+/* CaramOS: the names on the login screen read on the light wallpaper (migrations 20261210190000_login_names_readable and
+   20261213200100_login_list_readable). */
+.lightdm label {
+  text-shadow: 0 1px 2px black, 0 0 2px black, 0 0 1px black;
+}
+/* The accounts not selected, which stand on the wallpaper: dark text. The selected one stays white on its box. */
+.lightdm > widget > widget > grid > grid > label {
+  color: rgba(0, 0, 0, 0.8);
+  text-shadow: 0 0 2px rgba(255, 255, 255, 0.8), 0 0 1px rgba(255, 255, 255, 0.8);
+}
+/* The back button beside the list of desktop sessions: a dark square like the list's box, so its white arrow shows
+   on the light wallpaper (migration 20261215100100_login_back_button_visible). */
+widget:not(.lightdm) > button.lightdm:not(.option-button):not(.toggle-button) {
+  background-image: none;
+  background-color: rgba(0, 0, 0, 0.4);
+  border-radius: 8px;
+}
+widget:not(.lightdm) > button.lightdm:not(.option-button):not(.toggle-button):hover {
+  background-color: rgba(0, 0, 0, 0.6);
+}

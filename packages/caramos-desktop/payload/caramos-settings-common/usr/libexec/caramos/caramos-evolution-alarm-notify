@@ -1,0 +1,23 @@
+#!/bin/sh
+# CaramOS (caramos-ota): Evolution's reminder daemon starts the Evolution data server (four processes,
+# ~55 MiB). Start it once the user has something to be reminded of: an event or task in a local calendar
+# (GNOME Calendar), or a calendar account or subscription. Until then, check once a minute.
+data="${XDG_DATA_HOME:-$HOME/.local/share}/evolution"
+config="${XDG_CONFIG_HOME:-$HOME/.config}/evolution"
+
+has_reminders() {
+    command -v evolution >/dev/null 2>&1 && return 0
+    grep -qs -e 'BEGIN:VEVENT' -e 'BEGIN:VTODO' "$data"/calendar/*/calendar.ics "$data"/tasks/*/tasks.ics && return 0
+    for source in "$config"/sources/*.source; do
+        case "${source##*/}" in
+            '*.source' | system-proxy.source) ;;
+            *) return 0 ;;
+        esac
+    done
+    return 1
+}
+
+until has_reminders; do
+    sleep 60
+done
+exec /usr/libexec/evolution-data-server/evolution-alarm-notify "$@"

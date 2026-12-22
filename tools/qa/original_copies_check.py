@@ -5,7 +5,7 @@ caramos-branding and caramos-settings-common put the original of other packages'
 Mint's GRUB file, ...). They look for a copy whose md5 is the one dpkg has recorded, in
 /usr/share/caramos/originals/<Mint release>/<path>, and without one they only write a log line. So each new content of
 such a file needs a new copy. This check reads the newest packages of Mint and Ubuntu and names every file that has no
-copy yet (COPIES). It also looks at four files that have no copy, but that CaramOS counts on (EXAMINED).
+copy yet (COPIES). It also looks at six files that have no copy, but that CaramOS counts on (EXAMINED).
 
     python3 -I tools/qa/original_copies_check.py [--add] [--packages DIR]
         [--mirror http://packages.linuxmint.com] [--dist zena]
@@ -137,12 +137,24 @@ def _logo_reasons(text: str) -> list[str]:
     return new + [f"destination {path} is gone" for path in LOGO_DESTINATIONS if path not in found]
 
 
-# (package, path, what is wrong with its text): files without a copy that CaramOS counts on.
+# caramos-settings-common puts its check in front of the first (50-menu.replace). Cinnamon's menus run the second.
+UNINSTALL, MENU_UNINSTALL = "/usr/bin/mint-remove-application", "/usr/bin/cinnamon-remove-application"
+
+
+def _menu_uninstall_reasons(target: str) -> list[str]:
+    if os.path.join("/usr/bin", target) == UNINSTALL:
+        return []
+    return [f"no link to {UNINSTALL} any more, so \"Uninstall\" in the Start menu goes past CaramOS's check"]
+
+
+# (package, path, what is wrong with its text, or with the target of MENU_UNINSTALL, a link): files without a copy that CaramOS counts on.
 EXAMINED: tuple[tuple[str, str, Callable[[str], list[str]]], ...] = (
     ("bash", "/etc/skel/.bashrc", _skel_reasons),
     ("bash", "/etc/skel/.profile", _skel_reasons),
     ("grub2-common", "/usr/share/grub/default/grub", _grub_reasons),
     ("mint-artwork", "/usr/share/linuxmint/adjustments/15-mint-logos.overwrite", _logo_reasons),
+    ("mint-common", UNINSTALL, lambda text: []),  # it is there, and a file
+    ("mint-common", MENU_UNINSTALL, _menu_uninstall_reasons),
 )
 PACKAGES = tuple(dict.fromkeys([copy.package for copy in COPIES] + [package for package, _, _ in EXAMINED]))
 UBUNTU = ("systemd-zram-generator", "bash", "grub2-common")  # the others are Mint's
@@ -295,7 +307,8 @@ def newest_debs(folder: Path) -> dict[str, tuple[str, Path]]:
 
 
 def read_files(deb: Path) -> dict[str, bytes]:
-    """path -> content of the regular files of deb that COPIES or EXAMINED name. Nothing is unpacked."""
+    """path -> content of the regular files of deb that COPIES or EXAMINED name, and the target of the link
+    MENU_UNINSTALL. Nothing is unpacked."""
 
     wanted = {copy.path for copy in COPIES} | {path for _, path, _ in EXAMINED}
     found = {}
@@ -304,6 +317,8 @@ def read_files(deb: Path) -> dict[str, bytes]:
             path = "/" + member.name.removeprefix("./")
             if path in wanted and member.isreg():
                 found[path] = archive.extractfile(member).read()  # type: ignore[union-attr]
+            elif path == MENU_UNINSTALL and member.issym():
+                found[path] = member.linkname.encode()
     return found
 
 

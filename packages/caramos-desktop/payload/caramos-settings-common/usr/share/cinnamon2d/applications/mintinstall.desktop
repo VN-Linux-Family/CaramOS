@@ -1,0 +1,9 @@
+[Desktop Entry]
+# CaramOS: hides /usr/share/applications/mintinstall.desktop from the menu: the App Center installs the apps.
+Type=Application
+Name=Software Manager
+Name[vi]=Trình Quản lý Phần mềm
+Exec=mintinstall
+Icon=mintinstall
+Categories=Application;System;Settings;XFCE;X-XFCE-SettingsDialog;X-XFCE-SystemSettings;
+NoDisplay=true

@@ -23,7 +23,10 @@ NAME = "<NN>-<name>.override"
 NAME_RE = re.compile(r"[0-9]{2}-[a-z0-9-]+\.override")
 # [schema:DESKTOP] counts only in sessions whose $XDG_CURRENT_DESKTOP names DESKTOP, and wins over [schema] there.
 GROUP_RE = re.compile(r"\[[A-Za-z0-9._-]+(?::[A-Za-z0-9._-]+)?\]")
-VALUE_RE = re.compile(r"(?P<key>[A-Za-z0-9_-]+)\s*=\s*\S.*")
+# What glib takes as blank. Python's strip() and \s also take a no-break space, a vertical tab and others: a line with
+# only one of these makes glib leave out the whole file.
+BLANK = " \t\r\f"
+VALUE_RE = re.compile(rf"(?P<key>[A-Za-z0-9_-]+)[{BLANK}]*=[{BLANK}]*\S.*")
 
 
 def join(folder: Path) -> tuple[str, list[str]]:
@@ -45,7 +48,7 @@ def join(folder: Path) -> tuple[str, list[str]]:
                 mistakes.append(f"{place}: not UTF-8, and glib leaves out the whole file")
                 continue
             parts.append(f"{line}\n")
-            if not line.strip() or line.startswith("#"):
+            if not line.strip(BLANK) or line.startswith("#"):
                 continue
             if GROUP_RE.fullmatch(line):
                 group = line

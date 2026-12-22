@@ -5,5 +5,11 @@ case "$1" in
         if [ -z "$(find "$DPKG_ROOT/etc/dconf/db/local.d" ! -type d 2>/dev/null)" ]; then
             rm -f "$DPKG_ROOT/etc/dconf/db/local"
         fi
+        # Without a file in /etc/dconf/db there is nothing to compile, and dpkg takes the empty folder away. The flag of
+        # the postinst must go too: `dconf update` fails without the folder, so caramos-ota's service would never delete
+        # it and would fail at every start.
+        if [ -z "$(find "$DPKG_ROOT/etc/dconf/db" ! -type d 2>/dev/null)" ]; then
+            rm -f "$DPKG_ROOT/var/lib/caramos-ota/dconf-update-pending"
+        fi
         ;;
 esac

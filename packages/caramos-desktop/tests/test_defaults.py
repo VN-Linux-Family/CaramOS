@@ -38,6 +38,7 @@ AREA = PACKAGE_DIR / "debian/caramos-settings-common.d"
 PACKAGE = "caramos-settings-common"
 SCHEMAS = "usr/share/glib-2.0/schemas"
 OVERRIDE = "zz_caramos.gschema.override"
+GREETER = "x.dm.slick-greeter"
 DESKTOPS = {"cinnamon": "X-Cinnamon", "xfce": "XFCE"}
 # The 1.5.4 ISO's /etc/dconf/profile/user.
 PROFILE = "user-db:user\nsystem-db:local\n"
@@ -138,11 +139,11 @@ class DefaultsCase(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         return result.stderr
 
-    def values(self, folder: Path, desktop: str) -> dict[Key, str]:
-        """Every value a new account gets."""
+    def values(self, folder: Path, desktop: str | None) -> dict[Key, str]:
+        """Every value a new account gets; with None as on the login screen, whose session names no desktop."""
+        session = {} if desktop is None else {"XDG_CURRENT_DESKTOP": desktop}
         result = self.run_tool(
-            "gsettings", "list-recursively",
-            GSETTINGS_BACKEND="memory", GSETTINGS_SCHEMA_DIR=str(folder), XDG_CURRENT_DESKTOP=desktop,
+            "gsettings", "list-recursively", GSETTINGS_BACKEND="memory", GSETTINGS_SCHEMA_DIR=str(folder), **session
         )
         self.assertEqual((result.returncode, result.stderr), (0, ""))
         lines = (line.split(" ", 2) for line in result.stdout.splitlines())
@@ -170,6 +171,13 @@ class ValuesTests(DefaultsCase):
             self.assertTrue(wanted)
             for key, value in wanted.items():
                 with self.subTest(edition=edition, key=key):
+                    self.assertEqual(values.get(key), value)
+            # The login screen reads its rows without $XDG_CURRENT_DESKTOP: a [x.dm.slick-greeter:XFCE] never reaches it.
+            values = self.values(folder, None)
+            greeter = {key: value for key, value in wanted.items() if key[0] == GREETER}
+            self.assertTrue(greeter)
+            for key, value in greeter.items():
+                with self.subTest(edition=edition, key=key, desktop=None):
                     self.assertEqual(values.get(key), value)
 
     def test_nothing_else_changes(self) -> None:
@@ -262,6 +270,19 @@ class ValuesTests(DefaultsCase):
         self.assertEqual(max(names, key=str.encode), OVERRIDE)
 
 
+class SchemasCopyrightTests(unittest.TestCase):
+    def test_every_package_has_its_holders(self) -> None:
+        # debian/copyright.d/30-defaults names the holders of the archive by package, one entry for each of its table.
+        lines = (DATA / "schemas-22.3.tsv").read_text(encoding="utf-8").splitlines()
+        packages = [line.split("\t")[0] for line in lines if not line.startswith("#")]
+        text = (PACKAGE_DIR / "debian/copyright.d/30-defaults").read_text(encoding="utf-8")
+        stanza = text.partition("\n\n")[0]
+        self.assertTrue(stanza.startswith("Files: tests/data/schemas-22.3.tar.xz\n"))
+        holders = stanza.partition("\nCopyright:")[2].partition("\nLicense:")[0]
+        entries = re.findall(r"^ +((?:[a-z0-9.-]+, )*[a-z0-9.-]+): ", holders, re.MULTILINE)
+        self.assertEqual(sorted(name for entry in entries for name in entry.split(", ")), sorted(packages))
+
+
 class JoinTests(unittest.TestCase):
     def setUp(self) -> None:
         tmp = tempfile.TemporaryDirectory(prefix="caramos-join-")
@@ -316,6 +337,20 @@ class JoinTests(unittest.TestCase):
                     " (#) nor empty\n"
                     for number, line in ((2, "rubbish"), (3, "a="), (4, "  b=1"), (5, "[s"), (6, "[s:]"))
                 ),
+            ),
+            # Blank for Python and not for glib, which would leave out the whole file.
+            "a no-break space alone on a line": (
+                {"20-a.override": "[s]\na=1\n\u00a0\nb=1\n"},
+                "F/20-a.override:3: '\\xa0' is neither [schema], [schema:DESKTOP], key=value, a comment (#) nor empty\n",
+            ),
+            "a vertical tab alone on a line": (
+                {"20-a.override": "[s]\na=1\n\v\nb=1\n"},
+                "F/20-a.override:3: '\\x0b' is neither [schema], [schema:DESKTOP], key=value, a comment (#) nor empty\n",
+            ),
+            "a no-break space around =": (
+                {"20-a.override": "[s]\na\u00a0=1\nb=\u00a01\n"},
+                "F/20-a.override:2: 'a\\xa0=1' is neither [schema], [schema:DESKTOP], key=value, a comment (#) nor empty\n"
+                "F/20-a.override:3: 'b=\\xa01' is neither [schema], [schema:DESKTOP], key=value, a comment (#) nor empty\n",
             ),
             "not UTF-8": (
                 {"20-a.override": b"[s]\n# \xff\na=1\n"},
@@ -395,6 +430,24 @@ class FragmentTests(unittest.TestCase):
         self.reset()
         self.run_script("postrm", "purge")
         self.assertEqual(list(self.root.iterdir()), [])
+
+    def test_flag_deleted_with_nothing_to_compile(self) -> None:
+        # Without /etc/dconf/db `dconf update` fails, and caramos-ota's service would keep the flag and fail at every
+        # start. dpkg takes the empty folder away after the script.
+        database, folder = "etc/dconf/db/local", "etc/dconf/db/local.d/"
+        for event, there, stays in (
+            ("purge", [], False),
+            ("purge", [folder], False),
+            ("purge", [database, folder], False),
+            ("purge", [database, f"{folder}10-lab"], True),
+            ("purge", ["etc/dconf/db/other.d/10-x"], True),
+            ("remove", [], True),
+            ("upgrade", [], True),
+        ):
+            with self.subTest(event=event, there=there):
+                self.reset(FLAG, *there)
+                self.run_script("postrm", event)
+                self.assertEqual((self.root / FLAG).exists(), stays)
 
 
 class PackageTests(DefaultsCase):
@@ -503,11 +556,19 @@ class PackageTests(DefaultsCase):
         self.assertEqual(re.findall(r"\bdconf\s+(?:update|compile)|gsettings\s+set", commands), [])
 
     def test_purge_deletes_the_database(self) -> None:
-        root = self.fake_root()
-        root.install(self.debs[PACKAGE])
-        self.update(root)
-        root.purge(PACKAGE)
-        self.assertFalse(os.path.lexists(root.base / "etc/dconf"))
+        # With and without a restart between the installation and the purge.
+        for restarted in (True, False):
+            with self.subTest(restarted=restarted):
+                shutil.rmtree(self.tmp / "root", ignore_errors=True)
+                root = self.fake_root()
+                root.install(self.debs[PACKAGE])
+                self.assertTrue((root.base / FLAG).exists())
+                if restarted:
+                    self.update(root)
+                root.purge(PACKAGE)
+                self.assertFalse(os.path.lexists(root.base / "etc/dconf"))
+                self.assertFalse((root.base / FLAG).exists())
+                self.assertTrue((root.base / FLAG).parent.is_dir())
 
 
 if __name__ == "__main__":

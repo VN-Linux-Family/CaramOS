@@ -283,13 +283,15 @@ python3 -I tools/qa/file_owners.py CaramOS-1.5.4-cinnamon-amd64.iso \
     docs/caramos-1.7-packages/research/takeover-paths.txt [--work DIR] > cinnamon.tsv
 ```
 
-The paths file holds one absolute path per line; `#` starts a comment. The output is a TSV:
+The paths file holds one absolute path per line; `#` at the start of a line or after a blank starts a comment. The
+output is a TSV:
 `path kind owners conffile diverted_by`, where kind is `f`, `d`, `l` or `-` (absent), owners are comma-separated
 (`-` for none) and `diverted_by` is the diverting package, `local` for `dpkg-divert --local`, or `-`. A path below a
 symlinked directory is looked up where the link leads. The image (about 2.5 GB) goes to a temporary directory
 that is removed at the end. With `--work DIR` it stays in DIR, with `source.json` naming the ISO (path, size,
 time) once both extraction steps have finished; the next run reuses the copy only for that same ISO, and extracts
-again for another ISO or after a run that was cut short. Delete DIR when done.
+again for another ISO or after a run that was cut short. Delete DIR when done. When `osirrox` or `unsquashfs` fails,
+the error shows the end of its own stderr.
 
 The list of paths the 1.7 packages take over and the results for the 1.5.4 ISOs are in
 `docs/caramos-1.7-packages/research/takeover-paths.txt` and `file-owners.md`.

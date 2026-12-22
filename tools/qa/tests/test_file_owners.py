@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import contextlib
+import io
 import os
+import stat
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import file_owners
 from file_owners import Row
@@ -61,6 +65,8 @@ class FileOwnersTest(unittest.TestCase):
         (info / "base-files.conffiles").write_text("/etc/issue\n/etc/issue.net\n")
         (info / "mint-info-xfce.list").write_text(MINT_INFO_LIST)
         (info / "mint-info.conffiles").write_text("/etc/linuxmint/info\n")
+        # A conffile that its package no longer ships and removes when it is upgraded: the flag precedes the path.
+        (info / "udev.conffiles").write_text("/etc/udev/udev.conf\nremove-on-upgrade /etc/udev/old rules.conf\n")
         (info / "udev.list").write_text(UDEV_LIST)
         (self.admindir / "diversions").write_text(DIVERSIONS)
         self.owners = file_owners.dpkg_owners(self.admindir)
@@ -100,6 +106,23 @@ class FileOwnersTest(unittest.TestCase):
     def test_local_diversion(self) -> None:
         self.assertEqual(self._row("/usr/share/gvfs/remote-volume-monitors/goa.monitor").diverted_by, "local")
 
+    def test_remove_on_upgrade_conffile(self) -> None:
+        self.assertTrue(self._row("/etc/udev/udev.conf").conffile)
+        self.assertTrue(self._row("/etc/udev/old rules.conf").conffile)
+        self.assertFalse(any(path.startswith("remove-on-upgrade") for path in self.conffiles), self.conffiles)
+
+    def test_truncated_diversions_file_is_refused(self) -> None:
+        # Three lines per diversion. dpkg stops on a file that ends in the middle of one; so must the table, which
+        # would else show that path as not diverted.
+        lines = DIVERSIONS.splitlines(keepends=True)
+        for count in (1, 2, 4, 5):
+            with self.subTest(lines=count):
+                (self.admindir / "diversions").write_text("".join(lines[:count]))
+                with self.assertRaisesRegex(ValueError, "diversions: .*cut short"):
+                    file_owners.dpkg_diversions(self.admindir)
+        (self.admindir / "diversions").write_text("")
+        self.assertEqual(file_owners.dpkg_diversions(self.admindir), {})
+
     def test_path_through_symlinked_directory(self) -> None:
         # Tela-circle-light/symbolic is a link to ../Tela-circle/symbolic: the file is there, the path is not listed.
         self.assertEqual(self._row("/usr/share/icons/Tela-circle-light/symbolic/status/lotus.svg").kind, "l")
@@ -127,6 +150,12 @@ class FileOwnersTest(unittest.TestCase):
         paths_file = self.admindir / "paths.txt"
         paths_file.write_text("# header\n\n/etc/issue  # overlay\n/etc/xdg/caramos-xfce\n/etc/issue # again\n")
         self.assertEqual(file_owners.read_paths(paths_file), ["/etc/issue", "/etc/xdg/caramos-xfce"])
+
+    def test_read_paths_keeps_a_hash_inside_a_path(self) -> None:
+        # A comment starts at the beginning of a line or after a blank.
+        paths_file = self.admindir / "paths.txt"
+        paths_file.write_text("/usr/share/icons/C#.svg  # overlay #2\n  # indented\n/etc/a#b\n/etc/c\t# tab\n#/etc/d\n")
+        self.assertEqual(file_owners.read_paths(paths_file), ["/usr/share/icons/C#.svg", "/etc/a#b", "/etc/c"])
 
     def test_read_paths_wants_absolute_paths(self) -> None:
         paths_file = self.admindir / "paths.txt"
@@ -202,11 +231,109 @@ class WorkCacheTest(unittest.TestCase):
 
     def test_interrupted_extraction_is_not_reused(self) -> None:
         self.fake.fail_next = True
-        with self.assertRaises(subprocess.CalledProcessError):
+        with self.assertRaises(file_owners.ExtractionError):
             self._extract(self.iso_a)
         self.assertFalse((self.work / "filesystem.squashfs").exists())
         self._extract(self.iso_a)
         self.assertEqual(self.fake.calls, ["osirrox", "osirrox", "unsquashfs"])
+
+
+class ExtractionFailureTest(unittest.TestCase):
+    """A failed extraction says why: the tool's own stderr is shown."""
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.base = Path(self._tmp.name)
+        (self.base / "a.iso").write_text("not an ISO")
+        (self.base / "paths.txt").write_text("/etc/issue\n")
+
+    def fake_tool(self, name: str, script: str) -> None:
+        tool = self.base / "bin" / name
+        tool.parent.mkdir(exist_ok=True)
+        tool.write_text(f"#!/bin/sh\n{script}\n")
+        tool.chmod(0o755)
+
+    def run_main(self) -> tuple[int, str, str]:
+        out, err = io.StringIO(), io.StringIO()
+        with (
+            mock.patch.dict(os.environ, {"PATH": f"{self.base / 'bin'}:{os.environ.get('PATH', '/usr/bin:/bin')}"}),
+            contextlib.redirect_stdout(out),
+            contextlib.redirect_stderr(err),
+        ):
+            status = file_owners.main([str(self.base / "a.iso"), str(self.base / "paths.txt")])
+        return status, out.getvalue(), err.getvalue()
+
+    def test_osirrox_stderr_is_shown(self) -> None:
+        self.fake_tool("osirrox", "echo 'xorriso : FAILURE : Cannot determine attributes' >&2; exit 5")
+        self.assertEqual(
+            self.run_main(),
+            (1, "", "file-owners: osirrox exited 5:\n  xorriso : FAILURE : Cannot determine attributes\n"),
+        )
+
+    def test_unsquashfs_stderr_is_shown(self) -> None:
+        self.fake_tool("osirrox", 'for last; do :; done; echo image > "${last}"')
+        self.fake_tool("unsquashfs", "echo 'FATAL ERROR: no valid SQUASHFS superblock' >&2; exit 1")
+        self.assertEqual(
+            self.run_main(), (1, "", "file-owners: unsquashfs exited 1:\n  FATAL ERROR: no valid SQUASHFS superblock\n")
+        )
+
+    def test_failed_listing_says_why(self) -> None:
+        self.fake_tool("unsquashfs", "echo 'FATAL ERROR: corrupt table' >&2; exit 2")
+        with mock.patch.dict(os.environ, {"PATH": f"{self.base / 'bin'}:/usr/bin:/bin"}):
+            with self.assertRaisesRegex(file_owners.ExtractionError, "(?s)unsquashfs exited 2:.*corrupt table"):
+                file_owners.list_tree(self.base / "x.squashfs")
+
+    def test_long_stderr_keeps_its_end(self) -> None:
+        # osirrox says what failed last, after its progress.
+        self.fake_tool("osirrox", "i=0; while [ $i -lt 100 ]; do echo line $i >&2; i=$((i+1)); done; exit 5")
+        _, _, err = self.run_main()
+        self.assertIn("  line 99\n", err)
+        self.assertNotIn("line 9\n", err)
+        self.assertLessEqual(len(err.splitlines()), file_owners.STDERR_LINES + 1)
+
+    def test_silent_failure(self) -> None:
+        self.fake_tool("osirrox", "exit 5")
+        self.assertEqual(self.run_main(), (1, "", "file-owners: osirrox exited 5: (nothing on stderr)\n"))
+
+
+class RemoveTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.base = Path(self._tmp.name)
+
+    def test_read_only_tree(self) -> None:
+        # osirrox and unsquashfs keep the image's modes: read-only folders, whose entries nobody may remove.
+        top = self.base / "root.part"
+        deep = top / "var/lib/dpkg"
+        deep.mkdir(parents=True)
+        (deep / "status").write_text("x")
+        (deep / "status").chmod(0o400)
+        (top / "closed").mkdir()
+        (top / "closed/file").write_text("x")
+        (top / "closed").chmod(0)
+        for folder in (deep, deep.parent, top):
+            folder.chmod(0o500)
+        file_owners._remove(top)
+        self.assertFalse(top.exists())
+
+    def test_file_link_and_nothing(self) -> None:
+        kept = self.base / "kept"
+        kept.mkdir()
+        (kept / "file").write_text("x")
+        kept.chmod(0o500)
+        self.addCleanup(kept.chmod, 0o700)
+        link, file = self.base / "link", self.base / "file"
+        link.symlink_to(kept)
+        file.write_text("x")
+        file.chmod(0o400)
+        for path in (link, file, self.base / "absent"):
+            file_owners._remove(path)
+            self.assertFalse(os.path.lexists(path))
+        # A link is removed, not what it points at.
+        self.assertTrue((kept / "file").is_file())
+        self.assertEqual(stat.S_IMODE(kept.stat().st_mode), 0o500)
 
 
 if __name__ == "__main__":

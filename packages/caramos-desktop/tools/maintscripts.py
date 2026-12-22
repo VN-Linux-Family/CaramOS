@@ -98,6 +98,9 @@ FRAGMENT_FUNCTIONS = (
     "caramos_recorded_md5",
     "caramos_put_back",
     "caramos_line_back",
+    "caramos_boot_writable",
+    "caramos_boot_menu",
+    "caramos_boot_initrd",
     "caramos_login_text",
     "caramos_divert_old",
 )

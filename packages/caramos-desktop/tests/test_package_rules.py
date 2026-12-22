@@ -46,8 +46,8 @@ OTHERS_CODE = ("vendor", "spices", "upstream")
 
 NETWORK_RE = re.compile(r"\b(?:curl|wget)\b|\bgit\s+clone\b")
 BUILD_TARGETS = ("build", "lp-build", "test")
-VENDORED_DIRS = ("usr/share/backgrounds/", "usr/share/fonts/", "usr/share/icons/", "usr/share/pixmaps/",
-                 "usr/share/themes/")
+VENDORED_DIRS = ("boot/grub/themes/", "usr/share/backgrounds/", "usr/share/fonts/", "usr/share/icons/",
+                 "usr/share/pixmaps/", "usr/share/plymouth/themes/", "usr/share/themes/")
 DESKTOP_NAME_RE = re.compile(r"^(?:caramos-desktop(?:-[\w.+-]+)?|caramos-settings-[\w.+-]+|caramos-branding)$")
 RELATION_FIELDS = ("Depends", "Pre-Depends", "Recommends", "Suggests")
 RELEASE_RE = re.compile(r"noble|24\.04", re.IGNORECASE)
@@ -176,10 +176,10 @@ def deb_copyright(deb: Path) -> str:
 
 
 def pkg07_vendored(deb_paths: list[Path]) -> list[str]:
-    """A payload file under usr/share/{backgrounds,fonts,icons,pixmaps,themes} needs a Files: stanza of its own in the
-    package's copyright file (the catch-all `Files: *` does not count), matched against the payload path or any tail of
-    it, because a Files: line names the source tree. A link holds no content of its own: it needs no stanza when it points
-    to a file of the same package that this rule looks at."""
+    """A payload file under usr/share/{backgrounds,fonts,icons,pixmaps,themes}, or of the boot menu or the boot screen,
+    needs a Files: stanza of its own in the package's copyright file (the catch-all `Files: *` does not count), matched
+    against the payload path or any tail of it, because a Files: line names the source tree. A link holds no content of
+    its own: it needs no stanza when it points to a file of the same package that this rule looks at."""
     found = []
     for deb in deb_paths:
         patterns = [p for p in copyright_patterns(deb_copyright(deb)) if p.strip("*/") != ""]
@@ -353,6 +353,10 @@ def desktop_source_files(package_dir: Path) -> list[Path]:
 # --- MS-14: no apt in a package script -------------------------------------------------------------------------------
 
 
+# Lines that only tell a person what to type (lib/boot.sh): the whole line, so that nothing can run beside the words.
+MS14_ADVICE = ('next="sudo apt --fix-broken install, and $next"',)
+
+
 def ms14_apt(deb_paths: list[Path]) -> list[str]:
     found = []
     for deb in deb_paths:
@@ -363,7 +367,7 @@ def ms14_apt(deb_paths: list[Path]) -> list[str]:
                 if script.name not in SCRIPT_NAMES:
                     continue
                 for number, line in enumerate(script.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
-                    if APT_RE.search(line):
+                    if APT_RE.search(line) and line.strip() not in MS14_ADVICE:
                         found.append(f"{deb.name}: {script.name}:{number}: {line.strip()}")
     return found
 
@@ -731,6 +735,14 @@ class Ms14NegativeTests(TempFolderCase):
         )
         deb = make_deb(self.tmp, "fake", postinst=script)
         self.assertEqual(len(ms14_apt([deb])), 3)
+
+    def test_ms14_leaves_the_advice_alone_and_nothing_beside_it(self) -> None:
+        advice = MS14_ADVICE[0]
+        self.assertEqual(ms14_apt([make_deb(self.tmp, "advice", postinst=f"#!/bin/sh\n    {advice}\n")]), [])
+        for number, line in enumerate((f"{advice}; apt install x", "sudo apt --fix-broken install")):
+            deb = make_deb(self.tmp, f"beside{number}", postinst=f"#!/bin/sh\n{line}\n")
+            with self.subTest(line=line):
+                self.assertEqual(len(ms14_apt([deb])), 1)
 
     def test_ms14_leaves_apt_folders_and_other_words_alone(self) -> None:
         deb = make_deb(
